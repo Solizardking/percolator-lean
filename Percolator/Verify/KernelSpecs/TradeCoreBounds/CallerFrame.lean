@@ -151,14 +151,23 @@ theorem cf_legCloseCapU64 {mD fD mid : UInt64} {side : UInt8} {r : UInt64} {s s'
 
 end TradeCoreBoundsInternal
 
+private theorem cf_adlEffQtyCeil {rawB oiS rawS r : UInt64} {s s' : SvmState} (hSp : StackRoom s 8)
+    (h : Program.adlEffQtyCeil rawB oiS rawS s = .ok r s') : CallerFramePres 8 s s' := by
+  unfold Program.adlEffQtyCeil at h
+  rcases ite_sol_cases h with h0 | hNz
+  · rw [pure_ok_iff] at h0; rcases h0 with ⟨_, hs'⟩; subst s'; exact CallerFramePres.refl s 8
+  · rw [bind_ok_iff] at hNz; rcases hNz with ⟨_, s1, hMd, hRet⟩
+    rw [pure_ok_iff] at hRet; rcases hRet with ⟨_, hs'⟩; subst s'
+    exact cf_mulDiv64CeilSat hSp hMd
+
 private theorem cf_legEffectiveQty {mD lp r : UInt64} {s s' : SvmState} (hSp : StackRoom s 8)
     (h : Program.legEffectiveQty mD lp s = .ok r s') : CallerFramePres 8 s s' := by
   unfold Program.legEffectiveQty at h
   have h := bind_loadU8_ok h; have h := bind_loadU64_ok h
   rcases ite_sol_cases h with h0 | hNz
   · rw [pure_ok_iff] at h0; rcases h0 with ⟨_, hs'⟩; subst s'; exact CallerFramePres.refl s 8
-  · have hNz := bind_loadU64_ok hNz
-    exact cf_mulDiv64 hSp hNz
+  · have hNz := bind_loadU64_ok hNz; have hNz := bind_loadU64_ok hNz
+    exact cf_adlEffQtyCeil hSp hNz
 
 private theorem cf_syncLegMargins {mD fD slot cur : UInt64} {s s' : SvmState}
     (hf : PflPtrValid fD) (hIdx : slot.toNat < 8) (hSp : StackRoom s 40)
@@ -220,9 +229,9 @@ private theorem cf_verifyLegFreshAgainstMkt {fD lp mkt progId cur : UInt64} {req
   · have ⟨_, hNorm⟩ := bind_require_ok hNorm; have ⟨_, hNorm⟩ := bind_require_ok hNorm
     have hNorm := bind_loadU64_ok hNorm; have hNorm := bind_loadU8_ok hNorm; have ⟨_, hNorm⟩ := bind_require_ok hNorm
     have hNorm := bind_loadU64_ok hNorm; have hNorm := bind_loadU64_ok hNorm; have hNorm := bind_loadU64_ok hNorm
-    have hNorm := bind_loadU64_ok hNorm; have hNorm := bind_loadU64_ok hNorm
+    have hNorm := bind_loadU64_ok hNorm
     rw [bind_ok_iff] at hNorm; rcases hNorm with ⟨_, s1, h1, hNorm⟩
-    have c1 := cf_mulDiv64 (hSp.mono (by omega)) h1
+    have c1 := cf_legEffectiveQty (hSp.mono (by omega)) h1
     rw [bind_ok_iff] at hNorm; rcases hNorm with ⟨_, s2, h2, hNorm⟩
     have c2 := cf_computeMarginWithFloor (c1.1.room_after (need := 16) hSp) h2
     have hNorm := bind_loadU64_ok hNorm; rw [require_ok_iff] at hNorm; rcases hNorm with ⟨_, hs'⟩; subst s'

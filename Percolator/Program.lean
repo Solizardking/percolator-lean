@@ -249,11 +249,42 @@ def computeMarginWithFloor (effQty markPrice bps floor : UInt64) : SolanaM UInt6
   let r ← computeMarginReq effQty markPrice bps
   return if r < floor then floor else r
 
+/-- Ceiling pro-rata effective quantity of `rawB` raw basis on a side with
+    aggregates `(oiSide, rawSide)`: `min rawB ⌈rawB * oiSide / rawSide⌉`
+    (saturating ceiling, so it never fails on overflow); degenerate sides
+    (`oiSide = 0` or `rawSide = 0`) keep the full raw basis. See
+    `legEffectiveQty` for why every margin-relevant effective quantity must
+    round UP (issue #42). -/
+def adlEffQtyCeil (rawB oiSide rawSide : UInt64) : SolanaM UInt64 := do
+  if oiSide == 0 || rawSide == 0 then return rawB
+  let eff ← mulDiv64CeilSat rawB oiSide rawSide
+  return if eff < rawB then eff else rawB
+
+/-- ADL effective quantity of a leg: its pro-rata share of the side's
+    remaining OI, computed DIRECTLY from the side aggregates with a CEILING
+    (`adlEffQtyCeil`) — never from the stored ADL scale. `deriveAdlU64`
+    floors `ADL_ONE * oi / raw`, and on dust-reduced sides (stored `adl`
+    near zero) that scale floor understates the true ratio by up to ~2x;
+    margins taken on `floor(rawB * adl / ADL_ONE)` inherited the full
+    understatement (issue #42: `cachedMm` / `cachedIm` / `lockedMm` at ~50%
+    of the true requirement, bad debt after only 4 maximum-size oracle
+    moves). The ceiling makes `eff` an upper bound on the leg's true
+    remaining quantity under the market invariant `oiSide ≤ rawSide`, and
+    the clamp keeps `eff ≤ rawB` unconditionally. -/
+def legEffectiveQty (mktData lp : Ptr) : SolanaM UInt64 := do
+  let side ← loadU8 lp LegOff.side
+  let rawB ← loadU64 lp LegOff.rawBasis
+  if side == SIDE_FLAT || rawB == 0 then return 0
+  let oiSide ← loadU64 mktData (if side == SIDE_LONG then MktOff.oiLong else MktOff.oiShort)
+  let rawSide ← loadU64 mktData (if side == SIDE_LONG then MktOff.rawBasisLong else MktOff.rawBasisShort)
+  adlEffQtyCeil rawB oiSide rawSide
+
 /-- Live same-slot 5-dimension coherent verification of open leg `lp` against its real `Market` account `mkt`:
     - Normal leg (`bankruptMark == 0` or `requireLocked == true`): enforces `bankruptMark == 0`,
       exact `leg.entryK == mkt.kSide` (price & funding), `(mkt.lastOracleSlot != curSlot || leg.postOracle == 1)`
       (same-slot pre-oracle staleness & zero-`dK` cancellation), AND live ADL/margin coherence
-      (`leg.cachedMm == computeMarginWithFloor(rawB * adlSide / ADL_ONE, markP, mmBps, minMm)`).
+      (`leg.cachedMm == computeMarginWithFloor(legEffectiveQty, markP, mmBps, minMm)`, where
+      `legEffectiveQty` is the ceiling pro-rata effective quantity — issue #42).
     - Bankrupt-probed leg (`bankruptMark == 1`, allowed ONLY in `Liquidate` when `requireLocked == false`):
       re-verifies LIVE against `mkt` that `leg.entryK > mkt.kSide` and `loss > posPnl + freeCap + lockedMm`,
       defeating pre-oracle `probeBankrupt → positive UpdateOracle → Liquidate`! -/
@@ -272,11 +303,10 @@ def verifyLegFreshAgainstMkt (pflData lp mkt progId curSlot : UInt64) (requireLo
     let lastOrac ← loadU64 mData MktOff.lastOracleSlot
     SolanaM.require (lastOrac != curSlot || (← loadU8 lp LegOff.postOracle) == 1) PErr.stalePortfolioLeg
     let rawB    ← loadU64 lp LegOff.rawBasis
-    let adlSide ← loadU64 mData (if side == SIDE_LONG then MktOff.adlLong else MktOff.adlShort)
     let markP   ← loadU64 mData MktOff.markPrice
     let mmBps   ← loadU64 mData MktOff.mmBps
     let minMm   ← loadU64 mData MktOff.minMm
-    let effRaw  ← mulDiv64 rawB adlSide ADL_ONE
+    let effRaw  ← legEffectiveQty mData lp
     let expMm0  ← computeMarginWithFloor effRaw markP mmBps minMm
     let expMm   := if rawB > 0 && expMm0 < minMm then minMm else expMm0
     SolanaM.require ((← loadU64 lp LegOff.cachedMm) == expMm) PErr.stalePortfolioLeg
@@ -470,13 +500,6 @@ def proportionalOiForRawU64 (rawClose oiSide rawSide : UInt64) : SolanaM UInt64 
   let c ← mulDiv64Ceil rawClose oiSide rawSide
   let c1 := if c == 0 then 1 else c
   return if c1 < oiSide then c1 else oiSide
-
-def legEffectiveQty (mktData lp : Ptr) : SolanaM UInt64 := do
-  let side ← loadU8 lp LegOff.side
-  let rawB ← loadU64 lp LegOff.rawBasis
-  if side == SIDE_FLAT || rawB == 0 then return 0
-  let adl ← loadU64 mktData (if side == SIDE_LONG then MktOff.adlLong else MktOff.adlShort)
-  mulDiv64 rawB adl ADL_ONE
 
 /-- Refresh `cachedMm` / `cachedIm` on `slotIdx`, maintain exact `pfl.totalMm` / `pfl.totalIm`,
     and rebalance this leg's isolated `lockedMm` firewall against `pfl.capital` (`freeCapital`)
@@ -1747,10 +1770,15 @@ def handleLiquidate (input : Ptr) : SolanaM Unit := do
 
   -- Fix #107: Enforce post-fee solvency & exact `minMm` floor on ANY partial liquidation (`remRaw > 0`):
   -- a partial liquidation must NEVER leave `remRaw > 0` under-margined (`postEq < remMm`) or zero-backed (`postAvail == 0`)!
+  -- Issue #42: `remEff` is the same ceiling pro-rata effective quantity as `legEffectiveQty`
+  -- (`adlEffQtyCeil`); the old `floor(remRaw * adl / ADL_ONE)` understated the post-liquidation
+  -- margin requirement by the same factor as the cached margins.
   if remRaw > 0 then
     let minMm  ← loadU64 mData MktOff.minMm
     let mmBps  ← loadU64 mData MktOff.mmBps
-    let remEff ← mulDiv64 remRaw adlSide ADL_ONE
+    let oiSide ← loadU64 mData (if side == SIDE_LONG then MktOff.oiLong else MktOff.oiShort)
+    let rawSide ← loadU64 mData (if side == SIDE_LONG then MktOff.rawBasisLong else MktOff.rawBasisShort)
+    let remEff ← adlEffQtyCeil remRaw oiSide rawSide
     let remMm  ← computeMarginWithFloor remEff markP mmBps minMm
     let postAvail := availCap - liqFee
     let postEq ← checkedAdd64 postAvail posPnl

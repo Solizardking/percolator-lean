@@ -2793,11 +2793,11 @@ private theorem checkAllLegsFreshLoop_true_meta (pflData freshCtx curSlot idx : 
             have hVer := bind_loadU8_ok hVer; have hVer := bind_loadU64_ok hVer; have hVer := bind_loadU64_ok hVer; have hVer := bind_loadU8_ok hVer
             simp only [Bool.or_true, ↓reduceIte] at hVer
             have ⟨_, hVer⟩ := bind_require_ok hVer; have ⟨_, hVer⟩ := bind_require_ok hVer; have hVer := bind_loadU64_ok hVer; have ⟨_, hVer⟩ := bind_require_ok hVer
-            have hVer := bind_loadU64_ok hVer; have hVer := bind_loadU64_ok hVer; have hVer := bind_loadU64_ok hVer; have hVer := bind_loadU64_ok hVer; have hVer := bind_loadU64_ok hVer
+            have hVer := bind_loadU64_ok hVer; have hVer := bind_loadU64_ok hVer; have hVer := bind_loadU64_ok hVer; have hVer := bind_loadU64_ok hVer
             rcases (bind_ok_iff ..).mp hVer with ⟨_, sM1, hM1, hVer⟩; rcases (bind_ok_iff ..).mp hVer with ⟨_, sM2, hM2, hVer⟩
             have hVer := bind_loadU64_ok hVer; rw [require_ok_iff] at hVer; rcases hVer with ⟨_, hsM2⟩; subst hsM2
-            have hm1 := MathSpecs.mulDiv64_preservesMeta _ _ _ st _ sM1 hM1; have hm2 := computeMarginWithFloor_meta hM2
-            exact ⟨s1, hm2.1.trans hm1.2.2.2.2.2.2.2, hm2.2.trans hm1.2.2.2.2.2.2.1, hRec⟩
+            have hm1 := KernelSpecs.legEffectiveQty_preserves_env _ _ _ st sM1 hM1; have hm2 := computeMarginWithFloor_meta hM2
+            exact ⟨s1, hm2.1.trans hm1.1, hm2.2.trans hm1.2.1, hRec⟩
           · simp only [hFC, Bool.false_eq_true, ↓reduceIte] at hst; exact ⟨st, rfl, rfl, hst⟩
         · simp only [hSide, Bool.false_eq_true, ↓reduceIte] at hst; exact ⟨st, rfl, rfl, hst⟩
       · simp only [hAct, Bool.false_eq_true, ↓reduceIte] at hst; exact ⟨st, rfl, rfl, hst⟩

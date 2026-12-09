@@ -17,6 +17,7 @@
 import Percolator.Verify.Assumptions
 import Percolator.Verify.T2OutflowAuth
 import Percolator.Verify.CoreKernelClose
+import Percolator.Verify.KernelSpecs.Primitives
 
 namespace Percolator.Verify.Liveness
 
@@ -1155,20 +1156,23 @@ structure LegFreshAgainstMkt (s : SvmState) (lp : Ptr) (mkt : AccountView)
   effRawNoOv    :
     let side := s.mem (lp + LegOff.side)
     let rawB := s.readU64 (lp + LegOff.rawBasis)
-    let adl  := s.readU64 (AccountView.dataPtr mkt + if side == SIDE_LONG then MktOff.adlLong else MktOff.adlShort)
-    rawB.toNat * adl.toNat / ADL_ONE.toNat < 2 ^ 64
+    let oiS  := s.readU64 (AccountView.dataPtr mkt + if side == SIDE_LONG then MktOff.oiLong else MktOff.oiShort)
+    let rawS := s.readU64 (AccountView.dataPtr mkt + if side == SIDE_LONG then MktOff.rawBasisLong else MktOff.rawBasisShort)
+    Spec.effQtyCeilNat rawB.toNat oiS.toNat rawS.toNat < 2 ^ 64
   marginNoOv1   :
     let side   := s.mem (lp + LegOff.side)
     let rawB   := s.readU64 (lp + LegOff.rawBasis)
-    let adl    := s.readU64 (AccountView.dataPtr mkt + if side == SIDE_LONG then MktOff.adlLong else MktOff.adlShort)
-    let effRaw := UInt64.ofNat (rawB.toNat * adl.toNat / ADL_ONE.toNat)
+    let oiS    := s.readU64 (AccountView.dataPtr mkt + if side == SIDE_LONG then MktOff.oiLong else MktOff.oiShort)
+    let rawS   := s.readU64 (AccountView.dataPtr mkt + if side == SIDE_LONG then MktOff.rawBasisLong else MktOff.rawBasisShort)
+    let effRaw := UInt64.ofNat (Spec.effQtyCeilNat rawB.toNat oiS.toNat rawS.toNat)
     let markP  := s.readU64 (AccountView.dataPtr mkt + MktOff.markPrice)
     (effRaw.toNat * markP.toNat + POS_SCALE.toNat - 1) / POS_SCALE.toNat < 2 ^ 64
   marginNoOv2   :
     let side   := s.mem (lp + LegOff.side)
     let rawB   := s.readU64 (lp + LegOff.rawBasis)
-    let adl    := s.readU64 (AccountView.dataPtr mkt + if side == SIDE_LONG then MktOff.adlLong else MktOff.adlShort)
-    let effRaw := UInt64.ofNat (rawB.toNat * adl.toNat / ADL_ONE.toNat)
+    let oiS    := s.readU64 (AccountView.dataPtr mkt + if side == SIDE_LONG then MktOff.oiLong else MktOff.oiShort)
+    let rawS   := s.readU64 (AccountView.dataPtr mkt + if side == SIDE_LONG then MktOff.rawBasisLong else MktOff.rawBasisShort)
+    let effRaw := UInt64.ofNat (Spec.effQtyCeilNat rawB.toNat oiS.toNat rawS.toNat)
     let markP  := s.readU64 (AccountView.dataPtr mkt + MktOff.markPrice)
     let mmBps  := s.readU64 (AccountView.dataPtr mkt + MktOff.mmBps)
     (((effRaw.toNat * markP.toNat + POS_SCALE.toNat - 1) / POS_SCALE.toNat) * mmBps.toNat +
@@ -1176,8 +1180,9 @@ structure LegFreshAgainstMkt (s : SvmState) (lp : Ptr) (mkt : AccountView)
   cachedMmMatch :
     let side   := s.mem (lp + LegOff.side)
     let rawB   := s.readU64 (lp + LegOff.rawBasis)
-    let adl    := s.readU64 (AccountView.dataPtr mkt + if side == SIDE_LONG then MktOff.adlLong else MktOff.adlShort)
-    let effRaw := UInt64.ofNat (rawB.toNat * adl.toNat / ADL_ONE.toNat)
+    let oiS    := s.readU64 (AccountView.dataPtr mkt + if side == SIDE_LONG then MktOff.oiLong else MktOff.oiShort)
+    let rawS   := s.readU64 (AccountView.dataPtr mkt + if side == SIDE_LONG then MktOff.rawBasisLong else MktOff.rawBasisShort)
+    let effRaw := UInt64.ofNat (Spec.effQtyCeilNat rawB.toNat oiS.toNat rawS.toNat)
     let markP  := s.readU64 (AccountView.dataPtr mkt + MktOff.markPrice)
     let mmBps  := s.readU64 (AccountView.dataPtr mkt + MktOff.mmBps)
     let minMm  := s.readU64 (AccountView.dataPtr mkt + MktOff.minMm)
@@ -1188,7 +1193,8 @@ private theorem verifyLegFreshAgainstMkt_succeeds
     (pflData lp : Ptr) (mkt : AccountView) (progId curSlot : UInt64) (s : SvmState)
     (hSpLo : 24 ≤ s.stackSp.toNat) (hSpHi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
     (hLpHi : s.stackSp.toNat ≤ lp.toNat) (hLpNW : lp.toNat + PflOff.legStride.toNat ≤ 2 ^ 64)
-    (hFresh : LegFreshAgainstMkt s lp mkt progId curSlot) :
+    (hFresh : LegFreshAgainstMkt s lp mkt progId curSlot)
+    (hSideNF : s.mem (lp + LegOff.side) ≠ SIDE_FLAT ∨ s.readU64 (lp + LegOff.rawBasis) = 0) :
     ∃ s', Program.verifyLegFreshAgainstMkt pflData lp mkt progId curSlot true s = .ok () s' ∧
       s.stackSp.toNat - 24 ≤ s'.stackSp.toNat ∧ s'.stackSp.toNat ≤ s.stackSp.toNat ∧
       (∀ x : UInt64, s.stackSp.toNat ≤ x.toNat → s'.mem x = s.mem x) ∧
@@ -1196,22 +1202,33 @@ private theorem verifyLegFreshAgainstMkt_succeeds
       s'.txDataAllocated = s.txDataAllocated := by
   let side := s.mem (lp + LegOff.side)
   let rawB := s.readU64 (lp + LegOff.rawBasis)
-  let adlSide := s.readU64 (AccountView.dataPtr mkt + if side == SIDE_LONG then MktOff.adlLong else MktOff.adlShort)
+  let oiSide := s.readU64 (AccountView.dataPtr mkt + if side == SIDE_LONG then MktOff.oiLong else MktOff.oiShort)
+  let rawSide := s.readU64 (AccountView.dataPtr mkt + if side == SIDE_LONG then MktOff.rawBasisLong else MktOff.rawBasisShort)
   let markP := s.readU64 (AccountView.dataPtr mkt + MktOff.markPrice)
   let mmBps := s.readU64 (AccountView.dataPtr mkt + MktOff.mmBps)
   let minMm := s.readU64 (AccountView.dataPtr mkt + MktOff.minMm)
   have hOracOk : (s.readU64 (AccountView.dataPtr mkt + MktOff.lastOracleSlot) != curSlot || s.mem (lp + LegOff.postOracle) == 1) = true :=
     hFresh.postOracOk.elim (fun hne => by simp [bne_iff_ne.mpr hne]) (fun hp1 => by simp [hp1])
-  obtain ⟨effRaw, s1, hmd, hEffNat, hsp1, hmem1⟩ :=
-    Math.mulDiv64_succeeds rawB adlSide ADL_ONE s (by decide) hFresh.effRawNoOv (by omega)
-  have hEnv1 := mulDiv64_preserves_env hmd
-  have hSp1B : s.stackSp.toNat - 8 ≤ s1.stackSp.toNat ∧ s1.stackSp.toNat ≤ s.stackSp.toNat := by
-    have h8 : (8 : UInt64).toNat = 8 := rfl
-    rcases hsp1 with he | he
-    · rw [he]; omega
-    · rw [he, u64_sub_toNat_noWrap (by omega), h8]; omega
-  have hEffEq : effRaw = UInt64.ofNat (rawB.toNat * adlSide.toNat / ADL_ONE.toNat) :=
-    UInt64.toNat_inj.mp (by rw [hEffNat, UInt64.toNat_ofNat', Nat.mod_eq_of_lt hFresh.effRawNoOv])
+  obtain ⟨effRaw, s1, hmd, _, hSt1, hEffVal, hmem1⟩ :=
+    KernelSpecs.legEffectiveQty_succeeds_value (AccountView.dataPtr mkt) lp s ⟨by omega, hSpHi⟩
+  have hEnv1 := KernelSpecs.legEffectiveQty_preserves_env _ _ _ _ _ hmd
+  have hSp1B : s.stackSp.toNat - 8 ≤ s1.stackSp.toNat ∧ s1.stackSp.toNat ≤ s.stackSp.toNat := hSt1
+  have hEffNat : effRaw.toNat = if (side == SIDE_FLAT || rawB == 0) = true then 0
+      else Spec.effQtyCeilNat rawB.toNat oiSide.toNat rawSide.toNat := hEffVal
+  have hEffEq : effRaw = UInt64.ofNat (Spec.effQtyCeilNat rawB.toNat oiSide.toNat rawSide.toNat) := by
+    apply UInt64.toNat_inj.mp
+    rw [UInt64.toNat_ofNat', Nat.mod_eq_of_lt hFresh.effRawNoOv]
+    by_cases hC : (side == SIDE_FLAT || rawB == 0) = true
+    · rw [hEffNat, ite_eq_left hC]
+      have hRaw0 : s.readU64 (lp + LegOff.rawBasis) = 0 := by
+        rcases hSideNF with hNF | h0
+        · simp only [Bool.or_eq_true, beq_iff_eq] at hC
+          rcases hC with hF | h0
+          · exact absurd hF hNF
+          · exact h0
+        · exact h0
+      rw [hRaw0]; exact (Spec.effQtyCeilNat_zero _ _).symm
+    · rw [hEffNat, ite_eq_right hC]
   obtain ⟨expMm0, s2, hcm, hExpNat, hSp2Lo, hSp2Hi, hmem2, hCpi2, hCid2, hAl2⟩ :=
     computeMarginWithFloor_succeeds effRaw markP mmBps minMm s1 (by omega) (by omega)
       (by rw [hEffEq]; exact hFresh.marginNoOv1) (by rw [hEffEq]; exact hFresh.marginNoOv2)
@@ -1223,7 +1240,7 @@ private theorem verifyLegFreshAgainstMkt_succeeds
     rw [readU64_of_eqHi hFrame2 (by rw [u64_add_toNat_noWrap (by omega), hCmOff]; omega) (by rw [u64_add_toNat_noWrap (by omega), hCmOff]; omega)]
     apply UInt64.toNat_inj.mp
     have hM := hFresh.cachedMmMatch
-    dsimp only [side, rawB, adlSide, markP, mmBps, minMm] at hM ⊢
+    dsimp only [side, rawB, oiSide, rawSide, markP, mmBps, minMm] at hM ⊢
     rw [← hEffEq, ← hExpNat] at hM
     rw [hM]; dsimp only [expMm]
     by_cases hC : rawB.toNat > 0 ∧ expMm0.toNat < minMm.toNat
@@ -1243,7 +1260,7 @@ private theorem verifyLegFreshAgainstMkt_succeeds
   simp only [Bool.or_true, ↓reduceIte]
   refine step_req (by change (s.mem (lp + LegOff.bankruptMark) == 0) = true; simp [hFresh.notBankrupt]) ?_
   refine step_req (by rw [hFresh.entryKEq]; exact beq_self_eq_true _) ?_
-  refine step_ld64 (step_ld8 (step_req hOracOk (step_ld64 (step_ld64 (step_ld64 (step_ld64 (step_ld64 ?_)))))))
+  refine step_ld64 (step_ld8 (step_req hOracOk (step_ld64 (step_ld64 (step_ld64 (step_ld64 ?_))))))
   exact step_ok hmd (step_ok hcm (step_ld64 ((require_ok_iff ..).mpr ⟨by rw [hExpEq]; exact beq_self_eq_true _, rfl⟩)))
 
 private theorem computeMarginWithFloor_memAbove (effQty markPrice bps floor r : UInt64) (s s' : SvmState)
@@ -1265,7 +1282,8 @@ private theorem computeMarginWithFloor_memAbove (effQty markPrice bps floor r : 
     Directly on compiled `Program.verifyLegFreshAgainstMkt`:
     whenever a non-bankrupt leg (or any leg under `requireLocked = true`) with `rawB > 0`
     passes live ADL/margin verification, `cachedMm ≥ minMm` holds unconditionally —
-    even if post-ADL `effRaw = floor(rawB * adlSide / ADL_ONE)` truncates to `0`! -/
+    with post-ADL `effRaw` the ceiling pro-rata quantity of issue #42
+    (`0` on flat / empty legs, where the margin floor applies directly). -/
 theorem verifyLegFreshAgainstMkt_active_margin_ge_minMm
     {pflData lp mkt progId curSlot : UInt64} {requireLocked : Bool} {s s' : SvmState}
     (hActive : s.mem (lp + LegOff.bankruptMark) = 0 ∨ requireLocked = true)
@@ -1299,7 +1317,7 @@ theorem verifyLegFreshAgainstMkt_active_margin_ge_minMm
   rcases (do_require_bind_ok ..).mp h with ⟨_, h⟩
   have h := peel_ld64 h; have h := peel_ld8 h
   rcases (do_require_bind_ok ..).mp h with ⟨_, h⟩
-  have h := peel_ld64 h; have h := peel_ld64 h; have h := peel_ld64 h; have h := peel_ld64 h; have h := peel_ld64 h
+  have h := peel_ld64 h; have h := peel_ld64 h; have h := peel_ld64 h; have h := peel_ld64 h
   rcases (do_bind_ok_iff ..).mp h with ⟨effRaw, s1, hMd, h⟩
   rcases (do_bind_ok_iff ..).mp h with ⟨expMm0, s2, hCm, h⟩
   rcases (do_bind_ok_iff ..).mp h with ⟨_, s3, hLdCm, h⟩; rcases do_readU64_ok hLdCm with ⟨rfl, hS3⟩; subst s3
@@ -1320,7 +1338,12 @@ theorem verifyLegFreshAgainstMkt_active_margin_ge_minMm
       exact Nat.le_of_not_lt fun hlt => hLt (UInt64.lt_iff_toNat_lt.mpr hlt)
   refine ⟨hMinLe, ?_⟩
   intro hSpLo hSpHi hLpLo hLpNW
-  have ⟨_, _, _, _, hSt1, _, hAbv1, _⟩ := MathSpecs.mulDiv64_full_spec _ _ _ effRaw s s1 ⟨by omega, hSpHi⟩ hMd
+  have ⟨hAcc1, hSt1, _⟩ := KernelSpecs.legEffectiveQty_value_spec _ _ effRaw s s1 ⟨by omega, hSpHi⟩ hMd
+  have hAbv1 : ∀ x : UInt64, ACC_MEM_LO ≤ x → s1.mem x = s.mem x := by
+    intro x hx
+    have hxN : ACC_MEM_LO.toNat ≤ x.toNat := UInt64.le_iff_toNat_le.mp hx
+    have hB : STACK_MEM_HI.toNat ≤ ACC_MEM_LO.toNat := by decide
+    exact hAcc1 x (Nat.not_lt_of_ge (by omega))
   have hAbv2 := computeMarginWithFloor_memAbove effRaw _ _ _ expMm0 s1 s' (by have := hSt1.1; omega) (Nat.le_trans hSt1.2 hSpHi) hCm
   have hCmOff : LegOff.cachedMm.toNat = 72 := rfl; have hLegSz : PflOff.legStride.toNat = 104 := rfl
   have hAdd := u64_add_toNat_noWrap (a := lp) (b := LegOff.cachedMm) (by omega)
@@ -1372,9 +1395,11 @@ private theorem legFreshAgainstMkt_of_memEqHi {s1 s2 : SvmState} {lp : Ptr} {mkt
     fun b off hb hnw => hEq (b + off) (by rw [u64_add_toNat_noWrap (by omega)]; omega)
   have hSide := hU8 lp LegOff.side hLpHi (by have : LegOff.side.toNat = 1 := rfl; omega)
   have hKOff : (if s1.mem (lp + LegOff.side) == SIDE_LONG then MktOff.kLong else MktOff.kShort).toNat + 8 ≤ 464 := by split <;> decide
-  have hAOff : (if s1.mem (lp + LegOff.side) == SIDE_LONG then MktOff.adlLong else MktOff.adlShort).toNat + 8 ≤ 464 := by split <;> decide
+  have hOiOff : (if s1.mem (lp + LegOff.side) == SIDE_LONG then MktOff.oiLong else MktOff.oiShort).toNat + 8 ≤ 464 := by split <;> decide
+  have hRsOff : (if s1.mem (lp + LegOff.side) == SIDE_LONG then MktOff.rawBasisLong else MktOff.rawBasisShort).toNat + 8 ≤ 464 := by split <;> decide
   have hRawB := hU64 lp LegOff.rawBasis hLpHi (by have : LegOff.rawBasis.toNat + 8 ≤ 104 := (by decide); omega)
-  have hAdlS := hU64 (AccountView.dataPtr mkt) (if s1.mem (lp + LegOff.side) == SIDE_LONG then MktOff.adlLong else MktOff.adlShort) (by omega) (by omega)
+  have hOiS := hU64 (AccountView.dataPtr mkt) (if s1.mem (lp + LegOff.side) == SIDE_LONG then MktOff.oiLong else MktOff.oiShort) (by omega) (by omega)
+  have hRawS := hU64 (AccountView.dataPtr mkt) (if s1.mem (lp + LegOff.side) == SIDE_LONG then MktOff.rawBasisLong else MktOff.rawBasisShort) (by omega) (by omega)
   have hMarkP := hU64 (AccountView.dataPtr mkt) MktOff.markPrice (by omega) (by have : MktOff.markPrice.toNat + 8 ≤ 464 := (by decide); omega)
   have hMmBps := hU64 (AccountView.dataPtr mkt) MktOff.mmBps (by omega) (by have : MktOff.mmBps.toNat + 8 ≤ 464 := (by decide); omega)
   have hMinMm := hU64 (AccountView.dataPtr mkt) MktOff.minMm (by omega) (by have : MktOff.minMm.toNat + 8 ≤ 464 := (by decide); omega)
@@ -1385,10 +1410,10 @@ private theorem legFreshAgainstMkt_of_memEqHi {s1 s2 : SvmState} {lp : Ptr} {mkt
       notBankrupt := (hU8 lp LegOff.bankruptMark hLpHi (by have : LegOff.bankruptMark.toNat < 104 := (by decide); omega)).trans hF.notBankrupt
       entryKEq := by dsimp only; rw [hSide, hU64 lp LegOff.entryK hLpHi (by have : LegOff.entryK.toNat + 8 ≤ 104 := (by decide); omega), hU64 (AccountView.dataPtr mkt) _ (by omega) (by omega)]; exact hF.entryKEq
       postOracOk := by rw [hU64 (AccountView.dataPtr mkt) MktOff.lastOracleSlot (by omega) (by have : MktOff.lastOracleSlot.toNat + 8 ≤ 464 := (by decide); omega), hU8 lp LegOff.postOracle hLpHi (by have : LegOff.postOracle.toNat < 104 := (by decide); omega)]; exact hF.postOracOk
-      effRawNoOv := by dsimp only; rw [hSide, hRawB, hAdlS]; exact hF.effRawNoOv
-      marginNoOv1 := by dsimp only; rw [hSide, hRawB, hAdlS, hMarkP]; exact hF.marginNoOv1
-      marginNoOv2 := by dsimp only; rw [hSide, hRawB, hAdlS, hMarkP, hMmBps]; exact hF.marginNoOv2
-      cachedMmMatch := by dsimp only; rw [hSide, hRawB, hAdlS, hMarkP, hMmBps, hMinMm, hU64 lp LegOff.cachedMm hLpHi (by have : LegOff.cachedMm.toNat + 8 ≤ 104 := (by decide); omega)]; exact hF.cachedMmMatch }
+      effRawNoOv := by dsimp only; rw [hSide, hRawB, hOiS, hRawS]; exact hF.effRawNoOv
+      marginNoOv1 := by dsimp only; rw [hSide, hRawB, hOiS, hRawS, hMarkP]; exact hF.marginNoOv1
+      marginNoOv2 := by dsimp only; rw [hSide, hRawB, hOiS, hRawS, hMarkP, hMmBps]; exact hF.marginNoOv2
+      cachedMmMatch := by dsimp only; rw [hSide, hRawB, hOiS, hRawS, hMarkP, hMmBps, hMinMm, hU64 lp LegOff.cachedMm hLpHi (by have : LegOff.cachedMm.toNat + 8 ≤ 104 := (by decide); omega)]; exact hF.cachedMmMatch }
 
 private theorem legPtrAt_toNat_le (fData : Ptr) (idx : Nat) (hFNW : fData.toNat + PflOff.size.toNat ≤ 2 ^ 64) (hidx : idx < 8) :
     (Program.legPtrAt fData (UInt64.ofNat idx)).toNat = fData.toNat + 144 + idx * 104 := by
@@ -1478,7 +1503,7 @@ private theorem checkAllLegsFreshLoop_succeeds
           have hPos : 0 < trailAccs.length := by cases trailAccs with | nil => cases hmMem | cons _ _ => exact Nat.succ_pos _
           rw [UInt64.toNat_ofNat', Nat.mod_eq_of_lt hLenLt]; exact hPos)
         obtain ⟨s1, hVer, hS1Lo, hS1Hi, hS1Frame, hCpi1, hCid1, hAl1⟩ :=
-          verifyLegFreshAgainstMkt_succeeds fData lp mFound progId curSlot s (by omega) (by omega) (by omega) (by omega) (hAllM mFound hmMem hmkEq)
+          verifyLegFreshAgainstMkt_succeeds fData lp mFound progId curSlot s (by omega) (by omega) (by omega) (by omega) (hAllM mFound hmMem hmkEq) (Or.inl hSideNe)
         have hVerMkt : Program.verifyLegMktFresh fData lp freshCtx curSlot true s = .ok () s1 := by
           unfold Program.verifyLegMktFresh
           refine step_ld64 (step_ld64 (step_ld64 (step_ld64 (step_ld64 (by
@@ -2063,22 +2088,25 @@ structure ChainLegFresh (c : Chain) (progId : Pubkey) (pflAcct mktAcct : ChainAc
     let lpOff := 144 + idx * 104
     let side := byteArrayRead pflAcct.data (lpOff + LegOff.side.toNat)
     let rawB := byteArrayReadU64 pflAcct.data (lpOff + LegOff.rawBasis.toNat)
-    let adl  := byteArrayReadU64 mktAcct.data (if side == SIDE_LONG then MktOff.adlLong.toNat else MktOff.adlShort.toNat)
-    rawB.toNat * adl.toNat / ADL_ONE.toNat < 2 ^ 64
+    let oiS  := byteArrayReadU64 mktAcct.data (if side == SIDE_LONG then MktOff.oiLong.toNat else MktOff.oiShort.toNat)
+    let rawS := byteArrayReadU64 mktAcct.data (if side == SIDE_LONG then MktOff.rawBasisLong.toNat else MktOff.rawBasisShort.toNat)
+    Spec.effQtyCeilNat rawB.toNat oiS.toNat rawS.toNat < 2 ^ 64
   marginNoOv1   :
     let lpOff  := 144 + idx * 104
     let side   := byteArrayRead pflAcct.data (lpOff + LegOff.side.toNat)
     let rawB   := byteArrayReadU64 pflAcct.data (lpOff + LegOff.rawBasis.toNat)
-    let adl    := byteArrayReadU64 mktAcct.data (if side == SIDE_LONG then MktOff.adlLong.toNat else MktOff.adlShort.toNat)
-    let effRaw := UInt64.ofNat (rawB.toNat * adl.toNat / ADL_ONE.toNat)
+    let oiS    := byteArrayReadU64 mktAcct.data (if side == SIDE_LONG then MktOff.oiLong.toNat else MktOff.oiShort.toNat)
+    let rawS   := byteArrayReadU64 mktAcct.data (if side == SIDE_LONG then MktOff.rawBasisLong.toNat else MktOff.rawBasisShort.toNat)
+    let effRaw := UInt64.ofNat (Spec.effQtyCeilNat rawB.toNat oiS.toNat rawS.toNat)
     let markP  := byteArrayReadU64 mktAcct.data MktOff.markPrice.toNat
     (effRaw.toNat * markP.toNat + POS_SCALE.toNat - 1) / POS_SCALE.toNat < 2 ^ 64
   marginNoOv2   :
     let lpOff  := 144 + idx * 104
     let side   := byteArrayRead pflAcct.data (lpOff + LegOff.side.toNat)
     let rawB   := byteArrayReadU64 pflAcct.data (lpOff + LegOff.rawBasis.toNat)
-    let adl    := byteArrayReadU64 mktAcct.data (if side == SIDE_LONG then MktOff.adlLong.toNat else MktOff.adlShort.toNat)
-    let effRaw := UInt64.ofNat (rawB.toNat * adl.toNat / ADL_ONE.toNat)
+    let oiS    := byteArrayReadU64 mktAcct.data (if side == SIDE_LONG then MktOff.oiLong.toNat else MktOff.oiShort.toNat)
+    let rawS   := byteArrayReadU64 mktAcct.data (if side == SIDE_LONG then MktOff.rawBasisLong.toNat else MktOff.rawBasisShort.toNat)
+    let effRaw := UInt64.ofNat (Spec.effQtyCeilNat rawB.toNat oiS.toNat rawS.toNat)
     let markP  := byteArrayReadU64 mktAcct.data MktOff.markPrice.toNat
     let mmBps  := byteArrayReadU64 mktAcct.data MktOff.mmBps.toNat
     (((effRaw.toNat * markP.toNat + POS_SCALE.toNat - 1) / POS_SCALE.toNat) * mmBps.toNat +
@@ -2087,8 +2115,9 @@ structure ChainLegFresh (c : Chain) (progId : Pubkey) (pflAcct mktAcct : ChainAc
     let lpOff  := 144 + idx * 104
     let side   := byteArrayRead pflAcct.data (lpOff + LegOff.side.toNat)
     let rawB   := byteArrayReadU64 pflAcct.data (lpOff + LegOff.rawBasis.toNat)
-    let adl    := byteArrayReadU64 mktAcct.data (if side == SIDE_LONG then MktOff.adlLong.toNat else MktOff.adlShort.toNat)
-    let effRaw := UInt64.ofNat (rawB.toNat * adl.toNat / ADL_ONE.toNat)
+    let oiS    := byteArrayReadU64 mktAcct.data (if side == SIDE_LONG then MktOff.oiLong.toNat else MktOff.oiShort.toNat)
+    let rawS   := byteArrayReadU64 mktAcct.data (if side == SIDE_LONG then MktOff.rawBasisLong.toNat else MktOff.rawBasisShort.toNat)
+    let effRaw := UInt64.ofNat (Spec.effQtyCeilNat rawB.toNat oiS.toNat rawS.toNat)
     let markP  := byteArrayReadU64 mktAcct.data MktOff.markPrice.toNat
     let mmBps  := byteArrayReadU64 mktAcct.data MktOff.mmBps.toNat
     let minMm  := byteArrayReadU64 mktAcct.data MktOff.minMm.toNat
@@ -2221,15 +2250,20 @@ private theorem p7_chain_withdraw_legsFresh
   have hOrM : c.acctOrEmpty (metas[7 + k]'(by omega)).key = mktAcct := by unfold Chain.acctOrEmpty; rw [hMA]
   have hSideEq := hPflB LegOff.side (by decide)
   have hKOffFit : (if byteArrayRead pflAcct.data (144 + idx * 104 + LegOff.side.toNat) == SIDE_LONG then MktOff.kLong else MktOff.kShort).toNat + 8 ≤ MktOff.size.toNat := by split <;> decide
-  have hAOffFit : (if byteArrayRead pflAcct.data (144 + idx * 104 + LegOff.side.toNat) == SIDE_LONG then MktOff.adlLong else MktOff.adlShort).toNat + 8 ≤ MktOff.size.toNat := by split <;> decide
+  have hOiOffFit : (if byteArrayRead pflAcct.data (144 + idx * 104 + LegOff.side.toNat) == SIDE_LONG then MktOff.oiLong else MktOff.oiShort).toNat + 8 ≤ MktOff.size.toNat := by split <;> decide
+  have hRsOffFit : (if byteArrayRead pflAcct.data (144 + idx * 104 + LegOff.side.toNat) == SIDE_LONG then MktOff.rawBasisLong else MktOff.rawBasisShort).toNat + 8 ≤ MktOff.size.toNat := by split <;> decide
   have hMkt64 : ∀ off : UInt64, off.toNat + 8 ≤ MktOff.size.toNat →
       sPre.readU64 (AccountView.dataPtr (accPtr ACC_MEM_LO specs (7 + k)) + off) = byteArrayReadU64 mktAcct.data off.toNat := fun off ho =>
     serializeTx_slot_readU64_at c metas [u] ix progId hB (by omega) (hAllND (7 + k) (by omega)) hMA off (by rw [hCLF.mktDataLen]; exact ho)
   have hRawBEq := hPfl64 LegOff.rawBasis (by decide)
-  have hAdlEq : sPre.readU64 (AccountView.dataPtr (accPtr ACC_MEM_LO specs (7 + k)) +
-      if byteArrayRead pflAcct.data (144 + idx * 104 + LegOff.side.toNat) == SIDE_LONG then MktOff.adlLong else MktOff.adlShort) =
-      byteArrayReadU64 mktAcct.data (if byteArrayRead pflAcct.data (144 + idx * 104 + LegOff.side.toNat) == SIDE_LONG then MktOff.adlLong.toNat else MktOff.adlShort.toNat) := by
-    rw [hMkt64 _ hAOffFit]; split <;> rfl
+  have hOiEq : sPre.readU64 (AccountView.dataPtr (accPtr ACC_MEM_LO specs (7 + k)) +
+      if byteArrayRead pflAcct.data (144 + idx * 104 + LegOff.side.toNat) == SIDE_LONG then MktOff.oiLong else MktOff.oiShort) =
+      byteArrayReadU64 mktAcct.data (if byteArrayRead pflAcct.data (144 + idx * 104 + LegOff.side.toNat) == SIDE_LONG then MktOff.oiLong.toNat else MktOff.oiShort.toNat) := by
+    rw [hMkt64 _ hOiOffFit]; split <;> rfl
+  have hRawSEq : sPre.readU64 (AccountView.dataPtr (accPtr ACC_MEM_LO specs (7 + k)) +
+      if byteArrayRead pflAcct.data (144 + idx * 104 + LegOff.side.toNat) == SIDE_LONG then MktOff.rawBasisLong else MktOff.rawBasisShort) =
+      byteArrayReadU64 mktAcct.data (if byteArrayRead pflAcct.data (144 + idx * 104 + LegOff.side.toNat) == SIDE_LONG then MktOff.rawBasisLong.toNat else MktOff.rawBasisShort.toNat) := by
+    rw [hMkt64 _ hRsOffFit]; split <;> rfl
   exact
     { mktOwner := by rw [hPidVal, serializeTx_slot_accOwner c metas [u] ix progId hB (by omega) (hAllND (7 + k) (by omega)), hOrM]; exact hCLF.mktOwner
       mktDataLen := by rw [serializeTx_slot_accDataLen c metas [u] ix progId hB (by omega) (hAllND (7 + k) (by omega)), hOrM, hCLF.mktDataLen]; rfl
@@ -2241,10 +2275,10 @@ private theorem p7_chain_withdraw_legsFresh
         by_cases hS : (byteArrayRead pflAcct.data (144 + idx * 104 + LegOff.side.toNat) == SIDE_LONG) = true <;>
           simp only [hS, Bool.false_eq_true, ↓reduceIte] at hE ⊢ <;> exact hE
       postOracOk := by rw [hMkt64 MktOff.lastOracleSlot (by decide), hPflB LegOff.postOracle (by decide)]; exact hCLF.postOracOk
-      effRawNoOv := by dsimp only; rw [hSideEq, hRawBEq, hAdlEq]; exact hCLF.effRawNoOv
-      marginNoOv1 := by dsimp only; rw [hSideEq, hRawBEq, hAdlEq, hMkt64 MktOff.markPrice (by decide)]; exact hCLF.marginNoOv1
-      marginNoOv2 := by dsimp only; rw [hSideEq, hRawBEq, hAdlEq, hMkt64 MktOff.markPrice (by decide), hMkt64 MktOff.mmBps (by decide)]; exact hCLF.marginNoOv2
-      cachedMmMatch := by dsimp only; rw [hSideEq, hRawBEq, hAdlEq, hMkt64 MktOff.markPrice (by decide), hMkt64 MktOff.mmBps (by decide), hMkt64 MktOff.minMm (by decide), hPfl64 LegOff.cachedMm (by decide)]; exact hCLF.cachedMmMatch }
+      effRawNoOv := by dsimp only; rw [hSideEq, hRawBEq, hOiEq, hRawSEq]; exact hCLF.effRawNoOv
+      marginNoOv1 := by dsimp only; rw [hSideEq, hRawBEq, hOiEq, hRawSEq, hMkt64 MktOff.markPrice (by decide)]; exact hCLF.marginNoOv1
+      marginNoOv2 := by dsimp only; rw [hSideEq, hRawBEq, hOiEq, hRawSEq, hMkt64 MktOff.markPrice (by decide), hMkt64 MktOff.mmBps (by decide)]; exact hCLF.marginNoOv2
+      cachedMmMatch := by dsimp only; rw [hSideEq, hRawBEq, hOiEq, hRawSEq, hMkt64 MktOff.markPrice (by decide), hMkt64 MktOff.mmBps (by decide), hMkt64 MktOff.minMm (by decide), hPfl64 LegOff.cachedMm (by decide)]; exact hCLF.cachedMmMatch }
 
 /-- **P7 Chain-Level Withdrawal Liveness (`p7_chain_withdraw_tx_exists`)** via `ChainLiveness`. -/
 theorem p7_chain_withdraw_tx_exists
@@ -4010,32 +4044,27 @@ private theorem legEffectiveQty_succeeds {mData lp : Ptr} {s : SvmState}
     ∃ eff s', Program.legEffectiveQty mData lp s = .ok eff s' ∧
       eff.toNat ≤ (s.readU64 (lp + LegOff.rawBasis)).toNat ∧
       (s.readU8 (lp + LegOff.side) ≠ SIDE_FLAT → s.readU64 (lp + LegOff.rawBasis) ≠ 0 →
-        eff.toNat = mulDivNat (s.readU64 (lp + LegOff.rawBasis)).toNat
-          (s.readU64 (mData + if s.readU8 (lp + LegOff.side) == SIDE_LONG then MktOff.adlLong else MktOff.adlShort)).toNat
-          ADL_ONE.toNat) ∧
+        eff.toNat = Spec.effQtyCeilNat (s.readU64 (lp + LegOff.rawBasis)).toNat
+          (s.readU64 (mData + if s.readU8 (lp + LegOff.side) == SIDE_LONG then MktOff.oiLong else MktOff.oiShort)).toNat
+          (s.readU64 (mData + if s.readU8 (lp + LegOff.side) == SIDE_LONG then MktOff.rawBasisLong else MktOff.rawBasisShort)).toNat) ∧
       s.stackSp.toNat - 8 ≤ s'.stackSp.toNat ∧ s'.stackSp.toNat ≤ s.stackSp.toNat ∧
       (∀ x : UInt64, STACK_MEM_HI.toNat ≤ x.toNat → s'.mem x = s.mem x) := by
-  unfold Program.legEffectiveQty
-  by_cases hFlat : (s.readU8 (lp + LegOff.side) == SIDE_FLAT || s.readU64 (lp + LegOff.rawBasis) == 0) = true
-  · refine ⟨0, s, step_ld8 (step_ld64 (by simp only [hFlat, ↓reduceIte]; rfl)),
-      Nat.zero_le _, fun hSide hRaw => absurd hFlat (by simp [beq_eq_false_iff_ne.mpr hSide, beq_eq_false_iff_ne.mpr hRaw]),
-      by omega, Nat.le_refl _, fun _ _ => rfl⟩
-  · have hFlatF : (s.readU8 (lp + LegOff.side) == SIDE_FLAT || s.readU64 (lp + LegOff.rawBasis) == 0) = false :=
-      Bool.eq_false_iff.mpr hFlat
-    let rawB := s.readU64 (lp + LegOff.rawBasis)
-    let adl := s.readU64 (mData + if s.readU8 (lp + LegOff.side) == SIDE_LONG then MktOff.adlLong else MktOff.adlShort)
-    have hLeRaw : rawB.toNat * adl.toNat / ADL_ONE.toNat ≤ rawB.toNat :=
-      MathSpecs.floorMulDiv_le_left rawB.toNat adl.toNat ADL_ONE.toNat hAdlLe
-    have hNoOv : rawB.toNat * adl.toNat / ADL_ONE.toNat < 2 ^ 64 := Nat.lt_of_le_of_lt hLeRaw rawB.toNat_lt
-    obtain ⟨eff, s', hMd, hEffN, hSp, hMem⟩ := Math.mulDiv64_succeeds rawB adl ADL_ONE s (by decide) hNoOv hSpLo
-    have hSpB : s.stackSp.toNat - 8 ≤ s'.stackSp.toNat ∧ s'.stackSp.toNat ≤ s.stackSp.toNat := by
-      have h8 : (8 : UInt64).toNat = 8 := rfl
-      rcases hSp with he | he
-      · rw [he]; omega
-      · rw [he, u64_sub_toNat_noWrap (by omega), h8]; omega
-    exact ⟨eff, s', step_ld8 (step_ld64 (by simp only [hFlatF, Bool.false_eq_true, ↓reduceIte]; exact step_ld64 hMd)),
-      by rw [hEffN]; exact hLeRaw, fun _ _ => hEffN, hSpB.1, hSpB.2,
-      fun x hx => hMem x (Or.inr (UInt64.le_iff_toNat_le.mpr (by omega)))⟩
+  obtain ⟨eff, s', hOk, hAcc, hSt, hVal, _⟩ :=
+    KernelSpecs.legEffectiveQty_succeeds_value mData lp s ⟨hSpLo, hSpHi⟩
+  refine ⟨eff, s', hOk, ?_, ?_, hSt.1, hSt.2, fun x hx => hAcc x (Nat.not_lt_of_ge hx)⟩
+  · by_cases hC : (s.readU8 (lp + LegOff.side) == SIDE_FLAT ||
+        s.readU64 (lp + LegOff.rawBasis) == 0) = true
+    · rw [hVal, ite_eq_left hC]; exact Nat.zero_le _
+    · rw [hVal, ite_eq_right hC]; exact Spec.effQtyCeilNat_le _ _ _
+  · intro hSide hRaw
+    have hC : ¬ ((s.readU8 (lp + LegOff.side) == SIDE_FLAT ||
+        s.readU64 (lp + LegOff.rawBasis) == 0) = true) := by
+      intro hT
+      simp only [Bool.or_eq_true, beq_iff_eq] at hT
+      rcases hT with h | h
+      · exact hSide h
+      · exact hRaw h
+    rw [hVal, ite_eq_right hC]
 
 private theorem syncLegMargins_rebalance_succeeds
     {fData lp newMm : UInt64} {s10 : SvmState}

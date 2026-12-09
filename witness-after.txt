@@ -1,0 +1,2 @@
+"steps=[ERR 107,OK,OK,OK,OK,ERR 125] postOpen(adlS=1,freeCap=750000000,lockMm=0,im=0) postLiq4(status=0,buf=1000000000,adlS=1,freeCap=750000000,lockMm=0)"
+"steps=[ERR 107,OK,OK,OK,OK,ERR 125] postOpen(adlS=1,freeCap=750000000,lockMm=0,im=0) postLiq4(status=0,buf=50000000,adlS=1,freeCap=750000000,lockMm=0)"

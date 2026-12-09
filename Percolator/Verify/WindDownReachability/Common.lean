@@ -4004,10 +4004,10 @@ theorem checkAllLegsFreshLoop_cpi (pflData freshCtx curSlot idx : UInt64) (reqL 
             · simp only [hBk, ↓reduceIte] at hVer
               have ⟨_, hVer⟩ := bind_require_ok hVer; have ⟨_, hVer⟩ := bind_require_ok hVer; have hVer := bind_loadU64_ok hVer
               have ⟨_, hVer⟩ := bind_require_ok hVer; have hVer := bind_loadU64_ok hVer; have hVer := bind_loadU64_ok hVer
-              have hVer := bind_loadU64_ok hVer; have hVer := bind_loadU64_ok hVer; have hVer := bind_loadU64_ok hVer
+              have hVer := bind_loadU64_ok hVer; have hVer := bind_loadU64_ok hVer
               rcases (bind_ok_iff ..).mp hVer with ⟨_, sM1, hM1, hVer⟩; rcases (bind_ok_iff ..).mp hVer with ⟨_, sM2, hM2, hVer⟩
               have hVer := bind_loadU64_ok hVer; rw [require_ok_iff] at hVer; rcases hVer with ⟨_, hEq⟩
-              have hc1 := (MathSpecs.mulDiv64_preservesMeta _ _ _ st _ sM1 hM1).2.2.2.2.2.2.2
+              have hc1 := (KernelSpecs.legEffectiveQty_preserves_env _ _ _ st sM1 hM1).1
               have hc2 : sM2.cpiHandler = sM1.cpiHandler := by
                 unfold Program.computeMarginWithFloor at hM2
                 rcases ite_sol_cases hM2 with h0 | h0

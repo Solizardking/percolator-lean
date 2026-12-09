@@ -66,7 +66,9 @@ private def op12PreFeeBody
   if remRaw > 0 then
     let minMm ← loadU64 mData MktOff.minMm
     let mmBps ← loadU64 mData MktOff.mmBps
-    let remEff ← Math.mulDiv64 remRaw adlSide ADL_ONE
+    let oiSide ← loadU64 mData (if side == SIDE_LONG then MktOff.oiLong else MktOff.oiShort)
+    let rawSide ← loadU64 mData (if side == SIDE_LONG then MktOff.rawBasisLong else MktOff.rawBasisShort)
+    let remEff ← Program.adlEffQtyCeil remRaw oiSide rawSide
     let remMm ← Program.computeMarginWithFloor remEff markP mmBps minMm
     have postAvail : UInt64 := availCap - liqFee
     let postEq ← checkedAdd64 postAvail posPnl
@@ -123,7 +125,9 @@ private theorem op12_pre_fee_step
         if remRaw > 0 then
           let minMm ← loadU64 mData MktOff.minMm
           let mmBps ← loadU64 mData MktOff.mmBps
-          let remEff ← Math.mulDiv64 remRaw adlSide ADL_ONE
+          let oiSide ← loadU64 mData (if side == SIDE_LONG then MktOff.oiLong else MktOff.oiShort)
+          let rawSide ← loadU64 mData (if side == SIDE_LONG then MktOff.rawBasisLong else MktOff.rawBasisShort)
+          let remEff ← Program.adlEffQtyCeil remRaw oiSide rawSide
           let remMm ← Program.computeMarginWithFloor remEff markP mmBps minMm
           have postAvail : UInt64 := availCap - liqFee
           let postEq ← checkedAdd64 postAvail posPnl
@@ -202,8 +206,9 @@ private theorem op12_pre_fee_step
   by_cases hR : remRaw > 0
   · rw [ite_eq_left hR] at hRun
     have h0' := bind_loadU64_ok hRun; have h1 := bind_loadU64_ok h0'
+    have h1 := bind_loadU64_ok h1; have h1 := bind_loadU64_ok h1
     rcases (bind_ok_iff ..).mp h1 with ⟨remEff, sR1, hR1, h2⟩
-    have ⟨_, _, _, _, hR1St, hR1Acc, _, _⟩ := MathSpecs.mulDiv64_full_spec remRaw _ ADL_ONE remEff sM3 sR1 (hM3Room.mono (by decide)) hR1
+    have ⟨_, hR1Acc, hR1St, _⟩ := adlEffQtyCeil_spec _ _ _ remEff sM3 sR1 (hM3Room.mono (by decide)) hR1
     have hR1Room := hR1St.room_after (need := 3728) hM3Room
     rcases (bind_ok_iff ..).mp h2 with ⟨remMm, sR2, hR2, h3⟩
     have ⟨_, hR2Acc, hR2St⟩ := computeMarginWithFloor_spec remEff (sFr.readU64 (mData + MktOff.markPrice)) _ _ remMm sR1 sR2 (hR1Room.mono (by decide)) hR2
@@ -213,7 +218,12 @@ private theorem op12_pre_fee_step
     rw [require_ok_iff] at hReq; rcases hReq with ⟨_, hEq⟩; subst hEq
     have hAcc : AccMemUnchanged sSet sPreFee := fun x hx => (hR2Acc x hx).trans ((hR1Acc x hx).trans (hM3Acc x hx))
     have hCpiR2 : sPreFee.cpiHandler = sSet.cpiHandler := by
-      have hC2 := (MathSpecs.mulDiv64_preservesMeta _ _ _ _ _ _ hR1).2.2.2.2.2.2.2
+      have hC2 : sR1.cpiHandler = sM3.cpiHandler := by
+        unfold Program.adlEffQtyCeil at hR1
+        rcases ite_sol_cases hR1 with h0 | h1
+        · rw [pure_ok_iff] at h0; rw [h0.2]
+        · rcases (bind_ok_iff ..).mp h1 with ⟨_, _, hSat, hP⟩; rw [pure_ok_iff] at hP; rw [hP.2]
+          exact (KernelSpecs.mulDiv64CeilSat_preserves_env _ _ _ _ _ _ hSat).1
       unfold Program.computeMarginWithFloor at hR2
       have : sPreFee.cpiHandler = sR1.cpiHandler := by
         split at hR2

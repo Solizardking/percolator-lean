@@ -499,8 +499,9 @@ theorem syncLegMargins_exact_mm_and_cap_lock
     let lp := Program.legPtrAt fData slotIdx
     let side := s.readU8 (lp + LegOff.side)
     let rawB := s.readU64 (lp + LegOff.rawBasis)
-    let adlSide := s.readU64 (mData + if side == SIDE_LONG then MktOff.adlLong else MktOff.adlShort)
-    let effQty := if side == SIDE_FLAT || rawB == 0 then 0 else floorMulDiv rawB.toNat adlSide.toNat ADL_ONE.toNat
+    let oiSide := s.readU64 (mData + if side == SIDE_LONG then MktOff.oiLong else MktOff.oiShort)
+    let rawSide := s.readU64 (mData + if side == SIDE_LONG then MktOff.rawBasisLong else MktOff.rawBasisShort)
+    let effQty := if side == SIDE_FLAT || rawB == 0 then 0 else Spec.effQtyCeilNat rawB.toNat oiSide.toNat rawSide.toNat
     let markP := (s.readU64 (mData + MktOff.markPrice)).toNat
     let mmBps := (s.readU64 (mData + MktOff.mmBps)).toNat
     let minMm := (s.readU64 (mData + MktOff.minMm)).toNat
@@ -598,18 +599,11 @@ theorem syncLegMargins_exact_mm_and_cap_lock
   rw [bind_ok_iff] at hok; rcases hok with ⟨eff, s1, hEff, hok⟩
   have ⟨hAcc1, hSt1⟩ := legEffectiveQty_spec mData lp eff s s1 (hSp.mono (by omega)) hEff
   have hEffNat : eff.toNat = if s.readU8 (lp + LegOff.side) == SIDE_FLAT || s.readU64 (lp + LegOff.rawBasis) == 0 then 0
-      else floorMulDiv (s.readU64 (lp + LegOff.rawBasis)).toNat
-        (s.readU64 (mData + if s.readU8 (lp + LegOff.side) == SIDE_LONG then MktOff.adlLong else MktOff.adlShort)).toNat ADL_ONE.toNat := by
-    dsimp only [lp] at hEff ⊢
-    unfold Program.legEffectiveQty at hEff
-    have hEff := bind_loadU64_ok (bind_loadU8_ok hEff)
-    by_cases hFl : (s.readU8 (Program.legPtrAt fData slotIdx + LegOff.side) == SIDE_FLAT || s.readU64 (Program.legPtrAt fData slotIdx + LegOff.rawBasis) == 0) = true
-    · simp only [hFl, ↓reduceIte] at hEff ⊢
-      cases hEff; rfl
-    · simp only [hFl, Bool.false_eq_true, ↓reduceIte] at hEff ⊢
-      have hEff' := bind_loadU64_ok hEff
-      have ⟨_, hEq, _, _, _, _, _, _⟩ := MathSpecs.mulDiv64_full_spec _ _ ADL_ONE eff s s1 (hSp.mono (by omega)) hEff'
-      exact hEq
+      else Spec.effQtyCeilNat (s.readU64 (lp + LegOff.rawBasis)).toNat
+        (s.readU64 (mData + if s.readU8 (lp + LegOff.side) == SIDE_LONG then MktOff.oiLong else MktOff.oiShort)).toNat
+        (s.readU64 (mData + if s.readU8 (lp + LegOff.side) == SIDE_LONG then MktOff.rawBasisLong else MktOff.rawBasisShort)).toNat := by
+    have ⟨_, _, hVal, _⟩ := legEffectiveQty_value_spec mData lp eff s s1 (hSp.mono (by omega)) hEff
+    exact hVal
   have hSp1 := hSt1.room_after (need := 32) hSp
   have hok := bind_loadU64_ok hok
   have hok := bind_loadU64_ok hok

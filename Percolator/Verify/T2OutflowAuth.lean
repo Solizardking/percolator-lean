@@ -488,7 +488,7 @@ theorem op12_liquidate_outflow_authorized_exact {input : Ptr} {s s' : SvmState}
       intro hm1; subst hm1
       rcases ite_or_elim kCont with kCont | kCont
       all_goals
-        (try iterate 6 (rcases (do_bind_ok_iff ..).mp kCont with ⟨_, _, _, kCont⟩))
+        (try iterate 8 (rcases (do_bind_ok_iff ..).mp kCont with ⟨_, _, _, kCont⟩))
         rcases ite_or_elim kCont with kCont | kCont
         · rcases ite_or_elim kCont with kCont | kCont
           all_goals

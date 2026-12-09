@@ -741,17 +741,270 @@ theorem computeMarginWithFloor_spec (effQty markPrice bps floor r : UInt64) (s s
     · simp only [hlt, ↓reduceIte]; have := UInt64.lt_iff_toNat_lt.mp hlt; omega
     · simp only [hlt, ↓reduceIte]; have : ¬ mReq.toNat < floor.toNat := fun h => hlt (UInt64.lt_iff_toNat_lt.mpr h); omega
 
+private theorem step_ok {α β : Type} {m : SolanaM α} {f : α → SolanaM β} {a : α} {b : β} {s s1 s' : SvmState}
+    (hm : m s = .ok a s1) (hf : f a s1 = .ok b s') : (m >>= f) s = .ok b s' := (bind_ok_iff ..).mpr ⟨a, s1, hm, hf⟩
+private theorem step_ld8 {β : Type} {p o : UInt64} {f : UInt8 → SolanaM β} {b : β} {s s' : SvmState}
+    (hf : f (s.readU8 (p + o)) s = .ok b s') : (loadU8 p o >>= f) s = .ok b s' := step_ok ((loadU8_ok_iff ..).mpr ⟨rfl, rfl⟩) hf
+private theorem step_ld64 {β : Type} {p o : UInt64} {f : UInt64 → SolanaM β} {b : β} {s s' : SvmState}
+    (hf : f (s.readU64 (p + o)) s = .ok b s') : (loadU64 p o >>= f) s = .ok b s' := step_ok ((loadU64_ok_iff ..).mpr ⟨rfl, rfl⟩) hf
+
+/-- Liveness for `Program.mulDiv64CeilSat`: succeeds for every positive
+    denominator (saturating, never overflows), with the exact `Nat` value. -/
+theorem mulDiv64CeilSat_succeeds (a b denom : UInt64) (s : SvmState)
+    (hDen : 0 < denom.toNat) (hSp : StackRoom s 8) :
+    ∃ r s', Program.mulDiv64CeilSat a b denom s = .ok r s' ∧
+      r.toNat = mulDivCeilSatNat a.toNat b.toNat denom.toNat ∧
+      AccMemUnchanged s s' ∧ StackStep s s' 8 := by
+  by_cases hHi : Program.mulHi64 a b ≥ denom
+  · have hOk : Program.mulDiv64CeilSat a b denom s = .ok 0xFFFFFFFFFFFFFFFF s := by
+      unfold Program.mulDiv64CeilSat; simp only [hHi, ↓reduceIte]; rfl
+    exact ⟨_, _, hOk, mulDiv64CeilSat_spec a b denom _ s s hSp hDen hOk⟩
+  · have hHiLt : (a.toNat * b.toNat) / 2 ^ 64 < denom.toNat := by
+      rw [← mulHi64_toNat]; exact Nat.lt_of_not_le fun h => hHi (UInt64.le_iff_toNat_le.mpr h)
+    have hMulLt : a.toNat * b.toNat < denom.toNat * 2 ^ 64 := by
+      have := Nat.div_add_mod (a.toNat * b.toNat) (2 ^ 64)
+      have := Nat.mod_lt (a.toNat * b.toNat) (by decide : 0 < 2 ^ 64); omega
+    obtain ⟨q, s', hOk, _, _, _⟩ := Math.mulDiv64_succeeds a b denom s
+      (fun h => by subst h; cases hDen) (Nat.div_lt_of_lt_mul hMulLt) (by have := hSp.1; omega)
+    have hRes : Program.mulDiv64CeilSat a b denom s = .ok
+        (if q == 0xFFFFFFFFFFFFFFFF then 0xFFFFFFFFFFFFFFFF
+         else if (a ||| b) ≤ 0xFFFFFFFF then (if (a * b) % denom == 0 then q else q + 1)
+         else if q * denom == a * b then q else q + 1) s' := by
+      unfold Program.mulDiv64CeilSat; simp only [hHi, ↓reduceIte]
+      refine step_ok hOk ?_; split; rfl; split <;> split <;> rfl
+    exact ⟨_, _, hRes, mulDiv64CeilSat_spec a b denom _ s s' hSp hDen hRes⟩
+
+/-- Stack-scratch frame of `Program.mulDiv64CeilSat`: every byte outside
+    `[s.stackSp - 8, s.stackSp)` is preserved (the only writer inside is
+    `Math.mulDiv64`, whose own frame is `mulDiv64_ok_spec`). -/
+theorem mulDiv64CeilSat_frame (a b denom r : UInt64) (s s' : SvmState)
+    (hSp : StackRoom s 8) (hok : Program.mulDiv64CeilSat a b denom s = .ok r s') :
+    ∀ x : UInt64, (x < s.stackSp - 8 ∨ s.stackSp ≤ x) → s'.mem x = s.mem x := by
+  unfold Program.mulDiv64CeilSat at hok
+  by_cases hHi : Program.mulHi64 a b ≥ denom
+  · simp only [hHi, ↓reduceIte, pure_ok_iff] at hok
+    rcases hok with ⟨_, rfl⟩
+    exact fun _ _ => rfl
+  · simp only [hHi, ↓reduceIte] at hok
+    rw [bind_ok_iff] at hok
+    rcases hok with ⟨q, s1, hMd, hRest⟩
+    have hFr := (Math.mulDiv64_ok_spec a b denom q s s1 hSp.1 hMd).2.2.2
+    have hs' : s' = s1 := by
+      by_cases hQmax : q = 0xFFFFFFFFFFFFFFFF
+      · simp only [hQmax, beq_self_eq_true, ↓reduceIte, pure_ok_iff] at hRest
+        exact hRest.2
+      · have hQf : (q == 0xFFFFFFFFFFFFFFFF) = false := beq_false_of_ne hQmax
+        simp only [hQf, Bool.false_eq_true, ↓reduceIte] at hRest
+        by_cases hSm : (a ||| b) ≤ 0xFFFFFFFF
+        · simp only [hSm, ↓reduceIte] at hRest
+          by_cases hRem : (a * b) % denom == 0
+          · simp only [hRem, ↓reduceIte, pure_ok_iff] at hRest
+            exact hRest.2
+          · simp only [hRem, Bool.false_eq_true, ↓reduceIte, pure_ok_iff] at hRest
+            exact hRest.2
+        · simp only [hSm, ↓reduceIte] at hRest
+          by_cases hEq : q * denom == a * b
+          · simp only [hEq, ↓reduceIte, pure_ok_iff] at hRest
+            exact hRest.2
+          · simp only [hEq, Bool.false_eq_true, ↓reduceIte, pure_ok_iff] at hRest
+            exact hRest.2
+    rw [hs']; exact hFr
+
+/-- Exact spec of `Program.adlEffQtyCeil` (issue #42): the ceiling pro-rata
+    effective quantity `effQtyCeilNat` — never below the leg's true share
+    under `oiSide ≤ rawSide`, and never above `rawB`. -/
+theorem adlEffQtyCeil_spec (rawB oiSide rawSide r : UInt64) (s s' : SvmState)
+    (hSp : StackRoom s 8) (hok : Program.adlEffQtyCeil rawB oiSide rawSide s = .ok r s') :
+    r.toNat = effQtyCeilNat rawB.toNat oiSide.toNat rawSide.toNat ∧
+    AccMemUnchanged s s' ∧ StackStep s s' 8 ∧
+    (∀ x : UInt64, (x < s.stackSp - 8 ∨ s.stackSp ≤ x) → s'.mem x = s.mem x) := by
+  unfold Program.adlEffQtyCeil at hok
+  by_cases hDeg : (oiSide == 0 || rawSide == 0) = true
+  · simp only [hDeg, ↓reduceIte, pure_ok_iff] at hok
+    rcases hok with ⟨rfl, hs'⟩; subst s'
+    refine ⟨?_, AccMemUnchanged.refl s, StackStep.refl s 8, fun _ _ => rfl⟩
+    have hDegN : oiSide.toNat = 0 ∨ rawSide.toNat = 0 := by
+      simp only [Bool.or_eq_true, beq_iff_eq] at hDeg
+      rcases hDeg with h | h <;> simp [h]
+    unfold effQtyCeilNat; simp only [hDegN, ↓reduceIte]
+  · have hRs : rawSide ≠ 0 := by
+      intro h; apply hDeg; simp [h]
+    have hOi : oiSide ≠ 0 := by
+      intro h; apply hDeg; simp [h]
+    have hDen : 0 < rawSide.toNat :=
+      Nat.pos_of_ne_zero (fun h => hRs (UInt64.toNat_inj.mp (by simp [h])))
+    have hNe : ¬ (oiSide.toNat = 0 ∨ rawSide.toNat = 0) := by
+      intro h
+      rcases h with h | h
+      · exact hOi (UInt64.toNat_inj.mp (by simp [h]))
+      · exact hRs (UInt64.toNat_inj.mp (by simp [h]))
+    simp only [hDeg, Bool.false_eq_true, ↓reduceIte, bind_ok_iff, pure_ok_iff] at hok
+    rcases hok with ⟨e, s1, hSat, rfl, hs'⟩; subst s'
+    have ⟨hVal, hAcc, hSt⟩ := mulDiv64CeilSat_spec rawB oiSide rawSide e s s1 hSp hDen hSat
+    have hFr := mulDiv64CeilSat_frame rawB oiSide rawSide e s s1 hSp hSat
+    refine ⟨?_, hAcc, hSt, hFr⟩
+    unfold effQtyCeilNat
+    simp only [hNe, ↓reduceIte, ← hVal]
+    by_cases hlt : e < rawB
+    · simp only [hlt, ↓reduceIte]
+      rw [Nat.min_eq_right (Nat.le_of_lt (UInt64.lt_iff_toNat_lt.mp hlt))]
+    · simp only [hlt, ↓reduceIte]
+      rw [Nat.min_eq_left (Nat.le_of_not_lt fun h => hlt (UInt64.lt_iff_toNat_lt.mpr h))]
+
+theorem adlEffQtyCeil_succeeds (rawB oiSide rawSide : UInt64) (s : SvmState)
+    (hSp : StackRoom s 8) :
+    ∃ r s', Program.adlEffQtyCeil rawB oiSide rawSide s = .ok r s' ∧
+      r.toNat = effQtyCeilNat rawB.toNat oiSide.toNat rawSide.toNat ∧
+      AccMemUnchanged s s' ∧ StackStep s s' 8 ∧
+      (∀ x : UInt64, (x < s.stackSp - 8 ∨ s.stackSp ≤ x) → s'.mem x = s.mem x) := by
+  by_cases hDeg : (oiSide == 0 || rawSide == 0) = true
+  · refine ⟨rawB, s, ?_, ?_, AccMemUnchanged.refl s, StackStep.refl s 8, fun _ _ => rfl⟩
+    · unfold Program.adlEffQtyCeil; simp only [hDeg, ↓reduceIte]; rfl
+    · have hDegN : oiSide.toNat = 0 ∨ rawSide.toNat = 0 := by
+        simp only [Bool.or_eq_true, beq_iff_eq] at hDeg
+        rcases hDeg with h | h <;> simp [h]
+      unfold effQtyCeilNat; simp only [hDegN, ↓reduceIte]
+  · have hRs : rawSide ≠ 0 := by
+      intro h; apply hDeg; simp [h]
+    have hDen : 0 < rawSide.toNat :=
+      Nat.pos_of_ne_zero (fun h => hRs (UInt64.toNat_inj.mp (by simp [h])))
+    obtain ⟨e, s1, hSat, hVal, hAcc, hSt⟩ := mulDiv64CeilSat_succeeds rawB oiSide rawSide s hDen hSp
+    have hOk : Program.adlEffQtyCeil rawB oiSide rawSide s =
+        .ok (if e < rawB then e else rawB) s1 := by
+      unfold Program.adlEffQtyCeil
+      simp only [hDeg, Bool.false_eq_true, ↓reduceIte]
+      exact (bind_ok_iff ..).mpr ⟨e, s1, hSat, rfl⟩
+    exact ⟨_, s1, hOk, (adlEffQtyCeil_spec _ _ _ _ _ _ hSp hOk).1,
+      (adlEffQtyCeil_spec _ _ _ _ _ _ hSp hOk).2.1, (adlEffQtyCeil_spec _ _ _ _ _ _ hSp hOk).2.2.1,
+      (adlEffQtyCeil_spec _ _ _ _ _ _ hSp hOk).2.2.2⟩
+
+/-- Exact value spec of `Program.legEffectiveQty` (issue #42): `0` on flat /
+    empty legs, else the ceiling pro-rata quantity `effQtyCeilNat`. -/
+theorem legEffectiveQty_value_spec (mData lp r : UInt64) (s s' : SvmState)
+    (hSp : StackRoom s 8) (hok : Program.legEffectiveQty mData lp s = .ok r s') :
+    AccMemUnchanged s s' ∧ StackStep s s' 8 ∧
+    (r.toNat = if (s.readU8 (lp + LegOff.side) == SIDE_FLAT ||
+        s.readU64 (lp + LegOff.rawBasis) == 0) = true then 0
+      else effQtyCeilNat (s.readU64 (lp + LegOff.rawBasis)).toNat
+        (s.readU64 (mData + if s.readU8 (lp + LegOff.side) == SIDE_LONG
+          then MktOff.oiLong else MktOff.oiShort)).toNat
+        (s.readU64 (mData + if s.readU8 (lp + LegOff.side) == SIDE_LONG
+          then MktOff.rawBasisLong else MktOff.rawBasisShort)).toNat) ∧
+    (∀ x : UInt64, (x < s.stackSp - 8 ∨ s.stackSp ≤ x) → s'.mem x = s.mem x) := by
+  unfold Program.legEffectiveQty at hok
+  have hok := bind_loadU64_ok (bind_loadU8_ok hok)
+  by_cases hC : (s.readU8 (lp + LegOff.side) == SIDE_FLAT ||
+      s.readU64 (lp + LegOff.rawBasis) == 0) = true
+  · simp only [hC, ↓reduceIte, pure_ok_iff] at hok; rcases hok with ⟨hr, hs'⟩; subst s'
+    exact ⟨AccMemUnchanged.refl s, StackStep.refl s 8, by rw [ite_eq_left hC, hr]; rfl,
+      fun _ _ => rfl⟩
+  · simp only [hC, Bool.false_eq_true, ↓reduceIte] at hok
+    have hok2 := bind_loadU64_ok (bind_loadU64_ok hok)
+    have ⟨hVal, hMem, hSt, hFr⟩ := adlEffQtyCeil_spec _ _ _ r s s' hSp hok2
+    exact ⟨hMem, hSt, by rw [ite_eq_right hC]; exact hVal, hFr⟩
+
+theorem legEffectiveQty_succeeds_value (mData lp : UInt64) (s : SvmState)
+    (hSp : StackRoom s 8) :
+    ∃ r s', Program.legEffectiveQty mData lp s = .ok r s' ∧
+      AccMemUnchanged s s' ∧ StackStep s s' 8 ∧
+      (r.toNat = if (s.readU8 (lp + LegOff.side) == SIDE_FLAT ||
+          s.readU64 (lp + LegOff.rawBasis) == 0) = true then 0
+        else effQtyCeilNat (s.readU64 (lp + LegOff.rawBasis)).toNat
+          (s.readU64 (mData + if s.readU8 (lp + LegOff.side) == SIDE_LONG
+            then MktOff.oiLong else MktOff.oiShort)).toNat
+          (s.readU64 (mData + if s.readU8 (lp + LegOff.side) == SIDE_LONG
+            then MktOff.rawBasisLong else MktOff.rawBasisShort)).toNat) ∧
+      (∀ x : UInt64, (x < s.stackSp - 8 ∨ s.stackSp ≤ x) → s'.mem x = s.mem x) := by
+  by_cases hC : (s.readU8 (lp + LegOff.side) == SIDE_FLAT ||
+      s.readU64 (lp + LegOff.rawBasis) == 0) = true
+  · refine ⟨0, s, ?_, AccMemUnchanged.refl s, StackStep.refl s 8,
+      by rw [ite_eq_left hC]; rfl, fun _ _ => rfl⟩
+    unfold Program.legEffectiveQty
+    exact step_ld8 (step_ld64 (by simp only [hC, ↓reduceIte]; rfl))
+  · have hCF : (s.readU8 (lp + LegOff.side) == SIDE_FLAT ||
+        s.readU64 (lp + LegOff.rawBasis) == 0) = false := Bool.eq_false_iff.mpr hC
+    obtain ⟨r, s', hCeil, hVal, hAcc, hSt, hFr⟩ := adlEffQtyCeil_succeeds _ _ _ s hSp
+    refine ⟨r, s', ?_, hAcc, hSt, ?_, hFr⟩
+    · unfold Program.legEffectiveQty
+      exact step_ld8 (step_ld64 (by simp only [hCF, Bool.false_eq_true, ↓reduceIte]; exact step_ld64 (step_ld64 hCeil)))
+    · rw [ite_eq_right hC]; exact hVal
+
 theorem legEffectiveQty_spec (mData lp r : UInt64) (s s' : SvmState)
     (hSp : StackRoom s 8) (hok : Program.legEffectiveQty mData lp s = .ok r s') :
     AccMemUnchanged s s' ∧ StackStep s s' 8 := by
+  have ⟨hAcc, hSt, _⟩ := legEffectiveQty_value_spec mData lp r s s' hSp hok
+  exact ⟨hAcc, hSt⟩
+
+/-- Env preservation of `Program.mulDiv64CeilSat`: runtime metadata
+    (`cpiHandler`, `callerProgramId`, `txDataAllocated`, `slot`) is
+    untouched — the only stateful step inside is `Math.mulDiv64`, whose
+    end state is `s` up to stack scratch (`mulDiv64_state_eq`). -/
+theorem mulDiv64CeilSat_preserves_env (a b denom r : UInt64) (s s' : SvmState)
+    (hok : Program.mulDiv64CeilSat a b denom s = .ok r s') :
+    s'.cpiHandler = s.cpiHandler ∧ s'.callerProgramId = s.callerProgramId ∧
+    s'.txDataAllocated = s.txDataAllocated ∧ s'.slot = s.slot := by
+  unfold Program.mulDiv64CeilSat at hok
+  by_cases hHi : Program.mulHi64 a b ≥ denom
+  · simp only [hHi, ↓reduceIte, pure_ok_iff] at hok
+    rcases hok with ⟨_, rfl⟩
+    exact ⟨rfl, rfl, rfl, rfl⟩
+  · simp only [hHi, ↓reduceIte] at hok
+    rw [bind_ok_iff] at hok
+    rcases hok with ⟨q, s1, hMd, hRest⟩
+    have hEnv : s1.cpiHandler = s.cpiHandler ∧ s1.callerProgramId = s.callerProgramId ∧
+        s1.txDataAllocated = s.txDataAllocated ∧ s1.slot = s.slot := by
+      rcases MathSpecs.mulDiv64_state_eq a b denom q s s1 hMd with rfl | rfl <;>
+        exact ⟨rfl, rfl, rfl, rfl⟩
+    have hs' : s' = s1 := by
+      by_cases hQmax : q = 0xFFFFFFFFFFFFFFFF
+      · simp only [hQmax, beq_self_eq_true, ↓reduceIte, pure_ok_iff] at hRest
+        exact hRest.2
+      · have hQf : (q == 0xFFFFFFFFFFFFFFFF) = false := beq_false_of_ne hQmax
+        simp only [hQf, Bool.false_eq_true, ↓reduceIte] at hRest
+        by_cases hSm : (a ||| b) ≤ 0xFFFFFFFF
+        · simp only [hSm, ↓reduceIte] at hRest
+          by_cases hRem : (a * b) % denom == 0
+          · simp only [hRem, ↓reduceIte, pure_ok_iff] at hRest
+            exact hRest.2
+          · simp only [hRem, Bool.false_eq_true, ↓reduceIte, pure_ok_iff] at hRest
+            exact hRest.2
+        · simp only [hSm, ↓reduceIte] at hRest
+          by_cases hEq : q * denom == a * b
+          · simp only [hEq, ↓reduceIte, pure_ok_iff] at hRest
+            exact hRest.2
+          · simp only [hEq, Bool.false_eq_true, ↓reduceIte, pure_ok_iff] at hRest
+            exact hRest.2
+    rw [hs']; exact hEnv
+
+/-- Env preservation of `Program.adlEffQtyCeil` (metadata untouched). -/
+theorem adlEffQtyCeil_preserves_env (rawB oiSide rawSide r : UInt64) (s s' : SvmState)
+    (hok : Program.adlEffQtyCeil rawB oiSide rawSide s = .ok r s') :
+    s'.cpiHandler = s.cpiHandler ∧ s'.callerProgramId = s.callerProgramId ∧
+    s'.txDataAllocated = s.txDataAllocated ∧ s'.slot = s.slot := by
+  unfold Program.adlEffQtyCeil at hok
+  by_cases hDeg : (oiSide == 0 || rawSide == 0) = true
+  · simp only [hDeg, ↓reduceIte, pure_ok_iff] at hok
+    rcases hok with ⟨_, rfl⟩
+    exact ⟨rfl, rfl, rfl, rfl⟩
+  · simp only [hDeg, Bool.false_eq_true, ↓reduceIte, bind_ok_iff, pure_ok_iff] at hok
+    rcases hok with ⟨e, s1, hSat, rfl, hs'⟩; subst s'
+    exact mulDiv64CeilSat_preserves_env rawB oiSide rawSide e s s1 hSat
+
+/-- Env preservation of `Program.legEffectiveQty` (metadata untouched). -/
+theorem legEffectiveQty_preserves_env (mData lp r : UInt64) (s s' : SvmState)
+    (hok : Program.legEffectiveQty mData lp s = .ok r s') :
+    s'.cpiHandler = s.cpiHandler ∧ s'.callerProgramId = s.callerProgramId ∧
+    s'.txDataAllocated = s.txDataAllocated ∧ s'.slot = s.slot := by
   unfold Program.legEffectiveQty at hok
   have hok := bind_loadU64_ok (bind_loadU8_ok hok)
-  by_cases hC : (s.readU8 (lp + LegOff.side) == SIDE_FLAT || s.readU64 (lp + LegOff.rawBasis) == 0) = true
-  · simp only [hC, ↓reduceIte, pure_ok_iff] at hok; rcases hok with ⟨_, hs'⟩; subst s'
-    exact ⟨AccMemUnchanged.refl s, StackStep.refl s 8⟩
+  by_cases hC : (s.readU8 (lp + LegOff.side) == SIDE_FLAT ||
+      s.readU64 (lp + LegOff.rawBasis) == 0) = true
+  · simp only [hC, ↓reduceIte, pure_ok_iff] at hok
+    rcases hok with ⟨_, rfl⟩
+    exact ⟨rfl, rfl, rfl, rfl⟩
   · simp only [hC, Bool.false_eq_true, ↓reduceIte] at hok
-    have ⟨_, _, _, _, hStep, hMem, _, _⟩ := MathSpecs.mulDiv64_full_spec _ _ ADL_ONE r s s' hSp (bind_loadU64_ok hok)
-    exact ⟨hMem, hStep⟩
+    have hok2 := bind_loadU64_ok (bind_loadU64_ok hok)
+    exact adlEffQtyCeil_preserves_env _ _ _ _ _ _ hok2
 
 theorem proportionalRawRedU64_spec (qty rawLeg rawSide oiSide r : UInt64) (s s' : SvmState)
     (hSp : StackRoom s 8) (hok : Program.proportionalRawRedU64 qty rawLeg rawSide oiSide s = .ok r s') :

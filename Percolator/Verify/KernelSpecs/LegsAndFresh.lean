@@ -576,8 +576,9 @@ theorem kernel_syncLegMargins_liq_spec (mData fData slotIdx curSlot : UInt64) (s
     let lp := Program.legPtrAt fData slotIdx
     let side := s.readU8 (lp + LegOff.side)
     let rawB := s.readU64 (lp + LegOff.rawBasis)
-    let adl := s.readU64 (mData + (if side == SIDE_LONG then MktOff.adlLong else MktOff.adlShort))
-    let eff := mulDivNat rawB.toNat adl.toNat ADL_ONE.toNat
+    let oiSide := s.readU64 (mData + (if side == SIDE_LONG then MktOff.oiLong else MktOff.oiShort))
+    let rawSide := s.readU64 (mData + (if side == SIDE_LONG then MktOff.rawBasisLong else MktOff.rawBasisShort))
+    let eff := Spec.effQtyCeilNat rawB.toNat oiSide.toNat rawSide.toNat
     (side = SIDE_FLAT ∨ rawB = 0 → s'.readU64 (lp + LegOff.lockedMm) = 0) ∧
     (side ≠ SIDE_FLAT → 0 < rawB.toNat →
       (s'.readU64 (lp + LegOff.cachedMm)).toNat =
@@ -602,26 +603,23 @@ theorem kernel_syncLegMargins_liq_spec (mData fData slotIdx curSlot : UInt64) (s
   have hEffEq : AccMemUnchanged s s1 ∧ StackStep s s1 8 ∧
       ((s.readU8 (lp + LegOff.side) = SIDE_FLAT ∨ s.readU64 (lp + LegOff.rawBasis) = 0) → eff = 0) ∧
       (s.readU8 (lp + LegOff.side) ≠ SIDE_FLAT → 0 < (s.readU64 (lp + LegOff.rawBasis)).toNat →
-        eff.toNat = mulDivNat (s.readU64 (lp + LegOff.rawBasis)).toNat
-          (s.readU64 (mData + (if s.readU8 (lp + LegOff.side) == SIDE_LONG then MktOff.adlLong else MktOff.adlShort))).toNat ADL_ONE.toNat) := by
-    unfold Program.legEffectiveQty at hEff
-    have hEff := bind_loadU64_ok (bind_loadU8_ok hEff)
-    split at hEff
-    · next hC =>
-      rw [pure_ok_iff] at hEff; rcases hEff with ⟨rfl, hs1⟩; subst s1
-      have hC' : s.readU8 (lp + LegOff.side) = SIDE_FLAT ∨ s.readU64 (lp + LegOff.rawBasis) = 0 := by
-        simp only [Bool.or_eq_true, beq_iff_eq] at hC; exact hC
-      refine ⟨AccMemUnchanged.refl _, StackStep.refl _ _, fun _ => rfl, fun hS hR => ?_⟩
-      rcases hC' with h1 | h2
-      · exact absurd h1 hS
-      · have h0 : (0 : UInt64).toNat = 0 := rfl
-        exact absurd (congrArg UInt64.toNat h2) (by omega)
-    · next hC =>
-      have ⟨_, hEqM, _, _, hSt, hMem, _, _⟩ := MathSpecs.mulDiv64_full_spec _ _ ADL_ONE eff s s1 (hSp.mono (by omega)) (bind_loadU64_ok hEff)
-      have hNotC : ¬ (s.readU8 (lp + LegOff.side) = SIDE_FLAT ∨ s.readU64 (lp + LegOff.rawBasis) = 0) := by
-        intro hOr; apply hC; simp only [Bool.or_eq_true, beq_iff_eq]; exact hOr
-      refine ⟨hMem, hSt, fun hOr => absurd hOr hNotC, fun _ _ => ?_⟩
-      unfold mulDivNat; exact hEqM
+        eff.toNat = Spec.effQtyCeilNat (s.readU64 (lp + LegOff.rawBasis)).toNat
+          (s.readU64 (mData + (if s.readU8 (lp + LegOff.side) == SIDE_LONG then MktOff.oiLong else MktOff.oiShort))).toNat
+          (s.readU64 (mData + (if s.readU8 (lp + LegOff.side) == SIDE_LONG then MktOff.rawBasisLong else MktOff.rawBasisShort))).toNat) := by
+    have ⟨hAcc, hSt, hVal, _⟩ := legEffectiveQty_value_spec mData lp eff s s1 (hSp.mono (by omega)) hEff
+    refine ⟨hAcc, hSt, ?_, ?_⟩
+    · intro hOr
+      have hC : (s.readU8 (lp + LegOff.side) == SIDE_FLAT || s.readU64 (lp + LegOff.rawBasis) == 0) = true := by
+        simp only [Bool.or_eq_true, beq_iff_eq]; exact hOr
+      have hN : eff.toNat = 0 := by rw [hVal, ite_eq_left hC]
+      exact UInt64.toNat_inj.mp (by rw [hN]; rfl)
+    · intro hS hR
+      have hC : ¬ ((s.readU8 (lp + LegOff.side) == SIDE_FLAT || s.readU64 (lp + LegOff.rawBasis) == 0) = true) := by
+        intro hC; rcases Bool.or_eq_true_iff.mp hC with h1 | h2
+        · exact hS (beq_iff_eq.mp h1)
+        · have h0 : (s.readU64 (lp + LegOff.rawBasis)).toNat = 0 := by rw [beq_iff_eq.mp h2]; rfl
+          omega
+      rw [hVal, ite_eq_right hC]
   rcases hEffEq with ⟨hAcc1, hSt1, hEffZero, hEffPos⟩
   have hSp1 := hSt1.room_after (need := 32) hSp
   have hEqM1 : ∀ o : UInt64, o.toNat + 8 ≤ MktOff.size.toNat → s1.readU64 (mData + o) = s.readU64 (mData + o) := fun o hf' =>
@@ -2904,7 +2902,8 @@ theorem kernel_settleAndRefreshLeg_liq_record_spec
     let freeCap1 := (s.readU64 (fData + PflOff.capital)).toNat
     let legLock1 := (s.readU64 (lp + LegOff.lockedMm)).toNat
     let bufCharge := min sf.toNat (s.readU64 (mData + MktOff.buffer)).toNat
-    let adlSide := (s.readU64 (mData + (if side == SIDE_LONG then MktOff.adlLong else MktOff.adlShort))).toNat
+    let oiSide := (s.readU64 (mData + (if side == SIDE_LONG then MktOff.oiLong else MktOff.oiShort))).toNat
+    let rawSide := (s.readU64 (mData + (if side == SIDE_LONG then MktOff.rawBasisLong else MktOff.rawBasisShort))).toNat
     let markP := (s.readU64 (mData + MktOff.markPrice)).toNat
     let mmBps := (s.readU64 (mData + MktOff.mmBps)).toNat
     let minMm := (s.readU64 (mData + MktOff.minMm)).toNat
@@ -2931,7 +2930,7 @@ theorem kernel_settleAndRefreshLeg_liq_record_spec
         (s.readU64 (mData + MktOff.totalPosPnl)).toNat +
           (s'.readU64 (mData + MktOff.realizedPool)).toNat +
           (s.readU64 (mData + MktOff.insFronted)).toNat + r.gain + r.shortfall) ∧
-      legMm2 = marginWithFloorActiveNat side rawB.toNat (mulDivNat rawB.toNat adlSide ADL_ONE.toNat) markP mmBps minMm ∧
+      legMm2 = marginWithFloorActiveNat side rawB.toNat (Spec.effQtyCeilNat rawB.toNat oiSide rawSide) markP mmBps minMm ∧
       legLock2 ≤ legMm2 ∧ (legLock2 = legMm2 ∨ freeCap2 = 0) ∧
       (0 < sf.toNat → freeCap2 = 0 ∧ legLock2 = 0 ∧ posPnl2 = 0) ∧
       posPnl2 ≤ r.posPnl + r.gain ∧
@@ -2967,11 +2966,16 @@ theorem kernel_settleAndRefreshLeg_liq_record_spec
   let bufCharge := min sf.toNat (s.readU64 (mData + MktOff.buffer)).toNat
   let adlOff : UInt64 := if side == SIDE_LONG then MktOff.adlLong else MktOff.adlShort
   have hAdlFit : adlOff.toNat + 8 ≤ MktOff.size.toNat := by dsimp only [adlOff]; split <;> decide
+  let oiOff : UInt64 := if side == SIDE_LONG then MktOff.oiLong else MktOff.oiShort
+  let rOff : UInt64 := if side == SIDE_LONG then MktOff.rawBasisLong else MktOff.rawBasisShort
+  have hOiFit : oiOff.toNat + 8 ≤ MktOff.size.toNat := by dsimp only [oiOff]; split <;> decide
+  have hRFit : rOff.toNat + 8 ≤ MktOff.size.toNat := by dsimp only [rOff]; split <;> decide
   have hTailLiq : ∀ (sMid : SvmState) (pp1 sf1 : UInt64) (gain loss1 : Nat),
       StackRoom sMid 48 →
       sMid.readU8 (lp + LegOff.side) = side →
       sMid.readU64 (lp + LegOff.rawBasis) = rawB →
-      sMid.readU64 (mData + adlOff) = s.readU64 (mData + adlOff) →
+      sMid.readU64 (mData + oiOff) = s.readU64 (mData + oiOff) →
+      sMid.readU64 (mData + rOff) = s.readU64 (mData + rOff) →
       sMid.readU64 (mData + MktOff.markPrice) = s.readU64 (mData + MktOff.markPrice) →
       sMid.readU64 (mData + MktOff.mmBps) = s.readU64 (mData + MktOff.mmBps) →
       sMid.readU64 (mData + MktOff.minMm) = s.readU64 (mData + MktOff.minMm) →
@@ -3015,7 +3019,7 @@ theorem kernel_settleAndRefreshLeg_liq_record_spec
             (s'.readU64 (mData + MktOff.realizedPool)).toNat +
             (s.readU64 (mData + MktOff.insFronted)).toNat + r.gain + r.shortfall) ∧
         (s'.readU64 (lp + LegOff.cachedMm)).toNat = marginWithFloorActiveNat side rawB.toNat
-          (mulDivNat rawB.toNat (s.readU64 (mData + adlOff)).toNat ADL_ONE.toNat)
+          (Spec.effQtyCeilNat rawB.toNat (s.readU64 (mData + oiOff)).toNat (s.readU64 (mData + rOff)).toNat)
           (s.readU64 (mData + MktOff.markPrice)).toNat (s.readU64 (mData + MktOff.mmBps)).toNat
           (s.readU64 (mData + MktOff.minMm)).toNat ∧
         (s'.readU64 (lp + LegOff.lockedMm)).toNat ≤ (s'.readU64 (lp + LegOff.cachedMm)).toNat ∧
@@ -3025,7 +3029,7 @@ theorem kernel_settleAndRefreshLeg_liq_record_spec
         freeCap1 + legLock1 ≤ (s'.readU64 (fData + PflOff.capital)).toNat + (s'.readU64 (lp + LegOff.lockedMm)).toNat + r.loss ∧
         (s'.readU64 (fData + PflOff.capital)).toNat + (s'.readU64 (lp + LegOff.lockedMm)).toNat + (s'.readU64 (lp + LegOff.posPnl)).toNat + r.loss ≤
           freeCap1 + legLock1 + r.posPnl + r.gain + sf.toNat := by
-    intro sMid pp1 sf1 gain loss1 hSpM hSideM hRawM hAdlM hMpM hMmM hMinM hP4M hBalM hLbM hZeroM hPpLe hSfLe hLossEq hGainLe hTail
+    intro sMid pp1 sf1 gain loss1 hSpM hSideM hRawM hOiM hRawSM hMpM hMmM hMinM hP4M hBalM hLbM hZeroM hPpLe hSfLe hLossEq hGainLe hTail
     rw [bind_ok_iff] at hTail; rcases hTail with ⟨_, s1, hEK, hTail⟩; rw [storeU64_ok_iff] at hEK; subst s1
     rw [bind_ok_iff] at hTail; rcases hTail with ⟨pp2, s2, hReal, hTail⟩
     have hSp1 : StackRoom (sMid.writeU64 (lp + LegOff.entryK) kSide) 48 := by unfold StackRoom; exact hSpM
@@ -3130,13 +3134,19 @@ theorem kernel_settleAndRefreshLeg_liq_record_spec
             mem_writeU64_outside_span s2 _ x _ (hNW_L LegOff.posPnl (by decide)) fun hin =>
               not_inSpan_of_spansDisjoint hDisjMLp (hLpV.inSpan_sub (by decide) hin) (hm.inSpan_sub hf' hx),
           hEq2_M o hf' d1 d2 d3 d4 d5, hEqEK_M o hf']
-    have hAdlD1 : ({ off := adlOff, size := 8 } : FieldSpan).disjoint { off := MktOff.totalPosPnl, size := 8 } = true := by dsimp [adlOff]; split <;> decide
-    have hAdlD2 : ({ off := adlOff, size := 8 } : FieldSpan).disjoint { off := MktOff.realizedPool, size := 8 } = true := by dsimp [adlOff]; split <;> decide
-    have hAdlD3 : ({ off := adlOff, size := 8 } : FieldSpan).disjoint { off := MktOff.insurance, size := 8 } = true := by dsimp [adlOff]; split <;> decide
-    have hAdlD4 : ({ off := adlOff, size := 8 } : FieldSpan).disjoint { off := MktOff.insFronted, size := 8 } = true := by dsimp [adlOff]; split <;> decide
-    have hAdlD5 : ({ off := adlOff, size := 8 } : FieldSpan).disjoint { off := MktOff.cumFronted, size := 8 } = true := by dsimp [adlOff]; split <;> decide
+    have hOiD1 : ({ off := oiOff, size := 8 } : FieldSpan).disjoint { off := MktOff.totalPosPnl, size := 8 } = true := by dsimp [oiOff]; split <;> decide
+    have hOiD2 : ({ off := oiOff, size := 8 } : FieldSpan).disjoint { off := MktOff.realizedPool, size := 8 } = true := by dsimp [oiOff]; split <;> decide
+    have hOiD3 : ({ off := oiOff, size := 8 } : FieldSpan).disjoint { off := MktOff.insurance, size := 8 } = true := by dsimp [oiOff]; split <;> decide
+    have hOiD4 : ({ off := oiOff, size := 8 } : FieldSpan).disjoint { off := MktOff.insFronted, size := 8 } = true := by dsimp [oiOff]; split <;> decide
+    have hOiD5 : ({ off := oiOff, size := 8 } : FieldSpan).disjoint { off := MktOff.cumFronted, size := 8 } = true := by dsimp [oiOff]; split <;> decide
+    have hRD1 : ({ off := rOff, size := 8 } : FieldSpan).disjoint { off := MktOff.totalPosPnl, size := 8 } = true := by dsimp [rOff]; split <;> decide
+    have hRD2 : ({ off := rOff, size := 8 } : FieldSpan).disjoint { off := MktOff.realizedPool, size := 8 } = true := by dsimp [rOff]; split <;> decide
+    have hRD3 : ({ off := rOff, size := 8 } : FieldSpan).disjoint { off := MktOff.insurance, size := 8 } = true := by dsimp [rOff]; split <;> decide
+    have hRD4 : ({ off := rOff, size := 8 } : FieldSpan).disjoint { off := MktOff.insFronted, size := 8 } = true := by dsimp [rOff]; split <;> decide
+    have hRD5 : ({ off := rOff, size := 8 } : FieldSpan).disjoint { off := MktOff.cumFronted, size := 8 } = true := by dsimp [rOff]; split <;> decide
     have hSyM_Eq := hSyL.2.1 (by rw [hEq3_Side]; exact hSideNe) (by rw [hEq3_Raw]; exact hRawPos)
-    rw [hEq3_Side, hEq3_Raw, hEq3_M adlOff hAdlFit hAdlD1 hAdlD2 hAdlD3 hAdlD4 hAdlD5, hAdlM,
+    rw [hEq3_Side, hEq3_Raw, hEq3_M oiOff hOiFit hOiD1 hOiD2 hOiD3 hOiD4 hOiD5, hOiM,
+        hEq3_M rOff hRFit hRD1 hRD2 hRD3 hRD4 hRD5, hRawSM,
         hEq3_M MktOff.markPrice (by decide) (by decide) (by decide) (by decide) (by decide) (by decide), hMpM,
         hEq3_M MktOff.mmBps (by decide) (by decide) (by decide) (by decide) (by decide) (by decide), hMmM,
         hEq3_M MktOff.minMm (by decide) (by decide) (by decide) (by decide) (by decide) (by decide), hMinM] at hSyM_Eq
@@ -3216,9 +3226,11 @@ theorem kernel_settleAndRefreshLeg_liq_record_spec
       hm.memEqOutside_readU64 (R := fun _ => False) (by decide) hAcc1.to_memStackOr (fun _ _ h => h)
     let gainReal := (Program.satAddGain rawG (s.readU64 (lp + LegOff.posPnl)) (s1.readU64 (mData + MktOff.totalPosPnl))).toNat
     have hAdlDj : ({ off := adlOff, size := 8 } : FieldSpan).disjoint { off := MktOff.totalPosPnl, size := 8 } = true := by dsimp [adlOff]; split <;> decide
+    have hOiDj : ({ off := oiOff, size := 8 } : FieldSpan).disjoint { off := MktOff.totalPosPnl, size := 8 } = true := by dsimp [oiOff]; split <;> decide
+    have hRDj : ({ off := rOff, size := 8 } : FieldSpan).disjoint { off := MktOff.totalPosPnl, size := 8 } = true := by dsimp [rOff]; split <;> decide
     have h0N : (0 : UInt64).toNat = 0 := rfl
     exact hTailLiq s2 pp1 0 gainReal 0 hSpRoom2 (hEqL8_2 LegOff.side (by decide)) (hEqL64_2 LegOff.rawBasis (by decide))
-      (hEqM2 adlOff hAdlFit hAdlDj) (hEqM2 MktOff.markPrice (by decide) (by decide))
+      (hEqM2 oiOff hOiFit hOiDj) (hEqM2 rOff hRFit hRDj) (hEqM2 MktOff.markPrice (by decide) (by decide))
       (hEqM2 MktOff.mmBps (by decide) (by decide)) (hEqM2 MktOff.minMm (by decide) (by decide))
       (by dsimp only [gainReal]; rw [hMP2, hEqMP_A, hEqM2 MktOff.realizedPool (by decide) (by decide), hEqM2 MktOff.insFronted (by decide) (by decide), h0N, Nat.zero_min]; omega)
       (by rw [hEqF2 PflOff.capital (by decide), hEqL64_2 LegOff.lockedMm (by decide), hPp1, h0N]; dsimp only [gainReal]; omega)
@@ -3349,6 +3361,22 @@ theorem kernel_settleAndRefreshLeg_liq_record_spec
       have hAdlDj5 : ({ off := adlOff, size := 8 } : FieldSpan).disjoint { off := MktOff.insFronted, size := 8 } = true := by dsimp [adlOff]; split <;> decide
       have hAdlDj6 : ({ off := adlOff, size := 8 } : FieldSpan).disjoint { off := MktOff.cumRepaid, size := 8 } = true := by dsimp [adlOff]; split <;> decide
       have hAdlDj7 : ({ off := adlOff, size := 8 } : FieldSpan).disjoint { off := MktOff.cumBadDebtPaid, size := 8 } = true := by dsimp [adlOff]; split <;> decide
+      have hOiDjS : ({ off := oiOff, size := 8 } : FieldSpan).disjoint { off := MktOff.status, size := 1 } = true := by dsimp [oiOff]; split <;> decide
+      have hOiDj1 : ({ off := oiOff, size := 8 } : FieldSpan).disjoint { off := MktOff.totalPosPnl, size := 8 } = true := by dsimp [oiOff]; split <;> decide
+      have hOiDj2 : ({ off := oiOff, size := 8 } : FieldSpan).disjoint { off := MktOff.buffer, size := 8 } = true := by dsimp [oiOff]; split <;> decide
+      have hOiDj3 : ({ off := oiOff, size := 8 } : FieldSpan).disjoint { off := MktOff.realizedPool, size := 8 } = true := by dsimp [oiOff]; split <;> decide
+      have hOiDj4 : ({ off := oiOff, size := 8 } : FieldSpan).disjoint { off := MktOff.insurance, size := 8 } = true := by dsimp [oiOff]; split <;> decide
+      have hOiDj5 : ({ off := oiOff, size := 8 } : FieldSpan).disjoint { off := MktOff.insFronted, size := 8 } = true := by dsimp [oiOff]; split <;> decide
+      have hOiDj6 : ({ off := oiOff, size := 8 } : FieldSpan).disjoint { off := MktOff.cumRepaid, size := 8 } = true := by dsimp [oiOff]; split <;> decide
+      have hOiDj7 : ({ off := oiOff, size := 8 } : FieldSpan).disjoint { off := MktOff.cumBadDebtPaid, size := 8 } = true := by dsimp [oiOff]; split <;> decide
+      have hRDjS : ({ off := rOff, size := 8 } : FieldSpan).disjoint { off := MktOff.status, size := 1 } = true := by dsimp [rOff]; split <;> decide
+      have hRDj1 : ({ off := rOff, size := 8 } : FieldSpan).disjoint { off := MktOff.totalPosPnl, size := 8 } = true := by dsimp [rOff]; split <;> decide
+      have hRDj2 : ({ off := rOff, size := 8 } : FieldSpan).disjoint { off := MktOff.buffer, size := 8 } = true := by dsimp [rOff]; split <;> decide
+      have hRDj3 : ({ off := rOff, size := 8 } : FieldSpan).disjoint { off := MktOff.realizedPool, size := 8 } = true := by dsimp [rOff]; split <;> decide
+      have hRDj4 : ({ off := rOff, size := 8 } : FieldSpan).disjoint { off := MktOff.insurance, size := 8 } = true := by dsimp [rOff]; split <;> decide
+      have hRDj5 : ({ off := rOff, size := 8 } : FieldSpan).disjoint { off := MktOff.insFronted, size := 8 } = true := by dsimp [rOff]; split <;> decide
+      have hRDj6 : ({ off := rOff, size := 8 } : FieldSpan).disjoint { off := MktOff.cumRepaid, size := 8 } = true := by dsimp [rOff]; split <;> decide
+      have hRDj7 : ({ off := rOff, size := 8 } : FieldSpan).disjoint { off := MktOff.cumBadDebtPaid, size := 8 } = true := by dsimp [rOff]; split <;> decide
       rw [hEq1F PflOff.capital (by decide), hEq1L64 LegOff.lockedMm (by decide)] at hFL
       rw [hEq1L64 LegOff.lockedMm (by decide)] at hSfLe
       rw [hEq1M MktOff.totalPosPnl (by decide), hEq1M MktOff.realizedPool (by decide), hEq1M MktOff.insFronted (by decide), hEq1M MktOff.buffer (by decide)] at hP4B
@@ -3360,7 +3388,8 @@ theorem kernel_settleAndRefreshLeg_liq_record_spec
         · rename_i hn; exact absurd ⟨hSideNe, hRawPos, hLtN⟩ hn
       exact hTailLiq s3 pp1 sf1 0 lossU.toNat hSp3
         (hEq3L8_0 LegOff.side (by decide) (by decide)) (hEq3L64_0 LegOff.rawBasis (by decide) (by decide))
-        (hEq3M_0 adlOff hAdlFit hAdlDjS hAdlDj1 hAdlDj2 hAdlDj3 hAdlDj4 hAdlDj5 hAdlDj6 hAdlDj7)
+        (hEq3M_0 oiOff hOiFit hOiDjS hOiDj1 hOiDj2 hOiDj3 hOiDj4 hOiDj5 hOiDj6 hOiDj7)
+        (hEq3M_0 rOff hRFit hRDjS hRDj1 hRDj2 hRDj3 hRDj4 hRDj5 hRDj6 hRDj7)
         (hEq3M_0 MktOff.markPrice (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
         (hEq3M_0 MktOff.mmBps (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
         (hEq3M_0 MktOff.minMm (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
@@ -3383,7 +3412,7 @@ theorem kernel_settleAndRefreshLeg_liq_record_spec
       have hLeK : entryK.toNat ≥ kSide.toNat :=
         Nat.le_of_not_lt fun hlt => hWin (UInt64.lt_iff_toNat_lt.mpr hlt)
       exact hTailLiq s (s.readU64 (lp + LegOff.posPnl)) 0 0 0 (hSp.mono (by omega))
-        rfl rfl rfl rfl rfl rfl
+        rfl rfl rfl rfl rfl rfl rfl
         (by rw [h0N, Nat.zero_min]) (by rw [h0N]) (by omega)
         (fun h => absurd h (by omega)) (by omega) (by rw [h0N]; exact Nat.zero_le _)
         (by split; { rename_i hC; omega }; { rfl })
@@ -3950,9 +3979,8 @@ theorem verifyLegFreshAgainstMkt_spec (pflData lp mkt progId curSlot : UInt64)
     have hok := bind_loadU64_ok hok
     have hok := bind_loadU64_ok hok
     have hok := bind_loadU64_ok hok
-    have hok := bind_loadU64_ok hok
-    rw [bind_ok_iff] at hok; rcases hok with ⟨effRaw, s1, hMul, hok⟩
-    have ⟨_, _, _, _, hSt1, hAcc1, _, _⟩ := MathSpecs.mulDiv64_full_spec _ _ ADL_ONE effRaw s s1 (hSp.mono (by omega)) hMul
+    rw [bind_ok_iff] at hok; rcases hok with ⟨effRaw, s1, hEff, hok⟩
+    have ⟨hAcc1, hSt1⟩ := legEffectiveQty_spec _ _ effRaw s s1 (hSp.mono (by omega)) hEff
     rw [bind_ok_iff] at hok; rcases hok with ⟨expMm, s2, hMm, hok⟩
     have ⟨_, hAcc2, hSt2⟩ := computeMarginWithFloor_spec effRaw _ _ _ expMm s1 s2 (hSt1.room_after (need := 16) hSp) hMm
     have hok := bind_loadU64_ok hok
@@ -4005,9 +4033,8 @@ theorem verifyLegFreshAgainstMkt_active_margin_spec (pflData lp mkt progId curSl
   have hok := bind_loadU64_ok hok
   have hok := bind_loadU64_ok hok
   have hok := bind_loadU64_ok hok
-  have hok := bind_loadU64_ok hok
-  rw [bind_ok_iff] at hok; rcases hok with ⟨effRaw, s1, hMul, hok⟩
-  have ⟨_, _, _, _, hSt1, hAcc1, _, _⟩ := MathSpecs.mulDiv64_full_spec _ _ ADL_ONE effRaw s s1 (hSp.mono (by omega)) hMul
+  rw [bind_ok_iff] at hok; rcases hok with ⟨effRaw, s1, hEff, hok⟩
+  have ⟨hAcc1, hSt1⟩ := legEffectiveQty_spec _ _ effRaw s s1 (hSp.mono (by omega)) hEff
   rw [bind_ok_iff] at hok; rcases hok with ⟨expMm0, s2, hMm, hok⟩
   have ⟨_, hAcc2, _⟩ := computeMarginWithFloor_spec effRaw _ _ _ expMm0 s1 s2 (hSt1.room_after (need := 16) hSp) hMm
   have hok := bind_loadU64_ok hok

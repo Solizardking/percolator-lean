@@ -924,12 +924,16 @@ private theorem checkAllLegsFreshLoop_cpi (fData freshCtx curSlot idx : UInt64) 
   have hIt : ∀ {α} {p : Prop} [Decidable p] {a b : SolanaM α}, P a → P b → P (if p then a else b) := fun ha hb r st st' h => by split at h; exact ha r st st' h; exact hb r st st' h
   have hMcs : ∀ a b d, P (Program.mulDiv64CeilSat a b d) := fun _ _ _ => hIt (hPu _) <| hB (hMd _ _ _) fun _ => hIt (hPu _) <| hIt (hIt (hPu _) (hPu _)) (hIt (hPu _) (hPu _))
   have hCmf : ∀ e m b f, P (Program.computeMarginWithFloor e m b f) := fun _ _ _ _ => hIt (hPu _) <| hB (hIt (hPu _) (hB (hMdc _ _ _) fun _ => hMdc _ _ _)) fun _ => hPu _
+  have hAdlCeil : ∀ a b c, P (Program.adlEffQtyCeil a b c) := fun _ _ _ => hIt (hPu _) <| hB (hMcs _ _ _) fun _ => hPu _
+  have hLegEff : ∀ mData lp, P (Program.legEffectiveQty mData lp) := fun _ _ =>
+    hB (hPm (PureM.loadU8 _ _)) fun _ => hB (hPm (PureM.loadU64 _ _)) fun _ =>
+    hIt (hPu _) (hB (hPm (PureM.loadU64 _ _)) fun _ => hB (hPm (PureM.loadU64 _ _)) fun _ => hAdlCeil _ _ _)
   have hVerMkt : ∀ lp mkt pid, P (Program.verifyLegFreshAgainstMkt fData lp mkt pid curSlot true) := fun _ _ _ =>
     hB (hPm (pureM_prog_requireKeyEq _ _ _)) fun _ => hB (hDL _) fun _ => hB (hPm (PureM.require _ _)) fun _ => hB (hPm (PureM.loadU32 _ _)) fun _ => hB (hPm (PureM.require _ _)) fun _ =>
     hB (hPm (PureM.loadU8 _ _)) fun _ => hB (hPm (PureM.loadU64 _ _)) fun _ => hB (hPm (PureM.loadU64 _ _)) fun _ => hB (hPm (PureM.loadU8 _ _)) fun _ =>
     hIt (hB (hPm (PureM.require _ _)) fun _ => hB (hPm (PureM.require _ _)) fun _ => hB (hPm (PureM.loadU64 _ _)) fun _ => hB (hPm (PureM.loadU8 _ _)) fun _ =>
       hB (hPm (PureM.require _ _)) fun _ => hB (hPm (PureM.loadU64 _ _)) fun _ => hB (hPm (PureM.loadU64 _ _)) fun _ => hB (hPm (PureM.loadU64 _ _)) fun _ =>
-      hB (hPm (PureM.loadU64 _ _)) fun _ => hB (hPm (PureM.loadU64 _ _)) fun _ => hB (hMd _ _ _) fun _ => hB (hCmf _ _ _ _) fun _ => hB (hPm (PureM.loadU64 _ _)) fun _ => hPm (PureM.require _ _))
+      hB (hPm (PureM.loadU64 _ _)) fun _ => hB (hLegEff _ _) fun _ => hB (hCmf _ _ _ _) fun _ => hB (hPm (PureM.loadU64 _ _)) fun _ => hPm (PureM.require _ _))
       (hB (hPm (PureM.require _ _)) fun _ => hB (hPm (PureM.loadU64 _ _)) fun _ => hB (hMcs _ _ _) fun _ => hB (hPm (PureM.loadU64 _ _)) fun _ => hB (hPm (PureM.loadU64 _ _)) fun _ =>
       hB (hPm (PureM.checkedAdd64 _ _)) fun _ => hB (hPm (PureM.loadU64 _ _)) fun _ => hB (hPm (PureM.checkedAdd64 _ _)) fun _ => hPm (PureM.require _ _))
   have hVerCtx : ∀ lp, P (Program.verifyLegMktFresh fData lp freshCtx curSlot true) := fun lp =>

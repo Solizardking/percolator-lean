@@ -162,6 +162,66 @@ theorem deriveAdlNat_bracket {oi rawB : Nat} (hle : oi ≤ rawB) :
     (0 < rawB → ADL_ONE.toNat * oi < (deriveAdlNat oi rawB + 1) * rawB) :=
   ⟨deriveAdlNat_mul_le oi rawB hle, fun hPos => deriveAdlNat_lt_succ hPos hle⟩
 
+/-- Pure `Nat` model of `Program.adlEffQtyCeil` (equivalently, of
+    `Program.legEffectiveQty` on a non-flat leg with `rawB > 0`):
+    `min rawB ⌈rawB * oiSide / rawSide⌉_sat`; degenerate sides
+    (`oiSide = 0` or `rawSide = 0`) keep the full raw basis. -/
+def effQtyCeilNat (rawB oiSide rawSide : Nat) : Nat :=
+  if oiSide = 0 ∨ rawSide = 0 then rawB
+  else min rawB (mulDivCeilSatNat rawB oiSide rawSide)
+
+theorem effQtyCeilNat_le (rawB oiSide rawSide : Nat) :
+    effQtyCeilNat rawB oiSide rawSide ≤ rawB := by
+  unfold effQtyCeilNat
+  split
+  · exact Nat.le_refl _
+  · exact Nat.min_le_left _ _
+
+theorem effQtyCeilNat_zero (oiSide rawSide : Nat) :
+    effQtyCeilNat 0 oiSide rawSide = 0 := by
+  unfold effQtyCeilNat
+  split
+  · rfl
+  · exact Nat.min_eq_left (Nat.zero_le _)
+
+/-- **Issue-#42 firewall lemma**: under the market invariant
+    `oiSide ≤ rawSide`, the ceiling effective quantity NEVER understates
+    the leg's true pro-rata share of the side OI:
+    `rawB * oiSide ≤ effQtyCeilNat rawB oiSide rawSide * rawSide`.
+    (The old floored formula violated this by up to ~2x on dust-reduced
+    sides: with `adl = ⌊ADL_ONE * oiSide / rawSide⌋ = 1`, the cached
+    `⌊rawB * adl / ADL_ONE⌋` can be barely half of the true share.) -/
+theorem effQtyCeilNat_mul_ge {rawB oiSide rawSide : Nat} (hOi : oiSide ≤ rawSide)
+    (hB : rawB < 2 ^ 64) :
+    rawB * oiSide ≤ effQtyCeilNat rawB oiSide rawSide * rawSide := by
+  unfold effQtyCeilNat
+  by_cases hDeg : oiSide = 0 ∨ rawSide = 0
+  · simp only [hDeg, ↓reduceIte]
+    rcases hDeg with h0 | h0
+    · simp [h0]
+    · have hOi0 : oiSide = 0 := by omega
+      simp [hOi0, h0]
+  · simp only [hDeg, ↓reduceIte]
+    have hR : 0 < rawSide := by
+      rcases Nat.eq_zero_or_pos rawSide with h | h
+      · exact absurd (Or.inr h) hDeg
+      · exact h
+    have h1 : rawB * oiSide ≤ rawB * rawSide := Nat.mul_le_mul_left _ hOi
+    have hCeilLe : mulDivCeilNat rawB oiSide rawSide ≤ rawB := by
+      unfold mulDivCeilNat
+      rw [Nat.div_le_iff_le_mul_add_pred hR]
+      simpa [Nat.mul_comm rawSide rawB] using Nat.add_le_add_right h1 (rawSide - 1)
+    have hSat : mulDivCeilSatNat rawB oiSide rawSide = mulDivCeilNat rawB oiSide rawSide := by
+      unfold mulDivCeilSatNat
+      exact Nat.min_eq_right (Nat.le_trans hCeilLe (by omega))
+    rw [hSat]
+    have h2 : rawB * oiSide ≤ mulDivCeilNat rawB oiSide rawSide * rawSide := by
+      rw [← MathSpecs.ceilMulDiv_eq_mulDivCeilNat _ _ _ hR]
+      exact MathSpecs.ceilMulDiv_mul_ge _ _ _ hR
+    by_cases hle : rawB ≤ mulDivCeilNat rawB oiSide rawSide
+    · rw [Nat.min_eq_left hle]; exact h1
+    · rw [Nat.min_eq_right (Nat.le_of_not_le hle)]; exact h2
+
 /-- **Non-Dilution Ratio Monotonicity (`deriveAdlNat_mono_of_ratio`)**:
     If `(oi, r, adl)` satisfies the derived-ADL upper bound (`r = 0 → oi = 0 ∧ adl = ADL_ONE`,
     `0 < r → oi ≤ r ∧ adl * r ≤ ADL_ONE * oi`), and `(oi', r')` satisfies `r = 0 → r' ≤ oi'`
@@ -337,9 +397,13 @@ theorem perUser_adl_effQty_bounds (rawB entryAdl adl1 adl2 oi eff : Nat)
     omega
 
 /-- **Item 5 / P4 Derived-ADL Per-User Bounds (`perUser_derivedAdl_effQty_bounds`)**:
-    Matches `Program.legEffectiveQty` (`mulDivNat rawB adl ADL_ONE`) directly against exact
+    Bounds the stored-ADL floored approximation `mulDivNat rawB adl ADL_ONE` against the exact
     pro-rata share `mulDivNat rawB oi rawSide` under any 1-ULP bracketed `adl`:
-      `eff_u ≤ ideal_u ∧ ideal_u ≤ eff_u + rawB / ADL_ONE + 1`. -/
+      `eff_u ≤ ideal_u ∧ ideal_u ≤ eff_u + rawB / ADL_ONE + 1`.
+    NOTE (issue #42): `Program.legEffectiveQty` no longer uses this floored formula — the
+    slack `rawB / ADL_ONE + 1` is exactly what understated cached margins by ~2x on
+    dust-reduced sides. This bound is retained for the remaining stored-ADL consumers
+    (winner-K credit, liquidation fee notional); the margin path uses `effQtyCeilNat`. -/
 theorem perUser_derivedAdl_effQty_bounds (rawB oi rawSide adl : Nat)
     (hRawPos : 0 < rawSide)
     (hLo : adl * rawSide ≤ ADL_ONE.toNat * oi)
@@ -1939,7 +2003,9 @@ def CompiledLiqTriggerAndFee.linkedToChain (progId : Pubkey) (c1 : Chain)
     l.liqFeeBps = (acctMktLiqFeeBps m1).toNat ∧
     l.shortfall = rec.shortfall ∧
     l.legMm = marginWithFloorActiveNat (acctLegSide p1 slotIdx) (acctLegRawBasis p1 slotIdx).toNat
-      (mulDivNat (acctLegRawBasis p1 slotIdx).toNat l.adlSide ADL_ONE.toNat)
+      (effQtyCeilNat (acctLegRawBasis p1 slotIdx).toNat
+        (if acctLegSide p1 slotIdx = SIDE_LONG then (acctMktOiLong m1).toNat else (acctMktOiShort m1).toNat)
+        (if acctLegSide p1 slotIdx = SIDE_LONG then (acctMktRawBasisLong m1).toNat else (acctMktRawBasisShort m1).toNat))
       l.markPrice (acctMktMmBps m1).toNat (acctMktMinMm m1).toNat ∧
     l.legLock ≤ l.legMm ∧ (l.legLock = l.legMm ∨ l.freeCap = 0) ∧
     (0 < l.shortfall → l.freeCap = 0 ∧ l.legLock = 0 ∧ l.posPnl = 0) ∧

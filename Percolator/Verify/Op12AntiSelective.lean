@@ -25,7 +25,9 @@ def LegFreshAgainstMktSvm (s : SvmState) (pflData lp mkt progId curSlot : UInt64
     s.readU8 (lp + LegOff.bankruptMark) = 0 ∧ entryK = kSide ∧
     (s.readU64 (mData + MktOff.lastOracleSlot) ≠ curSlot ∨ s.readU8 (lp + LegOff.postOracle) = 1) ∧
     let rawB := s.readU64 (lp + LegOff.rawBasis)
-    let effRaw := floorMulDiv rawB.toNat (s.readU64 (mData + if side == SIDE_LONG then MktOff.adlLong else MktOff.adlShort)).toNat ADL_ONE.toNat
+    let effRaw := if side == SIDE_FLAT || rawB == 0 then 0 else Spec.effQtyCeilNat rawB.toNat
+      (s.readU64 (mData + if side == SIDE_LONG then MktOff.oiLong else MktOff.oiShort)).toNat
+      (s.readU64 (mData + if side == SIDE_LONG then MktOff.rawBasisLong else MktOff.rawBasisShort)).toNat
     let minMm := (s.readU64 (mData + MktOff.minMm)).toNat
     let expMm0 := marginWithFloorNat effRaw (s.readU64 (mData + MktOff.markPrice)).toNat (s.readU64 (mData + MktOff.mmBps)).toNat minMm
     (s.readU64 (lp + LegOff.cachedMm)).toNat = if 0 < rawB.toNat ∧ expMm0 < minMm then minMm else expMm0
@@ -38,9 +40,12 @@ def LegFreshNormalChain (pfl mkt : ChainAcct) (j : Nat) (curSlot : UInt64) : Pro
   acctLegLastRefreshSlot pfl j = curSlot ∧ acctLegBankruptMark pfl j = 0 ∧
   let side := acctLegSide pfl j; let kSide := if side == SIDE_LONG then acctMktKLong mkt else acctMktKShort mkt
   acctLegEntryK pfl j = kSide ∧ (acctMktLastOracleSlot mkt ≠ curSlot ∨ acctLegPostOracle pfl j = 1) ∧
-  let rawB := (acctLegRawBasis pfl j).toNat; let adlSide := if side == SIDE_LONG then acctMktAdlLong mkt else acctMktAdlShort mkt
+  let rawB := (acctLegRawBasis pfl j).toNat
+  let oiSide := if side == SIDE_LONG then acctMktOiLong mkt else acctMktOiShort mkt
+  let rawSide := if side == SIDE_LONG then acctMktRawBasisLong mkt else acctMktRawBasisShort mkt
+  let effRaw := if side == SIDE_FLAT || rawB == 0 then 0 else Spec.effQtyCeilNat rawB oiSide.toNat rawSide.toNat
   let minMm := (acctMktMinMm mkt).toNat
-  let expMm0 := marginWithFloorNat (floorMulDiv rawB adlSide.toNat ADL_ONE.toNat) (acctMktMarkPrice mkt).toNat (acctMktMmBps mkt).toNat minMm
+  let expMm0 := marginWithFloorNat effRaw (acctMktMarkPrice mkt).toNat (acctMktMmBps mkt).toNat minMm
   (acctLegCachedMm pfl j).toNat = if 0 < rawB ∧ expMm0 < minMm then minMm else expMm0
 
 private theorem bind_pure_sol_ok {α β : Type} {x : α} {f : α → SolanaM β} {r : β} {s s' : SvmState}
@@ -80,14 +85,14 @@ private theorem verifyLegFreshAgainstMkt_ok_spec (pflData lp mkt progId curSlot 
   · simp only [hNorm, ↓reduceIte] at hok
     have ⟨hBkB, hok⟩ := bind_require_ok hok; have ⟨hEntB, hok⟩ := bind_require_ok hok
     have hok := bind_loadU64_ok hok; have hok := bind_loadU8_ok hok; have ⟨hOrB, hok⟩ := bind_require_ok hok
-    have hok := bind_loadU64_ok hok; have hok := bind_loadU64_ok hok; have hok := bind_loadU64_ok hok; have hok := bind_loadU64_ok hok; have hok := bind_loadU64_ok hok
-    rw [bind_ok_iff] at hok; rcases hok with ⟨effRaw, s1, hMul, hok⟩
-    have ⟨_, hEffNat, _, _, hSt1, hAcc1, _, _⟩ := MathSpecs.mulDiv64_full_spec _ _ ADL_ONE effRaw s s1 (hSp.mono (by omega)) hMul
+    have hok := bind_loadU64_ok hok; have hok := bind_loadU64_ok hok; have hok := bind_loadU64_ok hok; have hok := bind_loadU64_ok hok
+    rw [bind_ok_iff] at hok; rcases hok with ⟨effRaw, s1, hEff, hok⟩
+    have ⟨hAcc1, hSt1, hEffNat, hFr1⟩ := legEffectiveQty_value_spec _ _ effRaw s s1 (hSp.mono (by omega)) hEff
     rw [bind_ok_iff] at hok; rcases hok with ⟨expMm0, s2, hMm, hok⟩
     have hSp1 := hSt1.room_after (need := 16) hSp; have ⟨hMmNat, hAcc2, _⟩ := computeMarginWithFloor_spec effRaw _ _ _ expMm0 s1 s2 hSp1 hMm
     have hok := bind_loadU64_ok hok; rw [require_ok_iff] at hok; rcases hok with ⟨hCmB, hs'⟩; subst s'
     have hGe1 : ∀ x : UInt64, s.stackSp.toNat ≤ x.toNat → s1.mem x = s.mem x := fun x hx =>
-      (Math.mulDiv64_ok_spec _ _ ADL_ONE effRaw s s1 (by have := hSp.1; omega) hMul).2.2.2 x (Or.inr (UInt64.le_iff_toNat_le.mpr hx))
+      hFr1 x (Or.inr (UInt64.le_iff_toNat_le.mpr hx))
     have hGe2 : ∀ x : UInt64, s1.stackSp.toNat ≤ x.toNat → s2.mem x = s1.mem x := by
       unfold Program.computeMarginWithFloor Program.computeMarginReq at hMm; by_cases h0 : effRaw = 0
       · subst h0; simp only [beq_self_eq_true, ↓reduceIte, pure_ok_iff] at hMm; rw [hMm.2]; exact fun _ _ => rfl
@@ -355,11 +360,12 @@ private theorem legFreshAgainstMktSvm_accMem_transfer {s1 s2 : SvmState} {pflDat
     fun x hx => hAcc x (by have h := hmV.inSpan_sub (off := MktOff.magic) (w := 4) (by decide) ⟨hx.1, hx.2⟩; unfold inSpan at h; have := hmV.1; omega)
   rcases hFr with ⟨h1, h2, h3, h4⟩; refine ⟨by rwa [hOwn, hPid], by rwa [hDL], by rwa [hMag], ?_⟩
   have hMK : ∀ c : Bool, s2.readU64 (AccountView.dataPtr mkt + if c = true then MktOff.kLong else MktOff.kShort) = s1.readU64 (AccountView.dataPtr mkt + if c = true then MktOff.kLong else MktOff.kShort) := fun c => by cases c <;> exact hM8 _ (by decide)
-  have hMA : ∀ c : Bool, s2.readU64 (AccountView.dataPtr mkt + if c = true then MktOff.adlLong else MktOff.adlShort) = s1.readU64 (AccountView.dataPtr mkt + if c = true then MktOff.adlLong else MktOff.adlShort) := fun c => by cases c <;> exact hM8 _ (by decide)
+  have hMOi : ∀ c : Bool, s2.readU64 (AccountView.dataPtr mkt + if c = true then MktOff.oiLong else MktOff.oiShort) = s1.readU64 (AccountView.dataPtr mkt + if c = true then MktOff.oiLong else MktOff.oiShort) := fun c => by cases c <;> exact hM8 _ (by decide)
+  have hMRs : ∀ c : Bool, s2.readU64 (AccountView.dataPtr mkt + if c = true then MktOff.rawBasisLong else MktOff.rawBasisShort) = s1.readU64 (AccountView.dataPtr mkt + if c = true then MktOff.rawBasisLong else MktOff.rawBasisShort) := fun c => by cases c <;> exact hM8 _ (by decide)
   dsimp only at h4 ⊢; rw [hL8 LegOff.side (by decide), hL64 LegOff.entryK (by decide), hL8 LegOff.bankruptMark (by decide), hMK _]
   split at h4 <;> rename_i hCond
   · rw [ite_eq_left hCond, hM8 MktOff.lastOracleSlot (by decide), hL8 LegOff.postOracle (by decide), hL64 LegOff.rawBasis (by decide),
-      hMA _, hM8 MktOff.markPrice (by decide), hM8 MktOff.mmBps (by decide), hM8 MktOff.minMm (by decide), hL64 LegOff.cachedMm (by decide)]; exact h4
+      hMOi _, hMRs _, hM8 MktOff.markPrice (by decide), hM8 MktOff.mmBps (by decide), hM8 MktOff.minMm (by decide), hL64 LegOff.cachedMm (by decide)]; exact h4
   · rw [ite_eq_right hCond, hL64 LegOff.rawBasis (by decide), hL64 LegOff.posPnl (by decide),
       hf.memEqOutside_readU64 (off := PflOff.capital) (by decide) hA (fun _ _ h => h), hL64 LegOff.lockedMm (by decide)]; exact h4
 
@@ -393,7 +399,7 @@ private theorem legFreshNormalChain_of_svm {df : DeploymentFacts} {c : Chain} {m
     {vAcct1 mAcct : ChainAcct} (hv1 : c.accts (metas[iPfl]'hiP).key = some vAcct1) (hm1 : c.accts (metas[iM]'hiM).key = some mAcct)
     (hvLive : isLivePflAcct df.percProgId vAcct1) (hmLive : isLiveMktAcct df.percProgId mAcct) {sSet : SvmState} {j : Nat} (hj : j < MAX_LEGS.toNat)
     (hLegAgr : ∀ x, inSpan (Program.legPtrAt (AccountView.dataPtr (accPtr ACC_MEM_LO (txAccSpecs c metas signers) iPfl)) (UInt64.ofNat j)) PflOff.legStride x → sSet.mem x = (serializeTx c metas signers ix df.percProgId).mem x)
-    (hMktAgr : ∀ (o : UInt64), o.toNat + 8 ≤ MktOff.size.toNat → (o = MktOff.kLong ∨ o = MktOff.kShort ∨ o = MktOff.lastOracleSlot ∨ o = MktOff.adlLong ∨ o = MktOff.adlShort ∨ o = MktOff.markPrice ∨ o = MktOff.mmBps ∨ o = MktOff.minMm) →
+    (hMktAgr : ∀ (o : UInt64), o.toNat + 8 ≤ MktOff.size.toNat → (o = MktOff.kLong ∨ o = MktOff.kShort ∨ o = MktOff.lastOracleSlot ∨ o = MktOff.adlLong ∨ o = MktOff.adlShort ∨ o = MktOff.markPrice ∨ o = MktOff.mmBps ∨ o = MktOff.minMm ∨ o = MktOff.oiLong ∨ o = MktOff.oiShort ∨ o = MktOff.rawBasisLong ∨ o = MktOff.rawBasisShort) →
       ∀ x, inSpanNat (AccountView.dataPtr (accPtr ACC_MEM_LO (txAccSpecs c metas signers) iM) + o) 8 x → sSet.mem x = (serializeTx c metas signers ix df.percProgId).mem x)
     (hfV : PflPtrValid (AccountView.dataPtr (accPtr ACC_MEM_LO (txAccSpecs c metas signers) iPfl)))
     (hmV : MktPtrValid (AccountView.dataPtr (accPtr ACC_MEM_LO (txAccSpecs c metas signers) iM))) {progId curSlot : UInt64}
@@ -403,7 +409,7 @@ private theorem legFreshNormalChain_of_svm {df : DeploymentFacts} {c : Chain} {m
       (Program.legPtrAt (AccountView.dataPtr (accPtr ACC_MEM_LO (txAccSpecs c metas signers) iPfl)) (UInt64.ofNat j)) (accPtr ACC_MEM_LO (txAccSpecs c metas signers) iM) progId curSlot false) :
     LegFreshNormalChain vAcct1 mAcct j curSlot := by
   have ⟨hLeg8, hLeg64, _⟩ := chain_leg_reads_of_mem hB hiP hndP hv1 hvLive.2.1 hj hfV hLegAgr
-  have hMkt64 : ∀ o : UInt64, o.toNat + 8 ≤ MktOff.size.toNat → (o = MktOff.kLong ∨ o = MktOff.kShort ∨ o = MktOff.lastOracleSlot ∨ o = MktOff.adlLong ∨ o = MktOff.adlShort ∨ o = MktOff.markPrice ∨ o = MktOff.mmBps ∨ o = MktOff.minMm) →
+  have hMkt64 : ∀ o : UInt64, o.toNat + 8 ≤ MktOff.size.toNat → (o = MktOff.kLong ∨ o = MktOff.kShort ∨ o = MktOff.lastOracleSlot ∨ o = MktOff.adlLong ∨ o = MktOff.adlShort ∨ o = MktOff.markPrice ∨ o = MktOff.mmBps ∨ o = MktOff.minMm ∨ o = MktOff.oiLong ∨ o = MktOff.oiShort ∨ o = MktOff.rawBasisLong ∨ o = MktOff.rawBasisShort) →
       sSet.readU64 (AccountView.dataPtr (accPtr ACC_MEM_LO (txAccSpecs c metas signers) iM) + o) = byteArrayReadU64 mAcct.data o.toNat := fun o ho hfCase => by
     rw [ProofA.Shared.readU64_eq_of_mem_agree (hmV.off_noWrap (off := o) (w := 8) ho (by decide)).2.1 (hMktAgr o ho hfCase)]; exact ProofA.Shared.slot_rdU64 hB hiM hndM hm1 o (by rw [hmLive.2.1]; exact ho)
   have hBkS : sSet.readU8 (Program.legPtrAt (AccountView.dataPtr (accPtr ACC_MEM_LO (txAccSpecs c metas signers) iPfl)) (UInt64.ofNat j) + LegOff.bankruptMark) = 0 := by rw [hLeg8 LegOff.bankruptMark (by decide)]; exact hBk0
@@ -414,14 +420,16 @@ private theorem legFreshNormalChain_of_svm {df : DeploymentFacts} {c : Chain} {m
     · simp only [hSide, ↓reduceIte] at hEnt ⊢; rw [hEnt]; exact hMkt64 MktOff.kLong (by decide) (Or.inl rfl)
     · simp only [hSide, Bool.false_eq_true, ↓reduceIte] at hEnt ⊢; rw [hEnt]; exact hMkt64 MktOff.kShort (by decide) (Or.inr (Or.inl rfl))
   · unfold acctMktLastOracleSlot acctLegPostOracle; rw [← hMkt64 MktOff.lastOracleSlot (by decide) (Or.inr (Or.inr (Or.inl rfl))), ← hLeg8 LegOff.postOracle (by decide)]; exact hOrac
-  · unfold acctLegCachedMm acctLegRawBasis acctLegSide acctMktAdlLong acctMktAdlShort acctMktMarkPrice acctMktMmBps acctMktMinMm
+  · unfold acctLegCachedMm acctLegRawBasis acctLegSide acctMktOiLong acctMktOiShort acctMktRawBasisLong acctMktRawBasisShort acctMktMarkPrice acctMktMmBps acctMktMinMm
     rw [← hLeg64 LegOff.cachedMm (by decide), ← hLeg64 LegOff.rawBasis (by decide), ← hLeg8 LegOff.side (by decide),
-      ← hMkt64 MktOff.minMm (by decide) (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr rfl))))))),
+      ← hMkt64 MktOff.minMm (by decide) (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl rfl)))))))),
       ← hMkt64 MktOff.markPrice (by decide) (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl rfl)))))),
       ← hMkt64 MktOff.mmBps (by decide) (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl rfl)))))))]
     by_cases hSide : sSet.readU8 (Program.legPtrAt (AccountView.dataPtr (accPtr ACC_MEM_LO (txAccSpecs c metas signers) iPfl)) (UInt64.ofNat j) + LegOff.side) == SIDE_LONG
-    · simp only [hSide, ↓reduceIte] at hMm ⊢; rw [← hMkt64 MktOff.adlLong (by decide) (Or.inr (Or.inr (Or.inr (Or.inl rfl))))]; exact hMm
-    · simp only [hSide, Bool.false_eq_true, ↓reduceIte] at hMm ⊢; rw [← hMkt64 MktOff.adlShort (by decide) (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl rfl)))))]; exact hMm
+    · simp only [hSide, ↓reduceIte] at hMm ⊢; rw [← hMkt64 MktOff.oiLong (by decide) (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl rfl))))))))),
+        ← hMkt64 MktOff.rawBasisLong (by decide) (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl rfl)))))))))))]; exact hMm
+    · simp only [hSide, Bool.false_eq_true, ↓reduceIte] at hMm ⊢; rw [← hMkt64 MktOff.oiShort (by decide) (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl rfl)))))))))),
+        ← hMkt64 MktOff.rawBasisShort (by decide) (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr rfl)))))))))))]; exact hMm
 
 private theorem settleRefresh_op12_frames {df : DeploymentFacts} {c : Chain} {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
     (hB : AgaveTxBounds c metas signers ix) {h0 : 0 < metas.length} {h1 : 1 < metas.length} {h2 : 2 < metas.length}
@@ -446,7 +454,7 @@ private theorem settleRefresh_op12_frames {df : DeploymentFacts} {c : Chain} {me
       (c.acctOrEmpty (metas[mIdx]'hmIdx).key).data.size = MktOff.size.toNat → sSet.readU32 (AccountView.dataPtr (accPtr ACC_MEM_LO specs mIdx) + 0) = s0.readU32 (AccountView.dataPtr (accPtr ACC_MEM_LO specs mIdx) + 0)) ∧
     (∀ (mIdx : Nat) (hmIdx : mIdx < metas.length), (specs[mIdx]'(by rw [txAccSpecs_length]; exact hmIdx)).isDup = false →
       (c.acctOrEmpty (metas[mIdx]'hmIdx).key).data.size = MktOff.size.toNat → ∀ (o : UInt64), o.toNat + 8 ≤ MktOff.size.toNat →
-      (o = MktOff.kLong ∨ o = MktOff.kShort ∨ o = MktOff.lastOracleSlot ∨ o = MktOff.adlLong ∨ o = MktOff.adlShort ∨ o = MktOff.markPrice ∨ o = MktOff.mmBps ∨ o = MktOff.minMm) →
+      (o = MktOff.kLong ∨ o = MktOff.kShort ∨ o = MktOff.lastOracleSlot ∨ o = MktOff.adlLong ∨ o = MktOff.adlShort ∨ o = MktOff.markPrice ∨ o = MktOff.mmBps ∨ o = MktOff.minMm ∨ o = MktOff.oiLong ∨ o = MktOff.oiShort ∨ o = MktOff.rawBasisLong ∨ o = MktOff.rawBasisShort) →
       ∀ x, inSpanNat (AccountView.dataPtr (accPtr ACC_MEM_LO specs mIdx) + o) 8 x → sSet.mem x = (serializeTx c metas signers ix df.percProgId).mem x) ∧
     (∀ (j : Nat), j < MAX_LEGS.toNat → UInt64.ofNat j ≠ slotIdxU →
       ∀ x, inSpan (Program.legPtrAt (AccountView.dataPtr (accPtr ACC_MEM_LO specs 2)) (UInt64.ofNat j)) PflOff.legStride x → sSet.mem x = (serializeTx c metas signers ix df.percProgId).mem x) := by
@@ -531,7 +539,7 @@ private theorem settleRefresh_op12_frames {df : DeploymentFacts} {c : Chain} {me
       exact ProofA.Shared.readU32_eq_of_mem_agree (by rw [hDP]; omega) fun x hx => hNotOtherMkt mIdx hmIdx hndM hSzM hm1' x (by unfold inSpan inSpanNat at *; exact ⟨hx.1, by omega⟩)
   have hBody : ∀ (mIdx : Nat) (hmIdx : mIdx < metas.length) (hndM : (specs[mIdx]'(hLen ▸ hmIdx)).isDup = false)
       (hSzM : (c.acctOrEmpty (metas[mIdx]'hmIdx).key).data.size = MktOff.size.toNat) (o : UInt64), o.toNat + 8 ≤ MktOff.size.toNat →
-      (o = MktOff.kLong ∨ o = MktOff.kShort ∨ o = MktOff.lastOracleSlot ∨ o = MktOff.adlLong ∨ o = MktOff.adlShort ∨ o = MktOff.markPrice ∨ o = MktOff.mmBps ∨ o = MktOff.minMm) →
+      (o = MktOff.kLong ∨ o = MktOff.kShort ∨ o = MktOff.lastOracleSlot ∨ o = MktOff.adlLong ∨ o = MktOff.adlShort ∨ o = MktOff.markPrice ∨ o = MktOff.mmBps ∨ o = MktOff.minMm ∨ o = MktOff.oiLong ∨ o = MktOff.oiShort ∨ o = MktOff.rawBasisLong ∨ o = MktOff.rawBasisShort) →
       ∀ x, inSpanNat (AccountView.dataPtr (accPtr ACC_MEM_LO specs mIdx) + o) 8 x → sSet.mem x = (serializeTx c metas signers ix df.percProgId).mem x := by
     intro mIdx hmIdx hndM hSzM o ho hfCase x hx
     have hIiM := serializeTx_slot_info c metas signers ix df.percProgId hB hmIdx hndM; have ⟨_, _, _⟩ := validSlot_nonDup_bounds hv0 (hLen ▸ hmIdx) hndM; have hDP := dataPtr_toNat_of_lt (a := accPtr ACC_MEM_LO specs mIdx) (by omega)
@@ -543,7 +551,7 @@ private theorem settleRefresh_op12_frames {df : DeploymentFacts} {c : Chain} {me
       rw [← hS0Mem]; refine (hFrame x fun h => h.elim hxLo fun hr => ?_).trans (hAccClk x hxLo)
       have hFD : ∀ (off w : UInt64), ((w = 8 ∧ (off = MktOff.insurance ∨ off = MktOff.insFronted ∨ off = MktOff.cumFronted ∨ off = MktOff.cumRepaid ∨
           off = MktOff.realizedPool ∨ off = MktOff.totalPosPnl ∨ off = MktOff.buffer ∨ off = MktOff.cumBadDebtPaid)) ∨ (off = MktOff.status ∧ w = 1)) → FieldSpan.disjoint ⟨o, 8⟩ ⟨off, w⟩ = true := by
-        intro off w hw; rcases hfCase with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rcases hw with ⟨rfl, rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl⟩ | ⟨rfl, rfl⟩ <;> decide
+        intro off w hw; rcases hfCase with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rcases hw with ⟨rfl, rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl⟩ | ⟨rfl, rfl⟩ <;> decide
       have hD := fun (off w : UInt64) (ho' : off.toNat + w.toNat ≤ DexOff.size.toNat) (hin : inSpan (_ + off) w x) => not_inSpan_of_spansDisjoint hDM hInO (hdV.inSpan_sub ho' hin)
       have hF := fun (off w : UInt64) (ho' : off.toNat + w.toNat ≤ PflOff.size.toNat) (hin : inSpan (_ + off) w x) => not_inSpan_of_spansDisjoint hMF (hfV.inSpan_sub ho' hin) hInO
       have hM := fun (off w : UInt64) (ho' : off.toNat + w.toNat ≤ MktOff.size.toNat) (hd : FieldSpan.disjoint ⟨o, 8⟩ ⟨off, w⟩ = true) (hin : inSpan (_ + off) w x) => spanValid_field_disj hmV ho ho' hd ⟨hx.1, by rw [show (8 : UInt64).toNat = 8 from rfl]; exact hx.2⟩ hin

@@ -84,8 +84,8 @@ private theorem checkAllLegsFreshLoop_cpiHandler (fData freshCtx curSlot idx : U
        SvmCpiPres.bind (SvmCpiPres.ld64 _ _) fun _ => SvmCpiPres.bind (SvmCpiPres.ld8 _ _) fun _ =>
        SvmCpiPres.bind (SvmCpiPres.req _ _) fun _ => SvmCpiPres.bind (SvmCpiPres.ld64 _ _) fun _ =>
        SvmCpiPres.bind (SvmCpiPres.ld64 _ _) fun _ => SvmCpiPres.bind (SvmCpiPres.ld64 _ _) fun _ =>
-       SvmCpiPres.bind (SvmCpiPres.ld64 _ _) fun _ => SvmCpiPres.bind (SvmCpiPres.ld64 _ _) fun _ =>
-       SvmCpiPres.bind (SvmCpiPres.md _ _ _) fun _ => SvmCpiPres.bind (SvmCpiPres.cmf _ _ _ _) fun _ =>
+       SvmCpiPres.bind (SvmCpiPres.ld64 _ _) fun _ =>
+       SvmCpiPres.bind (SvmCpiPres.legEffQty _ _) fun _ => SvmCpiPres.bind (SvmCpiPres.cmf _ _ _ _) fun _ =>
        SvmCpiPres.bind (SvmCpiPres.ld64 _ _) fun _ => SvmCpiPres.req _ _)
       (SvmCpiPres.bind (SvmCpiPres.req _ _) fun _ => SvmCpiPres.bind (SvmCpiPres.ld64 _ _) fun _ =>
        SvmCpiPres.bind (SvmCpiPres.mulCeilSat _ _ _) fun _ => SvmCpiPres.bind (SvmCpiPres.ld64 _ _) fun _ =>
@@ -540,7 +540,9 @@ private theorem handleLiquidate_fee_section
       if remRaw > 0 then
         let minMm  ← loadU64 mData MktOff.minMm
         let mmBps  ← loadU64 mData MktOff.mmBps
-        let remEff ← Math.mulDiv64 remRaw adlSide ADL_ONE
+        let oiSide ← loadU64 mData (if side == SIDE_LONG then MktOff.oiLong else MktOff.oiShort)
+        let rawSide ← loadU64 mData (if side == SIDE_LONG then MktOff.rawBasisLong else MktOff.rawBasisShort)
+        let remEff ← Program.adlEffQtyCeil remRaw oiSide rawSide
         let remMm  ← Program.computeMarginWithFloor remEff markP mmBps minMm
         let postAvail := availCap - liqFee
         let postEq ← checkedAdd64 postAvail posPnl
@@ -672,15 +674,17 @@ private theorem handleLiquidate_fee_section
     rcases ite_sol_cases hRun with hRem | hNoRem
     · have hRem := bind_loadU64_ok hRem
       have hRem := bind_loadU64_ok hRem
+      have hRem := bind_loadU64_ok hRem
+      have hRem := bind_loadU64_ok hRem
       rw [bind_ok_iff] at hRem; rcases hRem with ⟨remEff, sr1, hR1, hRem⟩
-      have ⟨_, _, _, _, hStR1, hAccR1, _, _⟩ := MathSpecs.mulDiv64_full_spec remRaw _ ADL_ONE remEff sM3 sr1 (hSpM3.mono (by decide)) hR1
+      have ⟨_, hAccR1, hStR1, _⟩ := adlEffQtyCeil_spec _ _ _ remEff sM3 sr1 (hSpM3.mono (by decide)) hR1
       rw [bind_ok_iff] at hRem; rcases hRem with ⟨remMm, sr2, hR2, hRem⟩
       have hSpR1 := hStR1.room_after (need := 628) hSpM3
       have ⟨_, hAccR2, hStR2⟩ := computeMarginWithFloor_spec remEff _ _ _ remMm sr1 sr2 (hSpR1.mono (by decide)) hR2
       rcases bind_pureM_ok (PureM.checkedAdd64 _ _) hRem with ⟨postEq, _, hRem⟩
       rw [bind_ok_iff] at hRem; rcases hRem with ⟨_, sr3, hReqR, hJp⟩
       have hCpiSr2 : sr2.cpiHandler = s2.cpiHandler :=
-        (SvmCpiPres.cmf _ _ _ _ sr1 remMm sr2 hR2).trans ((SvmCpiPres.md _ _ _ _ _ _ hR1).trans hCpiM3)
+        (SvmCpiPres.cmf _ _ _ _ sr1 remMm sr2 hR2).trans ((SvmCpiPres.adlCeil _ _ _ sM3 remEff sr1 hR1).trans hCpiM3)
       rw [require_ok_iff] at hReqR; rcases hReqR with ⟨_, hEqR⟩
       rw [hEqR] at hJp
       exact ⟨sr2, AccMemUnchanged.trans hAccR1 hAccR2, stackStep_mono (hStR1.trans hStR2) (by decide), hCpiSr2, hJp⟩

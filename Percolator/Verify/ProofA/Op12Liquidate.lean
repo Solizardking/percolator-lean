@@ -225,13 +225,23 @@ private theorem realizeWinnerPnl_pres (dData mData fData posPnl : UInt64) :
             exact (mulDiv64_meta _ _ _ _ _ _ hMd).trans (realizeFrontedPnl_pres _ _ _ _ _ _ _ _ _ _ hRF)
         · rw [pure_ok_iff] at hPend; rcases hPend with ⟨_, rfl⟩; exact SvmMetaEq.refl _
 
+private theorem adlEffQtyCeil_pres (rawB oiS rawS : UInt64) : SvmMetaPres (Program.adlEffQtyCeil rawB oiS rawS) :=
+  SvmMetaPres.ite _ (SvmMetaPres.pure _) <| SvmMetaPres.bind (mulDiv64CeilSat_pres _ _ _) fun _ =>
+    SvmMetaPres.pure _
+
+private theorem legEffectiveQty_pres (mData lp : UInt64) : SvmMetaPres (Program.legEffectiveQty mData lp) := by
+  unfold Program.legEffectiveQty
+  refine SvmMetaPres.bind (SvmMetaPres.loadU8 _ _) fun _ =>
+    SvmMetaPres.bind (SvmMetaPres.loadU64 _ _) fun _ =>
+    SvmMetaPres.ite _ (SvmMetaPres.pure _) (SvmMetaPres.bind (SvmMetaPres.loadU64 _ _) fun _ =>
+      SvmMetaPres.bind (SvmMetaPres.loadU64 _ _) fun _ => adlEffQtyCeil_pres _ _ _)
+
 private theorem syncLegMargins_pres (mData fData slotIdx curSlot : UInt64) :
     SvmMetaPres (Program.syncLegMargins mData fData slotIdx curSlot) := by
   unfold Program.syncLegMargins Program.legEffectiveQty
   exact SvmMetaPres.bind (SvmMetaPres.loadU64 _ _) fun _ => SvmMetaPres.bind (SvmMetaPres.loadU64 _ _) fun _ =>
     SvmMetaPres.bind (SvmMetaPres.loadU8 _ _) fun _ => SvmMetaPres.bind (SvmMetaPres.loadU64 _ _) fun _ =>
-    SvmMetaPres.bind (SvmMetaPres.bind (SvmMetaPres.loadU8 _ _) fun _ => SvmMetaPres.bind (SvmMetaPres.loadU64 _ _) fun _ =>
-      SvmMetaPres.ite _ (SvmMetaPres.pure _) (SvmMetaPres.bind (SvmMetaPres.loadU64 _ _) fun _ => SvmMetaPres.md _ _ _)) fun _ =>
+    SvmMetaPres.bind (legEffectiveQty_pres _ _) fun _ =>
     SvmMetaPres.bind (SvmMetaPres.loadU64 _ _) fun _ => SvmMetaPres.bind (SvmMetaPres.loadU64 _ _) fun _ =>
     SvmMetaPres.bind (SvmMetaPres.loadU64 _ _) fun _ => SvmMetaPres.bind (computeMarginWithFloor_pres _ _ _ _) fun _ =>
     SvmMetaPres.bind (SvmMetaPres.loadU64 _ _) fun _ => SvmMetaPres.bind (computeMarginWithFloor_pres _ _ _ _) fun _ =>
@@ -390,8 +400,8 @@ private theorem checkAllLegsFreshLoop_meta (fData freshCtx curSlot idx : UInt64)
        SvmMetaPres.bind (SvmMetaPres.loadU8 _ _) fun _ =>
        SvmMetaPres.bind (SvmMetaPres.require _ _) fun _ => SvmMetaPres.bind (SvmMetaPres.loadU64 _ _) fun _ =>
        SvmMetaPres.bind (SvmMetaPres.loadU64 _ _) fun _ => SvmMetaPres.bind (SvmMetaPres.loadU64 _ _) fun _ =>
-       SvmMetaPres.bind (SvmMetaPres.loadU64 _ _) fun _ => SvmMetaPres.bind (SvmMetaPres.loadU64 _ _) fun _ =>
-       SvmMetaPres.bind (SvmMetaPres.md _ _ _) fun _ => SvmMetaPres.bind (computeMarginWithFloor_pres _ _ _ _) fun _ =>
+       SvmMetaPres.bind (SvmMetaPres.loadU64 _ _) fun _ =>
+       SvmMetaPres.bind (legEffectiveQty_pres _ _) fun _ => SvmMetaPres.bind (computeMarginWithFloor_pres _ _ _ _) fun _ =>
        SvmMetaPres.bind (SvmMetaPres.loadU64 _ _) fun _ => SvmMetaPres.require _ _)
       (SvmMetaPres.bind (SvmMetaPres.require _ _) fun _ => SvmMetaPres.bind (SvmMetaPres.loadU64 _ _) fun _ =>
        SvmMetaPres.bind (mulDiv64CeilSat_pres _ _ _) fun _ =>
@@ -796,8 +806,9 @@ private theorem settleAndRefreshLeg_health_lower_bound
     let rawB := s.readU64 (lp + LegOff.rawBasis)
     let entryK := s.readU64 (lp + LegOff.entryK)
     let kSide := s.readU64 (mData + if side == SIDE_LONG then MktOff.kLong else MktOff.kShort)
-    let adlSide := s.readU64 (mData + if side == SIDE_LONG then MktOff.adlLong else MktOff.adlShort)
-    let effQty := if side == SIDE_FLAT || rawB == 0 then 0 else floorMulDiv rawB.toNat adlSide.toNat ADL_ONE.toNat
+    let oiSide := s.readU64 (mData + if side == SIDE_LONG then MktOff.oiLong else MktOff.oiShort)
+    let rawSide := s.readU64 (mData + if side == SIDE_LONG then MktOff.rawBasisLong else MktOff.rawBasisShort)
+    let effQty := if side == SIDE_FLAT || rawB == 0 then 0 else Spec.effQtyCeilNat rawB.toNat oiSide.toNat rawSide.toNat
     let mmReq := marginWithFloorActiveNat side rawB.toNat effQty
       (s.readU64 (mData + MktOff.markPrice)).toNat (s.readU64 (mData + MktOff.mmBps)).toNat (s.readU64 (mData + MktOff.minMm)).toNat
     let loss := if side ≠ SIDE_FLAT ∧ 0 < rawB.toNat ∧ kSide.toNat < entryK.toNat
@@ -848,8 +859,9 @@ private theorem settleAndRefreshLeg_health_lower_bound
       (sSet.readU64 (lp + LegOff.cachedMm)).toNat =
         marginWithFloorActiveNat (s.readU8 (lp + LegOff.side)) (s.readU64 (lp + LegOff.rawBasis)).toNat
           (if s.readU8 (lp + LegOff.side) == SIDE_FLAT || s.readU64 (lp + LegOff.rawBasis) == 0 then 0
-           else floorMulDiv (s.readU64 (lp + LegOff.rawBasis)).toNat
-             (s.readU64 (mData + if s.readU8 (lp + LegOff.side) == SIDE_LONG then MktOff.adlLong else MktOff.adlShort)).toNat ADL_ONE.toNat)
+           else Spec.effQtyCeilNat (s.readU64 (lp + LegOff.rawBasis)).toNat
+             (s.readU64 (mData + if s.readU8 (lp + LegOff.side) == SIDE_LONG then MktOff.oiLong else MktOff.oiShort)).toNat
+             (s.readU64 (mData + if s.readU8 (lp + LegOff.side) == SIDE_LONG then MktOff.rawBasisLong else MktOff.rawBasisShort)).toNat)
           (s.readU64 (mData + MktOff.markPrice)).toNat (s.readU64 (mData + MktOff.mmBps)).toNat (s.readU64 (mData + MktOff.minMm)).toNat ∧
       (loss ≤ preAvail → sf = 0 ∧
         preAvail - loss ≤ (sSet.readU64 (fData + PflOff.capital)).toNat + (sSet.readU64 (lp + LegOff.lockedMm)).toNat + (sSet.readU64 (lp + LegOff.posPnl)).toNat) := by
@@ -986,13 +998,17 @@ private theorem settleAndRefreshLeg_health_lower_bound
             · exact spanValid_disj_other_acct hm hf ho (by decide) hMF hx h
             · exact not_inSpan_of_spansDisjoint hML (hLpV.inSpan_sub (by decide) h) (hm.inSpan_sub ho hx)
             · exact not_inSpan_of_spansDisjoint hML (hLpV.inSpan_sub (by decide) h) (hm.inSpan_sub ho hx)]
-    have hS3Adl : (s2.writeU64 (lp + LegOff.posPnl) posPnl2).readU64
-          (mData + if s.readU8 (lp + LegOff.side) == SIDE_LONG then MktOff.adlLong else MktOff.adlShort) =
-        s.readU64 (mData + if s.readU8 (lp + LegOff.side) == SIDE_LONG then MktOff.adlLong else MktOff.adlShort) := by
+    have hS3Oi : (s2.writeU64 (lp + LegOff.posPnl) posPnl2).readU64
+          (mData + if s.readU8 (lp + LegOff.side) == SIDE_LONG then MktOff.oiLong else MktOff.oiShort) =
+        s.readU64 (mData + if s.readU8 (lp + LegOff.side) == SIDE_LONG then MktOff.oiLong else MktOff.oiShort) := by
+      split <;> exact hS3Mkt _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+    have hS3RawS : (s2.writeU64 (lp + LegOff.posPnl) posPnl2).readU64
+          (mData + if s.readU8 (lp + LegOff.side) == SIDE_LONG then MktOff.rawBasisLong else MktOff.rawBasisShort) =
+        s.readU64 (mData + if s.readU8 (lp + LegOff.side) == SIDE_LONG then MktOff.rawBasisLong else MktOff.rawBasisShort) := by
       split <;> exact hS3Mkt _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
     refine ⟨?_, fun hLe => ?_⟩
     · dsimp only [lp] at hMmSync hS3Side hS3Raw ⊢
-      rw [hMmSync, hS3Side, hS3Raw, hS3Adl,
+      rw [hMmSync, hS3Side, hS3Raw, hS3Oi, hS3RawS,
           hS3Mkt MktOff.markPrice (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide),
           hS3Mkt MktOff.mmBps (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide),
           hS3Mkt MktOff.minMm (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]
@@ -3838,7 +3854,9 @@ private theorem op12_pre_fee_step
       if remRaw > 0 then
         let minMm ← loadU64 mData MktOff.minMm
         let mmBps ← loadU64 mData MktOff.mmBps
-        let remEff ← Math.mulDiv64 remRaw adlSide ADL_ONE
+        let oiSide ← loadU64 mData (if side == SIDE_LONG then MktOff.oiLong else MktOff.oiShort)
+        let rawSide ← loadU64 mData (if side == SIDE_LONG then MktOff.rawBasisLong else MktOff.rawBasisShort)
+        let remEff ← Program.adlEffQtyCeil remRaw oiSide rawSide
         let remMm ← Program.computeMarginWithFloor remEff markP mmBps minMm
         let postAvail := availCap - liqFee
         let postEq ← checkedAdd64 postAvail posPnl
@@ -4003,7 +4021,9 @@ private theorem op12_pre_fee_step
       ((do if remRaw > 0 then
              let minMm ← loadU64 mData MktOff.minMm
              let mmBps ← loadU64 mData MktOff.mmBps
-             let remEff ← Math.mulDiv64 remRaw adlSide ADL_ONE
+             let oiSide ← loadU64 mData (if side == SIDE_LONG then MktOff.oiLong else MktOff.oiShort)
+             let rawSide ← loadU64 mData (if side == SIDE_LONG then MktOff.rawBasisLong else MktOff.rawBasisShort)
+             let remEff ← Program.adlEffQtyCeil remRaw oiSide rawSide
              let remMm ← Program.computeMarginWithFloor remEff markP mmBps minMm
              let postAvail := availCap - liqFee
              let postEq ← checkedAdd64 postAvail posPnl
@@ -4015,17 +4035,18 @@ private theorem op12_pre_fee_step
     dsimp only at h0
     rcases ite_sol_cases h0 with ha | hb
     · have ha := bind_loadU64_ok ha; have ha := bind_loadU64_ok ha
+      have ha := bind_loadU64_ok ha; have ha := bind_loadU64_ok ha
       rw [bind_ok_iff] at ha; rcases ha with ⟨remEff, sR1, hRE, ha⟩
-      have hREs := Math.mulDiv64_ok_spec remRaw adlSide ADL_ONE remEff sM5 sR1 (by have := hSpM5.1; omega) hRE
-      have hAccR1 : AccMemUnchanged sM5 sR1 := fun x hx => hREs.2.2.2 x (Or.inr (UInt64.le_iff_toNat_le.mpr (by have := hSpM5.2; omega)))
-      have hStR1 : StackStep sM5 sR1 8 := StackStep.of_mulDiv (hSpM5.mono (by omega)) hREs.2.2.1
+      have hREs := adlEffQtyCeil_spec _ _ _ remEff sM5 sR1 (hSpM5.mono (by omega)) hRE
+      have hAccR1 : AccMemUnchanged sM5 sR1 := hREs.2.1
+      have hStR1 : StackStep sM5 sR1 8 := hREs.2.2.1
       have hSpR1 : StackRoom sR1 3572 := hStR1.room_after (need := 3572) hSpM5
       rw [bind_ok_iff] at ha; rcases ha with ⟨remMm, sR2, hRM, ha⟩
       have ⟨_, hAccR2, hStR2⟩ := computeMarginWithFloor_spec remEff markP _ _ remMm sR1 sR2 (hSpR1.mono (by omega)) hRM
       rcases bind_pureM_ok (PureM.checkedAdd64 _ _) ha with ⟨_, _, ha⟩
       rcases bind_require_ok ha with ⟨_, ha⟩
       exact ⟨sR2, hAccR1.trans hAccR2, stackStep_mono (hStR1.trans hStR2) (by omega),
-        (mulDiv64_meta _ _ _ _ _ _ hRE).trans (computeMarginWithFloor_meta _ _ _ _ _ _ _ hRM), ha⟩
+        (adlEffQtyCeil_pres _ _ _ sM5 remEff sR1 hRE).trans (computeMarginWithFloor_meta _ _ _ _ _ _ _ hRM), ha⟩
     · exact ⟨sM5, AccMemUnchanged.refl _, StackStep.refl _ _, SvmMetaEq.refl _, hb⟩
   rcases hRemElim _ hPeel with ⟨sPreFee, hRemAcc, hRemSt, hRemMeta, hPeel⟩
   have hAccSetPreFee : AccMemUnchanged sSet sPreFee :=
@@ -4471,7 +4492,9 @@ private def op12FromSettleM (c : Chain) (metas : List TxAccMeta) (signers : List
   if remRaw > 0 then
     let minMm ← loadU64 mData MktOff.minMm
     let mmBps ← loadU64 mData MktOff.mmBps
-    let remEff ← Math.mulDiv64 remRaw adlSide ADL_ONE
+    let oiSide ← loadU64 mData (if side == SIDE_LONG then MktOff.oiLong else MktOff.oiShort)
+    let rawSide ← loadU64 mData (if side == SIDE_LONG then MktOff.rawBasisLong else MktOff.rawBasisShort)
+    let remEff ← Program.adlEffQtyCeil remRaw oiSide rawSide
     let remMm ← Program.computeMarginWithFloor remEff markP mmBps minMm
     let postAvail := availCap - liqFee
     let postEq ← checkedAdd64 postAvail posPnl
@@ -4540,7 +4563,9 @@ private def op12AfterSettleM (c : Chain) (metas : List TxAccMeta) (signers : Lis
   if remRaw > 0 then
     let minMm ← loadU64 mData MktOff.minMm
     let mmBps ← loadU64 mData MktOff.mmBps
-    let remEff ← Math.mulDiv64 remRaw adlSide ADL_ONE
+    let oiSide ← loadU64 mData (if side == SIDE_LONG then MktOff.oiLong else MktOff.oiShort)
+    let rawSide ← loadU64 mData (if side == SIDE_LONG then MktOff.rawBasisLong else MktOff.rawBasisShort)
+    let remEff ← Program.adlEffQtyCeil remRaw oiSide rawSide
     let remMm ← Program.computeMarginWithFloor remEff markP mmBps minMm
     let postAvail := availCap - liqFee
     let postEq ← checkedAdd64 postAvail posPnl
@@ -4877,7 +4902,9 @@ private def op12PostSetupM (c : Chain) (metas : List TxAccMeta) (signers : List 
   if remRaw > 0 then
     let minMm ← loadU64 mData MktOff.minMm
     let mmBps ← loadU64 mData MktOff.mmBps
-    let remEff ← Math.mulDiv64 remRaw adlSide ADL_ONE
+    let oiSide ← loadU64 mData (if side == SIDE_LONG then MktOff.oiLong else MktOff.oiShort)
+    let rawSide ← loadU64 mData (if side == SIDE_LONG then MktOff.rawBasisLong else MktOff.rawBasisShort)
+    let remEff ← Program.adlEffQtyCeil remRaw oiSide rawSide
     let remMm ← Program.computeMarginWithFloor remEff markP mmBps minMm
     let postAvail := availCap - liqFee
     let postEq ← checkedAdd64 postAvail posPnl
@@ -5334,8 +5361,9 @@ theorem proofA_op12_chain_healthy_cannot_liquidate
       0 < (acctLegRawBasis vAcct1 slotIdx).toNat →
       let side := acctLegSide vAcct1 slotIdx
       let rawB := (acctLegRawBasis vAcct1 slotIdx).toNat
-      let adlSide := if side == SIDE_LONG then acctMktAdlLong mAcct1 else acctMktAdlShort mAcct1
-      let effQty := floorMulDiv rawB adlSide.toNat ADL_ONE.toNat
+      let oiSide := if side == SIDE_LONG then acctMktOiLong mAcct1 else acctMktOiShort mAcct1
+      let rawSide := if side == SIDE_LONG then acctMktRawBasisLong mAcct1 else acctMktRawBasisShort mAcct1
+      let effQty := if side == SIDE_FLAT || rawB == 0 then 0 else Spec.effQtyCeilNat rawB oiSide.toNat rawSide.toNat
       let mmReq := marginWithFloorActiveNat side rawB effQty
         (acctMktMarkPrice mAcct1).toNat (acctMktMmBps mAcct1).toNat (acctMktMinMm mAcct1).toNat
       let loss := acctLegSettleLoss mAcct1 vAcct1 slotIdx
@@ -5468,6 +5496,10 @@ theorem proofA_op12_chain_healthy_cannot_liquidate
   have hKsEq : sClk.readU64 (mData + MktOff.kShort) = acctMktKShort mAcct1 := hClkMkt64 MktOff.kShort (by decide)
   have hAlEq : sClk.readU64 (mData + MktOff.adlLong) = acctMktAdlLong mAcct1 := hClkMkt64 MktOff.adlLong (by decide)
   have hAsEq : sClk.readU64 (mData + MktOff.adlShort) = acctMktAdlShort mAcct1 := hClkMkt64 MktOff.adlShort (by decide)
+  have hOiEq : sClk.readU64 (mData + MktOff.oiLong) = acctMktOiLong mAcct1 := hClkMkt64 MktOff.oiLong (by decide)
+  have hOiSEq : sClk.readU64 (mData + MktOff.oiShort) = acctMktOiShort mAcct1 := hClkMkt64 MktOff.oiShort (by decide)
+  have hRawSEq : sClk.readU64 (mData + MktOff.rawBasisLong) = acctMktRawBasisLong mAcct1 := hClkMkt64 MktOff.rawBasisLong (by decide)
+  have hRawSSEq : sClk.readU64 (mData + MktOff.rawBasisShort) = acctMktRawBasisShort mAcct1 := hClkMkt64 MktOff.rawBasisShort (by decide)
   have hMpEq : sClk.readU64 (mData + MktOff.markPrice) = acctMktMarkPrice mAcct1 := hClkMkt64 MktOff.markPrice (by decide)
   have hMmEq : sClk.readU64 (mData + MktOff.mmBps) = acctMktMmBps mAcct1 := hClkMkt64 MktOff.mmBps (by decide)
   have hMinEq : sClk.readU64 (mData + MktOff.minMm) = acctMktMinMm mAcct1 := hClkMkt64 MktOff.minMm (by decide)
@@ -5488,18 +5520,23 @@ theorem proofA_op12_chain_healthy_cannot_liquidate
       rw [hSLB]; simp only [Bool.false_eq_true, ↓reduceIte, hKsEq, hSL, hAct, hMid, hRawPos, ne_eq, not_false_eq_true, true_and]
   have hMmEqNat : (sSet.readU64 (lp + LegOff.cachedMm)).toNat =
       marginWithFloorActiveNat (acctLegSide vAcct1 slotIdx) (acctLegRawBasis vAcct1 slotIdx).toNat
-        (floorMulDiv (acctLegRawBasis vAcct1 slotIdx).toNat
-          (if acctLegSide vAcct1 slotIdx == SIDE_LONG then acctMktAdlLong mAcct1 else acctMktAdlShort mAcct1).toNat ADL_ONE.toNat)
+        (Spec.effQtyCeilNat (acctLegRawBasis vAcct1 slotIdx).toNat
+          (if acctLegSide vAcct1 slotIdx == SIDE_LONG then acctMktOiLong mAcct1 else acctMktOiShort mAcct1).toNat
+          (if acctLegSide vAcct1 slotIdx == SIDE_LONG then acctMktRawBasisLong mAcct1 else acctMktRawBasisShort mAcct1).toNat)
         (acctMktMarkPrice mAcct1).toNat (acctMktMmBps mAcct1).toNat (acctMktMinMm mAcct1).toNat := by
     rw [hLb.1, hSideNz]; simp only [Bool.false_eq_true, ↓reduceIte]
     rw [hSideEq, hRawEq, hMpEq, hMmEq, hMinEq]
     by_cases hSL : (acctLegSide vAcct1 slotIdx == SIDE_LONG) = true
-    · simp only [hSL, ↓reduceIte, hAlEq]
-    · simp only [hSL, Bool.false_eq_true, ↓reduceIte, hAsEq]
+    · simp only [hSL, ↓reduceIte, hOiEq, hRawSEq]
+    · simp only [hSL, Bool.false_eq_true, ↓reduceIte, hOiSEq, hRawSSEq]
   dsimp only at hLb hH
   rw [hCapEq, hLockEq, hPnlEq, hLossEq] at hLb
   have ⟨hSf0, hPostGe⟩ := hLb.2 hH.1
   rw [← hFC, ← hLL, ← hPP] at hPostGe
+  have hGuardF : (acctLegSide vAcct1 slotIdx == SIDE_FLAT || (acctLegRawBasis vAcct1 slotIdx).toNat == 0) = false := by
+    rw [Bool.or_eq_false_iff]
+    exact ⟨beq_false_of_ne hSideNe, beq_false_of_ne (Nat.pos_iff_ne_zero.mp hRawPos)⟩
+  rw [hGuardF] at hH; simp only [Bool.false_eq_true, ↓reduceIte] at hH
   rw [← hMmEqNat, ← hLM] at hH
   rcases hTrig with hSfPos | hLt
   · rw [hSf0] at hSfPos; exact absurd hSfPos (by decide)

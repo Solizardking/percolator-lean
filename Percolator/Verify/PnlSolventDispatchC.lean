@@ -2031,6 +2031,24 @@ private theorem sim_mulDiv64CeilSat {Bad : UInt64 → Prop} {stackHi a b denom q
         · simp only [hm, ↓reduceIte, Bool.false_eq_true, pure_ok_iff] at hRest; rcases hRest with ⟨hq, rfl⟩
           exact ⟨t1, bind_ok_mpr hMdT (by simp only [hM, Bool.false_eq_true, ↓reduceIte, hsm, hm]; exact (pure_ok_iff ..).mpr ⟨hq, rfl⟩), hSim1⟩
 
+private theorem sim_adlEffQtyCeil {Bad : UInt64 → Prop} {stackHi rawB oiSide rawSide q : UInt64} {s t s' : SvmState}
+    (hSim : SimAgree Bad stackHi s t) (hBadHi : ∀ x, Bad x → stackHi.toNat ≤ x.toNat)
+    (hSp : StackRoom s 8) (h : Program.adlEffQtyCeil rawB oiSide rawSide s = .ok q s') :
+    ∃ t', Program.adlEffQtyCeil rawB oiSide rawSide t = .ok q t' ∧ SimAgree Bad stackHi s' t' := by
+  unfold Program.adlEffQtyCeil at h
+  by_cases h0 : (oiSide == 0 || rawSide == 0) = true
+  · rw [if_pos h0] at h; rcases (pure_ok_iff ..).mp h with ⟨rfl, rfl⟩
+    refine ⟨t, ?_, hSim⟩
+    unfold Program.adlEffQtyCeil
+    rw [if_pos h0]; exact (pure_ok_iff ..).mpr ⟨rfl, rfl⟩
+  · rw [if_neg h0] at h
+    rw [bind_ok_iff] at h; rcases h with ⟨e, s1, hSat, hP⟩; rw [pure_ok_iff] at hP; rcases hP with ⟨hq, rfl⟩
+    obtain ⟨t1, hSatT, hSim1⟩ := sim_mulDiv64CeilSat hSim hBadHi hSp hSat
+    refine ⟨t1, ?_, hSim1⟩
+    unfold Program.adlEffQtyCeil
+    rw [if_neg h0]
+    exact bind_ok_mpr hSatT ((pure_ok_iff ..).mpr ⟨hq, rfl⟩)
+
 private theorem sim_computeMarginReq {Bad : UInt64 → Prop} {stackHi eff mark bps q : UInt64} {s t s' : SvmState}
     (hSim : SimAgree Bad stackHi s t) (hBadHi : ∀ x, Bad x → stackHi.toNat ≤ x.toNat)
     (hSp : StackRoom s 16) (h : Program.computeMarginReq eff mark bps s = .ok q s') :
@@ -2955,6 +2973,17 @@ private theorem sfp_mulDiv64CeilSat {a b denom q : UInt64} {s s' : SvmState} (hS
       · rcases ite_sol_cases ‹_› with h0 | h1' <;>
         · rw [pure_ok_iff] at *; rcases ‹_› with ⟨_, rfl⟩; exact sf1
 
+private theorem sfp_adlEffQtyCeil {rawB oiSide rawSide q : UInt64} {s s' : SvmState} (hSp : StackRoom s 8)
+    (h : Program.adlEffQtyCeil rawB oiSide rawSide s = .ok q s') : StackFramePres s s' 8 := by
+  have ⟨_, hAcc, hSt, hFr⟩ := adlEffQtyCeil_spec rawB oiSide rawSide q s s' hSp h
+  refine ⟨hSt, fun x hx => hFr x (Or.inr (UInt64.le_iff_toNat_le.mpr hx)), ?_⟩
+  unfold Program.adlEffQtyCeil at h
+  by_cases h0 : (oiSide == 0 || rawSide == 0) = true
+  · simp only [h0, ↓reduceIte, pure_ok_iff] at h; rcases h with ⟨_, rfl⟩; rfl
+  · simp only [h0, Bool.false_eq_true, ↓reduceIte, bind_ok_iff, pure_ok_iff] at h
+    rcases h with ⟨e, s1, hSat, _, rfl⟩
+    exact (mulDiv64CeilSat_preserves_env _ _ _ _ _ _ hSat).2.2.2
+
 private theorem sfp_computeMarginWithFloor {eff mark bps fl q : UInt64} {s s' : SvmState}
     (hSp : StackRoom s 16) (h : Program.computeMarginWithFloor eff mark bps fl s = .ok q s') :
     StackFramePres s s' 16 := by
@@ -3048,13 +3077,17 @@ private theorem sim_legEffectiveQty {mktK : Pubkey} {mData fData f1 f2 stackHi s
         stackHi.toNat ≤ (mData + o).toNat ∧ (mData + o).toNat + 8 ≤ 2 ^ 64 ∧ (∀ x, inSpan (mData + o) 8 x → ¬ BadAddr mktK f1 f2 s0 x) := fun {o} ho =>
       have hnw : (mData + o).toNat = mData.toNat + o.toNat := u64_add_toNat_noWrap (by have := hm.2; omega)
       ⟨by rw [hnw]; omega, by have := hm.2; rw [hnw]; omega, fun x hx => hNBm x (hm.inSpan_sub ho hx)⟩
-    have hM := mkM (o := if sd == SIDE_LONG then MktOff.adlLong else MktOff.adlShort) (by by_cases hl : (sd == SIDE_LONG) = true <;> simp [hl] <;> decide)
-    rw [bind_ok_iff] at h; rcases h with ⟨adl, s3, hL3, hMd⟩
-    have ⟨hL3T, hSim3⟩ := sim_loadU64 hSim2 hM.1 hM.2.1 hM.2.2 hL3
+    have hMOi := mkM (o := if sd == SIDE_LONG then MktOff.oiLong else MktOff.oiShort) (by by_cases hl : (sd == SIDE_LONG) = true <;> simp [hl] <;> decide)
+    have hMRs := mkM (o := if sd == SIDE_LONG then MktOff.rawBasisLong else MktOff.rawBasisShort) (by by_cases hl : (sd == SIDE_LONG) = true <;> simp [hl] <;> decide)
+    rw [bind_ok_iff] at h; rcases h with ⟨oi, s3, hL3, h⟩
+    have ⟨hL3T, hSim3⟩ := sim_loadU64 hSim2 hMOi.1 hMOi.2.1 hMOi.2.2 hL3
     have hS3Eq : s3 = s := ((loadU64_ok_iff ..).mp hL3).2.trans hS2Eq
-    obtain ⟨t', hMdT, hSim'⟩ := sim_mulDiv64 hSim3 hBadHi (hS3Eq ▸ hSp) hMd
-    refine ⟨t', bind_ok_mpr hL1T (bind_ok_mpr hL2T ?_), hSim', hS3Eq ▸ sfp_mulDiv64 (hS3Eq ▸ hSp) hMd⟩
-    · simp only [hz, Bool.false_eq_true, ↓reduceIte]; exact bind_ok_mpr hL3T hMdT
+    rw [bind_ok_iff] at h; rcases h with ⟨rs, s4, hL4, hCeil⟩
+    have ⟨hL4T, hSim4⟩ := sim_loadU64 hSim3 hMRs.1 hMRs.2.1 hMRs.2.2 hL4
+    have hS4Eq : s4 = s := ((loadU64_ok_iff ..).mp hL4).2.trans hS3Eq
+    obtain ⟨t', hCeilT, hSim'⟩ := sim_adlEffQtyCeil hSim4 hBadHi (hS4Eq ▸ hSp) hCeil
+    refine ⟨t', bind_ok_mpr hL1T (bind_ok_mpr hL2T ?_), hSim', hS4Eq ▸ sfp_adlEffQtyCeil (hS4Eq ▸ hSp) hCeil⟩
+    · simp only [hz, Bool.false_eq_true, ↓reduceIte]; exact bind_ok_mpr hL3T (bind_ok_mpr hL4T hCeilT)
 
 private theorem stackStep_mono {s s' : SvmState} {n m : Nat} (h : StackStep s s' n) (hle : n ≤ m) :
     StackStep s s' m := ⟨Nat.le_trans (Nat.sub_le_sub_left hle _) h.1, h.2⟩
@@ -4426,7 +4459,7 @@ private theorem mp_legEffectiveQty {mData lp : Ptr} {q : UInt64} {s s' : SvmStat
   unfold Program.legEffectiveQty at h; have h := bind_loadU8_ok h; have h := bind_loadU64_ok h
   rcases ite_sol_cases h with hZ | hNz
   · rw [pure_ok_iff] at hZ; rcases hZ with ⟨_, rfl⟩; exact StackFramePres.refl _ 8
-  · have hNz := bind_loadU64_ok hNz; exact sfp_mulDiv64 hSp hNz
+  · have hNz := bind_loadU64_ok hNz; have hNz := bind_loadU64_ok hNz; exact sfp_adlEffQtyCeil hSp hNz
 
 private theorem mp_syncLegMargins {dData mData fData f1 f2 slotIdx curSlot : Ptr} {s s' : SvmState}
     (hf : PflPtrValid fData) (hF : fData = f1 ∨ fData = f2) (hlt : slotIdx.toNat < 8) (hSp : StackRoom s 40)
@@ -5251,7 +5284,11 @@ private theorem sim_verifyLegFreshAgainstMkt_locked {mktK : Pubkey} {fData f1 f2
   have hS6Eq : s6 = s := ((loadU8_ok_iff ..).mp hLp6).2; subst s6
   have ⟨hPoReq, h⟩ := bind_require_ok h
   have hMrb := hL
-  have hMadl := hM8 (o := if side == SIDE_LONG then MktOff.adlLong else MktOff.adlShort)
+  have hMoi := hM8 (o := if side == SIDE_LONG then MktOff.oiLong else MktOff.oiShort)
+    (by by_cases hsl : (side == SIDE_LONG) = true
+        · simp only [hsl, ↓reduceIte]; decide
+        · simp only [hsl, Bool.false_eq_true, ↓reduceIte]; decide)
+  have hMRs := hM8 (o := if side == SIDE_LONG then MktOff.rawBasisLong else MktOff.rawBasisShort)
     (by by_cases hsl : (side == SIDE_LONG) = true
         · simp only [hsl, ↓reduceIte]; decide
         · simp only [hsl, Bool.false_eq_true, ↓reduceIte]; decide)
@@ -5260,17 +5297,41 @@ private theorem sim_verifyLegFreshAgainstMkt_locked {mktK : Pubkey} {fData f1 f2
   have hMmin := hM8 (o := MktOff.minMm) (by decide)
   rw [bind_ok_iff] at h; rcases h with ⟨rawB, s7, hRb, h⟩; have ⟨hRbT, _⟩ := sim_loadU64 hSim hMrb.1 hMrb.2.1 hMrb.2.2.2 hRb
   have hS7Eq : s7 = s := ((loadU64_ok_iff ..).mp hRb).2; subst s7
-  rw [bind_ok_iff] at h; rcases h with ⟨adlS, s8, hAdl, h⟩; have ⟨hAdlT, _⟩ := sim_loadU64 hSim hMadl.1 hMadl.2.1 hMadl.2.2 hAdl
-  have hS8Eq : s8 = s := ((loadU64_ok_iff ..).mp hAdl).2; subst s8
-  rw [bind_ok_iff] at h; rcases h with ⟨markP, s9, hMp, h⟩; have ⟨hMpT, _⟩ := sim_loadU64 hSim hMmp.1 hMmp.2.1 hMmp.2.2 hMp
-  have hS9Eq : s9 = s := ((loadU64_ok_iff ..).mp hMp).2; subst s9
-  rw [bind_ok_iff] at h; rcases h with ⟨mmBps, s10, hMm, h⟩; have ⟨hMmT, _⟩ := sim_loadU64 hSim hMmm.1 hMmm.2.1 hMmm.2.2 hMm
-  have hS10Eq : s10 = s := ((loadU64_ok_iff ..).mp hMm).2; subst s10
-  rw [bind_ok_iff] at h; rcases h with ⟨minMm, s11, hMn, h⟩; have ⟨hMnT, _⟩ := sim_loadU64 hSim hMmin.1 hMmin.2.1 hMmin.2.2 hMn
-  have hS11Eq : s11 = s := ((loadU64_ok_iff ..).mp hMn).2; subst s11
-  rw [bind_ok_iff] at h; rcases h with ⟨effRaw, s12, hMul, h⟩
-  obtain ⟨t12, hMulT, hSim12⟩ := sim_mulDiv64 hSim hBadHi (hSp.mono (by omega)) hMul
-  have sf12 := sfp_mulDiv64 (hSp.mono (by omega)) hMul
+  rw [bind_ok_iff] at h; rcases h with ⟨markP, s8, hMp, h⟩; have ⟨hMpT, _⟩ := sim_loadU64 hSim hMmp.1 hMmp.2.1 hMmp.2.2 hMp
+  have hS8Eq : s8 = s := ((loadU64_ok_iff ..).mp hMp).2; subst s8
+  rw [bind_ok_iff] at h; rcases h with ⟨mmBps, s9, hMm, h⟩; have ⟨hMmT, _⟩ := sim_loadU64 hSim hMmm.1 hMmm.2.1 hMmm.2.2 hMm
+  have hS9Eq : s9 = s := ((loadU64_ok_iff ..).mp hMm).2; subst s9
+  rw [bind_ok_iff] at h; rcases h with ⟨minMm, s10, hMn, h⟩; have ⟨hMnT, _⟩ := sim_loadU64 hSim hMmin.1 hMmin.2.1 hMmin.2.2 hMn
+  have hS10Eq : s10 = s := ((loadU64_ok_iff ..).mp hMn).2; subst s10
+  rw [bind_ok_iff] at h; rcases h with ⟨effRaw, s12, hEff, h⟩
+  have hEffSim : ∀ (hEff : Program.legEffectiveQty (AccountView.dataPtr mkt) (Program.legPtrAt fData slotIdx) s = .ok effRaw s12),
+      ∃ t12, Program.legEffectiveQty (AccountView.dataPtr mkt) (Program.legPtrAt fData slotIdx) t = .ok effRaw t12 ∧
+        SimAgree (BadAddr mktK f1 f2 s0) stackHi s12 t12 ∧ StackFramePres s s12 8 := by
+    intro hEff
+    unfold Program.legEffectiveQty at hEff
+    rw [bind_ok_iff] at hEff; rcases hEff with ⟨sd2, s11a, hLs11, hEff⟩
+    have ⟨hLs11T, _⟩ := sim_loadU8 hSim hLs.1 hLs.2.2 hLs11
+    have hS11aEq : s11a = s := ((loadU8_ok_iff ..).mp hLs11).2; subst s11a
+    rw [bind_ok_iff] at hEff; rcases hEff with ⟨rb2, s11b, hRb11, hEff⟩
+    have ⟨hRb11T, _⟩ := sim_loadU64 hSim hMrb.1 hMrb.2.1 hMrb.2.2.2 hRb11
+    have hS11bEq : s11b = s := ((loadU64_ok_iff ..).mp hRb11).2; subst s11b
+    have hSdEq : sd2 = side := ((loadU8_ok_iff ..).mp hLs11).1.trans ((loadU8_ok_iff ..).mp hLs1).1.symm
+    rw [← hSdEq] at hMoi hMRs
+    by_cases hz : (sd2 == SIDE_FLAT || rb2 == 0) = true
+    · simp only [hz, ↓reduceIte, pure_ok_iff] at hEff; rcases hEff with ⟨hq, hEq⟩
+      exact ⟨t, bind_ok_mpr hLs11T (bind_ok_mpr hRb11T (by simp only [hz, ↓reduceIte]; exact (pure_ok_iff ..).mpr ⟨hq, rfl⟩)),
+        hEq ▸ hSim, hEq ▸ StackFramePres.refl s 8⟩
+    · simp only [hz, Bool.false_eq_true, ↓reduceIte] at hEff
+      rw [bind_ok_iff] at hEff; rcases hEff with ⟨oiS, s11, hOi, hEff⟩
+      have ⟨hOiT, _⟩ := sim_loadU64 hSim hMoi.1 hMoi.2.1 hMoi.2.2 hOi
+      have hS11Eq : s11 = s := ((loadU64_ok_iff ..).mp hOi).2; subst s11
+      rw [bind_ok_iff] at hEff; rcases hEff with ⟨rsS, s11c, hRs, hEff⟩
+      have ⟨hRsT, _⟩ := sim_loadU64 hSim hMRs.1 hMRs.2.1 hMRs.2.2 hRs
+      have hS11cEq : s11c = s := ((loadU64_ok_iff ..).mp hRs).2; subst s11c
+      obtain ⟨t12, hCeilT, hSim12⟩ := sim_adlEffQtyCeil hSim hBadHi (hSp.mono (by omega)) hEff
+      exact ⟨t12, bind_ok_mpr hLs11T (bind_ok_mpr hRb11T (by rw [if_neg hz]; exact bind_ok_mpr hOiT (bind_ok_mpr hRsT hCeilT))), hSim12,
+        sfp_adlEffQtyCeil (hSp.mono (by omega)) hEff⟩
+  obtain ⟨t12, hEffT, hSim12, sf12⟩ := hEffSim hEff
   have hSp12 : StackRoom s12 16 := sf12.1.room_after (need := 16) hSp
   rw [bind_ok_iff] at h; rcases h with ⟨expMm0, s13, hCmw, h⟩
   obtain ⟨t13, hCmwT, hSim13⟩ := sim_computeMarginWithFloor hSim12 hBadHi hSp12 hCmw
@@ -5284,8 +5345,8 @@ private theorem sim_verifyLegFreshAgainstMkt_locked {mktK : Pubkey} {fData f1 f2
   refine bind_ok_mpr hKeT (bind_ok_mpr hDLT (bind_ok_mpr (require_unit_ok hDLEq) (bind_ok_mpr hMgT (bind_ok_mpr (require_unit_ok hMgReq)
     (bind_ok_mpr hLs1T (bind_ok_mpr hLkT (bind_ok_mpr hLe3T (bind_ok_mpr hLb4T ?_))))))))
   exact bind_ok_mpr (require_unit_ok hBk0) (bind_ok_mpr (require_unit_ok hEkK) (bind_ok_mpr hLo5T (bind_ok_mpr hLp6T
-    (bind_ok_mpr (require_unit_ok hPoReq) (bind_ok_mpr hRbT (bind_ok_mpr hAdlT (bind_ok_mpr hMpT (bind_ok_mpr hMmT
-      (bind_ok_mpr hMnT (bind_ok_mpr hMulT (bind_ok_mpr hCmwT (bind_ok_mpr hLc14T (require_unit_ok hCmOk)))))))))))))
+    (bind_ok_mpr (require_unit_ok hPoReq) (bind_ok_mpr hRbT (bind_ok_mpr hMpT (bind_ok_mpr hMmT
+      (bind_ok_mpr hMnT (bind_ok_mpr hEffT (bind_ok_mpr hCmwT (bind_ok_mpr hLc14T (require_unit_ok hCmOk))))))))))))
 
 private theorem sfp_verifyLegFreshAgainstMkt_locked {fData lp mkt progId curSlot : Ptr} {s s' : SvmState}
     (hSp : StackRoom s 24) (h : Program.verifyLegFreshAgainstMkt fData lp mkt progId curSlot true s = .ok () s') :
@@ -5298,8 +5359,8 @@ private theorem sfp_verifyLegFreshAgainstMkt_locked {fData lp mkt progId curSlot
   simp only [Bool.or_true, ↓reduceIte] at h
   have ⟨_, h⟩ := bind_require_ok h; have ⟨_, h⟩ := bind_require_ok h; have h := bind_loadU64_ok h
   have h := bind_loadU8_ok h; have ⟨_, h⟩ := bind_require_ok h; have h := bind_loadU64_ok h
-  have h := bind_loadU64_ok h; have h := bind_loadU64_ok h; have h := bind_loadU64_ok h; have h := bind_loadU64_ok h
-  rw [bind_ok_iff] at h; rcases h with ⟨_, s1, h1, h⟩; have sf1 := sfp_mulDiv64 (hSp.mono (by omega)) h1
+  have h := bind_loadU64_ok h; have h := bind_loadU64_ok h; have h := bind_loadU64_ok h
+  rw [bind_ok_iff] at h; rcases h with ⟨_, s1, h1, h⟩; have sf1 := mp_legEffectiveQty (hSp.mono (by omega)) h1
   rw [bind_ok_iff] at h; rcases h with ⟨_, s2, h2, h⟩; have sf2 := sfp_computeMarginWithFloor (sf1.1.room_after (need := 16) hSp) h2
   have h := bind_loadU64_ok h; rw [require_ok_iff] at h; rcases h with ⟨_, rfl⟩
   exact (sf1.trans sf2).mono (by omega)

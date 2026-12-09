@@ -4152,12 +4152,16 @@ private theorem checkAllLegsFreshLoop_cpi (fData freshCtx curSlot idx : UInt64) 
   have hIt : ∀ {α} {p : Prop} [Decidable p] {a b : SolanaM α}, P a → P b → P (if p then a else b) := fun ha hb r st st' h => by split at h; exact ha r st st' h; exact hb r st st' h
   have hMcs : ∀ a b d, P (Program.mulDiv64CeilSat a b d) := fun _ _ _ => hIt (hPu _) <| hB (hMd _ _ _) fun _ => hIt (hPu _) <| hIt (hIt (hPu _) (hPu _)) (hIt (hPu _) (hPu _))
   have hCmf : ∀ e m b f, P (Program.computeMarginWithFloor e m b f) := fun _ _ _ _ => hIt (hPu _) <| hB (hIt (hPu _) (hB (hMdc _ _ _) fun _ => hMdc _ _ _)) fun _ => hPu _
+  have hAdlCeil : ∀ a b c, P (Program.adlEffQtyCeil a b c) := fun _ _ _ => hIt (hPu _) <| hB (hMcs _ _ _) fun _ => hPu _
+  have hLegEff : ∀ mData lp, P (Program.legEffectiveQty mData lp) := fun _ _ =>
+    hB (hPm (PureM.loadU8 _ _)) fun _ => hB (hPm (PureM.loadU64 _ _)) fun _ =>
+    hIt (hPu _) (hB (hPm (PureM.loadU64 _ _)) fun _ => hB (hPm (PureM.loadU64 _ _)) fun _ => hAdlCeil _ _ _)
   have hVerMkt : ∀ lp mkt pid, P (Program.verifyLegFreshAgainstMkt fData lp mkt pid curSlot rl) := fun _ _ _ =>
     hB (hPm (pureM_prog_requireKeyEq _ _ _)) fun _ => hB (hDL _) fun _ => hB (hPm (PureM.require _ _)) fun _ => hB (hPm (PureM.loadU32 _ _)) fun _ => hB (hPm (PureM.require _ _)) fun _ =>
     hB (hPm (PureM.loadU8 _ _)) fun _ => hB (hPm (PureM.loadU64 _ _)) fun _ => hB (hPm (PureM.loadU64 _ _)) fun _ => hB (hPm (PureM.loadU8 _ _)) fun _ =>
     hIt (hB (hPm (PureM.require _ _)) fun _ => hB (hPm (PureM.require _ _)) fun _ => hB (hPm (PureM.loadU64 _ _)) fun _ => hB (hPm (PureM.loadU8 _ _)) fun _ =>
       hB (hPm (PureM.require _ _)) fun _ => hB (hPm (PureM.loadU64 _ _)) fun _ => hB (hPm (PureM.loadU64 _ _)) fun _ => hB (hPm (PureM.loadU64 _ _)) fun _ =>
-      hB (hPm (PureM.loadU64 _ _)) fun _ => hB (hPm (PureM.loadU64 _ _)) fun _ => hB (hMd _ _ _) fun _ => hB (hCmf _ _ _ _) fun _ => hB (hPm (PureM.loadU64 _ _)) fun _ => hPm (PureM.require _ _))
+      hB (hPm (PureM.loadU64 _ _)) fun _ => hB (hLegEff _ _) fun _ => hB (hCmf _ _ _ _) fun _ => hB (hPm (PureM.loadU64 _ _)) fun _ => hPm (PureM.require _ _))
       (hB (hPm (PureM.require _ _)) fun _ => hB (hPm (PureM.loadU64 _ _)) fun _ => hB (hMcs _ _ _) fun _ => hB (hPm (PureM.loadU64 _ _)) fun _ => hB (hPm (PureM.loadU64 _ _)) fun _ =>
       hB (hPm (PureM.checkedAdd64 _ _)) fun _ => hB (hPm (PureM.loadU64 _ _)) fun _ => hB (hPm (PureM.checkedAdd64 _ _)) fun _ => hPm (PureM.require _ _))
   have hVerCtx : ∀ lp, P (Program.verifyLegMktFresh fData lp freshCtx curSlot rl) := fun lp =>
@@ -8229,7 +8233,9 @@ private theorem op12_post_trail_step
       if remRaw > 0 then
         let minMm  ← loadU64 mData MktOff.minMm
         let mmBps  ← loadU64 mData MktOff.mmBps
-        let remEff ← Math.mulDiv64 remRaw adlSide ADL_ONE
+        let oiSide ← loadU64 mData (if side == SIDE_LONG then MktOff.oiLong else MktOff.oiShort)
+        let rawSide ← loadU64 mData (if side == SIDE_LONG then MktOff.rawBasisLong else MktOff.rawBasisShort)
+        let remEff ← Program.adlEffQtyCeil remRaw oiSide rawSide
         let remMm  ← Program.computeMarginWithFloor remEff markP mmBps minMm
         have postAvail : UInt64 := availCap - liqFee
         let postEq ← checkedAdd64 postAvail posPnl
@@ -8308,8 +8314,9 @@ private theorem op12_post_trail_step
   by_cases hR : remRaw > 0
   · rw [ite_eq_left hR] at hRun
     have h0' := bind_loadU64_ok hRun; have h1 := bind_loadU64_ok h0'
+    have h1 := bind_loadU64_ok h1; have h1 := bind_loadU64_ok h1
     rcases (bind_ok_iff ..).mp h1 with ⟨remEff, sR1, hR1, h2⟩
-    have ⟨_, _, _, _, hR1St, hR1Acc, _, _⟩ := MathSpecs.mulDiv64_full_spec remRaw _ ADL_ONE remEff sM3 sR1 (hM3Room.mono (by decide)) hR1
+    have ⟨_, hR1Acc, hR1St, _⟩ := adlEffQtyCeil_spec _ _ _ remEff sM3 sR1 (hM3Room.mono (by decide)) hR1
     have hR1Room := hR1St.room_after (need := 3728) hM3Room
     rcases (bind_ok_iff ..).mp h2 with ⟨remMm, sR2, hR2, h3⟩
     have ⟨_, hR2Acc, hR2St⟩ := computeMarginWithFloor_spec remEff (sFr.readU64 (mData + MktOff.markPrice)) _ _ remMm sR1 sR2 (hR1Room.mono (by decide)) hR2
@@ -8320,7 +8327,7 @@ private theorem op12_post_trail_step
     rcases op12_fee_unpack hfV hIdx (liqFee := liqFee) (jp := fun _ => jp (sSet.stackSp - 8 - 40)) h5 with ⟨sFee, sF2, sD1, sD2, hFeePosInfo, hFeeZeroInfo, hJp⟩
     exact ⟨sPreFee, sFee, sF2, sD1, sD2, liqFee,
       fun x hx => ((hR2Acc x (by omega)).trans (hR1Acc x (by omega))).trans (hM3Acc x hx),
-      hR2Room, ((SvmCpiPres.cmf _ _ _ _ _ _ _ hR2).trans (SvmCpiPres.md _ _ _ _ _ _ hR1)).trans hM3Cpi,
+      hR2Room, ((SvmCpiPres.cmf _ _ _ _ _ _ _ hR2).trans (SvmCpiPres.adlCeil _ _ _ _ _ _ hR1)).trans hM3Cpi,
       hFeePosInfo, hFeeZeroInfo, hJp⟩
   · rw [ite_eq_right hR] at hRun
     rcases op12_fee_unpack hfV hIdx (liqFee := liqFee) (jp := fun _ => jp (sSet.stackSp - 8 - 40)) hRun with ⟨sFee, sF2, sD1, sD2, hFeePosInfo, hFeeZeroInfo, hJp⟩
@@ -8368,7 +8375,9 @@ private theorem op12_pre_fee_section
       if remRaw > 0 then
         let minMm  ← loadU64 mData MktOff.minMm
         let mmBps  ← loadU64 mData MktOff.mmBps
-        let remEff ← Math.mulDiv64 remRaw adlSide ADL_ONE
+        let oiSide ← loadU64 mData (if side == SIDE_LONG then MktOff.oiLong else MktOff.oiShort)
+        let rawSide ← loadU64 mData (if side == SIDE_LONG then MktOff.rawBasisLong else MktOff.rawBasisShort)
+        let remEff ← Program.adlEffQtyCeil remRaw oiSide rawSide
         let remMm  ← Program.computeMarginWithFloor remEff markP mmBps minMm
         have postAvail : UInt64 := availCap - liqFee
         let postEq ← checkedAdd64 postAvail posPnl

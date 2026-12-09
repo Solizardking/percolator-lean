@@ -1,0 +1,2 @@
+"steps=[OK,OK,OK,OK,OK,OK] postOpen(adlS=1,freeCap=150000000,lockMm=600000000,im=750000000) postLiq4(status=0,buf=924999998,adlS=1,freeCap=0,lockMm=0)"
+"steps=[OK,OK,OK,OK,OK,OK] postOpen(adlS=1,freeCap=150000000,lockMm=600000000,im=750000000) postLiq4(status=1,buf=0,adlS=1,freeCap=0,lockMm=0)"
