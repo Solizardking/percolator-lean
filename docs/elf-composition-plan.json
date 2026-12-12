@@ -1,0 +1,75 @@
+{
+  "schema": "percolator-elf-composition-draft-v1",
+  "sourceRevision": "94ae35bf6a413c55262678b31c09b7a208037b09",
+  "pinnedCompilerRevision": "b8f100f8ae480a52987f51c9cdc3a2f1125e2276",
+  "researchCompilerRevision": "d630780045b8f8059bfc227729d98e272144761a",
+  "status": "unverified-planning-only",
+  "programs": [
+    {
+      "artifact": "build/percolator.so",
+      "module": "Percolator.Core.Dispatch",
+      "entrypoint": "Percolator.Core.entrypoint",
+      "candidateSourceTheorem": "Percolator.Verify.TypedComposition.programAgaveTrace_preserves_globalInv",
+      "elfSHA256": null,
+      "dispatcherTheorem": null,
+      "checkedRefinementTheorem": null,
+      "composedTheorem": null,
+      "status": "pending"
+    },
+    {
+      "artifact": "build/oracle_adapter.so",
+      "module": "Percolator.OracleAdapter",
+      "entrypoint": "Percolator.OracleAdapter.entrypoint",
+      "candidateSourceTheorem": "Percolator.Verify.TypedOracleAdapterSpecs.oracleAdapter_crank_respects_pin_and_auth",
+      "elfSHA256": null,
+      "dispatcherTheorem": null,
+      "checkedRefinementTheorem": null,
+      "composedTheorem": null,
+      "status": "pending"
+    },
+    {
+      "artifact": "build/reward_module.so",
+      "module": "Percolator.RewardModule",
+      "entrypoint": "Percolator.RewardModule.entrypoint",
+      "candidateSourceTheorem": "Percolator.Verify.TypedRewardModuleSpecs.rewardModule_deposit_claim_conserved",
+      "elfSHA256": null,
+      "dispatcherTheorem": null,
+      "checkedRefinementTheorem": null,
+      "composedTheorem": null,
+      "status": "pending"
+    },
+    {
+      "artifact": "build/insurance_module.so",
+      "module": "Percolator.InsuranceModule",
+      "entrypoint": "Percolator.InsuranceModule.entrypoint",
+      "candidateSourceTheorem": "Percolator.Verify.TypedInsExitLiveness.ins_trace_sequential_redemptions_solvent",
+      "elfSHA256": null,
+      "dispatcherTheorem": null,
+      "checkedRefinementTheorem": null,
+      "composedTheorem": null,
+      "status": "pending"
+    },
+    {
+      "artifact": "build/oracle_amm_matcher.so",
+      "module": "Percolator.OracleAmmMatcher",
+      "entrypoint": "Percolator.OracleAmmMatcher.entrypoint",
+      "candidateSourceTheorem": "Percolator.Verify.TypedOracleAmmSpecs.oracleAmm_match_bounds_and_return_header",
+      "elfSHA256": null,
+      "dispatcherTheorem": null,
+      "checkedRefinementTheorem": null,
+      "composedTheorem": null,
+      "status": "pending"
+    },
+    {
+      "artifact": "build/percolator_vault.so",
+      "module": "Percolator.PercolatorVault",
+      "entrypoint": "Percolator.PercolatorVault.entrypoint",
+      "candidateSourceTheorem": "Percolator.Verify.TypedVaultExitLiveness.pv_trace_sequential_redemptions_solvent",
+      "elfSHA256": null,
+      "dispatcherTheorem": null,
+      "checkedRefinementTheorem": null,
+      "composedTheorem": null,
+      "status": "pending"
+    }
+  ]
+}
