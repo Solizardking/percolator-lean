@@ -242,9 +242,9 @@ All 8 production companion programs live in `Percolator/*.lean`, compile to stan
 ```
 
 The raw `cargo test --manifest-path svm-runner/Cargo.toml --release` command
-loads existing files from `build/`; it does not compile Lean or check that the
-ELFs correspond to the current source. Use it only to retest previously built
-artifacts, not to validate source edits or branch switches. The release-only
+loads existing files from `build/`; it does not compile Lean. ELF-consuming
+unit tests invoke the freshness verifier at runtime before loading their first
+artifact, even when Cargo reuses a cached Rust test executable. The release-only
 mode above stops before Cargo tests if any Lean build or ELF certification fails.
 Use a separate checkout per concurrent build/test run and Python 3.8 or newer.
 
@@ -262,7 +262,10 @@ changed files fail closed. This is local freshness evidence, not signed
 provenance, a hermetic build, or a proof of source-to-ELF correspondence. It
 assumes a trusted build environment with no concurrent source/artifact edits;
 it does not fingerprint all transitive toolchain binaries or cached oleans.
-Direct Cargo invocations still bypass this check.
+The raw Cargo test command uses the same check for ELF-consuming unit tests;
+pure Rust tests that do not load ELFs are unaffected. The result is cached only
+within a single test process. This does not guard arbitrary external runners
+or direct `cargo run` invocations; use the full build script for those.
 
 Toolchain-free regression checks:
 
