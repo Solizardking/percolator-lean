@@ -1,0 +1,67 @@
+name: Artifact freshness reproduction
+on:
+  push:
+    branches: [clawd/fresh-release-tests]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  clean-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      RUSTUP_TOOLCHAIN: "1.100.1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Toolchain-free regressions
+        run: |
+          python3 -m unittest discover -s scripts -p test_artifact_freshness.py
+          bash -n scripts/build-and-test.sh scripts/test-build-and-test.sh
+          bash scripts/test-build-and-test.sh
+      - uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee
+        with:
+          auto-config: "false"
+          build: "false"
+          test: "false"
+          lint: "false"
+          use-github-cache: "false"
+          use-mathlib-cache: "false"
+      - name: Install Rust
+        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+      - name: Record toolchain versions
+        run: |
+          git rev-parse HEAD
+          lean --version
+          lake --version
+          rustc --version
+          cargo --version
+          python3 --version
+      - name: Clean certification and release tests
+        run: ./scripts/build-and-test.sh --release-tests-only
+      - name: Verify manifest and print ELF digests
+        run: |
+          python3 scripts/artifact_freshness.py verify
+          sha256sum build/*.so
+      - name: Cached Cargo test rejects changed Lean source
+        shell: bash
+        run: |
+          set -euo pipefail
+          src=Percolator/Core/Dispatch.lean
+          log="$(mktemp)"
+          trap 'git restore -- "$src"; rm -f "$log"' EXIT
+          printf '\n-- CI freshness regression marker\n' >> "$src"
+          if cargo test --manifest-path svm-runner/Cargo.toml --release boring_01_deposit_withdraw_roundtrip >"$log" 2>&1; then
+            cat "$log"
+            echo "Stale artifacts unexpectedly accepted" >&2
+            exit 1
+          fi
+          cat "$log"
+          grep -F 'artifact freshness verifier exited with' "$log"
+          git restore -- "$src"
+          python3 scripts/artifact_freshness.py verify
+          cargo test --manifest-path svm-runner/Cargo.toml --release boring_01_deposit_withdraw_roundtrip
+          git diff --exit-code
