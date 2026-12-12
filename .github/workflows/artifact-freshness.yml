@@ -10,7 +10,7 @@ permissions:
 jobs:
   clean-build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 240
     env:
       RUSTUP_TOOLCHAIN: "1.100.1"
     steps:
@@ -34,23 +34,73 @@ jobs:
         run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
       - name: Record toolchain versions
         run: |
-          git rev-parse HEAD
-          lean --version
-          lake --version
-          rustc --version
-          cargo --version
-          python3 --version
+          mkdir -p evidence
+          {
+            git rev-parse HEAD
+            cat lean-toolchain
+            cat lake-manifest.json
+            lean --version
+            lake --version
+            rustc --version
+            cargo --version
+            python3 --version
+          } | tee evidence/toolchains.txt
+      - name: Restore exact-run Lean build checkpoint
+        id: lean-checkpoint
+        uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684
+        with:
+          path: |
+            .lake/build
+            .lake/packages
+          key: freshness-lean-v1-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}-${{ github.run_id }}
+      - name: Build Lean sources and pinned compiler
+        shell: bash
+        run: |
+          set -euo pipefail
+          (
+            lake build Percolator.Core.Dispatch Percolator.Matcher Percolator.OracleAdapter \
+              Percolator.RewardModule Percolator.InsuranceModule Percolator.PercolatorVault \
+              Percolator.EvilMatcher Percolator.LimitMatcher Percolator.OracleAmmMatcher \
+              Percolator.EwmaOracle Percolator.GovernanceModule Percolator.IncentivesModule \
+              Examples.Noop Percolator.Verify.TypedCompanionFixes Percolator.Verify.TypedHygieneCheck
+            lake build lean-svm:lean-svm
+          ) 2>&1 | tee evidence/lean-build.log
+          git diff --exit-code -- lean-toolchain lake-manifest.json lakefile.toml
+          sha256sum .lake/packages/lean-svm/.lake/build/bin/lean-svm | tee evidence/compiler.sha256
+      - name: Save exact-run Lean build checkpoint
+        if: steps.lean-checkpoint.outputs.cache-hit != 'true'
+        uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684
+        with:
+          path: |
+            .lake/build
+            .lake/packages
+          key: freshness-lean-v1-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}-${{ github.run_id }}
+      - name: Upload completed compiler evidence
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: lean-build-${{ github.sha }}-attempt-${{ github.run_attempt }}
+          path: evidence/
+          if-no-files-found: error
+          retention-days: 14
       - name: Clean certification and release tests
         shell: bash
         run: |
           set -euo pipefail
           echo "Certification start: $(date -u +%FT%TZ)"
-          ./scripts/build-and-test.sh --release-tests-only
+          ./scripts/build-and-test.sh --release-tests-only 2>&1 | tee evidence/certification-and-release.log
           echo "Certification complete: $(date -u +%FT%TZ)"
       - name: Verify manifest and print ELF digests
         run: |
           python3 scripts/artifact_freshness.py verify
-          sha256sum build/*.so
+          sha256sum build/*.so | tee evidence/elf.sha256
+          cp build/artifact-freshness.json evidence/
+      - name: Upload verified ELF manifest and baseline
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: certified-baseline-${{ github.sha }}-attempt-${{ github.run_attempt }}
+          path: evidence/
+          if-no-files-found: error
+          retention-days: 14
       - name: Cached Cargo test rejects changed Lean source
         shell: bash
         run: |
@@ -70,6 +120,7 @@ jobs:
           python3 scripts/artifact_freshness.py verify
           cargo test --manifest-path svm-runner/Cargo.toml --release boring_01_deposit_withdraw_roundtrip
           git diff --exit-code
+          cp "$log" evidence/cached-cargo-rejection.log
 
       - name: Rebuilt Cargo runner rejects uncompilable Lean source
         shell: bash
@@ -99,5 +150,15 @@ jobs:
           sha256sum --check "$logs/elf.sha256"
           git restore -- "$src"
           python3 scripts/artifact_freshness.py verify
-          cargo test --manifest-path svm-runner/Cargo.toml --release
+          cargo test --manifest-path svm-runner/Cargo.toml --release 2>&1 | tee evidence/restored-release.log
           git diff --exit-code
+          cp "$logs/lean.log" evidence/invalid-source.log
+          cp "$logs/cargo.log" evidence/rebuilt-cargo-rejection.log
+      - name: Upload final validation evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: freshness-evidence-${{ github.sha }}-attempt-${{ github.run_attempt }}
+          path: evidence/
+          if-no-files-found: warn
+          retention-days: 14
