@@ -41,7 +41,12 @@ jobs:
           cargo --version
           python3 --version
       - name: Clean certification and release tests
-        run: ./scripts/build-and-test.sh --release-tests-only
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "Certification start: $(date -u +%FT%TZ)"
+          ./scripts/build-and-test.sh --release-tests-only
+          echo "Certification complete: $(date -u +%FT%TZ)"
       - name: Verify manifest and print ELF digests
         run: |
           python3 scripts/artifact_freshness.py verify
