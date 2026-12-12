@@ -65,3 +65,34 @@ jobs:
           python3 scripts/artifact_freshness.py verify
           cargo test --manifest-path svm-runner/Cargo.toml --release boring_01_deposit_withdraw_roundtrip
           git diff --exit-code
+
+      - name: Rebuilt Cargo runner rejects uncompilable Lean source
+        shell: bash
+        run: |
+          set -euo pipefail
+          src=Percolator/Core/Dispatch.lean
+          logs="$(mktemp -d)"
+          trap 'git restore -- "$src"; rm -rf "$logs"' EXIT
+          sha256sum build/*.so >"$logs/elf.sha256"
+          printf '\n#error_stale_source_probe\n' >> "$src"
+          if lake build Percolator.Core.Dispatch >"$logs/lean.log" 2>&1; then
+            cat "$logs/lean.log"
+            echo "Invalid Lean source unexpectedly compiled" >&2
+            exit 1
+          fi
+          cat "$logs/lean.log"
+          grep -F 'Dispatch.lean' "$logs/lean.log"
+          grep -F 'error:' "$logs/lean.log"
+          cargo clean --manifest-path svm-runner/Cargo.toml --release -p svm-runner
+          if cargo test --manifest-path svm-runner/Cargo.toml --release boring_01_deposit_withdraw_roundtrip >"$logs/cargo.log" 2>&1; then
+            cat "$logs/cargo.log"
+            echo "Rebuilt Cargo runner unexpectedly accepted stale artifacts" >&2
+            exit 1
+          fi
+          cat "$logs/cargo.log"
+          grep -F 'artifact freshness verifier exited with' "$logs/cargo.log"
+          sha256sum --check "$logs/elf.sha256"
+          git restore -- "$src"
+          python3 scripts/artifact_freshness.py verify
+          cargo test --manifest-path svm-runner/Cargo.toml --release
+          git diff --exit-code
