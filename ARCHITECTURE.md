@@ -233,13 +233,45 @@ All 8 production companion programs live in `Percolator/*.lean`, compile to stan
 
 ```bash
 # 1. Build the typed core, Lean 4 specs & TypedHygieneCheck, compile + --certify the
-#    9 production ELFs (plus the test-only evil_matcher.so and noop fixtures), run all 17
-#    LiteSVM verification/fuzz suites, and run the standalone Rust/LiteSVM release tests
-#    (`cargo test --release`; 67 `#[test]` functions in `boring_tests.rs`):
+#    11 production ELFs (plus the test-only evil_matcher.so and noop fixtures), run all 17
+#    LiteSVM verification/fuzz suites, and run the standalone Rust/LiteSVM release tests:
 ./scripts/build-and-test.sh
 
-# 2. Or run the standalone Rust/LiteSVM release tests directly:
-cargo test --manifest-path svm-runner/Cargo.toml --release
+# 2. Rebuild and certify the same ELFs, then run only the Rust/LiteSVM release tests:
+./scripts/build-and-test.sh --release-tests-only
+```
+
+The raw `cargo test --manifest-path svm-runner/Cargo.toml --release` command
+loads existing files from `build/`; it does not compile Lean. ELF-consuming
+unit tests invoke the freshness verifier at runtime before loading their first
+artifact, even when Cargo reuses a cached Rust test executable. The release-only
+mode above stops before Cargo tests if any Lean build or ELF certification fails.
+Use a separate checkout per concurrent build/test run and Python 3.8 or newer.
+
+To reuse artifacts without compiling again, use the guarded workflow:
+
+```bash
+./scripts/build-and-test.sh --prebuilt-release-tests
+```
+
+The build script invalidates any old manifest before building, snapshots inputs
+after the Lake build, and records SHA-256 fingerprints of those inputs and all
+13 expected ELFs only after certification commands succeed. The guarded mode
+recomputes and compares those fingerprints before running Cargo. Missing or
+changed files fail closed. This is local freshness evidence, not signed
+provenance, a hermetic build, or a proof of source-to-ELF correspondence. It
+assumes a trusted build environment with no concurrent source/artifact edits;
+it does not fingerprint all transitive toolchain binaries or cached oleans.
+The raw Cargo test command uses the same check for ELF-consuming unit tests;
+pure Rust tests that do not load ELFs are unaffected. The result is cached only
+within a single test process. This does not guard arbitrary external runners
+or direct `cargo run` invocations; use the full build script for those.
+
+Toolchain-free regression checks:
+
+```bash
+python3 -m unittest discover -s scripts -p test_artifact_freshness.py
+bash scripts/test-build-and-test.sh
 ```
 
 ### Incentives account layouts

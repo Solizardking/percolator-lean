@@ -2096,10 +2096,38 @@ pub(crate) fn repo_root() -> std::path::PathBuf {
     let manifest_dir = std::env::var_os("CARGO_MANIFEST_DIR")
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")));
-    manifest_dir
+    let root = manifest_dir
         .parent()
         .expect("CARGO_MANIFEST_DIR must have a parent repo root")
-        .to_path_buf()
+        .to_path_buf();
+    #[cfg(test)]
+    {
+        // Run at test execution, not Cargo compilation: a cached Rust test
+        // executable must still reject stale Lean artifacts. Cache the result
+        // only for this test process, assuming an isolated, immutable checkout.
+        static FRESHNESS: std::sync::OnceLock<Result<(), String>> =
+            std::sync::OnceLock::new();
+        let result = FRESHNESS.get_or_init(|| {
+            let output = std::process::Command::new("python3")
+                .arg(root.join("scripts/artifact_freshness.py"))
+                .arg("verify")
+                .output()
+                .map_err(|e| format!("could not run artifact freshness verifier: {e}"))?;
+            if output.status.success() {
+                Ok(())
+            } else {
+                Err(format!(
+                    "artifact freshness verifier exited with {}: {}",
+                    output.status,
+                    String::from_utf8_lossy(&output.stderr)
+                ))
+            }
+        });
+        if let Err(message) = result {
+            panic!("{message}\nRun ./scripts/build-and-test.sh --release-tests-only from the repository root.");
+        }
+    }
+    root
 }
 
 fn default_elf(file: &str) -> String {
