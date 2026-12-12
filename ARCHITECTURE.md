@@ -246,7 +246,30 @@ loads existing files from `build/`; it does not compile Lean or check that the
 ELFs correspond to the current source. Use it only to retest previously built
 artifacts, not to validate source edits or branch switches. The release-only
 mode above stops before Cargo tests if any Lean build or ELF certification fails.
-Use a separate checkout per concurrent build/test run.
+Use a separate checkout per concurrent build/test run and Python 3.8 or newer.
+
+To reuse artifacts without compiling again, use the guarded workflow:
+
+```bash
+./scripts/build-and-test.sh --prebuilt-release-tests
+```
+
+The build script invalidates any old manifest before building, snapshots inputs
+after the Lake build, and records SHA-256 fingerprints of those inputs and all
+13 expected ELFs only after certification commands succeed. The guarded mode
+recomputes and compares those fingerprints before running Cargo. Missing or
+changed files fail closed. This is local freshness evidence, not signed
+provenance, a hermetic build, or a proof of source-to-ELF correspondence. It
+assumes a trusted build environment with no concurrent source/artifact edits;
+it does not fingerprint all transitive toolchain binaries or cached oleans.
+Direct Cargo invocations still bypass this check.
+
+Toolchain-free regression checks:
+
+```bash
+python3 -m unittest discover -s scripts -p test_artifact_freshness.py
+bash scripts/test-build-and-test.sh
+```
 
 ### Incentives account layouts
 

@@ -23,6 +23,13 @@ cat > bin/cargo <<'EOF'
 #!/usr/bin/env bash
 echo "cargo $*" >> "$LOG"
 EOF
+cat > bin/python3 <<'EOF'
+#!/usr/bin/env bash
+echo "python3 $*" >> "$LOG"
+if [ "$2" = verify ]; then
+  [ "${FAIL_VERIFY:-0}" = 0 ]
+fi
+EOF
 chmod +x bin/* .lake/packages/lean-svm/.lake/build/bin/lean-svm
 
 run() { bash "$root/scripts/build-and-test.sh" "$@" > /dev/null; }
@@ -57,4 +64,12 @@ test ! -s "$LOG"
 : > "$LOG"
 if run --release-tests-only extra 2>/dev/null; then exit 1; fi
 test ! -s "$LOG"
+: > "$LOG"
+run --prebuilt-release-tests
+test "$(head -n 1 "$LOG")" = "python3 scripts/artifact_freshness.py verify"
+test "$(grep -c "^cargo " "$LOG")" -eq 1
+test "$(wc -l < "$LOG" | tr -d ' ')" -eq 2
+: > "$LOG"
+if FAIL_VERIFY=1 run --prebuilt-release-tests; then exit 1; fi
+assert_no_cargo
 echo "Build orchestration regression checks passed."
