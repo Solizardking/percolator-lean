@@ -233,14 +233,20 @@ All 8 production companion programs live in `Percolator/*.lean`, compile to stan
 
 ```bash
 # 1. Build the typed core, Lean 4 specs & TypedHygieneCheck, compile + --certify the
-#    9 production ELFs (plus the test-only evil_matcher.so and noop fixtures), run all 17
-#    LiteSVM verification/fuzz suites, and run the standalone Rust/LiteSVM release tests
-#    (`cargo test --release`; 67 `#[test]` functions in `boring_tests.rs`):
+#    11 production ELFs (plus the test-only evil_matcher.so and noop fixtures), run all 17
+#    LiteSVM verification/fuzz suites, and run the standalone Rust/LiteSVM release tests:
 ./scripts/build-and-test.sh
 
-# 2. Or run the standalone Rust/LiteSVM release tests directly:
-cargo test --manifest-path svm-runner/Cargo.toml --release
+# 2. Rebuild and certify the same ELFs, then run only the Rust/LiteSVM release tests:
+./scripts/build-and-test.sh --release-tests-only
 ```
+
+The raw `cargo test --manifest-path svm-runner/Cargo.toml --release` command
+loads existing files from `build/`; it does not compile Lean or check that the
+ELFs correspond to the current source. Use it only to retest previously built
+artifacts, not to validate source edits or branch switches. The release-only
+mode above stops before Cargo tests if any Lean build or ELF certification fails.
+Use a separate checkout per concurrent build/test run.
 
 ### Incentives account layouts
 
