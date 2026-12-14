@@ -7,6 +7,7 @@ import Percolator.Verify.AbstractWorld
 import Percolator.Verify.AbstractCoreHelpers
 import Percolator.Verify.AbstractCoreKernelBridge
 import Percolator.Verify.TypedTradeAndLiqSpecs
+import LeanSVM.Verify.Hygiene
 
 namespace Percolator.Verify.AbstractCoreOp17
 
@@ -233,3 +234,7 @@ theorem claim_resolved_commit_effect {progId : Pubkey} {c : AccountDb} {w : Abst
         exact j.isLt) hNeU).trans (hEqLeg j.val j.isLt)⟩
 
 end Percolator.Verify.AbstractCoreOp17
+
+open Lean Elab Command in
+#eval show CommandElabM Unit from liftTermElabM do
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractCoreOp17."

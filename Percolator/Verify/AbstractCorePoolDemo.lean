@@ -62,7 +62,7 @@ theorem abstractCore9Step_preserves_vaultBackingInv (dexKey : Pubkey)
     obtain ⟨op, hOp⟩ := hCore
     cases op with
     | depositCollateral kD kP _ _ amt =>
-      obtain ⟨d, p, _, _, hD, hP, hV, hPD, hDV, _, _, hNW, hVNW, hConS, rfl⟩ := hOp
+      obtain ⟨d, p, _, _, hD, hP, hV, _, hPD, hDV, _, _, _, hNW, hVNW, hConS, rfl⟩ := hOp
       obtain rfl := hI.singleDex kD d hD
       obtain rfl := Option.some.inj (hD.symm.trans hD0)
       obtain rfl := Option.some.inj ((hDV ▸ hV).symm.trans hV0)
@@ -79,7 +79,7 @@ theorem abstractCore9Step_preserves_vaultBackingInv (dexKey : Pubkey)
         (by dsimp only
             omega) rfl rfl
     | withdrawCollateral kD kP _ _ amt =>
-      obtain ⟨d, p, _, _, hD, hP, hV, hPD, hDV, hNe, _, hLe, hVLe, _, hConS, rfl⟩ := hOp
+      obtain ⟨d, p, _, _, hD, hP, hV, _, hPD, hDV, hNe, _, hLe, hVLe, _, _, hConS, rfl⟩ := hOp
       obtain rfl := hI.singleDex kD d hD
       obtain rfl := Option.some.inj (hD.symm.trans hD0)
       obtain rfl := Option.some.inj ((hDV ▸ hV).symm.trans hV0)

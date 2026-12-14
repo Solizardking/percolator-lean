@@ -4,6 +4,7 @@
   and `AbstractSolventInv` in `AbstractCoreProofDemo`.
 -/
 import Percolator.Verify.AbstractWorld
+import LeanSVM.Verify.Hygiene
 
 namespace Percolator.Verify.AbstractCoreWitness
 
@@ -206,3 +207,7 @@ theorem witness_absRel : AbsRel witnessProg witnessDb witnessWorld where
       · simp [witness_vault_ok.2]
 
 end Percolator.Verify.AbstractCoreWitness
+
+open Lean Elab Command in
+#eval show CommandElabM Unit from liftTermElabM do
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractCoreWitness."

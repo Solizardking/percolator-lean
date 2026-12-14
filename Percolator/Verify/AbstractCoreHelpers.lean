@@ -4,6 +4,7 @@
   in `AbstractCoreStep`.
 -/
 import Percolator.Verify.AbstractWorld
+import LeanSVM.Verify.Hygiene
 
 namespace Percolator.Verify.AbstractCoreHelpers
 
@@ -279,3 +280,7 @@ theorem absRel_dmp_step {progId : Pubkey} {c c' : AccountDb} {w : AbstractWorld}
         · exact Or.inl (hOth k h0 h1 h2)
 
 end Percolator.Verify.AbstractCoreHelpers
+
+open Lean Elab Command in
+#eval show CommandElabM Unit from liftTermElabM do
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractCoreHelpers."

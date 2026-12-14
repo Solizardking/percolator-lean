@@ -4,6 +4,7 @@
   connecting compiled Core state updates directly to exact typed records.
 -/
 import Percolator.Verify.TypedTradeWire1
+import LeanSVM.Verify.Hygiene
 
 namespace Percolator.Verify.AbstractCoreKernelBridge
 
@@ -58,12 +59,18 @@ theorem sweepResolvedDust_dustSwept {d m p : Ptr} (pf : PFrame d m p) {s t : Svm
           fun hne => absurd hPnl0 hne, ?_, ?_⟩
         · intro hCon
           have hC := h6 hCon
-          try dsimp only at hC ⊢
-          grind
-        · try dsimp only at h15 ⊢
-          grind
-        · try dsimp only at h16 ⊢
-          grind
+          first
+          | exact hC
+          | (try dsimp only at hC ⊢
+             grind)
+        · first
+          | exact h15
+          | (try dsimp only at h15 ⊢
+             grind)
+        · first
+          | exact h16
+          | (try dsimp only at h16 ⊢
+             grind)
     repeat' (first | ctx_peel_step h | split at h)
     all_goals
       refine finish c ?_ h
@@ -71,8 +78,8 @@ theorem sweepResolvedDust_dustSwept {d m p : Ptr} (pf : PFrame d m p) {s t : Svm
       refine ⟨rfl, rfl, rfl, rfl, rfl, ?_, rfl, rfl, rfl, rfl, rfl, rfl, rfl, ?_,
         fun hne => absurd hPnl0 hne, ?_, ?_⟩
       · intro hCon
-        try dsimp only at hCon ⊢
-        grind
+        first | exact hCon | (try dsimp only at hCon ⊢
+                              grind)
       · first | exact Nat.le_refl _ | exact Nat.zero_le _
       · try dsimp only
         all_goals first | rfl | grind
@@ -237,3 +244,7 @@ theorem claim_tail_exact {d m p : Ptr} (pf : PFrame d m p) {i : UInt64} (hi : i.
     exact ⟨Nat.zero_le _, Nat.zero_le _, by simpa using hHlt, by simpa using hDlt, hPnlLe, hRest⟩
 
 end Percolator.Verify.AbstractCoreKernelBridge
+
+open Lean Elab Command in
+#eval show CommandElabM Unit from liftTermElabM do
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractCoreKernelBridge."
