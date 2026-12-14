@@ -8,7 +8,7 @@
 
 ## 1. What a Human Auditor Actually Has to Read
 
-Assuming trust in the Lean 4 kernel, the pinned `lean-svm` world model (`575b2af272dea777b4fdf3342d931248d12fb44d`), and the `--certify` compiler pipeline, the audit surface is the on-chain source plus the statements (not proofs) of the headline theorems:
+Assuming trust in the Lean 4 kernel, the pinned `lean-svm` world model (`7c5a1fbe5b6cab84c192b9d292eb5b3cbe3f3314`), and the `--certify` compiler pipeline, the audit surface is the on-chain source plus the statements (not proofs) of the headline theorems:
 
 | Layer | Files / Scope | Raw LoC | Human Audit Role |
 |---|---|---:|---|
@@ -18,7 +18,7 @@ Assuming trust in the Lean 4 kernel, the pinned `lean-svm` world model (`575b2af
 | **D. Kernel / handler specs** | `Percolator/Verify/Typed*Specs.lean`, `TypedKernelInv{Mkt,Pfl}.lean`, `Typed{Simple,Vault,TradeWire1,TradeWire2,TradeWire3}*.lean`, `Pure*.lean` (pure models) | — | Per-kernel and per-handler specifications (tables in §3–§4). |
 | **E. Machine-checked proof bodies** | 44 `Typed*` + 4 `Pure*` modules under `Percolator/Verify/` (`~75,500` lines total) | — | Checked mechanically by Lean 4 + `TypedHygieneCheck`; zero trust required. |
 | **F. 8 companion programs** | `Percolator/{Matcher,OracleAdapter,RewardModule,InsuranceModule,PercolatorVault,LimitMatcher,OracleAmmMatcher,EwmaOracle}.lean` | `6,635` | Out of the core's trust base (the core holds no companion key); specs in `TypedCompanionSuite`, `TypedCompanionFixes`, `TypedCompanionStrengthened`, and the per-module `Typed*Specs` files. |
-| **G. `lean-svm` runtime & Agave model** | pinned `lean-svm` `575b2af272dea777b4fdf3342d931248d12fb44d` | — | Agave/sBPF world model; trusted. |
+| **G. `lean-svm` runtime & Agave model** | pinned `lean-svm` `7c5a1fbe5b6cab84c192b9d292eb5b3cbe3f3314` | — | Agave/sBPF world model; trusted. |
 
 ---
 
