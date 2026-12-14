@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedWinnerPayoutSetup
+import Percolator.Verify.TypedDepositChain
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -10,7 +10,6 @@ namespace Percolator.Verify.TypedWinnerPayoutBytes
 
 open LeanSVM LeanSVM.Verify LeanSVM.Input
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open Percolator.Verify.TypedWinnerPayoutSetup
 
 def wSparse (n : Nat) (cells : List (Nat × UInt8)) : ByteArray :=
   ⟨((List.range n).map fun k => (cells.lookup k).getD 0).toArray⟩
@@ -88,6 +87,35 @@ theorem wPflCells_lt (dexKey owner : Pubkey) (cap : UInt64) :
   · exact Nat.lt_of_lt_of_le (wPk_lt h) (by decide)
   · exact Nat.lt_of_lt_of_le (wU64_lt h) (by decide)
 
+theorem wByteArrayReadU32_congr {a b : ByteArray} {off : Nat}
+    (h : ∀ j, j < 4 → byteArrayRead a (off + j) = byteArrayRead b (off + j)) :
+    byteArrayReadU32 a off = byteArrayReadU32 b off := by
+  unfold byteArrayReadU32
+  have h0 : byteArrayRead a off = byteArrayRead b off := by simpa using h 0 (by decide)
+  rw [h0, h 1 (by decide), h 2 (by decide), h 3 (by decide)]
+
+theorem wByteArrayReadU64_congr {a b : ByteArray} {off : Nat}
+    (h : ∀ j, j < 8 → byteArrayRead a (off + j) = byteArrayRead b (off + j)) :
+    byteArrayReadU64 a off = byteArrayReadU64 b off := by
+  unfold byteArrayReadU64
+  have w0 := wByteArrayReadU32_congr (a := a) (b := b) (off := off) fun j hj => h j (by omega)
+  have w1 := wByteArrayReadU32_congr (a := a) (b := b) (off := off + 4) fun j hj =>
+    Nat.add_assoc off 4 j ▸ h (4 + j) (by omega)
+  rw [w0, w1]
+
+theorem wByteArrayReadPubkey_congr {a b : ByteArray} {off : Nat}
+    (h : ∀ j, j < 32 → byteArrayRead a (off + j) = byteArrayRead b (off + j)) :
+    byteArrayReadPubkey a off = byteArrayReadPubkey b off := by
+  unfold byteArrayReadPubkey
+  have w0 := wByteArrayReadU64_congr (a := a) (b := b) (off := off) fun j hj => h j (by omega)
+  have w1 := wByteArrayReadU64_congr (a := a) (b := b) (off := off + 8) fun j hj =>
+    Nat.add_assoc off 8 j ▸ h (8 + j) (by omega)
+  have w2 := wByteArrayReadU64_congr (a := a) (b := b) (off := off + 16) fun j hj =>
+    Nat.add_assoc off 16 j ▸ h (16 + j) (by omega)
+  have w3 := wByteArrayReadU64_congr (a := a) (b := b) (off := off + 24) fun j hj =>
+    Nat.add_assoc off 24 j ▸ h (24 + j) (by omega)
+  rw [w0, w1, w2, w3]
+
 theorem wPfl_hdr_eq (dexKey owner : Pubkey) (cap : UInt64) :
     PortfolioHeader.readBytes (wSparse 976 (wPflCells dexKey owner cap)) =
       PortfolioHeader.readBytes (wSparse 144 (wPflCells dexKey owner cap)) := by
@@ -96,13 +124,13 @@ theorem wPfl_hdr_eq (dexKey owner : Pubkey) (cap : UInt64) :
       byteArrayRead (wSparse 144 (wPflCells dexKey owner cap)) off := fun off hoff => by
     rw [wSparse_read 976 _ (by omega), wSparse_read 144 _ hoff]
   have hu32 (off : Nat) (ho : off + 4 ≤ 144) :=
-    byteArrayReadU32_congr (a := wSparse 976 (wPflCells dexKey owner cap))
+    wByteArrayReadU32_congr (a := wSparse 976 (wPflCells dexKey owner cap))
       (b := wSparse 144 (wPflCells dexKey owner cap)) (off := off) fun j hj => hB (off + j) (by omega)
   have hu64 (off : Nat) (ho : off + 8 ≤ 144) :=
-    byteArrayReadU64_congr (a := wSparse 976 (wPflCells dexKey owner cap))
+    wByteArrayReadU64_congr (a := wSparse 976 (wPflCells dexKey owner cap))
       (b := wSparse 144 (wPflCells dexKey owner cap)) (off := off) fun j hj => hB (off + j) (by omega)
   have hpk (off : Nat) (ho : off + 32 ≤ 144) :=
-    byteArrayReadPubkey_congr (a := wSparse 976 (wPflCells dexKey owner cap))
+    wByteArrayReadPubkey_congr (a := wSparse 976 (wPflCells dexKey owner cap))
       (b := wSparse 144 (wPflCells dexKey owner cap)) (off := off) fun j hj => hB (off + j) (by omega)
   unfold PortfolioHeader.readBytes
   rw [hu32 PortfolioHeader.magicOff.toNat (by decide), hB PortfolioHeader.legCountOff.toNat (by decide),

@@ -82,6 +82,7 @@ theorem concrete_funded_deposit_witness :
       ∃ (log : List (Snapshot witTracking × Snapshot witTracking)) (sN : Snapshot witTracking),
         sN.chain = witChain1 ∧ log.length = 1 ∧
         log.map (fun e => (e.1.chain, e.2.chain)) = [(witChain0, witChain1)] ∧
+        SnapLogContinuous witSnap0 sN log ∧
         InsPoolTrace witTracking.cap witSnap0.nav.insurance sN.nav.insurance ∧
         BufferTrace witSnap0.nav.buffer sN.nav.buffer ∧ sN.nav.Good := by
   obtain ⟨post, hDisp, hP3, hP7, hP5, hP4, hP0, hPL3, hPL7, hPL5, hPL4, hPL0⟩ := wit_dispatch_ok
@@ -115,7 +116,7 @@ theorem concrete_funded_deposit_witness :
       decide
     rw [hAct] at hRes
     exact absurd hRes (by decide)
-  obtain ⟨log, sN, hChN, hInv1, hLogLen, hLogCh, hInsTr, hBufTr, hGoodN, -, -, -⟩ :=
+  obtain ⟨log, sN, hChN, hInv1, hLogLen, hLogCh, hCont, hInsTr, hBufTr, hGoodN, -, -, -⟩ :=
     interleaved_agave_module_pool_nav tr witEnv witChain0_inv witSnap0 rfl hDex0 hZero0
       (by decide) (by decide)
   have hB3 := wit_commit_readU64 post 3 concreteTypedWorld.dexKey 136 Dex.vaultBalanceOff.toNat 4100
@@ -129,7 +130,7 @@ theorem concrete_funded_deposit_witness :
   have hB0 := wit_commit_readU64 post 0 witInsPool 168 InsPoolOff.totalShares.toNat 600
     (by decide) (by decide) rfl rfl hPL0 rfl (by decide) (by decide) hP0
   refine ⟨post, ⟨witEnv⟩, witChain0_inv, hDisp, hInv1, hB3, hB7, hB5, hB4, hB0,
-    log, sN, hChN, hLogLen, hLogCh, hInsTr, hBufTr, hGoodN⟩
+    log, sN, hChN, hLogLen, hLogCh, hCont, hInsTr, hBufTr, hGoodN⟩
 
 #print axioms concrete_funded_deposit_witness
 end Percolator.Verify.TypedAuthenticPoolWitness

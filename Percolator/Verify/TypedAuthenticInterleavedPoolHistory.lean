@@ -89,6 +89,27 @@ private theorem bufferTrace_trans {a b c : BufferState}
   | refl => exact h1
   | step _ st ih => exact .step ih st
 
+/-- Snapshot continuity of a projected edge log from `s0` to `sN`:
+    empty log forces `s0 = sN`, and each edge `(a, b)` starts at the previous endpoint (`a = s0`)
+    and hands off `b` to the remainder of the log. -/
+def SnapLogContinuous {w : TypedWorld} {t : Tracking w} :
+    Snapshot t → Snapshot t → List (Snapshot t × Snapshot t) → Prop
+  | s0, sN, [] => s0 = sN
+  | s0, sN, (a, b) :: rest => a = s0 ∧ SnapLogContinuous b sN rest
+
+private theorem snapLogContinuous_append {w : TypedWorld} {t : Tracking w}
+    {s0 s1 s2 : Snapshot t} {log : List (Snapshot t × Snapshot t)}
+    (h : SnapLogContinuous s0 s1 log) :
+    SnapLogContinuous s0 s2 (log ++ [(s1, s2)]) := by
+  induction log generalizing s0 with
+  | nil =>
+    cases h
+    exact ⟨rfl, rfl⟩
+  | cons hd tl ih =>
+    rcases hd with ⟨a, b⟩
+    rcases h with ⟨rfl, htl⟩
+    exact ⟨rfl, ih htl⟩
+
 /-- Lift one concrete `InterleavedPoolStep` to its post-snapshot, `w.Inv`, `Good`, and edge facts. -/
 theorem interleaved_step_next {w : TypedWorld} {t : Tracking w} {s1 : Snapshot t} {c2 : AccountDb}
     (step : InterleavedPoolStep w t s1.chain c2) (env : ModuleEnv w t)
@@ -118,9 +139,9 @@ theorem interleaved_step_next {w : TypedWorld} {t : Tracking w} {s1 : Snapshot t
       authentic_linked_bufWithdraw_step s1 env hInv hDex hGood hB hAuth hLen hOp hPool0 hRet hDisp
     exact ⟨s2, hCh2, hInv2, hDex2, hGood2, Or.inl hFacts⟩
 
-/-- Step-for-step projection of an explicit `InterleavedPoolTrace` preserving exact trace length
-    and chain endpoints (`log.map ... = tr.chains`), `w.Inv`, `InsPoolTrace`, `BufferTrace`, `Good`,
-    and per-edge `PoolNavEdgeFacts`. -/
+/-- Step-for-step projection of an explicit `InterleavedPoolTrace` preserving exact trace length,
+    chain endpoints (`log.map ... = tr.chains`), snapshot continuity (`SnapLogContinuous s0 sN log`),
+    `w.Inv`, `InsPoolTrace`, `BufferTrace`, `Good`, and per-edge `PoolNavEdgeFacts`. -/
 theorem interleaved_pool_projects_history {w : TypedWorld} {t : Tracking w}
     {c0 cN : AccountDb} (tr : InterleavedPoolTrace w t c0 cN) (env : ModuleEnv w t)
     (hInv0 : w.Inv c0) (s0 : Snapshot t) (hCh0 : s0.chain = c0)
@@ -128,16 +149,17 @@ theorem interleaved_pool_projects_history {w : TypedWorld} {t : Tracking w}
     ∃ (log : List (Snapshot t × Snapshot t)) (sN : Snapshot t),
       sN.chain = cN ∧ w.Inv cN ∧ (mktOf sN.nav.market).dex = w.dexKey ∧
       log.length = tr.length ∧ log.map (fun e => (e.1.chain, e.2.chain)) = tr.chains ∧
+      SnapLogContinuous s0 sN log ∧
       InsPoolTrace t.cap s0.nav.insurance sN.nav.insurance ∧
       BufferTrace s0.nav.buffer sN.nav.buffer ∧ sN.nav.Good ∧
       (∀ edge ∈ log, edge.1.nav.Good ∧ edge.2.nav.Good ∧
         (PoolNavEdgeFacts t.cap edge.1.nav edge.2.nav ∨ edge.2.nav = edge.1.nav)) := by
   induction tr with
   | refl =>
-    exact ⟨[], s0, hCh0, hCh0 ▸ hInv0, hDex0, rfl, rfl, .refl _, .refl _, hGood0,
+    exact ⟨[], s0, hCh0, hCh0 ▸ hInv0, hDex0, rfl, rfl, rfl, .refl _, .refl _, hGood0,
       fun _ h => False.elim (List.not_mem_nil h)⟩
   | @snoc c1 c2 pre step ih =>
-    obtain ⟨log, s1, hCh1, hInv1, hDex1, hLen, hChs, hIns1, hBuf1, hGood1, hEdges1⟩ := ih
+    obtain ⟨log, s1, hCh1, hInv1, hDex1, hLen, hChs, hCont, hIns1, hBuf1, hGood1, hEdges1⟩ := ih
     cases hCh1
     obtain ⟨s2, hCh2, hInv2, hDex2, hGood2, hEdge⟩ :=
       interleaved_step_next step env hInv1 hDex1 hGood1
@@ -151,7 +173,8 @@ theorem interleaved_pool_projects_history {w : TypedWorld} {t : Tracking w}
       · exact bufferTrace_trans hBuf1 hF.2.1
       · rw [hEq]
         exact hBuf1
-    refine ⟨log ++ [(s1, s2)], s2, hCh2, hInv2, hDex2, ?_, ?_, hIns2, hBuf2, hGood2, ?_⟩
+    refine ⟨log ++ [(s1, s2)], s2, hCh2, hInv2, hDex2, ?_, ?_,
+      snapLogContinuous_append hCont, hIns2, hBuf2, hGood2, ?_⟩
     · simp only [InterleavedPoolTrace.length, List.length_append, List.length_cons, List.length_nil, hLen]
     · simp only [InterleavedPoolTrace.chains, List.map_append, List.map_cons, List.map_nil, hChs, hCh2]
     · intro edge hMem
@@ -162,9 +185,9 @@ theorem interleaved_pool_projects_history {w : TypedWorld} {t : Tracking w}
         exact ⟨hGood1, hGood2, hEdge⟩
 
 /-- End-to-end pool NAV theorem over explicit `Type`-valued interleaved Agave/Core + authentic
-    `.committed`-mode `InsuranceModule.dispatch` traces: preserves exact trace length & chain
-    endpoints, `w.Inv cN`, `InsPoolTrace`, `BufferTrace`, `Good`, pre-resolution insurance NAV
-    monotonicity, and exact buffer cash conservation. -/
+    `.committed`-mode `InsuranceModule.dispatch` traces: preserves exact trace length, chain
+    endpoints, snapshot continuity, `w.Inv cN`, `InsPoolTrace`, `BufferTrace`, `Good`,
+    pre-resolution insurance NAV monotonicity, and exact buffer cash conservation. -/
 theorem interleaved_agave_module_pool_nav {w : TypedWorld} {t : Tracking w}
     {c0 cN : AccountDb} (tr : InterleavedPoolTrace w t c0 cN) (env : ModuleEnv w t)
     (hInv0 : w.Inv c0) (s0 : Snapshot t) (hCh0 : s0.chain = c0)
@@ -173,6 +196,7 @@ theorem interleaved_agave_module_pool_nav {w : TypedWorld} {t : Tracking w}
     ∃ (log : List (Snapshot t × Snapshot t)) (sN : Snapshot t),
       sN.chain = cN ∧ w.Inv cN ∧
       log.length = tr.length ∧ log.map (fun e => (e.1.chain, e.2.chain)) = tr.chains ∧
+      SnapLogContinuous s0 sN log ∧
       InsPoolTrace t.cap s0.nav.insurance sN.nav.insurance ∧
       BufferTrace s0.nav.buffer sN.nav.buffer ∧ sN.nav.Good ∧
       (∀ edge ∈ log, edge.1.nav.Good ∧ edge.2.nav.Good ∧
@@ -185,10 +209,10 @@ theorem interleaved_agave_module_pool_nav {w : TypedWorld} {t : Tracking w}
       s0.nav.buffer.cash + (sN.nav.buffer.cumIn - s0.nav.buffer.cumIn) =
         sN.nav.buffer.cash + (sN.nav.buffer.cumOut - s0.nav.buffer.cumOut) +
           (sN.nav.buffer.cumCharged - s0.nav.buffer.cumCharged) := by
-  obtain ⟨log, sN, hChN, hInvN, -, hLen, hChs, hIns, hBuf, hGoodN, hEdges⟩ :=
+  obtain ⟨log, sN, hChN, hInvN, -, hLen, hChs, hCont, hIns, hBuf, hGoodN, hEdges⟩ :=
     interleaved_pool_projects_history tr env hInv0 s0 hCh0 hDex0
       ⟨zero, s0.bound.cash, positive, bufPositive⟩
-  refine ⟨log, sN, hChN, hInvN, hLen, hChs, hIns, hBuf, hGoodN, hEdges, ?_,
+  refine ⟨log, sN, hChN, hInvN, hLen, hChs, hCont, hIns, hBuf, hGoodN, hEdges, ?_,
     bufferTrace_cash_conservation hBuf⟩
   intro hNe0 hNeN
   have hF0 : decide (acctMktStatus s0.nav.market = STATUS_RESOLVED) = false := decide_eq_false hNe0

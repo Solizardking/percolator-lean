@@ -17,7 +17,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs LeanSVM.Input
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedGeneralLiveness
 open Percolator.Verify.TypedWindDownAndLiveness Percolator.Verify.TypedLiqChainCommit
-open Percolator.Verify.TypedLiqForwardHelpers Percolator.Verify.TypedWinnerPayoutSetup
+open Percolator.Verify.TypedLiqForwardHelpers
 open Percolator.Verify.TypedWinnerPayoutBytes Percolator.Verify.TypedPfl1Bytes
 open Percolator.Verify.TypedBalancedHaircutClear
 open Percolator.Verify.TypedMarketCreateRules Percolator.Verify.TypedCoreExactRules
@@ -39,8 +39,8 @@ private def bZeroPk : Pubkey := ⟨0, 0, 0, 0⟩
 def bDexData : ByteArray :=
   wSparse 136 (wU32 Dex.magicOff.toNat MAGIC_DEX ++
     wPk Dex.quoteMintOff.toNat bMint ++ wPk Dex.vaultPdaOff.toNat concreteTypedWorld.vaultKey ++
-    [(Dex.vaultBumpOff.toNat, 255)] ++ wU64 Dex.vaultBalanceOff.toNat 500 ++
-    wU64 Dex.totalCapitalOff.toNat 409 ++ wU64 Dex.totalResidualOff.toNat 91)
+    [(Dex.vaultBumpOff.toNat, 255)] ++ wU64 Dex.vaultBalanceOff.toNat 391 ++
+    wU64 Dex.totalCapitalOff.toNat 300 ++ wU64 Dex.totalResidualOff.toNat 91)
 
 def bMktData : ByteArray :=
   wSparse 464 (wU32 Market.magicOff.toNat MAGIC_MARKET ++
@@ -71,7 +71,10 @@ def bWin2Acct : ChainAcct :=
     bPfl1Data concreteTypedWorld.dexKey bMkt bOwnerW2 100 50 50 50 SIDE_LONG 1000000 K_ZERO, false⟩
 def bLiqTokAcct : ChainAcct := ⟨bLiqTok, splTokenProgId, 1, wSparse 165 [], false⟩
 def bMintAcct : ChainAcct := ⟨bMint, splTokenProgId, 1, wSparse 82 [(45, 1)], false⟩
-def bVltAcct : ChainAcct := ⟨concreteTypedWorld.vaultKey, splTokenProgId, 1, wSparse 165 [], false⟩
+def bVltAcct : ChainAcct :=
+  ⟨concreteTypedWorld.vaultKey, splTokenProgId, 1,
+    wSparse 165 (wPk 0 bMint ++ wPk 32 concreteTypedWorld.vaultKey ++ wU64 64 391 ++ [(108, 1)]),
+    false⟩
 def bTokProgAcct : ChainAcct := ⟨splTokenProgId, splTokenProgId, 1, ByteArray.empty, true⟩
 
 def bAcctLookup (k : Pubkey) : Option ChainAcct :=
@@ -99,7 +102,7 @@ def bChain : Chain where
 def bDexRec : Dex :=
   { magic := MAGIC_DEX, version := 0, vaultBump := 255, decimals := 0, allowFreeze := 0
     quoteMint := bMint, vaultPda := concreteTypedWorld.vaultKey, nextMarketId := 0
-    nextPortfolioId := 0, vaultBalance := 500, totalCapital := 409, totalInsurance := 0
+    nextPortfolioId := 0, vaultBalance := 391, totalCapital := 300, totalInsurance := 0
     totalResidual := 91, totalRewards := 0, totalBuffer := 0 }
 
 def bMktRec : Market :=
@@ -152,7 +155,109 @@ theorem bMkt_creation_valid :
   rw [bMkt_read]
   decide
 
+private theorem bPfl1_mm_exact (a : ChainAcct) (owner : Pubkey) (cap locked mm im : UInt64)
+    (side : UInt8) (rawBasis entryK : UInt64)
+    (hData : a.data = bPfl1Data concreteTypedWorld.dexKey bMkt owner cap locked mm im side
+      rawBasis entryK)
+    (hHdr : PortfolioHeader.readBytes a.data = bPflRec owner cap locked mm im)
+    (hSlot0 : portfolioLayout.readSlotBytes a.data 0 =
+      bLegRec side rawBasis entryK locked mm im) :
+    PflMmExact a := by
+  unfold PflMmExact pflOf TypedChainComposition.legSum legOf
+  rw [hHdr]
+  change locked.toNat =
+    (([0, 1, 2, 3, 4, 5, 6, 7] : List Nat).map fun j =>
+      if (portfolioLayout.readSlotBytes a.data j).active = 0 then 0
+      else (portfolioLayout.readSlotBytes a.data j).lockedMm.toNat).sum
+  have hRest : ∀ j, j < 8 → j ≠ 0 →
+      (if (portfolioLayout.readSlotBytes a.data j).active = 0 then 0
+       else (portfolioLayout.readSlotBytes a.data j).lockedMm.toNat) = 0 := by
+    intro j hj hne
+    rw [hData, bPfl1_other_zero _ _ _ _ _ _ _ _ _ _ j hj hne]
+    rfl
+  simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil]
+  rw [hSlot0, hRest 1 (by decide) (by decide), hRest 2 (by decide) (by decide),
+    hRest 3 (by decide) (by decide), hRest 4 (by decide) (by decide),
+    hRest 5 (by decide) (by decide), hRest 6 (by decide) (by decide),
+    hRest 7 (by decide) (by decide)]
+  simp only [bLegRec, show (1 : UInt8) ≠ 0 from by decide, ↓reduceIte, Nat.add_zero]
+
+private theorem bChain_acct_cases {k : Pubkey} {a : ChainAcct} (h : bChain.accts k = some a) :
+    a = bDexAcct ∨ a = bMktAcct ∨ a = bLoserAcct ∨ a = bWin1Acct ∨ a = bWin2Acct ∨
+    a = bLiqTokAcct ∨ a = bMintAcct ∨ a = bVltAcct ∨ a = bTokProgAcct := by
+  unfold bChain bAcctLookup at h
+  dsimp only at h
+  repeat' split at h
+  all_goals cases h
+  all_goals simp only [true_or, or_true]
+
+/-- The initial balanced-market haircut chain satisfies the full global accounting & SPL backing
+    invariant `concreteTypedWorld.Inv bChain` at the exact funded boundary
+    `dex.vaultBalance = 391 = vault.splAmount` (`totalCapital = 300`, `totalResidual = 91`). -/
+theorem bChain_inv : concreteTypedWorld.Inv bChain := by
+  refine ⟨bDexAcct, bVltAcct, by simp [bChain, bAcctLookup],
+    ⟨rfl, wSparse_size 136 _, by
+      rw [dexOf, bDex_read]
+      rfl⟩,
+    by
+      rw [dexOf, bDex_read]
+      rfl,
+    by
+      unfold DexBucketsConserved dexOf
+      rw [bDex_read]
+      decide,
+    by simp [bChain, bAcctLookup,
+      show concreteTypedWorld.vaultKey ≠ concreteTypedWorld.dexKey from by decide,
+      show concreteTypedWorld.vaultKey ≠ bMkt from by decide,
+      show concreteTypedWorld.vaultKey ≠ bLoser from by decide,
+      show concreteTypedWorld.vaultKey ≠ bWin1 from by decide,
+      show concreteTypedWorld.vaultKey ≠ bWin2 from by decide,
+      show concreteTypedWorld.vaultKey ≠ bLiqTok from by decide,
+      show concreteTypedWorld.vaultKey ≠ bMint from by decide],
+    by
+      unfold ChainAcct.isInitSplTokenV1
+      decide +kernel,
+    by
+      rw [dexOf, bDex_read]
+      decide +kernel,
+    by decide +kernel,
+    by decide +kernel,
+    by
+      rw [dexOf, bDex_read]
+      decide +kernel,
+    ?_, ?_⟩
+  · intro k a ha hMkt _
+    rcases bChain_acct_cases ha with
+      rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    · exact absurd (hMkt.2.1.symm.trans (wSparse_size 136 _)) (by decide)
+    · unfold MktGlobalInv mktOf
+      rw [bMkt_read]
+      decide
+    · exact absurd (hMkt.2.1.symm.trans (wSparse_size 976 _)) (by decide)
+    · exact absurd (hMkt.2.1.symm.trans (wSparse_size 976 _)) (by decide)
+    · exact absurd (hMkt.2.1.symm.trans (wSparse_size 976 _)) (by decide)
+    · exact absurd (hMkt.2.1.symm.trans (wSparse_size 165 _)) (by decide)
+    · exact absurd (hMkt.2.1.symm.trans (wSparse_size 82 _)) (by decide)
+    · exact absurd (hMkt.2.1.symm.trans (wSparse_size 165 _)) (by decide)
+    · exact absurd hMkt.2.1 (by decide)
+  · intro k a ha hPfl _
+    rcases bChain_acct_cases ha with
+      rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    · exact absurd (hPfl.2.1.symm.trans (wSparse_size 136 _)) (by decide)
+    · exact absurd (hPfl.2.1.symm.trans (wSparse_size 464 _)) (by decide)
+    · exact bPfl1_mm_exact bLoserAcct bOwnerL 0 0 0 0 SIDE_SHORT 2000000
+        (K_ZERO + 100 * K_SCALE) rfl bLoser_hdr bLoser_slot0
+    · exact bPfl1_mm_exact bWin1Acct bOwnerW1 100 50 50 50 SIDE_LONG 1000000
+        K_ZERO rfl bWin1_hdr bWin1_slot0
+    · exact bPfl1_mm_exact bWin2Acct bOwnerW2 100 50 50 50 SIDE_LONG 1000000
+        K_ZERO rfl bWin2_hdr bWin2_slot0
+    · exact absurd (hPfl.2.1.symm.trans (wSparse_size 165 _)) (by decide)
+    · exact absurd (hPfl.2.1.symm.trans (wSparse_size 82 _)) (by decide)
+    · exact absurd (hPfl.2.1.symm.trans (wSparse_size 165 _)) (by decide)
+    · exact absurd hPfl.2.1 (by decide)
+
 #print axioms bMkt_creation_valid
+#print axioms bChain_inv
 
 #eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedBalancedHaircutFixture."
 

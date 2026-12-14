@@ -134,6 +134,7 @@ private def bMode0 : Mode0ChainConditions bChain concreteTypedWorld.progId concr
 `Core.dispatch` transactions with `signers = []` and opcodes `[12, 13, 13, 16, 17]`,
 exact pro-rata haircut **`pay = 45 = floor(100 * 91 / 200)`** with **`0 < 45 < 100`**). -/
 theorem balanced_bankrupt_loser_haircut_concrete_witness :
+    concreteTypedWorld.Inv bChain ∧
     CreateMarketBounds (Market.readBytes bMktAcct.data) ∧
     (Market.readBytes bMktAcct.data).oiLong = 2000000 ∧
     (Market.readBytes bMktAcct.data).oiShort = 2000000 ∧
@@ -161,7 +162,7 @@ theorem balanced_bankrupt_loser_haircut_concrete_witness :
       (Market.readBytes m'.data).realizedPool = 46 ∧
       (Market.readBytes m'.data).totalPosPnl = 100 ∧
       (Dex.readBytes d'.data).totalResidual = 46 ∧
-      (Dex.readBytes d'.data).totalCapital = 454 ∧
+      (Dex.readBytes d'.data).totalCapital = 345 ∧
       (PortfolioHeader.readBytes fW'.data).capital = 195 ∧
       portfolioLayout.readSlotBytes fW'.data 0 = zeroLeg ∧
       (0 < (45 : Nat) ∧ (45 : Nat) < 100) := by
@@ -243,7 +244,7 @@ theorem balanced_bankrupt_loser_haircut_concrete_witness :
     totalResidual := (Dex.readBytes bDexAcct.data).totalResidual - 45
     totalCapital := (Dex.readBytes bDexAcct.data).totalCapital + 45 } at rD'
   rw [bDex_read] at rD'
-  refine ⟨bMkt_creation_valid.1, bMkt_read ▸ rfl, bMkt_read ▸ rfl, bMkt_read ▸ rfl,
+  refine ⟨bChain_inv, bMkt_creation_valid.1, bMkt_read ▸ rfl, bMkt_read ▸ rfl, bMkt_read ▸ rfl,
     bMkt_read ▸ rfl, cFinal, d', m', fW', hSeq, hAT, hd', hm', hfW', hRes,
     (congrArg Market.resolvedNum rM').trans (by decide),
     (congrArg Market.resolvedDen rM').trans (by decide),

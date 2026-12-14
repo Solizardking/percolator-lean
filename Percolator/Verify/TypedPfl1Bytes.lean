@@ -10,7 +10,7 @@ namespace Percolator.Verify.TypedPfl1Bytes
 
 open LeanSVM LeanSVM.Verify LeanSVM.Input
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open Percolator.Verify.TypedWinnerPayoutSetup Percolator.Verify.TypedWinnerPayoutBytes
+open Percolator.Verify.TypedWinnerPayoutBytes
 
 def bLegCells (base : Nat) (mkt : Pubkey) (side : UInt8)
     (rawBasis entryK lockedMm cachedMm cachedIm : UInt64) : List (Nat × UInt8) :=
@@ -102,15 +102,15 @@ theorem bPfl1_read_hdr (dexKey mkt owner : Pubkey) (cap locked mm im : UInt64) (
     | some v => simp [List.lookup_append, hc]
     | none => simp [List.lookup_append, hc, hLegNone]
   have hu32 (off : Nat) (ho : off + 4 ≤ 144) :=
-    byteArrayReadU32_congr (a := bPfl1Data dexKey mkt owner cap locked mm im side rawBasis entryK)
+    wByteArrayReadU32_congr (a := bPfl1Data dexKey mkt owner cap locked mm im side rawBasis entryK)
       (b := wSparse 144 (bHdrCells dexKey owner cap locked mm im)) (off := off)
       fun j hj => hB (off + j) (by omega)
   have hu64 (off : Nat) (ho : off + 8 ≤ 144) :=
-    byteArrayReadU64_congr (a := bPfl1Data dexKey mkt owner cap locked mm im side rawBasis entryK)
+    wByteArrayReadU64_congr (a := bPfl1Data dexKey mkt owner cap locked mm im side rawBasis entryK)
       (b := wSparse 144 (bHdrCells dexKey owner cap locked mm im)) (off := off)
       fun j hj => hB (off + j) (by omega)
   have hpk (off : Nat) (ho : off + 32 ≤ 144) :=
-    byteArrayReadPubkey_congr (a := bPfl1Data dexKey mkt owner cap locked mm im side rawBasis entryK)
+    wByteArrayReadPubkey_congr (a := bPfl1Data dexKey mkt owner cap locked mm im side rawBasis entryK)
       (b := wSparse 144 (bHdrCells dexKey owner cap locked mm im)) (off := off)
       fun j hj => hB (off + j) (by omega)
   unfold PortfolioHeader.readBytes
