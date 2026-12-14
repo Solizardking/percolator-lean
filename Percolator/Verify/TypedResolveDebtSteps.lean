@@ -41,9 +41,49 @@ inductive DebtChainStep (w : TypedWorld) : DebtStepRec → Prop where
       (hB : AgaveTxBounds c metas signers ix) (hPol : CpiPolicyAgave w.progId hCpi)
       (h22 : Token2022NoOwnerEscalation w.progId hCpi)
       (hSign : ExtendedSignerOk w.isOffCurve w.allowedSigners w.allowedInboundPdas signers)
+      (hOp : byteArrayRead ix 0 = o.code)
+      (hDisp : Percolator.Core.dispatch ACC_MEM_LO
+        (serializeTxWithCpi c metas signers ix w.progId hCpi) = .ok () sPost)
       (hRun : o.handler ACC_MEM_LO (serializeTxWithCpi c metas signers ix w.progId hCpi) = .ok () sPost)
       (hScope : w.VaultSeedScope o metas) :
       DebtChainStep w ⟨.live o, c, commitTx c metas signers sPost, metas, ix⟩
+
+/-- Deterministic relation between a compiled `Core.dispatch` execution and its `DebtStepRec`. -/
+def ExecDebtRec (w : TypedWorld) (c : AccountDb) (metas : List TxAccMeta) (signers : List Pubkey)
+    (ix : ByteArray) (hCpi : VerifyCpiHandler) (r : DebtStepRec) : Prop :=
+  match Percolator.Core.dispatch ACC_MEM_LO (serializeTxWithCpi c metas signers ix w.progId hCpi) with
+  | .err _ _ => r = ⟨.idle, c, c, [], ByteArray.empty⟩
+  | .ok () sPost =>
+    ∃ o : LiveOp, byteArrayRead ix 0 = o.code ∧
+      r = ⟨.live o, c, commitTx c metas signers sPost, metas, ix⟩
+
+/-- Exact step-by-step alignment between a `ProgramAgaveStep` and its `DebtStepRec`. -/
+inductive AgaveStepAligned (w : TypedWorld) :
+    {c c' : AccountDb} → {sg : List Pubkey} → w.Step c c' sg → DebtStepRec → Prop where
+  | tick {c c' : AccountDb} (hSlot hAccts) :
+      AgaveStepAligned w (ProgramAgaveStep.tick (c := c) (c' := c') hSlot hAccts)
+        ⟨.idle, c, c', [], ByteArray.empty⟩
+  | external {c c' : AccountDb} (ext hNe hExt) :
+      AgaveStepAligned w (ProgramAgaveStep.externalTx (c := c) (c' := c') ext hNe hExt)
+        ⟨.idle, c, c', [], ByteArray.empty⟩
+  | targetTx {c metas sg ix r} (hB hSign)
+      (hRec : ExecDebtRec w c metas sg ix defaultCpiHandler r) :
+      AgaveStepAligned w (ProgramAgaveStep.targetTx c metas sg ix hB hSign) r
+  | inboundCpi {c metas sg ix r} (hB hSign)
+      (hRec : ExecDebtRec w c metas sg ix defaultCpiHandler r) :
+      AgaveStepAligned w (ProgramAgaveStep.inboundCpi c metas sg ix hB hSign) r
+  | matcherTx {c metas sg ix hCpi r} (hPol hGuard hB hSign)
+      (hRec : ExecDebtRec w c metas sg ix hCpi r) :
+      AgaveStepAligned w (ProgramAgaveStep.matcherTx c metas sg ix hCpi hPol hGuard hB hSign) r
+
+/-- Exact 1-to-1 alignment between a `ProgramAgaveTrace` and its recorded `List DebtStepRec`. -/
+inductive AgaveTraceAligned (w : TypedWorld) :
+    {c0 cN : AccountDb} → w.AgaveTrace c0 cN → List DebtStepRec → Prop where
+  | refl (c : AccountDb) : AgaveTraceAligned w (ProgramAgaveTrace.refl c) []
+  | step {c0 c1 c2 : AccountDb} {sg : List Pubkey} {tr : w.AgaveTrace c0 c1}
+      {h : w.Step c1 c2 sg} {log : List DebtStepRec} {r : DebtStepRec}
+      (htr : AgaveTraceAligned w tr log) (hs : AgaveStepAligned w h r) :
+      AgaveTraceAligned w (ProgramAgaveTrace.step tr h) (log ++ [r])
 
 /-- Multi-step compiled trace recording every executed `DebtStepRec` in order. -/
 inductive DebtChainTrace (w : TypedWorld) : List DebtStepRec → AccountDb → AccountDb → Prop where
@@ -60,11 +100,11 @@ theorem debtStep_of_exec (w : TypedWorld) {c : AccountDb} {metas : List TxAccMet
     (hScope : w.TxVaultScope c metas signers ix hCpi) :
     ∃ r, r.pre = c ∧
       r.post = executeChainTxnWithCpi c w.progId Percolator.Core.dispatch metas signers ix hCpi ∧
-      DebtChainStep w r := by
-  unfold executeChainTxnWithCpi
+      DebtChainStep w r ∧ ExecDebtRec w c metas signers ix hCpi r := by
+  unfold executeChainTxnWithCpi ExecDebtRec
   dsimp only
   cases hR : Percolator.Core.dispatch ACC_MEM_LO (serializeTxWithCpi c metas signers ix w.progId hCpi) with
-  | err _ _ => exact ⟨_, rfl, rfl, .failed c⟩
+  | err _ _ => exact ⟨_, rfl, rfl, .failed c, rfl⟩
   | ok u sPost =>
     obtain ⟨op, _, _, slice, _, _, hParse, hLen, hCode, hH⟩ := dispatch_ok_exists_op hR
     have valid := serializeTxWithCpi_valid_input_of_bounds c metas signers ix w.progId hCpi hB
@@ -74,32 +114,39 @@ theorem debtStep_of_exec (w : TypedWorld) {c : AccountDb} {metas : List TxAccMet
     have hFit : 0 < ix.size := Nat.lt_of_lt_of_le hLen (Nat.mod_le ..)
     have hByte := ChainLiveness.serializeTx_ix_readU8 c metas signers ix w.progId hB 0 hFit
     rw [show UInt64.ofNat 0 = 0 from rfl, u64_add_0] at hByte
-    exact ⟨_, rfl, rfl, .live op c metas signers ix hCpi sPost hB hPol h22 hSign hH
-      (hScope op _ (hByte.symm.trans hCode) hR)⟩
+    have hOp : byteArrayRead ix 0 = op.code := hByte.symm.trans hCode
+    exact ⟨_, rfl, rfl, .live op c metas signers ix hCpi sPost hB hPol h22 hSign hOp hR hH
+      (hScope op _ hOp hR), ⟨op, hOp, rfl⟩⟩
 
 theorem DebtChainStep.of_vaultScopedStep {w : TypedWorld} {c c' : AccountDb} {sg : List Pubkey}
     {h : w.Step c c' sg} (scope : VaultScopedStep w h) :
-    ∃ r, r.pre = c ∧ r.post = c' ∧ DebtChainStep w r := by
+    ∃ r, r.pre = c ∧ r.post = c' ∧ DebtChainStep w r ∧ AgaveStepAligned w h r := by
   cases scope with
-  | tick _ hAccts => exact ⟨_, rfl, rfl, .tick hAccts⟩
-  | external ext hNe hExt => exact ⟨_, rfl, rfl, .external ext hNe hExt⟩
+  | tick hSlot hAccts => exact ⟨_, rfl, rfl, .tick hAccts, .tick hSlot hAccts⟩
+  | external ext hNe hExt => exact ⟨_, rfl, rfl, .external ext hNe hExt, .external ext hNe hExt⟩
   | targetTx hB hSign hScope =>
-    exact debtStep_of_exec w hB (defaultCpiHandler_satisfies_cpiPolicyAgave _)
+    obtain ⟨r, hpre, hpost, hstep, hrec⟩ := debtStep_of_exec w hB
+      (defaultCpiHandler_satisfies_cpiPolicyAgave _)
       (defaultCpiHandler_token2022NoOwnerEscalation _) (fun k hk => Or.inl (hSign k hk)) hScope
+    exact ⟨r, hpre, hpost, hstep, .targetTx hB hSign hrec⟩
   | inboundCpi hB hSign hScope =>
-    exact debtStep_of_exec w hB (defaultCpiHandler_satisfies_cpiPolicyAgave _)
+    obtain ⟨r, hpre, hpost, hstep, hrec⟩ := debtStep_of_exec w hB
+      (defaultCpiHandler_satisfies_cpiPolicyAgave _)
       (defaultCpiHandler_token2022NoOwnerEscalation _) hSign hScope
-  | matcherTx hPol h22 _ hB hSign hScope => exact debtStep_of_exec w hB hPol h22 hSign hScope
+    exact ⟨r, hpre, hpost, hstep, .inboundCpi hB hSign hrec⟩
+  | matcherTx hPol h22 hGuard hB hSign hScope =>
+    obtain ⟨r, hpre, hpost, hstep, hrec⟩ := debtStep_of_exec w hB hPol h22 hSign hScope
+    exact ⟨r, hpre, hpost, hstep, .matcherTx hPol hGuard hB hSign hrec⟩
 
 theorem DebtChainTrace.of_programAgaveTrace {w : TypedWorld} {c0 cN : AccountDb}
     {tr : w.AgaveTrace c0 cN} (scope : VaultScopedTrace w tr) :
-    ∃ log, DebtChainTrace w log c0 cN := by
+    ∃ log, DebtChainTrace w log c0 cN ∧ AgaveTraceAligned w tr log := by
   induction scope with
-  | refl => exact ⟨[], .refl _⟩
+  | refl => exact ⟨[], .refl _, .refl _⟩
   | step _ hs ih =>
-    obtain ⟨log, htr⟩ := ih
-    obtain ⟨r, hpre, hpost, hstep⟩ := DebtChainStep.of_vaultScopedStep hs
-    exact ⟨log ++ [r], htr.step hpre hpost hstep⟩
+    obtain ⟨log, htr, halign⟩ := ih
+    obtain ⟨r, hpre, hpost, hstep, hsal⟩ := DebtChainStep.of_vaultScopedStep hs
+    exact ⟨log ++ [r], htr.step hpre hpost hstep, .step halign hsal⟩
 
 theorem DebtChainStep.preserves_globalInv {w : TypedWorld} {r : DebtStepRec}
     (step : DebtChainStep w r) (hInv : w.Inv r.pre) : w.Inv r.post := by
@@ -107,7 +154,7 @@ theorem DebtChainStep.preserves_globalInv {w : TypedWorld} {r : DebtStepRec}
   | tick hAccts => exact (stepFacts_of_accts_eq hAccts hInv).1
   | external ext hNe hExt => exact (stepFacts_of_external hNe hExt hInv).1
   | failed => exact (stepFacts_of_accts_eq rfl hInv).1
-  | live o c metas signers ix hCpi sPost hB hPol h22 hSign hRun hScope =>
+  | live o c metas signers ix hCpi sPost hB hPol h22 hSign _ _ hRun hScope =>
     exact ((waveHandlers w).get o c metas signers ix hCpi sPost hB hInv hPol h22 hSign hRun hScope).1
 
 /-- All 21 compiled `Core.dispatch` `LiveOp` handlers preserve `DebtChainInv`. -/

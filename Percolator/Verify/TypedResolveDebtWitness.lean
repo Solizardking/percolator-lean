@@ -66,8 +66,9 @@ theorem concrete_genesis_resolve_debt_witness :
       (Market.read t b.mktData).resolvedNum = 0 ∧
       (Market.read t b.mktData).insFronted = 0 ∧
       (Market.read mid b.mktData).insurance.toNat = 1949 ∧
+      (Market.read mid b.mktData).insurance.toNat ≤ (Market.read t b.mktData).insurance.toNat ∧
       proratedClaimPayout 2000 2000 2000 2000 2000 ≤
-        proratedClaimPayout 2000 (Market.read mid b.mktData).insurance.toNat 2000 2000 2000 +
+        proratedClaimPayout 2000 (Market.read t b.mktData).insurance.toNat 2000 2000 2000 +
           TypedAdlSafety.ceilDivN (2000 * traceUncoveredDebt log wMkt) 2000 := by
   obtain ⟨c1, c17, log, hInit, hTr, hNoSat, hU51, hReady⟩ := wGenesis_to_c17
   obtain ⟨d17, hd17, hd17O, hd17S, hd17M⟩ := hReady.dex
@@ -114,10 +115,21 @@ theorem concrete_genesis_resolve_debt_witness :
     cases hm'
     rw [hIns1949, hFr51]
     exact wInsPool_trace
-  obtain ⟨b2, m2, mid2, hm2, _, hInsMid2, hFr02, _, _, _, hNoSatPool⟩ :=
+  have hNoOrphan : ∀ (b' : Lifecycle.ResolveMarketAccs.Bundle c17 wResMetas [] wResIx wPid)
+      (m' : ChainAcct), c17.accts b'.mktKey = some m' →
+      (mktOf m').insuranceAuth ≠ Pubkey.zero ∨ (mktOf m').rewardRecipient = Pubkey.zero := by
+    intro b' m' hm'
+    have hK' : b'.mktKey = wMkt := rfl
+    rw [hK', hm17] at hm'
+    cases hm'
+    exact Or.inr (by
+      change (Market.readBytes m17.data).rewardRecipient = Pubkey.zero
+      rw [hm17R]
+      rfl)
+  obtain ⟨b2, m2, mid2, hm2, _, hInsMid2, hInsLe2, hFr02, _, _, _, hNoSatPool⟩ :=
     genesis_resolve_insLp_queued_payout_loss_bound wW wC0_cleanGenesis hInit hTr
       hB18 hParse hLen hOp hDisp (cap := 5000) (I0 := 2000) (F0 := 0) (S0 := 2000) (S_pre := 2000)
-      (burn := 2000) (xCap := 2000) (p := 2000) (by decide) hPool
+      (burn := 2000) (xCap := 2000) (p := 2000) (by decide) hPool hNoOrphan
   have hMkKey2 : b2.mktKey = wMkt := rfl
   have hm2Eq : m2 = m17 := by
     rw [hMkKey2, hm17] at hm2
@@ -135,7 +147,7 @@ theorem concrete_genesis_resolve_debt_witness :
   have hPayout := (hNoSatPool hNoSat).2.1
   rw [hMkKey2] at hPayout
   refine ⟨c1, c17, log, t, b2, m17, mid2, wC0_cleanGenesis, hInit, hTr, hDisp, hMkKey2, hm17,
-    hFr51, hU51, hSat0, hLeU, hBData ▸ hRes0, hFr02, hInsMidVal, hPayout⟩
+    hFr51, hU51, hSat0, hLeU, hBData ▸ hRes0, hFr02, hInsMidVal, hInsLe2, hPayout⟩
 
 #print axioms concrete_genesis_resolve_debt_witness
 

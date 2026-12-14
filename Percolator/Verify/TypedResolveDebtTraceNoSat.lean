@@ -83,7 +83,7 @@ theorem debtChainStep_recSatDebt_zero {w : TypedWorld} {r : DebtStepRec}
     recSatDebt r mk = 0 := by
   cases step with
   | tick _ | external _ _ _ | failed _ => rfl
-  | live o c metas signers ix hCpi sPost hB hPol h22 hSign hRun hScope =>
+  | live o c metas signers ix hCpi sPost hB hPol h22 hSign _ _ hRun hScope =>
     cases o with
     | initDex | createMarket | updateOracle | initPortfolio | startWindDown | resolveMarket
     | closeAccount | setPortfolioMatcher | depositCollateral | withdrawCollateral
@@ -215,7 +215,76 @@ theorem debtChainStep_recSatDebt_zero {w : TypedWorld} {r : DebtStepRec}
       · have hF : (some (b.key 1) == some mk) = false := beq_false_of_ne (fun e => hEq (Option.some.inj e))
         simp [hF]
 
+section SweepInsNondec
+open LeanSVM.Verify.PeelFrameAuto hiding pubkeyIsZero StackRoom StackStep
+private theorem bufProg_ins_nondec {d m p lp : Ptr} (f : Frame d m p lp) {s0 st t : SvmState}
+    {D : Dex} {M : Market} {H : PortfolioHeader} {L : Leg}
+    (c : Ctx s0 st d m p lp D M H L) (hasIns hasRew : Bool)
+    (h : TypedDustRouting.bufProg d m hasIns hasRew st = .ok () t) :
+    M.insurance.toNat ≤ (Market.read t m).insurance.toNat := by
+  unfold TypedDustRouting.bufProg at h
+  repeat' (first | ctx_peel_step h | split at h)
+  all_goals
+    fin
+    rw [c.rm]
+    simp_all
+  all_goals omega
+private theorem tailProg_ins_nondec {d m p lp : Ptr} (f : Frame d m p lp) {s0 st t : SvmState}
+    {D : Dex} {M : Market} {H : PortfolioHeader} {L : Leg}
+    (c : Ctx s0 st d m p lp D M H L) (hasIns hasRew : Bool)
+    (hNoOrphan : hasIns = true ∨ hasRew = false)
+    (h : TypedDustRouting.tailProg d m hasIns hasRew st = .ok () t) :
+    M.insurance.toNat ≤ (Market.read t m).insurance.toNat := by
+  unfold TypedDustRouting.tailProg at h
+  repeat' (first | ctx_peel_step h | split at h)
+  all_goals
+    first
+    | (exfalso
+       rcases hNoOrphan with hI | hR
+       · simp_all
+       · simp_all)
+    | (have hb := bufProg_ins_nondec f c hasIns hasRew h
+       dsimp only at hb
+       exact hb)
+    | (fin
+       rw [c.rm]
+       exact Nat.le_refl _)
+/-- `sweepResolvedDust` never decreases `Market.insurance` when `insuranceAuth ≠ 0 ∨ rewardRecipient = 0`. -/
+theorem sweepResolvedDust_ins_nondec {d m p : Ptr} (pf : PFrame d m p) {s t : SvmState}
+    (hNoOrphan : (Market.read s m).insuranceAuth ≠ Pubkey.zero ∨
+      (Market.read s m).rewardRecipient = Pubkey.zero)
+    (h : sweepResolvedDust d m s = .ok () t) :
+    (Market.read s m).insurance.toNat ≤ (Market.read t m).insurance.toNat := by
+  let f := pf.leg (i := 0) (by decide)
+  have c : Ctx s s d m p (legPtrAt p 0) (Dex.read s d) (Market.read s m)
+      (PortfolioHeader.read s p) (Leg.read s (legPtrAt p 0)) := ⟨rfl, rfl, rfl, rfl, MemStackOr.refl _ _⟩
+  have eI : readPubkey s (Market.ptr_insuranceAuth m) = (Market.read s m).insuranceAuth := rfl
+  have eR : readPubkey s (Market.ptr_rewardRecipient m) = (Market.read s m).rewardRecipient := rfl
+  have hFlag : (!decide (readPubkey s (Market.ptr_insuranceAuth m) = Pubkey.zero)) = true ∨
+      (!decide (readPubkey s (Market.ptr_rewardRecipient m) = Pubkey.zero)) = false := by
+    rw [eI, eR]
+    exact hNoOrphan.elim (fun hI => Or.inl (by simpa using hI)) (fun hR => Or.inr (by simpa using hR))
+  unfold sweepResolvedDust at h
+  ctx_peel h
+  split at h
+  · ctx_peel h
+    generalize tailEq : (Market.get_status m >>= _) = tail at h
+    have tailEq' : tail = TypedDustRouting.tailProg d m
+        (!decide (readPubkey s (Market.ptr_insuranceAuth m) = Pubkey.zero))
+        (!decide (readPubkey s (Market.ptr_rewardRecipient m) = Pubkey.zero)) := tailEq.symm.trans rfl
+    subst tailEq'
+    clear tailEq
+    repeat' (first | ctx_peel_step h | split at h)
+    all_goals
+      have ht := tailProg_ins_nondec f c _ _ hFlag h
+      simp_all
+    all_goals omega
+  · obtain ⟨_, rfl⟩ := (pure_ok_iff ..).mp h
+    exact Nat.le_refl _
+end SweepInsNondec
+
 #print axioms debtChainStep_recSatDebt_zero
+#print axioms sweepResolvedDust_ins_nondec
 
 end Percolator.Verify.TypedResolveDebtTraceNoSat
 

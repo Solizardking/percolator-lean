@@ -4,16 +4,16 @@ import LeanSVM.Verify.Hygiene
 /-!
 # Concrete Genesis-to-Resolve Bad-Debt Witness Fixture (Issue #158)
 
-Constructs a concrete `CleanGenesis` chain on `concreteTypedWorld` (real SHA-256 vault PDA
-at bump 255, real Ed25519 off-curve checks, real SPL Token CPIs) and the 18-step compiled
-`Core.dispatch` plan:
+Constructs the concrete `CleanGenesis` chain `wC0` on `concreteTypedWorld` (real SHA-256 vault PDA
+at bump 255, real Ed25519 off-curve checks, real SPL Token CPIs) and `InitDex` fixture used by the
+closed 18-dispatch compiled `Core.dispatch` witness (`TypedResolveDebtWitness`):
   InitDex → CreateMarket (maxFrontBps = 5000, imBps = 7200, mmBps = 6200, maxMoveBps = 1000)
-  → DepositInsurance (1500) → InitPortfolio (W, L) → DepositCollateral (800, 720)
-  → Trade Open (qty = POS_SCALE @ 1000) → 6×(tick + UpdateOracle: 1000 → 1771, +771)
-  → RefreshLeg W (fronts 750: I = 750, F = 750, totalPosPnl = 21)
-  → Liquidate mode=0 L (shortfall = 51 = uncovered debt, repays 720: I = 1470, F = 30, WINDDOWN)
+  → DepositInsurance (2000) → InitPortfolio (W, L) → DepositCollateral (800, 720)
+  → Trade Open (qty = POS_SCALE @ 1000) → 6×(tick +2 + UpdateOracle: 1000 → 1771, +771)
+  → RefreshLeg W (fronts 771: I = 1229, F = 771, totalPosPnl = 0)
+  → Liquidate mode=0 L (shortfall = 51 = uncovered debt, repays 720: I = 1949, F = 51, WINDDOWN)
   → ClearDeadLeg W (oi = rawBasis = activeLegs = 0)
-  → ResolveMarket Op 16 (writes off F = 30 → 0, resolvedNum = 0, I = 1470).
+  → ResolveMarket Op 16 (writes off F = 51 → 0, resolvedNum = 0, I = 1949).
 -/
 
 namespace Percolator.Verify.TypedResolveDebtWitnessFixture
@@ -195,88 +195,6 @@ def initMetas : List TxAccMeta :=
 
 def initIx : ByteArray :=
   ByteArray.mk #[0, 255, 0, 0] ++ encU64 2_039_280
-
-def createMktMetas : List TxAccMeta :=
-  [⟨concreteTypedWorld.dexKey, true⟩, ⟨wMkt, true⟩, ⟨wMint, false⟩, ⟨wOracle, false⟩]
-
-def createMktIx : ByteArray :=
-  ByteArray.mk #[1] ++ encU64 1000 ++ encU64 7200 ++ encU64 6200 ++ encU64 0 ++ encU64 0 ++
-    encU64 1000 ++ encU64 10_000_000 ++ encU64 0 ++ encU64 100 ++ encU64 1 ++ zeros 32 ++
-    encU64 0 ++ encU16 5000
-
-def depInsMetas : List TxAccMeta :=
-  [⟨concreteTypedWorld.dexKey, true⟩, ⟨wMkt, true⟩, ⟨wInsAuth, false⟩, ⟨wTokIns, true⟩,
-   ⟨wMint, false⟩, ⟨concreteTypedWorld.vaultKey, true⟩, ⟨splTokenProgId, false⟩]
-
-def depInsIx : ByteArray := ByteArray.mk #[8] ++ encU64 2000
-
-def initPflMetas (pfl owner : Pubkey) : List TxAccMeta :=
-  [⟨concreteTypedWorld.dexKey, false⟩, ⟨pfl, true⟩, ⟨owner, false⟩]
-
-def initPflIx : ByteArray := ByteArray.mk #[5]
-
-def depColMetas (pfl owner tok : Pubkey) : List TxAccMeta :=
-  [⟨concreteTypedWorld.dexKey, true⟩, ⟨pfl, true⟩, ⟨owner, false⟩, ⟨tok, true⟩,
-   ⟨wMint, false⟩, ⟨concreteTypedWorld.vaultKey, true⟩, ⟨splTokenProgId, false⟩]
-
-def depColIx (amt : UInt64) : ByteArray := ByteArray.mk #[6] ++ encU64 amt
-
-def tradeMetas : List TxAccMeta :=
-  [⟨concreteTypedWorld.dexKey, true⟩, ⟨wMkt, true⟩, ⟨wPflW, true⟩, ⟨wOwnerW, false⟩,
-   ⟨wPflL, true⟩, ⟨wOwnerL, false⟩]
-
-def tradeIx : ByteArray :=
-  ByteArray.mk #[11, 0] ++ encU64 POS_SCALE ++ encU64 1000
-
-def oracleMetas : List TxAccMeta :=
-  [⟨wMkt, true⟩, ⟨wOracle, false⟩]
-
-def oracleIx (px : UInt64) : ByteArray :=
-  ByteArray.mk #[4] ++ encU64 px ++ ByteArray.mk #[0] ++ encU64 0
-
-def refreshWMetas : List TxAccMeta :=
-  [⟨concreteTypedWorld.dexKey, true⟩, ⟨wMkt, true⟩, ⟨wPflW, true⟩]
-
-def refreshWIx : ByteArray := ByteArray.mk #[10, 0]
-
-def liqLMetas : List TxAccMeta :=
-  [⟨concreteTypedWorld.dexKey, true⟩, ⟨wMkt, true⟩, ⟨wPflL, true⟩, ⟨wTokLiq, true⟩,
-   ⟨wMint, false⟩, ⟨concreteTypedWorld.vaultKey, true⟩, ⟨splTokenProgId, false⟩]
-
-def liqLIx : ByteArray := ByteArray.mk #[12, 0] ++ encU64 0
-
-def clearWMetas : List TxAccMeta :=
-  [⟨concreteTypedWorld.dexKey, true⟩, ⟨wMkt, true⟩, ⟨wPflW, true⟩]
-
-def clearWIx : ByteArray := ByteArray.mk #[13]
-
-def resolveMetas : List TxAccMeta :=
-  [⟨concreteTypedWorld.dexKey, true⟩, ⟨wMkt, true⟩]
-
-def resolveIx : ByteArray := ByteArray.mk #[16]
-
-/-- Concrete 19-step plan from post-`InitDex` `c1` to pre-`ResolveMarket` `cN`. -/
-inductive PlanStep where
-  | tick (slot : UInt64)
-  | live (op : LiveOp) (metas : List TxAccMeta) (sg : List Pubkey) (ix : ByteArray)
-
-def concretePlan : List PlanStep :=
-  [ .live .createMarket createMktMetas [] createMktIx,
-    .live .depositInsurance depInsMetas [wInsAuth] depInsIx,
-    .live .initPortfolio (initPflMetas wPflW wOwnerW) [wOwnerW] initPflIx,
-    .live .initPortfolio (initPflMetas wPflL wOwnerL) [wOwnerL] initPflIx,
-    .live .depositCollateral (depColMetas wPflW wOwnerW wTokW) [wOwnerW] (depColIx 800),
-    .live .depositCollateral (depColMetas wPflL wOwnerL wTokL) [wOwnerL] (depColIx 720),
-    .live .trade tradeMetas [wOwnerW, wOwnerL] tradeIx,
-    .tick 3, .live .updateOracle oracleMetas [wOracle] (oracleIx 1100),
-    .tick 5, .live .updateOracle oracleMetas [wOracle] (oracleIx 1210),
-    .tick 7, .live .updateOracle oracleMetas [wOracle] (oracleIx 1331),
-    .tick 9, .live .updateOracle oracleMetas [wOracle] (oracleIx 1464),
-    .tick 11, .live .updateOracle oracleMetas [wOracle] (oracleIx 1610),
-    .tick 13, .live .updateOracle oracleMetas [wOracle] (oracleIx 1771),
-    .live .refreshLeg refreshWMetas [] refreshWIx,
-    .live .liquidate liqLMetas [] liqLIx,
-    .live .clearDeadLeg clearWMetas [] clearWIx ]
 
 #print axioms wC0_cleanGenesis
 

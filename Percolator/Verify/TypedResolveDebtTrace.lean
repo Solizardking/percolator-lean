@@ -99,7 +99,7 @@ theorem debtChainTrace_preserves_debtChainInv {w : TypedWorld} {log : List DebtS
       subst hrPre
       subst hrPost
       exact hIdle hD1
-    | live o c metas signers ix hCpi sPost hB hPol h22 hSign hRun hScope =>
+    | live o c metas signers ix hCpi sPost hB hPol h22 hSign _ _ hRun hScope =>
       dsimp only at hrPre hrPost
       subst hrPre
       subst hrPost
@@ -128,7 +128,8 @@ theorem genesis_debtChainTrace_establishes_marketDebtHistory (w : TypedWorld)
   have hz := hSatZero hNo mk
   exact ⟨hz, by simp [traceTotalDebt, hz]⟩
 
-/-- Headline #1b: Genesis + `VaultScopedTrace` over `ProgramAgaveTrace` establishes `MarketDebtHistory`. -/
+/-- Headline #1b: Genesis + `VaultScopedTrace` over `ProgramAgaveTrace` establishes `MarketDebtHistory`,
+with exact 1-to-1 step alignment `AgaveTraceAligned w tr log` to the supplied `AgaveTrace`. -/
 theorem genesis_agaveTrace_establishes_marketDebtHistory (w : TypedWorld)
     {c0 c1 cN : AccountDb} {signers : List Pubkey} {mintKey payer : Pubkey}
     {tr : w.AgaveTrace c1 cN}
@@ -136,11 +137,12 @@ theorem genesis_agaveTrace_establishes_marketDebtHistory (w : TypedWorld)
     (initStep : InitDexStep w c0 signers mintKey payer c1)
     (scope : VaultScopedTrace w tr) :
     ∃ log pKeys, DebtChainTrace w log c1 cN ∧
+      AgaveTraceAligned w tr log ∧
       DebtChainInv w.progId cN pKeys (traceTotalDebt log) ∧
       MarketDebtHistory cN w.progId (fun mk => progMarketLegs w.progId mk cN pKeys) (traceTotalDebt log) := by
-  obtain ⟨log, dtr⟩ := DebtChainTrace.of_programAgaveTrace scope
+  obtain ⟨log, dtr, hAlign⟩ := DebtChainTrace.of_programAgaveTrace scope
   obtain ⟨_, ⟨pKeys, hD, hH⟩, _⟩ := genesis_debtChainTrace_establishes_marketDebtHistory w genesis initStep dtr
-  exact ⟨log, pKeys, dtr, hD, hH⟩
+  exact ⟨log, pKeys, dtr, hAlign, hD, hH⟩
 
 /-- Headline #2: Genesis-derived `ResolveMarket` write-off bound (`insFronted ≤ traceTotalDebt`,
 and `≤ traceUncoveredDebt` under `AllActiveNoSatLoss`), with zero free `U` or assumed `MarketDebtHistory`. -/
@@ -210,7 +212,8 @@ private theorem proratedPayout_loss_of_ratio {burn xCap p I0 F0 S0 I_post U S_pr
   unfold proratedClaimPayout claimPayout at hStep ⊢
   omega
 
-/-- Headline #3: Genesis-derived insurance LP queued-exit payout loss bound at `ResolveMarket`. -/
+/-- Headline #3: Genesis-derived insurance LP queued-exit payout loss bound on the final
+post-`sweepResolvedDust` `ResolveMarket` state `t`. -/
 theorem genesis_resolve_insLp_queued_payout_loss_bound (w : TypedWorld)
     {c0 c1 cN : AccountDb} {initSigners : List Pubkey} {mintKey payer : Pubkey}
     {log : List DebtStepRec}
@@ -229,54 +232,56 @@ theorem genesis_resolve_insLp_queued_payout_loss_bound (w : TypedWorld)
     (hPool : ∀ (b : Lifecycle.ResolveMarketAccs.Bundle cN metas signers ix w.progId) (m : ChainAcct),
       cN.accts b.mktKey = some m →
       InsPoolTrace cap (I0, F0, S0, false)
-        ((mktOf m).insurance.toNat, (mktOf m).insFronted.toNat, S_pre, false)) :
+        ((mktOf m).insurance.toNat, (mktOf m).insFronted.toNat, S_pre, false))
+    (hNoOrphan : ∀ (b : Lifecycle.ResolveMarketAccs.Bundle cN metas signers ix w.progId) (m : ChainAcct),
+      cN.accts b.mktKey = some m →
+      (mktOf m).insuranceAuth ≠ Pubkey.zero ∨ (mktOf m).rewardRecipient = Pubkey.zero) :
     ∃ (b : Lifecycle.ResolveMarketAccs.Bundle cN metas signers ix w.progId) (m : ChainAcct) (mid : SvmState),
-      cN.accts b.mktKey = some m ∧
-      Market.read mid b.mktData = resolvedMarketOf (mktOf m) ∧
+      cN.accts b.mktKey = some m ∧ Market.read mid b.mktData = resolvedMarketOf (mktOf m) ∧
       (Market.read mid b.mktData).insurance = (mktOf m).insurance ∧
-      (Market.read t b.mktData).insFronted = 0 ∧
-      0 < S_pre ∧
-      (I0 + F0) * S_pre ≤ ((Market.read mid b.mktData).insurance.toNat + traceTotalDebt log b.mktKey) * S0 ∧
+      (Market.read mid b.mktData).insurance.toNat ≤ (Market.read t b.mktData).insurance.toNat ∧
+      (Market.read t b.mktData).insFronted = 0 ∧ 0 < S_pre ∧
+      (I0 + F0) * S_pre ≤ ((Market.read t b.mktData).insurance.toNat + traceTotalDebt log b.mktKey) * S0 ∧
       proratedClaimPayout burn (I0 + F0) S0 xCap p ≤
-        proratedClaimPayout burn (Market.read mid b.mktData).insurance.toNat S_pre xCap p +
+        proratedClaimPayout burn (Market.read t b.mktData).insurance.toNat S_pre xCap p +
           ceilDivN (burn * traceTotalDebt log b.mktKey) S_pre ∧
       ((∀ r ∈ log, AllActiveNoSatLoss w.progId r.pre) →
         (I0 + F0) * S_pre ≤
-          ((Market.read mid b.mktData).insurance.toNat + traceUncoveredDebt log b.mktKey) * S0 ∧
+          ((Market.read t b.mktData).insurance.toNat + traceUncoveredDebt log b.mktKey) * S0 ∧
         proratedClaimPayout burn (I0 + F0) S0 xCap p ≤
-          proratedClaimPayout burn (Market.read mid b.mktData).insurance.toNat S_pre xCap p +
+          proratedClaimPayout burn (Market.read t b.mktData).insurance.toNat S_pre xCap p +
             ceilDivN (burn * traceUncoveredDebt log b.mktKey) S_pre ∧
         (traceUncoveredDebt log b.mktKey = 0 →
           proratedClaimPayout burn (I0 + F0) S0 xCap p ≤
-            proratedClaimPayout burn (Market.read mid b.mktData).insurance.toNat S_pre xCap p)) := by
-  obtain ⟨b, d, m, mid, _, hm, hLe, _, hNoSat, hMid, hFr0, _⟩ :=
+            proratedClaimPayout burn (Market.read t b.mktData).insurance.toNat S_pre xCap p)) := by
+  obtain ⟨b0, _, m0, _, _, hm0, hLe, _, hNoSat, _, hFr0, _⟩ :=
     genesis_dispatch_resolveMarket_fronted_le_trace_debt w genesis initStep tr bounds parse length opcode run
-  have hInsEq : (Market.read mid b.mktData).insurance = (mktOf m).insurance := by
-    rw [hMid]
-    rfl
+  have hRun' : Core.SimpleOps.handleResolveMarket ACC_MEM_LO (serializeTx cN metas signers ix w.progId) = .ok () t := by
+    rw [TypedChainComposition.dispatch_eq_route parse length, opcode] at run
+    exact run
+  obtain ⟨b, _, m, mid, _, hm, -, -, -, pf, -, -, hMid, hSw⟩ := (TypedSimpleSpecs.resolveMarket_effect bounds hRun').2
+  have hmEq : m0 = m := Option.some.inj (hm0.symm.trans hm)
+  subst m0
+  change Market.read mid b.mktData = resolvedMarketOf (mktOf m) at hMid
+  have hInsEq : (Market.read mid b.mktData).insurance = (mktOf m).insurance := hMid ▸ rfl
+  have hInsLe : (Market.read mid b.mktData).insurance.toNat ≤ (Market.read t b.mktData).insurance.toNat :=
+    sweepResolvedDust_ins_nondec pf (hMid ▸ hNoOrphan b m hm) hSw
   have hTr := hPool b m hm
   have hS_pre : 0 < S_pre := insPoolTrace_positive hTr hS0
   have hNav : (I0 + F0) * S_pre ≤ ((mktOf m).insurance.toNat + (mktOf m).insFronted.toNat) * S0 :=
     (insPoolTrace_nav_nondecreasing hS0 hTr).2 rfl
   have hRatioTot : (I0 + F0) * S_pre ≤
-      ((Market.read mid b.mktData).insurance.toNat + traceTotalDebt log b.mktKey) * S0 := by
-    rw [hInsEq]
-    exact Nat.le_trans hNav (Nat.mul_le_mul_right S0 (Nat.add_le_add_left hLe _))
-  refine ⟨b, m, mid, hm, hMid, hInsEq, hFr0, hS_pre, hRatioTot,
-    proratedPayout_loss_of_ratio hS0 hS_pre hRatioTot, ?_⟩
-  intro hNo
-  have hLeU := (hNoSat hNo).1
+      ((Market.read t b.mktData).insurance.toNat + traceTotalDebt log b.mktKey) * S0 :=
+    Nat.le_trans hNav (Nat.mul_le_mul_right S0 (Nat.add_le_add (hInsEq ▸ hInsLe) hLe))
+  refine ⟨b, m, mid, hm, hMid, hInsEq, hInsLe, hFr0, hS_pre, hRatioTot,
+    proratedPayout_loss_of_ratio hS0 hS_pre hRatioTot, fun hNo => ?_⟩
   have hRatioU : (I0 + F0) * S_pre ≤
-      ((Market.read mid b.mktData).insurance.toNat + traceUncoveredDebt log b.mktKey) * S0 := by
-    rw [hInsEq]
-    exact Nat.le_trans hNav (Nat.mul_le_mul_right S0 (Nat.add_le_add_left hLeU _))
+      ((Market.read t b.mktData).insurance.toNat + traceUncoveredDebt log b.mktKey) * S0 :=
+    Nat.le_trans hNav (Nat.mul_le_mul_right S0 (Nat.add_le_add (hInsEq ▸ hInsLe) (hNoSat hNo).1))
   have hLossU := proratedPayout_loss_of_ratio (burn := burn) (xCap := xCap) (p := p) hS0 hS_pre hRatioU
   refine ⟨hRatioU, hLossU, fun hz => ?_⟩
   rw [hz, Nat.mul_zero] at hLossU
-  have hCeil0 : ceilDivN 0 S_pre = 0 := by
-    unfold ceilDivN
-    exact Nat.div_eq_of_lt (by omega)
-  rwa [hCeil0, Nat.add_zero] at hLossU
+  rwa [show ceilDivN 0 S_pre = 0 from Nat.div_eq_of_lt (by omega), Nat.add_zero] at hLossU
 
 #print axioms genesis_debtChainTrace_establishes_marketDebtHistory
 #print axioms genesis_agaveTrace_establishes_marketDebtHistory

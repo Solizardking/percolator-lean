@@ -67,7 +67,7 @@ theorem wLiveStep {c : Chain} {o : LiveOp} {metas : List TxAccMeta} {sg : List P
   subst hEqOp
   exact DebtChainStep.live op' c metas sg ix defaultCpiHandler t hB
     (defaultCpiHandler_satisfies_cpiPolicyAgave _)
-    (defaultCpiHandler_token2022NoOwnerEscalation _) (wSignerOk hSig) hH hScope
+    (defaultCpiHandler_token2022NoOwnerEscalation _) (wSignerOk hSig) hOp hDisp' hH hScope
 
 theorem wBounds {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray}
     (hDb : NonPayerBounded c) (hNoP : ∀ m ∈ metas, m.key ≠ wPayer)
