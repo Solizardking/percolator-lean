@@ -560,3 +560,4 @@ import Percolator.Verify.AbstractCoreExecWitness
 import Percolator.Verify.AbstractCorePoolDemo
 import Percolator.Verify.AbstractCore14Demo
 import Percolator.Verify.AbstractCoreMaintDemo
+import Percolator.Verify.AbstractCoreTradeDemo
