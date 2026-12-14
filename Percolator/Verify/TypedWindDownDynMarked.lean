@@ -41,20 +41,14 @@ theorem winner_or_wd_exists {d m p : Ptr} {i : UInt64} (f : Frame d m p (legPtrA
     rw [hWd, ite_eq_left (by decide)]
     rfl
 
-private theorem minU_zero (x : UInt64) : minU 0 x = 0 := by
-  apply UInt64.toNat_inj.mp
-  rw [minU_toNat]
-  exact Nat.zero_min x.toNat
-
+private theorem minU_zero (x : UInt64) : minU 0 x = 0 :=
+  UInt64.toNat_inj.mp (by rw [minU_toNat, UInt64.toNat_zero, Nat.zero_min])
 private theorem creditedM_zero (M : Market) : creditedM M 0 = M := by
-  unfold creditedM
   cases M
-  simp [minU_zero]
-
+  simp [creditedM, minU_zero]
 private theorem creditedD_zero (D : Dex) (M : Market) : creditedD D M 0 = D := by
-  unfold creditedD
   cases D
-  simp [minU_zero]
+  simp [creditedD, minU_zero]
 
 private theorem satAddGain_le (g p t : UInt64) (hpt : p.toNat ≤ t.toNat) :
     (p + satAddGain g p t).toNat ≤ (t + satAddGain g p t).toNat := by
@@ -225,9 +219,9 @@ theorem settle_dyn_nonbankrupt_exists {d m p : Ptr} (pf : PFrame d m p) {i : UIn
     ∃ t D' M' H' L', settleAndRefreshLeg d m p i curSlot false s = .ok 0 t ∧
       Ctx s0 t d m p (legPtrAt p i) D' M' H' L' ∧
       M'.magic = M.magic ∧ M'.dex = M.dex ∧ M'.status = M.status ∧ M'.activeLegs = M.activeLegs ∧
-      H'.magic = H.magic ∧ H'.dex = H.dex ∧
-      FreshLegAt curSlot M' L' ∧
-      L'.active = L.active ∧ L'.side = L.side ∧ L'.market = L.market ∧ L'.marketId = L.marketId := by
+      H'.magic = H.magic ∧ H'.dex = H.dex ∧ FreshLegAt curSlot M' L' ∧
+      L'.active = L.active ∧ L'.side = L.side ∧ L'.market = L.market ∧ L'.marketId = L.marketId ∧
+      RefreshMarginDelta M M' H H' L L' := by
   have hSol' : TypedLiqMultiLegExists.legLossNat L M ≤ L.posPnl.toNat + H.capital.toNat + L.lockedMm.toNat := by
     unfold legShortfallNat at hSol
     omega
@@ -242,7 +236,7 @@ theorem settle_dyn_nonbankrupt_exists {d m p : Ptr} (pf : PFrame d m p) {i : UIn
   have hMS := marked_static H L M
   have hPS := payout_static pay
   have hSyncF := syncFits_of_marginFits hMF pay hMB.2.2.2.2.2.2.2 hCap1
-  obtain ⟨t, nM, nI, tr, hnM, -, ct, -, -⟩ := TypedWindDownLosingLeg.syncLegMargins_act_exists pf hi
+  obtain ⟨t, nM, nI, tr, hnM, hnI, ct, -, -⟩ := TypedWindDownLosingLeg.syncLegMargins_act_exists pf hi
     curSlot cu ((step.room_after roomA).of_sp_eq usp)
     (hMS.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.symm ▸ hSide)
     (hMS.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.symm ▸ hRawPos) hSyncF
@@ -259,7 +253,18 @@ theorem settle_dyn_nonbankrupt_exists {d m p : Ptr} (pf : PFrame d m p) {i : UIn
     hPayStat.2.2.1.trans hMS.2.2.2.1, hPayStat.2.2.2.1.trans hMkLegs,
     hPayStat.2.2.2.2.1.trans hMS.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1,
     hPayStat.2.2.2.2.2.trans hMS.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1,
-    ⟨rfl, rfl, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_⟩
+    ⟨rfl, rfl, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_,
+    ⟨by simp [hPS, hMS], by simp [hPS, hMS], by simp [hPS, hMS], by simp [hPS, hMS],
+     by simp [syncL, hMS], by simp only [syncL, hnM, newMarginNat, effNat, marginAdlFloorNat, hMS, hPS],
+     by simp only [syncL, hnI, newMarginNat, effNat, marginAdlFloorNat, hMS, hPS],
+     by simp only [syncH, syncL]
+        rw [sub_add_u64_toNat _ _ _ (by simp only [hPS, hMS, hnM, newMarginNat, effNat, marginAdlFloorNat]
+                                        exact hMF.2.2.2.2.2.1), hPS.2.2.2.2.2.2.2.2.2.2.2.1,
+          hMS.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, hMS.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1],
+     by simp only [syncH, syncL]
+        rw [sub_add_u64_toNat _ _ _ (by simp only [hPS, hMS, hnI, newMarginNat, effNat, marginAdlFloorNat]
+                                        exact hMF.2.2.2.2.2.2), hPS.2.2.2.2.2.2.2.2.2.2.2.2.1,
+          hMS.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, hMS.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1]⟩⟩
   · rw [expand curSlot]
     exact bind_step ar (bind_step br (bind_step ur (bind_step tr rfl)))
   · dsimp only [syncL, TypedGeneralLiveness.kSideOf]
@@ -287,9 +292,7 @@ theorem settle_dyn_nonbankrupt_exists {d m p : Ptr} (pf : PFrame d m p) {i : UIn
 #print axioms winner_or_wd_exists
 #print axioms marked_bounds
 #print axioms settle_dyn_nonbankrupt_exists
-
 end Percolator.Verify.TypedWindDownDynMarked
-
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
   LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedWindDownDynMarked."

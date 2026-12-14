@@ -4,7 +4,6 @@ import Percolator.Verify.TypedWindDownDynRefresh
 # Dynamic Bankrupt Probe & Live Sibling Market Lemmas (Issue #146 P1 #1)
 
 Provides:
-- `DynMarginFits`: dynamic `MarginFits` predicate on live open legs of an `AccountDb`.
 - `op10_probeBankrupt_dyn_of_gb`: `RefreshLeg(optFlag = 2, probeBankrupt)` from `GenesisBookInv`.
 - `sibling_market_live_of_gb`: every active open leg points to a live (`ACTIVE ∨ WINDDOWN`) market.
 - `distinct_slot_markets_of_gb`: distinct active slots of a portfolio point to distinct markets.
@@ -27,11 +26,32 @@ open TypedMarketBookBase TypedMarketBookTrace TypedMarketBookExtractAux TypedMar
 open TypedLiveRefresh TypedLiqMultiLegExists TypedLiqMultiLegCover TypedLiqMultiLegFinal
 open TypedWindDownDynActive TypedWindDownDynMarked TypedWindDownDynRefresh
 
-/-- Dynamic `MarginFits` predicate on all live open legs of a state `c`. -/
-def DynMarginFits (w : TypedWorld) (c : AccountDb) : Prop :=
-  ∀ mk m pk f i, MarketAt w.progId w.dexKey c mk m → PortfolioAt w.progId w.dexKey c pk f →
-    i < 8 → (legOf f i).active ≠ 0 → (legOf f i).side ≠ SIDE_FLAT → (legOf f i).market = mk →
-    MarginFits (legOf f i) (mktOf m) (pflOf f)
+/-- Per-slot state-independent raw margin cap for an open leg in `c` (0 if inactive or flat). -/
+def slotCap (c : AccountDb) (f : ChainAcct) (bpsOf : Market → UInt64) (i : Nat) : Nat :=
+  let l := legOf f i
+  if l.active ≠ 0 ∧ l.side ≠ SIDE_FLAT then
+    match c.accts l.market with
+    | some m => rawMarginCap l (mktOf m) (bpsOf (mktOf m))
+    | none => 0
+  else 0
+
+/-- Per-portfolio single-state margin-budget safety in `c`. -/
+def PflMarginFits (w : TypedWorld) (c : AccountDb) (f : ChainAcct) : Prop :=
+  (∀ i < 8, (legOf f i).active ≠ 0 → (legOf f i).side ≠ SIDE_FLAT →
+    ∀ m_i, MarketAt w.progId w.dexKey c (legOf f i).market m_i →
+      ((legOf f i).rawBasis.toNat * (mktOf m_i).markPrice.toNat + 1000000 - 1) / 1000000 < 2 ^ 64) ∧
+  (pflOf f).totalMm.toNat +
+    ((List.range 8).map fun i => slotCap c f Market.mmBps i - (legOf f i).cachedMm.toNat).sum < 2 ^ 64 ∧
+  ((List.range 8).map fun i => slotCap c f Market.mmBps i).sum < 2 ^ 64 ∧
+  (pflOf f).totalIm.toNat +
+    ((List.range 8).map fun i => slotCap c f Market.imBps i - (legOf f i).cachedIm.toNat).sum < 2 ^ 64 ∧
+  ((List.range 8).map fun i => slotCap c f Market.imBps i).sum < 2 ^ 64
+
+/-- Single-state margin-budget safety for all portfolios holding an open leg on market `mk` in `c`. -/
+def BookMarginFits (w : TypedWorld) (mk : Pubkey) (c : AccountDb) : Prop :=
+  ∀ pk f, PortfolioAt w.progId w.dexKey c pk f →
+    (∃ j < 8, (legOf f j).active ≠ 0 ∧ (legOf f j).side ≠ SIDE_FLAT ∧ (legOf f j).market = mk) →
+    PflMarginFits w c f
 
 theorem refreshLeg_nonOut' :
     IxOp.refreshLeg ≠ 7 ∧ IxOp.refreshLeg ≠ 9 ∧ IxOp.refreshLeg ≠ 12 ∧

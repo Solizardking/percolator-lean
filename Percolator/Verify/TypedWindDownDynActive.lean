@@ -51,6 +51,29 @@ def FreshLegAt (sl : UInt64) (M : Market) (L : Leg) : Prop :=
     adlDustNat (effNat L M) (if L.side = SIDE_LONG then M.oiLong else M.oiShort).toNat
       (if L.side = SIDE_LONG then M.rawBasisLong else M.rawBasisShort).toNat < 2 ^ 64
 
+/-- Margin-budget transition delta produced by a single `RefreshLeg(optFlag = 0)`. -/
+structure RefreshMarginDelta (M M' : Market) (H H' : PortfolioHeader) (L L' : Leg) : Prop where
+  markPrice : M'.markPrice = M.markPrice
+  minMm : M'.minMm = M.minMm
+  mmBps : M'.mmBps = M.mmBps
+  imBps : M'.imBps = M.imBps
+  rawBasis : L'.rawBasis = L.rawBasis
+  cachedMm : L'.cachedMm.toNat = newMarginNat L' M' M'.mmBps
+  cachedIm : L'.cachedIm.toNat = newMarginNat L' M' M'.imBps
+  totalMm : H'.totalMm.toNat = (H.totalMm.toNat - L.cachedMm.toNat) + L'.cachedMm.toNat
+  totalIm : H'.totalIm.toNat = (H.totalIm.toNat - L.cachedIm.toNat) + L'.cachedIm.toNat
+
+theorem sub_add_u64_toNat (x y z : UInt64)
+    (hFit : (if x ≥ y then x - y else 0).toNat + z.toNat < 2 ^ 64) :
+    ((if x ≥ y then x - y else 0) + z).toNat = (x.toNat - y.toNat) + z.toNat := by
+  have hSub : (if x ≥ y then x - y else 0).toNat = x.toNat - y.toNat := by
+    split
+    · exact UInt64.toNat_sub_of_le _ _ ‹_›
+    · have : ¬ y.toNat ≤ x.toNat := fun h => ‹¬ x ≥ y› (UInt64.le_iff_toNat_le.mpr h)
+      have h0 : (0 : UInt64).toNat = 0 := rfl
+      omega
+  rw [UInt64.toNat_add, Nat.mod_eq_of_lt hFit, hSub]
+
 theorem frontAvail_le_ins (M : Market) : (frontAvail M).toNat ≤ M.insurance.toNat := by
   unfold frontAvail
   split

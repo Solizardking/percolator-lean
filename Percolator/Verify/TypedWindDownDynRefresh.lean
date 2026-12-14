@@ -118,13 +118,15 @@ private theorem dispatch_refreshLeg_dyn_exists (c : Chain) (pid dx mk pk : Pubke
         FreshLegAt c.slot (mktOf m') (legOf f' idx.toNat) ∧
         (legOf f' idx.toNat).active ≠ 0 ∧ (legOf f' idx.toNat).side ≠ SIDE_FLAT ∧
         (legOf f' idx.toNat).market = mk ∧ (legOf f' idx.toNat).marketId = (mktOf m).marketId ∧
+        RefreshMarginDelta (mktOf m) (mktOf m') (pflOf f) (pflOf f')
+          (legOf f idx.toNat) (legOf f' idx.toNat) ∧
         (∀ j, j < 8 → j ≠ idx.toNat → legOf f' j = legOf f j)) ∧
       ∀ k, k ≠ dx → k ≠ mk → k ≠ pk → c'.accts k = c.accts k := by
   let S := exitSetup (ix := refreshIx) pid (by decide) hDist hd hm hf hSz
   obtain ⟨pf, checks, rd, epi⟩ := exitFacts S hd hm hf hOwn hSz hMag hLnk idxLt hFirst hTgt
   obtain ⟨clk, clock, clockFrame, clockSp⟩ := clock_sample S.slots
   obtain ⟨c0, scan⟩ := rd clk clockFrame
-  obtain ⟨t, D', M', H', L', hSettle, ct, hMM, hMD, hMSt, hMLg, hHM, hHD, hFrsh, hLA, hLS, hLM, hLId⟩ :=
+  obtain ⟨t, D', M', H', L', hSettle, ct, hMM, hMD, hMSt, hMLg, hHM, hHD, hFrsh, hLA, hLS, hLM, hLId, hDelta⟩ :=
     settle_dyn_nonbankrupt_exists pf idxLt c.slot c0
       ⟨clockSp ▸ by decide, clockSp ▸ by decide⟩
       hSt hSide hRawPos hSol hLossFits hCons3 hRes hIns hCred hPosLe hLock hBps hMF
@@ -173,7 +175,10 @@ private theorem dispatch_refreshLeg_dyn_exists (c : Chain) (pid dx mk pk : Pubke
       exact hTgt.2.2,
     by
       rw [legOf, hRl, hLId]
-      exact hTgt.2.1, hSib⟩, hFr⟩
+      exact hTgt.2.1,
+    by
+      rw [mktOf, mktOf, pflOf, pflOf, legOf, legOf, hRm, hRh, hRl]
+      exact hDelta, hSib⟩, hFr⟩
 
 /-- Unified `RefreshLeg(optFlag = 0)` from `GenesisBookInv` for ANY non-bankrupt open leg
     (`legShortfallNat = 0`) on ANY `STATUS_ACTIVE` or `STATUS_WINDDOWN` market. -/
@@ -194,6 +199,8 @@ theorem op10_refreshLeg_dyn_of_gb {w : TypedWorld} {c : AccountDb} {d m f : Chai
       FreshLegAt c.slot (mktOf m') (legOf f' idx.toNat) ∧
       (legOf f' idx.toNat).active ≠ 0 ∧ (legOf f' idx.toNat).side ≠ SIDE_FLAT ∧
       (legOf f' idx.toNat).market = mk ∧ (legOf f' idx.toNat).marketId = (mktOf m).marketId ∧
+      RefreshMarginDelta (mktOf m) (mktOf m') (pflOf f) (pflOf f')
+        (legOf f idx.toNat) (legOf f' idx.toNat) ∧
       (∀ j, j < 8 → j ≠ idx.toNat → legOf f' j = legOf f j) ∧
       ∀ k, k ≠ w.dexKey → k ≠ mk → k ≠ pk → c'.accts k = c.accts k := by
   obtain ⟨openJb, flatJb, eb⟩ := extract_book_of_genesisBookInv gb hd hm
@@ -244,7 +251,8 @@ theorem op10_refreshLeg_dyn_of_gb {w : TypedWorld} {c : AccountDb} {d m f : Chai
     have hHr := gb.step_headroom hd hm (buf := 0) (Nat.zero_le _) hDeb
     dsimp only [dexOf, mktOf, pflOf, legOf] at hDeb hHr
     exact ⟨hPosLe, hLock, hDeb, by omega, by omega, by omega, by omega⟩
-  obtain ⟨t, hDisp, ⟨d', m', f', hd', hm', hf', sd', sm', sf', hMSt, hMLg, hFrsh, hA', hS', hM', hId', hSib⟩, hFr⟩ :=
+  obtain ⟨t, hDisp, ⟨d', m', f', hd', hm', hf', sd', sm', sf', hMSt, hMLg, hFrsh,
+      hA', hS', hM', hId', hDelta, hSib⟩, hFr⟩ :=
     dispatch_refreshLeg_dyn_exists c w.progId w.dexKey mk pk d m f idx hbd hDist hd hm.1 hp.1
       ⟨od, hm.2.1.1, hp.2.1.1⟩ ⟨sd, hm.2.1.2.1, hp.2.1.2.1⟩ ⟨dm, hm.2.1.2.2, hp.2.1.2.2⟩
       ⟨hm.2.2, hp.2.2⟩ idxLt hFirst ⟨hAct, hMid, hMkt⟩ hSide hRawPos hSt hSol hLossFits
@@ -254,7 +262,7 @@ theorem op10_refreshLeg_dyn_of_gb {w : TypedWorld} {c : AccountDb} {d m f : Chai
     ⟨agaveStep_of_dispatch_ok hbd hDisp (by simp), _, _, t, hbd, by decide, by decide, hDisp, rfl⟩
   exact ⟨_, d', m', f', hStp, genesisBookInv_stpOp refreshLeg_nonOut gb hStp,
     cdb_update3 hcdb hd hm.1 hp.1 hd' hm'.1 hf'.1 sd' sm' sf' hFr,
-    rfl, hd', hm', hf', hMSt, hMLg, hFrsh, hA', hS', hM', hId', hSib, hFr⟩
+    rfl, hd', hm', hf', hMSt, hMLg, hFrsh, hA', hS', hM', hId', hDelta, hSib, hFr⟩
 
 #print axioms op10_refreshLeg_dyn_of_gb
 

@@ -54,10 +54,10 @@ private def wfPub (off : Nat) (k : Pubkey) : List (Nat × UInt8) :=
 
 private def wfDexData : ByteArray :=
   wfSparse 136 (
-    wfU32 Dex.magicOff.toNat MAGIC_DEX ++ wfPub Dex.quoteMintOff.toNat wfMintKey ++
-    wfPub Dex.vaultPdaOff.toNat wfW.vaultKey ++ wfU64 Dex.nextMarketIdOff.toNat 2 ++
-    wfU64 Dex.vaultBalanceOff.toNat 450 ++ wfU64 Dex.totalCapitalOff.toNat 300 ++
-    wfU64 Dex.totalResidualOff.toNat 150)
+    wfU32 Dex.magicOff.toNat MAGIC_DEX ++ [(Dex.vaultBumpOff.toNat, wfW.vaultBump)] ++
+    wfPub Dex.quoteMintOff.toNat wfMintKey ++ wfPub Dex.vaultPdaOff.toNat wfW.vaultKey ++
+    wfU64 Dex.nextMarketIdOff.toNat 2 ++ wfU64 Dex.vaultBalanceOff.toNat 450 ++
+    wfU64 Dex.totalCapitalOff.toNat 300 ++ wfU64 Dex.totalResidualOff.toNat 150)
 
 private def wfVaultData : ByteArray :=
   wfSparse 165 (wfPub 0 wfMintKey ++ wfPub 32 wfW.vaultKey ++ wfU64 64 450 ++ [(108, 1)])
@@ -147,6 +147,8 @@ theorem wf_dex_facts :
     (dexOf wfDexAcct).totalBuffer = 0 ∧ (dexOf wfDexAcct).nextMarketId = 2 := by
   dsimp only [IsDexAcct, DexBucketsConserved]
   decide +kernel
+
+theorem wf_dex_bump : (dexOf wfDexAcct).vaultBump = wfW.vaultBump := by decide +kernel
 
 theorem wf_vault_facts :
     wfVaultAcct.isInitSplTokenV1 ∧ wfVaultAcct.splMint = wfMintKey ∧

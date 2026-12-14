@@ -10,7 +10,8 @@ bankrupt) PLUS arbitrary flat `posPnl > 0` claimants, with:
 - ZERO `BankruptSupply` side-assumptions,
 - ZERO sibling-disjointness (`StepDisjoint`/`trailDisjoint`) side-assumptions,
 - ZERO `insuranceAuth ≠ 0 ∧ bufferAuth ≠ 0` assumptions (all 4 dust-routing branches covered),
-- strictly weaker `DynMarginFits` instead of `RawMarginFits`, and
+- single-state initial-book `BookMarginFits w mk cN` (ZERO future-state `∀ c'` quantification,
+  proved preserved along every constructed drain step), and
 - full claimant uniqueness, completeness, and explicit pre-state account linkage exported.
 -/
 
@@ -64,7 +65,7 @@ theorem winddown_composed_exit_from_genesis_book (w : TypedWorld) {c0 c1 cN : Ac
     {trace : w.AgaveTrace c1 cN} (scope : VaultScopedTrace w trace)
     (hcdb : ChainDataBounded cN) (hm : MarketAt w.progId w.dexKey cN mk m)
     (hwd : (mktOf m).status = STATUS_WINDDOWN)
-    (hMF : ∀ c', (∃ tr : w.AgaveTrace cN c', VaultScopedTrace w tr) → DynMarginFits w c') :
+    (hMF : BookMarginFits w mk cN) :
     ∃ (d : ChainAcct) (openJb flatJb : List Jb)
       (c₂ : AccountDb) (d₂ m₂ : ChainAcct) (c₃ : AccountDb) (d₃ m₃ : ChainAcct)
       (unpaid : List Jb) (c₄ : AccountDb) (d₄ m₄ : ChainAcct),

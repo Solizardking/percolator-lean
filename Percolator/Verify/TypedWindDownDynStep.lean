@@ -158,7 +158,10 @@ theorem clear_bankrupt_prepared_of_gb {w : TypedWorld} {c : AccountDb} {d m : Ch
     ∃ (c1 : AccountDb) (d1 m1 : ChainAcct) (tr : w.AgaveTrace c c1),
       VaultScopedTrace w tr ∧ GenesisBookInv w c1 ∧ ChainDataBounded c1 ∧
       c1.accts w.dexKey = some d1 ∧ MarketAt w.progId w.dexKey c1 mk m1 ∧
-      (mktOf m1).status = STATUS_WINDDOWN ∧ (mktOf m1).activeLegs.toNat = (mktOf m).activeLegs.toNat - 1 := by
+      (mktOf m1).status = STATUS_WINDDOWN ∧ (mktOf m1).activeLegs.toNat = (mktOf m).activeLegs.toNat - 1 ∧
+      ((mktOf m1).markPrice = (mktOf m).markPrice ∧ (mktOf m1).minMm = (mktOf m).minMm ∧
+        (mktOf m1).mmBps = (mktOf m).mmBps ∧ (mktOf m1).imBps = (mktOf m).imBps) ∧
+      (∀ k, k ≠ w.dexKey → k ≠ mk → k ≠ j.key → c1.accts k = c.accts k) := by
   obtain ⟨hDist, hfirst, hMid, hRawPos, hRaw, hLegs, hPnl⟩ :=
     book_mem_facts gb hd hm hp hilt hAct hMkt hSide
   let sibSlots : List Nat := (List.range 8).filter fun i =>
@@ -261,7 +264,13 @@ theorem clear_bankrupt_prepared_of_gb {w : TypedWorld} {c : AccountDb} {d m : Ch
       dsimp only [losingClearedM]
       rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr (by exact hLegs : (1 : UInt64).toNat ≤ _))]
       rfl
-    exact ⟨c1, d1, m1, tr, sc, gb1, post.1.cdb, post.1.hd, hm1, post.1.winddown, hDec⟩
+    have hStatM : (mktOf m1).markPrice = (mktOf m).markPrice ∧ (mktOf m1).minMm = (mktOf m).minMm ∧
+        (mktOf m1).mmBps = (mktOf m).mmBps ∧ (mktOf m1).imBps = (mktOf m).imBps := by
+      rw [mktOf, post.2.2.1]
+      by_cases hs : j.leg.side = SIDE_LONG
+      all_goals simp [mktOf, losingClearedM, closeWdM, waterfallM, creditedM, hs]
+    exact ⟨c1, d1, m1, tr, sc, gb1, post.1.cdb, post.1.hd, hm1, post.1.winddown, hDec, hStatM,
+      fun k h1 h2 h3 => post.2.2.2.2.2 k h1 h2 h3 (by simp) (by simp)⟩
 
 #print axioms clear_bankrupt_prepared_of_gb
 
