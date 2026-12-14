@@ -4,6 +4,7 @@ import Percolator.Verify.TypedVaultLpRequestWitness
 import Percolator.Verify.TypedVaultLpPosPnlWitness
 import Percolator.Verify.TypedVaultLpCompiledWitness
 import Percolator.Verify.TypedVaultLpOracleAmmWitness
+import Percolator.Verify.TypedVaultLpWdNonZeroImWitness
 
 /-!
 Closed, non-vacuous multi-step `VaultLpHistory` & `VaultLpNonNegPnlHistory` witnesses
@@ -24,6 +25,7 @@ open Percolator.Verify.TypedVaultLpDelta Percolator.Verify.TypedVaultLpStep
 open Percolator.Verify.TypedVaultLpHistory Percolator.Verify.TypedVaultLpWitnessFixture
 open Percolator.Verify.TypedVaultLpDepositWitness Percolator.Verify.TypedVaultLpWithdrawWitness
 open Percolator.Verify.TypedVaultLpCompiledWitness
+open Percolator.Verify.TypedVaultLpWdNonZeroImWitness
 
 private theorem ext_stutter (c : AccountDb) :
     AgaveExternalIxStep sampleExtProgId (fun _ => False) (fun _ => False) (fun _ => False) c c where
@@ -141,9 +143,49 @@ theorem witness_history_cancel_headline :
   exact ⟨cCan, postPfl, postRec, hHist, hPendU2, hPfl, hNav rfl, hLive, hRec,
     hSh.trans sample_otherRec_shares0, hPend.trans sample_otherRec_pending0⟩
 
+/-- Concrete positive-payout withdrawal witness with **nonzero IM** (`capital = 1000000`,
+`totalIm = 100000 > 0`, `payout = 200000` leaving `800000` with `100000 ≤ 800000 / 5 = 160000`),
+demonstrating compiled `pvRequireExitGate` fires and passes on nonzero IM after Core Op 7! -/
+theorem witness_positive_withdraw_nonzero_im_pass :
+    ∃ a mk u tCore postPfl,
+      TypedVaultLpWithdrawPre.pvWithdrawPreCpi ACC_MEM_LO
+        (serializeTxWithCpi (sampleDbIm 100000) wdrImMetas wdrImSigners wdrImIx
+          sampleVaultLpConfig.vaultProgId
+          TypedVaultLpDeferredCpi.deferredCoreCpiHandler) =
+        .ok (a, (200000 : UInt64), mk, (1 : UInt64)) u ∧
+      Core.VaultOps.handleWithdrawCollateral ACC_MEM_LO
+        (serializeTx (sampleDbIm 100000) wdrCoreImMetas wdrCoreImSigners wdrCoreImIx
+          sampleVaultLpConfig.w.progId) = .ok () tCore ∧
+      pvRequireExitGate
+        (AccountView.dataPtr (accPtr ACC_MEM_LO
+          (txAccSpecs (sampleDbIm 100000) wdrCoreImMetas wdrCoreImSigners) 1))
+        200000 tCore = .ok () tCore ∧
+      (commitTx (sampleDbIm 100000) wdrCoreImMetas wdrCoreImSigners tCore).accts sampleLpPflKey =
+        some postPfl ∧
+      VaultRealizedEquity postPfl = 800000 ∧
+      (pflOf postPfl).totalIm.toNat = 100000 ∧
+      0 < (pflOf postPfl).totalIm.toNat ∧
+      (pflOf postPfl).totalIm.toNat ≤ VaultRealizedEquity postPfl / 5 :=
+  TypedVaultLpWdNonZeroImWitness.witness_nonzero_im_withdraw_pass
+
+/-- Negative witness demonstrating compiled `pvRequireExitGate` actively REJECTS over-cap nonzero IM
+(`totalIm = 170000 > 160000 = 800000 / 5`) with `VErr.imCapExceeded` after Core Op 7! -/
+theorem witness_positive_withdraw_nonzero_im_over_cap_rejected :
+    ∃ tCore sErr,
+      Core.VaultOps.handleWithdrawCollateral ACC_MEM_LO
+        (serializeTx (sampleDbIm 170000) wdrCoreImMetas wdrCoreImSigners wdrCoreImIx
+          sampleVaultLpConfig.w.progId) = .ok () tCore ∧
+      pvRequireExitGate
+        (AccountView.dataPtr (accPtr ACC_MEM_LO
+          (txAccSpecs (sampleDbIm 170000) wdrCoreImMetas wdrCoreImSigners) 1))
+        200000 tCore = .err VErr.imCapExceeded sErr :=
+  TypedVaultLpWdNonZeroImWitness.witness_nonzero_im_over_cap_rejected
+
 #print axioms witness_history_deposit_headline
 #print axioms witness_history_positive_withdraw_headline
 #print axioms witness_history_cancel_headline
+#print axioms witness_positive_withdraw_nonzero_im_pass
+#print axioms witness_positive_withdraw_nonzero_im_over_cap_rejected
 
 end Percolator.Verify.TypedVaultLpNonVacuity
 
