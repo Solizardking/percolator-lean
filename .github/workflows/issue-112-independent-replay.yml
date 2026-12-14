@@ -1,0 +1,66 @@
+name: Percolator issue 112 independent replay
+'on':
+  push:
+    branches: [research/issue-112-independent-replay]
+    paths: [.github/workflows/issue-112-independent-replay.yml]
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - name: Build pinned proof modules and audit six theorems
+        shell: bash
+        run: |
+          set -euo pipefail
+          free -h
+          df -h .
+          archive="$RUNNER_TEMP/lean-4.36.0-linux.tar.zst"
+          curl --fail --location --retry 3 --max-time 600 'https://github.com/leanprover/lean4/releases/download/v4.36.0/lean-4.36.0-linux.tar.zst' -o "$archive"
+          echo "2b7ab1ed8b92d2e6abfaf41344823b510064dbc9c0260cac73eb496ab2dea6eb  $archive" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/lean"
+          tar --zstd -xf "$archive" --strip-components=1 -C "$RUNNER_TEMP/lean"
+          rm -- "$archive"
+          export PATH="$RUNNER_TEMP/lean/bin:$PATH"
+          #!/usr/bin/env bash
+          # Run on Linux with Git, Python 3 and official Lean 4.36.0 on PATH.
+          # Uses a new temporary checkout. Does not push, deploy, or use credentials.
+          set -euo pipefail
+          rev=9d00a02de33e7ee6ff62d75e4bd220192d064c41
+          dep=b8f100f8ae480a52987f51c9cdc3a2f1125e2276
+          lean --version | grep -F 'version 4.36.0,'
+          test "$(lean --githash)" = 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9
+          dir=$(mktemp -d)
+          printf 'Replay directory: %s\n' "$dir"
+          cd "$dir"
+          git init -q
+          git fetch --depth=1 https://github.com/aeyakovenko/percolator-lean.git "$rev"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$rev"
+          export LEAN_NUM_THREADS=1
+          /usr/bin/time -v lake --no-cache --fail-fast build +Percolator.Verify.TypedChainComposition:olean 2>&1 | tee dependency.log
+          test "$(git -C .lake/packages/lean-svm rev-parse HEAD)" = "$dep"
+          /usr/bin/time -v lake --no-cache --fail-fast build +Percolator.Verify.TypedShareLedgerVaultTrace:olean +Percolator.Verify.TypedShareLedgerInsWithdraw:olean 2>&1 | tee replay.log
+          git diff --exit-code
+          cat > Audit112.lean <<'LEAN'
+          import Percolator.Verify.TypedShareLedgerVaultTrace
+          import Percolator.Verify.TypedShareLedgerInsWithdraw
+          #print axioms Percolator.Verify.TypedShareLedgerVaultTrace.vault_compiled_withdraw_preserves
+          #print axioms Percolator.Verify.TypedShareLedgerVaultTrace.vault_compiled_step_preserves
+          #print axioms Percolator.Verify.TypedShareLedgerVaultTrace.vault_compiled_trace_preserves_ledger
+          #print axioms Percolator.Verify.TypedShareLedgerVaultTrace.vault_compiled_trace_bootstrapped_dead_immutable
+          #print axioms Percolator.Verify.TypedShareLedgerInsWithdraw.ins_compiled_trace_preserves_shareLedgerInv
+          #print axioms Percolator.Verify.TypedShareLedgerInsWithdraw.ins_compiled_trace_state_changing_witness
+          LEAN
+          lake --no-cache env lean Audit112.lean | tee axioms.log
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          expected = set(re.findall(r'^#print axioms (\S+)$', Path('Audit112.lean').read_text(), re.M))
+          rows = re.findall(r"'([^']+)' depends on axioms: \[([^\]]*)\]", Path('axioms.log').read_text())
+          allowed = {'propext', 'Classical.choice', 'Quot.sound'}
+          assert len(rows) == len(expected) == 6 and {n for n, _ in rows} == expected, rows
+          assert all(set(filter(None, a.split(', '))) <= allowed for _, a in rows), rows
+          print('PASS: both modules built and all six axiom checks passed.')
+          PY
