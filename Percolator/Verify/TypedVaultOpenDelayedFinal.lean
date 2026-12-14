@@ -35,15 +35,8 @@ private instance (l : Leg) (m : Market) : Decidable (TypedWithdrawOpenMultiLeg.L
   unfold TypedWithdrawOpenMultiLeg.LiveMarginFits
   infer_instance
 
-elab "vaultFact%" n:ident : term => do
-  let wanted := `Percolator.Verify.TypedVaultCpiDischarge ++ n.getId
-  for (name, _) in (← Lean.getEnv).constants.toList do
-    if Lean.privateToUserName? name == some wanted then
-      return Lean.mkConst name
-  throwError "Missing imported vault fact {wanted}"
-
-private abbrev originalState : SvmState := vaultFact% pvState
-private abbrev originalAcc : Nat → AccountView := vaultFact% pvAcc
+private abbrev originalState : SvmState := TypedVaultCpiDischarge.pvState
+private abbrev originalAcc : Nat → AccountView := TypedVaultCpiDischarge.pvAcc
 private abbrev tokenVaultKey : Pubkey :=
   ⟨11267170378617438388, 10543857819829831814, 17078339113764362306, 6863667260965273150⟩
 
@@ -68,7 +61,7 @@ private theorem fixture_pda :
     pdaDerive (pda3SeedsBytes TAG_DEX_VAULT (accKey sSpl a.dex)
       (sSpl.mem (a.dex.dataPtr + DexOff.vaultBump)))
       sSpl.callerProgramId = pubkeyToBytes (accKey sSpl a.dexVault) := by
-  have fact := vaultFact% pv_coreFacts_pda
+  have fact := TypedVaultCpiDischarge.pv_coreFacts_pda
   have oldDex : accKey originalState (originalAcc 4) = ⟨101, 0, 0, 0⟩ := by decide +kernel
   have oldBump : originalState.mem ((originalAcc 4).dataPtr + DexOff.vaultBump) = 0 := by decide +kernel
   have oldCore : accKey originalState (originalAcc 10) = ⟨100, 0, 0, 0⟩ := by decide +kernel
@@ -86,7 +79,7 @@ private theorem fixture_pda :
   exact fact
 
 private theorem fixture_offCurve : ConcreteIsOffCurvePda (accKey sSpl a.dexVault) := by
-  have fact := vaultFact% pv_coreFacts_offCurve
+  have fact := TypedVaultCpiDischarge.pv_coreFacts_offCurve
   have oldVault : accKey originalState (originalAcc 8) = tokenVaultKey := by decide +kernel
   change ConcreteIsOffCurvePda (accKey originalState (originalAcc 8)) at fact
   rw [oldVault] at fact

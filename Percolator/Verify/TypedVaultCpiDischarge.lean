@@ -1076,8 +1076,8 @@ private abbrev insAcc (_kind : UInt8) (k : Nat) : AccountView :=
     17179921776, 17179932280, 17179942704, 17179953208, 17179963544][k]?.getD 17179973880
 private abbrev insIx (_kind : UInt8) : LeanSVM.ByteSlice := ⟨17179973888, 9⟩
 private abbrev insPid (_kind : UInt8) : Ptr := 17179973897
-private def pvState : SvmState := fixtureState pvSlots 11 115688 3 pkPv
-private abbrev pvAcc (k : Nat) : AccountView :=
+def pvState : SvmState := fixtureState pvSlots 11 115688 3 pkPv
+abbrev pvAcc (k : Nat) : AccountView :=
   #[17179869192, 17179879832, 17179890320, 17179900656, 17179911160, 17179921632,
     17179932944, 17179943280, 17179953704, 17179964208, 17179974544][k]?.getD 17179984880
 private abbrev pvIx : LeanSVM.ByteSlice := ⟨17179984888, 9⟩
@@ -1212,6 +1212,16 @@ private theorem pv_core_dx :
     (1 : UInt64).toNat ≤ (pvState.readU64 ((pvAcc 4).dataPtr + DexOff.vaultBalance)).toNat := by
   decide +kernel
 
+theorem pv_coreFacts_pda :
+    pdaDerive (pda3SeedsBytes TAG_DEX_VAULT (accKey pvState (pvAcc 4))
+      (pvState.mem ((pvAcc 4).dataPtr + DexOff.vaultBump)))
+      (pubkeyToBytes (accKey pvState (pvAcc 10))) =
+      pubkeyToBytes (accKey pvState (pvAcc 8)) := by
+  decide +kernel
+
+theorem pv_coreFacts_offCurve : ConcreteIsOffCurvePda (accKey pvState (pvAcc 8)) := by
+  decide +kernel
+
 private theorem pv_coreFacts : CoreVaultCpiPremises pvState (pvAcc 10) (pvAcc 4) (pvAcc 5) (pvAcc 6)
     (pvAcc 3) (pvAcc 7) (pvAcc 8) (pvAcc 9) 1 := by
   have hG : CoreGeomProp pvState [pvAcc 4, pvAcc 5, pvAcc 6, pvAcc 3, pvAcc 7, pvAcc 8, pvAcc 9] := by
@@ -1219,16 +1229,12 @@ private theorem pv_coreFacts : CoreVaultCpiPremises pvState (pvAcc 10) (pvAcc 4)
     all_goals
       simp only [List.forall_mem_cons, List.mem_nil_iff, false_implies, implies_true, and_true]
       decide +kernel
-  have hP : pdaDerive (pda3SeedsBytes TAG_DEX_VAULT (accKey pvState (pvAcc 4))
-        (pvState.mem ((pvAcc 4).dataPtr + DexOff.vaultBump)))
-        (pubkeyToBytes (accKey pvState (pvAcc 10))) =
-        pubkeyToBytes (accKey pvState (pvAcc 8)) ∧
-      ConcreteIsOffCurvePda (accKey pvState (pvAcc 8)) := ⟨by decide +kernel, by decide +kernel⟩
   obtain ⟨g1, g2, g3, g4, g5⟩ := hG
   obtain ⟨d1, d2, d3, d4, d5, d6, d7, d8, d9, d10, d11, d12, d13, d14, d15, d16, d17⟩ := pv_core_dx
   obtain ⟨s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, s12, s13, s14, s15, s16, s17, s18, s19⟩ := pv_core_sp
   exact ⟨g1, g2, g3, g4, g5, d1, d2, d3, d4, d5, d6, d7, d8, d9, d10, d11, d12, d13, d14, d15, d16, d17,
-    s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, s12, s13, s14, s15, s16, s17, s18, s19, hP.1, hP.2⟩
+    s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, s12, s13, s14, s15, s16, s17, s18, s19,
+    pv_coreFacts_pda, pv_coreFacts_offCurve⟩
 
 private theorem ins_parsed {k : UInt8} (hk : k = 0 ∨ k = 1) :
     Parsed10 (insState k) ACC_MEM_LO 10 (insAcc k 0) (insAcc k 1) (insAcc k 2) (insAcc k 3)
