@@ -32,8 +32,7 @@ theorem resolved_drain_list_of_genesisBookInv {w : TypedWorld} {mk : Pubkey} (cs
     (hcs : ∀ j ∈ cs, PortfolioAt w.progId w.dexKey c j.key j.acct ∧ j.idx.toNat < 8 ∧
       (legOf j.acct j.idx.toNat).active ≠ 0 ∧ (legOf j.acct j.idx.toNat).market = mk ∧
       0 < j.leg.posPnl.toNat)
-    (hSum : (cs.map (·.leg.posPnl.toNat)).sum = (mktOf m).totalPosPnl.toNat)
-    (hAuth : cs ≠ [] → (mktOf m).insuranceAuth ≠ Pubkey.zero ∧ (mktOf m).bufferAuth ≠ Pubkey.zero) :
+    (hSum : (cs.map (·.leg.posPnl.toNat)).sum = (mktOf m).totalPosPnl.toNat) :
     ∃ c' d' m',
       StepsNOp (worldPr w) IxOp.claimResolved cs.length c c' ∧
       GenesisBookInv w c' ∧ ChainDataBounded c' ∧
@@ -60,17 +59,15 @@ theorem resolved_drain_list_of_genesisBookInv {w : TypedWorld} {mk : Pubkey} (cs
       have hFin : j.leg.posPnl = (mktOf m).totalPosPnl := by
         apply UInt64.toNat_inj.mp
         simpa only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, Nat.add_zero] using hSum
-      have ⟨hIA, hBA⟩ := hAuth (by simp)
-      obtain ⟨t, _, hStp, gb', ⟨d', m', f', hd', hm', hf', _, om', _, sd', sm', sf', _, rm', rf', _, _⟩, fr⟩ :=
+      obtain ⟨t, _, hStp, gb',
+          ⟨d', m', f', hd', hm', hf', _, om', _, sd', sm', sf', _, mm', md', _, tp', rp', rf'⟩, fr⟩ :=
         op17_claimResolved_final_of_genesisBookInv gb hd hm hRes hjInfo.1 hjInfo.2.1 hjInfo.2.2.1
-          hjInfo.2.2.2.1 hbd hFin hIA hBA
+          hjInfo.2.2.2.1 hbd hFin
       have hcdb' : ChainDataBounded (commitTx c (op17Metas w.dexKey mk j.key) [] t) :=
         cdb_update3 hcdb hd hm.1 hjInfo.1.1 hd' hm' hf' sd' sm' sf' fr
       have hm'At : MarketAt w.progId w.dexKey (commitTx c (op17Metas w.dexKey mk j.key) [] t) mk m' :=
-        ⟨hm', ⟨om', sm'.trans hm.2.1.2.1, (congrArg Market.magic rm').trans hm.2.1.2.2⟩,
-          (congrArg Market.dex rm').trans hm.2.2⟩
-      refine ⟨_, d', m', ⟨_, hStp, rfl⟩, gb', hcdb', hd', hm'At,
-        congrArg Market.totalPosPnl rm', fun _ => congrArg Market.realizedPool rm', ?_, ?_⟩
+        ⟨hm', ⟨om', sm'.trans hm.2.1.2.1, mm'⟩, md'⟩
+      refine ⟨_, d', m', ⟨_, hStp, rfl⟩, gb', hcdb', hd', hm'At, tp', fun _ => rp', ?_, ?_⟩
       · intro j' hj'
         cases List.mem_singleton.mp hj'
         exact ⟨f', hf', rf'⟩
@@ -115,12 +112,8 @@ theorem resolved_drain_list_of_genesisBookInv {w : TypedWorld} {mk : Pubkey} (cs
         simp only [List.map_cons, List.sum_cons] at hSum ⊢
         change _ = (mktOf m).totalPosPnl.toNat - j.leg.posPnl.toNat
         omega
-      have hAuth1 : j2 :: rest2 ≠ [] →
-          (mktOf m1).insuranceAuth ≠ Pubkey.zero ∧ (mktOf m1).bufferAuth ≠ Pubkey.zero := fun _ => by
-        have ⟨hIA, hBA⟩ := hAuth (by simp)
-        exact ⟨(congrArg Market.insuranceAuth rm1).symm ▸ hIA, (congrArg Market.bufferAuth rm1).symm ▸ hBA⟩
       obtain ⟨c', d', m', hStps, gb', hcdb', hd', hm', hTp0, hPool0, hPaid, hFr'⟩ :=
-        ih gb1 hcdb1 hd1 hm1At hRes1 hndRest hcs1 hSum1 hAuth1
+        ih gb1 hcdb1 hd1 hm1At hRes1 hndRest hcs1 hSum1
       have hPayEq : ∀ j' : Jb, j'.pay (mktOf m1) = j'.pay (mktOf m) := fun j' => by
         unfold Jb.pay
         rw [congrArg Market.resolvedNum rm1, congrArg Market.resolvedDen rm1]
@@ -139,16 +132,17 @@ theorem resolved_drain_list_of_genesisBookInv {w : TypedWorld} {mk : Pubkey} (cs
         have hkRest : k ∉ (j2 :: rest2).map Jb.key := fun h => hkNot (List.mem_cons_of_mem _ h)
         exact (hFr' k hkD hkM hkRest).trans (fr1 k hkD hkM hkJ)
 
-/-- From `GenesisBookInv` on ANY `STATUS_RESOLVED` market, extracts ALL unpaid claimants and drains
+/-- From `GenesisBookInv` on ANY `STATUS_RESOLVED` market (covering ALL 4 combinations of
+    `insuranceAuth = 0 / ≠ 0` and `bufferAuth = 0 / ≠ 0`), extracts ALL unpaid claimants and drains
     every single one sequentially via `StepsNOp ... IxOp.claimResolved`, preserving `GenesisBookInv`. -/
 theorem resolved_drain_all_of_genesisBookInv {w : TypedWorld} {mk : Pubkey}
     {c : AccountDb} {d m : ChainAcct} (gb : GenesisBookInv w c) (hcdb : ChainDataBounded c)
     (hd : c.accts w.dexKey = some d) (hm : MarketAt w.progId w.dexKey c mk m)
-    (hRes : (mktOf m).status = STATUS_RESOLVED)
-    (hAuth : 0 < (mktOf m).totalPosPnl.toNat →
-      (mktOf m).insuranceAuth ≠ Pubkey.zero ∧ (mktOf m).bufferAuth ≠ Pubkey.zero) :
+    (hRes : (mktOf m).status = STATUS_RESOLVED) :
     ∃ unpaid c' d' m',
       (w.dexKey :: mk :: unpaid.map Jb.key).Nodup ∧
+      (∀ j ∈ unpaid, c.accts j.key = some j.acct ∧
+        COk w.progId w.dexKey mk (mktOf m) j ∧ j.leg.lockedMm = 0) ∧
       (∀ pk p, PortfolioAt w.progId w.dexKey c pk p → ∀ idx < 8,
         (legOf p idx).active ≠ 0 → (legOf p idx).market = mk →
         (⟨pk, p, UInt64.ofNat idx⟩ : Jb) ∈ unpaid) ∧
@@ -171,32 +165,30 @@ theorem resolved_drain_all_of_genesisBookInv {w : TypedWorld} {mk : Pubkey}
     obtain ⟨hf, hco, _⟩ := hcok j hj
     exact ⟨⟨hf, ⟨hco.own, hco.size, hco.magic⟩, hco.linked⟩, hco.idxLt,
       hco.target.1, hco.target.2.2.1, hco.target.2.2.2.2.2⟩
-  have hAuth' : unpaid ≠ [] →
-      (mktOf m).insuranceAuth ≠ Pubkey.zero ∧ (mktOf m).bufferAuth ≠ Pubkey.zero := fun hNe => by
-    cases unpaid with
-    | nil => exact (hNe rfl).elim
-    | cons j rest =>
-      have hPos := (hcs j (List.mem_cons_self ..)).2.2.2.2
-      simp only [List.map_cons, List.sum_cons] at hSum
-      exact hAuth (by omega)
   obtain ⟨c', d', m', hStps, gb', hcdb', hd', hm', hTp0, hPool0, hPaid, hFr⟩ :=
-    resolved_drain_list_of_genesisBookInv unpaid gb hcdb hd hm hRes hnd hcs hSum hAuth'
-  exact ⟨unpaid, c', d', m', hnd, hcomp, hSum, hPayPool, hPayRes, hStps, gb', hcdb', hd', hm',
+    resolved_drain_list_of_genesisBookInv unpaid gb hcdb hd hm hRes hnd hcs hSum
+  exact ⟨unpaid, c', d', m', hnd, hcok, hcomp, hSum, hPayPool, hPayRes, hStps, gb', hcdb', hd', hm',
     hTp0, hPool0, hPaid, hFr⟩
 
-/-- End-to-end genesis theorem for `STATUS_RESOLVED` markets: derives `pool ≥ Σ remaining unpaid claims`
-    and drains ALL unpaid claims via `Core.dispatch` Op 17, extending `VaultScopedTrace`. -/
+/-- End-to-end unconditional genesis theorem for `STATUS_RESOLVED` markets (covering ALL 4
+    combinations of `insuranceAuth = 0 / ≠ 0` and `bufferAuth = 0 / ≠ 0`): derives claimant
+    uniqueness, explicit pre-state account linkage, completeness, and `pool ≥ Σ remaining unpaid
+    claims`, then drains ALL unpaid claims via `Core.dispatch` Op 17, extending `VaultScopedTrace`. -/
 theorem resolved_drain_all_from_genesis (w : TypedWorld) {c0 c1 cN : AccountDb}
     {signers : List Pubkey} {mintKey payer mk : Pubkey} {m : ChainAcct}
     (genesis : TypedGenesisReachable.CleanGenesis w c0 mintKey payer)
     (initStep : TypedGenesisReachable.InitDexStep w c0 signers mintKey payer c1)
     {trace : w.AgaveTrace c1 cN} (scope : VaultScopedTrace w trace)
     (hcdb : ChainDataBounded cN) (hm : MarketAt w.progId w.dexKey cN mk m)
-    (hRes : (mktOf m).status = STATUS_RESOLVED)
-    (hAuth : 0 < (mktOf m).totalPosPnl.toNat →
-      (mktOf m).insuranceAuth ≠ Pubkey.zero ∧ (mktOf m).bufferAuth ≠ Pubkey.zero) :
+    (hRes : (mktOf m).status = STATUS_RESOLVED) :
     ∃ (d : ChainAcct) (unpaid : List Jb) (c' : AccountDb) (d' m' : ChainAcct),
       cN.accts w.dexKey = some d ∧
+      (w.dexKey :: mk :: unpaid.map Jb.key).Nodup ∧
+      (∀ j ∈ unpaid, cN.accts j.key = some j.acct ∧
+        COk w.progId w.dexKey mk (mktOf m) j ∧ j.leg.lockedMm = 0) ∧
+      (∀ pk p, PortfolioAt w.progId w.dexKey cN pk p → ∀ idx < 8,
+        (legOf p idx).active ≠ 0 → (legOf p idx).market = mk →
+        (⟨pk, p, UInt64.ofNat idx⟩ : Jb) ∈ unpaid) ∧
       (unpaid.map (·.leg.posPnl.toNat)).sum = (mktOf m).totalPosPnl.toNat ∧
       (unpaid.map (Jb.pay (mktOf m))).sum ≤ (mktOf m).realizedPool.toNat ∧
       (unpaid.map (Jb.pay (mktOf m))).sum ≤ (dexOf d).totalResidual.toNat ∧
@@ -208,10 +200,11 @@ theorem resolved_drain_all_from_genesis (w : TypedWorld) {c0 c1 cN : AccountDb}
       ∃ tr' : w.AgaveTrace c1 c', VaultScopedTrace w tr' := by
   have gb := genesisBookInv_from_genesis w genesis initStep scope
   obtain ⟨d, _, hd, _⟩ := gb.gi.inv
-  obtain ⟨unpaid, c', d', m', _, _, hSum, hPP, hPR, hStps, _, _, hd', hm', hTp0, hPool0, hPaid, _⟩ :=
-    resolved_drain_all_of_genesisBookInv gb hcdb hd hm hRes hAuth
+  obtain ⟨unpaid, c', d', m', hnd, hcok, hcomp, hSum, hPP, hPR, hStps, _, _, hd', hm', hTp0, hPool0,
+    hPaid, _⟩ := resolved_drain_all_of_genesisBookInv gb hcdb hd hm hRes
   obtain ⟨tr', sc'⟩ := stepsNOp_extend_vaultScopedTrace w claimResolved_nonOut scope hStps
-  exact ⟨d, unpaid, c', d', m', hd, hSum, hPP, hPR, hStps, hd', hm', hTp0, hPool0, hPaid, tr', sc'⟩
+  exact ⟨d, unpaid, c', d', m', hd, hnd, hcok, hcomp, hSum, hPP, hPR, hStps, hd', hm', hTp0, hPool0,
+    hPaid, tr', sc'⟩
 
 #print axioms resolved_drain_list_of_genesisBookInv
 #print axioms resolved_drain_all_of_genesisBookInv

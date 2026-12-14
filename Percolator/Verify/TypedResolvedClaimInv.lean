@@ -1,4 +1,5 @@
 import Percolator.Verify.TypedMarketBookExtract
+import Percolator.Verify.TypedResolvedOp1617General
 
 /-!
 # RESOLVED-Market Claim Invariant from Genesis (Issue #146 Item 3)
@@ -17,7 +18,7 @@ open LeanSVM LeanSVM.Verify Percolator Percolator.Core.Kernels.Specs
 open TypedChainComposition TypedChainSums TypedWindDownAndLiveness TypedWindDownTrace
 open TypedOutageExit TypedWindDownComplete TypedWindDownMulti TypedGeneralLiveness
 open TypedWindDownPlan TypedWindDownReachableAux TypedMarketBookBase TypedMarketBookTrace
-open TypedMarketBookExtractAux TypedMarketBookExtract
+open TypedMarketBookExtractAux TypedMarketBookExtract TypedResolvedSweepHelpers TypedResolvedOp1617General
 
 private theorem mem_le_sum_nat {α : Type} (f : α → Nat) {xs : List α} {a : α} (h : a ∈ xs) :
     f a ≤ (xs.map f).sum := by
@@ -191,8 +192,19 @@ theorem op17_claimResolved_of_genesisBookInv {w : TypedWorld} {c : AccountDb}
   rw [ite_eq_left hlk0] at rl'
   exact ⟨t, ok, hStp, gb', ⟨d', m', f', hd', hm', hf', od', om', of', sd', sm', sf', rd', rm', rf', rl', roth⟩, fr⟩
 
+/-- Unconditional `SweepFits` for all 8 authority branches from `GenesisBookInv`. -/
+theorem genesisBookInv_sweepFits {w : TypedWorld} {c : AccountDb} {d m : ChainAcct} {mk : Pubkey}
+    (gb : GenesisBookInv w c) (hd : c.accts w.dexKey = some d)
+    (hm : MarketAt w.progId w.dexKey c mk m) : SweepFits (dexOf d) (mktOf m) := by
+  have hCons := gb.buckets_conserved hd
+  have hVlt := (dexOf d).vaultBalance.toNat_lt
+  unfold DexBucketsConserved at hCons
+  exact ⟨gb.pool_le_totalResidual hd hm, gb.insurance_le_totalInsurance hd hm,
+    buffer_le_totalBuffer_of_genesisInv gb.gi hd hm, gb.marketCredit_le hd hm, by omega⟩
+
 /-- Final `ClaimResolved` (Op 17 + dust sweep) from `GenesisBookInv`, discharging EVERY arithmetic
-    and structural premise of `op17_claimResolved_final_sweep` and preserving `GenesisBookInv`. -/
+    and structural premise across ALL 4 combinations of `insuranceAuth = 0 / ≠ 0` and
+    `bufferAuth = 0 / ≠ 0`, and preserving `GenesisBookInv`. -/
 theorem op17_claimResolved_final_of_genesisBookInv {w : TypedWorld} {c : AccountDb}
     {d m f : ChainAcct} {mk pk : Pubkey} {idx : UInt64} (gb : GenesisBookInv w c)
     (hd : c.accts w.dexKey = some d) (hm : MarketAt w.progId w.dexKey c mk m)
@@ -200,27 +212,19 @@ theorem op17_claimResolved_final_of_genesisBookInv {w : TypedWorld} {c : Account
     (idxLt : idx.toNat < 8) (hAct : (legOf f idx.toNat).active ≠ 0)
     (hMkt : (legOf f idx.toNat).market = mk)
     (bounds : AgaveTxBounds c (op17Metas w.dexKey mk pk) [] op17Ix)
-    (hFinal : (legOf f idx.toNat).posPnl = (mktOf m).totalPosPnl)
-    (insAuth : (mktOf m).insuranceAuth ≠ Pubkey.zero) (bufAuth : (mktOf m).bufferAuth ≠ Pubkey.zero) :
+    (hFinal : (legOf f idx.toNat).posPnl = (mktOf m).totalPosPnl) :
     ∃ t, Core.dispatch ACC_MEM_LO (serializeTx c (op17Metas w.dexKey mk pk) [] op17Ix w.progId) = .ok () t ∧
       let post := commitTx c (op17Metas w.dexKey mk pk) [] t
       let pay : UInt64 := UInt64.ofNat ((legOf f idx.toNat).posPnl.toNat *
         (mktOf m).resolvedNum.toNat / (mktOf m).resolvedDen.toNat)
-      let rem : UInt64 := (mktOf m).realizedPool - pay
       StpOp (worldPr w) IxOp.claimResolved c post ∧ GenesisBookInv w post ∧
       (∃ d' m' f', post.accts w.dexKey = some d' ∧ post.accts mk = some m' ∧ post.accts pk = some f' ∧
         d'.owner = w.progId ∧ m'.owner = w.progId ∧ f'.owner = w.progId ∧
         d'.data.size = d.data.size ∧ m'.data.size = m.data.size ∧ f'.data.size = f.data.size ∧
-        dexOf d' = { dexOf d with
-          totalResidual := ((dexOf d).totalResidual - pay) - rem,
-          totalCapital := (dexOf d).totalCapital + pay,
-          totalInsurance := (dexOf d).totalInsurance + rem } ∧
-        mktOf m' = { mktOf m with
-          realizedPool := 0, totalPosPnl := 0,
-          insurance := (mktOf m).insurance + rem, insFronted := 0 } ∧
-        pflOf f' = { pflOf f with capital := (pflOf f).capital + pay } ∧
-        legOf f' idx.toNat = Core.Kernels.Specs.zeroLeg ∧
-        (∀ j, j < 8 → j ≠ idx.toNat → legOf f' j = legOf f j)) ∧
+        (dexOf d').magic = MAGIC_DEX ∧ (mktOf m').magic = MAGIC_MARKET ∧
+        (mktOf m').dex = w.dexKey ∧ (mktOf m').status = STATUS_RESOLVED ∧
+        (mktOf m').totalPosPnl = 0 ∧ (mktOf m').realizedPool = 0 ∧
+        pflOf f' = { pflOf f with capital := (pflOf f).capital + pay }) ∧
       ∀ key, key ≠ w.dexKey → key ≠ mk → key ≠ pk → post.accts key = c.accts key := by
   obtain ⟨unpaid, hnd, hcokAll, hcomp, _, hPayPoolAll, hPayResAll⟩ :=
     resolved_pool_ge_remaining_of_genesisBookInv gb hd hm hRes
@@ -230,7 +234,7 @@ theorem op17_claimResolved_final_of_genesisBookInv {w : TypedWorld} {c : Account
   have hIn : (⟨pk, f, UInt64.ofNat idx.toNat⟩ : Jb) ∈ unpaid := hcomp pk f hp idx.toNat idxLt hAct hMkt
   have hIdxEq : UInt64.ofNat idx.toNat = idx := UInt64.ofNat_toNat
   rw [hIdxEq] at hIn
-  obtain ⟨_, hcok, hlk0⟩ := hcokAll ⟨pk, f, idx⟩ hIn
+  obtain ⟨_, hcok, _⟩ := hcokAll ⟨pk, f, idx⟩ hIn
   have hDist3 : [w.dexKey, mk, pk].Nodup := by
     have hnd1 := List.nodup_cons.mp hnd
     have hnd2 := List.nodup_cons.mp hnd1.2
@@ -256,30 +260,16 @@ theorem op17_claimResolved_final_of_genesisBookInv {w : TypedWorld} {c : Account
     Nat.lt_of_le_of_lt (Nat.add_le_add_left hPayLe _) (gb.pflCap_add_pool_lt hd hm hp)
   have hTotCapFits : (dexOf d).totalCapital.toNat + Jb.pay (mktOf m) ⟨pk, f, idx⟩ < 2 ^ 64 :=
     Nat.lt_of_le_of_lt (Nat.add_le_add_left hPayLe _) (gb.cap_add_pool_lt hd hm)
-  have hPayNat : (UInt64.ofNat (Jb.pay (mktOf m) ⟨pk, f, idx⟩)).toNat = Jb.pay (mktOf m) ⟨pk, f, idx⟩ := by
-    rw [UInt64.toNat_ofNat', Nat.mod_eq_of_lt hPayFits]
-  have hRemLe : ((mktOf m).realizedPool - UInt64.ofNat (Jb.pay (mktOf m) ⟨pk, f, idx⟩)).toNat ≤
-      (mktOf m).realizedPool.toNat := by
-    rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr (hPayNat.symm ▸ hPayLe))]
-    exact Nat.sub_le ..
-  have hInsFits : (mktOf m).insurance.toNat +
-      ((mktOf m).realizedPool - UInt64.ofNat (Jb.pay (mktOf m) ⟨pk, f, idx⟩)).toNat < 2 ^ 64 :=
-    Nat.lt_of_le_of_lt (Nat.add_le_add_left hRemLe _) (gb.ins_add_pool_lt hd hm)
-  have hTotInsFits : (dexOf d).totalInsurance.toNat +
-      ((mktOf m).realizedPool - UInt64.ofNat (Jb.pay (mktOf m) ⟨pk, f, idx⟩)).toNat < 2 ^ 64 :=
-    Nat.lt_of_le_of_lt (Nat.add_le_add_left hRemLe _) (gb.tins_add_pool_lt hd hm)
-  obtain ⟨t, _, ok, ⟨d', m', f', hd', hm', hf', od', om', of', sd', sm', sf', rd', rm', rf', rl', roth⟩, fr⟩ :=
-    op17_claimResolved_final_sweep c w.progId w.dexKey mk pk d m f bounds hDist3 hd hm.1 hp.1
+  obtain ⟨t, ok, hPost, fr⟩ :=
+    op17_claimResolved_final_general c w.progId w.dexKey mk pk d m f bounds hDist3 hd hm.1 hp.1
       ⟨od, hm.2.1.1, hp.2.1.1⟩ ⟨sd, hm.2.1.2.1, hp.2.1.2.1⟩ ⟨dm, hm.2.1.2.2, hp.2.1.2.2⟩
       ⟨hm.2.2, hp.2.2⟩ hRes idx idxLt hcok.first hcok.target hDenNe hPayFits hPayLe hPayRes
-      hCapFits hTotCapFits hFinal (gb.pool_le_totalResidual hd hm) insAuth bufAuth hInsFits hTotInsFits
+      hCapFits hTotCapFits hFinal (genesisBookInv_sweepFits gb hd hm)
   have hStp : StpOp (worldPr w) IxOp.claimResolved c (commitTx c (op17Metas w.dexKey mk pk) [] t) :=
     ⟨agaveStep_of_dispatch_ok bounds ok (by simp), _, _, t, bounds, by decide, by decide, ok, rfl⟩
   have hNonOut : IxOp.claimResolved ≠ 7 ∧ IxOp.claimResolved ≠ 9 ∧ IxOp.claimResolved ≠ 12 ∧
       IxOp.claimResolved ≠ 21 ∧ IxOp.claimResolved ≠ 25 := by decide
-  have gb' := genesisBookInv_stpOp hNonOut gb hStp
-  rw [ite_eq_left hlk0] at rl'
-  exact ⟨t, ok, hStp, gb', ⟨d', m', f', hd', hm', hf', od', om', of', sd', sm', sf', rd', rm', rf', rl', roth⟩, fr⟩
+  exact ⟨t, ok, hStp, genesisBookInv_stpOp hNonOut gb hStp, hPost, fr⟩
 
 #print axioms resolved_pool_ge_remaining_of_genesisBookInv
 #print axioms resolved_pool_ge_remaining_from_genesis

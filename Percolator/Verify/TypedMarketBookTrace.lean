@@ -3,6 +3,8 @@ import Percolator.Verify.TypedMarketBookT1
 import Percolator.Verify.TypedMarketBookT2
 import Percolator.Verify.TypedMarketBookT3
 import Percolator.Verify.TypedMarketBookT4
+import Percolator.Verify.TypedMarketSumsTrace
+import Percolator.Verify.TypedMarketStatusTrace
 
 /-!
 # Genesis-Reachable `MarketBookInv` & `GenesisBookInv` Trace Theorem (Issue #146)
@@ -126,6 +128,8 @@ theorem programAgaveTrace_marketBookInv_from_genesis (w : TypedWorld)
 structure GenesisBookInv (w : TypedWorld) (c : AccountDb) : Prop where
   gi : GenesisInv w c
   insSum : PoolBucketSum 0 w.progId c w.dexKey
+  msums : MarketSums w.progId c w.dexKey
+  validStatus : TypedMarketStatusBase.AllMarketsValidStatus w.progId w.dexKey c
   book : MarketBookInv w.progId w.dexKey c
   nextPos : 0 < (dexOf (c.acctOrEmpty w.dexKey)).nextMarketId.toNat
 
@@ -136,6 +140,8 @@ theorem genesisBookInv_from_genesis (w : TypedWorld) {c0 c1 cN : AccountDb} {sig
   have mb := programAgaveTrace_marketBookInv_from_genesis w genesis initStep scope
   ⟨genesisInv_from_genesis w genesis initStep scope,
     TypedPoolBucketTrace.programAgaveTrace_poolBucketSum_from_genesis w 0 genesis initStep scope,
+    (TypedMarketSumsTrace.programAgaveTrace_marketSums_from_genesis w genesis initStep scope).2,
+    TypedMarketStatusTrace.programAgaveTrace_validStatus_from_genesis w genesis initStep scope,
     mb.1, mb.2⟩
 
 theorem genesisBookInv_of_trace {w : TypedWorld} {c1 c2 : AccountDb}
@@ -147,6 +153,8 @@ theorem genesisBookInv_of_trace {w : TypedWorld} {c1 c2 : AccountDb}
       TypedPoolBucketTrace.programAgaveTrace_preserves_poolBucketSum sc gb.gi.inv gb.gi.bufSum,
       TypedOiLeRawTrace.programAgaveTrace_preserves_oiLeRaw sc gb.gi.inv gb.gi.oiAll⟩,
     TypedPoolBucketTrace.programAgaveTrace_preserves_poolBucketSum sc gb.gi.inv gb.insSum,
+    TypedMarketSumsTrace.programAgaveTrace_preserves_marketSums sc gb.gi.inv gb.msums,
+    TypedMarketStatusTrace.programAgaveTrace_preserves_validStatus sc gb.gi.inv gb.validStatus,
     mb.1, mb.2⟩
 
 theorem genesisBookInv_step {w : TypedWorld} {mk : Pubkey} {s : FullDrainStep} {c1 c2 : AccountDb}
@@ -180,6 +188,19 @@ theorem GenesisBookInv.insurance_le_totalInsurance {w : TypedWorld} {c : Account
   have hlive : IsMktAcct w.progId m ∧ (mktOf m).dex = w.dexKey := hm.2
   simp only [hlive, poolCredit_eq_mktPool, mktPool, dexPoolTotal] at bound
   exact bound
+
+/-- Market `insurance + buffer + rewardAccrued ≤ totalInsurance + totalBuffer + totalRewards`. -/
+theorem GenesisBookInv.marketCredit_le {w : TypedWorld} {c : AccountDb}
+    {d m : ChainAcct} {mk : Pubkey} (gb : GenesisBookInv w c) (hd : c.accts w.dexKey = some d)
+    (hm : MarketAt w.progId w.dexKey c mk m) :
+    (mktOf m).insurance.toNat + (mktOf m).buffer.toNat + (mktOf m).rewardAccrued.toNat ≤
+      (dexOf d).totalInsurance.toNat + (dexOf d).totalBuffer.toNat + (dexOf d).totalRewards.toNat := by
+  obtain ⟨keys, _, hc, hs⟩ := gb.msums
+  have bound := sumListMap_mem_le (marketCreditAt w.progId w.dexKey c) keys (hc mk m hm)
+  rw [hs, AgaveAuto.acctOrEmpty_eq_of_lookup hd] at bound
+  unfold marketCreditAt accountCreditAt at bound
+  rw [hm.1] at bound
+  simpa only [ite_eq_left hm.2, marketCredit, dexMarketCredit] using bound
 
 /-- Market `realizedPool` never exceeds `dex.totalResidual` (from `ResidualSum`). -/
 theorem GenesisBookInv.pool_le_totalResidual {w : TypedWorld} {c : AccountDb}

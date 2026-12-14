@@ -41,55 +41,46 @@ theorem wf_genesisBookInv : GenesisBookInv wfW wfChain := by
       by rw [hDx.2.2.2.2.1, hVt.2.2.2.2]
          exact Nat.le_refl _, ?_, ?_⟩
     · intro k a ha hm _
-      obtain ⟨_, rfl⟩ := wf_only_mkt ha hm
-      exact hMk.2.2.1
+      exact (wf_only_mkt ha hm).2 ▸ hMk.2.2.1
     · intro k a ha hp _
       rcases wf_only_pfl ha hp with ⟨_, rfl⟩ | ⟨_, rfl⟩
       · exact hOp.2.2.1
       · exact hFl.2.2.1
-  have hPsums : PortfolioSums wfW.progId wfChain wfW.dexKey := by
-    refine ⟨[wfOpenPflKey, wfFlatPflKey], by decide, fun k a hp => ?_, ?_⟩
-    · rcases wf_only_pfl hp.1 hp.2.1 with ⟨rfl, _⟩ | ⟨rfl, _⟩
-      · simp
-      · simp
-    · simp only [sumListMap, portfolioCreditAt, accountCreditAt, wf_lookup_open, wf_lookup_flat,
+  have hPsums : PortfolioSums wfW.progId wfChain wfW.dexKey :=
+    ⟨[wfOpenPflKey, wfFlatPflKey], by decide, fun k a hp => by
+      rcases wf_only_pfl hp.1 hp.2.1 with ⟨rfl, _⟩ | ⟨rfl, _⟩
+      all_goals simp, by
+      simp only [sumListMap, portfolioCreditAt, accountCreditAt, wf_lookup_open, wf_lookup_flat,
         ite_eq_left (And.intro hOp.1 hOp.2.1), ite_eq_left (And.intro hFl.1 hFl.2.1),
         hOp.2.2.2.1, hFl.2.2.2.1, AgaveAuto.acctOrEmpty_eq_of_lookup wf_lookup_dex, hDx.2.2.2.2.2.1]
-      decide
-  have hPB0 : PoolBucketSum 0 wfW.progId wfChain wfW.dexKey := by
-    refine ⟨[wfMktKey], by decide, fun k a hm => ?_, ?_⟩
-    · obtain ⟨rfl, _⟩ := wf_only_mkt hm.1 hm.2.1
-      simp
-    · simp only [sumListMap, poolCreditAt, accountCreditAt, wf_lookup_mkt,
+      decide⟩
+  have hPB0 : PoolBucketSum 0 wfW.progId wfChain wfW.dexKey :=
+    ⟨[wfMktKey], by decide, fun k a hm => (wf_only_mkt hm.1 hm.2.1).1 ▸ List.mem_singleton_self _, by
+      simp only [sumListMap, poolCreditAt, accountCreditAt, wf_lookup_mkt,
         ite_eq_left (And.intro hMk.1 hMk.2.1), poolCredit, dexPoolTotal,
         AgaveAuto.acctOrEmpty_eq_of_lookup wf_lookup_dex, hMk.2.2.2.2.2.2.2.2.1,
         hDx.2.2.2.2.2.2.2.1]
-      decide
-  have hPB1 : PoolBucketSum 1 wfW.progId wfChain wfW.dexKey := by
-    refine ⟨[wfMktKey], by decide, fun k a hm => ?_, ?_⟩
-    · obtain ⟨rfl, _⟩ := wf_only_mkt hm.1 hm.2.1
-      simp
-    · simp only [sumListMap, poolCreditAt, accountCreditAt, wf_lookup_mkt,
+      decide⟩
+  have hPB1 : PoolBucketSum 1 wfW.progId wfChain wfW.dexKey :=
+    ⟨[wfMktKey], by decide, fun k a hm => (wf_only_mkt hm.1 hm.2.1).1 ▸ List.mem_singleton_self _, by
+      simp only [sumListMap, poolCreditAt, accountCreditAt, wf_lookup_mkt,
         ite_eq_left (And.intro hMk.1 hMk.2.1), poolCredit, dexPoolTotal,
         AgaveAuto.acctOrEmpty_eq_of_lookup wf_lookup_dex, hMk.2.2.2.2.2.2.2.2.2.1,
         hDx.2.2.2.2.2.2.2.2.1]
-      decide
-  have hRes : ResidualSum wfW.progId wfChain wfW.dexKey := by
-    refine ⟨[wfMktKey], by decide, fun k a hm => ?_, ?_⟩
-    · obtain ⟨rfl, _⟩ := wf_only_mkt hm.1 hm.2.1
-      simp
-    · simp only [sumListMap, residualCreditAt, accountCreditAt, wf_lookup_mkt,
+      decide⟩
+  have hRes : ResidualSum wfW.progId wfChain wfW.dexKey :=
+    ⟨[wfMktKey], by decide, fun k a hm => (wf_only_mkt hm.1 hm.2.1).1 ▸ List.mem_singleton_self _, by
+      simp only [sumListMap, residualCreditAt, accountCreditAt, wf_lookup_mkt,
         ite_eq_left (And.intro hMk.1 hMk.2.1), residualCredit, hMk.2.2.2.2.2.2.1,
         AgaveAuto.acctOrEmpty_eq_of_lookup wf_lookup_dex, hDx.2.2.2.2.2.2.1]
-      decide
+      decide⟩
   have hBook : MarketLegBookInv wfW.progId wfW.dexKey wfChain := by
-    refine ⟨[wfOpenPflKey, wfFlatPflKey], by decide, fun k a hp => ?_,
+    refine ⟨[wfOpenPflKey, wfFlatPflKey], by decide, fun k a hp => by
+        rcases wf_only_pfl hp.1 hp.2.1 with ⟨rfl, _⟩ | ⟨rfl, _⟩
+        all_goals simp,
       fun mk1 mk2 m1 m2 h1 h2 _ => by
         rw [(wf_only_mkt h1.1 h1.2.1).1, (wf_only_mkt h2.1 h2.2.1).1],
       fun pk p hp => ?_, fun mk m hm => ?_⟩
-    · rcases wf_only_pfl hp.1 hp.2.1 with ⟨rfl, _⟩ | ⟨rfl, _⟩
-      · simp
-      · simp
     · rcases wf_only_pfl hp.1 hp.2.1 with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
       · refine ⟨fun j hj ha => ?_, fun i j hi hj hai haj _ => ?_, fun j hj ha => ?_⟩
         · by_cases h0 : j = 0
@@ -161,16 +152,26 @@ theorem wf_genesisBookInv : GenesisBookInv wfW wfChain := by
           ite_eq_left (And.intro hOp.1 hOp.2.1), ite_eq_left (And.intro hFl.1 hFl.2.1),
           hOp.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2, hFl.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2, hMk.2.2.2.2.2.2.2.1]
         decide
-  have hOiAll : AllMarketsOiLeRaw wfW.progId wfW.dexKey wfChain := fun k a hm => by
-    obtain ⟨_, rfl⟩ := wf_only_mkt hm.1 hm.2.1
-    exact hMk.2.2.2.1
+  have hOiAll : AllMarketsOiLeRaw wfW.progId wfW.dexKey wfChain := fun k a hm =>
+    (wf_only_mkt hm.1 hm.2.1).2 ▸ hMk.2.2.2.1
   have hResAll : AllMarketsResolvedInv wfW.progId wfW.dexKey wfChain := fun k a hm hst => by
     obtain ⟨_, rfl⟩ := wf_only_mkt hm.1 hm.2.1
     rw [hMk.2.2.2.2.1] at hst
     exact absurd hst (by decide)
-  exact ⟨⟨hInv, hPsums, hPB1, hOiAll⟩, hPB0, ⟨hRes, hResAll, hBook⟩, by
-    rw [AgaveAuto.acctOrEmpty_eq_of_lookup wf_lookup_dex, hDx.2.2.2.2.2.2.2.2.2]
-    decide⟩
+  have hMsums : MarketSums wfW.progId wfChain wfW.dexKey :=
+    ⟨[wfMktKey], by decide, fun k a hm => (wf_only_mkt hm.1 hm.2.1).1 ▸ List.mem_singleton_self _, by
+      simp only [sumListMap, marketCreditAt, accountCreditAt, wf_lookup_mkt,
+        ite_eq_left (And.intro hMk.1 hMk.2.1), marketCredit, dexMarketCredit,
+        AgaveAuto.acctOrEmpty_eq_of_lookup wf_lookup_dex]
+      decide +kernel⟩
+  exact ⟨⟨hInv, hPsums, hPB1, hOiAll⟩, hPB0, hMsums,
+    (fun k a hm => by
+      obtain ⟨_, rfl⟩ := wf_only_mkt hm.1 hm.2.1
+      exact Or.inr (Or.inl hMk.2.2.2.2.1)),
+    ⟨hRes, hResAll, hBook⟩,
+    by
+      rw [AgaveAuto.acctOrEmpty_eq_of_lookup wf_lookup_dex, hDx.2.2.2.2.2.2.2.2.2]
+      decide⟩
 
 /-- Concrete closed non-vacuity witness for Issue #146: a wind-down market holding BOTH an open leg
     (`posPnl = 50`) and a flat winner (`side = SIDE_FLAT, rawBasis = 0, posPnl = 100`) — where the
@@ -244,7 +245,7 @@ theorem witness_flat_claimant_winddown_resolve_claim :
   obtain ⟨c₂, d₂, m₂, c₃, unpaid, c₄, d₄, m₄, dtr, _, _, _, _, _, hFlat₂, res,
     _, _, _, hFlatIn, clms, hPaid, hd₄, hm₄, hTp0, hPool0, gb₄⟩ :=
     winddown_composed_exit_of_generalized_book [.notLosing wfOpenJ] [wfFlatJ]
-      wf_genesisBookInv hEn hBook ⟨hMk.2.2.2.2.2.2.2.2.2.2.2.2.2.1, hMk.2.2.2.2.2.2.2.2.2.2.2.2.2.2⟩
+      wf_genesisBookInv hEn hBook
   have hM₂ : mktOf m₂ = solventM (mktOf wfMktAcct) wfOpenJ.leg := by
     cases dtr with
     | cons stp rest =>

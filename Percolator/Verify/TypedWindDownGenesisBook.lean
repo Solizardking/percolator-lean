@@ -29,6 +29,7 @@ open TypedWindDownReachableAux TypedWindDownBookBase TypedWindDownBookStep Typed
 open TypedWindDownZeroPnlSweep TypedWindDownZeroPnlResolve
 open TypedMarketBookBase TypedMarketBookTrace TypedMarketBookExtractAux TypedMarketBookExtract
 open TypedResolvedClaimInv TypedResolvedClaimDrain TypedWindDownGenesisBookAux TypedWindDownGenesisStep
+open TypedResolvedSweepHelpers TypedResolvedOp1617General
 open Classical
 
 private theorem resolveMarket_nonOut :
@@ -45,8 +46,7 @@ private theorem claimResolved_nonOut :
 theorem winddown_composed_exit_of_generalized_book {w : TypedWorld} {mk : Pubkey}
     {c : AccountDb} {d m : ChainAcct} (es : List OpenEntry) (flatJb : List Jb)
     (gb : GenesisBookInv w c) (en : WdEnv w.progId w.dexKey mk c d m)
-    (book : GeneralizedWindDownBook w mk c d m es flatJb)
-    (hAuth : (mktOf m).insuranceAuth ≠ Pubkey.zero ∧ (mktOf m).bufferAuth ≠ Pubkey.zero) :
+    (book : GeneralizedWindDownBook w mk c d m es flatJb) :
     ∃ (c₂ : AccountDb) (d₂ m₂ : ChainAcct) (c₃ : AccountDb) (unpaid : List Jb)
       (c₄ : AccountDb) (d₄ m₄ : ChainAcct),
       FullDrainTrace (worldPr w) w.dexKey mk (es.map OpenEntry.toStep) c d m c₂ d₂ m₂ ∧
@@ -76,19 +76,18 @@ theorem winddown_composed_exit_of_generalized_book {w : TypedWorld} {mk : Pubkey
     full_drain_with_slot_readback (worldPr w) (es.map OpenEntry.toStep) en hOi plan
   have hm₂ : MarketAt w.progId w.dexKey c₂ mk m₂ := ⟨en₂.hm, ⟨en₂.om, en₂.sm, en₂.mmagic⟩, en₂.mdex⟩
   have hne : w.dexKey ≠ mk := fun h => (List.nodup_cons.mp book.distinct).1 (h ▸ List.mem_cons_self ..)
-  have hAuth₂ : (mktOf m₂).insuranceAuth ≠ Pubkey.zero ∧ (mktOf m₂).bufferAuth ≠ Pubkey.zero :=
-    ⟨hSt₂.2.2.2.2.2.2.2.2.2.1.symm ▸ hAuth.1, hSt₂.2.2.2.2.2.2.2.2.2.2.symm ▸ hAuth.2⟩
   by_cases hPnl : (mktOf m₂).totalPosPnl = 0
-  · have hZeroOk : ZeroPnlResolveOk (dexOf d₂) (mktOf m₂) :=
-      Or.inl ⟨hAuth₂.1, hAuth₂.2, gb₂.pool_le_totalResidual en₂.hd hm₂,
-        gb₂.ins_add_pool_lt en₂.hd hm₂, gb₂.tins_add_pool_lt en₂.hd hm₂⟩
-    obtain ⟨c₃, d₃, m₃, res, en₃, done, _⟩ :=
-      resolve_step_zero_pnl (worldPr w) en₂ hne ol os rl rs al hPnl hZeroOk
-    obtain ⟨_, _, hM3Done, _⟩ := done
+  · have hbd : AgaveTxBounds c₂ (resolveMetas w.dexKey mk) [] resolveIx :=
+      bounds_of_cdb _ _ _ en₂.cdb (by simp [resolveMetas]) (by decide)
+    obtain ⟨t, ok, d₃, m₃, hd₃, hm₃a, od₃, om₃, sd₃, sm₃, _, mm₃, md₃, _, hTp₃, hRp₃⟩ :=
+      op16_resolveMarket_zero_pnl_general c₂ w.progId w.dexKey mk d₂ m₂ hne en₂.hd en₂.hm en₂.od
+        en₂.om en₂.sd en₂.sm en₂.dmagic en₂.mmagic en₂.mdex en₂.winddown ol os rl rs al hPnl
+        (genesisBookInv_sweepFits gb₂ en₂.hd hm₂) hbd
+    let c₃ := commitTx c₂ (resolveMetas w.dexKey mk) [] t
+    have res : StpOp (worldPr w) IxOp.resolveMarket c₂ c₃ :=
+      ⟨agaveStep_of_dispatch_ok hbd ok (by simp), _, _, t, hbd, by decide, by decide, ok, rfl⟩
     have gb₃ := genesisBookInv_stpOp resolveMarket_nonOut gb₂ res
-    have hm₃ : MarketAt w.progId w.dexKey c₃ mk m₃ :=
-      ⟨en₃.hm, ⟨en₃.om, en₃.sm, (congrArg Market.magic hM3Done).trans en₂.mmagic⟩,
-        (congrArg Market.dex hM3Done).trans en₂.mdex⟩
+    have hm₃ : MarketAt w.progId w.dexKey c₃ mk m₃ := ⟨hm₃a, ⟨om₃, sm₃.trans en₂.sm, mm₃⟩, md₃⟩
     have hFlatNil : ∀ j ∈ flatJb, j ∈ ([] : List Jb) := fun j hj => by
       have hFlatInfo := book.flatEntries j hj
       have hPos : 0 < j.leg.posPnl.toNat := hFlatInfo.2.2.2.2.2.2.2.2.2
@@ -115,7 +114,7 @@ theorem winddown_composed_exit_of_generalized_book {w : TypedWorld} {mk : Pubkey
           (Nat.le_of_eq hSum2)))) (by decide)
     refine ⟨c₂, d₂, m₂, c₃, [], c₃, d₃, m₃, dtr, ol, os, rl, rs, al, hFlat₂, res,
       by simp [hPnl], by simp, by simp, hFlatNil, rfl, (fun _ h => by cases h),
-      en₃.hd, hm₃, congrArg Market.totalPosPnl hM3Done, congrArg Market.realizedPool hM3Done, gb₃⟩
+      hd₃, hm₃, hTp₃, hRp₃, gb₃⟩
   · obtain ⟨c₃, d₃, m₃, res, en₃, rd₃, rm₃, fr₃⟩ :=
       resolve_step (worldPr w) en₂.toEnv hne en₂.winddown en₂.mdex ol os rl rs al hPnl
     have gb₃ := genesisBookInv_stpOp resolveMarket_nonOut gb₂ res
@@ -123,13 +122,9 @@ theorem winddown_composed_exit_of_generalized_book {w : TypedWorld} {mk : Pubkey
       ⟨en₃.hm, ⟨en₃.om, en₃.sm, (congrArg Market.magic rm₃).trans en₂.mmagic⟩,
         (congrArg Market.dex rm₃).trans en₂.mdex⟩
     have hRes₃ : (mktOf m₃).status = STATUS_RESOLVED := congrArg Market.status rm₃
-    have hAuth₃ : 0 < (mktOf m₃).totalPosPnl.toNat →
-        (mktOf m₃).insuranceAuth ≠ Pubkey.zero ∧ (mktOf m₃).bufferAuth ≠ Pubkey.zero := fun _ =>
-      ⟨(congrArg Market.insuranceAuth rm₃).symm ▸ hAuth₂.1,
-       (congrArg Market.bufferAuth rm₃).symm ▸ hAuth₂.2⟩
-    obtain ⟨unpaid, c₄, d₄, m₄, _, hComp₃, hSum₃, hPP₃, hPR₃, clms, gb₄, _, hd₄, hm₄,
+    obtain ⟨unpaid, c₄, d₄, m₄, _, _, hComp₃, hSum₃, hPP₃, hPR₃, clms, gb₄, _, hd₄, hm₄,
       hTp0, hPool0, hPaid₄, _⟩ :=
-      resolved_drain_all_of_genesisBookInv gb₃ en₃.cdb en₃.hd hm₃ hRes₃ hAuth₃
+      resolved_drain_all_of_genesisBookInv gb₃ en₃.cdb en₃.hd hm₃ hRes₃
     have hUnpaidNe : unpaid ≠ [] := fun hNil => by
       rw [hNil, List.map_nil, List.sum_nil] at hSum₃
       exact hPnl (UInt64.toNat_inj.mp ((congrArg Market.totalPosPnl rm₃).symm ▸ hSum₃.symm))
@@ -179,7 +174,6 @@ theorem winddown_nonbankrupt_exit_from_genesis (w : TypedWorld) {c0 c1 cN : Acco
     {trace : w.AgaveTrace c1 cN} (scope : VaultScopedTrace w trace)
     (hcdb : ChainDataBounded cN) (hm : MarketAt w.progId w.dexKey cN mk m)
     (hwd : (mktOf m).status = STATUS_WINDDOWN)
-    (hAuth : (mktOf m).insuranceAuth ≠ Pubkey.zero ∧ (mktOf m).bufferAuth ≠ Pubkey.zero)
     (hRMF : ∀ pk p, PortfolioAt w.progId w.dexKey cN pk p → ∀ idx < 8,
       (legOf p idx).active ≠ 0 → (legOf p idx).market = mk → (legOf p idx).side ≠ SIDE_FLAT →
       RawMarginFits (legOf p idx) (mktOf m) (pflOf p))
@@ -277,7 +271,7 @@ theorem winddown_nonbankrupt_exit_from_genesis (w : TypedWorld) {c0 c1 cN : Acco
         exact ⟨hp, hilt, hfirst, ⟨hact, hmid, hmk, hnf, hpos⟩, hrmf, hLt, hSf0⟩
   obtain ⟨c₂, d₂, m₂, c₃, unpaid, c₄, d₄, m₄, dtr, ol, os, rl, rs, al, hFlat₂, res,
     hSum, hPP, hPR, hFlatIn, clms, hPaid, hd₄, hm₄, hTp0, hPool0, _⟩ :=
-    winddown_composed_exit_of_generalized_book es flatJb gb en hBook hAuth
+    winddown_composed_exit_of_generalized_book es flatJb gb en hBook
   obtain ⟨tr₁, sc₁⟩ := fullDrainTrace_extend_vaultScopedTrace w scope dtr
   obtain ⟨tr₂, sc₂⟩ := stpOp_extend_vaultScopedTrace w resolveMarket_nonOut sc₁ res
   obtain ⟨tr₃, sc₃⟩ := stepsNOp_extend_vaultScopedTrace w claimResolved_nonOut sc₂ clms

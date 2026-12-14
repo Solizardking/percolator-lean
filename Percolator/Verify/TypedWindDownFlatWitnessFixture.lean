@@ -68,7 +68,8 @@ private def wfMktData : ByteArray :=
     wfU64 Market.marketIdOff.toNat 1 ++ wfPub Market.dexOff.toNat wfW.dexKey ++
     wfU64 Market.markPriceOff.toNat 10000 ++ wfU64 Market.lastOracleSlotOff.toNat wfSlot ++
     wfU64 Market.maxStalenessOff.toNat 10 ++ wfU64 Market.imBpsOff.toNat 200 ++
-    wfU64 Market.mmBpsOff.toNat 100 ++ wfU64 Market.realizedPoolOff.toNat 150 ++
+    wfU64 Market.mmBpsOff.toNat 100 ++ wfU64 Market.maxOiOff.toNat POS_SCALE ++
+    wfU64 Market.realizedPoolOff.toNat 150 ++
     wfU64 Market.totalPosPnlOff.toNat 150 ++ wfU64 Market.oiLongOff.toNat POS_SCALE ++
     wfU64 Market.rawBasisLongOff.toNat POS_SCALE ++ wfU64 Market.adlLongOff.toNat ADL_ONE ++
     wfU64 Market.adlShortOff.toNat ADL_ONE ++ wfU64 Market.kLongOff.toNat K_SCALE ++
