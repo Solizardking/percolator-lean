@@ -59,8 +59,7 @@ theorem multiLeg_mode1_setup {mkt : AccountView} {pid : Ptr} {tp kp ko : Account
       .ok (freshSetupState mkt pid trailStart (if nAcc > 9 then nAcc - 9 else 0) t).stackSp
         (freshSetupState mkt pid trailStart (if nAcc > 9 then nAcc - 9 else 0) t) := by
   have lo := room.1
-  have hi := room.2
-  change t.stackSp.toNat ≤ 12884901888 at hi
+  have hi : t.stackSp.toNat ≤ 12884901888 := room.2
   have an : (t.stackSp - 8).toNat = t.stackSp.toNat - 8 := u64_sub_toNat_noWrap (by
     change 8 ≤ _
     omega)
@@ -71,23 +70,16 @@ theorem multiLeg_mode1_setup {mkt : AccountView} {pid : Ptr} {tp kp ko : Account
       omega)
   obtain ⟨c1, c2, c3⟩ := cur _ mem
   unfold multiLegMode1Setup
-  have a8 := alloc_ok t 8 8 (by decide)
-  have a40 := alloc_ok (({ t with stackSp := t.stackSp - 8 }).writeU64 (t.stackSp - 8) mkt) 40 40
-    (by decide)
   have st (s : SvmState) (q o v : UInt64) : storeU64 q o v s = .ok () (s.writeU64 (q + o) v) :=
     (storeU64_ok_iff ..).mpr rfl
-  refine bind_step a8 (bind_step (st _ _ 0 _) (bind_step (guard hn)
+  refine bind_step (alloc_ok t 8 8 (by decide)) (bind_step (st _ _ 0 _) (bind_step (guard hn)
     (bind_step (by simpa only [u64_add_0] using c1) (bind_step (by simpa only [u64_add_0] using c2) ?_))))
   dsimp only
-  by_cases htc : (if nAcc > 9 then nAcc - 9 else 0) > 0
-  · simp only [htc, ↓reduceIte] at c3 ⊢
-    refine bind_step c3 (bind_step a40 ?_)
-    simp only [st, Bind.bind, SolanaM.bind, pure, SolanaM.pure, freshSetupState, u64_add_0,
-      writeU64_stackSp]
-  · simp only [htc, ↓reduceIte] at c3 ⊢
-    refine bind_step c3 (bind_step a40 ?_)
-    simp only [st, Bind.bind, SolanaM.bind, pure, SolanaM.pure, freshSetupState, u64_add_0,
-      writeU64_stackSp]
+  rw [← TypedLiqPhases.ite_bind_solana]
+  refine bind_step c3 ?_
+  refine bind_step (alloc_ok _ 40 40 (by decide)) ?_
+  simp only [st, Bind.bind, SolanaM.bind, pure, SolanaM.pure, freshSetupState, u64_add_0,
+    writeU64_stackSp]
 
 /-! ### 2. Multi-Leg Mode 1 Conditions and Exact Postcondition -/
 
@@ -301,6 +293,60 @@ abbrev MultiLegMode1Conditions.Q {input : Ptr} {s : SvmState} (h : MultiLegMode1
 
 /-! ### 3. Constructive Multi-Leg Mode 1 Liquidation -/
 
+private theorem freshSetup_below_lift {d m p lp mkt pid trail count : Ptr}
+    {sIn t u : SvmState} {D : Dex} {M : Market} {H : PortfolioHeader} {L : Leg}
+    (fT : Frame d m p lp) (roomA : StackRoom (freshSetupState mkt pid trail count t) 1944)
+    (ct : Ctx sIn t d m p lp D M H L)
+    (amem : MemStackOr t (freshSetupState mkt pid trail count t) (fun _ => False))
+    (hb : Below (freshSetupState mkt pid trail count t) u (fun _ => False)) :
+    let a := freshSetupState mkt pid trail count t
+    MemStackOr a u (fun _ => False) ∧ MemStackOr sIn u (Op17Wall d m p lp) ∧
+    Ctx sIn u d m p lp D M H L := by
+  have r2 : (freshSetupState mkt pid trail count t).stackSp.toNat ≤ STACK_MEM_HI.toNat := roomA.2
+  have wAu : MemStackOr (freshSetupState mkt pid trail count t) u (fun _ => False) :=
+    MemBelowSpOr.to_memStackOr hb.1 r2
+  have wU : MemStackOr sIn u (Op17Wall d m p lp) :=
+    ((op17_wall_of_ctx fT ct).trans_same (amem.weaken fun _ => False.elim)).trans_same
+      (wAu.weaken fun _ hf => hf.elim)
+  exact ⟨wAu, wU, (ct.stackOnly fT amem).stackOnly fT wAu⟩
+
+private theorem freshSetup_below_cells {mkt pid trail count : Ptr} {t u : SvmState}
+    (roomT : StackRoom t 208) (hb : Below (freshSetupState mkt pid trail count t) u (fun _ => False)) :
+    let a := freshSetupState mkt pid trail count t
+    u.readU64 a.stackSp = pid ∧ u.readU64 (a.stackSp + 8) = t.stackSp - 8 ∧
+    u.readU64 (a.stackSp + 16) = 1 ∧ u.readU64 (t.stackSp - 8) = mkt := by
+  let a := freshSetupState mkt pid trail count t
+  have r1A := roomT.1
+  have r2A : t.stackSp.toNat ≤ 12884901888 := roomT.2
+  have aspEq : a.stackSp = t.stackSp - 8 - 40 := by simp only [a, freshSetupState, writeU64_stackSp]
+  have tsp : (t.stackSp - 8).toNat = t.stackSp.toNat - 8 := u64_sub_toNat_noWrap (by
+    change 8 ≤ _
+    omega)
+  have h1 : (t.stackSp - 8 - 40).toNat = (t.stackSp - 8).toNat - 40 := u64_sub_toNat_noWrap (by
+    change 40 ≤ (t.stackSp - 8).toNat
+    omega)
+  have aspN : a.stackSp.toNat = t.stackSp.toNat - 48 := by
+    rw [aspEq, h1]
+    omega
+  have cell (o : UInt64) (ho : o.toNat ≤ 40) : u.readU64 (a.stackSp + o) = a.readU64 (a.stackSp + o) := by
+    have add : (a.stackSp + o).toNat = a.stackSp.toNat + o.toNat := u64_add_toNat_noWrap (by
+      change _ + _ < 2 ^ 64
+      omega)
+    exact cell_eq hb (by
+      change a.stackSp.toNat ≤ (a.stackSp + o).toNat
+      omega) (by
+      change (a.stackSp + o).toNat + 8 ≤ 12884901888
+      omega) (fun _ _ hf => hf)
+  obtain ⟨r0, r1, r2, -, -, r3⟩ := freshSetup_reads_gen mkt pid trail count t roomT
+  have c0 := cell 0 (by decide)
+  rw [u64_add_0] at c0
+  exact ⟨c0.trans r0, (cell 8 (by decide)).trans r1, (cell 16 (by decide)).trans r2,
+    (cell_eq hb (by
+      change a.stackSp.toNat ≤ (t.stackSp - 8).toNat
+      omega) (by
+      change (t.stackSp - 8).toNat + 8 ≤ 12884901888
+      omega) (fun _ _ hf => hf)).trans r3⟩
+
 /-- Shared multi-leg Mode 1 post-settle freshness + effective-qty + notional calculation,
 reused by both `multiLeg_mode1_constructive_framed` and `multiLeg_mode1_general_constructive_framed`. -/
 theorem multiLeg_mode1_fresh_notional_exists {dex mkt victim kp ko tokProg : AccountView}
@@ -390,7 +436,6 @@ theorem multiLeg_mode1_fresh_notional_exists {dex mkt victim kp ko tokProg : Acc
   have setup : multiLegMode1Setup mkt pid tokProg nAcc t = .ok a.stackSp a :=
     multiLeg_mode1_setup (ko := ko) (kp := kp) (roomT.mono (by omega)) hnine fun X hX =>
       hguards X (wO.trans_same (hX.weaken fun _ => False.elim))
-  have ca := ct.stackOnly fT amem
   have roomA : StackRoom a 1944 := ast.room_after (roomT.mono (by omega))
   obtain ⟨r0, r1, r2, -, -, r3⟩ := freshSetup_reads_gen mkt pid trailStart tc t
     (roomT.mono (by omega))
@@ -399,55 +444,15 @@ theorem multiLeg_mode1_fresh_notional_exists {dex mkt victim kp ko tokProg : Acc
     pubkeys u (quadL qf hi hu)
   have hTargetSup : ∀ u, Below a u (fun _ => False) →
       Nonempty (SuppliedLiveLeg (AccountView.dataPtr victim)
-        (legPtrAt (AccountView.dataPtr victim) i) a.stackSp slot u) := by
-    intro u hb
-    have aspLt : a.stackSp.toNat ≤ STACK_MEM_HI.toNat := by
-      have r2' := roomA.2
-      change a.stackSp.toNat ≤ 12884901888 at r2'
-      exact r2'
-    have wAu : MemStackOr a u (fun _ => False) := MemBelowSpOr.to_memStackOr hb.1 aspLt
-    have wU : MemStackOr sIn u (Op17Wall (AccountView.dataPtr dex) (AccountView.dataPtr mkt)
-        (AccountView.dataPtr victim) (legPtrAt (AccountView.dataPtr victim) i)) :=
-      (wO.trans_same (amem.weaken fun _ => False.elim)).trans_same (wAu.weaken fun _ hf => hf.elim)
-    have cu := ca.stackOnly fT wAu
+        (legPtrAt (AccountView.dataPtr victim) i) a.stackSp slot u) := fun u hb => by
+    obtain ⟨-, wU, cu⟩ := freshSetup_below_lift fT roomA ct amem hb
     obtain ⟨own, sz, mkey⟩ := pubOp u wU
-    have r1A : 208 ≤ t.stackSp.toNat := (roomT.mono (by omega)).1
-    have r2A : t.stackSp.toNat ≤ 12884901888 := roomT.2
-    have aspEq : a.stackSp = t.stackSp - 8 - 40 := by simp only [a, freshSetupState, writeU64_stackSp]
-    have tsp : (t.stackSp - 8).toNat = t.stackSp.toNat - 8 := u64_sub_toNat_noWrap (by
-      change 8 ≤ _
-      omega)
-    have aspN : a.stackSp.toNat = t.stackSp.toNat - 48 := by
-      have h1 : (t.stackSp - 8 - 40).toNat = (t.stackSp - 8).toNat - 40 := u64_sub_toNat_noWrap (by
-        change 40 ≤ (t.stackSp - 8).toNat
-        omega)
-      rw [aspEq, h1]
-      omega
-    have cell (o : UInt64) (ho : o.toNat ≤ 40) : u.readU64 (a.stackSp + o) = a.readU64 (a.stackSp + o) := by
-      have add : (a.stackSp + o).toNat = a.stackSp.toNat + o.toNat := u64_add_toNat_noWrap (by
-        change _ + _ < 2 ^ 64
-        omega)
-      exact cell_eq hb (by omega) (by
-        change _ + 8 ≤ 12884901888
-        omega) (fun _ _ hf => hf)
-    have c0 := cell 0 (by decide)
-    rw [u64_add_0] at c0
-    have c8 := cell 8 (by decide)
-    have c16 := cell 16 (by decide)
-    have cHead : u.readU64 (t.stackSp - 8) = mkt :=
-      (cell_eq hb (by omega) (by
-        change (t.stackSp - 8).toNat + 8 ≤ 12884901888
-        omega) (fun _ _ hf => hf)).trans r3
+    obtain ⟨c0, c8, c16, cHead⟩ := freshSetup_below_cells (roomT.mono (by omega)) hb
     have factsT := liveFacts cu fT.vl (pid := u.readU64 a.stackSp) (slot := slot)
-      (by
-        rw [c0, r0]
-        exact own) sz (hMagic.trans magic)
-      (hL1Fields.1.symm ▸ sideNe) (hL1Fields.2.1.symm ▸ risk) hL1Fields.2.2.2.1
-      hL1Fields.2.2.2.2.1 hL1Fields.2.2.2.2.2.1
-      (by
-        rw [hSlot, hStale]
-        exact fresh) hL1Fields.2.2.2.2.2.2.2 hfitT
-    exact ⟨suppliedOf mkt nonzero factsT (c16.trans r2) (c8.trans r1) cHead (by
+      (c0 ▸ own) sz (hMagic.trans magic) (hL1Fields.1.symm ▸ sideNe) (hL1Fields.2.1.symm ▸ risk)
+      hL1Fields.2.2.2.1 hL1Fields.2.2.2.2.1 hL1Fields.2.2.2.2.2.1
+      (hSlot ▸ hStale ▸ fresh) hL1Fields.2.2.2.2.2.2.2 hfitT
+    exact ⟨suppliedOf mkt nonzero factsT c16 c8 cHead (by
       rw [mkey]
       have hmk := congrArg Leg.market cu.rl
       rw [hL1Fields.2.2.1] at hmk
@@ -455,15 +460,7 @@ theorem multiLeg_mode1_fresh_notional_exists {dex mkt victim kp ko tokProg : Acc
   obtain ⟨b, freshRun, cb, hb, roomB⟩ := checkAllLegsFreshLoop_multiLeg_exists pfT hi ct wO
     (roomT := roomT.mono (by omega)) (rem := 1500) hL1Fields.2.2.2.2.2.2.1 hTargetSup siblings
     (fun j hj hne hsib hmEq u hbu => by
-      have aspLt : a.stackSp.toNat ≤ STACK_MEM_HI.toNat := by
-        have r2' := roomA.2
-        change a.stackSp.toNat ≤ 12884901888 at r2'
-        exact r2'
-      have wAu : MemStackOr a u (fun _ => False) := MemBelowSpOr.to_memStackOr hbu.1 aspLt
-      have wU : MemStackOr sIn u (Op17Wall (AccountView.dataPtr dex) (AccountView.dataPtr mkt)
-          (AccountView.dataPtr victim) (legPtrAt (AccountView.dataPtr victim) i)) :=
-        (wO.trans_same (amem.weaken fun _ => False.elim)).trans_same (wAu.weaken fun _ hf => hf.elim)
-      have hcu := ca.stackOnly fT wAu
+      obtain ⟨-, wU, hcu⟩ := freshSetup_below_lift fT roomA ct amem hbu
       have hb1 := h1Bound j hj hne
       exact multiLeg_sibFacts_of_settled (M := M) pfT hi hj hne hcu wU hsib rfl hmEq
         ⟨hMagic, hKL, hKS, hSlot, hStale, hMark, hImBps, hMmBps, hMinMm, hOiL, hOiS, hRawL, hRawS⟩
@@ -516,9 +513,7 @@ theorem multiLeg_mode1_constructive_framed {input : Ptr} {s : SvmState}
   have hTargetBreach :=
     target_breach_of_portfolio_equity_lt_mm h.coherent h.idx h.sibCovered h.equityBreach
   have hPosCachedMm : 0 < h.L.cachedMm.toNat := h.reads.rl ▸ hTargetBreach.2.1
-  have hnM0 : 0 < newMarginNat h.L h.M h.M.mmBps := by
-    rw [← h.mmFresh]
-    exact hPosCachedMm
+  have hnM0 : 0 < newMarginNat h.L h.M h.M.mmBps := h.mmFresh ▸ hPosCachedMm
   obtain ⟨t, nM, nI, settle, vM, vI, ct0⟩ := settleAndRefreshLeg_open_settled_exists pfT h.idx h.slot false
     h.reads (h.room.mono (by omega)) h.activeMarket h.openLeg h.risk h.entry h.noPnl h.fits
   simp only [h.noLock, h.noCapital, lockRebal_noCap] at ct0
@@ -534,20 +529,14 @@ theorem multiLeg_mode1_constructive_framed {input : Ptr} {s : SvmState}
   let tc : UInt64 := if h.nAcc > 9 then h.nAcc - 9 else 0
   let a := freshSetupState h.mkt h.pid h.trailStart tc t
   have hfmFit : (if h.H.totalMm ≥ h.L.cachedMm then h.H.totalMm - h.L.cachedMm else 0).toNat +
-      nM.toNat < 2 ^ 64 := by
-    rw [vM]
-    exact h.fits.2.2.2.2.2.1
+      nM.toNat < 2 ^ 64 := vM ▸ h.fits.2.2.2.2.2.1
   have hfiFit : (if h.H.totalIm ≥ h.L.cachedIm then h.H.totalIm - h.L.cachedIm else 0).toNat +
-      nI.toNat < 2 ^ 64 := by
-    rw [vI]
-    exact h.fits.2.2.2.2.2.2.1
-  have hfitT : SyncFits L1 h.M H1 := syncFits_after h.fits (by rw [eL]) (by rw [eL]) vM vI (by rw [eL])
-    (by rw [eL]) (by rw [eH]) (by rw [eH]) (by
-        rw [eL]
-        exact Nat.zero_le _)
+      nI.toNat < 2 ^ 64 := vI ▸ h.fits.2.2.2.2.2.2.1
+  have hfitT : SyncFits L1 h.M H1 := syncFits_after h.fits (eL ▸ rfl) (eL ▸ rfl) vM vI (eL ▸ rfl)
+    (eL ▸ rfl) (eH ▸ rfl) (eH ▸ rfl) (eL ▸ Nat.zero_le _)
     (by
-        rw [eH]
-        simpa only [h.noCapital, UInt64.toNat_zero, Nat.zero_add] using h.fits.2.2.2.2.2.2.2.2)
+      rw [eH]
+      simpa only [h.noCapital, UInt64.toNat_zero, Nat.zero_add] using h.fits.2.2.2.2.2.2.2.2)
   have h1Bound (j : UInt64) (hj : j.toNat < 8) (hne : j ≠ h.i) :
       (Leg.read h.sIn (legPtrAt h.pT j)).cachedMm.toNat ≤ H1.totalMm.toNat ∧
       (Leg.read h.sIn (legPtrAt h.pT j)).cachedIm.toNat ≤ H1.totalIm.toNat ∧
@@ -555,19 +544,14 @@ theorem multiLeg_mode1_constructive_framed {input : Ptr} {s : SvmState}
       H1.capital.toNat + H1.totalLockedMm.toNat < 2 ^ 64 := by
     have h2 := coherent_leg_le_totals h.coherent h.idx hj hne
     have h2m : h.L.cachedMm.toNat + (Leg.read h.sIn (legPtrAt h.pT j)).cachedMm.toNat ≤
-        h.H.totalMm.toNat := by
-      simpa only [h.reads.rl, h.reads.rh] using h2.2.1
+        h.H.totalMm.toNat := by simpa only [h.reads.rl, h.reads.rh] using h2.2.1
     have h2i : h.L.cachedIm.toNat + (Leg.read h.sIn (legPtrAt h.pT j)).cachedIm.toNat ≤
-        h.H.totalIm.toNat := by
-      simpa only [h.reads.rl, h.reads.rh] using h2.2.2
+        h.H.totalIm.toNat := by simpa only [h.reads.rl, h.reads.rh] using h2.2.2
     have h2l : h.L.lockedMm.toNat + (Leg.read h.sIn (legPtrAt h.pT j)).lockedMm.toNat ≤
-        h.H.totalLockedMm.toNat := by
-      simpa only [h.reads.rl, h.reads.rh] using h2.1
+        h.H.totalLockedMm.toNat := by simpa only [h.reads.rl, h.reads.rh] using h2.1
     have hgm : h.H.totalMm ≥ h.L.cachedMm := UInt64.le_iff_toNat_le.mpr (by omega)
     have hgi : h.H.totalIm ≥ h.L.cachedIm := UInt64.le_iff_toNat_le.mpr (by omega)
-    have hl0 : h.L.lockedMm.toNat = 0 := by
-      rw [h.noLock]
-      rfl
+    have hl0 : h.L.lockedMm.toNat = 0 := h.noLock ▸ rfl
     rw [eH]
     refine ⟨?_, ?_, ?_, ?_⟩
     · dsimp only
@@ -584,17 +568,11 @@ theorem multiLeg_mode1_constructive_framed {input : Ptr} {s : SvmState}
   obtain ⟨b, e, v, eff, notional, nz, r0, r1, r2, r3, setup, freshRun, effRun, -, notRun, -,
     cb, cv, belowAV, vroom⟩ :=
     multiLeg_mode1_fresh_notional_exists qf h.idx h.reads.rm ct roomT h.nine
-      (fun X hX => by
-        obtain ⟨c1, c2, c3, -⟩ := h.guards X hX
-        exact ⟨c1, c2, c3⟩)
+      (fun X hX => let ⟨c1, c2, c3, _⟩ := h.guards X hX
+                   ⟨c1, c2, c3⟩)
       h.pubkeys h.nonzero h.mktHdr h.mktHdrValid
       ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
-      ⟨by rw [eL], by rw [eL], by rw [eL], by rw [eL], by
-          rw [eL]
-          exact h.entry,
-        by rw [eL], by rw [eL], by
-          rw [eL]
-          exact vM⟩
+      ⟨eL ▸ rfl, eL ▸ rfl, eL ▸ rfl, eL ▸ rfl, eL ▸ h.entry, eL ▸ rfl, eL ▸ rfl, eL ▸ vM⟩
       h.magic h.fresh sideNe h.risk h.fits.1 hfitT h1Bound h.siblings
   have kleg (j : UInt64) (hj : j.toNat < 8) : Leg.read v (legPtrAt h.pK j) = Leg.read h.sIn (legPtrAt h.pK j) :=
     foreign_leg qf h.idx hj (op17_wall_of_ctx fT cv)
@@ -604,45 +582,29 @@ theorem multiLeg_mode1_constructive_framed {input : Ptr} {s : SvmState}
       nz r0 r1 r2 r3 belowAV h.pubkeys h.nonzero h.keyValid h.keyDisj h.magic h.fresh sideNe h.risk
       h.kfree h.kocc h.kmiss h.kother h.kmm h.kim h.kcap h.kcnt h.kfits h.kback h.kcover
   have bm : (if H1.totalMm ≥ L1.cachedMm then H1.totalMm - L1.cachedMm else 0) =
-      (if h.H.totalMm ≥ h.L.cachedMm then h.H.totalMm - h.L.cachedMm else 0) := by
-    rw [eH, eL]
-    exact tot_back _ nM (by
-        rw [vM]
-        exact h.fits.2.2.2.2.2.1)
+      (if h.H.totalMm ≥ h.L.cachedMm then h.H.totalMm - h.L.cachedMm else 0) :=
+    eH ▸ eL ▸ tot_back _ nM (vM ▸ h.fits.2.2.2.2.2.1)
   have bmI : (if H1.totalIm ≥ L1.cachedIm then H1.totalIm - L1.cachedIm else 0) =
-      (if h.H.totalIm ≥ h.L.cachedIm then h.H.totalIm - h.L.cachedIm else 0) := by
-    rw [eH, eL]
-    exact tot_back _ nI (by
-        rw [vI]
-        exact h.fits.2.2.2.2.2.2.1)
+      (if h.H.totalIm ≥ h.L.cachedIm then h.H.totalIm - h.L.cachedIm else 0) :=
+    eH ▸ eL ▸ tot_back _ nI (vI ▸ h.fits.2.2.2.2.2.2.1)
   obtain ⟨f, debitRun, dexF, mktF, hdrF, legF, othF, wallF⟩ := debitFreeK_settled_exists pfT h.idx h.slot cT
-    (roomU4.mono (by omega)) (by
-        rw [eL]
-        exact h.activeLeg) (by
-        rw [eL]
-        exact h.noPnl) (by rw [eL])
+    (roomU4.mono (by omega)) (eL ▸ h.activeLeg) (eL ▸ h.noPnl) (eL ▸ rfl)
     (by
-        simp only [bumped, UInt64.toNat_add]
-        have := h.kcnt
-        simp
-        omega)
+      simp only [bumped, UInt64.toNat_add]
+      have := h.kcnt
+      simp
+      omega)
+    (bm ▸ h.mm) (bmI ▸ h.im)
     (by
-        rw [bm]
-        exact h.mm) (by
-        rw [bmI]
-        exact h.im)
-    (by
-        rw [eH]
-        simpa only [h.noCapital, UInt64.toNat_zero, Nat.zero_add] using h.fits.2.2.2.2.2.2.2.2)
-  have fLr1 : L1.rawBasis = h.L.rawBasis := by rw [eL]
+      rw [eH]
+      simpa only [h.noCapital, UInt64.toNat_zero, Nat.zero_add] using h.fits.2.2.2.2.2.2.2.2)
+  have fLr1 : L1.rawBasis = h.L.rawBasis := eL ▸ rfl
   have rest (oi : UInt64) (hoi : 0 < oi.toNat) : TypedLiqPhases.mode1Rest h.dex h.mkt h.victim h.kp h.L.side
       h.L.rawBasis h.slot h.M.marketId a.stackSp h.i oi v = .ok () f := by
     unfold TypedLiqPhases.mode1Rest
     refine bind_step (guard (decide_eq_true (UInt64.lt_iff_toNat_lt.mpr hoi))) (bind_step alloc
       (bind_step (fieldRun Leg.side c1rl) (bind_step (guard (by simp [allocLeg])) (bind_step settleK
-      (bind_step credit (bind_step imRun (by
-          rw [← fLr1]
-          exact debitRun)))))))
+      (bind_step credit (bind_step imRun (fLr1 ▸ debitRun)))))))
   obtain ⟨cu1, cu2, -, ⟨g1, g2, g3, g4, g5, g6, g7, g8⟩⟩ := h.guards v (op17_wall_of_ctx fT cv)
   have tail : TypedLiqPhases.liqTail h.dex h.mkt h.victim h.tokProg h.pid h.nAcc 0 1 h.L.side h.L.rawBasis
       h.slot h.M.marketId a.stackSp h.i v = .ok () f := by
@@ -655,10 +617,7 @@ theorem multiLeg_mode1_constructive_framed {input : Ptr} {s : SvmState}
       exact bind_step (fieldRun Market.oiLong cv.rm) (rest _ (by simpa [hs] using h.liveOi))
     · rw [ite_eq_right (by simpa using hs)]
       exact bind_step (fieldRun Market.oiShort cv.rm) (rest _ (by simpa [hs] using h.liveOi))
-  have hnM : 0 < nM.toNat := by
-    rw [vM]
-    exact hnM0
-  have hnMu : (0 : UInt64) < nM := UInt64.lt_iff_toNat_lt.mpr (by simpa using hnM)
+  have hnMu : (0 : UInt64) < nM := UInt64.lt_iff_toNat_lt.mpr (by simpa using vM ▸ hnM0)
   have feeZero : mulDiv64 notional 0 BPS_DEN v = .ok 0 v := by
     simp only [mulDiv64, show (BPS_DEN != 0) = true from rfl, Bool.or_true, beq_self_eq_true, ↓reduceIte,
       SolanaM.require]
@@ -672,17 +631,14 @@ theorem multiLeg_mode1_constructive_framed {input : Ptr} {s : SvmState}
       (bind_step (checkedAdd64_succeeds 0 0 b (by decide)) ?_)
     simp only [UInt64.add_zero]
     refine bind_step (guard (by simp [hnMu])) (bind_step (guard rfl)
-      (bind_step (fieldRun Market.markPrice cb.rm) ?_))
-    refine bind_step effRun (bind_step notRun (bind_step (fieldRun Market.liqFeeBps cv.rm) ?_))
+      (bind_step (fieldRun Market.markPrice cb.rm)
+        (bind_step effRun (bind_step notRun (bind_step (fieldRun Market.liqFeeBps cv.rm) ?_)))))
     rw [h.noFee]
     refine bind_step feeZero ?_
-    simp only [↓reduceIte, (show ¬ (0 : UInt64) > 0 by decide)]
-    unfold TypedLiqPhases.liqFeeThen
-    simp only [(show ¬ (0 : UInt64) > 0 by decide), ↓reduceIte]
+    simp only [↓reduceIte, (show ¬ (0 : UInt64) > 0 by decide), TypedLiqPhases.liqFeeThen]
     exact tail
-  have wire := multiLeg_mode1_wire_prefix h settle ct (by rw [eH]) (by rw [eL]) (by rw [eL]) (by
-      rw [eL]
-      exact h.noPnl) run
+  have wire := multiLeg_mode1_wire_prefix h settle ct (eH ▸ rfl) (eL ▸ rfl) (eL ▸ rfl)
+    (eL ▸ h.noPnl) run
   have disp : Core.dispatch input s = .ok () f := by
     rw [TypedChainComposition.dispatch_eq_route h.parse h.ixLen, h.opcode]
     exact wire
@@ -701,14 +657,12 @@ theorem multiLeg_mode1_constructive_framed {input : Ptr} {s : SvmState}
     rw [legIsOpen_iff_parts, h.reads.rl]
     exact ⟨h.activeLeg, sideNe, h.risk⟩
   refine ⟨f, wire, disp, ⟨h.multiLeg, activeLegCount_le_8 h.sIn h.pT,
-    activeLegCount_after_zero h.idx hOpenIn legF sibs, dexF, ?_, hdr3, ?_, legF, ?_, sibs,
+    activeLegCount_after_zero h.idx hOpenIn legF sibs, dexF, ?_, hdr3, ?_, legF, legF ▸ h.risk, sibs,
     ⟨nK, nIK, hK, hIK, klegF⟩, fun j hj ne => ?_⟩, ?_⟩
   · rw [mktF]
     simp only [bumped, UInt64.add_sub_cancel]
   · rw [hdr3, ite_eq_left ge, UInt64.toNat_sub_of_le _ _ ge]
     omega
-  · rw [legF]
-    exact h.risk
   · rw [foreign_leg qf h.idx hj wallF, Ctx.other_leg pfK h.kidx hj (Ne.symm ne) c4, kleg j hj]
   · exact (wV.trans_same (quadR qf h.kidx (op17_wall_of_ctx fK c4))).trans_same (quadL qf h.idx wallF)
 
@@ -781,6 +735,15 @@ private def mwMktData (mid : UInt64) : ByteArray :=
     witU64 Market.minMmOff.toNat 100 ++
     witU64 Market.bufferOff.toNat 10)
 
+private def mwLegCells (off : Nat) (side : UInt8) (mid : UInt64) (mktKey : Pubkey)
+    (locked : UInt64) : List (Nat × UInt8) :=
+  [(off + Leg.activeOff.toNat, 1), (off + Leg.sideOff.toNat, side),
+   (off + Leg.postOracleOff.toNat, 1)] ++
+  witU64 (off + Leg.marketIdOff.toNat) mid ++ witPubkey (off + Leg.marketOff.toNat) mktKey ++
+  witU64 (off + Leg.rawBasisOff.toNat) POS_SCALE ++ witU64 (off + Leg.entryKOff.toNat) K_SCALE ++
+  witU64 (off + Leg.cachedMmOff.toNat) 100 ++ witU64 (off + Leg.cachedImOff.toNat) 200 ++
+  witU64 (off + Leg.lastRefreshSlotOff.toNat) mwSlot ++ witU64 (off + Leg.lockedMmOff.toNat) locked
+
 /-- Victim: leg 0 (market 1, long, settled, no locked margin) is the target, leg 1 (market 2, short) is a
 sibling covered by its own `100` locked margin. Portfolio equity `0 + 100 + 0` is below `totalMm = 200`. -/
 private def mwPflData : ByteArray :=
@@ -794,27 +757,7 @@ private def mwPflData : ByteArray :=
     witU64 PortfolioHeader.capitalOff.toNat 0 ++
     witU64 PortfolioHeader.totalMmOff.toNat 200 ++
     witU64 PortfolioHeader.totalImOff.toNat 400 ++
-    [(144 + Leg.activeOff.toNat, 1),
-     (144 + Leg.sideOff.toNat, SIDE_LONG),
-     (144 + Leg.postOracleOff.toNat, 1)] ++
-    witU64 (144 + Leg.marketIdOff.toNat) 1 ++
-    witPubkey (144 + Leg.marketOff.toNat) mwM0Key ++
-    witU64 (144 + Leg.rawBasisOff.toNat) POS_SCALE ++
-    witU64 (144 + Leg.entryKOff.toNat) K_SCALE ++
-    witU64 (144 + Leg.cachedMmOff.toNat) 100 ++
-    witU64 (144 + Leg.cachedImOff.toNat) 200 ++
-    witU64 (144 + Leg.lastRefreshSlotOff.toNat) mwSlot ++
-    [(248 + Leg.activeOff.toNat, 1),
-     (248 + Leg.sideOff.toNat, SIDE_SHORT),
-     (248 + Leg.postOracleOff.toNat, 1)] ++
-    witU64 (248 + Leg.marketIdOff.toNat) 2 ++
-    witPubkey (248 + Leg.marketOff.toNat) mwM1Key ++
-    witU64 (248 + Leg.rawBasisOff.toNat) POS_SCALE ++
-    witU64 (248 + Leg.entryKOff.toNat) K_SCALE ++
-    witU64 (248 + Leg.cachedMmOff.toNat) 100 ++
-    witU64 (248 + Leg.cachedImOff.toNat) 200 ++
-    witU64 (248 + Leg.lastRefreshSlotOff.toNat) mwSlot ++
-    witU64 (248 + Leg.lockedMmOff.toNat) 100)
+    mwLegCells 144 SIDE_LONG 1 mwM0Key 0 ++ mwLegCells 248 SIDE_SHORT 2 mwM1Key 100)
 
 /-- Keeper portfolio: no legs and `1000` free capital to back the taken-over leg. -/
 private def mwKpData : ByteArray :=
@@ -969,6 +912,43 @@ structure TwoLegMode1Core {c : Chain} {metas : List TxAccMeta} {koKey pid : Pubk
   ixLen : 1 ≤ (ixSlice S.slots).len.toNat
   opcode : S.slots.sPre.readU8 (ixSlice S.slots).ptr = 12
 
+private theorem bundle_slot_sz {c metas sg ix pid n} (b : TxSlotBundle c metas sg ix pid n)
+    {j : Fin n} {a : ChainAcct} (h : c.accts (b.key j) = some a) {sz : Nat}
+    (hsz : a.data.size = sz) : sz ≤ (b.acct j).data.size := by
+  rw [slot_acct b (i := j) h, hsz]
+  exact Nat.le_refl _
+
+private theorem bundle_readStruct {c metas sg ix pid n α}
+    {b : TxSlotBundle c metas sg ix pid n} (facts : ∀ j : Fin n, SlotFacts b j.val j.isLt)
+    (codec : TypedStructCodec α) {j : Fin n} {a : ChainAcct}
+    (h : c.accts (b.key j) = some a) (hfit : codec.size.toNat ≤ (b.acct j).data.size)
+    {v : α} (hv : codec.readBytes a.data = v) :
+    codec.read b.sPre (b.dataPtr j.val) = v :=
+  ((facts j).readStruct codec hfit).trans ((slot_acct b (i := j) h).symm ▸ hv)
+
+private theorem bundle_readLeg {c metas sg ix pid n} (b : TxSlotBundle c metas sg ix pid n)
+    {i : Fin n} (hnd : b.nonDup i = true) {a : ChainAcct} (ha : c.accts (b.key i) = some a)
+    (hfit : portfolioLayout.totalSize.toNat ≤ (b.acct i).data.size)
+    {j : UInt64} (hj : j.toNat < 8) :
+    Leg.read b.sPre (legPtrAt (b.dataPtr i.val) j) = portfolioLayout.readSlotBytes a.data j.toNat := by
+  simpa only [TypedArrayAuto.ArrayLayout.elemPtr_eq_slotAddr, UInt64.ofNat_toNat,
+    slot_acct b (i := i) ha] using!
+    TypedArrayAuto.StructArrayLens.readElem_serializeTx_codec (L := legLayout)
+      portfolioLayout.elem b hnd hfit (by decide) hj
+
+private theorem bundle_cursor_readback012 {c metas sg ix pid n}
+    (b : TxSlotBundle c metas sg ix pid n) (nd : ∀ j : Fin n, b.nonDup j = true)
+    {t : SvmState} (w0 : MemStackOr b.sPre t (b.inDirtyDataSlots [0, 1, 2]))
+    (k : Fin n) (hk : k.val < b.specs.length) :
+    AccountView.nextCursor (b.slotPtr k.val) t = .ok (b.slotPtr (k.val + 1)) t ∧
+    (t.mem (b.slotPtr k.val) = ABI.nonDupMarker ↔ (b.specs[k.val]'hk).isDup = false) := by
+  have h := MemStackOr.validInput_cursor_readback b.validInput w0 (idx := k.val) hk fun x hx => by
+    have hnd : (b.specs[k.val]'hk).isDup = false := b.hNonDup k (nd k)
+    have hs : accHeaderSize (b.specs[k.val]'hk) = 88 := by
+      simp only [accHeaderSize, hnd, Bool.false_eq_true, ↓reduceIte]
+    exact hdr_disj_dirty b (nd k) [0, 1, 2] x (hs ▸ hx)
+  exact ⟨h.1, h.2.2.2.1⟩
+
 /-- Construct `TwoLegMode1Core` once for any 10-account two-leg Mode-1 fixture. -/
 noncomputable def mkTwoLegMode1Core {c : Chain} {metas : List TxAccMeta} {koKey pid : Pubkey}
     (S : LocalTxSetup c metas [koKey] liqMode1Ix pid) (hml : metas.length = 10)
@@ -1033,45 +1013,23 @@ noncomputable def mkTwoLegMode1Core {c : Chain} {metas : List TxAccMeta} {koKey 
   let b := S.slots
   let b7 : TxSlotBundle c metas [koKey] liqMode1Ix pid 7 :=
     mkCanonBundle (k := 7) S.bounds (by omega)
-  have nd : ∀ j : Fin metas.length, b.nonDup j = true := fun j => S.nonDup j
+  have nd : ∀ j : Fin metas.length, b.nonDup j = true := S.nonDup
   have nd7 : ∀ j : Fin 7, b7.nonDup j = true := fun j => by
     simp only [b7, mkCanonBundle, Bool.not_eq_true']
     exact ChainLiveness.txAccSpecs_all_nonDup_of_nodup c _ [koKey] S.keys j.val (by omega)
-  have ad := slot_acct b (i := ⟨0, by omega⟩) hd
-  have am := slot_acct b (i := ⟨1, by omega⟩) hm
-  have af := slot_acct b (i := ⟨2, by omega⟩) hf
   have ak := slot_acct b (i := ⟨7, by omega⟩) hkp
+  have am := slot_acct b (i := ⟨1, by omega⟩) hm
   have am1 := slot_acct b (i := ⟨9, by omega⟩) hm1
-  have ds : Dex.size.toNat ≤ (b.acct ⟨0, by omega⟩).data.size := by
-    rw [ad, hSz.1]
-    exact Nat.le_refl _
-  have ms : Market.size.toNat ≤ (b.acct ⟨1, by omega⟩).data.size := by
-    rw [am, hSz.2.1]
-    exact Nat.le_refl _
-  have fs : portfolioLayout.totalSize.toNat ≤ (b.acct ⟨2, by omega⟩).data.size := by
-    rw [af, hSz.2.2.1]
-    exact Nat.le_refl _
-  have ks : portfolioLayout.totalSize.toNat ≤ (b.acct ⟨7, by omega⟩).data.size := by
-    rw [ak, hSz.2.2.2.1]
-    exact Nat.le_refl _
-  have ms1 : Market.size.toNat ≤ (b.acct ⟨9, by omega⟩).data.size := by
-    rw [am1, hSz.2.2.2.2]
-    exact Nat.le_refl _
+  have ds := bundle_slot_sz b (j := ⟨0, by omega⟩) hd hSz.1
+  have ms := bundle_slot_sz b (j := ⟨1, by omega⟩) hm hSz.2.1
+  have fs := bundle_slot_sz b (j := ⟨2, by omega⟩) hf hSz.2.2.1
+  have ks := bundle_slot_sz b (j := ⟨7, by omega⟩) hkp hSz.2.2.2.1
+  have ms1 := bundle_slot_sz b (j := ⟨9, by omega⟩) hm1 hSz.2.2.2.2
   have fs' : PflOff.size.toNat ≤ (b.acct ⟨7, by omega⟩).data.size := portfolioLayout_totalSize ▸ ks
   have fs2 : PflOff.size.toNat ≤ (b.acct ⟨2, by omega⟩).data.size := portfolioLayout_totalSize ▸ fs
-  have hd7 : c.accts (b7.key 0) = some dexAcct := hd
-  have hm7 : c.accts (b7.key 1) = some m0Acct := hm
-  have hf7 : c.accts (b7.key 2) = some pflAcct := hf
-  have ds7 : Dex.size.toNat ≤ (b7.acct 0).data.size := by
-    rw [slot_acct b7 (i := 0) hd7, hSz.1]
-    exact Nat.le_refl _
-  have ms7 : Market.size.toNat ≤ (b7.acct 1).data.size := by
-    rw [slot_acct b7 (i := 1) hm7, hSz.2.1]
-    exact Nat.le_refl _
-  have fs7 : portfolioLayout.totalSize.toNat ≤ (b7.acct 2).data.size := by
-    rw [slot_acct b7 (i := 2) hf7, hSz.2.2.1]
-    exact Nat.le_refl _
-  have pf : PFrame (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 2) := mode0_bundle_frame b7 nd7 ds7 ms7 fs7
+  have pf : PFrame (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 2) :=
+    mode0_bundle_frame b7 nd7 (bundle_slot_sz b7 (j := 0) hd hSz.1)
+      (bundle_slot_sz b7 (j := 1) hm hSz.2.1) (bundle_slot_sz b7 (j := 2) hf hSz.2.2.1)
   have facts (j : Fin metas.length) := S.facts j.val j.isLt
   have pfK : PFrame (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 7) :=
     ⟨pf.vd, pf.vm, (facts ⟨7, by omega⟩).spanValid fs', pf.dm,
@@ -1082,35 +1040,19 @@ noncomputable def mkTwoLegMode1Core {c : Chain} {metas : List TxAccMeta} {koKey 
   have qf : TypedTradeWire3.QuadFrame (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 2) (b.dataPtr 7) :=
     ⟨pf, pfK, b.lift_disj_data (i := ⟨2, by omega⟩) (j := ⟨7, by omega⟩) (by simp)
       (nd ⟨2, by omega⟩) (nd ⟨7, by omega⟩) fs2 fs'⟩
-  have rd : Dex.read b.sPre (b.dataPtr 0) = D :=
-    (show Dex.read b.sPre (b.dataPtr 0) = Dex.readBytes (b.acct ⟨0, by omega⟩).data from
-      (facts ⟨0, by omega⟩).readStruct (svm_codec Dex) ds).trans (ad.symm ▸ hRdD)
-  have rm : Market.read b.sPre (b.dataPtr 1) = M0 :=
-    (show Market.read b.sPre (b.dataPtr 1) = Market.readBytes (b.acct ⟨1, by omega⟩).data from
-      (facts ⟨1, by omega⟩).readStruct (svm_codec Market) ms).trans (am.symm ▸ hRdM0)
-  have rh : PortfolioHeader.read b.sPre (b.dataPtr 2) = H :=
-    (show PortfolioHeader.read b.sPre (b.dataPtr 2) =
-      PortfolioHeader.readBytes (b.acct ⟨2, by omega⟩).data from
-      (facts ⟨2, by omega⟩).readStruct portfolioLayout.hdr (Nat.le_trans (by decide) fs)).trans
-      (af.symm ▸ hRdH)
-  have rk : PortfolioHeader.read b.sPre (b.dataPtr 7) = HK :=
-    (show PortfolioHeader.read b.sPre (b.dataPtr 7) =
-      PortfolioHeader.readBytes (b.acct ⟨7, by omega⟩).data from
-      (facts ⟨7, by omega⟩).readStruct portfolioLayout.hdr (Nat.le_trans (by decide) ks)).trans
-      (ak.symm ▸ hRdHK)
-  have rm1 : Market.read b.sPre (b.dataPtr 9) = M1 :=
-    (show Market.read b.sPre (b.dataPtr 9) = Market.readBytes (b.acct ⟨9, by omega⟩).data from
-      (facts ⟨9, by omega⟩).readStruct (svm_codec Market) ms1).trans (am1.symm ▸ hRdM1)
+  have rd := bundle_readStruct facts (svm_codec Dex) (j := ⟨0, by omega⟩) hd ds hRdD
+  have rm := bundle_readStruct facts (svm_codec Market) (j := ⟨1, by omega⟩) hm ms hRdM0
+  have rh := bundle_readStruct facts portfolioLayout.hdr (j := ⟨2, by omega⟩) hf
+    (Nat.le_trans (by decide) fs) hRdH
+  have rk := bundle_readStruct facts portfolioLayout.hdr (j := ⟨7, by omega⟩) hkp
+    (Nat.le_trans (by decide) ks) hRdHK
+  have rm1 := bundle_readStruct facts (svm_codec Market) (j := ⟨9, by omega⟩) hm1 ms1 hRdM1
   have legPre (j : UInt64) (hj : j.toNat < 8) : Leg.read b.sPre (legPtrAt (b.dataPtr 2) j) =
-      portfolioLayout.readSlotBytes pflAcct.data j.toNat := by
-    simpa only [TypedArrayAuto.ArrayLayout.elemPtr_eq_slotAddr, UInt64.ofNat_toNat, af] using!
-      TypedArrayAuto.StructArrayLens.readElem_serializeTx_codec (L := legLayout)
-        portfolioLayout.elem b (nd ⟨2, by omega⟩) fs (by decide) hj
+      portfolioLayout.readSlotBytes pflAcct.data j.toNat :=
+    bundle_readLeg b (nd ⟨2, by omega⟩) hf fs hj
   have legPreK (j : UInt64) (hj : j.toNat < 8) : Leg.read b.sPre (legPtrAt (b.dataPtr 7) j) =
-      portfolioLayout.readSlotBytes kpAcct.data j.toNat := by
-    simpa only [TypedArrayAuto.ArrayLayout.elemPtr_eq_slotAddr, UInt64.ofNat_toNat, ak] using!
-      TypedArrayAuto.StructArrayLens.readElem_serializeTx_codec (L := legLayout)
-        portfolioLayout.elem b (nd ⟨7, by omega⟩) ks (by decide) hj
+      portfolioLayout.readSlotBytes kpAcct.data j.toNat :=
+    bundle_readLeg b (nd ⟨7, by omega⟩) hkp ks hj
   let clkRes := clock_sample b
   let clk := Classical.choose clkRes
   have hClkAll := Classical.choose_spec clkRes
@@ -1124,25 +1066,21 @@ noncomputable def mkTwoLegMode1Core {c : Chain} {metas : List TxAccMeta} {koKey 
     ((leg_read_of_frame pfK.vp hj clockFrame).trans (legPreK j hj)).trans (hRdKZ j.toNat hj)
   have ctx : Ctx clk clk (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 2)
       (legPtrAt (b.dataPtr 2) 0) D M0 H L0 :=
-    let c0 : Ctx b.sPre b.sPre (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 2)
-        (legPtrAt (b.dataPtr 2) 0) D M0 H L0 :=
-      ⟨rd, rm, rh, (legPre 0 (by decide)).trans hRdL0, MemStackOr.refl _ _⟩
-    let c1 := c0.stackOnly (pf.leg (by decide)) clockFrame
+    let c1 := (⟨rd, rm, rh, (legPre 0 (by decide)).trans hRdL0, MemStackOr.refl _ _⟩ :
+      Ctx b.sPre b.sPre _ _ _ _ D M0 H L0).stackOnly (pf.leg (by decide)) clockFrame
     ⟨c1.rd, c1.rm, c1.rh, c1.rl, MemStackOr.refl clk _⟩
   have kctx : Ctx clk clk (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 7)
       (legPtrAt (b.dataPtr 7) 0) D M0 HK zeroLeg :=
-    let c0 : Ctx b.sPre b.sPre (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 7)
-        (legPtrAt (b.dataPtr 7) 0) D M0 HK zeroLeg :=
-      ⟨rd, rm, rk, (legPreK 0 (by decide)).trans (hRdKZ 0 (by decide)), MemStackOr.refl _ _⟩
-    let c1 := c0.stackOnly (pfK.leg (by decide)) clockFrame
+    let c1 := (⟨rd, rm, rk, (legPreK 0 (by decide)).trans (hRdKZ 0 (by decide)),
+      MemStackOr.refl _ _⟩ : Ctx b.sPre b.sPre _ _ _ _ D M0 HK zeroLeg).stackOnly
+      (pfK.leg (by decide)) clockFrame
     ⟨c1.rd, c1.rm, c1.rh, c1.rl, MemStackOr.refl clk _⟩
   have leg0Eq : Leg.read clk (legPtrAt (b.dataPtr 2) 0) = L0 := ctx.rl
   have leg1Eq : Leg.read clk (legPtrAt (b.dataPtr 2) 1) = L1 := (legs 1 (by decide)).trans hRdL1
   have legZ (j : UInt64) (hj : j.toNat < 8) (h2 : 2 ≤ j.toNat) :
       Leg.read clk (legPtrAt (b.dataPtr 2) j) = zeroLeg :=
     (legs j hj).trans (hRdLZ j.toNat hj h2)
-  have hSz9 : (b.acct ⟨9, by omega⟩).data.size = Market.size.toNat :=
-    (congrArg (fun a => a.data.size) am1).trans hSz.2.2.2.2
+  have hSz9 : (b.acct ⟨9, by omega⟩).data.size = Market.size.toNat := am1 ▸ hSz.2.2.2.2
   have spM1 : SpanValid (b.dataPtr 9) Market.size := (facts ⟨9, by omega⟩).dataSpan.mono (by
     change Market.size.toNat ≤ (UInt64.ofNat (b.acct ⟨9, by omega⟩).data.size).toNat
     rw [hSz9, show Market.size.toNat = 464 from rfl]
@@ -1158,14 +1096,13 @@ noncomputable def mkTwoLegMode1Core {c : Chain} {metas : List TxAccMeta} {koKey 
         simp only [List.mem_cons, List.not_mem_nil, or_false]
         omega))
   have key (j : Fin metas.length) := b.lift_read_keyPtr (i := j) (nd j)
-  have hchecks7 := mode0_bundle_checks b7 nd7 wr7 hd7 hm7 hf7
+  have hchecks7 := mode0_bundle_checks b7 nd7 wr7 hd hm hf
     ⟨hOwn.1, hOwn.2.1, hOwn.2.2.1⟩ ⟨hSz.1, hSz.2.1, hSz.2.2.1⟩
     ⟨hMagic.1, hMagic.2.1, hMagic.2.2.1⟩
   have hvault7 := mode0_bundle_vault b7 nd7 rd hVault.1 hVault.2.1 hVault.2.2.1
     hVault.2.2.2.1 hVault.2.2.2.2
   have wallSlots : ∀ x, TypedTradeWire3.QuadWall (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 2)
-      (b.dataPtr 7) x → b.inDirtyDataSlots [0, 1, 2, 7] x := by
-    intro x hx
+      (b.dataPtr 7) x → b.inDirtyDataSlots [0, 1, 2, 7] x := fun x hx => by
     have mk (j : Fin metas.length) (hj : j.val ∈ [0, 1, 2, 7]) {w : UInt64}
         (hw : w.toNat ≤ (b.acct j).data.size) (hin : inSpan (b.dataPtr j.val) w x) :
         b.inDirtyDataSlots [0, 1, 2, 7] x :=
@@ -1193,14 +1130,13 @@ noncomputable def mkTwoLegMode1Core {c : Chain} {metas : List TxAccMeta} {koKey 
   have hbreach : portfolioEquityNat clk (b.dataPtr 2) < portfolioMmNat clk (b.dataPtr 2) := by
     unfold portfolioEquityNat portfolioMmNat sumPosPnl Specs.legSum
     rw [ctx.rh, legSum_two leg0Eq leg1Eq legZ (fun L => L.posPnl.toNat)]
-    have hz : zeroLeg.posPnl.toNat = 0 := rfl
     have := hCohFacts.2.2.2.2.2.1
+    change _ + _ + (L0.posPnl.toNat + L1.posPnl.toNat + 6 * 0) < _
     omega
   have hcnt : activeLegCount clk (b.dataPtr 2) = 2 := by
     unfold activeLegCount
-    rw [legSum_two leg0Eq leg1Eq legZ (fun L => if legIsOpen L then 1 else 0)]
-    have hz : legIsOpen zeroLeg = false := rfl
-    rw [hCohFacts.2.2.2.2.2.2.1, hCohFacts.2.2.2.2.2.2.2, hz]
+    rw [legSum_two leg0Eq leg1Eq legZ (fun L => if legIsOpen L then 1 else 0),
+      hCohFacts.2.2.2.2.2.2.1, hCohFacts.2.2.2.2.2.2.2]
     decide
   have hKeyNe91 : b.key ⟨9, by omega⟩ ≠ b.key ⟨1, by omega⟩ :=
     b.key_ne (i := ⟨9, by omega⟩) (j := ⟨1, by omega⟩) (by simp) (nd ⟨9, by omega⟩) (nd ⟨1, by omega⟩)
@@ -1210,17 +1146,15 @@ noncomputable def mkTwoLegMode1Core {c : Chain} {metas : List TxAccMeta} {koKey 
     hSibFacts.2.2.2.1 hSibFacts.2.2.2.2.1 hSibFacts.2.2.2.2.2.1
     hSibFacts.2.2.2.2.2.2.1 hSibFacts.2.2.2.2.2.2.2.1 hSibFacts.2.2.2.2.2.2.2.2.1
     hSibFacts.2.2.2.2.2.2.2.2.2.1 hSibFacts.2.2.2.2.2.2.2.2.2.2
+  have hSpecs : 10 ≤ b.specs.length := by
+    simp only [TxSlotBundle.specs, txAccSpecs_length]
+    omega
   have hNum : b.sPre.readU64 ACC_MEM_LO = 10 := by
-    have h0 := b.validInput.numAccsEq
-    have hlen : b.specs.length = 10 := by
-      simp only [TxSlotBundle.specs, txAccSpecs_length, hml]
-    rw [hlen] at h0
-    exact h0
+    simpa only [TxSlotBundle.specs, txAccSpecs_length, hml,
+      show UInt64.ofNat 10 = 10 from rfl] using b.validInput.numAccsEq
   have hOp : b.sPre.readU8 (ixSlice b).ptr = 12 := by
-    have hb0 := readIxByte b 0 (by decide)
-    have hr0 : byteArrayRead liqMode1Ix 0 = 12 := rfl
-    rw [show UInt64.ofNat 0 = 0 from rfl, u64_add_0, hr0] at hb0
-    exact hb0
+    simpa only [show UInt64.ofNat 0 = 0 from rfl, u64_add_0,
+      show byteArrayRead liqMode1Ix 0 = 12 from rfl] using readIxByte b 0 (by decide)
   have keySpan : FrameAuto.WithinSlot b ⟨1, by omega⟩ (AccountView.keyPtr (b.slotPtr 1)) 32 :=
     FrameAuto.slot_subspan (off := 8) (nd ⟨1, by omega⟩) (by
       change 40 ≤ 88 + (b.acct ⟨1, by omega⟩).data.size + ABI.maxPermittedDataIncrease.toNat
@@ -1231,9 +1165,6 @@ noncomputable def mkTwoLegMode1Core {c : Chain} {metas : List TxAccMeta} {koKey 
       ¬ Op17Wall (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 2) (legPtrAt (b.dataPtr 2) 0) x :=
     fun x hx hw => dirty_disj_data b (nd ⟨7, by omega⟩) (dirty := [0, 1, 2]) (by simp) fs' hx
       (wall012 hw)
-  have hSpecs : 10 ≤ b.specs.length := by
-    rw [TxSlotBundle.specs, txAccSpecs_length]
-    omega
   exact {
     clk := clk, qf := qf, clock := clock, spClk := spClk, ctx := ctx, kctx := kctx
     leg1Eq := leg1Eq, legZ := legZ, legsK := legsK
@@ -1258,17 +1189,11 @@ noncomputable def mkTwoLegMode1Core {c : Chain} {metas : List TxAccMeta} {koKey 
       refine bind_step (fieldRun Market.lastOracleSlot ctx.rm)
         (bind_step (fieldRun Market.maxStaleness ctx.rm) (guard ?_))
       have hge : slot ≥ M0.lastOracleSlot := UInt64.le_iff_toNat_le.mpr hM0Facts.2.1
-      rw [ite_eq_left hge, decide_eq_true_eq, UInt64.le_iff_toNat_le,
-        UInt64.toNat_sub_of_le _ _ hge]
+      rw [ite_eq_left hge, decide_eq_true_eq, UInt64.le_iff_toNat_le, UInt64.toNat_sub_of_le _ _ hge]
       exact hM0Facts.2.2.1
     scan := find_leg_from_slots (by decide : (0 : UInt64).toNat < 8) legs
       (fun j hj => absurd hj (Nat.not_lt_zero j))
-      ⟨by
-        simp only [show (0 : UInt64).toNat = 0 from rfl, hRdL0]
-        exact hM0Facts.2.2.2.1,
-       by
-        simp only [show (0 : UInt64).toNat = 0 from rfl, hRdL0]
-        exact hM0Facts.2.2.2.2⟩
+      ⟨hRdL0.symm ▸ hM0Facts.2.2.2.1, hRdL0.symm ▸ hM0Facts.2.2.2.2⟩
     marketKey := (Leg.require_market_ok_iff ..).mpr
       ⟨(congrArg Leg.market ctx.rl).trans
         (hLinks.2.2.2.2.1.trans ((hdrI ⟨1, by omega⟩ (MemStackOr.refl clk _)).1).symm), rfl⟩
@@ -1277,74 +1202,46 @@ noncomputable def mkTwoLegMode1Core {c : Chain} {metas : List TxAccMeta} {koKey 
       have hu (j : Fin metas.length) := b.hdr_unchanged_of_inDirtyDataSlots w0 (nd j)
       have info (j : Fin metas.length) := b.slot_hdr_info_of_unchanged (nd j) (hu j)
       have hv88 (j : Fin metas.length) : SpanValid (b.slotPtr j.val) 88 := by
-        have hI := b.slot_info (nd j)
-        have hSt : STACK_MEM_HI.toNat ≤ ACC_MEM_LO.toNat := by decide
-        have h88 : (88 : UInt64).toNat = 88 := rfl
-        exact ⟨by omega, by omega⟩
-      have hdN (j : Fin metas.length) (hj : j.val < b.specs.length) :
-          ∀ x, inSpan (nthCursorAt ACC_MEM_LO b.specs j.val)
-            (accHeaderSize (b.specs[j.val]'hj)) x → ¬ b.inDirtyDataSlots [0, 1, 2] x := by
-        have hs : accHeaderSize (b.specs[j.val]'hj) = 88 := by
-          have hndj : (b.specs[j.val]'hj).isDup = false := b.hNonDup j (nd j)
-          simp only [accHeaderSize, hndj, Bool.false_eq_true, ↓reduceIte]
-        intro x hx
-        rw [hs] at hx
-        exact hdr_disj_dirty b (nd j) [0, 1, 2] x hx
-      have c6 := MemStackOr.validInput_cursor_readback b.validInput w0 (idx := 6) (by omega)
-        (hdN ⟨6, by omega⟩ (by omega))
-      have c7 := MemStackOr.validInput_cursor_readback b.validInput w0 (idx := 7) (by omega)
-        (hdN ⟨7, by omega⟩ (by omega))
-      have c8 := MemStackOr.validInput_cursor_readback b.validInput w0 (idx := 8) (by omega)
-        (hdN ⟨8, by omega⟩ (by omega))
+        simpa only [u64_add_0] using slotHdrSpan b facts j (off := 0) (w := 88) (by decide)
+      have c6 := bundle_cursor_readback012 b nd w0 ⟨6, by omega⟩ (by omega)
+      have c7 := bundle_cursor_readback012 b nd w0 ⟨7, by omega⟩ (by omega)
+      have c8 := bundle_cursor_readback012 b nd w0 ⟨8, by omega⟩ (by omega)
       have hrT : PortfolioHeader.read t (b.dataPtr 7) = HK :=
         (Percolator.Verify.TypedLiqId.pfl_read_frame pfK hW disj7).1.trans kctx.rh
       have prog7 := bundle_progId_stable b w0 (nd ⟨7, by omega⟩)
       have inf7 := info ⟨7, by omega⟩
       rw [ak] at inf7
-      have un7 := (b.slot_unchanged_of_memStackOr
-        (w0.weaken fun _ => b.inDirtyDataSlots_sub_inDirtySlots) (nd ⟨7, by omega⟩) (by simp)).2
-      have mag7 : t.readU32 (AccountView.dataPtr (b.slotPtr 7)) = MAGIC_PORTFOLIO := by
+      have mag7 : t.readU32 (b.dataPtr 7) = MAGIC_PORTFOLIO := by
+        have un7 := (b.slot_unchanged_of_memStackOr
+          (w0.weaken fun _ => b.inDirtyDataSlots_sub_inDirtySlots) (nd ⟨7, by omega⟩) (by simp)).2
         have e := un7.readU32 (off := 0) (b.slot_spanValid (nd ⟨7, by omega⟩)).1 (by
           change 0 + 4 ≤ (UInt64.ofNat (b.acct ⟨7, by omega⟩).data.size).toNat
-          rw [ak, hSz.2.2.2.1, show portfolioLayout.totalSize.toNat = 976 from rfl]
+          rw [ak, hSz.2.2.2.1, portfolioLayout_totalSize]
           decide)
-        have m0 := (facts ⟨7, by omega⟩).readU32 0
-          (Nat.le_trans (by decide : (0 : UInt64).toNat + 4 ≤ portfolioLayout.totalSize.toNat) ks)
-        have hmag7 : byteArrayReadU32 (b.acct ⟨7, by omega⟩).data 0 = MAGIC_PORTFOLIO := by
-          rw [ak]
-          exact hMagic.2.2.2
+        have m0 := (facts ⟨7, by omega⟩).readU32 0 (Nat.le_trans (by decide) ks)
         rw [u64_add_0] at e m0
-        exact e.symm.trans (m0.trans hmag7)
-      have hif : (if (if (10 : UInt64) > 9 then (10 : UInt64) - 9 else 0) > 0
-          then AccountView.nextCursor (b.slotPtr 8) else pure 0) =
-          AccountView.nextCursor (b.slotPtr 8) := rfl
-      refine ⟨c6.1, c7.1, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-      · rw [hif]
-        exact c8.1
-      · exact (requireNonDup_ok_iff ..).mpr ⟨c7.2.2.2.1.mpr (b.hNonDup ⟨7, by omega⟩ (nd ⟨7, by omega⟩)), rfl⟩
-      · exact (requireNonDup_ok_iff ..).mpr ⟨c8.2.2.2.1.mpr (b.hNonDup ⟨8, by omega⟩ (nd ⟨8, by omega⟩)), rfl⟩
-      · refine (requireSigner_ok_iff ..).mpr ⟨?_, rfl⟩
-        have e := (hu ⟨8, by omega⟩).readU8 (off := ABI.accIsSignerOffset) (hv88 ⟨8, by omega⟩)
-          (by decide)
-        exact fun hz => (facts ⟨8, by omega⟩).signer_ne (List.mem_singleton.mpr hKoKey) (e.trans hz)
-      · refine (requireWritable_ok_iff ..).mpr ⟨?_, rfl⟩
-        have e := (hu ⟨7, by omega⟩).readU8 (off := ABI.accIsWritableOffset) (hv88 ⟨7, by omega⟩)
-          (by decide)
-        exact fun hz => (facts ⟨7, by omega⟩).writable_ne (wr ⟨7, by omega⟩ (by simp)) (e.trans hz)
-      · exact (requireKeyNe_ok_iff ..).mpr
+        exact e.symm.trans (m0.trans (ak.symm ▸ hMagic.2.2.2))
+      refine ⟨c6.1, c7.1, c8.1,
+        (requireNonDup_ok_iff ..).mpr ⟨c7.2.mpr (b.hNonDup ⟨7, by omega⟩ (nd ⟨7, by omega⟩)), rfl⟩,
+        (requireNonDup_ok_iff ..).mpr ⟨c8.2.mpr (b.hNonDup ⟨8, by omega⟩ (nd ⟨8, by omega⟩)), rfl⟩,
+        (requireSigner_ok_iff ..).mpr ⟨fun hz => (facts ⟨8, by omega⟩).signer_ne
+          (List.mem_singleton.mpr hKoKey) (((hu ⟨8, by omega⟩).readU8 (off := ABI.accIsSignerOffset)
+            (hv88 ⟨8, by omega⟩) (by decide)).trans hz), rfl⟩,
+        (requireWritable_ok_iff ..).mpr ⟨fun hz => (facts ⟨7, by omega⟩).writable_ne
+          (wr ⟨7, by omega⟩ (by simp)) (((hu ⟨7, by omega⟩).readU8 (off := ABI.accIsWritableOffset)
+            (hv88 ⟨7, by omega⟩) (by decide)).trans hz), rfl⟩,
+        (requireKeyNe_ok_iff ..).mpr
           ⟨fun eq => b.key_ne (i := ⟨2, by omega⟩) (j := ⟨7, by omega⟩) (by simp)
             (nd ⟨2, by omega⟩) (nd ⟨7, by omega⟩)
-            ((info ⟨2, by omega⟩).1.symm.trans (eq.trans (info ⟨7, by omega⟩).1)), rfl⟩
-      · exact bind_step (fwd_checkOwned _ _ _ _
-          (inf7.2.1.trans (hOwn.2.2.2.1.trans prog7.symm))
+            ((info ⟨2, by omega⟩).1.symm.trans (eq.trans (info ⟨7, by omega⟩).1)), rfl⟩,
+        bind_step (fwd_checkOwned _ _ _ _ (inf7.2.1.trans (hOwn.2.2.2.1.trans prog7.symm))
           (inf7.2.2.1.trans (by rw [hSz.2.2.2.1, portfolioLayout_totalSize, UInt64.ofNat_toNat]))).run
-          (fwd_checkMagic _ _ _ _ mag7).run
-      · exact (PortfolioHeader.require_dex_ok_iff ..).mpr
-          ⟨(congrArg PortfolioHeader.dex hrT).trans
-            (hLinks.2.2.1.trans (info ⟨0, by omega⟩).1.symm), rfl⟩
-      · exact (PortfolioHeader.require_owner_ok_iff ..).mpr
+          (fwd_checkMagic _ _ _ _ mag7).run,
+        (PortfolioHeader.require_dex_ok_iff ..).mpr
+          ⟨(congrArg PortfolioHeader.dex hrT).trans (hLinks.2.2.1.trans (info ⟨0, by omega⟩).1.symm), rfl⟩,
+        (PortfolioHeader.require_owner_ok_iff ..).mpr
           ⟨(congrArg PortfolioHeader.owner hrT).trans
-            (hLinks.2.2.2.1.trans (info ⟨8, by omega⟩).1.symm), rfl⟩
+            (hLinks.2.2.2.1.trans (info ⟨8, by omega⟩).1.symm), rfl⟩⟩
     pubkeys := fun t hW => by
       have writes : MemStackOr b.sPre t (b.inDirtyDataSlots [0, 1, 2, 7]) :=
         MemStackOr.stack_then clockFrame (hW.weaken fun _ hx => wallSlots _ hx)
@@ -1361,8 +1258,7 @@ noncomputable def mkTwoLegMode1Core {c : Chain} {metas : List TxAccMeta} {koKey 
       rw [e] at ha
       omega
     keyValid := (facts ⟨1, by omega⟩).keySpan
-    keyDisj := FrameAuto.slots_disjoint keySpan takerSpan (by simp)
-      (nd ⟨1, by omega⟩) (nd ⟨7, by omega⟩)
+    keyDisj := FrameAuto.slots_disjoint keySpan takerSpan (by simp) (nd ⟨1, by omega⟩) (nd ⟨7, by omega⟩)
     mktHdr := fun _ hx hwl => by
       rcases hx with hk1 | ho1 | hl1 | hp
       · exact dirty_disj_slotField b (nd ⟨1, by omega⟩) (dirty := [0, 1, 2])
@@ -1380,12 +1276,9 @@ noncomputable def mkTwoLegMode1Core {c : Chain} {metas : List TxAccMeta} {koKey 
         have hdp := (S.slots.disj_progId (nd ⟨0, by omega⟩)).1
         omega, (S.slots.disj_progId (nd ⟨0, by omega⟩)).2⟩⟩
     coherent := hcoh, equityBreach := hbreach, cnt := hcnt, siblings := hsib
-    hkLegs := fun j hj => by
-      rw [legsK j hj]
-      exact Or.inl rfl
+    hkLegs := fun j hj => Or.inl (congrArg Leg.active (legsK j hj))
     parse := by
-      have hp := parseIxOnly_ok S.slots
-      simpa only [hml, show UInt64.ofNat 10 = 10 from rfl] using hp
+      simpa only [hml, show UInt64.ofNat 10 = 10 from rfl] using parseIxOnly_ok S.slots
     ixLen := S.ixLen.symm ▸ by decide
     opcode := hOp }
 
@@ -1534,20 +1427,11 @@ theorem multiLeg_two_leg_mode1_witness :
       all_goals
         rw [C.legZ _ (by decide) (by decide)]
         decide
-    multiLeg := by
-      have hcnt : activeLegCount C.clk (b.dataPtr 2) = 2 := C.cnt
-      change 2 ≤ activeLegCount C.clk (b.dataPtr 2)
-      omega
+    multiLeg := C.cnt.symm ▸ Nat.le_refl 2
     count := by decide, mm := by decide, im := by decide, siblings := C.siblings
     kfree := rfl
-    kocc := fun _ hj => by
-      have h0 : (0 : UInt64).toNat = 0 := rfl
-      omega
-    kmiss := fun j hj => by
-      change (Leg.read C.clk (legPtrAt (b.dataPtr 7) j)).active = 0 ∨
-        (Leg.read C.clk (legPtrAt (b.dataPtr 7) j)).marketId ≠ (mwMVal 1).marketId
-      rw [C.legsK j hj]
-      exact Or.inl rfl
+    kocc := fun _ hj => absurd hj (Nat.not_lt_zero _)
+    kmiss := fun j hj => Or.inl (congrArg Leg.active (C.legsK j hj))
     kother := fun j hj _ => C.hkLegs j hj
     kmm := by decide, kim := by decide, kcap := by decide, kcnt := by decide
     kfits := by
@@ -1563,26 +1447,31 @@ theorem multiLeg_two_leg_mode1_witness :
   obtain ⟨sPost, hHandler, hDisp, hPost⟩ := multiLeg_mode1_constructive hCond
   obtain ⟨_, _, hCntDrop, hDexPost, _, _, hMmDrop, _, hRawDrop, hSibs,
     ⟨_, _, _, _, hKeep⟩, _⟩ := hPost
-  have hcDrop : activeLegCount sPost (b.dataPtr 2) + 1 = activeLegCount C.clk (b.dataPtr 2) := hCntDrop
   have hDexClk : DexBucketsConserved (Dex.read C.clk (b.dataPtr 0)) := by
     rw [C.ctx.rd]
     unfold DexBucketsConserved
     decide
   have hDexPost' : Dex.read sPost (b.dataPtr 0) = mwDVal := hDexPost
+  have hMmDrop' : (PortfolioHeader.read sPost (b.dataPtr 2)).totalMm.toNat <
+      (PortfolioHeader.read C.clk (b.dataPtr 2)).totalMm.toNat := by
+    rw [C.ctx.rh]
+    exact hMmDrop
+  have hRawDrop' : (Leg.read sPost (legPtrAt (b.dataPtr 2) 0)).rawBasis.toNat <
+      (Leg.read C.clk (legPtrAt (b.dataPtr 2) 0)).rawBasis.toNat := by
+    rw [C.ctx.rl]
+    exact hRawDrop
+  have hcDrop : activeLegCount sPost (b.dataPtr 2) + 1 = activeLegCount C.clk (b.dataPtr 2) := hCntDrop
   have hcPost : activeLegCount sPost (b.dataPtr 2) = 1 := by
     have hcnt : activeLegCount C.clk (b.dataPtr 2) = 2 := C.cnt
     omega
   refine ⟨⟨hCond⟩, C.clk, sPost, C.clock, C.cnt, C.coherent, C.equityBreach, hDexClk, hHandler,
-    hDisp, ?_, hcPost, ?_, ?_, hSibs,
+    hDisp, by
+      rw [hDexPost']
+      unfold DexBucketsConserved
+      decide,
+    hcPost, hMmDrop', hRawDrop', hSibs,
     (congrArg Leg.rawBasis hKeep).trans (keeperLeg_side_raw _ _ _ _ _ _ _ _ _).2,
     (congrArg Leg.side hKeep).trans (keeperLeg_side_raw _ _ _ _ _ _ _ _ _).1⟩
-  · rw [hDexPost']
-    unfold DexBucketsConserved
-    decide
-  · rw [C.ctx.rh]
-    exact hMmDrop
-  · rw [C.ctx.rl]
-    exact hRawDrop
 
 end TwoLegWitness
 

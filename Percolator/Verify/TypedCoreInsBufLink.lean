@@ -7,6 +7,7 @@ import Percolator.Verify.TypedTradeWire2
 import Percolator.Verify.TypedTradeWire3
 import Percolator.Verify.TypedComposition
 import Percolator.Verify.TypedCommitAndSplBridge
+import LeanSVM.Verify.DispatchFrameTactic
 
 /-!
 Compiled insurance and buffer bridges for issue 107.
@@ -28,7 +29,7 @@ at unchanged zero shares. This file therefore does not establish closure of issu
 -/
 namespace Percolator.Verify.TypedCoreInsBufLink
 
-open LeanSVM.Verify.DoStep LeanSVM.Verify.WireAuto
+open LeanSVM.Verify.DoStep LeanSVM.Verify.WireAuto LeanSVM.Verify.DispatchFrameTactic
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Input Percolator InsuranceModule
 open Percolator.Verify.TypedInsuranceSpecs Percolator.Verify.TypedModuleMathAndIns
 open Percolator.Verify.TypedInsCoreLiveOpsLaw Percolator.Verify.TypedBufferNavAndBounty
@@ -188,30 +189,21 @@ private theorem winnerEffect_compiled {d m p lp : Ptr} (f : Frame d m p lp) (pos
       · ctx_peel h
         let nav : UInt64 := if M.insurance > 0xFFFFFFFFFFFFFFFF - M.insFronted then
           0xFFFFFFFFFFFFFFFF else M.insurance + M.insFronted
+        have hsub : (0xFFFFFFFFFFFFFFFF - M.insFronted).toNat =
+            18446744073709551615 - M.insFronted.toNat :=
+          UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr
+            (Nat.le_of_lt_succ M.insFronted.toNat_lt))
         have hn : nav.toNat ≤ M.insurance.toNat + M.insFronted.toNat := by
           dsimp [nav]
           split
           · rename_i hc
-            have hsub := UInt64.toNat_sub_of_le (0xFFFFFFFFFFFFFFFF : UInt64) M.insFronted
-              (UInt64.le_iff_toNat_le.mpr (by
-                have := M.insFronted.toNat_lt
-                change M.insFronted.toNat ≤ 18446744073709551615
-                omega))
-            have := UInt64.lt_iff_toNat_lt.mp hc
-            simp only [show (18446744073709551615 : UInt64).toNat = 18446744073709551615 from rfl] at *
+            simp only [GT.gt, UInt64.lt_iff_toNat_lt, hsub] at hc
+            change 18446744073709551615 ≤ _
             omega
           · rename_i hc
-            have hsub := UInt64.toNat_sub_of_le (0xFFFFFFFFFFFFFFFF : UInt64) M.insFronted
-              (UInt64.le_iff_toNat_le.mpr (by
-                have := M.insFronted.toNat_lt
-                change M.insFronted.toNat ≤ 18446744073709551615
-                omega))
-            have hNW : M.insurance.toNat + M.insFronted.toNat < 2 ^ 64 := by
-              simp only [UInt64.lt_iff_toNat_lt] at hc
-              simp only [show (18446744073709551615 : UInt64).toNat = 18446744073709551615 from rfl] at hsub
-              have := M.insFronted.toNat_lt
-              omega
-            rw [u64_add_toNat hNW]
+            simp only [GT.gt, UInt64.lt_iff_toNat_lt, hsub] at hc
+            have := M.insFronted.toNat_lt
+            rw [u64_add_toNat (by omega)]
             exact Nat.le_refl _
         by_cases hb : (M.maxFrontBps.toUInt64 == BPS_DEN) = true
         all_goals simp only [hb, Bool.false_eq_true, ↓reduceIte] at h
@@ -252,19 +244,13 @@ theorem compiled_realizeWinnerPnl_insBufShape {d m p lp : Ptr} (f : Frame d m p 
       (acctMktBuffer m2).toNat = (acctMktBuffer m1).toNat := by
   obtain ⟨A, hI, hF, hS, hB, hBps, hRes, hCap⟩ :=
     winnerEffect_compiled f pos ret hD hM hH hL hSp run
-  have hIns : InsSettleShape m1 m2 := by
-    refine ⟨0, A, ?_, ?_, Or.inl ?_, ?_, ?_, ?_⟩
-    · simpa only [acctIns_eq, hm1, hm2, Nat.add_zero] using hI
-    · simpa only [acctFront_eq, hm1, hm2, Nat.add_zero] using hF
-    · simpa only [acctStatus_eq, hm1, hm2] using hS
-    · simpa only [acctBps_eq, hm1, hm2] using hBps
-    · simpa only [acctStatus_eq, hm1] using hRes
-    · simpa only [acctIns_eq, acctFront_eq, acctBps_eq, hm1, hm2] using hCap
-  have hBuf : (acctMktBuffer m2).toNat = (acctMktBuffer m1).toNat := by
-    simpa only [acctBuf_eq, hm1, hm2] using congrArg UInt64.toNat hB
-  exact ⟨hIns, bufChargeShape_of_eq hBuf
-    (by simpa only [acctStatus_eq, hm1, hm2] using hS)
-    (by simpa only [acctBps_eq, hm1, hm2] using hBps), hBuf⟩
+  simp only [InsSettleShape, acctIns_eq, acctFront_eq, acctStatus_eq, acctBps_eq,
+    acctBuf_eq, hm1, hm2]
+  have hBuf := congrArg UInt64.toNat hB
+  exact ⟨⟨0, A, by omega, by omega, Or.inl hS, hBps, hRes, hCap⟩,
+    bufChargeShape_of_eq (by simpa only [acctBuf_eq, hm1, hm2] using hBuf)
+      (by simpa only [acctStatus_eq, hm1, hm2] using hS)
+      (by simpa only [acctBps_eq, hm1, hm2] using hBps), hBuf⟩
 
 /-- Compiled `realizeWinnerPnl` satisfies both step laws. -/
 theorem compiled_realizeWinnerPnl_laws {pid : Pubkey} {sg : List Pubkey} {d m p lp : Ptr}
@@ -328,54 +314,39 @@ theorem compiled_writeOffShortfall_insBufShape {d m p lp : Ptr} (f : Frame d m p
   obtain ⟨hret, hcase⟩ :=
     writeOffShortfall_spec f sf ret allowBankrupt s s' hD hM hH hL run
   rcases hcase with ⟨hsf0, c⟩ | ⟨-, -, D', M', c, -, hMp, -, -, -⟩
-  · have hm2' : mktOf m2 = M := hm2.trans c.rm
-    have hS : acctMktStatus m2 = acctMktStatus m1 := by
-      rw [acctStatus_eq, acctStatus_eq, hm1, hm2']
-    have hI : (acctMktInsurance m2).toNat = (acctMktInsurance m1).toNat := by
-      rw [acctIns_eq, acctIns_eq, hm1, hm2']
-    have hF : (acctMktInsFronted m2).toNat = (acctMktInsFronted m1).toNat := by
-      rw [acctFront_eq, acctFront_eq, hm1, hm2']
-    have hBps : acctMktMaxFrontBps m2 = acctMktMaxFrontBps m1 := by
-      rw [acctBps_eq, acctBps_eq, hm1, hm2']
-    have hB : (acctMktBuffer m2).toNat = (acctMktBuffer m1).toNat := by
-      rw [acctBuf_eq, acctBuf_eq, hm1, hm2']
-    have hchg0 : (minU sf M.buffer).toNat = 0 := by
-      rw [minU_toNat, hsf0]
-      simp
-    refine ⟨insSettleShape_keep hS hI hF hBps, bufChargeShape_of_eq hB hS hBps, hret, ?_, hS⟩
-    omega
+  · have hm : mktOf m2 = mktOf m1 := hm2.trans (c.rm.trans hm1.symm)
+    have hchg0 : (minU sf M.buffer).toNat = 0 := by simp [minU_toNat, hsf0]
+    have hB : (acctMktBuffer m2).toNat + (minU sf M.buffer).toNat = (acctMktBuffer m1).toNat := by
+      rw [acctBuf_eq, acctBuf_eq, hm]
+      omega
+    exact ⟨insSettleShape_keep (congrArg Market.status hm)
+        (congrArg (UInt64.toNat ∘ Market.insurance) hm)
+        (congrArg (UInt64.toNat ∘ Market.insFronted) hm) (congrArg Market.maxFrontBps hm),
+      bufChargeShape_of_eq (by rw [acctBuf_eq, acctBuf_eq, hm])
+        (congrArg Market.status hm) (congrArg Market.maxFrontBps hm),
+      hret, hB, congrArg Market.status hm⟩
   · have e2 := hm2.trans (c.rm.trans hMp)
-    have hS : acctMktStatus m2 = acctMktStatus m1 := by
-      rw [acctStatus_eq, acctStatus_eq, hm1, e2]
+    have hS : acctMktStatus m2 = acctMktStatus m1 := by rw [acctStatus_eq, acctStatus_eq, hm1, e2]
     have hBps : acctMktMaxFrontBps m2 = acctMktMaxFrontBps m1 := by
       rw [acctBps_eq, acctBps_eq, hm1, e2]
+    have hleF : (minU (minU sf M.buffer) M.insFronted).toNat ≤ M.insFronted.toNat :=
+      (minU_toNat ..).symm ▸ Nat.min_le_right _ _
+    have hleB : (minU sf M.buffer).toNat ≤ M.buffer.toNat :=
+      (minU_toNat ..).symm ▸ Nat.min_le_right _ _
     have hI2 : (acctMktInsurance m2).toNat =
-        M.insurance.toNat + (minU (minU sf M.buffer) M.insFronted).toNat := by
-      rw [acctIns_eq, e2]
+        (acctMktInsurance m1).toNat + (minU (minU sf M.buffer) M.insFronted).toNat := by
+      rw [acctIns_eq, acctIns_eq, hm1, e2]
       exact u64_add_toNat_noWrap hNW
-    have hleF : (minU (minU sf M.buffer) M.insFronted).toNat ≤ M.insFronted.toNat := by
-      rw [minU_toNat]
-      exact Nat.min_le_right _ _
     have hF2 : (acctMktInsFronted m2).toNat +
-        (minU (minU sf M.buffer) M.insFronted).toNat = M.insFronted.toNat := by
-      rw [acctFront_eq, e2]
-      rw [UInt64.toNat_sub_of_le _ _
-        (UInt64.le_iff_toNat_le.mpr hleF)]
+        (minU (minU sf M.buffer) M.insFronted).toNat = (acctMktInsFronted m1).toNat := by
+      rw [acctFront_eq, acctFront_eq, hm1, e2,
+        UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr hleF)]
       omega
-    have hleB : (minU sf M.buffer).toNat ≤ M.buffer.toNat := by
-      rw [minU_toNat]
-      exact Nat.min_le_right _ _
-    have hB2 : (acctMktBuffer m2).toNat =
-        M.buffer.toNat - (minU sf M.buffer).toNat := by
-      rw [acctBuf_eq, e2]
-      exact UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr hleB)
-    have hB : (acctMktBuffer m2).toNat + (minU sf M.buffer).toNat =
-        (acctMktBuffer m1).toNat := by
-      rw [hB2, acctBuf_eq, hm1]
+    have hB : (acctMktBuffer m2).toNat + (minU sf M.buffer).toNat = (acctMktBuffer m1).toNat := by
+      rw [acctBuf_eq, acctBuf_eq, hm1, e2,
+        UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr hleB)]
       omega
-    have hIns : InsSettleShape m1 m2 :=
-      insSettleShape_repay hS (by rw [hI2, acctIns_eq, hm1]) (by rw [hF2, acctFront_eq, hm1]) hBps
-    exact ⟨hIns, ⟨(minU sf M.buffer).toNat, hB, Or.inl hS, hBps⟩, hret, hB, hS⟩
+    exact ⟨insSettleShape_repay hS hI2 hF2 hBps, ⟨_, hB, Or.inl hS, hBps⟩, hret, hB, hS⟩
 
 /-- Compiled `writeOffShortfall` satisfies both step laws. -/
 theorem compiled_writeOffShortfall_laws {pid : Pubkey} {sg : List Pubkey} {d m p lp : Ptr}
@@ -444,16 +415,13 @@ theorem effect_trans {M1 M2 M3 : Market}
       rcases hCap1 with ha1 | hcap1
       · exact Or.inl (by omega)
       · refine Or.inr ?_
-        have hFle : M3.insFronted.toNat ≤ M2.insFronted.toNat := by omega
-        have hle := Nat.mul_le_mul hFle (Nat.le_refl BPS_DEN.toNat)
-        have hSum : M3.insurance.toNat + M3.insFronted.toNat =
-            M2.insurance.toNat + M2.insFronted.toNat := by omega
-        rw [hSum]
+        have hle := Nat.mul_le_mul (show M3.insFronted.toNat ≤ M2.insFronted.toNat by omega)
+          (Nat.le_refl BPS_DEN.toNat)
+        rw [show M3.insurance.toNat + M3.insFronted.toNat = M2.insurance.toNat + M2.insFronted.toNat
+          by omega]
         omega
     · refine Or.inr ?_
-      have hb : M2.maxFrontBps.toNat = M1.maxFrontBps.toNat :=
-        congrArg UInt16.toNat hBps1
-      rw [hb] at hcap2
+      rw [congrArg UInt16.toNat hBps1] at hcap2
       exact hcap2
 
 theorem effect_shapes {M N : Market} {m1 m2 : ChainAcct}
@@ -657,10 +625,9 @@ theorem settle_effect {d m p : Ptr} (pf : PFrame d m p) {i : UInt64} (hi : i.toN
               simp only [Bool.and_eq_true, beq_iff_eq] at hf
               exact hf.1
             setM Market.read_after_set_status
-            have eff := effect_trans eff (effect_flip M1 ha)
-            have fin := fin_effect pf hi cur k x.fst x.snd ret c.rd c.rm c.rh c.rl
-              (StackStep.room_after room (StackStep.of_sp st (storeU8_sp hk))) hRW h
-            exact effect_trans eff fin
+            exact effect_trans (effect_trans eff (effect_flip M1 ha))
+              (fin_effect pf hi cur k x.fst x.snd ret c.rd c.rm c.rh c.rl
+                (StackStep.room_after room (StackStep.of_sp st (storeU8_sp hk))) hRW h)
           · simp only [hf, Bool.false_eq_true, ↓reduceIte] at h
             exact effect_trans eff (fin_effect pf hi cur k x.fst x.snd ret c.rd c.rm c.rh c.rl
               (StackStep.room_after room st) hRW h)
@@ -692,169 +659,71 @@ theorem compiled_settleAndRefreshLeg_insBufShape {pid : Pubkey} {sg : List Pubke
   exact ⟨hIns, hBuf, mktInsStepLaw_of_insSettleShape hIns,
     mktBufStepLaw_of_settleChargeRecord hIns hBuf, Market.read s' m, rfl, hm2⟩
 
-/-- Stage 1 market projection is dex-independent. -/
-private theorem stageResidual_snd_indep (a b : Bool) (D1 D2 : Dex) (M : Market) :
-    (TypedDustRouting.stageResidual a b D1 M).2 =
-      (TypedDustRouting.stageResidual a b D2 M).2 := by
-  by_cases h1 : M.realizedPool > 0
-  · by_cases h2 : a = true
-    · simp [TypedDustRouting.stageResidual, h1, h2]
-    · by_cases h3 : b = true
-      · simp [TypedDustRouting.stageResidual, h1, h2, h3]
-      · simp [TypedDustRouting.stageResidual, h1, h2, h3]
-  · simp [TypedDustRouting.stageResidual, h1]
-
-/-- Stage 1 preserves the market status. -/
-private theorem stageResidual_snd_status (a b : Bool) (D : Dex) (M : Market) :
-    (TypedDustRouting.stageResidual a b D M).2.status = M.status := by
-  by_cases h1 : M.realizedPool > 0
-  · by_cases h2 : a = true
-    · simp [TypedDustRouting.stageResidual, h1, h2]
-    · by_cases h3 : b = true
-      · simp [TypedDustRouting.stageResidual, h1, h2, h3]
-      · simp [TypedDustRouting.stageResidual, h1, h2, h3]
-  · simp [TypedDustRouting.stageResidual, h1]
-
-/-- Stage 1 preserves the outstanding positive PnL. -/
-private theorem stageResidual_snd_tot (a b : Bool) (D : Dex) (M : Market) :
+private theorem stageResidual_props (a b : Bool) (D : Dex) (M : Market) :
+    (TypedDustRouting.stageResidual a b D M).2 =
+      (TypedDustRouting.stageResidual a b (Dex.readBytes ByteArray.empty) M).2 ∧
+    (TypedDustRouting.stageResidual a b D M).2.status = M.status ∧
     (TypedDustRouting.stageResidual a b D M).2.totalPosPnl = M.totalPosPnl := by
+  unfold TypedDustRouting.stageResidual
   by_cases h1 : M.realizedPool > 0
-  · by_cases h2 : a = true
-    · simp [TypedDustRouting.stageResidual, h1, h2]
-    · by_cases h3 : b = true
-      · simp [TypedDustRouting.stageResidual, h1, h2, h3]
-      · simp [TypedDustRouting.stageResidual, h1, h2, h3]
-  · simp [TypedDustRouting.stageResidual, h1]
+  all_goals cases a
+  all_goals cases b
+  all_goals simp [h1]
 
-/-- Stage 2 market projection is dex-independent. -/
-private theorem stageOrphanIns_snd_indep (a b : Bool) (D1 D2 : Dex) (M : Market) :
-    (TypedDustRouting.stageOrphanIns a b D1 M).2 =
-      (TypedDustRouting.stageOrphanIns a b D2 M).2 := by
-  by_cases h1 : a = true
-  · simp [TypedDustRouting.stageOrphanIns, h1]
-  · by_cases h2 : b = true
-    · by_cases h3 : M.insurance > 0
-      · simp [TypedDustRouting.stageOrphanIns, h1, h2, h3]
-      · simp [TypedDustRouting.stageOrphanIns, h1, h2, h3]
-    · simp [TypedDustRouting.stageOrphanIns, h1, h2]
-
-/-- Stage 2 preserves the market status. -/
-private theorem stageOrphanIns_snd_status (a b : Bool) (D : Dex) (M : Market) :
-    (TypedDustRouting.stageOrphanIns a b D M).2.status = M.status := by
-  by_cases h1 : a = true
-  · simp [TypedDustRouting.stageOrphanIns, h1]
-  · by_cases h2 : b = true
-    · by_cases h3 : M.insurance > 0
-      · simp [TypedDustRouting.stageOrphanIns, h1, h2, h3]
-      · simp [TypedDustRouting.stageOrphanIns, h1, h2, h3]
-    · simp [TypedDustRouting.stageOrphanIns, h1, h2]
-
-/-- Stage 2 preserves the outstanding positive PnL. -/
-private theorem stageOrphanIns_snd_tot (a b : Bool) (D : Dex) (M : Market) :
+private theorem stageOrphanIns_props (a b : Bool) (D : Dex) (M : Market) :
+    (TypedDustRouting.stageOrphanIns a b D M).2 =
+      (TypedDustRouting.stageOrphanIns a b (Dex.readBytes ByteArray.empty) M).2 ∧
+    (TypedDustRouting.stageOrphanIns a b D M).2.status = M.status ∧
     (TypedDustRouting.stageOrphanIns a b D M).2.totalPosPnl = M.totalPosPnl := by
-  by_cases h1 : a = true
-  · simp [TypedDustRouting.stageOrphanIns, h1]
-  · by_cases h2 : b = true
-    · by_cases h3 : M.insurance > 0
-      · simp [TypedDustRouting.stageOrphanIns, h1, h2, h3]
-      · simp [TypedDustRouting.stageOrphanIns, h1, h2, h3]
-    · simp [TypedDustRouting.stageOrphanIns, h1, h2]
+  unfold TypedDustRouting.stageOrphanIns
+  by_cases h1 : M.insurance > 0
+  all_goals cases a
+  all_goals cases b
+  all_goals simp [h1]
 
-/-- Stage 3 market projection is dex-independent. -/
-private theorem stageOrphanBuf_snd_indep (a b c : Bool) (D1 D2 : Dex) (M : Market) :
-    (TypedDustRouting.stageOrphanBuf a b c D1 M).2 =
-      (TypedDustRouting.stageOrphanBuf a b c D2 M).2 := by
-  by_cases h1 : b = true
-  · simp [TypedDustRouting.stageOrphanBuf, h1]
-  · by_cases h2 : M.buffer > 0
-    · by_cases h3 : c = true
-      · simp [TypedDustRouting.stageOrphanBuf, h1, h2, h3]
-      · by_cases h4 : a = true
-        · simp [TypedDustRouting.stageOrphanBuf, h1, h2, h3, h4]
-        · simp [TypedDustRouting.stageOrphanBuf, h1, h2, h3, h4]
-    · simp [TypedDustRouting.stageOrphanBuf, h1, h2]
-
-/-- Stage 3 preserves the market status. -/
-private theorem stageOrphanBuf_snd_status (a b c : Bool) (D : Dex) (M : Market) :
-    (TypedDustRouting.stageOrphanBuf a b c D M).2.status = M.status := by
-  by_cases h1 : b = true
-  · simp [TypedDustRouting.stageOrphanBuf, h1]
-  · by_cases h2 : M.buffer > 0
-    · by_cases h3 : c = true
-      · simp [TypedDustRouting.stageOrphanBuf, h1, h2, h3]
-      · by_cases h4 : a = true
-        · simp [TypedDustRouting.stageOrphanBuf, h1, h2, h3, h4]
-        · simp [TypedDustRouting.stageOrphanBuf, h1, h2, h3, h4]
-    · simp [TypedDustRouting.stageOrphanBuf, h1, h2]
-
-/-- Stage 3 preserves the outstanding positive PnL. -/
-private theorem stageOrphanBuf_snd_tot (a b c : Bool) (D : Dex) (M : Market) :
+private theorem stageOrphanBuf_props (a b c : Bool) (D : Dex) (M : Market) :
+    (TypedDustRouting.stageOrphanBuf a b c D M).2 =
+      (TypedDustRouting.stageOrphanBuf a b c (Dex.readBytes ByteArray.empty) M).2 ∧
+    (TypedDustRouting.stageOrphanBuf a b c D M).2.status = M.status ∧
     (TypedDustRouting.stageOrphanBuf a b c D M).2.totalPosPnl = M.totalPosPnl := by
-  by_cases h1 : b = true
-  · simp [TypedDustRouting.stageOrphanBuf, h1]
-  · by_cases h2 : M.buffer > 0
-    · by_cases h3 : c = true
-      · simp [TypedDustRouting.stageOrphanBuf, h1, h2, h3]
-      · by_cases h4 : a = true
-        · simp [TypedDustRouting.stageOrphanBuf, h1, h2, h3, h4]
-        · simp [TypedDustRouting.stageOrphanBuf, h1, h2, h3, h4]
-    · simp [TypedDustRouting.stageOrphanBuf, h1, h2]
+  unfold TypedDustRouting.stageOrphanBuf
+  by_cases h1 : M.buffer > 0
+  all_goals cases a
+  all_goals cases b
+  all_goals cases c
+  all_goals simp [h1]
 
 /-- The compiled dust sweep's market projection does not depend on the dex
 input (the dex fields only move in the first components of each stage). -/
 theorem dustSweepSpec_snd_indep (a b c : Bool) (D1 D2 : Dex) (M : Market) :
     (TypedDustRouting.dustSweepSpec a b c D1 M).2 =
       (TypedDustRouting.dustSweepSpec a b c D2 M).2 := by
-  show (TypedDustRouting.stageOrphanBuf a b c
-      (TypedDustRouting.stageOrphanIns a c
-        (TypedDustRouting.stageResidual a c D1 M).1
-        (TypedDustRouting.stageResidual a c D1 M).2).1
-      (TypedDustRouting.stageOrphanIns a c
-        (TypedDustRouting.stageResidual a c D1 M).1
-        (TypedDustRouting.stageResidual a c D1 M).2).2).2 =
-    (TypedDustRouting.stageOrphanBuf a b c
-      (TypedDustRouting.stageOrphanIns a c
-        (TypedDustRouting.stageResidual a c D2 M).1
-        (TypedDustRouting.stageResidual a c D2 M).2).1
-      (TypedDustRouting.stageOrphanIns a c
-        (TypedDustRouting.stageResidual a c D2 M).1
-        (TypedDustRouting.stageResidual a c D2 M).2).2).2
-  rw [stageOrphanBuf_snd_indep a b c
-    ((TypedDustRouting.stageOrphanIns a c (TypedDustRouting.stageResidual a c D1 M).1
-      (TypedDustRouting.stageResidual a c D1 M).2).1)
-    ((TypedDustRouting.stageOrphanIns a c (TypedDustRouting.stageResidual a c D2 M).1
-      (TypedDustRouting.stageResidual a c D2 M).2).1)
-    ((TypedDustRouting.stageOrphanIns a c (TypedDustRouting.stageResidual a c D1 M).1
-      (TypedDustRouting.stageResidual a c D1 M).2).2)]
-  rw [stageOrphanIns_snd_indep a c
-    ((TypedDustRouting.stageResidual a c D1 M).1)
-    ((TypedDustRouting.stageResidual a c D2 M).1)
-    ((TypedDustRouting.stageResidual a c D1 M).2)]
-  rw [stageResidual_snd_indep a c D1 D2 M]
+  unfold TypedDustRouting.dustSweepSpec
+  dsimp only
+  rw [(stageResidual_props a c D1 M).1, (stageResidual_props a c D2 M).1]
+  rw [(stageOrphanIns_props a c _ _).1]
+  symm
+  rw [(stageOrphanIns_props a c _ _).1]
+  symm
+  rw [(stageOrphanBuf_props a b c _ _).1]
+  symm
+  rw [(stageOrphanBuf_props a b c _ _).1]
 
 /-- The compiled dust sweep never changes the market status. -/
 theorem dustSweepSpec_status (a b c : Bool) (D : Dex) (M : Market) :
     (TypedDustRouting.dustSweepSpec a b c D M).2.status = M.status := by
-  show (TypedDustRouting.stageOrphanBuf a b c
-      (TypedDustRouting.stageOrphanIns a c
-        (TypedDustRouting.stageResidual a c D M).1
-        (TypedDustRouting.stageResidual a c D M).2).1
-      (TypedDustRouting.stageOrphanIns a c
-        (TypedDustRouting.stageResidual a c D M).1
-        (TypedDustRouting.stageResidual a c D M).2).2).2.status = M.status
-  rw [stageOrphanBuf_snd_status, stageOrphanIns_snd_status, stageResidual_snd_status]
+  unfold TypedDustRouting.dustSweepSpec
+  dsimp only
+  rw [(stageOrphanBuf_props a b c _ _).2.1, (stageOrphanIns_props a c _ _).2.1,
+    (stageResidual_props a c D M).2.1]
 
 /-- The compiled dust sweep never changes the outstanding positive PnL. -/
 theorem dustSweepSpec_totalPosPnl (a b c : Bool) (D : Dex) (M : Market) :
     (TypedDustRouting.dustSweepSpec a b c D M).2.totalPosPnl = M.totalPosPnl := by
-  show (TypedDustRouting.stageOrphanBuf a b c
-      (TypedDustRouting.stageOrphanIns a c
-        (TypedDustRouting.stageResidual a c D M).1
-        (TypedDustRouting.stageResidual a c D M).2).1
-      (TypedDustRouting.stageOrphanIns a c
-        (TypedDustRouting.stageResidual a c D M).1
-        (TypedDustRouting.stageResidual a c D M).2).2).2.totalPosPnl = M.totalPosPnl
-  rw [stageOrphanBuf_snd_tot, stageOrphanIns_snd_tot, stageResidual_snd_tot]
+  unfold TypedDustRouting.dustSweepSpec
+  dsimp only
+  rw [(stageOrphanBuf_props a b c _ _).2.2, (stageOrphanIns_props a c _ _).2.2,
+    (stageResidual_props a c D M).2.2]
 
 /-- Compiled `sweepResolvedDust` on a resolved market with no outstanding
 positive PnL satisfies `BufResolvedSweep` and both step laws, from
@@ -869,38 +738,26 @@ theorem compiled_sweepResolvedDust_bufRouting {pid : Pubkey} {sg : List Pubkey}
     {m1 m2 : ChainAcct} (hm1 : mktOf m1 = Market.read s m)
     (hm2 : mktOf m2 = Market.read t m) :
     BufResolvedSweep m1 m2 ∧ MktInsStepLaw pid sg m1 m2 ∧ MktBufStepLaw pid sg m1 m2 := by
-  obtain ⟨⟨-, hM⟩, -, hFields, -, -⟩ :=
+  obtain ⟨⟨-, hM⟩, -, ⟨-, hFront0, hInsEq, -, hBufEq⟩, -, -⟩ :=
     TypedDustRouting.resolved_dust_routing_exhaustive pf rfl rfl rfl hPos hRes run
-  obtain ⟨-, hFront0, hInsEq, -, hBufEq⟩ := hFields
-  have hS1 : acctMktStatus m1 = STATUS_RESOLVED := by
-    rw [acctStatus_eq, hm1]
-    exact hRes
+  have hS1 : acctMktStatus m1 = STATUS_RESOLVED := by rw [acctStatus_eq, hm1, hRes]
   have hS2 : acctMktStatus m2 = STATUS_RESOLVED := by
-    rw [acctStatus_eq, hm2, hM, dustSweepSpec_status]
-    exact hRes
+    rw [acctStatus_eq, hm2, hM, dustSweepSpec_status, hRes]
   have hF2 : (acctMktInsFronted m2).toNat = 0 := by
     rw [acctFront_eq, hm2, hFront0]
     rfl
-  have ht1 : (mktOf m1).totalPosPnl = 0 := by
-    rw [hm1]
-    exact hPos
-  have ht2 : (Market.read t m).totalPosPnl = 0 := by
-    rw [hM, dustSweepSpec_totalPosPnl]
-    exact hPos
-  have ht2' : (mktOf m2).totalPosPnl = 0 := by
-    rw [hm2]
-    exact ht2
+  have ht1 : (mktOf m1).totalPosPnl = 0 := hm1 ▸ hPos
+  have ht2' : (mktOf m2).totalPosPnl = 0 := by rw [hm2, hM, dustSweepSpec_totalPosPnl, hPos]
   have hpre : bufPreSweep m1 m2 = mktOf m1 := by
     have hst : (mktOf m1).status ≠ STATUS_WINDDOWN := by
       rw [hm1, hRes]
-      exact by decide
+      decide
     unfold bufPreSweep
     simp [hst, ht1, ht2']
     rw [← ht1]
   have hRouting : BufResolvedRouting m1 m2 := by
     show (mktOf m2).totalPosPnl.toNat ≤ (mktOf m1).totalPosPnl.toNat ∧
-      mktOf m2 =
-        (if (bufPreSweep m1 m2).totalPosPnl = 0 then
+      mktOf m2 = (if (bufPreSweep m1 m2).totalPosPnl = 0 then
           (TypedDustRouting.dustSweepSpec
             (decide ((bufPreSweep m1 m2).insuranceAuth ≠ Pubkey.zero))
             (decide ((bufPreSweep m1 m2).bufferAuth ≠ Pubkey.zero))
@@ -908,9 +765,8 @@ theorem compiled_sweepResolvedDust_bufRouting {pid : Pubkey} {sg : List Pubkey}
             (Dex.readBytes ByteArray.empty) (bufPreSweep m1 m2)).2
         else bufPreSweep m1 m2)
     rw [hpre, ite_eq_left ht1, hm2, hM, dustSweepSpec_snd_indep, hm1]
-    refine ⟨?_, rfl⟩
-    rw [dustSweepSpec_totalPosPnl, hPos]
-    exact Nat.zero_le _
+    exact ⟨by rw [dustSweepSpec_totalPosPnl, hPos]
+              exact Nat.zero_le _, rfl⟩
   have hBmono : (acctMktBuffer m2).toNat ≤ (acctMktBuffer m1).toNat := by
     rw [acctBuf_eq, acctBuf_eq, hm1, hm2, hBufEq]
     split
@@ -919,20 +775,15 @@ theorem compiled_sweepResolvedDust_bufRouting {pid : Pubkey} {sg : List Pubkey}
   have hImono : acctMktInsuranceAuth m1 ≠ Pubkey.zero →
       (acctMktInsurance m1).toNat ≤ (acctMktInsurance m2).toNat := by
     intro hauth
-    have hauth' : (Market.read s m).insuranceAuth ≠ Pubkey.zero := by
-      have h := hauth
-      rw [acctInsAuth_eq, hm1] at h
-      exact h
     have hdet : decide ((Market.read s m).insuranceAuth ≠ Pubkey.zero) = true := by
-      simp [hauth']
+      simp [acctInsAuth_eq, hm1] at hauth
+      simp [hauth]
     rw [acctIns_eq, acctIns_eq, hm1, hm2, hInsEq]
     simp [hdet]
     split
-    · omega
-    · simp only [UInt64.toNat_zero]
-      omega
-  have hSweep : BufResolvedSweep m1 m2 :=
-    ⟨Or.inr hS1, hS2, hF2, hBmono, hRouting⟩
+    all_goals try simp only [UInt64.toNat_zero]
+    all_goals omega
+  have hSweep : BufResolvedSweep m1 m2 := ⟨Or.inr hS1, hS2, hF2, hBmono, hRouting⟩
   exact ⟨hSweep, mktInsStepLaw_of_resolveRecord hS2 hF2 hImono,
     mktBufStepLaw_of_resolveRecord hSweep⟩
 
@@ -946,29 +797,17 @@ private theorem zeroShares_nav {cap I F : Nat} {last : Nat × Nat × Nat × Bool
     rcases pre with ⟨i, f, sh, resolved⟩
     obtain ⟨hS, hNav⟩ := ih
     dsimp only at hS hNav ⊢
-    cases step with
-    | deposit =>
-      refine ⟨by simp [hS], fun hr => ?_⟩
-      have := hNav hr
-      dsimp only
-      omega
-    | donate =>
-      refine ⟨hS, fun hr => ?_⟩
-      have := hNav hr
-      dsimp only
-      omega
-    | withdraw _ _ _ _ _ _ hb => omega
-    | fronting _ _ _ _ hle =>
-      refine ⟨hS, fun _ => ?_⟩
-      have := hNav rfl
-      dsimp only
-      omega
-    | repay _ _ _ _ _ hle =>
-      refine ⟨hS, fun hr => ?_⟩
-      have := hNav hr
-      dsimp only
-      omega
-    | resolveSweep => exact ⟨hS, nofun⟩
+    cases step
+    all_goals first
+      | (refine ⟨hS, fun hr => ?_⟩
+         dsimp only at hr
+         exact absurd hr (by decide))
+      | omega
+      | (refine ⟨by simp [hS], fun hr => ?_⟩
+         dsimp only at hr
+         have := hNav hr
+         dsimp only
+         omega)
 
 /-- A signed Core withdrawal at unchanged zero shares is outside `CombinedInsStep`.
 That relation's Core constructor explicitly excludes the pool authority's signature. -/
@@ -1003,9 +842,6 @@ theorem compiled_withdrawInsurance_ins_buf_laws
   obtain ⟨m2, hm2, -, -, hM2⟩ := result.stateCommit
   have hRead : Market.readBytes (b.acct 1).data = Market.read b.sPre (b.dataPtr 1) := pre.stRead
   rw [← hRead] at hNZ hAuth hLe
-  have hSigner : acctMktInsuranceAuth (b.acct 1) ∈ sg := by
-    have he : acctMktInsuranceAuth (b.acct 1) = b.key 2 := hAuth
-    exact he ▸ auth.signer
   have hSub : (acctMktInsurance m2).toNat + (byteArrayReadU64 ix 1).toNat =
       (acctMktInsurance (b.acct 1)).toNat := by
     change (Market.readBytes m2.data).insurance.toNat + (byteArrayReadU64 ix 1).toNat =
@@ -1017,15 +853,15 @@ theorem compiled_withdrawInsurance_ins_buf_laws
     omega
   have hS : acctMktStatus m2 = acctMktStatus (b.acct 1) := congrArg Market.status hM2
   have hF : acctMktInsFronted m2 = acctMktInsFronted (b.acct 1) := congrArg Market.insFronted hM2
-  have hB : acctMktBuffer m2 = acctMktBuffer (b.acct 1) := congrArg Market.buffer hM2
   have law := (core_withdrawInsurance_mktInsStepLaw bounds policy hNe22 run).1
     (b.key 1) (b.acct 1) m2 pre.stPresent hm2
   have positive : 0 < (byteArrayReadU64 ix 1).toNat := by
     simpa using UInt64.lt_iff_toNat_lt.mp hPos
-  refine ⟨b.key 1, b.acct 1, m2, pre.stPresent, hm2, hNZ, hSigner, ?_, hF, hS, law, ?_⟩
-  · omega
-  · exact mktBufStepLaw_of_withdrawInsuranceRecord hS (congrArg UInt64.toNat hB)
-      (congrArg UInt64.toNat hF)
+  refine ⟨b.key 1, b.acct 1, m2, pre.stPresent, hm2, hNZ,
+    (show acctMktInsuranceAuth (b.acct 1) = b.key 2 from hAuth) ▸ auth.signer,
+    by omega, hF, hS, law,
+    mktBufStepLaw_of_withdrawInsuranceRecord hS
+      (congrArg UInt64.toNat (congrArg Market.buffer hM2)) (congrArg UInt64.toNat hF)⟩
 
 /-- The buffer-state ghost starting from market buffer cash `B1`. -/
 private def bufStart (b : Nat) : BufferState := ⟨b, 0, 0, 0, 0⟩
@@ -1037,6 +873,14 @@ theorem compiled_wire_pres_all_liveOps (w : TypedWorld) (op : LiveOp) :
     HandlerPres w op :=
   Percolator.Verify.TypedChainComposition.WaveHandlers.get
     (Percolator.Verify.TypedComposition.waveHandlers w) op
+
+private theorem buf_of_step {perc poolKey : Pubkey} {b : BufferState} {m1 m2 : ChainAcct}
+    (hstep : CombinedBufStep perc poolKey (bufStart (acctMktBuffer m1).toNat) b)
+    (hb : b.cash = (acctMktBuffer m2).toNat) :
+    ∃ a b, CombinedBufStep perc poolKey a b ∧ BufferTrace a b ∧
+      a.cash = (acctMktBuffer m1).toNat ∧ b.cash = (acctMktBuffer m2).toNat :=
+  ⟨bufStart (acctMktBuffer m1).toNat, b, hstep,
+    combinedBufStep_refines_bufferTrace hstep, rfl, hb⟩
 
 /-- Conditional adapter from Core financial records to the step laws and traces.
 `exec` binds the buffer step to dispatch, but the financial records remain hypotheses.
@@ -1060,206 +904,34 @@ theorem compiled_core_dispatch_ins_buf_laws {perc poolKey : Pubkey} {sg : List P
   refine ⟨hInsLaw, hBufLaw,
     CombinedInsStep.coreMktStep hInsLaw hL1 hL2 hAuthEq hPoolNZ hNoSig rfl, ?_⟩
   cases op
-  · have hop : BufKeepOp .initDex := by
-      unfold BufKeepOp BufChargeOp
-      decide
-    have hstep : CombinedBufStep perc poolKey (bufStart (acctMktBuffer m1).toNat) _ :=
-      CombinedBufStep.coreKeep exec hop hBufRec rfl
-    exact ⟨bufStart (acctMktBuffer m1).toNat, _, hstep,
-      combinedBufStep_refines_bufferTrace hstep, rfl, by
-        dsimp only [bufStart]
-        simp only [CoreBufLiveOpRecord] at hBufRec
-        omega⟩
-  · have hop : BufKeepOp .createMarket := by
-      unfold BufKeepOp BufChargeOp
-      decide
-    have hstep : CombinedBufStep perc poolKey (bufStart (acctMktBuffer m1).toNat) _ :=
-      CombinedBufStep.coreKeep exec hop hBufRec rfl
-    exact ⟨bufStart (acctMktBuffer m1).toNat, _, hstep,
-      combinedBufStep_refines_bufferTrace hstep, rfl, by
-        dsimp only [bufStart]
-        simp only [CoreBufLiveOpRecord] at hBufRec
-        omega⟩
-  · have hop : BufKeepOp .updateOracle := by
-      unfold BufKeepOp BufChargeOp
-      decide
-    have hstep : CombinedBufStep perc poolKey (bufStart (acctMktBuffer m1).toNat) _ :=
-      CombinedBufStep.coreKeep exec hop hBufRec rfl
-    exact ⟨bufStart (acctMktBuffer m1).toNat, _, hstep,
-      combinedBufStep_refines_bufferTrace hstep, rfl, by
-        dsimp only [bufStart]
-        simp only [CoreBufLiveOpRecord] at hBufRec
-        omega⟩
-  · have hop : BufKeepOp .initPortfolio := by
-      unfold BufKeepOp BufChargeOp
-      decide
-    have hstep : CombinedBufStep perc poolKey (bufStart (acctMktBuffer m1).toNat) _ :=
-      CombinedBufStep.coreKeep exec hop hBufRec rfl
-    exact ⟨bufStart (acctMktBuffer m1).toNat, _, hstep,
-      combinedBufStep_refines_bufferTrace hstep, rfl, by
-        dsimp only [bufStart]
-        simp only [CoreBufLiveOpRecord] at hBufRec
-        omega⟩
-  · have hop : BufKeepOp .depositCollateral := by
-      unfold BufKeepOp BufChargeOp
-      decide
-    have hstep : CombinedBufStep perc poolKey (bufStart (acctMktBuffer m1).toNat) _ :=
-      CombinedBufStep.coreKeep exec hop hBufRec rfl
-    exact ⟨bufStart (acctMktBuffer m1).toNat, _, hstep,
-      combinedBufStep_refines_bufferTrace hstep, rfl, by
-        dsimp only [bufStart]
-        simp only [CoreBufLiveOpRecord] at hBufRec
-        omega⟩
-  · have hop : BufKeepOp .withdrawCollateral := by
-      unfold BufKeepOp BufChargeOp
-      decide
-    have hstep : CombinedBufStep perc poolKey (bufStart (acctMktBuffer m1).toNat) _ :=
-      CombinedBufStep.coreKeep exec hop hBufRec rfl
-    exact ⟨bufStart (acctMktBuffer m1).toNat, _, hstep,
-      combinedBufStep_refines_bufferTrace hstep, rfl, by
-        dsimp only [bufStart]
-        simp only [CoreBufLiveOpRecord] at hBufRec
-        omega⟩
-  · have hop : BufKeepOp .depositInsurance := by
-      unfold BufKeepOp BufChargeOp
-      decide
-    have hstep : CombinedBufStep perc poolKey (bufStart (acctMktBuffer m1).toNat) _ :=
-      CombinedBufStep.coreKeep exec hop hBufRec rfl
-    exact ⟨bufStart (acctMktBuffer m1).toNat, _, hstep,
-      combinedBufStep_refines_bufferTrace hstep, rfl, by
-        dsimp only [bufStart]
-        simp only [CoreBufLiveOpRecord] at hBufRec
-        omega⟩
-  · have hop : BufKeepOp .withdrawInsurance := by
-      unfold BufKeepOp BufChargeOp
-      decide
-    have hstep : CombinedBufStep perc poolKey (bufStart (acctMktBuffer m1).toNat) _ :=
-      CombinedBufStep.coreKeep exec hop hBufRec rfl
-    exact ⟨bufStart (acctMktBuffer m1).toNat, _, hstep,
-      combinedBufStep_refines_bufferTrace hstep, rfl, by
-        dsimp only [bufStart]
-        simp only [CoreBufLiveOpRecord] at hBufRec
-        omega⟩
-  · obtain ⟨chg, hnet, -, -⟩ := hBufRec.2
-    have hop : BufChargeOp .refreshLeg := Or.inl rfl
-    have hstep : CombinedBufStep perc poolKey (bufStart (acctMktBuffer m1).toNat) _ :=
-      CombinedBufStep.coreCharge chg exec hop hBufRec hnet rfl
-    exact ⟨bufStart (acctMktBuffer m1).toNat, _, hstep,
-      combinedBufStep_refines_bufferTrace hstep, rfl, by
-        dsimp only [bufStart]
-        simp only [CoreBufLiveOpRecord] at hBufRec
-        omega⟩
-  · obtain ⟨chg, hnet, -, -⟩ := hBufRec.2
-    have hop : BufChargeOp .trade := Or.inr (Or.inl rfl)
-    have hstep : CombinedBufStep perc poolKey (bufStart (acctMktBuffer m1).toNat) _ :=
-      CombinedBufStep.coreCharge chg exec hop hBufRec hnet rfl
-    exact ⟨bufStart (acctMktBuffer m1).toNat, _, hstep,
-      combinedBufStep_refines_bufferTrace hstep, rfl, by
-        dsimp only [bufStart]
-        simp only [CoreBufLiveOpRecord] at hBufRec
-        omega⟩
-  · obtain ⟨chg, hnet, -, -⟩ := hBufRec.2
-    have hop : BufChargeOp .liquidate := Or.inr (Or.inr (Or.inl rfl))
-    have hstep : CombinedBufStep perc poolKey (bufStart (acctMktBuffer m1).toNat) _ :=
-      CombinedBufStep.coreCharge chg exec hop hBufRec hnet rfl
-    exact ⟨bufStart (acctMktBuffer m1).toNat, _, hstep,
-      combinedBufStep_refines_bufferTrace hstep, rfl, by
-        dsimp only [bufStart]
-        simp only [CoreBufLiveOpRecord] at hBufRec
-        omega⟩
-  · obtain ⟨chg, hnet, -, -⟩ := hBufRec.2
-    have hop : BufChargeOp .clearDeadLeg := Or.inr (Or.inr (Or.inr (Or.inl rfl)))
-    have hstep : CombinedBufStep perc poolKey (bufStart (acctMktBuffer m1).toNat) _ :=
-      CombinedBufStep.coreCharge chg exec hop hBufRec hnet rfl
-    exact ⟨bufStart (acctMktBuffer m1).toNat, _, hstep,
-      combinedBufStep_refines_bufferTrace hstep, rfl, by
-        dsimp only [bufStart]
-        simp only [CoreBufLiveOpRecord] at hBufRec
-        omega⟩
-  · obtain ⟨chg, hnet, -, -⟩ := hBufRec.2
-    have hop : BufChargeOp .startWindDown := Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl rfl)))))
-    have hstep : CombinedBufStep perc poolKey (bufStart (acctMktBuffer m1).toNat) _ :=
-      CombinedBufStep.coreCharge chg exec hop hBufRec hnet rfl
-    exact ⟨bufStart (acctMktBuffer m1).toNat, _, hstep,
-      combinedBufStep_refines_bufferTrace hstep, rfl, by
-        dsimp only [bufStart]
-        simp only [CoreBufLiveOpRecord] at hBufRec
-        omega⟩
-  · have hle : (acctMktBuffer m2).toNat ≤ (acctMktBuffer m1).toNat := hBufRec.2.2.2.2.1
-    have hop : BufChargeOp .resolveMarket := Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl rfl))))))
-    have hstep : CombinedBufStep perc poolKey (bufStart (acctMktBuffer m1).toNat) _ :=
-      CombinedBufStep.coreCharge ((acctMktBuffer m1).toNat - (acctMktBuffer m2).toNat)
-        exec hop hBufRec (by omega) rfl
-    exact ⟨bufStart (acctMktBuffer m1).toNat, _, hstep,
-      combinedBufStep_refines_bufferTrace hstep, rfl, by
-        dsimp only [bufStart]
-        simp only [CoreBufLiveOpRecord] at hBufRec
-        omega⟩
-  · have hle : (acctMktBuffer m2).toNat ≤ (acctMktBuffer m1).toNat := hBufRec.2.2.2.2.1
-    have hop : BufChargeOp .claimResolved := Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (rfl)))))))
-    have hstep : CombinedBufStep perc poolKey (bufStart (acctMktBuffer m1).toNat) _ :=
-      CombinedBufStep.coreCharge ((acctMktBuffer m1).toNat - (acctMktBuffer m2).toNat)
-        exec hop hBufRec (by omega) rfl
-    exact ⟨bufStart (acctMktBuffer m1).toNat, _, hstep,
-      combinedBufStep_refines_bufferTrace hstep, rfl, by
-        dsimp only [bufStart]
-        simp only [CoreBufLiveOpRecord] at hBufRec
-        omega⟩
-  · have hop : BufKeepOp .closeAccount := by
-      unfold BufKeepOp BufChargeOp
-      decide
-    have hstep : CombinedBufStep perc poolKey (bufStart (acctMktBuffer m1).toNat) _ :=
-      CombinedBufStep.coreKeep exec hop hBufRec rfl
-    exact ⟨bufStart (acctMktBuffer m1).toNat, _, hstep,
-      combinedBufStep_refines_bufferTrace hstep, rfl, by
-        dsimp only [bufStart]
-        simp only [CoreBufLiveOpRecord] at hBufRec
-        omega⟩
-  · have hop : BufKeepOp .claimReward := by
-      unfold BufKeepOp BufChargeOp
-      decide
-    have hstep : CombinedBufStep perc poolKey (bufStart (acctMktBuffer m1).toNat) _ :=
-      CombinedBufStep.coreKeep exec hop hBufRec rfl
-    exact ⟨bufStart (acctMktBuffer m1).toNat, _, hstep,
-      combinedBufStep_refines_bufferTrace hstep, rfl, by
-        dsimp only [bufStart]
-        simp only [CoreBufLiveOpRecord] at hBufRec
-        omega⟩
-  · have hop : BufKeepOp .setPortfolioMatcher := by
-      unfold BufKeepOp BufChargeOp
-      decide
-    have hstep : CombinedBufStep perc poolKey (bufStart (acctMktBuffer m1).toNat) _ :=
-      CombinedBufStep.coreKeep exec hop hBufRec rfl
-    exact ⟨bufStart (acctMktBuffer m1).toNat, _, hstep,
-      combinedBufStep_refines_bufferTrace hstep, rfl, by
-        dsimp only [bufStart]
-        simp only [CoreBufLiveOpRecord] at hBufRec
-        omega⟩
-  · obtain ⟨chg, hnet, -, -⟩ := hBufRec.2
-    have hop : BufChargeOp .tradeWithMatcher := Or.inr (Or.inr (Or.inr (Or.inr (Or.inl rfl))))
-    have hstep : CombinedBufStep perc poolKey (bufStart (acctMktBuffer m1).toNat) _ :=
-      CombinedBufStep.coreCharge chg exec hop hBufRec hnet rfl
-    exact ⟨bufStart (acctMktBuffer m1).toNat, _, hstep,
-      combinedBufStep_refines_bufferTrace hstep, rfl, by
-        dsimp only [bufStart]
-        simp only [CoreBufLiveOpRecord] at hBufRec
-        omega⟩
-  · obtain ⟨amt, hnet⟩ := hBufRec.1
-    have hstep : CombinedBufStep perc poolKey (bufStart (acctMktBuffer m1).toNat) _ :=
-      CombinedBufStep.coreDeposit amt exec hBufRec hnet rfl
-    exact ⟨bufStart (acctMktBuffer m1).toNat, _, hstep,
-      combinedBufStep_refines_bufferTrace hstep, rfl, by
-        dsimp only [bufStart]
-        simp only [CoreBufLiveOpRecord] at hBufRec
-        omega⟩
-  · obtain ⟨amt, -, hnet⟩ := hBufRec.2.2.2.2.2
-    have hstep : CombinedBufStep perc poolKey (bufStart (acctMktBuffer m1).toNat) _ :=
-      CombinedBufStep.coreWithdraw amt exec hBufRec hnet rfl
-    exact ⟨bufStart (acctMktBuffer m1).toNat, _, hstep,
-      combinedBufStep_refines_bufferTrace hstep, rfl, by
-        dsimp only [bufStart]
-        simp only [CoreBufLiveOpRecord] at hBufRec
-        omega⟩
+  all_goals first
+    | exact buf_of_step
+        (CombinedBufStep.coreKeep exec (by unfold BufKeepOp BufChargeOp
+                                           decide) hBufRec rfl)
+        (by dsimp only [bufStart]
+            simp only [CoreBufLiveOpRecord] at hBufRec
+            omega)
+    | (obtain ⟨chg, hnet, -, -⟩ := hBufRec.2
+       exact buf_of_step
+         (CombinedBufStep.coreCharge chg exec (by unfold BufChargeOp
+                                                  decide) hBufRec hnet rfl)
+         (by dsimp only [bufStart]
+             omega))
+    | (have hle : (acctMktBuffer m2).toNat ≤ (acctMktBuffer m1).toNat := hBufRec.2.2.2.2.1
+       exact buf_of_step
+         (CombinedBufStep.coreCharge ((acctMktBuffer m1).toNat - (acctMktBuffer m2).toNat)
+           exec (by unfold BufChargeOp
+                    decide) hBufRec (by omega) rfl)
+         (by dsimp only [bufStart]
+             omega))
+    | (obtain ⟨amt, hnet⟩ := hBufRec.1
+       exact buf_of_step (CombinedBufStep.coreDeposit amt exec hBufRec hnet rfl)
+         (by dsimp only [bufStart]
+             omega))
+    | (obtain ⟨amt, -, hnet⟩ := hBufRec.2.2.2.2.2
+       exact buf_of_step (CombinedBufStep.coreWithdraw amt exec hBufRec hnet rfl)
+         (by dsimp only [bufStart]
+             omega))
 
 /-! ### Concrete kernel-checked witness -/
 
@@ -1301,24 +973,9 @@ private theorem witK_read_any (buf ins front tot rpool cumF cumR cumB : UInt64)
       simp [ByteArray.size]
     simp only [hsz, hi, ↓reduceDIte]
     exact Array.getElem_ofFn (h := by simp [hi])
-  · have e0 : i ≠ 0 := by omega
-    have e1 : i ≠ 1 := by omega
-    have e2 : i ≠ 2 := by omega
-    have e3 : i ≠ 3 := by omega
-    have e4 : i ≠ 4 := by omega
-    have e6 : i ≠ 6 := by omega
-    have e7 : i ≠ 7 := by omega
-    have e176 : ¬ (176 ≤ i ∧ i < 184) := by omega
-    have e184 : ¬ (184 ≤ i ∧ i < 192) := by omega
-    have e192 : ¬ (192 ≤ i ∧ i < 200) := by omega
-    have e360 : ¬ (360 ≤ i ∧ i < 368) := by omega
-    have e400 : ¬ (400 ≤ i ∧ i < 408) := by omega
-    have e440 : ¬ (440 ≤ i ∧ i < 448) := by omega
-    have e448 : ¬ (448 ≤ i ∧ i < 456) := by omega
-    have e456 : ¬ (456 ≤ i ∧ i < 464) := by omega
-    have h0 : witKByte buf ins front tot rpool cumF cumR cumB bps st i = 0 := by
-      simp [witKByte, e0, e1, e2, e3, e4, e6, e7, e176, e184, e192, e360, e400, e440,
-        e448, e456]
+  · have h0 : witKByte buf ins front tot rpool cumF cumR cumB bps st i = 0 := by
+      unfold witKByte
+      repeat rw [ite_eq_right (by omega)]
     have hsz : (witKAcct buf ins front tot rpool cumF cumR cumB bps st).data.size = 464 := by
       simp [witKAcct, ByteArray.size]
     unfold byteArrayRead
@@ -1349,92 +1006,47 @@ private def witKState (buf ins front tot rpool cumF cumR cumB : UInt64) (bps : U
         witKByte buf ins front tot rpool cumF cumR cumB bps st (i - 1000)
       else 0 }
 
-private theorem witK_frame : Frame witKD witKM witKP witKLP :=
-  ⟨⟨by decide, by decide⟩, ⟨by decide, by decide⟩, ⟨by decide, by decide⟩,
-    ⟨by decide, by decide⟩, Or.inl (by decide), Or.inl (by decide), Or.inl (by decide),
-    Or.inl (by decide), Or.inl (by decide), Or.inl (by decide)⟩
+private theorem witK_frame : Frame witKD witKM witKP witKLP := by
+  refine ⟨⟨?_, ?_⟩, ⟨?_, ?_⟩, ⟨?_, ?_⟩, ⟨?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  all_goals first
+    | (dsimp only [witKD, witKM, witKP, witKLP, Dex.size, Market.size,
+         PortfolioHeader.size, Leg.size, ACC_MEM_LO]
+       svm_disjoint_ptrs)
+    | decide
 
-private theorem witK_room :
-    StackRoom (witKState 400 900 100 300 0 0 0 0 10000 STATUS_ACTIVE) 8 :=
-  ⟨by decide, by decide⟩
+private def witPost64 (step : SvmStep UInt64) : SvmState :=
+  match step with | .ok _ s => s | .err _ s => s
 
-private def witKBefore : ChainAcct :=
-  witKAcct 400 900 100 300 0 0 0 0 10000 STATUS_ACTIVE
+private theorem wit_run64 {step : SvmStep UInt64} {v : UInt64}
+    (hok : (match step with | .ok x _ => decide (x = v) | .err _ _ => false) = true) :
+    step = .ok v (witPost64 step) := by
+  cases step with
+  | ok x s =>
+    have hx : x = v := by simpa using hok
+    subst hx
+    rfl
+  | err => cases hok
 
-private def witKAfterR : ChainAcct :=
-  witKAcct 400 800 200 200 0 100 0 0 10000 STATUS_ACTIVE
-
-private def witKAfterW : ChainAcct :=
-  witKAcct 250 1000 0 300 50 0 100 150 10000 STATUS_ACTIVE
-
+private def witK0 : SvmState := witKState 400 900 100 300 0 0 0 0 10000 STATUS_ACTIVE
+private def witKBefore : ChainAcct := witKAcct 400 900 100 300 0 0 0 0 10000 STATUS_ACTIVE
+private def witKAfterR : ChainAcct := witKAcct 400 800 200 200 0 100 0 0 10000 STATUS_ACTIVE
+private def witKAfterW : ChainAcct := witKAcct 250 1000 0 300 50 0 100 150 10000 STATUS_ACTIVE
 private def witKPostR : SvmState :=
-  match Percolator.Core.Kernels.realizeWinnerPnl witKD witKM witKP 100
-      (witKState 400 900 100 300 0 0 0 0 10000 STATUS_ACTIVE) with
-  | .ok _ post => post
-  | .err _ post => post
-
+  witPost64 (Percolator.Core.Kernels.realizeWinnerPnl witKD witKM witKP 100 witK0)
 private def witKPostW : SvmState :=
-  match Percolator.Core.Kernels.writeOffShortfall witKD witKM 150 true
-      (witKState 400 900 100 300 0 0 0 0 10000 STATUS_ACTIVE) with
-  | .ok _ post => post
-  | .err _ post => post
+  witPost64 (Percolator.Core.Kernels.writeOffShortfall witKD witKM 150 true witK0)
 
 private theorem witK_realize_run :
-    Percolator.Core.Kernels.realizeWinnerPnl witKD witKM witKP 100
-        (witKState 400 900 100 300 0 0 0 0 10000 STATUS_ACTIVE) =
-      .ok 0 witKPostR := by
-  have hok : (match Percolator.Core.Kernels.realizeWinnerPnl witKD witKM witKP 100
-        (witKState 400 900 100 300 0 0 0 0 10000 STATUS_ACTIVE) with
-      | .ok _ _ => true
-      | .err _ _ => false) = true := by decide +kernel
-  have hret : (match Percolator.Core.Kernels.realizeWinnerPnl witKD witKM witKP 100
-        (witKState 400 900 100 300 0 0 0 0 10000 STATUS_ACTIVE) with
-      | .ok v _ => decide (v = 0)
-      | .err _ _ => false) = true := by decide +kernel
-  generalize eq : Percolator.Core.Kernels.realizeWinnerPnl witKD witKM witKP 100
-      (witKState 400 900 100 300 0 0 0 0 10000 STATUS_ACTIVE) = result at hok hret
-  cases result with
-  | ok v post =>
-    have hv : v = 0 := by
-      simpa using hret
-    subst hv
-    simp only [witKPostR, eq]
-  | err => cases hok
+    Percolator.Core.Kernels.realizeWinnerPnl witKD witKM witKP 100 witK0 = .ok 0 witKPostR :=
+  wit_run64 (by decide +kernel)
 
 private theorem witK_writeOff_run :
-    Percolator.Core.Kernels.writeOffShortfall witKD witKM 150 true
-        (witKState 400 900 100 300 0 0 0 0 10000 STATUS_ACTIVE) =
-      .ok 150 witKPostW := by
-  have hok : (match Percolator.Core.Kernels.writeOffShortfall witKD witKM 150 true
-        (witKState 400 900 100 300 0 0 0 0 10000 STATUS_ACTIVE) with
-      | .ok _ _ => true
-      | .err _ _ => false) = true := by decide +kernel
-  have hret : (match Percolator.Core.Kernels.writeOffShortfall witKD witKM 150 true
-        (witKState 400 900 100 300 0 0 0 0 10000 STATUS_ACTIVE) with
-      | .ok v _ => decide (v = 150)
-      | .err _ _ => false) = true := by decide +kernel
-  generalize eq : Percolator.Core.Kernels.writeOffShortfall witKD witKM 150 true
-      (witKState 400 900 100 300 0 0 0 0 10000 STATUS_ACTIVE) = result at hok hret
-  cases result with
-  | ok v post =>
-    have hv : v = 150 := by
-      simpa using hret
-    subst hv
-    simp only [witKPostW, eq]
-  | err => cases hok
+    Percolator.Core.Kernels.writeOffShortfall witKD witKM 150 true witK0 = .ok 150 witKPostW :=
+  wit_run64 (by decide +kernel)
 
-private theorem witK_before :
-    Market.read (witKState 400 900 100 300 0 0 0 0 10000 STATUS_ACTIVE) witKM =
-      mktOf witKBefore := by
-  decide +kernel
-
-private theorem witK_afterR :
-    Market.read witKPostR witKM = mktOf witKAfterR := by
-  decide +kernel
-
-private theorem witK_afterW :
-    Market.read witKPostW witKM = mktOf witKAfterW := by
-  decide +kernel
+private theorem witK_before : Market.read witK0 witKM = mktOf witKBefore := by decide +kernel
+private theorem witK_afterR : Market.read witKPostR witKM = mktOf witKAfterR := by decide +kernel
+private theorem witK_afterW : Market.read witKPostW witKM = mktOf witKAfterW := by decide +kernel
 
 /-- Concrete kernel-checked executions of compiled `realizeWinnerPnl`
 (fronting `A = 100 > 0`, preserving `I + F = 1000` and the buffer `400`) and
@@ -1448,53 +1060,23 @@ theorem compiled_core_settle_ins_buf_witness :
     (∃ m1 m2, MktInsStepLaw Pubkey.zero [] m1 m2 ∧ MktBufStepLaw Pubkey.zero [] m1 m2 ∧
       (acctMktBuffer m1).toNat = 400 ∧ (acctMktBuffer m2).toNat = 250 ∧
       (acctMktInsurance m2).toNat = 1000 ∧ (acctMktInsFronted m2).toNat = 0) := by
-  have hI900 : (acctMktInsurance witKBefore).toNat = 900 := by
-    simp only [witKBefore, acctMktInsurance, byteArrayReadU64, byteArrayReadU32,
-      witK_read_any, show MktOff.insurance.toNat = 184 from rfl]
-    decide +kernel
-  have hF100 : (acctMktInsFronted witKBefore).toNat = 100 := by
-    simp only [witKBefore, acctMktInsFronted, byteArrayReadU64, byteArrayReadU32,
-      witK_read_any, show MktOff.insFronted.toNat = 360 from rfl]
-    decide +kernel
-  have hB400 : (acctMktBuffer witKBefore).toNat = 400 := by
-    simp only [witKBefore, acctMktBuffer, byteArrayReadU64, byteArrayReadU32,
-      witK_read_any, show MktOff.buffer.toNat = 400 from rfl]
-    decide +kernel
   have hLawR : MktInsStepLaw Pubkey.zero [] witKBefore witKAfterR ∧
       MktBufStepLaw Pubkey.zero [] witKBefore witKAfterR :=
-    compiled_realizeWinnerPnl_laws witK_frame 100 0 rfl rfl rfl rfl witK_room
+    compiled_realizeWinnerPnl_laws witK_frame 100 0 rfl rfl rfl rfl ⟨by decide, by decide⟩
       witK_realize_run witK_before.symm witK_afterR.symm
   have hLawW : MktInsStepLaw Pubkey.zero [] witKBefore witKAfterW ∧
       MktBufStepLaw Pubkey.zero [] witKBefore witKAfterW :=
     compiled_writeOffShortfall_laws witK_frame 150 150 true rfl rfl rfl rfl
       witK_writeOff_run witK_before.symm witK_afterW.symm
-  have hI800 : (acctMktInsurance witKAfterR).toNat = 800 := by
-    simp only [witKAfterR, acctMktInsurance, byteArrayReadU64, byteArrayReadU32,
-      witK_read_any, show MktOff.insurance.toNat = 184 from rfl]
+  refine ⟨⟨witKBefore, witKAfterR, hLawR.1, hLawR.2, ?_, ?_, ?_, ?_, ?_, ?_⟩,
+    ⟨witKBefore, witKAfterW, hLawW.1, hLawW.2, ?_, ?_, ?_, ?_⟩⟩
+  all_goals
+    simp only [witKBefore, witKAfterR, witKAfterW, acctMktInsurance, acctMktInsFronted,
+      acctMktBuffer, byteArrayReadU64, byteArrayReadU32, witK_read_any,
+      show MktOff.insurance.toNat = 184 from rfl,
+      show MktOff.insFronted.toNat = 360 from rfl,
+      show MktOff.buffer.toNat = 400 from rfl]
     decide +kernel
-  have hI1000 : (acctMktInsurance witKAfterW).toNat = 1000 := by
-    simp only [witKAfterW, acctMktInsurance, byteArrayReadU64, byteArrayReadU32,
-      witK_read_any, show MktOff.insurance.toNat = 184 from rfl]
-    decide +kernel
-  have hF200 : (acctMktInsFronted witKAfterR).toNat = 200 := by
-    simp only [witKAfterR, acctMktInsFronted, byteArrayReadU64, byteArrayReadU32,
-      witK_read_any, show MktOff.insFronted.toNat = 360 from rfl]
-    decide +kernel
-  have hF0 : (acctMktInsFronted witKAfterW).toNat = 0 := by
-    simp only [witKAfterW, acctMktInsFronted, byteArrayReadU64, byteArrayReadU32,
-      witK_read_any, show MktOff.insFronted.toNat = 360 from rfl]
-    decide +kernel
-  have hB400R : (acctMktBuffer witKAfterR).toNat = 400 := by
-    simp only [witKAfterR, acctMktBuffer, byteArrayReadU64, byteArrayReadU32,
-      witK_read_any, show MktOff.buffer.toNat = 400 from rfl]
-    decide +kernel
-  have hB250 : (acctMktBuffer witKAfterW).toNat = 250 := by
-    simp only [witKAfterW, acctMktBuffer, byteArrayReadU64, byteArrayReadU32,
-      witK_read_any, show MktOff.buffer.toNat = 400 from rfl]
-    decide +kernel
-  exact ⟨⟨witKBefore, witKAfterR, hLawR.1, hLawR.2, hI900, hI800, hF100, hF200, hB400,
-      hB400R⟩,
-    ⟨witKBefore, witKAfterW, hLawW.1, hLawW.2, hB400, hB250, hI1000, hF0⟩⟩
 
 end Percolator.Verify.TypedCoreInsBufLink
 
