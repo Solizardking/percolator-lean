@@ -54,18 +54,18 @@ theorem valid_of_memEq {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {
 
 theorem wd_metasLen {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray}
     {recKey ownerKey destKey : Pubkey} {recData : ByteArray}
-    {insCash totSh dexIns dexVlt destBal burn payout : UInt64}
+    {insCash totSh dexIns dexVlt destBal vltSplBal burn payout : UInt64}
     (I : FixtureWdInputs c metas sg ix recKey ownerKey destKey recData
-      insCash totSh dexIns dexVlt destBal burn payout) :
+      insCash totSh dexIns dexVlt destBal vltSplBal burn payout) :
     metas.length = 10 := by
   rw [I.metasEq]
   rfl
 
 theorem wd_ndAll {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray}
     {recKey ownerKey destKey : Pubkey} {recData : ByteArray}
-    {insCash totSh dexIns dexVlt destBal burn payout : UInt64}
+    {insCash totSh dexIns dexVlt destBal vltSplBal burn payout : UInt64}
     (I : FixtureWdInputs c metas sg ix recKey ownerKey destKey recData
-      insCash totSh dexIns dexVlt destBal burn payout)
+      insCash totSh dexIns dexVlt destBal vltSplBal burn payout)
     (k : Nat) (hk : k < metas.length) :
     ((txAccSpecs c metas sg)[k]'(by
       rw [txAccSpecs_length]
@@ -79,9 +79,9 @@ theorem wd_acctOrEmpty {c : Chain} {k : Pubkey} {a : ChainAcct}
 
 theorem wd_slotKey {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray}
     {recKey ownerKey destKey : Pubkey} {recData : ByteArray}
-    {insCash totSh dexIns dexVlt destBal burn payout : UInt64} {s : SvmState}
+    {insCash totSh dexIns dexVlt destBal vltSplBal burn payout : UInt64} {s : SvmState}
     (I : FixtureWdInputs c metas sg ix recKey ownerKey destKey recData
-      insCash totSh dexIns dexVlt destBal burn payout)
+      insCash totSh dexIns dexVlt destBal vltSplBal burn payout)
     (hMem : s.mem = (serializeTx c metas sg ix fModProg).mem) (k : Nat) (hk : k < 10) :
     accKey s (accPtr ACC_MEM_LO (txAccSpecs c metas sg) k) =
       (metas[k]'((wd_metasLen I).symm ▸ hk)).key :=
@@ -91,9 +91,9 @@ theorem wd_slotKey {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix :
 
 theorem wd_slotOwner {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray}
     {recKey ownerKey destKey : Pubkey} {recData : ByteArray}
-    {insCash totSh dexIns dexVlt destBal burn payout : UInt64} {s : SvmState}
+    {insCash totSh dexIns dexVlt destBal vltSplBal burn payout : UInt64} {s : SvmState}
     (I : FixtureWdInputs c metas sg ix recKey ownerKey destKey recData
-      insCash totSh dexIns dexVlt destBal burn payout)
+      insCash totSh dexIns dexVlt destBal vltSplBal burn payout)
     (hMem : s.mem = (serializeTx c metas sg ix fModProg).mem) (k : Nat) (hk : k < 10) :
     accOwner s (accPtr ACC_MEM_LO (txAccSpecs c metas sg) k) =
       (c.acctOrEmpty (metas[k]'((wd_metasLen I).symm ▸ hk)).key).owner :=
@@ -103,9 +103,9 @@ theorem wd_slotOwner {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix
 
 theorem wd_slotLen {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray}
     {recKey ownerKey destKey : Pubkey} {recData : ByteArray}
-    {insCash totSh dexIns dexVlt destBal burn payout : UInt64} {s : SvmState}
+    {insCash totSh dexIns dexVlt destBal vltSplBal burn payout : UInt64} {s : SvmState}
     (I : FixtureWdInputs c metas sg ix recKey ownerKey destKey recData
-      insCash totSh dexIns dexVlt destBal burn payout)
+      insCash totSh dexIns dexVlt destBal vltSplBal burn payout)
     (hMem : s.mem = (serializeTx c metas sg ix fModProg).mem) (k : Nat) (hk : k < 10) :
     s.readU64 (accPtr ACC_MEM_LO (txAccSpecs c metas sg) k + ABI.accDataLenOffset) =
       UInt64.ofNat (c.acctOrEmpty (metas[k]'((wd_metasLen I).symm ▸ hk)).key).data.size :=
@@ -115,9 +115,9 @@ theorem wd_slotLen {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix :
 
 theorem wd_slotRead8 {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray}
     {recKey ownerKey destKey : Pubkey} {recData : ByteArray}
-    {insCash totSh dexIns dexVlt destBal burn payout : UInt64} {s : SvmState}
+    {insCash totSh dexIns dexVlt destBal vltSplBal burn payout : UInt64} {s : SvmState}
     (I : FixtureWdInputs c metas sg ix recKey ownerKey destKey recData
-      insCash totSh dexIns dexVlt destBal burn payout)
+      insCash totSh dexIns dexVlt destBal vltSplBal burn payout)
     (hMem : s.mem = (serializeTx c metas sg ix fModProg).mem)
     (k : Nat) (hk : k < 10) {a : ChainAcct}
     (hA : c.accts (metas[k]'((wd_metasLen I).symm ▸ hk)).key = some a)
@@ -130,9 +130,9 @@ theorem wd_slotRead8 {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix
 
 theorem wd_slotRead32 {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray}
     {recKey ownerKey destKey : Pubkey} {recData : ByteArray}
-    {insCash totSh dexIns dexVlt destBal burn payout : UInt64} {s : SvmState}
+    {insCash totSh dexIns dexVlt destBal vltSplBal burn payout : UInt64} {s : SvmState}
     (I : FixtureWdInputs c metas sg ix recKey ownerKey destKey recData
-      insCash totSh dexIns dexVlt destBal burn payout)
+      insCash totSh dexIns dexVlt destBal vltSplBal burn payout)
     (hMem : s.mem = (serializeTx c metas sg ix fModProg).mem)
     (k : Nat) (hk : k < 10) {a : ChainAcct}
     (hA : c.accts (metas[k]'((wd_metasLen I).symm ▸ hk)).key = some a)
@@ -145,9 +145,9 @@ theorem wd_slotRead32 {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {i
 
 theorem wd_slotRead64 {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray}
     {recKey ownerKey destKey : Pubkey} {recData : ByteArray}
-    {insCash totSh dexIns dexVlt destBal burn payout : UInt64} {s : SvmState}
+    {insCash totSh dexIns dexVlt destBal vltSplBal burn payout : UInt64} {s : SvmState}
     (I : FixtureWdInputs c metas sg ix recKey ownerKey destKey recData
-      insCash totSh dexIns dexVlt destBal burn payout)
+      insCash totSh dexIns dexVlt destBal vltSplBal burn payout)
     (hMem : s.mem = (serializeTx c metas sg ix fModProg).mem)
     (k : Nat) (hk : k < 10) {a : ChainAcct}
     (hA : c.accts (metas[k]'((wd_metasLen I).symm ▸ hk)).key = some a)
@@ -160,9 +160,9 @@ theorem wd_slotRead64 {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {i
 
 theorem wd_slotReadPk {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray}
     {recKey ownerKey destKey : Pubkey} {recData : ByteArray}
-    {insCash totSh dexIns dexVlt destBal burn payout : UInt64} {s : SvmState}
+    {insCash totSh dexIns dexVlt destBal vltSplBal burn payout : UInt64} {s : SvmState}
     (I : FixtureWdInputs c metas sg ix recKey ownerKey destKey recData
-      insCash totSh dexIns dexVlt destBal burn payout)
+      insCash totSh dexIns dexVlt destBal vltSplBal burn payout)
     (hMem : s.mem = (serializeTx c metas sg ix fModProg).mem)
     (k : Nat) (hk : k < 10) {a : ChainAcct}
     (hA : c.accts (metas[k]'((wd_metasLen I).symm ▸ hk)).key = some a)
@@ -175,9 +175,9 @@ theorem wd_slotReadPk {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {i
 
 theorem wd_slotInL {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray}
     {recKey ownerKey destKey : Pubkey} {recData : ByteArray}
-    {insCash totSh dexIns dexVlt destBal burn payout : UInt64} {s : SvmState}
+    {insCash totSh dexIns dexVlt destBal vltSplBal burn payout : UInt64} {s : SvmState}
     (I : FixtureWdInputs c metas sg ix recKey ownerKey destKey recData
-      insCash totSh dexIns dexVlt destBal burn payout)
+      insCash totSh dexIns dexVlt destBal vltSplBal burn payout)
     (hMem : s.mem = (serializeTx c metas sg ix fModProg).mem) (k : Nat) (hk : k < 10) :
     let p := accPtr ACC_MEM_LO (txAccSpecs c metas sg) k
     inAccMem p 88 ∧
@@ -191,7 +191,7 @@ theorem wd_slotInL {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix :
     have hMF := fMktData_fields I.insCashOk
     have hMntF := fMintData_fields
     have hDstF := fTokData_fields I.ownerOk I.destBalOk
-    have hVltF := fTokData_fields (Or.inl rfl) (Or.inl rfl)
+    have hVltF := fTokData_fields (Or.inl rfl) I.vltSplOk
     match k, hk with
     | 0, _ =>
       simp only [I.metasEq, List.getElem_cons_zero]
@@ -232,7 +232,7 @@ theorem wd_slotInL {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix :
     | 7, _ =>
       simp only [I.metasEq, List.getElem_cons_succ, List.getElem_cons_zero]
       rw [wd_acctOrEmpty I.a7]
-      change (fTokData fVaultKey 10000).size ≤ _
+      change (fTokData fVaultKey vltSplBal).size ≤ _
       omega
     | 8, _ =>
       simp only [I.metasEq, List.getElem_cons_succ, List.getElem_cons_zero]
@@ -252,9 +252,9 @@ theorem wd_slotInL {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix :
 
 theorem wd_slotDisj {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray}
     {recKey ownerKey destKey : Pubkey} {recData : ByteArray}
-    {insCash totSh dexIns dexVlt destBal burn payout : UInt64} {s : SvmState}
+    {insCash totSh dexIns dexVlt destBal vltSplBal burn payout : UInt64} {s : SvmState}
     (I : FixtureWdInputs c metas sg ix recKey ownerKey destKey recData
-      insCash totSh dexIns dexVlt destBal burn payout)
+      insCash totSh dexIns dexVlt destBal vltSplBal burn payout)
     (hMem : s.mem = (serializeTx c metas sg ix fModProg).mem)
     (i j : Nat) (hi : i < 10) (hj : j < 10) (hne : i ≠ j) :
     (AccountView.dataPtr (accPtr ACC_MEM_LO (txAccSpecs c metas sg) i)).toNat +

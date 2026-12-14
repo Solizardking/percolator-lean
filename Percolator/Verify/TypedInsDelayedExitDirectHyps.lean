@@ -22,7 +22,7 @@ open Percolator Percolator.Core Percolator.InsuranceModule
   Percolator.Verify.TypedInsWithdrawPayment Percolator.Verify.TypedCoreCpiDischarge
   Percolator.Verify.TypedInsDelayedExitDirectMono
 
-/-- Flat `.direct`-mode hypotheses for Insurance Op 2 (`Withdraw`) with positive `payout`. -/
+/-- Flat `.committed`-mode hypotheses for Insurance Op 2 (`Withdraw`) with positive `payout`. -/
 structure DirectWdFlatHyps (s : SvmState) (n : UInt64)
     (pool receipt owner dex mkt destTok mint vault tokProg percProg : AccountView)
     (progId : Ptr) (ix : LeanSVM.ByteSlice) (ins payout : UInt64)
@@ -60,7 +60,7 @@ structure DirectWdFlatHyps (s : SvmState) (n : UInt64)
   mktCash : s.readU64 (AccountView.dataPtr mkt + poolCashOff 0) = ins
   percMem : inAccMem percProg 88
   handler : s.cpiHandler = calleeLinkedProgramCpiHandler (accKey s percProg) Core.dispatch fallback
-  direct : s.linkedCalleeProgs = []
+  linked : s.linkedCalleeProgs.contains (pubkeyToBytes (accKey s percProg)) = true
   callerLen : s.callerProgramId.length = 32
   noBase : s.cpiBaselineMem = none
   callerSlots : ∀ a ∈ [dex, mkt, pool, destTok, mint, vault, tokProg], CallerAccount s a

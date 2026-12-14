@@ -91,8 +91,8 @@ private theorem peel_withdrawIns {cs cs' : SvmState} {specs : List SerializedAcc
   svm_symexec hRun 2
   exact ⟨hSz0, hSz1, hNe35, r1, r2, r3, hr1, hr2, hr3, hRun⟩
 
-/-- VM-level exact readback on `dex` (slot 0), `mkt` (slot 1), and `vault` (slot 5) header for
-    compiled `Core.dispatch` Op 9 (`WithdrawInsurance`) under `defaultCpiHandler`. -/
+/-- VM-level exact readback on `dex` (slot 0), `mkt` (slot 1), `dest` (slot 3), and `vault`
+    (slot 5) for compiled `Core.dispatch` Op 9 (`WithdrawInsurance`) under `defaultCpiHandler`. -/
 theorem core_withdraw_cs_post {cs cs' : SvmState} {specs : List SerializedAccSpec} {payout : UInt64}
     (hv : ValidSerializedInput cs ACC_MEM_LO specs 9) (hLen : specs.length = 7)
     (hSp : cs.stackSp = STACK_MEM_HI) (hHand : cs.cpiHandler = defaultCpiHandler)
@@ -106,6 +106,7 @@ theorem core_withdraw_cs_post {cs cs' : SvmState} {specs : List SerializedAccSpe
     (hSz5 : 165 ≤ (specs[5]'(by omega)).dataLen.toNat) (hDisp : Core.dispatch ACC_MEM_LO cs = .ok () cs') :
     let c0 := accPtr ACC_MEM_LO specs 0
     let c1 := accPtr ACC_MEM_LO specs 1
+    let c3 := accPtr ACC_MEM_LO specs 3
     let c5 := accPtr ACC_MEM_LO specs 5
     cs'.readU64 (AccountView.dataPtr c0 + DexOff.totalInsurance) =
       cs.readU64 (AccountView.dataPtr c0 + DexOff.totalInsurance) - payout ∧
@@ -117,8 +118,12 @@ theorem core_withdraw_cs_post {cs cs' : SvmState} {specs : List SerializedAccSpe
       ¬ inSpan (AccountView.dataPtr c0 + DexOff.vaultBalance) 8 x → cs'.mem x = cs.mem x) ∧
     (∀ x : Ptr, inSpanNat c1 (88 + 464) x → ¬ inSpan (AccountView.dataPtr c1 + MktOff.insurance) 8 x →
       cs'.mem x = cs.mem x) ∧
-    (accOwner cs' c5 = accOwner cs c5 ∧ cs'.readU64 (c5 + ABI.accDataLenOffset) = 165 ∧
-      cs'.readU64 (c5 + ABI.accLamportsOffset) = cs.readU64 (c5 + ABI.accLamportsOffset)) := by
+    (splBalance cs' c5 = splBalance cs c5 - payout ∧
+      ∀ x : Ptr, inSpanNat c5 (88 + 165) x → ¬ inSpan (AccountView.dataPtr c5 + 64) 8 x →
+        cs'.mem x = cs.mem x) ∧
+    (splBalance cs' c3 = splBalance cs c3 + payout ∧
+      ∀ x : Ptr, inSpanNat c3 (88 + 165) x → ¬ inSpan (AccountView.dataPtr c3 + 64) 8 x →
+        cs'.mem x = cs.mem x) := by
   obtain ⟨hSz0, hSz1, hNe35, r1, r2, r3, hr1, hr2, hr3, hRun⟩ := peel_withdrawIns hv hLen hNd hOp hAmt hDisp
   have hSt : STACK_MEM_HI.toNat < ACC_MEM_LO.toNat := by decide
   have hDsz : DexOff.size.toNat = 136 := rfl
@@ -151,7 +156,6 @@ theorem core_withdraw_cs_post {cs cs' : SvmState} {specs : List SerializedAccSpe
       ¬ inSpan (AccountView.dataPtr (accPtr ACC_MEM_LO specs 0) + DexOff.totalInsurance) 8 x →
       ¬ inSpan (AccountView.dataPtr (accPtr ACC_MEM_LO specs 0) + DexOff.vaultBalance) 8 x →
       s3.mem x = cs.mem x := fun x hx1 hx2 hx3 => by
-    dsimp only [s3, s2, s1]
     rw [mem_writeU64_outside_span _ _ _ _ (by omega) hx3, mem_writeU64_outside_span _ _ _ _ (by omega) hx2,
       mem_writeU64_outside_span _ _ _ _ (by omega) hx1]
   have hKeepR (k : Nat) (hk : k < 7) (hk0 : k ≠ 0) (hk1 : k ≠ 1) (p w : UInt64)
@@ -177,17 +181,16 @@ theorem core_withdraw_cs_post {cs cs' : SvmState} {specs : List SerializedAccSpe
       u64_add_ofNat_toNat_noWrap (k := 80) (by omega)
     exact (readU64_eq_of_memEqRange (by omega) (hKeepR k hk hk0 hk1 _ 8 (by omega) (by omega))).trans hBk.2.1
   have hDj53 : spansDisjoint (accPtr ACC_MEM_LO specs 5) 253 (accPtr ACC_MEM_LO specs 3) 253 := by
-    have hDj := hD 5 3 (by decide) (by decide) (by decide)
     have : (253 : UInt64).toNat = 253 := rfl
-    exact hDj.imp (fun h => by omega) (fun h => by omega)
+    exact (hD 5 3 (by decide) (by decide) (by decide)).imp (fun h => by omega) (fun h => by omega)
   have hSeed8 : (AccountView.keyPtr (accPtr ACC_MEM_LO specs 0)).toNat = (accPtr ACC_MEM_LO specs 0).toNat + 8 :=
     u64_add_ofNat_toNat_noWrap (k := 8) (by omega)
   have hSp3 : 449 ≤ s3.stackSp.toNat ∧ s3.stackSp.toNat ≤ STACK_MEM_HI.toNat := by
-    change 449 ≤ cs.stackSp.toNat ∧ cs.stackSp.toNat ≤ STACK_MEM_HI.toNat
-    rw [hSp]
+    have hs : s3.stackSp = STACK_MEM_HI := hSp
+    rw [hs]
     exact ⟨by decide, Nat.le_refl _⟩
-  obtain ⟨_, _, _, _, _, _, _, _, hOwn5, _, hDL5, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _,
-    hGenFr, _, hOwn5Pre, _, _, _, _, _⟩ :=
+  obtain ⟨_, _, _, _, _, _, hBal5, hBal3, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _,
+    _, _, _, _, _, _, _, _⟩ :=
     SplTokenSpecs.tokenTransferCheckedSigned_general_ok
       (defaultCpiHandler_satisfies_cpiPolicyAgave Pubkey.zero)
       (show s3.cpiHandler = defaultCpiHandler from hHand) hSp3.1 hSp3.2
@@ -203,43 +206,34 @@ theorem core_withdraw_cs_post {cs cs' : SvmState} {specs : List SerializedAccSpe
         rw [hKeepKey 5 (by decide) (by decide) (by decide), hKeepKey 3 (by decide) (by decide) (by decide)]
         exact fun hEq => hNe35 hEq.symm)
       hDj53 hRun
-  have hLam5 : cs'.readU64 (accPtr ACC_MEM_LO specs 5 + ABI.accLamportsOffset) =
-      cs.readU64 (accPtr ACC_MEM_LO specs 5 + ABI.accLamportsOffset) := by
+  have hDelFr : ∀ x : Ptr, STACK_MEM_HI.toNat ≤ x.toNat →
+      ¬ inSpan (AccountView.dataPtr (accPtr ACC_MEM_LO specs 5) + 64) 8 x →
+      ¬ inSpan (AccountView.dataPtr (accPtr ACC_MEM_LO specs 3) + 64) 8 x →
+      cs'.mem x = s3.mem x := by
     have : (4 : UInt64).toNat = 4 := rfl
     have h72D : (AccountView.dataPtr (accPtr ACC_MEM_LO specs 5) + 72).toNat =
         (accPtr ACC_MEM_LO specs 5).toNat + 160 := (u64_add_ofNat_toNat_noWrap (k := 72) (by omega)).trans (by omega)
     have h109D : (AccountView.dataPtr (accPtr ACC_MEM_LO specs 5) + 109).toNat =
         (accPtr ACC_MEM_LO specs 5).toNat + 197 := (u64_add_ofNat_toNat_noWrap (k := 109) (by omega)).trans (by omega)
-    have h72L : (accPtr ACC_MEM_LO specs 5 + ABI.accLamportsOffset).toNat =
-        (accPtr ACC_MEM_LO specs 5).toNat + 72 := u64_add_ofNat_toNat_noWrap (k := 72) (by omega)
-    exact (splSigned_preserves_src_lamports (show s3.cpiHandler = defaultCpiHandler from hHand)
+    exact splSigned_delZero_frame (show s3.cpiHandler = defaultCpiHandler from hHand)
       hSp3 ⟨by omega, by omega⟩ ((hKeepKey 6 (by decide) (by decide) (by decide)).trans hTokId)
-      ⟨by omega, by omega⟩ ⟨by omega, by omega⟩ hDj53
+      ⟨by omega, by omega⟩ ⟨by omega, by omega⟩
       ((readU32_eq_of_memEqRange (by omega)
         (hKeepR 5 (by decide) (by decide) (by decide) _ 4 (by omega) (by omega))).trans hDel0)
       ((readU32_eq_of_memEqRange (by omega)
-        (hKeepR 5 (by decide) (by decide) (by decide) _ 4 (by omega) (by omega))).trans hNonNat) hRun).trans
-      (readU64_eq_of_memEqRange (by omega) (hKeepR 5 (by decide) (by decide) (by decide) _ 8 (by omega) (by omega)))
+        (hKeepR 5 (by decide) (by decide) (by decide) _ 4 (by omega) (by omega))).trans hNonNat) hRun
+  have h5D : (AccountView.dataPtr (accPtr ACC_MEM_LO specs 5) + 64).toNat =
+      (accPtr ACC_MEM_LO specs 5).toNat + 152 := (u64_add_ofNat_toNat_noWrap (k := 64) (by omega)).trans (by omega)
+  have h3D : (AccountView.dataPtr (accPtr ACC_MEM_LO specs 3) + 64).toNat =
+      (accPtr ACC_MEM_LO specs 3).toNat + 152 := (u64_add_ofNat_toNat_noWrap (k := 64) (by omega)).trans (by omega)
   have hKeep01 (k : Nat) (hk : k < 7) (hk01 : k = 0 ∨ k = 1) (x : Ptr)
       (hx : inSpanNat (accPtr ACC_MEM_LO specs k) (specs[k]'(by omega)).stride.toNat x) : cs'.mem x = s3.mem x := by
     have hBk := hb k hk
     have hDj5 := hD k 5 hk (by decide) (by omega)
     have hDj3 := hD k 3 hk (by decide) (by omega)
-    have h5L : (accPtr ACC_MEM_LO specs 5 + ABI.accLamportsOffset).toNat = (accPtr ACC_MEM_LO specs 5).toNat + 72 :=
-      u64_add_ofNat_toNat_noWrap (k := 72) (by omega)
-    have h3L : (accPtr ACC_MEM_LO specs 3 + ABI.accLamportsOffset).toNat = (accPtr ACC_MEM_LO specs 3).toNat + 72 :=
-      u64_add_ofNat_toNat_noWrap (k := 72) (by omega)
-    have h5D : (AccountView.dataPtr (accPtr ACC_MEM_LO specs 5) + 64).toNat =
-        (accPtr ACC_MEM_LO specs 5).toNat + 152 := (u64_add_ofNat_toNat_noWrap (k := 64) (by omega)).trans (by omega)
-    have h3D : (AccountView.dataPtr (accPtr ACC_MEM_LO specs 3) + 64).toNat =
-        (accPtr ACC_MEM_LO specs 3).toNat + 152 := (u64_add_ofNat_toNat_noWrap (k := 64) (by omega)).trans (by omega)
-    have : (65 : UInt64).toNat = 65 := rfl
-    refine hGenFr x (Nat.le_trans hBk.1 hx.1) fun hFt => ?_
-    rcases hFt with hFt | hFt | hFt | hFt
-    · exact disj_span_out hDj5 hx ⟨by omega, by omega⟩ hFt
-    · exact disj_span_out hDj3 hx ⟨by omega, by omega⟩ hFt
-    · exact disj_span_out hDj5 hx ⟨by omega, by omega⟩ hFt
-    · exact disj_span_out hDj3 hx ⟨by omega, by omega⟩ hFt
+    unfold inSpanNat at hx
+    exact hDelFr x (by omega) (disj_span_out hDj5 hx ⟨by omega, by omega⟩)
+      (disj_span_out hDj3 hx ⟨by omega, by omega⟩)
   have hRd01 (k : Nat) (hk : k < 7) (hk01 : k = 0 ∨ k = 1) (p : Ptr)
       (hLo : (accPtr ACC_MEM_LO specs k).toNat ≤ p.toNat)
       (hHi : p.toNat + 8 ≤ (accPtr ACC_MEM_LO specs k).toNat + (specs[k]'(by omega)).stride.toNat) :
@@ -256,14 +250,15 @@ theorem core_withdraw_cs_post {cs cs' : SvmState} {specs : List SerializedAccSpe
     rcases hDj01 with hl | hr
     · exact Or.inl (by omega)
     · exact Or.inr (by omega)
-  have hOwn5Eq : accOwner cs' (accPtr ACC_MEM_LO specs 5) = accOwner cs (accPtr ACC_MEM_LO specs 5) := by
-    have hO5 : (AccountView.ownerPtr (accPtr ACC_MEM_LO specs 5)).toNat = (accPtr ACC_MEM_LO specs 5).toNat + 40 :=
-      u64_add_ofNat_toNat_noWrap (k := 40) (by omega)
-    have : (32 : UInt64).toNat = 32 := rfl
-    rw [hOwn5, ← hOwn5Pre]
-    exact readPubkey_eq_of_memEqRange (by omega)
-      (hKeepR 5 (by decide) (by decide) (by decide) _ 32 (by omega) (by omega))
-  refine ⟨?_, ?_, ?_, ?_, ?_, hOwn5Eq, hDL5, hLam5⟩
+  have hBal5Pre : splBalance s3 (accPtr ACC_MEM_LO specs 5) = splBalance cs (accPtr ACC_MEM_LO specs 5) :=
+    show s3.readU64 (AccountView.dataPtr (accPtr ACC_MEM_LO specs 5) + 64) = _ from
+      readU64_eq_of_memEqRange (by omega) (hKeepR 5 (by decide) (by decide) (by decide) _ 8 (by omega) (by omega))
+  have hBal3Pre : splBalance s3 (accPtr ACC_MEM_LO specs 3) = splBalance cs (accPtr ACC_MEM_LO specs 3) :=
+    show s3.readU64 (AccountView.dataPtr (accPtr ACC_MEM_LO specs 3) + 64) = _ from
+      readU64_eq_of_memEqRange (by omega) (hKeepR 3 (by decide) (by decide) (by decide) _ 8 (by omega) (by omega))
+  have hDj53S := hD 5 3 (by decide) (by decide) (by decide)
+  have h1 : (1 : UInt64).toNat = 1 := rfl
+  refine ⟨?_, ?_, ?_, ?_, ?_, ⟨hBal5Pre ▸ hBal5, fun x hx hN5 => ?_⟩, ⟨hBal3Pre ▸ hBal3, fun x hx hN3 => ?_⟩⟩
   · rw [hRd01 0 (by decide) (Or.inl rfl) _ (by omega) (by omega)]
     dsimp only [s3, s2, s1]
     rw [readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega) (Or.inl (by omega)),
@@ -288,6 +283,12 @@ theorem core_withdraw_cs_post {cs cs' : SvmState} {specs : List SerializedAccSpe
     exact (hKeep01 1 (by decide) (Or.inr rfl) x ⟨hx.1, by omega⟩).trans
       (hW3 x hnm (disj_span_out hDj01.symm ⟨hx.1, by omega⟩ ⟨by omega, by omega⟩)
         (disj_span_out hDj01.symm ⟨hx.1, by omega⟩ ⟨by omega, by omega⟩))
+  · unfold inSpanNat at hx
+    exact (hDelFr x (by omega) hN5 (disj_span_out hDj53S ⟨hx.1, by omega⟩ ⟨by omega, by omega⟩)).trans
+      (hKeepR 5 (by decide) (by decide) (by decide) x 1 (by omega) (by omega) x ⟨Nat.le_refl _, by omega⟩)
+  · unfold inSpanNat at hx
+    exact (hDelFr x (by omega) (disj_span_out hDj53S.symm ⟨hx.1, by omega⟩ ⟨by omega, by omega⟩) hN3).trans
+      (hKeepR 3 (by decide) (by decide) (by decide) x 1 (by omega) (by omega) x ⟨Nat.le_refl _, by omega⟩)
 
 #print axioms core_withdraw_cs_post
 

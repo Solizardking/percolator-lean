@@ -29,7 +29,7 @@ open Percolator Percolator.Core Percolator.InsuranceModule
 
 /-- Algebraic `InsReqPrep` + `pend0 = 0` + dispatch premises on `fChain0` and `fChainAfterCancel`. -/
 theorem fChain_reqPrep {rA : ByteArray} (hR : rA = fRecA0Data ∨ rA = fRecACancData) :
-    let c := fChainOf 100 rA fRecB0Data 4000 2000 4000 6000
+    let c := fChainOf 2900 rA fRecB0Data 4000 2000 4000 6000 5000 10000
     let sR := serializeTxWithCpi c fMetasR fSgR fIxR fModProg defaultCpiHandler
     let specs := txAccSpecs c fMetasR fSgR
     let v := accPtr ACC_MEM_LO specs
@@ -44,7 +44,7 @@ theorem fChain_reqPrep {rA : ByteArray} (hR : rA = fRecA0Data ∨ rA = fRecACanc
     sR.readU8 (ixS.ptr + 0) = 4 ∧
     sR.readU64 (ixS.ptr + 1) = 400 ∧
     sR.readU64 (AccountView.dataPtr (v 0) + InsPoolOff.withdrawDelaySlots) = 2800 := by
-  let c := fChainOf 100 rA fRecB0Data 4000 2000 4000 6000
+  let c := fChainOf 2900 rA fRecB0Data 4000 2000 4000 6000 5000 10000
   let sR := serializeTxWithCpi c fMetasR fSgR fIxR fModProg defaultCpiHandler
   have hB : AgaveTxBounds c fMetasR fSgR fIxR := by
     rcases hR with rfl | rfl
@@ -233,7 +233,7 @@ theorem fChain_reqPrep {rA : ByteArray} (hR : rA = fRecA0Data ∨ rA = fRecACanc
         decide
       fitUnlock := by
         rw [hDl2800]
-        change (100 : UInt64).toNat + (2800 : UInt64).toNat < 2 ^ 64
+        change (2900 : UInt64).toNat + (2800 : UInt64).toNat < 2 ^ 64
         decide
       room := ⟨by
         change 49 ≤ STACK_MEM_HI.toNat

@@ -17,24 +17,35 @@ open Percolator.Verify.TypedAuthenticModuleWithdrawFrame Percolator.Verify.Typed
 open Percolator.Verify.TypedShareLedgerIns Percolator.Verify.TypedInsQueueNiOppWdCpi
 open Percolator.Verify.TypedInsQueueNiOppDep
 
+private theorem validInput_with_linked {s0 : SvmState} {input : Ptr}
+    {specs : List SerializedAccSpec} {ixLen : UInt64} {linked : List (List UInt8)}
+    (hv : ValidSerializedInput s0 input specs ixLen) :
+    ValidSerializedInput { s0 with linkedCalleeProgs := linked } input specs ixLen :=
+  ⟨hv.aboveAccLo, hv.noWrap, hv.lenLt64, hv.numAccsEq, hv.slotsValid, hv.ixLenEq⟩
+
 /-- Compiled `InsuranceModule.handleWithdraw` under `AuthenticCpi` preserves every
 market byte outside its own pool's 8-byte cash field. -/
 theorem handleWithdraw_opp_byte {w : TypedWorld} {c : Chain} {metas : List TxAccMeta}
     {sg : List Pubkey} {ix : ByteArray} {modId : Pubkey} {hCpi : VerifyCpiHandler}
-    {t : SvmState} {v : InsLiquidityAccounts} {isBuf : Bool}
+    {linked : List (List UInt8)} {t : SvmState} {v : InsLiquidityAccounts} {isBuf : Bool}
     (bounds : AgaveTxBounds c metas sg ix) (hAuth : AuthenticCpi w hCpi)
-    (hKind : peekPoolKind ACC_MEM_LO (serializeTxWithCpi c metas sg ix modId hCpi) =
-      .ok (if isBuf then 1 else 0) (serializeTxWithCpi c metas sg ix modId hCpi))
-    (hRun : handleWithdraw ACC_MEM_LO (serializeTxWithCpi c metas sg ix modId hCpi) = .ok () t)
-    (hParse : v.Parsed ACC_MEM_LO (serializeTxWithCpi c metas sg ix modId hCpi))
-    (hCore : accKey (serializeTxWithCpi c metas sg ix modId hCpi) v.core = w.progId)
+    (hKind : peekPoolKind ACC_MEM_LO
+      { serializeTxWithCpi c metas sg ix modId hCpi with linkedCalleeProgs := linked } =
+      .ok (if isBuf then 1 else 0)
+        { serializeTxWithCpi c metas sg ix modId hCpi with linkedCalleeProgs := linked })
+    (hRun : handleWithdraw ACC_MEM_LO
+      { serializeTxWithCpi c metas sg ix modId hCpi with linkedCalleeProgs := linked } = .ok () t)
+    (hParse : v.Parsed ACC_MEM_LO
+      { serializeTxWithCpi c metas sg ix modId hCpi with linkedCalleeProgs := linked })
+    (hCore : accKey { serializeTxWithCpi c metas sg ix modId hCpi with linkedCalleeProgs := linked }
+      v.core = w.progId)
     (hMktLen : MktOff.size.toNat ≤
-      ((serializeTxWithCpi c metas sg ix modId hCpi).readU64
+      ({ serializeTxWithCpi c metas sg ix modId hCpi with linkedCalleeProgs := linked }.readU64
         (v.market + ABI.accDataLenOffset)).toNat)
     {bOff : Nat} (hbFit : bOff < MktOff.size.toNat)
     (hbDisj : let mOff := if isBuf then MktOff.buffer else MktOff.insurance
       bOff < mOff.toNat ∨ mOff.toNat + 8 ≤ bOff) :
-    let s := serializeTxWithCpi c metas sg ix modId hCpi
+    let s := { serializeTxWithCpi c metas sg ix modId hCpi with linkedCalleeProgs := linked }
     ∃ (h4 : 4 < metas.length),
       ((txAccSpecs c metas sg)[4]'(by rw [txAccSpecs_length]
                                       exact h4)).isDup = false ∧
@@ -42,7 +53,8 @@ theorem handleWithdraw_opp_byte {w : TypedWorld} {c : Chain} {metas : List TxAcc
       t.mem (v.market.dataPtr + UInt64.ofNat bOff) =
         s.mem (v.market.dataPtr + UInt64.ofNat bOff) := by
   intro s
-  have hv := serializeTxWithCpi_valid_input_of_bounds c metas sg ix modId hCpi bounds
+  have hv0 := serializeTxWithCpi_valid_input_of_bounds c metas sg ix modId hCpi bounds
+  have hv := validInput_with_linked (linked := linked) hv0
   unfold handleWithdraw at hRun
   obtain ⟨kind, uP, hPeek, hRunK⟩ := (bind_ok_iff ..).mp hRun
   have hInj := SvmStep.ok.inj (hPeek.symm.trans hKind)
@@ -58,7 +70,9 @@ theorem handleWithdraw_opp_byte {w : TypedWorld} {c : Chain} {metas : List TxAcc
   obtain ⟨hAdm, hRecSz, hStPre, hFrPre⟩ := wdPreWrites_facts hR120 hPre
   have hEqV : a = v := hAdm.parsed.unique hParse
   subst hEqV
-  obtain ⟨b, hNdB, ep0, ep1, _, ep3, ep4, ep5, ep6, ep7, ep8, ep9, _⟩ := deposit_bundle bounds hAdm
+  obtain ⟨b, hNdB, ep0, ep1, _, ep3, ep4, ep5, ep6, ep7, ep8, ep9, _⟩ :=
+    deposit_bundle bounds (TypedAuthenticModuleWithdraw.admission_strip_linked
+      (serializeTxWithCpi_valid_input_of_bounds c metas sg ix modId hCpi bounds) hAdm)
   have hLen10 : 10 ≤ metas.length := b.hLen
   have hSL : 10 ≤ (txAccSpecs c metas sg).length := by
     rw [txAccSpecs_length]

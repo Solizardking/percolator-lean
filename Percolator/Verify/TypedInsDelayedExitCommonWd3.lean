@@ -24,9 +24,9 @@ open Percolator Percolator.Core Percolator.InsuranceModule
 
 theorem common_wd_part3 {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray}
     {recKey ownerKey destKey : Pubkey} {recData : ByteArray}
-    {insCash totSh dexIns dexVlt destBal burn payout : UInt64} {s : SvmState}
+    {insCash totSh dexIns dexVlt destBal vltSplBal burn payout : UInt64} {s : SvmState}
     (I : FixtureWdInputs c metas sg ix recKey ownerKey destKey recData
-      insCash totSh dexIns dexVlt destBal burn payout)
+      insCash totSh dexIns dexVlt destBal vltSplBal burn payout)
     (hMem : s.mem = (serializeTx c metas sg ix fModProg).mem) :
     let specs := txAccSpecs c metas sg
     let v := accPtr ACC_MEM_LO specs
@@ -54,7 +54,7 @@ theorem common_wd_part3 {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} 
   have hMLen := wd_metasLen I
   have hPF := fPoolData_fields I.totShOk
   have hMF := fMktData_fields I.insCashOk
-  have hVltF := fTokData_fields (Or.inl rfl) (Or.inl rfl)
+  have hVltF := fTokData_fields (Or.inl rfl) I.vltSplOk
   have hA0 : c.accts (metas[0]'(by omega)).key =
       some (wAcct fInsPool fModProg (fPoolData 0 1 totSh)) := by
     simp only [I.metasEq]
@@ -67,7 +67,7 @@ theorem common_wd_part3 {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} 
     simp only [I.metasEq]
     exact I.a4
   have hA7 : c.accts (metas[7]'(by omega)).key =
-      some (wAcct fVaultKey splTokenProgId (fTokData fVaultKey 10000)) := by
+      some (wAcct fVaultKey splTokenProgId (fTokData fVaultKey vltSplBal)) := by
     simp only [I.metasEq]
     exact I.a7
   have hL0 : s.readU64 (accPtr ACC_MEM_LO (txAccSpecs c metas sg) 0 + ABI.accDataLenOffset) =
@@ -91,7 +91,7 @@ theorem common_wd_part3 {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} 
   have hL7 : s.readU64 (accPtr ACC_MEM_LO (txAccSpecs c metas sg) 7 + ABI.accDataLenOffset) =
       165 := by
     rw [wd_slotLen I hMem 7 (by decide), wd_acctOrEmpty hA7]
-    change UInt64.ofNat (fTokData fVaultKey 10000).size = 165
+    change UInt64.ofNat (fTokData fVaultKey vltSplBal).size = 165
     rw [hVltF.1]
     rfl
   have hMP : MAX_PERMITTED_DATA_INCREASE.toNat = 10240 := rfl

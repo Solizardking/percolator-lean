@@ -191,9 +191,90 @@ theorem prop_readU64_of_bytes {m1 m2 : UInt64 → UInt8} {p1 p2 off : Ptr} {len 
   rw [ptr_add_ofNat_eq (by omega), ptr_add_ofNat_eq (by omega)]
   exact hPB (off.toNat + j) (by omega)
 
+theorem spl_slot_prop_pack {P u cs cs' : SvmState} {call : CpiCallArgs}
+    {percProg dex mkt pool destTok mint vault tokProg v : AccountView} {ix : LeanSVM.ByteSlice}
+    {k : Nat} {pI res : UInt64}
+    (wire : CpiInvokeSpec P u call percProg ix (withdrawEntries dex mkt pool destTok mint vault tokProg)
+      [dex, mkt, pool, destTok, mint, vault, tokProg])
+    (hHi : P.stackSp.toNat ≤ STACK_MEM_HI.toNat)
+    (hMems : ∀ a ∈ [dex, mkt, pool, destTok, mint, vault, tokProg], inAccMem a 88)
+    (hNodup : ([dex, mkt, pool, destTok, mint, vault, tokProg].map (accKey P)).Nodup)
+    (hLens : ∀ a ∈ [dex, mkt, pool, destTok, mint, vault, tokProg],
+      a.dataPtr.toNat + (P.readU64 (a + ABI.accDataLenOffset)).toNat +
+        MAX_PERMITTED_DATA_INCREASE.toNat < 2 ^ 64 ∧
+      P.readU64 (a + ABI.accDataLenOffset) ≤ MAX_ACCOUNT_DATA_LEN)
+    (hM : marshalCpiCalleeState (accKey P percProg) u.mem (call.inv u) = some cs)
+    (hSLen : (cpiCalleeAccSpecs u.mem (call.inv u)).length = 7)
+    (hk : k < 7) (hVk : [dex, mkt, pool, destTok, mint, vault, tokProg][k]? = some v)
+    (hIk : (call.inv u).infos[k]? = some (expectedCpiInfo P pI v))
+    (hVLen : P.readU64 (v + ABI.accDataLenOffset) = 165)
+    (hCk : (accPtr ACC_MEM_LO (cpiCalleeAccSpecs u.mem (call.inv u)) k).toNat + 88 + 165 < 2 ^ 64)
+    (hLamCs : cs.readU64 (accPtr ACC_MEM_LO (cpiCalleeAccSpecs u.mem (call.inv u)) k +
+        ABI.accLamportsOffset) = memReadU64 u.mem (v + ABI.accLamportsOffset))
+    (hDLk : cs.readU64 (accPtr ACC_MEM_LO (cpiCalleeAccSpecs u.mem (call.inv u)) k +
+        ABI.accDataLenOffset) = P.readU64 (v + ABI.accDataLenOffset))
+    (hOwnk : accOwner cs (accPtr ACC_MEM_LO (cpiCalleeAccSpecs u.mem (call.inv u)) k) = accOwner P v)
+    (hPL : memReadU64 (proposal call u) (v + ABI.accLamportsOffset) =
+      cs'.readU64 (accPtr ACC_MEM_LO (cpiCalleeAccSpecs u.mem (call.inv u)) k + ABI.accLamportsOffset))
+    (hPD : memReadU64 (proposal call u) (v + ABI.accDataLenOffset) =
+      cs'.readU64 (accPtr ACC_MEM_LO (cpiCalleeAccSpecs u.mem (call.inv u)) k + ABI.accDataLenOffset))
+    (hPO : ∀ j < 32, proposal call u (AccountView.ownerPtr v + UInt64.ofNat j) =
+      cs'.mem (accPtr ACC_MEM_LO (cpiCalleeAccSpecs u.mem (call.inv u)) k +
+        ABI.accOwnerOffset + UInt64.ofNat j))
+    (hPB : ∀ off < (P.readU64 (v + ABI.accDataLenOffset)).toNat,
+      proposal call u (AccountView.dataPtr v + UInt64.ofNat off) =
+        cs'.mem (AccountView.dataPtr (accPtr ACC_MEM_LO (cpiCalleeAccSpecs u.mem (call.inv u)) k) +
+          UInt64.ofNat off))
+    (hBal : splBalance cs' (accPtr ACC_MEM_LO (cpiCalleeAccSpecs u.mem (call.inv u)) k) = res)
+    (hOut : ∀ x : Ptr, inSpanNat (accPtr ACC_MEM_LO (cpiCalleeAccSpecs u.mem (call.inv u)) k) (88 + 165) x →
+      ¬ inSpan (AccountView.dataPtr (accPtr ACC_MEM_LO (cpiCalleeAccSpecs u.mem (call.inv u)) k) + 64) 8 x →
+      cs'.mem x = cs.mem x) :
+    memReadU64 (proposal call u) (v + ABI.accLamportsOffset) = memReadU64 u.mem (v + ABI.accLamportsOffset) ∧
+    memReadU64 (proposal call u) (v + ABI.accDataLenOffset) = memReadU64 u.mem (v + ABI.accDataLenOffset) ∧
+    (∀ j < 32, proposal call u (AccountView.ownerPtr v + UInt64.ofNat j) =
+      u.mem (AccountView.ownerPtr v + UInt64.ofNat j)) ∧
+    memReadU64 (proposal call u) (AccountView.dataPtr v + 64) = res ∧
+    (∀ off < 165, ¬ (64 ≤ off ∧ off < 72) →
+      proposal call u (AccountView.dataPtr v + UInt64.ofNat off) =
+        P.mem (AccountView.dataPtr v + UInt64.ofNat off)) := by
+  have hVMem : v ∈ [dex, mkt, pool, destTok, mint, vault, tokProg] := List.mem_of_getElem? hVk
+  have h10240 : MAX_PERMITTED_DATA_INCREASE.toNat = 10240 := rfl
+  have h165 : (165 : UInt64).toNat = 165 := rfl
+  have hVDL : (AccountView.dataPtr v).toNat + 165 + 10240 < 2 ^ 64 := by
+    have h := (hLens v hVMem).1
+    rw [hVLen, h165, h10240] at h
+    exact h
+  have h64 : (64 : UInt64).toNat = 64 := rfl
+  have h8 : (8 : UInt64).toNat = 8 := rfl
+  have hDk := dataPtr_toNat_of_lt (a := accPtr ACC_MEM_LO (cpiCalleeAccSpecs u.mem (call.inv u)) k) (by omega)
+  have hS1 : (AccountView.dataPtr (accPtr ACC_MEM_LO (cpiCalleeAccSpecs u.mem (call.inv u)) k) + 64).toNat =
+      (accPtr ACC_MEM_LO (cpiCalleeAccSpecs u.mem (call.inv u)) k).toNat + 88 + 64 :=
+    (u64_add_ofNat_toNat_noWrap (k := 64) (by omega)).trans (by omega)
+  obtain ⟨hL, hD, hO⟩ := hdr_kept_of_cs_keep (k := k) (by omega) wire hHi (hMems v hVMem)
+    (by omega) hLamCs hDLk fun x hx =>
+      hOut x ⟨hx.1, Nat.lt_of_lt_of_le hx.2 (by omega)⟩ (noIn_hdr (by omega) hx)
+  rw [hVLen] at hPB
+  refine ⟨hPL.trans hL, hPD.trans hD,
+    owner_prop_of_cs_eq wire hHi (hMems v hVMem) (by omega) hPO (hO.trans hOwnk),
+    (prop_readU64_of_bytes (len := 165) (by omega) (by omega) (by decide) hPB).trans hBal,
+    fun off hoff hno => ?_⟩
+  have hOk : (AccountView.dataPtr (accPtr ACC_MEM_LO (cpiCalleeAccSpecs u.mem (call.inv u)) k) +
+      UInt64.ofNat off).toNat =
+      (accPtr ACC_MEM_LO (cpiCalleeAccSpecs u.mem (call.inv u)) k).toNat + 88 + off :=
+    (u64_add_ofNat_toNat_noWrap (by omega)).trans (by omega)
+  have hU64 : UInt64.size = 2 ^ 64 := rfl
+  have hOffT : (UInt64.ofNat off).toNat = off := UInt64.toNat_ofNat_of_lt (by omega)
+  exact (hPB off hoff).trans ((hOut _ ⟨by omega, by omega⟩ (fun hIn => by
+    unfold inSpan at hIn
+    omega)).trans (cpi7_data_byte wire hHi hMems hNodup hM k hk hVk hIk
+    (off := UInt64.ofNat off) (by
+      rw [hVLen, hOffT]
+      exact hoff) (by omega)))
+
 #print axioms byte_eq_of_memReadPubkey_eq
 #print axioms hdr_kept_of_cs_keep
 #print axioms owner_prop_of_cs_eq
+#print axioms spl_slot_prop_pack
 
 end Percolator.Verify.TypedInsDelayedExitDirectHelpers
 

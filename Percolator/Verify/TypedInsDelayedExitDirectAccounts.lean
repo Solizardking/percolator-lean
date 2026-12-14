@@ -2,12 +2,12 @@ import Percolator.Verify.TypedInsDelayedExitDirectProp
 import LeanSVM.Verify.Hygiene
 
 /-!
-# Direct-Mode Post-CPI Account Readback for Insurance Withdraw (Issue #148)
+# Committed-Mode Post-CPI Account Readback for Insurance Withdraw (Issue #148)
 
 Combines `direct_withdraw_proposal_post`, `preserve_span_meta` + `pool_meta_ro`,
-`CpiForwardSpec.writeback_view_owned_u64`/`_u8`, `readU64_kept_of_prop`, `owner_kept_of_prop`,
-and `direct_vault_data_not_writable` into exact `.direct`-mode post-CPI account readback on
-`pool`, `dex`, `mkt`, and `vault`.
+`CpiCommitted.committed_view_u64`, `committed_view_u8`, `readU64_kept_of_prop`, and
+`owner_kept_of_prop` into exact `.committed`-mode post-CPI account readback on `pool`, `dex`,
+`mkt`, `vault` (`splBalance - payout`), and `destTok` (`splBalance + payout`).
 -/
 
 set_option autoImplicit false
@@ -17,7 +17,7 @@ namespace Percolator.Verify.TypedInsDelayedExitDirectAccounts
 open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritable requireKeyEq
   requireKeyNe getClockSlot
 open LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.DoStep
-  LeanSVM.Verify.CpiInvokeAuto
+  LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.CpiCommitted
 open LeanSVM.Verify.WireAuto.CpiBufAuto (inAccMem)
 open Percolator Percolator.Core Percolator.InsuranceModule
   Percolator.Verify.TypedInsCpiForward Percolator.Verify.TypedInsWithdrawExists
@@ -25,8 +25,8 @@ open Percolator Percolator.Core Percolator.InsuranceModule
   Percolator.Verify.TypedInsDelayedExitDirectCpi
   Percolator.Verify.TypedInsDelayedExitDirectProp
 
-/-- Exact `.direct`-mode post-CPI account readback on `pool`, `dex`, `mkt`, and `vault` after
-    `InsuranceModule.handleWithdraw` forwards to compiled `Core.dispatch` Op 9. -/
+/-- Exact `.committed`-mode post-CPI account readback on `pool`, `dex`, `mkt`, `vault`, and
+    `destTok` after `InsuranceModule.handleWithdraw` forwards to compiled `Core.dispatch` Op 9. -/
 theorem direct_withdraw_accounts_readback {P u t : SvmState}
     {percProg dex mkt pool destTok mint vault tokProg : AccountView}
     {payout : UInt64} {fallback : VerifyCpiHandler}
@@ -36,7 +36,7 @@ theorem direct_withdraw_accounts_readback {P u t : SvmState}
     (hBytes : memReadBytes u.mem ((WL P dex mkt pool destTok mint vault tokProg).call.inv u).dataPtr 9 =
       [IxOp.withdrawInsurance] ++ u64ToLeBytes payout)
     (hHi : P.stackSp.toNat ≤ STACK_MEM_HI.toNat) (hProgMem : inAccMem percProg 88)
-    (hDirect : u.linkedCalleeProgs = [])
+    (hLinked : u.linkedCalleeProgs.contains (pubkeyToBytes (accKey P percProg)) = true)
     (hHand : P.cpiHandler = calleeLinkedProgramCpiHandler (accKey P percProg) Core.dispatch fallback)
     (hMems : ∀ a ∈ [dex, mkt, pool, destTok, mint, vault, tokProg], inAccMem a 88)
     (hNodup : ([dex, mkt, pool, destTok, mint, vault, tokProg].map (accKey P)).Nodup)
@@ -47,8 +47,6 @@ theorem direct_withdraw_accounts_readback {P u t : SvmState}
     (hSlotsDisj : [dex, mkt, pool, destTok, mint, vault, tokProg].Pairwise fun a b =>
       a.toNat + 88 + (P.readU64 (a + ABI.accDataLenOffset)).toNat ≤ b.toNat ∨
       b.toNat + 88 + (P.readU64 (b + ABI.accDataLenOffset)).toNat ≤ a.toNat)
-    (hDexOwn : accOwner P dex = accKey P percProg) (hMktOwn : accOwner P mkt = accKey P percProg)
-    (hVaultOwn : accOwner P vault = splTokenProgId) (hCoreNeSpl : accKey P percProg ≠ splTokenProgId)
     (hTokId : accKey P tokProg = splTokenProgId)
     (hDexLen : P.readU64 (dex + ABI.accDataLenOffset) = 136)
     (hMktLen : P.readU64 (mkt + ABI.accDataLenOffset) = 464)
@@ -59,10 +57,6 @@ theorem direct_withdraw_accounts_readback {P u t : SvmState}
       pool.toNat + 256 ≤ a.toNat ∨
       a.dataPtr.toNat + (P.readU64 (a + ABI.accDataLenOffset)).toNat +
         MAX_PERMITTED_DATA_INCREASE.toNat ≤ pool.toNat)
-    (hVaultOut : ∀ a ∈ [dex, mkt, pool, destTok, mint, tokProg],
-      vault.dataPtr.toNat + 165 ≤ a.toNat ∨
-      a.dataPtr.toNat + (P.readU64 (a + ABI.accDataLenOffset)).toNat +
-        MAX_PERMITTED_DATA_INCREASE.toNat ≤ vault.dataPtr.toNat)
     (hVaultDel0 : P.readU32 (AccountView.dataPtr vault + 72) = 0)
     (hVaultNN : P.readU32 (AccountView.dataPtr vault + 109) = 0) :
     AccMemUnchanged P t pool 256 ∧
@@ -86,18 +80,25 @@ theorem direct_withdraw_accounts_readback {P u t : SvmState}
     (accOwner t vault = accOwner P vault ∧
       t.readU64 (vault + ABI.accLamportsOffset) = P.readU64 (vault + ABI.accLamportsOffset) ∧
       t.readU64 (vault + ABI.accDataLenOffset) = 165 ∧
-      (∀ off < 165,
+      splBalance t vault = splBalance P vault - payout ∧
+      (∀ off < 165, ¬ (64 ≤ off ∧ off < 72) →
         t.mem (AccountView.dataPtr vault + UInt64.ofNat off) =
-          P.mem (AccountView.dataPtr vault + UInt64.ofNat off))) := by
+          P.mem (AccountView.dataPtr vault + UInt64.ofNat off))) ∧
+    (accOwner t destTok = accOwner P destTok ∧
+      t.readU64 (destTok + ABI.accLamportsOffset) = P.readU64 (destTok + ABI.accLamportsOffset) ∧
+      t.readU64 (destTok + ABI.accDataLenOffset) = 165 ∧
+      splBalance t destTok = splBalance P destTok + payout ∧
+      (∀ off < 165, ¬ (64 ≤ off ∧ off < 72) →
+        t.mem (AccountView.dataPtr destTok + UInt64.ofNat off) =
+          P.mem (AccountView.dataPtr destTok + UInt64.ofNat off))) := by
   let views := [dex, mkt, pool, destTok, mint, vault, tokProg]
   let call := (WL P dex mkt pool destTok mint vault tokProg).call
   have hSt : STACK_MEM_HI.toNat < ACC_MEM_LO.toNat := by decide
   have hWins : ∀ a ∈ views, AccWindow a := fun a ha => AccWindow.of_inAccMem88 (hMems a ha)
-  have hWP : AccWindow percProg := AccWindow.of_inAccMem88 hProgMem
-  obtain ⟨⟨h0L, h0D, h0O, h0Tot, h0Vlt, h0B⟩, ⟨h1L, h1D, h1O, h1Ins, h1B⟩, ⟨h5L, h5D, h5O⟩⟩ :=
+  obtain ⟨⟨h0L, h0D, h0O, h0Tot, h0Vlt, h0B⟩, ⟨h1L, h1D, h1O, h1Ins, h1B⟩,
+      ⟨h5L, h5D, h5O, h5Bal, h5B⟩, ⟨h3L, h3D, h3O, h3Bal, h3B⟩⟩ :=
     direct_withdraw_proposal_post spec hBytes hHi hProgMem hHand hMems hNodup hLens hSlotsDisj
       hTokId hDexLen hMktLen hDestLen hMintLen hVaultLen hVaultDel0 hVaultNN
-  have hU64 : UInt64.size = 2 ^ 64 := rfl
   have hPoolKeep : AccMemUnchanged P t pool 256 := by
     have hPM := hMems pool (by simp)
     have hPM1 := hPM.1
@@ -143,63 +144,86 @@ theorem direct_withdraw_accounts_readback {P u t : SvmState}
       omega) (by
       have := hMV.2
       omega) hEq
-  obtain ⟨_, hRes0⟩ := resolve_mem views call.infosPtr hNodup (a := dex) (by simp [views])
-  obtain ⟨_, hRes1⟩ := resolve_mem views call.infosPtr hNodup (a := mkt) (by simp [views])
-  have hMode : cpiModeOf u ((WL P dex mkt pool destTok mint vault tokProg).call.inv u) = .direct := by
+  obtain ⟨_, hRes0⟩ := CpiCommitted.resolve_mem views call.infosPtr hNodup (a := dex) (by simp [views])
+  obtain ⟨_, hRes1⟩ := CpiCommitted.resolve_mem views call.infosPtr hNodup (a := mkt) (by simp [views])
+  obtain ⟨_, hRes3⟩ := CpiCommitted.resolve_mem views call.infosPtr hNodup (a := destTok) (by simp [views])
+  obtain ⟨_, hRes5⟩ := CpiCommitted.resolve_mem views call.infosPtr hNodup (a := vault) (by simp [views])
+  have hMode : cpiModeOf u (call.inv u) = .committed := by
+    have hPkEq : memReadBytes u.mem (call.inv u).progKeyPtr 32 = pubkeyToBytes (accKey P percProg) := by
+      rw [spec.wire.programPtr]
+      have hK8 : (percProg.keyPtr).toNat = percProg.toNat + 8 :=
+        u64_add_ofNat_toNat_noWrap (k := 8) (by
+          have := hProgMem.2
+          omega)
+      have hAbv : memReadPubkey u.mem percProg.keyPtr = accKey P percProg :=
+        (memReadPubkey_eq_readPubkey u _).trans (readPubkey_eq_of_memEqRange (by
+          have := hProgMem.2
+          omega) fun y hy => spec.wire.above y (by
+          unfold inSpan at hy
+          have := hProgMem.1
+          omega))
+      rw [← hAbv]
+      exact memReadBytes_32_eq_pubkeyToBytes_mem u.mem percProg.keyPtr
     unfold cpiModeOf
-    rw [hDirect]
+    rw [hPkEq, hLinked]
     rfl
   have hW0 := hWins dex (by simp [views])
   have hW1 := hWins mkt (by simp [views])
-  have hVL := (hLens vault (by simp)).1
-  rw [hVaultLen] at hVL
+  have hW3 := hWins destTok (by simp [views])
+  have hW5 := hWins vault (by simp [views])
   refine ⟨hPoolKeep,
     ⟨owner_kept_of_prop spec hHi (hMems dex (by simp)) h0O,
       hMkLam dex (by simp [views]) h0L,
       (hMkDL dex (by simp [views]) h0D).trans hDexLen,
-      (spec.writeback_view_owned_u64 hHi hW0 hWP hWins (i := 0) (w := 1) (sg := 0)
-        rfl hRes0 (by decide) hDexOwn (hLens dex (by simp)).1 (by
+      (committed_view_u64 spec hHi hW0 hWins (i := 0) (w := 1) (sg := 0)
+        rfl hRes0 (by decide) hMode (hLens dex (by simp)).2 (by
           rw [hDexLen]
           decide)).trans h0Tot,
-      (spec.writeback_view_owned_u64 hHi hW0 hWP hWins (i := 0) (w := 1) (sg := 0)
-        rfl hRes0 (by decide) hDexOwn (hLens dex (by simp)).1 (by
+      (committed_view_u64 spec hHi hW0 hWins (i := 0) (w := 1) (sg := 0)
+        rfl hRes0 (by decide) hMode (hLens dex (by simp)).2 (by
           rw [hDexLen]
           decide)).trans h0Vlt,
       fun off hoff hnt hnv =>
-        (spec.writeback_view_owned_u8 hHi hW0 hWP hWins (i := 0) (w := 1) (sg := 0)
-          rfl hRes0 (by decide) hDexOwn (hLens dex (by simp)).1 (off := UInt64.ofNat off) (by
-            have hO : (UInt64.ofNat off).toNat = off := UInt64.toNat_ofNat_of_lt (by omega)
-            rw [hDexLen, hO]
+        (committed_view_u8 spec hHi hW0 hWins (i := 0) (w := 1) (sg := 0)
+          rfl hRes0 (by decide) hMode (hLens dex (by simp)).2 (by
+            rw [hDexLen]
             exact hoff)).trans (h0B off hoff hnt hnv)⟩,
     ⟨owner_kept_of_prop spec hHi (hMems mkt (by simp)) h1O,
       hMkLam mkt (by simp [views]) h1L,
       (hMkDL mkt (by simp [views]) h1D).trans hMktLen,
-      (spec.writeback_view_owned_u64 hHi hW1 hWP hWins (i := 1) (w := 1) (sg := 0)
-        rfl hRes1 (by decide) hMktOwn (hLens mkt (by simp)).1 (by
+      (committed_view_u64 spec hHi hW1 hWins (i := 1) (w := 1) (sg := 0)
+        rfl hRes1 (by decide) hMode (hLens mkt (by simp)).2 (by
           rw [hMktLen]
           decide)).trans h1Ins,
       fun off hoff hnm =>
-        (spec.writeback_view_owned_u8 hHi hW1 hWP hWins (i := 1) (w := 1) (sg := 0)
-          rfl hRes1 (by decide) hMktOwn (hLens mkt (by simp)).1 (off := UInt64.ofNat off) (by
-            have hO : (UInt64.ofNat off).toNat = off := UInt64.toNat_ofNat_of_lt (by omega)
-            rw [hMktLen, hO]
+        (committed_view_u8 spec hHi hW1 hWins (i := 1) (w := 1) (sg := 0)
+          rfl hRes1 (by decide) hMode (hLens mkt (by simp)).2 (by
+            rw [hMktLen]
             exact hoff)).trans (h1B off hoff hnm)⟩,
     ⟨owner_kept_of_prop spec hHi (hMems vault (by simp)) h5O,
       hMkLam vault (by simp [views]) h5L,
       (hMkDL vault (by simp [views]) h5D).trans hVaultLen,
-      fun off hoff => by
-        rw [spec.ok.writeback, hMode,
-          direct_vault_data_not_writable spec.wire hHi hProgMem hMems hLens hVaultOwn hCoreNeSpl hVaultOut hoff]
-        simp only [Bool.false_eq_true, ↓reduceIte]
-        have hMV := hMems vault (by simp)
-        have hVD := dataPtr_toNat_of_lt (a := vault) hMV.2
-        have hVX : (AccountView.dataPtr vault + UInt64.ofNat off).toNat = vault.toNat + 88 + off :=
-          (u64_add_ofNat_toNat_noWrap (by
-            have : (165 : UInt64).toNat = 165 := rfl
-            omega)).trans (by omega)
-        exact spec.wire.above _ (by
-          have := hMV.1
-          omega)⟩⟩
+      (committed_view_u64 spec hHi hW5 hWins (i := 5) (w := 1) (sg := 0)
+        rfl hRes5 (by decide) hMode (hLens vault (by simp)).2 (off := 64) (by
+          rw [hVaultLen]
+          decide)).trans h5Bal,
+      fun off hoff hno =>
+        (committed_view_u8 spec hHi hW5 hWins (i := 5) (w := 1) (sg := 0)
+          rfl hRes5 (by decide) hMode (hLens vault (by simp)).2 (by
+            rw [hVaultLen]
+            exact hoff)).trans (h5B off hoff hno)⟩,
+    ⟨owner_kept_of_prop spec hHi (hMems destTok (by simp)) h3O,
+      hMkLam destTok (by simp [views]) h3L,
+      (hMkDL destTok (by simp [views]) h3D).trans hDestLen,
+      (committed_view_u64 spec hHi hW3 hWins (i := 3) (w := 1) (sg := 0)
+        rfl hRes3 (by decide) hMode (hLens destTok (by simp)).2 (off := 64) (by
+          rw [hDestLen]
+          decide)).trans h3Bal,
+      fun off hoff hno =>
+        (committed_view_u8 spec hHi hW3 hWins (i := 3) (w := 1) (sg := 0)
+          rfl hRes3 (by decide) hMode (hLens destTok (by simp)).2 (by
+            rw [hDestLen]
+            exact hoff)).trans (h3B off hoff hno)⟩⟩
 
 #print axioms direct_withdraw_accounts_readback
 

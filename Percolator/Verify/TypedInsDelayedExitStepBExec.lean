@@ -1,3 +1,4 @@
+import Percolator.Verify.TypedInsDelayedExitBridge
 import Percolator.Verify.TypedInsDelayedExitCommonWd1
 import Percolator.Verify.TypedInsDelayedExitCommonWd2
 import Percolator.Verify.TypedInsDelayedExitCommonWd3
@@ -9,7 +10,7 @@ import LeanSVM.Verify.Hygiene
 
 Instantiates `DirectWdFlatHyps` on `fStateB` via `common_wd_part1`/`part2`/`part3` (zero kernel
 evaluation of `serializeMem`) and applies `direct_withdraw_exec_and_readback` to obtain compiled
-`InsuranceModule.dispatch ACC_MEM_LO fStateB = .ok () postB` plus exact 4-account readback.
+`InsuranceModule.dispatch ACC_MEM_LO fStateB = .ok () postB` plus exact 5-account readback.
 -/
 
 set_option autoImplicit false
@@ -21,6 +22,7 @@ open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritabl
 open LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.DoStep
 open Percolator Percolator.Core Percolator.InsuranceModule
   Percolator.Verify.TypedInsWithdrawExists Percolator.Verify.TypedCoreCpiDischarge
+  Percolator.Verify.TypedInsDelayedExitBridge
   Percolator.Verify.TypedInsDelayedExitFixture Percolator.Verify.TypedInsDelayedExitStepsA
   Percolator.Verify.TypedInsDelayedExitCommonBytes
   Percolator.Verify.TypedInsDelayedExitCommonWd1
@@ -30,7 +32,7 @@ open Percolator Percolator.Core Percolator.InsuranceModule
   Percolator.Verify.TypedInsDelayedExitDirectWd
 
 def fSpecsB : List SerializedAccSpec := txAccSpecs (fChain1 0) fMetasB fSgB
-def fStateB : SvmState := serializeTxWithCpi (fChain1 0) fMetasB fSgB fIxB fModProg fAuthCpi
+def fStateB : SvmState := serializeLinkedInsTx (fChain1 0) fMetasB fSgB fIxB fModProg fCoreProg
 def bV (k : Nat) : AccountView := accPtr ACC_MEM_LO fSpecsB k
 def bIx : LeanSVM.ByteSlice := ⟨afterAccsPtr ACC_MEM_LO fSpecsB + 8, 9⟩
 def bProgId : Ptr := afterAccsPtr ACC_MEM_LO fSpecsB + 8 + 9
@@ -58,7 +60,7 @@ theorem fChain1_accts_b :
     acctEqB_eq (by decide +kernel), acctEqB_eq (by decide +kernel)⟩
 
 theorem bInputs : FixtureWdInputs (fChain1 0) fMetasB fSgB fIxB fRecB fOwnerB fSrcB fRecB0Data
-    4000 2000 4000 6000 5000 100 200 where
+    4000 2000 4000 6000 5000 10000 100 200 where
   bounds := boundsB0
   metasEq := rfl
   sgEq := rfl
@@ -88,7 +90,8 @@ theorem bInputs : FixtureWdInputs (fChain1 0) fMetasB fSgB fIxB fRecB fOwnerB fS
   recOwner := by decide +kernel
   burnOk := Or.inl rfl
   ownerOk := Or.inr (Or.inr rfl)
-  destBalOk := Or.inr (Or.inr rfl)
+  destBalOk := Or.inr (Or.inr (Or.inr (Or.inl rfl)))
+  vltSplOk := Or.inl rfl
   insCashOk := Or.inl rfl
   totShOk := Or.inl rfl
   dexInsOk := Or.inl rfl
@@ -106,7 +109,7 @@ theorem bInputs : FixtureWdInputs (fChain1 0) fMetasB fSgB fIxB fRecB fOwnerB fS
 
 theorem bRecB0_queue_fields :
     byteArrayReadU64 fRecB0Data InsRecOff.pendingWithdrawShares.toNat = 100 ∧
-    byteArrayReadU64 fRecB0Data InsRecOff.withdrawUnlockSlot.toNat = 50 ∧
+    byteArrayReadU64 fRecB0Data InsRecOff.withdrawUnlockSlot.toNat = 2900 ∧
     byteArrayReadU64 fRecB0Data InsRecOff.exitCapPayout.toNat = 200 := by
   decide +kernel
 
@@ -124,7 +127,7 @@ theorem bDirectHyps : DirectWdFlatHyps fStateB 10 (bV 0) (bV 1) (bV 2) (bV 3) (b
     h1.2.2.1.2.2.2.2.2.1
   have hPend : fStateB.readU64 (AccountView.dataPtr (bV 1) + InsRecOff.pendingWithdrawShares) =
       100 := h1.2.2.1.2.2.2.2.2.2.2.1.trans hB0.1
-  have hUnl : fStateB.readU64 (AccountView.dataPtr (bV 1) + InsRecOff.withdrawUnlockSlot) = 50 :=
+  have hUnl : fStateB.readU64 (AccountView.dataPtr (bV 1) + InsRecOff.withdrawUnlockSlot) = 2900 :=
     h1.2.2.1.2.2.2.2.2.2.2.2.1.trans hB0.2.1
   have hCap : fStateB.readU64 (AccountView.dataPtr (bV 1) + InsRecOff.exitCapPayout) = 200 :=
     h1.2.2.1.2.2.2.2.2.2.2.2.2.1.trans hB0.2.2
@@ -158,7 +161,10 @@ theorem bDirectHyps : DirectWdFlatHyps fStateB 10 (bV 0) (bV 1) (bV 2) (bV 3) (b
       handler := by
         rw [hCoreK]
         rfl
-      direct := rfl
+      linked := by
+        rw [hCoreK]
+        change ([pubkeyToBytes fCoreProg]).contains (pubkeyToBytes fCoreProg) = true
+        decide +kernel
       callerLen := by decide +kernel
       noBase := rfl
       callerSlots := h1.2.2.2.1
@@ -173,9 +179,11 @@ theorem bDirectHyps : DirectWdFlatHyps fStateB 10 (bV 0) (bV 1) (bV 2) (bV 3) (b
       recOut := h3.2.1, poolOut := h3.2.2.1, vaultOut := h3.2.2.2.1, percOut := h3.2.2.2.2
       coreCpi := h2 }
 
-/-- Compiled LP B `Withdraw(100)` execution on `fStateB` plus exact 4-account readback. -/
+/-- Compiled LP B `Withdraw(100)` execution on `fStateB` (committed CPI mode) plus exact
+    5-account readback (`pool`, `dex`, `mkt`, `vault` debited `200`, `fSrcB` credited `200`). -/
 theorem lpB_exec_readback :
     ∃ sPost, InsuranceModule.dispatch ACC_MEM_LO fStateB = .ok () sPost ∧
+      handleWithdraw ACC_MEM_LO fStateB = .ok () sPost ∧
     (accOwner sPost (bV 0) = accOwner fStateB (bV 0) ∧
       sPost.readU64 (bV 0 + ABI.accLamportsOffset) =
         fStateB.readU64 (bV 0 + ABI.accLamportsOffset) ∧
@@ -213,9 +221,18 @@ theorem lpB_exec_readback :
       sPost.readU64 (bV 7 + ABI.accLamportsOffset) =
         fStateB.readU64 (bV 7 + ABI.accLamportsOffset) ∧
       sPost.readU64 (bV 7 + ABI.accDataLenOffset) = 165 ∧
-      ∀ off : Nat, off < 165 →
+      splBalance sPost (bV 7) = splBalance fStateB (bV 7) - 200 ∧
+      ∀ off : Nat, off < 165 → ¬(64 ≤ off ∧ off < 72) →
         sPost.mem (AccountView.dataPtr (bV 7) + UInt64.ofNat off) =
-          fStateB.mem (AccountView.dataPtr (bV 7) + UInt64.ofNat off)) :=
+          fStateB.mem (AccountView.dataPtr (bV 7) + UInt64.ofNat off)) ∧
+    (accOwner sPost (bV 5) = accOwner fStateB (bV 5) ∧
+      sPost.readU64 (bV 5 + ABI.accLamportsOffset) =
+        fStateB.readU64 (bV 5 + ABI.accLamportsOffset) ∧
+      sPost.readU64 (bV 5 + ABI.accDataLenOffset) = 165 ∧
+      splBalance sPost (bV 5) = splBalance fStateB (bV 5) + 200 ∧
+      ∀ off : Nat, off < 165 → ¬(64 ≤ off ∧ off < 72) →
+        sPost.mem (AccountView.dataPtr (bV 5) + UInt64.ofNat off) =
+          fStateB.mem (AccountView.dataPtr (bV 5) + UInt64.ofNat off)) :=
   direct_withdraw_exec_and_readback bDirectHyps
 
 #print axioms bDirectHyps

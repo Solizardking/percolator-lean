@@ -49,14 +49,15 @@ theorem acctEqB_eq {a b : Option ChainAcct} (h : acctEqB a b = true) : a = b := 
           rfl
 
 theorem stride_of_all {slot : UInt64} {recAData recBData : ByteArray}
-    {insCash totSh dexIns dexVlt : UInt64}
-    (hAll : (fAcctsOf recAData recBData insCash totSh dexIns dexVlt).all
+    {insCash totSh dexIns dexVlt srcBBal vltSplBal : UInt64}
+    (hAll : (fAcctsOf recAData recBData insCash totSh dexIns dexVlt srcBBal vltSplBal).all
       (fun x => decide (x.data.size + ABI.accStrideRoundAdd.toNat < 2 ^ 64)) = true) (k : Pubkey) :
-    ((fChainOf slot recAData recBData insCash totSh dexIns dexVlt).acctOrEmpty k).data.size +
+    ((fChainOf slot recAData recBData insCash totSh dexIns dexVlt srcBBal vltSplBal).acctOrEmpty k).data.size +
       ABI.accStrideRoundAdd.toNat < 2 ^ 64 := by
   unfold Chain.acctOrEmpty fChainOf
   dsimp only
-  cases h : (fAcctsOf recAData recBData insCash totSh dexIns dexVlt).find? (fun a => a.key == k) with
+  cases h : (fAcctsOf recAData recBData insCash totSh dexIns dexVlt srcBBal vltSplBal).find?
+      (fun a => a.key == k) with
   | none =>
     dsimp only
     decide
@@ -74,20 +75,20 @@ theorem boundsRC : AgaveTxBounds fChainAfterCancel fMetasR fSgR fIxR :=
 theorem boundsB0 : AgaveTxBounds (fChain1 0) fMetasB fSgB fIxB :=
   ⟨by decide, fun m _ => stride_of_all (by decide +kernel) m.key, by decide +kernel⟩
 
-theorem boundsB100 : AgaveTxBounds (fChain1 100) fMetasB fSgB fIxB :=
+theorem boundsB2900 : AgaveTxBounds (fChain1 2900) fMetasB fSgB fIxB :=
   ⟨by decide, fun m _ => stride_of_all (by decide +kernel) m.key, by decide +kernel⟩
 
 theorem boundsW0 : AgaveTxBounds (fChain3 0) fMetasW fSgW fIxW :=
   ⟨by decide, fun m _ => stride_of_all (by decide +kernel) m.key, by decide +kernel⟩
 
-theorem boundsW100 : AgaveTxBounds (fChain3 100) fMetasW fSgW fIxW :=
+theorem boundsW2900 : AgaveTxBounds (fChain3 2900) fMetasW fSgW fIxW :=
   ⟨by decide, fun m _ => stride_of_all (by decide +kernel) m.key, by decide +kernel⟩
 
 theorem accts_eq_except_recA (slot : UInt64) (rA1 rA2 : ByteArray) (k : Pubkey) (hNe : k ≠ fRecA) :
-    (fChainOf slot rA1 fRecB0Data 4000 2000 4000 6000).accts k =
-      (fChainOf slot rA2 fRecB0Data 4000 2000 4000 6000).accts k := by
-  change (fAcctsOf rA1 fRecB0Data 4000 2000 4000 6000).find? (fun a => a.key == k) =
-    (fAcctsOf rA2 fRecB0Data 4000 2000 4000 6000).find? (fun a => a.key == k)
+    (fChainOf slot rA1 fRecB0Data 4000 2000 4000 6000 5000 10000).accts k =
+      (fChainOf slot rA2 fRecB0Data 4000 2000 4000 6000 5000 10000).accts k := by
+  change (fAcctsOf rA1 fRecB0Data 4000 2000 4000 6000 5000 10000).find? (fun a => a.key == k) =
+    (fAcctsOf rA2 fRecB0Data 4000 2000 4000 6000 5000 10000).find? (fun a => a.key == k)
   unfold fAcctsOf
   simp only [List.find?_cons]
   have hFalse : (fRecA == k) = false := beq_false_of_ne hNe.symm
@@ -95,15 +96,18 @@ theorem accts_eq_except_recA (slot : UInt64) (rA1 rA2 : ByteArray) (k : Pubkey) 
   simp only [hFalse]
 
 theorem accts_eq_except_lpB (stSl : UInt64) (k : Pubkey)
-    (h1 : k ≠ fMktKey) (h2 : k ≠ fInsPool) (h3 : k ≠ fDexKey) (h4 : k ≠ fRecB) :
+    (h1 : k ≠ fMktKey) (h2 : k ≠ fInsPool) (h3 : k ≠ fDexKey) (h4 : k ≠ fRecB)
+    (h5 : k ≠ fSrcB) (h6 : k ≠ fVaultKey) :
     (fChain2 stSl).accts k = (fChain1 stSl).accts k := by
-  change (fAcctsOf (fRecAReqData stSl) fRecB1Data 3800 1900 3800 5800).find? (fun a => a.key == k) =
-    (fAcctsOf (fRecAReqData stSl) fRecB0Data 4000 2000 4000 6000).find? (fun a => a.key == k)
+  change (fAcctsOf (fRecAReqData stSl) fRecB1Data 3800 1900 3800 5800 5200 9800).find?
+      (fun a => a.key == k) =
+    (fAcctsOf (fRecAReqData stSl) fRecB0Data 4000 2000 4000 6000 5000 10000).find?
+      (fun a => a.key == k)
   unfold fAcctsOf
   simp only [List.find?_cons]
   dsimp only [wAcct]
   simp only [beq_false_of_ne h1.symm, beq_false_of_ne h2.symm, beq_false_of_ne h3.symm,
-    beq_false_of_ne h4.symm]
+    beq_false_of_ne h4.symm, beq_false_of_ne h5.symm, beq_false_of_ne h6.symm]
 
 theorem cancel_commit_eq :
     ∀ sC, InsuranceModule.dispatch ACC_MEM_LO
@@ -125,7 +129,7 @@ theorem cancel_commit_eq :
       unfold metaIsWritable fMetasC
       simp only [List.any_cons, List.any_nil, Bool.and_false, Bool.or_false, Bool.and_true]
       exact beq_false_of_ne (Ne.symm hk)
-    exact (accts_eq_except_recA 100 fRecACancData fRecAOldQData k hk).trans
+    exact (accts_eq_except_recA 2900 fRecACancData fRecAOldQData k hk).trans
       (commitTx_readOnly_eq fChain0Cancel fMetasC fSgC sC hRO).symm
 
 theorem req0_commit_eq :
@@ -149,17 +153,17 @@ theorem req0_commit_eq :
       simp only [List.any_cons, List.any_nil, Bool.and_false, Bool.or_false, Bool.and_true,
         Bool.false_or]
       exact beq_false_of_ne (Ne.symm hk)
-    exact (accts_eq_except_recA 100 (fRecAReqData 0) fRecA0Data k hk).trans
+    exact (accts_eq_except_recA 2900 (fRecAReqData 0) fRecA0Data k hk).trans
       (commitTx_readOnly_eq fChain0 fMetasR fSgR s1 hRO).symm
 
 theorem reqC_commit_eq :
     ∀ s1, InsuranceModule.dispatch ACC_MEM_LO
       (serializeTxWithCpi fChainAfterCancel fMetasR fSgR fIxR fModProg defaultCpiHandler) =
         .ok () s1 →
-      (fSnap1 100).chain = commitTx fChainAfterCancel fMetasR fSgR s1 := by
+      (fSnap1 2900).chain = commitTx fChainAfterCancel fMetasR fSgR s1 := by
   have hChk : (match InsuranceModule.dispatch ACC_MEM_LO
       (serializeTxWithCpi fChainAfterCancel fMetasR fSgR fIxR fModProg defaultCpiHandler) with
-    | .ok () t => acctEqB ((fChain1 100).accts fRecA)
+    | .ok () t => acctEqB ((fChain1 2900).accts fRecA)
         ((commitTx fChainAfterCancel fMetasR fSgR t).accts fRecA)
     | .err _ _ => false) = true := by decide +kernel
   intro s1 hDisp
@@ -174,16 +178,16 @@ theorem reqC_commit_eq :
       simp only [List.any_cons, List.any_nil, Bool.and_false, Bool.or_false, Bool.and_true,
         Bool.false_or]
       exact beq_false_of_ne (Ne.symm hk)
-    exact (accts_eq_except_recA 100 (fRecAReqData 100) fRecACancData k hk).trans
+    exact (accts_eq_except_recA 2900 (fRecAReqData 2900) fRecACancData k hk).trans
       (commitTx_readOnly_eq fChainAfterCancel fMetasR fSgR s1 hRO).symm
 
 #print axioms boundsC
 #print axioms boundsR0
 #print axioms boundsRC
 #print axioms boundsB0
-#print axioms boundsB100
+#print axioms boundsB2900
 #print axioms boundsW0
-#print axioms boundsW100
+#print axioms boundsW2900
 #print axioms cancel_commit_eq
 #print axioms req0_commit_eq
 #print axioms reqC_commit_eq

@@ -1,5 +1,4 @@
 import Percolator.Verify.TypedInsDelayedExitStepsBCommit
-import Percolator.Verify.TypedInsDelayedExitAuthExec
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -7,10 +6,10 @@ import LeanSVM.Verify.Hygiene
 
 Constructs the concrete 2-step `CompiledInsBufQueueTrace` across the 2,800-slot delay:
 1. LP B executes compiled `InsuranceModule.dispatch` Op 2 (`Withdraw(100)`) -> Core Op 9 ->
-   SPL `TransferChecked` (`CompiledInsBufQueueStep.insLiquidity` via
-   `authentic_insuranceExecution_withdraw`), mutating `pool.totalShares : 2000 -> 1900` and
-   `mkt.insurance : 4000 -> 3800` (strictly violating `InsCrossTxSync`),
-2. `CompiledInsBufQueueStep.slotTick` advances clock `100 -> 2900`.
+   SPL `TransferChecked` in committed CPI mode (`CompiledInsBufQueueStep.insLiquidityLinked`),
+   atomically mutating `pool.totalShares : 2000 -> 1900`, `mkt.insurance : 4000 -> 3800`,
+   `splVault : 10000 -> 9800`, and `fSrcB : 5000 -> 5200`,
+2. `CompiledInsBufQueueStep.slotTick` advances clock `2900 -> 5700`.
 -/
 
 set_option autoImplicit false
@@ -26,7 +25,8 @@ open Percolator Percolator.Core Percolator.InsuranceModule
   Percolator.Verify.TypedModuleMathAndIns Percolator.Verify.TypedWithdrawQueueNiAgave
   Percolator.Verify.TypedQueueNiMath Percolator.Verify.TypedInsWithdrawExists
   Percolator.Verify.TypedCorePoolNavComplete Percolator.Verify.TypedCorePoolHistoryProjection
-  Percolator.Verify.TypedInsQueueNiTrace Percolator.Verify.TypedInsDelayedExitAuthExec
+  Percolator.Verify.TypedInsQueueNiOpp Percolator.Verify.TypedInsQueueNiTrace
+  Percolator.Verify.TypedAuthenticModuleExec
   Percolator.Verify.TypedInsDelayedExitBridge Percolator.Verify.TypedInsDelayedExitFixture
   Percolator.Verify.TypedInsDelayedExitStepsA Percolator.Verify.TypedInsDelayedExitCommonSlots
   Percolator.Verify.TypedInsDelayedExitCommonWd1 Percolator.Verify.TypedInsDelayedExitStepBExec
@@ -39,17 +39,8 @@ private theorem fChain1_agree_fMetasB (stSl : UInt64) :
   have hNe : m.key ≠ fRecA := by
     simp only [fMetasB, List.mem_cons, List.not_mem_nil, or_false] at hm
     rcases hm with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-    · decide +kernel
-    · decide +kernel
-    · decide +kernel
-    · decide +kernel
-    · decide +kernel
-    · decide +kernel
-    · decide +kernel
-    · decide +kernel
-    · decide +kernel
-    · decide +kernel
-  exact accts_eq_except_recA 100 (fRecAReqData stSl) (fRecAReqData 0) m.key hNe
+    all_goals decide +kernel
+  exact accts_eq_except_recA 2900 (fRecAReqData stSl) (fRecAReqData 0) m.key hNe
 
 private theorem lpB_meta_guards :
     (∀ m ∈ fMetasB, m.isWritable = true → m.key ≠ fBufPool) ∧
@@ -68,34 +59,24 @@ private theorem ro_outside_fMetasB {k : Pubkey}
       k = splTokenProgId ∨ k = fCoreProg) :
     metaIsWritable fMetasB k = false := by
   rcases h with rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  · decide +kernel
-  · decide +kernel
-  · decide +kernel
-  · decide +kernel
-  · decide +kernel
-  · decide +kernel
-  · decide +kernel
+  all_goals decide +kernel
 
 private theorem fChain12_ro_eq (stSl : UInt64) {k : Pubkey}
     (h : k = fBufPool ∨ k = fRecA ∨ k = fOwnerA ∨ k = fDestA ∨ k = fMintKey ∨
       k = splTokenProgId ∨ k = fCoreProg) :
     (fChain1 stSl).accts k = (fChain2 stSl).accts k := by
   have hNe : (fMktKey == k) = false ∧ (fInsPool == k) = false ∧ (fDexKey == k) = false ∧
-      (fRecB == k) = false := by
+      (fRecB == k) = false ∧ (fSrcB == k) = false ∧ (fVaultKey == k) = false := by
     rcases h with rfl | rfl | rfl | rfl | rfl | rfl | rfl
-    · decide +kernel
-    · decide +kernel
-    · decide +kernel
-    · decide +kernel
-    · decide +kernel
-    · decide +kernel
-    · decide +kernel
-  change (fAcctsOf (fRecAReqData stSl) fRecB0Data 4000 2000 4000 6000).find? (fun a => a.key == k) =
-    (fAcctsOf (fRecAReqData stSl) fRecB1Data 3800 1900 3800 5800).find? (fun a => a.key == k)
+    all_goals decide +kernel
+  change (fAcctsOf (fRecAReqData stSl) fRecB0Data 4000 2000 4000 6000 5000 10000).find?
+      (fun a => a.key == k) =
+    (fAcctsOf (fRecAReqData stSl) fRecB1Data 3800 1900 3800 5800 5200 9800).find?
+      (fun a => a.key == k)
   unfold fAcctsOf
   simp only [List.find?_cons]
   dsimp only [wAcct]
-  simp only [hNe.1, hNe.2.1, hNe.2.2.1, hNe.2.2.2]
+  simp only [hNe.1, hNe.2.1, hNe.2.2.1, hNe.2.2.2.1, hNe.2.2.2.2.1, hNe.2.2.2.2.2]
 
 private theorem find_wAcct_neg {k own t : Pubkey} {d : ByteArray} {xs : List ChainAcct}
     (h : (k == t) = false) :
@@ -111,10 +92,12 @@ private theorem fChain2_lookup (stSl : UInt64) :
     (fChain2 stSl).accts fDexKey = some (wAcct fDexKey fCoreProg (fDexData 5800 3800)) ∧
     (fChain2 stSl).accts fMktKey = some (wAcct fMktKey fCoreProg (fMktData 3800)) ∧
     (fChain2 stSl).accts fVaultKey =
-      some (wAcct fVaultKey splTokenProgId (fTokData fVaultKey 10000)) := by
+      some (wAcct fVaultKey splTokenProgId (fTokData fVaultKey 9800)) ∧
+    (fChain2 stSl).accts fSrcB =
+      some (wAcct fSrcB splTokenProgId (fTokData fOwnerB 5200)) := by
   unfold fChain2 fChainOf fAcctsOf
   dsimp only
-  refine ⟨?_, ?_, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩
   · rw [find_wAcct_neg (by decide +kernel)]
     exact find_wAcct_pos
   · repeat rw [find_wAcct_neg (by decide +kernel)]
@@ -122,18 +105,20 @@ private theorem fChain2_lookup (stSl : UInt64) :
   · exact find_wAcct_pos
   · repeat rw [find_wAcct_neg (by decide +kernel)]
     exact find_wAcct_pos
+  · repeat rw [find_wAcct_neg (by decide +kernel)]
+    exact find_wAcct_pos
 
 /-- Concrete 2-step multi-user delay trace after LP A's `RequestWithdraw(400)`:
-    1. LP B executes compiled `Withdraw(100)` (`pool.totalShares : 2000 -> 1900`,
-       `mkt.insurance : 4000 -> 3800`, strictly violating `InsCrossTxSync`),
-    2. Clock ticks `100 -> 2900`.
+    1. LP B executes compiled `Withdraw(100)` in committed CPI mode (`pool.totalShares : 2000 -> 1900`,
+       `mkt.insurance : 4000 -> 3800`, `splVault : 10000 -> 9800`, `fSrcB : 5000 -> 5200`),
+    2. Clock ticks `2900 -> 5700`.
     Exports `snap2, snap3` whose committed post-delay chain agrees identically with `fChain3 stSl`
     on every account of LP A's final `Withdraw(400)` transaction! -/
 theorem lpB_and_tick_trace (stSl : UInt64) :
     ∃ snap2 snap3 : Snapshot fTrack,
       CompiledInsBufQueueTrace fTrack fRecA fProtBufRec (fSnap1 stSl)
         [(fSnap1 stSl, snap2), (snap2, snap3)] snap3 ∧
-      snap3.chain.slot = 2900 ∧
+      snap3.chain.slot = 5700 ∧
       snap3.nav = fNav1 ∧
       txAccSpecs snap3.chain fMetasW fSgW = txAccSpecs (fChain3 stSl) fMetasW fSgW ∧
       serializeLinkedInsTx snap3.chain fMetasW fSgW fIxW fModProg fCoreProg =
@@ -142,8 +127,12 @@ theorem lpB_and_tick_trace (stSl : UInt64) :
         AgaveTxBounds snap3.chain fMetasW fSgW fIxW) ∧
       snap3.chain.acctOrEmpty fInsPool ≠ (fSnap1 stSl).chain.acctOrEmpty fInsPool ∧
       fieldNat ((fSnap1 stSl).chain.acctOrEmpty fInsPool) InsPoolOff.totalShares = 2000 ∧
-      fieldNat (snap3.chain.acctOrEmpty fInsPool) InsPoolOff.totalShares = 1900 := by
-  obtain ⟨postB, hDispB, hSlot0, hSlot3, hSlot4, hSlot7, hPreMod, hPostMod⟩ := lpB_slots_readback
+      fieldNat (snap3.chain.acctOrEmpty fInsPool) InsPoolOff.totalShares = 1900 ∧
+      fieldNat ((fSnap1 stSl).chain.acctOrEmpty fVaultKey) 64 = 10000 ∧
+      fieldNat (snap3.chain.acctOrEmpty fVaultKey) 64 = 9800 ∧
+      fieldNat ((fSnap1 stSl).chain.acctOrEmpty fSrcB) 64 = 5000 ∧
+      fieldNat (snap3.chain.acctOrEmpty fSrcB) 64 = 5200 := by
+  obtain ⟨postB, _, hWdB, hSlot0, hSlot3, hSlot4, hSlot7, hSlot5⟩ := lpB_slots_readback
   have hAgreeB := serializeTx_agree_eq (ix := fIxB) (progId := fModProg) (sg := fSgB)
     (fChain1_agree_fMetasB stSl) rfl rfl rfl rfl rfl rfl
   have hBndSt : AgaveTxBounds (fChain1 stSl) fMetasB fSgB fIxB := hAgreeB.2.2.1 boundsB0
@@ -151,7 +140,7 @@ theorem lpB_and_tick_trace (stSl : UInt64) :
   have h1 := common_wd_part1 bInputs (s := fStateB) rfl rfl rfl
   dsimp only at h1
   let c2 : Chain := commitTx (fChain1 stSl) fMetasB fSgB postB
-  let c3 : Chain := { c2 with slot := 2900 }
+  let c3 : Chain := { c2 with slot := 5700 }
   have hC2Wr : ∀ (j : Nat) (hj : j < fMetasB.length) (k : Pubkey),
       (fMetasB[j]'hj).key = k → metaIsWritable fMetasB k = true →
       ((fChain1 stSl).acctOrEmpty k).executable = false →
@@ -184,7 +173,13 @@ theorem lpB_and_tick_trace (stSl : UInt64) :
       unfold Chain.acctOrEmpty
       rw [fChain1_agree_fMetasB stSl ⟨fVaultKey, true⟩ (by simp [fMetasB]), bInputs.a7]
       rfl
-    rw [hC2Wr 7 (by decide) fVaultKey rfl (by decide +kernel) hEx, hSlot7, hLk2.2.2.2]
+    rw [hC2Wr 7 (by decide) fVaultKey rfl (by decide +kernel) hEx, hSlot7, hLk2.2.2.2.1]
+  have hC2SrcB : c2.accts fSrcB = (fChain2 stSl).accts fSrcB := by
+    have hEx : ((fChain1 stSl).acctOrEmpty fSrcB).executable = false := by
+      unfold Chain.acctOrEmpty
+      rw [fChain1_agree_fMetasB stSl ⟨fSrcB, true⟩ (by simp [fMetasB]), bInputs.a5]
+      rfl
+    rw [hC2Wr 5 (by decide) fSrcB rfl (by decide +kernel) hEx, hSlot5, hLk2.2.2.2.2]
   have hC2RO : ∀ {k : Pubkey},
       (k = fBufPool ∨ k = fRecA ∨ k = fOwnerA ∨ k = fDestA ∨ k = fMintKey ∨
         k = splTokenProgId ∨ k = fCoreProg) →
@@ -196,69 +191,59 @@ theorem lpB_and_tick_trace (stSl : UInt64) :
   have hBound3 : Bound fTrack c3 fNav1 := bound_of_accts_eq hBound2 rfl rfl rfl
   let snap2 : Snapshot fTrack := ⟨c2, fNav1, hBound2⟩
   let snap3 : Snapshot fTrack := ⟨c3, fNav1, hBound3⟩
-  have hExec0 : InsuranceExecution fCoreProg fInsPool fMktKey 2000 fStateB postB
-      (fSnap1 stSl).nav.insurance fNav1.insurance := by
-    have hV := serializeTxWithCpi_valid_input_of_bounds (fChain1 0) fMetasB fSgB fIxB fModProg
-      fAuthCpi boundsB0
-    have hCh := DispatchAuto.AccountCursorChain.of_valid hV
-    let a : InsLiquidityAccounts :=
-      ⟨10, bV 0, bV 1, bV 2, bV 3, bV 4, bV 5, bV 6, bV 7, bV 8, bV 9, bIx, bProgId⟩
-    have hParse : a.Parsed ACC_MEM_LO fStateB :=
-      ⟨hCh.parse, by decide, by decide, hCh.next 0 (by decide), hCh.next 1 (by decide),
-        hCh.next 2 (by decide), hCh.next 3 (by decide), hCh.next 4 (by decide),
-        hCh.next 5 (by decide), hCh.next 6 (by decide), hCh.next 7 (by decide),
-        hCh.next 8 (by decide)⟩
-    have hKind : peekPoolKind ACC_MEM_LO fStateB = .ok 0 fStateB := by
-      unfold peekPoolKind
-      dsimp only [fStateB]
-      rw [bind_run hCh.parse]
-      have hDL : (serializeTxWithCpi (fChain1 0) fMetasB fSgB fIxB fModProg fAuthCpi).readU64
-          (accPtr ACC_MEM_LO (txAccSpecs (fChain1 0) fMetasB fSgB) 0 + ABI.accDataLenOffset) =
-          168 := h1.2.2.1.2.2.2.1
-      have hK0 : (serializeTxWithCpi (fChain1 0) fMetasB fSgB fIxB fModProg fAuthCpi).readU8
-          (AccountView.dataPtr (accPtr ACC_MEM_LO (txAccSpecs (fChain1 0) fMetasB fSgB) 0) +
-            InsPoolOff.poolKind) = 0 := h1.2.2.1.2.2.1
-      have hN10 : (UInt64.ofNat (txAccSpecs (fChain1 0) fMetasB fSgB).length) = 10 := by
-        rw [txAccSpecs_length]
-        rfl
-      simp only [AccountView.dataLen, rawLoadU64, Bind.bind, SolanaM.bind, hDL, hN10]
-      rw [show (decide ((10 : UInt64) ≥ 1) && decide ((168 : UInt64) > InsPoolOff.poolKind)) =
-        true by decide]
-      simp only [↓reduceIte, loadU8, rawLoadU8, hK0]
-    have hMktOwn4 : accOwner fStateB (bV 4) = fCoreProg := by
-      dsimp only [bV, fSpecsB]
-      rw [wd_slotOwner (s := fStateB) bInputs rfl 4 (by decide)]
-      change ((fChain1 0).acctOrEmpty fMktKey).owner = fCoreProg
-      rw [wd_acctOrEmpty bInputs.a4]
+  have hV : ValidSerializedInput fStateB ACC_MEM_LO fSpecsB 9 :=
+    (fun {s0 : SvmState} (h : ValidSerializedInput s0 ACC_MEM_LO fSpecsB 9) =>
+      (⟨h.aboveAccLo, h.noWrap, h.lenLt64, h.numAccsEq, h.slotsValid, h.ixLenEq⟩ :
+        ValidSerializedInput { s0 with linkedCalleeProgs := [pubkeyToBytes fCoreProg] }
+          ACC_MEM_LO fSpecsB 9))
+      (serializeTxWithCpi_valid_input_of_bounds (fChain1 0) fMetasB fSgB fIxB fModProg
+        fAuthCpi boundsB0)
+  have hCh := DispatchAuto.AccountCursorChain.of_valid hV
+  let a : InsLiquidityAccounts :=
+    ⟨10, bV 0, bV 1, bV 2, bV 3, bV 4, bV 5, bV 6, bV 7, bV 8, bV 9, bIx, bProgId⟩
+  have hParse : a.Parsed ACC_MEM_LO fStateB :=
+    ⟨hCh.parse, by decide, by decide, hCh.next 0 (by decide), hCh.next 1 (by decide),
+      hCh.next 2 (by decide), hCh.next 3 (by decide), hCh.next 4 (by decide),
+      hCh.next 5 (by decide), hCh.next 6 (by decide), hCh.next 7 (by decide),
+      hCh.next 8 (by decide)⟩
+  have hKind : peekPoolKind ACC_MEM_LO fStateB = .ok 0 fStateB := by
+    unfold peekPoolKind
+    rw [bind_run hCh.parse]
+    have hN10 : (UInt64.ofNat fSpecsB.length) = 10 := by
+      rw [fSpecsB, txAccSpecs_length]
       rfl
-    have hMktKey4 : accKey fStateB (bV 4) = fMktKey := by
-      dsimp only [bV, fSpecsB]
-      exact (wd_slotKey (s := fStateB) bInputs rfl 4 (by decide)).trans (by simp [bInputs.metasEq])
-    have hEx := authentic_insuranceExecution_withdraw (w := concreteTypedWorld) (a := a)
-      (poolKey := fInsPool) (trackedKey := fMktKey) (cap := 2000) boundsB0 rfl (by decide +kernel)
-      (by decide) (by decide) hDispB hKind hParse
-      h1.2.2.1.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 h1.2.2.1.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-      hMktKey4 hMktOwn4
-      (UInt64.le_iff_toNat_le.mp h1.2.2.1.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1)
-      h1.2.2.1.2.2.2.2.2.2.2.2.2.2.2.2.1 h1.2.2.1.2.2.2.2.2.2.2.2.2.2.1
-      (by
-        change (fStateB.readU64 (bIx.ptr + 1)).toNat <
-          (fStateB.readU64 (AccountView.dataPtr (bV 0) + InsPoolOff.totalShares)).toNat
-        have hB : fStateB.readU64 (bIx.ptr + 1) = 100 := h1.2.2.1.2.1
-        have hT : fStateB.readU64 (AccountView.dataPtr (bV 0) + InsPoolOff.totalShares) = 2000 :=
-          h1.2.2.1.2.2.2.2.2.2.1
-        rw [hB, hT]
-        decide)
-    have hEx' : InsuranceExecution fCoreProg fInsPool fMktKey 2000 fStateB postB
-        (moduleInsState fStateB (bV 4) (bV 0)) (moduleInsState postB (bV 4) (bV 0)) := hEx
-    have hPreMod' : moduleInsState fStateB (bV 4) (bV 0) = (fSnap1 stSl).nav.insurance := hPreMod
-    rwa [hPreMod', hPostMod] at hEx'
+    simp only [AccountView.dataLen, rawLoadU64, Bind.bind, SolanaM.bind, hN10]
+    rw [show fStateB.readU64 (accPtr ACC_MEM_LO fSpecsB 0 + ABI.accDataLenOffset) = 168 from
+      h1.2.2.1.2.2.2.1, show (decide ((10 : UInt64) ≥ 1) &&
+      decide ((168 : UInt64) > InsPoolOff.poolKind)) = true by decide]
+    simp only [↓reduceIte, loadU8, rawLoadU8]
+    rw [show fStateB.readU8 (AccountView.dataPtr (accPtr ACC_MEM_LO fSpecsB 0) +
+      InsPoolOff.poolKind) = 0 from h1.2.2.1.2.2.1]
+  have hMktKey4 : accKey fStateB (bV 4) = fMktKey := by
+    dsimp only [bV, fSpecsB]
+    exact (wd_slotKey (s := fStateB) bInputs rfl 4 (by decide)).trans (by simp [bInputs.metasEq])
+  have hStEq : ({ serializeTxWithCpi (fSnap1 stSl).chain fMetasB fSgB fIxB fTrack.moduleId fAuthCpi
+      with linkedCalleeProgs := [pubkeyToBytes concreteTypedWorld.progId] }) = fStateB :=
+    hAgreeB.2.2.2.2 fCoreProg
+  let hExec : LinkedInsWithdrawExec fTrack (fSnap1 stSl) snap2 :=
+    { metas := fMetasB, sg := fSgB, ix := fIxB, hCpi := fAuthCpi, post := postB, v := a
+      burn := 100, pay := 200, bounds := hBndSt, authentic := rfl, commit := rfl
+      hKind := hStEq.symm ▸ hKind, hRun := hStEq.symm ▸ hWdB, hParse := hStEq.symm ▸ hParse
+      hCore := hStEq.symm ▸ h1.2.2.1.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+      hMkt := hStEq.symm ▸ hMktKey4
+      hMktLen := hStEq.symm ▸ (UInt64.le_iff_toNat_le.mp h1.2.2.1.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1)
+      hBurnLt := show 100 < fNav0.insuranceShares by decide
+      hPayLe := show 200 ≤ 100 * (acctMktInsurance fNav0.market).toNat / fNav0.insuranceShares by decide +kernel
+      hCashPost := show (acctMktInsurance fNav1.market).toNat =
+        (acctMktInsurance fNav0.market).toNat - 200 by decide +kernel
+      hFrontPost := show acctMktInsFronted fNav1.market = acctMktInsFronted fNav0.market by decide +kernel
+      hStatusPost := show acctMktStatus fNav1.market = acctMktStatus fNav0.market by decide +kernel
+      hSharesPost := show fNav1.insuranceShares = fNav0.insuranceShares - 100 by decide, bufRO := lpB_meta_guards.1 }
   have hStep1 : CompiledInsBufQueueStep fTrack fRecA fProtBufRec (fSnap1 stSl) snap2 :=
-    .insLiquidity hBndSt rfl rfl (hAgreeB.2.2.2.1 fAuthCpi ▸ hExec0) lpB_meta_guards.1
-      ⟨rfl, rfl, rfl⟩ lpB_meta_guards.2
+    .insLiquidityLinked hExec ⟨rfl, rfl, rfl⟩ lpB_meta_guards.2
   have hStep2 : CompiledInsBufQueueStep fTrack fRecA fProtBufRec snap2 snap3 :=
     .slotTick (by
-      change (100 : UInt64) ≤ 2900
+      change (2900 : UInt64) ≤ 5700
       decide) rfl ⟨rfl, rfl, rfl⟩
   have hAgreeW := serializeTx_agree_eq (c1 := c3) (c2 := fChain3 stSl) (metas := fMetasW)
     (sg := fSgW) (ix := fIxW) (progId := fModProg) (fun m hm => by
@@ -281,9 +266,29 @@ theorem lpB_and_tick_trace (stSl : UInt64) :
     dsimp only [snap3, c3]
     rw [hC2Pool]
     rfl
+  have hVlt0 : fieldNat ((fSnap1 stSl).chain.acctOrEmpty fVaultKey) 64 = 10000 := by
+    change fieldNat ((fChain1 stSl).acctOrEmpty fVaultKey) 64 = 10000
+    unfold Chain.acctOrEmpty
+    rw [fChain1_agree_fMetasB stSl ⟨fVaultKey, true⟩ (by simp [fMetasB]), bInputs.a7]
+    decide +kernel
+  have hVlt1 : fieldNat (snap3.chain.acctOrEmpty fVaultKey) 64 = 9800 := by
+    unfold Chain.acctOrEmpty
+    dsimp only [snap3, c3]
+    rw [hC2Vault, hLk2.2.2.2.1]
+    decide +kernel
+  have hSrc0 : fieldNat ((fSnap1 stSl).chain.acctOrEmpty fSrcB) 64 = 5000 := by
+    change fieldNat ((fChain1 stSl).acctOrEmpty fSrcB) 64 = 5000
+    unfold Chain.acctOrEmpty
+    rw [fChain1_agree_fMetasB stSl ⟨fSrcB, true⟩ (by simp [fMetasB]), bInputs.a5]
+    decide +kernel
+  have hSrc1 : fieldNat (snap3.chain.acctOrEmpty fSrcB) 64 = 5200 := by
+    unfold Chain.acctOrEmpty
+    dsimp only [snap3, c3]
+    rw [hC2SrcB, hLk2.2.2.2.2]
+    decide +kernel
   exact ⟨snap2, snap3, .snoc (.snoc (.refl _) hStep1) hStep2, rfl, rfl, hAgreeW.1,
     hAgreeW.2.2.2.2 fCoreProg, hAgreeW.2.2.1, hC3Pool.symm ▸ hMut.1, hMut.2.1,
-    hC3Pool.symm ▸ hMut.2.2⟩
+    hC3Pool.symm ▸ hMut.2.2, hVlt0, hVlt1, hSrc0, hSrc1⟩
 
 #print axioms lpB_and_tick_trace
 

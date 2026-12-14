@@ -83,7 +83,7 @@ theorem fChain3_accts_w (stSl : UInt64) :
     (fChain3 stSl).accts fDestA = some (wAcct fDestA splTokenProgId (fTokData fOwnerA 100)) ∧
     (fChain3 stSl).accts fMintKey = some (wAcct fMintKey splTokenProgId fMintData) ∧
     (fChain3 stSl).accts fVaultKey =
-      some (wAcct fVaultKey splTokenProgId (fTokData fVaultKey 10000)) ∧
+      some (wAcct fVaultKey splTokenProgId (fTokData fVaultKey 9800)) ∧
     (fChain3 stSl).accts splTokenProgId = some (wAcct splTokenProgId systemProgId .empty) ∧
     (fChain3 stSl).accts fCoreProg = some (wAcct fCoreProg systemProgId .empty) := by
   unfold fChain3 fChainOf fAcctsOf
@@ -108,7 +108,7 @@ theorem fChain3_accts_w (stSl : UInt64) :
   · repeat rw [find_wAcct_neg (by decide +kernel)]
     exact find_wAcct_pos
 
-theorem fRecAReq_fields {stSl : UInt64} (hSt : stSl = 0 ∨ stSl = 100) :
+theorem fRecAReq_fields {stSl : UInt64} (hSt : stSl = 0 ∨ stSl = 2900) :
     let d := fRecAReqData stSl
     d.size = 136 ∧
     byteArrayReadU32 d InsRecOff.magic.toNat = MAGIC_INS_RECPT ∧
@@ -116,19 +116,19 @@ theorem fRecAReq_fields {stSl : UInt64} (hSt : stSl = 0 ∨ stSl = 100) :
     byteArrayReadPubkey d InsRecOff.owner.toNat = fOwnerA ∧
     byteArrayReadU64 d InsRecOff.shares.toNat = 400 ∧
     byteArrayReadU64 d InsRecOff.pendingWithdrawShares.toNat = 400 ∧
-    byteArrayReadU64 d InsRecOff.withdrawUnlockSlot.toNat = 2900 ∧
+    byteArrayReadU64 d InsRecOff.withdrawUnlockSlot.toNat = 5700 ∧
     byteArrayReadU64 d InsRecOff.exitCapPayout.toNat = 800 := by
   rcases hSt with rfl | rfl
   · decide +kernel
   · decide +kernel
 
-theorem aInputs {stSl : UInt64} (hSt : stSl = 0 ∨ stSl = 100) :
+theorem aInputs {stSl : UInt64} (hSt : stSl = 0 ∨ stSl = 2900) :
     FixtureWdInputs (fChain3 stSl) fMetasW fSgW fIxW fRecA fOwnerA fDestA (fRecAReqData stSl)
-      3800 1900 3800 5800 100 400 800 := by
+      3800 1900 3800 5800 100 9800 400 800 := by
   have hB : AgaveTxBounds (fChain3 stSl) fMetasW fSgW fIxW := by
     rcases hSt with rfl | rfl
     · exact boundsW0
-    · exact boundsW100
+    · exact boundsW2900
   have hRF := fRecAReq_fields hSt
   have hAc := fChain3_accts_w stSl
   exact
@@ -139,7 +139,9 @@ theorem aInputs {stSl : UInt64} (hSt : stSl = 0 ∨ stSl = 100) :
       a5 := hAc.2.2.2.2.2.1, a6 := hAc.2.2.2.2.2.2.1, a7 := hAc.2.2.2.2.2.2.2.1
       a8 := hAc.2.2.2.2.2.2.2.2.1, a9 := hAc.2.2.2.2.2.2.2.2.2
       recSz := hRF.1, recMag := hRF.2.1, recPool := hRF.2.2.1, recOwner := hRF.2.2.2.1
-      burnOk := Or.inr rfl, ownerOk := Or.inr (Or.inl rfl), destBalOk := Or.inr (Or.inl rfl)
+      burnOk := Or.inr rfl, ownerOk := Or.inr (Or.inl rfl)
+      destBalOk := Or.inr (Or.inr (Or.inl rfl))
+      vltSplOk := Or.inr (Or.inl rfl)
       insCashOk := Or.inr rfl, totShOk := Or.inr rfl, dexInsOk := Or.inr rfl
       dexVltOk := Or.inr rfl, burnPos := by decide
       curLeTot := by
@@ -152,8 +154,8 @@ theorem aInputs {stSl : UInt64} (hSt : stSl = 0 ∨ stSl = 100) :
       payoutLeDexIns := by decide, payoutLeDexVlt := by decide, payoutLeVault := by decide
       destNoWrap := by decide }
 
-/-- Full `EndToEndPoolHyps 0` on LP A's post-delay `Withdraw(400)` transaction (`stSl ∈ {0, 100}`). -/
-theorem lpA_endToEndHyps {stSl : UInt64} (hSt : stSl = 0 ∨ stSl = 100) :
+/-- Full `EndToEndPoolHyps 0` on LP A's post-delay `Withdraw(400)` transaction (`stSl ∈ {0, 2900}`). -/
+theorem lpA_endToEndHyps {stSl : UInt64} (hSt : stSl = 0 ∨ stSl = 2900) :
     let sW := serializeLinkedInsTx (fChain3 stSl) fMetasW fSgW fIxW fModProg fCoreProg
     let specs := txAccSpecs (fChain3 stSl) fMetasW fSgW
     let v := accPtr ACC_MEM_LO specs
@@ -166,7 +168,8 @@ theorem lpA_endToEndHyps {stSl : UInt64} (hSt : stSl = 0 ∨ stSl = 100) :
     sW.readU64 (ixS.ptr + 1) = 400 ∧
     sW.readU64 (AccountView.dataPtr (v 0) + InsPoolOff.withdrawDelaySlots) = 2800 ∧
     sW.readU64 (AccountView.dataPtr (v 1) + InsRecOff.exitCapPayout) = 800 ∧
-    wdPayNat sW ixS (AccountView.dataPtr (v 0)) (AccountView.dataPtr (v 1)) 3800 = 800 := by
+    wdPayNat sW ixS (AccountView.dataPtr (v 0)) (AccountView.dataPtr (v 1)) 3800 = 800 ∧
+    splBalance sW (v 7) = 9800 := by
   let sW := serializeLinkedInsTx (fChain3 stSl) fMetasW fSgW fIxW fModProg fCoreProg
   have hI := aInputs hSt
   have h1 := common_wd_part1 hI (s := sW) rfl rfl rfl
@@ -186,7 +189,7 @@ theorem lpA_endToEndHyps {stSl : UInt64} (hSt : stSl = 0 ∨ stSl = 100) :
       (txAccSpecs (fChain3 stSl) fMetasW fSgW) 1) + InsRecOff.pendingWithdrawShares) = 400 :=
     h1.2.2.1.2.2.2.2.2.2.2.1.trans hRF.2.2.2.2.2.1
   have hUnl : sW.readU64 (AccountView.dataPtr (accPtr ACC_MEM_LO
-      (txAccSpecs (fChain3 stSl) fMetasW fSgW) 1) + InsRecOff.withdrawUnlockSlot) = 2900 :=
+      (txAccSpecs (fChain3 stSl) fMetasW fSgW) 1) + InsRecOff.withdrawUnlockSlot) = 5700 :=
     h1.2.2.1.2.2.2.2.2.2.2.2.1.trans hRF.2.2.2.2.2.2.1
   have hCap : sW.readU64 (AccountView.dataPtr (accPtr ACC_MEM_LO
       (txAccSpecs (fChain3 stSl) fMetasW fSgW) 1) + InsRecOff.exitCapPayout) = 800 :=
@@ -200,6 +203,11 @@ theorem lpA_endToEndHyps {stSl : UInt64} (hSt : stSl = 0 ∨ stSl = 100) :
     unfold wdPayNat
     rw [hBurn, hTot, hDl, hCap, hPend]
     decide
+  have hVlt9800 : splBalance sW (accPtr ACC_MEM_LO (txAccSpecs (fChain3 stSl) fMetasW fSgW) 7) = 9800 := by
+    have hVF := fTokData_fields (Or.inl rfl) (Or.inr (Or.inl rfl))
+    exact (wd_slotRead64 (s := sW) hI rfl 7 (by decide) hI.a7 64 (by
+      change 64 + 8 ≤ (fTokData fVaultKey 9800).size
+      omega)).trans hVF.2.2.2.1
   have hD0 := dataPtr_toNat_of_lt
     (a := accPtr ACC_MEM_LO (txAccSpecs (fChain3 stSl) fMetasW fSgW) 0) h3.1.2.1.2
   have hPoolTotPtr : (AccountView.dataPtr (accPtr ACC_MEM_LO
@@ -233,7 +241,7 @@ theorem lpA_endToEndHyps {stSl : UInt64} (hSt : stSl = 0 ∨ stSl = 100) :
       delayed := fun _ => by
         rw [hPend, hBurn, hUnl]
         exact ⟨by decide, by decide, by
-          change (2900 : UInt64) ≤ 2900
+          change (5700 : UInt64) ≤ 5700
           decide⟩
       mktHdr := h3.1.2.2.2.1, mktMem := h3.1.2.2.2.2.1
       mktPoolDisj := h3.1.2.2.2.2.2.1
@@ -280,7 +288,7 @@ theorem lpA_endToEndHyps {stSl : UInt64} (hSt : stSl = 0 ∨ stSl = 100) :
       change sW.mem (_ + 0) = 2
       rw [UInt64.add_zero]
       exact h1.2.2.1.1,
-    h1.2.2.1.2.2.1, hBurn, hDl, hCap, hPay⟩
+    h1.2.2.1.2.2.1, hBurn, hDl, hCap, hPay, hVlt9800⟩
 
 #print axioms lpA_endToEndHyps
 

@@ -61,6 +61,9 @@ inductive CompiledInsBufQueueStep {w : TypedWorld} (t : Tracking w) (rInsKey rBu
       (bufRO : ∀ m ∈ metas, m.isWritable = true → m.key ≠ t.bufPool)
       (counters : SameGhostCounters a.nav.buffer b.nav.buffer)
       (ro : BothProtRO metas rInsKey rBufKey) : CompiledInsBufQueueStep t rInsKey rBufKey a b
+  | insLiquidityLinked {a b : Snapshot t} (exec : LinkedInsWithdrawExec t a b)
+      (counters : SameGhostCounters a.nav.buffer b.nav.buffer)
+      (ro : BothProtRO exec.metas rInsKey rBufKey) : CompiledInsBufQueueStep t rInsKey rBufKey a b
   | bufLiquidity {a b : Snapshot t} {metas : List TxAccMeta} {sg : List Pubkey}
       {ix : ByteArray} {hCpi : VerifyCpiHandler} {post : SvmState}
       (bounds : AgaveTxBounds a.chain metas sg ix) (authentic : AuthenticCpi w hCpi)
@@ -148,8 +151,13 @@ private theorem step_facts {w : TypedWorld} {t : Tracking w} {rInsKey rBufKey : 
       commit ▸ receipt_readOnly_frame _ _ _ _ (fun m hm hw => (ro m hm hw).2),
       commit ▸ UInt64.le_refl _, facts.1,
       fun _ _ _ => poolInsuranceStep_cash_ratio (execution.compiled good.2.2.1) good.2.2.1,
-      fun _ => by rw [hBufEq]
-                  exact Nat.le_refl _⟩
+      fun _ => hBufEq ▸ Nat.le_refl _⟩
+  | insLiquidityLinked exec counters ro =>
+    have hBufEq := ins_commit_derives_buf_eq exec.commit exec.bufRO exec.mktBufEq counters
+    obtain ⟨goodB, hTr, hRat⟩ := exec.insStep_and_ratio good hBufEq
+    exact ⟨goodB, exec.commit ▸ receipt_readOnly_frame _ _ _ _ (fun m hm hw => (ro m hm hw).1),
+      exec.commit ▸ receipt_readOnly_frame _ _ _ _ (fun m hm hw => (ro m hm hw).2),
+      exec.commit ▸ UInt64.le_refl _, hTr, fun _ _ _ => hRat, fun _ => hBufEq ▸ Nat.le_refl _⟩
   | bufLiquidity bounds authentic commit execution insRO ro =>
     have mktInsEq := bufLiquidity_derives_mktInsEq bounds authentic commit execution
     have hInsEq := buf_commit_derives_ins_eq commit insRO mktInsEq
@@ -161,9 +169,7 @@ private theorem step_facts {w : TypedWorld} {t : Tracking w} {rInsKey rBufKey : 
       congrArg (fun p : Nat × Nat × Nat × Bool => p.2.2.1) hInsEq
     exact ⟨goodB, commit ▸ receipt_readOnly_frame _ _ _ _ (fun m hm hw => (ro m hm hw).1),
       commit ▸ receipt_readOnly_frame _ _ _ _ (fun m hm hw => (ro m hm hw).2),
-      commit ▸ UInt64.le_refl _, facts.1,
-      fun _ _ _ => by rw [hI, hS]
-                      exact Nat.le_refl _, facts.2.2.1⟩
+      commit ▸ UInt64.le_refl _, facts.1, fun _ _ _ => hI ▸ hS ▸ Nat.le_refl _, facts.2.2.1⟩
   | insQueueOp bounds opKind exec counters ro =>
     obtain ⟨hIns, hBuf, hZero⟩ := ins_queue_dispatch_preserves_nav bounds opKind exec counters
     have hI : (acctMktInsurance b.nav.market).toNat = (acctMktInsurance a.nav.market).toNat :=
@@ -176,13 +182,13 @@ private theorem step_facts {w : TypedWorld} {t : Tracking w} {rInsKey rBufKey : 
       exec ▸ executeChainTxnWithCpi_readOnly_eq a.chain t.moduleId InsuranceModule.dispatch
         _ _ _ _ (fun m hm hw => (ro m hm hw).2),
       exec ▸ UInt64.le_of_eq (executeChainTxnWithCpi_slot_eq ..).symm, hIns ▸ .refl _,
-      fun _ _ _ => Nat.le_of_eq (by rw [hI, hS]), fun _ => Nat.le_of_eq (by rw [hBuf])⟩
+      fun _ _ _ => hI ▸ hS ▸ Nat.le_refl _, fun _ => hBuf ▸ Nat.le_refl _⟩
   | slotTick slotLe acctsEq counters =>
     have hNav := bound_stutter (congrArg (fun f => f t.key) acctsEq)
       (congrArg (fun f => f t.insPool) acctsEq) (congrArg (fun f => f t.bufPool) acctsEq) counters
     exact ⟨hNav ▸ good, congrArg (fun f => f rInsKey) acctsEq,
       congrArg (fun f => f rBufKey) acctsEq, slotLe, hNav ▸ .refl _,
-      fun _ _ _ => Nat.le_of_eq (by rw [hNav]), fun _ => Nat.le_of_eq (by rw [hNav])⟩
+      fun _ _ _ => hNav ▸ Nat.le_refl _, fun _ => hNav ▸ Nat.le_refl _⟩
 
 /-- No-new-fronting active-market edge condition for insurance live-cash NI. -/
 abbrev NonIncreasingFronting {w : TypedWorld} {t : Tracking w}
@@ -208,16 +214,13 @@ private theorem trace_summary {w : TypedWorld} {t : Tracking w} {rInsKey rBufKey
   | @snoc mid last log tr step ih =>
     obtain ⟨goodM, rIEq, rBEq, sLe, insTr, hInsR, hBufR⟩ := ih
     obtain ⟨goodN, rIEq', rBEq', sLe', insStep, hStepIns, hStepBuf⟩ := step_facts step goodM
-    refine ⟨goodN, rIEq'.trans rIEq, rBEq'.trans rBEq, UInt64.le_trans sLe sLe',
-      insTr.trans insStep, ?_, ?_⟩
-    · intro hNF
-      have hLast := hNF (mid, last) (List.mem_append_right _ List.mem_cons_self)
-      exact ratio_trans goodM.2.2.1 (hInsR fun e he => hNF e (List.mem_append_left _ he))
-        (hStepIns hLast.1 hLast.2.1 hLast.2.2)
-    · intro hNC
-      have hLast := hNC (mid, last) (List.mem_append_right _ List.mem_cons_self)
-      exact ratio_trans goodM.2.2.2 (hBufR fun e he => hNC e (List.mem_append_left _ he))
-        (hStepBuf hLast)
+    exact ⟨goodN, rIEq'.trans rIEq, rBEq'.trans rBEq, UInt64.le_trans sLe sLe',
+      insTr.trans insStep, fun hNF =>
+        have hL := hNF (mid, last) (List.mem_append_right _ List.mem_cons_self)
+        ratio_trans goodM.2.2.1 (hInsR fun e he => hNF e (List.mem_append_left _ he))
+          (hStepIns hL.1 hL.2.1 hL.2.2),
+      fun hNC => ratio_trans goodM.2.2.2 (hBufR fun e he => hNC e (List.mem_append_left _ he))
+        (hStepBuf (hNC (mid, last) (List.mem_append_right _ List.mem_cons_self)))⟩
 
 /-- **Insurance queue NI (fronting allowed, exact prorated queued payout).** -/
 theorem compiled_ins_queue_ni_fronting_allowed {w : TypedWorld} {t : Tracking w}

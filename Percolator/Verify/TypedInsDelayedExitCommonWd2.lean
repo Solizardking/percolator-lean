@@ -24,9 +24,9 @@ open Percolator Percolator.Core Percolator.InsuranceModule
 
 theorem common_wd_part2 {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray}
     {recKey ownerKey destKey : Pubkey} {recData : ByteArray}
-    {insCash totSh dexIns dexVlt destBal burn payout : UInt64} {s : SvmState}
+    {insCash totSh dexIns dexVlt destBal vltSplBal burn payout : UInt64} {s : SvmState}
     (I : FixtureWdInputs c metas sg ix recKey ownerKey destKey recData
-      insCash totSh dexIns dexVlt destBal burn payout)
+      insCash totSh dexIns dexVlt destBal vltSplBal burn payout)
     (hMem : s.mem = (serializeTx c metas sg ix fModProg).mem)
     (hAlloc : s.txDataAllocated = 0) :
     let specs := txAccSpecs c metas sg
@@ -37,7 +37,7 @@ theorem common_wd_part2 {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} 
   have hMF := fMktData_fields I.insCashOk
   have hMntF := fMintData_fields
   have hDstF := fTokData_fields I.ownerOk I.destBalOk
-  have hVltF := fTokData_fields (Or.inl rfl) (Or.inl rfl)
+  have hVltF := fTokData_fields (Or.inl rfl) I.vltSplOk
   have hA3 : c.accts (metas[3]'(by omega)).key =
       some (wAcct fDexKey fCoreProg (fDexData dexVlt dexIns)) := by
     simp only [I.metasEq]
@@ -55,7 +55,7 @@ theorem common_wd_part2 {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} 
     simp only [I.metasEq]
     exact I.a6
   have hA7 : c.accts (metas[7]'(by omega)).key =
-      some (wAcct fVaultKey splTokenProgId (fTokData fVaultKey 10000)) := by
+      some (wAcct fVaultKey splTokenProgId (fTokData fVaultKey vltSplBal)) := by
     simp only [I.metasEq]
     exact I.a7
   have hK0 : accKey s (accPtr ACC_MEM_LO (txAccSpecs c metas sg) 0) = fInsPool :=
@@ -228,14 +228,14 @@ theorem common_wd_part2 {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} 
           change 6 < (fDexData dexVlt dexIns).size
           omega)).trans hDF.2.2.2.1).symm)
       vaultInit := (wd_slotRead8 I hMem 7 (by decide) hA7 108 (by
-        change 108 < (fTokData fVaultKey 10000).size
+        change 108 < (fTokData fVaultKey vltSplBal).size
         omega)).trans hVltF.2.2.2.2.2.1
       destInit := (wd_slotRead8 I hMem 5 (by decide) hA5 108 (by
         change 108 < (fTokData ownerKey destBal).size
         omega)).trans hDstF.2.2.2.2.2.1
       vaultMint := by
         have h := (wd_slotReadPk I hMem 7 (by decide) hA7 0 (by
-          change 0 + 32 ≤ (fTokData fVaultKey 10000).size
+          change 0 + 32 ≤ (fTokData fVaultKey vltSplBal).size
           omega)).trans hVltF.2.1
         rw [UInt64.add_zero] at h
         exact h.trans hK6.symm
@@ -246,23 +246,23 @@ theorem common_wd_part2 {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} 
         rw [UInt64.add_zero] at h
         exact h.trans hK6.symm
       vaultNN := (wd_slotRead32 I hMem 7 (by decide) hA7 109 (by
-        change 109 + 4 ≤ (fTokData fVaultKey 10000).size
+        change 109 + 4 ≤ (fTokData fVaultKey vltSplBal).size
         omega)).trans hVltF.2.2.2.2.2.2
       destNN := (wd_slotRead32 I hMem 5 (by decide) hA5 109 (by
         change 109 + 4 ≤ (fTokData ownerKey destBal).size
         omega)).trans hDstF.2.2.2.2.2.2
       vaultAuth := ((wd_slotReadPk I hMem 7 (by decide) hA7 32 (by
-        change 32 + 32 ≤ (fTokData fVaultKey 10000).size
+        change 32 + 32 ≤ (fTokData fVaultKey vltSplBal).size
         omega)).trans hVltF.2.2.1).trans hK7.symm
       noDel := Or.inl (by
         rw [(wd_slotRead32 I hMem 7 (by decide) hA7 72 (by
-          change 72 + 4 ≤ (fTokData fVaultKey 10000).size
+          change 72 + 4 ≤ (fTokData fVaultKey vltSplBal).size
           omega)).trans hVltF.2.2.2.2.1]
         decide)
       debit := by
         unfold splBalance
         rw [(wd_slotRead64 I hMem 7 (by decide) hA7 SPL_TOKEN_AMOUNT_OFF (by
-          change 64 + 8 ≤ (fTokData fVaultKey 10000).size
+          change 64 + 8 ≤ (fTokData fVaultKey vltSplBal).size
           omega)).trans hVltF.2.2.2.1]
         exact I.payoutLeVault
       credit := by

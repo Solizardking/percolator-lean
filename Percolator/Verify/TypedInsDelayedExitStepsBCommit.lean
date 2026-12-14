@@ -38,6 +38,7 @@ private theorem bLam (k : Nat) (hk : k < 10) (a : ChainAcct)
 theorem lpB_slots_readback :
     ∃ postB,
       InsuranceModule.dispatch ACC_MEM_LO fStateB = .ok () postB ∧
+      handleWithdraw ACC_MEM_LO fStateB = .ok () postB ∧
       readChainAcctFromSlot postB fInsPool (bV 0) false =
         wAcct fInsPool fModProg (fPoolData 0 1 1900) ∧
       readChainAcctFromSlot postB fDexKey (bV 3) false =
@@ -45,14 +46,16 @@ theorem lpB_slots_readback :
       readChainAcctFromSlot postB fMktKey (bV 4) false =
         wAcct fMktKey fCoreProg (fMktData 3800) ∧
       readChainAcctFromSlot postB fVaultKey (bV 7) false =
-        wAcct fVaultKey splTokenProgId (fTokData fVaultKey 10000) ∧
-      moduleInsState fStateB (bV 4) (bV 0) = fNav0.insurance ∧
-      moduleInsState postB (bV 4) (bV 0) = fNav1.insurance := by
-  obtain ⟨postB, hDispB, hPool, hDex, hMkt, hVault⟩ := lpB_exec_readback
+        wAcct fVaultKey splTokenProgId (fTokData fVaultKey 9800) ∧
+      readChainAcctFromSlot postB fSrcB (bV 5) false =
+        wAcct fSrcB splTokenProgId (fTokData fOwnerB 5200) := by
+  obtain ⟨postB, hDispB, hWdB, hPool, hDex, hMkt, hVault, hSrcB⟩ := lpB_exec_readback
   have h1 := common_wd_part1 bInputs (s := fStateB) rfl rfl rfl
   dsimp only at h1
   have hDF := fDexData_fields (Or.inl rfl) (Or.inl rfl)
   have hMF0 := fMktData_fields (Or.inl rfl)
+  have hVF0 := fTokData_fields (Or.inl rfl) (Or.inl rfl)
+  have hSF0 := fTokData_fields (Or.inr (Or.inr rfl)) (Or.inr (Or.inr (Or.inr (Or.inl rfl))))
   have hU64 : UInt64.size = 2 ^ 64 := rfl
   have hInsB : fStateB.readU64 (AccountView.dataPtr (bV 4) + MktOff.insurance) = 4000 :=
     h1.2.2.1.2.2.2.2.2.2.2.2.2.2.2.1
@@ -86,6 +89,13 @@ theorem lpB_slots_readback :
     rw [wd_slotOwner (s := fStateB) bInputs rfl 7 (by decide)]
     change ((fChain1 0).acctOrEmpty fVaultKey).owner = splTokenProgId
     rw [wd_acctOrEmpty bInputs.a7]
+    rfl
+  have hSrcOwn : accOwner postB (bV 5) = splTokenProgId := by
+    rw [hSrcB.1]
+    dsimp only [bV, fSpecsB]
+    rw [wd_slotOwner (s := fStateB) bInputs rfl 5 (by decide)]
+    change ((fChain1 0).acctOrEmpty fSrcB).owner = splTokenProgId
+    rw [wd_acctOrEmpty bInputs.a5]
     rfl
   have hSlot0 : readChainAcctFromSlot postB fInsPool (bV 0) false =
       wAcct fInsPool fModProg (fPoolData 0 1 1900) := by
@@ -194,82 +204,74 @@ theorem lpB_slots_readback :
       rw [hJN] at hPre
       exact hPre.trans (fMkt_diff_lpB.1 ⟨j, hj464⟩ hM)
   have hSlot7 : readChainAcctFromSlot postB fVaultKey (bV 7) false =
-      wAcct fVaultKey splTokenProgId (fTokData fVaultKey 10000) := by
-    have hSz : (fTokData fVaultKey 10000).size = 165 :=
-      (fTokData_fields (Or.inl rfl) (Or.inl rfl)).1
+      wAcct fVaultKey splTokenProgId (fTokData fVaultKey 9800) := by
+    have hSz : (fTokData fVaultKey 9800).size = 165 :=
+      (fTokData_fields (Or.inl rfl) (Or.inr (Or.inl rfl))).1
     have hDL : postB.readU64 (bV 7 + ABI.accDataLenOffset) =
-        UInt64.ofNat (fTokData fVaultKey 10000).size := by
+        UInt64.ofNat (fTokData fVaultKey 9800).size := by
       rw [hVault.2.2.1, hSz]
       rfl
     refine readChainAcctFromSlot_eq_wAcct hVltOwn
       (hVault.2.1.trans (bLam 7 (by decide) _ bInputs.a7 rfl)) hDL (by omega) (fun j hj => ?_)
     have hj165 : j < 165 := hSz ▸ hj
-    rw [hVault.2.2.2 j hj165]
-    have hJN : (UInt64.ofNat j).toNat = j := UInt64.toNat_ofNat_of_lt (by omega)
-    have hPre : fStateB.mem (AccountView.dataPtr (bV 7) + UInt64.ofNat j) =
-        byteArrayRead (fTokData fVaultKey 10000) (UInt64.ofNat j).toNat :=
-      wd_slotRead8 (s := fStateB) bInputs rfl 7 (by decide) bInputs.a7 (UInt64.ofNat j) (by
-        change (UInt64.ofNat j).toNat < (fTokData fVaultKey 10000).size
-        omega)
-    rw [hJN] at hPre
-    exact hPre
-  have hPreF : fStateB.readU64 (AccountView.dataPtr (bV 4) + MktOff.insFronted) = 0 :=
-    (wd_slotRead64 (s := fStateB) bInputs rfl 4 (by decide) bInputs.a4 MktOff.insFronted (by
-      change 360 + 8 ≤ (fMktData 4000).size
-      omega)).trans fMkt_diff_lpB.2.2.1
-  have hPreSt : fStateB.readU8 (AccountView.dataPtr (bV 4) + MktOff.status) = 0 :=
-    (wd_slotRead8 (s := fStateB) bInputs rfl 4 (by decide) bInputs.a4 MktOff.status (by
-      change 4 < (fMktData 4000).size
-      omega)).trans fMkt_diff_lpB.2.2.2
-  have hPreMod : moduleInsState fStateB (bV 4) (bV 0) = fNav0.insurance := by
-    unfold moduleInsState PoolNavState.insurance
-    rw [hInsB, hPreF, hTotB, hPreSt]
-    decide +kernel
-  have hPostF : postB.readU64 (AccountView.dataPtr (bV 4) + MktOff.insFronted) = 0 := by
-    have hB : ∀ d < 8, postB.mem (AccountView.dataPtr (bV 4) + MktOff.insFronted +
-        UInt64.ofNat d) = fStateB.mem (AccountView.dataPtr (bV 4) + MktOff.insFronted +
-        UInt64.ofNat d) := fun d hd => by
-      have h := hMkt.2.2.2.2 (360 + d) (by omega) (by
-        have : MktOff.insurance.toNat = 184 := rfl
-        omega)
-      have hA : MktOff.insFronted + UInt64.ofNat d = UInt64.ofNat (360 + d) := by
-        have : MktOff.insFronted = UInt64.ofNat 360 := rfl
-        rw [this, ← UInt64.ofNat_add]
-      rw [UInt64.add_assoc, hA]
-      exact h
-    have hEq : postB.readU64 (AccountView.dataPtr (bV 4) + MktOff.insFronted) =
-        fStateB.readU64 (AccountView.dataPtr (bV 4) + MktOff.insFronted) := by
-      have h0 : postB.mem (AccountView.dataPtr (bV 4) + MktOff.insFronted) =
-          fStateB.mem (AccountView.dataPtr (bV 4) + MktOff.insFronted) := by
-        have := hB 0 (by decide)
-        rwa [show (UInt64.ofNat 0 : UInt64) = 0 from rfl, UInt64.add_zero] at this
-      have h1' : postB.mem (AccountView.dataPtr (bV 4) + MktOff.insFronted + 1) =
-          fStateB.mem (AccountView.dataPtr (bV 4) + MktOff.insFronted + 1) := hB 1 (by decide)
-      have h2' : postB.mem (AccountView.dataPtr (bV 4) + MktOff.insFronted + 2) =
-          fStateB.mem (AccountView.dataPtr (bV 4) + MktOff.insFronted + 2) := hB 2 (by decide)
-      have h3' : postB.mem (AccountView.dataPtr (bV 4) + MktOff.insFronted + 3) =
-          fStateB.mem (AccountView.dataPtr (bV 4) + MktOff.insFronted + 3) := hB 3 (by decide)
-      have h4' : postB.mem (AccountView.dataPtr (bV 4) + MktOff.insFronted + 4) =
-          fStateB.mem (AccountView.dataPtr (bV 4) + MktOff.insFronted + 4) := hB 4 (by decide)
-      have h5' : postB.mem (AccountView.dataPtr (bV 4) + MktOff.insFronted + 5) =
-          fStateB.mem (AccountView.dataPtr (bV 4) + MktOff.insFronted + 5) := hB 5 (by decide)
-      have h6' : postB.mem (AccountView.dataPtr (bV 4) + MktOff.insFronted + 6) =
-          fStateB.mem (AccountView.dataPtr (bV 4) + MktOff.insFronted + 6) := hB 6 (by decide)
-      have h7' : postB.mem (AccountView.dataPtr (bV 4) + MktOff.insFronted + 7) =
-          fStateB.mem (AccountView.dataPtr (bV 4) + MktOff.insFronted + 7) := hB 7 (by decide)
-      unfold SvmState.readU64 SvmState.readU32
-      simp only [UInt64.add_assoc, show (4 : UInt64) + 1 = 5 from rfl,
-        show (4 : UInt64) + 2 = 6 from rfl, show (4 : UInt64) + 3 = 7 from rfl]
-        at h1' h2' h3' h4' h5' h6' h7' ⊢
-      rw [h0, h1', h2', h3', h4', h5', h6', h7']
-    exact hEq.trans hPreF
-  have hPostSt : postB.readU8 (AccountView.dataPtr (bV 4) + MktOff.status) = 0 :=
-    (hMkt.2.2.2.2 4 (by decide) (by decide)).trans hPreSt
-  have hPostMod : moduleInsState postB (bV 4) (bV 0) = fNav1.insurance := by
-    unfold moduleInsState PoolNavState.insurance
-    rw [hMkt.2.2.2.1, hInsB, hPostF, hPool.2.2.2.1, hTotB, hBurnB, hPostSt]
-    decide +kernel
-  exact ⟨postB, hDispB, hSlot0, hSlot3, hSlot4, hSlot7, hPreMod, hPostMod⟩
+    by_cases hW : 64 ≤ j ∧ j < 72
+    · have hPreBal : splBalance fStateB (bV 7) = 10000 :=
+        (wd_slotRead64 (s := fStateB) bInputs rfl 7 (by decide) bInputs.a7 64 (by
+          change 64 + 8 ≤ (fTokData fVaultKey 10000).size
+          omega)).trans hVF0.2.2.2.1
+      have hNew : postB.readU64 (AccountView.dataPtr (bV 7) + 64) = 9800 := by
+        change splBalance postB (bV 7) = 9800
+        rw [hVault.2.2.2.1, hPreBal]
+        rfl
+      have hB := mem_word_byte_eq hNew (j := j) hW.1 hW.2 (by decide)
+      have hD := fVault_diff_lpB.2 ⟨j - 64, by omega⟩
+      have h64 : (64 : Nat) + (j - 64) = j := by omega
+      rw [h64] at hD
+      exact hB.trans hD
+    · rw [hVault.2.2.2.2 j hj165 hW]
+      have hJN : (UInt64.ofNat j).toNat = j := UInt64.toNat_ofNat_of_lt (by omega)
+      have hPre : fStateB.mem (AccountView.dataPtr (bV 7) + UInt64.ofNat j) =
+          byteArrayRead (fTokData fVaultKey 10000) (UInt64.ofNat j).toNat :=
+        wd_slotRead8 (s := fStateB) bInputs rfl 7 (by decide) bInputs.a7 (UInt64.ofNat j) (by
+          change (UInt64.ofNat j).toNat < (fTokData fVaultKey 10000).size
+          omega)
+      rw [hJN] at hPre
+      exact hPre.trans (fVault_diff_lpB.1 ⟨j, hj165⟩ hW)
+  have hSlot5 : readChainAcctFromSlot postB fSrcB (bV 5) false =
+      wAcct fSrcB splTokenProgId (fTokData fOwnerB 5200) := by
+    have hSz : (fTokData fOwnerB 5200).size = 165 :=
+      (fTokData_fields (Or.inr (Or.inr rfl)) (Or.inr (Or.inr (Or.inr (Or.inr rfl))))).1
+    have hDL : postB.readU64 (bV 5 + ABI.accDataLenOffset) =
+        UInt64.ofNat (fTokData fOwnerB 5200).size := by
+      rw [hSrcB.2.2.1, hSz]
+      rfl
+    refine readChainAcctFromSlot_eq_wAcct hSrcOwn
+      (hSrcB.2.1.trans (bLam 5 (by decide) _ bInputs.a5 rfl)) hDL (by omega) (fun j hj => ?_)
+    have hj165 : j < 165 := hSz ▸ hj
+    by_cases hW : 64 ≤ j ∧ j < 72
+    · have hPreBal : splBalance fStateB (bV 5) = 5000 :=
+        (wd_slotRead64 (s := fStateB) bInputs rfl 5 (by decide) bInputs.a5 64 (by
+          change 64 + 8 ≤ (fTokData fOwnerB 5000).size
+          omega)).trans hSF0.2.2.2.1
+      have hNew : postB.readU64 (AccountView.dataPtr (bV 5) + 64) = 5200 := by
+        change splBalance postB (bV 5) = 5200
+        rw [hSrcB.2.2.2.1, hPreBal]
+        rfl
+      have hB := mem_word_byte_eq hNew (j := j) hW.1 hW.2 (by decide)
+      have hD := fSrcB_diff_lpB.2 ⟨j - 64, by omega⟩
+      have h64 : (64 : Nat) + (j - 64) = j := by omega
+      rw [h64] at hD
+      exact hB.trans hD
+    · rw [hSrcB.2.2.2.2 j hj165 hW]
+      have hJN : (UInt64.ofNat j).toNat = j := UInt64.toNat_ofNat_of_lt (by omega)
+      have hPre : fStateB.mem (AccountView.dataPtr (bV 5) + UInt64.ofNat j) =
+          byteArrayRead (fTokData fOwnerB 5000) (UInt64.ofNat j).toNat :=
+        wd_slotRead8 (s := fStateB) bInputs rfl 5 (by decide) bInputs.a5 (UInt64.ofNat j) (by
+          change (UInt64.ofNat j).toNat < (fTokData fOwnerB 5000).size
+          omega)
+      rw [hJN] at hPre
+      exact hPre.trans (fSrcB_diff_lpB.1 ⟨j, hj165⟩ hW)
+  exact ⟨postB, hDispB, hWdB, hSlot0, hSlot3, hSlot4, hSlot7, hSlot5⟩
 
 #print axioms lpB_slots_readback
 

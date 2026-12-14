@@ -16,6 +16,48 @@ open Percolator.Verify.TypedCorePoolHistoryProjection Percolator.Verify.TypedGov
 open Percolator.Verify.TypedInsuranceSpecs Percolator.Verify.TypedModuleMathAndIns
 open Percolator.Verify.TypedShareLedgerIns
 
+private theorem nextCursor_strip_linked {p next : Ptr} {s0 : SvmState}
+    {linked : List (List UInt8)}
+    (h : AccountView.nextCursor p { s0 with linkedCalleeProgs := linked } =
+      .ok next { s0 with linkedCalleeProgs := linked }) :
+    AccountView.nextCursor p s0 = .ok next s0 := by
+  unfold AccountView.nextCursor at h ⊢
+  simp only [rawLoadU8, SvmState.readU8, Bind.bind, SolanaM.bind, Pure.pure] at h ⊢
+  split at h
+  · rename_i hCond
+    simp only [hCond, ↓reduceIte]
+    exact congrArg (fun v => SvmStep.ok v s0) (SvmStep.ok.inj h).1
+  · rename_i hCond
+    simp only [hCond] at h ⊢
+    exact congrArg (fun v => SvmStep.ok v s0) (SvmStep.ok.inj h).1
+
+/-- `InsLiquidityAdmission` is invariant under replacing `linkedCalleeProgs` given `ValidSerializedInput`. -/
+theorem admission_strip_linked {a : InsLiquidityAccounts} {input : Ptr} {s0 : SvmState}
+    {specs : List SerializedAccSpec} {ixLen : UInt64} {linked : List (List UInt8)}
+    (hv : ValidSerializedInput s0 input specs ixLen)
+    (h : InsLiquidityAdmission a input { s0 with linkedCalleeProgs := linked }) :
+    InsLiquidityAdmission a input s0 := by
+  obtain ⟨hP, hEn, hIx, n0, n1, n2, n3, n4, n5, n6, n7, n8⟩ := h.parsed
+  have hvL : ValidSerializedInput { s0 with linkedCalleeProgs := linked } input specs ixLen :=
+    ⟨hv.aboveAccLo, hv.noWrap, hv.lenLt64, hv.numAccsEq, hv.slotsValid, hv.ixLenEq⟩
+  have hEq := (SvmStep.ok.inj (hP.symm.trans hvL.parseIxOnly_valid)).1
+  have hP0 : Input.parseIxOnly input s0 = .ok (a.count, a.pool, a.ix, a.program) s0 :=
+    hEq ▸ hv.parseIxOnly_valid
+  refine ⟨⟨hP0, hEn, hIx,
+    nextCursor_strip_linked n0, nextCursor_strip_linked n1, nextCursor_strip_linked n2,
+    nextCursor_strip_linked n3, nextCursor_strip_linked n4, nextCursor_strip_linked n5,
+    nextCursor_strip_linked n6, nextCursor_strip_linked n7, nextCursor_strip_linked n8⟩,
+    fun v hvm => ?_,
+    h.poolWritable, h.receiptWritable, h.ownerSigner, h.poolOwner, h.poolSize, h.poolMagic⟩
+  have hC := h.canonical v hvm
+  unfold AccountView.requireNonDup at hC ⊢
+  simp only [rawLoadU8, SvmState.readU8, Bind.bind, SolanaM.bind, SolanaM.require] at hC ⊢
+  split at hC
+  · rename_i hCond
+    simp only [hCond, ↓reduceIte]
+    rfl
+  · cases hC
+
 /-- Every compiled `handleWithdraw` execution from `serializeTxWithCpi` makes only
     `WellFormedCorePoolCpi` CPI calls and satisfies `InsWithdrawLayoutOk` when the market is sized
     and the module program differs from Core. -/

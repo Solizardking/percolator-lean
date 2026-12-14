@@ -173,11 +173,27 @@ theorem mem_word_byte_eq {s : SvmState} {base off : Ptr} {v : UInt64} {j : Nat}
   rw [hEq, ← UInt64.add_assoc, ← hR]
   exact (u64Byte_memReadU64 s.mem (base + off) (j - off.toNat) (by omega)).symm
 
+theorem fVault_diff_lpB :
+    (∀ j : Fin 165, ¬(64 ≤ j.val ∧ j.val < 72) →
+      byteArrayRead (fTokData fVaultKey 10000) j.val =
+        byteArrayRead (fTokData fVaultKey 9800) j.val) ∧
+    (∀ d : Fin 8, u64Byte 9800 d.val = byteArrayRead (fTokData fVaultKey 9800) (64 + d.val)) := by
+  decide +kernel
+
+theorem fSrcB_diff_lpB :
+    (∀ j : Fin 165, ¬(64 ≤ j.val ∧ j.val < 72) →
+      byteArrayRead (fTokData fOwnerB 5000) j.val =
+        byteArrayRead (fTokData fOwnerB 5200) j.val) ∧
+    (∀ d : Fin 8, u64Byte 5200 d.val = byteArrayRead (fTokData fOwnerB 5200) (64 + d.val)) := by
+  decide +kernel
+
 #print axioms serializeTx_agree_eq
 #print axioms readChainAcctFromSlot_eq_wAcct
 #print axioms fPool_diff_lpB
 #print axioms fDex_diff_lpB
 #print axioms fMkt_diff_lpB
+#print axioms fVault_diff_lpB
+#print axioms fSrcB_diff_lpB
 
 end Percolator.Verify.TypedInsDelayedExitStepsBBytes
 

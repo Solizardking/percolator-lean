@@ -2,11 +2,11 @@ import Percolator.Verify.TypedCoreCpiDischarge
 import LeanSVM.Verify.Hygiene
 
 /-!
-# Direct-Mode Core Op 9 (`WithdrawInsurance`) SPL Lamports Frame (Issue #148)
+# Core Op 9 (`WithdrawInsurance`) SPL Del-Zero Frame (Issue #148)
 
 Proves that compiled `CPI.tokenTransferCheckedSigned` under `defaultCpiHandler` preserves
-`source.lamports` when `delOpt = 0` and `isNative = 0`, used for exact `.direct`-mode post-CPI
-readback on SPL-owned vault accounts.
+every byte at `x ≥ STACK_MEM_HI` outside the two 8-byte SPL balance fields (`source.dataPtr + 64`
+and `dest.dataPtr + 64`) when `delOpt = 0` and `isNative = 0`.
 -/
 
 set_option autoImplicit false
@@ -38,7 +38,7 @@ private theorem disj_buf {buf p q : Ptr} {a b n m : Nat}
   unfold inSpanNat at hy ⊢
   omega
 
-private theorem mirrorTransfer_preserves_src_lamports
+private theorem mirrorTransfer_delZero_frame
     {tokProg source dest : AccountView} {accs4 amount signersPtr : UInt64} {dec : UInt8}
     {s0 sMid sPost : SvmState}
     (hHand : sMid.cpiHandler = defaultCpiHandler)
@@ -47,12 +47,14 @@ private theorem mirrorTransfer_preserves_src_lamports
     (hE0 : sMid.readU64 (accs4 + 0) = source) (hE2 : sMid.readU64 (accs4 + 16) = dest)
     (hTok : inAccMem tokProg 88) (hTokId : accKey s0 tokProg = splTokenProgId)
     (hSrc : inAccMem source 253) (hDst : inAccMem dest 253)
-    (hDisj : spansDisjoint source 253 dest 253)
     (hDel0 : s0.readU32 (AccountView.dataPtr source + 72) = 0)
     (hNonNat : s0.readU32 (AccountView.dataPtr source + 109) = 0)
     (hOk : SplTokenSpecs.mirrorExecTransferChecked tokProg accs4 amount dec signersPtr sMid =
       .ok () sPost) :
-    sPost.readU64 (source + ABI.accLamportsOffset) = s0.readU64 (source + ABI.accLamportsOffset) := by
+    ∀ x : Ptr, STACK_MEM_HI.toNat ≤ x.toNat →
+      ¬ inSpan (AccountView.dataPtr source + 64) 8 x →
+      ¬ inSpan (AccountView.dataPtr dest + 64) 8 x →
+      sPost.mem x = s0.mem x := by
   have hSt : STACK_MEM_HI.toNat < ACC_MEM_LO.toNat := by decide
   have hStLt : STACK_MEM_HI.toNat < 2 ^ 64 := by decide
   have hSrc1 := hSrc.1
@@ -65,10 +67,6 @@ private theorem mirrorTransfer_preserves_src_lamports
     dataPtr_toNat_of_lt (by omega)
   have hDstD : (AccountView.dataPtr dest).toNat = dest.toNat + 88 :=
     dataPtr_toNat_of_lt (by omega)
-  have hLamN : (source + ABI.accLamportsOffset).toNat = source.toNat + 72 :=
-    u64_add_toNat_noWrap (by
-      have : ABI.accLamportsOffset.toNat = 72 := rfl
-      omega)
   unfold SplTokenSpecs.mirrorExecTransferChecked at hOk
   svm_symexec hOk 17
   obtain ⟨rc, sMid14, hcpi, hreq⟩ := (bind_ok_iff ..).mp hOk
@@ -209,60 +207,47 @@ private theorem mirrorTransfer_preserves_src_lamports
       hAbv y (by
         unfold inSpan at hy
         omega)).trans hNonNat)
-  have hKeepLam : ∀ x : Ptr, inSpan (source + ABI.accLamportsOffset) 8 x → sPost.mem x = s0.mem x := by
-    intro x hx
-    have h14 := sysInvokeSignedC_mem_eq_of_proposed_eq hcpi (x := x) fun prop hCall => by
-      rw [hHand13] at hCall
-      have hS64 : (AccountView.dataPtr source + 64).toNat = source.toNat + 152 :=
-        (u64_add_toNat_noWrap (a := AccountView.dataPtr source) (b := 64) (by
-          have : (64 : UInt64).toNat = 64 := rfl
-          omega)).trans (by
-          have : (64 : UInt64).toNat = 64 := rfl
-          omega)
-      have hD64 : (AccountView.dataPtr dest + 64).toNat = dest.toNat + 152 :=
-        (u64_add_toNat_noWrap (a := AccountView.dataPtr dest) (b := 64) (by
-          have : (64 : UInt64).toNat = 64 := rfl
-          omega)).trans (by
-          have : (64 : UInt64).toNat = 64 := rfl
-          omega)
-      have hFrame := (defaultCpiHandler_splTransferChecked_delZero_frame sMid₁₃.mem prop _
-        sI mI dI aI [] hSplInv hDL10 hOp12 hInfos hCall hDel13 hNat13 (by
-          rw [hSD]
-          omega) (by
-          rw [hDD]
-          omega)).2
-      refine hFrame x (fun hIn => ?_) (fun hIn => ?_)
-      · rw [hSD] at hIn
-        unfold inSpan at hx hIn
-        have : (8 : UInt64).toNat = 8 := rfl
-        omega
-      · rw [hDD] at hIn
-        unfold inSpan at hx hIn
-        unfold spansDisjoint at hDisj
-        have : (8 : UInt64).toNat = 8 := rfl
-        have : (253 : UInt64).toNat = 253 := rfl
-        rcases hDisj with hl | hr
-        all_goals omega
-    refine h14.trans (hAbv x ?_)
-    unfold inSpan at hx
-    omega
-  exact readU64_eq_of_memEqRange (by omega) hKeepLam
+  intro x hx hNS hND
+  have hS64 : (AccountView.dataPtr source + 64).toNat = source.toNat + 152 :=
+    (u64_add_toNat_noWrap (a := AccountView.dataPtr source) (b := 64) (by
+      have : (64 : UInt64).toNat = 64 := rfl
+      omega)).trans (by
+      have : (64 : UInt64).toNat = 64 := rfl
+      omega)
+  have hD64 : (AccountView.dataPtr dest + 64).toNat = dest.toNat + 152 :=
+    (u64_add_toNat_noWrap (a := AccountView.dataPtr dest) (b := 64) (by
+      have : (64 : UInt64).toNat = 64 := rfl
+      omega)).trans (by
+      have : (64 : UInt64).toNat = 64 := rfl
+      omega)
+  have h14 := sysInvokeSignedC_mem_eq_of_proposed_eq hcpi (x := x) fun prop hCall => by
+    rw [hHand13] at hCall
+    have hFrame := (defaultCpiHandler_splTransferChecked_delZero_frame sMid₁₃.mem prop _
+      sI mI dI aI [] hSplInv hDL10 hOp12 hInfos hCall hDel13 hNat13 (by
+        rw [hSD]
+        omega) (by
+        rw [hDD]
+        omega)).2
+    exact hFrame x (hSD ▸ hNS) (hDD ▸ hND)
+  exact h14.trans (hAbv x hx)
 
-/-- Under `defaultCpiHandler`, `CPI.tokenTransferCheckedSigned` preserves `source.lamports` when
-    `delOpt = 0` and `isNative = 0`. -/
-theorem splSigned_preserves_src_lamports
+/-- Under `defaultCpiHandler`, `CPI.tokenTransferCheckedSigned` preserves every byte `x ≥ STACK_MEM_HI`
+    outside the two 8-byte SPL balances when `delOpt = 0` and `isNative = 0`. -/
+theorem splSigned_delZero_frame
     {tokProg source mint dest auth : AccountView} {amount : UInt64} {dec bump : UInt8}
     {tagU32 : UInt32} {keySeedPtr : Ptr} {s0 sPost : SvmState}
     (hHand : s0.cpiHandler = defaultCpiHandler)
     (hSp : 449 ≤ s0.stackSp.toNat ∧ s0.stackSp.toNat ≤ STACK_MEM_HI.toNat)
     (hTok : inAccMem tokProg 88) (hTokId : accKey s0 tokProg = splTokenProgId)
     (hSrc : inAccMem source 253) (hDst : inAccMem dest 253)
-    (hDisj : spansDisjoint source 253 dest 253)
     (hDel0 : s0.readU32 (AccountView.dataPtr source + 72) = 0)
     (hNonNat : s0.readU32 (AccountView.dataPtr source + 109) = 0)
     (hOk : CPI.tokenTransferCheckedSigned tokProg source mint dest auth amount dec
       tagU32 keySeedPtr bump s0 = .ok () sPost) :
-    sPost.readU64 (source + ABI.accLamportsOffset) = s0.readU64 (source + ABI.accLamportsOffset) := by
+    ∀ x : Ptr, STACK_MEM_HI.toNat ≤ x.toNat →
+      ¬ inSpan (AccountView.dataPtr source + 64) 8 x →
+      ¬ inSpan (AccountView.dataPtr dest + 64) 8 x →
+      sPost.mem x = s0.mem x := by
   unfold CPI.tokenTransferCheckedSigned at hOk
   svm_symexec hOk 15
   have hS1 := hstack.1
@@ -270,10 +255,10 @@ theorem splSigned_preserves_src_lamports
   have hHand15 : s0₁₅.cpiHandler = defaultCpiHandler := by
     rw [hs0₁₅, hs0₁₄, hs0₁₃, hs0₁₂, hs0₁₁, hs0₁₀, hs0₉, hs0₈, hs0₇, hs0₆, hs0₅, hs0₄, hs0₃, hs0₂, hs0₁]
     exact hHand
-  exact mirrorTransfer_preserves_src_lamports hHand15 (by svm_frame_close) ⟨by omega, by omega⟩
-    (by svm_frame_close) (by svm_frame_close) hTok hTokId hSrc hDst hDisj hDel0 hNonNat hOk
+  exact mirrorTransfer_delZero_frame hHand15 (by svm_frame_close) ⟨by omega, by omega⟩
+    (by svm_frame_close) (by svm_frame_close) hTok hTokId hSrc hDst hDel0 hNonNat hOk
 
-#print axioms splSigned_preserves_src_lamports
+#print axioms splSigned_delZero_frame
 
 end Percolator.Verify.TypedInsDelayedExitCoreReadback
 

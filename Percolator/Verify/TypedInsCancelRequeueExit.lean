@@ -59,9 +59,11 @@ theorem commit_cancel_pending_zero {c0 : Chain} {metasC : List TxAccMeta} {sgC :
 /-- **Headline 2 (`ins_cancel_requeue_delayed_exit_end_to_end`, ZERO `InsCrossTxSync`,
     ZERO `InsRequeueSync`):**
     Full 4-stage compiled Insurance cancel -> requeue -> other-users delay trace -> withdraw:
-    connects old stored `exitCapPayout` before cancel to requeued `newCap` (proving `oldCap ≤ newCap`
-    and strict growth `oldCap < newCap`) and to the final SPL Token `TransferChecked` payout paid
-    to `destW` after arbitrary other users mutate the pool and market during the delay. -/
+    connects old stored `exitCapPayout` before cancel (expressed via `hOldCap` as the historical
+    floor-division cap `req * navOld / a.nav.insuranceShares` at `navOld ≤ i0 + f0`) to requeued
+    `newCap` (proving `oldCap ≤ newCap` and strict growth `oldCap < newCap`) and to the final SPL
+    Token `TransferChecked` payout paid to `destW` after arbitrary other users mutate the pool and
+    market during the delay. -/
 theorem ins_cancel_requeue_delayed_exit_end_to_end {w : TypedWorld} {t : Tracking w}
     {c0 : Chain} {metasC metasR metasW : List TxAccMeta} {sgC sgR sgW : List Pubkey}
     {ixC ixR ixW : ByteArray} {hCpiC hCpiR : VerifyCpiHandler}

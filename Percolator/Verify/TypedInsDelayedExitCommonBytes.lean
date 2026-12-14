@@ -28,6 +28,23 @@ theorem fInsPool_offCurve : ConcreteIsOffCurvePda fInsPool := by
   change ed25519IsOffCurve fInsPool = true
   decide +kernel
 
+theorem fBufPool_tryFindPda :
+    tryFindPda (u64ToLeBytes (poolTag 1) ++ pubkeyToBytes fMktKey ++
+      u64ToLeBytes 0 ++ u64ToLeBytes 2800) (pubkeyToBytes fModProg) =
+      some (pubkeyToBytes fBufPool, 254) := by decide +kernel
+
+theorem fBufPool_offCurve : ConcreteIsOffCurvePda fBufPool := by
+  change ed25519IsOffCurve fBufPool = true
+  decide +kernel
+
+theorem fOwnerA_onCurve : ¬ ConcreteIsOffCurvePda fOwnerA := by
+  change ed25519IsOffCurve fOwnerA ≠ true
+  decide +kernel
+
+theorem fOwnerB_onCurve : ¬ ConcreteIsOffCurvePda fOwnerB := by
+  change ed25519IsOffCurve fOwnerB ≠ true
+  decide +kernel
+
 theorem byteArrayReadU64_ix2_wWord {b : UInt64} (hb : b = 100 ∨ b = 400) :
     byteArrayReadU64 (ByteArray.mk #[2] ++ wWord b) 1 = b := by
   rcases hb with rfl | rfl
@@ -90,7 +107,7 @@ theorem fMintData_fields :
 
 theorem fTokData_fields {auth : Pubkey} {bal : UInt64}
     (ha : auth = fVaultKey ∨ auth = fOwnerA ∨ auth = fOwnerB)
-    (hb : bal = 10000 ∨ bal = 100 ∨ bal = 5000) :
+    (hb : bal = 10000 ∨ bal = 9800 ∨ bal = 100 ∨ bal = 5000 ∨ bal = 5200) :
     let d := fTokData auth bal
     d.size = 165 ∧
     byteArrayReadPubkey d 0 = fMintKey ∧
@@ -100,23 +117,14 @@ theorem fTokData_fields {auth : Pubkey} {bal : UInt64}
     byteArrayRead d 108 = 1 ∧
     byteArrayReadU32 d 109 = 0 := by
   rcases ha with rfl | rfl | rfl
-  · rcases hb with rfl | rfl | rfl
-    · decide +kernel
-    · decide +kernel
-    · decide +kernel
-  · rcases hb with rfl | rfl | rfl
-    · decide +kernel
-    · decide +kernel
-    · decide +kernel
-  · rcases hb with rfl | rfl | rfl
-    · decide +kernel
-    · decide +kernel
-    · decide +kernel
+  all_goals
+    rcases hb with rfl | rfl | rfl | rfl | rfl
+    all_goals decide +kernel
 
 /-- Concrete 10-slot account assumptions for an Insurance Op 2 (`Withdraw`) tx on our fixture. -/
 structure FixtureWdInputs (c : Chain) (metas : List TxAccMeta) (sg : List Pubkey) (ix : ByteArray)
     (recKey ownerKey destKey : Pubkey) (recData : ByteArray)
-    (insCash totSh dexIns dexVlt destBal burn payout : UInt64) : Prop where
+    (insCash totSh dexIns dexVlt destBal vltSplBal burn payout : UInt64) : Prop where
   bounds : AgaveTxBounds c metas sg ix
   metasEq : metas =
     [⟨fInsPool, true⟩, ⟨recKey, true⟩, ⟨ownerKey, false⟩, ⟨fDexKey, true⟩, ⟨fMktKey, true⟩,
@@ -135,7 +143,7 @@ structure FixtureWdInputs (c : Chain) (metas : List TxAccMeta) (sg : List Pubkey
   a4 : c.accts fMktKey = some (wAcct fMktKey fCoreProg (fMktData insCash))
   a5 : c.accts destKey = some (wAcct destKey splTokenProgId (fTokData ownerKey destBal))
   a6 : c.accts fMintKey = some (wAcct fMintKey splTokenProgId fMintData)
-  a7 : c.accts fVaultKey = some (wAcct fVaultKey splTokenProgId (fTokData fVaultKey 10000))
+  a7 : c.accts fVaultKey = some (wAcct fVaultKey splTokenProgId (fTokData fVaultKey vltSplBal))
   a8 : c.accts splTokenProgId = some (wAcct splTokenProgId systemProgId .empty)
   a9 : c.accts fCoreProg = some (wAcct fCoreProg systemProgId .empty)
   recSz : recData.size = 136
@@ -144,7 +152,8 @@ structure FixtureWdInputs (c : Chain) (metas : List TxAccMeta) (sg : List Pubkey
   recOwner : byteArrayReadPubkey recData InsRecOff.owner.toNat = ownerKey
   burnOk : burn = 100 ∨ burn = 400
   ownerOk : ownerKey = fVaultKey ∨ ownerKey = fOwnerA ∨ ownerKey = fOwnerB
-  destBalOk : destBal = 10000 ∨ destBal = 100 ∨ destBal = 5000
+  destBalOk : destBal = 10000 ∨ destBal = 9800 ∨ destBal = 100 ∨ destBal = 5000 ∨ destBal = 5200
+  vltSplOk : vltSplBal = 10000 ∨ vltSplBal = 9800 ∨ vltSplBal = 100 ∨ vltSplBal = 5000 ∨ vltSplBal = 5200
   insCashOk : insCash = 4000 ∨ insCash = 3800
   totShOk : totSh = 2000 ∨ totSh = 1900
   dexInsOk : dexIns = 4000 ∨ dexIns = 3800
@@ -157,11 +166,15 @@ structure FixtureWdInputs (c : Chain) (metas : List TxAccMeta) (sg : List Pubkey
   payoutLeCash : payout.toNat ≤ insCash.toNat
   payoutLeDexIns : payout.toNat ≤ dexIns.toNat
   payoutLeDexVlt : payout.toNat ≤ dexVlt.toNat
-  payoutLeVault : payout.toNat ≤ 10000
+  payoutLeVault : payout.toNat ≤ vltSplBal.toNat
   destNoWrap : destBal.toNat + payout.toNat < 2 ^ 64
 
 #print axioms fInsPool_pda
 #print axioms fInsPool_offCurve
+#print axioms fBufPool_tryFindPda
+#print axioms fBufPool_offCurve
+#print axioms fOwnerA_onCurve
+#print axioms fOwnerB_onCurve
 #print axioms fPoolData_fields
 #print axioms fDexData_fields
 #print axioms fMktData_fields

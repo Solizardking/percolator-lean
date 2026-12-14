@@ -24,9 +24,9 @@ open Percolator Percolator.Core Percolator.InsuranceModule
 
 theorem common_wd_part1 {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray}
     {recKey ownerKey destKey : Pubkey} {recData : ByteArray}
-    {insCash totSh dexIns dexVlt destBal burn payout : UInt64} {s : SvmState}
+    {insCash totSh dexIns dexVlt destBal vltSplBal burn payout : UInt64} {s : SvmState}
     (I : FixtureWdInputs c metas sg ix recKey ownerKey destKey recData
-      insCash totSh dexIns dexVlt destBal burn payout)
+      insCash totSh dexIns dexVlt destBal vltSplBal burn payout)
     (hMem : s.mem = (serializeTx c metas sg ix fModProg).mem)
     (hPriv : s.callerSlotPrivileges = (serializeTx c metas sg ix fModProg).callerSlotPrivileges)
     (hCid : s.callerProgramId = pubkeyToBytes fModProg) :
@@ -81,7 +81,7 @@ theorem common_wd_part1 {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} 
     fun p => congrArg (fun m => memReadPubkey m p) hMem
   have hPF := fPoolData_fields I.totShOk
   have hMF := fMktData_fields I.insCashOk
-  have hVF := fTokData_fields (Or.inl rfl) (Or.inl rfl)
+  have hVF := fTokData_fields (Or.inl rfl) I.vltSplOk
   have hWrt : ∀ (k : Nat) (hk : k < 10),
       (metas[k]'(hMLen.symm ▸ hk)).isWritable = true →
       (s.readU8 (accPtr ACC_MEM_LO (txAccSpecs c metas sg) k + ABI.accIsWritableOffset) != 0) =
@@ -136,13 +136,13 @@ theorem common_wd_part1 {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} 
     simp only [I.metasEq]
     exact I.a4
   have hA7 : c.accts (metas[7]'(by omega)).key =
-      some (wAcct fVaultKey splTokenProgId (fTokData fVaultKey 10000)) := by
+      some (wAcct fVaultKey splTokenProgId (fTokData fVaultKey vltSplBal)) := by
     simp only [I.metasEq]
     exact I.a7
   have hPSz : (wAcct fInsPool fModProg (fPoolData 0 1 totSh)).data.size = 168 := hPF.1
   have hRSz : (wAcct recKey fModProg recData).data.size = 136 := I.recSz
   have hMSz : (wAcct fMktKey fCoreProg (fMktData insCash)).data.size = 464 := hMF.1
-  have hVSz : (wAcct fVaultKey splTokenProgId (fTokData fVaultKey 10000)).data.size = 165 := hVF.1
+  have hVSz : (wAcct fVaultKey splTokenProgId (fTokData fVaultKey vltSplBal)).data.size = 165 := hVF.1
   have hL0 : s.readU64 (accPtr ACC_MEM_LO (txAccSpecs c metas sg) 0 + ABI.accDataLenOffset) = 168 := by
     rw [wd_slotLen I hMem 0 (by decide), wd_acctOrEmpty hA0]
     exact congrArg UInt64.ofNat hPF.1
