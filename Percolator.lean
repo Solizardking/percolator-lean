@@ -492,3 +492,4 @@ import Percolator.Verify.TypedLiveWinnerHaircut
 import Percolator.Verify.TypedLiveWinnerOpenSeq
 import Percolator.Verify.TypedWinnerPayoutWitness
 import Percolator.Verify.TypedRewardOpenWitness
+import Percolator.Verify.TypedClearDeadLegFreshWitness
