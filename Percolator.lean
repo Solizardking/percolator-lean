@@ -525,3 +525,4 @@ import Percolator.Verify.TypedIncSafetyWitness
 import Percolator.Verify.TypedInsDelayedExitGenesis
 
 import Percolator.Verify.TypedInsDelayedExitWitness
+import Percolator.Verify.TypedResolveDebtWitness
