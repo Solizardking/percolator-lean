@@ -15,6 +15,7 @@ The compiled dispatcher rejects every opcode above four, including opcode five.
 namespace Percolator.Verify.TypedRewardTraceInv
 
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs
+open LeanSVM.Verify.DispatchFrameTactic LeanSVM.Verify.StructFrameAuto
 open Percolator Percolator.RewardModule
 open Percolator.Verify.TypedReduceOnlyForward
 open Percolator.Verify.TypedRewardClaimExists
@@ -26,8 +27,7 @@ theorem floor_superadditive (Q a b D : Nat) :
     Q * a / D + Q * b / D ≤ Q * (a + b) / D := by
   by_cases hz : D = 0
   · simp [hz]
-  · have hp : 0 < D := by omega
-    apply (Nat.le_div_iff_mul_le hp).mpr
+  · refine (Nat.le_div_iff_mul_le (Nat.pos_of_ne_zero hz)).mpr ?_
     rw [Nat.add_mul, Nat.mul_add]
     exact Nat.add_le_add (Nat.div_mul_le_self _ _) (Nat.div_mul_le_self _ _)
 
@@ -47,15 +47,9 @@ theorem receipt_sum_le (Q B V : Nat) (bids : List Nat) :
     simp only [List.map_cons, List.sum_cons]
     exact Nat.le_trans (Nat.add_le_add_left ih _) (batchPayout_superadditive Q b bs.sum B V)
 
-private theorem member_le_sum {a : Nat} {xs : List Nat} (h : a ∈ xs) : a ≤ xs.sum := by
-  induction xs with
-  | nil => cases h
-  | cons x xs ih =>
-    rcases List.mem_cons.mp h with rfl | h
-    · simp
-    · have := ih h
-      simp only [List.sum_cons]
-      omega
+private theorem mem_le_sum {a : Nat} : ∀ {xs : List Nat}, a ∈ xs → a ≤ xs.sum
+  | _ :: _, .head _ => Nat.le_add_right _ _
+  | _ :: _, .tail _ h => Nat.le_trans (mem_le_sum h) (Nat.le_add_left _ _)
 
 /-- A settled epoch retains only unclosed receipt amounts. `claimedQuote` includes swept dust. -/
 structure Epoch where
@@ -80,20 +74,20 @@ structure Epoch.Inv (e : Epoch) : Prop where
 
 /-- Settlement creates receipt accounting by floor superadditivity over all committed bids. -/
 theorem epoch_settle_inv (Q V : Nat) (bs : List Nat) :
-    Epoch.Inv ⟨Q, bs.sum, V, epochQuotePaidNat Q bs.sum V, 0, 0, bs⟩ := by
-  refine ⟨rfl, by simp, ?_⟩
-  change 0 + (bs.map (fun b => batchPayoutNat Q b bs.sum V)).sum ≤ epochQuotePaidNat Q bs.sum V
-  simpa only [Nat.zero_add] using (batch_solvency_all_bidders_claimable Q V bs).1
+    Epoch.Inv ⟨Q, bs.sum, V, epochQuotePaidNat Q bs.sum V, 0, 0, bs⟩ :=
+  ⟨rfl, by simp, by
+    change 0 + (bs.map (fun b => batchPayoutNat Q b bs.sum V)).sum ≤ epochQuotePaidNat Q bs.sum V
+    simpa only [Nat.zero_add] using (batch_solvency_all_bidders_claimable Q V bs).1⟩
 
 theorem Epoch.Inv.claim_bounds {e : Epoch} (h : e.Inv) {b : Nat} (hb : b ∈ e.unclaimed) :
     e.claimedBids + b ≤ e.totalBids ∧
       e.claimedQuote + e.payout b ≤ e.quotePaid ∧ e.payout b ≤ e.remaining := by
-  have bids := member_le_sum hb
-  have pay := member_le_sum (List.mem_map_of_mem (f := e.payout) hb)
-  have sumBids := h.bids
-  have sumQuotes := h.quotes
+  have hbSum := mem_le_sum hb
+  have hpSum := mem_le_sum (List.mem_map_of_mem (f := e.payout) hb)
+  have hB := h.bids
+  have hQ := h.quotes
   unfold Epoch.remaining
-  omega
+  exact ⟨by omega, by omega, by omega⟩
 
 /-- On the last positive-bid receipt, the runtime charges all residual rounding dust to claimedQuote. -/
 def Epoch.close (e : Epoch) (b : Nat) (rest : List Nat) : Epoch :=
@@ -105,48 +99,34 @@ def Epoch.close (e : Epoch) (b : Nat) (rest : List Nat) : Epoch :=
 
 theorem Epoch.close_inv {e : Epoch} (h : e.Inv) (pre post : List Nat) (b : Nat)
     (split : e.unclaimed = pre ++ b :: post) : (e.close b (pre ++ post)).Inv := by
-  have hb : b ∈ e.unclaimed := by simp [split]
-  have bounds := h.claim_bounds hb
+  have bounds := h.claim_bounds (split ▸ List.mem_append_right _ List.mem_cons_self)
   have bids := h.bids
   have quotes := h.quotes
-  simp only [split, List.sum_append, List.sum_cons, List.map_append,
-    List.map_cons] at bids quotes
+  simp only [split, List.sum_append, List.sum_cons, List.map_append, List.map_cons] at bids quotes
   refine ⟨h.paid, ?_, ?_⟩
   · simp only [Epoch.close, List.sum_append]
     omega
   · by_cases last : 0 < e.totalBids ∧ e.claimedBids + b = e.totalBids
-    · have zero : pre.sum + post.sum = 0 := by omega
-      have allZero : ∀ x ∈ pre ++ post, x = 0 := by
-        intro x hx
-        have bound := member_le_sum hx
-        simp only [List.sum_append] at bound
-        omega
-      have paysZero : ((pre ++ post).map e.payout).sum = 0 := by
-        have eq : (pre ++ post).map e.payout = (pre ++ post).map (fun _ => 0) := by
-          apply List.map_congr_left
-          intro x hx
-          rw [allZero x hx]
+    · have paysZero : ((pre ++ post).map e.payout).sum = 0 :=
+        (QueueDrainAuto.sum_eq_zero_iff e.payout (pre ++ post)).mpr fun x hx => by
+          have hx0 := mem_le_sum hx
+          simp only [List.sum_append] at hx0
+          rw [show x = 0 by omega]
           simp [Epoch.payout, batchPayoutNat]
-        rw [eq]
-        induction (pre ++ post) with
-        | nil => rfl
-        | cons x xs ih => simpa using ih
       change (if 0 < e.totalBids ∧ e.claimedBids + b = e.totalBids then e.quotePaid
         else e.claimedQuote + e.payout b) + ((pre ++ post).map e.payout).sum ≤ e.quotePaid
       rw [ite_eq_left last, paysZero, Nat.add_zero]
       exact Nat.le_refl _
-    · simp only [Epoch.close, last, ↓reduceIte, List.map_append, List.sum_append, Epoch.payout]
-      change e.claimedQuote + e.payout b +
-        ((pre.map e.payout).sum + (post.map e.payout).sum) ≤ e.quotePaid
+    · change (if 0 < e.totalBids ∧ e.claimedBids + b = e.totalBids then e.quotePaid
+        else e.claimedQuote + e.payout b) + ((pre ++ post).map e.payout).sum ≤ e.quotePaid
+      rw [ite_eq_right last, List.map_append, List.sum_append]
       omega
 
 theorem Epoch.close_remaining {e : Epoch} (h : e.Inv) (pre post : List Nat) (b : Nat)
     (split : e.unclaimed = pre ++ b :: post) :
     (e.close b (pre ++ post)).remaining + e.payout b ≤ e.remaining := by
-  have bound := h.claim_bounds (show b ∈ e.unclaimed by simp [split])
-  change (e.quotePaid - (if 0 < e.totalBids ∧ e.claimedBids + b = e.totalBids
-    then e.quotePaid else e.claimedQuote + e.payout b)) + e.payout b ≤ e.remaining
-  unfold Epoch.remaining at *
+  have bounds := h.claim_bounds (split ▸ List.mem_append_right _ List.mem_cons_self)
+  simp only [Epoch.close, Epoch.remaining] at *
   split
   · omega
   · omega
@@ -198,7 +178,7 @@ theorem RewardTraceInv.epoch_backing {l : Layout} {s : SvmState} (h : RewardTrac
     {p : AccountView × List AccountView} (hp : p ∈ l.settledEpochs) :
     (readEpoch s p.1 p.2).remaining ≤ (s.readU64 (l.cfg.dataPtr + RewOff.pendingClaims)).toNat := by
   have mem : readEpoch s p.1 p.2 ∈ l.epochs s := List.mem_map_of_mem hp
-  exact Nat.le_trans (member_le_sum (List.mem_map_of_mem mem)) h.pendingBacking
+  exact Nat.le_trans (mem_le_sum (List.mem_map_of_mem mem)) h.pendingBacking
 
 /-- Every tracked unclaimed receipt is fully backed by both pendingClaims and the SPL quote vault. -/
 theorem RewardTraceInv.claim_bounds {l : Layout} {s : SvmState} (h : RewardTraceInv l s)
@@ -209,9 +189,8 @@ theorem RewardTraceInv.claim_bounds {l : Layout} {s : SvmState} (h : RewardTrace
       e.payout b ≤ (s.readU64 (l.cfg.dataPtr + RewOff.pendingClaims)).toNat ∧
       e.payout b ≤ (splBalance s l.quoteVault).toNat := by
   have bounds := (h.epochs p hp).1.claim_bounds hb
-  have remaining := h.epoch_backing hp
+  have rem := h.epoch_backing hp
   have vault := h.quoteBacking
-  dsimp only
   exact ⟨bounds.1, bounds.2.1, by omega, by omega⟩
 
 /-- The invariant supplies the entire claim-and-dust arithmetic contract, including rollover fit. -/
@@ -222,23 +201,16 @@ theorem RewardTraceInv.sweepIn {l : Layout} {s : SvmState} (h : RewardTraceInv l
       (s.readU64 (rc.dataPtr + BidOff.amount)).toNat) :
     SweepIn s l.cfg ep (s.readU64 (ep.dataPtr + EpochOff.totalBids))
       (s.readU64 (rc.dataPtr + BidOff.amount)) payout := by
-  have hb : (s.readU64 (rc.dataPtr + BidOff.amount)).toNat ∈ (readEpoch s ep rs).unclaimed :=
-    List.mem_map_of_mem hrc
-  have bounds := h.claim_bounds hp hb
-  have remaining := h.epoch_backing hp
+  have bounds := h.claim_bounds hp (List.mem_map_of_mem hrc)
+  have rem := h.epoch_backing hp
   have vault := h.quoteBacking
   have fit := (splBalance s l.quoteVault).toNat_lt
-  dsimp only [readEpoch, Epoch.payout, Epoch.remaining] at bounds remaining pay
-  refine ⟨bounds.1, ?_, ?_, ?_⟩
-  · rw [pay]
-    exact bounds.2.1
-  · rw [pay]
-    split
-    · omega
-    · exact bounds.2.2.1
-  · intro _ _
-    rw [pay]
-    omega
+  dsimp only [readEpoch, Epoch.payout, Epoch.remaining] at bounds rem pay
+  refine ⟨bounds.1, pay ▸ bounds.2.1, ?_, fun _ _ => by omega⟩
+  rw [pay]
+  split
+  · omega
+  · exact bounds.2.2.1
 
 theorem handleClaimQuote_exists_from_inv_mem {l : Layout} {s : SvmState} (h : RewardTraceInv l s)
     {ep rc bd au dt qm tp : AccountView} {rs : List AccountView}
@@ -270,8 +242,7 @@ theorem handleClaimQuote_exists_from_inv_mem {l : Layout} {s : SvmState} (h : Re
       (∀ x, ¬ WclaimMem l.cfg ep rc bd l.quoteVault dt x → u.mem x = s.mem x) := by
   let b := (s.readU64 (rc.dataPtr + BidOff.amount)).toNat
   let e := readEpoch s ep rs
-  have hb : b ∈ e.unclaimed := List.mem_map_of_mem receipt
-  have bounds := h.claim_bounds epoch hb
+  have bounds := h.claim_bounds epoch (List.mem_map_of_mem receipt)
   have payoutLt : e.payout b < 2 ^ 64 :=
     Nat.lt_of_le_of_lt bounds.2.2.2 (splBalance s l.quoteVault).toNat_lt
   have formula (ha : 0 < b) (ht : 0 < e.totalBids) :
@@ -282,32 +253,24 @@ theorem handleClaimQuote_exists_from_inv_mem {l : Layout} {s : SvmState} (h : Re
     unfold floorMulDiv Epoch.payout batchPayoutNat
     rw [ite_eq_right (show e.totalBids + e.virtBids ≠ 0 by omega)]
     rfl
-  have zeroPay (hz : ¬ (0 < b ∧ 0 < e.totalBids)) : e.payout b = 0 := by
-    have bidBound : e.claimedBids + b ≤ e.totalBids := bounds.1
-    have b0 : b = 0 := by omega
-    simp [Epoch.payout, b0, batchPayoutNat]
   apply handleClaimQuote_exists_mem valid len h0 h1 h2 h3 h4 h5 h6 h7 h8 G room lam
   · intro hz
     exact h.sweepIn epoch receipt 0 (by
-      change 0 = e.payout b
-      exact (zeroPay hz).symm)
+      have bidBound : e.claimedBids + b ≤ e.totalBids := bounds.1
+      dsimp only [e, b, readEpoch] at bidBound hz
+      have b0 : (s.readU64 (rc.dataPtr + BidOff.amount)).toNat = 0 := by omega
+      simp [Epoch.payout, b0, batchPayoutNat])
   · intro ha ht
     refine ⟨denomFit, ?_⟩
-    change floorMulDiv e.quotePot b
-      (s.readU64 (ep.dataPtr + EpochOff.totalBids) +
-        s.readU64 (ep.dataPtr + EpochOff.virtBids)).toNat < 2 ^ 64
+    change floorMulDiv e.quotePot b _ < 2 ^ 64
     rw [formula ha ht]
     exact payoutLt
   · intro r ha ht hr
     exact h.sweepIn epoch receipt r (hr.trans (formula ha ht))
   · intro r ha ht hr _
     have pay : r.toNat = e.payout b := hr.trans (formula ha ht)
-    refine ⟨base, linked, callerLen, ?_, ?_, ?_, pda, off⟩
-    · rw [pay]
-      exact bounds.2.1
-    · rw [pay]
-      exact bounds.2.2.1
-    · exact spl0.reamount (pay ▸ bounds.2.2.2) (pay ▸ credit)
+    exact ⟨base, linked, callerLen, pay ▸ bounds.2.1, pay ▸ bounds.2.2.1,
+      spl0.reamount (pay ▸ bounds.2.2.2) (pay ▸ credit), pda, off⟩
 
 /-- Constructive claim liveness from memory-linked receipt accounting, with no single-epoch
 vault equality assumption. Unsolicited quote surplus is therefore permitted. -/
@@ -362,36 +325,45 @@ structure Donation (l : Layout) (s t : SvmState) : Prop where
 theorem Donation.refl (l : Layout) (s : SvmState) : Donation l s s :=
   ⟨rfl, rfl, rfl, rfl, fun _ _ => rfl, fun _ _ => rfl, Nat.le_refl _, Nat.le_refl _, fun _ _ => rfl, rfl⟩
 
-theorem donation_preserves {l : Layout} {s t : SvmState}
-    (h : RewardTraceInv l s) (d : Donation l s t) : RewardTraceInv l t := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · rw [d.active, d.rollover, d.pending]
-    exact Nat.le_trans h.quoteBacking d.quote
-  · intro ep hep
-    have eq := congrArg Epoch.totalBids (d.activeData ep hep)
+private theorem active_pres {l : Layout} {s t : SvmState} (h : RewardTraceInv l s)
+    (aq : t.readU64 (l.cfg.dataPtr + RewOff.activeQuote) = s.readU64 (l.cfg.dataPtr + RewOff.activeQuote))
+    (ad : ∀ ep, l.activeEpoch = some ep → readEpoch t ep l.activeReceipts = readEpoch s ep l.activeReceipts)
+    (af : ∀ ep, l.activeEpoch = some ep →
+      t.readU8 (ep.dataPtr + EpochOff.settled) = s.readU8 (ep.dataPtr + EpochOff.settled))
+    (tg : (splBalance s l.targetEscrow).toNat ≤ (splBalance t l.targetEscrow).toNat) :
+    (∀ ep, l.activeEpoch = some ep →
+      (s.readU64 (ep.dataPtr + EpochOff.totalBids)).toNat ≤ (splBalance s l.targetEscrow).toNat →
+      (t.readU64 (ep.dataPtr + EpochOff.totalBids)).toNat ≤ (splBalance t l.targetEscrow).toNat) ∧
+    (∀ ep, l.activeEpoch = some ep → t.readU8 (ep.dataPtr + EpochOff.settled) = 0) ∧
+    (∀ ep, l.activeEpoch = some ep →
+      let e := readEpoch t ep l.activeReceipts
+      e.quotePot = (t.readU64 (l.cfg.dataPtr + RewOff.activeQuote)).toNat ∧
+        e.claimedBids = 0 ∧ e.claimedQuote = 0 ∧ e.unclaimed.sum = e.totalBids) ∧
+    (l.activeEpoch = none → t.readU64 (l.cfg.dataPtr + RewOff.activeQuote) = 0) := by
+  refine ⟨fun ep hep hb => ?_, fun ep hep => (af ep hep).trans (h.activeOpen ep hep),
+    fun ep hep => ?_, fun hn => aq.trans (h.inactive hn)⟩
+  · have eq := congrArg Epoch.totalBids (ad ep hep)
     change (readEpoch t ep l.activeReceipts).totalBids ≤ _
     rw [eq]
-    exact Nat.le_trans (h.targetBacking ep hep) d.target
-  · intro ep hep
-    rw [d.flags ep (Or.inl hep)]
-    exact h.activeOpen ep hep
-  · intro ep hep
-    change (readEpoch t ep l.activeReceipts).quotePot = _ ∧ _
-    rw [d.activeData ep hep, d.active]
+    exact Nat.le_trans hb tg
+  · change (readEpoch t ep l.activeReceipts).quotePot = _ ∧ _
+    rw [ad ep hep, aq]
     exact h.activeAccounting ep hep
-  · intro hn
-    rw [d.active]
-    exact h.inactive hn
+
+theorem donation_preserves {l : Layout} {s t : SvmState}
+    (h : RewardTraceInv l s) (d : Donation l s t) : RewardTraceInv l t := by
+  have act := active_pres h d.active d.activeData (fun ep hep => d.flags ep (Or.inl hep)) d.target
+  have hQ : (t.readU64 (l.cfg.dataPtr + RewOff.activeQuote)).toNat +
+      (t.readU64 (l.cfg.dataPtr + RewOff.rolloverQuote)).toNat +
+      (t.readU64 (l.cfg.dataPtr + RewOff.pendingClaims)).toNat ≤ (splBalance t l.quoteVault).toNat := by
+    rw [d.active, d.rollover, d.pending]
+    exact Nat.le_trans h.quoteBacking d.quote
+  refine ⟨hQ, fun ep hep => act.1 ep hep (h.targetBacking ep hep), act.2.1, act.2.2.1, act.2.2.2, ?_, ?_⟩
   · intro p hp
-    have all : ∀ e ∈ l.epochs s, e.Inv := by
-      intro e he
-      obtain ⟨p, hp, rfl⟩ := List.mem_map.mp he
-      exact (h.epochs p hp).1
     have mem : readEpoch t p.1 p.2 ∈ l.epochs t := List.mem_map_of_mem hp
     rw [d.epochs] at mem
-    refine ⟨all _ mem, ?_⟩
-    rw [d.flags p.1 (Or.inr ⟨p.2, hp⟩)]
-    exact (h.epochs p hp).2
+    obtain ⟨q, hq, hEq⟩ := List.mem_map.mp mem
+    exact ⟨hEq ▸ (h.epochs q hq).1, (d.flags p.1 (Or.inr ⟨p.2, hp⟩)).trans (h.epochs p hp).2⟩
   · unfold Layout.liability
     rw [d.epochs, d.pending]
     exact h.pendingBacking
@@ -419,6 +391,20 @@ theorem SettledFrame.liability {l : Layout} {s t : SvmState} (f : SettledFrame l
   unfold Layout.liability
   rw [f.epochs]
 
+private theorem SettledFrame.pres_epochs {l : Layout} {s t : SvmState} (f : SettledFrame l s t)
+    (h : RewardTraceInv l s) {p : AccountView × List AccountView} (hp : p ∈ l.settledEpochs) :
+    (readEpoch t p.1 p.2).Inv ∧ t.readU8 (p.1.dataPtr + EpochOff.settled) = 1 := by
+  rw [f.data p hp, f.flag p hp]
+  exact h.epochs p hp
+
+private theorem SettledFrame.pres_pending {l : Layout} {s t : SvmState} (f : SettledFrame l s t)
+    (h : RewardTraceInv l s)
+    (hp : t.readU64 (l.cfg.dataPtr + RewOff.pendingClaims) = s.readU64 (l.cfg.dataPtr + RewOff.pendingClaims)) :
+    l.liability t ≤ (t.readU64 (l.cfg.dataPtr + RewOff.pendingClaims)).toNat := by
+  unfold Layout.liability
+  rw [f.epochs, hp]
+  exact h.pendingBacking
+
 /-- The exact settlement accounting reads needed in addition to `SettlePost`.
 These are explicit framing obligations, not a post-state invariant. -/
 structure SettleFrame (l : Layout) (ep : AccountView) (s t : SvmState) : Prop where
@@ -437,10 +423,8 @@ private theorem settle_readEpoch {l : Layout} {ep esc tm sink : AccountView} {s 
         quotePaid := epochQuotePaidNat (readEpoch s ep l.activeReceipts).quotePot
           (readEpoch s ep l.activeReceipts).totalBids (readEpoch s ep l.activeReceipts).virtBids } := by
   have rs : l.activeReceipts.map (fun r => (t.readU64 (r.dataPtr + BidOff.amount)).toNat) =
-      l.activeReceipts.map (fun r => (s.readU64 (r.dataPtr + BidOff.amount)).toNat) := by
-    apply List.map_congr_left
-    intro r hr
-    rw [f.receipts r hr]
+      l.activeReceipts.map (fun r => (s.readU64 (r.dataPtr + BidOff.amount)).toNat) :=
+    List.map_congr_left fun r hr => congrArg UInt64.toNat (f.receipts r hr)
   unfold readEpoch
   rw [f.pot, f.total, f.virt, post.2.1, post.2.2.2.2.2.2.2.2.1,
     post.2.2.2.2.2.2.2.2.2.1, rs]
@@ -457,48 +441,37 @@ theorem settle_preserves {l : Layout} {ep esc tm sink : AccountView} {s t : SvmS
   have paidLe : paid ≤ e.quotePot := (epochQuotePaid_le_pot _ _ _).1
   have ei : (readEpoch t ep l.activeReceipts).Inv := by
     rw [eq]
-    have sum : e.unclaimed.sum = e.totalBids := ac.2.2.2
     have bound := (batch_solvency_all_bidders_claimable e.quotePot e.virtBids e.unclaimed).1
-    rw [sum] at bound
-    refine ⟨rfl, ?_, ?_⟩
-    · change e.claimedBids + e.unclaimed.sum = e.totalBids
-      rw [ac.2.1, Nat.zero_add, sum]
-    · change e.claimedQuote + (e.unclaimed.map e.payout).sum ≤ paid
+    rw [ac.2.2.2] at bound
+    have hB : e.claimedBids + e.unclaimed.sum = e.totalBids := by
+      rw [ac.2.1, Nat.zero_add, ac.2.2.2]
+    have hQ : e.claimedQuote + (e.unclaimed.map e.payout).sum ≤ paid := by
       rw [ac.2.2.1, Nat.zero_add]
       exact bound
+    exact ⟨rfl, hB, hQ⟩
   have rem : (readEpoch t ep l.activeReceipts).remaining = paid := by
     rw [eq]
     change paid - e.claimedQuote = paid
     rw [ac.2.2.1, Nat.sub_zero]
-  constructor
+  refine ⟨?_, fun _ ha => (by cases ha), fun _ ha => (by cases ha), fun _ ha => (by cases ha),
+    fun _ => UInt64.toNat_inj.mp post.2.2.1, ?_, ?_⟩
   · change (t.readU64 (l.cfg.dataPtr + RewOff.activeQuote)).toNat +
-        (t.readU64 (l.cfg.dataPtr + RewOff.rolloverQuote)).toNat +
-        (t.readU64 (l.cfg.dataPtr + RewOff.pendingClaims)).toNat ≤ (splBalance t l.quoteVault).toNat
+      (t.readU64 (l.cfg.dataPtr + RewOff.rolloverQuote)).toNat +
+      (t.readU64 (l.cfg.dataPtr + RewOff.pendingClaims)).toNat ≤ (splBalance t l.quoteVault).toNat
     rw [post.2.2.1, post.2.2.2.1, post.2.2.2.2.1, f.quote]
     have q := h.quoteBacking
     have pot := ac.1
-    dsimp only [e, paid, readEpoch] at paidLe
-    dsimp only [readEpoch] at pot
+    dsimp only [e, paid, readEpoch] at paidLe pot
     omega
-  · intro a ha
-    cases ha
-  · intro a ha
-    cases ha
-  · intro a ha
-    cases ha
-  · intro _
-    exact UInt64.toNat_inj.mp post.2.2.1
   · intro p hp
     rcases List.mem_cons.mp hp with rfl | hp
     · exact ⟨ei, post.1⟩
-    · rw [f.old.data p hp, f.old.flag p hp]
-      exact h.epochs p hp
+    · exact f.old.pres_epochs h hp
   · change (readEpoch t ep l.activeReceipts).remaining + l.liability t ≤
       (t.readU64 (l.cfg.dataPtr + RewOff.pendingClaims)).toNat
     rw [rem, f.old.liability, post.2.2.2.2.1]
     have old := h.pendingBacking
-    change paid + l.liability s ≤
-      (s.readU64 (l.cfg.dataPtr + RewOff.pendingClaims)).toNat + paid
+    dsimp only [paid, e, readEpoch]
     omega
 
 /-- The exact measured-delta start contract. In particular surplus is not allocated as rewards. -/
@@ -524,7 +497,8 @@ def Layout.start (l : Layout) (ep : AccountView) : Layout :=
 
 theorem start_preserves {l : Layout} {ep : AccountView} {s t : SvmState}
     (h : RewardTraceInv l s) (f : StartEffect l ep s t) : RewardTraceInv (l.start ep) t := by
-  constructor
+  refine ⟨?_, fun a ha => ?_, fun a ha => ?_, fun a ha => ?_, fun ha => (by cases ha),
+    fun _ hp => f.old.pres_epochs h hp, f.old.pres_pending h f.pending⟩
   · change (t.readU64 (l.cfg.dataPtr + RewOff.activeQuote)).toNat +
       (t.readU64 (l.cfg.dataPtr + RewOff.rolloverQuote)).toNat +
       (t.readU64 (l.cfg.dataPtr + RewOff.pendingClaims)).toNat ≤ (splBalance t l.quoteVault).toNat
@@ -533,36 +507,21 @@ theorem start_preserves {l : Layout} {ep : AccountView} {s t : SvmState}
       ((s.readU64 (l.cfg.dataPtr + RewOff.rolloverQuote)).toNat + f.pulled) f.cap
     rw [← f.pot] at bound
     have q := h.quoteBacking
-    have inactive := h.inactive f.inactive
-    rw [inactive] at q
+    rw [h.inactive f.inactive] at q
     omega
-  · intro a ha
-    have same : a = ep := Option.some.inj ha.symm
-    subst a
+  · cases ha
     have eq := congrArg Epoch.totalBids f.epoch
     change (readEpoch t ep []).totalBids ≤ _
     rw [eq]
     exact Nat.zero_le _
-  · intro a ha
-    have same : a = ep := Option.some.inj ha.symm
-    subst a
+  · cases ha
     exact f.flag
-  · intro a ha
-    have same : a = ep := Option.some.inj ha.symm
-    subst a
+  · cases ha
     change (readEpoch t ep []).quotePot = _ ∧
       (readEpoch t ep []).claimedBids = 0 ∧ (readEpoch t ep []).claimedQuote = 0 ∧
       (readEpoch t ep []).unclaimed.sum = (readEpoch t ep []).totalBids
     rw [f.epoch]
     exact ⟨rfl, rfl, rfl, rfl⟩
-  · intro ha
-    cases ha
-  · intro p hp
-    rw [f.old.data p hp, f.old.flag p hp]
-    exact h.epochs p hp
-  · change l.liability t ≤ (t.readU64 (l.cfg.dataPtr + RewOff.pendingClaims)).toNat
-    rw [f.old.liability, f.pending]
-    exact h.pendingBacking
 
 /-- Account-level receipt creation and top-up. Only the measured escrow increase is credited. -/
 inductive ReceiptEdit (s t : SvmState) (received : Nat) :
@@ -588,19 +547,15 @@ private theorem ReceiptEdit.sum {s t : SvmState} {received : Nat} {rs rs' : List
   cases edit with
   | fresh rs rc _ _ amount frame =>
     have eq : rs.map (fun r => (t.readU64 (r.dataPtr + BidOff.amount)).toNat) =
-        rs.map (fun r => (s.readU64 (r.dataPtr + BidOff.amount)).toNat) := by
-      apply List.map_congr_left
-      intro r hr
-      rw [frame r hr]
+        rs.map (fun r => (s.readU64 (r.dataPtr + BidOff.amount)).toNat) :=
+      List.map_congr_left fun r hr => congrArg UInt64.toNat (frame r hr)
     simp only [List.map_cons, List.sum_cons, amount, eq]
     omega
   | topup pre post rc _ amount frame =>
     have eq (xs : List AccountView) (sub : ∀ r ∈ xs, r ∈ pre ++ post) :
         xs.map (fun r => (t.readU64 (r.dataPtr + BidOff.amount)).toNat) =
-        xs.map (fun r => (s.readU64 (r.dataPtr + BidOff.amount)).toNat) := by
-      apply List.map_congr_left
-      intro r hr
-      rw [frame r (sub r hr)]
+        xs.map (fun r => (s.readU64 (r.dataPtr + BidOff.amount)).toNat) :=
+      List.map_congr_left fun r hr => congrArg UInt64.toNat (frame r (sub r hr))
     have a := eq pre (fun _ hr => List.mem_append_left _ hr)
     have b := eq post (fun _ hr => List.mem_append_right _ hr)
     simp only [List.map_append, List.map_cons, List.sum_append, List.sum_cons, amount, a, b]
@@ -628,51 +583,37 @@ theorem bid_preserves {l : Layout} {ep : AccountView} {rs : List AccountView} {s
     (h : RewardTraceInv l s) (f : BidEffect l ep rs s t) :
     RewardTraceInv { l with activeReceipts := rs } t := by
   have ac := h.activeAccounting ep f.active
-  constructor
+  refine ⟨?_, fun a ha => ?_, fun a ha => ?_, fun a ha => ?_,
+    fun ha => (by rw [f.active] at ha
+                  cases ha),
+    fun _ hp => f.old.pres_epochs h hp, f.old.pres_pending h f.pending⟩
   · change (t.readU64 (l.cfg.dataPtr + RewOff.activeQuote)).toNat +
       (t.readU64 (l.cfg.dataPtr + RewOff.rolloverQuote)).toNat +
       (t.readU64 (l.cfg.dataPtr + RewOff.pendingClaims)).toNat ≤ (splBalance t l.quoteVault).toNat
     rw [f.activeQuote, f.rollover, f.pending, f.quote]
     exact h.quoteBacking
-  · intro a ha
-    have same : a = ep := Option.some.inj (ha.symm.trans f.active)
-    subst a
+  · cases ha.symm.trans f.active
     change (readEpoch t ep rs).totalBids ≤ _
     rw [f.epoch, f.escrow]
     exact Nat.add_le_add_right (h.targetBacking ep f.active) _
-  · intro a ha
-    have same : a = ep := Option.some.inj (ha.symm.trans f.active)
-    subst a
+  · cases ha.symm.trans f.active
     rw [f.flag]
     exact h.activeOpen ep f.active
-  · intro a ha
-    have same : a = ep := Option.some.inj (ha.symm.trans f.active)
-    subst a
+  · cases ha.symm.trans f.active
     change (readEpoch t ep rs).quotePot = _ ∧ _
     rw [f.epoch, f.activeQuote]
     refine ⟨ac.1, ac.2.1, ac.2.2.1, ?_⟩
     change _ = (readEpoch s ep l.activeReceipts).totalBids + f.received
     rw [f.receipts.sum]
     exact congrArg (fun n => n + f.received) ac.2.2.2
-  · intro ha
-    rw [f.active] at ha
-    cases ha
-  · intro p hp
-    rw [f.old.data p hp, f.old.flag p hp]
-    exact h.epochs p hp
-  · change l.liability t ≤ (t.readU64 (l.cfg.dataPtr + RewOff.pendingClaims)).toNat
-    rw [f.old.liability, f.pending]
-    exact h.pendingBacking
 
 private theorem Epoch.close_charge {e : Epoch} (h : e.Inv) (pre post : List Nat) (b : Nat)
     (split : e.unclaimed = pre ++ b :: post) :
     (e.close b (pre ++ post)).remaining + e.payout b +
       (if 0 < e.totalBids ∧ e.claimedBids + b = e.totalBids
         then e.remaining - e.payout b else 0) = e.remaining := by
-  have bounds := h.claim_bounds (show b ∈ e.unclaimed by simp [split])
-  change (e.quotePaid - (if 0 < e.totalBids ∧ e.claimedBids + b = e.totalBids
-    then e.quotePaid else e.claimedQuote + e.payout b)) + e.payout b + _ = e.remaining
-  unfold Epoch.remaining at *
+  have bounds := h.claim_bounds (split ▸ List.mem_append_right _ List.mem_cons_self)
+  simp only [Epoch.close, Epoch.remaining] at *
   split
   · omega
   · omega
@@ -729,10 +670,8 @@ private theorem claim_liability {l : Layout} {ep rc : AccountView} {s t : SvmSta
   have eq (xs : List (AccountView × List AccountView))
       (sub : ∀ p ∈ xs, p ∈ f.beforeEpochs ++ f.afterEpochs) :
       xs.map (fun p => (readEpoch t p.1 p.2).remaining) =
-        xs.map (fun p => (readEpoch s p.1 p.2).remaining) := by
-    apply List.map_congr_left
-    intro p hp
-    rw [f.otherData p (sub p hp)]
+        xs.map (fun p => (readEpoch s p.1 p.2).remaining) :=
+    List.map_congr_left fun p hp => congrArg Epoch.remaining (f.otherData p (sub p hp))
   have a := eq f.beforeEpochs (fun _ hp => List.mem_append_left _ hp)
   have b := eq f.afterEpochs (fun _ hp => List.mem_append_right _ hp)
   simp only [Layout.liability, Layout.epochs, ClaimEffect.layout, List.map_map,
@@ -747,7 +686,7 @@ theorem claim_preserves {l : Layout} {ep rc : AccountView} {s t : SvmState}
   let b := (s.readU64 (rc.dataPtr + BidOff.amount)).toNat
   have member : (ep, f.beforeReceipts ++ rc :: f.afterReceipts) ∈ l.settledEpochs := by
     rw [f.split]
-    simp
+    exact List.mem_append_right _ List.mem_cons_self
   have inv : e.Inv := (h.epochs _ member).1
   have split : e.unclaimed =
       f.beforeReceipts.map (fun r => (s.readU64 (r.dataPtr + BidOff.amount)).toNat) ++ b ::
@@ -762,7 +701,9 @@ theorem claim_preserves {l : Layout} {ep rc : AccountView} {s t : SvmState}
   have pending := f.pending
   have rollover := f.rollover
   have quote := f.quote
-  constructor
+  have act := active_pres h f.activeQuote f.activeData f.activeFlag
+    (Nat.le_of_eq (congrArg UInt64.toNat f.target.symm))
+  refine ⟨?_, fun a ha => act.1 a ha (h.targetBacking a ha), act.2.1, act.2.2.1, act.2.2.2, ?_, ?_⟩
   · change (t.readU64 (l.cfg.dataPtr + RewOff.activeQuote)).toNat +
       (t.readU64 (l.cfg.dataPtr + RewOff.rolloverQuote)).toNat +
       (t.readU64 (l.cfg.dataPtr + RewOff.pendingClaims)).toNat ≤ (splBalance t l.quoteVault).toNat
@@ -770,26 +711,6 @@ theorem claim_preserves {l : Layout} {ep rc : AccountView} {s t : SvmState}
     have old := h.quoteBacking
     dsimp only at pending rollover
     omega
-  · intro a ha
-    have eq := congrArg Epoch.totalBids (f.activeData a ha)
-    change (readEpoch t a l.activeReceipts).totalBids ≤ (splBalance t l.targetEscrow).toNat
-    rw [eq, f.target]
-    exact h.targetBacking a ha
-  · intro a ha
-    rw [f.activeFlag a ha]
-    exact h.activeOpen a ha
-  · intro a ha
-    change (readEpoch t a l.activeReceipts).quotePot =
-      (t.readU64 (l.cfg.dataPtr + RewOff.activeQuote)).toNat ∧
-      (readEpoch t a l.activeReceipts).claimedBids = 0 ∧
-      (readEpoch t a l.activeReceipts).claimedQuote = 0 ∧
-      (readEpoch t a l.activeReceipts).unclaimed.sum = (readEpoch t a l.activeReceipts).totalBids
-    rw [f.activeData a ha, f.activeQuote]
-    exact h.activeAccounting a ha
-  · intro ha
-    change t.readU64 (l.cfg.dataPtr + RewOff.activeQuote) = 0
-    rw [f.activeQuote]
-    exact h.inactive ha
   · intro p hp
     change p ∈ f.beforeEpochs ++ (ep, f.beforeReceipts ++ f.afterReceipts) :: f.afterEpochs at hp
     rcases List.mem_append.mp hp with hp | hp
@@ -819,23 +740,13 @@ def Layout.init (l : Layout) : Layout :=
   { l with activeEpoch := none, activeReceipts := [], settledEpochs := [] }
 
 theorem init_preserves {l : Layout} {t : SvmState} (f : InitEffect l t) : RewardTraceInv l.init t := by
-  constructor
-  · change (t.readU64 (l.cfg.dataPtr + RewOff.activeQuote)).toNat +
-      (t.readU64 (l.cfg.dataPtr + RewOff.rolloverQuote)).toNat +
-      (t.readU64 (l.cfg.dataPtr + RewOff.pendingClaims)).toNat ≤ (splBalance t l.quoteVault).toNat
-    rw [f.active, f.rollover, f.pending]
-    exact Nat.zero_le _
-  · intro ep hep
-    cases hep
-  · intro ep hep
-    cases hep
-  · intro ep hep
-    cases hep
-  · intro _
-    exact f.active
-  · intro p hp
-    cases hp
-  · exact Nat.zero_le _
+  refine ⟨?_, fun _ h => (by cases h), fun _ h => (by cases h), fun _ h => (by cases h),
+    fun _ => f.active, fun _ h => (by cases h), Nat.zero_le _⟩
+  change (t.readU64 (l.cfg.dataPtr + RewOff.activeQuote)).toNat +
+    (t.readU64 (l.cfg.dataPtr + RewOff.rolloverQuote)).toNat +
+    (t.readU64 (l.cfg.dataPtr + RewOff.pendingClaims)).toNat ≤ (splBalance t l.quoteVault).toNat
+  rw [f.active, f.rollover, f.pending]
+  exact Nat.zero_le _
 
 /-- The parsed cfg identity and compiled opcode, recorded independently of the accounting effect. -/
 structure DispatchAt (input : Ptr) (s : SvmState) (cfg : AccountView) (opcode : UInt8) where
@@ -878,9 +789,8 @@ inductive RewardChainTrace : Layout → SvmState → Layout → SvmState → Pro
       RewardChainTrace l₀ s l₁ t → RewardChainStep l₁ t l₂ u → RewardChainTrace l₀ s l₂ u
 
 theorem slot_preserves {l : Layout} {s : SvmState} (h : RewardTraceInv l s) (next : UInt64) :
-    RewardTraceInv l { s with slot := next } := by
-  rcases h with ⟨q, t, a, ac, i, es, p⟩
-  exact ⟨q, t, a, ac, i, es, p⟩
+    RewardTraceInv l { s with slot := next } :=
+  ⟨h.1, h.2, h.3, h.4, h.5, h.6, h.7⟩
 
 theorem rewardChainStep_preserves_inv {l l' : Layout} {s t : SvmState}
     (h : RewardTraceInv l s) (step : RewardChainStep l s l' t) : RewardTraceInv l' t := by
@@ -1041,57 +951,32 @@ def traceWitnessDonated : SvmState :=
   settleWitnessState.writeU64 (traceWitnessQuote.dataPtr + SPL_TOKEN_AMOUNT_OFF) 11
 
 private theorem traceWitness_initial : RewardTraceInv traceWitnessLayout traceWitnessBefore := by
-  constructor
-  · decide +kernel
-  · intro ep hep
-    have eq : ep = settleWitnessAccount 1 := Option.some.inj hep.symm
-    subst ep
-    decide +kernel
-  · intro ep hep
-    have eq : ep = settleWitnessAccount 1 := Option.some.inj hep.symm
-    subst ep
-    decide +kernel
-  · intro ep hep
-    have eq : ep = settleWitnessAccount 1 := Option.some.inj hep.symm
-    subst ep
-    exact ⟨by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel⟩
-  · intro hn
-    cases hn
-  · intro p hp
-    cases hp
-  · decide +kernel
+  refine ⟨by decide +kernel, ?_, ?_, ?_, fun hn => (by cases hn), fun _ hp => (by cases hp),
+    by decide +kernel⟩
+  all_goals
+    intro ep hep
+    cases hep
+    first | decide +kernel | exact ⟨by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel⟩
 
 private theorem traceWitness_donation : Donation traceWitnessLayout traceWitnessBefore traceWitnessDonated := by
-  constructor
-  · decide +kernel
-  · decide +kernel
-  · decide +kernel
-  · simp only [Layout.epochs, traceWitnessLayout, List.map_nil]
+  refine ⟨by decide +kernel, by decide +kernel, by decide +kernel,
+    by simp only [Layout.epochs, traceWitnessLayout, List.map_nil], ?_, ?_,
+    by decide +kernel, by decide +kernel, ?_, rfl⟩
   · intro ep hep
-    have eq : ep = settleWitnessAccount 1 := Option.some.inj hep.symm
-    subst ep
-    apply Eq.trans (b := (⟨10, 0, 0, 0, 0, 0, []⟩ : Epoch))
-    · decide +kernel
-    · decide +kernel
+    cases hep
+    exact Eq.trans (b := (⟨10, 0, 0, 0, 0, 0, []⟩ : Epoch)) (by decide +kernel) (by decide +kernel)
   · intro ep hep
-    rcases hep with hep | ⟨rs, hp⟩
-    · have eq : ep = settleWitnessAccount 1 := Option.some.inj hep.symm
-      subst ep
+    rcases hep with hep | ⟨_, hp⟩
+    · cases hep
       decide +kernel
     · cases hp
-  · decide +kernel
-  · decide +kernel
   · intro x hx
-    have outside : x.toNat < (traceWitnessQuote.dataPtr + SPL_TOKEN_AMOUNT_OFF).toNat ∨
-        (traceWitnessQuote.dataPtr + SPL_TOKEN_AMOUNT_OFF).toNat + 8 ≤ x.toNat := by
-      have hq : ¬ Sp (traceWitnessQuote.dataPtr + SPL_TOKEN_AMOUNT_OFF) 8 x :=
-        fun h => hx (Or.inl h)
-      unfold Sp at hq
-      omega
+    dsimp only [traceWitnessLayout] at hx
+    unfold Sp at hx
+    have hq : ¬ inSpan (traceWitnessQuote.dataPtr + SPL_TOKEN_AMOUNT_OFF) 8 x := by svm_disjoint_ptrs
     unfold traceWitnessDonated traceWitnessBefore
-    rw [CPI.mem_writeU64_outside_nat _ _ _ _ (by decide +kernel) outside,
-      CPI.mem_writeU64_outside_nat _ _ _ _ (by decide +kernel) outside]
-  · rfl
+    rw [mem_writeU64_outside_span _ _ _ _ (by decide +kernel) hq,
+      mem_writeU64_outside_span _ _ _ _ (by decide +kernel) hq]
 
 private theorem traceWitness_skip_step {a b c : Ptr} {n : UInt64}
     (nz : n ≠ 0) (next : AccountView.nextCursor a traceWitnessDonated = .ok b traceWitnessDonated)
@@ -1106,19 +991,12 @@ private theorem traceWitness_parse :
         settleWitnessAccount 6 + 9) traceWitnessDonated := by
   have skip : skipAccounts (settleWitnessAccount 0) 6 traceWitnessDonated =
       .ok (settleWitnessAccount 6) traceWitnessDonated := by
-    apply traceWitness_skip_step (b := settleWitnessAccount 1) (by decide +kernel) (by rfl)
-    apply traceWitness_skip_step (b := settleWitnessAccount 2) (by decide +kernel) (by rfl)
-    apply traceWitness_skip_step (b := settleWitnessAccount 3) (by decide +kernel) (by rfl)
-    apply traceWitness_skip_step (b := settleWitnessAccount 4) (by decide +kernel) (by rfl)
-    apply traceWitness_skip_step (b := settleWitnessAccount 5) (by decide +kernel) (by rfl)
-    apply traceWitness_skip_step (b := settleWitnessAccount 6) (by decide +kernel) (by rfl)
+    iterate 6 refine traceWitness_skip_step (by decide +kernel) rfl ?_
     rw [skipAccounts, dite_eq_left (by decide +kernel)]
     rfl
   unfold parseIxOnly
   rw [bind_ok_iff]
-  refine ⟨6, traceWitnessDonated, rfl, ?_⟩
-  rw [bind_ok_iff]
-  exact ⟨settleWitnessAccount 6, traceWitnessDonated, skip, rfl⟩
+  refine ⟨6, traceWitnessDonated, rfl, (bind_ok_iff ..).mpr ⟨settleWitnessAccount 6, traceWitnessDonated, skip, rfl⟩⟩
 
 /-- Deterministic concrete result, used only to check the witness's untouched accounting reads. -/
 def traceWitnessAfter : SvmState :=
@@ -1129,22 +1007,10 @@ def traceWitnessAfter : SvmState :=
 private theorem traceWitness_frame {u : SvmState}
     (run : RewardModule.dispatch ACC_MEM_LO traceWitnessDonated = .ok () u) :
     SettleFrame traceWitnessLayout (settleWitnessAccount 1) traceWitnessDonated u := by
-  have eq : traceWitnessAfter = u := by
-    unfold traceWitnessAfter
-    rw [run]
-  rw [← eq]
-  constructor
-  · constructor
-    · intro p hp
-      cases hp
-    · intro p hp
-      cases hp
-  · decide +kernel
-  · decide +kernel
-  · decide +kernel
-  · decide +kernel
-  · intro r hr
-    cases hr
+  rw [show u = traceWitnessAfter by simp [traceWitnessAfter, run]]
+  refine ⟨⟨fun _ hp => (by cases hp), fun _ hp => (by cases hp)⟩,
+    by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    fun _ hr => (by cases hr)⟩
 
 private theorem traceWitness_ready :
     SettleReady traceWitnessDonated 6 (settleWitnessAccount 0) (settleWitnessAccount 1)
@@ -1156,9 +1022,7 @@ private theorem traceWitness_ready :
   all_goals first
     | decide +kernel
     | exact ⟨by decide +kernel, by decide +kernel⟩
-    | intro pos
-      rw [zero] at pos
-      exact (Nat.lt_irrefl 0 pos).elim
+    | exact fun pos => by omega
 
 /-- A strict unsolicited donation followed by compiled opcode 3, with invariant backing
 at the resulting state and the epoch moved into the settled layout. -/
@@ -1175,23 +1039,12 @@ theorem rewardChainTrace_nonvacuity :
       traceWitnessLayout traceWitnessDonated :=
     (RewardChainTrace.refl _ _).step (.donation traceWitness_donation)
   obtain ⟨u, run, post⟩ := reward_settleEpoch_trace_exists_from_start traceWitness_initial before
-    rfl traceWitness_parse
-    (show AccountView.nextCursor (settleWitnessAccount 0) traceWitnessDonated =
-      .ok (settleWitnessAccount 1) traceWitnessDonated from rfl)
-    (show AccountView.nextCursor (settleWitnessAccount 1) traceWitnessDonated =
-      .ok (settleWitnessAccount 2) traceWitnessDonated from rfl)
-    (show AccountView.nextCursor (settleWitnessAccount 2) traceWitnessDonated =
-      .ok (settleWitnessAccount 3) traceWitnessDonated from rfl)
-    (show AccountView.nextCursor (settleWitnessAccount 3) traceWitnessDonated =
-      .ok (settleWitnessAccount 4) traceWitnessDonated from rfl)
-    (show AccountView.nextCursor (settleWitnessAccount 4) traceWitnessDonated =
-      .ok (settleWitnessAccount 5) traceWitnessDonated from rfl)
-    (by
-      constructor
-      all_goals decide +kernel)
-    (by
-      constructor
-      all_goals decide +kernel) traceWitness_ready (by decide +kernel) (by decide +kernel)
+    rfl traceWitness_parse rfl rfl rfl rfl rfl
+    (by constructor
+        all_goals decide +kernel)
+    (by constructor
+        all_goals decide +kernel)
+    traceWitness_ready (by decide +kernel) (by decide +kernel)
   have entry : DispatchAt ACC_MEM_LO traceWitnessDonated traceWitnessLayout.cfg 3 :=
     ⟨6, ⟨settleWitnessAccount 6 + 8, 1⟩, settleWitnessAccount 6 + 9,
       traceWitness_parse, by decide +kernel, by decide +kernel⟩
@@ -1205,30 +1058,14 @@ theorem reward_dispatch_rejects_ge_five {input : Ptr} {s : SvmState}
     (parse : parseIxOnly input s = .ok (n, cfg, ix, pid) s)
     (len : decide (ix.len ≥ 1) = true) (op : 5 ≤ (s.readU8 ix.ptr).toNat) :
     RewardModule.dispatch input s = .err PErr.invalidInstruction s := by
-  have ne0 : s.readU8 ix.ptr ≠ 0 := by
-    intro eq
+  have ne : ∀ k : UInt8, k.toNat < 5 → s.readU8 ix.ptr ≠ k := fun k hk eq => by
     rw [eq] at op
-    contradiction
-  have ne1 : s.readU8 ix.ptr ≠ 1 := by
-    intro eq
-    rw [eq] at op
-    contradiction
-  have ne2 : s.readU8 ix.ptr ≠ 2 := by
-    intro eq
-    rw [eq] at op
-    contradiction
-  have ne3 : s.readU8 ix.ptr ≠ 3 := by
-    intro eq
-    rw [eq] at op
-    contradiction
-  have ne4 : s.readU8 ix.ptr ≠ 4 := by
-    intro eq
-    rw [eq] at op
-    contradiction
+    omega
   unfold RewardModule.dispatch
   simp only [Bind.bind, SolanaM.bind, parse]
-  simp [SolanaM.require, len, loadU8, rawLoadU8, SolanaM.pure,
-    ne0, ne1, ne2, ne3, ne4, SolanaM.fail]
+  simp [SolanaM.require, len, loadU8, rawLoadU8, SolanaM.pure, UInt64.add_zero,
+    ne 0 (by decide), ne 1 (by decide), ne 2 (by decide), ne 3 (by decide), ne 4 (by decide),
+    SolanaM.fail]
 
 
 /-- Invalid compiled opcodes extend any certified trace by an unchanged state and layout. -/

@@ -1,6 +1,7 @@
 import Percolator.Verify.TypedInsWithdrawExists
 import Percolator.Verify.TypedReduceOnlyForwardStep
 import LeanSVM.Verify.TxForward
+import LeanSVM.Verify.DispatchFrameTactic
 
 namespace Percolator.Verify.TypedInsRequestCloseExists
 
@@ -8,6 +9,7 @@ open LeanSVM hiding addU64At subU64At requireNonDup requireSigner
   requireWritable requireKeyEq requireKeyNe getClockSlot
 open LeanSVM.Input LeanSVM.Math LeanSVM.Verify LeanSVM.Verify.TxForward
   LeanSVM.Verify.MathSpecs LeanSVM.Verify.DoStep
+open LeanSVM.Verify.DispatchFrameTactic
 open Percolator Percolator.InsuranceModule
 open Percolator.Verify.TypedInsWithdrawExists
 open Percolator.Verify.TypedReduceOnlyForwardStep (seq seq_pure)
@@ -75,15 +77,16 @@ theorem handleCloseReceipt_exists {s : SvmState} {input : Ptr}
     ∃ s1, handleCloseReceipt input s = .ok () s1 ∧ ClosePost s s1 receipt owner := by
   obtain ⟨hp, hwR, hwO, hsO, hoR, hlen, hmag, hown, hsh, hpend, hfit, hlR, hfz, hfM, hfOL,
     hfRL, hlO, hlH, hdO, hdR, hdL⟩ := H
-  have eo : ABI.accLamportsOffset.toNat = 72 := rfl
-  have e8 : (8 : UInt64).toNat = 8 := rfl
+  have h136 : (InsRecOff.size >>> 3).toNat * 8 = 136 := rfl
+  have hsz : InsRecOff.size.toNat = 136 := rfl
   have e4 : (4 : UInt64).toNat = 4 := rfl
+  have eo : ABI.accLamportsOffset.toNat = 72 := rfl
+  have emag : InsRecOff.magic.toNat = 0 := rfl
   have esh : InsRecOff.shares.toNat = 8 := rfl
   have epend : InsRecOff.pendingWithdrawShares.toNat = 88 := rfl
-  have emag : InsRecOff.magic.toNat = 0 := rfl
   have hrOff : ∀ off : UInt64, off.toNat ≤ 136 →
-      (receipt.dataPtr + off).toNat = receipt.dataPtr.toNat + off.toNat :=
-    fun off ho => u64_add_toNat_noWrap (by
+      (receipt.dataPtr + off).toNat = receipt.dataPtr.toNat + off.toNat := fun off ho =>
+    u64_add_toNat_noWrap (by
       have h2 := hlR.2
       omega)
   have hown72 : (owner + ABI.accLamportsOffset).toNat =
@@ -96,86 +99,49 @@ theorem handleCloseReceipt_exists {s : SvmState} {input : Ptr}
     u64_add_toNat_noWrap (by
       have h2 := hlH.2
       omega)
-  have h136 : (InsRecOff.size >>> 3).toNat * 8 = 136 := rfl
-  have hsz : InsRecOff.size.toNat = 136 := rfl
   unfold handleCloseReceipt
   show ∃ u, _ ∧ _
   iterate 18 svm_fwd_step using [fwd_of_eq hp,
     fwd_zeroWords receipt.dataPtr 0 (InsRecOff.size >>> 3) s hfz]
   rename_i _zU w _zCert _zPost _zSp zByte zWord zMem
-  have hzWall : MemStackOr s w (CloseWall receipt owner) := by
-    refine zMem.weaken fun x hx => ?_
-    unfold inSpanNat at hx
-    rw [u64_add_0, h136] at hx
-    unfold CloseWall
-    exact Or.inl ⟨hx.1, by
-      rw [hsz]
-      exact hx.2⟩
-  refine seq (Q := fun _ t => t = w.writeU32 (receipt.dataPtr + InsRecOff.magic) MAGIC_CLOSED)
-    ⟨(), w.writeU32 (receipt.dataPtr + InsRecOff.magic) MAGIC_CLOSED,
-      (fwd_storeU32 receipt.dataPtr InsRecOff.magic MAGIC_CLOSED w hfM).run, rfl⟩ ?_
-  intro _ t1 ht1
-  subst ht1
+  have hzRec : MemStackOr s w (inSpan receipt.dataPtr InsRecOff.size) :=
+    zMem.weaken fun x hx => by
+      unfold inSpanNat at hx
+      rw [u64_add_0, h136] at hx
+      exact ⟨hx.1, by
+        rw [hsz]
+        exact hx.2⟩
   let t1 := w.writeU32 (receipt.dataPtr + InsRecOff.magic) MAGIC_CLOSED
-  have hf1' : MemStackOr s t1
-      (fun x => inSpan (receipt.dataPtr + InsRecOff.magic) 4 x ∨
-        inSpanNat (receipt.dataPtr + 0) ((InsRecOff.size >>> 3).toNat * 8) x) :=
-    (zMem.trans_union (WireAuto.CpiBufAuto.memStackOr_writeU32 MAGIC_CLOSED hfM)).weaken
-      fun x hx => hx.elim Or.inr Or.inl
-  have hf1Wall : MemStackOr s t1 (CloseWall receipt owner) :=
-    (hzWall.trans_union (WireAuto.CpiBufAuto.memStackOr_writeU32 MAGIC_CLOSED hfM)).weaken
-      fun x hx => by
-        rcases hx with hx | hx
-        · exact hx
-        · unfold inSpan at hx
-          rw [hrOff InsRecOff.magic (by decide)] at hx
-          exact Or.inl ⟨by omega, by
-            rw [hsz]
-            omega⟩
-  have hownM : inAccMem (owner + ABI.accLamportsOffset) 8 :=
-    WireAuto.CpiBufAuto.inAccMem_sub hlO (off := ABI.accLamportsOffset) (w := 8) (by decide)
-  have hrecM : inAccMem (receipt + ABI.accLamportsOffset) 8 :=
-    WireAuto.CpiBufAuto.inAccMem_sub hlH (off := ABI.accLamportsOffset) (w := 8) (by decide)
-  have havOwn : WireAuto.CpiBufAuto.Avoids (owner + ABI.accLamportsOffset) 8
-      (fun x => inSpan (receipt.dataPtr + InsRecOff.magic) 4 x ∨
-        inSpanNat (receipt.dataPtr + 0) ((InsRecOff.size >>> 3).toNat * 8) x) := by
-    intro x hx hw
-    unfold inSpan at hx
-    rw [hown72] at hx
-    rcases hw with hw | hw
-    · unfold inSpan at hw
-      rw [hrOff InsRecOff.magic (by decide)] at hw
-      rcases hdO with h | h
-      · omega
-      · omega
-    · unfold inSpanNat at hw
-      rw [u64_add_0, h136] at hw
-      rcases hdO with h | h
-      · omega
-      · omega
-  have havRec : WireAuto.CpiBufAuto.Avoids (receipt + ABI.accLamportsOffset) 8
-      (fun x => inSpan (receipt.dataPtr + InsRecOff.magic) 4 x ∨
-        inSpanNat (receipt.dataPtr + 0) ((InsRecOff.size >>> 3).toNat * 8) x) := by
-    intro x hx hw
-    unfold inSpan at hx
-    rw [hrec72] at hx
-    rcases hw with hw | hw
-    · unfold inSpan at hw
-      rw [hrOff InsRecOff.magic (by decide)] at hw
-      rcases hdR with h | h
-      · omega
-      · omega
-    · unfold inSpanNat at hw
-      rw [u64_add_0, h136] at hw
-      rcases hdR with h | h
-      · omega
-      · omega
+  refine seq (Q := fun _ t => t = t1)
+    ⟨(), t1, (fwd_storeU32 receipt.dataPtr InsRecOff.magic MAGIC_CLOSED w hfM).run, rfl⟩ ?_
+  intro _ _ ht1
+  subst ht1
+  have hmagSpan : ∀ x, inSpan (receipt.dataPtr + InsRecOff.magic) 4 x →
+      inSpan receipt.dataPtr InsRecOff.size x := fun x hx => by
+    unfold inSpan at hx ⊢
+    rw [hrOff InsRecOff.magic (by decide), hsz] at *
+    have e4 : (4 : UInt64).toNat = 4 := rfl
+    omega
+  have hfW1 : MemStackOr w t1 (inSpan receipt.dataPtr InsRecOff.size) :=
+    (WireAuto.CpiBufAuto.memStackOr_writeU32 MAGIC_CLOSED hfM).weaken hmagSpan
+  have hf1 : MemStackOr s t1 (inSpan receipt.dataPtr InsRecOff.size) := hzRec.trans_same hfW1
+  have hownM := WireAuto.CpiBufAuto.inAccMem_sub hlO (off := ABI.accLamportsOffset) (w := 8) (by decide)
+  have hrecM := WireAuto.CpiBufAuto.inAccMem_sub hlH (off := ABI.accLamportsOffset) (w := 8) (by decide)
+  have hmagM := WireAuto.CpiBufAuto.inAccMem_sub hlR (off := InsRecOff.magic) (w := 4) (by decide)
   let own1 := t1.readU64 (owner + ABI.accLamportsOffset)
   let rec1 := t1.readU64 (receipt + ABI.accLamportsOffset)
   have hOwn1 : own1 = s.readU64 (owner + ABI.accLamportsOffset) :=
-    WireAuto.CpiBufAuto.readU64_outside_writes hf1' hownM havOwn
+    WireAuto.CpiBufAuto.readU64_outside_writes hf1 hownM (by
+      intro x hx hw
+      unfold inSpan at hx hw
+      rw [hown72, hsz] at *
+      svm_disjoint_ptrs)
   have hRec1 : rec1 = s.readU64 (receipt + ABI.accLamportsOffset) :=
-    WireAuto.CpiBufAuto.readU64_outside_writes hf1' hrecM havRec
+    WireAuto.CpiBufAuto.readU64_outside_writes hf1 hrecM (by
+      intro x hx hw
+      unfold inSpan at hx hw
+      rw [hrec72, hsz] at *
+      svm_disjoint_ptrs)
   have hfit1 : own1.toNat + rec1.toNat < 2 ^ 64 := by
     rw [hOwn1, hRec1]
     exact hfit
@@ -188,166 +154,106 @@ theorem handleCloseReceipt_exists {s : SvmState} {input : Ptr}
     (fwd_checkedAdd64 own1 rec1 t1 hfit1).run
   have e4 : owner.setLamports (own1 + rec1) t1 = .ok () t2 := rfl
   have e5 : receipt.setLamports 0 t2 = .ok () t3 := rfl
-  have hf2 : MemStackOr t1 t2 (inSpan (owner + ABI.accLamportsOffset) 8) :=
-    WireAuto.CpiBufAuto.memStackOr_writeU64 (own1 + rec1) hfOL
-  have hf3 : MemStackOr t2 t3 (inSpan (receipt + ABI.accLamportsOffset) 8) :=
-    WireAuto.CpiBufAuto.memStackOr_writeU64 0 hfRL
-  have hfWall : MemStackOr s t3 (CloseWall receipt owner) :=
-    ((hf1Wall.trans_union hf2).trans_union hf3).weaken fun x hx => by
-      rcases hx with (hx | hx) | hx
-      · exact hx
-      · exact Or.inr (Or.inl hx)
-      · exact Or.inr (Or.inr hx)
+  have hf2 := WireAuto.CpiBufAuto.memStackOr_writeU64 (s := t1) (own1 + rec1) hfOL
+  have hf3 := WireAuto.CpiBufAuto.memStackOr_writeU64 (s := t2) 0 hfRL
   have hfFin : MemStackOr s u3 (CloseWall receipt owner) := by
+    have hfWall : MemStackOr s t3 (CloseWall receipt owner) :=
+      ((hf1.trans_union hf2).trans_union hf3).weaken fun x hx => by
+        rcases hx with (hx | hx) | hx
+        · exact Or.inl hx
+        · exact Or.inr (Or.inl hx)
+        · exact Or.inr (Or.inr hx)
     intro x hx
     rw [hmem3]
     exact hfWall x hx
   refine ⟨u3, bind_step e1 (bind_step e2 (bind_step e3 (bind_step e4 (bind_step e5 hlog)))), ?_⟩
-  have hf13 : MemStackOr t1 t3
-      (fun x => inSpan (owner + ABI.accLamportsOffset) 8 x ∨
-        inSpan (receipt + ABI.accLamportsOffset) 8 x) :=
-    hf2.trans_union hf3
-  have hmagM : inAccMem (receipt.dataPtr + InsRecOff.magic) 4 :=
-    WireAuto.CpiBufAuto.inAccMem_sub hlR (off := InsRecOff.magic) (w := 4) (by decide)
-  have havMag : WireAuto.CpiBufAuto.Avoids (receipt.dataPtr + InsRecOff.magic) 4
-      (fun x => inSpan (owner + ABI.accLamportsOffset) 8 x ∨
-        inSpan (receipt + ABI.accLamportsOffset) 8 x) := by
-    intro x hx hw
-    unfold inSpan at hx
-    rw [hrOff InsRecOff.magic (by decide)] at hx
-    rcases hw with hw | hw
-    · unfold inSpan at hw
-      rw [hown72] at hw
-      rcases hdO with h | h
-      · omega
-      · omega
-    · unfold inSpan at hw
-      rw [hrec72] at hw
-      rcases hdR with h | h
-      · omega
-      · omega
-  have hMagT : t1.readU32 (receipt.dataPtr + InsRecOff.magic) = MAGIC_CLOSED :=
-    readU32_writeU32_same w (receipt.dataPtr + InsRecOff.magic) MAGIC_CLOSED
-  have havWord : ∀ off : UInt64, off.toNat ≤ 128 →
-      WireAuto.CpiBufAuto.Avoids (receipt.dataPtr + off) 8
-        (fun x => inSpan (owner + ABI.accLamportsOffset) 8 x ∨
-          inSpan (receipt + ABI.accLamportsOffset) 8 x) := by
-    intro off ho x hx hw
-    unfold inSpan at hx
-    rw [hrOff off (by omega)] at hx
-    rcases hw with hw | hw
-    · unfold inSpan at hw
-      rw [hown72] at hw
-      rcases hdO with h | h
-      · omega
-      · omega
-    · unfold inSpan at hw
-      rw [hrec72] at hw
-      rcases hdR with h | h
-      · omega
-      · omega
-  have hWord0 : ∀ off : UInt64, 4 ≤ off.toNat → off.toNat ≤ 128 →
-      t3.readU64 (receipt.dataPtr + off) = w.readU64 (receipt.dataPtr + off) := by
-    intro off ho4 ho
-    have hm : inAccMem (receipt.dataPtr + off) 8 :=
-      WireAuto.CpiBufAuto.inAccMem_sub hlR (off := off) (w := 8) (by omega)
-    have h1 := WireAuto.CpiBufAuto.readU64_outside_writes hf13 hm (havWord off ho)
-    have hfW : MemStackOr w t1 (inSpan (receipt.dataPtr + InsRecOff.magic) 4) :=
-      WireAuto.CpiBufAuto.memStackOr_writeU32 MAGIC_CLOSED hfM
-    have hav4 : WireAuto.CpiBufAuto.Avoids (receipt.dataPtr + off) 8
-        (fun x => inSpan (receipt.dataPtr + InsRecOff.magic) 4 x) := by
-      intro x hx hw
-      unfold inSpan at hx hw
-      rw [hrOff off (by omega)] at hx
-      rw [hrOff InsRecOff.magic (by decide)] at hw
-      omega
-    have h2 := WireAuto.CpiBufAuto.readU64_outside_writes hfW hm hav4
-    rw [h1, h2]
-  have hSharesW : w.readU64 (receipt.dataPtr + InsRecOff.shares) = 0 :=
-    zWord _ (by
-      rw [u64_add_0, hrOff InsRecOff.shares (by omega)]
-      omega)
-      (by
-        rw [u64_add_0, h136, hrOff InsRecOff.shares (by omega)]
-        omega)
-  have hPendW : w.readU64 (receipt.dataPtr + InsRecOff.pendingWithdrawShares) = 0 :=
-    zWord _ (by
-      rw [u64_add_0, hrOff InsRecOff.pendingWithdrawShares (by omega)]
-      omega)
-      (by
-        rw [u64_add_0, h136, hrOff InsRecOff.pendingWithdrawShares (by omega)]
-        omega)
+  have hf13 := hf2.trans_union hf3
   have hRd32 : ∀ pp : Ptr, u3.readU32 pp = t3.readU32 pp :=
     fun pp => congrArg (fun m => memReadU32 m pp) hmem3
   have hRd64 : ∀ pp : Ptr, u3.readU64 pp = t3.readU64 pp :=
     fun pp => congrArg (fun m => memReadU64 m pp) hmem3
+  have havLam : ∀ (p : Ptr) (w0 : UInt64),
+      receipt.dataPtr.toNat ≤ p.toNat → p.toNat + w0.toNat ≤ receipt.dataPtr.toNat + 136 →
+      WireAuto.CpiBufAuto.Avoids p w0
+        (fun x => inSpan (owner + ABI.accLamportsOffset) 8 x ∨
+          inSpan (receipt + ABI.accLamportsOffset) 8 x) := fun p w0 hp1 hp2 x hx hw => by
+    unfold inSpan at hx hw
+    rcases hw with hw | hw
+    · rw [hown72] at hw
+      svm_disjoint_ptrs
+    · rw [hrec72] at hw
+      svm_disjoint_ptrs
+  have hWord0 : ∀ off : UInt64, 4 ≤ off.toNat → off.toNat ≤ 128 →
+      t3.readU64 (receipt.dataPtr + off) = 0 := by
+    intro off ho4 ho
+    have hm := WireAuto.CpiBufAuto.inAccMem_sub hlR (off := off) (w := 8) (by omega)
+    have h1 := WireAuto.CpiBufAuto.readU64_outside_writes hf13 hm (havLam _ 8
+      (by
+        rw [hrOff off (by omega)]
+        omega)
+      (by
+        rw [hrOff off (by omega)]
+        have e8 : (8 : UInt64).toNat = 8 := rfl
+        omega))
+    have h2 := WireAuto.CpiBufAuto.readU64_outside_writes
+      (WireAuto.CpiBufAuto.memStackOr_writeU32 (s := w) MAGIC_CLOSED hfM) hm (by
+        intro x hx hw
+        unfold inSpan at hx hw
+        rw [hrOff off (by omega), hrOff InsRecOff.magic (by decide)] at *
+        svm_disjoint_ptrs)
+    rw [h1, h2]
+    exact zWord _ (by
+      rw [u64_add_0, hrOff off (by omega)]
+      omega)
+      (by
+        rw [u64_add_0, h136, hrOff off (by omega)]
+        omega)
   refine ⟨hfFin, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · rw [hRd32]
-    show t3.readU32 (receipt.dataPtr + InsRecOff.magic) = MAGIC_CLOSED
-    rw [WireAuto.CpiBufAuto.readU32_outside_writes hf13 hmagM havMag]
-    exact hMagT
+  · rw [hRd32, WireAuto.CpiBufAuto.readU32_outside_writes hf13 hmagM (havLam _ 4
+      (by
+        rw [hrOff InsRecOff.magic (by decide)]
+        omega)
+      (by
+        rw [hrOff InsRecOff.magic (by decide)]
+        omega))]
+    exact readU32_writeU32_same w (receipt.dataPtr + InsRecOff.magic) MAGIC_CLOSED
   · rw [hRd64]
-    show t3.readU64 (receipt.dataPtr + InsRecOff.shares) = 0
-    rw [hWord0 InsRecOff.shares (by omega) (by omega)]
-    exact hSharesW
+    exact hWord0 InsRecOff.shares (by omega) (by omega)
   · rw [hRd64]
-    show t3.readU64 (receipt.dataPtr + InsRecOff.pendingWithdrawShares) = 0
-    rw [hWord0 InsRecOff.pendingWithdrawShares (by omega) (by omega)]
-    exact hPendW
+    exact hWord0 InsRecOff.pendingWithdrawShares (by omega) (by omega)
   · intro x hx
-    have hxR : receipt.dataPtr.toNat + 4 ≤ x.toNat ∧
-        x.toNat < receipt.dataPtr.toNat + 136 := by
+    have hxR : receipt.dataPtr.toNat + 4 ≤ x.toNat ∧ x.toNat < receipt.dataPtr.toNat + 136 := by
       unfold inSpan at hx
       rw [hrOff 4 (by decide)] at hx
       have e132 : (132 : UInt64).toNat = 132 := rfl
       omega
-    have h3x : t3.mem x = t2.mem x := by
-      apply mem_writeU64_outside_span t2 (receipt + ABI.accLamportsOffset) x 0 hfRL
-      intro hxi
-      unfold inSpan at hxi
-      rw [hrec72] at hxi
-      rcases hdR with h | h
-      · omega
-      · omega
-    have h2x : t2.mem x = t1.mem x := by
-      apply mem_writeU64_outside_span t1 (owner + ABI.accLamportsOffset) x
-        (own1 + rec1) hfOL
-      intro hxi
-      unfold inSpan at hxi
-      rw [hown72] at hxi
-      rcases hdO with h | h
-      · omega
-      · omega
-    have h1x : t1.mem x = w.mem x := by
-      apply mem_writeU32_outside w (receipt.dataPtr + InsRecOff.magic) x MAGIC_CLOSED hfM
-      intro hxi
-      unfold inSpan at hxi
-      rw [hrOff InsRecOff.magic (by decide)] at hxi
-      omega
-    have hwx : w.mem x = 0 := by
-      apply zByte
+    rw [hmem3,
+      mem_writeU64_outside_span t2 (receipt + ABI.accLamportsOffset) x 0 hfRL (by
+        intro hxi
+        unfold inSpan at hxi
+        rw [hrec72] at hxi
+        svm_disjoint_ptrs),
+      mem_writeU64_outside_span t1 (owner + ABI.accLamportsOffset) x (own1 + rec1) hfOL (by
+        intro hxi
+        unfold inSpan at hxi
+        rw [hown72] at hxi
+        svm_disjoint_ptrs),
+      mem_writeU32_outside w (receipt.dataPtr + InsRecOff.magic) x MAGIC_CLOSED hfM (by
+        intro hxi
+        unfold inSpan at hxi
+        rw [hrOff InsRecOff.magic (by decide)] at hxi
+        svm_disjoint_ptrs)]
+    exact zByte x (by
       unfold inSpanNat
       rw [u64_add_0, h136]
-      omega
-    rw [hmem3, h3x, h2x, h1x]
-    exact hwx
+      omega)
   · rw [hRd64]
-    show t3.readU64 (receipt + ABI.accLamportsOffset) = 0
     exact SvmState.readU64_writeU64_same t2 (receipt + ABI.accLamportsOffset) 0
-  · rw [hRd64]
-    show t3.readU64 (owner + ABI.accLamportsOffset) =
-      s.readU64 (owner + ABI.accLamportsOffset) +
-        s.readU64 (receipt + ABI.accLamportsOffset)
-    have havOwn3 : WireAuto.CpiBufAuto.Avoids (owner + ABI.accLamportsOffset) 8
-        (fun x => inSpan (receipt + ABI.accLamportsOffset) 8 x) := by
+  · rw [hRd64, WireAuto.CpiBufAuto.readU64_outside_writes hf3 hownM (by
       intro x hx hw
       unfold inSpan at hx hw
-      rw [hown72] at hx
-      rw [hrec72] at hw
-      rcases hdL with h | h
-      · omega
-      · omega
-    rw [WireAuto.CpiBufAuto.readU64_outside_writes hf3 hownM havOwn3]
+      rw [hown72, hrec72] at *
+      svm_disjoint_ptrs)]
     show t2.readU64 (owner + ABI.accLamportsOffset) = _
     rw [SvmState.readU64_writeU64_same t1 (owner + ABI.accLamportsOffset) (own1 + rec1),
       hOwn1, hRec1]
@@ -485,17 +391,14 @@ theorem handleRequestWithdrawK_exists {s : SvmState} {kind : UInt8} {input : Ptr
         exact (fwd_loadU64 _ _ s).run
   rw [bind_same navRun]
   have hrOff : ∀ off : UInt64, off.toNat ≤ 136 →
-      (receipt.dataPtr + off).toNat = receipt.dataPtr.toNat + off.toNat := by
-    intro off ho
-    apply u64_add_toNat_noWrap
-    have h2 := hlayR.2
-    have h136 : (136 : UInt64).toNat = 136 := rfl
-    omega
+      (receipt.dataPtr + off).toNat = receipt.dataPtr.toNat + off.toNat := fun off ho =>
+    u64_add_toNat_noWrap (by
+      have h2 := hlayR.2
+      omega)
   have hsz : InsRecOff.size.toNat = 136 := rfl
   have e8 : (8 : UInt64).toNat = 8 := rfl
   have hfitW : ∀ off : UInt64, off.toNat + 8 ≤ 136 →
-      (receipt.dataPtr + off).toNat + 8 ≤ 2 ^ 64 := by
-    intro off ho
+      (receipt.dataPtr + off).toNat + 8 ≤ 2 ^ 64 := fun off ho => by
     rw [hrOff off (by omega)]
     have h2 := hlayR.2
     omega
@@ -505,52 +408,33 @@ theorem handleRequestWithdrawK_exists {s : SvmState} {kind : UInt8} {input : Ptr
     simp at htot
   obtain ⟨r, t, cert, valMul, hspMul⟩ :=
     fwd_mulDiv64 (s.readU64 (ix.ptr + 1)) (reqNav s kind pool mkt)
-      (s.readU64 (pool.dataPtr + InsPoolOff.totalShares)) s htotN hbound
-      (hroom.mono (by omega))
-  have runMul := cert.run
-  have memMul := cert.mem
-  have hslotMul : t.slot = s.slot := cert.slotEq
-  have hrCap : r = reqCap s kind pool mkt ix := by
-    apply UInt64.toNat_inj.mp
-    rw [valMul]
-    exact (UInt64.toNat_ofNat_of_lt hbound).symm
+      (s.readU64 (pool.dataPtr + InsPoolOff.totalShares)) s htotN hbound (hroom.mono (by omega))
+  have hrCap : r = reqCap s kind pool mkt ix :=
+    UInt64.toNat_inj.mp (valMul.trans (UInt64.toNat_ofNat_of_lt hbound).symm)
   have hsub8 : (s.stackSp - 8).toNat = s.stackSp.toNat - 8 :=
     u64_sub_toNat_noWrap (a := s.stackSp) (b := 8) (by
       rw [e8]
       have h41 := hroom.1
       omega)
-  have halT : t.stackSp.toNat % 8 = 0 := by
+  have hroomT : StackRoom t 41 ∧ t.stackSp.toNat % 8 = 0 := by
+    unfold StackRoom
+    have h41 := hroom.1
+    have htop := hroom.2
     rcases hspMul with h | h
     · rw [h]
-      exact halign
+      exact ⟨⟨by omega, htop⟩, halign⟩
     · rw [h, hsub8]
-      omega
-  have h41T : 41 ≤ t.stackSp.toNat := by
-    rcases hspMul with h | h
-    · rw [h]
-      have h41 := hroom.1
-      omega
-    · rw [h, hsub8]
-      have h41 := hroom.1
-      omega
-  have hroomT : StackRoom t 41 := by
-    have hspTop := hroom.2
-    have hspGe := cert.spGe
-    exact ⟨h41T, by omega⟩
+      exact ⟨⟨by omega, by omega⟩, by omega⟩
   refine seq (Q := fun r t' => r = reqCap s kind pool mkt ix ∧ MemStackOr s t' (fun _ => False) ∧
     t'.slot = s.slot ∧ StackRoom t' 41 ∧ t'.stackSp.toNat % 8 = 0)
-    ⟨r, t, runMul, hrCap, memMul, hslotMul, hroomT, halT⟩ ?_
-  intro r t' q
-  obtain ⟨rfl, mem1, hslot1, hroom1, hal1⟩ := q
-  obtain ⟨cur0, t20, runClock, cfgC, memC, stkC, hcur0, hspC⟩ :=
-    Run.clock hroom1 hal1
-  have hcurS0 : cur0 = s.slot := hcur0.trans hslot1
-  have memST20 : MemStackOr s t20 (fun _ => False) := mem1.trans_same memC
-  refine seq (Q := fun cur t2 => cur = s.slot ∧ t2 = t20 ∧
-    MemStackOr s t2 (fun _ => False))
-    ⟨cur0, t20, runClock, hcurS0, rfl, memST20⟩ ?_
-  intro cur t2 qc
-  obtain ⟨hcurS, rfl, memST2⟩ := qc
+    ⟨r, t, cert.run, hrCap, cert.mem, cert.slotEq, hroomT.1, hroomT.2⟩ ?_
+  intro r t' ⟨hrc, mem1, hslot1, hroom1, hal1⟩
+  subst hrc
+  obtain ⟨cur0, t20, runClock, _, memC, _, hcur0, _⟩ := Run.clock hroom1 hal1
+  refine seq (Q := fun cur t2 => cur = s.slot ∧ t2 = t20 ∧ MemStackOr s t2 (fun _ => False))
+    ⟨cur0, t20, runClock, hcur0.trans hslot1, rfl, mem1.trans_same memC⟩ ?_
+  intro cur t2 ⟨hcurS, hEq2, memST2⟩
+  subst hEq2
   have hfitAdd : cur.toNat +
       (s.readU64 (pool.dataPtr + InsPoolOff.withdrawDelaySlots)).toNat < 2 ^ 64 := by
     rw [hcurS]
@@ -561,72 +445,41 @@ theorem handleRequestWithdrawK_exists {s : SvmState} {kind : UInt8} {input : Ptr
       (fwd_checkedAdd64 cur
         (s.readU64 (pool.dataPtr + InsPoolOff.withdrawDelaySlots)) t2 hfitAdd).run,
       rfl, rfl⟩ ?_
-  intro r t'' q2
-  obtain ⟨rfl, rfl⟩ := q2
+  intro r t'' ⟨hr2, hEq2'⟩
+  subst hr2 hEq2'
   let t3a := t2.writeU64 (receipt.dataPtr + InsRecOff.pendingWithdrawShares)
     (s.readU64 (ix.ptr + 1))
   let t3b := t3a.writeU64 (receipt.dataPtr + InsRecOff.withdrawRequestSlot) cur
   let t3c := t3b.writeU64 (receipt.dataPtr + InsRecOff.withdrawUnlockSlot)
     (cur + s.readU64 (pool.dataPtr + InsPoolOff.withdrawDelaySlots))
   let t3d := t3c.writeU64 (receipt.dataPtr + InsRecOff.exitCapPayout) (reqCap s kind pool mkt ix)
-  obtain ⟨u3, hlog, hmem3, _hsp3⟩ := log_run EVT_INS_REQ_WITHDRAW
-    (s.readU64 (ix.ptr + 1))
+  obtain ⟨u3, hlog, hmem3, _⟩ := log_run EVT_INS_REQ_WITHDRAW (s.readU64 (ix.ptr + 1))
     (cur + s.readU64 (pool.dataPtr + InsPoolOff.withdrawDelaySlots)) (reqCap s kind pool mkt ix) cur t3d
-  have eS1 : storeU64 receipt.dataPtr InsRecOff.pendingWithdrawShares
-        (s.readU64 (ix.ptr + 1)) t2 = .ok () t3a := rfl
-  have eS2 : storeU64 receipt.dataPtr InsRecOff.withdrawRequestSlot cur t3a =
-      .ok () t3b := rfl
-  have eS3 : storeU64 receipt.dataPtr InsRecOff.withdrawUnlockSlot
-        (cur + s.readU64 (pool.dataPtr + InsPoolOff.withdrawDelaySlots)) t3b =
-      .ok () t3c := rfl
-  have eS4 : storeU64 receipt.dataPtr InsRecOff.exitCapPayout (reqCap s kind pool mkt ix) t3c =
-      .ok () t3d := rfl
   have hwSpan : ∀ (st : SvmState) (off v : UInt64), off.toNat + 8 ≤ 136 →
       MemStackOr st (st.writeU64 (receipt.dataPtr + off) v)
-        (inSpan receipt.dataPtr InsRecOff.size) := by
-    intro st off v ho
-    refine (WireAuto.CpiBufAuto.memStackOr_writeU64 v (hfitW off ho)).weaken
-      fun x hx => ?_
-    unfold inSpan at hx ⊢
-    rw [hrOff off (by omega)] at hx
-    rw [hsz]
-    omega
-  have hmemT : MemStackOr s t3d (inSpan receipt.dataPtr InsRecOff.size) := by
-    have hmem2 : MemStackOr s t3d
-        (fun x => (((fun _ => False) x ∨
-          inSpan receipt.dataPtr InsRecOff.size x) ∨
-          inSpan receipt.dataPtr InsRecOff.size x) ∨
-          (inSpan receipt.dataPtr InsRecOff.size x ∨
-            inSpan receipt.dataPtr InsRecOff.size x)) :=
-      (((memST2.weaken (fun x hx => hx.elim :
-          ∀ x, (fun _ => False) x → (fun _ => False) x)).trans_union
-        (hwSpan t2 InsRecOff.pendingWithdrawShares (s.readU64 (ix.ptr + 1))
-          (by decide))).trans_union
-        (hwSpan t3a InsRecOff.withdrawRequestSlot cur (by decide))).trans_union
-        ((hwSpan t3b InsRecOff.withdrawUnlockSlot
-          (cur + s.readU64 (pool.dataPtr + InsPoolOff.withdrawDelaySlots))
-          (by decide)).trans_union
-          (hwSpan t3c InsRecOff.exitCapPayout (reqCap s kind pool mkt ix) (by decide)))
-    refine hmem2.weaken fun x hx => ?_
-    rcases hx with ((hx | hx) | hx) | (hx | hx)
-    · exact hx.elim
-    · exact hx
-    · exact hx
-    · exact hx
-    · exact hx
+        (inSpan receipt.dataPtr InsRecOff.size) := fun st off v ho =>
+    (WireAuto.CpiBufAuto.memStackOr_writeU64 v (hfitW off ho)).weaken fun x hx => by
+      unfold inSpan at hx ⊢
+      rw [hrOff off (by omega), hsz] at *
+      omega
   have hfFin2 : MemStackOr s u3 (inSpan receipt.dataPtr InsRecOff.size) := by
+    have hmemT : MemStackOr s t3d (inSpan receipt.dataPtr InsRecOff.size) :=
+      ((((memST2.weaken fun _ h => h.elim).trans_same
+        (hwSpan t2 InsRecOff.pendingWithdrawShares _ (by decide))).trans_same
+        (hwSpan t3a InsRecOff.withdrawRequestSlot _ (by decide))).trans_same
+        (hwSpan t3b InsRecOff.withdrawUnlockSlot _ (by decide))).trans_same
+        (hwSpan t3c InsRecOff.exitCapPayout _ (by decide))
     intro x hx
     rw [hmem3]
     exact hmemT x hx
-  refine ⟨u3, bind_step eS1 (bind_step eS2 (bind_step eS3 (bind_step eS4 hlog))), ?_⟩
+  refine ⟨u3, bind_step rfl (bind_step rfl (bind_step rfl (bind_step rfl hlog))), ?_⟩
   have hdisj : ∀ {a b : UInt64} {st : SvmState} {v : UInt64},
       a.toNat + 8 ≤ 136 → b.toNat + 8 ≤ 136 →
       (a.toNat + 8 ≤ b.toNat ∨ b.toNat + 8 ≤ a.toNat) →
       (st.writeU64 (receipt.dataPtr + b) v).readU64 (receipt.dataPtr + a) =
-        st.readU64 (receipt.dataPtr + a) := by
-    intro a b st v ha hb hd
-    apply rdW (hfitW a ha) (hfitW b hb)
-    rw [hrOff a (by omega), hrOff b (by omega)]
+        st.readU64 (receipt.dataPtr + a) := fun ha hb hd => by
+    apply rdW (hfitW _ ha) (hfitW _ hb)
+    rw [hrOff _ (by omega), hrOff _ (by omega)]
     rcases hd with hd | hd
     · exact Or.inl (by omega)
     · exact Or.inr (by omega)
@@ -640,102 +493,43 @@ theorem handleRequestWithdrawK_exists {s : SvmState} {kind : UInt8} {input : Ptr
   have hTotW : ∀ (st : SvmState) (off v : UInt64), off.toNat + 8 ≤ 136 →
       (st.writeU64 (receipt.dataPtr + off) v).readU64
         (pool.dataPtr + InsPoolOff.totalShares) =
-        st.readU64 (pool.dataPtr + InsPoolOff.totalShares) := by
-    intro st off v ho
-    have hfitT : (pool.dataPtr + InsPoolOff.totalShares).toNat + 8 ≤ 2 ^ 64 := by
-      have h2 := hlayT.2
-      omega
-    apply rdW hfitT (hfitW off ho)
+        st.readU64 (pool.dataPtr + InsPoolOff.totalShares) := fun st off v ho => by
+    have h2 := hlayT.2
+    apply rdW (by omega) (hfitW off ho)
     rw [hrOff off (by omega)]
-    rcases hdT with hd | hd
-    · exact Or.inl (by omega)
-    · exact Or.inr (by omega)
+    svm_disjoint_ptrs
   have hSharesT2 : t2.readU64 (receipt.dataPtr + InsRecOff.shares) =
       s.readU64 (receipt.dataPtr + InsRecOff.shares) :=
     WireAuto.CpiBufAuto.readU64_outside_writes memST2
-      (WireAuto.CpiBufAuto.inAccMem_sub hlayR (off := InsRecOff.shares) (w := 8)
-        (by decide)) havF
+      (WireAuto.CpiBufAuto.inAccMem_sub hlayR (off := InsRecOff.shares) (w := 8) (by decide)) havF
   refine ⟨hfFin2, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · rw [hRd64]
-    show (t3c.writeU64 (receipt.dataPtr + InsRecOff.exitCapPayout) (reqCap s kind pool mkt ix)).readU64
-        (receipt.dataPtr + InsRecOff.pendingWithdrawShares) =
-      s.readU64 (ix.ptr + 1)
-    rw [hdisj (by decide) (by decide) (Or.inl (by decide))]
-    show (t3b.writeU64 (receipt.dataPtr + InsRecOff.withdrawUnlockSlot)
-        (cur + s.readU64 (pool.dataPtr + InsPoolOff.withdrawDelaySlots))).readU64
-        (receipt.dataPtr + InsRecOff.pendingWithdrawShares) =
-      s.readU64 (ix.ptr + 1)
-    rw [hdisj (by decide) (by decide) (Or.inl (by decide))]
-    show (t3a.writeU64 (receipt.dataPtr + InsRecOff.withdrawRequestSlot) cur).readU64
-        (receipt.dataPtr + InsRecOff.pendingWithdrawShares) =
-      s.readU64 (ix.ptr + 1)
-    rw [hdisj (by decide) (by decide) (Or.inl (by decide))]
-    exact SvmState.readU64_writeU64_same t2
-      (receipt.dataPtr + InsRecOff.pendingWithdrawShares) (s.readU64 (ix.ptr + 1))
+    dsimp only [t3d, t3c, t3b, t3a]
+    rw [hdisj (by decide) (by decide) (Or.inl (by decide)),
+      hdisj (by decide) (by decide) (Or.inl (by decide)),
+      hdisj (by decide) (by decide) (Or.inl (by decide))]
+    exact SvmState.readU64_writeU64_same t2 _ _
   · rw [hRd64]
-    show (t3c.writeU64 (receipt.dataPtr + InsRecOff.exitCapPayout) (reqCap s kind pool mkt ix)).readU64
-        (receipt.dataPtr + InsRecOff.withdrawRequestSlot) = s.slot
-    rw [hdisj (by decide) (by decide) (Or.inl (by decide))]
-    show (t3b.writeU64 (receipt.dataPtr + InsRecOff.withdrawUnlockSlot)
-        (cur + s.readU64 (pool.dataPtr + InsPoolOff.withdrawDelaySlots))).readU64
-        (receipt.dataPtr + InsRecOff.withdrawRequestSlot) = s.slot
-    rw [hdisj (by decide) (by decide) (Or.inr (by decide))]
-    show t3b.readU64 (receipt.dataPtr + InsRecOff.withdrawRequestSlot) = s.slot
-    rw [SvmState.readU64_writeU64_same t3a
-      (receipt.dataPtr + InsRecOff.withdrawRequestSlot) cur, hcurS]
+    dsimp only [t3d, t3c, t3b]
+    rw [hdisj (by decide) (by decide) (Or.inl (by decide)),
+      hdisj (by decide) (by decide) (Or.inr (by decide)),
+      SvmState.readU64_writeU64_same t3a _ _, hcurS]
   · rw [hRd64]
-    show (t3c.writeU64 (receipt.dataPtr + InsRecOff.exitCapPayout) (reqCap s kind pool mkt ix)).readU64
-        (receipt.dataPtr + InsRecOff.withdrawUnlockSlot) =
-      s.slot + s.readU64 (pool.dataPtr + InsPoolOff.withdrawDelaySlots)
-    rw [hdisj (by decide) (by decide) (Or.inl (by decide))]
-    show t3c.readU64 (receipt.dataPtr + InsRecOff.withdrawUnlockSlot) =
-      s.slot + s.readU64 (pool.dataPtr + InsPoolOff.withdrawDelaySlots)
-    rw [SvmState.readU64_writeU64_same t3b
-      (receipt.dataPtr + InsRecOff.withdrawUnlockSlot)
-      (cur + s.readU64 (pool.dataPtr + InsPoolOff.withdrawDelaySlots)), hcurS]
+    dsimp only [t3d, t3c]
+    rw [hdisj (by decide) (by decide) (Or.inl (by decide)),
+      SvmState.readU64_writeU64_same t3b _ _, hcurS]
   · rw [hRd64]
-    exact SvmState.readU64_writeU64_same t3c
-      (receipt.dataPtr + InsRecOff.exitCapPayout) (reqCap s kind pool mkt ix)
+    exact SvmState.readU64_writeU64_same t3c _ _
   · rw [hRd64]
-    show (t3c.writeU64 (receipt.dataPtr + InsRecOff.exitCapPayout) (reqCap s kind pool mkt ix)).readU64
-        (pool.dataPtr + InsPoolOff.totalShares) =
-      s.readU64 (pool.dataPtr + InsPoolOff.totalShares)
-    rw [hTotW t3c InsRecOff.exitCapPayout (reqCap s kind pool mkt ix) (by decide)]
-    show (t3b.writeU64 (receipt.dataPtr + InsRecOff.withdrawUnlockSlot)
-        (cur + s.readU64 (pool.dataPtr + InsPoolOff.withdrawDelaySlots))).readU64
-        (pool.dataPtr + InsPoolOff.totalShares) =
-      s.readU64 (pool.dataPtr + InsPoolOff.totalShares)
-    rw [hTotW t3b InsRecOff.withdrawUnlockSlot _ (by decide)]
-    show (t3a.writeU64 (receipt.dataPtr + InsRecOff.withdrawRequestSlot) cur).readU64
-        (pool.dataPtr + InsPoolOff.totalShares) =
-      s.readU64 (pool.dataPtr + InsPoolOff.totalShares)
-    rw [hTotW t3a InsRecOff.withdrawRequestSlot cur (by decide)]
-    show (t2.writeU64 (receipt.dataPtr + InsRecOff.pendingWithdrawShares)
-        (s.readU64 (ix.ptr + 1))).readU64
-        (pool.dataPtr + InsPoolOff.totalShares) =
-      s.readU64 (pool.dataPtr + InsPoolOff.totalShares)
-    rw [hTotW t2 InsRecOff.pendingWithdrawShares _ (by decide)]
-    exact hTotT2
+    dsimp only [t3d, t3c, t3b, t3a]
+    rw [hTotW _ _ _ (by decide), hTotW _ _ _ (by decide), hTotW _ _ _ (by decide),
+      hTotW _ _ _ (by decide), hTotT2]
   · rw [hRd64]
-    show (t3c.writeU64 (receipt.dataPtr + InsRecOff.exitCapPayout) (reqCap s kind pool mkt ix)).readU64
-        (receipt.dataPtr + InsRecOff.shares) =
-      s.readU64 (receipt.dataPtr + InsRecOff.shares)
-    rw [hdisj (by decide) (by decide) (Or.inl (by decide))]
-    show (t3b.writeU64 (receipt.dataPtr + InsRecOff.withdrawUnlockSlot)
-        (cur + s.readU64 (pool.dataPtr + InsPoolOff.withdrawDelaySlots))).readU64
-        (receipt.dataPtr + InsRecOff.shares) =
-      s.readU64 (receipt.dataPtr + InsRecOff.shares)
-    rw [hdisj (by decide) (by decide) (Or.inl (by decide))]
-    show (t3a.writeU64 (receipt.dataPtr + InsRecOff.withdrawRequestSlot) cur).readU64
-        (receipt.dataPtr + InsRecOff.shares) =
-      s.readU64 (receipt.dataPtr + InsRecOff.shares)
-    rw [hdisj (by decide) (by decide) (Or.inl (by decide))]
-    show (t2.writeU64 (receipt.dataPtr + InsRecOff.pendingWithdrawShares)
-        (s.readU64 (ix.ptr + 1))).readU64
-        (receipt.dataPtr + InsRecOff.shares) =
-      s.readU64 (receipt.dataPtr + InsRecOff.shares)
-    rw [hdisj (by decide) (by decide) (Or.inl (by decide))]
-    exact hSharesT2
+    dsimp only [t3d, t3c, t3b, t3a]
+    rw [hdisj (by decide) (by decide) (Or.inl (by decide)),
+      hdisj (by decide) (by decide) (Or.inl (by decide)),
+      hdisj (by decide) (by decide) (Or.inl (by decide)),
+      hdisj (by decide) (by decide) (Or.inl (by decide)), hSharesT2]
 
 /-- Constructive existence of the public `handleRequestWithdraw` wrapper (the
     `peekPoolKind` byte selects the kind, then the `K` handler runs). -/
@@ -747,6 +541,28 @@ theorem handleRequestWithdraw_exists {s : SvmState} {kind : UInt8} {input : Ptr}
   obtain ⟨s1, hK, hpost⟩ := handleRequestWithdrawK_exists H
   exact ⟨s1, bind_step hpeek hK, hpost⟩
 
+private theorem dispatch_op_run {s : SvmState} {input : Ptr} {acc : AccountView}
+    {ix : LeanSVM.ByteSlice} {progId : Ptr} {n : UInt64} {op : UInt8}
+    (hIx : Input.parseIxOnly input s = .ok (n, acc, ix, progId) s)
+    (hLen : decide (ix.len ≥ 1) = true)
+    (hop : s.readU8 (ix.ptr + 0) = op)
+    {body : SolanaM Unit}
+    (hbody : (if op == 0 then handleInitPool input
+      else if op == 1 then handleDeposit input
+      else if op == 2 then handleWithdraw input
+      else if op == 3 then handleCloseReceipt input
+      else if op == 4 then handleRequestWithdraw input
+      else if op == 5 then handleCancelWithdraw input
+      else SolanaM.fail PErr.invalidInstruction) = body)
+    {s1 : SvmState} (hrun : body s = .ok () s1) :
+    InsuranceModule.dispatch input s = .ok () s1 := by
+  unfold dispatch
+  rw [bind_same hIx]
+  dsimp only
+  rw [bind_same (TypedInsWithdrawExists.guard hLen),
+    bind_same ((fwd_loadU8 ix.ptr 0 s).run), hop, hbody]
+  exact hrun
+
 /-- Constructive existence of `dispatch` on op `3` (`CloseReceipt`). -/
 theorem ins_closeReceipt_dispatch_exists {s : SvmState} {input : Ptr}
     {receipt owner : AccountView} {ix : LeanSVM.ByteSlice} {progId : Ptr} {n : UInt64}
@@ -756,24 +572,8 @@ theorem ins_closeReceipt_dispatch_exists {s : SvmState} {input : Ptr}
     (hop : s.readU8 (ix.ptr + 0) = 3) :
     ∃ s1, InsuranceModule.dispatch input s = .ok () s1 ∧
       ClosePost s s1 receipt owner := by
-  unfold dispatch
-  refine seq (Q := fun r t => r = (n, receipt, ix, progId) ∧ s = t)
-    ⟨(n, receipt, ix, progId), s, hIx, rfl, rfl⟩ ?_
-  intro r t q
-  obtain ⟨rfl, rfl⟩ := q
-  refine seq (Q := fun _ t => s = t) ⟨(), s, Percolator.Verify.TypedInsWithdrawExists.guard hLen, rfl⟩ ?_
-  intro _ t ht
-  obtain rfl := ht
-  refine seq (Q := fun op t => op = s.readU8 (ix.ptr + 0) ∧ t = s)
-    ⟨s.readU8 (ix.ptr + 0), s, (fwd_loadU8 ix.ptr 0 s).run, rfl, rfl⟩ ?_
-  intro op t q2
-  obtain ⟨rfl, rfl⟩ := q2
-  rw [hop]
-  simp only [show ((3 : UInt8) == 0) = false from rfl,
-    show ((3 : UInt8) == 1) = false from rfl,
-    show ((3 : UInt8) == 2) = false from rfl,
-    show ((3 : UInt8) == 3) = true from rfl, ↓reduceIte]
-  exact handleCloseReceipt_exists H
+  obtain ⟨s1, hrun, hpost⟩ := handleCloseReceipt_exists H
+  exact ⟨s1, dispatch_op_run hIx hLen hop rfl hrun, hpost⟩
 
 /-- Constructive existence of `dispatch` on op `4` (`RequestWithdraw`). -/
 theorem ins_requestWithdraw_dispatch_exists {s : SvmState} {kind : UInt8} {input : Ptr}
@@ -786,25 +586,8 @@ theorem ins_requestWithdraw_dispatch_exists {s : SvmState} {kind : UInt8} {input
     (hop : s.readU8 (ix.ptr + 0) = 4) :
     ∃ s1, InsuranceModule.dispatch input s = .ok () s1 ∧
       ReqPost s s1 kind pool receipt mkt ix := by
-  unfold dispatch
-  refine seq (Q := fun r t => r = (n, pool, ix, progId) ∧ s = t)
-    ⟨(n, pool, ix, progId), s, hIx, rfl, rfl⟩ ?_
-  intro r t q
-  obtain ⟨rfl, rfl⟩ := q
-  refine seq (Q := fun _ t => s = t) ⟨(), s, Percolator.Verify.TypedInsWithdrawExists.guard hLen, rfl⟩ ?_
-  intro _ t ht
-  obtain rfl := ht
-  refine seq (Q := fun op t => op = s.readU8 (ix.ptr + 0) ∧ t = s)
-    ⟨s.readU8 (ix.ptr + 0), s, (fwd_loadU8 ix.ptr 0 s).run, rfl, rfl⟩ ?_
-  intro op t q2
-  obtain ⟨rfl, rfl⟩ := q2
-  rw [hop]
-  simp only [show ((4 : UInt8) == 0) = false from rfl,
-    show ((4 : UInt8) == 1) = false from rfl,
-    show ((4 : UInt8) == 2) = false from rfl,
-    show ((4 : UInt8) == 3) = false from rfl,
-    show ((4 : UInt8) == 4) = true from rfl, ↓reduceIte]
-  exact handleRequestWithdraw_exists hpeek H
+  obtain ⟨s1, hrun, hpost⟩ := handleRequestWithdraw_exists hpeek H
+  exact ⟨s1, dispatch_op_run hIx hLen hop rfl hrun, hpost⟩
 
 
 private def witAccByte (key own : Pubkey) (lam dlen : UInt64) (signer writ : UInt8)
@@ -841,6 +624,36 @@ private def witCloseOwner : AccountView := witBase + 10480
 private def witCloseIx : LeanSVM.ByteSlice := { ptr := witBase + 20960, len := 1 }
 private def witCloseProg : Ptr := witBase + 20961
 
+private theorem numAcc_of {b n : UInt64} {s : SvmState} (h : s.readU64 b = n) :
+    Input.numAccounts b s = .ok n s := by
+  simpa only [Input.numAccounts, loadU64, UInt64.add_zero, h] using (fwd_loadU64 b 0 s).run
+
+private theorem rawLoad64_of {p v : UInt64} {s : SvmState} (h : s.readU64 p = v) :
+    rawLoadU64 p s = .ok v s := by
+  simpa only [loadU64, UInt64.add_zero, h] using (fwd_loadU64 p 0 s).run
+
+private theorem dataLen_of {acc : AccountView} {v : UInt64} {s : SvmState}
+    (h : s.readU64 (acc + ABI.accDataLenOffset) = v) : AccountView.dataLen acc s = .ok v s := by
+  simpa only [AccountView.dataLen, loadU64, UInt64.add_zero, h] using
+    (fwd_loadU64 (acc + ABI.accDataLenOffset) 0 s).run
+
+private theorem pkEq_of {s : SvmState} {p : Ptr} {pk : Pubkey}
+    (h0 : s.readU64 p = pk.w0) (h1 : s.readU64 (p + 8) = pk.w1)
+    (h2 : s.readU64 (p + 16) = pk.w2) (h3 : s.readU64 (p + 24) = pk.w3) :
+    readPubkey s p = pk := by
+  unfold readPubkey
+  rw [h0, h1, h2, h3]
+
+private theorem pkEqWords {s : SvmState} {a b : Ptr}
+    (h0 : s.readU64 a = s.readU64 b)
+    (h1 : s.readU64 (a + 8) = s.readU64 (b + 8))
+    (h2 : s.readU64 (a + 16) = s.readU64 (b + 16))
+    (h3 : s.readU64 (a + 24) = s.readU64 (b + 24)) :
+    decide (readPubkey s a = readPubkey s b) = true := by
+  apply decide_eq_true_eq.mpr
+  unfold readPubkey
+  rw [h0, h1, h2, h3]
+
 theorem witClose_read : witCloseS.readU64 witBase = 2 := by decide
 theorem witClose_skip0 (c : Ptr) (s : SvmState) :
     Input.skipAccounts c 0 s = .ok c s := by
@@ -854,40 +667,96 @@ theorem witClose_skip_succ {c nxt : Ptr} {rem : UInt64} {s : SvmState}
   simp only [hn]
   exact bind_same hnext
 
+private theorem skip4_of {a1 a2 a3 a4 a5 : Ptr} {s : SvmState}
+    (h1 : AccountView.nextCursor a1 s = .ok a2 s) (h2 : AccountView.nextCursor a2 s = .ok a3 s)
+    (h3 : AccountView.nextCursor a3 s = .ok a4 s) (h4 : AccountView.nextCursor a4 s = .ok a5 s) :
+    Input.skipAccounts a1 4 s = .ok a5 s := by
+  rw [witClose_skip_succ (by decide) h1, show ((4 : UInt64) - 1) = 3 from rfl,
+    witClose_skip_succ (by decide) h2, show ((3 : UInt64) - 1) = 2 from rfl,
+    witClose_skip_succ (by decide) h3, show ((2 : UInt64) - 1) = 1 from rfl,
+    witClose_skip_succ (by decide) h4, show ((1 : UInt64) - 1) = 0 from rfl]
+  exact witClose_skip0 _ _
+
+private theorem parseIx_of {b n : UInt64} {after : Ptr} {ix : LeanSVM.ByteSlice} {pid : Ptr}
+    {s : SvmState} (hN : Input.numAccounts b s = .ok n s)
+    (hSk : Input.skipAccounts (b + 8) n s = .ok after s)
+    (hLen : rawLoadU64 after s = .ok ix.len s)
+    (hIx : ix = ⟨after + 8, ix.len⟩) (hPid : pid = after + 8 + ix.len) :
+    Input.parseIxOnly b s = .ok (n, b + 8, ix, pid) s := by
+  subst hPid
+  rw [hIx]
+  unfold Input.parseIxOnly
+  simp only [Input.firstAccount, bind_same hN, bind_same hSk, bind_same hLen]
+  rfl
+
+private theorem parse4_of {b : Ptr} {a2 a3 a4 after : Ptr} {ix : LeanSVM.ByteSlice} {pid : Ptr}
+    {s : SvmState} (hN : Input.numAccounts b s = .ok 4 s)
+    (h1 : AccountView.nextCursor (b + 8) s = .ok a2 s)
+    (h2 : AccountView.nextCursor a2 s = .ok a3 s)
+    (h3 : AccountView.nextCursor a3 s = .ok a4 s)
+    (h4 : AccountView.nextCursor a4 s = .ok after s)
+    (hLen : rawLoadU64 after s = .ok ix.len s)
+    (hIx : ix = ⟨after + 8, ix.len⟩) (hPid : pid = after + 8 + ix.len) :
+    Input.parse4 b s = .ok (b + 8, a2, a3, a4, ix, pid) s := by
+  subst hPid
+  rw [hIx]
+  unfold Input.parse4
+  simp only [Input.firstAccount, bind_same hN,
+    bind_same (TypedInsWithdrawExists.guard (show decide ((4 : UInt64) ≥ 4) = true from rfl)),
+    bind_same h1, bind_same h2, bind_same h3, bind_same h4,
+    show ((4 : UInt64) - 4) = 0 from rfl, bind_same (witClose_skip0 after s), bind_same hLen]
+  rfl
+
+private theorem parseStrict4_of {b a1 a2 a3 a4 : Ptr} {ix : LeanSVM.ByteSlice} {pid : Ptr}
+    {s : SvmState} (hp : Input.parse4 b s = .ok (a1, a2, a3, a4, ix, pid) s)
+    (d1 : s.readU8 a1 = ABI.nonDupMarker) (d2 : s.readU8 a2 = ABI.nonDupMarker)
+    (d3 : s.readU8 a3 = ABI.nonDupMarker) (d4 : s.readU8 a4 = ABI.nonDupMarker) :
+    Input.parseStrict4 b PErr.aliasedAccounts s = .ok (a1, a2, a3, a4, ix, pid) s := by
+  unfold Input.parseStrict4
+  simp only [bind_same hp,
+    bind_same ((AccountView.requireNonDup_ok_iff a1 PErr.aliasedAccounts s s).mpr ⟨d1, rfl⟩),
+    bind_same ((AccountView.requireNonDup_ok_iff a2 PErr.aliasedAccounts s s).mpr ⟨d2, rfl⟩),
+    bind_same ((AccountView.requireNonDup_ok_iff a3 PErr.aliasedAccounts s s).mpr ⟨d3, rfl⟩),
+    bind_same ((AccountView.requireNonDup_ok_iff a4 PErr.aliasedAccounts s s).mpr ⟨d4, rfl⟩)]
+  rfl
+
+private theorem peek0_of {b n : UInt64} {pool : AccountView} {ix : LeanSVM.ByteSlice} {pid : Ptr}
+    {s : SvmState} (hIx : Input.parseIxOnly b s = .ok (n, pool, ix, pid) s)
+    (hLen : AccountView.dataLen pool s = .ok 168 s)
+    (hn : (n ≥ 1 && (168 : UInt64) > InsPoolOff.poolKind) = true)
+    (hByte : s.readU8 (pool.dataPtr + InsPoolOff.poolKind) = 0) :
+    peekPoolKind b s = .ok 0 s := by
+  unfold peekPoolKind
+  simp only [bind_same hIx, bind_same hLen, hn, ↓reduceIte]
+  exact (fwd_loadU8 _ _ s).run.trans (by simp [hByte])
+
 theorem witClose_next : AccountView.nextCursor (witBase + 8) witCloseS =
     .ok (witBase + 10480) witCloseS := by rfl
 
 theorem witClose_next2 : AccountView.nextCursor (witBase + 10480) witCloseS =
     .ok (witBase + 20952) witCloseS := by rfl
 
-theorem witClose_hNum : Input.numAccounts witBase witCloseS = .ok 2 witCloseS := by
-  have h := (fwd_loadU64 witBase 0 witCloseS).run
-  simp only [Input.numAccounts, loadU64, UInt64.add_zero] at h ⊢
-  rw [show witCloseS.readU64 witBase = 2 from by decide] at h
-  exact h
+theorem witClose_hNum : Input.numAccounts witBase witCloseS = .ok 2 witCloseS :=
+  numAcc_of (by decide)
 
 theorem witClose_hIxLen : (rawLoadU64 (witBase + 20952)) witCloseS =
-    .ok 1 witCloseS := by
-  have h : witCloseS.readU64 (witBase + 20952) = 1 := by decide
-  exact (fwd_loadU64 (witBase + 20952) 0 witCloseS).run.trans (by simp [h])
+    .ok 1 witCloseS :=
+  rawLoad64_of (by decide)
 
 theorem witClose_parse2 : Input.parse2 witBase witCloseS =
     .ok (witBase + 8, witBase + 10480, witCloseIx, witCloseProg) witCloseS := by
   unfold Input.parse2
   simp only [Input.firstAccount, bind_same witClose_hNum,
-    bind_same (Percolator.Verify.TypedInsWithdrawExists.guard
-      (show decide ((2 : UInt64) ≥ 2) = true from by decide)),
-    bind_same witClose_next, bind_same witClose_next2,
-    show ((2 : UInt64) - 2) = 0 from rfl,
-    bind_same (witClose_skip0 (witBase + 20952) witCloseS),
-    bind_same witClose_hIxLen]
+    bind_same (TypedInsWithdrawExists.guard (show decide ((2 : UInt64) ≥ 2) = true from rfl)),
+    bind_same witClose_next, bind_same witClose_next2, show ((2 : UInt64) - 2) = 0 from rfl,
+    bind_same (witClose_skip0 (witBase + 20952) witCloseS), bind_same witClose_hIxLen]
   rfl
 
 theorem witClose_parse : Input.parseStrict2 witBase PErr.aliasedAccounts witCloseS =
     .ok (witCloseReceipt, witCloseOwner, witCloseIx, witCloseProg) witCloseS := by
   unfold Input.parseStrict2
-  rw [bind_same witClose_parse2]
-  simp only [bind_same ((AccountView.requireNonDup_ok_iff (witBase + 8)
+  simp only [bind_same witClose_parse2,
+    bind_same ((AccountView.requireNonDup_ok_iff (witBase + 8)
       PErr.aliasedAccounts witCloseS witCloseS).mpr ⟨by decide, rfl⟩),
     bind_same ((AccountView.requireNonDup_ok_iff (witBase + 10480)
       PErr.aliasedAccounts witCloseS witCloseS).mpr ⟨by decide, rfl⟩)]
@@ -895,59 +764,29 @@ theorem witClose_parse : Input.parseStrict2 witBase PErr.aliasedAccounts witClos
 
 theorem witClose_hSkip : Input.skipAccounts (witBase + 8) 2 witCloseS =
     .ok (witBase + 20952) witCloseS := by
-  rw [witClose_skip_succ (by decide) witClose_next,
-    show ((2 : UInt64) - 1) = 1 from rfl,
-    witClose_skip_succ (by decide) witClose_next2,
-    show ((1 : UInt64) - 1) = 0 from rfl]
+  rw [witClose_skip_succ (by decide) witClose_next, show ((2 : UInt64) - 1) = 1 from rfl,
+    witClose_skip_succ (by decide) witClose_next2, show ((1 : UInt64) - 1) = 0 from rfl]
   exact witClose_skip0 _ _
 
 theorem witClose_ix : Input.parseIxOnly witBase witCloseS =
-    .ok (2, witCloseReceipt, witCloseIx, witCloseProg) witCloseS := by
-  unfold Input.parseIxOnly
-  simp only [Input.firstAccount, bind_same witClose_hNum, bind_same witClose_hSkip,
-    bind_same witClose_hIxLen]
-  rfl
+    .ok (2, witCloseReceipt, witCloseIx, witCloseProg) witCloseS :=
+  parseIx_of witClose_hNum witClose_hSkip witClose_hIxLen rfl rfl
 
-
-theorem witClose_progPk : readPubkey witCloseS witCloseProg = witProgPk := by
-  have h0 : witCloseS.readU64 witCloseProg = 3 := by decide
-  have h1 : witCloseS.readU64 (witCloseProg + 8) = 0 := by decide
-  have h2 : witCloseS.readU64 (witCloseProg + 16) = 0 := by decide
-  have h3 : witCloseS.readU64 (witCloseProg + 24) = 0 := by decide
-  unfold readPubkey witProgPk
-  rw [h0, h1, h2, h3]
+theorem witClose_progPk : readPubkey witCloseS witCloseProg = witProgPk :=
+  pkEq_of (by decide) (by decide) (by decide) (by decide)
 
 theorem witClose_recOwnerPk :
-    readPubkey witCloseS witCloseReceipt.ownerPtr = witProgPk := by
-  have h0 : witCloseS.readU64 witCloseReceipt.ownerPtr = 3 := by decide
-  have h1 : witCloseS.readU64 (witCloseReceipt.ownerPtr + 8) = 0 := by decide
-  have h2 : witCloseS.readU64 (witCloseReceipt.ownerPtr + 16) = 0 := by decide
-  have h3 : witCloseS.readU64 (witCloseReceipt.ownerPtr + 24) = 0 := by decide
-  unfold readPubkey witProgPk
-  rw [h0, h1, h2, h3]
+    readPubkey witCloseS witCloseReceipt.ownerPtr = witProgPk :=
+  pkEq_of (by decide) (by decide) (by decide) (by decide)
 
 theorem witClose_ownKeyPk :
-    readPubkey witCloseS witCloseOwner.keyPtr = witOwnPk := by
-  have h0 : witCloseS.readU64 witCloseOwner.keyPtr = 2 := by decide
-  have h1 : witCloseS.readU64 (witCloseOwner.keyPtr + 8) = 0 := by decide
-  have h2 : witCloseS.readU64 (witCloseOwner.keyPtr + 16) = 0 := by decide
-  have h3 : witCloseS.readU64 (witCloseOwner.keyPtr + 24) = 0 := by decide
-  unfold readPubkey witOwnPk
-  rw [h0, h1, h2, h3]
+    readPubkey witCloseS witCloseOwner.keyPtr = witOwnPk :=
+  pkEq_of (by decide) (by decide) (by decide) (by decide)
 
 theorem witClose_recDataOwnerPk :
     readPubkey witCloseS (witCloseReceipt.dataPtr + InsRecOff.owner) =
-      witOwnPk := by
-  have h0 : witCloseS.readU64 (witCloseReceipt.dataPtr + InsRecOff.owner) = 2 := by
-    decide
-  have h1 : witCloseS.readU64 (witCloseReceipt.dataPtr + InsRecOff.owner + 8) = 0 := by
-    decide
-  have h2 : witCloseS.readU64 (witCloseReceipt.dataPtr + InsRecOff.owner + 16) = 0 := by
-    decide
-  have h3 : witCloseS.readU64 (witCloseReceipt.dataPtr + InsRecOff.owner + 24) = 0 := by
-    decide
-  unfold readPubkey witOwnPk
-  rw [h0, h1, h2, h3]
+      witOwnPk :=
+  pkEq_of (by decide) (by decide) (by decide) (by decide)
 
 /-- Non-vacuity witness for `CloseReceipt`: concrete serialized memory with an
     emptied receipt (5000 rent lamports) and its owner (7000 lamports). Dispatch
@@ -958,15 +797,13 @@ theorem ins_closeReceipt_witness :
       s1.readU64 (witCloseOwner + ABI.accLamportsOffset) = 12000 ∧
       s1.readU64 (witCloseReceipt + ABI.accLamportsOffset) = 0 ∧
       s1.readU32 (witCloseReceipt.dataPtr + InsRecOff.magic) = MAGIC_CLOSED := by
-  have H : CloseHyps witCloseS witBase witCloseReceipt witCloseOwner
-      witCloseIx witCloseProg :=
+  have H : CloseHyps witCloseS witBase witCloseReceipt witCloseOwner witCloseIx witCloseProg :=
     ⟨witClose_parse, by decide, by decide, by decide,
       decide_eq_true_eq.mpr (witClose_recOwnerPk.trans witClose_progPk.symm),
       by decide, by decide,
       decide_eq_true_eq.mpr (witClose_recDataOwnerPk.trans witClose_ownKeyPk.symm),
-      by decide, by decide, by decide,
-      ⟨by decide, by decide⟩, by decide, by decide, by decide, by decide,
-      ⟨by decide, by decide⟩, ⟨by decide, by decide⟩,
+      by decide, by decide, by decide, ⟨by decide, by decide⟩, by decide, by decide, by decide,
+      by decide, ⟨by decide, by decide⟩, ⟨by decide, by decide⟩,
       Or.inr (by decide), Or.inl (by decide), Or.inr (by decide)⟩
   obtain ⟨s1, hrun, hpost⟩ := ins_closeReceipt_dispatch_exists H witClose_ix
     (by decide) (by decide)
@@ -1017,206 +854,70 @@ private def witReqProg : Ptr := witBase + 41945
 
 theorem witReq_next1 : AccountView.nextCursor (witBase + 8) witReqS =
     .ok (witBase + 10512) witReqS := by rfl
-
 theorem witReq_next2 : AccountView.nextCursor (witBase + 10512) witReqS =
     .ok (witBase + 20984) witReqS := by rfl
-
 theorem witReq_next3 : AccountView.nextCursor (witBase + 20984) witReqS =
     .ok (witBase + 31456) witReqS := by rfl
-
 theorem witReq_next4 : AccountView.nextCursor (witBase + 31456) witReqS =
     .ok (witBase + 41928) witReqS := by rfl
-
-theorem witReq_hNum : Input.numAccounts witBase witReqS = .ok 4 witReqS := by
-  have h := (fwd_loadU64 witBase 0 witReqS).run
-  simp only [Input.numAccounts, loadU64, UInt64.add_zero] at h ⊢
-  rw [show witReqS.readU64 witBase = 4 from by decide] at h
-  exact h
-
+theorem witReq_hNum : Input.numAccounts witBase witReqS = .ok 4 witReqS :=
+  numAcc_of (by decide)
 theorem witReq_hIxLen : (rawLoadU64 (witBase + 41928)) witReqS =
-    .ok 9 witReqS := by
-  have h : witReqS.readU64 (witBase + 41928) = 9 := by decide
-  exact (fwd_loadU64 (witBase + 41928) 0 witReqS).run.trans (by simp [h])
-
+    .ok 9 witReqS :=
+  rawLoad64_of (by decide)
 theorem witReq_parse4 : Input.parse4 witBase witReqS =
     .ok (witBase + 8, witBase + 10512, witBase + 20984, witBase + 31456,
-      witReqIx, witReqProg) witReqS := by
-  unfold Input.parse4
-  simp only [Input.firstAccount, bind_same witReq_hNum,
-    bind_same (Percolator.Verify.TypedInsWithdrawExists.guard
-      (show decide ((4 : UInt64) ≥ 4) = true from by decide)),
-    bind_same witReq_next1, bind_same witReq_next2, bind_same witReq_next3,
-    bind_same witReq_next4,
-    show ((4 : UInt64) - 4) = 0 from rfl,
-    bind_same (witClose_skip0 (witBase + 41928) witReqS),
-    bind_same witReq_hIxLen]
-  rfl
-
+      witReqIx, witReqProg) witReqS :=
+  parse4_of witReq_hNum witReq_next1 witReq_next2 witReq_next3 witReq_next4 witReq_hIxLen rfl rfl
 theorem witReq_parse : Input.parseStrict4 witBase PErr.aliasedAccounts witReqS =
     .ok (witReqPool, witReqReceipt, witReqOwner, witReqMkt, witReqIx,
-      witReqProg) witReqS := by
-  unfold Input.parseStrict4
-  rw [bind_same witReq_parse4]
-  simp only [bind_same ((AccountView.requireNonDup_ok_iff (witBase + 8)
-      PErr.aliasedAccounts witReqS witReqS).mpr ⟨by decide, rfl⟩),
-    bind_same ((AccountView.requireNonDup_ok_iff (witBase + 10512)
-      PErr.aliasedAccounts witReqS witReqS).mpr ⟨by decide, rfl⟩),
-    bind_same ((AccountView.requireNonDup_ok_iff (witBase + 20984)
-      PErr.aliasedAccounts witReqS witReqS).mpr ⟨by decide, rfl⟩),
-    bind_same ((AccountView.requireNonDup_ok_iff (witBase + 31456)
-      PErr.aliasedAccounts witReqS witReqS).mpr ⟨by decide, rfl⟩)]
-  rfl
-
+      witReqProg) witReqS :=
+  parseStrict4_of witReq_parse4 (by decide) (by decide) (by decide) (by decide)
 theorem witReq_hSkip : Input.skipAccounts (witBase + 8) 4 witReqS =
-    .ok (witBase + 41928) witReqS := by
-  rw [witClose_skip_succ (by decide) witReq_next1,
-    show ((4 : UInt64) - 1) = 3 from rfl,
-    witClose_skip_succ (by decide) witReq_next2,
-    show ((3 : UInt64) - 1) = 2 from rfl,
-    witClose_skip_succ (by decide) witReq_next3,
-    show ((2 : UInt64) - 1) = 1 from rfl,
-    witClose_skip_succ (by decide) witReq_next4,
-    show ((1 : UInt64) - 1) = 0 from rfl]
-  exact witClose_skip0 _ _
-
+    .ok (witBase + 41928) witReqS :=
+  skip4_of witReq_next1 witReq_next2 witReq_next3 witReq_next4
 theorem witReq_ix : Input.parseIxOnly witBase witReqS =
-    .ok (4, witReqPool, witReqIx, witReqProg) witReqS := by
-  unfold Input.parseIxOnly
-  simp only [Input.firstAccount, bind_same witReq_hNum, bind_same witReq_hSkip,
-    bind_same witReq_hIxLen]
-  rfl
-
+    .ok (4, witReqPool, witReqIx, witReqProg) witReqS :=
+  parseIx_of witReq_hNum witReq_hSkip witReq_hIxLen rfl rfl
 theorem witReq_hlen : AccountView.dataLen witReqPool witReqS =
-    .ok 168 witReqS := by
-  have h : witReqS.readU64 (witReqPool + ABI.accDataLenOffset) = 168 := by decide
-  unfold AccountView.dataLen
-  exact (fwd_loadU64 (witReqPool + ABI.accDataLenOffset) 0 witReqS).run.trans
-    (by simp [h])
-
-theorem witReq_peek : peekPoolKind witBase witReqS = .ok 0 witReqS := by
-  have hbyte : witReqS.readU8 (witReqPool.dataPtr + InsPoolOff.poolKind) = 0 := by
-    decide
-  unfold peekPoolKind
-  simp only [bind_same witReq_ix, bind_same witReq_hlen,
-    show ((4 : UInt64) ≥ 1 && (168 : UInt64) > InsPoolOff.poolKind) = true from rfl,
-    ↓reduceIte]
-  exact (fwd_loadU8 _ _ witReqS).run.trans (by simp [hbyte])
-
-theorem witReq_progPk : readPubkey witReqS witReqProg = witProgPk := by
-  have h0 : witReqS.readU64 witReqProg = 3 := by decide
-  have h1 : witReqS.readU64 (witReqProg + 8) = 0 := by decide
-  have h2 : witReqS.readU64 (witReqProg + 16) = 0 := by decide
-  have h3 : witReqS.readU64 (witReqProg + 24) = 0 := by decide
-  unfold readPubkey witProgPk
-  rw [h0, h1, h2, h3]
-
+    .ok 168 witReqS :=
+  dataLen_of (by decide)
+theorem witReq_peek : peekPoolKind witBase witReqS = .ok 0 witReqS :=
+  peek0_of witReq_ix witReq_hlen rfl (by decide)
+theorem witReq_progPk : readPubkey witReqS witReqProg = witProgPk :=
+  pkEq_of (by decide) (by decide) (by decide) (by decide)
 theorem witReq_poolOwnerPk :
-    readPubkey witReqS witReqPool.ownerPtr = witProgPk := by
-  have h0 : witReqS.readU64 witReqPool.ownerPtr = 3 := by decide
-  have h1 : witReqS.readU64 (witReqPool.ownerPtr + 8) = 0 := by decide
-  have h2 : witReqS.readU64 (witReqPool.ownerPtr + 16) = 0 := by decide
-  have h3 : witReqS.readU64 (witReqPool.ownerPtr + 24) = 0 := by decide
-  unfold readPubkey witProgPk
-  rw [h0, h1, h2, h3]
-
+    readPubkey witReqS witReqPool.ownerPtr = witProgPk :=
+  pkEq_of (by decide) (by decide) (by decide) (by decide)
 theorem witReq_recOwnerPk :
-    readPubkey witReqS witReqReceipt.ownerPtr = witProgPk := by
-  have h0 : witReqS.readU64 witReqReceipt.ownerPtr = 3 := by decide
-  have h1 : witReqS.readU64 (witReqReceipt.ownerPtr + 8) = 0 := by decide
-  have h2 : witReqS.readU64 (witReqReceipt.ownerPtr + 16) = 0 := by decide
-  have h3 : witReqS.readU64 (witReqReceipt.ownerPtr + 24) = 0 := by decide
-  unfold readPubkey witProgPk
-  rw [h0, h1, h2, h3]
-
+    readPubkey witReqS witReqReceipt.ownerPtr = witProgPk :=
+  pkEq_of (by decide) (by decide) (by decide) (by decide)
 theorem witReq_poolKeyPk :
-    readPubkey witReqS witReqPool.keyPtr = witPoolPk := by
-  have h0 : witReqS.readU64 witReqPool.keyPtr = 5 := by decide
-  have h1 : witReqS.readU64 (witReqPool.keyPtr + 8) = 0 := by decide
-  have h2 : witReqS.readU64 (witReqPool.keyPtr + 16) = 0 := by decide
-  have h3 : witReqS.readU64 (witReqPool.keyPtr + 24) = 0 := by decide
-  unfold readPubkey witPoolPk
-  rw [h0, h1, h2, h3]
-
+    readPubkey witReqS witReqPool.keyPtr = witPoolPk :=
+  pkEq_of (by decide) (by decide) (by decide) (by decide)
 theorem witReq_recPoolPk :
-    readPubkey witReqS (witReqReceipt.dataPtr + InsRecOff.pool) = witPoolPk := by
-  have h0 : witReqS.readU64 (witReqReceipt.dataPtr + InsRecOff.pool) = 5 := by
-    decide
-  have h1 : witReqS.readU64 (witReqReceipt.dataPtr + InsRecOff.pool + 8) = 0 := by
-    decide
-  have h2 : witReqS.readU64 (witReqReceipt.dataPtr + InsRecOff.pool + 16) = 0 := by
-    decide
-  have h3 : witReqS.readU64 (witReqReceipt.dataPtr + InsRecOff.pool + 24) = 0 := by
-    decide
-  unfold readPubkey witPoolPk
-  rw [h0, h1, h2, h3]
-
+    readPubkey witReqS (witReqReceipt.dataPtr + InsRecOff.pool) = witPoolPk :=
+  pkEq_of (by decide) (by decide) (by decide) (by decide)
 theorem witReq_ownKeyPk :
-    readPubkey witReqS witReqOwner.keyPtr = witOwnPk := by
-  have h0 : witReqS.readU64 witReqOwner.keyPtr = 2 := by decide
-  have h1 : witReqS.readU64 (witReqOwner.keyPtr + 8) = 0 := by decide
-  have h2 : witReqS.readU64 (witReqOwner.keyPtr + 16) = 0 := by decide
-  have h3 : witReqS.readU64 (witReqOwner.keyPtr + 24) = 0 := by decide
-  unfold readPubkey witOwnPk
-  rw [h0, h1, h2, h3]
-
+    readPubkey witReqS witReqOwner.keyPtr = witOwnPk :=
+  pkEq_of (by decide) (by decide) (by decide) (by decide)
 theorem witReq_recDataOwnerPk :
     readPubkey witReqS (witReqReceipt.dataPtr + InsRecOff.owner) =
-      witOwnPk := by
-  have h0 : witReqS.readU64 (witReqReceipt.dataPtr + InsRecOff.owner) = 2 := by
-    decide
-  have h1 : witReqS.readU64 (witReqReceipt.dataPtr + InsRecOff.owner + 8) = 0 := by
-    decide
-  have h2 : witReqS.readU64 (witReqReceipt.dataPtr + InsRecOff.owner + 16) = 0 := by
-    decide
-  have h3 : witReqS.readU64 (witReqReceipt.dataPtr + InsRecOff.owner + 24) = 0 := by
-    decide
-  unfold readPubkey witOwnPk
-  rw [h0, h1, h2, h3]
-
+      witOwnPk :=
+  pkEq_of (by decide) (by decide) (by decide) (by decide)
 theorem witReq_mktKeyPk :
-    readPubkey witReqS witReqMkt.keyPtr = witMktPk := by
-  have h0 : witReqS.readU64 witReqMkt.keyPtr = 4 := by decide
-  have h1 : witReqS.readU64 (witReqMkt.keyPtr + 8) = 0 := by decide
-  have h2 : witReqS.readU64 (witReqMkt.keyPtr + 16) = 0 := by decide
-  have h3 : witReqS.readU64 (witReqMkt.keyPtr + 24) = 0 := by decide
-  unfold readPubkey witMktPk
-  rw [h0, h1, h2, h3]
-
+    readPubkey witReqS witReqMkt.keyPtr = witMktPk :=
+  pkEq_of (by decide) (by decide) (by decide) (by decide)
 theorem witReq_poolMktPk :
-    readPubkey witReqS (witReqPool.dataPtr + InsPoolOff.market) = witMktPk := by
-  have h0 : witReqS.readU64 (witReqPool.dataPtr + InsPoolOff.market) = 4 := by
-    decide
-  have h1 : witReqS.readU64 (witReqPool.dataPtr + InsPoolOff.market + 8) = 0 := by
-    decide
-  have h2 : witReqS.readU64 (witReqPool.dataPtr + InsPoolOff.market + 16) = 0 := by
-    decide
-  have h3 : witReqS.readU64 (witReqPool.dataPtr + InsPoolOff.market + 24) = 0 := by
-    decide
-  unfold readPubkey witMktPk
-  rw [h0, h1, h2, h3]
-
+    readPubkey witReqS (witReqPool.dataPtr + InsPoolOff.market) = witMktPk :=
+  pkEq_of (by decide) (by decide) (by decide) (by decide)
 theorem witReq_mktOwnerPk :
-    readPubkey witReqS witReqMkt.ownerPtr = witMktOwnPk := by
-  have h0 : witReqS.readU64 witReqMkt.ownerPtr = 9 := by decide
-  have h1 : witReqS.readU64 (witReqMkt.ownerPtr + 8) = 0 := by decide
-  have h2 : witReqS.readU64 (witReqMkt.ownerPtr + 16) = 0 := by decide
-  have h3 : witReqS.readU64 (witReqMkt.ownerPtr + 24) = 0 := by decide
-  unfold readPubkey witMktOwnPk
-  rw [h0, h1, h2, h3]
-
+    readPubkey witReqS witReqMkt.ownerPtr = witMktOwnPk :=
+  pkEq_of (by decide) (by decide) (by decide) (by decide)
 theorem witReq_poolProgPk :
     readPubkey witReqS (witReqPool.dataPtr + InsPoolOff.percolatorProg) =
-      witProgPk := by
-  have h0 : witReqS.readU64 (witReqPool.dataPtr + InsPoolOff.percolatorProg) = 3 := by
-    decide
-  have h1 : witReqS.readU64 (witReqPool.dataPtr + InsPoolOff.percolatorProg + 8) = 0 := by
-    decide
-  have h2 : witReqS.readU64 (witReqPool.dataPtr + InsPoolOff.percolatorProg + 16) = 0 := by
-    decide
-  have h3 : witReqS.readU64 (witReqPool.dataPtr + InsPoolOff.percolatorProg + 24) = 0 := by
-    decide
-  unfold readPubkey witProgPk
-  rw [h0, h1, h2, h3]
+      witProgPk :=
+  pkEq_of (by decide) (by decide) (by decide) (by decide)
 
 /-- Non-vacuity witness for `RequestWithdraw`: concrete serialized memory with a
     100-share receipt, a request of 40 shares, delay 10 slots at slot 1000. -/
@@ -1247,8 +948,7 @@ theorem ins_requestWithdraw_witness :
           decide
         rw [hf] at hn
         contradiction),
-      by decide +kernel,
-      by decide, ⟨by decide, by decide⟩, by decide, ⟨by decide, by decide⟩,
+      by decide +kernel, by decide, ⟨by decide, by decide⟩, by decide, ⟨by decide, by decide⟩,
       ⟨by decide, by decide⟩, Or.inl (by decide)⟩
   obtain ⟨s1, hrun, hpost⟩ := ins_requestWithdraw_dispatch_exists H witReq_peek
     witReq_ix (by decide) (by decide)
@@ -1260,7 +960,6 @@ theorem ins_requestWithdraw_witness :
     rw [show witReqS.readU64 (witReqPool.dataPtr + InsPoolOff.withdrawDelaySlots) =
       10 from by decide] at h
     exact h
-
 
 /-- Serialized live market with insurance 1000, fronted insurance 100, and 1100 pool shares.
     The market ID is nonzero and matched. -/
@@ -1299,101 +998,37 @@ private def witLiveProg : Ptr := witBase + 42273
 
 theorem witLive_next1 : AccountView.nextCursor (witBase + 8) witLiveS =
     .ok (witBase + 10512) witLiveS := by rfl
-
 theorem witLive_next2 : AccountView.nextCursor (witBase + 10512) witLiveS =
     .ok (witBase + 20984) witLiveS := by rfl
-
 theorem witLive_next3 : AccountView.nextCursor (witBase + 20984) witLiveS =
     .ok (witBase + 31456) witLiveS := by rfl
-
 theorem witLive_next4 : AccountView.nextCursor (witBase + 31456) witLiveS =
     .ok (witBase + 42256) witLiveS := by rfl
-
-theorem witLive_hNum : Input.numAccounts witBase witLiveS = .ok 4 witLiveS := by
-  have h := (fwd_loadU64 witBase 0 witLiveS).run
-  simp only [Input.numAccounts, loadU64, UInt64.add_zero] at h ⊢
-  rw [show witLiveS.readU64 witBase = 4 from by decide +kernel] at h
-  exact h
-
+theorem witLive_hNum : Input.numAccounts witBase witLiveS = .ok 4 witLiveS :=
+  numAcc_of (by decide +kernel)
 theorem witLive_hIxLen : (rawLoadU64 (witBase + 42256)) witLiveS =
-    .ok 9 witLiveS := by
-  have h : witLiveS.readU64 (witBase + 42256) = 9 := by decide +kernel
-  exact (fwd_loadU64 (witBase + 42256) 0 witLiveS).run.trans (by simp [h])
-
+    .ok 9 witLiveS :=
+  rawLoad64_of (by decide +kernel)
 theorem witLive_parse4 : Input.parse4 witBase witLiveS =
     .ok (witBase + 8, witBase + 10512, witBase + 20984, witBase + 31456,
-      witLiveIx, witLiveProg) witLiveS := by
-  unfold Input.parse4
-  simp only [Input.firstAccount, bind_same witLive_hNum,
-    bind_same (Percolator.Verify.TypedInsWithdrawExists.guard
-      (show decide ((4 : UInt64) ≥ 4) = true from by decide +kernel)),
-    bind_same witLive_next1, bind_same witLive_next2, bind_same witLive_next3,
-    bind_same witLive_next4,
-    show ((4 : UInt64) - 4) = 0 from rfl,
-    bind_same (witClose_skip0 (witBase + 42256) witLiveS),
-    bind_same witLive_hIxLen]
-  rfl
-
+      witLiveIx, witLiveProg) witLiveS :=
+  parse4_of witLive_hNum witLive_next1 witLive_next2 witLive_next3 witLive_next4 witLive_hIxLen rfl rfl
 theorem witLive_parse : Input.parseStrict4 witBase PErr.aliasedAccounts witLiveS =
     .ok (witReqPool, witReqReceipt, witReqOwner, witReqMkt, witLiveIx,
-      witLiveProg) witLiveS := by
-  unfold Input.parseStrict4
-  rw [bind_same witLive_parse4]
-  simp only [bind_same ((AccountView.requireNonDup_ok_iff (witBase + 8)
-      PErr.aliasedAccounts witLiveS witLiveS).mpr ⟨by decide +kernel, rfl⟩),
-    bind_same ((AccountView.requireNonDup_ok_iff (witBase + 10512)
-      PErr.aliasedAccounts witLiveS witLiveS).mpr ⟨by decide +kernel, rfl⟩),
-    bind_same ((AccountView.requireNonDup_ok_iff (witBase + 20984)
-      PErr.aliasedAccounts witLiveS witLiveS).mpr ⟨by decide +kernel, rfl⟩),
-    bind_same ((AccountView.requireNonDup_ok_iff (witBase + 31456)
-      PErr.aliasedAccounts witLiveS witLiveS).mpr ⟨by decide +kernel, rfl⟩)]
-  rfl
-
+      witLiveProg) witLiveS :=
+  parseStrict4_of witLive_parse4
+    (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
 theorem witLive_hSkip : Input.skipAccounts (witBase + 8) 4 witLiveS =
-    .ok (witBase + 42256) witLiveS := by
-  rw [witClose_skip_succ (by decide +kernel) witLive_next1,
-    show ((4 : UInt64) - 1) = 3 from rfl,
-    witClose_skip_succ (by decide +kernel) witLive_next2,
-    show ((3 : UInt64) - 1) = 2 from rfl,
-    witClose_skip_succ (by decide +kernel) witLive_next3,
-    show ((2 : UInt64) - 1) = 1 from rfl,
-    witClose_skip_succ (by decide +kernel) witLive_next4,
-    show ((1 : UInt64) - 1) = 0 from rfl]
-  exact witClose_skip0 _ _
-
+    .ok (witBase + 42256) witLiveS :=
+  skip4_of witLive_next1 witLive_next2 witLive_next3 witLive_next4
 theorem witLive_ix : Input.parseIxOnly witBase witLiveS =
-    .ok (4, witReqPool, witLiveIx, witLiveProg) witLiveS := by
-  unfold Input.parseIxOnly
-  simp only [Input.firstAccount, bind_same witLive_hNum, bind_same witLive_hSkip,
-    bind_same witLive_hIxLen]
-  rfl
-
+    .ok (4, witReqPool, witLiveIx, witLiveProg) witLiveS :=
+  parseIx_of witLive_hNum witLive_hSkip witLive_hIxLen rfl rfl
 theorem witLive_hlen : AccountView.dataLen witReqPool witLiveS =
-    .ok 168 witLiveS := by
-  have h : witLiveS.readU64 (witReqPool + ABI.accDataLenOffset) = 168 := by decide +kernel
-  unfold AccountView.dataLen
-  exact (fwd_loadU64 (witReqPool + ABI.accDataLenOffset) 0 witLiveS).run.trans
-    (by simp [h])
-
-theorem witLive_peek : peekPoolKind witBase witLiveS = .ok 0 witLiveS := by
-  have hbyte : witLiveS.readU8 (witReqPool.dataPtr + InsPoolOff.poolKind) = 0 := by
-    rfl
-  unfold peekPoolKind
-  simp only [bind_same witLive_ix, bind_same witLive_hlen,
-    show ((4 : UInt64) ≥ 1 && (168 : UInt64) > InsPoolOff.poolKind) = true from rfl,
-    ↓reduceIte]
-  exact (fwd_loadU8 _ _ witLiveS).run.trans (by simp [hbyte])
-
-/-- Wordwise equality keeps concrete public-key checks small enough for kernel evaluation. -/
-private theorem pkEqWords {s : SvmState} {a b : Ptr}
-    (h0 : s.readU64 a = s.readU64 b)
-    (h1 : s.readU64 (a + 8) = s.readU64 (b + 8))
-    (h2 : s.readU64 (a + 16) = s.readU64 (b + 16))
-    (h3 : s.readU64 (a + 24) = s.readU64 (b + 24)) :
-    decide (readPubkey s a = readPubkey s b) = true := by
-  apply decide_eq_true_eq.mpr
-  unfold readPubkey
-  rw [h0, h1, h2, h3]
+    .ok 168 witLiveS :=
+  dataLen_of (by decide +kernel)
+theorem witLive_peek : peekPoolKind witBase witLiveS = .ok 0 witLiveS :=
+  peek0_of witLive_ix witLive_hlen rfl rfl
 
 private theorem witLive_live :
     reqLive witLiveS witReqPool witReqMkt = true := by

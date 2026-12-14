@@ -129,8 +129,8 @@ The Lean 4 kernel (`leanprover/lean4:v4.36.0`) checks every proof on top of `Lea
   [`Op 16` resolve (`op16_resolveMarket_constructive`)](Percolator/Verify/TypedWindDownAndLiveness.lean#L146),
   [`Op 10` probe bankrupt (`op10_probeBankrupt_constructive`)](Percolator/Verify/TypedWindDownAndLiveness.lean#L474),
   [`Op 17` claim (`op17_claimResolved_constructive`)](Percolator/Verify/TypedWindDownAndLiveness.lean#L686),
-  [`Op 13` clear dead leg (`op13_clearDeadLeg_constructive`)](Percolator/Verify/TypedWindDownTrace.lean#L1073),
-  [wind-down reachability (`dex_to_windDown_reachable`)](Percolator/Verify/TypedWindDownTrace.lean#L1379)
+  [`Op 13` clear dead leg (`op13_clearDeadLeg_constructive`)](Percolator/Verify/TypedWindDownTrace.lean#L1015),
+  [wind-down reachability (`dex_to_windDown_reachable`)](Percolator/Verify/TypedWindDownTrace.lean#L1323)
 
 ### 5.3 Tier C — conditional theorems and explicit bounds
 
@@ -167,10 +167,10 @@ The Lean 4 kernel (`leanprover/lean4:v4.36.0`) checks every proof on top of `Lea
   [vault 10% entry / 20% exit headroom (#59, pure) (`pv_hysteresis_half_equity_withdrawal_headroom`)](Percolator/PercolatorVault.lean#L379),
   [AMM IM entry cap incl. minMm floor (#59, compiled, entry-state values) (`ammImEntryCap`)](Percolator/Verify/TypedOracleAmmSpecs.lean#L86),
   [vault withdraw exit gate + dust-burn skip (#59, compiled) (`percolatorVault_deposit_withdraw_nav_bounds`)](Percolator/Verify/TypedCompanionSuite.lean#L948),
-  [matcher spread (`matcher_match_binds_allowed_and_notional_spread`)](Percolator/Verify/TypedCompanionStrengthened.lean#L1023),
-  [AMM quote checks (`oracleAmm_match_enforces_paused_allowed_and_caps`)](Percolator/Verify/TypedCompanionStrengthened.lean#L1078),
-  [EWMA crank horizon and CPI price (`ewmaOracle_crank_binds_horizon_and_cpi_price`)](Percolator/Verify/TypedCompanionStrengthened.lean#L442),
-  [OCO sibling sync (`limitMatcher_oco_sync_reduces_sibling`)](Percolator/Verify/TypedCompanionStrengthened.lean#L174)
+  [matcher spread (`matcher_match_binds_allowed_and_notional_spread`)](Percolator/Verify/TypedCompanionStrengthened.lean#L987),
+  [AMM quote checks (`oracleAmm_match_enforces_paused_allowed_and_caps`)](Percolator/Verify/TypedCompanionStrengthened.lean#L1042),
+  [EWMA crank horizon and CPI price (`ewmaOracle_crank_binds_horizon_and_cpi_price`)](Percolator/Verify/TypedCompanionStrengthened.lean#L440),
+  [OCO sibling sync (`limitMatcher_oco_sync_reduces_sibling`)](Percolator/Verify/TypedCompanionStrengthened.lean#L188)
 
 ### 5.5 Tier E — pure models
 
@@ -239,7 +239,7 @@ The generic statement is [`TypedCensorshipBounds.window_survival`](Percolator/Ve
 - The handler-level stale-oracle withdrawal spec takes the sibling market as a trailing account. The
   separate wind-down reachability theorem starts with a Dex and reaches `Op 14` on an empty market.
   [Stale-oracle withdrawal (`op7_withdraw_open_leg_stale_oracle`)](Percolator/Verify/TypedGeneralLiveness.lean#L808),
-  [wind-down reachability (`dex_to_windDown_reachable`)](Percolator/Verify/TypedWindDownTrace.lean#L1379)
+  [wind-down reachability (`dex_to_windDown_reachable`)](Percolator/Verify/TypedWindDownTrace.lean#L1323)
 - **Not proven:** a general theorem that every wind-down state admits an exit in `≤ activeLegs₀ + 4` transactions. What exists is the witness family above plus the pure-model [`PureLiquidateAndWindDown.pureWindDown_terminates_to_resolved`](Percolator/Verify/PureLiquidateAndWindDown.lean#L585). Exit assumes block inclusion.
 
 ### 6.5 Genesis and frozen rules
