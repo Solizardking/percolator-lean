@@ -35,14 +35,13 @@ open Percolator.Verify.TypedOutageExit (AT)
 open Percolator.Verify.TypedExactTrace
 open Percolator.Verify.TypedWinnerPayoutSetup (nodup_getElem_ne nodup_of_map)
 
-/-- **Issue #168 Headline Theorem (3-tx Multi-Leg, Both Taker Sides, Partial Withdrawal)**:
-    Closes ONE leg against compiled `OracleAmmMatcher.entrypoint` (`mode = 1`, BOTH
-    `takerIsLong = 1` and `0`) on a fronting-enabled market (`maxFrontBps > 0`), realizes the
-    deferred profit strictly through the fronted branch of permissionless Op 10 (`fromIns > 0`),
-    and proves that **ANY** partial withdrawal `w > 0` satisfying the exact remaining-legs IM
-    check in `handleWithdrawCollateral` succeeds through compiled Op 7 with trailing fresh-priced
-    market accounts, crediting exact `w` to the trader's SPL wallet, updating `capital` to
-    `H1.capital + L1.posPnl - w`, and preserving every remaining open leg! -/
+/-- **Issue #168 Headline Theorem (3-tx Multi-Leg, Long Taker Deferred Fronting, Partial Withdrawal)**:
+    Closes ONE leg against compiled `OracleAmmMatcher.entrypoint` (`mode = 1`, `takerIsLong = 1`,
+    where `tradeCore` settles Long first so profit defers to Op 10; Short takers realize directly
+    inside Op 23 via `TypedWinnerFrontedMultiLegDirectChain`) on a fronting-enabled market,
+    realizes deferred profit via fronted Op 10 (`fromIns > 0`), and proves that **ANY** partial
+    withdrawal `w > 0` passing the remaining-legs IM check succeeds through compiled Op 7 with
+    trailing fresh-priced markets, crediting `w` to the SPL wallet and preserving all open legs. -/
 theorem winner_fronted_multiLeg_op23_op10_op7_chain
     {isOffCurve : IsOffCurvePda} {isProgPda allowedSigners allowedInboundPdas : Pubkey → Prop}
     {matcherIxGuard : ByteArray → Prop}
@@ -77,7 +76,7 @@ theorem winner_fronted_multiLeg_op23_op10_op7_chain
       sC.readU64 (f.mcData + (AmmOff.quotesBase + 8)) = fq)
     (tail : SettledMatcherTailReady f sC px fq)
     (hMode : tail.offer.mode = 1)
-    (hSide : tail.offer.takerIsLong = 1 ∨ tail.offer.takerIsLong = 0)
+    (hSide : tail.offer.takerIsLong = 1)
     (hMkt : AccountView.dataPtr tail.offer.mkt = b.dataPtr 6)
     (hQuoteOk : 0 < px.toNat ∧ px.toNat ≤ MAX_PRICE.toNat ∧ 0 < fq.toNat ∧
       fq.toNat ≤ tail.offer.maxQty.toNat ∧ offerLimitOk px tail.offer.limitPrice 1 tail.offer.takerIsLong)
@@ -164,7 +163,7 @@ theorem winner_fronted_multiLeg_op23_op10_op7_chain
   obtain ⟨t1, _, hDisp1, hEntry1, hc1, ⟨d1, m1, fW1, _, hd1, hm1, hfW1, _,
       od1, om1, ofW1, _, sd1, sm1, sfW1, _, rD1, rM1, rHW1, rLW1, hSib1, _⟩, hFr1⟩ :=
     op23_oracleAmm_close_both_sides_commit_step b hNd hc0 hIxSz hd0 hfW0 hfLp0 hm0 hSz hMcSz hLen hOp
-      front syscall hCpiFrame mcRet tail hMode hSide hMkt hQuoteOk H
+      front syscall hCpiFrame mcRet tail hMode (Or.inl hSide) hMkt hQuoteOk H
   let c1 := commitTx c0 (op23AmmMetas K.dexKey K.pflWKey K.ownerWKey K.lpPflKey
     K.matcherProgKey K.matcherCtxKey K.mktKey K.feedKey) [K.ownerWKey] t1
   have hDist10 : [K.dexKey, K.mktKey, K.pflWKey].Nodup :=
@@ -173,24 +172,14 @@ theorem winner_fronted_multiLeg_op23_op10_op7_chain
     agaveTxBounds_of_chainDataBounded c1 _ _ _ hc1 (by simp [op17Metas, MAX_TX_ACCOUNTS]) (by decide)
   obtain ⟨mD1Mag, mD1Mint, mD1Vlt, mD1Dec, mD1Bmp, mM1Mag, mM1Dex, mM1St, mM1Id,
       mH1LMag, mH1LDex, mH1LOwn⟩ := postTrade_meta_eq H.D H.M H.HL H.HS H.LL H.LS fq px tail.sCore.slot
-  obtain ⟨mH1SMag, mH1SDex, mH1SOwn⟩ :=
-    postTradeHdrS_meta_eq H.M H.HL H.HS H.LL H.LS fq px tail.sCore.slot
   have hH1Meta :
       let H1 := postTradeTakerHdr H.M H.HL H.HS H.LL H.LS fq px tail.sCore.slot tail.offer.takerIsLong
       H1.magic = MAGIC_PORTFOLIO ∧ H1.dex = K.dexKey ∧ H1.owner = K.ownerWKey := by
-    rcases hSide with h1 | h0
-    · simp only [postTradeTakerHdr, h1, ↓reduceIte] at hH0Meta ⊢
-      exact ⟨mH1LMag.trans hH0Meta.1, mH1LDex.trans hH0Meta.2.1, mH1LOwn.trans hH0Meta.2.2⟩
-    · have hNe : (0 : UInt8) ≠ 1 := by decide
-      simp only [postTradeTakerHdr, h0, hNe, ↓reduceIte] at hH0Meta ⊢
-      exact ⟨mH1SMag.trans hH0Meta.1, mH1SDex.trans hH0Meta.2.1, mH1SOwn.trans hH0Meta.2.2⟩
+    simp only [postTradeTakerHdr, hSide, ↓reduceIte] at hH0Meta ⊢
+    exact ⟨mH1LMag.trans hH0Meta.1, mH1LDex.trans hH0Meta.2.1, mH1LOwn.trans hH0Meta.2.2⟩
   have hSlotLt : (if tail.offer.takerIsLong = 1 then H.slotL else H.slotS).toNat < 8 := by
-    rcases hSide with h1 | h0
-    · simp only [h1, ↓reduceIte]
-      exact H.hiL
-    · have hNe : (0 : UInt8) ≠ 1 := by decide
-      simp only [h0, hNe, ↓reduceIte]
-      exact H.hiS
+    simp only [hSide, ↓reduceIte]
+    exact H.hiL
   have hM1Act : (Market.readBytes m1.data).status = STATUS_ACTIVE :=
     (congrArg Market.status rM1).trans (mM1St.trans hM0Meta.2.2)
   have hFunded1 : PoolOrFrontFunded (Market.readBytes m1.data) :=

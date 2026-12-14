@@ -189,7 +189,7 @@ theorem winner_fronted_multiLeg_long_partial_withdraw_witness :
     ⟨by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel⟩
     (by decide +kernel) (by decide) (by decide)
     hFrontB mCpi_ok mCpiFrame mMcRet mTailReady
-    mPtrs_eq.2.2.2.2.2.1 (Or.inl mPtrs_eq.2.2.2.2.2.2.1) mPtrs_eq.2.2.2.2.1
+    mPtrs_eq.2.2.2.2.2.1 mPtrs_eq.2.2.2.2.2.2.1 mPtrs_eq.2.2.2.2.1
     (by
       change 0 < (1000000 : UInt64).toNat ∧ (1000000 : UInt64).toNat ≤ MAX_PRICE.toNat ∧
         0 < (1000000 : UInt64).toNat ∧ (1000000 : UInt64).toNat ≤ mOffer0.maxQty.toNat ∧
