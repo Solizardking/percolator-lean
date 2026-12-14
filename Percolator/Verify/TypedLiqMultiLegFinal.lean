@@ -366,9 +366,24 @@ def solventH (H : PortfolioHeader) (L : Leg) (M : Market) : PortfolioHeader :=
 def solventL (H : PortfolioHeader) (L : Leg) (M : Market) : Leg :=
   { L with lockedMm := L.lockedMm - solventLock H L M }
 
-/-- Full compiled losing-leg settle, including capital and locked-margin losses, realized PnL,
-and the margin rebalance. The returned accounting identity derives the later eligibility guard. -/
-theorem settle_solvent_loss_exists {d m p : Ptr} (pf : PFrame d m p) {i : UInt64}
+/-- Exact natural maintenance arithmetic for one refresh, with checked addition. -/
+theorem refresh_mm_exact (H : PortfolioHeader) (L : Leg) (nM : UInt64)
+    (fit : (if H.totalMm ≥ L.cachedMm then H.totalMm - L.cachedMm else 0).toNat + nM.toNat < 2 ^ 64) :
+    ((if H.totalMm ≥ L.cachedMm then H.totalMm - L.cachedMm else 0) + nM).toNat =
+      H.totalMm.toNat - L.cachedMm.toNat + nM.toNat := by
+  rw [u64_add_toNat_noWrap fit]
+  by_cases le : L.cachedMm ≤ H.totalMm
+  · rw [ite_eq_left le, UInt64.toNat_sub_of_le _ _ le]
+  · rw [ite_eq_right le]
+    have lt : H.totalMm.toNat < L.cachedMm.toNat := by
+      have bound : ¬ L.cachedMm.toNat ≤ H.totalMm.toNat := fun h =>
+        le (UInt64.le_iff_toNat_le.mpr h)
+      omega
+    simp only [UInt64.toNat_zero, Nat.zero_add]
+    omega
+
+/-- Full compiled losing-leg settle with exact post-refresh `totalMm`. -/
+theorem settle_solvent_loss_exists_mm {d m p : Ptr} (pf : PFrame d m p) {i : UInt64}
     (hi : i.toNat < 8) (slot : UInt64) {s0 s : SvmState}
     {D : Dex} {M : Market} {H : PortfolioHeader} {L : Leg}
     (c : Ctx s0 s d m p (legPtrAt p i) D M H L) (room : StackRoom s 56)
@@ -395,7 +410,8 @@ theorem settle_solvent_loss_exists {d m p : Ptr} (pf : PFrame d m p) {i : UInt64
       H'.capital.toNat + L'.lockedMm.toNat + L'.posPnl.toNat + legLossNat L M =
         H.capital.toNat + L.lockedMm.toNat + L.posPnl.toNat ∧
       L'.cachedMm.toNat = newMarginNat L M M.mmBps ∧ L'.posPnl = 0 ∧
-      L'.rawBasis = L.rawBasis ∧ L'.entryK = kSideOf L M := by
+      L'.rawBasis = L.rawBasis ∧ L'.entryK = kSideOf L M ∧
+      H'.totalMm.toNat = H.totalMm.toNat - L.cachedMm.toNat + L'.cachedMm.toNat := by
   have f := pf.leg hi
   obtain ⟨loss, a, lossRun, lossVal, lossStep⟩ := mulDiv64CeilSat_exists L.rawBasis
     (L.entryK - kSideOf L M) (POS_SCALE * K_SCALE) s (by decide) (room.mono (by omega))
@@ -435,16 +451,58 @@ theorem settle_solvent_loss_exists {d m p : Ptr} (pf : PFrame d m p) {i : UInt64
   have capNat : ((solventH H L M).capital + (L.posPnl - solventBurn L M)).toNat =
       (solventH H L M).capital.toNat + (L.posPnl - solventBurn L M).toNat :=
     u64_add_toNat_noWrap (by omega)
-  refine ⟨t, _, _, _, _, run, ct, ?_, mm, rfl, rfl, rfl⟩
-  change (lockRebal _ _ _ _).2.1.toNat + (lockRebal _ _ _ _).1.toNat +
-    (0 : UInt64).toNat + legLossNat L M = _
-  rw [UInt64.toNat_zero, Nat.add_zero, rebalance]
-  change ((H.capital - solventFree H L M) + (L.posPnl - solventBurn L M)).toNat +
-    (L.lockedMm - solventLock H L M).toNat + legLossNat L M = _
-  change ((H.capital - solventFree H L M) + (L.posPnl - solventBurn L M)).toNat =
-    (H.capital - solventFree H L M).toNat + (L.posPnl - solventBurn L M).toNat at capNat
-  rw [capNat]
-  exact (by omega)
+  refine ⟨t, _, _, _, _, run, ct, ?_, mm, rfl, rfl, rfl, ?_⟩
+  · change (lockRebal _ _ _ _).2.1.toNat + (lockRebal _ _ _ _).1.toNat +
+      (0 : UInt64).toNat + legLossNat L M = _
+    rw [UInt64.toNat_zero, Nat.add_zero, rebalance]
+    change ((H.capital - solventFree H L M) + (L.posPnl - solventBurn L M)).toNat +
+      (L.lockedMm - solventLock H L M).toNat + legLossNat L M = _
+    change ((H.capital - solventFree H L M) + (L.posPnl - solventBurn L M)).toNat =
+      (H.capital - solventFree H L M).toNat + (L.posPnl - solventBurn L M).toNat at capNat
+    rw [capNat]
+    exact (by omega)
+  · exact refresh_mm_exact H L nM (by
+      have fit := fits.2.2.2.2.2.1
+      change (if H.totalMm ≥ L.cachedMm then H.totalMm - L.cachedMm else 0).toNat +
+        newMarginNat L M M.mmBps < 2 ^ 64 at fit
+      have mmNat : nM.toNat = newMarginNat L M M.mmBps := mm
+      rw [← mmNat] at fit
+      exact fit)
+
+/-- Full compiled losing-leg settle, including capital and locked-margin losses, realized PnL,
+and the margin rebalance. The returned accounting identity derives the later eligibility guard. -/
+theorem settle_solvent_loss_exists {d m p : Ptr} (pf : PFrame d m p) {i : UInt64}
+    (hi : i.toNat < 8) (slot : UInt64) {s0 s : SvmState}
+    {D : Dex} {M : Market} {H : PortfolioHeader} {L : Leg}
+    (c : Ctx s0 s d m p (legPtrAt p i) D M H L) (room : StackRoom s 56)
+    (side : L.side ≠ SIDE_FLAT) (risk : 0 < L.rawBasis.toNat)
+    (active : M.status = STATUS_ACTIVE) (losing : kSideOf L M < L.entryK)
+    (solvent : legLossNat L M ≤ L.posPnl.toNat + H.capital.toNat + L.lockedMm.toNat)
+    (posLeTot : L.posPnl.toNat ≤ M.totalPosPnl.toNat)
+    (lockLe : L.lockedMm.toNat ≤ H.totalLockedMm.toNat)
+    (debitLe : (solventDebit H L M).toNat ≤ D.totalCapital.toNat)
+    (insFit : M.insurance.toNat + (solventDebit H L M).toNat < 2 ^ 64)
+    (totalInsFit : D.totalInsurance.toNat + (solventDebit H L M).toNat < 2 ^ 64)
+    (poolFit : M.realizedPool.toNat + (solventDebit H L M).toNat < 2 ^ 64)
+    (resFit : D.totalResidual.toNat + (solventDebit H L M).toNat < 2 ^ 64)
+    (fits : SyncFits (solventL H L M) (solventM H L M) (solventH H L M))
+    (totPool : (solventM H L M).totalPosPnl.toNat ≤ (solventM H L M).realizedPool.toNat)
+    (pnlTot : (L.posPnl - solventBurn L M).toNat ≤ (solventM H L M).totalPosPnl.toNat)
+    (pnlPool : (L.posPnl - solventBurn L M).toNat ≤ (solventM H L M).realizedPool.toNat)
+    (pnlRes : (L.posPnl - solventBurn L M).toNat ≤ (solventD D H L M).totalResidual.toNat)
+    (capFit : (solventH H L M).capital.toNat + (L.posPnl - solventBurn L M).toNat +
+      (solventH H L M).totalLockedMm.toNat < 2 ^ 64)
+    (dexCapFit : (solventD D H L M).totalCapital.toNat + (L.posPnl - solventBurn L M).toNat < 2 ^ 64) :
+    ∃ t D' M' H' L', settleAndRefreshLeg d m p i slot false s = .ok 0 t ∧
+      Ctx s0 t d m p (legPtrAt p i) D' M' H' L' ∧
+      H'.capital.toNat + L'.lockedMm.toNat + L'.posPnl.toNat + legLossNat L M =
+        H.capital.toNat + L.lockedMm.toNat + L.posPnl.toNat ∧
+      L'.cachedMm.toNat = newMarginNat L M M.mmBps ∧ L'.posPnl = 0 ∧
+      L'.rawBasis = L.rawBasis ∧ L'.entryK = kSideOf L M := by
+  obtain ⟨t, D', M', H', L', run, ct, acc, mm, pnl, raw, entry, _⟩ :=
+    settle_solvent_loss_exists_mm pf hi slot c room side risk active losing solvent posLeTot lockLe
+      debitLe insFit totalInsFit poolFit resFit fits totPool pnlTot pnlPool pnlRes capFit dexCapFit
+  exact ⟨t, D', M', H', L', run, ct, acc, mm, pnl, raw, entry⟩
 
 /-- The maintenance guard after a complete compiled solvent losing-leg settle. -/
 theorem mode1_mtm_loss_settle_guard {d m p : Ptr} (pf : PFrame d m p) {i : UInt64}
@@ -1034,14 +1092,15 @@ abbrev TakeoverResources.m {s : SvmState} (h : TakeoverResources s) := AccountVi
 abbrev TakeoverResources.pT {s : SvmState} (h : TakeoverResources s) := AccountView.dataPtr h.victim
 abbrev TakeoverResources.pK {s : SvmState} (h : TakeoverResources s) := AccountView.dataPtr h.kp
 
-/-- Construct the actual Mode 1 tail from post-fee account resources. -/
-theorem mode1_takeover_exists {s : SvmState} (h : TakeoverResources s) :
+/-- Construct the actual Mode 1 tail from post-fee account resources, with exact post-`totalMm`. -/
+theorem mode1_takeover_exists_exact {s : SvmState} (h : TakeoverResources s) :
     ∃ t, TypedLiqPhases.liqTail h.dex h.mkt h.victim h.tokProg h.pid h.nAcc 0 1 h.L.side
         h.L.rawBasis h.slot h.M.marketId h.freshCtx h.i s = .ok () t ∧
       Leg.read t (legPtrAt h.pT h.i) = zeroLeg ∧
       (Leg.read t (legPtrAt h.pT h.i)).rawBasis.toNat < h.L.rawBasis.toNat ∧
       (PortfolioHeader.read t h.pT).totalMm.toNat < h.H.totalMm.toNat ∧
       activeLegCount t h.pT + 1 = activeLegCount s h.pT ∧
+      (PortfolioHeader.read t h.pT).totalMm.toNat = h.H.totalMm.toNat - h.L.cachedMm.toNat ∧
       (∀ j : UInt64, j.toNat < 8 → j ≠ h.i →
         Leg.read t (legPtrAt h.pT j) = Leg.read s (legPtrAt h.pT j)) := by
   have qf := h.frame
@@ -1240,7 +1299,7 @@ theorem mode1_takeover_exists {s : SvmState} (h : TakeoverResources s) :
   have openIn : legIsOpen (Leg.read s (legPtrAt h.pT h.i)) = true := by
     rw [h.reads.rl, legIsOpen_iff_parts]
     exact ⟨h.active, h.side, h.risk⟩
-  refine ⟨f, tail, legF, ?_, ?_, activeLegCount_after_zero h.idx openIn legF sibs, sibs⟩
+  refine ⟨f, tail, legF, ?_, ?_, activeLegCount_after_zero h.idx openIn legF sibs, ?_, sibs⟩
   · rw [legF]
     exact h.risk
   · rw [hdrF, ite_eq_left (UInt64.le_iff_toNat_le.mpr h.mmLe),
@@ -1248,6 +1307,21 @@ theorem mode1_takeover_exists {s : SvmState} (h : TakeoverResources s) :
     have pos := h.mmPos
     have le := h.mmLe
     omega
+  · rw [hdrF, ite_eq_left (UInt64.le_iff_toNat_le.mpr h.mmLe),
+      UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr h.mmLe)]
+
+/-- Construct the actual Mode 1 tail from post-fee account resources. -/
+theorem mode1_takeover_exists {s : SvmState} (h : TakeoverResources s) :
+    ∃ t, TypedLiqPhases.liqTail h.dex h.mkt h.victim h.tokProg h.pid h.nAcc 0 1 h.L.side
+        h.L.rawBasis h.slot h.M.marketId h.freshCtx h.i s = .ok () t ∧
+      Leg.read t (legPtrAt h.pT h.i) = zeroLeg ∧
+      (Leg.read t (legPtrAt h.pT h.i)).rawBasis.toNat < h.L.rawBasis.toNat ∧
+      (PortfolioHeader.read t h.pT).totalMm.toNat < h.H.totalMm.toNat ∧
+      activeLegCount t h.pT + 1 = activeLegCount s h.pT ∧
+      (∀ j : UInt64, j.toNat < 8 → j ≠ h.i →
+        Leg.read t (legPtrAt h.pT j) = Leg.read s (legPtrAt h.pT j)) := by
+  obtain ⟨t, tail, legF, raw, mm, cnt, _, sibs⟩ := mode1_takeover_exists_exact h
+  exact ⟨t, tail, legF, raw, mm, cnt, sibs⟩
 
 open Percolator.Verify.TypedLiqMultiLegMode1
 
@@ -1493,27 +1567,32 @@ structure Mode1PostFreshResources {input : Ptr} {s : SvmState} (h : Mode1MtmWire
       (feeHeader H (mtmFee H L h.L M)) (feeLeg H L (mtmFee H L h.L M)) →
     Nonempty {r : Mode1TakeoverAt h u // r.resources.freshCtx = ctx}
 
-/-- Construct the compiled fee arithmetic, real SPL transfer, and takeover tail. -/
-theorem mode1_postFresh_constructive {input : Ptr} {s : SvmState} (h : Mode1MtmWire input s)
+/-- Execute the compiled fee arithmetic, SPL fee transfer, and post-fresh prefix, yielding the
+post-fee state `u` and a closure gluing any compiled `liqTail` run into `liqPostFresh`. -/
+theorem mode1_postFresh_prefix {input : Ptr} {s : SvmState} (h : Mode1MtmWire input s)
     {b : SvmState} {ctx : Ptr} {D : Dex} {M : Market} {H : PortfolioHeader} {L : Leg}
     (c : Ctx h.sIn b h.d h.m h.p (legPtrAt h.p h.i) D M H L)
     (room : StackRoom b 1500)
     (breach : H.capital.toNat + L.lockedMm.toNat + L.posPnl.toNat < L.cachedMm.toNat)
-    (r : Mode1PostFreshResources h b ctx D M H L) :
-    ∃ t, TypedLiqPhases.liqPostFresh h.dex h.mkt h.victim h.liqTok h.mint h.vault h.tokProg
-        (legPtrAt h.p h.i) L.posPnl h.L.rawBasis 0 H.capital L.lockedMm L.cachedMm 0 1 h.L.side
-        (TypedLiqPhases.liqTail h.dex h.mkt h.victim h.tokProg h.pid h.nAcc 0 1 h.L.side
-          h.L.rawBasis h.slot h.M.marketId ctx h.i) b = .ok () t ∧
-      (Leg.read t (legPtrAt h.p h.i)).rawBasis.toNat < h.L.rawBasis.toNat ∧
-      (PortfolioHeader.read t h.p).totalMm.toNat < h.H.totalMm.toNat ∧
-      activeLegCount t h.p < activeLegCount h.sIn h.p := by
+    (notionalFit : coverNotionalNat h.L M < 2 ^ 64) (feeBps : M.liqFeeBps.toNat ≤ BPS_DEN.toNat)
+    (feeRes : ∀ w, MemStackOr b w (fun _ => False) → StackRoom w 1400 → Mode1FeeMathTrace h b M w →
+      FeeBlockResources w h.d h.m h.p (legPtrAt h.p h.i) D H L (mtmFee H L h.L M)
+        h.tokProg h.vault h.mint h.liqTok (AccountView.keyPtr h.dex)) :
+    ∃ w u, MemStackOr b w (fun _ => False) ∧ Mode1FeeMathTrace h b M w ∧
+      TypedLiqPhases.liqFeeBlock h.d h.p (legPtrAt h.p h.i) H.capital L.lockedMm (mtmFee H L h.L M)
+        h.tokProg h.vault h.mint h.liqTok (AccountView.keyPtr h.dex) w = .ok () u ∧
+      Ctx u u h.d h.m h.p (legPtrAt h.p h.i) (TypedLiqPhases.feeDex D (mtmFee H L h.L M)) M
+        (feeHeader H (mtmFee H L h.L M)) (feeLeg H L (mtmFee H L h.L M)) ∧
+      (∀ t, TypedLiqPhases.liqTail h.dex h.mkt h.victim h.tokProg h.pid h.nAcc 0 1 h.L.side
+          h.L.rawBasis h.slot h.M.marketId ctx h.i u = .ok () t →
+        TypedLiqPhases.liqPostFresh h.dex h.mkt h.victim h.liqTok h.mint h.vault h.tokProg
+          (legPtrAt h.p h.i) L.posPnl h.L.rawBasis 0 H.capital L.lockedMm L.cachedMm 0 1 h.L.side
+          (TypedLiqPhases.liqTail h.dex h.mkt h.victim h.tokProg h.pid h.nAcc 0 1 h.L.side
+            h.L.rawBasis h.slot h.M.marketId ctx h.i) b = .ok () t) := by
   have f := h.frame.leg h.idx
   have sideNe : h.L.side ≠ SIDE_FLAT := by
     rcases h.openLeg with e | e
     all_goals simp [e, SIDE_LONG, SIDE_SHORT, SIDE_FLAT]
-  have availFit : H.capital.toNat + L.lockedMm.toNat < 2 ^ 64 := by
-    have := L.cachedMm.toNat_lt
-    omega
   obtain ⟨eff, e, effRun, effVal, effStep⟩ := sideEffQty_exists c.rm h.L sideNe h.risk
     (room.mono (by omega))
   have ce := c.stackOnly f effStep.2.1
@@ -1522,7 +1601,7 @@ theorem mode1_postFresh_constructive {input : Ptr} {s : SvmState} (h : Mode1MtmW
     mulDiv64Ceil_succeeds_full eff M.markPrice POS_SCALE e (by decide)
       (by
         rw [effVal]
-        exact r.notionalFit) (roomE.mono (by omega))
+        exact notionalFit) (roomE.mono (by omega))
   have cv := ce.stackOnly f (memStackOr_false_of_stack notMem)
   have roomV : StackRoom v 1484 := notStep.room_after (roomE.mono (by omega))
   have maxBound : coverMaxFeeNat h.L M < 2 ^ 64 := by
@@ -1530,11 +1609,11 @@ theorem mode1_postFresh_constructive {input : Ptr} {s : SvmState} (h : Mode1MtmW
       unfold coverMaxFeeNat floorMulDiv
       have bound : coverNotionalNat h.L M * M.liqFeeBps.toNat / BPS_DEN.toNat ≤
           coverNotionalNat h.L M * BPS_DEN.toNat / BPS_DEN.toNat :=
-        Nat.div_le_div_right (Nat.mul_le_mul_left (coverNotionalNat h.L M) r.feeBps)
+        Nat.div_le_div_right (Nat.mul_le_mul_left (coverNotionalNat h.L M) feeBps)
       rw [Nat.mul_comm _ BPS_DEN.toNat,
         Nat.mul_div_cancel_left _ (by decide : 0 < BPS_DEN.toNat)] at bound
       exact bound
-    exact Nat.lt_of_le_of_lt le r.notionalFit
+    exact Nat.lt_of_le_of_lt le notionalFit
   obtain ⟨maxFee, w, maxRun, maxVal, -, maxStep, maxMem, -⟩ :=
     mulDiv64_succeeds_full notional M.liqFeeBps BPS_DEN v (by decide)
       (by
@@ -1550,43 +1629,57 @@ theorem mode1_postFresh_constructive {input : Ptr} {s : SvmState} (h : Mode1MtmW
     rw [UInt64.toNat_ofNat', Nat.mod_eq_of_lt maxBound, maxVal, notVal, effVal]
     rfl
   have trace : Mode1FeeMathTrace h b M w := ⟨eff, notional, maxFee, e, v, effRun, notRun, maxRun⟩
-  obtain fr := r.fee w bw (roomW.mono (by omega)) trace
+  obtain fr := feeRes w bw (roomW.mono (by omega)) trace
   have localCtx : Ctx w w h.d h.m h.p (legPtrAt h.p h.i) D M H L :=
     ⟨cw.rd, cw.rm, cw.rh, cw.rl, MemStackOr.refl _ _⟩
   obtain ⟨u, feeRun, cu, -, -, -, -⟩ := feeBlock_all_fees f localCtx (mtmFee H L h.L M)
     h.tokProg h.vault h.mint h.liqTok (AccountView.keyPtr h.dex)
     fr.avail fr.locked fr.capital fr.vault fr.ready fr.sourceFrame fr.destFrame
     fr.dexDisj fr.mktDisj fr.hdrDisj fr.legDisj
+  refine ⟨w, u, bw, trace, feeRun, cu, fun t tailRun => ?_⟩
+  unfold TypedLiqPhases.liqPostFresh
+  have check := core_isLiquidatable_check_true H.capital L.lockedMm L.posPnl L.cachedMm 0 b
+    (Nat.lt_trans breach L.cachedMm.toNat_lt) (Or.inr breach)
+  unfold coreIsLiquidatableCheck at check
+  obtain ⟨a, v1, add1, rest⟩ := (bind_ok_iff ..).mp check
+  obtain ⟨eq, v2, add2, guardRun⟩ := (bind_ok_iff ..).mp rest
+  have v1eq : v1 = b := ((checkedAdd64_ok_iff H.capital L.lockedMm a b v1).mp add1).2.2.2
+  subst v1
+  have v2eq : v2 = b := ((checkedAdd64_ok_iff a L.posPnl eq b v2).mp add2).2.2.2
+  subst v2
+  refine bind_step add1 (bind_step add2 (bind_step guardRun (bind_step (guard rfl)
+    (bind_step (fieldRun Market.markPrice c.rm) (bind_step effRun (bind_step notRun
+    (bind_step (fieldRun Market.liqFeeBps cv.rm) (bind_step maxRun ?_))))))))
+  simp only [show ¬ (0 : UInt64) > 0 by decide, ↓reduceIte]
+  have amount : (if maxFee < a then maxFee else a) = mtmFee H L h.L M := by
+    have addEq := ((checkedAdd64_ok_iff H.capital L.lockedMm a b b).mp add1).2.1
+    rw [addEq, maxEq]
+    rfl
+  rw [amount, TypedLiqPhases.liqFeeThen_eq]
+  exact bind_step feeRun tailRun
+
+/-- Construct the compiled fee arithmetic, real SPL transfer, and takeover tail. -/
+theorem mode1_postFresh_constructive {input : Ptr} {s : SvmState} (h : Mode1MtmWire input s)
+    {b : SvmState} {ctx : Ptr} {D : Dex} {M : Market} {H : PortfolioHeader} {L : Leg}
+    (c : Ctx h.sIn b h.d h.m h.p (legPtrAt h.p h.i) D M H L)
+    (room : StackRoom b 1500)
+    (breach : H.capital.toNat + L.lockedMm.toNat + L.posPnl.toNat < L.cachedMm.toNat)
+    (r : Mode1PostFreshResources h b ctx D M H L) :
+    ∃ t, TypedLiqPhases.liqPostFresh h.dex h.mkt h.victim h.liqTok h.mint h.vault h.tokProg
+        (legPtrAt h.p h.i) L.posPnl h.L.rawBasis 0 H.capital L.lockedMm L.cachedMm 0 1 h.L.side
+        (TypedLiqPhases.liqTail h.dex h.mkt h.victim h.tokProg h.pid h.nAcc 0 1 h.L.side
+          h.L.rawBasis h.slot h.M.marketId ctx h.i) b = .ok () t ∧
+      (Leg.read t (legPtrAt h.p h.i)).rawBasis.toNat < h.L.rawBasis.toNat ∧
+      (PortfolioHeader.read t h.p).totalMm.toNat < h.H.totalMm.toNat ∧
+      activeLegCount t h.p < activeLegCount h.sIn h.p := by
+  obtain ⟨w, u, bw, trace, feeRun, cu, glue⟩ :=
+    mode1_postFresh_prefix h c room breach r.notionalFit r.feeBps r.fee
   obtain ⟨⟨tr, ctxEq⟩⟩ := r.takeover w u bw trace feeRun cu
   obtain ⟨t, tail, -, raw, mm, count, -⟩ := mode1_takeover_exists tr.resources
   have tailRun : TypedLiqPhases.liqTail h.dex h.mkt h.victim h.tokProg h.pid h.nAcc 0 1 h.L.side
       h.L.rawBasis h.slot h.M.marketId ctx h.i u = .ok () t := by
     simpa only [tr.dex, tr.mkt, tr.victim, tr.tokProg, tr.pid, tr.nAcc, tr.index, tr.slot,
       tr.marketId, tr.side, tr.raw, ctxEq] using tail
-  have run : TypedLiqPhases.liqPostFresh h.dex h.mkt h.victim h.liqTok h.mint h.vault h.tokProg
-      (legPtrAt h.p h.i) L.posPnl h.L.rawBasis 0 H.capital L.lockedMm L.cachedMm 0 1 h.L.side
-      (TypedLiqPhases.liqTail h.dex h.mkt h.victim h.tokProg h.pid h.nAcc 0 1 h.L.side
-        h.L.rawBasis h.slot h.M.marketId ctx h.i) b = .ok () t := by
-    unfold TypedLiqPhases.liqPostFresh
-    have check := core_isLiquidatable_check_true H.capital L.lockedMm L.posPnl L.cachedMm 0 b
-      (Nat.lt_trans breach L.cachedMm.toNat_lt) (Or.inr breach)
-    unfold coreIsLiquidatableCheck at check
-    obtain ⟨a, v1, add1, rest⟩ := (bind_ok_iff ..).mp check
-    obtain ⟨eq, v2, add2, guardRun⟩ := (bind_ok_iff ..).mp rest
-    have v1eq : v1 = b := ((checkedAdd64_ok_iff H.capital L.lockedMm a b v1).mp add1).2.2.2
-    subst v1
-    have v2eq : v2 = b := ((checkedAdd64_ok_iff a L.posPnl eq b v2).mp add2).2.2.2
-    subst v2
-    refine bind_step add1 (bind_step add2 (bind_step guardRun (bind_step (guard rfl)
-      (bind_step (fieldRun Market.markPrice c.rm) (bind_step effRun (bind_step notRun
-      (bind_step (fieldRun Market.liqFeeBps cv.rm) (bind_step maxRun ?_))))))))
-    simp only [show ¬ (0 : UInt64) > 0 by decide, ↓reduceIte]
-    have amount : (if maxFee < a then maxFee else a) = mtmFee H L h.L M := by
-      have addEq := ((checkedAdd64_ok_iff H.capital L.lockedMm a b b).mp add1).2.1
-      rw [addEq, maxEq]
-      rfl
-    rw [amount, TypedLiqPhases.liqFeeThen_eq]
-    exact bind_step feeRun tailRun
   have raw' : (Leg.read t (legPtrAt h.p h.i)).rawBasis.toNat < h.L.rawBasis.toNat := by
     simpa only [TakeoverResources.pT, tr.victim, tr.index, tr.raw] using raw
   have mm' : (PortfolioHeader.read t h.p).totalMm.toNat < h.H.totalMm.toNat := by
@@ -1599,7 +1692,7 @@ theorem mode1_postFresh_constructive {input : Ptr} {s : SvmState} (h : Mode1MtmW
     change activeLegCount t h.p + 1 = activeLegCount u h.p at count
     rw [tr.count] at count
     omega
-  exact ⟨t, run, raw', mm', count'⟩
+  exact ⟨t, glue t tailRun, raw', mm', count'⟩
 
 /-- Continuation resources are data about the constructed settlement and fee states.
 The maintenance guard is deliberately absent and is derived from the common MTM bundle. -/
@@ -1849,87 +1942,30 @@ private def mwKpData : ByteArray :=
     witPubkey PortfolioHeader.ownerOff.toNat mwKoKey ++
     witU64 PortfolioHeader.capitalOff.toNat 1000)
 
-private def mwDexAcct : ChainAcct :=
-  { key := mwDexKey, owner := mwPid, lamports := 1, data := mwDexData, executable := false }
-private def mwM0Acct : ChainAcct :=
-  { key := mwM0Key, owner := mwPid, lamports := 1, data := mwMktData 1, executable := false }
-private def mwM1Acct : ChainAcct :=
-  { key := mwM1Key, owner := mwPid, lamports := 1, data := mwMktData 2, executable := false }
-private def mwPflAcct : ChainAcct :=
-  { key := mwPflKey, owner := mwPid, lamports := 1, data := mwPflData, executable := false }
-private def mwKpAcct : ChainAcct :=
-  { key := mwKpKey, owner := mwPid, lamports := 1, data := mwKpData, executable := false }
+private def mwDexAcct : ChainAcct := WitnessAuto.mkAcct mwDexKey mwPid 1 mwDexData
+private def mwM0Acct : ChainAcct := WitnessAuto.mkAcct mwM0Key mwPid 1 (mwMktData 1)
+private def mwM1Acct : ChainAcct := WitnessAuto.mkAcct mwM1Key mwPid 1 (mwMktData 2)
+private def mwPflAcct : ChainAcct := WitnessAuto.mkAcct mwPflKey mwPid 1 mwPflData
+private def mwKpAcct : ChainAcct := WitnessAuto.mkAcct mwKpKey mwPid 1 mwKpData
 private def mwTokenData (amount : UInt64) : ByteArray :=
   witSparseBytes 165 (witPubkey 0 mwMintKey ++ witPubkey 32 mwVaultKey ++
     witU64 64 amount ++ [(108, 1)])
 
 private def mwEmptyAcct (k : Pubkey) : ChainAcct :=
-  { key := k, owner := splTokenProgId, lamports := 1,
-    data := if k = mwMintKey then witSparseBytes 82 [(45, 1)]
-      else if k = mwVaultKey then mwTokenData 1120
-      else if k = mwLiqTokKey then mwTokenData 0 else ByteArray.empty,
-    executable := decide (k = splTokenProgId) }
+  WitnessAuto.mkAcct k splTokenProgId 1
+    (if k = mwMintKey then witSparseBytes 82 [(45, 1)]
+     else if k = mwVaultKey then mwTokenData 1120
+     else if k = mwLiqTokKey then mwTokenData 0 else ByteArray.empty)
+    (decide (k = splTokenProgId))
 
 abbrev mwMetas : List TxAccMeta :=
   [⟨mwDexKey, true⟩, ⟨mwM0Key, true⟩, ⟨mwPflKey, true⟩, ⟨mwLiqTokKey, true⟩, ⟨mwMintKey, false⟩,
    ⟨mwVaultKey, true⟩, ⟨splTokenProgId, false⟩, ⟨mwKpKey, true⟩, ⟨mwKoKey, false⟩, ⟨mwM1Key, false⟩]
 
 def mwChain : Chain :=
-  { slot := mwSlot
-    accts := fun k =>
-      if k = mwDexKey then some mwDexAcct
-      else if k = mwM0Key then some mwM0Acct
-      else if k = mwPflKey then some mwPflAcct
-      else if k = mwLiqTokKey then some (mwEmptyAcct mwLiqTokKey)
-      else if k = mwMintKey then some (mwEmptyAcct mwMintKey)
-      else if k = mwVaultKey then some (mwEmptyAcct mwVaultKey)
-      else if k = splTokenProgId then some (mwEmptyAcct splTokenProgId)
-      else if k = mwKpKey then some mwKpAcct
-      else if k = mwKoKey then some (mwEmptyAcct mwKoKey)
-      else if k = mwM1Key then some mwM1Acct
-      else none
-    keysConsistent := fun k a h => by
-      split at h
-      · rename_i h0
-        rw [Option.some.inj h.symm, h0]
-        rfl
-      split at h
-      · rename_i h1
-        rw [Option.some.inj h.symm, h1]
-        rfl
-      split at h
-      · rename_i h2
-        rw [Option.some.inj h.symm, h2]
-        rfl
-      split at h
-      · rename_i h3
-        rw [Option.some.inj h.symm, h3]
-        rfl
-      split at h
-      · rename_i h4
-        rw [Option.some.inj h.symm, h4]
-        rfl
-      split at h
-      · rename_i h5
-        rw [Option.some.inj h.symm, h5]
-        rfl
-      split at h
-      · rename_i h6
-        rw [Option.some.inj h.symm, h6]
-        rfl
-      split at h
-      · rename_i h7
-        rw [Option.some.inj h.symm, h7]
-        rfl
-      split at h
-      · rename_i h8
-        rw [Option.some.inj h.symm, h8]
-        rfl
-      split at h
-      · rename_i h9
-        rw [Option.some.inj h.symm, h9]
-        rfl
-      cases h }
+  WitnessAuto.mkChain mwSlot
+    [mwDexAcct, mwM0Acct, mwPflAcct, mwEmptyAcct mwLiqTokKey, mwEmptyAcct mwMintKey,
+     mwEmptyAcct mwVaultKey, mwEmptyAcct splTokenProgId, mwKpAcct, mwEmptyAcct mwKoKey, mwM1Acct]
 
 
 def pre : SvmState := serializeTx mwChain mwMetas [mwKoKey] liqMode1Ix mwPid

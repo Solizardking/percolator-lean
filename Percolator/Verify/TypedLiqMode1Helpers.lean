@@ -21,7 +21,7 @@ local notation "adjusted" l:arg m:arg n:arg =>
 
 section StandaloneArithmetic
 variable {d m p lp : Ptr} {s0 s t : SvmState} {D : Dex} {M : Market} {H : PortfolioHeader} {L : Leg} {i : UInt64}
-private theorem ceilAlloc {a b d r : UInt64}
+theorem ceilAlloc {a b d r : UInt64}
     (run : LeanSVM.Math.mulDiv64Ceil a b d s = .ok r t) : t.txDataAllocated = s.txDataAllocated := by
   unfold LeanSVM.Math.mulDiv64Ceil at run
   obtain ⟨_, _, guard, afterGuard⟩ := (bind_ok_iff ..).mp run
@@ -33,8 +33,9 @@ private theorem ceilAlloc {a b d r : UInt64}
   rcases mulDiv64_state_eq _ _ _ _ _ _ floor with rfl | rfl
   all_goals rfl
 open Core.Kernels in
-/-- `computeMarginWithAdlFloor` succeeds when its intermediate rounded notional and final requirement-plus-ADL-dust sum both fit in `u64`. -/
-private theorem cmaf_ok (eff oi raw mark bps floor : UInt64) {s : SvmState} (hSp : MathSpecs.StackRoom s 16)
+/-- `computeMarginWithAdlFloor` succeeds when its intermediate rounded notional and final
+requirement-plus-ADL-dust sum both fit in `u64`. -/
+theorem cmaf_ok (eff oi raw mark bps floor : UInt64) {s : SvmState} (hSp : MathSpecs.StackRoom s 16)
     (h1 : (eff.toNat * mark.toNat + 1000000 - 1) / 1000000 < 2 ^ 64)
     (h3 : marginReqNat eff.toNat mark.toNat bps.toNat + adlDustNat eff.toNat oi.toNat raw.toNat < 2 ^ 64) :
     ∃ r t, computeMarginWithAdlFloor eff oi raw mark bps floor s = .ok r t ∧ t.txDataAllocated = s.txDataAllocated := by
@@ -58,7 +59,7 @@ private theorem cmaf_ok (eff oi raw mark bps floor : UInt64) {s : SvmState} (hSp
   exact ⟨_, s2, bind_step hReq (bind_step (checkedAdd64_succeeds _ _ s2 (by
     rwa [adlDustMargin_toNat, hq2])) rfl), (ceilAlloc r2).trans (ceilAlloc r1)⟩
 /-- `effQtyCeil` always succeeds (its ceiling quotient is at most `rawB`). -/
-private theorem effQtyCeil_ok (rawB oi raw : UInt64) {s : SvmState} (hSp : MathSpecs.StackRoom s 8) :
+theorem effQtyCeil_ok (rawB oi raw : UInt64) {s : SvmState} (hSp : MathSpecs.StackRoom s 8) :
     ∃ r s', Core.Kernels.effQtyCeil rawB oi raw s = .ok r s' ∧ s'.txDataAllocated = s.txDataAllocated := by
   unfold Core.Kernels.effQtyCeil
   split
@@ -73,7 +74,7 @@ private theorem effQtyCeil_ok (rawB oi raw : UInt64) {s : SvmState} (hSp : MathS
   exact ⟨q, s', h, ceilAlloc h⟩
 open Core.Kernels in
 /-- Run the same three arithmetic calls used by an active margin sync and its later freshness check. -/
-private theorem openMargins (hs : L.side ≠ SIDE_FLAT)
+theorem openMargins (hs : L.side ≠ SIDE_FLAT)
     (hr : 0 < L.rawBasis.toNat) (room : MathSpecs.StackRoom s 40) (notional : notionalOf L M < 2 ^ 64)
     (mm : reqOf L M M.mmBps + dustOf L M < 2 ^ 64) (im : reqOf L M M.imBps + dustOf L M < 2 ^ 64) :
     ∃ eff a nM b nI t, effQtyCeil L.rawBasis (oiOf L M) (basisOf L M) s = .ok eff a ∧
@@ -94,13 +95,13 @@ private theorem openMargins (hs : L.side ≠ SIDE_FLAT)
   obtain ⟨iVal, stepI⟩ := computeMarginWithAdlFloor_spec roomB runI
   exact ⟨eff, a, nM, b, nI, t, run, runM, runI, step, stepM, stepI, allocI.trans (allocM.trans alloc),
     newMargin_toNat value mVal rfl, newMargin_toNat value iVal rfl⟩
-private theorem afterSet {set : SolanaM Unit} {k : Unit → SolanaM α} {C : SvmState → Prop} {Q : α → SvmState → Prop}
+theorem afterSet {set : SolanaM Unit} {k : Unit → SolanaM α} {C : SvmState → Prop} {Q : α → SvmState → Prop}
     (write : ∃ t, set s = .ok () t ∧ t.stackSp = s.stackSp ∧ C t)
     (next : ∀ t, C t → ExecAuto.ExecOk (k ()) t Q) : ExecAuto.ExecOk (set >>= k) s Q :=
   match write with | ⟨t, run, _, post⟩ => ExecAuto.ExecOk.bind_of_eq run (next t post)
 open Core.Kernels in
 /-- `syncLegMargins` on an open leg runs to completion when the margin arithmetic fits. -/
-private theorem sync_act (pf : PFrame d m p) (hi : i.toNat < 8) (curSlot : UInt64)
+theorem sync_act (pf : PFrame d m p) (hi : i.toNat < 8) (curSlot : UInt64)
     (c : Ctx s0 s d m p (legPtrAt p i) D M H L) (hSp : MathSpecs.StackRoom s 40)
     (hs : L.side ≠ SIDE_FLAT) (hr : 0 < L.rawBasis.toNat) (hF : SyncFits L M H) :
     ∃ b s', syncLegMargins m p i curSlot s = .ok b s' ∧ True := by

@@ -515,18 +515,56 @@ structure QuoteHyps (d sPtr fData : Ptr) (feedAcc : AccountView)
   hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat
   align : s.stackSp.toNat % 8 = 0
 
-/-- Forward existence of the real `oracleAmmQuoteBody` on an inventory-reducing quote: it returns `.ok`,
-leaves memory unchanged outside stack memory and the AMM context (`MemStackOr s t (inSpan d AmmOff.size)`),
-and writes matcher fill `min (min reqQty maxFillQty) oppInv`. -/
-theorem oracleAmmQuoteBody_reducing_exists {d sPtr fData : Ptr} {feedAcc : AccountView}
+/-- Response-buffer writeback exposing all five written header and quote fields. -/
+theorem response_writes_rb_full_fwd (d : Ptr) (execPrice fillQty reqSeq : UInt64) (s : SvmState)
+    (W : Ptr → Prop) (hv : SpanValid d AmmOff.size) (hw : ∀ x, inSpan d AmmOff.size x → W x) :
+    ∃ u, (do
+      storeU64 d AmmOff.quotesBase execPrice
+      storeU64 d (AmmOff.quotesBase + 8) fillQty
+      storeU32 d AmmOff.magic MAGIC_MRET
+      storeU32 d AmmOff.status 0
+      storeU64 d AmmOff.seq reqSeq : SolanaM Unit) s = .ok () u ∧ MemStackOr s u W ∧
+      u.readU64 (d + AmmOff.quotesBase) = execPrice ∧
+      u.readU64 (d + (AmmOff.quotesBase + 8)) = fillQty ∧
+      u.readU32 (d + AmmOff.magic) = MAGIC_MRET ∧
+      u.readU32 (d + AmmOff.status) = 0 ∧
+      u.readU64 (d + AmmOff.seq) = reqSeq := by
+  obtain ⟨u, run, m⟩ := response_writes_ok d execPrice fillQty reqSeq s W hv hw
+  refine ⟨u, run, m, ?_⟩
+  svm_symexec run
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩
+  all_goals svm_frame_close
+
+/-- Full forward existence of compiled `oracleAmmQuoteBody` on a reducing quote, exposing the exact
+written `execPrice`, `fillQty`, intermediate `(pad, md, rs)`, and `MatcherReturn` header fields. -/
+theorem oracleAmmQuoteBody_reducing_full {d sPtr fData : Ptr} {feedAcc : AccountView}
     {reqSeq mid maxQty markP maxMove mSlot nAllowed : UInt64} {mode takerIsLong isRamping : UInt8}
     {s st : SvmState} {k feedP feedC : UInt64}
     (H : QuoteHyps d sPtr fData feedAcc reqSeq mid maxQty markP maxMove mSlot nAllowed mode takerIsLong
       isRamping s st k feedP feedC) :
     ∃ t, oracleAmmQuoteBody d sPtr fData feedAcc reqSeq mid maxQty markP maxMove mSlot nAllowed
       mode takerIsLong isRamping s = .ok () t ∧ MemStackOr s t (inSpan d AmmOff.size) ∧
-      (t.readU64 (d + (AmmOff.quotesBase + 8))).toNat =
-        execQty maxQty.toNat (s.readU64 (sPtr + AmmSlotOff.maxFillQty)).toNat (ammInvOf s fData k) := by
+      ∃ pad md rs px,
+        pad.toNat = confPadNat feedC (s.readU64 (d + AmmOff.confMultBps)) ∧
+        md.toNat = floorMulDiv markP.toNat maxMove.toNat BPS_DEN.toNat ∧
+        rs.toNat = floorMulDiv
+          (if s.readU64 (fData + PflOff.headerSize + k * PflOff.legStride + LegOff.rawBasis) <
+              s.readU64 (sPtr + AmmSlotOff.maxInvQty)
+            then s.readU64 (fData + PflOff.headerSize + k * PflOff.legStride + LegOff.rawBasis)
+            else s.readU64 (sPtr + AmmSlotOff.maxInvQty)).toNat
+          (s.readU64 (d + AmmOff.maxSkewBps)).toNat (s.readU64 (sPtr + AmmSlotOff.maxInvQty)).toNat ∧
+        px = reducingBandValue mode (isBuyingB mode takerIsLong)
+          (reducingRawValue (isBuyingB mode takerIsLong)
+            (redRef (isBuyingB mode takerIsLong) markP feedP pad)
+            (redSkew isRamping rs (s.readU64 (d + AmmOff.maxSkewBps)))
+            (s.readU64 (d + AmmOff.reduceSpreadBps)))
+          (if markP > md then markP - md else 1) (markP + md) ∧
+        t.readU64 (d + AmmOff.quotesBase) = px ∧
+        (t.readU64 (d + (AmmOff.quotesBase + 8))).toNat =
+          execQty maxQty.toNat (s.readU64 (sPtr + AmmSlotOff.maxFillQty)).toNat (ammInvOf s fData k) ∧
+        t.readU32 (d + AmmOff.magic) = MAGIC_MRET ∧
+        t.readU32 (d + AmmOff.status) = 0 ∧
+        t.readU64 (d + AmmOff.seq) = reqSeq := by
   obtain ⟨hk, hd, hlv, hs, hm, acc, slot, hRed, hls, hbk, hpo, cap, mhb, mmb, cpb, hvol, hinv, hq, hmf, hmode,
     hramp, hrew, hadd, hpx, room, hi, align⟩ := H
   obtain ⟨b, cs, ct, mc, hclock, hparse, hmul, hconf⟩ := acc
@@ -622,13 +660,30 @@ theorem oracleAmmQuoteBody_reducing_exists {d sPtr fData : Ptr} {feedAcc : Accou
     refine seq_u (persistAmmInvLegacy_exists d sPtr _ _ _ _ t1 hd hS hSin) fun t2 ⟨m2, _⟩ => ?_
     refine persist_writeback_cont_ok sPtr _ _ _ _ _ _ _ _ _ _ t2 (inSpan d AmmOff.size) (fun _ => _) _ hS hSin
       fun t3 m3 => ?_
-    obtain ⟨u, run, m, rb⟩ := response_writes_rb d px _ reqSeq t3 (inSpan d AmmOff.size) hd fun _ h => h
-    refine ⟨u, run, ((cum4.weaken fun _ h => h.elim).trans_same m1).trans_same (m2.trans_same (m3.trans_same m)),
-      ?_⟩
-    rw [rb, rd64 cst hS (by decide)]
+    obtain ⟨u, run, m, rp, rq, rmg, rst2, rsq⟩ :=
+      response_writes_rb_full_fwd d px _ reqSeq t3 (inSpan d AmmOff.size) hd fun _ h => h
+    refine ⟨u, run,
+      ((cum4.weaken fun _ h => h.elim).trans_same m1).trans_same (m2.trans_same (m3.trans_same m)),
+      pad, md, rs, px, hpad, hmd, hrs, hpx', rp, ?_, rmg, rst2, rsq⟩
+    rw [rq, rd64 cst hS (by decide)]
     have h := (fill_of_reducing _ hfacts.1 maxQty _ _ hq hmf hfacts.2).2
     simp only [ammInvOf, hk, ↓reduceIte]
     exact h
+
+/-- Forward existence of the real `oracleAmmQuoteBody` on an inventory-reducing quote: it returns `.ok`,
+leaves memory unchanged outside stack memory and the AMM context (`MemStackOr s t (inSpan d AmmOff.size)`),
+and writes matcher fill `min (min reqQty maxFillQty) oppInv`. -/
+theorem oracleAmmQuoteBody_reducing_exists {d sPtr fData : Ptr} {feedAcc : AccountView}
+    {reqSeq mid maxQty markP maxMove mSlot nAllowed : UInt64} {mode takerIsLong isRamping : UInt8}
+    {s st : SvmState} {k feedP feedC : UInt64}
+    (H : QuoteHyps d sPtr fData feedAcc reqSeq mid maxQty markP maxMove mSlot nAllowed mode takerIsLong
+      isRamping s st k feedP feedC) :
+    ∃ t, oracleAmmQuoteBody d sPtr fData feedAcc reqSeq mid maxQty markP maxMove mSlot nAllowed
+      mode takerIsLong isRamping s = .ok () t ∧ MemStackOr s t (inSpan d AmmOff.size) ∧
+      (t.readU64 (d + (AmmOff.quotesBase + 8))).toNat =
+        execQty maxQty.toNat (s.readU64 (sPtr + AmmSlotOff.maxFillQty)).toNat (ammInvOf s fData k) := by
+  obtain ⟨t, run, mem, _, _, _, _, _, _, _, _, _, fill, _, _, _⟩ := oracleAmmQuoteBody_reducing_full H
+  exact ⟨t, run, mem, fill⟩
 
 /-- When the request fits both the slot's `maxFillQty` and the AMM inventory, the written fill is the request. -/
 theorem oracleAmmQuoteBody_reducing_full_fill {d sPtr fData : Ptr} {feedAcc : AccountView}

@@ -185,7 +185,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Limits:** Constructive multi-leg liquidation requires coherent, synced portfolio accounting and the stated per-leg accounts, bounds, fees and funded keeper resources. It selects bankruptcy mode for positive bad debt and takeover mode otherwise.
 
-**Proofs:** [Trigger and fee](Percolator/Verify/TypedCoreExactRules.lean#L705) · [Position freshness](Percolator/Verify/TypedTradeAndLiqSpecs.lean#L123) · [Multi-leg execution (#103)](Percolator/Verify/TypedLiqMultiLegComplete.lean#L1574) · [Concrete instantiation](Percolator/Verify/TypedLiqMultiLegComplete.lean#L2173).
+**Proofs:** [Trigger and fee](Percolator/Verify/TypedCoreExactRules.lean#L705) · [Position freshness](Percolator/Verify/TypedTradeAndLiqSpecs.lean#L123) · [Multi-leg execution (#103)](Percolator/Verify/TypedLiqMultiLegComplete.lean#L643) · [Concrete instantiation](Percolator/Verify/TypedLiqMultiLegComplete.lean#L1177).
 
 ### 7. Can one market consume my other positions' margin?
 
@@ -275,7 +275,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Limits:** Price, feed, position, mode, quantity and the worse-priced side's margin checks must pass. A willing taker and actual settlement are still necessary. Wind-down markets have a separate path that can skip a dead feed.
 
-**Proofs:** [Exit restriction](Percolator/Verify/TypedVaultAmmExit.lean#L271) · [Reducing quote](Percolator/Verify/TypedReduceOnlyForward.lean#L521) · [Off-mark Core composition (#104)](Percolator/Verify/TypedReduceOnlyOffMark.lean#L2952) · [Active/terminal feed witness (#114/#115)](Percolator/Verify/TypedVaultSpotAlignedSufficiency.lean#L676).
+**Proofs:** [Exit restriction](Percolator/Verify/TypedVaultAmmExit.lean#L271) · [Reducing quote](Percolator/Verify/TypedReduceOnlyForward.lean#L676) · [Off-mark Core composition (#104)](Percolator/Verify/TypedReduceOnlyOffMark.lean#L2856) · [Active/terminal feed witness (#114/#115)](Percolator/Verify/TypedVaultSpotAlignedSufficiency.lean#L676).
 
 ### 15c. Can someone reset my withdrawal queue or invent shares?
 
@@ -334,8 +334,8 @@ The newly closed user-story obligations #100–#104, #106, #108, #112 and #114/#
 | #100 | [Genesis accounting sums](Percolator/Verify/TypedMarketSumsTrace.lean#L136) and [full flat exit](Percolator/Verify/TypedGenesisFlatExit.lean#L95) remove the old endpoint-sums gap for covered histories. |
 | #101 | [Insurance Core discharge](Percolator/Verify/TypedCoreCpiDischarge.lean#L3929), [vault/Core composition](Percolator/Verify/TypedVaultCpiDischarge.lean#L968) and [payment witness](Percolator/Verify/TypedVaultCpiDischarge.lean#L1937) retain concrete wire, balance and deployment conditions. |
 | #102 | [Mixed wind-down exit](Percolator/Verify/TypedWindDownLosingComplete.lean#L413) and [all-claimant sequence](Percolator/Verify/TypedWindDownMulti.lean#L452) cover their specified settlement/claim states. |
-| #103 | [Multi-leg liquidation completeness](Percolator/Verify/TypedLiqMultiLegComplete.lean#L1574) requires synced coherent portfolios and supplied per-leg resources. |
-| #104 | [Off-mark matcher/Core reducing execution](Percolator/Verify/TypedReduceOnlyOffMark.lean#L2952) retains explicit price, inventory and paying-side admission conditions. |
+| #103 | [Multi-leg liquidation completeness](Percolator/Verify/TypedLiqMultiLegComplete.lean#L643) requires synced coherent portfolios and supplied per-leg resources. |
+| #104 | [Off-mark matcher/Core reducing execution](Percolator/Verify/TypedReduceOnlyOffMark.lean#L2856) retains explicit price, inventory and paying-side admission conditions. |
 | #105 | **In progress:** strict certification and per-binary SHA-256 ELF refinement composition. No completed production binary/deployment theorem is claimed. |
 | #106 | [Reward account-database trace](Percolator/Verify/TypedRewardAccountDbOpPres.lean#L1242), [SPL-burn settlement liveness](Percolator/Verify/TypedRewardAccountDbOpPres.lean#L1285), [wSOL-sink settlement liveness](Percolator/Verify/TypedRewardAccountDbOpPres.lean#L1320), [claim liveness](Percolator/Verify/TypedRewardAccountDbOpPres.lean#L1359) and [multi-transaction witness](Percolator/Verify/TypedRewardAccountDbFinal.lean#L291) cover the modeled auction environment. |
 | #107 | [All-live-op insurance/buffer laws](Percolator/Verify/TypedCoreLiveOpsDischarge.lean#L2842) and [pool interleavings](Percolator/Verify/TypedCorePoolNavComplete.lean#L1771) account for real buffer losses and fronting write-offs. |
