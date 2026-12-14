@@ -503,3 +503,5 @@ import Percolator.Verify.TypedInsNoDilutionWitness
 import Percolator.Verify.TypedOp23LpGrowDispatch
 import Percolator.Verify.TypedOp23LpGrowFlipDispatch
 import Percolator.Verify.TypedOp23LpGrowWitness
+
+import Percolator.Verify.TypedWindDownFlatClaimantWitness
