@@ -8,10 +8,10 @@ import Percolator.Verify.TypedRewardLinkedOp4
 /-!
 Capstone closure for Percolator Issue `#151`:
 1. `openRewardDbStep_preserves_inv`: every step of `OpenRewardDbStep` (real linked Core
-   `StartEpoch` via `calleeLinkedProgramCpiHandler` invoking compiled `Core.dispatch` Op 12
-   `handleClaimReward` with `pulled > 0`, arbitrary `RewardDbForeignStep` mutating any non-reward
-   Core/Vault/Insurance/Matcher account, plus Ops 0/2/3/4, `revert`, and `slot`) preserves
-   `CompleteRewardDbInv` with zero assumed premises.
+   `StartEpoch` via `calleeLinkedProgramCpiHandler` supporting both rollover-only starts and
+   `pulled > 0` claims via compiled `Core.dispatch` Op 21 `handleClaimReward`, arbitrary
+   `RewardDbForeignStep` mutating any non-reward Core/Vault/Insurance/Matcher account, plus Ops
+   0/2/3/4, `revert`, and `slot`) preserves `CompleteRewardDbInv` with zero assumed premises.
 2. `openRewardDbTrace_preserves_inv`: arbitrary-length `OpenRewardDbTrace` preserves
    `CompleteRewardDbInv`.
 3. `openRewardDbTrace_quote_and_escrow_safety`: from any reachable state in `OpenRewardDbTrace`,
@@ -89,8 +89,8 @@ theorem openRewardDbStep_preserves_inv {authPda coreProgId : Pubkey}
   | foreign fStep =>
     exact completeRewardDb_foreignStep_preserves_inv inv fStep
 
-/-- Every finite open-world, real-funding trace (interleaving linked Core-funded `StartEpoch` with
-`pulled > 0`, arbitrary foreign Core/Vault/Insurance/Matcher steps, bids, settlements, and claims)
+/-- Every finite open-world, real-funding trace (interleaving linked Core-funded `StartEpoch`
+with rollover-only or `pulled > 0` pulls, arbitrary foreign steps, bids, settlements, and claims)
 preserves `CompleteRewardDbInv`. -/
 theorem openRewardDbTrace_preserves_inv {authPda coreProgId : Pubkey}
     {L₀ L : RewardDbLayout} {c₀ c : AccountDb}

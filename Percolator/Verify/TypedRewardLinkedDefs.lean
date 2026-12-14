@@ -5,7 +5,7 @@ import Percolator.Verify.TypedRewardDbFrame
 /-!
 Linked-CPI `RewardModule` execution and open-world Agave foreign steps (Issue #151):
 - `rewardLinkedCpi coreProgId`: real `calleeLinkedProgramCpiHandler` routing Core CPIs to compiled
-  `Percolator.Core.dispatch` (Op 12 `handleClaimReward`) and delegating SPL Token CPIs to
+  `Percolator.Core.dispatch` (Op 21 `handleClaimReward`) and delegating SPL Token CPIs to
   `defaultCpiHandler`.
 - `RewardDbForeignStep`: arbitrary foreign Agave steps limited ONLY by Solana account ownership
   (non-`L.progId` accounts mutate freely, fresh zero-initialized `L.progId` accounts may be
@@ -91,9 +91,9 @@ theorem RewardDbDonation.toForeignStep {L : RewardDbLayout} {c d : AccountDb}
     exact don.owners k
 
 /-- Open-world, real-funding database transition relation: every `RewardModule` transaction runs
-under `rewardLinkedCpi coreProgId` (so `StartEpoch` executes compiled `Core.dispatch` Op 12
-`handleClaimReward` with `pulled > 0`) and interleaves freely with arbitrary `RewardDbForeignStep`
-transactions touching Core, Vault, Insurance, Matcher, or oracle accounts. -/
+under `rewardLinkedCpi coreProgId` (so `StartEpoch` supports both rollover-only starts and
+`pulled > 0` claims via compiled `Core.dispatch` Op 21 `handleClaimReward`) and interleaves freely
+with arbitrary `RewardDbForeignStep` transactions touching Core, Vault, Insurance, or oracles. -/
 inductive OpenRewardDbStep (authPda coreProgId : Pubkey) :
     RewardDbLayout → AccountDb → RewardDbLayout → AccountDb → Prop
   | init {L : RewardDbLayout} {c d : AccountDb} {tx : RewardDbTxn}

@@ -11,6 +11,7 @@ open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open LeanSVM.Verify.WireAuto LeanSVM.Verify.WireAuto.CpiBufAuto
 open Percolator Percolator.Core Percolator.RewardModule
 open Percolator.Verify.TypedRewardOpenWitnessData
+open Percolator.Verify.TypedRewardOpenWitnessTrade
 open Percolator.Verify.TypedRewardOpenWitnessFixture
 open Percolator.Verify.TypedRewardOpenWitnessMarshal
 open Percolator.Verify.TypedRewardOpenWitnessClaim
@@ -82,26 +83,32 @@ theorem wSlot_fPk {j : Nat} (hj : j < wStartTx.metas.length) {n : Nat} {f : Nat 
   rw [← hEq, wSlot_pk hj off.toNat (by omega), hD, baOfFn_readPk n f off.toNat (by omega)]
   exact hv
 
-theorem wDb1_cfg : (wDb1.acctOrEmpty wCfgKey) = mkAcct wCfgKey wProgId wCfgData :=
-  wDb_acct_cfg _ _ _ _
-theorem wDb1_ep : (wDb1.acctOrEmpty wEpKey) = mkAcct wEpKey wProgId wEpData :=
-  wDb_acct_ep _ _ _ _
-theorem wDb1_dex : (wDb1.acctOrEmpty wDexKey) = mkAcct wDexKey wCoreProg (wDexData 1000 500) :=
-  wDb_acct_dex _ _ _ _
-theorem wDb1_mkt : (wDb1.acctOrEmpty wMktKey) = mkAcct wMktKey wCoreProg (wMktData 500) :=
-  wDb_acct_mkt _ _ _ _
-theorem wDb1_mint : (wDb1.acctOrEmpty wQuoteMint) = mkAcct wQuoteMint splTokenProgId wMintData :=
-  wDb_acct_mint _ _ _ _
-theorem wDb1_dv : (wDb1.acctOrEmpty wDexVault) =
+theorem wDb1_cfg : wDb1.acctOrEmpty wCfgKey = mkAcct wCfgKey wProgId wCfgData :=
+  (wDb1_acctOrEmpty_eq (by decide) (by decide) (by decide) (by decide)).trans wDb0_acct_cfg
+theorem wDb1_ep : wDb1.acctOrEmpty wEpKey = mkAcct wEpKey wProgId wEpData :=
+  (wDb1_acctOrEmpty_eq (by decide) (by decide) (by decide) (by decide)).trans wDb0_acct_ep
+theorem wDb1_mint : wDb1.acctOrEmpty wQuoteMint = mkAcct wQuoteMint splTokenProgId wQuoteMintData :=
+  (wDb1_acctOrEmpty_eq (by decide) (by decide) (by decide) (by decide)).trans wDb0_acct_qMint
+theorem wDb1_dv : wDb1.acctOrEmpty wDexVault =
     mkAcct wDexVault splTokenProgId (wSplAcctData wQuoteMint wDexVault 1000) :=
-  wDb_acct_dv _ _ _ _
-theorem wDb1_qv : (wDb1.acctOrEmpty wQuoteVault) =
+  (wDb1_acctOrEmpty_eq (by decide) (by decide) (by decide) (by decide)).trans wDb0_acct_dv
+theorem wDb1_qv : wDb1.acctOrEmpty wQuoteVault =
     mkAcct wQuoteVault splTokenProgId (wSplAcctData wQuoteMint wRewAuth 10) :=
-  wDb_acct_qv _ _ _ _
+  (wDb1_acctOrEmpty_eq (by decide) (by decide) (by decide) (by decide)).trans wDb0_acct_qv
 
 theorem wStart_claimPre :
     ClaimCallerPre wS0 (wSlot 9) (wSlot 2) (wSlot 3) (wSlot 4)
       (wSlot 5) (wSlot 6) (wSlot 7) (wSlot 8) 500 := by
+  obtain ⟨d', hd', od', sd', rD', -⟩ := wDb1_dex_ex
+  obtain ⟨m', hm', om', sm', rM'⟩ := wDb1_mkt_ex
+  have hA2 : wDb1.acctOrEmpty (wStartTx.metas[2]'(by decide)).key = d' := by
+    change wDb1.acctOrEmpty wDexKey = d'
+    unfold Chain.acctOrEmpty
+    rw [hd']
+  have hA3 : wDb1.acctOrEmpty (wStartTx.metas[3]'(by decide)).key = m' := by
+    change wDb1.acctOrEmpty wMktKey = m'
+    unfold Chain.acctOrEmpty
+    rw [hm']
   have hK2 : accKey wS0 (wSlot 2) = wDexKey := wSlot_key (j := 2) (by decide)
   have hK3 : accKey wS0 (wSlot 3) = wMktKey := wSlot_key (j := 3) (by decide)
   have hK4 : accKey wS0 (wSlot 4) = wRewAuth := wSlot_key (j := 4) (by decide)
@@ -110,15 +117,7 @@ theorem wStart_claimPre :
   have hK7 : accKey wS0 (wSlot 7) = wQuoteVault := wSlot_key (j := 7) (by decide)
   have hK8 : accKey wS0 (wSlot 8) = splTokenProgId := wSlot_key (j := 8) (by decide)
   have hK9 : accKey wS0 (wSlot 9) = wCoreProg := wSlot_key (j := 9) (by decide)
-  have hD2 : (wDb1.acctOrEmpty (wStartTx.metas[2]'(by decide)).key).data = wDexData 1000 500 := by
-    change (wDb1.acctOrEmpty wDexKey).data = _
-    rw [wDb1_dex]
-    rfl
-  have hD3 : (wDb1.acctOrEmpty (wStartTx.metas[3]'(by decide)).key).data = wMktData 500 := by
-    change (wDb1.acctOrEmpty wMktKey).data = _
-    rw [wDb1_mkt]
-    rfl
-  have hD5 : (wDb1.acctOrEmpty (wStartTx.metas[5]'(by decide)).key).data = wMintData := by
+  have hD5 : (wDb1.acctOrEmpty (wStartTx.metas[5]'(by decide)).key).data = wQuoteMintData := by
     change (wDb1.acctOrEmpty wQuoteMint).data = _
     rw [wDb1_mint]
     rfl
@@ -162,6 +161,44 @@ theorem wStart_claimPre :
     obtain ⟨i, hi, rfl⟩ := List.mem_map.mp (show a ∈ [2, 3, 4, 5, 6, 7, 8].map wSlot from ha)
     have hLt : ∀ x ∈ ([2, 3, 4, 5, 6, 7, 8] : List Nat), x < wStartTx.metas.length := by decide
     exact wSlot_lenBound (hLt i hi)
+  have hS2 : (wDb1.acctOrEmpty (wStartTx.metas[2]'(by decide)).key).data.size = 136 := by
+    rw [hA2]
+    exact sd'
+  have hS3 : (wDb1.acctOrEmpty (wStartTx.metas[3]'(by decide)).key).data.size = 464 := by
+    rw [hA3]
+    exact sm'
+  have hD2U32 (off : UInt64) (hf : off.toNat + 4 ≤ 136) :=
+    UInt64.ofNat_toNat (x := off) ▸ hA2 ▸ wSlot_u32 (j := 2) (by decide) off.toNat (hS2.symm ▸ hf)
+  have hD2U8 (off : UInt64) (hf : off.toNat < 136) :=
+    UInt64.ofNat_toNat (x := off) ▸ hA2 ▸ wSlot_u8 (j := 2) (by decide) off.toNat (hS2.symm ▸ hf)
+  have hD2U64 (off : UInt64) (hf : off.toNat + 8 ≤ 136) :=
+    UInt64.ofNat_toNat (x := off) ▸ hA2 ▸ wSlot_u64 (j := 2) (by decide) off.toNat (hS2.symm ▸ hf)
+  have hD2Pk (off : UInt64) (hf : off.toNat + 32 ≤ 136) :=
+    UInt64.ofNat_toNat (x := off) ▸ hA2 ▸ wSlot_pk (j := 2) (by decide) off.toNat (hS2.symm ▸ hf)
+  have hD3U32 (off : UInt64) (hf : off.toNat + 4 ≤ 464) :=
+    UInt64.ofNat_toNat (x := off) ▸ hA3 ▸ wSlot_u32 (j := 3) (by decide) off.toNat (hS3.symm ▸ hf)
+  have hD3U64 (off : UInt64) (hf : off.toNat + 8 ≤ 464) :=
+    UInt64.ofNat_toNat (x := off) ▸ hA3 ▸ wSlot_u64 (j := 3) (by decide) off.toNat (hS3.symm ▸ hf)
+  have hD3Pk (off : UInt64) (hf : off.toNat + 32 ≤ 464) :=
+    UInt64.ofNat_toNat (x := off) ▸ hA3 ▸ wSlot_pk (j := 3) (by decide) off.toNat (hS3.symm ▸ hf)
+  have hDexMag : byteArrayReadU32 d'.data DexOff.magic.toNat = MAGIC_DEX := congrArg Dex.magic rD'
+  have hDexDec : byteArrayRead d'.data DexOff.decimals.toNat = 6 := congrArg Dex.decimals rD'
+  have hDexBump : byteArrayRead d'.data DexOff.vaultBump.toNat = 2 := congrArg Dex.vaultBump rD'
+  have hDexMint : byteArrayReadPubkey d'.data DexOff.quoteMint.toNat = wQuoteMint :=
+    congrArg Dex.quoteMint rD'
+  have hDexVault : byteArrayReadPubkey d'.data DexOff.vaultPda.toNat = wDexVault :=
+    congrArg Dex.vaultPda rD'
+  have hDexVBal : byteArrayReadU64 d'.data DexOff.vaultBalance.toNat = 1000 :=
+    congrArg Dex.vaultBalance rD'
+  have hDexTRew : byteArrayReadU64 d'.data DexOff.totalRewards.toNat = 500 :=
+    congrArg Dex.totalRewards rD'
+  have hMktMag : byteArrayReadU32 m'.data MktOff.magic.toNat = MAGIC_MARKET :=
+    congrArg Market.magic rM'
+  have hMktDex : byteArrayReadPubkey m'.data MktOff.dex.toNat = wDexKey := congrArg Market.dex rM'
+  have hMktRecip : byteArrayReadPubkey m'.data MktOff.rewardRecipient.toNat = wRewAuth :=
+    congrArg Market.rewardRecipient rM'
+  have hMktRew : byteArrayReadU64 m'.data MktOff.rewardAccrued.toNat = 500 :=
+    congrArg Market.rewardAccrued rM'
   exact
     { txAlloc := by
         change (0 : UInt64) ≤ MAX_TX_DATA_ALLOC
@@ -172,24 +209,26 @@ theorem wStart_claimPre :
         decide
       lens := hLens
       slotsDisj := hDisj
-      dexOwn := (hOwn 2 (by decide) rfl wDb1_dex).trans hK9.symm
-      dexLen := hLen 2 (by decide) hD2
-      dexMagic := wSlot_fU32 (j := 2) (by decide) hD2 DexOff.magic (by decide) MAGIC_DEX (by decide)
-      mktOwn := (hOwn 3 (by decide) rfl wDb1_mkt).trans hK9.symm
-      mktLen := hLen 3 (by decide) hD3
-      mktMagic := wSlot_fU32 (j := 3) (by decide) hD3 MktOff.magic (by decide) MAGIC_MARKET (by decide)
-      mktDex := hK2.trans
-        (wSlot_fPk (j := 3) (by decide) hD3 MktOff.dex (by decide) wDexKey (by decide)).symm
+      dexOwn := by
+        rw [wSlot_own (j := 2) (by decide), hA2, od', hK9]
+      dexLen := by
+        rw [wSlot_len (j := 2) (by decide), hA2, sd']
+        rfl
+      dexMagic := (hD2U32 DexOff.magic (by decide)).trans hDexMag
+      mktOwn := by
+        rw [wSlot_own (j := 3) (by decide), hA3, om', hK9]
+      mktLen := by
+        rw [wSlot_len (j := 3) (by decide), hA3, sm']
+        rfl
+      mktMagic := (hD3U32 MktOff.magic (by decide)).trans hMktMag
+      mktDex := hK2.trans ((hD3Pk MktOff.dex (by decide)).trans hMktDex).symm
       authNZ := by
-        rw [wSlot_fPk (j := 3) (by decide) hD3 MktOff.rewardRecipient (by decide) wRewAuth (by decide)]
+        rw [hD3Pk MktOff.rewardRecipient (by decide), hMktRecip]
         decide
-      authEq := hK4.trans
-        (wSlot_fPk (j := 3) (by decide) hD3 MktOff.rewardRecipient (by decide) wRewAuth (by decide)).symm
+      authEq := hK4.trans ((hD3Pk MktOff.rewardRecipient (by decide)).trans hMktRecip).symm
       tokKey := hK8
-      dexMint := hK5.trans
-        (wSlot_fPk (j := 2) (by decide) hD2 DexOff.quoteMint (by decide) wQuoteMint (by decide)).symm
-      dexVault := hK6.trans
-        (wSlot_fPk (j := 2) (by decide) hD2 DexOff.vaultPda (by decide) wDexVault (by decide)).symm
+      dexMint := hK5.trans ((hD2Pk DexOff.quoteMint (by decide)).trans hDexMint).symm
+      dexVault := hK6.trans ((hD2Pk DexOff.vaultPda (by decide)).trans hDexVault).symm
       mintOwn := hOwn 5 (by decide) rfl wDb1_mint
       vaultOwn := hOwn 6 (by decide) rfl wDb1_dv
       destOwn := hOwn 7 (by decide) rfl wDb1_qv
@@ -198,7 +237,7 @@ theorem wStart_claimPre :
       destSz := hLen 7 (by decide) hD7
       mintInit := wSlot_fU8 (j := 5) (by decide) hD5 45 (by decide) 1 (by decide)
       mintDec := (wSlot_fU8 (j := 5) (by decide) hD5 44 (by decide) 6 (by decide)).trans
-        (wSlot_fU8 (j := 2) (by decide) hD2 DexOff.decimals (by decide) 6 (by decide)).symm
+        ((hD2U8 DexOff.decimals (by decide)).trans hDexDec).symm
       vaultInit := wSlot_fU8 (j := 6) (by decide) hD6 108 (by decide) 1 (by decide)
       destInit := wSlot_fU8 (j := 7) (by decide) hD7 108 (by decide) 1 (by decide)
       vaultMint := by
@@ -217,13 +256,13 @@ theorem wStart_claimPre :
         decide)
       amtPos := by decide
       rewGe := by
-        rw [wSlot_fU64 (j := 3) (by decide) hD3 MktOff.rewardAccrued (by decide) 500 (by decide)]
+        rw [hD3U64 MktOff.rewardAccrued (by decide), hMktRew]
         decide
       totGe := by
-        rw [wSlot_fU64 (j := 2) (by decide) hD2 DexOff.totalRewards (by decide) 500 (by decide)]
+        rw [hD2U64 DexOff.totalRewards (by decide), hDexTRew]
         decide
       vBalGe := by
-        rw [wSlot_fU64 (j := 2) (by decide) hD2 DexOff.vaultBalance (by decide) 1000 (by decide)]
+        rw [hD2U64 DexOff.vaultBalance (by decide), hDexVBal]
         decide
       debit := by
         unfold splBalance
@@ -234,8 +273,7 @@ theorem wStart_claimPre :
         rw [wSlot_fU64 (j := 7) (by decide) hD7 64 (by decide) 10 (by decide)]
         decide
       dexVaultPda := by
-        rw [hK2, wSlot_fU8 (j := 2) (by decide) hD2 DexOff.vaultBump (by decide) 2 (by decide),
-          hK9, hK6]
+        rw [hK2, hD2U8 DexOff.vaultBump (by decide), hDexBump, hK9, hK6]
         exact wDexVaultPda
       dexVaultOffCurve := by
         rw [hK6]

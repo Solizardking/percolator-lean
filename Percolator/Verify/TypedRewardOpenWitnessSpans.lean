@@ -13,6 +13,7 @@ open Percolator Percolator.Core Percolator.RewardModule
 open Percolator.Verify.TypedRewardAccountDbTrace
 open Percolator.Verify.TypedRewardLinkedDefs
 open Percolator.Verify.TypedRewardOpenWitnessData
+open Percolator.Verify.TypedRewardOpenWitnessTrade
 open Percolator.Verify.TypedRewardOpenWitnessFixture
 open Percolator.Verify.TypedRewardOpenWitnessClaim
 open Percolator.Verify.TypedRewardOpenWitnessInst
@@ -37,7 +38,7 @@ private theorem validAccSlot_of_mem_eq {s1 s2 : SvmState} {p : Ptr} {spec : Seri
     simp only [hd, Bool.false_eq_true, ↓reduceIte, hU8, hPk, hU64] at h ⊢
     exact h
 
-def wBundle :
+noncomputable def wBundle :
     TxSlotBundle wDb1 wStartTx.metas wStartTx.signers wStartTx.ix wProgId 10 :=
   { hB := wStart_bounds
     hLen := by decide

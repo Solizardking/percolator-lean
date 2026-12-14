@@ -32,7 +32,7 @@ private theorem dp_off_bounds {a : AccountView} {off : UInt64} {len w : Nat}
     u64_add_toNat_noWrap (by omega)
   omega
 
-theorem startEpoch_linked_dispatch {s : SvmState}
+theorem startEpoch_linked_dispatch_full {s : SvmState}
     {cfg ep dex mkt auth mint vault qVault tok prog : AccountView}
     {ix : LeanSVM.ByteSlice} {progId : Ptr}
     (H : StartLinkedPre s cfg ep dex mkt auth mint vault qVault tok prog ix progId) :
@@ -46,7 +46,12 @@ theorem startEpoch_linked_dispatch {s : SvmState}
       sPost.readU64 (ep + ABI.accDataLenOffset) = s.readU64 (ep + ABI.accDataLenOffset) ∧
       sPost.readU64 (mkt + ABI.accDataLenOffset) = s.readU64 (mkt + ABI.accDataLenOffset) ∧
       sPost.readU64 (vault + ABI.accDataLenOffset) = s.readU64 (vault + ABI.accDataLenOffset) ∧
-      sPost.readU64 (qVault + ABI.accDataLenOffset) = s.readU64 (qVault + ABI.accDataLenOffset) := by
+      sPost.readU64 (qVault + ABI.accDataLenOffset) = s.readU64 (qVault + ABI.accDataLenOffset) ∧
+      sPost.readU64 (ep.dataPtr + EpochOff.epochId) = 1 ∧
+      sPost.readU64 (ep.dataPtr + EpochOff.virtBids) = 510 ∧
+      sPost.readU64 (ep.dataPtr + EpochOff.endSlot) = 21 ∧
+      sPost.readU64 (ep.dataPtr + EpochOff.quotePaid) = 0 ∧
+      sPost.readU64 (cfg.dataPtr + RewOff.rolloverQuote) = 0 := by
   obtain ⟨sMid, hA7, hSpM, hSlM, hTxM, hHdM, hCpM, hBsM, hLkM, hPrM,
     hR0, hR1, hR2, hR3, hR4, hR5, hR6, hOutM⟩ :=
     accs7_stores_exec dex mkt auth mint vault qVault tok s H.sp
@@ -148,7 +153,7 @@ theorem startEpoch_linked_dispatch {s : SvmState}
   rw [hPreQMid] at hDst'
   rw [hPreVMid] at hVlt'
   rw [hPreMMid] at hMkt'
-  obtain ⟨sPost, hTail, hPotP, hActP, _, hOutP⟩ :=
+  obtain ⟨sPost, hTail, hPotP, hActP, hRollP, hOutP⟩ :=
     startEpochTail_exec (hSpT.trans (congrArg (· - 632) hSpM)) (hSlT.trans (hSlM.trans H.slot))
       ((hCfgT RewOff.rolloverQuote (by decide)).trans H.cfgRoll)
       ((hCfgT RewOff.minBatchQuote (by decide)).trans H.cfgMin)
@@ -156,6 +161,14 @@ theorem startEpoch_linked_dispatch {s : SvmState}
       ((hCfgT RewOff.epochSlots (by decide)).trans H.cfgEpSl)
       ((hCfgT RewOff.activeEpochId (by decide)).trans H.cfgActId)
       H.cfgValid H.epValid H.cfgEpDisj
+  obtain ⟨hIdP, hVirtP, hEndP, hPaidP⟩ :=
+    startEpochTail_extra (hSpT.trans (congrArg (· - 632) hSpM)) (hSlT.trans (hSlM.trans H.slot))
+      ((hCfgT RewOff.rolloverQuote (by decide)).trans H.cfgRoll)
+      ((hCfgT RewOff.minBatchQuote (by decide)).trans H.cfgMin)
+      ((hCfgT RewOff.reserveRateE6 (by decide)).trans H.cfgRate)
+      ((hCfgT RewOff.epochSlots (by decide)).trans H.cfgEpSl)
+      ((hCfgT RewOff.activeEpochId (by decide)).trans H.cfgActId)
+      H.cfgValid H.epValid H.cfgEpDisj hTail
   have hBumpM : sMid.mem (cfg.dataPtr + RewOff.pdaBump) = 0 := by
     have hB := H.cfgValid.field_noWrap (off := RewOff.pdaBump) (w := 1) (by decide)
     have hLo : STACK_MEM_HI.toNat ≤ (cfg.dataPtr + RewOff.pdaBump).toNat := by
@@ -233,9 +246,28 @@ theorem startEpoch_linked_dispatch {s : SvmState}
     (hLenP vault (H.claimPre.mems vault (by simp)) (H.tailDisj vault (by simp)).1).trans
       (hDLv.trans (hLensM vault (by simp))),
     (hLenP qVault (H.claimPre.mems qVault (by simp)) (H.tailDisj qVault (by simp)).1).trans
-      (hDLq.trans (hLensM qVault (by simp)))⟩
+      (hDLq.trans (hLensM qVault (by simp))),
+    hIdP, hVirtP, hEndP, hPaidP, hRollP⟩
+
+theorem startEpoch_linked_dispatch {s : SvmState}
+    {cfg ep dex mkt auth mint vault qVault tok prog : AccountView}
+    {ix : LeanSVM.ByteSlice} {progId : Ptr}
+    (H : StartLinkedPre s cfg ep dex mkt auth mint vault qVault tok prog ix progId) :
+    ∃ sPost, RewardModule.dispatch ACC_MEM_LO s = .ok () sPost ∧
+      sPost.readU64 (qVault.dataPtr + 64) = 510 ∧
+      sPost.readU64 (cfg.dataPtr + RewOff.activeQuote) = 510 ∧
+      sPost.readU64 (ep.dataPtr + EpochOff.quotePot) = 510 ∧
+      sPost.readU64 (vault.dataPtr + 64) = 500 ∧
+      sPost.readU64 (mkt.dataPtr + MktOff.rewardAccrued) = 0 ∧
+      sPost.readU64 (cfg + ABI.accDataLenOffset) = s.readU64 (cfg + ABI.accDataLenOffset) ∧
+      sPost.readU64 (ep + ABI.accDataLenOffset) = s.readU64 (ep + ABI.accDataLenOffset) ∧
+      sPost.readU64 (mkt + ABI.accDataLenOffset) = s.readU64 (mkt + ABI.accDataLenOffset) ∧
+      sPost.readU64 (vault + ABI.accDataLenOffset) = s.readU64 (vault + ABI.accDataLenOffset) ∧
+      sPost.readU64 (qVault + ABI.accDataLenOffset) = s.readU64 (qVault + ABI.accDataLenOffset) := by
+  obtain ⟨sPost, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, -⟩ := startEpoch_linked_dispatch_full H
+  exact ⟨sPost, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11⟩
 
 end Percolator.Verify.TypedRewardOpenWitnessStart
 
-#print axioms Percolator.Verify.TypedRewardOpenWitnessStart.startEpoch_linked_dispatch
+#print axioms Percolator.Verify.TypedRewardOpenWitnessStart.startEpoch_linked_dispatch_full
 #eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedRewardOpenWitnessStart."

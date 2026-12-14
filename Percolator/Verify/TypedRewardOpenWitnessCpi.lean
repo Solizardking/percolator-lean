@@ -3,7 +3,7 @@ import LeanSVM.Verify.ConstructiveCpiFwd
 
 /-!
 Constructive forward execution of `claimBody` (`cpiClaimReward`) through the real linked Core
-CPI handler (`calleeLinkedProgramCpiHandler` + `Core.dispatch` Op 12 + nested SPL transfer).
+CPI handler (`calleeLinkedProgramCpiHandler` + `Core.dispatch` Op 21 + nested SPL transfer).
 -/
 
 namespace Percolator.Verify.TypedRewardOpenWitnessCpi

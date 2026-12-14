@@ -261,7 +261,7 @@ theorem core_handleClaimReward_exists {s : SvmState} {input : Ptr}
     · exact .inr (.inr (.inl c))
     · exact .inr (.inr (.inr d)), hBs⟩
 
-/-- Compiled `Core.dispatch` constructive existence for Op 12 (`ClaimReward`). -/
+/-- Compiled `Core.dispatch` constructive existence for Op 21 (`ClaimReward`). -/
 theorem core_dispatch_claimReward_exists {s : SvmState} {input : Ptr}
     {n : UInt64} {acc0 dex mkt rewAuth mint vaultPda destTok tokProg : AccountView}
     {ix : LeanSVM.ByteSlice} {progId : Ptr} {amount : UInt64}

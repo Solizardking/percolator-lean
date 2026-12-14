@@ -1,7 +1,7 @@
 import Percolator.Verify.TypedRewardOpenWitnessMeta
 
 /-!
-Callee slot disjointness, `CoreBaselineOk`, and compiled `Core.dispatch` Op 12 discharge for
+Callee slot disjointness, `CoreBaselineOk`, and compiled `Core.dispatch` Op 21 discharge for
 the 7-account `cpiClaimReward` CPI.
 -/
 

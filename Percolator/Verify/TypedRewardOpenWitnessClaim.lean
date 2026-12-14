@@ -11,11 +11,9 @@ namespace Percolator.Verify.TypedRewardOpenWitnessClaim
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open LeanSVM.Verify.WireAuto LeanSVM.Verify.WireAuto.CpiBufAuto
 open Percolator Percolator.Core Percolator.RewardModule
-open Percolator.Verify.TypedRewardAccountDbTrace
-open Percolator.Verify.TypedRewardLinkedDefs
-open Percolator.Verify.TypedRewardOpenWitnessData
-open Percolator.Verify.TypedRewardOpenWitnessFixture
-open Percolator.Verify.TypedRewardOpenWitnessSpl
+open Percolator.Verify.TypedRewardAccountDbTrace Percolator.Verify.TypedRewardLinkedDefs
+open Percolator.Verify.TypedRewardOpenWitnessData Percolator.Verify.TypedRewardOpenWitnessTrade
+open Percolator.Verify.TypedRewardOpenWitnessFixture Percolator.Verify.TypedRewardOpenWitnessSpl
 open Percolator.Verify.TypedRewardOpenWitnessMarshal
 
 private theorem findKeyIdx_none_of_not_mem (k : Pubkey) :
@@ -74,45 +72,50 @@ theorem wStart_nd {j : Nat} (hj : j < wStartTx.metas.length) :
 
 private theorem wDb1_meta_size_le (m : TxAccMeta) (hm : m ∈ wStartTx.metas) :
     (wDb1.acctOrEmpty m.key).data.size ≤ 500 := by
-  have hEmpty (k : Pubkey)
-      (h1 : (k == wCfgKey) = false) (h2 : (k == wEpKey) = false) (h3 : (k == wDexKey) = false)
-      (h4 : (k == wMktKey) = false) (h5 : (k == wQuoteMint) = false)
-      (h6 : (k == wDexVault) = false) (h7 : (k == wQuoteVault) = false)
-      (h8 : (k == wTargetEscrow) = false) (h9 : (k == wForeignKey) = false) :
+  have hUnch {k : Pubkey} (h1 : k ≠ wDexKey) (h2 : k ≠ wMktKey) (h3 : k ≠ wPflL) (h4 : k ≠ wPflS)
+      (hLe : (wDb0.acctOrEmpty k).data.size ≤ 500) : (wDb1.acctOrEmpty k).data.size ≤ 500 := by
+    rw [wDb1_acctOrEmpty_eq h1 h2 h3 h4]
+    exact hLe
+  have hEmpty {k : Pubkey} (h : wAccts0 k = none) : (wDb0.acctOrEmpty k).data.size ≤ 500 := by
+    unfold Chain.acctOrEmpty wDb0
+    dsimp only
+    rw [h]
+    exact Nat.zero_le _
+  have hNone {k : Pubkey} (h0 : k ≠ wCfgKey ∧ k ≠ wEpKey ∧ k ≠ wBidRec ∧ k ≠ wDexKey ∧
+      k ≠ wMktKey ∧ k ≠ wPflL ∧ k ≠ wPflS ∧ k ≠ wQuoteMint ∧ k ≠ wTargetMint ∧
+      k ≠ wDexVault ∧ k ≠ wQuoteVault ∧ k ≠ wTargetEscrow ∧ k ≠ wBidder ∧
+      k ≠ wBidderTargetTok ∧ k ≠ wBidderQuoteTok) : wAccts0 k = none := by
+    rcases h0 with ⟨c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13, c14, c15⟩
+    unfold wAccts0
+    rw [ite_eq_right c1, ite_eq_right c2, ite_eq_right c3, ite_eq_right c4, ite_eq_right c5,
+      ite_eq_right c6, ite_eq_right c7, ite_eq_right c8, ite_eq_right c9, ite_eq_right c10,
+      ite_eq_right c11, ite_eq_right c12, ite_eq_right c13, ite_eq_right c14, ite_eq_right c15]
+  have hBa {k : Pubkey} {o : Pubkey} {n : Nat} {f : Nat → UInt8}
+      (h1 : k ≠ wDexKey) (h2 : k ≠ wMktKey) (h3 : k ≠ wPflL) (h4 : k ≠ wPflS)
+      (hA : wDb0.acctOrEmpty k = mkAcct k o (baOfFn n f)) (hn : n ≤ 500) :
       (wDb1.acctOrEmpty k).data.size ≤ 500 := by
-    unfold wDb1
-    rw [wDb_acct_empty _ _ _ _ _ h1 h2 h3 h4 h5 h6 h7 h8 h9]
-    change ByteArray.empty.size ≤ 500
-    decide
+    rw [wDb1_acctOrEmpty_eq h1 h2 h3 h4, hA]
+    exact (baOfFn_size n f).symm ▸ hn
   simp only [wStartTx, List.mem_cons, List.not_mem_nil, or_false] at hm
   rcases hm with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  · unfold wDb1
-    rw [wDb_acct_cfg]
-    simp [mkAcct, wCfgData, baOfFn_size]
-  · unfold wDb1
-    rw [wDb_acct_ep]
-    simp [mkAcct, wEpData, baOfFn_size]
-  · unfold wDb1
-    rw [wDb_acct_dex]
-    simp [mkAcct, wDexData, baOfFn_size]
-  · unfold wDb1
-    rw [wDb_acct_mkt]
-    simp [mkAcct, wMktData, baOfFn_size]
-  · exact hEmpty _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-      (by decide) (by decide) (by decide)
-  · unfold wDb1
-    rw [wDb_acct_mint]
-    simp [mkAcct, wMintData, baOfFn_size]
-  · unfold wDb1
-    rw [wDb_acct_dv]
-    simp [mkAcct, wSplAcctData, baOfFn_size]
-  · unfold wDb1
-    rw [wDb_acct_qv]
-    simp [mkAcct, wSplAcctData, baOfFn_size]
-  · exact hEmpty _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-      (by decide) (by decide) (by decide)
-  · exact hEmpty _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-      (by decide) (by decide) (by decide)
+  · exact hBa (by decide) (by decide) (by decide) (by decide) wDb0_acct_cfg (by decide)
+  · exact hBa (by decide) (by decide) (by decide) (by decide) wDb0_acct_ep (by decide)
+  · obtain ⟨d', hd', -, sd', -⟩ := wDb1_dex_ex
+    unfold Chain.acctOrEmpty
+    dsimp only
+    rw [hd']
+    exact sd'.symm ▸ by decide
+  · obtain ⟨m', hm', -, sm', -⟩ := wDb1_mkt_ex
+    unfold Chain.acctOrEmpty
+    dsimp only
+    rw [hm']
+    exact sm'.symm ▸ by decide
+  · exact hUnch (by decide) (by decide) (by decide) (by decide) (hEmpty (hNone (by decide)))
+  · exact hBa (by decide) (by decide) (by decide) (by decide) wDb0_acct_qMint (by decide)
+  · exact hBa (by decide) (by decide) (by decide) (by decide) wDb0_acct_dv (by decide)
+  · exact hBa (by decide) (by decide) (by decide) (by decide) wDb0_acct_qv (by decide)
+  · exact hUnch (by decide) (by decide) (by decide) (by decide) (hEmpty (hNone (by decide)))
+  · exact hUnch (by decide) (by decide) (by decide) (by decide) (hEmpty (hNone (by decide)))
 
 private theorem stride_le_of_dataLen (s : SerializedAccSpec) (h : s.dataLen.toNat ≤ 500) :
     s.stride.toNat ≤ 11000 := by
@@ -189,10 +192,10 @@ theorem wStart_bound : wStartTx.Bound wLayout0 wDb1 :=
     fun _ => rfl, fun h => absurd h (by decide), fun h => absurd h (by decide),
     fun h => absurd h (by decide), defaultCpiHandler_satisfies_cpiPolicyAgaveStrict wProgId⟩
 
-def wSpecs : List SerializedAccSpec := txAccSpecs wDb1 wStartTx.metas wStartTx.signers
-def wSPre : SvmState := serializeTx wDb1 wStartTx.metas wStartTx.signers wStartTx.ix wProgId
-def wS0 : SvmState := serializeLinked wStartTx wLayout0 wCoreProg wDb1
-def wSlot (j : Nat) : AccountView := accPtr ACC_MEM_LO wSpecs j
+noncomputable def wSpecs : List SerializedAccSpec := txAccSpecs wDb1 wStartTx.metas wStartTx.signers
+noncomputable def wSPre : SvmState := serializeTx wDb1 wStartTx.metas wStartTx.signers wStartTx.ix wProgId
+noncomputable def wS0 : SvmState := serializeLinked wStartTx wLayout0 wCoreProg wDb1
+noncomputable def wSlot (j : Nat) : AccountView := accPtr ACC_MEM_LO wSpecs j
 
 theorem wS0_mem : wS0.mem = wSPre.mem := rfl
 theorem wS0_priv : wS0.callerSlotPrivileges = wSPre.callerSlotPrivileges := rfl

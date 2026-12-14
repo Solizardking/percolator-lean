@@ -1,8 +1,8 @@
-import Percolator.Verify.TypedRewardOpenWitnessData
+import Percolator.Verify.TypedRewardOpenWitnessTrade
 
 /-!
-Concrete witness invariant, foreign step, and Agave transaction-bound proofs for Percolator
-Issue `#151`.
+Account lookup lemmas on `wDb0` and `CompleteRewardDbInv wRewAuth wLayout0 wDb0` for the
+Core+Reward-consistent Percolator Issue `#151` witness.
 -/
 
 namespace Percolator.Verify.TypedRewardOpenWitnessFixture
@@ -13,68 +13,110 @@ open Percolator.Verify.TypedRewardAccountDbTrace
 open Percolator.Verify.TypedRewardAccountDbComplete
 open Percolator.Verify.TypedRewardLinkedDefs
 open Percolator.Verify.TypedRewardOpenWitnessData
+open Percolator.Verify.TypedRewardOpenWitnessTrade
 
-theorem wDb_acct_cfg (v t r : UInt64) (fd : ByteArray) :
-    (mkWDb v t r fd).acctOrEmpty wCfgKey = mkAcct wCfgKey wProgId wCfgData := by
-  unfold Chain.acctOrEmpty mkWDb wAccts
-  simp
+theorem wDb0_acct_cfg : wDb0.acctOrEmpty wCfgKey = mkAcct wCfgKey wProgId wCfgData := by
+  unfold Chain.acctOrEmpty wDb0
+  dsimp only
+  unfold wAccts0
+  rw [ite_eq_left rfl]
 
-theorem wDb_acct_ep (v t r : UInt64) (fd : ByteArray) :
-    (mkWDb v t r fd).acctOrEmpty wEpKey = mkAcct wEpKey wProgId wEpData := by
-  unfold Chain.acctOrEmpty mkWDb wAccts
-  simp [show (wEpKey == wCfgKey) = false by decide]
+theorem wDb0_acct_ep : wDb0.acctOrEmpty wEpKey = mkAcct wEpKey wProgId wEpData := by
+  unfold Chain.acctOrEmpty wDb0
+  dsimp only
+  unfold wAccts0
+  rw [ite_eq_right (by decide), ite_eq_left rfl]
 
-theorem wDb_acct_dex (v t r : UInt64) (fd : ByteArray) :
-    (mkWDb v t r fd).acctOrEmpty wDexKey = mkAcct wDexKey wCoreProg (wDexData v t) := by
-  unfold Chain.acctOrEmpty mkWDb wAccts
-  simp [show (wDexKey == wCfgKey) = false by decide, show (wDexKey == wEpKey) = false by decide]
+theorem wDb0_acct_bidRec :
+    wDb0.acctOrEmpty wBidRec = mkAcctLam wBidRec wProgId 100 wBidRecData := by
+  unfold Chain.acctOrEmpty wDb0
+  dsimp only
+  unfold wAccts0
+  rw [ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_left rfl]
 
-theorem wDb_acct_mkt (v t r : UInt64) (fd : ByteArray) :
-    (mkWDb v t r fd).acctOrEmpty wMktKey = mkAcct wMktKey wCoreProg (wMktData r) := by
-  unfold Chain.acctOrEmpty mkWDb wAccts
-  simp [show (wMktKey == wCfgKey) = false by decide, show (wMktKey == wEpKey) = false by decide,
-    show (wMktKey == wDexKey) = false by decide]
+theorem wDb0_acct_qMint :
+    wDb0.acctOrEmpty wQuoteMint = mkAcct wQuoteMint splTokenProgId wQuoteMintData := by
+  unfold Chain.acctOrEmpty wDb0
+  dsimp only
+  unfold wAccts0
+  rw [ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide),
+    ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide),
+    ite_eq_right (by decide), ite_eq_left rfl]
 
-theorem wDb_acct_mint (v t r : UInt64) (fd : ByteArray) :
-    (mkWDb v t r fd).acctOrEmpty wQuoteMint = mkAcct wQuoteMint splTokenProgId wMintData := by
-  unfold Chain.acctOrEmpty mkWDb wAccts
-  simp [show (wQuoteMint == wCfgKey) = false by decide, show (wQuoteMint == wEpKey) = false by decide,
-    show (wQuoteMint == wDexKey) = false by decide, show (wQuoteMint == wMktKey) = false by decide]
+theorem wDb0_acct_tMint :
+    wDb0.acctOrEmpty wTargetMint = mkAcct wTargetMint splTokenProgId wTargetMintData := by
+  unfold Chain.acctOrEmpty wDb0
+  dsimp only
+  unfold wAccts0
+  rw [ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide),
+    ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide),
+    ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_left rfl]
 
-theorem wDb_acct_dv (v t r : UInt64) (fd : ByteArray) :
-    (mkWDb v t r fd).acctOrEmpty wDexVault =
-      mkAcct wDexVault splTokenProgId (wSplAcctData wQuoteMint wDexVault v) := by
-  unfold Chain.acctOrEmpty mkWDb wAccts
-  simp [show (wDexVault == wCfgKey) = false by decide, show (wDexVault == wEpKey) = false by decide,
-    show (wDexVault == wDexKey) = false by decide, show (wDexVault == wMktKey) = false by decide,
-    show (wDexVault == wQuoteMint) = false by decide]
+theorem wDb0_acct_dv :
+    wDb0.acctOrEmpty wDexVault =
+      mkAcct wDexVault splTokenProgId (wSplAcctData wQuoteMint wDexVault 1000) := by
+  unfold Chain.acctOrEmpty wDb0
+  dsimp only
+  unfold wAccts0
+  rw [ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide),
+    ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide),
+    ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_left rfl]
 
-theorem wDb_acct_qv (v t r : UInt64) (fd : ByteArray) :
-    (mkWDb v t r fd).acctOrEmpty wQuoteVault =
+theorem wDb0_acct_qv :
+    wDb0.acctOrEmpty wQuoteVault =
       mkAcct wQuoteVault splTokenProgId (wSplAcctData wQuoteMint wRewAuth 10) := by
-  unfold Chain.acctOrEmpty mkWDb wAccts
-  simp [show (wQuoteVault == wCfgKey) = false by decide, show (wQuoteVault == wEpKey) = false by decide,
-    show (wQuoteVault == wDexKey) = false by decide, show (wQuoteVault == wMktKey) = false by decide,
-    show (wQuoteVault == wQuoteMint) = false by decide, show (wQuoteVault == wDexVault) = false by decide]
+  unfold Chain.acctOrEmpty wDb0
+  dsimp only
+  unfold wAccts0
+  rw [ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide),
+    ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide),
+    ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide),
+    ite_eq_right (by decide), ite_eq_left rfl]
 
-theorem wDb_acct_te (v t r : UInt64) (fd : ByteArray) :
-    (mkWDb v t r fd).acctOrEmpty wTargetEscrow =
+theorem wDb0_acct_te :
+    wDb0.acctOrEmpty wTargetEscrow =
       mkAcct wTargetEscrow splTokenProgId (wSplAcctData wTargetMint wRewAuth 0) := by
-  unfold Chain.acctOrEmpty mkWDb wAccts
-  simp [show (wTargetEscrow == wCfgKey) = false by decide, show (wTargetEscrow == wEpKey) = false by decide,
-    show (wTargetEscrow == wDexKey) = false by decide, show (wTargetEscrow == wMktKey) = false by decide,
-    show (wTargetEscrow == wQuoteMint) = false by decide, show (wTargetEscrow == wDexVault) = false by decide,
-    show (wTargetEscrow == wQuoteVault) = false by decide]
+  unfold Chain.acctOrEmpty wDb0
+  dsimp only
+  unfold wAccts0
+  rw [ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide),
+    ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide),
+    ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide),
+    ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_left rfl]
 
-theorem wDb_acct_empty (v t r : UInt64) (fd : ByteArray) (k : Pubkey)
-    (h1 : (k == wCfgKey) = false) (h2 : (k == wEpKey) = false) (h3 : (k == wDexKey) = false)
-    (h4 : (k == wMktKey) = false) (h5 : (k == wQuoteMint) = false) (h6 : (k == wDexVault) = false)
-    (h7 : (k == wQuoteVault) = false) (h8 : (k == wTargetEscrow) = false)
-    (h9 : (k == wForeignKey) = false) :
-    (mkWDb v t r fd).acctOrEmpty k =
-      { key := k, owner := Pubkey.zero, lamports := 0, data := ByteArray.empty, executable := false } := by
-  unfold Chain.acctOrEmpty mkWDb wAccts
-  simp [h1, h2, h3, h4, h5, h6, h7, h8, h9]
+theorem wDb0_acct_bidder :
+    wDb0.acctOrEmpty wBidder = mkAcctLam wBidder Pubkey.zero 1000 ByteArray.empty := by
+  unfold Chain.acctOrEmpty wDb0
+  dsimp only
+  unfold wAccts0
+  rw [ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide),
+    ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide),
+    ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide),
+    ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_left rfl]
+
+theorem wDb0_acct_bTT :
+    wDb0.acctOrEmpty wBidderTargetTok =
+      mkAcct wBidderTargetTok splTokenProgId (wSplAcctData wTargetMint wBidder 510) := by
+  unfold Chain.acctOrEmpty wDb0
+  dsimp only
+  unfold wAccts0
+  rw [ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide),
+    ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide),
+    ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide),
+    ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide),
+    ite_eq_right (by decide), ite_eq_left rfl]
+
+theorem wDb0_acct_bQT :
+    wDb0.acctOrEmpty wBidderQuoteTok =
+      mkAcct wBidderQuoteTok splTokenProgId (wSplAcctData wQuoteMint wBidder 0) := by
+  unfold Chain.acctOrEmpty wDb0
+  dsimp only
+  unfold wAccts0
+  rw [ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide),
+    ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide),
+    ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide),
+    ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide),
+    ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_left rfl]
 
 theorem wDb_word_eq {c : AccountDb} {k : Pubkey} {n : Nat} {f : Nat → UInt8}
     (hD : dbData c k = baOfFn n f) (off : UInt64) (h : off.toNat + 7 < n) (v : UInt64)
@@ -118,20 +160,24 @@ theorem wDb_u32_eq {c : AccountDb} {k : Pubkey} {n : Nat} {f : Nat → UInt8}
   exact hv
 
 theorem wDb0_cfg_d : dbData wDb0 wCfgKey = wCfgData := by
-  unfold dbData wDb0
-  rw [wDb_acct_cfg]
+  unfold dbData
+  rw [wDb0_acct_cfg]
   rfl
 theorem wDb0_ep_d : dbData wDb0 wEpKey = wEpData := by
-  unfold dbData wDb0
-  rw [wDb_acct_ep]
+  unfold dbData
+  rw [wDb0_acct_ep]
+  rfl
+theorem wDb0_br_d : dbData wDb0 wBidRec = wBidRecData := by
+  unfold dbData
+  rw [wDb0_acct_bidRec]
   rfl
 theorem wDb0_qv_d : dbData wDb0 wQuoteVault = wSplAcctData wQuoteMint wRewAuth 10 := by
-  unfold dbData wDb0
-  rw [wDb_acct_qv]
+  unfold dbData
+  rw [wDb0_acct_qv]
   rfl
 theorem wDb0_te_d : dbData wDb0 wTargetEscrow = wSplAcctData wTargetMint wRewAuth 0 := by
-  unfold dbData wDb0
-  rw [wDb_acct_te]
+  unfold dbData
+  rw [wDb0_acct_te]
   rfl
 
 theorem wInitialInv : CompleteRewardDbInv wRewAuth wLayout0 wDb0 := by
@@ -148,18 +194,18 @@ theorem wInitialInv : CompleteRewardDbInv wRewAuth wLayout0 wDb0 := by
       notToken2022 := by decide
       cfgOwner := by
         dsimp only [wLayout0]
-        unfold dbOwner wDb0
-        rw [wDb_acct_cfg]
+        unfold dbOwner
+        rw [wDb0_acct_cfg]
         rfl
       quoteOwner := by
         dsimp only [wLayout0]
-        unfold dbOwner wDb0
-        rw [wDb_acct_qv]
+        unfold dbOwner
+        rw [wDb0_acct_qv]
         rfl
       targetOwner := Or.inl (by
         dsimp only [wLayout0]
-        unfold dbOwner wDb0
-        rw [wDb_acct_te]
+        unfold dbOwner
+        rw [wDb0_acct_te]
         rfl)
       activeOwner := fun _ h => by cases h
       settledOwner := fun _ h => by cases h
@@ -182,6 +228,7 @@ theorem wInitialInv : CompleteRewardDbInv wRewAuth wLayout0 wDb0 := by
       inactiveReceipts := fun _ => rfl
       binding := hBind }
   have hEpW0 := wDb_word_eq wDb0_ep_d BidOff.magic (by decide) 0 (by decide)
+  have hBrW0 := wDb_word_eq wDb0_br_d BidOff.magic (by decide) 0 (by decide)
   have hRec : RewardReceiptExact wLayout0 wDb0 :=
     { active := fun _ h => by cases h
       activeComplete := fun _ h => by cases h
@@ -189,13 +236,16 @@ theorem wInitialInv : CompleteRewardDbInv wRewAuth wLayout0 wDb0 := by
       settled := fun _ h => by cases h
       settledComplete := fun _ h => by cases h
       untracked := fun _ _ _ rc _ hB => by
-        rcases wDb_owner_cases 500 0 0 (ByteArray.mk #[1]) rc hB.1 with rfl | rfl
+        rcases wDb0_owner_cases rc hB.1 with rfl | rfl | rfl
         · have hM := hB.2.1
           change (dbWord wDb0 wCfgKey RewOff.magic).toUInt32 = MAGIC_BID at hM
           rw [hCfgMag] at hM
           exact absurd hM (by decide)
         · have hM := hB.2.1
           rw [hEpW0] at hM
+          exact absurd hM (by decide)
+        · have hM := hB.2.1
+          rw [hBrW0] at hM
           exact absurd hM (by decide) }
   have hEp : RewardEpochBinding wLayout0 wDb0 :=
     { cfgMagic := hCfgMag
@@ -220,73 +270,13 @@ theorem wInitialInv : CompleteRewardDbInv wRewAuth wLayout0 wDb0 := by
       targetMint := (wDb_pk_eq wDb0_te_d 0 (by decide) (by decide) wTargetMint (by decide)).trans
         (wDb_pk_eq wDb0_cfg_d RewOff.targetMint (by decide) (by decide) wTargetMint (by decide)).symm
       targetProgram := (show dbOwner wDb0 wTargetEscrow = splTokenProgId by
-        unfold dbOwner wDb0
-        rw [wDb_acct_te]
+        unfold dbOwner
+        rw [wDb0_acct_te]
         rfl).trans
         (wDb_pk_eq wDb0_cfg_d RewOff.targetTokProg (by decide) (by decide) splTokenProgId (by decide)).symm }
   exact ⟨hAcc, hRec, hEp, hCust⟩
 
-theorem wForeignStep : RewardDbForeignStep wLayout0 wDb0 wDb1 := by
-  have hQ0 : dbData wDb0 wQuoteVault = wSplAcctData wQuoteMint wRewAuth 10 := wDb0_qv_d
-  have hQ1 : dbData wDb1 wQuoteVault = wSplAcctData wQuoteMint wRewAuth 10 := by
-    unfold dbData wDb1
-    rw [wDb_acct_qv]
-    rfl
-  have hT0 : dbData wDb0 wTargetEscrow = wSplAcctData wTargetMint wRewAuth 0 := wDb0_te_d
-  have hT1 : dbData wDb1 wTargetEscrow = wSplAcctData wTargetMint wRewAuth 0 := by
-    unfold dbData wDb1
-    rw [wDb_acct_te]
-    rfl
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, UInt64.le_refl _⟩
-  · intro k hOwn
-    rcases wDb_owner_cases 500 0 0 (ByteArray.mk #[1]) k hOwn with rfl | rfl
-    · refine ⟨?_, ?_⟩
-      · unfold dbOwner wDb1
-        rw [wDb_acct_cfg]
-        rfl
-      · unfold dbData wDb1 wDb0
-        rw [wDb_acct_cfg, wDb_acct_cfg]
-    · refine ⟨?_, ?_⟩
-      · unfold dbOwner wDb1
-        rw [wDb_acct_ep]
-        rfl
-      · unfold dbData wDb1 wDb0
-        rw [wDb_acct_ep, wDb_acct_ep]
-  · intro k hNe hOwn
-    rcases wDb_owner_cases 1000 500 500 (ByteArray.mk #[2, 3, 4]) k hOwn with rfl | rfl
-    · exact absurd (by
-        unfold dbOwner wDb0
-        rw [wDb_acct_cfg]
-        rfl) hNe
-    · exact absurd (by
-        unfold dbOwner wDb0
-        rw [wDb_acct_ep]
-        rfl) hNe
-  · intro k hk
-    rcases hk with rfl | rfl
-    · dsimp only [wLayout0]
-      unfold dbOwner wDb1 wDb0
-      rw [wDb_acct_qv, wDb_acct_qv]
-    · dsimp only [wLayout0]
-      unfold dbOwner wDb1 wDb0
-      rw [wDb_acct_te, wDb_acct_te]
-  · intro k hk _ _
-    rcases hk with rfl | rfl
-    · dsimp only [wLayout0]
-      rw [hQ1, hQ0]
-    · dsimp only [wLayout0]
-      rw [hT1, hT0]
-  · change (byteArrayReadU64 (dbData wDb0 wQuoteVault) _).toNat ≤
-      (byteArrayReadU64 (dbData wDb1 wQuoteVault) _).toNat
-    rw [hQ0, hQ1]
-    exact Nat.le_refl _
-  · change (byteArrayReadU64 (dbData wDb0 wTargetEscrow) _).toNat ≤
-      (byteArrayReadU64 (dbData wDb1 wTargetEscrow) _).toNat
-    rw [hT0, hT1]
-    exact Nat.le_refl _
-
 end Percolator.Verify.TypedRewardOpenWitnessFixture
 
 #print axioms Percolator.Verify.TypedRewardOpenWitnessFixture.wInitialInv
-#print axioms Percolator.Verify.TypedRewardOpenWitnessFixture.wForeignStep
 #eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedRewardOpenWitnessFixture."

@@ -13,15 +13,16 @@ open Percolator Percolator.Core Percolator.RewardModule
 open Percolator.Verify.TypedRewardAccountDbTrace
 open Percolator.Verify.TypedRewardLinkedDefs
 open Percolator.Verify.TypedRewardOpenWitnessData
+open Percolator.Verify.TypedRewardOpenWitnessTrade
 open Percolator.Verify.TypedRewardOpenWitnessFixture
 open Percolator.Verify.TypedRewardOpenWitnessPre
 open Percolator.Verify.TypedRewardOpenWitnessClaim
 open Percolator.Verify.TypedRewardOpenWitnessInst
 open Percolator.Verify.TypedRewardOpenWitnessSpans
 
-abbrev wIx : LeanSVM.ByteSlice :=
+noncomputable abbrev wIx : LeanSVM.ByteSlice :=
   { ptr := afterAccsPtr ACC_MEM_LO wSpecs + 8, len := UInt64.ofNat wStartTx.ix.size }
-abbrev wProgIdPtr : Ptr :=
+noncomputable abbrev wProgIdPtr : Ptr :=
   afterAccsPtr ACC_MEM_LO wSpecs + 8 + UInt64.ofNat wStartTx.ix.size
 
 theorem wStart_pre :
@@ -35,10 +36,11 @@ theorem wStart_pre :
     change (wDb1.acctOrEmpty wEpKey).data = _
     rw [wDb1_ep]
     rfl
-  have hD3 : (wDb1.acctOrEmpty (wStartTx.metas[3]'(by decide)).key).data = wMktData 500 := by
-    change (wDb1.acctOrEmpty wMktKey).data = _
-    rw [wDb1_mkt]
-    rfl
+  obtain ⟨m', hm', -, sm', rM'⟩ := wDb1_mkt_ex
+  have hA3 : wDb1.acctOrEmpty (wStartTx.metas[3]'(by decide)).key = m' := by
+    change wDb1.acctOrEmpty wMktKey = m'
+    unfold Chain.acctOrEmpty
+    rw [hm']
   have hD6 : (wDb1.acctOrEmpty (wStartTx.metas[6]'(by decide)).key).data =
       wSplAcctData wQuoteMint wDexVault 1000 := by
     change (wDb1.acctOrEmpty wDexVault).data = _
@@ -209,11 +211,31 @@ theorem wStart_pre :
       cfgRate := wSlot_fU64 (j := 0) (by decide) hD0 RewOff.reserveRateE6 (by decide) 1000000 (by decide)
       cfgEpSl := wSlot_fU64 (j := 0) (by decide) hD0 RewOff.epochSlots (by decide) 11 (by decide)
       cfgActId := wSlot_fU64 (j := 0) (by decide) hD0 RewOff.activeEpochId (by decide) 0 (by decide)
-      mktRew := wSlot_fU64 (j := 3) (by decide) hD3 MktOff.rewardAccrued (by decide) 500 (by decide)
-      mktStatus := wSlot_fU8 (j := 3) (by decide) hD3 MktOff.status (by decide) 0 (by decide)
+      mktRew := by
+        have hS : (wDb1.acctOrEmpty (wStartTx.metas[3]'(by decide)).key).data.size = 464 := by
+          rw [hA3]
+          exact sm'
+        have hFit : MktOff.rewardAccrued.toNat + 8 ≤
+            (wDb1.acctOrEmpty (wStartTx.metas[3]'(by decide)).key).data.size := by
+          rw [hS]
+          decide
+        have h := wSlot_u64 (j := 3) (by decide) MktOff.rewardAccrued.toNat hFit
+        rw [UInt64.ofNat_toNat, hA3] at h
+        exact h.trans (congrArg Market.rewardAccrued rM')
+      mktStatus := by
+        have hS : (wDb1.acctOrEmpty (wStartTx.metas[3]'(by decide)).key).data.size = 464 := by
+          rw [hA3]
+          exact sm'
+        have hFit : MktOff.status.toNat <
+            (wDb1.acctOrEmpty (wStartTx.metas[3]'(by decide)).key).data.size := by
+          rw [hS]
+          decide
+        have h := wSlot_u8 (j := 3) (by decide) MktOff.status.toNat hFit
+        rw [UInt64.ofNat_toNat, hA3] at h
+        exact h.trans (congrArg Market.status rM')
       preQ := wSlot_fU64 (j := 7) (by decide) hD7 64 (by decide) 10 (by decide)
       preV := wSlot_fU64 (j := 6) (by decide) hD6 64 (by decide) 1000 (by decide)
-      sp := rfl
+      «sp» := rfl
       slot := rfl
       baseNone := rfl
       callerL := by

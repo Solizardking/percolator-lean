@@ -509,3 +509,5 @@ import Percolator.Verify.TypedWindDownFlatClaimantWitness
 import Percolator.Verify.TypedIncClaimStory
 
 import Percolator.Verify.TypedIncClaimWitness
+
+import Percolator.Verify.TypedRewardOpenWitnessFull

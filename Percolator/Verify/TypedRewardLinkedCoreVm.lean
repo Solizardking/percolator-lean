@@ -1,7 +1,7 @@
 import Percolator.Verify.TypedRewardLinkedCoreHelpers
 
 /-!
-Compiled VM postcondition for `Core.VaultOps.handleClaimReward` (Op 12) on any
+Compiled VM postcondition for `Core.VaultOps.handleClaimReward` (Op 21) on any
 `ValidSerializedInput cs ACC_MEM_LO specs 9` with `cs.stackSp = STACK_MEM_HI` and
 `cs.cpiHandler = defaultCpiHandler`. Proves owner/length preservation on all 4 writable slots
 (`dex`, `mkt`, `vaultPda`, `destTok`) and tight byte preservation outside `[64, 72)`.
@@ -14,7 +14,7 @@ open Percolator Percolator.Core Percolator.Core.VaultOps
 open Percolator.Verify.TypedRewardDbCpiInv
 open Percolator.Verify.TypedRewardLinkedCoreHelpers
 
-/-- Compiled VM postcondition for `Core.VaultOps.handleClaimReward` (Op 12). -/
+/-- Compiled VM postcondition for `Core.VaultOps.handleClaimReward` (Op 21). -/
 theorem handleClaimReward_vm_post {cs cs' : SvmState} {specs : List SerializedAccSpec}
     (hv : ValidSerializedInput cs ACC_MEM_LO specs 9)
     (hSp : cs.stackSp = STACK_MEM_HI) (hCpi : cs.cpiHandler = defaultCpiHandler)

@@ -191,7 +191,82 @@ theorem startEpoch_disp_of_seq {s sMid t sPost : SvmState}
     (bind_ok_iff ..).mpr ⟨500, t, rfl, ?_⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩
   simpa only [show (!true || ((0 : UInt8) == STATUS_RESOLVED)) = false by decide] using hTail
 
+theorem startEpochTail_extra {cfg ep : AccountView} {t sPost : SvmState}
+    (hSp : t.stackSp = STACK_MEM_HI - 56 - 632) (hSlot : t.slot = 10)
+    (hRoll : t.readU64 (cfg.dataPtr + RewOff.rolloverQuote) = 10)
+    (hMin : t.readU64 (cfg.dataPtr + RewOff.minBatchQuote) = 100)
+    (hRate : t.readU64 (cfg.dataPtr + RewOff.reserveRateE6) = 1000000)
+    (hEpSl : t.readU64 (cfg.dataPtr + RewOff.epochSlots) = 11)
+    (hActId : t.readU64 (cfg.dataPtr + RewOff.activeEpochId) = 0)
+    (hCfgV : SpanValid cfg.dataPtr 400) (hEpV : SpanValid ep.dataPtr 112)
+    (hDisj : spansDisjoint cfg.dataPtr 400 ep.dataPtr 112)
+    (hTail : startEpochTail cfg ep false 500 t = .ok () sPost) :
+    sPost.readU64 (ep.dataPtr + EpochOff.epochId) = 1 ∧
+    sPost.readU64 (ep.dataPtr + EpochOff.virtBids) = 510 ∧
+    sPost.readU64 (ep.dataPtr + EpochOff.endSlot) = 21 ∧
+    sPost.readU64 (ep.dataPtr + EpochOff.quotePaid) = 0 := by
+  unfold startEpochTail at hTail
+  rw [bind_load64, hRoll] at hTail
+  obtain ⟨tot, _, h0, hTail⟩ := (bind_ok_iff ..).mp hTail
+  cases (show checkedAdd64 10 500 t = .ok 510 t from rfl).symm.trans h0
+  rw [bind_load64, hMin, bind_load64, hRate] at hTail
+  have hReq : (SolanaM.require ((510 : UInt64) >= 100 || (false && (510 : UInt64) > 0))
+      RErr.belowMinBatch) t = .ok () t := rfl
+  obtain ⟨_, _, h1, hTail⟩ := (bind_ok_iff ..).mp hTail
+  cases hReq.symm.trans h1
+  obtain ⟨maxP, _, h2, hTail⟩ := (bind_ok_iff ..).mp hTail
+  cases (show maxEpochPotU64 1000000 t = .ok 4611686018427387903 t from rfl).symm.trans h2
+  simp only [Bool.false_and, Bool.false_or, Bool.false_eq_true, ↓reduceIte] at hTail
+  have hPot : (if decide ((510 : UInt64) ≤ 4611686018427387903) = true then
+      (510 : UInt64) else 4611686018427387903) = 510 := by decide
+  rw [hPot] at hTail
+  obtain ⟨virt, _, h3, hTail⟩ := (bind_ok_iff ..).mp hTail
+  cases (show computeVirtBidsU64 510 1000000 t = .ok 510 t from rfl).symm.trans h3
+  rw [bind_load64, hEpSl] at hTail
+  obtain ⟨curSlot, s1, hslot, hTail⟩ := (bind_ok_iff ..).mp hTail
+  have hRoom : MathSpecs.StackRoom t 41 :=
+    ⟨by rw [hSp]
+        decide,
+     by rw [hSp]
+        decide⟩
+  obtain ⟨s1', hslot', hFr, -, -⟩ := TypedRewardSettleAndTrace.getSlot_succeeds t hRoom
+    (by rw [hSp]
+        decide)
+  cases hslot'.symm.trans hslot
+  rw [hSlot] at hTail
+  obtain ⟨endSlot, _, h4, hTail⟩ := (bind_ok_iff ..).mp hTail
+  cases (show checkedAdd64 10 11 s1 = .ok 21 s1 from rfl).symm.trans h4
+  have hActZ : s1.readU64 (cfg.dataPtr + RewOff.activeEpochId) = 0 := by
+    have hA := hCfgV.field_noWrap (off := RewOff.activeEpochId) (w := 8) (by decide)
+    have hLo : STACK_MEM_HI.toNat ≤ (cfg.dataPtr + RewOff.activeEpochId).toNat := by
+      have := hCfgV.1
+      have : STACK_MEM_HI.toNat ≤ ACC_MEM_LO.toNat := by decide
+      omega
+    exact (readU64_eq_of_mem_agree hA.2.1 fun x hx => hFr.2 x (fun h => by
+      unfold inSpanNat at hx
+      have : t.stackSp.toNat ≤ STACK_MEM_HI.toNat := hRoom.2
+      rcases h with h | h
+      · omega
+      · exact h)).trans hActId
+  rw [bind_load64, hActZ] at hTail
+  obtain ⟨newId, _, h5, hTail⟩ := (bind_ok_iff ..).mp hTail
+  cases (show checkedAdd64 0 1 s1 = .ok 1 s1 from rfl).symm.trans h5
+  have hSt : startEpochStores cfg ep 10 21 1 510 0 510 s1 = .ok () sPost := hTail
+  have hAcc := startEpochStores_accounting hCfgV hEpV hDisj hSt
+  have hV : sPost.readU64 (ep.dataPtr + EpochOff.virtBids) = 510 := by
+    have h := congrArg (fun e : TypedRewardTraceInv.Epoch => e.virtBids) hAcc.1
+    unfold TypedRewardTraceInv.readEpoch at h
+    exact UInt64.toNat_inj.mp h
+  have hQ : sPost.readU64 (ep.dataPtr + EpochOff.quotePaid) = 0 := by
+    have h := congrArg (fun e : TypedRewardTraceInv.Epoch => e.quotePaid) hAcc.1
+    unfold TypedRewardTraceInv.readEpoch at h
+    exact UInt64.toNat_inj.mp h
+  unfold startEpochStores at hSt
+  svm_symexec hSt
+  exact ⟨by svm_pres_close, hV, by svm_pres_close, hQ⟩
+
 end Percolator.Verify.TypedRewardOpenWitnessDisp
 
 #print axioms Percolator.Verify.TypedRewardOpenWitnessDisp.startEpoch_disp_of_seq
+#print axioms Percolator.Verify.TypedRewardOpenWitnessDisp.startEpochTail_extra
 #eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedRewardOpenWitnessDisp."

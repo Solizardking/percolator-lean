@@ -2,7 +2,7 @@ import Percolator.Verify.TypedRewardOpenWitnessHdr
 
 /-!
 Assembles `CoreClaimRewardHyps` on a marshaled 7-account callee state and discharges compiled
-`Percolator.Core.dispatch` Op 12 (`handleClaimReward`) with exact accounting and header preservation.
+`Percolator.Core.dispatch` Op 21 (`handleClaimReward`) with exact accounting and header preservation.
 -/
 
 namespace Percolator.Verify.TypedRewardOpenWitnessDispatch
@@ -32,7 +32,7 @@ private theorem stride_of_dl {s u : SvmState} {call : CpiCallArgs} {specs : List
   rw [hE] at hStr
   exact hDl ▸ hStr
 
-/-- Constructive compiled `Core.dispatch` Op 12 execution on a marshaled 7-account callee state. -/
+/-- Constructive compiled `Core.dispatch` Op 21 execution on a marshaled 7-account callee state. -/
 theorem claim_core_dispatch {s u cs : SvmState} {call : CpiCallArgs} {prog : AccountView}
     {ix : LeanSVM.ByteSlice} {dex mkt auth mint vault dest tok : AccountView} {amount : UInt64}
     (hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
