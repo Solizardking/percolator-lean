@@ -498,6 +498,7 @@ theorem handleLiquidate_mode1_exact {input : Ptr} {s sPost : SvmState}
       settleAndRefreshLeg (AccountView.dataPtr dex) (AccountView.dataPtr mkt)
         (AccountView.dataPtr victim) slotIdx curSlot false sIn = .ok 0 sSettle ∧
       MemStackOr sSettle sFeeIn (fun _ => False) ∧
+      MPq s sFeeIn ∧
       liqFeeBlock (AccountView.dataPtr dex) (AccountView.dataPtr victim)
         (legPtrAt (AccountView.dataPtr victim) slotIdx)
         (PortfolioHeader.read sSettle (AccountView.dataPtr victim)).capital
@@ -683,7 +684,7 @@ theorem handleLiquidate_mode1_exact {input : Ptr} {s sPost : SvmState}
     liqRawClose 0 (PortfolioHeader.read sSettle v).capital
       (Leg.read sSettle (legPtrAt v slotIdx)).lockedMm reqQty rawB,
     keeperSlot, sIn, sSettle, sFeeIn, sFee, sKAlloc, sKSet,
-    hUnpack, hModeLd, hReqLd, hClock, hMidL, hLoc, hSideS, hRawS, hSettleRun, hSetToFeeIn, hFeeRun,
+    hUnpack, hModeLd, hReqLd, hClock, hMidL, hLoc, hSideS, hRawS, hSettleRun, hSetToFeeIn, hMpqFeeIn, hFeeRun,
     hCurTokS, hCurKeepFee, hKAlloc, hKSet, ?_⟩
   have hKLegEq := hFeeKLegs keeperSlot hRes.keeperSlotLt
   have hKLegEqS : legEquityState sFee k keeperSlot = legEquityState s k keeperSlot := by

@@ -40,6 +40,7 @@ theorem core_dispatch_liquidate_mode1_exact {c : AccountDb} {metas : List TxAccM
       settleAndRefreshLeg (AccountView.dataPtr dex) (AccountView.dataPtr mkt)
         (AccountView.dataPtr victim) slotIdx curSlot false sIn = .ok 0 sSettle ∧
       MemStackOr sSettle sFeeIn (fun _ => False) ∧
+      TypedLiqMeta.MPq s sFeeIn ∧
       TypedLiqPhases.liqFeeBlock (AccountView.dataPtr dex) (AccountView.dataPtr victim)
         (legPtrAt (AccountView.dataPtr victim) slotIdx)
         (PortfolioHeader.read sSettle (AccountView.dataPtr victim)).capital
@@ -69,14 +70,14 @@ theorem core_dispatch_liquidate_mode1_exact {c : AccountDb} {metas : List TxAccM
     handleLiquidate_mode1_agave_hyps bounds policy hNe2022 hLen hModeByte
   obtain ⟨dex, mkt, victim, liqTok, mint, vault, tokProg, keeper, owner, slice, pid, side,
     reqQty, rawB, slotIdx, curSlot, mid, liqFee, rawClose, keeperSlot, sIn, sSettle, sFeeIn, sFee, sKAlloc, sKSet,
-    hUnp, hM1, hReq, hClk, hMid, hLoc, hSide, hRaw, hSet, hSetFeeIn, hFeeRun, hCT, hCK, hKA, hKS, hSum⟩ :=
+    hUnp, hM1, hReq, hClk, hMid, hLoc, hSide, hRaw, hSet, hSetFeeIn, hMpqFeeIn, hFeeRun, hCT, hCK, hKA, hKS, hSum⟩ :=
     handleLiquidate_mode1_exact hSp hPF hMode1 hKeepFrame hCpiFrame hOpRun
   obtain ⟨hSlPtr, hSlLen⟩ := liqUnpack_ixSlice bounds hUnp
   have hReqEq : reqQty = ixOptU64 ix 2 := loadOptU64_ix_eq bounds (by decide) (hSlPtr ▸ hSlLen ▸ hReq)
   subst hReqEq
   exact ⟨dex, mkt, victim, liqTok, mint, vault, tokProg, keeper, owner, slice, pid, side,
     rawB, slotIdx, curSlot, mid, liqFee, rawClose, keeperSlot, sIn, sSettle, sFeeIn, sFee, sKAlloc, sKSet,
-    hUnp, hM1, hReq, hClk, hMid, hLoc, hSide, hRaw, hSet, hSetFeeIn, hFeeRun, hCT, hCK, hKA, hKS, hSum⟩
+    hUnp, hM1, hReq, hClk, hMid, hLoc, hSide, hRaw, hSet, hSetFeeIn, hMpqFeeIn, hFeeRun, hCT, hCK, hKA, hKS, hSum⟩
 
 /-- **Non-vacuity witness for `TypedLiqMode1Headline.handleLiquidate_mode1_exact`:**
 Every single hypothesis (`hSp`, `hPF`, `hMode1`, `hKeepFrame`, `hCpiFrame`, and live compiled
