@@ -13,14 +13,19 @@ open Percolator Percolator.Core Percolator.Core.Kernels Percolator.Core.Kernels.
 open Percolator.Core.TradeAndLiqOps Percolator.Verify.TypedTradeAndLiqSpecs Percolator.Verify.TypedTradeWire1
 
 /-- Compiled Op-13 shortfall sibling-freshness postcondition on `sSettle` (right before the close):
-    the compiled `checkAllLegsFreshLoop fData freshCtx curSlot 0 false` guard runs and guarantees
-    that every active non-flat sibling leg `j < 8` has `lastRefreshSlot = curSlot` (via
-    `checkAllLegsFreshLoop_snapshot`) AND passes `verifyLegMktFresh` against `mkt` or a canonical
-    trailing market account in the transaction. -/
-def Op13ShortfallSiblingsFresh (input mkt pid fData curSlot : Ptr) (sSettle : SvmState) : Prop :=
+    the compiled `checkAllLegsFreshLoop (AccountView.dataPtr pfl) freshCtx curSlot 0 false` guard
+    runs with `ts = nextCursor pfl` when `tc > 0` and guarantees that every active non-flat
+    sibling leg `j < 8` has `lastRefreshSlot = curSlot` (via `checkAllLegsFreshLoop_snapshot`) AND
+    passes `verifyLegMktFresh` against `mkt` or a canonical trailing market account. -/
+def Op13ShortfallSiblingsFresh (input mkt pfl pid curSlot : Ptr) (sSettle : SvmState) : Prop :=
+  let fData := AccountView.dataPtr pfl
   ∃ (mktArr tc ts freshCtx : Ptr) (sCtx sFresh : SvmState),
     tc = (if sSettle.readU64 input > 3 then sSettle.readU64 input - 3 else 0) ∧
     (¬ (tc > 0) → ts = 0) ∧
+    (tc > 0 → ∃ sPreNc : SvmState,
+      MemStackOr sSettle sPreNc (fun _ => False) ∧
+      AccountView.nextCursor pfl sPreNc = .ok ts sPreNc) ∧
+    (∀ x : Ptr, ACC_MEM_LO.toNat ≤ x.toNat → sCtx.mem x = sSettle.mem x) ∧
     Op13FreshCtx sCtx freshCtx mktArr pid mkt ts tc ∧
     checkAllLegsFreshLoop fData freshCtx curSlot 0 false sCtx = .ok () sFresh ∧
     (∀ j : UInt64, j.toNat < 8 →
@@ -92,6 +97,9 @@ private theorem build_freshCtx_step {input mkt pfl progId fData curSlot : Ptr} {
     ∃ (mktArr tc ts freshCtx : Ptr) (sCtx sFresh : SvmState),
       tc = (if s.readU64 input > 3 then s.readU64 input - 3 else 0) ∧
       (¬ (tc > 0) → ts = 0) ∧
+      (tc > 0 → ∃ sPreNc : SvmState,
+        MemStackOr s sPreNc (fun _ => False) ∧
+        AccountView.nextCursor pfl sPreNc = .ok ts sPreNc) ∧
       Op13FreshCtx sCtx freshCtx mktArr progId mkt ts tc ∧
       MemStackOr s sCtx (fun _ => False) ∧
       StackRoom sCtx 192 ∧
@@ -116,9 +124,13 @@ private theorem build_freshCtx_step {input mkt pfl progId fData curSlot : Ptr} {
         omega)
     have hM0 : s₂.readU64 (mktArr + 0) = mkt := hs₂ ▸ readU64_writeU64_same' _ _ _
     refine ⟨mktArr, (if s.readU64 input > 3 then s.readU64 input - 3 else 0),
-      (by first | exact ts | exact 0), freshCtx, s₈, sFresh, rfl, ?_, ?_, hFrame, hCtxRoom, hLoop, hRest⟩
+      (by first | exact ts | exact 0), freshCtx, s₈, sFresh, rfl, ?_, ?_, ?_, hFrame, hCtxRoom, hLoop, hRest⟩
     · intro hNot
       first | rfl | exact absurd hc hNot
+    · intro hPos
+      first
+      | exact absurd hPos hc
+      | exact ⟨s₂, by svm_frame_close, hcursor⟩
     · rw [hs₈, hs₇, hs₆, hs₅, hs₄, hs₃]
       exact stack_ctx_reads hArrEq (by omega) (by omega) hM0
 
@@ -156,7 +168,10 @@ theorem handleClearDeadLeg_shortfall_siblings_fresh
       slotIdx.toNat < 8 ∧
       settleAndRefreshLeg (AccountView.dataPtr dex) (AccountView.dataPtr mkt)
         (AccountView.dataPtr pfl) slotIdx curSlot true sClk = .ok sf sSettle ∧
-      (sf > 0 → Op13ShortfallSiblingsFresh input mkt pid (AccountView.dataPtr pfl) curSlot sSettle) := by
+      MemStackOr s sClk (fun _ => False) ∧
+      (∀ j : UInt64, j.toNat < 8 → j ≠ slotIdx →
+        legAt sSettle (AccountView.dataPtr pfl) j = legAt s (AccountView.dataPtr pfl) j) ∧
+      (sf > 0 → Op13ShortfallSiblingsFresh input mkt pfl pid curSlot sSettle) := by
   unfold handleClearDeadLeg at hRun
   obtain ⟨⟨dex, mkt, pfl, slice, pid⟩, sP, hParse, h⟩ := (bind_ok_iff ..).mp hRun
   have hSp : sP = s := by
@@ -202,12 +217,17 @@ theorem handleClearDeadLeg_shortfall_siblings_fresh
   subst sMktR
   svm_symexec h
   obtain ⟨sf, sSettle, hSettle, h⟩ := (bind_ok_iff ..).mp h
-  obtain ⟨_, hSettleS, _⟩ := o13_settle_cert pf hi (o13_room hRoom hClkS (by omega)) hAct hSettle
+  obtain ⟨_, _, _, _, cSettle, _, _, hSettleS⟩ :=
+    o10_core pf hi curSlot true sClk sSettle sf rfl rfl rfl rfl (o13_room hRoom hClkS (by omega)) hSettle
+  have hOther (j : UInt64) (hj : j.toNat < 8) (hne : j ≠ slotIdx) :
+      legAt sSettle (AccountView.dataPtr pfl) j = legAt s (AccountView.dataPtr pfl) j :=
+    (Ctx.other_leg pf hi hj (Ne.symm hne) cSettle).trans
+      (Leg.read_eq_of_memStackOr (pf.leg hj).vl hClkM (fun _ _ hx => hx))
   refine ⟨dex, mkt, pfl, slice, pid, sClk, sSettle, curSlot, slotIdx, sf,
-    hParse, hClk, hFind, hi, hSettle, fun hSfPos => ?_⟩
+    hParse, hClk, hFind, hi, hSettle, hClkM, hOther, fun hSfPos => ?_⟩
   rw [ite_eq_left hSfPos] at h
   have hRoomSettle : StackRoom sSettle 248 := o13_room hRoom (hClkS.trans hSettleS) (by omega)
-  obtain ⟨mktArr, tc, ts, freshCtx, sCtx, sFresh, hTc, hTs0, hCtx, hMemCtx, hCtxRoom, hLoop, _⟩ :=
+  obtain ⟨mktArr, tc, ts, freshCtx, sCtx, sFresh, hTc, hTs0, hTsPos, hCtx, hMemCtx, hCtxRoom, hLoop, _⟩ :=
     build_freshCtx_step hRoomSettle h
   have hp : portfolioLayout.frame (AccountView.dataPtr pfl) := ⟨pf.vp.1, pf.vp.2⟩
   have hSnap := checkAllLegsFreshLoop_snapshot hp hCtxRoom hLoop
@@ -225,68 +245,15 @@ theorem handleClearDeadLeg_shortfall_siblings_fresh
     have hEq := Leg.read_eq_of_mem_agree hVal
       (hLoopFrame.accMemUnchanged (Nat.le_trans hCtxRoom.2 hVal.1) (fun _ _ => id))
     exact hEq.trans (hLegCtx j hj)
-  refine ⟨mktArr, tc, ts, freshCtx, sCtx, sFresh, hTc, hTs0, hCtx, hLoop, hLegFresh,
+  refine ⟨mktArr, tc, ts, freshCtx, sCtx, sFresh, hTc, hTs0, hTsPos, hAccCtx, hCtx, hLoop, hLegFresh,
     fun j hj hA hS => ?_⟩
   have hEqJ := hLegCtx j hj
   have hEqAt : legAt sCtx (AccountView.dataPtr pfl) j = legAt sSettle (AccountView.dataPtr pfl) j := hEqJ
   have hSlot := hSnap j hj (hEqAt ▸ hA) (hEqAt ▸ hS)
-  have hARead : (Leg.read sCtx (legPtrAt (AccountView.dataPtr pfl) j)).active ≠ 0 := by
-    rw [hEqJ]
-    exact hA
-  have hSRead : (Leg.read sCtx (legPtrAt (AccountView.dataPtr pfl) j)).side ≠ SIDE_FLAT := by
-    rw [hEqJ]
-    exact hS
-  obtain ⟨sChk, sAft, hChkAcc, hChkLeg, hV, hLive⟩ := hMktFresh j (Nat.zero_le _) hj hARead hSRead
+  obtain ⟨sChk, sAft, hChkAcc, hChkLeg, hV, hLive⟩ :=
+    hMktFresh j (Nat.zero_le _) hj (hEqJ ▸ hA) (hEqJ ▸ hS)
   exact ⟨hEqAt ▸ hSlot, sChk, sAft, fun x hx => (hChkAcc x hx).trans (hAccCtx x hx),
     hChkLeg.trans hEqJ, hV, hLive⟩
-
-/-- **`Core.dispatch` Op 13 (`clearDeadLeg`) Sibling-Freshness Theorem over serialized Agave transactions.** -/
-theorem core_dispatch_clearDeadLeg_shortfall_siblings_fresh
-    {c : Chain} {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
-    {progId : Pubkey} {hCpi : VerifyCpiHandler} {sPost : SvmState}
-    (hB : AgaveTxBounds c metas signers ix)
-    (hLen : 0 < ix.size)
-    (hOp : byteArrayRead ix 0 = IxOp.clearDeadLeg)
-    (hDisp : Core.dispatch ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId hCpi) = .ok () sPost) :
-    let s := serializeTxWithCpi c metas signers ix progId hCpi
-    ∃ (u : DMPCtx c metas signers ix progId) (sClk sSettle : SvmState) (curSlot slotIdx sf : UInt64),
-      Core.Kernels.getClockSlot s = .ok curSlot sClk ∧
-      findLegLoop (u.b.dataPtr 2) (Market.read s (u.b.dataPtr 1)).marketId 0 sClk = .ok slotIdx sClk ∧
-      slotIdx.toNat < 8 ∧
-      settleAndRefreshLeg (u.b.dataPtr 0) (u.b.dataPtr 1) (u.b.dataPtr 2) slotIdx curSlot true sClk =
-        .ok sf sSettle ∧
-      (sf > 0 → Op13ShortfallSiblingsFresh ACC_MEM_LO (u.b.slotPtr 1) u.b.progIdPtr
-        (u.b.dataPtr 2) curSlot sSettle) := by
-  dsimp only
-  have hv := serializeTxWithCpi_valid_input_of_bounds c metas signers ix progId hCpi hB
-  have hParseIx := hv.parseIxOnly_valid
-  have hByte : (serializeTxWithCpi c metas signers ix progId hCpi).readU8
-      (afterAccsPtr ACC_MEM_LO (txAccSpecs c metas signers) + 8) = IxOp.clearDeadLeg := by
-    have h0 := serializeTx_ix_byte c metas signers ix progId hB.2.2 (i := 0) hLen
-    rw [show UInt64.ofNat 0 = 0 from rfl, u64_add_0, hOp] at h0
-    exact (congrFun (serializeTxWithCpi_mem c metas signers ix progId hCpi) _).trans h0
-  have hRun : handleClearDeadLeg ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId hCpi) = .ok () sPost := by
-    unfold Core.dispatch at hDisp
-    svm_symexec hDisp
-    cases hParseIx.symm.trans hparse
-    simpa (config := { decide := true }) only [u64_add_0, hByte, ↓reduceIte] using hDisp
-  have hRunCopy := hRun
-  unfold handleClearDeadLeg at hRunCopy
-  obtain ⟨⟨dex0, mkt0, pfl0, slice0, pid0⟩, sP0, hP0, h1⟩ := (bind_ok_iff ..).mp hRunCopy
-  dsimp only at h1
-  obtain ⟨_, s1, hChk, h1⟩ := (bind_ok_iff ..).mp h1
-  obtain ⟨_, s2, hR1, h1⟩ := (bind_ok_iff ..).mp h1
-  obtain ⟨_, s3, hR2, _⟩ := (bind_ok_iff ..).mp h1
-  obtain ⟨u, rfl, rfl, rfl, rfl, rfl, _, _, _⟩ := dmp_prefix hCpi hB hP0 hChk hR1 hR2
-  have hRoom := TypedCommitAndSplBridge.serializeTxWithCpi_stackRoom c metas signers ix progId hCpi
-    (k := 360) (by omega)
-  obtain ⟨dex, mkt, pfl, slice, pid, sClk, sSettle, curSlot, slotIdx, sf,
-    hParse, hClk, hFind, hi, hSettle, hFresh⟩ :=
-    handleClearDeadLeg_shortfall_siblings_fresh hRoom hRun fun dex' mkt' pfl' slice' pid' sP' hP' => by
-      cases hP0.symm.trans hP'
-      exact u.pf
-  cases hP0.symm.trans hParse
-  exact ⟨u, sClk, sSettle, curSlot, slotIdx, sf, hClk, hFind, hi, hSettle, hFresh⟩
 
 end Percolator.Verify.TypedClearDeadLegFresh
 

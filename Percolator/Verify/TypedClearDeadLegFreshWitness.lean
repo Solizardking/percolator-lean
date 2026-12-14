@@ -1,10 +1,6 @@
-/-
-  Percolator.Verify.TypedClearDeadLegFreshWitness (Issue #160 / #25 fix)
-  Concrete 2-leg Agave witness (ETH dead/bankrupt leg + SOL active sibling):
-  stale SOL (`99 < 100`) reverts with `PErr.stalePortfolioLeg`, fresh SOL (`100 = 100`, live
-  trailing SOL market) succeeds with `sf > 0` and instantiates both compiled Op 13 theorems.
--/
-import Percolator.Verify.TypedClearDeadLegFresh
+/- Percolator.Verify.TypedClearDeadLegFreshWitness (Issue #160):
+   2-leg Agave witness (ETH dead leg + SOL sibling): stale 99 reverts, fresh 100 succeeds. -/
+import Percolator.Verify.TypedClearDeadLegFreshTx
 import Percolator.Verify.TypedVaultLpOracleAmmFastMem
 
 set_option autoImplicit false
@@ -178,15 +174,11 @@ private theorem of_stepOk {step : SvmStep Unit} (h : stepOk step = true) : ∃ s
     cases u
     exact ⟨sPost, rfl⟩
 
-/-- **Issue #160 Concrete Non-Vacuity Witness (2-leg ETH dead/bankrupt + SOL active sibling):**
-    (a) Stale SOL sibling (`lastRefreshSlot = 99 < 100 = curSlot`): compiled `handleClearDeadLeg`
-        and `Core.dispatch` Op 13 REVERT with `PErr.stalePortfolioLeg` (guard enforces freshness!).
-    (b) Fresh SOL sibling (`lastRefreshSlot = 100 = curSlot`, live trailing SOL market passed in tx):
-        compiled `handleClearDeadLeg` and `Core.dispatch` Op 13 SUCCEED with `sf > 0`, satisfying
-        every hypothesis of `handleClearDeadLeg_shortfall_siblings_fresh` and
-        `core_dispatch_clearDeadLeg_shortfall_siblings_fresh`, and proving SOL sibling leg 1 has
-        `lastRefreshSlot = 100` and passes `Op13LegMktFresh` against the live SOL market account. -/
+/-- **Issue #160 Concrete Witness:** stale SOL sibling (`99 < 100`) reverts with `PErr.stalePortfolioLeg`;
+    fresh SOL sibling (`100 = 100`, trailing live SOL market) succeeds with `sf > 0` and proves pre-exec &
+    post-settle `lastRefreshSlot = 100` plus `Op13ShortfallSiblingsFresh`. -/
 theorem handleClearDeadLeg_shortfall_siblings_fresh_witness :
+    (legAt (wState 99) (AccountView.dataPtr (accPtr ACC_MEM_LO wTxSpecs 2)) 1).lastRefreshSlot = 99 ∧
     (∃ sErr, handleClearDeadLeg ACC_MEM_LO (wState 99) = .err PErr.stalePortfolioLeg sErr) ∧
     (∃ sErr, Core.dispatch ACC_MEM_LO (wState 99) = .err PErr.stalePortfolioLeg sErr) ∧
     (∃ (sPost : SvmState) (u : DMPCtx (wChain 100) wMetas [] wIx wProgId)
@@ -197,8 +189,8 @@ theorem handleClearDeadLeg_shortfall_siblings_fresh_witness :
       settleAndRefreshLeg (u.b.dataPtr 0) (u.b.dataPtr 1) (u.b.dataPtr 2) slotIdx curSlot true sClk =
         .ok sf sSettle ∧
       curSlot = 100 ∧ slotIdx = 0 ∧ sf > 0 ∧
-      Op13ShortfallSiblingsFresh ACC_MEM_LO (u.b.slotPtr 1) u.b.progIdPtr
-        (u.b.dataPtr 2) curSlot sSettle ∧
+      Op13ShortfallSiblingsFresh ACC_MEM_LO (u.b.slotPtr 1) (u.b.slotPtr 2) u.b.progIdPtr curSlot sSettle ∧
+      (legAt (wState 100) (u.b.dataPtr 2) 1).lastRefreshSlot = 100 ∧
       (legAt sSettle (u.b.dataPtr 2) 1).active ≠ 0 ∧
       (legAt sSettle (u.b.dataPtr 2) 1).side ≠ SIDE_FLAT ∧
       (legAt sSettle (u.b.dataPtr 2) 1).rawBasis > 0 ∧
@@ -212,28 +204,34 @@ theorem handleClearDeadLeg_shortfall_siblings_fresh_witness :
   obtain ⟨sPost, hRunDF⟩ := of_stepOk hFreshD
   have hRunD : Core.dispatch ACC_MEM_LO (wState 100) = .ok () sPost := wState_eq_fast 100 ▸ hRunDF
   have hRunH : handleClearDeadLeg ACC_MEM_LO (wState 100) = .ok () sPost := by
-    have hParse100 : (match parseIxOnly ACC_MEM_LO (wFastState 100) with
-      | .ok (_, _, ix, _) _ => decide (ix.len ≥ 1) && ((wFastState 100).readU8 (ix.ptr + 0) == IxOp.clearDeadLeg)
-      | .err _ _ => false) = true := by decide +kernel
     have hD := hRunDF
     unfold Core.dispatch at hD
-    obtain ⟨⟨n, acc, ix, pid⟩, sP, hP, hD⟩ := (bind_ok_iff ..).mp hD
-    have hSP : sP = wFastState 100 := PureM.parseIxOnly ACC_MEM_LO (wFastState 100) _ sP hP
-    subst sP
-    rw [hP] at hParse100
-    simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at hParse100
-    obtain ⟨_, sR, hR, hD⟩ := (bind_ok_iff ..).mp hD
-    obtain ⟨_, hSR⟩ := (require_ok_iff ..).mp hR
-    subst sR
-    obtain ⟨op, sO, hO, hD⟩ := (bind_ok_iff ..).mp hD
-    have hOE := SvmStep.ok.inj hO
-    have hOpV : op = (wFastState 100).readU8 (ix.ptr + 0) := hOE.1.symm
-    have hSO : sO = wFastState 100 := hOE.2.symm
-    subst op
-    subst sO
-    rw [hParse100.2] at hD
-    rw [wState_eq_fast 100]
-    exact hD
+    have hv100 := serializeTxWithCpi_valid_input_of_bounds (wChain 100) wMetas [] wIx wProgId
+      defaultCpiHandler (wBounds 100)
+    have hByte : (wState 100).readU8 (afterAccsPtr ACC_MEM_LO (txAccSpecs (wChain 100) wMetas []) + 8) =
+        IxOp.clearDeadLeg := by
+      have h0 := serializeTx_ix_byte (wChain 100) wMetas [] wIx wProgId (wBounds 100).2.2 (i := 0) (by decide)
+      rw [show UInt64.ofNat 0 = 0 from rfl, u64_add_0] at h0
+      exact (congrFun (serializeTxWithCpi_mem (wChain 100) wMetas [] wIx wProgId defaultCpiHandler) _).trans h0
+    rw [← wState_eq_fast 100] at hD
+    svm_symexec hD
+    have hIxEq : ix = ⟨afterAccsPtr ACC_MEM_LO (txAccSpecs (wChain 100) wMetas []) + 8, UInt64.ofNat wIx.size⟩ :=
+      (congrArg (fun t => t.2.2.1) (SvmStep.ok.inj (hv100.parseIxOnly_valid.symm.trans hparse)).1).symm
+    rw [hIxEq] at hD
+    dsimp only at hD
+    rw [u64_add_0, hByte] at hD
+    simpa only [show (IxOp.clearDeadLeg == IxOp.initDex) = false from rfl,
+      show (IxOp.clearDeadLeg == IxOp.createMarket) = false from rfl,
+      show (IxOp.clearDeadLeg == IxOp.initPortfolio) = false from rfl,
+      show (IxOp.clearDeadLeg == IxOp.depositCollateral) = false from rfl,
+      show (IxOp.clearDeadLeg == IxOp.withdrawCollateral) = false from rfl,
+      show (IxOp.clearDeadLeg == IxOp.depositInsurance) = false from rfl,
+      show (IxOp.clearDeadLeg == IxOp.withdrawInsurance) = false from rfl,
+      show (IxOp.clearDeadLeg == IxOp.updateOracle) = false from rfl,
+      show (IxOp.clearDeadLeg == IxOp.refreshLeg) = false from rfl,
+      show (IxOp.clearDeadLeg == IxOp.trade) = false from rfl,
+      show (IxOp.clearDeadLeg == IxOp.liquidate) = false from rfl,
+      show (IxOp.clearDeadLeg == IxOp.clearDeadLeg) = true from rfl, Bool.false_eq_true, ↓reduceIte] using hD
   have hDisp := core_dispatch_clearDeadLeg_shortfall_siblings_fresh (wBounds 100) (by decide) (by decide) hRunD
   obtain ⟨u, sClk, sSettle, curSlot, slotIdx, sf, hClk, hFind, _, hSettle, hFresh⟩ := hDisp
   have hPtr (i : Nat) : u.b.dataPtr i = AccountView.dataPtr (accPtr ACC_MEM_LO wTxSpecs i) := by
@@ -267,21 +265,31 @@ theorem handleClearDeadLeg_shortfall_siblings_fresh_witness :
       (AccountView.dataPtr (accPtr ACC_MEM_LO wTxSpecs 2)) slotIdx curSlot true sClk = .ok sf sSettle := by
     rw [← hPtr 0, ← hPtr 1, ← hPtr 2]
     exact hSettle
-  rw [hClkF] at hEval
-  dsimp only at hEval
-  rw [hFindF] at hEval
-  dsimp only at hEval
-  rw [hSettleF] at hEval
-  dsimp only at hEval
-  simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq, bne_iff_ne] at hEval
+  simp only [hClkF, hFindF, hSettleF, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq, bne_iff_ne] at hEval
   obtain ⟨⟨⟨⟨⟨hClkV, hSlotV⟩, hSfPos⟩, hAct1⟩, hSide1⟩, hRaw1⟩ := hEval
   rw [← hPtr 2] at hAct1 hSide1 hRaw1
-  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, hAll⟩ := hFresh hSfPos
-  have hSolSlot : (legAt sSettle (u.b.dataPtr 2) 1).lastRefreshSlot = curSlot :=
-    (hAll 1 (by decide) hAct1 hSide1).1
-  refine ⟨wState_eq_fast 99 ▸ of_stepErrCode hStaleH, wState_eq_fast 99 ▸ of_stepErrCode hStaleD,
+  have hStaleSlot : (legAt (wFastState 99) (AccountView.dataPtr (accPtr ACC_MEM_LO wTxSpecs 2)) 1).lastRefreshSlot =
+      99 := by decide +kernel
+  obtain ⟨hFreshOp, hPreSib, _⟩ := hFresh hSfPos
+  have hSolSlot : (legAt sSettle (u.b.dataPtr 2) 1).lastRefreshSlot = curSlot := by
+    obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, hAll⟩ := hFreshOp
+    exact (hAll 1 (by decide) hAct1 hSide1).1
+  have hPreSol : (legAt (wState 100) (u.b.dataPtr 2) 1).lastRefreshSlot = 100 :=
+    (hPreSib 1 (by decide) (hSlotV ▸ by decide) (by
+      have hA0 : (legAt (wFastState 100) (AccountView.dataPtr (accPtr ACC_MEM_LO wTxSpecs 2)) 1).active ≠ 0 := by
+        decide +kernel
+      change (legAt (wState 100) (u.b.dataPtr 2) 1).active ≠ 0
+      rw [wState_eq_fast 100, hPtr 2]
+      exact hA0) (by
+      have hS0 : (legAt (wFastState 100) (AccountView.dataPtr (accPtr ACC_MEM_LO wTxSpecs 2)) 1).side ≠ SIDE_FLAT := by
+        decide +kernel
+      change (legAt (wState 100) (u.b.dataPtr 2) 1).side ≠ SIDE_FLAT
+      rw [wState_eq_fast 100, hPtr 2]
+      exact hS0)).trans hClkV
+  refine ⟨wState_eq_fast 99 ▸ hStaleSlot, wState_eq_fast 99 ▸ of_stepErrCode hStaleH,
+    wState_eq_fast 99 ▸ of_stepErrCode hStaleD,
     sPost, u, sClk, sSettle, curSlot, slotIdx, sf, hRunH, hRunD, hClk, hSettle, hClkV, hSlotV,
-    hSfPos, hFresh hSfPos, hAct1, hSide1, hRaw1, hSolSlot.trans hClkV⟩
+    hSfPos, hFreshOp, hPreSol, hAct1, hSide1, hRaw1, hSolSlot.trans hClkV⟩
 
 end Percolator.Verify.TypedClearDeadLegFreshWitness
 
