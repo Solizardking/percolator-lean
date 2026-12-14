@@ -89,7 +89,9 @@ theorem authenticCpi_sysInvoke_takeover {percProgId : Pubkey}
     t.readU64 (mi.lamportsPtr + 8) = PflOff.size ∧
     t.readU32 (mi.dataPtr + PflOff.magic) = s.readU32 (mi.dataPtr + PflOff.magic) ∧
     readPubkey t (mi.dataPtr + PflOff.dex) = readPubkey s (mi.dataPtr + PflOff.dex) ∧
-    readPubkey t (mi.dataPtr + PflOff.owner) = readPubkey s (mi.dataPtr + PflOff.owner) := by
+    readPubkey t (mi.dataPtr + PflOff.owner) = readPubkey s (mi.dataPtr + PflOff.owner) ∧
+    readPubkey t (mi.dataPtr + PflOff.matcherCtx) = readPubkey s (mi.dataPtr + PflOff.matcherCtx) ∧
+    ∃ cs cs', CoreOp12TakeoverCert cs cs' (cpiCalleeAccSpecs s.mem inv) := by
   intro inv
   obtain ⟨hPriv, hRc0, hLens, hWb⟩ := sysInvokeSignedC_ok0 hCall
   let res := s.cpiHandler s.mem inv
@@ -127,7 +129,7 @@ theorem authenticCpi_sysInvoke_takeover {percProgId : Pubkey}
     have h := marshalCpiCalleeState_ix_byte hM (by rw [hDl]
                                                    decide : 0 < inv.dataLen.toNat)
     simpa only [show UInt64.ofNat 0 = 0 from rfl, u64_add_0, hOp] using h
-  obtain ⟨hHdr7, hMag7, hDex7, hOwn7P⟩ := core_liquidate_slot7_pres (hDl ▸ hv)
+  obtain ⟨hHdr7, hMag7, hDex7, hOwn7P, hCtx7, hCert7⟩ := core_liquidate_slot7_pres (hDl ▸ hv)
     (marshalCpiCalleeState_fields hM).2.2.1 hIx0 hSpecsLen hNd7' hSz7 hDisp
   have hMiMem : mi ∈ inv.infos := mi_mem_of_cpiMetaInfo hMi
   have hMiLens := List.all_eq_true.mp hLens mi hMiMem
@@ -243,7 +245,15 @@ theorem authenticCpi_sysInvoke_takeover {percProgId : Pubkey}
     have h := marshalCpiCalleeState_data_byte hM hRes (k := 7) (by omega) hNd7' (off := off)
       (hR7.symm ▸ hGeom.miLen.symm ▸ hOff)
     simpa only [hR7] using h
-  refine ⟨hPriv, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  have hPkPres (off : Ptr) (hFit : off.toNat + 32 ≤ PflOff.size.toNat)
+      (hEq : readPubkey cs' (AccountView.dataPtr (accPtr ACC_MEM_LO (cpiCalleeAccSpecs s.mem inv) 7) + off) =
+        readPubkey cs (AccountView.dataPtr (accPtr ACC_MEM_LO (cpiCalleeAccSpecs s.mem inv) 7) + off)) :
+      readPubkey t (mi.dataPtr + off) = readPubkey s (mi.dataPtr + off) :=
+    ((readPk_eq_of_off fun k hk => hDataT _ (by omega)).trans hEq).trans
+      (readPk_eq_of_off fun k hk => hDataCs _ (by omega))
+  refine ⟨hPriv, ?_, ?_, ?_, ?_, hPkPres PflOff.dex (by decide) hDex7,
+    hPkPres PflOff.owner (by decide) hOwn7P, hPkPres PflOff.matcherCtx (by decide) hCtx7,
+    ⟨cs, cs', hCert7⟩⟩
   · intro x hx
     rw [hWb x]
     have hNotWr : cpiAddrWritable s.mem res.2 inv x (cpiModeOf s inv) = false := by
@@ -281,14 +291,6 @@ theorem authenticCpi_sysInvoke_takeover {percProgId : Pubkey}
                                                        omega)).trans hMag7).trans
       (readU32_eq_of_off fun k hk => hDataCs _ (by have : PflOff.magic.toNat + 4 ≤ PflOff.size.toNat := by decide
                                                    omega))
-  · exact ((readPk_eq_of_off fun k hk => hDataT _ (by have : PflOff.dex.toNat + 32 ≤ PflOff.size.toNat := by decide
-                                                      omega)).trans hDex7).trans
-      (readPk_eq_of_off fun k hk => hDataCs _ (by have : PflOff.dex.toNat + 32 ≤ PflOff.size.toNat := by decide
-                                                  omega))
-  · exact ((readPk_eq_of_off fun k hk => hDataT _ (by have : PflOff.owner.toNat + 32 ≤ PflOff.size.toNat := by decide
-                                                      omega)).trans hOwn7P).trans
-      (readPk_eq_of_off fun k hk => hDataCs _ (by have : PflOff.owner.toNat + 32 ≤ PflOff.size.toNat := by decide
-                                                  omega))
 
 end Percolator.Verify.TypedVaultQueueCpiTakeoverAuth
 

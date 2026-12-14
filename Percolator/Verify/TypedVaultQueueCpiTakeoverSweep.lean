@@ -42,6 +42,9 @@ theorem takeover_sweep_cpi_authentic {ι : Type} [DecidableEq ι] {L : OriginalS
     t.readU32 (L.dataPtr i9 + PflOff.magic) = s.readU32 (L.dataPtr i9 + PflOff.magic) ∧
     readPubkey t (L.dataPtr i9 + PflOff.dex) = readPubkey s (L.dataPtr i9 + PflOff.dex) ∧
     readPubkey t (L.dataPtr i9 + PflOff.owner) = readPubkey s (L.dataPtr i9 + PflOff.owner) ∧
+    readPubkey t (L.dataPtr i9 + PflOff.matcherCtx) = readPubkey s (L.dataPtr i9 + PflOff.matcherCtx) ∧
+    (s.readU64 (L.dataPtr i9 + PflOff.capital)).toNat ≤ (t.readU64 (L.dataPtr i9 + PflOff.capital)).toNat ∧
+    t.readU64 (L.dataPtr i9 + PflOff.totalLockedMm) = s.readU64 (L.dataPtr i9 + PflOff.totalLockedMm) ∧
     StackStep s t 1208 := by
   have hWin : ∀ k ∈ ([0, 8, 16, 24, 32, 40, 48] : List UInt64), AccWindow (s.readU64 (accs + k)) := by
     intro k hk
@@ -62,7 +65,7 @@ theorem takeover_sweep_cpi_authentic {ι : Type} [DecidableEq ι] {L : OriginalS
     intro v hv
     obtain ⟨k, hk, rfl⟩ := List.mem_map.mp hv
     exact hMap k hk
-  obtain ⟨_, _, _, hDataKeep, hOwn9, hLen9, hOut⟩ := authentic_cpi_of_wire (L := L) (iPfl := i9)
+  obtain ⟨_, _, hCapInc, hDataKeep, hOwn9, hLen9, hOut⟩ := authentic_cpi_of_wire (L := L) (iPfl := i9)
     (isWithdraw := false) (amt := u.readU64 ((cArgs.inv u).dataPtr + 1))
     hAuth wire call hi hPercAb hProg rfl hDataNW (by rw [wire.dataPtr]
                                                      exact hOp) rfl
@@ -117,10 +120,46 @@ theorem takeover_sweep_cpi_authentic {ι : Type} [DecidableEq ι] {L : OriginalS
       omega)
     rw [hxEq]
     exact hDataB off (by omega)
+  have hCtx : readPubkey t (L.dataPtr i9 + PflOff.matcherCtx) = readPubkey s (L.dataPtr i9 + PflOff.matcherCtx) := by
+    have hO : PflOff.matcherCtx.toNat = 112 := rfl
+    have hC : PflOff.capital.toNat = 88 := rfl
+    have hS : PflOff.size.toNat = 976 := rfl
+    refine readPubkey_eq_of_memEqRange (by rw [u64_add_toNat_noWrap (by omega), hO]
+                                           omega) fun x hx => ?_
+    unfold inSpan at hx
+    have h32 : (32 : UInt64).toNat = 32 := rfl
+    rw [u64_add_toNat_noWrap (by omega), hO] at hx
+    let off := x.toNat - (L.dataPtr i9).toNat
+    have hxEq : x = L.dataPtr i9 + UInt64.ofNat off := UInt64.toNat_inj.mp (by
+      rw [u64_add_ofNat_toNat_noWrap (by omega)]
+      omega)
+    rw [hxEq]
+    exact hDataKeep off (by omega) (Or.inr (by omega))
+  have hCapLe : (s.readU64 (L.dataPtr i9 + PflOff.capital)).toNat ≤
+      (t.readU64 (L.dataPtr i9 + PflOff.capital)).toNat := by
+    simp only [Bool.false_eq_true, ↓reduceIte] at hCapInc
+    rw [hCapInc.2, u64_add_toNat_noWrap hCapInc.1]
+    omega
+  have hLock : t.readU64 (L.dataPtr i9 + PflOff.totalLockedMm) =
+      s.readU64 (L.dataPtr i9 + PflOff.totalLockedMm) := by
+    have hO : PflOff.totalLockedMm.toNat = 16 := rfl
+    have hC : PflOff.capital.toNat = 88 := rfl
+    have hS : PflOff.size.toNat = 976 := rfl
+    refine readU64_eq_of_memEqRange (by rw [u64_add_toNat_noWrap (by omega), hO]
+                                        omega) fun x hx => ?_
+    unfold inSpan at hx
+    have h8 : (8 : UInt64).toNat = 8 := rfl
+    rw [u64_add_toNat_noWrap (by omega), hO] at hx
+    let off := x.toNat - (L.dataPtr i9).toNat
+    have hxEq : x = L.dataPtr i9 + UInt64.ofNat off := UInt64.toNat_inj.mp (by
+      rw [u64_add_ofNat_toNat_noWrap (by omega)]
+      omega)
+    rw [hxEq]
+    exact hDataKeep off (by omega) (Or.inl (by omega))
   have hSp := call.frame.stack
   unfold StackStep at hSp
   rw [scratch.sp] at hSp
-  exact ⟨hOut i0 hNot0, hOwn9, hLen9, hMag, hDex, hOwn, ⟨by omega, by omega⟩⟩
+  exact ⟨hOut i0 hNot0, hOwn9, hLen9, hMag, hDex, hOwn, hCtx, hCapLe, hLock, ⟨by omega, by omega⟩⟩
 
 end Percolator.Verify.TypedVaultQueueCpiTakeoverSweep
 

@@ -1,26 +1,29 @@
-import Percolator.Verify.TypedVaultQueueLiveWitnessFixture
+import Percolator.Verify.TypedVaultQueueLiveWdExec
 import Percolator.Verify.TypedVaultQueueLiveAmmWitness
 import LeanSVM.Verify.Hygiene
 
 /-!
-# Concrete Compiled Non-Vacuity Witnesses for Live-AMM Vault Queue (Issue #152, P1 #2)
+# Concrete Compiled Non-Vacuity Witnesses for Live-AMM Vault Queue (Issue #152, P1 #1/#2)
 
 Executes genuine compiled `.ok` transactions end-to-end (ZERO `invalidInstructionData`, ZERO
 arithmetic-only shortcuts):
 1. **`compiled_vault_live_queue_witness`** — Full unbroken compiled sequence on `wChain0 → c1 → c2a → c2 → c3`
    plus LP deposit `vDepDispatch_ok` (`vChain0 → vChainDep`):
+   - `VaultShareLedgerInv` on `wChain0` (`totalShares = 2002 = 1002 live + 1000 dead`),
    - Real `.ok` LP Op 2 (`DepositVault`) under `calleeLinkedProgramCpiHandler` (`totalShares: 1502 → 3004`,
      `2000 ≤ vaultCapNav`),
-   - Phase 1: Real `.ok` LP A Op 5 (`RequestWithdrawVault`, `delay = 10 > 0`) on `wChain0 → c1`,
-   - Phase 2a: Real `.ok` `Core.dispatch` Op 4 (`InitPortfolio`, `coreDispatchNonOwner` with `hNoLpMatcherFill`)
+   - Phase 1: Real `.ok` LP A Op 5 (`RequestWithdrawVault`, `req = 500`, `delay = 10 > 0`,
+     `exitCap = 249 > 0`) on `wChain0 → c1`,
+   - Phase 2a: Real `.ok` `Core.dispatch` Op 5 (`InitPortfolio`, `coreDispatchNonOwner` with `hNoLpMatcherFill`)
      on `c1 → c2a`,
    - Phase 2b: Monotonic `slotTick` (`slot: 10 → 20 ≥ unlockSlot = 20`) on `c2a → c2`,
-   - Phase 3: Real `.ok` delayed LP A Op 3 (`WithdrawVault`, `delay = 10 > 0`) under
-     `calleeLinkedProgramCpiHandler` on `c2 → c3`, instantiating `compiled_lp_a_end_to_end_queued_payout`
-     and proving `exitCap ≤ vaultCapNav c2 vPflKey - vaultCapNav c3 vPflKey`.
-2. **`compiled_vault_live_amm_trade_witness`** — Re-exported from `TypedVaultQueueLiveAmmWitness`:
-   real `.ok` live-AMM trade (`CompiledVaultLiveQueueStep.coreOracleAmmFill`) executing
-   `handleTradeWithMatcher` + `oracleAmmCpiHandler` + `handleOracleAmmQuote` on `sampleDbAmm → c'`.
+   - Phase 3: Real `.ok` delayed LP A Op 3 (`WithdrawVault`, `burn = 500`, `delay = 10 > 0`) under
+     `calleeLinkedProgramCpiHandler` on `c2 → c3`, instantiating `compiled_lp_a_end_to_end_queued_payout`,
+     proving `0 < exitCap ≤ vaultCapNav c2 vPflKey - vaultCapNav c3 vPflKey`, and proving that the same
+     withdrawal CANNOT succeed under `rejectCpiHandler` (genuinely executes Core Op 7 CPI).
+2. **`compiled_vault_live_amm_trade_witness_reexport`** — Re-exported from `TypedVaultQueueLiveAmmWitness`:
+   real `.ok` live-AMM trade (`CompiledVaultLiveQueueStep.coreOracleAmmFill`) executing full
+   `Core.dispatch` Op 23 + `oracleAmmCpiHandler` + `handleOracleAmmQuote` on `sampleDbAmm → c'`.
 -/
 
 set_option autoImplicit false
@@ -37,7 +40,8 @@ open Percolator.Verify.TypedVaultQueueNiDepExec Percolator.Verify.TypedVaultQueu
 open Percolator.Verify.TypedVaultQueueLiveMath Percolator.Verify.TypedVaultQueueLiveStep
 open Percolator.Verify.TypedVaultQueueLiveStepProof Percolator.Verify.TypedVaultQueueLiveTrace
 open Percolator.Verify.TypedVaultQueueStory Percolator.Verify.TypedVaultQueueLiveCfg
-open Percolator.Verify.TypedVaultQueueLiveWitnessFixture
+open Percolator.Verify.TypedVaultQueueLiveWitnessFixture Percolator.Verify.TypedVaultQueueLiveWdExec
+open Percolator.Verify.TypedVaultQueueNiCommit
 
 private theorem serializeTxWithCpi_congr {c1 c2 : Chain} {metas : List TxAccMeta}
     {sg : List Pubkey} {ix : ByteArray} {progId : Pubkey} {hCpi : VerifyCpiHandler}
@@ -67,13 +71,16 @@ private theorem serializeTxWithLinkedCpi_congr {c1 c2 : Chain} {metas : List TxA
 
 /-- **End-to-End Compiled Queued-Withdrawal Witness (`compiled_vault_live_queue_witness`):**
 Executes real `.ok` compiled steps across the entire lifecycle:
+- `VaultShareLedgerInv` holds on `wChain0` (`totalShares = 2002 = 1002 live + 1000 dead`),
 - LP Op 2 `DepositVault` under `calleeLinkedProgramCpiHandler` (`vDepDispatch_ok`, `1502 → 3004` shares),
-- LP A Op 5 `RequestWithdrawVault` (`delay = 10 > 0`, `wChain0 → c1`),
-- Real `.ok` `Core.dispatch` Op 4 `InitPortfolio` (`coreDispatchNonOwner`, `c1 → c2a`),
+- LP A Op 5 `RequestWithdrawVault` (`req = 500`, `delay = 10 > 0`, `exitCap = 249 > 0`, `wChain0 → c1`),
+- Real `.ok` `Core.dispatch` Op 5 `InitPortfolio` (`coreDispatchNonOwner`, `c1 → c2a`),
 - `slotTick` (`slot: 10 → 20 ≥ unlockSlot`, `c2a → c2`),
-- Real `.ok` delayed LP A Op 3 `WithdrawVault` (`delay = 10 > 0`) under `calleeLinkedProgramCpiHandler`
-  (`c2 → c3`), instantiating `compiled_lp_a_end_to_end_queued_payout` with `exitCap ≤ payout`. -/
+- Real `.ok` delayed LP A Op 3 `WithdrawVault` (`burn = 500`, `delay = 10 > 0`) under
+  `calleeLinkedProgramCpiHandler` (`c2 → c3`), instantiating `compiled_lp_a_end_to_end_queued_payout`
+  with `0 < exitCap ≤ payout` and proving `rejectCpiHandler` rejects the withdrawal. -/
 theorem compiled_vault_live_queue_witness :
+    VaultShareLedgerInv vVaultProg vVaultKey wRecKeys DEAD_PV_SHARES.toNat wChain0 ∧
     ∃ (postDep postReq postCore postWd : SvmState),
       PercolatorVault.dispatch ACC_MEM_LO vDepS0 = .ok () postDep ∧
       vaultTotalShares vChainDep vVaultKey = 3004 ∧
@@ -90,10 +97,14 @@ theorem compiled_vault_live_queue_witness :
       PercolatorVault.dispatch ACC_MEM_LO
         (serializeTxWithLinkedCpi c2 wWdMetas [wLpAOwn] wWdIx vVaultProg vDepCpi
           [pubkeyToBytes vPercProg]) = .ok () postWd ∧
+      (∀ postRej, PercolatorVault.dispatch ACC_MEM_LO
+        (serializeTxWithCpi c2 wWdMetas [wLpAOwn] wWdIx vVaultProg rejectCpiHandler) ≠
+        .ok () postRej) ∧
       let c3 := commitTx c2 wWdMetas [wLpAOwn] postWd
       VaultLiveBound vVaultLpCfg c3 ∧
       wChain0.slot.toNat ≤ c2.slot.toNat ∧
-      (1 * vaultCapNav wChain0 vPflKey / vaultTotalShares wChain0 vVaultKey) ≤
+      0 < 500 * vaultCapNav wChain0 vPflKey / vaultTotalShares wChain0 vVaultKey ∧
+      (500 * vaultCapNav wChain0 vPflKey / vaultTotalShares wChain0 vVaultKey) ≤
         vaultCapNav c2 vPflKey - vaultCapNav c3 vPflKey := by
   obtain ⟨postDep, hDepOk, _⟩ := vDepDispatch_ok
   obtain ⟨hShDep, hNavDep, _⟩ := vChainDep_facts
@@ -237,16 +248,33 @@ theorem compiled_vault_live_queue_witness :
         simp only [wWdMetas, List.head?_cons, Option.some.injEq] at hm
         exact hm ▸ rfl)
       ⟨⟨wLpARec, true⟩, rfl, rfl⟩ hDelay2 hWdOk
-  have hCapBound : (1 * vaultCapNav wChain0 vPflKey / vaultTotalShares wChain0 vVaultKey) ≤
+  have hWdRejSer : serializeTxWithCpi c2 wWdMetas [wLpAOwn] wWdIx vVaultProg rejectCpiHandler =
+      wWdS0Rej :=
+    serializeTxWithCpi_congr rfl hTs hEs hEp hLs hRt hWdEq
+  have hWdRej : ∀ postRej, PercolatorVault.dispatch ACC_MEM_LO
+      (serializeTxWithCpi c2 wWdMetas [wLpAOwn] wWdIx vVaultProg rejectCpiHandler) ≠
+      .ok () postRej := hWdRejSer.symm ▸ wWdDispatch_reject_err
+  have hCapPos : 0 < 500 * vaultCapNav wChain0 vPflKey / vaultTotalShares wChain0 vVaultKey := by
+    have hNav : vaultCapNav wChain0 vPflKey = 1000 := by
+      unfold vaultCapNav Chain.acctOrEmpty
+      rw [wLookupPfl]
+      decide +kernel
+    have hSh : vaultTotalShares wChain0 vVaultKey = 2002 := by
+      unfold vaultTotalShares Chain.acctOrEmpty
+      rw [wLookupVault]
+      decide +kernel
+    rw [hNav, hSh]
+    decide
+  have hCapBound : (500 * vaultCapNav wChain0 vPflKey / vaultTotalShares wChain0 vVaultKey) ≤
       vaultCapNav c2 vPflKey - vaultCapNav (commitTx c2 wWdMetas [wLpAOwn] postWd) vPflKey := by
     have hZ := hZero rfl (by decide +kernel)
-    have h1 : (byteArrayReadU64 wReqIx 1).toNat = 1 := by decide +kernel
+    have h500 : (byteArrayReadU64 wReqIx 1).toNat = 500 := by decide +kernel
     have hKp : vVaultLpCfg.lpPflKey = vPflKey := rfl
     have hKv : vVaultLpCfg.vaultKey = vVaultKey := rfl
-    rw [h1, hKp, hKv] at hZ
+    rw [h500, hKp, hKv] at hZ
     exact hZ
-  exact ⟨postDep, postReq, postCore, postWd, hDepOk, hShDep, hNavDep, hReqOk, hCoreOk,
-    hTrace, hWdOk, hLive3, hSl02, hCapBound⟩
+  exact ⟨wLedgerInv0, postDep, postReq, postCore, postWd, hDepOk, hShDep, hNavDep, hReqOk,
+    hCoreOk, hTrace, hWdOk, hWdRej, hLive3, hSl02, hCapPos, hCapBound⟩
 
 /-- Re-export of the real compiled live-AMM Core Op 23 + `oracleAmmCpiHandler` trade witness. -/
 theorem compiled_vault_live_amm_trade_witness_reexport :
@@ -254,7 +282,7 @@ theorem compiled_vault_live_amm_trade_witness_reexport :
       CompiledVaultLiveQueueStep TypedVaultLpWitnessFixture.sampleVaultLpConfig
         TypedVaultLpWitnessFixture.sampleOtherRecKey TypedVaultLpWitnessFixture.sampleOtherLpOwner
         TypedVaultLpOracleAmmFixture.sampleDbAmm c' lossDelta ∧
-      handleTradeWithMatcher ACC_MEM_LO TypedVaultLpOracleAmmFixture.ammS0 = .ok () post ∧
+      Core.dispatch ACC_MEM_LO TypedVaultLpOracleAmmFixture.ammS0 = .ok () post ∧
       c' = commitTx TypedVaultLpOracleAmmFixture.sampleDbAmm
         TypedVaultLpOracleAmmFixture.ammMetas TypedVaultLpOracleAmmFixture.ammSigners post ∧
       LegitimateTradingLoss TypedVaultLpWitnessFixture.sampleVaultLpConfig

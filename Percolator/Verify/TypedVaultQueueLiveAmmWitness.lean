@@ -20,6 +20,18 @@ open Percolator.Verify.TypedVaultLpDelta Percolator.Verify.TypedVaultLpReceiptNi
 open Percolator.Verify.TypedVaultQueueNiSteps Percolator.Verify.TypedVaultQueueLiveStep
 open Percolator.Verify.TypedVaultQueueLiveStepProof
 
+private theorem core_dispatch_op23_of_handle {s post : SvmState} {n : UInt64}
+    {accPtr ixPtr ixLen progPtr : Ptr}
+    (hParse : Input.parseIxOnly ACC_MEM_LO s = .ok (n, accPtr, ⟨ixPtr, ixLen⟩, progPtr) s)
+    (hLen : ixLen ≥ 1)
+    (hOp : s.readU8 ixPtr = IxOp.tradeWithMatcher)
+    (hRun : handleTradeWithMatcher ACC_MEM_LO s = .ok () post) :
+    Core.dispatch ACC_MEM_LO s = .ok () post := by
+  unfold Core.dispatch
+  simp only [Bind.bind, SolanaM.bind, hParse, SolanaM.require, hLen, decide_true, ↓reduceIte,
+    SolanaM.pure, loadU8, rawLoadU8, u64_add_0, hOp]
+  exact hRun
+
 /-- **Real Compiled Live-AMM Trade Witness (`compiled_vault_live_amm_trade_witness`):**
 Executes compiled `Core.dispatch` Op 23 (`handleTradeWithMatcher`) + Agave-marshaling
 `oracleAmmCpiHandler` + `OracleAmmMatcher.handleOracleAmmQuote` on `sampleDbAmm → c'`,
@@ -30,7 +42,7 @@ theorem compiled_vault_live_amm_trade_witness :
       CompiledVaultLiveQueueStep TypedVaultLpWitnessFixture.sampleVaultLpConfig
         TypedVaultLpWitnessFixture.sampleOtherRecKey TypedVaultLpWitnessFixture.sampleOtherLpOwner
         TypedVaultLpOracleAmmFixture.sampleDbAmm c' lossDelta ∧
-      handleTradeWithMatcher ACC_MEM_LO TypedVaultLpOracleAmmFixture.ammS0 = .ok () post ∧
+      Core.dispatch ACC_MEM_LO TypedVaultLpOracleAmmFixture.ammS0 = .ok () post ∧
       c' = commitTx TypedVaultLpOracleAmmFixture.sampleDbAmm
         TypedVaultLpOracleAmmFixture.ammMetas TypedVaultLpOracleAmmFixture.ammSigners post ∧
       LegitimateTradingLoss TypedVaultLpWitnessFixture.sampleVaultLpConfig
@@ -107,7 +119,21 @@ theorem compiled_vault_live_amm_trade_witness :
         simpa using h1)
       hOpen TypedVaultLpOracleAmmFixture.amm_pfl_lk hLive hRec
       TypedVaultLpOracleAmmFixture.amm_otherRec_lk
-  exact ⟨commitTx c0 metas sg post, post, _, hStep, hRun, rfl,
+  have hv := serializeTxWithCpi_valid_input_of_bounds c0 metas sg ix cfg.w.progId
+    (TypedVaultLpOracleAmmHandler.oracleAmmCpiHandler cfg.allowedMatcherProg c0.slot c0.unixTimestamp)
+    TypedVaultLpOracleAmmFixture.amm_bounds
+  have hOp : (serializeTxWithCpi c0 metas sg ix cfg.w.progId
+      (TypedVaultLpOracleAmmHandler.oracleAmmCpiHandler cfg.allowedMatcherProg c0.slot c0.unixTimestamp)).readU8
+      (afterAccsPtr ACC_MEM_LO (txAccSpecs c0 metas sg) + 8) = IxOp.tradeWithMatcher := by
+    have hRd := ChainLiveness.serializeTx_ix_readU8 c0 metas sg ix cfg.w.progId
+      TypedVaultLpOracleAmmFixture.amm_bounds 0 (by decide)
+    have hMem := serializeTxWithCpi_mem c0 metas sg ix cfg.w.progId
+      (TypedVaultLpOracleAmmHandler.oracleAmmCpiHandler cfg.allowedMatcherProg c0.slot c0.unixTimestamp)
+    have hByte : byteArrayRead ix 0 = IxOp.tradeWithMatcher := by decide
+    simpa only [SvmState.readU8, hMem, show UInt64.ofNat 0 = 0 from rfl, u64_add_0, hByte] using hRd
+  have hCoreDisp : Core.dispatch ACC_MEM_LO TypedVaultLpOracleAmmFixture.ammS0 = .ok () post :=
+    core_dispatch_op23_of_handle hv.parseIxOnly_valid (by decide) hOp hRun
+  exact ⟨commitTx c0 metas sg post, post, _, hStep, hCoreDisp, rfl,
     Or.inl ⟨TypedVaultLpOracleAmmFixture.ammLpPflAcct, postPfl,
       TypedVaultLpOracleAmmFixture.amm_pfl_lk, hP', hDelta⟩⟩
 

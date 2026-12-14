@@ -21,21 +21,23 @@ open Percolator.Verify.TypedVaultLpHistory Percolator.Verify.TypedVaultQueueNiSt
 open Percolator.Verify.TypedVaultQueueNiReadback Percolator.Verify.TypedVaultQueueLiveMath
 open Percolator.Verify.TypedVaultQueueLivePin Percolator.Verify.TypedVaultQueueLiveQueueOp
 open Percolator.Verify.TypedVaultQueueCpiDeposit Percolator.Verify.TypedVaultQueueCpiWithdraw
-open Percolator.Verify.TypedVaultQueueCpiTakeover Percolator.Verify.TypedVaultLpStepProof3
-open Percolator.Verify.TypedVaultQueueLiveStep
+open Percolator.Verify.TypedVaultQueueCpiTakeover Percolator.Verify.TypedVaultQueueCpiTakeoverCert
+open Percolator.Verify.TypedVaultLpStepProof3 Percolator.Verify.TypedVaultQueueLiveStep
 
 /-- Trading-loss attribution certificate: every NAV decrease charged to `LossBudget` comes either
 from a rule-bounded Core/OracleAmm LP portfolio transition (`VaultLpPortfolioDelta`, retaining
 `OracleAmmLpFillCert` with `hAmmRun`/`hAmmBound`/`hWrite32`/`hPxEq`/`hQtyEq`/`hBandRules` for
-OracleAmm fills and `OpenPortfolioRuleDeltaWith false` for non-owner Core ops) or an authentic
-compiled Vault Op 4 (`VaultTakeoverLiquidate`) transaction. -/
+OracleAmm fills and `OpenPortfolioRuleDeltaWith false` for non-owner Core ops) or a committed
+authentic compiled Vault Op 4 (`VaultTakeoverLiquidate`) transition carrying both
+`AuthenticTakeoverKeeperDelta` (keeper `matcherCtx` preservation, 10% IM cap, and `CoreOp12TakeoverCert`
+whenever NAV decreases) and `VaultTakeoverGateCert` (`ammCtx.paused = 1`, `pvTakeoverSpotGap`,
+`pvCheckTakeoverFee`, committed 10% IM cap). -/
 def LegitimateTradingLoss (cfg : VaultLpConfig) (c c' : Chain) : Prop :=
   (∃ prePfl postPfl, c.accts cfg.lpPflKey = some prePfl ∧ c'.accts cfg.lpPflKey = some postPfl ∧
     VaultLpPortfolioDelta cfg .marketOrTakeover c c' prePfl postPfl) ∨
-  (∃ metas sg ix linked, AgaveTxBounds c metas sg ix ∧ 0 < ix.size ∧
-    byteArrayRead ix 0 = 4 ∧
-    c' = executeChainTxnWithLinkedCpi c cfg.vaultProgId PercolatorVault.dispatch metas sg ix
-      (calleeLinkedProgramCpiHandler cfg.w.progId Core.dispatch defaultCpiHandler) linked)
+  (∃ prePfl postPfl, c.accts cfg.lpPflKey = some prePfl ∧ c'.accts cfg.lpPflKey = some postPfl ∧
+    AuthenticTakeoverKeeperDelta cfg c c' prePfl postPfl ∧
+    VaultTakeoverGateCert postPfl)
 
 private theorem step_of_vaultLp_sameShares {cfg : VaultLpConfig} {rKey lpOwner : Pubkey}
     {k : VaultStepKind} {c c' : Chain} {preRec : ChainAcct}
@@ -175,11 +177,17 @@ theorem compiledVaultLiveQueueStep_preserves {cfg : VaultLpConfig} {rKey lpOwner
     exact ⟨⟨vaultLive_of_open_and_liveAt hLiveAt' hOpen', hOpen', hPin'⟩,
       ⟨preRec, hR', rfl, rfl, hRec'⟩, Nat.le_refl _, Or.inl ⟨rfl, hTotEq ▸ hNavEq ▸ Nat.le_refl _⟩⟩
   | vaultTakeover metas sg ix linked bounds hIx hOp hVaultMeta hRecRO =>
-    obtain ⟨hL', hREq, hSl, hTotEq⟩ :=
+    obtain ⟨hL', hREq, hSl, hTotEq, hEcon⟩ :=
       vault_takeover_dispatch_authentic (linked := linked) bounds hIx hOp hVaultMeta hRecRO hLive
-    exact ⟨hL', ⟨preRec, hREq.trans hRecLk, rfl, rfl,
+    refine ⟨hL', ⟨preRec, hREq.trans hRecLk, rfl, rfl,
       (hRec.of_owner_data_eq hRecLk (hREq.trans hRecLk) rfl rfl).1⟩,
-      hSl ▸ Nat.le_refl _, Or.inr ⟨rfl, hTotEq, Or.inr ⟨metas, sg, ix, linked, bounds, hIx, hOp, rfl⟩⟩⟩
+      hSl ▸ Nat.le_refl _, ?_⟩
+    rcases hEcon with hSame | hCert
+    · have hNavEq := vaultCapNav_eq_of_accts hSame
+      exact Or.inl ⟨by rw [hNavEq]
+                       exact Nat.sub_self _, by rw [hNavEq, hTotEq]
+                                                exact Nat.le_refl _⟩
+    · exact Or.inr ⟨rfl, hTotEq, Or.inr hCert⟩
   | coreOracleAmmFill metas sg ix post absent bounds b target hMatcherProg hVaultMatcher hLen5Max
       coreRun hVaultRO hRecRO =>
     obtain ⟨prePfl, hPflLk, _, _, _⟩ := hLive.1.2.1

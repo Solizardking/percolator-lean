@@ -43,6 +43,9 @@ theorem takeover_liq_cpi_authentic {ι : Type} [DecidableEq ι] {L : OriginalSlo
     t.readU32 (L.dataPtr i9 + PflOff.magic) = s.readU32 (L.dataPtr i9 + PflOff.magic) ∧
     readPubkey t (L.dataPtr i9 + PflOff.dex) = readPubkey s (L.dataPtr i9 + PflOff.dex) ∧
     readPubkey t (L.dataPtr i9 + PflOff.owner) = readPubkey s (L.dataPtr i9 + PflOff.owner) ∧
+    readPubkey t (L.dataPtr i9 + PflOff.matcherCtx) = readPubkey s (L.dataPtr i9 + PflOff.matcherCtx) ∧
+    ((∀ x : Ptr, inSpanNat (L.slotPtr i9) (88 + L.origLen i9) x → t.mem x = s.mem x) ∨
+      ∃ cs cs' specs, TypedVaultQueueCpiLiqPost.CoreOp12TakeoverCert cs cs' specs) ∧
     (∀ i : ι, t.readU64 (L.lamportsPtr i + 8) = s.readU64 (L.lamportsPtr i + 8)) ∧
     (∀ i : ι, readPubkey t (AccountView.keyPtr (L.slotPtr i)) =
       readPubkey s (AccountView.keyPtr (L.slotPtr i))) ∧
@@ -171,17 +174,13 @@ theorem takeover_liq_cpi_authentic {ι : Type} [DecidableEq ι] {L : OriginalSlo
     rw [memEq32_iff_memReadPubkey, wire.programPtr]
     simp only [memReadPubkey_eq_readPubkey, mi, expectedCpiInfo]
     have hF9 := L.fits i9
-    have hO9 : (L.ownerPtr i9).toNat = (L.slotPtr i9).toNat + 40 := L.ownerPtr_toNat i9
-    have hU9 : readPubkey u (L.ownerPtr i9) = readPubkey s (L.ownerPtr i9) :=
-      readPubkey_eq_of_memEqRange (by omega) fun x hx => wire.above x (by unfold inSpan at hx
-                                                                          have := L.above i9
-                                                                          omega)
-    have hKP : (AccountView.keyPtr perc).toNat = perc.toNat + 8 :=
-      u64_add_ofNat_toNat_noWrap (k := 8) (by omega)
-    have hUP : readPubkey u (AccountView.keyPtr perc) = readPubkey s (AccountView.keyPtr perc) :=
-      readPubkey_eq_of_memEqRange (by omega) fun x hx => wire.above x (by unfold inSpan at hx
-                                                                          omega)
-    exact (hU9.trans hPflOwn).trans (hUP.trans hProg).symm
+    have hO9 := L.ownerPtr_toNat i9
+    have hKP : (AccountView.keyPtr perc).toNat = perc.toNat + 8 := u64_add_ofNat_toNat_noWrap (k := 8) (by omega)
+    exact ((readPubkey_eq_of_memEqRange (by omega) fun x hx => wire.above x (by unfold inSpan at hx
+                                                                                have := L.above i9
+                                                                                omega)).trans hPflOwn).trans
+      ((readPubkey_eq_of_memEqRange (by omega) fun x hx => wire.above x (by unfold inSpan at hx
+                                                                            omega)).trans hProg).symm
   have hLen9 : 9 ≤ (decodeCpiMetas u.mem inv.metasPtr inv.metasLen.toNat).length := by
     rw [hWireMetas]
     simp [tkBaseEntries, expectedCpiMetasList]
@@ -189,18 +188,16 @@ theorem takeover_liq_cpi_authentic {ι : Type} [DecidableEq ι] {L : OriginalSlo
   have hV0Out := takeover_liq_v0_out (u := u) hWireInfos hMap hNot0 hBindAll
   have hAuthU : u.cpiHandler = calleeLinkedProgramCpiHandler percProgId Core.dispatch defaultCpiHandler :=
     scratch.handler.trans hAuth
-  have hOpU : u.mem inv.dataPtr = IxOp.liquidate := by
-    rw [wire.dataPtr]
-    exact hOp
-  have hF9 := L.fits i9
-  have hD9 := L.dataPtr_toNat i9
-  have hAb9 := L.above i9
-  have hAb0 := L.above i0
+  have hOpU : u.mem inv.dataPtr = IxOp.liquidate := wire.dataPtr ▸ hOp
+  obtain ⟨hF9, hD9, hAb9, hAb0⟩ : _ ∧ _ ∧ _ ∧ _ := ⟨L.fits i9, L.dataPtr_toNat i9, L.above i9, L.above i0⟩
   have hCore : (∀ x : Ptr, inSpanNat (L.slotPtr i0) (88 + L.origLen i0) x → t.mem x = u.mem x) ∧
       readPubkey t (L.ownerPtr i9) = percProgId ∧ t.readU64 (L.lamportsPtr i9 + 8) = PflOff.size ∧
       t.readU32 (L.dataPtr i9 + PflOff.magic) = u.readU32 (L.dataPtr i9 + PflOff.magic) ∧
       readPubkey t (L.dataPtr i9 + PflOff.dex) = readPubkey u (L.dataPtr i9 + PflOff.dex) ∧
-      readPubkey t (L.dataPtr i9 + PflOff.owner) = readPubkey u (L.dataPtr i9 + PflOff.owner) := by
+      readPubkey t (L.dataPtr i9 + PflOff.owner) = readPubkey u (L.dataPtr i9 + PflOff.owner) ∧
+      readPubkey t (L.dataPtr i9 + PflOff.matcherCtx) = readPubkey u (L.dataPtr i9 + PflOff.matcherCtx) ∧
+      ((∀ x : Ptr, inSpanNat (L.slotPtr i9) (88 + L.origLen i9) x → t.mem x = u.mem x) ∨
+        ∃ cs cs' specs, TypedVaultQueueCpiLiqPost.CoreOp12TakeoverCert cs cs' specs) := by
     cases hAw : cpiMetaAllowsWrite u.mem inv mi
     · have hPres0 := takeover_liq_noWrite_pres call hBindAll (fun info hIn hB0 => by
         obtain ⟨v, hv, hvd⟩ := expectedCpiInfos_mem_dataPtr (hWireInfos ▸ hIn)
@@ -208,18 +205,16 @@ theorem takeover_liq_cpi_authentic {ι : Type} [DecidableEq ι] {L : OriginalSlo
         exact False.elim (hNot0 (layout_dataPtr_inj (i := iv) (j := i0) (hvd.symm.trans hB0.2.2.2.1) ▸ hv)))
       have hPres9 := takeover_liq_noWrite_pres call hBindAll (fun info hIn hB9 =>
         (hInj info hIn mi hMiMem i9 hB9 hMiBind) ▸ hAw)
-      have hO9 := L.ownerPtr_toNat i9
-      have hL9 := L.lamportsPtr_toNat i9
+      obtain ⟨hO9, hL9⟩ : _ ∧ _ := ⟨L.ownerPtr_toNat i9, L.lamportsPtr_toNat i9⟩
       have hL98 : (L.lamportsPtr i9 + 8).toNat = (L.lamportsPtr i9).toNat + 8 :=
         u64_add_ofNat_toNat_noWrap (k := 8) (by omega)
       have hW : (4 : UInt64).toNat = 4 ∧ (8 : UInt64).toNat = 8 ∧ (32 : UInt64).toNat = 32 := ⟨rfl, rfl, rfl⟩
-      have hPk9 (off : Ptr) (hO : off.toNat ≤ 56) :
+      have hPk9 (off : Ptr) (hO : off.toNat + 32 ≤ PflOff.size.toNat) :
           readPubkey t (L.dataPtr i9 + off) = readPubkey u (L.dataPtr i9 + off) := by
         have hAdd := u64_add_toNat_noWrap (a := L.dataPtr i9) (b := off) (by omega)
         exact readPubkey_eq_of_memEqRange (by omega) fun x hx =>
           hPres9 x (by unfold inSpan at hx
                        unfold inSpanNat
-                       have : PflOff.size.toNat = 976 := rfl
                        omega)
       refine ⟨hPres0,
         (readPubkey_eq_of_memEqRange (by omega) fun x hx => hPres9 x (by unfold inSpan at hx
@@ -240,10 +235,13 @@ theorem takeover_liq_cpi_authentic {ι : Type} [DecidableEq ι] {L : OriginalSlo
                        unfold inSpanNat
                        have : PflOff.size.toNat = 976 := rfl
                        omega),
-        hPk9 PflOff.dex (by decide), hPk9 PflOff.owner (by decide)⟩
-    · exact (authenticCpi_sysInvoke_takeover hAuthU call.run hProgU wire.dataLen hOpU hMi7 hAw hOwn7
-        hLen9 hNd7 hGeom hV0Out).2
-  obtain ⟨hV0, hOwnT, hLenT, hMagT, hDexT, hOwnPT⟩ := hCore
+        hPk9 PflOff.dex (by decide), hPk9 PflOff.owner (by decide),
+        hPk9 PflOff.matcherCtx (by decide), Or.inl hPres9⟩
+    · obtain ⟨_, hV0, hOwnT, hLenT, hMagT, hDexT, hOwnPT, hCtxT, cs, cs', hCert⟩ :=
+        authenticCpi_sysInvoke_takeover hAuthU call.run hProgU wire.dataLen hOpU hMi7 hAw hOwn7
+          hLen9 hNd7 hGeom hV0Out
+      exact ⟨hV0, hOwnT, hLenT, hMagT, hDexT, hOwnPT, hCtxT, Or.inr ⟨cs, cs', _, hCert⟩⟩
+  obtain ⟨hV0, hOwnT, hLenT, hMagT, hDexT, hOwnPT, hCtxT, hLiqCert⟩ := hCore
   have hLensPre : ∀ info ∈ inv.infos, memReadU64 u.mem (info.lamportsPtr + 8) = info.dataLen := by
     rw [hWireInfos]
     intro info hIn
@@ -266,7 +264,7 @@ theorem takeover_liq_cpi_authentic {ι : Type} [DecidableEq ι] {L : OriginalSlo
   unfold StackStep at hSp
   rw [scratch.sp] at hSp
   have hMetaC := sysInvokeSignedC_meta call.run
-  have hPkU (off : Ptr) (hO : off.toNat ≤ 56) :
+  have hPkU (off : Ptr) (hO : off.toNat + 32 ≤ PflOff.size.toNat) :
       readPubkey u (L.dataPtr i9 + off) = readPubkey s (L.dataPtr i9 + off) := by
     have hAdd := u64_add_toNat_noWrap (a := L.dataPtr i9) (b := off) (by omega)
     exact readPubkey_eq_of_memEqRange (by omega) fun x hx => wire.above x (by unfold inSpan at hx
@@ -279,15 +277,17 @@ theorem takeover_liq_cpi_authentic {ι : Type} [DecidableEq ι] {L : OriginalSlo
                        rw [show PflOff.magic = 0 from rfl, u64_add_0] at hx
                        omega)),
     hDexT.trans (hPkU PflOff.dex (by decide)), hOwnPT.trans (hPkU PflOff.owner (by decide)),
+    hCtxT.trans (hPkU PflOff.matcherCtx (by decide)),
+    hLiqCert.imp (fun h x hx => (h x hx).trans (wire.above x (by unfold inSpanNat at hx
+                                                                 omega))) id,
     fun i => (hAllLens i).trans (by
       have hFi := L.fits i
       have hLi := L.lamportsPtr_toNat i
       have hL8 : (L.lamportsPtr i + 8).toNat = (L.lamportsPtr i).toNat + 8 :=
         u64_add_ofNat_toNat_noWrap (k := 8) (by omega)
-      exact readU64_eq_of_memEqRange (by omega) fun x hx =>
-        wire.above x (by unfold inSpan at hx
-                         have := L.above i
-                         omega)),
+      exact readU64_eq_of_memEqRange (by omega) fun x hx => wire.above x (by unfold inSpan at hx
+                                                                             have := L.above i
+                                                                             omega)),
     fun i => (hAllKeys i).trans (hKeyU i), ⟨by omega, by omega⟩,
     hMetaC.1.trans scratch.handler, hMetaC.2.trans scratch.privileges⟩
 

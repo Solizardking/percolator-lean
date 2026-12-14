@@ -19,8 +19,27 @@ open Percolator.Verify.TypedLiqPhases Percolator.Verify.TypedLiqMode1 Percolator
 open Percolator.Verify.TypedVaultLpMode1Pres Percolator.Verify.TypedVaultQueueCpiLiqVm
 open Percolator.Verify.TypedVaultQueueCpiLiqGeom
 
-/-- VM-level slot-7 keeper portfolio preservation for compiled Core Op 12 (`handleLiquidate`)
-on any `ValidSerializedInput cs ACC_MEM_LO specs 10` state. -/
+/-- Compiled Core Op 12 (`handleLiquidate`) takeover execution certificate extracted directly from
+`core_liquidate_slot7_pres`: witnesses marshaled CPI callee execution `cs → cs'`, `LiqPrefix`
+(victim `settleAndRefreshLeg`, `liqFee` bound, `mode = 1 ∨ 0 < shortfall`), keeper slot-7
+`matcherCtx` preservation, and keeper post-takeover IM check when `mode = 1`. -/
+inductive CoreOp12TakeoverCert (cs cs' : SvmState) (specs : List SerializedAccSpec) : Prop where
+  | mk (dex mkt vic liqTok mint vault tokProg : AccountView) (slice : LeanSVM.ByteSlice)
+      (pid : Ptr) (mode side : UInt8) (n reqQty rawB slotIdx curSlot mid sf freshCtx : UInt64)
+      (sIn sSettle sFresh : SvmState)
+      (hRun : Core.dispatch ACC_MEM_LO cs = .ok () cs')
+      (hOp : cs.mem (afterAccsPtr ACC_MEM_LO specs + 8) = IxOp.liquidate)
+      (hPref : LiqPrefix ACC_MEM_LO cs cs' dex mkt vic liqTok mint vault tokProg slice pid mode side
+        n reqQty rawB slotIdx curSlot mid sf freshCtx sIn sSettle sFresh)
+      (matcherKept : readPubkey cs' (AccountView.dataPtr (accPtr ACC_MEM_LO specs 7) + PflOff.matcherCtx) =
+        readPubkey cs (AccountView.dataPtr (accPtr ACC_MEM_LO specs 7) + PflOff.matcherCtx))
+      (postImMode1 : mode = 1 →
+        (PortfolioHeader.read cs' (AccountView.dataPtr (accPtr ACC_MEM_LO specs 7))).totalIm.toNat ≤
+          (PortfolioHeader.read cs' (AccountView.dataPtr (accPtr ACC_MEM_LO specs 7))).capital.toNat +
+          (PortfolioHeader.read cs' (AccountView.dataPtr (accPtr ACC_MEM_LO specs 7))).totalLockedMm.toNat)
+
+/-- VM-level slot-7 keeper portfolio preservation and Core Op 12 takeover certificate for compiled
+Core Op 12 (`handleLiquidate`) on any `ValidSerializedInput cs ACC_MEM_LO specs 10` state. -/
 theorem core_liquidate_slot7_pres {cs cs' : SvmState} {specs : List SerializedAccSpec}
     (hv : ValidSerializedInput cs ACC_MEM_LO specs 10)
     (hSp : cs.stackSp = STACK_MEM_HI)
@@ -33,7 +52,9 @@ theorem core_liquidate_slot7_pres {cs cs' : SvmState} {specs : List SerializedAc
     let f7 := AccountView.dataPtr (accPtr ACC_MEM_LO specs 7)
     cs'.readU32 (f7 + PflOff.magic) = cs.readU32 (f7 + PflOff.magic) ∧
     readPubkey cs' (f7 + PflOff.dex) = readPubkey cs (f7 + PflOff.dex) ∧
-    readPubkey cs' (f7 + PflOff.owner) = readPubkey cs (f7 + PflOff.owner) := by
+    readPubkey cs' (f7 + PflOff.owner) = readPubkey cs (f7 + PflOff.owner) ∧
+    readPubkey cs' (f7 + PflOff.matcherCtx) = readPubkey cs (f7 + PflOff.matcherCtx) ∧
+    CoreOp12TakeoverCert cs cs' specs := by
   have hLiq := dispatch_liquidate_op hv hOp hRun
   have hSp0 : StackRoom cs 2048 := ⟨by rw [hSp]
                                        decide, by rw [hSp]
@@ -45,6 +66,7 @@ theorem core_liquidate_slot7_pres {cs cs' : SvmState} {specs : List SerializedAc
         obtain ⟨hLen7, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, hNd7⟩ := liq_unpack_valid hv hU
         have hSz := dmp_sizes_of_valid hv hLen7 hNd7 hDMP
         exact pframe_of_valid hv hLen7 hNd7 hSz.1 hSz.2.1 hSz.2.2) hLiq
+  have hPref0 := hPref
   obtain ⟨hU, _, hDMP, _, _, _, _, _, hi, _, _, _, hIn, hLoc, hSettle, hFr, hStAll, _,
     liqFee, sFeeIn, sFee, hSt, _, hLe, _, hFeeBlk, hTail⟩ := hPref
   obtain ⟨hLen7, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, hNd7⟩ := liq_unpack_valid hv hU
@@ -123,6 +145,14 @@ theorem core_liquidate_slot7_pres {cs cs' : SvmState} {specs : List SerializedAc
       unfold inSpan at hy
       rw [u64_add_toNat_noWrap (by omega)] at hy
       omega)
+  have hCtxO : PflOff.matcherCtx.toNat = 112 := rfl
+  have hCtxPre : readPubkey sFee (AccountView.dataPtr (accPtr ACC_MEM_LO specs 7) + PflOff.matcherCtx) =
+      readPubkey cs (AccountView.dataPtr (accPtr ACC_MEM_LO specs 7) + PflOff.matcherCtx) :=
+    readPubkey_eq_of_memEqRange (by rw [u64_add_toNat_noWrap (by omega)]
+                                    omega) fun y hy => hAgree6 y (by
+      unfold inSpan at hy
+      rw [u64_add_toNat_noWrap (by omega)] at hy
+      omega)
   by_cases hm1 : mode = 1
   · subst hm1
     obtain ⟨_, lq, _, hC7, _, _, _, hM1⟩ := liqTail_mode1_split _ _ _ _ _ _ _ _ _ _ _ _ _ hTail
@@ -155,7 +185,10 @@ theorem core_liquidate_slot7_pres {cs cs' : SvmState} {specs : List SerializedAc
     have tf := takerFrame_of_valid hv hLen9 (hNd7 ⟨0, by decide⟩) (hNd7 ⟨1, by decide⟩)
       (hNd7 ⟨2, by decide⟩) hNd7' hSz012.1 hSz012.2.1 hSz012.2.2 hSz7
     obtain ⟨hU2, _, _, _, _⟩ := mode1_rest pf hi tf hRoomFee hM1
-    obtain ⟨hK7, _⟩ := mode1Rest_keeper_owner_matcher_im pf hi tf hRoomFee hM1
+    obtain ⟨hK7, hIm7⟩ := mode1Rest_keeper_owner_matcher_im pf hi tf hRoomFee hM1
+    have hCtx7 : readPubkey cs' (AccountView.dataPtr (accPtr ACC_MEM_LO specs 7) + PflOff.matcherCtx) =
+        readPubkey cs (AccountView.dataPtr (accPtr ACC_MEM_LO specs 7) + PflOff.matcherCtx) :=
+      hK7.2.trans hCtxPre
     refine ⟨fun x hx => (hU2.2.2.2 x (by
       unfold inSpan at hx
       rintro (hLo | ((h0 | h1 | h2) | (h0 | h1 | h7)))
@@ -178,7 +211,9 @@ theorem core_liquidate_slot7_pres {cs cs' : SvmState} {specs : List SerializedAc
         omega)).trans (hHdr7Eq x hx),
       (hU2.2.1.2.2.2.1).trans hMagPre,
       (hU2.2.1.2.2.2.2).trans hDexPre,
-      hK7.1.trans hOwnPre⟩
+      hK7.1.trans hOwnPre, hCtx7,
+      .mk _ _ _ _ _ _ _ _ _ 1 side n reqQty rawB slotIdx curSlot mid
+        sf freshCtx sIn sSettle sFresh hRun hOp hPref0 hCtx7 (fun _ => hIm7)⟩
   · rw [liqTail_mode0 _ _ _ _ _ _ _ mode _ _ _ _ _ slotIdx hm1] at hTail
     obtain ⟨_, _, tMem, _, _⟩ := mode0_id_frame_gsum pf hi side _ curSlot (hRoomFee.mono (by omega)) hTail
     have hSlot7All : ∀ x : Ptr, (accPtr ACC_MEM_LO specs 7).toNat ≤ x.toNat →
@@ -194,6 +229,17 @@ theorem core_liquidate_slot7_pres {cs cs' : SvmState} {specs : List SerializedAc
         omega
       · unfold inSpan at h2
         omega)).trans (hAgree6 x (by omega))
+    have hCtx0 : readPubkey cs' (AccountView.dataPtr (accPtr ACC_MEM_LO specs 7) + PflOff.matcherCtx) =
+        readPubkey cs (AccountView.dataPtr (accPtr ACC_MEM_LO specs 7) + PflOff.matcherCtx) :=
+      readPubkey_eq_of_memEqRange (by rw [u64_add_toNat_noWrap (by omega)]
+                                      omega) fun y hy => hSlot7All y (by
+        unfold inSpan at hy
+        rw [u64_add_toNat_noWrap (by omega)] at hy
+        omega) (by
+        unfold inSpan at hy
+        rw [u64_add_toNat_noWrap (by omega)] at hy
+        have : (32 : UInt64).toNat = 32 := rfl
+        omega)
     refine ⟨fun x hx => hSlot7All x hx.1 (by unfold inSpan at hx
                                              omega),
       readU32_eq_of_memEqRange (by rw [show PflOff.magic = 0 from rfl, u64_add_0]
@@ -222,7 +268,10 @@ theorem core_liquidate_slot7_pres {cs cs' : SvmState} {specs : List SerializedAc
         unfold inSpan at hy
         rw [u64_add_toNat_noWrap (by omega)] at hy
         have : (32 : UInt64).toNat = 32 := rfl
-        omega)⟩
+        omega),
+      hCtx0,
+      .mk _ _ _ _ _ _ _ _ _ mode side n reqQty rawB slotIdx curSlot mid
+        sf freshCtx sIn sSettle sFresh hRun hOp hPref0 hCtx0 (fun h => absurd h hm1)⟩
 
 #print axioms core_liquidate_slot7_pres
 

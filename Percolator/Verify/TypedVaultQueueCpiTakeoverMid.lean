@@ -54,6 +54,7 @@ theorem takeover_sweep_phase {progId : Pubkey} {c : Chain} {metas : List TxAccMe
     (hLiqMag : s1.readU32 (b.dataPtr 9 + PflOff.magic) = s0.readU32 (b.dataPtr 9 + PflOff.magic))
     (hLiqDex : readPubkey s1 (b.dataPtr 9 + PflOff.dex) = readPubkey s0 (b.dataPtr 9 + PflOff.dex))
     (hLiqOwner : readPubkey s1 (b.dataPtr 9 + PflOff.owner) = readPubkey s0 (b.dataPtr 9 + PflOff.owner))
+    (hLiqCtx : readPubkey s1 (b.dataPtr 9 + PflOff.matcherCtx) = readPubkey s0 (b.dataPtr 9 + PflOff.matcherCtx))
     (hLiqLens : ∀ i : OriginalSlotIndex b.specs,
       s1.readU64 ((originalSlotLayoutOfValid b.validInput).lamportsPtr i + 8) =
       s0.readU64 ((originalSlotLayoutOfValid b.validInput).lamportsPtr i + 8))
@@ -76,7 +77,12 @@ theorem takeover_sweep_phase {progId : Pubkey} {c : Chain} {metas : List TxAccMe
     s3.readU64 (b.slotPtr 9 + ABI.accLamportsOffset + 8) = PflOff.size ∧
     s3.readU32 (b.dataPtr 9 + PflOff.magic) = s0.readU32 (b.dataPtr 9 + PflOff.magic) ∧
     readPubkey s3 (b.dataPtr 9 + PflOff.dex) = readPubkey s0 (b.dataPtr 9 + PflOff.dex) ∧
-    readPubkey s3 (b.dataPtr 9 + PflOff.owner) = readPubkey s0 (b.dataPtr 9 + PflOff.owner) := by
+    readPubkey s3 (b.dataPtr 9 + PflOff.owner) = readPubkey s0 (b.dataPtr 9 + PflOff.owner) ∧
+    readPubkey s3 (b.dataPtr 9 + PflOff.matcherCtx) = readPubkey s0 (b.dataPtr 9 + PflOff.matcherCtx) ∧
+    (s1.readU64 (b.dataPtr 9 + PflOff.capital)).toNat ≤
+      (s3.readU64 (b.dataPtr 9 + PflOff.capital)).toNat ∧
+    s3.readU64 (b.dataPtr 9 + PflOff.totalLockedMm) =
+      s1.readU64 (b.dataPtr 9 + PflOff.totalLockedMm) := by
   let L := originalSlotLayoutOfValid b.validInput
   let idx (j : Fin 13) : OriginalSlotIndex b.specs :=
     ⟨⟨j.val, by rw [TxSlotBundle.specs, txAccSpecs_length]
@@ -93,8 +99,9 @@ theorem takeover_sweep_phase {progId : Pubkey} {c : Chain} {metas : List TxAccMe
   have hL9 := L.lamportsPtr_toNat (idx 9)
   have hL98 : (L.lamportsPtr (idx 9) + 8).toNat = (L.lamportsPtr (idx 9)).toNat + 8 :=
     u64_add_ofNat_toNat_noWrap (k := 8) (by omega)
-  have hPkS2 (off : Ptr) (hO : off.toNat ≤ 56) :
+  have hPkS2 (off : Ptr) (hO : off.toNat + 32 ≤ PflOff.size.toNat) :
       readPubkey s2 (L.dataPtr (idx 9) + off) = readPubkey s1 (L.dataPtr (idx 9) + off) := by
+    have : PflOff.size.toNat = 976 := rfl
     have hAdd := u64_add_toNat_noWrap (a := L.dataPtr (idx 9)) (b := off) (by omega)
     exact readPubkey_eq_of_memEqRange (by omega) fun x hx =>
       hFeeMem x (by unfold inSpan at hx
@@ -117,6 +124,17 @@ theorem takeover_sweep_phase {progId : Pubkey} {c : Chain} {metas : List TxAccMe
     (hPkS2 PflOff.dex (by decide)).trans hLiqDex
   have hS2Owner : readPubkey s2 (L.dataPtr (idx 9) + PflOff.owner) = readPubkey s0 (L.dataPtr (idx 9) + PflOff.owner) :=
     (hPkS2 PflOff.owner (by decide)).trans hLiqOwner
+  have hS2Ctx : readPubkey s2 (L.dataPtr (idx 9) + PflOff.matcherCtx) =
+      readPubkey s0 (L.dataPtr (idx 9) + PflOff.matcherCtx) :=
+    (hPkS2 PflOff.matcherCtx (by decide)).trans hLiqCtx
+  have hS2U64 (off : Ptr) (hO : off.toNat + 8 ≤ PflOff.size.toNat) :
+      s2.readU64 (L.dataPtr (idx 9) + off) = s1.readU64 (L.dataPtr (idx 9) + off) := by
+    have : PflOff.size.toNat = 976 := rfl
+    have hAdd := u64_add_toNat_noWrap (a := L.dataPtr (idx 9)) (b := off) (by omega)
+    exact readU64_eq_of_memEqRange (by omega) fun x hx => hFeeMem x (by unfold inSpan at hx
+                                                                        omega)
+  have hS2Cap := hS2U64 PflOff.capital (by decide)
+  have hS2Lock := hS2U64 PflOff.totalLockedMm (by decide)
   rcases sweep with ⟨_, accs7, u, sweepPrep, deposit⟩ | ⟨_, rfl⟩
   · have low2 := feeStack.1
     have high2 := feeStack.2
@@ -206,7 +224,7 @@ theorem takeover_sweep_phase {progId : Pubkey} {c : Chain} {metas : List TxAccMe
         simpa using this
       exact h1
     have hF11 := L.fits (idx 11)
-    obtain ⟨hSwOut, hSwOwn, hSwLen, hSwMag, hSwDex, hSwOwner, _⟩ :=
+    obtain ⟨hSwOut, hSwOwn, hSwLen, hSwMag, hSwDex, hSwOwner, hSwCtx, hSwCap, hSwLock, _⟩ :=
       takeover_sweep_cpi_authentic (L := L) (i0 := idx 0) (i9 := idx 9)
         (sweepCfg.1.trans (feeCfg.1.trans hCpi1))
         (by omega) (by omega) ⟨L.above (idx 11), by omega⟩
@@ -217,12 +235,19 @@ theorem takeover_sweep_phase {progId : Pubkey} {c : Chain} {metas : List TxAccMe
                                                          change 2 = 9 at hv
                                                          omega))
         hSwMap hSwNd hSwNot0 hSwLens deposit
-    have hPkU (off : Ptr) (hO : off.toNat ≤ 56) :
+    have hPkU (off : Ptr) (hO : off.toNat + 32 ≤ PflOff.size.toNat) :
         readPubkey u (L.dataPtr (idx 9) + off) = readPubkey s2 (L.dataPtr (idx 9) + off) := by
+      have : PflOff.size.toNat = 976 := rfl
       have hAdd := u64_add_toNat_noWrap (a := L.dataPtr (idx 9)) (b := off) (by omega)
       exact readPubkey_eq_of_memEqRange (by omega) fun x hx =>
         hUMem x (by unfold inSpan at hx
                     omega)
+    have hUU64 (off : Ptr) (hO : off.toNat + 8 ≤ PflOff.size.toNat) :
+        u.readU64 (L.dataPtr (idx 9) + off) = s2.readU64 (L.dataPtr (idx 9) + off) := by
+      have : PflOff.size.toNat = 976 := rfl
+      have hAdd := u64_add_toNat_noWrap (a := L.dataPtr (idx 9)) (b := off) (by omega)
+      exact readU64_eq_of_memEqRange (by omega) fun x hx => hUMem x (by unfold inSpan at hx
+                                                                        omega)
     refine ⟨fun x hx => by
         have hx' : (L.slotPtr (idx 0)).toNat ≤ x.toNat ∧
             x.toNat < (L.slotPtr (idx 0)).toNat + (88 + L.origLen (idx 0)) := hx
@@ -235,12 +260,21 @@ theorem takeover_sweep_phase {progId : Pubkey} {c : Chain} {metas : List TxAccMe
                     rw [show PflOff.magic = 0 from rfl, u64_add_0] at hx
                     omega)).trans hS2Mag),
       hSwDex.trans ((hPkU PflOff.dex (by decide)).trans hS2Dex),
-      hSwOwner.trans ((hPkU PflOff.owner (by decide)).trans hS2Owner)⟩
+      hSwOwner.trans ((hPkU PflOff.owner (by decide)).trans hS2Owner),
+      hSwCtx.trans ((hPkU PflOff.matcherCtx (by decide)).trans hS2Ctx),
+      by change (s1.readU64 (L.dataPtr (idx 9) + PflOff.capital)).toNat ≤ _
+         rw [← hS2Cap, ← hUU64 PflOff.capital (by decide)]
+         exact hSwCap,
+      hSwLock.trans ((hUU64 PflOff.totalLockedMm (by decide)).trans hS2Lock)⟩
   · exact ⟨fun x hx => by
       have hx' : (L.slotPtr (idx 0)).toNat ≤ x.toNat ∧
           x.toNat < (L.slotPtr (idx 0)).toNat + (88 + L.origLen (idx 0)) := hx
       exact (hFeeMem x (by omega)).trans (hLiq0 x hx),
-      hS2Own, hS2Len, hS2Mag, hS2Dex, hS2Owner⟩
+      hS2Own, hS2Len, hS2Mag, hS2Dex, hS2Owner, hS2Ctx, by
+        change (s1.readU64 (L.dataPtr (idx 9) + PflOff.capital)).toNat ≤
+          (s3.readU64 (L.dataPtr (idx 9) + PflOff.capital)).toNat
+        rw [hS2Cap]
+        exact Nat.le_refl _, hS2Lock⟩
 
 end Percolator.Verify.TypedVaultQueueCpiTakeoverMid
 

@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedVaultQueueCpiTakeoverTrail
+import Percolator.Verify.TypedVaultQueueCpiTakeoverCert
 import Percolator.Verify.TypedVaultQueueCpiDepFrame
 import LeanSVM.Verify.Hygiene
 
@@ -23,10 +23,12 @@ open Percolator.Verify.TypedVaultQueueCpiDepKeys Percolator.Verify.TypedVaultQue
 open Percolator.Verify.TypedVaultQueueCpiTakeoverGeom
 open Percolator.Verify.TypedVaultQueueCpiTakeoverPre Percolator.Verify.TypedVaultQueueCpiTakeoverReadback
 open Percolator.Verify.TypedVaultQueueCpiTakeoverMid Percolator.Verify.TypedVaultQueueCpiTakeoverTrail
+open Percolator.Verify.TypedVaultQueueCpiTakeoverCert
 
 /-- Compiled `PercolatorVault.dispatch` Op 4 (`VaultTakeoverLiquidate`) under `AuthenticCpi`
 preserves `VaultLiveBound cfg`, preserves any read-only receipt `rKey`, keeps `c'.slot = c.slot`,
-and preserves `vaultTotalShares c cfg.vaultKey`. -/
+preserves `vaultTotalShares c cfg.vaultKey`, and either reverts (`c' = c`) or produces both
+`AuthenticTakeoverKeeperDelta` and `VaultTakeoverGateCert` on the committed LP portfolio. -/
 theorem vault_takeover_dispatch_authentic {cfg : VaultLpConfig} {c : Chain}
     {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray}
     {linked : List (List UInt8)} {rKey : Pubkey}
@@ -38,7 +40,12 @@ theorem vault_takeover_dispatch_authentic {cfg : VaultLpConfig} {c : Chain}
     let c' := executeChainTxnWithLinkedCpi c cfg.vaultProgId PercolatorVault.dispatch
       metas sg ix hCpi linked
     VaultLiveBound cfg c' ∧ c'.accts rKey = c.accts rKey ∧ c'.slot = c.slot ∧
-    vaultTotalShares c' cfg.vaultKey = vaultTotalShares c cfg.vaultKey := by
+    vaultTotalShares c' cfg.vaultKey = vaultTotalShares c cfg.vaultKey ∧
+    (c'.accts cfg.lpPflKey = c.accts cfg.lpPflKey ∨
+      ∃ prePfl postPfl, c.accts cfg.lpPflKey = some prePfl ∧
+        c'.accts cfg.lpPflKey = some postPfl ∧
+        AuthenticTakeoverKeeperDelta cfg c c' prePfl postPfl ∧
+        VaultTakeoverGateCert postPfl) := by
   let hCpi := calleeLinkedProgramCpiHandler cfg.w.progId Core.dispatch defaultCpiHandler
   have hRO := executeChainTxnWithLinkedCpi_readOnly_eq c cfg.vaultProgId PercolatorVault.dispatch
     metas sg ix hCpi linked (rKey := rKey) (fun m hm hWr hEq =>
@@ -49,7 +56,7 @@ theorem vault_takeover_dispatch_authentic {cfg : VaultLpConfig} {c : Chain}
   dsimp only at hRO hSlot ⊢
   cases hRun : PercolatorVault.dispatch ACC_MEM_LO
       (serializeTxWithLinkedCpi c metas sg ix cfg.vaultProgId hCpi linked) with
-  | err _ _ => exact ⟨hLive, rfl, rfl, rfl⟩
+  | err _ _ => exact ⟨hLive, rfl, rfl, rfl, Or.inl rfl⟩
   | ok _ post =>
     simp only [hRun] at hRO hSlot
     let pre := serializeTxWithLinkedCpi c metas sg ix cfg.vaultProgId hCpi linked
@@ -218,15 +225,15 @@ theorem vault_takeover_dispatch_authentic {cfg : VaultLpConfig} {c : Chain}
     have hWin11 : STACK_MEM_HI.toNat ≤ (b.slotPtr 11).toNat ∧ (b.slotPtr 11).toNat + 88 < 2 ^ 64 := by
       have hF11 : (b.slotPtr 11).toNat + 88 + L.origLen (idx 11) + 10240 < 2 ^ 64 := L.fits (idx 11)
       exact ⟨L.above (idx 11), by omega⟩
-    obtain ⟨hLiq0, hLiqOwn, hLiqLen, hLiqMag, hLiqDex, hLiqOwner, hLiqLens, hLiqKeys,
-      hLiqStack, hLiqCpi, _⟩ := takeover_liq_cpi_authentic (L := L) (i0 := idx 0) (i9 := idx 9)
+    obtain ⟨hLiq0, hLiqOwn, hLiqLen, hLiqMag, hLiqDex, hLiqOwner, hLiqCtx, hLiqCert, hLiqLens,
+      hLiqKeys, hLiqStack, hLiqCpi, _⟩ := takeover_liq_cpi_authentic (L := L) (i0 := idx 0) (i9 := idx 9)
       handler0 room0 hi0 (percEq ▸ hWin11) (percEq ▸ hProg0) hPfl56 hPflOwn0 hPflLen hDistinctKeys
       hMapAll hNdAll hNot0 hLens0 checked.1 trailLen path liquidate
     have low1 := hLiqStack.1
     have high1 := hLiqStack.2
-    obtain ⟨hS30, hS3Own, hS3Len, hS3Mag, hS3Dex, hS3Owner⟩ :=
+    obtain ⟨hS30, hS3Own, hS3Len, hS3Mag, hS3Dex, hS3Owner, hS3Ctx, hS3Cap, hS3Lock⟩ :=
       takeover_sweep_phase b nd (by omega) (by omega) (hLiqCpi.trans handler0) hProg0 hDistinctKeys hLens0
-        hLiq0 hLiqOwn hLiqLen hLiqMag hLiqDex hLiqOwner hLiqLens hLiqKeys
+        hLiq0 hLiqOwn hLiqLen hLiqMag hLiqDex hLiqOwner hLiqCtx hLiqLens hLiqKeys
         (by change pvCheckTakeoverFee (b.slotPtr 5) (AccountView.dataPtr (b.slotPtr 4)) _ _ _ _ s1 = _
             rw [← feeEq, ← victimEq]
             exact feeRun)
@@ -272,7 +279,11 @@ theorem vault_takeover_dispatch_authentic {cfg : VaultLpConfig} {c : Chain}
                                                    omega))))
     obtain ⟨hPfl', hOpen'⟩ := takeover_finish_pfl_readback b nd hK9 hLive.2.1 hPflLen hPreEq
       (fun x hx => hFin9 x (hPflLen.symm ▸ hx)) hS3Own hS3Len hS3Mag hS3Dex hS3Owner
-    exact ⟨⟨⟨hLive0', hPfl', hTotEq ▸ hLive.1.2.2⟩, hOpen', hPin'⟩, hRO, hSlot, hTotEq⟩
+    have hEcon := takeover_assemble_econ_cert b nd hK9 hLive entry pflEq hHand
+      (TypedVaultQueueCpiTakeoverGate.tail_im_cap finish) hPflLen hPreEq
+      (fun x hx => hFin9 x (hPflLen.symm ▸ hx)) hS3Own hS3Len hS3Ctx hS3Cap hS3Lock
+      (hLiqCert.imp (fun h x hx => h x (hPflLen.symm ▸ hx)) id) hOpen' hTotEq
+    exact ⟨⟨⟨hLive0', hPfl', hTotEq ▸ hLive.1.2.2⟩, hOpen', hPin'⟩, hRO, hSlot, hTotEq, hEcon⟩
 
 end Percolator.Verify.TypedVaultQueueCpiTakeover
 
