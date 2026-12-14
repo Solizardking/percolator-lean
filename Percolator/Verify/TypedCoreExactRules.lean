@@ -34,8 +34,9 @@ private theorem sidePayAmount (winner : Bool) {m oi raw dk result : UInt64} {s t
       s = .ok result t) : Market.read t m = Market.read s m ∧ t.stackSp.toNat ≤ STACK_MEM_HI.toNat ∧
     s.stackSp.toNat ≤ t.stackSp.toNat + 8 ∧
     result.toNat = (if winner then gainK else lossK) oi.toNat raw.toNat dk.toNat := by
-  cases winner <;> simp only [Bool.false_eq_true, ↓reduceIte, winnerGainK] at h ⊢
+  cases winner
   all_goals
+    simp only [Bool.false_eq_true, ↓reduceIte, winnerGainK] at h ⊢
     svm_symexec +split h
     all_goals
       subst hret
@@ -233,10 +234,10 @@ private theorem k5_toNat (m : UInt64) (hm : m.toNat ≤ 1500) :
 private theorem liq_toNat (m f : UInt64) (hm : m.toNat ≤ 1500) (hf : f.toNat ≤ 10000) :
     (f + (f * (5 * m + (m * m * 12 + 9999) / 10000) + 9999) / 10000).toNat = liqAtP5 m.toNat f.toNat := by
   have hkb : k5MoveBps m.toNat ≤ 10200 := by
-    have hmm : m.toNat * m.toNat ≤ 2250000 := Nat.mul_le_mul hm hm
+    have := Nat.mul_le_mul hm hm
     unfold k5MoveBps
     omega
-  have hfk : f.toNat * k5MoveBps m.toNat ≤ 10000 * 10200 := Nat.mul_le_mul hf hkb
+  have hfk := Nat.mul_le_mul hf hkb
   rw [liqAtP5, ← k5_toNat m hm] at *
   generalize 5 * m + (m * m * 12 + 9999) / 10000 = k at *
   svm_u64_arith
@@ -431,57 +432,57 @@ def OracleRules (s : SvmState) (ix : LeanSVM.ByteSlice) (pre post : Market) : Pr
       kLong := pre.kLong, kShort := pre.kShort, markPrice := pre.markPrice, lastOracleSlot := pre.lastOracleSlot } =
         { pre with premiumEwma := premium }
 
-private theorem fundingNumerator_toNat (cfg dt : UInt64) (hdt : dt.toNat <= 720000) :
-    ((((cfg >>> 32) &&& 0xFFFF) * 100 * dt).toNat) =
+private theorem fundingNumerator_toNat (cfg dt : UInt64) (hdt : dt.toNat ≤ 720000) :
+    (((cfg >>> 32) &&& 0xFFFF) * 100 * dt).toNat =
       ((cfg >>> 32) &&& 0xFFFF).toNat * 100 * dt.toNat := by
-  have hmask : ((cfg >>> 32) &&& 0xFFFF).toNat <= 65535 := by
-    rw [UInt64.toNat_and]
-    exact Nat.and_le_right
-  have h100 : (100 : UInt64).toNat = 100 := rfl
-  have hmul100 : ((((cfg >>> 32) &&& 0xFFFF) * 100).toNat) =
-      ((cfg >>> 32) &&& 0xFFFF).toNat * 100 := by
-    refine MathAuto.toNat_mul_eq ?_
-    rw [h100]
-    exact Nat.lt_of_le_of_lt (Nat.mul_le_mul hmask (Nat.le_refl 100)) (by decide)
-  have hmulDt : ((((cfg >>> 32) &&& 0xFFFF) * 100 * dt).toNat) =
-      ((((cfg >>> 32) &&& 0xFFFF) * 100).toNat * dt.toNat) := by
-    refine MathAuto.toNat_mul_eq ?_
-    rw [hmul100]
-    exact Nat.lt_of_le_of_lt
-      (Nat.mul_le_mul (Nat.mul_le_mul hmask (Nat.le_refl 100)) hdt) (by decide)
-  rw [hmul100] at hmulDt
-  exact hmulDt
+  have hmask : ((cfg >>> 32) &&& 0xFFFF).toNat ≤ 65535 := UInt64.toNat_and .. ▸ Nat.and_le_right
+  have hm1 : (((cfg >>> 32) &&& 0xFFFF) * 100).toNat = ((cfg >>> 32) &&& 0xFFFF).toNat * 100 :=
+    MathAuto.toNat_mul_eq (by
+      rw [show (100 : UInt64).toNat = 100 from rfl]
+      exact Nat.lt_of_le_of_lt (Nat.mul_le_mul_right 100 hmask) (by decide))
+  rw [MathAuto.toNat_mul_eq (by
+    rw [hm1]
+    exact Nat.lt_of_le_of_lt (Nat.mul_le_mul (Nat.mul_le_mul_right 100 hmask) hdt) (by decide)), hm1]
 
 private theorem fundingDtCap_toNat (dt : UInt64) :
-    (if dt < SLOTS_PER_8H * 10 then dt else SLOTS_PER_8H * 10).toNat =
-      min dt.toNat 720000 := by
-  have hconst : (SLOTS_PER_8H * 10 : UInt64).toNat = 720000 := rfl
+    (if dt < SLOTS_PER_8H * 10 then dt else SLOTS_PER_8H * 10).toNat = min dt.toNat 720000 := by
+  have hc : (SLOTS_PER_8H * 10 : UInt64).toNat = 720000 := rfl
   split
-  next h =>
-    have hlt : dt.toNat < 720000 := by
-      rw [← hconst]
-      exact UInt64.lt_iff_toNat_lt.mp h
-    exact (Nat.min_eq_left (Nat.le_of_lt hlt)).symm
-  next h =>
-    have hge : 720000 <= dt.toNat := by
-      rw [← hconst]
-      exact Nat.le_of_not_lt fun hlt => h (UInt64.lt_iff_toNat_lt.mpr hlt)
-    rw [hconst]
-    exact (Nat.min_eq_right hge).symm
+  · next h => exact (Nat.min_eq_left (Nat.le_of_lt (hc ▸ UInt64.lt_iff_toNat_lt.mp h))).symm
+  · next h =>
+    have : 720000 ≤ dt.toNat := Nat.le_of_not_lt fun hlt => h (UInt64.lt_iff_toNat_lt.mpr (hc ▸ hlt))
+    exact hc.symm ▸ (Nat.min_eq_right this).symm
 
 private theorem fundingZero_of_le_if_zero {fund cap : UInt64}
     (h : fund ≤ if 0 < cap then 0 else cap) : fund.toNat = 0 := by
-  have hcap : (if 0 < cap then (0 : UInt64) else cap).toNat = 0 := by
-    split
-    · simp
-    · next hnot =>
-        have hnotNat : ¬0 < cap.toNat := by
-          intro hlt
-          exact hnot (UInt64.lt_iff_toNat_lt.mpr hlt)
-        omega
   rw [UInt64.le_iff_toNat_le] at h
-  rw [hcap] at h
-  omega
+  split at h
+  · exact Nat.eq_zero_of_le_zero h
+  · next hnot =>
+    have : ¬ 0 < cap.toNat := fun hlt => hnot (UInt64.lt_iff_toNat_lt.mpr hlt)
+    omega
+
+private theorem ite_lt_le_right (a b : UInt64) : (if a < b then a else b) ≤ b := by
+  split
+  · next h => exact UInt64.le_of_lt h
+  · exact UInt64.le_refl _
+
+private theorem oracle_rate_bound {cfg dt maxFundDelta remBudget fund oldPrice : UInt64}
+    (hRate : maxFundDelta.toNat = oldPrice.toNat *
+      (((cfg >>> 32) &&& 0xFFFF) * 100 * if dt < SLOTS_PER_8H * 10 then dt else SLOTS_PER_8H * 10).toNat /
+      (POS_SCALE * SLOTS_PER_8H).toNat)
+    (hLe : fund ≤ if maxFundDelta < remBudget then maxFundDelta else remBudget) :
+    fund.toNat ≤ oldPrice.toNat * (((cfg >>> 32) &&& 0xFFFF).toNat * 100 * min dt.toNat 720000) /
+      (POS_SCALE.toNat * SLOTS_PER_8H.toNat) := by
+  have hdt : (if dt < SLOTS_PER_8H * 10 then dt else SLOTS_PER_8H * 10).toNat ≤ 720000 :=
+    fundingDtCap_toNat dt ▸ Nat.min_le_right _ _
+  have hL : (if maxFundDelta < remBudget then maxFundDelta else remBudget) ≤ maxFundDelta := by
+    split
+    · exact UInt64.le_refl _
+    · next hn => exact UInt64.le_iff_toNat_le.mpr (Nat.le_of_not_lt fun h => hn (UInt64.lt_iff_toNat_lt.mpr h))
+  have hf := UInt64.le_iff_toNat_le.mp (UInt64.le_trans hLe hL)
+  rw [hRate, fundingNumerator_toNat cfg _ hdt, fundingDtCap_toNat] at hf
+  exact hf
 
 /-- **F-09 (oracle funding & snap).** A successful compiled `handleUpdateOracle` caps price move plus
 funding by the clamp, forces zero funding when funding is disabled or the market is empty, snaps the
@@ -514,22 +515,13 @@ theorem handleUpdateOracle_funding_and_snap (input : Ptr) (s s' : SvmState)
     exact ⟨hreq_2, UInt64.lt_iff_toNat_lt.mp hreq_3.1, hreq_3.2, rfl, rfl, fun _ => hz, fun _ => hz,
       fun hn => absurd ⟨hE.1.1.1, hE.1.1.2, hE.1.2, hE.2⟩ hn,
       fun hr => absurd ⟨hE.1.1.1, hE.1.1.2, hE.1.2, hE.2⟩ hr.1, hK, rfl⟩
-  · -- Every funding branch resumes at the notional check on max(oiLong, oiShort).
-    generalize joinEq : (if (if (_ : UInt64) > _ then _ else _) > (0 : UInt64) then _ else _ : SolanaM Unit) = tail at h
+  · generalize joinEq : (if (if (_ : UInt64) > _ then _ else _) > (0 : UInt64) then _ else _ : SolanaM Unit) = tail at h
     simp only [Bool.and_eq_true, beq_iff_eq, and_assoc] at hE
-    have capBound (a b : UInt64) : (if a < b then a else b) ≤ b := by
-      split <;> first | exact UInt64.le_of_lt ‹_› | exact UInt64.le_refl _
     have clockRange := hstack
     clear hreq hreq_1 hstack
     let pre := Market.read s₁ mkt.dataPtr
     let price := s₁.readU64 (ix.ptr + 1)
     let diff := if price ≥ pre.markPrice then price - pre.markPrice else pre.markPrice - price
-    have rateBound (a b : UInt64) : (if a < b then a else b) ≤ a := by
-      split
-      next _ => exact UInt64.le_refl _
-      next h =>
-        exact UInt64.le_iff_toNat_le.mpr
-          (Nat.le_of_not_lt fun hnat => h (UInt64.lt_iff_toNat_lt.mpr hnat))
     have hHi1 : s₁.stackSp.toNat ≤ STACK_MEM_HI.toNat := by omega
     svm_symexec +split h
     all_goals
@@ -545,7 +537,7 @@ theorem handleUpdateOracle_funding_and_snap (input : Ptr) (s s' : SvmState)
         first
         | simp only [hreq_1.2, UInt64.toNat_zero, Nat.zero_le]
         | rw [← MathAuto.toNat_sub_eq hd]
-          exact UInt64.le_iff_toNat_le.mp (UInt64.le_trans hreq_1.2 (capBound ..))
+          exact UInt64.le_iff_toNat_le.mp (UInt64.le_trans hreq_1.2 (ite_lt_le_right ..))
       rw [show s₁.readU64 (mkt.dataPtr + Market.maxMoveBpsOff) = pre.maxMoveBps from rfl] at hmulDiv_2
       simp only [beq_iff_eq] at hmulDiv_2 ⊢
       refine ⟨hreq_2, UInt64.lt_iff_toNat_lt.mp hreq_3.1, hreq_3.2, trivial, trivial, fun hz => (hE hz).elim,
@@ -555,45 +547,16 @@ theorem handleUpdateOracle_funding_and_snap (input : Ptr) (s s' : SvmState)
         | exact fun h0 => absurd (hF.trans h0) hc
         | exact fun h0 => absurd (hF.symm.trans hc) h0
         | exact fun _ => hreq_1.1
-        | have hcfg : s₁₁.readU64 (mkt.dataPtr + Market.fundingCfgOff) =
-              s₁.readU64 (mkt.dataPtr + Market.fundingCfgOff) := by
-            simpa [Market.read] using hF
-          rw [hcfg] at hmulDiv_2_1
-          have hrate : maxFundDelta.toNat =
-              pre.markPrice.toNat *
-                (((pre.fundingCfg >>> 32) &&& 0xFFFF) * 100 *
-                    if s.slot - pre.lastOracleSlot < SLOTS_PER_8H * 10 then
-                      s.slot - pre.lastOracleSlot
-                    else SLOTS_PER_8H * 10).toNat /
-                  (POS_SCALE * SLOTS_PER_8H).toNat := by
-            simpa [pre, Market.read] using hmulDiv_2_1
-          have hdtCap : (if s.slot - pre.lastOracleSlot < SLOTS_PER_8H * 10 then
-              s.slot - pre.lastOracleSlot
-            else SLOTS_PER_8H * 10).toNat <= 720000 := by
-            rw [fundingDtCap_toNat]
-            exact Nat.min_le_right _ _
-          have hnum : ((((pre.fundingCfg >>> 32) &&& 0xFFFF) * 100 *
-              (if s.slot - pre.lastOracleSlot < SLOTS_PER_8H * 10 then
-                s.slot - pre.lastOracleSlot
-              else SLOTS_PER_8H * 10)).toNat) =
-              ((pre.fundingCfg >>> 32) &&& 0xFFFF).toNat * 100 *
-                min (s.slot - pre.lastOracleSlot).toNat 720000 := by
-            rw [fundingNumerator_toNat _ _ hdtCap, fundingDtCap_toNat]
-          rw [hnum] at hrate
-          have hden : (POS_SCALE * SLOTS_PER_8H : UInt64).toNat =
-              POS_SCALE.toNat * SLOTS_PER_8H.toNat := rfl
-          rw [hden] at hrate
-          have hfund := UInt64.le_trans hreq_1.2 (rateBound ..)
-          rw [UInt64.le_iff_toNat_le] at hfund
-          exact fun _ => Nat.le_trans hfund (Nat.le_of_eq hrate)
+        | exact fun _ => by
+            have hcfg : s₁₁.readU64 (mkt.dataPtr + Market.fundingCfgOff) = pre.fundingCfg := hF
+            rw [hcfg] at hmulDiv_2_1
+            exact oracle_rate_bound hmulDiv_2_1 hreq_1.2
         | change diff.toNat + _ ≤ _
           exact Nat.le_trans (by omega : diff.toNat + _ ≤ maxAllowed.toNat) (Nat.le_of_eq hmulDiv_2)
         | exact fun _ => by
             have hfund : (s₁.readU64 (ix.ptr + 10)).toNat = 0 := by
               first
-              | have hle := hreq_1.2
-                rw [hle]
-                simp
+              | simp [hreq_1.2]
               | exact fundingZero_of_le_if_zero hreq_1.2
             exact Nat.le_trans (by omega) (Nat.zero_le _)
 /-! ## Section F-08: compiled `handleLiquidate` -/
@@ -766,8 +729,10 @@ theorem handleLiquidate_trigger_and_exact_fee
     · rw [← Market.read_eq_of_memStackOr pf.vm hIn.1 (fun _ _ h => h)]
       have hV := ((loadU64_ok_iff ..).mp hOiV).1
       have hPos := UInt64.lt_iff_toNat_lt.mp (of_decide_eq_true hLive)
-      by_cases hl : side = SIDE_LONG <;> simp only [hl, beq_iff_eq, ↓reduceIte] at hV ⊢
-      all_goals rwa [hV] at hPos
+      by_cases hl : side = SIDE_LONG
+      all_goals
+        simp only [hl, beq_iff_eq, ↓reduceIte] at hV ⊢
+        rwa [hV] at hPos
 /-- **F-08 / Cx6 (healthy victims are rejected).** If the compiled prefix of `handleLiquidate` reaches
 the settled state `sSettle` with `shortfall = 0` and `eq = freeCap + lockedMm + posPnl ≥ cachedMm`
 (a healthy leg), then `handleLiquidate` returns an error. -/
@@ -811,6 +776,25 @@ def WdArm (side : UInt8) (rawClose : UInt64) (M M' : Market) : Prop := M'.status
 /-- Post-state shape of the mode-0 ADL / wind-down tail, relative to the market `M` at tail entry. -/
 def LiqTailPost (side : UInt8) (rawClose : UInt64) (M M' : Market) : Prop :=
   WdArm side rawClose M M' ∨ (M.status ≠ STATUS_WINDDOWN ∧ M'.status = M.status ∧ ActArm side M')
+/-- Exact value of the compiled `deriveAdlU64 oi raw` (`ADL_ONE` when `raw = 0 ∨ raw ≤ oi`, else
+`floor(ADL_ONE * oi / raw)`). -/
+def adlOfNat (oi raw : UInt64) : Nat :=
+  if raw = 0 ∨ raw ≤ oi then 1000000000 else 1000000000 * oi.toNat / raw.toNat
+/-- The exact compiled ADL-floor guard `belowFloor` of the active-market ADL body, on the market's
+`oiLong` / `oiShort` / `rawBasisLong` / `rawBasisShort`, with `effProp` the proportional-OI quantity:
+`eff = min effProp minOi` and either the equality edge `eff = minOi ∧ sameSideRem > 0`, or
+`eff < minOi` with a surviving side (`rL' > 0` / `rS' > 0`) whose derived ADL falls below `ADL_MIN`. -/
+def AdlGuardVals (oiL oiS rBL rBS : UInt64) (side : UInt8) (rawClose effProp : UInt64) : Prop :=
+  let mn := if oiL < oiS then oiL else oiS
+  let eff := if effProp < mn then effProp else mn
+  let rL := rBL - (if side = SIDE_LONG then rawClose else 0)
+  let rS := rBS - (if side = SIDE_SHORT then rawClose else 0)
+  (eff = mn ∧ 0 < (if side = SIDE_LONG then rL else rS)) ∨
+    (eff < mn ∧ ((0 < rL ∧ adlOfNat (mn - eff) rL < ADL_MIN.toNat) ∨
+      (0 < rS ∧ adlOfNat (mn - eff) rS < ADL_MIN.toNat)))
+/-- `AdlGuardVals` on a market record. -/
+def AdlFloorGuard (M : Market) (side : UInt8) (rawClose effProp : UInt64) : Prop :=
+  AdlGuardVals M.oiLong M.oiShort M.rawBasisLong M.rawBasisShort side rawClose effProp
 private theorem cb_adl {oi raw r : UInt64} {s s' : SvmState} (room : StackRoom s 8)
     (h : deriveAdlU64 oi raw s = .ok r s') :
     r.toNat = (if raw = 0 ∨ raw ≤ oi then 1000000000 else 1000000000 * oi.toNat / raw.toNat) ∧
@@ -828,12 +812,14 @@ private theorem cb_close {m : Ptr} {raw : UInt64} {side : UInt8} {s t : SvmState
     WdArm side raw (Market.read s m) (Market.read t m) ∧ StackStep s t 16 := by
   have run : closeSingleLegSide m (InvMkt.sOi (side == SIDE_LONG)) (InvMkt.sRaw (side == SIDE_LONG))
       (InvMkt.sAdl (side == SIDE_LONG)) raw true s = .ok () t := by
-    split at h <;> simp only [InvMkt.sOi, InvMkt.sRaw, InvMkt.sAdl, *, Bool.false_eq_true, ↓reduceIte]
+    split at h
+    all_goals simp only [InvMkt.sOi, InvMkt.sRaw, InvMkt.sAdl, *, Bool.false_eq_true, ↓reduceIte]
   obtain ⟨oi, adl, _, read, _, stack⟩ := InvMkt.closeSide_effect _ hv room run
   refine ⟨?_, stack⟩
   rw [read]
   unfold WdArm InvMkt.closedSide
-  split <;> exact ⟨status, rfl, rfl, rfl, rfl⟩
+  split
+  all_goals exact ⟨status, rfl, rfl, rfl, rfl⟩
 private theorem cb_healthy {oi mn eff raw a : UInt64} (hmn : mn.toNat ≤ oi.toNat) (hEff : eff.toNat ≤ mn.toNat)
     (hle : oi - eff ≤ raw)
     (ha : a.toNat = if raw = 0 ∨ raw ≤ mn - eff then 1000000000 else 1000000000 * (mn - eff).toNat / raw.toNat)
@@ -851,15 +837,26 @@ private theorem cb_healthy {oi mn eff raw a : UInt64} (hmn : mn.toNat ≤ oi.toN
     · have := UInt64.le_iff_toNat_le.mp ((‹_ ∨ _›).resolve_left (fun h0 => by simp [h0] at hr))
       exact (Nat.le_div_iff_mul_le hr).mpr (by omega)
     · exact Nat.le_trans (ha ▸ hA) (Nat.div_le_div_right (by omega))
-private theorem cb_act {m : Ptr} (hv : SpanValid m Market.size) (side : UInt8) (rawClose : UInt64)
+private theorem cb_act_spec {m : Ptr} (hv : SpanValid m Market.size) (side : UInt8) (rawClose : UInt64)
     {s1 s' : SvmState} (hSp : StackRoom s1 48) (h : adlActive m side rawClose s1 = .ok () s') :
-    (WdArm side rawClose (Market.read s1 m) (Market.read s' m) ∨
-      ((Market.read s' m).status = (Market.read s1 m).status ∧ ActArm side (Market.read s' m))) ∧
+    ∃ effProp : UInt64, effProp.toNat =
+      (let oi := if side = SIDE_LONG then (Market.read s1 m).oiLong else (Market.read s1 m).oiShort
+       let raw := if side = SIDE_LONG then (Market.read s1 m).rawBasisLong else (Market.read s1 m).rawBasisShort
+       if oi = 0 ∨ raw = 0 then 0 else if oi = raw then min rawClose.toNat oi.toNat
+         else Percolator.Core.Kernels.Specs.propClampNat rawClose.toNat oi.toNat raw.toNat oi.toNat) ∧
+      (AdlFloorGuard (Market.read s1 m) side rawClose effProp →
+        WdArm side rawClose (Market.read s1 m) (Market.read s' m)) ∧
+      (¬ AdlFloorGuard (Market.read s1 m) side rawClose effProp →
+        (Market.read s' m).status = (Market.read s1 m).status ∧ ActArm side (Market.read s' m)) ∧
       StackStep s1 s' 40 := by
   unfold adlActive at h
   svm_symexec +split h using [cb_adl, cb_poi]
   rotate_right
   · simp only [beq_iff_eq] at hs1₆ hs1₇
+    refine ⟨a, (proportionalOiForRawU64_spec (hSp.mono (by omega)) hproportionalOiForRawU64).1, ?_⟩
+    have hnG : ¬ AdlFloorGuard (Market.read s1 m) side rawClose a := by
+      simp only [UInt64.lt_iff_toNat_lt, hderiveAdlU64_1, hderiveAdlU64_1_1] at hc
+      exact hc
     generalize s1.readU64 (m + Market.oiLongOff) = oiL at *
     generalize s1.readU64 (m + Market.oiShortOff) = oiS at *
     generalize hmn : (if oiL < oiS then oiL else oiS) = mn at *
@@ -869,7 +866,6 @@ private theorem cb_act {m : Ptr} (hv : SpanValid m Market.size) (side : UInt8) (
     obtain ⟨hst, hL, hS, hRL, hRS⟩ : (Market.read s' m).status = (Market.read s1 m).status ∧
         (Market.read s' m).oiLong = oiL - eff ∧ (Market.read s' m).oiShort = oiS - eff ∧
         (Market.read s' m).rawBasisLong = rL ∧ (Market.read s' m).rawBasisShort = rS := by svm_pres_close
-    refine ⟨Or.inr ⟨hst, ?_⟩, hstack⟩
     have e1 : mn.toNat = min oiL.toNat oiS.toNat := hmn ▸ minU_toNat oiL oiS
     have e2 : eff.toNat = min a.toNat mn.toNat := heff ▸ minU_toNat a mn
     have HL := cb_healthy (oi := oiL) (by omega) (by omega) hreq.1 hderiveAdlU64_1
@@ -879,16 +875,24 @@ private theorem cb_act {m : Ptr} (hv : SpanValid m Market.size) (side : UInt8) (
     have hsame : 0 < (if side = SIDE_LONG then rL else rS).toNat → eff < mn := fun hp =>
       UInt64.lt_iff_toNat_lt.mpr (Nat.lt_of_le_of_ne (by omega) fun he =>
         hc (Or.inl ⟨UInt64.toNat_inj.mp he, u64_pos_iff.mpr hp⟩))
+    refine ⟨fun hG => absurd hG hnG, fun _ => ⟨hst, ?_⟩, hstack⟩
     rw [ActArm, hL, hS, hRL, hRS]
-    by_cases hSL : side = SIDE_LONG <;> simp only [hSL, beq_iff_eq, ↓reduceIte] at hsame ⊢
-    · exact ⟨HL hsame, fun hp => ⟨HL hsame, HS fun _ => hsame hp⟩⟩
-    · exact ⟨HS hsame, fun hp => ⟨HL fun _ => hsame hp, HS hsame⟩⟩
+    by_cases hSL : side = SIDE_LONG
+    all_goals
+      simp only [hSL, beq_iff_eq, ↓reduceIte] at hsame ⊢
+      first
+      | exact ⟨HL hsame, fun hp => ⟨HL hsame, HS fun _ => hsame hp⟩⟩
+      | exact ⟨HS hsame, fun hp => ⟨HL fun _ => hsame hp, HS hsame⟩⟩
   all_goals
+    refine ⟨a, (proportionalOiForRawU64_spec (hSp.mono (by omega)) hproportionalOiForRawU64).1, ?_⟩
+    have hG : AdlFloorGuard (Market.read s1 m) side rawClose a := by
+      simp only [UInt64.lt_iff_toNat_lt, hderiveAdlU64_1, hderiveAdlU64_1_1] at hc
+      exact hc
     have hW : Market.read s1₄ m = {Market.read s1 m with status := STATUS_WINDDOWN} := by svm_pres_close
     obtain ⟨hWd, hk⟩ := cb_close (side := side) (t := s') hv
       (StackStep.room_after (need := 16) (hSp.mono (by omega)) hstack) (by rw [hW]) (by simpa [hc_1] using h)
     rw [hW] at hWd
-    exact ⟨Or.inl hWd, hstack.trans hk⟩
+    exact ⟨fun _ => hWd, fun hn => absurd hG hn, hstack.trans hk⟩
 private theorem cb_dfTail {d m p : Ptr} (pf : PFrame d m p) {slotIdx : UInt64} (hi : slotIdx.toNat < 8)
     {rawClose curSlot : UInt64} {s s' : SvmState} (hSp : StackRoom s 40)
     (h : (do debitLegRaw m p slotIdx rawClose curSlot
@@ -909,9 +913,11 @@ private theorem cb_mode0 {d m p : Ptr} (pf : PFrame d m p) {slotIdx : UInt64} (h
     have ⟨post, stack⟩ := cb_close pf.vm (hSp.mono (by decide)) (beq_iff_eq.mp winddown) close
     exact cb_dfTail pf hi (stack.room_after (hSp.mono (by decide))) tail (Or.inl post)
   · peel h with _ mid run
-    have ⟨post, stack⟩ := cb_act pf.vm side rawClose (hSp.mono (by decide)) run
-    exact cb_dfTail pf hi (stack.room_after (hSp.mono (by decide))) h
-      (post.imp id fun side => ⟨fun e => active (beq_iff_eq.mpr e), side⟩)
+    obtain ⟨e, -, hWd, hA, stack⟩ := cb_act_spec pf.vm side rawClose (hSp.mono (by decide)) run
+    refine cb_dfTail pf hi (stack.room_after (hSp.mono (by decide))) h ?_
+    by_cases hG : AdlFloorGuard (Market.read s m) side rawClose e
+    · exact Or.inl (hWd hG)
+    · exact Or.inr ⟨fun e => active (beq_iff_eq.mpr e), hA hG⟩
 include hSp hPF
 /-- **Issue #46 (compiled `handleLiquidate`, mode 0): the ADL floor is never violated on a live market.**
 For a successful compiled `handleLiquidate` with `mode = 0`, let `M` be the market at the tail entry `sFee`
@@ -1251,65 +1257,6 @@ theorem handleTrade_open_arm_spread_band {input : Ptr} {s post : SvmState}
   · exact tradeCore_mode0_spread_band (hQF _ _ _ _ _ _ _ _ hU) hSp800 (hM8.trans hmode) hTC
 section P05
 open Percolator.Verify.TypedLiqPhases
-/-- Exact value of the compiled `deriveAdlU64 oi raw` (`ADL_ONE` when `raw = 0 ∨ raw ≤ oi`, else
-`floor(ADL_ONE * oi / raw)`). -/
-def adlOfNat (oi raw : UInt64) : Nat :=
-  if raw = 0 ∨ raw ≤ oi then 1000000000 else 1000000000 * oi.toNat / raw.toNat
-/-- The exact compiled ADL-floor guard `belowFloor` of the active-market ADL body, on the market's
-`oiLong` / `oiShort` / `rawBasisLong` / `rawBasisShort`, with `effProp` the proportional-OI quantity:
-`eff = min effProp minOi` and either the equality edge `eff = minOi ∧ sameSideRem > 0`, or
-`eff < minOi` with a surviving side (`rL' > 0` / `rS' > 0`) whose derived ADL falls below `ADL_MIN`. -/
-def AdlGuardVals (oiL oiS rBL rBS : UInt64) (side : UInt8) (rawClose effProp : UInt64) : Prop :=
-  let mn := if oiL < oiS then oiL else oiS
-  let eff := if effProp < mn then effProp else mn
-  let rL := rBL - (if side = SIDE_LONG then rawClose else 0)
-  let rS := rBS - (if side = SIDE_SHORT then rawClose else 0)
-  (eff = mn ∧ 0 < (if side = SIDE_LONG then rL else rS)) ∨
-    (eff < mn ∧ ((0 < rL ∧ adlOfNat (mn - eff) rL < ADL_MIN.toNat) ∨
-      (0 < rS ∧ adlOfNat (mn - eff) rS < ADL_MIN.toNat)))
-/-- `AdlGuardVals` on a market record. -/
-def AdlFloorGuard (M : Market) (side : UInt8) (rawClose effProp : UInt64) : Prop :=
-  AdlGuardVals M.oiLong M.oiShort M.rawBasisLong M.rawBasisShort side rawClose effProp
-private theorem cb_act_guard {m : Ptr} (hv : SpanValid m Market.size) (side : UInt8) (rawClose : UInt64)
-    {s1 s' : SvmState} (hSp : StackRoom s1 48) (hAct : (Market.read s1 m).status = STATUS_ACTIVE)
-    (h : adlActive m side rawClose s1 = .ok () s') :
-    ∃ effProp : UInt64, effProp.toNat =
-      (let oi := if side = SIDE_LONG then (Market.read s1 m).oiLong else (Market.read s1 m).oiShort
-       let raw := if side = SIDE_LONG then (Market.read s1 m).rawBasisLong else (Market.read s1 m).rawBasisShort
-       if oi = 0 ∨ raw = 0 then 0 else if oi = raw then min rawClose.toNat oi.toNat
-         else Percolator.Core.Kernels.Specs.propClampNat rawClose.toNat oi.toNat raw.toNat oi.toNat) ∧
-      (AdlFloorGuard (Market.read s1 m) side rawClose effProp → WdArm side rawClose (Market.read s1 m)
-        (Market.read s' m)) ∧
-      (¬ AdlFloorGuard (Market.read s1 m) side rawClose effProp → (Market.read s' m).status = STATUS_ACTIVE) := by
-  unfold adlActive at h
-  svm_symexec +split h using [cb_adl, cb_poi]
-  rotate_right
-  · simp only [beq_iff_eq] at hs1₆ hs1₇
-    refine ⟨a, (proportionalOiForRawU64_spec (hSp.mono (by omega)) hproportionalOiForRawU64).1, ?_⟩
-    have hst : (Market.read s' m).status = (Market.read s1 m).status := by
-      generalize s1.readU64 (m + Market.oiLongOff) = oiL at *
-      generalize s1.readU64 (m + Market.oiShortOff) = oiS at *
-      generalize (if oiL < oiS then oiL else oiS) = mn at *
-      generalize (if a < mn then a else mn) = eff at *
-      generalize s1.readU64 (m + Market.rawBasisLongOff) - (if side = SIDE_LONG then rawClose else 0) = rL at *
-      generalize s1.readU64 (m + Market.rawBasisShortOff) - (if side = SIDE_SHORT then rawClose else 0) = rS at *
-      obtain ⟨hst, -⟩ : (Market.read s' m).status = (Market.read s1 m).status ∧ (Market.read s' m).oiLong =
-          oiL - eff := by svm_pres_close
-      exact hst
-    have hnG : ¬ AdlFloorGuard (Market.read s1 m) side rawClose a := by
-      simp only [UInt64.lt_iff_toNat_lt, hderiveAdlU64_1, hderiveAdlU64_1_1] at hc
-      exact hc
-    exact ⟨fun hG => absurd hG hnG, fun _ => hst.trans hAct⟩
-  all_goals
-    refine ⟨a, (proportionalOiForRawU64_spec (hSp.mono (by omega)) hproportionalOiForRawU64).1, ?_⟩
-    have hG : AdlFloorGuard (Market.read s1 m) side rawClose a := by
-      simp only [UInt64.lt_iff_toNat_lt, hderiveAdlU64_1, hderiveAdlU64_1_1] at hc
-      exact hc
-    have hW : Market.read s1₄ m = {Market.read s1 m with status := STATUS_WINDDOWN} := by svm_pres_close
-    obtain ⟨hWd, -⟩ := cb_close (side := side) (t := s') hv
-      (StackStep.room_after (need := 16) (hSp.mono (by omega)) hstack) (by rw [hW]) (by simpa [hc_1] using h)
-    rw [hW] at hWd
-    exact ⟨fun _ => hWd, fun hn => absurd hG hn⟩
 /-- **P0.5 (compiled ADL body): wind-down iff the exact ADL-floor guard.** For a successful compiled
 active-market ADL body `adlActive m side rawClose` entered on a `STATUS_ACTIVE` market `M`, there is the exact
 proportional-OI quantity `effProp` (compiled `proportionalOiForRawU64`) such that the market ends in
@@ -1330,13 +1277,10 @@ theorem adlActive_winddown_iff_adl_guard {m : Ptr} (hv : SpanValid m Market.size
         WdArm side rawClose (Market.read s1 m) (Market.read s' m)) ∧
       (¬ AdlFloorGuard (Market.read s1 m) side rawClose effProp →
         (Market.read s' m).status = STATUS_ACTIVE ∧ ActArm side (Market.read s' m)) := by
-  obtain ⟨e, he, hG, hN⟩ := cb_act_guard hv side rawClose hSp hAct h
+  obtain ⟨e, he, hWd, hA, -⟩ := cb_act_spec hv side rawClose hSp h
   have hne : STATUS_ACTIVE ≠ STATUS_WINDDOWN := by decide
-  refine ⟨e, he, ⟨fun hw => Classical.byContradiction fun hn => hne ((hN hn).symm.trans hw), fun g => (hG g).1⟩,
-    hG, fun hn => ⟨hN hn, ?_⟩⟩
-  rcases (cb_act hv side rawClose hSp h).1 with hw | ⟨-, hA⟩
-  · exact absurd (hN hn ▸ hw.1) hne
-  · exact hA
+  refine ⟨e, he, ⟨fun hw => Classical.byContradiction fun hn => hne ((hAct ▸ (hA hn).1).symm.trans hw),
+    fun g => (hWd g).1⟩, hWd, fun hn => ⟨(hA hn).1.trans hAct, (hA hn).2⟩⟩
 /-- **P0.5 (compiled mode-0 phase): wind-down iff the exact ADL-floor guard.** For a successful compiled
 `mode0Phase` (ADL body, then debit and free of the victim leg) entered on a `STATUS_ACTIVE` market `M`, there
 is the exact proportional-OI quantity `effProp` such that the market ends in `STATUS_WINDDOWN` **if and only
@@ -1363,9 +1307,10 @@ theorem mode0_winddown_iff_adl_guard {d m p : Ptr} (pf : PFrame d m p) {slotIdx 
   rcases TypedTradeAndLiqSpecs.ifRun h with ⟨winddown, h⟩ | ⟨-, h⟩
   · exact absurd (hAct.symm.trans (beq_iff_eq.mp winddown)) (by decide)
   · peel h with _ mid run
+    obtain ⟨_, -, -, -, hSt⟩ := cb_act_spec pf.vm side rawClose (hSp.mono (by decide)) run
     obtain ⟨u, s1, hk1, h2⟩ := (bind_ok_iff _ _ _ _ _).mp h
     obtain ⟨-, -, ⟨a, hM1⟩, -⟩ := debitLegRaw_preserves_inv pf hi mid s1
-      ((cb_act pf.vm side rawClose (hSp.mono (by decide)) run).2.room_after (hSp.mono (by decide))) hk1
+      (hSt.room_after (hSp.mono (by decide))) hk1
     have hM : Market.read s' m = {Market.read mid m with activeLegs := a} :=
       ((freeLegIfEmpty_preserves_lockedMm pf hi s1 s' h2).2.2.2.1).trans hM1
     rw [hM]

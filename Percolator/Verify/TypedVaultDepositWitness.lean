@@ -1,4 +1,5 @@
 import Percolator.Verify.TypedVaultDepositNavPost
+import LeanSVM.Verify.CpiCommitAuto
 
 /-!
 A standalone serialized open-vault fixture. The account image is a sparse balanced tree of
@@ -12,7 +13,7 @@ open LeanSVM.AccountView (dataPtr keyPtr ownerPtr nextCursor)
 open Percolator.PercolatorVault
 open Percolator.Verify.TypedVaultDepositNoDilution
 open Percolator.Verify.TypedVaultDepositNavPost
-open LeanSVM.Verify.SymExec LeanSVM.Verify.CpiInvokeAuto
+open LeanSVM.Verify.SymExec LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.CpiCommitAuto
 
 namespace Percolator.Verify.TypedVaultDepositWitness
 
@@ -117,11 +118,6 @@ private def tokProg : AccountView := 17179953872
 private def perc : AccountView := 17179964208
 
 private def mkt : AccountView := 17179974544
-
-private def amm : AccountView := 17179985344
-
-private def feed : AccountView := 17179997536
-
 
 private instance : DecidableEq LeanSVM.ByteSlice := by
   intro a b
@@ -240,31 +236,21 @@ private theorem scanInputs : NavScanInputs s0 vault.dataPtr vaultPfl perc [mkt] 
        decide +kernel,
     by unfold WireAuto.CpiBufAuto.inAccMem
        decide +kernel,
-    fun a ha => by
-      have eq := List.mem_singleton.mp ha
-      subst eq
+    fun a ha => List.mem_singleton.mp ha ▸ (by
       unfold WireAuto.CpiBufAuto.inAccMem
-      decide +kernel,
-    fun a ha => by
-      have eq := List.mem_singleton.mp ha
-      subst eq
+      decide +kernel),
+    fun a ha => List.mem_singleton.mp ha ▸ (by
       unfold WireAuto.CpiBufAuto.inAccMem
-      decide +kernel,
+      decide +kernel),
     by decide,
-    fun a ha => by
-      have eq := List.mem_singleton.mp ha
-      subst eq
-      decide +kernel,
+    fun a ha => List.mem_singleton.mp ha ▸ (by decide +kernel),
     ?_, by decide +kernel⟩
   intro j hj active _
   have hZero : ∀ k : Fin 8, k.1 ≠ 0 →
       s0.readU8 (vaultPfl.dataPtr + PflOff.headerSize + UInt64.ofNat k.1 * PflOff.legStride + LegOff.active) = 0 := by
     decide +kernel
-  have hj0 : j = 0 := Classical.byContradiction fun hne => by
-    have hlt : j.toNat < 8 := hj
-    have h0 := hZero ⟨j.toNat, hlt⟩ (fun h => hne (UInt64.toNat_inj.mp h))
-    simp only [UInt64.ofNat_toNat] at h0
-    exact active h0
+  have hj0 : j = 0 := Classical.byContradiction fun hne => active <| by
+    simpa only [UInt64.ofNat_toNat] using hZero ⟨j.toNat, hj⟩ (fun h => hne (UInt64.toNat_inj.mp h))
   subst hj0
   exact ⟨by decide +kernel, by decide +kernel, ⟨mkt, List.mem_singleton_self _, by decide +kernel⟩,
     fun m hm _ => List.mem_singleton.mp hm ▸ marketFresh⟩
@@ -316,14 +302,10 @@ private theorem prefixFrame : SymExec.SymFrame
 
 private theorem postHigh (p : Ptr) (above : 17179890320 ≤ p.toNat) : sPost.mem p = s0.mem p := by
   apply prefixFrame.mem
-  rintro (low | rec | sh | dep)
-  · change p.toNat < 8589938688 at low
-    omega
-  · change 17179879920 ≤ p.toNat ∧ p.toNat < 17179880072 at rec
-    omega
-  · change 17179869432 ≤ p.toNat ∧ p.toNat < 17179869440 at sh
-    omega
-  · change 17179869552 ≤ p.toNat ∧ p.toNat < 17179869560 at dep
+  rintro (h | h | h | h)
+  all_goals
+    try dsimp [s0, STACK_MEM_HI, inSpan, receipt, vault, PvRecOff.size, PvOff.totalShares,
+      PvOff.totalDeposited, AccountView.dataPtr, ABI.accDataOffset] at h
     omega
 
 private theorem postWord (p : Ptr) (above : 17179890320 ≤ p.toNat) (endp : p.toNat + 8 < 2 ^ 64) :
@@ -333,27 +315,14 @@ private theorem postWord (p : Ptr) (above : 17179890320 ≤ p.toNat) (endp : p.t
       fun x hx => postHigh x (Nat.le_trans above hx.1)⟩
   simpa only [UInt64.add_zero] using region.readU64 (off := 0) (by decide)
 
-private theorem len_dex : sPost.readU64 (dex + ABI.accDataLenOffset) = 136 := by
-  rw [postWord _ (by decide) (by decide)]
-  decide +kernel
-private theorem len_vaultPfl : sPost.readU64 (vaultPfl + ABI.accDataLenOffset) = 976 := by
-  rw [postWord _ (by decide) (by decide)]
-  decide +kernel
-private theorem len_depositor : sPost.readU64 (depositor + ABI.accDataLenOffset) = 0 := by
-  rw [postWord _ (by decide) (by decide)]
-  decide +kernel
-private theorem len_token : sPost.readU64 (token + ABI.accDataLenOffset) = 165 := by
-  rw [postWord _ (by decide) (by decide)]
-  decide +kernel
-private theorem len_mint : sPost.readU64 (mint + ABI.accDataLenOffset) = 82 := by
-  rw [postWord _ (by decide) (by decide)]
-  decide +kernel
-private theorem len_dexVault : sPost.readU64 (dexVault + ABI.accDataLenOffset) = 165 := by
-  rw [postWord _ (by decide) (by decide)]
-  decide +kernel
-private theorem len_tokProg : sPost.readU64 (tokProg + ABI.accDataLenOffset) = 0 := by
-  rw [postWord _ (by decide) (by decide)]
-  decide +kernel
+private theorem postAccLen {a : AccountView} (above : 17179890320 ≤ a.toNat) (nw : a.toNat + 88 < 2 ^ 64) :
+    sPost.readU64 (a + ABI.accDataLenOffset) = s0.readU64 (a + ABI.accDataLenOffset) := by
+  have h80 : (a + ABI.accDataLenOffset).toNat = a.toNat + 80 :=
+    u64_add_toNat_noWrap (by
+      rw [show ABI.accDataLenOffset.toNat = 80 from rfl]
+      omega)
+  exact postWord _ (by omega) (by omega)
+
 private theorem supplyLayout : DepositSupplyLayout sPost vault.dataPtr
     [dex, vaultPfl, depositor, token, mint, dexVault, tokProg] := by
   constructor
@@ -371,42 +340,18 @@ private theorem supplyLayout : DepositSupplyLayout sPost vault.dataPtr
   · intro a ha
     simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
     rcases ha with rfl | rfl | rfl | rfl | rfl | rfl | rfl
-    · rw [len_dex]
-      decide +kernel
-    · rw [len_vaultPfl]
-      decide +kernel
-    · rw [len_depositor]
-      decide +kernel
-    · rw [len_token]
-      decide +kernel
-    · rw [len_mint]
-      decide +kernel
-    · rw [len_dexVault]
-      decide +kernel
-    · rw [len_tokProg]
+    all_goals
+      rw [postAccLen (by decide) (by decide)]
       decide +kernel
   · intro x hx foot
     obtain ⟨a, ha, lo, hi⟩ := foot
     simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
     rcases ha with rfl | rfl | rfl | rfl | rfl | rfl | rfl
     all_goals
-      change 17179869432 ≤ x.toNat ∧ x.toNat < 17179869440 at hx
-      have lower := hx.1
-      first
-      | have bound : 17179911160 ≤ x.toNat := lo
-        omega
-      | have bound : 17179921632 ≤ x.toNat := lo
-        omega
-      | have bound : 17179890320 ≤ x.toNat := lo
-        omega
-      | have bound : 17179900656 ≤ x.toNat := lo
-        omega
-      | have bound : 17179932944 ≤ x.toNat := lo
-        omega
-      | have bound : 17179943368 ≤ x.toNat := lo
-        omega
-      | have bound : 17179953872 ≤ x.toNat := lo
-        omega
+      dsimp [inSpan, vault, PvOff.totalShares, AccountView.dataPtr, ABI.accDataOffset,
+        dex, vaultPfl, depositor, token, mint, dexVault, tokProg] at hx lo
+      omega
+
 private theorem navGeometry : DepositNavGeometry pricing sPost [mkt] := by
   constructor
   · unfold SpanValid
@@ -435,22 +380,26 @@ private theorem navGeometry : DepositNavGeometry pricing sPost [mkt] := by
   · intro x hx foot
     change NavExternalByte vault.dataPtr vaultPfl perc [mkt] x at hx
     obtain ⟨a, ha, lo, hi⟩ := foot
-    simp only [pricing] at ha
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
+    simp only [pricing, List.mem_cons, List.not_mem_nil, or_false] at ha
     simp only [NavExternalByte, List.mem_singleton, exists_eq_left] at hx
+    have hLenAll : ∀ b ∈ [dex, vaultPfl, depositor, token, mint, dexVault, tokProg],
+        (s0.readU64 (b + ABI.accDataLenOffset)).toNat ≤ if b == tokProg then 0 else 976 := by
+      intro b hb
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
+      rcases hb with rfl | rfl | rfl | rfl | rfl | rfl | rfl
+      all_goals decide +kernel
+    have hLen := hLenAll a (by
+      simp only [List.mem_cons, List.not_mem_nil, or_false]
+      exact ha)
     rcases ha with rfl | rfl | rfl | rfl | rfl | rfl | rfl
-    all_goals first
-      | rw [len_dex] at hi
-      | rw [len_vaultPfl] at hi
-      | rw [len_depositor] at hi
-      | rw [len_token] at hi
-      | rw [len_mint] at hi
-      | rw [len_dexVault] at hi
-      | rw [len_tokProg] at hi
     all_goals
+      rw [postAccLen (by decide) (by decide)] at hi
       dsimp [inSpan, inSpanNat, vaultPfl, vault, perc, mkt, dex, depositor, token, mint,
         dexVault, tokProg, AccountView.dataPtr, AccountView.keyPtr, PvOff.vaultPortfolio,
-        MktOff.size, MAX_PERMITTED_DATA_INCREASE, ABI.accDataOffset, ABI.accKeyOffset] at hx lo hi
+        MktOff.size, MAX_PERMITTED_DATA_INCREASE, ABI.accDataOffset, ABI.accKeyOffset] at hx lo hi hLen
+      try simp only [beq_self_eq_true, ↓reduceIte] at hLen
+      try simp only [show ((_ : UInt64) == 17179953872) = false from by decide,
+        Bool.false_eq_true, ↓reduceIte] at hLen
       omega
 
 private def stageDeposit : SolanaM Unit := do
@@ -499,9 +448,44 @@ private theorem infosFrame {vs : List AccountView} {p : Ptr} {s t : SvmState}
       rw [sp]
       omega)⟩
 
-private theorem stageFrame {s t : SvmState} (room : MathSpecs.StackRoom s 1264)
+private theorem bind_at {α β : Type} {m : SolanaM α} {f : α → SolanaM β}
+    {s t : SvmState} {a : α} (run : m s = .ok a t) : (m >>= f) s = f a t := by
+  simp only [Bind.bind, SolanaM.bind, run]
+
+private def tableModel (s : SvmState) (p : Ptr) : SvmState :=
+  (((((((s.writeU64 (p + 0) dex).writeU64 (p + 8) vaultPfl).writeU64 (p + 16) depositor).writeU64 (p + 24)
+      token).writeU64 (p + 32) mint).writeU64 (p + 40) dexVault).writeU64 (p + 48) tokProg)
+
+private theorem tableReads (s : SvmState) (p : Ptr) (bound : p.toNat + 56 < 2 ^ 64) :
+    (tableModel s p).readU64 (p + 0) = dex ∧ (tableModel s p).readU64 (p + 8) = vaultPfl ∧
+    (tableModel s p).readU64 (p + 16) = depositor ∧ (tableModel s p).readU64 (p + 24) = token ∧
+    (tableModel s p).readU64 (p + 32) = mint ∧ (tableModel s p).readU64 (p + 40) = dexVault ∧
+    (tableModel s p).readU64 (p + 48) = tokProg := by
+  unfold tableModel
+  generalize hs1 : s.writeU64 (p + 0) dex = s1
+  symm at hs1
+  generalize hs2 : s1.writeU64 (p + 8) vaultPfl = s2
+  symm at hs2
+  generalize hs3 : s2.writeU64 (p + 16) depositor = s3
+  symm at hs3
+  generalize hs4 : s3.writeU64 (p + 24) token = s4
+  symm at hs4
+  generalize hs5 : s4.writeU64 (p + 32) mint = s5
+  symm at hs5
+  generalize hs6 : s5.writeU64 (p + 40) dexVault = s6
+  symm at hs6
+  generalize hs7 : s6.writeU64 (p + 48) tokProg = s7
+  symm at hs7
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  all_goals svm_frame_close
+
+private theorem stageDeposit_spec {s t : SvmState} (room : MathSpecs.StackRoom s 1264)
     (run : stageDeposit s = .ok () t) :
-    SymFrame (fun _ => False) s t := by
+    SymFrame (fun _ => False) s t ∧
+    depositTransferTail perc dex vaultPfl depositor token mint dexVault tokProg 1000 s =
+      (do
+        let rc ← sysInvokeSignedC t.stackSp (t.stackSp + 280) 7 0 0
+        SolanaM.require (rc == 0) rc) t := by
   have hroom := room.1
   have hi := room.2
   change s.stackSp.toNat ≤ 12884901888 at hi
@@ -525,33 +509,77 @@ private theorem stageFrame {s t : SvmState} (room : MathSpecs.StackRoom s 1264)
   have tableSp : s₈.stackSp = accs := by
     simp only [hs₈, hs₇, hs₆, hs₅, hs₄, hs₃, hs₂, hs₁]
     rfl
-  rw [tableSp] at halloc_1
-  apply hframe.weaken_below
-  intro x
-  simp only [or_imp]
-  iterate 20 all_goals try apply And.intro
-  all_goals intro hx
-  all_goals
-    apply Or.inl
-    try dsimp [WSpan, inSpanNat, depositEntries] at hx
-    try simp only [UInt64.toNat_add, UInt64.reduceToNat] at hx
-    have xBound := x.toNat_lt
-    have accBound := accs.toNat_lt
-    have bufBound := buf.toNat_lt
-    omega
+  refine ⟨?_, ?_⟩
+  · rw [tableSp] at halloc_1
+    apply hframe.weaken_below
+    intro x
+    simp only [or_imp]
+    iterate 20 all_goals try apply And.intro
+    all_goals intro hx
+    all_goals
+      apply Or.inl
+      try dsimp [WSpan, inSpanNat, depositEntries] at hx
+      try simp only [UInt64.toNat_add, UInt64.reduceToNat] at hx
+      have xBound := x.toNat_lt
+      have accBound := accs.toNat_lt
+      have bufBound := buf.toNat_lt
+      omega
+  · rw [tableSp] at halloc_1
+    have top := accs.toNat_lt
+    have limit := s.stackSp.toNat_lt
+    have spM := (writeMetasList_ok_spec _ _ _ _ (by
+      simp only [depositEntries, List.length_cons, List.length_nil, UInt64.toNat_add, UInt64.reduceToNat]
+      omega) hwriteMetasList).1
+    have spI := (writeInfosList_ok_spec _ _ _ _ (by
+      simp only [List.length_cons, List.length_nil, UInt64.toNat_add, ACC_MEM_LO, UInt64.reduceToNat]
+      omega) views hwriteInfosList).1
+    have sp : t.stackSp = buf := by
+      simp only [hs₁₈, hs₁₇, hs₁₆, hs₁₅, hs₁₄]
+      change s₁₃.stackSp = buf
+      rw [spI, spM]
+      simp only [hs₁₁, hs₁₀, hs₉]
+      rfl
+    have bound : accs.toNat + 56 < 2 ^ 64 := by omega
+    have tr := tableReads s₁ accs bound
+    have tableEq : s₈ = tableModel s₁ accs := by
+      simp only [tableModel, hs₈, hs₇, hs₆, hs₅, hs₄, hs₃, hs₂]
+    rw [← tableEq] at tr
+    unfold depositTransferTail
+    rw [bind_at ((stackAlloc_ok_iff ..).mpr ⟨haccs, hs₁⟩),
+      bind_at ((storeU64_ok_iff _ _ _ () _ _).mpr hs₂),
+      bind_at ((storeU64_ok_iff _ _ _ () _ _).mpr hs₃),
+      bind_at ((storeU64_ok_iff _ _ _ () _ _).mpr hs₄),
+      bind_at ((storeU64_ok_iff _ _ _ () _ _).mpr hs₅),
+      bind_at ((storeU64_ok_iff _ _ _ () _ _).mpr hs₆),
+      bind_at ((storeU64_ok_iff _ _ _ () _ _).mpr hs₇),
+      bind_at ((storeU64_ok_iff _ _ _ () _ _).mpr hs₈),
+      deposit_cpi_body_shape, tr.1, tr.2.1, tr.2.2.1, tr.2.2.2.1, tr.2.2.2.2.1, tr.2.2.2.2.2.1, tr.2.2.2.2.2.2]
+    unfold depositCpiBody
+    simp only [bind_assoc]
+    rw [bind_at ((stackAlloc_ok_iff ..).mpr ⟨hbuf, hs₉⟩),
+      bind_at ((storeU8_ok_iff _ _ _ () _ _).mpr hs₁₀),
+      bind_at ((storeU64_ok_iff _ _ _ () _ _).mpr hs₁₁),
+      bind_at hwriteMetasList, bind_at hwriteInfosList]
+    unfold LeanSVM.CPI.writeInstruction
+    simp only [bind_assoc]
+    rw [bind_at ((storeU64_ok_iff _ _ _ () _ _).mpr hs₁₄),
+      bind_at ((storeU64_ok_iff _ _ _ () _ _).mpr hs₁₅),
+      bind_at ((storeU64_ok_iff _ _ _ () _ _).mpr hs₁₆),
+      bind_at ((storeU64_ok_iff _ _ _ () _ _).mpr hs₁₇),
+      bind_at ((storeU64_ok_iff _ _ _ () _ _).mpr hs₁₈), sp]
+
+private theorem stageFrame {s t : SvmState} (room : MathSpecs.StackRoom s 1264)
+    (run : stageDeposit s = .ok () t) : SymFrame (fun _ => False) s t :=
+  (stageDeposit_spec room run).1
 
 private theorem stagedHigh (p : Ptr) (above : 17179890320 ≤ p.toNat) : staged.mem p = s0.mem p := by
   apply (prefixFrame.trans_false_right (stageFrame (by
     unfold MathSpecs.StackRoom
     decide +kernel) stageRun)).mem
-  rintro (low | rec | sh | dep)
-  · change p.toNat < 8589938688 at low
-    omega
-  · change 17179879920 ≤ p.toNat ∧ p.toNat < 17179880072 at rec
-    omega
-  · change 17179869432 ≤ p.toNat ∧ p.toNat < 17179869440 at sh
-    omega
-  · change 17179869552 ≤ p.toNat ∧ p.toNat < 17179869560 at dep
+  rintro (h | h | h | h)
+  all_goals
+    try dsimp [s0, STACK_MEM_HI, inSpan, receipt, vault, PvRecOff.size, PvOff.totalShares,
+      PvOff.totalDeposited, AccountView.dataPtr, ABI.accDataOffset] at h
     omega
 
 private def call : CpiCallArgs := ⟨staged.stackSp, staged.stackSp + 280, 7, 0, 0⟩
@@ -607,49 +635,27 @@ private theorem specsEq : cpiCalleeAccSpecs staged.mem inv = cSpecs := by
   rw [resolveEq]
   decide +kernel
 
-private def calMem : Ptr → UInt8 :=
+private def calleeMem (m : Ptr → UInt8) : Ptr → UInt8 :=
   let pairs := infos.zip cSpecs
   let totalAccs := totalAccsBytes cSpecs
+  let ixLen := (9 : UInt64).toNat
   fun addr =>
     if addr.toNat < ACC_MEM_LO.toNat then 0
     else
       let r := addr.toNat - ACC_MEM_LO.toNat
-      if r < 8 then u64Byte 7 r
-      else if r < 8 + totalAccs then readCpiAccsMem staged.mem (r - 8) pairs
+      if r < 8 then u64Byte (UInt64.ofNat cSpecs.length) r
+      else if r < 8 + totalAccs then readCpiAccsMem m (r - 8) pairs
       else if r < 8 + totalAccs + 8 then u64Byte 9 (r - (8 + totalAccs))
-      else if r < 8 + totalAccs + 8 + 9 then
-        staged.mem (8589938440 + UInt64.ofNat (r - (8 + totalAccs + 8)))
-      else if r < 8 + totalAccs + 8 + 9 + 32 then
-        pubkeyByte percKey (r - (8 + totalAccs + 8 + 9))
+      else if r < 8 + totalAccs + 8 + ixLen then
+        m (8589938440 + UInt64.ofNat (r - (8 + totalAccs + 8)))
+      else if r < 8 + totalAccs + 8 + ixLen + 32 then
+        pubkeyByte percKey (r - (8 + totalAccs + 8 + ixLen))
       else 0
-private theorem calMemEq : marshalCpiCalleeMem percKey staged.mem inv = calMem := by
-  unfold marshalCpiCalleeMem
+
+private theorem calMemEq : marshalCpiCalleeMem percKey staged.mem inv = calleeMem staged.mem := by
+  unfold marshalCpiCalleeMem calleeMem
   rw [resolveEq, specsEq]
-  simp only [Option.getD_some, inv, calMem]
-  rfl
-
-private def actualCallee : SvmState :=
-  { mem := calMem
-    stackSp := STACK_MEM_HI
-    callerProgramId := pubkeyToBytes percKey
-    txDataAllocated := staged.txDataAllocated
-    cpiBaselineMem := some calMem
-    cpiBaselineSlots := cpiBaselineSlotsOf cSpecs
-    callerSlotPrivileges := pinCpiCallerSlots fun p =>
-      ((List.range cSpecs.length).find? fun i =>
-        p == accPtr ACC_MEM_LO cSpecs i + ABI.accLamportsOffset).bind fun i =>
-          match cSpecs[i]? with
-          | some spec => if spec.isDup then none else some (spec.isSigner != 0, spec.isWritable != 0)
-          | none => none }
-
-private theorem marshalRun : marshalCpiCalleeState percKey staged.mem inv = some actualCallee := by
-  unfold marshalCpiCalleeState marshalCpiCalleeStateWith
-  rw [marshalBound]
-  simp only [↓reduceIte, specsEq, calMemEq]
-  unfold actualCallee
-  simp only [inv]
-  rfl
-
+  dsimp only [Option.getD_some, inv]
 
 private def wireMem (p : Ptr) : UInt8 :=
   if 17179890320 ≤ p.toNat then s0.mem p else staged.mem p
@@ -662,35 +668,31 @@ private theorem stageWire : staged.mem = wireMem := by
     exact stagedHigh p above
   · rfl
 
-private def fastMem : Ptr → UInt8 :=
-  let pairs := infos.zip cSpecs
-  let totalAccs := totalAccsBytes cSpecs
-  fun addr =>
-    if addr.toNat < ACC_MEM_LO.toNat then 0
-    else
-      let r := addr.toNat - ACC_MEM_LO.toNat
-      if r < 8 then u64Byte 7 r
-      else if r < 8 + totalAccs then readCpiAccsMem wireMem (r - 8) pairs
-      else if r < 8 + totalAccs + 8 then u64Byte 9 (r - (8 + totalAccs))
-      else if r < 8 + totalAccs + 8 + 9 then
-        wireMem (8589938440 + UInt64.ofNat (r - (8 + totalAccs + 8)))
-      else if r < 8 + totalAccs + 8 + 9 + 32 then
-        pubkeyByte percKey (r - (8 + totalAccs + 8 + 9))
-      else 0
-private theorem memEq : calMem = fastMem := by
-  unfold calMem fastMem
-  rw [stageWire]
-
 private def fastCallee : SvmState :=
-  { actualCallee with mem := fastMem, cpiBaselineMem := some fastMem }
-
-private theorem actualEq : actualCallee = fastCallee := by
-  unfold fastCallee actualCallee
-  rw [← memEq]
+  { mem := calleeMem wireMem
+    stackSp := STACK_MEM_HI
+    callerProgramId := pubkeyToBytes percKey
+    txDataAllocated := staged.txDataAllocated
+    cpiBaselineMem := some (calleeMem wireMem)
+    cpiBaselineSlots := cpiBaselineSlotsOf cSpecs
+    callerSlotPrivileges := pinCpiCallerSlots fun p =>
+      ((List.range cSpecs.length).find? fun i =>
+        p == accPtr ACC_MEM_LO cSpecs i + ABI.accLamportsOffset).bind fun i =>
+          match cSpecs[i]? with
+          | some spec => if spec.isDup then none else some (spec.isSigner != 0, spec.isWritable != 0)
+          | none => none }
 
 private theorem marshalFast : marshalCpiCalleeState percKey staged.mem inv = some fastCallee := by
-  rw [← actualEq]
-  exact marshalRun
+  have hMem : calleeMem staged.mem = calleeMem wireMem := by
+    unfold calleeMem
+    rw [stageWire]
+  unfold marshalCpiCalleeState marshalCpiCalleeStateWith
+  rw [marshalBound]
+  simp only [↓reduceIte, specsEq, calMemEq]
+  unfold fastCallee
+  simp only [inv]
+  rw [← hMem]
+  rfl
 
 local instance : DecidableEq (AccountView × LeanSVM.ByteSlice × Ptr) := inferInstance
 local instance : DecidableEq (AccountView × AccountView × AccountView × LeanSVM.ByteSlice × Ptr) :=
@@ -722,21 +724,16 @@ private def coreInputs : CoreDepositInputs fastCallee where
   pid := cpid
   n := 7
   first := cdex
-  parseIx := by
-    apply pure_checked (PureM.parseIxOnly _)
-    decide +kernel
+  parseIx := pure_checked (PureM.parseIxOnly _) (by decide +kernel)
   opcode := by decide +kernel
-  unpack := by
-    apply pure_checked unpackPure
-    decide +kernel
+  unpack := pure_checked unpackPure (by decide +kernel)
   room := by
     unfold MathSpecs.StackRoom
     decide +kernel
   transfer := by
     constructor
     all_goals decide +kernel
-  tokenDisj := by
-    intro _
+  tokenDisj := fun _ => by
     unfold spansDisjoint
     decide +kernel
   valid := by
@@ -758,12 +755,6 @@ private def coreInputs : CoreDepositInputs fastCallee where
     · change x.toNat < 17179869184 at low
       omega
     · omega
-private theorem rangeSelf (m : Ptr → UInt8) (p : Ptr) (n : Nat) :
-    memEqRangeBool m m p n = true := by
-  induction n generalizing p with
-  | zero => rfl
-  | succ n ih =>
-    simp only [memEqRangeBool, beq_self_eq_true, ih, Bool.and_self]
 
 private theorem fastKeyEq (p q : Ptr)
     (h0 : fastCallee.readU64 p = fastCallee.readU64 q := by decide +kernel)
@@ -776,36 +767,19 @@ private theorem fastKeyEq (p q : Ptr)
 
 private theorem transferInputs : LeanSVM.Verify.ConstructiveAuto.TransferInputs
     fastCallee ctp ctoken cmint cvault cowner 1000 0 := by
-  refine ⟨rfl, by decide +kernel,
-    by unfold WireAuto.CpiBufAuto.inAccMem
-       decide +kernel,
-    by unfold WireAuto.CpiBufAuto.inAccMem
-       decide +kernel,
-    by unfold WireAuto.CpiBufAuto.inAccMem
-       decide +kernel,
-    by unfold WireAuto.CpiBufAuto.inAccMem
-       decide +kernel,
-    by unfold WireAuto.CpiBufAuto.inAccMem
-       decide +kernel,
-    by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
-    by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
-    by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
-    fastKeyEq ctoken.dataPtr cmint.keyPtr, fastKeyEq cvault.dataPtr cmint.keyPtr,
-    by decide +kernel, by decide +kernel, fastKeyEq (ctoken.dataPtr + 32) cowner.keyPtr,
-    by decide +kernel, by decide +kernel,
+  refine ⟨rfl, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
+    fastKeyEq ctoken.dataPtr cmint.keyPtr, fastKeyEq cvault.dataPtr cmint.keyPtr, ?_, ?_,
+    fastKeyEq (ctoken.dataPtr + 32) cowner.keyPtr, ?_, ?_,
     fun a ha b hb eq =>
       nodup_map_keyOf_inj (accKey fastCallee) [ctoken, cmint, cvault, cowner] a b
         (by decide +kernel) ha hb eq,
-    by unfold spansDisjoint
-       decide +kernel,
-    by unfold spansDisjoint
-       decide +kernel,
-    by decide +kernel, by decide +kernel, ?_, by decide +kernel, ?_⟩
-  · intro _
+    ?_, ?_, ?_, ?_, ?diff, ?_, ?caller⟩
+  case diff =>
+    intro _
     constructor
     · change cpiDirectDiffValid fastCallee.mem fastCallee.mem
         (pubkeyToBytes percKey) (cpiBaselineSlotsOf cSpecs) = true
-      simp only [cpiDirectDiffValid, rangeSelf, beq_self_eq_true]
+      simp only [cpiDirectDiffValid, memEqRangeBool_refl, beq_self_eq_true]
       decide +kernel
     · intro slot hs
       change slot ∈ [(17179869192, true), (17179879664, true), (17179890976, false),
@@ -813,12 +787,19 @@ private theorem transferInputs : LeanSVM.Verify.ConstructiveAuto.TransferInputs
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hs
       rcases hs with rfl | rfl | rfl | rfl | rfl | rfl | rfl
       all_goals decide +kernel
-  · intro a ha
+  case caller =>
+    intro a ha
     simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
     rcases ha with rfl | rfl | rfl | rfl
     all_goals
       unfold CallerAccount
       decide +kernel
+  all_goals first
+    | decide +kernel
+    | (unfold WireAuto.CpiBufAuto.inAccMem
+       decide +kernel)
+    | (unfold spansDisjoint
+       decide +kernel)
 
 private theorem amountWord : fastCallee.readU64 (cix.ptr + 1) = 1000 := by
   decide +kernel
@@ -828,10 +809,7 @@ private theorem decimalWord : fastCallee.readU8 (cdex.dataPtr + Dex.decimalsOff)
 
 private theorem coreSuccess : CoreCollateralSuccessInputs coreInputs := by
   constructor
-  · decide +kernel
-  · decide +kernel
-  · decide +kernel
-  · decide +kernel
+  all_goals try exact (by decide +kernel)
   · apply pure_checked
       (show PureM (checkOwnedMagic cdex cpid Dex.size MAGIC_DEX PErr.invalidMagic) from by
         unfold checkOwnedMagic
@@ -850,7 +828,6 @@ private theorem coreSuccess : CoreCollateralSuccessInputs coreInputs := by
         unfold Core.Kernels.checkDexVaultAndMint Core.Kernels.checkTokenProg
         repeat first | exact SvmPeel.PureOp.pureM | apply PureM.bind | intro)
     decide +kernel
-  · decide +kernel
   · apply pure_checked SvmPeel.PureOp.pureM
     decide +kernel
   · change LeanSVM.Verify.ConstructiveAuto.TransferInputs fastCallee ctp ctoken cmint cvault cowner
@@ -859,15 +836,11 @@ private theorem coreSuccess : CoreCollateralSuccessInputs coreInputs := by
     exact transferInputs
   · unfold MathSpecs.StackRoom
     decide +kernel
-  · decide +kernel
   · intro x hx dirty
     dsimp [coreInputs, cdex, ctoken, cvault, AccountView.dataPtr, ABI.accDataOffset,
       WireAuto.CpiBufAuto.Avoids, LeanSVM.Verify.ConstructiveAuto.transferBalanceWrites,
       inSpan, inSpanNat, Dex.size] at hx dirty
     omega
-  · decide +kernel
-  · decide +kernel
-  · decide +kernel
 
 /-- The fixture's marshaled opcode-6 invocation executes the real Core collateral handler. -/
 theorem open_vault_core_deposit_exists :
@@ -979,6 +952,7 @@ private theorem transfer_baseline {t : SvmState}
     rfl
   exact ⟨by simpa only [base, show fastCallee.cpiBaselineMem.isSome = true from rfl, ite_true] using hBase,
     hSlots.trans slots⟩
+
 private theorem range_same (m n : UInt64 → UInt8) (p : Ptr) (len : Nat)
     (bound : p.toNat + len < 2 ^ 64)
     (same : ∀ x : Ptr, p.toNat ≤ x.toNat → x.toNat < p.toNat + len → m x = n x) :
@@ -992,51 +966,55 @@ private theorem range_same (m n : UInt64 → UInt8) (p : Ptr) (len : Nat)
     have head := same p (Nat.le_refl _) (by omega)
     have tail := ih (p + 1) (by omega) (fun x lo hi => same x (by omega) (by omega))
     simp only [memEqRangeBool, head, beq_self_eq_true, tail, Bool.and_self]
+
+private theorem cASpan (off len : Ptr)
+    (ok : ∀ k : Fin 7, STACK_MEM_HI.toNat ≤ (cA k.1 + off).toNat ∧
+      (cA k.1 + off).toNat + len.toNat < 2 ^ 64)
+    (k : Fin 7) : SpanValid (cA k.1 + off) len := by
+  unfold SpanValid
+  exact ok k
+
 -- The remaining direct writes touch only writable accounts owned by Percolator.
 private theorem coreDiff {s t : SvmState} (hs : MemStackOr fastCallee s allWrite)
     (ht : MemStackOr s t coreWrite) :
     cpiDirectDiffValid s.mem t.mem (pubkeyToBytes percKey) fastCallee.cpiBaselineSlots = true := by
-  have len (k : Fin 7) : s.readU64 (cA k.1 + 80) = cSpecs[k.1].dataLen := by
-    have spans : ∀ k : Fin 7, SpanValid (cA k.1 + 80) 8 := by
-      unfold SpanValid
-      decide
-    have off : ∀ k : Fin 7, allOff (cA k.1 + 80) 8 = true := by decide
-    have initial : ∀ k : Fin 7, fastCallee.readU64 (cA k.1 + 80) = cSpecs[k.1].dataLen := by decide
-    exact (keep_all hs (spans k) (off k)).trans (initial k)
+  have len (k : Fin 7) : s.readU64 (cA k.1 + 80) = cSpecs[k.1].dataLen :=
+    (keep_all hs (cASpan 80 8 (by decide) k)
+      ((by decide : ∀ k : Fin 7, allOff (cA k.1 + 80) 8 = true) k)).trans
+      ((by decide : ∀ k : Fin 7, fastCallee.readU64 (cA k.1 + 80) = cSpecs[k.1].dataLen) k)
   have owner (k : Fin 7) : memReadBytes s.mem (cA k.1 + 40) 32 = pubkeyToBytes cSpecs[k.1].owner := by
-    have spans : ∀ k : Fin 7, SpanValid (cA k.1 + 40) 32 := by
-      unfold SpanValid
-      decide
-    have off : ∀ k : Fin 7, allOff (cA k.1 + 40) 32 = true := by decide
-    have initial : ∀ k : Fin 7, readPubkey fastCallee (cA k.1 + 40) = cSpecs[k.1].owner := by decide
     rw [memReadBytes_32_eq_pubkeyToBytes]
-    exact congrArg pubkeyToBytes ((hs.readPubkey_disjoint (spans k) (allAvoid (off k))).trans (initial k))
+    exact congrArg pubkeyToBytes ((hs.readPubkey_disjoint
+      (cASpan 40 32 (by decide) k)
+      (allAvoid ((by decide : ∀ k : Fin 7, allOff (cA k.1 + 40) 32 = true) k))).trans
+      ((by decide : ∀ k : Fin 7, readPubkey fastCallee (cA k.1 + 40) = cSpecs[k.1].owner) k))
   have word (k : Fin 7) (off : Fin 2) :
       t.readU64 (cA k.1 + (if off.1 = 0 then 72 else 80)) =
-        s.readU64 (cA k.1 + (if off.1 = 0 then 72 else 80)) := by
-    have spans : ∀ k : Fin 7, ∀ off : Fin 2,
-        SpanValid (cA k.1 + (if off.1 = 0 then 72 else 80)) 8 := by
-      unfold SpanValid
-      decide
-    have away : ∀ k : Fin 7, ∀ off : Fin 2,
-        coreOff (cA k.1 + (if off.1 = 0 then 72 else 80)) 8 = true := by decide
-    exact ht.readU64_disjoint (spans k off) (coreAvoid (away k off))
-  have ownSame (k : Fin 7) : memEqRangeBool s.mem t.mem (cA k.1 + 40) 32 = true := by
-    have spans : ∀ k : Fin 7, SpanValid (cA k.1 + 40) 32 := by
-      unfold SpanValid
-      decide
-    have away : ∀ k : Fin 7, coreOff (cA k.1 + 40) 32 = true := by decide
-    exact range_same _ _ _ _ (spans k).2 fun x lo hi =>
-      ht.accMemUnchanged (spans k) (coreAvoid (away k)) x ⟨lo, hi⟩
+        s.readU64 (cA k.1 + (if off.1 = 0 then 72 else 80)) :=
+    ht.readU64_disjoint
+      ((by
+        unfold SpanValid
+        decide : ∀ (k : Fin 7) (o : Fin 2),
+          SpanValid (cA k.1 + (if o.1 = 0 then 72 else 80)) 8) k off)
+      (coreAvoid ((by decide : ∀ (k : Fin 7) (o : Fin 2),
+        coreOff (cA k.1 + (if o.1 = 0 then 72 else 80)) 8 = true) k off))
+  have ownSame (k : Fin 7) : memEqRangeBool s.mem t.mem (cA k.1 + 40) 32 = true :=
+    range_same _ _ _ _ (cASpan 40 32 (by decide) k).2
+      fun x lo hi => ht.accMemUnchanged
+        (cASpan 40 32 (by decide) k)
+        (coreAvoid ((by decide : ∀ k : Fin 7, coreOff (cA k.1 + 40) 32 = true) k)) x ⟨lo, hi⟩
   have dataSame (k : Fin 7) (hk : 2 ≤ k.1) :
-      memEqRangeBool s.mem t.mem (cA k.1 + 88) cSpecs[k.1].dataLen.toNat = true := by
-    have spans : ∀ k : Fin 7, SpanValid (cA k.1 + 88) cSpecs[k.1].dataLen := by
-      unfold SpanValid
-      decide
-    have away : ∀ k : Fin 7, 2 ≤ k.1 →
-        coreOff (cA k.1 + 88) cSpecs[k.1].dataLen = true := by decide
-    exact range_same _ _ _ _ (spans k).2 fun x lo hi =>
-      ht.accMemUnchanged (spans k) (coreAvoid (away k hk)) x ⟨lo, hi⟩
+      memEqRangeBool s.mem t.mem (cA k.1 + 88) cSpecs[k.1].dataLen.toNat = true :=
+    range_same _ _ _ _
+      ((by
+        unfold SpanValid
+        decide : ∀ k : Fin 7, SpanValid (cA k.1 + 88) cSpecs[k.1].dataLen) k).2
+      fun x lo hi => ht.accMemUnchanged
+        ((by
+          unfold SpanValid
+          decide : ∀ k : Fin 7, SpanValid (cA k.1 + 88) cSpecs[k.1].dataLen) k)
+        (coreAvoid ((by decide : ∀ k : Fin 7, 2 ≤ k.1 →
+          coreOff (cA k.1 + 88) cSpecs[k.1].dataLen = true) k hk)) x ⟨lo, hi⟩
   unfold cpiDirectDiffValid
   rw [show fastCallee.cpiBaselineSlots = (List.finRange 7).map
     (fun k : Fin 7 => (cA k.1, cSpecs[k.1].isWritable != 0)) from rfl, List.all_eq_true]
@@ -1048,34 +1026,31 @@ private theorem coreDiff {s t : SvmState} (hs : MemStackOr fastCallee s allWrite
   change t.readU64 (cA k.1 + 72) = s.readU64 (cA k.1 + 72) at lam
   change t.readU64 (cA k.1 + 80) = s.readU64 (cA k.1 + 80) at size
   simp only [memReadU64_eq_readU64, lam, size, len k, owner k, ownSame k]
-  have cases : k.1 = 0 ∨ k.1 = 1 ∨ 2 ≤ k.1 := by omega
-  rcases cases with h | h | h
-  · have hk : k = ⟨0, by decide⟩ := Fin.ext h
-    subst k
-    rw [show (cSpecs[0].isWritable != 0) = true from rfl,
-      show (pubkeyToBytes cSpecs[0].owner == pubkeyToBytes percKey) = true from rfl]
+  rcases k with ⟨k, hk⟩
+  dsimp only
+  have cases : k = 0 ∨ k = 1 ∨ 2 ≤ k := by omega
+  rcases cases with rfl | rfl | h
+  · rw [show (cSpecs[0].isWritable != 0) = true from rfl,
+      show (pubkeyToBytes cSpecs[0].owner == pubkeyToBytes percKey) = true from
+        (by decide : (pubkeyToBytes (cSpecs[0]'(by decide)).owner == pubkeyToBytes percKey) = true)]
     simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte]
-    decide
-  · have hk : k = ⟨1, by decide⟩ := Fin.ext h
-    subst k
-    rw [show (cSpecs[1].isWritable != 0) = true from rfl,
-      show (pubkeyToBytes cSpecs[1].owner == pubkeyToBytes percKey) = true from rfl]
+    exact (by decide : decide ((cSpecs[0]'(by decide)).dataLen ≤
+      (cSpecs[0]'(by decide)).dataLen + MAX_PERMITTED_DATA_INCREASE) = true)
+  · rw [show (cSpecs[1].isWritable != 0) = true from rfl,
+      show (pubkeyToBytes cSpecs[1].owner == pubkeyToBytes percKey) = true from
+        (by decide : (pubkeyToBytes (cSpecs[1]'(by decide)).owner == pubkeyToBytes percKey) = true)]
     simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte]
-    decide
-  · rw [dataSame k h]
+    exact (by decide : decide ((cSpecs[1]'(by decide)).dataLen ≤
+      (cSpecs[1]'(by decide)).dataLen + MAX_PERMITTED_DATA_INCREASE) = true)
+  · rw [dataSame ⟨k, hk⟩ h]
     simp only [beq_self_eq_true, Bool.and_self, UInt64.le_refl]
     split
     · rfl
     · split
       · rfl
-      · have bound : ∀ k : Fin 7, cSpecs[k.1].dataLen ≤
-            cSpecs[k.1].dataLen + MAX_PERMITTED_DATA_INCREASE := by decide
-        simpa only [decide_eq_true_eq] using bound k
-
-
-private theorem bind_at {α β : Type} {m : SolanaM α} {f : α → SolanaM β}
-    {s t : SvmState} {a : α} (run : m s = .ok a t) : (m >>= f) s = f a t := by
-  simp only [Bind.bind, SolanaM.bind, run]
+      · simpa only [decide_eq_true_eq] using
+          (by decide : ∀ k : Fin 7, cSpecs[k.1].dataLen ≤ cSpecs[k.1].dataLen + MAX_PERMITTED_DATA_INCREASE)
+            ⟨k, hk⟩
 
 private theorem account0 : cA 0 = cdex := by decide +kernel
 private theorem account1 : cA 1 = cpfl := by decide +kernel
@@ -1094,36 +1069,31 @@ private theorem core_cert :
   obtain ⟨⟨⟩, transferred, exec, balances⟩ := tokenTransferChecked_succeeds
     coreSuccess.transfer coreSuccess.transferRoom coreSuccess.callerSigner
   have run := core_dispatch_deposit_is_handler coreInputs.parseIx coreInputs.opcode coreRun
-  have signedRun : (AccountView.requireSigner coreInputs.owner) fastCallee = .ok () fastCallee := by
-    exact (requireSigner_ok_iff ..).mpr ⟨coreSuccess.signer, rfl⟩
-  have dexWritable : (AccountView.requireWritable coreInputs.dex) fastCallee = .ok () fastCallee := by
-    exact (requireWritable_ok_iff ..).mpr ⟨coreSuccess.wd, rfl⟩
-  have pflWritable : (AccountView.requireWritable coreInputs.pfl) fastCallee = .ok () fastCallee := by
-    exact (requireWritable_ok_iff ..).mpr ⟨coreSuccess.wp, rfl⟩
+  have signedRun : (AccountView.requireSigner coreInputs.owner) fastCallee = .ok () fastCallee :=
+    (requireSigner_ok_iff ..).mpr ⟨coreSuccess.signer, rfl⟩
+  have dexWritable : (AccountView.requireWritable coreInputs.dex) fastCallee = .ok () fastCallee :=
+    (requireWritable_ok_iff ..).mpr ⟨coreSuccess.wd, rfl⟩
+  have pflWritable : (AccountView.requireWritable coreInputs.pfl) fastCallee = .ok () fastCallee :=
+    (requireWritable_ok_iff ..).mpr ⟨coreSuccess.wp, rfl⟩
   unfold Core.VaultOps.handleDepositCollateral at run
   rw [bind_at coreInputs.unpack] at run
   dsimp only at run
-  rw [bind_at (require_succeeds _ _ fastCallee (by
-    simpa only [decide_eq_true_eq] using coreSuccess.len))] at run
-  rw [bind_at signedRun, bind_at dexWritable, bind_at pflWritable] at run
-  rw [bind_at coreSuccess.ownedDex, bind_at coreSuccess.ownedPfl, bind_at coreSuccess.dexKey,
-    bind_at coreSuccess.vaultMint, bind_at coreSuccess.distinct] at run
-  rw [bind_at (show loadU64 coreInputs.ix.ptr 1 fastCallee =
-    .ok (fastCallee.readU64 (coreInputs.ix.ptr + 1)) fastCallee from rfl)] at run
-  rw [bind_at (require_succeeds _ _ fastCallee (by
-    simpa only [decide_eq_true_eq] using coreSuccess.positive))] at run
-  rw [bind_at (show Dex.get_decimals coreInputs.dex.dataPtr fastCallee =
-    .ok (fastCallee.readU8 (coreInputs.dex.dataPtr + Dex.decimalsOff)) fastCallee from rfl)] at run
-  rw [bind_at exec.run] at run
+  rw [bind_at (require_succeeds _ _ fastCallee (by simpa only [decide_eq_true_eq] using coreSuccess.len)),
+    bind_at signedRun, bind_at dexWritable, bind_at pflWritable,
+    bind_at coreSuccess.ownedDex, bind_at coreSuccess.ownedPfl, bind_at coreSuccess.dexKey,
+    bind_at coreSuccess.vaultMint, bind_at coreSuccess.distinct,
+    bind_at (show loadU64 coreInputs.ix.ptr 1 fastCallee =
+      .ok (fastCallee.readU64 (coreInputs.ix.ptr + 1)) fastCallee from rfl),
+    bind_at (require_succeeds _ _ fastCallee (by simpa only [decide_eq_true_eq] using coreSuccess.positive)),
+    bind_at (show Dex.get_decimals coreInputs.dex.dataPtr fastCallee =
+      .ok (fastCallee.readU8 (coreInputs.dex.dataPtr + Dex.decimalsOff)) fastCallee from rfl),
+    bind_at exec.run] at run
   unfold Dex.add_vaultBalance Dex.add_totalCapital PortfolioHeader.add_capital at run
   svm_symexec run
   have tokenRun : CPI.tokenTransferChecked ctp ctoken cmint cvault cowner 1000 0 fastCallee =
       .ok () transferred := by
     simpa only [coreInputs, amountWord, decimalWord] using exec.run
-  have base : transferred.cpiBaselineMem = some transferred.mem ∧
-      transferred.cpiBaselineSlots = fastCallee.cpiBaselineSlots := by
-    apply transfer_baseline
-    simpa only [account2, account3, account4, account5, account6] using tokenRun
+  have base := transfer_baseline (by simpa only [account2, account3, account4, account5, account6] using tokenRun)
   have baseline : ct.cpiBaselineMem = some transferred.mem := by
     rw [htransferred₃, htransferred₂, htransferred₁]
     exact base.1
@@ -1151,14 +1121,7 @@ private theorem core_cert :
   intro x hx
   rcases hx with hx | ⟨q, hq, hqx⟩
   · exact hx
-  · refine ⟨q, ?_, hqx⟩
-    exact List.mem_append.mpr (Or.inr hq)
-private theorem core_with_diff :
-    ∃ ct, Core.dispatch ACC_MEM_LO fastCallee = .ok () ct ∧
-      cpiDirectDiffValid (ct.cpiBaselineMem.getD fastCallee.mem) ct.mem
-        (pubkeyToBytes percKey) fastCallee.cpiBaselineSlots = true := by
-  obtain ⟨ct, run, diff, _⟩ := core_cert
-  exact ⟨ct, run, diff⟩
+  · exact ⟨q, List.mem_append.mpr (Or.inr hq), hqx⟩
 
 
 
@@ -1279,69 +1242,34 @@ private theorem readByte (mem : Ptr → UInt8) (p : Ptr) (k : Nat) (bound : k < 
   rw [getMemBytes mem p 8 k bound, getLeBytes _ k bound] at bytes
   exact (Option.some.inj bytes).symm
 
-private theorem getPubkeyBytes (pk : Pubkey) (k : Nat) (bound : k < 32) :
-    (pubkeyToBytes pk)[k]? = some (pubkeyByte pk k) := by
-  have len (v : UInt64) : (u64ToLeBytes v).length = 8 := rfl
-  simp only [pubkeyToBytes, List.getElem?_append, List.length_append, len, Nat.reduceAdd, pubkeyByte]
-  by_cases h0 : k < 8
-  · have h1 : k < 16 := by omega
-    have h2 : k < 24 := by omega
-    simp only [h0, h1, h2, ↓reduceIte]
-    exact getLeBytes _ _ h0
-  · by_cases h1 : k < 16
-    · have h2 : k < 24 := by omega
-      simp only [h0, h1, h2, ↓reduceIte]
-      exact getLeBytes _ _ (by omega)
-    · by_cases h2 : k < 24
-      · simp only [h0, h1, h2, ↓reduceIte]
-        exact getLeBytes _ _ (by omega)
-      · simp only [h0, h1, h2, ↓reduceIte]
-        exact getLeBytes _ _ (by omega)
-
 private theorem readKeyByte (mem : Ptr → UInt8) (p : Ptr) (k : Nat) (bound : k < 32) :
     pubkeyByte (memReadPubkey mem p) k = mem (p + UInt64.ofNat k) := by
-  have bytes := congrArg (fun xs : List UInt8 => xs[k]?)
-    (memReadBytes_32_eq_pubkeyToBytes_mem mem p)
-  rw [getMemBytes mem p 32 k bound, getPubkeyBytes _ k bound] at bytes
-  exact (Option.some.inj bytes).symm
+  have off_add (a : Nat) (ha : a ≤ k) :
+      p + UInt64.ofNat a + UInt64.ofNat (k - a) = p + UInt64.ofNat k := by
+    rw [u64_add_assoc, ← UInt64.ofNat_add]
+    congr 2
+    omega
+  unfold pubkeyByte memReadPubkey
+  by_cases h0 : k < 8
+  · simp only [h0, ↓reduceIte]
+    exact readByte mem p k h0
+  · by_cases h1 : k < 16
+    · simp only [h0, h1, ↓reduceIte]
+      exact (readByte mem (p + UInt64.ofNat 8) (k - 8) (by omega)).trans (congrArg mem (off_add 8 (by omega)))
+    · by_cases h2 : k < 24
+      · simp only [h0, h1, h2, ↓reduceIte]
+        exact (readByte mem (p + UInt64.ofNat 16) (k - 16) (by omega)).trans (congrArg mem (off_add 16 (by omega)))
+      · simp only [h0, h1, h2, ↓reduceIte]
+        exact (readByte mem (p + UInt64.ofNat 24) (k - 24) (by omega)).trans (congrArg mem (off_add 24 (by omega)))
 
 private theorem addNat (p : Ptr) (a b : Nat) :
     p + UInt64.ofNat a + UInt64.ofNat b = p + UInt64.ofNat (a + b) := by
   rw [u64_add_assoc, UInt64.ofNat_add]
 
-private theorem readCopy (m n : Ptr → UInt8) (p q : Ptr)
-    (bytes : ∀ k : Nat, k < 8 → m (p + UInt64.ofNat k) = n (q + UInt64.ofNat k)) :
-    memReadU64 m p = memReadU64 n q := by
-  have h0 : m p = n q := by simpa [u64_add_0] using bytes 0 (by decide)
-  have h1 : m (p + 1) = n (q + 1) := bytes 1 (by decide)
-  have h2 : m (p + 2) = n (q + 2) := bytes 2 (by decide)
-  have h3 : m (p + 3) = n (q + 3) := bytes 3 (by decide)
-  have h4 : m (p + 4) = n (q + 4) := bytes 4 (by decide)
-  have h5 : m (p + 4 + 1) = n (q + 4 + 1) := by
-    rw [u64_add_assoc p 4 1, u64_add_assoc q 4 1]
-    exact bytes 5 (by decide)
-  have h6 : m (p + 4 + 2) = n (q + 4 + 2) := by
-    rw [u64_add_assoc p 4 2, u64_add_assoc q 4 2]
-    exact bytes 6 (by decide)
-  have h7 : m (p + 4 + 3) = n (q + 4 + 3) := by
-    rw [u64_add_assoc p 4 3, u64_add_assoc q 4 3]
-    exact bytes 7 (by decide)
-  unfold memReadU64 memReadU32
-  rw [h0, h1, h2, h3, h4, h5, h6, h7]
-
-
-
 private theorem marshaledValid {pid : Pubkey} {mem : Ptr → UInt8} {inv : CpiInvocation} {cs : SvmState}
     (run : marshalCpiCalleeState pid mem inv = some cs) :
     ValidSerializedInput cs ACC_MEM_LO (cpiCalleeAccSpecs mem inv) inv.dataLen :=
   marshalCpiCalleeState_valid_input (innerCpi := defaultCpiHandler) run
-
-private theorem reflectWritable (mem : Ptr → UInt8) (inv : CpiInvocation) (info : CpiAccountInfo) :
-    cpiMetaAllowsWrite mem inv info = ((cpiCalleeAccSpec mem inv info).isWritable != 0) := by
-  dsimp only [cpiCalleeAccSpec]
-  generalize cpiMetaAllowsWrite mem inv info = b
-  cases b
-  all_goals decide +kernel
 
 private theorem valid : ValidSerializedInput fastCallee ACC_MEM_LO cSpecs 9 := by
   have h := marshaledValid (pid := percKey) (mem := staged.mem) (inv := inv)
@@ -1349,13 +1277,11 @@ private theorem valid : ValidSerializedInput fastCallee ACC_MEM_LO cSpecs 9 := b
   rw [specsEq] at h
   exact h
 
-private theorem specsMap : cSpecs = infos.map (cpiCalleeAccSpec staged.mem inv) := by
-  rw [← specsEq]
-  exact cpiCalleeAccSpecs_of_cpiMetasMatchInfos_of_nodup _ _ matchInfos infoKeysDistinct
-
 private theorem specAt (i : Fin 7) : (cSpecs[i.1]'i.isLt) =
     cpiCalleeAccSpec staged.mem inv ((infos[i.1]'i.isLt)) := by
-  have h := congrArg (fun xs : List SerializedAccSpec => xs[i.1]?) specsMap
+  have h := congrArg (fun xs : List SerializedAccSpec => xs[i.1]?) <|
+    (specsEq ▸ cpiCalleeAccSpecs_of_cpiMetasMatchInfos_of_nodup _ _ matchInfos infoKeysDistinct :
+      cSpecs = infos.map (cpiCalleeAccSpec staged.mem inv))
   simp only [List.getElem?_map, List.getElem?_eq_getElem (l := cSpecs) i.isLt,
     List.getElem?_eq_getElem (l := infos) i.isLt, Option.map_some] at h
   exact Option.some.inj h
@@ -1379,8 +1305,9 @@ private theorem headerFields (i : Fin 7) :
 private theorem writable (i : Fin 7) : cpiMetaAllowsWrite staged.mem inv ((infos[i.1]'i.isLt)) =
     (((cSpecs[i.1]'i.isLt)).isWritable != 0) := by
   rw [specAt i]
-  exact reflectWritable staged.mem inv ((infos[i.1]'i.isLt))
-
+  dsimp only [cpiCalleeAccSpec]
+  cases cpiMetaAllowsWrite staged.mem inv (infos[i.1]'i.isLt)
+  all_goals decide +kernel
 
 private def OutsideInfo (info : CpiAccountInfo) (p len : Ptr) : Prop :=
   spansDisjoint info.ownerPtr 32 p len ∧
@@ -1412,14 +1339,10 @@ private theorem oneOutside {orig cur : Ptr → UInt8} {inv : CpiInvocation} {ct 
     split
     · rename_i nw
       rw [memWriteU64_outside _ info.lamportsPtr x _ (of_decide_eq_true nw) lam,
-        memPatchRange_outside _ _ _ _ _ _ data,
-        memPatchRange_outside _ _ _ _ _ _ slotLen,
-        memPatchRange_outside _ _ _ _ _ _ infoLen,
-        memPatchRange_outside _ _ _ _ _ _ owner]
-    · rw [memPatchRange_outside _ _ _ _ _ _ data,
-        memPatchRange_outside _ _ _ _ _ _ slotLen,
-        memPatchRange_outside _ _ _ _ _ _ infoLen,
-        memPatchRange_outside _ _ _ _ _ _ owner]
+        memPatchRange_outside _ _ _ _ _ _ data, memPatchRange_outside _ _ _ _ _ _ slotLen,
+        memPatchRange_outside _ _ _ _ _ _ infoLen, memPatchRange_outside _ _ _ _ _ _ owner]
+    · rw [memPatchRange_outside _ _ _ _ _ _ data, memPatchRange_outside _ _ _ _ _ _ slotLen,
+        memPatchRange_outside _ _ _ _ _ _ infoLen, memPatchRange_outside _ _ _ _ _ _ owner]
 
 private theorem oneLamRead {orig cur : Ptr → UInt8} {inv : CpiInvocation} {ct : SvmState}
     {slot : Ptr} {info : CpiAccountInfo} (hw : cpiMetaAllowsWrite orig inv info = true)
@@ -1428,8 +1351,8 @@ private theorem oneLamRead {orig cur : Ptr → UInt8} {inv : CpiInvocation} {ct 
       ct.readU64 (slot + ABI.accLamportsOffset) := by
   unfold commitOneCpiAccount
   rw [hw]
-  simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte]
-  rw [show decide (info.lamportsPtr.toNat + 8 ≤ 2 ^ 64) = true from decide_eq_true nw]
+  simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte,
+    show decide (info.lamportsPtr.toNat + 8 ≤ 2 ^ 64) = true from decide_eq_true nw]
   exact memReadU64_writeU64_same _ _ _
 
 private theorem oneOwnerByte {orig cur : Ptr → UInt8} {inv : CpiInvocation} {ct : SvmState}
@@ -1455,10 +1378,6 @@ private theorem oneOwnerByte {orig cur : Ptr → UInt8} {inv : CpiInvocation} {c
       memPatchRange_outside _ _ _ _ _ _ infoLen]
     exact memPatchRange_inside_of_lt _ _ _ _ _ _ nw hk
 
-private theorem wrAt (i : Nat) (b : Bool) (hi : i < infos.length := by decide)
-    (h : ((cSpecs[i]'hi).isWritable != 0) = b := by decide +kernel) :
-    cpiMetaAllowsWrite staged.mem inv (infos[i]'hi) = b := (writable ⟨i, hi⟩).trans h
-
 private theorem expand (orig : Ptr → UInt8) (inv : CpiInvocation) (ct : SvmState)
     (a b c d e f g : CpiAccountInfo) (A B C D E F G : SerializedAccSpec)
     (ha : A.isDup = false) (hb : B.isDup = false) (hc : C.isDup = false)
@@ -1472,89 +1391,6 @@ private theorem expand (orig : Ptr → UInt8) (inv : CpiInvocation) (ct : SvmSta
           [A,B,C,D,E,F,G] 0) a (orig))))))) := by
   simp only [commitCpiCalleeWritableGo, ha, hb, hc, hd, he, hf, hg, Bool.false_eq_true, ↓reduceIte]
 
-private def commitModel (ct : SvmState) : Ptr → UInt8 :=
-  commitOneCpiAccount staged.mem inv ct (cA 5) (infos[5]'(by decide))
-    (commitOneCpiAccount staged.mem inv ct (cA 3) (infos[3]'(by decide))
-      (commitOneCpiAccount staged.mem inv ct (cA 1) (infos[1]'(by decide))
-        (commitOneCpiAccount staged.mem inv ct (cA 0) (infos[0]'(by decide)) staged.mem)))
-
-private theorem commitEq (ct : SvmState) : commitCpiCalleeWritable staged.mem inv ct = commitModel ct := by
-  have hOf : cpiCalleeAccSpecsOf staged.mem inv infos = cSpecs := by
-    have h := specsEq
-    unfold cpiCalleeAccSpecs at h
-    rw [resolveEq] at h
-    exact h
-  unfold commitCpiCalleeWritable
-  rw [resolveEq]
-  dsimp only
-  have hcs : cSpecs = [cSpecs[0]'(by decide), cSpecs[1]'(by decide), cSpecs[2]'(by decide),
-      cSpecs[3]'(by decide), cSpecs[4]'(by decide), cSpecs[5]'(by decide), cSpecs[6]'(by decide)] := rfl
-  have his : infos = [infos[0]'(by decide), infos[1]'(by decide), infos[2]'(by decide),
-      infos[3]'(by decide), infos[4]'(by decide), infos[5]'(by decide), infos[6]'(by decide)] := rfl
-  rw [hOf, hcs, his, expand staged.mem inv ct
-    (infos[0]'(by decide)) (infos[1]'(by decide)) (infos[2]'(by decide)) (infos[3]'(by decide))
-    (infos[4]'(by decide)) (infos[5]'(by decide)) (infos[6]'(by decide))
-    (cSpecs[0]'(by decide)) (cSpecs[1]'(by decide)) (cSpecs[2]'(by decide)) (cSpecs[3]'(by decide))
-    (cSpecs[4]'(by decide)) (cSpecs[5]'(by decide)) (cSpecs[6]'(by decide))
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide),
-    ← hcs, oneReadOnly (wrAt 6 false), oneReadOnly (wrAt 4 false), oneReadOnly (wrAt 2 false)]
-  rfl
-
-
-
-private theorem oneOwnerWord {orig cur : Ptr → UInt8} {inv : CpiInvocation} {ct : SvmState}
-    {slot : Ptr} {info : CpiAccountInfo} (off : Nat) (fit : off + 8 ≤ 32)
-    (hw : cpiMetaAllowsWrite orig inv info = true)
-    (nw : info.ownerPtr.toNat + 32 ≤ 2 ^ 64)
-    (sep : spansDisjoint (info.infoPtr + 16) 8 info.ownerPtr 32 ∧
-      spansDisjoint (info.lamportsPtr + 8) 8 info.ownerPtr 32 ∧
-      spansDisjoint info.dataPtr info.dataLen info.ownerPtr 32 ∧
-      spansDisjoint info.lamportsPtr 8 info.ownerPtr 32) :
-    memReadU64 (commitOneCpiAccount orig inv ct slot info cur) (info.ownerPtr + UInt64.ofNat off) =
-      ct.readU64 (slot + ABI.accOwnerOffset + UInt64.ofNat off) := by
-  apply readCopy
-  intro k hk
-  rw [addNat, addNat]
-  have inside : inSpan info.ownerPtr 32 (info.ownerPtr + UInt64.ofNat (off + k)) := by
-    change info.ownerPtr.toNat ≤ _ ∧ _ < info.ownerPtr.toNat + 32
-    rw [u64_add_ofNat_toNat_noWrap (by omega)]
-    omega
-  exact oneOwnerByte hw (by omega) nw
-    (not_inSpan_of_spansDisjoint sep.1 inside)
-    (not_inSpan_of_spansDisjoint sep.2.1 inside)
-    (not_inSpan_of_spansDisjoint sep.2.2.1 inside)
-    (not_inSpan_of_spansDisjoint sep.2.2.2 inside)
-
-private theorem oneInfoLenWord {orig cur : Ptr → UInt8} {inv : CpiInvocation} {ct : SvmState}
-    {slot : Ptr} {info : CpiAccountInfo}
-    (hw : cpiMetaAllowsWrite orig inv info = true)
-    (nw : (info.infoPtr + 16).toNat + 8 ≤ 2 ^ 64)
-    (sep : spansDisjoint (info.lamportsPtr + 8) 8 (info.infoPtr + 16) 8 ∧
-      spansDisjoint info.dataPtr info.dataLen (info.infoPtr + 16) 8 ∧
-      spansDisjoint info.lamportsPtr 8 (info.infoPtr + 16) 8) :
-    memReadU64 (commitOneCpiAccount orig inv ct slot info cur) (info.infoPtr + 16) =
-      ct.readU64 (slot + ABI.accDataLenOffset) := by
-  apply readCopy
-  intro k hk
-  have inside : inSpan (info.infoPtr + 16) 8 (info.infoPtr + 16 + UInt64.ofNat k) := by
-    change (info.infoPtr + 16).toNat ≤ _ ∧ _ < (info.infoPtr + 16).toNat + 8
-    rw [u64_add_ofNat_toNat_noWrap (by omega)]
-    omega
-  have hs : ¬ inSpanNat (info.lamportsPtr + 8) 8 (info.infoPtr + 16 + UInt64.ofNat k) :=
-    not_inSpan_of_spansDisjoint sep.1 inside
-  have hd := not_inSpan_of_spansDisjoint sep.2.1 inside
-  have hl := not_inSpan_of_spansDisjoint sep.2.2 inside
-  unfold commitOneCpiAccount
-  rw [hw]
-  simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte]
-  split
-  · rename_i bound
-    rw [memWriteU64_outside _ info.lamportsPtr _ _ (of_decide_eq_true bound) hl,
-      memPatchRange_outside _ _ _ _ _ _ hd, memPatchRange_outside _ _ _ _ _ _ hs]
-    exact memPatchRange_inside_of_lt _ _ _ _ _ _ nw hk
-  · rw [memPatchRange_outside _ _ _ _ _ _ hd, memPatchRange_outside _ _ _ _ _ _ hs]
-    exact memPatchRange_inside_of_lt _ _ _ _ _ _ nw hk
-
 private theorem oneSlotLenWord {orig cur : Ptr → UInt8} {inv : CpiInvocation} {ct : SvmState}
     {slot : Ptr} {info : CpiAccountInfo}
     (hw : cpiMetaAllowsWrite orig inv info = true)
@@ -1563,8 +1399,7 @@ private theorem oneSlotLenWord {orig cur : Ptr → UInt8} {inv : CpiInvocation} 
       spansDisjoint info.lamportsPtr 8 (info.lamportsPtr + 8) 8) :
     memReadU64 (commitOneCpiAccount orig inv ct slot info cur) (info.lamportsPtr + 8) =
       ct.readU64 (slot + ABI.accDataLenOffset) := by
-  apply readCopy
-  intro k hk
+  refine memReadU64_eq_of_8bytes_ptrs fun k hk => ?_
   have inside : inSpan (info.lamportsPtr + 8) 8 (info.lamportsPtr + 8 + UInt64.ofNat k) := by
     change (info.lamportsPtr + 8).toNat ≤ _ ∧ _ < (info.lamportsPtr + 8).toNat + 8
     rw [u64_add_ofNat_toNat_noWrap (by omega)]
@@ -1582,50 +1417,9 @@ private theorem oneSlotLenWord {orig cur : Ptr → UInt8} {inv : CpiInvocation} 
   · rw [memPatchRange_outside _ _ _ _ _ _ hd]
     exact memPatchRange_inside_of_lt _ _ _ _ _ _ nw hk
 
-private theorem oneOutsideReadAny {orig cur : Ptr → UInt8} {inv : CpiInvocation} {ct : SvmState}
-    {slot p : Ptr} {info : CpiAccountInfo} (valid : p.toNat + 8 < 2 ^ 64) (sep : OutsideInfo info p 8) :
-    memReadU64 (commitOneCpiAccount orig inv ct slot info cur) p = memReadU64 cur p := by
-  apply readCopy
-  intro k hk
-  have hx : inSpan p 8 (p + UInt64.ofNat k) := by
-    change p.toNat ≤ (p + UInt64.ofNat k).toNat ∧ (p + UInt64.ofNat k).toNat < p.toNat + 8
-    rw [u64_add_ofNat_toNat_noWrap (by
-      omega)]
-    omega
-  exact oneOutside (not_inSpan_of_spansDisjoint sep.1 hx)
-    (not_inSpan_of_spansDisjoint sep.2.1 hx)
-    (not_inSpan_of_spansDisjoint sep.2.2.1 hx)
-    (not_inSpan_of_spansDisjoint sep.2.2.2.1 hx)
-    (not_inSpan_of_spansDisjoint sep.2.2.2.2 hx)
-
-
-
-private def headerOff (k : Fin 6) : Ptr := UInt64.ofNat (40 + 8 * k.1)
-
-private theorem headerKept {ct : SvmState} (frame : MemStackOr fastCallee ct allWrite)
-    (i : Fin 7) (k : Fin 6) : ct.readU64 (cA i.1 + headerOff k) =
-      fastCallee.readU64 (cA i.1 + headerOff k) := by
-  have valid : ∀ i : Fin 7, ∀ k : Fin 6, SpanValid (cA i.1 + headerOff k) 8 := by
-    unfold SpanValid
-    decide +kernel
-  have off : ∀ i : Fin 7, ∀ k : Fin 6, allOff (cA i.1 + headerOff k) 8 = true := by
-    decide +kernel
-  exact keep_all frame (valid i k) (off i k)
-
 private theorem ownerInitial (i : Fin 7) :
     memReadPubkey staged.mem (infos[i.1]'i.isLt).ownerPtr = (cSpecs[i.1]'i.isLt).owner :=
   congrArg SerializedAccSpec.owner (specAt i).symm
-
-private theorem keyWord {m n : Ptr → UInt8} {p q : Ptr}
-    (key : memReadPubkey m p = memReadPubkey n q) (k : Fin 4) :
-    memReadU64 m (p + UInt64.ofNat (8 * k.1)) =
-      memReadU64 n (q + UInt64.ofNat (8 * k.1)) := by
-  have cases : k.1 = 0 ∨ k.1 = 1 ∨ k.1 = 2 ∨ k.1 = 3 := by omega
-  rcases cases with h | h | h | h
-  · simpa [h, memReadPubkey] using congrArg Pubkey.w0 key
-  · simpa [h, memReadPubkey] using congrArg Pubkey.w1 key
-  · simpa [h, memReadPubkey] using congrArg Pubkey.w2 key
-  · simpa [h, memReadPubkey] using congrArg Pubkey.w3 key
 
 private theorem programKey : memReadPubkey staged.mem inv.progKeyPtr = percKey := by
   unfold memReadPubkey percKey
@@ -1650,338 +1444,46 @@ private theorem slotLenInitial (i : Fin 7) :
 
 
 
-private abbrev wrIdx (k : Fin 4) : Fin 7 :=
-  match k with
-  | ⟨0, _⟩ => ⟨0, by decide⟩
-  | ⟨1, _⟩ => ⟨1, by decide⟩
-  | ⟨2, _⟩ => ⟨3, by decide⟩
-  | ⟨3, _⟩ => ⟨5, by decide⟩
-
-private theorem read_wr_peel (ct : SvmState) (k : Fin 4) (p : Ptr) (nw : p.toNat + 8 < 2 ^ 64)
-    (outAfter : ∀ j : Fin 4, k.1 < j.1 →
-      OutsideInfo (infos[(wrIdx j).1]'(wrIdx j).isLt) p 8) :
-    memReadU64 (commitCpiCalleeWritable staged.mem inv ct) p =
-      match k with
-      | ⟨0, _⟩ => memReadU64 (commitOneCpiAccount staged.mem inv ct (cA 0)
-          (infos[0]'(by decide)) staged.mem) p
-      | ⟨1, _⟩ => memReadU64 (commitOneCpiAccount staged.mem inv ct (cA 1) (infos[1]'(by decide))
-          (commitOneCpiAccount staged.mem inv ct (cA 0) (infos[0]'(by decide)) staged.mem)) p
-      | ⟨2, _⟩ => memReadU64 (commitOneCpiAccount staged.mem inv ct (cA 3) (infos[3]'(by decide))
-          (commitOneCpiAccount staged.mem inv ct (cA 1) (infos[1]'(by decide))
-          (commitOneCpiAccount staged.mem inv ct (cA 0) (infos[0]'(by decide)) staged.mem))) p
-      | ⟨3, _⟩ => memReadU64 (commitModel ct) p := by
-  rw [commitEq]
-  match k with
-  | ⟨0, _⟩ =>
-    unfold commitModel
-    rw [oneOutsideReadAny (info := infos[5]'(by decide)) nw (outAfter ⟨3, by decide⟩ (show (0 : Nat) < 3 by decide)),
-      oneOutsideReadAny (info := infos[3]'(by decide)) nw (outAfter ⟨2, by decide⟩ (show (0 : Nat) < 2 by decide)),
-      oneOutsideReadAny (info := infos[1]'(by decide)) nw (outAfter ⟨1, by decide⟩ (show (0 : Nat) < 1 by decide))]
-  | ⟨1, _⟩ =>
-    unfold commitModel
-    rw [oneOutsideReadAny (info := infos[5]'(by decide)) nw (outAfter ⟨3, by decide⟩ (show (1 : Nat) < 3 by decide)),
-      oneOutsideReadAny (info := infos[3]'(by decide)) nw (outAfter ⟨2, by decide⟩ (show (1 : Nat) < 2 by decide))]
-  | ⟨2, _⟩ =>
-    unfold commitModel
-    rw [oneOutsideReadAny (info := infos[5]'(by decide)) nw (outAfter ⟨3, by decide⟩ (show (2 : Nat) < 3 by decide))]
-  | ⟨3, _⟩ => rfl
-
-private theorem post_wr_lam {ct : SvmState} (frame : MemStackOr fastCallee ct allWrite) (k : Fin 4) :
-    memReadU64 (commitCpiCalleeWritable staged.mem inv ct)
-      (infos[(wrIdx k).1]'(wrIdx k).isLt).lamportsPtr =
-    memReadU64 staged.mem (infos[(wrIdx k).1]'(wrIdx k).isLt).lamportsPtr := by
-  have hRd : memReadU64 (commitCpiCalleeWritable staged.mem inv ct)
-      (infos[(wrIdx k).1]'(wrIdx k).isLt).lamportsPtr = ct.readU64 (cA (wrIdx k).1 + 72) := by
-    have hNw : ∀ k : Fin 4, (infos[(wrIdx k).1]'(wrIdx k).isLt).lamportsPtr.toNat + 8 < 2 ^ 64 := by
-      decide +kernel
-    have hOut : ∀ k j : Fin 4, k.1 < j.1 →
-        OutsideInfo (infos[(wrIdx j).1]'(wrIdx j).isLt)
-          (infos[(wrIdx k).1]'(wrIdx k).isLt).lamportsPtr 8 := by
-      unfold OutsideInfo spansDisjoint
-      decide +kernel
-    rw [read_wr_peel ct k _ (hNw k) (hOut k)]
-    match k with
-    | ⟨0, _⟩ => exact oneLamRead (wrAt 0 true) (Nat.le_of_lt (hNw ⟨0, by decide⟩))
-    | ⟨1, _⟩ => exact oneLamRead (wrAt 1 true) (Nat.le_of_lt (hNw ⟨1, by decide⟩))
-    | ⟨2, _⟩ => exact oneLamRead (wrAt 3 true) (Nat.le_of_lt (hNw ⟨2, by decide⟩))
-    | ⟨3, _⟩ => exact oneLamRead (wrAt 5 true) (Nat.le_of_lt (hNw ⟨3, by decide⟩))
-  exact hRd.trans ((headerKept frame (wrIdx k) ⟨4, by decide⟩).trans (headerFields (wrIdx k)).2.1)
-
-private theorem post_wr_infoLen {ct : SvmState} (frame : MemStackOr fastCallee ct allWrite) (k : Fin 4) :
-    memReadU64 (commitCpiCalleeWritable staged.mem inv ct)
-      ((infos[(wrIdx k).1]'(wrIdx k).isLt).infoPtr + 16) =
-    (infos[(wrIdx k).1]'(wrIdx k).isLt).dataLen := by
-  have hRd : memReadU64 (commitCpiCalleeWritable staged.mem inv ct)
-      ((infos[(wrIdx k).1]'(wrIdx k).isLt).infoPtr + 16) = ct.readU64 (cA (wrIdx k).1 + 80) := by
-    have hNw : ∀ k : Fin 4, ((infos[(wrIdx k).1]'(wrIdx k).isLt).infoPtr + 16).toNat + 8 < 2 ^ 64 := by
-      decide +kernel
-    have hDisj : ∀ k : Fin 4,
-        spansDisjoint ((infos[(wrIdx k).1]'(wrIdx k).isLt).lamportsPtr + 8) 8
-          ((infos[(wrIdx k).1]'(wrIdx k).isLt).infoPtr + 16) 8 ∧
-        spansDisjoint (infos[(wrIdx k).1]'(wrIdx k).isLt).dataPtr
-          (infos[(wrIdx k).1]'(wrIdx k).isLt).dataLen
-          ((infos[(wrIdx k).1]'(wrIdx k).isLt).infoPtr + 16) 8 ∧
-        spansDisjoint (infos[(wrIdx k).1]'(wrIdx k).isLt).lamportsPtr 8
-          ((infos[(wrIdx k).1]'(wrIdx k).isLt).infoPtr + 16) 8 := by
-      unfold spansDisjoint
-      decide +kernel
-    have hOut : ∀ k j : Fin 4, k.1 < j.1 →
-        OutsideInfo (infos[(wrIdx j).1]'(wrIdx j).isLt)
-          ((infos[(wrIdx k).1]'(wrIdx k).isLt).infoPtr + 16) 8 := by
-      unfold OutsideInfo spansDisjoint
-      decide +kernel
-    rw [read_wr_peel ct k _ (hNw k) (hOut k)]
-    match k with
-    | ⟨0, _⟩ => exact oneInfoLenWord (wrAt 0 true) (Nat.le_of_lt (hNw ⟨0, by decide⟩)) (hDisj ⟨0, by decide⟩)
-    | ⟨1, _⟩ => exact oneInfoLenWord (wrAt 1 true) (Nat.le_of_lt (hNw ⟨1, by decide⟩)) (hDisj ⟨1, by decide⟩)
-    | ⟨2, _⟩ => exact oneInfoLenWord (wrAt 3 true) (Nat.le_of_lt (hNw ⟨2, by decide⟩)) (hDisj ⟨2, by decide⟩)
-    | ⟨3, _⟩ => exact oneInfoLenWord (wrAt 5 true) (Nat.le_of_lt (hNw ⟨3, by decide⟩)) (hDisj ⟨3, by decide⟩)
-  exact hRd.trans ((headerKept frame (wrIdx k) ⟨5, by decide⟩).trans (headerFields (wrIdx k)).2.2)
-
-private theorem post_wr_slotLen {ct : SvmState} (frame : MemStackOr fastCallee ct allWrite) (k : Fin 4) :
-    memReadU64 (commitCpiCalleeWritable staged.mem inv ct)
-      ((infos[(wrIdx k).1]'(wrIdx k).isLt).lamportsPtr + 8) =
-    (infos[(wrIdx k).1]'(wrIdx k).isLt).dataLen := by
-  have hRd : memReadU64 (commitCpiCalleeWritable staged.mem inv ct)
-      ((infos[(wrIdx k).1]'(wrIdx k).isLt).lamportsPtr + 8) = ct.readU64 (cA (wrIdx k).1 + 80) := by
-    have hNw : ∀ k : Fin 4, ((infos[(wrIdx k).1]'(wrIdx k).isLt).lamportsPtr + 8).toNat + 8 < 2 ^ 64 := by
-      decide +kernel
-    have hDisj : ∀ k : Fin 4,
-        spansDisjoint (infos[(wrIdx k).1]'(wrIdx k).isLt).dataPtr
-          (infos[(wrIdx k).1]'(wrIdx k).isLt).dataLen
-          ((infos[(wrIdx k).1]'(wrIdx k).isLt).lamportsPtr + 8) 8 ∧
-        spansDisjoint (infos[(wrIdx k).1]'(wrIdx k).isLt).lamportsPtr 8
-          ((infos[(wrIdx k).1]'(wrIdx k).isLt).lamportsPtr + 8) 8 := by
-      unfold spansDisjoint
-      decide +kernel
-    have hOut : ∀ k j : Fin 4, k.1 < j.1 →
-        OutsideInfo (infos[(wrIdx j).1]'(wrIdx j).isLt)
-          ((infos[(wrIdx k).1]'(wrIdx k).isLt).lamportsPtr + 8) 8 := by
-      unfold OutsideInfo spansDisjoint
-      decide +kernel
-    rw [read_wr_peel ct k _ (hNw k) (hOut k)]
-    match k with
-    | ⟨0, _⟩ => exact oneSlotLenWord (wrAt 0 true) (Nat.le_of_lt (hNw ⟨0, by decide⟩)) (hDisj ⟨0, by decide⟩)
-    | ⟨1, _⟩ => exact oneSlotLenWord (wrAt 1 true) (Nat.le_of_lt (hNw ⟨1, by decide⟩)) (hDisj ⟨1, by decide⟩)
-    | ⟨2, _⟩ => exact oneSlotLenWord (wrAt 3 true) (Nat.le_of_lt (hNw ⟨2, by decide⟩)) (hDisj ⟨2, by decide⟩)
-    | ⟨3, _⟩ => exact oneSlotLenWord (wrAt 5 true) (Nat.le_of_lt (hNw ⟨3, by decide⟩)) (hDisj ⟨3, by decide⟩)
-  exact hRd.trans ((headerKept frame (wrIdx k) ⟨5, by decide⟩).trans (headerFields (wrIdx k)).2.2)
-
-private theorem post_wr_own {ct : SvmState} (frame : MemStackOr fastCallee ct allWrite)
-    (is5 : Bool) (w : Fin 4) :
-    let i : Fin 7 := if is5 then ⟨5, by decide⟩ else ⟨3, by decide⟩
-    memReadU64 (commitCpiCalleeWritable staged.mem inv ct)
-      ((infos[i.1]'i.isLt).ownerPtr + UInt64.ofNat (8 * w.1)) =
-    memReadU64 staged.mem
-      ((infos[i.1]'i.isLt).ownerPtr + UInt64.ofNat (8 * w.1)) := by
-  intro i
-  have hFit : ∀ w : Fin 4, 8 * w.1 + 8 ≤ 32 := by decide +kernel
-  have hOff : (40 : UInt64) + UInt64.ofNat (8 * w.1) = headerOff ⟨w.1, by omega⟩ := by
-    match w with
-    | ⟨0, _⟩ | ⟨1, _⟩ | ⟨2, _⟩ | ⟨3, _⟩ => rfl
-  cases is5 with
-  | false =>
-    dsimp only [i]
-    have hNw : ∀ w : Fin 4, ((infos[3]'(by decide)).ownerPtr + UInt64.ofNat (8 * w.1)).toNat + 8 < 2 ^ 64 := by
-      decide +kernel
-    have hOut : ∀ w : Fin 4, OutsideInfo (infos[5]'(by decide))
-        ((infos[3]'(by decide)).ownerPtr + UInt64.ofNat (8 * w.1)) 8 := by
-      unfold OutsideInfo spansDisjoint
-      decide +kernel
-    have hRd : memReadU64 (commitCpiCalleeWritable staged.mem inv ct)
-        ((infos[3]'(by decide)).ownerPtr + UInt64.ofNat (8 * w.1)) =
-        ct.readU64 (cA 3 + 40 + UInt64.ofNat (8 * w.1)) := by
-      rw [commitEq]
-      unfold commitModel
-      rw [oneOutsideReadAny (info := infos[5]'(by decide)) (hNw w) (hOut w)]
-      exact oneOwnerWord (8 * w.1) (hFit w) (wrAt 3 true) (by decide +kernel) (by
-        unfold spansDisjoint
-        decide +kernel)
-    have kept : ct.readU64 (cA 3 + 40 + UInt64.ofNat (8 * w.1)) =
-        fastCallee.readU64 (cA 3 + 40 + UInt64.ofNat (8 * w.1)) := by
-      rw [u64_add_assoc, hOff]
-      exact headerKept frame ⟨3, by decide⟩ ⟨w.1, by omega⟩
-    exact hRd.trans (kept.trans (keyWord (headerFields ⟨3, by decide⟩).1 w))
-  | true =>
-    dsimp only [i]
-    have hRd : memReadU64 (commitCpiCalleeWritable staged.mem inv ct)
-        ((infos[5]'(by decide)).ownerPtr + UInt64.ofNat (8 * w.1)) =
-        ct.readU64 (cA 5 + 40 + UInt64.ofNat (8 * w.1)) := by
-      rw [commitEq]
-      unfold commitModel
-      exact oneOwnerWord (8 * w.1) (hFit w) (wrAt 5 true) (by decide +kernel) (by
-        unfold spansDisjoint
-        decide +kernel)
-    have kept : ct.readU64 (cA 5 + 40 + UInt64.ofNat (8 * w.1)) =
-        fastCallee.readU64 (cA 5 + 40 + UInt64.ofNat (8 * w.1)) := by
-      rw [u64_add_assoc, hOff]
-      exact headerKept frame ⟨5, by decide⟩ ⟨w.1, by omega⟩
-    exact hRd.trans (kept.trans (keyWord (headerFields ⟨5, by decide⟩).1 w))
-
-private theorem lamportsCongr (orig prop : Ptr → UInt8) (inv : CpiInvocation)
-    (xs : List CpiAccountInfo)
-    (same : ∀ info ∈ xs, cpiMetaAllowsWrite orig inv info = true →
-      memReadU64 prop info.lamportsPtr = memReadU64 orig info.lamportsPtr) :
-    cpiLamportsSumDedup orig prop inv prop xs = cpiLamportsSumDedup orig prop inv orig xs := by
-  induction xs with
-  | nil => rfl
-  | cons info rest ih =>
-    have tail := ih fun i hi hw => same i (List.mem_cons_of_mem info hi) hw
-    unfold cpiLamportsSumDedup
-    cases hw : cpiMetaAllowsWrite orig inv info with
-    | false => simpa only [hw, Bool.not_false, ↓reduceIte] using tail
-    | true =>
-      simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte]
-      split
-      · exact tail
-      · rw [same info (List.mem_cons_self ..) hw, tail]
-
-private theorem growthZero (orig prop : Ptr → UInt8) (inv : CpiInvocation)
-    (xs : List CpiAccountInfo)
-    (same : ∀ info ∈ xs, cpiMetaAllowsWrite orig inv info = true →
-      memEq32 orig info.ownerPtr inv.progKeyPtr = true →
-      memReadU64 prop (info.infoPtr + 16) = info.dataLen) :
-    cpiTotalDataIncrease orig prop inv xs = 0 := by
-  induction xs with
-  | nil => rfl
-  | cons info rest ih =>
-    have tail := ih fun i hi hw ho => same i (List.mem_cons_of_mem info hi) hw ho
-    rw [cpiTotalDataIncrease, tail]
-    cases hw : cpiMetaAllowsWrite orig inv info with
-    | false => simp
-    | true =>
-      cases ho : memEq32 orig info.ownerPtr inv.progKeyPtr with
-      | false => simp
-      | true =>
-        rw [same info (List.mem_cons_self ..) hw ho]
-        simp
-
-private theorem ownAt (i : Nat) (b : Bool) (hi : i < infos.length := by decide)
-    (h : ((cSpecs[i]'hi).owner == percKey) = b := by decide +kernel) :
-    memEq32 staged.mem (infos[i]'hi).ownerPtr inv.progKeyPtr = b := (owned ⟨i, hi⟩).trans h
-
-private theorem across_wr {ct : SvmState} (frame : MemStackOr fastCallee ct allWrite) (is5 : Bool) :
-    let i : Fin 7 := if is5 then ⟨5, by decide⟩ else ⟨3, by decide⟩
-    memEq32Across (commitCpiCalleeWritable staged.mem inv ct) staged.mem
-      (infos[i.1]'i.isLt).ownerPtr (infos[i.1]'i.isLt).ownerPtr = true := by
-  intro i
-  unfold memEq32Across
-  have h0 := post_wr_own frame is5 ⟨0, by decide⟩
-  have h8 := post_wr_own frame is5 ⟨1, by decide⟩
-  have h16 := post_wr_own frame is5 ⟨2, by decide⟩
-  have h24 := post_wr_own frame is5 ⟨3, by decide⟩
-  change memReadU64 _ (_ + 0) = memReadU64 _ (_ + 0) at h0
-  rw [UInt64.add_zero] at h0
-  change memReadU64 _ (_ + 8) = memReadU64 _ (_ + 8) at h8
-  change memReadU64 _ (_ + 16) = memReadU64 _ (_ + 16) at h16
-  change memReadU64 _ (_ + 24) = memReadU64 _ (_ + 24) at h24
-  rw [h0, h8, h16, h24, beq_self_eq_true, beq_self_eq_true, beq_self_eq_true, beq_self_eq_true]
-  rfl
+private theorem infosGeom : CpiSlotsGeom infos [dex, vaultPfl, depositor, token, mint, dexVault, tokProg] := by
+  have hK : ∀ k : Fin 7, InfoSlotShape (infos[k.1]'k.isLt)
+      ([dex, vaultPfl, depositor, token, mint, dexVault, tokProg][k.1]'k.isLt) := by
+    intro k
+    refine ⟨?_, ?_, ?_, ?_,
+      (by decide +kernel : ∀ k : Fin 7, (infos[k.1]'k.isLt).infoPtr.toNat + 56 ≤ STACK_MEM_HI.toNat) k,
+      (by decide +kernel : ∀ k : Fin 7, STACK_MEM_HI.toNat ≤
+        ([dex, vaultPfl, depositor, token, mint, dexVault, tokProg][k.1]'k.isLt).toNat) k,
+      (by decide +kernel : ∀ k : Fin 7,
+        ([dex, vaultPfl, depositor, token, mint, dexVault, tokProg][k.1]'k.isLt).toNat + 88 +
+          (infos[k.1]'k.isLt).dataLen.toNat < 2 ^ 64) k⟩
+    all_goals revert k
+    all_goals decide +kernel
+  exact ⟨rfl, fun j hj => hK ⟨j, hj⟩, fun j1 j2 h1 h2 hne =>
+    (by decide +kernel : ∀ k1 k2 : Fin 7, k1.1 ≠ k2.1 →
+      (([dex, vaultPfl, depositor, token, mint, dexVault, tokProg][k1.1]'k1.isLt).toNat + 88 +
+          (infos[k1.1]'k1.isLt).dataLen.toNat ≤
+          ([dex, vaultPfl, depositor, token, mint, dexVault, tokProg][k2.1]'k2.isLt).toNat ∨
+       ([dex, vaultPfl, depositor, token, mint, dexVault, tokProg][k2.1]'k2.isLt).toNat + 88 +
+          (infos[k2.1]'k2.isLt).dataLen.toNat ≤
+          ([dex, vaultPfl, depositor, token, mint, dexVault, tokProg][k1.1]'k1.isLt).toNat) ∧
+      ((infos[k1.1]'k1.isLt).infoPtr.toNat + 24 ≤ (infos[k2.1]'k2.isLt).infoPtr.toNat ∨
+       (infos[k2.1]'k2.isLt).infoPtr.toNat + 24 ≤ (infos[k1.1]'k1.isLt).infoPtr.toNat))
+      ⟨j1, h1⟩ ⟨j2, h2⟩ hne⟩
 
 private theorem lamports {ct : SvmState} (frame : MemStackOr fastCallee ct allWrite) :
     cpiLamportsSumDedup staged.mem (commitCpiCalleeWritable staged.mem inv ct) inv
       (commitCpiCalleeWritable staged.mem inv ct) inv.infos =
     cpiLamportsSumDedup staged.mem (commitCpiCalleeWritable staged.mem inv ct) inv staged.mem inv.infos := by
-  apply lamportsCongr
-  intro info member hw
-  change info ∈ infos at member
-  obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp member
-  have cases : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 := by
-    have bound : i < 7 := hi
-    omega
-  rcases cases with rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  · exact post_wr_lam frame ⟨0, by decide⟩
-  · exact post_wr_lam frame ⟨1, by decide⟩
-  · exact absurd (hw.symm.trans (wrAt 2 false)) (by decide)
-  · exact post_wr_lam frame ⟨2, by decide⟩
-  · exact absurd (hw.symm.trans (wrAt 4 false)) (by decide)
-  · exact post_wr_lam frame ⟨3, by decide⟩
-  · exact absurd (hw.symm.trans (wrAt 6 false)) (by decide)
-
-private theorem writeback {ct : SvmState} (frame : MemStackOr fastCallee ct allWrite) :
-    cpiCommittedWritebackOk staged.mem (commitCpiCalleeWritable staged.mem inv ct) inv = true := by
-  unfold cpiCommittedWritebackOk
-  rw [lamports frame]
-  simp only [beq_self_eq_true, Bool.true_and, List.all_eq_true]
-  intro info member
-  change info ∈ infos at member
-  obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp member
-  have cases : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 := by
-    have bound : i < 7 := hi
-    omega
-  rcases cases with rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  · simp only [ownAt 0 true, Bool.or_true, Bool.true_or]
-  · simp only [ownAt 1 true, Bool.or_true, Bool.true_or]
-  · simp only [wrAt 2 false, Bool.not_false, Bool.true_or]
-  · rw [show memEq32Across (commitCpiCalleeWritable staged.mem inv ct) staged.mem
-      (infos[3]'hi).ownerPtr (infos[3]'hi).ownerPtr = true from across_wr frame false]
-    exact Bool.or_true _
-  · simp only [wrAt 4 false, Bool.not_false, Bool.true_or]
-  · rw [show memEq32Across (commitCpiCalleeWritable staged.mem inv ct) staged.mem
-      (infos[5]'hi).ownerPtr (infos[5]'hi).ownerPtr = true from across_wr frame true]
-    exact Bool.or_true _
-  · simp only [wrAt 6 false, Bool.not_false, Bool.true_or]
-
-private theorem lengths {ct : SvmState} (frame : MemStackOr fastCallee ct allWrite) :
-    cpiDataLensValid staged.mem (commitCpiCalleeWritable staged.mem inv ct) inv inv.infos = true := by
-  unfold cpiDataLensValid
-  rw [List.all_eq_true]
-  intro info member
-  change info ∈ infos at member
-  obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp member
-  have cases : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 := by
-    have bound : i < 7 := hi
-    omega
-  rcases cases with rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  · simp only [wrAt 0 true, ownAt 0 true, Bool.not_true, Bool.false_or,
-      Bool.false_eq_true, ↓reduceIte]
-    rw [show memReadU64 (commitCpiCalleeWritable staged.mem inv ct) ((infos[0]'hi).infoPtr + 16) =
-        (infos[0]'hi).dataLen from post_wr_infoLen frame ⟨0, by decide⟩,
-      show memReadU64 (commitCpiCalleeWritable staged.mem inv ct) ((infos[0]'hi).lamportsPtr + 8) =
-        (infos[0]'hi).dataLen from post_wr_slotLen frame ⟨0, by decide⟩,
-      show memReadU64 staged.mem ((infos[0]'hi).lamportsPtr + 8) =
-        (infos[0]'hi).dataLen from slotLenInitial ⟨0, by decide⟩,
-      show (infos[0]'hi).dataLen = 136 from rfl]
-    decide +kernel
-  · simp only [wrAt 1 true, ownAt 1 true, Bool.not_true, Bool.false_or,
-      Bool.false_eq_true, ↓reduceIte]
-    rw [show memReadU64 (commitCpiCalleeWritable staged.mem inv ct) ((infos[1]'hi).infoPtr + 16) =
-        (infos[1]'hi).dataLen from post_wr_infoLen frame ⟨1, by decide⟩,
-      show memReadU64 (commitCpiCalleeWritable staged.mem inv ct) ((infos[1]'hi).lamportsPtr + 8) =
-        (infos[1]'hi).dataLen from post_wr_slotLen frame ⟨1, by decide⟩,
-      show memReadU64 staged.mem ((infos[1]'hi).lamportsPtr + 8) =
-        (infos[1]'hi).dataLen from slotLenInitial ⟨1, by decide⟩,
-      show (infos[1]'hi).dataLen = 976 from rfl]
-    decide +kernel
-  · simp only [wrAt 2 false, Bool.not_false, Bool.true_or, ↓reduceIte]
-  · simp only [ownAt 3 false, Bool.not_false, Bool.or_true, ↓reduceIte]
-  · simp only [wrAt 4 false, Bool.not_false, Bool.true_or, ↓reduceIte]
-  · simp only [ownAt 5 false, Bool.not_false, Bool.or_true, ↓reduceIte]
-  · simp only [wrAt 6 false, Bool.not_false, Bool.true_or, ↓reduceIte]
-
-private theorem growth {ct : SvmState} (frame : MemStackOr fastCallee ct allWrite) :
-    cpiTotalDataIncrease staged.mem (commitCpiCalleeWritable staged.mem inv ct) inv inv.infos = 0 := by
-  apply growthZero
-  intro info member hw _
-  change info ∈ infos at member
-  obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp member
-  have cases : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 := by
-    have bound : i < 7 := hi
-    omega
-  rcases cases with rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  · exact post_wr_infoLen frame ⟨0, by decide⟩
-  · exact post_wr_infoLen frame ⟨1, by decide⟩
-  · exact absurd (hw.symm.trans (wrAt 2 false)) (by decide)
-  · exact post_wr_infoLen frame ⟨2, by decide⟩
-  · exact absurd (hw.symm.trans (wrAt 4 false)) (by decide)
-  · exact post_wr_infoLen frame ⟨3, by decide⟩
-  · exact absurd (hw.symm.trans (wrAt 6 false)) (by decide)
-
+  refine cpiLamportsSumDedup_eq_of_pointwise inv.infos fun info hMem hw => ?_
+  obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hMem
+  have rb := (commitCpiCalleeWritable_slot_readback (cs' := ct) resolveEq infoKeysDistinct infosGeom hi hw).1
+  rw [specsEq] at rb
+  exact rb.trans ((frame.readU64_disjoint
+    (cASpan 72 8 (by decide +kernel) ⟨i, hi⟩)
+    (allAvoid ((by decide +kernel : ∀ k : Fin 7, allOff (cA k.1 + 72) 8 = true) ⟨i, hi⟩))).trans
+    (headerFields ⟨i, hi⟩).2.1)
 
 private theorem stackStage : staged.stackSp = 8589937320 := by
   run_tac kernelReflexivity
-
-
 
 private theorem decode : inv = decodeCpiInvocation staged.mem 8589937320 8589937600 7 0 0
     staged.callerProgramId staged.txDataAllocated staged.callerSlotPrivileges := by
@@ -1995,143 +1497,64 @@ private theorem decode : inv = decodeCpiInvocation staged.mem 8589937320 8589937
 theorem open_vault_linked_core_syscall_exists : ∃ t,
     sysInvokeSignedC 8589937320 8589937600 7 0 0 staged = .ok 0 t := by
   obtain ⟨ct, run, diff, frame⟩ := core_cert
+  obtain ⟨hLens, hWb, hInc⟩ := agave_commit_checks_ok (cs' := ct) resolveEq rfl infoKeysDistinct infosGeom
+    (fun i hi => by
+      rw [stageWire]
+      exact (by decide +kernel : ∀ k : Fin 7,
+        (infos[k.1]'k.isLt).dataLen = memReadU64 wireMem ((infos[k.1]'k.isLt).lamportsPtr + 8) ∧
+        (infos[k.1]'k.isLt).dataLen ≤ MAX_ACCOUNT_DATA_LEN) ⟨i, hi⟩)
+    (fun i hi _ => by
+      rw [specsEq]
+      change ct.readU64 (cA i + 72) = memReadU64 staged.mem (infos[i]'hi).lamportsPtr ∧
+        ct.readU64 (cA i + 80) = (infos[i]'hi).dataLen ∧
+        (∀ k : Nat, k < 32 → ct.mem (cA i + 40 + UInt64.ofNat k) =
+          staged.mem ((infos[i]'hi).ownerPtr + UInt64.ofNat k))
+      refine ⟨(frame.readU64_disjoint
+          (cASpan 72 8 (by decide +kernel) ⟨i, hi⟩)
+          (allAvoid ((by decide +kernel : ∀ k : Fin 7, allOff (cA k.1 + 72) 8 = true) ⟨i, hi⟩))).trans
+          (headerFields ⟨i, hi⟩).2.1,
+        (frame.readU64_disjoint
+          (cASpan 80 8 (by decide +kernel) ⟨i, hi⟩)
+          (allAvoid ((by decide +kernel : ∀ k : Fin 7, allOff (cA k.1 + 80) 8 = true) ⟨i, hi⟩))).trans
+          (headerFields ⟨i, hi⟩).2.2,
+        fun k hk => ?_⟩
+      have sp : SpanValid (cA i + 40) 32 := cASpan 40 32 (by decide +kernel) ⟨i, hi⟩
+      have hSp2 := sp.2
+      rw [show (32 : UInt64).toNat = 32 from rfl] at hSp2
+      have hIn : inSpan (cA i + 40) 32 (cA i + 40 + UInt64.ofNat k) := by
+        change (cA i + 40).toNat ≤ _ ∧ _ < (cA i + 40).toNat + 32
+        rw [u64_add_ofNat_toNat_noWrap (by omega)]
+        omega
+      have hMem := frame.accMemUnchanged sp
+        (allAvoid ((by decide +kernel : ∀ j : Fin 7, allOff (cA j.1 + 40) 32 = true) ⟨i, hi⟩))
+        (cA i + 40 + UInt64.ofNat k) hIn
+      exact hMem.symm.trans ((readKeyByte fastCallee.mem (cA i + 40) k hk).symm.trans
+        ((congrArg (pubkeyByte · k) (headerFields ⟨i, hi⟩).1).trans
+          (readKeyByte staged.mem (infos[i]'hi).ownerPtr k hk))))
   obtain ⟨t, success, _⟩ := linked_core_deposit_syscall_succeeds
     handler program resolveOk marshalFast run diff
     (by decide : (8589937320 : UInt64) ≠ 0)
     (Or.inr (by decide : (8589937600 : UInt64) ≠ 0)) (by decide) decode privileges accounts
     (by rw [baselineStage]
         simp)
-    mode (writeback frame) (lengths frame)
-    (by rw [growth frame]
+    mode hWb hLens
+    (by rw [hInc]
         simp)
-    (by rw [growth frame, allocationStage]
+    (by rw [hInc, allocationStage]
         decide)
   exact ⟨t, success⟩
-
-
-
-private def tableModel (s : SvmState) (p : Ptr) : SvmState :=
-  (((((((s.writeU64 (p + 0) dex).writeU64 (p + 8) vaultPfl).writeU64 (p + 16) depositor).writeU64 (p + 24)
-      token).writeU64 (p + 32) mint).writeU64 (p + 40) dexVault).writeU64 (p + 48) tokProg)
-
-private theorem tableReads (s : SvmState) (p : Ptr) (bound : p.toNat + 56 < 2 ^ 64) :
-    (tableModel s p).readU64 (p + 0) = dex ∧ (tableModel s p).readU64 (p + 8) = vaultPfl ∧
-    (tableModel s p).readU64 (p + 16) = depositor ∧ (tableModel s p).readU64 (p + 24) = token ∧
-    (tableModel s p).readU64 (p + 32) = mint ∧ (tableModel s p).readU64 (p + 40) = dexVault ∧
-    (tableModel s p).readU64 (p + 48) = tokProg := by
-  unfold tableModel
-  generalize hs1 : s.writeU64 (p + 0) dex = s1
-  symm at hs1
-  generalize hs2 : s1.writeU64 (p + 8) vaultPfl = s2
-  symm at hs2
-  generalize hs3 : s2.writeU64 (p + 16) depositor = s3
-  symm at hs3
-  generalize hs4 : s3.writeU64 (p + 24) token = s4
-  symm at hs4
-  generalize hs5 : s4.writeU64 (p + 32) mint = s5
-  symm at hs5
-  generalize hs6 : s5.writeU64 (p + 40) dexVault = s6
-  symm at hs6
-  generalize hs7 : s6.writeU64 (p + 48) tokProg = s7
-  symm at hs7
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  all_goals svm_frame_close
-
-private theorem stagingInv {s t : SvmState} (room : MathSpecs.StackRoom s 1264) (run : stageDeposit s = .ok () t) :
-    depositTransferTail perc dex vaultPfl depositor token mint dexVault tokProg 1000 s =
-      (do
-        let rc ← sysInvokeSignedC t.stackSp (t.stackSp + 280) 7 0 0
-        SolanaM.require (rc == 0) rc) t := by
-  have hroom := room.1
-  have hi := room.2
-  have views : ∀ a ∈ [dex, vaultPfl, depositor, token, mint, dexVault, tokProg],
-      ACC_MEM_LO.toNat ≤ a.toNat ∧ a.toNat + 88 ≤ 2 ^ 64 := by
-    intro a ha
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
-    rcases ha with rfl | rfl | rfl | rfl | rfl | rfl | rfl
-    all_goals decide +kernel
-  unfold stageDeposit at run
-  svm_symexec run using [metasFrame, infosFrame, LeanSVM.CPI.writeInstruction]
-  all_goals try exact views
-  all_goals try
-    have tableSp : s₈.stackSp = accs := by
-      simp only [hs₈, hs₇, hs₆, hs₅, hs₄, hs₃, hs₂, hs₁]
-      rfl
-    rw [tableSp] at halloc_1
-    simp only [depositEntries, List.length_cons, List.length_nil, UInt64.toNat_add,
-      ACC_MEM_LO, UInt64.reduceToNat]
-    change s.stackSp.toNat ≤ 12884901888 at hi
-    omega
-  have tableSp : s₈.stackSp = accs := by
-    simp only [hs₈, hs₇, hs₆, hs₅, hs₄, hs₃, hs₂, hs₁]
-    rfl
-  have metaBound : (buf + 40).toNat +
-      16 * (depositEntries dex vaultPfl depositor token mint dexVault tokProg).length < 2 ^ 64 := by
-    rw [tableSp] at halloc_1
-    have top := accs.toNat_lt
-    simp only [depositEntries, List.length_cons, List.length_nil, UInt64.toNat_add, UInt64.reduceToNat]
-    omega
-  have infoBound : (buf + 280).toNat +
-      56 * [dex, vaultPfl, depositor, token, mint, dexVault, tokProg].length ≤ ACC_MEM_LO.toNat := by
-    rw [tableSp] at halloc_1
-    change s.stackSp.toNat ≤ 12884901888 at hi
-    simp only [List.length_cons, List.length_nil, UInt64.toNat_add, ACC_MEM_LO, UInt64.reduceToNat]
-    omega
-  have spM := (writeMetasList_ok_spec _ _ _ _ metaBound hwriteMetasList).1
-  have spI := (writeInfosList_ok_spec _ _ _ _ infoBound views hwriteInfosList).1
-  have sp : t.stackSp = buf := by
-    simp only [hs₁₈, hs₁₇, hs₁₆, hs₁₅, hs₁₄]
-    change s₁₃.stackSp = buf
-    rw [spI, spM]
-    simp only [hs₁₁, hs₁₀, hs₉]
-    rfl
-  have tableEq : s₈ = tableModel s₁ accs := by
-    simp only [tableModel, hs₈, hs₇, hs₆, hs₅, hs₄, hs₃, hs₂]
-  have bound : accs.toNat + 56 < 2 ^ 64 := by
-    have limit := s.stackSp.toNat_lt
-    omega
-  obtain ⟨t0, t1, t2, t3, t4, t5, t6⟩ := tableReads s₁ accs bound
-  rw [← tableEq] at t0 t1 t2 t3 t4 t5 t6
-  unfold depositTransferTail
-  rw [bind_at ((stackAlloc_ok_iff ..).mpr ⟨haccs, hs₁⟩)]
-  rw [bind_at ((storeU64_ok_iff _ _ _ () _ _).mpr hs₂)]
-  rw [bind_at ((storeU64_ok_iff _ _ _ () _ _).mpr hs₃)]
-  rw [bind_at ((storeU64_ok_iff _ _ _ () _ _).mpr hs₄)]
-  rw [bind_at ((storeU64_ok_iff _ _ _ () _ _).mpr hs₅)]
-  rw [bind_at ((storeU64_ok_iff _ _ _ () _ _).mpr hs₆)]
-  rw [bind_at ((storeU64_ok_iff _ _ _ () _ _).mpr hs₇)]
-  rw [bind_at ((storeU64_ok_iff _ _ _ () _ _).mpr hs₈)]
-  rw [deposit_cpi_body_shape, t0, t1, t2, t3, t4, t5, t6]
-  unfold depositCpiBody
-  simp only [bind_assoc]
-  rw [bind_at ((stackAlloc_ok_iff ..).mpr ⟨hbuf, hs₉⟩)]
-  rw [bind_at ((storeU8_ok_iff _ _ _ () _ _).mpr hs₁₀)]
-  rw [bind_at ((storeU64_ok_iff _ _ _ () _ _).mpr hs₁₁)]
-  rw [bind_at hwriteMetasList, bind_at hwriteInfosList]
-  unfold LeanSVM.CPI.writeInstruction
-  simp only [bind_assoc]
-  rw [bind_at ((storeU64_ok_iff _ _ _ () _ _).mpr hs₁₄)]
-  rw [bind_at ((storeU64_ok_iff _ _ _ () _ _).mpr hs₁₅)]
-  rw [bind_at ((storeU64_ok_iff _ _ _ () _ _).mpr hs₁₆)]
-  rw [bind_at ((storeU64_ok_iff _ _ _ () _ _).mpr hs₁₇)]
-  rw [bind_at ((storeU64_ok_iff _ _ _ () _ _).mpr hs₁₈)]
-  rw [sp]
-
-
 
 
 
 private theorem transferTail_exists : ∃ t,
     depositTransferTail perc dex vaultPfl depositor token mint dexVault tokProg 1000 sPost = .ok () t := by
   obtain ⟨t, callRun⟩ := open_vault_linked_core_syscall_exists
-  have stage : stageDeposit sPost = .ok () staged := stageRun
-  have shape := stagingInv (by
+  have shape := (stageDeposit_spec (by
     unfold MathSpecs.StackRoom
-    decide +kernel) stage
+    decide +kernel) stageRun).2
   rw [stackStage] at shape
   simp only [UInt64.reduceAdd] at shape
-  rw [shape]
-  rw [bind_at callRun]
+  rw [shape, bind_at callRun]
   exact ⟨t, rfl⟩
 
 
@@ -2171,35 +1594,12 @@ private def header : SolanaM (UInt64 × UInt32) := do
   headerReceipt
 
 private theorem headerPure : PureM header := by
-  haveI : SvmPeel.PureOp headerFlags := ⟨by
-    unfold headerFlags PercolatorVault.requireNonDup
-    try simp only [bind_assoc]
-    try dsimp only
-    repeat first
-      | exact SvmPeel.PureOp.pureM
-      | apply PureM.bind
-      | intro
-    ⟩
-  haveI : SvmPeel.PureOp headerKeys := ⟨by
-    unfold headerKeys checkPvVault checkSplTokenProg
-    try simp only [bind_assoc]
-    try dsimp only
-    repeat first
-      | exact SvmPeel.PureOp.pureM
-      | apply PureM.bind
-      | intro
-    ⟩
-  haveI : SvmPeel.PureOp headerReceipt := ⟨by
-    unfold headerReceipt
-    try simp only [bind_assoc]
-    try dsimp only
-    repeat first
-      | exact SvmPeel.PureOp.pureM
-      | apply PureM.bind
-      | intro
-    ⟩
-  unfold header
-  exact SvmPeel.PureOp.pureM
+  unfold header headerFlags headerKeys headerReceipt PercolatorVault.requireNonDup
+    checkPvVault checkSplTokenProg
+  repeat first
+    | exact SvmPeel.PureOp.pureM
+    | apply PureM.bind
+    | intro
 
 private theorem headerRun : header s0 = .ok (1000, MAGIC_PVREC) s0 := by
   apply pure_checked headerPure

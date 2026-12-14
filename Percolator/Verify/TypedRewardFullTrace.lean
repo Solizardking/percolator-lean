@@ -1,5 +1,6 @@
 import Percolator.Verify.TypedRewardCompiledTrace
-import LeanSVM.Verify.StructUpdateAuto
+import LeanSVM.Verify.DispatchFrameTactic
+import LeanSVM.Verify.StructFrameAuto
 import LeanSVM.Verify.CpiStaging
 
 /-!
@@ -12,7 +13,7 @@ namespace Percolator.Verify.TypedRewardFullTrace
 open LeanSVM LeanSVM.Input LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open LeanSVM.AccountView (dataPtr keyPtr ownerPtr nextCursor)
 open LeanSVM.Verify.DoStep LeanSVM.Verify.TxForward LeanSVM.Verify.SvmPeel
-open LeanSVM.Verify.CpiInvokeAuto
+open LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.DispatchFrameTactic LeanSVM.Verify.StructFrameAuto
 open Percolator Percolator.RewardModule
 open Percolator.Verify.TypedRewardModuleSpecs
 open Percolator.Verify.TypedRewardTraceInv
@@ -102,14 +103,10 @@ theorem bidCreditTail_spec {s t : SvmState} {cfg ep rc bidder src esc mint tok :
   cases value
   svm_symexec run
   let received := post.readU64 (esc.dataPtr + 64) - s.readU64 (esc.dataPtr + 64)
-  refine ⟨post, received, post.readU64 (ep.dataPtr + EpochOff.totalBids) + received,
+  exact ⟨post, received, post.readU64 (ep.dataPtr + EpochOff.totalBids) + received,
     post.readU64 (rc.dataPtr + BidOff.amount) + received,
-    transfer, ?_, ?_, ?_, ?_, hadd_1, ?_⟩
-  · exact u64_sub_toNat_noWrap hsub
-  · exact UInt64.lt_iff_toNat_lt.mp hreq
-  · exact u64_add_toNat_noWrap hadd
-  · exact u64_add_toNat_noWrap hadd_2
-  · rw [hlog_1, hpost₂, hpost₁]
+    transfer, u64_sub_toNat_noWrap hsub, UInt64.lt_iff_toNat_lt.mp hreq,
+    u64_add_toNat_noWrap hadd, u64_add_toNat_noWrap hadd_2, hadd_1, by rw [hlog_1, hpost₂, hpost₁]⟩
 
 /-- Both compiled receipt branches reach the same measured-credit continuation. -/
 theorem compiled_bid_credit_tail {s t : SvmState} {cfg : AccountView}
@@ -121,11 +118,10 @@ theorem compiled_bid_credit_tail {s t : SvmState} {cfg : AccountView}
   unfold handleSubmitBid checkRewardCfg checkEpochAcc at h
   simp only [bind_assoc] at h
   svm_symexec h
-  have same := entry.parse.symm.trans hparse
-  cases same
+  cases entry.parse.symm.trans hparse
   obtain ⟨slot, z, clock, h⟩ := SymExec.step_bind h
   svm_symexec h
-  rcases (do_ite_ok_iff ..).mp h with ⟨fresh, h⟩ | ⟨topup, h⟩
+  rcases (do_ite_ok_iff ..).mp h with ⟨_, h⟩ | ⟨_, h⟩
   · iterate 8 obtain ⟨_, _, _, h⟩ := SymExec.step_bind h
     exact ⟨_, _, _, _, _, _, _, _, _, _, h⟩
   · iterate 9 obtain ⟨_, _, _, h⟩ := SymExec.step_bind h
@@ -173,46 +169,29 @@ theorem startEpochStores_accounting {s t : SvmState} {cfg ep : AccountView}
   unfold startEpochStores at run
   svm_symexec run
   have cleared := StartEpochWords.zeroWords_read ep.dataPtr epValid hzero
-  have total : s₁.readU64 (ep.dataPtr + EpochOff.totalBids) = 0 :=
-    congrArg StartEpochWords.totalBids cleared
-  have paid : s₁.readU64 (ep.dataPtr + EpochOff.quotePaid) = 0 :=
-    congrArg StartEpochWords.quotePaid cleared
-  have claimedQuote : s₁.readU64 (ep.dataPtr + EpochOff.claimedQuote) = 0 :=
-    congrArg StartEpochWords.claimedQuote cleared
-  have claimedBids : s₁.readU64 (ep.dataPtr + EpochOff.claimedBids) = 0 :=
-    congrArg StartEpochWords.claimedBids cleared
-  have potT : t.readU64 (ep.dataPtr + EpochOff.quotePot) = pot := by svm_pres_close
-  have virtT : t.readU64 (ep.dataPtr + EpochOff.virtBids) = virt := by svm_pres_close
-  have totalT : t.readU64 (ep.dataPtr + EpochOff.totalBids) =
-      s₁.readU64 (ep.dataPtr + EpochOff.totalBids) := by svm_pres_close
-  have paidT : t.readU64 (ep.dataPtr + EpochOff.quotePaid) =
-      s₁.readU64 (ep.dataPtr + EpochOff.quotePaid) := by svm_pres_close
-  have claimedQuoteT : t.readU64 (ep.dataPtr + EpochOff.claimedQuote) =
-      s₁.readU64 (ep.dataPtr + EpochOff.claimedQuote) := by svm_pres_close
-  have claimedBidsT : t.readU64 (ep.dataPtr + EpochOff.claimedBids) =
-      s₁.readU64 (ep.dataPtr + EpochOff.claimedBids) := by svm_pres_close
-  constructor
+  have act := cfgValid.field_noWrap (off := RewOff.activeQuote) (w := 8) (by decide)
+  have rollW := cfgValid.field_noWrap (off := RewOff.rolloverQuote) (w := 8) (by decide)
+  have hts : ∀ p, t.readU64 p = s₁₃.readU64 p := fun _ => readU64_eq_of_mem_eq fun _ _ => congrFun hlog_1 _
+  refine ⟨?_, by svm_pres_close, ?_, ?_, by svm_pres_close⟩
   · unfold readEpoch
-    rw [potT, virtT, totalT, paidT, claimedQuoteT, claimedBidsT, total, paid, claimedQuote, claimedBids]
+    rw [show t.readU64 (ep.dataPtr + EpochOff.quotePot) = pot by svm_pres_close,
+      show t.readU64 (ep.dataPtr + EpochOff.virtBids) = virt by svm_pres_close,
+      show t.readU64 (ep.dataPtr + EpochOff.totalBids) = 0 from
+        (by svm_pres_close : t.readU64 _ = s₁.readU64 _).trans (congrArg StartEpochWords.totalBids cleared),
+      show t.readU64 (ep.dataPtr + EpochOff.quotePaid) = 0 from
+        (by svm_pres_close : t.readU64 _ = s₁.readU64 _).trans (congrArg StartEpochWords.quotePaid cleared),
+      show t.readU64 (ep.dataPtr + EpochOff.claimedQuote) = 0 from
+        (by svm_pres_close : t.readU64 _ = s₁.readU64 _).trans (congrArg StartEpochWords.claimedQuote cleared),
+      show t.readU64 (ep.dataPtr + EpochOff.claimedBids) = 0 from
+        (by svm_pres_close : t.readU64 _ = s₁.readU64 _).trans (congrArg StartEpochWords.claimedBids cleared)]
     rfl
-  · clear potT virtT totalT paidT claimedQuoteT claimedBidsT total paid claimedQuote claimedBids cleared
-    refine ⟨?_, ?_, ?_, ?_⟩
-    · svm_pres_close
-    · have act := cfgValid.field_noWrap (off := RewOff.activeQuote) (w := 8) (by decide)
-      have roll := cfgValid.field_noWrap (off := RewOff.rolloverQuote) (w := 8) (by decide)
-      have reads : t.readU64 (cfg.dataPtr + RewOff.activeQuote) =
-          s₁₃.readU64 (cfg.dataPtr + RewOff.activeQuote) :=
-        readU64_eq_of_mem_eq fun _ _ => congrFun hlog_1 _
-      rw [reads, hs₁₃, readU64_writeU64_disjoint_span _ _ _ _ roll.2.1 act.2.1 (by
+  · rw [hts, hs₁₃, readU64_writeU64_disjoint_span _ _ _ _ rollW.2.1 act.2.1 (by
         unfold spansDisjoint
-        rw [act.1, roll.1]
-        change _ + 368 + 8 ≤ _ + 360 ∨ _ + 360 + 8 ≤ _ + 368
-        omega), hs₁₂, SvmState.readU64_writeU64_same]
-    · have reads : t.readU64 (cfg.dataPtr + RewOff.rolloverQuote) =
-          s₁₃.readU64 (cfg.dataPtr + RewOff.rolloverQuote) :=
-        readU64_eq_of_mem_eq fun _ _ => congrFun hlog_1 _
-      rw [reads, hs₁₃, SvmState.readU64_writeU64_same]
-    · svm_pres_close
+        rw [act.1, rollW.1]
+        simp only [RewOff.activeQuote, RewOff.rolloverQuote]
+        svm_disjoint_ptrs),
+      hs₁₂, SvmState.readU64_writeU64_same]
+  · rw [hts, hs₁₃, SvmState.readU64_writeU64_same]
 
 /-- The start suffix writes only its new epoch, its cfg, and runtime stack scratch. -/
 theorem startEpochStores_frame {s t : SvmState} {cfg ep : AccountView}
@@ -230,13 +209,11 @@ theorem startEpochPot_min (total cap : UInt64) (dust : Bool) :
       min total.toNat (if dust then total.toNat else cap.toNat) := by
   cases dust
   · by_cases h : total ≤ cap
-    · simp only [Bool.false_or, decide_eq_true h, ↓reduceIte, Bool.false_eq_true]
-      exact (Nat.min_eq_left (UInt64.le_iff_toNat_le.mp h)).symm
+    · simp [h, UInt64.le_iff_toNat_le.mp h]
     · have le : cap.toNat ≤ total.toNat := by
         have nh := mt UInt64.le_iff_toNat_le.mpr h
         omega
-      simp only [Bool.false_or, decide_eq_false h, Bool.false_eq_true, ↓reduceIte]
-      exact (Nat.min_eq_right le).symm
+      simp [h, le]
   · simp
 
 /-- Execution reaches the real stores with a capped pot and exact nonwrapping remainder. -/
@@ -258,19 +235,14 @@ theorem startEpochTail_store_decomposition {s t : SvmState} {cfg ep : AccountVie
   let dust := terminal && (total < s.readU64 (cfg.dataPtr + RewOff.minBatchQuote) || total == 1)
   let pot : UInt64 := if dust || total ≤ cap then total else cap
   have totalNat := u64_add_toNat_noWrap hadd
-  have potNat : pot.toNat = min total.toNat (if dust then total.toNat else cap.toNat) :=
-    startEpochPot_min total cap dust
-  have potLe : pot.toNat ≤ total.toNat := by
-    rw [potNat]
-    exact Nat.min_le_left _ _
-  have rollNat := u64_sub_toNat_noWrap (a := total) (b := pot) potLe
+  have potNat := startEpochPot_min total cap dust
+  have rollNat := u64_sub_toNat_noWrap (a := total) (b := pot) (potNat ▸ Nat.min_le_left _ _)
   rcases (do_ite_ok_iff ..).mp run with ⟨_, run⟩ | ⟨_, run⟩
   all_goals
-    obtain ⟨virt, afterVirt, _, run⟩ := SymExec.step_bind run
-    iterate 5 obtain ⟨_, _, _, run⟩ := SymExec.step_bind run
-    refine ⟨cap, afterCap, pot, total - pot, virt, _, _, _, _, capRun, ?_, ?_, run⟩
-    · simpa only [total, dust, totalNat] using potNat
-    · simpa only [total, totalNat] using rollNat
+    iterate 6 obtain ⟨_, _, _, run⟩ := SymExec.step_bind run
+    exact ⟨cap, afterCap, pot, total - pot, _, _, _, _, _, capRun,
+      by simpa only [total, dust, totalNat] using potNat,
+      by simpa only [total, totalNat] using rollNat, run⟩
 
 /-- Read back both credited words and the precise two-store frame after the measured transfer. -/
 theorem bidCreditTail_accounting {s t : SvmState} {cfg ep rc bidder src esc mint tok : AccountView}
@@ -291,31 +263,25 @@ theorem bidCreditTail_accounting {s t : SvmState} {cfg ep rc bidder src esc mint
         inSpan (ep.dataPtr + EpochOff.totalBids) 8 x ∨ inSpan (rc.dataPtr + BidOff.amount) 8 x) := by
   obtain ⟨post, received, newTot, newRec, transfer, delta, positive, total, receipt, _, finalMem⟩ :=
     bidCreditTail_spec run
-  have epField := epValid.field_noWrap (off := EpochOff.totalBids) (w := 8) (by decide)
-  have rcField := rcValid.field_noWrap (off := BidOff.amount) (w := 8) (by decide)
-  have fields : spansDisjoint (rc.dataPtr + BidOff.amount) 8 (ep.dataPtr + EpochOff.totalBids) 8 := by
-    unfold spansDisjoint at separate ⊢
-    rw [epField.1, rcField.1]
-    change ep.dataPtr.toNat + 112 ≤ rc.dataPtr.toNat ∨
-      rc.dataPtr.toNat + 120 ≤ ep.dataPtr.toNat at separate
-    change rc.dataPtr.toNat + 112 + 8 ≤ ep.dataPtr.toNat + 64 ∨
-      ep.dataPtr.toNat + 64 + 8 ≤ rc.dataPtr.toNat + 112
-    omega
-  have reads (p : Ptr) : t.readU64 p =
-      ((post.writeU64 (ep.dataPtr + EpochOff.totalBids) newTot).writeU64
-        (rc.dataPtr + BidOff.amount) newRec).readU64 p :=
-    readU64_eq_of_mem_eq fun _ _ => congrFun finalMem _
-  refine ⟨post, received.toNat, transfer, ?_, positive, ?_, ?_, ?_⟩
-  · omega
-  · rw [reads, readU64_writeU64_disjoint_span _ _ _ _ rcField.2.1 epField.2.1 fields,
-      SvmState.readU64_writeU64_same]
+  have epF := (epValid.field_noWrap (off := EpochOff.totalBids) (w := 8) (by decide)).2.1
+  have rcF := (rcValid.field_noWrap (off := BidOff.amount) (w := 8) (by decide)).2.1
+  have hmem : memEqOutside t.mem ((post.writeU64 (ep.dataPtr + EpochOff.totalBids) newTot).writeU64
+      (rc.dataPtr + BidOff.amount) newRec).mem (inSpan 0 0) := fun _ _ => congrFun finalMem _
+  refine ⟨post, received.toNat, transfer, by omega, positive, ?_, ?_, ?_⟩
+  · have hEq : t.readU64 (ep.dataPtr + EpochOff.totalBids) = newTot := by
+      simp only [EpochOff.totalBids, BidOff.amount] at *
+      svm_raw_read
+    rw [hEq]
     exact total
-  · rw [reads, SvmState.readU64_writeU64_same]
+  · have hEq : t.readU64 (rc.dataPtr + BidOff.amount) = newRec := by
+      simp only [EpochOff.totalBids, BidOff.amount] at *
+      svm_raw_read
+    rw [hEq]
     exact receipt
-  · intro x outside
+  · intro x hx
     rw [congrFun finalMem x,
-      mem_writeU64_outside_span _ _ _ _ rcField.2.1 (fun hx => outside (Or.inr hx)),
-      mem_writeU64_outside_span _ _ _ _ epField.2.1 (fun hx => outside (Or.inl hx))]
+      mem_writeU64_outside_span _ _ _ _ rcF (fun h => hx (Or.inr h)),
+      mem_writeU64_outside_span _ _ _ _ epF (fun h => hx (Or.inl h))]
 
 /-- Both compiled receipt branches credit the measured delta, with no fixed-transfer-amount assumption. -/
 theorem compiled_bid_measured_credit {s t : SvmState} {cfg : AccountView}
@@ -376,20 +342,21 @@ structure StartStoreGeometry (l : Layout) (ep : AccountView) : Prop where
     ReadOutside (stackOrRegion (fun x => inSpan l.cfg.dataPtr 400 x ∨ inSpan ep.dataPtr 112 x))
       (p.1.dataPtr + EpochOff.settled) 1
 
+private theorem startGeo_settledFrame {s t : SvmState} {l : Layout} {ep : AccountView}
+    (geometry : StartStoreGeometry l ep)
+    (frame : MemStackOr s t (fun x => inSpan l.cfg.dataPtr 400 x ∨ inSpan ep.dataPtr 112 x)) :
+    SettledFrame l s t :=
+  ⟨fun p hp => (geometry.data p hp).epoch_eq frame,
+    fun p hp => frame _ ((geometry.flags p hp).disjoint _ ⟨Nat.le_refl _, by omega⟩)⟩
+
 /-- The start stores preserve every tracked settled epoch, without bounding their number. -/
 theorem startEpochStores_settled_frame {s t : SvmState} {l : Layout} {ep : AccountView}
     {slot endSlot newId pot roll virt : UInt64}
     (cfgValid : SpanValid l.cfg.dataPtr 400) (epValid : SpanValid ep.dataPtr 112)
     (geometry : StartStoreGeometry l ep)
     (run : startEpochStores l.cfg ep slot endSlot newId pot roll virt s = .ok () t) :
-    SettledFrame l s t := by
-  have frame := startEpochStores_frame cfgValid epValid run
-  constructor
-  · intro p member
-    exact (geometry.data p member).epoch_eq frame
-  · intro p member
-    have flag := geometry.flags p member
-    exact frame _ (flag.disjoint _ ⟨Nat.le_refl _, by omega⟩)
+    SettledFrame l s t :=
+  startGeo_settledFrame geometry (startEpochStores_frame cfgValid epValid run)
 
 /-- The cap calculation touches only stack scratch and spends at most eight bytes. -/
 theorem maxEpochPot_frame {r cap : UInt64} {s t : SvmState}
@@ -446,10 +413,10 @@ theorem startEpochTail_framed {s t : SvmState} {cfg ep : AccountView}
   svm_symexec run
   obtain ⟨cap, afterCap, capRun, run⟩ := SymExec.step_bind run
   obtain ⟨capFrame, capStack⟩ := maxEpochPot_frame (room.mono (by decide)) capRun
-  rcases (do_ite_ok_iff ..).mp run with ⟨dust, run⟩ | ⟨dust, run⟩
+  have capRoom : StackRoom afterCap 49 := capStack.room_after room
+  rcases (do_ite_ok_iff ..).mp run with ⟨_, run⟩ | ⟨_, run⟩
   all_goals
     obtain ⟨virt, afterVirt, virtRun, run⟩ := SymExec.step_bind run
-    have capRoom : StackRoom afterCap 49 := capStack.room_after room
   · obtain ⟨_, rfl⟩ := (pure_ok_iff ..).mp virtRun
     svm_symexec run
     obtain ⟨slot, afterClock, clockRun, run⟩ := SymExec.step_bind run
@@ -475,14 +442,8 @@ theorem startEpochTail_settled_frame {s t : SvmState} {l : Layout} {ep : Account
     (cfgValid : SpanValid l.cfg.dataPtr 400) (epValid : SpanValid ep.dataPtr 112)
     (separate : spansDisjoint l.cfg.dataPtr 400 ep.dataPtr 112)
     (geometry : StartStoreGeometry l ep)
-    (run : startEpochTail l.cfg ep terminal pulled s = .ok () t) : SettledFrame l s t := by
-  have frame := (startEpochTail_framed room cfgValid epValid separate run).1
-  constructor
-  · intro p member
-    exact (geometry.data p member).epoch_eq frame
-  · intro p member
-    have flag := geometry.flags p member
-    exact frame _ (flag.disjoint _ ⟨Nat.le_refl _, by omega⟩)
+    (run : startEpochTail l.cfg ep terminal pulled s = .ok () t) : SettledFrame l s t :=
+  startGeo_settledFrame geometry (startEpochTail_framed room cfgValid epValid separate run).1
 
 /-- The complete start suffix preserves a quote-vault balance outside its two account spans. -/
 theorem startEpochTail_quote_frame {s t : SvmState} {cfg ep quoteVault : AccountView}
@@ -561,68 +522,50 @@ theorem claimBody_wire {prog dex mkt auth mint vault dest tok : AccountView}
     ∃ u, CpiInvokeSpec s u L.call prog ⟨buf + 544, 9⟩ L.entries L.views ∧
       SignedCpiCallSpec L.call u t ∧ AccountFrameAuto.StepFrame (writableByte L.call u) 632 s t := by
   intro buf L
-  have bg : CpiScratchBudget s 632 buf :=
-    ⟨room.mono (by decide), UInt64.lt_iff_toNat_lt.mpr (by exact room.1), rfl⟩
-  have fits : L.Fits buf s.stackSp :=
-    bg.fits_metasFirst (by decide : 40 + 16 * 7 + 56 * 7 ≤ 632)
-      (by
-        change 7 ≤ 255
-        decide) (by
-        change 7 ≤ 255
-        decide)
+  obtain ⟨alloc, bg, _⟩ := CpiScratchBudget.alloc_frame (reserve := 632) (by decide)
+    (room.mono (by decide)) (UInt64.lt_iff_toNat_lt.mpr room.1)
+  have h7 : (7 : Nat) ≤ 255 := by decide
+  have fits : L.Fits buf s.stackSp := bg.fits_metasFirst (by decide : 40 + 16 * 7 + 56 * 7 ≤ 632) h7 h7
   obtain ⟨s2, sM, sI, u, hOp, hM, hI, hX, wire, scratch, _, metas, infos, hdr, _, _⟩ :=
     CpiStaging.stageWord (L := L) (km := 40) (ki := 152) (kd := 544) prog IxOp.claimReward amount bg
-      fits mems rfl rfl rfl (by decide) (by
+      fits mems rfl rfl rfl (by decide)
+      (by
         change 40 + 16 * 7 ≤ 544
-        decide) (by
+        decide)
+      (by
         change 152 + 56 * 7 ≤ 544
-        decide) (by decide)
+        decide)
+      (by decide)
   have marshal : claimMarshal buf prog dex mkt auth mint vault dest tok amount
       { s with stackSp := buf } = .ok () u := by
     obtain ⟨_, v, h1, h2⟩ := (bind_ok_iff ..).mp hOp
     exact (bind_ok_iff ..).mpr ⟨(), v, h1, (bind_ok_iff ..).mpr ⟨(), s2, h2,
       (bind_ok_iff ..).mpr ⟨(), sM, hM, (bind_ok_iff ..).mpr ⟨(), sI, hI, hX⟩⟩⟩⟩
   unfold claimBody at run
-  obtain ⟨b, v, alloc, run⟩ := (bind_ok_iff ..).mp run
-  obtain ⟨hb, rfl⟩ := (stackAlloc_ok_iff ..).mp alloc
-  rw [show (((632 : UInt64) + 7) &&& 0xfffffffffffffff8) = 632 by decide] at hb
-  subst b
+  obtain ⟨b, v, ha, run⟩ := (bind_ok_iff ..).mp run
+  cases alloc.symm.trans ha
   obtain ⟨_, actual, prep, run⟩ := (bind_ok_iff ..).mp run
-  have eq := prep.symm.trans marshal
-  cases eq
+  cases prep.symm.trans marshal
   obtain ⟨groups, z, seeds, run⟩ := (bind_ok_iff ..).mp run
-  have seedRun : writePdaSigner3 (buf + 560) TAG_REW_AUTH cfg bump u = .ok groups z := seeds
-  have seedEnd : (buf + 560).toNat + 72 ≤ 2 ^ 64 := by
-    have := bg.fit0 (by decide : 632 ≤ 632)
-    svm_frame_arith
   obtain ⟨groupsEq, sp, handler, caller, tx, slot, _, outside, _⟩ :=
-    CpiStaging.writePdaSigner3_ok_spec (buf + 560) TAG_REW_AUTH cfg bump u z groups seedEnd seedRun
+    CpiStaging.writePdaSigner3_ok_spec (buf + 560) TAG_REW_AUTH cfg bump u z groups
+      (Nat.le_of_lt (bg.lim (k := 560) (w := 72) (by decide))) seeds
   subst groups
-  have trace : z.cpiTrace = u.cpiTrace := by
+  have ⟨trace, priv⟩ : z.cpiTrace = u.cpiTrace ∧ z.callerSlotPrivileges = u.callerSlotPrivileges := by
     cases seeds
-    rfl
-  have priv : z.callerSlotPrivileges = u.callerSlotPrivileges := by
-    cases seeds
-    rfl
-  have seedBounds : buf.toNat ≤ (buf + 560).toNat ∧
-      (buf + 560).toNat + 72 ≤ s.stackSp.toNat := by
-    have := bg.fit0 (by decide : 632 ≤ 632)
-    svm_frame_arith
-  have scratchZ := scratch.stepSpan seedBounds sp handler caller tx slot trace priv outside
+    exact ⟨rfl, rfl⟩
+  have scratchZ := scratch.stepSpan (bg.fit (k := 560) (w := 72) (by decide))
+    sp handler caller tx slot trace priv outside
   have wireZ : CpiInvokeSpec s z L.call prog ⟨buf + 544, 9⟩ L.entries L.views :=
     CpiInvokeSpec.of_slices scratchZ
-      (metas.preserve outside (by
-        intro x hx
-        change inSpanNat (buf + 40) 112 x at hx
-        svm_frame_arith))
-      (infos.preserve outside (by
-        intro x hx
-        change inSpanNat (buf + 152) 392 x at hx
-        svm_frame_arith))
-      (hdr.preserve outside (by
-        intro x hx
-        svm_frame_arith))
-  have signed : SignedCpiCallSpec L.call z t := signedCall_of_checked run
+      (metas.preserve outside fun x hx => bg.disjNat (k1 := 40) (w1 := 112) (k2 := 560) (w2 := 72)
+        (by decide) (by decide) (Or.inl (by decide)) (by simpa [L, metasFirstLayout, claimEntries] using hx))
+      (infos.preserve outside fun x hx => bg.disjNat (k1 := 152) (w1 := 392) (k2 := 560) (w2 := 72)
+        (by decide) (by decide) (Or.inl (by decide)) (by simpa [L, metasFirstLayout, claimEntries] using hx))
+      (hdr.preserve outside fun x hx =>
+        bg.disjNat (k1 := 0) (w1 := 40) (k2 := 560) (w2 := 72) (by decide) (by decide)
+          (Or.inl (by decide)) ((u64_add_0 buf).symm ▸ hx))
+  have signed := signedCall_of_checked run
   exact ⟨z, wireZ, signed, stepFrame_of_signed (k := 632) bg (by decide) scratchZ wireZ signed⟩
 
 /-- Caller account bytes that any of the decoded CPI views may write, including realloc space. -/
@@ -665,19 +608,14 @@ theorem rewardCpi_wire_frame {s u t : SvmState} {call : CpiCallArgs}
     (limits : ∀ a ∈ views, a.dataPtr.toNat + (s.readU64 (a + ABI.accDataLenOffset)).toNat +
       MAX_PERMITTED_DATA_INCREASE.toNat < 2 ^ 64) : MemStackOr s t (rewardCpiRegion s views) := by
   intro x outside
-  have xHi : STACK_MEM_HI.toNat ≤ x.toNat :=
-    Nat.le_of_not_gt fun h => outside (Or.inl h)
+  have xHi : STACK_MEM_HI.toNat ≤ x.toNat := Nat.le_of_not_gt fun h => outside (Or.inl h)
   have preserved := wire.preserve_account_span (p := x) (len := 1) frame hi
-    (Nat.le_trans hi xHi) xHi mems (by
-      intro a ha
-      right
-      refine ⟨limits a ha, ?_⟩
+    (Nat.le_trans hi xHi) xHi mems fun a ha => Or.inr ⟨limits a ha, by
       have notIn : ¬ (a.toNat ≤ x.toNat ∧
           x.toNat < a.dataPtr.toNat + (s.readU64 (a + ABI.accDataLenOffset)).toNat +
-            MAX_PERMITTED_DATA_INCREASE.toNat) :=
-        fun h => outside (Or.inr ⟨a, ha, h⟩)
+            MAX_PERMITTED_DATA_INCREASE.toNat) := fun h => outside (Or.inr ⟨a, ha, h⟩)
       change x.toNat + 1 ≤ a.toNat ∨ _
-      omega)
+      omega⟩
   exact (preserved x ⟨Nat.le_refl _, by
     change x.toNat < x.toNat + 1
     omega⟩).symm
@@ -743,9 +681,7 @@ theorem compiled_start_prefix {s t : SvmState} {cfg : AccountView}
         · svm_pres_close
         · congr 1
           all_goals svm_pres_close
-        · change (z.readU64 (dataPtr quoteVault + 64)).toNat =
-            (s.readU64 (dataPtr quoteVault + 64)).toNat +
-              (z.readU64 (dataPtr quoteVault + 64) - s.readU64 (dataPtr quoteVault + 64)).toNat
+        · unfold splBalance SPL_TOKEN_AMOUNT_OFF
           rw [u64_sub_toNat_noWrap hsub]
           omega
       · refine ⟨_, _, _, _, _, _, _, _, _, s, 0, _, hcursor, hcursor_1, hcursor_2,
@@ -861,11 +797,7 @@ theorem compiled_start_discharge {s t : SvmState} {l : Layout}
       have lengths (a : AccountView) (ha : a ∈ [dex, mkt, auth, mint, vault, l.quoteVault, tok]) :=
         dataLen_eq_of_scratch (inputs.mems a ha) scratch
       have frame := cpiClaimReward_frame (prepRoom.mono (by decide)) (tableEq.symm ▸ inputs.mems)
-        (by
-          rw [tableEq]
-          intro a ha
-          rw [lengths a ha]
-          exact inputs.limits a ha) claim
+        (tableEq.symm ▸ fun a ha => lengths a ha ▸ inputs.limits a ha) claim
       rw [tableEq, rewardCpiRegion_congr lengths] at frame
       have front := memStackOr_trans_scratch scratch frame.1
       exact ⟨frame.2.1.room_after prepRoom,
@@ -908,47 +840,27 @@ theorem bidTransferBody_frame {s t : SvmState} {tok src mint dst auth : AccountV
     MemStackOr s t (rewardCpiRegion s [src, mint, dst, auth]) ∧ StackStep s t 344 := by
   let buf := s.stackSp - 344
   let L := metasFirstLayout buf (bidTransferEntries src mint dst auth) [src, mint, dst, auth] 0 0
-  have bg : CpiScratchBudget s 344 buf :=
-    ⟨room.mono (by decide), UInt64.lt_iff_toNat_lt.mpr room.1, rfl⟩
-  have fits : L.Fits buf s.stackSp :=
-    bg.fits_metasFirst (by decide : 40 + 16 * 4 + 56 * 4 ≤ 344)
-      (by decide : 4 ≤ 255) (by decide : 4 ≤ 255)
+  obtain ⟨alloc, bg, sc0⟩ := CpiScratchBudget.alloc_frame (reserve := 344) (by decide)
+    (room.mono (by decide)) (UInt64.lt_iff_toNat_lt.mpr room.1)
+  have fits : L.Fits buf s.stackSp := bg.fits_metasFirst (by decide : 40 + 16 * 4 + 56 * 4 ≤ 344)
+    (by decide : 4 ≤ 255) (by decide : 4 ≤ 255)
   unfold bidTransferBody at run
-  obtain ⟨b, v, alloc, run⟩ := (bind_ok_iff ..).mp run
-  obtain ⟨hb, rfl⟩ := (stackAlloc_ok_iff ..).mp alloc
-  rw [show (((344 : UInt64) + 7) &&& 0xfffffffffffffff8) = 344 by decide] at hb
-  subst b
+  obtain ⟨b, v, ha, run⟩ := (bind_ok_iff ..).mp run
+  cases alloc.symm.trans ha
   obtain ⟨_, u, marshal, run⟩ := (bind_ok_iff ..).mp run
   unfold bidTransferMarshal at marshal
   obtain ⟨_, s1, op, marshal⟩ := (bind_ok_iff ..).mp marshal
   obtain ⟨_, s2, amt, marshal⟩ := (bind_ok_iff ..).mp marshal
   obtain ⟨_, s3, dec, marshal⟩ := (bind_ok_iff ..).mp marshal
-  have sc0 : CpiScratchFrame buf s.stackSp s { s with stackSp := buf } :=
-    ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, fun _ _ => rfl⟩
-  have bounds := bg.fit0 (by decide : 344 ≤ 344)
-  have b328 := bg.off_toNat (k := 328) (by decide)
-  have b329 := bg.off_toNat (k := 329) (by decide)
-  have b337 := bg.off_toNat (k := 337) (by decide)
-  change (buf + 328).toNat = buf.toNat + 328 at b328
-  change (buf + 329).toNat = buf.toNat + 329 at b329
-  change (buf + 337).toNat = buf.toNat + 337 at b337
-  have sc1 := sc0.step_storeU8 (by
-    change buf.toNat ≤ (buf + 328 + 0).toNat ∧ (buf + 328 + 0).toNat + 1 ≤ s.stackSp.toNat
-    simp only [UInt64.add_zero, b328]
-    omega) op
-  have sc2 := sc1.step_storeU64 (by
-    change buf.toNat ≤ (buf + 328 + 1).toNat ∧ (buf + 328 + 1).toNat + 8 ≤ s.stackSp.toNat
-    simp only [u64_add_assoc, UInt64.reduceAdd, b329]
-    omega) amt
-  have sc3 := sc2.step_storeU8 (by
-    change buf.toNat ≤ (buf + 328 + 9).toNat ∧ (buf + 328 + 9).toNat + 1 ≤ s.stackSp.toNat
-    simp only [u64_add_assoc, UInt64.reduceAdd, b337]
-    omega) dec
-  have staged : marshalLayout .metasFirst L tok ⟨buf + 328, 10⟩ s3 = .ok () u := marshal
-  obtain ⟨wire, scratch⟩ := marshalLayout_spec fits sc3 (by omega)
-    (fun a ha => AccWindow.of_inAccMem88 (mems a ha)) staged
-  have signed : SignedCpiCallSpec L.call u t := signedCall_of_checked run
-  have frame := stepFrame_of_signed (k := 344) bg (by decide) scratch wire signed
+  have sc1 := sc0.step_storeU8 ((u64_add_0 (buf + 328)).symm ▸ bg.fit (k := 328) (w := 1) (by decide)) op
+  have sc2 := sc1.step_storeU64
+    ((UInt64.add_assoc buf 328 1).symm ▸ bg.fit (k := 329) (w := 8) (by decide)) amt
+  have sc3 := sc2.step_storeU8
+    ((UInt64.add_assoc buf 328 9).symm ▸ bg.fit (k := 337) (w := 1) (by decide)) dec
+  obtain ⟨wire, scratch⟩ := marshalLayout_spec (order := .metasFirst) (program := tok)
+    (ix := ⟨buf + 328, 10⟩) fits sc3 (Nat.le_refl _)
+    (fun a ha => AccWindow.of_inAccMem88 (mems a ha)) marshal
+  have frame := stepFrame_of_signed (k := 344) bg (by decide) scratch wire (signedCall_of_checked run)
   exact ⟨rewardCpi_wire_frame wire frame room.2 mems limits, frame.stack⟩
 
 
@@ -987,24 +899,13 @@ theorem compiled_bid_prefix {s t : SvmState} {cfg ep rc : AccountView}
   · svm_symexec h 8
     have zero := congrArg BidReceiptWords.amount (BidReceiptWords.zeroWords_read rc.dataPtr rcValid hzero)
     refine ⟨_, _, _, _, _, _, _, _, hcursor_2, hcursor_3, hcursor_4, hcursor_5, hcursor_6,
-      h, ?_, ?_, Or.inl ⟨?_, ?_⟩⟩
-    · svm_pres_close
-    · have spent : StackStep clockState clockState₆ 0 := by svm_pres_close
-      exact spent.room_after afterRoom
-    · exact magicEq ▸ (eq_of_beq fresh)
-    · apply Eq.trans _ zero
-      change clockState₆.readU64 (rc.dataPtr + BidOff.amount) =
-        clockState₁.readU64 (rc.dataPtr + BidOff.amount)
-      svm_pres_close
+      h, by svm_pres_close, (by svm_pres_close : StackStep clockState clockState₆ 0).room_after afterRoom,
+      Or.inl ⟨magicEq ▸ eq_of_beq fresh, ?_⟩⟩
+    exact (by svm_pres_close : clockState₆.readU64 (rc.dataPtr + BidOff.amount) =
+      clockState₁.readU64 (rc.dataPtr + BidOff.amount)).trans zero
   · svm_symexec h 9
-    refine ⟨_, _, _, _, _, _, _, _, hcursor_2, hcursor_3, hcursor_4, hcursor_5, hcursor_6,
-      h, ?_, ?_, Or.inr ⟨?_, ?_⟩⟩
-    · svm_pres_close
-    · exact afterRoom
-    · have expected : clockState.readU32 (rc.dataPtr + BidOff.magic) = MAGIC_BID := by
-        assumption
-      exact magicEq.symm.trans expected
-    · svm_pres_close
+    exact ⟨_, _, _, _, _, _, _, _, hcursor_2, hcursor_3, hcursor_4, hcursor_5, hcursor_6,
+      h, by svm_pres_close, afterRoom, Or.inr ⟨magicEq.symm.trans (by assumption), by svm_pres_close⟩⟩
 
 
 theorem mirrorBidTransfer_eq (tok : AccountView) (table : Ptr) (amount : UInt64) (decimals : UInt8)
@@ -1028,30 +929,20 @@ theorem bidTransfer_frame {s t : SvmState} {tok src mint dst auth : AccountView}
         MAX_PERMITTED_DATA_INCREASE.toNat < 2 ^ 64)
     (run : tokenTransferChecked tok src mint dst auth amount decimals s = .ok () t) :
     MemStackOr s t (rewardCpiRegion s [src, mint, dst, auth]) := by
-  have definition : tokenTransferChecked tok src mint dst auth amount decimals =
-      (do
-        let table ← stackAlloc 32
-        storeU64 table 0 src
-        storeU64 table 8 mint
-        storeU64 table 16 dst
-        storeU64 table 24 auth
-        SplTokenSpecs.mirrorExecTransferChecked tok table amount decimals 0) := rfl
-  rw [definition] at run
+  unfold tokenTransferChecked at run
   svm_symexec run 5
-  rw [mirrorBidTransfer_eq] at run
-  have a0 : s₅.readU64 (table + 0) = src := by svm_pres_close
-  have a1 : s₅.readU64 (table + 8) = mint := by svm_pres_close
-  have a2 : s₅.readU64 (table + 16) = dst := by svm_pres_close
-  have a3 : s₅.readU64 (table + 24) = auth := by svm_pres_close
-  rw [a0, a1, a2, a3] at run
+  change SplTokenSpecs.mirrorExecTransferChecked tok accs4 amount decimals 0 s₅ = .ok () t at run
+  rw [mirrorBidTransfer_eq,
+    show s₅.readU64 (accs4 + 0) = src by svm_pres_close,
+    show s₅.readU64 (accs4 + 8) = mint by svm_pres_close,
+    show s₅.readU64 (accs4 + 16) = dst by svm_pres_close,
+    show s₅.readU64 (accs4 + 24) = auth by svm_pres_close] at run
   have scratch : MemStackOr s s₅ (fun _ => False) := by svm_pres_close
   have spent : StackStep s s₅ 32 := by svm_pres_close
   have lengths (a : AccountView) (ha : a ∈ [src, mint, dst, auth]) :=
     dataLen_eq_of_scratch (mems a ha) scratch
-  have frame := bidTransferBody_frame (spent.room_after room) mems (by
-    intro a ha
-    rw [lengths a ha]
-    exact limits a ha) run
+  have frame := bidTransferBody_frame (spent.room_after room) mems
+    (fun a ha => lengths a ha ▸ limits a ha) run
   rw [rewardCpiRegion_congr lengths] at frame
   exact memStackOr_trans_scratch scratch frame.1
 
@@ -1115,6 +1006,12 @@ structure CompiledBidInput (s : SvmState) (l : Layout)
     (rc.dataPtr + BidOff.amount) 8
   stores : BidStoreGeometry (stackOrRegion (bidWrites s ep rc bidder src l.targetEscrow mint)) l ep rc
 
+private theorem memStackOr_or {s mid t : SvmState} {R₁ R₂ : Ptr → Prop}
+    (h₁ : MemStackOr s mid R₁) (h₂ : MemStackOr mid t R₂) :
+    MemStackOr s t (fun x => R₁ x ∨ R₂ x) :=
+  fun x hx => (h₂ x fun h => hx (h.elim Or.inl fun r => Or.inr (Or.inr r))).trans
+    (h₁ x fun h => hx (h.elim Or.inl fun r => Or.inr (Or.inl r)))
+
 /-- Both receipt branches yield a chain step from the measured compiled transfer and its two stores. -/
 theorem compiled_bid_discharge {s t : SvmState} {l : Layout}
     {ep rc bidder src mint tok : AccountView}
@@ -1131,72 +1028,32 @@ theorem compiled_bid_discharge {s t : SvmState} {l : Layout}
   cases inputs.c7.symm.trans c7
   obtain ⟨post, received, transfer, delta, positive, total, receipt, stores⟩ :=
     bidCreditTail_accounting inputs.epValid inputs.rcValid inputs.separate tail
-  have lengths (a : AccountView) (ha : a ∈ [src, mint, l.targetEscrow, bidder]) :
-      z.readU64 (a + ABI.accDataLenOffset) = s.readU64 (a + ABI.accDataLenOffset) :=
+  have lengths (a : AccountView) (ha : a ∈ [src, mint, l.targetEscrow, bidder]) :=
     (inputs.headers a ha).read64 prefixFrame
-  have cpiFrame := bidTransfer_frame room inputs.mems (by
-    intro a ha
-    rw [lengths a ha]
-    exact inputs.limits a ha) transfer
+  have cpiFrame := bidTransfer_frame room inputs.mems (fun a ha => lengths a ha ▸ inputs.limits a ha) transfer
   rw [rewardCpiRegion_congr lengths] at cpiFrame
-  have front : MemStackOr s post (fun x => inSpan rc.dataPtr 120 x ∨
-      rewardCpiRegion s [src, mint, l.targetEscrow, bidder] x) := by
-    intro x hx
-    exact (cpiFrame x (fun h => hx (by
-      rcases h with h | h
-      · exact Or.inl h
-      · exact Or.inr (Or.inr h)))).trans (prefixFrame x (fun h => hx (by
-        rcases h with h | h
-        · exact Or.inl h
-        · exact Or.inr (Or.inl h))))
-  have frame : MemStackOr s t (bidWrites s ep rc bidder src l.targetEscrow mint) := by
-    intro x hx
-    apply (stores x (fun h => hx (Or.inr (Or.inr (Or.inr h))))).trans
-    apply front
-    intro h
-    rcases h with h | h | h
-    · exact hx (Or.inl h)
-    · exact hx (Or.inr (Or.inl h))
-    · exact hx (Or.inr (Or.inr (Or.inl h)))
-  have totalEq := inputs.total.read64 front
-  rw [totalEq] at total
-  have receiptEq := inputs.receipt.read64 cpiFrame
-  rw [receiptEq] at receipt
-  have escrowPrefix := inputs.escrowPrefix.read64 prefixFrame
-  have escrowStores := inputs.escrowStores.read64 stores
-  have escrow : (splBalance t l.targetEscrow).toNat =
-      (splBalance s l.targetEscrow).toNat + received := by
-    change (t.readU64 (l.targetEscrow.dataPtr + SPL_TOKEN_AMOUNT_OFF)).toNat = _
-    rw [escrowStores]
-    change (splBalance post l.targetEscrow).toNat = _
-    rw [delta]
-    change (z.readU64 (l.targetEscrow.dataPtr + SPL_TOKEN_AMOUNT_OFF)).toNat + received = _
-    rw [escrowPrefix]
-    rfl
+  have front := memStackOr_or prefixFrame cpiFrame
+  have frame : MemStackOr s t (bidWrites s ep rc bidder src l.targetEscrow mint) := fun x hx =>
+    (stores x fun h => hx (Or.inr (Or.inr (Or.inr h)))).trans
+      (front x fun h => hx (h.elim Or.inl fun r => Or.inr (r.elim Or.inl fun b => Or.inr (Or.inl b))))
+  rw [inputs.total.read64 front] at total
+  rw [inputs.receipt.read64 cpiFrame] at receipt
+  have escrow : (splBalance t l.targetEscrow).toNat = (splBalance s l.targetEscrow).toNat + received := by
+    simp only [splBalance, inputs.escrowStores.read64 stores]
+    simpa only [splBalance, inputs.escrowPrefix.read64 prefixFrame] using delta
   have edit : ReceiptEdit s t received l.activeReceipts (bidNextReceipts s l rc) := by
     rcases branch with ⟨magic, zero⟩ | ⟨magic, previous⟩
     · have fresh := inputs.fresh magic
       rw [bidNextReceipts, ite_eq_left magic]
-      apply ReceiptEdit.fresh _ _ magic fresh
-      · simpa only [zero, UInt64.toNat_zero, Nat.zero_add] using receipt
-      · intro r hr
-        exact (inputs.stores.receipts r hr (fun eq => fresh (eq ▸ hr))).read64 frame
+      refine ReceiptEdit.fresh _ _ magic fresh (by simpa only [zero, UInt64.toNat_zero, Nat.zero_add] using receipt)
+        fun r hr => (inputs.stores.receipts r hr fun eq => fresh (eq ▸ hr)).read64 frame
     · obtain ⟨pre, rest, split, unique⟩ := inputs.topup magic
-      have nonzero : s.readU32 (rc.dataPtr + BidOff.magic) ≠ 0 := by
-        rw [magic]
-        decide
+      have nonzero : s.readU32 (rc.dataPtr + BidOff.magic) ≠ 0 := magic ▸ by decide
       rw [bidNextReceipts, ite_eq_right nonzero, split]
-      apply ReceiptEdit.topup pre rest rc magic
-      · simpa only [previous] using receipt
-      · intro r hr
-        have member : r ∈ l.activeReceipts := by
-          rw [split]
-          simpa only [List.mem_append, List.mem_cons] using
-            (show r ∈ pre ∨ r = rc ∨ r ∈ rest from by
-              rcases List.mem_append.mp hr with hr | hr
-              · exact Or.inl hr
-              · exact Or.inr (Or.inr hr))
-        exact (inputs.stores.receipts r member (fun eq => unique (eq ▸ hr))).read64 frame
+      refine ReceiptEdit.topup pre rest rc magic (by simpa only [previous] using receipt) fun r hr => ?_
+      have member : r ∈ l.activeReceipts := split ▸ List.mem_append.mpr
+        ((List.mem_append.mp hr).elim Or.inl fun h => Or.inr (List.mem_cons_of_mem _ h))
+      exact (inputs.stores.receipts r member fun eq => unique (eq ▸ hr)).read64 frame
   refine .bid ACC_MEM_LO inputs.entry run ⟨received, positive, inputs.active, edit, ?_,
     inputs.stores.quote.read64 frame, escrow, inputs.stores.activeQuote.read64 frame,
     inputs.stores.rollover.read64 frame, inputs.stores.pending.read64 frame, ?_, ?_⟩

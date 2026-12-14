@@ -71,7 +71,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Worst case:** Incorrect or missing prices/funding can harm exposed positions or stall the market. **On nonempty markets, Core's birth-frozen price/funding clamps bound accepted updates, and this oracle authority cannot drain flat cash.** Empty markets (zero open interest and zero position basis) can snap price with zero funding, and repeated bounded updates can still cause large cumulative trading losses.
 
-**Proof boundary:** [Core authority and price clamp](Percolator/Verify/TypedOracleAdapterSpecs.lean#L36) · [Combined price/funding budget and empty-market reset](Percolator/Verify/TypedCoreExactRules.lean#L489) · [Frozen limits](Percolator/Verify/TypedFrozenAndGenesis.lean#L150) · [Flat-cash protection and exit](Percolator/Verify/TypedGenesisFlatExit.lean#L95).
+**Proof boundary:** [Core authority and price clamp](Percolator/Verify/TypedOracleAdapterSpecs.lean#L36) · [Combined price/funding budget and empty-market reset](Percolator/Verify/TypedCoreExactRules.lean#L490) · [Frozen limits](Percolator/Verify/TypedFrozenAndGenesis.lean#L150) · [Flat-cash protection and exit](Percolator/Verify/TypedGenesisFlatExit.lean#L95).
 
 ### 6. EWMA/terminal oracle — `ewma_oracle.so`
 
@@ -79,7 +79,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Worst case:** A faulty feed path can misprice exposed positions or stop updates. **On nonempty markets, accepted updates remain bounded by Core's birth-frozen price/funding clamps and cannot drain flat cash.** Empty markets can reset price with zero funding; terminal mode can stop future trading, and smoothing does not establish an honest price.
 
-**Proof boundary:** [Pinned authorities](Percolator/Verify/TypedEwmaAndOcoSpecs.lean#L260) · [Terminal-state progression](Percolator/Verify/TypedEwmaAndOcoSpecs.lean#L280) · [Core clamps](Percolator/Verify/TypedCoreExactRules.lean#L489) · [Flat-cash exit](Percolator/Verify/TypedGenesisFlatExit.lean#L95).
+**Proof boundary:** [Pinned authorities](Percolator/Verify/TypedEwmaAndOcoSpecs.lean#L260) · [Terminal-state progression](Percolator/Verify/TypedEwmaAndOcoSpecs.lean#L280) · [Core clamps](Percolator/Verify/TypedCoreExactRules.lean#L490) · [Flat-cash exit](Percolator/Verify/TypedGenesisFlatExit.lean#L95).
 
 ### 7. Trading vault — `percolator_vault.so`
 
@@ -111,7 +111,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Worst case:** A bug could misallocate incentives or damage its own issuance/state. It cannot spend Core collateral, vault shares, insurance capital or voting escrow. The implemented handlers enforce issuance caps; those caps are not a theorem about arbitrary replacement mint-authority code. Loss of incentive-token value can affect holders economically.
 
-**Proof boundary:** [Token CPI restricted to capped minting](Percolator/Verify/TypedIncentivesSpecs.lean#L1381) · [Receipt authorization](Percolator/Verify/TypedIncentivesSpecs.lean#L1054) · [CPI-free governance application](Percolator/Verify/TypedIncentivesSpecs.lean#L803) · [Global epoch cap](Percolator/Verify/TypedIncentivesSpecs.lean#L2564). Authority over funds remains strictly isolated to its own state and designated mint.
+**Proof boundary:** [Token CPI restricted to capped minting](Percolator/Verify/TypedIncentivesSpecs.lean#L1347) · [Receipt authorization](Percolator/Verify/TypedIncentivesSpecs.lean#L1044) · [CPI-free governance application](Percolator/Verify/TypedIncentivesSpecs.lean#L797) · [Global epoch cap](Percolator/Verify/TypedIncentivesSpecs.lean#L2451). Authority over funds remains strictly isolated to its own state and designated mint.
 
 ### 11. Voting escrow — `governance_module.so`
 
@@ -119,7 +119,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Worst case:** A program bug can lose or lock its voting escrow or corrupt votes. A hostile majority can redirect future incentives within the implemented schedule. Governance cannot withdraw Core collateral, vault capital or insurance, and holds no incentive mint authority. Its custody is strictly isolated to its own pool/state.
 
-**Proof boundary:** [All external-call classes](Percolator/Verify/TypedGovCpiDisjoint.lean#L42) · [No mint/treasury authority](Percolator/Verify/TypedGovernanceSpecs.lean#L1408) · [Owner-signed unlock](Percolator/Verify/TypedGovernanceSpecs.lean#L887) · [Open epochs protected](Percolator/Verify/TypedIncentivesSpecs.lean#L864). The escrow redemption arithmetic is separate from a complete compiled payment witness.
+**Proof boundary:** [All external-call classes](Percolator/Verify/TypedGovCpiDisjoint.lean#L42) · [No mint/treasury authority](Percolator/Verify/TypedGovernanceSpecs.lean#L1408) · [Owner-signed unlock](Percolator/Verify/TypedGovernanceSpecs.lean#L887) · [Open epochs protected](Percolator/Verify/TypedIncentivesSpecs.lean#L858). The escrow redemption arithmetic is separate from a complete compiled payment witness.
 
 ### 12. Adversarial test fixture — `evil_matcher.so`
 
@@ -169,7 +169,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Limits:** Zero sets no matcher price limit. A signed limit can allow a wider reducing close. End-to-end fee debits and every opening/reducing branch do not all share one proof.
 
-**Proofs:** [Opening spread](Percolator/Verify/TypedCoreExactRules.lean#L1222) · [Signed fields](Percolator/Verify/TypedCoreExactRules.lean#L1073) · [Quote validation](Percolator/Verify/TypedTradeAndLiqSpecs.lean#L29) · [Fee/margin calculation](Percolator/Verify/TypedCoreExactRules.lean#L1107).
+**Proofs:** [Opening spread](Percolator/Verify/TypedCoreExactRules.lean#L1228) · [Signed fields](Percolator/Verify/TypedCoreExactRules.lean#L1079) · [Quote validation](Percolator/Verify/TypedTradeAndLiqSpecs.lean#L29) · [Fee/margin calculation](Percolator/Verify/TypedCoreExactRules.lean#L1113).
 
 ### 5. How fast can prices and funding change?
 
@@ -177,7 +177,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Limits:** Consecutive slots halve movement limits above one basis point; a gap permits the full limit. An empty market with no remaining position basis can reset price with zero funding. Reduced positions can incur bounded rounding costs.
 
-**Proofs:** [Oracle authority](Percolator/Verify/TypedOracleAdapterSpecs.lean#L36) · [Combined clamp and reset](Percolator/Verify/TypedCoreExactRules.lean#L489) · [Conditional rounding bound](Percolator/Verify/TypedCensorshipBounds.lean#L308).
+**Proofs:** [Oracle authority](Percolator/Verify/TypedOracleAdapterSpecs.lean#L36) · [Combined clamp and reset](Percolator/Verify/TypedCoreExactRules.lean#L490) · [Conditional rounding bound](Percolator/Verify/TypedCensorshipBounds.lean#L308).
 
 ### 6. When can I be liquidated?
 
@@ -185,7 +185,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Limits:** Constructive multi-leg liquidation requires coherent, synced portfolio accounting and the stated per-leg accounts, bounds, fees and funded keeper resources. It selects bankruptcy mode for positive bad debt and takeover mode otherwise.
 
-**Proofs:** [Trigger and fee](Percolator/Verify/TypedCoreExactRules.lean#L705) · [Position freshness](Percolator/Verify/TypedTradeAndLiqSpecs.lean#L123) · [Multi-leg execution (#103)](Percolator/Verify/TypedLiqMultiLegComplete.lean#L643) · [Concrete instantiation](Percolator/Verify/TypedLiqMultiLegComplete.lean#L1177).
+**Proofs:** [Trigger and fee](Percolator/Verify/TypedCoreExactRules.lean#L668) · [Position freshness](Percolator/Verify/TypedTradeAndLiqSpecs.lean#L123) · [Multi-leg execution (#103)](Percolator/Verify/TypedLiqMultiLegComplete.lean#L643) · [Concrete instantiation](Percolator/Verify/TypedLiqMultiLegComplete.lean#L1177).
 
 ### 7. Can one market consume my other positions' margin?
 
@@ -235,7 +235,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Limits:** The first 1,000 shares remain locked; pre-existing value can add unallocated shares. Deposits stop during wind-down or excessive fronting. Set minimum shares to limit rounding loss. Exiting with advances outstanding forfeits your portion of those advances. Deposit cooldowns remain even with zero queue delay; delayed exits cap upside while retaining downside. Resolution can write off outstanding fronting.
 
-**Proofs:** [Deposit floor](Percolator/Verify/TypedInsuranceSpecs.lean#L992) · [Slippage bound](Percolator/Verify/TypedInsSlippageAndNoSat.lean#L76) · [Payment formula](Percolator/Verify/TypedInsuranceSpecs.lean#L1412) · [Linked Core execution (#101)](Percolator/Verify/TypedCoreCpiDischarge.lean#L3929) · [Full payment witness](Percolator/Verify/TypedVaultCpiDischarge.lean#L1454) · [Loss-aware interleavings (#107)](Percolator/Verify/TypedCorePoolNavComplete.lean#L1489).
+**Proofs:** [Deposit floor](Percolator/Verify/TypedInsuranceSpecs.lean#L1069) · [Slippage bound](Percolator/Verify/TypedInsSlippageAndNoSat.lean#L76) · [Payment formula](Percolator/Verify/TypedInsuranceSpecs.lean#L1412) · [Linked Core execution (#101)](Percolator/Verify/TypedCoreCpiDischarge.lean#L3929) · [Full payment witness](Percolator/Verify/TypedVaultCpiDischarge.lean#L1454) · [Loss-aware interleavings (#107)](Percolator/Verify/TypedCorePoolNavComplete.lean#L1489).
 
 ### 13. Can I share collateral across markets?
 
@@ -275,7 +275,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Limits:** Price, feed, position, mode, quantity and the worse-priced side's margin checks must pass. A willing taker and actual settlement are still necessary. Wind-down markets have a separate path that can skip a dead feed.
 
-**Proofs:** [Exit restriction](Percolator/Verify/TypedVaultAmmExit.lean#L271) · [Reducing quote](Percolator/Verify/TypedReduceOnlyForward.lean#L676) · [Off-mark Core composition (#104)](Percolator/Verify/TypedReduceOnlyOffMark.lean#L2856) · [Active/terminal feed witness (#114/#115)](Percolator/Verify/TypedVaultSpotAlignedSufficiency.lean#L676).
+**Proofs:** [Exit restriction](Percolator/Verify/TypedVaultAmmExit.lean#L271) · [Reducing quote](Percolator/Verify/TypedReduceOnlyForward.lean#L676) · [Off-mark Core composition (#104)](Percolator/Verify/TypedReduceOnlyOffMark.lean#L2655) · [Active/terminal feed witness (#114/#115)](Percolator/Verify/TypedVaultSpotAlignedSufficiency.lean#L676).
 
 ### 15c. Can someone reset my withdrawal queue or invent shares?
 
@@ -293,7 +293,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Limits:** Existing supply is determined before initialization. Receipt submissions require owner signatures. The combined issuance theorem assumes valid registration and claim histories; it is not a universal Solana mint-supply trace theorem.
 
-**Proofs:** [Schedule](Percolator/Verify/TypedIncentivesSpecs.lean#L2093) · [Receipt signature](Percolator/Verify/TypedIncentivesSpecs.lean#L1054) · [Individual claim](Percolator/Verify/TypedIncentivesSpecs.lean#L216) · [Combined issuance](Percolator/Verify/TypedIncentivesSpecs.lean#L2564) · [Cumulative bound](Percolator/Verify/TypedIncentivesSpecs.lean#L176).
+**Proofs:** [Schedule](Percolator/Verify/TypedIncentivesSpecs.lean#L1991) · [Receipt signature](Percolator/Verify/TypedIncentivesSpecs.lean#L1044) · [Individual claim](Percolator/Verify/TypedIncentivesSpecs.lean#L318) · [Combined issuance](Percolator/Verify/TypedIncentivesSpecs.lean#L2451) · [Cumulative bound](Percolator/Verify/TypedIncentivesSpecs.lean#L270).
 
 ### 17. Can governance redirect future incentives?
 
@@ -301,7 +301,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Limits:** A veto requires more than half the larger of snapshot/live supply and more than original support capped at supply minus one. Veto marking and pending cancellation have separate deadlines. A one-epoch delay can leave just one slot of notice; it does not guarantee time to unwind and withdraw.
 
-**Proofs:** [Activation delay](Percolator/Verify/TypedIncentivesSpecs.lean#L803) · [Open epochs](Percolator/Verify/TypedIncentivesSpecs.lean#L864) · [Minimum notice](Percolator/Verify/TypedIncentivesNotice.lean#L77) · [Veto threshold](Percolator/Verify/TypedVetoComposition.lean#L13) · [Cancellation](Percolator/Verify/TypedVetoComposition.lean#L35) · [New target account frame](Percolator/Verify/TypedIncentivesSpecs.lean#L2122).
+**Proofs:** [Activation delay](Percolator/Verify/TypedIncentivesSpecs.lean#L797) · [Open epochs](Percolator/Verify/TypedIncentivesSpecs.lean#L858) · [Minimum notice](Percolator/Verify/TypedIncentivesNotice.lean#L77) · [Veto threshold](Percolator/Verify/TypedVetoComposition.lean#L13) · [Cancellation](Percolator/Verify/TypedVetoComposition.lean#L35) · [New target account frame](Percolator/Verify/TypedIncentivesSpecs.lean#L2020).
 
 ### 18. What happens to my voting tokens?
 
@@ -335,7 +335,7 @@ The newly closed user-story obligations #100–#104, #106, #108, #112 and #114/#
 | #101 | [Insurance Core discharge](Percolator/Verify/TypedCoreCpiDischarge.lean#L3929), [vault/Core composition](Percolator/Verify/TypedVaultCpiDischarge.lean#L937) and [payment witness](Percolator/Verify/TypedVaultCpiDischarge.lean#L1472) retain concrete wire, balance and deployment conditions. |
 | #102 | [Mixed wind-down exit](Percolator/Verify/TypedWindDownLosingComplete.lean#L413) and [all-claimant sequence](Percolator/Verify/TypedWindDownMulti.lean#L452) cover their specified settlement/claim states. |
 | #103 | [Multi-leg liquidation completeness](Percolator/Verify/TypedLiqMultiLegComplete.lean#L643) requires synced coherent portfolios and supplied per-leg resources. |
-| #104 | [Off-mark matcher/Core reducing execution](Percolator/Verify/TypedReduceOnlyOffMark.lean#L2856) retains explicit price, inventory and paying-side admission conditions. |
+| #104 | [Off-mark matcher/Core reducing execution](Percolator/Verify/TypedReduceOnlyOffMark.lean#L2655) retains explicit price, inventory and paying-side admission conditions. |
 | #105 | **In progress:** strict certification and per-binary SHA-256 ELF refinement composition. No completed production binary/deployment theorem is claimed. |
 | #106 | [Reward account-database trace](Percolator/Verify/TypedRewardAccountDbOpPres.lean#L980), [SPL-burn settlement liveness](Percolator/Verify/TypedRewardAccountDbOpPres.lean#L1023), [wSOL-sink settlement liveness](Percolator/Verify/TypedRewardAccountDbOpPres.lean#L1058), [claim liveness](Percolator/Verify/TypedRewardAccountDbOpPres.lean#L1097) and [multi-transaction witness](Percolator/Verify/TypedRewardAccountDbFinal.lean#L291) cover the modeled auction environment. |
 | #107 | [All-live-op insurance/buffer laws](Percolator/Verify/TypedCoreLiveOpsDischarge.lean#L2842) and [pool interleavings](Percolator/Verify/TypedCorePoolNavComplete.lean#L1489) account for real buffer losses and fronting write-offs. |
