@@ -61,6 +61,12 @@ jobs:
           rows = re.findall(r"'([^']+)' depends on axioms: \[([^\]]*)\]", Path('axioms.log').read_text())
           allowed = {'propext', 'Classical.choice', 'Quot.sound'}
           assert len(rows) == len(expected) == 6 and {n for n, _ in rows} == expected, rows
-          assert all(set(filter(None, a.split(', '))) <= allowed for _, a in rows), rows
+          def parse_axioms(raw):
+              return {item.strip() for item in raw.split(',') if item.strip()}
+
+          # Lean wraps long axiom lists across lines. Keep the allowlist strict.
+          assert parse_axioms('propext,\n Classical.choice,\n Quot.sound') == allowed
+          assert not parse_axioms('propext,\n sorryAx') <= allowed
+          assert all(parse_axioms(a) <= allowed for _, a in rows), rows
           print('PASS: both modules built and all six axiom checks passed.')
           PY
