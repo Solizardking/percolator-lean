@@ -73,76 +73,52 @@ def wBatchHyps : BatchStep0Hyps wFront wStateLoop where
     dsimp only [wStep0Offer, wOffer0] at hx
     exact wNotWall (by decide) (by decide) (by decide) (by decide) hx
   settleL := fun i => by
-    have hBuys : offerTakerBuys wOffer0.mode wOffer0.takerIsLong = false := rfl
-    dsimp only [wStep0Offer]
-    simp only [wFin_zero i, batchFold, batchHdrL, hBuys, Bool.false_eq_true, ↓reduceIte]
+    simp only [wStep0Offer, wFin_zero i, batchFold, batchHdrL, offerTakerBuys, wOffer0]
     decide
   settleS := fun i => by
-    have hBuys : offerTakerBuys wOffer0.mode wOffer0.takerIsLong = false := rfl
-    dsimp only [wStep0Offer]
-    simp only [wFin_zero i, batchFold, batchHdrL, batchHdrS, hBuys, Bool.false_eq_true, ↓reduceIte]
+    simp only [wStep0Offer, wFin_zero i, batchFold, batchHdrL, batchHdrS, offerTakerBuys, wOffer0]
     decide
   fullMmL := fun i => by
-    have hBuys : offerTakerBuys wOffer0.mode wOffer0.takerIsLong = false := rfl
     dsimp only
     rw [(wStep0_px_fq i).2, wLoop_vals.2.2.2.2.2.2.2.2.1]
-    dsimp only [wStep0Offer]
-    simp only [wFin_zero i, batchFold, batchHdrL, hBuys, Bool.false_eq_true, ↓reduceIte]
+    simp only [wStep0Offer, wFin_zero i, batchFold, batchHdrL, offerTakerBuys, wOffer0]
     decide
   fullImL := fun i => by
-    have hBuys : offerTakerBuys wOffer0.mode wOffer0.takerIsLong = false := rfl
     dsimp only
     rw [(wStep0_px_fq i).2, wLoop_vals.2.2.2.2.2.2.2.2.1]
-    dsimp only [wStep0Offer]
-    simp only [wFin_zero i, batchFold, batchHdrL, hBuys, Bool.false_eq_true, ↓reduceIte]
+    simp only [wStep0Offer, wFin_zero i, batchFold, batchHdrL, offerTakerBuys, wOffer0]
     decide
   fullMmS := fun i => by
-    have hBuys : offerTakerBuys wOffer0.mode wOffer0.takerIsLong = false := rfl
     rw [(wStep0_px_fq i).2, wLoop_vals.2.2.2.2.2.2.2.2.1]
-    dsimp only [wStep0Offer]
-    simp only [wFin_zero i, batchFold, batchHdrL, batchHdrS, hBuys, Bool.false_eq_true, ↓reduceIte]
+    simp only [wStep0Offer, wFin_zero i, batchFold, batchHdrL, batchHdrS, offerTakerBuys, wOffer0]
     decide
   fullImS := fun i => by
-    have hBuys : offerTakerBuys wOffer0.mode wOffer0.takerIsLong = false := rfl
     rw [(wStep0_px_fq i).2, wLoop_vals.2.2.2.2.2.2.2.2.1]
-    dsimp only [wStep0Offer]
-    simp only [wFin_zero i, batchFold, batchHdrL, batchHdrS, hBuys, Bool.false_eq_true, ↓reduceIte]
+    simp only [wStep0Offer, wFin_zero i, batchFold, batchHdrL, batchHdrS, offerTakerBuys, wOffer0]
     decide
   fitsRedL := fun i => by
-    have hBuys : offerTakerBuys wOffer0.mode wOffer0.takerIsLong = false := rfl
     rw [(wStep0_px_fq i).2, wLoop_vals.2.2.2.2.2.2.2.2.1]
-    dsimp only [wStep0Offer]
-    simp only [wFin_zero i, batchFold, batchHdrL, batchHdrS, hBuys, Bool.false_eq_true, ↓reduceIte]
+    simp only [wStep0Offer, wFin_zero i, batchFold, batchHdrL, batchHdrS, offerTakerBuys, wOffer0]
     decide
   fitsRedS := fun i => by
-    have hBuys : offerTakerBuys wOffer0.mode wOffer0.takerIsLong = false := rfl
     rw [(wStep0_px_fq i).2, wLoop_vals.2.2.2.2.2.2.2.2.1]
-    dsimp only [wStep0Offer]
-    simp only [wFin_zero i, batchFold, batchHdrL, batchHdrS, hBuys, Bool.false_eq_true, ↓reduceIte]
+    simp only [wStep0Offer, wFin_zero i, batchFold, batchHdrL, batchHdrS, offerTakerBuys, wOffer0]
     decide
   payS := fun i => by
-    have hBuys : offerTakerBuys wOffer0.mode wOffer0.takerIsLong = false := rfl
     rw [(wStep0_px_fq i).1, (wStep0_px_fq i).2, wLoop_vals.2.2.2.2.2.2.2.2.1]
-    dsimp only [wStep0Offer]
-    simp only [wFin_zero i, batchFold, batchHdrL, batchHdrS, hBuys, Bool.false_eq_true, ↓reduceIte]
+    simp only [wStep0Offer, wFin_zero i, batchFold, batchHdrL, batchHdrS, offerTakerBuys, wOffer0]
     decide
   recvL := fun i => by
-    have hBuys : offerTakerBuys wOffer0.mode wOffer0.takerIsLong = false := rfl
     rw [(wStep0_px_fq i).1, (wStep0_px_fq i).2, wLoop_vals.2.2.2.2.2.2.2.2.1]
-    dsimp only [wStep0Offer]
-    simp only [wFin_zero i, batchFold, batchHdrL, batchHdrS, hBuys, Bool.false_eq_true, ↓reduceIte]
+    simp only [wStep0Offer, wFin_zero i, batchFold, batchHdrL, batchHdrS, offerTakerBuys, wOffer0]
     decide
   payL := fun i => by
-    have hBuys : offerTakerBuys wOffer0.mode wOffer0.takerIsLong = false := rfl
     rw [(wStep0_px_fq i).1, (wStep0_px_fq i).2, wLoop_vals.2.2.2.2.2.2.2.2.1]
-    dsimp only [wStep0Offer]
-    simp only [wFin_zero i, batchFold, batchHdrL, batchHdrS, hBuys, Bool.false_eq_true, ↓reduceIte]
+    simp only [wStep0Offer, wFin_zero i, batchFold, batchHdrL, batchHdrS, offerTakerBuys, wOffer0]
     decide
   recvS := fun i => by
-    have hBuys : offerTakerBuys wOffer0.mode wOffer0.takerIsLong = false := rfl
     rw [(wStep0_px_fq i).1, (wStep0_px_fq i).2, wLoop_vals.2.2.2.2.2.2.2.2.1]
-    dsimp only [wStep0Offer]
-    simp only [wFin_zero i, batchFold, batchHdrL, batchHdrS, hBuys, Bool.false_eq_true, ↓reduceIte]
+    simp only [wStep0Offer, wFin_zero i, batchFold, batchHdrL, batchHdrS, offerTakerBuys, wOffer0]
     decide
   multiGateL := fun i _ hLt => by
     rw [(wStep0_px_fq i).1] at hLt

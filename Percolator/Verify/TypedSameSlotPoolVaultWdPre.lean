@@ -13,6 +13,7 @@ open Percolator.Verify.TypedShareLedgerTrace Percolator.Verify.TypedShareLedgerO
 open Percolator.Verify.TypedShareLedgerVault Percolator.Verify.TypedShareLedgerVaultOps
 open Percolator.Verify.TypedShareLedgerVaultWithdraw
 open Percolator.Verify.TypedShareLedgerVaultWithdrawCommit
+open Percolator.Verify.TypedSameSlotPoolTypes
 open Percolator.Verify.TypedSameSlotPoolVaultDepCfg
 
 structure WdPreBundle {progId : Pubkey} {c : Chain} {metas : List TxAccMeta}
@@ -100,88 +101,52 @@ theorem wd_pre_bundle {progId : Pubkey} {c : Chain} {metas : List TxAccMeta}
       omega
     rw [hixEq, UInt64.toNat_ofNat', Nat.mod_eq_of_lt hlt] at h9
     exact h9
-  have hlen0 : (b.acct 0).data.size = PvOff.size.toNat := by
-    have hv := entry.vaultSize
-    rw [ev, serializeTxWithCpi_readU64] at hv
-    have hl : b.sPre.readU64 (b.slotPtr 0 + ABI.accDataLenOffset) =
-        UInt64.ofNat (b.acct 0).data.size := (hinfo 0).2.2.2.2.2.2.1
-    have hv' : b.sPre.readU64 (b.slotPtr 0 + ABI.accDataLenOffset) = PvOff.size := hv
-    rw [hv'] at hl
-    have hn := congrArg UInt64.toNat hl.symm
-    have hlt : (b.acct 0).data.size < 2 ^ 64 := by
-      have := (hinfo 0).2.1
-      omega
-    rwa [UInt64.toNat_ofNat', Nat.mod_eq_of_lt hlt] at hn
-  have hlen1 : (b.acct 1).data.size = PvRecOff.size.toNat := by
-    have hr := entry.receiptSize
-    rw [er, serializeTxWithCpi_readU64] at hr
-    have hl : b.sPre.readU64 (b.slotPtr 1 + ABI.accDataLenOffset) =
-        UInt64.ofNat (b.acct 1).data.size := (hinfo 1).2.2.2.2.2.2.1
-    have hr' : b.sPre.readU64 (b.slotPtr 1 + ABI.accDataLenOffset) = PvRecOff.size := hr
-    rw [hr'] at hl
-    have hn := congrArg UInt64.toNat hl.symm
-    have hlt : (b.acct 1).data.size < 2 ^ 64 := by
-      have := (hinfo 1).2.1
-      omega
-    rwa [UInt64.toNat_ofNat', Nat.mod_eq_of_lt hlt] at hn
-  have hown0 : (b.acct 0).owner = progId := by
-    have h := entry.vaultOwner
-    rw [ev, hpidEq, accOwner, serializeTxWithCpi_readPubkey, serializeTxWithCpi_readPubkey] at h
-    have h' : readPubkey b.sPre (AccountView.ownerPtr (b.slotPtr 0)) =
-        readPubkey b.sPre b.progIdPtr := h
-    have hl : readPubkey b.sPre (AccountView.ownerPtr (b.slotPtr 0)) = (b.acct 0).owner :=
-      (hinfo 0).2.2.2.2.1
-    exact hl.symm.trans (h'.trans (serializeTx_progId_eq c metas signers ix progId bounds))
-  have hown1 : (b.acct 1).owner = progId := by
-    have h := entry.receiptOwner
-    rw [er, hpidEq, accOwner, serializeTxWithCpi_readPubkey, serializeTxWithCpi_readPubkey] at h
-    have h' : readPubkey b.sPre (AccountView.ownerPtr (b.slotPtr 1)) =
-        readPubkey b.sPre b.progIdPtr := h
-    have hl : readPubkey b.sPre (AccountView.ownerPtr (b.slotPtr 1)) = (b.acct 1).owner :=
-      (hinfo 1).2.2.2.2.1
-    exact hl.symm.trans (h'.trans (serializeTx_progId_eq c metas signers ix progId bounds))
-  have hwr0 : TxCommitFrame.WritableSlot b 0 := by
-    have h := entry.vaultWritable
-    rw [ev, serializeTxWithCpi_readU8] at h
-    exact ⟨nd 0, (hinfo 0).2.2.2.2.2.2.2.2.1.mp h⟩
-  have hwr1 : TxCommitFrame.WritableSlot b 1 := by
-    have h := entry.receiptWritable
-    rw [er, serializeTxWithCpi_readU8] at h
-    exact ⟨nd 1, (hinfo 1).2.2.2.2.2.2.2.2.1.mp h⟩
+  have hmem : (serializeTxWithCpi c metas signers ix progId hCpi).mem = b.sPre.mem := rfl
+  have hdr (i : Fin 11) : AccMemUnchanged b.sPre
+      (serializeTxWithCpi c metas signers ix progId hCpi) (b.slotPtr i.val) 88 :=
+    fun _ _ => rfl
+  have hprog := progId_read_of_mem b (by decide) (nd 0) hmem
+  have hlen0 : (b.acct 0).data.size = PvOff.size.toNat :=
+    slot_size_eq_of_hdr b (nd 0) (hdr 0) (ev ▸ entry.vaultSize)
+  have hlen1 : (b.acct 1).data.size = PvRecOff.size.toNat :=
+    slot_size_eq_of_hdr b (nd 1) (hdr 1) (er ▸ entry.receiptSize)
+  have hown0 : (b.acct 0).owner = progId :=
+    slot_owner_of_hdr b (nd 0) (hdr 0) (Eq.trans (by
+      simpa only [Fin.val_zero, TxSlotBundle.slotPtr, TxSlotBundle.specs, TxSlotBundle.progIdPtr,
+        ev, hpidEq] using entry.vaultOwner) hprog)
+  have hown1 : (b.acct 1).owner = progId :=
+    slot_owner_of_hdr b (nd 1) (hdr 1) (Eq.trans (by
+      simpa only [Fin.val_one, Nat.zero_add, TxSlotBundle.slotPtr, TxSlotBundle.specs,
+        TxSlotBundle.progIdPtr, er, hpidEq] using entry.receiptOwner) hprog)
+  have hwr0 : TxCommitFrame.WritableSlot b 0 :=
+    slot_writable_of_mem b (nd 0) hmem (ev ▸ entry.vaultWritable)
+  have hwr1 : TxCommitFrame.WritableSlot b 1 :=
+    slot_writable_of_mem b (nd 1) hmem (er ▸ entry.receiptWritable)
   have hOldMag : b.sPre.readU32 (b.dataPtr 1 + PvRecOff.magic) = MAGIC_PVREC := by
     have h := entry.receiptMagic
-    rw [er, serializeTxWithCpi_readU32] at h
-    exact h
+    rwa [er, serializeTxWithCpi_readU32] at h
   have hOldVault : readPubkey b.sPre (b.dataPtr 1 + PvRecOff.vault) = b.key 0 := by
     have h := entry.receiptVault
     rw [er, ev, accKey, serializeTxWithCpi_readPubkey, serializeTxWithCpi_readPubkey] at h
-    have h' : readPubkey b.sPre (b.dataPtr 1 + PvRecOff.vault) =
-        readPubkey b.sPre (AccountView.keyPtr (b.slotPtr 0)) := h
-    exact h'.trans (hinfo 0).2.2.2.1
+    exact h.trans (hinfo 0).2.2.2.1
   have hOldOwner : readPubkey b.sPre (b.dataPtr 1 + PvRecOff.owner) = b.key 2 := by
     have h := hRecOwn
     rw [er, eo, accKey, serializeTxWithCpi_readPubkey, serializeTxWithCpi_readPubkey] at h
-    have h' : readPubkey b.sPre (b.dataPtr 1 + PvRecOff.owner) =
-        readPubkey b.sPre (AccountView.keyPtr (b.slotPtr 2)) := h
-    exact h'.trans (hinfo 2).2.2.2.1
+    exact h.trans (hinfo 2).2.2.2.1
   have sp0 : FrameAuto.WithinSlot b 0 (b.dataPtr 0) PvOff.size :=
     FrameAuto.slot_data_span (nd 0) (by omega)
   have sp1 : FrameAuto.WithinSlot b 1 (b.dataPtr 1) PvRecOff.size :=
     FrameAuto.slot_data_span (nd 1) (by omega)
-  have sp1F : FrameAuto.WithinSlot b 1 (b.slotPtr 1) 240 := by
-    simpa only [UInt64.add_zero, show ((1 : Fin 11) : Nat) = 1 from rfl] using
-      FrameAuto.slot_subspan (b := b) (i := 1) (off := 0) (w := 240) (nd 1) (by
-        simp only [FrameAuto.slotSize, UInt64.toNat_zero, Nat.zero_add]
-        have : (240 : UInt64).toNat = 240 := rfl
-        have : ABI.maxPermittedDataIncrease.toNat = 10240 := rfl
-        omega)
-  have sp2H : FrameAuto.WithinSlot b 2 (b.slotPtr 2) 88 := by
-    simpa only [UInt64.add_zero, show ((2 : Fin 11) : Nat) = 2 from rfl] using
-      FrameAuto.slot_subspan (b := b) (i := 2) (off := 0) (w := 88) (nd 2) (by
-        simp only [FrameAuto.slotSize, UInt64.toNat_zero, Nat.zero_add]
-        have : (88 : UInt64).toNat = 88 := rfl
-        have : ABI.maxPermittedDataIncrease.toNat = 10240 := rfl
-        omega)
+  have sp1F : FrameAuto.WithinSlot b 1 (b.slotPtr 1) 240 :=
+    slot_subspan_zero b (nd 1) (by
+      have : (240 : UInt64).toNat = 240 := rfl
+      have : ABI.maxPermittedDataIncrease.toNat = 10240 := rfl
+      omega)
+  have sp2H : FrameAuto.WithinSlot b 2 (b.slotPtr 2) 88 :=
+    slot_subspan_zero b (nd 2) (by
+      have : (88 : UInt64).toNat = 88 := rfl
+      have : ABI.maxPermittedDataIncrease.toNat = 10240 := rfl
+      omega)
   exact ⟨b, nd, ev, er, eo, ed, edx, epfl, eauth, emt, edv, etp, epr, hcntNat, hixEq, hIxLen,
     hwr0, hwr1, hown0, hown1, hlen0, hlen1, hOldMag, hOldVault, hOldOwner, sp0, sp1, sp1F, sp2H,
     ev ▸ FrameAuto.slot_spanValid sp0 (nd 0), er ▸ FrameAuto.slot_spanValid sp1 (nd 1),

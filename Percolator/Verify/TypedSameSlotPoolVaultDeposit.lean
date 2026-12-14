@@ -143,7 +143,6 @@ private theorem dep_cpi_same_slot {p : Pool} {c : Chain} {metas : List TxAccMeta
     exact takeover_one_cpi_assigned_zero i key exec henvU.1 hstep hcapU hrej
       (fun h => hno (hU.1.symm.trans h)) hyes
   let mid := commitTx c metas signers staged
-  let post := commitTx c metas signers t
   have hMidPool : ∃ v, mid.accts p.key = some v ∧ v.owner = p.program := by
     by_cases hk0 : p.key = b.key 0
     · rw [hk0]
@@ -169,94 +168,7 @@ private theorem dep_cpi_same_slot {p : Pool} {c : Chain} {metas : List TxAccMeta
         omega
       obtain ⟨vm, hvm, hown, _, _⟩ := st.outFrame.present p.key v0 (fun hc => hc.elim hk0 hk1) hv0
       exact ⟨vm, hvm, hown.trans (by simpa only [Chain.acctOrEmpty, hv0] using hInv.vaultOwned)⟩
-  have hTim : timing p post = timing p mid := by
-    obtain ⟨am, ham, hown⟩ := hMidPool
-    have hdata : (post.acctOrEmpty p.key).data = (mid.acctOrEmpty p.key).data := by
-      by_cases wr : metaIsWritable metas p.key = true
-      · obtain ⟨j, hj, keyEq, ndj, lookup⟩ := commitTx_writable_slot c metas signers staged wr
-        let i : OriginalSlotIndex (txAccSpecs c metas signers) :=
-          ⟨⟨j, by simpa only [txAccSpecs_length] using hj⟩, ndj⟩
-        have same : readChainAcctFromSlot staged p.key (L.slotPtr i)
-            (c.acctOrEmpty p.key).executable = am := Option.some.inj (lookup.symm.trans ham)
-        have hOwnS : readPubkey staged (L.ownerPtr i) = p.program := by
-          change (readChainAcctFromSlot staged p.key (L.slotPtr i)
-            (c.acctOrEmpty p.key).executable).owner = p.program
-          rw [same, hown]
-        have hEq := hOwned i p.key (c.acctOrEmpty p.key).executable hOwnS
-        have hPost : post.accts p.key = some (readChainAcctFromSlot t p.key (L.slotPtr i)
-            (c.acctOrEmpty p.key).executable) :=
-          commitTx_writable_at_slot c metas signers t wr hj keyEq ndj
-        change (match post.accts p.key with | some a => a | none => _).data =
-          (match mid.accts p.key with | some a => a | none => _).data
-        rw [hPost, ham]
-        exact hEq.2.trans (congrArg ChainAcct.data same)
-      · have ro := Bool.eq_false_iff.mpr wr
-        have hEq : post.accts p.key = mid.accts p.key :=
-          (commitTx_readOnly_eq c metas signers t ro).trans
-            (commitTx_readOnly_eq c metas signers staged ro).symm
-        simp only [Chain.acctOrEmpty, hEq]
-    unfold timing
-    simp only [hk, hdata]
-  refine ⟨hTim, ?_⟩
-  intro r
-  unfold rights
-  rw [hTim]
-  change eligible (timing p mid) c.slot.toNat (receipt p post r) ≤
-    eligible (timing p mid) c.slot.toNat (receipt p mid r)
-  by_cases hcond : (liveReceiptB vaultReceiptLayout p.program p.key post r &&
-      (byteArrayReadPubkey (post.acctOrEmpty r).data PvRecOff.owner.toNat == p.owner)) = true
-  · by_cases wr : metaIsWritable metas r = true
-    · simp only [Bool.and_eq_true] at hcond
-      have hlive := hcond.1
-      unfold liveReceiptB at hlive
-      cases hp : post.accts r with
-      | none =>
-          simp only [hp] at hlive
-          cases hlive
-      | some bp =>
-          simp only [hp, Bool.and_eq_true, beq_iff_eq] at hlive
-          obtain ⟨j, hj, keyEq, ndj, lookup⟩ := commitTx_writable_slot c metas signers t wr
-          let i : OriginalSlotIndex (txAccSpecs c metas signers) :=
-            ⟨⟨j, by simpa only [txAccSpecs_length] using hj⟩, ndj⟩
-          have same : readChainAcctFromSlot t r (L.slotPtr i) (c.acctOrEmpty r).executable = bp :=
-            Option.some.inj (lookup.symm.trans hp)
-          by_cases hOwnS : readPubkey staged (L.ownerPtr i) = p.program
-          · have hEq := hOwned i r (c.acctOrEmpty r).executable hOwnS
-            have hMid : mid.accts r = some (readChainAcctFromSlot staged r (L.slotPtr i)
-                (c.acctOrEmpty r).executable) :=
-              commitTx_writable_at_slot c metas signers staged wr hj keyEq ndj
-            have hdat : (post.acctOrEmpty r).data = (mid.acctOrEmpty r).data := by
-              change (match post.accts r with | some a => a | none => _).data =
-                (match mid.accts r with | some a => a | none => _).data
-              rw [hp, hMid, ← same]
-              exact hEq.2
-            have hRecEq : receipt p post r = receipt p mid r := by
-              unfold receipt liveReceiptB
-              rw [hk, hp, hMid, hdat, ← same]
-              dsimp only
-              simp only [hEq.1, hEq.2]
-            rw [hRecEq]
-            exact Nat.le_refl _
-          · have hOwnT : readPubkey t (L.ownerPtr i) = p.program := by
-              change (readChainAcctFromSlot t r (L.slotPtr i)
-                (c.acctOrEmpty r).executable).owner = p.program
-              rw [same, hlive.1.1.1]
-            have hZero := hAssigned i r (c.acctOrEmpty r).executable hOwnS hOwnT
-            rw [same, hlive.1.2] at hZero
-            exact False.elim (by cases hZero)
-    · have ro := Bool.eq_false_iff.mpr wr
-      have hEq : post.accts r = mid.accts r :=
-        (commitTx_readOnly_eq c metas signers t ro).trans
-          (commitTx_readOnly_eq c metas signers staged ro).symm
-      rw [receipt_eq_of_acct_eq hEq]
-      exact Nat.le_refl _
-  · have hzero : rights p post r = 0 :=
-      vault_rights_zero_of_cond_false hk (Bool.eq_false_iff.mpr hcond)
-    unfold rights at hzero
-    rw [hTim] at hzero
-    change eligible (timing p mid) c.slot.toNat (receipt p post r) = 0 at hzero
-    rw [hzero]
-    exact Nat.zero_le _
+  exact vault_mid_to_post hk bounds hMidPool hOwned hAssigned
 
 theorem vault_deposit_step {p : Pool} {c : Chain}
     {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}

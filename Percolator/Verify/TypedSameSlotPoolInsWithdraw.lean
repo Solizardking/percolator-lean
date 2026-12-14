@@ -23,18 +23,6 @@ open Percolator.Verify.TypedSameSlotPoolInsNonLiq
 open Percolator.Verify.TypedSameSlotPoolInsDeposit
 open Percolator.Verify.TypedSameSlotPoolInsWdSetup
 
-private theorem rights_zero_of_cond_false {p : Pool} {c : Chain} {r : Pubkey}
-    (hk : p.kind = .insurance ∨ p.kind = .buffer)
-    (hf : (liveReceiptB insReceiptLayout p.program p.key c r &&
-      (byteArrayReadPubkey (c.acctOrEmpty r).data InsRecOff.owner.toNat == p.owner)) = false) :
-    rights p c r = 0 := by
-  have hrc : receipt p c r = ⟨0, 0, 0, 0⟩ := by
-    unfold receipt
-    rcases hk with h | h
-    · simp only [h, hf, Bool.false_eq_true, ite_false]
-    · simp only [h, hf, Bool.false_eq_true, ite_false]
-  simp only [rights, hrc, eligible_zero_clock]
-
 private theorem ins_wd_of_readback {p : Pool} {c post : Chain}
     {metas : List TxAccMeta} {ix : ByteArray}
     (hk : p.kind = .insurance ∨ p.kind = .buffer) (inv : PoolLedger p c)
@@ -49,33 +37,26 @@ private theorem ins_wd_of_readback {p : Pool} {c post : Chain}
       byteArrayRead (post.acctOrEmpty p.key).data InsPoolOff.poolKind.toNat =
         byteArrayRead (c.acctOrEmpty p.key).data InsPoolOff.poolKind.toNat := by
     by_cases hp0 : p.key = rb.poolKey
-    · refine ⟨?_, ?_⟩
-      · unfold timing
-        rw [hp0]
-        rcases hk with h | h
-        · simp only [h, rb.poolCool, rb.poolDelay]
-        · simp only [h, rb.poolCool, rb.poolDelay]
-      · rw [hp0]
-        exact rb.poolKind
+    · refine ⟨?_, hp0 ▸ rb.poolKind⟩
+      unfold timing
+      rw [hp0]
+      rcases hk with h | h
+      all_goals simp only [h, rb.poolCool, rb.poolDelay]
     · obtain ⟨keys, dead, invLed⟩ := ins_live_of_ledger hk inv
       obtain ⟨pa, hpa, hpaOwn, hpaSz, _⟩ := invLed.poolLive
       have hpaE : c.acctOrEmpty p.key = pa := AgaveAuto.acctOrEmpty_eq_of_lookup hpa
-      have hne1 : p.key ≠ rb.recKey := by
-        intro h
+      have hne1 : p.key ≠ rb.recKey := fun h => by
         have h1 := rb.recSize
         rw [← h, hpaE, hpaSz] at h1
         exact (by decide : InsPoolOff.size.toNat ≠ InsRecOff.size.toNat) h1
       exact rb.otherPool hp0 hne1 (hpaE ▸ hpaOwn)
   refine ⟨hpool.1, hpool.2, ?_⟩
   intro r
-  have hne01 : rb.poolKey ≠ rb.recKey := by
-    intro h
+  have hne01 : rb.poolKey ≠ rb.recKey := fun h => by
     have h1 := rb.poolMagic
     have h2 := rb.recPostMagic
-    change byteArrayReadU32 (post.acctOrEmpty rb.poolKey).data 0 = MAGIC_INS_POOL at h1
-    change byteArrayReadU32 (post.acctOrEmpty rb.recKey).data 0 = MAGIC_INS_RECPT at h2
-    rw [h, h2] at h1
-    exact (by decide : MAGIC_INS_RECPT ≠ MAGIC_INS_POOL) h1
+    rw [h] at h1
+    exact (by decide : MAGIC_INS_RECPT ≠ MAGIC_INS_POOL) (h2.symm.trans h1)
   by_cases hr0 : r = rb.poolKey
   · rw [hr0]
     have hnl : liveReceiptB insReceiptLayout p.program p.key post rb.poolKey = false := by
@@ -85,11 +66,10 @@ private theorem ins_wd_of_readback {p : Pool} {c post : Chain}
         have h1 := rb.poolMagic
         rw [AgaveAuto.acctOrEmpty_eq_of_lookup ha] at h1
         change byteArrayReadU32 a.data 0 = MAGIC_INS_POOL at h1
-        rw [hmag] at h1
-        exact False.elim ((by decide : MAGIC_INS_RECPT ≠ MAGIC_INS_POOL) h1)
+        exact False.elim ((by decide : MAGIC_INS_RECPT ≠ MAGIC_INS_POOL) (hmag.symm.trans h1))
     have hnot : ¬ (rb.poolKey = p.key ∧ rb.ownKey = p.owner ∧ rb.recKey = rb.poolKey) :=
       fun h => hne01 h.2.2.symm
-    rw [rights_zero_of_cond_false hk (by simp only [hnl, Bool.false_and])]
+    rw [ins_rights_zero_of_not_live hk hnl]
     simp only [hnot, ite_false]
     exact Nat.zero_le _
   · by_cases hr1 : r = rb.recKey
@@ -105,8 +85,7 @@ private theorem ins_wd_of_readback {p : Pool} {c post : Chain}
               have hsz0 : (c.acctOrEmpty rb.recKey).data.size = 0 := by
                 simp only [Chain.acctOrEmpty, hc]
                 rfl
-              rw [rb.recSize] at hsz0
-              exact False.elim ((by decide : InsRecOff.size.toNat ≠ 0) hsz0)
+              exact False.elim ((by decide : InsRecOff.size.toNat ≠ 0) (rb.recSize.symm.trans hsz0))
           | some a =>
               have hae : c.acctOrEmpty rb.recKey = a := AgaveAuto.acctOrEmpty_eq_of_lookup hc
               exact liveReceiptB_iff.mpr ⟨a, hc, hae ▸ rb.recOwner, hae ▸ rb.recSize,
@@ -124,8 +103,7 @@ private theorem ins_wd_of_readback {p : Pool} {c post : Chain}
                InsRecOff.withdrawUnlockSlot.toNat).toNat⟩ := by
           unfold receipt
           rcases hk with h | h
-          · simp only [h, hpreLive, hpreOwn, Bool.and_self, ite_true]
-          · simp only [h, hpreLive, hpreOwn, Bool.and_self, ite_true]
+          all_goals simp only [h, hpreLive, hpreOwn, Bool.and_self, ite_true]
         have htime : timing p c =
             ⟨(byteArrayReadU64 (c.acctOrEmpty rb.poolKey).data InsPoolOff.cooldownSlots.toNat).toNat,
              (byteArrayReadU64 (c.acctOrEmpty rb.poolKey).data
@@ -133,8 +111,7 @@ private theorem ins_wd_of_readback {p : Pool} {c post : Chain}
           unfold timing
           rw [← hp0]
           rcases hk with h | h
-          · simp only [h]
-          · simp only [h]
+          all_goals simp only [h]
         have hrcPostLe : (receipt p post rb.recKey).pending ≤
               (byteArrayReadU64 (post.acctOrEmpty rb.recKey).data
                 InsRecOff.pendingWithdrawShares.toNat).toNat ∧
@@ -142,11 +119,8 @@ private theorem ins_wd_of_readback {p : Pool} {c post : Chain}
               (byteArrayReadU64 (post.acctOrEmpty rb.recKey).data InsRecOff.shares.toNat).toNat := by
           unfold receipt
           rcases hk with h | h
-          · simp only [h]
-            split
-            · exact ⟨Nat.le_refl _, Nat.le_refl _⟩
-            · exact ⟨Nat.zero_le _, Nat.zero_le _⟩
-          · simp only [h]
+          all_goals
+            simp only [h]
             split
             · exact ⟨Nat.le_refl _, Nat.le_refl _⟩
             · exact ⟨Nat.zero_le _, Nat.zero_le _⟩
@@ -171,11 +145,10 @@ private theorem ins_wd_of_readback {p : Pool} {c post : Chain}
           fun h => hmatch ⟨h.1, h.2.1⟩
         rw [ite_eq_right_iff.mpr (fun h => False.elim (hnot h)), Nat.add_zero]
         by_cases hp0 : rb.poolKey = p.key
-        · have hneOwn : rb.ownKey ≠ p.owner := fun h => hmatch ⟨hp0, h⟩
-          have hno : (byteArrayReadPubkey (post.acctOrEmpty rb.recKey).data
+        · have hno : (byteArrayReadPubkey (post.acctOrEmpty rb.recKey).data
               InsRecOff.owner.toNat == p.owner) = false :=
-            beq_false_of_ne (rb.recPostOwn.symm ▸ hneOwn)
-          rw [rights_zero_of_cond_false hk (by simp only [hno, Bool.and_false])]
+            beq_false_of_ne (rb.recPostOwn.symm ▸ fun h => hmatch ⟨hp0, h⟩)
+          rw [ins_rights_zero_of_not_owner hk hno]
           exact Nat.zero_le _
         · have hnl : liveReceiptB insReceiptLayout p.program p.key post rb.recKey = false := by
             cases hl : liveReceiptB insReceiptLayout p.program p.key post rb.recKey
@@ -185,7 +158,7 @@ private theorem ins_wd_of_readback {p : Pool} {c post : Chain}
               change byteArrayReadPubkey a.data InsRecOff.pool.toNat = p.key at hbp
               rw [AgaveAuto.acctOrEmpty_eq_of_lookup ha, hbp] at h1
               exact False.elim (hp0 h1.symm)
-          rw [rights_zero_of_cond_false hk (by simp only [hnl, Bool.false_and])]
+          rw [ins_rights_zero_of_not_live hk hnl]
           exact Nat.zero_le _
     · have hnot : ¬ (rb.poolKey = p.key ∧ rb.ownKey = p.owner ∧ rb.recKey = r) :=
         fun h => hr1 h.2.2.symm
@@ -247,9 +220,8 @@ theorem ins_withdraw_step {p : Pool} {c : Chain}
             (insStepFlow p c metas signers ix hCpi).burn else 0) =
             (if rb.poolKey = p.key ∧ rb.ownKey = p.owner ∧ rb.recKey = r then
               (byteArrayReadU64 ix 1).toNat else 0) := by
-          unfold insStepFlow
+          unfold insStepFlow mkStepFlow
           rw [hrun]
-          dsimp only
           rw [rb.meta0, rb.meta1, rb.meta2, hop2]
           by_cases hm : rb.poolKey = p.key ∧ rb.ownKey = p.owner
           · have h2ne1 : ¬ ((2 : UInt8) = 1) := by decide

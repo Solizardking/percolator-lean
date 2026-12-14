@@ -227,31 +227,24 @@ theorem batchLoopInv_step {f : MatcherFront} {sLoop sN : SvmState}
     have hNe := hNeOf i hi
     by_cases hbi : offerTakerBuys (B.off i).o.mode (B.off i).o.takerIsLong = true
     · simp only [offerLongPfl, hbi, ↓reduceIte]
-      have hNeSl : (B.off i).slotL ≠ O.lpSlot :=
-        fun e => B.slotDisjLp idx i hNe (by simpa only [BatchStep0Offer.lpSlot, hbi, ↓reduceIte] using e.symm)
-      exact (hSibLp _ (B.off i).hiL hNeSl).trans (by
-        simpa only [offerLongPfl, hbi, ↓reduceIte] using I.hLegL i (Nat.le_of_succ_le hi))
+      exact (hSibLp _ (B.off i).hiL fun e => B.slotDisjLp idx i hNe
+        (by simpa only [BatchStep0Offer.lpSlot, hbi, ↓reduceIte] using e.symm)).trans
+        (by simpa only [offerLongPfl, hbi, ↓reduceIte] using I.hLegL i (Nat.le_of_succ_le hi))
     · simp only [offerLongPfl, hbi, Bool.false_eq_true, ↓reduceIte]
-      have hNeSl : (B.off i).slotL ≠ O.takerSlot :=
-        fun e => B.slotDisjTaker idx i hNe (by
-          simpa only [BatchStep0Offer.takerSlot, hbi, Bool.false_eq_true, ↓reduceIte] using e.symm)
-      exact (hSibTaker _ (B.off i).hiL hNeSl).trans (by
-        simpa only [offerLongPfl, hbi, Bool.false_eq_true, ↓reduceIte] using I.hLegL i (Nat.le_of_succ_le hi))
+      exact (hSibTaker _ (B.off i).hiL fun e => B.slotDisjTaker idx i hNe
+        (by simpa only [BatchStep0Offer.takerSlot, hbi, Bool.false_eq_true, ↓reduceIte] using e.symm)).trans
+        (by simpa only [offerLongPfl, hbi, Bool.false_eq_true, ↓reduceIte] using I.hLegL i (Nat.le_of_succ_le hi))
   · intro i hi
     have hNe := hNeOf i hi
     by_cases hbi : offerTakerBuys (B.off i).o.mode (B.off i).o.takerIsLong = true
     · simp only [offerShortPfl, hbi, ↓reduceIte]
-      have hNeSl : (B.off i).slotS ≠ O.takerSlot :=
-        fun e => B.slotDisjTaker idx i hNe
-          (by simpa only [BatchStep0Offer.takerSlot, hbi, ↓reduceIte] using e.symm)
-      exact (hSibTaker _ (B.off i).hiS hNeSl).trans (by
-        simpa only [offerShortPfl, hbi, ↓reduceIte] using I.hLegS i (Nat.le_of_succ_le hi))
+      exact (hSibTaker _ (B.off i).hiS fun e => B.slotDisjTaker idx i hNe
+        (by simpa only [BatchStep0Offer.takerSlot, hbi, ↓reduceIte] using e.symm)).trans
+        (by simpa only [offerShortPfl, hbi, ↓reduceIte] using I.hLegS i (Nat.le_of_succ_le hi))
     · simp only [offerShortPfl, hbi, Bool.false_eq_true, ↓reduceIte]
-      have hNeSl : (B.off i).slotS ≠ O.lpSlot :=
-        fun e => B.slotDisjLp idx i hNe (by
-          simpa only [BatchStep0Offer.lpSlot, hbi, Bool.false_eq_true, ↓reduceIte] using e.symm)
-      exact (hSibLp _ (B.off i).hiS hNeSl).trans (by
-        simpa only [offerShortPfl, hbi, Bool.false_eq_true, ↓reduceIte] using I.hLegS i (Nat.le_of_succ_le hi))
+      exact (hSibLp _ (B.off i).hiS fun e => B.slotDisjLp idx i hNe
+        (by simpa only [BatchStep0Offer.lpSlot, hbi, Bool.false_eq_true, ↓reduceIte] using e.symm)).trans
+        (by simpa only [offerShortPfl, hbi, Bool.false_eq_true, ↓reduceIte] using I.hLegS i (Nat.le_of_succ_le hi))
   · intro i hi
     have hNe := hNeOf i hi
     have hMidNe := B.midDisj idx i hNe

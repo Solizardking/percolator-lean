@@ -90,88 +90,81 @@ theorem spMeta_mulDiv64 (a b d : UInt64) : PresSpMeta (Math.mulDiv64 a b d) :=
     · rw [hEq]
       exact ⟨rfl, u64_sub_mod8 s.stackSp 8 rfl⟩⟩
 
-theorem spMeta_checkedAdd64 (a b : UInt64) : PresSpMeta (checkedAdd64 a b) := by
-  unfold checkedAdd64
-  exact .bind (.req ..) fun _ => .pure _
+theorem spMeta_checkedAdd64 (a b : UInt64) : PresSpMeta (checkedAdd64 a b) :=
+  .bind (.req ..) fun _ => .pure _
 
 theorem spMeta_checkedSub64 (a b : UInt64) (e : UInt64 := Err.arithmeticOverflow) :
-    PresSpMeta (checkedSub64 a b e) := by
-  unfold checkedSub64
-  exact .bind (.req ..) fun _ => .pure _
+    PresSpMeta (checkedSub64 a b e) := .bind (.req ..) fun _ => .pure _
 
-theorem spMeta_mulDiv64Ceil (a b d : UInt64) : PresSpMeta (Math.mulDiv64Ceil a b d) := by
-  unfold Math.mulDiv64Ceil
-  exact .bind (.req ..) fun _ => .ite (fun _ => .pure _) fun _ =>
-    .bind (spMeta_mulDiv64 ..) fun _ =>
-      .ite (fun _ => .ite (fun _ => .pure _) (fun _ => spMeta_checkedAdd64 ..))
-        (fun _ => .ite (fun _ => .pure _) (fun _ => spMeta_checkedAdd64 ..))
-
-theorem spMeta_mulDiv64Sat (a b d : UInt64) : PresSpMeta (mulDiv64Sat a b d) := by
-  unfold mulDiv64Sat
-  exact .ite (fun _ => .pure _) fun _ => spMeta_mulDiv64 ..
-
-theorem spMeta_mulDiv64CeilSat (a b d : UInt64) : PresSpMeta (mulDiv64CeilSat a b d) := by
-  unfold mulDiv64CeilSat
-  exact .ite (fun _ => .pure _) fun _ =>
-    .bind (spMeta_mulDiv64 ..) fun _ => .ite (fun _ => .pure _) fun _ =>
-      .ite (fun _ => .ite (fun _ => .pure _) (fun _ => .pure _))
-        (fun _ => .ite (fun _ => .pure _) (fun _ => .pure _))
+private theorem psm_ite {α : Type} {c : Prop} [Decidable c] {a b : SolanaM α}
+    (ha : PresSpMeta a) (hb : PresSpMeta b) : PresSpMeta (if c then a else b) :=
+  PresSpMeta.ite (fun _ => ha) (fun _ => hb)
 
 theorem spMeta_rawLoadU8 (p : Ptr) : PresSpMeta (rawLoadU8 p) :=
-  ⟨fun s r t h => by
-    cases h
-    exact .refl s⟩
+  ⟨fun s _ _ h => (SvmStep.ok.inj h).2.symm ▸ .refl s⟩
 
 theorem spMeta_rawLoadU64 (p : Ptr) : PresSpMeta (rawLoadU64 p) :=
-  ⟨fun s r t h => by
-    cases h
-    exact .refl s⟩
+  ⟨fun s _ _ h => (SvmStep.ok.inj h).2.symm ▸ .refl s⟩
 
 theorem spMeta_loadU8 (p o : UInt64) : PresSpMeta (loadU8 p o) := spMeta_rawLoadU8 _
 theorem spMeta_loadU16 (p o : UInt64) : PresSpMeta (loadU16 p o) :=
-  ⟨fun s _ _ h => by
-    cases h
-    exact .refl s⟩
+  ⟨fun s _ _ h => (SvmStep.ok.inj h).2.symm ▸ .refl s⟩
 theorem spMeta_loadU32 (p o : UInt64) : PresSpMeta (loadU32 p o) :=
-  ⟨fun s _ _ h => by
-    cases h
-    exact .refl s⟩
+  ⟨fun s _ _ h => (SvmStep.ok.inj h).2.symm ▸ .refl s⟩
 theorem spMeta_loadU64 (p o : UInt64) : PresSpMeta (loadU64 p o) := spMeta_rawLoadU64 _
 
 theorem spMeta_storeU8 (p o : UInt64) (v : UInt8) : PresSpMeta (storeU8 p o v) :=
-  ⟨fun s r t h => by
-    cases h
-    exact .refl s⟩
+  ⟨fun _ _ _ h => (SvmStep.ok.inj h).2.symm ▸ ⟨rfl, rfl⟩⟩
 
 theorem spMeta_storeU64 (p o v : UInt64) : PresSpMeta (storeU64 p o v) :=
-  ⟨fun s r t h => by
-    cases h
-    exact .refl s⟩
+  ⟨fun _ _ _ h => (SvmStep.ok.inj h).2.symm ▸ ⟨rfl, rfl⟩⟩
 
 theorem spMeta_sysGetClock (p : Ptr) : PresSpMeta (sysGetClock p) :=
-  ⟨fun s r t h => by
+  ⟨fun s _ _ h => by
     unfold sysGetClock at h
     split at h
-    · cases h
-      exact .refl s
+    · exact (SvmStep.ok.inj h).2.symm ▸ .refl s
     · split at h
       · cases h
-      · cases h
-        exact .refl s⟩
+      · exact (SvmStep.ok.inj h).2.symm ▸ ⟨rfl, rfl⟩⟩
+
+local macro "psm_auto" : tactic => `(tactic| repeat first
+  | with_reducible apply PresSpMeta.bind
+  | with_reducible apply psm_ite
+  | intro _
+  | with_reducible apply PresSpMeta.pure
+  | with_reducible apply PresSpMeta.solPure
+  | with_reducible apply PresSpMeta.req
+  | with_reducible apply spMeta_mulDiv64
+  | with_reducible apply spMeta_checkedAdd64
+  | with_reducible apply spMeta_checkedSub64
+  | with_reducible apply spMeta_stackAlloc
+  | with_reducible apply spMeta_sysGetClock
+  | apply spMeta_rawLoadU8
+  | apply spMeta_rawLoadU64
+  | apply spMeta_loadU8
+  | apply spMeta_loadU64
+  | apply spMeta_storeU64)
+
+theorem spMeta_mulDiv64Ceil (a b d : UInt64) : PresSpMeta (Math.mulDiv64Ceil a b d) := by
+  unfold Math.mulDiv64Ceil
+  psm_auto
+
+theorem spMeta_mulDiv64Sat (a b d : UInt64) : PresSpMeta (mulDiv64Sat a b d) := by
+  unfold mulDiv64Sat
+  psm_auto
+
+theorem spMeta_mulDiv64CeilSat (a b d : UInt64) : PresSpMeta (mulDiv64CeilSat a b d) := by
+  unfold mulDiv64CeilSat
+  psm_auto
 
 theorem spMeta_pubkeyEq (a b : Ptr) : PresSpMeta (pubkeyEq a b) := by
   unfold pubkeyEq
-  exact .bind (spMeta_rawLoadU64 ..) fun _ => .bind (spMeta_rawLoadU64 ..) fun _ =>
-    .ite (fun _ => .pure _) (fun _ => .bind (spMeta_rawLoadU64 ..) fun _ =>
-    .bind (spMeta_rawLoadU64 ..) fun _ => .ite (fun _ => .pure _) (fun _ =>
-    .bind (spMeta_rawLoadU64 ..) fun _ => .bind (spMeta_rawLoadU64 ..) fun _ =>
-    .ite (fun _ => .pure _) (fun _ => .bind (spMeta_rawLoadU64 ..) fun _ =>
-    .bind (spMeta_rawLoadU64 ..) fun _ => .pure _)))
+  psm_auto
 
 theorem spMeta_nextCursor (cur : AccountView) : PresSpMeta (AccountView.nextCursor cur) := by
   unfold AccountView.nextCursor
-  exact .bind (spMeta_rawLoadU8 ..) fun _ =>
-    .ite (fun _ => .bind (spMeta_rawLoadU64 ..) fun _ => .pure _) (fun _ => .pure _)
+  psm_auto
 
 theorem spMeta_zeroWordsLoop (base off nWords : UInt64) :
     PresSpMeta (zeroWordsLoop base off nWords) := by
@@ -255,44 +248,38 @@ theorem spMeta_findMktInTrailLoop (cur lpKey rem : UInt64) :
 
 theorem spMeta_getClockSlot : PresSpMeta Core.Kernels.getClockSlot := by
   unfold Core.Kernels.getClockSlot
-  exact .bind (spMeta_stackAlloc _) fun _ =>
-    .bind (spMeta_sysGetClock _) fun _ => .bind (.req ..) fun _ => spMeta_loadU64 _ _
+  psm_auto
 
 theorem spMeta_effQtyCeil (a b c : UInt64) : PresSpMeta (effQtyCeil a b c) := by
   unfold effQtyCeil
-  exact .ite (fun _ => .pure _) (fun _ => .ite (fun _ => .pure _) (fun _ => spMeta_mulDiv64Ceil ..))
+  exact psm_ite (.pure _) (psm_ite (.pure _) (spMeta_mulDiv64Ceil ..))
 
 theorem spMeta_computeMarginReq (a b c : UInt64) : PresSpMeta (computeMarginReq a b c) := by
   unfold computeMarginReq
-  exact .ite (fun _ => .pure _) (fun _ => .bind (spMeta_mulDiv64Ceil ..) fun _ => spMeta_mulDiv64Ceil ..)
+  exact psm_ite (.pure _) (.bind (spMeta_mulDiv64Ceil ..) fun _ => spMeta_mulDiv64Ceil ..)
 
 theorem spMeta_computeMarginWithAdlFloor (a b c d e f : UInt64) :
     PresSpMeta (computeMarginWithAdlFloor a b c d e f) := by
   unfold computeMarginWithAdlFloor
-  exact .ite (fun _ => .pure _) (fun _ => .bind (spMeta_computeMarginReq ..) fun _ =>
+  exact psm_ite (.pure _) (.bind (spMeta_computeMarginReq ..) fun _ =>
     .bind (spMeta_checkedAdd64 ..) fun _ => .pure _)
 
 theorem spMeta_freeLegIfEmpty (p slot : UInt64) : PresSpMeta (freeLegIfEmpty p slot) := by
   unfold freeLegIfEmpty
-  exact .bind (spMeta_loadU8 ..) fun _ => .ite (fun _ =>
-    .bind (spMeta_loadU8 ..) fun _ => .bind (spMeta_loadU64 ..) fun _ =>
-    .bind (spMeta_loadU64 ..) fun _ => .bind (spMeta_loadU64 ..) fun _ =>
-    .ite (fun _ => spMeta_zeroWordsLoop ..) (fun _ => .pure _)) (fun _ => .pure _)
+  psm_auto
+  all_goals first | exact spMeta_zeroWordsLoop .. | exact .pure _
 
 theorem spMeta_addU64At (p o v : UInt64) : PresSpMeta (addU64At p o v) := by
   unfold addU64At
-  exact .bind (spMeta_loadU64 ..) fun _ => .bind (spMeta_checkedAdd64 ..) fun _ =>
-    .bind (spMeta_storeU64 ..) fun _ => .pure _
+  psm_auto
 theorem spMeta_subU64At (p o v e : UInt64) : PresSpMeta (subU64At p o v e) := by
   unfold subU64At
-  exact .bind (spMeta_loadU64 ..) fun _ => .bind (spMeta_checkedSub64 _ _ e) fun _ =>
-    .bind (spMeta_storeU64 ..) fun _ => .pure _
-theorem spMeta_requireKeyEq (a b err : UInt64) : PresSpMeta (requireKeyEq a b err) := by
-  unfold requireKeyEq
-  exact .bind (spMeta_pubkeyEq ..) fun _ => .req ..
+  psm_auto
+theorem spMeta_requireKeyEq (a b err : UInt64) : PresSpMeta (requireKeyEq a b err) :=
+  .bind (spMeta_pubkeyEq ..) fun _ => .req ..
 theorem spMeta_legCloseCap (a b c : UInt64) : PresSpMeta (legCloseCap a b c) := by
   unfold legCloseCap
-  exact .ite (fun _ => .pure _) fun _ => .ite (fun _ => .pure _) fun _ => spMeta_mulDiv64 ..
+  psm_auto
 
 end Percolator.Verify.TypedOp23SettledSpMeta
 

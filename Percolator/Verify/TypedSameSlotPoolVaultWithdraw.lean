@@ -82,18 +82,15 @@ private theorem wd_cpi_same_slot {p : Pool} {c : Chain} {metas : List TxAccMeta}
       · exact ⟨idx 9, eq.trans tok⟩
     have lengths (i : OriginalSlotIndex (txAccSpecs c metas signers)) :
         (staged.readU64 (L.lamportsPtr i + 8)).toNat = L.origLen i := by
-      have before := takeover_stack_readback i Pubkey.zero false capacity prep
-      have size := congrArg ByteArray.size before.2
+      have size := congrArg ByteArray.size (takeover_stack_readback i Pubkey.zero false capacity prep).2
       simp only [readChainAcctFromSlot_size] at size
-      change (staged.readU64 (L.slotPtr i + ABI.accDataLenOffset)).toNat = _ at size
       have addr : L.lamportsPtr i + 8 = L.slotPtr i + ABI.accDataLenOffset := by
         change L.slotPtr i + ABI.accLamportsOffset + 8 = _
         rw [u64_add_assoc]
         rfl
-      rw [addr, size]
       have entry : (u.readU64 (L.lamportsPtr i + 8)).toNat = L.origLen i := entryLengths i
-      rw [addr] at entry
-      exact entry
+      rw [addr] at entry ⊢
+      exact size.trans entry
     obtain ⟨buf, called, wire, ok, scratch, opcode, _⟩ := withdraw_cpi_decode_trail
       (by have := st.room
           omega) (by have := st.hi
@@ -176,7 +173,7 @@ theorem vault_withdraw_step {p : Pool} {c : Chain}
     let fl := vaultStepFlow p c metas signers ix hCpi
     timing p post = timing p c ∧
       (∀ r, rights p post r + (if fl.receipt = r then fl.burn else 0) ≤ rights p c r) := by
-  unfold executeChainTxnWithCpi vaultStepFlow
+  unfold executeChainTxnWithCpi vaultStepFlow mkStepFlow
   dsimp only
   cases hdisp : PercolatorVault.dispatch ACC_MEM_LO
       (serializeTxWithCpi c metas signers ix p.program hCpi) with
@@ -232,12 +229,11 @@ theorem vault_dispatch_step {p : Pool} {c : Chain}
   · by_cases h2 : byteArrayRead ix 0 = 2
     · have hdep := vault_deposit_step hk bounds env hne h2 prot inv
       have hburn : (vaultStepFlow p c metas signers ix hCpi).burn = 0 := by
-        unfold vaultStepFlow
+        unfold vaultStepFlow mkStepFlow
         cases PercolatorVault.dispatch ACC_MEM_LO
             (serializeTxWithCpi c metas signers ix p.program hCpi) with
         | err _ _ => rfl
         | ok _ _ =>
-            dsimp only
             by_cases hcond : 0 < ix.size ∧ (metas[0]?).map TxAccMeta.key = some p.key ∧
                 (metas[2]?).map TxAccMeta.key = some p.owner
             · simp only [hcond.1, hcond.2.1, hcond.2.2, and_self, h2, ↓reduceIte]

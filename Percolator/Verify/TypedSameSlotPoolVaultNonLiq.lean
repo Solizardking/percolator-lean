@@ -161,18 +161,17 @@ theorem vault_nonliq_step {p : Pool} {c : Chain}
     timing p post = timing p c ∧
       (∀ r, rights p post r + (if f.receipt = r then f.burn else 0) ≤ rights p c r) := by
   have hburn0 : (vaultStepFlow p c metas signers ix hCpi).burn = 0 := by
-    unfold vaultStepFlow
+    unfold vaultStepFlow mkStepFlow
     cases PercolatorVault.dispatch ACC_MEM_LO
         (serializeTxWithCpi c metas signers ix p.program hCpi) with
     | err _ _ => rfl
     | ok _ _ =>
-        dsimp only
-        split
-        · rename_i hcond
-          rcases hnonliq with hz | ⟨hn2, hn3⟩
+        by_cases hcond : 0 < ix.size ∧ (metas[0]?).map TxAccMeta.key = some p.key ∧
+            (metas[2]?).map TxAccMeta.key = some p.owner
+        · rcases hnonliq with hz | ⟨hn2, hn3⟩
           · omega
-          · simp only [hn2, hn3, ite_false]
-        · rfl
+          · simp only [hcond, and_self, ite_true, hn2, hn3, ite_false]
+        · simp only [hcond, ite_false]
   have hzero : ∀ r, (if (vaultStepFlow p c metas signers ix hCpi).receipt = r then
       (vaultStepFlow p c metas signers ix hCpi).burn else 0) = 0 := fun r => by
     rw [hburn0]
@@ -196,95 +195,55 @@ theorem vault_nonliq_step {p : Pool} {c : Chain}
   have room8 : 8 ≤ (serializeTxWithCpi c metas signers ix p.program hCpi).stackSp.toNat := by
     change 8 ≤ STACK_MEM_HI.toNat
     decide
-  by_cases h0 : byteArrayRead ix 0 = 0
-  · unfold executeChainTxnWithCpi
-    dsimp only
-    cases run : PercolatorVault.dispatch ACC_MEM_LO
-        (serializeTxWithCpi c metas signers ix p.program hCpi) with
-    | err _ _ => exact ⟨rfl, fun _ => Nat.le_refl _⟩
-    | ok r t =>
-        cases r
-        exact vault_init_step hk bounds env inv
-          (vault_dispatch_init_run parsed (h0 ▸ read0) run)
-  by_cases h1 : byteArrayRead ix 0 = 1
-  · unfold executeChainTxnWithCpi
-    dsimp only
-    cases run : PercolatorVault.dispatch ACC_MEM_LO
-        (serializeTxWithCpi c metas signers ix p.program hCpi) with
-    | err _ _ => exact ⟨rfl, fun _ => Nat.le_refl _⟩
-    | ok r t =>
-        cases r
-        exact vault_set_matcher_step hk bounds env.1 inv
+  unfold executeChainTxnWithCpi
+  dsimp only
+  cases run : PercolatorVault.dispatch ACC_MEM_LO
+      (serializeTxWithCpi c metas signers ix p.program hCpi) with
+  | err _ _ => exact ⟨rfl, fun _ => Nat.le_refl _⟩
+  | ok r t =>
+      cases r
+      by_cases h0 : byteArrayRead ix 0 = 0
+      · exact vault_init_step hk bounds env inv (vault_dispatch_init_run parsed (h0 ▸ read0) run)
+      by_cases h1 : byteArrayRead ix 0 = 1
+      · exact vault_set_matcher_step hk bounds env.1 inv
           (vault_dispatch_set_matcher_run parsed (h1 ▸ read0) run)
-  by_cases h4 : byteArrayRead ix 0 = 4
-  · unfold executeChainTxnWithCpi
-    dsimp only
-    cases run : PercolatorVault.dispatch ACC_MEM_LO
-        (serializeTxWithCpi c metas signers ix p.program hCpi) with
-    | err _ _ => exact ⟨rfl, fun _ => Nat.le_refl _⟩
-    | ok r t =>
-        cases r
-        exact vault_takeover_step hk bounds env inv
+      by_cases h4 : byteArrayRead ix 0 = 4
+      · exact vault_takeover_step hk bounds env inv
           (vault_dispatch_takeover_run parsed (h4 ▸ read0) run)
-  by_cases h5 : byteArrayRead ix 0 = 5
-  · unfold executeChainTxnWithCpi
-    dsimp only
-    cases run : PercolatorVault.dispatch ACC_MEM_LO
-        (serializeTxWithCpi c metas signers ix p.program hCpi) with
-    | err _ _ => exact ⟨rfl, fun _ => Nat.le_refl _⟩
-    | ok r t =>
-        cases r
-        exact vault_request_step hk bounds inv
-          (vault_dispatch_request_run parsed (h5 ▸ read0) run)
-  by_cases h6 : byteArrayRead ix 0 = 6
-  · unfold executeChainTxnWithCpi
-    dsimp only
-    cases run : PercolatorVault.dispatch ACC_MEM_LO
-        (serializeTxWithCpi c metas signers ix p.program hCpi) with
-    | err _ _ => exact ⟨rfl, fun _ => Nat.le_refl _⟩
-    | ok r t =>
-        cases r
-        exact vault_cancel_step hk bounds inv
-          (vault_dispatch_cancel_run parsed (h6 ▸ read0) run)
-  by_cases h7 : byteArrayRead ix 0 = 7
-  · unfold executeChainTxnWithCpi
-    dsimp only
-    cases run : PercolatorVault.dispatch ACC_MEM_LO
-        (serializeTxWithCpi c metas signers ix p.program hCpi) with
-    | err _ _ => exact ⟨rfl, fun _ => Nat.le_refl _⟩
-    | ok r t =>
-        cases r
-        obtain ⟨n, v, pfl, auth, mp, amm, sl, pid, bump, u, hp, hc1, hc2, hc3, hc4, cnt, mk, own,
+      by_cases h5 : byteArrayRead ix 0 = 5
+      · exact vault_request_step hk bounds inv (vault_dispatch_request_run parsed (h5 ▸ read0) run)
+      by_cases h6 : byteArrayRead ix 0 = 6
+      · exact vault_cancel_step hk bounds inv (vault_dispatch_cancel_run parsed (h6 ▸ read0) run)
+      by_cases h7 : byteArrayRead ix 0 = 7
+      · obtain ⟨n, v, pfl, auth, mp, amm, sl, pid, bump, u, hp, hc1, hc2, hc3, hc4, cnt, mk, own,
           hfr, hst, hhd, cpi⟩ := amm_exit_split_req room8
             (vault_dispatch_request_amm_exit_run parsed (h7 ▸ read0) run)
         exact amm_exit_from_split hk bounds env.1 inv hp hc1 hc2 hc3 hc4 cnt mk own hfr hst hhd cpi
-  by_cases h8 : byteArrayRead ix 0 = 8
-  · unfold executeChainTxnWithCpi
-    dsimp only
-    cases run : PercolatorVault.dispatch ACC_MEM_LO
-        (serializeTxWithCpi c metas signers ix p.program hCpi) with
-    | err _ _ => exact ⟨rfl, fun _ => Nat.le_refl _⟩
-    | ok r t =>
-        cases r
-        obtain ⟨n, v, pfl, auth, mp, amm, sl, pid, bump, u, hp, hc1, hc2, hc3, hc4, cnt, mk, own,
+      by_cases h8 : byteArrayRead ix 0 = 8
+      · obtain ⟨n, v, pfl, auth, mp, amm, sl, pid, bump, u, hp, hc1, hc2, hc3, hc4, cnt, mk, own,
           hfr, hst, hhd, cpi⟩ := amm_exit_split_can room8
             (vault_dispatch_cancel_amm_exit_run parsed (h8 ▸ read0) run)
         exact amm_exit_from_split hk bounds env.1 inv hp hc1 hc2 hc3 hc4 cnt mk own hfr hst hhd cpi
-  have unsupported : 9 ≤ (byteArrayRead ix 0).toNat := by
-    have ne (v : UInt8) (eq : (byteArrayRead ix 0).toNat = v.toNat) : byteArrayRead ix 0 = v :=
-      UInt8.toNat_inj.mp eq
-    have n0 : (byteArrayRead ix 0).toNat ≠ 0 := fun h => h0 (ne 0 h)
-    have n1 : (byteArrayRead ix 0).toNat ≠ 1 := fun h => h1 (ne 1 h)
-    have n2 : (byteArrayRead ix 0).toNat ≠ 2 := fun h => allowed.1 (ne 2 h)
-    have n3 : (byteArrayRead ix 0).toNat ≠ 3 := fun h => allowed.2 (ne 3 h)
-    have n4 : (byteArrayRead ix 0).toNat ≠ 4 := fun h => h4 (ne 4 h)
-    have n5 : (byteArrayRead ix 0).toNat ≠ 5 := fun h => h5 (ne 5 h)
-    have n6 : (byteArrayRead ix 0).toNat ≠ 6 := fun h => h6 (ne 6 h)
-    have n7 : (byteArrayRead ix 0).toNat ≠ 7 := fun h => h7 (ne 7 h)
-    have n8 : (byteArrayRead ix 0).toNat ≠ 8 := fun h => h8 (ne 8 h)
-    omega
-  rw [vault_compiled_invalid_eq bounds (Or.inr unsupported)]
-  exact ⟨rfl, fun _ => Nat.le_refl _⟩
+      have unsupported : 9 ≤ (byteArrayRead ix 0).toNat := by
+        have ne (v : UInt8) (eq : (byteArrayRead ix 0).toNat = v.toNat) : byteArrayRead ix 0 = v :=
+          UInt8.toNat_inj.mp eq
+        have n0 : (byteArrayRead ix 0).toNat ≠ 0 := fun h => h0 (ne 0 h)
+        have n1 : (byteArrayRead ix 0).toNat ≠ 1 := fun h => h1 (ne 1 h)
+        have n2 : (byteArrayRead ix 0).toNat ≠ 2 := fun h => allowed.1 (ne 2 h)
+        have n3 : (byteArrayRead ix 0).toNat ≠ 3 := fun h => allowed.2 (ne 3 h)
+        have n4 : (byteArrayRead ix 0).toNat ≠ 4 := fun h => h4 (ne 4 h)
+        have n5 : (byteArrayRead ix 0).toNat ≠ 5 := fun h => h5 (ne 5 h)
+        have n6 : (byteArrayRead ix 0).toNat ≠ 6 := fun h => h6 (ne 6 h)
+        have n7 : (byteArrayRead ix 0).toNat ≠ 7 := fun h => h7 (ne 7 h)
+        have n8 : (byteArrayRead ix 0).toNat ≠ 8 := fun h => h8 (ne 8 h)
+        omega
+      have heq := vault_compiled_invalid_eq (progId := p.program) (hCpi := hCpi) bounds
+        (Or.inr unsupported)
+      unfold executeChainTxnWithCpi at heq
+      dsimp only at heq
+      rw [run] at heq
+      rw [heq]
+      exact ⟨rfl, fun _ => Nat.le_refl _⟩
 
 end Percolator.Verify.TypedSameSlotPoolVaultNonLiq
 

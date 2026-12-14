@@ -110,18 +110,9 @@ theorem ins_init_commit_frame {progId : Pubkey} {c : Chain}
   let b : TxSlotBundle c metas signers ix progId 7 := {
     hB := bounds
     hLen := by simpa only [txAccSpecs_length] using count
-    hNonDup := by
-      intro i _
-      have cases : i.val = 0 ∨ i.val = 1 ∨ i.val = 2 ∨ i.val = 3 ∨
-          i.val = 4 ∨ i.val = 5 ∨ i.val = 6 := by omega
-      rcases cases with eq | eq | eq | eq | eq | eq | eq
-      · simpa only [eq] using nd0
-      · simpa only [eq] using nd1
-      · simpa only [eq] using nd2
-      · simpa only [eq] using nd3
-      · simpa only [eq] using nd4
-      · simpa only [eq] using nd5
-      · simpa only [eq] using nd6 }
+    hNonDup := fun i _ => match i with
+      | ⟨0, _⟩ => nd0 | ⟨1, _⟩ => nd1 | ⟨2, _⟩ => nd2 | ⟨3, _⟩ => nd3
+      | ⟨4, _⟩ => nd4 | ⟨5, _⟩ => nd5 | ⟨6, _⟩ => nd6 }
   have nd : ∀ i : Fin 7, b.nonDup i = true := fun _ => rfl
   let s := serializeTxWithCpi c metas signers ix progId hCpi
   have room : MathSpecs.StackRoom s 848 := ⟨by
@@ -192,49 +183,35 @@ theorem ins_init_commit_frame {progId : Pubkey} {c : Chain}
       (Nat.add_le_add_left (by
         change 256 ≤ 88 + (b.acct 0).data.size + 10240
         omega) _)⟩
-  have allocDirty : MemStackOr top allocated (b.inDirtySlots [0]) := by
-    apply allocFr.weaken
-    intro x h
-    apply slot0Sub
-    rcases h with hl | hd
-    · exact poolMem.inSpan_sub (by decide : ABI.accDataLenOffset.toNat + (8 : UInt64).toNat ≤ 256) hl
-    · have pd := dataPtr_toNat_of_lt (a := b.slotPtr 0) (FrameAuto.header_end_lt (b := b) (i := 0) (nd 0))
-      change (b.slotPtr 0).toNat ≤ x.toNat ∧ x.toNat < (b.slotPtr 0).toNat + 256
-      change (b.dataPtr 0).toNat ≤ x.toNat ∧ x.toNat < (b.dataPtr 0).toNat + 168 at hd
-      change (b.dataPtr 0).toNat = (b.slotPtr 0).toNat + 88 at pd
-      omega
-  have beforeAssign := topDirty.trans_same (allocDirty.weaken fun _ h => by
-    rcases h with ⟨i, hi, ndi, hit⟩
-    have hi0 : i.val = 0 := List.mem_singleton.mp hi
-    exact ⟨i, by
-      rw [hi0]
-      decide, ndi, hit⟩)
-  have sub312 := u64_sub_toNat_noWrap (a := top.stackSp) (b := 312) (by
-    change 312 ≤ top.stackSp.toNat
-    exact Nat.le_trans (by decide) topRoom.1)
-  have allocRoom : MathSpecs.StackRoom allocated 336 := by
-    refine ⟨?_, ?_⟩
-    · rw [allocSp, sub312]
-      change 336 ≤ top.stackSp.toNat - 312
-      have := topRoom.1
-      omega
-    · rw [allocSp, sub312]
-      exact Nat.le_trans (Nat.sub_le _ _) topRoom.2
+  have slot0Data {x : Ptr} (h : inSpan (b.dataPtr 0) InsPoolOff.size x) : inSpan (b.slotPtr 0) 256 x := by
+    have pd := dataPtr_toNat_of_lt (a := b.slotPtr 0) (FrameAuto.header_end_lt (b := b) (i := 0) (nd 0))
+    change (b.slotPtr 0).toNat ≤ x.toNat ∧ x.toNat < (b.slotPtr 0).toNat + 256
+    change (b.dataPtr 0).toNat ≤ x.toNat ∧ x.toNat < (b.dataPtr 0).toNat + 168 at h
+    change (b.dataPtr 0).toNat = (b.slotPtr 0).toNat + 88 at pd
+    omega
+  have allocDirty : MemStackOr top allocated (b.inDirtySlots [0]) :=
+    allocFr.weaken fun _ h => slot0Sub (h.elim
+      (poolMem.inSpan_sub (by decide : ABI.accDataLenOffset.toNat + (8 : UInt64).toNat ≤ 256)) slot0Data)
+  have beforeAssign := topDirty.trans_same (allocDirty.weaken fun _ ⟨i, hi, ndi, hit⟩ =>
+    ⟨i, by rw [List.mem_singleton.mp hi]
+           decide, ndi, hit⟩)
+  have sub312 := u64_sub_toNat_noWrap (a := top.stackSp) (b := 312)
+    (Nat.le_trans (by decide) topRoom.1)
+  have allocRoom : MathSpecs.StackRoom allocated 336 :=
+    ⟨by rw [allocSp, sub312]
+        have := topRoom.1
+        change 336 ≤ top.stackSp.toNat - 312
+        omega,
+     by rw [allocSp, sub312]
+        exact Nat.le_trans (Nat.sub_le _ _) topRoom.2⟩
   obtain ⟨assgnFr, _, _⟩ := assign_frame (allocHc.trans topHc ▸ policy) allocRoom (header 0)
     (header 6) (sysKeyOf beforeAssign) assign
   have assgnDirty : MemStackOr allocated assigned (b.inDirtySlots [0]) :=
     assgnFr.weaken fun _ h => slot0Sub (poolMem.inSpan_sub
       (by decide : ABI.accOwnerOffset.toNat + (32 : UInt64).toNat ≤ 256) h)
   obtain ⟨fillFr, fillMagic⟩ := insFill_frame poolData fill
-  have fillDirty : MemStackOr assigned t (b.inDirtySlots [0]) := by
-    apply fillFr.weaken
-    intro x h
-    apply slot0Sub
-    have pd := dataPtr_toNat_of_lt (a := b.slotPtr 0) (FrameAuto.header_end_lt (b := b) (i := 0) (nd 0))
-    change (b.slotPtr 0).toNat ≤ x.toNat ∧ x.toNat < (b.slotPtr 0).toNat + 256
-    change (b.dataPtr 0).toNat ≤ x.toNat ∧ x.toNat < (b.dataPtr 0).toNat + 168 at h
-    change (b.dataPtr 0).toNat = (b.slotPtr 0).toNat + 88 at pd
-    omega
+  have fillDirty : MemStackOr assigned t (b.inDirtySlots [0]) :=
+    fillFr.weaken fun _ h => slot0Sub (slot0Data h)
   let W := fun x => b.inDirtySlots [0] x ∨ inSpan (b.slotPtr 1 + ABI.accLamportsOffset) 8 x
   have step1 : MemStackOr s top W := topFrame.weaken (fun _ h => h.elim Or.inr
     (fun hit => Or.inl (slot0Sub (poolMem.inSpan_sub

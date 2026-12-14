@@ -78,20 +78,16 @@ private theorem external_receipt_eq {p : Pool} {ext : Pubkey} {c d : Chain}
       obtain ⟨hcond, hdat⟩ := helper insReceiptLayout InsRecOff.owner.toNat
       rw [hcond]
       by_cases hb : (liveReceiptB insReceiptLayout p.program p.key c r &&
-          (byteArrayReadPubkey (c.acctOrEmpty r).data InsRecOff.owner.toNat == p.owner)) = true
-      · have hc : liveReceiptB insReceiptLayout p.program p.key c r = true :=
-          (Bool.and_eq_true .. |>.mp hb).1
-        simp only [hb, ↓reduceIte, hdat hc]
-      · simp only [Bool.eq_false_iff.mpr hb, Bool.false_eq_true, ↓reduceIte]
+          byteArrayReadPubkey (c.acctOrEmpty r).data InsRecOff.owner.toNat == p.owner) = true
+      · simp only [hb, ↓reduceIte, hdat (Bool.and_eq_true .. |>.mp hb).1]
+      · simp only [hb, Bool.false_eq_true, ↓reduceIte]
   | vault =>
       obtain ⟨hcond, hdat⟩ := helper vaultReceiptLayout PvRecOff.owner.toNat
       rw [hcond]
       by_cases hb : (liveReceiptB vaultReceiptLayout p.program p.key c r &&
-          (byteArrayReadPubkey (c.acctOrEmpty r).data PvRecOff.owner.toNat == p.owner)) = true
-      · have hc : liveReceiptB vaultReceiptLayout p.program p.key c r = true :=
-          (Bool.and_eq_true .. |>.mp hb).1
-        simp only [hb, ↓reduceIte, hdat hc]
-      · simp only [Bool.eq_false_iff.mpr hb, Bool.false_eq_true, ↓reduceIte]
+          byteArrayReadPubkey (c.acctOrEmpty r).data PvRecOff.owner.toNat == p.owner) = true
+      · simp only [hb, ↓reduceIte, hdat (Bool.and_eq_true .. |>.mp hb).1]
+      · simp only [hb, Bool.false_eq_true, ↓reduceIte]
 
 private theorem insLedger_of_accts_eq {prog pool : Pubkey} {keys : List Pubkey} {dead : Nat}
     {c d : Chain} (haccts : d.accts = c.accts) (hInv : InsShareLedgerInv prog pool keys dead c) :

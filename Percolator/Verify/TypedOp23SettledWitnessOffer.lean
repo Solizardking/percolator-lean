@@ -101,112 +101,53 @@ def wStep0Offer (i : Fin wFront.k.toNat) : BatchStep0Offer wFront wStateLoop i :
   have hFq : wStateLoop.readU64 (wFront.mcData + 16 + UInt64.ofNat i.val * 16 + 8) = 1000000 := by
     rw [h.2.2.2.1, hi0]
     exact h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-  { o := wOffer0
-    read0 := hi0 ▸ wOffer0_read
-    count0 := h.2.2.2.2.2.2.1.symm
-    ctx0 := h.2.2.2.1.symm
-    mktArr0 := h.2.2.2.2.2.1.symm
-    modeOk := Or.inl rfl
-    argsAbove := by
-      rw [h.2.2.2.2.2.2.2.1]
-      exact Nat.le_refl _
-    argsBound := by
-      rw [h.2.2.2.2.1]
-      decide
-    freshCtx := wFreshCtxV
-    freshRd0 := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-    freshNz := by decide
-    freshAbove := by decide
-    freshHi := by
-      rw [h.2.2.2.2.1]
-      decide
-    pxRange0 := by
-      rw [hPx]
-      decide
-    fqRange0 := by
-      rw [hFq]
-      decide
-    limitOk0 := fun hNe => absurd rfl hNe
+  { o := wOffer0, read0 := hi0 ▸ wOffer0_read, count0 := h.2.2.2.2.2.2.1.symm, ctx0 := h.2.2.2.1.symm,
+    mktArr0 := h.2.2.2.2.2.1.symm, modeOk := Or.inl rfl,
+    argsAbove := h.2.2.2.2.2.2.2.1 ▸ Nat.le_refl _,
+    argsBound := h.2.2.2.2.1 ▸ by decide,
+    freshCtx := wFreshCtxV, freshRd0 := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1,
+    freshNz := by decide, freshAbove := by decide, freshHi := h.2.2.2.2.1 ▸ by decide,
+    pxRange0 := hPx ▸ by decide, fqRange0 := hFq ▸ by decide,
+    limitOk0 := fun hNe => absurd rfl hNe,
     quad := by
-      have hBuys : offerTakerBuys wOffer0.mode wOffer0.takerIsLong = false := rfl
       rw [h.1, offerLongPfl, offerShortPfl]
-      simp only [hBuys, Bool.false_eq_true, ↓reduceIte, h.2.1, h.2.2.1]
+      simp only [show offerTakerBuys wOffer0.mode wOffer0.takerIsLong = false from rfl,
+        Bool.false_eq_true, ↓reduceIte, h.2.1, h.2.2.1]
       exact ⟨⟨by decide, by decide, by decide, by decide, by decide, by decide⟩,
-             ⟨by decide, by decide, by decide, by decide, by decide, by decide⟩, by decide⟩
-    M0 := wM0Val
-    LL0 := wLL0Val
-    LS0 := wLS0Val
-    slotL := 0
-    slotS := 0
-    hiL := by decide
-    hiS := by decide
-    mRd0 := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+             ⟨by decide, by decide, by decide, by decide, by decide, by decide⟩, by decide⟩,
+    M0 := wM0Val, LL0 := wLL0Val, LS0 := wLS0Val, slotL := 0, slotS := 0,
+    hiL := by decide, hiS := by decide,
+    mRd0 := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1,
     lRd0 := by
-      have hBuys : offerTakerBuys wOffer0.mode wOffer0.takerIsLong = false := rfl
-      simp only [offerLongPfl, hBuys, Bool.false_eq_true, ↓reduceIte, h.2.1]
-      exact h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+      simp only [offerLongPfl, show offerTakerBuys wOffer0.mode wOffer0.takerIsLong = false from rfl,
+        Bool.false_eq_true, ↓reduceIte, h.2.1]
+      exact h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1,
     sRd0 := by
-      have hBuys : offerTakerBuys wOffer0.mode wOffer0.takerIsLong = false := rfl
-      simp only [offerShortPfl, hBuys, Bool.false_eq_true, ↓reduceIte, h.2.2.1]
-      exact h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+      simp only [offerShortPfl, show offerTakerBuys wOffer0.mode wOffer0.takerIsLong = false from rfl,
+        Bool.false_eq_true, ↓reduceIte, h.2.2.1]
+      exact h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1,
     findL0 := by
-      have hBuys : offerTakerBuys wOffer0.mode wOffer0.takerIsLong = false := rfl
-      simp only [offerLongPfl, hBuys, Bool.false_eq_true, ↓reduceIte, h.2.1]
-      exact wFindLeg0 h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 rfl rfl
+      simp only [offerLongPfl, show offerTakerBuys wOffer0.mode wOffer0.takerIsLong = false from rfl,
+        Bool.false_eq_true, ↓reduceIte, h.2.1]
+      exact wFindLeg0 h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 rfl rfl,
     findS0 := by
-      have hBuys : offerTakerBuys wOffer0.mode wOffer0.takerIsLong = false := rfl
-      simp only [offerShortPfl, hBuys, Bool.false_eq_true, ↓reduceIte, h.2.2.1]
-      exact wFindLeg0 h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 rfl rfl
-    statusOk := Or.inl rfl
-    actL := by decide
-    actS := by decide
-    sideL := rfl
-    sideS := rfl
-    oiLPos := by decide
-    oiSPos := by decide
-    adlL := by decide
-    adlS := by decide
-    mktL := by decide
-    mktS := by decide
-    leL := by
-      rw [hFq]
-      decide
-    leS := by
-      rw [hFq]
-      decide
-    remPosL := by
-      rw [hFq]
-      decide
-    remPosS := by
-      rw [hFq]
-      decide
-    cntL := by
-      rw [hFq]
-      decide
-    cntS := by
-      rw [hFq]
-      decide
-    mktKeyL0 := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.symm
-    mktKeyS0 := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.symm
-    mktKeyValid := by decide
-    mktKeyNotStack := fun _ hx => Nat.le_trans (by decide) hx.1
-    ixValid := by
-      rw [hi0]
-      decide
-    ixNotStack := fun _ hx => by
-      have hB := hx.1
-      rw [hi0] at hB
-      exact Nat.le_trans (by decide) hB
-    mcValid := by
-      rw [h.2.2.2.1, hi0]
-      decide
-    mcNotStack := fun _ hx => by
-      have hB := hx.1
-      rw [h.2.2.2.1, hi0] at hB
-      exact Nat.le_trans (by decide) hB
-    clampOk := by
-      rw [hPx]
-      decide
+      simp only [offerShortPfl, show offerTakerBuys wOffer0.mode wOffer0.takerIsLong = false from rfl,
+        Bool.false_eq_true, ↓reduceIte, h.2.2.1]
+      exact wFindLeg0 h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 rfl rfl,
+    statusOk := Or.inl rfl, actL := by decide, actS := by decide, sideL := rfl, sideS := rfl,
+    oiLPos := by decide, oiSPos := by decide, adlL := by decide, adlS := by decide,
+    mktL := by decide, mktS := by decide,
+    leL := hFq ▸ by decide, leS := hFq ▸ by decide,
+    remPosL := hFq ▸ by decide, remPosS := hFq ▸ by decide,
+    cntL := hFq ▸ by decide, cntS := hFq ▸ by decide,
+    mktKeyL0 := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.symm,
+    mktKeyS0 := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.symm,
+    mktKeyValid := by decide, mktKeyNotStack := fun _ hx => Nat.le_trans (by decide) hx.1,
+    ixValid := hi0 ▸ by decide,
+    ixNotStack := fun _ hx => Nat.le_trans (by decide) (hi0 ▸ hx.1),
+    mcValid := h.2.2.2.1 ▸ hi0 ▸ by decide,
+    mcNotStack := fun _ hx => Nat.le_trans (by decide) (h.2.2.2.1 ▸ hi0 ▸ hx.1),
+    clampOk := hPx ▸ by decide,
     sprBound := by
       rw [hPx, hFq]
       decide }

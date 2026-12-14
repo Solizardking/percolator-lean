@@ -36,18 +36,12 @@ private def wParsed : UInt64 × AccountView × LeanSVM.ByteSlice × Ptr :=
 private theorem wParse_ok :
     parseIxOnly ACC_MEM_LO wState0 =
       .ok (wParsed.1, wParsed.2.1, wParsed.2.2.1, wParsed.2.2.2) wState0 := by
-  have hOk : (match wParseStep with | .ok _ _ => true | .err _ _ => false) = true := by
-    decide +kernel
+  obtain ⟨v, s', h⟩ := WitnessAuto.of_stepOk_val (step := wParseStep) (by decide +kernel)
+  have hs : s' = wState0 := PureM.parseIxOnly ACC_MEM_LO wState0 v s' h
+  subst hs
   unfold wParsed
   change wParseStep = _
-  cases h : wParseStep with
-  | ok v s' =>
-    have hs : s' = wState0 := PureM.parseIxOnly ACC_MEM_LO wState0 v s' h
-    subst hs
-    rfl
-  | err _ _ =>
-    rw [h] at hOk
-    exact Bool.noConfusion hOk
+  rw [h]
 
 private theorem wPre0_facts :
     1 ≤ wParsed.2.2.1.len.toNat ∧

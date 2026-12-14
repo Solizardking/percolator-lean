@@ -105,19 +105,10 @@ private theorem slot_post_eq_pre_u64 {progId : Pubkey} {c : Chain}
     byteArrayReadU64 ((commitTx c metas signers t).acctOrEmpty (b.key j)).data off.toNat =
       byteArrayReadU64 (c.acctOrEmpty (b.key j)).data off.toNat := by
   have hlim := rb.span_valid.2
-  have hpost : byteArrayReadU64 ((commitTx c metas signers t).acctOrEmpty (b.key j)).data
-      off.toNat = t.readU64 (b.dataPtr j.val + off) := by
-    rw [rb.data_eq, byteArrayReadU64_readByteArray t (b.dataPtr j.val) _ _ hfit (by omega),
-      UInt64.ofNat_toNat]
-  have hpre : b.sPre.readU64 (b.dataPtr j.val + off) =
-      byteArrayReadU64 (c.acctOrEmpty (b.key j)).data off.toNat := by
-    simpa only [UInt64.ofNat_toNat, TxSlotBundle.sPre, TxSlotBundle.dataPtr, TxSlotBundle.slotPtr,
-      TxSlotBundle.specs, TxSlotBundle.acct, TxSlotBundle.key, TxSlotBundle.accMeta] using
-      serializeTx_slot_readU64 c metas signers ix progId b.hB (Nat.lt_of_lt_of_le j.isLt b.hLen)
-        (b.hNonDup j ndj) off.toNat hfit
   have hadd := u64_add_toNat_noWrap (a := b.dataPtr j.val) (b := off) (by omega)
-  exact hpost.trans ((readU64_eq_of_memEqRange (by omega) (fun x hx => (hclean x hx).symm)).trans
-    hpre)
+  exact (slot_post_readU64 b ndj rb (fun _ _ => rfl) off hfit).trans
+    ((readU64_eq_of_memEqRange (by omega) (fun x hx => (hclean x hx).symm)).trans
+      (slot_pre_readU64 b ndj (s := b.sPre) rfl off hfit))
 
 theorem vault_queue_commit_common {p : Pool} {c : Chain}
     {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {n : Nat} {t : SvmState}
@@ -181,41 +172,23 @@ theorem vault_queue_commit_common {p : Pool} {c : Chain}
       change off.toNat + 32 ≤ 152
       omega
     have hlim : (b.dataPtr 1).toNat + (b.acct i1).data.size < 2 ^ 64 := rb1.span_valid.2
-    have h1 : byteArrayReadPubkey ((commitTx c metas signers t).acctOrEmpty (b.key i1)).data
-        off.toNat = readPubkey t (b.dataPtr 1 + off) := by
-      rw [rb1.data_eq, byteArrayReadPubkey_readByteArray t (b.dataPtr 1) _ _ hfit' (by omega),
-        UInt64.ofNat_toNat]
-    have h2 : readPubkey b.sPre (b.dataPtr 1 + off) =
-        byteArrayReadPubkey (c.acctOrEmpty (b.key i1)).data off.toNat := by
-      simpa only [UInt64.ofNat_toNat, TxSlotBundle.sPre, TxSlotBundle.dataPtr, TxSlotBundle.slotPtr,
-        TxSlotBundle.specs, TxSlotBundle.acct, TxSlotBundle.key, TxSlotBundle.accMeta] using
-        serializeTx_slot_readPubkey c metas signers ix p.program b.hB
-          (Nat.lt_of_lt_of_le i1.isLt b.hLen) (b.hNonDup i1 (nd i1)) off.toNat hfit'
     have hadd := u64_add_toNat_noWrap (a := b.dataPtr 1) (b := off) (by omega)
     have hsub := queue_clean_rec vs rs disj frame (off := off) (width := 32) hfit
-    exact h1.trans ((readPubkey_eq_of_memEqRange (by omega) (fun x hx => (hsub x hx).symm)).trans
-      h2)
+    exact (slot_post_readPubkey b (nd i1) rb1 (fun _ _ => rfl) off hfit').trans
+      ((readPubkey_eq_of_memEqRange (by omega) (fun x hx => (hsub x hx).symm)).trans
+        (slot_pre_readPubkey b (nd i1) (s := b.sPre) rfl off hfit'))
   have hRMag : byteArrayReadU32 ((commitTx c metas signers t).acctOrEmpty (b.key i1)).data 0 =
       byteArrayReadU32 (c.acctOrEmpty (b.key i1)).data 0 := by
-    have hfit0 : 0 + 4 ≤ (b.acct i1).data.size := by
+    have hfit0 : (0 : UInt64).toNat + 4 ≤ (b.acct i1).data.size := by
       rw [rsz]
       decide
-    have h1 : byteArrayReadU32 ((commitTx c metas signers t).acctOrEmpty (b.key i1)).data 0 =
-        t.readU32 (b.dataPtr 1 + 0) := by
-      rw [rb1.data_eq, byteArrayReadU32_readByteArray t (b.dataPtr 1) _ 0 hfit0
-        (by have : (b.dataPtr 1).toNat + (b.acct i1).data.size < 2 ^ 64 := rb1.span_valid.2
-            omega)]
-      rfl
-    have h2 : b.sPre.readU32 (b.dataPtr 1 + 0) =
-        byteArrayReadU32 (c.acctOrEmpty (b.key i1)).data 0 := by
-      have h0 := serializeTx_slot_readU32 c metas signers ix p.program b.hB
-        (Nat.lt_of_lt_of_le i1.isLt b.hLen) (b.hNonDup i1 (nd i1)) 0 hfit0
-      exact h0
     have hsub := queue_clean_rec vs rs disj frame (off := 0) (width := 4) (by decide)
-    exact h1.trans ((readU32_eq_of_memEqRange (by rw [u64_add_0]
-                                                  have := rs.2
-                                                  change (b.dataPtr 1).toNat + 152 < 2 ^ 64 at this
-                                                  omega) (fun x hx => (hsub x hx).symm)).trans h2)
+    exact (slot_post_readU32 b (nd i1) rb1 (fun _ _ => rfl) 0 hfit0).trans
+      ((readU32_eq_of_memEqRange (by rw [u64_add_0]
+                                     have := rs.2
+                                     change (b.dataPtr 1).toNat + 152 < 2 ^ 64 at this
+                                     omega) (fun x hx => (hsub x hx).symm)).trans
+        (slot_pre_readU32 b (nd i1) (s := b.sPre) rfl 0 hfit0))
   have hpNe1 : p.key ≠ b.key i1 := by
     intro eq
     obtain ⟨_, _, invLed⟩ := vault_live_of_ledger hk inv

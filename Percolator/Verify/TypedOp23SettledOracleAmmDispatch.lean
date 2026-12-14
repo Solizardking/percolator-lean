@@ -177,6 +177,32 @@ theorem dispatch_oracleAmm_reducing_settled_exists {input : Ptr} {s sM sQuote : 
   rw [dataMarket, hModeEq, hSideEq] at hOut
   exact ⟨tM, sC, t, quote, syscall, link.1 ▸ agree, hHandler, hDisp, hEntry, tail, hCore, hOut⟩
 
+/-- Shared tactic closing mode-1/mode-4 close-long/close-short oracle-AMM corollaries. -/
+macro "close_cor_settled_proof"
+    f:ident hMode:ident hDir:ident front:ident q:ident entryMem:ident context:ident sequence:ident
+    ctxSpan:ident handler:ident ready:ident mCore:ident outside:ident window:ident arrayWindow:ident
+    market:ident freshCtx:ident pre:ident link:ident mark:ident im:ident mm:ident stackRoom:ident
+    freshPtr:ident prepare:ident parse:ident len:ident opcode:ident : tactic => `(tactic| (
+  obtain ⟨hPre, hD, hM, hHL, hHS, hLL, hLS, hSlL, hSlS⟩ := settledPre_cast
+    (pL := offerLongPfl ($f).takerData ($f).lpData ($q).mode ($q).takerIsLong)
+    (pS := offerShortPfl ($f).takerData ($f).lpData ($q).mode ($q).takerIsLong)
+    (by rw [$hMode:ident, $hDir:ident]
+        rfl)
+    (by rw [$hMode:ident, $hDir:ident]
+        rfl) $hMode $hDir $pre
+  obtain ⟨tM, sC, t, hq, hsys, hAg, hH, hDsp, hE, tail, hCore, hOut⟩ :=
+    dispatch_oracleAmm_reducing_settled_exists $front $q $entryMem $context $sequence $ctxSpan $handler
+      $ready $mCore $outside $window $arrayWindow $market $freshCtx hPre
+      ⟨($link).1, hM ▸ ($link).2.1, hM ▸ ($link).2.2⟩ (hM ▸ $mark) (hM ▸ $im) (hM ▸ $mm)
+      $stackRoom $freshPtr
+      (fun tM sC h1 h2 => by
+        obtain ⟨tl, hm, hs, hmx, hlm, hmk, hdm⟩ := $prepare tM sC h1 h2
+        exact ⟨tl, hm.trans ($hMode).symm, hs.trans ($hDir).symm, hmx, hlm, hmk, hdm⟩)
+      $parse $len $opcode
+  rw [hD, hM, hHL, hHS, hLL, hLS, hSlL, hSlS] at hOut
+  rw [$hMode:ident, $hDir:ident] at hCore hOut
+  exact ⟨tM, sC, t, hq, hsys, hAg, hH, hDsp, hE, tail, hCore, hOut⟩))
+
 end Percolator.Verify.TypedOp23SettledOracleAmmDispatch
 
 #print axioms Percolator.Verify.TypedOp23SettledOracleAmmDispatch.dispatch_oracleAmm_reducing_settled_exists

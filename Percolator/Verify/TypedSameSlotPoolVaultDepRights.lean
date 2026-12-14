@@ -55,40 +55,25 @@ theorem dep_staged_rights {p : Pool} {c : Chain} {metas : List TxAccMeta}
           true
       · have rb1 := (TxCommitFrame.readback_of_header st.pre.wrRec
           (b.hdr_unchanged_of_inDirtyDataSlots hdirty (st.pre.nd 1))).1
-        have hlim : (b.dataPtr 1).toNat + (b.acct 1).data.size < 2 ^ 64 := rb1.span_valid.2
         have hsz1 : (b.acct 1).data.size = 152 := st.pre.recSize
-        have hPost64 : ∀ (off : UInt64), off.toNat + 8 ≤ 152 →
-            byteArrayReadU64 (mid.acctOrEmpty (b.key 1)).data off.toNat =
-              staged.readU64 (b.dataPtr 1 + off) := by
-          intro off hfit
-          rw [rb1.data_eq, byteArrayReadU64_readByteArray _ _ _ _ (by omega)
-            (by change (b.dataPtr 1).toNat + off.toNat + 8 ≤ 2 ^ 64
-                omega)]
-          simp only [UInt64.ofNat_toNat]
-          rfl
-        have hPre64 : ∀ (off : UInt64), off.toNat + 8 ≤ 152 →
+        have hPost64 (off : UInt64) (hfit : off.toNat + 8 ≤ 152) :=
+          slot_post_readU64 b (st.pre.nd 1) rb1 (fun _ _ => rfl) off (by omega)
+        have hPre64 (off : UInt64) (hfit : off.toNat + 8 ≤ 152) :
             (serializeTxWithCpi c metas signers ix p.program hCpi).readU64 (b.dataPtr 1 + off) =
-              byteArrayReadU64 (c.acctOrEmpty (b.key 1)).data off.toNat := by
-          intro off hfit
-          rw [serializeTxWithCpi_readU64]
-          simpa only [UInt64.ofNat_toNat, TxSlotBundle.dataPtr, TxSlotBundle.slotPtr,
-            TxSlotBundle.specs, TxSlotBundle.acct, TxSlotBundle.key, TxSlotBundle.accMeta,
-            show ((1 : Fin 10) : Nat) = 1 from rfl] using
-            serializeTx_slot_readU64 c metas signers ix p.program b.hB
-              (Nat.lt_of_lt_of_le (by decide) b.hLen) (b.hNonDup 1 (st.pre.nd 1)) off.toNat
-              (by change off.toNat + 8 ≤ (b.acct 1).data.size
-                  omega)
+              byteArrayReadU64 (c.acctOrEmpty (b.key 1)).data off.toNat :=
+          slot_pre_readU64 b (st.pre.nd 1) (s := serializeTxWithCpi c metas signers ix p.program hCpi)
+            rfl off (by omega)
         have hRecM : receipt p mid (b.key 1) =
             ⟨(staged.readU64 (b.dataPtr 1 + PvRecOff.shares)).toNat,
              (staged.readU64 (b.dataPtr 1 + PvRecOff.pendingWithdrawShares)).toNat,
              (staged.readU64 (b.dataPtr 1 + PvRecOff.lastDepositSlot)).toNat,
              (staged.readU64 (b.dataPtr 1 + PvRecOff.withdrawUnlockSlot)).toNat⟩ := by
           unfold receipt
-          simp only [hk, hcond, ↓reduceIte,
-            hPost64 PvRecOff.shares (by decide),
+          simp only [hk, hcond, ↓reduceIte]
+          rw [hPost64 PvRecOff.shares (by decide),
             hPost64 PvRecOff.pendingWithdrawShares (by decide),
             hPost64 PvRecOff.lastDepositSlot (by decide),
-            hPost64 PvRecOff.withdrawUnlockSlot (by decide)]
+            hPost64 PvRecOff.withdrawUnlockSlot (by decide), Fin.val_one]
         have hLast : (receipt p mid (b.key 1)).last = c.slot.toNat := by
           rw [hRecM]
           exact congrArg UInt64.toNat st.recLast
@@ -106,54 +91,27 @@ theorem dep_staged_rights {p : Pool} {c : Chain} {metas : List TxAccMeta}
           exact eligible_after_deposit_protected (timing p c) c.slot.toNat
             (receipt p c (b.key 1)) (receipt p mid (b.key 1)) prot hLast (Or.inl hPend0)
         · obtain ⟨hm, hv, ho⟩ := st.recExist hmag
-          have hM0 : PvRecOff.magic.toNat = 0 := rfl
-          have hV8 : PvRecOff.vault.toNat = 8 := rfl
-          have hO40 : PvRecOff.owner.toNat = 40 := rfl
-          have hPost32 : byteArrayReadU32 (mid.acctOrEmpty (b.key 1)).data PvRecOff.magic.toNat =
-              staged.readU32 (b.dataPtr 1 + PvRecOff.magic) := by
-            rw [rb1.data_eq, byteArrayReadU32_readByteArray _ _ _ _ (by omega) rb1.span_valid.2]
-            rfl
-          have hPostV : byteArrayReadPubkey (mid.acctOrEmpty (b.key 1)).data PvRecOff.vault.toNat =
-              readPubkey staged (b.dataPtr 1 + PvRecOff.vault) := by
-            rw [rb1.data_eq, byteArrayReadPubkey_readByteArray _ _ _ _ (by omega) rb1.span_valid.2]
-            rfl
-          have hPostO : byteArrayReadPubkey (mid.acctOrEmpty (b.key 1)).data PvRecOff.owner.toNat =
-              readPubkey staged (b.dataPtr 1 + PvRecOff.owner) := by
-            rw [rb1.data_eq, byteArrayReadPubkey_readByteArray _ _ _ _ (by omega) rb1.span_valid.2]
-            rfl
-          have hPre32 : (serializeTxWithCpi c metas signers ix p.program hCpi).readU32
-              (b.dataPtr 1 + PvRecOff.magic) =
-              byteArrayReadU32 (c.acctOrEmpty (b.key 1)).data PvRecOff.magic.toNat := by
-            rw [serializeTxWithCpi_readU32]
-            simpa only [UInt64.ofNat_toNat, TxSlotBundle.dataPtr, TxSlotBundle.slotPtr,
-              TxSlotBundle.specs, TxSlotBundle.acct, TxSlotBundle.key, TxSlotBundle.accMeta,
-              show ((1 : Fin 10) : Nat) = 1 from rfl] using
-              serializeTx_slot_readU32 c metas signers ix p.program b.hB
-                (Nat.lt_of_lt_of_le (by decide) b.hLen) (b.hNonDup 1 (st.pre.nd 1))
-                PvRecOff.magic.toNat (by change PvRecOff.magic.toNat + 4 ≤ (b.acct 1).data.size
-                                         omega)
-          have hPreV : readPubkey (serializeTxWithCpi c metas signers ix p.program hCpi)
-              (b.dataPtr 1 + PvRecOff.vault) =
-              byteArrayReadPubkey (c.acctOrEmpty (b.key 1)).data PvRecOff.vault.toNat := by
-            rw [serializeTxWithCpi_readPubkey]
-            simpa only [UInt64.ofNat_toNat, TxSlotBundle.dataPtr, TxSlotBundle.slotPtr,
-              TxSlotBundle.specs, TxSlotBundle.acct, TxSlotBundle.key, TxSlotBundle.accMeta,
-              show ((1 : Fin 10) : Nat) = 1 from rfl] using
-              serializeTx_slot_readPubkey c metas signers ix p.program b.hB
-                (Nat.lt_of_lt_of_le (by decide) b.hLen) (b.hNonDup 1 (st.pre.nd 1))
-                PvRecOff.vault.toNat (by change PvRecOff.vault.toNat + 32 ≤ (b.acct 1).data.size
-                                         omega)
-          have hPreO : readPubkey (serializeTxWithCpi c metas signers ix p.program hCpi)
-              (b.dataPtr 1 + PvRecOff.owner) =
-              byteArrayReadPubkey (c.acctOrEmpty (b.key 1)).data PvRecOff.owner.toNat := by
-            rw [serializeTxWithCpi_readPubkey]
-            simpa only [UInt64.ofNat_toNat, TxSlotBundle.dataPtr, TxSlotBundle.slotPtr,
-              TxSlotBundle.specs, TxSlotBundle.acct, TxSlotBundle.key, TxSlotBundle.accMeta,
-              show ((1 : Fin 10) : Nat) = 1 from rfl] using
-              serializeTx_slot_readPubkey c metas signers ix p.program b.hB
-                (Nat.lt_of_lt_of_le (by decide) b.hLen) (b.hNonDup 1 (st.pre.nd 1))
-                PvRecOff.owner.toNat (by change PvRecOff.owner.toNat + 32 ≤ (b.acct 1).data.size
-                                         omega)
+          have hPost32 := slot_post_readU32 b (st.pre.nd 1) rb1 (fun _ _ => rfl) PvRecOff.magic
+            (by rw [hsz1]
+                decide)
+          have hPostV := slot_post_readPubkey b (st.pre.nd 1) rb1 (fun _ _ => rfl) PvRecOff.vault
+            (by rw [hsz1]
+                decide)
+          have hPostO := slot_post_readPubkey b (st.pre.nd 1) rb1 (fun _ _ => rfl) PvRecOff.owner
+            (by rw [hsz1]
+                decide)
+          have hPre32 := slot_pre_readU32 b (st.pre.nd 1)
+            (s := serializeTxWithCpi c metas signers ix p.program hCpi) rfl PvRecOff.magic
+            (by rw [hsz1]
+                decide)
+          have hPreV := slot_pre_readPubkey b (st.pre.nd 1)
+            (s := serializeTxWithCpi c metas signers ix p.program hCpi) rfl PvRecOff.vault
+            (by rw [hsz1]
+                decide)
+          have hPreO := slot_pre_readPubkey b (st.pre.nd 1)
+            (s := serializeTxWithCpi c metas signers ix p.program hCpi) rfl PvRecOff.owner
+            (by rw [hsz1]
+                decide)
           have hCondC : (liveReceiptB vaultReceiptLayout p.program p.key c (b.key 1) &&
               (byteArrayReadPubkey (c.acctOrEmpty (b.key 1)).data PvRecOff.owner.toNat == p.owner)) =
               true := by
@@ -191,15 +149,21 @@ theorem dep_staged_rights {p : Pool} {c : Chain} {metas : List TxAccMeta}
                 simp only [beq_iff_eq] at hom
                 have hmagEq : byteArrayReadU32 old.data 0 = MAGIC_PVREC := by
                   change byteArrayReadU32 old.data PvRecOff.magic.toNat = MAGIC_PVREC
-                  rw [← hdataC, ← hPre32, ← hm, ← hPost32, hdataM]
-                  exact hlm.1.2
+                  rw [← hdataC]
+                  change byteArrayReadU32 (b.acct 1).data PvRecOff.magic.toNat = MAGIC_PVREC
+                  rw [← hPre32, Fin.val_one, ← hm, ← Fin.val_one (n := 10)]
+                  exact hPost32.symm.trans (hdataM.symm ▸ hlm.1.2)
                 have hvEq : byteArrayReadPubkey old.data 8 = p.key := by
                   change byteArrayReadPubkey old.data PvRecOff.vault.toNat = p.key
-                  rw [← hdataC, ← hPreV, ← hv, ← hPostV, hdataM]
-                  exact hlm.2
+                  rw [← hdataC]
+                  change byteArrayReadPubkey (b.acct 1).data PvRecOff.vault.toNat = p.key
+                  rw [← hPreV, Fin.val_one, ← hv, ← Fin.val_one (n := 10)]
+                  exact hPostV.symm.trans (hdataM.symm ▸ hlm.2)
                 have hoEq : byteArrayReadPubkey old.data PvRecOff.owner.toNat = p.owner := by
-                  rw [← hdataC, ← hPreO, ← ho, ← hPostO]
-                  exact hom
+                  rw [← hdataC]
+                  change byteArrayReadPubkey (b.acct 1).data PvRecOff.owner.toNat = p.owner
+                  rw [← hPreO, Fin.val_one, ← ho, ← Fin.val_one (n := 10)]
+                  exact hPostO.symm.trans hom
                 simp only [Bool.and_eq_true, beq_iff_eq]
                 refine ⟨?_, by rw [hdataC]
                                exact hoEq⟩

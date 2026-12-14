@@ -18,28 +18,6 @@ open Percolator.Verify.TypedSameSlotPoolTrace
 open Percolator.Verify.TypedSameSlotPoolInsRequest
 open Percolator.Verify.TypedSameSlotPoolInsDepSetup
 
-private theorem rights_zero_of_not_live {p : Pool} {c : Chain} {r : Pubkey}
-    (hk : p.kind = .insurance ∨ p.kind = .buffer)
-    (hnl : liveReceiptB insReceiptLayout p.program p.key c r = false) :
-    rights p c r = 0 := by
-  have hrc : receipt p c r = ⟨0, 0, 0, 0⟩ := by
-    unfold receipt
-    rcases hk with h | h
-    · simp only [h, hnl, Bool.false_and, Bool.false_eq_true, ite_false]
-    · simp only [h, hnl, Bool.false_and, Bool.false_eq_true, ite_false]
-  simp only [rights, hrc, eligible_zero_clock]
-
-private theorem rights_zero_of_not_owner {p : Pool} {c : Chain} {r : Pubkey}
-    (hk : p.kind = .insurance ∨ p.kind = .buffer)
-    (hno : (byteArrayReadPubkey (c.acctOrEmpty r).data InsRecOff.owner.toNat == p.owner) = false) :
-    rights p c r = 0 := by
-  have hrc : receipt p c r = ⟨0, 0, 0, 0⟩ := by
-    unfold receipt
-    rcases hk with h | h
-    · simp only [h, hno, Bool.and_false, Bool.false_eq_true, ite_false]
-    · simp only [h, hno, Bool.and_false, Bool.false_eq_true, ite_false]
-  simp only [rights, hrc, eligible_zero_clock]
-
 private theorem ins_deposit_of_readback {p : Pool} {c post : Chain}
     (hk : p.kind = .insurance ∨ p.kind = .buffer) (hprot : (timing p c).protectedPool)
     (inv : PoolLedger p c) (hslot : post.slot = c.slot) (rb : InsDepReadback p c post) :
@@ -51,19 +29,15 @@ private theorem ins_deposit_of_readback {p : Pool} {c post : Chain}
       byteArrayRead (post.acctOrEmpty p.key).data InsPoolOff.poolKind.toNat =
         byteArrayRead (c.acctOrEmpty p.key).data InsPoolOff.poolKind.toNat := by
     by_cases hp0 : p.key = rb.poolKey
-    · refine ⟨?_, ?_⟩
-      · unfold timing
-        rw [hp0]
-        rcases hk with h | h
-        · simp only [h, rb.poolCool, rb.poolDelay]
-        · simp only [h, rb.poolCool, rb.poolDelay]
-      · rw [hp0]
-        exact rb.poolKind
+    · refine ⟨?_, hp0 ▸ rb.poolKind⟩
+      unfold timing
+      rw [hp0]
+      rcases hk with h | h
+      all_goals simp only [h, rb.poolCool, rb.poolDelay]
     · obtain ⟨keys, dead, invLed⟩ := ins_live_of_ledger hk inv
       obtain ⟨pa, hpa, hpaOwn, hpaSz, _⟩ := invLed.poolLive
       have hpaE : c.acctOrEmpty p.key = pa := AgaveAuto.acctOrEmpty_eq_of_lookup hpa
-      have hne1 : p.key ≠ rb.recKey := by
-        intro h
+      have hne1 : p.key ≠ rb.recKey := fun h => by
         have h1 := rb.recSize
         rw [← h, hpaE, hpaSz] at h1
         exact (by decide : InsPoolOff.size.toNat ≠ InsRecOff.size.toNat) h1
@@ -79,9 +53,8 @@ private theorem ins_deposit_of_readback {p : Pool} {c post : Chain}
         have h1 := rb.poolMagic
         rw [AgaveAuto.acctOrEmpty_eq_of_lookup ha] at h1
         change byteArrayReadU32 a.data 0 = MAGIC_INS_POOL at h1
-        rw [hmag] at h1
-        exact False.elim ((by decide : MAGIC_INS_RECPT ≠ MAGIC_INS_POOL) h1)
-    rw [rights_zero_of_not_live hk hnl]
+        exact False.elim ((by decide : MAGIC_INS_RECPT ≠ MAGIC_INS_POOL) (hmag.symm.trans h1))
+    rw [ins_rights_zero_of_not_live hk hnl]
     exact Nat.zero_le _
   · by_cases hr1 : r = rb.recKey
     · rw [hr1]
@@ -160,9 +133,9 @@ private theorem ins_deposit_of_readback {p : Pool} {c post : Chain}
             change byteArrayReadPubkey a.data InsRecOff.pool.toNat = p.key at hbp
             rw [AgaveAuto.acctOrEmpty_eq_of_lookup ha, hbp] at h1
             exact False.elim (hp0 h1.symm)
-        · rw [rights_zero_of_not_owner hk (Bool.eq_false_iff.mpr hown)]
+        · rw [ins_rights_zero_of_not_owner hk (Bool.eq_false_iff.mpr hown)]
           exact Nat.zero_le _
-      · rw [rights_zero_of_not_live hk (Bool.eq_false_iff.mpr hlive)]
+      · rw [ins_rights_zero_of_not_live hk (Bool.eq_false_iff.mpr hlive)]
         exact Nat.zero_le _
     · unfold rights
       rw [hpool.1, hslot, rb.otherRec r hr0 hr1]
@@ -180,7 +153,7 @@ theorem ins_deposit_step {p : Pool} {c : Chain}
     timing p post = timing p c ∧ PoolLedger p post ∧
       (∀ r, rights p post r + (if f.receipt = r then f.burn else 0) ≤ rights p c r) := by
   have hflow0 : (insStepFlow p c metas signers ix hCpi).burn = 0 := by
-    unfold insStepFlow
+    unfold insStepFlow mkStepFlow
     split
     · rfl
     · split

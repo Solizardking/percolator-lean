@@ -63,35 +63,29 @@ def vaultWithdrawPayout (c : Chain) (metas : List TxAccMeta) (ix : ByteArray) : 
     let ecap := (byteArrayReadU64 rData PvRecOff.exitCapPayout.toNat).toNat
     min livePayout (if pend = 0 then 0 else burn * ecap / pend)
 
-def insStepFlow (p : Pool) (c : Chain) (metas : List TxAccMeta) (signers : List Pubkey)
-    (ix : ByteArray) (hCpi : VerifyCpiHandler) : Flow :=
-  match InsuranceModule.dispatch ACC_MEM_LO (serializeTxWithCpi c metas signers ix p.program hCpi) with
+abbrev mkStepFlow {α : Type} (res : SvmStep α) (p : Pool) (metas : List TxAccMeta)
+    (ix : ByteArray) (depOp wdOp : UInt8) (pay : Nat) : Flow :=
+  match res with
   | .err _ _ => ⟨Pubkey.zero, 0, 0, 0⟩
   | .ok _ _ =>
       if 0 < ix.size ∧ (metas[0]?).map TxAccMeta.key = some p.key ∧
           (metas[2]?).map TxAccMeta.key = some p.owner then
         let rk := ((metas[1]?).map TxAccMeta.key).getD Pubkey.zero
         let op := byteArrayRead ix 0
-        if op = 1 then ⟨rk, (byteArrayReadU64 ix 1).toNat, 0, 0⟩
-        else if op = 2 then
-          ⟨rk, 0, (byteArrayReadU64 ix 1).toNat, insWithdrawPayout c p.kind metas ix⟩
+        if op = depOp then ⟨rk, (byteArrayReadU64 ix 1).toNat, 0, 0⟩
+        else if op = wdOp then ⟨rk, 0, (byteArrayReadU64 ix 1).toNat, pay⟩
         else ⟨Pubkey.zero, 0, 0, 0⟩
       else ⟨Pubkey.zero, 0, 0, 0⟩
 
+def insStepFlow (p : Pool) (c : Chain) (metas : List TxAccMeta) (signers : List Pubkey)
+    (ix : ByteArray) (hCpi : VerifyCpiHandler) : Flow :=
+  mkStepFlow (InsuranceModule.dispatch ACC_MEM_LO (serializeTxWithCpi c metas signers ix p.program hCpi))
+    p metas ix 1 2 (insWithdrawPayout c p.kind metas ix)
+
 def vaultStepFlow (p : Pool) (c : Chain) (metas : List TxAccMeta) (signers : List Pubkey)
     (ix : ByteArray) (hCpi : VerifyCpiHandler) : Flow :=
-  match PercolatorVault.dispatch ACC_MEM_LO (serializeTxWithCpi c metas signers ix p.program hCpi) with
-  | .err _ _ => ⟨Pubkey.zero, 0, 0, 0⟩
-  | .ok _ _ =>
-      if 0 < ix.size ∧ (metas[0]?).map TxAccMeta.key = some p.key ∧
-          (metas[2]?).map TxAccMeta.key = some p.owner then
-        let rk := ((metas[1]?).map TxAccMeta.key).getD Pubkey.zero
-        let op := byteArrayRead ix 0
-        if op = 2 then ⟨rk, (byteArrayReadU64 ix 1).toNat, 0, 0⟩
-        else if op = 3 then
-          ⟨rk, 0, (byteArrayReadU64 ix 1).toNat, vaultWithdrawPayout c metas ix⟩
-        else ⟨Pubkey.zero, 0, 0, 0⟩
-      else ⟨Pubkey.zero, 0, 0, 0⟩
+  mkStepFlow (PercolatorVault.dispatch ACC_MEM_LO (serializeTxWithCpi c metas signers ix p.program hCpi))
+    p metas ix 2 3 (vaultWithdrawPayout c metas ix)
 
 theorem insWithdrawPayout_burn_zero {c : Chain} {kind : PoolKind} {metas : List TxAccMeta}
     {ix : ByteArray} (h : (byteArrayReadU64 ix 1).toNat = 0) :
@@ -143,59 +137,43 @@ theorem PoolFlowStep.slot_eq {p : Pool} {c d : Chain} {f : Flow}
   | insExecute _ c metas signers ix hCpi _ _ _ =>
       unfold executeChainTxnWithCpi
       dsimp only
-      cases InsuranceModule.dispatch ACC_MEM_LO (serializeTxWithCpi c metas signers ix p.program hCpi) with
-      | err _ _ => rfl
-      | ok _ _ => rfl
+      cases InsuranceModule.dispatch ACC_MEM_LO (serializeTxWithCpi c metas signers ix p.program hCpi)
+      all_goals rfl
   | vaultExecute _ c metas signers ix hCpi _ _ =>
       unfold executeChainTxnWithCpi
       dsimp only
-      cases PercolatorVault.dispatch ACC_MEM_LO (serializeTxWithCpi c metas signers ix p.program hCpi) with
-      | err _ _ => rfl
-      | ok _ _ => rfl
+      cases PercolatorVault.dispatch ACC_MEM_LO (serializeTxWithCpi c metas signers ix p.program hCpi)
+      all_goals rfl
   | external _ _ _ _ _ _ sameSlot => exact sameSlot
   | frame _ sameSlot => exact sameSlot
+
+private theorem stepFlow_burn_zero {α : Type} {res : SvmStep α} {p : Pool}
+    {metas : List TxAccMeta} {ix : ByteArray} {depOp wdOp : UInt8} {pay : Nat}
+    (hpay : (byteArrayReadU64 ix 1).toNat = 0 → pay = 0)
+    (hb : (mkStepFlow res p metas ix depOp wdOp pay).burn = 0) :
+    (mkStepFlow res p metas ix depOp wdOp pay).payout = 0 := by
+  unfold mkStepFlow at hb ⊢
+  cases res with
+  | err _ _ => rfl
+  | ok _ _ =>
+      dsimp only at hb ⊢
+      split
+      · split
+        · rfl
+        · split
+          · rename_i h1 h2 h3
+            rw [ite_eq_left h1, ite_eq_right h2, ite_eq_left h3] at hb
+            exact hpay hb
+          · rfl
+      · rfl
 
 theorem PoolFlowStep.burn_zero_payout_zero {p : Pool} {c d : Chain} {f : Flow}
     (step : PoolFlowStep p c d f) (hb : f.burn = 0) : f.payout = 0 := by
   cases step with
   | insExecute _ c metas signers ix hCpi _ _ _ =>
-      unfold insStepFlow at hb ⊢
-      cases h : InsuranceModule.dispatch ACC_MEM_LO
-          (serializeTxWithCpi c metas signers ix p.program hCpi) with
-      | err _ _ => rfl
-      | ok _ _ =>
-          rw [h] at hb
-          dsimp only at hb ⊢
-          by_cases h1 : 0 < ix.size ∧ (metas[0]?).map TxAccMeta.key = some p.key ∧
-              (metas[2]?).map TxAccMeta.key = some p.owner
-          · simp only [h1, and_self, ite_true] at hb ⊢
-            by_cases h2 : byteArrayRead ix 0 = 1
-            · simp only [h2, ite_true]
-            · simp only [h2, ite_false] at hb ⊢
-              by_cases h3 : byteArrayRead ix 0 = 2
-              · simp only [h3, ite_true] at hb ⊢
-                exact insWithdrawPayout_burn_zero hb
-              · simp only [h3, ite_false]
-          · simp only [h1, ite_false]
+      exact stepFlow_burn_zero (fun h => insWithdrawPayout_burn_zero h) hb
   | vaultExecute _ c metas signers ix hCpi _ _ =>
-      unfold vaultStepFlow at hb ⊢
-      cases h : PercolatorVault.dispatch ACC_MEM_LO
-          (serializeTxWithCpi c metas signers ix p.program hCpi) with
-      | err _ _ => rfl
-      | ok _ _ =>
-          rw [h] at hb
-          dsimp only at hb ⊢
-          by_cases h1 : 0 < ix.size ∧ (metas[0]?).map TxAccMeta.key = some p.key ∧
-              (metas[2]?).map TxAccMeta.key = some p.owner
-          · simp only [h1, and_self, ite_true] at hb ⊢
-            by_cases h2 : byteArrayRead ix 0 = 2
-            · simp only [h2, ite_true]
-            · simp only [h2, ite_false] at hb ⊢
-              by_cases h3 : byteArrayRead ix 0 = 3
-              · simp only [h3, ite_true] at hb ⊢
-                exact vaultWithdrawPayout_burn_zero hb
-              · simp only [h3, ite_false]
-          · simp only [h1, ite_false]
+      exact stepFlow_burn_zero (fun h => vaultWithdrawPayout_burn_zero h) hb
   | external _ _ _ _ _ _ _ => rfl
   | frame _ _ => rfl
 

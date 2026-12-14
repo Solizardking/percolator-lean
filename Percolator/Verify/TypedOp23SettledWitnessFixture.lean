@@ -1,4 +1,5 @@
 import Percolator.Verify.TypedOp23SettledBatch
+import LeanSVM.Verify.WitnessAuto
 
 /-!
 Concrete compiled Op 23 (`TradeWithMatcher`) non-vacuity fixture for Issue #145:
@@ -29,12 +30,9 @@ def wMintKey : Pubkey := ⟨0x504552435f4d4e54, 0x000000000000000a, 0, 10⟩
 def wVaultKey : Pubkey := ⟨0x504552435f564c54, 0x000000000000000b, 0, 11⟩
 def wOracleKey : Pubkey := ⟨0x504552435f4f5243, 0x000000000000000c, 0, 12⟩
 
-def wWord (v : UInt64) : ByteArray :=
-  ByteArray.mk #[u64Byte v 0, u64Byte v 1, u64Byte v 2, u64Byte v 3,
-    u64Byte v 4, u64Byte v 5, u64Byte v 6, u64Byte v 7]
-
-def wZeros (n : Nat) : ByteArray := ByteArray.mk (Array.replicate n 0)
-def wPub (k : Pubkey) : ByteArray := wWord k.w0 ++ wWord k.w1 ++ wWord k.w2 ++ wWord k.w3
+def wWord (v : UInt64) : ByteArray := WitnessAuto.wWord v
+def wZeros (n : Nat) : ByteArray := WitnessAuto.wZeros n
+def wPub (k : Pubkey) : ByteArray := WitnessAuto.wPub k
 
 def wDexData : ByteArray :=
   wWord (MAGIC_DEX.toUInt64 ||| ((6 : UInt64) <<< 48)) ++
@@ -80,10 +78,7 @@ def wAccts : List ChainAcct :=
    ⟨wMatcherCtxKey, wMatcherProgId, 1000000, wMatcherCtxData, false⟩,
    ⟨wMktKey, wProgId, 1000000, wMktData, false⟩]
 
-def wChain : Chain :=
-  { slot := 100
-    accts := fun k => wAccts.find? (fun a => a.key == k)
-    keysConsistent := fun k _ h => beq_iff_eq.mp (List.find?_some (p := fun x : ChainAcct => x.key == k) h) }
+def wChain : Chain := WitnessAuto.mkChain 100 wAccts
 
 def wMetas : List TxAccMeta :=
   [⟨wDexKey, true⟩, ⟨wTakerPflKey, true⟩, ⟨wTakerOwnerKey, false⟩,
@@ -118,10 +113,6 @@ def wMatcherCpi : VerifyCpiHandler := fun mem inv =>
 def wState0 : SvmState :=
   serializeTxWithCpi wChain wMetas wSigners wOp23Ix wProgId wMatcherCpi
 
-private def svmOk {α : Type} : SvmStep α → Bool
-  | .ok _ _ => true
-  | .err _ _ => false
-
 /-- Concrete `matcherFront` result and post-front state. -/
 def wFrontStep : SvmStep MatcherFront := matcherFront ACC_MEM_LO wState0
 
@@ -151,42 +142,26 @@ def wStateLoop : SvmState :=
   | .err _ sL => sL
 
 theorem wFront_ok : matcherFront ACC_MEM_LO wState0 = .ok wFront wStateM := by
-  have hOk : svmOk wFrontStep = true := by decide +kernel
+  obtain ⟨f, sM, h⟩ := WitnessAuto.of_stepOk_val (step := wFrontStep) (by decide +kernel)
   unfold wFront wStateM
   change wFrontStep = _
-  cases h : wFrontStep with
-  | ok f sM => rfl
-  | err _ _ =>
-    rw [h] at hOk
-    exact Bool.noConfusion hOk
+  rw [h]
 
 theorem wCpi_ok :
     sysInvokeSignedC wFront.wire.1 wFront.wire.2.1 wFront.wire.2.2 0 0 wStateM = .ok 0 wStateC := by
-  have hOk : (match wCpiStep with | .ok rc _ => rc == 0 | .err _ _ => false) = true := by
-    decide +kernel
+  obtain ⟨rc, sC, h, h0⟩ :=
+    WitnessAuto.of_stepOkPred (step := wCpiStep) (pred := fun rc _ => rc == 0) (by decide +kernel)
+  have hEq : rc = 0 := beq_iff_eq.mp h0
+  subst hEq
   unfold wStateC
   change wCpiStep = _
-  cases h : wCpiStep with
-  | ok rc sC =>
-    rw [h] at hOk
-    have h0 : rc = 0 := beq_iff_eq.mp hOk
-    subst h0
-    rfl
-  | err _ _ =>
-    rw [h] at hOk
-    exact Bool.noConfusion hOk
+  rw [h]
 
 theorem wSetup_ok : matcherBackSetup wFront wStateC = .ok () wStateLoop := by
-  have hOk : svmOk wSetupStep = true := by decide +kernel
+  obtain ⟨sL, h⟩ := WitnessAuto.of_stepOk (step := wSetupStep) (by decide +kernel)
   unfold wStateLoop
   change wSetupStep = _
-  cases h : wSetupStep with
-  | ok u sL =>
-    cases u
-    rfl
-  | err _ _ =>
-    rw [h] at hOk
-    exact Bool.noConfusion hOk
+  rw [h]
 
 theorem wHdr_ok :
     wStateC.readU32 (wFront.mcData + AmmOff.magic) = MAGIC_MRET ∧

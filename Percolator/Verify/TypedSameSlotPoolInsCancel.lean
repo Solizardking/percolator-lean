@@ -156,9 +156,8 @@ theorem ins_cancel_step {p : Pool} {c : Chain}
            (byteArrayReadU64 a.data InsRecOff.withdrawUnlockSlot.toNat).toNat⟩ := by
         unfold receipt
         rcases hk with h | h
-        · simp only [h]
-          rw [ite_eq_left hL, hae]
-        · simp only [h]
+        all_goals
+          simp only [h]
           rw [ite_eq_left hL, hae]
       have hRecPost : receipt p (commitTx c metas signers t) recKey =
           ⟨(byteArrayReadU64 a'.data InsRecOff.shares.toNat).toNat,
@@ -167,9 +166,8 @@ theorem ins_cancel_step {p : Pool} {c : Chain}
            (byteArrayReadU64 a'.data InsRecOff.withdrawUnlockSlot.toNat).toNat⟩ := by
         unfold receipt
         rcases hk with h | h
-        · simp only [h]
-          rw [ite_eq_left hL', ha'e]
-        · simp only [h]
+        all_goals
+          simp only [h]
           rw [ite_eq_left hL', ha'e]
       rw [hRecPre, hRecPost]
       apply eligible_after_cancel (timing p c) c.slot.toNat
@@ -182,9 +180,8 @@ theorem ins_cancel_step {p : Pool} {c : Chain}
       have hEq : receipt p (commitTx c metas signers t) recKey = receipt p c recKey := by
         unfold receipt
         rcases hk with h | h
-        · simp only [h]
-          rw [ite_eq_right hL, ite_eq_right hL']
-        · simp only [h]
+        all_goals
+          simp only [h]
           rw [ite_eq_right hL, ite_eq_right hL']
       rw [hEq]
       exact Nat.le_refl _

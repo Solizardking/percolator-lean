@@ -193,9 +193,8 @@ theorem ins_request_step {p : Pool} {c : Chain}
             congrArg ChainAcct.data (AgaveAuto.acctOrEmpty_eq_of_lookup ha')
           unfold receipt
           rcases hk with h | h
-          · simp only [h]
-            rw [ite_eq_left hLive, ha'e]
-          · simp only [h]
+          all_goals
+            simp only [h]
             rw [ite_eq_left hLive, ha'e]
         unfold rights
         have hPostSlot : (commitTx c metas signers t).slot = c.slot := rfl
@@ -205,9 +204,8 @@ theorem ins_request_step {p : Pool} {c : Chain}
       · have hRec0 : receipt p (commitTx c metas signers t) recKey = ⟨0, 0, 0, 0⟩ := by
           unfold receipt
           rcases hk with h | h
-          · simp only [h]
-            rw [ite_eq_right hLive]
-          · simp only [h]
+          all_goals
+            simp only [h]
             rw [ite_eq_right hLive]
         unfold rights
         rw [hRec0, eligible_zero_clock]
@@ -220,12 +218,7 @@ theorem ins_request_step {p : Pool} {c : Chain}
           have same := Option.some.inj (hb.symm.trans ha')
           subst same
           exact False.elim (hbound (a'pool.symm.trans hbpool))
-      have hRec0 : receipt p (commitTx c metas signers t) recKey = ⟨0, 0, 0, 0⟩ := by
-        rcases hk with h | h
-        · simp only [receipt, h, notLive, Bool.false_and, Bool.false_eq_true, ite_false]
-        · simp only [receipt, h, notLive, Bool.false_and, Bool.false_eq_true, ite_false]
-      unfold rights
-      rw [hRec0, eligible_zero_clock]
+      rw [ins_rights_zero_of_not_live hk notLive]
       exact Nat.zero_le _
   · unfold rights
     rw [htime, receipt_eq_of_frame frame hr]

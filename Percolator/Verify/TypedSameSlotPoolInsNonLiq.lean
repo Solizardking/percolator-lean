@@ -43,8 +43,6 @@ private theorem ins_init_step {p : Pool} {c : Chain}
   have htime := timing_eq_of_frame frame nePool
   refine ⟨htime, ?_, poolKind_eq_of_frame frame nePool⟩
   intro r
-  unfold rights
-  rw [htime]
   by_cases hr : r = fresh
   · subst r
     have notAfter : liveReceiptB insReceiptLayout p.program p.key
@@ -52,13 +50,10 @@ private theorem ins_init_step {p : Pool} {c : Chain}
       cases h : liveReceiptB insReceiptLayout p.program p.key (commitTx c metas signers t) fresh
       · rfl
       · exact False.elim (noRec p.key (liveReceiptB_iff.mp h))
-    have hrec0 : receipt p (commitTx c metas signers t) fresh = ⟨0, 0, 0, 0⟩ := by
-      rcases hk with h | h
-      · simp only [receipt, h, notAfter, Bool.false_and, Bool.false_eq_true, ite_false]
-      · simp only [receipt, h, notAfter, Bool.false_and, Bool.false_eq_true, ite_false]
-    rw [hrec0, eligible_zero_clock]
+    rw [ins_rights_zero_of_not_live hk notAfter]
     exact Nat.zero_le _
-  · rw [receipt_eq_of_frame frame hr]
+  · unfold rights
+    rw [htime, receipt_eq_of_frame frame hr]
     exact Nat.le_refl _
 
 private theorem ins_close_step {p : Pool} {c : Chain}
@@ -97,12 +92,7 @@ private theorem ins_close_step {p : Pool} {c : Chain}
         subst same
         rw [hclosed] at hmag
         exact False.elim ((by decide : MAGIC_CLOSED ≠ MAGIC_INS_RECPT) hmag)
-    have hrec0 : receipt p (commitTx c metas signers t) recKey = ⟨0, 0, 0, 0⟩ := by
-      rcases hk with h | h
-      · simp only [receipt, h, notLive, Bool.false_and, Bool.false_eq_true, ite_false]
-      · simp only [receipt, h, notLive, Bool.false_and, Bool.false_eq_true, ite_false]
-    unfold rights
-    rw [hrec0, eligible_zero_clock]
+    rw [ins_rights_zero_of_not_live hk notLive]
     exact Nat.zero_le _
   · unfold rights
     rw [htime, receipt_eq_of_frame frame hr]
@@ -120,12 +110,11 @@ theorem ins_nonliq_step {p : Pool} {c : Chain}
       PoolLedger p post ∧
       (∀ r, rights p post r + (if f.receipt = r then f.burn else 0) ≤ rights p c r) := by
   have hflow0 : (insStepFlow p c metas signers ix hCpi).burn = 0 := by
-    unfold insStepFlow
+    unfold insStepFlow mkStepFlow
     cases InsuranceModule.dispatch ACC_MEM_LO
         (serializeTxWithCpi c metas signers ix p.program hCpi) with
     | err _ _ => rfl
     | ok _ _ =>
-        dsimp only
         rcases nonLiq with hz | ⟨hn1, hn2⟩
         · have hng : ¬ (0 < ix.size) := by omega
           simp only [hng, false_and, ite_false]

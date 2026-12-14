@@ -110,44 +110,18 @@ theorem ins_wd_cpi_bundle {p : Pool} {c : Chain}
   have initHdr (i : Fin 10) : AccMemUnchanged b.sPre initial (b.slotPtr i.val) 88 :=
     fun x _ => congrFun initialMem.symm x
   have hdr (i : Fin 10) := b.slot_hdr_info_of_unchanged (nd i) (initHdr i)
-  have sizeNat (i : Fin 10) : (UInt64.ofNat (b.acct i).data.size).toNat = (b.acct i).data.size :=
-    UInt64.toNat_ofNat_of_lt' (by
-      have := (b.slot_info (nd i)).2.1
-      change (b.acct i).data.size < 2 ^ 64
-      omega)
-  have progSpan : SpanValid b.progIdPtr 32 := by
-    have hb := b.disj_progId (nd 0)
-    have hl := (b.slot_info (nd 0)).1
-    have hs : STACK_MEM_HI.toNat ≤ ACC_MEM_LO.toNat := by decide
-    exact ⟨by omega, hb.2⟩
-  have progInit : readPubkey initial R.a.program = p.program := by
-    have hUnch : AccMemUnchanged initial b.sPre b.progIdPtr 32 := fun x _ => congrFun initialMem x
-    have hEq := hUnch.readPubkey progSpan (off := 0) (by decide)
-    simp only [u64_add_0] at hEq
-    rw [eprogram]
-    exact hEq.trans (serializeTx_progId_eq c metas signers instruction p.program bounds)
-  have poolOwner : (b.acct 0).owner = p.program := by
-    have h1 := R.admission.poolOwner
-    have h0 : accOwner initial (b.slotPtr 0) = (b.acct 0).owner := (hdr 0).2.1
-    rw [epool, h0, progInit] at h1
-    exact h1
-  have recOwner : (b.acct 1).owner = p.program := by
-    have h1 := R.recOwnerEq
-    have h0 : accOwner initial (b.slotPtr 1) = (b.acct 1).owner := (hdr 1).2.1
-    rw [erec, h0, progInit] at h1
-    exact h1
-  have poolSize : InsPoolOff.size.toNat ≤ (b.acct 0).data.size := by
-    have h1 := UInt64.le_iff_toNat_le.mp R.admission.poolSize
-    have h0 : initial.readU64 (b.slotPtr 0 + ABI.accDataLenOffset) = UInt64.ofNat (b.acct 0).data.size :=
-      (hdr 0).2.2.1
-    rw [epool, h0, sizeNat] at h1
-    exact h1
-  have recSize : (b.acct 1).data.size = InsRecOff.size.toNat := by
-    have h1 := R.recLenEq
-    have h0 : initial.readU64 (b.slotPtr 1 + ABI.accDataLenOffset) = UInt64.ofNat (b.acct 1).data.size :=
-      (hdr 1).2.2.1
-    rw [erec, h0] at h1
-    exact (sizeNat 1).symm.trans (congrArg UInt64.toNat h1)
+  have progInit : readPubkey initial R.a.program = p.program :=
+    eprogram ▸ progId_read_of_mem b (by decide) (nd 0) initialMem
+  have poolOwner : (b.acct 0).owner = p.program :=
+    slot_owner_of_hdr b (nd 0) (initHdr 0)
+      (by simpa only [Fin.val_zero, epool, progInit] using R.admission.poolOwner)
+  have recOwner : (b.acct 1).owner = p.program :=
+    slot_owner_of_hdr b (nd 1) (initHdr 1)
+      (by simpa only [Fin.val_one, erec, progInit] using R.recOwnerEq)
+  have poolSize : InsPoolOff.size.toNat ≤ (b.acct 0).data.size :=
+    slot_size_ge_of_hdr b (nd 0) (initHdr 0) (epool ▸ R.admission.poolSize)
+  have recSize : (b.acct 1).data.size = InsRecOff.size.toNat :=
+    slot_size_eq_of_hdr b (nd 1) (initHdr 1) (erec ▸ R.recLenEq)
   have recFits : InsRecOff.size.toNat ≤ (b.acct 1).data.size := Nat.le_of_eq recSize.symm
   have epoolData : R.a.pool.dataPtr = b.dataPtr 0 := congrArg AccountView.dataPtr epool
   have erecData : R.a.receipt.dataPtr = b.dataPtr 1 := congrArg AccountView.dataPtr erec
@@ -180,9 +154,7 @@ theorem ins_wd_cpi_bundle {p : Pool} {c : Chain}
     b.hdr_unchanged_of_inDirtyDataSlots dirty canon
   have writable (i : Fin 10) (fl : initial.readU8 (b.slotPtr i.val + ABI.accIsWritableOffset) ≠ 0) :
       TxCommitFrame.WritableSlot b i :=
-    ⟨nd i, (b.slot_info (nd i)).2.2.2.2.2.2.2.2.1.mp (by
-      change initial.mem _ ≠ 0 at fl
-      simpa only [initialMem, TxSlotBundle.sPre] using fl)⟩
+    slot_writable_of_mem b (nd i) initialMem fl
   have hMktSize : R.payout > 0 → MktOff.size ≤ R.written.readU64 (R.a.market + ABI.accDataLenOffset) := by
     intro hpos
     have hge1 := R.mktPos hpos

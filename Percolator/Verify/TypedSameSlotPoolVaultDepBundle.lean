@@ -118,55 +118,31 @@ theorem dep_pre_bundle {progId : Pubkey} {c : Chain}
         | exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl h8.symm))))))))
         | exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr h9.symm)))))))) }
   have nd : ∀ i : Fin 10, b.nonDup i = true := fun _ => rfl
-  have hinfo (i : Fin 10) := b.slot_info (nd i)
-  have hlen0 : (b.acct 0).data.size = PvOff.size.toNat := by
-    have hp := adm.poolLength
-    rw [h0, serializeTxWithCpi_readU64] at hp
-    have hl : b.sPre.readU64 (b.slotPtr 0 + ABI.accDataLenOffset) =
-        UInt64.ofNat (b.acct 0).data.size := (hinfo 0).2.2.2.2.2.2.1
-    have hp' : b.sPre.readU64 (b.slotPtr 0 + ABI.accDataLenOffset) = PvOff.size := hp
-    rw [hp'] at hl
-    have hnat := congrArg UInt64.toNat hl.symm
-    have hlt : (b.acct 0).data.size < 2 ^ 64 := by
-      have := (hinfo 0).2.1
-      omega
-    rwa [UInt64.toNat_ofNat', Nat.mod_eq_of_lt hlt] at hnat
-  have hlen1 : (b.acct 1).data.size = PvRecOff.size.toNat := by
-    have hr := adm.recLength
-    rw [h1, serializeTxWithCpi_readU64] at hr
-    have hl : b.sPre.readU64 (b.slotPtr 1 + ABI.accDataLenOffset) =
-        UInt64.ofNat (b.acct 1).data.size := (hinfo 1).2.2.2.2.2.2.1
-    have hr' : b.sPre.readU64 (b.slotPtr 1 + ABI.accDataLenOffset) = PvRecOff.size := hr
-    rw [hr'] at hl
-    have hnat := congrArg UInt64.toNat hl.symm
-    have hlt : (b.acct 1).data.size < 2 ^ 64 := by
-      have := (hinfo 1).2.1
-      omega
-    rwa [UInt64.toNat_ofNat', Nat.mod_eq_of_lt hlt] at hnat
-  have hown0 : (b.acct 0).owner = progId := by
-    have hp := adm.poolOwned
-    rw [h0, hpid, accOwner, serializeTxWithCpi_readPubkey, serializeTxWithCpi_readPubkey] at hp
-    have hp' : readPubkey b.sPre (AccountView.ownerPtr (b.slotPtr 0)) =
-        readPubkey b.sPre b.progIdPtr := hp
-    have hl : readPubkey b.sPre (AccountView.ownerPtr (b.slotPtr 0)) = (b.acct 0).owner :=
-      (hinfo 0).2.2.2.2.1
-    exact hl.symm.trans (hp'.trans (serializeTx_progId_eq c metas signers ix progId bounds))
-  have hown1 : (b.acct 1).owner = progId := by
-    have hr := adm.recOwned
-    rw [h1, hpid, accOwner, serializeTxWithCpi_readPubkey, serializeTxWithCpi_readPubkey] at hr
-    have hr' : readPubkey b.sPre (AccountView.ownerPtr (b.slotPtr 1)) =
-        readPubkey b.sPre b.progIdPtr := hr
-    have hl : readPubkey b.sPre (AccountView.ownerPtr (b.slotPtr 1)) = (b.acct 1).owner :=
-      (hinfo 1).2.2.2.2.1
-    exact hl.symm.trans (hr'.trans (serializeTx_progId_eq c metas signers ix progId bounds))
-  have hwr0 : TxCommitFrame.WritableSlot b 0 := by
-    have hp := adm.wp
-    rw [h0, serializeTxWithCpi_readU8] at hp
-    exact ⟨nd 0, (hinfo 0).2.2.2.2.2.2.2.2.1.mp hp⟩
-  have hwr1 : TxCommitFrame.WritableSlot b 1 := by
-    have hr := adm.wr
-    rw [h1, serializeTxWithCpi_readU8] at hr
-    exact ⟨nd 1, (hinfo 1).2.2.2.2.2.2.2.2.1.mp hr⟩
+  have hmem : (serializeTxWithCpi c metas signers ix progId hCpi).mem = b.sPre.mem := rfl
+  have hdr (i : Fin 10) : AccMemUnchanged b.sPre
+      (serializeTxWithCpi c metas signers ix progId hCpi) (b.slotPtr i.val) 88 :=
+    fun _ _ => rfl
+  have hprog := progId_read_of_mem b (by decide) (nd 0) hmem
+  have hlen0 : (b.acct 0).data.size = PvOff.size.toNat :=
+    slot_size_eq_of_hdr b (nd 0) (hdr 0)
+      (by simpa only [Fin.val_zero, TxSlotBundle.slotPtr, TxSlotBundle.specs, h0] using adm.poolLength)
+  have hlen1 : (b.acct 1).data.size = PvRecOff.size.toNat :=
+    slot_size_eq_of_hdr b (nd 1) (hdr 1)
+      (by simpa only [Fin.val_one, TxSlotBundle.slotPtr, TxSlotBundle.specs, h1] using adm.recLength)
+  have hown0 : (b.acct 0).owner = progId :=
+    slot_owner_of_hdr b (nd 0) (hdr 0) (Eq.trans (by
+      simpa only [Fin.val_zero, TxSlotBundle.slotPtr, TxSlotBundle.specs, TxSlotBundle.progIdPtr,
+        h0, hpid] using adm.poolOwned) hprog)
+  have hown1 : (b.acct 1).owner = progId :=
+    slot_owner_of_hdr b (nd 1) (hdr 1) (Eq.trans (by
+      simpa only [Fin.val_one, Nat.zero_add, TxSlotBundle.slotPtr, TxSlotBundle.specs,
+        TxSlotBundle.progIdPtr, h1, hpid] using adm.recOwned) hprog)
+  have hwr0 : TxCommitFrame.WritableSlot b 0 :=
+    slot_writable_of_mem b (nd 0) hmem
+      (by simpa only [Fin.val_zero, TxSlotBundle.slotPtr, TxSlotBundle.specs, h0] using adm.wp)
+  have hwr1 : TxCommitFrame.WritableSlot b 1 :=
+    slot_writable_of_mem b (nd 1) hmem
+      (by simpa only [Fin.val_one, TxSlotBundle.slotPtr, TxSlotBundle.specs, h1] using adm.wr)
   have sp0 : FrameAuto.WithinSlot b 0 (b.dataPtr 0) PvOff.size :=
     FrameAuto.slot_data_span (nd 0) (by omega)
   have sp1 : FrameAuto.WithinSlot b 1 (b.dataPtr 1) PvRecOff.size :=

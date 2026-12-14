@@ -15,36 +15,8 @@ open Percolator.Verify.TypedModuleMathAndIns
 open Percolator.Verify.TypedInsCpiForward
 open Percolator.Verify.TypedShareLedgerOps
 open Percolator.Verify.TypedShareLedgerIns
+open Percolator.Verify.TypedSameSlotPoolTypes
 open WireAuto.CpiBufAuto (inAccMem)
-
-private theorem zeroWords_slot_linked (p o c : UInt64) (n : Nat) (hn : c.toNat = n)
-    (s t : SvmState) (run : CPI.zeroWords p o c s = .ok () t) :
-    t.slot = s.slot ∧ t.linkedCalleeProgs = s.linkedCalleeProgs := by
-  induction n generalizing o c s t with
-  | zero =>
-      have h0 : (c == 0) = true := beq_iff_eq.mpr (UInt64.toNat_inj.mp hn)
-      rw [CPI.zeroWords.eq_def] at run
-      simp only [h0, ↓reduceDIte] at run
-      cases run
-      exact ⟨rfl, rfl⟩
-  | succ n ih =>
-      have hne : (c == 0) = false := beq_false_of_ne (fun h => by
-        rw [h] at hn
-        contradiction)
-      rw [CPI.zeroWords.eq_def] at run
-      simp only [hne, Bool.false_eq_true, ↓reduceDIte] at run
-      obtain ⟨_, mid, hs, rest⟩ := (bind_ok_iff ..).mp run
-      have hnext : (c - 1).toNat = n := by
-        rw [u64_sub_toNat_noWrap (by
-          change 1 ≤ c.toNat
-          omega)]
-        change c.toNat - 1 = n
-        omega
-      have hm : mid.slot = s.slot ∧ mid.linkedCalleeProgs = s.linkedCalleeProgs := by
-        cases hs
-        exact ⟨rfl, rfl⟩
-      have hr := ih (o + 8) (c - 1) hnext mid t rest
-      exact ⟨hr.1.trans hm.1, hr.2.trans hm.2⟩
 
 theorem ins_dep_nav_slot_linked {kind : UInt8} {p : Ptr} {s t : SvmState} {nav : UInt64}
     (room : 8 ≤ s.stackSp.toNat) (run : depositNav kind p s = .ok nav t) :
@@ -100,7 +72,7 @@ theorem ins_dep_init_extra {a : InsLiquidityAccounts} {s t : SvmState}
   split at init
   · rename_i hfresh
     svm_symexec init
-    have hz := zeroWords_slot_linked _ _ _ _ rfl _ _ (by assumption)
+    have hz := zeroWords_slot_linked _ _ _ (by assumption)
     have hzero := zeroWords_span receiptSpan (by decide) (by assumption)
     have hunlockZero := readU64_zero_of_span receiptSpan
       (off := InsRecOff.withdrawUnlockSlot) (by decide) hzero.1

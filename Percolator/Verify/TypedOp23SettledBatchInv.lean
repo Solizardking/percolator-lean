@@ -135,93 +135,69 @@ theorem batch_read_preserved {f : MatcherFront} {sLoop sN : SvmState}
   have hMktEq : sN.readU64 (O.o.mktArr + UInt64.ofNat idx.val * 8) =
       sLoop.readU64 (O.o.mktArr + UInt64.ofNat idx.val * 8) := by
     rw [O.mktArr0]
+    have hi := idx.isLt
+    have hm := B.hkMax
+    have hma := B.mktArrAbove
+    have hmh := B.mktArrHi
     have hI : (UInt64.ofNat idx.val).toNat = idx.val := by
-      rw [UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by
-        have := idx.isLt
-        have := B.hkMax
-        omega)]
-    have h8 : (8 : UInt64).toNat = 8 := rfl
+      rw [UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by omega)]
     have hMul : (UInt64.ofNat idx.val * 8).toNat = idx.val * 8 := by
-      rw [UInt64.toNat_mul, hI, h8, Nat.mod_eq_of_lt (by
-        have := idx.isLt
-        have := B.hkMax
-        omega)]
+      rw [UInt64.toNat_mul, hI, show (8 : UInt64).toNat = 8 from rfl, Nat.mod_eq_of_lt (by omega)]
     have hA : (f.mktArr + UInt64.ofNat idx.val * 8).toNat = f.mktArr.toNat + idx.val * 8 := by
-      have h1 := u64_add_toNat_noWrap (a := f.mktArr) (b := UInt64.ofNat idx.val * 8) (by
-        rw [hMul]
-        have := idx.isLt
-        have := B.mktArrHi
-        omega)
-      rw [hMul] at h1
-      exact h1
-    exact I.hMem.readU64_eq_of_disj (by
-        have := B.mktArrAbove
-        omega) (by
-        have := idx.isLt
-        have := B.mktArrHi
-        omega)
-      (fun x hx => batch_ctx_not_wall B (by
-        have := hx.2
-        have := idx.isLt
-        have := B.mktArrHi
-        omega))
-  have hIxBase : ∀ off : UInt64, off.toNat < 18 →
+      simpa only [hMul] using u64_add_toNat_noWrap (a := f.mktArr) (b := UInt64.ofNat idx.val * 8) (by omega)
+    have h8 : (8 : UInt64).toNat = 8 := rfl
+    exact I.hMem.readU64_eq_of_disj (by omega) (by omega)
+      (fun x hx => batch_ctx_not_wall B (by have := hx.1
+                                            have := hx.2
+                                            have := idx.isLt
+                                            omega))
+  have hIxMem : ∀ x, inSpan (O.o.ixPtr + (2 + UInt64.ofNat idx.val * 18)) 18 x →
+      sN.mem x = sLoop.mem x :=
+    fun x hIn => I.hMem x (not_or.mpr ⟨Nat.not_lt.mpr (Nat.le_trans hCtxLe (O.ixNotStack x hIn)),
+      B.ixNotWall idx x hIn⟩)
+  have hIxV : (O.o.ixPtr + (2 + UInt64.ofNat idx.val * 18)).toNat + 18 < 2 ^ 64 := O.ixValid.2
+  have hIxBase (off : UInt64) (ho : off.toNat < 18) :
       sN.readU8 (O.o.ixPtr + (2 + UInt64.ofNat idx.val * 18) + off) =
         sLoop.readU8 (O.o.ixPtr + (2 + UInt64.ofNat idx.val * 18) + off) := by
-    intro off ho
-    have hIn : inSpan (O.o.ixPtr + (2 + UInt64.ofNat idx.val * 18)) 18
-        (O.o.ixPtr + (2 + UInt64.ofNat idx.val * 18) + off) := by
-      have hV := O.ixValid.2
-      have h18 : (18 : UInt64).toNat = 18 := rfl
-      have hAdd := u64_add_toNat_noWrap (a := O.o.ixPtr + (2 + UInt64.ofNat idx.val * 18)) (b := off) (by omega)
-      exact ⟨by omega, by omega⟩
-    exact I.hMem _ (not_or.mpr ⟨Nat.not_lt.mpr (Nat.le_trans hCtxLe (O.ixNotStack _ hIn)), B.ixNotWall idx _ hIn⟩)
-  have hIxU64 : ∀ off : UInt64, off.toNat + 8 ≤ 18 →
+    have hAdd := u64_add_toNat_noWrap (a := O.o.ixPtr + (2 + UInt64.ofNat idx.val * 18)) (b := off) (by omega)
+    exact hIxMem _ ⟨by omega, by change _ < _ + 18
+                                 omega⟩
+  have hIxU64 (off : UInt64) (ho : off.toNat + 8 ≤ 18) :
       sN.readU64 (O.o.ixPtr + (2 + UInt64.ofNat idx.val * 18 + off)) =
         sLoop.readU64 (O.o.ixPtr + (2 + UInt64.ofNat idx.val * 18 + off)) := by
-    intro off ho
     rw [← UInt64.add_assoc]
-    have hV := O.ixValid.2
-    have h18 : (18 : UInt64).toNat = 18 := rfl
+    have h8 : (8 : UInt64).toNat = 8 := rfl
     have hAdd := u64_add_toNat_noWrap (a := O.o.ixPtr + (2 + UInt64.ofNat idx.val * 18)) (b := off) (by omega)
-    exact readU64_eq_of_memEqRange (by omega) fun x hx => by
-      have hIn : inSpan (O.o.ixPtr + (2 + UInt64.ofNat idx.val * 18)) 18 x :=
-        ⟨by
-          have := hx.1
-          omega, by
-          have := hx.2
-          have h8 : (8 : UInt64).toNat = 8 := rfl
-          omega⟩
-      exact I.hMem x (not_or.mpr ⟨Nat.not_lt.mpr (Nat.le_trans hCtxLe (O.ixNotStack x hIn)), B.ixNotWall idx x hIn⟩)
+    exact readU64_eq_of_memEqRange (by omega) fun x hx =>
+      hIxMem x ⟨by have := hx.1
+                   omega, by have := hx.2
+                             change _ < _ + 18
+                             omega⟩
   have hReadN : matcherOfferRead f.ctxBuf (UInt64.ofNat idx.val) sN = .ok O.o sN :=
     matcherOfferRead_of_agree O.read0 hCtxEq hMktEq
       (by simpa only [u64_add_0] using hIxBase 0 (by decide))
-      (by
-        rw [← UInt64.add_assoc]
-        exact hIxBase 1 (by decide))
+      (by rw [← UInt64.add_assoc]
+          exact hIxBase 1 (by decide))
       (hIxU64 2 (by decide)) (hIxU64 10 (by decide))
+  have hMcMem : ∀ x, inSpan (f.mcData + 16 + UInt64.ofNat idx.val * 16) 16 x →
+      sN.mem x = sLoop.mem x :=
+    fun x hIn => I.hMem x (not_or.mpr ⟨Nat.not_lt.mpr (Nat.le_trans hCtxLe (O.mcNotStack x hIn)),
+      B.mcNotWall idx x hIn⟩)
+  have hMcV : (f.mcData + 16 + UInt64.ofNat idx.val * 16).toNat + 16 < 2 ^ 64 := O.mcValid.2
   have hMcPx : sN.readU64 (f.mcData + 16 + UInt64.ofNat idx.val * 16) = O.px0 := by
-    have hV := O.mcValid.2
-    have h16 : (16 : UInt64).toNat = 16 := rfl
-    exact readU64_eq_of_memEqRange (by omega) fun x hx => by
-      have hIn : inSpan (f.mcData + 16 + UInt64.ofNat idx.val * 16) 16 x :=
-        ⟨hx.1, Nat.lt_of_lt_of_le hx.2 (by
-          have h8 : (8 : UInt64).toNat = 8 := rfl
-          omega)⟩
-      exact I.hMem x (not_or.mpr ⟨Nat.not_lt.mpr (Nat.le_trans hCtxLe (O.mcNotStack x hIn)), B.mcNotWall idx x hIn⟩)
+    have h8 : (8 : UInt64).toNat = 8 := rfl
+    exact readU64_eq_of_memEqRange (by omega) fun x hx =>
+      hMcMem x ⟨hx.1, by have := hx.2
+                         change _ < _ + 16
+                         omega⟩
   have hMcFq : sN.readU64 (f.mcData + 16 + UInt64.ofNat idx.val * 16 + 8) = O.fq0 := by
-    have hV := O.mcValid.2
-    have h16 : (16 : UInt64).toNat = 16 := rfl
     have h8 : (8 : UInt64).toNat = 8 := rfl
     have hAdd := u64_add_toNat_noWrap (a := f.mcData + 16 + UInt64.ofNat idx.val * 16) (b := 8) (by omega)
-    exact readU64_eq_of_memEqRange (by omega) fun x hx => by
-      have hIn : inSpan (f.mcData + 16 + UInt64.ofNat idx.val * 16) 16 x :=
-        ⟨by
-          have := hx.1
-          omega, by
-          have := hx.2
-          omega⟩
-      exact I.hMem x (not_or.mpr ⟨Nat.not_lt.mpr (Nat.le_trans hCtxLe (O.mcNotStack x hIn)), B.mcNotWall idx x hIn⟩)
+    exact readU64_eq_of_memEqRange (by omega) fun x hx =>
+      hMcMem x ⟨by have := hx.1
+                   omega, by have := hx.2
+                             change _ < _ + 16
+                             omega⟩
   have hKey : readPubkey sN (AccountView.keyPtr O.o.mkt) = readPubkey sLoop (AccountView.keyPtr O.o.mkt) := by
     have hMemStack : MemStackOr sLoop sN
         (BatchWall f.dData f.takerData f.lpData (fun r => AccountView.dataPtr (B.off r).o.mkt)) :=

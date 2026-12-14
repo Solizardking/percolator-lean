@@ -110,10 +110,14 @@ theorem wd_bookkeeping {p : Pool} {c : Chain} {metas : List TxAccMeta} {signers 
   have hF0 : MemStackOr b.sPre initial (withdrawFootprint b) := fun x _ => congrFun hmem0' x
   have hFW {s1 s2 : SvmState} (f : MemStackOr s1 s2 (fun _ => False)) :
       MemStackOr s1 s2 (withdrawFootprint b) := f.weaken (fun _ h => h.elim)
-  have hQW : MemStackOr clocked qSt (withdrawFootprint b) := hQFr.weaken (fun _ hx => by
-    rw [pb.ev] at hx
-    exact wd_dirty_mem (i := 0) b pb.nd (by decide) (by rw [pb.poolSz]
-                                                        decide) hx)
+  have hVaultW {s1 s2 : SvmState}
+      (f : MemStackOr s1 s2 (inSpan (a.vault.dataPtr + PvOff.totalPendingShares) 8)) :
+      MemStackOr s1 s2 (withdrawFootprint b) :=
+    f.weaken fun _ hx => by
+      rw [pb.ev] at hx
+      exact wd_dirty_mem (i := 0) b pb.nd (by decide) (by rw [pb.poolSz]
+                                                          decide) hx
+  have hQW : MemStackOr clocked qSt (withdrawFootprint b) := hVaultW hQFr
   have hNavW : MemStackOr qSt vSt (withdrawFootprint b) :=
     hFW (hNavFr.to_memStackOr (Nat.le_trans hQHi (Nat.le_trans hClkSt.2 hHi0)))
   have hSpotW : MemStackOr vSt aligned (withdrawFootprint b) :=
@@ -159,43 +163,22 @@ theorem wd_bookkeeping {p : Pool} {c : Chain} {metas : List TxAccMeta} {signers 
       hSpotFr (Nat.le_trans hVHi (Nat.le_trans hClkSt.2 hHi0)) hB1Fr hB2Fr hf hd1 hd2
   have hLockPres := hVaultField PvOff.lockupSlots (by decide) (Or.inl (by decide)) (by decide)
   have hDelPres := hVaultField PvOff.withdrawDelaySlots (by decide) (Or.inr (by decide)) (by decide)
-  have hLockU : u.readU64 (b.dataPtr 0 + PvOff.lockupSlots) =
-      b.sPre.readU64 (b.dataPtr 0 + PvOff.lockupSlots) := by
-    have h := hLockPres.2.2
-    rw [pb.ev] at h
-    exact h
-  have hDelU : u.readU64 (b.dataPtr 0 + PvOff.withdrawDelaySlots) =
-      b.sPre.readU64 (b.dataPtr 0 + PvOff.withdrawDelaySlots) := by
-    have h := hDelPres.2.2
-    rw [pb.ev] at h
-    exact h
   have hTim : timing p (commitTx c metas signers u) = timing p c :=
-    wd_timing_eq hk bounds inv pb.nd pb.poolWr pb.poolSz pb.recSz hFrame hLockU hDelU
-  have hTrailEq : 0 < nm → mk = b.slotPtr 11 := by
-    intro hpos
+    wd_timing_eq hk bounds inv pb.nd pb.poolWr pb.poolSz pb.recSz hFrame
+      (by simpa only [pb.ev, TxSlotBundle.dataPtr, AccountView.dataPtr] using hLockPres.2.2)
+      (by simpa only [pb.ev, TxSlotBundle.dataPtr, AccountView.dataPtr] using hDelPres.2.2)
+  have hTrailEq : 0 < nm → mk = b.slotPtr 11 := fun hpos => by
     obtain ⟨w, hwFr, hCur⟩ := hCursor hpos
-    rw [pb.epr] at hCur
     exact wd_trail_eq (hCpi := hCpi) bounds pb.nd
-      (hF0.trans_same ((hFW hClkFr).trans_same (hwFr.weaken (fun _ hx => by
-        rw [pb.ev] at hx
-        exact wd_dirty_mem (i := 0) b pb.nd (by decide) (by rw [pb.poolSz]
-                                                            decide) hx)))) hCur
+      (hF0.trans_same ((hFW hClkFr).trans_same (hVaultW hwFr))) (by simpa only [pb.epr] using hCur)
   have hPflSz : (b.acct 5).data.size ≠ 165 := by
     obtain ⟨w, hwFr, hSz⟩ := hPflLen
-    rw [pb.epfl] at hSz
     exact wd_pfl_size pb.nd
-      (hF0.trans_same ((hFW hClkFr).trans_same (hwFr.weaken (fun _ hx => by
-        rw [pb.ev] at hx
-        exact wd_dirty_mem (i := 0) b pb.nd (by decide) (by rw [pb.poolSz]
-                                                            decide) hx)))) hSz
+      (hF0.trans_same ((hFW hClkFr).trans_same (hVaultW hwFr))) (by simpa only [pb.epfl] using hSz)
   have hCfgU : DepCfg initial u :=
     ⟨hB2Cfg.1.trans (hB1Cfg.1.trans (hNavCfg.1.trans hClkCfg.1)),
      hB2Cfg.2.trans (hB1Cfg.2.trans (hNavCfg.2.trans hClkCfg.2))⟩
-  have hRecBkSp : SpanValid a.receipt.dataPtr PvRecOff.cumShareSlots := ⟨pb.rspan.1, by
-    have := pb.rspan.2
-    change a.receipt.dataPtr.toNat + 152 < 2 ^ 64 at this
-    change a.receipt.dataPtr.toNat + 136 < 2 ^ 64
-    omega⟩
+  have hRecBkSp : SpanValid a.receipt.dataPtr PvRecOff.cumShareSlots := pb.rspan.mono (by decide)
   have hAlR (off : UInt64) (hf : off.toNat + 8 ≤ PvRecOff.size.toNat) :
       aligned.readU64 (a.receipt.dataPtr + off) = b.sPre.readU64 (a.receipt.dataPtr + off) :=
     (hRecAl.readU64 pb.rspan hf).symm
@@ -210,30 +193,28 @@ theorem wd_bookkeeping {p : Pool} {c : Chain} {metas : List TxAccMeta} {signers 
     by rwa [pb.cntNat] at hFitCnt, hTrailEq, hPflSz, pb.poolWr, pb.recWr, pb.poolOwn, pb.recOwn,
     pb.poolSz, pb.recSz, pb.ixLen, pb.oldMag, pb.oldVault, pb.oldOwner, ?_, ?_, ?_, ?_, ?_,
     hTim, hCpiRun⟩
-  · have hlk1 : clocked.readU64 (b.dataPtr 0 + PvOff.lockupSlots) =
+  · have hrl := wd_u64_out hPreClk pb.rspan (off := PvRecOff.lastDepositSlot) (by decide) (fun _ _ h => h)
+    rw [hrl, pb.er, pb.ev] at hLockClk
+    change (b.sPre.readU64 (b.dataPtr 1 + PvRecOff.lastDepositSlot)).toNat +
+      (clocked.readU64 (b.dataPtr 0 + PvOff.lockupSlots)).toNat ≤ slot.toNat at hLockClk
+    have hlk1 : clocked.readU64 (b.dataPtr 0 + PvOff.lockupSlots) =
         b.sPre.readU64 (b.dataPtr 0 + PvOff.lockupSlots) := by
       have h := hLockPres.1
       rw [pb.ev] at h
       exact h
-    have hrl : clocked.readU64 (a.receipt.dataPtr + PvRecOff.lastDepositSlot) =
-        b.sPre.readU64 (a.receipt.dataPtr + PvRecOff.lastDepositSlot) :=
-      wd_u64_out hPreClk pb.rspan (by decide) (fun _ _ h => h)
-    rw [hrl, pb.er, pb.ev] at hLockClk
-    change (b.sPre.readU64 (b.dataPtr 1 + PvRecOff.lastDepositSlot)).toNat +
-      (clocked.readU64 (b.dataPtr 0 + PvOff.lockupSlots)).toNat ≤ slot.toNat at hLockClk
     rw [hlk1, hSlEq, hslot0'] at hLockClk
     exact hLockClk
   · rw [hBurnAl, hAlR PvRecOff.shares (by decide), pb.er] at hCovAl
     exact hCovAl
   · intro hpos
+    rw [pb.ev, hBurnAl, hAlR PvRecOff.pendingWithdrawShares (by decide),
+      hAlR PvRecOff.withdrawUnlockSlot (by decide), pb.er, hSlEq, hslot0'] at hDelAl
+    change 0 < (aligned.readU64 (b.dataPtr 0 + PvOff.withdrawDelaySlots)).toNat → _ at hDelAl
     have hdl1 : aligned.readU64 (b.dataPtr 0 + PvOff.withdrawDelaySlots) =
         b.sPre.readU64 (b.dataPtr 0 + PvOff.withdrawDelaySlots) := by
       have h := hDelPres.2.1
       rw [pb.ev] at h
       exact h
-    rw [pb.ev, hBurnAl, hAlR PvRecOff.pendingWithdrawShares (by decide),
-      hAlR PvRecOff.withdrawUnlockSlot (by decide), pb.er, hSlEq, hslot0'] at hDelAl
-    change 0 < (aligned.readU64 (b.dataPtr 0 + PvOff.withdrawDelaySlots)).toNat → _ at hDelAl
     rw [hdl1] at hDelAl
     exact hDelAl hpos
   · intro heq

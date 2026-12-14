@@ -39,15 +39,8 @@ private theorem vault_size_and_span {progId : Pubkey} {c : Chain}
     (b : TxSlotBundle c metas signers ix progId n) (j : Fin n) (sz : UInt64)
     (ndj : b.nonDup j = true) (hsz : b.sPre.readU64 (b.slotPtr j.val + ABI.accDataLenOffset) = sz) :
     (b.acct j).data.size = sz.toNat ∧ SpanValid (b.dataPtr j.val) sz := by
-  have info := b.slot_info ndj
-  have h1 : b.sPre.readU64 (b.slotPtr j.val + ABI.accDataLenOffset) =
-      UInt64.ofNat (b.acct j).data.size := info.2.2.2.2.2.2.1
-  rw [hsz] at h1
-  have hnat := congrArg UInt64.toNat h1
-  rw [UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by omega)] at hnat
-  refine ⟨hnat.symm, FrameAuto.slot_spanValid (FrameAuto.slot_data_span (b := b) (i := j) ndj (by
-    rw [← hnat]
-    omega)) ndj⟩
+  have hEq := slot_size_eq_of_hdr b ndj (fun _ _ => rfl) hsz
+  exact ⟨hEq, FrameAuto.slot_spanValid (FrameAuto.slot_data_span (b := b) (i := j) ndj (by omega)) ndj⟩
 
 private theorem rec_queue_rights {p : Pool} {c post : Chain} {rk : Pubkey}
     (hk : p.kind = .vault) (htim : timing p post = timing p c) (hslot : post.slot = c.slot)
@@ -248,13 +241,9 @@ theorem vault_request_step {p : Pool} {c : Chain}
       simpa only [serializeTxWithCpi_readU64, hslotEq, TxSlotBundle.sPre, TxSlotBundle.dataPtr,
         TxSlotBundle.slotPtr, TxSlotBundle.specs] using hunl0
     obtain ⟨ra, hra, _, _, _, hrBind⟩ := liveReceiptB_iff.mp hlivePre
-    have hfitV : PvRecOff.vault.toNat + 32 ≤ (b.acct i1).data.size := by
-      rw [rsz]
-      decide
-    have hb1 : readPubkey b.sPre (b.dataPtr 1 + PvRecOff.vault) =
-        byteArrayReadPubkey (b.acct i1).data PvRecOff.vault.toNat :=
-      serializeTx_slot_readPubkey c metas signers ix p.program b.hB
-        (Nat.lt_of_lt_of_le i1.isLt b.hLen) (b.hNonDup i1 (nd i1)) PvRecOff.vault.toNat hfitV
+    have hb1 := slot_pre_readPubkey b (nd i1) (s := b.sPre) rfl PvRecOff.vault
+      (by rw [rsz]
+          decide)
     have hb2 : readPubkey b.sPre (AccountView.keyPtr (b.slotPtr 0)) = b.key i0 :=
       (b.slot_info (nd i0)).2.2.2.1
     have hb3 : byteArrayReadPubkey (b.acct i1).data PvRecOff.vault.toNat = p.key := by
@@ -266,14 +255,9 @@ theorem vault_request_step {p : Pool} {c : Chain}
       simpa only [serializeTxWithCpi_readPubkey, TxSlotBundle.sPre, TxSlotBundle.dataPtr,
         TxSlotBundle.slotPtr, TxSlotBundle.specs] using binding
     have hkey0 : b.key i0 = p.key := hb2.symm.trans (hbind'.symm.trans (hb1.trans hb3))
-    have hfitD : PvOff.withdrawDelaySlots.toNat + 8 ≤ (b.acct i0).data.size := by
-      rw [vsz]
-      decide
-    have hd0 : b.sPre.readU64 (b.dataPtr 0 + PvOff.withdrawDelaySlots) =
-        byteArrayReadU64 (b.acct i0).data PvOff.withdrawDelaySlots.toNat :=
-      serializeTx_slot_readU64 c metas signers ix p.program b.hB
-        (Nat.lt_of_lt_of_le i0.isLt b.hLen) (b.hNonDup i0 (nd i0))
-        PvOff.withdrawDelaySlots.toNat hfitD
+    have hd0 := slot_pre_readU64 b (nd i0) (s := b.sPre) rfl PvOff.withdrawDelaySlots
+      (by rw [vsz]
+          decide)
     have hdelEq : (b.sPre.readU64 (b.dataPtr 0 + PvOff.withdrawDelaySlots)).toNat =
         (timing p c).delay := by
       rw [hd0]

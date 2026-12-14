@@ -15,38 +15,23 @@ open Percolator.Verify.TypedShareLedgerVaultWithdrawCommit
 open Percolator.Verify.TypedSameSlotPoolTypes Percolator.Verify.TypedSameSlotPoolVaultPres
 open Percolator.Verify.TypedSameSlotPoolVaultWdBook
 
-private theorem pre_u64 {progId : Pubkey} {c : Chain} {metas : List TxAccMeta}
+private abbrev pre_u64 {progId : Pubkey} {c : Chain} {metas : List TxAccMeta}
     {signers : List Pubkey} {ix : ByteArray} {b : TxSlotBundle c metas signers ix progId 11}
     (nd : ∀ i, b.nonDup i = true) (i : Fin 11) (off : UInt64)
-    (hfit : off.toNat + 8 ≤ (b.acct i).data.size) :
-    b.sPre.readU64 (b.dataPtr i.val + off) =
-      byteArrayReadU64 (c.acctOrEmpty (b.key i)).data off.toNat := by
-  have h := serializeTx_slot_readU64 c metas signers ix progId b.hB
-    (Nat.lt_of_lt_of_le i.isLt b.hLen) (b.hNonDup i (nd i)) off.toNat hfit
-  simpa only [UInt64.ofNat_toNat, TxSlotBundle.sPre, TxSlotBundle.dataPtr, TxSlotBundle.slotPtr,
-    TxSlotBundle.specs, TxSlotBundle.acct, TxSlotBundle.key, TxSlotBundle.accMeta] using h
+    (hfit : off.toNat + 8 ≤ (b.acct i).data.size) :=
+  slot_pre_readU64 b (nd i) (s := b.sPre) rfl off hfit
 
-private theorem pre_u32 {progId : Pubkey} {c : Chain} {metas : List TxAccMeta}
+private abbrev pre_u32 {progId : Pubkey} {c : Chain} {metas : List TxAccMeta}
     {signers : List Pubkey} {ix : ByteArray} {b : TxSlotBundle c metas signers ix progId 11}
     (nd : ∀ i, b.nonDup i = true) (i : Fin 11) (off : UInt64)
-    (hfit : off.toNat + 4 ≤ (b.acct i).data.size) :
-    b.sPre.readU32 (b.dataPtr i.val + off) =
-      byteArrayReadU32 (c.acctOrEmpty (b.key i)).data off.toNat := by
-  have h := serializeTx_slot_readU32 c metas signers ix progId b.hB
-    (Nat.lt_of_lt_of_le i.isLt b.hLen) (b.hNonDup i (nd i)) off.toNat hfit
-  simpa only [UInt64.ofNat_toNat, TxSlotBundle.sPre, TxSlotBundle.dataPtr, TxSlotBundle.slotPtr,
-    TxSlotBundle.specs, TxSlotBundle.acct, TxSlotBundle.key, TxSlotBundle.accMeta] using h
+    (hfit : off.toNat + 4 ≤ (b.acct i).data.size) :=
+  slot_pre_readU32 b (nd i) (s := b.sPre) rfl off hfit
 
-private theorem pre_pk {progId : Pubkey} {c : Chain} {metas : List TxAccMeta}
+private abbrev pre_pk {progId : Pubkey} {c : Chain} {metas : List TxAccMeta}
     {signers : List Pubkey} {ix : ByteArray} {b : TxSlotBundle c metas signers ix progId 11}
     (nd : ∀ i, b.nonDup i = true) (i : Fin 11) (off : UInt64)
-    (hfit : off.toNat + 32 ≤ (b.acct i).data.size) :
-    readPubkey b.sPre (b.dataPtr i.val + off) =
-      byteArrayReadPubkey (c.acctOrEmpty (b.key i)).data off.toNat := by
-  have h := serializeTx_slot_readPubkey c metas signers ix progId b.hB
-    (Nat.lt_of_lt_of_le i.isLt b.hLen) (b.hNonDup i (nd i)) off.toNat hfit
-  simpa only [UInt64.ofNat_toNat, TxSlotBundle.sPre, TxSlotBundle.dataPtr, TxSlotBundle.slotPtr,
-    TxSlotBundle.specs, TxSlotBundle.acct, TxSlotBundle.key, TxSlotBundle.accMeta] using h
+    (hfit : off.toNat + 32 ≤ (b.acct i).data.size) :=
+  slot_pre_readPubkey b (nd i) (s := b.sPre) rfl off hfit
 
 theorem wd_staged_rights {p : Pool} {c : Chain} {metas : List TxAccMeta}
     {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
@@ -94,35 +79,12 @@ theorem wd_staged_rights {p : Pool} {c : Chain} {metas : List TxAccMeta}
   · by_cases hr1 : r = b.key 1
     · subst r
       have rb1 := TxCommitFrame.readback_of_fields st.recWr (hFacts.1 1).1 (hFacts.1 1).2
-      have hPost64 (off : UInt64) (hf : off.toNat + 8 ≤ 152) :
-          byteArrayReadU64 (mid.acctOrEmpty (b.key 1)).data off.toNat =
-            u.readU64 (b.dataPtr 1 + off) := by
-        have hfit : off.toNat + 8 ≤ (b.acct 1).data.size := by
-          rw [st.recSz]
-          exact hf
-        rw [rb1.data_eq, byteArrayReadU64_readByteArray _ _ _ _ hfit
-          (by have := rb1.span_valid.2
-              omega)]
-        simp only [UInt64.ofNat_toNat]
-        rfl
-      have hPost32 (off : UInt64) (hf : off.toNat + 4 ≤ 152) :
-          byteArrayReadU32 (mid.acctOrEmpty (b.key 1)).data off.toNat =
-            u.readU32 (b.dataPtr 1 + off) := by
-        have hfit : off.toNat + 4 ≤ (b.acct 1).data.size := by
-          rw [st.recSz]
-          exact hf
-        rw [rb1.data_eq, byteArrayReadU32_readByteArray _ _ _ _ hfit rb1.span_valid.2]
-        simp only [UInt64.ofNat_toNat]
-        rfl
-      have hPostPk (off : UInt64) (hf : off.toNat + 32 ≤ 152) :
-          byteArrayReadPubkey (mid.acctOrEmpty (b.key 1)).data off.toNat =
-            readPubkey u (b.dataPtr 1 + off) := by
-        have hfit : off.toNat + 32 ≤ (b.acct 1).data.size := by
-          rw [st.recSz]
-          exact hf
-        rw [rb1.data_eq, byteArrayReadPubkey_readByteArray _ _ _ _ hfit rb1.span_valid.2]
-        simp only [UInt64.ofNat_toNat]
-        rfl
+      have hPost64 (off : UInt64) (hf : off.toNat + 8 ≤ 152) :=
+        slot_post_readU64 b (st.nd 1) rb1 (fun _ _ => rfl) off (st.recSz.symm ▸ hf)
+      have hPost32 (off : UInt64) (hf : off.toNat + 4 ≤ 152) :=
+        slot_post_readU32 b (st.nd 1) rb1 (fun _ _ => rfl) off (st.recSz.symm ▸ hf)
+      have hPostPk (off : UInt64) (hf : off.toNat + 32 ≤ 152) :=
+        slot_post_readPubkey b (st.nd 1) rb1 (fun _ _ => rfl) off (st.recSz.symm ▸ hf)
       have hRec0OfClosed (hMag : u.readU32 (b.dataPtr 1 + PvRecOff.magic) = MAGIC_CLOSED) :
           receipt p mid (b.key 1) = ⟨0, 0, 0, 0⟩ := by
         have hMagM : byteArrayReadU32 (mid.acctOrEmpty (b.key 1)).data 0 = MAGIC_CLOSED :=
@@ -186,6 +148,10 @@ theorem wd_staged_rights {p : Pool} {c : Chain} {metas : List TxAccMeta}
              (b.sPre.readU64 (b.dataPtr 1 + PvRecOff.withdrawUnlockSlot)).toNat⟩ := by
           unfold receipt
           simp only [hk, hCondC, ↓reduceIte]
+          change (⟨(byteArrayReadU64 (b.acct 1).data PvRecOff.shares.toNat).toNat,
+            (byteArrayReadU64 (b.acct 1).data PvRecOff.pendingWithdrawShares.toNat).toNat,
+            (byteArrayReadU64 (b.acct 1).data PvRecOff.lastDepositSlot.toNat).toNat,
+            (byteArrayReadU64 (b.acct 1).data PvRecOff.withdrawUnlockSlot.toNat).toNat⟩ : ReceiptClock) = _
           rw [← pre_u64 st.nd 1 PvRecOff.shares (by rw [st.recSz]
                                                     decide),
               ← pre_u64 st.nd 1 PvRecOff.pendingWithdrawShares (by rw [st.recSz]
@@ -193,18 +159,18 @@ theorem wd_staged_rights {p : Pool} {c : Chain} {metas : List TxAccMeta}
               ← pre_u64 st.nd 1 PvRecOff.lastDepositSlot (by rw [st.recSz]
                                                              decide),
               ← pre_u64 st.nd 1 PvRecOff.withdrawUnlockSlot (by rw [st.recSz]
-                                                                decide)]
-          rfl
+                                                                decide), Fin.val_one]
         have hTimC : timing p c =
             ⟨(b.sPre.readU64 (b.dataPtr 0 + PvOff.lockupSlots)).toNat,
              (b.sPre.readU64 (b.dataPtr 0 + PvOff.withdrawDelaySlots)).toNat⟩ := by
           unfold timing
           simp only [hk, ← hMatch.1]
+          change Timing.mk (byteArrayReadU64 (b.acct 0).data PvOff.lockupSlots.toNat).toNat
+            (byteArrayReadU64 (b.acct 0).data PvOff.withdrawDelaySlots.toNat).toNat = _
           rw [← pre_u64 st.nd 0 PvOff.lockupSlots (by rw [st.poolSz]
                                                       decide),
               ← pre_u64 st.nd 0 PvOff.withdrawDelaySlots (by rw [st.poolSz]
-                                                             decide)]
-          rfl
+                                                             decide), Fin.val_zero]
         have hMidBounds : (receipt p mid (b.key 1)).shares ≤
               (b.sPre.readU64 (b.dataPtr 1 + PvRecOff.shares)).toNat -
                 (byteArrayReadU64 ix 1).toNat ∧
@@ -220,7 +186,7 @@ theorem wd_staged_rights {p : Pool} {c : Chain} {metas : List TxAccMeta}
             split
             · dsimp only
               rw [hPost64 PvRecOff.shares (by decide),
-                hPost64 PvRecOff.pendingWithdrawShares (by decide), hs, hp]
+                hPost64 PvRecOff.pendingWithdrawShares (by decide), Fin.val_one, hs, hp]
               exact ⟨Nat.le_refl _, Nat.le_refl _⟩
             · exact ⟨Nat.zero_le _, Nat.zero_le _⟩
         unfold rights

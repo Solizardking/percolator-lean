@@ -12,6 +12,7 @@ open LeanSVM LeanSVM.Verify Percolator Percolator.PercolatorVault
 open Percolator.Verify.TypedShareLedgerTrace Percolator.Verify.TypedShareLedgerOps
 open Percolator.Verify.TypedShareLedgerVault Percolator.Verify.TypedShareLedgerVaultOps
 open Percolator.Verify.TypedShareLedgerVaultDeposit Percolator.Verify.TypedVaultAmmRewards
+open Percolator.Verify.TypedSameSlotPoolTypes
 open Percolator.Verify.TypedSameSlotPoolVaultDepCfg
 
 private theorem dep_bind_ite {α β : Type} (p : Prop) [Decidable p]
@@ -56,40 +57,6 @@ theorem dep_body_split {a : DepositAccounts} {amount : UInt64} {magic : UInt32}
   exact ⟨initialized, preState, priced, written, staged, minOut, slot, nav, minted, total, accs,
     init, pre, price, write, table, cpi⟩
 
-private theorem dep_zero_meta (base off count : Ptr) {s t : SvmState}
-    (run : CPI.zeroWords base off count s = .ok () t) :
-    t.slot = s.slot ∧ t.linkedCalleeProgs = s.linkedCalleeProgs := by
-  suffices ∀ n o c, c.toNat = n → ∀ s t,
-      CPI.zeroWords base o c s = .ok () t →
-      t.slot = s.slot ∧ t.linkedCalleeProgs = s.linkedCalleeProgs from
-    this count.toNat off count rfl s t run
-  intro n
-  induction n with
-  | zero =>
-      intro o c eq s t run
-      have zero : c = 0 := UInt64.toNat_inj.mp eq
-      subst c
-      rw [CPI.zeroWords.eq_def] at run
-      simp only [beq_self_eq_true, ↓reduceDIte, pure_ok_iff] at run
-      exact run.2 ▸ ⟨rfl, rfl⟩
-  | succ n ih =>
-      intro o c eq s t run
-      have ne : (c == 0) = false := beq_false_of_ne (fun hz => by rw [hz] at eq
-                                                                  contradiction)
-      rw [CPI.zeroWords.eq_def] at run
-      simp only [ne, Bool.false_eq_true, ↓reduceDIte] at run
-      obtain ⟨_, mid, store, rest⟩ := (bind_ok_iff ..).mp run
-      have next : (c - 1).toNat = n := by
-        rw [u64_sub_toNat_noWrap (by change 1 ≤ c.toNat
-                                     omega)]
-        change c.toNat - 1 = n
-        omega
-      have meta1 : mid.slot = s.slot ∧ mid.linkedCalleeProgs = s.linkedCalleeProgs := by
-        cases store
-        exact ⟨rfl, rfl⟩
-      have tail := ih (o + 8) (c - 1) next mid t rest
-      exact ⟨tail.1.trans meta1.1, tail.2.trans meta1.2⟩
-
 theorem dep_init_extra {a : DepositAccounts} {s t : SvmState}
     (poolSpan : SpanValid a.vault.dataPtr PvOff.size)
     (recSpan : SpanValid a.receipt.dataPtr PvRecOff.size)
@@ -129,7 +96,7 @@ theorem dep_init_extra {a : DepositAccounts} {s t : SvmState}
       obtain ⟨_, s3, h1, r3⟩ := (bind_ok_iff ..).mp r2
       obtain ⟨_, s4, h2, r4⟩ := (bind_ok_iff ..).mp r3
       obtain ⟨_, s5, h3, r5⟩ := (bind_ok_iff ..).mp r4
-      have zm := dep_zero_meta _ _ _ h0
+      have zm := zeroWords_slot_linked _ _ _ h0
       rw [eq1, eq0] at zm
       cases h1
       cases h2

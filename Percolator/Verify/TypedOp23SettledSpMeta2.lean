@@ -18,10 +18,33 @@ private theorem psm_ite {α : Type} {c : Prop} [Decidable c] {a b : SolanaM α}
     (ha : PresSpMeta a) (hb : PresSpMeta b) : PresSpMeta (if c then a else b) :=
   PresSpMeta.ite (fun _ => ha) (fun _ => hb)
 
+local macro "spmeta_struct" : tactic => `(tactic|
+  first
+  | with_reducible apply PresSpMeta.bind
+  | with_reducible apply psm_ite
+  | intro _
+  | with_reducible apply PresSpMeta.pure
+  | with_reducible apply PresSpMeta.solPure
+  | with_reducible apply PresSpMeta.req
+  | with_reducible apply PresSpMeta.fail)
+
+local macro "spmeta_mem" : tactic => `(tactic|
+  first
+  | apply spMeta_loadU64
+  | apply spMeta_storeU64
+  | apply spMeta_loadU8
+  | apply spMeta_storeU8)
+
 private theorem spMeta_legRequireMarket (lp mk err : UInt64) :
     PresSpMeta (Leg.require_market lp mk err) := by
   unfold Leg.require_market
-  exact .bind (spMeta_pubkeyEq ..) fun _ => .req ..
+  repeat
+    first
+    | spmeta_struct
+    | with_reducible apply spMeta_requireKeyEq
+    | with_reducible apply spMeta_rawLoadU8
+    | with_reducible apply spMeta_rawLoadU64
+    | spmeta_mem
 
 private theorem spMeta_syncLegMargins (m p sl cs : UInt64) :
     PresSpMeta (syncLegMargins m p sl cs) := by
@@ -49,44 +72,32 @@ private theorem spMeta_creditMarketFromLoser (d m c : UInt64) :
   unfold creditMarketFromLoser
   repeat
     first
-    | with_reducible apply PresSpMeta.bind
-    | with_reducible apply psm_ite
-    | intro _
+    | spmeta_struct
     | with_reducible apply spMeta_checkedAdd64
-    | with_reducible apply PresSpMeta.pure
-    | with_reducible apply PresSpMeta.solPure
-    | with_reducible apply PresSpMeta.req
     | apply spMeta_addU64At
     | apply spMeta_subU64At
-    | apply spMeta_loadU64
-    | apply spMeta_storeU64
+    | spmeta_mem
 
 private theorem spMeta_writeOffShortfall (d m sf : UInt64) (ab : Bool) :
     PresSpMeta (writeOffShortfall d m sf ab) := by
   unfold writeOffShortfall
-  refine psm_ite (.pure _) (psm_ite (.bind (.fail ..) fun _ => ?_) ?_)
-  all_goals
-    dsimp only
-    exact .bind (spMeta_loadU64 ..) fun _ => psm_ite
-      (.bind (spMeta_subU64At ..) fun _ => .bind (spMeta_subU64At ..) fun _ =>
-        .bind (spMeta_loadU64 ..) fun _ => .bind (spMeta_storeU64 ..) fun _ =>
-        .bind (spMeta_creditMarketFromLoser ..) fun _ => .pure _) (.pure _)
+  repeat
+    first
+    | spmeta_struct
+    | with_reducible apply spMeta_creditMarketFromLoser
+    | apply spMeta_subU64At
+    | spmeta_mem
 
 private theorem spMeta_settleFirewallLoss (d m p lp pp l : UInt64) (ab : Bool) :
     PresSpMeta (settleFirewallLoss d m p lp pp l ab) := by
   unfold settleFirewallLoss
   repeat
     first
-    | with_reducible apply PresSpMeta.bind
-    | with_reducible apply psm_ite
-    | intro _
+    | spmeta_struct
     | with_reducible apply spMeta_creditMarketFromLoser
     | with_reducible apply spMeta_writeOffShortfall
-    | with_reducible apply PresSpMeta.pure
-    | with_reducible apply PresSpMeta.solPure
     | apply spMeta_subU64At
-    | apply spMeta_loadU64
-    | apply spMeta_storeU64
+    | spmeta_mem
 
 private theorem spMeta_realizeFrontedPnl (d m f pp rp tp ai : UInt64) :
     PresSpMeta (realizeFrontedPnl d m f pp rp tp ai) := by
@@ -107,20 +118,14 @@ private theorem spMeta_realizeWinnerPnl (d m f pp : UInt64) :
   unfold realizeWinnerPnl
   repeat
     first
-    | with_reducible apply PresSpMeta.bind
-    | with_reducible apply psm_ite
-    | intro _
+    | spmeta_struct
     | with_reducible apply spMeta_realizeFrontedPnl
     | with_reducible apply spMeta_mulDiv64
     | with_reducible apply spMeta_checkedAdd64
-    | with_reducible apply PresSpMeta.pure
-    | with_reducible apply PresSpMeta.solPure
     | apply spMeta_addU64At
     | apply spMeta_subU64At
-    | apply spMeta_loadU8
     | apply spMeta_loadU16
-    | apply spMeta_loadU64
-    | apply spMeta_storeU64
+    | spmeta_mem
 
 private theorem spMeta_settleAndRefreshLeg (d m p sl cs : UInt64) (ab : Bool) :
     PresSpMeta (settleAndRefreshLeg d m p sl cs ab) := by
@@ -148,14 +153,9 @@ private theorem spMeta_sideCapAndRedU64 (a b c d : UInt64) :
   unfold sideCapAndRedU64 proportionalRawRedU64
   repeat
     first
-    | with_reducible apply PresSpMeta.bind
-    | with_reducible apply psm_ite
-    | intro _
+    | spmeta_struct
     | with_reducible apply spMeta_mulDiv64
     | with_reducible apply spMeta_mulDiv64Ceil
-    | with_reducible apply PresSpMeta.pure
-    | with_reducible apply PresSpMeta.solPure
-    | with_reducible apply PresSpMeta.req
 
 private theorem spMeta_bilateralReduceCore (m pL pS sL sS q rL rS cs : UInt64) (ab : Bool) :
     PresSpMeta (bilateralReduceCore m pL pS sL sS q rL rS cs ab) := by
@@ -184,44 +184,31 @@ private theorem spMeta_applyExecSpread (m pL pS q px : UInt64) (cl : Bool) :
   unfold applyExecSpread
   repeat
     first
-    | with_reducible apply PresSpMeta.bind
-    | with_reducible apply psm_ite
-    | intro _
+    | spmeta_struct
     | with_reducible apply spMeta_mulDiv64
     | with_reducible apply spMeta_mulDiv64Ceil
-    | with_reducible apply spMeta_checkedAdd64
-    | with_reducible apply PresSpMeta.pure
-    | with_reducible apply PresSpMeta.solPure
-    | with_reducible apply PresSpMeta.req
     | apply spMeta_addU64At
-    | apply spMeta_subU64At
-    | apply spMeta_loadU64
-    | apply spMeta_storeU64
+    | spmeta_mem
 
 private theorem spMeta_verifyLegMktFresh (p lp fc cs : UInt64) (rl : Bool) :
     PresSpMeta (verifyLegMktFresh p lp fc cs rl) := by
   unfold verifyLegMktFresh verifyLegFreshAgainstMkt
   repeat
     first
-    | with_reducible apply PresSpMeta.bind
-    | with_reducible apply psm_ite
-    | intro _
+    | spmeta_struct
     | with_reducible apply spMeta_findMktInArrLoop
     | with_reducible apply spMeta_findMktInTrailLoop
+    | with_reducible apply spMeta_requireKeyEq
+    | with_reducible apply spMeta_pubkeyEq
     | with_reducible apply spMeta_effQtyCeil
     | with_reducible apply spMeta_computeMarginWithAdlFloor
     | with_reducible apply spMeta_mulDiv64CeilSat
     | with_reducible apply spMeta_checkedAdd64
-    | with_reducible apply spMeta_requireKeyEq
-    | with_reducible apply spMeta_pubkeyEq
-    | with_reducible apply PresSpMeta.pure
-    | with_reducible apply PresSpMeta.solPure
-    | with_reducible apply PresSpMeta.req
-    | apply spMeta_rawLoadU8
-    | apply spMeta_rawLoadU64
-    | apply spMeta_loadU8
+    | with_reducible apply spMeta_rawLoadU8
+    | with_reducible apply spMeta_rawLoadU64
+    | apply spMeta_loadU16
     | apply spMeta_loadU32
-    | apply spMeta_loadU64
+    | spmeta_mem
 
 private theorem spMeta_checkAllLegsFreshLoop (p fc cs idx : UInt64) (rl : Bool) :
     PresSpMeta (checkAllLegsFreshLoop p fc cs idx rl) := by
@@ -246,16 +233,10 @@ private theorem spMeta_checkAllLegsFreshLoop (p fc cs idx : UInt64) (rl : Bool) 
       omega)
     repeat
       first
-      | with_reducible apply PresSpMeta.bind
-      | with_reducible apply psm_ite
-      | intro _
+      | spmeta_struct
       | exact hStep
       | with_reducible apply spMeta_verifyLegMktFresh
-      | with_reducible apply PresSpMeta.pure
-      | with_reducible apply PresSpMeta.solPure
-      | with_reducible apply PresSpMeta.req
-      | apply spMeta_loadU8
-      | apply spMeta_loadU64
+      | spmeta_mem
 
 theorem spMeta_requirePortfolioIm (p fc cs : UInt64) : PresSpMeta (requirePortfolioIm p fc cs) := by
   unfold requirePortfolioIm

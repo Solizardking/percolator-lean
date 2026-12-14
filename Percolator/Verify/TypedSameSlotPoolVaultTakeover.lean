@@ -99,27 +99,25 @@ theorem vault_takeover_step {p : Pool} {c : Chain}
       ∃ i, s0.readU64 (accs + k) = L.slotPtr i := by
     intro k member
     have hit : s0.readU64 (accs + k) ∈
-        ([0, 8, 16, 24, 32, 40, 48, 56, 64] : List UInt64).map
-          (fun off => s0.readU64 (accs + off)) := List.mem_map.mpr ⟨k, member, rfl⟩
+        ([0, 8, 16, 24, 32, 40, 48, 56, 64] : List UInt64).map (fun off => s0.readU64 (accs + off)) :=
+      List.mem_map.mpr ⟨k, member, rfl⟩
     rw [pointers] at hit
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hit
-    rcases hit with eq | eq | eq | eq | eq | eq | eq | eq | eq
-    · exact ⟨idx 2, eq.trans dexEq⟩
-    · exact ⟨idx 3, eq.trans marketEq⟩
-    · exact ⟨idx 4, eq.trans victimEq⟩
-    · exact ⟨idx 5, eq.trans feeEq⟩
-    · exact ⟨idx 6, eq.trans mintEq⟩
-    · exact ⟨idx 7, eq.trans dvEq⟩
-    · exact ⟨idx 8, eq.trans tokenEq⟩
-    · exact ⟨idx 9, eq.trans pflEq⟩
-    · exact ⟨idx 10, eq.trans authEq⟩
+    rcases hit with h | h | h | h | h | h | h | h | h
+    · exact ⟨idx 2, h.trans dexEq⟩
+    · exact ⟨idx 3, h.trans marketEq⟩
+    · exact ⟨idx 4, h.trans victimEq⟩
+    · exact ⟨idx 5, h.trans feeEq⟩
+    · exact ⟨idx 6, h.trans mintEq⟩
+    · exact ⟨idx 7, h.trans dvEq⟩
+    · exact ⟨idx 8, h.trans tokenEq⟩
+    · exact ⟨idx 9, h.trans pflEq⟩
+    · exact ⟨idx 10, h.trans authEq⟩
   have windows : ∀ k ∈ ([0, 8, 16, 24, 32, 40, 48, 56, 64] : List UInt64),
-      AccWindow (s0.readU64 (accs + k)) := by
-    intro k member
+      AccWindow (s0.readU64 (accs + k)) := fun k member => by
     obtain ⟨i, eq⟩ := slots k member
-    rw [eq]
-    exact ⟨L.above i, by have := L.fits i
-                         omega⟩
+    exact eq ▸ ⟨L.above i, by have := L.fits i
+                              omega⟩
   have countNat : count.toNat = metas.length - 13 := by
     rw [countEq, u64_sub_toNat_noWrap (UInt64.le_iff_toNat_le.mp entry.enough.1)]
     simpa only [UInt64.reduceToNat] using congrArg (fun n => n - 13) countLength

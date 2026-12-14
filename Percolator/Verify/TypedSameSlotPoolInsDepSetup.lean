@@ -48,28 +48,87 @@ structure InsDepReadback (p : Pool) (c post : Chain) where
       byteArrayRead (post.acctOrEmpty p.key).data InsPoolOff.poolKind.toNat =
         byteArrayRead (c.acctOrEmpty p.key).data InsPoolOff.poolKind.toNat
 
-private theorem commitTx_mem_eq (c : Chain) (metas : List TxAccMeta) (signers : List Pubkey)
-    {s t : SvmState} (mem : s.mem = t.mem) :
-    commitTx c metas signers s = commitTx c metas signers t := by
-  have read (key : Pubkey) (p : Ptr) (exec : Bool) :
-      readChainAcctFromSlot s key p exec = readChainAcctFromSlot t key p exec := by
-    cases s
-    cases t
-    dsimp only at mem
-    cases mem
+private def ins_dep_post_readback_aux {p : Pool} {c : Chain}
+    {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {t : SvmState}
+    (B : InsDepCpiBundle p c metas signers ix t) :
+    InsDepReadback p c (commitTx c metas signers B.final) := by
+  have recFits : InsRecOff.size.toNat ≤ (B.b.acct 1).data.size := Nat.le_of_eq B.recSize.symm
+  have poolSpan : SpanValid (B.b.dataPtr 0) InsPoolOff.size :=
+    FrameAuto.slot_spanValid (FrameAuto.slot_data_span (b := B.b) (i := 0) (w := InsPoolOff.size)
+      (B.nd 0) (Nat.le_trans B.poolSize (Nat.le_add_right _ _))) (B.nd 0)
+  have recSpan : SpanValid (B.b.dataPtr 1) InsRecOff.size :=
+    FrameAuto.slot_spanValid (FrameAuto.slot_data_span (b := B.b) (i := 1) (w := InsRecOff.size)
+      (B.nd 1) (Nat.le_trans recFits (Nat.le_add_right _ _))) (B.nd 1)
+  have postP64 (off : UInt64) (fit : off.toNat + 8 ≤ InsPoolOff.size.toNat) :
+      byteArrayReadU64 ((commitTx c metas signers B.final).acctOrEmpty (B.b.key 0)).data off.toNat =
+        B.written.readU64 (B.b.dataPtr 0 + off) :=
+    slot_post_readU64 B.b (B.nd 0) B.poolRb B.poolUnch off (Nat.le_trans fit B.poolSize)
+  have postR64 (off : UInt64) (fit : off.toNat + 8 ≤ InsRecOff.size.toNat) :
+      byteArrayReadU64 ((commitTx c metas signers B.final).acctOrEmpty (B.b.key 1)).data off.toNat =
+        B.written.readU64 (B.b.dataPtr 1 + off) :=
+    slot_post_readU64 B.b (B.nd 1) B.recRb B.recUnch off (Nat.le_trans fit recFits)
+  have oldMagicEq : B.priced.readU32 (B.b.dataPtr 1 + InsRecOff.magic) =
+      byteArrayReadU32 (B.b.acct 1).data InsRecOff.magic.toNat := by
+    rw [← (B.cleanBefore recSpan).readU32 recSpan (off := InsRecOff.magic) (by decide)]
+    exact slot_pre_readU32 B.b (B.nd 1) B.initialMem InsRecOff.magic (Nat.le_trans (by decide) recFits)
+  refine ⟨B.b.key 0, B.b.key 1, B.recSize, B.recOwner, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
+    B.otherRec, B.otherPool⟩
+  · rw [postP64 InsPoolOff.cooldownSlots (by decide), B.poolCoolW,
+      ← B.initPoolUnch.readU64 poolSpan (off := InsPoolOff.cooldownSlots) (by decide),
+      ← (B.cleanBefore poolSpan).readU64 poolSpan (off := InsPoolOff.cooldownSlots) (by decide)]
+    exact slot_pre_readU64 B.b (B.nd 0) B.initialMem InsPoolOff.cooldownSlots
+      (Nat.le_trans (by decide) B.poolSize)
+  · rw [postP64 InsPoolOff.withdrawDelaySlots (by decide), B.poolDelayW,
+      ← (B.cleanBefore poolSpan).readU64 poolSpan (off := InsPoolOff.withdrawDelaySlots) (by decide)]
+    exact slot_pre_readU64 B.b (B.nd 0) B.initialMem InsPoolOff.withdrawDelaySlots
+      (Nat.le_trans (by decide) B.poolSize)
+  · rw [slot_post_readU8 B.b (B.nd 0) B.poolRb B.poolUnch InsPoolOff.poolKind
+        (Nat.lt_of_lt_of_le (by decide) B.poolSize), Fin.val_zero, B.poolKindW,
+      ← B.initPoolUnch.readU8 poolSpan (off := InsPoolOff.poolKind) (by decide),
+      ← (B.cleanBefore poolSpan).readU8 poolSpan (off := InsPoolOff.poolKind) (by decide)]
+    exact slot_pre_readU8 B.b (B.nd 0) B.initialMem InsPoolOff.poolKind
+      (Nat.lt_of_lt_of_le (by decide) B.poolSize)
+  · rw [slot_post_readU32 B.b (B.nd 0) B.poolRb B.poolUnch InsPoolOff.magic
+        (Nat.le_trans (by decide) B.poolSize), Fin.val_zero, B.poolMagicW,
+      ← B.initPoolUnch.readU32 poolSpan (off := InsPoolOff.magic) (by decide),
+      ← (B.cleanBefore poolSpan).readU32 poolSpan (off := InsPoolOff.magic) (by decide)]
+    exact B.poolMagicPre
+  · rw [slot_post_readU32 B.b (B.nd 1) B.recRb B.recUnch InsRecOff.magic
+        (Nat.le_trans (by decide) recFits), Fin.val_one]
+    exact B.recMagicW
+  · rw [slot_post_readPubkey B.b (B.nd 1) B.recRb B.recUnch InsRecOff.pool
+        (Nat.le_trans (by decide) recFits), Fin.val_one]
+    exact B.recPoolW
+  · rw [postR64 InsRecOff.lastDepositSlot (by decide), B.recLastW, B.initSlotEq]
+  · have hp : B.initial.readU64 (B.b.dataPtr 1 + InsRecOff.pendingWithdrawShares) =
+        byteArrayReadU64 (B.b.acct 1).data InsRecOff.pendingWithdrawShares.toNat :=
+      slot_pre_readU64 B.b (B.nd 1) B.initialMem InsRecOff.pendingWithdrawShares
+        (Nat.le_trans (by decide) recFits)
+    rw [postR64 InsRecOff.pendingWithdrawShares (by decide), B.recPendW, oldMagicEq,
+      ← (B.cleanBefore recSpan).readU64 recSpan (off := InsRecOff.pendingWithdrawShares) (by decide), hp]
     rfl
-  have go (idx : Nat) (ms : List TxAccMeta) (ss : List SerializedAccSpec) (acc : Pubkey → Option ChainAcct) :
-      commitAcctsGo metas (txAccSpecs c metas signers) s idx ms ss acc =
-        commitAcctsGo metas (txAccSpecs c metas signers) t idx ms ss acc := by
-    induction ms generalizing idx ss acc with
-    | nil => rfl
-    | cons m ms ih =>
-        cases ss with
-        | nil => rfl
-        | cons spec ss =>
-            simp only [commitAcctsGo, read]
-            exact ih _ _ _
-  simp only [commitTx, go]
+  · have hu : B.initial.readU64 (B.b.dataPtr 1 + InsRecOff.withdrawUnlockSlot) =
+        byteArrayReadU64 (B.b.acct 1).data InsRecOff.withdrawUnlockSlot.toNat :=
+      slot_pre_readU64 B.b (B.nd 1) B.initialMem InsRecOff.withdrawUnlockSlot
+        (Nat.le_trans (by decide) recFits)
+    rw [postR64 InsRecOff.withdrawUnlockSlot (by decide), B.recUnlW, oldMagicEq,
+      ← (B.cleanBefore recSpan).readU64 recSpan (off := InsRecOff.withdrawUnlockSlot) (by decide), hu]
+    rfl
+  · intro hne
+    rw [slot_post_readPubkey B.b (B.nd 1) B.recRb B.recUnch InsRecOff.owner
+        (Nat.le_trans (by decide) recFits), Fin.val_one]
+    exact (B.recOwnW (oldMagicEq.symm ▸ hne)).trans
+      (((B.cleanBefore recSpan).readPubkey recSpan (off := InsRecOff.owner) (by decide)).symm.trans
+        (slot_pre_readPubkey B.b (B.nd 1) B.initialMem InsRecOff.owner
+          (Nat.le_trans (by decide) recFits)))
+  · rcases B.recPre with h0 | ⟨hmag, hbp⟩
+    · exact Or.inl (oldMagicEq ▸ h0)
+    · refine Or.inr ⟨oldMagicEq ▸ hmag, ?_⟩
+      change byteArrayReadPubkey (B.b.acct 1).data InsRecOff.pool.toNat = B.b.key 0
+      rw [← slot_pre_readPubkey B.b (B.nd 1) B.initialMem InsRecOff.pool
+            (Nat.le_trans (by decide) recFits), Fin.val_one,
+        (B.cleanBefore recSpan).readPubkey recSpan (off := InsRecOff.pool) (by decide)]
+      exact hbp
 
 theorem ins_dep_post_readback {p : Pool} {c : Chain}
     {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
@@ -80,168 +139,7 @@ theorem ins_dep_post_readback {p : Pool} {c : Chain}
     Nonempty (InsDepReadback p c (commitTx c metas signers t)) := by
   obtain ⟨B⟩ := ins_dep_cpi_bundle (p := p) hk bounds env run
   rw [commitTx_mem_eq c metas signers B.loggedMem]
-  have sizeNat (i : Fin 10) : (UInt64.ofNat (B.b.acct i).data.size).toNat = (B.b.acct i).data.size :=
-    UInt64.toNat_ofNat_of_lt' (by
-      have := (B.b.slot_info (B.nd i)).2.1
-      change (B.b.acct i).data.size < 2 ^ 64
-      omega)
-  have recFits : InsRecOff.size.toNat ≤ (B.b.acct 1).data.size := Nat.le_of_eq B.recSize.symm
-  have poolSpan : SpanValid (B.b.dataPtr 0) InsPoolOff.size :=
-    FrameAuto.slot_spanValid (FrameAuto.slot_data_span (b := B.b) (i := 0) (w := InsPoolOff.size)
-      (B.nd 0) (Nat.le_trans B.poolSize (Nat.le_add_right _ _))) (B.nd 0)
-  have recSpan : SpanValid (B.b.dataPtr 1) InsRecOff.size :=
-    FrameAuto.slot_spanValid (FrameAuto.slot_data_span (b := B.b) (i := 1) (w := InsRecOff.size)
-      (B.nd 1) (Nat.le_trans recFits (Nat.le_add_right _ _))) (B.nd 1)
-  have pre64 (i : Fin 10) (off : UInt64) (fit : off.toNat + 8 ≤ (B.b.acct i).data.size) :
-      B.initial.readU64 (B.b.dataPtr i.val + off) = byteArrayReadU64 (B.b.acct i).data off.toNat := by
-    have sm : AccMemUnchanged B.b.sPre B.initial (B.b.dataPtr i.val) (UInt64.ofNat (B.b.acct i).data.size) :=
-      fun x _ => congrFun B.initialMem.symm x
-    exact (sm.readU64 (B.b.slot_spanValid (B.nd i)).1 (off := off) (by rwa [sizeNat])).symm.trans (by
-      simpa only [UInt64.ofNat_toNat, TxSlotBundle.sPre, TxSlotBundle.dataPtr, TxSlotBundle.slotPtr,
-        TxSlotBundle.specs, TxSlotBundle.acct, TxSlotBundle.key, TxSlotBundle.accMeta] using
-        serializeTx_slot_readU64 c metas signers ix p.program bounds
-          (Nat.lt_of_lt_of_le i.isLt B.b.hLen) (B.b.hNonDup i (B.nd i)) off.toNat fit)
-  have pre32 (i : Fin 10) (off : UInt64) (fit : off.toNat + 4 ≤ (B.b.acct i).data.size) :
-      B.initial.readU32 (B.b.dataPtr i.val + off) = byteArrayReadU32 (B.b.acct i).data off.toNat := by
-    have sm : AccMemUnchanged B.b.sPre B.initial (B.b.dataPtr i.val) (UInt64.ofNat (B.b.acct i).data.size) :=
-      fun x _ => congrFun B.initialMem.symm x
-    exact (sm.readU32 (B.b.slot_spanValid (B.nd i)).1 (off := off) (by rwa [sizeNat])).symm.trans (by
-      simpa only [UInt64.ofNat_toNat, TxSlotBundle.sPre, TxSlotBundle.dataPtr, TxSlotBundle.slotPtr,
-        TxSlotBundle.specs, TxSlotBundle.acct, TxSlotBundle.key, TxSlotBundle.accMeta] using
-        serializeTx_slot_readU32 c metas signers ix p.program bounds
-          (Nat.lt_of_lt_of_le i.isLt B.b.hLen) (B.b.hNonDup i (B.nd i)) off.toNat fit)
-  have pre8 (i : Fin 10) (off : UInt64) (fit : off.toNat < (B.b.acct i).data.size) :
-      B.initial.readU8 (B.b.dataPtr i.val + off) = byteArrayRead (B.b.acct i).data off.toNat := by
-    have sm : AccMemUnchanged B.b.sPre B.initial (B.b.dataPtr i.val) (UInt64.ofNat (B.b.acct i).data.size) :=
-      fun x _ => congrFun B.initialMem.symm x
-    exact (sm.readU8 (B.b.slot_spanValid (B.nd i)).1 (off := off) (by rwa [sizeNat])).symm.trans (by
-      simpa only [UInt64.ofNat_toNat, TxSlotBundle.sPre, TxSlotBundle.dataPtr, TxSlotBundle.slotPtr,
-        TxSlotBundle.specs, TxSlotBundle.acct, TxSlotBundle.key, TxSlotBundle.accMeta] using
-        serializeTx_slot_readU8 c metas signers ix p.program bounds
-          (Nat.lt_of_lt_of_le i.isLt B.b.hLen) (B.b.hNonDup i (B.nd i)) off.toNat fit)
-  have preKey (i : Fin 10) (off : UInt64) (fit : off.toNat + 32 ≤ (B.b.acct i).data.size) :
-      readPubkey B.initial (B.b.dataPtr i.val + off) = byteArrayReadPubkey (B.b.acct i).data off.toNat := by
-    have sm : AccMemUnchanged B.b.sPre B.initial (B.b.dataPtr i.val) (UInt64.ofNat (B.b.acct i).data.size) :=
-      fun x _ => congrFun B.initialMem.symm x
-    exact (sm.readPubkey (B.b.slot_spanValid (B.nd i)).1 (off := off) (by rwa [sizeNat])).symm.trans (by
-      simpa only [UInt64.ofNat_toNat, TxSlotBundle.sPre, TxSlotBundle.dataPtr, TxSlotBundle.slotPtr,
-        TxSlotBundle.specs, TxSlotBundle.acct, TxSlotBundle.key, TxSlotBundle.accMeta] using
-        serializeTx_slot_readPubkey c metas signers ix p.program bounds
-          (Nat.lt_of_lt_of_le i.isLt B.b.hLen) (B.b.hNonDup i (B.nd i)) off.toNat fit)
-  have postPool64 (off : UInt64) (fit : off.toNat + 8 ≤ InsPoolOff.size.toNat) :
-      byteArrayReadU64 ((commitTx c metas signers B.final).acctOrEmpty (B.b.key 0)).data off.toNat =
-        B.written.readU64 (B.b.dataPtr 0 + off) := by
-    rw [B.poolRb.data_eq, byteArrayReadU64_readByteArray _ _ _ _ (Nat.le_trans fit B.poolSize) (by
-      have := B.poolRb.span_valid.2
-      have := B.poolSize
-      omega)]
-    simp only [UInt64.ofNat_toNat]
-    exact (B.poolUnch.readU64 (B.b.slot_spanValid (B.nd 0)).1 (off := off) (by
-      rw [sizeNat]
-      exact Nat.le_trans fit B.poolSize)).symm
-  have postRec64 (off : UInt64) (fit : off.toNat + 8 ≤ InsRecOff.size.toNat) :
-      byteArrayReadU64 ((commitTx c metas signers B.final).acctOrEmpty (B.b.key 1)).data off.toNat =
-        B.written.readU64 (B.b.dataPtr 1 + off) := by
-    rw [B.recRb.data_eq, byteArrayReadU64_readByteArray _ _ _ _ (Nat.le_trans fit recFits) (by
-      have := B.recRb.span_valid.2
-      omega)]
-    simp only [UInt64.ofNat_toNat]
-    exact (B.recUnch.readU64 (B.b.slot_spanValid (B.nd 1)).1 (off := off) (by
-      rw [sizeNat]
-      exact Nat.le_trans fit recFits)).symm
-  have oldMagicEq : B.priced.readU32 (B.b.dataPtr 1 + InsRecOff.magic) =
-      byteArrayReadU32 (B.b.acct 1).data InsRecOff.magic.toNat := by
-    rw [← (B.cleanBefore recSpan).readU32 recSpan (off := InsRecOff.magic) (by decide)]
-    exact pre32 1 InsRecOff.magic (Nat.le_trans (by decide) recFits)
-  refine ⟨⟨B.b.key 0, B.b.key 1, B.recSize, B.recOwner, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
-    B.otherRec, B.otherPool⟩⟩
-  · rw [postPool64 InsPoolOff.cooldownSlots (by decide), B.poolCoolW,
-      ← B.initPoolUnch.readU64 poolSpan (off := InsPoolOff.cooldownSlots) (by decide),
-      ← (B.cleanBefore poolSpan).readU64 poolSpan (off := InsPoolOff.cooldownSlots) (by decide)]
-    exact pre64 0 InsPoolOff.cooldownSlots (Nat.le_trans (by decide) B.poolSize)
-  · rw [postPool64 InsPoolOff.withdrawDelaySlots (by decide), B.poolDelayW,
-      ← (B.cleanBefore poolSpan).readU64 poolSpan (off := InsPoolOff.withdrawDelaySlots) (by decide)]
-    exact pre64 0 InsPoolOff.withdrawDelaySlots (Nat.le_trans (by decide) B.poolSize)
-  · rw [B.poolRb.data_eq, byteArrayRead_readByteArray _ _ _ _
-      (Nat.lt_of_lt_of_le (by decide) B.poolSize)]
-    have hu := (B.poolUnch.readU8 (B.b.slot_spanValid (B.nd 0)).1 (off := InsPoolOff.poolKind) (by
-      rw [sizeNat]
-      exact Nat.lt_of_lt_of_le (by decide) B.poolSize)).symm
-    change B.final.readU8 (B.b.dataPtr 0 + InsPoolOff.poolKind) = _
-    rw [hu, B.poolKindW,
-      ← B.initPoolUnch.readU8 poolSpan (off := InsPoolOff.poolKind) (by decide),
-      ← (B.cleanBefore poolSpan).readU8 poolSpan (off := InsPoolOff.poolKind) (by decide)]
-    exact pre8 0 InsPoolOff.poolKind (Nat.lt_of_lt_of_le (by decide) B.poolSize)
-  · rw [B.poolRb.data_eq, byteArrayReadU32_readByteArray _ _ _ _
-      (Nat.le_trans (by decide) B.poolSize) (by
-        have := B.poolRb.span_valid.2
-        omega)]
-    have hu := (B.poolUnch.readU32 (B.b.slot_spanValid (B.nd 0)).1 (off := InsPoolOff.magic) (by
-      rw [sizeNat]
-      exact Nat.le_trans (by decide) B.poolSize)).symm
-    change B.final.readU32 (B.b.dataPtr 0 + InsPoolOff.magic) = _
-    rw [hu, B.poolMagicW,
-      ← B.initPoolUnch.readU32 poolSpan (off := InsPoolOff.magic) (by decide),
-      ← (B.cleanBefore poolSpan).readU32 poolSpan (off := InsPoolOff.magic) (by decide)]
-    exact B.poolMagicPre
-  · rw [B.recRb.data_eq, byteArrayReadU32_readByteArray _ _ _ _
-      (Nat.le_trans (by decide) recFits) (by
-        have := B.recRb.span_valid.2
-        omega)]
-    have hu := (B.recUnch.readU32 (B.b.slot_spanValid (B.nd 1)).1 (off := InsRecOff.magic) (by
-      rw [sizeNat]
-      exact Nat.le_trans (by decide) recFits)).symm
-    change B.final.readU32 (B.b.dataPtr 1 + InsRecOff.magic) = _
-    exact hu.trans B.recMagicW
-  · rw [B.recRb.data_eq, byteArrayReadPubkey_readByteArray _ _ _ _
-      (Nat.le_trans (by decide) recFits) (by
-        have := B.recRb.span_valid.2
-        omega)]
-    have hu := (B.recUnch.readPubkey (B.b.slot_spanValid (B.nd 1)).1 (off := InsRecOff.pool) (by
-      rw [sizeNat]
-      exact Nat.le_trans (by decide) recFits)).symm
-    change readPubkey B.final (B.b.dataPtr 1 + InsRecOff.pool) = _
-    exact hu.trans B.recPoolW
-  · rw [postRec64 InsRecOff.lastDepositSlot (by decide), B.recLastW, B.initSlotEq]
-  · rw [postRec64 InsRecOff.pendingWithdrawShares (by decide), B.recPendW, oldMagicEq,
-      ← (B.cleanBefore recSpan).readU64 recSpan (off := InsRecOff.pendingWithdrawShares) (by decide)]
-    have hp1 : B.initial.readU64 (B.b.dataPtr 1 + InsRecOff.pendingWithdrawShares) =
-        byteArrayReadU64 (B.b.acct 1).data InsRecOff.pendingWithdrawShares.toNat :=
-      pre64 1 InsRecOff.pendingWithdrawShares (Nat.le_trans (by decide) recFits)
-    rw [hp1]
-    rfl
-  · rw [postRec64 InsRecOff.withdrawUnlockSlot (by decide), B.recUnlW, oldMagicEq,
-      ← (B.cleanBefore recSpan).readU64 recSpan (off := InsRecOff.withdrawUnlockSlot) (by decide)]
-    have hu1 : B.initial.readU64 (B.b.dataPtr 1 + InsRecOff.withdrawUnlockSlot) =
-        byteArrayReadU64 (B.b.acct 1).data InsRecOff.withdrawUnlockSlot.toNat :=
-      pre64 1 InsRecOff.withdrawUnlockSlot (Nat.le_trans (by decide) recFits)
-    rw [hu1]
-    rfl
-  · intro hne
-    rw [B.recRb.data_eq, byteArrayReadPubkey_readByteArray _ _ _ _
-      (Nat.le_trans (by decide) recFits) (by
-        have := B.recRb.span_valid.2
-        omega)]
-    have hu := (B.recUnch.readPubkey (B.b.slot_spanValid (B.nd 1)).1 (off := InsRecOff.owner) (by
-      rw [sizeNat]
-      exact Nat.le_trans (by decide) recFits)).symm
-    change readPubkey B.final (B.b.dataPtr 1 + InsRecOff.owner) = _
-    have h1 := hu.trans (B.recOwnW (oldMagicEq.symm ▸ hne))
-    have h2 := (B.cleanBefore recSpan).readPubkey recSpan (off := InsRecOff.owner) (by decide)
-    have h3 : readPubkey B.initial (B.b.dataPtr 1 + InsRecOff.owner) =
-        byteArrayReadPubkey (B.b.acct 1).data InsRecOff.owner.toNat :=
-      preKey 1 InsRecOff.owner (Nat.le_trans (by decide) recFits)
-    exact h1.trans (h2.symm.trans h3)
-  · rcases B.recPre with h0 | ⟨hmag, hbp⟩
-    · exact Or.inl (oldMagicEq ▸ h0)
-    · refine Or.inr ⟨oldMagicEq ▸ hmag, ?_⟩
-      have hb := (B.cleanBefore recSpan).readPubkey recSpan (off := InsRecOff.pool) (by decide)
-      have hk1 : readPubkey B.initial (B.b.dataPtr 1 + InsRecOff.pool) =
-          byteArrayReadPubkey (B.b.acct 1).data InsRecOff.pool.toNat :=
-        preKey 1 InsRecOff.pool (Nat.le_trans (by decide) recFits)
-      change byteArrayReadPubkey (B.b.acct 1).data InsRecOff.pool.toNat = B.b.key 0
-      rw [← hk1, hb]
-      exact hbp
+  exact ⟨ins_dep_post_readback_aux B⟩
 
 end Percolator.Verify.TypedSameSlotPoolInsDepSetup
 

@@ -144,50 +144,25 @@ theorem ins_dep_pre_bundle {p : Pool} {c : Chain}
       have := (b.slot_info (nd i)).2.1
       change (b.slotPtr i.val).toNat + 88 < 2 ^ 64
       omega⟩ (fun _ _ hit => hit))
-  have sizeNat (i : Fin 10) : (UInt64.ofNat (b.acct i).data.size).toNat = (b.acct i).data.size :=
-    UInt64.toNat_ofNat_of_lt' (by
-      have := (b.slot_info (nd i)).2.1
-      change (b.acct i).data.size < 2 ^ 64
-      omega)
-  have progSpan : SpanValid b.progIdPtr 32 := by
-    have hb := b.disj_progId (nd 0)
-    have hl := (b.slot_info (nd 0)).1
-    have hs : STACK_MEM_HI.toNat ≤ ACC_MEM_LO.toNat := by decide
-    exact ⟨by omega, hb.2⟩
-  have progInit : readPubkey initial a.program = p.program := by
-    have hUnch : AccMemUnchanged initial b.sPre b.progIdPtr 32 := fun x _ => congrFun initialMem x
-    have hEq := hUnch.readPubkey progSpan (off := 0) (by decide)
-    simp only [u64_add_0] at hEq
-    rw [eprogram]
-    exact hEq.trans (serializeTx_progId_eq c metas signers ix p.program bounds)
+  have progSpan := progId_span b (by decide) (nd 0)
+  have progInit : readPubkey initial a.program = p.program :=
+    eprogram ▸ progId_read_of_mem b (by decide) (nd 0) initialMem
   have progNav : readPubkey navState a.program = p.program := by
     rw [eprogram]
     have hs := (navMem.accMemUnchanged progSpan (fun _ _ hit => hit)).readPubkey
       (off := 0) progSpan (by decide)
     simp only [u64_add_0] at hs
     exact hs.symm.trans (eprogram ▸ progInit)
-  have poolOwner : (b.acct 0).owner = p.program := by
-    have h1 := admission.poolOwner
-    have h0 : accOwner initial (b.slotPtr 0) = (b.acct 0).owner :=
-      (b.slot_hdr_info_of_unchanged (nd 0) (initHdr 0)).2.1
-    rw [epool, h0, progInit] at h1
-    exact h1
-  have recOwner : (b.acct 1).owner = p.program := by
-    have h1 : accOwner navState (b.slotPtr 1) = (b.acct 1).owner :=
-      (b.slot_hdr_info_of_unchanged (nd 1) (navHdr 1)).2.1
-    rw [erec, h1, progNav] at receiptOwner
-    exact receiptOwner
-  have poolSize : InsPoolOff.size.toNat ≤ (b.acct 0).data.size := by
-    have h1 := UInt64.le_iff_toNat_le.mp admission.poolSize
-    have h0 : initial.readU64 (b.slotPtr 0 + ABI.accDataLenOffset) = UInt64.ofNat (b.acct 0).data.size :=
-      (b.slot_hdr_info_of_unchanged (nd 0) (initHdr 0)).2.2.1
-    rw [epool, h0, sizeNat] at h1
-    exact h1
-  have recSize : (b.acct 1).data.size = InsRecOff.size.toNat := by
-    have h1 : navState.readU64 (b.slotPtr 1 + ABI.accDataLenOffset) = UInt64.ofNat (b.acct 1).data.size :=
-      (b.slot_hdr_info_of_unchanged (nd 1) (navHdr 1)).2.2.1
-    rw [erec, h1] at receiptLength
-    exact (sizeNat 1).symm.trans (congrArg UInt64.toNat receiptLength)
+  have poolOwner : (b.acct 0).owner = p.program :=
+    slot_owner_of_hdr b (nd 0) (initHdr 0)
+      (by simpa only [Fin.val_zero, epool, progInit] using admission.poolOwner)
+  have recOwner : (b.acct 1).owner = p.program :=
+    slot_owner_of_hdr b (nd 1) (navHdr 1)
+      (by simpa only [Fin.val_one, erec, progNav] using receiptOwner)
+  have poolSize : InsPoolOff.size.toNat ≤ (b.acct 0).data.size :=
+    slot_size_ge_of_hdr b (nd 0) (initHdr 0) (epool ▸ admission.poolSize)
+  have recSize : (b.acct 1).data.size = InsRecOff.size.toNat :=
+    slot_size_eq_of_hdr b (nd 1) (navHdr 1) (erec ▸ receiptLength)
   have recFits : InsRecOff.size.toNat ≤ (b.acct 1).data.size := Nat.le_of_eq recSize.symm
   have epoolData : a.pool.dataPtr = b.dataPtr 0 := congrArg AccountView.dataPtr epool
   have erecData : a.receipt.dataPtr = b.dataPtr 1 := congrArg AccountView.dataPtr erec

@@ -286,6 +286,118 @@ theorem vault_same_slot_of_slot_bridge {p : Pool} {c : Chain}
       exact Or.inl ⟨b, (commitTx_readOnly_eq c metas signers s readonly).trans post, owner,
         TakeoverAccountEq.of_data rfl rfl⟩
 
+/-- Shared mid-to-post CPI invariance bridge for `PercolatorVault` Deposit and Withdraw. -/
+theorem vault_mid_to_post {p : Pool} {c : Chain} {metas : List TxAccMeta}
+    {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
+    {u t : SvmState} (hk : p.kind = .vault) (bounds : AgaveTxBounds c metas signers ix)
+    (hMidPool : ∃ v, (commitTx c metas signers u).accts p.key = some v ∧ v.owner = p.program)
+    (hOwned : ∀ (i : OriginalSlotIndex (txAccSpecs c metas signers)) (key : Pubkey) (exec : Bool),
+      readPubkey u ((txSlotLayout c metas signers ix p.program hCpi bounds).ownerPtr i) =
+        p.program →
+      (readChainAcctFromSlot t key
+        ((txSlotLayout c metas signers ix p.program hCpi bounds).slotPtr i) exec).owner =
+        (readChainAcctFromSlot u key
+          ((txSlotLayout c metas signers ix p.program hCpi bounds).slotPtr i) exec).owner ∧
+      (readChainAcctFromSlot t key
+        ((txSlotLayout c metas signers ix p.program hCpi bounds).slotPtr i) exec).data =
+        (readChainAcctFromSlot u key
+          ((txSlotLayout c metas signers ix p.program hCpi bounds).slotPtr i) exec).data)
+    (hAssigned : ∀ (i : OriginalSlotIndex (txAccSpecs c metas signers)) (key : Pubkey) (exec : Bool),
+      readPubkey u ((txSlotLayout c metas signers ix p.program hCpi bounds).ownerPtr i) ≠
+        p.program →
+      readPubkey t ((txSlotLayout c metas signers ix p.program hCpi bounds).ownerPtr i) =
+        p.program →
+      byteArrayReadU32 (readChainAcctFromSlot t key
+        ((txSlotLayout c metas signers ix p.program hCpi bounds).slotPtr i) exec).data 0 = 0) :
+    timing p (commitTx c metas signers t) = timing p (commitTx c metas signers u) ∧
+      ∀ r, rights p (commitTx c metas signers t) r ≤
+        rights p (commitTx c metas signers u) r := by
+  let L := txSlotLayout c metas signers ix p.program hCpi bounds
+  let mid := commitTx c metas signers u
+  let post := commitTx c metas signers t
+  have hTim : timing p post = timing p mid := by
+    obtain ⟨am, ham, hown⟩ := hMidPool
+    have hdata : (post.acctOrEmpty p.key).data = (mid.acctOrEmpty p.key).data := by
+      by_cases wr : metaIsWritable metas p.key = true
+      · obtain ⟨j, hj, keyEq, ndj, lookup⟩ := commitTx_writable_slot c metas signers u wr
+        let i : OriginalSlotIndex (txAccSpecs c metas signers) :=
+          ⟨⟨j, by simpa only [txAccSpecs_length] using hj⟩, ndj⟩
+        have same : readChainAcctFromSlot u p.key (L.slotPtr i)
+            (c.acctOrEmpty p.key).executable = am := Option.some.inj (lookup.symm.trans ham)
+        have hOwnS : readPubkey u (L.ownerPtr i) = p.program := by
+          change (readChainAcctFromSlot u p.key (L.slotPtr i)
+            (c.acctOrEmpty p.key).executable).owner = p.program
+          rw [same, hown]
+        have hEq := hOwned i p.key (c.acctOrEmpty p.key).executable hOwnS
+        have hPost : post.accts p.key = some (readChainAcctFromSlot t p.key (L.slotPtr i)
+            (c.acctOrEmpty p.key).executable) :=
+          commitTx_writable_at_slot c metas signers t wr hj keyEq ndj
+        change (match post.accts p.key with | some a => a | none => _).data =
+          (match mid.accts p.key with | some a => a | none => _).data
+        rw [hPost, ham]
+        exact hEq.2.trans (congrArg ChainAcct.data same)
+      · have ro := Bool.eq_false_iff.mpr wr
+        have hEq : post.accts p.key = mid.accts p.key :=
+          (commitTx_readOnly_eq c metas signers t ro).trans
+            (commitTx_readOnly_eq c metas signers u ro).symm
+        simp only [Chain.acctOrEmpty, hEq]
+    unfold timing
+    simp only [hk, hdata]
+  refine ⟨hTim, ?_⟩
+  intro r
+  unfold rights
+  rw [hTim]
+  change eligible (timing p mid) c.slot.toNat (receipt p post r) ≤
+    eligible (timing p mid) c.slot.toNat (receipt p mid r)
+  by_cases hcond : (liveReceiptB vaultReceiptLayout p.program p.key post r &&
+      (byteArrayReadPubkey (post.acctOrEmpty r).data PvRecOff.owner.toNat == p.owner)) = true
+  · by_cases wr : metaIsWritable metas r = true
+    · simp only [Bool.and_eq_true] at hcond
+      have hlive := hcond.1
+      unfold liveReceiptB at hlive
+      cases hp : post.accts r with
+      | none =>
+          simp only [hp] at hlive
+          cases hlive
+      | some bp =>
+          simp only [hp, Bool.and_eq_true, beq_iff_eq] at hlive
+          obtain ⟨j, hj, keyEq, ndj, lookup⟩ := commitTx_writable_slot c metas signers t wr
+          let i : OriginalSlotIndex (txAccSpecs c metas signers) :=
+            ⟨⟨j, by simpa only [txAccSpecs_length] using hj⟩, ndj⟩
+          have same : readChainAcctFromSlot t r (L.slotPtr i) (c.acctOrEmpty r).executable = bp :=
+            Option.some.inj (lookup.symm.trans hp)
+          by_cases hOwnS : readPubkey u (L.ownerPtr i) = p.program
+          · have hEq := hOwned i r (c.acctOrEmpty r).executable hOwnS
+            have hMid : mid.accts r = some (readChainAcctFromSlot u r (L.slotPtr i)
+                (c.acctOrEmpty r).executable) :=
+              commitTx_writable_at_slot c metas signers u wr hj keyEq ndj
+            have hRecEq : receipt p post r = receipt p mid r := by
+              unfold receipt liveReceiptB Chain.acctOrEmpty
+              simp only [hk, hp, hMid, ← same]
+              rw [hEq.1, hEq.2]
+            rw [hRecEq]
+            exact Nat.le_refl _
+          · have hOwnT : readPubkey t (L.ownerPtr i) = p.program := by
+              change (readChainAcctFromSlot t r (L.slotPtr i)
+                (c.acctOrEmpty r).executable).owner = p.program
+              rw [same, hlive.1.1.1]
+            have hZero := hAssigned i r (c.acctOrEmpty r).executable hOwnS hOwnT
+            rw [same, hlive.1.2] at hZero
+            exact False.elim (by cases hZero)
+    · have ro := Bool.eq_false_iff.mpr wr
+      have hEq : post.accts r = mid.accts r :=
+        (commitTx_readOnly_eq c metas signers t ro).trans
+          (commitTx_readOnly_eq c metas signers u ro).symm
+      rw [receipt_eq_of_acct_eq hEq]
+      exact Nat.le_refl _
+  · have hzero : rights p post r = 0 :=
+      vault_rights_zero_of_cond_false hk (Bool.eq_false_iff.mpr hcond)
+    unfold rights at hzero
+    rw [hTim] at hzero
+    change eligible (timing p mid) c.slot.toNat (receipt p post r) = 0 at hzero
+    rw [hzero]
+    exact Nat.zero_le _
+
 end Percolator.Verify.TypedSameSlotPoolVaultPres
 
 open Lean Elab Command in

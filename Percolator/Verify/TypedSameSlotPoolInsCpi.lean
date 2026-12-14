@@ -155,37 +155,29 @@ theorem ins_liq_cpi_same_slot_frame {p : Pool} {c : Chain}
             cases hc : c.accts (b.key j) with
             | none =>
                 have hsz0 : (b.acct j).data.size = 0 := by
-                  change (c.acctOrEmpty (b.key j)).data.size = 0
-                  simp only [Chain.acctOrEmpty, hc]
+                  simp only [TxSlotBundle.acct, Chain.acctOrEmpty, hc]
                   rfl
-                have hf : (0 == insReceiptLayout.size) = false := by decide
-                simp only [liveReceiptB, rbj.lookup, hc, rbj.data_size_eq, hsz0, hf,
-                  Bool.and_false, Bool.false_and]
+                simp only [liveReceiptB, rbj.lookup, hc, rbj.data_size_eq, hsz0,
+                  show (0 == insReceiptLayout.size) = false from by decide, Bool.and_false, Bool.false_and]
             | some a =>
                 have hae : (b.acct j) = a := AgaveAuto.acctOrEmpty_eq_of_lookup hc
-                have hown : ((commitTx c metas signers final).acctOrEmpty (b.key j)).owner = a.owner :=
-                  rbj.owner_eq.trans (hae ▸ rfl)
-                have hdat : ((commitTx c metas signers final).acctOrEmpty (b.key j)).data = a.data :=
-                  hdataE.trans (hae ▸ rfl)
-                simp only [liveReceiptB, rbj.lookup, hc, hown, hdat]
-          unfold receipt
+                simp only [liveReceiptB, rbj.lookup, hc, rbj.owner_eq.trans (congrArg (·.owner) hae),
+                  hdataE.trans (congrArg (·.data) hae)]
           rcases hk with h | h
-          · simp only [h, hliveEq, hdataE]
-          · simp only [h, hliveEq, hdataE]
+          all_goals simp only [receipt, h, hliveEq, hdataE]
         · have hnotPre : liveReceiptB insReceiptLayout p.program p.key c (b.key j) = false := by
             cases hl : liveReceiptB insReceiptLayout p.program p.key c (b.key j)
             · rfl
             · obtain ⟨a, ha, ao, _, _, _⟩ := liveReceiptB_iff.mp hl
-              have hae : (b.acct j) = a := AgaveAuto.acctOrEmpty_eq_of_lookup ha
-              exact False.elim (foreignJ (hae ▸ ao))
+              exact False.elim (foreignJ
+                ((congrArg (·.owner) (AgaveAuto.acctOrEmpty_eq_of_lookup ha : b.acct j = a)).trans ao))
           have hnotPost : liveReceiptB insReceiptLayout p.program p.key
               (commitTx c metas signers final) (b.key j) = false := by
             cases hl : liveReceiptB insReceiptLayout p.program p.key (commitTx c metas signers final) (b.key j)
             · rfl
             · exact False.elim (noRecJ (liveReceiptB_iff.mp hl))
           rcases hk with h | h
-          · simp only [receipt, h, hnotPre, hnotPost, Bool.false_and, Bool.false_eq_true, ite_false]
-          · simp only [receipt, h, hnotPre, hnotPost, Bool.false_and, Bool.false_eq_true, ite_false]
+          all_goals simp only [receipt, h, hnotPre, hnotPost, Bool.false_and, Bool.false_eq_true, ite_false]
       · exact receipt_eq_of_frame outside hslot
     · exact receipt_eq_of_acct_eq (commitTx_readOnly_eq c metas signers final (Bool.eq_false_iff.mpr hwr))
   · intro ne0 ne1 ownP

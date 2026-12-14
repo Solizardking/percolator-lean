@@ -60,45 +60,40 @@ private theorem writeSubArgs_ok {s : SvmState} {subArgs mktKey execPrice freshCt
       (below_writeU64_at (s := s6) (c := 16) (by decide) hFit hNw)
   have hOk64 (c : UInt64) (hc : c.toNat + 8 ≤ 40) : subArgs.toNat + c.toNat + 8 ≤ 2 ^ 64 := by omega
   have hOk8 (c : UInt64) (hc : c.toNat + 1 ≤ 40) : subArgs.toNat + c.toNat + 1 ≤ 2 ^ 64 := by omega
+  have d64 (u : SvmState) (c1 c2 v : UInt64) (h1 : c1.toNat + 8 ≤ 40) (h2 : c2.toNat + 8 ≤ 40)
+      (h : FieldSpan.disjoint ⟨c1, 8⟩ ⟨c2, 8⟩ = true) :=
+    readU64_writeU64_field_disj u subArgs c1 c2 v h (hOk64 c1 h1) (hOk64 c2 h2)
+  have d64_8 (u : SvmState) (c1 c2 : UInt64) (v : UInt8) (h1 : c1.toNat + 8 ≤ 40) (h2 : c2.toNat + 1 ≤ 40)
+      (h : FieldSpan.disjoint ⟨c1, 8⟩ ⟨c2, 1⟩ = true) :=
+    readU64_writeU8_field_disj u subArgs c1 c2 v h (hOk64 c1 h1) (hOk8 c2 h2)
   refine ⟨s2, s3, s4, s5, s6, s7, rfl, rfl, rfl, rfl, rfl, rfl,
     fun x hx => hB x fun h => hx (h.elim (fun hlt => Or.inl (Nat.lt_of_lt_of_le hlt hHi)) Or.inr),
-    hB, rfl, rfl, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    hB, rfl, rfl, ?_, ?_, ?_, SvmState.readU64_writeU64_same _ _ _, ?_, ?_⟩
   · change s7.readU64 (subArgs + 0) = mktKey
-    rw [readU64_writeU64_field_disj _ subArgs 0 16 qty (by decide) (hOk64 0 (by decide)) (hOk64 16 (by decide)),
-      readU64_writeU8_field_disj _ subArgs 0 9 allowWide (by decide) (hOk64 0 (by decide)) (hOk8 9 (by decide)),
-      readU64_writeU8_field_disj _ subArgs 0 8 1 (by decide) (hOk64 0 (by decide)) (hOk8 8 (by decide)),
-      readU64_writeU64_field_disj _ subArgs 0 32 freshCtx (by decide) (hOk64 0 (by decide)) (hOk64 32 (by decide)),
-      readU64_writeU64_field_disj _ subArgs 0 24 execPrice (by decide) (hOk64 0 (by decide)) (hOk64 24 (by decide))]
+    rw [d64 _ 0 16 _ (by decide) (by decide) (by decide), d64_8 _ 0 9 _ (by decide) (by decide) (by decide),
+      d64_8 _ 0 8 _ (by decide) (by decide) (by decide), d64 _ 0 32 _ (by decide) (by decide) (by decide),
+      d64 _ 0 24 _ (by decide) (by decide) (by decide)]
     exact SvmState.readU64_writeU64_same _ _ _
   · change s7.readU8 (subArgs + 8) = 1
     rw [readU8_writeU64_field_disj _ subArgs 8 16 qty (by decide) (hOk8 8 (by decide)) (hOk64 16 (by decide))]
     have hNe89 : subArgs + 8 ≠ subArgs + 9 := fun e => by
-      have h1 := congrArg UInt64.toNat e
-      rw [u64_add_toNat_noWrap (by
-            change subArgs.toNat + 8 < 2 ^ 64
-            omega),
-          u64_add_toNat_noWrap (by
-            change subArgs.toNat + 9 < 2 ^ 64
-            omega)] at h1
-      have : (8 : UInt64).toNat = 8 := rfl
-      have : (9 : UInt64).toNat = 9 := rfl
+      have h8 : (8 : UInt64).toNat = 8 := rfl
+      have h9 : (9 : UInt64).toNat = 9 := rfl
+      have h1 := u64_add_toNat_noWrap (a := subArgs) (b := 8) (by omega)
+      have h2 := u64_add_toNat_noWrap (a := subArgs) (b := 9) (by omega)
+      have h3 := congrArg UInt64.toNat e
       omega
-    exact (mem_writeU8_ne s5 (subArgs + 9) (subArgs + 8) allowWide hNe89).trans
-      (mem_writeU8_same _ _ _)
+    exact (mem_writeU8_ne s5 (subArgs + 9) (subArgs + 8) allowWide hNe89).trans (mem_writeU8_same _ _ _)
   · change s7.readU8 (subArgs + 9) = allowWide
     rw [readU8_writeU64_field_disj _ subArgs 9 16 qty (by decide) (hOk8 9 (by decide)) (hOk64 16 (by decide))]
     exact mem_writeU8_same _ _ _
-  · exact SvmState.readU64_writeU64_same _ _ _
   · change s7.readU64 (subArgs + 24) = execPrice
-    rw [readU64_writeU64_field_disj _ subArgs 24 16 qty (by decide) (hOk64 24 (by decide)) (hOk64 16 (by decide)),
-      readU64_writeU8_field_disj _ subArgs 24 9 allowWide (by decide) (hOk64 24 (by decide)) (hOk8 9 (by decide)),
-      readU64_writeU8_field_disj _ subArgs 24 8 1 (by decide) (hOk64 24 (by decide)) (hOk8 8 (by decide)),
-      readU64_writeU64_field_disj _ subArgs 24 32 freshCtx (by decide) (hOk64 24 (by decide)) (hOk64 32 (by decide))]
+    rw [d64 _ 24 16 _ (by decide) (by decide) (by decide), d64_8 _ 24 9 _ (by decide) (by decide) (by decide),
+      d64_8 _ 24 8 _ (by decide) (by decide) (by decide), d64 _ 24 32 _ (by decide) (by decide) (by decide)]
     exact SvmState.readU64_writeU64_same _ _ _
   · change s7.readU64 (subArgs + 32) = freshCtx
-    rw [readU64_writeU64_field_disj _ subArgs 32 16 qty (by decide) (hOk64 32 (by decide)) (hOk64 16 (by decide)),
-      readU64_writeU8_field_disj _ subArgs 32 9 allowWide (by decide) (hOk64 32 (by decide)) (hOk8 9 (by decide)),
-      readU64_writeU8_field_disj _ subArgs 32 8 1 (by decide) (hOk64 32 (by decide)) (hOk8 8 (by decide))]
+    rw [d64 _ 32 16 _ (by decide) (by decide) (by decide), d64_8 _ 32 9 _ (by decide) (by decide) (by decide),
+      d64_8 _ 32 8 _ (by decide) (by decide) (by decide)]
     exact SvmState.readU64_writeU64_same _ _ _
 
 private theorem step_netted_combine {s sA sB s1 s7 sPost : SvmState} {k1 k2 k3 k4 k5 : Nat}

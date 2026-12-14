@@ -73,25 +73,9 @@ theorem dispatch_oracleAmm_close_short_mode1_settled_exists {input : Ptr} {s sM 
         tradeCore f.dData mCore f.lpData f.takerData tail.offer.argsBuf tail.sCore = .ok () t ∧
         SettledTradeOutcome f.dData mCore f.lpData f.takerData fq px sM.slot pre.D pre.M
           pre.HL pre.HS pre.LL pre.LS pre.slotL pre.slotS t := by
-  obtain ⟨hPre, hD, hM, hHL, hHS, hLL, hLS, hSlL, hSlS⟩ := settledPre_cast
-    (show offerLongPfl f.takerData f.lpData q.mode q.takerIsLong = f.lpData by
-      rw [hMode, hDir]
-      rfl)
-    (show offerShortPfl f.takerData f.lpData q.mode q.takerIsLong = f.takerData by
-      rw [hMode, hDir]
-      rfl) hMode hDir pre
-  obtain ⟨tM, sC, t, hq, hsys, hAg, hH, hDsp, hE, tail, hCore, hOut⟩ :=
-    dispatch_oracleAmm_reducing_settled_exists front q entryMem context sequence ctxSpan handler
-      ready mCore outside window arrayWindow market freshCtx hPre
-      ⟨link.1, hM ▸ link.2.1, hM ▸ link.2.2⟩ (hM ▸ mark) (hM ▸ im) (hM ▸ mm)
-      stackRoom freshPtr
-      (fun tM sC h1 h2 => by
-        obtain ⟨tl, hm, hs, hmx, hlm, hmk, hdm⟩ := prepare tM sC h1 h2
-        exact ⟨tl, hm.trans hMode.symm, hs.trans hDir.symm, hmx, hlm, hmk, hdm⟩)
-      parse len opcode
-  rw [hD, hM, hHL, hHS, hLL, hLS, hSlL, hSlS] at hOut
-  rw [hMode, hDir] at hCore hOut
-  exact ⟨tM, sC, t, hq, hsys, hAg, hH, hDsp, hE, tail, hCore, hOut⟩
+  close_cor_settled_proof f hMode hDir front q entryMem context sequence ctxSpan handler ready mCore
+    outside window arrayWindow market freshCtx pre link mark im mm stackRoom freshPtr prepare
+    parse len opcode
 
 /-- **Close Short, Mode 4 (`tradeNettedCore`), Arbitrary Unsettled PnL**:
     Taker buys to close a Short leg (`q.mode = 4`, `q.takerIsLong = 1`), executing compiled
@@ -143,25 +127,9 @@ theorem dispatch_oracleAmm_close_short_mode4_settled_exists {input : Ptr} {s sM 
         tradeNettedCore f.dData mCore f.takerData f.lpData tail.offer.argsBuf tail.sCore = .ok () t ∧
         SettledTradeOutcome f.dData mCore f.lpData f.takerData fq px sM.slot pre.D pre.M
           pre.HL pre.HS pre.LL pre.LS pre.slotL pre.slotS t := by
-  obtain ⟨hPre, hD, hM, hHL, hHS, hLL, hLS, hSlL, hSlS⟩ := settledPre_cast
-    (show offerLongPfl f.takerData f.lpData q.mode q.takerIsLong = f.lpData by
-      rw [hMode, hDir]
-      rfl)
-    (show offerShortPfl f.takerData f.lpData q.mode q.takerIsLong = f.takerData by
-      rw [hMode, hDir]
-      rfl) hMode hDir pre
-  obtain ⟨tM, sC, t, hq, hsys, hAg, hH, hDsp, hE, tail, hCore, hOut⟩ :=
-    dispatch_oracleAmm_reducing_settled_exists front q entryMem context sequence ctxSpan handler
-      ready mCore outside window arrayWindow market freshCtx hPre
-      ⟨link.1, hM ▸ link.2.1, hM ▸ link.2.2⟩ (hM ▸ mark) (hM ▸ im) (hM ▸ mm)
-      stackRoom freshPtr
-      (fun tM sC h1 h2 => by
-        obtain ⟨tl, hm, hs, hmx, hlm, hmk, hdm⟩ := prepare tM sC h1 h2
-        exact ⟨tl, hm.trans hMode.symm, hs.trans hDir.symm, hmx, hlm, hmk, hdm⟩)
-      parse len opcode
-  rw [hD, hM, hHL, hHS, hLL, hLS, hSlL, hSlS] at hOut
-  rw [hMode, hDir] at hCore hOut
-  exact ⟨tM, sC, t, hq, hsys, hAg, hH, hDsp, hE, tail, hCore, hOut⟩
+  close_cor_settled_proof f hMode hDir front q entryMem context sequence ctxSpan handler ready mCore
+    outside window arrayWindow market freshCtx pre link mark im mm stackRoom freshPtr prepare
+    parse len opcode
 
 end Percolator.Verify.TypedOp23SettledCloseShortCor
 

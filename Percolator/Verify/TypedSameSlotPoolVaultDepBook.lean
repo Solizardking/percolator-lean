@@ -180,37 +180,14 @@ theorem dep_bookkeeping_same_slot {p : Pool} {c : Chain}
         (((hClPre pb.poolSpan).readU64 pb.poolSpan (off := PvOff.withdrawDelaySlots)
           (by decide)).symm.trans
         (hClPoolI.readU64 pb.poolSpan (off := PvOff.withdrawDelaySlots) (by decide)).symm)))
-      have hpostL : byteArrayReadU64 ((commitTx c metas signers staged).acctOrEmpty (b.key 0)).data
-          PvOff.lockupSlots.toNat = staged.readU64 (b.dataPtr 0 + PvOff.lockupSlots) := by
-        have hfit : PvOff.lockupSlots.toNat + 8 ≤ (b.acct 0).data.size := by
-          rw [pb.poolSize]
-          decide
-        rw [hrb.data_eq, byteArrayReadU64_readByteArray _ _ _ _ hfit
-          (by have := hrb.span_valid.2
-              omega)]
-        rfl
-      have hpostD : byteArrayReadU64 ((commitTx c metas signers staged).acctOrEmpty (b.key 0)).data
-          PvOff.withdrawDelaySlots.toNat =
-          staged.readU64 (b.dataPtr 0 + PvOff.withdrawDelaySlots) := by
-        have hfit : PvOff.withdrawDelaySlots.toNat + 8 ≤ (b.acct 0).data.size := by
-          rw [pb.poolSize]
-          decide
-        rw [hrb.data_eq, byteArrayReadU64_readByteArray _ _ _ _ hfit
-          (by have := hrb.span_valid.2
-              omega)]
-        rfl
-      have hpre64 : ∀ (off : UInt64), off.toNat + 8 ≤ 304 →
-          initial.readU64 (b.dataPtr 0 + off) = byteArrayReadU64 (b.acct 0).data off.toNat := by
-        intro off hf
-        rw [← hInitEq, serializeTxWithCpi_readU64]
-        simpa only [UInt64.ofNat_toNat, TxSlotBundle.dataPtr, TxSlotBundle.slotPtr,
-          TxSlotBundle.specs, TxSlotBundle.acct, TxSlotBundle.key, TxSlotBundle.accMeta,
-          show ((0 : Fin 10) : Nat) = 0 from rfl] using
-          serializeTx_slot_readU64 c metas signers ix p.program bounds
-            (Nat.lt_of_lt_of_le (by decide) b.hLen) (b.hNonDup 0 (pb.nd 0)) off.toNat
-            (by change off.toNat + 8 ≤ (b.acct 0).data.size
-                rw [pb.poolSize]
-                exact hf)
+      have hpostL := slot_post_readU64 b (pb.nd 0) hrb (fun _ _ => rfl) PvOff.lockupSlots
+        (by rw [pb.poolSize]
+            decide)
+      have hpostD := slot_post_readU64 b (pb.nd 0) hrb (fun _ _ => rfl) PvOff.withdrawDelaySlots
+        (by rw [pb.poolSize]
+            decide)
+      have hpre64 (off : UInt64) (hf : off.toNat + 8 ≤ 304) :=
+        slot_pre_readU64 b (pb.nd 0) hmem off (pb.poolSize.symm ▸ hf)
       unfold timing
       simp only [hk, hk0]
       rw [pb.epool] at hl hd
@@ -218,8 +195,8 @@ theorem dep_bookkeeping_same_slot {p : Pool} {c : Chain}
         initial.readU64 (b.dataPtr 0 + PvOff.lockupSlots) at hl
       change staged.readU64 (b.dataPtr 0 + PvOff.withdrawDelaySlots) =
         initial.readU64 (b.dataPtr 0 + PvOff.withdrawDelaySlots) at hd
-      rw [hpostL, hpostD, hl, hd, hpre64 PvOff.lockupSlots (by decide),
-        hpre64 PvOff.withdrawDelaySlots (by decide)]
+      rw [hpostL, hpostD, Fin.val_zero, hl, hd, ← Fin.val_zero (n := 10),
+        hpre64 PvOff.lockupSlots (by decide), hpre64 PvOff.withdrawDelaySlots (by decide)]
       rfl
     · by_cases hk1 : p.key = b.key 1
       · obtain ⟨_, _, hInv⟩ := vault_live_of_ledger hk inv

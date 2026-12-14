@@ -114,23 +114,16 @@ theorem wd_commitExitQueue_step {β : Type} {receipt : Ptr} {delay burn cap : UI
       f () u = .ok r t := by
   obtain ⟨res, u, queue, tail⟩ := (bind_ok_iff ..).mp run
   cases res
-  refine ⟨u, ?_, ?_, ?_, ?_, fun valid => (ins_commitExitQueue_effect valid queue).2.1, tail⟩
-  · unfold commitExitQueue at queue
+  have hQ : u.cpiHandler = s.cpiHandler ∧ u.linkedCalleeProgs = s.linkedCalleeProgs ∧
+      SymExec.SymFrame (SymExec.WSpan (receipt + InsRecOff.pendingWithdrawShares) 40) s u ∧
+      u.stackSp = s.stackSp := by
+    unfold commitExitQueue at queue
     svm_symexec +split queue
-    all_goals svm_pres_close
-  · unfold commitExitQueue at queue
-    svm_symexec +split queue
-    all_goals svm_pres_close
-  · unfold commitExitQueue at queue
-    svm_symexec +split queue
-    all_goals svm_pres_close
-  · have eq : u.stackSp = s.stackSp := by
-      unfold commitExitQueue at queue
-      svm_symexec +split queue
-      all_goals svm_pres_close
-    unfold MathSpecs.StackStep
-    rw [eq]
-    exact ⟨by omega, Nat.le_refl _⟩
+    all_goals exact ⟨by svm_pres_close, by svm_pres_close, by svm_pres_close, by svm_pres_close⟩
+  exact ⟨u, hQ.1, hQ.2.1, hQ.2.2.1,
+    ⟨by rw [hQ.2.2.2]
+        omega, hQ.2.2.2 ▸ Nat.le_refl _⟩,
+    fun valid => (ins_commitExitQueue_effect valid queue).2.1, tail⟩
 
 theorem wd_peek_readonly {input : Ptr} {s t : SvmState} {kind : UInt8}
     (run : InsuranceModule.peekPoolKind input s = .ok kind t) : t = s := by
@@ -179,16 +172,8 @@ theorem wd_field_readbacks {s cool priced s₃ s₄ s₅ written : SvmState}
       s.readU64 (r + InsRecOff.lastDepositSlot) := by svm_pres_close
   have beforePending : s₅.readU64 (r + InsRecOff.pendingWithdrawShares) =
       s.readU64 (r + InsRecOff.pendingWithdrawShares) := by svm_pres_close
-  refine ⟨oldDelay, oldLast, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · svm_pres_close
-  · svm_pres_close
-  · svm_pres_close
-  · svm_pres_close
-  · svm_pres_close
-  · svm_pres_close
-  · svm_pres_close
-  · svm_pres_close
-  · simpa only [oldDelay, beforePending] using pending
+  refine ⟨oldDelay, oldLast, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, by simpa only [oldDelay, beforePending] using pending⟩
+  all_goals svm_pres_close
 
 theorem wd_ix_amount {pid : Pubkey} {c : Chain}
     {metas : List TxAccMeta} {signers : List Pubkey} {instruction : ByteArray}

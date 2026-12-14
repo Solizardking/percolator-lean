@@ -79,37 +79,19 @@ theorem wd_timing_eq {p : Pool} {c : Chain} {metas : List TxAccMeta}
     (hDelay : u.readU64 (b.dataPtr 0 + PvOff.withdrawDelaySlots) =
       b.sPre.readU64 (b.dataPtr 0 + PvOff.withdrawDelaySlots)) :
     timing p (commitTx c metas signers u) = timing p c := by
+  let _ := bounds
   have hFacts := withdraw_pre_cpi_facts b nd hFrame
   by_cases hk0 : p.key = b.key 0
   · have hrb := TxCommitFrame.readback_of_fields poolWr (hFacts.1 0).1 (hFacts.1 0).2
-    have hpost : ∀ (off : UInt64), off.toNat + 8 ≤ 304 →
-        byteArrayReadU64 ((commitTx c metas signers u).acctOrEmpty (b.key 0)).data off.toNat =
-          u.readU64 (b.dataPtr 0 + off) := by
-      intro off hf
-      have hfit : off.toNat + 8 ≤ (b.acct 0).data.size := by
-        rw [poolSz]
-        exact hf
-      rw [hrb.data_eq, byteArrayReadU64_readByteArray _ _ _ _ hfit
-        (by have := hrb.span_valid.2
-            omega)]
-      simp only [UInt64.ofNat_toNat]
-      rfl
-    have hpre64 : ∀ (off : UInt64), off.toNat + 8 ≤ 304 →
-        b.sPre.readU64 (b.dataPtr 0 + off) = byteArrayReadU64 (b.acct 0).data off.toNat := by
-      intro off hf
-      simpa only [UInt64.ofNat_toNat, TxSlotBundle.sPre, TxSlotBundle.dataPtr,
-        TxSlotBundle.slotPtr, TxSlotBundle.specs, TxSlotBundle.acct, TxSlotBundle.key,
-        TxSlotBundle.accMeta, show ((0 : Fin 11) : Nat) = 0 from rfl] using
-        serializeTx_slot_readU64 c metas signers ix p.program bounds
-          (Nat.lt_of_lt_of_le (by decide) b.hLen) (b.hNonDup 0 (nd 0)) off.toNat
-          (by change off.toNat + 8 ≤ (b.acct 0).data.size
-              rw [poolSz]
-              exact hf)
+    have hpost (off : UInt64) (hf : off.toNat + 8 ≤ 304) :=
+      slot_post_readU64 b (nd 0) hrb (fun _ _ => rfl) off (poolSz.symm ▸ hf)
+    have hpre64 (off : UInt64) (hf : off.toNat + 8 ≤ 304) :=
+      slot_pre_readU64 b (nd 0) (s := b.sPre) rfl off (poolSz.symm ▸ hf)
     unfold timing
     simp only [hk, hk0]
     rw [hpost PvOff.lockupSlots (by decide), hpost PvOff.withdrawDelaySlots (by decide),
-      hLock, hDelay, hpre64 PvOff.lockupSlots (by decide),
-      hpre64 PvOff.withdrawDelaySlots (by decide)]
+      Fin.val_zero, hLock, hDelay, ← Fin.val_zero (n := 11),
+      hpre64 PvOff.lockupSlots (by decide), hpre64 PvOff.withdrawDelaySlots (by decide)]
     rfl
   · by_cases hk1 : p.key = b.key 1
     · obtain ⟨_, _, hInv⟩ := vault_live_of_ledger hk inv

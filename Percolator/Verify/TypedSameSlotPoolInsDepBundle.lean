@@ -144,9 +144,7 @@ theorem ins_dep_cpi_bundle {p : Pool} {c : Chain}
   have writable (i : Fin 10)
       (fl : P.initial.readU8 (P.b.slotPtr i.val + ABI.accIsWritableOffset) ≠ 0) :
       TxCommitFrame.WritableSlot P.b i :=
-    ⟨P.nd i, (P.b.slot_info (P.nd i)).2.2.2.2.2.2.2.2.1.mp (by
-      change P.initial.mem _ ≠ 0 at fl
-      simpa only [P.initialMem, TxSlotBundle.sPre] using fl)⟩
+    slot_writable_of_mem P.b (P.nd i) P.initialMem fl
   have outside : AgaveAuto.AccountFrame c (commitTx c metas signers P.final)
       (fun key => ∃ i : Fin 10, key = P.b.key i) := by
     apply AgaveAuto.accountFrame_of_avoid bounds (pid := p.program) (s := P.initial) P.initialMem

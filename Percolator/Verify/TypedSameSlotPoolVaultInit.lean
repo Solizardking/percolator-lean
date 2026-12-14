@@ -41,19 +41,9 @@ theorem vault_init_step {p : Pool} {c : Chain}
   let b : TxSlotBundle c metas signers ix p.program 8 := {
     hB := bounds
     hLen := by simpa only [txAccSpecs_length] using cnt
-    hNonDup := by
-      intro i _
-      have cases : i.val = 0 ∨ i.val = 1 ∨ i.val = 2 ∨ i.val = 3 ∨ i.val = 4 ∨ i.val = 5 ∨
-          i.val = 6 ∨ i.val = 7 := by omega
-      rcases cases with eq | eq | eq | eq | eq | eq | eq | eq
-      · simpa only [eq] using nd0
-      · simpa only [eq] using nd1
-      · simpa only [eq] using nd2
-      · simpa only [eq] using nd3
-      · simpa only [eq] using nd4
-      · simpa only [eq] using nd5
-      · simpa only [eq] using nd6
-      · simpa only [eq] using nd7 }
+    hNonDup := fun i _ => match i with
+      | ⟨0, _⟩ => nd0 | ⟨1, _⟩ => nd1 | ⟨2, _⟩ => nd2 | ⟨3, _⟩ => nd3
+      | ⟨4, _⟩ => nd4 | ⟨5, _⟩ => nd5 | ⟨6, _⟩ => nd6 | ⟨7, _⟩ => nd7 }
   have nd : ∀ i : Fin 8, b.nonDup i = true := fun _ => rfl
   let idx (j : Fin 8) : OriginalSlotIndex (txAccSpecs c metas signers) :=
     ⟨⟨j.val, by rw [txAccSpecs_length]
@@ -205,65 +195,46 @@ theorem vault_init_step {p : Pool} {c : Chain}
           ⟨⟨j, by simpa only [txAccSpecs_length] using hj⟩, ndj⟩
         have same : readChainAcctFromSlot t key (L.slotPtr i) (c.acctOrEmpty key).executable =
             bpost := Option.some.inj (lookup.symm.trans post)
+        have notOwn (i : OriginalSlotIndex (txAccSpecs c metas signers))
+            (hsame : readChainAcctFromSlot t key (L.slotPtr i) (c.acctOrEmpty key).executable = bpost)
+            (hown : readPubkey pre (L.ownerPtr i) ≠ p.program) : byteArrayReadU32 bpost.data 0 = 0 := by
+          have hkeepU := takeover_stack_readback i key (c.acctOrEmpty key).executable capS stackPrep
+          have hzero := takeover_one_cpi_assigned_zero i key (c.acctOrEmpty key).executable envU.1 step capU
+            (default_one_byte_rejects wire.dataLen)
+            (fun h => hown ((hdrS i).2.symm.trans (hkeepU.1.symm.trans h)))
+            (by change (readChainAcctFromSlot t key (L.slotPtr i) (c.acctOrEmpty key).executable).owner = p.program
+                rw [hsame, owner])
+          rwa [hsame] at hzero
         by_cases hi : i = idx 0
         · rw [hi] at same
           by_cases hown0 : readPubkey pre (L.ownerPtr (idx 0)) = p.program
           · right
             right
-            have hkeepU := takeover_stack_readback (idx 0) key (c.acctOrEmpty key).executable
-              capS stackPrep
-            have hkeepT := takeover_one_cpi_owned_readback (idx 0) key
-              (c.acctOrEmpty key).executable envU.1 step capU
+            have hkeepU := takeover_stack_readback (idx 0) key (c.acctOrEmpty key).executable capS stackPrep
+            have hkeepT := takeover_one_cpi_owned_readback (idx 0) key (c.acctOrEmpty key).executable envU.1 step capU
               (hkeepU.1.trans ((hdrS (idx 0)).2.trans hown0))
             rw [← same, hkeepT.2, hkeepU.2, readChainAcctFromSlot_size]
             have hlenS : s.readU64 (L.slotPtr (idx 0) + ABI.accDataLenOffset) = PvOff.size := by
               have hl := (hdrS (idx 0)).1
-              have hslot0 : L.slotPtr (idx 0) = accPtr ACC_MEM_LO (txAccSpecs c metas signers) 0 :=
-                rfl
               change s.readU64 (L.slotPtr (idx 0) + ABI.accLamportsOffset + 8) =
                 pre.readU64 (L.slotPtr (idx 0) + ABI.accLamportsOffset + 8) at hl
               rw [u64_add_assoc, show ABI.accLamportsOffset + 8 = ABI.accDataLenOffset from rfl] at hl
-              rw [hslot0] at hl ⊢
               exact hl.trans vlen
             rw [hlenS]
             decide
-          · right
-            left
-            have hkeepU := takeover_stack_readback (idx 0) key (c.acctOrEmpty key).executable
-              capS stackPrep
-            have hzero := takeover_one_cpi_assigned_zero (idx 0) key (c.acctOrEmpty key).executable
-              envU.1 step capU
-              (default_one_byte_rejects wire.dataLen)
-              (fun h => hown0 ((hdrS (idx 0)).2.symm.trans (hkeepU.1.symm.trans h)))
-              (by change (readChainAcctFromSlot t key (L.slotPtr (idx 0))
-                    (c.acctOrEmpty key).executable).owner = p.program
-                  rw [same, owner])
-            rwa [same] at hzero
+          · exact Or.inr (Or.inl (notOwn (idx 0) same hown0))
         · by_cases hown : readPubkey pre (L.ownerPtr i) = p.program
           · left
             have hkeepS := originalSlot_protected_readback i key (c.acctOrEmpty key).executable
               capPre (fun x hx _ => fillClean i x hx (fun h0 => False.elim (hi h0)))
-            have hkeepU := takeover_stack_readback i key (c.acctOrEmpty key).executable
-              capS stackPrep
-            have hkeepT := takeover_one_cpi_owned_readback i key (c.acctOrEmpty key).executable
-              envU.1 step capU
+            have hkeepU := takeover_stack_readback i key (c.acctOrEmpty key).executable capS stackPrep
+            have hkeepT := takeover_one_cpi_owned_readback i key (c.acctOrEmpty key).executable envU.1 step capU
               (hkeepU.1.trans (hkeepS.1.trans hown))
             refine ⟨_, commitTx_writable_at_slot c metas signers pre wr hj keyEq ndj, hown, ?_⟩
             rw [← same]
             exact TakeoverAccountEq.of_data (hkeepT.1.trans (hkeepU.1.trans hkeepS.1))
               (hkeepT.2.trans (hkeepU.2.trans hkeepS.2))
-          · right
-            left
-            have hkeepU := takeover_stack_readback i key (c.acctOrEmpty key).executable
-              capS stackPrep
-            have hzero := takeover_one_cpi_assigned_zero i key (c.acctOrEmpty key).executable
-              envU.1 step capU
-              (default_one_byte_rejects wire.dataLen)
-              (fun h => hown ((hdrS i).2.symm.trans (hkeepU.1.symm.trans h)))
-              (by change (readChainAcctFromSlot t key (L.slotPtr i)
-                    (c.acctOrEmpty key).executable).owner = p.program
-                  rw [same, owner])
-            rwa [same] at hzero
+          · exact Or.inr (Or.inl (notOwn i same hown))
       · have ro := Bool.eq_false_iff.mpr wr
         rw [commitTx_readOnly_eq c metas signers t ro] at post
         exact Or.inl ⟨bpost, (commitTx_readOnly_eq c metas signers pre ro).trans post, owner,
