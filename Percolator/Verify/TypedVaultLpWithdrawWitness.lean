@@ -16,7 +16,8 @@ open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedCoreOwnerSco
 open Percolator.Verify.TypedOpenOwnerScopedNi Percolator.Verify.TypedShareLedgerTrace
 open Percolator.Verify.TypedVaultLpNavMath Percolator.Verify.TypedVaultLpDeferredCpi
 open Percolator.Verify.TypedVaultLpWithdrawPre Percolator.Verify.TypedVaultLpWithdrawLink
-open Percolator.Verify.TypedVaultLpStep Percolator.Verify.TypedVaultLpWitnessFixture
+open Percolator.Verify.TypedVaultLpCoreCpi Percolator.Verify.TypedVaultLpStep
+open Percolator.Verify.TypedVaultLpWitnessFixture
 
 private theorem sampleAccts0_stride_all :
     sampleAccts0.all
@@ -48,18 +49,38 @@ private theorem cancel_bounds : AgaveTxBounds sampleDb0 cancelMetas cancelSigner
 private theorem cancel_run_ok :
     ∃ t, handleCancelWithdrawVault ACC_MEM_LO
       (serializeTx sampleDb0 cancelMetas cancelSigners cancelIx
-        sampleVaultLpConfig.vaultProgId) = .ok () t :=
-  of_svm_ok (by decide +kernel)
+        sampleVaultLpConfig.vaultProgId) = .ok () t ∧
+      vaultPendingOf (commitTx sampleDb0 cancelMetas cancelSigners t) sampleUser2RecKey = 0 := by
+  have h : (match handleCancelWithdrawVault ACC_MEM_LO
+      (serializeTx sampleDb0 cancelMetas cancelSigners cancelIx
+        sampleVaultLpConfig.vaultProgId) with
+    | .ok () t =>
+      vaultPendingOf (commitTx sampleDb0 cancelMetas cancelSigners t) sampleUser2RecKey == 0
+    | .err _ _ => false) = true := by
+    decide +kernel
+  cases hRun : handleCancelWithdrawVault ACC_MEM_LO
+      (serializeTx sampleDb0 cancelMetas cancelSigners cancelIx
+        sampleVaultLpConfig.vaultProgId) with
+  | err _ _ =>
+    rw [hRun] at h
+    cases h
+  | ok u t =>
+    cases u
+    rw [hRun] at h
+    exact ⟨t, rfl, beq_iff_eq.mp h⟩
 
-/-- Closed inhabitant of `VaultLpStep.vaultCancelQueue` executing compiled Op 6 on `sampleDb0`. -/
+/-- Closed inhabitant of `VaultLpStep.vaultCancelQueue` executing compiled Op 6 on `sampleDb0`
+and clearing `sampleUser2RecKey`'s pending shares from `50000` to `0` (impossible for `.tick`). -/
 theorem witness_vaultCancelQueue_step :
     ∃ c', VaultLpStep sampleVaultLpConfig sampleOtherRecKey sampleOtherLpOwner .capitalFlow
-      sampleDb0 c' := by
-  obtain ⟨t, hRun⟩ := cancel_run_ok
+      sampleDb0 c' ∧
+      vaultPendingOf c' sampleUser2RecKey = 0 := by
+  obtain ⟨t, hRun, hPend0⟩ := cancel_run_ok
   have hRO : cancelMetas.all (fun m => !m.isWritable || m.key != sampleLpPflKey) = true := by
     decide
   refine ⟨commitTx sampleDb0 cancelMetas cancelSigners t,
-    .vaultCancelQueue cancelMetas cancelSigners cancelIx t cancel_bounds (by decide) ?_ hRun⟩
+    .vaultCancelQueue cancelMetas cancelSigners cancelIx t cancel_bounds (by decide) ?_ hRun,
+    hPend0⟩
   intro m hm hw
   have h1 := List.all_eq_true.mp hRO m hm
   rw [hw] at h1
@@ -80,7 +101,7 @@ def wdrCoreMetas : List TxAccMeta :=
   [⟨concreteTypedWorld.dexKey, true⟩, ⟨sampleLpPflKey, true⟩, ⟨sampleVaultAuthPda, false⟩,
    ⟨sampleUser2TokKey, true⟩, ⟨sampleMintKey, false⟩, ⟨sampleDexVaultKey, true⟩,
    ⟨splTokenProgId, false⟩]
-def wdrCoreSigners : List Pubkey := [sampleVaultAuthPda, sampleDexVaultKey]
+def wdrCoreSigners : List Pubkey := [sampleVaultAuthPda]
 def wdrCoreIx : ByteArray := ByteArray.mk #[7] ++ wWord 200000
 
 private theorem wdrPv_bounds : AgaveTxBounds sampleDb0 wdrPvMetas wdrPvSigners wdrPvIx :=
@@ -117,10 +138,15 @@ private theorem wdrCore_in_db0_all :
 
 /-- Closed inhabitant of `VaultLpStep.vaultWithdrawCpi` with **POSITIVE PAYOUT `payout = 200000 > 0`**
 executing BOTH compiled `pvWithdrawPreCpi` + `hwCpi` (with WRITABLE `sampleLpPflKey`) AND linked
-compiled Core Op 7 `handleWithdrawCollateral`, proving Finding #2 & #3 non-vacuity! -/
+compiled Core Op 7 `handleWithdrawCollateral` (`wdrCoreSigners = [sampleVaultAuthPda]` ONLY — real
+SHA-256 PDA!), proving exact post-state `totalShares = 800000` & `VaultRealizedEquity = 800000`! -/
 theorem witness_vaultWithdrawCpi_positive_step :
-    ∃ c', VaultLpStep sampleVaultLpConfig sampleOtherRecKey sampleOtherLpOwner .capitalFlow
-      sampleDb0 c' := by
+    ∃ c' postPfl,
+      VaultLpStep sampleVaultLpConfig sampleOtherRecKey sampleOtherLpOwner .capitalFlow
+        sampleDb0 c' ∧
+      vaultTotalShares c' sampleVaultKey = 800000 ∧
+      c'.accts sampleLpPflKey = some postPfl ∧
+      VaultRealizedEquity postPfl = 800000 := by
   obtain ⟨a, mk, nm, uB2, tPv, hPre, hCpi⟩ := wdrPv_run_ok
   obtain ⟨tCore, hCoreRun⟩ := wdrCore_run_ok
   let bPv : TxSlotBundle sampleDb0 wdrPvMetas wdrPvSigners wdrPvIx sampleVaultLpConfig.vaultProgId 11 :=
@@ -134,7 +160,7 @@ theorem witness_vaultWithdrawCpi_positive_step :
         simpa using List.all_eq_true.mp wdrPv_nonDup_all _ hMem }
   have hLinkPv := pv_withdraw_commit_supply_and_nav wdrPv_bounds rfl rfl
     sample_vault_live.1 sample_pfl_lk (by decide +kernel) hPre hCpi
-  obtain ⟨_, _, _, _, _, _, _, _, _, hFrame⟩ := hLinkPv
+  obtain ⟨_, _, _, hLive1, hTot1, _, _, _, hPfl1, hFrame⟩ := hLinkPv
   have hCoreEq : ∀ m ∈ wdrCoreMetas,
       (commitTx sampleDb0 wdrPvMetas wdrPvSigners tPv).accts m.key = sampleDb0.accts m.key := by
     intro m hm
@@ -155,13 +181,47 @@ theorem witness_vaultWithdrawCpi_positive_step :
   have hNe2 : bPv.key 2 ≠ sampleOtherRecKey := by
     change sampleUser2Key ≠ sampleOtherRecKey
     decide
-  refine ⟨commitTx (commitTx sampleDb0 wdrPvMetas wdrPvSigners tPv) wdrCoreMetas wdrCoreSigners tCore,
+  have hStep : VaultLpStep sampleVaultLpConfig sampleOtherRecKey sampleOtherLpOwner .capitalFlow
+      sampleDb0 (commitTx (commitTx sampleDb0 wdrPvMetas wdrPvSigners tPv) wdrCoreMetas wdrCoreSigners tCore) :=
     .vaultWithdrawCpi wdrPvMetas wdrPvSigners wdrPvIx a 200000 mk nm uB2 tPv bPv
-      rfl rfl rfl rfl hNe1 hNe2 hPre hCpi ?_⟩
-  refine Or.inr ⟨by decide, wdrCoreMetas, wdrCoreSigners, wdrCoreIx, tCore,
-    hBndLift wdrCore_bounds0, by decide, by decide, by decide, fun _ => ?_,
-    hCorePost, rfl⟩
-  exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+      rfl rfl rfl rfl hNe1 hNe2 hPre hCpi
+      (Or.inr ⟨by decide, wdrCoreMetas, wdrCoreSigners, wdrCoreIx, tCore,
+        hBndLift wdrCore_bounds0, by decide, by decide, by decide,
+        fun _ => ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩, hCorePost, rfl⟩)
+  have hOpen1 := TypedVaultLpStepProof.openPortfolio_of_owner_data sample_pfl_open sample_pfl_lk
+    (hPfl1.trans sample_pfl_lk) rfl rfl
+  obtain ⟨postPfl, hPostPfl, hDeb, _, hFor⟩ :=
+    core_withdrawCollateral_signed_delta (by decide) hOpen1 (hPfl1.trans sample_pfl_lk)
+      (hBndLift wdrCore_bounds0) hCorePost
+  obtain ⟨⟨va1, hva1, vOwn1, _, _⟩, _⟩ := hLive1
+  obtain ⟨va2, hva2, _, hVaData⟩ := hFor sampleVaultProgId sampleVaultKey va1
+    sampleVaultLpConfig.hVaultNeCore sampleVaultLpConfig.hVaultNeSpl
+    sampleVaultLpConfig.hVaultNe2022 hva1 vOwn1
+  have hTot2 : vaultTotalShares
+      (commitTx (commitTx sampleDb0 wdrPvMetas wdrPvSigners tPv) wdrCoreMetas wdrCoreSigners tCore)
+      sampleVaultKey = 800000 := by
+    have hVeq : vaultTotalShares
+        (commitTx (commitTx sampleDb0 wdrPvMetas wdrPvSigners tPv) wdrCoreMetas wdrCoreSigners tCore)
+        sampleVaultKey = vaultTotalShares (commitTx sampleDb0 wdrPvMetas wdrPvSigners tPv) sampleVaultKey := by
+      unfold vaultTotalShares Chain.acctOrEmpty
+      rw [hva2, hva1, hVaData]
+    have hTot0 : vaultTotalShares sampleDb0 sampleVaultKey = 1000000 := by
+      unfold vaultTotalShares Chain.acctOrEmpty
+      rw [sample_vault_lk]
+      decide +kernel
+    have hBurn : (byteArrayReadU64 wdrPvIx 1).toNat = 200000 := by decide +kernel
+    rw [hVeq, hTot1]
+    dsimp only
+    rw [hTot0, hBurn]
+  have hReal2 : VaultRealizedEquity postPfl = 800000 := by
+    rcases hDeb with ⟨hNo, _, _⟩ | hNeg
+    · exact absurd (fun _ => rfl) hNo
+    · have hCap0 : (pflOf sampleLpPflAcct).capital.toNat = 1000000 := by decide +kernel
+      have hMm0 : (pflOf sampleLpPflAcct).totalLockedMm.toNat = 0 := by decide +kernel
+      have hAmt : (byteArrayReadU64 wdrCoreIx 1).toNat = 200000 := by decide +kernel
+      unfold VaultRealizedEquity
+      rw [hNeg.2.2.2.2.2.1, congrArg PortfolioHeader.totalLockedMm hNeg.2.2.2.2.1, hCap0, hMm0, hAmt]
+  exact ⟨_, postPfl, hStep, hTot2, hPostPfl, hReal2⟩
 
 #print axioms witness_vaultCancelQueue_step
 #print axioms witness_vaultWithdrawCpi_positive_step

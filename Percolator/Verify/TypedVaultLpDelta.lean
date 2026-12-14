@@ -1,4 +1,5 @@
 import Percolator.Verify.TypedVaultLpVaultLink
+import Percolator.Verify.TypedVaultLpRequestLink
 import Percolator.Verify.TypedVaultLpWithdrawLink
 import Percolator.Verify.TypedVaultLpTakeoverLink
 import Percolator.Verify.TypedVaultLpDepositLink
@@ -6,24 +7,18 @@ import Percolator.Verify.TypedVaultLpCoreCpi
 import Percolator.Verify.TypedVaultLpOracleAmmBound
 import Percolator.Verify.TypedVaultLpTakeoverCore
 
-/-!
-Vault-LP multi-program configuration, compiled gate certificates, kind-indexed rule-bounded
-portfolio delta algebra with committed `vaultTotalShares`, and **derived** NAV-per-share
-non-dilution theorems (Issue #131, Astra 6.3 Findings #2, #4, #5).
--/
-
+/-! Vault-LP configuration, compiled gate certificates, delta algebra, and derived NAV non-dilution. -/
 set_option autoImplicit false
-
 namespace Percolator.Verify.TypedVaultLpDelta
-
 open LeanSVM LeanSVM.Verify Percolator Percolator.PercolatorVault Percolator.OracleAmmMatcher
 open Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedOpenOwnerScopedNi
 open Percolator.Verify.TypedReduceOnlyMultiLegDispatch
 open Percolator.Verify.TypedShareLedgerTrace Percolator.Verify.TypedVaultLpNavMath
 open Percolator.Verify.TypedVaultLpCoreFrame Percolator.Verify.TypedVaultLpOracleAmmBound
-open Percolator.Verify.TypedVaultLpOracleAmmWriteback Percolator.Verify.TypedVaultLpTakeoverCert
-open Percolator.Verify.TypedVaultLpDeferredCpi Percolator.Verify.TypedVaultLpWithdrawPre
+open Percolator.Verify.TypedVaultLpOracleAmmHandler Percolator.Verify.TypedVaultLpOracleAmmWriteback
+open Percolator.Verify.TypedVaultLpTakeoverCert Percolator.Verify.TypedVaultLpDeferredCpi
+open Percolator.Verify.TypedVaultLpWithdrawPre
 
 /-- Multi-program deployment configuration for a Vault LP portfolio (`ownerKey = vaultAuthPda`). -/
 structure VaultLpConfig where
@@ -43,8 +38,7 @@ inductive VaultStepKind where
   | capitalFlow | marketOrTakeover
 deriving DecidableEq
 
-/-- Compiled `PercolatorVault` withdrawal gate certificate tied to deterministic
-`pvWithdrawPreCpi`, `hwCpi`, and full `handleWithdrawVault`. -/
+/-- Compiled `PercolatorVault` withdrawal gate certificate (`pvWithdrawPreCpi`, `hwCpi`, `handleWithdrawVault`). -/
 inductive VaultWithdrawGateCert (cfg : VaultLpConfig) (c : AccountDb) (burnSh payout : UInt64) : Prop where
   | mk (pvMetas : List TxAccMeta) (pvSigners : List Pubkey) (pvIx : ByteArray)
       (a : TypedVaultWithdrawExists.Accs) (mk nm : UInt64) (uB2 tPv : SvmState)
@@ -57,7 +51,6 @@ inductive VaultWithdrawGateCert (cfg : VaultLpConfig) (c : AccountDb) (burnSh pa
           .ok () tPv)
       (hBurnEq : byteArrayReadU64 pvIx 1 = burnSh) (hBurnPos : 0 < burnSh.toNat)
       (hDead : DEAD_PV_SHARES.toNat ≤ vaultTotalShares c cfg.vaultKey - burnSh.toNat)
-
 /-- Compiled `PercolatorVault` takeover gate certificate (`ammCtx.paused = 1`, spot gap, fee, IM). -/
 inductive VaultTakeoverGateCert : Prop where
   | mk (pvIn : Ptr) (sPv tPv : SvmState)
@@ -72,7 +65,6 @@ inductive VaultTakeoverGateCert : Prop where
       (hPostIm : (tPv.readU64 (pfl.dataPtr + PflOff.totalIm)).toNat ≤
         ((tPv.readU64 (pfl.dataPtr + PflOff.capital)).toNat +
           (tPv.readU64 (pfl.dataPtr + PflOff.totalLockedMm)).toNat) / 10)
-
 /-- Compiled `PercolatorVault` one-shot `SetVaultMatcher` certificate (`matcherCtx = Pubkey.zero`). -/
 inductive VaultSetMatcherGateCert : Prop where
   | mk (pvIn : Ptr) (sPv tPv : SvmState)
@@ -81,32 +73,36 @@ inductive VaultSetMatcherGateCert : Prop where
       (hWasZero : readPubkey sPv (AccountView.dataPtr vaultPfl + PflOff.matcherCtx) = Pubkey.zero)
       (hMcSize : sPv.readU64 (mc + ABI.accDataLenOffset) = AmmOff.size)
       (hMcMagic : sPv.readU32 (mc.dataPtr + 0) = MAGIC_MRET)
-
-/-- Linked `OracleAmmMatcher` + Core Op 23 LP-fill certificate carrying compiled
-`handleTradeWithMatcher`, `matcherFront`, `sysInvokeSignedC`, `handleOracleAmmQuote` (`tQuote`),
-32-byte writeback into `settlePre`, committed `c'`, `MatcherLimitRule`, and `ConcreteMatcherFillRules`. -/
+/-- Linked `OracleAmmMatcher` + Core Op 23 LP-fill certificate (`handleTradeWithMatcher`,
+`handleOracleAmmQuote`, 32-byte writeback, `MatcherLimitRule`, and `ConcreteMatcherFillRules`). -/
 inductive OracleAmmLpFillCert (cfg : VaultLpConfig) (c c' : AccountDb) : Prop where
   | mk (metas : List TxAccMeta) (signers : List Pubkey) (ix : ByteArray)
-      (ammInput : Ptr) (sSeed post : SvmState) (b : TxSlotBundle c metas signers ix cfg.w.progId 6)
+      (slot ts : UInt64) (post : SvmState) (b : TxSlotBundle c metas signers ix cfg.w.progId 6)
       (coreRun : handleTradeWithMatcher ACC_MEM_LO
         (serializeTxWithCpi c metas signers ix cfg.w.progId
-          (oracleAmmCpiHandler ammInput sSeed)) = .ok () post)
+          (oracleAmmCpiHandler (b.key 4) slot ts)) = .ok () post)
       (hCommit : c' = commitTx c metas signers post)
-      (f : MatcherFront) (sM sC settlePre tQuote : SvmState) (ctxAcc : AccountView)
+      (f : MatcherFront) (sM sC settlePre cs0 tQuote : SvmState) (ctxAcc : AccountView)
       (reqSeq maxQty : UInt64)
       (hFront : matcherFront ACC_MEM_LO
         (serializeTxWithCpi c metas signers ix cfg.w.progId
-          (oracleAmmCpiHandler ammInput sSeed)) = .ok f sM)
+          (oracleAmmCpiHandler (b.key 4) slot ts)) = .ok f sM)
       (hSyscall : sysInvokeSignedC f.wire.1 f.wire.2.1 f.wire.2.2 0 0 sM = .ok 0 sC)
-      (ammRun : handleOracleAmmQuote ammInput { sSeed with mem := sM.mem } = .ok () tQuote)
+      (hMarshal : marshalCpiCalleeState (b.key 4) sM.mem
+        (decodeCpiInvocation sM.mem f.wire.1 f.wire.2.1 f.wire.2.2 0 0
+          sM.callerProgramId sM.txDataAllocated sM.callerSlotPrivileges) = some cs0)
+      (ammRun : handleOracleAmmQuote ACC_MEM_LO { cs0 with slot := slot, unixTimestamp := ts } =
+        .ok () tQuote)
       (hBack : matcherBackSetup f sC = .ok () settlePre)
       (hLoop : settleMatcherOffersLoop (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 3) f.ctxBuf 0 settlePre =
         .ok () post)
-      (ammBound : OracleAmmPinnedQuoteBound ammInput { sSeed with mem := sM.mem } tQuote cfg.lpPflKey)
+      (ammBound : OracleAmmPinnedQuoteBound ACC_MEM_LO
+        { cs0 with slot := slot, unixTimestamp := ts } tQuote cfg.lpPflKey)
       (hkIx : f.k = (TxBuilderAuto.byteArrayReadU8 ix 1).toUInt64) (hKLo : 1 ≤ f.k.toNat) (hKHi : f.k.toNat ≤ 8)
       (hC16 : settlePre.readU64 (f.ctxBuf + 16) = b.dataPtr 5) (hC24 : settlePre.readU64 (f.ctxBuf + 24) = f.k)
-      (hPtrEq : ctxAcc.dataPtr = b.dataPtr 5)
-      (hCtxKey : readPubkey { sSeed with mem := sM.mem } (AccountView.keyPtr ctxAcc) = b.key 5)
+      (hPtrEq : ctxAcc.dataPtr = AccountView.dataPtr (ACC_MEM_LO + 8))
+      (hCtxKey : readPubkey { cs0 with slot := slot, unixTimestamp := ts }
+        (AccountView.keyPtr ctxAcc) = b.key 5)
       (hWriteback32 : ∀ off : UInt64, off.toNat < 32 →
         settlePre.readU8 (b.dataPtr 5 + off) = tQuote.readU8 (ctxAcc.dataPtr + off))
       (hMagC : settlePre.readU32 (b.dataPtr 5 + AmmOff.magic) = MAGIC_MRET)
@@ -156,6 +152,10 @@ inductive VaultLpPortfolioDelta (cfg : VaultLpConfig) :
       (gateCert : VaultSetMatcherGateCert) :
       VaultLpPortfolioDelta cfg .capitalFlow c c' before after
   | ownerScopedCore {c c' : AccountDb} {before after : ChainAcct}
+      (metas : List TxAccMeta) (signers : List Pubkey) (ix : ByteArray) (cpi : VerifyCpiHandler)
+      (hExec : c' = executeChainTxnWithCpi c cfg.w.progId Core.dispatch metas signers ix cpi)
+      (hNoLpMatcherFill : byteArrayRead ix 0 = IxOp.tradeWithMatcher →
+        (metas[3]?).map TxAccMeta.key ≠ some cfg.lpPflKey)
       (delta : OpenPortfolioRuleDelta before after)
       (totShEq : vaultTotalShares c' cfg.vaultKey = vaultTotalShares c cfg.vaultKey) :
       VaultLpPortfolioDelta cfg .marketOrTakeover c c' before after
@@ -208,7 +208,7 @@ theorem VaultLpPortfolioDelta.navPerShare_of_market {cfg : VaultLpConfig} {c c' 
     rw [show VaultRealizedEquity after = VaultRealizedEquity before by
       simp only [VaultRealizedEquity, pflOf, dataEq], totShEq]
     exact Nat.le_refl _
-  | ownerScopedCore _ totShEq => exact totShEq ▸ Nat.mul_le_mul_left _ hPnl
+  | ownerScopedCore _ _ _ _ _ _ _ totShEq => exact totShEq ▸ Nat.mul_le_mul_left _ hPnl
   | oracleAmmFill _ _ _ totShEq => exact totShEq ▸ Nat.mul_le_mul_left _ hPnl
   | vaultTakeover _ _ totShEq _ => exact totShEq ▸ Nat.mul_le_mul_left _ hPnl
 

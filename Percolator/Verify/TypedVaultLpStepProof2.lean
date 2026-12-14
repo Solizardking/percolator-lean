@@ -11,20 +11,23 @@ namespace Percolator.Verify.TypedVaultLpStepProof2
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.PercolatorVault Percolator.OracleAmmMatcher
 open Percolator.Core.VaultOps Percolator.Core.SimpleOps Percolator.Core.TradeAndLiqOps
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedOpenOwnerScopedNi
+open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedCoreOwnerScopedNi
+open Percolator.Verify.TypedOpenOwnerScopedNi Percolator.Verify.TypedOpenOwnerScopedHistory
 open Percolator.Verify.TypedShareLedgerTrace Percolator.Verify.TypedShareLedgerVaultTakeoverCommit
 open Percolator.Verify.TypedWithdrawQueueNiAgave
 open Percolator.Verify.TypedVaultLpNavMath Percolator.Verify.TypedVaultLpVaultGates
 open Percolator.Verify.TypedVaultLpVaultLink Percolator.Verify.TypedVaultLpTakeoverLink
 open Percolator.Verify.TypedVaultLpCoreFrame Percolator.Verify.TypedVaultLpCoreCpi
-open Percolator.Verify.TypedVaultLpOracleAmmBound Percolator.Verify.TypedVaultLpOracleAmmWriteback
+open Percolator.Verify.TypedVaultLpOracleAmmBound Percolator.Verify.TypedVaultLpOracleAmmHandler
+open Percolator.Verify.TypedVaultLpOracleAmmWriteback
 open Percolator.Verify.TypedVaultLpTakeoverCert Percolator.Verify.TypedVaultLpTakeoverCore
 open Percolator.Verify.TypedVaultLpReceiptNi Percolator.Verify.TypedVaultLpDelta
 open Percolator.Verify.TypedVaultLpStep Percolator.Verify.TypedVaultLpStepProof
 open Percolator.Verify.TypedVaultLpDeferredCpi
 
 /-- Linked `vaultTakeoverCpi` step proof: writable `lpPflKey` allowed under `deferredCoreCpiHandler`,
-exact 9-account Core Op 12 linkage with `mode = 1` at byte 1 and `qty` at byte 2. -/
+exact 9-account Core Op 12 linkage with `mode = 1` at byte 1 and `qty` at byte 2, and ZERO assumed
+`w.Inv` premise (Issue #150). -/
 theorem step_vaultTakeoverCpi_ni {cfg : VaultLpConfig} {otherRecKey lpOwner : Pubkey}
     {c : AccountDb} {prePfl preRec : ChainAcct}
     {pvMetas : List TxAccMeta} {pvSigners : List Pubkey} {pvIx : ByteArray} {tPv : SvmState}
@@ -36,12 +39,8 @@ theorem step_vaultTakeoverCpi_ni {cfg : VaultLpConfig} {otherRecKey lpOwner : Pu
         .ok () tPv)
     {coreMetas : List TxAccMeta} {coreSigners : List Pubkey} {coreIx : ByteArray}
     {cpi : VerifyCpiHandler} {postCore : SvmState}
-    (hInv : cfg.w.Inv (commitTx c pvMetas pvSigners tPv))
     (coreBounds : AgaveTxBounds (commitTx c pvMetas pvSigners tPv) coreMetas coreSigners coreIx)
     (policy : CpiPolicyAgave cfg.w.progId cpi)
-    (h22 : TypedToken2022Guard.Token2022NoOwnerEscalation cfg.w.progId cpi)
-    (hSig : ExtendedSignerOk cfg.w.isOffCurve cfg.w.allowedSigners cfg.w.allowedInboundPdas coreSigners)
-    (hScope : cfg.w.VaultSeedScope .liquidate coreMetas)
     (hNotVictim : ∀ bC : TxSlotBundle (commitTx c pvMetas pvSigners tPv) coreMetas coreSigners
       coreIx cfg.w.progId 7, cfg.lpPflKey ≠ bC.key 2)
     (coreRun : handleLiquidate ACC_MEM_LO
@@ -62,13 +61,13 @@ theorem step_vaultTakeoverCpi_ni {cfg : VaultLpConfig} {otherRecKey lpOwner : Pu
       ProtectedVaultReceipt cfg.vaultProgId cfg.vaultKey otherRecKey lpOwner c' ∧
       vaultSharesOf c' otherRecKey = vaultSharesOf c otherRecKey ∧
       vaultPendingOf c' otherRecKey = vaultPendingOf c otherRecKey) := by
-  obtain ⟨hLivePv, hTotPv, hOtherPv⟩ := pv_takeover_commit_frame bPv hNd hPvK0 hw0 hLive pvRun
+  obtain ⟨hLivePv, hTotPv, hOtherPv, _⟩ := pv_takeover_commit_frame bPv hNd hPvK0 hw0 hLive pvRun
   have hPPv := (hOtherPv cfg.lpPflKey prePfl hPflLk (lpPfl_ne_vaultKey hOpen hPflLk hLive)).trans hPflLk
   have hRPv := (hOtherPv otherRecKey preRec hRecLk (otherRec_ne_vaultKey hLive hRec hRecLk)).trans hRecLk
   have hOpenPv := openPortfolio_of_owner_data hOpen hPflLk hPPv rfl rfl
   obtain ⟨hRecPv, hShPv, hPendPv⟩ := hRec.of_owner_data_eq hRecLk hRPv rfl rfl
-  obtain ⟨_, ⟨after, hLkA, hDelta⟩, hFor⟩ := core_liquidate_takeover_keeper_delta hInv hOpenPv hPPv
-    coreBounds policy h22 hSig hScope cfg.hProgNeSpl coreRun hNotVictim
+  obtain ⟨⟨after, hLkA, hDelta⟩, hFor⟩ := core_liquidate_takeover_keeper_delta hOpenPv hPPv
+    coreBounds policy cfg.hProgNeSpl coreRun hNotVictim
   obtain ⟨hLive', hTotCore⟩ := vault_eq_of_foreign hLivePv (fun fk fa hFk hOwn =>
     hFor fk fa hFk (hOwn.symm ▸ cfg.hVaultNeCore) (hOwn.symm ▸ cfg.hVaultNeSpl) (hOwn.symm ▸ cfg.hVaultNe2022))
   obtain ⟨r, hr, rOwn, _⟩ := id hRecPv.1
@@ -154,27 +153,15 @@ via real `oracleAmmCpiHandler` and derived 32-byte `sysInvokeSignedC` writeback.
 theorem step_coreOracleAmmFill_ni {cfg : VaultLpConfig} {otherRecKey lpOwner : Pubkey}
     {c : AccountDb} {prePfl preRec : ChainAcct}
     {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
-    {ammInput : Ptr} {sSeed post : SvmState}
+    {slot ts : UInt64} {post : SvmState}
     (absent : cfg.vaultAuthPda ∉ signers) (bounds : AgaveTxBounds c metas signers ix)
-    (policy : CpiPolicyAgave cfg.w.progId (oracleAmmCpiHandler ammInput sSeed))
     (b : TxSlotBundle c metas signers ix cfg.w.progId 6) (target : cfg.lpPflKey = b.key 3)
+    (hAmmNeSpl : b.key 4 ≠ splTokenProgId) (hAmmNeSys : b.key 4 ≠ systemProgId)
     (hLen5Max : ((mkCanonBundle (progId := cfg.w.progId) bounds b.hLen).acct 5).data.size ≤
       MAX_ACCOUNT_DATA_LEN.toNat)
     (coreRun : handleTradeWithMatcher ACC_MEM_LO
       (serializeTxWithCpi c metas signers ix cfg.w.progId
-        (oracleAmmCpiHandler ammInput sSeed)) = .ok () post)
-    (hAmmCtx : ∀ (sM : SvmState) (f : TypedReduceOnlyMultiLegDispatch.MatcherFront)
-        (ctxAcc feedAcc lpPfl : AccountView) (ix' : LeanSVM.ByteSlice) (progId : Ptr),
-      TypedReduceOnlyMultiLegDispatch.matcherFront ACC_MEM_LO
-        (serializeTxWithCpi c metas signers ix cfg.w.progId
-          (oracleAmmCpiHandler ammInput sSeed)) = .ok f sM →
-      Input.parseStrict3 ammInput PErr.aliasedAccounts { sSeed with mem := sM.mem } =
-        .ok (ctxAcc, feedAcc, lpPfl, ix', progId) { sSeed with mem := sM.mem } →
-      ctxAcc.dataPtr = (mkCanonBundle (progId := cfg.w.progId) bounds b.hLen).dataPtr 5 ∧
-      SpanValid ctxAcc.dataPtr AmmOff.size ∧
-      readPubkey { sSeed with mem := sM.mem } (AccountView.keyPtr ctxAcc) =
-        (mkCanonBundle (progId := cfg.w.progId) bounds b.hLen).key 5 ∧
-      readPubkey { sSeed with mem := sM.mem } (AccountView.keyPtr lpPfl) = cfg.lpPflKey)
+        (oracleAmmCpiHandler (b.key 4) slot ts)) = .ok () post)
     (hVaultRO : ∀ m ∈ metas, m.isWritable = true → m.key ≠ cfg.vaultKey)
     (hRecRO : ∀ m ∈ metas, m.isWritable = true → m.key ≠ otherRecKey)
     (hOpen : OpenPortfolioAt cfg.w.progId cfg.w.dexKey cfg.vaultAuthPda c cfg.lpPflKey)
@@ -192,27 +179,92 @@ theorem step_coreOracleAmmFill_ni {cfg : VaultLpConfig} {otherRecKey lpOwner : P
       ProtectedVaultReceipt cfg.vaultProgId cfg.vaultKey otherRecKey lpOwner c' ∧
       vaultSharesOf c' otherRecKey = vaultSharesOf c otherRecKey ∧
       vaultPendingOf c' otherRecKey = vaultPendingOf c otherRecKey) := by
+  have policy := oracleAmmCpiHandler_satisfies_cpiPolicyAgave
+    cfg.w.progId (b.key 4) slot ts hAmmNeSpl hAmmNeSys
   obtain ⟨postPfl, hP', hDelta⟩ := open_tradeWithMatcher_delta hOpen hPflLk absent bounds policy coreRun
   have hOpen' := (openPortfolioRuleDelta_preserves_owner hDelta).2.2 hOpen hPflLk hP'
-  obtain ⟨hEnabled, hBandRules, f, sM, sC, settlePre, tQuote, ctxAcc, reqSeq, maxQty,
-    hFront, hSys, hAmmRun, hBack, hLoop, hAmmBound, hkIx, hKLo, hKHi, hC16, hC24,
+  obtain ⟨hEnabled, hBandRules, f, sM, sC, settlePre, cs0, tQuote, ctxAcc, reqSeq, maxQty,
+    hFront, hSys, hMarshal, hAmmRun, hBack, hLoop, hAmmBound, hkIx, hKLo, hKHi, hC16, hC24,
     hPtrEq, hCtxKey, hWrite32, hMagC, hStatC, hSeqC, hPxEq, hQtyEq, hQtyLe, hLim0, hLimAll⟩ :=
-    composed_oracleAmm_core_lp_fill_rules hOpen hPflLk absent bounds policy b target hLen5Max
-      coreRun hAmmCtx
+    composed_oracleAmm_core_lp_fill_rules hOpen hPflLk absent bounds b target hAmmNeSpl hAmmNeSys
+      hLen5Max coreRun
   obtain ⟨⟨va, hva, _, _, _⟩, _⟩ := id hLive
   have hV' := (receipt_readOnly_frame c metas signers post hVaultRO).trans hva
   obtain ⟨hLive', hTot⟩ := hLive.of_owner_data_eq hva hV' rfl rfl
   have hR' := (receipt_readOnly_frame c metas signers post hRecRO).trans hRecLk
   exact ⟨⟨postPfl, hP', hOpen', .oracleAmmFill hDelta hEnabled
-      (.mk metas signers ix ammInput sSeed post (mkCanonBundle (progId := cfg.w.progId) bounds b.hLen)
-        coreRun rfl f sM sC settlePre tQuote ctxAcc reqSeq maxQty hFront hSys hAmmRun hBack hLoop
-        hAmmBound hkIx hKLo hKHi hC16 hC24 hPtrEq hCtxKey hWrite32 hMagC hStatC hSeqC hPxEq
-        hQtyEq hQtyLe hLim0 hLimAll hBandRules) hTot⟩, hLive',
+      (.mk metas signers ix slot ts post (mkCanonBundle (progId := cfg.w.progId) bounds b.hLen)
+        coreRun rfl f sM sC settlePre cs0 tQuote ctxAcc reqSeq maxQty hFront hSys hMarshal hAmmRun
+        hBack hLoop hAmmBound hkIx hKLo hKHi hC16 hC24 hPtrEq hCtxKey hWrite32 hMagC hStatC hSeqC
+        hPxEq hQtyEq hQtyLe hLim0 hLimAll hBandRules) hTot⟩, hLive',
     ⟨preRec, hR', rfl, rfl, hRec.of_owner_data_eq hRecLk hR' rfl rfl⟩⟩
+
+theorem exec_acct_readonly (prog : Ptr → SvmState → SvmStep Unit) (pid : Pubkey)
+    {k : Pubkey} {c : AccountDb} {metas : List TxAccMeta} (signers : List Pubkey)
+    (ix : ByteArray) (cpi : VerifyCpiHandler) {a : ChainAcct} (hLk : c.accts k = some a)
+    (hRO : ∀ m ∈ metas, m.isWritable = true → m.key ≠ k) :
+    (executeChainTxnWithCpi c pid prog metas signers ix cpi).accts k = some a := by
+  unfold executeChainTxnWithCpi
+  dsimp only
+  cases prog ACC_MEM_LO (serializeTxWithCpi c metas signers ix pid cpi) with
+  | err _ _ => exact hLk
+  | ok _ post => exact (receipt_readOnly_frame c metas signers post hRO).trans hLk
+
+/-- Non-owner `Core.dispatch` step proof excluding LP-side `tradeWithMatcher` fills (`hNoLpFill`). -/
+theorem step_coreDispatchNonOwner_ni {cfg : VaultLpConfig} {otherRecKey lpOwner : Pubkey}
+    {c : AccountDb} {prePfl preRec : ChainAcct}
+    {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {cpi : VerifyCpiHandler}
+    (bounds : AgaveTxBounds c metas signers ix) (policy : CpiPolicyAgave cfg.w.progId cpi)
+    (h22 : TypedToken2022Guard.Token2022NoOwnerEscalation cfg.w.progId cpi)
+    (scope : CoreTxDisjointFromPortfolio cfg.lpPflKey metas signers cfg.vaultAuthPda)
+    (hNoLpFill : byteArrayRead ix 0 = IxOp.tradeWithMatcher →
+      (metas[3]?).map TxAccMeta.key ≠ some cfg.lpPflKey)
+    (hVaultRO : ∀ m ∈ metas, m.isWritable = true → m.key ≠ cfg.vaultKey)
+    (hRecRO : ∀ m ∈ metas, m.isWritable = true → m.key ≠ otherRecKey)
+    (hOpen : OpenPortfolioAt cfg.w.progId cfg.w.dexKey cfg.vaultAuthPda c cfg.lpPflKey)
+    (hPflLk : c.accts cfg.lpPflKey = some prePfl)
+    (hLive : VaultLiveAt cfg.vaultProgId cfg.vaultKey c)
+    (hRec : ProtectedVaultReceipt cfg.vaultProgId cfg.vaultKey otherRecKey lpOwner c)
+    (hRecLk : c.accts otherRecKey = some preRec) :
+    let c' := executeChainTxnWithCpi c cfg.w.progId Core.dispatch metas signers ix cpi
+    (∃ postPfl, c'.accts cfg.lpPflKey = some postPfl ∧
+      OpenPortfolioAt cfg.w.progId cfg.w.dexKey cfg.vaultAuthPda c' cfg.lpPflKey ∧
+      VaultLpPortfolioDelta cfg .marketOrTakeover c c' prePfl postPfl) ∧
+    VaultLiveAt cfg.vaultProgId cfg.vaultKey c' ∧
+    (∃ postRec, c'.accts otherRecKey = some postRec ∧
+      postRec.owner = preRec.owner ∧ postRec.data = preRec.data ∧
+      ProtectedVaultReceipt cfg.vaultProgId cfg.vaultKey otherRecKey lpOwner c' ∧
+      vaultSharesOf c' otherRecKey = vaultSharesOf c otherRecKey ∧
+      vaultPendingOf c' otherRecKey = vaultPendingOf c otherRecKey) := by
+  have hPflRes : ∃ postPfl,
+      (executeChainTxnWithCpi c cfg.w.progId Core.dispatch metas signers ix cpi).accts cfg.lpPflKey =
+        some postPfl ∧ OpenPortfolioRuleDelta prePfl postPfl ∧
+      OpenPortfolioAt cfg.w.progId cfg.w.dexKey cfg.vaultAuthPda
+        (executeChainTxnWithCpi c cfg.w.progId Core.dispatch metas signers ix cpi) cfg.lpPflKey := by
+    rcases scope with absent | readonly
+    · unfold executeChainTxnWithCpi
+      dsimp only
+      cases run : Core.dispatch ACC_MEM_LO
+          (serializeTxWithCpi c metas signers ix cfg.w.progId cpi) with
+      | err _ _ => exact ⟨prePfl, hPflLk, .stutter rfl, hOpen⟩
+      | ok _ post => exact open_core_dispatch_delta hOpen hPflLk absent bounds policy h22 run
+    · obtain ⟨after, committed, same⟩ := openPortfolio_readonly_delta readonly hPflLk
+          (pid := cfg.w.progId) (ix := ix) (cpi := cpi)
+      exact ⟨after, committed, .stutter same,
+        (openPortfolioRuleDelta_preserves_owner
+          (.stutter same : OpenPortfolioRuleDelta prePfl after)).2.2 hOpen hPflLk committed⟩
+  obtain ⟨postPfl, hP', hDelta, hOpen'⟩ := hPflRes
+  obtain ⟨⟨va, hva, _, _, _⟩, _⟩ := id hLive
+  have hV' := exec_acct_readonly Core.dispatch cfg.w.progId signers ix cpi hva hVaultRO
+  obtain ⟨hLive', hTot⟩ := hLive.of_owner_data_eq hva hV' rfl rfl
+  have hR' := exec_acct_readonly Core.dispatch cfg.w.progId signers ix cpi hRecLk hRecRO
+  exact ⟨⟨postPfl, hP', hOpen', .ownerScopedCore metas signers ix cpi rfl hNoLpFill hDelta hTot⟩,
+    hLive', ⟨preRec, hR', rfl, rfl, hRec.of_owner_data_eq hRecLk hR' rfl rfl⟩⟩
 
 #print axioms step_vaultTakeoverCpi_ni
 #print axioms step_vaultSetMatcherCpi_ni
 #print axioms step_coreOracleAmmFill_ni
+#print axioms step_coreDispatchNonOwner_ni
 
 end Percolator.Verify.TypedVaultLpStepProof2
 

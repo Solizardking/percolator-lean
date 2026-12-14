@@ -8,11 +8,15 @@ set_option autoImplicit false
 
 namespace Percolator.Verify.TypedVaultLpTakeoverCert
 
-open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs
+open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.SplTokenSpecs
+open LeanSVM.Verify.SplTransferAuto LeanSVM.Verify.TxCommitFrame LeanSVM.Verify.AgaveAuto
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedCoreExactRules
-open Percolator.Verify.TypedTradeWire1 Percolator.Verify.TypedTradeWire2
-open Percolator.Verify.TypedLiqMode1 Percolator.Verify.TypedOpenOwnerScopedNi
+open Percolator.Verify.TypedKernelInvPfl
+open Percolator.Verify.TypedTradeWire1 Percolator.Verify.TypedTradeWire2 Percolator.Verify.TypedTradeWire3
+open Percolator.Verify.TypedLiqPhases Percolator.Verify.TypedLiqMode1
+open Percolator.Verify.TypedLiqId Percolator.Verify.TypedLiqEnv4
+open Percolator.Verify.TypedOpenOwnerScopedNi
 open LeanSVM.Verify.AgaveAuto (acctOrEmpty_eq_of_lookup)
 
 /-- Compiled liquidation-trigger and fee-bound certificate for a victim distinct from `lpPflKey`. -/
@@ -126,8 +130,120 @@ theorem commitDataClean {w : TypedWorld} {c : AccountDb}
           omega))⟩)
   exact ⟨a', ha', ho, hd⟩
 
+/-- Fee-stage memory frame, stack room, and slot-6 agreement for `liqFeeBlock` WITHOUT requiring
+`w.Inv`, `ExtendedSignerOk`, `VaultSeedScope`, or `Token2022NoOwnerEscalation` (Issue #150). -/
+theorem feeBlock_frame_and_room {w : TypedWorld} {c : AccountDb}
+    {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
+    {b : TxSlotBundle c metas signers ix w.progId 7} {hCpi : VerifyCpiHandler}
+    {sFeeIn sFee : SvmState} {cap lock liqFee idx : UInt64}
+    (P : DMPCtx c metas signers ix w.progId) (pf : PFrame (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 2))
+    (hnd : ∀ i, b.nonDup i = true) (hPol : CpiPolicyAgave w.progId hCpi)
+    (hi : idx.toNat < 8) (room : StackRoom sFeeIn 904)
+    (cert : TxCert (b.sPreCpi hCpi) sFeeIn (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 2))
+    (hCap : (PortfolioHeader.read sFeeIn (b.dataPtr 2)).capital = cap)
+    (hLock : (Leg.read sFeeIn (legPtrAt (b.dataPtr 2) idx)).lockedMm = lock)
+    (hMP : TypedLiqMeta.MPq (b.sPreCpi hCpi) sFeeIn) (hLe : liqFee.toNat ≤ cap.toNat + lock.toNat)
+    (hVM : checkDexVaultAndMint (b.dataPtr 0) (b.slotPtr 4) (b.slotPtr 5) (b.slotPtr 6)
+      (b.sPreCpi hCpi) = .ok () (b.sPreCpi hCpi))
+    (hFeeBlk : liqFeeBlock (b.dataPtr 0) (b.dataPtr 2) (legPtrAt (b.dataPtr 2) idx) cap lock liqFee
+      (b.slotPtr 6) (b.slotPtr 5) (b.slotPtr 4) (b.slotPtr 3) (AccountView.keyPtr (b.slotPtr 0))
+      sFeeIn = .ok () sFee) :
+    MemStackOr (b.sPreCpi hCpi) sFee
+      (fun x => (DirtyData b [0, 1, 2] x ∨ b.inDirtySlots [5, 3] x) ∨ x.toNat < ACC_MEM_LO.toNat) ∧
+    StackRoom sFee 456 ∧
+    (∀ x, (b.slotPtr 6).toNat ≤ x.toNat → sFee.mem x = (b.sPreCpi hCpi).mem x) := by
+  have prefixFrame : MemStackOr b.sPre sFeeIn (b.inDirtyDataSlots [0, 1, 2]) :=
+    cert.1.weaken fun _ => pflFoot_inDirty b hnd P
+  have mkAgree6 {t : SvmState}
+      (foot : MemStackOr (b.sPreCpi hCpi) t
+        (fun x => (DirtyData b [0, 1, 2] x ∨ b.inDirtySlots [5, 3] x) ∨ x.toNat < ACC_MEM_LO.toNat)) :
+      ∀ x, (b.slotPtr 6).toNat ≤ x.toNat → t.mem x = (b.sPreCpi hCpi).mem x := by
+    intro x hx
+    have above := Nat.le_trans (b.slot_info (hnd 6)).1 hx
+    have below {ds' : List Nat} (earlier : ∀ j ∈ ds', j < 6) (hit : b.inDirtySlots ds' x) :
+        x.toNat < (b.slotPtr 6).toNat := by
+      obtain ⟨j, mem, ndj, _, stop⟩ := hit
+      have mono := slotPtr_mono b (Nat.le_of_lt (earlier j mem))
+        (Nat.le_trans (by decide : 6 ≤ 7) b.hLen)
+      have sep := TxCommitFrame.slotDisjoint (Fin.ne_of_lt (earlier j mem)) ndj (hnd 6)
+      unfold SlotDisjoint at sep
+      change (b.slotPtr j.val).toNat + 88 + (b.acct j).data.size + ABI.maxPermittedDataIncrease.toNat ≤
+          (b.slotPtr 6).toNat ∨
+        (b.slotPtr 6).toNat + 88 + (b.acct 6).data.size + ABI.maxPermittedDataIncrease.toNat ≤
+          (b.slotPtr j.val).toNat at sep
+      omega
+    have hStk : STACK_MEM_HI.toNat ≤ ACC_MEM_LO.toNat := by decide
+    refine foot x (fun h => ?_)
+    rcases h with hLo | ((hD | hS) | hLt)
+    · omega
+    · obtain ⟨j, hj, mem, ndj, ins⟩ := hD
+      have hLt6 : j < 6 := by
+        rcases (by simpa using mem : j = 0 ∨ j = 1 ∨ j = 2) with rfl | rfl | rfl
+        all_goals decide
+      have hSub := b.inDirtyDataSlots_sub_inDirtySlots ⟨⟨j, by omega⟩, mem, hnd ⟨j, by omega⟩, ins⟩
+      have hLt := below (ds' := [0, 1, 2]) (fun k hk => by
+        rcases (by simpa using hk : k = 0 ∨ k = 1 ∨ k = 2) with rfl | rfl | rfl
+        all_goals decide) hSub
+      omega
+    · have hLt := below (ds' := [5, 3]) (fun k hk => by
+        rcases (by simpa using hk : k = 5 ∨ k = 3) with rfl | rfl
+        all_goals decide) hS
+      omega
+    · omega
+  rcases TypedLiqPhases.liqFeeBlock_readback pf hi _ _ liqFee _ _ _ _ _ hCap hLock hLe hFeeBlk with
+    ⟨_, rfl⟩ | ⟨_, sD, _, _, ctxD, _, _, _, _, _, _, _, _, rt, hspD, hCPI⟩
+  · have foot : MemStackOr (b.sPreCpi hCpi) sFee
+        (fun x => (DirtyData b [0, 1, 2] x ∨ b.inDirtySlots [5, 3] x) ∨ x.toNat < ACC_MEM_LO.toNat) :=
+      prefixFrame.weaken fun _ => Or.inl ∘ Or.inl ∘ dirty_lift
+    exact ⟨foot, room.mono (by omega), mkAgree6 foot⟩
+  · have frD : MemStackOr b.sPre sD (TxCommitFrame.dirtyData b ([0, 1, 2] : List (Fin 7))) :=
+      prefixFrame.trans_same ((ctxD.w.weaken fun _ h => wall_pflFoot pf hi h).weaken
+        fun _ => pflFoot_inDirty b hnd P)
+    obtain ⟨hTok, _, _⟩ := TypedVaultWire.checkDexVaultAndMint_tok_vault b hnd hVM
+    have seed := FrameAuto.slot_subspan (b := b) (i := 0) (off := ABI.accKeyOffset) (w := 32) (hnd 0)
+      (Nat.le_trans (by decide) (Nat.le_add_left 10240 _))
+    have hb := (room.of_sp_eq hspD).mono (by decide : 449 ≤ 904)
+    have hCpiD : sD.cpiHandler = hCpi := rt.1.trans hMP.1
+    have hCalD : sD.callerProgramId = pubkeyToBytes w.progId :=
+      rt.2.trans (hMP.2.trans (serializeTx_resets_runtime c metas signers ix w.progId).2.2.2.2)
+    have pol : CpiPolicyAgave (bytesToPubkey sD.callerProgramId) sD.cpiHandler := by
+      rwa [hCalD, bytesToPubkey_pubkeyToBytes, hCpiD]
+    have hdr6 := b.slot_hdr_info_of_unchanged (hnd 6) (b.hdr_unchanged_of_inDirtyDataSlots frD (hnd 6))
+    rcases hTok with hTok | hTok22
+    · let slots : TxCommitFrame.TransferSlots b :=
+        ⟨6, 5, 4, 3, 5, hnd 6, hnd 5, hnd 4, hnd 3, hnd 5, by decide, hTok⟩
+      have ctx := TransferContext.of_bundle slots frD
+      obtain ⟨post, cpiFrame, _, hstk, _⟩ := SplTransferAuto.spl_transfer_checked_signed_postgen_spec pol hb
+        (SplTransferAuto.TransferGeometry.of_context ctx).1 (Nat.le_trans (b.slot_info (hnd 0)).1 seed.1)
+        (FrameAuto.slot_spanValid seed (hnd 0)).2 (fun _ => ctx.disjoint) hCPI
+      have cpiMem : MemStackOr sD sFee (fun x => b.inDirtySlots [5, 3] x ∨ x.toNat < ACC_MEM_LO.toNat) :=
+        fun x hx => TxCommitFrame.transfer_slotFrame (hnd 5) (hnd 3) post.frame x
+          (Nat.le_of_not_lt fun h => hx (.inr (.inr h))) fun h => hx (.inr (.inl h))
+      have foot := (frD.trans cpiMem).weaken fun _ h =>
+        h.elim (Or.inl ∘ Or.inl ∘ dirty_lift) (Or.imp_left Or.inr)
+      refine ⟨foot, StackStep.room_after (need := 456) (k := 448) ((room.of_sp_eq hspD).mono (by omega))
+        ⟨Nat.le_of_eq ((congrArg UInt64.toNat hstk).trans
+          (MathAuto.toNat_sub_eq (Nat.le_trans (by decide) hb.1))).symm, cpiFrame.spLe⟩,
+        mkAgree6 foot⟩
+    · obtain ⟨hstk, _, _, hFr, _, _, _⟩ := TypedToken2022Vault.tokenTransferCheckedSigned_tok22_frame
+        b hnd (src := 5) (dst := 3) (mint := 4) (auth := 5) (by decide) (by decide) (by decide)
+        (Or.inl rfl) hPol w.hProgNe2022 frD hCpiD hCalD (rt.3.trans hMP.3) hb.1 hb.2
+        (Nat.le_trans (b.slot_info (hnd 0)).1 seed.1) (FrameAuto.slot_spanValid seed (hnd 0)).2
+        (hdr6.1.trans hTok22) hCPI
+      have cpiMem : MemStackOr sD sFee (fun x => b.inDirtySlots [5, 3] x ∨ x.toNat < ACC_MEM_LO.toNat) :=
+        fun x hx => hFr x (Nat.le_of_not_lt fun h => hx (.inr (.inr h))) fun h => hx (.inr (.inl h))
+      have foot := (frD.trans cpiMem).weaken fun _ h =>
+        h.elim (Or.inl ∘ Or.inl ∘ dirty_lift) (Or.imp_left Or.inr)
+      refine ⟨foot, StackStep.room_after (need := 456) (k := 448) ((room.of_sp_eq hspD).mono (by omega))
+        ⟨Nat.le_of_eq ((congrArg UInt64.toNat hstk).trans
+          (MathAuto.toNat_sub_eq (Nat.le_trans (by decide) hb.1))).symm,
+          Nat.le_trans (Nat.le_of_eq ((congrArg UInt64.toNat hstk).trans
+            (MathAuto.toNat_sub_eq (Nat.le_trans (by decide) hb.1)))) (Nat.sub_le _ _)⟩,
+        mkAgree6 foot⟩
+
 #print axioms TakeoverKeeperDelta.preserves_open
 #print axioms commitDataClean
+#print axioms feeBlock_frame_and_room
 
 end Percolator.Verify.TypedVaultLpTakeoverCert
 

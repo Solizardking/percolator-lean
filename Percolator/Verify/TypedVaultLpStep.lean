@@ -25,7 +25,7 @@ open Percolator.Verify.TypedOpenOwnerScopedNi Percolator.Verify.TypedReduceOnlyM
 open Percolator.Verify.TypedShareLedgerTrace Percolator.Verify.TypedShareLedgerVaultTakeoverCommit
 open Percolator.Verify.TypedVaultLpNavMath Percolator.Verify.TypedVaultLpDelta
 open Percolator.Verify.TypedVaultLpDeferredCpi Percolator.Verify.TypedVaultLpWithdrawPre
-open Percolator.Verify.TypedVaultLpOracleAmmWriteback
+open Percolator.Verify.TypedVaultLpOracleAmmHandler Percolator.Verify.TypedVaultLpOracleAmmWriteback
 
 /-- Kind-indexed linked multi-program step relation combining Core, `OracleAmmMatcher`-pinned fills,
 atomic linked `PercolatorVault` + `Core` CPI transactions, Insurance/Reward Core CPIs, queue ops,
@@ -44,35 +44,32 @@ inductive VaultLpStep (cfg : VaultLpConfig) (otherRecKey lpOwner : Pubkey) :
       (policy : CpiPolicyAgave cfg.w.progId cpi)
       (h22 : TypedToken2022Guard.Token2022NoOwnerEscalation cfg.w.progId cpi)
       (scope : CoreTxDisjointFromPortfolio cfg.lpPflKey metas signers cfg.vaultAuthPda)
+      (hNoLpMatcherFill : byteArrayRead ix 0 = IxOp.tradeWithMatcher →
+        (metas[3]?).map TxAccMeta.key ≠ some cfg.lpPflKey)
       (hVaultRO : ∀ m ∈ metas, m.isWritable = true → m.key ≠ cfg.vaultKey)
       (hRecRO : ∀ m ∈ metas, m.isWritable = true → m.key ≠ otherRecKey) :
       VaultLpStep cfg otherRecKey lpOwner .marketOrTakeover c
         (executeChainTxnWithCpi c cfg.w.progId Core.dispatch metas signers ix cpi)
   | coreOracleAmmFill {c : AccountDb} (metas : List TxAccMeta) (signers : List Pubkey)
-      (ix : ByteArray) (ammInput : Ptr) (sSeed post : SvmState)
+      (ix : ByteArray) (slot ts : UInt64) (post : SvmState)
       (absent : cfg.vaultAuthPda ∉ signers) (bounds : AgaveTxBounds c metas signers ix)
-      (policy : CpiPolicyAgave cfg.w.progId (oracleAmmCpiHandler ammInput sSeed))
       (b : TxSlotBundle c metas signers ix cfg.w.progId 6) (target : cfg.lpPflKey = b.key 3)
+      (hAmmNeSpl : b.key 4 ≠ splTokenProgId) (hAmmNeSys : b.key 4 ≠ systemProgId)
       (hLen5Max : ((mkCanonBundle (progId := cfg.w.progId) bounds b.hLen).acct 5).data.size ≤
         MAX_ACCOUNT_DATA_LEN.toNat)
       (coreRun : handleTradeWithMatcher ACC_MEM_LO
         (serializeTxWithCpi c metas signers ix cfg.w.progId
-          (oracleAmmCpiHandler ammInput sSeed)) = .ok () post)
-      (hAmmCtx : ∀ (sM : SvmState) (f : MatcherFront)
-          (ctxAcc feedAcc lpPfl : AccountView) (ix' : LeanSVM.ByteSlice) (progId : Ptr),
-        matcherFront ACC_MEM_LO
-          (serializeTxWithCpi c metas signers ix cfg.w.progId
-            (oracleAmmCpiHandler ammInput sSeed)) = .ok f sM →
-        Input.parseStrict3 ammInput PErr.aliasedAccounts { sSeed with mem := sM.mem } =
-          .ok (ctxAcc, feedAcc, lpPfl, ix', progId) { sSeed with mem := sM.mem } →
-        ctxAcc.dataPtr = (mkCanonBundle (progId := cfg.w.progId) bounds b.hLen).dataPtr 5 ∧
-        SpanValid ctxAcc.dataPtr AmmOff.size ∧
-        readPubkey { sSeed with mem := sM.mem } (AccountView.keyPtr ctxAcc) =
-          (mkCanonBundle (progId := cfg.w.progId) bounds b.hLen).key 5 ∧
-        readPubkey { sSeed with mem := sM.mem } (AccountView.keyPtr lpPfl) = cfg.lpPflKey)
+          (oracleAmmCpiHandler (b.key 4) slot ts)) = .ok () post)
       (hVaultRO : ∀ m ∈ metas, m.isWritable = true → m.key ≠ cfg.vaultKey)
       (hRecRO : ∀ m ∈ metas, m.isWritable = true → m.key ≠ otherRecKey) :
       VaultLpStep cfg otherRecKey lpOwner .marketOrTakeover c (commitTx c metas signers post)
+  | vaultRequestWithdraw {c : AccountDb} (metas : List TxAccMeta) (signers : List Pubkey)
+      (ix : ByteArray) (hCpi : VerifyCpiHandler) (post : SvmState)
+      (bounds : AgaveTxBounds c metas signers ix)
+      (hNonEmpty : 0 < ix.size) (hOp5 : byteArrayRead ix 0 = 5) (hNoSign : lpOwner ∉ signers)
+      (run : PercolatorVault.dispatch ACC_MEM_LO
+        (serializeTxWithCpi c metas signers ix cfg.vaultProgId hCpi) = .ok () post) :
+      VaultLpStep cfg otherRecKey lpOwner .capitalFlow c (commitTx c metas signers post)
   | vaultCancelQueue {c : AccountDb} (metas : List TxAccMeta) (signers : List Pubkey)
       (ix : ByteArray) (post : SvmState)
       (bounds : AgaveTxBounds c metas signers ix) (hNoSign : lpOwner ∉ signers)
@@ -110,7 +107,7 @@ inductive VaultLpStep (cfg : VaultLpConfig) (otherRecKey lpOwner : Pubkey) :
           coreIx cfg.w.progId 7,
           bC.key 0 = bPv.key 4 ∧ bC.key 1 = bPv.key 5 ∧ bC.key 2 = bPv.key 2 ∧
           bC.key 3 = bPv.key 3 ∧ bC.key 4 = bPv.key 6 ∧ bC.key 5 = bPv.key 7 ∧
-          bC.key 6 = bPv.key 8 ∧ bC.key 6 = splTokenProgId)
+          bC.key 6 = bPv.key 8)
       (coreRun : handleDepositCollateral ACC_MEM_LO
         (serializeTx (commitTx c pvMetas pvSigners tPv) coreMetas coreSigners coreIx cfg.w.progId) =
           .ok () postCore) :
@@ -139,7 +136,7 @@ inductive VaultLpStep (cfg : VaultLpConfig) (otherRecKey lpOwner : Pubkey) :
             coreIx cfg.w.progId 7,
             bC.key 0 = bPv.key 4 ∧ bC.key 1 = bPv.key 5 ∧ bC.key 2 = bPv.key 6 ∧
             bC.key 3 = bPv.key 3 ∧ bC.key 4 = bPv.key 7 ∧ bC.key 5 = bPv.key 8 ∧
-            bC.key 6 = bPv.key 9 ∧ bC.key 6 = splTokenProgId) ∧
+            bC.key 6 = bPv.key 9) ∧
           handleWithdrawCollateral ACC_MEM_LO
             (serializeTx (commitTx c pvMetas pvSigners tPv) coreMetas coreSigners coreIx cfg.w.progId) =
               .ok () postCore ∧
@@ -157,13 +154,10 @@ inductive VaultLpStep (cfg : VaultLpConfig) (otherRecKey lpOwner : Pubkey) :
           .ok () tPv)
       (coreMetas : List TxAccMeta) (coreSigners : List Pubkey) (coreIx : ByteArray)
       (cpi : VerifyCpiHandler) (postCore : SvmState)
-      (hInv : cfg.w.Inv (commitTx c pvMetas pvSigners tPv))
       (coreBounds : AgaveTxBounds (commitTx c pvMetas pvSigners tPv) coreMetas coreSigners coreIx)
       (policy : CpiPolicyAgave cfg.w.progId cpi)
-      (h22 : TypedToken2022Guard.Token2022NoOwnerEscalation cfg.w.progId cpi)
-      (hSig : ExtendedSignerOk cfg.w.isOffCurve cfg.w.allowedSigners cfg.w.allowedInboundPdas coreSigners)
-      (hScope : cfg.w.VaultSeedScope .liquidate coreMetas)
       (hCoreLink : cfg.vaultAuthPda ∈ coreSigners ∧
+        10 ≤ coreIx.size ∧
         TxBuilderAuto.byteArrayReadU8 coreIx 0 = IxOp.liquidate ∧
         TxBuilderAuto.byteArrayReadU8 coreIx 1 = 1 ∧
         byteArrayReadU64 coreIx 2 = byteArrayReadU64 pvIx 1 ∧
@@ -209,7 +203,6 @@ inductive VaultLpStep (cfg : VaultLpConfig) (otherRecKey lpOwner : Pubkey) :
         .depositBuffer, .withdrawBuffer])
       (metas : List TxAccMeta) (signers : List Pubkey) (ix : ByteArray) (post : SvmState)
       (bounds : AgaveTxBounds c metas signers ix)
-      (hTok : ∀ b : TxSlotBundle c metas signers ix cfg.w.progId 7, b.key 6 = splTokenProgId)
       (coreRun : op.handler ACC_MEM_LO
         (serializeTx c metas signers ix cfg.w.progId) = .ok () post) :
       VaultLpStep cfg otherRecKey lpOwner .capitalFlow c (commitTx c metas signers post)

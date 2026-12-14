@@ -485,3 +485,6 @@ import Percolator.Verify.TypedOp23SettledCloseLongCor
 import Percolator.Verify.TypedOp23SettledCloseShortCor
 import Percolator.Verify.TypedOp23SettledBatch
 import Percolator.Verify.TypedOp23SettledWitness
+import Percolator.Verify.TypedVaultLpRequestWitness
+import Percolator.Verify.TypedVaultLpPosPnlWitness
+import Percolator.Verify.TypedVaultLpOracleAmmWitness

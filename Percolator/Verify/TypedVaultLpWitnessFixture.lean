@@ -28,7 +28,7 @@ def sampleUser2Key : Pubkey := ⟨0x55534552325f4f57, 0x4e45520000000008, 0, 8�
 def sampleUser2RecKey : Pubkey := ⟨0x55534552325f5245, 0x4354000000000009, 0, 9⟩
 def sampleUser2TokKey : Pubkey := ⟨0x55534552325f544f, 0x4b0000000000000a, 0, 10⟩
 def sampleMintKey : Pubkey := ⟨0x51554f54455f4d49, 0x4e5400000000000b, 0, 11⟩
-def sampleDexVaultKey : Pubkey := ⟨0x4445585f5641554c, 0x540000000000000c, 0, 12⟩
+def sampleDexVaultKey : Pubkey := concreteTypedWorld.vaultKey
 def sampleMatcherProgId : Pubkey := ⟨0x414d4d5f50524f47, 0x000000000000000d, 0, 13⟩
 def sampleAmmCtxKey : Pubkey := ⟨0x414d4d5f43545800, 0x000000000000000e, 0, 14⟩
 def samplePayerKey : Pubkey := ⟨0x50415945525f4b45, 0x590000000000000f, 0, 15⟩
@@ -69,9 +69,10 @@ def samplePflData : ByteArray :=
     wPub concreteTypedWorld.dexKey ++ wPub sampleVaultAuthPda ++
     wWord 1000000 ++ wWord 0 ++ wWord 0 ++ wZeros 32 ++ wZeros 832
 
-/-- 136-byte live `Dex` (`decimals = 6`, `vaultBalance = 1000000`, `totalCapital = 1000000`). -/
+/-- 136-byte live `Dex` (`vaultBump = 255`, `decimals = 6`, `vaultBalance = 1000000`,
+`totalCapital = 1000000`), matching `concreteTypedWorld.vaultKey` PDA derivation! -/
 def sampleDexData : ByteArray :=
-  wWord (MAGIC_DEX.toUInt64 ||| ((6 : UInt64) <<< 48)) ++
+  wWord (MAGIC_DEX.toUInt64 ||| ((255 : UInt64) <<< 40) ||| ((6 : UInt64) <<< 48)) ++
     wPub sampleMintKey ++ wPub sampleDexVaultKey ++
     wWord 1 ++ wWord 2 ++ wWord 1000000 ++ wWord 1000000 ++ wZeros 32
 

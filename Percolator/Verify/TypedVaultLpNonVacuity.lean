@@ -1,11 +1,15 @@
 import Percolator.Verify.TypedVaultLpDepositWitness
 import Percolator.Verify.TypedVaultLpWithdrawWitness
+import Percolator.Verify.TypedVaultLpRequestWitness
+import Percolator.Verify.TypedVaultLpPosPnlWitness
 import Percolator.Verify.TypedVaultLpCompiledWitness
+import Percolator.Verify.TypedVaultLpOracleAmmWitness
 
 /-!
 Closed, non-vacuous multi-step `VaultLpHistory` & `VaultLpNonNegPnlHistory` witnesses
 instantiating headline `vault_lp_history_rule_bounded_ni` and `vault_lp_nonNegPnl_history_nav_ni`
-with **derived** `NavPerShareNonDecreasing` (Issue #131, Astra 6.3 Findings #1–#4 & #6).
+with **derived** `NavPerShareNonDecreasing` and operation-specific committed state deltas so
+`.tick` cannot satisfy any witness (Issues #131, #150, Astra 6.3 P2).
 -/
 
 set_option autoImplicit false
@@ -48,12 +52,14 @@ private theorem sample_otherRec_pending0 :
 
 /-- Closed 3-step `VaultLpHistory` (compiled `vaultDepositCpi` with WRITABLE `lpPflKey` → `tick` →
 `externalTx`) instantiating headline `vault_lp_history_rule_bounded_ni` with **derived**
-`NavPerShareNonDecreasing` and preserved `ProtectedVaultReceipt` (`shares = 400000`,
-`pending = 50000`)! -/
+`NavPerShareNonDecreasing`, concrete deposit state deltas (`totalShares = 1250000`,
+`VaultRealizedEquity = 1250000`, impossible for `.tick`), and preserved `ProtectedVaultReceipt`! -/
 theorem witness_history_deposit_headline :
     ∃ cN postPfl postRec,
       VaultLpHistory sampleVaultLpConfig sampleOtherRecKey sampleOtherLpOwner true sampleDb0 cN ∧
+      vaultTotalShares cN sampleVaultKey = 1250000 ∧
       cN.accts sampleVaultLpConfig.lpPflKey = some postPfl ∧
+      VaultRealizedEquity postPfl = 1250000 ∧
       OpenPortfolioAt sampleVaultLpConfig.w.progId sampleVaultLpConfig.w.dexKey
         sampleVaultLpConfig.vaultAuthPda cN sampleVaultLpConfig.lpPflKey ∧
       NavPerShareNonDecreasing (VaultRealizedEquity sampleLpPflAcct) (VaultRealizedEquity postPfl)
@@ -63,7 +69,7 @@ theorem witness_history_deposit_headline :
       cN.accts sampleOtherRecKey = some postRec ∧
       vaultSharesOf cN sampleOtherRecKey = 400000 ∧
       vaultPendingOf cN sampleOtherRecKey = 50000 := by
-  obtain ⟨cDep, sDep⟩ := witness_vaultDepositCpi_step
+  obtain ⟨cDep, p1, sDep, hTotDep, hP1, hRealDep⟩ := witness_vaultDepositCpi_step
   have sTick : VaultLpStep sampleVaultLpConfig sampleOtherRecKey sampleOtherLpOwner .capitalFlow
       cDep cDep := .tick (Nat.le_refl _) rfl
   have sExt : VaultLpStep sampleVaultLpConfig sampleOtherRecKey sampleOtherLpOwner .capitalFlow
@@ -76,16 +82,20 @@ theorem witness_history_deposit_headline :
   obtain ⟨⟨postPfl, hPfl, hOpen, _, hNav⟩, hLive, ⟨postRec, hRec, _, _, _, hSh, hPend⟩⟩ :=
     vault_lp_history_rule_bounded_ni hHist sample_pfl_open sample_pfl_lk
       sample_vault_live.1 sample_rec_protected sample_otherRec_lk
-  exact ⟨cDep, postPfl, postRec, hHist, hPfl, hOpen, hNav rfl, hLive, hRec,
+  have hEqP : postPfl = p1 := Option.some.inj (hPfl.symm.trans hP1)
+  exact ⟨cDep, postPfl, postRec, hHist, hTotDep, hPfl, hEqP ▸ hRealDep, hOpen, hNav rfl, hLive, hRec,
     hSh.trans sample_otherRec_shares0, hPend.trans sample_otherRec_pending0⟩
 
 /-- Closed multi-step `VaultLpNonNegPnlHistory` (**POSITIVE-PAYOUT** `vaultWithdrawCpi`,
 `payout = 200000 > 0` → `tick`) instantiating headline `vault_lp_nonNegPnl_history_nav_ni` with
-**derived** `NavPerShareNonDecreasing`! -/
+**derived** `NavPerShareNonDecreasing` and concrete withdraw deltas (`totalShares = 800000`,
+`VaultRealizedEquity = 800000`, impossible for `.tick`)! -/
 theorem witness_history_positive_withdraw_headline :
     ∃ cN postPfl postRec,
       VaultLpNonNegPnlHistory sampleVaultLpConfig sampleOtherRecKey sampleOtherLpOwner sampleDb0 cN ∧
+      vaultTotalShares cN sampleVaultKey = 800000 ∧
       cN.accts sampleVaultLpConfig.lpPflKey = some postPfl ∧
+      VaultRealizedEquity postPfl = 800000 ∧
       NavPerShareNonDecreasing (VaultRealizedEquity sampleLpPflAcct) (VaultRealizedEquity postPfl)
         (vaultTotalShares sampleDb0 sampleVaultLpConfig.vaultKey)
         (vaultTotalShares cN sampleVaultLpConfig.vaultKey) ∧
@@ -93,7 +103,7 @@ theorem witness_history_positive_withdraw_headline :
       cN.accts sampleOtherRecKey = some postRec ∧
       vaultSharesOf cN sampleOtherRecKey = 400000 ∧
       vaultPendingOf cN sampleOtherRecKey = 50000 := by
-  obtain ⟨cWdr, sWdr⟩ := witness_vaultWithdrawCpi_positive_step
+  obtain ⟨cWdr, p1, sWdr, hTotWdr, hP1, hRealWdr⟩ := witness_vaultWithdrawCpi_positive_step
   have sTick : VaultLpStep sampleVaultLpConfig sampleOtherRecKey sampleOtherLpOwner .capitalFlow
       cWdr cWdr := .tick (Nat.le_refl _) rfl
   have hHist : VaultLpNonNegPnlHistory sampleVaultLpConfig sampleOtherRecKey sampleOtherLpOwner
@@ -101,14 +111,17 @@ theorem witness_history_positive_withdraw_headline :
   obtain ⟨postPfl, hPfl, _, _, hNav, hLive, postRec, hRec, _, _, _, hSh, hPend⟩ :=
     vault_lp_nonNegPnl_history_nav_ni hHist sample_pfl_open sample_pfl_lk
       sample_vault_live.1 sample_rec_protected sample_otherRec_lk
-  exact ⟨cWdr, postPfl, postRec, hHist, hPfl, hNav, hLive, hRec,
+  have hEqP : postPfl = p1 := Option.some.inj (hPfl.symm.trans hP1)
+  exact ⟨cWdr, postPfl, postRec, hHist, hTotWdr, hPfl, hEqP ▸ hRealWdr, hNav, hLive, hRec,
     hSh.trans sample_otherRec_shares0, hPend.trans sample_otherRec_pending0⟩
 
 /-- Closed 2-step `VaultLpHistory` (compiled `vaultCancelQueue` Op 6 → `tick`) instantiating
-headline `vault_lp_history_rule_bounded_ni`! -/
+headline `vault_lp_history_rule_bounded_ni` with concrete queue-cancel delta
+`vaultPendingOf cN sampleUser2RecKey = 0` (was `50000`, impossible for `.tick`)! -/
 theorem witness_history_cancel_headline :
     ∃ cN postPfl postRec,
       VaultLpHistory sampleVaultLpConfig sampleOtherRecKey sampleOtherLpOwner true sampleDb0 cN ∧
+      vaultPendingOf cN sampleUser2RecKey = 0 ∧
       cN.accts sampleVaultLpConfig.lpPflKey = some postPfl ∧
       NavPerShareNonDecreasing (VaultRealizedEquity sampleLpPflAcct) (VaultRealizedEquity postPfl)
         (vaultTotalShares sampleDb0 sampleVaultLpConfig.vaultKey)
@@ -117,7 +130,7 @@ theorem witness_history_cancel_headline :
       cN.accts sampleOtherRecKey = some postRec ∧
       vaultSharesOf cN sampleOtherRecKey = 400000 ∧
       vaultPendingOf cN sampleOtherRecKey = 50000 := by
-  obtain ⟨cCan, sCan⟩ := witness_vaultCancelQueue_step
+  obtain ⟨cCan, sCan, hPendU2⟩ := witness_vaultCancelQueue_step
   have sTick : VaultLpStep sampleVaultLpConfig sampleOtherRecKey sampleOtherLpOwner .capitalFlow
       cCan cCan := .tick (Nat.le_refl _) rfl
   have hHist : VaultLpHistory sampleVaultLpConfig sampleOtherRecKey sampleOtherLpOwner true
@@ -125,7 +138,7 @@ theorem witness_history_cancel_headline :
   obtain ⟨⟨postPfl, hPfl, _, _, hNav⟩, hLive, ⟨postRec, hRec, _, _, _, hSh, hPend⟩⟩ :=
     vault_lp_history_rule_bounded_ni hHist sample_pfl_open sample_pfl_lk
       sample_vault_live.1 sample_rec_protected sample_otherRec_lk
-  exact ⟨cCan, postPfl, postRec, hHist, hPfl, hNav rfl, hLive, hRec,
+  exact ⟨cCan, postPfl, postRec, hHist, hPendU2, hPfl, hNav rfl, hLive, hRec,
     hSh.trans sample_otherRec_shares0, hPend.trans sample_otherRec_pending0⟩
 
 #print axioms witness_history_deposit_headline

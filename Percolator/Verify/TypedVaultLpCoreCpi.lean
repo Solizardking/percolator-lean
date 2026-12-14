@@ -1,14 +1,15 @@
 import Percolator.Verify.TypedVaultLpCoreFrame
 
 /-!
-Compiled Core CPI deltas for `PercolatorVault`, `InsuranceModule`, and `RewardModule` (Issue #131).
+Compiled Core CPI deltas for `PercolatorVault`, `InsuranceModule`, and `RewardModule` supporting
+BOTH classic SPL Token AND Token-2022 (Issues #131, #150).
 
 Explicitly models the `vaultAuthPda`-signed LP-portfolio-writable Core paths:
 - `handleWithdrawCollateral` (Op 7, called by `PercolatorVault` Op 3 `WithdrawVault`),
 - `handleSetPortfolioMatcher` (Op 22, called by `PercolatorVault` Op 1 `SetVaultMatcher`),
 - `handleInitPortfolio` (Op 5, called by `PercolatorVault` Op 0 `InitVault`),
 - and all five Insurance/Reward Core CPI ops (`depositInsurance`, `withdrawInsurance`,
-  `claimReward`, `depositBuffer`, `withdrawBuffer`).
+  `claimReward`, `depositBuffer`, `withdrawBuffer`), with zero SPL-only restriction.
 -/
 
 set_option autoImplicit false
@@ -21,47 +22,42 @@ open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedSimpleSpecs
 open Percolator.Verify.TypedVaultSpecs Percolator.Verify.TypedOpenOwnerScopedNi
 open Percolator.Verify.TypedVaultLpNavMath Percolator.Verify.TypedVaultLpCoreFrame
 
-/-- Classic-SPL `handleWithdrawCollateral` (INCLUDING `ownerKey ∈ signers` with `pKey` writable!)
-produces either stutter or exact `NegativeCollateralDelta`, preserving `OpenPortfolioAt` and
-every `foreignProg`-owned account (`foreignProg ≠ w.progId`, `foreignProg ≠ splTokenProgId`). -/
+/-- `handleWithdrawCollateral` (classic SPL OR Token-2022, INCLUDING `ownerKey ∈ signers` with
+`pKey` writable!) produces either owner/data stutter or exact `NegativeCollateralDelta`, preserving
+`OpenPortfolioAt` and every `foreignProg`-owned account (`foreignProg ∉ {Core, SPL, Token-2022}`). -/
 theorem core_withdrawCollateral_signed_delta {w : TypedWorld} {c : AccountDb}
     {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
     {ownerKey pKey : Pubkey} {pre : ChainAcct} {post : SvmState}
+    (hProgNeSpl : w.progId ≠ splTokenProgId)
     (portfolio : OpenPortfolioAt w.progId w.dexKey ownerKey c pKey)
     (lookup : c.accts pKey = some pre) (bounds : AgaveTxBounds c metas signers ix)
-    (hTok : ∀ b : TxSlotBundle c metas signers ix w.progId 7, b.key 6 = splTokenProgId)
     (run : handleWithdrawCollateral ACC_MEM_LO (serializeTx c metas signers ix w.progId) = .ok () post) :
     ∃ after, (commitTx c metas signers post).accts pKey = some after ∧
-      (((¬ ∀ b : TxSlotBundle c metas signers ix w.progId 7, pKey = b.key 1) ∧ after = pre) ∨
+      (((¬ ∀ b : TxSlotBundle c metas signers ix w.progId 7, pKey = b.key 1) ∧
+          after.owner = pre.owner ∧ after.data = pre.data) ∨
         NegativeCollateralDelta pre after (byteArrayReadU64 ix 1)) ∧
       OpenPortfolioAt w.progId w.dexKey ownerKey (commitTx c metas signers post) pKey ∧
       ∀ (foreignProg fk : Pubkey) (fa : ChainAcct),
-        foreignProg ≠ w.progId → foreignProg ≠ splTokenProgId →
+        foreignProg ≠ w.progId → foreignProg ≠ splTokenProgId → foreignProg ≠ splToken2022ProgId →
         c.accts fk = some fa → fa.owner = foreignProg →
-        (commitTx c metas signers post).accts fk = some fa := by
+        ∃ fa', (commitTx c metas signers post).accts fk = some fa' ∧
+          fa'.owner = fa.owner ∧ fa'.data = fa.data := by
   have hPol := defaultCpiHandler_satisfies_cpiPolicyAgave w.progId
   obtain ⟨b, _, hPos, hLe, _, _, preG, res, legs, _, _, hIm, _⟩ :=
     handleWithdrawCollateral_complete bounds hPol w.hProgNe2022 run
-  have hTok1 := hTok b
-  have hSpl := res.1.spl hTok1
   have hForeign : ∀ (foreignProg fk : Pubkey) (fa : ChainAcct),
-      foreignProg ≠ w.progId → foreignProg ≠ splTokenProgId →
+      foreignProg ≠ w.progId → foreignProg ≠ splTokenProgId → foreignProg ≠ splToken2022ProgId →
       c.accts fk = some fa → fa.owner = foreignProg →
-      (commitTx c metas signers post).accts fk = some fa := by
-    intro fp fk fa hNeCore hNeSpl hFk hOwn
-    refine core_vault_clean_key res.1 hTok1 hFk ?_ ?_ ?_ ?_
+      ∃ fa', (commitTx c metas signers post).accts fk = some fa' ∧
+        fa'.owner = fa.owner ∧ fa'.data = fa.data := by
+    intro fp fk fa hNeCore hNeSpl hNe22 hFk hOwn
+    refine core_vault_preserves_owner_data res.1 hFk ?_ ?_ (hOwn.symm ▸ hNeSpl) (hOwn.symm ▸ hNe22)
     · intro hEq
       have hRead : b.acct 0 = fa := by simp only [TxSlotBundle.acct, Chain.acctOrEmpty, ← hEq, hFk]
       exact hNeCore (hOwn.symm.trans (hRead ▸ preG.dexOwner))
     · intro hEq
       have hRead : b.acct 1 = fa := by simp only [TxSlotBundle.acct, Chain.acctOrEmpty, ← hEq, hFk]
       exact hNeCore (hOwn.symm.trans (hRead ▸ preG.stOwner))
-    · intro hEq
-      have hRead : b.acct 5 = fa := by simp only [TxSlotBundle.acct, Chain.acctOrEmpty, ← hEq, hFk]
-      exact hNeSpl (hOwn.symm.trans (hRead ▸ hSpl.srcOwner))
-    · intro hEq
-      have hRead : b.acct 3 = fa := by simp only [TxSlotBundle.acct, Chain.acctOrEmpty, ← hEq, hFk]
-      exact hNeSpl (hOwn.symm.trans (hRead ▸ hSpl.dstOwner))
   by_cases hHit : pKey = b.key 1
   · obtain ⟨after, hCom, hOwn, hSz, hHdr⟩ := res.1.stateCommit
     change pflOf after = { pflOf (b.acct 1) with
@@ -91,21 +87,16 @@ theorem core_withdrawCollateral_signed_delta {w : TypedWorld} {c : AccountDb}
       (OpenPortfolioAt.of_negativeCollateralDelta portfolio lookup hCom hDeb).1, hForeign⟩
   · obtain ⟨a, old, live, hDex, hOwnP⟩ := portfolio
     cases Option.some.inj (old.symm.trans lookup)
-    have hClean : (commitTx c metas signers post).accts pKey = some pre := by
-      refine core_vault_clean_key res.1 hTok1 lookup ?_ hHit ?_ ?_
-      · intro hEq
-        have hRead : b.acct 0 = pre := by simp only [TxSlotBundle.acct, Chain.acctOrEmpty, ← hEq, lookup]
-        exact (by decide : Dex.size.toNat ≠ portfolioLayout.totalSize.toNat)
-          ((preG.dexSize.symm.trans (congrArg (fun x => x.data.size) hRead)).trans live.2.1)
-      · intro hEq
-        have hRead : b.acct 5 = pre := by simp only [TxSlotBundle.acct, Chain.acctOrEmpty, ← hEq, lookup]
-        exact (by decide : (165 : Nat) ≠ portfolioLayout.totalSize.toNat)
-          ((hSpl.srcSize.symm.trans (congrArg (fun x => x.data.size) hRead)).trans live.2.1)
-      · intro hEq
-        have hRead : b.acct 3 = pre := by simp only [TxSlotBundle.acct, Chain.acctOrEmpty, ← hEq, lookup]
-        exact (by decide : (165 : Nat) ≠ portfolioLayout.totalSize.toNat)
-          ((hSpl.dstSize.symm.trans (congrArg (fun x => x.data.size) hRead)).trans live.2.1)
-    exact ⟨pre, hClean, Or.inl ⟨fun h => hHit (h b), rfl⟩, ⟨pre, hClean, live, hDex, hOwnP⟩, hForeign⟩
+    obtain ⟨after, hClean, hOwnA, hDataA⟩ := core_vault_preserves_owner_data res.1 lookup (by
+      intro hEq
+      have hRead : b.acct 0 = pre := by simp only [TxSlotBundle.acct, Chain.acctOrEmpty, ← hEq, lookup]
+      exact (by decide : Dex.size.toNat ≠ portfolioLayout.totalSize.toNat)
+        ((preG.dexSize.symm.trans (congrArg (fun x => x.data.size) hRead)).trans live.2.1))
+      hHit (live.1.symm ▸ hProgNeSpl) (live.1.symm ▸ w.hProgNe2022)
+    have hPflEq : pflOf after = pflOf pre := by simp only [pflOf, hDataA]
+    exact ⟨after, hClean, Or.inl ⟨fun h => hHit (h b), hOwnA, hDataA⟩,
+      ⟨after, hClean, ⟨hOwnA.trans live.1, hDataA ▸ live.2.1, hPflEq ▸ live.2.2⟩,
+        hPflEq ▸ hDex, hPflEq ▸ hOwnP⟩, hForeign⟩
 
 /-- Compiled `handleSetPortfolioMatcher` (INCLUDING `ownerKey ∈ signers`!) produces either stutter
 or exact `MatcherBindDelta`, preserving `OpenPortfolioAt` and every foreign-owned account. -/
@@ -184,39 +175,42 @@ theorem core_initPortfolio_signed_stutter {w : TypedWorld} {c : AccountDb}
 
 /-- All five Core ops invoked by `InsuranceModule` and `RewardModule` (`depositInsurance`,
 `withdrawInsurance`, `claimReward`, `depositBuffer`, `withdrawBuffer`) preserve BOTH
-`OpenPortfolioAt` AND every foreign-owned account (`vaultProgId`) byte-for-byte. -/
+`OpenPortfolioAt` AND every foreign-owned account's `owner` and `data` across BOTH classic SPL
+Token AND Token-2022! -/
 theorem core_ins_rew_cpi_stutter {w : TypedWorld} {c : AccountDb}
     {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
     {ownerKey pKey : Pubkey} {pre : ChainAcct} {post : SvmState} {op : LiveOp}
+    (hProgNeSpl : w.progId ≠ splTokenProgId)
     (hOp : op ∈ [.depositInsurance, .withdrawInsurance, .claimReward, .depositBuffer, .withdrawBuffer])
     (portfolio : OpenPortfolioAt w.progId w.dexKey ownerKey c pKey)
     (lookup : c.accts pKey = some pre) (bounds : AgaveTxBounds c metas signers ix)
-    (hTok : ∀ b : TxSlotBundle c metas signers ix w.progId 7, b.key 6 = splTokenProgId)
     (run : op.handler ACC_MEM_LO (serializeTx c metas signers ix w.progId) = .ok () post) :
-    (commitTx c metas signers post).accts pKey = some pre ∧
+    (∃ after, (commitTx c metas signers post).accts pKey = some after ∧
+      after.owner = pre.owner ∧ after.data = pre.data) ∧
     OpenPortfolioAt w.progId w.dexKey ownerKey (commitTx c metas signers post) pKey ∧
     ∀ (foreignProg fk : Pubkey) (fa : ChainAcct),
-      foreignProg ≠ w.progId → foreignProg ≠ splTokenProgId →
+      foreignProg ≠ w.progId → foreignProg ≠ splTokenProgId → foreignProg ≠ splToken2022ProgId →
       c.accts fk = some fa → fa.owner = foreignProg →
-      (commitTx c metas signers post).accts fk = some fa := by
+      ∃ fa', (commitTx c metas signers post).accts fk = some fa' ∧
+        fa'.owner = fa.owner ∧ fa'.data = fa.data := by
   have hPol := defaultCpiHandler_satisfies_cpiPolicyAgave w.progId
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hOp
   rcases hOp with rfl | rfl | rfl | rfl | rfl
   · obtain ⟨b, _, _, _, _, _, preG, res, _⟩ :=
       handleDepositInsurance_gen_noWrap bounds hPol w.hProgNe2022 run
-    exact core_market_vault_op_preserves portfolio lookup preG res (hTok b)
+    exact core_market_vault_op_preserves hProgNeSpl portfolio lookup preG res
   · obtain ⟨b, _, _, _, _, _, _, _, _, preG, res⟩ :=
       handleWithdrawInsurance_gen bounds hPol w.hProgNe2022 run
-    exact core_market_vault_op_preserves portfolio lookup preG res (hTok b)
+    exact core_market_vault_op_preserves hProgNeSpl portfolio lookup preG res
   · obtain ⟨b, _, _, _, _, _, _, _, _, preG, res, _⟩ :=
       handleClaimReward_complete bounds hPol w.hProgNe2022 run
-    exact core_market_vault_op_preserves portfolio lookup preG res (hTok b)
+    exact core_market_vault_op_preserves hProgNeSpl portfolio lookup preG res
   · obtain ⟨b, _, _, _, _, _, preG, res⟩ :=
       handleDepositBuffer_gen bounds hPol w.hProgNe2022 run
-    exact core_market_vault_op_preserves portfolio lookup preG res (hTok b)
+    exact core_market_vault_op_preserves hProgNeSpl portfolio lookup preG res
   · obtain ⟨b, _, _, _, _, _, _, _, _, preG, res⟩ :=
       handleWithdrawBuffer_gen bounds hPol w.hProgNe2022 run
-    exact core_market_vault_op_preserves portfolio lookup preG res (hTok b)
+    exact core_market_vault_op_preserves hProgNeSpl portfolio lookup preG res
 
 #print axioms core_withdrawCollateral_signed_delta
 #print axioms core_setPortfolioMatcher_signed_delta

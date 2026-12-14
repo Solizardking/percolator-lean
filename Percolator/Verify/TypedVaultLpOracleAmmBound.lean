@@ -5,13 +5,9 @@ import Percolator.Verify.TypedOp23OracleAmmDispatch
 import Percolator.Verify.TypedVaultLpOracleAmmWriteback
 
 /-!
-LP-side fill price bounds via compiled `OracleAmmMatcher` and Core Op 23 (Issue #131, Astra 6.3
-Finding #5).
-
-Eliminates any assumed `hAgree` bridge: uses `oracleMatcherCpi_writeback32` to derive the executed
-compiled `handleOracleAmmQuote` post-state `tQuote` AND its 32-byte `sysInvokeSignedC` writeback
-into `settlePre`, unified with Core's `AuthorizedMatcherBand` (`limitPrice = 0` mark-clamped path),
-explicit-limit `MatcherLimitRule`, and compiled `OracleAmmMatcher` quote bounds.
+LP-side fill price bounds via compiled `OracleAmmMatcher` and Core Op 23 (Issues #131, #150).
+Uses `oracleMatcherCpi_writeback32` and Agave-compliant `oracleAmmCpiHandler` to derive `tQuote`,
+its 32-byte writeback into `settlePre`, and `CpiPolicyAgave` with zero assumed `hAgree` or policy.
 -/
 
 set_option autoImplicit false
@@ -26,7 +22,7 @@ open Percolator.Verify.TypedReduceOnlyOffMark Percolator.Verify.TypedOp23OracleA
 open Percolator.Verify.TypedOp23OracleAmmQuote Percolator.Verify.TypedCompanionSuite
 open Percolator.Verify.TypedReduceOnlyAdmission Percolator.Verify.TypedReduceOnlyForward
 open Percolator.Verify.TypedReduceOnlyForwardPrefix Percolator.Verify.TypedReduceOnlyForwardStep
-open Percolator.Verify.TypedReduceOnlyMultiLegDispatch
+open Percolator.Verify.TypedReduceOnlyMultiLegDispatch Percolator.Verify.TypedVaultLpOracleAmmHandler
 open Percolator.Verify.TypedVaultLpOracleAmmWriteback
 
 /-- Exact unification of `TypedOpenOwnerScopedNi.priceDistance` and
@@ -145,52 +141,43 @@ theorem oracleAmm_pinned_quote_bound {input : Ptr} {sQuote tQuote : SvmState} {l
     hParse, hD, hSeq, hMax, hMag, hLpEq.symm.trans (hLpKey _ _ _ _ _ hParse), hPost⟩
 
 /-- Composed LP-side Core Op 23 + compiled `OracleAmmMatcher.handleOracleAmmQuote` bound via REAL
-`sysInvokeSignedC` CPI execution (`oracleAmmCpiHandler`) and derived 32-byte writeback into
-`settlePre` — ZERO assumed `hAgree`! -/
+Agave-marshaling `sysInvokeSignedC` CPI execution (`oracleAmmCpiHandler`) and derived 32-byte
+writeback into `settlePre` — ZERO assumed `hAgree`, `hAmmCtx`, or `CpiPolicyAgave`! -/
 theorem composed_oracleAmm_core_lp_fill_rules {w : TypedWorld} {c : AccountDb}
     {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
-    {ownerKey pKey : Pubkey} {pre : ChainAcct} {post : SvmState}
-    {ammInput : Ptr} {sSeed : SvmState}
+    {ownerKey pKey : Pubkey} {pre : ChainAcct} {post : SvmState} {slot ts : UInt64}
     (portfolio : OpenPortfolioAt w.progId w.dexKey ownerKey c pKey)
     (lookup : c.accts pKey = some pre) (absent : ownerKey ∉ signers)
     (bounds : AgaveTxBounds c metas signers ix)
-    (policy : CpiPolicyAgave w.progId (oracleAmmCpiHandler ammInput sSeed))
     (b : TxSlotBundle c metas signers ix w.progId 6) (target : pKey = b.key 3)
+    (hAmmNeSpl : b.key 4 ≠ splTokenProgId) (hAmmNeSys : b.key 4 ≠ systemProgId)
     (hLen5Max : ((mkCanonBundle (progId := w.progId) bounds b.hLen).acct 5).data.size ≤
       MAX_ACCOUNT_DATA_LEN.toNat)
     (coreRun : handleTradeWithMatcher ACC_MEM_LO
       (serializeTxWithCpi c metas signers ix w.progId
-        (oracleAmmCpiHandler ammInput sSeed)) = .ok () post)
-    (hAmmCtx : ∀ (sM : SvmState) (f : MatcherFront)
-        (ctxAcc feedAcc lpPfl : AccountView) (ix' : LeanSVM.ByteSlice) (progId : Ptr),
-      matcherFront ACC_MEM_LO
-        (serializeTxWithCpi c metas signers ix w.progId
-          (oracleAmmCpiHandler ammInput sSeed)) = .ok f sM →
-      Input.parseStrict3 ammInput PErr.aliasedAccounts { sSeed with mem := sM.mem } =
-        .ok (ctxAcc, feedAcc, lpPfl, ix', progId) { sSeed with mem := sM.mem } →
-      ctxAcc.dataPtr = (mkCanonBundle (progId := w.progId) bounds b.hLen).dataPtr 5 ∧
-      SpanValid ctxAcc.dataPtr AmmOff.size ∧
-      readPubkey { sSeed with mem := sM.mem } (AccountView.keyPtr ctxAcc) =
-        (mkCanonBundle (progId := w.progId) bounds b.hLen).key 5 ∧
-      readPubkey { sSeed with mem := sM.mem } (AccountView.keyPtr lpPfl) = pKey) :
+        (oracleAmmCpiHandler (b.key 4) slot ts)) = .ok () post) :
     let bC := mkCanonBundle (progId := w.progId) bounds b.hLen
     (pflOf pre).matcherCtx ≠ Pubkey.zero ∧
     ConcreteMatcherFillRules bC post ∧
-    ∃ (f : MatcherFront) (sM sC settlePre tQuote : SvmState) (ctxAcc : AccountView)
+    ∃ (f : MatcherFront) (sM sC settlePre cs0 tQuote : SvmState) (ctxAcc : AccountView)
       (reqSeq maxQty : UInt64),
+      let inv := decodeCpiInvocation sM.mem f.wire.1 f.wire.2.1 f.wire.2.2 0 0
+        sM.callerProgramId sM.txDataAllocated sM.callerSlotPrivileges
+      let cs := { cs0 with slot := slot, unixTimestamp := ts }
       matcherFront ACC_MEM_LO
         (serializeTxWithCpi c metas signers ix w.progId
-          (oracleAmmCpiHandler ammInput sSeed)) = .ok f sM ∧
+          (oracleAmmCpiHandler (b.key 4) slot ts)) = .ok f sM ∧
       sysInvokeSignedC f.wire.1 f.wire.2.1 f.wire.2.2 0 0 sM = .ok 0 sC ∧
-      handleOracleAmmQuote ammInput { sSeed with mem := sM.mem } = .ok () tQuote ∧
+      marshalCpiCalleeState (bC.key 4) sM.mem inv = some cs0 ∧
+      handleOracleAmmQuote ACC_MEM_LO cs = .ok () tQuote ∧
       matcherBackSetup f sC = .ok () settlePre ∧
       settleMatcherOffersLoop (bC.dataPtr 0) (bC.dataPtr 1) (bC.dataPtr 3) f.ctxBuf 0 settlePre =
         .ok () post ∧
-      OracleAmmPinnedQuoteBound ammInput { sSeed with mem := sM.mem } tQuote pKey ∧
+      OracleAmmPinnedQuoteBound ACC_MEM_LO cs tQuote pKey ∧
       f.k = (TxBuilderAuto.byteArrayReadU8 ix 1).toUInt64 ∧ 1 ≤ f.k.toNat ∧ f.k.toNat ≤ 8 ∧
       settlePre.readU64 (f.ctxBuf + 16) = bC.dataPtr 5 ∧ settlePre.readU64 (f.ctxBuf + 24) = f.k ∧
-      ctxAcc.dataPtr = bC.dataPtr 5 ∧
-      readPubkey { sSeed with mem := sM.mem } (AccountView.keyPtr ctxAcc) = bC.key 5 ∧
+      ctxAcc.dataPtr = AccountView.dataPtr (ACC_MEM_LO + 8) ∧
+      readPubkey cs (AccountView.keyPtr ctxAcc) = bC.key 5 ∧
       (∀ off : UInt64, off.toNat < 32 →
         settlePre.readU8 (bC.dataPtr 5 + off) = tQuote.readU8 (ctxAcc.dataPtr + off)) ∧
       settlePre.readU32 (bC.dataPtr 5 + AmmOff.magic) = MAGIC_MRET ∧
@@ -205,16 +192,18 @@ theorem composed_oracleAmm_core_lp_fill_rules {w : TypedWorld} {c : AccountDb}
         MatcherLoopVisit (bC.dataPtr 0) (bC.dataPtr 1) (bC.dataPtr 3) f.ctxBuf settlePre i s →
         i < MAX_LEGS ∧ i < s.readU64 (f.ctxBuf + 24) →
         MatcherLimitRule s f.ctxBuf i := by
+  have policy := oracleAmmCpiHandler_satisfies_cpiPolicyAgave
+    w.progId (b.key 4) slot ts hAmmNeSpl hAmmNeSys
   obtain ⟨hEnabled, hRules⟩ :=
     open_owner_scoped_step_matcher_rules portfolio lookup absent bounds policy b target coreRun
-  obtain ⟨f, sM, sC, settlePre, tQuote, hFront, hSys, hAmmRun, hBack, hLoop,
-    hFk, hKLo, hKHi, hC16, hC24, hWrite32⟩ :=
+  obtain ⟨f, sM, sC, settlePre, cs0, tQuote, hFront, hSys, hMarshal, hAmmRun, hBack, hLoop,
+    hFk, hKLo, hKHi, hC16, hC24, hCtxBind, hWrite32⟩ :=
     oracleMatcherCpi_writeback32 bounds b.hLen hLen5Max coreRun
   have hPinned := oracleAmm_pinned_quote_bound hAmmRun (fun ctxA feedA lpA ixA pA hP =>
-    (hAmmCtx sM f ctxA feedA lpA ixA pA hFront hP).2.2.2)
+    (hCtxBind ctxA feedA lpA ixA pA hP).2.2.2.trans target.symm)
   obtain ⟨ctxAcc, feedAcc, lpPfl, ix', progId, d, reqSeq, maxQty,
     hParse, hD, _, _, _, _, hSpanTail⟩ := id hPinned
-  obtain ⟨hPtrEq, hSpan, hCtxKey, _⟩ := hAmmCtx sM f ctxAcc feedAcc lpPfl ix' progId hFront hParse
+  obtain ⟨hPtrEq, hSpan, hCtxKey, _⟩ := hCtxBind ctxAcc feedAcc lpPfl ix' progId hParse
   obtain ⟨hMag, hStat, hSeq, hQtyLe, _⟩ := hSpanTail (hD.symm ▸ hSpan)
   have hResp : ∀ off : UInt64, off.toNat < 32 →
       settlePre.readU8 ((mkCanonBundle (progId := w.progId) bounds b.hLen).dataPtr 5 + off) =
@@ -243,8 +232,8 @@ theorem composed_oracleAmm_core_lp_fill_rules {w : TypedWorld} {c : AccountDb}
     hLimAll 0 settlePre .start ⟨by decide, by
       rw [hC24]
       exact UInt64.lt_iff_toNat_lt.mpr (Nat.lt_of_lt_of_le (by decide) hKLo)⟩
-  exact ⟨hEnabled, hRules, f, sM, sC, settlePre, tQuote, ctxAcc, reqSeq, maxQty,
-    hFront, hSys, hAmmRun, hBack, hLoop, hPinned, hFk, hKLo, hKHi, hC16, hC24,
+  exact ⟨hEnabled, hRules, f, sM, sC, settlePre, cs0, tQuote, ctxAcc, reqSeq, maxQty,
+    hFront, hSys, hMarshal, hAmmRun, hBack, hLoop, hPinned, hFk, hKLo, hKHi, hC16, hC24,
     hPtrEq, hCtxKey, hResp, hMagC, hStatC, hSeqC, hPxC, hQtyC,
     UInt64.le_iff_toNat_le.mp (hD ▸ hQtyLe), hLim0, hLimAll⟩
 

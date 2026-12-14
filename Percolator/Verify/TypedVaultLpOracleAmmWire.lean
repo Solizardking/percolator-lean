@@ -88,9 +88,12 @@ theorem matcherCpiWire_spec {prog ctx extra lp req : Ptr} {packed : UInt64}
     t.readU64 (buf + 40) = AccountView.keyPtr ctx ∧
     t.mem (buf + 40 + 8) = 1 ∧
     t.readU64 (buf + 88) = AccountView.keyPtr ctx ∧
+    t.readU64 (buf + 88 + 8) = ctx + ABI.accLamportsOffset ∧
     t.readU64 (buf + 88 + 16) = s.readU64 (ctx + ABI.accDataLenOffset) ∧
     t.readU64 (buf + 88 + 24) = AccountView.dataPtr ctx ∧
-    t.readU64 (buf + 88 + 32) = AccountView.ownerPtr ctx := by
+    t.readU64 (buf + 88 + 32) = AccountView.ownerPtr ctx ∧
+    (packed &&& 3 = 3 → t.mem (buf + 56 + 8) = 0 ∧ t.mem (buf + 72 + 8) = 0 ∧
+      t.readU64 (buf + 72) = AccountView.keyPtr lp) := by
   have hHi64 : STACK_MEM_HI.toNat < 2 ^ 64 := STACK_MEM_HI.toNat_lt
   have hBufNat : (s.stackSp - 256).toNat = s.stackSp.toNat - 256 :=
     u64_sub_toNat_noWrap (by change 256 ≤ s.stackSp.toNat
@@ -113,6 +116,7 @@ theorem matcherCpiWire_spec {prog ctx extra lp req : Ptr} {packed : UInt64}
   obtain ⟨_, s2, hM0, h⟩ := (bind_ok_iff ..).mp h
   obtain ⟨_, s3, hI0, h⟩ := (bind_ok_iff ..).mp h
   have hS4Step : ∃ s4, (s4.stackSp = s3.stackSp ∧ s4.cpiHandler = s3.cpiHandler ∧
+      (packed &&& 3 = 3 → s4.mem (s.stackSp - 256 + 56 + 8) = 0) ∧
       ∀ x : Ptr, ¬ inSpanNat (s.stackSp - 256 + 56) 10 x →
         ¬ inSpanNat (s.stackSp - 256 + 144) 51 x → s4.mem x = s3.mem x) ∧
       (if (packed &&& 3 == 3) = true then do
@@ -132,11 +136,20 @@ theorem matcherCpiWire_spec {prog ctx extra lp req : Ptr} {packed : UInt64}
       rw [u64_add_assoc, show (88 : UInt64) + 56 = 144 from rfl] at hI1
       have hU := writeMeta_ok_spec _ extra 0 0 _ _ (by omega) hM1
       have hV := writeAccountInfo_ok_spec _ extra _ _ (by omega) hI1
-      exact ⟨s4, ⟨hV.1.trans hU.1, hV.2.1.trans hU.2.1, fun x h1 h2 =>
-        (hV.2.2.2.2.2.2.2.2.2.2.2 x h2).trans (hU.2.2.2.2.2.2.2 x h1)⟩, h⟩
-    · exact ⟨s3, ⟨rfl, rfl, fun _ _ _ => rfl⟩, h⟩
+      have h56_8 : (s.stackSp - 256 + 56 + 8).toNat = s.stackSp.toNat - 256 + 56 + 8 := by
+        rw [u64_add_toNat_noWrap (by simp only [UInt64.reduceToNat]
+                                     omega), h56]
+        rfl
+      exact ⟨s4, ⟨hV.1.trans hU.1, hV.2.1.trans hU.2.1, fun _ =>
+        (hV.2.2.2.2.2.2.2.2.2.2.2 _ fun hin => by have := hin.1
+                                                  omega).trans hU.2.2.2.2.2.1,
+        fun x h1 h2 => (hV.2.2.2.2.2.2.2.2.2.2.2 x h2).trans (hU.2.2.2.2.2.2.2 x h1)⟩, h⟩
+    · rename_i hNe
+      exact ⟨s3, ⟨rfl, rfl, fun h3 => absurd (h3.symm ▸ (by decide : (3 : UInt64) ≥ 2)) hNe, fun _ _ _ => rfl⟩, h⟩
   obtain ⟨s4, hS4, h⟩ := hS4Step
   have hS5Step : ∃ s5, (s5.stackSp = s4.stackSp ∧ s5.cpiHandler = s4.cpiHandler ∧
+      (packed &&& 3 = 3 → s5.mem (s.stackSp - 256 + 72 + 8) = 0 ∧
+        s5.readU64 (s.stackSp - 256 + 72) = AccountView.keyPtr lp) ∧
       ∀ x : Ptr, ¬ inSpanNat (s.stackSp - 256 + 72) 10 x →
         ¬ inSpanNat (s.stackSp - 256 + 200) 51 x → s5.mem x = s4.mem x) ∧
       (do
@@ -150,9 +163,20 @@ theorem matcherCpiWire_spec {prog ctx extra lp req : Ptr} {packed : UInt64}
       rw [u64_add_assoc, show (88 : UInt64) + 112 = 200 from rfl] at hI2
       have hU := writeMeta_ok_spec _ lp 0 0 _ _ (by omega) hM2
       have hV := writeAccountInfo_ok_spec _ lp _ _ (by omega) hI2
-      exact ⟨s5, ⟨hV.1.trans hU.1, hV.2.1.trans hU.2.1, fun x h1 h2 =>
-        (hV.2.2.2.2.2.2.2.2.2.2.2 x h2).trans (hU.2.2.2.2.2.2.2 x h1)⟩, h⟩
-    · exact ⟨s4, ⟨rfl, rfl, fun _ _ _ => rfl⟩, h⟩
+      have h72_8 : (s.stackSp - 256 + 72 + 8).toNat = s.stackSp.toNat - 256 + 72 + 8 := by
+        rw [u64_add_toNat_noWrap (by simp only [UInt64.reduceToNat]
+                                     omega), h72]
+        rfl
+      exact ⟨s5, ⟨hV.1.trans hU.1, hV.2.1.trans hU.2.1, fun _ =>
+        ⟨(hV.2.2.2.2.2.2.2.2.2.2.2 _ fun hin => by have := hin.1
+                                                   omega).trans hU.2.2.2.2.2.1,
+         (readU64_eq_of_mem_agree (by omega) fun x hx =>
+           hV.2.2.2.2.2.2.2.2.2.2.2 x fun hin => by have := hin.1
+                                                    have := hx.2
+                                                    omega).trans hU.2.2.2.2.1⟩,
+        fun x h1 h2 => (hV.2.2.2.2.2.2.2.2.2.2.2 x h2).trans (hU.2.2.2.2.2.2.2 x h1)⟩, h⟩
+    · rename_i hNe
+      exact ⟨s4, ⟨rfl, rfl, fun h3 => absurd (beq_iff_eq.mpr h3) hNe, fun _ _ _ => rfl⟩, h⟩
   obtain ⟨s5, hS5, h⟩ := hS5Step
   obtain ⟨_, s6, hIn, h⟩ := (bind_ok_iff ..).mp h
   obtain ⟨rfl, rfl⟩ := (pure_ok_iff ..).mp h
@@ -162,7 +186,7 @@ theorem matcherCpiWire_spec {prog ctx extra lp req : Ptr} {packed : UInt64}
     (s.stackSp - 256 + 40) (packed &&& 3) req (packed >>> 8) _ _ (by omega) hIn
   have hStay : ∀ x : Ptr, (inSpanNat (s.stackSp - 256 + 40) 10 x ∨
       inSpanNat (s.stackSp - 256 + 88) 51 x) → t.mem x = s3.mem x := fun x hx => by
-    have hDisj (a b : Ptr) (la lb : Nat) (h : a.toNat + la ≤ b.toNat ∨ b.toNat + lb ≤ a.toNat)
+    have hD (a b : Ptr) (la lb : Nat) (h : a.toNat + la ≤ b.toNat ∨ b.toNat + lb ≤ a.toNat)
         (ha : inSpanNat a la x) (hb : inSpanNat b lb x) : False := by
       have := ha.1
       have := ha.2
@@ -170,13 +194,13 @@ theorem matcherCpiWire_spec {prog ctx extra lp req : Ptr} {packed : UInt64}
       have := hb.2
       omega
     have h65 := hS6.2.2.2.2.2.2.2.2.2 x (fun hin =>
-      hx.elim (hDisj _ _ _ _ (by omega) hin) (hDisj _ _ _ _ (by omega) hin))
-    have h54 := hS5.2.2 x
-      (fun hin => hx.elim (hDisj _ _ _ _ (by omega) hin) (hDisj _ _ _ _ (by omega) hin))
-      (fun hin => hx.elim (hDisj _ _ _ _ (by omega) hin) (hDisj _ _ _ _ (by omega) hin))
-    have h43 := hS4.2.2 x
-      (fun hin => hx.elim (hDisj _ _ _ _ (by omega) hin) (hDisj _ _ _ _ (by omega) hin))
-      (fun hin => hx.elim (hDisj _ _ _ _ (by omega) hin) (hDisj _ _ _ _ (by omega) hin))
+      hx.elim (hD _ _ _ _ (by omega) hin) (hD _ _ _ _ (by omega) hin))
+    have h54 := hS5.2.2.2 x
+      (fun hin => hx.elim (hD _ _ _ _ (by omega) hin) (hD _ _ _ _ (by omega) hin))
+      (fun hin => hx.elim (hD _ _ _ _ (by omega) hin) (hD _ _ _ _ (by omega) hin))
+    have h43 := hS4.2.2.2 x
+      (fun hin => hx.elim (hD _ _ _ _ (by omega) hin) (hD _ _ _ _ (by omega) hin))
+      (fun hin => hx.elim (hD _ _ _ _ (by omega) hin) (hD _ _ _ _ (by omega) hin))
     exact h65.trans (h54.trans h43)
   have hM0Stay : ∀ x : Ptr, inSpanNat (s.stackSp - 256 + 40) 10 x → t.mem x = s2.mem x :=
     fun x hx => (hStay x (Or.inl hx)).trans (hS3.2.2.2.2.2.2.2.2.2.2.2 x fun hin => by
@@ -197,10 +221,12 @@ theorem matcherCpiWire_spec {prog ctx extra lp req : Ptr} {packed : UInt64}
   refine ⟨hS6.1.trans (hS5.1.trans (hS4.1.trans (hS3.1.trans hS2.1))),
     hS6.2.1.trans (hS5.2.1.trans (hS4.2.1.trans (hS3.2.1.trans hS2.2.1))),
     rfl, fun x hx => ?_, hS6.2.2.2.2.1, hS6.2.2.2.2.2.1, hS6.2.2.2.2.2.2.1,
-    hMeta0R.trans hS2.2.2.2.2.1, ?_, ?_, ?_, ?_, ?_⟩
+    hMeta0R.trans hS2.2.2.2.2.1, ?_, ?_, (hInfo0R 8 (by decide)).trans hS3.2.2.2.2.2.1,
+    ?_, (hInfo0R 24 (by decide)).trans hS3.2.2.2.2.2.2.2.1,
+    (hInfo0R 32 (by decide)).trans hS3.2.2.2.2.2.2.2.2.1, fun h3 => ?_⟩
   · rw [hS6.2.2.2.2.2.2.2.2.2 x (inSpanNat_of_not_above (by omega) hx),
-      hS5.2.2 x (inSpanNat_of_not_above (by omega) hx) (inSpanNat_of_not_above (by omega) hx),
-      hS4.2.2 x (inSpanNat_of_not_above (by omega) hx) (inSpanNat_of_not_above (by omega) hx),
+      hS5.2.2.2 x (inSpanNat_of_not_above (by omega) hx) (inSpanNat_of_not_above (by omega) hx),
+      hS4.2.2.2 x (inSpanNat_of_not_above (by omega) hx) (inSpanNat_of_not_above (by omega) hx),
       hS3.2.2.2.2.2.2.2.2.2.2.2 x (inSpanNat_of_not_above (by omega) hx),
       hS2.2.2.2.2.2.2.2 x (inSpanNat_of_not_above (by omega) hx)]
   · have h8 : (s.stackSp - 256 + 40 + 8).toNat = s.stackSp.toNat - 256 + 40 + 8 := by
@@ -220,52 +246,32 @@ theorem matcherCpiWire_spec {prog ctx extra lp req : Ptr} {packed : UInt64}
         hS2.2.2.2.2.2.2.2 x (inSpanNat_of_not_above (by omega) (by have := hx.1
                                                                    omega))
     exact (hInfo0R 16 (by decide)).trans (hS3.2.2.2.2.2.2.1.trans hDL)
-  · exact (hInfo0R 24 (by decide)).trans hS3.2.2.2.2.2.2.2.1
-  · exact (hInfo0R 32 (by decide)).trans hS3.2.2.2.2.2.2.2.2.1
-
-/-- `validateMatcherHeader` is pure (modifies zero state). -/
-theorem validateMatcherHeader_pure {mcData reqSeq : UInt64} {s t : SvmState}
-    (h : validateMatcherHeader mcData reqSeq s = .ok () t) : t = s := by
-  unfold validateMatcherHeader at h
-  svm_symexec h
-  exact hpost
-
-/-- `matcherBackSetup` preserves all memory at or above `STACK_MEM_HI` and writes `f.mcData` to
-`f.ctxBuf + 16` and `f.k` to `f.ctxBuf + 24`. -/
-theorem matcherBackSetup_above_stack_mem {f : MatcherFront} {s t : SvmState}
-    (room : 80 ≤ s.stackSp.toNat) (hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
-    (ctxHi : f.ctxBuf.toNat + 40 ≤ STACK_MEM_HI.toNat)
-    (hRun : matcherBackSetup f s = .ok () t) :
-    (∀ x : Ptr, STACK_MEM_HI.toNat ≤ x.toNat → t.mem x = s.mem x) ∧
-    t.readU64 (f.ctxBuf + 16) = f.mcData ∧ t.readU64 (f.ctxBuf + 24) = f.k := by
-  have hRm : StackRoom s 80 := ⟨room, hi⟩
-  have hHi64 : STACK_MEM_HI.toNat < 2 ^ 64 := STACK_MEM_HI.toNat_lt
-  unfold matcherBackSetup at hRun
-  svm_symexec hRun
-  refine ⟨fun x hx => ?_, ?_, ?_⟩
-  · apply hframe.mem x
-    intro hBad
-    rcases hBad with hStk | hW
-    · omega
-    · have hSp6 : s₆.stackSp = freshCtx := by
-        rw [hs₆, hs₅, hs₄, hs₃, hs₂, hs₁]
-        rfl
-      rcases hW with ((((((((((h | h) | h) | h) | h) | h) | h) | h) | h) | h) | h)
-      all_goals
-        have hLt := wspan_lt_hi (by
-          rw [hSp6] at halloc_1
-          simp only [UInt64.reduceToNat] at *
-          have := halloc
-          have := halloc_1
-          omega) h
-        omega
-  · svm_pres_close
-  · svm_pres_close
+  · have h56_8 : (s.stackSp - 256 + 56 + 8).toNat = s.stackSp.toNat - 256 + 56 + 8 := by
+      rw [u64_add_toNat_noWrap (by simp only [UInt64.reduceToNat]
+                                   omega), h56]
+      rfl
+    have h72_8 : (s.stackSp - 256 + 72 + 8).toNat = s.stackSp.toNat - 256 + 72 + 8 := by
+      rw [u64_add_toNat_noWrap (by simp only [UInt64.reduceToNat]
+                                   omega), h72]
+      rfl
+    have hM1 : t.mem (s.stackSp - 256 + 56 + 8) = s4.mem (s.stackSp - 256 + 56 + 8) :=
+      (hS6.2.2.2.2.2.2.2.2.2 _ fun hin => by have := hin.2
+                                             omega).trans
+        (hS5.2.2.2 _ (fun hin => by have := hin.1
+                                    omega) (fun hin => by have := hin.1
+                                                          omega))
+    have hM2 : t.mem (s.stackSp - 256 + 72 + 8) = s5.mem (s.stackSp - 256 + 72 + 8) :=
+      hS6.2.2.2.2.2.2.2.2.2 _ fun hin => by have := hin.2
+                                            omega
+    have hM2K : t.readU64 (s.stackSp - 256 + 72) = s5.readU64 (s.stackSp - 256 + 72) :=
+      readU64_eq_of_mem_agree (by omega) fun x hx =>
+        hS6.2.2.2.2.2.2.2.2.2 x fun hin => by have := hin.2
+                                              have := hx.1
+                                              omega
+    exact ⟨hM1.trans (hS4.2.2.1 h3), hM2.trans (hS5.2.2.1 h3).1, hM2K.trans (hS5.2.2.1 h3).2⟩
 
 #print axioms getClockSlot_wire
 #print axioms matcherCpiWire_spec
-#print axioms validateMatcherHeader_pure
-#print axioms matcherBackSetup_above_stack_mem
 
 end Percolator.Verify.TypedVaultLpOracleAmmWire
 

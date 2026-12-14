@@ -1,14 +1,6 @@
 import Percolator.Verify.TypedVaultLpWitnessFixture
 
-/-!
-Closed compiled witnesses for `VaultLpStep.vaultSetMatcherCpi` (with WRITABLE `lpPflKey`) and
-populated 13-account active-AMM (`paused = 0`) takeover exclusion (Issue #131, Astra 6.3
-Findings #3 and #6).
-- Zero uninstantiated hypotheses.
-- Zero independent dispatch existentials.
-- Zero empty-memory takeover tests.
--/
-
+/-! Closed compiled witnesses for `vaultSetMatcherCpi` and active-AMM takeover exclusion (#131, #150). -/
 set_option autoImplicit false
 
 namespace Percolator.Verify.TypedVaultLpCompiledWitness
@@ -71,8 +63,27 @@ private theorem setPv_run_ok :
 private theorem setCore_run_ok :
     ∃ t, handleSetPortfolioMatcher ACC_MEM_LO
       (serializeTx sampleDb0 setCoreMetas setCoreSigners setCoreIx
-        sampleVaultLpConfig.w.progId) = .ok () t :=
-  of_svm_ok (by decide +kernel)
+        sampleVaultLpConfig.w.progId) = .ok () t ∧
+      t.readU64 (AccountView.dataPtr (accPtr ACC_MEM_LO (txAccSpecs sampleDb0 setCoreMetas setCoreSigners) 0) +
+        PflOff.matcherCtx) = sampleAmmCtxKey.w0 := by
+  have h : (match handleSetPortfolioMatcher ACC_MEM_LO
+      (serializeTx sampleDb0 setCoreMetas setCoreSigners setCoreIx
+        sampleVaultLpConfig.w.progId) with
+    | .ok () t =>
+      t.readU64 (AccountView.dataPtr (accPtr ACC_MEM_LO (txAccSpecs sampleDb0 setCoreMetas setCoreSigners) 0) +
+        PflOff.matcherCtx) == sampleAmmCtxKey.w0
+    | .err _ _ => false) = true := by
+    decide +kernel
+  cases hRun : handleSetPortfolioMatcher ACC_MEM_LO
+      (serializeTx sampleDb0 setCoreMetas setCoreSigners setCoreIx
+        sampleVaultLpConfig.w.progId) with
+  | err _ _ =>
+    rw [hRun] at h
+    cases h
+  | ok u t =>
+    cases u
+    rw [hRun] at h
+    exact ⟨t, rfl, beq_iff_eq.mp h⟩
 
 private theorem setCore_in_db0_all :
     setCoreMetas.all (fun x => (sampleDb0.accts x.key).isSome) = true := by
@@ -80,12 +91,16 @@ private theorem setCore_in_db0_all :
 
 /-- Closed inhabitant of `VaultLpStep.vaultSetMatcherCpi` with WRITABLE `sampleLpPflKey`, executing
 BOTH compiled `handleSetVaultMatcher` (Op 1, 6 accs) AND linked compiled Core Op 22
-`handleSetPortfolioMatcher` (3 accs) on `sampleDb0`. -/
+`handleSetPortfolioMatcher` (3 accs) on `sampleDb0`, binding `(pflOf postPfl).matcherCtx =
+sampleAmmCtxKey` (impossible for `.tick`). -/
 theorem witness_vaultSetMatcherCpi_step :
-    ∃ c', VaultLpStep sampleVaultLpConfig sampleOtherRecKey sampleOtherLpOwner .capitalFlow
-      sampleDb0 c' := by
+    ∃ c' postPfl,
+      VaultLpStep sampleVaultLpConfig sampleOtherRecKey sampleOtherLpOwner .capitalFlow
+        sampleDb0 c' ∧
+      c'.accts sampleLpPflKey = some postPfl ∧
+      (pflOf postPfl).matcherCtx = sampleAmmCtxKey := by
   obtain ⟨tPv, hPvRun⟩ := setPv_run_ok
-  obtain ⟨tCore, hCoreRun⟩ := setCore_run_ok
+  obtain ⟨tCore, hCoreRun, hMcW0⟩ := setCore_run_ok
   let bPv : TxSlotBundle sampleDb0 setPvMetas setPvSigners setPvIx sampleVaultLpConfig.vaultProgId 6 :=
     { hB := setPv_bounds
       hLen := by decide
@@ -109,20 +124,69 @@ theorem witness_vaultSetMatcherCpi_step :
         setCoreIx sampleVaultLpConfig.w.progId) = .ok () tCore := by
     rw [hSerEq]
     exact hCoreRun
-  refine ⟨commitTx (commitTx sampleDb0 setPvMetas setPvSigners tPv) setCoreMetas setCoreSigners tCore,
+  have hStep : VaultLpStep sampleVaultLpConfig sampleOtherRecKey sampleOtherLpOwner .capitalFlow
+      sampleDb0 (commitTx (commitTx sampleDb0 setPvMetas setPvSigners tPv) setCoreMetas setCoreSigners tCore) :=
     .vaultSetMatcherCpi setPvMetas setPvSigners setPvIx tPv bPv rfl rfl rfl
-      hPvRun setCoreMetas setCoreSigners setCoreIx tCore (hBndLift setCore_bounds0) ?_
-      hCorePost⟩
-  exact ⟨by decide, by decide, rfl, rfl, rfl⟩
+      hPvRun setCoreMetas setCoreSigners setCoreIx tCore (hBndLift setCore_bounds0)
+      ⟨by decide, by decide, rfl, rfl, rfl⟩ hCorePost
+  have hPfl1 := (hFrame sampleLpPflKey sampleLpPflAcct sample_pfl_lk).trans sample_pfl_lk
+  have hOpen1 := TypedVaultLpStepProof.openPortfolio_of_owner_data sample_pfl_open sample_pfl_lk hPfl1 rfl rfl
+  obtain ⟨postPfl, hPostPfl, hRes, _, _⟩ :=
+    TypedVaultLpCoreCpi.core_setPortfolioMatcher_signed_delta hOpen1 hPfl1
+      (hBndLift setCore_bounds0) hCorePost
+  have hBind : (pflOf postPfl).matcherCtx = sampleAmmCtxKey := by
+    rcases hRes with hEq | hBind
+    · exfalso
+      have hSpEq : txAccSpecs (commitTx sampleDb0 setPvMetas setPvSigners tPv) setCoreMetas setCoreSigners =
+          txAccSpecs sampleDb0 setCoreMetas setCoreSigners := by
+        unfold serializeTx at hSerEq
+        have hS := congrArg SvmState.mem hSerEq
+        clear hS
+        have hAux : ∀ (ms : List TxAccMeta) (sRev : List Pubkey), (∀ m ∈ ms, m ∈ setCoreMetas) →
+            txAccSpecsAux (commitTx sampleDb0 setPvMetas setPvSigners tPv) setCoreMetas setCoreSigners sRev ms =
+            txAccSpecsAux sampleDb0 setCoreMetas setCoreSigners sRev ms := by
+          intro ms sRev hSub
+          induction ms generalizing sRev with
+          | nil => rfl
+          | cons m rest ih =>
+            unfold txAccSpecsAux
+            have hm : (commitTx sampleDb0 setPvMetas setPvSigners tPv).acctOrEmpty m.key =
+                sampleDb0.acctOrEmpty m.key := by
+              unfold Chain.acctOrEmpty
+              rw [hCoreEq m (hSub m (List.Mem.head _))]
+            rw [hm, ih _ (fun x hx => hSub x (List.Mem.tail _ hx))]
+        exact hAux setCoreMetas [] (fun _ h => h)
+      have hNd0 : ((txAccSpecs (commitTx sampleDb0 setPvMetas setPvSigners tPv)
+          setCoreMetas setCoreSigners)[0]'(by rw [txAccSpecs_length]
+                                              decide)).isDup = false := by
+        have hNd0_0 : ((txAccSpecs sampleDb0 setCoreMetas setCoreSigners)[0]'(by
+            rw [txAccSpecs_length]
+            decide)).isDup = false := by decide +kernel
+        simpa only [hSpEq] using hNd0_0
+      have hRd := commitTx_slot_readU64 (commitTx sampleDb0 setPvMetas setPvSigners tPv)
+        setCoreMetas setCoreSigners tCore (j := 0) (by decide) rfl hNd0 (by decide)
+        hPostPfl PflOff.matcherCtx.toNat (by rw [hEq]
+                                             decide +kernel)
+        (by rw [hSpEq]
+            decide +kernel)
+      rw [hEq, hSpEq] at hRd
+      have hVal := hRd.trans hMcW0
+      have hZero : byteArrayReadU64 sampleLpPflAcct.data PflOff.matcherCtx.toNat = 0 := by decide +kernel
+      rw [hZero] at hVal
+      exact absurd hVal (by decide)
+    · exact congrArg PortfolioHeader.matcherCtx hBind.2.2.1
+  exact ⟨_, postPfl, hStep, hPostPfl, hBind⟩
 
 /-- Instantiates headline `vault_lp_step_rule_bounded_ni` directly on the closed compiled
-`vaultSetMatcherCpi` witness, deriving `NavPerShareNonDecreasing` and preserving `VaultLiveAt`
-and `ProtectedVaultReceipt`. -/
+`vaultSetMatcherCpi` witness, deriving `NavPerShareNonDecreasing`, concrete matcher binding
+`(pflOf postPfl).matcherCtx = sampleAmmCtxKey` (impossible for `.tick`), and preserving
+`VaultLiveAt` and `ProtectedVaultReceipt`. -/
 theorem witness_vaultSetMatcherCpi_headline :
     ∃ c' postPfl postRec,
       VaultLpStep sampleVaultLpConfig sampleOtherRecKey sampleOtherLpOwner .capitalFlow
         sampleDb0 c' ∧
       c'.accts sampleLpPflKey = some postPfl ∧
+      (pflOf postPfl).matcherCtx = sampleAmmCtxKey ∧
       OpenPortfolioAt sampleVaultLpConfig.w.progId sampleVaultLpConfig.w.dexKey
         sampleVaultLpConfig.vaultAuthPda c' sampleLpPflKey ∧
       NavPerShareNonDecreasing (VaultRealizedEquity sampleLpPflAcct) (VaultRealizedEquity postPfl)
@@ -130,11 +194,13 @@ theorem witness_vaultSetMatcherCpi_headline :
       VaultLiveAt sampleVaultProgId sampleVaultKey c' ∧
       c'.accts sampleOtherRecKey = some postRec ∧
       postRec.data = sampleOtherRecAcct.data := by
-  obtain ⟨c', step⟩ := witness_vaultSetMatcherCpi_step
+  obtain ⟨c', p1, step, hP1, hBind⟩ := witness_vaultSetMatcherCpi_step
   obtain ⟨⟨postPfl, hPfl, hOpen, _, hNav⟩, hLive, ⟨postRec, hRec, _, hData, _, _, _⟩⟩ :=
     vault_lp_step_rule_bounded_ni step sample_pfl_open sample_pfl_lk
       sample_vault_live.1 sample_rec_protected sample_otherRec_lk
-  exact ⟨c', postPfl, postRec, step, hPfl, hOpen, hNav (fun h => nomatch h), hLive, hRec, hData⟩
+  have hEqP : postPfl = p1 := Option.some.inj (hPfl.symm.trans hP1)
+  exact ⟨c', postPfl, postRec, step, hPfl, hEqP ▸ hBind, hOpen, hNav (fun h => nomatch h),
+    hLive, hRec, hData⟩
 
 /-! ### 2. Populated 13-Account Active-AMM (`paused = 0`) Takeover Exclusion Witness -/
 

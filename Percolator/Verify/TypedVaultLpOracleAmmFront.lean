@@ -1,10 +1,6 @@
 import Percolator.Verify.TypedVaultLpOracleAmmWire
 
-/-!
-Compiled `matcherFront` wire, ownership, length, and memory-frame facts for Core Op 23
-(Issue #131, Astra 6.3 Finding #5).
--/
-
+/-! Compiled `matcherFront` wire, ownership, length, and memory-frame facts (Issues #131, #150). -/
 set_option autoImplicit false
 
 namespace Percolator.Verify.TypedVaultLpOracleAmmFront
@@ -54,13 +50,19 @@ theorem matcherFront_wire {c : AccountDb} {metas : List TxAccMeta} {signers : Li
     sM.readU64 (f.wire.1 + 40) = AccountView.keyPtr (bC.slotPtr 5) ∧
     sM.mem (f.wire.1 + 40 + 8) = 1 ∧
     sM.readU64 f.wire.2.1 = AccountView.keyPtr (bC.slotPtr 5) ∧
+    sM.readU64 (f.wire.2.1 + 8) = bC.slotPtr 5 + ABI.accLamportsOffset ∧
     sM.readU64 (f.wire.2.1 + 16) = UInt64.ofNat (bC.acct 5).data.size ∧
     sM.readU64 (f.wire.2.1 + 24) = bC.dataPtr 5 ∧
     sM.readU64 (f.wire.2.1 + 32) = AccountView.ownerPtr (bC.slotPtr 5) ∧
+    (f.wire.2.2 = 3 → sM.mem (f.wire.1 + 56 + 8) = 0 ∧ sM.mem (f.wire.1 + 72 + 8) = 0 ∧
+      sM.readU64 (f.wire.1 + 72) = AccountView.keyPtr (bC.slotPtr 3)) ∧
     32 ≤ (bC.acct 5).data.size ∧
     memEq32 sM.mem (AccountView.ownerPtr (bC.slotPtr 5)) (AccountView.keyPtr (bC.slotPtr 4)) = true ∧
-    (bC.dataPtr 5).toNat + 32 ≤ 2 ^ 64 ∧
-    STACK_MEM_HI.toNat ≤ (bC.dataPtr 5).toNat := by
+    (bC.slotPtr 5).toNat + 88 + (bC.acct 5).data.size < 2 ^ 64 ∧
+    STACK_MEM_HI.toNat ≤ (bC.slotPtr 5).toNat ∧
+    readPubkey sM (AccountView.keyPtr (bC.slotPtr 4)) = bC.key 4 ∧
+    readPubkey sM (AccountView.keyPtr (bC.slotPtr 5)) = bC.key 5 ∧
+    readPubkey sM (AccountView.keyPtr (bC.slotPtr 3)) = bC.key 3 := by
   let bF := fullBundle hB pid
   have valid : ValidSerializedInput (serializeTxWithCpi c metas signers ix pid cpi) ACC_MEM_LO
       (fullBundle hB pid).specs (UInt64.ofNat ix.size) := (fullBundle hB pid).validInputWithCpi cpi
@@ -91,14 +93,14 @@ theorem matcherFront_wire {c : AccountDb} {metas : List TxAccMeta} {signers : Li
   have hNLe := UInt64.le_iff_toNat_le.mp hreq_2
   simp only [hSpLen, UInt64.toNat_add, UInt64.toNat_ofNat', UInt64.reduceToNat, Nat.reducePow] at hNLe
   have hMLen : 6 + k8.toUInt64.toNat ≤ metas.length := by omega
-  rw [serializeTxWithCpi_mem] at h_nd_5 h_nd_4
-  have hNd5 := nonDup_of_marker_above hB pid (j := 5) (by omega)
-    (s := bF.sPre) (fun _ _ => rfl) h_nd_5
-  have hNd4 := nonDup_of_marker_above hB pid (j := 4) (by omega)
-    (s := bF.sPre) (fun _ _ => rfl) h_nd_4
+  rw [serializeTxWithCpi_mem] at h_nd_5 h_nd_4 h_nd_3
+  have hNd5 := nonDup_of_marker_above hB pid (j := 5) (by omega) (s := bF.sPre) (fun _ _ => rfl) h_nd_5
+  have hNd4 := nonDup_of_marker_above hB pid (j := 4) (by omega) (s := bF.sPre) (fun _ _ => rfl) h_nd_4
+  have hNd3 := nonDup_of_marker_above hB pid (j := 3) (by omega) (s := bF.sPre) (fun _ _ => rfl) h_nd_3
   obtain ⟨h5Ge, h5NW, hI5⟩ := bF.slot_info hNd5
-  obtain ⟨h4Ge, h4NW, _⟩ := bF.slot_info hNd4
-  dsimp only at h5Ge h5NW h4Ge h4NW
+  obtain ⟨h4Ge, h4NW, hI4⟩ := bF.slot_info hNd4
+  obtain ⟨h3Ge, h3NW, hI3⟩ := bF.slot_info hNd3
+  dsimp only at h5Ge h5NW h4Ge h4NW h3Ge h3NW
   have h5LenEq : (serializeTxWithCpi c metas signers ix pid cpi).readU64
       (bF.slotPtr 5 + ABI.accDataLenOffset) = UInt64.ofNat (bF.acct ⟨5, by omega⟩).data.size := by
     rw [serializeTxWithCpi_readU64]
@@ -186,7 +188,7 @@ theorem matcherFront_wire {c : AccountDb} {metas : List TxAccMeta} {signers : Li
   have hSpPrepNat : sPrep.stackSp.toNat = ctxBuf.toNat := congrArg UInt64.toNat (hPrepSp.trans hSpBef.1)
   have hCpiPrep : sPrep.cpiHandler = cpi := hPrepCpi.trans hCpi15
   have hWireRun : ∃ packed : UInt64, (packed &&& 3 = 1 ∨ packed &&& 3 = 3) ∧
-      ∃ extra lp : Ptr,
+      ∃ extra lp : Ptr, (packed &&& 3 = 3 → lp = bF.slotPtr 3) ∧
         matcherCpiWire (bF.slotPtr 4) (bF.slotPtr 5) extra lp reqBuf packed sPrep = .ok f.wire sM ∧
         f.dData = bF.dataPtr 0 ∧ f.takerData = bF.dataPtr 1 ∧ f.lpData = bF.dataPtr 3 ∧
         f.mcData = bF.dataPtr 5 ∧ f.k = k8.toUInt64 ∧ f.ctxBuf = ctxBuf := by
@@ -194,22 +196,23 @@ theorem matcherFront_wire {c : AccountDb} {metas : List TxAccMeta} {signers : Li
     · svm_symexec hFront using [@isNonDupAcc]
       obtain ⟨w, sW, hW, hPure⟩ := (bind_ok_iff ..).mp hFront
       obtain ⟨rfl, rfl⟩ := (pure_ok_iff ..).mp hPure
-      exact ⟨_, Or.inr (packed_tag _ 3 (by decide)), afterMkts, bF.slotPtr 3,
+      exact ⟨_, Or.inr (packed_tag _ 3 (by decide)), afterMkts, bF.slotPtr 3, fun _ => rfl,
         hW, rfl, rfl, rfl, rfl, rfl, rfl⟩
     · obtain ⟨w, sW, hW, hPure⟩ := (bind_ok_iff ..).mp hFront
       obtain ⟨rfl, rfl⟩ := (pure_ok_iff ..).mp hPure
-      exact ⟨_, Or.inl (packed_tag _ 1 (by decide)), 0, 0, hW, rfl, rfl, rfl, rfl, rfl, rfl⟩
-  obtain ⟨packed, hTag, extra, lp, hWRun, hFd, hFt, hFlp, hFmc, hFk, hFctx⟩ := hWireRun
-  obtain ⟨hWSp, hWCpi, hWEq, hWAbv, hW0, hW8, hW16, hW40, hW48, hW88, hW104, hW112, hW120⟩ :=
+      exact ⟨_, Or.inl (packed_tag _ 1 (by decide)), 0, 0,
+        fun h3 => absurd ((packed_tag _ 1 (by decide)).symm.trans h3) (by decide),
+        hW, rfl, rfl, rfl, rfl, rfl, rfl⟩
+  obtain ⟨packed, hTag, extra, lp, hLpEq, hWRun, hFd, hFt, hFlp, hFmc, hFk, hFctx⟩ := hWireRun
+  obtain ⟨hWSp, hWCpi, hWEq, hWAbv, hW0, hW8, hW16, hW40, hW48, hW88, hW96, hW104, hW112, hW120, hW12⟩ :=
     matcherCpiWire_spec (by omega) (by omega) (by omega) (by omega) hWRun
   have hAbvM : ∀ x : Ptr, STACK_MEM_HI.toNat ≤ x.toNat →
       sM.mem x = (serializeTxWithCpi c metas signers ix pid cpi).mem x := fun x hx =>
     (hWAbv x hx).trans (hAbvPrep x hx)
-  have h256Le : (256 : UInt64).toNat ≤ sPrep.stackSp.toNat := by
-    change 256 ≤ sPrep.stackSp.toNat
-    omega
   have hBufNat : sM.stackSp.toNat = ctxBuf.toNat - 256 := by
-    rw [hWSp, u64_sub_toNat_noWrap h256Le, hSpPrepNat]
+    rw [hWSp, u64_sub_toNat_noWrap (by
+      change 256 ≤ sPrep.stackSp.toNat
+      omega), hSpPrepNat]
     rfl
   have hDLPrep : sPrep.readU64 (bF.slotPtr 5 + ABI.accDataLenOffset) =
       UInt64.ofNat (bF.acct ⟨5, by omega⟩).data.size := by
@@ -232,6 +235,11 @@ theorem matcherFront_wire {c : AccountDb} {metas : List TxAccMeta} {signers : Li
     rw [u64_add_0] at h0
     unfold readPubkey
     rw [h0, hR 8 (by decide), hR 16 (by decide), hR 24 (by decide)]
+  have hKeyPtrNat (p : Ptr) (hp : p.toNat + 40 < 2 ^ 64) : (AccountView.keyPtr p).toNat = p.toNat + 8 := by
+    unfold AccountView.keyPtr
+    rw [u64_add_toNat_noWrap (by simp only [ABI.accKeyOffset, UInt64.reduceToNat]
+                                 omega)]
+    rfl
   have hOwnM : memEq32 sM.mem (AccountView.ownerPtr (bF.slotPtr 5))
       (AccountView.keyPtr (bF.slotPtr 4)) = true := by
     have hO5 : (AccountView.ownerPtr (bF.slotPtr 5)).toNat = (bF.slotPtr 5).toNat + 40 := by
@@ -239,28 +247,25 @@ theorem matcherFront_wire {c : AccountDb} {metas : List TxAccMeta} {signers : Li
       rw [u64_add_toNat_noWrap (by simp only [ABI.accOwnerOffset, UInt64.reduceToNat]
                                    omega)]
       rfl
-    have hK4 : (AccountView.keyPtr (bF.slotPtr 4)).toNat = (bF.slotPtr 4).toNat + 8 := by
-      unfold AccountView.keyPtr
-      rw [u64_add_toNat_noWrap (by simp only [ABI.accKeyOffset, UInt64.reduceToNat]
-                                   omega)]
-      rfl
-    apply memEq32_of_readPubkey_eq
-    have hL := hPkAbv (AccountView.ownerPtr (bF.slotPtr 5)) (by omega) (by omega)
-    have hR := hPkAbv (AccountView.keyPtr (bF.slotPtr 4)) (by omega) (by omega)
-    exact hL.trans (hkey_4.trans hR.symm)
-  have hD5Nat : (bF.dataPtr 5).toNat = (bF.slotPtr 5).toNat + 88 := by
-    change (AccountView.dataPtr (bF.slotPtr 5)).toNat = (bF.slotPtr 5).toNat + 88
-    unfold AccountView.dataPtr
-    rw [u64_add_toNat_noWrap (by simp only [ABI.accDataOffset, UInt64.reduceToNat]
-                                 omega)]
-    rfl
+    have hK4 := hKeyPtrNat (bF.slotPtr 4) (by omega)
+    exact memEq32_of_readPubkey_eq ((hPkAbv (AccountView.ownerPtr (bF.slotPtr 5)) (by omega) (by omega)).trans
+      (hkey_4.trans (hPkAbv (AccountView.keyPtr (bF.slotPtr 4)) (by omega) (by omega)).symm))
+  have hKSlot (j : Fin metas.length) (hGe : ACC_MEM_LO.toNat ≤ (bF.slotPtr j.val).toNat)
+      (hNW : (bF.slotPtr j.val).toNat + 88 + (bF.acct j).data.size +
+        ABI.maxPermittedDataIncrease.toNat < 2 ^ 64)
+      (hK : readPubkey bF.sPre (AccountView.keyPtr (bF.slotPtr j.val)) = bF.key j) :
+      readPubkey sM (AccountView.keyPtr (bF.slotPtr j.val)) = bF.key j := by
+    have _ := hKeyPtrNat (bF.slotPtr j.val) (by omega)
+    exact (hPkAbv (AccountView.keyPtr (bF.slotPtr j.val)) (by omega) (by omega)).trans
+      ((serializeTxWithCpi_readPubkey ..).trans hK)
+  have hK4Eq := hKSlot ⟨4, by omega⟩ h4Ge h4NW hI4.2.1
+  have hK5Eq := hKSlot ⟨5, by omega⟩ h5Ge h5NW hI5.2.1
+  have hK3Eq := hKSlot ⟨3, by omega⟩ h3Ge h3NW hI3.2.1
+  have h5NW' : (bF.slotPtr 5).toNat + 88 + (bF.acct ⟨5, by omega⟩).data.size < 2 ^ 64 := by omega
+  have h5Abv' : STACK_MEM_HI.toNat ≤ (bF.slotPtr 5).toNat := by omega
   have hCtxHi : f.ctxBuf.toNat + 40 ≤ STACK_MEM_HI.toNat := by
     rw [hFctx]
     omega
-  have hSp80 : 80 ≤ sM.stackSp.toNat := by omega
-  have hSpHi : sM.stackSp.toNat ≤ STACK_MEM_HI.toNat := by omega
-  have hD5NW : (bF.dataPtr 5).toNat + 32 ≤ 2 ^ 64 := by omega
-  have hD5Abv : STACK_MEM_HI.toNat ≤ (bF.dataPtr 5).toNat := by omega
   have hWFields : f.wire.1 = sM.stackSp ∧ f.wire.2.1 = sM.stackSp + 88 ∧
       (f.wire.2.2 = 1 ∨ f.wire.2.2 = 3) ∧
       sM.readU64 f.wire.1 = AccountView.keyPtr (bF.slotPtr 4) ∧
@@ -269,22 +274,25 @@ theorem matcherFront_wire {c : AccountDb} {metas : List TxAccMeta} {signers : Li
       sM.readU64 (f.wire.1 + 40) = AccountView.keyPtr (bF.slotPtr 5) ∧
       sM.mem (f.wire.1 + 40 + 8) = 1 ∧
       sM.readU64 f.wire.2.1 = AccountView.keyPtr (bF.slotPtr 5) ∧
+      sM.readU64 (f.wire.2.1 + 8) = bF.slotPtr 5 + ABI.accLamportsOffset ∧
       sM.readU64 (f.wire.2.1 + 16) = UInt64.ofNat (bF.acct ⟨5, by omega⟩).data.size ∧
       sM.readU64 (f.wire.2.1 + 24) = bF.dataPtr 5 ∧
-      sM.readU64 (f.wire.2.1 + 32) = AccountView.ownerPtr (bF.slotPtr 5) := by
+      sM.readU64 (f.wire.2.1 + 32) = AccountView.ownerPtr (bF.slotPtr 5) ∧
+      (f.wire.2.2 = 3 → sM.mem (f.wire.1 + 56 + 8) = 0 ∧ sM.mem (f.wire.1 + 72 + 8) = 0 ∧
+        sM.readU64 (f.wire.1 + 72) = AccountView.keyPtr (bF.slotPtr 3)) := by
     rw [hWEq, hWSp]
-    exact ⟨rfl, rfl, hTag, hW0, hW8, hW16, hW40, hW48, hW88, hW104.trans hDLPrep, hW112, hW120⟩
-  exact ⟨hWCpi.trans hCpiPrep, hSp80, hSpHi, hCtxHi,
+    exact ⟨rfl, rfl, hTag, hW0, hW8, hW16, hW40, hW48, hW88, hW96, hW104.trans hDLPrep, hW112,
+      hW120, fun h3 => hLpEq h3 ▸ hW12 h3⟩
+  exact ⟨hWCpi.trans hCpiPrep, by omega, by omega, hCtxHi,
     hFd, hFt, hFlp, hFmc, hFk.trans (congrArg UInt8.toUInt64 hkByte), hFk ▸ hk1Nat, hFk ▸ hk8Nat,
     hAbvM, hWFields.1, hWFields.2.1, hWFields.2.2.1, hWFields.2.2.2.1, hWFields.2.2.2.2.1,
     hWFields.2.2.2.2.2.1, hWFields.2.2.2.2.2.2.1, hWFields.2.2.2.2.2.2.2.1,
     hWFields.2.2.2.2.2.2.2.2.1, hWFields.2.2.2.2.2.2.2.2.2.1, hWFields.2.2.2.2.2.2.2.2.2.2.1,
-    hWFields.2.2.2.2.2.2.2.2.2.2.2, h5Sz, hOwnM, hD5NW, hD5Abv⟩
+    hWFields.2.2.2.2.2.2.2.2.2.2.2.1, hWFields.2.2.2.2.2.2.2.2.2.2.2.2.1,
+    hWFields.2.2.2.2.2.2.2.2.2.2.2.2.2, h5Sz, hOwnM, h5NW', h5Abv', hK4Eq, hK5Eq, hK3Eq⟩
 
 #print axioms matcherFront_wire
-
 end Percolator.Verify.TypedVaultLpOracleAmmFront
-
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
   LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedVaultLpOracleAmmFront."

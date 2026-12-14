@@ -22,7 +22,8 @@ open Percolator.Verify.TypedVaultLpVaultLink
 open LeanSVM.Verify.AgaveAuto (acctOrEmpty_eq_of_lookup)
 
 /-- Compiled `handleVaultTakeoverLiquidate` under `deferredCoreCpiHandler` preserves `VaultLiveAt`,
-`vaultTotalShares`, `lpPflKey` (even when WRITABLE in `pvMetas`!), and every account `k ≠ vaultKey`. -/
+`vaultTotalShares`, `lpPflKey` (even when WRITABLE in `pvMetas`!), every present account `k ≠ vaultKey`,
+and ensures absent keys `k ≠ vaultKey` never acquire nonzero owner/data. -/
 theorem pv_takeover_commit_frame {vaultProgId vaultKey : Pubkey} {c : Chain}
     {pvMetas : List TxAccMeta} {pvSigners : List Pubkey} {pvIx : ByteArray} {tPv : SvmState}
     (bPv : TxSlotBundle c pvMetas pvSigners pvIx vaultProgId 13)
@@ -34,7 +35,9 @@ theorem pv_takeover_commit_frame {vaultProgId vaultKey : Pubkey} {c : Chain}
     let cPv := commitTx c pvMetas pvSigners tPv
     VaultLiveAt vaultProgId vaultKey cPv ∧
     vaultTotalShares cPv vaultKey = vaultTotalShares c vaultKey ∧
-    (∀ k a, c.accts k = some a → k ≠ vaultKey → cPv.accts k = c.accts k) := by
+    (∀ k a, c.accts k = some a → k ≠ vaultKey → cPv.accts k = c.accts k) ∧
+    (∀ k a, c.accts k = none → k ≠ vaultKey → cPv.accts k = some a →
+      a.owner = Pubkey.zero ∧ a.data.size = 0) := by
   have hV := bPv.validInputWithCpi deferredCoreCpiHandler
   have hLen13 : 13 ≤ bPv.specs.length := by
     simpa only [TxSlotBundle.specs, txAccSpecs_length] using bPv.hLen
@@ -165,9 +168,75 @@ theorem pv_takeover_commit_frame {vaultProgId vaultKey : Pubkey} {c : Chain}
     change (tPv.readU64 (bPv.dataPtr 0 + PvOff.totalShares)).toNat = _
     rw [hTot]
     exact hPreTot
-  exact ⟨⟨hV'.1, hTotEq.symm ▸ hPos⟩, hTotEq, hOther⟩
+  have hAbsent : ∀ k a, c.accts k = none → k ≠ vaultKey →
+      (commitTx c pvMetas pvSigners tPv).accts k = some a →
+      a.owner = Pubkey.zero ∧ a.data.size = 0 := by
+    have hFrSlots : ∀ x, ACC_MEM_LO.toNat ≤ x.toNat → ¬ bPv.inDirtySlots [0] x → tPv.mem x = bPv.sPre.mem x :=
+      fun x hLo hOut => hFr x (fun h => h.elim (by omega) fun hW => hOut ⟨0, by simp, hNd 0, by
+        unfold inSpan at hW
+        rw [hFeesAdd] at hW
+        change (bPv.slotPtr 0).toNat + 368 ≤ x.toNat ∧ x.toNat < (bPv.slotPtr 0).toNat + 368 + 16 at hW
+        unfold inSlotFull inSpanNat
+        dsimp only [Fin.val_zero]
+        rw [hAcct0, vSz, h304, hPad]
+        omega⟩)
+    have hAvoid := AgaveAuto.SlotsAvoid.of_dirtySlots (b := bPv) (dirty := fun p => p = vaultKey)
+      (slots := [0]) (fun i hi => by
+        have h0 : i = 0 := Fin.ext (List.mem_singleton.mp hi)
+        subst h0
+        exact hKey0)
+    intro k a hNone hNe hPost
+    exact commitTx_preserves_universal_acct_pred
+      (fun p acct => c.accts p = none → p ≠ vaultKey → acct.owner = Pubkey.zero ∧ acct.data.size = 0)
+      (fun _ _ _ h => h) (fun _ _ _ _ => ⟨rfl, rfl⟩)
+      c pvMetas pvSigners pvIx vaultProgId defaultCpiHandler tPv _ bPv.hB
+      (fun _ _ h e => nomatch h.symm.trans e) hFrSlots
+      (fun _ j hj hKeyJ ndj _ ⟨x, hx, hw⟩ _ hNeV => (hAvoid j hj ndj (hKeyJ ▸ hNeV) x (hKeyJ ▸ hx) hw).elim)
+      k a hPost hNone hNe
+  exact ⟨⟨hV'.1, hTotEq.symm ▸ hPos⟩, hTotEq, hOther, hAbsent⟩
+
+/-- Outer `handleVaultTakeoverLiquidate` (under `deferredCoreCpiHandler`) preserves `w.Inv`
+(derived directly from `pv_takeover_commit_frame` — zero assumed `hInv` on the intermediate state!
+Issue #150). -/
+theorem pv_takeover_preserves_world_inv {w : TypedWorld} {vaultProgId vaultKey : Pubkey} {c : Chain}
+    {pvMetas : List TxAccMeta} {pvSigners : List Pubkey} {pvIx : ByteArray} {tPv : SvmState}
+    (hVaultNeCore : vaultProgId ≠ w.progId) (hVaultNeSpl : vaultProgId ≠ splTokenProgId)
+    (bPv : TxSlotBundle c pvMetas pvSigners pvIx vaultProgId 13)
+    (hNd : ∀ i : Fin 13, bPv.nonDup i = true) (hKey0 : bPv.key 0 = vaultKey)
+    (hw0 : WritableSlot bPv 0) (hLive : VaultLiveAt vaultProgId vaultKey c)
+    (hRun : handleVaultTakeoverLiquidate ACC_MEM_LO
+      (serializeTxWithCpi c pvMetas pvSigners pvIx vaultProgId deferredCoreCpiHandler) =
+        .ok () tPv)
+    (hInv : w.Inv c) : w.Inv (commitTx c pvMetas pvSigners tPv) := by
+  obtain ⟨hLivePv, _, hOther, hAbsent⟩ := pv_takeover_commit_frame bPv hNd hKey0 hw0 hLive hRun
+  obtain ⟨⟨va, hva, vOwn, _, _⟩, _⟩ := id hLive
+  obtain ⟨⟨va', hva', vOwn', _, _⟩, _⟩ := id hLivePv
+  obtain ⟨dA, vA, hD, hDl, hVk, hBk, hV, hVi, hMint, hOwn, hDel, hBack, hMk, hPf⟩ := hInv
+  have hDexNe : w.dexKey ≠ vaultKey := fun hEq =>
+    hVaultNeCore (vOwn.symm.trans (Option.some.inj ((hEq ▸ hD).symm.trans hva) ▸ hDl.1))
+  have hVltNe : w.vaultKey ≠ vaultKey := fun hEq =>
+    hVaultNeSpl (vOwn.symm.trans (Option.some.inj ((hEq ▸ hV).symm.trans hva) ▸ hVi.1))
+  have hBacktrack {k : Pubkey} {a : ChainAcct}
+      (hLk : (commitTx c pvMetas pvSigners tPv).accts k = some a)
+      (hOwnA : a.owner = w.progId) (hSzPos : 0 < a.data.size) : c.accts k = some a := by
+    have hNeV : k ≠ vaultKey := fun hEq =>
+      hVaultNeCore (vOwn'.symm.trans (Option.some.inj ((hEq ▸ hLk).symm.trans hva') ▸ hOwnA))
+    cases hPre : c.accts k with
+    | none =>
+      have hZ := (hAbsent k a hPre hNeV hLk).2
+      omega
+    | some a0 =>
+      have hEq := (hOther k a0 hPre hNeV).symm.trans hLk
+      rw [hPre] at hEq
+      cases Option.some.inj hEq
+      rfl
+  refine ⟨dA, vA, (hOther w.dexKey dA hD hDexNe).trans hD, hDl, hVk, hBk,
+    (hOther w.vaultKey vA hV hVltNe).trans hV, hVi, hMint, hOwn, hDel, hBack,
+    fun k a hLk hM hDex => hMk k a (hBacktrack hLk hM.1 (hM.2.1 ▸ by decide)) hM hDex,
+    fun k a hLk hP hDex => hPf k a (hBacktrack hLk hP.1 (hP.2.1 ▸ by decide)) hP hDex⟩
 
 #print axioms pv_takeover_commit_frame
+#print axioms pv_takeover_preserves_world_inv
 
 end Percolator.Verify.TypedVaultLpTakeoverLink
 

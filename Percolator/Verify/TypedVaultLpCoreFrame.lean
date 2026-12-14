@@ -2,14 +2,15 @@ import Percolator.Verify.TypedVaultLpNavMath
 import Percolator.Verify.TypedOpenOwnerScopedNi
 
 /-!
-Core commit-frame helpers and Insurance/Reward/Deposit Core CPI deltas (Issue #131).
+Core commit-frame helpers and Insurance/Reward/Deposit Core CPI deltas supporting BOTH classic SPL
+Token AND Token-2022 (Issues #131, #150).
 
-Proves directly from compiled Core handlers (zero assumed frame predicates) that:
-1. `handleDepositCollateral` yields either stutter or exact `PositiveCollateralDelta` (even when
-   `vaultAuthPda ∈ signers`), preserving every foreign-owned account (`vaultProgId`).
+Proves directly from compiled Core handlers (zero assumed frame predicates, zero SPL-only guard) that:
+1. `handleDepositCollateral` yields either owner/data stutter or exact `PositiveCollateralDelta`
+   (even when `vaultAuthPda ∈ signers`), preserving every foreign-owned account (`vaultProgId`).
 2. All five Core CPIs invoked by `InsuranceModule` and `RewardModule` (`depositInsurance`,
    `withdrawInsurance`, `claimReward`, `depositBuffer`, `withdrawBuffer`) preserve both
-   `OpenPortfolioAt` and every foreign-owned account byte-for-byte.
+   `OpenPortfolioAt` and every foreign-owned account's `owner` and `data`.
 -/
 
 set_option autoImplicit false
@@ -75,115 +76,70 @@ theorem OpenPortfolioAt.of_matcherBindDelta {p d o k newCtx : Pubkey} {c post : 
   unfold VaultRealizedEquity
   rw [hHdr]
 
-/-- Any account absent from `dirty` slots whose memory agrees with `b.sPre` commits unchanged. -/
-theorem commit_stutter_of_dirty_slots {c : AccountDb} {metas : List TxAccMeta}
-    {signers : List Pubkey} {ix : ByteArray} {pid key : Pubkey} {n : Nat} {post : SvmState}
-    (b : TxSlotBundle c metas signers ix pid n) {dirty : List (Fin n)}
-    (frame : ∀ x, ACC_MEM_LO.toNat ≤ x.toNat →
-      ¬ b.inDirtySlots (dirty.map Fin.val) x → post.mem x = b.sPre.mem x)
-    (clean : ∀ i ∈ dirty, key ≠ b.key i) {before : ChainAcct} (lookup : c.accts key = some before) :
-    (commitTx c metas signers post).accts key = some before := by
-  apply commitTx_acct_unchanged_of_mem_agree c metas signers ix pid post key before b.hB lookup
-  intro j hj same nd _ x hx
-  have info := serializeTx_slot_info c metas signers ix pid b.hB hj nd
-  have original : c.acctOrEmpty (metas[j]'hj).key = before :=
-    AgaveAuto.acctOrEmpty_eq_of_lookup (same ▸ lookup)
-  have bound := info.2.1
-  rw [original] at bound
-  have off : (b.slotPtr j + 40).toNat = (b.slotPtr j).toNat + 40 :=
-    u64_add_toNat_noWrap (by
-      change (b.slotPtr j).toNat + 40 < 2 ^ 64
-      change (b.slotPtr j).toNat + 88 + before.data.size + _ < 2 ^ 64 at bound
-      omega)
-  have inside : inSlotFull (b.slotPtr j) before.data.size x := by
-    change inSpanNat (b.slotPtr j + 40) (48 + before.data.size) x at hx
-    unfold inSpanNat at hx
-    unfold inSlotFull inSpanNat
-    rw [off] at hx
-    omega
-  apply frame x (Nat.le_trans info.1 inside.1)
-  rintro ⟨i, member, ndi, hit⟩
-  obtain ⟨k, hk, eq⟩ := List.mem_map.mp member
-  have sameIndex : k = i := Fin.ext eq
-  subst k
-  have ne : i.val ≠ j := by
-    intro eq
-    apply clean i hk
-    apply Eq.symm
-    change (metas[i.val]'(Nat.lt_of_lt_of_le i.isLt b.hLen)).key = key
-    simpa only [eq] using same
-  exact inSlotFull_disjoint_of_ne c metas signers ix pid b.hB
-    (Nat.lt_of_lt_of_le i.isLt b.hLen) hj ne (b.hNonDup i ndi) nd (original ▸ inside) hit
-
-/-- Any account outside the four dirty slots of a classic-SPL Core vault op is untouched. -/
-theorem core_vault_clean_key {α : Type} {codec : TypedStructCodec α}
+/-- Any account outside slots `{0, 1}` whose owner is neither SPL Token nor Token-2022 preserves
+`owner` and `data` across any Core vault op (BOTH classic SPL Token AND Token-2022!). -/
+theorem core_vault_preserves_owner_data {α : Type} {codec : TypedStructCodec α}
     {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
     {pid key : Pubkey} {before : ChainAcct} {post : SvmState}
     {b : TxSlotBundle c metas signers ix pid 7} {src dst mint : Fin 7} {amount : UInt64}
     {du : Dex → Dex} {su : α → α}
     (pg : PostGen codec b src dst mint amount du su defaultCpiHandler post)
-    (hTok1 : b.key 6 = splTokenProgId) (lookup : c.accts key = some before)
-    (hNe0 : key ≠ b.key 0) (hNe1 : key ≠ b.key 1)
-    (hNeSrc : key ≠ b.key src) (hNeDst : key ≠ b.key dst) :
-    (commitTx c metas signers post).accts key = some before := by
-  have _ := pg.spl hTok1
-  refine commit_stutter_of_dirty_slots b (dirty := [0, 1, src, dst]) ?_ ?_ lookup
-  · intro x hLo hOut
-    apply pg.frameSlots x hLo
-    intro hit
-    apply hOut
-    rcases hit with hD | ⟨i, hm, nd, hIn⟩
-    · obtain ⟨i, hm, nd, hIn⟩ := b.inDirtyDataSlots_sub_inDirtySlots hD
-      exact ⟨i, by simpa using List.mem_append_left [src.val, dst.val] hm, nd, hIn⟩
-    · exact ⟨i, by simpa using List.mem_append_right [0, 1] hm, nd, hIn⟩
-  · intro i hm
-    rcases (by simpa using hm : i = 0 ∨ i = 1 ∨ i = src ∨ i = dst) with rfl | rfl | rfl | rfl
-    · exact hNe0
-    · exact hNe1
-    · exact hNeSrc
-    · exact hNeDst
+    (lookup : c.accts key = some before) (hNe0 : key ≠ b.key 0) (hNe1 : key ≠ b.key 1)
+    (hNeSpl : before.owner ≠ splTokenProgId) (hNe22 : before.owner ≠ splToken2022ProgId) :
+    ∃ after, (commitTx c metas signers post).accts key = some after ∧
+      after.owner = before.owner ∧ after.data = before.data := by
+  by_cases hs : key = b.key src
+  · rcases pg.tokProg with hTok1 | hTok22
+    · have hRead : b.acct src = before := by simp only [TxSlotBundle.acct, Chain.acctOrEmpty, ← hs, lookup]
+      exact False.elim (hNeSpl (hRead ▸ (pg.spl hTok1).srcOwner))
+    · have hRead : b.acct src = before := by simp only [TxSlotBundle.acct, Chain.acctOrEmpty, ← hs, lookup]
+      obtain ⟨a', h1, h2, h3⟩ := (pg.tok22Keep hTok22 src (Or.inl rfl) (hRead ▸ hNe22)).1 before (hs ▸ lookup)
+      exact ⟨a', hs ▸ h1, h2, h3⟩
+  · by_cases hd : key = b.key dst
+    · rcases pg.tokProg with hTok1 | hTok22
+      · have hRead : b.acct dst = before := by simp only [TxSlotBundle.acct, Chain.acctOrEmpty, ← hd, lookup]
+        exact False.elim (hNeSpl (hRead ▸ (pg.spl hTok1).dstOwner))
+      · have hRead : b.acct dst = before := by simp only [TxSlotBundle.acct, Chain.acctOrEmpty, ← hd, lookup]
+        obtain ⟨a', h1, h2, h3⟩ := (pg.tok22Keep hTok22 dst (Or.inr rfl) (hRead ▸ hNe22)).1 before (hd ▸ lookup)
+        exact ⟨a', hd ▸ h1, h2, h3⟩
+    · exact pg.others key before hNe0 hNe1 hs hd lookup
 
-/-- Classic-SPL `handleDepositCollateral` (for ANY `signers`, including `vaultAuthPda`) yields
-either stutter or exact `PositiveCollateralDelta`, preserving `OpenPortfolioAt` and every
-foreign-owned account (`foreignProg ≠ w.progId`, `foreignProg ≠ splTokenProgId`). -/
+/-- `handleDepositCollateral` (classic SPL OR Token-2022, for ANY `signers` including `vaultAuthPda`)
+yields either owner/data stutter or exact `PositiveCollateralDelta`, preserving `OpenPortfolioAt`
+and every foreign-owned account (`foreignProg ∉ {w.progId, splTokenProgId, splToken2022ProgId}`). -/
 theorem core_depositCollateral_signed_delta {w : TypedWorld} {c : AccountDb}
     {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
     {ownerKey pKey : Pubkey} {pre : ChainAcct} {post : SvmState}
+    (hProgNeSpl : w.progId ≠ splTokenProgId)
     (portfolio : OpenPortfolioAt w.progId w.dexKey ownerKey c pKey)
     (lookup : c.accts pKey = some pre) (bounds : AgaveTxBounds c metas signers ix)
-    (hTok : ∀ b : TxSlotBundle c metas signers ix w.progId 7, b.key 6 = splTokenProgId)
     (run : handleDepositCollateral ACC_MEM_LO (serializeTx c metas signers ix w.progId) = .ok () post) :
     ∃ after, (commitTx c metas signers post).accts pKey = some after ∧
-      (((¬ ∀ b : TxSlotBundle c metas signers ix w.progId 7, pKey = b.key 1) ∧ after = pre) ∨
+      (((¬ ∀ b : TxSlotBundle c metas signers ix w.progId 7, pKey = b.key 1) ∧
+          after.owner = pre.owner ∧ after.data = pre.data) ∨
         PositiveCollateralDelta pre after (byteArrayReadU64 ix 1)) ∧
       OpenPortfolioAt w.progId w.dexKey ownerKey (commitTx c metas signers post) pKey ∧
       ∀ (foreignProg fk : Pubkey) (fa : ChainAcct),
-        foreignProg ≠ w.progId → foreignProg ≠ splTokenProgId →
+        foreignProg ≠ w.progId → foreignProg ≠ splTokenProgId → foreignProg ≠ splToken2022ProgId →
         c.accts fk = some fa → fa.owner = foreignProg →
-        (commitTx c metas signers post).accts fk = some fa := by
+        ∃ fa', (commitTx c metas signers post).accts fk = some fa' ∧
+          fa'.owner = fa.owner ∧ fa'.data = fa.data := by
   have hPol := defaultCpiHandler_satisfies_cpiPolicyAgave w.progId
   obtain ⟨b, _, hPos, _, _, preG, res, legs, hNoWrap⟩ :=
     handleDepositCollateral_complete_noWrap bounds hPol w.hProgNe2022 run
-  have hTok1 := hTok b
-  have hSpl := res.1.spl hTok1
   have hForeign : ∀ (foreignProg fk : Pubkey) (fa : ChainAcct),
-      foreignProg ≠ w.progId → foreignProg ≠ splTokenProgId →
+      foreignProg ≠ w.progId → foreignProg ≠ splTokenProgId → foreignProg ≠ splToken2022ProgId →
       c.accts fk = some fa → fa.owner = foreignProg →
-      (commitTx c metas signers post).accts fk = some fa := by
-    intro fp fk fa hNeCore hNeSpl hFk hOwn
-    refine core_vault_clean_key res.1 hTok1 hFk ?_ ?_ ?_ ?_
+      ∃ fa', (commitTx c metas signers post).accts fk = some fa' ∧
+        fa'.owner = fa.owner ∧ fa'.data = fa.data := by
+    intro fp fk fa hNeCore hNeSpl hNe22 hFk hOwn
+    refine core_vault_preserves_owner_data res.1 hFk ?_ ?_ (hOwn.symm ▸ hNeSpl) (hOwn.symm ▸ hNe22)
     · intro hEq
       have hRead : b.acct 0 = fa := by simp only [TxSlotBundle.acct, Chain.acctOrEmpty, ← hEq, hFk]
       exact hNeCore (hOwn.symm.trans (hRead ▸ preG.dexOwner))
     · intro hEq
       have hRead : b.acct 1 = fa := by simp only [TxSlotBundle.acct, Chain.acctOrEmpty, ← hEq, hFk]
       exact hNeCore (hOwn.symm.trans (hRead ▸ preG.stOwner))
-    · intro hEq
-      have hRead : b.acct 3 = fa := by simp only [TxSlotBundle.acct, Chain.acctOrEmpty, ← hEq, hFk]
-      exact hNeSpl (hOwn.symm.trans (hRead ▸ hSpl.srcOwner))
-    · intro hEq
-      have hRead : b.acct 5 = fa := by simp only [TxSlotBundle.acct, Chain.acctOrEmpty, ← hEq, hFk]
-      exact hNeSpl (hOwn.symm.trans (hRead ▸ hSpl.dstOwner))
   by_cases hHit : pKey = b.key 1
   · obtain ⟨after, hCom, hOwn, hSz, hHdr⟩ := res.1.stateCommit
     change pflOf after = { pflOf (b.acct 1) with
@@ -203,81 +159,67 @@ theorem core_depositCollateral_signed_delta {w : TypedWorld} {c : AccountDb}
       OpenPortfolioAt.of_positiveCollateralDelta portfolio lookup hCom hCred, hForeign⟩
   · obtain ⟨a, old, live, hDex, hOwnP⟩ := portfolio
     cases Option.some.inj (old.symm.trans lookup)
-    have hClean : (commitTx c metas signers post).accts pKey = some pre := by
-      refine core_vault_clean_key res.1 hTok1 lookup ?_ hHit ?_ ?_
-      · intro hEq
-        have hRead : b.acct 0 = pre := by simp only [TxSlotBundle.acct, Chain.acctOrEmpty, ← hEq, lookup]
-        exact (by decide : Dex.size.toNat ≠ portfolioLayout.totalSize.toNat)
-          ((preG.dexSize.symm.trans (congrArg (fun x => x.data.size) hRead)).trans live.2.1)
-      · intro hEq
-        have hRead : b.acct 3 = pre := by simp only [TxSlotBundle.acct, Chain.acctOrEmpty, ← hEq, lookup]
-        exact (by decide : (165 : Nat) ≠ portfolioLayout.totalSize.toNat)
-          ((hSpl.srcSize.symm.trans (congrArg (fun x => x.data.size) hRead)).trans live.2.1)
-      · intro hEq
-        have hRead : b.acct 5 = pre := by simp only [TxSlotBundle.acct, Chain.acctOrEmpty, ← hEq, lookup]
-        exact (by decide : (165 : Nat) ≠ portfolioLayout.totalSize.toNat)
-          ((hSpl.dstSize.symm.trans (congrArg (fun x => x.data.size) hRead)).trans live.2.1)
-    exact ⟨pre, hClean, Or.inl ⟨fun h => hHit (h b), rfl⟩, ⟨pre, hClean, live, hDex, hOwnP⟩, hForeign⟩
+    obtain ⟨after, hClean, hOwnA, hDataA⟩ := core_vault_preserves_owner_data res.1 lookup (by
+      intro hEq
+      have hRead : b.acct 0 = pre := by simp only [TxSlotBundle.acct, Chain.acctOrEmpty, ← hEq, lookup]
+      exact (by decide : Dex.size.toNat ≠ portfolioLayout.totalSize.toNat)
+        ((preG.dexSize.symm.trans (congrArg (fun x => x.data.size) hRead)).trans live.2.1))
+      hHit (live.1.symm ▸ hProgNeSpl) (live.1.symm ▸ w.hProgNe2022)
+    have hPflEq : pflOf after = pflOf pre := by simp only [pflOf, hDataA]
+    exact ⟨after, hClean, Or.inl ⟨fun h => hHit (h b), hOwnA, hDataA⟩,
+      ⟨after, hClean, ⟨hOwnA.trans live.1, hDataA ▸ live.2.1, hPflEq ▸ live.2.2⟩,
+        hPflEq ▸ hDex, hPflEq ▸ hOwnP⟩, hForeign⟩
 
-/-- Helper for market-level Core ops (`deposit/withdraw Insurance/Buffer`, `claimReward`):
-preserves any `OpenPortfolioAt` AND any `foreignProg`-owned account byte-for-byte. -/
+/-- Helper for market-level Core ops (`deposit/withdraw Insurance/Buffer`, `claimReward`) supporting
+BOTH classic SPL Token AND Token-2022: preserves any `OpenPortfolioAt` AND every `foreignProg`-owned
+account's `owner` and `data`. -/
 theorem core_market_vault_op_preserves {w : TypedWorld} {c : AccountDb}
     {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
     {ownerKey pKey : Pubkey} {pre : ChainAcct} {post : SvmState}
     {b : TxSlotBundle c metas signers ix w.progId 7} {src dst mint : Fin 7} {amount : UInt64}
     {du : Dex → Dex} {mu : Market → Market}
+    (hProgNeSpl : w.progId ≠ splTokenProgId)
     (portfolio : OpenPortfolioAt w.progId w.dexKey ownerKey c pKey)
     (lookup : c.accts pKey = some pre)
     (preG : PreGen (svm_codec Market) b Market.size MAGIC_MARKET)
-    (pg : PostGen (svm_codec Market) b src dst mint amount du mu defaultCpiHandler post)
-    (hTok1 : b.key 6 = splTokenProgId) :
-    (commitTx c metas signers post).accts pKey = some pre ∧
+    (pg : PostGen (svm_codec Market) b src dst mint amount du mu defaultCpiHandler post) :
+    (∃ after, (commitTx c metas signers post).accts pKey = some after ∧
+      after.owner = pre.owner ∧ after.data = pre.data) ∧
     OpenPortfolioAt w.progId w.dexKey ownerKey (commitTx c metas signers post) pKey ∧
     ∀ (foreignProg fk : Pubkey) (fa : ChainAcct),
-      foreignProg ≠ w.progId → foreignProg ≠ splTokenProgId →
+      foreignProg ≠ w.progId → foreignProg ≠ splTokenProgId → foreignProg ≠ splToken2022ProgId →
       c.accts fk = some fa → fa.owner = foreignProg →
-      (commitTx c metas signers post).accts fk = some fa := by
-  have hSpl := pg.spl hTok1
+      ∃ fa', (commitTx c metas signers post).accts fk = some fa' ∧
+        fa'.owner = fa.owner ∧ fa'.data = fa.data := by
   obtain ⟨a, old, live, hDex, hOwnP⟩ := portfolio
   cases Option.some.inj (old.symm.trans lookup)
-  have hPfl : (commitTx c metas signers post).accts pKey = some pre := by
-    refine core_vault_clean_key pg hTok1 lookup ?_ ?_ ?_ ?_
-    · intro hEq
-      have hRead : b.acct 0 = pre := by simp only [TxSlotBundle.acct, Chain.acctOrEmpty, ← hEq, lookup]
-      exact (by decide : Dex.size.toNat ≠ portfolioLayout.totalSize.toNat)
-        ((preG.dexSize.symm.trans (congrArg (fun x => x.data.size) hRead)).trans live.2.1)
-    · intro hEq
-      have hRead : b.acct 1 = pre := by simp only [TxSlotBundle.acct, Chain.acctOrEmpty, ← hEq, lookup]
-      exact (by decide : Market.size.toNat ≠ portfolioLayout.totalSize.toNat)
-        ((preG.stSize.symm.trans (congrArg (fun x => x.data.size) hRead)).trans live.2.1)
-    · intro hEq
-      have hRead : b.acct src = pre := by simp only [TxSlotBundle.acct, Chain.acctOrEmpty, ← hEq, lookup]
-      exact (by decide : (165 : Nat) ≠ portfolioLayout.totalSize.toNat)
-        ((hSpl.srcSize.symm.trans (congrArg (fun x => x.data.size) hRead)).trans live.2.1)
-    · intro hEq
-      have hRead : b.acct dst = pre := by simp only [TxSlotBundle.acct, Chain.acctOrEmpty, ← hEq, lookup]
-      exact (by decide : (165 : Nat) ≠ portfolioLayout.totalSize.toNat)
-        ((hSpl.dstSize.symm.trans (congrArg (fun x => x.data.size) hRead)).trans live.2.1)
-  refine ⟨hPfl, ⟨pre, hPfl, live, hDex, hOwnP⟩, ?_⟩
-  intro fp fk fa hNeCore hNeSpl hFk hOwn
-  refine core_vault_clean_key pg hTok1 hFk ?_ ?_ ?_ ?_
+  obtain ⟨after, hPfl, hOwnA, hDataA⟩ := core_vault_preserves_owner_data pg lookup (by
+    intro hEq
+    have hRead : b.acct 0 = pre := by simp only [TxSlotBundle.acct, Chain.acctOrEmpty, ← hEq, lookup]
+    exact (by decide : Dex.size.toNat ≠ portfolioLayout.totalSize.toNat)
+      ((preG.dexSize.symm.trans (congrArg (fun x => x.data.size) hRead)).trans live.2.1))
+    (by
+    intro hEq
+    have hRead : b.acct 1 = pre := by simp only [TxSlotBundle.acct, Chain.acctOrEmpty, ← hEq, lookup]
+    exact (by decide : Market.size.toNat ≠ portfolioLayout.totalSize.toNat)
+      ((preG.stSize.symm.trans (congrArg (fun x => x.data.size) hRead)).trans live.2.1))
+    (live.1.symm ▸ hProgNeSpl) (live.1.symm ▸ w.hProgNe2022)
+  have hPflEq : pflOf after = pflOf pre := by simp only [pflOf, hDataA]
+  refine ⟨⟨after, hPfl, hOwnA, hDataA⟩,
+    ⟨after, hPfl, ⟨hOwnA.trans live.1, hDataA ▸ live.2.1, hPflEq ▸ live.2.2⟩,
+      hPflEq ▸ hDex, hPflEq ▸ hOwnP⟩, ?_⟩
+  intro fp fk fa hNeCore hNeSpl hNe22 hFk hOwn
+  refine core_vault_preserves_owner_data pg hFk ?_ ?_ (hOwn.symm ▸ hNeSpl) (hOwn.symm ▸ hNe22)
   · intro hEq
     have hRead : b.acct 0 = fa := by simp only [TxSlotBundle.acct, Chain.acctOrEmpty, ← hEq, hFk]
     exact hNeCore (hOwn.symm.trans (hRead ▸ preG.dexOwner))
   · intro hEq
     have hRead : b.acct 1 = fa := by simp only [TxSlotBundle.acct, Chain.acctOrEmpty, ← hEq, hFk]
     exact hNeCore (hOwn.symm.trans (hRead ▸ preG.stOwner))
-  · intro hEq
-    have hRead : b.acct src = fa := by simp only [TxSlotBundle.acct, Chain.acctOrEmpty, ← hEq, hFk]
-    exact hNeSpl (hOwn.symm.trans (hRead ▸ hSpl.srcOwner))
-  · intro hEq
-    have hRead : b.acct dst = fa := by simp only [TxSlotBundle.acct, Chain.acctOrEmpty, ← hEq, hFk]
-    exact hNeSpl (hOwn.symm.trans (hRead ▸ hSpl.dstOwner))
 
 #print axioms OpenPortfolioAt.of_negativeCollateralDelta
 #print axioms OpenPortfolioAt.of_matcherBindDelta
-#print axioms commit_stutter_of_dirty_slots
-#print axioms core_vault_clean_key
+#print axioms core_vault_preserves_owner_data
 #print axioms core_depositCollateral_signed_delta
 #print axioms core_market_vault_op_preserves
 

@@ -15,8 +15,8 @@ open LeanSVM LeanSVM.Verify Percolator Percolator.PercolatorVault Percolator.Cor
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedCoreOwnerScopedNi
 open Percolator.Verify.TypedOpenOwnerScopedNi Percolator.Verify.TypedShareLedgerTrace
 open Percolator.Verify.TypedVaultLpNavMath Percolator.Verify.TypedVaultLpDeferredCpi
-open Percolator.Verify.TypedVaultLpDepositLink Percolator.Verify.TypedVaultLpStep
-open Percolator.Verify.TypedVaultLpWitnessFixture
+open Percolator.Verify.TypedVaultLpDepositLink Percolator.Verify.TypedVaultLpCoreCpi
+open Percolator.Verify.TypedVaultLpStep Percolator.Verify.TypedVaultLpWitnessFixture
 
 private theorem sampleAccts0_stride_all :
     sampleAccts0.all
@@ -81,8 +81,12 @@ private theorem depCore_in_db0_all :
 Finding #1 non-vacuity (`deposit` is genuinely inhabitable with `amount = 250000`) and Finding #3
 writable outer LP portfolio support. -/
 theorem witness_vaultDepositCpi_step :
-    ∃ c', VaultLpStep sampleVaultLpConfig sampleOtherRecKey sampleOtherLpOwner .capitalFlow
-      sampleDb0 c' := by
+    ∃ c' postPfl,
+      VaultLpStep sampleVaultLpConfig sampleOtherRecKey sampleOtherLpOwner .capitalFlow
+        sampleDb0 c' ∧
+      vaultTotalShares c' sampleVaultKey = 1250000 ∧
+      c'.accts sampleLpPflKey = some postPfl ∧
+      VaultRealizedEquity postPfl = 1250000 := by
   obtain ⟨tPv, hPvRun⟩ := depPv_run_ok
   obtain ⟨tCore, hCoreRun⟩ := depCore_run_ok
   let bPv : TxSlotBundle sampleDb0 depPvMetas depPvSigners depPvIx sampleVaultLpConfig.vaultProgId 10 :=
@@ -100,7 +104,7 @@ theorem witness_vaultDepositCpi_step :
   have hLinkPv := pv_deposit_commit_supply_and_nav bPv (fun _ => rfl) rfl rfl hHw0
     (by decide) sample_vault_live.1 sample_pfl_lk (by decide +kernel)
     ⟨fun _ => by decide, by decide⟩ hPvRun
-  obtain ⟨_, _, _, _, _, _, hFrame⟩ := hLinkPv
+  obtain ⟨mintSh, hMintEq, hLive1, hTot1, _, hPfl1, hFrame⟩ := hLinkPv
   have hCoreEq : ∀ m ∈ depCoreMetas,
       (commitTx sampleDb0 depPvMetas depPvSigners tPv).accts m.key = sampleDb0.accts m.key := by
     intro m hm
@@ -118,14 +122,52 @@ theorem witness_vaultDepositCpi_step :
   have hRecNe : bPv.key 1 ≠ sampleOtherRecKey := by
     change sampleUser2RecKey ≠ sampleOtherRecKey
     decide
-  refine ⟨commitTx (commitTx sampleDb0 depPvMetas depPvSigners tPv) depCoreMetas depCoreSigners tCore,
+  have hStep : VaultLpStep sampleVaultLpConfig sampleOtherRecKey sampleOtherLpOwner .capitalFlow
+      sampleDb0 (commitTx (commitTx sampleDb0 depPvMetas depPvSigners tPv) depCoreMetas depCoreSigners tCore) :=
     .vaultDepositCpi depPvMetas depPvSigners depPvIx tPv bPv (fun _ => rfl) rfl rfl
       rfl hHw0 (by decide) hRecNe (fun _ _ => ⟨fun _ => by decide, by decide⟩)
-      hPvRun depCoreMetas depCoreSigners depCoreIx tCore (hBndLift depCore_bounds0) ?_
-      hCorePost⟩
-  refine ⟨by change sampleUser2Key ∈ depCoreSigners
-             decide, by decide, by decide, fun _ => ?_⟩
-  exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+      hPvRun depCoreMetas depCoreSigners depCoreIx tCore (hBndLift depCore_bounds0)
+      ⟨by change sampleUser2Key ∈ depCoreSigners
+          decide, by decide, by decide, fun _ => ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩⟩ hCorePost
+  have hOpen1 := TypedVaultLpStepProof.openPortfolio_of_owner_data sample_pfl_open sample_pfl_lk
+    (hPfl1.trans sample_pfl_lk) rfl rfl
+  obtain ⟨postPfl, hPostPfl, hCred, _, hFor⟩ :=
+    TypedVaultLpCoreFrame.core_depositCollateral_signed_delta (by decide) hOpen1
+      (hPfl1.trans sample_pfl_lk) (hBndLift depCore_bounds0) hCorePost
+  obtain ⟨⟨va1, hva1, vOwn1, _, _⟩, _⟩ := hLive1
+  obtain ⟨va2, hva2, _, hVaData⟩ := hFor sampleVaultProgId sampleVaultKey va1
+    sampleVaultLpConfig.hVaultNeCore sampleVaultLpConfig.hVaultNeSpl
+    sampleVaultLpConfig.hVaultNe2022 hva1 vOwn1
+  have hTot2 : vaultTotalShares
+      (commitTx (commitTx sampleDb0 depPvMetas depPvSigners tPv) depCoreMetas depCoreSigners tCore)
+      sampleVaultKey = 1250000 := by
+    have hva1' : (commitTx sampleDb0 depPvMetas depPvSigners tPv).accts sampleVaultKey = some va1 := hva1
+    have hVeq : vaultTotalShares
+        (commitTx (commitTx sampleDb0 depPvMetas depPvSigners tPv) depCoreMetas depCoreSigners tCore)
+        sampleVaultKey = vaultTotalShares (commitTx sampleDb0 depPvMetas depPvSigners tPv) sampleVaultKey := by
+      unfold vaultTotalShares Chain.acctOrEmpty
+      rw [hva2, hva1', hVaData]
+    have hTot0 : vaultTotalShares sampleDb0 sampleVaultKey = 1000000 := by
+      unfold vaultTotalShares Chain.acctOrEmpty
+      rw [sample_vault_lk]
+      decide +kernel
+    have hTot1' : vaultTotalShares (commitTx sampleDb0 depPvMetas depPvSigners tPv) sampleVaultKey =
+        vaultTotalShares sampleDb0 sampleVaultKey + mintSh.toNat := hTot1
+    have hEq0 : VaultRealizedEquity sampleLpPflAcct = 1000000 := by decide +kernel
+    have hAmt : (byteArrayReadU64 depPvIx 1).toNat = 250000 := by decide +kernel
+    rw [hVeq, hTot1', hTot0, hMintEq, hAmt]
+    change 1000000 + 250000 * vaultTotalShares sampleDb0 sampleVaultKey /
+      VaultRealizedEquity sampleLpPflAcct = 1250000
+    rw [hTot0, hEq0]
+  have hReal2 : VaultRealizedEquity postPfl = 1250000 := by
+    rcases hCred with ⟨hNo, _, _⟩ | hPos
+    · exact absurd (fun _ => rfl) hNo
+    · have hCap0 : (pflOf sampleLpPflAcct).capital.toNat = 1000000 := by decide +kernel
+      have hMm0 : (pflOf sampleLpPflAcct).totalLockedMm.toNat = 0 := by decide +kernel
+      have hAmt : (byteArrayReadU64 depCoreIx 1).toNat = 250000 := by decide +kernel
+      unfold VaultRealizedEquity
+      rw [hPos.2.2.2.2.1, congrArg PortfolioHeader.totalLockedMm hPos.2.2.2.1, hCap0, hMm0, hAmt]
+  exact ⟨_, postPfl, hStep, hTot2, hPostPfl, hReal2⟩
 
 #print axioms witness_vaultDepositCpi_step
 
