@@ -9,50 +9,71 @@ open Percolator.Verify.TypedWindDownAndLiveness Percolator.Verify.TypedWindDownT
 open Percolator.Verify.TypedGeneralLiveness
 open LeanSVM.Verify.WireAuto.CpiBufAuto
 
-/-- Timestamp-only freshness, including open legs. Live market checks require a nonzero context. -/
-theorem checkAllLegsFreshLoop_exists (p curSlot idx : UInt64) (s : SvmState)
-    (fresh : ∀ j : UInt64, idx.toNat ≤ j.toNat → j.toNat < 8 →
-      let l := Leg.read s (legPtrAt p j)
-      l.active ≠ 0 → l.side ≠ SIDE_FLAT → l.lastRefreshSlot = curSlot) :
-    ∃ t, checkAllLegsFreshLoop p 0 curSlot idx false s = .ok () t ∧ t = s := by
-  suffices run : checkAllLegsFreshLoop p 0 curSlot idx false s = .ok () s from ⟨s, run, rfl⟩
+private theorem cafl_compose (p freshCtx curSlot idx : UInt64) (s : SvmState)
+    (P : Nat → SvmState → Prop) (initial : P idx.toNat s)
+    (skip : ∀ (j : UInt64) t, idx.toNat ≤ j.toNat → j.toNat < 8 → P j.toNat t → P (j.toNat + 1) t)
+    (fresh : ∀ (j : UInt64) t, idx.toNat ≤ j.toNat → j.toNat < 8 → P j.toNat t →
+      let l := Leg.read t (legPtrAt p j)
+      l.active ≠ 0 → l.side ≠ SIDE_FLAT → l.lastRefreshSlot = curSlot)
+    (live : ∀ (j : UInt64) t, idx.toNat ≤ j.toNat → j.toNat < 8 → P j.toNat t →
+      let l := Leg.read t (legPtrAt p j)
+      l.active ≠ 0 → l.side ≠ SIDE_FLAT → freshCtx ≠ 0 →
+      ∃ u, verifyLegMktFresh p (legPtrAt p j) freshCtx curSlot false t = .ok () u ∧ P (j.toNat + 1) u) :
+    ∃ t, checkAllLegsFreshLoop p freshCtx curSlot idx false s = .ok () t ∧ P (max idx.toNat 8) t := by
   rw [checkAllLegsFreshLoop]
   by_cases hi : idx ≥ MAX_LEGS
   · simp only [hi, ↓reduceDIte]
-    rfl
+    exact ⟨s, rfl, (Nat.max_eq_left (ge8_of_ge hi)).symm ▸ initial⟩
   · simp only [hi, ↓reduceDIte]
     have h8 := lt8_of_not_ge hi
-    have _hn := succ_toNat h8
-    have next := checkAllLegsFreshLoop_exists p curSlot (idx + 1) s
-      (fun j hj hj8 => fresh j (by omega) hj8)
-    obtain ⟨t, next, ht⟩ := next
-    rw [ht] at next
-    have stamp := fresh idx (Nat.le_refl _) h8
+    have hn := succ_toNat h8
+    have next (t) (ht : P (idx.toNat + 1) t) :=
+      cafl_compose p freshCtx curSlot (idx + 1) t P (hn.symm ▸ ht)
+        (fun j u hj hj8 hu => skip j u (by omega) hj8 hu)
+        (fun j u hj hj8 hu => fresh j u (by omega) hj8 hu)
+        (fun j u hj hj8 hu => live j u (by omega) hj8 hu)
+    have endIdx : max (idx + 1).toNat 8 = max idx.toNat 8 := by omega
     by_cases ha : (Leg.read s (legPtrAt p idx)).active = 0
-    · change s.readU8 _ = 0 at ha
+    · obtain ⟨t, run, post⟩ := next s (skip idx s (Nat.le_refl _) h8 initial)
+      refine ⟨t, ?_, endIdx ▸ post⟩
       have hab : ¬ (s.readU8 (legPtrAt p idx + Leg.activeOff) != 0) = true := by
-        rw [ha]
-        decide
-      svm_fwd using [next]
-    · change s.readU8 _ ≠ 0 at ha
-      have hab : (s.readU8 (legPtrAt p idx + Leg.activeOff) != 0) = true := bne_iff_ne.mpr ha
-      by_cases hs : (Leg.read s (legPtrAt p idx)).side = SIDE_FLAT
-      · change s.readU8 _ = SIDE_FLAT at hs
+        simpa [Leg.read, Leg.activeOff] using ha
+      svm_fwd using [run]
+    · by_cases hs : (Leg.read s (legPtrAt p idx)).side = SIDE_FLAT
+      · obtain ⟨t, run, post⟩ := next s (skip idx s (Nat.le_refl _) h8 initial)
+        refine ⟨t, ?_, endIdx ▸ post⟩
+        have hab := bne_iff_ne.mpr (show s.readU8 _ ≠ 0 from ha)
         have hsb : ¬ (s.readU8 (legPtrAt p idx + Leg.sideOff) != SIDE_FLAT) = true := by
-          rw [hs]
-          decide
-        svm_fwd using [next]
-      · have ht := stamp ha hs
-        change s.readU8 _ ≠ SIDE_FLAT at hs
-        change s.readU64 _ = curSlot at ht
-        have hsb : (s.readU8 (legPtrAt p idx + Leg.sideOff) != SIDE_FLAT) = true := bne_iff_ne.mpr hs
-        have htb : (s.readU64 (legPtrAt p idx + Leg.lastRefreshSlotOff) == curSlot) = true := beq_iff_eq.mpr ht
-        svm_fwd using [next]
+          simp [show s.readU8 _ = SIDE_FLAT from hs]
+        svm_fwd using [run]
+      · have stamp := fresh idx s (Nat.le_refl _) h8 initial ha hs
+        have hab := bne_iff_ne.mpr (show s.readU8 _ ≠ 0 from ha)
+        have hsb := bne_iff_ne.mpr (show s.readU8 _ ≠ SIDE_FLAT from hs)
+        have htb := beq_iff_eq.mpr (show s.readU64 _ = curSlot from stamp)
+        by_cases hfc : freshCtx = 0
+        · obtain ⟨t, run, post⟩ := next s (skip idx s (Nat.le_refl _) h8 initial)
+          refine ⟨t, ?_, endIdx ▸ post⟩
+          have hcb : ¬ (freshCtx != 0) = true := by simp [hfc]
+          svm_fwd using [run]
+        · obtain ⟨u, check, hu⟩ := live idx s (Nat.le_refl _) h8 initial ha hs hfc
+          obtain ⟨t, run, post⟩ := next u hu
+          refine ⟨t, ?_, endIdx ▸ post⟩
+          have hcb := bne_iff_ne.mpr hfc
+          svm_fwd using [check, run]
 termination_by 8 - idx.toNat
 decreasing_by
   have h8 := lt8_of_not_ge hi
   have _hn := succ_toNat h8
   omega
+
+/-- Timestamp-only freshness, including open legs. Live market checks require a nonzero context. -/
+theorem checkAllLegsFreshLoop_exists (p curSlot idx : UInt64) (s : SvmState)
+    (fresh : ∀ j : UInt64, idx.toNat ≤ j.toNat → j.toNat < 8 →
+      let l := Leg.read s (legPtrAt p j)
+      l.active ≠ 0 → l.side ≠ SIDE_FLAT → l.lastRefreshSlot = curSlot) :
+    ∃ t, checkAllLegsFreshLoop p 0 curSlot idx false s = .ok () t ∧ t = s :=
+  cafl_compose p 0 curSlot idx s (fun _ t => t = s) rfl (fun _ _ _ _ h => h)
+    (fun j _ hj hj8 h => h ▸ fresh j hj hj8) (fun _ _ _ _ _ _ _ nz => absurd rfl nz)
 
 /-- Compose live market checks for every open leg. The indexed invariant transports supplied
 market facts and stack room across arithmetic writes. Inactive and flat siblings need no market. -/
@@ -67,82 +88,16 @@ theorem checkAllLegsFreshLoop_live_compose (p freshCtx curSlot idx : UInt64) (s 
       l.active ≠ 0 → l.side ≠ SIDE_FLAT →
       ∃ u, verifyLegMktFresh p (legPtrAt p j) freshCtx curSlot false t = .ok () u ∧ P (j.toNat + 1) u) :
     ∃ t, checkAllLegsFreshLoop p freshCtx curSlot idx false s = .ok () t ∧ P (max idx.toNat 8) t := by
-  rw [checkAllLegsFreshLoop]
-  by_cases hi : idx ≥ MAX_LEGS
-  · simp only [hi, ↓reduceDIte]
-    exact ⟨s, rfl, (Nat.max_eq_left (ge8_of_ge hi)).symm ▸ initial⟩
-  · simp only [hi, ↓reduceDIte]
-    have h8 := lt8_of_not_ge hi
-    have hn := succ_toNat h8
-    have next (t) (ht : P (idx.toNat + 1) t) :=
-      checkAllLegsFreshLoop_live_compose p freshCtx curSlot (idx + 1) t P (hn.symm ▸ ht) nonzero
-        (fun j u hj hj8 hu => skip j u (by omega) hj8 hu)
-        (fun j u hj hj8 hu => fresh j u (by omega) hj8 hu)
-        (fun j u hj hj8 hu => live j u (by omega) hj8 hu)
-    have endIdx : max (idx + 1).toNat 8 = max idx.toNat 8 := by omega
-    by_cases ha : (Leg.read s (legPtrAt p idx)).active = 0
-    · obtain ⟨t, run, post⟩ := next s (skip idx s (Nat.le_refl _) h8 initial)
-      refine ⟨t, ?_, endIdx ▸ post⟩
-      change s.readU8 _ = 0 at ha
-      have hab : ¬ (s.readU8 (legPtrAt p idx + Leg.activeOff) != 0) = true := by
-        rw [ha]
-        decide
-      svm_fwd using [run]
-    · by_cases hs : (Leg.read s (legPtrAt p idx)).side = SIDE_FLAT
-      · obtain ⟨t, run, post⟩ := next s (skip idx s (Nat.le_refl _) h8 initial)
-        refine ⟨t, ?_, endIdx ▸ post⟩
-        change s.readU8 _ ≠ 0 at ha
-        change s.readU8 _ = SIDE_FLAT at hs
-        have hab := bne_iff_ne.mpr ha
-        have hsb : ¬ (s.readU8 (legPtrAt p idx + Leg.sideOff) != SIDE_FLAT) = true := by
-          rw [hs]
-          decide
-        svm_fwd using [run]
-      · have stamp := fresh idx s (Nat.le_refl _) h8 initial ha hs
-        obtain ⟨u, check, hu⟩ := live idx s (Nat.le_refl _) h8 initial ha hs
-        obtain ⟨t, run, post⟩ := next u hu
-        refine ⟨t, ?_, endIdx ▸ post⟩
-        change s.readU8 _ ≠ 0 at ha
-        change s.readU8 _ ≠ SIDE_FLAT at hs
-        change s.readU64 _ = curSlot at stamp
-        have hab := bne_iff_ne.mpr ha
-        have hsb := bne_iff_ne.mpr hs
-        have htb := beq_iff_eq.mpr stamp
-        have hcb := bne_iff_ne.mpr nonzero
-        svm_fwd using [check, run]
-termination_by 8 - idx.toNat
-decreasing_by
-  have h8 := lt8_of_not_ge hi
-  have _hn := succ_toNat h8
-  omega
+  have _ := nonzero
+  exact cafl_compose p freshCtx curSlot idx s P initial skip fresh fun j t lo hi ht ha hs _ =>
+    live j t lo hi ht ha hs
 
 /-- The saturating loss calculation is total, even when the mathematical loss exceeds `u64`. -/
 theorem mulDiv64CeilSat_exists (a b d : UInt64) (s : SvmState) (hd : 0 < d.toNat)
     (room : StackRoom s 8) :
     ∃ q t, mulDiv64CeilSat a b d s = .ok q t ∧
       q.toNat = min (2 ^ 64 - 1) ((a.toNat * b.toNat + d.toNat - 1) / d.toNat) ∧ StepOK s t 8 := by
-  have total : ∃ q t, mulDiv64CeilSat a b d s = .ok q t := by
-    unfold mulDiv64CeilSat
-    split
-    · exact ⟨_, s, rfl⟩
-    rename_i hsmall
-    obtain ⟨q, t, run, _⟩ := mulDiv64_succeeds_full a b d s
-      (fun h => Nat.ne_of_gt hd (congrArg UInt64.toNat h))
-      (mulHi_lt (UInt64.not_le.mp hsmall)) room
-    let r := if q == 0xFFFFFFFFFFFFFFFF then 0xFFFFFFFFFFFFFFFF
-      else if (a ||| b) ≤ 0xFFFFFFFF then
-        if (a * b) % d == 0 then q else q + 1
-      else if q * d == a * b then q else q + 1
-    refine ⟨r, t, bind_step run ?_⟩
-    dsimp only [r]
-    split
-    · rfl
-    · split
-      · split
-        all_goals rfl
-      · split
-        all_goals rfl
-  obtain ⟨q, t, run⟩ := total
+  obtain ⟨q, t, run, _, _⟩ := ceil_sat_run (fun h => Nat.ne_of_gt hd (congrArg UInt64.toNat h)) room
   exact ⟨q, t, run, mulDiv64CeilSat_spec hd room run⟩
 
 open LeanSVM.Verify.DoStep LeanSVM.Verify.ChainLiveness LeanSVM.Input
@@ -160,26 +115,15 @@ local notation "adjusted" l:arg m:arg n:arg =>
 
 section StandaloneArithmetic
 variable {d m p lp : Ptr} {s0 s t : SvmState} {D : Dex} {M : Market} {H : PortfolioHeader} {L : Leg} {i : UInt64}
-private theorem ceilAlloc {a b d r : UInt64}
-    (run : LeanSVM.Math.mulDiv64Ceil a b d s = .ok r t) : t.txDataAllocated = s.txDataAllocated := by
-  unfold LeanSVM.Math.mulDiv64Ceil at run
-  obtain ⟨_, _, guard, afterGuard⟩ := (bind_ok_iff ..).mp run
-  obtain rfl := ((require_ok_iff ..).mp guard).2
-  split at afterGuard
-  · exact congrArg SvmState.txDataAllocated ((pure_ok_iff ..).mp afterGuard).2
-  obtain ⟨q, u, floor, tail⟩ := (bind_ok_iff ..).mp afterGuard
-  obtain rfl := SvmPeel.PureOp.pureM _ _ _ tail
-  rcases mulDiv64_state_eq _ _ _ _ _ _ floor with rfl | rfl
-  all_goals rfl
 open Core.Kernels in
 /-- `computeMarginWithAdlFloor` succeeds when its rounded requirement and ADL dust fit in `u64`. -/
 private theorem cmaf_ok (eff oi raw mark bps floor : UInt64) {s : SvmState} (hSp : MathSpecs.StackRoom s 16)
     (h1 : (eff.toNat * mark.toNat + 1000000 - 1) / 1000000 < 2 ^ 64)
     (h3 : marginReqNat eff.toNat mark.toNat bps.toNat + adlDustNat eff.toNat oi.toNat raw.toNat < 2 ^ 64) :
-    ∃ r t, computeMarginWithAdlFloor eff oi raw mark bps floor s = .ok r t ∧ t.txDataAllocated = s.txDataAllocated := by
+    ∃ r t, computeMarginWithAdlFloor eff oi raw mark bps floor s = .ok r t := by
   unfold computeMarginWithAdlFloor
   by_cases he : (eff == 0) = true
-  · exact ⟨0, s, by simp [he], rfl⟩
+  · exact ⟨0, s, by simp [he]⟩
   rw [ite_eq_right he]
   obtain ⟨q1, s1, r1, hq1, -, hs1, -⟩ := mulDiv64Ceil_succeeds_full eff mark POS_SCALE s (by decide) h1
     (hSp.mono (by omega))
@@ -194,22 +138,21 @@ private theorem cmaf_ok (eff oi raw mark bps floor : UInt64) {s : SvmState} (hSp
     rw [computeMarginReq, ite_eq_right he]
     exact bind_step r1 r2
   have hq2 := (computeMarginReq_spec hSp hReq).1
-  exact ⟨_, s2, bind_step hReq (bind_step (checkedAdd64_succeeds _ _ s2 (by
-    rwa [adlDustMargin_toNat, hq2])) rfl), (ceilAlloc r2).trans (ceilAlloc r1)⟩
+  exact ⟨_, s2, bind_step hReq (bind_step (checkedAdd64_succeeds _ _ s2 (by rwa [adlDustMargin_toNat, hq2])) rfl)⟩
 /-- `effQtyCeil` always succeeds (its ceiling quotient is at most `rawB`). -/
 private theorem effQtyCeil_ok (rawB oi raw : UInt64) {s : SvmState} (hSp : MathSpecs.StackRoom s 8) :
-    ∃ r s', Core.Kernels.effQtyCeil rawB oi raw s = .ok r s' ∧ s'.txDataAllocated = s.txDataAllocated := by
+    ∃ r s', Core.Kernels.effQtyCeil rawB oi raw s = .ok r s' := by
   unfold Core.Kernels.effQtyCeil
   split
-  · exact ⟨_, _, rfl, rfl⟩
+  · exact ⟨_, _, rfl⟩
   split
-  · exact ⟨_, _, rfl, rfl⟩
+  · exact ⟨_, _, rfl⟩
   rename_i hge
   have le := UInt64ArithAuto.mulDivCeil_le_left (a := rawB.toNat)
     (Nat.le_of_lt (UInt64.lt_iff_toNat_lt.mp (UInt64.not_le.mp hge)))
   obtain ⟨q, s', h, -⟩ := mulDiv64Ceil_succeeds_full rawB oi raw s (by simpa using ‹¬ (raw == 0) = true›)
     (Nat.lt_of_le_of_lt le rawB.toNat_lt) hSp
-  exact ⟨q, s', h, ceilAlloc h⟩
+  exact ⟨q, s', h⟩
 open Core.Kernels in
 /-- Run the same three arithmetic calls used by an active margin sync and its later freshness check. -/
 private theorem openMargins (hs : L.side ≠ SIDE_FLAT)
@@ -218,20 +161,20 @@ private theorem openMargins (hs : L.side ≠ SIDE_FLAT)
     ∃ eff a nM b nI t, effQtyCeil L.rawBasis (oiOf L M) (basisOf L M) s = .ok eff a ∧
       computeMarginWithAdlFloor eff (oiOf L M) (basisOf L M) M.markPrice M.mmBps M.minMm a = .ok nM b ∧
       computeMarginWithAdlFloor eff (oiOf L M) (basisOf L M) M.markPrice M.imBps M.minMm b = .ok nI t ∧
-      StepOK s a 8 ∧ StepOK a b 16 ∧ StepOK b t 16 ∧ t.txDataAllocated = s.txDataAllocated ∧
+      StepOK s a 8 ∧ StepOK a b 16 ∧ StepOK b t 16 ∧
       (adjusted L M nM).toNat = newMarginNat L M M.mmBps ∧ (adjusted L M nI).toNat = newMarginNat L M M.imBps := by
-  obtain ⟨eff, a, run, alloc⟩ := effQtyCeil_ok L.rawBasis (oiOf L M) (basisOf L M) (room.mono (by omega))
+  obtain ⟨eff, a, run⟩ := effQtyCeil_ok L.rawBasis (oiOf L M) (basisOf L M) (room.mono (by omega))
   obtain ⟨eq, step⟩ := effQtyCeil_spec (room.mono (by omega)) run
   have value : eff.toNat = effNat L M := by simp [eq, effNat, hs, UInt64.pos_iff_ne_zero.mp hr]
-  have margin (bps) (fit : reqOf L M bps + dustOf L M < 2 ^ 64) {st} (r : MathSpecs.StackRoom st 16) := by
-    exact cmaf_ok eff (oiOf L M) (basisOf L M) M.markPrice bps M.minMm r (value ▸ notional) (value ▸ fit)
+  have margin (bps) (fit : reqOf L M bps + dustOf L M < 2 ^ 64) {st} (r : MathSpecs.StackRoom st 16) :=
+    cmaf_ok eff (oiOf L M) (basisOf L M) M.markPrice bps M.minMm r (value ▸ notional) (value ▸ fit)
   have roomA := StackStep.room_after (need := 16) (k := 8) (room.mono (by omega)) step.1
-  obtain ⟨nM, b, runM, allocM⟩ := margin M.mmBps mm roomA
+  obtain ⟨nM, b, runM⟩ := margin M.mmBps mm roomA
   obtain ⟨mVal, stepM⟩ := computeMarginWithAdlFloor_spec roomA runM
   have roomB := StackStep.room_after (need := 16) (k := 24) room (step.trans stepM).1
-  obtain ⟨nI, t, runI, allocI⟩ := margin M.imBps im roomB
+  obtain ⟨nI, t, runI⟩ := margin M.imBps im roomB
   obtain ⟨iVal, stepI⟩ := computeMarginWithAdlFloor_spec roomB runI
-  exact ⟨eff, a, nM, b, nI, t, run, runM, runI, step, stepM, stepI, allocI.trans (allocM.trans alloc),
+  exact ⟨eff, a, nM, b, nI, t, run, runM, runI, step, stepM, stepI,
     newMargin_toNat value mVal rfl, newMargin_toNat value iVal rfl⟩
 private theorem afterSet {set : SolanaM Unit} {k : Unit → SolanaM α} {C : SvmState → Prop} {Q : α → SvmState → Prop}
     (write : ∃ t, set s = .ok () t ∧ t.stackSp = s.stackSp ∧ C t)
@@ -254,7 +197,7 @@ private theorem sync_act (pf : PFrame d m p) (hi : i.toNat < 8) (curSlot : UInt6
     M.rawBasisLong M.rawBasisShort (congrArg Market.rawBasisLong c.rm) (congrArg Market.rawBasisShort c.rm)) ?_
   have hact : (L.side != SIDE_FLAT && decide (L.rawBasis > 0)) = true := by
     simpa [UInt64.lt_iff_toNat_lt] using And.intro hs hr
-  obtain ⟨eff, sA, n0, sB, n1, sC, hEffRun, hCm1, hCm2, hEffStep, hCm1S, hCm2S, _, mm, im⟩ :=
+  obtain ⟨eff, sA, n0, sB, n1, sC, hEffRun, hCm1, hCm2, hEffStep, hCm1S, hCm2S, mm, im⟩ :=
     openMargins hs hr hSp hE1 hDm hDi
   refine bind_totP eff ((congrFun (ite_eq_left hact) s).trans hEffRun) ?_
   have c := c.stackOnly f hEffStep.2.1
@@ -306,8 +249,8 @@ private theorem floor_run {a b d : UInt64} (room : MathSpecs.StackRoom s 8) (hd 
     ∃ t, LeanSVM.Math.mulDiv64 a b d s = .ok (UInt64.ofNat (a.toNat * b.toNat / d.toNat)) t ∧
       MemStackOr s t (fun _ => False) ∧ StackStep s t 8 := by
   obtain ⟨q, t, run, eq, _, stack, mem, _⟩ := mulDiv64_succeeds_full a b d s hd fit room
-  have value : q = UInt64.ofNat _ := (UInt64.ofNat_toNat (x := q)).symm.trans (congrArg UInt64.ofNat eq)
-  exact ⟨t, value ▸ run, memStackOr_false_of_stack mem, stack⟩
+  exact ⟨t, ((UInt64.ofNat_toNat (x := q)).symm.trans (congrArg UInt64.ofNat eq)) ▸ run,
+    memStackOr_false_of_stack mem, stack⟩
 private theorem deriveAdl_run (oi r : UInt64) {s : SvmState} (room : MathSpecs.StackRoom s 8) :
     ∃ t, Core.Kernels.deriveAdlU64 oi r s = .ok (wdAdl oi r) t ∧ MemStackOr s t (fun _ => False) :=
     by
@@ -452,13 +395,9 @@ theorem settleAndRefreshLeg_exists {d m p : Ptr} (pf : PFrame d m p) {i : UInt64
   obtain ⟨nM, nI, valM, valI, ct, _, _⟩ :=
     syncLegMargins_spec pf hi curSlot v t cv.rd cv.rm cv.rh cv.rl roomV sync
   have raw : loadU64 m (if L.side == SIDE_LONG then Market.kLongOff else Market.kShortOff) s =
-      .ok (kSideOf L M) s := by
-    unfold TypedGeneralLiveness.kSideOf
-    by_cases h : L.side = SIDE_LONG
-    · simpa [h] using (loadU64_ok_iff m Market.kLongOff M.kLong s s).mpr
-        ⟨congrArg Market.kLong c.rm.symm, rfl⟩
-    · simpa [h] using (loadU64_ok_iff m Market.kShortOff M.kShort s s).mpr
-        ⟨congrArg Market.kShort c.rm.symm, rfl⟩
+      .ok (kSideOf L M) s :=
+    load_sideSel s m L.side Market.kLongOff Market.kShortOff M.kLong M.kShort
+      (congrArg Market.kLong c.rm) (congrArg Market.kShort c.rm)
   have run : settleAndRefreshLeg d m p i curSlot true s = .ok q t := by
     unfold settleAndRefreshLeg
     refine bind_step (fieldRun Leg.side c.rl) (bind_step (fieldRun Leg.rawBasis c.rl)
@@ -577,23 +516,23 @@ theorem freshSetup_exists (mkt pid trail count : Ptr) (s : SvmState) (room : Sta
   let arr := s.stackSp - 8
   let ctx := arr - 40
   have lo := room.1
-  have an : arr.toNat = s.stackSp.toNat - 8 := u64_sub_toNat_noWrap (by
-    change 8 ≤ _
-    omega)
-  have cn : ctx.toNat = arr.toNat - 40 := u64_sub_toNat_noWrap (by
-    change 40 ≤ _
-    omega)
   have hi := room.2
   change s.stackSp.toNat ≤ 12884901888 at hi
-  have store (v off : UInt64) (st : SvmState) (bound : off.toNat + 8 ≤ 40) :
-      MemStackOr st (st.writeU64 (ctx + off) v) (fun _ => False) := by
-    have add : (ctx + off).toNat = ctx.toNat + off.toNat := u64_add_toNat_noWrap (by omega)
-    exact stackOnly_writeU64 (a := ctx + off) v (by
-      change (ctx + off).toNat + 8 ≤ 12884901888
-      omega)
-  have array := stackOnly_writeU64 (s := s) (a := arr) mkt (by
-    change arr.toNat + 8 ≤ 12884901888
-    omega)
+  have h8 : (8 : UInt64).toNat = 8 := rfl
+  have h40 : (40 : UInt64).toNat = 40 := rfl
+  have an : (s.stackSp - 8).toNat = s.stackSp.toNat - 8 := u64_sub_toNat_noWrap (by omega)
+  have cn : (s.stackSp - 8 - 40).toNat = (s.stackSp - 8).toNat - 40 := u64_sub_toNat_noWrap (by omega)
+  have wr {st : SvmState} {a v x : Ptr} (ha : a.toNat + 8 ≤ 12884901888) (hx : 12884901888 ≤ x.toNat) :
+      (st.writeU64 a v).mem x = st.mem x :=
+    mem_writeU64_outside_span st a x v (by omega) fun h => by
+      have : x.toNat < a.toNat + 8 := h8 ▸ h.2
+      omega
+  have off (n : UInt64) (hn : n.toNat ≤ 32) : (ctx + n).toNat + 8 ≤ 12884901888 := by
+    have cnb : ctx.toNat = s.stackSp.toNat - 48 := by
+      change (s.stackSp - 8 - 40).toNat = _
+      omega
+    rw [u64_add_toNat_noWrap (by omega)]
+    omega
   dsimp only
   rw [freshSetupState_sp]
   refine ⟨?_, ?_, ?_, ?_⟩
@@ -602,26 +541,19 @@ theorem freshSetup_exists (mkt pid trail count : Ptr) (s : SvmState) (room : Sta
   · change ctx ≠ 0
     intro hz
     have := congrArg UInt64.toNat hz
-    change ctx.toNat = 0 at this
+    change (s.stackSp - 8 - 40).toNat = 0 at this
     omega
   · unfold StackStep
     rw [freshSetupState_sp]
-    change s.stackSp.toNat - 48 ≤ ctx.toNat ∧ ctx.toNat ≤ s.stackSp.toNat
+    change s.stackSp.toNat - 48 ≤ (s.stackSp - 8 - 40).toNat ∧ (s.stackSp - 8 - 40).toNat ≤ s.stackSp.toNat
     omega
-  · let u := { ({ s with stackSp := arr }).writeU64 arr mkt with stackSp := ctx }
-    let u1 := u.writeU64 ctx pid
-    let u2 := u1.writeU64 (ctx + 8) arr
-    let u3 := u2.writeU64 (ctx + 16) 1
-    let u4 := u3.writeU64 (ctx + 24) trail
-    have w0 : MemStackOr s u (fun _ => False) := array
-    have w1 : MemStackOr u u1 (fun _ => False) := stackOnly_writeU64 (a := ctx) pid (by
-      change ctx.toNat + 8 ≤ 12884901888
-      omega)
-    have w2 := store arr 8 u1 (by decide)
-    have w3 := store 1 16 u2 (by decide)
-    have w4 := store trail 24 u3 (by decide)
-    have w5 := store count 32 u4 (by decide)
-    exact ((((w0.trans_same w1).trans_same w2).trans_same w3).trans_same w4).trans_same w5
+  · refine stackOnly_of_forall fun x hx => ?_
+    change (12884901888 : Nat) ≤ x.toNat at hx
+    dsimp only [freshSetupState]
+    rw [wr (off 32 (by decide)) hx, wr (off 24 (by decide)) hx, wr (off 16 (by decide)) hx,
+      wr (off 8 (by decide)) hx, wr (by
+        change (s.stackSp - 8 - 40).toNat + 8 ≤ 12884901888
+        omega) hx, wr (by omega) hx]
 
 
 /-- Data sufficient for the ordinary live-market freshness branch. All margin conditions are
@@ -650,7 +582,7 @@ theorem verifyLegFreshAgainstMkt_live_exists {p lp mkt pid slot : Ptr} {s : SvmS
     ∃ t, verifyLegFreshAgainstMkt p lp mkt pid slot false s = .ok () t ∧ StepOK s t 24 := by
   let L := Leg.read s lp
   let M := Market.read s (AccountView.dataPtr mkt)
-  obtain ⟨eff, a, nM, b, nI, e, effRun, mmRun, _, effStep, mmStep, _, _, mm, _⟩ :=
+  obtain ⟨eff, a, nM, b, _, _, effRun, mmRun, _, effStep, mmStep, _, mm, _⟩ :=
     openMargins h.openSide h.positive room h.fits.1 h.fits.2.2.1 h.fits.2.2.2.2.1
   have lb : Leg.read b lp = L := Leg.read_eq_of_memStackOr h.legSpan
     (effStep.2.1.trans_same mmStep.2.1) (by simp)
@@ -673,24 +605,21 @@ theorem verifyLegFreshAgainstMkt_live_exists {p lp mkt pid slot : Ptr} {s : SvmS
   have size := beq_iff_eq.mpr h.size
   have post := h.postOracle
   repeat' first
-    | exact guard cm
     | refine bind_step (guard (by first | assumption | rfl)) ?_
-    | refine bind_step (fieldRun Leg.cachedMm lb) ?_
     | refine bind_step (by first | exact k | exact oi | exact raw | exact effRun | exact mmRun) ?_
     | refine bind_step (a := s.readU64 _) (t := s) rfl ?_
     | refine bind_step (a := s.readU8 _) (t := s) rfl ?_
     | refine bind_step (a := s.readU32 _) (t := s) rfl ?_
-    | exact (rfl : pure () b = .ok () b)
-  simp only [bk, Bool.true_or, Bool.false_eq_true, ↓reduceIte]
-  repeat' first
-    | exact guard cm
-    | refine bind_step (guard (by first | assumption | rfl)) ?_
-    | refine bind_step (fieldRun Leg.cachedMm lb) ?_
-    | refine bind_step (by first | exact k | exact oi | exact raw | exact effRun | exact mmRun) ?_
-    | refine bind_step (a := s.readU64 _) (t := s) rfl ?_
-    | refine bind_step (a := s.readU8 _) (t := s) rfl ?_
-    | refine bind_step (a := s.readU32 _) (t := s) rfl ?_
-    | exact (rfl : pure () b = .ok () b)
+    | (simp only [bk, Bool.true_or, Bool.false_eq_true, ↓reduceIte]
+       repeat' first
+         | exact guard cm
+         | refine bind_step (guard (by first | assumption | rfl)) ?_
+         | refine bind_step (fieldRun Leg.cachedMm lb) ?_
+         | refine bind_step (by first | exact k | exact oi | exact raw | exact effRun | exact mmRun) ?_
+         | refine bind_step (a := s.readU64 _) (t := s) rfl ?_
+         | refine bind_step (a := s.readU8 _) (t := s) rfl ?_
+         | refine bind_step (a := s.readU32 _) (t := s) rfl ?_
+         | exact (rfl : pure () b = .ok () b))
   rfl
 
 /-- Supplied account resolution. Lookup certificates concern only read-only account discovery,
@@ -719,9 +648,8 @@ theorem verifyLegMktFresh_supplied_exists {p lp ctx slot : Ptr} {s : SvmState}
   rw [← TypedLiqPhases.ite_bind_solana]
   refine bind_step h.array ?_
   have hn := bne_iff_ne.mpr h.nonzero
-  rcases h.supplied with ⟨hit, eq⟩ | ⟨hit, count, lookup⟩
-  · rw [ite_eq_left (bne_iff_ne.mpr hit)]
-    rw [← eq]
+  rcases h.supplied with ⟨_, eq⟩ | ⟨hit, count, lookup⟩
+  · rw [← eq, ite_eq_left hn]
     exact bind_step rfl (bind_step (guard hn) run)
   · rw [hit, ite_eq_right (by decide), ite_eq_left count]
     exact bind_step lookup (bind_step (guard hn) run)
@@ -892,7 +820,7 @@ structure Mode0Conditions (input : Ptr) (s : SvmState) where
 theorem sideEffQty_exists {m : Ptr} {s : SvmState} {M : Market} (read : Market.read s m = M)
     (L : Leg) (hs : L.side ≠ SIDE_FLAT) (hr : 0 < L.rawBasis.toNat) (room : StackRoom s 8) :
     ∃ q t, sideEffQty m L.side L.rawBasis s = .ok q t ∧ q.toNat = effNat L M ∧ StepOK s t 8 := by
-  obtain ⟨q, t, run, _⟩ := effQtyCeil_ok L.rawBasis
+  obtain ⟨q, t, run⟩ := effQtyCeil_ok L.rawBasis
     (if L.side = SIDE_LONG then M.oiLong else M.oiShort)
     (if L.side = SIDE_LONG then M.rawBasisLong else M.rawBasisShort) room
   obtain ⟨val, step⟩ := effQtyCeil_spec room run
@@ -1035,64 +963,54 @@ theorem freshSetup_reads (mkt pid : Ptr) (t : SvmState) (room : StackRoom t 208)
   have lo := room.1
   have hi := room.2
   change t.stackSp.toNat ≤ 12884901888 at hi
-  have an : arr.toNat = t.stackSp.toNat - 8 := u64_sub_toNat_noWrap (by
-    change 8 ≤ t.stackSp.toNat
-    omega)
-  have cn : ctx.toNat = arr.toNat - 40 := u64_sub_toNat_noWrap (by
-    change 40 ≤ arr.toNat
-    omega)
+  have h8 : (8 : UInt64).toNat = 8 := rfl
+  have h40 : (40 : UInt64).toNat = 40 := rfl
+  have an : arr.toNat = t.stackSp.toNat - 8 := u64_sub_toNat_noWrap (by omega)
+  have cn : ctx.toNat = arr.toNat - 40 := u64_sub_toNat_noWrap (by omega)
   have off (n : UInt64) (hn : n.toNat ≤ 40) : (ctx + n).toNat = ctx.toNat + n.toNat :=
     u64_add_toNat_noWrap (by omega)
-  have disj (s : SvmState) (v : UInt64) (x y : UInt64)
-      (hx : x.toNat ≤ 32) (hy : y.toNat ≤ 40)
+  have disj (s : SvmState) (v x y : UInt64) (hx : x.toNat ≤ 40) (hy : y.toNat ≤ 40)
       (ne : x.toNat + 8 ≤ y.toNat ∨ y.toNat + 8 ≤ x.toNat) :
       (s.writeU64 (ctx + x) v).readU64 (ctx + y) = s.readU64 (ctx + y) := by
     apply readU64_writeU64_disjoint_span
-    · rw [off x (by omega)]
+    · rw [off x hx]
       omega
     · rw [off y hy]
       omega
-    · change (ctx + x).toNat + 8 ≤ (ctx + y).toNat ∨ (ctx + y).toNat + 8 ≤ (ctx + x).toNat
-      rw [off x (by omega), off y hy]
+    · unfold spansDisjoint
+      rw [off x hx, off y hy, h8]
       omega
-  have arrEq : arr = ctx + 40 := UInt64.toNat_inj.mp (by
-    rw [off 40 (by decide)]
-    change arr.toNat = ctx.toNat + 40
-    omega)
-  let b := { ({ t with stackSp := arr }).writeU64 arr mkt with stackSp := ctx }
-  let a := ((((b.writeU64 ctx pid).writeU64 (ctx + 8) arr).writeU64 (ctx + 16) 1).writeU64
-    (ctx + 24) 0).writeU64 (ctx + 32) 0
-  dsimp only
-  rw [freshSetupState_sp]
-  change a.readU64 ctx = pid ∧ a.readU64 (ctx + 8) = arr ∧
-    a.readU64 (ctx + 16) = 1 ∧ a.readU64 arr = mkt
-  have readZero (s : SvmState) (v x : UInt64) (hx : x.toNat ≤ 32) (ne : 8 ≤ x.toNat) :
+  have d0 (s : SvmState) (v x : UInt64) (hx : x.toNat ≤ 40) (ne : 8 ≤ x.toNat) :
       (s.writeU64 (ctx + x) v).readU64 ctx = s.readU64 ctx := by
     simpa only [u64_add_0] using disj s v x 0 hx (by decide) (Or.inr ne)
-  have skipZero (s : SvmState) (v y : UInt64) (hy : y.toNat ≤ 40) (ne : 8 ≤ y.toNat) :
+  have s0 (s : SvmState) (v y : UInt64) (hy : y.toNat ≤ 40) (ne : 8 ≤ y.toNat) :
       (s.writeU64 ctx v).readU64 (ctx + y) = s.readU64 (ctx + y) := by
     simpa only [u64_add_0] using disj s v 0 y (by decide) hy (Or.inl ne)
+  have arrEq : arr = ctx + 40 := UInt64.toNat_inj.mp (by
+    rw [off 40 (by decide), h40]
+    omega)
+  dsimp only
+  rw [freshSetupState_sp]
+  let b := ({ ({ t with stackSp := arr }).writeU64 arr mkt with stackSp := ctx }).writeU64 ctx pid
+  let a := (((b.writeU64 (ctx + 8) arr).writeU64 (ctx + 16) 1).writeU64 (ctx + 24) 0).writeU64 (ctx + 32) 0
+  change a.readU64 ctx = pid ∧ a.readU64 (ctx + 8) = arr ∧ a.readU64 (ctx + 16) = 1 ∧ a.readU64 arr = mkt
   refine ⟨?_, ?_, ?_, ?_⟩
   · dsimp only [a]
-    rw [readZero _ _ 32 (by decide) (by decide), readZero _ _ 24 (by decide) (by decide),
-      readZero _ _ 16 (by decide) (by decide), readZero _ _ 8 (by decide) (by decide)]
+    rw [d0 _ _ 32 (by decide) (by decide), d0 _ _ 24 (by decide) (by decide),
+      d0 _ _ 16 (by decide) (by decide), d0 _ _ 8 (by decide) (by decide)]
     exact SvmState.readU64_writeU64_same _ _ _
   · dsimp only [a]
-    rw [disj _ _ 32 8 (by decide) (by decide) (by decide),
-      disj _ _ 24 8 (by decide) (by decide) (by decide),
+    rw [disj _ _ 32 8 (by decide) (by decide) (by decide), disj _ _ 24 8 (by decide) (by decide) (by decide),
       disj _ _ 16 8 (by decide) (by decide) (by decide)]
     exact SvmState.readU64_writeU64_same _ _ _
   · dsimp only [a]
-    rw [disj _ _ 32 16 (by decide) (by decide) (by decide),
-      disj _ _ 24 16 (by decide) (by decide) (by decide)]
+    rw [disj _ _ 32 16 (by decide) (by decide) (by decide), disj _ _ 24 16 (by decide) (by decide) (by decide)]
     exact SvmState.readU64_writeU64_same _ _ _
   · rw [arrEq]
     dsimp only [a]
-    rw [disj _ _ 32 40 (by decide) (by decide) (by decide),
-      disj _ _ 24 40 (by decide) (by decide) (by decide),
-      disj _ _ 16 40 (by decide) (by decide) (by decide),
-      disj _ _ 8 40 (by decide) (by decide) (by decide), skipZero _ _ 40 (by decide) (by decide)]
-    rw [← arrEq]
+    rw [disj _ _ 32 40 (by decide) (by decide) (by decide), disj _ _ 24 40 (by decide) (by decide) (by decide),
+      disj _ _ 16 40 (by decide) (by decide) (by decide), disj _ _ 8 40 (by decide) (by decide) (by decide),
+      s0 _ _ 40 (by decide) (by decide), ← arrEq]
     exact SvmState.readU64_writeU64_same _ _ _
 
 /-- Program-id bytes lie beyond every account data allocation. -/
@@ -1127,21 +1045,9 @@ theorem Mode0Data.settledFits {M H L slot} (h : Mode0Data M H L slot) {nM nI : U
     (mm ▸ h.fits.2.2.2.2.2.1)
   have bi := tot_back (if H.totalIm ≥ L.cachedIm then H.totalIm - L.cachedIm else 0) nI
     (im ▸ h.fits.2.2.2.2.2.2.1)
-  refine ⟨h.fits.1, h.fits.2.1, h.fits.2.2.1, h.fits.2.2.2.1, h.fits.2.2.2.2.1, ?_, ?_, ?_, ?_⟩
-  · change (if _ ≥ nM then _ - nM else 0).toNat + newMarginNat L M M.mmBps < _
-    change (if (if H.totalMm ≥ L.cachedMm then H.totalMm - L.cachedMm else 0) + nM ≥ nM then
-      (if H.totalMm ≥ L.cachedMm then H.totalMm - L.cachedMm else 0) + nM - nM else 0).toNat +
-      newMarginNat L M M.mmBps < 2 ^ 64
-    rw [bm]
-    exact h.fits.2.2.2.2.2.1
-  · change (if _ ≥ nI then _ - nI else 0).toNat + newMarginNat L M M.imBps < _
-    change (if (if H.totalIm ≥ L.cachedIm then H.totalIm - L.cachedIm else 0) + nI ≥ nI then
-      (if H.totalIm ≥ L.cachedIm then H.totalIm - L.cachedIm else 0) + nI - nI else 0).toNat +
-      newMarginNat L M M.imBps < 2 ^ 64
-    rw [bi]
-    exact h.fits.2.2.2.2.2.2.1
-  · exact Nat.zero_le _
-  · simpa only [settledHeader, UInt64.toNat_zero, Nat.zero_add, h.noCapital] using h.fits.2.2.2.2.2.2.2.2
+  refine ⟨h.fits.1, h.fits.2.1, h.fits.2.2.1, h.fits.2.2.2.1, h.fits.2.2.2.2.1,
+    bm.symm ▸ h.fits.2.2.2.2.2.1, bi.symm ▸ h.fits.2.2.2.2.2.2.1, Nat.zero_le _, ?_⟩
+  simpa only [settledHeader, UInt64.toNat_zero, Nat.zero_add, h.noCapital] using h.fits.2.2.2.2.2.2.2.2
 
 open LeanSVM.Verify.TxCommitFrame
 

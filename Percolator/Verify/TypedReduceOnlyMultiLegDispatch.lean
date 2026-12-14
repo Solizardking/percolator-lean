@@ -1,6 +1,4 @@
 import LeanSVM.Verify.ConstructiveCpiFwd
-import LeanSVM.Verify.DispatchFrameTactic
-import LeanSVM.Verify.MultiAccountFrameAuto
 import LeanSVM.Verify.StructFrameAuto
 import Percolator.Verify.TypedReduceOnlyOffMark
 import Percolator.Verify.TypedLiqMultiLegExists
@@ -29,8 +27,6 @@ open Percolator.Verify.TypedLiqMode1StackFrame Percolator.Verify.TypedTradeWire3
 open Percolator.Verify.TypedMultiMarketOutageExit
 
 open LeanSVM.CPI
-open LeanSVM.Verify.DispatchFrameTactic
-open LeanSVM.Verify.MultiAccountFrameAuto
 open LeanSVM.Verify.StructFrameAuto
 open Percolator.Verify.TypedReduceOnlyOffMark
 
@@ -62,19 +58,14 @@ theorem checkAllLegsFreshLoop_locked_compose (p freshCtx curSlot idx : UInt64) (
     have endIdx : max (idx + 1).toNat 8 = max idx.toNat 8 := by omega
     by_cases ha : (Leg.read s (legPtrAt p idx)).active = 0
     · obtain ⟨t, run, post⟩ := next s (skip idx s (Nat.le_refl _) h8 initial)
-      change s.readU8 _ = 0 at ha
-      have hab : ¬ (s.readU8 (legPtrAt p idx + Leg.activeOff) != 0) = true := by
-        rw [ha]
-        decide
+      have hab : ¬ (s.readU8 (legPtrAt p idx + Leg.activeOff) != 0) = true :=
+        fun h => absurd ha (bne_iff_ne.mp h)
       exact ⟨t, by svm_fwd using [run], endIdx ▸ post⟩
     · by_cases hs : (Leg.read s (legPtrAt p idx)).side = SIDE_FLAT
       · obtain ⟨t, run, post⟩ := next s (skip idx s (Nat.le_refl _) h8 initial)
-        change s.readU8 _ ≠ 0 at ha
-        change s.readU8 _ = SIDE_FLAT at hs
         have hab := bne_iff_ne.mpr ha
-        have hsb : ¬ (s.readU8 (legPtrAt p idx + Leg.sideOff) != SIDE_FLAT) = true := by
-          rw [hs]
-          decide
+        have hsb : ¬ (s.readU8 (legPtrAt p idx + Leg.sideOff) != SIDE_FLAT) = true :=
+          fun h => absurd hs (bne_iff_ne.mp h)
         exact ⟨t, by svm_fwd using [run], endIdx ▸ post⟩
       · have hl := locked idx s (Nat.le_refl _) h8 initial ha hs
         have hlock : (s.readU8 (legPtrAt p idx + Leg.bankruptMarkOff) == 0 &&
@@ -84,9 +75,6 @@ theorem checkAllLegsFreshLoop_locked_compose (p freshCtx curSlot idx : UInt64) (
         have stamp := fresh idx s (Nat.le_refl _) h8 initial ha hs
         obtain ⟨u, check, hu⟩ := live idx s (Nat.le_refl _) h8 initial ha hs
         obtain ⟨t, run, post⟩ := next u hu
-        change s.readU8 _ ≠ 0 at ha
-        change s.readU8 _ ≠ SIDE_FLAT at hs
-        change s.readU64 _ = curSlot at stamp
         have hab := bne_iff_ne.mpr ha
         have hsb := bne_iff_ne.mpr hs
         have htb := beq_iff_eq.mpr stamp
@@ -94,8 +82,7 @@ theorem checkAllLegsFreshLoop_locked_compose (p freshCtx curSlot idx : UInt64) (
         exact ⟨t, by svm_fwd using [check, run], endIdx ▸ post⟩
 termination_by 8 - idx.toNat
 decreasing_by
-  have h8 := lt8_of_not_ge hi
-  have _hn := succ_toNat h8
+  have _ := succ_toNat (lt8_of_not_ge hi)
   omega
 
 /-- The locked verifier writes only below its entry stack pointer. -/
@@ -385,8 +372,6 @@ theorem tradeNettedCore_reducing_multi_exists {d m pBuyer pSeller args : Ptr}
             exact netted_multiGate_lift (pf := qf.pfS) hSp7le hMemB07 hMem07 hMemT hPt hLt hMt hSib
               (fun hC => H.multiGateS h0 hC) hCmp })
 
-
-
 /-- Exact stack serialization before the matcher syscall. -/
 def matcherCpiWire (matcherProg matcherCtx extraAcc lpPfl reqPtr : Ptr)
     (packedMeta : UInt64) : SolanaM (Ptr × Ptr × UInt64) := do
@@ -519,6 +504,15 @@ theorem matcherFreshStores_words (f : MatcherFront) (s : SvmState) (base : Ptr)
   refine ⟨?_, ?_, ?_, ?_, ?_⟩
   all_goals svm_raw_read
 
+private theorem wspan_lt_bound {a off : Ptr} {bound : Nat} {x : Ptr}
+    (ha : a.toNat + 40 ≤ bound) (hbd : bound ≤ 2 ^ 64) (ho : off.toNat + 8 ≤ 40)
+    (hw : SymExec.WSpan (a + off) 8 x) : x.toNat < bound := by
+  have h8 : (8 : UInt64).toNat = 8 := rfl
+  have hA : (a + off).toNat = a.toNat + off.toNat := u64_add_toNat_noWrap (by omega)
+  rw [SymExec.WSpan.iff_inSpanNat (by omega)] at hw
+  unfold inSpanNat at hw
+  omega
+
 private theorem matcherBackSetup_exec {f : MatcherFront} {s t : SvmState}
     (room : StackRoom s 80) (above : s.stackSp.toNat ≤ f.ctxBuf.toNat)
     (ctxHi : f.ctxBuf.toNat + 40 ≤ 2 ^ 64)
@@ -536,32 +530,17 @@ private theorem matcherBackSetup_exec {f : MatcherFront} {s t : SvmState}
   have h8 : (8 : UInt64).toNat = 8 := rfl
   have lo := room.1
   have hi := room.2
-  have le40 : (40 : UInt64) ≤ s.stackSp := UInt64.le_iff_toNat_le.mpr (by
-    change 40 ≤ s.stackSp.toNat
-    omega)
-  have sub40 : (s.stackSp - 40).toNat = s.stackSp.toNat - 40 := UInt64.toNat_sub_of_le _ _ le40
-  have leNext : (40 : UInt64) ≤ s.stackSp - 40 := UInt64.le_iff_toNat_le.mpr (by
-    change 40 ≤ (s.stackSp - 40).toNat
-    rw [sub40]
-    omega)
-  have sub80 : (s.stackSp - 40 - 40).toNat = s.stackSp.toNat - 80 := by
-    rw [UInt64.toNat_sub_of_le _ _ leNext, sub40]
-    change s.stackSp.toNat - 40 - 40 = s.stackSp.toNat - 80
-    omega
-  have freshHi : (s.stackSp - 40).toNat + 40 ≤ 2 ^ 64 := by omega
-  have addNW (a off : Ptr) (ha : a.toNat + off.toNat < 2 ^ 64) : (a + off).toNat = a.toNat + off.toNat :=
-    u64_add_toNat_noWrap ha
+  have h32 : (32 : UInt64).toNat = 32 := rfl
+  have sub40 : (s.stackSp - 40).toNat = s.stackSp.toNat - 40 := by u64_arith
+  have sub80 : (s.stackSp - 40 - 40).toNat = s.stackSp.toNat - 80 := by u64_arith
   have addArgs : ((s.stackSp - 40 - 40) + 32).toNat = s.stackSp.toNat - 80 + 32 := by
-    rw [addNW (s.stackSp - 40 - 40) 32 (by
-      change (s.stackSp - 40 - 40).toNat + 32 < 2 ^ 64
-      omega), sub80]
+    rw [u64_add_toNat_noWrap (by omega), sub80]
     rfl
   have awayCtx (u : SvmState) (offW v a : Ptr) (hw : offW.toNat + 8 ≤ 40)
       (ha : a.toNat + 8 ≤ s.stackSp.toNat) :
       (u.writeU64 (f.ctxBuf + offW) v).readU64 a = u.readU64 a := by
-    have h8 : (8 : UInt64).toNat = 8 := rfl
-    have hW := addNW f.ctxBuf offW (by omega)
-    exact readU64_writeU64_disjoint_span u (f.ctxBuf + offW) a v (by omega) (by omega) (Or.inr (by omega))
+    have hW := u64_add_toNat_noWrap (a := f.ctxBuf) (b := offW) (by omega)
+    exact readU64_writeU64_disjoint_span u _ a v (by omega) (by omega) (Or.inr (by omega))
   have away5 (u : SvmState) (a : Ptr) (ha : a.toNat + 8 ≤ s.stackSp.toNat) :
       (((((u.writeU64 (f.ctxBuf + 0) f.ixPtr).writeU64 (f.ctxBuf + 8) f.mktArr).writeU64
         (f.ctxBuf + 16) f.mcData).writeU64 (f.ctxBuf + 24) f.k).writeU64
@@ -573,28 +552,21 @@ private theorem matcherBackSetup_exec {f : MatcherFront} {s t : SvmState}
   svm_symexec run
   subst_vars
   simp only [writeU64_stackSp, SymExec.withStackSp_stackSp] at hframe halloc_1 ⊢
-  have haArgs : ((s.stackSp - 40 - 40) + 32).toNat + 8 ≤ s.stackSp.toNat := by
-    rw [addArgs]
-    omega
   refine ⟨by
     change (s.stackSp - 40 - 40).toNat ≤ (s.stackSp - 40).toNat
     omega, ?_, ?_, ?_⟩
-  · rw [away5 _ _ haArgs]
+  · rw [away5 _ _ (by omega)]
     exact SvmState.readU64_writeU64_same _ _ _
-  · have words := matcherFreshStores_words f (SymExec.withStackSp s (s.stackSp - 40)) (s.stackSp - 40) freshHi
-    have step (u : SvmState) (off v : UInt64) (hr : off.toNat + 8 ≤ 40) :
-        (u.writeU64 ((s.stackSp - 40 - 40) + 32) v).readU64 ((s.stackSp - 40) + off) =
-          u.readU64 ((s.stackSp - 40) + off) := by
-      have hR := addNW (s.stackSp - 40) off (by omega)
-      exact readU64_writeU64_disjoint_span u _ _ v (by omega) (by omega) (Or.inl (by omega))
+  · have words := matcherFreshStores_words f (SymExec.withStackSp s (s.stackSp - 40)) (s.stackSp - 40) (by omega)
     have eqF (u : SvmState) (off : Ptr) (ho : off.toNat + 8 ≤ 40) :
         (((((((SymExec.withStackSp u (s.stackSp - 40 - 40)).writeU64 ((s.stackSp - 40 - 40) + 32)
           (s.stackSp - 40)).writeU64 (f.ctxBuf + 0) f.ixPtr).writeU64 (f.ctxBuf + 8) f.mktArr).writeU64
           (f.ctxBuf + 16) f.mcData).writeU64 (f.ctxBuf + 24) f.k).writeU64
           (f.ctxBuf + 32) (s.stackSp - 40 - 40)).readU64 ((s.stackSp - 40) + off) =
         u.readU64 ((s.stackSp - 40) + off) := by
-      have hR := addNW (s.stackSp - 40) off (by omega)
-      rw [away5 _ _ (by omega), step _ _ _ ho]
+      have hR := u64_add_toNat_noWrap (a := s.stackSp - 40) (b := off) (by omega)
+      rw [away5 _ _ (by omega),
+        readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega) (Or.inl (by omega))]
       rfl
     exact ⟨(eqF _ 0 (by decide)).trans words.1, (eqF _ 8 (by decide)).trans words.2.1,
       (eqF _ 16 (by decide)).trans words.2.2.1, (eqF _ 24 (by decide)).trans words.2.2.2.1,
@@ -604,26 +576,9 @@ private theorem matcherBackSetup_exec {f : MatcherFront} {s t : SvmState}
     intro h
     rcases h with h | h
     · exact hx (Or.inl (Nat.lt_of_lt_of_le h arrayAbove))
-    · have loX : f.mktArr.toNat ≤ x.toNat := Nat.le_of_not_lt (fun hlt => hx (Or.inl hlt))
-      have hMktLt := f.mktArr.toNat_lt
-      have inW (a off : Ptr) (ha : a.toNat + 40 ≤ f.mktArr.toNat) (ho : off.toNat + 8 ≤ 40)
-          (hw : SymExec.WSpan (a + off) 8 x) : False := by
-        have hA := addNW a off (by omega)
-        rw [SymExec.WSpan.iff_inSpanNat (by omega)] at hw
-        simp only [inSpanNat] at hw
-        omega
+    · have hMktLt := f.mktArr.toNat_lt
       rcases h with ((((((((((h | h) | h) | h) | h) | h) | h) | h) | h) | h) | h)
-      · exact inW (s.stackSp - 40) 0 (by omega) (by decide) h
-      · exact inW (s.stackSp - 40) 8 (by omega) (by decide) h
-      · exact inW (s.stackSp - 40) 16 (by omega) (by decide) h
-      · exact inW (s.stackSp - 40) 24 (by omega) (by decide) h
-      · exact inW (s.stackSp - 40) 32 (by omega) (by decide) h
-      · exact inW (s.stackSp - 40 - 40) 32 (by omega) (by decide) h
-      · exact inW f.ctxBuf 0 arrayCtx (by decide) h
-      · exact inW f.ctxBuf 8 arrayCtx (by decide) h
-      · exact inW f.ctxBuf 16 arrayCtx (by decide) h
-      · exact inW f.ctxBuf 24 arrayCtx (by decide) h
-      · exact inW f.ctxBuf 32 arrayCtx (by decide) h
+      all_goals exact hx (Or.inl (wspan_lt_bound (by omega) (by omega) (by decide) h))
 
 /-- Setup writes the freshness pointer into the newly allocated argument buffer. -/
 theorem matcherBackSetup_fresh {f : MatcherFront} {s t : SvmState}
@@ -1106,55 +1061,46 @@ private theorem matcher_fresh_and_array_words {mCore freshCtx px fq : Ptr} {sM s
   have r1 := cRoom.1
   have r2 := cRoom.2
   have spCNat : sC.stackSp.toNat = sM.stackSp.toNat := congrArg UInt64.toNat spC
-  have le40 : (40 : UInt64) ≤ sC.stackSp := UInt64.le_iff_toNat_le.mpr (by
-    change 40 ≤ sC.stackSp.toNat
+  have sub40 : (sC.stackSp - 40).toNat = sC.stackSp.toNat - 40 :=
+    MathAuto.toNat_sub_eq (Nat.le_trans (by decide) r1)
+  have freshNat : freshCtx.toNat = sC.stackSp.toNat - 40 := freshPtr ▸ spC ▸ sub40
+  have leN : (40 : UInt64) ≤ sC.stackSp - 40 := UInt64.le_iff_toNat_le.mpr (by
+    change 40 ≤ (sC.stackSp - 40).toNat
+    rw [sub40]
     omega)
-  have sub40 : (sC.stackSp - 40).toNat = sC.stackSp.toNat - 40 := UInt64.toNat_sub_of_le _ _ le40
-  have freshNat : freshCtx.toNat = sC.stackSp.toNat - 40 := by rw [freshPtr, ← spC, sub40]
   have argsNat : tail.offer.argsBuf.toNat = sC.stackSp.toNat - 80 := by
-    have leN : (40 : UInt64) ≤ sC.stackSp - 40 := UInt64.le_iff_toNat_le.mpr (by
-      change 40 ≤ (sC.stackSp - 40).toNat
-      rw [sub40]
-      omega)
     rw [tail.argsBase, UInt64.toNat_sub_of_le _ _ leN, sub40]
     change sC.stackSp.toNat - 40 - 40 = sC.stackSp.toNat - 80
     omega
   obtain ⟨loopFresh, arraySetup, initialized⟩ := matcherBackSetup_initialized cRoom
     tail.ctxAbove tail.ctxHi (spC ▸ arrayAbove) arraySetupAbove tail.setup
-  have freshLe : tail.sCore.stackSp.toNat ≤ freshCtx.toNat := by
-    rw [spWrite, freshPtr, ← spC]
-    exact loopFresh
+  have freshLe : tail.sCore.stackSp.toNat ≤ freshCtx.toNat := spWrite ▸ freshPtr ▸ spC ▸ loopFresh
   have tightWrite := (matcherOfferWrite_facts tail.limit tail.mode (bound := freshCtx.toNat)
     (by omega) (by omega) tail.write).1
+  have cellEq (a : Ptr) (h1 : tail.sCore.stackSp.toNat ≤ a.toNat)
+      (h2 : a.toNat + 8 ≤ STACK_MEM_HI.toNat) (t : SvmState)
+      (ht : Below tail.sCore t (QuadWall f.dData mCore f.lpData f.takerData)) :
+      t.readU64 a = tail.sCore.readU64 a :=
+    TypedLiqMode1Exists.cell_eq ht h1 h2 fun _ hx => TypedLiqMode1Exists.stack_not_wall pf hx
   refine ⟨fun t ht => ?_, fun t ht i hi => ?_⟩
   · have eq (off : UInt64) (h : off.toNat + 8 ≤ 40) :
         t.readU64 (freshCtx + off) = tail.sLoop.readU64 (freshCtx + off) := by
       have addr : (freshCtx + off).toNat = freshCtx.toNat + off.toNat := u64_add_toNat_noWrap (by omega)
-      exact (TypedLiqMode1Exists.cell_eq ht (by omega) (by omega)
-        (fun _ hx => TypedLiqMode1Exists.stack_not_wall pf hx)).trans
-        (tightWrite.readU64_eq_of_disj (by omega) (by omega) (fun _ _ h => h.elim))
+      exact (cellEq _ (by omega) (by omega) t ht).trans
+        (tightWrite.readU64_eq_of_disj (by omega) (by omega) fun _ _ h => h.elim)
     rw [eq 0 (by decide), eq 8 (by decide), eq 16 (by decide), eq 24 (by decide), eq 32 (by decide)]
     simpa only [freshPtr, ← spC] using initialized
   · have offNat : (UInt64.ofNat (i * 8)).toNat = i * 8 := by
       rw [UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by omega)]
     have addr : (f.mktArr + UInt64.ofNat (i * 8)).toNat = f.mktArr.toNat + i * 8 := by
       rw [u64_add_toNat_noWrap (by omega), offNat]
-    have spCoreLe : tail.sCore.stackSp.toNat ≤ sC.stackSp.toNat := by
-      rw [spWrite]
-      exact tail.stackLe
-    have afterCore := TypedLiqMode1Exists.cell_eq ht (c := f.mktArr + UInt64.ofNat (i * 8))
-      (by omega) (by omega) (fun _ hx => TypedLiqMode1Exists.stack_not_wall pf hx)
-    have afterWrite := writeBelow.readU64_eq_of_disj (p := f.mktArr + UInt64.ofNat (i * 8))
-      (by omega) (by omega) (fun _ _ h => h.elim)
-    have afterSetup := arraySetup.readU64_eq_of_disj (p := f.mktArr + UInt64.ofNat (i * 8))
-      (by omega) (by omega) (fun _ _ h => h.elim)
-    have afterCpi : sC.readU64 (f.mktArr + UInt64.ofNat (i * 8)) =
-        sM.readU64 (f.mktArr + UInt64.ofNat (i * 8)) := by
-      apply readU64_eq_of_memEqRange (by omega)
-      intro x hx
-      simp only [inSpan, UInt64.reduceToNat, addr] at hx
-      exact cpiArray x (by omega) (by omega)
-    exact afterCore.trans (afterWrite.trans (afterSetup.trans afterCpi))
+    have spCoreLe : tail.sCore.stackSp.toNat ≤ sC.stackSp.toNat := spWrite ▸ tail.stackLe
+    refine (cellEq _ (by omega) (by omega) t ht).trans
+      ((writeBelow.readU64_eq_of_disj (by omega) (by omega) fun _ _ h => h.elim).trans
+      ((arraySetup.readU64_eq_of_disj (by omega) (by omega) fun _ _ h => h.elim).trans
+      (readU64_eq_of_memEqRange (by omega) fun x hx => ?_)))
+    simp only [inSpan, UInt64.reduceToNat, addr] at hx
+    exact cpiArray x (by omega) (by omega)
 
 /-- Compiled Oracle AMM quote, actual CPI writeback, multi-leg reducing Core, op 23, and dispatch.
 The wire/setup certificates describe the surrounding ABI operations. No matcher/Core agreement,
@@ -1206,13 +1152,10 @@ theorem dispatch_matcher_reducing_multi_exists {input : Ptr} {s sM sQuote : SvmS
       (fun h => absurd h (by decide))
   change q.quote sQuote = .ok () tM at quote
   have call : sM.cpiHandler sM.mem (matcherInvocation sM f.wire) = (0, tM.mem) := by
-    rw [handler]
-    simp only [oracleMatcherCpiHandler, ← entryMem]
-    rw [oracleQuoteResult, quote]
+    simp only [handler, oracleMatcherCpiHandler, oracleQuoteResult, ← entryMem, quote]
   obtain ⟨sC, syscall⟩ := matcherCpi_exists (ready tM quote) call
-  have callbackFrame : MemStackOr sM tM (inSpan q.ctx AmmOff.size) := by
-    intro x hx
-    exact (quoteFrame x hx).trans (congrFun entryMem x)
+  have callbackFrame : MemStackOr sM tM (inSpan q.ctx AmmOff.size) :=
+    fun x hx => (quoteFrame x hx).trans (congrFun entryMem x)
   have agree := matcherCpi_writeback_agree syscall call callbackFrame outside (window tM quote)
   have hdr := validateMatcherHeader_of_oracleAmm
     ((agree.response_readU32 AmmOff.magic (by decide)).trans magic)
@@ -1253,51 +1196,28 @@ theorem dispatch_matcher_reducing_multi_exists {input : Ptr} {s sM sQuote : SvmS
     · rfl
   obtain ⟨writeBelow, spWrite, slotWrite, rdMk, rdAw, rdQty, rdPx, rdFresh⟩ :=
     matcherOfferWrite_facts tail.limit tail.mode tail.argsBound (spC ▸ stackRoom.2) tail.write
-  have cRoom : StackRoom sC 80 := by
-    constructor
-    · rw [spC]
-      exact stackRoom.1
-    · rw [spC]
-      exact stackRoom.2
+  have cRoom : StackRoom sC 80 := ⟨spC ▸ stackRoom.1, spC ▸ stackRoom.2⟩
   have freshRead : tail.sLoop.readU64 (tail.offer.argsBuf + TradeArgs.freshCtxOff) = freshCtx := by
     rw [tail.argsBase, TradeArgs.freshCtxOff, freshPtr, ← spC]
     exact matcherBackSetup_fresh cRoom tail.ctxAbove tail.ctxHi tail.setup
-  have writeFrame : MemStackOr tail.sLoop tail.sCore (fun _ => False) := by
-    intro x hx
-    apply writeBelow x
-    intro h
-    exact h.elim (fun hlt => hx (Or.inl (Nat.lt_of_lt_of_le hlt (spC ▸ stackRoom.2)))) False.elim
+  have writeFrame : MemStackOr tail.sLoop tail.sCore (fun _ => False) :=
+    writeBelow.mono_bound (spC ▸ stackRoom.2)
   have mem : MemStackOr sM tail.sCore (inSpan q.ctx AmmOff.size) :=
     cpiFrame.trans_same ((tail.frame.trans_same writeFrame).weaken (fun _ h => h.elim))
-  have spLe : tail.sCore.stackSp.toNat ≤ sM.stackSp.toNat := by
-    rw [spWrite, ← spC]
-    exact tail.stackLe
+  have spLe : tail.sCore.stackSp.toNat ≤ sM.stackSp.toNat :=
+    Nat.le_trans (Nat.le_of_eq (congrArg UInt64.toNat spWrite)) (spC ▸ tail.stackLe)
   have slotEq : tail.sCore.slot = sM.slot := slotWrite.trans (tail.slot.trans slotC)
   have pf := tail.quad
   rw [dataMarket] at pf
   obtain ⟨freshWords, arrayWords⟩ := matcher_fresh_and_array_words pf cRoom spC freshPtr
     pre.arrayAbove pre.arraySetupAbove pre.arrayHi tail spWrite writeBelow (fun x hx1 hx2 => by
-      rw [writeback]
-      have w := arrayWindow tM quote x hx1 hx2
-      dsimp only [matcherInvocation] at w
-      rw [w]
-      rfl)
-  have stackFrame := tail.frame.trans_same writeFrame
+      have hw := arrayWindow tM quote x hx1 hx2
+      dsimp only [matcherInvocation] at hw
+      rw [writeback, hw]
+      simp only [Bool.false_eq_true, ↓reduceIte])
   have memP (x) (hx : QuadWall f.dData mCore f.lpData f.takerData x) :
-      tail.sCore.mem x = sM.mem x := by
-    have above : STACK_MEM_HI.toNat ≤ x.toNat := Nat.le_of_not_lt (fun h =>
-      (TypedLiqMode1Exists.stack_not_wall pf h) hx)
-    have afterSetup : tail.sCore.mem x = sC.mem x :=
-      stackFrame x (not_or.mpr ⟨Nat.not_lt.mpr above, id⟩)
-    have before : tM.mem x = sM.mem x :=
-      callbackFrame x (not_or.mpr ⟨Nat.not_lt.mpr above, pre.disjoint x hx⟩)
-    rcases hx with hd | hm | hp | ht
-    · exact mem x (not_or.mpr ⟨Nat.not_lt.mpr above, pre.disjoint x (Or.inl hd)⟩)
-    · exact afterSetup.trans ((agree.2.1 x hm).trans before)
-    · rw [← link.1] at hp
-      exact afterSetup.trans ((agree.1 x hp).trans before)
-    · exact mem x (not_or.mpr ⟨Nat.not_lt.mpr above,
-        pre.disjoint x (Or.inr (Or.inr (Or.inr ht)))⟩)
+      tail.sCore.mem x = sM.mem x :=
+    mem x (not_or.mpr ⟨fun h => (TypedLiqMode1Exists.stack_not_wall pf h) hx, pre.disjoint x hx⟩)
   obtain ⟨legL, cL', findL'⟩ := matcher_pf_preserve pf.pfL
     (fun x hx => memP x (Or.inl hx)) (fun x hx => memP x (Or.inr (Or.inl hx)))
     (fun x hx => memP x (Or.inr (Or.inr (Or.inl hx)))) pre.hiL pre.cL pre.findL
@@ -1318,23 +1238,11 @@ theorem dispatch_matcher_reducing_multi_exists {input : Ptr} {s sM sQuote : SvmS
         slotL := pre.slotL, slotS := pre.slotS, mktKey := AccountView.keyPtr market
         qty := fq, execPrice := px, freshCtx := freshCtx, allowWide := 0
         hiL := pre.hiL, hiS := pre.hiS
-        room := ⟨by change 616 ≤ tail.sCore.stackSp.toNat
-                    rw [spWrite]
-                    exact tail.room.1,
-                 by change tail.sCore.stackSp.toNat ≤ STACK_MEM_HI.toNat
-                    rw [spWrite]
-                    exact tail.room.2⟩
-        align := by
-          rw [spWrite]
-          exact tail.align
+        room := ⟨spWrite ▸ tail.room.1, spWrite ▸ tail.room.2⟩
+        align := spWrite ▸ tail.align
         modeRead := fun h => by cases h
         argsRead := ⟨by simpa only [offerMarket] using rdMk, rdAw, rdQty, rdPx, rdFresh.trans freshRead⟩
-        cL := by
-          rw [dataMarket]
-          exact cL'
-        cS := by
-          rw [dataMarket]
-          exact cS'
+        cL := dataMarket ▸ cL', cS := dataMarket ▸ cS'
         findL := findL', findS := findS'
         mktKeyL := pre.mktKeyL.trans keyEq.symm, mktKeyS := pre.mktKeyS.trans keyEq.symm
         qtyPos := fillPos
