@@ -216,6 +216,7 @@ import Percolator.Verify.TypedResolveWinnerClaim
 import Percolator.Verify.TypedResolveWinnerWitness
 import Percolator.Verify.TypedResolveWinnerGenesisWitness
 import Percolator.Verify.AbstractCoreProofDemo
+import Percolator.Verify.AbstractCorePoolDemo
 
 /-!
 # Typed Core proof hygiene
