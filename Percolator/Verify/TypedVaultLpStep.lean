@@ -122,6 +122,7 @@ inductive VaultLpStep (cfg : VaultLpConfig) (otherRecKey lpOwner : Pubkey) :
       (pvMetas : List TxAccMeta) (pvSigners : List Pubkey) (pvIx : ByteArray)
       (a : TypedVaultWithdrawExists.Accs) (payout mk nm : UInt64) (uB2 tPv : SvmState)
       (bPv : TxSlotBundle c pvMetas pvSigners pvIx cfg.vaultProgId 11)
+      (hIx : 0 < pvIx.size) (hOp : byteArrayRead pvIx 0 = 3)
       (hPvK0 : bPv.key 0 = cfg.vaultKey) (hPvK5 : bPv.key 5 = cfg.lpPflKey)
       (hPvK10 : bPv.key 10 = cfg.w.progId)
       (hWr5 : ∀ m5, pvMetas[5]? = some m5 → m5.isWritable = true)

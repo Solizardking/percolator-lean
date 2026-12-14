@@ -1,13 +1,14 @@
 import Percolator.Verify.TypedVaultLpWdAuthGate
-import Percolator.Verify.TypedVaultLpCompiledWitness
+import Percolator.Verify.TypedVaultLpWdNonZeroImPre
+import Percolator.Verify.TypedVaultLpStep
 import LeanSVM.Verify.Hygiene
 
 /-!
 Closed concrete positive-payout withdrawal witnesses with **NONZERO IM** (`totalIm > 0`):
-1. `witness_nonzero_im_withdraw_pass`: `capital = 1000000`, `totalIm = 100000 > 0`,
-   `payout = 200000 > 0` leaving `800000` (`100000 ≤ 800000 / 5 = 160000`), executing compiled
-   `pvWithdrawPreCpi` (14-account `STATUS_WINDDOWN` tx) + compiled Core Op 7
-   `handleWithdrawCollateral` + compiled post-debit `pvRequireExitGate` = `.ok () tCore`.
+1. `witness_nonzero_im_withdraw_pass`: closed, atomic linked-CPI `VaultLpStep.vaultWithdrawCpi`
+   witness on `sampleDbIm 100000` (`slot = 10`, `capital = 1000000`, `totalIm = 100000 > 0`,
+   `payout = 200000 > 0` leaving `800000` with `100000 ≤ 800000 / 5 = 160000`) under the real
+   `vaultLinkedPre` / `vaultLinkedCpi` (ZERO `deferredCoreCpiHandler`!).
 2. `witness_nonzero_im_over_cap_rejected`: `capital = 1000000`, `totalIm = 170000 > 160000`,
    `payout = 200000 > 0`, executing compiled Core Op 7 `handleWithdrawCollateral` + compiled
    post-debit `pvRequireExitGate` = `.err VErr.imCapExceeded sErr`, proving the post-debit exit
@@ -21,75 +22,14 @@ namespace Percolator.Verify.TypedVaultLpWdNonZeroImWitness
 open LeanSVM LeanSVM.Verify Percolator Percolator.Core Percolator.Core.VaultOps Percolator.PercolatorVault
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedOpenOwnerScopedNi
 open Percolator.Verify.TypedShareLedgerTrace
-open Percolator.Verify.TypedVaultLpNavMath Percolator.Verify.TypedVaultLpDeferredCpi
-open Percolator.Verify.TypedVaultLpWithdrawPre Percolator.Verify.TypedVaultLpCoreCpi
+open Percolator.Verify.TypedVaultLpNavMath Percolator.Verify.TypedVaultLpWithdrawPre
 open Percolator.Verify.TypedVaultLpStep Percolator.Verify.TypedVaultLpWitnessFixture
-open Percolator.Verify.TypedVaultLpCompiledWitness
+open Percolator.Verify.TypedVaultLpWdNonZeroImFixture
+open Percolator.Verify.TypedVaultLpWdNonZeroImPre
 
-/-- 976-byte open `PortfolioHeader` bound to `sampleAmmCtxKey` with **NONZERO IM**
-(`capital = 1000000`, `totalLockedMm = 0`, `totalIm = imVal`). -/
-def samplePflDataWithIm (imVal : UInt64) : ByteArray :=
-  wWord MAGIC_PORTFOLIO.toUInt64 ++ wWord 1 ++ wWord 0 ++
-    wPub concreteTypedWorld.dexKey ++ wPub sampleVaultAuthPda ++
-    wWord 1000000 ++ wWord 0 ++ wWord imVal ++ wPub sampleAmmCtxKey ++ wZeros 832
-
-/-- 464-byte live `Market` in `STATUS_WINDDOWN (1)` (`marketId = 1`, `dex = concreteTypedWorld.dexKey`). -/
-def sampleMktWinddownData : ByteArray :=
-  wWord (MAGIC_MARKET.toUInt64 ||| ((1 : UInt64) <<< 32)) ++ wWord 1 ++
-    wPub concreteTypedWorld.dexKey ++ wZeros 416
-
-def sampleAcctsIm (imVal : UInt64) : List ChainAcct :=
-  [wAcct sampleLpPflKey concreteTypedWorld.progId 1000000 (samplePflDataWithIm imVal),
-   sampleVaultAcct, sampleOtherRecAcct, sampleUser2RecAcct, sampleDexAcct,
-   sampleUser2Acct, sampleUser2TokAcct, sampleMintAcct, sampleDexVaultAcct, sampleVaultAuthAcct,
-   sampleTokProgAcct, sampleCoreProgAcct, sampleAmmCtxAcct,
-   wAcct sampleMktKey concreteTypedWorld.progId 1000000 sampleMktWinddownData,
-   wAcct sampleFeedKey systemProgId 1000000 (wZeros 64)]
-
-def sampleDbIm (imVal : UInt64) : AccountDb where
-  slot := 10
-  accts := fun k => (sampleAcctsIm imVal).find? (fun a => a.key == k)
-  keysConsistent := fun _ _ h => by simpa only [beq_iff_eq] using List.find?_some h
-
-/-- 14-account withdrawal tx (`11` base + `1` market + `1` ammCtx + `1` feed) for nonzero IM. -/
-def wdrImMetas : List TxAccMeta :=
-  [⟨sampleVaultKey, true⟩, ⟨sampleUser2RecKey, true⟩, ⟨sampleUser2Key, true⟩,
-   ⟨sampleUser2TokKey, true⟩, ⟨concreteTypedWorld.dexKey, true⟩, ⟨sampleLpPflKey, true⟩,
-   ⟨sampleVaultAuthPda, false⟩, ⟨sampleMintKey, false⟩, ⟨sampleDexVaultKey, true⟩,
-   ⟨splTokenProgId, false⟩, ⟨concreteTypedWorld.progId, false⟩,
-   ⟨sampleMktKey, false⟩, ⟨sampleAmmCtxKey, false⟩, ⟨sampleFeedKey, false⟩]
-
-def wdrImSigners : List Pubkey := [sampleUser2Key]
-def wdrImIx : ByteArray := ByteArray.mk #[3] ++ wWord 200000
-
-def wdrCoreImMetas : List TxAccMeta :=
-  [⟨concreteTypedWorld.dexKey, true⟩, ⟨sampleLpPflKey, true⟩, ⟨sampleVaultAuthPda, false⟩,
-   ⟨sampleUser2TokKey, true⟩, ⟨sampleMintKey, false⟩, ⟨sampleDexVaultKey, true⟩,
-   ⟨splTokenProgId, false⟩, ⟨sampleMktKey, false⟩]
-
-def wdrCoreImSigners : List Pubkey := [sampleVaultAuthPda]
-def wdrCoreImIx : ByteArray := ByteArray.mk #[7] ++ wWord 200000
-
-private theorem sampleAcctsIm100k_stride_all :
-    (sampleAcctsIm 100000).all
-      (fun x => decide (x.data.size + ABI.accStrideRoundAdd.toNat < 2 ^ 64)) = true := by
+private theorem wdrIm_nonDup_all :
+    (txAccSpecs (sampleDbIm 100000) wdrImMetas wdrImSigners).all (fun s => !s.isDup) = true := by
   decide +kernel
-
-private theorem sampleDbIm100k_stride_bound (k : Pubkey) :
-    ((sampleDbIm 100000).acctOrEmpty k).data.size + ABI.accStrideRoundAdd.toNat < 2 ^ 64 := by
-  unfold Chain.acctOrEmpty sampleDbIm
-  dsimp only
-  cases h : (sampleAcctsIm 100000).find? (fun a => a.key == k) with
-  | none =>
-    dsimp only
-    decide
-  | some a =>
-    exact of_decide_eq_true
-      (List.all_eq_true.mp sampleAcctsIm100k_stride_all a (List.mem_of_find?_eq_some h))
-
-private theorem wdrCoreIm_bounds0 :
-    AgaveTxBounds (sampleDbIm 100000) wdrCoreImMetas wdrCoreImSigners wdrCoreImIx :=
-  ⟨by decide, fun m _ => sampleDbIm100k_stride_bound m.key, by decide +kernel⟩
 
 private theorem sampleDbIm100k_pfl_lk :
     (sampleDbIm 100000).accts sampleLpPflKey =
@@ -99,52 +39,13 @@ private theorem sampleDbIm100k_pfl_lk :
   apply List.find?_cons_of_pos
   decide +kernel
 
-private theorem of_pre_ok {s0 : SvmState} {p m : UInt64}
-    (h : (match pvWithdrawPreCpi ACC_MEM_LO s0 with
-      | .ok (_, pay, _, nm) _ => pay == p && nm == m
-      | .err _ _ => false) = true) :
-    ∃ a mk u, pvWithdrawPreCpi ACC_MEM_LO s0 = .ok (a, p, mk, m) u := by
-  cases hPre : pvWithdrawPreCpi ACC_MEM_LO s0 with
-  | err _ _ =>
-    rw [hPre] at h
-    cases h
-  | ok res u =>
-    rcases res with ⟨a, pay, mk, nm⟩
-    rw [hPre] at h
-    simp only [Bool.and_eq_true, beq_iff_eq] at h
-    rcases h with ⟨rfl, rfl⟩
-    exact ⟨a, mk, u, rfl⟩
-
-private theorem of_core_and_gate_ok {s0 : SvmState} {fData p : UInt64}
-    (h : (match handleWithdrawCollateral ACC_MEM_LO s0 with
-      | .ok () t =>
-        match pvRequireExitGate fData p t with
-        | .ok () _ => true
-        | .err _ _ => false
-      | .err _ _ => false) = true) :
-    ∃ tCore,
-      handleWithdrawCollateral ACC_MEM_LO s0 = .ok () tCore ∧
-      pvRequireExitGate fData p tCore = .ok () tCore := by
-  cases hCore : handleWithdrawCollateral ACC_MEM_LO s0 with
-  | err _ _ =>
-    rw [hCore] at h
-    cases h
-  | ok u tCore =>
-    cases u
-    rw [hCore] at h
-    dsimp only at h
-    cases hGate : pvRequireExitGate fData p tCore with
-    | err _ _ =>
-      rw [hGate] at h
-      cases h
-    | ok u2 t2 =>
-      cases u2
-      have hSame : t2 = tCore := by
-        unfold pvRequireExitGate at hGate
-        svm_symexec hGate
-        exact hpost
-      subst hSame
-      exact ⟨t2, rfl, hGate⟩
+private theorem sampleDbIm100k_vault_lk :
+    (sampleDbIm 100000).accts sampleVaultKey = some sampleVaultAcct := by
+  change (sampleAcctsIm 100000).find? (fun a => a.key == sampleVaultKey) = some sampleVaultAcct
+  unfold sampleAcctsIm
+  rw [List.find?_cons_of_neg (by decide +kernel)]
+  apply List.find?_cons_of_pos
+  decide +kernel
 
 private theorem of_core_and_gate_err {s0 : SvmState} {fData p code : UInt64}
     (h : (match handleWithdrawCollateral ACC_MEM_LO s0 with
@@ -176,74 +77,83 @@ private theorem of_core_and_gate_err {s0 : SvmState} {fData p code : UInt64}
       subst hEq
       exact ⟨tCore, sErr, rfl, hGate⟩
 
-private theorem wdrIm_pre_ok :
-    ∃ a mk u,
-      pvWithdrawPreCpi ACC_MEM_LO
-        (serializeTxWithCpi (sampleDbIm 100000) wdrImMetas wdrImSigners wdrImIx
-          sampleVaultLpConfig.vaultProgId deferredCoreCpiHandler) =
-        .ok (a, (200000 : UInt64), mk, (1 : UInt64)) u :=
-  of_pre_ok (by decide +kernel)
-
-private theorem wdrIm_core_and_gate_ok :
-    ∃ tCore,
-      handleWithdrawCollateral ACC_MEM_LO
-        (serializeTx (sampleDbIm 100000) wdrCoreImMetas wdrCoreImSigners wdrCoreImIx
-          sampleVaultLpConfig.w.progId) = .ok () tCore ∧
-      pvRequireExitGate
-        (AccountView.dataPtr (accPtr ACC_MEM_LO
-          (txAccSpecs (sampleDbIm 100000) wdrCoreImMetas wdrCoreImSigners) 1))
-        200000 tCore = .ok () tCore :=
-  of_core_and_gate_ok (by decide +kernel)
-
-/-- Concrete positive-payout withdrawal witness with **NONZERO IM** (`totalIm = 100000 > 0`,
-`capital = 1000000`, `payout = 200000 > 0`, leaving `800000` with `100000 ≤ 800000 / 5 = 160000`):
-both compiled `pvWithdrawPreCpi` (under real linked `calleeLinkedProgramCpiHandler`) and compiled
-Core Op 7 `handleWithdrawCollateral` + compiled post-debit `pvRequireExitGate` succeed and commit
-exact post-debit `VaultRealizedEquity postPfl = 800000` and `(pflOf postPfl).totalIm = 100000`. -/
+/-- Closed atomic linked-CPI `VaultLpStep.vaultWithdrawCpi` witness with **NONZERO IM**
+(`totalIm = 100000 > 0`, `slot = 10`, `capital = 1000000`, `payout = 200000 > 0`, leaving
+`800000` with `100000 ≤ 800000 / 5 = 160000`) under the real `vaultLinkedPre` / `vaultLinkedCpi`
+(ZERO `deferredCoreCpiHandler`!). -/
 theorem witness_nonzero_im_withdraw_pass :
-    ∃ a mk u tCore postPfl,
-      pvWithdrawPreCpi ACC_MEM_LO
-        (serializeTxWithCpi (sampleDbIm 100000) wdrImMetas wdrImSigners wdrImIx
-          sampleVaultLpConfig.vaultProgId deferredCoreCpiHandler) =
-        .ok (a, (200000 : UInt64), mk, (1 : UInt64)) u ∧
-      handleWithdrawCollateral ACC_MEM_LO
-        (serializeTx (sampleDbIm 100000) wdrCoreImMetas wdrCoreImSigners wdrCoreImIx
-          sampleVaultLpConfig.w.progId) = .ok () tCore ∧
-      pvRequireExitGate
-        (AccountView.dataPtr (accPtr ACC_MEM_LO
-          (txAccSpecs (sampleDbIm 100000) wdrCoreImMetas wdrCoreImSigners) 1))
-        200000 tCore = .ok () tCore ∧
-      (commitTx (sampleDbIm 100000) wdrCoreImMetas wdrCoreImSigners tCore).accts sampleLpPflKey =
-        some postPfl ∧
+    ∃ c' postPfl,
+      VaultLpStep sampleVaultLpConfig sampleOtherRecKey sampleOtherLpOwner .capitalFlow
+        (sampleDbIm 100000) c' ∧
+      vaultTotalShares c' sampleVaultKey = 800000 ∧
+      c'.accts sampleLpPflKey = some postPfl ∧
       VaultRealizedEquity postPfl = 800000 ∧
       (pflOf postPfl).totalIm.toNat = 100000 ∧
       0 < (pflOf postPfl).totalIm.toNat ∧
       (pflOf postPfl).totalIm.toNat ≤ VaultRealizedEquity postPfl / 5 := by
-  obtain ⟨a, mk, u, hPre⟩ := wdrIm_pre_ok
-  obtain ⟨tCore, hCoreRun, hGateCore⟩ := wdrIm_core_and_gate_ok
-  have hOpen0 : OpenPortfolioAt sampleVaultLpConfig.w.progId sampleVaultLpConfig.w.dexKey
-      sampleVaultLpConfig.vaultAuthPda (sampleDbIm 100000) sampleLpPflKey :=
-    ⟨_, sampleDbIm100k_pfl_lk, ⟨rfl, by decide +kernel, by decide +kernel⟩,
-      by decide +kernel, by decide +kernel⟩
-  obtain ⟨postPfl, hPostPfl, hDeb, _, _⟩ :=
-    core_withdrawCollateral_signed_delta (by decide) hOpen0 sampleDbIm100k_pfl_lk
-      wdrCoreIm_bounds0 hCoreRun
-  rcases hDeb with ⟨hNo, _, _⟩ | hNeg
-  · exact absurd (fun _ => rfl) hNo
-  · have hIm0 : (pflOf (wAcct sampleLpPflKey concreteTypedWorld.progId 1000000
-        (samplePflDataWithIm 100000))).totalIm.toNat = 100000 := by decide +kernel
-    have hCap0 : (pflOf (wAcct sampleLpPflKey concreteTypedWorld.progId 1000000
-        (samplePflDataWithIm 100000))).capital.toNat = 1000000 := by decide +kernel
-    have hMm0 : (pflOf (wAcct sampleLpPflKey concreteTypedWorld.progId 1000000
-        (samplePflDataWithIm 100000))).totalLockedMm.toNat = 0 := by decide +kernel
-    have hAmt : (byteArrayReadU64 wdrCoreImIx 1).toNat = 200000 := by decide +kernel
-    have hIm100k : (pflOf postPfl).totalIm.toNat = 100000 := by
-      rw [congrArg PortfolioHeader.totalIm hNeg.2.2.2.2.1, hIm0]
-    have hReal800 : VaultRealizedEquity postPfl = 800000 := by
-      unfold VaultRealizedEquity
-      rw [hNeg.2.2.2.2.2.1, congrArg PortfolioHeader.totalLockedMm hNeg.2.2.2.2.1, hCap0, hMm0, hAmt]
-    exact ⟨a, mk, u, tCore, postPfl, hPre, hCoreRun, hGateCore, hPostPfl,
-      hReal800, hIm100k, by omega, by omega⟩
+  obtain ⟨a, mk, uB2, tPv, hPre, hMk, hRoom, hCpi⟩ := wdrIm_run_ok
+  let bPv : TxSlotBundle (sampleDbIm 100000) wdrImMetas wdrImSigners wdrImIx
+      sampleVaultLpConfig.vaultProgId 11 :=
+    { hB := wdrIm_bounds
+      hLen := by decide
+      nonDup := fun _ => true
+      hNonDup := fun i _ => by
+        have hMem := List.getElem_mem
+          (l := txAccSpecs (sampleDbIm 100000) wdrImMetas wdrImSigners)
+          (n := i.val) (by rw [txAccSpecs_length]
+                           exact Nat.lt_of_lt_of_le i.isLt (by decide))
+        simpa using List.all_eq_true.mp wdrIm_nonDup_all _ hMem }
+  have hWr5 : ∀ m5, wdrImMetas[5]? = some m5 → m5.isWritable = true := by
+    intro m5 hm
+    cases Option.some.inj hm
+    rfl
+  have hRecRO : ∀ m ∈ wdrImMetas, m.isWritable = true → m.key ≠ sampleOtherRecKey := by
+    have hAll : wdrImMetas.all (fun m => !m.isWritable || m.key != sampleOtherRecKey) = true := by
+      decide +kernel
+    intro m hm hw
+    have h1 := List.all_eq_true.mp hAll m hm
+    rw [hw] at h1
+    simpa using h1
+  have hTrailNd : ∀ j : Fin wdrImMetas.length, 11 ≤ j.val → j.val < 11 + (1 : UInt64).toNat →
+      ((txAccSpecs (sampleDbIm 100000) wdrImMetas wdrImSigners)[j.val]'(by
+        rw [txAccSpecs_length]
+        exact j.isLt)).isDup = false := fun j _ _ => by
+    have hMem := List.getElem_mem
+      (l := txAccSpecs (sampleDbIm 100000) wdrImMetas wdrImSigners)
+      (n := j.val) (by rw [txAccSpecs_length]
+                       exact j.isLt)
+    simpa using List.all_eq_true.mp wdrIm_nonDup_all _ hMem
+  have hStep : VaultLpStep sampleVaultLpConfig sampleOtherRecKey sampleOtherLpOwner .capitalFlow
+      (sampleDbIm 100000) (commitTx (sampleDbIm 100000) wdrImMetas wdrImSigners tPv) :=
+    .vaultWithdrawCpi wdrImMetas wdrImSigners wdrImIx a 200000 mk 1 uB2 tPv bPv
+      (by decide) (by decide) rfl rfl rfl hWr5 hRecRO hRoom (by decide) (by decide)
+      hTrailNd (fun _ => hMk) hPre hCpi
+  have hTot0 : vaultTotalShares (sampleDbIm 100000) sampleVaultKey = 1000000 := by
+    unfold vaultTotalShares Chain.acctOrEmpty
+    rw [sampleDbIm100k_vault_lk]
+    decide +kernel
+  have hLiveIm : TypedVaultLpReceiptNi.VaultLiveAt sampleVaultProgId sampleVaultKey (sampleDbIm 100000) :=
+    ⟨⟨sampleVaultAcct, sampleDbIm100k_vault_lk, rfl, by decide +kernel, by decide +kernel⟩,
+      hTot0.symm ▸ by decide⟩
+  obtain ⟨postPfl, hPostPfl, hZeroOrDeb, hEqPost, _, _, _, _, _, hTotPost, _, _, _⟩ :=
+    TypedVaultLpWdAuthGate.withdraw_authentic_pos_post_gate wdrIm_bounds rfl rfl rfl
+      hWr5 hLiveIm sampleDbIm100k_pfl_lk rfl (by decide +kernel) (by decide +kernel)
+      hRoom (by decide) (by decide) hTrailNd (fun _ => hMk) hPre hCpi
+  have hReal0 : VaultRealizedEquity (wAcct sampleLpPflKey concreteTypedWorld.progId 1000000
+      (samplePflDataWithIm 100000)) = 1000000 := by decide +kernel
+  have hIm0 : (pflOf (wAcct sampleLpPflKey concreteTypedWorld.progId 1000000
+      (samplePflDataWithIm 100000))).totalIm.toNat = 100000 := by decide +kernel
+  have hBurn : (byteArrayReadU64 wdrImIx 1).toNat = 200000 := by decide +kernel
+  have hIm100k : (pflOf postPfl).totalIm.toNat = 100000 := by
+    rcases hZeroOrDeb with ⟨hZ, _, _⟩ | ⟨_, hNeg⟩
+    · exact absurd hZ (by decide)
+    · rw [congrArg PortfolioHeader.totalIm hNeg.2.2.2.2.1, hIm0]
+  have hReal800 : VaultRealizedEquity postPfl = 800000 := by
+    rw [hEqPost, hReal0]
+    decide
+  refine ⟨_, postPfl, hStep, ?_, hPostPfl, hReal800, hIm100k, by omega, by omega⟩
+  rw [show sampleVaultKey = sampleVaultLpConfig.vaultKey from rfl, hTotPost,
+    show sampleVaultLpConfig.vaultKey = sampleVaultKey from rfl, hTot0, hBurn]
 
 /-- Negative witness proving compiled `pvRequireExitGate` actively REJECTS over-cap nonzero IM
 (`totalIm = 170000 > 160000 = 800000 / 5`) with `VErr.imCapExceeded` after Core Op 7 debits! -/

@@ -25,6 +25,7 @@ open Percolator.Verify.TypedVaultLpDelta Percolator.Verify.TypedVaultLpStep
 open Percolator.Verify.TypedVaultLpHistory Percolator.Verify.TypedVaultLpWitnessFixture
 open Percolator.Verify.TypedVaultLpDepositWitness Percolator.Verify.TypedVaultLpWithdrawWitness
 open Percolator.Verify.TypedVaultLpCompiledWitness
+open Percolator.Verify.TypedVaultLpWdNonZeroImFixture
 open Percolator.Verify.TypedVaultLpWdNonZeroImWitness
 
 private theorem ext_stutter (c : AccountDb) :
@@ -143,25 +144,15 @@ theorem witness_history_cancel_headline :
   exact ⟨cCan, postPfl, postRec, hHist, hPendU2, hPfl, hNav rfl, hLive, hRec,
     hSh.trans sample_otherRec_shares0, hPend.trans sample_otherRec_pending0⟩
 
-/-- Concrete positive-payout withdrawal witness with **nonzero IM** (`capital = 1000000`,
-`totalIm = 100000 > 0`, `payout = 200000` leaving `800000` with `100000 ≤ 800000 / 5 = 160000`),
-demonstrating compiled `pvRequireExitGate` fires and passes on nonzero IM after Core Op 7! -/
+/-- Closed atomic linked-CPI `VaultLpStep.vaultWithdrawCpi` witness with **nonzero IM**
+(`capital = 1000000`, `totalIm = 100000 > 0`, `payout = 200000` leaving `800000` with
+`100000 ≤ 800000 / 5 = 160000`) under the real `vaultLinkedPre` / `vaultLinkedCpi`! -/
 theorem witness_positive_withdraw_nonzero_im_pass :
-    ∃ a mk u tCore postPfl,
-      TypedVaultLpWithdrawPre.pvWithdrawPreCpi ACC_MEM_LO
-        (serializeTxWithCpi (sampleDbIm 100000) wdrImMetas wdrImSigners wdrImIx
-          sampleVaultLpConfig.vaultProgId
-          TypedVaultLpDeferredCpi.deferredCoreCpiHandler) =
-        .ok (a, (200000 : UInt64), mk, (1 : UInt64)) u ∧
-      Core.VaultOps.handleWithdrawCollateral ACC_MEM_LO
-        (serializeTx (sampleDbIm 100000) wdrCoreImMetas wdrCoreImSigners wdrCoreImIx
-          sampleVaultLpConfig.w.progId) = .ok () tCore ∧
-      pvRequireExitGate
-        (AccountView.dataPtr (accPtr ACC_MEM_LO
-          (txAccSpecs (sampleDbIm 100000) wdrCoreImMetas wdrCoreImSigners) 1))
-        200000 tCore = .ok () tCore ∧
-      (commitTx (sampleDbIm 100000) wdrCoreImMetas wdrCoreImSigners tCore).accts sampleLpPflKey =
-        some postPfl ∧
+    ∃ c' postPfl,
+      VaultLpStep sampleVaultLpConfig sampleOtherRecKey sampleOtherLpOwner .capitalFlow
+        (sampleDbIm 100000) c' ∧
+      vaultTotalShares c' sampleVaultKey = 800000 ∧
+      c'.accts sampleLpPflKey = some postPfl ∧
       VaultRealizedEquity postPfl = 800000 ∧
       (pflOf postPfl).totalIm.toNat = 100000 ∧
       0 < (pflOf postPfl).totalIm.toNat ∧

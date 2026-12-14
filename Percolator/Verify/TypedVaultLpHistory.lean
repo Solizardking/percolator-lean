@@ -108,7 +108,7 @@ theorem vault_lp_step_rule_bounded_ni {cfg : VaultLpConfig} {otherRecKey lpOwner
       step_vaultDepositCpi_ni bPv hNd hPvK0 hPvK5 hw0 hIxLen hRecNe hMktCap pvRun
         coreBounds hCoreLink coreRun hOpen hPflLk hLive hRec hRecLk
     exact ⟨wrap hP' hO' d, hL', hR'⟩
-  | vaultWithdrawCpi _ _ _ _ _ _ _ _ _ bPv hPvK0 hPvK5 hPvK10 hWr5 hRecRO hRoom hFit hNmLe
+  | vaultWithdrawCpi _ _ _ _ _ _ _ _ _ bPv _ _ hPvK0 hPvK5 hPvK10 hWr5 hRecRO hRoom hFit hNmLe
       hTrailNd hTrailMk hPre hCpiRun =>
     obtain ⟨⟨postPfl, hP', hO', d⟩, hL', hR'⟩ :=
       step_vaultWithdrawCpi_ni bPv hPvK0 hPvK5 hPvK10 hWr5 hRecRO hRoom hFit hNmLe hTrailNd

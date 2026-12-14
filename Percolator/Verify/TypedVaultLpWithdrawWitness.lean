@@ -272,7 +272,7 @@ theorem witness_vaultWithdrawCpi_positive_step :
   have hStep : VaultLpStep sampleVaultLpConfig sampleOtherRecKey sampleOtherLpOwner .capitalFlow
       sampleDb0 (commitTx sampleDb0 wdrPvMetas wdrPvSigners tPv) :=
     .vaultWithdrawCpi wdrPvMetas wdrPvSigners wdrPvIx a 200000 mk 0 uB2 tPv bPv
-      rfl rfl rfl hWr5 hRecRO hRoom
+      (by decide) (by decide) rfl rfl rfl hWr5 hRecRO hRoom
       (by decide) (by decide) hNoTrail (fun h => by cases h) hPre hCpi
   obtain ⟨postPfl, hPostPfl, _, hEqPost, _, _, _, _, _, hTotPost, _, _, _⟩ :=
     TypedVaultLpWdAuthGate.withdraw_authentic_pos_post_gate wdrPv_bounds rfl rfl rfl

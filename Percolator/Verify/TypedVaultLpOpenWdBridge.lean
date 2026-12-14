@@ -20,10 +20,9 @@ open Percolator.Verify.TypedVaultLpWithdrawPre Percolator.Verify.TypedVaultLpDel
 open Percolator.Verify.TypedVaultLpFlatWdBridge
 
 /-- Discharge `CoreVaultWithdrawTrailPaymentContract5x` directly under `Core.dispatch` (without
-`coreDispatchAtSlot`) when `s.slot = 0`, using `linked_core_op7_trail_exists`. -/
+`coreDispatchAtSlot` and without `s.slot = 0`), using `linked_core_op7_trail_exists`. -/
 theorem core_op7_trail_payment5x_core_dispatch {s : SvmState} {a : Accs} {mkts : List AccountView}
     {amount : UInt64} (fallback : VerifyCpiHandler)
-    (hSlot0 : s.slot = 0)
     (handler : s.cpiHandler = calleeLinkedProgramCpiHandler (accKey s a.percProg) Core.dispatch fallback)
     (budget : s.txDataAllocated ≤ MAX_TX_DATA_ALLOC)
     (transport : ∀ u, u.txDataAllocated = s.txDataAllocated →
@@ -37,18 +36,13 @@ theorem core_op7_trail_payment5x_core_dispatch {s : SvmState} {a : Accs} {mkts :
       TrailCpiTransport u inv (vtViewsTrail a.dex a.vaultPfl a.vaultAuthPda a.destTok a.mint
         a.dexVault a.tokProg mkts) (accKey s a.percProg) ∧ TrailPaymentAccess u inv ∧
       ∀ cs, marshalCpiCalleeState (accKey s a.percProg) u.mem inv = some cs →
-        OpenOp7CalleeFacts u inv amount { cs with slot := s.slot }) :
+        OpenOp7CalleeFacts u inv amount cs) :
     CoreVaultWithdrawTrailPaymentContract5x s a.percProg a.dex a.vaultPfl a.vaultAuthPda a.destTok a.mint
       a.dexVault a.tokProg mkts amount := by
   intro u tx wire bytes priv
   obtain ⟨geom, access, reads⟩ := transport u tx wire bytes priv
   obtain ⟨cs, marshal⟩ := geom.marshal_exists
-  have hCs0 : cs.slot = 0 := marshaled_slot_zero marshal
-  have hEq : { cs with slot := s.slot } = cs := by
-    cases cs
-    dsimp only at hCs0 ⊢
-    rw [hSlot0, hCs0]
-  have facts : OpenOp7CalleeFacts u _ amount cs := hEq ▸ reads cs marshal
+  have facts : OpenOp7CalleeFacts u _ amount cs := reads cs marshal
   obtain ⟨t, _, linked, lens, wb, increase, debit, credit, gate⟩ :=
     linked_core_op7_trail_exists fallback geom marshal facts priv
   have one : 1 < ((VLTrail s a.dex a.vaultPfl a.vaultAuthPda a.destTok a.mint
@@ -96,10 +90,12 @@ theorem core_op7_trail_payment5x_core_dispatch {s : SvmState} {a : Accs} {mkts :
     rw [rIm, rCap, rLocked]
     exact gate
 
-/-- Replace `s.cpiHandler` with the `coreDispatchAtSlot 0` handler for `GeneralOp7TrailHyps`. -/
+/-- Build the callee-slot-0 projection of `s` with `coreDispatchAtSlot 0` for `GeneralOp7TrailHyps`,
+leaving the outer caller `s.slot` completely unconstrained (nonzero `s.slot` & nonzero `totalIm`). -/
 def withSlot0Handler (s : SvmState) (percProg : AccountView)
     (fallback : VerifyCpiHandler) : SvmState :=
   { s with
+    slot := 0
     cpiHandler := calleeLinkedProgramCpiHandler (accKey s percProg)
       (coreDispatchAtSlot 0) fallback }
 
@@ -111,10 +107,10 @@ private theorem expectedCpiInfosList_mem_eq {s1 s2 : SvmState} (hMem : s1.mem = 
   | cons a vs ih =>
     simp only [expectedCpiInfosList, expectedCpiInfo, SvmState.readU64, SvmState.readU32, hMem, ih]
 
-/-- Open-LP `PercolatorVault.dispatch` directly under `Core.dispatch` at `s.slot = 0`. -/
+/-- Open-LP `PercolatorVault.dispatch` directly under `Core.dispatch` at arbitrary caller `s.slot`
+(NO `s.slot = 0` assumption: supports `totalIm > 0` with `lastDepositSlot < s.slot`). -/
 theorem vault_withdraw_open_lp_dispatch_core0 {nAccounts : UInt64} (input : Ptr) (a : Accs)
     (mkts : List AccountView) (ix : LeanSVM.ByteSlice) (progId : Ptr) (s : SvmState)
-    (hSlot0 : s.slot = 0)
     (hOpen : 1 ≤ mkts.length ∧ mkts.length ≤ 8)
     (safe : WithdrawSafety a mkts nAccounts s)
     (hdr : HdrN nAccounts input a ix progId s)
@@ -136,12 +132,9 @@ theorem vault_withdraw_open_lp_dispatch_core0 {nAccounts : UInt64} (input : Ptr)
       PayContractTrail5x a mkts (payoutOfFull a ix s) s := by
     intro hp P frame plain step
     let sAt : SvmState := withSlot0Handler s a.percProg fallback
-    let PAt : SvmState := { P with cpiHandler := sAt.cpiHandler }
-    have hKeyEq : accKey sAt a.percProg = accKey s a.percProg := rfl
+    let PAt : SvmState := { P with slot := 0, cpiHandler := sAt.cpiHandler }
     have hAtHdl : sAt.cpiHandler = calleeLinkedProgramCpiHandler (accKey sAt a.percProg)
-        (coreDispatchAtSlot sAt.slot) fallback := by
-      show calleeLinkedProgramCpiHandler (accKey s a.percProg) (coreDispatchAtSlot 0) fallback = _
-      rw [hKeyEq, show sAt.slot = 0 from hSlot0]
+        (coreDispatchAtSlot sAt.slot) fallback := rfl
     have hStab := stable_core_op7_of_general (general hp) fallback hAtHdl budget
     have hFrameAt : MemStackOr sAt PAt (Wall a) := frame
     have hPlainAt : Plain sAt PAt := by
@@ -149,18 +142,18 @@ theorem vault_withdraw_open_lp_dispatch_core0 {nAccounts : UInt64} (input : Ptr)
       exact ⟨m, stk, rfl⟩
     have hStepAt : StackStep sAt PAt 592 := step
     obtain ⟨_, _, _, hTrans⟩ := hStab PAt hFrameAt hPlainAt hStepAt
-    have hPFields : P.cpiHandler = s.cpiHandler ∧ P.slot = s.slot ∧
+    have hPFields : P.cpiHandler = s.cpiHandler ∧
         P.txDataAllocated = s.txDataAllocated ∧ accKey P a.percProg = accKey s a.percProg := by
       obtain ⟨m, stk, rfl⟩ := plain
-      refine ⟨rfl, rfl, rfl, ?_⟩
+      refine ⟨rfl, rfl, ?_⟩
       exact (HdrEq.of_avoids frame (general hp).program ((general hp).headerClear a.percProg (by simp))).key
-    refine core_op7_trail_payment5x_core_dispatch fallback (hPFields.2.1.trans hSlot0)
-      (by rw [hPFields.1, hPFields.2.2.2]
-          exact handler) (hPFields.2.2.1 ▸ budget) ?_
+    refine core_op7_trail_payment5x_core_dispatch fallback
+      (by rw [hPFields.1, hPFields.2.2]
+          exact handler) (hPFields.2.1 ▸ budget) ?_
     intro u hAlloc hWire
     dsimp only
     intro hBytes hPriv
-    let uAt : SvmState := { u with cpiHandler := sAt.cpiHandler }
+    let uAt : SvmState := { u with slot := 0, cpiHandler := sAt.cpiHandler }
     have hWireAt : CpiInvokeSpec PAt uAt
         (VLTrail PAt a.dex a.vaultPfl a.vaultAuthPda a.destTok a.mint a.dexVault a.tokProg mkts).call
         a.percProg ⟨PAt.stackSp - 1208 + 1120, 9⟩
@@ -175,7 +168,12 @@ theorem vault_withdraw_open_lp_dispatch_core0 {nAccounts : UInt64} (input : Ptr)
       exact ⟨g1, g2, g3, g4, g5, g6, g7, g8, g9⟩
     · rcases hA with ⟨a1, a2, a3, a4, a5⟩
       exact ⟨a1, a2, a3, a4, a5⟩
-    · rcases hF cs hm with ⟨f1, f2, f3, f4, f5, f6, f7, f8⟩
+    · have hCs0 : cs.slot = 0 := marshaled_slot_zero hm
+      have hEq : { cs with slot := PAt.slot } = cs := by
+        cases cs
+        dsimp only at hCs0 ⊢
+        rw [hCs0]
+      rcases hEq ▸ hF cs hm with ⟨f1, f2, f3, f4, f5, f6, f7, f8⟩
       exact ⟨f1, f2, f3, f4, f5, f6, f7, f8⟩
   obtain ⟨v, run, post⟩ := handleWithdrawVault_open_lp_exists input a mkts ix progId s hOpen safe
     hdr room align layT nh fh h qh BH PH hPay
@@ -240,37 +238,11 @@ theorem sampleOpen_cpiAvoid (s : SvmState) :
       have upper : x.toNat < sampleWdrAccs.vault.dataPtr.toNat + PvOff.size.toNat := h.2
       omega⟩
 
-/-- Split `PercolatorVault.dispatch ACC_MEM_LO s0 = .ok () t` (for Op 3) into
-`(pvWithdrawPreCpi, hwCpi)` with exact `(payout, nm)` and `1265 ≤ uB2.stackSp.toNat`. -/
-theorem open_wd_dispatch_to_pre_cpi {s0 t : SvmState} {payout nm : UInt64}
-    (hDisp : PercolatorVault.dispatch ACC_MEM_LO s0 = .ok () t)
-    (hOp3 : PercolatorVault.dispatch ACC_MEM_LO s0 = handleWithdrawVault ACC_MEM_LO s0)
-    (hPayout : (match pvWithdrawPreCpi ACC_MEM_LO s0 with
-      | .ok (_, p, _, nm') u => (p == payout) && (nm' == nm) && decide (1265 ≤ u.stackSp.toNat)
-      | .err _ _ => false) = true) :
-    ∃ a mk uB2,
-      pvWithdrawPreCpi ACC_MEM_LO s0 = .ok (a, payout, mk, nm) uB2 ∧
-      1265 ≤ uB2.stackSp.toNat ∧
-      hwCpi a payout mk nm uB2 = .ok () t := by
-  rw [hOp3, handleWithdrawVault_eq_preCpi_bind_hwCpi] at hDisp
-  simp only [Bind.bind, SolanaM.bind] at hDisp
-  cases hPre : pvWithdrawPreCpi ACC_MEM_LO s0 with
-  | err _ _ =>
-    rw [hPre] at hDisp
-    cases hDisp
-  | ok r uB2 =>
-    rcases r with ⟨a, p, mk, nm'⟩
-    rw [hPre] at hDisp hPayout
-    simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hPayout
-    rcases hPayout with ⟨⟨rfl, rfl⟩, hSp⟩
-    exact ⟨a, mk, uB2, rfl, hSp, hDisp⟩
-
 #print axioms core_op7_trail_payment5x_core_dispatch
 #print axioms vault_withdraw_open_lp_dispatch_core0
 #print axioms sampleOpen_lay
 #print axioms sampleOpen_headerClear
 #print axioms sampleOpen_cpiAvoid
-#print axioms open_wd_dispatch_to_pre_cpi
 
 end Percolator.Verify.TypedVaultLpOpenWdBridge
 
