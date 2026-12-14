@@ -20,75 +20,69 @@ open Percolator.Verify.TypedResolveWinnerClaimStep
 open Percolator.Verify.TypedTradeWire1 Percolator.Verify.TypedTradeAndLiqSpecs
 open LeanSVM.Verify.AgaveAuto LeanSVM.Verify.TxCommitFrame
 
-/-- One recorded compiled Op 17 (`ClaimResolved`) winner claim step. -/
+/-- Derived accounting record for one compiled Op 17 (`ClaimResolved`) step. -/
 structure ClaimStepRec where
   pflKey  : Pubkey
+  pPre    : ChainAcct
+  pPost   : ChainAcct
   slotIdx : UInt64
   posPnl  : UInt64
   pay     : UInt64
   capPre  : UInt64
   capPost : UInt64
 
-/-- Any finite sequence of compiled `Core.dispatch` Op 17 (`ClaimResolved`) transactions
-against a resolved market `mktKey`. -/
+/-- Any finite sequence of raw compiled `Core.dispatch` Op 17 (`ClaimResolved`) transactions
+against a resolved market `mktKey` (zero accounting premises in the trace constructor). -/
 inductive ClaimResolvedTrace (w : TypedWorld) (mktKey : Pubkey) :
-    List ClaimStepRec → AccountDb → AccountDb → Prop where
+    List (List TxAccMeta × List Pubkey × ByteArray) → AccountDb → AccountDb → Prop where
   | refl (c : AccountDb) : ClaimResolvedTrace w mktKey [] c c
-  | step {claims : List ClaimStepRec} {c0 c1 : AccountDb}
+  | step {txs : List (List TxAccMeta × List Pubkey × ByteArray)} {c0 c1 : AccountDb}
       {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {t : SvmState}
       {n : UInt64} {first : AccountView} {slice : LeanSVM.ByteSlice} {program : Ptr}
-      {mPre pPre pPost : ChainAcct} {idx pay : UInt64}
-      (tr : ClaimResolvedTrace w mktKey claims c0 c1)
+      (tr : ClaimResolvedTrace w mktKey txs c0 c1)
       (bounds : AgaveTxBounds c1 metas signers ix)
       (parse : LeanSVM.Input.parseIxOnly ACC_MEM_LO (serializeTx c1 metas signers ix w.progId) =
         .ok (n, first, slice, program) (serializeTx c1 metas signers ix w.progId))
       (length : 1 ≤ slice.len.toNat)
       (opcode : (serializeTx c1 metas signers ix w.progId).readU8 slice.ptr = 17)
       (run : Core.dispatch ACC_MEM_LO (serializeTx c1 metas signers ix w.progId) = .ok () t)
-      (hMktKey : (metas.getD 1 ⟨Pubkey.zero, false⟩).key = mktKey)
-      (hMktPre : c1.accts mktKey = some mPre)
-      (hPflPre : c1.accts (metas.getD 2 ⟨Pubkey.zero, false⟩).key = some pPre)
-      (hPflPost : (commitTx c1 metas signers t).accts
-        (metas.getD 2 ⟨Pubkey.zero, false⟩).key = some pPost)
-      (hPay : pay.toNat = resolvedPayout (mktOf mPre) (legOf pPre idx.toNat))
-      (hCap : (pflOf pPost).capital = (pflOf pPre).capital + pay)
-      (hCapNat : (pflOf pPost).capital.toNat = (pflOf pPre).capital.toNat + pay.toNat)
-      (hSub : ∃ mPost, (commitTx c1 metas signers t).accts mktKey = some mPost ∧
-        (mktOf mPost).totalPosPnl.toNat + (legOf pPre idx.toNat).posPnl.toNat =
-          (mktOf mPre).totalPosPnl.toNat) :
-      ClaimResolvedTrace w mktKey
-        (claims ++ [⟨(metas.getD 2 ⟨Pubkey.zero, false⟩).key, idx,
-          (legOf pPre idx.toNat).posPnl, pay, (pflOf pPre).capital, (pflOf pPost).capital⟩])
-        c0 (commitTx c1 metas signers t)
+      (hMktKey : (metas.getD 1 ⟨Pubkey.zero, false⟩).key = mktKey) :
+      ClaimResolvedTrace w mktKey (txs ++ [(metas, signers, ix)]) c0 (commitTx c1 metas signers t)
 
-/-- Inductive summary of `ClaimResolvedTrace`: the frozen `(resolvedNum, resolvedDen)` ratio is
-preserved, `∑ posPnl_i` automatically telescopes into `startMkt.totalPosPnl`, and every claim
-receives its exact `resolvedPayout`. -/
+/-- Inductive summary derived solely from compiled Op 17 `Core.dispatch` steps: preserves
+`(resolvedNum, resolvedDen, marketId)`, telescopes `∑ posPnl_i` into `startMkt.totalPosPnl`,
+and derives `findLegIdx`, exact `resolvedPayout`, and exact `capital` credit for every step. -/
 theorem claimResolvedTrace_summary {w : TypedWorld} {mktKey : Pubkey}
-    {claims : List ClaimStepRec} {c0 cN : AccountDb} {m0 : ChainAcct}
-    (tr : ClaimResolvedTrace w mktKey claims c0 cN)
+    {txs : List (List TxAccMeta × List Pubkey × ByteArray)} {c0 cN : AccountDb} {m0 : ChainAcct}
+    (tr : ClaimResolvedTrace w mktKey txs c0 cN)
     (hm0 : c0.accts mktKey = some m0)
     (hSt0 : (mktOf m0).status = STATUS_RESOLVED)
     (hFr0 : (mktOf m0).insFronted = 0) :
-    ∃ mN, cN.accts mktKey = some mN ∧
+    ∃ (claims : List ClaimStepRec) (mN : ChainAcct),
+      claims.length = txs.length ∧
+      cN.accts mktKey = some mN ∧
       (mktOf mN).status = STATUS_RESOLVED ∧
       (mktOf mN).insFronted = 0 ∧
+      (mktOf mN).marketId = (mktOf m0).marketId ∧
       (mktOf mN).resolvedNum = (mktOf m0).resolvedNum ∧
       (mktOf mN).resolvedDen = (mktOf m0).resolvedDen ∧
       (claims.map (fun r => r.posPnl.toNat)).sum + (mktOf mN).totalPosPnl.toNat =
         (mktOf m0).totalPosPnl.toNat ∧
       (∀ r ∈ claims,
+        r.slotIdx.toNat < 8 ∧
+        findLegIdx r.pPre (mktOf m0).marketId = some r.slotIdx.toNat ∧
+        r.posPnl = (legOf r.pPre r.slotIdx.toNat).posPnl ∧
+        r.capPre = (pflOf r.pPre).capital ∧
+        r.capPost = (pflOf r.pPost).capital ∧
         r.pay.toNat = r.posPnl.toNat * (mktOf m0).resolvedNum.toNat / (mktOf m0).resolvedDen.toNat ∧
         r.capPost = r.capPre + r.pay ∧
         r.capPost.toNat = r.capPre.toNat + r.pay.toNat) := by
   induction tr with
   | refl c =>
-    exact ⟨m0, hm0, hSt0, hFr0, rfl, rfl, by simp, fun _ h => nomatch h⟩
-  | @step claims c0 c1 metas signers ix t n first slice program mPre pPre pPost idx pay
-      tr bounds parse length opcode run hMktKey hMktPre hPflPre hPflPost hPay hCap hCapNat hSub ih =>
-    obtain ⟨m1, hm1, hSt1, hFr1, hNum1, hDen1, hSum1, hAll1⟩ := ih hm0
-    have hmEq : m1 = mPre := Option.some.inj (hm1.symm.trans hMktPre)
-    subst m1
+    exact ⟨[], m0, rfl, hm0, hSt0, hFr0, rfl, rfl, rfl, by simp, fun _ h => nomatch h⟩
+  | @step txs c0 c1 metas signers ix t n first slice program
+      tr bounds parse length opcode run hMktKey ih =>
+    obtain ⟨claims, m1, hLen1, hm1, hSt1, hFr1, hMid1, hNum1, hDen1, hSum1, hAll1⟩ := ih hm0
     have hRun17 : Core.TradeAndLiqOps.handleClaimResolved ACC_MEM_LO
         (serializeTx c1 metas signers ix w.progId) = .ok () t := by
       rw [TypedChainComposition.dispatch_eq_route parse length, opcode] at run
@@ -99,32 +93,36 @@ theorem claimResolvedTrace_summary {w : TypedWorld} {mktKey : Pubkey}
       rw [hMktKey, hm1] at hm
       cases Option.some.inj hm
       exact hFr1
-    obtain ⟨u, mPost, pPost', idx', pay', hi', hmPost', hpPost', -, -, -, -, hSt2, hNum2, hDen2, -, hFr2⟩ :=
+    obtain ⟨u, mPost, pPost, idx, pay, hi, hFind, hmPost, hpPost, -,
+      hPay, hCapEq, hCapNat, hSt2, hNum2, hDen2, hTot2, hFr2, hMid2⟩ :=
       compiled_claimResolved_payout_effect bounds hRun17 hFrStep
     have hKey1 : u.b.key 1 = mktKey := by
       have h1 : 1 < metas.length := Nat.lt_of_lt_of_le (by decide) u.b.hLen
       simpa [List.getD, h1, TxSlotBundle.key, TxSlotBundle.accMeta] using hMktKey
-    have hMPreEq : u.oM = mPre := Option.some.inj ((hKey1 ▸ u.hM).symm.trans hm1)
-    obtain ⟨mPostS, hmPostS, hTotS⟩ := hSub
-    have hMPostEq : mPost = mPostS := Option.some.inj ((hKey1 ▸ hmPost').symm.trans hmPostS)
-    subst mPostS
-    refine ⟨mPost, hKey1 ▸ hmPost', hSt2, hFr2,
+    have hMPreEq : u.oM = m1 := Option.some.inj ((hKey1 ▸ u.hM).symm.trans hm1)
+    let stepRec : ClaimStepRec :=
+      ⟨u.b.key 2, u.oP, pPost, idx, (legOf u.oP idx.toNat).posPnl, pay,
+        (pflOf u.oP).capital, (pflOf pPost).capital⟩
+    refine ⟨claims ++ [stepRec], mPost, by simp [hLen1], hKey1 ▸ hmPost, hSt2, hFr2,
+      hMid2.trans ((congrArg (fun a => (mktOf a).marketId) hMPreEq).trans hMid1),
       hNum2.trans ((congrArg (fun a => (mktOf a).resolvedNum) hMPreEq).trans hNum1),
       hDen2.trans ((congrArg (fun a => (mktOf a).resolvedDen) hMPreEq).trans hDen1), ?_, ?_⟩
     · simp only [List.map_append, List.sum_append, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil]
+      have hTot1 : (mktOf mPost).totalPosPnl.toNat + stepRec.posPnl.toNat = (mktOf m1).totalPosPnl.toNat := by
+        rw [← hMPreEq]
+        exact hTot2
       omega
     · intro r hr
       rcases List.mem_append.mp hr with hOld | hNew
       · exact hAll1 r hOld
       · have hrEq := List.mem_singleton.mp hNew
         subst hrEq
-        refine ⟨?_, hCap, hCapNat⟩
-        rw [hPay, resolvedPayout, hNum1, hDen1]
+        refine ⟨hi, ?_, rfl, rfl, rfl, ?_, hCapEq, hCapNat⟩
+        · rw [← hMid1, ← hMPreEq]
+          exact hFind
+        · rw [hPay, resolvedPayout, hMPreEq, hNum1, hDen1]
 
-/-- Headline #2a (Issue #166): Zero-debt full payout theorem.
-From clean `InitDex` genesis + `DebtChainTrace` + compiled Op 16 (`ResolveMarket`) + compiled Op 17
-(`ClaimResolved`), when `traceTotalDebt log b.mktKey = 0`, `ClaimResolved` pays exact `posPnl`
-to the winner's `capital` with zero haircut. -/
+/-- Headline #2a (Issue #166): Zero-debt full payout theorem (compiled Op 16 + Op 17). -/
 theorem genesis_resolveMarket_claimResolved_zero_debt_full_payout (w : TypedWorld)
     {c0 c1 cN : AccountDb} {initSigners : List Pubkey} {mintKey payer : Pubkey}
     {log : List DebtStepRec}
@@ -157,6 +155,7 @@ theorem genesis_resolveMarket_claimResolved_zero_debt_full_payout (w : TypedWorl
     ∃ (u : DMPCtx (commitTx cN metas16 signers16 t16) metas17 signers17 ix17 w.progId)
       (pPost : ChainAcct) (idx : UInt64),
       idx.toNat < 8 ∧
+      findLegIdx u.oP (mktOf u.oM).marketId = some idx.toNat ∧
       (commitTx (commitTx cN metas16 signers16 t16) metas17 signers17 t17).accts (u.b.key 2) = some pPost ∧
       let posPnl := (legOf u.oP idx.toNat).posPnl
       (pflOf pPost).capital = (pflOf u.oP).capital + posPnl ∧
@@ -183,7 +182,7 @@ theorem genesis_resolveMarket_claimResolved_zero_debt_full_payout (w : TypedWorl
     cases Option.some.inj hm
     rw [hRead16]
     exact hFr16
-  obtain ⟨u, mPost17, pPost, idx, pay, hi, _, hpPost, -, hPay, hCapEq, hCapNat, -, -, -, hSub, -⟩ :=
+  obtain ⟨u, _, pPost, idx, pay, hi, hFind, _, hpPost, -, hPay, hCapEq, hCapNat, -, -, -, hSub, -, -⟩ :=
     compiled_claimResolved_payout_effect bounds17 hRun17 hFr17
   have hK17 : u.b.key 1 = b16.mktKey := by
     have h1 : 1 < metas17.length := Nat.lt_of_lt_of_le (by decide) u.b.hLen
@@ -200,16 +199,14 @@ theorem genesis_resolveMarket_claimResolved_zero_debt_full_payout (w : TypedWorl
       rw [hMEq, hNumEqDen]
     exact (single_winner_haircut_le hPosLe (Nat.le_of_eq hEqND)).2.2 hEqND
   have hPayFull : pay = (legOf u.oP idx.toNat).posPnl := UInt64.toNat_inj.mp hPayFullNat
-  refine ⟨u, pPost, idx, hi, hpPost, ?_, ?_⟩
+  refine ⟨u, pPost, idx, hi, hFind, hpPost, ?_, ?_⟩
   · rw [hCapEq, hPayFull]
   · rw [hCapNat, hPayFullNat]
 
-/-- Headline #2b (Issue #166): General multi-winner haircut bound across any finite trace of
-compiled Op 17 (`ClaimResolved`) transactions following genesis + `DebtChainTrace` + Op 16
-(`ResolveMarket`). -/
+/-- Headline #2b (Issue #166): General multi-winner haircut bound over raw compiled Op 17 traces. -/
 theorem genesis_resolveMarket_claimTrace_winner_haircut_bound (w : TypedWorld)
     {c0 c1 cN cFinal : AccountDb} {initSigners : List Pubkey} {mintKey payer : Pubkey}
-    {log : List DebtStepRec} {claims : List ClaimStepRec}
+    {log : List DebtStepRec} {txs : List (List TxAccMeta × List Pubkey × ByteArray)}
     (genesis : CleanGenesis w c0 mintKey payer)
     (initStep : InitDexStep w c0 initSigners mintKey payer c1)
     (tr : DebtChainTrace w log c1 cN)
@@ -221,13 +218,17 @@ theorem genesis_resolveMarket_claimTrace_winner_haircut_bound (w : TypedWorld)
     (length16 : 1 ≤ slice16.len.toNat)
     (opcode16 : (serializeTx cN metas16 signers16 ix16 w.progId).readU8 slice16.ptr = 16)
     (run16 : Core.dispatch ACC_MEM_LO (serializeTx cN metas16 signers16 ix16 w.progId) = .ok () t16)
-    (claimTr : ClaimResolvedTrace w (metas16.getD 1 ⟨Pubkey.zero, false⟩).key claims
+    (claimTr : ClaimResolvedTrace w (metas16.getD 1 ⟨Pubkey.zero, false⟩).key txs
       (commitTx cN metas16 signers16 t16) cFinal) :
-    ∃ (b16 : Lifecycle.ResolveMarketAccs.Bundle cN metas16 signers16 ix16 w.progId) (m16 : ChainAcct),
+    ∃ (b16 : Lifecycle.ResolveMarketAccs.Bundle cN metas16 signers16 ix16 w.progId)
+      (m16 : ChainAcct) (claims : List ClaimStepRec),
+      claims.length = txs.length ∧
       cN.accts b16.mktKey = some m16 ∧
       (mktOf m16).totalPosPnl.toNat - (Market.read t16 b16.mktData).resolvedNum.toNat +
         (mktOf m16).insFronted.toNat ≤ traceTotalDebt log b16.mktKey ∧
       (∀ r ∈ claims,
+        r.slotIdx.toNat < 8 ∧
+        findLegIdx r.pPre (Market.read t16 b16.mktData).marketId = some r.slotIdx.toNat ∧
         (r.posPnl.toNat - r.pay.toNat) + (mktOf m16).insFronted.toNat ≤ traceTotalDebt log b16.mktKey) ∧
       (claims.map (fun r => r.posPnl.toNat - r.pay.toNat)).sum + (mktOf m16).insFronted.toNat ≤
         traceTotalDebt log b16.mktKey + (claims.length - 1) ∧
@@ -241,7 +242,7 @@ theorem genesis_resolveMarket_claimTrace_winner_haircut_bound (w : TypedWorld)
   have hK16 : (metas16.getD 1 ⟨Pubkey.zero, false⟩).key = b16.mktKey := by
     have h1 : 1 < metas16.length := Nat.lt_of_lt_of_le (by decide) b16.tx.hLen
     simp [List.getD, h1, Lifecycle.ResolveMarketAccs.Bundle.mktKey, TxSlotBundle.key, TxSlotBundle.accMeta]
-  obtain ⟨mEnd, -, -, -, -, -, hSumLe, hEachPay⟩ :=
+  obtain ⟨claims, mEnd, hLenC, -, -, -, -, -, -, hSumLe, hEachPay⟩ :=
     claimResolvedTrace_summary (hK16 ▸ claimTr) hmPost16 (hRead16 ▸ hSt16) (hRead16 ▸ hFr16)
   let num := (Market.read t16 b16.mktData).resolvedNum.toNat
   let den := (Market.read t16 b16.mktData).resolvedDen.toNat
@@ -254,17 +255,18 @@ theorem genesis_resolveMarket_claimTrace_winner_haircut_bound (w : TypedWorld)
       (claims.map (fun r => r.posPnl.toNat)).map (fun c => c - c * num / den) := by
     rw [List.map_map]
     refine List.map_congr_left fun r hr => ?_
-    have hp := (hEachPay r hr).1
+    have hp := (hEachPay r hr).2.2.2.2.2.1
     rw [hRead16] at hp
     exact congrArg (r.posPnl.toNat - ·) hp
   obtain ⟨hMulti, hSingle, hMultiZero⟩ := multi_winner_haircut_sum_bound
     (claims.map (fun r => r.posPnl.toNat)) hCsSum hNumLe16
   have hDenTot : den = (mktOf m16).totalPosPnl.toNat := congrArg UInt64.toNat hDen16
-  refine ⟨b16, m16, hm16, hPoolH, ?_, ?_, ?_⟩
+  refine ⟨b16, m16, claims, hLenC, hm16, hPoolH, ?_, ?_, ?_⟩
   · intro r hr
-    have hp := (hEachPay r hr).1
-    rw [hRead16] at hp
+    obtain ⟨hLt, hFind, -, -, -, hp, -, -⟩ := hEachPay r hr
+    rw [hRead16] at hFind hp
     have hS := hSingle r.posPnl.toNat (List.mem_map.mpr ⟨r, hr, rfl⟩)
+    refine ⟨hLt, hFind, ?_⟩
     rw [hp]
     omega
   · rw [hMapEq]
@@ -277,7 +279,7 @@ theorem genesis_resolveMarket_claimTrace_winner_haircut_bound (w : TypedWorld)
       change (Market.read t16 b16.mktData).resolvedNum.toNat = (Market.read t16 b16.mktData).resolvedDen.toNat
       rw [hDen16, (hZ16 hZero).1]
     refine ⟨fun r hr => ?_, ?_⟩
-    · obtain ⟨hp, hCap, _⟩ := hEachPay r hr
+    · obtain ⟨-, -, -, -, -, hp, hCap, _⟩ := hEachPay r hr
       rw [hRead16] at hp
       have hLe : r.posPnl.toNat ≤ den :=
         Nat.le_trans (mem_le_sum (List.mem_map.mpr ⟨r, hr, rfl⟩)) hCsSum

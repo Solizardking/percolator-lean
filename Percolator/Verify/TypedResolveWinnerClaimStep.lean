@@ -43,7 +43,8 @@ private theorem claim_tail_effect {d m p idx : Ptr} (pf : PFrame d m p) (hi : id
     (Market.read t m).resolvedNum = (Market.read s1 m).resolvedNum ∧
     (Market.read t m).resolvedDen = (Market.read s1 m).resolvedDen ∧
     (Market.read t m).totalPosPnl.toNat + pp.toNat = (Market.read s1 m).totalPosPnl.toNat ∧
-    (Market.read t m).insFronted = 0 := by
+    (Market.read t m).insFronted = 0 ∧
+    (Market.read t m).marketId = (Market.read s1 m).marketId := by
   have f := pf.leg hi
   have c := (Ctx.init : Ctx s1 s1 d m p (legPtrAt p idx) _ _ _ _)
   repeat' (first | ctx_peel_step h | unlet_run h | split at h)
@@ -83,7 +84,8 @@ private theorem claim_tail_effect {d m p idx : Ptr} (pf : PFrame d m p) (hi : id
       simp only [GT.gt, UInt64.lt_iff_toNat_lt, UInt64.toNat_zero] at *
       omega
     exact ⟨hCapEq, hCapNat, hSwF.2.2.2.1, hSwF.1.trans (by rw [hFr.2.1, c.rm]),
-      hSwF.2.1.trans (by rw [hFr.2.1, c.rm]), hTotNat, hSwF.2.2.2.2⟩
+      hSwF.2.1.trans (by rw [hFr.2.1, c.rm]), hTotNat, hSwF.2.2.2.2.1,
+      hSwF.2.2.2.2.2.trans (by rw [hFr.2.1, c.rm])⟩
 
 /-- Exact single-step effect of compiled Op 17 (`handleClaimResolved`) on committed `AccountDb`:
 computes exact `resolvedPayout`, credits `capital` by `pay`, decrements `totalPosPnl` by `posPnl`,
@@ -97,6 +99,7 @@ theorem compiled_claimResolved_payout_effect {w : TypedWorld}
     ∃ (u : DMPCtx c metas signers ix w.progId) (mPost pPost : ChainAcct)
       (idx : UInt64) (pay : UInt64),
       idx.toNat < 8 ∧
+      TypedResolveDebtBase.findLegIdx u.oP (mktOf u.oM).marketId = some idx.toNat ∧
       (commitTx c metas signers t).accts (u.b.key 1) = some mPost ∧
       (commitTx c metas signers t).accts (u.b.key 2) = some pPost ∧
       let posPnl := (legOf u.oP idx.toNat).posPnl
@@ -108,7 +111,8 @@ theorem compiled_claimResolved_payout_effect {w : TypedWorld}
       (mktOf mPost).resolvedNum = (mktOf u.oM).resolvedNum ∧
       (mktOf mPost).resolvedDen = (mktOf u.oM).resolvedDen ∧
       (mktOf mPost).totalPosPnl.toNat + posPnl.toNat = (mktOf u.oM).totalPosPnl.toNat ∧
-      (mktOf mPost).insFronted = 0 := by
+      (mktOf mPost).insFronted = 0 ∧
+      (mktOf mPost).marketId = (mktOf u.oM).marketId := by
   have runCpi : Core.TradeAndLiqOps.handleClaimResolved ACC_MEM_LO
       (serializeTxWithCpi c metas signers ix w.progId (defaultCpiHandler)) = .ok () t := run
   obtain ⟨u, cert⟩ := handleClaimResolved_cert w bounds runCpi
@@ -158,10 +162,13 @@ theorem compiled_claimResolved_payout_effect {w : TypedWorld}
     exact hFrPre
   have hLegIdx : Leg.read u.b.sPre (legPtrAt (u.b.dataPtr 2) idx) = legOf u.oP idx.toNat := by
     simpa only [UInt64.ofNat_toNat] using hLegPre idx.toNat hi
+  have hFindIdx : TypedResolveDebtBase.findLegIdx u.oP (mktOf u.oM).marketId = some idx.toNat := by
+    rw [hMktPre]
+    exact TypedResolveDebtKernels.findLegLoop_eq_findLegIdx hFind hi hLegPre
   rcases dmp_ifRun h with ⟨hZ, h⟩ | ⟨hNz, h⟩
   · obtain ⟨_, _, hPure, h⟩ := (bind_ok_iff ..).mp h
     obtain ⟨rfl, rfl⟩ := (pure_ok_iff ..).mp hPure
-    obtain ⟨hCapEq, hCapNat, hStPost, hNumPost, hDenPost, hTotPost, hFrPost⟩ :=
+    obtain ⟨hCapEq, hCapNat, hStPost, hNumPost, hDenPost, hTotPost, hFrPost, hMidPost⟩ :=
       claim_tail_effect u.pf hi hStPre hFrPreS h
     have hPay0 : (0 : UInt64).toNat = resolvedPayout (mktOf u.oM) (legOf u.oP idx.toNat) := by
       rcases (Bool.or_eq_true ..).mp hZ with hD | hP
@@ -173,7 +180,7 @@ theorem compiled_claimResolved_payout_effect {w : TypedWorld}
           rw [← hLegIdx]
           exact beq_iff_eq.mp hP
         simp [resolvedPayout, hP0]
-    refine ⟨u, mPost, pPost, idx, 0, hi, hmPost, hpPost,
+    refine ⟨u, mPost, pPost, idx, 0, hi, hFindIdx, hmPost, hpPost,
       by rw [hMktPre, hStPre], hPay0,
       by rw [hPflPost, hCapEq, hPflPre],
       by rw [hPflPost, hCapNat, hPflPre],
@@ -183,7 +190,8 @@ theorem compiled_claimResolved_payout_effect {w : TypedWorld}
       by
         rw [hMktPost, hMktPre, ← hLegIdx]
         exact hTotPost,
-      by rw [hMktPost, hFrPost]⟩
+      by rw [hMktPost, hFrPost],
+      by rw [hMktPost, hMidPost, hMktPre]⟩
   · obtain ⟨pay, st, hPay, h⟩ := (bind_ok_iff ..).mp h
     have hSp := TypedCommitAndSplBridge.serializeTxWithCpi_stackRoom c metas signers ix w.progId
       defaultCpiHandler (k := 8) (by omega)
@@ -192,12 +200,12 @@ theorem compiled_claimResolved_payout_effect {w : TypedWorld}
       Market.read_eq_of_memStackOr u.pf.vm hM.2.2.2.1 (fun _ _ f => f)
     have hHEq : PortfolioHeader.read st (u.b.dataPtr 2) = PortfolioHeader.read u.b.sPre (u.b.dataPtr 2) :=
       PortfolioHeader.read_eq_of_memStackOr (u.pf.vp.mono (by decide)) hM.2.2.2.1 (fun _ _ f => f)
-    obtain ⟨hCapEq, hCapNat, hStPost, hNumPost, hDenPost, hTotPost, hFrPost⟩ :=
+    obtain ⟨hCapEq, hCapNat, hStPost, hNumPost, hDenPost, hTotPost, hFrPost, hMidPost⟩ :=
       claim_tail_effect u.pf hi (hMEq.symm ▸ hStPre) (hMEq.symm ▸ hFrPreS) h
     have hPayEq : pay.toNat = resolvedPayout (mktOf u.oM) (legOf u.oP idx.toNat) := by
       rw [hMktPre, ← hLegIdx]
       exact hM.2.1
-    refine ⟨u, mPost, pPost, idx, pay, hi, hmPost, hpPost,
+    refine ⟨u, mPost, pPost, idx, pay, hi, hFindIdx, hmPost, hpPost,
       by rw [hMktPre, hStPre], hPayEq,
       by rw [hPflPost, hCapEq, hHEq, hPflPre],
       by rw [hPflPost, hCapNat, hHEq, hPflPre],
@@ -207,7 +215,8 @@ theorem compiled_claimResolved_payout_effect {w : TypedWorld}
       by
         rw [hMktPost, hMktPre, ← hLegIdx, ← hMEq]
         exact hTotPost,
-      by rw [hMktPost, hFrPost]⟩
+      by rw [hMktPost, hFrPost],
+      by rw [hMktPost, hMidPost, hMEq, hMktPre]⟩
 
 end Percolator.Verify.TypedResolveWinnerClaimStep
 

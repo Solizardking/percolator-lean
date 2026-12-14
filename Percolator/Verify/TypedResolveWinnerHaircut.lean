@@ -67,36 +67,40 @@ private theorem dustSweep_resolved_fields (a b c : Bool) (dex : Dex) (m : Market
     (TypedDustRouting.dustSweepSpec a b c dex m).2.resolvedDen = m.resolvedDen ∧
     (TypedDustRouting.dustSweepSpec a b c dex m).2.totalPosPnl = m.totalPosPnl ∧
     (TypedDustRouting.dustSweepSpec a b c dex m).2.status = m.status ∧
-    (TypedDustRouting.dustSweepSpec a b c dex m).2.insFronted = 0 := by
+    (TypedDustRouting.dustSweepSpec a b c dex m).2.insFronted = 0 ∧
+    (TypedDustRouting.dustSweepSpec a b c dex m).2.marketId = m.marketId := by
   have h1 : ∀ (d : Dex) (x : Market),
       (TypedDustRouting.stageResidual a c d x).2.resolvedNum = x.resolvedNum ∧
       (TypedDustRouting.stageResidual a c d x).2.resolvedDen = x.resolvedDen ∧
       (TypedDustRouting.stageResidual a c d x).2.totalPosPnl = x.totalPosPnl ∧
-      (TypedDustRouting.stageResidual a c d x).2.status = x.status := by
+      (TypedDustRouting.stageResidual a c d x).2.status = x.status ∧
+      (TypedDustRouting.stageResidual a c d x).2.marketId = x.marketId := by
     intro d x
     unfold TypedDustRouting.stageResidual
     repeat' split
-    all_goals exact ⟨rfl, rfl, rfl, rfl⟩
+    all_goals exact ⟨rfl, rfl, rfl, rfl, rfl⟩
   have h2 : ∀ (d : Dex) (x : Market),
       (TypedDustRouting.stageOrphanIns a c d x).2.resolvedNum = x.resolvedNum ∧
       (TypedDustRouting.stageOrphanIns a c d x).2.resolvedDen = x.resolvedDen ∧
       (TypedDustRouting.stageOrphanIns a c d x).2.totalPosPnl = x.totalPosPnl ∧
       (TypedDustRouting.stageOrphanIns a c d x).2.status = x.status ∧
-      (TypedDustRouting.stageOrphanIns a c d x).2.insFronted = 0 := by
+      (TypedDustRouting.stageOrphanIns a c d x).2.insFronted = 0 ∧
+      (TypedDustRouting.stageOrphanIns a c d x).2.marketId = x.marketId := by
     intro d x
     unfold TypedDustRouting.stageOrphanIns
     repeat' split
-    all_goals exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+    all_goals exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
   have h3 : ∀ (d : Dex) (x : Market),
       (TypedDustRouting.stageOrphanBuf a b c d x).2.resolvedNum = x.resolvedNum ∧
       (TypedDustRouting.stageOrphanBuf a b c d x).2.resolvedDen = x.resolvedDen ∧
       (TypedDustRouting.stageOrphanBuf a b c d x).2.totalPosPnl = x.totalPosPnl ∧
       (TypedDustRouting.stageOrphanBuf a b c d x).2.status = x.status ∧
-      (TypedDustRouting.stageOrphanBuf a b c d x).2.insFronted = x.insFronted := by
+      (TypedDustRouting.stageOrphanBuf a b c d x).2.insFronted = x.insFronted ∧
+      (TypedDustRouting.stageOrphanBuf a b c d x).2.marketId = x.marketId := by
     intro d x
     unfold TypedDustRouting.stageOrphanBuf
     repeat' split
-    all_goals exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+    all_goals exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
   unfold TypedDustRouting.dustSweepSpec
   dsimp only
   have s1 := h1 dex m
@@ -106,11 +110,11 @@ private theorem dustSweep_resolved_fields (a b c : Bool) (dex : Dex) (m : Market
     (TypedDustRouting.stageOrphanIns a c (TypedDustRouting.stageResidual a c dex m).1
       (TypedDustRouting.stageResidual a c dex m).2).2
   exact ⟨s3.1.trans (s2.1.trans s1.1), s3.2.1.trans (s2.2.1.trans s1.2.1),
-    s3.2.2.1.trans (s2.2.2.1.trans s1.2.2.1), s3.2.2.2.1.trans (s2.2.2.2.1.trans s1.2.2.2),
-    s3.2.2.2.2.trans s2.2.2.2.2⟩
+    s3.2.2.1.trans (s2.2.2.1.trans s1.2.2.1), s3.2.2.2.1.trans (s2.2.2.2.1.trans s1.2.2.2.1),
+    s3.2.2.2.2.1.trans s2.2.2.2.2.1, s3.2.2.2.2.2.trans (s2.2.2.2.2.2.trans s1.2.2.2.2)⟩
 
 /-- `sweepResolvedDust` preserves `resolvedNum`, `resolvedDen`, `totalPosPnl`, `status = STATUS_RESOLVED`,
-and `insFronted = 0` on any resolved market. -/
+`insFronted = 0`, and `marketId` on any resolved market. -/
 theorem compiled_sweep_resolved_fields {d m p : Ptr} {s t : SvmState}
     (pf : PFrame d m p) (resolved : (Market.read s m).status = STATUS_RESOLVED)
     (zero : (Market.read s m).insFronted = 0)
@@ -119,7 +123,8 @@ theorem compiled_sweep_resolved_fields {d m p : Ptr} {s t : SvmState}
     (Market.read t m).resolvedDen = (Market.read s m).resolvedDen ∧
     (Market.read t m).totalPosPnl = (Market.read s m).totalPosPnl ∧
     (Market.read t m).status = STATUS_RESOLVED ∧
-    (Market.read t m).insFronted = 0 := by
+    (Market.read t m).insFronted = 0 ∧
+    (Market.read t m).marketId = (Market.read s m).marketId := by
   by_cases pos : (Market.read s m).totalPosPnl = 0
   · have eqM := (TypedDustRouting.resolved_dust_routing_exhaustive pf rfl rfl rfl pos resolved run).1.2
     rw [eqM]
@@ -128,7 +133,7 @@ theorem compiled_sweep_resolved_fields {d m p : Ptr} {s t : SvmState}
       (decide ((Market.read s m).bufferAuth ≠ Pubkey.zero))
       (decide ((Market.read s m).rewardRecipient ≠ Pubkey.zero))
       (Dex.read s d) (Market.read s m)
-    exact ⟨hf.1, hf.2.1, hf.2.2.1, hf.2.2.2.1.trans resolved, hf.2.2.2.2⟩
+    exact ⟨hf.1, hf.2.1, hf.2.2.1, hf.2.2.2.1.trans resolved, hf.2.2.2.2.1, hf.2.2.2.2.2⟩
   · unfold sweepResolvedDust at run
     obtain ⟨v, s1, hGet, run⟩ := (bind_ok_iff ..).mp run
     obtain ⟨hv, hs1⟩ := (Market.get_totalPosPnl_ok_iff ..).mp hGet
@@ -137,7 +142,7 @@ theorem compiled_sweep_resolved_fields {d m p : Ptr} {s t : SvmState}
     have hNe : ((Market.read s m).totalPosPnl == 0) = false := beq_false_of_ne pos
     simp only [hNe, Bool.false_eq_true, ↓reduceIte] at run
     obtain ⟨_, rfl⟩ := (pure_ok_iff ..).mp run
-    exact ⟨rfl, rfl, rfl, resolved, zero⟩
+    exact ⟨rfl, rfl, rfl, resolved, zero, rfl⟩
 
 /-- Compiled `handleResolveMarket` winner-haircut bound from `MarketDebtHistory`, including
 committed post-transaction market readback. -/
@@ -178,7 +183,7 @@ theorem resolveMarket_winner_haircut_le_uncovered_debt
   have hMidFr : (Market.read mid b.mktData).insFronted = 0 := by
     rw [read]
     rfl
-  obtain ⟨hSwNum, hSwDen, hSwTot, hSwSt, hSwFr⟩ := compiled_sweep_resolved_fields pf hMidSt hMidFr sweep
+  obtain ⟨hSwNum, hSwDen, hSwTot, hSwSt, hSwFr, _⟩ := compiled_sweep_resolved_fields pf hMidSt hMidFr sweep
   have frTail := (TypedTradeWire1.sweepResolvedDust_frame pf sweep).weaken fun _ hx =>
     hx.imp (Core.Kernels.Specs.inFieldSpans_inSpan pf.vd (by decide))
       (Core.Kernels.Specs.inFieldSpans_inSpan pf.vm (by decide))
