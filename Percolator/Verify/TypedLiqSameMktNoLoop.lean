@@ -54,7 +54,10 @@ theorem liqPostFresh_err_positionHealthy (dex mkt victim liqTok mint vault tokPr
     SolanaM.fail]
 
 /-- A single compiled `handleLiquidate` transaction on the SAME market `mktKey`, with
-    `victim ≠ pflKey` derived automatically from `TargetLegState` + `hRun`. -/
+    `victim ≠ pflKey` derived automatically from `TargetLegState` + `hRun`.
+    Mode-1 takeovers (`liqIxMode ix = 1`) exclude the target portfolio `pflKey` from acting
+    as the voluntary taker (`metas[7]`), while mode-0 bankruptcies require NO `hNotTaker` hypothesis
+    and scope `Mode0LegSafe` strictly to the liquidated victim leg (first active leg on `M0.marketId`). -/
 structure SameMktLiqStep (pid mktKey pflKey : Pubkey) (L0 : Leg)
     (M0 M1 : Market) (c c' : Chain) : Type where
   metas     : List TxAccMeta
@@ -66,48 +69,54 @@ structure SameMktLiqStep (pid mktKey pflKey : Pubkey) (L0 : Leg)
   hPol      : CpiPolicyAgave pid hCpi
   hRun      : handleLiquidate ACC_MEM_LO (serializeTxWithCpi c metas sg ix pid hCpi) = .ok () sPost
   hSameMkt  : ∀ (h1 : 1 < metas.length), (metas[1]'h1).key = mktKey
-  hNotTaker : ∀ (h7 : 7 < metas.length), (metas[7]'h7).key ≠ pflKey
+  hNotTaker : liqIxMode ix = 1 → ∀ (h7 : 7 < metas.length), (metas[7]'h7).key ≠ pflKey
   hCommit   : c' = commitTx c metas sg sPost
   hM1       : M1 = mktOf (c'.acctOrEmpty mktKey)
   hMode0Safe : ¬ MarginFieldsEq M0 M1 →
     ∀ (h2 : 2 < metas.length) (j : Nat), j < 8 →
       (legOf (c.acctOrEmpty (metas[2]'h2).key) j).active ≠ 0 →
       (legOf (c.acctOrEmpty (metas[2]'h2).key) j).marketId = M0.marketId →
+      (∀ k : Nat, k < j →
+        (legOf (c.acctOrEmpty (metas[2]'h2).key) k).active = 0 ∨
+        (legOf (c.acctOrEmpty (metas[2]'h2).key) k).marketId ≠ M0.marketId) →
       Mode0LegSafe M0 M1 L0 (legOf (c.acctOrEmpty (metas[2]'h2).key) j).side
 
-/-- Convenience builder for a same-market mode-0 step on the opposite side when the target side
-    is already ADL-reduced (`sideOi < sideRaw`), in wind-down (`M1.status = STATUS_WINDDOWN`),
-    or has firewall slack `≥ ⌈L0.rawBasis / 2_000_000⌉`. -/
+/-- Convenience builder for a same-market mode-0 step on the opposite side (no `hNotTaker` needed)
+    when the target side is already ADL-reduced (`sideOi < sideRaw`), in wind-down
+    (`M1.status = STATUS_WINDDOWN`), or has firewall slack `≥ ⌈L0.rawBasis / 2_000_000⌉`. -/
 def SameMktLiqStep.of_opp_safe {pid mktKey pflKey : Pubkey} {L0 : Leg} {M0 M1 : Market}
     {c c' : Chain} (metas : List TxAccMeta) (sg : List Pubkey) (ix : ByteArray)
     (hCpi : VerifyCpiHandler) (sPost : SvmState)
     (hB : AgaveTxBounds c metas sg ix) (hPol : CpiPolicyAgave pid hCpi)
     (hRun : handleLiquidate ACC_MEM_LO (serializeTxWithCpi c metas sg ix pid hCpi) = .ok () sPost)
     (hSameMkt : ∀ (h1 : 1 < metas.length), (metas[1]'h1).key = mktKey)
-    (hNotTaker : ∀ (h7 : 7 < metas.length), (metas[7]'h7).key ≠ pflKey)
+    (hMode0 : liqIxMode ix ≠ 1)
     (hCommit : c' = commitTx c metas sg sPost)
     (hM1 : M1 = mktOf (c'.acctOrEmpty mktKey))
     (hOpp : ∀ (h2 : 2 < metas.length) (j : Nat), j < 8 →
       (legOf (c.acctOrEmpty (metas[2]'h2).key) j).active ≠ 0 →
       (legOf (c.acctOrEmpty (metas[2]'h2).key) j).marketId = M0.marketId →
+      (∀ k : Nat, k < j →
+        (legOf (c.acctOrEmpty (metas[2]'h2).key) k).active = 0 ∨
+        (legOf (c.acctOrEmpty (metas[2]'h2).key) k).marketId ≠ M0.marketId) →
       ((legOf (c.acctOrEmpty (metas[2]'h2).key) j).side == SIDE_LONG) ≠ (L0.side == SIDE_LONG))
     (hGuard : M1.status = STATUS_WINDDOWN ∨
       (sideOi L0.side M0).toNat < (sideRaw L0.side M0).toNat ∨
       newMarginNat L0 M0 M0.mmBps + ((L0.rawBasis.toNat - 1) / 2_000_000 + 1) ≤
         L0.lockedMm.toNat + L0.posPnl.toNat) :
     SameMktLiqStep pid mktKey pflKey L0 M0 M1 c c' :=
-  ⟨metas, sg, ix, hCpi, sPost, hB, hPol, hRun, hSameMkt, hNotTaker, hCommit, hM1,
-    fun _ h2 j hj hAct hMid => Or.inl ⟨hOpp h2 j hj hAct hMid, hGuard⟩⟩
+  ⟨metas, sg, ix, hCpi, sPost, hB, hPol, hRun, hSameMkt, fun h1 => absurd h1 hMode0, hCommit, hM1,
+    fun _ h2 j hj hAct hMid hFirst => Or.inl ⟨hOpp h2 j hj hAct hMid hFirst, hGuard⟩⟩
 
 /-- Convenience builder for a same-market liquidation that preserves `MarginFieldsEq` (e.g. ANY
-    mode-1 solvent takeover on the same market, same or opposite side, reduced or unreduced). -/
+    mode-1 solvent takeover on the same market where `pflKey` is not the voluntary taker `metas[7]`). -/
 def SameMktLiqStep.of_margin_fields_eq {pid mktKey pflKey : Pubkey} {L0 : Leg} {M0 M1 : Market}
     {c c' : Chain} (metas : List TxAccMeta) (sg : List Pubkey) (ix : ByteArray)
     (hCpi : VerifyCpiHandler) (sPost : SvmState)
     (hB : AgaveTxBounds c metas sg ix) (hPol : CpiPolicyAgave pid hCpi)
     (hRun : handleLiquidate ACC_MEM_LO (serializeTxWithCpi c metas sg ix pid hCpi) = .ok () sPost)
     (hSameMkt : ∀ (h1 : 1 < metas.length), (metas[1]'h1).key = mktKey)
-    (hNotTaker : ∀ (h7 : 7 < metas.length), (metas[7]'h7).key ≠ pflKey)
+    (hNotTaker : liqIxMode ix = 1 → ∀ (h7 : 7 < metas.length), (metas[7]'h7).key ≠ pflKey)
     (hCommit : c' = commitTx c metas sg sPost)
     (hM1 : M1 = mktOf (c'.acctOrEmpty mktKey))
     (hMfe : MarginFieldsEq M0 M1) :
@@ -144,16 +153,17 @@ theorem mixedMktLiqSeq_preserves_target {pid mktKey pflKey : Pubkey} {tIdx : Nat
     have hEqM1 : mktOf ((commitTx _ st.metas st.sg st.sPost).acctOrEmpty mktKey) = _ :=
       (st.hCommit ▸ st.hM1).symm
     have hNext := same_market_liq_preserves_target st.hB st.hPol hNeSpl hNe22 st.hRun
-      st.hSameMkt st.hNotTaker (fun hNe h2 j hj hAct hMid =>
-        hEqM1.symm ▸ st.hMode0Safe (hEqM1 ▸ hNe) h2 j hj hAct hMid) hT
+      st.hSameMkt st.hNotTaker (fun hNe h2 j hj hAct hMid hFirst =>
+        hEqM1.symm ▸ st.hMode0Safe (hEqM1 ▸ hNe) h2 j hj hAct hMid hFirst) hT
     rw [← st.hCommit, ← st.hM1] at hNext
     exact ih hNext
 
 /-- **Issue #161 Headline (Zero-Assumed-Frame Mixed Cross-Market & Same-Market No-Loop Theorem):**
     After ANY successful compiled partial `handleLiquidate` (`rawClose < rawB`) on leg `slotIdx`,
     followed by ANY finite interleaved sequence of compiled other-market AND same-market
-    `handleLiquidate` transactions (`MixedMktLiqSeq`: mode-1 takeovers unconditionally and
-    mode-0 bankruptcies under `Mode0LegSafe`, SPL or Token-2022), ANY retry of compiled
+    `handleLiquidate` transactions (`MixedMktLiqSeq`: mode-1 takeovers where `pflKey` is not the
+    voluntary taker `metas[7]`, and mode-0 bankruptcies under `Mode0LegSafe` on the liquidated
+    victim leg with no `hNotTaker` needed, SPL or Token-2022), ANY retry of compiled
     `handleLiquidate` on `(b.key 1, b.key 2)` MUST return an error. -/
 theorem handleLiquidate_partial_after_mixed_mkts_errors {c : Chain} {metas : List TxAccMeta}
     {sg : List Pubkey} {ix : ByteArray} {pid : Pubkey} {hCpi : VerifyCpiHandler}
@@ -211,7 +221,7 @@ theorem handleLiquidate_partial_after_mixed_mkts_errors {c : Chain} {metas : Lis
         rw [post.legEq, post.legEntryK, post.legSide, post.mktEq],
       by
         rw [post.legEq, post.mktEq, ← post.mmSynced]
-        exact post.firewallGe⟩
+        exact Or.inl post.firewallGe⟩
   exact targetLegState_errors_retry (mixedMktLiqSeq_preserves_target hNeSpl hNe22 seq hT1) hB2 hKeys2
 
 end Percolator.Verify.TypedLiqSameMktNoLoop

@@ -10,180 +10,71 @@
   3. Tx 3: Retry of compiled `handleLiquidate` on Alice on `c2` reverts with exact error code
      `PErr.positionHealthy` (`116`) — even if Alice's `freeCap` is drained to `0` in between!
 -/
+import Percolator.Verify.TypedLiqSameMktWitnessTx3
 import Percolator.Verify.TypedLiqSameMktNoLoop
 import LeanSVM.Verify.Hygiene
 
-open LeanSVM LeanSVM.Verify Percolator Percolator.TypedAccounts
-open Percolator.Core Percolator.Core.Kernels Percolator.Core.TradeAndLiqOps
-open Percolator.Verify Percolator.Verify.TypedChainComposition
-open Percolator.Verify.TypedLiqSameMktNoLoop
+open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.TxForward
+open LeanSVM.Verify.TxBuilderAuto LeanSVM.Verify.WireAuto Percolator Percolator.TypedAccounts
+open Percolator.Core Percolator.Core.Kernels Percolator.Core.Kernels.Specs
+open Percolator.Core.TradeAndLiqOps Percolator.Verify.TypedWindDownTrace
+open Percolator.Verify Percolator.Verify.TypedChainComposition Percolator.Verify.TypedLiqPhases
+open Percolator.Verify.TypedLiqPartialBase Percolator.Verify.TypedLiqCrossState
+open Percolator.Verify.TypedLiqSameMktNoLoop Percolator.Verify.TypedLiqMode1Helpers
+open Percolator.Verify.TypedWindDownAndLiveness Percolator.Verify.TypedLiqForwardHelpers
+open Percolator.Verify.TypedLiqChainCommit Percolator.Verify.TypedLiqMode1Chain
+open Percolator.Verify.TypedLiquidationExists Percolator.Verify.TypedLiqMode1StackFrame
+open Percolator.Verify.TypedLiqSameMktWitnessData Percolator.Verify.TypedLiqSameMktWitnessDecode
+open Percolator.Verify.TypedLiqSameMktWitnessTx1Prep Percolator.Verify.TypedLiqSameMktWitnessTx1
+open Percolator.Verify.TypedLiqSameMktWitnessTx2Prep Percolator.Verify.TypedLiqSameMktWitnessTx2
+open Percolator.Verify.TypedLiqSameMktWitnessTx3
 
 namespace Percolator.Verify.TypedLiqSameMktWitness
 
-private def wProgId : Pubkey := ⟨0x504552435f434f52, 0x4500000000000001, 0, 1⟩
-private def wDexKey : Pubkey := ⟨0x504552435f444558, 0x0000000000000002, 0, 2⟩
-private def wMktKey : Pubkey := ⟨0x504552435f4d4b54, 0x0000000000000003, 0, 3⟩
-private def wAliceKey : Pubkey := ⟨0x504552435f414c49, 0x4345000000000004, 0, 4⟩
-private def wAliceOwn : Pubkey := ⟨0x504552435f414c4f, 0x574e000000000005, 0, 5⟩
-private def wTakerKey : Pubkey := ⟨0x504552435f544b52, 0x50464c0000000006, 0, 6⟩
-private def wTakerOwn : Pubkey := ⟨0x504552435f544b52, 0x4f574e0000000007, 0, 7⟩
-private def wBobKey : Pubkey := ⟨0x504552435f424f42, 0x50464c0000000008, 0, 8⟩
-private def wBobOwn : Pubkey := ⟨0x504552435f424f42, 0x4f574e0000000009, 0, 9⟩
-private def wMintKey : Pubkey := ⟨0x504552435f4d4e54, 0x000000000000000a, 0, 10⟩
-private def wVaultKey : Pubkey := ⟨0x504552435f564c54, 0x000000000000000b, 0, 11⟩
-private def wLiqTokKey : Pubkey := ⟨0x504552435f4c4951, 0x544f4b000000000c, 0, 12⟩
-private def wOracleKey : Pubkey := ⟨0x504552435f4f5243, 0x000000000000000d, 0, 13⟩
+attribute [local irreducible] serializeTx
 
-private def wWord (v : UInt64) : ByteArray :=
-  ByteArray.mk #[u64Byte v 0, u64Byte v 1, u64Byte v 2, u64Byte v 3,
-    u64Byte v 4, u64Byte v 5, u64Byte v 6, u64Byte v 7]
+private theorem wB2 : AgaveTxBounds wChain1 wMetas2 wSg2 wIx2 :=
+  agaveTxBounds_of_sizes_eq wBounds0.2.1 wStep1_constructive.2.2.2.2.2.1
 
-private def wZeros (n : Nat) : ByteArray := ByteArray.mk (Array.replicate n 0)
-private def wPub (k : Pubkey) : ByteArray := wWord k.w0 ++ wWord k.w1 ++ wWord k.w2 ++ wWord k.w3
+private theorem wB3 : AgaveTxBounds wChain2 wMetas3 wSg1 wIx3 :=
+  agaveTxBounds_of_sizes_eq wBounds0.2.2 wStep2_constructive.2.2.2.2
 
-private def wDexData : ByteArray :=
-  wWord (MAGIC_DEX.toUInt64 ||| ((6 : UInt64) <<< 48)) ++
-    wPub wMintKey ++ wPub wVaultKey ++
-    wWord 1 ++ wWord 3 ++ wWord 6060 ++ wWord 5060 ++
-    wWord 0 ++ wWord 0 ++ wWord 0 ++ wWord 1000
+private theorem wAlice1Leg : legOf (wChain1.acctOrEmpty wAliceKey) 0 = wAL1Post := by
+  obtain ⟨a1, ha1, _, _, _, ha1L0, _⟩ := wStep1_constructive.2.2.2.1
+  unfold legOf Chain.acctOrEmpty
+  rw [ha1]
+  exact ha1L0
 
-private def wMktData : ByteArray :=
-  wWord (MAGIC_MARKET.toUInt64 ||| (STATUS_ACTIVE.toUInt64 <<< 32)) ++
-    wWord 1 ++ wPub wDexKey ++ wPub wOracleKey ++
-    wWord 1000 ++ wWord 100 ++ wWord 0 ++ wWord 100 ++ wWord 1000 ++ wWord 0 ++
-    wWord 2000 ++ wWord 1000 ++ wWord 0 ++ wWord 0 ++ wWord 1000 ++ wWord 10000000 ++
-    wWord 0 ++ wWord 0 ++ wWord 0 ++ wWord 0 ++
-    wWord 800000 ++ wWord 800000 ++ wWord 1000000 ++ wWord 800000 ++
-    wWord 800000000 ++ wWord ADL_ONE ++
-    wWord K_ZERO ++ wWord K_ZERO ++
-    wWord 0 ++ wWord 0 ++ wWord 3 ++ wWord 10 ++
-    wZeros 96 ++ wWord 1000 ++ wZeros 56
+private theorem wMkt1Val : mktOf (wChain1.acctOrEmpty wMktKey) = TypedLiqMode1Exists.bumped wM1Val := by
+  obtain ⟨m1, hm1, _, _, hm1Rd⟩ := wStep1_constructive.2.2.1
+  unfold mktOf Chain.acctOrEmpty
+  rw [hm1]
+  exact hm1Rd
 
-private def wLegBytes (side : UInt8) (rawB entryK cMm cIm lMm : UInt64) : ByteArray :=
-  wWord ((1 : UInt64) ||| (side.toUInt64 <<< 8) ||| ((1 : UInt64) <<< 24)) ++
-    wWord 1 ++ wPub wMktKey ++
-    wWord rawB ++ wWord entryK ++ wWord 0 ++
-    wWord cMm ++ wWord cIm ++ wWord 100 ++ wWord lMm
+private theorem wMkt2Val : mktOf (wChain2.acctOrEmpty wMktKey) = wM2Post := by
+  obtain ⟨m2, hm2, _, _, hm2Rd⟩ := wStep2_constructive.2.2.1
+  unfold mktOf Chain.acctOrEmpty
+  rw [hm2]
+  exact hm2Rd
 
-private def wAliceData : ByteArray :=
-  wWord (MAGIC_PORTFOLIO.toUInt64 ||| ((1 : UInt64) <<< 32)) ++
-    wWord 1 ++ wWord 60 ++ wPub wDexKey ++ wPub wAliceOwn ++
-    wWord 0 ++ wWord 81 ++ wWord 161 ++ wZeros 32 ++
-    wLegBytes SIDE_LONG 1000000 K_ZERO 81 161 60 ++ wZeros (7 * 104)
+private theorem wBob1Leg : legOf (wChain1.acctOrEmpty wBobKey) 0 = wBL1Val := by
+  have hB : wChain1.accts wBobKey = some ⟨wBobKey, wProgId, 1000000, wBobData, false⟩ :=
+    (wStep1_constructive.2.2.2.2.1 wBobKey (by decide) (by decide) (by decide)).trans
+      wChain0_accts_core.2.2.2.2.2.2.1
+  unfold legOf Chain.acctOrEmpty
+  rw [hB]
+  exact wDecode0.2.2.2.2.2.2.1
 
-private def wTakerData : ByteArray :=
-  wWord MAGIC_PORTFOLIO.toUInt64 ++
-    wWord 2 ++ wWord 0 ++ wPub wDexKey ++ wPub wTakerOwn ++
-    wWord 5000 ++ wWord 0 ++ wWord 0 ++ wZeros 32 ++
-    wZeros (8 * 104)
+private theorem wAlice2Eq : wChain2.acctOrEmpty wAliceKey = wChain1.acctOrEmpty wAliceKey := by
+  unfold Chain.acctOrEmpty
+  rw [wStep2_constructive.2.2.2.1 wAliceKey (by decide) (by decide) (by decide)]
 
-private def wBobData : ByteArray :=
-  wWord (MAGIC_PORTFOLIO.toUInt64 ||| ((1 : UInt64) <<< 32)) ++
-    wWord 3 ++ wWord 0 ++ wPub wDexKey ++ wPub wBobOwn ++
-    wWord 0 ++ wWord 20 ++ wWord 40 ++ wZeros 32 ++
-    wLegBytes SIDE_SHORT 200000 (K_ZERO + 500 * K_SCALE) 20 40 0 ++ wZeros (7 * 104)
+private theorem isOkUnit_ok {r : SvmStep Unit} {s : SvmState} (h : r = .ok () s) :
+    isOkUnit r = true := by
+  subst h
+  rfl
 
-private def wAccts0 : List ChainAcct :=
-  [⟨wDexKey, wProgId, 1000000, wDexData, false⟩,
-   ⟨wMktKey, wProgId, 1000000, wMktData, false⟩,
-   ⟨wAliceKey, wProgId, 1000000, wAliceData, false⟩,
-   ⟨wTakerKey, wProgId, 1000000, wTakerData, false⟩,
-   ⟨wTakerOwn, systemProgId, 1000000, .empty, false⟩,
-   ⟨wBobKey, wProgId, 1000000, wBobData, false⟩,
-   ⟨wLiqTokKey, splTokenProgId, 1000000, wZeros 165, false⟩,
-   ⟨wMintKey, splTokenProgId, 1000000, wZeros 82, false⟩,
-   ⟨wVaultKey, splTokenProgId, 1000000, wZeros 165, false⟩,
-   ⟨splTokenProgId, systemProgId, 1000000, .empty, true⟩]
-
-private def wChain0 : Chain :=
-  { slot := 100
-    accts := fun k => wAccts0.find? (fun a => a.key == k)
-    keysConsistent := fun k _ h =>
-      beq_iff_eq.mp (List.find?_some (p := fun x : ChainAcct => x.key == k) h) }
-
-private def wCpi : VerifyCpiHandler := fun mem _ => (0, mem)
-
-private def wMetas1 : List TxAccMeta :=
-  [⟨wDexKey, true⟩, ⟨wMktKey, true⟩, ⟨wAliceKey, true⟩, ⟨wLiqTokKey, true⟩,
-   ⟨wMintKey, false⟩, ⟨wVaultKey, true⟩, ⟨splTokenProgId, false⟩,
-   ⟨wTakerKey, true⟩, ⟨wTakerOwn, false⟩]
-
-private def wSg1 : List Pubkey := [wTakerOwn]
-private def wIx1 : ByteArray := ByteArray.mk #[12, 1] ++ wWord 400000
-
-private def wMetas2 : List TxAccMeta :=
-  [⟨wDexKey, true⟩, ⟨wMktKey, true⟩, ⟨wBobKey, true⟩, ⟨wLiqTokKey, true⟩,
-   ⟨wMintKey, false⟩, ⟨wVaultKey, true⟩, ⟨splTokenProgId, false⟩]
-
-private def wSg2 : List Pubkey := []
-private def wIx2 : ByteArray := ByteArray.mk #[12, 0] ++ wWord 0
-
-private def wMetas3 : List TxAccMeta :=
-  [⟨wDexKey, true⟩, ⟨wMktKey, true⟩, ⟨wAliceKey, true⟩, ⟨wLiqTokKey, true⟩,
-   ⟨wMintKey, false⟩, ⟨wVaultKey, true⟩, ⟨splTokenProgId, false⟩,
-   ⟨wTakerKey, true⟩, ⟨wTakerOwn, false⟩]
-
-private def wIx3 : ByteArray := ByteArray.mk #[12, 1] ++ wWord 100000
-
-private def wStep1 : SvmStep Unit :=
-  handleLiquidate ACC_MEM_LO (serializeTxWithCpi wChain0 wMetas1 wSg1 wIx1 wProgId wCpi)
-
-private def wPost1 : SvmState :=
-  match wStep1 with
-  | .ok () s => s
-  | .err _ s => s
-
-private def wChain1 : Chain := commitTx wChain0 wMetas1 wSg1 wPost1
-
-private def wStep2 : SvmStep Unit :=
-  handleLiquidate ACC_MEM_LO (serializeTxWithCpi wChain1 wMetas2 wSg2 wIx2 wProgId wCpi)
-
-private def wPost2 : SvmState :=
-  match wStep2 with
-  | .ok () s => s
-  | .err _ s => s
-
-private def wChain2 : Chain := commitTx wChain1 wMetas2 wSg2 wPost2
-
-private def wStep3 : SvmStep Unit :=
-  handleLiquidate ACC_MEM_LO (serializeTxWithCpi wChain2 wMetas3 wSg1 wIx3 wProgId wCpi)
-
-private def zeroAliceCap (a : ChainAcct) : ChainAcct :=
-  let pre := a.data.extract 0 88
-  let post := a.data.extract 96 a.data.size
-  { a with data := pre ++ wWord 0 ++ post }
-
-private def wChain2ZeroCap : Chain :=
-  { slot := wChain2.slot
-    accts := fun k =>
-      if k == wAliceKey then (wChain2.accts k).map zeroAliceCap else wChain2.accts k
-    keysConsistent := fun k a h => by
-      by_cases hk : k = wAliceKey
-      · subst hk
-        simp only [beq_self_eq_true, ↓reduceIte] at h
-        cases hOld : wChain2.accts wAliceKey with
-        | none =>
-          rw [hOld] at h
-          cases h
-        | some a0 =>
-          rw [hOld, Option.map_some] at h
-          cases h
-          exact wChain2.keysConsistent wAliceKey a0 hOld
-      · simp only [beq_iff_eq, hk, ↓reduceIte] at h
-        exact wChain2.keysConsistent k a h }
-
-private def wStep3ZeroCap : SvmStep Unit :=
-  handleLiquidate ACC_MEM_LO (serializeTxWithCpi wChain2ZeroCap wMetas3 wSg1 wIx3 wProgId wCpi)
-
-private def isOkUnit : SvmStep Unit → Bool
-  | .ok () _ => true
-  | .err _ _ => false
-
-private def errCodeOf : SvmStep Unit → Option UInt64
-  | .ok () _ => none
-  | .err c _ => some c
-
-/-- **Kernel-verified 3-transaction witness for Issue #161:**
+/-- **Kernel-verified 3-transaction witness for Issue #161 (using `defaultCpiHandler`):**
     1. Compiled Tx 1 partially liquidates Alice (`LONG 1_000_000 -> 600_000`, `cachedMm = lockedMm = 49`).
     2. Compiled Tx 2 runs a same-market opposite-side mode-0 bankruptcy on Bob (`SHORT 200_000`),
        executing active proportional ADL (`oiLong: 800_000 -> 600_000`, `buffer: 1000 -> 900`,
@@ -206,9 +97,191 @@ theorem same_market_three_tx_no_loop_witness :
     (pflOf (wChain2ZeroCap.acctOrEmpty wAliceKey)).capital = 0 ∧
     errCodeOf wStep3ZeroCap = some PErr.positionHealthy ∧
     PErr.positionHealthy = 116 := by
-  decide +kernel
+  have h3 := wStep3_err_positionHealthy
+  refine ⟨isOkUnit_ok wStep1_constructive.1,
+    (congrArg Leg.rawBasis wAlice1Leg).trans rfl,
+    (congrArg Leg.cachedMm wAlice1Leg).trans rfl,
+    (congrArg Leg.lockedMm wAlice1Leg).trans rfl,
+    isOkUnit_ok wStep2_constructive.1,
+    (congrArg Market.status wMkt2Val).trans rfl,
+    (congrArg Market.oiLong wMkt2Val).trans rfl,
+    (congrArg Market.rawBasisLong wMkt2Val).trans rfl,
+    (congrArg Market.buffer wMkt2Val).trans rfl,
+    (congrArg (fun a => (legOf a 0).rawBasis) wAlice2Eq).trans
+      ((congrArg Leg.rawBasis wAlice1Leg).trans rfl),
+    h3.1, h3.2.2, h3.2.1, rfl⟩
+
+/-- Concrete `MixedMktLiqSeq` witness: 1 same-market opposite-side mode-0 step (Tx 2 on Bob)
+    under `defaultCpiHandler` (`CpiPolicyAgave`), with zero `hNotTaker` hypothesis needed. -/
+def wMixedSeq :
+    MixedMktLiqSeq wProgId wMktKey wAliceKey (legOf (wChain1.acctOrEmpty wAliceKey) 0)
+      (mktOf (wChain1.acctOrEmpty wMktKey)) (mktOf (wChain2.acctOrEmpty wMktKey)) wChain1 wChain2 :=
+  .consSame
+    (SameMktLiqStep.of_opp_safe wMetas2 wSg2 wIx2 defaultCpiHandler wPost2
+      wB2 (defaultCpiHandler_satisfies_cpiPolicyAgave wProgId) wStep2_constructive.1
+      (fun _ => rfl) (by decide) rfl rfl
+      (fun _ j _ _ _ hFirst => by
+        cases j with
+        | zero =>
+          change ((legOf (wChain1.acctOrEmpty wBobKey) 0).side == SIDE_LONG) ≠
+            ((legOf (wChain1.acctOrEmpty wAliceKey) 0).side == SIDE_LONG)
+          rw [wBob1Leg, wAlice1Leg]
+          decide
+        | succ k =>
+          rcases hFirst 0 (Nat.zero_lt_succ k) with hZ | hNe
+          · change (legOf (wChain1.acctOrEmpty wBobKey) 0).active = 0 at hZ
+            rw [wBob1Leg] at hZ
+            exact absurd hZ (by decide)
+          · change (legOf (wChain1.acctOrEmpty wBobKey) 0).marketId ≠
+              (mktOf (wChain1.acctOrEmpty wMktKey)).marketId at hNe
+            rw [wBob1Leg, wMkt1Val] at hNe
+            exact absurd (by decide) hNe)
+      (Or.inr (Or.inl (by
+        rw [wAlice1Leg, wMkt1Val]
+        decide))))
+    (.nil _ _)
+
+/-- **Direct instantiation of the Issue #161 headline theorem**
+    (`handleLiquidate_partial_after_mixed_mkts_errors`) on the concrete 3-tx `defaultCpiHandler`
+    witness via `wMixedSeq`. -/
+theorem same_market_three_tx_headline_instantiation :
+    ∃ (code : UInt64) (st : SvmState), wStep3 = .err code st := by
+  obtain ⟨b, slice, mode, side, reqQty, rawB, slotIdx, curSlot, mid, shortfall, sIn, sSettle,
+      hBind, _, hPart⟩ :=
+    handleLiquidate_partial_after_mixed_mkts_errors wBounds0.1
+      (defaultCpiHandler_satisfies_cpiPolicyAgave wProgId) (by decide) (by decide)
+      wStep1_constructive.1
+  have keysN : (wMetas1.map TxAccMeta.key).Nodup := by decide
+  let b0 : TxSlotBundle wChain0 wMetas1 wSg1 wIx1 wProgId 7 := mkCanonBundle (k := 7) wBounds0.1 (by decide)
+  have nd (j : Fin 7) : b0.nonDup j = true := by
+    simp only [b0, mkCanonBundle, Bool.not_eq_true']
+    exact ChainLiveness.txAccSpecs_all_nonDup_of_nodup wChain0 _ _ keysN j.val
+      (Nat.lt_of_lt_of_le j.isLt (by decide))
+  have hPreEq : b.sPreCpi defaultCpiHandler = b0.sPre := by
+    unfold TxSlotBundle.sPreCpi TxSlotBundle.sPre
+    rw [serializeTxWithCpi_default]
+  have hUnp0 : TradeAndLiqOps.LiquidateBaseAccs.unpack ACC_MEM_LO b0.sPre =
+      .ok (b0.slotPtr 0, b0.slotPtr 1, b0.slotPtr 2, b0.slotPtr 3, b0.slotPtr 4, b0.slotPtr 5,
+        b0.slotPtr 6, ixSlice b0, b0.progIdPtr) b0.sPre := by
+    unfold TradeAndLiqOps.LiquidateBaseAccs.unpack
+    exact bind_step (fwd_unpack7 b0 PErr.aliasedAccounts (by decide) (fun j _ => nd j)).run rfl
+  have hSlEq : slice = ixSlice b0 := by
+    have hU := hBind.1
+    rw [hPreEq, hUnp0] at hU
+    injection hU with hEq _
+    simp only [Prod.mk.injEq] at hEq
+    exact hEq.2.2.2.2.2.2.2.1.symm
+  have hMode1 : mode = 1 := (liq_mode_eq_ix wBounds0.1 hBind.1 hBind.2.1).trans (by decide)
+  have hReq400 : reqQty = 400000 := by
+    have hLd := hBind.2.2.1
+    rw [hPreEq, hSlEq] at hLd
+    have hW : loadOptU64 (ixSlice b0).ptr (ixSlice b0).len 2 b0.sPre = .ok 400000 b0.sPre := by
+      unfold loadOptU64
+      exact congrArg (fun x => SvmStep.ok x b0.sPre) (readIxWord b0 2 (by decide))
+    rw [hW] at hLd
+    injection hLd with hEq
+    exact hEq.symm
+  obtain ⟨clk, clock, clockFrame, spClk⟩ := clock_sample b0
+  have hClk := hBind.2.2.2.1
+  rw [hPreEq, clock] at hClk
+  injection hClk with hCur hSInEq
+  subst hCur
+  subst hSInEq
+  have hA := wChain0_accts_core
+  have hD := wDecode0
+  have ad := slot_acct b0 (i := 0) hA.1
+  have am := slot_acct b0 (i := 1) hA.2.1
+  have af := slot_acct b0 (i := 2) hA.2.2.1
+  have hSz0 : wDexData.size = Dex.size.toNat ∧ wMktData.size = Market.size.toNat ∧
+      wAliceData.size = portfolioLayout.totalSize.toNat :=
+    ⟨by decide +kernel, by decide +kernel, by decide +kernel⟩
+  have ds : Dex.size.toNat ≤ (b0.acct 0).data.size := by
+    rw [ad, hSz0.1]
+    exact Nat.le_refl _
+  have ms : Market.size.toNat ≤ (b0.acct 1).data.size := by
+    rw [am, hSz0.2.1]
+    exact Nat.le_refl _
+  have fs : portfolioLayout.totalSize.toNat ≤ (b0.acct 2).data.size := by
+    rw [af, hSz0.2.2]
+    exact Nat.le_refl _
+  have facts (j : Fin 7) := ConstructiveChainAuto.slotFacts b0 j.isLt (nd j)
+  have pf := mode0_bundle_frame b0 nd ds ms fs
+  have rd : Dex.read b0.sPre (b0.dataPtr 0) = wD1Val :=
+    ((facts 0).readStruct (svm_codec Dex) ds).trans (by
+      rw [ad]
+      exact hD.1)
+  have rm : Market.read b0.sPre (b0.dataPtr 1) = wM1Val :=
+    ((facts 1).readStruct (svm_codec Market) ms).trans (by
+      rw [am]
+      exact hD.2.1)
+  have rh : PortfolioHeader.read b0.sPre (b0.dataPtr 2) = wA1Val :=
+    ((facts 2).readStruct portfolioLayout.hdr (Nat.le_trans (by decide) fs)).trans (by
+      rw [af]
+      exact hD.2.2.1)
+  have leg0 : Leg.read b0.sPre (legPtrAt (b0.dataPtr 2) 0) = wAL1Val := by
+    have hL : Leg.read b0.sPre (legPtrAt (b0.dataPtr 2) 0) = portfolioLayout.readSlotBytes wAliceData 0 := by
+      simpa only [TypedArrayAuto.ArrayLayout.elemPtr_eq_slotAddr, UInt64.ofNat_toNat, af] using!
+        TypedArrayAuto.StructArrayLens.readElem_serializeTx_codec (L := legLayout) portfolioLayout.elem b0
+          (nd 2) fs (by decide) (by decide : (0 : UInt64).toNat < 8)
+    exact hL.trans hD.2.2.2.1
+  have ctx : Ctx clk clk (b0.dataPtr 0) (b0.dataPtr 1) (b0.dataPtr 2) (legPtrAt (b0.dataPtr 2) 0)
+      wD1Val wM1Val wA1Val wAL1Val :=
+    let c0 := (show Ctx b0.sPre b0.sPre (b0.dataPtr 0) (b0.dataPtr 1) (b0.dataPtr 2)
+      (legPtrAt (b0.dataPtr 2) 0) wD1Val wM1Val wA1Val wAL1Val from
+      ⟨rd, rm, rh, leg0, MemStackOr.refl _ _⟩).stackOnly (pf.leg (by decide)) clockFrame
+    ⟨c0.rd, c0.rm, c0.rh, c0.rl, MemStackOr.refl _ _⟩
+  have hMidEq : mid = 1 := by
+    have hM := hBind.2.2.2.2.1
+    change Market.get_marketId (b0.dataPtr 1) clk = .ok mid clk at hM
+    rw [fieldRun Market.marketId ctx.rm (action := Market.get_marketId (b0.dataPtr 1))] at hM
+    injection hM with hEq
+    exact hEq.symm
+  subst hMidEq
+  have hSlot0 : slotIdx = 0 := by
+    have hF := hBind.2.2.2.2.2.1
+    change findLegLoop (b0.dataPtr 2) 1 0 clk = .ok slotIdx clk at hF
+    have hScan : findLegLoop (b0.dataPtr 2) 1 0 clk = .ok 0 clk := by
+      rw [findLegLoop]
+      exact bind_step (fieldRun Leg.active ctx.rl) (bind_step (fieldRun Leg.marketId ctx.rl) rfl)
+    rw [hScan] at hF
+    injection hF with hEq
+    exact hEq.symm
+  subst hSlot0
+  have hRawEq : rawB = 1000000 := by
+    have hR := hBind.2.2.2.2.2.2.2.1
+    change Leg.get_rawBasis (legPtrAt (b0.dataPtr 2) 0) clk = .ok rawB clk at hR
+    rw [fieldRun Leg.rawBasis ctx.rl (action := Leg.get_rawBasis (legPtrAt (b0.dataPtr 2) 0))] at hR
+    injection hR with hEq
+    exact hEq.symm
+  subst hRawEq
+  have roomClk : StackRoom clk 2048 := ⟨spClk ▸ by decide, spClk ▸ by decide⟩
+  obtain ⟨tSet, nM, nI, hSetRun, vM, vI, ct0⟩ := settleAndRefreshLeg_open_settled_exists pf
+    (by decide) 100 false ctx (roomClk.mono (by omega)) (by decide) (by decide) (by decide)
+    (by decide) (by decide) (by decide)
+  have hnM : nM = 81 := UInt64.toNat_inj.mp (vM.trans (by decide))
+  have hnI : nI = 161 := UInt64.toNat_inj.mp (vI.trans (by decide))
+  subst hnM
+  subst hnI
+  have hReb : lockRebal wAL1Val.lockedMm 81 wA1Val.capital wA1Val.totalLockedMm = (60, 0, 60) := by
+    decide
+  have hSet := hBind.2.2.2.2.2.2.2.2
+  rw [hMode1] at hSet
+  change settleAndRefreshLeg (b0.dataPtr 0) (b0.dataPtr 1) (b0.dataPtr 2) 0 100 false clk =
+    .ok shortfall sSettle at hSet
+  rw [hSetRun] at hSet
+  injection hSet with hSfEq hSSetEq
+  subst hSfEq
+  subst hSSetEq
+  have hLt : (liqRawClose 0 (PortfolioHeader.read tSet (b.dataPtr 2)).capital
+      (Leg.read tSet (legPtrAt (b.dataPtr 2) 0)).lockedMm reqQty 1000000).toNat < 1000000 := by
+    change (liqRawClose 0 (PortfolioHeader.read tSet (b0.dataPtr 2)).capital
+      (Leg.read tSet (legPtrAt (b0.dataPtr 2) 0)).lockedMm reqQty 1000000).toNat < 1000000
+    rw [hReq400, ct0.rh, ct0.rl, hReb]
+    decide
+  exact hPart hLt wMixedSeq wB3 (fun _ _ => ⟨rfl, rfl⟩)
 
 end Percolator.Verify.TypedLiqSameMktWitness
 
 #print axioms Percolator.Verify.TypedLiqSameMktWitness.same_market_three_tx_no_loop_witness
+#print axioms Percolator.Verify.TypedLiqSameMktWitness.same_market_three_tx_headline_instantiation
 #eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedLiqSameMktWitness."

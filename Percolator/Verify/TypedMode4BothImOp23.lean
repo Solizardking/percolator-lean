@@ -1,16 +1,9 @@
 import Percolator.Verify.TypedMode4BothImOp11
 import Percolator.Verify.TypedMarketSumsT4
 
-/-!
-Op 23 (`handleTradeWithMatcher` / `Core.dispatch` Op 23) lift of `NettedBothImEnforced`,
-strengthening `TypedTradeWire3.MatcherSettlementIm` and `handleTradeWithMatcher_h2b_im_enforced`
-(Issue #159).
--/
-
+/-! Op 23 (`handleTradeWithMatcher` / `Core.dispatch` Op 23) lift of `NettedBothImEnforced` (Issue #159). -/
 set_option autoImplicit false
-
 namespace Percolator.Verify.TypedMode4BothImOp23
-
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Math
 open LeanSVM.Verify.TxCommitAuto LeanSVM.Verify.AgaveAuto LeanSVM.Verify.CpiInvokeAuto
 open Percolator Percolator.Core Percolator.Core.Kernels Percolator.Core.TradeAndLiqOps
@@ -20,39 +13,49 @@ open Percolator.Verify.TypedMode4BothImCore Percolator.Verify.TypedMode4BothIm
 open Percolator.Verify.TypedMode4BothImOp11
 
 /-- Strengthened per-leg IM enforcement trace across `settleMatcherOffersLoop` (Issue #159):
-    replaces `NettedOpenImEnforced` on `mode = 4` with the exact conjunction
-    `NettedBothImEnforced`, and carries mode 0/1/2/3 `PortImOk` + `LegNonIncreasing` facts. -/
-inductive MatcherSettlementBothIm (dex taker lp ctx : Ptr) : UInt64 → SvmState → SvmState → Prop
+    binds `k = s.readU64 (ctx + 24)` and pins each leg's portfolio pointers explicitly to
+    `cond (buy != 0) taker lp` and `cond (buy != 0) lp taker`, with `NettedBothImEnforced` on
+    `mode = 4` and exact `PortImOk` + `LegNonIncreasing` facts on modes 0/1/2/3. -/
+inductive MatcherSettlementBothIm (dex taker lp ctx : Ptr) (k : UInt64) :
+    UInt64 → SvmState → SvmState → Prop
   | done {i : UInt64} {s : SvmState} :
-      (i.toNat ≥ 8 ∨ s.readU64 (ctx + 24) ≤ i) → MatcherSettlementBothIm dex taker lp ctx i s s
+      s.readU64 (ctx + 24) = k → (i.toNat ≥ 8 ∨ k ≤ i) → MatcherSettlementBothIm dex taker lp ctx k i s s
   | leg {i : UInt64} {s quotePost corePre corePost post : SvmState}
-      {market args quotePtr maxQty limitPrice price qty : UInt64} {mode buy : UInt8}
-      {long short : Ptr} :
-      i.toNat < 8 →
-      i < s.readU64 (ctx + 24) →
+      {market args quotePtr maxQty limitPrice price qty : UInt64} {mode buy : UInt8} {long short : Ptr} :
+      s.readU64 (ctx + 24) = k → i.toNat < 8 → i < k →
       validateMatcherLeg quotePtr maxQty limitPrice buy s = .ok (price, qty) quotePost →
       0 < price → price ≤ MAX_PRICE → 0 < qty → qty ≤ maxQty →
       (limitPrice ≠ 0 → buy ≠ 0 → price ≤ limitPrice) →
       (limitPrice ≠ 0 → buy = 0 → limitPrice ≤ price) →
       ((mode = 4 ∧ tradeNettedCore dex market long short args corePre = .ok () corePost ∧
-          NettedBothImEnforced market long short args corePre corePost) ∨
+          NettedBothImEnforced dex market long short args corePre corePost) ∨
         (mode ≠ 4 ∧ tradeCore dex market long short args corePre = .ok () corePost ∧
           (mode = 0 → PortImOk corePost long corePre.slot ∧ PortImOk corePost short corePre.slot) ∧
           (mode = 1 → LegNonIncreasing corePre corePost long ∧ LegNonIncreasing corePre corePost short) ∧
           ((mode = 2 ∨ mode = 3) →
             PortImOk corePost short corePre.slot ∧ LegNonIncreasing corePre corePost long))) →
-      MatcherSettlementBothIm dex taker lp ctx (i + 1) corePost post →
-      MatcherSettlementBothIm dex taker lp ctx i s post
+      long = cond (if mode == 1 then buy == 0 else buy != 0) taker lp →
+      short = cond (if mode == 1 then buy == 0 else buy != 0) lp taker →
+      MatcherSettlementBothIm dex taker lp ctx k (i + 1) corePost post →
+      MatcherSettlementBothIm dex taker lp ctx k i s post
 
-theorem MatcherSettlementBothIm.toMatcherSettlementIm {dex taker lp ctx : Ptr} {i : UInt64}
-    {s post : SvmState} (h : MatcherSettlementBothIm dex taker lp ctx i s post) :
+theorem MatcherSettlementBothIm.toMatcherSettlementIm {dex taker lp ctx : Ptr} {k i : UInt64}
+    {s post : SvmState} (h : MatcherSettlementBothIm dex taker lp ctx k i s post) :
     MatcherSettlementIm dex taker lp ctx i s post := by
   induction h with
-  | done hDone => exact .done hDone
-  | leg hi hk hV hP1 hP2 hQ1 hQ2 hL1 hL2 hCore _ ih =>
-    exact .leg hi hk hV hP1 hP2 hQ1 hQ2 hL1 hL2
+  | done hCtx hDone => exact .done (hCtx.symm ▸ hDone)
+  | leg hCtx hi hk hV hP1 hP2 hQ1 hQ2 hL1 hL2 hCore _ _ _ ih =>
+    exact .leg hi (hCtx.symm ▸ hk) hV hP1 hP2 hQ1 hQ2 hL1 hL2
       (hCore.imp (fun h => ⟨h.1, h.2.1, h.2.2.toNettedOpenImEnforced⟩)
         fun h => ⟨h.1, h.2.1, h.2.2.1⟩) ih
+
+private theorem dir_eq (m b : UInt8) :
+    (b != 0) = (if m == 1 then
+      (if (m != 1 && b != 0 || m == 1 && b == 0) = true then (1 : UInt8) else 0) == 0
+    else (if (m != 1 && b != 0 || m == 1 && b == 0) = true then (1 : UInt8) else 0) != 0) := by
+  cases hm : (m == 1)
+  all_goals cases hb : (b == 0)
+  all_goals simp [bne, hm, hb]
 
 theorem settleMatcherOffersLoop_bothIm
     {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
@@ -69,7 +72,7 @@ theorem settleMatcherOffersLoop_bothIm
     (hRd : ∀ j : Nat, i.toNat ≤ j → j < k.toNat →
       s.readU64 (mktArr + UInt64.ofNat (j * 8)) = b.slotPtr (6 + j))
     (hOk : settleMatcherOffersLoop (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 3) ctxBuf i s = .ok () sEnd) :
-    MatcherSettlementBothIm (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 3) ctxBuf i s sEnd := by
+    MatcherSettlementBothIm (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 3) ctxBuf k i s sEnd := by
   have hStackLt : STACK_MEM_HI.toNat < ACC_MEM_LO.toNat := by decide
   have hHi64 : STACK_MEM_HI.toNat < 2 ^ 64 := by decide
   induction i using settleMatcherOffersLoop.induct generalizing s with
@@ -127,16 +130,19 @@ theorem settleMatcherOffersLoop_bothIm
         ((hStackRd ctxBuf 24 (by omega) (by omega)).trans hCtx3)
         ((hStackRd ctxBuf 32 (by omega) (by omega)).trans hCtx4) dex left right hMkt
         (fun j hj1 hj2 => (hStackRd mktArr (j * 8) (by omega) (by omega)).trans (hRd j (by omega) hj2)) hOk
-      exact .leg hiNat hik hVal hP1 hP2 hQ1 hQ2 hL1 hL2
+      have hDirEq := dir_eq mode (s.readU8 (s.readU64 (ctxBuf + 0) + (2 + i * 18 + 1)))
+      exact .leg hCtx3 hiNat (hCtx3 ▸ hik) hVal hP1 hP2 hQ1 hQ2 hL1 hL2
         (coreCase.imp id fun ⟨hm, hr, h0, h1, h23⟩ =>
           ⟨hm, hr, fun e => h0 (hMode16.trans e), fun e => h1 (hMode16.trans e),
-            fun e => h23 (e.imp hMode16.trans hMode16.trans)⟩) hImRec
+            fun e => h23 (e.imp hMode16.trans hMode16.trans)⟩)
+        (congrArg (fun c => cond c (b.dataPtr 1) (b.dataPtr 3)) hDirEq)
+        (congrArg (fun c => cond c (b.dataPtr 3) (b.dataPtr 1)) hDirEq) hImRec
     · obtain ⟨_, rfl⟩ := (pure_ok_iff ..).mp hOk
-      exact .done (Or.inr (UInt64.not_lt.mp hik))
+      exact .done hCtx3 (Or.inr (UInt64.not_lt.mp (hCtx3 ▸ hik)))
   | case2 i hi8 =>
     rw [settleMatcherOffersLoop, dite_eq_right hi8] at hOk
     obtain ⟨_, rfl⟩ := (pure_ok_iff ..).mp hOk
-    exact .done (Or.inl (UInt64.le_iff_toNat_le.mp (UInt64.not_lt.mp hi8)))
+    exact .done hCtx3 (Or.inl (UInt64.le_iff_toNat_le.mp (UInt64.not_lt.mp hi8)))
 
 /-- **Op 23 (`handleTradeWithMatcher`) strengthened per-leg IM theorem** (Issue #159):
     strengthens `TypedTradeWire3.handleTradeWithMatcher_h2b_im_enforced` with
@@ -157,7 +163,7 @@ theorem handleTradeWithMatcher_bothIm
       (MatcherRetHeader.read afterCpi ((fullBundle hB progId).dataPtr 5)).status = 0 ∧
       (MatcherRetHeader.read afterCpi ((fullBundle hB progId).dataPtr 5)).seq = reqSeq ∧
       MatcherSettlementBothIm ((fullBundle hB progId).dataPtr 0) ((fullBundle hB progId).dataPtr 1)
-        ((fullBundle hB progId).dataPtr 3) args 0 settlePre sPost := by
+        ((fullBundle hB progId).dataPtr 3) args k 0 settlePre sPost := by
   have valid : ValidSerializedInput (serializeTxWithCpi c metas signers ix progId hCpi) ACC_MEM_LO
       (fullBundle hB progId).specs (UInt64.ofNat ix.size) := (fullBundle hB progId).validInputWithCpi hCpi
   have hSpLen : (fullBundle hB progId).specs.length = metas.length := txAccSpecs_length c metas signers
@@ -274,7 +280,7 @@ theorem dispatch_op23_bothIm
       (MatcherRetHeader.read afterCpi ((fullBundle hB progId).dataPtr 5)).status = 0 ∧
       (MatcherRetHeader.read afterCpi ((fullBundle hB progId).dataPtr 5)).seq = reqSeq ∧
       MatcherSettlementBothIm ((fullBundle hB progId).dataPtr 0) ((fullBundle hB progId).dataPtr 1)
-        ((fullBundle hB progId).dataPtr 3) args 0 settlePre sPost := by
+        ((fullBundle hB progId).dataPtr 3) args k 0 settlePre sPost := by
   have hHandler : handleTradeWithMatcher ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId hCpi) =
       .ok () sPost := by
     have valid := (fullBundle hB progId).validInputWithCpi hCpi

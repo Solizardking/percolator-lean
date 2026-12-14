@@ -28,7 +28,7 @@ theorem tradeDispatch_bothIm {d m pL pS args : Ptr} {s s' : SvmState} {mode : UI
     TradeStep d m pL pS s s' 3368 ∧
       let a := cond takerLong pL pS
       let b := cond takerLong pS pL
-      (mode = 4 ∧ tradeNettedCore d m a b args s = .ok () s' ∧ NettedBothImEnforced m a b args s s') ∨
+      (mode = 4 ∧ tradeNettedCore d m a b args s = .ok () s' ∧ NettedBothImEnforced d m a b args s s') ∨
       (mode ≠ 4 ∧ tradeCore d m a b args s = .ok () s' ∧
         (s.readU8 (args + TradeArgs.modeOff) = 0 → PortImOk s' a s.slot ∧ PortImOk s' b s.slot) ∧
         (s.readU8 (args + TradeArgs.modeOff) = 1 → LegNonIncreasing s s' a ∧ LegNonIncreasing s s' b) ∧
@@ -55,7 +55,7 @@ def Op11BothImPost {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubk
     mode = b.sPre.readU8 (afterAccsPtr ACC_MEM_LO b.specs + 8 + 1) ∧
     ((mode = 4 ∧
         tradeNettedCore (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 2) (b.dataPtr 4) args sA = .ok () sPost ∧
-        NettedBothImEnforced (b.dataPtr 1) (b.dataPtr 2) (b.dataPtr 4) args sA sPost) ∨
+        NettedBothImEnforced (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 2) (b.dataPtr 4) args sA sPost) ∨
       (mode ≠ 4 ∧
         tradeCore (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 2) (b.dataPtr 4) args sA = .ok () sPost ∧
         (mode = 0 → PortImOk sPost (b.dataPtr 2) b.sPre.slot ∧ PortImOk sPost (b.dataPtr 4) b.sPre.slot) ∧
@@ -135,7 +135,7 @@ private theorem op11_setup_generic {d m l r mkt mktKey progId trailStart trailCn
       (∀ j : UInt64, j.toNat < 8 → Leg.read sA (legPtrAt l j) = Leg.read s (legPtrAt l j)) ∧
       (∀ j : UInt64, j.toNat < 8 → Leg.read sA (legPtrAt r j) = Leg.read s (legPtrAt r j)) ∧
       ((mode = 4 ∧ tradeNettedCore d m l r args sA = .ok () sPost ∧
-          NettedBothImEnforced m l r args sA sPost) ∨
+          NettedBothImEnforced d m l r args sA sPost) ∨
         (mode ≠ 4 ∧ tradeCore d m l r args sA = .ok () sPost ∧
           (mode = 0 → PortImOk sPost l s.slot ∧ PortImOk sPost r s.slot) ∧
           (mode = 1 → LegNonIncreasing s sPost l ∧ LegNonIncreasing s sPost r) ∧
@@ -188,7 +188,7 @@ private theorem op11_post_of_generic {c : AccountDb} {metas : List TxAccMeta} {s
     (hBody :
       let mode := (b.sPreCpi hCpi).readU8 (afterAccsPtr ACC_MEM_LO b.specs + 8 + 1)
       (mode = 4 ∧ tradeNettedCore (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 2) (b.dataPtr 4) args sA = .ok () sPost ∧
-          NettedBothImEnforced (b.dataPtr 1) (b.dataPtr 2) (b.dataPtr 4) args sA sPost) ∨
+          NettedBothImEnforced (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 2) (b.dataPtr 4) args sA sPost) ∨
       (mode ≠ 4 ∧ tradeCore (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 2) (b.dataPtr 4) args sA = .ok () sPost ∧
           (mode = 0 → PortImOk sPost (b.dataPtr 2) (b.sPreCpi hCpi).slot ∧
             PortImOk sPost (b.dataPtr 4) (b.sPreCpi hCpi).slot) ∧

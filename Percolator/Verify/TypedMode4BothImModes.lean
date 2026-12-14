@@ -235,6 +235,59 @@ theorem tradeCore_mode1_nonInc {d m fL fS args : Ptr} (qf : QuadFrame d m fL fS)
     hPrS10.2.2.2.2.2.2.2.trans (hPrL9.2.2.2.2.2.2.2.trans (hSl8.trans (hSl7.trans (hSl6.trans
       (hframe.slotEq.trans (hPrS4.2.2.2.2.2.2.2.trans (hPrL3.2.2.2.2.2.2.2.trans hSl0)))))))⟩
 
+/-- Exact residual quantity `rem2` reaching mode 0 in `tradeNettedCore`. -/
+def nettedRem2 (qty closeB closeS remS remB : UInt64) : UInt64 :=
+  let minCS := if closeB < closeS then closeB else closeS
+  let cBoth := if qty < minCS then qty else minCS
+  let rem1 := qty - cBoth
+  let cHo := if remS > 0 then (if rem1 < remS then rem1 else remS)
+             else if remB > 0 then (if rem1 < remB then rem1 else remB) else 0
+  rem1 - cHo
+
+/-- Exact bilateral-close phase (Step 1) of `tradeNettedCore`, binding `s3` deterministically. -/
+def nettedBilateralClose (d m pBuyer pSeller args : Ptr) (cBoth : UInt64) (pre : SvmState) :
+    SolanaM Unit := do
+  let subArgs ← stackAlloc TradeArgs.size
+  TradeArgs.set_mktKey subArgs (pre.readU64 (args + TradeArgs.mktKeyOff))
+  TradeArgs.set_execPrice subArgs (pre.readU64 (args + TradeArgs.execPriceOff))
+  TradeArgs.set_freshCtx subArgs (pre.readU64 (args + TradeArgs.freshCtxOff))
+  if cBoth > 0 then
+    TradeArgs.set_mode subArgs 1
+    TradeArgs.set_allowWideClose subArgs (pre.readU8 (args + TradeArgs.allowWideCloseOff))
+    TradeArgs.set_qty subArgs cBoth
+    tradeCore d m pSeller pBuyer subArgs
+
+theorem nettedBilateralClose_pos {d m pBuyer pSeller args subArgs : Ptr} {cBoth : UInt64}
+    {pre s₂ s₃ s₄ s₅ s₆ s₇ s₈ s₉ s3 : SvmState} (hcPos : cBoth > 0)
+    (hAlloc : stackAlloc TradeArgs.size s₂ = .ok subArgs s₃)
+    (hs₄ : s₄ = s₃.writeU64 (subArgs + TradeArgs.mktKeyOff) (pre.readU64 (args + TradeArgs.mktKeyOff)))
+    (hs₅ : s₅ = s₄.writeU64 (subArgs + TradeArgs.execPriceOff) (pre.readU64 (args + TradeArgs.execPriceOff)))
+    (hs₆ : s₆ = s₅.writeU64 (subArgs + TradeArgs.freshCtxOff) (pre.readU64 (args + TradeArgs.freshCtxOff)))
+    (hs₇ : s₇ = s₆.writeU8 (subArgs + TradeArgs.modeOff) 1)
+    (hs₈ : s₈ = s₇.writeU8 (subArgs + TradeArgs.allowWideCloseOff) (pre.readU8 (args + TradeArgs.allowWideCloseOff)))
+    (hs₉ : s₉ = s₈.writeU64 (subArgs + TradeArgs.qtyOff) cBoth)
+    (hPos : tradeCore d m pSeller pBuyer subArgs s₉ = .ok () s3) :
+    nettedBilateralClose d m pBuyer pSeller args cBoth pre s₂ = .ok () s3 := by
+  subst hs₄ hs₅ hs₆ hs₇ hs₈ hs₉
+  refine (bind_ok_iff ..).mpr ⟨subArgs, s₃, hAlloc, (bind_ok_iff ..).mpr ⟨(), _, rfl,
+    (bind_ok_iff ..).mpr ⟨(), _, rfl, (bind_ok_iff ..).mpr ⟨(), _, rfl, ?_⟩⟩⟩⟩
+  rw [ite_eq_left hcPos]
+  exact (bind_ok_iff ..).mpr ⟨(), _, rfl, (bind_ok_iff ..).mpr ⟨(), _, rfl,
+    (bind_ok_iff ..).mpr ⟨(), _, rfl, hPos⟩⟩⟩
+
+theorem nettedBilateralClose_zero {d m pBuyer pSeller args subArgs : Ptr} {cBoth : UInt64}
+    {pre s₂ s₃ s₄ s₅ s₆ : SvmState} (hcZ : ¬ (cBoth > 0))
+    (hAlloc : stackAlloc TradeArgs.size s₂ = .ok subArgs s₃)
+    (hs₄ : s₄ = s₃.writeU64 (subArgs + TradeArgs.mktKeyOff) (pre.readU64 (args + TradeArgs.mktKeyOff)))
+    (hs₅ : s₅ = s₄.writeU64 (subArgs + TradeArgs.execPriceOff) (pre.readU64 (args + TradeArgs.execPriceOff)))
+    (hs₆ : s₆ = s₅.writeU64 (subArgs + TradeArgs.freshCtxOff) (pre.readU64 (args + TradeArgs.freshCtxOff))) :
+    nettedBilateralClose d m pBuyer pSeller args cBoth pre s₂ = .ok () s₆ := by
+  subst hs₄ hs₅ hs₆
+  refine (bind_ok_iff ..).mpr ⟨subArgs, s₃, hAlloc, (bind_ok_iff ..).mpr ⟨(), _, rfl,
+    (bind_ok_iff ..).mpr ⟨(), _, rfl, (bind_ok_iff ..).mpr ⟨(), _, rfl, ?_⟩⟩⟩⟩
+  rw [ite_eq_right hcZ]
+  rfl
+
 end Percolator.Verify.TypedMode4BothImModes
 
 #eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedMode4BothImModes."

@@ -2,9 +2,10 @@
   Issue #161 (Same-Market Mode-0 Safety & Mode-1 Margin-Field Invariance):
   Defines `Mode0LegSafe` and proves:
   1. `mode0Delta_preserves_firewall`: `Mode0MktDelta` + `Mode0LegSafe` preserves `MarginCoreEq`
-     and `newMarginNat L0 M' M'.mmBps ≤ L0.lockedMm + L0.posPnl` (covering opposite-side wind-down,
-     opposite-side already-reduced `oi < raw`, opposite-side cushion-slack, same-side active ADL,
-     and same-side unreduced/zero wind-down).
+     and either `newMarginNat L0 M' M'.mmBps ≤ L0.lockedMm + L0.posPnl` or terminal wind-down
+     `M'.status = STATUS_WINDDOWN` (covering opposite-side wind-down, opposite-side already-reduced
+     `oi < raw`, opposite-side cushion-slack, same-side active ADL, and ALL same-side wind-down
+     cases including `0 < oi < raw`).
   2. `mode1Rest_mfe`: unconditional `MarginFieldsEq` preservation across any `mode1Rest`
      (partial OR full takeover).
 -/
@@ -24,7 +25,8 @@ open Percolator.Verify.TypedLiqSameMktMode0
 namespace Percolator.Verify.TypedLiqSameMktSafe
 
 /-- Exact mode-0 safety condition under which a same-market mode-0 liquidation on victim side
-    `vSide` keeps target leg `L0`'s firewall self-sufficient (`newMarginNat L0 M' ≤ lockedMm + posPnl`). -/
+    `vSide` either keeps target leg `L0`'s firewall self-sufficient (`newMarginNat L0 M' ≤ lockedMm + posPnl`)
+    or enters terminal `STATUS_WINDDOWN` (where any subsequent `handleLiquidate` rejects via `STATUS_ACTIVE`). -/
 def Mode0LegSafe (M0 M' : Market) (L0 : Leg) (vSide : UInt8) : Prop :=
   ((vSide == SIDE_LONG) ≠ (L0.side == SIDE_LONG) ∧
     (M'.status = STATUS_WINDDOWN ∨
@@ -32,10 +34,9 @@ def Mode0LegSafe (M0 M' : Market) (L0 : Leg) (vSide : UInt8) : Prop :=
      newMarginNat L0 M0 M0.mmBps + ((L0.rawBasis.toNat - 1) / 2_000_000 + 1) ≤
        L0.lockedMm.toNat + L0.posPnl.toNat)) ∨
   ((vSide == SIDE_LONG) = (L0.side == SIDE_LONG) ∧
-    ((M'.status ≠ STATUS_WINDDOWN ∧ (vSide = SIDE_LONG ∨ vSide = SIDE_SHORT) ∧
-      0 < (sideRaw L0.side M').toNat ∧ (sideOi L0.side M0).toNat ≤ (sideRaw L0.side M0).toNat) ∨
-     (M'.status = STATUS_WINDDOWN ∧
-      (sideOi L0.side M0 = sideRaw L0.side M0 ∨ sideOi L0.side M0 = 0))))
+    (M'.status = STATUS_WINDDOWN ∨
+     ((vSide = SIDE_LONG ∨ vSide = SIDE_SHORT) ∧
+      0 < (sideRaw L0.side M').toNat ∧ (sideOi L0.side M0).toNat ≤ (sideRaw L0.side M0).toNat)))
 
 private theorem newMarginNat_eq_of_side_eq {L : Leg} {M1 M2 : Market} (hC : MarginCoreEq M1 M2)
     (hOi : sideOi L.side M2 = sideOi L.side M1) (hRaw : sideRaw L.side M2 = sideRaw L.side M1) :
@@ -120,14 +121,16 @@ private theorem sideRaw_congr {s1 s2 : UInt8} {M : Market} (h : s1 = SIDE_LONG �
   · simp [h1, h.mp h1]
   · simp [h1, mt h.mpr h1]
 
-/-- Translates `Mode0MktDelta` + `Mode0LegSafe` into firewall preservation
-    `newMarginNat L0 M' M'.mmBps ≤ L0.lockedMm + L0.posPnl`. -/
+/-- Translates `Mode0MktDelta` + `Mode0LegSafe` into either firewall preservation
+    `newMarginNat L0 M' M'.mmBps ≤ L0.lockedMm + L0.posPnl` or terminal `M'.status = STATUS_WINDDOWN`. -/
 theorem mode0Delta_preserves_firewall {M0 Ms M' : Market} {L0 : Leg} {vSide : UInt8} {rawClose : UInt64}
     (hMfe : MarginFieldsEq M0 Ms) (hD : Mode0MktDelta vSide rawClose Ms M')
     (hSide : L0.side ≠ SIDE_FLAT) (hRaw : 0 < L0.rawBasis.toNat)
     (hFire : newMarginNat L0 M0 M0.mmBps ≤ L0.lockedMm.toNat + L0.posPnl.toNat)
     (hSafe : Mode0LegSafe M0 M' L0 vSide) :
-    MarginCoreEq M0 M' ∧ newMarginNat L0 M' M'.mmBps ≤ L0.lockedMm.toNat + L0.posPnl.toNat := by
+    MarginCoreEq M0 M' ∧
+      (newMarginNat L0 M' M'.mmBps ≤ L0.lockedMm.toNat + L0.posPnl.toNat ∨
+        M'.status = STATUS_WINDDOWN) := by
   obtain ⟨hCore, hArm⟩ := mode0Delta_of_mfe hMfe hD
   refine ⟨hCore, ?_⟩
   rcases hSafe with ⟨hOpp, hOppSafe⟩ | ⟨hSame, hSameSafe⟩
@@ -142,6 +145,7 @@ theorem mode0Delta_preserves_firewall {M0 Ms M' : Market} {L0 : Leg} {vSide : UI
         · have hV : vSide = SIDE_LONG := hIff.mpr hL
           simp only [hL, ↓reduceIte]
           simpa only [hV, ↓reduceIte] using hOppEq
+      left
       rw [newMarginNat_eq_of_side_eq hCore hPair.1 hPair.2]
       exact hFire
     · have hRawEq : sideRaw L0.side M' = sideRaw L0.side M0 := by
@@ -168,48 +172,18 @@ theorem mode0Delta_preserves_firewall {M0 Ms M' : Market} {L0 : Leg} {vSide : UI
         exact effQtyCeilNat_mono_oi hOiLe
       rcases hOppSafe with hWd | hRed | hSlack
       · exact absurd hWd hNW
-      · exact Nat.le_trans
-          (newMarginNat_mono_of_eff_le hCore hSide hRaw hEffLe (Or.inr (Or.inr ⟨by omega, hRed⟩))) hFire
-      · exact Nat.le_trans (newMarginNat_slack_of_eff_le hCore hSide hRaw hEffLe) hSlack
+      · exact Or.inl (Nat.le_trans
+          (newMarginNat_mono_of_eff_le hCore hSide hRaw hEffLe (Or.inr (Or.inr ⟨by omega, hRed⟩))) hFire)
+      · exact Or.inl (Nat.le_trans (newMarginNat_slack_of_eff_le hCore hSide hRaw hEffLe) hSlack)
   · have hIff := side_bool_eq hSame
     have hOiV0 : sideOi vSide M0 = sideOi L0.side M0 := sideOi_congr hIff
     have hRawV0 : sideRaw vSide M0 = sideRaw L0.side M0 := sideRaw_congr hIff
     have hOiV' : sideOi vSide M' = sideOi L0.side M' := sideOi_congr hIff
     have hRawV' : sideRaw vSide M' = sideRaw L0.side M' := sideRaw_congr hIff
-    rcases hArm with ⟨hWd, _, hRawSub, hRawLe, hEq1, hZ1⟩ | ⟨hNW, _, _, _, _, hRL, hRS, hSubL, hSubS, hLeL, hLeS, hAct⟩
-    · rcases hSameSafe with ⟨hNW, _, _, _⟩ | ⟨_, hEq0 | hZ0⟩
+    rcases hArm with ⟨hWd, _, _, _, _, _⟩ | ⟨hNW, _, _, _, _, hRL, hRS, hSubL, hSubS, hLeL, hLeS, hAct⟩
+    · exact Or.inr hWd
+    · rcases hSameSafe with hWd | ⟨hVls, hRaw'Pos, hOiLe0⟩
       · exact absurd hWd hNW
-      · have hEq' : sideOi L0.side M' = sideRaw L0.side M' := by
-          rw [← hOiV', ← hRawV']
-          exact hEq1 (by rw [hOiV0, hRawV0, hEq0])
-        have hEffLe : effNat L0 M' ≤ effNat L0 M0 := by
-          rw [effNat_eq_ceilNat hSide hRaw, effNat_eq_ceilNat hSide hRaw, hEq0, hEq']
-          unfold effQtyCeilNat
-          by_cases h0 : (sideRaw L0.side M0).toNat = 0
-          · have hRawV0Z : (sideRaw vSide M0).toNat = 0 := by rw [hRawV0, h0]
-            have hRc0 : rawClose = 0 := UInt64.toNat_inj.mp (Nat.le_zero.mp (hRawV0Z ▸ hRawLe))
-            have h0' : (sideRaw L0.side M').toNat = 0 := by
-              rw [← hRawV', hRawSub, hRc0, UInt64.sub_zero, hRawV0, h0]
-            simp [h0, h0']
-          · by_cases h0' : (sideRaw L0.side M').toNat = 0
-            · simp [h0, h0']
-            · simp [h0, h0']
-        exact Nat.le_trans (newMarginNat_mono_of_eff_le hCore hSide hRaw hEffLe
-          (Or.inr (Or.inl (Nat.le_of_eq (congrArg UInt64.toNat hEq'.symm))))) hFire
-      · have hZ' : sideOi L0.side M' = 0 := by
-          rw [← hOiV']
-          exact hZ1 (by rw [hOiV0, hZ0])
-        have hEff0 : effNat L0 M' = 0 := by
-          rw [effNat_eq_ceilNat hSide hRaw, hZ', UInt64.toNat_zero]
-          unfold effQtyCeilNat
-          by_cases h0 : (sideRaw L0.side M').toNat = 0
-          · simp [h0]
-          · have hpos : ¬ (sideRaw L0.side M').toNat ≤ 0 := by omega
-            simp only [h0, hpos, ↓reduceIte, Nat.mul_zero, Nat.zero_add]
-            exact Nat.div_eq_of_lt (by omega)
-        rw [newMarginNat_of_eff_zero hSide hRaw hEff0, hCore.minMm]
-        exact Nat.le_trans (minMm_le_newMarginNat (M := M0) (bps := M0.mmBps) hSide hRaw) hFire
-    · rcases hSameSafe with ⟨_, hVls, hRaw'Pos, hOiLe0⟩ | ⟨hWd, _⟩
       · have hOiLe' : (sideOi L0.side M').toNat ≤ (sideRaw L0.side M').toNat := by
           unfold sideOi sideRaw
           by_cases hL : L0.side = SIDE_LONG
@@ -236,13 +210,12 @@ theorem mode0Delta_preserves_firewall {M0 Ms M' : Market} {L0 : Leg} {vSide : UI
           exact effQtyCeilNat_mono_ratio hRaw0Pos hRaw'Pos hOiLe' hRat
         by_cases hEq0 : sideOi L0.side M0 = sideRaw L0.side M0
         · have hEq' := hEqPres hEq0
-          exact Nat.le_trans (newMarginNat_mono_of_eff_le hCore hSide hRaw hEffLe
-            (Or.inr (Or.inl (Nat.le_of_eq (congrArg UInt64.toNat hEq'.symm))))) hFire
+          exact Or.inl (Nat.le_trans (newMarginNat_mono_of_eff_le hCore hSide hRaw hEffLe
+            (Or.inr (Or.inl (Nat.le_of_eq (congrArg UInt64.toNat hEq'.symm))))) hFire)
         · have hLt0 : (sideOi L0.side M0).toNat < (sideRaw L0.side M0).toNat :=
             Nat.lt_of_le_of_ne hOiLe0 (fun h => hEq0 (UInt64.toNat_inj.mp h))
-          exact Nat.le_trans
-            (newMarginNat_mono_of_eff_le hCore hSide hRaw hEffLe (Or.inr (Or.inr ⟨hRaw0Pos, hLt0⟩))) hFire
-      · exact absurd hWd hNW
+          exact Or.inl (Nat.le_trans
+            (newMarginNat_mono_of_eff_le hCore hSide hRaw hEffLe (Or.inr (Or.inr ⟨hRaw0Pos, hLt0⟩))) hFire)
 
 /-- Unconditional `MarginFieldsEq` preservation across ANY `mode1Rest` (partial or full). -/
 theorem mode1Rest_mfe {dex mkt pfl lq : AccountView}

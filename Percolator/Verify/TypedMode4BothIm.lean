@@ -21,28 +21,20 @@ open Percolator.Verify.TypedOpenEquityKernels Percolator.Verify.TypedOpenStepTra
 open Percolator.Verify.TypedMode4BothImCore Percolator.Verify.TypedMode4BothImModes
 open Percolator.Verify.TypedMode4BothImMode23
 
-/-- Exact residual quantity `rem2` reaching mode 0 in `tradeNettedCore`. -/
-def nettedRem2 (qty closeB closeS remS remB : UInt64) : UInt64 :=
-  let minCS := if closeB < closeS then closeB else closeS
-  let cBoth := if qty < minCS then qty else minCS
-  let rem1 := qty - cBoth
-  let cHo := if remS > 0 then (if rem1 < remS then rem1 else remS)
-             else if remB > 0 then (if rem1 < remB then rem1 else remB) else 0
-  rem1 - cHo
-
 /-- Exact phase-resolved IM enforcement for `tradeNettedCore` (`mode = 4`, Issue #159).
     Strictly strengthens `TypedTradeWire3.NettedOpenImEnforced`. -/
-def NettedBothImEnforced (m pBuyer pSeller args : Ptr) (pre post : SvmState) : Prop :=
-  ∃ (closeB closeS : UInt64) (sB sS : SvmState),
+def NettedBothImEnforced (d m pBuyer pSeller args : Ptr) (pre post : SvmState) : Prop :=
+  ∃ (closeB closeS : UInt64) (sB sS s3 : SvmState),
     let mid := (Market.read pre m).marketId
     let qty := pre.readU64 (args + TradeArgs.qtyOff)
     legCloseCapU64 m pBuyer mid SIDE_SHORT pre = .ok closeB sB ∧
     legCloseCapU64 m pSeller mid SIDE_LONG sB = .ok closeS sS ∧
     let cBoth := if qty < (if closeB < closeS then closeB else closeS) then qty
                  else (if closeB < closeS then closeB else closeS)
-    (cBoth = qty ∧ LegNonIncreasing pre post pBuyer ∧ LegNonIncreasing pre post pSeller) ∨
-    (cBoth < qty ∧
-      ∃ (remS remB : UInt64) (s3 sRS sRB : SvmState),
+    nettedBilateralClose d m pBuyer pSeller args cBoth pre sS = .ok () s3 ∧
+    ((cBoth = qty ∧ s3 = post ∧ LegNonIncreasing pre post pBuyer ∧ LegNonIncreasing pre post pSeller) ∨
+     (cBoth < qty ∧
+      ∃ (remS remB : UInt64) (sRS sRB : SvmState),
         legCloseCapU64 m pSeller mid SIDE_LONG s3 = .ok remS sRS ∧
         legCloseCapU64 m pBuyer mid SIDE_SHORT sRS = .ok remB sRB ∧
         let rem2 := nettedRem2 qty closeB closeS remS remB
@@ -50,14 +42,14 @@ def NettedBothImEnforced (m pBuyer pSeller args : Ptr) (pre post : SvmState) : P
         (rem2 = 0 → remS > 0 → PortImOk post pBuyer pre.slot ∧ LegNonIncreasing pre post pSeller) ∧
         (rem2 = 0 → remS = 0 → remB > 0 →
           PortImOk post pSeller pre.slot ∧ LegNonIncreasing pre post pBuyer) ∧
-        (rem2 = 0 → remS > 0 ∨ remB > 0))
+        (rem2 = 0 → remS > 0 ∨ remB > 0)))
 
-theorem NettedBothImEnforced.toNettedOpenImEnforced {m pBuyer pSeller args : Ptr}
-    {pre post : SvmState} (h : NettedBothImEnforced m pBuyer pSeller args pre post) :
+theorem NettedBothImEnforced.toNettedOpenImEnforced {d m pBuyer pSeller args : Ptr}
+    {pre post : SvmState} (h : NettedBothImEnforced d m pBuyer pSeller args pre post) :
     NettedOpenImEnforced m pBuyer pSeller args pre post := by
-  obtain ⟨closeB, closeS, sB, sS, hB, hS, hCases⟩ := h
+  obtain ⟨closeB, closeS, sB, sS, _, hB, hS, _, hCases⟩ := h
   refine ⟨closeB, closeS, sB, sS, hB, hS, ?_⟩
-  rcases hCases with ⟨hEq, _, _⟩ | ⟨hLt, remS, remB, _, _, _, _, _, hPos, hM2, hM3, hOr⟩
+  rcases hCases with ⟨hEq, _, _, _⟩ | ⟨hLt, remS, remB, _, _, _, _, hPos, hM2, hM3, hOr⟩
   · exact Or.inl hEq
   · refine Or.inr ⟨hLt, ?_⟩
     by_cases hZ : nettedRem2 (pre.readU64 (args + TradeArgs.qtyOff)) closeB closeS remS remB = 0
@@ -68,11 +60,11 @@ theorem NettedBothImEnforced.toNettedOpenImEnforced {m pBuyer pSeller args : Ptr
         · exact Or.inl (hM2 hZ (UInt64.pos_iff_ne_zero.mpr hS0)).1
     · exact Or.inl (hPos (UInt64.pos_iff_ne_zero.mpr hZ)).1
 
-theorem NettedBothImEnforced.buyer_im_of_not_nonInc {m pBuyer pSeller args : Ptr}
-    {pre post : SvmState} (h : NettedBothImEnforced m pBuyer pSeller args pre post)
+theorem NettedBothImEnforced.buyer_im_of_not_nonInc {d m pBuyer pSeller args : Ptr}
+    {pre post : SvmState} (h : NettedBothImEnforced d m pBuyer pSeller args pre post)
     (hNot : ¬ LegNonIncreasing pre post pBuyer) : PortImOk post pBuyer pre.slot := by
-  obtain ⟨closeB, closeS, _, _, _, _, hCases⟩ := h
-  rcases hCases with ⟨_, hNiB, _⟩ | ⟨_, remS, remB, _, _, _, _, _, hPos, hM2, hM3, hOr⟩
+  obtain ⟨closeB, closeS, _, _, _, _, _, _, hCases⟩ := h
+  rcases hCases with ⟨_, _, hNiB, _⟩ | ⟨_, remS, remB, _, _, _, _, hPos, hM2, hM3, hOr⟩
   · exact absurd hNiB hNot
   · by_cases hZ : nettedRem2 (pre.readU64 (args + TradeArgs.qtyOff)) closeB closeS remS remB = 0
     · rcases hOr hZ with hSpos | hBpos
@@ -82,11 +74,11 @@ theorem NettedBothImEnforced.buyer_im_of_not_nonInc {m pBuyer pSeller args : Ptr
         · exact (hM2 hZ (UInt64.pos_iff_ne_zero.mpr hS0)).1
     · exact (hPos (UInt64.pos_iff_ne_zero.mpr hZ)).1
 
-theorem NettedBothImEnforced.seller_im_of_not_nonInc {m pBuyer pSeller args : Ptr}
-    {pre post : SvmState} (h : NettedBothImEnforced m pBuyer pSeller args pre post)
+theorem NettedBothImEnforced.seller_im_of_not_nonInc {d m pBuyer pSeller args : Ptr}
+    {pre post : SvmState} (h : NettedBothImEnforced d m pBuyer pSeller args pre post)
     (hNot : ¬ LegNonIncreasing pre post pSeller) : PortImOk post pSeller pre.slot := by
-  obtain ⟨closeB, closeS, _, _, _, _, hCases⟩ := h
-  rcases hCases with ⟨_, _, hNiS⟩ | ⟨_, remS, remB, _, _, _, _, _, hPos, hM2, hM3, hOr⟩
+  obtain ⟨closeB, closeS, _, _, _, _, _, _, hCases⟩ := h
+  rcases hCases with ⟨_, _, _, hNiS⟩ | ⟨_, remS, remB, _, _, _, _, hPos, hM2, hM3, hOr⟩
   · exact absurd hNiS hNot
   · by_cases hZ : nettedRem2 (pre.readU64 (args + TradeArgs.qtyOff)) closeB closeS remS remB = 0
     · rcases hOr hZ with hSpos | hBpos
@@ -96,8 +88,8 @@ theorem NettedBothImEnforced.seller_im_of_not_nonInc {m pBuyer pSeller args : Pt
         · exact absurd (hM2 hZ (UInt64.pos_iff_ne_zero.mpr hS0)).2 hNot
     · exact (hPos (UInt64.pos_iff_ne_zero.mpr hZ)).2
 
-theorem NettedBothImEnforced.buyer_im_of_flip_or_grow {m pBuyer pSeller args : Ptr}
-    {pre post : SvmState} (h : NettedBothImEnforced m pBuyer pSeller args pre post) {j : UInt64}
+theorem NettedBothImEnforced.buyer_im_of_flip_or_grow {d m pBuyer pSeller args : Ptr}
+    {pre post : SvmState} (h : NettedBothImEnforced d m pBuyer pSeller args pre post) {j : UInt64}
     (hj : j.toNat < 8)
     (hOpen : (Leg.read post (legPtrAt pBuyer j)).active ≠ 0 ∧ (Leg.read post (legPtrAt pBuyer j)).side ≠ SIDE_FLAT)
     (hChg : (Leg.read pre (legPtrAt pBuyer j)).active = 0 ∨
@@ -106,8 +98,8 @@ theorem NettedBothImEnforced.buyer_im_of_flip_or_grow {m pBuyer pSeller args : P
     PortImOk post pBuyer pre.slot :=
   h.buyer_im_of_not_nonInc (LegNonIncreasing.not_of_flip_or_grow hj hOpen hChg)
 
-theorem NettedBothImEnforced.seller_im_of_flip_or_grow {m pBuyer pSeller args : Ptr}
-    {pre post : SvmState} (h : NettedBothImEnforced m pBuyer pSeller args pre post) {j : UInt64}
+theorem NettedBothImEnforced.seller_im_of_flip_or_grow {d m pBuyer pSeller args : Ptr}
+    {pre post : SvmState} (h : NettedBothImEnforced d m pBuyer pSeller args pre post) {j : UInt64}
     (hj : j.toNat < 8)
     (hOpen : (Leg.read post (legPtrAt pSeller j)).active ≠ 0 ∧ (Leg.read post (legPtrAt pSeller j)).side ≠ SIDE_FLAT)
     (hChg : (Leg.read pre (legPtrAt pSeller j)).active = 0 ∨
@@ -116,32 +108,11 @@ theorem NettedBothImEnforced.seller_im_of_flip_or_grow {m pBuyer pSeller args : 
     PortImOk post pSeller pre.slot :=
   h.seller_im_of_not_nonInc (LegNonIncreasing.not_of_flip_or_grow hj hOpen hChg)
 
-private theorem sub_store_mode_qty {d m pL pS : Ptr} (qf : QuadFrame d m pL pS) {sub : Ptr} {md : UInt8}
-    {q : UInt64} {s0 s t : SvmState} {α : Type} {k : Unit → SolanaM α} {r : α}
-    (hSub : sub.toNat + 40 ≤ s0.stackSp.toNat) (hHi0 : s0.stackSp.toNat ≤ STACK_MEM_HI.toNat)
-    (hLeSp : s.stackSp.toNat ≤ s0.stackSp.toNat)
-    (run : (TradeArgs.set_mode sub md >>= fun _ => TradeArgs.set_qty sub q >>= fun _ =>
-      tradeCore d m pL pS sub >>= k) s = .ok r t) :
-    ∃ s2 s', k () s' = .ok r t ∧ tradeCore d m pL pS sub s2 = .ok () s' ∧
-      s2.readU8 (sub + TradeArgs.modeOff) = md ∧ s2.stackSp = s.stackSp ∧ s2.slot = s.slot ∧
-      (∀ j : UInt64, j.toNat < 8 → Leg.read s2 (legPtrAt pL j) = Leg.read s (legPtrAt pL j)) ∧
-      (∀ j : UInt64, j.toNat < 8 → Leg.read s2 (legPtrAt pS j) = Leg.read s (legPtrAt pS j)) := by
-  have hS : sub.toNat + 40 ≤ STACK_MEM_HI.toNat := by omega
-  svm_symexec run 2
-  obtain ⟨_, s', hc, run⟩ := (bind_ok_iff ..).mp run
-  have hMd : s₂.readU8 (sub + TradeArgs.modeOff) = md := by svm_frame_close
-  have mem : MemBelowBoundOr s0.stackSp.toNat s s₂ (fun _ => False) := by
-    change SymExec.MemBelowBoundOr _ _ _ _
-    svm_frame_close
-  have hQuad := MemBelowBoundOr.quad_unchanged qf hHi0 mem
-  exact ⟨s₂, s', run, hc, hMd, UInt64.toNat_inj.mp (Nat.le_antisymm hstack.2 hstack.1),
-    hframe.slotEq, hQuad.2.2.2.2.1, hQuad.2.2.2.2.2.1⟩
-
 /-- **Exact strengthened mode-4 IM theorem** on compiled `tradeNettedCore` (Issue #159). -/
 theorem tradeNettedCore_bothIm {d m pBuyer pSeller args : Ptr} (qf : QuadFrame d m pBuyer pSeller)
     {s s' : SvmState} (hSp : StackRoom s 3368)
     (h : tradeNettedCore d m pBuyer pSeller args s = .ok () s') :
-    NettedBothImEnforced m pBuyer pSeller args s s' := by
+    NettedBothImEnforced d m pBuyer pSeller args s s' := by
   have hHi := hSp.2
   unfold tradeNettedCore at h
   svm_symexec h 13 using [legCloseCapU64_fr]
@@ -155,12 +126,23 @@ theorem tradeNettedCore_bothIm {d m pBuyer pSeller args : Ptr} (qf : QuadFrame d
     (show SymExec.MemBelowSpOr s s₆ (fun _ => False) by svm_frame_close)
   have hRm6 : StackRoom s₆ 3312 := hstack.room_after (need := 3312) (hSp.mono (by omega))
   have hSp6Le : s₆.stackSp.toNat ≤ s.stackSp.toNat := hstack.2
-  -- Step 1 (`cBoth > 0`): optional mode 1 bilateral close
-  obtain ⟨s3, hRm3, hSp3Le, hSl3, hNiB3, hNiS3, h⟩ : ∃ s3, StackRoom s3 2256 ∧
-      s3.stackSp.toNat ≤ s.stackSp.toNat ∧ s3.slot = s.slot ∧
+  let qty := s.readU64 (args + TradeArgs.qtyOff)
+  let minCS := if closeB < closeS then closeB else closeS
+  let cBoth := if qty < minCS then qty else minCS
+  have hAllocOk : stackAlloc TradeArgs.size s₂ = .ok subArgs s₃ := by
+    have h40 : (40 : UInt64).toNat = 40 := rfl
+    have hSubEq : s₂.stackSp - 40 = subArgs := UInt64.toNat_inj.mp (by
+      rw [u64_sub_toNat_noWrap (by omega)]
+      omega)
+    unfold stackAlloc rawStackAlloc
+    simp only [hA, hSubEq, hs₃, SymExec.withStackSp]
+  -- Step 1 (`cBoth > 0`): optional mode 1 bilateral close, binding `s3` to `nettedBilateralClose`
+  obtain ⟨s3, hStep1, hRm3, hSp3Le, hSl3, hNiB3, hNiS3, h⟩ : ∃ s3,
+      nettedBilateralClose d m pBuyer pSeller args cBoth s s₂ = .ok () s3 ∧
+      StackRoom s3 2256 ∧ s3.stackSp.toNat ≤ s.stackSp.toNat ∧ s3.slot = s.slot ∧
       LegNonIncreasing s s3 pBuyer ∧ LegNonIncreasing s s3 pSeller ∧
       (_ : SolanaM Unit) s3 = .ok () s' := by
-    rcases TypedTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
+    rcases TypedTradeAndLiqSpecs.ifRun h with ⟨hcPos, h⟩ | ⟨hcZ, h⟩
     · svm_symexec h 3
       have hMd : s₉.readU8 (subArgs + TradeArgs.modeOff) = 1 := by svm_frame_close
       have hQ1 := MemBelowBoundOr.quad_unchanged qf hHi
@@ -171,15 +153,15 @@ theorem tradeNettedCore_bothIm {d m pBuyer pSeller args : Ptr} (qf : QuadFrame d
       have hSt2 := hstack.2
       have hRm9 : StackRoom s₉ 3312 := ⟨by omega, by omega⟩
       obtain ⟨hNiS, hNiB, hStk, hSl⟩ := tradeCore_mode1_nonInc qf.swap (hRm9.mono (by omega)) hMd hPos
-      exact ⟨s3, hStk.room_after (need := 2256) (hRm9.mono (by omega)), Nat.le_trans hStk.2 hSt2,
-        hSl.trans hframe.slotEq,
-        (LegNonIncreasing.of_legs_eq hQ1.2.2.2.2.1).trans hNiB,
+      have hStep1 : nettedBilateralClose d m pBuyer pSeller args cBoth s s₂ = .ok () s3 :=
+        nettedBilateralClose_pos hcPos hAllocOk hs₄ hs₅ hs₆ hs₇ hs₈ hs₉ hPos
+      exact ⟨s3, hStep1, hStk.room_after (need := 2256) (hRm9.mono (by omega)), Nat.le_trans hStk.2 hSt2,
+        hSl.trans hframe.slotEq, (LegNonIncreasing.of_legs_eq hQ1.2.2.2.2.1).trans hNiB,
         (LegNonIncreasing.of_legs_eq hQ1.2.2.2.2.2.1).trans hNiS, h⟩
-    · exact ⟨s₆, hRm6.mono (by omega), hSp6Le, hframe.slotEq,
+    · have hStep1 : nettedBilateralClose d m pBuyer pSeller args cBoth s s₂ = .ok () s₆ :=
+        nettedBilateralClose_zero hcZ hAllocOk hs₄ hs₅ hs₆
+      exact ⟨s₆, hStep1, hRm6.mono (by omega), hSp6Le, hframe.slotEq,
         LegNonIncreasing.of_legs_eq hQ0.2.2.2.2.1, LegNonIncreasing.of_legs_eq hQ0.2.2.2.2.2.1, h⟩
-  let qty := s.readU64 (args + TradeArgs.qtyOff)
-  let minCS := if closeB < closeS then closeB else closeS
-  let cBoth := if qty < minCS then qty else minCS
   let rem1 := qty - cBoth
   let tailProg : UInt64 → SolanaM Unit := fun rem2 =>
     if rem2 > 0 then do
@@ -249,8 +231,8 @@ theorem tradeNettedCore_bothIm {d m pBuyer pSeller args : Ptr} (qf : QuadFrame d
         decide
       rw [ite_eq_right hNotGt] at hTailRun
       exact ((pure_ok_iff ..).mp hTailRun).2
-    refine ⟨closeB, closeS, s₁, s₂, hlegCloseCapU64, hlegCloseCapU64_1,
-      Or.inr ⟨hcLt, remS, remB, s3, s3₁, s3₂, hlegCloseCapU64_2, hlegCloseCapU64_3, ?_,
+    refine ⟨closeB, closeS, s₁, s₂, s3, hlegCloseCapU64, hlegCloseCapU64_1, hStep1,
+      Or.inr ⟨hcLt, remS, remB, s3₁, s3₂, hlegCloseCapU64_2, hlegCloseCapU64_3, ?_,
         fun hZ hRS => hTail0 hZ ▸ hM2 hZ hRS, fun hZ hRS0 hRB => hTail0 hZ ▸ hM3 hZ hRS0 hRB, hOr⟩⟩
     intro hPos2
     dsimp only [tailProg] at hTailRun
@@ -272,7 +254,8 @@ theorem tradeNettedCore_bothIm {d m pBuyer pSeller args : Ptr} (qf : QuadFrame d
     dsimp only at h
     rw [ite_eq_right hr1Z] at h
     obtain ⟨_, rfl⟩ := (pure_ok_iff ..).mp h
-    exact ⟨closeB, closeS, s₁, s₂, hlegCloseCapU64, hlegCloseCapU64_1, Or.inl ⟨hcEq, hNiB3, hNiS3⟩⟩
+    exact ⟨closeB, closeS, s₁, s₂, s', hlegCloseCapU64, hlegCloseCapU64_1, hStep1,
+      Or.inl ⟨hcEq, rfl, hNiB3, hNiS3⟩⟩
 
 /-- Direct flip/increase corollary on compiled `tradeNettedCore` (Issue #159). -/
 theorem tradeNettedCore_flip_or_grow_im {d m pBuyer pSeller args : Ptr} (qf : QuadFrame d m pBuyer pSeller)

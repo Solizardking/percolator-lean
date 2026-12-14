@@ -33,9 +33,43 @@ structure TargetLegState (pid mktKey pflKey : Pubkey) (tIdx : Nat) (M0 : Market)
   openSide : L0.side ≠ SIDE_FLAT
   rawPos   : 0 < L0.rawBasis.toNat
   settled  : L0.entryK = sideK L0.side M0
-  firewall : newMarginNat L0 M0 M0.mmBps ≤ L0.lockedMm.toNat + L0.posPnl.toNat
+  firewall : newMarginNat L0 M0 M0.mmBps ≤ L0.lockedMm.toNat + L0.posPnl.toNat ∨
+    M0.status = STATUS_WINDDOWN
 
-/-- Any `TargetLegState` forces any compiled `handleLiquidate` targeting `(mktKey, pflKey)` to err. -/
+/-- Any successful compiled `handleLiquidate` requires the target market to be `STATUS_ACTIVE`. -/
+theorem handleLiquidate_status_active {c : Chain} {metas : List TxAccMeta}
+    {sg : List Pubkey} {ix : ByteArray} {pid : Pubkey} {hCpi : VerifyCpiHandler}
+    {sPost : SvmState} (hB : AgaveTxBounds c metas sg ix)
+    (hRun : handleLiquidate ACC_MEM_LO (serializeTxWithCpi c metas sg ix pid hCpi) = .ok () sPost)
+    {mktKey : Pubkey} (hKey1 : ∀ (h7 : 7 ≤ metas.length), (metas[1]'(by omega)).key = mktKey) :
+    (mktOf (c.acctOrEmpty mktKey)).status = STATUS_ACTIVE := by
+  unfold handleLiquidate at hRun
+  obtain ⟨⟨dex, mkt, victim, liqTok, mint, vault, tokProg, slice, pidPtr⟩, hParse, h⟩ :=
+    bind_pureM_ok (TypedLiqMode1.liqUnpack_pure _) hRun
+  obtain ⟨_, _, h⟩ := bind_pureM_ok (PureM.numAccounts _) h
+  obtain ⟨_, _, h⟩ := bind_pureM_ok (TypedLiqMode1.loadOptU8_pure _ _ _) h
+  obtain ⟨_, h⟩ := bind_require_ok h
+  obtain ⟨_, _, h⟩ := bind_pureM_ok (TypedLiqMode1.loadOptU64_pure _ _ _) h
+  obtain ⟨⟨⟩, hDMP, h⟩ := bind_pureM_ok (TypedLiqMode1.checkDMP_pure dex mkt victim pidPtr) h
+  obtain ⟨⟨⟩, hMD, h⟩ := bind_pureM_ok (PureM.requireKeyEq _ _ _) h
+  obtain ⟨⟨⟩, hPD, h⟩ := bind_pureM_ok (PureM.requireKeyEq _ _ _) h
+  obtain ⟨⟨⟩, _, h⟩ := bind_pureM_ok (TypedLiqMode1.vaultMint_pure _ _ _ _) h
+  obtain ⟨⟨⟩, _, h⟩ := bind_pureM_ok (PureM.requireKeyNe _ _ _) h
+  obtain ⟨hSt, _⟩ := bind_require_ok (bind_loadU8_ok h)
+  obtain ⟨b, accounts, _, hnd, _, rfl, _, _, _, _, _, _, _⟩ :=
+    TypedLiqMode1.liquidation_accounts hB hCpi hParse hDMP hMD hPD
+  have hMPre : Market.read (b.sPreCpi hCpi) (b.dataPtr 1) = mktOf (b.acct 1) :=
+    (dmp_mkt_mem (serializeTxWithCpi_mem c metas sg ix pid hCpi) _).trans
+      (TxBuilderAuto.readStruct b (hnd 1) (svm_codec Market) (size_le accounts.hM accounts.szM))
+  have hAct : (Market.read (b.sPreCpi hCpi) (b.dataPtr 1)).status = STATUS_ACTIVE :=
+    beq_iff_eq.mp hSt
+  rw [hMPre] at hAct
+  have hLen := b.hLen
+  change (mktOf (c.acctOrEmpty (metas[1]'(by omega)).key)).status = STATUS_ACTIVE at hAct
+  rwa [hKey1 b.hLen] at hAct
+
+/-- Any `TargetLegState` forces any compiled `handleLiquidate` targeting `(mktKey, pflKey)` to err
+    (either via `PErr.positionHealthy` when firewall holds, or `PErr.invalidStatus` in wind-down). -/
 theorem targetLegState_errors_retry {pid mktKey pflKey : Pubkey} {tIdx : Nat} {M0 : Market}
     {L0 : Leg} {c : Chain} (hT : TargetLegState pid mktKey pflKey tIdx M0 L0 c)
     {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray} {pid2 : Pubkey}
@@ -44,19 +78,27 @@ theorem targetLegState_errors_retry {pid mktKey pflKey : Pubkey} {tIdx : Nat} {M
       (metas[1]'h1).key = mktKey ∧ (metas[2]'h2).key = pflKey) :
     ∃ (code : UInt64) (st : SvmState),
       handleLiquidate ACC_MEM_LO (serializeTxWithCpi c metas sg ix pid2 hCpi2) = .err code st := by
-  refine handleLiquidate_errors_of_settled_healthy hB2 hT.ht8 hKeys2 ?_ ?_ ?_ ?_ ?_ ?_
-  · rw [hT.legEq, hT.mktEq]
-    exact hT.active
-  · rw [hT.mktEq]
-    exact hT.firstLeg
-  · rw [hT.legEq]
-    exact hT.openSide
-  · rw [hT.legEq]
-    exact hT.rawPos
-  · rw [hT.legEq, hT.mktEq]
-    exact hT.settled
-  · rw [hT.legEq, hT.mktEq]
-    exact Nat.le_trans hT.firewall (by omega)
+  rcases hT.firewall with hFire | hWd
+  · refine handleLiquidate_errors_of_settled_healthy hB2 hT.ht8 hKeys2 ?_ ?_ ?_ ?_ ?_ ?_
+    · rw [hT.legEq, hT.mktEq]
+      exact hT.active
+    · rw [hT.mktEq]
+      exact hT.firstLeg
+    · rw [hT.legEq]
+      exact hT.openSide
+    · rw [hT.legEq]
+      exact hT.rawPos
+    · rw [hT.legEq, hT.mktEq]
+      exact hT.settled
+    · rw [hT.legEq, hT.mktEq]
+      exact Nat.le_trans hFire (by omega)
+  · cases hR : handleLiquidate ACC_MEM_LO (serializeTxWithCpi c metas sg ix pid2 hCpi2) with
+    | err code st => exact ⟨code, st, rfl⟩
+    | ok u sPost =>
+      cases u
+      have hAct := handleLiquidate_status_active hB2 hR (fun h7 => (hKeys2 (by omega) (by omega)).1)
+      rw [hT.mktEq, hWd] at hAct
+      exact absurd hAct (by decide)
 
 theorem key_ne_of_size_ne {c : Chain} {k1 k2 : Pubkey} {a1 a2 : ChainAcct} {n1 n2 : Nat}
     (h1 : c.accts k1 = some a1) (h2 : c.accts k2 = some a2)
@@ -201,6 +243,47 @@ theorem tail_preserves_target {c : Chain} {metas : List TxAccMeta} {sg : List Pu
       exact ⟨hT.ht8, hMktEx', hPflEx', hMktEq', (hLegEqSame tIdx).trans hT.legEq,
         fun j hj => (hLegEqSame j).symm ▸ hT.firstLeg j hj, hT.active, hT.openSide,
         hT.rawPos, hT.settled, hT.firewall⟩
+
+/-- Liquidation mode byte from `ix` (matches `loadOptU8 slice.ptr slice.len 1`). -/
+def liqIxMode (ix : ByteArray) : UInt8 :=
+  if 1 < ix.size then byteArrayRead ix 1 else 0
+
+theorem liq_mode_eq_ix {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey}
+    {ix : ByteArray} {pid : Pubkey} {hCpi : VerifyCpiHandler}
+    {dex mkt victim liqTok mint vault tokProg : AccountView} {slice : LeanSVM.ByteSlice}
+    {pidPtr : Ptr} {mode : UInt8} (hB : AgaveTxBounds c metas sg ix)
+    (hU : TradeAndLiqOps.LiquidateBaseAccs.unpack ACC_MEM_LO (serializeTxWithCpi c metas sg ix pid hCpi) =
+      .ok (dex, mkt, victim, liqTok, mint, vault, tokProg, slice, pidPtr)
+        (serializeTxWithCpi c metas sg ix pid hCpi))
+    (hMd : loadOptU8 slice.ptr slice.len 1 (serializeTxWithCpi c metas sg ix pid hCpi) =
+      .ok mode (serializeTxWithCpi c metas sg ix pid hCpi)) :
+    mode = liqIxMode ix := by
+  have hv := serializeTxWithCpi_valid_input_of_bounds c metas sg ix pid hCpi hB
+  unfold TradeAndLiqOps.LiquidateBaseAccs.unpack unpack7 at hU
+  obtain ⟨⟨_, _, _, _, _, _, _, sl, _⟩, _, hp7, hrest⟩ := (bind_ok_iff ..).mp hU
+  obtain ⟨rfl, _, _, _, _, _, _, _, _, hSl, _, _⟩ := hv.parseStrict7_ok hp7
+  obtain ⟨hEq, _⟩ := (pure_ok_iff ..).mp hrest
+  cases hEq
+  rw [hSl] at hMd
+  have hB2 := hB.2.2
+  have hLenN : (UInt64.ofNat ix.size).toNat = ix.size := by
+    rw [UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by omega)]
+  have hOneN : (1 : UInt64).toNat = 1 := rfl
+  unfold loadOptU8 at hMd
+  unfold liqIxMode
+  by_cases hgt : UInt64.ofNat ix.size > 1
+  · have hLe : 1 < ix.size := by
+      have := UInt64.lt_iff_toNat_lt.mp hgt
+      omega
+    rw [ite_eq_left hgt] at hMd
+    rw [ite_eq_left hLe]
+    have hVal := ((loadU8_ok_iff ..).mp hMd).1
+    rw [serializeTxWithCpi_readU8] at hVal
+    exact hVal.trans (ChainLiveness.serializeTx_ix_readU8 c metas sg ix pid hB 1 hLe)
+  · have hNot : ¬ (1 < ix.size) := fun hLe => hgt (UInt64.lt_iff_toNat_lt.mpr (by omega))
+    rw [ite_eq_right hgt] at hMd
+    rw [ite_eq_right hNot]
+    exact ((pure_ok_iff ..).mp hMd).1
 
 end Percolator.Verify.TypedLiqCrossState
 

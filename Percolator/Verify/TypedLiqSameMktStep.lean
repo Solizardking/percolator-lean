@@ -6,10 +6,10 @@
   - `victim ≠ pflKey` is DERIVED automatically from `targetLegState_errors_retry` + `hRun`.
   - Mode 1 (solvent takeover): preserves `MarginFieldsEq M0 M'` and `TargetLegState` with
     zero market-side assumptions (as long as `pflKey` is not the voluntary taker `metas[7]`).
-  - Mode 0 (bankruptcy): preserves `TargetLegState` whenever `Mode0LegSafe M0 M' L0 vSide`
-    holds on the victim's matching leg (covering opposite-side wind-down, opposite-side
-    already-reduced `oi < raw`, opposite-side cushion-slack, same-side active ADL, and
-    same-side unreduced/zero wind-down).
+  - Mode 0 (bankruptcy): requires NO `hNotTaker` hypothesis and preserves `TargetLegState` whenever
+    `Mode0LegSafe M0 M' L0 vSide` holds on the liquidated victim leg (covering opposite-side
+    wind-down, opposite-side already-reduced `oi < raw`, opposite-side cushion-slack, same-side
+    active ADL, and ALL same-side wind-down cases including `0 < oi < raw`).
 -/
 import Percolator.Verify.TypedLiqSameMktSafe
 import Percolator.Verify.TypedLiqCrossStep
@@ -50,7 +50,8 @@ private theorem same_mkt_tail_preserve {c : Chain} {metas : List TxAccMeta} {sg 
     (hT : TargetLegState pid mktKey pflKey tIdx M0 L0 c)
     (hCore : MarginCoreEq M0 (Market.read sPost (b.dataPtr 1)))
     (hFire : newMarginNat L0 (Market.read sPost (b.dataPtr 1))
-      (Market.read sPost (b.dataPtr 1)).mmBps ≤ L0.lockedMm.toNat + L0.posPnl.toNat) :
+      (Market.read sPost (b.dataPtr 1)).mmBps ≤ L0.lockedMm.toNat + L0.posPnl.toNat ∨
+      (Market.read sPost (b.dataPtr 1)).status = STATUS_WINDDOWN) :
     TargetLegState pid mktKey pflKey tIdx
       (mktOf ((commitTx c metas sg sPost).acctOrEmpty mktKey)) L0 (commitTx c metas sg sPost) := by
   obtain ⟨hIsM1, _⟩ := commit_readback_isMkt_isPfl b accounts hnd hAllMem hMagM hMagP
@@ -87,7 +88,8 @@ private theorem same_mkt_tail_preserve {c : Chain} {metas : List TxAccMeta} {sg 
     SPL or Token-2022) preserves `TargetLegState` for the updated market `M'`:
     - `victim ≠ pflKey` is DERIVED automatically (contradiction via `targetLegState_errors_retry`).
     - Mode 1 needs ONLY `hNotTaker` (no market-side condition at all, since `MarginFieldsEq M0 M'`).
-    - Mode 0 uses `hMode0Safe` whenever `¬ MarginFieldsEq M0 M'`. -/
+    - Mode 0 needs NO `hNotTaker` and uses `hMode0Safe` on the liquidated victim leg whenever
+      `¬ MarginFieldsEq M0 M'`. -/
 theorem same_market_liq_preserves_target {c : Chain} {metas : List TxAccMeta}
     {sg : List Pubkey} {ix : ByteArray} {pid : Pubkey} {hCpi : VerifyCpiHandler}
     {sPost : SvmState} (hB : AgaveTxBounds c metas sg ix) (hPol : CpiPolicyAgave pid hCpi)
@@ -95,13 +97,16 @@ theorem same_market_liq_preserves_target {c : Chain} {metas : List TxAccMeta}
     (hRun : handleLiquidate ACC_MEM_LO (serializeTxWithCpi c metas sg ix pid hCpi) = .ok () sPost)
     {mktKey pflKey : Pubkey} {tIdx : Nat} {M0 : Market} {L0 : Leg}
     (hSameMkt : ∀ (h1 : 1 < metas.length), (metas[1]'h1).key = mktKey)
-    (hNotTaker : ∀ (h7 : 7 < metas.length), (metas[7]'h7).key ≠ pflKey)
+    (hNotTaker : liqIxMode ix = 1 → ∀ (h7 : 7 < metas.length), (metas[7]'h7).key ≠ pflKey)
     (hMode0Safe :
       let M' := mktOf ((commitTx c metas sg sPost).acctOrEmpty mktKey)
       ¬ MarginFieldsEq M0 M' →
       ∀ (h2 : 2 < metas.length) (j : Nat), j < 8 →
         (legOf (c.acctOrEmpty (metas[2]'h2).key) j).active ≠ 0 →
         (legOf (c.acctOrEmpty (metas[2]'h2).key) j).marketId = M0.marketId →
+        (∀ k : Nat, k < j →
+          (legOf (c.acctOrEmpty (metas[2]'h2).key) k).active = 0 ∨
+          (legOf (c.acctOrEmpty (metas[2]'h2).key) k).marketId ≠ M0.marketId) →
         Mode0LegSafe M0 M' L0 (legOf (c.acctOrEmpty (metas[2]'h2).key) j).side)
     (hT : TargetLegState pid mktKey pflKey tIdx M0 L0 c) :
     TargetLegState pid mktKey pflKey tIdx
@@ -109,7 +114,7 @@ theorem same_market_liq_preserves_target {c : Chain} {metas : List TxAccMeta}
   have hSp0 := TypedCommitAndSplBridge.serializeTxWithCpi_stackRoom c metas sg ix pid hCpi
     (k := 2048) (by omega)
   obtain ⟨_, _, _, _, _, _, _, _, _, mode, side, n, _, _, slotIdx, curSlot, mid, _, _,
-      sIn, sSettle, sFresh, hU, hN, _, _, hDMP, hMD, hPD, hVM, _, hi, _, _, _, _, hIn,
+      sIn, sSettle, sFresh, hU, hN, hModeLoad, _, hDMP, hMD, hPD, hVM, _, hi, _, _, _, _, hIn,
       hMid, hLoc, hSideIn, _, hSettle, hFr, hStAll, hMPFr, hPostFresh⟩ :=
     handleLiquidate_to_postFresh hSp0 (fun _ _ _ _ _ _ _ _ _ hu hc hm hp =>
       (liquidation_accounts hB hCpi hu hc hm hp).choose_spec.choose_spec.1) hRun
@@ -117,6 +122,12 @@ theorem same_market_liq_preserves_target {c : Chain} {metas : List TxAccMeta}
     liquidation_accounts hB hCpi hU hDMP hMD hPD
   have hLen := b.hLen
   have hKey1 : b.key 1 = mktKey := hSameMkt (by omega)
+  have hFire0 : newMarginNat L0 M0 M0.mmBps ≤ L0.lockedMm.toNat + L0.posPnl.toNat := by
+    rcases hT.firewall with hFire | hWd
+    · exact hFire
+    · have hAct := handleLiquidate_status_active hB hRun (fun _ => hSameMkt (by omega))
+      rw [hT.mktEq, hWd] at hAct
+      exact absurd hAct (by decide)
   have hKey2Ne : b.key 2 ≠ pflKey := fun hEq => by
     obtain ⟨code, st, hErr⟩ := targetLegState_errors_retry hT hB (pid2 := pid) (hCpi2 := hCpi)
       (fun h1 h2 => ⟨hSameMkt h1, hEq⟩)
@@ -233,9 +244,9 @@ theorem same_market_liq_preserves_target {c : Chain} {metas : List TxAccMeta}
     exact same_mkt_tail_preserve b accounts hnd hNeSpl feeOut tailFoot hAllMem hKey1 hKey2Ne
       (fun i hi' hIn7 => by
         rcases List.mem_singleton.mp hIn7 with rfl
-        exact hNotTaker hi')
+        exact hNotTaker (liq_mode_eq_ix hB hU hModeLoad).symm hi')
       (hU2.1.2.1.trans hMktMagFee) (hU2.1.2.2.2.1.trans hPflMagFee) hT (MarginFieldsEq.toCore hMfePost)
-      ((hMfePost.newMarginNat_eq L0).symm ▸ hT.firewall)
+      (Or.inl ((hMfePost.newMarginNat_eq L0).symm ▸ hFire0))
   · rw [liqTail_mode0 _ _ _ _ _ _ _ _ _ _ _ _ _ _ hm1] at hTail
     obtain ⟨hId0, _, hFoot0, _, _⟩ :=
       TypedLiqId.mode0_id_frame_gsum pf hi _ _ curSlot (feeOut.roomFee.mono (by decide)) hTail
@@ -252,14 +263,29 @@ theorem same_market_liq_preserves_target {c : Chain} {metas : List TxAccMeta}
     have hMPostEq : mktOf ((commitTx c metas sg sPost).acctOrEmpty mktKey) =
         Market.read sPost (b.dataPtr 1) := hKey1 ▸ hMktRd
     have hCoreFire : MarginCoreEq M0 (Market.read sPost (b.dataPtr 1)) ∧
-        newMarginNat L0 (Market.read sPost (b.dataPtr 1))
-          (Market.read sPost (b.dataPtr 1)).mmBps ≤ L0.lockedMm.toNat + L0.posPnl.toNat := by
+        (newMarginNat L0 (Market.read sPost (b.dataPtr 1))
+          (Market.read sPost (b.dataPtr 1)).mmBps ≤ L0.lockedMm.toNat + L0.posPnl.toNat ∨
+          (Market.read sPost (b.dataPtr 1)).status = STATUS_WINDDOWN) := by
       by_cases hMfe : MarginFieldsEq M0 (Market.read sPost (b.dataPtr 1))
-      · exact ⟨MarginFieldsEq.toCore hMfe, (hMfe.newMarginNat_eq L0).symm ▸ hT.firewall⟩
-      · have hSafe := hMode0Safe (hMPostEq.symm ▸ hMfe) (by omega) slotIdx.toNat hi
-          (hLegInEq ▸ hA) (hLegInEq ▸ hLocMid)
+      · exact ⟨MarginFieldsEq.toCore hMfe, Or.inl ((hMfe.newMarginNat_eq L0).symm ▸ hFire0)⟩
+      · have hFirst : ∀ k : Nat, k < slotIdx.toNat →
+            (legOf (c.acctOrEmpty (metas[2]'(by omega)).key) k).active = 0 ∨
+            (legOf (c.acctOrEmpty (metas[2]'(by omega)).key) k).marketId ≠ M0.marketId := fun k hk => by
+          have hk8 : k < 8 := Nat.lt_trans hk hi
+          have hku : (UInt64.ofNat k).toNat < 8 := Specs.ofNat_lt8 hk8
+          have hkLt : UInt64.ofNat k < slotIdx := UInt64.lt_iff_toNat_lt.mpr (by
+            rw [ofNat_toNat' hk8]
+            exact hk)
+          have hNo := hLocSpec.2.2.2 (UInt64.ofNat k) (Nat.zero_le _) hkLt
+          have hEqK : Leg.read sIn (legPtrAt (b.dataPtr 2) (UInt64.ofNat k)) =
+              legOf (c.acctOrEmpty (metas[2]'(by omega)).key) k := (hLIn _ hku).trans (hLPre k hk8)
+          by_cases hka : (legOf (c.acctOrEmpty (metas[2]'(by omega)).key) k).active = 0
+          · exact Or.inl hka
+          · exact Or.inr fun hkm => hNo ⟨hEqK.symm ▸ hka, (hEqK.symm ▸ hkm).trans hMidEq.symm⟩
+        have hSafe := hMode0Safe (hMPostEq.symm ▸ hMfe) (by omega) slotIdx.toNat hi
+          (hLegInEq ▸ hA) (hLegInEq ▸ hLocMid) hFirst
         rw [hMPostEq, ← hSideEq] at hSafe
-        exact mode0Delta_preserves_firewall hMfeFee hDelta hT.openSide hT.rawPos hT.firewall hSafe
+        exact mode0Delta_preserves_firewall hMfeFee hDelta hT.openSide hT.rawPos hFire0 hSafe
     exact same_mkt_tail_preserve b accounts hnd hNeSpl feeOut tailFoot hAllMem hKey1 hKey2Ne
       (fun _ _ h => absurd h (List.not_mem_nil))
       (hId0.2.1.trans hMktMagFee) (hId0.2.2.2.1.trans hPflMagFee) hT hCoreFire.1 hCoreFire.2

@@ -257,6 +257,27 @@ theorem legCloseCapU64_fr {mData pflData mid : Ptr} {side : UInt8} {r : UInt64} 
     | exact AccountFrameAuto.StepFrame.iff_symFrame.mp (.of_eq hpost _ _)
     | exact AccountFrameAuto.StepFrame.iff_symFrame.mp (by svm_step_compose)
 
+theorem sub_store_mode_qty {d m pL pS : Ptr} (qf : QuadFrame d m pL pS) {sub : Ptr} {md : UInt8}
+    {q : UInt64} {s0 s t : SvmState} {α : Type} {k : Unit → SolanaM α} {r : α}
+    (hSub : sub.toNat + 40 ≤ s0.stackSp.toNat) (hHi0 : s0.stackSp.toNat ≤ STACK_MEM_HI.toNat)
+    (hLeSp : s.stackSp.toNat ≤ s0.stackSp.toNat)
+    (run : (TradeArgs.set_mode sub md >>= fun _ => TradeArgs.set_qty sub q >>= fun _ =>
+      tradeCore d m pL pS sub >>= k) s = .ok r t) :
+    ∃ s2 s', k () s' = .ok r t ∧ tradeCore d m pL pS sub s2 = .ok () s' ∧
+      s2.readU8 (sub + TradeArgs.modeOff) = md ∧ s2.stackSp = s.stackSp ∧ s2.slot = s.slot ∧
+      (∀ j : UInt64, j.toNat < 8 → Leg.read s2 (legPtrAt pL j) = Leg.read s (legPtrAt pL j)) ∧
+      (∀ j : UInt64, j.toNat < 8 → Leg.read s2 (legPtrAt pS j) = Leg.read s (legPtrAt pS j)) := by
+  have hS : sub.toNat + 40 ≤ STACK_MEM_HI.toNat := by omega
+  svm_symexec run 2
+  obtain ⟨_, s', hc, run⟩ := (bind_ok_iff ..).mp run
+  have hMd : s₂.readU8 (sub + TradeArgs.modeOff) = md := by svm_frame_close
+  have mem : MemBelowBoundOr s0.stackSp.toNat s s₂ (fun _ => False) := by
+    change SymExec.MemBelowBoundOr _ _ _ _
+    svm_frame_close
+  have hQuad := MemBelowBoundOr.quad_unchanged qf hHi0 mem
+  exact ⟨s₂, s', run, hc, hMd, UInt64.toNat_inj.mp (Nat.le_antisymm hstack.2 hstack.1),
+    hframe.slotEq, hQuad.2.2.2.2.1, hQuad.2.2.2.2.2.1⟩
+
 end Percolator.Verify.TypedMode4BothImCore
 
 #eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedMode4BothImCore."

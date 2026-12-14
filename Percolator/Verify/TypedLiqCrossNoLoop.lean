@@ -112,7 +112,7 @@ theorem handleLiquidate_partial_after_other_markets_errors {c : Chain} {metas : 
         rw [post.legEq, post.legEntryK, post.legSide, post.mktEq],
       by
         rw [post.legEq, post.mktEq, ← post.mmSynced]
-        exact post.firewallGe⟩
+        exact Or.inl post.firewallGe⟩
   exact targetLegState_errors_retry (otherMktLiqSeq_preserves_target hNeSpl hNe22 seq hT1) hB2 hKeys2
 
 end Percolator.Verify.TypedLiqCrossNoLoop

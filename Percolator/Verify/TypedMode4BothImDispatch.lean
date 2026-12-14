@@ -75,7 +75,7 @@ theorem entrypoint_op23_bothIm {c : AccountDb} {metas : List TxAccMeta} {signers
       (MatcherRetHeader.read afterCpi ((fullBundle hB progId).dataPtr 5)).status = 0 ∧
       (MatcherRetHeader.read afterCpi ((fullBundle hB progId).dataPtr 5)).seq = reqSeq ∧
       MatcherSettlementBothIm ((fullBundle hB progId).dataPtr 0)
-        ((fullBundle hB progId).dataPtr 1) ((fullBundle hB progId).dataPtr 3) args 0
+        ((fullBundle hB progId).dataPtr 1) ((fullBundle hB progId).dataPtr 3) args k 0
         settlePre sPost :=
   dispatch_op23_bothIm hB hPol hOp (dispatch_of_entrypoint hEntry)
 
