@@ -498,3 +498,4 @@ import Percolator.Verify.TypedLiqSameMktWitness
 import Percolator.Verify.TypedAuthenticPoolWitness
 import Percolator.Verify.TypedVaultLpAtomicRefinement
 import Percolator.Verify.TypedBalancedHaircutWitness
+import Percolator.Verify.TypedVaultQueueLiveWitness
