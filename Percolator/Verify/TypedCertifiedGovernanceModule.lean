@@ -77,18 +77,28 @@ theorem dispatch_eq_of_opcode {op : UInt8} {input : Ptr} {s : SvmState}
 
 /-- Headline certified-ELF lock-vote-wait-unlock liveness theorem for `GovernanceModule.entrypoint`:
 from any reachable `GovEscrowTrace` past `listMaxNat votedEnds`, any vault-backed positive unlock
-succeeds on the exact strict-certified sBPF ELF binary (bound to its SHA-256 digest), debits
-`escrow.amount`, transfers exact `amount` from `cfg.vaultKey` to `ownerTokKey`, and extends the
-compiled trace. -/
+succeeds on the exact strict-certified sBPF ELF binary (bound to `expectedElfSize` and
+`expectedSha256Hex`), and transports all committed protocol conclusions (`executeChainTxn`,
+`escrowRecord`, `escrowAmount`, `splTokenAmount`, and `GovEscrowTrace`) directly to
+`commitTx c metas [ownerKey] (machineSvmState z)`. -/
 theorem certified_governanceModule_unlock_liveness {env opts}
-    (art : StrictElfArtifact env ``GovernanceModule.entrypoint opts)
+    (art : StrictElfArtifact env ``GovernanceModule.entrypoint opts expectedElfSize expectedSha256Hex)
     {lowerPriv : Input → Ptr → Prop} {cfg : GovRealmCfg}
     {escrowKey ownerKey ownerTokKey : Pubkey} {c0 c : Chain} {votedEnds : List Nat}
-    {amount : UInt64} {x : Input}
-    (hPtr : x.ptr = ACC_MEM_LO)
+    {amount initSp : UInt64} {x : Input} (hPtr : x.ptr = ACC_MEM_LO)
     (obs : CursorScratchRuntimeObligations art GovernanceModule.dispatch lowerPriv x
+      (serializeTxSp c (unlockMetas cfg escrowKey ownerKey ownerTokKey) [ownerKey]
+        (unlockIx amount) cfg.govProg initSp))
+    (hSp : StackSpAccAgreement GovernanceModule.dispatch ACC_MEM_LO
       (serializeTx c (unlockMetas cfg escrowKey ownerKey ownerTokKey) [ownerKey]
-        (unlockIx amount) cfg.govProg))
+        (unlockIx amount) cfg.govProg)
+      (serializeTxSp c (unlockMetas cfg escrowKey ownerKey ownerTokKey) [ownerKey]
+        (unlockIx amount) cfg.govProg initSp))
+    (hFit : ∀ sPost,
+      GovernanceModule.dispatch ACC_MEM_LO
+        (serializeTx c (unlockMetas cfg escrowKey ownerKey ownerTokKey) [ownerKey]
+          (unlockIx amount) cfg.govProg) = .ok () sPost →
+      CommitSlotsInAccMem c (unlockMetas cfg escrowKey ownerKey ownerTokKey) [ownerKey] sPost)
     (hWf : cfg.WellFormed) (hInit : escrowUnlockSlot c0 escrowKey = 0)
     (hTr : GovEscrowTrace cfg escrowKey ownerKey c0 c votedEnds)
     (hR : GovRealmLive cfg c) (hE : GovEscrowLive cfg escrowKey ownerKey c)
@@ -101,32 +111,41 @@ theorem certified_governanceModule_unlock_liveness {env opts}
     (hDestFit : (splTokenAmount c ownerTokKey).toNat + amount.toNat < 2 ^ 64) :
     let metas := unlockMetas cfg escrowKey ownerKey ownerTokKey
     let ix := unlockIx amount
-    let s0 := serializeTx c metas [ownerKey] ix cfg.govProg
     (escrowUnlockSlot c escrowKey).toNat ≤ listMaxNat votedEnds ∧
     (escrowUnlockSlot c escrowKey).toNat ≤ c.slot.toNat ∧
-    ∃ sPost,
-      GovernanceModule.entrypoint ACC_MEM_LO s0 = (0, sPost) ∧
-      CertifiedMachineOutcome art x 0 sPost ∧
-      let c' := commitTx c metas [ownerKey] sPost
-      executeChainTxn c cfg.govProg GovernanceModule.dispatch metas [ownerKey] ix = c' ∧
-      (escrowAmount c' escrowKey).toNat = (escrowAmount c escrowKey).toNat - amount.toNat ∧
-      (splTokenAmount c' cfg.vaultKey).toNat = (splTokenAmount c cfg.vaultKey).toNat - amount.toNat ∧
-      (splTokenAmount c' ownerTokKey).toNat = (splTokenAmount c ownerTokKey).toNat + amount.toNat ∧
-      GovEscrowTrace cfg escrowKey ownerKey c0 c' votedEnds := by
-  obtain ⟨hBound, hSlot, sPost, _, hDisp, hExec, _, hAmt, hVault, hDest, hTr'⟩ :=
+    ∃ (a : LoadedArtifact) (z : Output),
+      a.elfBytes = art.result.elfBytes ∧ a.elfBytes.size = expectedElfSize ∧
+      a.sha256Hex = expectedSha256Hex ∧
+      ArtifactBinding a art.result.insns art.result.optProg.rodata ∧
+      MachineHalts art.result.insns art.result.optProg.rodata x z ∧ z.retCode = 0 ∧
+      (∀ n, (machineRun art.result.insns art.result.optProg.rodata n (initState x)).status ≠ .trapped) ∧
+      (∀ other, MachineHalts art.result.insns art.result.optProg.rodata x other → other = z) ∧
+      let cZ := commitTx c metas [ownerKey] (machineSvmState z)
+      executeChainTxn c cfg.govProg GovernanceModule.dispatch metas [ownerKey] ix = cZ ∧
+      escrowRecord cZ escrowKey =
+        { escrowRecord c escrowKey with amount := escrowAmount c escrowKey - amount } ∧
+      (escrowAmount cZ escrowKey).toNat = (escrowAmount c escrowKey).toNat - amount.toNat ∧
+      (splTokenAmount cZ cfg.vaultKey).toNat = (splTokenAmount c cfg.vaultKey).toNat - amount.toNat ∧
+      (splTokenAmount cZ ownerTokKey).toNat = (splTokenAmount c ownerTokKey).toNat + amount.toNat ∧
+      GovEscrowTrace cfg escrowKey ownerKey c0 cZ votedEnds := by
+  obtain ⟨hBound, hSlot, sPost, _, hDisp, hExec, hEsc, hAmt, hVault, hDest, hTr'⟩ :=
     gov_lock_vote_wait_unlock_liveness hWf hInit hTr hR hE hD hDist hSz hWait hPos hLe hVaultBal
       hDestFit
-  have hDisp' : GovernanceModule.dispatch x.ptr
-      (serializeTx c (unlockMetas cfg escrowKey ownerKey ownerTokKey) [ownerKey]
-        (unlockIx amount) cfg.govProg) = .ok () sPost := by
-    rwa [hPtr]
-  exact ⟨hBound, hSlot, sPost, entry_ok_iff.mpr hDisp,
-    certified_elf_refines_dispatch_ok art obs hDisp', hExec, hAmt, hVault, hDest, hTr'⟩
+  obtain ⟨sPostSp, hDispSp, hAccSp⟩ := hSp sPost hDisp
+  obtain ⟨a, z, hBytes, hSzE, hSha, hBind, hHalts, hRc, _, hMemZ, hFault, hDet⟩ :=
+    certified_elf_refines_dispatch_ok art obs (hPtr ▸ hDispSp)
+  have hCommit : commitTx c (unlockMetas cfg escrowKey ownerKey ownerTokKey) [ownerKey]
+      (machineSvmState z) =
+      commitTx c (unlockMetas cfg escrowKey ownerKey ownerTokKey) [ownerKey] sPost :=
+    (hMemZ.trans hAccSp).commitTx_eq (hFit sPost hDisp)
+  refine ⟨hBound, hSlot, a, z, hBytes, hSzE, hSha, hBind, hHalts, hRc, hFault, hDet, ?_⟩
+  rw [hCommit]
+  exact ⟨hExec, hEsc, hAmt, hVault, hDest, hTr'⟩
 
 /-- Unknown opcodes (`op ≥ 11`) deterministically halt with `GErr.badOp` (`≠ 0`) on the certified
 sBPF ELF binary while leaving all account memory unchanged. -/
 theorem certified_governanceModule_unknown_opcode_rejects {env opts}
-    (art : StrictElfArtifact env ``GovernanceModule.entrypoint opts)
+    (art : StrictElfArtifact env ``GovernanceModule.entrypoint opts expectedElfSize expectedSha256Hex)
     {lowerPriv : Input → Ptr → Prop} {op : UInt8} {x : Input} {s : SvmState}
     (obs : CursorScratchRuntimeObligations art GovernanceModule.dispatch lowerPriv x s)
     (hOp : OpcodeInput op x.ptr s) (hGe : 11 ≤ op.toNat) :
@@ -146,21 +165,22 @@ theorem certified_governanceModule_unknown_opcode_rejects {env opts}
 
 /-- Persistent `Chain` commit lift for any succeeding `GovernanceModule.dispatch` transaction. -/
 theorem certified_governanceModule_chain_txn_commit {env opts}
-    (art : StrictElfArtifact env ``GovernanceModule.entrypoint opts)
+    (art : StrictElfArtifact env ``GovernanceModule.entrypoint opts expectedElfSize expectedSha256Hex)
     {lowerPriv : Input → Ptr → Prop} {c : Chain} {progId : Pubkey} {metas : List TxAccMeta}
-    {signers : List Pubkey} {ix : ByteArray} {cpi : VerifyCpiHandler} {x : Input} {post : SvmState}
-    (hPtr : x.ptr = ACC_MEM_LO)
+    {signers : List Pubkey} {ix : ByteArray} {cpi : VerifyCpiHandler} {initSp : UInt64}
+    {x : Input} {post : SvmState} (hPtr : x.ptr = ACC_MEM_LO)
     (obs : CursorScratchRuntimeObligations art GovernanceModule.dispatch lowerPriv x
-      (serializeTxWithCpi c metas signers ix progId cpi))
+      (serializeTxWithCpiSp c metas signers ix progId cpi initSp))
     (hOk : GovernanceModule.dispatch ACC_MEM_LO
-      (serializeTxWithCpi c metas signers ix progId cpi) = .ok () post)
+      (serializeTxWithCpiSp c metas signers ix progId cpi initSp) = .ok () post)
     (hFit : CommitSlotsInAccMem c metas signers post) :
     ∃ (a : LoadedArtifact) (z : Output),
-      a.elfBytes = art.result.elfBytes ∧ a.sha256Hex = toHex art.elfSha256 ∧
+      a.elfBytes = art.result.elfBytes ∧ a.elfBytes.size = expectedElfSize ∧
+      a.sha256Hex = expectedSha256Hex ∧
       ArtifactBinding a art.result.insns art.result.optProg.rodata ∧
       MachineHalts art.result.insns art.result.optProg.rodata x z ∧ z.retCode = 0 ∧
       commitTx c metas signers (machineSvmState z) =
-        executeChainTxnWithCpi c progId GovernanceModule.dispatch metas signers ix cpi ∧
+        executeChainTxnWithCpiSp c progId GovernanceModule.dispatch metas signers ix cpi initSp ∧
       (∀ n, (machineRun art.result.insns art.result.optProg.rodata n (initState x)).status ≠ .trapped) ∧
       (∀ other, MachineHalts art.result.insns art.result.optProg.rodata x other → other = z) :=
   lift_chain_txn_to_certified_elf art hPtr obs hOk hFit

@@ -3,54 +3,50 @@ import LeanSVM.Verify.CommitLift
 
 /-!
 Certified-ELF refinement composition bridge for Percolator binaries (Issue #105).
-
-Connects strict-certified sBPF ELF artifacts (`compileEntrypointCertifiedStrict`,
-`CertifiedAdmissibility.strict_runtime_outcome_cursor`, `CertificateSHA256.sha256`) to any
-Percolator `dispatch : Ptr → SolanaM Unit` / `entrypoint` and its persistent `Chain`
-(`commitTx` / `executeChainTxnWithCpi`) post-state without circularity or custom axioms.
+Connects strict-certified sBPF ELF artifacts to Percolator `dispatch` and persistent `Chain`.
 -/
 set_option autoImplicit false
-
 namespace Percolator.Verify.TypedCertifiedElfBridge
-
 open LeanSVM LeanSVM.Verify LeanSVM.Compiler LeanSVM.Compiler.LowerObservation
 open LeanSVM.Compiler.LowerSemantics LeanSVM.Compiler.EntrypointSemantics
 open LeanSVM.Compiler.ProgramRefinement LeanSVM.Compiler.ProgramMachine
 open LeanSVM.Compiler.ProgramEndToEnd LeanSVM.Compiler.CertifiedElf
 open LeanSVM.Compiler.CertifiedAdmissibility LeanSVM.Compiler.CertificateSHA256
 
-/-- A strict-certified compiled sBPF ELF artifact bound to its pure FIPS 180-4 SHA-256 digest. -/
-structure StrictElfArtifact (env : Lean.Environment) (entry : Lean.Name) (opts : CompileOptions) where
+/-- A strict-certified compiled sBPF ELF artifact bound to its expected byte size and
+pure FIPS 180-4 SHA-256 hex digest. -/
+structure StrictElfArtifact (env : Lean.Environment) (entry : Lean.Name) (opts : CompileOptions)
+    (expectedSize : Nat) (expectedSha256Hex : String) where
   result : CertifiedCompileResult
   evidence : LowerEvidence
   elfSha256 : ByteArray
   compiled : compileEntrypointCertifiedStrict env entry opts = .ok result
   hasEvidence : result.lowerEvidence? = some evidence
   sha256_eq : sha256 result.elfBytes = elfSha256
+  size_eq : result.elfBytes.size = expectedSize
+  digest_eq : toHex elfSha256 = expectedSha256Hex
 
-theorem StrictElfArtifact.elfSha256_size {env entry opts}
-    (art : StrictElfArtifact env entry opts) : art.elfSha256.size = 32 := by
-  rw [← art.sha256_eq]
-  exact sha256_size art.result.elfBytes
-theorem StrictElfArtifact.sha256Hex_eq {env entry opts}
-    (art : StrictElfArtifact env entry opts) : sha256Hex art.result.elfBytes = toHex art.elfSha256 := by
+theorem StrictElfArtifact.elfSha256_size {env entry opts sz hex}
+    (art : StrictElfArtifact env entry opts sz hex) : art.elfSha256.size = 32 :=
+  art.sha256_eq ▸ sha256_size art.result.elfBytes
+theorem StrictElfArtifact.sha256Hex_eq {env entry opts sz hex}
+    (art : StrictElfArtifact env entry opts sz hex) : sha256Hex art.result.elfBytes = hex := by
   unfold sha256Hex
-  rw [art.sha256_eq]
-theorem StrictElfArtifact.certifiedImage {env entry opts}
-    (art : StrictElfArtifact env entry opts) :
+  rw [art.sha256_eq, art.digest_eq]
+theorem StrictElfArtifact.certifiedImage {env entry opts sz hex}
+    (art : StrictElfArtifact env entry opts sz hex) :
     CertifiedImage art.result.elfBytes art.result.insns art.result.optProg.rodata :=
-  checkCertifiedImage_sound art.result
-    (CertifiedEndToEnd.strict_checks env entry opts art.result art.compiled).2
-theorem StrictElfArtifact.loadedArtifact {env entry opts}
-    (art : StrictElfArtifact env entry opts) :
-    ∃ a : LoadedArtifact, a.elfBytes = art.result.elfBytes ∧ a.sha256Hex = toHex art.elfSha256 ∧
-      ArtifactBinding a art.result.insns art.result.optProg.rodata := by
+  checkCertifiedImage_sound art.result (CertifiedEndToEnd.strict_checks env entry opts art.result art.compiled).2
+theorem StrictElfArtifact.loadedArtifact {env entry opts sz hex}
+    (art : StrictElfArtifact env entry opts sz hex) :
+    ∃ a : LoadedArtifact, a.elfBytes = art.result.elfBytes ∧ a.elfBytes.size = sz ∧
+      a.sha256Hex = hex ∧ ArtifactBinding a art.result.insns art.result.optProg.rodata := by
   obtain ⟨a, hBytes, hBind⟩ := artifact_of_certifiedImage art.certifiedImage
-  exact ⟨a, hBytes, hBind.1.trans ((congrArg sha256Hex hBytes).trans art.sha256Hex_eq), hBind⟩
+  exact ⟨a, hBytes, hBytes ▸ art.size_eq, hBind.1.trans ((congrArg sha256Hex hBytes).trans art.sha256Hex_eq), hBind⟩
 
 /-- Explicit per-input runtime obligations for cursor-scratch strict refinement of `dispatch`. -/
-structure CursorScratchRuntimeObligations {env entry opts}
-    (art : StrictElfArtifact env entry opts) (dispatch : Ptr → SolanaM Unit)
+structure CursorScratchRuntimeObligations {env entry opts sz hex}
+    (art : StrictElfArtifact env entry opts sz hex) (dispatch : Ptr → SolanaM Unit)
     (lowerPriv : Input → Ptr → Prop) (x : Input) (s : SvmState) : Prop where
   cursorScratch : art.evidence.cursorScratch = true
   sourceCorr : SourceCorrespondence dispatch art.evidence.monoProg art.evidence.rodata
@@ -75,26 +71,35 @@ structure CursorScratchRuntimeObligations {env entry opts}
 /-- Account-memory equality at all addresses at or above `ACC_MEM_LO`. -/
 def AccMemEq (s₁ s₂ : SvmState) : Prop :=
   ∀ addr, ACC_MEM_LO.toNat ≤ addr.toNat → s₁.mem addr = s₂.mem addr
-
+theorem AccMemEq.trans {s₁ s₂ s₃ : SvmState} (h₁ : AccMemEq s₁ s₂) (h₂ : AccMemEq s₂ s₃) :
+    AccMemEq s₁ s₃ := fun addr hLo => (h₁ addr hLo).trans (h₂ addr hLo)
 /-- Lift a halting sBPF machine output into an `SvmState` snapshot for account-memory readback. -/
 def machineSvmState (z : Output) : SvmState := SvmState.ofMemMeta z.finalMem z.finalHost
 
-/-- Headline machine-level outcome for a strict-certified ELF bound to its SHA-256 digest. -/
-def CertifiedMachineOutcome {env entry opts} (art : StrictElfArtifact env entry opts)
+/-- Shared machine-level outcome for a strict-certified ELF bound to its size and SHA-256. -/
+def CertifiedOutcomeCore {env entry opts sz hex}
+    (art : StrictElfArtifact env entry opts sz hex) (hostRel : Host → Host → Prop)
     (x : Input) (rc : UInt64) (post : SvmState) : Prop :=
   ∃ (a : LoadedArtifact) (z : Output),
-    a.elfBytes = art.result.elfBytes ∧ a.sha256Hex = toHex art.elfSha256 ∧
+    a.elfBytes = art.result.elfBytes ∧ a.elfBytes.size = sz ∧ a.sha256Hex = hex ∧
     ArtifactBinding a art.result.insns art.result.optProg.rodata ∧
     MachineHalts art.result.insns art.result.optProg.rodata x z ∧
-    z.retCode = rc ∧ observeHost z.finalHost = observeHost post.toMeta ∧
-    AccMemEq (machineSvmState z) post ∧
+    z.retCode = rc ∧ hostRel z.finalHost post.toMeta ∧ AccMemEq (machineSvmState z) post ∧
     (∀ n, (machineRun art.result.insns art.result.optProg.rodata n (initState x)).status ≠ .trapped) ∧
     (∀ other, MachineHalts art.result.insns art.result.optProg.rodata x other → other = z)
+/-- Cursor-scratch machine outcome (`observeHost` equality). -/
+abbrev CertifiedMachineOutcome {env entry opts sz hex}
+    (art : StrictElfArtifact env entry opts sz hex) :=
+  CertifiedOutcomeCore art (fun h₁ h₂ => observeHost h₁ = observeHost h₂)
+/-- Direct-ABI machine outcome preserving exact `z.finalHost = post.toMeta`. -/
+abbrev CertifiedExactMachineOutcome {env entry opts sz hex}
+    (art : StrictElfArtifact env entry opts sz hex) :=
+  CertifiedOutcomeCore art Eq
 
 /-- Core bridge: any `SolanaM.runEntry (dispatch x.ptr) s = (rc, post)` lifts to the exact
-strict-certified sBPF ELF binary and its SHA-256 digest. -/
-theorem certified_elf_refines_runEntry {env entry opts}
-    (art : StrictElfArtifact env entry opts) {dispatch : Ptr → SolanaM Unit}
+strict-certified sBPF ELF binary bound to its expected size and SHA-256 digest. -/
+theorem certified_elf_refines_runEntry {env entry opts sz hex}
+    (art : StrictElfArtifact env entry opts sz hex) {dispatch : Ptr → SolanaM Unit}
     {lowerPriv : Input → Ptr → Prop} {x : Input} {s post : SvmState} {rc : UInt64}
     (obs : CursorScratchRuntimeObligations art dispatch lowerPriv x s)
     (hRun : SolanaM.runEntry (dispatch x.ptr) s = (rc, post)) :
@@ -103,23 +108,21 @@ theorem certified_elf_refines_runEntry {env entry opts}
     strict_runtime_outcome_cursor env entry opts art.result art.compiled art.hasEvidence
       obs.cursorScratch obs.sourceCorr obs.scratch obs.access obs.frontier obs.clock
       obs.privSub obs.runtimeAdm obs.inputRep hRun
-  exact ⟨a, z, hBytes, hBind.1.trans ((congrArg sha256Hex hBytes).trans art.sha256Hex_eq),
+  exact ⟨a, z, hBytes, hBytes ▸ art.size_eq,
+    hBind.1.trans ((congrArg sha256Hex hBytes).trans art.sha256Hex_eq),
     hBind, hHalts, hRc, hHost, hMem, hFault, hDet⟩
-
 /-- Dispatch-success specialization (`rc = 0`). -/
-theorem certified_elf_refines_dispatch_ok {env entry opts}
-    (art : StrictElfArtifact env entry opts) {dispatch : Ptr → SolanaM Unit}
+theorem certified_elf_refines_dispatch_ok {env entry opts sz hex}
+    (art : StrictElfArtifact env entry opts sz hex) {dispatch : Ptr → SolanaM Unit}
     {lowerPriv : Input → Ptr → Prop} {x : Input} {s post : SvmState}
     (obs : CursorScratchRuntimeObligations art dispatch lowerPriv x s)
-    (hOk : dispatch x.ptr s = .ok () post) :
-    CertifiedMachineOutcome art x 0 post := by
+    (hOk : dispatch x.ptr s = .ok () post) : CertifiedMachineOutcome art x 0 post := by
   apply certified_elf_refines_runEntry art obs
   unfold SolanaM.runEntry
   rw [hOk]
-
 /-- Dispatch-error specialization: normalized nonzero return code on the certified ELF. -/
-theorem certified_elf_refines_dispatch_err {env entry opts}
-    (art : StrictElfArtifact env entry opts) {dispatch : Ptr → SolanaM Unit}
+theorem certified_elf_refines_dispatch_err {env entry opts sz hex}
+    (art : StrictElfArtifact env entry opts sz hex) {dispatch : Ptr → SolanaM Unit}
     {lowerPriv : Input → Ptr → Prop} {x : Input} {s post : SvmState} {code : UInt64}
     (obs : CursorScratchRuntimeObligations art dispatch lowerPriv x s)
     (hErr : dispatch x.ptr s = .err code post) :
@@ -133,21 +136,20 @@ theorem certified_elf_refines_dispatch_err {env entry opts}
   by_cases hz : code = 0
   · simp [hz, Err.customBase]
   · simp [hz]
-
 /-- Loader-agreement bridge: transports a certified machine outcome to an external ELF executor. -/
-theorem certified_outcome_loader_exec {env entry opts}
+theorem certified_outcome_loader_exec {env entry opts sz hex}
     {exec : ByteArray → Input → Output → Prop} (htcb : LoaderAgreement exec)
-    {art : StrictElfArtifact env entry opts} {x : Input} {rc : UInt64} {post : SvmState}
+    {art : StrictElfArtifact env entry opts sz hex} {x : Input} {rc : UInt64} {post : SvmState}
     (hLabels : labelsUnique art.result.insns)
     (hBase : x.rodataBase = elfRodataBase art.result.optProg.rodata)
     (hOut : CertifiedMachineOutcome art x rc post) :
     ∃ z : Output, exec art.result.elfBytes x z ∧
-      sha256Hex art.result.elfBytes = toHex art.elfSha256 ∧
+      art.result.elfBytes.size = sz ∧ sha256Hex art.result.elfBytes = hex ∧
       z.retCode = rc ∧ observeHost z.finalHost = observeHost post.toMeta ∧
       AccMemEq (machineSvmState z) post := by
-  obtain ⟨a, z, hBytes, _, hBind, hHalts, hRc, hHost, hMem, _, _⟩ := hOut
+  obtain ⟨a, z, hBytes, _, _, hBind, hHalts, hRc, hHost, hMem, _, _⟩ := hOut
   obtain ⟨hExec, _, _⟩ := loadedElf_execution htcb hBytes hBind hLabels hBase hHalts
-  exact ⟨z, hExec, art.sha256Hex_eq, hRc, hHost, hMem⟩
+  exact ⟨z, hExec, art.size_eq, art.sha256Hex_eq, hRc, hHost, hMem⟩
 
 /-! ### Account-Memory Readback & `commitTx` Congruence -/
 
@@ -159,15 +161,12 @@ private theorem add_ge_accMemLo {p : Ptr} {k : Nat}
 theorem AccMemEq.readU8 {s₁ s₂ : SvmState} (h : AccMemEq s₁ s₂) {p : Ptr}
     (hLo : ACC_MEM_LO.toNat ≤ p.toNat) : s₁.readU8 p = s₂.readU8 p := h p hLo
 theorem AccMemEq.readU32 {s₁ s₂ : SvmState} (h : AccMemEq s₁ s₂) {p : Ptr}
-    (hLo : ACC_MEM_LO.toNat ≤ p.toNat) (hNW : p.toNat + 4 ≤ 2 ^ 64) :
-    s₁.readU32 p = s₂.readU32 p := by
+    (hLo : ACC_MEM_LO.toNat ≤ p.toNat) (hNW : p.toNat + 4 ≤ 2 ^ 64) : s₁.readU32 p = s₂.readU32 p := by
   unfold SvmState.readU32
   rw [h p hLo, h (p + 1) (add_ge_accMemLo (k := 1) hLo (by omega)),
-      h (p + 2) (add_ge_accMemLo (k := 2) hLo (by omega)),
-      h (p + 3) (add_ge_accMemLo (k := 3) hLo (by omega))]
+      h (p + 2) (add_ge_accMemLo (k := 2) hLo (by omega)), h (p + 3) (add_ge_accMemLo (k := 3) hLo (by omega))]
 theorem AccMemEq.readU64 {s₁ s₂ : SvmState} (h : AccMemEq s₁ s₂) {p : Ptr}
-    (hLo : ACC_MEM_LO.toNat ≤ p.toNat) (hNW : p.toNat + 8 ≤ 2 ^ 64) :
-    s₁.readU64 p = s₂.readU64 p := by
+    (hLo : ACC_MEM_LO.toNat ≤ p.toNat) (hNW : p.toNat + 8 ≤ 2 ^ 64) : s₁.readU64 p = s₂.readU64 p := by
   unfold SvmState.readU64
   have h4 : (p + 4).toNat = p.toNat + 4 := u64_add_ofNat_toNat_noWrap (k := 4) (by omega)
   rw [h.readU32 hLo (by omega), h.readU32 (by omega) (by omega)]
@@ -185,17 +184,14 @@ theorem AccMemEq.readByteArray {s₁ s₂ : SvmState} (h : AccMemEq s₁ s₂) {
     LeanSVM.Verify.readByteArray s₁ p len = LeanSVM.Verify.readByteArray s₂ p len := by
   unfold LeanSVM.Verify.readByteArray
   congr 1
-  apply Array.ext
-  · simp
-  · intro i hi₁ _
-    simp only [Array.getElem_ofFn]
-    have hi : i < len := by simpa using hi₁
-    exact h (p + UInt64.ofNat i) (add_ge_accMemLo hLo (by omega))
+  refine Array.ext (by simp) fun i hi₁ _ => ?_
+  simpa only [Array.getElem_ofFn] using h (p + UInt64.ofNat i) (add_ge_accMemLo hLo (by
+    have : i < len := by simpa using hi₁
+    omega))
 theorem AccMemEq.readChainAcctFromSlot {s₁ s₂ : SvmState} (h : AccMemEq s₁ s₂)
     (key : Pubkey) {p : Ptr} (exec : Bool) (hLo : ACC_MEM_LO.toNat ≤ p.toNat)
     (hNW : p.toNat + 88 + (s₂.readU64 (p + ABI.accDataLenOffset)).toNat < 2 ^ 64) :
-    LeanSVM.Verify.readChainAcctFromSlot s₁ key p exec =
-      LeanSVM.Verify.readChainAcctFromSlot s₂ key p exec := by
+    LeanSVM.Verify.readChainAcctFromSlot s₁ key p exec = LeanSVM.Verify.readChainAcctFromSlot s₂ key p exec := by
   unfold LeanSVM.Verify.readChainAcctFromSlot AccountView.ownerPtr AccountView.dataPtr
   dsimp only
   have hOwn : (p + ABI.accOwnerOffset).toNat = p.toNat + 40 := u64_add_ofNat_toNat_noWrap (k := 40) (by omega)
@@ -205,53 +201,41 @@ theorem AccMemEq.readChainAcctFromSlot {s₁ s₂ : SvmState} (h : AccMemEq s₁
   have hLenEq := h.readU64 (p := p + ABI.accDataLenOffset) (by omega) (by omega)
   rw [h.readPubkey (by omega) (by omega), h.readU64 (by omega) (by omega), hLenEq,
       h.readByteArray (by omega) (by omega)]
-
-/-- Slot-bounds obligation ensuring every writable non-duplicate account slot fits without
-64-bit wrap in account memory (`≥ ACC_MEM_LO`). -/
-def CommitSlotsInAccMem (c : Chain) (metas : List TxAccMeta) (signers : List Pubkey)
-    (s : SvmState) : Prop :=
+/-- Writable non-duplicate account slots fit without 64-bit wrap in account memory. -/
+def CommitSlotsInAccMem (c : Chain) (metas : List TxAccMeta) (signers : List Pubkey) (s : SvmState) : Prop :=
   let specs := txAccSpecs c metas signers
   ∀ idx m spec, metas[idx]? = some m → specs[idx]? = some spec →
     metaIsWritable metas m.key = true → spec.isDup = false →
     let p := accPtr ACC_MEM_LO specs idx
     ACC_MEM_LO.toNat ≤ p.toNat ∧ p.toNat + 88 + (s.readU64 (p + ABI.accDataLenOffset)).toNat < 2 ^ 64
-
 private theorem commitAcctsGo_eq_of_accMemEq {allMetas : List TxAccMeta}
     {allSpecs : List SerializedAccSpec} {s₁ s₂ : SvmState} (h : AccMemEq s₁ s₂) :
-    ∀ (idx : Nat) (ms : List TxAccMeta) (ss : List SerializedAccSpec)
-      (acc : Pubkey → Option ChainAcct),
+    ∀ (idx : Nat) (ms : List TxAccMeta) (ss : List SerializedAccSpec) (acc : Pubkey → Option ChainAcct),
       (∀ k m spec, ms[k]? = some m → ss[k]? = some spec →
         metaIsWritable allMetas m.key = true → spec.isDup = false →
         let p := accPtr ACC_MEM_LO allSpecs (idx + k)
         ACC_MEM_LO.toNat ≤ p.toNat ∧ p.toNat + 88 + (s₂.readU64 (p + ABI.accDataLenOffset)).toNat < 2 ^ 64) →
-      commitAcctsGo allMetas allSpecs s₁ idx ms ss acc =
-        commitAcctsGo allMetas allSpecs s₂ idx ms ss acc := by
+      commitAcctsGo allMetas allSpecs s₁ idx ms ss acc = commitAcctsGo allMetas allSpecs s₂ idx ms ss acc := by
   intro idx ms
   induction ms generalizing idx with
-  | nil =>
-    intro ss acc _
-    rfl
+  | nil => exact fun _ _ _ => rfl
   | cons m ms' ih =>
     intro ss acc hFit
     cases ss with
     | nil => rfl
     | cons spec ss' =>
       unfold commitAcctsGo
-      have hRest : ∀ k m' sp', ms'[k]? = some m' → ss'[k]? = some sp' →
-          metaIsWritable allMetas m'.key = true → sp'.isDup = false →
-          let p := accPtr ACC_MEM_LO allSpecs (idx + 1 + k)
-          ACC_MEM_LO.toNat ≤ p.toNat ∧ p.toNat + 88 + (s₂.readU64 (p + ABI.accDataLenOffset)).toNat < 2 ^ 64 := by
-        intro k m' sp' hm hsp hw hd
-        simpa [Nat.add_assoc, Nat.add_comm 1 k] using hFit (k + 1) m' sp' hm hsp hw hd
       by_cases hCond : (metaIsWritable allMetas m.key && !spec.isDup) = true
       · simp only [hCond, ↓reduceIte]
         have hParts := Bool.and_eq_true_iff.mp hCond
         have hSlot := hFit 0 m spec rfl rfl hParts.1 (Bool.eq_false_iff.mpr (by simpa using hParts.2))
         simp only [Nat.add_zero] at hSlot
         rw [h.readChainAcctFromSlot m.key (spec.isExecutable != 0) hSlot.1 hSlot.2]
-        exact ih (idx + 1) ss' _ hRest
+        exact ih (idx + 1) ss' _ fun k m' sp' hm hsp hw hd => by
+          simpa [Nat.add_assoc, Nat.add_comm 1 k] using hFit (k + 1) m' sp' hm hsp hw hd
       · simp only [hCond, Bool.false_eq_true, ↓reduceIte]
-        exact ih (idx + 1) ss' _ hRest
+        exact ih (idx + 1) ss' _ fun k m' sp' hm hsp hw hd => by
+          simpa [Nat.add_assoc, Nat.add_comm 1 k] using hFit (k + 1) m' sp' hm hsp hw hd
 
 /-- Any two `SvmState`s agreeing on account memory (`≥ ACC_MEM_LO`) commit the exact same `Chain`. -/
 theorem AccMemEq.commitTx_eq {c : Chain} {metas : List TxAccMeta} {signers : List Pubkey}
@@ -263,33 +247,48 @@ theorem AccMemEq.commitTx_eq {c : Chain} {metas : List TxAccMeta} {signers : Lis
     (fun k m sp hm hsp hw hd => by simpa [Nat.zero_add] using hFit k m sp hm hsp hw hd)
   cases c
   simp only [hAccts]
-
-/-- Generic `Chain`-transaction lift: any `executeChainTxnWithCpi` post-state committed from
-a succeeding `dispatch` equals `commitTx` on the certified sBPF ELF machine output `z`. -/
-theorem lift_chain_txn_to_certified_elf {env entry opts}
-    (art : StrictElfArtifact env entry opts) {dispatch : Ptr → SolanaM Unit}
+/-- Serialize transaction with CPI handler `cpi` and explicit initial stack pointer `initSp`. -/
+def serializeTxWithCpiSp (c : Chain) (metas : List TxAccMeta) (signers : List Pubkey)
+    (ix : ByteArray) (progId : Pubkey) (cpi : VerifyCpiHandler) (initSp : UInt64) : SvmState :=
+  { serializeTxWithCpi c metas signers ix progId cpi with stackSp := initSp }
+/-- Serialize transaction with default CPI handler and explicit initial stack pointer `initSp`. -/
+def serializeTxSp (c : Chain) (metas : List TxAccMeta) (signers : List Pubkey)
+    (ix : ByteArray) (progId : Pubkey) (initSp : UInt64) : SvmState :=
+  { serializeTx c metas signers ix progId with stackSp := initSp }
+/-- Execute one transaction from `serializeTxWithCpiSp` at initial stack pointer `initSp`. -/
+def executeChainTxnWithCpiSp (c : Chain) (progId : Pubkey) (dispatch : Ptr → SolanaM Unit)
+    (metas : List TxAccMeta) (signers : List Pubkey) (ix : ByteArray)
+    (cpi : VerifyCpiHandler) (initSp : UInt64) : Chain :=
+  match dispatch ACC_MEM_LO (serializeTxWithCpiSp c metas signers ix progId cpi initSp) with
+  | .ok () sPost => commitTx c metas signers sPost
+  | .err _ _ => c
+/-- Account-memory agreement between canonical `sCanon` (`STACK_MEM_HI`) and admissible `sInit`. -/
+def StackSpAccAgreement (dispatch : Ptr → SolanaM Unit) (ptr : Ptr) (sCanon sInit : SvmState) : Prop :=
+  ∀ sPost, dispatch ptr sCanon = .ok () sPost →
+    ∃ sPostSp, dispatch ptr sInit = .ok () sPostSp ∧ AccMemEq sPostSp sPost
+/-- Generic `Chain`-transaction lift from `executeChainTxnWithCpiSp` to certified ELF output `z`. -/
+theorem lift_chain_txn_to_certified_elf {env entry opts sz hex}
+    (art : StrictElfArtifact env entry opts sz hex) {dispatch : Ptr → SolanaM Unit}
     {lowerPriv : Input → Ptr → Prop} {c : Chain} {progId : Pubkey} {metas : List TxAccMeta}
-    {signers : List Pubkey} {ix : ByteArray} {cpi : VerifyCpiHandler} {x : Input} {post : SvmState}
-    (hPtr : x.ptr = ACC_MEM_LO)
+    {signers : List Pubkey} {ix : ByteArray} {cpi : VerifyCpiHandler} {initSp : UInt64}
+    {x : Input} {post : SvmState} (hPtr : x.ptr = ACC_MEM_LO)
     (obs : CursorScratchRuntimeObligations art dispatch lowerPriv x
-      (serializeTxWithCpi c metas signers ix progId cpi))
-    (hOk : dispatch ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId cpi) = .ok () post)
+      (serializeTxWithCpiSp c metas signers ix progId cpi initSp))
+    (hOk : dispatch ACC_MEM_LO (serializeTxWithCpiSp c metas signers ix progId cpi initSp) = .ok () post)
     (hFit : CommitSlotsInAccMem c metas signers post) :
     ∃ (a : LoadedArtifact) (z : Output),
-      a.elfBytes = art.result.elfBytes ∧ a.sha256Hex = toHex art.elfSha256 ∧
+      a.elfBytes = art.result.elfBytes ∧ a.elfBytes.size = sz ∧ a.sha256Hex = hex ∧
       ArtifactBinding a art.result.insns art.result.optProg.rodata ∧
       MachineHalts art.result.insns art.result.optProg.rodata x z ∧ z.retCode = 0 ∧
       commitTx c metas signers (machineSvmState z) =
-        executeChainTxnWithCpi c progId dispatch metas signers ix cpi ∧
+        executeChainTxnWithCpiSp c progId dispatch metas signers ix cpi initSp ∧
       (∀ n, (machineRun art.result.insns art.result.optProg.rodata n (initState x)).status ≠ .trapped) ∧
       (∀ other, MachineHalts art.result.insns art.result.optProg.rodata x other → other = z) := by
-  have hOk' : dispatch x.ptr (serializeTxWithCpi c metas signers ix progId cpi) = .ok () post := by
-    rwa [hPtr]
-  obtain ⟨a, z, hBytes, hSha, hBind, hHalts, hRc, _, hMem, hFault, hDet⟩ :=
-    certified_elf_refines_dispatch_ok art obs hOk'
-  refine ⟨a, z, hBytes, hSha, hBind, hHalts, hRc, ?_, hFault, hDet⟩
+  obtain ⟨a, z, hBytes, hSz, hSha, hBind, hHalts, hRc, _, hMem, hFault, hDet⟩ :=
+    certified_elf_refines_dispatch_ok art obs (hPtr ▸ hOk)
+  refine ⟨a, z, hBytes, hSz, hSha, hBind, hHalts, hRc, ?_, hFault, hDet⟩
   rw [hMem.commitTx_eq hFit]
-  simp only [executeChainTxnWithCpi, hOk]
+  simp only [executeChainTxnWithCpiSp, hOk]
 
 end Percolator.Verify.TypedCertifiedElfBridge
 

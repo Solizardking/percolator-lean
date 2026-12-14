@@ -66,7 +66,7 @@ theorem dispatch_eq_of_opcode {op : UInt8} {input : Ptr} {s : SvmState}
 any succeeding execution lifts to the exact strict-certified sBPF ELF binary (bound to its
 SHA-256 digest) while preserving pinned `percProg`, `market`, and Pyth v2 `feedId` checks. -/
 theorem certified_oracleAdapter_crank_sound {env opts}
-    (art : StrictElfArtifact env ``OracleAdapter.entrypoint opts)
+    (art : StrictElfArtifact env ``OracleAdapter.entrypoint opts expectedElfSize expectedSha256Hex)
     {lowerPriv : Input → Ptr → Prop} {x : Input} {s post : SvmState}
     (obs : CursorScratchRuntimeObligations art OracleAdapter.dispatch lowerPriv x s)
     (hOp : OpcodeInput 1 x.ptr s)
@@ -93,7 +93,7 @@ theorem certified_oracleAdapter_crank_sound {env opts}
 any succeeding initialization lifts to the exact strict-certified sBPF ELF binary (bound to
 its SHA-256 digest) and pins `magic`, `feedType`, `percProg`, `market`, and `feedId`. -/
 theorem certified_oracleAdapter_init_sound {env opts}
-    (art : StrictElfArtifact env ``OracleAdapter.entrypoint opts)
+    (art : StrictElfArtifact env ``OracleAdapter.entrypoint opts expectedElfSize expectedSha256Hex)
     {lowerPriv : Input → Ptr → Prop} {x : Input} {s post : SvmState}
     (obs : CursorScratchRuntimeObligations art OracleAdapter.dispatch lowerPriv x s)
     (hOp : OpcodeInput 0 x.ptr s)
@@ -125,7 +125,7 @@ theorem certified_oracleAdapter_init_sound {env opts}
 /-- Unknown opcodes (`op ∉ {0, 1}`) deterministically halt with `PErr.invalidInstruction` (`≠ 0`)
 on the certified sBPF ELF binary while leaving all account memory unchanged. -/
 theorem certified_oracleAdapter_unknown_opcode_rejects {env opts}
-    (art : StrictElfArtifact env ``OracleAdapter.entrypoint opts)
+    (art : StrictElfArtifact env ``OracleAdapter.entrypoint opts expectedElfSize expectedSha256Hex)
     {lowerPriv : Input → Ptr → Prop} {op : UInt8} {x : Input} {s : SvmState}
     (obs : CursorScratchRuntimeObligations art OracleAdapter.dispatch lowerPriv x s)
     (hOp : OpcodeInput op x.ptr s) (hNe0 : op ≠ 0) (hNe1 : op ≠ 1) :
@@ -141,21 +141,22 @@ theorem certified_oracleAdapter_unknown_opcode_rejects {env opts}
 
 /-- Persistent `Chain` commit lift for any succeeding `OracleAdapter.dispatch` transaction. -/
 theorem certified_oracleAdapter_chain_txn_commit {env opts}
-    (art : StrictElfArtifact env ``OracleAdapter.entrypoint opts)
+    (art : StrictElfArtifact env ``OracleAdapter.entrypoint opts expectedElfSize expectedSha256Hex)
     {lowerPriv : Input → Ptr → Prop} {c : Chain} {progId : Pubkey} {metas : List TxAccMeta}
-    {signers : List Pubkey} {ix : ByteArray} {cpi : VerifyCpiHandler} {x : Input} {post : SvmState}
-    (hPtr : x.ptr = ACC_MEM_LO)
+    {signers : List Pubkey} {ix : ByteArray} {cpi : VerifyCpiHandler} {initSp : UInt64}
+    {x : Input} {post : SvmState} (hPtr : x.ptr = ACC_MEM_LO)
     (obs : CursorScratchRuntimeObligations art OracleAdapter.dispatch lowerPriv x
-      (serializeTxWithCpi c metas signers ix progId cpi))
+      (serializeTxWithCpiSp c metas signers ix progId cpi initSp))
     (hOk : OracleAdapter.dispatch ACC_MEM_LO
-      (serializeTxWithCpi c metas signers ix progId cpi) = .ok () post)
+      (serializeTxWithCpiSp c metas signers ix progId cpi initSp) = .ok () post)
     (hFit : CommitSlotsInAccMem c metas signers post) :
     ∃ (a : LoadedArtifact) (z : Output),
-      a.elfBytes = art.result.elfBytes ∧ a.sha256Hex = toHex art.elfSha256 ∧
+      a.elfBytes = art.result.elfBytes ∧ a.elfBytes.size = expectedElfSize ∧
+      a.sha256Hex = expectedSha256Hex ∧
       ArtifactBinding a art.result.insns art.result.optProg.rodata ∧
       MachineHalts art.result.insns art.result.optProg.rodata x z ∧ z.retCode = 0 ∧
       commitTx c metas signers (machineSvmState z) =
-        executeChainTxnWithCpi c progId OracleAdapter.dispatch metas signers ix cpi ∧
+        executeChainTxnWithCpiSp c progId OracleAdapter.dispatch metas signers ix cpi initSp ∧
       (∀ n, (machineRun art.result.insns art.result.optProg.rodata n (initState x)).status ≠ .trapped) ∧
       (∀ other, MachineHalts art.result.insns art.result.optProg.rodata x other → other = z) :=
   lift_chain_txn_to_certified_elf art hPtr obs hOk hFit

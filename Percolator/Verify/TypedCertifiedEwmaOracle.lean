@@ -13,7 +13,7 @@ set_option autoImplicit false
 
 namespace Percolator.Verify.TypedCertifiedEwmaOracle
 
-open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.AccountView
+open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.AccountView LeanSVM.Math
 open LeanSVM.Compiler LeanSVM.Compiler.LowerObservation LeanSVM.Compiler.ProgramMachine
 open LeanSVM.Compiler.CertifiedAdmissibility LeanSVM.Compiler.CertificateSHA256
 open Percolator Percolator.EwmaOracle
@@ -64,10 +64,11 @@ theorem dispatch_eq_of_opcode {op : UInt8} {input : Ptr} {s : SvmState}
   simp only [bind_ok hParse, bind_ok hReq, bind_ok hLoad]
 
 /-- Headline certified-ELF initialization theorem for `EwmaOracle.entrypoint` (Op 0):
-any succeeding initialization lifts to the exact strict-certified sBPF ELF binary (bound to its
-SHA-256 digest) while verifying the EWO PDA, active market, oracle authority, and valid mode. -/
+any succeeding initialization lifts to the exact strict-certified sBPF ELF binary (bound to
+`expectedElfSize` and `expectedSha256Hex`) while verifying the EWO PDA, active market, oracle
+authority, and valid mode. -/
 theorem certified_ewmaOracle_init_pins_authorities {env opts}
-    (art : StrictElfArtifact env ``EwmaOracle.entrypoint opts)
+    (art : StrictElfArtifact env ``EwmaOracle.entrypoint opts expectedElfSize expectedSha256Hex)
     {lowerPriv : Input → Ptr → Prop} {x : Input} {s post : SvmState}
     (obs : CursorScratchRuntimeObligations art EwmaOracle.dispatch lowerPriv x s)
     (hOp : OpcodeInput 0 x.ptr s)
@@ -96,12 +97,28 @@ theorem certified_ewmaOracle_init_pins_authorities {env opts}
   exact ⟨certified_elf_refines_dispatch_ok art obs hDisp,
     ewmaOracle_init_pins_authorities x.ptr s post hRun⟩
 
+/-- Price-step clamp bound matching `TypedEwmaAndOcoSpecs.ewmaOracle_crank_price_clamp_and_horizon`. -/
+def EwmaPriceStep (cur next step : UInt64) (empty : Bool) : Prop :=
+  (∃ target, next = computeSettleStepU64 cur target step empty ∧ (empty = true → next = target) ∧
+      (empty = false → target ≥ cur →
+        next = cur + (if target - cur < step then target - cur else step)) ∧
+      (empty = false → ¬ target ≥ cur →
+        next = cur - (if cur - target < step then cur - target else step))) ∨ next = cur ∨
+    (∃ nudge, nudge.toNat ≤ step.toNat ∧
+      ((next = (if cur + nudge ≤ MAX_PRICE then cur + nudge else MAX_PRICE) ∨
+        next = (if cur > nudge + BPS_DEN then cur - nudge else BPS_DEN)) ∨
+       (∃ (lastLive bandDelta : UInt64) (ahBandBps : UInt16) (premUp : Bool),
+        let cand := if premUp then (if cur + nudge ≤ MAX_PRICE then cur + nudge else MAX_PRICE)
+          else (if cur > nudge + BPS_DEN then cur - nudge else BPS_DEN)
+        next = clampAfterHoursBandU64 cur cand lastLive bandDelta ahBandBps premUp)))
+
 /-- Headline certified-ELF crank security theorem for `EwmaOracle.entrypoint` (Op 1):
-any succeeding crank lifts to the exact strict-certified sBPF ELF binary (bound to its SHA-256
-digest), enforces pinned `percProg`/`market` ownership, and preserves `settledPrice` and terminal
-state monotonicity across the Core oracle CPI. -/
+lifts `ewmaOracle_crank_price_clamp_and_horizon` (exact `mulDiv64` step cap, `PriceStep`
+clamp bound, Core oracle CPI, pinned `percProg`/`market`, `settledPrice`, and terminal state
+monotonicity) to the exact strict-certified sBPF ELF binary bound to `expectedElfSize` and
+`expectedSha256Hex`. -/
 theorem certified_ewmaOracle_crank_sound {env opts}
-    (art : StrictElfArtifact env ``EwmaOracle.entrypoint opts)
+    (art : StrictElfArtifact env ``EwmaOracle.entrypoint opts expectedElfSize expectedSha256Hex)
     {lowerPriv : Input → Ptr → Prop} {x : Input} {s post : SvmState}
     (obs : CursorScratchRuntimeObligations art EwmaOracle.dispatch lowerPriv x s)
     (hOp : OpcodeInput 1 x.ptr s)
@@ -113,6 +130,7 @@ theorem certified_ewmaOracle_crank_sound {env opts}
         nextCursor cfg s = .ok mkt s ∧ nextCursor mkt s = .ok live s ∧
         nextCursor live s = .ok ewo s ∧ nextCursor ewo s = .ok perc s ∧
         let d := dataPtr cfg
+        let m := dataPtr mkt
         s.readU8 (cfg + ABI.accIsWritableOffset) ≠ 0 ∧
         readPubkey s (ownerPtr cfg) = readPubkey s progId ∧
         s.readU64 (cfg + ABI.accDataLenOffset) = EwoOff.size ∧
@@ -125,13 +143,27 @@ theorem certified_ewmaOracle_crank_sound {env opts}
         s.readU64 (mkt + ABI.accDataLenOffset) = MktOff.size ∧
         s.readU32 (dataPtr mkt + MktOff.magic) = MAGIC_MARKET ∧
         (d.toNat + 376 ≤ 2 ^ 64 →
-          ∃ (curSlot curTs nextMark : UInt64) (sClk sMd sB sC : SvmState),
+          ∃ (curSlot curTs maxAllowed nextMark : UInt64) (sClk sMd sB sC : SvmState),
             OracleAdapter.getClockSlotAndTs s = .ok (curSlot, curTs) sClk ∧
+            let curMark := sClk.readU64 (m + MktOff.markPrice)
+            let lastSlot := sClk.readU64 (m + MktOff.lastOracleSlot)
+            let rawMax := sClk.readU64 (m + MktOff.maxMoveBps)
+            let isEmpty := sClk.readU64 (m + MktOff.oiLong) == 0 &&
+              sClk.readU64 (m + MktOff.oiShort) == 0 &&
+              sClk.readU64 (m + MktOff.rawBasisLong) == 0 &&
+              sClk.readU64 (m + MktOff.rawBasisShort) == 0
+            let eff := if (curSlot == lastSlot + 1 && decide (rawMax > 1)) = true
+              then rawMax >>> 1 else rawMax
+            mulDiv64 curMark eff BPS_DEN sClk = .ok maxAllowed sMd ∧
+            (8 ≤ sClk.stackSp.toNat → maxAllowed.toNat = curMark.toNat * eff.toNat / BPS_DEN.toNat) ∧
+            EwmaPriceStep curMark nextMark maxAllowed isEmpty ∧
             cpiUpdateOracle cfg mkt ewo perc nextMark (sMd.readU8 (d + EwoOff.pdaBump)) sB =
               .ok () sC ∧
             post.readU64 (d + EwoOff.ewmaPrice) = nextMark ∧
             post.readU64 (d + EwoOff.lastCrankSlot) = curSlot ∧
             post.readU64 (d + EwoOff.settledPrice) = sC.readU64 (d + EwoOff.settledPrice) ∧
+            readPubkey post (d + EwoOff.percProg) = readPubkey sC (d + EwoOff.percProg) ∧
+            readPubkey post (d + EwoOff.market) = readPubkey sC (d + EwoOff.market) ∧
             (post.readU8 (d + EwoOff.state) = sC.readU8 (d + EwoOff.state) ∨
               post.readU8 (d + EwoOff.state) = STATE_TERMINATED)) := by
   have hDisp := entry_ok_iff.mp hEntry
@@ -144,13 +176,14 @@ theorem certified_ewmaOracle_crank_sound {env opts}
   refine ⟨n, cfg, ix, progId, mkt, live, ewo, perc, st, hP, h1, h2, h3, h4,
     hW, hOwn, hLen, hMag, hStOk, hStEq, hPerc, hMkt, hMktOwn, hMktLen, hMktMag, fun hD => ?_⟩
   obtain ⟨sC, curSlot, curTs, maxAllowed, nextMark, sClk, sMd, sB,
-    hClk, _, _, _, hCpi, ⟨hEwma, hSlot, hSet, _, _, hSt'⟩, _⟩ := hTail hD
-  exact ⟨curSlot, curTs, nextMark, sClk, sMd, sB, sC, hClk, hCpi, hEwma, hSlot, hSet, hSt'⟩
+    hClk, hMd, hQuot, hStep, hCpi, ⟨hEwma, hSlot, hSet, hPerc', hMkt', hSt'⟩, _⟩ := hTail hD
+  exact ⟨curSlot, curTs, maxAllowed, nextMark, sClk, sMd, sB, sC,
+    hClk, hMd, hQuot, hStep, hCpi, hEwma, hSlot, hSet, hPerc', hMkt', hSt'⟩
 
 /-- Unknown opcodes (`op ≥ 3`) deterministically halt with `PErr.invalidInstruction` (`≠ 0`)
 on the certified sBPF ELF binary while leaving all account memory unchanged. -/
 theorem certified_ewmaOracle_unknown_opcode_rejects {env opts}
-    (art : StrictElfArtifact env ``EwmaOracle.entrypoint opts)
+    (art : StrictElfArtifact env ``EwmaOracle.entrypoint opts expectedElfSize expectedSha256Hex)
     {lowerPriv : Input → Ptr → Prop} {op : UInt8} {x : Input} {s : SvmState}
     (obs : CursorScratchRuntimeObligations art EwmaOracle.dispatch lowerPriv x s)
     (hOp : OpcodeInput op x.ptr s) (hGe : 3 ≤ op.toNat) :
@@ -169,21 +202,22 @@ theorem certified_ewmaOracle_unknown_opcode_rejects {env opts}
 
 /-- Persistent `Chain` commit lift for any succeeding `EwmaOracle.dispatch` transaction. -/
 theorem certified_ewmaOracle_chain_txn_commit {env opts}
-    (art : StrictElfArtifact env ``EwmaOracle.entrypoint opts)
+    (art : StrictElfArtifact env ``EwmaOracle.entrypoint opts expectedElfSize expectedSha256Hex)
     {lowerPriv : Input → Ptr → Prop} {c : Chain} {progId : Pubkey} {metas : List TxAccMeta}
-    {signers : List Pubkey} {ix : ByteArray} {cpi : VerifyCpiHandler} {x : Input} {post : SvmState}
-    (hPtr : x.ptr = ACC_MEM_LO)
+    {signers : List Pubkey} {ix : ByteArray} {cpi : VerifyCpiHandler} {initSp : UInt64}
+    {x : Input} {post : SvmState} (hPtr : x.ptr = ACC_MEM_LO)
     (obs : CursorScratchRuntimeObligations art EwmaOracle.dispatch lowerPriv x
-      (serializeTxWithCpi c metas signers ix progId cpi))
+      (serializeTxWithCpiSp c metas signers ix progId cpi initSp))
     (hOk : EwmaOracle.dispatch ACC_MEM_LO
-      (serializeTxWithCpi c metas signers ix progId cpi) = .ok () post)
+      (serializeTxWithCpiSp c metas signers ix progId cpi initSp) = .ok () post)
     (hFit : CommitSlotsInAccMem c metas signers post) :
     ∃ (a : LoadedArtifact) (z : Output),
-      a.elfBytes = art.result.elfBytes ∧ a.sha256Hex = toHex art.elfSha256 ∧
+      a.elfBytes = art.result.elfBytes ∧ a.elfBytes.size = expectedElfSize ∧
+      a.sha256Hex = expectedSha256Hex ∧
       ArtifactBinding a art.result.insns art.result.optProg.rodata ∧
       MachineHalts art.result.insns art.result.optProg.rodata x z ∧ z.retCode = 0 ∧
       commitTx c metas signers (machineSvmState z) =
-        executeChainTxnWithCpi c progId EwmaOracle.dispatch metas signers ix cpi ∧
+        executeChainTxnWithCpiSp c progId EwmaOracle.dispatch metas signers ix cpi initSp ∧
       (∀ n, (machineRun art.result.insns art.result.optProg.rodata n (initState x)).status ≠ .trapped) ∧
       (∀ other, MachineHalts art.result.insns art.result.optProg.rodata x other → other = z) :=
   lift_chain_txn_to_certified_elf art hPtr obs hOk hFit

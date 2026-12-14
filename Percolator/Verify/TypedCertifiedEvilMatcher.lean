@@ -29,7 +29,8 @@ def expectedSha256Hex : String :=
 
 /-- Direct-ABI runtime obligations for programs certified under `validateLowerProgramABI = true`
 (exact `z.finalHost = post.toMeta` without cursor-scratch displacement). -/
-def AbiRuntimeObligations {env entry opts} (art : StrictElfArtifact env entry opts)
+def AbiRuntimeObligations {env entry opts sz hex}
+    (art : StrictElfArtifact env entry opts sz hex)
     (dispatch : Ptr → SolanaM Unit) (model : Ptr → SvmState → UInt64 × SvmState)
     (x : Input) (s : SvmState) : Prop :=
   (∀ ptr st, SolanaM.runEntry (dispatch ptr) st = model ptr st) ∧
@@ -57,31 +58,34 @@ theorem entry_ok_iff {input : Ptr} {s post : SvmState} :
     · simp [hz, Err.customBase]
     · simp [hz]
 
-/-- Core direct-ABI refinement bridge for `EvilMatcher.entrypoint` (`handleEvil`). -/
+/-- Core direct-ABI refinement bridge for `EvilMatcher.entrypoint` (`handleEvil`), preserving
+exact `z.finalHost = post.toMeta` and binding `expectedElfSize` / `expectedSha256Hex`. -/
 theorem certified_evilMatcher_refines_runEntry {env opts}
-    (art : StrictElfArtifact env ``EvilMatcher.entrypoint opts)
+    (art : StrictElfArtifact env ``EvilMatcher.entrypoint opts expectedElfSize expectedSha256Hex)
     {model : Ptr → SvmState → UInt64 × SvmState} {x : Input} {s post : SvmState} {rc : UInt64}
     (obs : AbiRuntimeObligations art EvilMatcher.handleEvil model x s)
     (hRun : EvilMatcher.entrypoint x.ptr s = (rc, post)) :
-    CertifiedMachineOutcome art x rc post := by
+    CertifiedExactMachineOutcome art x rc post := by
   obtain ⟨hLean, hMono, hLower, hAdm, hRep⟩ := obs
   obtain ⟨a, z, hBytes, hBind, hHalts, hRc, hHost, hMem, hFault, hDet⟩ :=
     strict_runtime_outcome env ``EvilMatcher.entrypoint opts art.result art.compiled art.hasEvidence
       model hLean hMono hLower hAdm hRep hRun
-  exact ⟨a, z, hBytes, hBind.1.trans ((congrArg sha256Hex hBytes).trans art.sha256Hex_eq),
-    hBind, hHalts, hRc, congrArg observeHost hHost, hMem, hFault, hDet⟩
+  exact ⟨a, z, hBytes, hBytes ▸ art.size_eq,
+    hBind.1.trans ((congrArg sha256Hex hBytes).trans art.sha256Hex_eq),
+    hBind, hHalts, hRc, hHost, hMem, hFault, hDet⟩
 
 /-- Unknown attack modes (`attackMode ≥ 8`) deterministically halt with `PErr.invalidInstruction`
-(`≠ 0`) on the certified `EvilMatcher` sBPF ELF binary while leaving account memory unchanged. -/
+(`≠ 0`) on the certified `EvilMatcher` sBPF ELF binary while preserving exact host state and
+leaving account memory unchanged. -/
 theorem certified_evilMatcher_unknown_attackMode_rejects {env opts}
-    (art : StrictElfArtifact env ``EvilMatcher.entrypoint opts)
+    (art : StrictElfArtifact env ``EvilMatcher.entrypoint opts expectedElfSize expectedSha256Hex)
     {model : Ptr → SvmState → UInt64 × SvmState} {x : Input} {s : SvmState}
     {n : UInt64} {ctx : AccountView} {ix : LeanSVM.ByteSlice} {pid : Ptr}
     (obs : AbiRuntimeObligations art EvilMatcher.handleEvil model x s)
     (hParse : parseIxOnly x.ptr s = .ok (n, ctx, ix, pid) s)
     (hN : 1 ≤ n.toNat) (hLen : 80 ≤ ix.len.toNat)
     (hGe : 8 ≤ (s.readU8 (dataPtr ctx + 48)).toNat) :
-    CertifiedMachineOutcome art x PErr.invalidInstruction s ∧ PErr.invalidInstruction ≠ 0 := by
+    CertifiedExactMachineOutcome art x PErr.invalidInstruction s ∧ PErr.invalidInstruction ≠ 0 := by
   have hNe : ∀ k : UInt8, k.toNat < 8 → (s.readU8 (dataPtr ctx + 48) == k) = false :=
     fun k hk => beq_false_of_ne (fun heq => by
       rw [heq] at hGe
@@ -116,32 +120,34 @@ theorem certified_evilMatcher_unknown_attackMode_rejects {env opts}
 
 /-- Persistent `Chain` commit lift for any succeeding `EvilMatcher.handleEvil` transaction. -/
 theorem certified_evilMatcher_chain_txn_commit {env opts}
-    (art : StrictElfArtifact env ``EvilMatcher.entrypoint opts)
+    (art : StrictElfArtifact env ``EvilMatcher.entrypoint opts expectedElfSize expectedSha256Hex)
     {model : Ptr → SvmState → UInt64 × SvmState} {c : Chain} {progId : Pubkey}
     {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {cpi : VerifyCpiHandler}
-    {x : Input} {post : SvmState} (hPtr : x.ptr = ACC_MEM_LO)
+    {initSp : UInt64} {x : Input} {post : SvmState} (hPtr : x.ptr = ACC_MEM_LO)
     (obs : AbiRuntimeObligations art EvilMatcher.handleEvil model x
-      (serializeTxWithCpi c metas signers ix progId cpi))
+      (serializeTxWithCpiSp c metas signers ix progId cpi initSp))
     (hOk : EvilMatcher.handleEvil ACC_MEM_LO
-      (serializeTxWithCpi c metas signers ix progId cpi) = .ok () post)
+      (serializeTxWithCpiSp c metas signers ix progId cpi initSp) = .ok () post)
     (hFit : CommitSlotsInAccMem c metas signers post) :
     ∃ (a : LoadedArtifact) (z : Output),
-      a.elfBytes = art.result.elfBytes ∧ a.sha256Hex = toHex art.elfSha256 ∧
+      a.elfBytes = art.result.elfBytes ∧ a.elfBytes.size = expectedElfSize ∧
+      a.sha256Hex = expectedSha256Hex ∧
       ArtifactBinding a art.result.insns art.result.optProg.rodata ∧
-      MachineHalts art.result.insns art.result.optProg.rodata x z ∧ z.retCode = 0 ∧
+      MachineHalts art.result.insns art.result.optProg.rodata x z ∧
+      z.retCode = 0 ∧ z.finalHost = post.toMeta ∧
       commitTx c metas signers (machineSvmState z) =
-        executeChainTxnWithCpi c progId EvilMatcher.handleEvil metas signers ix cpi ∧
+        executeChainTxnWithCpiSp c progId EvilMatcher.handleEvil metas signers ix cpi initSp ∧
       (∀ n, (machineRun art.result.insns art.result.optProg.rodata n (initState x)).status ≠ .trapped) ∧
       (∀ other, MachineHalts art.result.insns art.result.optProg.rodata x other → other = z) := by
   have hRun : EvilMatcher.entrypoint x.ptr
-      (serializeTxWithCpi c metas signers ix progId cpi) = (0, post) := by
+      (serializeTxWithCpiSp c metas signers ix progId cpi initSp) = (0, post) := by
     rw [hPtr]
     exact entry_ok_iff.mpr hOk
-  obtain ⟨a, z, hBytes, hSha, hBind, hHalts, hRc, _, hMem, hFault, hDet⟩ :=
+  obtain ⟨a, z, hBytes, hSz, hSha, hBind, hHalts, hRc, hHost, hMem, hFault, hDet⟩ :=
     certified_evilMatcher_refines_runEntry art obs hRun
-  refine ⟨a, z, hBytes, hSha, hBind, hHalts, hRc, ?_, hFault, hDet⟩
+  refine ⟨a, z, hBytes, hSz, hSha, hBind, hHalts, hRc, hHost, ?_, hFault, hDet⟩
   rw [hMem.commitTx_eq hFit]
-  simp only [executeChainTxnWithCpi, hOk]
+  simp only [executeChainTxnWithCpiSp, hOk]
 
 end Percolator.Verify.TypedCertifiedEvilMatcher
 

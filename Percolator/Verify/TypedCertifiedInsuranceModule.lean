@@ -104,7 +104,7 @@ private theorem peek_kind {kind : UInt8} {s : SvmState} {input : Ptr} {n : UInt6
 (`poolKind = 0` insurance pool): lifts `handleWithdrawInsurance_payment_exists` to the exact
 strict-certified sBPF ELF binary bound to its SHA-256 digest. -/
 theorem certified_insuranceModule_withdraw_insurance_payment_exists {env opts}
-    (art : StrictElfArtifact env ``InsuranceModule.entrypoint opts)
+    (art : StrictElfArtifact env ``InsuranceModule.entrypoint opts expectedElfSize expectedSha256Hex)
     {lowerPriv : Input → Ptr → Prop} {x : Input} {s : SvmState} {n : UInt64}
     {pool receipt owner dex mkt destTok mint vault tokProg percProg : AccountView}
     {progId : Ptr} {ix : LeanSVM.ByteSlice} {ins : UInt64}
@@ -130,7 +130,7 @@ theorem certified_insuranceModule_withdraw_insurance_payment_exists {env opts}
 (`poolKind = 1` buffer pool): lifts `handleWithdrawBuffer_payment_exists` to the exact
 strict-certified sBPF ELF binary bound to its SHA-256 digest. -/
 theorem certified_insuranceModule_withdraw_buffer_payment_exists {env opts}
-    (art : StrictElfArtifact env ``InsuranceModule.entrypoint opts)
+    (art : StrictElfArtifact env ``InsuranceModule.entrypoint opts expectedElfSize expectedSha256Hex)
     {lowerPriv : Input → Ptr → Prop} {x : Input} {s : SvmState} {n : UInt64}
     {pool receipt owner dex mkt destTok mint vault tokProg percProg : AccountView}
     {progId : Ptr} {ix : LeanSVM.ByteSlice} {ins : UInt64}
@@ -155,7 +155,7 @@ theorem certified_insuranceModule_withdraw_buffer_payment_exists {env opts}
 /-- Unknown opcodes (`op ≥ 6`) deterministically halt with `PErr.invalidInstruction` (`≠ 0`)
 on the certified sBPF ELF binary while leaving all account memory unchanged. -/
 theorem certified_insuranceModule_unknown_opcode_rejects {env opts}
-    (art : StrictElfArtifact env ``InsuranceModule.entrypoint opts)
+    (art : StrictElfArtifact env ``InsuranceModule.entrypoint opts expectedElfSize expectedSha256Hex)
     {lowerPriv : Input → Ptr → Prop} {op : UInt8} {x : Input} {s : SvmState}
     (obs : CursorScratchRuntimeObligations art InsuranceModule.dispatch lowerPriv x s)
     (hOp : OpcodeInput op x.ptr s) (hGe : 6 ≤ op.toNat) :
@@ -189,21 +189,22 @@ theorem certified_insuranceModule_unknown_opcode_rejects {env opts}
 
 /-- Persistent `Chain` commit lift for any succeeding `InsuranceModule.dispatch` transaction. -/
 theorem certified_insuranceModule_chain_txn_commit {env opts}
-    (art : StrictElfArtifact env ``InsuranceModule.entrypoint opts)
+    (art : StrictElfArtifact env ``InsuranceModule.entrypoint opts expectedElfSize expectedSha256Hex)
     {lowerPriv : Input → Ptr → Prop} {c : Chain} {progId : Pubkey} {metas : List TxAccMeta}
-    {signers : List Pubkey} {ix : ByteArray} {cpi : VerifyCpiHandler} {x : Input} {post : SvmState}
-    (hPtr : x.ptr = ACC_MEM_LO)
+    {signers : List Pubkey} {ix : ByteArray} {cpi : VerifyCpiHandler} {initSp : UInt64}
+    {x : Input} {post : SvmState} (hPtr : x.ptr = ACC_MEM_LO)
     (obs : CursorScratchRuntimeObligations art InsuranceModule.dispatch lowerPriv x
-      (serializeTxWithCpi c metas signers ix progId cpi))
+      (serializeTxWithCpiSp c metas signers ix progId cpi initSp))
     (hOk : InsuranceModule.dispatch ACC_MEM_LO
-      (serializeTxWithCpi c metas signers ix progId cpi) = .ok () post)
+      (serializeTxWithCpiSp c metas signers ix progId cpi initSp) = .ok () post)
     (hFit : CommitSlotsInAccMem c metas signers post) :
     ∃ (a : LoadedArtifact) (z : Output),
-      a.elfBytes = art.result.elfBytes ∧ a.sha256Hex = toHex art.elfSha256 ∧
+      a.elfBytes = art.result.elfBytes ∧ a.elfBytes.size = expectedElfSize ∧
+      a.sha256Hex = expectedSha256Hex ∧
       ArtifactBinding a art.result.insns art.result.optProg.rodata ∧
       MachineHalts art.result.insns art.result.optProg.rodata x z ∧ z.retCode = 0 ∧
       commitTx c metas signers (machineSvmState z) =
-        executeChainTxnWithCpi c progId InsuranceModule.dispatch metas signers ix cpi ∧
+        executeChainTxnWithCpiSp c progId InsuranceModule.dispatch metas signers ix cpi initSp ∧
       (∀ n, (machineRun art.result.insns art.result.optProg.rodata n (initState x)).status ≠ .trapped) ∧
       (∀ other, MachineHalts art.result.insns art.result.optProg.rodata x other → other = z) :=
   lift_chain_txn_to_certified_elf art hPtr obs hOk hFit

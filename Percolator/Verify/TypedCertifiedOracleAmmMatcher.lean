@@ -13,7 +13,7 @@ set_option autoImplicit false
 
 namespace Percolator.Verify.TypedCertifiedOracleAmmMatcher
 
-open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.AccountView
+open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.DoStep LeanSVM.AccountView
 open LeanSVM.Compiler LeanSVM.Compiler.LowerObservation LeanSVM.Compiler.ProgramMachine
 open LeanSVM.Compiler.CertifiedAdmissibility LeanSVM.Compiler.CertificateSHA256
 open Percolator Percolator.OracleAdapter Percolator.OracleAmmMatcher
@@ -67,9 +67,9 @@ theorem dispatch_eq_of_opcode {op : UInt8} {input : Ptr} {s : SvmState}
 
 /-- Headline certified-ELF quote security theorem for `OracleAmmMatcher.entrypoint` (Op 2):
 lifts `oracleAmm_match_bounds_and_return_header` to the exact strict-certified sBPF ELF binary
-bound to its SHA-256 digest (return header magic/status/seq, fill ≤ maxQty, live feed pinning). -/
+bound to `expectedElfSize` and `expectedSha256Hex`. -/
 theorem certified_oracleAmm_quote_sound {env opts}
-    (art : StrictElfArtifact env ``OracleAmmMatcher.entrypoint opts)
+    (art : StrictElfArtifact env ``OracleAmmMatcher.entrypoint opts expectedElfSize expectedSha256Hex)
     {lowerPriv : Input → Ptr → Prop} {x : Input} {s post : SvmState}
     (obs : CursorScratchRuntimeObligations art OracleAmmMatcher.dispatch lowerPriv x s)
     (hOp : OpcodeInput 2 x.ptr s)
@@ -107,39 +107,84 @@ theorem certified_oracleAmm_quote_sound {env opts}
   exact ⟨certified_elf_refines_dispatch_ok art obs hDisp,
     oracleAmm_match_bounds_and_return_header hRun⟩
 
-/-- Headline certified-ELF full-dispatcher authorization theorem for `OracleAmmMatcher.entrypoint`:
-any succeeding dispatch must be one of `{0, 2, 3, 4}`, with Op 0 requiring signer + nonzero `lpPfl`
-and Op 2 enforcing return-header bounds, all lifted to the certified sBPF ELF binary. -/
+private theorem init_parsed_authority {input : Ptr} {s post : SvmState}
+    (h : handleInitOracleAmm input s = .ok () post) :
+    ∃ (n : UInt64) (ctx lpPflAcc percProg : AccountView) (ix : LeanSVM.ByteSlice) (progId : Ptr),
+      parseIxOnly input s = .ok (n, ctx, ix, progId) s ∧
+      nextCursor ctx s = .ok lpPflAcc s ∧ nextCursor lpPflAcc s = .ok percProg s ∧
+      AccountView.isSigner ctx s = .ok true s ∧ AccountView.isWritable ctx s = .ok true s ∧
+      (∃ nz, ammPubkeyIsZero (keyPtr lpPflAcc) s = .ok nz s ∧ nz = false) ∧
+      AccountView.isExecutable percProg s = .ok true s := by
+  unfold handleInitOracleAmm at h
+  svm_symexec h
+  obtain ⟨nz, hNz, h⟩ :=
+    (do_bind_pure_ok_iff (by simp only [ammPubkeyIsZero, SvmPeel.PureOp.pureM]) ..).mp h
+  svm_symexec h
+  exact ⟨n, ctx, lpPflAcc, percProg, ix, progId, hparse, hcursor, hcursor_1,
+    by simp [AccountView.isSigner, LoopAuto.map_ok_iff, rawLoadU8_ok_iff, hreq_2],
+    by simp [AccountView.isWritable, LoopAuto.map_ok_iff, rawLoadU8_ok_iff, hreq_3],
+    ⟨nz, hNz, by simpa using hreq_7⟩,
+    by simp [AccountView.isExecutable, LoopAuto.map_ok_iff, rawLoadU8_ok_iff, hreq_8]⟩
+
+/-- Headline certified-ELF dispatcher authorization theorem for `OracleAmmMatcher.entrypoint`:
+for the actual parsed opcode `op` (`OpcodeInput op x.ptr s`), any succeeding dispatch satisfies
+`op ∈ {0, 2, 3, 4}`, with Op 0 binding authority checks to the parsed accounts (`parseIxOnly` +
+`nextCursor`) and Op 2 enforcing return-header bounds on `d = dataPtr ctx`. -/
 theorem certified_oracleAmm_config_requires_authority {env opts}
-    (art : StrictElfArtifact env ``OracleAmmMatcher.entrypoint opts)
-    {lowerPriv : Input → Ptr → Prop} {x : Input} {s post : SvmState}
+    (art : StrictElfArtifact env ``OracleAmmMatcher.entrypoint opts expectedElfSize expectedSha256Hex)
+    {lowerPriv : Input → Ptr → Prop} {op : UInt8} {x : Input} {s post : SvmState}
     (obs : CursorScratchRuntimeObligations art OracleAmmMatcher.dispatch lowerPriv x s)
+    (hOp : OpcodeInput op x.ptr s)
     (hEntry : OracleAmmMatcher.entrypoint x.ptr s = (0, post)) :
     CertifiedMachineOutcome art x 0 post ∧
-      ∃ (op : UInt8), (op = 0 ∨ op = 2 ∨ op = 3 ∨ op = 4) ∧
-        (op = 0 → ∃ (ctx lpPflAcc : AccountView),
-          AccountView.isSigner ctx s = .ok true s ∧
-          ∃ nz, ammPubkeyIsZero (keyPtr lpPflAcc) s = .ok nz s ∧ nz = false) ∧
-        (op = 2 → ∃ (ctx feedAcc lpPfl : AccountView) (ix : LeanSVM.ByteSlice) (progId d : Ptr)
-          (reqSeq maxQty : UInt64),
-          Input.parseStrict3 x.ptr PErr.aliasedAccounts s =
-            .ok (ctx, feedAcc, lpPfl, ix, progId) s ∧
-          reqSeq = s.readU64 (ix.ptr + 24) ∧ maxQty = s.readU64 (ix.ptr + 32 + 16) ∧
-          s.readU32 (d + AmmOff.magic) = MAGIC_MRET ∧
-          readPubkey s (keyPtr lpPfl) = readPubkey s (d + AmmOff.lpPfl) ∧
-          (SpanValid d AmmOff.size →
-            post.readU32 (d + AmmOff.magic) = MAGIC_MRET ∧
-            post.readU32 (d + AmmOff.status) = 0 ∧
-            post.readU64 (d + AmmOff.seq) = reqSeq ∧
-            post.readU64 (d + AmmOff.quotesBase + 8) ≤ maxQty)) := by
+      (op = 0 ∨ op = 2 ∨ op = 3 ∨ op = 4) ∧
+      (op = 0 → ∃ (n : UInt64) (ctx lpPflAcc percProg : AccountView) (ix : LeanSVM.ByteSlice)
+        (progId : Ptr),
+        parseIxOnly x.ptr s = .ok (n, ctx, ix, progId) s ∧
+        nextCursor ctx s = .ok lpPflAcc s ∧ nextCursor lpPflAcc s = .ok percProg s ∧
+        AccountView.isSigner ctx s = .ok true s ∧ AccountView.isWritable ctx s = .ok true s ∧
+        (∃ nz, ammPubkeyIsZero (keyPtr lpPflAcc) s = .ok nz s ∧ nz = false) ∧
+        AccountView.isExecutable percProg s = .ok true s) ∧
+      (op = 2 → ∃ (ctx feedAcc lpPfl : AccountView) (ix : LeanSVM.ByteSlice) (progId d : Ptr)
+        (reqSeq maxQty : UInt64),
+        Input.parseStrict3 x.ptr PErr.aliasedAccounts s =
+          .ok (ctx, feedAcc, lpPfl, ix, progId) s ∧
+        d = dataPtr ctx ∧ reqSeq = s.readU64 (ix.ptr + 24) ∧
+        maxQty = s.readU64 (ix.ptr + 32 + 16) ∧ s.readU32 (d + AmmOff.magic) = MAGIC_MRET ∧
+        readPubkey s (keyPtr lpPfl) = readPubkey s (d + AmmOff.lpPfl) ∧
+        (SpanValid d AmmOff.size →
+          post.readU32 (d + AmmOff.magic) = MAGIC_MRET ∧
+          post.readU32 (d + AmmOff.status) = 0 ∧
+          post.readU64 (d + AmmOff.seq) = reqSeq ∧
+          post.readU64 (d + AmmOff.quotesBase + 8) ≤ maxQty)) := by
   have hDisp := entry_ok_iff.mp hEntry
-  exact ⟨certified_elf_refines_dispatch_ok art obs hDisp,
-    oracleAmm_config_requires_authority hDisp⟩
+  have hEq := dispatch_eq_of_opcode hOp
+  refine ⟨certified_elf_refines_dispatch_ok art obs hDisp, ?_, ?_, ?_⟩
+  · by_cases h0 : op = 0
+    · exact Or.inl h0
+    · by_cases h2 : op = 2
+      · exact Or.inr (Or.inl h2)
+      · by_cases h3 : op = 3
+        · exact Or.inr (Or.inr (Or.inl h3))
+        · by_cases h4 : op = 4
+          · exact Or.inr (Or.inr (Or.inr h4))
+          · rw [hEq] at hDisp
+            simp [h0, h2, h3, h4, SolanaM.fail] at hDisp
+  · intro h0
+    subst h0
+    exact init_parsed_authority (by simpa [hEq] using hDisp)
+  · intro h2
+    subst h2
+    obtain ⟨ctx, feed, lp, ix, prog, d, seq, qty, hP, hD, hS, hQ, hM, hK, hPost⟩ :=
+      oracleAmm_match_bounds_and_return_header (by simpa [hEq] using hDisp)
+    exact ⟨ctx, feed, lp, ix, prog, d, seq, qty, hP, hD, hS, hQ, hM, hK, fun hv =>
+      let ⟨m, st, sq, fl, _⟩ := hPost hv
+      ⟨m, st, sq, fl⟩⟩
 
 /-- Unknown/retired opcodes (`op ∉ {0, 2, 3, 4}`, including Op 1) deterministically halt with
 `PErr.invalidInstruction` (`≠ 0`) on the certified sBPF ELF binary with unchanged account memory. -/
 theorem certified_oracleAmm_unknown_opcode_rejects {env opts}
-    (art : StrictElfArtifact env ``OracleAmmMatcher.entrypoint opts)
+    (art : StrictElfArtifact env ``OracleAmmMatcher.entrypoint opts expectedElfSize expectedSha256Hex)
     {lowerPriv : Input → Ptr → Prop} {op : UInt8} {x : Input} {s : SvmState}
     (obs : CursorScratchRuntimeObligations art OracleAmmMatcher.dispatch lowerPriv x s)
     (hOp : OpcodeInput op x.ptr s)
@@ -156,21 +201,22 @@ theorem certified_oracleAmm_unknown_opcode_rejects {env opts}
 
 /-- Persistent `Chain` commit lift for any succeeding `OracleAmmMatcher.dispatch` transaction. -/
 theorem certified_oracleAmm_chain_txn_commit {env opts}
-    (art : StrictElfArtifact env ``OracleAmmMatcher.entrypoint opts)
+    (art : StrictElfArtifact env ``OracleAmmMatcher.entrypoint opts expectedElfSize expectedSha256Hex)
     {lowerPriv : Input → Ptr → Prop} {c : Chain} {progId : Pubkey} {metas : List TxAccMeta}
-    {signers : List Pubkey} {ix : ByteArray} {cpi : VerifyCpiHandler} {x : Input} {post : SvmState}
-    (hPtr : x.ptr = ACC_MEM_LO)
+    {signers : List Pubkey} {ix : ByteArray} {cpi : VerifyCpiHandler} {initSp : UInt64}
+    {x : Input} {post : SvmState} (hPtr : x.ptr = ACC_MEM_LO)
     (obs : CursorScratchRuntimeObligations art OracleAmmMatcher.dispatch lowerPriv x
-      (serializeTxWithCpi c metas signers ix progId cpi))
+      (serializeTxWithCpiSp c metas signers ix progId cpi initSp))
     (hOk : OracleAmmMatcher.dispatch ACC_MEM_LO
-      (serializeTxWithCpi c metas signers ix progId cpi) = .ok () post)
+      (serializeTxWithCpiSp c metas signers ix progId cpi initSp) = .ok () post)
     (hFit : CommitSlotsInAccMem c metas signers post) :
     ∃ (a : LoadedArtifact) (z : Output),
-      a.elfBytes = art.result.elfBytes ∧ a.sha256Hex = toHex art.elfSha256 ∧
+      a.elfBytes = art.result.elfBytes ∧ a.elfBytes.size = expectedElfSize ∧
+      a.sha256Hex = expectedSha256Hex ∧
       ArtifactBinding a art.result.insns art.result.optProg.rodata ∧
       MachineHalts art.result.insns art.result.optProg.rodata x z ∧ z.retCode = 0 ∧
       commitTx c metas signers (machineSvmState z) =
-        executeChainTxnWithCpi c progId OracleAmmMatcher.dispatch metas signers ix cpi ∧
+        executeChainTxnWithCpiSp c progId OracleAmmMatcher.dispatch metas signers ix cpi initSp ∧
       (∀ n, (machineRun art.result.insns art.result.optProg.rodata n (initState x)).status ≠ .trapped) ∧
       (∀ other, MachineHalts art.result.insns art.result.optProg.rodata x other → other = z) :=
   lift_chain_txn_to_certified_elf art hPtr obs hOk hFit

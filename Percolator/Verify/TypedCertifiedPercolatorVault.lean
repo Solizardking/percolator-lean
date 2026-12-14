@@ -77,7 +77,7 @@ theorem dispatch_eq_of_opcode {op : UInt8} {input : Ptr} {s : SvmState}
 `PercolatorVault.entrypoint` (Op 5): lifts `handleRequestWithdrawVault_delayed_exists` to the
 exact strict-certified sBPF ELF binary bound to its SHA-256 digest. -/
 theorem certified_percolatorVault_request_delayed_exists {env opts}
-    (art : StrictElfArtifact env ``PercolatorVault.entrypoint opts)
+    (art : StrictElfArtifact env ``PercolatorVault.entrypoint opts expectedElfSize expectedSha256Hex)
     {lowerPriv : Input → Ptr → Prop} {x : Input} (r : ReqAccs) (mkts : List AccountView)
     (ix : LeanSVM.ByteSlice) (progId : Ptr) (s : SvmState)
     (obs : CursorScratchRuntimeObligations art PercolatorVault.dispatch lowerPriv x s)
@@ -101,7 +101,7 @@ theorem certified_percolatorVault_request_delayed_exists {env opts}
 clamping, full-burn receipt clearing, and SPL payout) to the exact strict-certified sBPF ELF
 binary bound to its SHA-256 digest. -/
 theorem certified_percolatorVault_withdraw_delayed_exists {env opts}
-    (art : StrictElfArtifact env ``PercolatorVault.entrypoint opts)
+    (art : StrictElfArtifact env ``PercolatorVault.entrypoint opts expectedElfSize expectedSha256Hex)
     {lowerPriv : Input → Ptr → Prop} {nAccounts : UInt64} {x : Input}
     (a : Accs) (mkts : List AccountView) (ix : LeanSVM.ByteSlice) (progId : Ptr) (s : SvmState)
     (obs : CursorScratchRuntimeObligations art PercolatorVault.dispatch lowerPriv x s)
@@ -148,7 +148,7 @@ theorem certified_percolatorVault_withdraw_delayed_exists {env opts}
 /-- Unknown opcodes (`op ≥ 9`) deterministically halt with `PErr.invalidInstruction` (`≠ 0`)
 on the certified sBPF ELF binary while leaving all account memory unchanged. -/
 theorem certified_percolatorVault_unknown_opcode_rejects {env opts}
-    (art : StrictElfArtifact env ``PercolatorVault.entrypoint opts)
+    (art : StrictElfArtifact env ``PercolatorVault.entrypoint opts expectedElfSize expectedSha256Hex)
     {lowerPriv : Input → Ptr → Prop} {op : UInt8} {x : Input} {s : SvmState}
     (obs : CursorScratchRuntimeObligations art PercolatorVault.dispatch lowerPriv x s)
     (hOp : OpcodeInput op x.ptr s) (hGe : 9 ≤ op.toNat) :
@@ -191,21 +191,22 @@ theorem certified_percolatorVault_unknown_opcode_rejects {env opts}
 
 /-- Persistent `Chain` commit lift for any succeeding `PercolatorVault.dispatch` transaction. -/
 theorem certified_percolatorVault_chain_txn_commit {env opts}
-    (art : StrictElfArtifact env ``PercolatorVault.entrypoint opts)
+    (art : StrictElfArtifact env ``PercolatorVault.entrypoint opts expectedElfSize expectedSha256Hex)
     {lowerPriv : Input → Ptr → Prop} {c : Chain} {progId : Pubkey} {metas : List TxAccMeta}
-    {signers : List Pubkey} {ix : ByteArray} {cpi : VerifyCpiHandler} {x : Input} {post : SvmState}
-    (hPtr : x.ptr = ACC_MEM_LO)
+    {signers : List Pubkey} {ix : ByteArray} {cpi : VerifyCpiHandler} {initSp : UInt64}
+    {x : Input} {post : SvmState} (hPtr : x.ptr = ACC_MEM_LO)
     (obs : CursorScratchRuntimeObligations art PercolatorVault.dispatch lowerPriv x
-      (serializeTxWithCpi c metas signers ix progId cpi))
+      (serializeTxWithCpiSp c metas signers ix progId cpi initSp))
     (hOk : PercolatorVault.dispatch ACC_MEM_LO
-      (serializeTxWithCpi c metas signers ix progId cpi) = .ok () post)
+      (serializeTxWithCpiSp c metas signers ix progId cpi initSp) = .ok () post)
     (hFit : CommitSlotsInAccMem c metas signers post) :
     ∃ (a : LoadedArtifact) (z : Output),
-      a.elfBytes = art.result.elfBytes ∧ a.sha256Hex = toHex art.elfSha256 ∧
+      a.elfBytes = art.result.elfBytes ∧ a.elfBytes.size = expectedElfSize ∧
+      a.sha256Hex = expectedSha256Hex ∧
       ArtifactBinding a art.result.insns art.result.optProg.rodata ∧
       MachineHalts art.result.insns art.result.optProg.rodata x z ∧ z.retCode = 0 ∧
       commitTx c metas signers (machineSvmState z) =
-        executeChainTxnWithCpi c progId PercolatorVault.dispatch metas signers ix cpi ∧
+        executeChainTxnWithCpiSp c progId PercolatorVault.dispatch metas signers ix cpi initSp ∧
       (∀ n, (machineRun art.result.insns art.result.optProg.rodata n (initState x)).status ≠ .trapped) ∧
       (∀ other, MachineHalts art.result.insns art.result.optProg.rodata x other → other = z) :=
   lift_chain_txn_to_certified_elf art hPtr obs hOk hFit
