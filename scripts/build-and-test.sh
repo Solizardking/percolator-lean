@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-echo "=== 0. Check for orphaned Lean modules ==="
+echo "=== 0. Check for orphaned Lean modules & certified artifact index ==="
 python3 -B scripts/check_orphans.py
+python3 -B scripts/check_certified_artifacts.py
 
 echo "=== 1. Build the typed core, companion programs, and companion proofs ==="
 lake build Percolator Percolator.Core.Dispatch Percolator.Matcher Percolator.OracleAdapter \
@@ -49,6 +50,9 @@ LEAN_PATH="${LEAN_SVM_LIB}:.lake/build/lib/lean" \
 
 LEAN_PATH="${LEAN_SVM_LIB}:.lake/build/lib/lean" \
   "${LEAN_SVM_BIN}" build Examples.Noop Examples.Noop.entrypoint -o build/noop.so --certify
+
+echo "=== 2b. Verify compiled ELF sizes and SHA-256 digests against TypedCertifiedIndex ==="
+python3 -B scripts/check_certified_artifacts.py --check-build-dir build
 
 echo "=== 3. Execute all 17 LiteSVM verification, exchange, 8-leg CU stress, reward buy-and-burn, insurance module, adversarial matcher, flip, PercolatorVault/AMM, EwmaOracle & fuzz suites (sBPF v3 / Agave 4.x) ==="
 cargo run --manifest-path svm-runner/Cargo.toml --release -- \

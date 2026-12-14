@@ -171,6 +171,7 @@ import Percolator.Verify.TypedCertifiedOracleAdapter
 import Percolator.Verify.TypedCertifiedOracleAmmMatcher
 import Percolator.Verify.TypedCertifiedPercolatorVault
 import Percolator.Verify.TypedCertifiedRewardModule
+import Percolator.Verify.TypedCertifiedIndex
 import Percolator.Verify.TypedClearDeadLegFreshWitness
 import Percolator.Verify.TypedGenesisNonFlatExits
 import Percolator.Verify.TypedGovToIncApplyWitness

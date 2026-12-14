@@ -541,6 +541,7 @@ import Percolator.Verify.TypedCertifiedOracleAdapter
 import Percolator.Verify.TypedCertifiedOracleAmmMatcher
 import Percolator.Verify.TypedCertifiedPercolatorVault
 import Percolator.Verify.TypedCertifiedRewardModule
+import Percolator.Verify.TypedCertifiedIndex
 import Percolator.Verify.TypedGovToIncApplyWitness
 import Percolator.Verify.TypedInsDelayedExitAuthExec
 import Percolator.Verify.TypedInsResolvedExitGenesis
