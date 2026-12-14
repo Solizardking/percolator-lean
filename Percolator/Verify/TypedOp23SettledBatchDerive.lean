@@ -1,10 +1,7 @@
 import Percolator.Verify.TypedOp23SettledBatchFrame
 
 /-!
-Constructive step derivation (`batchLoopInv_step`) for multi-offer (`1 ≤ k ≤ 8`) Op 23 reducing
-batches: invokes `batch_step_buildHyps`, runs `dispatchOfferCore_settled_exists`, and derives
-`BatchLoopInv B (n + 1)` plus exact `SettledTradeOutcome` strictly from step-0 `BatchStep0Hyps`
-and step-`n` `BatchLoopInv`.
+Constructive step derivation (`batchLoopInv_step`) for multi-offer (`1 ≤ k ≤ 8`) Op 23 batches.
 -/
 
 set_option autoImplicit false
@@ -22,7 +19,8 @@ open Percolator.Verify.TypedTradeWire3 (QuadFrame QuadWall)
 open Percolator.Verify.TypedOp23SettledMath Percolator.Verify.TypedOp23SettledHyps
 open Percolator.Verify.TypedOp23SettledSpMeta Percolator.Verify.TypedOp23SettledDispatchOffer
 open Percolator.Verify.TypedOp23SettledBatchModel Percolator.Verify.TypedOp23SettledBatchHyps
-open Percolator.Verify.TypedOp23SettledBatchInv Percolator.Verify.TypedOp23SettledBatchFrame
+open Percolator.Verify.TypedOp23SettledBatchInv Percolator.Verify.TypedOp23SettledBatchFresh
+open Percolator.Verify.TypedOp23SettledBatchFrame
 
 /-- Constructive derivation of iteration `n < f.k.toNat`: runs `matcherOfferRead`,
     `validateMatcherLeg`, `matcherOfferWrite`, and `dispatchOfferCore`, yielding exact
@@ -215,9 +213,12 @@ theorem batchLoopInv_step {f : MatcherFront} {sLoop sN : SvmState}
     ⟨Nat.le_trans hSpCore.2 (S.hSpU ▸ I.hSp), hRoomNext,
       SpMeta.trans I.hMeta (SpMeta.trans ⟨S.hSlU, congrArg (fun x => x.toNat % 8) S.hSpU⟩ hMetaCore),
       S.hMem0U.trans_same hMemUNext, hFreshNext,
+      fun i c hc => batch_freshMem_preserved B hn I i S.hWr S.hSpU hBelCore c hc,
       by
         rw [batchFold_succ]
         exact hOut0.1, hHtNext, hHlpNext, hMktNext, ?_, ?_, ?_, ?_,
+      batch_doneTaker_step B hn I hSibTaker hOut0,
+      batch_doneLp_step B hn I hSibLp hOut0,
       fun j hj hUnt => (hSibTaker j hj (Ne.symm (hUnt idx (Nat.lt_succ_self _)))).trans
         (I.hUntTaker j hj fun r hr => hUnt r (Nat.lt_succ_of_lt hr)),
       fun j hj hUnt => (hSibLp j hj (Ne.symm (hUnt idx (Nat.lt_succ_self _)))).trans

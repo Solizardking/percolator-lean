@@ -1,22 +1,16 @@
 import Percolator.Verify.TypedOp23SettledBatchModel
 
-/-!
-Step-0-only hypothesis bundle (`BatchStep0Hyps f sLoop`) for multi-offer (`1 ≤ k ≤ 8`) Op 23
-reducing-close batches WITHOUT `entryK = kSide`, `posPnl = 0`, `Nonempty (BatchStepReady ...)`,
-or `BatchReachable`. Every intermediate step's readiness (`SettledMultiHyps 752`) is derived
-constructively from `BatchStep0Hyps` and the previous step's post-state outcome.
--/
-
+/-! Step-0-only hypothesis bundle (`BatchStep0Hyps f sLoop`) for multi-offer (`1 ≤ k ≤ 8`) Op 23
+    reducing-close batches without `entryK = kSide`, `posPnl = 0`, or assumed `BatchStepReady`. -/
 set_option autoImplicit false
 
 namespace Percolator.Verify.TypedOp23SettledBatchHyps
 
-open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.HandlerAuto
-open LeanSVM.Verify.WireAuto Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open Percolator.Core.TradeAndLiqOps Percolator.Verify.TypedReduceOnlyOffMark
-open Percolator.Verify.TypedReduceOnlyMultiLegDispatch Percolator.Verify.TypedAdlReduceMath
+open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.HandlerAuto LeanSVM.Verify.WireAuto
+open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
+open Percolator.Verify.TypedReduceOnlyOffMark Percolator.Verify.TypedReduceOnlyMultiLegDispatch
+open Percolator.Verify.TypedAdlReduceMath Percolator.Verify.TypedMatcherBatchLoop Percolator.Verify.TypedOp23BatchTypes
 open Percolator.Verify.TypedGeneralLiveness (SyncFits)
-open Percolator.Verify.TypedMatcherBatchLoop Percolator.Verify.TypedOp23BatchTypes
 open Percolator.Verify.TypedTradeWire3 (QuadFrame QuadWall)
 open Percolator.Verify.TypedOp23SettledMath Percolator.Verify.TypedOp23SettledBatchModel
 
@@ -33,6 +27,8 @@ structure BatchStep0Offer (f : MatcherFront) (sLoop : SvmState) (i : Fin f.k.toN
   freshCtx : Ptr
   freshRd0 : sLoop.readU64 (o.argsBuf + TradeArgs.freshCtxOff) = freshCtx
   freshNz : freshCtx ≠ 0
+  freshAbove : o.argsBuf.toNat + 40 ≤ freshCtx.toNat
+  freshHi : freshCtx.toNat + 40 ≤ f.ctxBuf.toNat
   pxRange0 : 0 < (sLoop.readU64 (f.mcData + 16 + UInt64.ofNat i.val * 16)).toNat ∧
     (sLoop.readU64 (f.mcData + 16 + UInt64.ofNat i.val * 16)).toNat ≤ MAX_PRICE.toNat
   fqRange0 : 0 < (sLoop.readU64 (f.mcData + 16 + UInt64.ofNat i.val * 16 + 8)).toNat ∧
@@ -109,8 +105,9 @@ def BatchStep0Offer.lpSlot {f : MatcherFront} {sLoop : SvmState} {i : Fin f.k.to
 def BatchStep0Offer.toFold {f : MatcherFront} {sLoop : SvmState} {i : Fin f.k.toNat}
     (O : BatchStep0Offer f sLoop i) : BatchFoldOffer := ⟨O.M0, O.LL0, O.LS0, O.o.mode, O.o.takerIsLong, O.fq0, O.px0⟩
 
-/-- Pure step-0 batch invariants (`1 ≤ k ≤ 8`), eliminating assumed `BatchStepReady` and
-    `BatchReachable`: every intermediate step `j` is derived from `BatchStep0Hyps` + step `j-1`. -/
+private abbrev satSub (a b : UInt64) : UInt64 := if a ≥ b then a - b else 0
+
+/-- Pure step-0 batch invariants (`1 ≤ k ≤ 8`), deriving every intermediate step constructively. -/
 structure BatchStep0Hyps (f : MatcherFront) (sLoop : SvmState) where
   hkPos : 1 ≤ f.k.toNat
   hkMax : f.k.toNat ≤ 8
@@ -129,19 +126,15 @@ structure BatchStep0Hyps (f : MatcherFront) (sLoop : SvmState) where
   hlpRd0 : PortfolioHeader.read sLoop f.lpData = Hlp0
   off : (i : Fin f.k.toNat) → BatchStep0Offer f sLoop i
   mktDisj : ∀ i j : Fin f.k.toNat, i ≠ j →
-    spansDisjoint (AccountView.dataPtr (off i).o.mkt) MktOff.size
-      (AccountView.dataPtr (off j).o.mkt) MktOff.size
+    spansDisjoint (AccountView.dataPtr (off i).o.mkt) MktOff.size (AccountView.dataPtr (off j).o.mkt) MktOff.size
   midDisj : ∀ i j : Fin f.k.toNat, i ≠ j → (off i).M0.marketId ≠ (off j).M0.marketId
   slotDisjTaker : ∀ i j : Fin f.k.toNat, i ≠ j → (off i).takerSlot ≠ (off j).takerSlot
   slotDisjLp : ∀ i j : Fin f.k.toNat, i ≠ j → (off i).lpSlot ≠ (off j).lpSlot
-  ixNotWall : ∀ i : Fin f.k.toNat, ∀ x,
-    inSpan ((off i).o.ixPtr + (2 + UInt64.ofNat i.val * 18)) 18 x →
+  ixNotWall : ∀ i : Fin f.k.toNat, ∀ x, inSpan ((off i).o.ixPtr + (2 + UInt64.ofNat i.val * 18)) 18 x →
     ¬ BatchWall f.dData f.takerData f.lpData (fun r => AccountView.dataPtr (off r).o.mkt) x
-  mcNotWall : ∀ i : Fin f.k.toNat, ∀ x,
-    inSpan (f.mcData + 16 + UInt64.ofNat i.val * 16) 16 x →
+  mcNotWall : ∀ i : Fin f.k.toNat, ∀ x, inSpan (f.mcData + 16 + UInt64.ofNat i.val * 16) 16 x →
     ¬ BatchWall f.dData f.takerData f.lpData (fun r => AccountView.dataPtr (off r).o.mkt) x
-  mktKeyNotWall : ∀ i : Fin f.k.toNat, ∀ x,
-    inSpan (AccountView.keyPtr (off i).o.mkt) 32 x →
+  mktKeyNotWall : ∀ i : Fin f.k.toNat, ∀ x, inSpan (AccountView.keyPtr (off i).o.mkt) 32 x →
     ¬ BatchWall f.dData f.takerData f.lpData (fun r => AccountView.dataPtr (off r).o.mkt) x
   settleL : ∀ i : Fin f.k.toNat,
     let st := batchFold sLoop.slot D0 Ht0 Hlp0 (fun r => (off r).toFold) i.val (Nat.le_of_lt i.isLt)
@@ -156,33 +149,29 @@ structure BatchStep0Hyps (f : MatcherFront) (sLoop : SvmState) where
     let HL := batchHdrL st.2.1 st.2.2 (off i).o.mode (off i).o.takerIsLong
     let O := off i
     O.LL0.rawBasis = sideRedVal O.M0.oiLong O.M0.rawBasisLong O.LL0.rawBasis O.fq0 →
-    (if (settleFullH O.M0 HL O.LL0).totalMm ≥ (settleFullL O.M0 HL O.LL0 sLoop.slot).cachedMm
-      then (settleFullH O.M0 HL O.LL0).totalMm - (settleFullL O.M0 HL O.LL0 sLoop.slot).cachedMm else 0).toNat +
-      O.M0.minMm.toNat < 2 ^ 64
+    (satSub (settleFullH O.M0 HL O.LL0).totalMm
+      (settleFullL O.M0 HL O.LL0 sLoop.slot).cachedMm).toNat + O.M0.minMm.toNat < 2 ^ 64
   fullImL : ∀ i : Fin f.k.toNat,
     let st := batchFold sLoop.slot D0 Ht0 Hlp0 (fun r => (off r).toFold) i.val (Nat.le_of_lt i.isLt)
     let HL := batchHdrL st.2.1 st.2.2 (off i).o.mode (off i).o.takerIsLong
     let O := off i
     O.LL0.rawBasis = sideRedVal O.M0.oiLong O.M0.rawBasisLong O.LL0.rawBasis O.fq0 →
-    (if (settleFullH O.M0 HL O.LL0).totalIm ≥ (settleFullL O.M0 HL O.LL0 sLoop.slot).cachedIm
-      then (settleFullH O.M0 HL O.LL0).totalIm - (settleFullL O.M0 HL O.LL0 sLoop.slot).cachedIm else 0).toNat +
-      O.M0.minMm.toNat < 2 ^ 64
+    (satSub (settleFullH O.M0 HL O.LL0).totalIm
+      (settleFullL O.M0 HL O.LL0 sLoop.slot).cachedIm).toNat + O.M0.minMm.toNat < 2 ^ 64
   fullMmS : ∀ i : Fin f.k.toNat,
     let st := batchFold sLoop.slot D0 Ht0 Hlp0 (fun r => (off r).toFold) i.val (Nat.le_of_lt i.isLt)
     let M1 := settleFullM (off i).M0 (batchHdrL st.2.1 st.2.2 (off i).o.mode (off i).o.takerIsLong) (off i).LL0
     let HS := batchHdrS st.2.1 st.2.2 (off i).o.mode (off i).o.takerIsLong
     (off i).LS0.rawBasis = sideRedVal (off i).M0.oiShort (off i).M0.rawBasisShort (off i).LS0.rawBasis (off i).fq0 →
-    (if (settleFullH M1 HS (off i).LS0).totalMm ≥ (settleFullL M1 HS (off i).LS0 sLoop.slot).cachedMm
-      then (settleFullH M1 HS (off i).LS0).totalMm - (settleFullL M1 HS (off i).LS0 sLoop.slot).cachedMm else 0).toNat +
-      (off i).M0.minMm.toNat < 2 ^ 64
+    (satSub (settleFullH M1 HS (off i).LS0).totalMm
+      (settleFullL M1 HS (off i).LS0 sLoop.slot).cachedMm).toNat + (off i).M0.minMm.toNat < 2 ^ 64
   fullImS : ∀ i : Fin f.k.toNat,
     let st := batchFold sLoop.slot D0 Ht0 Hlp0 (fun r => (off r).toFold) i.val (Nat.le_of_lt i.isLt)
     let M1 := settleFullM (off i).M0 (batchHdrL st.2.1 st.2.2 (off i).o.mode (off i).o.takerIsLong) (off i).LL0
     let HS := batchHdrS st.2.1 st.2.2 (off i).o.mode (off i).o.takerIsLong
     (off i).LS0.rawBasis = sideRedVal (off i).M0.oiShort (off i).M0.rawBasisShort (off i).LS0.rawBasis (off i).fq0 →
-    (if (settleFullH M1 HS (off i).LS0).totalIm ≥ (settleFullL M1 HS (off i).LS0 sLoop.slot).cachedIm
-      then (settleFullH M1 HS (off i).LS0).totalIm - (settleFullL M1 HS (off i).LS0 sLoop.slot).cachedIm else 0).toNat +
-      (off i).M0.minMm.toNat < 2 ^ 64
+    (satSub (settleFullH M1 HS (off i).LS0).totalIm
+      (settleFullL M1 HS (off i).LS0 sLoop.slot).cachedIm).toNat + (off i).M0.minMm.toNat < 2 ^ 64
   fitsRedL : ∀ i : Fin f.k.toNat,
     let st := batchFold sLoop.slot D0 Ht0 Hlp0 (fun r => (off r).toFold) i.val (Nat.le_of_lt i.isLt)
     let HL := batchHdrL st.2.1 st.2.2 (off i).o.mode (off i).o.takerIsLong
@@ -248,7 +237,8 @@ structure BatchStep0Hyps (f : MatcherFront) (sLoop : SvmState) where
     let M3 := postTradeMkt O.M0 HL HS O.LL0 O.LS0 O.fq0
     let Hpost := postTradeHdrL O.M0 HL HS O.LL0 O.LS0 O.fq0 O.px0 sLoop.slot
     O.px0 ≠ 0 → O.px0 < O.M0.markPrice → ∀ t : SvmState,
-    t.stackSp.toNat ≤ STACK_MEM_HI.toNat →
+    t.stackSp.toNat ≤ O.freshCtx.toNat →
+    (∀ c : UInt64, c.toNat + 8 ≤ 40 → t.readU64 (O.freshCtx + c) = sLoop.readU64 (O.freshCtx + c)) →
     MemBelowBoundOr f.ctxBuf.toNat sLoop t
       (BatchWall f.dData f.takerData f.lpData (fun r => AccountView.dataPtr (off r).o.mkt)) →
     PortfolioHeader.read t pL = Hpost →
@@ -256,6 +246,11 @@ structure BatchStep0Hyps (f : MatcherFront) (sLoop : SvmState) where
       (settleFullL O.M0 HL O.LL0 sLoop.slot) M3
       (sideRedVal O.M0.oiLong O.M0.rawBasisLong O.LL0.rawBasis O.fq0) sLoop.slot →
     Market.read t (AccountView.dataPtr O.o.mkt) = M3 →
+    (∀ r : Fin f.k.toNat, r.val < i.val →
+      Leg.read t (legPtrAt pL (if offerTakerBuys O.o.mode O.o.takerIsLong then (off r).lpSlot else (off r).takerSlot)) =
+        if offerTakerBuys O.o.mode O.o.takerIsLong then
+          batchPostLpLeg sLoop.slot D0 Ht0 Hlp0 (fun q => (off q).toFold) r
+        else batchPostTakerLeg sLoop.slot D0 Ht0 Hlp0 (fun q => (off q).toFold) r) →
     (∀ j : UInt64, j.toNat < 8 →
       (∀ r : Fin f.k.toNat, r.val ≤ i.val →
         (if offerTakerBuys O.o.mode O.o.takerIsLong then (off r).lpSlot else (off r).takerSlot) ≠ j) →
@@ -273,7 +268,8 @@ structure BatchStep0Hyps (f : MatcherFront) (sLoop : SvmState) where
     let M3 := postTradeMkt O.M0 HL HS O.LL0 O.LS0 O.fq0
     let Hpost := postTradeHdrS O.M0 HL HS O.LL0 O.LS0 O.fq0 O.px0 sLoop.slot
     O.px0 ≠ 0 → O.px0 > O.M0.markPrice → ∀ t : SvmState,
-    t.stackSp.toNat ≤ STACK_MEM_HI.toNat →
+    t.stackSp.toNat ≤ O.freshCtx.toNat →
+    (∀ c : UInt64, c.toNat + 8 ≤ 40 → t.readU64 (O.freshCtx + c) = sLoop.readU64 (O.freshCtx + c)) →
     MemBelowBoundOr f.ctxBuf.toNat sLoop t
       (BatchWall f.dData f.takerData f.lpData (fun r => AccountView.dataPtr (off r).o.mkt)) →
     PortfolioHeader.read t pS = Hpost →
@@ -281,6 +277,11 @@ structure BatchStep0Hyps (f : MatcherFront) (sLoop : SvmState) where
       (settleFullL M1 HS O.LS0 sLoop.slot) M3
       (sideRedVal O.M0.oiShort O.M0.rawBasisShort O.LS0.rawBasis O.fq0) sLoop.slot →
     Market.read t (AccountView.dataPtr O.o.mkt) = M3 →
+    (∀ r : Fin f.k.toNat, r.val < i.val →
+      Leg.read t (legPtrAt pS (if offerTakerBuys O.o.mode O.o.takerIsLong then (off r).takerSlot else (off r).lpSlot)) =
+        if offerTakerBuys O.o.mode O.o.takerIsLong then
+          batchPostTakerLeg sLoop.slot D0 Ht0 Hlp0 (fun q => (off q).toFold) r
+        else batchPostLpLeg sLoop.slot D0 Ht0 Hlp0 (fun q => (off q).toFold) r) →
     (∀ j : UInt64, j.toNat < 8 →
       (∀ r : Fin f.k.toNat, r.val ≤ i.val →
         (if offerTakerBuys O.o.mode O.o.takerIsLong then (off r).takerSlot else (off r).lpSlot) ≠ j) →

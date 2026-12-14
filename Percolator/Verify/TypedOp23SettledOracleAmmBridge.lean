@@ -262,7 +262,7 @@ theorem build_settledMultiHyps_postCpi {sM sQuote tM sC : SvmState} {f : Matcher
         have hg := pre.multiGateL fq px range h0 hCmp t
           ⟨(mem.weaken (fun _ h => Or.inr h)).trans_same
             ((ht.1.to_memStackOr (Nat.le_trans spLe stackRoom.2)).weaken (fun _ h => Or.inl h)),
-            Nat.le_trans ht.2 spLe⟩
+            Nat.le_trans ht.2 freshLe⟩
         rw [slotEq] at hp hl ⊢
         exact hg (freshWords t ht) (arrayWords t ht) hp hl hm
           (fun j hj hn => (hs j hj hn).trans (legL j hj)),
@@ -270,7 +270,7 @@ theorem build_settledMultiHyps_postCpi {sM sQuote tM sC : SvmState} {f : Matcher
         have hg := pre.multiGateS fq px range h0 hCmp t
           ⟨(mem.weaken (fun _ h => Or.inr h)).trans_same
             ((ht.1.to_memStackOr (Nat.le_trans spLe stackRoom.2)).weaken (fun _ h => Or.inl h)),
-            Nat.le_trans ht.2 spLe⟩
+            Nat.le_trans ht.2 freshLe⟩
         rw [slotEq] at hp hl ⊢
         exact hg (freshWords t ht) (arrayWords t ht) hp hl hm
           (fun j hj hn => (hs j hj hn).trans (legS j hj)) }

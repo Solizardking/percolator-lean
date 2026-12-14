@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedOp23SettledBatchInv
+import Percolator.Verify.TypedOp23SettledBatchFresh
 
 /-!
 Frame and readiness-construction helpers for derived-readiness Op 23 reducing batches:
@@ -20,7 +20,7 @@ open Percolator.Verify.TypedTradeWire3 (QuadFrame QuadWall)
 open Percolator.Verify.TypedOp23SettledMath Percolator.Verify.TypedOp23SettledHyps
 open Percolator.Verify.TypedOp23SettledSpMeta
 open Percolator.Verify.TypedOp23SettledBatchModel Percolator.Verify.TypedOp23SettledBatchHyps
-open Percolator.Verify.TypedOp23SettledBatchInv
+open Percolator.Verify.TypedOp23SettledBatchInv Percolator.Verify.TypedOp23SettledBatchFresh
 
 theorem findLeg_found_mid {p : Ptr} {mid slot : UInt64} {s : SvmState}
     (hFind : findLegLoop p mid 0 s = .ok slot s) (hSlot : slot.toNat < 8) :
@@ -249,14 +249,14 @@ def batch_step_buildHyps {f : MatcherFront} {sLoop sN : SvmState}
           payL := hSlU0 ▸ B.payL idx, recvS := hSlU0 ▸ B.recvS idx,
           freshNz := fun _ _ => O.freshNz,
           multiGateL := fun h0 hLt t hBt hPt hLt' hMt hSib => by
-            have hSpT : t.stackSp.toNat ≤ STACK_MEM_HI.toNat :=
-              Nat.le_trans hBt.2 (Nat.le_trans (hWrF.2.1 ▸ I.hSp) (Nat.le_trans B.ctxAbove hCtxLe))
             have hMemT : MemBelowBoundOr f.ctxBuf.toNat sLoop t BW :=
               hMem0U.trans_same (fun x hx => hBt.1 x fun h => hx (h.elim
                 (fun hlt => Or.inl (Nat.lt_of_lt_of_le hlt (Nat.le_trans (hWrF.2.1 ▸ I.hSp) B.ctxAbove)))
                 (fun hw => Or.inr (quadWall_sub_batchWall idx O.o.mode O.o.takerIsLong hw))))
             rw [hSlU0] at hPt hLt' ⊢
-            refine B.multiGateL idx h0 hLt t hSpT hMemT hPt hLt' hMt fun j hj hUnt =>
+            refine B.multiGateL idx h0 hLt t (batch_sp_le_fresh B I idx hWrF.2.1 hBt)
+              (batch_freshMem_preserved B hn I idx hWr hWrF.2.1 hBt) hMemT hPt hLt' hMt
+              (batch_done_leg_L B hn I hWrMem hSib) fun j hj hUnt =>
               batch_untouched_leg hn hWrMem O.quad.pfL (by
                 unfold BatchStep0Offer.lpSlot BatchStep0Offer.takerSlot
                 cases offerTakerBuys (B.off ⟨n, hn⟩).o.mode (B.off ⟨n, hn⟩).o.takerIsLong
@@ -269,14 +269,14 @@ def batch_step_buildHyps {f : MatcherFront} {sLoop sN : SvmState}
                 · simp only [offerLongPfl, hb, ↓reduceIte] at hU ⊢
                   exact I.hUntLp k hk hU) hSib hj hUnt,
           multiGateS := fun h0 hGt t hBt hPt hLt' hMt hSib => by
-            have hSpT : t.stackSp.toNat ≤ STACK_MEM_HI.toNat :=
-              Nat.le_trans hBt.2 (Nat.le_trans (hWrF.2.1 ▸ I.hSp) (Nat.le_trans B.ctxAbove hCtxLe))
             have hMemT : MemBelowBoundOr f.ctxBuf.toNat sLoop t BW :=
               hMem0U.trans_same (fun x hx => hBt.1 x fun h => hx (h.elim
                 (fun hlt => Or.inl (Nat.lt_of_lt_of_le hlt (Nat.le_trans (hWrF.2.1 ▸ I.hSp) B.ctxAbove)))
                 (fun hw => Or.inr (quadWall_sub_batchWall idx O.o.mode O.o.takerIsLong hw))))
             rw [hSlU0] at hPt hLt' ⊢
-            refine B.multiGateS idx h0 hGt t hSpT hMemT hPt hLt' hMt fun j hj hUnt =>
+            refine B.multiGateS idx h0 hGt t (batch_sp_le_fresh B I idx hWrF.2.1 hBt)
+              (batch_freshMem_preserved B hn I idx hWr hWrF.2.1 hBt) hMemT hPt hLt' hMt
+              (batch_done_leg_S B hn I hWrMem hSib) fun j hj hUnt =>
               batch_untouched_leg hn hWrMem O.quad.pfS (by
                 unfold BatchStep0Offer.lpSlot BatchStep0Offer.takerSlot
                 cases offerTakerBuys (B.off ⟨n, hn⟩).o.mode (B.off ⟨n, hn⟩).o.takerIsLong

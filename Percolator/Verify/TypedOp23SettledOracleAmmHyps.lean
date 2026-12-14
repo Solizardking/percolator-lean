@@ -183,7 +183,7 @@ structure SettledMatcherPreCoreHyps (d m pL pS mktKey freshCtx ctx : Ptr)
     let M3 := postTradeMkt M HL HS LL LS qty
     let Hpost := postTradeHdrL M HL HS LL LS qty execPrice s.slot
     ∀ t : SvmState, (MemStackOr s t (fun x => QuadWall d m pL pS x ∨ inSpan ctx AmmOff.size x) ∧
-      t.stackSp.toNat ≤ s.stackSp.toNat) →
+      t.stackSp.toNat ≤ freshCtx.toNat) →
       (t.readU64 (freshCtx + 0) = f.progId ∧ t.readU64 (freshCtx + 8) = f.mktArr ∧
         t.readU64 (freshCtx + 16) = f.k ∧ t.readU64 (freshCtx + 24) = f.afterMkts ∧
         t.readU64 (freshCtx + 32) = (if f.n > 6 + f.k then f.n - (6 + f.k) else 0)) →
@@ -207,7 +207,7 @@ structure SettledMatcherPreCoreHyps (d m pL pS mktKey freshCtx ctx : Ptr)
     let M3 := postTradeMkt M HL HS LL LS qty
     let Hpost := postTradeHdrS M HL HS LL LS qty execPrice s.slot
     ∀ t : SvmState, (MemStackOr s t (fun x => QuadWall d m pL pS x ∨ inSpan ctx AmmOff.size x) ∧
-      t.stackSp.toNat ≤ s.stackSp.toNat) →
+      t.stackSp.toNat ≤ freshCtx.toNat) →
       (t.readU64 (freshCtx + 0) = f.progId ∧ t.readU64 (freshCtx + 8) = f.mktArr ∧
         t.readU64 (freshCtx + 16) = f.k ∧ t.readU64 (freshCtx + 24) = f.afterMkts ∧
         t.readU64 (freshCtx + 32) = (if f.n > 6 + f.k then f.n - (6 + f.k) else 0)) →

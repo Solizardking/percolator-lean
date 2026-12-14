@@ -51,10 +51,19 @@ theorem batch_settle_settled_derived_exists {f : MatcherFront} {sLoop : SvmState
           (fun r => (B.off r).toFold) i.val (Nat.le_of_lt i.isLt)
         let pL := offerLongPfl f.takerData f.lpData O.o.mode O.o.takerIsLong
         let pS := offerShortPfl f.takerData f.lpData O.o.mode O.o.takerIsLong
-        SettledTradeOutcome f.dData (AccountView.dataPtr O.o.mkt) pL pS O.fq0 O.px0 sLoop.slot
-          pre.1 O.M0 (batchHdrL pre.2.1 pre.2.2 O.o.mode O.o.takerIsLong)
-          (batchHdrS pre.2.1 pre.2.2 O.o.mode O.o.takerIsLong)
-          O.LL0 O.LS0 O.slotL O.slotS (st ⟨i.val + 1, Nat.succ_lt_succ i.isLt⟩) := by
+        let sPre := st ⟨i.val, Nat.lt_succ_of_lt i.isLt⟩
+        let sPost := st ⟨i.val + 1, Nat.succ_lt_succ i.isLt⟩
+        ∃ (u : SvmState),
+          matcherOfferRead f.ctxBuf (UInt64.ofNat i.val) sPre = .ok O.o sPre ∧
+          validateMatcherLeg (O.o.mcData + 16 + UInt64.ofNat i.val * 16) O.o.maxQty O.o.limitPrice
+            (if offerTakerBuys O.o.mode O.o.takerIsLong then 1 else 0) sPre = .ok (O.px0, O.fq0) sPre ∧
+          matcherOfferWrite O.o O.px0 O.fq0 sPre = .ok () u ∧
+          dispatchOfferCore f.dData (AccountView.dataPtr O.o.mkt) f.takerData f.lpData
+            O.o.argsBuf O.o.mode O.o.takerIsLong u = .ok () sPost ∧
+          SettledTradeOutcome f.dData (AccountView.dataPtr O.o.mkt) pL pS O.fq0 O.px0 sLoop.slot
+            pre.1 O.M0 (batchHdrL pre.2.1 pre.2.2 O.o.mode O.o.takerIsLong)
+            (batchHdrS pre.2.1 pre.2.2 O.o.mode O.o.takerIsLong)
+            O.LL0 O.LS0 O.slotL O.slotS sPost := by
   have hBuild : ∀ (n : Nat) (hn : n ≤ f.k.toNat),
       ∃ (st : Fin (n + 1) → SvmState),
         st ⟨0, Nat.zero_lt_succ _⟩ = sLoop ∧
@@ -122,9 +131,7 @@ theorem batch_settle_settled_derived_exists {f : MatcherFront} {sLoop : SvmState
         hLeg, hWr, hCore⟩)
     (batch_k_preserved B hInvF)
   rw [h0] at hLoop
-  refine ⟨st, h0, hLoop, hInvF.hDex, hInvF.hHt, hInvF.hHlp, fun i => ?_⟩
-  obtain ⟨_, _, _, _, _, hOut⟩ := hSteps i
-  exact hOut
+  exact ⟨st, h0, hLoop, hInvF.hDex, hInvF.hHt, hInvF.hHlp, hSteps⟩
 
 /-- **Issue #145 Headline B (Direct `sC`/`sLoop` Form)**:
     Full compiled `handleTradeWithMatcher` + `Core.dispatch` + `Core.entrypoint` for ANY `1 ≤ k ≤ 8`
@@ -159,10 +166,19 @@ theorem dispatch_op23_reducing_batch_settled_exists {input : Ptr} {s sM sC sLoop
           (fun r => (B.off r).toFold) i.val (Nat.le_of_lt i.isLt)
         let pL := offerLongPfl f.takerData f.lpData O.o.mode O.o.takerIsLong
         let pS := offerShortPfl f.takerData f.lpData O.o.mode O.o.takerIsLong
-        SettledTradeOutcome f.dData (AccountView.dataPtr O.o.mkt) pL pS O.fq0 O.px0 sLoop.slot
-          pre.1 O.M0 (batchHdrL pre.2.1 pre.2.2 O.o.mode O.o.takerIsLong)
-          (batchHdrS pre.2.1 pre.2.2 O.o.mode O.o.takerIsLong)
-          O.LL0 O.LS0 O.slotL O.slotS (st ⟨i.val + 1, Nat.succ_lt_succ i.isLt⟩) := by
+        let sPre := st ⟨i.val, Nat.lt_succ_of_lt i.isLt⟩
+        let sPost := st ⟨i.val + 1, Nat.succ_lt_succ i.isLt⟩
+        ∃ (u : SvmState),
+          matcherOfferRead f.ctxBuf (UInt64.ofNat i.val) sPre = .ok O.o sPre ∧
+          validateMatcherLeg (O.o.mcData + 16 + UInt64.ofNat i.val * 16) O.o.maxQty O.o.limitPrice
+            (if offerTakerBuys O.o.mode O.o.takerIsLong then 1 else 0) sPre = .ok (O.px0, O.fq0) sPre ∧
+          matcherOfferWrite O.o O.px0 O.fq0 sPre = .ok () u ∧
+          dispatchOfferCore f.dData (AccountView.dataPtr O.o.mkt) f.takerData f.lpData
+            O.o.argsBuf O.o.mode O.o.takerIsLong u = .ok () sPost ∧
+          SettledTradeOutcome f.dData (AccountView.dataPtr O.o.mkt) pL pS O.fq0 O.px0 sLoop.slot
+            pre.1 O.M0 (batchHdrL pre.2.1 pre.2.2 O.o.mode O.o.takerIsLong)
+            (batchHdrS pre.2.1 pre.2.2 O.o.mode O.o.takerIsLong)
+            O.LL0 O.LS0 O.slotL O.slotS sPost := by
   have hHdr := validateMatcherHeader_of_oracleAmm hMag hStat hSeq
   obtain ⟨st, h0, hLoop, hDex, hHt, hHlp, hOuts⟩ := batch_settle_settled_derived_exists B
   have hHandler : handleTradeWithMatcher input s = .ok () (st ⟨f.k.toNat, Nat.lt_succ_self _⟩) := by
@@ -212,10 +228,19 @@ theorem dispatch_op23_reducing_batch_settled_of_cpiReady {input : Ptr} {s sM : S
           (fun r => (B.off r).toFold) i.val (Nat.le_of_lt i.isLt)
         let pL := offerLongPfl f.takerData f.lpData O.o.mode O.o.takerIsLong
         let pS := offerShortPfl f.takerData f.lpData O.o.mode O.o.takerIsLong
-        SettledTradeOutcome f.dData (AccountView.dataPtr O.o.mkt) pL pS O.fq0 O.px0 sLoop.slot
-          pre.1 O.M0 (batchHdrL pre.2.1 pre.2.2 O.o.mode O.o.takerIsLong)
-          (batchHdrS pre.2.1 pre.2.2 O.o.mode O.o.takerIsLong)
-          O.LL0 O.LS0 O.slotL O.slotS (st ⟨i.val + 1, Nat.succ_lt_succ i.isLt⟩) := by
+        let sPre := st ⟨i.val, Nat.lt_succ_of_lt i.isLt⟩
+        let sPost := st ⟨i.val + 1, Nat.succ_lt_succ i.isLt⟩
+        ∃ (u : SvmState),
+          matcherOfferRead f.ctxBuf (UInt64.ofNat i.val) sPre = .ok O.o sPre ∧
+          validateMatcherLeg (O.o.mcData + 16 + UInt64.ofNat i.val * 16) O.o.maxQty O.o.limitPrice
+            (if offerTakerBuys O.o.mode O.o.takerIsLong then 1 else 0) sPre = .ok (O.px0, O.fq0) sPre ∧
+          matcherOfferWrite O.o O.px0 O.fq0 sPre = .ok () u ∧
+          dispatchOfferCore f.dData (AccountView.dataPtr O.o.mkt) f.takerData f.lpData
+            O.o.argsBuf O.o.mode O.o.takerIsLong u = .ok () sPost ∧
+          SettledTradeOutcome f.dData (AccountView.dataPtr O.o.mkt) pL pS O.fq0 O.px0 sLoop.slot
+            pre.1 O.M0 (batchHdrL pre.2.1 pre.2.2 O.o.mode O.o.takerIsLong)
+            (batchHdrS pre.2.1 pre.2.2 O.o.mode O.o.takerIsLong)
+            O.LL0 O.LS0 O.slotL O.slotS sPost := by
   obtain ⟨sC, hCpi⟩ := matcherCpi_exists cpiReady cpiCall
   obtain ⟨hMag, hStat, hSeq⟩ := hdrOk sC hCpi
   obtain ⟨sLoop, hSetup, ⟨B⟩⟩ := setupOk sC hCpi

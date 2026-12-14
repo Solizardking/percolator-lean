@@ -29,6 +29,8 @@ structure BatchLoopInv {f : MatcherFront} {sLoop : SvmState}
     (BatchWall f.dData f.takerData f.lpData (fun r => AccountView.dataPtr (B.off r).o.mkt))
   hFresh : ∀ i : Fin f.k.toNat,
     sN.readU64 ((B.off i).o.argsBuf + TradeArgs.freshCtxOff) = (B.off i).freshCtx
+  hFreshMem : ∀ i : Fin f.k.toNat, ∀ c : UInt64, c.toNat + 8 ≤ 40 →
+    sN.readU64 ((B.off i).freshCtx + c) = sLoop.readU64 ((B.off i).freshCtx + c)
   hDex : Dex.read sN f.dData =
     (batchFold sLoop.slot B.D0 B.Ht0 B.Hlp0 (fun r => (B.off r).toFold) n hn).1
   hHt : PortfolioHeader.read sN f.takerData =
@@ -49,6 +51,12 @@ structure BatchLoopInv {f : MatcherFront} {sLoop : SvmState}
   hFindS : ∀ i : Fin f.k.toNat, n ≤ i.val →
     findLegLoop (offerShortPfl f.takerData f.lpData (B.off i).o.mode (B.off i).o.takerIsLong)
       (B.off i).M0.marketId 0 sN = .ok (B.off i).slotS sN
+  hDoneTaker : ∀ r : Fin f.k.toNat, r.val < n →
+    Leg.read sN (legPtrAt f.takerData (B.off r).takerSlot) =
+      batchPostTakerLeg sLoop.slot B.D0 B.Ht0 B.Hlp0 (fun q => (B.off q).toFold) r
+  hDoneLp : ∀ r : Fin f.k.toNat, r.val < n →
+    Leg.read sN (legPtrAt f.lpData (B.off r).lpSlot) =
+      batchPostLpLeg sLoop.slot B.D0 B.Ht0 B.Hlp0 (fun q => (B.off q).toFold) r
   hUntTaker : ∀ j : UInt64, j.toNat < 8 →
     (∀ r : Fin f.k.toNat, r.val < n → (B.off r).takerSlot ≠ j) →
     Leg.read sN (legPtrAt f.takerData j) = Leg.read sLoop (legPtrAt f.takerData j)
@@ -60,9 +68,10 @@ structure BatchLoopInv {f : MatcherFront} {sLoop : SvmState}
 theorem batchLoopInv_zero {f : MatcherFront} {sLoop : SvmState} (B : BatchStep0Hyps f sLoop) :
     BatchLoopInv B 0 (Nat.zero_le _) sLoop :=
   ⟨Nat.le_refl _, by simpa only [Nat.sub_zero] using B.room0, .refl _, fun _ _ => rfl,
-   fun i => (B.off i).freshRd0, B.dRd0, B.htRd0, B.hlpRd0,
+   fun i => (B.off i).freshRd0, fun _ _ _ => rfl, B.dRd0, B.htRd0, B.hlpRd0,
    fun i _ => (B.off i).mRd0, fun i _ => (B.off i).lRd0, fun i _ => (B.off i).sRd0,
    fun i _ => (B.off i).findL0, fun i _ => (B.off i).findS0,
+   fun _ h => absurd h (Nat.not_lt_zero _), fun _ h => absurd h (Nat.not_lt_zero _),
    fun _ _ _ => rfl, fun _ _ _ => rfl⟩
 
 theorem batch_argsBuf_eq {f : MatcherFront} {sLoop : SvmState} (B : BatchStep0Hyps f sLoop)

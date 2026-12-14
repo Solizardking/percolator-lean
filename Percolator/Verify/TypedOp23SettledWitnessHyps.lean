@@ -148,8 +148,12 @@ def wBatchHyps : BatchStep0Hyps wFront wStateLoop where
     rw [(wStep0_px_fq i).1] at hLt
     dsimp only [wStep0Offer] at hLt
     exact absurd hLt (by decide)
-  multiGateS := fun i _ _ t hSpT _ _ hLt' _ hUnt => by
+  multiGateS := fun i _ _ t hSpF _ _ _ hLt' _ _ hUnt => by
     have hBuys : offerTakerBuys wOffer0.mode wOffer0.takerIsLong = false := rfl
+    have hSpT : t.stackSp.toNat ≤ STACK_MEM_HI.toNat :=
+      Nat.le_trans hSpF (by
+        dsimp only [wStep0Offer]
+        decide)
     have hPfS : PFrame wDDataV (AccountView.dataPtr wMktAccV) wLpDataV :=
       ⟨by decide, by decide, by decide, by decide, by decide, by decide⟩
     rw [(wStep0_px_fq i).1]

@@ -74,6 +74,28 @@ theorem batchFold_succ {k : Nat} (curSlot : UInt64) (D0 : Dex) (Ht0 Hlp0 : Portf
     batchFold curSlot D0 Ht0 Hlp0 off (n + 1) hn =
       batchStepState st.1 st.2.1 st.2.2 f.M f.LL f.LS f.mode f.takerIsLong f.qty f.px curSlot := rfl
 
+def batchPostTakerLeg {k : Nat} (curSlot : UInt64) (D0 : Dex) (Ht0 Hlp0 : PortfolioHeader)
+    (off : Fin k → BatchFoldOffer) (r : Fin k) : Leg :=
+  let st := batchFold curSlot D0 Ht0 Hlp0 off r.val (Nat.le_of_lt r.isLt)
+  let f := off r
+  if offerTakerBuys f.mode f.takerIsLong then
+    postTradeLegS f.M (batchHdrL st.2.1 st.2.2 f.mode f.takerIsLong)
+      (batchHdrS st.2.1 st.2.2 f.mode f.takerIsLong) f.LL f.LS f.qty curSlot
+  else
+    postTradeLegL f.M (batchHdrL st.2.1 st.2.2 f.mode f.takerIsLong)
+      (batchHdrS st.2.1 st.2.2 f.mode f.takerIsLong) f.LL f.LS f.qty curSlot
+
+def batchPostLpLeg {k : Nat} (curSlot : UInt64) (D0 : Dex) (Ht0 Hlp0 : PortfolioHeader)
+    (off : Fin k → BatchFoldOffer) (r : Fin k) : Leg :=
+  let st := batchFold curSlot D0 Ht0 Hlp0 off r.val (Nat.le_of_lt r.isLt)
+  let f := off r
+  if offerTakerBuys f.mode f.takerIsLong then
+    postTradeLegL f.M (batchHdrL st.2.1 st.2.2 f.mode f.takerIsLong)
+      (batchHdrS st.2.1 st.2.2 f.mode f.takerIsLong) f.LL f.LS f.qty curSlot
+  else
+    postTradeLegS f.M (batchHdrL st.2.1 st.2.2 f.mode f.takerIsLong)
+      (batchHdrS st.2.1 st.2.2 f.mode f.takerIsLong) f.LL f.LS f.qty curSlot
+
 /-- Union of all account memory spans written by any offer `i : Fin k` in the batch. -/
 def BatchWall {k : Nat} (d taker lp : Ptr) (mktData : Fin k → Ptr) (x : Ptr) : Prop :=
   inSpan d DexOff.size x ∨ inSpan taker PflOff.size x ∨ inSpan lp PflOff.size x ∨
@@ -241,14 +263,10 @@ theorem matcherOfferRead_of_agree {ctx i : Ptr} {o : MatcherOffer} {s t : SvmSta
     matcherOfferRead ctx i t = .ok o t := by
   unfold matcherOfferRead loadU64 loadU8 rawLoadU64 rawLoadU8 at hRead ⊢
   simp only [Bind.bind, SolanaM.bind, Pure.pure, SolanaM.pure, SvmStep.ok.injEq, and_true] at hRead ⊢
-  have hK := hCtx 24 (by decide)
-  have hIx := hCtx 0 (by decide)
-  have hMa := hCtx 8 (by decide)
-  have hMc := hCtx 16 (by decide)
-  have hAb := hCtx 32 (by decide)
   have hIxEq : s.readU64 (ctx + 0) = o.ixPtr := congrArg MatcherOffer.ixPtr hRead
   have hMaEq : s.readU64 (ctx + 8) = o.mktArr := congrArg MatcherOffer.mktArr hRead
-  rw [hK, hIx, hMa, hMc, hAb, hMaEq, hIxEq, hMkt, hMode, hSide, hMax, hLim, ← hMaEq, ← hIxEq]
+  rw [hCtx 24 (by decide), hCtx 0 (by decide), hCtx 8 (by decide), hCtx 16 (by decide),
+    hCtx 32 (by decide), hMaEq, hIxEq, hMkt, hMode, hSide, hMax, hLim, ← hMaEq, ← hIxEq]
   exact hRead
 
 /-- Helper to extract `Below s t W` for an 8-byte word above `s.stackSp` and outside `W`. -/

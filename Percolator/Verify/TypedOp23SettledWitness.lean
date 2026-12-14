@@ -86,7 +86,7 @@ private theorem extract_k1_settled {input : Ptr} {s sM sC sLoop : SvmState} {f :
         (batchHdrS B.Ht0 B.Hlp0 O.o.mode O.o.takerIsLong) O.LL0 O.LS0 O.slotL O.slotS sPost := by
   obtain ⟨st, _, hHandler, hDisp, hEntry, _, _, _, hOuts⟩ :=
     dispatch_op23_reducing_batch_settled_exists front hCpi hMag hStat hSeq hSetup B parse len opcode
-  have hOut0 := hOuts ⟨0, B.hkPos⟩
+  obtain ⟨_, _, _, _, _, hOut0⟩ := hOuts ⟨0, B.hkPos⟩
   have hEq : st ⟨0 + 1, Nat.succ_lt_succ B.hkPos⟩ = st ⟨f.k.toNat, Nat.lt_succ_self _⟩ := by
     congr 1
     exact Fin.ext hk1.symm

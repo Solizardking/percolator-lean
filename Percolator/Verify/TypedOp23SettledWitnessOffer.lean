@@ -116,6 +116,10 @@ def wStep0Offer (i : Fin wFront.k.toNat) : BatchStep0Offer wFront wStateLoop i :
     freshCtx := wFreshCtxV
     freshRd0 := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
     freshNz := by decide
+    freshAbove := by decide
+    freshHi := by
+      rw [h.2.2.2.2.1]
+      decide
     pxRange0 := by
       rw [hPx]
       decide
