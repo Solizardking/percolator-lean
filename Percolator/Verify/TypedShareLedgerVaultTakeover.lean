@@ -85,33 +85,37 @@ theorem originalSlot_owner_region {ι : Type} (L : OriginalSlotLayout ι) (i : �
   have lamports := L.lamportsPtr_toNat i
   unfold inSpan at hit
   rw [owner] at hit
-  constructor
-  · unfold OriginalSlotLayout.inWindow OriginalSlotLayout.capacity
-    change _ ≤ _ ∧ _ < _ + (32 : Nat) at hit
-    omega
-  · intro lamport
-    unfold inSpan at lamport
-    rw [lamports] at lamport
-    change _ ≤ _ ∧ _ < _ + (32 : Nat) at hit
-    change _ ≤ _ ∧ _ < _ + (8 : Nat) at lamport
-    omega
+  have h32 : (32 : Ptr).toNat = 32 := rfl
+  have h8 : (8 : Ptr).toNat = 8 := rfl
+  refine ⟨by
+    unfold OriginalSlotLayout.inWindow OriginalSlotLayout.capacity
+    omega, fun lamport => ?_⟩
+  unfold inSpan at lamport
+  rw [lamports] at lamport
+  omega
+
+private theorem originalSlot_owner_of_mem {ι : Type} {L : OriginalSlotLayout ι}
+    {progId : Pubkey} {s t : SvmState} (i : ι)
+    (frame : ∀ x, L.inWindow i x → ¬ inSpan (L.lamportsPtr i) 8 x → t.mem x = s.mem x)
+    (owner : readPubkey s (L.ownerPtr i) = progId) :
+    readPubkey t (L.ownerPtr i) = progId := by
+  have same : readPubkey t (L.ownerPtr i) = readPubkey s (L.ownerPtr i) :=
+    readPubkey_eq_of_memEqRange (by
+      rw [L.ownerPtr_toNat]
+      have := L.fits i
+      omega) fun x hit =>
+      have r := originalSlot_owner_region L i hit
+      frame x r.1 r.2
+  exact same.trans owner
 
 /-- One external CPI preserves the owner of a caller-owned original slot. -/
 theorem originalSlot_cpi_owned_owner {ι : Type} {L : OriginalSlotLayout ι}
     {progId : Pubkey} {call : CpiCallArgs} {s t : SvmState} (i : ι)
     (env : CpiAgaveStrict progId s.cpiHandler) (step : OriginalSlotCall L call s t)
     (before : L.Capacity s) (owner : readPubkey s (L.ownerPtr i) = progId) :
-    readPubkey t (L.ownerPtr i) = progId := by
-  have frame := originalSlot_cpi_owned_frame env step.ok step.direct step.bounded step.binding before owner
-  have same : readPubkey t (L.ownerPtr i) = readPubkey s (L.ownerPtr i) := by
-    apply readPubkey_eq_of_memEqRange (by
-      rw [L.ownerPtr_toNat]
-      have := L.fits i
-      omega)
-    intro x hit
-    have region := originalSlot_owner_region L i hit
-    exact frame x region.1 region.2
-  exact same.trans owner
+    readPubkey t (L.ownerPtr i) = progId :=
+  originalSlot_owner_of_mem i
+    (originalSlot_cpi_owned_frame env step.ok step.direct step.bounded step.binding before owner) owner
 
 /-- Caller-owned bytes survive both calls, except for independently creditable lamports. -/
 theorem takeover_two_cpis_owned_frame {ι : Type} {L : OriginalSlotLayout ι}
@@ -121,25 +125,15 @@ theorem takeover_two_cpis_owned_frame {ι : Type} {L : OriginalSlotLayout ι}
     (scratch : MemStackOr s1 s2 (fun _ => False)) (before : L.Capacity s0)
     (owner : readPubkey s0 (L.ownerPtr i) = progId) :
     ∀ x, L.inWindow i x → ¬ inSpan (L.lamportsPtr i) 8 x → s3.mem x = s0.mem x := by
-  have cap1 := (originalSlot_cpi_preserves call1.ok call1.direct call1.bounded call1.binding before).1
-  have cap2 := originalSlot_capacity_of_stack_frame scratch cap1
-  have owner1 := originalSlot_cpi_owned_owner i env1 call1 before owner
-  have owner2 : readPubkey s2 (L.ownerPtr i) = progId := by
-    have same : readPubkey s2 (L.ownerPtr i) = readPubkey s1 (L.ownerPtr i) := by
-      apply readPubkey_eq_of_memEqRange (by
-        rw [L.ownerPtr_toNat]
-        have := L.fits i
-        omega)
-      intro x hit
-      exact originalSlot_stack_bytes scratch i x (originalSlot_owner_region L i hit).1
-    exact same.trans owner1
-  have frame1 := originalSlot_cpi_owned_frame env1 call1.ok call1.direct call1.bounded
-    call1.binding before owner
-  have frame2 := originalSlot_cpi_owned_frame env2 call2.ok call2.direct call2.bounded
-    call2.binding cap2 owner2
+  have cap2 := originalSlot_capacity_of_stack_frame scratch
+    (originalSlot_cpi_preserves call1.ok call1.direct call1.bounded call1.binding before).1
+  have owner2 := originalSlot_owner_of_mem i (fun x hx _ => originalSlot_stack_bytes scratch i x hx)
+    (originalSlot_cpi_owned_owner i env1 call1 before owner)
   intro x inside noLamports
-  exact (frame2 x inside noLamports).trans
-    ((originalSlot_stack_bytes scratch i x inside).trans (frame1 x inside noLamports))
+  exact (originalSlot_cpi_owned_frame env2 call2.ok call2.direct call2.bounded call2.binding cap2
+    owner2 x inside noLamports).trans ((originalSlot_stack_bytes scratch i x inside).trans
+    (originalSlot_cpi_owned_frame env1 call1.ok call1.direct call1.bounded call1.binding before
+      owner x inside noLamports))
 
 /-- A single external call preserves caller-owned bytes outside the lamports cell. -/
 theorem takeover_one_cpi_owned_frame {ι : Type} {L : OriginalSlotLayout ι}
@@ -161,49 +155,12 @@ theorem takeover_counter_ledger_reads {ι : Type} {L : OriginalSlotLayout ι}
       s.readU64 (L.dataPtr i + PvOff.totalPendingShares) := by
   exact vault_takeover_counter_reads span counter
 
-private theorem takeover_scale_pure (a b : UInt64) : PureM (OracleAdapter.scaleU64ToE6 a b) := by
-  unfold OracleAdapter.scaleU64ToE6
-  exact SvmPeel.PureOp.pureM
-
-private theorem takeover_scale_ceil_pure (a b : UInt64) :
-    PureM (OracleAdapter.scaleU64ToE6Ceil a b) := by
-  haveI : ∀ a b, SvmPeel.PureOp (OracleAdapter.scaleU64ToE6 a b) :=
-    fun a b => ⟨takeover_scale_pure a b⟩
-  unfold OracleAdapter.scaleU64ToE6Ceil
-  exact SvmPeel.PureOp.pureM
-
-private theorem takeover_div_pure (a b c : UInt64) : PureM (OracleAdapter.divU128By64 a b c) := by
-  unfold OracleAdapter.divU128By64
-  exact SvmPeel.PureOp.pureM
-
-private theorem takeover_div_ceil_pure (a b c : UInt64) : PureM (OracleAdapter.divU128By64Ceil a b c) := by
-  haveI : ∀ a b c, SvmPeel.PureOp (OracleAdapter.divU128By64 a b c) :=
-    fun a b c => ⟨takeover_div_pure a b c⟩
-  unfold OracleAdapter.divU128By64Ceil
-  exact SvmPeel.PureOp.pureM
-
-private theorem takeover_scale128_pure (a b c : UInt64) : PureM (OracleAdapter.scaleU128ToE6 a b c) := by
-  haveI : ∀ a b, SvmPeel.PureOp (OracleAdapter.scaleU64ToE6 a b) :=
-    fun a b => ⟨takeover_scale_pure a b⟩
-  haveI : ∀ a b c, SvmPeel.PureOp (OracleAdapter.divU128By64 a b c) :=
-    fun a b c => ⟨takeover_div_pure a b c⟩
-  unfold OracleAdapter.scaleU128ToE6
-  exact SvmPeel.PureOp.pureM
-
 private theorem takeover_parse_feed_pure (feed : AccountView) (a b c : Ptr) (ft : UInt8)
     (p q : Bool) (m cs ct : UInt64) :
     PureM (OracleAdapter.parseOracleFeed feed a b c ft p q m cs ct) := by
-  haveI : ∀ a b, SvmPeel.PureOp (OracleAdapter.scaleU64ToE6 a b) :=
-    fun a b => ⟨takeover_scale_pure a b⟩
-  haveI : ∀ a b, SvmPeel.PureOp (OracleAdapter.scaleU64ToE6Ceil a b) :=
-    fun a b => ⟨takeover_scale_ceil_pure a b⟩
-  haveI : ∀ a b c, SvmPeel.PureOp (OracleAdapter.divU128By64 a b c) :=
-    fun a b c => ⟨takeover_div_pure a b c⟩
-  haveI : ∀ a b c, SvmPeel.PureOp (OracleAdapter.divU128By64Ceil a b c) :=
-    fun a b c => ⟨takeover_div_ceil_pure a b c⟩
-  haveI : ∀ a b c, SvmPeel.PureOp (OracleAdapter.scaleU128ToE6 a b c) :=
-    fun a b c => ⟨takeover_scale128_pure a b c⟩
-  unfold OracleAdapter.parseOracleFeed
+  unfold OracleAdapter.parseOracleFeed OracleAdapter.scaleU128ToE6
+    OracleAdapter.scaleU64ToE6Ceil OracleAdapter.scaleU64ToE6
+    OracleAdapter.divU128By64Ceil OracleAdapter.divU128By64
   dsimp only
   repeat'
     first
@@ -211,16 +168,22 @@ private theorem takeover_parse_feed_pure (feed : AccountView) (a b c : Ptr) (ft 
     | refine PureM.bind SvmPeel.PureOp.pureM fun _ => ?_
     | refine PureM.ite _ (fun _ => ?_) fun _ => ?_
 
+private instance (d mid i n) :
+    SvmPeel.PureOp (OracleAmmMatcher.findAmmMarketSlotLoop d mid i n) :=
+  ⟨Percolator.Verify.TypedOracleAmmSpecs.pure_findAmmMarketSlotLoop d mid i n⟩
+
+private instance (feed : AccountView) (a b c : Ptr) (ft : UInt8) (p q : Bool) (m cs ct : Ptr) :
+    SvmPeel.PureOp (OracleAdapter.parseOracleFeed feed a b c ft p q m cs ct) :=
+  ⟨takeover_parse_feed_pure feed a b c ft p q m cs ct⟩
+
+private instance (d mid i) : SvmPeel.PureOp (pvLegRawByMid d mid i) :=
+  ⟨Percolator.Verify.TypedVaultAmmRewards.pure_pvLegRawByMid d mid i⟩
+
 /-- The live-spot prefix preserves runtime CPI configuration. -/
 theorem takeover_spot_config_core {ammData mData : Ptr} {feed : AccountView} {mid gap : UInt64}
     {s t : SvmState} (_room : 128 ≤ s.stackSp.toNat) (_hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
     (run : pvTakeoverSpotGap ammData mData feed mid s = .ok gap t) :
     t.cpiHandler = s.cpiHandler ∧ t.linkedCalleeProgs = s.linkedCalleeProgs := by
-  haveI : ∀ d mid i n, SvmPeel.PureOp (OracleAmmMatcher.findAmmMarketSlotLoop d mid i n) :=
-    fun d mid i n => ⟨Percolator.Verify.TypedOracleAmmSpecs.pure_findAmmMarketSlotLoop d mid i n⟩
-  haveI : ∀ feed a b c ft p q m cs ct,
-      SvmPeel.PureOp (OracleAdapter.parseOracleFeed feed a b c ft p q m cs ct) :=
-    fun feed a b c ft p q m cs ct => ⟨takeover_parse_feed_pure feed a b c ft p q m cs ct⟩
   let Cfg {α : Type} (m : SolanaM α) : Prop :=
     ∀ s a t, m s = .ok a t → t.cpiHandler = s.cpiHandler ∧ t.linkedCalleeProgs = s.linkedCalleeProgs
   have cPure {α : Type} {m : SolanaM α} (h : PureM m) : Cfg m := fun s a t r => by
@@ -235,79 +198,37 @@ theorem takeover_spot_config_core {ammData mData : Ptr} {feed : AccountView} {mi
     split
     · exact h1 ‹p›
     · exact h2 ‹¬ p›
-  have cAlloc (sz : Ptr) : Cfg (stackAlloc sz) := fun _ _ _ r => by
-    cases r
-    exact ⟨rfl, rfl⟩
-  have cClock (p : Ptr) : Cfg (sysGetClock p) := fun _ _ _ r => by
-    unfold sysGetClock at r
-    split at r
-    · cases r
-      exact ⟨rfl, rfl⟩
-    · split at r
-      · cases r
-      · cases r
-        exact ⟨rfl, rfl⟩
   have cMulDiv (a b d : UInt64) : Cfg (Math.mulDiv64 a b d) := fun s q t r => by
     rcases MathSpecs.mulDiv64_state_eq a b d q s t r with rfl | rfl
-    · exact ⟨rfl, rfl⟩
-    · exact ⟨rfl, rfl⟩
-  have cMulDivCeil (a b d : UInt64) : Cfg (Math.mulDiv64Ceil a b d) := by
-    unfold Math.mulDiv64Ceil
+    all_goals exact ⟨rfl, rfl⟩
+  have cClock (p : Ptr) : Cfg (sysGetClock p) := fun _ _ _ r => by
+    unfold sysGetClock at r
+    repeat' split at r
+    all_goals cases r
+    all_goals exact ⟨rfl, rfl⟩
+  have cCfg : Cfg (pvTakeoverSpotGap ammData mData feed mid) := by
+    unfold pvTakeoverSpotGap OracleAdapter.getClockSlotAndTs Math.mulDiv64Ceil
     repeat'
       first
       | exact cPure SvmPeel.PureOp.pureM
-      | exact cMulDiv _ _ _
-      | refine cBind ?_ (fun _ => ?_)
-      | refine cIte _ (fun _ => ?_) (fun _ => ?_)
-  have cfg : Cfg (pvTakeoverSpotGap ammData mData feed mid) := by
-    unfold pvTakeoverSpotGap OracleAdapter.getClockSlotAndTs
-    repeat'
-      first
-      | exact cPure SvmPeel.PureOp.pureM
-      | exact cAlloc _
       | exact cClock _
       | exact cMulDiv _ _ _
-      | exact cMulDivCeil _ _ _
+      | exact fun _ _ _ r => by
+          cases r
+          exact ⟨rfl, rfl⟩
       | refine cBind ?_ (fun _ => ?_)
       | refine cIte _ (fun _ => ?_) (fun _ => ?_)
-  exact cfg s gap t run
+  exact cCfg s gap t run
 
 /-- The live-spot prefix consumes stack scratch and leaves all account memory unchanged. -/
 theorem takeover_spot_stack {ammData mData : Ptr} {feed : AccountView} {mid gap : UInt64}
     {s t : SvmState} (room : 128 ≤ s.stackSp.toNat) (hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
     (run : pvTakeoverSpotGap ammData mData feed mid s = .ok gap t) :
     SymExec.SymFrame (fun _ => False) s t ∧ MathSpecs.StackStep s t 128 := by
-  haveI : ∀ d mid i n, SvmPeel.PureOp (OracleAmmMatcher.findAmmMarketSlotLoop d mid i n) :=
-    fun d mid i n => ⟨Percolator.Verify.TypedOracleAmmSpecs.pure_findAmmMarketSlotLoop d mid i n⟩
-  haveI : ∀ feed a b c ft p q m cs ct,
-      SvmPeel.PureOp (OracleAdapter.parseOracleFeed feed a b c ft p q m cs ct) :=
-    fun feed a b c ft p q m cs ct => ⟨takeover_parse_feed_pure feed a b c ft p q m cs ct⟩
   unfold pvTakeoverSpotGap at run
   svm_symexec +split run using [OracleAdapter.getClockSlotAndTs]
   all_goals
     refine ⟨?_, hstack.mono (by decide)⟩
-    svm_frame_close
-
-/-- A successful handler reaches liquidation after an account-memory-preserving prefix. -/
-theorem takeover_handler_liquidate_prefix {input : Ptr} {s t : SvmState}
-    (room : 256 ≤ s.stackSp.toNat) (hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
-    (run : handleVaultTakeoverLiquidate input s = .ok () t) :
-    ∃ (perc : AccountView) (accs qty vk : Ptr) (bump : UInt8)
-      (trail : AccountView) (count : UInt64) (u v : SvmState),
-      MemStackOr s u (fun _ => False) ∧
-      cpiTakeoverLiquidateSigned perc accs qty vk bump trail count u = .ok () v := by
-  haveI : ∀ d mid i, SvmPeel.PureOp (pvLegRawByMid d mid i) :=
-    fun d mid i => ⟨Percolator.Verify.TypedVaultAmmRewards.pure_pvLegRawByMid d mid i⟩
-  unfold handleVaultTakeoverLiquidate at run
-  svm_symexec run using [checkPvVault, PercolatorVault.requireNonDup, checkSplTokenProg, pvPubkeyIsZero]
-  obtain ⟨gap, g, gapRun, run⟩ := (bind_ok_iff ..).mp run
-  have gapEffects := takeover_spot_stack (by omega) hi gapRun
-  have gapFrame := gapEffects.1
-  have gapStack := gapEffects.2
-  svm_symexec +split run
-  all_goals
-    obtain ⟨_, v, first, _⟩ := (bind_ok_iff ..).mp run
-    refine ⟨_, _, _, _, _, _, _, _, v, ?_, first⟩
     svm_frame_close
 
 /-- The liquidation helper reaches its signed syscall, including the trailing-account branch. -/
@@ -385,16 +306,14 @@ theorem originalSlot_expected_infos_bind {ι : Type} {L : OriginalSlotLayout ι}
     rcases List.mem_cons.mp member with head | tail
     · subst info
       obtain ⟨i, rfl⟩ := slots a List.mem_cons_self
+      have h16 : (16 : Ptr).toNat = 16 := rfl
       refine ⟨i, rfl, rfl, rfl, rfl, ?_⟩
       change (p + 16).toNat + 8 ≤ STACK_MEM_HI.toNat
-      rw [u64_add_toNat_noWrap (by
-        change p.toNat + 16 < 2 ^ 64
-        omega)]
-      change p.toNat + 16 + 8 ≤ STACK_MEM_HI.toNat
+      rw [u64_add_toNat_noWrap (by omega), h16]
       omega
-    · have addr : (p + 56).toNat = p.toNat + 56 :=
-        u64_add_ofNat_toNat_noWrap (k := 56) (by omega)
-      apply ih (p := p + 56) (by omega) (fun b hb => slots b (List.mem_cons_of_mem a hb)) info tail
+    · have h56 : (56 : Ptr).toNat = 56 := rfl
+      have addr : (p + 56).toNat = p.toNat + 56 := u64_add_toNat_noWrap (by omega)
+      exact ih (p := p + 56) (by omega) (fun b hb => slots b (List.mem_cons_of_mem a hb)) info tail
 
 /-- A concrete marshaling specification supplies all original-slot bindings. -/
 theorem originalSlot_wire_bind {ι : Type} {L : OriginalSlotLayout ι}
@@ -406,6 +325,23 @@ theorem originalSlot_wire_bind {ι : Type} {L : OriginalSlotLayout ι}
   rw [wire.infos]
   exact originalSlot_expected_infos_bind wire.infosEnd slots
 
+private theorem stack_frame_of_wire {s u : SvmState} {call : CpiCallArgs} {program : AccountView}
+    {ix : LeanSVM.ByteSlice} {entries : List MetaEntry} {views : List AccountView}
+    (hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
+    (wire : CpiInvokeSpec s u call program ix entries views) :
+    MemStackOr s u (fun _ => False) := by
+  intro x outside
+  apply wire.above x
+  have above : STACK_MEM_HI.toNat ≤ x.toNat := Nat.le_of_not_gt (fun low => outside (Or.inl low))
+  omega
+
+private theorem accWindow_of_originalSlot {ι : Type} {L : OriginalSlotLayout ι}
+    {a : AccountView} (slot : ∃ i, a = L.slotPtr i) : AccWindow a := by
+  obtain ⟨i, rfl⟩ := slot
+  refine ⟨L.above i, ?_⟩
+  have := L.fits i
+  omega
+
 /-- Marshaling and signed invocation preserve the original capacity without reparsing slots. -/
 theorem originalSlot_wire_capacity {ι : Type} {L : OriginalSlotLayout ι}
     {s u t : SvmState} {call : CpiCallArgs} {program : AccountView} {ix : LeanSVM.ByteSlice}
@@ -416,15 +352,271 @@ theorem originalSlot_wire_capacity {ι : Type} {L : OriginalSlotLayout ι}
     (ok : CpiInvokeAuto.SignedCpiCallSpec call u t)
     (direct : cpiModeOf u (call.inv u) = .direct)
     (bounded : CpiTxReallocBounded L u.cpiHandler)
-    (before : L.Capacity s) : L.Capacity t := by
-  have prep : MemStackOr s u (fun _ => False) := by
-    intro x outside
-    apply wire.above x
-    have above : STACK_MEM_HI.toNat ≤ x.toNat := by
-      exact Nat.le_of_not_gt (fun low => outside (Or.inl low))
+    (before : L.Capacity s) : L.Capacity t :=
+  (originalSlot_cpi_preserves ok direct bounded (originalSlot_wire_bind wire slots)
+    (originalSlot_capacity_of_stack_frame (stack_frame_of_wire hi wire) before)).1
+
+private theorem peel_bind_nil {P : SvmState → Prop} {s : SvmState} (h : P s) :
+    ∃ s', (pure () : SolanaM Unit) s = .ok () s' ∧ P s' :=
+  ⟨s, rfl, h⟩
+
+private theorem peel_bind_step {act next : SolanaM Unit} {P : SvmState → Prop} {s : SvmState}
+    (s1 : SvmState) (h1 : act s = .ok () s1) (h2 : ∃ s', next s1 = .ok () s' ∧ P s') :
+    ∃ s', (act >>= fun _ => next) s = .ok () s' ∧ P s' := by
+  obtain ⟨s', hn, hp⟩ := h2
+  exact ⟨s', (bind_ok_iff ..).mpr ⟨(), s1, h1, hn⟩, hp⟩
+
+private theorem cpi_budget_of_alloc {s s1 : SvmState} {reserve buf : Ptr}
+    (room : reserve.toNat + 1 ≤ s.stackSp.toNat) (hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
+    (aligned : ((reserve + 7) &&& 0xfffffffffffffff8) = reserve)
+    (alloc : stackAlloc reserve s = .ok buf s1) :
+    CpiScratchBudget s reserve buf ∧ CpiScratchFrame buf s.stackSp s s1 ∧
+      buf.toNat + reserve.toNat = s.stackSp.toNat := by
+  have aspec := SplTokenSpecs.stackAlloc_ok aligned (Nat.le_trans (Nat.le_succ _) room) alloc
+  have bg : CpiScratchBudget s reserve buf :=
+    ⟨⟨Nat.le_trans (Nat.le_succ _) room, hi⟩, UInt64.lt_iff_toNat_lt.mpr room, aspec.1⟩
+  have bn : buf.toNat + reserve.toNat = s.stackSp.toNat := by
+    have := bg.bNat
+    have := Nat.le_trans (Nat.le_succ _) room
     omega
-  exact (originalSlot_cpi_preserves ok direct bounded (originalSlot_wire_bind wire slots)
-    (originalSlot_capacity_of_stack_frame prep before)).1
+  exact ⟨bg, CpiScratchFrame.of_alloc aligned alloc, bn⟩
+
+private def cpiAdvance (p step : Ptr) : Nat → Ptr
+  | 0 => p
+  | n + 1 => cpiAdvance (p + step) step n
+
+private theorem decode_metas_split (mem : Ptr → UInt8) (p : Ptr) (n m : Nat) :
+    decodeCpiMetas mem p (n + m) =
+      decodeCpiMetas mem p n ++ decodeCpiMetas mem (cpiAdvance p 16 n) m := by
+  induction n generalizing p with
+  | zero => simp only [Nat.zero_add, decodeCpiMetas, cpiAdvance, List.nil_append]
+  | succ n ih => simp only [Nat.succ_add, decodeCpiMetas, cpiAdvance, List.cons_append, ih]
+
+private theorem decode_infos_split (mem : Ptr → UInt8) (p : Ptr) (n m : Nat) :
+    decodeCpiInfos mem p (n + m) =
+      decodeCpiInfos mem p n ++ decodeCpiInfos mem (cpiAdvance p 56 n) m := by
+  induction n generalizing p with
+  | zero => simp only [Nat.zero_add, decodeCpiInfos, cpiAdvance, List.nil_append]
+  | succ n ih => simp only [Nat.succ_add, decodeCpiInfos, cpiAdvance, List.cons_append, ih]
+
+private theorem expected_metas_append (xs ys : List MetaEntry) :
+    expectedCpiMetasList (xs ++ ys) = expectedCpiMetasList xs ++ expectedCpiMetasList ys := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih =>
+    obtain ⟨a, w, sg⟩ := x
+    simp only [List.cons_append, expectedCpiMetasList, ih]
+
+private theorem expected_infos_append (s : SvmState) (p : Ptr) (xs ys : List AccountView) :
+    expectedCpiInfosList s p (xs ++ ys) =
+      expectedCpiInfosList s p xs ++ expectedCpiInfosList s (cpiAdvance p 56 xs.length) ys := by
+  induction xs generalizing p with
+  | nil => rfl
+  | cons x xs ih => simp only [List.cons_append, expectedCpiInfosList, List.length_cons, cpiAdvance, ih]
+
+private theorem metas_ready_append {s : SvmState} {p : Ptr} {xs ys : List MetaEntry}
+    (bound : p.toNat + 16 * (xs ++ ys).length ≤ STACK_MEM_HI.toNat)
+    (left : MetasReady s p xs) (right : MetasReady s (cpiAdvance p 16 xs.length) ys) :
+    MetasReady s p (xs ++ ys) := by
+  refine ⟨bound, ?_⟩
+  rw [List.length_append, decode_metas_split, left.2, right.2, expected_metas_append]
+
+private theorem infos_ready_append {s u : SvmState} {p : Ptr} {xs ys : List AccountView}
+    (bound : p.toNat + 56 * (xs ++ ys).length ≤ STACK_MEM_HI.toNat)
+    (left : InfosReady s u p xs) (right : InfosReady s u (cpiAdvance p 56 xs.length) ys) :
+    InfosReady s u p (xs ++ ys) := by
+  refine ⟨bound, ?_⟩
+  rw [List.length_append, decode_infos_split, left.2, right.2, expected_infos_append]
+
+private theorem cpiAdvance_offset (p step : Ptr) (n : Nat) :
+    cpiAdvance p step n = p + UInt64.ofNat n * step := by
+  induction n generalizing p with
+  | zero => simp [cpiAdvance]
+  | succ n ih =>
+    rw [cpiAdvance, ih]
+    simp only [UInt64.ofNat_add, UInt64.ofNat_one, UInt64.add_mul, UInt64.one_mul]
+    exact u64_add_assoc .. |>.trans (congrArg (p + ·) (UInt64.add_comm ..))
+
+private theorem vault_stage_append {s v z w : SvmState} {buf : Ptr}
+    {entries newEntries : List MetaEntry} {views newViews : List AccountView}
+    {budget infoBase payOff : Ptr} {maxTotal n k : Nat}
+    (bg : CpiScratchBudget s budget buf) (sc : CpiScratchFrame buf s.stackSp s v)
+    (metas : MetasReady v (buf + 40) entries) (infos : InfosReady s v (buf + infoBase) views)
+    (ne : entries.length = n) (nv : views.length = n)
+    (ne' : newEntries.length = k) (nv' : newViews.length = k) (bound : n + k ≤ maxTotal)
+    (hM : 40 + 16 * maxTotal ≤ infoBase.toNat) (hI : infoBase.toNat + 56 * maxTotal ≤ payOff.toNat)
+    (hP : payOff.toNat ≤ budget.toNat) (windows : ∀ a ∈ newViews, AccWindow a)
+    (rM : writeMetasList (buf + UInt64.ofNat (40 + 16 * n)) newEntries v = .ok () z)
+    (rI : writeInfosList (buf + UInt64.ofNat (infoBase.toNat + 56 * n)) newViews z = .ok () w) :
+    MetasReady w (buf + 40) (entries ++ newEntries) ∧
+    InfosReady s w (buf + infoBase) (views ++ newViews) ∧ CpiScratchFrame buf s.stackSp s w ∧
+      ∀ x, (buf + payOff).toNat ≤ x.toNat → w.mem x = v.mem x := by
+  have h40 : (40 : Ptr).toNat = 40 := rfl
+  have hlt : budget.toNat < 2 ^ 64 := budget.toNat_lt
+  have hi := bg.room.2
+  let mOff := UInt64.ofNat (40 + 16 * n)
+  let iOff := UInt64.ofNat (infoBase.toNat + 56 * n)
+  have hmOff : mOff.toNat = 40 + 16 * n := Nat.mod_eq_of_lt (by omega)
+  have hiOff : iOff.toNat = infoBase.toNat + 56 * n := Nat.mod_eq_of_lt (by omega)
+  have scZ := sc.step_writeMetasList (bg.fit (k := mOff) (w := 16 * newEntries.length) (by omega)) rM
+  have scW := scZ.step_writeInfosList
+    (bg.fit (k := iOff) (w := 56 * newViews.length) (by omega)) hi windows rI
+  have ms := writeMetasList_ok_spec newEntries (buf + mOff) v z
+    (bg.lim (k := mOff) (w := 16 * newEntries.length) (by omega)) rM
+  have ispec := writeInfosList_accMem_spec
+    (bg.hi (k := iOff) (w := 56 * newViews.length) (by omega)) windows (scZ.agreeAccMem hi) rI
+  have allM : MetasReady z (buf + 40) (entries ++ newEntries) := by
+    apply metas_ready_append (by
+      rw [List.length_append, ne, ne']
+      exact bg.hi (k := 40) (w := 16 * (n + k)) (by omega))
+      (metas.preserve ms.2.2.2.2.2.2 (fun _ hx => bg.disjNat (by omega) (by omega) (Or.inl (by omega)) hx))
+    rw [ne, cpiAdvance_offset, show buf + 40 + UInt64.ofNat n * 16 = buf + mOff by
+      simp only [mOff, UInt64.ofNat_add, UInt64.ofNat_mul, UInt64.reduceOfNat]
+      rw [UInt64.mul_comm, u64_add_assoc]]
+    exact MetasReady.of_write (bg.hi (k := mOff) (w := 16 * newEntries.length) (by omega)) rM
+  have lenNK : (entries ++ newEntries).length = n + k := by simp [ne, ne']
+  have infosZ := infos.preserve ms.2.2.2.2.2.2
+    (fun _ hx => bg.disjNat (by omega) (by omega) (Or.inr (by omega)) hx)
+  refine ⟨allM.preserve ispec.2.2.2.2.2.2.2 (fun _ hx =>
+    bg.disjNat (by omega) (by omega) (Or.inl (by omega)) hx), ?_, scW, ?_⟩
+  · apply infos_ready_append (by
+      rw [List.length_append, nv, nv']
+      exact bg.hi (k := infoBase) (w := 56 * (n + k)) (by omega))
+      (infosZ.preserve ispec.2.2.2.2.2.2.2
+        (fun _ hx => bg.disjNat (by omega) (by omega) (Or.inl (by omega)) hx))
+    rw [nv, cpiAdvance_offset, show buf + infoBase + UInt64.ofNat n * 56 = buf + iOff by
+      simp only [iOff, UInt64.ofNat_add, UInt64.ofNat_mul, UInt64.ofNat_toNat, UInt64.reduceOfNat]
+      rw [UInt64.mul_comm, u64_add_assoc]]
+    exact ⟨bg.hi (k := iOff) (w := 56 * newViews.length) (by omega), ispec.2.2.2.2.2.2.1⟩
+  · have bm := bg.off_toNat (k := mOff) (by omega)
+    have bi := bg.off_toNat (k := iOff) (by omega)
+    have bp := bg.off_toNat hP
+    intro x above
+    rw [ispec.2.2.2.2.2.2.2 x (fun hx => by
+      unfold inSpanNat at hx
+      rw [bi, nv'] at hx
+      omega), ms.2.2.2.2.2.2 x (fun hx => by
+      unfold inSpanNat at hx
+      rw [bm, ne'] at hx
+      omega)]
+
+theorem vault_trail_finish
+    {s v w u t : SvmState} {buf seed vk totalAccs : Ptr} {perc : AccountView} {bump : UInt8}
+    {entries : List MetaEntry} {views : List AccountView}
+    {budget infoBase payOff payLen seedOff : Ptr} {maxTotal : Nat}
+    (bg : CpiScratchBudget s budget buf)
+    (sc : CpiScratchFrame buf s.stackSp s v)
+    (metas : MetasReady v (buf + 40) entries)
+    (infos : InfosReady s v (buf + infoBase) views)
+    (ne : entries.length ≤ maxTotal) (nv : views.length ≤ maxTotal)
+    (hM : 40 + 16 * maxTotal ≤ infoBase.toNat)
+    (hI : infoBase.toNat + 56 * maxTotal ≤ payOff.toNat)
+    (hPS : payOff.toNat < seedOff.toNat)
+    (hSB : seedOff.toNat + 72 ≤ budget.toNat)
+    (ec : UInt64.ofNat entries.length = totalAccs)
+    (vc : UInt64.ofNat views.length = totalAccs)
+    (hdrRun : writeInstruction buf perc.keyPtr (buf + 40) totalAccs (buf + payOff) payLen v = .ok () w)
+    (seeds : writePvPdaSeeds (buf + seedOff) vk bump w = .ok seed u)
+    (tail : (do
+      let rc ← sysInvokeSignedC buf (buf + infoBase) totalAccs seed 1
+      SolanaM.require (rc == 0) rc) u = .ok () t) :
+    CpiInvokeSpec s u ⟨buf, buf + infoBase, totalAccs, buf + seedOff + 56, 1⟩ perc ⟨buf + payOff, payLen⟩
+      entries views ∧
+    SignedCpiCallSpec ⟨buf, buf + infoBase, totalAccs, buf + seedOff + 56, 1⟩ u t ∧
+    CpiScratchFrame buf s.stackSp s u ∧ u.mem (buf + payOff) = v.mem (buf + payOff) := by
+  have h0 : (0 : Ptr).toNat = 0 := rfl
+  have h40 : (40 : Ptr).toNat = 40 := rfl
+  have hdr := IxHdrReady.of_write (bg.hi0 (w := 40) (by omega)) hdrRun
+  have hs := writeInstruction_ok_spec buf perc.keyPtr (buf + 40) totalAccs
+    (buf + payOff) payLen v w (Nat.le_of_lt (bg.lim0 (w := 40) (by omega))) hdrRun
+  have disJ0 {k : Ptr} {n : Nat} (hk : 40 ≤ k.toNat) (hw : k.toNat + n ≤ budget.toNat)
+      {x : Ptr} (hx : inSpanNat (buf + k) n x) : ¬ inSpanNat buf 40 x := by
+    rw [← u64_add_0 buf]
+    exact bg.disjNat hw (by omega) (Or.inr hk) hx
+  obtain ⟨ret, spEq, handlerEq, callerEq, allocEq, slotEq, _, outside, _⟩ :=
+    CpiStaging.writePdaSigner3_ok_spec (buf + seedOff) TAG_PV_AUTH vk bump w u seed
+      (Nat.le_of_lt (bg.lim (k := seedOff) (w := 72) hSB)) seeds
+  subst seed
+  have hSS : u.cpiTrace = w.cpiTrace ∧ u.callerSlotPrivileges = w.callerSlotPrivileges := by
+    cases seeds
+    exact ⟨rfl, rfl⟩
+  have scU := (sc.step_writeInstruction (bg.fit0 (w := 40) (by omega)) hdrRun).stepSpan
+    (bg.fit (k := seedOff) (w := 72) hSB) spEq handlerEq callerEq allocEq slotEq hSS.1 hSS.2 outside
+  have disJS {k : Ptr} {n : Nat} (hk : k.toNat + n ≤ seedOff.toNat)
+      {x : Ptr} (hx : inSpanNat (buf + k) n x) : ¬ inSpanNat (buf + seedOff) 72 x :=
+    bg.disjNat (by omega) hSB (Or.inl hk) hx
+  have metasU := (metas.preserve hs.2.2.2.2.2.2.2.2.2 (fun _ hx => disJ0 (by omega) (by omega) hx)).preserve
+    outside (fun _ hx => disJS (k := 40) (by omega) hx)
+  have infosU := (infos.preserve hs.2.2.2.2.2.2.2.2.2 (fun _ hx => disJ0 (by omega) (by omega) hx)).preserve
+    outside (fun _ hx => disJS (by omega) hx)
+  have hdrU := hdr.preserve outside (fun _ hx =>
+    disJS (k := 0) (n := 40) (by omega) (by simpa only [u64_add_0] using hx))
+  let layout : CpiBufLayout := ⟨buf, buf + 40, buf + infoBase, entries, views, buf + seedOff + 56, 1⟩
+  have bp := bg.off_toNat (k := payOff) (by omega)
+  have bs := bg.off_toNat (k := seedOff) (by omega)
+  have byteW : w.mem (buf + payOff) = v.mem (buf + payOff) := hs.2.2.2.2.2.2.2.2.2 _ (by
+    unfold inSpanNat
+    omega)
+  have byteU : u.mem (buf + payOff) = w.mem (buf + payOff) := outside _ (by
+    unfold inSpanNat
+    omega)
+  refine ⟨?_, signedCall_of_checked tail, scU, byteU.trans byteW⟩
+  simpa only [layout, CpiBufLayout.call, vc] using
+    CpiInvokeSpec.of_slices (L := layout) (program := perc) (ix := ⟨buf + payOff, payLen⟩)
+      scU metasU infosU (ec ▸ hdrU)
+
+private theorem vault_trail_finish_do
+    {s v t : SvmState} {buf vk totalAccs : Ptr} {perc : AccountView} {bump : UInt8}
+    {entries : List MetaEntry} {views : List AccountView}
+    {budget infoBase payOff payLen seedOff : Ptr} {maxTotal : Nat} {op : UInt8}
+    (bg : CpiScratchBudget s budget buf) (sc : CpiScratchFrame buf s.stackSp s v)
+    (metas : MetasReady v (buf + 40) entries) (infos : InfosReady s v (buf + infoBase) views)
+    (ne : entries.length ≤ maxTotal) (nv : views.length ≤ maxTotal)
+    (hM : 40 + 16 * maxTotal ≤ infoBase.toNat) (hI : infoBase.toNat + 56 * maxTotal ≤ payOff.toNat)
+    (hPS : payOff.toNat < seedOff.toNat) (hSB : seedOff.toNat + 72 ≤ budget.toNat)
+    (ec : UInt64.ofNat entries.length = totalAccs) (vc : UInt64.ofNat views.length = totalAccs)
+    (payV : v.mem (buf + payOff) = op) (bn : buf.toNat + budget.toNat = s.stackSp.toNat)
+    (run : (do
+      writeInstruction buf perc.keyPtr (buf + 40) totalAccs (buf + payOff) payLen
+      let seed ← writePvPdaSeeds (buf + seedOff) vk bump
+      let rc ← sysInvokeSignedC buf (buf + infoBase) totalAccs seed 1
+      SolanaM.require (rc == 0) rc) v = .ok () t) :
+    ∃ u, CpiInvokeSpec s u ⟨buf, buf + infoBase, totalAccs, buf + seedOff + 56, 1⟩ perc
+        ⟨buf + payOff, payLen⟩ entries views ∧
+      SignedCpiCallSpec ⟨buf, buf + infoBase, totalAccs, buf + seedOff + 56, 1⟩ u t ∧
+      CpiScratchFrame buf s.stackSp s u ∧ u.mem (buf + payOff) = op ∧
+      buf.toNat + budget.toNat = s.stackSp.toNat := by
+  obtain ⟨_, w, hdrRun, run⟩ := (bind_ok_iff ..).mp run
+  obtain ⟨seed, u, seeds, tail⟩ := (bind_ok_iff ..).mp run
+  obtain ⟨wire, ok, scU, payU⟩ := vault_trail_finish bg sc metas infos ne nv hM hI hPS hSB ec vc
+    hdrRun seeds tail
+  exact ⟨u, wire, ok, scU, payU.trans payV, bn⟩
+
+private theorem vault_stage_base {s v z w : SvmState} {buf : Ptr}
+    {newEntries : List MetaEntry} {newViews : List AccountView}
+    {budget infoBase payOff : Ptr} {maxTotal k : Nat}
+    (bg : CpiScratchBudget s budget buf) (sc : CpiScratchFrame buf s.stackSp s v)
+    (ne' : newEntries.length = k) (nv' : newViews.length = k) (bound : k ≤ maxTotal)
+    (hM : 40 + 16 * maxTotal ≤ infoBase.toNat) (hI : infoBase.toNat + 56 * maxTotal ≤ payOff.toNat)
+    (hP : payOff.toNat ≤ budget.toNat) (windows : ∀ a ∈ newViews, AccWindow a)
+    (rM : writeMetasList (buf + 40) newEntries v = .ok () z)
+    (rI : writeInfosList (buf + infoBase) newViews z = .ok () w) :
+    MetasReady w (buf + 40) newEntries ∧
+    InfosReady s w (buf + infoBase) newViews ∧ CpiScratchFrame buf s.stackSp s w ∧
+      ∀ x, (buf + payOff).toNat ≤ x.toNat → w.mem x = v.mem x := by
+  have m0 : MetasReady v (buf + 40) [] :=
+    ⟨by simpa only [List.length_nil, Nat.mul_zero, Nat.add_zero] using bg.hi (k := 40) (w := 0) (by
+      change 40 ≤ budget.toNat
+      omega), rfl⟩
+  have i0 : InfosReady s v (buf + infoBase) [] :=
+    ⟨by simpa only [List.length_nil, Nat.mul_zero, Nat.add_zero] using
+      bg.hi (k := infoBase) (w := 0) (by omega), rfl⟩
+  have rM' : writeMetasList (buf + UInt64.ofNat (40 + 16 * 0)) newEntries v = .ok () z := rM
+  have rI' : writeInfosList (buf + UInt64.ofNat (infoBase.toNat + 56 * 0)) newViews z = .ok () w := by
+    simpa only [Nat.mul_zero, Nat.add_zero, UInt64.ofNat_toNat] using rI
+  exact vault_stage_append bg sc m0 i0 rfl rfl ne' nv' (by
+    rw [List.length_nil]
+    omega) hM hI hP windows rM' rI'
 
 theorem takeover_deposit_tail_payload_wire_core
     {perc dex pfl auth fee mint dv tok : AccountView} {amount : UInt64} {vk : Ptr} {bump : UInt8}
@@ -444,172 +636,40 @@ theorem takeover_deposit_tail_payload_wire_core
   obtain ⟨buf, s₁, alloc, run⟩ := (bind_ok_iff ..).mp run
   try dsimp only at run
   obtain ⟨_, s₂, opRun, run⟩ := (bind_ok_iff ..).mp run
-  try dsimp only at run
   obtain ⟨_, s₃, amtRun, run⟩ := (bind_ok_iff ..).mp run
-  try dsimp only at run
-  obtain ⟨_, s₄, hwriteMeta, run⟩ := (bind_ok_iff ..).mp run
-  try dsimp only at run
-  obtain ⟨_, s₅, hwriteMeta_1, run⟩ := (bind_ok_iff ..).mp run
-  try dsimp only at run
-  obtain ⟨_, s₆, hwriteMeta_2, run⟩ := (bind_ok_iff ..).mp run
-  try dsimp only at run
-  obtain ⟨_, s₇, hwriteMeta_3, run⟩ := (bind_ok_iff ..).mp run
-  try dsimp only at run
-  obtain ⟨_, s₈, hwriteMeta_4, run⟩ := (bind_ok_iff ..).mp run
-  try dsimp only at run
-  obtain ⟨_, s₉, hwriteMeta_5, run⟩ := (bind_ok_iff ..).mp run
-  try dsimp only at run
-  obtain ⟨_, s₁₀, hwriteMeta_6, run⟩ := (bind_ok_iff ..).mp run
-  try dsimp only at run
-  obtain ⟨_, s₁₁, hwriteAccountInfo, run⟩ := (bind_ok_iff ..).mp run
-  try dsimp only at run
-  obtain ⟨_, s₁₂, hwriteAccountInfo_1, run⟩ := (bind_ok_iff ..).mp run
-  try dsimp only at run
-  obtain ⟨_, s₁₃, hwriteAccountInfo_2, run⟩ := (bind_ok_iff ..).mp run
-  try dsimp only at run
-  obtain ⟨_, s₁₄, hwriteAccountInfo_3, run⟩ := (bind_ok_iff ..).mp run
-  try dsimp only at run
-  obtain ⟨_, s₁₅, hwriteAccountInfo_4, run⟩ := (bind_ok_iff ..).mp run
-  try dsimp only at run
-  obtain ⟨_, s₁₆, hwriteAccountInfo_5, run⟩ := (bind_ok_iff ..).mp run
-  try dsimp only at run
-  obtain ⟨_, s₁₇, hwriteAccountInfo_6, run⟩ := (bind_ok_iff ..).mp run
-  try dsimp only at run
-  obtain ⟨_, s₁₈, hwriteInstruction, run⟩ := (bind_ok_iff ..).mp run
-  try dsimp only at run
-  obtain ⟨seed, u, seeds, tail⟩ := (bind_ok_iff ..).mp run
-  have allocSpec := SplTokenSpecs.stackAlloc_ok (by decide) (by
-    change 1208 ≤ s.stackSp.toNat
-    omega) alloc
-  have hbuf := allocSpec.1
-  have bg : CpiScratchBudget s 1208 buf := by
-    refine ⟨⟨?_, hi⟩, ?_, hbuf⟩
-    · change 1208 ≤ s.stackSp.toNat
-      omega
-    · exact UInt64.lt_iff_toNat_lt.mpr (by
-        change 1208 < s.stackSp.toNat
-        omega)
-  let L := Percolator.Verify.TypedVaultWithdrawCpi.vtLayout buf dex pfl auth fee mint dv tok
-  have fit : L.Fits buf s.stackSp := Percolator.Verify.TypedVaultWithdrawCpi.vt_fits bg ..
-  have start : CpiScratchFrame buf s.stackSp s s₁ := by
-    rw [allocSpec.2.2]
-    exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, fun _ _ => rfl⟩
-  have bn : buf.toNat + 1208 = s.stackSp.toNat := by
-    have := bg.bNat
-    change buf.toNat = s.stackSp.toNat - 1208 at this
-    omega
-  have sc2 := start.step_storeU8 (by
-    rw [u64_add_0, bg.off_toNat (k := 1120) (by decide)]
-    constructor
-    · omega
-    · change buf.toNat + 1120 + 1 ≤ s.stackSp.toNat
-      omega) opRun
-  have sc3 := sc2.step_storeU64 (by
-    rw [u64_add_assoc, show (1120 : UInt64) + 1 = 1121 from rfl,
-      bg.off_toNat (k := 1121) (by decide)]
-    constructor
-    · omega
-    · change buf.toNat + 1121 + 8 ≤ s.stackSp.toNat
-      omega) amtRun
-  simp only [u64_add_assoc, UInt64.reduceAdd] at hwriteMeta_1 hwriteMeta_2 hwriteMeta_3 hwriteMeta_4
-  simp only [u64_add_assoc, UInt64.reduceAdd] at hwriteMeta_5 hwriteMeta_6 hwriteAccountInfo_1
-  simp only [u64_add_assoc, UInt64.reduceAdd] at hwriteAccountInfo_2 hwriteAccountInfo_3
-  simp only [u64_add_assoc, UInt64.reduceAdd] at hwriteAccountInfo_4 hwriteAccountInfo_5 hwriteAccountInfo_6
-  have metas : writeMetasList (buf + 40) L.entries s₃ = .ok () s₁₀ := by
-    simp only [L, Percolator.Verify.TypedVaultWithdrawCpi.vtLayout,
-      Percolator.Verify.TypedVaultWithdrawCpi.vtEntries, writeMetasList,
-      u64_add_assoc, UInt64.reduceAdd, bind_ok_iff, pure_ok_iff]
-    exact ⟨(), s₄, hwriteMeta, (), s₅, hwriteMeta_1, (), s₆, hwriteMeta_2,
-      (), s₇, hwriteMeta_3, (), s₈, hwriteMeta_4, (), s₉, hwriteMeta_5,
-      (), s₁₀, hwriteMeta_6, True.intro, rfl⟩
-  have infos : writeInfosList (buf + 280) L.views s₁₀ = .ok () s₁₇ := by
-    simp only [L, Percolator.Verify.TypedVaultWithdrawCpi.vtLayout,
-      writeInfosList, u64_add_assoc, UInt64.reduceAdd, bind_ok_iff, pure_ok_iff]
-    exact ⟨(), s₁₁, hwriteAccountInfo, (), s₁₂, hwriteAccountInfo_1, (), s₁₃, hwriteAccountInfo_2,
-      (), s₁₄, hwriteAccountInfo_3, (), s₁₅, hwriteAccountInfo_4, (), s₁₆, hwriteAccountInfo_5,
-      (), s₁₇, hwriteAccountInfo_6, True.intro, rfl⟩
-  obtain ⟨wire, _, sc18, outside18⟩ := bg.marshal_metasFirst_within (L := L) (wAll := 1120)
-    (kM := 40) (kI := 280) perc ⟨buf + 1120, 9⟩ fit sc3 windows rfl rfl rfl rfl rfl
-    (by decide) (by decide) (by exact (by decide : 40 + 16 * 7 ≤ 1120))
-    (by exact (by decide : 280 + 56 * 7 ≤ 1120)) metas infos hwriteInstruction
-  have sb : (buf + 1136).toNat = buf.toNat + 1136 := bg.off_toNat (by decide)
-  obtain ⟨ret, spEq, handlerEq, callerEq, allocEq, slotEq, _, outside, _⟩ :=
-    CpiStaging.writePdaSigner3_ok_spec (buf + 1136) TAG_PV_AUTH vk bump s₁₈ u seed
-      (by rw [sb]
-          have := s.stackSp.toNat_lt
-          omega) seeds
-  subst seed
-  have traceEq : u.cpiTrace = s₁₈.cpiTrace := by
-    cases seeds
-    rfl
-  have privEq : u.callerSlotPrivileges = s₁₈.callerSlotPrivileges := by
-    cases seeds
-    rfl
-  have scU : CpiScratchFrame buf s.stackSp s u :=
-    sc18.stepSpan (p := buf + 1136) (w := 72) (by
-      rw [sb]
-      omega)
-      spEq handlerEq callerEq allocEq slotEq traceEq privEq outside
-  have safe {p : Ptr} {w : Nat} (endBound : p.toNat + w ≤ (buf + 1136).toNat) :
-      ∀ x, inSpanNat p w x → ¬ inSpanNat (buf + 1136) 72 x := by
-    intro x hx hy
-    exact Nat.not_lt_of_ge (Nat.le_trans endBound hy.1) hx.2
-  have hdr : IxHdrReady s₁₈ buf perc.keyPtr (buf + 40) 7 (buf + 1120) 9 :=
-    IxHdrReady.of_write (Nat.le_trans fit.ixBounds.2 hi) hwriteInstruction
-  have metas18 : MetasReady s₁₈ L.metasPtr L.entries := by
-    refine ⟨Nat.le_trans fit.metasBounds.2 hi, ?_⟩
-    have eq := wire.metas
-    change decodeCpiMetas s₁₈.mem (s₁₈.readU64 (buf + 8)) (s₁₈.readU64 (buf + 16)).toNat = _ at eq
-    rw [hdr.2.2.1, hdr.2.2.2.1] at eq
-    exact eq
-  have infos18 : InfosReady s s₁₈ L.infosPtr L.views := ⟨wire.infosEnd, wire.infos⟩
-  have metasU := metas18.preserve outside (safe (by
-    change (buf + 40).toNat + 16 * 7 ≤ (buf + 1136).toNat
-    rw [bg.off_toNat (k := 40) (by decide), sb]
-    change buf.toNat + 40 + 16 * 7 ≤ buf.toNat + 1136
-    omega))
-  have infosU := infos18.preserve outside (safe (by
-    change (buf + 280).toNat + 56 * 7 ≤ (buf + 1136).toNat
-    rw [bg.off_toNat (k := 280) (by decide), sb]
-    change buf.toNat + 280 + 56 * 7 ≤ buf.toNat + 1136
-    omega))
-  have hdrU := hdr.preserve outside (safe (by
-    change buf.toNat + 40 ≤ (buf + 1136).toNat
-    rw [sb]
-    omega))
-  have b1120 := bg.off_toNat (k := 1120) (by decide)
-  simp only [UInt64.reduceToNat] at b1120
-  have payload3 : s₃.mem (buf + 1120) = IxOp.depositCollateral := by
-    cases opRun
-    cases amtRun
-    simp only [u64_add_0, SvmState.writeU64, SvmState.writeU32, SvmState.writeU16,
-      SvmState.writeU8, u64_add_assoc, UInt64.reduceAdd]
-    have ne (i : UInt64) (h : i ≠ 1120) : ((buf + 1120) == buf + i) = false := by
-      apply Bool.eq_false_iff.mpr
-      intro yes
-      exact h ((UInt64.add_right_inj buf).mp (beq_iff_eq.mp yes)).symm
-    simp only [ne 1121 (by decide), ne 1122 (by decide), ne 1123 (by decide), ne 1124 (by decide),
-      ne 1125 (by decide), ne 1126 (by decide), ne 1127 (by decide), ne 1128 (by decide),
-      Bool.false_eq_true, ite_false, beq_self_eq_true, ite_true]
-  have byte18 : s₁₈.mem (buf + 1120) = s₃.mem (buf + 1120) := by
-    apply outside18
-    intro hit
-    unfold inSpanNat at hit
-    simp only [u64_add_0] at hit
-    rw [b1120] at hit
-    change _ ≤ _ ∧ _ < _ + 1120 at hit
-    omega
-  have byteU : u.mem (buf + 1120) = s₁₈.mem (buf + 1120) := by
-    apply outside
-    intro hit
-    unfold inSpanNat at hit
-    rw [b1120, sb] at hit
-    omega
-  exact ⟨buf, u, CpiInvokeSpec.of_slices (L := L) scU metasU infosU hdrU,
-    signedCall_of_checked tail, scU, byteU.trans (byte18.trans payload3), by
-      have := bg.bNat
-      change buf.toNat = s.stackSp.toNat - 1208 at this
-      omega⟩
+  simp only [u64_add_assoc, UInt64.reduceAdd] at run
+  have ⟨s₁₀, metas, s₁₇, infos, run⟩ :
+      ∃ sM, writeMetasList (buf + 40)
+        [(dex, 1, 0), (pfl, 1, 0), (auth, 0, 1), (fee, 1, 0), (mint, 0, 0), (dv, 1, 0), (tok, 0, 0)]
+        s₃ = .ok () sM ∧
+      ∃ sI, writeInfosList (buf + 280) [dex, pfl, auth, fee, mint, dv, tok] sM = .ok () sI ∧
+      (do writeInstruction buf perc.keyPtr (buf + 40) 7 (buf + 1120) 9
+          let seed ← writePvPdaSeeds (buf + 1136) vk bump
+          let rc ← sysInvokeSignedC buf (buf + 280) 7 seed 1
+          SolanaM.require (rc == 0) rc) sI = .ok () t := by
+    iterate 7
+      obtain ⟨⟨⟩, _, hm, run⟩ := (bind_ok_iff ..).mp run
+      refine peel_bind_step _ hm ?_
+      simp only [u64_add_assoc, UInt64.reduceAdd]
+    refine peel_bind_nil ?_
+    iterate 7
+      obtain ⟨⟨⟩, _, hi', run⟩ := (bind_ok_iff ..).mp run
+      refine peel_bind_step _ hi' ?_
+      simp only [u64_add_assoc, UInt64.reduceAdd]
+    exact peel_bind_nil run
+  obtain ⟨bg, sc1, bn⟩ := cpi_budget_of_alloc (reserve := 1208) room hi (by decide) alloc
+  obtain ⟨sc3, ready3, _⟩ := bg.step_op_u64 sc1 (k := 1120) (by decide) opRun amtRun
+  have pay3 : s₃.mem (buf + 1120) = IxOp.depositCollateral := by
+    have h0 := ready3.2
+    change s₃.mem (buf + 1120) :: _ = IxOp.depositCollateral :: _ at h0
+    exact (List.cons.inj h0).1
+  obtain ⟨metas17, infos17, sc17, pay17⟩ := vault_stage_base (budget := 1208) (infoBase := 280)
+    (payOff := 1120) (maxTotal := 7) (k := 7)
+    bg sc3 rfl rfl (by decide) (by decide) (by decide) (by decide) windows metas infos
+  exact ⟨buf, vault_trail_finish_do (budget := 1208) (infoBase := 280) (payOff := 1120)
+    (payLen := 9) (seedOff := 1136) (maxTotal := 7) bg sc17 metas17 infos17
+    (by simp) (by simp) (by decide) (by decide) (by decide) (by decide) rfl rfl
+    ((pay17 (buf + 1120) (Nat.le_refl _)).trans pay3) bn run⟩
 
 /-- The actual seven-account fee-sweep preparation, including the PDA signer bytes. -/
 theorem takeover_deposit_tail_wire
@@ -652,31 +712,6 @@ theorem takeover_deposit_wire {perc : AccountView} {accs vk : Ptr} {amount : UIn
   obtain ⟨k, hk, rfl⟩ := List.mem_map.mp mapped
   exact windows k hk
 
-/-- The actual fee sweep reuses the transaction's entry-slot capacities. -/
-theorem takeover_deposit_original_capacity {ι : Type} {L : OriginalSlotLayout ι}
-    {perc : AccountView} {accs vk : Ptr} {amount : UInt64} {bump : UInt8} {s t : SvmState}
-    (room : 1209 ≤ s.stackSp.toNat) (hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
-    (slots : ∀ k ∈ ([0, 8, 16, 24, 32, 40, 48] : List UInt64),
-      ∃ i, s.readU64 (accs + k) = L.slotPtr i)
-    (direct : ∀ call u, SignedCpiCallSpec call u t → cpiModeOf u (call.inv u) = .direct)
-    (bounded : CpiTxReallocBounded L s.cpiHandler)
-    (before : L.Capacity s)
-    (run : cpiVaultTransfer7 perc accs IxOp.depositCollateral amount vk bump 1 0 0 s = .ok () t) :
-    L.Capacity t := by
-  have windows : ∀ k ∈ ([0, 8, 16, 24, 32, 40, 48] : List UInt64),
-      AccWindow (s.readU64 (accs + k)) := by
-    intro k member
-    obtain ⟨i, eq⟩ := slots k member
-    rw [eq]
-    refine ⟨L.above i, ?_⟩
-    have := L.fits i
-    omega
-  obtain ⟨buf, u, wire, ok, scratch⟩ := takeover_deposit_wire room hi windows run
-  apply originalSlot_wire_capacity wire _ hi ok (direct _ _ ok) (scratch.handler ▸ bounded) before
-  intro a member
-  obtain ⟨k, hk, rfl⟩ := List.mem_map.mp member
-  exact slots k hk
-
 private theorem takeover_clean_receipt_iff {progId vault k : Pubkey} {c c' : Chain}
     {dirty : Pubkey → Prop} (frame : AgaveAuto.AccountFrame c c' dirty) (clean : ¬ dirty k) :
     VaultRecBound progId vault c' k ↔ VaultRecBound progId vault c k := by
@@ -690,8 +725,7 @@ private theorem takeover_clean_receipt_iff {progId vault k : Pubkey} {c c' : Cha
       contradiction
     | some a =>
       obtain ⟨b, hb, ho, hd, _⟩ := frame.present k a clean old
-      have eq := Option.some.inj (post.symm.trans hb)
-      subst b
+      obtain rfl := Option.some.inj (post.symm.trans hb)
       exact ⟨a, old, ho ▸ owner, hd ▸ size, hd ▸ magic, hd ▸ binding⟩
   · rintro ⟨a, old, owner, size, magic, binding⟩
     obtain ⟨b, post, ho, hd, _⟩ := frame.present k a clean old
@@ -713,111 +747,79 @@ theorem takeover_counter_commit_preserves {progId vault : Pubkey} {c : Chain}
     have span := (b.slot_spanValid nd).1
     rw [acct, size] at span
     exact span
-  have dataFrame : MemStackOr b.sPre t (b.inDirtyDataSlots [j.val]) := by
-    apply frame.weaken
-    intro x hit
-    refine ⟨j, List.mem_cons_self, nd, ?_⟩
+  have dataFrame : MemStackOr b.sPre t (b.inDirtyDataSlots [j.val]) := frame.weaken fun x hit => by
     have inside := span.inSpan_sub (by decide :
       PvOff.totalTakeoverFees.toNat + (16 : UInt64).toNat ≤ PvOff.size.toNat) hit
+    refine ⟨j, List.mem_cons_self, nd, ?_⟩
     change inSpanNat (b.dataPtr j.val) ((b.acct j).data.size + 10240) x
     rw [acct, size]
-    refine ⟨inside.1, ?_⟩
-    have upper := inside.2
-    change x.toNat < (b.dataPtr j.val).toNat + 304 at upper
-    change x.toNat < (b.dataPtr j.val).toNat + (304 + 10240)
-    omega
-  have accounts : AgaveAuto.AccountFrame c (commitTx c metas signers t) (fun k => k = b.key j) := by
-    apply AgaveAuto.accountFrame_of_avoid b.hB rfl
-      (dataFrame.weaken (fun _ hit => b.inDirtyDataSlots_sub_inDirtySlots hit))
-    apply AgaveAuto.SlotsAvoid.of_dirtySlots
-    intro i member
-    have eq : i = j := Fin.ext (by simpa only [List.mem_singleton] using member)
-    subst i
-    rfl
+    exact ⟨inside.1, Nat.lt_trans inside.2 (by
+      change (b.dataPtr j.val).toNat + 304 < (b.dataPtr j.val).toNat + (304 + 10240)
+      omega)⟩
+  have accounts : AgaveAuto.AccountFrame c (commitTx c metas signers t) (fun k => k = b.key j) :=
+    AgaveAuto.accountFrame_of_avoid b.hB rfl
+      (dataFrame.weaken fun _ hit => b.inDirtyDataSlots_sub_inDirtySlots hit)
+      (AgaveAuto.SlotsAvoid.of_dirtySlots fun i member =>
+        congrArg b.key (Fin.ext (by simpa only [List.mem_singleton] using member)))
   obtain ⟨a', post, ownerEq, sizeEq, _, _, _, read32, read64, _⟩ :=
     b.commitTx_dirty_readback_of_dataWrites rfl dataFrame nd old writable
-  have notOld : ¬ VaultRecBound progId vault c (b.key j) := by
+  have notRec {c0 : Chain} {acct0 : ChainAcct} (lk : c0.accts (b.key j) = some acct0)
+      (sz0 : acct0.data.size = PvOff.size.toNat) : ¬ VaultRecBound progId vault c0 (b.key j) := by
     rintro ⟨r, lookup, _, rs, _, _⟩
-    have eq := Option.some.inj (old.symm.trans lookup)
-    subst r
-    rw [size] at rs
+    cases Option.some.inj (lk.symm.trans lookup)
+    rw [sz0] at rs
     exact (by decide : PvOff.size.toNat ≠ PvRecOff.size.toNat) rs
-  have notPost : ¬ VaultRecBound progId vault (commitTx c metas signers t) (b.key j) := by
-    rintro ⟨r, lookup, _, rs, _, _⟩
-    have eq := Option.some.inj (post.symm.trans lookup)
-    subst r
-    rw [sizeEq, size] at rs
-    exact (by decide : PvOff.size.toNat ≠ PvRecOff.size.toNat) rs
+  have notOld := notRec old size
   have receipts (k : Pubkey) :
       VaultRecBound progId vault (commitTx c metas signers t) k ↔ VaultRecBound progId vault c k := by
     by_cases eq : k = b.key j
-    · subst k
-      exact iff_of_false notPost notOld
+    · exact eq ▸ iff_of_false (notRec post (sizeEq.trans size)) notOld
     · exact takeover_clean_receipt_iff accounts eq
   have keep := vault_takeover_counter_reads span frame
-  have pre32 : b.sPre.readU32 (b.dataPtr j.val) = byteArrayReadU32 a.data 0 := by
-    have read := ChainLiveness.serializeTx_slot_readU32_at c metas signers ix progId b.hB
-      (Nat.lt_of_lt_of_le j.isLt b.hLen) (b.hNonDup j nd) old 0 (by
-        rw [size]
-        decide)
-    simpa only [u64_add_0, UInt64.reduceToNat, TxSlotBundle.sPre, TxSlotBundle.dataPtr,
-      TxSlotBundle.slotPtr, TxSlotBundle.specs] using read
-  have pre64 (off : UInt64) (fit : off.toNat + 8 ≤ a.data.size) :
-      b.sPre.readU64 (b.dataPtr j.val + off) = byteArrayReadU64 a.data off.toNat := by
-    exact ChainLiveness.serializeTx_slot_readU64_at c metas signers ix progId b.hB
-      (Nat.lt_of_lt_of_le j.isLt b.hLen) (b.hNonDup j nd) old off fit
-  have magicKeep : t.readU32 (b.dataPtr j.val) = b.sPre.readU32 (b.dataPtr j.val) := by
-    simpa only [PvOff.magic, u64_add_0] using keep.1
   have magicEq : byteArrayReadU32 a'.data 0 = byteArrayReadU32 a.data 0 := by
-    rw [read32 0 (by
-      rw [size]
-      decide)]
-    simpa only [show UInt64.ofNat 0 = 0 from rfl, u64_add_0] using magicKeep.trans pre32
+    have pre32 := ChainLiveness.serializeTx_slot_readU32_at c metas signers ix progId b.hB
+      (Nat.lt_of_lt_of_le j.isLt b.hLen) (b.hNonDup j nd) old 0 (size ▸ by decide)
+    rw [read32 0 (size ▸ by decide)]
+    simpa only [show UInt64.ofNat 0 = 0 from rfl, u64_add_0, UInt64.reduceToNat, PvOff.magic,
+      TxSlotBundle.sPre, TxSlotBundle.dataPtr, TxSlotBundle.slotPtr, TxSlotBundle.specs] using
+      keep.1.trans pre32
   have wordEq (off : UInt64) (fit : off.toNat + 8 ≤ PvOff.size.toNat)
       (same : t.readU64 (b.dataPtr j.val + off) = b.sPre.readU64 (b.dataPtr j.val + off)) :
       byteArrayReadU64 a'.data off.toNat = byteArrayReadU64 a.data off.toNat := by
-    rw [read64 off.toNat (size ▸ fit), UInt64.ofNat_toNat, same, pre64 off (size ▸ fit)]
-  have totalEq := wordEq PvOff.totalShares (by decide) keep.2.1
-  have pendingEq := wordEq PvOff.totalPendingShares (by decide) keep.2.2.2
-  have cleanData (k : Pubkey) (different : k ≠ b.key j) (present : ∃ a, c.accts k = some a) :
+    rw [read64 off.toNat (size ▸ fit), UInt64.ofNat_toNat, same]
+    exact ChainLiveness.serializeTx_slot_readU64_at c metas signers ix progId b.hB
+      (Nat.lt_of_lt_of_le j.isLt b.hLen) (b.hNonDup j nd) old off (size ▸ fit)
+  have cleanData (k : Pubkey) (different : k ≠ b.key j) {a0 : ChainAcct} (lookup : c.accts k = some a0) :
       ((commitTx c metas signers t).acctOrEmpty k).data = (c.acctOrEmpty k).data := by
-    obtain ⟨a, lookup⟩ := present
-    obtain ⟨a', lookup', _, dataEq, _⟩ := accounts.present k a different lookup
+    obtain ⟨a1, lookup', _, dataEq, _⟩ := accounts.present k a0 different lookup
     rw [AgaveAuto.acctOrEmpty_eq_of_lookup lookup, AgaveAuto.acctOrEmpty_eq_of_lookup lookup']
     exact dataEq
+  have vaultWord (off : UInt64) (eq : byteArrayReadU64 a'.data off.toNat = byteArrayReadU64 a.data off.toNat) :
+      (byteArrayReadU64 ((commitTx c metas signers t).acctOrEmpty vault).data off.toNat).toNat =
+        (byteArrayReadU64 (c.acctOrEmpty vault).data off.toNat).toNat := by
+    by_cases same : vault = b.key j
+    · subst vault
+      rw [AgaveAuto.acctOrEmpty_eq_of_lookup post, AgaveAuto.acctOrEmpty_eq_of_lookup old, eq]
+    · obtain ⟨v0, hv0⟩ := inv.vaultPresent
+      exact congrArg (fun d => (byteArrayReadU64 d off.toNat).toNat) (cleanData vault same hv0)
+  have recWord (off : UInt64) (k : Pubkey) (member : k ∈ keys) :
+      (byteArrayReadU64 ((commitTx c metas signers t).acctOrEmpty k).data off.toNat).toNat =
+        (byteArrayReadU64 (c.acctOrEmpty k).data off.toNat).toNat := by
+    obtain ⟨r, lookup, _⟩ := inv.receipts.sound k member
+    exact congrArg (fun d => (byteArrayReadU64 d off.toNat).toNat)
+      (cleanData k (fun eq => notOld (eq ▸ inv.receipts.sound k member)) lookup)
   have live : isLiveVault progId (commitTx c metas signers t) vault := by
     obtain ⟨v, lookup, vo, vs, vm⟩ := inv.vaultLive
     by_cases eq : vault = b.key j
     · subst vault
-      have eq := Option.some.inj (old.symm.trans lookup)
-      subst v
+      obtain rfl := Option.some.inj (old.symm.trans lookup)
       exact ⟨a', post, ownerEq.trans vo, sizeEq.trans vs, magicEq.trans vm⟩
     · obtain ⟨v', lookup', ownerEq, dataEq, _⟩ := accounts.present vault v eq lookup
       exact ⟨v', lookup', ownerEq.trans vo, dataEq ▸ vs, dataEq ▸ vm⟩
-  apply vault_ledger_of_fields receipts live
-  · by_cases eq : vault = b.key j
-    · subst vault
-      unfold vaultTotalShares
-      rw [AgaveAuto.acctOrEmpty_eq_of_lookup post, AgaveAuto.acctOrEmpty_eq_of_lookup old, totalEq]
-    · exact congrArg (fun data => (byteArrayReadU64 data PvOff.totalShares.toNat).toNat)
-        (cleanData vault eq inv.vaultPresent)
-  · by_cases eq : vault = b.key j
-    · subst vault
-      unfold vaultTotalPendingShares
-      rw [AgaveAuto.acctOrEmpty_eq_of_lookup post, AgaveAuto.acctOrEmpty_eq_of_lookup old, pendingEq]
-    · exact congrArg (fun data => (byteArrayReadU64 data PvOff.totalPendingShares.toNat).toNat)
-        (cleanData vault eq inv.vaultPresent)
-  · intro k member
-    have different : k ≠ b.key j := fun eq => notOld (eq ▸ inv.receipts.sound k member)
-    obtain ⟨r, lookup, _⟩ := inv.receipts.sound k member
-    exact congrArg (fun data => (byteArrayReadU64 data PvRecOff.shares.toNat).toNat)
-      (cleanData k different ⟨r, lookup⟩)
-  · intro k member
-    have different : k ≠ b.key j := fun eq => notOld (eq ▸ inv.receipts.sound k member)
-    obtain ⟨r, lookup, _⟩ := inv.receipts.sound k member
-    exact congrArg (fun data => (byteArrayReadU64 data PvRecOff.pendingWithdrawShares.toNat).toNat)
-      (cleanData k different ⟨r, lookup⟩)
-  · exact inv
+  exact vault_ledger_of_fields receipts live
+    (vaultWord PvOff.totalShares (wordEq PvOff.totalShares (by decide) keep.2.1))
+    (vaultWord PvOff.totalPendingShares (wordEq PvOff.totalPendingShares (by decide) keep.2.2.2))
+    (recWord PvRecOff.shares) (recWord PvRecOff.pendingWithdrawShares) inv
 
 /-- Concrete marshaling binds every forwarded account to the immutable transaction layout. -/
 theorem originalSlot_call_of_wire {ι : Type} {L : OriginalSlotLayout ι}
@@ -828,8 +830,8 @@ theorem originalSlot_call_of_wire {ι : Type} {L : OriginalSlotLayout ι}
     (ok : SignedCpiCallSpec call u t)
     (direct : cpiModeOf u (call.inv u) = .direct)
     (bounded : CpiTxReallocBounded L u.cpiHandler) :
-    OriginalSlotCall L call u t := by
-  exact ⟨ok, direct, bounded, originalSlot_wire_bind wire slots⟩
+    OriginalSlotCall L call u t :=
+  ⟨ok, direct, bounded, originalSlot_wire_bind wire slots⟩
 
 /-- The successful fee sweep supplies an original-slot call and its stack-only preparation. -/
 theorem takeover_deposit_original_call {ι : Type} {L : OriginalSlotLayout ι}
@@ -843,84 +845,27 @@ theorem takeover_deposit_original_call {ι : Type} {L : OriginalSlotLayout ι}
     ∃ buf u,
       OriginalSlotCall L ⟨buf, buf + 280, 7, buf + 1136 + 56, 1⟩ u t ∧
       MemStackOr s u (fun _ => False) ∧ CpiScratchFrame buf s.stackSp s u := by
-  have windows : ∀ k ∈ ([0, 8, 16, 24, 32, 40, 48] : List UInt64),
-      AccWindow (s.readU64 (accs + k)) := by
-    intro k member
-    obtain ⟨i, eq⟩ := slots k member
-    rw [eq]
-    refine ⟨L.above i, ?_⟩
-    have := L.fits i
-    omega
-  obtain ⟨buf, u, wire, ok, scratch⟩ := takeover_deposit_wire room hi windows run
-  refine ⟨buf, u, originalSlot_call_of_wire wire ?_ ok (direct _ _ ok)
-    (scratch.handler ▸ bounded), ?_, scratch⟩
-  · intro a member
-    obtain ⟨k, hk, rfl⟩ := List.mem_map.mp member
-    exact slots k hk
-  · intro x outside
-    apply wire.above x
-    have above : STACK_MEM_HI.toNat ≤ x.toNat :=
-      Nat.le_of_not_gt (fun low => outside (Or.inl low))
-    omega
+  obtain ⟨buf, u, wire, ok, scratch⟩ :=
+    takeover_deposit_wire room hi (fun k hk => accWindow_of_originalSlot (slots k hk)) run
+  refine ⟨buf, u, originalSlot_call_of_wire wire (fun a ha => ?_) ok (direct _ _ ok)
+    (scratch.handler ▸ bounded), stack_frame_of_wire hi wire, scratch⟩
+  obtain ⟨k, hk, rfl⟩ := List.mem_map.mp ha
+  exact slots k hk
 
-private def cpiAdvance (p step : Ptr) : Nat → Ptr
-  | 0 => p
-  | n + 1 => cpiAdvance (p + step) step n
-
-private theorem decode_metas_split (mem : Ptr → UInt8) (p : Ptr) (n m : Nat) :
-    decodeCpiMetas mem p (n + m) =
-      decodeCpiMetas mem p n ++ decodeCpiMetas mem (cpiAdvance p 16 n) m := by
-  induction n generalizing p with
-  | zero => simp only [Nat.zero_add, decodeCpiMetas, cpiAdvance, List.nil_append]
-  | succ n ih =>
-    simp only [Nat.succ_add, decodeCpiMetas, cpiAdvance, List.cons_append, ih]
-
-private theorem decode_infos_split (mem : Ptr → UInt8) (p : Ptr) (n m : Nat) :
-    decodeCpiInfos mem p (n + m) =
-      decodeCpiInfos mem p n ++ decodeCpiInfos mem (cpiAdvance p 56 n) m := by
-  induction n generalizing p with
-  | zero => simp only [Nat.zero_add, decodeCpiInfos, cpiAdvance, List.nil_append]
-  | succ n ih =>
-    simp only [Nat.succ_add, decodeCpiInfos, cpiAdvance, List.cons_append, ih]
-
-private theorem expected_metas_append (xs ys : List MetaEntry) :
-    expectedCpiMetasList (xs ++ ys) = expectedCpiMetasList xs ++ expectedCpiMetasList ys := by
-  induction xs with
-  | nil => rfl
-  | cons x xs ih =>
-    obtain ⟨a, w, sg⟩ := x
-    simp only [List.cons_append, expectedCpiMetasList, ih]
-
-private theorem expected_infos_append (s : SvmState) (p : Ptr) (xs ys : List AccountView) :
-    expectedCpiInfosList s p (xs ++ ys) =
-      expectedCpiInfosList s p xs ++ expectedCpiInfosList s (cpiAdvance p 56 xs.length) ys := by
-  induction xs generalizing p with
-  | nil => rfl
-  | cons x xs ih =>
-    simp only [List.cons_append, expectedCpiInfosList, List.length_cons, cpiAdvance, ih]
-
-private theorem metas_ready_append {s : SvmState} {p : Ptr} {xs ys : List MetaEntry}
-    (bound : p.toNat + 16 * (xs ++ ys).length ≤ STACK_MEM_HI.toNat)
-    (left : MetasReady s p xs) (right : MetasReady s (cpiAdvance p 16 xs.length) ys) :
-    MetasReady s p (xs ++ ys) := by
-  refine ⟨bound, ?_⟩
-  rw [List.length_append, decode_metas_split, left.2, right.2, expected_metas_append]
-
-private theorem infos_ready_append {s u : SvmState} {p : Ptr} {xs ys : List AccountView}
-    (bound : p.toNat + 56 * (xs ++ ys).length ≤ STACK_MEM_HI.toNat)
-    (left : InfosReady s u p xs) (right : InfosReady s u (cpiAdvance p 56 xs.length) ys) :
-    InfosReady s u p (xs ++ ys) := by
-  refine ⟨bound, ?_⟩
-  rw [List.length_append, decode_infos_split, left.2, right.2, expected_infos_append]
-
-private theorem cpiAdvance_offset (p step : Ptr) (n : Nat) :
-    cpiAdvance p step n = p + UInt64.ofNat n * step := by
-  induction n generalizing p with
-  | zero => simp [cpiAdvance]
-  | succ n ih =>
-    rw [cpiAdvance, ih]
-    simp only [UInt64.ofNat_add, UInt64.ofNat_one, UInt64.add_mul, UInt64.one_mul]
-    exact u64_add_assoc .. |>.trans (congrArg (p + ·) (UInt64.add_comm ..))
+/-- The actual fee sweep reuses the transaction's entry-slot capacities. -/
+theorem takeover_deposit_original_capacity {ι : Type} {L : OriginalSlotLayout ι}
+    {perc : AccountView} {accs vk : Ptr} {amount : UInt64} {bump : UInt8} {s t : SvmState}
+    (room : 1209 ≤ s.stackSp.toNat) (hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
+    (slots : ∀ k ∈ ([0, 8, 16, 24, 32, 40, 48] : List UInt64),
+      ∃ i, s.readU64 (accs + k) = L.slotPtr i)
+    (direct : ∀ call u, SignedCpiCallSpec call u t → cpiModeOf u (call.inv u) = .direct)
+    (bounded : CpiTxReallocBounded L s.cpiHandler)
+    (before : L.Capacity s)
+    (run : cpiVaultTransfer7 perc accs IxOp.depositCollateral amount vk bump 1 0 0 s = .ok () t) :
+    L.Capacity t := by
+  obtain ⟨_, _, call, prep, _⟩ := takeover_deposit_original_call room hi slots direct bounded run
+  exact (originalSlot_cpi_preserves call.ok call.direct call.bounded call.binding
+    (originalSlot_capacity_of_stack_frame prep before)).1
 
 theorem vault_trail_append {s v z w : SvmState} {buf : Ptr} {trail : AccountView}
     {entries : List MetaEntry} {views : List AccountView}
@@ -936,121 +881,10 @@ theorem vault_trail_append {s v z w : SvmState} {buf : Ptr} {trail : AccountView
     (rI : writeAccountInfo (buf + UInt64.ofNat (infoBase.toNat + 56 * n)) trail z = .ok () w) :
     MetasReady w (buf + 40) (entries ++ [(trail, 0, 0)]) ∧
     InfosReady s w (buf + infoBase) (views ++ [trail]) ∧ CpiScratchFrame buf s.stackSp s w ∧
-      ∀ x, (buf + payOff).toNat ≤ x.toNat → w.mem x = v.mem x := by
-  have bn : buf.toNat + budget.toNat = s.stackSp.toNat := by
-    have bNat := bg.bNat
-    have room := bg.room.1
-    omega
-  have hi := bg.room.2
-  have off (k : Ptr) (hk : k.toNat ≤ budget.toNat) : (buf + k).toNat = buf.toNat + k.toNat :=
-    bg.off_toNat hk
-  have b40 : (buf + 40).toNat = buf.toNat + 40 := off 40 (by
-    change 40 ≤ budget.toNat
-    omega)
-  have bM : (buf + UInt64.ofNat (40 + 16 * n)).toNat = buf.toNat + (40 + 16 * n) :=
-    u64_add_ofNat_toNat_noWrap (by
-      have := s.stackSp.toNat_lt
-      omega)
-  have bInfo : (buf + infoBase).toNat = buf.toNat + infoBase.toNat := off infoBase (by omega)
-  have bI : (buf + UInt64.ofNat (infoBase.toNat + 56 * n)).toNat =
-      buf.toNat + (infoBase.toNat + 56 * n) :=
-    u64_add_ofNat_toNat_noWrap (by
-      have := s.stackSp.toNat_lt
-      omega)
-  have mRun : writeMetasList (buf + UInt64.ofNat (40 + 16 * n)) [(trail, 0, 0)] v = .ok () z :=
-    bind_unit_ok rM rfl
-  have iRun : writeInfosList (buf + UInt64.ofNat (infoBase.toNat + 56 * n)) [trail] z = .ok () w :=
-    bind_unit_ok rI rfl
-  have scZ := sc.step_writeMetasList (by
-    simp only [List.length_cons, List.length_nil]
-    rw [bM]
-    omega) mRun
-  have windowList : ∀ a ∈ [trail], AccWindow a := by
-    intro a member
-    simpa only [List.mem_singleton.mp member] using window
-  have scW := scZ.step_writeInfosList (by
-    simp only [List.length_cons, List.length_nil]
-    rw [bI]
-    omega) hi windowList iRun
-  have ms := writeMetasList_ok_spec [(trail, 0, 0)] (buf + UInt64.ofNat (40 + 16 * n)) v z (by
-    simp only [List.length_cons, List.length_nil]
-    rw [bM]
-    have := s.stackSp.toNat_lt
-    omega) mRun
-  have ispec := writeInfosList_accMem_spec (by
-    simp only [List.length_cons, List.length_nil]
-    rw [bI]
-    omega) windowList (scZ.agreeAccMem hi) iRun
-  have metasZ := metas.preserve ms.2.2.2.2.2.2 (by
-    intro x hx hy
-    unfold inSpanNat at hx hy
-    rw [b40, ne] at hx
-    rw [bM] at hy
-    simp only [List.length_cons, List.length_nil] at hy
-    omega)
-  have infosZ := infos.preserve ms.2.2.2.2.2.2 (by
-    intro x hx hy
-    unfold inSpanNat at hx hy
-    rw [bInfo, nv] at hx
-    rw [bM] at hy
-    simp only [List.length_cons, List.length_nil] at hy
-    omega)
-  have extraM := MetasReady.of_write (by
-    simp only [List.length_cons, List.length_nil]
-    rw [bM]
-    omega) mRun
-  have allM : MetasReady z (buf + 40) (entries ++ [(trail, 0, 0)]) := by
-    apply metas_ready_append (by
-      simp only [List.length_append, List.length_cons, List.length_nil, ne]
-      rw [b40]
-      omega) metasZ
-    rw [ne, cpiAdvance_offset]
-    simpa only [u64_add_assoc, UInt64.ofNat_add, UInt64.ofNat_mul,
-      UInt64.reduceOfNat, UInt64.mul_comm] using extraM
-  have metasW := allM.preserve ispec.2.2.2.2.2.2.2 (by
-    intro x hx hy
-    unfold inSpanNat at hx hy
-    rw [b40] at hx
-    simp only [List.length_append, List.length_cons, List.length_nil, ne] at hx
-    rw [bI] at hy
-    simp only [List.length_cons, List.length_nil] at hy
-    omega)
-  have infosW := infosZ.preserve ispec.2.2.2.2.2.2.2 (by
-    intro x hx hy
-    unfold inSpanNat at hx hy
-    rw [bInfo, nv] at hx
-    rw [bI] at hy
-    simp only [List.length_cons, List.length_nil] at hy
-    omega)
-  have extraI : InfosReady s w (buf + UInt64.ofNat (infoBase.toNat + 56 * n)) [trail] := ⟨by
-    simp only [List.length_cons, List.length_nil]
-    rw [bI]
-    omega, ispec.2.2.2.2.2.2.1⟩
-  refine ⟨metasW, ?_, scW, ?_⟩
-  · apply infos_ready_append (by
-      simp only [List.length_append, List.length_cons, List.length_nil, nv]
-      rw [bInfo]
-      omega) infosW
-    rw [nv, cpiAdvance_offset]
-    have hEq : buf + infoBase + UInt64.ofNat n * 56 =
-        buf + UInt64.ofNat (infoBase.toNat + 56 * n) := by
-      simp only [UInt64.ofNat_add, UInt64.ofNat_mul, UInt64.ofNat_toNat, UInt64.reduceOfNat]
-      rw [UInt64.mul_comm, u64_add_assoc]
-    rw [hEq]
-    exact extraI
-  · intro x above
-    have bp := off payOff hP
-    rw [ispec.2.2.2.2.2.2.2 x (by
-      unfold inSpanNat
-      rw [bI]
-      simp only [List.length_cons, List.length_nil]
-      rw [bp] at above
-      omega), ms.2.2.2.2.2.2 x (by
-      unfold inSpanNat
-      rw [bM]
-      simp only [List.length_cons, List.length_nil]
-      rw [bp] at above
-      omega)]
+      ∀ x, (buf + payOff).toNat ≤ x.toNat → w.mem x = v.mem x :=
+  vault_stage_append bg sc metas infos ne nv rfl rfl bound hM hI hP
+    (fun a ha => by simpa only [List.mem_singleton.mp ha] using window)
+    (bind_unit_ok rM rfl) (bind_unit_ok rI rfl)
 
 /-- The readonly trail follows the original account cursors before any CPI writeback. -/
 inductive TakeoverTrailPath (s : SvmState) : AccountView → List AccountView → Prop where
@@ -1081,23 +915,23 @@ theorem takeover_bundle_trail_path {progId : Pubkey} {c : Chain}
   | succ count ih =>
     have inside : start < n := by omega
     have nondup : b.nonDup ⟨start, inside⟩ = true := nd ⟨start, inside⟩ (by
-      change start ≤ start
+      dsimp
       omega) (by
-      change start < start + (count + 1)
+      dsimp
       omega)
     have slot := b.slot_info (i := ⟨start, inside⟩) nondup
     dsimp only at slot
-    have window : AccWindow (b.slotPtr start) := by
-      refine ⟨Nat.le_trans (by decide : STACK_MEM_HI.toNat ≤ ACC_MEM_LO.toNat) slot.1, ?_⟩
-      have := slot.2.1
-      omega
+    have window : AccWindow (b.slotPtr start) :=
+      ⟨Nat.le_trans (by decide : STACK_MEM_HI.toNat ≤ ACC_MEM_LO.toNat) slot.1, by
+        have := slot.2.1
+        omega⟩
     cases count with
     | zero => exact .last _ window
     | succ count =>
       simp only [List.range'_succ, List.map_cons]
       have length := b.hLen
-      apply TakeoverTrailPath.step window (b.nextCursor_at_cpi hCpi (by omega))
-      exact ih (start + 1) (by omega) (fun j lo upper => nd j (by omega) (by omega))
+      exact TakeoverTrailPath.step window (b.nextCursor_at_cpi hCpi (by omega))
+        (ih (start + 1) (by omega) (fun j lo upper => nd j (by omega) (by omega)))
 
 /-- Each trailing view refers to its nonduplicate slot in the same immutable layout. -/
 theorem takeover_bundle_trail_slots {progId : Pubkey} {c : Chain}
@@ -1127,24 +961,61 @@ theorem vault_cursor_scratch {s v : SvmState} {buf cur next : Ptr}
     AccountView.nextCursor cur v = .ok next v := by
   have agree := sc.agreeAccMem hi
   have byte : v.readU8 cur = s.readU8 cur := agree cur window.1
-  have addr : (cur + ABI.accDataLenOffset).toNat = cur.toNat + 80 :=
-    u64_add_ofNat_toNat_noWrap (by
-      change cur.toNat + 80 < 2 ^ 64
-      have := window.2
-      omega)
+  have h80 : ABI.accDataLenOffset.toNat = 80 := rfl
+  have hw := window.2
+  have addr : (cur + ABI.accDataLenOffset).toNat = cur.toNat + 80 := u64_add_toNat_noWrap (by omega)
   have word : v.readU64 (cur + ABI.accDataLenOffset) = s.readU64 (cur + ABI.accDataLenOffset) := by
-    apply readU64_eq_of_memEqRange (by
-      rw [addr]
-      have := window.2
-      omega)
-    intro x hit
-    apply agree x
+    refine readU64_eq_of_memEqRange (by omega) fun x hit => agree x ?_
     unfold inSpan at hit
-    rw [addr] at hit
     omega
   simp only [AccountView.nextCursor, rawLoadU8, bind, SolanaM.bind, byte] at cursor ⊢
   split at cursor
   all_goals simp_all [rawLoadU64, SolanaM.bind]
+
+private theorem trail_step_add (buf off idx : Ptr) (stride : Nat) :
+    buf + off + idx * UInt64.ofNat stride = buf + UInt64.ofNat (off.toNat + idx.toNat * stride) := by
+  simp only [UInt64.ofNat_add, UInt64.ofNat_mul, UInt64.ofNat_toNat]
+  exact u64_add_assoc ..
+
+private theorem trail_idx_lt (i count : Ptr) {maxTrail : Nat}
+    (hcb : count.toNat ≤ maxTrail) (hm : maxTrail ≤ 16) (hlt : i.toNat < count.toNat) :
+    i < 16 ∧ i < count ∧ (i + 1).toNat = i.toNat + 1 := by
+  have h16 : (16 : Ptr).toNat = 16 := rfl
+  exact ⟨UInt64.lt_iff_toNat_lt.mpr (by omega), UInt64.lt_iff_toNat_lt.mpr hlt,
+    u64_add_ofNat_toNat_noWrap (k := 1) (by omega)⟩
+
+private theorem trail_step_unfold {cur mPtr iPtr i count : Ptr} {v w : SvmState}
+    (ilt : i < 16) (more : i < count)
+    (run : appendTrailReadonlyLoop cur mPtr iPtr i count v = .ok () w) :
+    v.readU8 cur = ABI.nonDupMarker ∧
+    ∃ z u, CPI.writeMeta (mPtr + i * 16) cur 0 0 v = .ok () z ∧
+      CPI.writeAccountInfo (iPtr + i * 56) cur z = .ok () u ∧
+      (if i + 1 < count then
+        (do let next ← AccountView.nextCursor cur
+            appendTrailReadonlyLoop next mPtr iPtr (i + 1) count) u = .ok () w
+       else w = u) := by
+  rw [appendTrailReadonlyLoop] at run
+  simp only [ilt, more, dite_true, ite_true] at run
+  obtain ⟨_, z0, req, run⟩ := (bind_ok_iff ..).mp run
+  have marker : v.readU8 cur = ABI.nonDupMarker := by
+    unfold PercolatorVault.requireNonDup at req
+    svm_symexec req
+    assumption
+  have unchanged : z0 = v := by
+    unfold PercolatorVault.requireNonDup at req
+    svm_symexec req
+    assumption
+  subst z0
+  obtain ⟨_, z, rm, run⟩ := (bind_ok_iff ..).mp run
+  obtain ⟨_, u, ri, run⟩ := (bind_ok_iff ..).mp run
+  refine ⟨marker, z, u, rm, ri, ?_⟩
+  split
+  · next h =>
+    simp only [h, ite_true] at run
+    exact run
+  · next h =>
+    simp only [h, ite_false] at run
+    exact ((pure_ok_iff ..).mp run).2
 
 theorem vault_trail_loop
     {s v w : SvmState} {buf cur : Ptr} {entries : List MetaEntry} {views trail : List AccountView}
@@ -1178,182 +1049,77 @@ theorem vault_trail_loop
     rw [UInt64.mul_comm idx 56, u64_add_assoc, u64_add_assoc]
   induction path generalizing i entries views v with
   | nil cur =>
-    have le : ¬ i < count := by
-      apply UInt64.not_lt.mpr
-      apply UInt64.le_iff_toNat_le.mpr
+    have le : ¬ i < count := UInt64.not_lt.mpr (UInt64.le_iff_toNat_le.mpr (by
       simp only [List.length_nil, Nat.add_zero] at remaining
-      omega
+      omega))
     rw [appendTrailReadonlyLoop] at run
     split at run
-    · try simp only [le, ite_false] at run
+    all_goals
+      try simp only [le, ite_false] at run
       obtain ⟨_, rfl⟩ := (pure_ok_iff ..).mp run
-      refine ⟨?_, ?_, sc, fun _ _ => rfl⟩
-      · simpa only [List.map_nil, List.append_nil] using metas
-      · simpa only [List.append_nil] using infos
-    · obtain ⟨_, rfl⟩ := (pure_ok_iff ..).mp run
-      refine ⟨?_, ?_, sc, fun _ _ => rfl⟩
-      · simpa only [List.map_nil, List.append_nil] using metas
-      · simpa only [List.append_nil] using infos
+      exact ⟨by simpa only [List.map_nil, List.append_nil] using metas,
+        by simpa only [List.append_nil] using infos, sc, fun _ _ => rfl⟩
   | last cur window =>
-    simp only [List.length_cons, List.length_nil] at remaining
-    have lt16 : i < 16 := UInt64.lt_iff_toNat_lt.mpr (by
-      change i.toNat < 16
-      omega)
-    have lt : i < count := UInt64.lt_iff_toNat_lt.mpr (by omega)
-    have inc : (i + 1).toNat = i.toNat + 1 := u64_add_ofNat_toNat_noWrap (by
-      have bound : i.toNat < 16 := UInt64.lt_iff_toNat_lt.mp lt16
-      change i.toNat + 1 < 2 ^ 64
-      omega)
-    have stop : ¬ i + 1 < count := UInt64.not_lt.mpr (UInt64.le_iff_toNat_le.mpr (by omega))
-    rw [appendTrailReadonlyLoop] at run
-    simp only [lt16, lt, stop, ite_true, ite_false] at run
-    obtain ⟨_, z0, req, run⟩ := (bind_ok_iff ..).mp run
-    have unchanged : z0 = v := ((require_ok_iff ..).mp req).2
-    subst z0
-    obtain ⟨_, z, rm, run⟩ := (bind_ok_iff ..).mp run
-    obtain ⟨_, w0, ri, done⟩ := (bind_ok_iff ..).mp run
-    have unchanged : w0 = w := ((pure_ok_iff ..).mp done).2.symm
-    subst w0
+    simp only [List.length_singleton] at remaining
+    obtain ⟨lt16, lt, inc⟩ := trail_idx_lt i count countBound hMax (by omega)
+    have stop : ¬ i + 1 < count := UInt64.not_lt.mpr (UInt64.le_iff_toNat_le.mpr (by
+      rw [inc]
+      omega))
+    obtain ⟨_, z, u, rm, ri, tail⟩ := trail_step_unfold lt16 lt run
+    simp only [stop, ite_false] at tail
+    subst w
     rw [mkM i] at rm
     rw [mkI i] at ri
     exact vault_trail_append bg sc metas infos ne nv (by omega) hM hI hP window rm ri
   | @step cur next rest window cursor path ih =>
     simp only [List.length_cons] at remaining
-    have lt16 : i < 16 := UInt64.lt_iff_toNat_lt.mpr (by
-      change i.toNat < 16
+    obtain ⟨lt16, lt, inc⟩ := trail_idx_lt i count countBound hMax (by omega)
+    have more : i + 1 < count := UInt64.lt_iff_toNat_lt.mpr (by
+      rw [inc]
       omega)
-    have lt : i < count := UInt64.lt_iff_toNat_lt.mpr (by omega)
-    have inc : (i + 1).toNat = i.toNat + 1 := u64_add_ofNat_toNat_noWrap (by
-      have bound : i.toNat < 16 := UInt64.lt_iff_toNat_lt.mp lt16
-      change i.toNat + 1 < 2 ^ 64
-      omega)
-    have more : i + 1 < count := UInt64.lt_iff_toNat_lt.mpr (by omega)
-    rw [appendTrailReadonlyLoop] at run
-    simp only [lt16, lt, more, ite_true] at run
-    obtain ⟨_, z0, req, run⟩ := (bind_ok_iff ..).mp run
-    have unchanged : z0 = v := ((require_ok_iff ..).mp req).2
-    subst z0
-    obtain ⟨_, z, rm, run⟩ := (bind_ok_iff ..).mp run
-    obtain ⟨_, z1, ri, run⟩ := (bind_ok_iff ..).mp run
+    obtain ⟨_, z, u, rm, ri, tail⟩ := trail_step_unfold lt16 lt run
+    simp only [more, ite_true] at tail
     rw [mkM i] at rm
     rw [mkI i] at ri
     obtain ⟨mz, iz, scz, payZ⟩ :=
       vault_trail_append bg sc metas infos ne nv (by omega) hM hI hP window rm ri
-    rw [bind_ok_iff] at run
-    obtain ⟨next0, z2, nc, run⟩ := run
+    obtain ⟨next0, z2, nc, restRun⟩ := (bind_ok_iff ..).mp tail
     rw [vault_cursor_scratch bg.room.2 scz window cursor] at nc
     cases nc
-    have result := ih scz mz iz (by
-      simp only [List.length_append, List.length_singleton, ne]
-      omega) (by
-      simp only [List.length_append, List.length_singleton, nv]
-      omega) (by
-      simp only [List.length_cons]
-      omega) run
+    have result := ih scz mz iz (by simp [ne, inc, Nat.add_assoc]) (by simp [nv, inc, Nat.add_assoc]) (by
+      simp only [List.length_cons] at remaining ⊢
+      omega) restRun
     simp only [List.map_cons, List.append_assoc, List.singleton_append] at result
     exact ⟨result.1, result.2.1, result.2.2.1, fun x hx => (result.2.2.2 x hx).trans (payZ x hx)⟩
 
-theorem vault_trail_finish
-    {s v w u t : SvmState} {buf seed vk totalAccs : Ptr} {perc : AccountView} {bump : UInt8}
-    {entries : List MetaEntry} {views : List AccountView}
-    {budget infoBase payOff payLen seedOff : Ptr} {maxTotal : Nat}
-    (bg : CpiScratchBudget s budget buf)
-    (sc : CpiScratchFrame buf s.stackSp s v)
-    (metas : MetasReady v (buf + 40) entries)
-    (infos : InfosReady s v (buf + infoBase) views)
-    (ne : entries.length ≤ maxTotal) (nv : views.length ≤ maxTotal)
-    (hM : 40 + 16 * maxTotal ≤ infoBase.toNat)
-    (hI : infoBase.toNat + 56 * maxTotal ≤ payOff.toNat)
-    (hPS : payOff.toNat < seedOff.toNat)
-    (hSB : seedOff.toNat + 72 ≤ budget.toNat)
-    (ec : UInt64.ofNat entries.length = totalAccs)
-    (vc : UInt64.ofNat views.length = totalAccs)
-    (hdrRun : writeInstruction buf perc.keyPtr (buf + 40) totalAccs (buf + payOff) payLen v = .ok () w)
-    (seeds : writePvPdaSeeds (buf + seedOff) vk bump w = .ok seed u)
-    (tail : (do
-      let rc ← sysInvokeSignedC buf (buf + infoBase) totalAccs seed 1
-      SolanaM.require (rc == 0) rc) u = .ok () t) :
-    CpiInvokeSpec s u ⟨buf, buf + infoBase, totalAccs, buf + seedOff + 56, 1⟩ perc ⟨buf + payOff, payLen⟩
-      entries views ∧
-    SignedCpiCallSpec ⟨buf, buf + infoBase, totalAccs, buf + seedOff + 56, 1⟩ u t ∧
-    CpiScratchFrame buf s.stackSp s u ∧ u.mem (buf + payOff) = v.mem (buf + payOff) := by
-  have bn : buf.toNat + budget.toNat = s.stackSp.toNat := by
-    have bNat := bg.bNat
-    have room := bg.room.1
-    omega
-  have b40 : (buf + 40).toNat = buf.toNat + 40 := bg.off_toNat (by
-    change 40 ≤ budget.toNat
-    omega)
-  have bInfo : (buf + infoBase).toNat = buf.toNat + infoBase.toNat := bg.off_toNat (by omega)
-  have bPay : (buf + payOff).toNat = buf.toNat + payOff.toNat := bg.off_toNat (by omega)
-  have bSeed : (buf + seedOff).toNat = buf.toNat + seedOff.toNat := bg.off_toNat (by omega)
-  have hdrBound : buf.toNat + 40 ≤ STACK_MEM_HI.toNat := by
-    have := bg.room.2
-    omega
-  have hdr := IxHdrReady.of_write hdrBound hdrRun
-  have hs := writeInstruction_ok_spec buf perc.keyPtr (buf + 40) totalAccs
-    (buf + payOff) payLen v w (Nat.le_trans hdrBound (by decide)) hdrRun
-  have scW := sc.step_writeInstruction (by omega) hdrRun
-  have metasW := metas.preserve hs.2.2.2.2.2.2.2.2.2 (by
-    intro x hx hy
-    unfold inSpanNat at hx hy
-    rw [b40] at hx
-    omega)
-  have infosW := infos.preserve hs.2.2.2.2.2.2.2.2.2 (by
-    intro x hx hy
-    unfold inSpanNat at hx hy
-    rw [bInfo] at hx
-    omega)
-  obtain ⟨ret, spEq, handlerEq, callerEq, allocEq, slotEq, _, outside, _⟩ :=
-    CpiStaging.writePdaSigner3_ok_spec (buf + seedOff) TAG_PV_AUTH vk bump w u seed
-      (by rw [bSeed]
-          have := s.stackSp.toNat_lt
-          omega) seeds
-  subst seed
-  have traceEq : u.cpiTrace = w.cpiTrace := by
-    cases seeds
-    rfl
-  have privEq : u.callerSlotPrivileges = w.callerSlotPrivileges := by
-    cases seeds
-    rfl
-  have scU := scW.stepSpan (p := buf + seedOff) (w := 72) (by
-    rw [bSeed]
-    omega)
-    spEq handlerEq callerEq allocEq slotEq traceEq privEq outside
-  have safe {p : Ptr} {n : Nat} (bound : p.toNat + n ≤ (buf + seedOff).toNat) :
-      ∀ x, inSpanNat p n x → ¬ inSpanNat (buf + seedOff) 72 x := by
-    intro x hx hy
-    exact Nat.not_lt_of_ge (Nat.le_trans bound hy.1) hx.2
-  have metasU := metasW.preserve outside (safe (by
-    rw [b40, bSeed]
-    omega))
-  have infosU := infosW.preserve outside (safe (by
-    rw [bInfo, bSeed]
-    omega))
-  have hdrU := hdr.preserve outside (safe (by
-    rw [bSeed]
-    omega))
-  let layout : CpiBufLayout := ⟨buf, buf + 40, buf + infoBase, entries, views, buf + seedOff + 56, 1⟩
-  have hdrFinal : IxHdrReady u buf perc.keyPtr (buf + 40)
-      (UInt64.ofNat entries.length) (buf + payOff) payLen := by
-    rw [ec]
-    exact hdrU
-  have wire := CpiInvokeSpec.of_slices (L := layout) (program := perc)
-    (ix := ⟨buf + payOff, payLen⟩) scU metasU infosU hdrFinal
-  have byteW : w.mem (buf + payOff) = v.mem (buf + payOff) := by
-    apply hs.2.2.2.2.2.2.2.2.2
-    intro hit
-    unfold inSpanNat at hit
-    rw [bPay] at hit
-    omega
-  have byteU : u.mem (buf + payOff) = w.mem (buf + payOff) := by
-    apply outside
-    intro hit
-    unfold inSpanNat at hit
-    rw [bPay, bSeed] at hit
-    omega
-  refine ⟨?_, signedCall_of_checked tail, scU, byteU.trans byteW⟩
-  simpa only [layout, CpiBufLayout.call, vc] using wire
+private theorem trail_step_scratch {s v z u : SvmState} {buf cur budget mOff iOff i : Ptr}
+    {maxTrail : Nat} (bg : CpiScratchBudget s budget buf) (sc : CpiScratchFrame buf s.stackSp s v)
+    (hM : mOff.toNat + maxTrail * 16 ≤ budget.toNat)
+    (hI : iOff.toNat + maxTrail * 56 ≤ budget.toNat)
+    (hi_lt : i.toNat < maxTrail) (window : AccWindow cur)
+    (rm : CPI.writeMeta (buf + mOff + i * 16) cur 0 0 v = .ok () z)
+    (ri : CPI.writeAccountInfo (buf + iOff + i * 56) cur z = .ok () u) :
+    CpiScratchFrame buf s.stackSp s u := by
+  have := bg.room.1
+  have := bg.room.2
+  have : STACK_MEM_HI.toNat < UInt64.size := by decide
+  have hmLT : mOff.toNat + i.toNat * 16 < UInt64.size := by omega
+  have hiLT : iOff.toNat + i.toNat * 56 < UInt64.size := by omega
+  have rmList : writeMetasList (buf + mOff + i * 16) [(cur, 0, 0)] v = .ok () z :=
+    bind_unit_ok rm rfl
+  have riList : writeInfosList (buf + iOff + i * 56) [cur] z = .ok () u :=
+    bind_unit_ok ri rfl
+  have scZ := sc.step_writeMetasList (by
+    rw [show (16 : Ptr) = UInt64.ofNat 16 from rfl, trail_step_add]
+    exact bg.fit (k := UInt64.ofNat (mOff.toNat + i.toNat * 16)) (w := 16)
+      (by rw [UInt64.toNat_ofNat_of_lt' hmLT]
+          omega)) rmList
+  exact scZ.step_writeInfosList (by
+    rw [show (56 : Ptr) = UInt64.ofNat 56 from rfl, trail_step_add]
+    exact bg.fit (k := UInt64.ofNat (iOff.toNat + i.toNat * 56)) (w := 56)
+      (by rw [UInt64.toNat_ofNat_of_lt' hiLT]
+          omega)) bg.room.2
+    (fun a member => by simpa only [List.mem_singleton.mp member] using window) riList
 
 theorem vault_trail_nondup {specs : List SerializedAccSpec} {ixLen : UInt64}
     {pre s v w : SvmState} {buf budget mOff iOff i count : UInt64} {maxTrail lowBound : Nat}
@@ -1372,99 +1138,32 @@ theorem vault_trail_nondup {specs : List SerializedAccSpec} {ixLen : UInt64}
     ∀ j, ∀ (_ : start ≤ j) (_ : j < start + remaining), (specs[j]'(by omega)).isDup = false := by
   induction remaining generalizing start i v with
   | zero =>
-    intro j low high
+    intro j _ _
     omega
   | succ remaining ih =>
     have startFit : start < specs.length := by omega
-    have ilt : i < 16 := UInt64.lt_iff_toNat_lt.mpr (by
-      change i.toNat < 16
-      omega)
-    have more : i < count := UInt64.lt_iff_toNat_lt.mpr (by omega)
-    have inc : (i + 1).toNat = i.toNat + 1 := u64_add_ofNat_toNat_noWrap (by
-      change i.toNat + 1 < 2 ^ 64
-      omega)
-    rw [appendTrailReadonlyLoop] at run
-    simp only [ilt, more, dite_true, ite_true] at run
-    obtain ⟨_, z, req, run⟩ := (bind_ok_iff ..).mp run
-    have marker : v.readU8 (accPtr ACC_MEM_LO specs start) = ABI.nonDupMarker := by
-      unfold PercolatorVault.requireNonDup at req
-      svm_symexec req
-      assumption
-    have unchanged : z = v := by
-      unfold PercolatorVault.requireNonDup at req
-      svm_symexec req
-      assumption
-    subst z
+    obtain ⟨ilt, more, inc⟩ := trail_idx_lt i count bound hMax (by omega)
+    obtain ⟨marker, z, u, rm, ri, tail⟩ := trail_step_unfold ilt more run
     have above : STACK_MEM_HI.toNat ≤ (accPtr ACC_MEM_LO specs start).toNat := by
       rw [valid.accPtr_toNat (Nat.le_of_lt startFit)]
       have : STACK_MEM_HI.toNat ≤ ACC_MEM_LO.toNat := by decide
       omega
-    have atPre : pre.mem (accPtr ACC_MEM_LO specs start) = ABI.nonDupMarker := by
-      have agree := sc.agreeAccMem bg.room.2 _ above
-      have agreePre := (headers start startFit lower).1
-      exact agreePre.symm.trans (agree.symm.trans marker)
-    have nd := nonDup_of_marker_on_validInput valid startFit atPre
-    let L := originalSlotLayoutOfValid valid
-    let idx : OriginalSlotIndex specs := ⟨⟨start, startFit⟩, nd⟩
-    have window : AccWindow (accPtr ACC_MEM_LO specs start) := by
-      refine ⟨L.above idx, ?_⟩
-      have := L.fits idx
-      dsimp only [L, idx, originalSlotLayoutOfValid] at this
-      omega
-    obtain ⟨_, z, rm, run⟩ := (bind_ok_iff ..).mp run
-    obtain ⟨_, u, ri, run⟩ := (bind_ok_iff ..).mp run
-    have mo : buf + mOff + i * 16 = buf + UInt64.ofNat (mOff.toNat + i.toNat * 16) := by
-      simp only [UInt64.ofNat_add, UInt64.ofNat_mul, UInt64.ofNat_toNat, UInt64.reduceOfNat]
-      exact u64_add_assoc ..
-    have io : buf + iOff + i * 56 = buf + UInt64.ofNat (iOff.toNat + i.toNat * 56) := by
-      simp only [UInt64.ofNat_add, UInt64.ofNat_mul, UInt64.ofNat_toNat, UInt64.reduceOfNat]
-      exact u64_add_assoc ..
-    have off (n : Nat) (hn : n < budget.toNat) :
-        (buf + UInt64.ofNat n).toNat = buf.toNat + n := by
-      apply u64_add_ofNat_toNat_noWrap
-      have bNat := bg.bNat
-      have room := bg.room.1
-      have hi := bg.room.2
-      have : STACK_MEM_HI.toNat < 2 ^ 64 := by decide
-      omega
-    have mf : (buf + mOff + i * 16).toNat = buf.toNat + mOff.toNat + i.toNat * 16 := by
-      rw [mo, off _ (by omega)]
-      omega
-    have inf : (buf + iOff + i * 56).toNat = buf.toNat + iOff.toNat + i.toNat * 56 := by
-      rw [io, off _ (by omega)]
-      omega
-    have spanM : buf.toNat ≤ (buf + mOff + i * 16).toNat ∧
-        (buf + mOff + i * 16).toNat + 16 ≤ s.stackSp.toNat := by
-      rw [mf]
-      have bNat := bg.bNat
-      have room := bg.room.1
-      omega
-    have spanI : buf.toNat ≤ (buf + iOff + i * 56).toNat ∧
-        (buf + iOff + i * 56).toNat + 56 ≤ s.stackSp.toNat := by
-      rw [inf]
-      have bNat := bg.bNat
-      have room := bg.room.1
-      omega
-    have rmList : writeMetasList (buf + mOff + i * 16)
-        [(accPtr ACC_MEM_LO specs start, 0, 0)] v = .ok () z := bind_unit_ok rm rfl
-    have riList : writeInfosList (buf + iOff + i * 56)
-        [accPtr ACC_MEM_LO specs start] z = .ok () u := bind_unit_ok ri rfl
-    have scZ := sc.step_writeMetasList spanM rmList
-    have scU := scZ.step_writeInfosList spanI bg.room.2 (by
-      intro a member
-      simpa only [List.mem_singleton.mp member] using window) riList
+    have nd := nonDup_of_marker_on_validInput valid startFit
+      ((headers start startFit lower).1.symm.trans ((sc.agreeAccMem bg.room.2 _ above).symm.trans marker))
+    have window : AccWindow (accPtr ACC_MEM_LO specs start) :=
+      accWindow_of_originalSlot (L := originalSlotLayoutOfValid valid) ⟨⟨⟨start, startFit⟩, nd⟩, rfl⟩
+    have scU := trail_step_scratch bg sc hM hI (by omega) window rm ri
     intro j low high
     by_cases same : j = start
-    · subst j
-      exact nd
-    · have next : i + 1 < count := UInt64.lt_iff_toNat_lt.mpr (by omega)
-      simp only [next, ite_true] at run
-      obtain ⟨cur, z, cursor, tail⟩ := (bind_ok_iff ..).mp run
-      have cursorS := (headers start startFit lower).2
-      have cursorU := vault_cursor_scratch bg.room.2 scU window cursorS
-      rw [cursorU] at cursor
+    · exact same ▸ nd
+    · have next : i + 1 < count := UInt64.lt_iff_toNat_lt.mpr (by
+        rw [inc]
+        omega)
+      simp only [next, ite_true] at tail
+      obtain ⟨cur, z2, cursor, restRun⟩ := (bind_ok_iff ..).mp tail
+      rw [vault_cursor_scratch bg.room.2 scU window (headers start startFit lower).2] at cursor
       cases cursor
-      exact ih (i := i + 1) scU (start + 1) (by omega) (by omega) (by omega) tail j (by omega) (by omega)
+      exact ih (i := i + 1) scU (start + 1) (by omega) (by omega) (by omega) restRun j (by omega) (by omega)
 
 /-- Every successful iteration extends the two arrays inside the 25-account scratch layout. -/
 theorem takeover_liquidate_trail_loop_wire
@@ -1518,6 +1217,57 @@ private def takeoverBaseEntries (s : SvmState) (accs : Ptr) : List MetaEntry :=
     (s.readU64 (accs + 48), 0, 0), (s.readU64 (accs + 56), 1, 0),
     (s.readU64 (accs + 64), 0, 1)]
 
+private def liquidateCpiFinish (perc : AccountView) (buf vk count : Ptr) (bump : UInt8) : SolanaM Unit := do
+  writeInstruction buf perc.keyPtr (buf + 40) (9 + count) (buf + 1840) 10
+  let seed ← writePvPdaSeeds (buf + 1856) vk bump
+  let rc ← sysInvokeSignedC buf (buf + 440) (9 + count) seed 1
+  SolanaM.require (rc == 0) rc
+
+private def liquidateCpiTail (perc trail : AccountView) (buf vk count : Ptr) (bump : UInt8) :
+    SolanaM Unit := do
+  if 0 < count then
+    appendTrailReadonlyLoop trail (buf + 184) (buf + 944) 0 count
+  liquidateCpiFinish perc buf vk count bump
+
+private theorem stage_liquidate_payload {s0 s1 s2 s3 s4 : SvmState} {buf budget qty : Ptr}
+    (bg : CpiScratchBudget s0 budget buf) (sc1 : CpiScratchFrame buf s0.stackSp s0 s1)
+    (hB : 1850 ≤ budget.toNat)
+    (w2 : storeU8 (buf + 1840) 0 IxOp.liquidate s1 = .ok () s2)
+    (w3 : storeU8 (buf + 1840) 1 1 s2 = .ok () s3)
+    (w4 : storeU64 (buf + 1840) 2 qty s3 = .ok () s4) :
+    CpiScratchFrame buf s0.stackSp s0 s4 ∧ s4.mem (buf + 1840) = IxOp.liquidate := by
+  have h1840 : (1840 : Ptr).toNat = 1840 := rfl
+  have h1841 : (1841 : Ptr).toNat = 1841 := rfl
+  have h1842 : (1842 : Ptr).toNat = 1842 := rfl
+  have sc2 := sc1.step_storeU8 (by
+    rw [u64_add_0]
+    exact bg.fit (k := 1840) (w := 1) (by omega)) w2
+  have sc3 := sc2.step_storeU8 (by
+    rw [u64_add_assoc, show (1840 : Ptr) + 1 = 1841 from rfl]
+    exact bg.fit (k := 1841) (w := 1) (by omega)) w3
+  have sc4 := sc3.step_storeU64 (by
+    rw [u64_add_assoc, show (1840 : Ptr) + 2 = 1842 from rfl]
+    exact bg.fit (k := 1842) (w := 8) (by omega)) w4
+  have b1840 := bg.off_toNat (k := 1840) (by omega)
+  have b1841 := bg.off_toNat (k := 1841) (by omega)
+  have b1842 := bg.off_toNat (k := 1842) (by omega)
+  have m2 : s2.mem (buf + 1840) = IxOp.liquidate := by
+    cases w2
+    simp only [u64_add_0, SvmState.writeU8, beq_self_eq_true, ite_true]
+  have m3 := WritesWithin.storeU8 (buf + 1840) 1 1 s2 () s3 w3 (buf + 1840) (by
+    unfold inSpan
+    rw [u64_add_assoc, show (1840 : Ptr) + 1 = 1841 from rfl, b1841, b1840]
+    change ¬ (buf.toNat + 1841 ≤ buf.toNat + 1840 ∧ buf.toNat + 1840 < buf.toNat + 1841 + 1)
+    omega)
+  have m4 := WritesWithin.storeU64 (buf + 1840) 2 qty (by
+    rw [u64_add_assoc, show (1840 : Ptr) + 2 = 1842 from rfl]
+    exact Nat.le_of_lt (bg.lim (k := 1842) (w := 8) (by omega))) s3 () s4 w4 (buf + 1840) (by
+    unfold inSpan
+    rw [u64_add_assoc, show (1840 : Ptr) + 2 = 1842 from rfl, b1842, b1840]
+    change ¬ (buf.toNat + 1842 ≤ buf.toNat + 1840 ∧ buf.toNat + 1840 < buf.toNat + 1842 + 8)
+    omega)
+  exact ⟨sc4, m4.trans (m3.trans m2)⟩
+
 /-- Shared prefix of `cpiTakeoverLiquidateSigned` before the optional trailing-account loop. -/
 theorem takeover_liquidate_prefix
     {perc trail : AccountView} {accs qty vk count : Ptr} {bump : UInt8} {s t : SvmState}
@@ -1543,8 +1293,7 @@ theorem takeover_liquidate_prefix
   unfold cpiTakeoverLiquidateSigned at run
   obtain ⟨_, z, req, run⟩ := (bind_ok_iff ..).mp run
   have required := (require_ok_iff ..).mp req
-  have bound : count.toNat ≤ 16 :=
-    UInt64.le_iff_toNat_le.mp (of_decide_eq_true required.1)
+  have bound : count.toNat ≤ 16 := UInt64.le_iff_toNat_le.mp (of_decide_eq_true required.1)
   have same : z = s := required.2
   subst z
   iterate 9
@@ -1552,155 +1301,37 @@ theorem takeover_liquidate_prefix
   obtain ⟨buf, s1, alloc, run⟩ := (bind_ok_iff ..).mp run
   try dsimp only at run
   obtain ⟨_, s2, w2, run⟩ := (bind_ok_iff ..).mp run
-  try dsimp only at run
   obtain ⟨_, s3, w3, run⟩ := (bind_ok_iff ..).mp run
-  try dsimp only at run
   obtain ⟨_, s4, w4, run⟩ := (bind_ok_iff ..).mp run
-  try dsimp only at run
-  obtain ⟨_, s5, w5, run⟩ := (bind_ok_iff ..).mp run
-  try dsimp only at run
-  obtain ⟨_, s6, w6, run⟩ := (bind_ok_iff ..).mp run
-  try dsimp only at run
-  obtain ⟨_, s7, w7, run⟩ := (bind_ok_iff ..).mp run
-  try dsimp only at run
-  obtain ⟨_, s8, w8, run⟩ := (bind_ok_iff ..).mp run
-  try dsimp only at run
-  obtain ⟨_, s9, w9, run⟩ := (bind_ok_iff ..).mp run
-  try dsimp only at run
-  obtain ⟨_, s10, w10, run⟩ := (bind_ok_iff ..).mp run
-  try dsimp only at run
-  obtain ⟨_, s11, w11, run⟩ := (bind_ok_iff ..).mp run
-  try dsimp only at run
-  obtain ⟨_, s12, w12, run⟩ := (bind_ok_iff ..).mp run
-  try dsimp only at run
-  obtain ⟨_, s13, w13, run⟩ := (bind_ok_iff ..).mp run
-  try dsimp only at run
-  obtain ⟨_, s14, w14, run⟩ := (bind_ok_iff ..).mp run
-  try dsimp only at run
-  obtain ⟨_, s15, w15, run⟩ := (bind_ok_iff ..).mp run
-  try dsimp only at run
-  obtain ⟨_, s16, w16, run⟩ := (bind_ok_iff ..).mp run
-  try dsimp only at run
-  obtain ⟨_, s17, w17, run⟩ := (bind_ok_iff ..).mp run
-  try dsimp only at run
-  obtain ⟨_, s18, w18, run⟩ := (bind_ok_iff ..).mp run
-  try dsimp only at run
-  obtain ⟨_, s19, w19, run⟩ := (bind_ok_iff ..).mp run
-  try dsimp only at run
-  obtain ⟨_, s20, w20, run⟩ := (bind_ok_iff ..).mp run
-  try dsimp only at run
-  obtain ⟨_, s21, w21, run⟩ := (bind_ok_iff ..).mp run
-  try dsimp only at run
-  obtain ⟨_, s22, w22, run⟩ := (bind_ok_iff ..).mp run
-  try dsimp only at run
-  have allocSpec := SplTokenSpecs.stackAlloc_ok (by decide) (by
-    change 1928 ≤ s.stackSp.toNat
-    omega) alloc
-  have bg : CpiScratchBudget s 1928 buf := by
-    refine ⟨⟨?_, hi⟩, ?_, allocSpec.1⟩
-    · change 1928 ≤ s.stackSp.toNat
-      omega
-    · exact UInt64.lt_iff_toNat_lt.mpr (by
-        change 1928 < s.stackSp.toNat
-        omega)
-  have bn : buf.toNat + 1928 = s.stackSp.toNat := by
-    have bNat := bg.bNat
-    change buf.toNat = s.stackSp.toNat - 1928 at bNat
-    omega
-  have off (k : Ptr) (hk : k.toNat ≤ 1928) : (buf + k).toNat = buf.toNat + k.toNat :=
-    bg.off_toNat hk
-  have sc1 : CpiScratchFrame buf s.stackSp s s1 := CpiScratchFrame.of_alloc (by decide) alloc
-  have sc2 := sc1.step_storeU8 (by
-    rw [u64_add_0, off 1840 (by decide)]
-    change buf.toNat ≤ buf.toNat + 1840 ∧ buf.toNat + 1840 + 1 ≤ s.stackSp.toNat
-    omega) w2
-  have sc3 := sc2.step_storeU8 (by
-    rw [u64_add_assoc, show (1840 : Ptr) + 1 = 1841 from rfl, off 1841 (by decide)]
-    change buf.toNat ≤ buf.toNat + 1841 ∧ buf.toNat + 1841 + 1 ≤ s.stackSp.toNat
-    omega) w3
-  have sc4 := sc3.step_storeU64 (by
-    rw [u64_add_assoc, show (1840 : Ptr) + 2 = 1842 from rfl, off 1842 (by decide)]
-    change buf.toNat ≤ buf.toNat + 1842 ∧ buf.toNat + 1842 + 8 ≤ s.stackSp.toNat
-    omega) w4
-  simp only [u64_add_assoc, UInt64.reduceAdd] at w6 w7 w8 w9 w10 w11 w12 w13 w14
-  simp only [u64_add_assoc, UInt64.reduceAdd] at w15 w16 w17 w18 w19 w20 w21 w22
-  have metasRun : writeMetasList (buf + 40) (takeoverBaseEntries s accs) s4 = .ok () s13 := by
-    simp only [takeoverBaseEntries, writeMetasList, u64_add_assoc, UInt64.reduceAdd,
-      bind_ok_iff, pure_ok_iff]
-    exact ⟨(), s5, w5, (), s6, w6, (), s7, w7, (), s8, w8, (), s9, w9, (), s10, w10, (), s11, w11, (), s12,
-      w12, (), s13, w13, True.intro, rfl⟩
-  have infosRun : writeInfosList (buf + 440) (takeoverBaseViews s accs) s13 = .ok () s22 := by
-    simp only [takeoverBaseViews, List.map_cons, List.map_nil, writeInfosList,
-      u64_add_assoc, UInt64.reduceAdd, bind_ok_iff, pure_ok_iff]
-    exact ⟨(), s14, w14, (), s15, w15, (), s16, w16, (), s17, w17, (), s18, w18, (), s19, w19, (), s20, w20,
-      (), s21, w21, (), s22, w22, True.intro, rfl⟩
-  have baseWindows : ∀ a ∈ takeoverBaseViews s accs, AccWindow a := by
-    intro a member
-    obtain ⟨k, hk, rfl⟩ := List.mem_map.mp member
-    exact windows k hk
-  have mBound : (buf + 40).toNat + 16 * (takeoverBaseEntries s accs).length ≤ s.stackSp.toNat := by
-    rw [off 40 (by decide)]
-    change buf.toNat + 40 + 16 * 9 ≤ s.stackSp.toNat
-    omega
-  have iBound : (buf + 440).toNat + 56 * (takeoverBaseViews s accs).length ≤ s.stackSp.toNat := by
-    rw [off 440 (by decide)]
-    change buf.toNat + 440 + 56 * 9 ≤ s.stackSp.toNat
-    omega
-  have sc13 := sc4.step_writeMetasList ⟨by
-    rw [off 40 (by decide)]
-    change buf.toNat ≤ buf.toNat + 40
-    omega, mBound⟩ metasRun
-  have sc22 := sc13.step_writeInfosList ⟨by
-    rw [off 440 (by decide)]
-    change buf.toNat ≤ buf.toNat + 440
-    omega, iBound⟩ hi baseWindows infosRun
-  have b1840 := off 1840 (by decide)
-  simp only [UInt64.reduceToNat] at b1840
-  have payload4 : s4.mem (buf + 1840) = IxOp.liquidate := by
-    cases w2
-    cases w3
-    cases w4
-    simp only [u64_add_0, SvmState.writeU64, SvmState.writeU32, SvmState.writeU16,
-      SvmState.writeU8, u64_add_assoc, UInt64.reduceAdd]
-    have ne (i : UInt64) (h : i ≠ 1840) : ((buf + 1840) == buf + i) = false := by
-      apply Bool.eq_false_iff.mpr
-      intro yes
-      exact h ((UInt64.add_right_inj buf).mp (beq_iff_eq.mp yes)).symm
-    simp only [ne 1841 (by decide), ne 1842 (by decide), ne 1843 (by decide), ne 1844 (by decide),
-      ne 1845 (by decide), ne 1846 (by decide), ne 1847 (by decide), ne 1848 (by decide),
-      ne 1849 (by decide), Bool.false_eq_true, ite_false, beq_self_eq_true, ite_true]
-  have ms := writeMetasList_ok_spec (takeoverBaseEntries s accs) (buf + 40) s4 s13
-    (Nat.lt_of_le_of_lt (Nat.le_trans mBound hi) (by decide)) metasRun
-  have mReady := MetasReady.of_write (Nat.le_trans mBound hi) metasRun
-  have iSpec := writeInfosList_accMem_spec (Nat.le_trans iBound hi)
-    baseWindows (sc13.agreeAccMem hi) infosRun
-  have iReady : InfosReady s s22 (buf + 440) (takeoverBaseViews s accs) :=
-    ⟨Nat.le_trans iBound hi, iSpec.2.2.2.2.2.2.1⟩
-  have payload13 : s13.mem (buf + 1840) = s4.mem (buf + 1840) := by
-    apply ms.2.2.2.2.2.2
-    intro hit
-    unfold inSpanNat at hit
-    rw [off 40 (by decide), b1840] at hit
-    change buf.toNat + 40 ≤ buf.toNat + 1840 ∧ buf.toNat + 1840 < buf.toNat + 40 + 16 * 9 at hit
-    omega
-  have payload22 : s22.mem (buf + 1840) = IxOp.liquidate := by
-    have step : s22.mem (buf + 1840) = s13.mem (buf + 1840) := by
-      apply iSpec.2.2.2.2.2.2.2
-      intro hit
-      unfold inSpanNat at hit
-      rw [off 440 (by decide), b1840] at hit
-      change buf.toNat + 440 ≤ buf.toNat + 1840 ∧ buf.toNat + 1840 < buf.toNat + 440 + 56 * 9 at hit
-      omega
-    exact step.trans (payload13.trans payload4)
-  have mReady22 := mReady.preserve iSpec.2.2.2.2.2.2.2 (by
-    intro x hx hy
-    unfold inSpanNat at hx hy
-    rw [off 40 (by decide)] at hx
-    rw [off 440 (by decide)] at hy
-    change buf.toNat + 40 ≤ x.toNat ∧ x.toNat < buf.toNat + 40 + 16 * 9 at hx
-    change buf.toNat + 440 ≤ x.toNat ∧ x.toNat < buf.toNat + 440 + 56 * 9 at hy
-    omega)
-  exact ⟨buf, s22, bound, bg, sc22, mReady22, iReady, payload22, bn, run⟩
+  simp only [u64_add_assoc, UInt64.reduceAdd] at run
+  have ⟨s13, metasRun, s22, infosRun, tail⟩ :
+      ∃ sM, writeMetasList (buf + 40) (takeoverBaseEntries s accs) s4 = .ok () sM ∧
+      ∃ sI, writeInfosList (buf + 440) (takeoverBaseViews s accs) sM = .ok () sI ∧
+      liquidateCpiTail perc trail buf vk count bump sI = .ok () t := by
+    unfold liquidateCpiTail liquidateCpiFinish takeoverBaseEntries takeoverBaseViews
+    simp only [List.map_cons, List.map_nil]
+    iterate 9
+      obtain ⟨⟨⟩, _, hm, run⟩ := (bind_ok_iff ..).mp run
+      refine peel_bind_step _ hm ?_
+      simp only [u64_add_assoc, UInt64.reduceAdd]
+    refine peel_bind_nil ?_
+    iterate 9
+      obtain ⟨⟨⟩, _, hi', run⟩ := (bind_ok_iff ..).mp run
+      refine peel_bind_step _ hi' ?_
+      simp only [u64_add_assoc, UInt64.reduceAdd]
+    exact peel_bind_nil run
+  obtain ⟨bg, sc1, bn⟩ := cpi_budget_of_alloc (reserve := 1928) room hi (by decide) alloc
+  obtain ⟨sc4, pay4⟩ := stage_liquidate_payload bg sc1 (by decide) w2 w3 w4
+  obtain ⟨mReady22, iReady, sc22, pay22⟩ := vault_stage_base (budget := 1928) (infoBase := 440)
+    (payOff := 1840) (maxTotal := 9) (k := 9)
+    bg sc4 (by simp [takeoverBaseEntries]) (by simp [takeoverBaseViews]) (by decide)
+    (by decide) (by decide) (by decide) (fun a ha => by
+      obtain ⟨k, hk, rfl⟩ := List.mem_map.mp ha
+      exact windows k hk)
+    metasRun infosRun
+  refine ⟨buf, s22, bound, bg, sc22, mReady22, iReady,
+    (pay22 (buf + 1840) (Nat.le_refl _)).trans pay4, bn, ?_⟩
+  simpa only [liquidateCpiTail, liquidateCpiFinish, u64_add_assoc, UInt64.reduceAdd] using tail
 
 theorem takeover_liquidate_payload_wire_core
     {perc trail : AccountView} {accs qty vk count : Ptr} {bump : UInt8} {s t : SvmState} {trails : List AccountView}
@@ -1729,51 +1360,33 @@ theorem takeover_liquidate_payload_wire_core
   have castLength : UInt64.ofNat (9 + count.toNat) = 9 + count := by
     rw [UInt64.ofNat_add, UInt64.ofNat_toNat]
     rfl
-  have finish {v : SvmState} (scV : CpiScratchFrame buf s.stackSp s v)
-      (mf : MetasReady v (buf + 40)
-        (takeoverBaseEntries s accs ++ trails.map (fun a => (a, 0, 0))))
-      (ifinal : InfosReady s v (buf + 440) (takeoverBaseViews s accs ++ trails))
-      (payV : v.mem (buf + 1840) = IxOp.liquidate)
-      (run : (do
-        writeInstruction buf perc.keyPtr (buf + 40) (9 + count) (buf + 1840) 10
-        let seed ← writePvPdaSeeds (buf + 1856) vk bump
-        let rc ← sysInvokeSignedC buf (buf + 440) (9 + count) seed 1
-        SolanaM.require (rc == 0) rc) v = .ok () t) :
-      ∃ u, CpiInvokeSpec s u ⟨buf, buf + 440, 9 + count, buf + 1856 + 56, 1⟩
-        perc ⟨buf + 1840, 10⟩
-        (takeoverBaseEntries s accs ++ trails.map (fun a => (a, 0, 0)))
-        (takeoverBaseViews s accs ++ trails) ∧
-        SignedCpiCallSpec ⟨buf, buf + 440, 9 + count, buf + 1856 + 56, 1⟩ u t ∧
-        CpiScratchFrame buf s.stackSp s u ∧ u.mem (buf + 1840) = IxOp.liquidate ∧
-        buf.toNat + 1928 = s.stackSp.toNat := by
-    obtain ⟨_, w, hdrRun, run⟩ := (bind_ok_iff ..).mp run
-    obtain ⟨seed, u, seeds, tail⟩ := (bind_ok_iff ..).mp run
-    obtain ⟨wire, ok, scU, payU⟩ := vault_trail_finish (budget := 1928) (infoBase := 440)
-      (payOff := 1840) (payLen := 10) (seedOff := 1856) (maxTotal := 25)
-      bg scV mf ifinal (by omega) (by omega) (by decide) (by decide) (by decide) (by decide)
-      (by rw [lengthE, castLength]) (by rw [lengthV, castLength]) hdrRun seeds tail
-    exact ⟨u, wire, ok, scU, payU.trans payV, bn⟩
+  suffices ∃ (v : SvmState), CpiScratchFrame buf s.stackSp s v ∧
+      MetasReady v (buf + 40) (takeoverBaseEntries s accs ++ trails.map (fun a => (a, 0, 0))) ∧
+      InfosReady s v (buf + 440) (takeoverBaseViews s accs ++ trails) ∧
+      v.mem (buf + 1840) = IxOp.liquidate ∧ liquidateCpiFinish perc buf vk count bump v = .ok () t by
+    obtain ⟨v, scV, mf, ifinal, payV, run⟩ := this
+    exact ⟨buf, vault_trail_finish_do (budget := 1928) (infoBase := 440) (payOff := 1840)
+      (payLen := 10) (seedOff := 1856) (maxTotal := 25) bg scV mf ifinal (by omega) (by omega)
+      (by decide) (by decide) (by decide) (by decide) (by rw [lengthE, castLength])
+      (by rw [lengthV, castLength]) payV bn run⟩
   by_cases positive : 0 < count
   · simp only [positive, ite_true] at run
     obtain ⟨_, v, trailRun, run⟩ := (bind_ok_iff ..).mp run
     simp only [u64_add_assoc, UInt64.reduceAdd] at trailRun
     obtain ⟨mf, ifinal, scV, payV⟩ := vault_trail_loop (budget := 1928) (infoBase := 440)
       (mOff := 184) (iOff := 944) (payOff := 1840) (nBase := 9) (maxTrail := 16)
-      bg sc22 mReady22 iReady
-      (by simp [takeoverBaseEntries]) (by simp [takeoverBaseViews]) (by decide) trailing
-      (by simpa only [UInt64.reduceToNat, Nat.zero_add] using trailLength)
+      bg sc22 mReady22 iReady (by simp [takeoverBaseEntries]) (by simp [takeoverBaseViews])
+      (by decide) trailing (by simpa only [UInt64.reduceToNat, Nat.zero_add] using trailLength)
       rfl rfl (by decide) (by decide) (by decide) trailPath trailRun
-    obtain ⟨u, wire⟩ := finish scV mf ifinal ((payV (buf + 1840) (Nat.le_refl _)).trans payload22) run
-    exact ⟨buf, u, wire⟩
+    exact ⟨v, scV, mf, ifinal, (payV (buf + 1840) (Nat.le_refl _)).trans payload22, run⟩
   · simp only [positive, ite_false] at run
     have zero : count.toNat = 0 := by
-      have := UInt64.not_lt.mp positive
-      have bound : count.toNat ≤ 0 := UInt64.le_iff_toNat_le.mp this
+      have bound : count.toNat ≤ 0 := UInt64.le_iff_toNat_le.mp (UInt64.not_lt.mp positive)
+      change count.toNat ≤ 0 at bound
       omega
     have empty : trails = [] := List.eq_nil_of_length_eq_zero (trailLength.trans zero)
-    obtain ⟨u, wire⟩ := finish sc22 (by simpa only [empty, List.map_nil, List.append_nil] using mReady22)
-      (by simpa only [empty, List.append_nil] using iReady) payload22 run
-    exact ⟨buf, u, wire⟩
+    exact ⟨s22, sc22, by simpa only [empty, List.map_nil, List.append_nil] using mReady22,
+      by simpa only [empty, List.append_nil] using iReady, payload22, run⟩
 
 /-- Successful liquidation marshals the base accounts and all sixteen possible trailing accounts. -/
 theorem takeover_liquidate_wire
@@ -1831,25 +1444,15 @@ theorem takeover_liquidate_original_call {ι : Type} {L : OriginalSlotLayout ι}
     ∃ buf u,
       OriginalSlotCall L ⟨buf, buf + 440, 9 + count, buf + 1856 + 56, 1⟩ u t ∧
       MemStackOr s u (fun _ => False) ∧ CpiScratchFrame buf s.stackSp s u := by
-  have window {a : AccountView} (slot : ∃ i, a = L.slotPtr i) : AccWindow a := by
-    obtain ⟨i, rfl⟩ := slot
-    refine ⟨L.above i, ?_⟩
-    have := L.fits i
-    omega
   obtain ⟨buf, u, wire, ok, scratch⟩ := takeover_liquidate_wire room hi
-    (fun k hk => window (slots k hk)) trailing trailLength trailPath run
+    (fun k hk => accWindow_of_originalSlot (slots k hk)) trailing trailLength trailPath run
   refine ⟨buf, u, originalSlot_call_of_wire wire ?_ ok (direct _ _ ok)
-    (scratch.handler ▸ bounded), ?_, scratch⟩
-  · intro a member
-    rcases List.mem_append.mp member with base | extra
-    · obtain ⟨k, hk, rfl⟩ := List.mem_map.mp base
-      exact slots k hk
-    · exact trailSlots a extra
-  · intro x outside
-    apply wire.above x
-    have above : STACK_MEM_HI.toNat ≤ x.toNat :=
-      Nat.le_of_not_gt (fun low => outside (Or.inl low))
-    omega
+    (scratch.handler ▸ bounded), stack_frame_of_wire hi wire, scratch⟩
+  intro a member
+  rcases List.mem_append.mp member with base | extra
+  · obtain ⟨k, hk, rfl⟩ := List.mem_map.mp base
+    exact slots k hk
+  · exact trailSlots a extra
 
 /-- The actual fee sweep composes with liquidation and the final counter writes. -/
 theorem takeover_liquidate_deposit_counter_capacity {ι : Type} {L : OriginalSlotLayout ι}
@@ -1887,33 +1490,27 @@ theorem takeover_two_cpis_counter_ledger_reads {ι : Type} {L : OriginalSlotLayo
     t.readU64 (L.dataPtr vault + PvOff.totalPendingShares) =
       s0.readU64 (L.dataPtr vault + PvOff.totalPendingShares) := by
   have frame := takeover_two_cpis_owned_frame vault env1 env2 call1 call2 scratch before owner
-  have data (x : Ptr) (hit : inSpan (L.dataPtr vault) PvOff.size x) : s3.mem x = s0.mem x := by
-    have dp := L.dataPtr_toNat vault
-    have lp := L.lamportsPtr_toNat vault
-    apply frame x
-    · unfold OriginalSlotLayout.inWindow OriginalSlotLayout.capacity
-      unfold inSpan at hit
-      rw [dp] at hit
-      change _ ≤ _ ∧ _ < _ + (304 : Nat) at hit
-      change 304 ≤ L.origLen vault + 10240 at size
-      omega
-    · intro lamport
-      unfold inSpan at hit lamport
-      rw [dp] at hit
-      rw [lp] at lamport
-      change _ ≤ _ ∧ _ < _ + (304 : Nat) at hit
-      change _ ≤ _ ∧ _ < _ + (8 : Nat) at lamport
-      omega
-  have read32 : s3.readU32 (L.dataPtr vault + PvOff.magic) =
-      s0.readU32 (L.dataPtr vault + PvOff.magic) := by
-    apply readU32_eq_of_memEqRange (span.field_noWrap (by decide)).2.1
-    intro x hit
-    exact data x (span.inSpan_sub (by decide) hit)
+  have dp := L.dataPtr_toNat vault
+  have lp := L.lamportsPtr_toNat vault
+  have h304 : PvOff.size.toNat = 304 := rfl
+  have h8 : (8 : Ptr).toNat = 8 := rfl
+  have data {off width : UInt64} (fit : off.toNat + width.toNat ≤ PvOff.size.toNat)
+      {x : Ptr} (hit : inSpan (L.dataPtr vault + off) width x) : s3.mem x = s0.mem x := by
+    have sub := span.inSpan_sub fit hit
+    unfold inSpan at sub
+    rw [dp] at sub
+    change 304 ≤ L.origLen vault + 10240 at size
+    refine frame x (by
+      unfold OriginalSlotLayout.inWindow OriginalSlotLayout.capacity
+      omega) fun hL => ?_
+    unfold inSpan at hL
+    rw [lp] at hL
+    omega
+  have read32 := readU32_eq_of_memEqRange (span.field_noWrap (by decide)).2.1
+    (fun x hx => data (off := PvOff.magic) (width := 4) (by decide) hx)
   have read64 (off : UInt64) (fit : off.toNat + 8 ≤ PvOff.size.toNat) :
-      s3.readU64 (L.dataPtr vault + off) = s0.readU64 (L.dataPtr vault + off) := by
-    apply readU64_eq_of_memEqRange (span.field_noWrap fit).2.1
-    intro x hit
-    exact data x (span.inSpan_sub fit hit)
+      s3.readU64 (L.dataPtr vault + off) = s0.readU64 (L.dataPtr vault + off) :=
+    readU64_eq_of_memEqRange (span.field_noWrap fit).2.1 (fun x hx => data fit hx)
   obtain ⟨magic, total, delay, pending⟩ := takeover_counter_ledger_reads vault span counter
   exact ⟨magic.trans read32, total.trans (read64 _ (by decide)),
     delay.trans (read64 _ (by decide)), pending.trans (read64 _ (by decide))⟩
@@ -1973,6 +1570,66 @@ theorem takeover_sweep_accounts_stack {dex pfl auth fee mint dexVault token accs
     refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     all_goals svm_pres_close
 
+private abbrev takeoverFinishBody (vault pfl : AccountView) (preFee postFee : UInt64) :
+    SolanaM Unit := do
+  if (← AccountView.isWritable vault) then
+    let gained := if postFee > preFee then postFee - preFee else 0
+    storeU64 vault.dataPtr PvOff.totalTakeoverCount
+      (PercolatorVault.satAdd64 (← loadU64 vault.dataPtr PvOff.totalTakeoverCount) 1)
+    storeU64 vault.dataPtr PvOff.totalTakeoverFees
+      (PercolatorVault.satAdd64 (← loadU64 vault.dataPtr PvOff.totalTakeoverFees) gained)
+  let postCap ← loadU64 pfl.dataPtr PflOff.capital
+  let postLock ← loadU64 pfl.dataPtr PflOff.totalLockedMm
+  let postIm ← loadU64 pfl.dataPtr PflOff.totalIm
+  let postEq ← checkedAdd64 postCap postLock
+  SolanaM.require (postIm <= postEq / 10) VErr.imCapExceeded
+
+private theorem takeover_sweep_branch
+    {vault pfl perc fee : AccountView} {dex auth mint dexVault token : AccountView}
+    {vk : Ptr} {bump : UInt8} {preFee postFee : UInt64} {s2 t : SvmState}
+    (run : (do
+      if postFee > preFee then
+        let gained := postFee - preFee
+        let accs7 ← stackAlloc 56
+        storeU64 accs7 0 dex
+        storeU64 accs7 8 pfl
+        storeU64 accs7 16 auth
+        storeU64 accs7 24 fee
+        storeU64 accs7 32 mint
+        storeU64 accs7 40 dexVault
+        storeU64 accs7 48 token
+        cpiVaultTransfer7 perc accs7 IxOp.depositCollateral gained vk bump 1
+      takeoverFinishBody vault pfl preFee postFee) s2 = .ok () t) :
+    ∃ s3,
+      ((postFee > preFee ∧ ∃ accs7 u,
+        takeoverSweepAccounts dex pfl auth fee mint dexVault token s2 = .ok accs7 u ∧
+        cpiVaultTransfer7 perc accs7 IxOp.depositCollateral (postFee - preFee) vk bump 1 0 0 u =
+          .ok () s3) ∨ (¬ postFee > preFee ∧ s3 = s2)) ∧
+      takeoverFinishBody vault pfl preFee postFee s3 = .ok () t := by
+  split at run
+  · rename_i gained
+    obtain ⟨accs7, w, alloc, run⟩ := (bind_ok_iff ..).mp run
+    try dsimp only at run
+    obtain ⟨_, w1, p1, run⟩ := (bind_ok_iff ..).mp run
+    obtain ⟨_, w2, p2, run⟩ := (bind_ok_iff ..).mp run
+    obtain ⟨_, w3, p3, run⟩ := (bind_ok_iff ..).mp run
+    obtain ⟨_, w4, p4, run⟩ := (bind_ok_iff ..).mp run
+    obtain ⟨_, w5, p5, run⟩ := (bind_ok_iff ..).mp run
+    obtain ⟨_, w6, p6, run⟩ := (bind_ok_iff ..).mp run
+    obtain ⟨_, w7, p7, run⟩ := (bind_ok_iff ..).mp run
+    have prep : takeoverSweepAccounts dex pfl auth fee mint dexVault token s2 = .ok accs7 w7 := by
+      simp only [takeoverSweepAccounts, bind_ok_iff, pure_ok_iff]
+      exact ⟨accs7, w, alloc, (), w1, p1, (), w2, p2, (), w3, p3, (), w4, p4,
+        (), w5, p5, (), w6, p6, (), w7, p7, rfl, rfl⟩
+    obtain ⟨_, s3, sweep, finish⟩ := (bind_ok_iff ..).mp run
+    exact ⟨s3, Or.inl ⟨gained, accs7, _, prep, sweep⟩, by
+      simp only [takeoverFinishBody, gained, ite_true] at finish ⊢
+      exact finish⟩
+  · rename_i noGain
+    exact ⟨s2, Or.inr ⟨noGain, rfl⟩, by
+      simp only [takeoverFinishBody, noGain, ite_false] at run ⊢
+      exact run⟩
+
 /-- Shared phase decomposition including runtime CPI config and market size. -/
 theorem takeover_handler_commit_phases_core {input : Ptr} {s t : SvmState}
     (room : 256 ≤ s.stackSp.toNat) (hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
@@ -2008,44 +1665,15 @@ theorem takeover_handler_commit_phases_core {input : Ptr} {s t : SvmState}
         let postIm ← loadU64 pfl.dataPtr PflOff.totalIm
         let postEq ← checkedAdd64 postCap postLock
         SolanaM.require (postIm <= postEq / 10) VErr.imCapExceeded) s3 = .ok () t := by
-  haveI : ∀ d mid i, SvmPeel.PureOp (pvLegRawByMid d mid i) :=
-    fun d mid i => ⟨Percolator.Verify.TypedVaultAmmRewards.pure_pvLegRawByMid d mid i⟩
   unfold handleVaultTakeoverLiquidate at run
   svm_symexec run using [checkPvVault, PercolatorVault.requireNonDup, checkSplTokenProg, pvPubkeyIsZero]
-  let entry : TakeoverEntry input s vault vaultPfl percProg vaultFeeTok victimPfl := {
-    count := n
-    slice := ix
-    program := progId
-    amm := ammCtx
-    dex := dex
-    market := mkt
-    mint := mint
-    dexVault := dexVault
-    token := tokProg
-    auth := vaultAuthPda
-    feed := feedAcc
-    parsed := hparse
-    enough := hreq
-    cursor0 := hcursor
-    cursor1 := hcursor_1
-    cursor2 := hcursor_2
-    cursor3 := hcursor_3
-    cursor4 := hcursor_4
-    cursor5 := hcursor_5
-    cursor6 := hcursor_6
-    cursor7 := hcursor_7
-    cursor8 := hcursor_8
-    cursor9 := hcursor_9
-    cursor10 := hcursor_10
-    cursor11 := hcursor_11
-    markers := by
-      intro a member
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at member
-      rcases member with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-      all_goals assumption
-    owner := hreq_14
-    size := hreq_15
-    magic := hreq_16 }
+  let entry : TakeoverEntry input s vault vaultPfl percProg vaultFeeTok victimPfl :=
+    ⟨n, ix, progId, ammCtx, dex, mkt, mint, dexVault, tokProg, vaultAuthPda, feedAcc,
+      hparse, hreq, hcursor, hcursor_1, hcursor_2, hcursor_3, hcursor_4, hcursor_5, hcursor_6,
+      hcursor_7, hcursor_8, hcursor_9, hcursor_10, hcursor_11, fun a ha => by
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
+        rcases ha with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+        all_goals assumption, hreq_14, hreq_15, hreq_16⟩
   obtain ⟨gap, g, gapRun, run⟩ := (bind_ok_iff ..).mp run
   obtain ⟨gapHandler, gapLinked⟩ := takeover_spot_config_core (by omega) hi gapRun
   have gapEffects := takeover_spot_stack (by omega) hi gapRun
@@ -2054,13 +1682,11 @@ theorem takeover_handler_commit_phases_core {input : Ptr} {s t : SvmState}
   svm_symexec +split run
   all_goals
     have prefixStack : MathSpecs.StackStep s g₁₀ 200 := by
-      have low := gapStack.1
-      have high := gapStack.2
-      have low' := hstack.1
-      have high' := hstack.2
-      constructor
-      · omega
-      · omega
+      have := gapStack.1
+      have := gapStack.2
+      have := hstack.1
+      have := hstack.2
+      exact ⟨by omega, by omega⟩
     first
     | have trailing : ((0 < n - 13 ∧ AccountView.nextCursor entry.feed g₁₀ = .ok trailStart g₁₀) ∨
           (¬ 0 < n - 13 ∧ trailStart = 0)) := Or.inl ⟨hc, hcursor_12⟩
@@ -2074,48 +1700,26 @@ theorem takeover_handler_commit_phases_core {input : Ptr} {s t : SvmState}
       all_goals svm_pres_close
     obtain ⟨_, s1, liquidate, run⟩ := (bind_ok_iff ..).mp run
     obtain ⟨postFee, s2, feeRun, run⟩ := (bind_ok_iff ..).mp run
-    split at run
-    · rename_i gained
-      obtain ⟨accs7, w, alloc, run⟩ := (bind_ok_iff ..).mp run
-      try dsimp only at run
-      obtain ⟨_, w1, p1, run⟩ := (bind_ok_iff ..).mp run
-      obtain ⟨_, w2, p2, run⟩ := (bind_ok_iff ..).mp run
-      obtain ⟨_, w3, p3, run⟩ := (bind_ok_iff ..).mp run
-      obtain ⟨_, w4, p4, run⟩ := (bind_ok_iff ..).mp run
-      obtain ⟨_, w5, p5, run⟩ := (bind_ok_iff ..).mp run
-      obtain ⟨_, w6, p6, run⟩ := (bind_ok_iff ..).mp run
-      obtain ⟨_, w7, p7, run⟩ := (bind_ok_iff ..).mp run
-      have prep : takeoverSweepAccounts dex vaultPfl vaultAuthPda vaultFeeTok mint dexVault tokProg s2 =
-          .ok accs7 w7 := by
-        simp only [takeoverSweepAccounts, bind_ok_iff, pure_ok_iff]
-        exact ⟨accs7, w, alloc, (), w1, p1, (), w2, p2, (), w3, p3, (), w4, p4,
-          (), w5, p5, (), w6, p6, (), w7, p7, rfl, rfl⟩
-      obtain ⟨_, s3, sweep, finish⟩ := (bind_ok_iff ..).mp run
-      refine ⟨vault, vaultPfl, percProg, vaultFeeTok, victimPfl, _, _, _, _, _, _, gap, _, _, _,
-        postFee, _, s1, s2, s3, entry, rfl, prefixStack, trailing, pointers,
-        ?_, ?_, ?_, ?_, liquidate, feeRun, ?_, ?_⟩
-      · svm_frame_close
-      · simp only [*]
-        exact gapHandler
-      · simp only [*]
-        exact gapLinked
-      · assumption
-      · exact Or.inl ⟨gained, accs7, _, prep, sweep⟩
-      · simp only [gained, ite_true]
-        exact finish
-    · rename_i noGain
-      refine ⟨vault, vaultPfl, percProg, vaultFeeTok, victimPfl, _, _, _, _, _, _, gap, _, _, _,
-        postFee, _, s1, s2, s2, entry, rfl, prefixStack, trailing, pointers,
-        ?_, ?_, ?_, ?_, liquidate, feeRun, ?_, ?_⟩
-      · svm_frame_close
-      · simp only [*]
-        exact gapHandler
-      · simp only [*]
-        exact gapLinked
-      · assumption
-      · exact Or.inr ⟨noGain, rfl⟩
-      · simp only [noGain, ite_false]
-        exact run
+    obtain ⟨s3, sweepBranch, finish⟩ := takeover_sweep_branch run
+    refine ⟨vault, vaultPfl, percProg, vaultFeeTok, victimPfl, _, _, _, _, _, _, gap, _, _, _,
+      postFee, _, s1, s2, s3, entry, rfl, prefixStack, trailing, pointers,
+      by svm_frame_close, ?_, ?_, by assumption, liquidate, feeRun, sweepBranch, finish⟩
+    · simp only [*]
+      exact gapHandler
+    · simp only [*]
+      exact gapLinked
+
+/-- A successful handler reaches liquidation after an account-memory-preserving prefix. -/
+theorem takeover_handler_liquidate_prefix {input : Ptr} {s t : SvmState}
+    (room : 256 ≤ s.stackSp.toNat) (hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
+    (run : handleVaultTakeoverLiquidate input s = .ok () t) :
+    ∃ (perc : AccountView) (accs qty vk : Ptr) (bump : UInt8)
+      (trail : AccountView) (count : UInt64) (u v : SvmState),
+      MemStackOr s u (fun _ => False) ∧
+      cpiTakeoverLiquidateSigned perc accs qty vk bump trail count u = .ok () v := by
+  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, s0, s1, _, _, _, _, _, _, _, mem, _, _, _,
+    liq, _⟩ := takeover_handler_commit_phases_core room hi run
+  exact ⟨_, _, _, _, _, _, _, s0, s1, mem, liq⟩
 
 /-- Successful takeover execution separates both CPI phases from the counter suffix. -/
 theorem takeover_handler_execution_phases {input : Ptr} {s t : SvmState}
@@ -2161,8 +1765,6 @@ theorem takeover_fee_check_stack {fee : AccountView} {victim mid gap preFee preR
     {s t : SvmState} (room : 8 ≤ s.stackSp.toNat) (hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
     (run : pvCheckTakeoverFee fee victim mid gap preFee preRaw s = .ok postFee t) :
     MemStackOr s t (fun _ => False) ∧ MathSpecs.StackStep s t 8 := by
-  haveI : ∀ d mid i, SvmPeel.PureOp (pvLegRawByMid d mid i) :=
-    fun d mid i => ⟨Percolator.Verify.TypedVaultAmmRewards.pure_pvLegRawByMid d mid i⟩
   unfold pvCheckTakeoverFee pvTakeoverFeeCovers at run
   svm_symexec run
   refine ⟨?_, hstack.mono (by decide)⟩
