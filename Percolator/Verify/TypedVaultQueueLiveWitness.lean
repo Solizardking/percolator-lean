@@ -1,29 +1,33 @@
-import Percolator.Verify.TypedVaultQueueLiveCfg
-import Percolator.Verify.TypedVaultQueueNiDepCommit
+import Percolator.Verify.TypedVaultQueueLiveWitnessFixture
+import Percolator.Verify.TypedVaultQueueLiveAmmWitness
 import LeanSVM.Verify.Hygiene
 
 /-!
-# Concrete Compiled Non-Vacuity Witness for Live-AMM Vault Queue Trace (Issue #152, Deliverable 3B)
+# Concrete Compiled Non-Vacuity Witnesses for Live-AMM Vault Queue (Issue #152, P1 #2)
 
-Instantiates `CompiledVaultLiveQueueTrace`, `compiled_vault_live_queue_payout_bound`,
-`compiled_vault_live_queue_payout_zero_loss`, and `compiled_lp_a_exit_liveness` on real serialized
-`Chain` states (`vChain0 → vChainDep → vChainCore → vChainTick`):
-1. **LP B Op 2 (`DepositVault`) under derived `AuthenticCpi`** (ZERO `VaultDepositCommitSpec`):
-   compiled `PercolatorVault.dispatch` Op 2 + linked compiled `Core.dispatch` Op 6 + authentic
-   SPL Token CPI genuinely succeeds (`.ok () postDep`, `vChainDep ≠ vChain0`,
-   `vaultTotalShares: 1502 → 3004`, `2000 ≤ vaultCapNav vChainDep vPflKey`).
-2. **Compiled `Core.dispatch` step (`coreDispatchNonOwner`)** on `vChainDep → vChainCore`.
-3. **Monotonic slot tick (`slotTick`)** advancing `slot: 10 → 20`.
-4. **Constructive Op 3 exit liveness (`compiled_lp_a_exit_liveness`)** via discharged linked
-   `Core.dispatch` Op 7 + real SPL Token CPI (`PercolatorVault.dispatch ACC_MEM_LO pvState = .ok () v`).
-5. **Exact nonzero AMM trading-loss budget tightness (`compiled_vault_live_loss_budget_witness`)**.
+Executes genuine compiled `.ok` transactions end-to-end (ZERO `invalidInstructionData`, ZERO
+arithmetic-only shortcuts):
+1. **`compiled_vault_live_queue_witness`** — Full unbroken compiled sequence on `wChain0 → c1 → c2a → c2 → c3`
+   plus LP deposit `vDepDispatch_ok` (`vChain0 → vChainDep`):
+   - Real `.ok` LP Op 2 (`DepositVault`) under `calleeLinkedProgramCpiHandler` (`totalShares: 1502 → 3004`,
+     `2000 ≤ vaultCapNav`),
+   - Phase 1: Real `.ok` LP A Op 5 (`RequestWithdrawVault`, `delay = 10 > 0`) on `wChain0 → c1`,
+   - Phase 2a: Real `.ok` `Core.dispatch` Op 4 (`InitPortfolio`, `coreDispatchNonOwner` with `hNoLpMatcherFill`)
+     on `c1 → c2a`,
+   - Phase 2b: Monotonic `slotTick` (`slot: 10 → 20 ≥ unlockSlot = 20`) on `c2a → c2`,
+   - Phase 3: Real `.ok` delayed LP A Op 3 (`WithdrawVault`, `delay = 10 > 0`) under
+     `calleeLinkedProgramCpiHandler` on `c2 → c3`, instantiating `compiled_lp_a_end_to_end_queued_payout`
+     and proving `exitCap ≤ vaultCapNav c2 vPflKey - vaultCapNav c3 vPflKey`.
+2. **`compiled_vault_live_amm_trade_witness`** — Re-exported from `TypedVaultQueueLiveAmmWitness`:
+   real `.ok` live-AMM trade (`CompiledVaultLiveQueueStep.coreOracleAmmFill`) executing
+   `handleTradeWithMatcher` + `oracleAmmCpiHandler` + `handleOracleAmmQuote` on `sampleDbAmm → c'`.
 -/
 
 set_option autoImplicit false
 
 namespace Percolator.Verify.TypedVaultQueueLiveWitness
 
-open LeanSVM LeanSVM.Verify Percolator Percolator.PercolatorVault
+open LeanSVM LeanSVM.Verify Percolator Percolator.PercolatorVault Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedCoreOwnerScopedNi
 open Percolator.Verify.TypedOpenOwnerScopedNi Percolator.Verify.TypedShareLedgerTrace
 open Percolator.Verify.TypedQueueNiMath Percolator.Verify.TypedVaultLpDelta
@@ -31,168 +35,234 @@ open Percolator.Verify.TypedVaultLpReceiptNi Percolator.Verify.TypedVaultQueueNi
 open Percolator.Verify.TypedVaultQueueNiReadback Percolator.Verify.TypedVaultQueueNiFixture
 open Percolator.Verify.TypedVaultQueueNiDepExec Percolator.Verify.TypedVaultQueueNiDepCommit
 open Percolator.Verify.TypedVaultQueueLiveMath Percolator.Verify.TypedVaultQueueLiveStep
-open Percolator.Verify.TypedVaultQueueLiveTrace Percolator.Verify.TypedVaultQueueStory
-open Percolator.Verify.TypedVaultQueueLiveCfg
+open Percolator.Verify.TypedVaultQueueLiveStepProof Percolator.Verify.TypedVaultQueueLiveTrace
+open Percolator.Verify.TypedVaultQueueStory Percolator.Verify.TypedVaultQueueLiveCfg
+open Percolator.Verify.TypedVaultQueueLiveWitnessFixture
 
-private theorem vLiveBound0 : VaultLiveBound vVaultLpCfg vChain0 := by
-  refine ⟨vLive0, ⟨vPflAcct, vLookupPfl, ⟨by decide +kernel, by decide +kernel, by decide +kernel⟩,
-    by decide +kernel, by decide +kernel⟩, ⟨by decide +kernel, by decide +kernel⟩⟩
+private theorem serializeTxWithCpi_congr {c1 c2 : Chain} {metas : List TxAccMeta}
+    {sg : List Pubkey} {ix : ByteArray} {progId : Pubkey} {hCpi : VerifyCpiHandler}
+    (hSl : c1.slot = c2.slot) (hTs : c1.unixTimestamp = c2.unixTimestamp)
+    (hEs : c1.epochStartTimestamp = c2.epochStartTimestamp) (hEp : c1.epoch = c2.epoch)
+    (hLs : c1.leaderScheduleEpoch = c2.leaderScheduleEpoch) (hRt : c1.rent = c2.rent)
+    (hEq : ∀ m ∈ metas, c1.accts m.key = c2.accts m.key) :
+    serializeTxWithCpi c1 metas sg ix progId hCpi = serializeTxWithCpi c2 metas sg ix progId hCpi := by
+  have hS := (serializeTx_congr_eq (progId := progId) (ix := ix) (sg := sg)
+    hSl hTs hEs hEp hLs hRt hEq).1
+  unfold serializeTxWithCpi
+  rw [hS]
 
-private theorem vProtRec0 :
-    TypedVaultLpReceiptNi.ProtectedVaultReceipt vVaultProg vVaultKey vProtRec vProtOwn vChain0 :=
-  ⟨⟨vProtAcct, vLookupProt, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel⟩,
-    ⟨vProtAcct, vLookupProt, by decide +kernel, by decide +kernel⟩⟩
+private theorem serializeTxWithLinkedCpi_congr {c1 c2 : Chain} {metas : List TxAccMeta}
+    {sg : List Pubkey} {ix : ByteArray} {progId : Pubkey} {hCpi : VerifyCpiHandler}
+    {linked : List (List UInt8)} (hSl : c1.slot = c2.slot)
+    (hTs : c1.unixTimestamp = c2.unixTimestamp)
+    (hEs : c1.epochStartTimestamp = c2.epochStartTimestamp) (hEp : c1.epoch = c2.epoch)
+    (hLs : c1.leaderScheduleEpoch = c2.leaderScheduleEpoch) (hRt : c1.rent = c2.rent)
+    (hEq : ∀ m ∈ metas, c1.accts m.key = c2.accts m.key) :
+    serializeTxWithLinkedCpi c1 metas sg ix progId hCpi linked =
+      serializeTxWithLinkedCpi c2 metas sg ix progId hCpi linked := by
+  have hS := serializeTxWithCpi_congr (progId := progId) (ix := ix) (sg := sg) (hCpi := hCpi)
+    hSl hTs hEs hEp hLs hRt hEq
+  unfold serializeTxWithLinkedCpi
+  rw [hS]
 
-private theorem vDep_head_key : ∀ m0, vDepMetas.head? = some m0 → m0.key = vVaultKey := by
-  intro m0 hm
-  simp only [vDepMetas, List.head?_cons, Option.some.injEq] at hm
-  rw [← hm]
-
-private theorem vDep_rec_ro : ∀ m ∈ vDepMetas, m.key = vProtRec → m.isWritable = false := by
-  intro m hm hEq
-  simp only [vDepMetas, List.mem_cons, List.not_mem_nil, or_false] at hm
-  rcases hm with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  all_goals exact absurd hEq (by decide +kernel)
-
-private theorem bind_ok_run {α β : Type} {m : SolanaM α} {f : α → SolanaM β}
-    {s t : SvmState} {a : α} (h : m s = .ok a t) : (m >>= f) s = f a t := by
-  simp only [Bind.bind, SolanaM.bind, h]
-
-private theorem empty_ix_bounds (c : Chain) : AgaveTxBounds c [] [] ByteArray.empty :=
-  ⟨by decide, (fun _ h => nomatch h), by
-    change ACC_MEM_LO.toNat + 8 + totalAccsBytes [] + 8 + ByteArray.empty.size + 32 < 2 ^ 64
-    decide⟩
-
-private theorem core_empty_ix_eq (c : Chain) (progId : Pubkey) (hCpi : VerifyCpiHandler) :
-    executeChainTxnWithCpi c progId Core.dispatch [] [] ByteArray.empty hCpi = c := by
-  have hV := serializeTxWithCpi_valid_input_of_bounds c [] [] ByteArray.empty progId hCpi
-    (empty_ix_bounds c)
-  have hErr : Core.dispatch ACC_MEM_LO (serializeTxWithCpi c [] [] ByteArray.empty progId hCpi) =
-      .err Err.invalidInstructionData (serializeTxWithCpi c [] [] ByteArray.empty progId hCpi) := by
-    unfold Core.dispatch
-    rw [bind_ok_run hV.parseIxOnly_valid]
-    have hF : decide (UInt64.ofNat ByteArray.empty.size ≥ 1) = false := by decide
-    simp only [Bind.bind, SolanaM.bind, SolanaM.require, SolanaM.fail, hF, Bool.false_eq_true,
-      ↓reduceIte]
-  unfold executeChainTxnWithCpi
-  simp only [hErr]
-
-private theorem vChainDep_eq :
-    executeChainTxnWithLinkedCpi vChain0 vVaultProg PercolatorVault.dispatch vDepMetas [vOtherOwn]
-      vDepIx vDepCpi [pubkeyToBytes vPercProg] = vChainDep := rfl
-
-private theorem mk_live_trace (cMid : Chain)
-    (hStepDep : CompiledVaultLiveQueueStep vVaultLpCfg vProtRec vProtOwn vChain0 cMid 0)
-    (hSlot : cMid.slot.toNat ≤ (20 : UInt64).toNat) :
-    let cCore := executeChainTxnWithCpi cMid vPercProg Core.dispatch [] [] ByteArray.empty
-      defaultCpiHandler
-    let cEnd : Chain := { cCore with slot := 20 }
-    CompiledVaultLiveQueueTrace vVaultLpCfg vProtRec vProtOwn vChain0 cEnd LossBudget.zero ∧
-    cEnd.slot = 20 ∧
-    vaultTotalShares cEnd vVaultKey = vaultTotalShares cMid vVaultKey ∧
-    vaultCapNav cEnd vPflKey = vaultCapNav cMid vPflKey := by
-  let cCore := executeChainTxnWithCpi cMid vPercProg Core.dispatch [] [] ByteArray.empty
-    defaultCpiHandler
-  let cEnd : Chain := { cCore with slot := 20 }
-  have hCoreEq : cCore = cMid := core_empty_ix_eq cMid vPercProg defaultCpiHandler
-  have hStepCore : CompiledVaultLiveQueueStep vVaultLpCfg vProtRec vProtOwn cMid cCore
-      (vaultCapNav cMid vPflKey - vaultCapNav cCore vPflKey) :=
-    .coreDispatchNonOwner [] [] ByteArray.empty defaultCpiHandler (empty_ix_bounds cMid)
-      (defaultCpiHandler_satisfies_cpiPolicyAgave vPercProg)
-      (TypedToken2022Guard.defaultCpiHandler_token2022NoOwnerEscalation vPercProg)
-      (Or.inl (by simp)) (by simp) (by simp)
-  have hLossZero : vaultCapNav cMid vPflKey - vaultCapNav cCore vPflKey = 0 := by
-    rw [hCoreEq]
-    exact Nat.sub_self _
-  have hStepCore0 : CompiledVaultLiveQueueStep vVaultLpCfg vProtRec vProtOwn cMid cCore 0 :=
-    hLossZero ▸ hStepCore
-  have hStepTick : CompiledVaultLiveQueueStep vVaultLpCfg vProtRec vProtOwn cCore cEnd 0 :=
-    .slotTick (hCoreEq ▸ hSlot) rfl
-  refine ⟨(((CompiledVaultLiveQueueTrace.refl vChain0).snocZero hStepDep).snocZero
-      hStepCore0).snocZero hStepTick, rfl, ?_, ?_⟩
-  · change vaultTotalShares cCore vVaultKey = vaultTotalShares cMid vVaultKey
-    rw [hCoreEq]
-  · change vaultCapNav cCore vPflKey = vaultCapNav cMid vPflKey
-    rw [hCoreEq]
-
-/-- **Deliverable 3B Concrete Compiled Non-Vacuity Witness (`compiled_vault_live_queue_witness`):**
-Constructs a real 3-step `CompiledVaultLiveQueueTrace` (`vChain0 → vChainDep → vChainCore → vChainTick`)
-combining:
-1. LP B's compiled Op 2 (`DepositVault`) under derived `AuthenticCpi` (`vDepDispatch_ok`, ZERO
-   `VaultDepositCommitSpec`, genuine commit `totalShares: 1502 → 3004`, `2000 ≤ vaultCapNav`),
-2. Compiled `Core.dispatch` activity (`coreDispatchNonOwner`),
-3. Monotonic slot tick (`slot: 10 → 20`),
-and composes it with `compiled_vault_live_queue_payout_bound` and `compiled_lp_a_exit_liveness`
-(discharged Op 3 exit liveness `PercolatorVault.dispatch ACC_MEM_LO pvState = .ok () v`). -/
+/-- **End-to-End Compiled Queued-Withdrawal Witness (`compiled_vault_live_queue_witness`):**
+Executes real `.ok` compiled steps across the entire lifecycle:
+- LP Op 2 `DepositVault` under `calleeLinkedProgramCpiHandler` (`vDepDispatch_ok`, `1502 → 3004` shares),
+- LP A Op 5 `RequestWithdrawVault` (`delay = 10 > 0`, `wChain0 → c1`),
+- Real `.ok` `Core.dispatch` Op 4 `InitPortfolio` (`coreDispatchNonOwner`, `c1 → c2a`),
+- `slotTick` (`slot: 10 → 20 ≥ unlockSlot`, `c2a → c2`),
+- Real `.ok` delayed LP A Op 3 `WithdrawVault` (`delay = 10 > 0`) under `calleeLinkedProgramCpiHandler`
+  (`c2 → c3`), instantiating `compiled_lp_a_end_to_end_queued_payout` with `exitCap ≤ payout`. -/
 theorem compiled_vault_live_queue_witness :
-    ∃ (c0 cEnd : Chain) (postDep : SvmState),
-      CompiledVaultLiveQueueTrace vVaultLpCfg vProtRec vProtOwn c0 cEnd LossBudget.zero ∧
+    ∃ (postDep postReq postCore postWd : SvmState),
       PercolatorVault.dispatch ACC_MEM_LO vDepS0 = .ok () postDep ∧
-      cEnd ≠ c0 ∧ cEnd.slot = 20 ∧
-      vaultTotalShares c0 vVaultKey = 1502 ∧
-      vaultTotalShares cEnd vVaultKey = 3004 ∧
-      2000 ≤ vaultCapNav cEnd vPflKey ∧
-      (∃ postRec, cEnd.accts vProtRec = some postRec ∧
-        postRec.owner = vProtAcct.owner ∧ postRec.data = vProtAcct.data ∧
-        TypedVaultLpReceiptNi.ProtectedVaultReceipt vVaultProg vVaultKey vProtRec vProtOwn cEnd) ∧
-      proratedClaimPayout 250 1000 1502 800 500 ≤
-        proratedClaimPayout 250 (vaultCapNav cEnd vPflKey)
-          (vaultTotalShares cEnd vVaultKey) 800 500 := by
+      vaultTotalShares vChainDep vVaultKey = 3004 ∧
+      2000 ≤ vaultCapNav vChainDep vPflKey ∧
+      PercolatorVault.dispatch ACC_MEM_LO wReqS0 = .ok () postReq ∧
+      let c1 := commitTx wChain0 wReqMetas [wLpAOwn] postReq
+      Core.dispatch ACC_MEM_LO
+        (serializeTxWithCpi c1 wCoreMetas [wTrdOwn] wCoreIx vPercProg defaultCpiHandler) =
+        .ok () postCore ∧
+      let c2a := executeChainTxnWithCpi c1 vPercProg Core.dispatch wCoreMetas [wTrdOwn]
+        wCoreIx defaultCpiHandler
+      let c2 : Chain := { c2a with slot := 20 }
+      CompiledVaultLiveQueueTrace vVaultLpCfg wLpARec wLpAOwn c1 c2 LossBudget.zero ∧
+      PercolatorVault.dispatch ACC_MEM_LO
+        (serializeTxWithLinkedCpi c2 wWdMetas [wLpAOwn] wWdIx vVaultProg vDepCpi
+          [pubkeyToBytes vPercProg]) = .ok () postWd ∧
+      let c3 := commitTx c2 wWdMetas [wLpAOwn] postWd
+      VaultLiveBound vVaultLpCfg c3 ∧
+      wChain0.slot.toNat ≤ c2.slot.toNat ∧
+      (1 * vaultCapNav wChain0 vPflKey / vaultTotalShares wChain0 vVaultKey) ≤
+        vaultCapNav c2 vPflKey - vaultCapNav c3 vPflKey := by
   obtain ⟨postDep, hDepOk, _⟩ := vDepDispatch_ok
   obtain ⟨hShDep, hNavDep, _⟩ := vChainDep_facts
-  have hStepDep : CompiledVaultLiveQueueStep vVaultLpCfg vProtRec vProtOwn vChain0 vChainDep 0 := by
-    rw [← vChainDep_eq]
-    exact .vaultDepositAuth vDepMetas [vOtherOwn] vDepIx [pubkeyToBytes vPercProg] vBoundsDep
-      (by decide +kernel) (by decide +kernel) vDep_head_key vDep_rec_ro
-  have hSlotDep : vChainDep.slot.toNat ≤ (20 : UInt64).toNat := by
-    rw [← vChainDep_eq, executeChainTxnWithLinkedCpi_slot_eq]
+  obtain ⟨postReq, hReqOk, hC1V, hC1R⟩ := wReqDispatch_ok
+  obtain ⟨postCore, hCoreOk0⟩ := wCoreDispatch_ok
+  obtain ⟨postWd, hWdOkFlat⟩ := wWdDispatch_flat_ok
+  let c1 := commitTx wChain0 wReqMetas [wLpAOwn] postReq
+  have hC1RO : ∀ k, k ≠ vVaultKey → k ≠ wLpARec → c1.accts k = wChain0.accts k := fun k h1 h2 =>
+    TypedWithdrawQueueNiAgave.receipt_readOnly_frame wChain0 wReqMetas [wLpAOwn] postReq
+      (fun m hm hWr hEq => by
+        subst hEq
+        simp only [wReqMetas, List.mem_cons, List.not_mem_nil, or_false] at hm
+        rcases hm with rfl | rfl | rfl | rfl | rfl
+        · exact h1 rfl
+        · exact h2 rfl
+        · cases hWr
+        · cases hWr
+        · cases hWr)
+  have hCoreEq : ∀ m ∈ wCoreMetas, c1.accts m.key = wChain0.accts m.key := by
+    intro m hm
+    simp only [wCoreMetas, List.mem_cons, List.not_mem_nil, or_false] at hm
+    rcases hm with rfl | rfl | rfl
+    · exact hC1RO _ (by decide) (by decide)
+    · exact hC1RO _ (by decide) (by decide)
+    · exact hC1RO _ (by decide) (by decide)
+  have hCoreSer : serializeTxWithCpi c1 wCoreMetas [wTrdOwn] wCoreIx vPercProg defaultCpiHandler =
+      wCoreS0 :=
+    serializeTxWithCpi_congr rfl rfl rfl rfl rfl rfl hCoreEq
+  have hCoreOk : Core.dispatch ACC_MEM_LO
+      (serializeTxWithCpi c1 wCoreMetas [wTrdOwn] wCoreIx vPercProg defaultCpiHandler) =
+      .ok () postCore := hCoreSer.symm ▸ hCoreOk0
+  let c2a := executeChainTxnWithCpi c1 vPercProg Core.dispatch wCoreMetas [wTrdOwn]
+    wCoreIx defaultCpiHandler
+  let c2 : Chain := { c2a with slot := 20 }
+  have hC2aRO : ∀ k, k ≠ wTrdPfl → c2a.accts k = c1.accts k := fun k hNe =>
+    TypedQueueNiMath.executeChainTxnWithCpi_readOnly_eq c1 vPercProg Core.dispatch wCoreMetas
+      [wTrdOwn] wCoreIx defaultCpiHandler (fun m hm hWr hEq => by
+        subst hEq
+        simp only [wCoreMetas, List.mem_cons, List.not_mem_nil, or_false] at hm
+        rcases hm with rfl | rfl | rfl
+        · cases hWr
+        · exact hNe rfl
+        · cases hWr)
+  have hLoss0 : vaultCapNav c1 vPflKey - vaultCapNav c2a vPflKey = 0 := by
+    have hPflEq : c2a.accts vPflKey = c1.accts vPflKey := hC2aRO _ (by decide)
+    unfold vaultCapNav Chain.acctOrEmpty
+    rw [hPflEq]
+    exact Nat.sub_self _
+  have hStepCore : CompiledVaultLiveQueueStep vVaultLpCfg wLpARec wLpAOwn c1 c2a 0 := by
+    rw [← hLoss0]
+    exact .coreDispatchNonOwner wCoreMetas [wTrdOwn] wCoreIx defaultCpiHandler
+      ((serializeTx_congr_eq (c1 := wChain0) (c2 := c1) (progId := vPercProg) rfl rfl rfl rfl rfl rfl
+        (fun m hm => (hCoreEq m hm).symm)).2 wCoreBounds0)
+      (defaultCpiHandler_satisfies_cpiPolicyAgave vPercProg)
+      (TypedToken2022Guard.defaultCpiHandler_token2022NoOwnerEscalation vPercProg)
+      (Or.inl (by decide)) (fun _ => by decide +kernel)
+      (fun m hm hWr => by
+        simp only [wCoreMetas, List.mem_cons, List.not_mem_nil, or_false] at hm
+        rcases hm with rfl | rfl | rfl
+        · cases hWr
+        · decide
+        · cases hWr)
+      (fun m hm hWr => by
+        simp only [wCoreMetas, List.mem_cons, List.not_mem_nil, or_false] at hm
+        rcases hm with rfl | rfl | rfl
+        · cases hWr
+        · decide
+        · cases hWr)
+  have hStepTick : CompiledVaultLiveQueueStep vVaultLpCfg wLpARec wLpAOwn c2a c2 0 :=
+    .slotTick (by
+      have hSl : c2a.slot = 10 :=
+        executeChainTxnWithCpi_slot_eq c1 vPercProg Core.dispatch wCoreMetas [wTrdOwn] wCoreIx
+          defaultCpiHandler
+      change c2a.slot.toNat ≤ (20 : UInt64).toNat
+      rw [hSl]
+      decide) rfl
+  have hTrace : CompiledVaultLiveQueueTrace vVaultLpCfg wLpARec wLpAOwn c1 c2 LossBudget.zero :=
+    ((CompiledVaultLiveQueueTrace.refl c1).snocZero hStepCore).snocZero hStepTick
+  have hFlatOther (k : Pubkey) (h1 : k ≠ vVaultKey) (h2 : k ≠ wLpARec) :
+      wChain2Flat.accts k = wChain0.accts k := by
+    change wAcctsAfterReq.find? (fun a => a.key == k) = wAccts.find? (fun a => a.key == k)
+    simp only [wAcctsAfterReq, List.cons_append, List.nil_append]
+    rw [List.find?_cons_of_neg (by simp [wAcct, beq_iff_eq, h1.symm]),
+        List.find?_cons_of_neg (by simp [wAcct, beq_iff_eq, h2.symm])]
+  have hWdEq : ∀ m ∈ wWdMetas, c2.accts m.key = wChain2Flat.accts m.key := by
+    intro m hm
+    change c2a.accts m.key = wChain2Flat.accts m.key
+    by_cases hv : m.key = vVaultKey
+    · rw [hv]
+      exact (hC2aRO _ (by decide)).trans hC1V
+    · by_cases hr : m.key = wLpARec
+      · rw [hr]
+        exact (hC2aRO _ (by decide)).trans hC1R
+      · have hNt : m.key ≠ wTrdPfl := by
+          simp only [wWdMetas, List.mem_cons, List.not_mem_nil, or_false] at hm
+          rcases hm with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+          all_goals decide
+        exact ((hC2aRO _ hNt).trans (hC1RO _ hv hr)).trans (hFlatOther _ hv hr).symm
+  have hC2aEq : c2a = commitTx c1 wCoreMetas [wTrdOwn] postCore := by
+    unfold c2a executeChainTxnWithCpi
+    dsimp only
+    rw [hCoreOk]
+  have hTs : c2.unixTimestamp = wChain2Flat.unixTimestamp := by
+    change c2a.unixTimestamp = 0
+    rw [hC2aEq]
+    rfl
+  have hEs : c2.epochStartTimestamp = wChain2Flat.epochStartTimestamp := by
+    change c2a.epochStartTimestamp = 0
+    rw [hC2aEq]
+    rfl
+  have hEp : c2.epoch = wChain2Flat.epoch := by
+    change c2a.epoch = 0
+    rw [hC2aEq]
+    rfl
+  have hLs : c2.leaderScheduleEpoch = wChain2Flat.leaderScheduleEpoch := by
+    change c2a.leaderScheduleEpoch = 0
+    rw [hC2aEq]
+    rfl
+  have hRt : c2.rent = wChain2Flat.rent := by
+    change c2a.rent = wChain2Flat.rent
+    rw [hC2aEq]
+    rfl
+  have hWdSer : serializeTxWithLinkedCpi c2 wWdMetas [wLpAOwn] wWdIx vVaultProg vDepCpi
+      [pubkeyToBytes vPercProg] = wWdS0Flat :=
+    serializeTxWithLinkedCpi_congr rfl hTs hEs hEp hLs hRt hWdEq
+  have hWdOk : PercolatorVault.dispatch ACC_MEM_LO
+      (serializeTxWithLinkedCpi c2 wWdMetas [wLpAOwn] wWdIx vVaultProg vDepCpi
+        [pubkeyToBytes vPercProg]) = .ok () postWd := hWdSer.symm ▸ hWdOkFlat
+  have hDelay2 : 0 < (byteArrayReadU64 (c2.acctOrEmpty vVaultKey).data
+      PvOff.withdrawDelaySlots.toNat).toNat := by
+    unfold Chain.acctOrEmpty
+    rw [hWdEq ⟨vVaultKey, true⟩ (by decide)]
     decide +kernel
-  obtain ⟨hTrace, hSlEnd, hShEq, hNavEq⟩ := mk_live_trace vChainDep hStepDep hSlotDep
-  let cEnd : Chain :=
-    { executeChainTxnWithCpi vChainDep vPercProg Core.dispatch [] [] ByteArray.empty
-        defaultCpiHandler with slot := 20 }
-  obtain ⟨_, hRecEnd, _, hPay⟩ :=
-    compiled_vault_live_queue_payout_bound (burn := 250) (exitCap := 800) (pending := 500)
-      vLiveBound0 vProtRec0 vLookupProt hTrace
-  have hCfgPfl : vVaultLpCfg.lpPflKey = vPflKey := rfl
-  have hCfgVlt : vVaultLpCfg.vaultKey = vVaultKey := rfl
-  have hZeroSub : ceilDiv (250 * LossBudget.zero.num) LossBudget.zero.den = 0 := by decide
-  have hNav0 : vaultCapNav vChain0 vPflKey = 1000 := by decide +kernel
-  have hSh0 : vaultTotalShares vChain0 vVaultKey = 1502 := by decide +kernel
-  rw [hCfgPfl, hCfgVlt, hZeroSub, Nat.sub_zero, hNav0, hSh0] at hPay
-  have hShEnd : vaultTotalShares cEnd vVaultKey = 3004 := hShEq.trans hShDep
-  have hNavEnd : 2000 ≤ vaultCapNav cEnd vPflKey := by
-    rw [hNavEq]
-    exact hNavDep
-  have hNeEnd : cEnd ≠ vChain0 := fun hEq => by
-    have hSh := congrArg (fun c => vaultTotalShares c vVaultKey) hEq
-    omega
-  exact ⟨vChain0, cEnd, postDep, hTrace, hDepOk, hNeEnd, hSlEnd,
-    hSh0, hShEnd, hNavEnd, hRecEnd, hPay⟩
+  have hWdBnds : AgaveTxBounds c2 wWdMetas [wLpAOwn] wWdIx :=
+    (serializeTx_congr_eq (c1 := wChain2Flat) (c2 := c2) (progId := vVaultProg) rfl hTs.symm hEs.symm
+      hEp.symm hLs.symm hRt.symm (fun m hm => (hWdEq m hm).symm)).2 wWdBoundsFlat
+  obtain ⟨hLive3, hSl02, _, _, hZero⟩ :=
+    compiled_lp_a_end_to_end_queued_payout wLiveBound0 wProtRec0 wReqBounds (by decide)
+      (by decide) rfl rfl hReqOk hTrace hWdBnds (by decide) (by decide)
+      (fun m0 hm => by
+        simp only [wWdMetas, List.head?_cons, Option.some.injEq] at hm
+        exact hm ▸ rfl)
+      ⟨⟨wLpARec, true⟩, rfl, rfl⟩ hDelay2 hWdOk
+  have hCapBound : (1 * vaultCapNav wChain0 vPflKey / vaultTotalShares wChain0 vVaultKey) ≤
+      vaultCapNav c2 vPflKey - vaultCapNav (commitTx c2 wWdMetas [wLpAOwn] postWd) vPflKey := by
+    have hZ := hZero rfl (by decide +kernel)
+    have h1 : (byteArrayReadU64 wReqIx 1).toNat = 1 := by decide +kernel
+    have hKp : vVaultLpCfg.lpPflKey = vPflKey := rfl
+    have hKv : vVaultLpCfg.vaultKey = vVaultKey := rfl
+    rw [h1, hKp, hKv] at hZ
+    exact hZ
+  exact ⟨postDep, postReq, postCore, postWd, hDepOk, hShDep, hNavDep, hReqOk, hCoreOk,
+    hTrace, hWdOk, hLive3, hSl02, hCapBound⟩
 
-/-- Concrete tight non-vacuity of the nonzero AMM trading-loss budget bound (`request_cap_loss_bound`):
-a realised AMM trading loss of `150` on `1502` shares (`nav: 1000 → 850`) yields
-`exitCap = 332`, `ceilDiv (500 * 150) 1502 = 50`, and exact tight payout `332 - 50 = 282 = 282`. -/
-theorem compiled_vault_live_loss_budget_witness :
-    let L := addStepOpt LossBudget.zero 150 1502
-    LossBoundedRatio 1000 1502 850 1502 L ∧
-    L.num = 150 ∧ L.den = 1502 ∧
-    ceilDiv (500 * L.num) L.den = 50 ∧
-    (500 * 1000 / 1502) - ceilDiv (500 * L.num) L.den = 282 ∧
-    proratedClaimPayout 500 850 1502 (500 * 1000 / 1502) 500 = 282 ∧
-    (500 * 1000 / 1502) - ceilDiv (500 * L.num) L.den ≤
-      proratedClaimPayout 500 850 1502 (500 * 1000 / 1502) 500 := by
-  have hRat : LossBoundedRatio 1000 1502 850 1502 (addStepOpt LossBudget.zero 150 1502) := by
-    have hAdd : addStepOpt LossBudget.zero 150 1502 = LossBudget.zero.addStep 150 1502 (by decide) :=
-      addStepOpt_pos LossBudget.zero 150 1502 (by decide)
-    rw [hAdd]
-    exact lossBoundedRatio_sameShares (n0 := 1000) (s0 := 1502) (n1 := 1000) (s1 := 1502)
-      (n2 := 850) (s2 := 1502) (by decide) (lossBoundedRatio_refl 1000 1502) rfl
-  exact ⟨hRat, by decide, by decide, by decide, by decide, by decide,
-    request_cap_loss_bound (by decide) (by decide) (by decide) hRat⟩
+/-- Re-export of the real compiled live-AMM Core Op 23 + `oracleAmmCpiHandler` trade witness. -/
+theorem compiled_vault_live_amm_trade_witness_reexport :
+    ∃ (c' : Chain) (post : SvmState) (lossDelta : Nat),
+      CompiledVaultLiveQueueStep TypedVaultLpWitnessFixture.sampleVaultLpConfig
+        TypedVaultLpWitnessFixture.sampleOtherRecKey TypedVaultLpWitnessFixture.sampleOtherLpOwner
+        TypedVaultLpOracleAmmFixture.sampleDbAmm c' lossDelta ∧
+      handleTradeWithMatcher ACC_MEM_LO TypedVaultLpOracleAmmFixture.ammS0 = .ok () post ∧
+      c' = commitTx TypedVaultLpOracleAmmFixture.sampleDbAmm
+        TypedVaultLpOracleAmmFixture.ammMetas TypedVaultLpOracleAmmFixture.ammSigners post ∧
+      LegitimateTradingLoss TypedVaultLpWitnessFixture.sampleVaultLpConfig
+        TypedVaultLpOracleAmmFixture.sampleDbAmm c' :=
+  TypedVaultQueueLiveAmmWitness.compiled_vault_live_amm_trade_witness
 
 #print axioms compiled_vault_live_queue_witness
-#print axioms compiled_vault_live_loss_budget_witness
+#print axioms compiled_vault_live_amm_trade_witness_reexport
 
 end Percolator.Verify.TypedVaultQueueLiveWitness
 

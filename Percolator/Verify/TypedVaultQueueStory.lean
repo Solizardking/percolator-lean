@@ -1,6 +1,6 @@
 import Percolator.Verify.TypedVaultQueueReqSnap
 import Percolator.Verify.TypedVaultQueueLiveTrace
-import Percolator.Verify.TypedVaultCpiDischarge
+import Percolator.Verify.TypedVaultOpenDelayedDischarge
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -40,7 +40,9 @@ open Percolator.Verify.TypedVaultLpDelta Percolator.Verify.TypedVaultLpReceiptNi
 open Percolator.Verify.TypedVaultQueueNiSteps Percolator.Verify.TypedVaultQueueNiReadback
 open Percolator.Verify.TypedVaultQueueLiveMath Percolator.Verify.TypedVaultQueueLiveStep
 open Percolator.Verify.TypedVaultQueueLiveTrace Percolator.Verify.TypedVaultQueueReqSnap
-open Percolator.Verify.TypedVaultQueueCpiWithdraw Percolator.Verify.TypedVaultCpiDischarge
+open Percolator.Verify.TypedVaultQueueCpiWithdraw Percolator.Verify.TypedVaultOpenDelayedDischarge
+open Percolator.Verify.TypedVaultWithdrawExists Percolator.Verify.TypedVaultWithdrawCpi
+open Percolator.Verify.TypedVaultWithdrawFinal Percolator.Verify.TypedVaultWithdrawFull
 
 /-- **Headline Theorem (Issue #152 — End-to-End Compiled Queued Payout Bound):**
 Over compiled `PercolatorVault.dispatch` + compiled `Core.dispatch` + derived `AuthenticCpi`
@@ -136,33 +138,112 @@ theorem compiled_lp_a_end_to_end_queued_payout {cfg : VaultLpConfig} {rKey lpOwn
     exact hB
   exact ⟨hLive3, hSl1 ▸ hSl12, hGenBound, hFullBound, hZeroBound⟩
 
-/-- **Exit Liveness over `CompiledVaultLiveQueueTrace` (`compiled_lp_a_exit_liveness`):**
-Across any live AMM/takeover/LP B trace `c1 → c2`, LP A's receipt data and `VaultLiveBound`
-remain intact, `LossBoundedRatio` holds, and once the serialized Op 3 claim state satisfies
-`EndToEndVaultHyps`, compiled `PercolatorVault.dispatch` Op 3 genuinely succeeds (`.ok () v`)
-with `WithdrawPost` under discharged linked Core + SPL Token CPI. -/
+/-- **Constructive Delayed-Withdrawal Exit Liveness (`compiled_lp_a_exit_liveness`):**
+Directly from the post-delay chain state `c2` (following Phase 1 Op 5 request `c0 → c1` and Phase 2
+`CompiledVaultLiveQueueTrace` `c1 → c2`) with strictly positive withdrawal delay (`0 < delay`) and
+matured unlock slot (`unlockSlot ≤ c2.slot`), constructively executes compiled `PercolatorVault.dispatch`
+Op 3 on `s := serializeTxWithLinkedCpi c2 wdMetas wdSg wdIx cfg.vaultProgId
+(calleeLinkedProgramCpiHandler cfg.w.progId Core.dispatch defaultCpiHandler) wdLinked` (supporting
+both flat and open portfolios via `TypedVaultOpenDelayedDischarge.vault_withdraw_delayed_of_core_op7`),
+and composes the resulting `.ok () postWd` with `compiled_lp_a_end_to_end_queued_payout` to prove
+`VaultLiveBound cfg c3` and the queued payout lower bounds on `c3 := commitTx c2 wdMetas wdSg postWd`. -/
 theorem compiled_lp_a_exit_liveness {cfg : VaultLpConfig} {rKey lpOwner : Pubkey}
-    {c1 c2 : Chain} {L : LossBudget} {preRec : ChainAcct}
-    {input : Ptr} {a : TypedVaultWithdrawExists.Accs} {ix : LeanSVM.ByteSlice}
-    {progId : Ptr} {s : SvmState}
-    (hLive1 : VaultLiveBound cfg c1)
-    (hRec1 : ProtectedVaultReceipt cfg.vaultProgId cfg.vaultKey rKey lpOwner c1)
-    (hRecLk1 : c1.accts rKey = some preRec)
-    (tr : CompiledVaultLiveQueueTrace cfg rKey lpOwner c1 c2 L)
-    (H : EndToEndVaultHyps input a ix progId s) (hOp : s.readU8 ix.ptr = 3) :
-    VaultLiveBound cfg c2 ∧
-    (∃ postRec, c2.accts rKey = some postRec ∧
-      postRec.owner = preRec.owner ∧ postRec.data = preRec.data ∧
-      ProtectedVaultReceipt cfg.vaultProgId cfg.vaultKey rKey lpOwner c2) ∧
-    c1.slot.toNat ≤ c2.slot.toNat ∧
-    LossBoundedRatio (vaultCapNav c1 cfg.lpPflKey) (vaultTotalShares c1 cfg.vaultKey)
-      (vaultCapNav c2 cfg.lpPflKey) (vaultTotalShares c2 cfg.vaultKey) L ∧
-    ∃ v, PercolatorVault.dispatch input s = .ok () v ∧
-      TypedVaultWithdrawFinal.WithdrawPost a ix s v
-        (fun x => TypedVaultWithdrawExists.Wall a x ∨
-          TypedVaultWithdrawCpi.CpiFoot s (TypedVaultWithdrawFinal.Seven a) x) := by
-  obtain ⟨hL2, hR2, hSl, hRat⟩ := compiledVaultLiveQueueTrace_preserves hLive1 hRec1 hRecLk1 tr
-  exact ⟨hL2, hR2, hSl, hRat, vault_withdraw_dispatch_end_to_end H hOp⟩
+    {c0 c2 : Chain} {L : LossBudget}
+    {reqMetas : List TxAccMeta} {reqSg : List Pubkey} {reqIx : ByteArray}
+    {reqCpi : VerifyCpiHandler} {postReq : SvmState}
+    {wdMetas : List TxAccMeta} {wdSg : List Pubkey} {wdIx : ByteArray}
+    {wdLinked : List (List UInt8)}
+    {nAccounts : UInt64} {a : TypedVaultWithdrawExists.Accs} {mkts : List AccountView}
+    {ix : LeanSVM.ByteSlice} {progId : Ptr}
+    (hLive0 : VaultLiveBound cfg c0)
+    (hRec0 : ProtectedVaultReceipt cfg.vaultProgId cfg.vaultKey rKey lpOwner c0)
+    (reqBounds : AgaveTxBounds c0 reqMetas reqSg reqIx)
+    (hReqIx : 0 < reqIx.size) (hReqOp : byteArrayRead reqIx 0 = 5)
+    (hReqK0 : (reqMetas[0]?).map TxAccMeta.key = some cfg.vaultKey)
+    (hReqK1 : (reqMetas[1]?).map TxAccMeta.key = some rKey)
+    (hReqRun : PercolatorVault.dispatch ACC_MEM_LO
+      (serializeTxWithCpi c0 reqMetas reqSg reqIx cfg.vaultProgId reqCpi) = .ok () postReq)
+    (hLiveTrace : CompiledVaultLiveQueueTrace cfg rKey lpOwner (commitTx c0 reqMetas reqSg postReq) c2 L)
+    (wdBounds : AgaveTxBounds c2 wdMetas wdSg wdIx)
+    (hWdIx : 0 < wdIx.size) (hWdOp : byteArrayRead wdIx 0 = 3)
+    (hWdVaultMeta : ∀ m0, wdMetas.head? = some m0 → m0.key = cfg.vaultKey)
+    (hWdRecMeta : ∃ m1, wdMetas[1]? = some m1 ∧ m1.key = rKey)
+    (hDelay2 : 0 < (byteArrayReadU64 (c2.acctOrEmpty cfg.vaultKey).data
+      PvOff.withdrawDelaySlots.toNat).toNat)
+    (hQ : let s := serializeTxWithLinkedCpi c2 wdMetas wdSg wdIx cfg.vaultProgId
+            (calleeLinkedProgramCpiHandler cfg.w.progId Core.dispatch defaultCpiHandler) wdLinked
+          s.readU64 (AccountView.dataPtr a.vault + PvOff.withdrawDelaySlots) > 0 ∧
+          s.readU64 (AccountView.dataPtr a.receipt + PvRecOff.pendingWithdrawShares) > 0 ∧
+          s.readU64 (ix.ptr + 1) ≤
+            s.readU64 (AccountView.dataPtr a.receipt + PvRecOff.pendingWithdrawShares) ∧
+          s.readU64 (AccountView.dataPtr a.receipt + PvRecOff.withdrawUnlockSlot) ≤ s.slot ∧
+          s.readU8 ix.ptr = 3)
+    (safe : WithdrawSafety a mkts nAccounts
+      (serializeTxWithLinkedCpi c2 wdMetas wdSg wdIx cfg.vaultProgId
+        (calleeLinkedProgramCpiHandler cfg.w.progId Core.dispatch defaultCpiHandler) wdLinked))
+    (hdr : HdrN nAccounts ACC_MEM_LO a ix progId
+      (serializeTxWithLinkedCpi c2 wdMetas wdSg wdIx cfg.vaultProgId
+        (calleeLinkedProgramCpiHandler cfg.w.progId Core.dispatch defaultCpiHandler) wdLinked))
+    (layT : LayTrail a ix mkts)
+    (nh : NavHyp a ix c2.slot
+      (serializeTxWithLinkedCpi c2 wdMetas wdSg wdIx cfg.vaultProgId
+        (calleeLinkedProgramCpiHandler cfg.w.progId Core.dispatch defaultCpiHandler) wdLinked))
+    (fh : FreshHypN a.vault a.vaultPfl a.percProg a.percProg mkts c2.slot 0
+      (serializeTxWithLinkedCpi c2 wdMetas wdSg wdIx cfg.vaultProgId
+        (calleeLinkedProgramCpiHandler cfg.w.progId Core.dispatch defaultCpiHandler) wdLinked))
+    (h : B1HypFull a ix
+      (serializeTxWithLinkedCpi c2 wdMetas wdSg wdIx cfg.vaultProgId
+        (calleeLinkedProgramCpiHandler cfg.w.progId Core.dispatch defaultCpiHandler) wdLinked))
+    (BH : BalHyps a)
+    (PH : 0 < (payoutOfFull a ix
+      (serializeTxWithLinkedCpi c2 wdMetas wdSg wdIx cfg.vaultProgId
+        (calleeLinkedProgramCpiHandler cfg.w.progId Core.dispatch defaultCpiHandler) wdLinked)).toNat →
+      PayHypsTrail a mkts
+        (serializeTxWithLinkedCpi c2 wdMetas wdSg wdIx cfg.vaultProgId
+          (calleeLinkedProgramCpiHandler cfg.w.progId Core.dispatch defaultCpiHandler) wdLinked))
+    (core : 0 < (payoutOfFull a ix
+      (serializeTxWithLinkedCpi c2 wdMetas wdSg wdIx cfg.vaultProgId
+        (calleeLinkedProgramCpiHandler cfg.w.progId Core.dispatch defaultCpiHandler) wdLinked)).toNat →
+      StableCoreOp7TrailReadFacts
+        (serializeTxWithLinkedCpi c2 wdMetas wdSg wdIx cfg.vaultProgId
+          (calleeLinkedProgramCpiHandler cfg.w.progId Core.dispatch defaultCpiHandler) wdLinked)
+        a mkts
+        (payoutOfFull a ix
+          (serializeTxWithLinkedCpi c2 wdMetas wdSg wdIx cfg.vaultProgId
+            (calleeLinkedProgramCpiHandler cfg.w.progId Core.dispatch defaultCpiHandler) wdLinked))) :
+    let s := serializeTxWithLinkedCpi c2 wdMetas wdSg wdIx cfg.vaultProgId
+      (calleeLinkedProgramCpiHandler cfg.w.progId Core.dispatch defaultCpiHandler) wdLinked
+    let req := byteArrayReadU64 reqIx 1
+    let burn := byteArrayReadU64 wdIx 1
+    let exitCap := req.toNat * vaultCapNav c0 cfg.lpPflKey / vaultTotalShares c0 cfg.vaultKey
+    ∃ postWd, PercolatorVault.dispatch ACC_MEM_LO s = .ok () postWd ∧
+      WithdrawPostFull a ix s postWd (fun x => Wall a x ∨ CpiFoot s (WViews a mkts) x) ∧
+      let c3 := commitTx c2 wdMetas wdSg postWd
+      VaultLiveBound cfg c3 ∧
+      c0.slot.toNat ≤ c2.slot.toNat ∧
+      proratedClaimPayout burn.toNat (vaultCapNav c0 cfg.lpPflKey) (vaultTotalShares c0 cfg.vaultKey)
+        exitCap req.toNat - ceilDiv (burn.toNat * L.num) L.den ≤
+        vaultCapNav c2 cfg.lpPflKey - vaultCapNav c3 cfg.lpPflKey ∧
+      (burn = req →
+        exitCap - ceilDiv (req.toNat * L.num) L.den ≤
+          vaultCapNav c2 cfg.lpPflKey - vaultCapNav c3 cfg.lpPflKey) ∧
+      (L.num = 0 → burn = req →
+        exitCap ≤ vaultCapNav c2 cfg.lpPflKey - vaultCapNav c3 cfg.lpPflKey) := by
+  let s := serializeTxWithLinkedCpi c2 wdMetas wdSg wdIx cfg.vaultProgId
+    (calleeLinkedProgramCpiHandler cfg.w.progId Core.dispatch defaultCpiHandler) wdLinked
+  have hRoom : LeanSVM.Verify.MathSpecs.StackRoom s 2000 := by
+    change 2000 ≤ STACK_MEM_HI.toNat ∧ STACK_MEM_HI.toNat ≤ STACK_MEM_HI.toNat
+    decide
+  have hAlign : s.stackSp.toNat % 8 = 0 := by
+    change STACK_MEM_HI.toNat % 8 = 0
+    decide
+  obtain ⟨postWd, hWdRun, hPostFull, _, _⟩ :=
+    vault_withdraw_delayed_of_core_op7 ACC_MEM_LO a mkts ix progId s hQ.1 hQ.2.1 hQ.2.2.1 hQ.2.2.2.1
+      safe hdr hRoom hAlign layT nh fh h BH PH core hQ.2.2.2.2
+  obtain ⟨hLive3, hSl, hGen, hFull, hZero⟩ :=
+    compiled_lp_a_end_to_end_queued_payout hLive0 hRec0 reqBounds hReqIx hReqOp hReqK0 hReqK1
+      hReqRun hLiveTrace wdBounds hWdIx hWdOp hWdVaultMeta hWdRecMeta hDelay2 hWdRun
+  exact ⟨postWd, hWdRun, hPostFull, hLive3, hSl, hGen, hFull, hZero⟩
 
 #print axioms compiled_lp_a_end_to_end_queued_payout
 #print axioms compiled_lp_a_exit_liveness

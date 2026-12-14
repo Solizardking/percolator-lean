@@ -48,7 +48,7 @@ theorem compiledVaultLiveQueueTrace_preserves {cfg : VaultLpConfig} {rKey lpOwne
       compiledVaultLiveQueueStep_preserves hL1 hRec1 hMidR step
     refine ⟨hL2, ⟨postRec, hPostR, hOwn2.trans hOwn1, hData2.trans hData1, hRec2⟩,
       Nat.le_trans hSl1 hSl2, ?_⟩
-    rcases hStep with ⟨rfl, hNonDil⟩ | ⟨rfl, hSameSh⟩
+    rcases hStep with ⟨rfl, hNonDil⟩ | ⟨rfl, hSameSh, _⟩
     · rw [addStepOpt_zero]
       exact lossBoundedRatio_nonDilutive hL1.1.2.2 hRat1 hNonDil
     · rw [addStepOpt_pos _ _ _ hL1.1.2.2]

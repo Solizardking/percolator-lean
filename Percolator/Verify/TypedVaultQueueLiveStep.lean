@@ -1,5 +1,6 @@
 import Percolator.Verify.TypedVaultQueueCpiDeposit
 import Percolator.Verify.TypedVaultQueueCpiWithdraw
+import Percolator.Verify.TypedVaultQueueCpiTakeover
 import Percolator.Verify.TypedVaultQueueLiveQueueOp
 import LeanSVM.Verify.Hygiene
 
@@ -86,65 +87,31 @@ inductive CompiledVaultLiveQueueStep (cfg : VaultLpConfig) (rKey lpOwner : Pubke
           .ok () postCore) :
       CompiledVaultLiveQueueStep cfg rKey lpOwner c
         (commitTx (commitTx c pvMetas pvSg tPv) coreMetas coreSg postCore) 0
-  | vaultTakeover {c : Chain} (pvMetas : List TxAccMeta) (pvSg : List Pubkey) (pvIx : ByteArray)
-      (pvCpi : VerifyCpiHandler) (tPv : SvmState)
-      (bPv : TxSlotBundle c pvMetas pvSg pvIx cfg.vaultProgId 13)
-      (hPvK0 : bPv.key 0 = cfg.vaultKey) (hPvK2 : bPv.key 2 = cfg.w.dexKey)
-      (hPvK9 : bPv.key 9 = cfg.lpPflKey) (hw0 : WritableSlot bPv 0)
-      (hPflROPv : ∀ m ∈ pvMetas, m.isWritable = true → m.key ≠ cfg.lpPflKey)
-      (hRecROPv : ∀ m ∈ pvMetas, m.isWritable = true → m.key ≠ rKey)
-      (pvRun : handleVaultTakeoverLiquidate ACC_MEM_LO
-        (serializeTxWithCpi c pvMetas pvSg pvIx cfg.vaultProgId pvCpi) = .ok () tPv)
-      (hHdr0 : AccMemUnchanged bPv.sPre tPv (bPv.slotPtr 0) 88)
-      (hData104 : AccMemUnchanged bPv.sPre tPv (bPv.dataPtr 0) 104)
-      (hMag0 : tPv.readU32 (bPv.dataPtr 0 + 0) = MAGIC_PVAULT)
-      (hTotSame : tPv.readU64 (bPv.dataPtr 0 + PvOff.totalShares) =
-        bPv.sPre.readU64 (bPv.dataPtr 0 + PvOff.totalShares))
-      (coreMetas : List TxAccMeta) (coreSg : List Pubkey) (coreIx : ByteArray)
-      (cpi : VerifyCpiHandler) (postCore : SvmState)
-      (hInv : cfg.w.Inv (commitTx c pvMetas pvSg tPv))
-      (coreBounds : AgaveTxBounds (commitTx c pvMetas pvSg tPv) coreMetas coreSg coreIx)
-      (policy : CpiPolicyAgave cfg.w.progId cpi)
-      (h22 : TypedToken2022Guard.Token2022NoOwnerEscalation cfg.w.progId cpi)
-      (hSig : ExtendedSignerOk cfg.w.isOffCurve cfg.w.allowedSigners cfg.w.allowedInboundPdas coreSg)
-      (hScope : cfg.w.VaultSeedScope .liquidate coreMetas)
-      (hCoreLink : cfg.vaultAuthPda ∈ coreSg ∧ byteArrayReadU64 coreIx 1 = byteArrayReadU64 pvIx 1 ∧
-        ∀ bC : TxSlotBundle (commitTx c pvMetas pvSg tPv) coreMetas coreSg
-          coreIx cfg.w.progId 8, bC.key 0 = bPv.key 2 ∧ bC.key 1 = bPv.key 3 ∧
-          bC.key 2 = bPv.key 4 ∧ bC.key 7 = bPv.key 9)
-      (hNotVictim : ∀ bC : TxSlotBundle (commitTx c pvMetas pvSg tPv) coreMetas coreSg
-        coreIx cfg.w.progId 7, cfg.lpPflKey ≠ bC.key 2)
-      (coreRun : handleLiquidate ACC_MEM_LO
-        (serializeTxWithCpi (commitTx c pvMetas pvSg tPv) coreMetas coreSg coreIx cfg.w.progId cpi) =
-          .ok () postCore) :
+  | vaultTakeover {c : Chain} (metas : List TxAccMeta) (sg : List Pubkey) (ix : ByteArray)
+      (linked : List (List UInt8))
+      (bounds : AgaveTxBounds c metas sg ix) (hIx : 0 < ix.size) (hOp : byteArrayRead ix 0 = 4)
+      (hVaultMeta : ∀ m0, metas.head? = some m0 → m0.key = cfg.vaultKey)
+      (hRecRO : ∀ m ∈ metas, m.key = rKey → m.isWritable = false) :
       CompiledVaultLiveQueueStep cfg rKey lpOwner c
-        (commitTx (commitTx c pvMetas pvSg tPv) coreMetas coreSg postCore)
+        (executeChainTxnWithLinkedCpi c cfg.vaultProgId PercolatorVault.dispatch metas sg ix
+          (calleeLinkedProgramCpiHandler cfg.w.progId Core.dispatch defaultCpiHandler) linked)
         (vaultCapNav c cfg.lpPflKey -
-          vaultCapNav (commitTx (commitTx c pvMetas pvSg tPv) coreMetas coreSg postCore) cfg.lpPflKey)
+          vaultCapNav (executeChainTxnWithLinkedCpi c cfg.vaultProgId PercolatorVault.dispatch
+            metas sg ix
+            (calleeLinkedProgramCpiHandler cfg.w.progId Core.dispatch defaultCpiHandler) linked)
+            cfg.lpPflKey)
   | coreOracleAmmFill {c : Chain} (metas : List TxAccMeta) (sg : List Pubkey) (ix : ByteArray)
-      (cpi : VerifyCpiHandler) (post : SvmState) (absent : cfg.vaultAuthPda ∉ sg)
-      (bounds : AgaveTxBounds c metas sg ix) (policy : CpiPolicyAgave cfg.w.progId cpi)
+      (post : SvmState) (absent : cfg.vaultAuthPda ∉ sg) (bounds : AgaveTxBounds c metas sg ix)
       (b : TxSlotBundle c metas sg ix cfg.w.progId 6) (target : cfg.lpPflKey = b.key 3)
+      (hMatcherProg : b.key 4 = cfg.allowedMatcherProg)
+      (hVaultMatcher : ∀ va, c.accts cfg.vaultKey = some va →
+        byteArrayReadPubkey va.data PvOff.allowedMatcherProg.toNat = cfg.allowedMatcherProg)
+      (hLen5Max : ((mkCanonBundle (progId := cfg.w.progId) bounds b.hLen).acct 5).data.size ≤
+        MAX_ACCOUNT_DATA_LEN.toNat)
       (coreRun : handleTradeWithMatcher ACC_MEM_LO
-        (serializeTxWithCpi c metas sg ix cfg.w.progId cpi) = .ok () post)
-      (ammInput : Ptr) (sQuote tQuote : SvmState)
-      (ammRun : handleOracleAmmQuote ammInput sQuote = .ok () tQuote)
-      (hAgree : ∀ (settlePre : SvmState) (ctx : Ptr)
-          (ctxAcc feedAcc lpPfl : AccountView) (ix' : LeanSVM.ByteSlice) (progId : Ptr),
-        settlePre.readU64 (ctx + 16) = (mkCanonBundle (progId := cfg.w.progId) bounds b.hLen).dataPtr 5 →
-        settleMatcherOffersLoop
-          ((mkCanonBundle (progId := cfg.w.progId) bounds b.hLen).dataPtr 0)
-          ((mkCanonBundle (progId := cfg.w.progId) bounds b.hLen).dataPtr 1)
-          ((mkCanonBundle (progId := cfg.w.progId) bounds b.hLen).dataPtr 3) ctx 0 settlePre = .ok () post →
-        Input.parseStrict3 ammInput PErr.aliasedAccounts sQuote =
-          .ok (ctxAcc, feedAcc, lpPfl, ix', progId) sQuote →
-        SpanValid ctxAcc.dataPtr AmmOff.size ∧
-        readPubkey sQuote (AccountView.keyPtr ctxAcc) =
-          (mkCanonBundle (progId := cfg.w.progId) bounds b.hLen).key 5 ∧
-        readPubkey sQuote (AccountView.keyPtr lpPfl) = cfg.lpPflKey ∧
-        ∀ off : UInt64, off.toNat < 32 →
-          settlePre.readU8 ((mkCanonBundle (progId := cfg.w.progId) bounds b.hLen).dataPtr 5 + off) =
-            tQuote.readU8 (ctxAcc.dataPtr + off))
+        (serializeTxWithCpi c metas sg ix cfg.w.progId
+          (TypedVaultLpOracleAmmHandler.oracleAmmCpiHandler cfg.allowedMatcherProg c.slot
+            c.unixTimestamp)) = .ok () post)
       (hVaultRO : ∀ m ∈ metas, m.isWritable = true → m.key ≠ cfg.vaultKey)
       (hRecRO : ∀ m ∈ metas, m.isWritable = true → m.key ≠ rKey) :
       CompiledVaultLiveQueueStep cfg rKey lpOwner c (commitTx c metas sg post)
@@ -154,12 +121,15 @@ inductive CompiledVaultLiveQueueStep (cfg : VaultLpConfig) (rKey lpOwner : Pubke
       (policy : CpiPolicyAgave cfg.w.progId cpi)
       (h22 : TypedToken2022Guard.Token2022NoOwnerEscalation cfg.w.progId cpi)
       (scope : CoreTxDisjointFromPortfolio cfg.lpPflKey metas sg cfg.vaultAuthPda)
+      (hNoLpMatcherFill : byteArrayRead ix 0 = IxOp.tradeWithMatcher →
+        (metas[3]?).map TxAccMeta.key ≠ some cfg.lpPflKey)
       (hVaultRO : ∀ m ∈ metas, m.isWritable = true → m.key ≠ cfg.vaultKey)
       (hRecRO : ∀ m ∈ metas, m.isWritable = true → m.key ≠ rKey) :
       CompiledVaultLiveQueueStep cfg rKey lpOwner c
         (executeChainTxnWithCpi c cfg.w.progId Core.dispatch metas sg ix cpi)
         (vaultCapNav c cfg.lpPflKey -
-          vaultCapNav (executeChainTxnWithCpi c cfg.w.progId Core.dispatch metas sg ix cpi) cfg.lpPflKey)
+          vaultCapNav (executeChainTxnWithCpi c cfg.w.progId Core.dispatch metas sg ix cpi)
+            cfg.lpPflKey)
   | vaultDispatchRO {c : Chain} (metas : List TxAccMeta) (sg : List Pubkey) (ix : ByteArray)
       (hCpi : VerifyCpiHandler) (bounds : AgaveTxBounds c metas sg ix)
       (env : CpiAgaveTxStrict cfg.vaultProgId

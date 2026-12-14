@@ -1,4 +1,5 @@
 import Percolator.Verify.TypedVaultQueueLiveStep
+import Percolator.Verify.TypedVaultLpStepProof3
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -20,7 +21,21 @@ open Percolator.Verify.TypedVaultLpHistory Percolator.Verify.TypedVaultQueueNiSt
 open Percolator.Verify.TypedVaultQueueNiReadback Percolator.Verify.TypedVaultQueueLiveMath
 open Percolator.Verify.TypedVaultQueueLivePin Percolator.Verify.TypedVaultQueueLiveQueueOp
 open Percolator.Verify.TypedVaultQueueCpiDeposit Percolator.Verify.TypedVaultQueueCpiWithdraw
+open Percolator.Verify.TypedVaultQueueCpiTakeover Percolator.Verify.TypedVaultLpStepProof3
 open Percolator.Verify.TypedVaultQueueLiveStep
+
+/-- Trading-loss attribution certificate: every NAV decrease charged to `LossBudget` comes either
+from a rule-bounded Core/OracleAmm LP portfolio transition (`VaultLpPortfolioDelta`, retaining
+`OracleAmmLpFillCert` with `hAmmRun`/`hAmmBound`/`hWrite32`/`hPxEq`/`hQtyEq`/`hBandRules` for
+OracleAmm fills and `OpenPortfolioRuleDeltaWith false` for non-owner Core ops) or an authentic
+compiled Vault Op 4 (`VaultTakeoverLiquidate`) transaction. -/
+def LegitimateTradingLoss (cfg : VaultLpConfig) (c c' : Chain) : Prop :=
+  (∃ prePfl postPfl, c.accts cfg.lpPflKey = some prePfl ∧ c'.accts cfg.lpPflKey = some postPfl ∧
+    VaultLpPortfolioDelta cfg .marketOrTakeover c c' prePfl postPfl) ∨
+  (∃ metas sg ix linked, AgaveTxBounds c metas sg ix ∧ 0 < ix.size ∧
+    byteArrayRead ix 0 = 4 ∧
+    c' = executeChainTxnWithLinkedCpi c cfg.vaultProgId PercolatorVault.dispatch metas sg ix
+      (calleeLinkedProgramCpiHandler cfg.w.progId Core.dispatch defaultCpiHandler) linked)
 
 private theorem step_of_vaultLp_sameShares {cfg : VaultLpConfig} {rKey lpOwner : Pubkey}
     {k : VaultStepKind} {c c' : Chain} {preRec : ChainAcct}
@@ -59,7 +74,8 @@ private theorem step_of_nonDilutive {cfg : VaultLpConfig} {rKey lpOwner : Pubkey
     ((0 = 0 ∧ vaultCapNav c cfg.lpPflKey * vaultTotalShares c' cfg.vaultKey ≤
       vaultCapNav c' cfg.lpPflKey * vaultTotalShares c cfg.vaultKey) ∨
       (0 = vaultCapNav c cfg.lpPflKey - vaultCapNav c' cfg.lpPflKey ∧
-        vaultTotalShares c' cfg.vaultKey = vaultTotalShares c cfg.vaultKey)) :=
+        vaultTotalShares c' cfg.vaultKey = vaultTotalShares c cfg.vaultKey ∧
+        LegitimateTradingLoss cfg c c')) :=
   ⟨hLive', ⟨preRec, hRecEq.trans hRecLk, rfl, rfl,
     (hRec.of_owner_data_eq hRecLk (hRecEq.trans hRecLk) rfl rfl).1⟩,
     hSlot, Or.inl ⟨rfl, hRat⟩⟩
@@ -96,7 +112,8 @@ theorem compiledVaultLiveQueueStep_preserves {cfg : VaultLpConfig} {rKey lpOwner
     ((lossDelta = 0 ∧ vaultCapNav c cfg.lpPflKey * vaultTotalShares c' cfg.vaultKey ≤
         vaultCapNav c' cfg.lpPflKey * vaultTotalShares c cfg.vaultKey) ∨
       (lossDelta = vaultCapNav c cfg.lpPflKey - vaultCapNav c' cfg.lpPflKey ∧
-        vaultTotalShares c' cfg.vaultKey = vaultTotalShares c cfg.vaultKey)) := by
+        vaultTotalShares c' cfg.vaultKey = vaultTotalShares c cfg.vaultKey ∧
+        LegitimateTradingLoss cfg c c')) := by
   cases step with
   | vaultDepositAuth metas sg ix linked bounds hIx hOp hVaultMeta hRecRO =>
     obtain ⟨hL', hREq, hSl, hRat⟩ :=
@@ -157,83 +174,35 @@ theorem compiledVaultLiveQueueStep_preserves {cfg : VaultLpConfig} {rKey lpOwner
       · exact vaultCapNav_eq_of_matcherBind hPPv hLkA hBind
     exact ⟨⟨vaultLive_of_open_and_liveAt hLiveAt' hOpen', hOpen', hPin'⟩,
       ⟨preRec, hR', rfl, rfl, hRec'⟩, Nat.le_refl _, Or.inl ⟨rfl, hTotEq ▸ hNavEq ▸ Nat.le_refl _⟩⟩
-  | vaultTakeover pvMetas pvSg pvIx pvCpi tPv bPv hPvK0 hPvK2 hPvK9 hw0 hPflROPv hRecROPv pvRun
-      hHdr0 hData104 hMag0 hTotSame coreMetas coreSg coreIx cpi postCore _ coreBounds policy _ _ _ _
-      hNotVictim coreRun =>
-    have hPinPv := vaultConfigPinned_of_slot0_unchanged bPv (by decide) hPvK0 hw0 hHdr0 hData104 hLive
+  | vaultTakeover metas sg ix linked bounds hIx hOp hVaultMeta hRecRO =>
+    obtain ⟨hL', hREq, hSl, hTotEq⟩ :=
+      vault_takeover_dispatch_authentic (linked := linked) bounds hIx hOp hVaultMeta hRecRO hLive
+    exact ⟨hL', ⟨preRec, hREq.trans hRecLk, rfl, rfl,
+      (hRec.of_owner_data_eq hRecLk (hREq.trans hRecLk) rfl rfl).1⟩,
+      hSl ▸ Nat.le_refl _, Or.inr ⟨rfl, hTotEq, Or.inr ⟨metas, sg, ix, linked, bounds, hIx, hOp, rfl⟩⟩⟩
+  | coreOracleAmmFill metas sg ix post absent bounds b target hMatcherProg hVaultMatcher hLen5Max
+      coreRun hVaultRO hRecRO =>
     obtain ⟨prePfl, hPflLk, _, _, _⟩ := hLive.1.2.1
-    have hPPv := (receipt_readOnly_frame c pvMetas pvSg tPv hPflROPv).trans hPflLk
-    have hRPv := (receipt_readOnly_frame c pvMetas pvSg tPv hRecROPv).trans hRecLk
-    have hOpenPv := openPortfolio_of_owner_data hLive.2.1 hPflLk hPPv rfl rfl
-    obtain ⟨hRecPv, _, _⟩ := hRec.of_owner_data_eq hRecLk hRPv rfl rfl
-    obtain ⟨⟨after, hLkA, hDelta⟩, hFor⟩ := core_liquidate_takeover_keeper_delta hOpenPv hPPv
-      coreBounds policy cfg.hProgNeSpl coreRun hNotVictim
-    have hOpen' := hDelta.elim
-      (fun ⟨hO, hD⟩ => openPortfolio_of_owner_data hOpenPv hPPv hLkA hO hD) (·.preserves_open.1)
-    have hTotNat := TypedVaultLpVaultLink.vault_slot0_pre_totalShares bPv (by decide) hPvK0 hw0.1
-      (vaultLiveBound_to_vaultLiveAt hLive)
-    obtain ⟨hLiveAtPv, hTotPv⟩ :=
-      TypedVaultLpVaultLink.vault_slot0_commit_readback bPv (by decide) hPvK0 hw0 hHdr0
-        (vaultLiveBound_to_vaultLiveAt hLive) hMag0 hTotSame (hTotNat.symm ▸ hLive.1.2.2)
-    obtain ⟨⟨vaPv, hvaPv, vOwnPv, _, _⟩, _⟩ := id hLiveAtPv
-    obtain ⟨va', hva', _, hVData'⟩ := hFor cfg.vaultKey vaPv hvaPv
-      (vOwnPv.symm ▸ cfg.hVaultNeCore) (vOwnPv.symm ▸ cfg.hVaultNeSpl) (vOwnPv.symm ▸ cfg.hVaultNe2022)
-    have hPin' := vaultConfigPinned_of_acct_data_eq hPinPv hvaPv hva' hVData'
-    obtain ⟨hLiveAt', _⟩ := vault_eq_of_foreign hLiveAtPv (fun fk fa hFk hOwn =>
-      hFor fk fa hFk (hOwn.symm ▸ cfg.hVaultNeCore) (hOwn.symm ▸ cfg.hVaultNeSpl)
-        (hOwn.symm ▸ cfg.hVaultNe2022))
-    obtain ⟨r, hr, rOwn, _⟩ := id hRecPv.1
-    cases Option.some.inj (hr.symm.trans hRPv)
-    obtain ⟨postRec, hR', hROwn, hRData⟩ := hFor rKey preRec hRPv
-      (rOwn.symm ▸ cfg.hVaultNeCore) (rOwn.symm ▸ cfg.hVaultNeSpl) (rOwn.symm ▸ cfg.hVaultNe2022)
-    obtain ⟨hRec', _, _⟩ := hRecPv.of_owner_data_eq hRPv hR' hROwn hRData
-    have hTotEq := (vaultTotalShares_eq_of_data hvaPv hva' hVData').trans (hTotPv.trans hTotNat)
-    exact ⟨⟨vaultLive_of_open_and_liveAt hLiveAt' hOpen', hOpen', hPin'⟩,
-      ⟨postRec, hR', hROwn, hRData, hRec'⟩, Nat.le_refl _, Or.inr ⟨rfl, hTotEq⟩⟩
-  | coreOracleAmmFill metas sg ix cpi post absent bounds policy _ _ coreRun _ _ _ _ _
-      hVaultRO hRecRO =>
-    obtain ⟨prePfl, hPflLk, _, _, _⟩ := hLive.1.2.1
-    obtain ⟨_, hP', hDelta⟩ := open_tradeWithMatcher_delta hLive.2.1 hPflLk absent bounds policy coreRun
-    have hOpen' := (openPortfolioRuleDelta_preserves_owner hDelta).2.2 hLive.2.1 hPflLk hP'
+    obtain ⟨⟨postPfl, hP', hOpen', hDelta⟩, hLiveAt', ⟨postRec, hR', hROwn, hRData, hRec', _, _⟩⟩ :=
+      step_coreOracleAmmFill_ni absent bounds b target hMatcherProg hVaultMatcher hLen5Max coreRun
+        hVaultRO hRecRO hLive.2.1 hPflLk (vaultLiveBound_to_vaultLiveAt hLive) hRec hRecLk
     have hVEq := receipt_readOnly_frame c metas sg post hVaultRO
-    have hREq := receipt_readOnly_frame c metas sg post hRecRO
-    obtain ⟨va, hva, _, _, _⟩ := hLive.1.1
-    obtain ⟨hLiveAt', hTotEq⟩ :=
-      (vaultLiveBound_to_vaultLiveAt hLive).of_owner_data_eq hva (hVEq.trans hva) rfl rfl
     exact ⟨⟨vaultLive_of_open_and_liveAt hLiveAt' hOpen', hOpen',
       vaultConfigPinned_of_accts_eq hLive.2.2 hVEq⟩,
-      ⟨preRec, hREq.trans hRecLk, rfl, rfl,
-        (hRec.of_owner_data_eq hRecLk (hREq.trans hRecLk) rfl rfl).1⟩,
-      Nat.le_refl _, Or.inr ⟨rfl, hTotEq⟩⟩
-  | coreDispatchNonOwner metas sg ix cpi bounds policy h22 scope hVaultRO hRecRO =>
-    let c' := executeChainTxnWithCpi c cfg.w.progId Core.dispatch metas sg ix cpi
+      ⟨postRec, hR', hROwn, hRData, hRec'⟩, Nat.le_refl _,
+      Or.inr ⟨rfl, vaultTotalShares_eq_of_accts hVEq, Or.inl ⟨prePfl, postPfl, hPflLk, hP', hDelta⟩⟩⟩
+  | coreDispatchNonOwner metas sg ix cpi bounds policy h22 scope hNoLpFill hVaultRO hRecRO =>
     obtain ⟨prePfl, hPflLk, _, _, _⟩ := hLive.1.2.1
-    have hOpen' : OpenPortfolioAt cfg.w.progId cfg.w.dexKey cfg.vaultAuthPda c' cfg.lpPflKey := by
-      rcases scope with absent | readonly
-      · dsimp only [c', executeChainTxnWithCpi]
-        cases run : Core.dispatch ACC_MEM_LO
-            (serializeTxWithCpi c metas sg ix cfg.w.progId cpi) with
-        | err _ _ => exact hLive.2.1
-        | ok _ post =>
-          exact (TypedOpenOwnerScopedHistory.open_core_dispatch_delta hLive.2.1 hPflLk
-            absent bounds policy h22 run).choose_spec.2.2
-      · obtain ⟨after, committed, same⟩ :=
-          openPortfolio_readonly_delta readonly hPflLk (pid := cfg.w.progId) (ix := ix) (cpi := cpi)
-        exact openPortfolio_of_owner_data hLive.2.1 hPflLk committed
-          (congrArg ChainAcct.owner same) (congrArg ChainAcct.data same)
+    obtain ⟨⟨postPfl, hP', hOpen', hDelta⟩, hLiveAt', ⟨postRec, hR', hROwn, hRData, hRec', _, _⟩⟩ :=
+      step_coreDispatchNonOwner_ni bounds policy h22 scope hNoLpFill hVaultRO hRecRO hLive.2.1
+        hPflLk (vaultLiveBound_to_vaultLiveAt hLive) hRec hRecLk
     have hVEq := TypedQueueNiMath.executeChainTxnWithCpi_readOnly_eq c cfg.w.progId
       Core.dispatch metas sg ix cpi hVaultRO
-    have hREq := TypedQueueNiMath.executeChainTxnWithCpi_readOnly_eq c cfg.w.progId
-      Core.dispatch metas sg ix cpi hRecRO
-    obtain ⟨va, hva, _, _, _⟩ := hLive.1.1
-    obtain ⟨hLiveAt', hTotEq⟩ :=
-      (vaultLiveBound_to_vaultLiveAt hLive).of_owner_data_eq hva (hVEq.trans hva) rfl rfl
     exact ⟨⟨vaultLive_of_open_and_liveAt hLiveAt' hOpen', hOpen',
       vaultConfigPinned_of_accts_eq hLive.2.2 hVEq⟩,
-      ⟨preRec, hREq.trans hRecLk, rfl, rfl,
-        (hRec.of_owner_data_eq hRecLk (hREq.trans hRecLk) rfl rfl).1⟩,
+      ⟨postRec, hR', hROwn, hRData, hRec'⟩,
       executeChainTxnWithCpi_slot_eq c cfg.w.progId Core.dispatch metas sg ix cpi ▸ Nat.le_refl _,
-      Or.inr ⟨rfl, hTotEq⟩⟩
+      Or.inr ⟨rfl, vaultTotalShares_eq_of_accts hVEq, Or.inl ⟨prePfl, postPfl, hPflLk, hP', hDelta⟩⟩⟩
   | vaultDispatchRO metas sg ix hCpi bounds env hVaultRO hPflRO hRecRO =>
     have hVEq := TypedQueueNiMath.executeChainTxnWithCpi_readOnly_eq c cfg.vaultProgId
       PercolatorVault.dispatch metas sg ix hCpi hVaultRO
