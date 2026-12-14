@@ -1,5 +1,4 @@
 import Percolator.Verify.TypedKernelSpecs
-import Percolator.Verify.TypedLiqMultiLegFinal
 import Percolator.Verify.TypedCoreInsBufLink
 import Percolator.Verify.TypedCoreLiveOpsDischarge
 
@@ -27,28 +26,18 @@ open Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 def genuineShortfall (loss posPnl freeCapital lockedMm : Nat) : Nat :=
   loss - posPnl - freeCapital - lockedMm
 
+private theorem toNat_sub_minU (a b : UInt64) : (a - minU a b).toNat = a.toNat - min a.toNat b.toNat := by
+  have hm := minU_toNat a b
+  rw [UInt64.toNat_sub_of_le a (minU a b) (UInt64.le_iff_toNat_le.mpr (hm ▸ Nat.min_le_left _ _)), hm]
+
 /-- No arithmetic in the collateral waterfall wraps. -/
 theorem waterfall_shortfall_toNat (loss pos cap lock : UInt64) :
     let pb := minU loss pos
     let fd := minU (loss - pb) cap
     let ld := minU (loss - pb - fd) lock
     (loss - pb - fd - ld).toNat = genuineShortfall loss.toNat pos.toNat cap.toNat lock.toNat := by
-  dsimp only
-  have pb := minU_toNat loss pos
-  have r1 := UInt64.toNat_sub_of_le loss (minU loss pos)
-    (UInt64.le_iff_toNat_le.mpr (pb ▸ Nat.min_le_left _ _))
-  have fd := minU_toNat (loss - minU loss pos) cap
-  have r2 := UInt64.toNat_sub_of_le (loss - minU loss pos) (minU (loss - minU loss pos) cap)
-    (UInt64.le_iff_toNat_le.mpr (fd ▸ Nat.min_le_left _ _))
-  have ld := minU_toNat (loss - minU loss pos - minU (loss - minU loss pos) cap) lock
-  have r3 := UInt64.toNat_sub_of_le
-    (loss - minU loss pos - minU (loss - minU loss pos) cap)
-    (minU (loss - minU loss pos - minU (loss - minU loss pos) cap) lock)
-    (UInt64.le_iff_toNat_le.mpr (ld ▸ Nat.min_le_left _ _))
-  have accounting := TypedLiqMultiLegFinal.waterfallNat_accounting
-    loss.toNat pos.toNat cap.toNat lock.toNat
-  dsimp [TypedLiqMultiLegFinal.waterfallNat] at accounting
-  unfold genuineShortfall
+  dsimp only [genuineShortfall]
+  rw [toNat_sub_minU, toNat_sub_minU, toNat_sub_minU]
   omega
 
 /-- The exact compiled write-off projection, including the wrapping counter. -/
@@ -123,16 +112,12 @@ theorem compiled_bankruptcy_firewall_buffer_charge_exact {d m p lp : Ptr} (f : F
       (Market.read t m).cumBadDebtPaid.toNat = (M.cumBadDebtPaid.toNat + charge) % 2 ^ 64 := by
   dsimp only
   obtain ⟨_, hs, _⟩ := settleFirewallLoss_spec f pos loss true s t ret hD hM hH hL run
-  have hsNat := congrArg UInt64.toNat hs
-  rw [waterfall_shortfall_toNat] at hsNat
+  have hsNat := (congrArg UInt64.toNat hs).trans (waterfall_shortfall_toNat ..)
   obtain ⟨hb, hc⟩ := compiled_firewall_counter f pos loss true hD hM hH hL run
-  have ch := minU_toNat ret.2 M.buffer
-  rw [hsNat] at ch
-  have le : (minU ret.2 M.buffer).toNat ≤ M.buffer.toNat := ch ▸ Nat.min_le_right _ _
-  refine ⟨hsNat, by omega, ?_, hc, ?_⟩
-  · rw [hb, UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr le), ch]
-    omega
-  · rw [hc, UInt64.toNat_add, ch]
+  have ch := (minU_toNat ret.2 M.buffer).trans (by rw [hsNat])
+  refine ⟨hsNat, by omega, ?_, hc, by rw [hc, UInt64.toNat_add, ch]⟩
+  rw [hb, UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr (ch ▸ Nat.min_le_right _ _)), ch]
+  omega
 
 /-- The same compiled write-off rejects any positive shortfall when bankruptcy is disabled. -/
 theorem nonbankrupt_writeOff_never_charges {d m p lp : Ptr} (f : Frame d m p lp)
@@ -153,15 +138,11 @@ theorem winner_counter_frame {d m p lp : Ptr} (f : Frame d m p lp)
     (hH : PortfolioHeader.read s p = H) (hL : Leg.read s lp = L) (room : StackRoom s 8)
     (run : realizeWinnerPnl d m p pos s = .ok ret t) :
     (Market.read t m).buffer = M.buffer ∧ (Market.read t m).cumBadDebtPaid = M.cumBadDebtPaid := by
-  have out := realizeWinnerPnl_spec f pos ret s t hD hM hH hL room run
-  rcases out with ⟨_, c⟩ | ⟨_, _, D', M', H', c, _, _, _, _, branches⟩
-  · rw [c.rm]
-    exact ⟨rfl, rfl⟩
-  · rw [c.rm]
-    rcases branches with ⟨_, _, he, _⟩ | ⟨_, he, _⟩
-    all_goals
-      rw [he]
-      exact ⟨rfl, rfl⟩
+  rcases realizeWinnerPnl_spec f pos ret s t hD hM hH hL room run with
+    ⟨_, c⟩ | ⟨_, _, _, _, _, c, _, _, _, _, ⟨_, _, he, _⟩ | ⟨_, he, _⟩⟩
+  · exact c.rm ▸ ⟨rfl, rfl⟩
+  · exact c.rm ▸ he ▸ ⟨rfl, rfl⟩
+  · exact c.rm ▸ he ▸ ⟨rfl, rfl⟩
 
 /-- The tail after shortfall settlement performs winner realization and margin synchronization. -/
 theorem tail_counter_frame {d m p : Ptr} (pf : PFrame d m p) {i : UInt64} (hi : i.toNat < 8)
@@ -281,6 +262,12 @@ theorem compiled_settle_charge_effect {d m p : Ptr} (pf : PFrame d m p)
   obtain ⟨hSF, hRW⟩ := TypedCommitAndSplBridge.settleAndRefreshLeg_hSF_hRW_discharge d m p i ab
   have f := pf.leg hi
   have c : Ctx s s d m p (legPtrAt p i) D M H L := ⟨hD, hM, hH, hL, MemStackOr.refl _ _⟩
+  have zeroOut (h0 : settlementLoss M L = 0)
+      (hb : (Market.read t m).buffer = M.buffer)
+      (hc : (Market.read t m).cumBadDebtPaid = M.cumBadDebtPaid) (hr : ret = 0) :
+      ChargeEffect M (Market.read t m) ret ∧ SettlementExact M H L ret := by
+    rw [hr]
+    exact ⟨chargeEffect_zero hb hc, by simp [SettlementExact, h0, genuineShortfall]⟩
   unfold settleAndRefreshLeg at h
   ctx_peel h
   by_cases active : (L.side != SIDE_FLAT && decide (L.rawBasis > 0)) = true
@@ -289,13 +276,11 @@ theorem compiled_settle_charge_effect {d m p : Ptr} (pf : PFrame d m p)
     have hd : 0 < (POS_SCALE * K_SCALE).toNat := by decide
     generalize hks :
       s.readU64 (m + if (L.side == SIDE_LONG) = true then Market.kLongOff else Market.kShortOff) = k at h
-    have kread : s.readU64
-        (m + if (L.side == SIDE_LONG) = true then Market.kLongOff else Market.kShortOff) =
-        (if L.side == SIDE_LONG then M.kLong else M.kShort) := by
+    have keq : k = if L.side == SIDE_LONG then M.kLong else M.kShort := by
+      refine hks.symm.trans ?_
       split
       · exact congrArg Market.kLong hM
       · exact congrArg Market.kShort hM
-    have keq := hks.symm.trans kread
     by_cases gain : k > L.entryK
     · simp only [gain, ↓reduceIte] at h
       bdn rg sA hk1
@@ -306,16 +291,14 @@ theorem compiled_settle_charge_effect {d m p : Ptr} (pf : PFrame d m p)
       have c := c.trans cB
       obtain ⟨hr, hb, hc⟩ := fin_counter_frame pf hi cur k pn 0 ret c.rd c.rm c.rh c.rl
         (StackStep.room_after room (StackStep.of_sp step.1 spB)) hRW h
-      rw [hr]
-      refine ⟨chargeEffect_zero hb hc, ?_⟩
-      have noLoss : ¬ L.entryK > k := by
-        have gainNat := UInt64.lt_iff_toNat_lt.mp gain
-        intro loss
-        have lossNat := UInt64.lt_iff_toNat_lt.mp loss
+      have noLoss : ¬ L.entryK > k := fun loss => by
+        have := UInt64.lt_iff_toNat_lt.mp gain
+        have := UInt64.lt_iff_toNat_lt.mp loss
         omega
-      unfold SettlementExact settlementLoss
-      rw [← keq]
-      simp [noLoss, genuineShortfall]
+      exact zeroOut (by
+        unfold settlementLoss
+        rw [← keq]
+        simp [noLoss]) hb hc hr
     · simp only [gain, ↓reduceIte] at h
       by_cases lossBranch : L.entryK > k
       · simp only [lossBranch, ↓reduceIte] at h
@@ -364,17 +347,14 @@ theorem compiled_settle_charge_effect {d m p : Ptr} (pf : PFrame d m p)
       · simp only [lossBranch, ↓reduceIte] at h
         obtain ⟨hr, hb, hc⟩ := fin_counter_frame pf hi cur k _ 0 ret hD hM hH hL
           (room.mono (by omega)) hRW h
-        rw [hr]
-        refine ⟨chargeEffect_zero hb hc, ?_⟩
-        unfold SettlementExact settlementLoss
-        rw [← keq]
-        simp [lossBranch, genuineShortfall]
+        exact zeroOut (by
+          unfold settlementLoss
+          rw [← keq]
+          simp [lossBranch]) hb hc hr
   · simp only [active, Bool.false_eq_true, ↓reduceIte] at h
     obtain ⟨hr, hb, hc⟩ := tail_counter_frame pf hi cur _ 0 ret hD hM hH hL
       (room.mono (by omega)) hRW h
-    rw [hr]
-    refine ⟨chargeEffect_zero hb hc, ?_⟩
-    simp [SettlementExact, settlementLoss, active, genuineShortfall]
+    exact zeroOut (by simp [settlementLoss, active]) hb hc hr
 
 /-- Handler provenance fixes all settlement pointers and collateral reads to the
 actual serialized transaction. Its pre-state differs only in stack memory. -/
@@ -574,6 +554,11 @@ theorem counter_certificate_trace_conservation {M N : Market} {events : List Sho
   exact ⟨event_trace_conservation events, modular,
     fun bound => modular.trans (Nat.mod_eq_of_lt bound), event_trace_sufficient_buffer events⟩
 
+private theorem ofNat_charge_eq_minU (sf buf : UInt64) :
+    UInt64.ofNat (ShortfallEvent.charge ⟨sf.toNat, buf.toNat⟩) = minU sf buf := by
+  rw [← UInt64.ofNat_toNat (x := minU sf buf), minU_toNat]
+  rfl
+
 /-- Every actual compiled settlement supplies its counter certificate without any
 counter-effect assumption. The returned shortfall has already passed the own-PnL,
 free-capital and target-locked-margin waterfall. -/
@@ -582,15 +567,9 @@ theorem compiled_settle_counter_certificate {d m p : Ptr} (pf : PFrame d m p)
     {s t : SvmState} {ret : UInt64} (room : StackRoom s 56) :
     settleAndRefreshLeg d m p i cur ab s = .ok ret t →
       (Market.read t m).cumBadDebtPaid = (Market.read s m).cumBadDebtPaid +
-        UInt64.ofNat (ShortfallEvent.charge ⟨ret.toNat, (Market.read s m).buffer.toNat⟩) := by
-  intro run
-  have eff := compiled_settle_charge_effect pf hi cur ab rfl rfl rfl rfl room run
-  have charge : UInt64.ofNat (ShortfallEvent.charge ⟨ret.toNat, (Market.read s m).buffer.toNat⟩) =
-      minU ret (Market.read s m).buffer := by
-    rw [← UInt64.ofNat_toNat (x := minU ret (Market.read s m).buffer), minU_toNat]
-    rfl
-  rw [charge]
-  exact eff.1.2
+        UInt64.ofNat (ShortfallEvent.charge ⟨ret.toNat, (Market.read s m).buffer.toNat⟩) := fun run => by
+  rw [ofNat_charge_eq_minU]
+  exact (compiled_settle_charge_effect pf hi cur ab rfl rfl rfl rfl room run).1.2
 
 /-- Unconditional equality between charges and shortfalls would be false. -/
 theorem exhausted_buffer_counterexample :
@@ -636,28 +615,26 @@ theorem compiled_withdrawBuffer_counter_frame
 /-- Each compiled dust-routing stage leaves the bad-debt counter unchanged. -/
 theorem dust_counter_frame (hasIns hasBuf hasRew : Bool) (D : Dex) (M : Market) :
     (TypedDustRouting.dustSweepSpec hasIns hasBuf hasRew D M).2.cumBadDebtPaid = M.cumBadDebtPaid := by
-  have residual (d : Dex) (m : Market) :
+  have hR (d : Dex) (m : Market) :
       (TypedDustRouting.stageResidual hasIns hasRew d m).2.cumBadDebtPaid = m.cumBadDebtPaid := by
     unfold TypedDustRouting.stageResidual
     repeat (first | split | rfl)
-  have insurance (d : Dex) (m : Market) :
+  have hI (d : Dex) (m : Market) :
       (TypedDustRouting.stageOrphanIns hasIns hasRew d m).2.cumBadDebtPaid = m.cumBadDebtPaid := by
     unfold TypedDustRouting.stageOrphanIns
     repeat (first | split | rfl)
-  have buffer (d : Dex) (m : Market) :
+  have hB (d : Dex) (m : Market) :
       (TypedDustRouting.stageOrphanBuf hasIns hasBuf hasRew d m).2.cumBadDebtPaid = m.cumBadDebtPaid := by
     unfold TypedDustRouting.stageOrphanBuf
     repeat (first | split | rfl)
-  unfold TypedDustRouting.dustSweepSpec
-  exact (buffer _ _).trans ((insurance _ _).trans (residual D M))
+  exact (hB _ _).trans ((hI _ _).trans (hR D M))
 
 open TypedChainComposition TypedBufferNavAndBounty in
 /-- The complete resolution routing record preserves the counter, even when buffer
 cash is routed to insurance or rewards. -/
 theorem resolved_routing_counter_frame {m1 m2 : ChainAcct} (routing : BufResolvedRouting m1 m2) :
     (mktOf m2).cumBadDebtPaid = (mktOf m1).cumBadDebtPaid := by
-  have route := routing.2
-  rw [route]
+  rw [routing.2]
   split
   · rw [dust_counter_frame]
     dsimp only [bufPreSweep]
@@ -793,7 +770,7 @@ private theorem qBd_of_memStackOr {m : Ptr} (vm : SpanValid m Market.size) {W : 
     {s t : SvmState} (f : MemStackOr s t W) (avoid : ∀ x, RBd m x → ¬ W x) : QBd m s t :=
   (clBd vm).ofMem fun x hx => f x (not_or.mpr ⟨Nat.not_lt_of_ge ((clBd vm).nstack x hx), avoid x hx⟩)
 
-private def NonBdOff (o w : UInt64) : Prop :=
+private abbrev NonBdOff (o w : UInt64) : Prop :=
   o.toNat + w.toNat ≤ Market.size.toNat ∧
   (o.toNat + w.toNat ≤ 400 ∨ 408 ≤ o.toNat) ∧
   (o.toNat + w.toNat ≤ 456 ∨ 464 ≤ o.toNat)
@@ -822,14 +799,11 @@ private theorem safeBd {d m pL pS lp b o w : UInt64} (pfL : PFrame d m pL)
     have c400 : Market.bufferOff.toNat = 400 := rfl
     have c456 : Market.cumBadDebtPaidOff.toNat = 456 := rfl
     have c8 : (8 : UInt64).toNat = 8 := rfl
-    have h1 := hf.2.1
-    have h2 := hf.2.2
     refine ⟨nw.2.1, fun x hx hr => ?_⟩
-    unfold inSpan at hx
+    rcases hf.2 with ⟨h1, h2⟩
     rcases hr with hr | hr
-    · unfold inSpan at hr
-      omega
-    · unfold inSpan at hr
+    all_goals
+      unfold inSpan at hx hr
       omega
   · exact safeBd_disj pfL.vm pfL.vp pfL.mp.symm hf
   · exact safeBd_disj pfS.vm pfS.vp pfS.mp.symm hf
@@ -911,21 +885,19 @@ private theorem idk_bd_settle_nb {d m p : Ptr} (pf : PFrame d m p) {i : UInt64} 
   exact ⟨(settleAndRefreshLeg_frame pf hi rm hok).stack,
     bdAt_eq_iff.mpr (nonbankrupt_settle_never_charges_buffer pf hi cur rfl rfl rfl rfl rm hok).2⟩
 
-private theorem idk_bd_debit {d m p i raw cur : Ptr} (pf : PFrame d m p) (hi : i.toNat < 8) :
-    IdK (QBd m) 40 (debitLegRaw m p i raw cur) := by
+private theorem idk_bd_rawLeg {d m p i raw cur : Ptr} {side : Option UInt8} (pf : PFrame d m p)
+    (hi : i.toNat < 8) : IdK (QBd m) 40 (TypedKernelInvPfl.rawLegOp m p i raw cur side) := by
   unfold IdK
   intro s ⟨⟩ s' hr hok
   have rm := hr (by decide)
-  exact ⟨(TypedKernelInvPfl.rawLeg_frame (side := none) pf hi rm hok).stack,
-    bdAt_eq_iff.mpr (raw_badDebtFields (side := none) pf hi rm hok)⟩
+  exact ⟨(TypedKernelInvPfl.rawLeg_frame pf hi rm hok).stack,
+    bdAt_eq_iff.mpr (raw_badDebtFields pf hi rm hok)⟩
+
+private theorem idk_bd_debit {d m p i raw cur : Ptr} (pf : PFrame d m p) (hi : i.toNat < 8) :
+    IdK (QBd m) 40 (debitLegRaw m p i raw cur) := idk_bd_rawLeg (side := none) pf hi
 
 private theorem idk_bd_credit {d m p i : Ptr} {side : UInt8} {raw cur : Ptr} (pf : PFrame d m p)
-    (hi : i.toNat < 8) : IdK (QBd m) 40 (creditLegRaw m p i side raw cur) := by
-  unfold IdK
-  intro s ⟨⟩ s' hr hok
-  have rm := hr (by decide)
-  exact ⟨(TypedKernelInvPfl.rawLeg_frame (side := some side) pf hi rm hok).stack,
-    bdAt_eq_iff.mpr (raw_badDebtFields (side := some side) pf hi rm hok)⟩
+    (hi : i.toNat < 8) : IdK (QBd m) 40 (creditLegRaw m p i side raw cur) := idk_bd_rawLeg (side := some side) pf hi
 
 private theorem idk_bd_sync {d m p : Ptr} (pf : PFrame d m p) {i : UInt64} (hi : i.toNat < 8)
     (cur : UInt64) : IdK (QBd m) 40 (syncLegMargins m p i cur) := by
@@ -944,41 +916,37 @@ private theorem idk_bd_findLegLoop {m : Ptr} (vm : SpanValid m Market.size) (p m
   IdK.of_pure (clBd vm) (findLegLoop_pureM p mid idx)
 
 private theorem idk_bd_legCloseCapU64 {m p : Ptr} (vm : SpanValid m Market.size) (mid : UInt64)
-    (side : UInt8) : IdK (QBd m) 8 (legCloseCapU64 m p mid side) := by
-  apply IdK.mono
-  · unfold legCloseCapU64
+    (side : UInt8) : IdK (QBd m) 8 (legCloseCapU64 m p mid side) :=
+  IdK.mono (by
+    unfold legCloseCapU64
     ikunf
-    repeat (first | exact idk_bd_findLegLoop vm _ _ _ | ik_step (clBd vm))
-  · omega
+    repeat (first | exact idk_bd_findLegLoop vm _ _ _ | ik_step (clBd vm))) (by omega)
 
 private theorem idk_bd_updatePremium {d m pL : Ptr} (pfL : PFrame d m pL) (qty px mark oi : UInt64) :
     IdK (QBd m) 0 (updatePremiumEwma m qty px mark oi) := by
   have pfS := pfL
   have fL := pfL.leg (i := 0) (by decide)
-  apply IdK.mono
-  · unfold updatePremiumEwma
+  exact IdK.mono (by
+    unfold updatePremiumEwma
     ikunf
-    repeat (first | ikBds | dsimp only)
-  · omega
+    repeat (first | ikBds | dsimp only)) (by omega)
 
 private theorem idk_bd_creditFee {d m pL : Ptr} (pfL : PFrame d m pL) (tot : UInt64) :
     IdK (QBd m) 0 (creditTradeFee d m tot) := by
   have pfS := pfL
   have fL := pfL.leg (i := 0) (by decide)
-  apply IdK.mono
-  · unfold creditTradeFee
+  exact IdK.mono (by
+    unfold creditTradeFee
     ikunf
-    repeat ikBds
-  · omega
+    repeat ikBds) (by omega)
 
 private theorem idk_bd_applySpread {d m pL pS : Ptr} (pfL : PFrame d m pL) (pfS : PFrame d m pS)
     (qty px : UInt64) (clamp : Bool) : IdK (QBd m) 16 (applyExecSpread m pL pS qty px clamp) := by
   have fL := pfL.leg (i := 0) (by decide)
-  apply IdK.mono
-  · unfold applyExecSpread
+  exact IdK.mono (by
+    unfold applyExecSpread
     ikunf
-    repeat ikBds
-  · omega
+    repeat ikBds) (by omega)
 
 private theorem idk_bd_bilat {d m pL pS : Ptr} (pfL : PFrame d m pL) (pfS : PFrame d m pS)
     {slotL slotS : UInt64} (hL : slotL.toNat < 8) (hS : slotS.toNat < 8)
@@ -995,24 +963,26 @@ private theorem idk_bd_bilat {d m pL pS : Ptr} (pfL : PFrame d m pL) (pfS : PFra
       | dsimp only)
   · omega
 
-private theorem idk_bd_closeSide_long {d m p : Ptr} (pfL : PFrame d m p) (raw : UInt64) (wd : Bool) :
-    IdK (QBd m) 16 (closeSingleLegSide m Market.oiLongOff Market.rawBasisLongOff Market.adlLongOff raw wd) := by
+private theorem idk_bd_closeSide {d m p : Ptr} (pfL : PFrame d m p)
+    {oiOff rawOff adlOff : UInt64} (hOi : NonBdOff oiOff 8) (hRaw : NonBdOff rawOff 8)
+    (hAdl : NonBdOff adlOff 8) (raw : UInt64) (wd : Bool) :
+    IdK (QBd m) 16 (closeSingleLegSide m oiOff rawOff adlOff raw wd) := by
   have pfS := pfL
   have fL := pfL.leg (i := 0) (by decide)
   apply IdK.mono
   · unfold closeSingleLegSide deriveAdlU64
     ikunf
-    repeat ikBds
-  · omega
-
-private theorem idk_bd_closeSide_short {d m p : Ptr} (pfL : PFrame d m p) (raw : UInt64) (wd : Bool) :
-    IdK (QBd m) 16 (closeSingleLegSide m Market.oiShortOff Market.rawBasisShortOff Market.adlShortOff raw wd) := by
-  have pfS := pfL
-  have fL := pfL.leg (i := 0) (by decide)
-  apply IdK.mono
-  · unfold closeSingleLegSide deriveAdlU64
-    ikunf
-    repeat ikBds
+    repeat (first
+      | exact idk_bd_s64 pfL pfS fL (Or.inr (Or.inl ⟨rfl, hOi⟩))
+      | exact idk_bd_s64 pfL pfS fL (Or.inr (Or.inl ⟨rfl, hRaw⟩))
+      | exact idk_bd_s64 pfL pfS fL (Or.inr (Or.inl ⟨rfl, hAdl⟩))
+      | exact idk_bd_a64 pfL pfS fL (Or.inr (Or.inl ⟨rfl, hOi⟩))
+      | exact idk_bd_a64 pfL pfS fL (Or.inr (Or.inl ⟨rfl, hRaw⟩))
+      | exact idk_bd_a64 pfL pfS fL (Or.inr (Or.inl ⟨rfl, hAdl⟩))
+      | exact idk_bd_b64 pfL pfS fL (Or.inr (Or.inl ⟨rfl, hOi⟩))
+      | exact idk_bd_b64 pfL pfS fL (Or.inr (Or.inl ⟨rfl, hRaw⟩))
+      | exact idk_bd_b64 pfL pfS fL (Or.inr (Or.inl ⟨rfl, hAdl⟩))
+      | ikBds)
   · omega
 
 private theorem idk_bd_adlActive {d m p : Ptr} (pfL : PFrame d m p) (side : UInt8) (raw : UInt64) :
@@ -1023,8 +993,7 @@ private theorem idk_bd_adlActive {d m p : Ptr} (pfL : PFrame d m p) (side : UInt
   · unfold adlActive proportionalOiForRawU64 deriveAdlU64
     ikunf
     repeat (first
-      | with_reducible exact idk_bd_closeSide_long pfL _ _
-      | with_reducible exact idk_bd_closeSide_short pfL _ _
+      | with_reducible exact idk_bd_closeSide pfL (by decide) (by decide) (by decide) _ _
       | ikBds)
   · omega
 
@@ -1036,11 +1005,10 @@ private theorem idk_bd_bind_findOrAlloc {d m p : Ptr} (pf : PFrame d m p) (key :
   intro s r t hr hok
   obtain ⟨i, s1, h1, h2⟩ := (bind_ok_iff ..).mp hok
   have alloc := TypedKernelInvPfl.allocation_effect pf h1
-  have hst1 : StackStep s s1 0 := StackStep.of_sp_eq 0 alloc.stack
   have hq1 : QBd m s s1 := (clBd pf.vm).ofMem fun x hx =>
     alloc.memory x (not_inSpan_of_spansDisjoint pf.mp.symm (rBd_in_mkt pf.vm hx))
   have hres2 := hf i alloc.bound s1 r t (fun hk => StackRoom.of_sp_eq (hr hk) alloc.stack) h2
-  exact ⟨(hst1.trans hres2.1).mono (by omega), (clBd pf.vm).trans hq1 hres2.2⟩
+  exact ⟨((StackStep.of_sp_eq 0 alloc.stack).trans hres2.1).mono (by omega), (clBd pf.vm).trans hq1 hres2.2⟩
 
 private theorem idk_bd_bind_require {m : Ptr} {P : Bool} {e : UInt64} {β : Type} {k : Nat}
     {f : Unit → SolanaM β} (hf : P = true → IdK (QBd m) k (f ())) :
@@ -1050,27 +1018,25 @@ private theorem idk_bd_bind_require {m : Ptr} {P : Bool} {e : UInt64} {β : Type
   obtain ⟨hP, h2⟩ := SvmPeel.bind_require_ok hok
   exact hf hP s r t hr h2
 
-private theorem idk_bd_stack64 {m p o v : Ptr} (vm : SpanValid m Market.size)
-    (hp : p.toNat + o.toNat + 8 ≤ STACK_MEM_HI.toNat) : IdK (QBd m) 0 (storeU64 p o v) := by
+private theorem stack_disj_rBd {m p o w : Ptr} (vm : SpanValid m Market.size)
+    (hp : p.toNat + o.toNat + w.toNat ≤ STACK_MEM_HI.toNat) :
+    (p + o).toNat + w.toNat ≤ 2 ^ 64 ∧ ∀ x, inSpan (p + o) w x → ¬ RBd m x := by
   have hHi : STACK_MEM_HI.toNat = 0x300000000 := by decide
-  have h8 : (8 : UInt64).toNat = 8 := rfl
   have hnw := u64_add_toNat_noWrap (a := p) (b := o) (by omega)
-  refine IdK.store64 (clBd vm) (by omega) fun x hx hm => ?_
+  refine ⟨by omega, fun x hx hm => ?_⟩
   have h1 := vm.1
   have hIn := rBd_in_mkt vm hm
   unfold inSpan at hx hIn
   omega
 
+private theorem idk_bd_stack64 {m p o v : Ptr} (vm : SpanValid m Market.size)
+    (hp : p.toNat + o.toNat + 8 ≤ STACK_MEM_HI.toNat) : IdK (QBd m) 0 (storeU64 p o v) :=
+  let ⟨hnw, hd⟩ := stack_disj_rBd (w := 8) vm hp
+  IdK.store64 (clBd vm) hnw hd
+
 private theorem idk_bd_stack8 {m p o : Ptr} {v : UInt8} (vm : SpanValid m Market.size)
-    (hp : p.toNat + o.toNat + 1 ≤ STACK_MEM_HI.toNat) : IdK (QBd m) 0 (storeU8 p o v) := by
-  have hHi : STACK_MEM_HI.toNat = 0x300000000 := by decide
-  have h1 : (1 : UInt64).toNat = 1 := rfl
-  have hnw := u64_add_toNat_noWrap (a := p) (b := o) (by omega)
-  refine IdK.store8 (clBd vm) fun x hx hm => ?_
-  have hv := vm.1
-  have hIn := rBd_in_mkt vm hm
-  unfold inSpan at hx hIn
-  omega
+    (hp : p.toNat + o.toNat + 1 ≤ STACK_MEM_HI.toNat) : IdK (QBd m) 0 (storeU8 p o v) :=
+  IdK.store8 (clBd vm) (stack_disj_rBd (w := 1) vm hp).2
 
 private theorem idk_bd_bind_stackAlloc40 {m : Ptr} (_vm : SpanValid m Market.size)
     {β : Type} {k : Nat} {f : Ptr → SolanaM β}
@@ -1081,30 +1047,34 @@ private theorem idk_bd_bind_stackAlloc40 {m : Ptr} (_vm : SpanValid m Market.siz
   have hroom := hr (by omega)
   obtain ⟨p, s1, hAlloc, hRest⟩ := (bind_ok_iff ..).mp hok
   obtain ⟨rfl, rfl⟩ := (stackAlloc_ok_iff ..).mp hAlloc
-  have hAligned : (TradeArgs.size + 7 &&& (18446744073709551608 : UInt64)) = 40 := by decide
-  rw [hAligned] at hRest
+  rw [show (TradeArgs.size + 7 &&& (18446744073709551608 : UInt64)) = 40 by decide] at hRest
+  have hLo : STACK_MEM_LO.toNat = 0x200000000 := rfl
   have h40 : (40 : UInt64).toNat = 40 := rfl
-  have hLe : 40 ≤ s.stackSp.toNat := by
-    have := hroom.1
-    have : STACK_MEM_LO.toNat = 0x200000000 := rfl
-    omega
+  have hrm1 := hroom.1
+  have hrm2 := hroom.2
   have hSub : (s.stackSp - 40).toNat = s.stackSp.toNat - 40 := by
     rw [UInt64.toNat_sub_of_le s.stackSp 40 (UInt64.le_iff_toNat_le.mpr (by omega))]
     rfl
-  have hHi : (s.stackSp - 40).toNat + 40 ≤ STACK_MEM_HI.toNat := by
-    have := hroom.2
-    omega
-  have hst1 : StackStep s { s with stackSp := s.stackSp - 40 } 40 := by
-    refine ⟨?_, ?_⟩
-    · dsimp only
-      omega
-    · dsimp only
-      omega
-  have hres2 := hf (s.stackSp - 40) hHi { s with stackSp := s.stackSp - 40 } r t
+  have hst1 : StackStep s { s with stackSp := s.stackSp - 40 } 40 :=
+    ⟨by
+      dsimp only
+      omega, by
+      dsimp only
+      omega⟩
+  have hres2 := hf (s.stackSp - 40) (by omega) { s with stackSp := s.stackSp - 40 } r t
     (fun _ => StackStep.room_after (hroom.mono (by omega)) hst1) hRest
   exact ⟨(hst1.trans hres2.1).mono (by omega), hres2.2⟩
 
 end BdIdK2
+
+set_option hygiene false in
+local macro "dmp_peel" hRun:ident hB:ident hCpi:ident : tactic => `(tactic| (
+  obtain ⟨⟨dex, mkt, pfl, slice, prog⟩, sP, hParse, h⟩ := (bind_ok_iff ..).mp $hRun
+  dsimp only at h
+  obtain ⟨_, s1, hChk, h⟩ := (bind_ok_iff ..).mp h
+  obtain ⟨_, s2, hR1, h⟩ := (bind_ok_iff ..).mp h
+  obtain ⟨_, s3, hR2, h⟩ := (bind_ok_iff ..).mp h
+  obtain ⟨u, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := dmp_prefix $hCpi $hB hParse hChk hR1 hR2))
 
 section RefreshHandler
 open LeanSVM.Verify.DoStep LeanSVM.Verify.SvmPeel LeanSVM.Input
@@ -1126,25 +1096,17 @@ theorem refreshLeg_counter_fields
       (mktOf m2).buffer = (mktOf m1).buffer ∧
         (mktOf m2).cumBadDebtPaid = (mktOf m1).cumBadDebtPaid := by
   unfold Core.TradeAndLiqOps.handleRefreshLeg at hRun
-  obtain ⟨⟨dex, mkt, pfl, slice, prog⟩, sP, hParse, h⟩ := (bind_ok_iff ..).mp hRun
-  dsimp only at h
-  obtain ⟨_, s1, hChk, h⟩ := (bind_ok_iff ..).mp h
-  obtain ⟨_, s2, hR1, h⟩ := (bind_ok_iff ..).mp h
-  obtain ⟨_, s3, hR2, h⟩ := (bind_ok_iff ..).mp h
-  obtain ⟨u, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := dmp_prefix hCpi hB hParse hChk hR1 hR2
+  dmp_peel hRun hB hCpi
   have pf := u.pf
-  have pfL := pf
-  have pfS := pf
   svm_peel_step h
-  refine ⟨u, u.hM, ?_⟩
-  intro m1 m2 hm1 hm2
+  refine ⟨u, u.hM, fun hm1 hm2 => ?_⟩
   obtain ⟨slot, sC, hClk, h⟩ := (bind_ok_iff ..).mp h
   have room := TypedCommitAndSplBridge.serializeTxWithCpi_stackRoom c metas signers ix pid hCpi
     (k := 96) (by omega)
   have clock := o13_clock (room.mono (by omega)) hClk
   have hSp : StackRoom sC 56 := StackStep.room_after (need := 56) (k := 40) room clock.2
-  have clockM : Market.read sC (u.b.dataPtr 1) = Market.read u.b.sPre (u.b.dataPtr 1) :=
-    Market.read_eq_of_memStackOr pf.vm clock.1 (fun _ _ h => h.elim)
+  have clockM : BdAt (u.b.dataPtr 1) sC = BdAt (u.b.dataPtr 1) u.b.sPre :=
+    bdAt_of_stack pf clock.1
   svm_peel_all h
   obtain ⟨slotIdx, sF, hFind, h⟩ := (bind_ok_iff ..).mp h
   obtain ⟨hs, _⟩ := findLegLoop_spec (h := hFind)
@@ -1152,6 +1114,8 @@ theorem refreshLeg_counter_fields
   svm_peel_step h
   have hi : slotIdx.toNat < 8 := UInt64.lt_iff_toNat_lt.mp hg
   svm_peel_step h
+  have pfL := pf
+  have pfS := pf
   have fL := pf.leg hi
   rcases dmp_ifRun h with ⟨-, h⟩ | ⟨-, h⟩
   all_goals
@@ -1161,28 +1125,24 @@ theorem refreshLeg_counter_fields
       rcases dmp_ifRun h with ⟨-, h⟩ | ⟨-, h⟩
       all_goals
         svm_peel_step h
-        obtain ⟨_, _, hk, h⟩ := (bind_ok_iff ..).mp h
+        obtain ⟨_, w, hk, h⟩ := (bind_ok_iff ..).mp h
         obtain ⟨-, hstep⟩ := mulDiv64CeilSat_spec (by decide) (hSp.mono (by omega)) hk
         svm_peel_all h
-        have f := pf.leg hi
-        have c1 := (Ctx.init : Ctx sC sC _ _ _ _ _ _ _ _).stackOnly f hstep.2.1
-        obtain ⟨r1, w1⟩ := Leg.read_after_set_bankruptMark _ _ _ _ f.vl
-          ((storeU8_ok_iff _ _ _ _ _ _).mpr rfl)
-        have c2 := c1.wL f (by decide) (by decide) (c1.rl ▸ r1) w1
-        obtain ⟨r2, w2⟩ := Leg.read_after_set_lastRefreshSlot _ _ _ _ f.vl h
-        have c3 := c2.wL f (by decide) (by decide) (c2.rl ▸ r2) w2
-        have eqBd : BdAt (u.b.dataPtr 1) sPost = BdAt (u.b.dataPtr 1) u.b.sPre := by
-          simp only [BdAt, c3.rm, clockM]
+        have q1 := (idk_bd_s8 (b := legPtrAt (u.b.dataPtr 2) slotIdx) (o := Leg.bankruptMarkOff)
+          (v := 1) pfL pfS fL (Or.inr (Or.inr (Or.inr (Or.inr ⟨rfl, by decide⟩))))).run
+          (fun k => absurd k (by omega))
+          ((storeU8_ok_iff (legPtrAt (u.b.dataPtr 2) slotIdx) Leg.bankruptMarkOff 1 () w _).mpr rfl)
+        have q2 := (idk_bd_s64 (b := legPtrAt (u.b.dataPtr 2) slotIdx) (o := Leg.lastRefreshSlotOff)
+          (v := slot) pfL pfS fL (Or.inr (Or.inr (Or.inr (Or.inr ⟨rfl, by decide⟩))))).run
+          (fun k => absurd k (by omega)) h
         rw [hm2, hm1]
-        exact bdAt_eq_iff.mp eqBd
+        exact bdAt_eq_iff.mp (q2.2.trans (q1.2.trans ((bdAt_of_stack pf hstep.2.1).trans clockM)))
     · svm_peel_step h
       obtain ⟨rr, settled, settle, free⟩ := (bind_ok_iff ..).mp h
       have q1 := (idk_bd_settle_nb pf hi slot).run (fun _ => hSp) settle
       have q2 := (idk_bd_freeLeg pf hi).run (fun k => absurd k (by omega)) free
-      have eqBd : BdAt (u.b.dataPtr 1) sPost = BdAt (u.b.dataPtr 1) u.b.sPre :=
-        q2.2.trans (q1.2.trans (by simp only [BdAt, clockM]))
       rw [hm2, hm1]
-      exact bdAt_eq_iff.mp eqBd
+      exact bdAt_eq_iff.mp (q2.2.trans (q1.2.trans clockM))
 
 /-- Serialized refresh execution supplies a committed-market counter certificate. -/
 theorem compiled_refreshLeg_counter_frame
@@ -1230,7 +1190,7 @@ theorem FinancialEffect.of_fields {s t : SvmState} {d m : Ptr}
   exact ⟨TypedCoreInsBufLink.effect_keep cash front status buffer bps, buffer, counter⟩
 
 private theorem FinancialEffect.of_reads {s t : SvmState} {d m : Ptr}
-    (_dex : Dex.read t d = Dex.read s d) (market : Market.read t m = Market.read s m) :
+    (market : Market.read t m = Market.read s m) :
     FinancialEffect s t d m := by
   apply FinancialEffect.of_fields
   rw [market]
@@ -1241,10 +1201,12 @@ theorem FinancialEffect.trans {s t u : SvmState} {d m : Ptr}
   ⟨TypedCoreInsBufLink.effect_trans a.1 b.1,
     b.2.1.trans a.2.1, b.2.2.trans a.2.2⟩
 
+private theorem FinancialEffect.bd {s t : SvmState} {d m : Ptr} (h : FinancialEffect s t d m) :
+    BadDebtFieldsEq (Market.read s m) (Market.read t m) := h.2
+
 theorem financial_stack {d m p : Ptr} (pf : PFrame d m p) {s t : SvmState}
     (mem : MemStackOr s t (fun _ => False)) : FinancialEffect s t d m :=
   FinancialEffect.of_reads
-    (Dex.read_eq_of_memStackOr pf.vd mem fun _ _ h => h.elim)
     (Market.read_eq_of_memStackOr pf.vm mem fun _ _ h => h.elim)
 
 variable {d m p q : Ptr} {s s' t : SvmState}
@@ -1256,36 +1218,27 @@ abbrev Quad.QF (Q : Quad) : Prop := QuadFrame Q.d Q.m (Q.p true) (Q.p false)
 /-- `FinancialEffect` together with the monotone stack pointer, so chained `omega` side goals close. -/
 def Md (s s' : SvmState) (d m : Ptr) : Prop := FinancialEffect s s' d m ∧ s'.stackSp.toNat ≤ s.stackSp.toNat
 
+set_option hygiene false in
+local macro "ikLeg8" : tactic => `(tactic| (
+  have : MAX_LEGS.toNat = 8 := rfl
+  omega))
+
+set_option hygiene false in
+local macro "ikBdP" ids:ident+ : tactic => `(tactic| (
+  exact IdK.mono (by
+    unfold $ids*
+    repeat (first | ik_step (clBd vm) | dsimp only)) (by omega)))
+
 private theorem idk_bd_postAdl {m : Ptr} (vm : SpanValid m Market.size) (oi raw q : UInt64) :
-    IdK (QBd m) 8 (postAdlRawAddU64 oi raw q) := by
-  apply IdK.mono
-  · unfold postAdlRawAddU64
-    repeat (first | ik_step (clBd vm) | dsimp only)
-  · omega
+    IdK (QBd m) 8 (postAdlRawAddU64 oi raw q) := by ikBdP postAdlRawAddU64
 private theorem idk_bd_deriveAdl {m : Ptr} (vm : SpanValid m Market.size) (oi raw : UInt64) :
-    IdK (QBd m) 8 (deriveAdlU64 oi raw) := by
-  apply IdK.mono
-  · unfold deriveAdlU64
-    repeat (first | ik_step (clBd vm) | dsimp only)
-  · omega
+    IdK (QBd m) 8 (deriveAdlU64 oi raw) := by ikBdP deriveAdlU64
 private theorem idk_bd_legCloseCap {m : Ptr} (vm : SpanValid m Market.size) (r oi raw : UInt64) :
-    IdK (QBd m) 8 (legCloseCap r oi raw) := by
-  apply IdK.mono
-  · unfold legCloseCap
-    repeat (first | ik_step (clBd vm) | dsimp only)
-  · omega
+    IdK (QBd m) 8 (legCloseCap r oi raw) := by ikBdP legCloseCap
 private theorem idk_bd_marginReq {m : Ptr} (vm : SpanValid m Market.size) (q p b : UInt64) :
-    IdK (QBd m) 16 (computeMarginReq q p b) := by
-  apply IdK.mono
-  · unfold computeMarginReq
-    repeat (first | ik_step (clBd vm) | dsimp only)
-  · omega
+    IdK (QBd m) 16 (computeMarginReq q p b) := by ikBdP computeMarginReq
 private theorem idk_bd_sideCap {m : Ptr} (vm : SpanValid m Market.size) (oi rM rL q : UInt64) :
-    IdK (QBd m) 16 (sideCapAndRedU64 oi rM rL q) := by
-  apply IdK.mono
-  · unfold sideCapAndRedU64 proportionalRawRedU64
-    repeat (first | ik_step (clBd vm) | dsimp only)
-  · omega
+    IdK (QBd m) 16 (sideCapAndRedU64 oi rM rL q) := by ikBdP sideCapAndRedU64 proportionalRawRedU64
 
 private theorem tradeCore_bd_idk {d m pL pS args : Ptr}
     (pfL : PFrame d m pL) (pfS : PFrame d m pS) : IdK (QBd m) 1024 (tradeCore d m pL pS args) := by
@@ -1326,31 +1279,22 @@ private theorem tradeCore_bd_idk {d m pL pS args : Ptr}
       | with_reducible exact idk_bd_applySpread pfS pfL _ _ _
       | with_reducible exact idk_bd_requireIm pfL.vm
       | (with_reducible apply idk_bd_settle_nb pfL
-         have : MAX_LEGS.toNat = 8 := rfl
-         omega)
+         ikLeg8)
       | (with_reducible apply idk_bd_settle_nb pfS
-         have : MAX_LEGS.toNat = 8 := rfl
-         omega)
+         ikLeg8)
       | (with_reducible apply idk_bd_credit pfL
-         have : MAX_LEGS.toNat = 8 := rfl
-         omega)
+         ikLeg8)
       | (with_reducible apply idk_bd_credit pfS
-         have : MAX_LEGS.toNat = 8 := rfl
-         omega)
+         ikLeg8)
       | (with_reducible apply idk_bd_debit pfL
-         have : MAX_LEGS.toNat = 8 := rfl
-         omega)
+         ikLeg8)
       | (with_reducible apply idk_bd_bilat pfL pfS
-         · have : MAX_LEGS.toNat = 8 := rfl
-           omega
-         · have : MAX_LEGS.toNat = 8 := rfl
-           omega)
+         · ikLeg8
+         · ikLeg8)
       | (with_reducible apply idk_bd_freeLeg pfL
-         have : MAX_LEGS.toNat = 8 := rfl
-         omega)
+         ikLeg8)
       | (with_reducible apply idk_bd_freeLeg pfS
-         have : MAX_LEGS.toNat = 8 := rfl
-         omega)
+         ikLeg8)
       | ikBds
       | dsimp only)
   · omega
@@ -1369,14 +1313,11 @@ private theorem tradeNettedCore_bd_idk {d m pL pS args : Ptr}
       | (with_reducible apply idk_bd_bind_stackAlloc40 pfL.vm
          intro _ _)
       | with_reducible exact idk_bd_stack64 pfL.vm (by
-          have : TradeArgs.mktKeyOff.toNat = 0 := rfl
-          have : TradeArgs.qtyOff.toNat = 16 := rfl
-          have : TradeArgs.execPriceOff.toNat = 24 := rfl
-          have : TradeArgs.freshCtxOff.toNat = 32 := rfl
+          simp only [TradeArgs.mktKeyOff, TradeArgs.qtyOff, TradeArgs.execPriceOff,
+            TradeArgs.freshCtxOff, UInt64.reduceToNat]
           omega)
       | with_reducible exact idk_bd_stack8 pfL.vm (by
-          have : TradeArgs.modeOff.toNat = 8 := rfl
-          have : TradeArgs.allowWideCloseOff.toNat = 9 := rfl
+          simp only [TradeArgs.modeOff, TradeArgs.allowWideCloseOff, UInt64.reduceToNat]
           omega)
       | with_reducible exact idk_bd_legCloseCapU64 pfL.vm _ _
       | with_reducible exact tradeCore_bd_idk pfL pfS
@@ -1445,98 +1386,6 @@ theorem md_dispatch {d m pL pS args : Ptr} {s s' : SvmState} {mode : UInt8} (tl 
   rcases TypedTradeAndLiqSpecs.ifRun run with ⟨_, run⟩ | ⟨_, run⟩
   · exact (netted_top (qf_cond tl qf) lo hHi run).2
   · exact (core_top (qf_cond tl qf) lo hHi run).2
-private theorem settleDelta_bd {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
-    {progId : Pubkey} (b : TxSlotBundle c metas signers ix progId metas.length)
-    {mktArr ctxBuf k argsBuf : Ptr} {i : UInt64} {s sEnd : SvmState}
-    (hiLe : i.toNat ≤ k.toNat) (hkLe : k.toNat ≤ 8) (hMLen : 6 + k.toNat ≤ metas.length)
-    (hArgsFit : argsBuf.toNat + 32 ≤ ctxBuf.toNat) (hCtxMkt : ctxBuf.toNat + 40 ≤ mktArr.toNat)
-    (hMktHi : mktArr.toNat + 64 ≤ STACK_MEM_HI.toNat)
-    (hSpLo : (8 - i.toNat) * 3368 ≤ s.stackSp.toNat) (hSpHi : s.stackSp.toNat ≤ argsBuf.toNat)
-    (hCtx1 : s.readU64 (ctxBuf + 8) = mktArr) (hCtx3 : s.readU64 (ctxBuf + 24) = k)
-    (hCtx4 : s.readU64 (ctxBuf + 32) = argsBuf)
-    (dex : Owned b ⟨0, by omega⟩ Dex.size MAGIC_DEX) (left : Owned b ⟨1, by omega⟩ PflOff.size MAGIC_PORTFOLIO)
-    (right : Owned b ⟨3, by omega⟩ PflOff.size MAGIC_PORTFOLIO)
-    (hMkt : ∀ j : Nat, (hj : j < k.toNat) → Owned b ⟨6 + j, by omega⟩ Market.size MAGIC_MARKET)
-    (hRd : ∀ j : Nat, i.toNat ≤ j → j < k.toNat →
-      s.readU64 (mktArr + UInt64.ofNat (j * 8)) = b.slotPtr (6 + j))
-    (hOk : settleMatcherOffersLoop (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 3) ctxBuf i s = .ok () sEnd) :
-    ∀ j : Nat, j < k.toNat → BdAt (b.dataPtr (6 + j)) sEnd = BdAt (b.dataPtr (6 + j)) s := by
-  have hStackLt : STACK_MEM_HI.toNat < ACC_MEM_LO.toNat := by decide
-  have hHi64 : STACK_MEM_HI.toNat < 2 ^ 64 := by decide
-  induction i using settleMatcherOffersLoop.induct generalizing s with
-  | case1 i hi8 ih =>
-    have hiNat : i.toNat < 8 := UInt64.lt_iff_toNat_lt.mp hi8
-    rw [settleMatcherOffersLoop, dite_eq_left hi8] at hOk
-    svm_peel_body hOk
-    rcases TypedTradeAndLiqSpecs.ifRun hOk with ⟨hik, hOk⟩ | ⟨hik, hOk⟩
-    · have hikNat : i.toNat < k.toNat := UInt64.lt_iff_toNat_lt.mp (hCtx3 ▸ hik)
-      have hI1 := LoopAuto.idx_succ_toNat hi8
-      have hArgs32Lt : argsBuf.toNat + 32 ≤ STACK_MEM_HI.toNat := by omega
-      have market := hMkt i.toNat hikNat
-      svm_peel_body hOk
-      rw [hCtx1, hCtx4, show i * 8 = UInt64.ofNat (i.toNat * 8) by simp, hRd i.toNat (Nat.le_refl _) hikNat] at hOk
-      generalize s.readU8 (s.readU64 (ctxBuf + 0) + (2 + i * 18)) = mode at hOk
-      obtain ⟨⟨price, qty⟩, s11, hVal, hOk⟩ := (bind_ok_iff ..).mp hOk
-      obtain ⟨-, -, -, -, -, -, -, -, hs11⟩ := TypedTradeAndLiqSpecs.matcherLeg_valid hVal
-      subst s11
-      svm_symexec hOk 5
-      have hPreMem16 : TypedTradeWire3.MemBelowBoundOr (argsBuf.toNat + 32) s s₅ (fun _ => False) := by
-        change SymExec.MemBelowBoundOr _ _ _ _
-        svm_frame_close
-      have hSp16 := Nat.le_antisymm hstack.2 hstack.1
-      have qfBase := owned_quad dex market left right (by simp +arith) (by simp) (by simp) (by simp +arith)
-        (by simp +arith) (by simp)
-      have hQuad16 := MemBelowBoundOr.quad_unchanged qfBase hArgs32Lt hPreMem16
-      simp only [← Bool.cond_eq_ite (s.readU8 (s.readU64 (ctxBuf + 0) + (2 + i * 18 + 1)) != 0)] at hOk
-      replace hOk := apply_ite (fun m : SolanaM Unit => m >>= _) (mode == 4) .. ▸ hOk
-      obtain ⟨⟨⟩, corePost, run, hOk⟩ := (bind_ok_iff ..).mp hOk
-      obtain ⟨q, _⟩ := tradeDispatch_spec _ qfBase ⟨by omega, by omega⟩ run
-      have md := md_dispatch _ qfBase (by omega) (by omega) run
-      have hSpNext : (8 - (i + 1).toNat) * 3368 ≤ s₅.stackSp.toNat - 3368 := by
-        rw [hI1, Nat.sub_add_eq, Nat.sub_one_mul, hSp16]
-        exact Nat.sub_le_sub_right hSpLo 3368
-      have hTotMem : MemBelowBoundOr (argsBuf.toNat + 32) s corePost (b.inDirtyDataSlots [0, 6 + i.toNat, 1, 3]) :=
-        (hPreMem16.weaken (Nat.le_refl _) (fun _ hF => False.elim hF)).trans_same
-          (MemBelowBoundOr.weaken (by omega) (dataSlots_wall dex market left right) q.frame.mem)
-      have hStackRd (p : UInt64) (off : Nat) (hLo : argsBuf.toNat + 32 ≤ p.toNat)
-          (hHi : p.toNat + off + 8 ≤ STACK_MEM_HI.toNat) :
-          corePost.readU64 (p + UInt64.ofNat off) = s.readU64 (p + UInt64.ofNat off) := by
-        have hpo := u64_add_ofNat_toNat_noWrap (a := p) (k := off) (by omega)
-        refine HandlerAuto.MemBelowBoundOr.readU64_eq_of_disj hTotMem (by omega) (by omega) fun x hx h => ?_
-        obtain ⟨j, -, nd, hj⟩ := b.inDirtyDataSlots_sub_inDirtySlots h
-        have := (b.slot_info nd).1
-        simp only [inSpan, UInt64.reduceToNat] at hx
-        unfold inSlotFull inSpanNat at hj
-        omega
-      have recH := ih (s := corePost) (by omega) (Nat.le_trans hSpNext q.frame.stack.1)
-        (Nat.le_trans q.frame.stack.2 (by omega)) ((hStackRd ctxBuf 8 (by omega) (by omega)).trans hCtx1)
-        ((hStackRd ctxBuf 24 (by omega) (by omega)).trans hCtx3)
-        ((hStackRd ctxBuf 32 (by omega) (by omega)).trans hCtx4) dex left right hMkt
-        (fun j hj1 hj2 => (hStackRd mktArr (j * 8) (by omega) (by omega)).trans (hRd j (by omega) hj2)) hOk
-      intro j hj
-      refine (recH j hj).trans ?_
-      by_cases eq : j = i.toNat
-      · subst j
-        have first := md.1
-        unfold FinancialEffect at first
-        rw [hQuad16.2.1] at first
-        exact bdAt_eq_iff.mpr first.2
-      · have o := hMkt j hj
-        have clean : ∀ x : Ptr, inSpanNat (b.dataPtr (6 + j)) Market.size.toNat x → corePost.mem x = s.mem x :=
-          fun x hx => cleanSlotData b
-            ((hTotMem.to_memStackOr hArgs32Lt).weaken fun _ => b.inDirtyDataSlots_sub_inDirtySlots)
-            o.nd (by simp +arith [eq]) o.fits hx
-        have eqM := Market.read_eq_of_mem_agree (s1 := s) (s2 := corePost) (owned_valid o)
-          fun x hx => (clean x hx).symm
-        simp only [BdAt, eqM]
-    · obtain ⟨_, rfl⟩ := (pure_ok_iff _ _ _ _).mp hOk
-      intro _ _
-      rfl
-  | case2 i hi8 =>
-    rw [settleMatcherOffersLoop, dite_eq_right hi8] at hOk
-    obtain ⟨_, rfl⟩ := (pure_ok_iff _ _ _ _).mp hOk
-    intro _ _
-    rfl
 theorem settleDelta {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
     {progId : Pubkey} (b : TxSlotBundle c metas signers ix progId metas.length)
     {mktArr ctxBuf k argsBuf : Ptr} {i : UInt64} {s sEnd : SvmState}
@@ -1556,13 +1405,75 @@ theorem settleDelta {c : AccountDb} {metas : List TxAccMeta} {signers : List Pub
       s.readU64 (mktArr + UInt64.ofNat (j * 8)) = b.slotPtr (6 + j))
     (hOk : settleMatcherOffersLoop (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 3) ctxBuf i s = .ok () sEnd) :
     ∀ j : Nat, j < k.toNat → FinancialEffect s sEnd (b.dataPtr 0) (b.dataPtr (6 + j)) := by
-  have eff := FinancialTrade.settleDelta b hiLe hkLe hMLen hArgsFit hCtxMkt hMktHi hSpLo hSpHi
-    hCtx1 hCtx3 hCtx4 dex left right hMkt hRd hOk
-  have bd := settleDelta_bd b hiLe hkLe hMLen hArgsFit hCtxMkt hMktHi hSpLo hSpHi
-    hCtx1 hCtx3 hCtx4 dex left right hMkt hRd hOk
-  intro j hj
-  have hbd := bdAt_eq_iff.mp (bd j hj)
-  exact ⟨eff j hj, hbd.1, hbd.2⟩
+  have hStackLt : STACK_MEM_HI.toNat < ACC_MEM_LO.toNat := by decide
+  have hHi64 : STACK_MEM_HI.toNat < 2 ^ 64 := by decide
+  induction i using settleMatcherOffersLoop.induct generalizing s with
+  | case1 i hi8 ih =>
+    have hiNat : i.toNat < 8 := UInt64.lt_iff_toNat_lt.mp hi8
+    rw [settleMatcherOffersLoop, dite_eq_left hi8] at hOk
+    svm_peel_body hOk
+    rcases TypedTradeAndLiqSpecs.ifRun hOk with ⟨hik, hOk⟩ | ⟨_, hOk⟩
+    · have hikNat : i.toNat < k.toNat := UInt64.lt_iff_toNat_lt.mp (hCtx3 ▸ hik)
+      have hI1 := LoopAuto.idx_succ_toNat hi8
+      have hArgs32Lt : argsBuf.toNat + 32 ≤ STACK_MEM_HI.toNat := by omega
+      have market := hMkt i.toNat hikNat
+      svm_peel_body hOk
+      rw [hCtx1, hCtx4, show i * 8 = UInt64.ofNat (i.toNat * 8) by simp, hRd i.toNat (Nat.le_refl _) hikNat] at hOk
+      generalize s.readU8 (s.readU64 (ctxBuf + 0) + (2 + i * 18)) = mode at hOk
+      obtain ⟨_, s11, hVal, hOk⟩ := (bind_ok_iff ..).mp hOk
+      obtain ⟨-, -, -, -, -, -, -, -, hs11⟩ := TypedTradeAndLiqSpecs.matcherLeg_valid hVal
+      subst s11
+      svm_symexec hOk 5
+      have hPreMem16 : TypedTradeWire3.MemBelowBoundOr (argsBuf.toNat + 32) s s₅ (fun _ => False) := by
+        change SymExec.MemBelowBoundOr _ _ _ _
+        svm_frame_close
+      have hSp16 := Nat.le_antisymm hstack.2 hstack.1
+      have qfBase := owned_quad dex market left right (by simp +arith) (by simp) (by simp) (by simp +arith)
+        (by simp +arith) (by simp)
+      have hQuad16 := MemBelowBoundOr.quad_unchanged qfBase hArgs32Lt hPreMem16
+      simp only [← Bool.cond_eq_ite (s.readU8 (s.readU64 (ctxBuf + 0) + (2 + i * 18 + 1)) != 0)] at hOk
+      replace hOk := apply_ite (fun m : SolanaM Unit => m >>= _) (mode == 4) .. ▸ hOk
+      obtain ⟨⟨⟩, corePost, run, hOk⟩ := (bind_ok_iff ..).mp hOk
+      obtain ⟨q, _⟩ := tradeDispatch_spec _ qfBase ⟨by omega, by omega⟩ run
+      have md := md_dispatch _ qfBase (by omega) (by omega) run
+      have hSpNext : (8 - (i + 1).toNat) * 3368 ≤ s₅.stackSp.toNat - 3368 := by
+        rw [hI1, Nat.sub_add_eq, Nat.sub_one_mul, hSp16]
+        exact Nat.sub_le_sub_right hSpLo 3368
+      have hTotMem : MemBelowBoundOr (argsBuf.toNat + 32) s corePost (b.inDirtyDataSlots [0, 6 + i.toNat, 1, 3]) :=
+        (hPreMem16.weaken (Nat.le_refl _) (fun _ => False.elim)).trans_same
+          (MemBelowBoundOr.weaken (by omega) (dataSlots_wall dex market left right) q.frame.mem)
+      have hStackRd (p : UInt64) (off : Nat) (hLo : argsBuf.toNat + 32 ≤ p.toNat)
+          (hHi : p.toNat + off + 8 ≤ STACK_MEM_HI.toNat) :
+          corePost.readU64 (p + UInt64.ofNat off) = s.readU64 (p + UInt64.ofNat off) := by
+        have hpo := u64_add_ofNat_toNat_noWrap (a := p) (k := off) (by omega)
+        refine HandlerAuto.MemBelowBoundOr.readU64_eq_of_disj hTotMem (by omega) (by omega) fun x hx h => ?_
+        obtain ⟨j, -, nd, hj⟩ := b.inDirtyDataSlots_sub_inDirtySlots h
+        have := (b.slot_info nd).1
+        simp only [inSpan, UInt64.reduceToNat] at hx
+        unfold inSlotFull inSpanNat at hj
+        omega
+      have recH := ih (s := corePost) (by omega) (Nat.le_trans hSpNext q.frame.stack.1)
+        (Nat.le_trans q.frame.stack.2 (by omega)) ((hStackRd ctxBuf 8 (by omega) (by omega)).trans hCtx1)
+        ((hStackRd ctxBuf 24 (by omega) (by omega)).trans hCtx3)
+        ((hStackRd ctxBuf 32 (by omega) (by omega)).trans hCtx4) dex left right hMkt
+        (fun j hj1 hj2 => (hStackRd mktArr (j * 8) (by omega) (by omega)).trans (hRd j (by omega) hj2)) hOk
+      intro j hj
+      refine FinancialEffect.trans ?_ (recH j hj)
+      by_cases eq : j = i.toNat
+      · subst j
+        exact FinancialEffect.trans (FinancialEffect.of_reads hQuad16.2.1) md.1
+      · have o := hMkt j hj
+        have eqM := Market.read_eq_of_mem_agree (s1 := s) (s2 := corePost) (owned_valid o) fun x hx =>
+          (cleanSlotData b
+            ((hTotMem.to_memStackOr hArgs32Lt).weaken fun _ => b.inDirtyDataSlots_sub_inDirtySlots)
+            o.nd (by simp +arith [eq]) o.fits hx).symm
+        exact FinancialEffect.of_reads eqM
+    · obtain ⟨_, rfl⟩ := (pure_ok_iff _ _ _ _).mp hOk
+      exact fun _ _ => FinancialEffect.of_reads rfl
+  | case2 i hi8 =>
+    rw [settleMatcherOffersLoop, dite_eq_right hi8] at hOk
+    obtain ⟨_, rfl⟩ := (pure_ok_iff _ _ _ _).mp hOk
+    exact fun _ _ => FinancialEffect.of_reads rfl
 
 open LeanSVM.Math LeanSVM.CPI CpiInvokeAuto Classical
 
@@ -1595,6 +1506,37 @@ theorem op23_setup' {α : Type} {s t : SvmState} {r : α} {k8 : UInt8} {lp a0 a1
       u.readU64 (ctxBuf + 32) = reqBuf ∧ u.readU64 (ctxBuf + 40) = k8.toUInt64 :=
   FinancialTrade.op23_setup' hSp h
 
+private theorem matcher_slot_readback {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey}
+    {ix : ByteArray} {progId : Pubkey} {settlePre sPost : SvmState} {ds : List Nat}
+    (b : TxSlotBundle c metas signers ix progId metas.length) {j : Nat} (hjLen : 6 + j < metas.length)
+    (market : Owned b ⟨6 + j, hjLen⟩ Market.size MAGIC_MARKET)
+    (hSettleMemPre : MemStackOr b.sPre settlePre (b.inDirtySlots [5]))
+    (hLoopStack : MemStackOr settlePre sPost (b.inDirtyDataSlots ds))
+    (bd : BadDebtFieldsEq (Market.read settlePre (b.dataPtr (6 + j))) (Market.read sPost (b.dataPtr (6 + j)))) :
+    ∃ m1 m2 : ChainAcct,
+      c.accts (b.key ⟨6 + j, hjLen⟩) = some m1 ∧
+      (commitTx c metas signers sPost).accts (b.key ⟨6 + j, hjLen⟩) = some m2 ∧
+      (mktOf m2).buffer = (mktOf m1).buffer ∧
+        (mktOf m2).cumBadDebtPaid = (mktOf m1).cumBadDebtPaid := by
+  have hNe5 : (6 + j : Nat) ∉ [5] := fun h => absurd (List.mem_singleton.mp h) (by omega)
+  have hdr := hdr_unchanged_of_memStackOr_dirtyDataSlots b (hSettleMemPre.trans_union hLoopStack) market.nd hNe5
+  have rb := (TxCommitFrame.readback_of_header (b := b) ⟨market.nd, market.wr⟩ hdr).1
+  have after := rb.readStruct (svm_codec Market) market.fits
+  have before := TxBuilderAuto.readStruct b market.nd (svm_codec Market) market.fits
+  have sm : AccMemUnchanged b.sPre settlePre (b.dataPtr (6 + j)) Market.size :=
+    fun _ hx => (cleanSlotData b hSettleMemPre market.nd hNe5 market.fits hx).symm
+  have ov := owned_valid market
+  have sameM : Market.read settlePre (b.dataPtr (6 + j)) = Market.read b.sPre (b.dataPtr (6 + j)) :=
+    Market.read_eq_of_mem_agree (s1 := b.sPre) (s2 := settlePre) ov sm
+  change Market.readBytes _ = Market.read _ _ at after
+  change Market.read _ _ = Market.readBytes _ at before
+  refine ⟨b.acct ⟨6 + j, hjLen⟩, (commitTx c metas signers sPost).acctOrEmpty (b.key ⟨6 + j, hjLen⟩),
+    market.old, rb.lookup, ?_, ?_⟩
+  · unfold mktOf
+    rw [after, bd.1, sameM, before]
+  · unfold mktOf
+    rw [after, bd.2, sameM, before]
+
 theorem matcher_counter_frame (w : TypedWorld)
     {c : Chain} {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
     {hCpi : VerifyCpiHandler} {sPost : SvmState}
@@ -1623,37 +1565,14 @@ theorem matcher_counter_frame (w : TypedWorld)
   have hLoopStack := MemBelowBoundOr.to_memStackOr
     (Nat.le_trans hArgsFit (Nat.le_trans (Nat.le_add_right _ _)
       (Nat.le_trans hCtxMkt (Nat.le_trans (Nat.le_add_right _ _) hMktHi)))) hLoopMem
-  have loop := settleDelta_bd b (i := 0) (k := k8.toUInt64) (s := settlePre)
+  have loop := settleDelta b (i := 0) (k := k8.toUInt64) (s := settlePre)
     (Nat.zero_le _) hk8Nat hMLen hArgsFit hCtxMkt hMktHi hSpLo hSpHi
     hSettleC1 hSettleC3 hSettleC4 dex taker lp mkts (fun j _ => hSettleMktArr j) hTail
   have hkEq : k8.toUInt64.toNat = ((serializeTxWithCpi c metas signers ix w.progId hCpi).readU8
       (afterAccsPtr ACC_MEM_LO b.specs + 8 + 1)).toNat :=
     (UInt8.toNat_toUInt64 k8).trans (congrArg UInt8.toNat hkByte)
-  have hkPos : 0 < k8.toUInt64.toNat := by omega
-  refine ⟨k8.toUInt64.toNat, hMLen, hkEq, hkPos, hk8Nat, ?_⟩
-  intro j hj
-  have hjLen : 6 + j < metas.length := Nat.lt_of_lt_of_le (Nat.add_lt_add_left hj 6) hMLen
-  have market : Owned b ⟨6 + j, hjLen⟩ Market.size MAGIC_MARKET := mkts j hj
-  have hNe5 : (6 + j : Nat) ∉ [5] := fun h => absurd (List.mem_singleton.mp h) (by omega)
-  have memory := hSettleMemPre.trans_union hLoopStack
-  have hdr := hdr_unchanged_of_memStackOr_dirtyDataSlots b memory market.nd hNe5
-  have rb := (TxCommitFrame.readback_of_header (b := b) ⟨market.nd, market.wr⟩ hdr).1
-  have after := rb.readStruct (svm_codec Market) market.fits
-  have before := TxBuilderAuto.readStruct b market.nd (svm_codec Market) market.fits
-  have sm : AccMemUnchanged b.sPre settlePre (b.dataPtr (6 + j)) Market.size :=
-    fun _ hx => (cleanSlotData b hSettleMemPre market.nd hNe5 market.fits hx).symm
-  have ov := owned_valid market
-  have sameM : Market.read settlePre (b.dataPtr (6 + j)) = Market.read b.sPre (b.dataPtr (6 + j)) :=
-    Market.read_eq_of_mem_agree (s1 := b.sPre) (s2 := settlePre) ov sm
-  have sameBd : BdAt (b.dataPtr (6 + j)) settlePre = BdAt (b.dataPtr (6 + j)) b.sPre := by
-    simp only [BdAt, sameM]
-  have bd := bdAt_eq_iff.mp ((loop j hj).trans sameBd)
-  change Market.readBytes _ = Market.read _ _ at after
-  change Market.read _ _ = Market.readBytes _ at before
-  exact ⟨b.acct ⟨6 + j, hjLen⟩, (commitTx c metas signers sPost).acctOrEmpty (b.key ⟨6 + j, hjLen⟩),
-    market.old, rb.lookup,
-    (congrArg Market.buffer after).trans (bd.1.trans (congrArg Market.buffer before)),
-    (congrArg Market.cumBadDebtPaid after).trans (bd.2.trans (congrArg Market.cumBadDebtPaid before))⟩
+  exact ⟨k8.toUInt64.toNat, hMLen, hkEq, by omega, hk8Nat, fun j hj =>
+    matcher_slot_readback b (by omega) (mkts j hj) hSettleMemPre hLoopStack (loop j hj).bd⟩
 
 theorem compiled_trade_counter_frame (w : TypedWorld)
     {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray}
@@ -1704,8 +1623,7 @@ private theorem clear_rest_badDebtFields {d m p i : Ptr} (pf : PFrame d m p) (hi
     apply IdK.mono
     · unfold o13Rest Leg.set_side Leg.set_rawBasis Market.sub_activeLegs
       repeat (first
-        | with_reducible exact idk_bd_closeSide_long pf _ _
-        | with_reducible exact idk_bd_closeSide_short pf _ _
+        | with_reducible exact idk_bd_closeSide pf (by decide) (by decide) (by decide) _ _
         | with_reducible exact idk_bd_sync pf hi _
         | with_reducible exact idk_bd_freeLeg pf hi
         | ikBds)
@@ -1722,12 +1640,7 @@ theorem clearDeadLeg_charge_effect
         (Market.read post (u.b.dataPtr 1)) sf ∧
         TransactionSettlementOrigin u.b (Market.read u.b.sPre (u.b.dataPtr 1)) sf := by
   unfold Core.TradeAndLiqOps.handleClearDeadLeg at run
-  obtain ⟨⟨dex, mkt, pfl, slice, prog⟩, sP, parse, h⟩ := (bind_ok_iff ..).mp run
-  dsimp only at h
-  obtain ⟨_, s1, chk, h⟩ := (bind_ok_iff ..).mp h
-  obtain ⟨_, s2, r1, h⟩ := (bind_ok_iff ..).mp h
-  obtain ⟨_, s3, r2, h⟩ := (bind_ok_iff ..).mp h
-  obtain ⟨u, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := dmp_prefix hCpi bounds parse chk r1 r2
+  dmp_peel run bounds hCpi
   have pf := u.pf
   refine ⟨u, u.hM, ?_⟩
   have room := TypedCommitAndSplBridge.serializeTxWithCpi_stackRoom c metas sg ix pid hCpi
@@ -1749,18 +1662,15 @@ theorem clearDeadLeg_charge_effect
   obtain ⟨fresh, mem, stack, rest⟩ := o13_fresh_branch pf (input := ACC_MEM_LO) (mkt := u.b.slotPtr 1)
     (pfl := u.b.slotPtr 2) (progId := u.b.progIdPtr) (curSlot := slot)
     (o13_room room (clockS.trans cert.2.1) (by omega)) h
-  have fields := clear_rest_badDebtFields pf hi slot _ _ _
+  have ⟨buffer, counter⟩ := clear_rest_badDebtFields pf hi slot _ _ _
     (o13_room room ((clockS.trans cert.2.1).trans stack) (by omega)) rest
-  have freshM := Market.read_eq_of_memStackOr pf.vm mem (fun _ _ h => h)
   have preM : Market.read sc (u.b.dataPtr 1) = Market.read u.b.sPre (u.b.dataPtr 1) :=
     Market.read_eq_of_memStackOr pf.vm clockM (fun _ _ h => h)
-  obtain ⟨buffer, counter⟩ := fields
-  rw [freshM] at buffer counter
-  refine ⟨rr, ?_, ?_⟩
-  · rw [← preM]
-    exact ⟨buffer.trans shape.1.1, counter.trans shape.1.2⟩
-  · exact transaction_settlement_origin u.b pf hi slot true rfl clockM
-      (o13_room room clockS (by omega)) find settle
+  rw [Market.read_eq_of_memStackOr pf.vm mem (fun _ _ h => h)] at buffer counter
+  refine ⟨rr, ?_, transaction_settlement_origin u.b pf hi slot true rfl clockM
+    (o13_room room clockS (by omega)) find settle⟩
+  rw [← preM]
+  exact ⟨buffer.trans shape.1.1, counter.trans shape.1.2⟩
 
 /-- Actual dead-leg clearing supplies a capped shortfall certificate on committed accounts. -/
 theorem compiled_clearDeadLeg_charge_effect (w : TypedWorld)
@@ -1904,8 +1814,7 @@ theorem mode0_effect {d m p i : Ptr} (pf : PFrame d m p) (hi : i.toNat < 8)
     apply IdK.mono
     · unfold mode0Phase
       repeat (first
-        | with_reducible exact idk_bd_closeSide_long pf _ _
-        | with_reducible exact idk_bd_closeSide_short pf _ _
+        | with_reducible exact idk_bd_closeSide pf (by decide) (by decide) (by decide) _ _
         | with_reducible exact idk_bd_adlActive pf _ _
         | with_reducible exact idk_bd_debit pf hi
         | with_reducible exact idk_bd_freeLeg pf hi
@@ -1920,31 +1829,23 @@ theorem mode1_effect {dex mkt victim takeover : AccountView}
     (h : mode1Rest dex mkt victim takeover side raw cur mid fresh i oi s = .ok () t) :
     FinancialEffect s t dex.dataPtr mkt.dataPtr := by
   have eff := TypedCoreLiveOpsDischarge.FinancialLiquidation.mode1_effect pf hi tf room h
-  obtain ⟨j, s4, find, h⟩ := (bind_ok_iff ..).mp (SvmPeel.bind_require_ok h).2
-  obtain ⟨hj, _, _, mk4, _⟩ :=
-    findOrAllocLegSlot_preserves_lockedMm tf.pf tf.keyDisj tf.keyNW s s4 find
-  obtain ⟨_, active, _, _, _, _, sp4, _⟩ := TypedTradeWire3.findOrAllocLegSlot_pres tf.pf _ _ find
-  have room4 := room.of_sp_eq sp4
-  obtain ⟨_, s6, settle, h⟩ := (bind_ok_iff ..).mp (SvmPeel.bind_require_ok (SvmPeel.bind_loadU8_ok h)).2
-  have b6 := (nonbankrupt_settle_never_charges_buffer tf.pf hj cur rfl rfl rfl rfl
-    (room4.mono (by omega)) settle).2
-  obtain ⟨_, step6, _⟩ := o13_settle_cert tf.pf hj (room4.mono (by omega)) active settle
-  have room6 := step6.room_after (need := 400) room4
-  obtain ⟨_, s7, raw7, h⟩ := (bind_ok_iff ..).mp h
-  have b7 := raw_badDebtFields (side := some side) tf.pf hj (room6.mono (by omega)) raw7
-  obtain ⟨_, _, _, _, _, _, step7, _⟩ := TypedTradeWire3.creditLegRaw_pres tf.pf hj side raw cur
-    ((settleAndRefreshLeg_id tf.pf hj (room4.mono (by omega)) settle).2 ▸ active)
-    (room6.mono (by omega)) raw7
-  have room7 := step7.room_after (need := 360) room6
-  obtain ⟨_, s8, im, h⟩ := (bind_ok_iff ..).mp h
-  obtain ⟨mem8, step8⟩ := requirePortfolioIm_stack _ _ _ (room7.mono (by omega)) im
-  obtain ⟨_, v, debit, free⟩ := (bind_ok_iff ..).mp h
-  have b8 := bdAt_of_stack pf mem8
-  have b9 := bdAt_eq_iff.mpr (raw_badDebtFields (side := none) pf hi (step8.room_after (room7.mono (by omega))) debit)
-  have b10 := bdAt_eq_iff.mpr (free_badDebtFields pf hi free)
-  have b4 : BdAt mkt.dataPtr s4 = BdAt mkt.dataPtr s := by simp only [BdAt, mk4]
-  have bd := bdAt_eq_iff.mp (b10.trans (b9.trans (b8.trans ((bdAt_eq_iff.mpr b7).trans
-    ((bdAt_eq_iff.mpr b6).trans b4)))))
+  have hId : IdK (QBd mkt.dataPtr) 456 (mode1Rest dex mkt victim takeover side raw cur mid fresh i oi) := by
+    apply IdK.mono
+    · unfold mode1Rest debitFreeK
+      repeat (first
+        | (with_reducible apply idk_bd_bind_findOrAlloc tf.pf
+           intro _ _)
+        | (with_reducible apply idk_bd_bind_require
+           intro _)
+        | with_reducible exact idk_bd_settle_nb tf.pf ‹_› _
+        | with_reducible exact idk_bd_credit tf.pf ‹_›
+        | with_reducible exact idk_bd_requireIm pf.vm
+        | with_reducible exact idk_bd_debit pf hi
+        | with_reducible exact idk_bd_freeLeg pf hi
+        | ik_step (clBd pf.vm)
+        | dsimp only)
+    · omega
+  have bd := bdAt_eq_iff.mp (hId.run (fun _ => room) h).2
   exact ⟨eff, bd.1, bd.2⟩
 
 theorem compiled_liquidation_charge_effect (w : TypedWorld)
@@ -2004,18 +1905,9 @@ theorem compiled_liquidation_charge_effect (w : TypedWorld)
       (Market.read feeOut (b.dataPtr 1)) shortfall := by
     rw [feeEq, middle]
     exact debit.1
-  have finish (ex : List Nat) (exSlots : ∀ j ∈ ex, j = 7)
-      (tailMem : MemStackOr feeOut post (DirtyData b ([0, 1, 2] ++ ex)))
-      (effect : FinancialEffect feeOut post (b.dataPtr 0) (b.dataPtr 1)) :
-      ∃ (b : TxSlotBundle c metas sg ix w.progId 7) (m1 m2 : ChainAcct),
-      c.accts (b.key 1) = some m1 ∧ (commitTx c metas sg post).accts (b.key 1) = some m2 ∧
-        ∃ (sf : UInt64) (bufferPre : Nat),
-        bufferPre = (mktOf (b.acct 1)).buffer.toNat ∧ bufferPre = (mktOf m1).buffer.toNat ∧
-        ChargeEffect (mktOf m1) (mktOf m2) sf ∧
-        TransactionSettlementOrigin b (mktOf m1) sf ∧
-        (liquidationInputMode ACC_MEM_LO (serializeTxWithCpi c metas sg ix w.progId hCpi) = some 1 → sf = 0) := by
-    have hdr : AccMemUnchanged b.sPre post (b.slotPtr 1) 88 := by
-      intro x hx
+  have finish (ex : List Nat) (tailMem : MemStackOr feeOut post (DirtyData b ([0, 1, 2] ++ ex)))
+      (effect : FinancialEffect feeOut post (b.dataPtr 0) (b.dataPtr 1)) := by
+    have hdr : AccMemUnchanged b.sPre post (b.slotPtr 1) 88 := fun x hx => by
       have len1 : 1 < metas.length := Nat.lt_of_lt_of_le (by decide : 1 < 7) b.hLen
       have pre := mem_clean FS.foot len1 (b.hNonDup 1 (hnd 1))
         (fun hit => by
@@ -2026,12 +1918,17 @@ theorem compiled_liquidation_charge_effect (w : TypedWorld)
       exact (last.trans pre).symm
     have rb := (TxCommitFrame.readback_of_header (b := b) ⟨hnd 1, P.wM⟩ hdr).1
     have read := rb.readStruct (svm_codec Market) (size_le P.hM P.szM)
-    have result : ChargeEffect (Market.read (b.sPreCpi hCpi) (b.dataPtr 1))
-        (Market.read post (b.dataPtr 1)) shortfall :=
-      ⟨effect.2.1.trans charge.1, effect.2.2.trans charge.2⟩
-    rw [dmp_mkt_mem (b.sPreCpi_mem hCpi) (b.dataPtr 1)] at result
+    have result : ChargeEffect (Market.read b.sPre (b.dataPtr 1)) (Market.read post (b.dataPtr 1)) shortfall := by
+      rw [← dmp_mkt_mem (b.sPreCpi_mem hCpi) (b.dataPtr 1)]
+      exact ⟨effect.2.1.trans charge.1, effect.2.2.trans charge.2⟩
     change Market.readBytes _ = Market.read _ _ at read
-    refine ⟨b, P.oM, _, P.hM, rb.lookup, shortfall, (mktOf P.oM).buffer.toNat, ?_, rfl, ?_, ?_, ?_⟩
+    refine (⟨b, P.oM, _, P.hM, rb.lookup, shortfall, (mktOf P.oM).buffer.toNat, ?_, rfl, ?_, ?_, ?_⟩ :
+      ∃ (b : TxSlotBundle c metas sg ix w.progId 7) (m1 m2 : ChainAcct),
+        c.accts (b.key 1) = some m1 ∧ (commitTx c metas sg post).accts (b.key 1) = some m2 ∧
+        ∃ (sf : UInt64) (bufferPre : Nat),
+          bufferPre = (mktOf (b.acct 1)).buffer.toNat ∧ bufferPre = (mktOf m1).buffer.toNat ∧
+          ChargeEffect (mktOf m1) (mktOf m2) sf ∧ TransactionSettlementOrigin b (mktOf m1) sf ∧
+          (liquidationInputMode ACC_MEM_LO (serializeTxWithCpi c metas sg ix w.progId hCpi) = some 1 → sf = 0))
     · change (mktOf P.oM).buffer.toNat = (mktOf (c.acctOrEmpty (b.key 1))).buffer.toNat
       have oldM : c.accts (b.key 1) = some P.oM := P.hM
       rw [LeanSVM.Verify.AgaveAuto.acctOrEmpty_eq_of_lookup oldM]
@@ -2040,15 +1937,11 @@ theorem compiled_liquidation_charge_effect (w : TypedWorld)
       exact result
     · change TransactionSettlementOrigin b (Market.readBytes P.oM.data) shortfall
       rw [P.rdM]
-      exact transaction_settlement_origin b pf hi cur (mode == 0) rfl input.1 roomIn
-        (by rw [← midEq]
-            exact loc) settle
+      exact transaction_settlement_origin b pf hi cur (mode == 0) rfl input.1 roomIn (midEq ▸ loc) settle
     · intro one
       have modeOne : mode = 1 := Option.some.inj (modeValue.symm.trans one)
       subst mode
-      have settleFalse : settleAndRefreshLeg (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 2)
-          i cur false sIn = .ok shortfall sSettle := settle
-      exact (nonbankrupt_settle_never_charges_buffer pf hi cur rfl rfl rfl rfl roomIn settleFalse).1
+      exact (nonbankrupt_settle_never_charges_buffer pf hi cur rfl rfl rfl rfl roomIn settle).1
   by_cases mode1 : mode = 1
   · subst mode
     obtain ⟨nine, lq, lo, cursor, -, guards, oi, rest⟩ := liqTail_mode1_split _ _ _ _ _ _ _ _ _ _ _ _ _ tail
@@ -2071,7 +1964,7 @@ theorem compiled_liquidation_charge_effect (w : TypedWorld)
       out.2.2.2.weaken fun x hx => hx.elim victim fun h =>
         h.elim (victim ∘ .inl) fun h => h.elim (victim ∘ .inr ∘ .inl)
           (span7_dirty b8 ts.canonical (LeanSVM.Verify.AgaveAuto.acctOrEmpty_eq_of_lookup oldQ ▸ zQ))
-    exact finish [7] (fun _ => List.mem_singleton.mp) tailMem (mode1_effect pf hi ts.frame FS.room rest)
+    exact finish [7] tailMem (mode1_effect pf hi ts.frame FS.room rest)
   · rw [liqTail_mode0 _ _ _ _ _ _ _ mode _ _ _ _ _ i mode1] at tail
     obtain ⟨ident, -, frame, -, -⟩ := mode0_id_frame_gsum pf hi side _ cur
       (FS.room.mono (by omega)) tail
@@ -2081,7 +1974,7 @@ theorem compiled_liquidation_charge_effect (w : TypedWorld)
       rcases status with same | flip
       · exact Or.inl (same.trans active0)
       · exact Or.inr flip.2
-    exact finish [] nofun (frame.weaken fun _ hit => dirty_lift (pflFoot_inDirty b hnd P hit))
+    exact finish [] (frame.weaken fun _ hit => dirty_lift (pflFoot_inDirty b hnd P hit))
       (mode0_effect pf hi side _ cur (FS.room.mono (by omega)) live tail)
 
 end CounterLiquidation
@@ -2270,18 +2163,11 @@ private theorem extract_bankruptcy_charge {c c' : Chain} {key k2 : Pubkey} {m1 m
           UInt64.ofNat (ShortfallEvent.mk sf.toNat bufferPre).charge ∧
       trackedMarket c key = mktOf m1 := by
   subst hk
-  have pre := LeanSVM.Verify.AgaveAuto.acctOrEmpty_eq_of_lookup old
-  have post := LeanSVM.Verify.AgaveAuto.acctOrEmpty_eq_of_lookup new
   rw [preBuffer]
   unfold trackedMarket
-  rw [pre, post]
-  refine ⟨rfl, ?_, rfl⟩
-  have charge : UInt64.ofNat (ShortfallEvent.charge ⟨sf.toNat, (mktOf m1).buffer.toNat⟩) =
-      minU sf (mktOf m1).buffer := by
-    rw [← UInt64.ofNat_toNat (x := minU sf (mktOf m1).buffer), minU_toNat]
-    rfl
-  rw [charge]
-  exact effect.2
+  rw [LeanSVM.Verify.AgaveAuto.acctOrEmpty_eq_of_lookup old,
+    LeanSVM.Verify.AgaveAuto.acctOrEmpty_eq_of_lookup new, ofNat_charge_eq_minU]
+  exact ⟨rfl, effect.2, rfl⟩
 
 /-- LP cash movements, dust routing and non-bankrupt operations produce zero charges. -/
 private theorem extract_zero_step {w : TypedWorld} {key k2 : Pubkey} {c : Chain}
