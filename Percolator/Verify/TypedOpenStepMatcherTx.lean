@@ -27,7 +27,9 @@ theorem handleTradeWithMatcher_step_equity
           pKey = (metas.get ⟨3, by omega⟩).key ∧
           (pflOf pre).matcherCtx ≠ Pubkey.zero ∧
           (PortfolioInactiveZeroPnl pre →
-            MatcherBasketEquityRule c metas ix k 0 (PortfolioSnap.ofAcct pre) (PortfolioSnap.ofAcct after) ∧
+            MatcherBasketEquityRule c metas ix
+              (matcherRespAt sPost (AccountView.dataPtr (accPtr ACC_MEM_LO (txAccSpecs c metas signers) 5))) k 0
+              (PortfolioSnap.ofAcct pre) (PortfolioSnap.ofAcct after) ∧
             PortfolioInactiveZeroPnl after)) := by
   have hAuth := TypedTradeAndLiqSpecs.handleTradeWithMatcher_auth_spec hB hCpi hRun
   have valid : ValidSerializedInput (serializeTxWithCpi c metas signers ix w.progId hCpi) ACC_MEM_LO
@@ -131,7 +133,8 @@ theorem handleTradeWithMatcher_step_equity
     rw [hCpiSp', hPrepSp, hBefSp, u64_sub_toNat_noWrap (by omega)]
     omega
   obtain ⟨argsBuf, settlePre, hTail, hSettleSp, hArgsCtx, hSettleStack,
-    hSettleC0, hSettleC1, hSettleC3, hSettleC4⟩ := matcherTail_eq ⟨by omega, by omega⟩ hAfterSpN (by omega) hTail
+    hSettleC0, hSettleC1, hSettleC2, hSettleC3, hSettleC4⟩ :=
+    matcherTail_eq ⟨by omega, by omega⟩ hAfterSpN (by omega) hTail
   have hSettleMemPre : MemStackOr b.sPre settlePre (b.inDirtySlots [5]) :=
     AgaveAuto.CpiFrame.append hAfterMem (hSettleStack.to_memStackOr (by omega))
   have hSettleMktArr : ∀ j : Nat, j < k8.toUInt64.toNat →
@@ -160,7 +163,7 @@ theorem handleTradeWithMatcher_step_equity
   have hSpLeArgs : settlePre.stackSp.toNat ≤ argsBuf.toNat := Nat.le_of_eq hSettleSp
   obtain ⟨_, hLpLoop, hLoopMem⟩ := settleMatcherOffersLoop_equity hB b (i := 0) (k := k8.toUInt64)
     (Nat.zero_le _) hk8Nat hMLen hIxFit hArgs32 hCtx40 hMktHi hSettleSpLo hSpLeArgs
-    hSettleC0 hSettleC1 hSettleC3 hSettleC4
+    hSettleC0 hSettleC1 hSettleC2 hSettleC3 hSettleC4 hNd5 hMcSz
     (hSettleMemPre.weaken fun _ ⟨j, hj, r⟩ => ⟨j, (List.mem_singleton.mp hj) ▸ List.mem_cons_self, r⟩)
     dex taker lp (fun j hj => (hPrepMkts j (Nat.zero_le _) hj).2.2) hMktPre (fun j _ => hSettleMktArr j) hTail
   have hLoopStack := TypedTradeWire3.MemBelowBoundOr.to_memStackOr

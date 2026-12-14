@@ -66,23 +66,26 @@ def MatcherLegLimitBound (mode takerIsLong : UInt8) (maxQty limitPrice execPrice
   let takerBuying := (mode != 1 && takerIsLong != 0) || (mode == 1 && takerIsLong == 0)
   (limitPrice > 0 → (takerBuying = true → execPrice ≤ limitPrice) ∧ (takerBuying = false → limitPrice ≤ execPrice))
 
+/-- Matcher response `(execPrice, fillQty)` for leg `j` read from matcher context data pointer `mc`. -/
+def matcherRespAt (s : SvmState) (mc : Ptr) (j : Nat) : UInt64 × UInt64 :=
+  (s.readU64 (mc + 16 + UInt64.ofNat (j * 16)),
+   s.readU64 (mc + 16 + UInt64.ofNat (j * 16) + 8))
+
 /-- Basket-level value rule for `handleTradeWithMatcher` over full `PortfolioSnap` (tracking
 both `portfolioEquity` and every slot's `legEquity` and `Leg` state), indexed by the real
-`(c, metas, ix)` and reading each leg's market from `c` at `metas[6 + j].pubkey`. Each basket
-leg has an explicit step budget (`3` for netted mode 4, `1` for direct modes 0-3) and positive
-fill quantities. -/
-inductive MatcherBasketEquityRule (c : AccountDb) (metas : List TxAccMeta) (ix : ByteArray) (k : Nat) :
-    Nat → PortfolioSnap → PortfolioSnap → Prop where
-  | done {i : Nat} {p : PortfolioSnap} (hDone : k ≤ i) : MatcherBasketEquityRule c metas ix k i p p
+`(c, metas, ix)` and deterministic compiled matcher response `resp` (read from the post-CPI
+matcher context slot `5`), reading each leg's market from `c` at `metas[6 + j].pubkey`. -/
+inductive MatcherBasketEquityRule (c : AccountDb) (metas : List TxAccMeta) (ix : ByteArray)
+    (resp : Nat → UInt64 × UInt64) (k : Nat) : Nat → PortfolioSnap → PortfolioSnap → Prop where
+  | done {i : Nat} {p : PortfolioSnap} (hDone : k ≤ i) : MatcherBasketEquityRule c metas ix resp k i p p
   | leg {i : Nat} {p0 p1 p2 : PortfolioSnap} (hi : i < k) (hLen : 6 + i < metas.length)
-      {execPrice fillQty : UInt64}
       (hLim : let d := ixMatcherLeg ix i
-        MatcherLegLimitBound d.1 d.2.1 d.2.2.1 d.2.2.2 execPrice fillQty)
+        MatcherLegLimitBound d.1 d.2.1 d.2.2.1 d.2.2.2 (resp i).1 (resp i).2)
       (hFill : let d := ixMatcherLeg ix i
         TradeFillEquityRule (mktOf (c.acctOrEmpty (metas.get ⟨6 + i, hLen⟩).key))
-          execPrice (d.2.2.2 == 0) (if d.1 == 4 then 3 else 1) fillQty.toNat p0 p1)
-      (hRest : MatcherBasketEquityRule c metas ix k (i + 1) p1 p2) :
-      MatcherBasketEquityRule c metas ix k i p0 p2
+          (resp i).1 (d.2.2.2 == 0) (if d.1 == 4 then 3 else 1) (resp i).2.toNat p0 p1)
+      (hRest : MatcherBasketEquityRule c metas ix resp k (i + 1) p1 p2) :
+      MatcherBasketEquityRule c metas ix resp k i p0 p2
 
 theorem owned_valid' {c metas signers ix pid n}
     {b : TxSlotBundle c metas signers ix pid n} {i : Fin n} {size : UInt64} {magic : UInt32}
@@ -112,8 +115,11 @@ theorem settleMatcherOffersLoop_equity
     (hSpLo : 5600 + (8 - i.toNat) * 3368 ≤ s.stackSp.toNat) (hSpHi : s.stackSp.toNat ≤ argsBuf.toNat)
     (hCtx0 : s.readU64 (ctxBuf + 0) = afterAccsPtr ACC_MEM_LO (txAccSpecs c metas signers) + 8)
     (hCtx1 : s.readU64 (ctxBuf + 8) = mktArr)
+    (hCtx2 : s.readU64 (ctxBuf + 16) = b.dataPtr 5)
     (hCtx3 : s.readU64 (ctxBuf + 24) = k)
     (hCtx4 : s.readU64 (ctxBuf + 32) = argsBuf)
+    (hNd5 : b.nonDup ⟨5, by omega⟩ = true)
+    (hMcSz : 16 + k.toNat * 16 ≤ (b.acct ⟨5, by omega⟩).data.size)
     (hPreMemB : MemStackOr b.sPre s (b.inDirtySlots (5 :: 0 :: 1 :: 3 :: (List.range k.toNat).map (6 + ·))))
     (dex : Owned b ⟨0, by omega⟩ Dex.size MAGIC_DEX)
     (taker : Owned b ⟨1, by omega⟩ PflOff.size MAGIC_PORTFOLIO)
@@ -124,11 +130,11 @@ theorem settleMatcherOffersLoop_equity
     (hRd : ∀ j, i.toNat ≤ j → j < k.toNat → s.readU64 (mktArr + UInt64.ofNat (j * 8)) = b.slotPtr (6 + j))
     (hOk : settleMatcherOffersLoop (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 3) ctxBuf i s = .ok () sEnd) :
     (InactiveLegsZeroPnl s (b.dataPtr 1) →
-      MatcherBasketEquityRule c metas ix k.toNat i.toNat
+      MatcherBasketEquityRule c metas ix (matcherRespAt sEnd (b.dataPtr 5)) k.toNat i.toNat
         (PortfolioSnap.ofState s (b.dataPtr 1)) (PortfolioSnap.ofState sEnd (b.dataPtr 1)) ∧
       InactiveLegsZeroPnl sEnd (b.dataPtr 1)) ∧
     (InactiveLegsZeroPnl s (b.dataPtr 3) →
-      MatcherBasketEquityRule c metas ix k.toNat i.toNat
+      MatcherBasketEquityRule c metas ix (matcherRespAt sEnd (b.dataPtr 5)) k.toNat i.toNat
         (PortfolioSnap.ofState s (b.dataPtr 3)) (PortfolioSnap.ofState sEnd (b.dataPtr 3)) ∧
       InactiveLegsZeroPnl sEnd (b.dataPtr 3)) ∧
     MemBelowBoundOr (argsBuf.toNat + 32) s sEnd
@@ -186,7 +192,7 @@ theorem settleMatcherOffersLoop_equity
         else tradeCore (b.dataPtr 0) (AccountView.dataPtr (b.slotPtr (6 + i.toNat))) fLData fSData argsBuf
         settleMatcherOffersLoop (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 3) ctxBuf (i + 1)) s = .ok () sEnd at hOk
       obtain ⟨⟨price, qty⟩, s11, hVal, hOk⟩ := (bind_ok_iff ..).mp hOk
-      obtain ⟨-, -, hP1, hP2, hQ1, hQ2, hL1, hL2, hs11⟩ := TypedTradeAndLiqSpecs.matcherLeg_valid hVal
+      obtain ⟨hPxS, hQtyS, hP1, hP2, hQ1, hQ2, hL1, hL2, hs11⟩ := TypedTradeAndLiqSpecs.matcherLeg_valid hVal
       subst s11
       svm_symexec hOk 5
       have hPreMem16 : MemBelowBoundOr (argsBuf.toNat + 32) s s₅ (fun _ => False) := by
@@ -258,12 +264,57 @@ theorem settleMatcherOffersLoop_equity
         ih (s := corePost) (by omega) (Nat.le_trans hSpNext hStkC.1) (Nat.le_trans hStkC.2 (by omega))
           ((hStackRd ctxBuf 0 (by omega) (by omega)).trans hCtx0)
           ((hStackRd ctxBuf 8 (by omega) (by omega)).trans hCtx1)
+          ((hStackRd ctxBuf 16 (by omega) (by omega)).trans hCtx2)
           ((hStackRd ctxBuf 24 (by omega) (by omega)).trans hCtx3)
           ((hStackRd ctxBuf 32 (by omega) (by omega)).trans hCtx4)
-          hPreMemNext dex taker lp hMkt hMktNext
+          hNd5 hMcSz hPreMemNext dex taker lp hMkt hMktNext
           (fun j hj1 hj2 => (hStackRd mktArr (j * 8) (by omega) (by omega)).trans (hRd j (by omega) hj2)) hOk
-      have hLim : MatcherLegLimitBound d.1 d.2.1 d.2.2.1 d.2.2.2 price qty :=
-        ⟨hQ1, hQ2, hP1, hP2, fun hPos => by
+      have hAllMem :=
+        (hTotMem.weaken (Nat.le_refl _) fun _ ⟨idx, hm, hn, hin⟩ => ⟨idx, hStepSub hm, hn, hin⟩).trans_same hMemRec
+      have hSzN : (UInt64.ofNat (16 + k.toNat * 16)).toNat = 16 + k.toNat * 16 := by
+        rw [UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by omega)]
+      have hSlot5Ag : ∀ x, inSpan (b.dataPtr 5) (UInt64.ofNat (16 + k.toNat * 16)) x → sEnd.mem x = s.mem x := by
+        intro x hx
+        have hM5 := hAllMem.to_memStackOr hArgs32Lt
+        exact cleanSlotData b (hM5.weaken fun _ => b.inDirtyDataSlots_sub_inDirtySlots) hNd5
+          (by simp +arith) (hSzN.symm ▸ hMcSz) hx
+      have hSp5 := FrameAuto.slot_spanValid
+        (FrameAuto.slot_data_span hNd5 (Nat.le_add_right_of_le (hSzN.symm ▸ hMcSz))) hNd5
+      have hSp5Hi : (b.dataPtr 5).toNat + (16 + k.toNat * 16) < 2 ^ 64 := hSzN ▸ hSp5.2
+      have h16Eq : (16 : UInt64) = UInt64.ofNat 16 := rfl
+      have h8Eq : (8 : UInt64) = UInt64.ofNat 8 := rfl
+      have hI16 : i * 16 = UInt64.ofNat (i.toNat * 16) := by simp
+      have hOff16 : (b.dataPtr 5 + 16).toNat = (b.dataPtr 5).toNat + 16 :=
+        h16Eq ▸ u64_add_ofNat_toNat_noWrap (a := b.dataPtr 5) (k := 16) (by omega)
+      have hOffI : (b.dataPtr 5 + 16 + UInt64.ofNat (i.toNat * 16)).toNat =
+          (b.dataPtr 5).toNat + 16 + i.toNat * 16 := by
+        rw [u64_add_ofNat_toNat_noWrap (a := b.dataPtr 5 + 16) (k := i.toNat * 16) (by omega), hOff16]
+      have hOffI8 : (b.dataPtr 5 + 16 + UInt64.ofNat (i.toNat * 16) + 8).toNat =
+          (b.dataPtr 5).toNat + 16 + i.toNat * 16 + 8 := by
+        rw [h8Eq, u64_add_ofNat_toNat_noWrap (a := b.dataPtr 5 + 16 + UInt64.ofNat (i.toNat * 16))
+          (k := 8) (by omega), hOffI]
+      have hPxEq : price = (matcherRespAt sEnd (b.dataPtr 5) i.toNat).1 := by
+        rw [hPxS, hCtx2, hI16, UInt64.add_zero]
+        exact (readU64_eq_of_mem_agree (by omega) fun x hx =>
+          hSlot5Ag x ⟨by
+            unfold inSpanNat at hx
+            omega, by
+            unfold inSpanNat at hx
+            rw [hSzN]
+            omega⟩).symm
+      have hQtyEq : qty = (matcherRespAt sEnd (b.dataPtr 5) i.toNat).2 := by
+        rw [hQtyS, hCtx2, hI16]
+        exact (readU64_eq_of_mem_agree (by omega) fun x hx =>
+          hSlot5Ag x ⟨by
+            unfold inSpanNat at hx
+            omega, by
+            unfold inSpanNat at hx
+            rw [hSzN]
+            omega⟩).symm
+      have hLim : MatcherLegLimitBound d.1 d.2.1 d.2.2.1 d.2.2.2
+          (matcherRespAt sEnd (b.dataPtr 5) i.toNat).1 (matcherRespAt sEnd (b.dataPtr 5) i.toNat).2 := by
+        rw [← hPxEq, ← hQtyEq]
+        exact ⟨hQ1, hQ2, hP1, hP2, fun hPos => by
           have hNe : d.2.2.2 ≠ 0 := fun e => by
             rw [e] at hPos
             exact absurd hPos (by decide)
@@ -277,6 +328,7 @@ theorem settleMatcherOffersLoop_equity
                 then (1 : UInt8) else 0) = 0 := by
               rw [ite_eq_right (by simp [hSell])]
             exact hL2 hNe h0⟩
+      rw [hPxEq, hQtyEq] at hFT hFL
       exact ⟨fun hCT => by
           obtain ⟨r1, c1⟩ := hFT (hCT.of_legs_eq hLT0)
           obtain ⟨r2, c2⟩ := hTRec c1
@@ -285,7 +337,7 @@ theorem settleMatcherOffersLoop_equity
           obtain ⟨r1, c1⟩ := hFL (hCL.of_legs_eq hLL0)
           obtain ⟨r2, c2⟩ := hLRec c1
           exact ⟨.leg hikNat (by omega) hLim r1 (hI1 ▸ r2), c2⟩,
-        (hTotMem.weaken (Nat.le_refl _) fun _ ⟨idx, hm, hn, hin⟩ => ⟨idx, hStepSub hm, hn, hin⟩).trans_same hMemRec⟩
+        hAllMem⟩
     · obtain ⟨_, rfl⟩ := (pure_ok_iff ..).mp hOk
       exact ⟨fun hCT => ⟨.done (UInt64.le_iff_toNat_le.mp (UInt64.not_lt.mp (hCtx3 ▸ hik))), hCT⟩,
         fun hCL => ⟨.done (UInt64.le_iff_toNat_le.mp (UInt64.not_lt.mp (hCtx3 ▸ hik))), hCL⟩, .refl _ _ _⟩

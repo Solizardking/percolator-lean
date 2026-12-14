@@ -486,7 +486,7 @@ theorem handleLiquidate_mode1_exact {input : Ptr} {s sPost : SvmState}
     ∃ (dex mkt victim liqTok mint vault tokProg keeper owner : AccountView)
       (slice : LeanSVM.ByteSlice) (pid : Ptr) (side : UInt8)
       (reqQty rawB slotIdx curSlot mid liqFee rawClose keeperSlot : UInt64)
-      (sIn sSettle sFee sKAlloc sKSet : SvmState),
+      (sIn sSettle sFeeIn sFee sKAlloc sKSet : SvmState),
       LiquidateBaseAccs.unpack input s = .ok (dex, mkt, victim, liqTok, mint, vault, tokProg, slice, pid) s ∧
       loadOptU8 slice.ptr slice.len 1 s = .ok 1 s ∧
       loadOptU64 slice.ptr slice.len 2 s = .ok reqQty s ∧
@@ -497,6 +497,12 @@ theorem handleLiquidate_mode1_exact {input : Ptr} {s sPost : SvmState}
       rawB = (Leg.read s (legPtrAt (AccountView.dataPtr victim) slotIdx)).rawBasis ∧
       settleAndRefreshLeg (AccountView.dataPtr dex) (AccountView.dataPtr mkt)
         (AccountView.dataPtr victim) slotIdx curSlot false sIn = .ok 0 sSettle ∧
+      MemStackOr sSettle sFeeIn (fun _ => False) ∧
+      liqFeeBlock (AccountView.dataPtr dex) (AccountView.dataPtr victim)
+        (legPtrAt (AccountView.dataPtr victim) slotIdx)
+        (PortfolioHeader.read sSettle (AccountView.dataPtr victim)).capital
+        (Leg.read sSettle (legPtrAt (AccountView.dataPtr victim) slotIdx)).lockedMm liqFee
+        tokProg vault mint liqTok (AccountView.keyPtr dex) sFeeIn = .ok () sFee ∧
       AccountView.nextCursor tokProg s = .ok keeper s ∧
       AccountView.nextCursor keeper sFee = .ok owner sFee ∧
       findOrAllocLegSlot (AccountView.dataPtr keeper) (AccountView.keyPtr mkt) mid sFee = .ok keeperSlot sKAlloc ∧
@@ -676,8 +682,8 @@ theorem handleLiquidate_mode1_exact {input : Ptr} {s sPost : SvmState}
     slotIdx, curSlot, mid, liqFee,
     liqRawClose 0 (PortfolioHeader.read sSettle v).capital
       (Leg.read sSettle (legPtrAt v slotIdx)).lockedMm reqQty rawB,
-    keeperSlot, sIn, sSettle, sFee, sKAlloc, sKSet,
-    hUnpack, hModeLd, hReqLd, hClock, hMidL, hLoc, hSideS, hRawS, hSettleRun,
+    keeperSlot, sIn, sSettle, sFeeIn, sFee, sKAlloc, sKSet,
+    hUnpack, hModeLd, hReqLd, hClock, hMidL, hLoc, hSideS, hRawS, hSettleRun, hSetToFeeIn, hFeeRun,
     hCurTokS, hCurKeepFee, hKAlloc, hKSet, ?_⟩
   have hKLegEq := hFeeKLegs keeperSlot hRes.keeperSlotLt
   have hKLegEqS : legEquityState sFee k keeperSlot = legEquityState s k keeperSlot := by

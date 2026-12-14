@@ -114,7 +114,9 @@ theorem liqTail_mode1_split (dex mkt pfl tokProg : AccountView) (progId : Ptr) (
   obtain ⟨owner, h⟩ := bind_pureM_unit_ok (PureM.requireKeyEq _ _ _) h
   refine ⟨hreq_1, _, _, hcursor, hcursor_1, ⟨by assumption, by assumption, by assumption, by assumption,
     by assumption, by assumption, dexGuard, owner⟩, ?_⟩
-  split at h <;> exact ⟨_, SvmPeel.bind_loadU64_ok h⟩
+  split at h
+  · exact ⟨_, SvmPeel.bind_loadU64_ok h⟩
+  · exact ⟨_, SvmPeel.bind_loadU64_ok h⟩
 def LiqPrefix (input : Ptr) (s sPost : SvmState) (dex mkt victim liqTok mint vault tokProg : AccountView)
     (slice : LeanSVM.ByteSlice) (pid : Ptr) (mode side : UInt8)
     (n reqQty rawB slotIdx curSlot mid shortfall freshCtx : UInt64) (sIn sSettle sFresh : SvmState) : Prop :=
@@ -244,7 +246,8 @@ theorem liquidation_accounts (hB : AgaveTxBounds c metas signers ix) (hCpi : Ver
   let b := mkStrictBundle (progId := progId) hB (show 7 ≤ metas.length by rwa [txAccSpecs_length] at h_count)
     fun i => by
       apply nonDup_of_marker_on_validInput hv
-      rcases i with ⟨_ | _ | _ | _ | _ | _ | _ | j, bound⟩ <;> first | assumption | omega
+      rcases i with ⟨_ | _ | _ | _ | _ | _ | _ | j, bound⟩
+      all_goals first | assumption | omega
   have parse : DexMarketPortfolioAccs.unpack ACC_MEM_LO (b.sPreCpi hCpi) =
       .ok (b.slotPtr 0, b.slotPtr 1, b.slotPtr 2, TxBuilderAuto.ixSlice b, b.progIdPtr) (b.sPreCpi hCpi) := by
     have p3 : Input.parse3 ACC_MEM_LO (b.sPreCpi hCpi) = .ok

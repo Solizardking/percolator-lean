@@ -135,8 +135,12 @@ inductive CoreStepDelta (w : TypedWorld) (c c' : AccountDb) (metas : List TxAccM
       (hk1 : 1 ≤ (byteArrayRead ix 1).toNat) (hk8 : (byteArrayRead ix 1).toNat ≤ 8)
       (hkM : 6 + (byteArrayRead ix 1).toNat ≤ metas.length)
       (hTgt : pKey = (metas.get ⟨3, by omega⟩).key) (hDeleg : (pflOf before).matcherCtx ≠ Pubkey.zero)
+      (sPost : SvmState)
+      (hDisp : Core.dispatch ACC_MEM_LO (serializeTxWithCpi c metas signers ix w.progId cpi) = .ok () sPost)
+      (hCommit : c' = commitTx c metas signers sPost)
       (hBasket : PortfolioInactiveZeroPnl before →
-        MatcherBasketEquityRule c metas ix (byteArrayRead ix 1).toNat 0
+        MatcherBasketEquityRule c metas ix (matcherRespAt sPost (txDataPtr c metas signers 5))
+          (byteArrayRead ix 1).toNat 0
           (PortfolioSnap.ofAcct before) (PortfolioSnap.ofAcct after)) :
       CoreStepDelta w c c' metas signers ix cpi pKey before after
 
@@ -294,7 +298,8 @@ theorem core_dispatch_step_indexed_delta
         rcases hCase with rfl | ⟨hM7, hk1, hk8, hkM, hTgt, hDeleg, hBasket⟩
         · exact ⟨after, hLk, .dataUnchanged hLen1 (hCodeEq ▸ by decide) (hCodeEq ▸ by decide)
             ⟨.tradeWithMatcher, by decide, by decide, hCodeEq⟩ rfl rfl, hOpen', id⟩
-        · exact ⟨after, hLk, .matcherFill hLen1 hCodeEq hM7 hk1 hk8 hkM hTgt hDeleg (fun hc => (hBasket hc).1),
+        · exact ⟨after, hLk,
+            .matcherFill hLen1 hCodeEq hM7 hk1 hk8 hkM hTgt hDeleg post exec rfl (fun hc => (hBasket hc).1),
             hOpen', fun hc => (hBasket hc).2⟩
       all_goals exact (simple (by simp)).elim
 

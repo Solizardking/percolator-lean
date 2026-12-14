@@ -265,12 +265,13 @@ theorem matcherTail_eq {α : Type} {s t : SvmState} {r : α} {mc seq a0 mktArr k
     ∃ argsBuf u, f argsBuf u = .ok r t ∧ u.stackSp.toNat = argsBuf.toNat ∧ argsBuf.toNat + 336 = ctxBuf.toNat ∧
       TypedTradeWire3.MemBelowBoundOr (ctxBuf.toNat + 40) s u (fun _ => False) ∧
       u.readU64 (ctxBuf + 0) = b0 ∧ u.readU64 (ctxBuf + 8) = mktArr ∧
+      u.readU64 (ctxBuf + 16) = mc ∧
       u.readU64 (ctxBuf + 24) = k ∧ u.readU64 (ctxBuf + 32) = argsBuf := by
   svm_symexec h using [validateMatcherHeader]
   have hSp : s₁₃.stackSp = argsBuf ∧ s₆.stackSp.toNat = freshCtx.toNat := by
     subst_vars
     exact ⟨rfl, rfl⟩
-  refine ⟨argsBuf, s₁₃, h, by rw [hSp.1], by omega, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨argsBuf, s₁₃, h, by rw [hSp.1], by omega, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · change SymExec.MemBelowBoundOr _ _ _ _
     svm_frame_close
   all_goals svm_frame_close
