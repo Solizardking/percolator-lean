@@ -1,5 +1,6 @@
 import Percolator.Verify.TypedCoreLiveOpsDischarge
 import Percolator.Verify.TypedBufferMintExact
+import LeanSVM.Verify.SharePoolAuto
 
 /-!
 Compiled tracked-market insurance and buffer laws for all 21 Core LiveOps.
@@ -19,9 +20,22 @@ open TypedModuleMathAndIns TypedCoreInsBufLink
 
 /-- Active markets satisfy the initial invariant independently of their other fields. -/
 theorem resolvedFrontedZero_of_active {m : ChainAcct}
-    (active : acctMktStatus m = STATUS_ACTIVE) : ResolvedFrontedZero m := by
-  intro resolved
-  exact absurd (active.symm.trans resolved) (by decide)
+    (active : acctMktStatus m = STATUS_ACTIVE) : ResolvedFrontedZero m :=
+  fun resolved => absurd (active.symm.trans resolved) (by decide)
+
+private theorem simple_dexMkt_dirty {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey}
+    {ix : ByteArray} {pid : Pubkey} {n : Nat} {tx : TxSlotBundle c metas sg ix pid n}
+    {d m : ChainAcct} {t : SvmState} {i0 i1 : Fin n}
+    (h0 : i0.val = 0) (h1 : i1.val = 1)
+    (nd0 : tx.nonDup i0 = true) (nd1 : tx.nonDup i1 = true)
+    (hd : c.accts (tx.key i0) = some d) (hm : c.accts (tx.key i1) = some m)
+    (sd : d.data.size = Dex.size.toNat) (sm : m.data.size = Market.size.toNat)
+    (frame : MemStackOr tx.sPre t fun x =>
+      inSpan (tx.dataPtr i0.val) Dex.size x ∨ inSpan (tx.dataPtr i1.val) Market.size x) :
+    MemStackOr tx.sPre t (tx.inDirtyDataSlots [0, 1]) :=
+  frame.weaken fun _ hx => hx.elim
+    (TypedSimpleWire.in_slot_dirty nd0 (by simp [h0]) hd sd)
+    (TypedSimpleWire.in_slot_dirty nd1 (by simp [h1]) hm sm)
 
 /-- Successful compiled creation establishes the invariant on the newly committed market. -/
 theorem compiled_createMarket_resolvedFrontedZero
@@ -32,24 +46,15 @@ theorem compiled_createMarket_resolvedFrontedZero
       (serializeTxWithCpi c metas sg ix pid hCpi) = .ok () post) :
     ∃ key m, (commitTx c metas sg post).accts key = some m ∧
       acctMktStatus m = STATUS_ACTIVE ∧ ResolvedFrontedZero m := by
-  obtain ⟨t, defaultRun, committed⟩ :=
-    TypedSimpleWire.simple_default_run (o := .createMarket) (by simp) run
+  obtain ⟨t, defaultRun, committed⟩ := TypedSimpleWire.simple_default_run (o := .createMarket) (by simp) run
   obtain ⟨b, d, m, hd, hm, dex, size, -, -, writable, frame, -, -, -, fields⟩ :=
     TypedSimpleSpecs.createMarket_effect bounds defaultRun
-  have dirty : MemStackOr b.tx.sPre t (b.tx.inDirtyDataSlots [0, 1]) := by
-    apply frame.weaken
-    intro x hx
-    rcases hx with hx | hx
-    · exact TypedSimpleWire.in_slot_dirty (b.allNonDup 0) (by simp) hd dex.2.1 hx
-    · exact TypedSimpleWire.in_slot_dirty (b.allNonDup 1) (by simp) hm size hx
+  have dirty := simple_dexMkt_dirty rfl rfl (b.allNonDup 0) (b.allNonDup 1) hd hm dex.2.1 size frame
   obtain ⟨created, lookup, -, -, -, read⟩ := Market.readBytes_commitTx b.tx rfl dirty
     (b.allNonDup 1) hm (size ▸ Nat.le_refl _) writable
-  have activeRead : (Market.read t b.mktData).status = STATUS_ACTIVE :=
-    congrArg (fun f => f.2.1) fields
   have active : acctMktStatus created = STATUS_ACTIVE :=
-    (congrArg Market.status read).trans activeRead
-  rw [committed] at lookup
-  exact ⟨b.mktKey, created, lookup, active, resolvedFrontedZero_of_active active⟩
+    (congrArg Market.status read).trans (congrArg (fun f => f.2.1) fields)
+  exact ⟨b.mktKey, created, committed ▸ lookup, active, resolvedFrontedZero_of_active active⟩
 
 private def mkMktBytes (f : Nat → UInt8) : ByteArray :=
   ByteArray.mk (Array.ofFn fun j : Fin 464 =>
@@ -106,8 +111,8 @@ theorem coreBufExecution_of_liveOp_handler
     (before : Market.read pre market.dataPtr = mktOf m1)
     (after : Market.read post market.dataPtr = mktOf m2)
     (bound : index < n) (account : skipAccounts first index pre = .ok market pre) :
-    CoreBufExecution op m1 m2 := by
-  exact ⟨input, pre, post, n, first, market, ix, pid, index,
+    CoreBufExecution op m1 m2 :=
+  ⟨input, pre, post, n, first, market, ix, pid, index,
     dispatch_of_liveOp_handler op parse length code run, parse, code, slot, before, after, bound, account⟩
 
 /-- A net increase in fronting in a settlement shape carries the post-state cap.
@@ -118,10 +123,8 @@ theorem insSettleShape_fronting_event_cap {m1 m2 : ChainAcct}
     (acctMktInsFronted m2).toNat * 10000 ≤
       ((acctMktInsurance m2).toNat + (acctMktInsFronted m2).toNat) *
         (acctMktMaxFrontBps m1).toNat := by
-  obtain ⟨R, A, -, net, -, -, -, cap⟩ := shape
-  rcases cap with noFront | capped
-  · omega
-  · exact capped
+  obtain ⟨_, _, -, _, -, -, -, cap⟩ := shape
+  exact cap.elim (fun _ => by omega) id
 
 /-- The compiled winner-realization kernel enforces the cap on every new fronting event. -/
 theorem compiled_realizeWinnerPnl_fronting_event_cap
@@ -136,10 +139,9 @@ theorem compiled_realizeWinnerPnl_fronting_event_cap
     (fronting : (acctMktInsFronted m1).toNat < (acctMktInsFronted m2).toNat) :
     (acctMktInsFronted m2).toNat * 10000 ≤
       ((acctMktInsurance m2).toNat + (acctMktInsFronted m2).toNat) *
-        (acctMktMaxFrontBps m1).toNat := by
-  have shape := TypedCoreInsBufLink.compiled_realizeWinnerPnl_insBufShape
-    frame pos ret readD readM readH readL room run before after
-  exact insSettleShape_fronting_event_cap shape.1 fronting
+        (acctMktMaxFrontBps m1).toNat :=
+  insSettleShape_fronting_event_cap (TypedCoreInsBufLink.compiled_realizeWinnerPnl_insBufShape
+    frame pos ret readD readM readH readL room run before after).1 fronting
 
 /-- The market law also gives the unconditional event cap when resolved fronting starts at zero. -/
 theorem mktInsStepLaw_fronting_event_cap
@@ -153,13 +155,11 @@ theorem mktInsStepLaw_fronting_event_cap
         (acctMktMaxFrontBps m1).toNat := by
   obtain ⟨-, resolved, authorized | other⟩ := law live1 live2
   · omega
-  · have nonresolved : acctMktStatus m2 ≠ STATUS_RESOLVED := by
-      intro status
-      have pre : acctMktStatus m1 ≠ STATUS_RESOLVED ∨ (acctMktInsFronted m1).toNat = 0 := by
+  · have nonresolved : acctMktStatus m2 ≠ STATUS_RESOLVED := fun status => by
+      have noFront := resolved status (by
         by_cases oldStatus : acctMktStatus m1 = STATUS_RESOLVED
         · exact Or.inr (congrArg UInt64.toNat (zero oldStatus))
-        · exact Or.inl oldStatus
-      have noFront := resolved status pre
+        · exact Or.inl oldStatus)
       omega
     obtain ⟨-, monotone | capped⟩ := other.1 nonresolved
     · omega
@@ -194,8 +194,8 @@ theorem compiled_frame_tracked_market_ins_buf_laws
     (new : (commitTx c metas sg post).accts trackedKey = some m2)
     (live1 : isLiveMktAcct pid m1) (live2 : isLiveMktAcct pid m2)
     (zero : ResolvedFrontedZero m1) :
-    MktInsStepLaw pid sg m1 m2 ∧ MktBufStepLaw pid sg m1 m2 ∧ ResolvedFrontedZero m2 := by
-  exact ins_buf_laws_of_fields_eq
+    MktInsStepLaw pid sg m1 m2 ∧ MktBufStepLaw pid sg m1 m2 ∧ ResolvedFrontedZero m2 :=
+  ins_buf_laws_of_fields_eq
     (compiled_frame_liveOps_ins_buf_fields op scope bounds policy h22 hNe22 run old new live1 live2) zero
 
 /-- The canonical buffer accounting endpoint: increases are inflows, decreases are charges.
@@ -210,20 +210,16 @@ def bufferLawPost (b : BufferState) (cash : Nat) : BufferState :=
 theorem bufferLawPost_trace (b : BufferState) (cash : Nat) :
     BufferTrace b (bufferLawPost b cash) := by
   by_cases increase : b.cash ≤ cash
-  · have endpoint : bufferLawPost b cash =
-        { b with cash := b.cash + (cash - b.cash), cumIn := b.cumIn + (cash - b.cash) } := by
-      simp only [bufferLawPost, Nat.sub_eq_zero_of_le increase, Nat.add_zero,
-        Nat.add_sub_cancel' increase]
-    rw [endpoint]
+  · rw [show bufferLawPost b cash =
+        { b with cash := b.cash + (cash - b.cash), cumIn := b.cumIn + (cash - b.cash) } by
+      simp only [bufferLawPost, Nat.sub_eq_zero_of_le increase, Nat.add_zero, Nat.add_sub_cancel' increase]]
     exact .step (.refl b) (.donate _)
   · have decrease : cash ≤ b.cash := by omega
-    have endpoint : bufferLawPost b cash =
-        { b with
-          cash := b.cash - min (b.cash - cash) b.cash
-          cumCharged := b.cumCharged + min (b.cash - cash) b.cash } := by
+    rw [show bufferLawPost b cash = { b with
+        cash := b.cash - min (b.cash - cash) b.cash
+        cumCharged := b.cumCharged + min (b.cash - cash) b.cash } by
       simp only [bufferLawPost, Nat.sub_eq_zero_of_le decrease, Nat.add_zero,
-        Nat.min_eq_left (Nat.sub_le _ _), Nat.sub_sub_self decrease]
-    rw [endpoint]
+        Nat.min_eq_left (Nat.sub_le _ _), Nat.sub_sub_self decrease]]
     exact .step (.refl b) (.charge _)
 
 /-- Unsigned buffer withdrawals are excluded by the law's actual buffer authority. -/
@@ -238,10 +234,8 @@ theorem mktBufStepLaw_unsigned_cases
     ((acctMktBuffer m2).toNat ≤ (acctMktBuffer m1).toNat ∧
       (acctMktInsurance m1).toNat + (acctMktInsFronted m1).toNat ≤
         (acctMktInsurance m2).toNat + (acctMktInsFronted m2).toNat ∧ BufStatusMono m1 m2) ∨
-    BufResolvedSweep m1 m2 := by
-  rcases (law live1 live2).2.2 with signed | other
-  · exact (unsigned (authority ▸ signed.2.1)).elim
-  · exact other
+    BufResolvedSweep m1 m2 :=
+  (law live1 live2).2.2.elim (fun signed => (unsigned (authority ▸ signed.2.1)).elim) id
 
 /-- An arbitrary existing buffer state retains its shares and exact endpoint market cash. -/
 theorem buffer_law_accounting (b : BufferState) (m2 : ChainAcct) :
@@ -261,9 +255,8 @@ theorem combined_insurance_trace_nav
     (positive : 0 < S)
     (trace : CombinedInsTrace pid poolKey cap (I, F, S, false) last) :
     0 < last.2.2.1 ∧
-      (last.2.2.2 = false → (I + F) * last.2.2.1 ≤ (last.1 + last.2.1) * S) := by
-  have abstractTrace := combinedInsTrace_refines_insPoolTrace trace (by simp)
-  exact insPoolTrace_nav_nondecreasing positive abstractTrace
+      (last.2.2.2 = false → (I + F) * last.2.2.1 ≤ (last.1 + last.2.1) * S) :=
+  insPoolTrace_nav_nondecreasing positive (combinedInsTrace_refines_insPoolTrace trace (by simp))
 
 /-- Existing compiled buffer traces preserve exact cash accounting from any initial state. -/
 theorem combined_buffer_trace_accounting
@@ -295,15 +288,12 @@ theorem unsigned_insurance_law_endpoints
     ((acctMktInsFronted m1).toNat < (acctMktInsFronted m2).toNat →
       (acctMktInsFronted m2).toNat * 10000 ≤
         ((acctMktInsurance m2).toNat + (acctMktInsFronted m2).toNat) *
-          (acctMktMaxFrontBps m1).toNat) := by
-  refine ⟨mktInsStepLaw_combinedInsStep S law live1 live2 authority nonzero unsigned, ?_,
+          (acctMktMaxFrontBps m1).toNat) :=
+  ⟨mktInsStepLaw_combinedInsStep S law live1 live2 authority nonzero unsigned,
+    core_mktInsStepLaw_refines_insPoolTrace law live1 live2 (authority ▸ nonzero) (authority ▸ unsigned)
+      fun resolved => congrArg UInt64.toNat (hResZero resolved),
     resolvedFrontedZero_of_ins_law law live1 live2 hResZero,
     mktInsStepLaw_fronting_event_cap law live1 live2 hResZero⟩
-  apply core_mktInsStepLaw_refines_insPoolTrace law live1 live2
-  · exact authority ▸ nonzero
-  · exact authority ▸ unsigned
-  · intro resolved
-    exact congrArg UInt64.toNat (hResZero resolved)
 
 /-- Exact endpoint cash and loss accounting retain any existing positive buffer share count. -/
 theorem positive_share_buffer_endpoint
@@ -315,9 +305,9 @@ theorem positive_share_buffer_endpoint
     (acctMktBuffer m1).toNat +
         ((bufferLawPost b (acctMktBuffer m2).toNat).cumIn - b.cumIn) =
       (acctMktBuffer m2).toNat +
-        ((bufferLawPost b (acctMktBuffer m2).toNat).cumCharged - b.cumCharged) := by
-  obtain ⟨trace, endpoint, shares, accounting⟩ := buffer_law_accounting b m2
-  exact ⟨trace, shares ▸ positive, endpoint, cash ▸ accounting⟩
+        ((bufferLawPost b (acctMktBuffer m2).toNat).cumCharged - b.cumCharged) :=
+  let ⟨trace, endpoint, shares, accounting⟩ := buffer_law_accounting b m2
+  ⟨trace, shares ▸ positive, endpoint, cash ▸ accounting⟩
 
 /-- The compiled shortfall witness has strictly falling buffer NAV with 100 positive shares.
 Both endpoint cash balances agree exactly with their market projections. -/
@@ -329,16 +319,13 @@ theorem compiled_shortfall_positive_share_buffer_nav_loss :
       b.totalShares = 100 ∧ b'.totalShares = 100 ∧
       b.cash = 400 ∧ b'.cash = 250 ∧
       b'.cash * b.totalShares < b.cash * b'.totalShares := by
-  obtain ⟨m1, m2, ins, buf, before, after, -, -⟩ :=
-    TypedCoreInsBufLink.compiled_core_settle_ins_buf_witness.2
+  obtain ⟨m1, m2, ins, buf, before, after, -, -⟩ := TypedCoreInsBufLink.compiled_core_settle_ins_buf_witness.2
   let b : BufferState := ⟨400, 100, 0, 0, 0⟩
   let b' : BufferState := ⟨250, 100, 0, 0, 150⟩
-  have charge := BufferStep.charge (s := b) 150
-  have amount : 400 - min 150 400 = 250 := by omega
   have step : BufferStep b b' := by
-    simpa only [b, b', amount, Nat.zero_add, Nat.min_eq_left (show 150 ≤ 400 by omega)] using charge
-  exact ⟨m1, m2, b, b', ins, buf, .step (.refl b) step,
-    before.symm, after.symm, rfl, rfl, rfl, rfl, by decide⟩
+    simpa only [b, b', show 400 - min 150 400 = 250 by omega, Nat.zero_add,
+      Nat.min_eq_left (show 150 ≤ 400 by omega)] using BufferStep.charge (s := b) 150
+  exact ⟨m1, m2, b, b', ins, buf, .step (.refl b) step, before.symm, after.symm, rfl, rfl, rfl, rfl, by decide⟩
 
 /-- Unconditional non-decreasing buffer NAV is incompatible with permitted shortfall charges. -/
 theorem buffer_trace_nav_monotonicity_false :
@@ -347,21 +334,17 @@ theorem buffer_trace_nav_monotonicity_false :
   intro monotone
   obtain ⟨-, -, b, b', -, -, trace, -, -, shares, -, -, -, loss⟩ :=
     compiled_shortfall_positive_share_buffer_nav_loss
-  have positive : 0 < b.totalShares := by omega
-  exact Nat.not_le_of_lt loss (monotone b b' positive trace)
+  exact Nat.not_le_of_lt loss (monotone b b' (by omega) trace)
 
 /-- Positive-share abstract fronting, repayment, then proportional insurance withdrawal. -/
 theorem positive_share_front_repay_withdraw :
     InsPoolTrace 5000 (900, 100, 100, false) (900, 0, 90, false) ∧
-      (900 + 100) * 90 ≤ (900 + 0) * 100 := by
-  have front : InsPoolStep 5000 (900, 100, 100, false) (800, 200, 100, false) :=
-    .fronting 900 100 100 100 (by decide) (by decide)
-  have repay : InsPoolStep 5000 (800, 200, 100, false) (1000, 0, 100, false) :=
-    .repay 800 200 100 200 false (by decide)
-  have withdraw : InsPoolStep 5000 (1000, 0, 100, false) (900, 0, 90, false) :=
-    .withdraw 1000 0 100 10 100 false (by decide) (by decide)
-  have trace := Star.snoc (Star.snoc (InsPoolTrace.single front) repay) withdraw
-  exact ⟨trace, (insPoolTrace_nav_nondecreasing (by decide) trace).2 rfl⟩
+      (900 + 100) * 90 ≤ (900 + 0) * 100 :=
+  let trace := Star.snoc (Star.snoc
+    (InsPoolTrace.single (.fronting 900 100 100 100 (by decide) (by decide)))
+    (.repay 800 200 100 200 false (by decide)))
+    (.withdraw 1000 0 100 10 100 false (by decide) (by decide))
+  ⟨trace, (insPoolTrace_nav_nondecreasing (by decide) trace).2 rfl⟩
 
 open LeanSVM.Verify.AgaveAuto Percolator.TypedAccounts TypedVaultSpecs
 
@@ -378,10 +361,9 @@ theorem tracked_laws_of_selected
     (zero : ResolvedFrontedZero m1) :
     MktInsStepLaw pid sg m1 m2 ∧ MktBufStepLaw pid sg m1 m2 ∧ ResolvedFrontedZero m2 := by
   by_cases same : key = selected
-  · have before : a1 = m1 := Option.some.inj (oldSelected.symm.trans (same ▸ old))
-    have after : a2 = m2 := Option.some.inj (newSelected.symm.trans (same ▸ new))
-    subst a1
-    subst a2
+  · subst same
+    cases oldSelected.symm.trans old
+    cases newSelected.symm.trans new
     exact ⟨ins, buf, resolvedFrontedZero_of_ins_law ins live1 live2 zero⟩
   · exact ins_buf_laws_of_fields_eq (frame same) zero
 
@@ -406,9 +388,9 @@ theorem vault_other_market_fields
     (result : PostGen (svm_codec Market) b src dst mint amount du mu hCpi post)
     (hNe22 : pid ≠ splToken2022ProgId)
     (old : c.accts key = some m1) (new : (commitTx c metas sg post).accts key = some m2)
-    (live : isLiveMktAcct pid m1) (other : key ≠ b.key 1) : InsBufFieldsEq m1 m2 := by
-  have d := tracked_key_ne_of_size b old pre.dexSize live (by decide)
-  exact vault_transfer_other_fields result hNe22 old new live d other
+    (live : isLiveMktAcct pid m1) (other : key ≠ b.key 1) : InsBufFieldsEq m1 m2 :=
+  vault_transfer_other_fields result hNe22 old new live
+    (tracked_key_ne_of_size b old pre.dexSize live (by decide)) other
 
 private theorem vault_gen_tracked_laws
     {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray} {pid key : Pubkey}
@@ -426,7 +408,7 @@ private theorem vault_gen_tracked_laws
       CoreLiveOpRecord op sg (b.acct 1) m2 ∧ CoreBufLiveOpRecord op sg (b.acct 1) m2) :
     MktInsStepLaw pid sg tracked1 tracked2 ∧ MktBufStepLaw pid sg tracked1 tracked2 ∧
       ResolvedFrontedZero tracked2 := by
-  obtain ⟨m2, hm2, -, -, read⟩ := result.stateCommit
+  obtain ⟨_, hm2, -, -, read⟩ := result.stateCommit
   obtain ⟨ins, buf⟩ := records read
   exact tracked_laws_of_selected old new pre.stPresent hm2
     (mktInsStepLaw_of_any_core_liveOp op ins) (mktBufStepLaw_of_any_core_buf_liveOp op buf)
@@ -449,8 +431,7 @@ theorem compiled_depositInsurance_tracked_laws
       ResolvedFrontedZero tracked2 := by
   obtain ⟨b, -, -, -, -, -, pre, result, noWrap⟩ :=
     TypedVaultSpecs.handleDepositInsurance_gen_noWrap bounds policy hNe22 run
-  refine vault_gen_tracked_laws .depositInsurance pre result hNe22 old new live1 live2 zero
-    fun {m2} read => ?_
+  refine vault_gen_tracked_laws .depositInsurance pre result hNe22 old new live1 live2 zero fun {m2} read => ?_
   have eqCash := congrArg UInt64.toNat (congrArg Market.insurance read)
   rw [u64_add_toNat_noWrap noWrap] at eqCash
   exact ⟨⟨congrArg Market.status read, congrArg UInt64.toNat (congrArg Market.insFronted read),
@@ -478,25 +459,20 @@ theorem compiled_withdrawBuffer_tracked_laws
     TypedVaultSpecs.handleWithdrawBuffer_gen bounds policy hNe22 run
   have preRead : Market.readBytes (b.acct 1).data = Market.read b.sPre (b.dataPtr 1) := pre.stRead
   rw [← preRead] at nonzero authority funded
-  refine vault_gen_tracked_laws .withdrawBuffer pre result hNe22 old new live1 live2 zero
-    fun {m2} read => ?_
-  have status := congrArg Market.status read
-  have front := congrArg Market.insFronted read
-  have cash := congrArg Market.insurance read
+  refine vault_gen_tracked_laws .withdrawBuffer pre result hNe22 old new live1 live2 zero fun {m2} read => ?_
   have eqBuf := congrArg UInt64.toNat (congrArg Market.buffer read)
   rw [UInt64.toNat_sub_of_le _ _ funded] at eqBuf
   have leBuf := UInt64.le_iff_toNat_le.mp funded
   dsimp only at eqBuf leBuf
-  have net : (acctMktBuffer m2).toNat + (byteArrayReadU64 ix 1).toNat =
-      (acctMktBuffer (b.acct 1)).toNat := by
+  have net : (acctMktBuffer m2).toNat + (byteArrayReadU64 ix 1).toNat = (acctMktBuffer (b.acct 1)).toNat := by
     change (Market.readBytes m2.data).buffer.toNat + _ = (Market.readBytes (b.acct 1).data).buffer.toNat
     omega
-  have signer : acctMktBufferAuth (b.acct 1) ∈ sg :=
-    (show acctMktBufferAuth (b.acct 1) = b.key 2 from authority) ▸ auth.signer
-  exact ⟨⟨status, congrArg UInt64.toNat front, Nat.le_of_eq (congrArg UInt64.toNat cash.symm),
-    congrArg Market.maxFrontBps read⟩,
-    ⟨nonzero, signer, status, congrArg UInt64.toNat cash, congrArg UInt64.toNat front,
-      (byteArrayReadU64 ix 1).toNat, UInt64.lt_iff_toNat_lt.mp positive, net⟩⟩
+  exact ⟨⟨congrArg Market.status read, congrArg UInt64.toNat (congrArg Market.insFronted read),
+    Nat.le_of_eq (congrArg UInt64.toNat (congrArg Market.insurance read)).symm, congrArg Market.maxFrontBps read⟩,
+    ⟨nonzero, (show acctMktBufferAuth (b.acct 1) = b.key 2 from authority) ▸ auth.signer,
+      congrArg Market.status read, congrArg UInt64.toNat (congrArg Market.insurance read),
+      congrArg UInt64.toNat (congrArg Market.insFronted read), (byteArrayReadU64 ix 1).toNat,
+      UInt64.lt_iff_toNat_lt.mp positive, net⟩⟩
 
 /-- The compiled depositBuffer handler discharges both laws for any tracked live market. -/
 theorem compiled_depositBuffer_tracked_laws
@@ -515,17 +491,13 @@ theorem compiled_depositBuffer_tracked_laws
       ResolvedFrontedZero tracked2 := by
   obtain ⟨_, noWrap⟩ := depositBuffer_checked bounds policy hNe22 run
   obtain ⟨b, -, -, -, -, -, pre, result⟩ := handleDepositBuffer_gen bounds policy hNe22 run
-  have noWrap : (acctMktBuffer (b.acct 1)).toNat + (byteArrayReadU64 ix 1).toNat < 2 ^ 64 := noWrap
-  refine vault_gen_tracked_laws .depositBuffer pre result hNe22 old new live1 live2 zero
-    fun {m2} read => ?_
-  have status := congrArg Market.status read
-  have front := congrArg Market.insFronted read
-  have cash := congrArg Market.insurance read
-  have buffer : (acctMktBuffer m2).toNat = (acctMktBuffer (b.acct 1)).toNat + (byteArrayReadU64 ix 1).toNat :=
-    (congrArg UInt64.toNat (congrArg Market.buffer read)).trans (u64_add_toNat_noWrap noWrap)
-  exact ⟨⟨status, congrArg UInt64.toNat front, Nat.le_of_eq (congrArg UInt64.toNat cash.symm),
-    congrArg Market.maxFrontBps read⟩,
-    ⟨⟨(byteArrayReadU64 ix 1).toNat, buffer⟩, status, congrArg UInt64.toNat cash, congrArg UInt64.toNat front⟩⟩
+  refine vault_gen_tracked_laws .depositBuffer pre result hNe22 old new live1 live2 zero fun {m2} read =>
+    ⟨⟨congrArg Market.status read, congrArg (UInt64.toNat ∘ Market.insFronted) read,
+      Nat.le_of_eq (congrArg (UInt64.toNat ∘ Market.insurance) read).symm, congrArg Market.maxFrontBps read⟩,
+      ⟨⟨(byteArrayReadU64 ix 1).toNat,
+        (congrArg (UInt64.toNat ∘ Market.buffer) read).trans (u64_add_toNat_noWrap noWrap)⟩,
+        congrArg Market.status read, congrArg (UInt64.toNat ∘ Market.insurance) read,
+        congrArg (UInt64.toNat ∘ Market.insFronted) read⟩⟩
 
 /-- Insurance withdrawals preserve buffer cash on every tracked live market. -/
 theorem compiled_withdrawInsurance_tracked_laws
@@ -544,14 +516,11 @@ theorem compiled_withdrawInsurance_tracked_laws
   obtain ⟨b, -, -, -, -, -, -, -, -, pre, result⟩ := handleWithdrawInsurance_gen bounds policy hNe22 run
   by_cases same : key = b.key 1
   · obtain ⟨a, lookup, -, -, read⟩ := result.stateCommit
-    have before : b.acct 1 = m1 := Option.some.inj (pre.stPresent.symm.trans (same ▸ old))
-    have after : a = m2 := Option.some.inj (lookup.symm.trans (same ▸ new))
-    rw [before, after] at read
+    rw [Option.some.inj (pre.stPresent.symm.trans (same ▸ old)),
+      Option.some.inj (lookup.symm.trans (same ▸ new))] at read
     exact mktBufStepLaw_of_withdrawInsuranceRecord (congrArg Market.status read)
-      (congrArg UInt64.toNat (congrArg Market.buffer read))
-      (congrArg UInt64.toNat (congrArg Market.insFronted read))
-  · exact (ins_buf_laws_of_fields_eq
-      (vault_other_market_fields pre result hNe22 old new live1 same) zero).2.1
+      (congrArg (UInt64.toNat ∘ Market.buffer) read) (congrArg (UInt64.toNat ∘ Market.insFronted) read)
+  · exact (ins_buf_laws_of_fields_eq (vault_other_market_fields pre result hNe22 old new live1 same) zero).2.1
 
 open TypedTradeWire1 TypedTradeWire3
 
@@ -566,8 +535,15 @@ private theorem other_market_fields_of_dirtyData
     (frame.weaken fun _ => b.inDirtyDataSlots_sub_inDirtySlots)
     (key := key) (fun i _ hit member => hAvoid i hit.symm member) (by simp [old])
   rw [new] at untouched
-  exact insBufFieldsEq_of_market_eq (congrArg (fun a : ChainAcct => Market.readBytes a.data)
-    (Option.some.inj (untouched.trans old)))
+  exact insBufFieldsEq_of_market_eq
+    (congrArg (fun a : ChainAcct => Market.readBytes a.data) (Option.some.inj (untouched.trans old)))
+
+private theorem nonMkt_slot {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey}
+    {ix : ByteArray} {pid : Pubkey} {n : Nat} {b : TxSlotBundle c metas sg ix pid n}
+    {i : Fin n} {k : Nat} (hk : i.val = k) (hLt : k < n) {sz : Nat}
+    (hSz : (b.acct ⟨k, hLt⟩).data.size = sz) (hNe : sz ≠ MktOff.size.toNat) :
+    (b.acct i).data.size ≠ MktOff.size.toNat :=
+  fun e => hNe (hSz.symm.trans ((congrArg (fun x => (b.acct x).data.size) (Fin.ext hk.symm)).trans e))
 
 private theorem other_market_fields_of_dirtyData_nonMkt
     {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray} {pid key : Pubkey}
@@ -577,11 +553,9 @@ private theorem other_market_fields_of_dirtyData_nonMkt
     (old : c.accts key = some m1) (new : (commitTx c metas sg post).accts key = some m2)
     (live : isLiveMktAcct pid m1)
     (avoid : ∀ i : Fin n, i.val ∈ ds → (b.acct i).data.size ≠ MktOff.size.toNat ∨ key ≠ b.key i) :
-    InsBufFieldsEq m1 m2 := by
-  refine other_market_fields_of_dirtyData frame old new fun i hit mem => ?_
-  rcases avoid i mem with neSz | neKey
-  · exact tracked_key_ne_of_size b old rfl live neSz.symm hit
-  · exact neKey hit
+    InsBufFieldsEq m1 m2 :=
+  other_market_fields_of_dirtyData frame old new fun i hit mem =>
+    (avoid i mem).elim (fun neSz => tracked_key_ne_of_size b old rfl live neSz.symm hit) (fun ne => ne hit)
 
 /-- The three-slot frame excludes all other live markets, including extra transaction accounts. -/
 theorem dmp_other_market_fields
@@ -593,11 +567,9 @@ theorem dmp_other_market_fields
   refine other_market_fields_of_dirtyData_nonMkt frame old new live fun i mem => ?_
   simp only [List.mem_cons, List.not_mem_nil, or_false] at mem
   rcases mem with h | h | h
-  · exact Or.inl (fun e => absurd (e.symm.trans ((congrArg (fun k => (u.b.acct k).data.size)
-      (Fin.ext h)).trans (dmp_acct_eq u.b u.hD ▸ u.szD))) (by decide))
+  · exact Or.inl (nonMkt_slot h (by decide) (dmp_acct_eq u.b u.hD ▸ u.szD) (by decide))
   · exact Or.inr fun eq => other (eq.trans (congrArg u.b.key (Fin.ext h)))
-  · exact Or.inl (fun e => absurd (e.symm.trans ((congrArg (fun k => (u.b.acct k).data.size)
-      (Fin.ext h)).trans (dmp_acct_eq u.b u.hP ▸ u.szP))) (by decide))
+  · exact Or.inl (nonMkt_slot h (by decide) (dmp_acct_eq u.b u.hP ▸ u.szP) (by decide))
 
 private theorem dmp_laws_of_writes
     {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray} {pid : Pubkey}
@@ -625,6 +597,21 @@ private theorem dmp_laws_of_writes
     rw [before, after] at ins buf
     exact ⟨ins, buf, resolvedFrontedZero_of_ins_law ins live1 live2 zero⟩
   · exact ins_buf_laws_of_fields_eq (dmp_other_market_fields u frame old new live1 same) zero
+
+private theorem tracked_laws_of_settleEffect
+    {c c' : Chain} {pid key selected : Pubkey} {sg : List Pubkey}
+    {m1 m2 a1 a2 : ChainAcct} {M1 M2 : Market}
+    (old : c.accts key = some m1) (new : c'.accts key = some m2)
+    (oldSel : c.accts selected = some a1) (newSel : c'.accts selected = some a2)
+    (rd1 : Market.readBytes a1.data = M1) (rd2 : Market.readBytes a2.data = M2)
+    (effect : SettleEffect M1 M2) (frame : key ≠ selected → InsBufFieldsEq m1 m2)
+    (live1 : isLiveMktAcct pid m1) (live2 : isLiveMktAcct pid m2)
+    (zero : ResolvedFrontedZero m1) :
+    MktInsStepLaw pid sg m1 m2 ∧ MktBufStepLaw pid sg m1 m2 ∧ ResolvedFrontedZero m2 :=
+  let ⟨ins, buf⟩ := effect_shapes effect rd1 rd2
+  tracked_laws_of_selected old new oldSel newSel
+    (mktInsStepLaw_of_insSettleShape ins) (mktBufStepLaw_of_settleChargeRecord ins buf)
+    frame live1 live2 zero
 
 private theorem dmp_settle_tracked_laws
     {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray} {pid : Pubkey}
@@ -658,10 +645,10 @@ theorem compiled_refreshLeg_tracked_laws
     (live1 : isLiveMktAcct pid tracked1) (live2 : isLiveMktAcct pid tracked2)
     (zero : ResolvedFrontedZero tracked1) :
     MktInsStepLaw pid sg tracked1 tracked2 ∧ MktBufStepLaw pid sg tracked1 tracked2 ∧
-      ResolvedFrontedZero tracked2 := by
-  obtain ⟨u, _, shapes⟩ := refreshLeg_shapes bounds run
-  obtain ⟨_, cert⟩ := refreshLeg_cert bounds run
-  exact dmp_settle_tracked_laws u cert.1 shapes old new live1 live2 zero
+      ResolvedFrontedZero tracked2 :=
+  let ⟨u, _, shapes⟩ := refreshLeg_shapes bounds run
+  let ⟨_, cert⟩ := refreshLeg_cert bounds run
+  dmp_settle_tracked_laws u cert.1 shapes old new live1 live2 zero
 
 /-- The compiled clearDeadLeg handler covers any tracked live market. -/
 theorem compiled_clearDeadLeg_tracked_laws (w : TypedWorld)
@@ -698,8 +685,7 @@ theorem compiled_claimResolved_tracked_laws (w : TypedWorld)
   obtain ⟨u, idx, -, hi, res, bodyRun⟩ := claimResolved_prefix bounds run
   obtain ⟨_, cert⟩ := handleClaimResolved_cert w bounds run
   refine dmp_laws_of_writes u cert.1 old new live1 live2 zero fun read zeroM => ?_
-  have room : MathSpecs.StackRoom (u.b.sPreCpi hCpi) 8 :=
-    TypedCommitAndSplBridge.serializeTxWithCpi_stackRoom c metas sg ix w.progId hCpi (k := 8) (by omega)
+  have room := TypedCommitAndSplBridge.serializeTxWithCpi_stackRoom c metas sg ix w.progId hCpi (k := 8) (by omega)
   obtain ⟨ins, buf⟩ := claimResolved_body_records (m1 := u.oM) (m2 := _) (s := u.b.sPreCpi hCpi)
     u.pf hi room (u.rdM.trans (dmp_mkt_mem (u.b.sPreCpi_mem hCpi) (u.b.dataPtr 1)).symm)
     read ((congrArg Market.status u.rdM).trans res) zeroM bodyRun
@@ -720,28 +706,24 @@ theorem compiled_startWindDown_tracked_laws
     (zero : ResolvedFrontedZero tracked1) :
     MktInsStepLaw pid sg tracked1 tracked2 ∧ MktBufStepLaw pid sg tracked1 tracked2 ∧
       ResolvedFrontedZero tracked2 := by
-  obtain ⟨t, defaultRun, committed⟩ :=
-    TypedSimpleWire.simple_default_run (o := .startWindDown) (by simp) run
+  obtain ⟨t, defaultRun, committed⟩ := TypedSimpleWire.simple_default_run (o := .startWindDown) (by simp) run
   obtain ⟨b, active, -, ⟨m2, hm2, -, -, read⟩, others⟩ :=
     TypedSimpleSpecs.handleStartWindDown_spec bounds defaultRun
-  rw [committed] at hm2
   have status : acctMktStatus m2 = STATUS_WINDDOWN := congrArg Market.status read
-  have front : acctMktInsFronted m2 = acctMktInsFronted b.mktAcct := congrArg Market.insFronted read
-  have cash : acctMktInsurance m2 = acctMktInsurance b.mktAcct := congrArg Market.insurance read
   have buffer : acctMktBuffer m2 = acctMktBuffer b.mktAcct := congrArg Market.buffer read
-  have bps : acctMktMaxFrontBps m2 = acctMktMaxFrontBps b.mktAcct := congrArg Market.maxFrontBps read
   have insRecord : InsSettleShape b.mktAcct m2 := insSettleShape_flip active status
-    (congrArg UInt64.toNat cash) (congrArg UInt64.toNat front) bps
+    (congrArg UInt64.toNat (congrArg Market.insurance read))
+    (congrArg UInt64.toNat (congrArg Market.insFronted read)) (congrArg Market.maxFrontBps read)
   have bufRecord : CoreBufLiveOpRecord .startWindDown sg b.mktAcct m2 :=
-    ⟨insRecord, 0, by rw [congrArg UInt64.toNat buffer, Nat.add_zero], Or.inr ⟨active, status⟩, bps⟩
-  apply tracked_laws_of_selected old new b.mkt_some hm2
+    ⟨insRecord, 0, by rw [congrArg UInt64.toNat buffer, Nat.add_zero],
+      Or.inr ⟨active, status⟩, congrArg Market.maxFrontBps read⟩
+  refine tracked_laws_of_selected old new b.mkt_some (committed ▸ hm2)
     (mktInsStepLaw_of_any_core_liveOp .startWindDown insRecord)
-    (mktBufStepLaw_of_any_core_buf_liveOp .startWindDown bufRecord) _ live1 live2 zero
-  intro other
+    (mktBufStepLaw_of_any_core_buf_liveOp .startWindDown bufRecord) (fun other => ?_) live1 live2 zero
   have unchanged := others key other (by simp [old])
   rw [committed, new] at unchanged
-  have equal := Option.some.inj (unchanged.trans old)
-  exact insBufFieldsEq_of_market_eq (congrArg (fun a : ChainAcct => Market.readBytes a.data) equal)
+  exact insBufFieldsEq_of_market_eq
+    (congrArg (fun a : ChainAcct => Market.readBytes a.data) (Option.some.inj (unchanged.trans old)))
 
 open LeanSVM.Verify.TxCommitAuto LeanSVM.Verify.SvmPeel LeanSVM.Verify.FrameAuto
 open LeanSVM.Verify.PeelFrameAuto LeanSVM.Verify.MathAuto
@@ -773,20 +755,15 @@ theorem compiled_trade_tracked_laws (w : TypedWorld)
   have before := TxBuilderAuto.readStruct b market.nd (svm_codec Market) market.fits
   change SettleEffect _ _ at effect
   rw [dmp_mkt_mem (b.sPreCpi_mem hCpi) (b.dataPtr 1)] at effect
-  obtain ⟨ins, buf⟩ := effect_shapes effect before.symm read
-  refine tracked_laws_of_selected old new market.old hm2
-    (mktInsStepLaw_of_insSettleShape ins) (mktBufStepLaw_of_settleChargeRecord ins buf)
-    (fun other => other_market_fields_of_dirtyData_nonMkt memory old new live1 fun i mem => ?_)
+  refine tracked_laws_of_settleEffect old new market.old hm2 before.symm read effect
+    (fun other => other_market_fields_of_dirtyData_nonMkt memory old new live1 fun i mem => by
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at mem
+      rcases mem with h | h | h | h
+      · exact Or.inl (nonMkt_slot h (by omega) dex.is.2.1 (by decide))
+      · exact Or.inr fun eq => other (eq.trans (congrArg b.key (Fin.ext h)))
+      · exact Or.inl (nonMkt_slot h (by omega) left.is.2.1 (by decide))
+      · exact Or.inl (nonMkt_slot h (by omega) right.is.2.1 (by decide)))
     live1 live2 zero
-  simp only [List.mem_cons, List.not_mem_nil, or_false] at mem
-  rcases mem with h | h | h | h
-  · exact Or.inl (fun e => absurd (e.symm.trans ((congrArg (fun k => (b.acct k).data.size)
-      (Fin.ext h)).trans dex.is.2.1)) (by decide))
-  · exact Or.inr fun eq => other (eq.trans (congrArg b.key (Fin.ext h)))
-  · exact Or.inl (fun e => absurd (e.symm.trans ((congrArg (fun k => (b.acct k).data.size)
-      (Fin.ext h)).trans left.is.2.1)) (by decide))
-  · exact Or.inl (fun e => absurd (e.symm.trans ((congrArg (fun k => (b.acct k).data.size)
-      (Fin.ext h)).trans right.is.2.1)) (by decide))
 
 /-- The compiled resolveMarket handler covers arbitrary tracked live markets. -/
 theorem compiled_resolveMarket_tracked_laws
@@ -802,38 +779,28 @@ theorem compiled_resolveMarket_tracked_laws
     (zero : ResolvedFrontedZero tracked1) :
     MktInsStepLaw pid sg tracked1 tracked2 ∧ MktBufStepLaw pid sg tracked1 tracked2 ∧
       ResolvedFrontedZero tracked2 := by
-  obtain ⟨t, defaultRun, committed⟩ :=
-    TypedSimpleWire.simple_default_run (o := .resolveMarket) (by simp) run
+  obtain ⟨t, defaultRun, committed⟩ := TypedSimpleWire.simple_default_run (o := .resolveMarket) (by simp) run
   have effect := TypedSimpleSpecs.resolveMarket_effect bounds defaultRun
   obtain ⟨v, d0, m0, -, hm0, -, status, -⟩ := effect.1
   obtain ⟨b, d, m, mid, hd, hm, dex, market, -, pf, writes, -, read, sweep⟩ := effect.2
   have same : m0 = m := Option.some.inj (hm0.symm.trans hm)
   subst m0
-  have tail := sweepResolvedDust_frame pf sweep
-  have touched : MemStackOr b.tx.sPre t (fun x =>
-      inSpan b.dexData Dex.size x ∨ inSpan b.mktData Market.size x) :=
-    (writes.weaken fun _ => Or.inr).trans_same (tail.weaken fun _ h =>
+  have touched : MemStackOr b.tx.sPre t fun x => inSpan b.dexData Dex.size x ∨ inSpan b.mktData Market.size x :=
+    (writes.weaken fun _ => Or.inr).trans_same ((sweepResolvedDust_frame pf sweep).weaken fun _ h =>
       h.imp (inFieldSpans_inSpan pf.vd (by decide)) (inFieldSpans_inSpan pf.vm (by decide)))
-  have dirty : MemStackOr b.tx.sPre t (b.tx.inDirtyDataSlots [0, 1]) := by
-    apply touched.weaken
-    intro x hx
-    rcases hx with hx | hx
-    · exact TypedSimpleWire.in_slot_dirty (b.allNonDup 0) (by simp) hd dex.2.1 hx
-    · exact TypedSimpleWire.in_slot_dirty (b.allNonDup 1) (by simp) hm market.2.1 hx
+  have dirty := simple_dexMkt_dirty rfl rfl (b.allNonDup 0) (b.allNonDup 1) hd hm dex.2.1 market.2.1 touched
   obtain ⟨m2, hm2, -, -, -, postRead⟩ := Market.readBytes_commitTx b.tx rfl dirty
     (b.allNonDup 1) hm (market.2.1 ▸ Nat.le_refl _) b.mkt_writable
-  rw [committed] at hm2
   obtain ⟨ins, buf⟩ := resolution_sweep_records pf status read postRead sweep
-  refine tracked_laws_of_selected old new hm hm2
+  refine tracked_laws_of_selected old new hm (committed ▸ hm2)
     (mktInsStepLaw_of_any_core_liveOp (sg := sg) .resolveMarket ins)
     (mktBufStepLaw_of_any_core_buf_liveOp (sg := sg) .resolveMarket ⟨status, buf⟩)
-    (fun other => other_market_fields_of_dirtyData_nonMkt dirty old (committed ▸ new) live1 fun i mem => ?_)
+    (fun other => other_market_fields_of_dirtyData_nonMkt dirty old (committed ▸ new) live1 fun i mem => by
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at mem
+      rcases mem with h | h
+      · exact Or.inl (nonMkt_slot h (by decide) (acctOrEmpty_eq_of_lookup hd ▸ dex.2.1) (by decide))
+      · exact Or.inr fun eq => other (eq.trans (congrArg b.tx.key (Fin.ext h))))
     live1 live2 zero
-  simp only [List.mem_cons, List.not_mem_nil, or_false] at mem
-  rcases mem with h | h
-  · exact Or.inl (fun e => absurd (e.symm.trans ((congrArg (fun k => (b.tx.acct k).data.size)
-      (Fin.ext h)).trans (acctOrEmpty_eq_of_lookup hd ▸ dex.2.1))) (by decide))
-  · exact Or.inr fun eq => other (eq.trans (congrArg b.tx.key (Fin.ext h)))
 
 open TypedCoreLiveOpsDischarge.FinancialTrade Core.TradeAndLiqOps
 open LeanSVM.Math LeanSVM.CPI CpiInvokeAuto Classical
@@ -889,24 +856,21 @@ theorem compiled_tradeWithMatcher_tracked_laws (w : TypedWorld)
       (mktInsStepLaw_of_insSettleShape ins) (mktBufStepLaw_of_settleChargeRecord ins buf)
       (fun other => absurd same other) live1 _live2 zero
   · have dirtyMem : MemStackOr b.sPre sPost
-        (b.inDirtySlots (5 :: 0 :: 1 :: 3 :: (List.range k8.toUInt64.toNat).map (6 + ·))) := by
-      refine memory.weaken fun x hx => ?_
-      rcases hx with ⟨j, hj, nd, lo, hi⟩ | hx
-      · exact ⟨j, by simp [List.mem_singleton.mp hj], nd, lo, hi⟩
-      · obtain ⟨j, hj, nd, lo, hi⟩ := b.inDirtyDataSlots_sub_inDirtySlots hx
-        exact ⟨j, List.mem_cons_of_mem 5 hj, nd, lo, hi⟩
+        (b.inDirtySlots (5 :: 0 :: 1 :: 3 :: (List.range k8.toUInt64.toNat).map (6 + ·))) :=
+      memory.weaken fun _ hx => hx.elim
+        (fun ⟨j, hj, h⟩ => ⟨j, by simp [List.mem_singleton.mp hj], h⟩)
+        (fun hx => let ⟨j, hj, h⟩ := b.inDirtyDataSlots_sub_inDirtySlots hx
+          ⟨j, List.mem_cons_of_mem 5 hj, h⟩)
     have untouched := b.commitTx_untouched_of_memStackOr rfl dirtyMem (key := key) (fun i _ hEq mem => by
+      have eqSlot {k} (hk : k < metas.length) (h : i.val = k) : b.key ⟨k, hk⟩ = key :=
+        (congrArg b.key (Fin.ext h).symm).trans hEq
       simp only [List.mem_cons] at mem
       rcases mem with h | h | h | h | h
-      · have h5 : b.key ⟨5, by omega⟩ = key := (congrArg b.key (Fin.ext h).symm).trans hEq
-        exact ctx.hProg4Ne (ctx.hMcOwnEq.symm.trans
-          ((Option.some.inj (ctx.hMcSome.symm.trans (h5 ▸ old))) ▸ live1.1))
-      · exact tracked_key_ne_of_size b old ctx.dex.is.2.1 live1 (by decide)
-          ((congrArg b.key (Fin.ext h).symm).trans hEq).symm
-      · exact tracked_key_ne_of_size b old ctx.taker.is.2.1 live1 (by decide)
-          ((congrArg b.key (Fin.ext h).symm).trans hEq).symm
-      · exact tracked_key_ne_of_size b old ctx.lp.is.2.1 live1 (by decide)
-          ((congrArg b.key (Fin.ext h).symm).trans hEq).symm
+      · exact ctx.hProg4Ne (ctx.hMcOwnEq.symm.trans
+          ((Option.some.inj (ctx.hMcSome.symm.trans (eqSlot (by omega) h ▸ old))) ▸ live1.1))
+      · exact tracked_key_ne_of_size b old ctx.dex.is.2.1 live1 (by decide) (eqSlot (by omega) h).symm
+      · exact tracked_key_ne_of_size b old ctx.taker.is.2.1 live1 (by decide) (eqSlot (by omega) h).symm
+      · exact tracked_key_ne_of_size b old ctx.lp.is.2.1 live1 (by decide) (eqSlot (by omega) h).symm
       · obtain ⟨j, hj, eq⟩ := List.mem_map.mp h
         exact hit ⟨j, List.mem_range.mp hj, hEq.symm.trans (congrArg b.key (Fin.ext eq.symm))⟩)
       (by simp [old])
@@ -922,21 +886,17 @@ private theorem slotsAvoid_nat_data
     {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray} {pid : Pubkey}
     {b : TxSlotBundle c metas sg ix pid 7} {ds : List Nat} {dirty : Pubkey → Prop}
     (keys : ∀ j (hj : j < metas.length), j ∈ ds → dirty (metas[j]'hj).key) :
-    SlotsAvoid c metas sg dirty (DirtyData b ds) := by
-  intro j hj nd clean x hx hw
-  have info := serializeTx_slot_info c metas sg ix pid b.hB hj nd
-  have full := inSlotHeaderOrData_sub_inSlotFull info.2.1 hx
-  have dsClean : j ∉ ds := fun mem => clean (keys j hj mem)
-  exact slot_avoid b (ds0 := ds) (ds1 := []) hj nd nofun full (.inl dsClean) (.inl (.inl hw))
+    SlotsAvoid c metas sg dirty (DirtyData b ds) := fun _ hj nd clean _ hx hw =>
+  slot_avoid b (ds0 := ds) (ds1 := []) hj nd nofun
+    (inSlotHeaderOrData_sub_inSlotFull (serializeTx_slot_info c metas sg ix pid b.hB hj nd).2.1 hx)
+    (.inl (fun mem => clean (keys _ hj mem))) (.inl (.inl hw))
 
 private theorem slotsAvoid_below_accounts
     {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray} {pid : Pubkey}
     (bounds : AgaveTxBounds c metas sg ix) (dirty : Pubkey → Prop) :
-    SlotsAvoid c metas sg dirty (fun x => x.toNat < ACC_MEM_LO.toNat) := by
-  intro j hj nd _ x hx low
-  have info := serializeTx_slot_info c metas sg ix pid bounds hj nd
-  have full := inSlotHeaderOrData_sub_inSlotFull info.2.1 hx
-  exact Nat.not_lt_of_ge (Nat.le_trans info.1 full.1) low
+    SlotsAvoid c metas sg dirty (fun x => x.toNat < ACC_MEM_LO.toNat) := fun _ hj nd _ _ hx =>
+  Nat.not_lt_of_ge (Nat.le_trans (serializeTx_slot_info c metas sg ix pid bounds hj nd).1
+    (inSlotHeaderOrData_sub_inSlotFull (serializeTx_slot_info c metas sg ix pid bounds hj nd).2.1 hx).1)
 
 /-- Compiled liquidation also frames every other live market. -/
 theorem compiled_liquidate_tracked_laws (w : TypedWorld)
@@ -968,8 +928,7 @@ theorem compiled_liquidate_tracked_laws (w : TypedWorld)
   obtain ⟨b, P, pf, hnd, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, -⟩ :=
     liquidation_accounts bounds hCpi unpack checks md pd
   have roomIn : MathSpecs.StackRoom sIn 56 := input.2.room_after (need := 56) (room0.mono (by omega))
-  have active := (findLegLoop_spec (h := loc)).2.elim (·.2.2.1.1)
-    fun h => absurd (h.1 ▸ hi) (by decide)
+  have active := (findLegLoop_spec (h := loc)).2.elim (·.2.2.1.1) fun h => absurd (h.1 ▸ hi) (by decide)
   obtain ⟨cert2, -, act2⟩ := o13_settle_cert pf hi roomIn active settle
   have mem : MemStackOr sSettle feeIn (fun _ => False) := MemStackOr.trans_same refresh.1 feeStep.2.1
   obtain ⟨header, legs⟩ := pfl_read_frame pf mem (fun _ _ bad => bad)
@@ -983,22 +942,15 @@ theorem compiled_liquidate_tracked_laws (w : TypedWorld)
     (congrArg PortfolioHeader.capital header) (congrArg Leg.lockedMm (legs i hi)) metadata bound vm feeRun
   have feeEq := FinancialLiquidation.fee_market_eq P pf hnd policy hi roomFee cert
     (congrArg PortfolioHeader.capital header) (congrArg Leg.lockedMm (legs i hi)) metadata bound vm feeRun
-  have feeEffect : FinancialTrade.FinancialEffect feeIn feeOut (b.dataPtr 0) (b.dataPtr 1) := by
-    apply FinancialTrade.FinancialEffect.of_fields
-    rw [feeEq]
-    exact ⟨rfl, rfl, rfl, rfl, rfl⟩
-  have settlement : FinancialTrade.FinancialEffect sIn sSettle (b.dataPtr 0) (b.dataPtr 1) :=
-    settle_effect pf hi cur (mode == 0) rfl rfl rfl rfl roomIn settle
-  have balance := FinancialTrade.FinancialEffect.trans
-    (FinancialTrade.FinancialEffect.trans
-      (FinancialTrade.financial_stack pf input.1) settlement)
-    (FinancialTrade.FinancialEffect.trans
-      (FinancialTrade.financial_stack pf mem) feeEffect)
-  have feePreHdr (i : Fin 7) (hne : i.val ≠ 3 ∧ i.val ≠ 5) :
-      AccMemUnchanged feeOut b.sPre (b.slotPtr i.val) 88 := fun _ hx =>
-    mem_clean FS.foot (Nat.lt_of_lt_of_le i.isLt b.hLen) (b.hNonDup i (hnd i))
-      (fun hit => (FS.hdsS i.val hit).elim hne.1 hne.2)
-      (Or.inr rfl) (Nat.le_add_right _ _) hx
+  have feeEffect : FinancialTrade.FinancialEffect feeIn feeOut (b.dataPtr 0) (b.dataPtr 1) :=
+    FinancialTrade.FinancialEffect.of_fields (feeEq ▸ ⟨rfl, rfl, rfl, rfl, rfl⟩)
+  have balance := ((FinancialTrade.financial_stack pf input.1).trans
+    (settle_effect pf hi cur (mode == 0) rfl rfl rfl rfl roomIn settle)).trans
+    ((FinancialTrade.financial_stack pf mem).trans feeEffect)
+  have feePreHdr (j : Fin 7) (hne : j.val ≠ 3 ∧ j.val ≠ 5) :
+      AccMemUnchanged feeOut b.sPre (b.slotPtr j.val) 88 := fun _ hx =>
+    mem_clean FS.foot (Nat.lt_of_lt_of_le j.isLt b.hLen) (b.hNonDup j (hnd j))
+      (fun hit => (FS.hdsS j.val hit).elim hne.1 hne.2) (Or.inr rfl) (Nat.le_add_right _ _) hx
   have finish (ex : List Nat) (exSlots : ∀ j ∈ ex, j = 7)
       (tailMem : MemStackOr feeOut post (DirtyData b ([0, 1, 2] ++ ex)))
       (effect : FinancialTrade.FinancialEffect feeOut post (b.dataPtr 0) (b.dataPtr 1))
@@ -1011,108 +963,82 @@ theorem compiled_liquidate_tracked_laws (w : TypedWorld)
         (Nat.lt_of_lt_of_le (by decide : 1 < 7) b.hLen) (b.hNonDup 1 (hnd 1))
         nofun (Or.inr rfl) (Nat.le_add_right _ _) hx).trans (feePreHdr 1 (by decide) x hx)).symm
     have rb := (TxCommitFrame.readback_of_header (b := b) ⟨hnd 1, P.wM⟩ hdr).1
-    have read := rb.readStruct (svm_codec Market) (size_le P.hM P.szM)
     have total := FinancialTrade.FinancialEffect.trans balance effect
     change SettleEffect (Market.read (b.sPreCpi hCpi) (b.dataPtr 1))
       (Market.read post (b.dataPtr 1)) at total
     rw [dmp_mkt_mem (b.sPreCpi_mem hCpi) (b.dataPtr 1)] at total
-    obtain ⟨ins, buf⟩ := effect_shapes total P.rdM read
-    apply tracked_laws_of_selected old new P.hM rb.lookup
-      (mktInsStepLaw_of_insSettleShape ins) (mktBufStepLaw_of_settleChargeRecord ins buf) _ live1 live2 zero
-    intro other
+    refine tracked_laws_of_settleEffect old new P.hM rb.lookup P.rdM
+      (rb.readStruct (svm_codec Market) (size_le P.hM P.szM)) total (fun other => ?_) live1 live2 zero
     have tailSlot (j : Fin 7) (hj : j = 3 ∨ j = 5) (x : Ptr)
-        (hx : inSpanNat (b.slotPtr j.val) (88 + (b.acct j).data.size) x) : post.mem x = feeOut.mem x := by
-      apply mem_clean (ds1 := []) (tailMem.weaken fun _ => Or.inl ∘ Or.inl)
-        (Nat.lt_of_lt_of_le j.isLt b.hLen) (b.hNonDup j (hnd j)) nofun (Or.inl ?_) (Nat.le_refl _) hx
-      intro hit
-      rcases List.mem_append.mp hit with hit | hit
-      · simp only [List.mem_cons, List.not_mem_nil, or_false] at hit
-        rcases hj with rfl | rfl
-        all_goals rcases hit with hit | hit | hit
-        all_goals omega
-      · have eq := exSlots j.val hit
-        rcases hj with rfl | rfl
-        all_goals omega
+        (hx : inSpanNat (b.slotPtr j.val) (88 + (b.acct j).data.size) x) : post.mem x = feeOut.mem x :=
+      mem_clean (ds1 := []) (tailMem.weaken fun _ => Or.inl ∘ Or.inl)
+        (Nat.lt_of_lt_of_le j.isLt b.hLen) (b.hNonDup j (hnd j)) nofun (Or.inl fun hit => by
+          rcases List.mem_append.mp hit with hit | hit
+          · simp only [List.mem_cons, List.not_mem_nil, or_false] at hit
+            rcases hj with rfl | rfl
+            all_goals rcases hit with hit | hit | hit
+            all_goals omega
+          · have := exSlots j.val hit
+            rcases hj with rfl | rfl
+            all_goals omega) (Nat.le_refl _) hx
     by_cases tokenSlot : key = b.key 3 ∨ key = b.key 5
     · have kept (j : Fin 7) (hj : j = 3 ∨ j = 5) (same : key = b.key j) : InsBufFieldsEq tracked1 tracked2 := by
         obtain ⟨a, lookup, data⟩ := FinancialLiquidation.fee_token_slot_keep P pf hnd policy hi roomFee cert
           (congrArg PortfolioHeader.capital header) (congrArg Leg.lockedMm (legs i hi)) metadata bound vm feeRun
           j hj tracked1 (same ▸ old) live1 (tailSlot j hj)
-        have equal : a = tracked2 := Option.some.inj (lookup.symm.trans (same ▸ new))
-        exact insBufFieldsEq_of_market_eq (by rw [← equal, data])
+        exact insBufFieldsEq_of_market_eq
+          (congrArg Market.readBytes ((Option.some.inj (lookup.symm.trans (same ▸ new))) ▸ data))
       exact tokenSlot.elim (kept 3 (Or.inl rfl)) (kept 5 (Or.inr rfl))
-    let dirty (k : Pubkey) : Prop :=
-      (k = b.key 1 ∨ ∃ a, c.accts k = some a ∧ ¬ isLiveMktAcct w.progId a) ∨ k = b.key 3 ∨ k = b.key 5
-    have notMkt (j : Nat) (hj : j < metas.length) {sz : Nat}
+    have nonKey {j : Nat} (hj : j < metas.length) {sz : Nat}
         (size : (c.acctOrEmpty (metas[j]'hj).key).data.size = sz)
-        (different : sz ≠ MktOff.size.toNat) (positive : 0 < sz) : dirty (metas[j]'hj).key := by
-      obtain ⟨a, lookup⟩ : ∃ a, c.accts (metas[j]'hj).key = some a :=
-        Option.ne_none_iff_exists'.mp fun missing => by
-          simp only [Chain.acctOrEmpty, missing] at size
-          exact absurd size.symm (Nat.ne_of_gt positive)
-      exact .inl (.inr ⟨a, lookup, fun live =>
-        different ((acctOrEmpty_eq_of_lookup lookup ▸ size).symm.trans live.2.1)⟩)
+        (different : sz ≠ MktOff.size.toNat) : (metas[j]'hj).key ≠ key := fun eq =>
+      different (size.symm.trans ((congrArg (fun k => (c.acctOrEmpty k).data.size) eq).trans
+        ((acctOrEmpty_eq_of_lookup old).symm ▸ live1.2.1)))
     have dataKeys (j : Nat) (hj : j < metas.length) (member : j ∈ [0, 1, 2] ++ ex) :
-        dirty (metas[j]'hj).key := by
+        (metas[j]'hj).key ≠ key := by
       rcases List.mem_append.mp member with member | member
       · simp only [List.mem_cons, List.not_mem_nil, or_false] at member
         rcases member with rfl | rfl | rfl
-        · exact notMkt 0 hj (acctOrEmpty_eq_of_lookup P.hD ▸ P.szD) (by decide) (by decide)
-        · exact .inl (.inl rfl)
-        · exact notMkt 2 hj (acctOrEmpty_eq_of_lookup P.hP ▸ P.szP) (by decide) (by decide)
-      · exact notMkt j hj (extra j hj member) (by decide) (by decide)
+        · exact nonKey hj (acctOrEmpty_eq_of_lookup P.hD ▸ P.szD) (by decide)
+        · exact other.symm
+        · exact nonKey hj (acctOrEmpty_eq_of_lookup P.hP ▸ P.szP) (by decide)
+      · exact nonKey hj (extra j hj member) (by decide)
     have frame := accountFrame_of_avoid bounds (b.sPreCpi_mem hCpi) (FS.foot.trans_union tailMem)
       ((((slotsAvoid_nat_data (b := b) fun j hj m => dataKeys j hj (List.mem_append_left ex m)).union
         (SlotsAvoid.of_dirtySlots fun j m => (FS.hdsS j.val m).elim
-          (fun e => Or.inr (Or.inl (congrArg b.key (Fin.ext e))))
-          (fun e => Or.inr (Or.inr (congrArg b.key (Fin.ext e)))))).union
-        (slotsAvoid_below_accounts (pid := w.progId) bounds dirty)).union (slotsAvoid_nat_data (b := b) dataKeys))
-    have clean : ¬ dirty key := by
-      rintro ((selected | ⟨a, lookup, nonlive⟩) | source | dest)
-      · exact other selected
-      · exact nonlive ((Option.some.inj (lookup.symm.trans old)) ▸ live1)
-      · exact tokenSlot (Or.inl source)
-      · exact tokenSlot (Or.inr dest)
-    obtain ⟨a, lookup, -, data, -⟩ := frame.present key tracked1 clean old
-    have equal : a = tracked2 := Option.some.inj (lookup.symm.trans new)
-    exact insBufFieldsEq_of_market_eq (by rw [← equal, data])
+          (fun e eq => tokenSlot (Or.inl (eq.symm.trans (congrArg b.key (Fin.ext e)))))
+          (fun e eq => tokenSlot (Or.inr (eq.symm.trans (congrArg b.key (Fin.ext e))))))).union
+        (slotsAvoid_below_accounts (pid := w.progId) bounds (· ≠ key))).union (slotsAvoid_nat_data (b := b) dataKeys))
+    obtain ⟨a, lookup, -, data, -⟩ := frame.present key tracked1 (fun h => h rfl) old
+    exact insBufFieldsEq_of_market_eq (congrArg Market.readBytes ((Option.some.inj (lookup.symm.trans new)) ▸ data))
   by_cases mode1 : mode = 1
   · subst mode
     obtain ⟨nine, lq, lo, cursor, -, guards, oi, rest⟩ := liqTail_mode1_split _ _ _ _ _ _ _ _ _ _ _ _ _ tail
-    have feeHdr : AccMemUnchanged b.sPre feeOut (b.slotPtr 0) 88 := fun x hx =>
-      (feePreHdr 0 (by decide) x hx).symm
     obtain ⟨b8, rfl, ts⟩ := takeover_accounts b.hB hCpi b hnd (FS.agree6 hnd)
-      (b.slot_hdr_info_of_unchanged (hnd 0) feeHdr).1 num nine pf (size_le P.hD P.szD)
-        (size_le P.hM P.szM) (size_le P.hP P.szP) cursor guards
+      (b.slot_hdr_info_of_unchanged (hnd 0) fun x hx => (feePreHdr 0 (by decide) x hx).symm).1 num nine pf
+      (size_le P.hD P.szD) (size_le P.hM P.szM) (size_le P.hP P.szP) cursor guards
     obtain ⟨oQ, oldQ, typedQ, -, -⟩ := ts.account
     have zQ : oQ.data.size = PflOff.size.toNat := portfolioLayout_totalSize ▸ typedQ.2.1
     obtain ⟨out, -⟩ := mode1_rest pf hi ts.frame FS.room rest
-    have victim {x : Ptr} (hit : TypedKernelInvPfl.PflFoot
-        (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 2) x) : DirtyData b [0, 1, 2, 7] x := by
-      obtain ⟨j, hj, hit, ndj, span⟩ := dirty_lift (pflFoot_inDirty b hnd P hit)
-      exact ⟨j, hj, List.mem_append_left [7] hit, ndj, span⟩
-    have tailMem : MemStackOr feeOut post (DirtyData b ([0, 1, 2] ++ [7])) :=
-      out.2.2.2.weaken fun x hx => hx.elim victim fun h =>
+    have victim {x : Ptr} (hit : TypedKernelInvPfl.PflFoot (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 2) x) :
+        DirtyData b [0, 1, 2, 7] x :=
+      let ⟨j, hj, hit, ndj, span⟩ := dirty_lift (pflFoot_inDirty b hnd P hit)
+      ⟨j, hj, List.mem_append_left [7] hit, ndj, span⟩
+    exact finish [7] (fun _ => List.mem_singleton.mp)
+      (out.2.2.2.weaken fun x hx => hx.elim victim fun h =>
         h.elim (victim ∘ .inl) fun h => h.elim (victim ∘ .inr ∘ .inl)
-          (span7_dirty b8 ts.canonical (acctOrEmpty_eq_of_lookup oldQ ▸ zQ))
-    exact finish [7] (fun _ => List.mem_singleton.mp) tailMem
+          (span7_dirty b8 ts.canonical (acctOrEmpty_eq_of_lookup oldQ ▸ zQ)))
       (FinancialLiquidation.mode1_effect pf hi ts.frame FS.room rest)
-      (fun j hj member => by
-        have eq : j = 7 := List.mem_singleton.mp member
-        subst j
-        exact acctOrEmpty_eq_of_lookup oldQ ▸ zQ)
+      fun _ _ member => (List.mem_singleton.mp member) ▸ (acctOrEmpty_eq_of_lookup oldQ ▸ zQ)
   · rw [liqTail_mode0 _ _ _ _ _ _ _ mode _ _ _ _ _ i mode1] at tail
-    obtain ⟨ident, -, frame, -, -⟩ := mode0_id_frame_gsum pf hi side _ cur
-      (FS.room.mono (by omega)) tail
+    obtain ⟨ident, -, frame, -, -⟩ := mode0_id_frame_gsum pf hi side _ cur (FS.room.mono (by omega)) tail
     have live : (Market.read feeOut (b.dataPtr 1)).status = STATUS_ACTIVE ∨
         (Market.read feeOut (b.dataPtr 1)).status = STATUS_WINDDOWN := by
-      obtain ⟨⟨R, A, -, -, status, -⟩, -⟩ := balance
-      rcases status with same | flip
-      · exact Or.inl (same.trans active0)
-      · exact Or.inr flip.2
+      obtain ⟨⟨_, _, -, -, status, -⟩, -⟩ := balance
+      exact status.elim (fun same => Or.inl (same.trans active0)) (fun flip => Or.inr flip.2)
     exact finish [] nofun (frame.weaken fun _ hit => dirty_lift (pflFoot_inDirty b hnd P hit))
-      (FinancialLiquidation.mode0_effect pf hi side _ cur
-        (FS.room.mono (by omega)) live tail) (fun _ _ member => nomatch member)
+      (FinancialLiquidation.mode0_effect pf hi side _ cur (FS.room.mono (by omega)) live tail)
+      fun _ _ member => nomatch member
 
 /-- All 21 compiled handlers satisfy both laws for every tracked live market.
 No Core financial record or buffer execution certificate is a premise. -/
@@ -1129,28 +1055,26 @@ theorem compiled_core_liveOp_tracked_market_ins_buf_laws (w : TypedWorld)
     (new : (commitTx c metas sg post).accts trackedKey = some m2)
     (live1 : isLiveMktAcct w.progId m1) (live2 : isLiveMktAcct w.progId m2)
     (zero : ResolvedFrontedZero m1) :
-    MktInsStepLaw w.progId sg m1 m2 ∧ MktBufStepLaw w.progId sg m1 m2 ∧ ResolvedFrontedZero m2 := by
-  cases op with
-  | depositInsurance =>
-    exact compiled_depositInsurance_tracked_laws bounds policy w.hProgNe2022 run old new live1 live2 zero
-  | withdrawInsurance =>
-    exact compiled_withdrawInsurance_tracked_laws bounds policy w.hProgNe2022 run old new live1 live2 zero
-  | refreshLeg => exact compiled_refreshLeg_tracked_laws bounds run old new live1 live2 zero
-  | trade => exact compiled_trade_tracked_laws w bounds run old new live1 live2 zero
-  | liquidate =>
-    exact compiled_liquidate_tracked_laws w bounds inv policy h22 signer scope run old new live1 live2 zero
-  | clearDeadLeg => exact compiled_clearDeadLeg_tracked_laws w bounds run old new live1 live2 zero
-  | startWindDown => exact compiled_startWindDown_tracked_laws bounds run old new live1 live2 zero
-  | resolveMarket => exact compiled_resolveMarket_tracked_laws bounds run old new live1 live2 zero
-  | claimResolved => exact compiled_claimResolved_tracked_laws w bounds run old new live1 live2 zero
-  | tradeWithMatcher =>
-    exact compiled_tradeWithMatcher_tracked_laws w bounds policy run old new live1 live2 zero
-  | depositBuffer =>
-    exact compiled_depositBuffer_tracked_laws bounds policy w.hProgNe2022 run old new live1 live2 zero
-  | withdrawBuffer =>
-    exact compiled_withdrawBuffer_tracked_laws bounds policy w.hProgNe2022 run old new live1 live2 zero
-  | _ =>
-    exact compiled_frame_tracked_market_ins_buf_laws trackedKey _ (by simp)
+    MktInsStepLaw w.progId sg m1 m2 ∧ MktBufStepLaw w.progId sg m1 m2 ∧ ResolvedFrontedZero m2 :=
+  match op with
+  | .depositInsurance =>
+    compiled_depositInsurance_tracked_laws bounds policy w.hProgNe2022 run old new live1 live2 zero
+  | .withdrawInsurance =>
+    compiled_withdrawInsurance_tracked_laws bounds policy w.hProgNe2022 run old new live1 live2 zero
+  | .refreshLeg => compiled_refreshLeg_tracked_laws bounds run old new live1 live2 zero
+  | .trade => compiled_trade_tracked_laws w bounds run old new live1 live2 zero
+  | .liquidate =>
+    compiled_liquidate_tracked_laws w bounds inv policy h22 signer scope run old new live1 live2 zero
+  | .clearDeadLeg => compiled_clearDeadLeg_tracked_laws w bounds run old new live1 live2 zero
+  | .startWindDown => compiled_startWindDown_tracked_laws bounds run old new live1 live2 zero
+  | .resolveMarket => compiled_resolveMarket_tracked_laws bounds run old new live1 live2 zero
+  | .claimResolved => compiled_claimResolved_tracked_laws w bounds run old new live1 live2 zero
+  | .tradeWithMatcher => compiled_tradeWithMatcher_tracked_laws w bounds policy run old new live1 live2 zero
+  | .depositBuffer => compiled_depositBuffer_tracked_laws bounds policy w.hProgNe2022 run old new live1 live2 zero
+  | .withdrawBuffer => compiled_withdrawBuffer_tracked_laws bounds policy w.hProgNe2022 run old new live1 live2 zero
+  | .initDex | .createMarket | .updateOracle | .initPortfolio | .depositCollateral
+  | .withdrawCollateral | .claimReward | .closeAccount | .setPortfolioMatcher =>
+    compiled_frame_tracked_market_ins_buf_laws trackedKey _ (by simp)
       bounds policy h22 w.hProgNe2022 run old new live1 live2 zero
 
 open InsuranceModule LeanSVM.Verify.MathSpecs
@@ -1177,21 +1101,15 @@ theorem compiled_bufferDeposit_fair {input : Ptr} {s s' : SvmState}
     TypedBufferMintExact.compiled_bufferDeposit_pricing_and_cpi room hi kind run
   refine ⟨a, parsed, fun hL hLink hCore => ?_⟩
   obtain ⟨hBuf, hTot, -, -⟩ := post hL hLink hCore
-  refine ⟨hBuf, ?_, ?_⟩
+  refine ⟨hBuf, ?_, fun hPos => ?_⟩
   · rw [hTot]
     by_cases h0 : s.readU64 (a.pool.dataPtr + InsPoolOff.totalShares) = 0
-    · rw [h0]
-      exact Nat.zero_le _
-    · rw [(facts.totalPos h0).2.2]
-      exact Nat.le_add_right _ _
-  · intro hPos
-    have hNe : s.readU64 (a.pool.dataPtr + InsPoolOff.totalShares) ≠ 0 := fun h0 => by
-      simp [h0] at hPos
-    obtain ⟨_, hMint, hNew⟩ := facts.totalPos hNe
-    rw [hTot, hNew, hMint, Nat.mul_add, Nat.add_mul]
-    refine Nat.add_le_add_left ?_ _
-    rw [Nat.mul_comm (s.readU64 (a.ix.ptr + 1)).toNat]
-    exact Nat.mul_div_le _ _
+    · simp [h0]
+    · exact (facts.totalPos h0).2.2 ▸ Nat.le_add_right _ _
+  · obtain ⟨_, hMint, hNew⟩ := facts.totalPos fun h0 => by simp [h0] at hPos
+    rw [hTot, hNew]
+    exact (LeanSVM.Verify.SharePoolAuto.deposit_floor_nonDilutive (Nat.le_refl _)
+      (hMint.trans (by rw [Nat.mul_comm]))).2
 
 /-- The InsuranceModule projection reads cash, fronting, exact shares and resolution status. -/
 def moduleInsState (s : SvmState) (market pool : AccountView) : Nat × Nat × Nat × Bool :=
@@ -1233,16 +1151,15 @@ theorem poolInsuranceStep_refines {pid pool key : Pubkey} {cap : Nat} {a b : Nat
   | @modDeposit input s post a room hi kind run parse _ core _ init layout link contract =>
     obtain ⟨n, pool, r, o, d, m, t, q, v, tp, c, ix, pid, hp, hn, hl, h1, h2, h3, h4, h5, h6, h7, h8, h9,
       _, _, _, _, _, _, _, ref⟩ := compiled_insDeposit_refines_insPoolStep room hi kind run
-    cases parse.unique (a := a) (b := ⟨n, pool, r, o, d, m, t, q, v, tp, c, ix, pid⟩)
+    cases parse.unique (b := ⟨n, pool, r, o, d, m, t, q, v, tp, c, ix, pid⟩)
       ⟨hp, hn, hl, h1, h2, h3, h4, h5, h6, h7, h8, h9⟩
     subst core
-    have facts := ref layout link contract
-    obtain ⟨_, _, _, _, front, _, _, _, _, _, hM⟩ := facts
+    obtain ⟨_, _, _, _, front, _, _, _, _, _, hM⟩ := ref layout link contract
     exact ⟨.single ((hM.resolve_left fun h => absurd h.1 (Nat.ne_of_gt init)).2.2.2.2.2.1 cap), front⟩
   | @modWithdraw input s post a room hi kind run parse _ core _ own len magic mktId burn layout link contract =>
     obtain ⟨n, pool, r, o, d, m, t, q, v, tp, c, ix, pid, hp, hn, hl, h1, h2, h3, h4, h5, h6, h7, h8, h9,
       _, _, _, _, _, _, _, _, _, ref⟩ := compiled_insWithdraw_refines_insPoolStep room hi kind run
-    cases parse.unique (a := a) (b := ⟨n, pool, r, o, d, m, t, q, v, tp, c, ix, pid⟩)
+    cases parse.unique (b := ⟨n, pool, r, o, d, m, t, q, v, tp, c, ix, pid⟩)
       ⟨hp, hn, hl, h1, h2, h3, h4, h5, h6, h7, h8, h9⟩
     subst core
     obtain ⟨_, facts⟩ := ref own len magic mktId layout link contract
@@ -1320,26 +1237,22 @@ theorem poolBufferStep_refines {pid pool key : Pubkey} {a b : BufferState}
     obtain ⟨n, pool, r, o, d, m, t, q, vault, tp, c, ix, pid, hp, hn, hl,
       h1, h2, h3, h4, h5, h6, h7, h8, h9, _, _, _, _, _, _, _, _, _, ref⟩ :=
       (compiled_buffer_pool_withdraw_cpi_op25 room hi kind run).1
-    cases parse.unique (a := v) (b := ⟨n, pool, r, o, d, m, t, q, vault, tp, c, ix, pid⟩)
+    cases parse.unique (b := ⟨n, pool, r, o, d, m, t, q, vault, tp, c, ix, pid⟩)
       ⟨hp, hn, hl, h1, h2, h3, h4, h5, h6, h7, h8, h9⟩
     subst core
-    dsimp only at cash shares
-    obtain ⟨payout, facts⟩ := ref own len magic mktId layout link contract
-    obtain ⟨_, hb, hr, hS, _, price, pay, hcash, _, hshares, _⟩ := facts
-    dsimp only at retain
+    dsimp only at cash shares retain
+    obtain ⟨payout, _, _, _, _, _, price, _, hcash, _, hshares, _⟩ :=
+      ref own len magic mktId layout link contract
     have burn : (s.readU64 (ix.ptr + 1)).toNat ≤ a.totalShares := by omega
-    have prop : payout.toNat * a.totalShares ≤ (s.readU64 (ix.ptr + 1)).toNat * a.cash := by
-      rw [shares, cash]
-      exact Nat.le_trans (Nat.mul_le_mul_right _ price.1) (Nat.div_mul_le_self _ _)
-    have funded : payout.toNat ≤ a.cash := by omega
     refine ⟨combinedBufStep_refines_bufferTrace combined, ?_, ?_, rfl⟩
     · dsimp only [moduleBufPost]
       rw [hshares, ← shares]
       omega
     · dsimp only [moduleBufPost]
       rw [hshares, hcash, ← cash, ← shares]
-      exact bufferTrace_withdraw_nav_monotone (.refl a)
-        (.withdraw _ _ burn funded prop) _ _ burn funded prop
+      exact LeanSVM.Verify.SharePoolAuto.withdraw_capped_nonDilutive burn (by
+        rw [shares, cash]
+        exact price.1)
 
 /-- A tracked compiled execution contains only transaction and account evidence. -/
 structure CompiledMarketRun (w : TypedWorld) (key : Pubkey) (m1 m2 : ChainAcct) where
@@ -1428,13 +1341,9 @@ theorem insPoolTrace_positive {cap : Nat} {a b : Nat × Nat × Nat × Bool}
 
 private theorem insurance_view_zero {a b : PoolNavState} {cap : Nat}
     (trace : InsPoolTrace cap a.insurance b.insurance) (zero : ResolvedFrontedZero a.market) :
-    ResolvedFrontedZero b.market := by
-  intro resolved
-  have initial : a.insurance.2.2.2 = true → a.insurance.2.1 = 0 := by
-    intro status
-    exact congrArg UInt64.toNat (zero (of_decide_eq_true status))
-  have final := insPoolTrace_res_implies_f_zero trace initial (decide_eq_true resolved)
-  exact UInt64.toNat_inj.mp final
+    ResolvedFrontedZero b.market := fun resolved =>
+  UInt64.toNat_inj.mp (insPoolTrace_res_implies_f_zero trace
+    (fun status => congrArg UInt64.toNat (zero (of_decide_eq_true status))) (decide_eq_true resolved))
 
 /-- Each edge has exact loss accounting, fair non-charge buffer NAV, and the Core fronting-event cap. -/
 def PoolNavEdgeFacts (cap : Nat) (a b : PoolNavState) : Prop :=
@@ -1452,16 +1361,16 @@ theorem compiledCorePoolStep_facts
     b.Good ∧ PoolNavEdgeFacts cap a b := by
   obtain ⟨zero, cash, positive, bufferPositive⟩ := good
   cases step with
-  | core e authority nonzero unsigned bufferAuthority bufferNonzero bufferUnsigned bps shares buffer =>
-    obtain ⟨ins, buf, zero2⟩ := compiled_core_liveOp_tracked_market_ins_buf_laws w key e.op
+  | core e authority nonzero unsigned _ _ _ bps shares buffer =>
+    obtain ⟨ins, -, zero2⟩ := compiled_core_liveOp_tracked_market_ins_buf_laws w key e.op
       e.bounds e.inv e.policy e.token2022 e.signer e.scope e.run e.old e.new e.live1 e.live2 zero
     have result := unsigned_insurance_law_endpoints a.insuranceShares ins e.live1 e.live2
       authority nonzero unsigned zero
     have insurance : InsPoolTrace cap a.insurance b.insurance := by
       simpa only [PoolNavState.insurance, shares, bps] using result.2.1
-    have accounting := buffer_law_accounting a.buffer b.market
     refine ⟨⟨zero2, congrArg BufferState.cash buffer, shares ▸ positive, buffer ▸ bufferPositive⟩,
-      insurance, buffer ▸ accounting.1, fun noCharge => ?_, by simpa only [bps] using result.2.2.2⟩
+      insurance, buffer ▸ (buffer_law_accounting a.buffer b.market).1, fun noCharge => ?_,
+      by simpa only [bps] using result.2.2.2⟩
     rw [buffer] at noCharge ⊢
     have increase : a.buffer.cash ≤ (acctMktBuffer b.market).toNat := by
       dsimp only [bufferLawPost] at noCharge
@@ -1469,19 +1378,17 @@ theorem compiledCorePoolStep_facts
     exact Nat.mul_le_mul_right a.buffer.totalShares increase
   | insuranceModule execution buffer endpoint =>
     obtain ⟨insurance, front⟩ := poolInsuranceStep_refines execution
-    refine ⟨⟨insurance_view_zero insurance zero, endpoint, insPoolTrace_positive insurance positive,
-      buffer ▸ bufferPositive⟩, insurance, buffer ▸ .refl _, fun _ => buffer ▸ Nat.le_refl _, fun inc => ?_⟩
     change (acctMktInsFronted b.market).toNat = (acctMktInsFronted a.market).toNat at front
-    omega
+    exact ⟨⟨insurance_view_zero insurance zero, endpoint, insPoolTrace_positive insurance positive,
+      buffer ▸ bufferPositive⟩, insurance, buffer ▸ .refl _, fun _ => buffer ▸ Nat.le_refl _,
+      fun _ => by omega⟩
   | bufferModule execution insurance endpoint =>
     have insTrace : InsPoolTrace cap a.insurance b.insurance := insurance ▸ .refl _
     obtain ⟨bufferTrace, bufferPositive2, fair, -⟩ := poolBufferStep_refines execution bufferPositive
-    refine ⟨⟨insurance_view_zero insTrace zero, endpoint,
-      insPoolTrace_positive insTrace positive, bufferPositive2⟩, insTrace, bufferTrace, fun _ => fair, ?_⟩
-    intro increase
     have front := congrArg (fun p : Nat × Nat × Nat × Bool => p.2.1) insurance
     change (acctMktInsFronted b.market).toNat = (acctMktInsFronted a.market).toNat at front
-    omega
+    exact ⟨⟨insurance_view_zero insTrace zero, endpoint, insPoolTrace_positive insTrace positive,
+      bufferPositive2⟩, insTrace, bufferTrace, fun _ => fair, fun _ => by omega⟩
 
 /-- Compiled interleavings refine both exact accounting traces for arbitrary existing positive shares.
 Every logged endpoint retains zero resolved fronting and exact buffer cash.
@@ -1501,24 +1408,18 @@ theorem compiled_core_and_pool_trace_nav
       a.buffer.cash + (b.buffer.cumIn - a.buffer.cumIn) =
         b.buffer.cash + (b.buffer.cumOut - a.buffer.cumOut) +
           (b.buffer.cumCharged - a.buffer.cumCharged) := by
-  have initial : a.Good := ⟨zero, cash, positive, bufferPositive⟩
   have composition : InsPoolTrace cap a.insurance b.insurance ∧ BufferTrace a.buffer b.buffer ∧
       b.Good ∧ ∀ edge ∈ log, edge.1.Good ∧ edge.2.Good ∧ PoolNavEdgeFacts cap edge.1 edge.2 := by
     induction trace with
-    | refl => exact ⟨.refl _, .refl _, initial, by simp⟩
-    | @snoc mid last log trace step ih =>
+    | refl => exact ⟨.refl _, .refl _, ⟨zero, cash, positive, bufferPositive⟩, by simp⟩
+    | @snoc mid last _ _ step ih =>
       obtain ⟨ins, buf, good, edges⟩ := ih
       obtain ⟨lastGood, facts⟩ := compiledCorePoolStep_facts step good
-      refine ⟨ins.trans facts.1, bufferTrace_trans buf facts.2.1, lastGood, ?_⟩
-      intro edge member
-      rcases List.mem_append.mp member with old | new
-      · exact edges edge old
-      · have equal : edge = (mid, last) := List.mem_singleton.mp new
-        subst edge
-        exact ⟨good, lastGood, facts⟩
+      exact ⟨ins.trans facts.1, bufferTrace_trans buf facts.2.1, lastGood, fun edge member =>
+        (List.mem_append.mp member).elim (edges edge) fun h =>
+          (List.mem_singleton.mp h) ▸ ⟨good, lastGood, facts⟩⟩
   obtain ⟨ins, buf, good, edges⟩ := composition
-  refine ⟨ins, buf, good, edges, ?_, bufferTrace_cash_conservation buf⟩
-  intro active1 active2
+  refine ⟨ins, buf, good, edges, fun active1 active2 => ?_, bufferTrace_cash_conservation buf⟩
   have insurance : InsPoolTrace cap
       ((acctMktInsurance a.market).toNat, (acctMktInsFronted a.market).toNat, a.insuranceShares, false)
       ((acctMktInsurance b.market).toNat, (acctMktInsFronted b.market).toNat, b.insuranceShares, false) := by
@@ -1541,14 +1442,14 @@ theorem compiled_insurance_withdraw_exact_share_burn
     (link : s.linkedCalleeProgs = []) (contract : CoreInsWithdrawCpiContract pid s.cpiHandler) :
     (post.readU64 (v.pool.dataPtr + InsPoolOff.totalShares)).toNat =
       (s.readU64 (v.pool.dataPtr + InsPoolOff.totalShares)).toNat - (s.readU64 (v.ix.ptr + 1)).toNat := by
-    obtain ⟨n, pool, r, o, d, m, t, q, vault, tp, c, ix, pid, hp, hn, hl,
-      h1, h2, h3, h4, h5, h6, h7, h8, h9, _, _, _, _, _, _, _, _, _, ref⟩ :=
-      compiled_insWithdraw_refines_insPoolStep room hi kind run
-    cases parse.unique (a := v) (b := ⟨n, pool, r, o, d, m, t, q, vault, tp, c, ix, pid⟩)
-      ⟨hp, hn, hl, h1, h2, h3, h4, h5, h6, h7, h8, h9⟩
-    subst core
-    obtain ⟨payout, facts⟩ := ref own len magic mktId layout link contract
-    exact facts.2.2.2.2.2.2.2.2.2.1
+  obtain ⟨n, pool, r, o, d, m, t, q, vault, tp, c, ix, pid, hp, hn, hl,
+    h1, h2, h3, h4, h5, h6, h7, h8, h9, _, _, _, _, _, _, _, _, _, ref⟩ :=
+    compiled_insWithdraw_refines_insPoolStep room hi kind run
+  cases parse.unique (b := ⟨n, pool, r, o, d, m, t, q, vault, tp, c, ix, pid⟩)
+    ⟨hp, hn, hl, h1, h2, h3, h4, h5, h6, h7, h8, h9⟩
+  subst core
+  obtain ⟨_, facts⟩ := ref own len magic mktId layout link contract
+  exact facts.2.2.2.2.2.2.2.2.2.1
 
 /-- The compiled buffer withdrawal burns exactly the instruction's share count, including queued claims. -/
 theorem compiled_buffer_withdraw_exact_share_burn
@@ -1566,14 +1467,14 @@ theorem compiled_buffer_withdraw_exact_share_burn
     (link : s.linkedCalleeProgs = []) (contract : CoreBufWithdrawCpiContract pid s.cpiHandler) :
     (post.readU64 (v.pool.dataPtr + InsPoolOff.totalShares)).toNat =
       (s.readU64 (v.pool.dataPtr + InsPoolOff.totalShares)).toNat - (s.readU64 (v.ix.ptr + 1)).toNat := by
-    obtain ⟨n, pool, r, o, d, m, t, q, vault, tp, c, ix, pid, hp, hn, hl,
-      h1, h2, h3, h4, h5, h6, h7, h8, h9, _, _, _, _, _, _, _, _, _, ref⟩ :=
-      (compiled_buffer_pool_withdraw_cpi_op25 room hi kind run).1
-    cases parse.unique (a := v) (b := ⟨n, pool, r, o, d, m, t, q, vault, tp, c, ix, pid⟩)
-      ⟨hp, hn, hl, h1, h2, h3, h4, h5, h6, h7, h8, h9⟩
-    subst core
-    obtain ⟨payout, facts⟩ := ref own len magic mktId layout link contract
-    exact facts.2.2.2.2.2.2.2.2.2.1
+  obtain ⟨n, pool, r, o, d, m, t, q, vault, tp, c, ix, pid, hp, hn, hl,
+    h1, h2, h3, h4, h5, h6, h7, h8, h9, _, _, _, _, _, _, _, _, _, ref⟩ :=
+    (compiled_buffer_pool_withdraw_cpi_op25 room hi kind run).1
+  cases parse.unique (b := ⟨n, pool, r, o, d, m, t, q, vault, tp, c, ix, pid⟩)
+    ⟨hp, hn, hl, h1, h2, h3, h4, h5, h6, h7, h8, h9⟩
+  subst core
+  obtain ⟨_, facts⟩ := ref own len magic mktId layout link contract
+  exact facts.2.2.2.2.2.2.2.2.2.1
 
 private def positivePoolMarket : ChainAcct :=
   ⟨Pubkey.zero, concreteTypedWorld.progId, 0,
@@ -1593,12 +1494,10 @@ theorem compiled_core_and_pool_trace_nav_positive_witness :
   have live : isLiveMktAcct concreteTypedWorld.progId a.market := by
     unfold isLiveMktAcct
     decide +kernel
-  have zero : ResolvedFrontedZero a.market := resolvedFrontedZero_of_active (by decide +kernel)
-  have cash : a.buffer.cash = (acctMktBuffer a.market).toNat := by decide +kernel
   have trace : CompiledCorePoolTrace concreteTypedWorld Pubkey.zero
-      (acctMktInsuranceAuth a.market) (acctMktBufferAuth a.market) 5000 a [] a :=
-    .refl a
-  have result := compiled_core_and_pool_trace_nav trace zero cash (by decide) (by decide)
+      (acctMktInsuranceAuth a.market) (acctMktBufferAuth a.market) 5000 a [] a := .refl a
+  have result := compiled_core_and_pool_trace_nav trace (resolvedFrontedZero_of_active (by decide +kernel))
+    (by decide +kernel) (by decide) (by decide)
   exact ⟨a, live, rfl, rfl, rfl, by decide, by decide, by decide +kernel, by decide +kernel,
     trace, result.1, result.2.1, result.2.2.1⟩
 
