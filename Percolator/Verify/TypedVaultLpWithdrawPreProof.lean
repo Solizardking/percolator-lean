@@ -11,53 +11,87 @@ set_option autoImplicit false
 namespace Percolator.Verify.TypedVaultLpWithdrawPreProof
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec LeanSVM.Verify.MathSpecs
-open LeanSVM.Verify.TxCommitFrame
-open Percolator Percolator.PercolatorVault
-open Percolator.Verify.TypedShareLedgerTrace
-open Percolator.Verify.TypedShareLedgerVaultWithdraw
-open Percolator.Verify.TypedVaultDepositNoDilution
-open Percolator.Verify.TypedVaultQueueNiSteps
-open Percolator.Verify.TypedVaultQueueNiWithdrawAux
-open Percolator.Verify.TypedVaultLpWithdrawPre
-open Percolator.Verify.TypedVaultLpWithdrawPreAux
+open LeanSVM.Verify.TxCommitFrame LeanSVM.Verify.LinkedCpiAuto
+open Percolator Percolator.PercolatorVault Percolator.Verify.TypedShareLedgerTrace
+open Percolator.Verify.TypedShareLedgerVaultWithdraw Percolator.Verify.TypedVaultDepositNoDilution
+open Percolator.Verify.TypedVaultQueueNiSteps Percolator.Verify.TypedVaultQueueNiWithdrawAux
+open Percolator.Verify.TypedVaultLpWithdrawPre Percolator.Verify.TypedVaultLpWithdrawPreAux
 
-/-- Any `pvWithdrawPreCpi` execution on a serialized transaction yields the exact canonical 11-slot
-bundle, burn bounds, pro-rata cap on THAT EXACT `payout`, `BelowSlot3 b` memory frame, unchanged
-92-byte slot-0 prefix, stack room for `hwCpi`, and `uB2.cpiHandler = hCpi`. -/
-theorem pvWithdrawPreCpi_bounds {vaultProgId : Pubkey} {c : Chain}
+private theorem unlink_ok {α : Type} {m : SolanaM α} (hm : SwapCpiFree m)
+    {s : SvmState} {linked : List (List UInt8)} {a : α}
+    (h : m { s with linkedCalleeProgs := linked } = .ok a { s with linkedCalleeProgs := linked }) :
+    m s = .ok a s := by
+  have h1 := hm.ok s.cpiHandler s.linkedCalleeProgs h
+  cases s
+  exact h1
+
+private theorem readU64_linked (c : Chain) (metas : List TxAccMeta) (sg : List Pubkey)
+    (ix : ByteArray) (progId : Pubkey) (hCpi : VerifyCpiHandler) (linked : List (List UInt8))
+    (p : Ptr) :
+    (serializeTxWithLinkedCpi c metas sg ix progId hCpi linked).readU64 p =
+      (serializeTx c metas sg ix progId).readU64 p := rfl
+
+private theorem readU64_linked_cpi (c : Chain) (metas : List TxAccMeta) (sg : List Pubkey)
+    (ix : ByteArray) (progId : Pubkey) (hCpi : VerifyCpiHandler) (linked : List (List UInt8))
+    (p : Ptr) :
+    (serializeTxWithLinkedCpi c metas sg ix progId hCpi linked).readU64 p =
+      (serializeTxWithCpi c metas sg ix progId hCpi).readU64 p := rfl
+
+private def withdrawEntry_unlink {s : SvmState} {linked : List (List UInt8)}
+    {a : TypedVaultWithdrawExists.Accs}
+    (e : WithdrawEntry ACC_MEM_LO { s with linkedCalleeProgs := linked } a) :
+    WithdrawEntry ACC_MEM_LO s a :=
+  ⟨e.count, e.slice, e.program, unlink_ok (SwapCpiFree.parseIxOnly ACC_MEM_LO) e.parsed, e.enough,
+    unlink_ok (SwapCpiFree.nextCursor a.vault) e.cursor0,
+    unlink_ok (SwapCpiFree.nextCursor a.receipt) e.cursor1,
+    unlink_ok (SwapCpiFree.nextCursor a.owner) e.cursor2,
+    unlink_ok (SwapCpiFree.nextCursor a.destTok) e.cursor3,
+    unlink_ok (SwapCpiFree.nextCursor a.dex) e.cursor4,
+    unlink_ok (SwapCpiFree.nextCursor a.vaultPfl) e.cursor5,
+    unlink_ok (SwapCpiFree.nextCursor a.vaultAuthPda) e.cursor6,
+    unlink_ok (SwapCpiFree.nextCursor a.mint) e.cursor7,
+    unlink_ok (SwapCpiFree.nextCursor a.dexVault) e.cursor8,
+    unlink_ok (SwapCpiFree.nextCursor a.tokProg) e.cursor9,
+    e.markers, e.vaultWritable, e.receiptWritable, e.ownerWritable, e.vaultOwner, e.vaultSize,
+    e.vaultMagic, e.receiptOwner, e.receiptSize, e.receiptMagic, e.receiptVault⟩
+
+/-- Any `pvWithdrawPreCpi` execution on a linked-CPI serialized transaction yields the exact
+canonical 11-slot bundle, burn bounds, pro-rata cap on THAT EXACT `payout`, `BelowSlot3 b`
+memory frame, unchanged 92-byte slot-0 prefix, stack room for `hwCpi`, and `uB2.cpiHandler = hCpi`. -/
+theorem pvWithdrawPreCpi_bounds_linked {vaultProgId : Pubkey} {c : Chain}
     {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
-    {a : TypedVaultWithdrawExists.Accs} {payout mk nm : UInt64} {uB2 : SvmState}
+    {linked : List (List UInt8)} {a : TypedVaultWithdrawExists.Accs}
+    {payout mk nm : UInt64} {uB2 : SvmState}
     (bounds : AgaveTxBounds c metas sg ix)
     (hPre : pvWithdrawPreCpi ACC_MEM_LO
-      (serializeTxWithCpi c metas sg ix vaultProgId hCpi) = .ok (a, payout, mk, nm) uB2) :
+      (serializeTxWithLinkedCpi c metas sg ix vaultProgId hCpi linked) =
+        .ok (a, payout, mk, nm) uB2) :
     ∃ (b : TxSlotBundle c metas sg ix vaultProgId 11) (burn : UInt64),
-      let s0 := serializeTxWithCpi c metas sg ix vaultProgId hCpi
-      (∀ i, b.nonDup i = true) ∧ WritableSlot b 0 ∧
-      a.vault = b.slotPtr 0 ∧ a.receipt = b.slotPtr 1 ∧ a.owner = b.slotPtr 2 ∧
-      a.destTok = b.slotPtr 3 ∧ a.dex = b.slotPtr 4 ∧ a.vaultPfl = b.slotPtr 5 ∧
-      a.vaultAuthPda = b.slotPtr 6 ∧ a.mint = b.slotPtr 7 ∧ a.dexVault = b.slotPtr 8 ∧
-      a.tokProg = b.slotPtr 9 ∧ a.percProg = b.slotPtr 10 ∧
-      burn = byteArrayReadU64 ix 1 ∧ 0 < burn.toNat ∧
+      let s0 := serializeTxWithLinkedCpi c metas sg ix vaultProgId hCpi linked
+      (∀ i, b.nonDup i = true) ∧ WritableSlot b 0 ∧ a.vault = b.slotPtr 0 ∧
+      a.receipt = b.slotPtr 1 ∧ a.owner = b.slotPtr 2 ∧ a.destTok = b.slotPtr 3 ∧
+      a.dex = b.slotPtr 4 ∧ a.vaultPfl = b.slotPtr 5 ∧ a.vaultAuthPda = b.slotPtr 6 ∧
+      a.mint = b.slotPtr 7 ∧ a.dexVault = b.slotPtr 8 ∧ a.tokProg = b.slotPtr 9 ∧
+      a.percProg = b.slotPtr 10 ∧ burn = byteArrayReadU64 ix 1 ∧ 0 < burn.toNat ∧
       burn.toNat ≤ (s0.readU64 (b.dataPtr 0 + PvOff.totalShares)).toNat ∧
       DEAD_PV_SHARES.toNat ≤ (s0.readU64 (b.dataPtr 0 + PvOff.totalShares)).toNat - burn.toNat ∧
       payout.toNat ≤ burn.toNat * vaultNavNat s0 (b.slotPtr 5) /
         (s0.readU64 (b.dataPtr 0 + PvOff.totalShares)).toNat ∧
       uB2.readU64 (b.dataPtr 0 + PvOff.totalShares) =
         s0.readU64 (b.dataPtr 0 + PvOff.totalShares) - burn ∧
-      MemStackOr b.sPre uB2 (BelowSlot3 b) ∧
-      AccMemUnchanged b.sPre uB2 (b.slotPtr 0) 92 ∧
+      MemStackOr b.sPre uB2 (BelowSlot3 b) ∧ AccMemUnchanged b.sPre uB2 (b.slotPtr 0) 92 ∧
       1264 ≤ uB2.stackSp.toNat ∧ uB2.stackSp.toNat ≤ STACK_MEM_HI.toNat ∧
       uB2.cpiHandler = hCpi := by
-  let s0 := serializeTxWithCpi c metas sg ix vaultProgId hCpi
-  have hV := serializeTxWithCpi_valid_input_of_bounds c metas sg ix vaultProgId hCpi bounds
+  let s0 := serializeTxWithLinkedCpi c metas sg ix vaultProgId hCpi linked
+  have hV := serializeTxWithLinkedCpi_valid_input_of_bounds c metas sg ix vaultProgId hCpi linked bounds
   have parsed := hV.parseIxOnly_valid
   obtain ⟨a0, entry, slot, uClk, hClk, hNavRun⟩ := pvWithdrawPreCpi_entry hPre
   obtain ⟨b, hNd, ev, er, eo, ed, edx, epfl, eauth, em, edv, etp, eperc⟩ :=
-    withdrawBundleAll bounds entry
+    withdrawBundleAll bounds (withdrawEntry_unlink entry)
   have evD : a0.vault.dataPtr = b.dataPtr 0 := congrArg AccountView.dataPtr ev
   have hClkFr := withdraw_clk_frame (s0 := s0) rfl hClk
-  have hSz0 := slot_len_eq b hNd 0 (ev ▸ entry.vaultSize)
-  have hSz1 := slot_len_eq b hNd 1 (er ▸ entry.receiptSize)
+  have hSz0 := slot_len_eq_pre b hNd 0 ((readU64_linked ..).symm.trans (ev ▸ entry.vaultSize))
+  have hSz1 := slot_len_eq_pre b hNd 1 ((readU64_linked ..).symm.trans (er ▸ entry.receiptSize))
   have hVSpan : SpanValid (b.dataPtr 0) PvOff.size :=
     slot_data_spanValid b hNd 0 (Nat.le_of_eq hSz0.symm)
   have hRSpan : SpanValid (b.dataPtr 1) PvRecOff.size :=
@@ -117,7 +151,7 @@ theorem pvWithdrawPreCpi_bounds {vaultProgId : Pubkey} {c : Chain}
       fun off hFit => by
         have hSub := hPflSpan.field_noWrap hFit
         have hEq := belowSlot3_readU64 b hNd hB3 (p := b.dataPtr 5 + off) (by omega) (by omega)
-        exact hEq.trans (serializeTxWithCpi_readU64 ..).symm
+        exact hEq.trans (readU64_linked ..).symm
     unfold vaultNavNat
     rw [hRd PflOff.capital (by decide), hRd PflOff.totalLockedMm (by decide)]
   have hCapEq := loadFreshPvNav_totCap hUpLo hUpHi (epfl ▸ hPflSpan) hNavOk
@@ -152,7 +186,7 @@ theorem pvWithdrawPreCpi_bounds {vaultProgId : Pubkey} {c : Chain}
     exact h9
   have hBurnS0 : s0.readU64 (entry.slice.ptr + 1) = byteArrayReadU64 ix 1 := by
     rw [hPtrEq]
-    exact (serializeTxWithCpi_readU64 ..).trans
+    exact (readU64_linked ..).trans
       (serializeTx_ix_readU64 bounds (AccMemUnchanged.refl _ _ _) (off := 1) hIx9)
   have hBurnEq : aligned.readU64 (entry.slice.ptr + 1) = s0.readU64 (entry.slice.ptr + 1) := by
     have hSlot3 : (b.slotPtr 3).toNat ≤ (afterAccsPtr ACC_MEM_LO b.specs).toNat := by
@@ -167,7 +201,7 @@ theorem pvWithdrawPreCpi_bounds {vaultProgId : Pubkey} {c : Chain}
       u64_add_ofNat_toNat_noWrap (by change _ + 1 < 2 ^ 64
                                      omega)
     exact (belowSlot3_readU64 b hNd hAlB3 (p := entry.slice.ptr + 1) (by omega) (by omega)).trans
-      (serializeTxWithCpi_readU64 ..).symm
+      (readU64_linked ..).symm
   have hTotEq : aligned.readU64 (b.dataPtr 0 + PvOff.totalShares) =
       s0.readU64 (b.dataPtr 0 + PvOff.totalShares) :=
     hFrAl.readU64_outside hVSpan (by decide) (fun x hx hw => by
@@ -203,7 +237,13 @@ theorem pvWithdrawPreCpi_bounds {vaultProgId : Pubkey} {c : Chain}
     apply_post_frame (hCpi := hCpi) hNd ev er eo hSz0 hSz1 hVSpan hFrAlPre hB1Fr
       (by have := hB1St.1
           omega) (by have := hB1St.2
-                     omega) (hBurnEq ▸ hAppRun) (by rw [hTot1, evD, hTotEq, hBurnEq])
+                     omega) (hBurnEq ▸ hAppRun) (by
+        rw [hTot1, evD, hTotEq, hBurnEq]
+        change _ = (serializeTxWithCpi c metas sg ix vaultProgId hCpi).readU64 _ - _
+        rw [← readU64_linked_cpi c metas sg ix vaultProgId hCpi linked])
+  have hSh2L : uB2.readU64 (b.dataPtr 0 + PvOff.totalShares) =
+      s0.readU64 (b.dataPtr 0 + PvOff.totalShares) - s0.readU64 (entry.slice.ptr + 1) :=
+    hSh2.trans (congrArg (fun v => v - _) (readU64_linked_cpi ..).symm)
   have hAppSt := applyWithdraw_stackStep (by have := hB1St.1
                                              omega) (by have := hB1St.2
                                                         omega) hAppRun
@@ -212,19 +252,46 @@ theorem pvWithdrawPreCpi_bounds {vaultProgId : Pubkey} {c : Chain}
       (Percolator.Verify.TypedVaultQueueNiWithdrawCfg.getClockSlot_cpi
         (by change 40 ≤ STACK_MEM_HI.toNat
             decide) hClk)))
+  have hSpLo2 : 1264 ≤ uB2.stackSp.toNat := by
+    have := hB1St.1
+    have := hAppSt.1
+    omega
+  have hSpHi2 : uB2.stackSp.toNat ≤ STACK_MEM_HI.toNat := by
+    have := hB1St.2
+    have := hAppSt.2
+    omega
   exact ⟨b, s0.readU64 (entry.slice.ptr + 1), hNd, hWrt0, ev, er, eo, ed, edx, epfl, eauth, em,
     edv, etp, eperc, hBurnS0, by simpa only [hBurnEq] using hBurnPos, hBurnLe, hDead', hPayLe',
-    hSh2, hB2B3, hHdr0, by have := hB1St.1
-                           have := hAppSt.1
-                           omega,
-    by have := hB1St.2
-       have := hAppSt.2
-       omega, hU2Cpi⟩
-
+    hSh2L, hB2B3, hHdr0, hSpLo2, hSpHi2, hU2Cpi⟩
+/-- Specialization of `pvWithdrawPreCpi_bounds_linked` to `linked = []` (`serializeTxWithCpi`). -/
+theorem pvWithdrawPreCpi_bounds {vaultProgId : Pubkey} {c : Chain}
+    {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
+    {a : TypedVaultWithdrawExists.Accs} {payout mk nm : UInt64} {uB2 : SvmState}
+    (bounds : AgaveTxBounds c metas sg ix)
+    (hPre : pvWithdrawPreCpi ACC_MEM_LO
+      (serializeTxWithCpi c metas sg ix vaultProgId hCpi) = .ok (a, payout, mk, nm) uB2) :
+    ∃ (b : TxSlotBundle c metas sg ix vaultProgId 11) (burn : UInt64),
+      let s0 := serializeTxWithCpi c metas sg ix vaultProgId hCpi
+      (∀ i, b.nonDup i = true) ∧ WritableSlot b 0 ∧ a.vault = b.slotPtr 0 ∧
+      a.receipt = b.slotPtr 1 ∧ a.owner = b.slotPtr 2 ∧ a.destTok = b.slotPtr 3 ∧
+      a.dex = b.slotPtr 4 ∧ a.vaultPfl = b.slotPtr 5 ∧ a.vaultAuthPda = b.slotPtr 6 ∧
+      a.mint = b.slotPtr 7 ∧ a.dexVault = b.slotPtr 8 ∧ a.tokProg = b.slotPtr 9 ∧
+      a.percProg = b.slotPtr 10 ∧ burn = byteArrayReadU64 ix 1 ∧ 0 < burn.toNat ∧
+      burn.toNat ≤ (s0.readU64 (b.dataPtr 0 + PvOff.totalShares)).toNat ∧
+      DEAD_PV_SHARES.toNat ≤ (s0.readU64 (b.dataPtr 0 + PvOff.totalShares)).toNat - burn.toNat ∧
+      payout.toNat ≤ burn.toNat * vaultNavNat s0 (b.slotPtr 5) /
+        (s0.readU64 (b.dataPtr 0 + PvOff.totalShares)).toNat ∧
+      uB2.readU64 (b.dataPtr 0 + PvOff.totalShares) =
+        s0.readU64 (b.dataPtr 0 + PvOff.totalShares) - burn ∧
+      MemStackOr b.sPre uB2 (BelowSlot3 b) ∧ AccMemUnchanged b.sPre uB2 (b.slotPtr 0) 92 ∧
+      1264 ≤ uB2.stackSp.toNat ∧ uB2.stackSp.toNat ≤ STACK_MEM_HI.toNat ∧
+      uB2.cpiHandler = hCpi := by
+  rw [← serializeTxWithLinkedCpi_nil] at hPre
+  simpa only [serializeTxWithLinkedCpi_nil] using
+    pvWithdrawPreCpi_bounds_linked (linked := []) bounds hPre
+#print axioms pvWithdrawPreCpi_bounds_linked
 #print axioms pvWithdrawPreCpi_bounds
-
 end Percolator.Verify.TypedVaultLpWithdrawPreProof
-
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
   LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedVaultLpWithdrawPreProof."

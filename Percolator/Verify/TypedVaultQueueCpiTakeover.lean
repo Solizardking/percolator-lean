@@ -45,7 +45,7 @@ theorem vault_takeover_dispatch_authentic {cfg : VaultLpConfig} {c : Chain}
       ∃ prePfl postPfl, c.accts cfg.lpPflKey = some prePfl ∧
         c'.accts cfg.lpPflKey = some postPfl ∧
         AuthenticTakeoverKeeperDelta cfg c c' prePfl postPfl ∧
-        VaultTakeoverGateCert postPfl) := by
+        TypedVaultQueueCpiTakeoverGate.VaultTakeoverFeeGateCert postPfl) := by
   let hCpi := calleeLinkedProgramCpiHandler cfg.w.progId Core.dispatch defaultCpiHandler
   have hRO := executeChainTxnWithLinkedCpi_readOnly_eq c cfg.vaultProgId PercolatorVault.dispatch
     metas sg ix hCpi linked (rKey := rKey) (fun m hm hWr hEq =>

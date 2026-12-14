@@ -37,7 +37,7 @@ def LegitimateTradingLoss (cfg : VaultLpConfig) (c c' : Chain) : Prop :=
     VaultLpPortfolioDelta cfg .marketOrTakeover c c' prePfl postPfl) ∨
   (∃ prePfl postPfl, c.accts cfg.lpPflKey = some prePfl ∧ c'.accts cfg.lpPflKey = some postPfl ∧
     AuthenticTakeoverKeeperDelta cfg c c' prePfl postPfl ∧
-    VaultTakeoverGateCert postPfl)
+    TypedVaultQueueCpiTakeoverGate.VaultTakeoverFeeGateCert postPfl)
 
 private theorem step_of_vaultLp_sameShares {cfg : VaultLpConfig} {rKey lpOwner : Pubkey}
     {k : VaultStepKind} {c c' : Chain} {preRec : ChainAcct}

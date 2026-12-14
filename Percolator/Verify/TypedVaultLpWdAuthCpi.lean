@@ -48,8 +48,9 @@ theorem withdraw_authentic_cpi_pos_effects {vaultProgId percProgId : Pubkey} {c 
     payout.toNat ≤ (b.sPre.readU64 (b.dataPtr 5 + PflOff.capital)).toNat ∧
     post.readU64 (b.dataPtr 5 + PflOff.capital) =
       b.sPre.readU64 (b.dataPtr 5 + PflOff.capital) - payout ∧
-    post.readU64 (b.dataPtr 5 + PflOff.totalLockedMm) =
-      b.sPre.readU64 (b.dataPtr 5 + PflOff.totalLockedMm) ∧
+    (∀ off : Nat, off < PflOff.size.toNat →
+      (off < PflOff.capital.toNat ∨ PflOff.capital.toNat + 8 ≤ off) →
+      post.mem (b.dataPtr 5 + UInt64.ofNat off) = b.sPre.mem (b.dataPtr 5 + UInt64.ofNat off)) ∧
     post.readU64 (b.slotPtr 5 + ABI.accDataLenOffset) = PflOff.size ∧
     readPubkey post (b.slotPtr 5 + ABI.accOwnerOffset) = percProgId ∧
     (∀ x : Ptr, (b.slotPtr 0).toNat ≤ x.toNat →
@@ -250,23 +251,15 @@ theorem withdraw_authentic_cpi_pos_effects {vaultProgId percProgId : Pubkey} {c 
       unfold inSpan at hx
       rw [hAdd] at hx
       exact hStSuf x (by omega))
-  have hLockPost : post.readU64 (b.dataPtr 5 + PflOff.totalLockedMm) =
-      b.sPre.readU64 (b.dataPtr 5 + PflOff.totalLockedMm) := by
-    have hLkB : PflOff.totalLockedMm.toNat + 8 ≤ PflOff.size.toNat := by decide
-    have hSzB : PflOff.size.toNat ≤ 10240 := by decide
-    have hDisj : PflOff.totalLockedMm.toNat + 8 ≤ PflOff.capital.toNat ∨
-        PflOff.capital.toNat + 8 ≤ PflOff.totalLockedMm.toNat := by decide
-    have hAdd := u64_add_toNat_noWrap (a := b.dataPtr 5) (b := PflOff.totalLockedMm) (by omega)
-    exact readU64_eq_of_memEqRange (by omega) (fun x hx => by
-      unfold inSpan at hx
-      rw [hAdd] at hx
-      have h8 : (8 : UInt64).toNat = 8 := rfl
-      let k := x.toNat - (b.dataPtr 5).toNat
-      have hxEq : x = b.dataPtr 5 + UInt64.ofNat k :=
-        UInt64.toNat_inj.mp (by rw [u64_add_ofNat_toNat_noWrap (by omega)]
-                                omega)
-      exact (hxEq ▸ hRes.2.2.2.1 k (by omega) (by omega)).trans (hStSuf x (by omega)))
   have hD5 : L.dataPtr (idx 5 ⟨by decide, by decide⟩) = b.dataPtr 5 := rfl
+  have hRestPost : ∀ off : Nat, off < PflOff.size.toNat →
+      (off < PflOff.capital.toNat ∨ PflOff.capital.toNat + 8 ≤ off) →
+      post.mem (b.dataPtr 5 + UInt64.ofNat off) = b.sPre.mem (b.dataPtr 5 + UInt64.ofNat off) := by
+    intro off hLt hOut
+    have hSzB : PflOff.size.toNat ≤ 10240 := by decide
+    have hAdd : (b.dataPtr 5 + UInt64.ofNat off).toNat = (b.dataPtr 5).toNat + off :=
+      u64_add_ofNat_toNat_noWrap (by omega)
+    exact (hD5 ▸ hRes.2.2.2.1 off hLt hOut).trans (hStSuf _ (by omega))
   have hCapRes := hRes.2.2.1
   simp only [↓reduceIte, hD5, hCapSt] at hCapRes
   have hPflLen : post.readU64 (b.slotPtr 5 + ABI.accDataLenOffset) = PflOff.size := by
@@ -279,7 +272,7 @@ theorem withdraw_authentic_cpi_pos_effects {vaultProgId percProgId : Pubkey} {c 
     exact hRes.2.2.2.2.2.1
   have hOrig0 : L0.origLen (idx0 0) = (b.acct 0).data.size :=
     slot_origLen_eq_acct_size b 0 (hNd 0)
-  exact ⟨hCapRes.1, hCapRes.2, hLockPost, hPflLen, hRes.2.2.2.2.1, fun x hLo hHi0 =>
+  exact ⟨hCapRes.1, hCapRes.2, hRestPost, hPflLen, hRes.2.2.2.2.1, fun x hLo hHi0 =>
     (hRes.2.2.2.2.2.2 (idx 0 ⟨by decide, by decide⟩) h0Out x hLo (by
       change x.toNat < (b.slotPtr 0).toNat + 88 + L0.origLen (idx0 0) + 10240
       rw [hOrig0]

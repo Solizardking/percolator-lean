@@ -149,8 +149,9 @@ theorem withdraw_positive_atomic_post_gate_refinement {cfg : VaultLpConfig}
         exact j.isLt)).isDup = false)
     (hTrailMk : 0 < nm → mk = accPtr ACC_MEM_LO (txAccSpecs c pvMetas pvSigners) 11)
     (hPre : pvWithdrawPreCpi ACC_MEM_LO
-      (serializeTxWithCpi c pvMetas pvSigners pvIx cfg.vaultProgId
-        (calleeLinkedProgramCpiHandler cfg.w.progId Core.dispatch defaultCpiHandler)) =
+      (LinkedCpiAuto.serializeTxWithLinkedCpi c pvMetas pvSigners pvIx cfg.vaultProgId
+        (calleeLinkedProgramCpiHandler cfg.w.progId Core.dispatch defaultCpiHandler)
+        [pubkeyToBytes cfg.w.progId]) =
         .ok (a, payout, mk, nm) uB2)
     (hCpiRun : TypedVaultWithdrawExists.hwCpi a payout mk nm uB2 = .ok () post)
     (hPPos : 0 < payout.toNat) :
@@ -168,20 +169,18 @@ theorem withdraw_positive_atomic_post_gate_refinement {cfg : VaultLpConfig}
     obtain ⟨pa, ha, live, _, _⟩ := hOpen
     cases Option.some.inj (ha.symm.trans hPflLk)
     exact ⟨live.1, live.2.1, live.2.2⟩
-  obtain ⟨postPfl, hLk, hEq, hTot, hGate, hNav, hLive'⟩ :=
+  obtain ⟨postPfl, hLk, _, hEq, _, _, _, _, _, hTot, hGate, hNav, hLive'⟩ :=
     withdraw_authentic_pos_post_gate bounds hK0 hK5 hK10 hWr5 hLive hPflLk
       hPflMeta.1 hPflMeta.2.1 hPflMeta.2.2 hRoom hFit hNmLe hTrailNd hTrailMk hPre hCpiRun
   exact ⟨postPfl, hLk, hEq, hTot, hGate hPPos, hNav, hLive'⟩
 
 /-- Authentic full-handler refinement theorem for `handleVaultTakeoverLiquidate` (Op 4):
 runs compiled `PercolatorVault.handleVaultTakeoverLiquidate` under
-`calleeLinkedProgramCpiHandler cfg.w.progId Core.dispatch defaultCpiHandler`, covering
-(a) the Core Op 12 liquidation CPI,
-(b) compiled post-Op-12 `pvCheckTakeoverFee` (`preFee ≤ postFee`, `need ≤ postFee - preFee`),
-(c) the conditional second Core Op 6 `depositCollateral` keeper-fee sweep (`if postFee > preFee`)
-    with exact `lpPfl.capital` credit (`capPostLiq + feeGain`), and
-(d) the compiled post-CPI 10% IM entry cap `(pflOf postPfl).totalIm.toNat ≤ VaultRealizedEquity postPfl / 10`
-on committed `postPfl` with ZERO assumed `hPostTakeoverGates`. -/
+`serializeTxWithLinkedCpi` registering Core (`cfg.w.progId` / `Core.dispatch`), deterministically
+binding `mid`, `preFee`, `postFee`, `capPostLiq`, `feeGain` to the executed pre-CPI (`pre`, `sGap`,
+`s0`) and post-Op-12 (`s1`) states, covering Core Op 12 liquidation CPI, compiled post-Op-12
+`pvCheckTakeoverFee`, conditional Core Op 6 sweep with exact `lpPfl.capital` credit, and the
+committed 10% IM entry cap with ZERO assumed `hPostTakeoverGates`. -/
 theorem takeover_atomic_post_gate_refinement {cfg : VaultLpConfig}
     {c : AccountDb} {prePfl : ChainAcct}
     {pvMetas : List TxAccMeta} {pvSigners : List Pubkey} {pvIx : ByteArray} {tPv : SvmState}
@@ -192,20 +191,36 @@ theorem takeover_atomic_post_gate_refinement {cfg : VaultLpConfig}
     (hOpen : OpenPortfolioAt cfg.w.progId cfg.w.dexKey cfg.vaultAuthPda c cfg.lpPflKey)
     (hPflLk : c.accts cfg.lpPflKey = some prePfl)
     (pvRun : handleVaultTakeoverLiquidate ACC_MEM_LO
-      (serializeTxWithCpi c pvMetas pvSigners pvIx cfg.vaultProgId
-        (calleeLinkedProgramCpiHandler cfg.w.progId Core.dispatch defaultCpiHandler)) =
+      (LinkedCpiAuto.serializeTxWithLinkedCpi c pvMetas pvSigners pvIx cfg.vaultProgId
+        (calleeLinkedProgramCpiHandler cfg.w.progId Core.dispatch defaultCpiHandler)
+        [pubkeyToBytes cfg.w.progId]) =
         .ok () tPv) :
+    let hCpi := calleeLinkedProgramCpiHandler cfg.w.progId Core.dispatch defaultCpiHandler
+    let pre := LinkedCpiAuto.serializeTxWithLinkedCpi c pvMetas pvSigners pvIx cfg.vaultProgId
+      hCpi [pubkeyToBytes cfg.w.progId]
+    let mid := pre.readU64 (bPv.dataPtr 3 + MktOff.marketId)
+    let preFee := pre.readU64 (bPv.dataPtr 5 + 64)
     let c' := commitTx c pvMetas pvSigners tPv
-    ∃ (postPfl : ChainAcct) (mid gap preFee postFee preRaw feeGain capPostLiq : UInt64)
-      (s1 : SvmState),
+    ∃ (postPfl : ChainAcct) (accs qty count gap preRaw : UInt64) (trail : AccountView)
+      (bump : UInt8) (sGap s0 s1 : SvmState),
+      let postFee := s1.readU64 (bPv.dataPtr 5 + 64)
+      let capPostLiq := s1.readU64 (bPv.dataPtr 9 + PflOff.capital)
+      let feeGain := if postFee > preFee then postFee - preFee else 0
       c'.accts cfg.lpPflKey = some postPfl ∧
+      pre.readU8 (bPv.dataPtr 1 + OracleAmmMatcher.AmmOff.paused) = 1 ∧
+      readPubkey pre (AccountView.keyPtr (bPv.slotPtr 1)) =
+        readPubkey pre (bPv.dataPtr 9 + PflOff.matcherCtx) ∧
+      pvTakeoverSpotGap (bPv.dataPtr 1) (bPv.dataPtr 3) (bPv.slotPtr 12) mid pre = .ok gap sGap ∧
+      pvLegRawByMid (bPv.dataPtr 4) mid 0 sGap = .ok preRaw sGap ∧
+      MemStackOr pre s0 (fun _ => False) ∧
+      cpiTakeoverLiquidateSigned (bPv.slotPtr 11) accs qty (AccountView.keyPtr (bPv.slotPtr 0))
+        bump trail count s0 = .ok () s1 ∧
       preFee ≤ postFee ∧
       (∃ (postRaw need : UInt64) (sM : SvmState),
         pvLegRawByMid (bPv.dataPtr 4) mid 0 s1 = .ok postRaw s1 ∧
         postRaw ≤ preRaw ∧
         Math.mulDiv64Ceil (preRaw - postRaw) gap POS_SCALE s1 = .ok need sM ∧
         need ≤ postFee - preFee) ∧
-      feeGain = (if postFee > preFee then postFee - preFee else 0) ∧
       capPostLiq.toNat + feeGain.toNat < 2 ^ 64 ∧
       (pflOf postPfl).capital = capPostLiq + feeGain ∧
       (pflOf postPfl).totalIm.toNat ≤ VaultRealizedEquity postPfl / 10 := by

@@ -1,4 +1,5 @@
 import Percolator.Verify.TypedVaultLpStep
+import Percolator.Verify.TypedVaultLpWdAuthGate
 /-! Per-step proofs for linked `vaultDepositCpi`, `vaultWithdrawCpi`, and takeover `w.Inv`. -/
 set_option autoImplicit false
 namespace Percolator.Verify.TypedVaultLpStepProof
@@ -13,7 +14,7 @@ open Percolator.Verify.TypedVaultLpCoreFrame Percolator.Verify.TypedVaultLpCoreC
 open Percolator.Verify.TypedVaultLpTakeoverCert Percolator.Verify.TypedVaultLpTakeoverCore
 open Percolator.Verify.TypedVaultLpReceiptNi Percolator.Verify.TypedVaultLpDelta
 open Percolator.Verify.TypedVaultLpStep Percolator.Verify.TypedVaultLpDeferredCpi
-open Percolator.Verify.TypedVaultLpWithdrawPre
+open Percolator.Verify.TypedVaultLpWithdrawPre Percolator.Verify.TypedVaultLpWdAuthGate
 
 theorem openPortfolio_of_owner_data {p d o k : Pubkey} {c c' : AccountDb}
     {before after : ChainAcct}
@@ -141,44 +142,34 @@ theorem step_vaultDepositCpi_ni {cfg : VaultLpConfig} {otherRecKey lpOwner : Pub
     exact ⟨after, hLkA, hOpen', .vaultDeposit (byteArrayReadU64 pvIx 1) mintSh
       (hCoreLink.2.2.1 ▸ hPos) hEq hMintC (hTotCore.trans hTotPv)⟩
 
-/-- Linked `vaultWithdrawCpi` step proof: deterministic `pvWithdrawPreCpi` + `hwCpi` handling BOTH
-`payout = 0` AND positive-payout (`0 < payout`) Core Op 7 debits with writable `lpPflKey`! -/
+/-- Authentic linked-CPI `vaultWithdrawCpi` step proof: single atomic `pvWithdrawPreCpi` + `hwCpi`
+under `vaultLinkedPre` handling BOTH `payout = 0` and positive-payout Core Op 7 debits with ZERO
+`deferredCoreCpiHandler` and ZERO assumed `pvRequireExitGate`. -/
 theorem step_vaultWithdrawCpi_ni {cfg : VaultLpConfig} {otherRecKey lpOwner : Pubkey}
-    {c c' : AccountDb} {prePfl preRec : ChainAcct}
+    {c : AccountDb} {prePfl preRec : ChainAcct}
     {pvMetas : List TxAccMeta} {pvSigners : List Pubkey} {pvIx : ByteArray}
     {a : TypedVaultWithdrawExists.Accs} {payout mk nm : UInt64} {uB2 tPv : SvmState}
     (bPv : TxSlotBundle c pvMetas pvSigners pvIx cfg.vaultProgId 11)
     (hPvK0 : bPv.key 0 = cfg.vaultKey) (hPvK5 : bPv.key 5 = cfg.lpPflKey)
-    (hRecNe1 : bPv.key 1 ≠ otherRecKey) (hRecNe2 : bPv.key 2 ≠ otherRecKey)
-    (hPre : pvWithdrawPreCpi ACC_MEM_LO
-      (serializeTxWithCpi c pvMetas pvSigners pvIx cfg.vaultProgId deferredCoreCpiHandler) =
-        .ok (a, payout, mk, nm) uB2)
+    (hPvK10 : bPv.key 10 = cfg.w.progId)
+    (hWr5 : ∀ m5, pvMetas[5]? = some m5 → m5.isWritable = true)
+    (hRecRO : ∀ m ∈ pvMetas, m.isWritable = true → m.key ≠ otherRecKey)
+    (hRoom : 1265 ≤ uB2.stackSp.toNat)
+    (hFit : 11 + nm.toNat ≤ pvMetas.length) (hNmLe : nm.toNat ≤ 8)
+    (hTrailNd : ∀ j : Fin pvMetas.length, 11 ≤ j.val → j.val < 11 + nm.toNat →
+      ((txAccSpecs c pvMetas pvSigners)[j.val]'(by
+        rw [txAccSpecs_length]
+        exact j.isLt)).isDup = false)
+    (hTrailMk : 0 < nm → mk = accPtr ACC_MEM_LO (txAccSpecs c pvMetas pvSigners) 11)
+    (hPre : pvWithdrawPreCpi ACC_MEM_LO (vaultLinkedPre cfg c pvMetas pvSigners pvIx) =
+      .ok (a, payout, mk, nm) uB2)
     (hCpiRun : TypedVaultWithdrawExists.hwCpi a payout mk nm uB2 = .ok () tPv)
-    (hCoreCpi :
-      (payout = 0 ∧ c' = commitTx c pvMetas pvSigners tPv) ∨
-      (0 < payout.toNat ∧ ∃ (coreMetas : List TxAccMeta) (coreSigners : List Pubkey)
-          (coreIx : ByteArray) (postCore : SvmState),
-        AgaveTxBounds (commitTx c pvMetas pvSigners tPv) coreMetas coreSigners coreIx ∧
-        cfg.vaultAuthPda ∈ coreSigners ∧
-        TxBuilderAuto.byteArrayReadU8 coreIx 0 = IxOp.withdrawCollateral ∧
-        byteArrayReadU64 coreIx 1 = payout ∧
-        (∀ bC : TxSlotBundle (commitTx c pvMetas pvSigners tPv) coreMetas coreSigners
-          coreIx cfg.w.progId 7,
-          bC.key 0 = bPv.key 4 ∧ bC.key 1 = bPv.key 5 ∧ bC.key 2 = bPv.key 6 ∧
-          bC.key 3 = bPv.key 3 ∧ bC.key 4 = bPv.key 7 ∧ bC.key 5 = bPv.key 8 ∧
-          bC.key 6 = bPv.key 9) ∧
-        handleWithdrawCollateral ACC_MEM_LO
-          (serializeTx (commitTx c pvMetas pvSigners tPv) coreMetas coreSigners coreIx cfg.w.progId) =
-            .ok () postCore ∧
-        (∀ bC : TxSlotBundle (commitTx c pvMetas pvSigners tPv) coreMetas coreSigners
-          coreIx cfg.w.progId 7,
-          pvRequireExitGate (bC.dataPtr 1) payout postCore = .ok () postCore) ∧
-        c' = commitTx (commitTx c pvMetas pvSigners tPv) coreMetas coreSigners postCore))
     (hOpen : OpenPortfolioAt cfg.w.progId cfg.w.dexKey cfg.vaultAuthPda c cfg.lpPflKey)
     (hPflLk : c.accts cfg.lpPflKey = some prePfl)
     (hLive : VaultLiveAt cfg.vaultProgId cfg.vaultKey c)
     (hRec : ProtectedVaultReceipt cfg.vaultProgId cfg.vaultKey otherRecKey lpOwner c)
     (hRecLk : c.accts otherRecKey = some preRec) :
+    let c' := commitTx c pvMetas pvSigners tPv
     (∃ postPfl, c'.accts cfg.lpPflKey = some postPfl ∧
       OpenPortfolioAt cfg.w.progId cfg.w.dexKey cfg.vaultAuthPda c' cfg.lpPflKey ∧
       VaultLpPortfolioDelta cfg .capitalFlow c c' prePfl postPfl) ∧
@@ -188,68 +179,47 @@ theorem step_vaultWithdrawCpi_ni {cfg : VaultLpConfig} {otherRecKey lpOwner : Pu
       ProtectedVaultReceipt cfg.vaultProgId cfg.vaultKey otherRecKey lpOwner c' ∧
       vaultSharesOf c' otherRecKey = vaultSharesOf c otherRecKey ∧
       vaultPendingOf c' otherRecKey = vaultPendingOf c otherRecKey) := by
-  have hPflSz : prePfl.data.size = PflOff.size.toNat := by
+  have hPflMeta : prePfl.owner = cfg.w.progId ∧ prePfl.data.size = PflOff.size.toNat ∧
+      byteArrayReadU32 prePfl.data 0 = MAGIC_PORTFOLIO := by
     obtain ⟨pa, ha, live, _, _⟩ := hOpen
     cases Option.some.inj (ha.symm.trans hPflLk)
-    exact live.2.1
+    exact ⟨live.1, live.2.1, live.2.2⟩
   have hK0 : (pvMetas[0]?).map TxAccMeta.key = some cfg.vaultKey := by
     rw [List.getElem?_eq_getElem (Nat.lt_of_lt_of_le (by decide) bPv.hLen)]
     exact congrArg some hPvK0
   have hK5 : (pvMetas[5]?).map TxAccMeta.key = some cfg.lpPflKey := by
     rw [List.getElem?_eq_getElem (Nat.lt_of_lt_of_le (by decide) bPv.hLen)]
     exact congrArg some hPvK5
-  have hNe1 : (pvMetas[1]?).map TxAccMeta.key ≠ some otherRecKey := by
+  have hK10 : (pvMetas[10]?).map TxAccMeta.key = some cfg.w.progId := by
     rw [List.getElem?_eq_getElem (Nat.lt_of_lt_of_le (by decide) bPv.hLen)]
-    intro hEq
-    exact hRecNe1 (Option.some.inj hEq)
-  have hNe2 : (pvMetas[2]?).map TxAccMeta.key ≠ some otherRecKey := by
-    rw [List.getElem?_eq_getElem (Nat.lt_of_lt_of_le (by decide) bPv.hLen)]
-    intro hEq
-    exact hRecNe2 (Option.some.inj hEq)
-  obtain ⟨hBurnPos, hBurnLe, hDead, hLivePv, hTotPv, hProRataE, hPayLe, _, hPflPvEq, hOtherPvEq⟩ :=
-    pv_withdraw_commit_supply_and_nav bPv.hB hK0 hK5 hLive hPflLk hPflSz hPre hCpiRun
-  have hPPv := hPflPvEq.trans hPflLk
-  have hRPv := (hOtherPvEq otherRecKey preRec hRecLk
-    (otherRec_ne_vaultKey hLive hRec hRecLk) hNe1 hNe2).trans hRecLk
-  have hOpenPv := openPortfolio_of_owner_data hOpen hPflLk hPPv rfl rfl
-  obtain ⟨hRecPv, hShPv, hPendPv⟩ := hRec.of_owner_data_eq hRecLk hRPv rfl rfl
-  rcases hCoreCpi with ⟨rfl, rfl⟩ |
-      ⟨hPPos, coreMetas, coreSigners, coreIx, postCore, coreBounds, _, _, hIxPay, hCoreLink,
-        coreRun, hPostExit, rfl⟩
-  · have hGate0 : VaultWithdrawGateCert cfg c prePfl (byteArrayReadU64 pvIx 1) 0 :=
-      .mk pvMetas pvSigners pvIx a mk nm uB2 tPv hPre hCpiRun
-        (handleWithdrawVault_of_preCpi hPre hCpiRun) rfl hBurnPos hDead (Or.inl rfl)
-    refine ⟨⟨prePfl, hPPv, hOpenPv, .vaultWithdraw (byteArrayReadU64 pvIx 1) 0
-        (Or.inl ⟨rfl, rfl, rfl⟩) (by simp) hBurnLe hPayLe hTotPv hProRataE hGate0⟩,
-      hLivePv, preRec, hRPv, rfl, rfl, hRecPv, hShPv, hPendPv⟩
-  · obtain ⟨after, hLkA, hPflRes, hOpen', hFor⟩ :=
-      core_withdrawCollateral_signed_delta cfg.hProgNeSpl hOpenPv hPPv coreBounds coreRun
-    obtain ⟨hLive', hTotCore⟩ := vault_eq_of_foreign hLivePv (fun fk fa hFk hOwn =>
-      hFor cfg.vaultProgId fk fa cfg.hVaultNeCore cfg.hVaultNeSpl cfg.hVaultNe2022 hFk hOwn)
-    obtain ⟨r, hr, rOwn, _⟩ := id hRecPv.1
-    cases Option.some.inj (hr.symm.trans hRPv)
-    obtain ⟨postRec, hR', hROwn, hRData⟩ :=
-      hFor cfg.vaultProgId otherRecKey preRec cfg.hVaultNeCore cfg.hVaultNeSpl cfg.hVaultNe2022 hRPv rOwn
-    obtain ⟨hRec', hSh', hPend'⟩ := hRecPv.of_owner_data_eq hRPv hR' hROwn hRData
-    refine ⟨?_, hLive', postRec, hR', hROwn, hRData, hRec', hSh'.trans hShPv, hPend'.trans hPendPv⟩
-    rcases hPflRes with ⟨hNoHit, _⟩ | hDeb
-    · exact False.elim (hNoHit (fun bC => hPvK5.symm.trans (hCoreLink bC).2.1.symm))
-    · have hLock : (pflOf after).totalLockedMm = (pflOf prePfl).totalLockedMm := by
-        simpa only using congrArg PortfolioHeader.totalLockedMm hDeb.2.2.2.2.1
-      have hEq : VaultRealizedEquity after = VaultRealizedEquity prePfl - payout.toNat := by
-        unfold VaultRealizedEquity
-        have hLe := hDeb.2.1
-        have hCap := hDeb.2.2.2.2.2.1
-        rw [hIxPay] at hLe hCap
-        rw [hLock]
-        omega
-      have hGate : VaultWithdrawGateCert cfg c after (byteArrayReadU64 pvIx 1) payout :=
-        .mk pvMetas pvSigners pvIx a mk nm uB2 tPv hPre hCpiRun
-          (handleWithdrawVault_of_preCpi hPre hCpiRun) rfl hBurnPos hDead
-          (withdrawCollateral_postExitGate_committed coreBounds coreRun
-            (fun bC => hPvK5.symm.trans (hCoreLink bC).2.1.symm) hLkA hPostExit)
-      exact ⟨after, hLkA, hOpen', .vaultWithdraw (byteArrayReadU64 pvIx 1) payout
-        (Or.inr ⟨hPPos, hIxPay ▸ hDeb⟩) hEq hBurnLe hPayLe (hTotCore.trans hTotPv) hProRataE hGate⟩
+    exact congrArg some hPvK10
+  obtain ⟨postPfl, hLkPost, hZeroOrDeb, hEqPost, hBurnPos, hBurnLe, hDead, hPayLe, hProRata,
+      hTotPost, hGatePos, _, hLive'⟩ :=
+    withdraw_authentic_pos_post_gate bPv.hB hK0 hK5 hK10 hWr5 hLive hPflLk
+      hPflMeta.1 hPflMeta.2.1 hPflMeta.2.2 hRoom hFit hNmLe hTrailNd hTrailMk hPre hCpiRun
+  have hOpen' : OpenPortfolioAt cfg.w.progId cfg.w.dexKey cfg.vaultAuthPda
+      (commitTx c pvMetas pvSigners tPv) cfg.lpPflKey := by
+    rcases hZeroOrDeb with ⟨_, hOwnEq, hDataEq⟩ | ⟨_, hDeb⟩
+    · exact openPortfolio_of_owner_data hOpen hPflLk hLkPost hOwnEq hDataEq
+    · obtain ⟨pa, ha, live, dex, own⟩ := hOpen
+      cases Option.some.inj (ha.symm.trans hPflLk)
+      have hHdr := hDeb.2.2.2.2.1
+      have hMag : byteArrayReadU32 postPfl.data 0 = MAGIC_PORTFOLIO :=
+        (congrArg PortfolioHeader.magic hHdr).trans live.2.2
+      exact ⟨postPfl, hLkPost, ⟨hDeb.2.2.1.trans live.1, hDeb.2.2.2.1.trans live.2.1, hMag⟩,
+        (congrArg PortfolioHeader.dex hHdr).trans dex,
+        (congrArg PortfolioHeader.owner hHdr).trans own⟩
+  have hGate : VaultWithdrawGateCert cfg c postPfl (byteArrayReadU64 pvIx 1) payout :=
+    .mk pvMetas pvSigners pvIx a mk nm uB2 tPv hPre hCpiRun
+      (handleWithdrawVault_of_preCpi hPre hCpiRun) rfl hBurnPos hDead
+      (if h0 : payout = 0 then Or.inl h0 else Or.inr (hGatePos (by
+        have hNe : payout.toNat ≠ 0 := fun hZ => h0 (UInt64.toNat_inj.mp hZ)
+        omega)))
+  have hR' := (receipt_readOnly_frame c pvMetas pvSigners tPv hRecRO).trans hRecLk
+  obtain ⟨hRec', hSh', hPend'⟩ := hRec.of_owner_data_eq hRecLk hR' rfl rfl
+  exact ⟨⟨postPfl, hLkPost, hOpen', .vaultWithdraw (byteArrayReadU64 pvIx 1) payout hZeroOrDeb
+      hEqPost hBurnLe hPayLe hTotPost hProRata hGate⟩,
+    hLive', preRec, hR', rfl, rfl, hRec', hSh', hPend'⟩
 
 /-- Derived end-to-end `cfg.w.Inv` preservation across BOTH outer `handleVaultTakeoverLiquidate`
 and inner Core Op 12 `handleLiquidate` (from `cfg.w.Inv c`, ZERO assumed intermediate `hInv`!

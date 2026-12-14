@@ -1,4 +1,6 @@
 import Percolator.Verify.TypedVaultLpStepProof
+import Percolator.Verify.TypedVaultLpTakeoverAuth
+import Percolator.Verify.TypedVaultQueueCpiTakeover
 /-! Per-step proofs for linked `vaultTakeoverCpi` and `vaultSetMatcherCpi` (Issues #131, #150). -/
 set_option autoImplicit false
 namespace Percolator.Verify.TypedVaultLpStepProof2
@@ -14,61 +16,32 @@ open Percolator.Verify.TypedVaultLpCoreFrame Percolator.Verify.TypedVaultLpCoreC
 open Percolator.Verify.TypedVaultLpTakeoverCert Percolator.Verify.TypedVaultLpTakeoverCore
 open Percolator.Verify.TypedVaultLpReceiptNi Percolator.Verify.TypedVaultLpDelta
 open Percolator.Verify.TypedVaultLpStep Percolator.Verify.TypedVaultLpStepProof
-open Percolator.Verify.TypedVaultLpDeferredCpi
+open Percolator.Verify.TypedVaultLpDeferredCpi Percolator.Verify.TypedVaultLpTakeoverAuth
+open Percolator.Verify.TypedVaultQueueLiveMath Percolator.Verify.TypedVaultQueueCpiTakeover
+open Percolator.Verify.TypedVaultQueueCpiTakeoverPre
 
-/-- Linked `vaultTakeoverCpi` step proof with derived `cfg.w.Inv` preservation and post-Core
-takeover fee & 10% IM entry gates (Issue #150). -/
+/-- Authentic linked-CPI `vaultTakeoverCpi` step proof: single atomic `PercolatorVault.dispatch`
+Op 4 under `vaultLinkedPre` deriving `VaultTakeoverGateCert` (paused AMM, matched ctx, spot gap,
+Op 12 liquidation CPI, fee check, conditional Op 6 sweep, 10% IM entry cap), `OpenPortfolioAt`,
+`VaultLiveAt`, share-supply preservation, and receipt NI with ZERO assumed `hPostTakeoverGates`. -/
 theorem step_vaultTakeoverCpi_ni {cfg : VaultLpConfig} {otherRecKey lpOwner : Pubkey}
     {c : AccountDb} {prePfl preRec : ChainAcct}
     {pvMetas : List TxAccMeta} {pvSigners : List Pubkey} {pvIx : ByteArray} {tPv : SvmState}
     (bPv : TxSlotBundle c pvMetas pvSigners pvIx cfg.vaultProgId 13)
-    (hNd : ∀ i : Fin 13, bPv.nonDup i = true)
-    (hPvK0 : bPv.key 0 = cfg.vaultKey) (hw0 : TxCommitFrame.WritableSlot bPv 0)
-    (pvRun : handleVaultTakeoverLiquidate ACC_MEM_LO
-      (serializeTxWithCpi c pvMetas pvSigners pvIx cfg.vaultProgId deferredCoreCpiHandler) =
-        .ok () tPv)
-    {coreMetas : List TxAccMeta} {coreSigners : List Pubkey} {coreIx : ByteArray}
-    {cpi : VerifyCpiHandler} {postCore : SvmState}
-    (coreBounds : AgaveTxBounds (commitTx c pvMetas pvSigners tPv) coreMetas coreSigners coreIx)
-    (policy : CpiPolicyAgave cfg.w.progId cpi)
-    (h22 : TypedToken2022Guard.Token2022NoOwnerEscalation cfg.w.progId cpi)
-    (hSig : ExtendedSignerOk cfg.w.isOffCurve cfg.w.allowedSigners cfg.w.allowedInboundPdas coreSigners)
-    (hScope : cfg.w.VaultSeedScope .liquidate coreMetas)
-    (hCoreLen9 : 9 ≤ coreMetas.length)
-    (hNotVictim : ∀ bC : TxSlotBundle (commitTx c pvMetas pvSigners tPv) coreMetas coreSigners
-      coreIx cfg.w.progId 7, cfg.lpPflKey ≠ bC.key 2)
-    (coreRun : handleLiquidate ACC_MEM_LO
-      (serializeTxWithCpi (commitTx c pvMetas pvSigners tPv) coreMetas coreSigners coreIx cfg.w.progId cpi) =
-        .ok () postCore)
-    (hPostTakeoverGates :
-      (∀ bC : TxSlotBundle (commitTx c pvMetas pvSigners tPv) coreMetas coreSigners
-          coreIx cfg.w.progId 9,
-        ∀ (ammCtx mkt feed : AccountView) (gap : UInt64) (sGap : SvmState),
-          pvTakeoverSpotGap ammCtx.dataPtr mkt.dataPtr feed
-            ((serializeTxWithCpi c pvMetas pvSigners pvIx cfg.vaultProgId
-              deferredCoreCpiHandler).readU64 (mkt.dataPtr + MktOff.marketId))
-            (serializeTxWithCpi c pvMetas pvSigners pvIx cfg.vaultProgId deferredCoreCpiHandler) =
-              .ok gap sGap →
-          ∃ preRaw postFee sFee,
-            pvLegRawByMid (bPv.dataPtr 4)
-              ((serializeTx c pvMetas pvSigners pvIx cfg.vaultProgId).readU64
-                (bPv.dataPtr 3 + MktOff.marketId)) 0
-              (serializeTx c pvMetas pvSigners pvIx cfg.vaultProgId) =
-                .ok preRaw (serializeTx c pvMetas pvSigners pvIx cfg.vaultProgId) ∧
-            pvCheckTakeoverFee (bC.slotPtr 3) (bC.dataPtr 2)
-              (postCore.readU64 (bC.dataPtr 1 + MktOff.marketId)) gap
-              ((serializeTx c pvMetas pvSigners pvIx cfg.vaultProgId).readU64 (bPv.dataPtr 5 + 64))
-              preRaw postCore = .ok postFee sFee) ∧
-      (∀ postPfl,
-        (commitTx (commitTx c pvMetas pvSigners tPv) coreMetas coreSigners postCore).accts cfg.lpPflKey =
-          some postPfl →
-        (pflOf postPfl).totalIm.toNat ≤ VaultRealizedEquity postPfl / 10))
+    (hIx : 0 < pvIx.size) (hOp : byteArrayRead pvIx 0 = 4)
+    (hPvK0 : bPv.key 0 = cfg.vaultKey) (hPvK9 : bPv.key 9 = cfg.lpPflKey)
+    (hPvK11 : bPv.key 11 = cfg.w.progId)
+    (hw9 : metaIsWritable pvMetas cfg.lpPflKey = true)
+    (hRecRO : ∀ m ∈ pvMetas, m.isWritable = true → m.key ≠ otherRecKey)
+    (hPin : VaultConfigPinned cfg c)
+    (pvRun : PercolatorVault.dispatch ACC_MEM_LO (vaultLinkedPre cfg c pvMetas pvSigners pvIx) =
+      .ok () tPv)
     (hOpen : OpenPortfolioAt cfg.w.progId cfg.w.dexKey cfg.vaultAuthPda c cfg.lpPflKey)
     (hPflLk : c.accts cfg.lpPflKey = some prePfl)
     (hLive : VaultLiveAt cfg.vaultProgId cfg.vaultKey c)
     (hRec : ProtectedVaultReceipt cfg.vaultProgId cfg.vaultKey otherRecKey lpOwner c)
     (hRecLk : c.accts otherRecKey = some preRec) :
-    let c' := commitTx (commitTx c pvMetas pvSigners tPv) coreMetas coreSigners postCore
+    let c' := commitTx c pvMetas pvSigners tPv
     (∃ postPfl, c'.accts cfg.lpPflKey = some postPfl ∧
       OpenPortfolioAt cfg.w.progId cfg.w.dexKey cfg.vaultAuthPda c' cfg.lpPflKey ∧
       VaultLpPortfolioDelta cfg .marketOrTakeover c c' prePfl postPfl) ∧
@@ -77,49 +50,50 @@ theorem step_vaultTakeoverCpi_ni {cfg : VaultLpConfig} {otherRecKey lpOwner : Pu
       postRec.owner = preRec.owner ∧ postRec.data = preRec.data ∧
       ProtectedVaultReceipt cfg.vaultProgId cfg.vaultKey otherRecKey lpOwner c' ∧
       vaultSharesOf c' otherRecKey = vaultSharesOf c otherRecKey ∧
-      vaultPendingOf c' otherRecKey = vaultPendingOf c otherRecKey) ∧
-    (cfg.w.Inv c → cfg.w.Inv c') := by
-  obtain ⟨hLivePv, hTotPv, hOtherPv, _⟩ := pv_takeover_commit_frame bPv hNd hPvK0 hw0 hLive pvRun
-  have hInvPres : cfg.w.Inv c →
-      cfg.w.Inv (commitTx (commitTx c pvMetas pvSigners tPv) coreMetas coreSigners postCore) :=
-    fun hInv => vault_takeover_cpi_preserves_world_inv bPv hNd hPvK0 hw0 hLive pvRun hInv
-      coreBounds policy h22 hSig hScope coreRun
-  have hPPv := (hOtherPv cfg.lpPflKey prePfl hPflLk (lpPfl_ne_vaultKey hOpen hPflLk hLive)).trans hPflLk
-  have hRPv := (hOtherPv otherRecKey preRec hRecLk (otherRec_ne_vaultKey hLive hRec hRecLk)).trans hRecLk
-  have hOpenPv := openPortfolio_of_owner_data hOpen hPflLk hPPv rfl rfl
-  obtain ⟨hRecPv, hShPv, hPendPv⟩ := hRec.of_owner_data_eq hRecLk hRPv rfl rfl
-  obtain ⟨⟨after, hLkA, hDelta⟩, hFor⟩ := core_liquidate_takeover_keeper_delta hOpenPv hPPv
-    coreBounds policy cfg.hProgNeSpl coreRun hNotVictim
-  obtain ⟨hLive', hTotCore⟩ := vault_eq_of_foreign hLivePv (fun fk fa hFk hOwn =>
-    hFor fk fa hFk (hOwn.symm ▸ cfg.hVaultNeCore) (hOwn.symm ▸ cfg.hVaultNeSpl) (hOwn.symm ▸ cfg.hVaultNe2022))
-  obtain ⟨r, hr, rOwn, _⟩ := id hRecPv.1
-  cases Option.some.inj (hr.symm.trans hRPv)
-  obtain ⟨postRec, hR', hROwn, hRData⟩ := hFor otherRecKey preRec hRPv
-    (rOwn.symm ▸ cfg.hVaultNeCore) (rOwn.symm ▸ cfg.hVaultNeSpl) (rOwn.symm ▸ cfg.hVaultNe2022)
-  obtain ⟨hRec', hSh', hPend'⟩ := hRecPv.of_owner_data_eq hRPv hR' hROwn hRData
-  have hSpRoom : 256 ≤ (serializeTxWithCpi c pvMetas pvSigners pvIx cfg.vaultProgId
-      deferredCoreCpiHandler).stackSp.toNat := by
-    change 256 ≤ STACK_MEM_HI.toNat
-    decide
-  obtain ⟨vault, ammCtx, mkt, _, _, pfl, feed, _, gap, _, _, _, _,
-    sGap, _, _, _, _, hMatcherEq, _, _, _, hPaused, _, _, hSpotGap, _, _, _⟩ :=
-    takeoverLiquidate_compiled_gates hSpRoom (Nat.le_refl _) pvRun
-  let bC : TxSlotBundle (commitTx c pvMetas pvSigners tPv) coreMetas coreSigners coreIx cfg.w.progId 9 :=
-    mkCanonBundle coreBounds hCoreLen9
-  obtain ⟨preRaw, postFee, sFee, _, hPostFeeCore⟩ :=
-    hPostTakeoverGates.1 bC ammCtx mkt feed gap sGap hSpotGap
-  have hGate : VaultTakeoverGateCert after := .mk ACC_MEM_LO _ tPv postCore vault ammCtx mkt pfl
-    feed (bC.slotPtr 3) (bC.dataPtr 2) (postCore.readU64 (bC.dataPtr 1 + MktOff.marketId)) gap
-    ((serializeTx c pvMetas pvSigners pvIx cfg.vaultProgId).readU64 (bPv.dataPtr 5 + 64))
-    preRaw postFee sGap sFee pvRun hPaused hMatcherEq hSpotGap hPostFeeCore
-    (hPostTakeoverGates.2 after hLkA)
-  have hTotAll := hTotCore.trans hTotPv
-  refine ⟨?_, hLive', ⟨postRec, hR', hROwn, hRData, hRec', hSh'.trans hShPv, hPend'.trans hPendPv⟩,
-    hInvPres⟩
-  rcases hDelta with ⟨hOwnA, hDataA⟩ | hKeeper
-  · exact ⟨after, hLkA, openPortfolio_of_owner_data hOpenPv hPPv hLkA hOwnA hDataA,
-      .stutter hOwnA hDataA hTotAll⟩
-  · exact ⟨after, hLkA, hKeeper.preserves_open.1, .vaultTakeover _ hKeeper hTotAll hInvPres hGate⟩
+      vaultPendingOf c' otherRecKey = vaultPendingOf c otherRecKey) := by
+  have hHand := takeover_dispatch_to_handler bPv.hB hIx hOp pvRun
+  have hPflMeta : prePfl.owner = cfg.w.progId ∧ prePfl.data.size = PflOff.size.toNat := by
+    obtain ⟨pa, ha, live, _, _⟩ := hOpen
+    cases Option.some.inj (ha.symm.trans hPflLk)
+    exact ⟨live.1, live.2.1⟩
+  obtain ⟨postPfl, accs, qty, count, gap, preRaw, trail, bump, sGap, s0, s1, hLkPost,
+      hPaused, hMatcherEq, hGapRun, hRawRun, _, hLiqRun, hFeeLe, _, _, _, hImCap⟩ :=
+    takeover_authentic_full_refinement bPv hPvK9 hPvK11 hw9 hPflLk hPflMeta.1 hPflMeta.2 hHand
+  have hVaultMeta : ∀ m0, pvMetas.head? = some m0 → m0.key = cfg.vaultKey := by
+    intro m0 hm0
+    cases pvMetas with
+    | nil => cases hm0
+    | cons m ms =>
+      cases Option.some.inj hm0
+      exact hPvK0
+  have hRecRO' : ∀ m ∈ pvMetas, m.key = otherRecKey → m.isWritable = false := by
+    intro m hm hEq
+    cases hW : m.isWritable with
+    | false => rfl
+    | true => exact False.elim (hRecRO m hm hW hEq)
+  have hAuth := vault_takeover_dispatch_authentic (cfg := cfg) (linked := [pubkeyToBytes cfg.w.progId])
+    (rKey := otherRecKey) bPv.hB hIx hOp hVaultMeta hRecRO'
+    ⟨vaultLive_of_open_and_liveAt hLive hOpen, hOpen, hPin⟩
+  have hExecEq : TypedVaultQueueNiReadback.executeChainTxnWithLinkedCpi c cfg.vaultProgId
+      PercolatorVault.dispatch pvMetas pvSigners pvIx (vaultLinkedCpi cfg)
+      [pubkeyToBytes cfg.w.progId] = commitTx c pvMetas pvSigners tPv := by
+    unfold TypedVaultQueueNiReadback.executeChainTxnWithLinkedCpi
+    dsimp only
+    have hEqS : TypedVaultQueueNiReadback.serializeTxWithLinkedCpi c pvMetas pvSigners pvIx
+        cfg.vaultProgId (vaultLinkedCpi cfg) [pubkeyToBytes cfg.w.progId] =
+        vaultLinkedPre cfg c pvMetas pvSigners pvIx := rfl
+    rw [hEqS, pvRun]
+  dsimp only at hAuth
+  rw [hExecEq] at hAuth
+  obtain ⟨hBound', hRecEq, _, hTotEq⟩ := hAuth
+  have hR' := hRecEq.trans hRecLk
+  obtain ⟨hRec', hSh', hPend'⟩ := hRec.of_owner_data_eq hRecLk hR' rfl rfl
+  have hGate : VaultTakeoverGateCert cfg c postPfl :=
+    .mk pvMetas pvSigners pvIx _ tPv bPv accs qty count gap preRaw trail bump sGap s0 s1
+      rfl hHand hPaused hMatcherEq hGapRun hRawRun hLiqRun hFeeLe hImCap
+  exact ⟨⟨postPfl, hLkPost, hBound'.2.1, .vaultTakeover hTotEq.1 hGate⟩,
+    vaultLiveBound_to_vaultLiveAt hBound',
+    ⟨preRec, hR', rfl, rfl, hRec', hSh', hPend'⟩⟩
 
 /-- Linked `vaultSetMatcherCpi` step proof: writable `lpPflKey` allowed under `deferredCoreCpiHandler`,
 exact 3-account Core Op 22 linkage. -/

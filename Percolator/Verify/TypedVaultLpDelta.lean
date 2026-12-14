@@ -6,11 +6,13 @@ import Percolator.Verify.TypedVaultLpDepositLink
 import Percolator.Verify.TypedVaultLpCoreCpi
 import Percolator.Verify.TypedVaultLpOracleAmmBound
 import Percolator.Verify.TypedVaultLpTakeoverCore
+import LeanSVM.Verify.LinkedCpiAuto
 
 /-! Vault-LP configuration, compiled gate certificates, delta algebra, and derived NAV non-dilution. -/
 set_option autoImplicit false
 namespace Percolator.Verify.TypedVaultLpDelta
-open LeanSVM LeanSVM.Verify Percolator Percolator.PercolatorVault Percolator.OracleAmmMatcher
+open LeanSVM LeanSVM.Verify LeanSVM.Verify.LinkedCpiAuto
+open Percolator Percolator.PercolatorVault Percolator.OracleAmmMatcher
 open Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedOpenOwnerScopedNi
 open Percolator.Verify.TypedReduceOnlyMultiLegDispatch
@@ -41,35 +43,45 @@ inductive VaultStepKind where
   | capitalFlow | marketOrTakeover
 deriving DecidableEq
 
-/-- Compiled `PercolatorVault` withdrawal gate certificate (`pvWithdrawPreCpi`, `hwCpi`,
-post-Core `pvRequireExitGate` on committed `after`). -/
+/-- Authentic linked-CPI handler & serialized input for `PercolatorVault` with `Core` linked. -/
+abbrev vaultLinkedCpi (cfg : VaultLpConfig) : VerifyCpiHandler :=
+  calleeLinkedProgramCpiHandler cfg.w.progId Core.dispatch defaultCpiHandler
+abbrev vaultLinkedPre (cfg : VaultLpConfig) (c : AccountDb) (metas : List TxAccMeta)
+    (signers : List Pubkey) (ix : ByteArray) : SvmState :=
+  LinkedCpiAuto.serializeTxWithLinkedCpi c metas signers ix cfg.vaultProgId
+    (vaultLinkedCpi cfg) [pubkeyToBytes cfg.w.progId]
+/-- Compiled `PercolatorVault` withdrawal gate certificate under authentic linked Core CPI. -/
 inductive VaultWithdrawGateCert (cfg : VaultLpConfig) (c : AccountDb) (after : ChainAcct)
     (burnSh payout : UInt64) : Prop where
   | mk (pvMetas : List TxAccMeta) (pvSigners : List Pubkey) (pvIx : ByteArray)
       (a : TypedVaultWithdrawExists.Accs) (mk nm : UInt64) (uB2 tPv : SvmState)
-      (hPre : pvWithdrawPreCpi ACC_MEM_LO
-        (serializeTxWithCpi c pvMetas pvSigners pvIx cfg.vaultProgId deferredCoreCpiHandler) =
+      (hPre : pvWithdrawPreCpi ACC_MEM_LO (vaultLinkedPre cfg c pvMetas pvSigners pvIx) =
           .ok (a, payout, mk, nm) uB2)
       (hCpiTail : TypedVaultWithdrawExists.hwCpi a payout mk nm uB2 = .ok () tPv)
-      (hFullRun : handleWithdrawVault ACC_MEM_LO
-        (serializeTxWithCpi c pvMetas pvSigners pvIx cfg.vaultProgId deferredCoreCpiHandler) =
+      (hFullRun : handleWithdrawVault ACC_MEM_LO (vaultLinkedPre cfg c pvMetas pvSigners pvIx) =
           .ok () tPv)
       (hBurnEq : byteArrayReadU64 pvIx 1 = burnSh) (hBurnPos : 0 < burnSh.toNat)
       (hDead : DEAD_PV_SHARES.toNat ≤ vaultTotalShares c cfg.vaultKey - burnSh.toNat)
       (hPostExitGate : payout = 0 ∨ (pflOf after).totalIm = 0 ∨
         (pflOf after).totalIm.toNat ≤ VaultRealizedEquity after / 5)
-/-- Compiled `PercolatorVault` takeover gate certificate (`ammCtx.paused = 1`, spot gap,
-post-Core `pvCheckTakeoverFee` on `postCore`, and post-Core 10% IM entry cap on committed `after`). -/
-inductive VaultTakeoverGateCert (after : ChainAcct) : Prop where
-  | mk (pvIn : Ptr) (sPv tPv postCore : SvmState)
-      (vault ammCtx mkt pfl feed coreFee : AccountView) (coreVic : Ptr)
-      (mid gap preFee preRaw postFee : UInt64) (sGap sFee : SvmState)
-      (hRun : handleVaultTakeoverLiquidate pvIn sPv = .ok () tPv)
-      (hPaused : sPv.readU8 (ammCtx.dataPtr + AmmOff.paused) = 1)
-      (hMatcherEq : readPubkey sPv ammCtx.keyPtr = readPubkey sPv (pfl.dataPtr + PflOff.matcherCtx))
-      (hSpotGap : pvTakeoverSpotGap ammCtx.dataPtr mkt.dataPtr feed
-        (sPv.readU64 (mkt.dataPtr + MktOff.marketId)) sPv = .ok gap sGap)
-      (hPostFeeCore : pvCheckTakeoverFee coreFee coreVic mid gap preFee preRaw postCore = .ok postFee sFee)
+/-- Compiled `PercolatorVault` takeover gate certificate under authentic linked Core CPI. -/
+inductive VaultTakeoverGateCert (cfg : VaultLpConfig) (c : AccountDb) (after : ChainAcct) : Prop where
+  | mk (pvMetas : List TxAccMeta) (pvSigners : List Pubkey) (pvIx : ByteArray)
+      (sPv tPv : SvmState) (bPv : TxSlotBundle c pvMetas pvSigners pvIx cfg.vaultProgId 13)
+      (accs qty count gap preRaw : UInt64) (trail : AccountView) (bump : UInt8)
+      (sGap s0 s1 : SvmState)
+      (hPreEq : sPv = vaultLinkedPre cfg c pvMetas pvSigners pvIx)
+      (hRun : handleVaultTakeoverLiquidate ACC_MEM_LO sPv = .ok () tPv)
+      (hPaused : sPv.readU8 (bPv.dataPtr 1 + AmmOff.paused) = 1)
+      (hMatcherEq : readPubkey sPv (AccountView.keyPtr (bPv.slotPtr 1)) =
+        readPubkey sPv (bPv.dataPtr 9 + PflOff.matcherCtx))
+      (hSpotGap : pvTakeoverSpotGap (bPv.dataPtr 1) (bPv.dataPtr 3) (bPv.slotPtr 12)
+        (sPv.readU64 (bPv.dataPtr 3 + MktOff.marketId)) sPv = .ok gap sGap)
+      (hPreRaw : pvLegRawByMid (bPv.dataPtr 4) (sPv.readU64 (bPv.dataPtr 3 + MktOff.marketId))
+        0 sGap = .ok preRaw sGap)
+      (hLiq : cpiTakeoverLiquidateSigned (bPv.slotPtr 11) accs qty
+        (AccountView.keyPtr (bPv.slotPtr 0)) bump trail count s0 = .ok () s1)
+      (hFeeLe : sPv.readU64 (bPv.dataPtr 5 + 64) ≤ s1.readU64 (bPv.dataPtr 5 + 64))
       (hPostImCommitted : (pflOf after).totalIm.toNat ≤ VaultRealizedEquity after / 10)
 /-- Compiled `PercolatorVault` one-shot `SetVaultMatcher` certificate (`matcherCtx = Pubkey.zero`). -/
 inductive VaultSetMatcherGateCert : Prop where
@@ -175,11 +187,8 @@ inductive VaultLpPortfolioDelta (cfg : VaultLpConfig) :
       (totShEq : vaultTotalShares c' cfg.vaultKey = vaultTotalShares c cfg.vaultKey) :
       VaultLpPortfolioDelta cfg .marketOrTakeover c c' before after
   | vaultTakeover {c c' : AccountDb} {before after : ChainAcct}
-      (cPv : AccountDb)
-      (keeper : TakeoverKeeperDelta cfg.w cfg.vaultAuthPda cfg.lpPflKey cPv c' before after)
       (totShEq : vaultTotalShares c' cfg.vaultKey = vaultTotalShares c cfg.vaultKey)
-      (invPres : cfg.w.Inv c → cfg.w.Inv c')
-      (gateCert : VaultTakeoverGateCert after) :
+      (gateCert : VaultTakeoverGateCert cfg c after) :
       VaultLpPortfolioDelta cfg .marketOrTakeover c c' before after
 
 /-- Unconditional **derived** `NavPerShareNonDecreasing` on every `.capitalFlow` delta. -/
@@ -217,7 +226,7 @@ theorem VaultLpPortfolioDelta.navPerShare_of_market {cfg : VaultLpConfig} {c c' 
     exact Nat.le_refl _
   | ownerScopedCore _ _ _ _ _ _ _ totShEq => exact totShEq ▸ Nat.mul_le_mul_left _ hPnl
   | oracleAmmFill _ _ _ totShEq => exact totShEq ▸ Nat.mul_le_mul_left _ hPnl
-  | vaultTakeover _ _ totShEq _ _ => exact totShEq ▸ Nat.mul_le_mul_left _ hPnl
+  | vaultTakeover totShEq _ => exact totShEq ▸ Nat.mul_le_mul_left _ hPnl
 /-- Unified **derived** `NavPerShareNonDecreasing` on any `VaultLpPortfolioDelta cfg k`. -/
 theorem VaultLpPortfolioDelta.navPerShare_derived {cfg : VaultLpConfig} {k : VaultStepKind}
     {c c' : AccountDb} {before after : ChainAcct}

@@ -108,16 +108,16 @@ theorem vault_lp_step_rule_bounded_ni {cfg : VaultLpConfig} {otherRecKey lpOwner
       step_vaultDepositCpi_ni bPv hNd hPvK0 hPvK5 hw0 hIxLen hRecNe hMktCap pvRun
         coreBounds hCoreLink coreRun hOpen hPflLk hLive hRec hRecLk
     exact ⟨wrap hP' hO' d, hL', hR'⟩
-  | vaultWithdrawCpi _ _ _ _ _ _ _ _ _ bPv hPvK0 _ hPvK5 _ hRecNe1 hRecNe2 hPre hCpiRun hCoreCpi =>
+  | vaultWithdrawCpi _ _ _ _ _ _ _ _ _ bPv hPvK0 hPvK5 hPvK10 hWr5 hRecRO hRoom hFit hNmLe
+      hTrailNd hTrailMk hPre hCpiRun =>
     obtain ⟨⟨postPfl, hP', hO', d⟩, hL', hR'⟩ :=
-      step_vaultWithdrawCpi_ni bPv hPvK0 hPvK5 hRecNe1 hRecNe2 hPre hCpiRun hCoreCpi
-        hOpen hPflLk hLive hRec hRecLk
+      step_vaultWithdrawCpi_ni bPv hPvK0 hPvK5 hPvK10 hWr5 hRecRO hRoom hFit hNmLe hTrailNd
+        hTrailMk hPre hCpiRun hOpen hPflLk hLive hRec hRecLk
     exact ⟨wrap hP' hO' d, hL', hR'⟩
-  | vaultTakeoverCpi _ _ _ _ bPv hNd hPvK0 _ _ _ hw0 pvRun _ _ _ _ _ coreBounds policy
-      h22 hSig hScope hCoreLink hNotVictim coreRun hPostTakeover =>
-    obtain ⟨⟨postPfl, hP', hO', d⟩, hL', hR', _⟩ :=
-      step_vaultTakeoverCpi_ni bPv hNd hPvK0 hw0 pvRun coreBounds policy h22 hSig hScope
-        hCoreLink.2.1 hNotVictim coreRun hPostTakeover hOpen hPflLk hLive hRec hRecLk
+  | vaultTakeoverCpi _ _ _ _ bPv hIx hOp hPvK0 hPvK9 hPvK11 hw9 hRecRO hPin pvRun =>
+    obtain ⟨⟨postPfl, hP', hO', d⟩, hL', hR'⟩ :=
+      step_vaultTakeoverCpi_ni bPv hIx hOp hPvK0 hPvK9 hPvK11 hw9 hRecRO hPin pvRun
+        hOpen hPflLk hLive hRec hRecLk
     exact ⟨wrap hP' hO' d, hL', hR'⟩
   | vaultSetMatcherCpi _ _ _ _ bPv _ _ _ pvRun _ _ _ _ coreBounds hCoreLink coreRun =>
     obtain ⟨⟨postPfl, hP', hO', d⟩, hL', hR'⟩ :=
@@ -251,8 +251,7 @@ theorem vault_lp_delta_no_unpinned_matcher_fill {cfg : VaultLpConfig} {k : Vault
       vaultTotalShares c' cfg.vaultKey = vaultTotalShares c cfg.vaultKey + sh.toNat) ∨
     (∃ burn pay, VaultWithdrawGateCert cfg c after burn pay) ∨
     (∃ ctx, MatcherBindDelta before after ctx ∧ VaultSetMatcherGateCert) ∨
-    (∃ cPv, TypedVaultLpTakeoverCert.TakeoverKeeperDelta cfg.w cfg.vaultAuthPda cfg.lpPflKey cPv c' before after ∧
-      (cfg.w.Inv c → cfg.w.Inv c') ∧ VaultTakeoverGateCert after) := by
+    VaultTakeoverGateCert cfg c after := by
   cases d with
   | stutter hO hD _ => exact Or.inr (Or.inr (Or.inl ⟨hO, hD⟩))
   | vaultDeposit amt sh hCr _ _ hTot => exact Or.inr (Or.inr (Or.inr (Or.inl ⟨amt, sh, hCr, hTot⟩)))
@@ -263,8 +262,8 @@ theorem vault_lp_delta_no_unpinned_matcher_fill {cfg : VaultLpConfig} {k : Vault
   | ownerScopedCore metas signers ix cpi hExec hNoLp hNoMatch _ =>
     exact Or.inl ⟨metas, signers, ix, cpi, hExec, hNoLp, hNoMatch⟩
   | oracleAmmFill _ _ hCert _ => exact Or.inr (Or.inl hCert)
-  | vaultTakeover cPv hK _ hInv hG =>
-    exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨cPv, hK, hInv, hG⟩)))))
+  | vaultTakeover _ hG =>
+    exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr hG)))))
 /-- Every accepted `VaultLpStep.vaultTakeoverCpi` preserves `cfg.w.Inv` end-to-end (P1-4). -/
 theorem vault_lp_takeover_step_preserves_world_inv {cfg : VaultLpConfig} {c : AccountDb}
     {pvMetas : List TxAccMeta} {pvSigners : List Pubkey} {pvIx : ByteArray} {tPv : SvmState}

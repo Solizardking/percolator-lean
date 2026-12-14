@@ -72,7 +72,21 @@ theorem tail_im_cap {vault pfl : AccountView} {postFee preFee : UInt64} {s3 t : 
   · iterate 4 obtain ⟨_, _, _, rest⟩ := (bind_ok_iff ..).mp rest
     exact fin rest
 
-/-- Extracts `VaultTakeoverGateCert` (with unified `gap` between `pvTakeoverSpotGap` and
+/-- Compiled `PercolatorVault` takeover fee/gate certificate (`ammCtx.paused = 1`, spot gap,
+post-Core `pvCheckTakeoverFee` on `postCore`, and post-Core 10% IM entry cap on committed `after`). -/
+inductive VaultTakeoverFeeGateCert (after : ChainAcct) : Prop where
+  | mk (pvIn : Ptr) (sPv tPv postCore : SvmState)
+      (vault ammCtx mkt pfl feed coreFee : AccountView) (coreVic : Ptr)
+      (mid gap preFee preRaw postFee : UInt64) (sGap sFee : SvmState)
+      (hRun : handleVaultTakeoverLiquidate pvIn sPv = .ok () tPv)
+      (hPaused : sPv.readU8 (ammCtx.dataPtr + OracleAmmMatcher.AmmOff.paused) = 1)
+      (hMatcherEq : readPubkey sPv ammCtx.keyPtr = readPubkey sPv (pfl.dataPtr + PflOff.matcherCtx))
+      (hSpotGap : pvTakeoverSpotGap ammCtx.dataPtr mkt.dataPtr feed
+        (sPv.readU64 (mkt.dataPtr + MktOff.marketId)) sPv = .ok gap sGap)
+      (hPostFeeCore : pvCheckTakeoverFee coreFee coreVic mid gap preFee preRaw postCore = .ok postFee sFee)
+      (hPostImCommitted : (pflOf after).totalIm.toNat ≤ VaultRealizedEquity after / 10)
+
+/-- Extracts `VaultTakeoverFeeGateCert` (with unified `gap` between `pvTakeoverSpotGap` and
 `pvCheckTakeoverFee`) directly from `handleVaultTakeoverLiquidate` and committed `postPfl`. -/
 theorem takeover_gate_cert_of_handler {input : Ptr} {s t : SvmState} {after : ChainAcct}
     {pfl0 : AccountView}
@@ -85,7 +99,7 @@ theorem takeover_gate_cert_of_handler {input : Ptr} {s t : SvmState} {after : Ch
         AccountView.nextCursor mint s = .ok dv s ∧ AccountView.nextCursor dv s = .ok tok s ∧
         AccountView.nextCursor tok s = .ok pfl0 s)
     (hImComm : (pflOf after).totalIm.toNat ≤ VaultRealizedEquity after / 10) :
-    VaultTakeoverGateCert after := by
+    VaultTakeoverFeeGateCert after := by
   haveI : ∀ d mid i, SvmPeel.PureOp (pvLegRawByMid d mid i) :=
     fun d mid i => ⟨Percolator.Verify.TypedVaultAmmRewards.pure_pvLegRawByMid d mid i⟩
   have hHand := hRun

@@ -1,14 +1,16 @@
 import Percolator.Verify.TypedVaultLpDelta
+import Percolator.Verify.TypedVaultQueueLiveMath
 
 /-!
-Kind-indexed linked multi-program Vault-LP step relation (Issue #131, Astra 6.3 Findings #1–#5).
+Kind-indexed linked multi-program Vault-LP step relation (Issues #131, #150).
 
 - `vaultDepositCpi`: non-vacuous `hMktCap` bound (zero universal `∀ nMkts`), writable `lpPflKey`
   allowed in `pvMetas` under `deferredCoreCpiHandler`, exact 7-account Core Op 6 linkage.
-- `vaultWithdrawCpi`: deterministic `pvWithdrawPreCpi` + `hwCpi` with single concrete `payout`
-  (includes positive-payout Core Op 7 debits!), writable `lpPflKey` allowed, exact 7-account linkage.
-- `vaultTakeoverCpi`: fixed Core Op 12 byte offsets (`byte 0 = IxOp.liquidate`, `byte 1 = 1`,
-  `byte 2 = qty`), writable `lpPflKey` allowed, exact 9-account linkage.
+- `vaultWithdrawCpi`: single atomic linked-CPI `pvWithdrawPreCpi` + `hwCpi` under `vaultLinkedPre`
+  (`serializeTxWithLinkedCpi` registering Core), ZERO `deferredCoreCpiHandler`, ZERO assumed
+  `pvRequireExitGate`.
+- `vaultTakeoverCpi`: single atomic linked-CPI `PercolatorVault.dispatch` Op 4 under
+  `vaultLinkedPre`, ZERO `deferredCoreCpiHandler`, ZERO assumed `hPostTakeoverGates`.
 - `vaultSetMatcherCpi`: writable `lpPflKey` allowed, exact 3-account Core Op 22 linkage.
 - `coreOracleAmmFill`: uses real `oracleAmmCpiHandler` (compiled `handleOracleAmmQuote`) with zero
   assumed `hAgree`!
@@ -26,6 +28,7 @@ open Percolator.Verify.TypedShareLedgerTrace Percolator.Verify.TypedShareLedgerV
 open Percolator.Verify.TypedVaultLpNavMath Percolator.Verify.TypedVaultLpDelta
 open Percolator.Verify.TypedVaultLpDeferredCpi Percolator.Verify.TypedVaultLpWithdrawPre
 open Percolator.Verify.TypedVaultLpOracleAmmHandler Percolator.Verify.TypedVaultLpOracleAmmWriteback
+open Percolator.Verify.TypedVaultQueueLiveMath
 
 /-- Kind-indexed linked multi-program step relation combining Core, `OracleAmmMatcher`-pinned fills,
 atomic linked `PercolatorVault` + `Core` CPI transactions, Insurance/Reward Core CPIs, queue ops,
@@ -115,94 +118,37 @@ inductive VaultLpStep (cfg : VaultLpConfig) (otherRecKey lpOwner : Pubkey) :
           .ok () postCore) :
       VaultLpStep cfg otherRecKey lpOwner .capitalFlow c
         (commitTx (commitTx c pvMetas pvSigners tPv) coreMetas coreSigners postCore)
-  | vaultWithdrawCpi {c c' : AccountDb}
+  | vaultWithdrawCpi {c : AccountDb}
       (pvMetas : List TxAccMeta) (pvSigners : List Pubkey) (pvIx : ByteArray)
       (a : TypedVaultWithdrawExists.Accs) (payout mk nm : UInt64) (uB2 tPv : SvmState)
       (bPv : TxSlotBundle c pvMetas pvSigners pvIx cfg.vaultProgId 11)
-      (hPvK0 : bPv.key 0 = cfg.vaultKey) (hPvK4 : bPv.key 4 = cfg.w.dexKey)
-      (hPvK5 : bPv.key 5 = cfg.lpPflKey) (hPvK6 : bPv.key 6 = cfg.vaultAuthPda)
-      (hRecNe1 : bPv.key 1 ≠ otherRecKey) (hRecNe2 : bPv.key 2 ≠ otherRecKey)
-      (hPre : pvWithdrawPreCpi ACC_MEM_LO
-        (serializeTxWithCpi c pvMetas pvSigners pvIx cfg.vaultProgId deferredCoreCpiHandler) =
-          .ok (a, payout, mk, nm) uB2)
-      (hCpiRun : TypedVaultWithdrawExists.hwCpi a payout mk nm uB2 = .ok () tPv)
-      (hCoreCpi :
-        (payout = 0 ∧ c' = commitTx c pvMetas pvSigners tPv) ∨
-        (0 < payout.toNat ∧ ∃ (coreMetas : List TxAccMeta) (coreSigners : List Pubkey)
-            (coreIx : ByteArray) (postCore : SvmState),
-          AgaveTxBounds (commitTx c pvMetas pvSigners tPv) coreMetas coreSigners coreIx ∧
-          cfg.vaultAuthPda ∈ coreSigners ∧
-          TxBuilderAuto.byteArrayReadU8 coreIx 0 = IxOp.withdrawCollateral ∧
-          byteArrayReadU64 coreIx 1 = payout ∧
-          (∀ bC : TxSlotBundle (commitTx c pvMetas pvSigners tPv) coreMetas coreSigners
-            coreIx cfg.w.progId 7,
-            bC.key 0 = bPv.key 4 ∧ bC.key 1 = bPv.key 5 ∧ bC.key 2 = bPv.key 6 ∧
-            bC.key 3 = bPv.key 3 ∧ bC.key 4 = bPv.key 7 ∧ bC.key 5 = bPv.key 8 ∧
-            bC.key 6 = bPv.key 9) ∧
-          handleWithdrawCollateral ACC_MEM_LO
-            (serializeTx (commitTx c pvMetas pvSigners tPv) coreMetas coreSigners coreIx cfg.w.progId) =
-              .ok () postCore ∧
-          (∀ bC : TxSlotBundle (commitTx c pvMetas pvSigners tPv) coreMetas coreSigners
-            coreIx cfg.w.progId 7,
-            pvRequireExitGate (bC.dataPtr 1) payout postCore = .ok () postCore) ∧
-          c' = commitTx (commitTx c pvMetas pvSigners tPv) coreMetas coreSigners postCore)) :
-      VaultLpStep cfg otherRecKey lpOwner .capitalFlow c c'
+      (hPvK0 : bPv.key 0 = cfg.vaultKey) (hPvK5 : bPv.key 5 = cfg.lpPflKey)
+      (hPvK10 : bPv.key 10 = cfg.w.progId)
+      (hWr5 : ∀ m5, pvMetas[5]? = some m5 → m5.isWritable = true)
+      (hRecRO : ∀ m ∈ pvMetas, m.isWritable = true → m.key ≠ otherRecKey)
+      (hRoom : 1265 ≤ uB2.stackSp.toNat)
+      (hFit : 11 + nm.toNat ≤ pvMetas.length) (hNmLe : nm.toNat ≤ 8)
+      (hTrailNd : ∀ j : Fin pvMetas.length, 11 ≤ j.val → j.val < 11 + nm.toNat →
+        ((txAccSpecs c pvMetas pvSigners)[j.val]'(by
+          rw [txAccSpecs_length]
+          exact j.isLt)).isDup = false)
+      (hTrailMk : 0 < nm → mk = accPtr ACC_MEM_LO (txAccSpecs c pvMetas pvSigners) 11)
+      (hPre : pvWithdrawPreCpi ACC_MEM_LO (vaultLinkedPre cfg c pvMetas pvSigners pvIx) =
+        .ok (a, payout, mk, nm) uB2)
+      (hCpiRun : TypedVaultWithdrawExists.hwCpi a payout mk nm uB2 = .ok () tPv) :
+      VaultLpStep cfg otherRecKey lpOwner .capitalFlow c (commitTx c pvMetas pvSigners tPv)
   | vaultTakeoverCpi {c : AccountDb}
       (pvMetas : List TxAccMeta) (pvSigners : List Pubkey) (pvIx : ByteArray) (tPv : SvmState)
       (bPv : TxSlotBundle c pvMetas pvSigners pvIx cfg.vaultProgId 13)
-      (hNd : ∀ i : Fin 13, bPv.nonDup i = true)
-      (hPvK0 : bPv.key 0 = cfg.vaultKey) (hPvK2 : bPv.key 2 = cfg.w.dexKey)
-      (hPvK9 : bPv.key 9 = cfg.lpPflKey) (hPvK10 : bPv.key 10 = cfg.vaultAuthPda)
-      (hw0 : TxCommitFrame.WritableSlot bPv 0)
-      (pvRun : handleVaultTakeoverLiquidate ACC_MEM_LO
-        (serializeTxWithCpi c pvMetas pvSigners pvIx cfg.vaultProgId deferredCoreCpiHandler) =
-          .ok () tPv)
-      (coreMetas : List TxAccMeta) (coreSigners : List Pubkey) (coreIx : ByteArray)
-      (cpi : VerifyCpiHandler) (postCore : SvmState)
-      (coreBounds : AgaveTxBounds (commitTx c pvMetas pvSigners tPv) coreMetas coreSigners coreIx)
-      (policy : CpiPolicyAgave cfg.w.progId cpi)
-      (h22 : TypedToken2022Guard.Token2022NoOwnerEscalation cfg.w.progId cpi)
-      (hSig : ExtendedSignerOk cfg.w.isOffCurve cfg.w.allowedSigners cfg.w.allowedInboundPdas coreSigners)
-      (hScope : cfg.w.VaultSeedScope .liquidate coreMetas)
-      (hCoreLink : cfg.vaultAuthPda ∈ coreSigners ∧ 9 ≤ coreMetas.length ∧ 10 ≤ coreIx.size ∧
-        TxBuilderAuto.byteArrayReadU8 coreIx 0 = IxOp.liquidate ∧
-        TxBuilderAuto.byteArrayReadU8 coreIx 1 = 1 ∧
-        byteArrayReadU64 coreIx 2 = byteArrayReadU64 pvIx 1 ∧
-        ∀ bC : TxSlotBundle (commitTx c pvMetas pvSigners tPv) coreMetas coreSigners
-          coreIx cfg.w.progId 9,
-          bC.key 0 = bPv.key 2 ∧ bC.key 1 = bPv.key 3 ∧ bC.key 2 = bPv.key 4 ∧
-          bC.key 3 = bPv.key 5 ∧ bC.key 4 = bPv.key 6 ∧ bC.key 5 = bPv.key 7 ∧
-          bC.key 6 = bPv.key 8 ∧ bC.key 7 = bPv.key 9 ∧ bC.key 8 = bPv.key 10)
-      (hNotVictim : ∀ bC : TxSlotBundle (commitTx c pvMetas pvSigners tPv) coreMetas coreSigners
-        coreIx cfg.w.progId 7, cfg.lpPflKey ≠ bC.key 2)
-      (coreRun : handleLiquidate ACC_MEM_LO
-        (serializeTxWithCpi (commitTx c pvMetas pvSigners tPv) coreMetas coreSigners coreIx cfg.w.progId cpi) =
-          .ok () postCore)
-      (hPostTakeoverGates :
-        (∀ bC : TxSlotBundle (commitTx c pvMetas pvSigners tPv) coreMetas coreSigners
-            coreIx cfg.w.progId 9,
-          ∀ (ammCtx mkt feed : AccountView) (gap : UInt64) (sGap : SvmState),
-            pvTakeoverSpotGap ammCtx.dataPtr mkt.dataPtr feed
-              ((serializeTxWithCpi c pvMetas pvSigners pvIx cfg.vaultProgId
-                deferredCoreCpiHandler).readU64 (mkt.dataPtr + MktOff.marketId))
-              (serializeTxWithCpi c pvMetas pvSigners pvIx cfg.vaultProgId deferredCoreCpiHandler) =
-                .ok gap sGap →
-            ∃ preRaw postFee sFee,
-              pvLegRawByMid (bPv.dataPtr 4)
-                ((serializeTx c pvMetas pvSigners pvIx cfg.vaultProgId).readU64
-                  (bPv.dataPtr 3 + MktOff.marketId)) 0
-                (serializeTx c pvMetas pvSigners pvIx cfg.vaultProgId) =
-                  .ok preRaw (serializeTx c pvMetas pvSigners pvIx cfg.vaultProgId) ∧
-              pvCheckTakeoverFee (bC.slotPtr 3) (bC.dataPtr 2)
-                (postCore.readU64 (bC.dataPtr 1 + MktOff.marketId)) gap
-                ((serializeTx c pvMetas pvSigners pvIx cfg.vaultProgId).readU64 (bPv.dataPtr 5 + 64))
-                preRaw postCore = .ok postFee sFee) ∧
-        (∀ postPfl,
-          (commitTx (commitTx c pvMetas pvSigners tPv) coreMetas coreSigners postCore).accts cfg.lpPflKey =
-            some postPfl →
-          (pflOf postPfl).totalIm.toNat ≤ VaultRealizedEquity postPfl / 10)) :
-      VaultLpStep cfg otherRecKey lpOwner .marketOrTakeover c
-        (commitTx (commitTx c pvMetas pvSigners tPv) coreMetas coreSigners postCore)
+      (hIx : 0 < pvIx.size) (hOp : byteArrayRead pvIx 0 = 4)
+      (hPvK0 : bPv.key 0 = cfg.vaultKey) (hPvK9 : bPv.key 9 = cfg.lpPflKey)
+      (hPvK11 : bPv.key 11 = cfg.w.progId)
+      (hw9 : metaIsWritable pvMetas cfg.lpPflKey = true)
+      (hRecRO : ∀ m ∈ pvMetas, m.isWritable = true → m.key ≠ otherRecKey)
+      (hPin : VaultConfigPinned cfg c)
+      (pvRun : PercolatorVault.dispatch ACC_MEM_LO (vaultLinkedPre cfg c pvMetas pvSigners pvIx) =
+        .ok () tPv) :
+      VaultLpStep cfg otherRecKey lpOwner .marketOrTakeover c (commitTx c pvMetas pvSigners tPv)
   | vaultSetMatcherCpi {c : AccountDb}
       (pvMetas : List TxAccMeta) (pvSigners : List Pubkey) (pvIx : ByteArray) (tPv : SvmState)
       (bPv : TxSlotBundle c pvMetas pvSigners pvIx cfg.vaultProgId 6)

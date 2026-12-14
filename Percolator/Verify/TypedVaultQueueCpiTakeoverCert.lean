@@ -78,7 +78,7 @@ theorem takeover_assemble_econ_cert {cfg : VaultLpConfig} {c : Chain} {metas : L
     ∃ prePfl postPfl, c.accts cfg.lpPflKey = some prePfl ∧
       (commitTx c metas sg post).accts cfg.lpPflKey = some postPfl ∧
       AuthenticTakeoverKeeperDelta cfg c (commitTx c metas sg post) prePfl postPfl ∧
-      VaultTakeoverGateCert postPfl := by
+      VaultTakeoverFeeGateCert postPfl := by
   cases hWrM : metaIsWritable metas (b.key 9) with
   | false => exact Or.inl (commitTx_readOnly_eq c metas sg post (hK9 ▸ hWrM))
   | true =>
@@ -143,7 +143,7 @@ theorem takeover_assemble_econ_cert {cfg : VaultLpConfig} {c : Chain} {metas : L
       unfold VaultRealizedEquity
       rw [hCapEq, hLockEq, hImEq]
       exact hImPost
-    have hGate : VaultTakeoverGateCert postPfl :=
+    have hGate : VaultTakeoverFeeGateCert postPfl :=
       takeover_gate_cert_of_handler hHand (fun v0 ⟨_, _, _, hp⟩ => by
         have hv : v0 = v := (Prod.mk.inj (Prod.mk.inj (SvmStep.ok.inj (hp.symm.trans entry.parsed)).1).2).1
         subst hv
