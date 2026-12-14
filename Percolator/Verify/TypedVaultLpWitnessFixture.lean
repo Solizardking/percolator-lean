@@ -1,4 +1,5 @@
-import Percolator.Verify.TypedVaultLpHistory
+import Percolator.Verify.TypedVaultLpAtomicRefinement
+import LeanSVM.Verify.CryptoPda
 
 /-!
 Shared concrete multi-account `AccountDb` fixture for Issue #131 non-vacuity witnesses
@@ -16,10 +17,13 @@ open Percolator.Verify.TypedShareLedgerVault Percolator.Verify.TypedVaultLpNavMa
 open Percolator.Verify.TypedVaultLpReceiptNi Percolator.Verify.TypedVaultLpDelta
 open Percolator.Verify.TypedVaultLpStep Percolator.Verify.TypedVaultLpHistory
 
-/-- Concrete deployment pubkeys distinct from Core, SPL Token, and Token-2022. -/
+/-- Concrete deployment pubkeys distinct from Core, SPL Token, and Token-2022.
+`sampleVaultAuthPda` is the genuine canonical off-curve PDA (`bump = 253`) for
+`[TAG_PV_AUTH, sampleVaultKey, 253]` under `sampleVaultProgId`. -/
 def sampleVaultProgId : Pubkey := ⟨0x5641554c545f5052, 0x4f47000000000001, 0, 1⟩
 def sampleVaultKey : Pubkey := ⟨0x5641554c545f4143, 0x4354000000000002, 0, 2⟩
-def sampleVaultAuthPda : Pubkey := ⟨0x5641554c545f4155, 0x5448000000000003, 0, 3⟩
+def sampleVaultAuthPda : Pubkey :=
+  ⟨16733520075349106853, 10568343499446852381, 3232838155654810853, 2051279302464063999⟩
 def sampleLpPflKey : Pubkey := ⟨0x5641554c545f4c50, 0x50464c0000000004, 0, 4⟩
 def sampleOtherRecKey : Pubkey := ⟨0x5641554c545f5245, 0x4354000000000005, 0, 5⟩
 def sampleOtherLpOwner : Pubkey := ⟨0x5641554c545f4f57, 0x4e45520000000006, 0, 6⟩
@@ -33,6 +37,16 @@ def sampleMatcherProgId : Pubkey := ⟨0x414d4d5f50524f47, 0x000000000000000d, 0
 def sampleAmmCtxKey : Pubkey := ⟨0x414d4d5f43545800, 0x000000000000000e, 0, 14⟩
 def samplePayerKey : Pubkey := ⟨0x50415945525f4b45, 0x590000000000000f, 0, 15⟩
 
+/-- Kernel-checked proof that `sampleVaultAuthPda` is the genuine canonical off-curve PDA (`bump = 253`)
+for seeds `[TAG_PV_AUTH, sampleVaultKey, 253]` under `sampleVaultProgId`. -/
+theorem sampleVaultAuthPda_is_canonical_pda :
+    sampleVaultAuthPda = createProgramAddress
+      ([u64Byte TAG_PV_AUTH.toUInt64 0, u64Byte TAG_PV_AUTH.toUInt64 1,
+        u64Byte TAG_PV_AUTH.toUInt64 2, u64Byte TAG_PV_AUTH.toUInt64 3] ++
+        pubkeyToBytes sampleVaultKey ++ [253]) sampleVaultProgId ∧
+    ed25519IsOffCurve sampleVaultAuthPda = true := by
+  decide +kernel
+
 /-- Concrete `VaultLpConfig` built on `concreteTypedWorld`. -/
 def sampleVaultLpConfig : VaultLpConfig where
   w := concreteTypedWorld
@@ -40,10 +54,13 @@ def sampleVaultLpConfig : VaultLpConfig where
   vaultKey := sampleVaultKey
   vaultAuthPda := sampleVaultAuthPda
   lpPflKey := sampleLpPflKey
+  allowedMatcherProg := sampleMatcherProgId
   hProgNeSpl := by decide
   hVaultNeCore := by decide
   hVaultNeSpl := by decide
   hVaultNe2022 := by decide
+  hMatcherNeSpl := by decide
+  hMatcherNeSys := by decide
 
 def wWord (v : UInt64) : ByteArray :=
   ByteArray.mk #[u64Byte v 0, u64Byte v 1, u64Byte v 2, u64Byte v 3,
@@ -54,10 +71,10 @@ def wPub (k : Pubkey) : ByteArray := wWord k.w0 ++ wWord k.w1 ++ wWord k.w2 ++ w
 def wAcct (key owner : Pubkey) (lam : UInt64) (data : ByteArray) : ChainAcct :=
   ⟨key, owner, lam, data, false⟩
 
-/-- 304-byte live `PercolatorVault`: `allowedCount = 1`, `allowedMarkets = [1]`,
+/-- 304-byte live `PercolatorVault`: `pdaBump = 253`, `allowedCount = 1`, `allowedMarkets = [1]`,
 `totalShares = 1000000`, `withdrawDelaySlots = 0`, `totalPendingShares = 100000`. -/
 def sampleVaultData : ByteArray :=
-  wWord (MAGIC_PVAULT.toUInt64 ||| ((1 : UInt64) <<< 40)) ++
+  wWord (MAGIC_PVAULT.toUInt64 ||| ((253 : UInt64) <<< 32) ||| ((1 : UInt64) <<< 40)) ++
     wPub concreteTypedWorld.progId ++ wPub concreteTypedWorld.dexKey ++ wPub sampleLpPflKey ++
     wZeros 32 ++ wWord 0 ++ wWord 0 ++ wWord 1000000 ++ wWord 0 ++
     wPub sampleMatcherProgId ++ wWord 1 ++ wZeros 56 ++

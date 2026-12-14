@@ -56,11 +56,10 @@ theorem witness_coreOracleAmmFill_headline :
   have hRRO : ammMetas.all (fun m => !m.isWritable || m.key != sampleOtherRecKey) = true := by decide
   have hStep : VaultLpStep sampleVaultLpConfig sampleOtherRecKey sampleOtherLpOwner .marketOrTakeover
       sampleDbAmm (commitTx sampleDbAmm ammMetas ammSigners post) :=
-    .coreOracleAmmFill ammMetas ammSigners ammIx 10 1000 post (by decide) amm_bounds b rfl
-      (by change sampleMatcherProgId ≠ splTokenProgId
-          decide)
-      (by change sampleMatcherProgId ≠ systemProgId
-          decide)
+    .coreOracleAmmFill ammMetas ammSigners ammIx post (by decide) amm_bounds b rfl rfl
+      (fun va hva => by
+        cases Option.some.inj (hva.symm.trans amm_vault_lk)
+        decide +kernel)
       (by decide +kernel) hRun
       (fun m hm hw => by
         have h1 := List.all_eq_true.mp hVRO m hm

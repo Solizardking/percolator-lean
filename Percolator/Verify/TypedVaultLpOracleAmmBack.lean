@@ -22,7 +22,7 @@ open Percolator.Verify.TypedVaultLpOracleAmmFixture Percolator.Verify.TypedVault
 open Percolator.Verify.TypedVaultLpOracleAmmCpiCongr Percolator.Verify.TypedVaultLpOracleAmmCpiAux
 
 def ammOffer : MatcherOffer :=
-  ⟨1, 17179956328, 12884901784, 17179923048, 12884900976, 17179935152, 1, 1, 100000, 990000⟩
+  ⟨1, 17179956432, 12884901784, 17179923048, 12884900976, 17179935152, 1, 1, 100000, 990000⟩
 
 def wDex : Dex := Dex.read ammS0Fast ammF.dData
 def wMkt : Market := Market.read ammS0Fast 17179935240
@@ -66,7 +66,7 @@ theorem ammWin0_false {x : Ptr} (hHi : STACK_MEM_HI.toNat ≤ x.toNat)
 theorem amm_backSetup_ok {sC : SvmState} (hSp : sC.stackSp = 12884901056) (hSl : sC.slot = 10) :
     ∃ sB, matcherBackSetup ammF sC = .ok () sB ∧ sB.stackSp = 12884900976 ∧ sB.slot = 10 ∧
       HandlerAuto.MemBelowBoundOr 12884901352 sC sB (fun _ => False) ∧
-      sB.readU64 (ammF.ctxBuf + 0) = 17179956328 ∧ sB.readU64 (ammF.ctxBuf + 8) = 12884901784 ∧
+      sB.readU64 (ammF.ctxBuf + 0) = 17179956432 ∧ sB.readU64 (ammF.ctxBuf + 8) = 12884901784 ∧
       sB.readU64 (ammF.ctxBuf + 16) = 17179923048 ∧ sB.readU64 (ammF.ctxBuf + 24) = 1 ∧
       sB.readU64 (ammF.ctxBuf + 32) = 12884900976 ∧ sB.readU64 (12884900976 + 32) = 12884901016 := by
   have hAlloc1 : stackAlloc 40 sC = .ok 12884901016 { sC with stackSp := 12884901016 } := by
@@ -195,8 +195,8 @@ theorem wFacts_dec :
     SyncFits (debitedLeg (settledLeg wHS wLS wMkt 10) rS)
       (reducedMktAdl wMkt wLL wLS 100000 rL rS) (settledHdr wHS wLS wMkt) ∧
     execSpreadNat 100000 1000000 wMkt.markPrice.toNat < 2 ^ 64 ∧
-    (ammS0Fast.readU8 (17179956328 + 2) = 1) ∧ (ammS0Fast.readU8 (17179956328 + 3) = 1) ∧
-    (ammS0Fast.readU64 (17179956328 + 4) = 100000) ∧ (ammS0Fast.readU64 (17179956328 + 12) = 990000) := by
+    (ammS0Fast.readU8 (17179956432 + 2) = 1) ∧ (ammS0Fast.readU8 (17179956432 + 3) = 1) ∧
+    (ammS0Fast.readU64 (17179956432 + 4) = 100000) ∧ (ammS0Fast.readU64 (17179956432 + 12) = 990000) := by
   dsimp only
   unfold SyncFits
   repeat' apply And.intro

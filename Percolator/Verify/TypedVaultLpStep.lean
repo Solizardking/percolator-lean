@@ -51,15 +51,17 @@ inductive VaultLpStep (cfg : VaultLpConfig) (otherRecKey lpOwner : Pubkey) :
       VaultLpStep cfg otherRecKey lpOwner .marketOrTakeover c
         (executeChainTxnWithCpi c cfg.w.progId Core.dispatch metas signers ix cpi)
   | coreOracleAmmFill {c : AccountDb} (metas : List TxAccMeta) (signers : List Pubkey)
-      (ix : ByteArray) (slot ts : UInt64) (post : SvmState)
+      (ix : ByteArray) (post : SvmState)
       (absent : cfg.vaultAuthPda ∉ signers) (bounds : AgaveTxBounds c metas signers ix)
       (b : TxSlotBundle c metas signers ix cfg.w.progId 6) (target : cfg.lpPflKey = b.key 3)
-      (hAmmNeSpl : b.key 4 ≠ splTokenProgId) (hAmmNeSys : b.key 4 ≠ systemProgId)
+      (hMatcherProg : b.key 4 = cfg.allowedMatcherProg)
+      (hVaultMatcher : ∀ va, c.accts cfg.vaultKey = some va →
+        byteArrayReadPubkey va.data PvOff.allowedMatcherProg.toNat = cfg.allowedMatcherProg)
       (hLen5Max : ((mkCanonBundle (progId := cfg.w.progId) bounds b.hLen).acct 5).data.size ≤
         MAX_ACCOUNT_DATA_LEN.toNat)
       (coreRun : handleTradeWithMatcher ACC_MEM_LO
         (serializeTxWithCpi c metas signers ix cfg.w.progId
-          (oracleAmmCpiHandler (b.key 4) slot ts)) = .ok () post)
+          (oracleAmmCpiHandler cfg.allowedMatcherProg c.slot c.unixTimestamp)) = .ok () post)
       (hVaultRO : ∀ m ∈ metas, m.isWritable = true → m.key ≠ cfg.vaultKey)
       (hRecRO : ∀ m ∈ metas, m.isWritable = true → m.key ≠ otherRecKey) :
       VaultLpStep cfg otherRecKey lpOwner .marketOrTakeover c (commitTx c metas signers post)
@@ -140,6 +142,9 @@ inductive VaultLpStep (cfg : VaultLpConfig) (otherRecKey lpOwner : Pubkey) :
           handleWithdrawCollateral ACC_MEM_LO
             (serializeTx (commitTx c pvMetas pvSigners tPv) coreMetas coreSigners coreIx cfg.w.progId) =
               .ok () postCore ∧
+          (∀ bC : TxSlotBundle (commitTx c pvMetas pvSigners tPv) coreMetas coreSigners
+            coreIx cfg.w.progId 7,
+            pvRequireExitGate (bC.dataPtr 1) payout postCore = .ok () postCore) ∧
           c' = commitTx (commitTx c pvMetas pvSigners tPv) coreMetas coreSigners postCore)) :
       VaultLpStep cfg otherRecKey lpOwner .capitalFlow c c'
   | vaultTakeoverCpi {c : AccountDb}
@@ -156,8 +161,10 @@ inductive VaultLpStep (cfg : VaultLpConfig) (otherRecKey lpOwner : Pubkey) :
       (cpi : VerifyCpiHandler) (postCore : SvmState)
       (coreBounds : AgaveTxBounds (commitTx c pvMetas pvSigners tPv) coreMetas coreSigners coreIx)
       (policy : CpiPolicyAgave cfg.w.progId cpi)
-      (hCoreLink : cfg.vaultAuthPda ∈ coreSigners ∧
-        10 ≤ coreIx.size ∧
+      (h22 : TypedToken2022Guard.Token2022NoOwnerEscalation cfg.w.progId cpi)
+      (hSig : ExtendedSignerOk cfg.w.isOffCurve cfg.w.allowedSigners cfg.w.allowedInboundPdas coreSigners)
+      (hScope : cfg.w.VaultSeedScope .liquidate coreMetas)
+      (hCoreLink : cfg.vaultAuthPda ∈ coreSigners ∧ 9 ≤ coreMetas.length ∧ 10 ≤ coreIx.size ∧
         TxBuilderAuto.byteArrayReadU8 coreIx 0 = IxOp.liquidate ∧
         TxBuilderAuto.byteArrayReadU8 coreIx 1 = 1 ∧
         byteArrayReadU64 coreIx 2 = byteArrayReadU64 pvIx 1 ∧
@@ -170,7 +177,30 @@ inductive VaultLpStep (cfg : VaultLpConfig) (otherRecKey lpOwner : Pubkey) :
         coreIx cfg.w.progId 7, cfg.lpPflKey ≠ bC.key 2)
       (coreRun : handleLiquidate ACC_MEM_LO
         (serializeTxWithCpi (commitTx c pvMetas pvSigners tPv) coreMetas coreSigners coreIx cfg.w.progId cpi) =
-          .ok () postCore) :
+          .ok () postCore)
+      (hPostTakeoverGates :
+        (∀ bC : TxSlotBundle (commitTx c pvMetas pvSigners tPv) coreMetas coreSigners
+            coreIx cfg.w.progId 9,
+          ∀ (ammCtx mkt feed : AccountView) (gap : UInt64) (sGap : SvmState),
+            pvTakeoverSpotGap ammCtx.dataPtr mkt.dataPtr feed
+              ((serializeTxWithCpi c pvMetas pvSigners pvIx cfg.vaultProgId
+                deferredCoreCpiHandler).readU64 (mkt.dataPtr + MktOff.marketId))
+              (serializeTxWithCpi c pvMetas pvSigners pvIx cfg.vaultProgId deferredCoreCpiHandler) =
+                .ok gap sGap →
+            ∃ preRaw postFee sFee,
+              pvLegRawByMid (bPv.dataPtr 4)
+                ((serializeTx c pvMetas pvSigners pvIx cfg.vaultProgId).readU64
+                  (bPv.dataPtr 3 + MktOff.marketId)) 0
+                (serializeTx c pvMetas pvSigners pvIx cfg.vaultProgId) =
+                  .ok preRaw (serializeTx c pvMetas pvSigners pvIx cfg.vaultProgId) ∧
+              pvCheckTakeoverFee (bC.slotPtr 3) (bC.dataPtr 2)
+                (postCore.readU64 (bC.dataPtr 1 + MktOff.marketId)) gap
+                ((serializeTx c pvMetas pvSigners pvIx cfg.vaultProgId).readU64 (bPv.dataPtr 5 + 64))
+                preRaw postCore = .ok postFee sFee) ∧
+        (∀ postPfl,
+          (commitTx (commitTx c pvMetas pvSigners tPv) coreMetas coreSigners postCore).accts cfg.lpPflKey =
+            some postPfl →
+          (pflOf postPfl).totalIm.toNat ≤ VaultRealizedEquity postPfl / 10)) :
       VaultLpStep cfg otherRecKey lpOwner .marketOrTakeover c
         (commitTx (commitTx c pvMetas pvSigners tPv) coreMetas coreSigners postCore)
   | vaultSetMatcherCpi {c : AccountDb}

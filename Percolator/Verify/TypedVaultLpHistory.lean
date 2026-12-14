@@ -1,15 +1,7 @@
-import Percolator.Verify.TypedVaultLpStepProof2
-
-/-!
-Headline multi-program non-interference, **derived** committed NAV-per-share non-dilution,
-Op 5 `RequestWithdrawVault` coverage, and pinned `OracleAmmMatcher` enforcement on every LP-side
-fill (Issues #131, #150).
--/
-
+import Percolator.Verify.TypedVaultLpStepProof3
+/-! Headline multi-program non-interference, derived NAV non-dilution, and pinned AMM fills. -/
 set_option autoImplicit false
-
 namespace Percolator.Verify.TypedVaultLpHistory
-
 open LeanSVM LeanSVM.Verify Percolator Percolator.PercolatorVault Percolator.OracleAmmMatcher
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedCoreOwnerScopedNi
 open Percolator.Verify.TypedOpenOwnerScopedNi Percolator.Verify.TypedOpenOwnerScopedHistory
@@ -19,7 +11,8 @@ open Percolator.Verify.TypedVaultLpVaultLink Percolator.Verify.TypedVaultLpReque
 open Percolator.Verify.TypedVaultLpCoreCpi Percolator.Verify.TypedVaultLpCoreFrame
 open Percolator.Verify.TypedVaultLpReceiptNi Percolator.Verify.TypedVaultLpDelta
 open Percolator.Verify.TypedVaultLpStep Percolator.Verify.TypedVaultLpStepProof
-open Percolator.Verify.TypedVaultLpStepProof2
+open Percolator.Core.TradeAndLiqOps Percolator.Verify.TypedVaultLpDeferredCpi
+open Percolator.Verify.TypedVaultLpStepProof2 Percolator.Verify.TypedVaultLpStepProof3
 
 /-- Single-step linked multi-program rule-bounded non-interference with **derived**
 `NavPerShareNonDecreasing` on every `.capitalFlow` step and share-supply preservation on
@@ -81,10 +74,10 @@ theorem vault_lp_step_rule_bounded_ni {cfg : VaultLpConfig} {otherRecKey lpOwner
       step_coreDispatchNonOwner_ni bounds policy h22 scope hNoLpFill hVaultRO hRecRO
         hOpen hPflLk hLive hRec hRecLk
     exact ⟨wrap hP' hO' d, hL', hR'⟩
-  | coreOracleAmmFill _ _ _ _ _ _ absent bounds b target hAmmNeSpl hAmmNeSys hLen5Max coreRun
+  | coreOracleAmmFill _ _ _ _ absent bounds b target hMatcherProg hVaultMatcher hLen5Max coreRun
       hVaultRO hRecRO =>
     obtain ⟨⟨postPfl, hP', hO', d⟩, hL', hR'⟩ :=
-      step_coreOracleAmmFill_ni absent bounds b target hAmmNeSpl hAmmNeSys hLen5Max coreRun
+      step_coreOracleAmmFill_ni absent bounds b target hMatcherProg hVaultMatcher hLen5Max coreRun
         hVaultRO hRecRO hOpen hPflLk hLive hRec hRecLk
     exact ⟨wrap hP' hO' d, hL', hR'⟩
   | vaultRequestWithdraw metas signers ix hCpi post bounds hNonEmpty hOp5 hNoSign run =>
@@ -121,10 +114,10 @@ theorem vault_lp_step_rule_bounded_ni {cfg : VaultLpConfig} {otherRecKey lpOwner
         hOpen hPflLk hLive hRec hRecLk
     exact ⟨wrap hP' hO' d, hL', hR'⟩
   | vaultTakeoverCpi _ _ _ _ bPv hNd hPvK0 _ _ _ hw0 pvRun _ _ _ _ _ coreBounds policy
-      _ hNotVictim coreRun =>
-    obtain ⟨⟨postPfl, hP', hO', d⟩, hL', hR'⟩ :=
-      step_vaultTakeoverCpi_ni bPv hNd hPvK0 hw0 pvRun coreBounds policy hNotVictim coreRun
-        hOpen hPflLk hLive hRec hRecLk
+      h22 hSig hScope hCoreLink hNotVictim coreRun hPostTakeover =>
+    obtain ⟨⟨postPfl, hP', hO', d⟩, hL', hR', _⟩ :=
+      step_vaultTakeoverCpi_ni bPv hNd hPvK0 hw0 pvRun coreBounds policy h22 hSig hScope
+        hCoreLink.2.1 hNotVictim coreRun hPostTakeover hOpen hPflLk hLive hRec hRecLk
     exact ⟨wrap hP' hO' d, hL', hR'⟩
   | vaultSetMatcherCpi _ _ _ _ bPv _ _ _ pvRun _ _ _ _ coreBounds hCoreLink coreRun =>
     obtain ⟨⟨postPfl, hP', hO', d⟩, hL', hR'⟩ :=
@@ -152,16 +145,12 @@ theorem vault_lp_step_rule_bounded_ni {cfg : VaultLpConfig} {otherRecKey lpOwner
       hFor cfg.vaultProgId otherRecKey preRec cfg.hVaultNeCore cfg.hVaultNeSpl cfg.hVaultNe2022 hRecLk rOwn
     exact ⟨wrap hP' hOpen' (.stutter hPOwn hPData hTot), hLive',
       ⟨postRec, hR', hROwn, hRData, hRec.of_owner_data_eq hRecLk hR' hROwn hRData⟩⟩
-/-- **Headline Multi-Program Non-Interference & Derived NAV Theorem (Issues #131, #150):**
-Across ANY multi-program trace (`onlyCap = true`: capital-flow/admin histories with unconditional
-derived `NavPerShareNonDecreasing`, and `onlyCap = false`: arbitrary histories including takeovers and
-pinned `OracleAmmMatcher` fills), preserves `OpenPortfolioAt`, `VaultLiveAt`, and `ProtectedVaultReceipt`. -/
+/-- **Headline Multi-Program Non-Interference & Derived NAV Theorem (Issues #131, #150).** -/
 theorem vault_lp_history_rule_bounded_ni {cfg : VaultLpConfig} {otherRecKey lpOwner : Pubkey}
     {onlyCap : Bool} {c0 cN : AccountDb} {prePfl preRec : ChainAcct}
     (hist : VaultLpHistory cfg otherRecKey lpOwner onlyCap c0 cN)
     (hOpen : OpenPortfolioAt cfg.w.progId cfg.w.dexKey cfg.vaultAuthPda c0 cfg.lpPflKey)
-    (hPflLk : c0.accts cfg.lpPflKey = some prePfl)
-    (hLive : VaultLiveAt cfg.vaultProgId cfg.vaultKey c0)
+    (hPflLk : c0.accts cfg.lpPflKey = some prePfl) (hLive : VaultLiveAt cfg.vaultProgId cfg.vaultKey c0)
     (hRec : ProtectedVaultReceipt cfg.vaultProgId cfg.vaultKey otherRecKey lpOwner c0)
     (hRecLk : c0.accts otherRecKey = some preRec) :
     (∃ postPfl, cN.accts cfg.lpPflKey = some postPfl ∧
@@ -199,14 +188,12 @@ theorem vault_lp_history_rule_bounded_ni {cfg : VaultLpConfig} {otherRecKey lpOw
     exact ⟨⟨postPfl, hPostPfl, hOpenPost, .snocMarket hTrMid hLiveMid.2 hDelta, fun hF => Bool.noConfusion hF⟩,
       hLivePost, ⟨postRec, hPostRec, hOwnPost.trans hOwnMid, hDataPost.trans hDataMid, hRecPost,
         hShPost.trans hShMid, hPendPost.trans hPendMid⟩⟩
-/-- **Headline Derived NAV-per-Share Non-Dilution Theorem across ALL step kinds** (deposits,
-paying withdrawals, Op 5 requests, cancels, setMatcher, takeovers, and pinned AMM fills). -/
+/-- **Headline Derived NAV-per-Share Non-Dilution Theorem across ALL step kinds.** -/
 theorem vault_lp_nonNegPnl_history_nav_ni {cfg : VaultLpConfig} {otherRecKey lpOwner : Pubkey}
     {c0 cN : AccountDb} {prePfl preRec : ChainAcct}
     (hist : VaultLpNonNegPnlHistory cfg otherRecKey lpOwner c0 cN)
     (hOpen : OpenPortfolioAt cfg.w.progId cfg.w.dexKey cfg.vaultAuthPda c0 cfg.lpPflKey)
-    (hPflLk : c0.accts cfg.lpPflKey = some prePfl)
-    (hLive : VaultLiveAt cfg.vaultProgId cfg.vaultKey c0)
+    (hPflLk : c0.accts cfg.lpPflKey = some prePfl) (hLive : VaultLiveAt cfg.vaultProgId cfg.vaultKey c0)
     (hRec : ProtectedVaultReceipt cfg.vaultProgId cfg.vaultKey otherRecKey lpOwner c0)
     (hRecLk : c0.accts otherRecKey = some preRec) :
     ∃ postPfl, cN.accts cfg.lpPflKey = some postPfl ∧
@@ -251,22 +238,21 @@ theorem vault_lp_amm_takeover_excluded {input : Ptr} {s t : SvmState}
       s.readU32 (ammCtx.dataPtr + 0) = MAGIC_MRET → s.readU8 (ammCtx.dataPtr + AmmOff.paused) = 0) :
     handleVaultTakeoverLiquidate input s ≠ .ok () t :=
   amm_vault_cannot_takeover room hi hActiveAmm
-/-- No `VaultLpPortfolioDelta` can execute an unconstrained LP-side matcher fill: every Core
-dispatch without `OracleAmmLpFillCert` satisfies `hNoLpMatcherFill`, while every LP-side matcher
-fill carries the full compiled `OracleAmmLpFillCert cfg c c'` (Issue #150). -/
+/-- No `VaultLpPortfolioDelta` allows an unpinned LP-side matcher fill (Issue #150). -/
 theorem vault_lp_delta_no_unpinned_matcher_fill {cfg : VaultLpConfig} {k : VaultStepKind}
     {c c' : AccountDb} {before after : ChainAcct}
     (d : VaultLpPortfolioDelta cfg k c c' before after) :
     (∃ (metas : List TxAccMeta) (signers : List Pubkey) (ix : ByteArray) (cpi : VerifyCpiHandler),
       c' = executeChainTxnWithCpi c cfg.w.progId Core.dispatch metas signers ix cpi ∧
-      (byteArrayRead ix 0 = IxOp.tradeWithMatcher → (metas[3]?).map TxAccMeta.key ≠ some cfg.lpPflKey)) ∨
+      (byteArrayRead ix 0 = IxOp.tradeWithMatcher → (metas[3]?).map TxAccMeta.key ≠ some cfg.lpPflKey) ∧
+      OpenPortfolioRuleDeltaWith false before after) ∨
     OracleAmmLpFillCert cfg c c' ∨ (after.owner = before.owner ∧ after.data = before.data) ∨
     (∃ (amt sh : UInt64), PositiveCollateralDelta before after amt ∧
       vaultTotalShares c' cfg.vaultKey = vaultTotalShares c cfg.vaultKey + sh.toNat) ∨
-    (∃ burn pay, VaultWithdrawGateCert cfg c burn pay) ∨
+    (∃ burn pay, VaultWithdrawGateCert cfg c after burn pay) ∨
     (∃ ctx, MatcherBindDelta before after ctx ∧ VaultSetMatcherGateCert) ∨
     (∃ cPv, TypedVaultLpTakeoverCert.TakeoverKeeperDelta cfg.w cfg.vaultAuthPda cfg.lpPflKey cPv c' before after ∧
-      VaultTakeoverGateCert) := by
+      (cfg.w.Inv c → cfg.w.Inv c') ∧ VaultTakeoverGateCert after) := by
   cases d with
   | stutter hO hD _ => exact Or.inr (Or.inr (Or.inl ⟨hO, hD⟩))
   | vaultDeposit amt sh hCr _ _ hTot => exact Or.inr (Or.inr (Or.inr (Or.inl ⟨amt, sh, hCr, hTot⟩)))
@@ -274,20 +260,39 @@ theorem vault_lp_delta_no_unpinned_matcher_fill {cfg : VaultLpConfig} {k : Vault
     exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨burn, pay, hGate⟩))))
   | vaultSetMatcher ctx hB _ hG =>
     exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨ctx, hB, hG⟩)))))
-  | ownerScopedCore metas signers ix cpi hExec hNoLp _ _ =>
-    exact Or.inl ⟨metas, signers, ix, cpi, hExec, hNoLp⟩
+  | ownerScopedCore metas signers ix cpi hExec hNoLp hNoMatch _ =>
+    exact Or.inl ⟨metas, signers, ix, cpi, hExec, hNoLp, hNoMatch⟩
   | oracleAmmFill _ _ hCert _ => exact Or.inr (Or.inl hCert)
-  | vaultTakeover cPv hK _ hG =>
-    exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨cPv, hK, hG⟩)))))
-
+  | vaultTakeover cPv hK _ hInv hG =>
+    exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨cPv, hK, hInv, hG⟩)))))
+/-- Every accepted `VaultLpStep.vaultTakeoverCpi` preserves `cfg.w.Inv` end-to-end (P1-4). -/
+theorem vault_lp_takeover_step_preserves_world_inv {cfg : VaultLpConfig} {c : AccountDb}
+    {pvMetas : List TxAccMeta} {pvSigners : List Pubkey} {pvIx : ByteArray} {tPv : SvmState}
+    {bPv : TxSlotBundle c pvMetas pvSigners pvIx cfg.vaultProgId 13}
+    {coreMetas : List TxAccMeta} {coreSigners : List Pubkey} {coreIx : ByteArray}
+    {cpi : VerifyCpiHandler} {postCore : SvmState}
+    (hNd : ∀ i : Fin 13, bPv.nonDup i = true) (hPvK0 : bPv.key 0 = cfg.vaultKey)
+    (hw0 : TxCommitFrame.WritableSlot bPv 0) (hLive : VaultLiveAt cfg.vaultProgId cfg.vaultKey c)
+    (pvRun : handleVaultTakeoverLiquidate ACC_MEM_LO
+      (serializeTxWithCpi c pvMetas pvSigners pvIx cfg.vaultProgId deferredCoreCpiHandler) = .ok () tPv)
+    (coreBounds : AgaveTxBounds (commitTx c pvMetas pvSigners tPv) coreMetas coreSigners coreIx)
+    (policy : CpiPolicyAgave cfg.w.progId cpi)
+    (h22 : TypedToken2022Guard.Token2022NoOwnerEscalation cfg.w.progId cpi)
+    (hSig : ExtendedSignerOk cfg.w.isOffCurve cfg.w.allowedSigners cfg.w.allowedInboundPdas coreSigners)
+    (hScope : cfg.w.VaultSeedScope .liquidate coreMetas)
+    (coreRun : handleLiquidate ACC_MEM_LO
+      (serializeTxWithCpi (commitTx c pvMetas pvSigners tPv) coreMetas coreSigners coreIx cfg.w.progId cpi) =
+        .ok () postCore) (hInv : cfg.w.Inv c) :
+    cfg.w.Inv (commitTx (commitTx c pvMetas pvSigners tPv) coreMetas coreSigners postCore) :=
+  vault_takeover_cpi_preserves_world_inv bPv hNd hPvK0 hw0 hLive pvRun hInv coreBounds policy h22
+    hSig hScope coreRun
 #print axioms vault_lp_step_rule_bounded_ni
 #print axioms vault_lp_history_rule_bounded_ni
 #print axioms vault_lp_nonNegPnl_history_nav_ni
 #print axioms vault_lp_amm_takeover_excluded
 #print axioms vault_lp_delta_no_unpinned_matcher_fill
-
+#print axioms vault_lp_takeover_step_preserves_world_inv
 end Percolator.Verify.TypedVaultLpHistory
-
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
   LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedVaultLpHistory."

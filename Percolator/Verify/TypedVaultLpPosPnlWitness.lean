@@ -20,12 +20,12 @@ open Percolator.Verify.TypedVaultLpWithdrawLink Percolator.Verify.TypedVaultLpCo
 open Percolator.Verify.TypedVaultLpStep Percolator.Verify.TypedVaultLpWitnessFixture
 
 /-- 976-byte open `PortfolioHeader` with `capital = 1000000`, `totalIm = 0`, AND an active flat leg
-carrying `posPnl = 50000 > 0` (`totCap = 1000000`, `navDep = 1050000`). -/
+carrying `posPnl = 200000 > 0` (`totCap = 1000000`, `navDep = 1200000`). -/
 def samplePflDataPosPnl : ByteArray :=
   wWord (MAGIC_PORTFOLIO.toUInt64 ||| ((1 : UInt64) <<< 32)) ++ wWord 1 ++ wWord 0 ++
     wPub concreteTypedWorld.dexKey ++ wPub sampleVaultAuthPda ++
     wWord 1000000 ++ wWord 0 ++ wWord 0 ++ wZeros 32 ++
-    wWord 1 ++ wWord 1 ++ wZeros 32 ++ wWord 0 ++ wWord 0 ++ wWord 50000 ++ wZeros 32 ++
+    wWord 1 ++ wWord 1 ++ wZeros 32 ++ wWord 0 ++ wWord 0 ++ wWord 200000 ++ wZeros 32 ++
     wZeros 728
 
 def sampleLpPflPosPnlAcct : ChainAcct :=
@@ -63,7 +63,7 @@ def wdrPosPvMetas : List TxAccMeta :=
    ⟨sampleUser2TokKey, true⟩, ⟨concreteTypedWorld.dexKey, true⟩, ⟨sampleLpPflKey, true⟩,
    ⟨sampleVaultAuthPda, false⟩, ⟨sampleMintKey, false⟩, ⟨sampleDexVaultKey, true⟩,
    ⟨splTokenProgId, false⟩, ⟨concreteTypedWorld.progId, false⟩]
-def wdrPosPvSigners : List Pubkey := [sampleUser2Key, sampleVaultAuthPda]
+def wdrPosPvSigners : List Pubkey := [sampleUser2Key]
 def wdrPosPvIx : ByteArray := ByteArray.mk #[3] ++ wWord 200000
 def wdrPosCoreMetas : List TxAccMeta :=
   [⟨concreteTypedWorld.dexKey, true⟩, ⟨sampleLpPflKey, true⟩, ⟨sampleVaultAuthPda, false⟩,
@@ -104,12 +104,14 @@ private theorem wdrPosCore_in_db_all :
   decide +kernel
 
 /-- Closed inhabitant of `VaultLpStep.vaultWithdrawCpi` with **POSITIVE PAYOUT `payout = 200000`**
-AND strictly positive unrealized PnL (`posPnl = 50000`, `navDep = 1050000 > realized = 1000000`),
-proving exact pro-rata payout against `totCap` with ZERO `hCapLe` assumption! -/
+AND strictly positive unrealized PnL (`posPnl = 200000 > 0`, `navDep = 1200000 > realized = 1000000`),
+with `[sampleUser2Key]` ONLY outer signers (PDA bump `253` derived on-chain!). -/
 theorem witness_vaultWithdrawCpi_posPnl_step :
     ∃ c' postPfl,
       VaultLpStep sampleVaultLpConfig sampleOtherRecKey sampleOtherLpOwner .capitalFlow
         sampleDbPosPnl c' ∧
+      (legOf sampleLpPflPosPnlAcct 0).posPnl = 200000 ∧
+      0 < (legOf sampleLpPflPosPnlAcct 0).posPnl.toNat ∧
       vaultTotalShares c' sampleVaultKey = 800000 ∧
       c'.accts sampleLpPflKey = some postPfl ∧
       VaultRealizedEquity postPfl = 800000 := by
@@ -151,6 +153,34 @@ theorem witness_vaultWithdrawCpi_posPnl_step :
     exact hFrame m.key acct hLk hNe0 hNe1 hNe2
   obtain ⟨hSerEq, hBndLift⟩ := serializeTx_commit_eq (progId := sampleVaultLpConfig.w.progId)
     (coreSigners := wdrPosCoreSigners) (coreIx := wdrPosCoreIx) hCoreEq
+  have hOpen0 : OpenPortfolioAt sampleVaultLpConfig.w.progId sampleVaultLpConfig.w.dexKey
+      sampleVaultLpConfig.vaultAuthPda sampleDbPosPnl sampleLpPflKey :=
+    ⟨sampleLpPflPosPnlAcct, hPflLk, ⟨rfl, by decide +kernel, by decide +kernel⟩,
+      by decide +kernel, by decide +kernel⟩
+  have hOpen1 := TypedVaultLpStepProof.openPortfolio_of_owner_data hOpen0 hPflLk (hPfl1.trans hPflLk) rfl rfl
+  obtain ⟨postPfl, hPostPfl, hDeb, _, hFor⟩ :=
+    core_withdrawCollateral_signed_delta (by decide) hOpen1 (hPfl1.trans hPflLk)
+      (hBndLift wdrPosCore_bounds0) (hSerEq.symm ▸ hCoreRun)
+  have hIm0 : (pflOf postPfl).totalIm = 0 := by
+    rcases hDeb with ⟨hNo, _, _⟩ | hNeg
+    · exact absurd (fun _ => rfl) hNo
+    · have h0 : (pflOf sampleLpPflPosPnlAcct).totalIm = 0 := by decide +kernel
+      exact (congrArg PortfolioHeader.totalIm hNeg.2.2.2.2.1).trans h0
+  have hReal2 : VaultRealizedEquity postPfl = 800000 := by
+    rcases hDeb with ⟨hNo, _, _⟩ | hNeg
+    · exact absurd (fun _ => rfl) hNo
+    · have hCap0 : (pflOf sampleLpPflPosPnlAcct).capital.toNat = 1000000 := by decide +kernel
+      have hMm0 : (pflOf sampleLpPflPosPnlAcct).totalLockedMm.toNat = 0 := by decide +kernel
+      have hAmt : (byteArrayReadU64 wdrPosCoreIx 1).toNat = 200000 := by decide +kernel
+      unfold VaultRealizedEquity
+      rw [hNeg.2.2.2.2.2.1, congrArg PortfolioHeader.totalLockedMm hNeg.2.2.2.2.1, hCap0, hMm0, hAmt]
+  have hPostExit := TypedVaultLpAtomicRefinement.withdrawCollateral_postExitGate_of_zero_im
+    (w := sampleVaultLpConfig.w) (payout := 200000) (hBndLift wdrPosCore_bounds0)
+    (hSerEq.symm ▸ hCoreRun) (fun _ => rfl) hPostPfl hIm0
+    (by
+      change VaultRealizedEquity postPfl < 2 ^ 64
+      rw [hReal2]
+      decide)
   have hStep : VaultLpStep sampleVaultLpConfig sampleOtherRecKey sampleOtherLpOwner .capitalFlow
       sampleDbPosPnl (commitTx (commitTx sampleDbPosPnl wdrPosPvMetas wdrPosPvSigners tPv)
         wdrPosCoreMetas wdrPosCoreSigners tCore) :=
@@ -161,15 +191,7 @@ theorem witness_vaultWithdrawCpi_posPnl_step :
           decide) hPre hCpi
       (Or.inr ⟨by decide, wdrPosCoreMetas, wdrPosCoreSigners, wdrPosCoreIx, tCore,
         hBndLift wdrPosCore_bounds0, by decide, by decide, by decide,
-        fun _ => ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩, hSerEq.symm ▸ hCoreRun, rfl⟩)
-  have hOpen0 : OpenPortfolioAt sampleVaultLpConfig.w.progId sampleVaultLpConfig.w.dexKey
-      sampleVaultLpConfig.vaultAuthPda sampleDbPosPnl sampleLpPflKey :=
-    ⟨sampleLpPflPosPnlAcct, hPflLk, ⟨rfl, by decide +kernel, by decide +kernel⟩,
-      by decide +kernel, by decide +kernel⟩
-  have hOpen1 := TypedVaultLpStepProof.openPortfolio_of_owner_data hOpen0 hPflLk (hPfl1.trans hPflLk) rfl rfl
-  obtain ⟨postPfl, hPostPfl, hDeb, _, hFor⟩ :=
-    core_withdrawCollateral_signed_delta (by decide) hOpen1 (hPfl1.trans hPflLk)
-      (hBndLift wdrPosCore_bounds0) (hSerEq.symm ▸ hCoreRun)
+        fun _ => ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩, hSerEq.symm ▸ hCoreRun, hPostExit, rfl⟩)
   obtain ⟨⟨va1, hva1, vOwn1, _, _⟩, _⟩ := hLive1
   obtain ⟨va2, hva2, _, hVaData⟩ := hFor sampleVaultProgId sampleVaultKey va1
     sampleVaultLpConfig.hVaultNeCore sampleVaultLpConfig.hVaultNeSpl
@@ -187,15 +209,8 @@ theorem witness_vaultWithdrawCpi_posPnl_step :
     rw [hVeq, hTot1]
     dsimp only
     rw [hTot0, hBurn]
-  have hReal2 : VaultRealizedEquity postPfl = 800000 := by
-    rcases hDeb with ⟨hNo, _, _⟩ | hNeg
-    · exact absurd (fun _ => rfl) hNo
-    · have hCap0 : (pflOf sampleLpPflPosPnlAcct).capital.toNat = 1000000 := by decide +kernel
-      have hMm0 : (pflOf sampleLpPflPosPnlAcct).totalLockedMm.toNat = 0 := by decide +kernel
-      have hAmt : (byteArrayReadU64 wdrPosCoreIx 1).toNat = 200000 := by decide +kernel
-      unfold VaultRealizedEquity
-      rw [hNeg.2.2.2.2.2.1, congrArg PortfolioHeader.totalLockedMm hNeg.2.2.2.2.1, hCap0, hMm0, hAmt]
-  exact ⟨_, postPfl, hStep, hTot2, hPostPfl, hReal2⟩
+  have hPnl : (legOf sampleLpPflPosPnlAcct 0).posPnl = 200000 := by decide +kernel
+  exact ⟨_, postPfl, hStep, hPnl, hPnl ▸ (by decide), hTot2, hPostPfl, hReal2⟩
 
 #print axioms witness_vaultWithdrawCpi_posPnl_step
 

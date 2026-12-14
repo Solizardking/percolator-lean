@@ -36,7 +36,7 @@ private theorem sampleDb0_stride_bound (k : Pubkey) :
 def setPvMetas : List TxAccMeta :=
   [⟨sampleVaultKey, true⟩, ⟨samplePayerKey, false⟩, ⟨sampleLpPflKey, true⟩,
    ⟨sampleVaultAuthPda, false⟩, ⟨concreteTypedWorld.progId, false⟩, ⟨sampleAmmCtxKey, false⟩]
-def setPvSigners : List Pubkey := [sampleVaultKey, sampleVaultAuthPda]
+def setPvSigners : List Pubkey := [sampleVaultKey]
 def setPvIx : ByteArray := ByteArray.mk #[1]
 
 def setCoreMetas : List TxAccMeta :=
@@ -209,9 +209,9 @@ def sampleVictimPflKey : Pubkey := ⟨0x56494354494d5f50, 0x464c000000000011, 0,
 def sampleFeeTokKey : Pubkey := ⟨0x4645455f544f4b00, 0x0000000000000012, 0, 18⟩
 def sampleFeedKey : Pubkey := ⟨0x4f5241434c455f46, 0x4545440000000013, 0, 19⟩
 
-/-- 304-byte live `PercolatorVault` with `vaultFeeTok = sampleFeeTokKey`. -/
+/-- 304-byte live `PercolatorVault` with `pdaBump = 253` and `vaultFeeTok = sampleFeeTokKey`. -/
 def sampleVaultDataTakeover : ByteArray :=
-  wWord (MAGIC_PVAULT.toUInt64 ||| ((1 : UInt64) <<< 40)) ++
+  wWord (MAGIC_PVAULT.toUInt64 ||| ((253 : UInt64) <<< 32) ||| ((1 : UInt64) <<< 40)) ++
     wPub concreteTypedWorld.progId ++ wPub concreteTypedWorld.dexKey ++ wPub sampleLpPflKey ++
     wPub sampleFeeTokKey ++ wWord 0 ++ wWord 0 ++ wWord 1000000 ++ wWord 0 ++
     wPub sampleMatcherProgId ++ wWord 1 ++ wZeros 56 ++

@@ -147,7 +147,7 @@ theorem readCpiAccsMem_congr {m1 m2 : Ptr → UInt8}
       h _ (hi_good ammInfo0.dataPtr 17179923048 1856 (by decide) (by decide) (by decide) k hk)
   · split
     · exact cpiSlotByte_congr _ ammInfo1 _ fun k hk =>
-        h _ (hi_good ammInfo1.dataPtr 17179946040 32 (by decide) (by decide) (by decide) k hk)
+        h _ (hi_good ammInfo1.dataPtr 17179946040 136 (by decide) (by decide) (by decide) k hk)
     · split
       · exact cpiSlotByte_congr _ ammInfo2 _ fun k hk =>
           h _ (hi_good ammInfo2.dataPtr 17179901400 976 (by decide) (by decide) (by decide) k hk)
@@ -158,7 +158,7 @@ theorem ammCalleeState_congr {sM : SvmState} (hF : FrontFacts sM)
     ammCalleeState sM.mem (smInv sM) = ammCalleeState ammSMFastMem ammInv := by
   obtain ⟨_, _, hTx, _, _, _, _, _, _, _, _, hDp, hDl, _, _, _, _, _⟩ := hF
   have hTxI : (smInv sM).txDataAllocated = 0 := hTx
-  have hTot : totalAccsBytes ammSpecs = 33872 := by decide
+  have hTot : totalAccsBytes ammSpecs = 33976 := by decide
   have hCal : fastCalleeMem sampleMatcherProgId sM.mem (smInv sM).dataPtr (smInv sM).dataLen
       (ammResolved.zip ammSpecs) ammSpecs.length (totalAccsBytes ammSpecs) (smInv sM).dataLen.toNat =
       fastCalleeMem sampleMatcherProgId ammSMFastMem ammInv.dataPtr ammInv.dataLen

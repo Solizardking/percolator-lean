@@ -54,20 +54,24 @@ def ammMktData : ByteArray :=
     wWord ADL_ONE ++ wWord ADL_ONE ++ wWord Percolator.K_ZERO ++ wWord Percolator.K_ZERO ++
     wZeros 16 ++ wWord 2 ++ wWord 100 ++ wZeros 160
 
-/-- 32-byte `FEED_CUSTOM` oracle feed (`price = 1000000`, `conf = 0`, `publishSlot = 10`). -/
+/-- 136-byte official Pyth Pull `PriceUpdateV2` (`FEED_PYTH_V2 = 1`, `verLevel = 1`,
+`rawPrice = 1`, `rawConf = 0`, `rawExpo = 0` -> `1000000`, `pubTime = 1000`, `postSlot = 10`). -/
 def ammFeedData : ByteArray :=
-  wWord MAGIC_FEED.toUInt64 ++ wWord 1000000 ++ wWord 0 ++ wWord 10
+  wWord DISC_PYTH_V2 ++ wZeros 32 ++ wWord 1 ++ wZeros 24 ++
+    wWord ((1 : UInt64) <<< 8) ++ wZeros 8 ++ wWord ((1000 : UInt64) <<< 40) ++
+    wZeros 24 ++ wWord ((10 : UInt64) <<< 40) ++ wZeros 8
 
 /-- 1856-byte live `OracleAmmMatcher` context pinned to `sampleLpPflKey`, `sampleFeedKey`, and
-`sampleFeedOwnerKey` (`allowedCount = 1`, `allowedMarkets = [1]`, `feedType = 0` Custom,
-`baseSpreadBps = reduceSpreadBps = maxSkewBps = tradeFeeBps = 0`, `imBps = 1000`, `minMm = 100`). -/
+`sampleFeedOwnerKey` matching `PercolatorVault.handleSetVaultMatcher` (`allowedCount = 1`,
+`allowedMarkets = [1]`, `feedType = FEED_PYTH_V2 = 1`, `baseSpreadBps = 10 > 0`,
+`reduceSpreadBps = maxSkewBps = tradeFeeBps = 0`, `imBps = 1000`, `minMm = 100`). -/
 def ammWitnessCtxData : ByteArray :=
   wWord MAGIC_MRET.toUInt64 ++ wZeros 72 ++
     wPub sampleLpPflKey ++ wPub concreteTypedWorld.dexKey ++
-    wWord 0 ++ wWord 0 ++ wWord 0 ++ wWord ((1 : UInt64) <<< 8) ++
+    wWord 10 ++ wWord 0 ++ wWord 0 ++ wWord ((1 : UInt64) <<< 8) ++
     wWord 1 ++ wZeros 56 ++ wWord 0 ++ wWord 10000 ++ wWord 10000 ++ wZeros 8 ++
     wPub concreteTypedWorld.progId ++ wZeros 80 ++
-    wWord ((1000 : UInt64) <<< 48) ++
+    wWord ((1 : UInt64) ||| ((1000 : UInt64) <<< 48)) ++
     wWord 1000000 ++ wWord 1000000 ++ wWord 60 ++ wWord 100 ++
     wPub sampleFeedKey ++ wPub sampleFeedOwnerKey ++
     wZeros 72 ++ wWord 100 ++ wZeros 1288
@@ -85,6 +89,7 @@ def ammAccts : List ChainAcct :=
 
 def sampleDbAmm : AccountDb where
   slot := 10
+  unixTimestamp := 1000
   accts := fun k => ammAccts.find? (fun a => a.key == k)
   keysConsistent := fun _ _ h => by simpa only [beq_iff_eq] using List.find?_some h
 
@@ -141,10 +146,13 @@ theorem amm_otherRec_lk : sampleDbAmm.accts sampleOtherRecKey = some sampleOther
   apply List.find?_cons_of_pos
   decide +kernel
 
-/-- Initial serialized Agave `SvmState` for the Core Op 23 + `oracleAmmCpiHandler` witness. -/
+/-- Initial serialized Agave `SvmState` for the Core Op 23 + `oracleAmmCpiHandler` witness,
+pinned to `sampleVaultLpConfig.allowedMatcherProg` and `(sampleDbAmm.slot, sampleDbAmm.unixTimestamp)`. -/
 def ammS0 : SvmState :=
   serializeTxWithCpi sampleDbAmm ammMetas ammSigners ammIx
-    sampleVaultLpConfig.w.progId (oracleAmmCpiHandler sampleMatcherProgId 10 1000)
+    sampleVaultLpConfig.w.progId
+    (oracleAmmCpiHandler sampleVaultLpConfig.allowedMatcherProg
+      sampleDbAmm.slot sampleDbAmm.unixTimestamp)
 
 /-- O(1) evaluator for `marshalCpiCalleeMem` given pre-resolved `pairs`, `specsLen`, `totalAccs`. -/
 def fastCalleeMem (calleeProgId : Pubkey) (mem : Ptr → UInt8) (dataPtr dataLen : UInt64)
@@ -205,14 +213,14 @@ theorem commitOneCpiAccount_noop (origMem : Ptr → UInt8) (inv : CpiInvocation)
 def ammInfo0 : CpiAccountInfo :=
   ⟨12884901144, 17179922968, 17179923032, 1856, 17179923048, 17179923000, false, true⟩
 def ammInfo1 : CpiAccountInfo :=
-  ⟨12884901200, 17179945960, 17179946024, 32, 17179946040, 17179945992, false, false⟩
+  ⟨12884901200, 17179945960, 17179946024, 136, 17179946040, 17179945992, false, false⟩
 def ammInfo2 : CpiAccountInfo :=
   ⟨12884901256, 17179901320, 17179901384, 976, 17179901400, 17179901352, false, true⟩
 def ammResolved : List CpiAccountInfo := [ammInfo0, ammInfo1, ammInfo2]
 
 def ammSpecs : List SerializedAccSpec :=
   [⟨false, 255, 0, 1, 0, sampleAmmCtxKey, sampleMatcherProgId, 1000000, 1856⟩,
-   ⟨false, 255, 0, 0, 0, sampleFeedKey, sampleFeedOwnerKey, 1000000, 32⟩,
+   ⟨false, 255, 0, 0, 0, sampleFeedKey, sampleFeedOwnerKey, 1000000, 136⟩,
    ⟨false, 255, 0, 0, 0, sampleLpPflKey, concreteTypedWorld.progId, 1000000, 976⟩]
 
 def ammWin0 : CpiWriteWindow :=

@@ -43,13 +43,13 @@ theorem amm_core_run_ok :
     hPnL, hPnS, hOiLP, hOiSP, hAdL, hAdS, hMktL, hMktS, hLeL, hLeS, hRL, hRS, hCntL, hCntS,
     hFitL, hFitS, hFMmL, hFImL, hFMmS, hFImS, hRedL, hRedS, hSpr, hIxM, hIxT, hIxQ, hIxL⟩ := wFacts_dec
   have hIxEq (off : Nat) (hLo : off < 20) :
-      sB.mem (17179956328 + UInt64.ofNat off) = ammS0Fast.mem (17179956328 + UInt64.ofNat off) :=
+      sB.mem (17179956432 + UInt64.ofNat off) = ammS0Fast.mem (17179956432 + UInt64.ofNat off) :=
     hBHi _ (by
-      rw [UInt64.toNat_add, show (17179956328 : UInt64).toNat = 17179956328 from rfl,
+      rw [UInt64.toNat_add, show (17179956432 : UInt64).toNat = 17179956432 from rfl,
         UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]
-      change 12884901888 ≤ 17179956328 + off
+      change 12884901888 ≤ 17179956432 + off
       omega) (Or.inr (by
-      rw [UInt64.toNat_add, show (17179956328 : UInt64).toNat = 17179956328 from rfl,
+      rw [UInt64.toNat_add, show (17179956432 : UInt64).toNat = 17179956432 from rfl,
         UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]
       omega))
   have hOffRd : matcherOfferRead ammF.ctxBuf 0 sB = .ok ammOffer sB := by
@@ -57,13 +57,13 @@ theorem amm_core_run_ok :
     have hM0 : sB.readU64 (12884901784 + (0 : UInt64) * 8) = 17179935152 := by
       rw [show (0 : UInt64) * 8 = 0 from rfl, u64_add_0]
       exact hBMkt
-    have hMd : sB.readU8 (17179956328 + 2) = 1 := (hIxEq 2 (by decide)).trans hIxM
-    have hTl : sB.readU8 (17179956328 + 3) = 1 := (hIxEq 3 (by decide)).trans hIxT
-    have hMq : sB.readU64 (17179956328 + 4) = 100000 :=
+    have hMd : sB.readU8 (17179956432 + 2) = 1 := (hIxEq 2 (by decide)).trans hIxM
+    have hTl : sB.readU8 (17179956432 + 3) = 1 := (hIxEq 3 (by decide)).trans hIxT
+    have hMq : sB.readU64 (17179956432 + 4) = 100000 :=
       (readU64_shift fun j hj => by
         rw [show (4 : UInt64) = UInt64.ofNat 4 from rfl, u64_add_assoc, ← UInt64.ofNat_add]
         exact hIxEq (4 + j) (by omega)).trans hIxQ
-    have hLm : sB.readU64 (17179956328 + 12) = 990000 :=
+    have hLm : sB.readU64 (17179956432 + 12) = 990000 :=
       (readU64_shift fun j hj => by
         rw [show (12 : UInt64) = UInt64.ofNat 12 from rfl, u64_add_assoc, ← UInt64.ofNat_add]
         exact hIxEq (12 + j) (by omega)).trans hIxL

@@ -2541,6 +2541,7 @@ open TypedSimpleSpecs AgaveAuto TxCommitFrame TypedSimpleWire in
 theorem open_simple_and_vault_delta
     {w : TypedWorld} {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey}
     {ix : ByteArray} {ownerKey pflKey : Pubkey} {sPost : SvmState} {hCpi : VerifyCpiHandler} {o : LiveOp}
+    {allowMatcher : Bool}
     (scope : o ∈ [.initDex, .createMarket, .updateOracle, .initPortfolio, .startWindDown,
       .resolveMarket, .closeAccount, .setPortfolioMatcher, .depositCollateral, .withdrawCollateral,
       .depositInsurance, .withdrawInsurance, .claimReward, .depositBuffer, .withdrawBuffer])
@@ -2550,7 +2551,8 @@ theorem open_simple_and_vault_delta
     (h22 : TypedToken2022Guard.Token2022NoOwnerEscalation w.progId hCpi)
     (hRun : o.handler ACC_MEM_LO (serializeTxWithCpi c metas signers ix w.progId hCpi) = .ok () sPost) :
     ∃ before after, c.accts pflKey = some before ∧
-      (commitTx c metas signers sPost).accts pflKey = some after ∧ OpenPortfolioRuleDelta before after := by
+      (commitTx c metas signers sPost).accts pflKey = some after ∧
+        OpenPortfolioRuleDeltaWith allowMatcher before after := by
   have sized {n : Nat} (b : TxSlotBundle c metas signers ix w.progId n) (i : Fin n)
       (h : OpenPortfolioAt w.progId w.dexKey ownerKey c pflKey)
       (sz : (b.acct i).data.size ≠ portfolioLayout.totalSize.toNat) : pflKey ≠ b.key i := by
@@ -2564,7 +2566,8 @@ theorem open_simple_and_vault_delta
       (frame : MemStackOr b.sPre t (b.inDirtySlots (dirty.map Fin.val)))
       (clean : ∀ i ∈ dirty, pflKey ≠ b.key i) :
       ∃ before after, c.accts pflKey = some before ∧
-        (commitTx c metas signers t).accts pflKey = some after ∧ OpenPortfolioRuleDelta before after := by
+        (commitTx c metas signers t).accts pflKey = some after ∧
+          OpenPortfolioRuleDeltaWith allowMatcher before after := by
     obtain ⟨before, lookup, _⟩ := hOpen
     refine ⟨before, before, lookup, open_commit_stutter b ?_ clean lookup, .stutter rfl⟩
     intro x above outside
@@ -2593,11 +2596,12 @@ theorem open_simple_and_vault_delta
       (keep22 : b.key 6 = splToken2022ProgId → OpenVaultSlotKeep b sPost)
       (ne : pflKey ≠ b.key 1) :
       ∃ before after, c.accts pflKey = some before ∧
-        (commitTx c metas signers sPost).accts pflKey = some after ∧ OpenPortfolioRuleDelta before after := by
+        (commitTx c metas signers sPost).accts pflKey = some after ∧
+          OpenPortfolioRuleDeltaWith allowMatcher before after := by
     have other (hs : pflKey ≠ b.key src) (hd : pflKey ≠ b.key dst) :
         ∃ before after, c.accts pflKey = some before ∧
           (commitTx c metas signers sPost).accts pflKey = some after ∧
-            OpenPortfolioRuleDelta before after := by
+            OpenPortfolioRuleDeltaWith allowMatcher before after := by
       obtain ⟨before, lookup, _⟩ := id h
       refine ⟨before, before, lookup, open_commit_stutter b (dirty := [0, 1, src, dst])
         ?_ ?_ lookup, .stutter rfl⟩
@@ -2622,7 +2626,7 @@ theorem open_simple_and_vault_delta
     · have target (j : Fin 7) (same : pflKey = b.key j) :
           ∃ before after, c.accts pflKey = some before ∧
             (commitTx c metas signers sPost).accts pflKey = some after ∧
-              OpenPortfolioRuleDelta before after := by
+              OpenPortfolioRuleDeltaWith allowMatcher before after := by
         obtain ⟨before, lookup, live, _⟩ := id h
         have read : b.acct j = before := by
           simp only [TxSlotBundle.acct, Chain.acctOrEmpty, ← same, lookup]
@@ -2648,7 +2652,8 @@ theorem open_simple_and_vault_delta
         .resolveMarket, .closeAccount, .setPortfolioMatcher])
       (hRun : o.handler ACC_MEM_LO (serializeTxWithCpi c metas signers ix w.progId hCpi) = .ok () sPost) :
       ∃ before after, c.accts pflKey = some before ∧
-      (commitTx c metas signers sPost).accts pflKey = some after ∧ OpenPortfolioRuleDelta before after := by
+      (commitTx c metas signers sPost).accts pflKey = some after ∧
+        OpenPortfolioRuleDeltaWith allowMatcher before after := by
     by_cases init : o = .initDex
     · subst o
       obtain ⟨b, _, _, _, old, mid, hd, sd, _, _, _, vsz, _, mem, _, tail⟩ :=
@@ -3071,7 +3076,7 @@ private theorem openSettlementStoredOwner
 private theorem open_settlement_delta
     {w : TypedWorld} {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey}
     {ix : ByteArray} {ownerKey pKey : Pubkey} {pre : ChainAcct} {post : SvmState}
-    {cpi : VerifyCpiHandler} {op : LiveOp}
+    {cpi : VerifyCpiHandler} {op : LiveOp} {allowMatcher : Bool}
     (hOpen : OpenPortfolioAt w.progId w.dexKey ownerKey c pKey)
     (lookup : c.accts pKey = some pre)
     (hOp : op ∈ [.refreshLeg, .clearDeadLeg, .claimResolved])
@@ -3079,7 +3084,7 @@ private theorem open_settlement_delta
     (run : op.handler ACC_MEM_LO
       (serializeTxWithCpi c metas signers ix w.progId cpi) = .ok () post) :
     ∃ after, (commitTx c metas signers post).accts pKey = some after ∧
-      OpenPortfolioRuleDelta pre after := by
+      OpenPortfolioRuleDeltaWith allowMatcher pre after := by
   have scope : op = .refreshLeg ∨ op = .clearDeadLeg ∨ op = .claimResolved := by
     simpa only [List.mem_cons, List.not_mem_nil, or_false] using hOp
   obtain ⟨u, cert⟩ : ∃ u : DMPCtx c metas signers ix w.progId,
@@ -3161,7 +3166,7 @@ private theorem open_settlement_delta
 theorem open_refresh_clear_claim_delta
     {w : TypedWorld} {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey}
     {ix : ByteArray} {ownerKey pKey : Pubkey} {pre : ChainAcct} {post : SvmState}
-    {cpi : VerifyCpiHandler} {op : LiveOp}
+    {cpi : VerifyCpiHandler} {op : LiveOp} {allowMatcher : Bool}
     (hOpen : OpenPortfolioAt w.progId w.dexKey ownerKey c pKey)
     (lookup : c.accts pKey = some pre)
     (hOp : op ∈ [.refreshLeg, .clearDeadLeg, .claimResolved])
@@ -3170,7 +3175,7 @@ theorem open_refresh_clear_claim_delta
     (exec : Core.dispatch ACC_MEM_LO
       (serializeTxWithCpi c metas signers ix w.progId cpi) = .ok () post) :
     ∃ after, (commitTx c metas signers post).accts pKey = some after ∧
-      OpenPortfolioRuleDelta pre after :=
+      OpenPortfolioRuleDeltaWith allowMatcher pre after :=
   open_settlement_delta hOpen lookup hOp bounds (openDispatchRun bounds opcode exec)
 
 end OpenSettlementDelta
@@ -3240,17 +3245,17 @@ private theorem open_trade_excludes
   · exact open_signed_slot_excludes hOpen hNoSign b left nd3 hkey_3 hrequireSigner
   · exact open_signed_slot_excludes hOpen hNoSign b right ndIdx hkey_4 hrequireSigner_1
 
-private theorem open_trade_delta
+theorem open_trade_delta
     {w : TypedWorld} {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey}
     {ix : ByteArray} {ownerKey pKey : Pubkey} {pre : ChainAcct} {post : SvmState}
-    {cpi : VerifyCpiHandler}
+    {cpi : VerifyCpiHandler} {allowMatcher : Bool}
     (hOpen : OpenPortfolioAt w.progId w.dexKey ownerKey c pKey)
     (lookup : c.accts pKey = some pre) (hNoSign : ownerKey ∉ signers)
     (bounds : AgaveTxBounds c metas signers ix)
     (run : LiveOp.trade.handler ACC_MEM_LO
       (serializeTxWithCpi c metas signers ix w.progId cpi) = .ok () post) :
     ∃ after, (commitTx c metas signers post).accts pKey = some after ∧
-      OpenPortfolioRuleDelta pre after := by
+      OpenPortfolioRuleDeltaWith allowMatcher pre after := by
   obtain ⟨len, _, dex, market, left, right, body⟩ := handleTrade_core_spec w bounds run
   let b := fullBundle bounds w.progId
   obtain ⟨_, nl, nr⟩ := open_trade_excludes hOpen hNoSign bounds run
@@ -3698,7 +3703,7 @@ private theorem openLiquidationTail
 private theorem openLiquidationOther
     {w : TypedWorld} {c metas signers ix ownerKey pKey} {cpi : VerifyCpiHandler}
     {b : TxSlotBundle c metas signers ix w.progId 7} {sFee post : SvmState} {pre : ChainAcct}
-    {ex : List Nat}
+    {ex : List Nat} {allowMatcher : Bool}
     (hOpen : OpenPortfolioAt w.progId w.dexKey ownerKey c pKey) (lookup : c.accts pKey = some pre)
     (hnd : ∀ i, b.nonDup i = true) (ne0 : pKey ≠ b.key 0) (ne1 : pKey ≠ b.key 1)
     (ne2 : pKey ≠ b.key 2)
@@ -3711,7 +3716,7 @@ private theorem openLiquidationOther
     (ex7 : ∀ j ∈ ex, j = 7)
     (extra : ∀ j (hj : j < metas.length), j ∈ ex → (metas[j]'hj).key ≠ pKey) :
     ∃ after, (commitTx c metas signers post).accts pKey = some after ∧
-      OpenPortfolioRuleDelta pre after := by
+      OpenPortfolioRuleDeltaWith allowMatcher pre after := by
   by_cases token : pKey = b.key 3 ∨ pKey = b.key 5
   · obtain ⟨j, choice, same⟩ : ∃ j : Fin 7, (j = 3 ∨ j = 5) ∧ pKey = b.key j :=
       token.elim (fun h => ⟨3, .inl rfl, h⟩) (fun h => ⟨5, .inr rfl, h⟩)
@@ -3785,7 +3790,7 @@ liquidation rule, including the trigger, exact fee, and preserved portfolio iden
 theorem open_liquidate_delta
     {w : TypedWorld} {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey}
     {ix : ByteArray} {ownerKey pKey : Pubkey} {pre : ChainAcct} {post : SvmState}
-    {cpi : VerifyCpiHandler}
+    {cpi : VerifyCpiHandler} {allowMatcher : Bool}
     (hOpen : OpenPortfolioAt w.progId w.dexKey ownerKey c pKey)
     (lookup : c.accts pKey = some pre) (hNoSign : ownerKey ∉ signers)
     (bounds : AgaveTxBounds c metas signers ix) (policy : CpiPolicyAgave w.progId cpi)
@@ -3793,7 +3798,7 @@ theorem open_liquidate_delta
     (run : LiveOp.liquidate.handler ACC_MEM_LO
       (serializeTxWithCpi c metas signers ix w.progId cpi) = .ok () post) :
     ∃ after, (commitTx c metas signers post).accts pKey = some after ∧
-      OpenPortfolioRuleDelta pre after := by
+      OpenPortfolioRuleDeltaWith allowMatcher pre after := by
   have room0 := TypedCommitAndSplBridge.serializeTxWithCpi_stackRoom c metas signers ix w.progId cpi
     (k := 2048) (by omega)
   obtain ⟨dex, mkt, victim, liqTok, mint, vault, tokProg, slice, pid, mode, side, n, reqQty, rawB, idx,
@@ -4154,10 +4159,10 @@ private theorem openMatcherPrefix
     hSettleMemPre, hSettleC0, hSettleC1, hSettleC2, hSettleC3, hSettleC4,
     fun j hj => (hPrepMkts j (Nat.zero_le _) hj).2.2, hSettleMktArr, hTail⟩⟩
 
-private theorem open_matcher_other_delta
+theorem open_matcher_other_delta
     {w : TypedWorld} {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey}
     {ix : ByteArray} {ownerKey pKey : Pubkey} {pre : ChainAcct} {post : SvmState}
-    {cpi : VerifyCpiHandler}
+    {cpi : VerifyCpiHandler} {allowMatcher : Bool}
     (hOpen : OpenPortfolioAt w.progId w.dexKey ownerKey c pKey)
     (lookup : c.accts pKey = some pre) (hNoSign : ownerKey ∉ signers)
     (bounds : AgaveTxBounds c metas signers ix) (policy : CpiPolicyAgave w.progId cpi)
@@ -4165,7 +4170,7 @@ private theorem open_matcher_other_delta
     (run : LiveOp.tradeWithMatcher.handler ACC_MEM_LO
       (serializeTxWithCpi c metas signers ix w.progId cpi) = .ok () post) :
     ∃ after, (commitTx c metas signers post).accts pKey = some after ∧
-      OpenPortfolioRuleDelta pre after := by
+      OpenPortfolioRuleDeltaWith allowMatcher pre after := by
   obtain ⟨m⟩ := openMatcherPrefix bounds policy run
   let b := fullBundle bounds w.progId
   have hMLen := m.hMLen

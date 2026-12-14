@@ -94,7 +94,7 @@ def wdrPvMetas : List TxAccMeta :=
    ⟨sampleUser2TokKey, true⟩, ⟨concreteTypedWorld.dexKey, true⟩, ⟨sampleLpPflKey, true⟩,
    ⟨sampleVaultAuthPda, false⟩, ⟨sampleMintKey, false⟩, ⟨sampleDexVaultKey, true⟩,
    ⟨splTokenProgId, false⟩, ⟨concreteTypedWorld.progId, false⟩]
-def wdrPvSigners : List Pubkey := [sampleUser2Key, sampleVaultAuthPda]
+def wdrPvSigners : List Pubkey := [sampleUser2Key]
 def wdrPvIx : ByteArray := ByteArray.mk #[3] ++ wWord 200000
 
 def wdrCoreMetas : List TxAccMeta :=
@@ -181,18 +181,38 @@ theorem witness_vaultWithdrawCpi_positive_step :
   have hNe2 : bPv.key 2 ≠ sampleOtherRecKey := by
     change sampleUser2Key ≠ sampleOtherRecKey
     decide
+  have hOpen1 := TypedVaultLpStepProof.openPortfolio_of_owner_data sample_pfl_open sample_pfl_lk
+    (hPfl1.trans sample_pfl_lk) rfl rfl
+  obtain ⟨postPfl, hPostPfl, hDeb, _, hFor⟩ :=
+    core_withdrawCollateral_signed_delta (by decide) hOpen1 (hPfl1.trans sample_pfl_lk)
+      (hBndLift wdrCore_bounds0) hCorePost
+  have hIm0 : (pflOf postPfl).totalIm = 0 := by
+    rcases hDeb with ⟨hNo, _, _⟩ | hNeg
+    · exact absurd (fun _ => rfl) hNo
+    · have h0 : (pflOf sampleLpPflAcct).totalIm = 0 := by decide +kernel
+      exact (congrArg PortfolioHeader.totalIm hNeg.2.2.2.2.1).trans h0
+  have hReal2 : VaultRealizedEquity postPfl = 800000 := by
+    rcases hDeb with ⟨hNo, _, _⟩ | hNeg
+    · exact absurd (fun _ => rfl) hNo
+    · have hCap0 : (pflOf sampleLpPflAcct).capital.toNat = 1000000 := by decide +kernel
+      have hMm0 : (pflOf sampleLpPflAcct).totalLockedMm.toNat = 0 := by decide +kernel
+      have hAmt : (byteArrayReadU64 wdrCoreIx 1).toNat = 200000 := by decide +kernel
+      unfold VaultRealizedEquity
+      rw [hNeg.2.2.2.2.2.1, congrArg PortfolioHeader.totalLockedMm hNeg.2.2.2.2.1, hCap0, hMm0, hAmt]
+  have hPostExit := TypedVaultLpAtomicRefinement.withdrawCollateral_postExitGate_of_zero_im
+    (w := sampleVaultLpConfig.w) (payout := 200000) (hBndLift wdrCore_bounds0) hCorePost
+    (fun _ => rfl) hPostPfl hIm0
+    (by
+      change VaultRealizedEquity postPfl < 2 ^ 64
+      rw [hReal2]
+      decide)
   have hStep : VaultLpStep sampleVaultLpConfig sampleOtherRecKey sampleOtherLpOwner .capitalFlow
       sampleDb0 (commitTx (commitTx sampleDb0 wdrPvMetas wdrPvSigners tPv) wdrCoreMetas wdrCoreSigners tCore) :=
     .vaultWithdrawCpi wdrPvMetas wdrPvSigners wdrPvIx a 200000 mk nm uB2 tPv bPv
       rfl rfl rfl rfl hNe1 hNe2 hPre hCpi
       (Or.inr ⟨by decide, wdrCoreMetas, wdrCoreSigners, wdrCoreIx, tCore,
         hBndLift wdrCore_bounds0, by decide, by decide, by decide,
-        fun _ => ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩, hCorePost, rfl⟩)
-  have hOpen1 := TypedVaultLpStepProof.openPortfolio_of_owner_data sample_pfl_open sample_pfl_lk
-    (hPfl1.trans sample_pfl_lk) rfl rfl
-  obtain ⟨postPfl, hPostPfl, hDeb, _, hFor⟩ :=
-    core_withdrawCollateral_signed_delta (by decide) hOpen1 (hPfl1.trans sample_pfl_lk)
-      (hBndLift wdrCore_bounds0) hCorePost
+        fun _ => ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩, hCorePost, hPostExit, rfl⟩)
   obtain ⟨⟨va1, hva1, vOwn1, _, _⟩, _⟩ := hLive1
   obtain ⟨va2, hva2, _, hVaData⟩ := hFor sampleVaultProgId sampleVaultKey va1
     sampleVaultLpConfig.hVaultNeCore sampleVaultLpConfig.hVaultNeSpl
@@ -213,14 +233,6 @@ theorem witness_vaultWithdrawCpi_positive_step :
     rw [hVeq, hTot1]
     dsimp only
     rw [hTot0, hBurn]
-  have hReal2 : VaultRealizedEquity postPfl = 800000 := by
-    rcases hDeb with ⟨hNo, _, _⟩ | hNeg
-    · exact absurd (fun _ => rfl) hNo
-    · have hCap0 : (pflOf sampleLpPflAcct).capital.toNat = 1000000 := by decide +kernel
-      have hMm0 : (pflOf sampleLpPflAcct).totalLockedMm.toNat = 0 := by decide +kernel
-      have hAmt : (byteArrayReadU64 wdrCoreIx 1).toNat = 200000 := by decide +kernel
-      unfold VaultRealizedEquity
-      rw [hNeg.2.2.2.2.2.1, congrArg PortfolioHeader.totalLockedMm hNeg.2.2.2.2.1, hCap0, hMm0, hAmt]
   exact ⟨_, postPfl, hStep, hTot2, hPostPfl, hReal2⟩
 
 #print axioms witness_vaultCancelQueue_step

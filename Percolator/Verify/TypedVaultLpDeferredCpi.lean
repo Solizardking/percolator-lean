@@ -20,7 +20,9 @@ open Percolator Percolator.PercolatorVault
 
 /-- Deferred CPI handler for the outer Vault stage of a 2-stage linked Vault+Core CPI step.
 `sysInvokeSignedC` still checks `cpiPrivilegesValid` (so writable CPI targets must be writable in
-the outer transaction), while memory changes of the callee are applied in the linked Core stage. -/
+the outer transaction), while memory changes of the callee are applied in the linked Core stage and
+post-CPI Vault gates (`pvRequireExitGate`, `pvCheckTakeoverFee`, and the 10% IM entry cap) are
+explicitly enforced on `postCore`/`c'` after Core commits (proved in `TypedVaultLpAtomicRefinement`). -/
 def deferredCoreCpiHandler : VerifyCpiHandler := fun mem _ => (0, mem)
 
 /-- Bundled stack-only invariant threaded across CPI staging writes. -/

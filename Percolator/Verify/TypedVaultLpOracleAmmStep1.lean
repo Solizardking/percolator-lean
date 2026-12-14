@@ -35,9 +35,9 @@ def lpPs : List BufPiece :=
    .word 995000, .word 5000, .word 10000, .pub sampleAmmCtxKey] ++ legPs 2 ++ [.zeros 728]
 def ctxPs : List BufPiece :=
   [.word MAGIC_MRET.toUInt64, .zeros 72, .pub sampleLpPflKey, .pub concreteTypedWorld.dexKey,
-   .word 0, .word 0, .word 0, .word ((1 : UInt64) <<< 8), .word 1, .zeros 56, .word 0,
+   .word 10, .word 0, .word 0, .word ((1 : UInt64) <<< 8), .word 1, .zeros 56, .word 0,
    .word 10000, .word 10000, .zeros 8, .pub concreteTypedWorld.progId, .zeros 80,
-   .word ((1000 : UInt64) <<< 48), .word 1000000, .word 1000000, .word 60, .word 100,
+   .word ((1 : UInt64) ||| ((1000 : UInt64) <<< 48)), .word 1000000, .word 1000000, .word 60, .word 100,
    .pub sampleFeedKey, .pub sampleFeedOwnerKey, .zeros 72, .word 100, .zeros 1288]
 def mktPs : List BufPiece :=
   [.word MAGIC_MARKET.toUInt64, .word 1, .pub concreteTypedWorld.dexKey, .pub samplePayerKey,
@@ -47,7 +47,8 @@ def mktPs : List BufPiece :=
    .word ADL_ONE, .word ADL_ONE, .word Percolator.K_ZERO, .word Percolator.K_ZERO,
    .zeros 16, .word 2, .word 100, .zeros 160]
 def feedPs : List BufPiece :=
-  [.word MAGIC_FEED.toUInt64, .word 1000000, .word 0, .word 10]
+  [.word DISC_PYTH_V2, .zeros 32, .word 1, .zeros 24, .word ((1 : UInt64) <<< 8), .zeros 8,
+   .word ((1000 : UInt64) <<< 40), .zeros 24, .word ((10 : UInt64) <<< 40), .zeros 8]
 def ammTxSpecs : List SerializedAccSpec :=
   [⟨false, 255, 0, 1, 0, concreteTypedWorld.dexKey, concreteTypedWorld.progId, 1000000, 136⟩,
    ⟨false, 255, 0, 1, 0, sampleTakerPflKey, concreteTypedWorld.progId, 1000000, 976⟩,
@@ -56,11 +57,11 @@ def ammTxSpecs : List SerializedAccSpec :=
    ⟨false, 255, 0, 0, 1, sampleMatcherProgId, systemProgId, 1000000, 0⟩,
    ⟨false, 255, 0, 1, 0, sampleAmmCtxKey, sampleMatcherProgId, 1000000, 1856⟩,
    ⟨false, 255, 0, 1, 0, sampleMktKey, concreteTypedWorld.progId, 1000000, 464⟩,
-   ⟨false, 255, 0, 0, 0, sampleFeedKey, sampleFeedOwnerKey, 1000000, 32⟩]
+   ⟨false, 255, 0, 0, 0, sampleFeedKey, sampleFeedOwnerKey, 1000000, 136⟩]
 def ammTxDPairs : List (List BufPiece × Nat × SerializedAccSpec) :=
   [(dexPs, 136, ammTxSpecs[0]), (takerPs, 976, ammTxSpecs[1]), ([], 0, ammTxSpecs[2]),
    (lpPs, 976, ammTxSpecs[3]), ([], 0, ammTxSpecs[4]), (ctxPs, 1856, ammTxSpecs[5]),
-   (mktPs, 464, ammTxSpecs[6]), (feedPs, 32, ammTxSpecs[7])]
+   (mktPs, 464, ammTxSpecs[6]), (feedPs, 136, ammTxSpecs[7])]
 def ammCallerPrivs : UInt64 → Option (Bool × Bool) :=
   pinCpiCallerSlots fun p =>
     let idxs := List.range ammTxSpecs.length
@@ -69,15 +70,16 @@ def ammCallerPrivs : UInt64 → Option (Bool × Bool) :=
       | some spec => if spec.isDup then none else some (spec.isSigner != 0, spec.isWritable != 0)
       | none => none
 def ammS0Fast : SvmState :=
-  { mem := fastSerializeMem ammTxDPairs 8 87128 ammIx sampleVaultLpConfig.w.progId
+  { mem := fastSerializeMem ammTxDPairs 8 87232 ammIx sampleVaultLpConfig.w.progId
     stackSp := STACK_MEM_HI, slot := 10, epochStartTimestamp := 0, epoch := 0,
-    leaderScheduleEpoch := 0, unixTimestamp := 0, rent := sampleDbAmm.rent,
+    leaderScheduleEpoch := 0, unixTimestamp := 1000, rent := sampleDbAmm.rent,
     callerProgramId := pubkeyToBytes sampleVaultLpConfig.w.progId, txDataAllocated := 0,
-    cpiHandler := oracleAmmCpiHandler sampleMatcherProgId 10 1000, cpiTrace := []
+    cpiHandler := oracleAmmCpiHandler sampleVaultLpConfig.allowedMatcherProg
+      sampleDbAmm.slot sampleDbAmm.unixTimestamp, cpiTrace := []
     callerSlotPrivileges := ammCallerPrivs }
 def ammF : MatcherFront :=
   { n := 8, k := 1, dData := 17179869280, takerData := 17179879752, lpData := 17179901400,
-    mcData := 17179923048, progId := 17179956348, ixPtr := 17179956328, afterMkts := 17179945952,
+    mcData := 17179923048, progId := 17179956452, ixPtr := 17179956432, afterMkts := 17179945952,
     mktArr := 12884901784, ctxBuf := 12884901312, reqSeq := 1,
     wire := (12884901056, 12884901144, 3) }
 def ammMetas48Ps : List BufPiece :=
@@ -130,7 +132,7 @@ theorem ammTxSpecs_eq : txAccSpecs sampleDbAmm ammMetas ammSigners = ammTxSpecs 
   have s3 : ammLpPflData.size = 976 := lpData_eq ▸ baOfPieces_size lpPs
   have s5 : ammWitnessCtxData.size = 1856 := baOfPieces_size ctxPs
   have s6 : ammMktData.size = 464 := baOfPieces_size mktPs
-  have s7 : ammFeedData.size = 32 := baOfPieces_size feedPs
+  have s7 : ammFeedData.size = 136 := baOfPieces_size feedPs
   have l3 : sampleDbAmm.accts concreteTypedWorld.dexKey = some sampleDexAcct := lk_at 3 (by decide) (by decide +kernel)
   have l4 : sampleDbAmm.accts sampleTakerPflKey = some ammTakerPflAcct := lk_at 4 (by decide) (by decide +kernel)
   have l5 : sampleDbAmm.accts sampleUser2Key = some sampleUser2Acct := lk_at 5 (by decide) (by decide +kernel)
@@ -166,7 +168,7 @@ theorem ammS0_eq_fast : ammS0 = ammS0Fast := by
     | 7 => exact ⟨ofLk (lk_at 9 (by decide) (by decide +kernel)), rfl, rfl⟩
     | n + 8 => exact absurd h2 (Nat.not_lt.mpr (Nat.le_add_left 8 n))
   have hMem := serializeMem_eq_fast sampleDbAmm ammMetas ammSigners ammIx
-    sampleVaultLpConfig.w.progId ammTxSpecs ammTxDPairs 8 87128
+    sampleVaultLpConfig.w.progId ammTxSpecs ammTxDPairs 8 87232
     ammTxSpecs_eq rfl hAll rfl (by decide +kernel)
   unfold ammS0 serializeTxWithCpi serializeTx ammS0Fast ammCallerPrivs
   rw [hMem, ammTxSpecs_eq]

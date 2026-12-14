@@ -1,15 +1,7 @@
 import Percolator.Verify.TypedVaultLpStep
-
-/-!
-Per-step proofs for the four linked atomic `PercolatorVault` + `Core` CPI transitions
-(`vaultDepositCpi`, `vaultWithdrawCpi`, `vaultTakeoverCpi`, `vaultSetMatcherCpi`) (Issue #131,
-Astra 6.3 Findings #1, #2, #3, #4).
--/
-
+/-! Per-step proofs for linked `vaultDepositCpi`, `vaultWithdrawCpi`, and takeover `w.Inv`. -/
 set_option autoImplicit false
-
 namespace Percolator.Verify.TypedVaultLpStepProof
-
 open LeanSVM LeanSVM.Verify Percolator Percolator.PercolatorVault Percolator.OracleAmmMatcher
 open Percolator.Core.VaultOps Percolator.Core.SimpleOps Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedOpenOwnerScopedNi
@@ -178,6 +170,9 @@ theorem step_vaultWithdrawCpi_ni {cfg : VaultLpConfig} {otherRecKey lpOwner : Pu
         handleWithdrawCollateral ACC_MEM_LO
           (serializeTx (commitTx c pvMetas pvSigners tPv) coreMetas coreSigners coreIx cfg.w.progId) =
             .ok () postCore ∧
+        (∀ bC : TxSlotBundle (commitTx c pvMetas pvSigners tPv) coreMetas coreSigners
+          coreIx cfg.w.progId 7,
+          pvRequireExitGate (bC.dataPtr 1) payout postCore = .ok () postCore) ∧
         c' = commitTx (commitTx c pvMetas pvSigners tPv) coreMetas coreSigners postCore))
     (hOpen : OpenPortfolioAt cfg.w.progId cfg.w.dexKey cfg.vaultAuthPda c cfg.lpPflKey)
     (hPflLk : c.accts cfg.lpPflKey = some prePfl)
@@ -218,13 +213,14 @@ theorem step_vaultWithdrawCpi_ni {cfg : VaultLpConfig} {otherRecKey lpOwner : Pu
     (otherRec_ne_vaultKey hLive hRec hRecLk) hNe1 hNe2).trans hRecLk
   have hOpenPv := openPortfolio_of_owner_data hOpen hPflLk hPPv rfl rfl
   obtain ⟨hRecPv, hShPv, hPendPv⟩ := hRec.of_owner_data_eq hRecLk hRPv rfl rfl
-  have hGate : VaultWithdrawGateCert cfg c (byteArrayReadU64 pvIx 1) payout :=
-    .mk pvMetas pvSigners pvIx a mk nm uB2 tPv hPre hCpiRun
-      (handleWithdrawVault_of_preCpi hPre hCpiRun) rfl hBurnPos hDead
   rcases hCoreCpi with ⟨rfl, rfl⟩ |
-      ⟨hPPos, coreMetas, coreSigners, coreIx, postCore, coreBounds, _, _, hIxPay, hCoreLink, coreRun, rfl⟩
-  · refine ⟨⟨prePfl, hPPv, hOpenPv, .vaultWithdraw (byteArrayReadU64 pvIx 1) 0
-        (Or.inl ⟨rfl, rfl, rfl⟩) (by simp) hBurnLe hPayLe hTotPv hProRataE hGate⟩,
+      ⟨hPPos, coreMetas, coreSigners, coreIx, postCore, coreBounds, _, _, hIxPay, hCoreLink,
+        coreRun, hPostExit, rfl⟩
+  · have hGate0 : VaultWithdrawGateCert cfg c prePfl (byteArrayReadU64 pvIx 1) 0 :=
+      .mk pvMetas pvSigners pvIx a mk nm uB2 tPv hPre hCpiRun
+        (handleWithdrawVault_of_preCpi hPre hCpiRun) rfl hBurnPos hDead (Or.inl rfl)
+    refine ⟨⟨prePfl, hPPv, hOpenPv, .vaultWithdraw (byteArrayReadU64 pvIx 1) 0
+        (Or.inl ⟨rfl, rfl, rfl⟩) (by simp) hBurnLe hPayLe hTotPv hProRataE hGate0⟩,
       hLivePv, preRec, hRPv, rfl, rfl, hRecPv, hShPv, hPendPv⟩
   · obtain ⟨after, hLkA, hPflRes, hOpen', hFor⟩ :=
       core_withdrawCollateral_signed_delta cfg.hProgNeSpl hOpenPv hPPv coreBounds coreRun
@@ -247,6 +243,11 @@ theorem step_vaultWithdrawCpi_ni {cfg : VaultLpConfig} {otherRecKey lpOwner : Pu
         rw [hIxPay] at hLe hCap
         rw [hLock]
         omega
+      have hGate : VaultWithdrawGateCert cfg c after (byteArrayReadU64 pvIx 1) payout :=
+        .mk pvMetas pvSigners pvIx a mk nm uB2 tPv hPre hCpiRun
+          (handleWithdrawVault_of_preCpi hPre hCpiRun) rfl hBurnPos hDead
+          (withdrawCollateral_postExitGate_committed coreBounds coreRun
+            (fun bC => hPvK5.symm.trans (hCoreLink bC).2.1.symm) hLkA hPostExit)
       exact ⟨after, hLkA, hOpen', .vaultWithdraw (byteArrayReadU64 pvIx 1) payout
         (Or.inr ⟨hPPos, hIxPay ▸ hDeb⟩) hEq hBurnLe hPayLe (hTotCore.trans hTotPv) hProRataE hGate⟩
 

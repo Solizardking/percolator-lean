@@ -22,6 +22,18 @@ open Percolator.Verify.TypedVaultLpWitnessFixture
 
 /-! ### 1. Closed Compiled Op 5 (`vaultRequestWithdraw`) Witness -/
 
+/-- 304-byte live `PercolatorVault` with consistent `totalPendingShares = 50000`
+(`sampleOtherRecAcct` `50000` + `sampleUser2RecFreshAcct` `0`) and `pdaBump = 253`. -/
+def sampleVaultReqData : ByteArray :=
+  wWord (MAGIC_PVAULT.toUInt64 ||| ((253 : UInt64) <<< 32) ||| ((1 : UInt64) <<< 40)) ++
+    wPub concreteTypedWorld.progId ++ wPub concreteTypedWorld.dexKey ++ wPub sampleLpPflKey ++
+    wZeros 32 ++ wWord 0 ++ wWord 0 ++ wWord 1000000 ++ wWord 0 ++
+    wPub sampleMatcherProgId ++ wWord 1 ++ wZeros 56 ++
+    wWord 0 ++ wWord 1000000 ++ wWord 0 ++ wWord 0 ++ wWord 50000
+
+def sampleVaultReqAcct : ChainAcct :=
+  wAcct sampleVaultKey sampleVaultProgId 2000000 sampleVaultReqData
+
 /-- 152-byte receipt for `sampleUser2Key` with `shares = 400000` and `pendingWithdrawShares = 0`
 (ready for `RequestWithdrawVault` Op 5). -/
 def sampleUser2RecFreshData : ByteArray :=
@@ -32,7 +44,7 @@ def sampleUser2RecFreshAcct : ChainAcct :=
   wAcct sampleUser2RecKey sampleVaultProgId 500000 sampleUser2RecFreshData
 
 def sampleReqAccts : List ChainAcct :=
-  [sampleLpPflAcct, sampleVaultAcct, sampleOtherRecAcct, sampleUser2RecFreshAcct, sampleDexAcct,
+  [sampleLpPflAcct, sampleVaultReqAcct, sampleOtherRecAcct, sampleUser2RecFreshAcct, sampleDexAcct,
     sampleUser2Acct, sampleUser2TokAcct, sampleMintAcct, sampleDexVaultAcct, sampleVaultAuthAcct,
     sampleTokProgAcct, sampleCoreProgAcct, sampleAmmCtxAcct, samplePayerAcct]
 
@@ -64,8 +76,8 @@ theorem sampleReq_pfl_lk : sampleDbReq.accts sampleLpPflKey = some sampleLpPflAc
   apply List.find?_cons_of_pos
   decide +kernel
 
-theorem sampleReq_vault_lk : sampleDbReq.accts sampleVaultKey = some sampleVaultAcct := by
-  change sampleReqAccts.find? (fun a => a.key == sampleVaultKey) = some sampleVaultAcct
+theorem sampleReq_vault_lk : sampleDbReq.accts sampleVaultKey = some sampleVaultReqAcct := by
+  change sampleReqAccts.find? (fun a => a.key == sampleVaultKey) = some sampleVaultReqAcct
   unfold sampleReqAccts
   rw [List.find?_cons_of_neg (by decide +kernel)]
   apply List.find?_cons_of_pos
@@ -90,7 +102,7 @@ theorem sampleReq_vault_live :
     unfold vaultTotalShares Chain.acctOrEmpty
     rw [sampleReq_vault_lk]
     decide +kernel
-  exact ⟨⟨sampleVaultAcct, sampleReq_vault_lk, rfl, by decide +kernel, by decide +kernel⟩,
+  exact ⟨⟨sampleVaultReqAcct, sampleReq_vault_lk, rfl, by decide +kernel, by decide +kernel⟩,
     hTot.symm ▸ (by decide)⟩
 
 theorem sampleReq_rec_protected :
@@ -100,12 +112,12 @@ theorem sampleReq_rec_protected :
     by decide +kernel⟩, ⟨sampleOtherRecAcct, sampleReq_otherRec_lk, by decide +kernel, by decide +kernel⟩⟩
 
 /-- Op 5 (`RequestWithdrawVault`) with WRITABLE `sampleVaultKey`, WRITABLE `sampleUser2RecKey`,
-and WRITABLE `sampleLpPflKey`, requesting `reqShares = 100000`. -/
+and WRITABLE `sampleLpPflKey`, requesting `reqShares = 50000` (total pending `50000 → 100000`). -/
 def reqMetas : List TxAccMeta :=
   [⟨sampleVaultKey, true⟩, ⟨sampleUser2RecKey, true⟩, ⟨sampleUser2Key, false⟩,
    ⟨sampleLpPflKey, true⟩, ⟨concreteTypedWorld.progId, false⟩]
 def reqSigners : List Pubkey := [sampleUser2Key]
-def reqIx : ByteArray := ByteArray.mk #[5] ++ wWord 100000
+def reqIx : ByteArray := ByteArray.mk #[5] ++ wWord 50000
 
 private theorem req_bounds : AgaveTxBounds sampleDbReq reqMetas reqSigners reqIx :=
   ⟨by decide, fun m _ => sampleDbReq_stride_bound m.key, by decide +kernel⟩
@@ -114,12 +126,14 @@ private theorem req_dispatch_ok :
     ∃ t, PercolatorVault.dispatch ACC_MEM_LO
       (serializeTxWithCpi sampleDbReq reqMetas reqSigners reqIx
         sampleVaultLpConfig.vaultProgId defaultCpiHandler) = .ok () t ∧
-      vaultPendingOf (commitTx sampleDbReq reqMetas reqSigners t) sampleUser2RecKey = 100000 := by
+      vaultPendingOf (commitTx sampleDbReq reqMetas reqSigners t) sampleUser2RecKey = 50000 ∧
+      vaultTotalPendingShares (commitTx sampleDbReq reqMetas reqSigners t) sampleVaultKey = 100000 := by
   have h : (match PercolatorVault.dispatch ACC_MEM_LO
       (serializeTxWithCpi sampleDbReq reqMetas reqSigners reqIx
         sampleVaultLpConfig.vaultProgId defaultCpiHandler) with
     | .ok () t =>
-      vaultPendingOf (commitTx sampleDbReq reqMetas reqSigners t) sampleUser2RecKey == 100000
+      (vaultPendingOf (commitTx sampleDbReq reqMetas reqSigners t) sampleUser2RecKey == 50000) &&
+      (vaultTotalPendingShares (commitTx sampleDbReq reqMetas reqSigners t) sampleVaultKey == 100000)
     | .err _ _ => false) = true := by
     decide +kernel
   cases hRun : PercolatorVault.dispatch ACC_MEM_LO
@@ -131,28 +145,33 @@ private theorem req_dispatch_ok :
   | ok u t =>
     cases u
     rw [hRun] at h
-    exact ⟨t, rfl, beq_iff_eq.mp h⟩
+    rw [Bool.and_eq_true] at h
+    exact ⟨t, rfl, beq_iff_eq.mp h.1, beq_iff_eq.mp h.2⟩
 
 /-- Closed inhabitant of `VaultLpStep.vaultRequestWithdraw` executing compiled
 `PercolatorVault.dispatch` Op 5 with WRITABLE `sampleVaultKey` and WRITABLE `sampleLpPflKey`,
-raising `sampleUser2RecKey`'s pending shares from `0` to `100000` (impossible for `.tick`). -/
+raising `sampleUser2RecKey`'s pending shares from `0` to `50000` and vault-wide
+`totalPendingShares` from `50000` to `100000` (impossible for `.tick`). -/
 theorem witness_vaultRequestWithdraw_step :
     ∃ c', VaultLpStep sampleVaultLpConfig sampleOtherRecKey sampleOtherLpOwner .capitalFlow
       sampleDbReq c' ∧
-      vaultPendingOf c' sampleUser2RecKey = 100000 := by
-  obtain ⟨t, hRun, hPend100⟩ := req_dispatch_ok
+      vaultPendingOf c' sampleUser2RecKey = 50000 ∧
+      vaultTotalPendingShares c' sampleVaultKey = 100000 := by
+  obtain ⟨t, hRun, hPend50, hTotPend100⟩ := req_dispatch_ok
   exact ⟨commitTx sampleDbReq reqMetas reqSigners t,
     .vaultRequestWithdraw reqMetas reqSigners reqIx defaultCpiHandler t req_bounds
-      (by decide) (by decide) (by decide) hRun, hPend100⟩
+      (by decide) (by decide) (by decide) hRun, hPend50, hTotPend100⟩
 
 /-- Closed 2-step `VaultLpHistory` (`vaultRequestWithdraw` Op 5 -> `tick`) instantiating headline
 `vault_lp_history_rule_bounded_ni` with **derived** `NavPerShareNonDecreasing`, concrete committed
-delta `vaultPendingOf cN sampleUser2RecKey = 100000` (was `0`), and verbatim preservation of
+delta `vaultPendingOf cN sampleUser2RecKey = 50000` (was `0`) and consistent vault-wide
+`vaultTotalPendingShares cN sampleVaultKey = 100000` (was `50000`), and verbatim preservation of
 `sampleOtherRecKey` (`shares = 400000`, `pending = 50000`)! -/
 theorem witness_history_requestWithdraw_headline :
     ∃ cN postPfl postRec,
       VaultLpHistory sampleVaultLpConfig sampleOtherRecKey sampleOtherLpOwner true sampleDbReq cN ∧
-      vaultPendingOf cN sampleUser2RecKey = 100000 ∧
+      vaultPendingOf cN sampleUser2RecKey = 50000 ∧
+      vaultTotalPendingShares cN sampleVaultKey = 100000 ∧
       cN.accts sampleLpPflKey = some postPfl ∧
       NavPerShareNonDecreasing (VaultRealizedEquity sampleLpPflAcct) (VaultRealizedEquity postPfl)
         (vaultTotalShares sampleDbReq sampleVaultKey) (vaultTotalShares cN sampleVaultKey) ∧
@@ -160,7 +179,7 @@ theorem witness_history_requestWithdraw_headline :
       cN.accts sampleOtherRecKey = some postRec ∧
       vaultSharesOf cN sampleOtherRecKey = 400000 ∧
       vaultPendingOf cN sampleOtherRecKey = 50000 := by
-  obtain ⟨cReq, sReq, hPendU2⟩ := witness_vaultRequestWithdraw_step
+  obtain ⟨cReq, sReq, hPendU2, hTotPend⟩ := witness_vaultRequestWithdraw_step
   have hHist : VaultLpHistory sampleVaultLpConfig sampleOtherRecKey sampleOtherLpOwner true
       sampleDbReq cReq :=
     .snocCapital (.snocCapital (.refl true sampleDbReq) sReq) (.tick (Nat.le_refl _) rfl)
@@ -175,7 +194,7 @@ theorem witness_history_requestWithdraw_headline :
     unfold vaultPendingOf Chain.acctOrEmpty
     rw [sampleReq_otherRec_lk]
     decide +kernel
-  exact ⟨cReq, postPfl, postRec, hHist, hPendU2, hPfl, hNav rfl, hLive, hRec,
+  exact ⟨cReq, postPfl, postRec, hHist, hPendU2, hTotPend, hPfl, hNav rfl, hLive, hRec,
     hSh.trans hSh0, hPend.trans hPend0⟩
 
 /-! ### 2. Closed Witness for Tightened `VaultLpStep.coreDispatchNonOwner` -/

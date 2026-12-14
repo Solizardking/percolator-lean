@@ -1,25 +1,13 @@
 import Percolator.Verify.TypedVaultLpCoreFrame
-
-/-!
-Compiled Core CPI deltas for `PercolatorVault`, `InsuranceModule`, and `RewardModule` supporting
-BOTH classic SPL Token AND Token-2022 (Issues #131, #150).
-
-Explicitly models the `vaultAuthPda`-signed LP-portfolio-writable Core paths:
-- `handleWithdrawCollateral` (Op 7, called by `PercolatorVault` Op 3 `WithdrawVault`),
-- `handleSetPortfolioMatcher` (Op 22, called by `PercolatorVault` Op 1 `SetVaultMatcher`),
-- `handleInitPortfolio` (Op 5, called by `PercolatorVault` Op 0 `InitVault`),
-- and all five Insurance/Reward Core CPI ops (`depositInsurance`, `withdrawInsurance`,
-  `claimReward`, `depositBuffer`, `withdrawBuffer`), with zero SPL-only restriction.
--/
-
+/-! Compiled Core CPI deltas for `PercolatorVault`, `InsuranceModule`, and `RewardModule` (SPL & Token-2022). -/
 set_option autoImplicit false
-
 namespace Percolator.Verify.TypedVaultLpCoreCpi
 
-open LeanSVM LeanSVM.Verify Percolator
-open Percolator.Core.SimpleOps Percolator.Core.VaultOps
+open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec LeanSVM.Verify.MathSpecs Percolator
+open Percolator.Core.SimpleOps Percolator.Core.VaultOps Percolator.PercolatorVault
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedSimpleSpecs
-open Percolator.Verify.TypedVaultSpecs Percolator.Verify.TypedOpenOwnerScopedNi
+open Percolator.Verify.TypedVaultSpecs Percolator.Verify.TypedToken2022Vault
+open Percolator.Verify.TypedOpenOwnerScopedNi
 open Percolator.Verify.TypedVaultLpNavMath Percolator.Verify.TypedVaultLpCoreFrame
 
 /-- `handleWithdrawCollateral` (classic SPL OR Token-2022, INCLUDING `ownerKey ∈ signers` with
@@ -212,10 +200,87 @@ theorem core_ins_rew_cpi_stutter {w : TypedWorld} {c : AccountDb}
       handleWithdrawBuffer_gen bounds hPol w.hProgNe2022 run
     exact core_market_vault_op_preserves hProgNeSpl portfolio lookup preG res
 
+/-- Readback equality between `post`'s slot-1 `PortfolioHeader` and committed `after` after Core
+Op 7 (`handleWithdrawCollateral`), supporting BOTH classic SPL Token and Token-2022. -/
+theorem withdrawCollateral_post_read_eq {w : TypedWorld} {c : AccountDb}
+    {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
+    {pKey : Pubkey} {post : SvmState} {after : ChainAcct}
+    (bounds : AgaveTxBounds c metas signers ix)
+    (run : handleWithdrawCollateral ACC_MEM_LO (serializeTx c metas signers ix w.progId) = .ok () post)
+    (hHit : ∀ b : TxSlotBundle c metas signers ix w.progId 7, pKey = b.key 1)
+    (hAfter : (commitTx c metas signers post).accts pKey = some after) :
+    ∃ b : TxSlotBundle c metas signers ix w.progId 7,
+      PortfolioHeader.read post (b.dataPtr 1) = pflOf after := by
+  have hPol := defaultCpiHandler_satisfies_cpiPolicyAgave w.progId
+  obtain ⟨b, _, _, _, _, _, preG, res, _, _, _, _, _⟩ :=
+    handleWithdrawCollateral_complete bounds hPol w.hProgNe2022 run
+  have hRun' := run
+  unfold handleWithdrawCollateral at hRun'
+  obtain ⟨⟨_, _, _, _, _, _, _, _, _, _, _⟩, _, hp, hTail⟩ := (bind_ok_iff ..).mp hRun'
+  obtain ⟨rfl, b1, nd, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, _, rfl, rfl⟩ :=
+    parseStrict7Trail_bundle (s := serializeTx c metas signers ix w.progId) (progId := w.progId)
+      bounds rfl hp
+  obtain ⟨_, hTail⟩ := SvmPeel.bind_require_ok hTail
+  svm_peel_named hTail as [_, _, stateWr]
+  have wa : metaIsWritable metas (b1.key 1) = true :=
+    (ConstructiveChainAuto.slotFacts b1 (by decide) (nd 1)).writable.mp stateWr
+  have hFr : FrameSlots b1 5 3 b1.sPre post := fun x hLo hOut =>
+    res.1.frameSlots x hLo (fun hIn => hOut (by
+      rcases hIn with ⟨j, hj, _, hInSp⟩ | ⟨j, hj, _, hInSp⟩
+      · exact Or.inl ⟨j, hj, nd j, hInSp⟩
+      · exact Or.inr ⟨j, hj, nd j, hInSp⟩))
+  have hRb := core_readback_slots b1 nd hFr (i := 1) (by decide) (by decide) wa
+  have hFit : PortfolioHeader.size.toNat ≤ (b1.acct 1).data.size := by
+    have hSz : (b1.acct 1).data.size = portfolioLayout.totalSize.toNat := preG.stSize
+    rw [hSz]
+    decide
+  have hRead := hRb.readStruct (svm_codec PortfolioHeader) hFit
+  have hSame : after = (commitTx c metas signers post).acctOrEmpty (b1.key 1) := by
+    unfold Chain.acctOrEmpty
+    rw [← hHit b1, hAfter]
+  exact ⟨b1, hSame ▸ hRead.symm⟩
+
+/-- Compiled `pvRequireExitGate` on `post` after Core Op 7 (`handleWithdrawCollateral`) implies the
+exact post-debit exit IM gate (`payout = 0 ∨ totalIm = 0 ∨ totalIm ≤ VaultRealizedEquity / 5`) on
+the committed LP portfolio `after`. -/
+theorem withdrawCollateral_postExitGate_committed {w : TypedWorld} {c : AccountDb}
+    {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
+    {pKey : Pubkey} {post : SvmState} {after : ChainAcct} {payout : UInt64}
+    (bounds : AgaveTxBounds c metas signers ix)
+    (run : handleWithdrawCollateral ACC_MEM_LO (serializeTx c metas signers ix w.progId) = .ok () post)
+    (hHit : ∀ b : TxSlotBundle c metas signers ix w.progId 7, pKey = b.key 1)
+    (hAfter : (commitTx c metas signers post).accts pKey = some after)
+    (hExit : ∀ b : TxSlotBundle c metas signers ix w.progId 7,
+      pvRequireExitGate (b.dataPtr 1) payout post = .ok () post) :
+    payout = 0 ∨ (pflOf after).totalIm = 0 ∨
+      (pflOf after).totalIm.toNat ≤ VaultRealizedEquity after / 5 := by
+  obtain ⟨b, hRd⟩ := withdrawCollateral_post_read_eq bounds run hHit hAfter
+  have hEx := hExit b
+  unfold pvRequireExitGate at hEx
+  svm_symexec hEx
+  have hCap : post.readU64 (b.dataPtr 1 + PflOff.capital) = (pflOf after).capital :=
+    congrArg PortfolioHeader.capital hRd
+  have hLock : post.readU64 (b.dataPtr 1 + PflOff.totalLockedMm) = (pflOf after).totalLockedMm :=
+    congrArg PortfolioHeader.totalLockedMm hRd
+  have hIm : post.readU64 (b.dataPtr 1 + PflOff.totalIm) = (pflOf after).totalIm :=
+    congrArg PortfolioHeader.totalIm hRd
+  rw [hCap, hLock] at hadd
+  rw [hCap, hLock, hIm] at hreq
+  rcases hreq with (hP0 | hIm0) | hLe
+  · exact Or.inl hP0
+  · exact Or.inr (Or.inl hIm0)
+  · right
+    right
+    have hDiv := UInt64.le_iff_toNat_le.mp hLe
+    rw [UInt64.toNat_div, MathAuto.toNat_add_eq hadd] at hDiv
+    exact hDiv
+
 #print axioms core_withdrawCollateral_signed_delta
 #print axioms core_setPortfolioMatcher_signed_delta
 #print axioms core_initPortfolio_signed_stutter
 #print axioms core_ins_rew_cpi_stutter
+#print axioms withdrawCollateral_post_read_eq
+#print axioms withdrawCollateral_postExitGate_committed
 
 end Percolator.Verify.TypedVaultLpCoreCpi
 
