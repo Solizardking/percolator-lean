@@ -52,6 +52,8 @@ theorem op4_castVote_step_tail {cfg : GovRealmCfg} {escrowKey ownerKey : Pubkey}
       sPost.mem x = (serializeTx c metas sg ix cfg.govProg).mem x) ∨
     (ownerKey ∈ sg ∧
       sPost.readU64 (slotOf c metas sg j + ABI.accDataLenOffset) = 88 ∧
+      metas[1]?.map TxAccMeta.key = some escrowKey ∧
+      metas[3]?.map TxAccMeta.key = some ownerKey ∧
       ∃ propKey : Pubkey,
         metas[0]?.map TxAccMeta.key = some propKey ∧
         (GovProposal.readBytes (c.acctOrEmpty propKey).data).magic = GOV_PROP_MAGIC ∧
@@ -211,7 +213,11 @@ theorem op4_castVote_step_tail {cfg : GovRealmCfg} {escrowKey ownerKey : Pubkey}
       subst hr2
       exact (hCast.2.2.2.2.2.2.2.2 hSp0 hSp1 hSp2 (spansDisjoint_symm hD12)
         (spansDisjoint_symm hD02) (spansDisjoint_symm hD01)).2.1
-    refine ⟨hSig, hLenPost, (metas[0]'h0lt).key, by
+    refine ⟨hSig, hLenPost, by
+      rw [List.getElem?_eq_getElem h1lt]
+      exact congrArg some hkj, by
+      rw [List.getElem?_eq_getElem h3lt]
+      exact congrArg some hOwnerKey, (metas[0]'h0lt).key, by
       rw [List.getElem?_eq_getElem h0lt]
       rfl, hPropMag, ?_⟩
     rw [hUlNat, (escrow_slot_magic hB hE hj hkj hndj).2.2, hPropRead]

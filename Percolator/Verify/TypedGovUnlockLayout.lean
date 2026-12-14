@@ -3,15 +3,7 @@ import LeanSVM.Verify.TxBuilderAuto
 import LeanSVM.Verify.ConstructiveAuto
 import LeanSVM.Verify.Hygiene
 
-/-!
-# Governance Unlock Layout, Realm/Escrow Predicates, and Serialized Bundle
-
-Defines pure on-chain account predicates (`GovRealmCfg`, `GovRealmLive`, `GovEscrowLive`,
-`GovDestTokenLive`), the canonical 8-account `UnlockVoteCoins` transaction builder
-(`unlockMetas`, `unlockIx`, `unlockBundle`), and readback / geometry helpers used by the
-constructive `UnlockVoteCoins` liveness proof (`TypedGovUnlockExists`) and the compiled
-history `unlockSlot` trace (`TypedGovUnlockSlotTrace`).
--/
+/-! # Governance Unlock Layout, Realm/Escrow Predicates, and Serialized Bundle -/
 
 namespace Percolator.Verify.TypedGovUnlockLayout
 
@@ -29,12 +21,14 @@ structure GovRealmCfg where
   decimals : UInt8
   bump : UInt8
 
-/-- Pure deployment facts for a governance realm (program isolation + off-curve escrow PDA). -/
+/-- Pure deployment facts for a governance realm (program isolation + canonical off-curve escrow PDA). -/
 structure GovRealmCfg.WellFormed (cfg : GovRealmCfg) : Prop where
   govNeSpl : cfg.govProg ≠ splTokenProgId
   govNeSys : cfg.govProg ≠ systemProgId
   pdaMatch : pdaDerive (pda3SeedsBytes TAG_GOV_ESCROW cfg.realmKey cfg.bump)
     (pubkeyToBytes cfg.govProg) = pubkeyToBytes cfg.escAuthKey
+  canonicalPda : tryFindPda (u32ToLeBytes TAG_GOV_ESCROW ++ pubkeyToBytes cfg.realmKey)
+    (pubkeyToBytes cfg.govProg) = some (pubkeyToBytes cfg.escAuthKey, cfg.bump)
   offCurve : ConcreteIsOffCurvePda cfg.escAuthKey
 
 /-- Read a `VoteEscrow` record directly from chain account bytes. -/

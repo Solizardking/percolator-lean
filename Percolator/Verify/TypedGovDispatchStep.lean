@@ -23,7 +23,7 @@ open Percolator.Verify.TypedGovOpTailB Percolator.Verify.TypedGovOpTailC
 open Percolator.Verify.TypedGovOpTailD Percolator.Verify.TypedGovOpTailE
 open Percolator.Verify.TypedGovOpTailH
 
-private theorem govOpPrefix_serializeTx {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey}
+theorem govOpPrefix_serializeTx {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey}
     {ix : ByteArray} {pid : Pubkey} {sPost : SvmState} (hB : AgaveTxBounds c metas sg ix)
     (hDisp : GovernanceModule.dispatch ACC_MEM_LO (serializeTx c metas sg ix pid) = .ok () sPost) :
     1 ≤ ix.size ∧
@@ -55,7 +55,7 @@ private theorem govOpPrefix_serializeTx {c : Chain} {metas : List TxAccMeta} {sg
   rw [hOp] at hRoute
   exact ⟨hLen1, hRoute⟩
 
-private theorem route_cases {op : UInt8} {s0 sPost : SvmState}
+theorem route_cases {op : UInt8} {s0 sPost : SvmState}
     (hR : TypedGovCpiDisjoint.govRoute op ACC_MEM_LO s0 = .ok () sPost) :
     (op = 0 ∧ handleInitGovRealm ACC_MEM_LO s0 = .ok () sPost) ∨
     (op = 1 ∧ handleLockVoteCoins ACC_MEM_LO s0 = .ok () sPost) ∨
@@ -116,6 +116,8 @@ theorem gov_dispatch_escrow_step_pres {cfg : GovRealmCfg} {escrowKey ownerKey : 
     (c'.acctOrEmpty escrowKey).data = (c.acctOrEmpty escrowKey).data ∨
     (ownerKey ∈ sg ∧ escrowUnlockSlot c' escrowKey = escrowUnlockSlot c escrowKey) ∨
     (ownerKey ∈ sg ∧ 1 ≤ ix.size ∧ byteArrayRead ix 0 = 4 ∧
+      metas[1]?.map TxAccMeta.key = some escrowKey ∧
+      metas[3]?.map TxAccMeta.key = some ownerKey ∧
       ∃ propKey : Pubkey,
         metas[0]?.map TxAccMeta.key = some propKey ∧
         (GovProposal.readBytes (c.acctOrEmpty propKey).data).magic = GOV_PROP_MAGIC ∧
@@ -158,9 +160,9 @@ theorem gov_dispatch_escrow_step_pres {cfg : GovRealmCfg} {escrowKey ownerKey : 
       · exact Or.inr (Or.inl ⟨hSig, (readPost hLen hSlot).trans hUl⟩)
     · exact Or.inl (ofTail (op3_createProp_preserves_tail hB hE hj hkj hndj hOp))
     · rcases op4_castVote_step_tail hB hE hj hkj hndj hOp with
-        hT | ⟨hSig, hLen, propKey, hM0, hMag, hUl⟩
+        hT | ⟨hSig, hLen, hM1, hM3, propKey, hM0, hMag, hUl⟩
       · exact Or.inl (ofTail hT)
-      · exact Or.inr (Or.inr (Or.inl ⟨hSig, hIx1, hOp4, propKey, hM0, hMag,
+      · exact Or.inr (Or.inr (Or.inl ⟨hSig, hIx1, hOp4, hM1, hM3, propKey, hM0, hMag,
           (congrArg UInt64.toNat (readPost hLen hSlot)).trans hUl⟩))
     · exact Or.inl (ofTail (op5_finalize_preserves_tail hB hE hj hkj hndj hOp))
     · exact Or.inl (ofTail (op6_allocVoteRecord_preserves_tail hB hE hj hkj hndj hOp))
