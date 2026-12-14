@@ -353,7 +353,7 @@ The trusted components include the Lean kernel, the pinned `lean-svm` execution/
 
 ## Quickstart: build, test and verify
 
-Use the Lean toolchain in [lean-toolchain](lean-toolchain) and Rust/Cargo for [svm-runner](svm-runner). Lake pins **`lean-svm` revision `80f7c43f3797949c48f71ec74fd9b7f9fc7a3b0a`** in [lakefile.toml](lakefile.toml) and [lake-manifest.json](lake-manifest.json). Run commands from the repository root.
+Use the Lean toolchain in [lean-toolchain](lean-toolchain) and Rust/Cargo for [svm-runner](svm-runner). Lake pins **`lean-svm` revision `343d639503dc4ddac2e5b73c9622db7891d3615e`** in [lakefile.toml](lakefile.toml) and [lake-manifest.json](lake-manifest.json). Run commands from the repository root.
 
 ```bash
 # Build proofs and run the namespace hygiene audit.
