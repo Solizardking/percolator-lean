@@ -1,10 +1,11 @@
 import Percolator.Verify.TypedIncClaimWitnessData
 
 /-!
-# Concrete Pool Birth & Compiled `SubmitReceipt` Trace Proof (Issue #156)
+# Concrete Pool Birth via `InitEpochPool` & Compiled `SubmitReceipt` Trace Proof (Issue #156)
 
-Proves `wCfg_wellFormed`, `wBirth : IncPoolBirth wCfg wC0`, compiled `SubmitReceipt` transitions
-`wStep1 : IncPoolStep wCfg wC0 wC1` and `wStep2 : IncPoolStep wCfg wC1 wC2`, and
+Proves `wCfg_wellFormed`, `wOwners_onCurve`, `wBirth : IncPoolBirth wCfg wC0`, compiled Op 1
+`InitEpochPool` execution `wInitPoolExec` (`wCInit → wC0`), compiled Op 2 `SubmitReceipt`
+transitions `wStep1 : IncPoolStep wCfg wC0S wC1` and `wStep2 : IncPoolStep wCfg wC1 wC2`, and
 `wTrace3 : IncPoolTrace wCfg wC0 wC3`.
 -/
 
@@ -17,6 +18,16 @@ open Percolator.Verify.TypedIncClaimTrace Percolator.Verify.TypedIncClaimWitness
 
 theorem wCfg_wellFormed : wCfg.WellFormed :=
   ⟨by decide, by decide, by decide +kernel, ⟨255, by decide +kernel⟩⟩
+
+theorem wOwners_onCurve :
+    wOwnerA ≠ wOwnerB ∧ ¬ ConcreteIsOffCurvePda wOwnerA ∧ ¬ ConcreteIsOffCurvePda wOwnerB :=
+  ⟨by decide,
+    by
+      unfold ConcreteIsOffCurvePda
+      decide +kernel,
+    by
+      unfold ConcreteIsOffCurvePda
+      decide +kernel⟩
 
 theorem wBirth : IncPoolBirth wCfg wC0 := by
   refine ⟨wCfg_wellFormed, by decide, by decide, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
@@ -130,25 +141,111 @@ private theorem wSubBounds (c : Chain) (chkK recK ownerK : Pubkey)
     rw [this]
     decide) (by decide) hSz
 
-private theorem wCheck1 : checkSubStep wC0 (subMetas wChkA wRecA wOwnerA) [wOwnerA] wChkA
+private def checkInitPoolStep : Bool :=
+  match IncentivesModule.dispatch ACC_MEM_LO (serializeTx wCInit initPoolMetas [] initPoolIx wProg) with
+  | .ok () sPost =>
+    optAcctEq ((commitTx wCInit initPoolMetas [] sPost).accts wPoolKey)
+      ⟨wPoolKey, wProg, 1, wPoolData 0, false⟩
+  | .err _ _ => false
+
+private theorem wCheckInitPool : checkInitPoolStep = true := by
+  decide +kernel
+
+private theorem wInitPoolOpIs1 :
+    (match (do
+      let (_, _, ix, _) ← Input.parseIxOnly ACC_MEM_LO
+      SolanaM.require (ix.len >= 1) Err.invalidInstructionData
+      loadU8 ix.ptr 0) (serializeTx wCInit initPoolMetas [] initPoolIx wProg) with
+    | .ok op _ => op == 1
+    | .err _ _ => false) = true := by
+  decide +kernel
+
+private theorem initPool_dispatch_to_handle {s sPost : SvmState}
+    (hOp : (match (do
+      let (_, _, ix, _) ← Input.parseIxOnly ACC_MEM_LO
+      SolanaM.require (ix.len >= 1) Err.invalidInstructionData
+      loadU8 ix.ptr 0) s with
+    | .ok op _ => op == 1
+    | .err _ _ => false) = true)
+    (hD : IncentivesModule.dispatch ACC_MEM_LO s = .ok () sPost) :
+    handleInitEpochPool ACC_MEM_LO s = .ok () sPost := by
+  unfold IncentivesModule.dispatch at hD
+  obtain ⟨⟨n, a0, ix, pid⟩, s1, hp, h1⟩ := (bind_ok_iff ..).mp hD
+  have hs1 : s1 = s := by
+    unfold Input.parseIxOnly at hp
+    svm_symexec hp
+    exact hpost
+  rw [hs1] at h1
+  obtain ⟨_, s2, hr, h2⟩ := (bind_ok_iff ..).mp h1
+  have hs2 : s2 = s := by
+    unfold SolanaM.require at hr
+    split at hr
+    · exact (SvmStep.ok.inj hr).2.symm
+    · cases hr
+  rw [hs2] at h2
+  obtain ⟨op, s3, hl, h3⟩ := (bind_ok_iff ..).mp h2
+  have hs3 : s3 = s := by
+    unfold loadU8 at hl
+    exact (SvmStep.ok.inj hl).2.symm
+  rw [hs3] at h3
+  have hOpEq : op = 1 := by
+    rw [hs1] at hp
+    rw [hs2] at hr
+    rw [hs3] at hl
+    simp only [Bind.bind, SolanaM.bind, hp, hr, hl, beq_iff_eq] at hOp
+    exact hOp
+  subst hOpEq
+  simpa using h3
+
+theorem wInitPoolExec :
+    ∃ sPostInit,
+      handleInitEpochPool ACC_MEM_LO (serializeTx wCInit initPoolMetas [] initPoolIx wProg) = .ok () sPostInit ∧
+      IncentivesModule.dispatch ACC_MEM_LO (serializeTx wCInit initPoolMetas [] initPoolIx wProg) =
+        .ok () sPostInit ∧
+      commitTx wCInit initPoolMetas [] sPostInit = wC0 ∧
+      IncPoolBirth wCfg (commitTx wCInit initPoolMetas [] sPostInit) := by
+  have hCheck := wCheckInitPool
+  cases hD : IncentivesModule.dispatch ACC_MEM_LO (serializeTx wCInit initPoolMetas [] initPoolIx wProg) with
+  | err _ _ => simp [checkInitPoolStep, hD] at hCheck
+  | ok u sPost =>
+    cases u
+    simp only [checkInitPoolStep, hD] at hCheck
+    have hP := optAcctEq_eq hCheck
+    have hH := initPool_dispatch_to_handle wInitPoolOpIs1 hD
+    have hEq : commitTx wCInit initPoolMetas [] sPost = wC0 := by
+      simp only [commitTx, wCInit, wC0, mkWChain, Chain.mk.injEq, and_true]
+      funext k
+      by_cases hp : k = wPoolKey
+      · subst hp
+        exact hP.trans (by
+          simp only [wAcctsOf, show wPoolKey ≠ wCfgKey by decide,
+            show wPoolKey ≠ wTgtKey by decide, ↓reduceIte])
+      · have hRo : metaIsWritable initPoolMetas k = false := by
+          unfold metaIsWritable initPoolMetas mkMetas
+          simp [List.any_cons, List.any_nil, Ne.symm hp]
+        exact (commitTx_not_writable_eq wCInit initPoolMetas [] sPost hRo).trans (by
+          simp only [wCInit, mkWChain, wAcctsOf, hp, ↓reduceIte])
+    exact ⟨sPost, hH, rfl, hEq, hEq ▸ wBirth⟩
+
+private theorem wCheck1 : checkSubStep wC0S (subMetas wChkA wRecA wOwnerA) [wOwnerA] wChkA
     ⟨wPoolKey, wProg, 1, wPoolData 100, false⟩
     ⟨wChkA, wProg, 1, wChkData wRecA wOwnerA 100, false⟩ = true := by
   decide +kernel
 
-theorem wStep1 : IncPoolStep wCfg wC0 wC1 :=
+theorem wStep1 : IncPoolStep wCfg wC0S wC1 :=
   subStep_ok wChkA wRecA wOwnerA ⟨wPoolKey, wProg, 1, wPoolData 100, false⟩
     ⟨wChkA, wProg, 1, wChkData wRecA wOwnerA 100, false⟩
-    (wSubBounds wC0 wChkA wRecA wOwnerA fun m hm => by
+    (wSubBounds wC0S wChkA wRecA wOwnerA fun m hm => by
       simp only [subMetas, mkMetas, List.map, List.mem_cons, List.not_mem_nil, or_false] at hm
       rcases hm with rfl | rfl | rfl | rfl | rfl | rfl
       all_goals decide +kernel)
-    wCheck1 (by simp only [wC0, wC1, mkWChain, and_self])
+    wCheck1 (by simp only [wC0S, wC0, wC1, mkWChain, and_self])
     (by simp only [wC1, mkWChain, wAcctsOf, show wPoolKey ≠ wCfgKey by decide,
           show wPoolKey ≠ wTgtKey by decide, ↓reduceIte])
     (by simp only [wC1, mkWChain, wAcctsOf, show wChkA ≠ wCfgKey by decide,
           show wChkA ≠ wTgtKey by decide, show wChkA ≠ wPoolKey by decide, ↓reduceIte])
     fun k hp hc => by
-      simp only [wC0, wC1, mkWChain, wAcctsOf, hp, hc, ↓reduceIte]
+      simp only [wC0S, wC0, wC1, mkWChain, wAcctsOf, hp, hc, ↓reduceIte]
 
 private theorem wCheck2 : checkSubStep wC1 (subMetas wChkB wRecB wOwnerB) [wOwnerB] wChkB
     ⟨wPoolKey, wProg, 1, wPoolData 300, false⟩
@@ -172,7 +269,12 @@ theorem wStep2 : IncPoolStep wCfg wC1 wC2 :=
       simp only [wC1, wC2, mkWChain, wAcctsOf, hp, hc, ↓reduceIte]
 
 theorem wTrace3 : IncPoolTrace wCfg wC0 wC3 :=
-  IncPoolTrace.step (IncPoolTrace.step (IncPoolTrace.step (IncPoolTrace.refl wC0) wStep1) wStep2)
+  IncPoolTrace.step
+    (IncPoolTrace.step
+      (IncPoolTrace.step
+        (IncPoolTrace.step (IncPoolTrace.refl wC0) (IncPoolStep.slotTick 110 (by decide)))
+        wStep1)
+      wStep2)
     (IncPoolStep.slotTick 115 (by decide))
 
 end Percolator.Verify.TypedIncClaimWitnessSetup

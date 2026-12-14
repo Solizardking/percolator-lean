@@ -4,7 +4,8 @@ import Percolator.Verify.TypedIncClaimStory
 # Concrete Keys, Account Data, and Chain Fixtures for Two-LP Witness (Issue #156)
 
 Defines concrete keys (including canonical bump-`255` PDAs for `incAuth`, `target`, `pool`,
-`chkA`, `chkB`), serialized account payloads, and the four concrete chains `wC0 → wC1 → wC2 → wC3`.
+`chkA`, `chkB`, and genuine on-curve Ed25519 LP signer keys `wOwnerA`, `wOwnerB`), serialized
+account payloads, and the concrete chains `wCInit → wC0 → wC0S → wC1 → wC2 → wC3`.
 -/
 
 namespace Percolator.Verify.TypedIncClaimWitnessData
@@ -24,8 +25,8 @@ def wChkA : Pubkey := ⟨671351008030806851, 7766339289659235901, 36882717546186
 def wRecB : Pubkey := ⟨16393, 0, 0, 0⟩
 def wChkB : Pubkey := ⟨3863006560359824358, 11245913722329635965, 17042656660858242275, 4514860806658303410⟩
 def wRecProg : Pubkey := ⟨0x5001, 0, 0, 0⟩
-def wOwnerA : Pubkey := ⟨0x6001, 0, 0, 0⟩
-def wOwnerB : Pubkey := ⟨0x6002, 0, 0, 0⟩
+def wOwnerA : Pubkey := ⟨3, 0, 0, 0⟩
+def wOwnerB : Pubkey := ⟨4, 0, 0, 0⟩
 def wMintKey : Pubkey := ⟨0x7001, 0, 0, 0⟩
 def wDestA : Pubkey := ⟨0x8001, 0, 0, 0⟩
 def wDestB : Pubkey := ⟨0x8002, 0, 0, 0⟩
@@ -58,9 +59,11 @@ def wCfgData : ByteArray :=
   let b := setU32 b 0 INC_CFG_MAGIC
   let b := setU8 b 5 255
   let b := setPk b 8 wMintKey
+  let b := setU64 b 104 100
   let b := setU64 b 120 1000
   let b := setU64 b 128 10
-  setU64 b 136 100
+  let b := setU64 b 136 100
+  setU64 b 160 BPS_DEN
 
 def wTgtData : ByteArray :=
   let b := ByteArray.mk (Array.replicate 144 0)
@@ -68,7 +71,10 @@ def wTgtData : ByteArray :=
   let b := setU8 b 4 0
   let b := setPk b 8 wCfgKey
   let b := setPk b 40 wTgtUnd
-  setPk b 72 wRecProg
+  let b := setPk b 72 wRecProg
+  setU64 b 104 BPS_DEN
+
+def wEmptyPoolData : ByteArray := ByteArray.mk (Array.replicate 104 0)
 
 def wPoolData (totalScore : UInt64) : ByteArray :=
   let b := ByteArray.mk (Array.replicate 104 0)
@@ -190,10 +196,17 @@ def mkWChain (slot : UInt64) (pData chkAData chkBData : ByteArray) : Chain :=
         ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
       all_goals rfl }
 
-def wC0 : Chain := mkWChain 110 (wPoolData 0) wEmptyChkData wEmptyChkData
+def wCInit : Chain := mkWChain 100 wEmptyPoolData wEmptyChkData wEmptyChkData
+def wC0 : Chain := mkWChain 100 (wPoolData 0) wEmptyChkData wEmptyChkData
+def wC0S : Chain := { wC0 with slot := 110 }
 def wC1 : Chain := mkWChain 110 (wPoolData 100) (wChkData wRecA wOwnerA 100) wEmptyChkData
 def wC2 : Chain := mkWChain 110 (wPoolData 300) (wChkData wRecA wOwnerA 100) (wChkData wRecB wOwnerB 200)
 def wC3 : Chain := { wC2 with slot := 115 }
+
+def initPoolMetas : List TxAccMeta :=
+  mkMetas [(wCfgKey, false), (wTgtKey, false), (wPoolKey, true)]
+
+def initPoolIx : ByteArray := ByteArray.mk #[1, 0, 0, 0, 0, 0, 0, 0, 0]
 
 def subMetas (chkKey recKey ownerKey : Pubkey) : List TxAccMeta :=
   mkMetas [(wCfgKey, false), (wTgtKey, false), (wPoolKey, true), (chkKey, true), (recKey, false), (ownerKey, false)]

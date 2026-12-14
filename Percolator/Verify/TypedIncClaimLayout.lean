@@ -72,6 +72,10 @@ def chkRecord (c : Chain) (chkKey : Pubkey) : ReceiptCheckpoint :=
 def splMintSupply (c : Chain) (mintKey : Pubkey) : UInt64 :=
   byteArrayReadU64 (c.acctOrEmpty mintKey).data 36
 
+/-- Read classic SPL Token v1 token account `owner` (`Pubkey` at offset 32) from chain account bytes. -/
+def splTokenOwner (c : Chain) (tokKey : Pubkey) : Pubkey :=
+  byteArrayReadPubkey (c.acctOrEmpty tokKey).data 32
+
 /-- Live `EpochPool` account owned by `incProg`. -/
 def isLiveEpochPool (incProg : Pubkey) (c : Chain) (k : Pubkey) : Prop :=
   ∃ a, c.accts k = some a ∧ a.owner = incProg ∧ a.data.size = EpochPool.size.toNat ∧

@@ -3,15 +3,19 @@ import Percolator.Verify.TypedIncClaimWitnessSetup
 /-!
 # Concrete Kernel-Verified Non-Vacuity Witness for Two-LP Claim Liveness (Issue #156)
 
-Executes the complete real compiled two-LP story from pool birth `wC0` with canonical
-`tryFindPda` mint authority (`bump = 255`):
-1. Pool birth `wC0` (`slot = 110`, `cap = 100`, `totalScore = 0`, `totalMinted = 0`, `noLiveChks`).
-2. Real compiled `IncentivesModule.dispatch` Op 2 (`SubmitReceipt`) for LP A (`scoreA = 100`).
-3. Real compiled `IncentivesModule.dispatch` Op 2 (`SubmitReceipt`) for LP B (`scoreB = 200`, `totalScore = 300`).
-4. Monotonic slot advance to `claimOpenSlot = 115` (`wC2 → wC3`).
-5. Real compiled `IncentivesModule.dispatch` Op 3 (`ClaimEpoch`) for LP A (`payoutA = 33 > 0`,
+Executes the complete real compiled two-LP story from pre-pool state `wCInit` with canonical
+`tryFindPda` mint authority (`bump = 255`) and genuine on-curve Ed25519 LP signers
+(`wOwnerA ≠ wOwnerB`, `¬ ConcreteIsOffCurvePda wOwnerA`, `¬ ConcreteIsOffCurvePda wOwnerB`):
+1. Real compiled `IncentivesModule.dispatch` Op 1 (`InitEpochPool`) at `slot = 100` produces pool
+   birth `wC0` (`cap = 100`, `totalScore = 0`, `totalMinted = 0`, `noLiveChks`).
+2. Monotonic slot advance `100 → 110` (`wC0 → wC0S`).
+3. Real compiled `IncentivesModule.dispatch` Op 2 (`SubmitReceipt`) for LP A (`scoreA = 100`).
+4. Real compiled `IncentivesModule.dispatch` Op 2 (`SubmitReceipt`) for LP B (`scoreB = 200`,
+   `totalScore = 300`).
+5. Monotonic slot advance to `claimOpenSlot = 115` (`wC2 → wC3`).
+6. Real compiled `IncentivesModule.dispatch` Op 3 (`ClaimEpoch`) for LP A (`payoutA = 33 > 0`,
    `destA = 33`, `totalMinted = 33`).
-6. Real compiled `IncentivesModule.dispatch` Op 3 (`ClaimEpoch`) for LP B (`payoutB = 66 > 0`,
+7. Real compiled `IncentivesModule.dispatch` Op 3 (`ClaimEpoch`) for LP B (`payoutB = 66 > 0`,
    `destB = 66`, `totalMinted = 99 ≤ 100`, `mintSupply = 99` — NEVER hitting `capExceeded`).
 -/
 
@@ -58,12 +62,26 @@ private theorem wC3_vals :
     by decide +kernel⟩
 
 /-- **Concrete Kernel-Verified Non-Vacuity Witness (Issue #156)**:
-    From concrete pool birth `wC0` through two real compiled `SubmitReceipt` steps and a slot
-    advance to `115`, LP A (`score = 100`) claims `payoutA = 33 > 0` first via real compiled
-    `IncentivesModule.dispatch` with canonical `tryFindPda` mint authority, and LP B (`score = 200`)
-    subsequently claims `payoutB = 66 > 0` without hitting `capExceeded` (`totalMinted = 99 ≤ 100`,
-    `mintSupply = 99`, `destA = 33`, `destB = 66`). -/
+    From pre-pool state `wCInit` at slot `100` through real compiled Op 1 (`InitEpochPool`)
+    producing pool birth `wC0`, slot advance `100 → 110`, two real compiled `SubmitReceipt` steps
+    with distinct on-curve Ed25519 LP signers (`wOwnerA ≠ wOwnerB`, owning `wDestA` and `wDestB`),
+    and a slot advance to `115`: LP A (`score = 100`) claims `payoutA = 33 > 0` first via real
+    compiled `IncentivesModule.dispatch` with canonical `tryFindPda` mint authority, and LP B
+    (`score = 200`) subsequently claims `payoutB = 66 > 0` without hitting `capExceeded`
+    (`totalMinted = 99 ≤ 100`, `mintSupply = 99`, `destA = 33`, `destB = 66`). -/
 theorem inc_two_lp_claim_liveness_witness :
+    (∃ sPostInit,
+      handleInitEpochPool ACC_MEM_LO (serializeTx wCInit initPoolMetas [] initPoolIx wCfg.incProg) =
+        .ok () sPostInit ∧
+      IncentivesModule.dispatch ACC_MEM_LO (serializeTx wCInit initPoolMetas [] initPoolIx wCfg.incProg) =
+        .ok () sPostInit ∧
+      commitTx wCInit initPoolMetas [] sPostInit = wC0 ∧
+      IncPoolBirth wCfg (commitTx wCInit initPoolMetas [] sPostInit)) ∧
+    wOwnerA ≠ wOwnerB ∧
+    ¬ ConcreteIsOffCurvePda wOwnerA ∧
+    ¬ ConcreteIsOffCurvePda wOwnerB ∧
+    splTokenOwner wC3 wDestA = wOwnerA ∧
+    splTokenOwner wC3 wDestB = wOwnerB ∧
     IncPoolBirth wCfg wC0 ∧
     IncPoolTrace wCfg wC0 wC3 ∧
     (chkRecord wC3 wChkA).epochScore.toNat = 100 ∧
@@ -89,6 +107,9 @@ theorem inc_two_lp_claim_liveness_witness :
         (splMintSupply cB wMintKey).toNat = 99 ∧
         (splTokenAmount cB wDestB).toNat = 66 := by
   obtain ⟨hUA, hUB, hSA, hSB, hTot, hCap, hM0, hSup0, hDA0, hDB0, hOpen⟩ := wC3_vals
+  obtain ⟨hOwnerNe, hOnA, hOnB⟩ := wOwners_onCurve
+  have hDestOwnA : splTokenOwner wC3 wDestA = wOwnerA := by decide +kernel
+  have hDestOwnB : splTokenOwner wC3 wDestB = wOwnerB := by decide +kernel
   have hPoolK : wCfg.poolKey = wPoolKey := rfl
   have hMintK : wCfg.mintKey = wMintKey := rfl
   have hDistA : ClaimKeysDistinct wCfg wChkA wOwnerA wDestA := by
@@ -103,10 +124,10 @@ theorem inc_two_lp_claim_liveness_witness :
   have hSlot : cfgClaimOpenSlot wCfg wC3 ≤ wC3.slot.toNat := by
     rw [hOpen]
     decide
-  obtain ⟨_, _, sPostA, hHA, hDispA, hTrA, hPayA, hChkA, hDstA,
+  obtain ⟨_, _, _, _, _, sPostA, hHA, hDispA, hTrA, hPayA, hChkA, hDstA,
       sPostB, hHB, hDispB, hTrB, hPayB, hChkB, hMintedB, _, hSupB, hDstB⟩ :=
-    inc_two_lp_claim_liveness_story wBirth wTrace3 (by decide) wC3_chkA_live wC3_chkB_live
-      wC3_mint_live wC3_destA_live wC3_destB_live hDistA hDistB hCross hSzA hSzB hSlot
+    inc_two_lp_claim_liveness_story wBirth wTrace3 (by decide) hOwnerNe wC3_chkA_live wC3_chkB_live
+      wC3_mint_live wC3_destA_live wC3_destB_live hDestOwnA hDestOwnB hDistA hDistB hCross hSzA hSzB hSlot
       hUA hUB (by omega) (by omega) (by
         rw [hPoolK]
         omega)
@@ -124,7 +145,8 @@ theorem inc_two_lp_claim_liveness_witness :
   have hPB66 : (UInt64.ofNat ((chkRecord wC3 wChkB).epochScore.toNat *
       (poolRecord wC3 wPoolKey).epochMintCap.toNat / (poolRecord wC3 wPoolKey).totalScore.toNat)).toNat = 66 := by
     rw [hPayB, hSB, hCap, hTot]
-  exact ⟨wBirth, wTrace3, hSA, hSB, hTot, hCap, sPostA, hHA, hDispA, hTrA,
+  exact ⟨wInitPoolExec, hOwnerNe, hOnA, hOnB, hDestOwnA, hDestOwnB, wBirth, wTrace3,
+    hSA, hSB, hTot, hCap, sPostA, hHA, hDispA, hTrA,
     by rw [hChkA],
     by rw [hDstA, hDA0, hPA33],
     sPostB, hHB, hDispB, hTrB,

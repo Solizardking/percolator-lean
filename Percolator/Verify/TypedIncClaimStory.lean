@@ -110,8 +110,9 @@ theorem inc_reachable_claim_liveness {cfg : IncPoolCfg} {chkKey ownerKey destTok
 
 /-- **Headline Two-LP Claim Liveness Story (Issue #156)**:
     Starting from pool birth `IncPoolBirth cfg c0` and ANY compiled trace `IncPoolTrace cfg c0 c`
-    over all 9 opcodes of `IncentivesModule.dispatch` where two distinct LPs (`chkA ≠ chkB`) hold
-    positive unclaimed scores in epoch `cfg.epoch` and claims are open (`slot ≥ claimOpenSlot`):
+    over all 9 opcodes of `IncentivesModule.dispatch` where two distinct LPs (`chkA ≠ chkB`,
+    distinct owners `ownerA ≠ ownerB`, with destination accounts owned by `ownerA` and `ownerB`)
+    hold positive unclaimed scores in epoch `cfg.epoch` and claims are open (`slot ≥ claimOpenSlot`):
     1. `scoreA + scoreB ≤ totalScore` and `totalMinted + payoutA + payoutB ≤ epochMintCap` are
        derived from the compiled-trace invariant (zero circularity).
     2. LP A claims via real compiled `IncentivesModule.dispatch` (`c → cA`), receiving exact
@@ -123,9 +124,11 @@ theorem inc_two_lp_claim_liveness_story {cfg : IncPoolCfg}
     {chkA ownerA destA chkB ownerB destB : Pubkey} {c0 c : Chain}
     (hBirth : IncPoolBirth cfg c0) (hTrace : IncPoolTrace cfg c0 c)
     (hChkNe : chkA ≠ chkB)
+    (hOwnerNe : ownerA ≠ ownerB)
     (hKA : IncChkLive cfg chkA ownerA c) (hKB : IncChkLive cfg chkB ownerB c)
     (hM : IncMintLive cfg c)
     (hDA : IncDestTokenLive cfg destA c) (hDB : IncDestTokenLive cfg destB c)
+    (hDestOwnA : splTokenOwner c destA = ownerA) (hDestOwnB : splTokenOwner c destB = ownerB)
     (hDistA : ClaimKeysDistinct cfg chkA ownerA destA)
     (hDistB : ClaimKeysDistinct cfg chkB ownerB destB)
     (hCross : chkB ≠ destA ∧ destB ≠ chkA ∧ destB ≠ destA ∧ ownerB ≠ chkA ∧ ownerB ≠ destA)
@@ -153,6 +156,9 @@ theorem inc_two_lp_claim_liveness_story {cfg : IncPoolCfg}
     let payB := UInt64.ofNat (sB * cap / tot)
     let metasA := claimMetas cfg chkA ownerA destA
     let metasB := claimMetas cfg chkB ownerB destB
+    ownerA ≠ ownerB ∧
+    splTokenOwner c destA = ownerA ∧
+    splTokenOwner c destB = ownerB ∧
     sA + sB ≤ tot ∧
     (poolRecord c cfg.poolKey).totalMinted.toNat + sA * cap / tot + sB * cap / tot ≤ cap ∧
     ∃ sPostA,
@@ -258,7 +264,7 @@ theorem inc_two_lp_claim_liveness_story {cfg : IncPoolCfg}
       have := (poolRecord c cfg.poolKey).epochMintCap.toNat_lt
       omega
     rw [u64_add_toNat_noWrap hFitB, hMintedA]
-  refine ⟨hTwoSc, hTwoCap, sPostA, hHA, hDispA, hTraceA, hPayANat, hChkA, hDstA,
+  refine ⟨hOwnerNe, hDestOwnA, hDestOwnB, hTwoSc, hTwoCap, sPostA, hHA, hDispA, hTraceA, hPayANat, hChkA, hDstA,
     sPostB, hHB, hDispB, hTraceB, hPayBNat', hChkBRec ▸ hChkB, hMintedB,
     by rw [hMintedB, hPayANat, hPayBNat']
        omega,
