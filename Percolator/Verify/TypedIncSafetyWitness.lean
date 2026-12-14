@@ -45,6 +45,7 @@ theorem inc_safety_and_projection_witness :
       witnessIncCfg.terminalEpochMint.toNat
     ∃ cFinal : Chain,
       CompiledIncTrace witnessIncCfg witnessIncChain0 cFinal ∧
+      ed25519IsOffCurve witnessIncOwner = false ∧
       IncCfgLive witnessIncCfg cFinal ∧
       IncPoolsSafe witnessIncCfg cFinal ∧
       IncPoolLive witnessIncCfg witnessIncPool0 cFinal ∧
@@ -166,7 +167,7 @@ theorem inc_safety_and_projection_witness :
     rw [hCEx]
     simp [TypedGovernanceSpecs.sumTo, hLiveM5]
   rw [hSubC500] at hCProj
-  exact ⟨c5, hTr5, hCL5, hPS5, hPL5, hCap5, hMnt5, hSup5Nat, hTProj, hCProj⟩
+  exact ⟨c5, hTr5, witnessIncOwner_onCurve, hCL5, hPS5, hPL5, hCap5, hMnt5, hSup5Nat, hTProj, hCProj⟩
 
 end Percolator.Verify.TypedIncSafetyWitness
 

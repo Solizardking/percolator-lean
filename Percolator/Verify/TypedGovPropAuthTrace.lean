@@ -4,14 +4,15 @@ import Percolator.Verify.TypedGovPropAuthStepB1
 import Percolator.Verify.TypedGovPropAuthStepB2
 import Percolator.Verify.TypedGovPropAuthStepB3
 import Percolator.Verify.TypedGovPropAuthStepB4
-import Percolator.Verify.TypedIncentivesSpecs
+import Percolator.Verify.TypedGovIncApplyPack
 
 /-!
 # Compiled Governance Proposal-Action Authorization & Veto-Terminality Over Traces
 
 Composes all 11 opcodes (`0..10`) of compiled `GovernanceModule.dispatch` over `CompiledGovTrace`
-and links passed governance proposals directly into `IncentivesModule.handleApplyGovProposal`
-with `ApplyGeometry` discharged (`GovStep`, `GovSafe`, `WritesOnly`).
+and links passed governance proposals directly into compiled `IncentivesModule.dispatch` Op 4
+(`ApplyGovProposal`) + `commitTx` with `ApplyGeometry` discharged (`GovStep`, `GovSafe`,
+target-weight updates, and `WritesOnly`).
 -/
 
 namespace Percolator.Verify.TypedGovPropAuthTrace
@@ -26,7 +27,8 @@ open Percolator.Verify.TypedGovDispatchStep Percolator.Verify.TypedGovSafetyTrac
 open Percolator.Verify.TypedGovPropAuthStepA Percolator.Verify.TypedGovPropAuthStepA2
 open Percolator.Verify.TypedGovPropAuthStepA3 Percolator.Verify.TypedGovPropAuthStepB1
 open Percolator.Verify.TypedGovPropAuthStepB2 Percolator.Verify.TypedGovPropAuthStepB3
-open Percolator.Verify.TypedGovPropAuthStepB4
+open Percolator.Verify.TypedGovPropAuthStepB4 Percolator.Verify.TypedGovIncApplyCommit
+open Percolator.Verify.TypedGovIncApplyPack
 
 /-- **Master 11-Opcode Compiled `GovernanceModule.dispatch` Proposal-Authorization Step**. -/
 theorem gov_dispatch_prop_auth_step {cfg : GovRealmCfg} {c0 c : Chain}
@@ -139,14 +141,15 @@ theorem compiled_gov_trace_veto_is_terminal {cfg : GovRealmCfg} {c0 c1 c2 : Chai
       exact ⟨hT.1, hT.2.1, hT.2.2.trans ih.2.2⟩
 
 /-- **End-to-End Governance → Incentives Proposal-Execution Authorization**:
-    When compiled `IncentivesModule.handleApplyGovProposal` succeeds on a chain state `c` reached
-    from genesis by `CompiledGovTrace`, using a governance proposal `metas[1]` bound to `cfg`:
+    When compiled `IncentivesModule.dispatch` Op 4 (`byteArrayRead ix 0 = 4`) succeeds on a chain
+    state `c` reached from genesis by `CompiledGovTrace`, using a governance proposal `metas[1]`
+    bound to `cfg`, and commits `c' := commitTx c metas sg sPost`:
     1. `handleApplyGovProposal` is strictly CPI-free (`CpiHandlerFree`),
     2. `metas[1]` is a live non-veto proposal (`actionKind ∈ {0, 1, 2}`, `passed = 1`) carrying a
        genuine `PropFinalizeWitness` for its exact executed payload, and
-    3. `ApplyGeometry` is discharged so `IncentivesModule` directly exposes its `AppliedProposal`
-       replay mark, validated `GovStep`, `GovSafe` (preserving `Frozen` birth parameters), target
-       weight updates, and `WritesOnly` frame. -/
+    3. `ApplyGeometry` is discharged so `c'` exposes the `AppliedProposal` replay mark, validated
+       `GovStep`, `GovSafe` (preserving `Frozen` birth parameters), both target-weight update
+       equations (`actionKind = 0` and `actionKind = 1`), and the `WritesOnly` frame. -/
 theorem compiled_gov_proposal_to_incentives_apply_authorized {cfg : GovRealmCfg}
     {incProg incCfgKey : Pubkey} {c0 c : Chain} {metas : List TxAccMeta} {sg : List Pubkey}
     {ix : ByteArray} {sPost : SvmState}
@@ -157,32 +160,41 @@ theorem compiled_gov_proposal_to_incentives_apply_authorized {cfg : GovRealmCfg}
     (hCfgRealm : (IncentiveConfig.readBytes (c.acctOrEmpty incCfgKey).data).govRealm = cfg.realmKey)
     (hTgtNonDup : ∀ h3 : 3 < metas.length,
       ((txAccSpecs c metas sg)[3]'((txAccSpecs_length c metas sg).symm ▸ h3)).isDup = false)
-    (hApply : IncentivesModule.handleApplyGovProposal ACC_MEM_LO
+    (hOp4 : byteArrayRead ix 0 = 4)
+    (hDisp : IncentivesModule.dispatch ACC_MEM_LO
       (serializeTx c metas sg ix incProg) = .ok () sPost) :
     let sPre := serializeTx c metas sg ix incProg
+    let c' := commitTx c metas sg sPost
     CpiHandlerFree (IncentivesModule.handleApplyGovProposal ACC_MEM_LO) ∧
-    ∃ (h1 : 1 < metas.length),
+    ∃ (h1 : 1 < metas.length) (h2 : 2 < metas.length) (h3 : 3 < metas.length),
       let propKey := (metas[1]'h1).key
+      let appliedKey := (metas[2]'h2).key
+      let targetKey := (metas[3]'h3).key
       let cfgV := slotOf c metas sg 0
-      let propV := slotOf c metas sg 1
       let applied := slotOf c metas sg 2
       let target := slotOf c metas sg 3
-      let cRec := IncentiveConfig.read sPre (AccountView.dataPtr cfgV)
-      let pRec := GovProposal.read sPre (AccountView.dataPtr propV)
+      let cRec := IncentiveConfig.readBytes (c.acctOrEmpty incCfgKey).data
+      let cRec' := IncentiveConfig.readBytes (c'.acctOrEmpty incCfgKey).data
+      let pRec := propRecord c propKey
       let cur := currentEpoch sPre cfgV
       GovPropLive cfg propKey c ∧
-      (propRecord c propKey).passed = 1 ∧
-      ((propRecord c propKey).actionKind = 0 ∨
-        (propRecord c propKey).actionKind = 1 ∨
-        (propRecord c propKey).actionKind = 2) ∧
-      PropFinalizeWitness cfg c0 propKey (propPayload (propRecord c propKey)) ∧
-      (AppliedProposal.read sPost (AccountView.dataPtr applied)).applied = 1 ∧
-      GovStep cRec (IncentiveConfig.read sPost (AccountView.dataPtr cfgV))
-        (IncentiveTarget.read sPre (AccountView.dataPtr target)) pRec cur ∧
-      GovSafe cRec (IncentiveConfig.read sPost (AccountView.dataPtr cfgV)) cur ∧
+      pRec.passed = 1 ∧
+      (pRec.actionKind = 0 ∨ pRec.actionKind = 1 ∨ pRec.actionKind = 2) ∧
+      PropFinalizeWitness cfg c0 propKey (propPayload pRec) ∧
+      (AppliedProposal.readBytes (c'.acctOrEmpty appliedKey).data).applied = 1 ∧
+      GovStep cRec cRec' (IncentiveTarget.read sPre (AccountView.dataPtr target)) pRec cur ∧
+      GovSafe cRec cRec' cur ∧
+      (pRec.actionKind = 0 →
+        weightOf (IncentiveTarget.readBytes (c'.acctOrEmpty targetKey).data) =
+          ⟨0, pRec.newValue, cur + cRec.activationDelayEpochs⟩) ∧
+      (pRec.actionKind = 1 →
+        weightOf (IncentiveTarget.readBytes (c'.acctOrEmpty targetKey).data) =
+          (weightOf (IncentiveTarget.readBytes (c.acctOrEmpty targetKey).data)).apply
+            cur cRec.activationDelayEpochs pRec.newValue) ∧
       WritesOnly sPre sPost [(AccountView.dataPtr cfgV, IncentiveConfig.size),
         (AccountView.dataPtr applied, AppliedProposal.size),
         (AccountView.dataPtr target, IncentiveTarget.size)] := by
+  have hApply := inc_dispatch_op4_handler hB hOp4 hDisp
   have hLo : 249 ≤ (serializeTx c metas sg ix incProg).stackSp.toNat :=
     show 249 ≤ STACK_MEM_HI.toNat by decide
   have hHi : (serializeTx c metas sg ix incProg).stackSp.toNat ≤ STACK_MEM_HI.toNat := Nat.le_refl _
@@ -207,7 +219,7 @@ theorem compiled_gov_proposal_to_incentives_apply_authorized {cfg : GovRealmCfg}
     have hG : metas[0]? = some (metas[0]'h0lt) := List.getElem?_eq_getElem h0lt
     rw [hG] at hM0
     exact Option.some.inj hM0
-  rw [ha0] at hcursor hreq_1 hreq_3 hApp
+  rw [ha0] at hcursor hreq_1 hreq_3 hreq_5 hApp
   have ha1 : propV = slotOf c metas sg 1 := nextCursor_eq_slot hB h0lt hcursor
   subst ha1
   have ha2 : applied = slotOf c metas sg 2 := nextCursor_eq_slot hB h1lt hcursor_1
@@ -220,22 +232,11 @@ theorem compiled_gov_proposal_to_incentives_apply_authorized {cfg : GovRealmCfg}
   have hnd3 := hTgtNonDup h3lt
   have hSz0 := slot_size_of_read hB h0lt hnd0 hreq_3
   have hSz1 := slot_size_of_read hB h1lt hnd1 hreq_12
+  have hSz2 := slot_size_of_read hB h2lt hnd2 hreq_10
   have hInfo0 := serializeTx_slot_info c metas sg ix incProg hB h0lt hnd0
   have hInfo1 := serializeTx_slot_info c metas sg ix incProg hB h1lt hnd1
-  have hSP0 : SpanValid (AccountView.dataPtr (slotOf c metas sg 0)) IncentiveConfig.size :=
-    slot_dataSpan_valid (pid := incProg) hB h0lt hnd0 (by
-      have : IncentiveConfig.size.toNat = 208 := rfl
-      have : ABI.maxPermittedDataIncrease.toNat = 10240 := rfl
-      omega)
-  let cCodec : TypedStructCodec IncentiveConfig := svm_codec IncentiveConfig
-  have hPreCfg : IncentiveConfig.read (serializeTx c metas sg ix incProg)
-      (AccountView.dataPtr (slotOf c metas sg 0)) =
-      IncentiveConfig.readBytes (c.acctOrEmpty (metas[0]'h0lt).key).data :=
-    (cCodec.readBytes_eq (ba := (c.acctOrEmpty (metas[0]'h0lt).key).data) hSP0
-      fun idx hidx => (hInfo0.2.2.2.2.2.2.2.2.2 idx (by
-        have : cCodec.size.toNat = 208 := rfl
-        have : IncentiveConfig.size.toNat = 208 := rfl
-        omega)).symm).symm
+  have hInfo2 := serializeTx_slot_info c metas sg ix incProg hB h2lt hnd2
+  have hPreCfg := applyGov_preCfg (pid := incProg) hB h0lt hnd0 hSz0
   have hPreProp := govProp_pre_read_from_slot (pid := incProg) hB h1lt hnd1 hSz1
   have hLive1 : GovPropLive cfg (metas[1]'h1lt).key c :=
     ⟨by rw [← hInfo1.2.2.2.2.1, hApp.1, hPreCfg, h0Eq]
@@ -273,19 +274,19 @@ theorem compiled_gov_proposal_to_incentives_apply_authorized {cfg : GovRealmCfg}
     rcases hKind012 with h | h | h
     all_goals exact absurd (h.symm.trans h3) (by decide)
   have hWit := compiled_gov_trace_proposal_passed_authorized hWf hGen hPGen hTr hLive1 hNV1 hP1
-  have hPad : ABI.maxPermittedDataIncrease.toNat = 10240 := rfl
-  have h208 : IncentiveConfig.size.toNat = 208 := rfl
-  have h80 : AppliedProposal.size.toNat = 80 := rfl
-  have h144 : IncentiveTarget.size.toNat = 144 := rfl
-  have hGeo : ApplyGeometry (slotOf c metas sg 0) (slotOf c metas sg 2) (slotOf c metas sg 3) :=
-    ⟨hSP0,
-     slot_dataSpan_valid (pid := incProg) hB h2lt hnd2 (by omega),
-     slot_dataSpan_valid (pid := incProg) hB h3lt hnd3 (by omega),
-     slots_dataSpan_disj (pid := incProg) hB h2lt h0lt (by decide) hnd2 hnd0 (by omega) (by omega),
-     slots_dataSpan_disj (pid := incProg) hB h2lt h3lt (by decide) hnd2 hnd3 (by omega) (by omega),
-     slots_dataSpan_disj (pid := incProg) hB h3lt h0lt (by decide) hnd3 hnd0 (by omega) (by omega)⟩
-  obtain ⟨hMark, hStep, hSafe, -, -, hWr⟩ := hApp.2.2.2.2.2.2.2.2.2.2.2.2 hGeo
-  exact ⟨hCpiFree, h1lt, hLive1, hP1, hKind012, hWit, hMark, hStep, hSafe, hWr⟩
+  have hGeo := applyGov_geometry (pid := incProg) hB h0lt h2lt h3lt hnd0 hnd2 hnd3
+  obtain ⟨hMark, hStep, hSafe, hAddW, hSetW, hWr⟩ := hApp.2.2.2.2.2.2.2.2.2.2.2.2 hGeo
+  obtain ⟨hPostCfg, hPostApp, hTgtCommit⟩ := applyGov_commit_pack hB h0lt h1lt h2lt h3lt hnd0 hnd2 hnd3
+    (hInfo0.2.2.2.2.2.2.2.2.1.mp hreq_5) (hInfo2.2.2.2.2.2.2.2.2.1.mp hreq_8)
+    hSz0 hSz2 hreq_3 hreq_10 hApply hWr
+  rw [h0Eq] at hPostCfg
+  rw [hPreCfg, h0Eq] at hStep hSafe hAddW hSetW
+  rw [← hPostCfg] at hStep hSafe
+  rw [hPreProp] at hStep hAddW hSetW
+  exact ⟨hCpiFree, h1lt, h2lt, h3lt, hLive1, hP1, hKind012, hWit, hPostApp ▸ hMark, hStep, hSafe,
+    fun h0 => (hTgtCommit (Or.inl (hPreProp ▸ h0))).1 ▸ hAddW h0,
+    fun h1 => (hTgtCommit (Or.inr (hPreProp ▸ h1))).1 ▸ (hTgtCommit (Or.inr (hPreProp ▸ h1))).2 ▸ hSetW h1,
+    hWr⟩
 
 end Percolator.Verify.TypedGovPropAuthTrace
 

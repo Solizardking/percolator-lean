@@ -38,7 +38,7 @@ open Percolator.Verify.TypedGovCastVoteRun Percolator.Verify.TypedGovCastVoteExi
 open Percolator.Verify.TypedGovFinPropExists Percolator.Verify.TypedGovWitnessFixture
 open Percolator.Verify.TypedGovWitnessSteps
 
-private theorem witness_govGenesis : GovGenesis witnessCfg witnessChain0 := by
+theorem witness_govGenesis : GovGenesis witnessCfg witnessChain0 := by
   refine ⟨witnessRealm_live0, fun k => ?_⟩
   by_cases h1 : k = witnessRealm
   · exact h1 ▸ by decide +kernel
@@ -60,7 +60,7 @@ private theorem witness_govGenesis : GovGenesis witnessCfg witnessChain0 := by
     rfl
   simp [liveEscrowAmt, hSz, VoteEscrow.size]
 
-private theorem witness_propGenesis : GovPropGenesis witnessCfg witnessChain0 := by
+theorem witness_propGenesis : GovPropGenesis witnessCfg witnessChain0 := by
   intro k hL _
   by_cases h6 : k = witnessProp
   · exact h6 ▸ by decide +kernel

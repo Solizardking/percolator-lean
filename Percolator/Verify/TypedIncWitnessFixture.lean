@@ -21,7 +21,9 @@ def witnessIncMint : Pubkey := ⟨23, 0, 0, 0⟩
 def witnessIncTgtSeed : Pubkey := ⟨25, 0, 0, 0⟩
 def witnessIncRcptProg : Pubkey := ⟨27, 0, 0, 0⟩
 def witnessIncReceipt : Pubkey := ⟨30, 0, 0, 0⟩
-def witnessIncOwner : Pubkey := ⟨31, 0, 0, 0⟩
+/-- Genuine on-curve RFC 8032 Ed25519 user signer pubkey. -/
+def witnessIncOwner : Pubkey :=
+  ⟨13189549630638545623, 4181421597044657109, 2676166062905680142, 1896305677284541103⟩
 def witnessIncDestTok : Pubkey := ⟨32, 0, 0, 0⟩
 
 /-- Canonical PDA of `[TAG_INC_MINT, witnessIncCfgKey]` under `witnessIncProg` (`bump = 255`). -/
@@ -101,6 +103,9 @@ def witnessIncChain0 : Chain where
   keysConsistent := by
     intro k a h
     simpa only [beq_iff_eq] using List.find?_some h
+
+theorem witnessIncOwner_onCurve : ed25519IsOffCurve witnessIncOwner = false := by
+  decide +kernel
 
 theorem witnessIncCfg_wf : witnessIncCfg.WellFormed := by
   refine ⟨by decide, by decide, by decide, by decide, by decide, by decide,
