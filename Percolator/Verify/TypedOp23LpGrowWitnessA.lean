@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedOp23LpGrowWitnessStep
+import Percolator.Verify.TypedOp23LpGrowWitnessAmm
 
 /-!
 **Issue #157 Concrete Kernel-Verified Witness A (Case A — LP Open from Unallocated/Flat,
@@ -25,6 +25,7 @@ open Percolator.Verify.TypedOp23LpGrowWitnessFixture
 open Percolator.Verify.TypedOp23LpGrowWitnessCommon
 open Percolator.Verify.TypedOp23LpGrowWitnessLock
 open Percolator.Verify.TypedOp23LpGrowWitnessStep
+open Percolator.Verify.TypedOp23LpGrowWitnessAmm
 
 private def gAM0 : Market :=
   ⟨MAGIC_MARKET, 0, 0, 1, gDexKey, gOracleKey, 1000000, 99, 0, 99, 1000,
@@ -51,10 +52,15 @@ private theorem gA_prefix :
   unfold gPrefixProp gPrefixPropAux
   decide +kernel
 
+private theorem gA_amm : gAmmEntryProp gStateCaseA 996800 400000 := by
+  unfold gAmmEntryProp
+  decide +kernel
+
 /-- **Issue #157 Concrete Kernel-Verified Witness A (Case A — LP Open from Flat, Taker Closes Long,
     REAL `OracleAmmMatcher.entrypoint` + `Core.dispatch` / `Core.entrypoint` Op 23 `mode = 4`)**. -/
 theorem witness_caseA_lpOpen_fromFlat_oracleAmm :
     ∃ sPost : SvmState,
+      OracleAmmMatcher.entrypoint ACC_MEM_LO (gAmmState0Of gStateCaseA) = (0, gAmmState1Of gStateCaseA) ∧
       handleTradeWithMatcher ACC_MEM_LO gStateCaseA = .ok () sPost ∧
       Core.dispatch ACC_MEM_LO gStateCaseA = .ok () sPost ∧
       Core.entrypoint ACC_MEM_LO gStateCaseA = (0, sPost) ∧
@@ -155,29 +161,20 @@ theorem witness_caseA_lpOpen_fromFlat_oracleAmm :
           ((hOth 1 (by decide) (by decide)).trans B.reads.2.2.2.2.2.1)
           (fun j hj h0 h1 => (congrArg Leg.active (hOth j hj h0)).trans (B.inTk j hj h0 h1))
           (by decide)⟩ }
-  obtain ⟨sPost, hCore, _, hBel, hOut, hTkOth, _⟩ :=
-    dispatchOfferCore_lpGrow_mode4_exists (takerIsLong := 0) gQuadFrame_tkLp hCoreHyps
-  let hTail := gBuildTail (needRoom := 1040) B rfl rfl rfl rfl rfl (by decide)
-  have hCore' : dispatchOfferCore (gFrontOf gStateCaseA).dData (AccountView.dataPtr gAOffer.mkt)
-      (gFrontOf gStateCaseA).takerData (gFrontOf gStateCaseA).lpData gAOffer.argsBuf
-      gAOffer.mode gAOffer.takerIsLong (gStateCoreOf gStateCaseA gAOffer 996800 400000) = .ok () sPost := by
-    rw [B.fEq.1, B.fEq.2.1, B.fEq.2.2.1]
-    exact hCore
-  have hBel' : Below (gStateCoreOf gStateCaseA gAOffer 996800 400000) sPost
-      (QuadWall (gFrontOf gStateCaseA).dData (AccountView.dataPtr gAOffer.mkt)
-        (gFrontOf gStateCaseA).takerData (gFrontOf gStateCaseA).lpData) := by
-    rw [B.fEq.1, B.fEq.2.1, B.fEq.2.2.1]
-    exact hBel
-  obtain ⟨n, acc, ix, pid, hParse, hLen, hOp⟩ := B.parse
-  obtain ⟨hHnd, hDisp, hEnt⟩ :=
-    gFinishSingleMode4 B.front B.cpi B.hdr hTail B.leg hCore' hBel' hParse hLen hOp
+  obtain ⟨sPost, hAmmE, hHnd, hDisp, hEnt, hOut, hTkOth⟩ :=
+    gRunMode4Entry B gA_amm
+      ⟨by decide, by decide, by decide, by decide, by
+        unfold offerLimitOk
+        decide⟩ hCoreHyps
   have hHT1 := hOut.2.2.1
   have hHL1 := hOut.2.2.2.1
   have hLT1 := hOut.2.2.2.2.1
   have hLL1 := hOut.2.2.2.2.2.1
   dsimp only [hCoreHyps] at hHT1 hHL1 hLT1 hLL1 hTkOth
-  rw [B.slotK, hMk] at hHT1 hHL1 hLT1 hLL1
-  refine ⟨sPost, hHnd, hDisp, hEnt, B.quotes.1, B.quotes.2, ?_, ?_, ?_,
+  have hSlot := B.slotK
+  dsimp only [gAOffer] at hSlot hMk
+  rw [hSlot, hMk] at hHT1 hHL1 hLT1 hLL1
+  refine ⟨sPost, hAmmE, hHnd, hDisp, hEnt, B.quotes.1, B.quotes.2, ?_, ?_, ?_,
     (hTkOth 1 (by decide) (by decide)).trans (B.reads.2.2.2.2.2.1.trans B.reads.2.2.2.2.2.2.1.symm),
     ?_, ?_, ?_, ?_, ?_⟩
   · rw [hHT1]

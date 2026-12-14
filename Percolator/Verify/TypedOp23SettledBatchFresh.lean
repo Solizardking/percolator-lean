@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedOp23SettledBatchInv
+import Percolator.Verify.TypedOp23SettledBatchMktPres
 
 /-!
 Non-vacuous `freshCtx` stack-bound, 5-word `freshCtx` preservation, and previously-processed slot
@@ -16,8 +16,8 @@ open Percolator.Verify.TypedReduceOnlyMultiLegDispatch Percolator.Verify.TypedMa
 open Percolator.Verify.TypedLiqMode1Exists (Below)
 open Percolator.Verify.TypedTradeWire3 (QuadFrame QuadWall)
 open Percolator.Verify.TypedOp23SettledMath Percolator.Verify.TypedOp23SettledHyps
-open Percolator.Verify.TypedOp23SettledBatchModel Percolator.Verify.TypedOp23SettledBatchHyps
-open Percolator.Verify.TypedOp23SettledBatchInv
+open Percolator.Verify.TypedOp23SettledBatchModel Percolator.Verify.TypedOp23SettledBatchMktFrame
+open Percolator.Verify.TypedOp23SettledBatchHyps Percolator.Verify.TypedOp23SettledBatchInv
 
 /-- Stack bound `t.stackSp ≤ O.freshCtx` derived from `Below u t`, `I.hSp`, and `O.freshAbove`. -/
 theorem batch_sp_le_fresh {f : MatcherFront} {sLoop sN u t : SvmState}

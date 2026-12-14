@@ -18,9 +18,9 @@ open Percolator.Verify.TypedOp23BatchTypes Percolator.Verify.TypedWindDownAndLiv
 open Percolator.Verify.TypedLiqMode1Exists (Below)
 open Percolator.Verify.TypedTradeWire3 (QuadFrame QuadWall)
 open Percolator.Verify.TypedOp23SettledMath Percolator.Verify.TypedOp23SettledHyps
-open Percolator.Verify.TypedOp23SettledSpMeta
-open Percolator.Verify.TypedOp23SettledBatchModel Percolator.Verify.TypedOp23SettledBatchHyps
-open Percolator.Verify.TypedOp23SettledBatchInv Percolator.Verify.TypedOp23SettledBatchFresh
+open Percolator.Verify.TypedOp23SettledSpMeta Percolator.Verify.TypedOp23SettledBatchModel
+open Percolator.Verify.TypedOp23SettledBatchHyps Percolator.Verify.TypedOp23SettledBatchInv
+open Percolator.Verify.TypedOp23SettledBatchMktPres Percolator.Verify.TypedOp23SettledBatchFresh
 
 theorem findLeg_found_mid {p : Ptr} {mid slot : UInt64} {s : SvmState}
     (hFind : findLegLoop p mid 0 s = .ok slot s) (hSlot : slot.toNat < 8) :
@@ -34,22 +34,30 @@ theorem findLeg_found_mid {p : Ptr} {mid slot : UInt64} {s : SvmState}
     unfold findLegLoop at hF
     by_cases hge : idx ≥ MAX_LEGS
     · simp only [hge, ↓reduceDIte] at hF
+      obtain ⟨hEq, _⟩ := (pure_ok_iff ..).mp hF
+      exfalso
       have h8 : MAX_LEGS.toNat = 8 := rfl
-      have := congrArg UInt64.toNat ((pure_ok_iff ..).mp hF).1
+      have := congrArg UInt64.toNat hEq
       omega
-    · have hlt : idx.toNat < MAX_LEGS.toNat := Nat.lt_of_not_ge (fun hg => hge (UInt64.le_iff_toNat_le.mpr hg))
-      have hsub := UInt64.toNat_sub_of_le MAX_LEGS idx (UInt64.le_iff_toNat_le.mpr (Nat.le_of_lt hlt))
+    · exfalso
+      have hlt : idx.toNat < MAX_LEGS.toNat :=
+        Nat.lt_of_not_ge (fun hg => hge (UInt64.le_iff_toNat_le.mpr hg))
+      have hsub := UInt64.toNat_sub_of_le MAX_LEGS idx
+        (UInt64.le_iff_toNat_le.mpr (Nat.le_of_lt hlt))
       omega
   | succ k ih =>
     intro hF
     unfold findLegLoop at hF
     by_cases hge : idx ≥ MAX_LEGS
     · simp only [hge, ↓reduceDIte] at hF
+      obtain ⟨hEq, _⟩ := (pure_ok_iff ..).mp hF
+      exfalso
       have h8 : MAX_LEGS.toNat = 8 := rfl
-      have := congrArg UInt64.toNat ((pure_ok_iff ..).mp hF).1
+      have := congrArg UInt64.toNat hEq
       omega
     · simp only [hge, ↓reduceDIte] at hF
-      have hlt : idx.toNat < 8 := Nat.lt_of_not_ge (fun hg => hge (UInt64.le_iff_toNat_le.mpr hg))
+      have hlt : idx.toNat < 8 :=
+        Nat.lt_of_not_ge (fun hg => hge (UInt64.le_iff_toNat_le.mpr hg))
       have h1 : (1 : UInt64).toNat = 1 := rfl
       have hmax : MAX_LEGS.toNat = 8 := rfl
       have hadd : (idx + 1).toNat = idx.toNat + 1 := u64_add_toNat_noWrap (by omega)
@@ -57,15 +65,16 @@ theorem findLeg_found_mid {p : Ptr} {mid slot : UInt64} {s : SvmState}
         have hs1 := UInt64.toNat_sub_of_le MAX_LEGS idx (UInt64.le_iff_toNat_le.mpr (by omega))
         have hs2 := UInt64.toNat_sub_of_le MAX_LEGS (idx + 1) (UInt64.le_iff_toNat_le.mpr (by omega))
         omega
-      obtain ⟨_, _, haS, hF⟩ := (bind_ok_iff ..).mp hF
+      obtain ⟨aS, s1, haS, hF⟩ := (bind_ok_iff ..).mp hF
       cases haS
       by_cases hsa : (s.readU8 (legPtrAt p idx + Leg.activeOff) != 0) = true
       · simp only [hsa, ↓reduceIte] at hF
-        obtain ⟨_, _, hmS, hF⟩ := (bind_ok_iff ..).mp hF
+        obtain ⟨mS, s2, hmS, hF⟩ := (bind_ok_iff ..).mp hF
         cases hmS
         by_cases hsm : (s.readU64 (legPtrAt p idx + Leg.marketIdOff) == mid) = true
         · simp only [hsm, ↓reduceIte] at hF
-          rw [((pure_ok_iff ..).mp hF).1]
+          obtain ⟨hEq, _⟩ := (pure_ok_iff ..).mp hF
+          rw [hEq]
           exact beq_iff_eq.mp hsm
         · simp only [hsm, Bool.false_eq_true, ↓reduceIte] at hF
           exact ih (idx + 1) hRec hF
@@ -172,20 +181,19 @@ def batch_step_buildHyps {f : MatcherFront} {sLoop sN : SvmState}
       hWrMem.readPubkey_outside O.mktKeyValid (off := 0) (by decide) fun _ _ h => h
   have hMkU : readPubkey u (AccountView.keyPtr O.o.mkt) = readPubkey sLoop (AccountView.keyPtr O.o.mkt) :=
     hMkWr.trans hPres.2.2.2
-  have hLim0 : (if O.o.limitPrice != 0 then (1 : UInt8) else 0) = 0 → O.o.limitPrice = 0 := fun h0 => by
+  have hLim0 : (if O.o.limitPrice != 0 then (1 : UInt8) else 0) = 0 → O.o.limitPrice = 0 := by
+    intro h0
     by_cases hnz : O.o.limitPrice = 0
     · exact hnz
-    · rw [bne_iff_ne.mpr hnz] at h0
+    · exfalso
+      have ht : (O.o.limitPrice != 0) = true := bne_iff_ne.mpr hnz
+      rw [ht] at h0
       exact absurd h0 (by decide)
   have hMem0U : MemBelowBoundOr f.ctxBuf.toNat sLoop u BW :=
     I.hMem.trans_same (hWrF.1.weaken fun _ h => h.elim)
-  have hMemT_of (t : SvmState) (hBt : Below u t (QuadWall f.dData (AccountView.dataPtr O.o.mkt) pL pS)) :
-      MemBelowBoundOr f.ctxBuf.toNat sLoop t BW :=
-    hMem0U.trans_same (fun x hx => hBt.1 x fun h => hx (h.elim
-      (fun hlt => Or.inl (Nat.lt_of_lt_of_le hlt (Nat.le_trans (hWrF.2.1 ▸ I.hSp) B.ctxAbove)))
-      (fun hw => Or.inr (quadWall_sub_batchWall idx O.o.mode O.o.takerIsLong hw))))
-  have hRoomU : StackRoom u 752 :=
-    (I.hRoom.mono (Nat.le_mul_of_pos_right 752 (by omega))).of_sp_eq hWrF.2.1
+  have hRoomU : StackRoom u 752 := by
+    have h752 : 752 ≤ 752 * (f.k.toNat - n) := Nat.le_mul_of_pos_right 752 (by omega)
+    exact (I.hRoom.mono h752).of_sp_eq hWrF.2.1
   exact
     { u := u, hReadN := hPres.1, hLeg := hLeg, hWr := hWr, hSpU := hWrF.2.1, hSlU := hWrF.2.2.1,
       hRdFc := hWrF.2.2.2.2.2.2.2.2, hWrMem := hWrMem, hMem0U := hMem0U,
@@ -241,14 +249,20 @@ def batch_step_buildHyps {f : MatcherFront} {sLoop sN : SvmState}
           payL := hSlU0 ▸ B.payL idx, recvS := hSlU0 ▸ B.recvS idx,
           freshNz := fun _ _ => O.freshNz,
           multiGateL := fun h0 hLt t hBt hPt hLt' hMt hSib => by
+            have hMemT : MemBelowBoundOr f.ctxBuf.toNat sLoop t BW :=
+              hMem0U.trans_same (fun x hx => hBt.1 x fun h => hx (h.elim
+                (fun hlt => Or.inl (Nat.lt_of_lt_of_le hlt (Nat.le_trans (hWrF.2.1 ▸ I.hSp) B.ctxAbove)))
+                (fun hw => Or.inr (quadWall_sub_batchWall idx O.o.mode O.o.takerIsLong hw))))
             rw [hSlU0] at hPt hLt' ⊢
             refine B.multiGateL idx h0 hLt t (batch_sp_le_fresh B I idx hWrF.2.1 hBt)
-              (batch_freshMem_preserved B hn I idx hWr hWrF.2.1 hBt) (hMemT_of t hBt) hPt hLt' hMt
+              (batch_freshMem_preserved B hn I idx hWr hWrF.2.1 hBt) hMemT hPt hLt' hMt
+              (batch_otherMkts_preserved B hn I hWrF.2.1 hWrMem hBt)
               (batch_done_leg_L B hn I hWrMem hSib) fun j hj hUnt =>
               batch_untouched_leg hn hWrMem O.quad.pfL (by
                 unfold BatchStep0Offer.lpSlot BatchStep0Offer.takerSlot
                 cases offerTakerBuys (B.off ⟨n, hn⟩).o.mode (B.off ⟨n, hn⟩).o.takerIsLong
-                all_goals rfl) (fun k hk hU => by
+                all_goals rfl) (by
+                intro k hk hU
                 dsimp only [O, idx] at hU ⊢
                 cases hb : offerTakerBuys (B.off ⟨n, hn⟩).o.mode (B.off ⟨n, hn⟩).o.takerIsLong
                 · simp only [offerLongPfl, hb, Bool.false_eq_true, ↓reduceIte] at hU ⊢
@@ -256,14 +270,20 @@ def batch_step_buildHyps {f : MatcherFront} {sLoop sN : SvmState}
                 · simp only [offerLongPfl, hb, ↓reduceIte] at hU ⊢
                   exact I.hUntLp k hk hU) hSib hj hUnt,
           multiGateS := fun h0 hGt t hBt hPt hLt' hMt hSib => by
+            have hMemT : MemBelowBoundOr f.ctxBuf.toNat sLoop t BW :=
+              hMem0U.trans_same (fun x hx => hBt.1 x fun h => hx (h.elim
+                (fun hlt => Or.inl (Nat.lt_of_lt_of_le hlt (Nat.le_trans (hWrF.2.1 ▸ I.hSp) B.ctxAbove)))
+                (fun hw => Or.inr (quadWall_sub_batchWall idx O.o.mode O.o.takerIsLong hw))))
             rw [hSlU0] at hPt hLt' ⊢
             refine B.multiGateS idx h0 hGt t (batch_sp_le_fresh B I idx hWrF.2.1 hBt)
-              (batch_freshMem_preserved B hn I idx hWr hWrF.2.1 hBt) (hMemT_of t hBt) hPt hLt' hMt
+              (batch_freshMem_preserved B hn I idx hWr hWrF.2.1 hBt) hMemT hPt hLt' hMt
+              (batch_otherMkts_preserved B hn I hWrF.2.1 hWrMem hBt)
               (batch_done_leg_S B hn I hWrMem hSib) fun j hj hUnt =>
               batch_untouched_leg hn hWrMem O.quad.pfS (by
                 unfold BatchStep0Offer.lpSlot BatchStep0Offer.takerSlot
                 cases offerTakerBuys (B.off ⟨n, hn⟩).o.mode (B.off ⟨n, hn⟩).o.takerIsLong
-                all_goals rfl) (fun k hk hU => by
+                all_goals rfl) (by
+                intro k hk hU
                 dsimp only [O, idx] at hU ⊢
                 cases hb : offerTakerBuys (B.off ⟨n, hn⟩).o.mode (B.off ⟨n, hn⟩).o.takerIsLong
                 · simp only [offerShortPfl, hb, Bool.false_eq_true, ↓reduceIte] at hU ⊢

@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedOp23SettledBatchModel
+import Percolator.Verify.TypedOp23SettledBatchMktFrame
 
 /-! Step-0-only hypothesis bundle (`BatchStep0Hyps f sLoop`) for multi-offer (`1 ≤ k ≤ 8`) Op 23
     reducing-close batches without `entryK = kSide`, `posPnl = 0`, or assumed `BatchStepReady`. -/
@@ -13,6 +13,7 @@ open Percolator.Verify.TypedAdlReduceMath Percolator.Verify.TypedMatcherBatchLoo
 open Percolator.Verify.TypedGeneralLiveness (SyncFits)
 open Percolator.Verify.TypedTradeWire3 (QuadFrame QuadWall)
 open Percolator.Verify.TypedOp23SettledMath Percolator.Verify.TypedOp23SettledBatchModel
+open Percolator.Verify.TypedOp23SettledBatchMktFrame
 
 /-- Static step-0 data for offer `i : Fin f.k.toNat` read solely from `sLoop`. -/
 structure BatchStep0Offer (f : MatcherFront) (sLoop : SvmState) (i : Fin f.k.toNat) where
@@ -246,6 +247,7 @@ structure BatchStep0Hyps (f : MatcherFront) (sLoop : SvmState) where
       (settleFullL O.M0 HL O.LL0 sLoop.slot) M3
       (sideRedVal O.M0.oiLong O.M0.rawBasisLong O.LL0.rawBasis O.fq0) sLoop.slot →
     Market.read t (AccountView.dataPtr O.o.mkt) = M3 →
+    BatchOtherMkts sLoop.slot D0 Ht0 Hlp0 (fun q => (off q).toFold) (fun r => AccountView.dataPtr (off r).o.mkt) i t →
     (∀ r : Fin f.k.toNat, r.val < i.val →
       Leg.read t (legPtrAt pL (if offerTakerBuys O.o.mode O.o.takerIsLong then (off r).lpSlot else (off r).takerSlot)) =
         if offerTakerBuys O.o.mode O.o.takerIsLong then
@@ -277,6 +279,7 @@ structure BatchStep0Hyps (f : MatcherFront) (sLoop : SvmState) where
       (settleFullL M1 HS O.LS0 sLoop.slot) M3
       (sideRedVal O.M0.oiShort O.M0.rawBasisShort O.LS0.rawBasis O.fq0) sLoop.slot →
     Market.read t (AccountView.dataPtr O.o.mkt) = M3 →
+    BatchOtherMkts sLoop.slot D0 Ht0 Hlp0 (fun q => (off q).toFold) (fun r => AccountView.dataPtr (off r).o.mkt) i t →
     (∀ r : Fin f.k.toNat, r.val < i.val →
       Leg.read t (legPtrAt pS (if offerTakerBuys O.o.mode O.o.takerIsLong then (off r).takerSlot else (off r).lpSlot)) =
         if offerTakerBuys O.o.mode O.o.takerIsLong then

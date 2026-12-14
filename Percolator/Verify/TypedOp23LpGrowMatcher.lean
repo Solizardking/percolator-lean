@@ -1,4 +1,5 @@
 import Percolator.Verify.TypedOp23LpGrowAmmQuote
+import Percolator.Verify.TypedOp23LpGrowAmmEntry
 
 /-!
 Compiled `OracleAmmMatcher` non-reducing (LP open-from-flat / LP grow-same-side) quote bundle
@@ -18,7 +19,7 @@ open Percolator.Verify.TypedReduceOnlyForwardStep Percolator.Verify.TypedReduceO
 open Percolator.Verify.TypedReduceOnlyOffMark Percolator.Verify.TypedReduceOnlyMultiLegDispatch
 open Percolator.Verify.TypedTradeWire3 Percolator.Verify.TypedMatcherBatchLoop
 open Percolator.Verify.TypedOp23OracleAmmQuote Percolator.Verify.TypedOp23LpGrowAmmBody
-open Percolator.Verify.TypedOp23LpGrowAmmQuote
+open Percolator.Verify.TypedOp23LpGrowAmmQuote Percolator.Verify.TypedOp23LpGrowAmmEntry
 
 /-- General live Oracle AMM input data for a `mode = 4` LP-opening / LP-growing quote
     (Case A unallocated/flat LP OR Case B same-side LP, both close-Long and close-Short,
@@ -130,6 +131,43 @@ theorem AdlLpGrowMatcher.exec_ok {s : SvmState} (q : AdlLpGrowMatcher s) :
     exact lpGrow_within_core_guard q.imMm q.hyps.mmb q.hyps.mhb (lpGrow_priceOk_to_guard hBr.priceOk)
   exact ⟨tM, run, mem, fillPos, fillMax, fqEq, pos, maxP, pxEq ▸ q.limitSat vol flow hvol2,
     hDiv, hMag, hSt, hSeq⟩
+
+/-- Full compiled `OracleAmmMatcher.entrypoint` execution on any `AdlLpGrowMatcher` satisfying
+    `OracleAmmEntryPre` (allowlist, ownership, and portfolio-context validation included). -/
+theorem AdlLpGrowMatcher.entrypoint_ok {ammInput : Ptr} {ctxAcc lpAcc : AccountView}
+    {ix : LeanSVM.ByteSlice} {progId : Ptr} {s : SvmState} (q : AdlLpGrowMatcher s)
+    (hCtx : AccountView.dataPtr ctxAcc = q.ctx)
+    (hSlot : q.ctx + AmmOff.slotsBase + q.mSlot * AmmOff.slotStride = q.slotPtr)
+    (hPfl : AccountView.dataPtr lpAcc = q.pfl)
+    (E : OracleAmmEntryPre ammInput ctxAcc q.feed lpAcc ix progId q.reqSeq q.mid q.maxQty q.mark
+      (q.imBps - q.mmBps) q.mSlot q.nAllowed 4 q.takerIsLong q.ramping s) :
+    ∃ tM, handleOracleAmmQuote ammInput s = .ok () tM ∧
+      OracleAmmMatcher.dispatch ammInput s = .ok () tM ∧
+      OracleAmmMatcher.entrypoint ammInput s = (0, tM) ∧
+      q.quote s = .ok () tM ∧ MemStackOr s tM (inSpan q.ctx AmmOff.size) ∧
+      0 < (tM.readU64 (q.ctx + (AmmOff.quotesBase + 8))).toNat ∧
+      (tM.readU64 (q.ctx + (AmmOff.quotesBase + 8))).toNat ≤ q.maxQty.toNat ∧
+      tM.readU64 (q.ctx + (AmmOff.quotesBase + 8)) =
+        (if q.maxQty < s.readU64 (q.slotPtr + AmmSlotOff.maxFillQty) then q.maxQty
+          else s.readU64 (q.slotPtr + AmmSlotOff.maxFillQty)) ∧
+      0 < (tM.readU64 (q.ctx + AmmOff.quotesBase)).toNat ∧
+      (tM.readU64 (q.ctx + AmmOff.quotesBase)).toNat ≤ MAX_PRICE.toNat ∧
+      offerLimitOk (tM.readU64 (q.ctx + AmmOff.quotesBase)) q.limitPrice 4 q.takerIsLong ∧
+      absDiffNat (tM.readU64 (q.ctx + AmmOff.quotesBase)).toNat q.mark.toNat ≤
+        coreMaxSlipNat q.mark.toNat q.imBps.toNat q.mmBps.toNat ∧
+      tM.readU32 (q.ctx + AmmOff.magic) = MAGIC_MRET ∧
+      tM.readU32 (q.ctx + AmmOff.status) = 0 ∧
+      tM.readU64 (q.ctx + AmmOff.seq) = q.reqSeq := by
+  obtain ⟨tM, run, mem, fillPos, fillMax, fqEq, pos, maxP, limOk, divOk, hMag, hSt, hSeq⟩ :=
+    q.exec_ok
+  have hBody : oracleAmmQuoteBody (AccountView.dataPtr ctxAcc)
+      (AccountView.dataPtr ctxAcc + AmmOff.slotsBase + q.mSlot * AmmOff.slotStride)
+      (AccountView.dataPtr lpAcc) q.feed q.reqSeq q.mid q.maxQty q.mark (q.imBps - q.mmBps)
+      q.mSlot q.nAllowed 4 q.takerIsLong q.ramping s = .ok () tM := by
+    rw [hCtx, hSlot, hPfl]
+    exact run
+  obtain ⟨hH, hD, hE⟩ := E.entrypoint_of_body hBody
+  exact ⟨tM, hH, hD, hE, run, mem, fillPos, fillMax, fqEq, pos, maxP, limOk, divOk, hMag, hSt, hSeq⟩
 
 /-- Caller stack setup, offer decoding, and argument stores for a single-offer (`k = 1`) `mode = 4`
     LP-grow (`room = 1040`) or LP-flip (`room = 1760`) trade. -/

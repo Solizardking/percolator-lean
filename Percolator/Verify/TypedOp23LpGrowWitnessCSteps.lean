@@ -1,8 +1,9 @@
-import Percolator.Verify.TypedOp23LpGrowWitnessStep
+import Percolator.Verify.TypedOp23LpGrowWitnessAmm
 
 /-!
-Step 1 (`mode = 1` closing LP Short to unallocated) and Step 2 (`mode = 2` opening LP Long)
-builders for Issue #157 Concrete Witness C (Case C: Atomic Single-Tx LP Flip Short → Long).
+Concrete Tx 1 & Tx 2 fixtures, `SettledMatcherTailReady` builder, and Tx 2 prefix extractor for
+Issue #157 Witness C (genuinely linked 2-transaction compiled LP Flip Short → Long using REAL
+`OracleAmmMatcher.entrypoint` on BOTH Tx 1 and Tx 2).
 -/
 
 set_option autoImplicit false
@@ -11,278 +12,252 @@ namespace Percolator.Verify.TypedOp23LpGrowWitnessCSteps
 
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator Percolator.Core Percolator.Core.Kernels Percolator.Core.TradeAndLiqOps
-open Percolator.Verify.TypedReduceOnlyMultiLegDispatch Percolator.Verify.TypedAdlReduceMath
-open Percolator.Verify.TypedLiqMode1Exists (Below)
-open Percolator.Verify.TypedTradeWire3 (QuadWall)
-open Percolator.Verify.TypedOp23SettledMath Percolator.Verify.TypedOp23SettledHyps
-open Percolator.Verify.TypedOp23LpGrowModel Percolator.Verify.TypedOp23LpGrowHyps
-open Percolator.Verify.TypedOp23LpGrowWitnessFixture
-open Percolator.Verify.TypedOp23LpGrowWitnessCommon
-open Percolator.Verify.TypedOp23LpGrowWitnessLock
-open Percolator.Verify.TypedOp23LpGrowWitnessStep
+open Percolator.OracleAmmMatcher Percolator.Verify.TypedReduceOnlyMultiLegDispatch
+open Percolator.Verify.TypedMatcherBatchLoop Percolator.Verify.TypedOp23SettledMath
+open Percolator.Verify.TypedOp23SettledOracleAmmHyps Percolator.Verify.TypedOp23LpGrowModel
+open Percolator.Verify.TypedOp23LpGrowMatcher Percolator.Verify.TypedOp23LpGrowTwoTxLink
+open Percolator.Verify.TypedOp23LpGrowWitnessFixture Percolator.Verify.TypedOp23LpGrowWitnessCommon
+open Percolator.Verify.TypedOp23LpGrowWitnessLock Percolator.Verify.TypedOp23LpGrowWitnessStep
+open Percolator.Verify.TypedOp23LpGrowWitnessAmm
 
-def gCM0 : Market :=
+def zeroLeg : Leg := ⟨0, 0, 0, 0, 0, ⟨0, 0, 0, 0⟩, 0, 0, 0, 0, 0, 0, 0⟩
+
+def gC1M0 : Market :=
   ⟨MAGIC_MARKET, 0, 0, 1, gDexKey, gOracleKey, 1000000, 99, 0, 99, 1000,
    1000, 500, 10, 0, 1000, 10000000, 50000, 0, 500, 0,
-   800000, 800000, 1000000, 1000000, 800000, 800000, K_ZERO + 10000000, K_ZERO, 0, 0, 2, 500,
-   0, ⟨0, 0, 0, 0⟩, 0, 0, 0, ⟨0, 0, 0, 0⟩, 0, ⟨0, 0, 0, 0⟩, 0, 0, 0⟩
+   800000, 800000, 1000000, 1000000, 800000, 800000, Percolator.K_ZERO + 10000000, Percolator.K_ZERO,
+   0, 0, 2, 500, 0, ⟨0, 0, 0, 0⟩, 0, 0, 0, ⟨0, 0, 0, 0⟩, 0, ⟨0, 0, 0, 0⟩, 0, 0, 0⟩
 
-def gCHT : PortfolioHeader :=
+def gC1HT : PortfolioHeader :=
   ⟨MAGIC_PORTFOLIO, 1, 1, 30000, gDexKey, gTakerOwnerKey, 500000, 30000, 60000, ⟨0, 0, 0, 0⟩⟩
 
-def gCHL : PortfolioHeader :=
+def gC1HL : PortfolioHeader :=
   ⟨MAGIC_PORTFOLIO, 1, 2, 12500, gDexKey, gLpOwnerKey, 10000000, 12500, 25000, gMatcherCtxKey⟩
 
-def gCLT : Leg :=
-  ⟨1, SIDE_LONG, 0, 0, 1, gMktKey, 500000, K_ZERO, 500, 25000, 50000, 100, 25000⟩
+def gC1LT : Leg :=
+  ⟨1, SIDE_LONG, 0, 0, 1, gMktKey, 500000, Percolator.K_ZERO, 500, 25000, 50000, 100, 25000⟩
 
-def gCLL : Leg :=
-  ⟨1, SIDE_SHORT, 0, 0, 1, gMktKey, 250000, K_ZERO, 0, 12500, 25000, 100, 12500⟩
+def gC1LL : Leg :=
+  ⟨1, SIDE_SHORT, 0, 0, 1, gMktKey, 250000, Percolator.K_ZERO, 0, 12500, 25000, 100, 12500⟩
 
-def gCOffer : MatcherOffer :=
-  ⟨1, gIxPtrV, gMktArrV, gMcDataV, gArgsBufV, gMkt1AccV, 4, 0, 400000, 0⟩
+def gC1Offer : MatcherOffer :=
+  ⟨1, gIxPtrV, gMktArrV, gMcDataV, gArgsBufV, gMkt1AccV, 1, 1, 200000, 0⟩
 
-theorem gC_step1 (B : gPrefixBundle gStateCaseC gCOffer 999000 400000 gCM0 gCHT gCHL gCLT gCLL)
-    (s7 : SvmState) (subArgs : Ptr)
-    (m7 : MemStackOr (gStateCoreOf gStateCaseC gCOffer 999000 400000) s7 (fun _ => False))
-    (b7 : Below (gStateCoreOf gStateCaseC gCOffer 999000 400000) s7 (fun _ => False))
-    (sl7 : s7.slot = (gStateCoreOf gStateCaseC gCOffer 999000 400000).slot)
-    (al7 : s7.stackSp.toNat % 8 = 0) (rm7 : StackRoom s7 688)
-    (md7 : s7.readU8 (subArgs + TradeArgs.modeOff) = 1)
-    (aw7 : s7.readU8 (subArgs + TradeArgs.allowWideCloseOff) = 0)
-    (mk7 : s7.readU64 (subArgs + TradeArgs.mktKeyOff) = gMkt1KeyV)
-    (qy7 : s7.readU64 (subArgs + TradeArgs.qtyOff) =
-      sideCapVal gCM0.oiShort gCM0.rawBasisShort gCLL.rawBasis)
-    (px7 : s7.readU64 (subArgs + TradeArgs.execPriceOff) = 999000)
-    (fc7 : s7.readU64 (subArgs + TradeArgs.freshCtxOff) = gFreshCtxV) :
-    ∃ H1 : SettledMultiMode1Hyps gDDataV gMkt1DataV gTakerDataV gLpDataV subArgs s7,
-      H1.D = gD0Val ∧ H1.M = gCM0 ∧ H1.HL = gCHT ∧ H1.HS = gCHL ∧ H1.LL = gCLT ∧ H1.LS = gCLL ∧
-      H1.slotL = 0 ∧ H1.slotS = 0 ∧
-      H1.qty = sideCapVal gCM0.oiShort gCM0.rawBasisShort gCLL.rawBasis ∧ H1.execPrice = 999000 := by
-  have hSpLe : (gStateCoreOf gStateCaseC gCOffer 999000 400000).stackSp.toNat ≤ gArgsBufV.toNat :=
-    B.spK.symm ▸ Nat.le_refl _
-  have hD7 : Dex.read s7 gDDataV = gD0Val :=
-    (Dex.read_eq_of_memStackOr gQuadFrame_tkLp.pfL.vd m7 fun _ _ h => h).trans B.reads.1
-  have hM7 : Market.read s7 gMkt1DataV = gCM0 :=
-    (Market.read_eq_of_memStackOr gQuadFrame_tkLp.pfL.vm m7 fun _ _ h => h).trans B.reads.2.1
-  have hHT7 : PortfolioHeader.read s7 gTakerDataV = gCHT :=
-    (PortfolioHeader.read_eq_of_memStackOr (sv_of_lt (by decide)) m7 fun _ _ h => h).trans B.reads.2.2.1
-  have hHL7 : PortfolioHeader.read s7 gLpDataV = gCHL :=
-    (PortfolioHeader.read_eq_of_memStackOr (sv_of_lt (by decide)) m7 fun _ _ h => h).trans B.reads.2.2.2.1
-  have hLT7 : Leg.read s7 (legPtrAt gTakerDataV 0) = gCLT :=
-    (Leg.read_eq_of_memStackOr (gQuadFrame_tkLp.pfL.leg (by decide)).vl m7 fun _ _ h => h).trans
-      B.reads.2.2.2.2.1
-  have hSib7 : Leg.read s7 (legPtrAt gTakerDataV 1) = gSibVal :=
-    (Leg.read_eq_of_memStackOr (gQuadFrame_tkLp.pfL.leg (by decide)).vl m7 fun _ _ h => h).trans
-      B.reads.2.2.2.2.2.1
-  have hLL7 : Leg.read s7 (legPtrAt gLpDataV 0) = gCLL :=
-    (Leg.read_eq_of_memStackOr (gQuadFrame_tkLp.pfS.leg (by decide)).vl m7 fun _ _ h => h).trans
-      B.reads.2.2.2.2.2.2.2
-  have hEnv7 : gStaticEnv s7 := gStaticEnv_pres B.env hSpLe (fun _ h => h.elim) b7
-  have hSl7 : s7.slot = 100 := sl7.trans B.slotK
-  have hB7 : s7.stackSp.toNat ≤ gArgsBufV.toNat := Nat.le_trans b7.2 hSpLe
-  refine ⟨{
-    D := gD0Val, M := gCM0, HL := gCHT, HS := gCHL, LL := gCLT, LS := gCLL,
-    slotL := 0, slotS := 0, mktKey := gMkt1KeyV, qty := 200000, execPrice := 999000,
-    freshCtx := gFreshCtxV, allowWide := 0, hiL := by decide, hiS := by decide,
-    room := rm7, align := al7, modeRead := fun _ => md7, argsRead := ⟨mk7, aw7, qy7, px7, fc7⟩,
-    cL := ⟨hD7, hM7, hHT7, hLT7, MemStackOr.refl _ _⟩,
-    cS := ⟨hD7, hM7, hHL7, hLL7, MemStackOr.refl _ _⟩,
-    statusOk := Or.inl rfl, findL := gFindLeg0 hLT7 rfl rfl, findS := gFindLeg0 hLL7 rfl rfl,
-    mktKeyL := hEnv7.2.2.2.2.2.2.2.1.symm ▸ rfl, mktKeyS := hEnv7.2.2.2.2.2.2.2.1.symm ▸ rfl,
-    mktKeyValid := sv_of_lt (by decide),
-    mktKeyNotStack := fun x hx => Nat.le_trans (by decide) hx.1,
-    actL := by decide, actS := by decide, sideL := rfl, sideS := rfl,
-    oiLPos := by decide, oiSPos := by decide, adlL := by decide, adlS := by decide,
-    mktL := by decide, mktS := by decide, qtyPos := by decide,
-    leL := by decide, leS := by decide, remPosL := by decide, remPosS := by decide,
-    cntL := by decide, cntS := by decide, settleL := by decide, settleS := by decide,
-    fullMmL := fun _ => hSl7.symm ▸ by decide, fullImL := fun _ => hSl7.symm ▸ by decide,
-    fullMmS := fun _ => hSl7.symm ▸ by decide, fullImS := fun _ => hSl7.symm ▸ by decide,
-    fitsRedL := hSl7.symm ▸ by decide, fitsRedS := hSl7.symm ▸ by decide,
-    clampOk := fun _ _ _ => by decide, sprBound := by decide,
-    payS := fun _ h => absurd h (by decide), recvL := fun _ h => absurd h (by decide),
-    payL := fun _ _ => hSl7.symm ▸ by decide, recvS := fun _ _ => hSl7.symm ▸ by decide,
-    freshNz := fun _ _ => by decide,
-    multiGateL := fun _ _ t hBel hH hL hM hOth => by
-      rw [hSl7] at hH hL ⊢
-      refine ⟨by decide, by decide, gLocked_taker_01 (gStaticEnv_pres hEnv7 hB7 (fun _ h => h) hBel)
-        (Nat.le_trans hBel.2 hB7) hH hL ((hOth 1 (by decide) (by decide)).trans hSib7) hM
-        (fun j hj h0 h1 => (congrArg Leg.active ((hOth j hj h0).trans
-          (Leg.read_eq_of_memStackOr (gQuadFrame_tkLp.pfL.leg hj).vl m7 fun _ _ h => h))).trans
-          (B.inTk j hj h0 h1))
-        (by
-          unfold gMkt1LiveProp
-          decide) (by decide)⟩,
-    multiGateS := fun _ h => absurd h (by decide) },
-    rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+-- Post-Tx-1 literal account structs (proved equal to `postTrade*` and to `sMid` via `SameAccounts`).
+def gC2D0 : Dex :=
+  { gD0Val with totalCapital := 19001000, totalResidual := 49000 }
 
-private def gCMidD : Dex :=
-  postTradeDex gD0Val gCM0 gCHT gCHL gCLT gCLL
-private def gCMidM : Market :=
-  postTradeMkt gCM0 gCHT gCHL gCLT gCLL 200000
-private def gCMidHT : PortfolioHeader :=
-  postTradeHdrL gCM0 gCHT gCHL gCLT gCLL 200000 999000 100
-private def gCMidHL : PortfolioHeader :=
-  postTradeHdrS gCM0 gCHT gCHL gCLT gCLL 200000 999000 100
-private def gCMidLT : Leg :=
-  postTradeLegL gCM0 gCHT gCHL gCLT gCLL 200000 100
-private def gCMidLL : Leg :=
-  postTradeLegS gCM0 gCHT gCHL gCLT gCLL 200000 100
+def gC2M0 : Market :=
+  ⟨MAGIC_MARKET, 0, 0, 1, gDexKey, gOracleKey, 1000000, 99, 0, 99, 1000,
+   1000, 500, 10, 0, 1000, 10000000, 49000, 0, 0, 0,
+   600000, 600000, 750000, 750000, 800000000, 800000000, Percolator.K_ZERO + 10000000,
+   Percolator.K_ZERO, 0, 0, 1, 500, 0, ⟨0, 0, 0, 0⟩, 0, 0, 0, ⟨0, 0, 0, 0⟩, 0, ⟨0, 0, 0, 0⟩, 0, 0, 0⟩
 
-theorem gC_step2 (B : gPrefixBundle gStateCaseC gCOffer 999000 400000 gCM0 gCHT gCHL gCLT gCLL)
-    (sMid s6 : SvmState) (subArgs : Ptr)
-    (hOut1 : SettledTradeOutcome gDDataV gMkt1DataV gTakerDataV gLpDataV
-      (sideCapVal gCM0.oiShort gCM0.rawBasisShort gCLL.rawBasis) 999000
-      (gStateCoreOf gStateCaseC gCOffer 999000 400000).slot gD0Val gCM0 gCHT gCHL gCLT gCLL 0 0 sMid)
-    (hOthTkM : ∀ j : UInt64, j.toNat < 8 → j ≠ 0 →
-      Leg.read sMid (legPtrAt gTakerDataV j) =
-        Leg.read (gStateCoreOf gStateCaseC gCOffer 999000 400000) (legPtrAt gTakerDataV j))
-    (hOthLpM : ∀ j : UInt64, j.toNat < 8 → j ≠ 0 →
-      Leg.read sMid (legPtrAt gLpDataV j) =
-        Leg.read (gStateCoreOf gStateCaseC gCOffer 999000 400000) (legPtrAt gLpDataV j))
-    (m6 : MemStackOr sMid s6 (fun _ => False))
-    (b6 : Below (gStateCoreOf gStateCaseC gCOffer 999000 400000) s6
-      (QuadWall gDDataV gMkt1DataV gTakerDataV gLpDataV))
-    (sl6 : s6.slot = (gStateCoreOf gStateCaseC gCOffer 999000 400000).slot)
-    (al6 : s6.stackSp.toNat % 8 = 0) (rm6 : StackRoom s6 960)
-    (md6 : s6.readU8 (subArgs + TradeArgs.modeOff) = 2)
-    (mk6 : s6.readU64 (subArgs + TradeArgs.mktKeyOff) = gMkt1KeyV)
-    (qy6 : s6.readU64 (subArgs + TradeArgs.qtyOff) =
-      400000 - sideCapVal gCM0.oiShort gCM0.rawBasisShort gCLL.rawBasis)
-    (px6 : s6.readU64 (subArgs + TradeArgs.execPriceOff) = 999000)
-    (fc6 : s6.readU64 (subArgs + TradeArgs.freshCtxOff) = gFreshCtxV) :
-    let cBoth := sideCapVal gCM0.oiShort gCM0.rawBasisShort gCLL.rawBasis
-    let kind2 : LpStartKind :=
-      if gCLL.active ≠ 0 ∧ sideRedVal gCM0.oiShort gCM0.rawBasisShort gCLL.rawBasis cBoth = gCLL.rawBasis ∧
-        (settleFullL (settleFullM gCM0 gCHT gCLT) gCHL gCLL
-          (gStateCoreOf gStateCaseC gCOffer 999000 400000).slot).posPnl = 0
-      then .unalloc else .flat
-    ∃ H2 : LpGrowMode23Hyps kind2 2 gDDataV gMkt1DataV gTakerDataV gLpDataV subArgs s6,
-      H2.D = Dex.read sMid gDDataV ∧ H2.M = Market.read sMid gMkt1DataV ∧
-      H2.HSell = PortfolioHeader.read sMid gTakerDataV ∧ H2.HBuy = PortfolioHeader.read sMid gLpDataV ∧
-      H2.LSell = Leg.read sMid (legPtrAt gTakerDataV 0) ∧
-      H2.LBuy = Leg.read sMid (legPtrAt gLpDataV 0) ∧
-      H2.slotSell = 0 ∧ H2.slotBuy = 0 ∧
-      H2.mktKey = gMkt1KeyV ∧ H2.qty = 400000 - cBoth ∧ H2.execPrice = 999000 := by
-  have hSlK : (gStateCoreOf gStateCaseC gCOffer 999000 400000).slot = 100 := B.slotK
-  have hSl6 : s6.slot = 100 := sl6.trans hSlK
-  have hSpLe : (gStateCoreOf gStateCaseC gCOffer 999000 400000).stackSp.toNat ≤ gArgsBufV.toNat :=
-    B.spK.symm ▸ Nat.le_refl _
-  have hEnv6 : gStaticEnv s6 := gStaticEnv_pres B.env hSpLe (fun _ h => h) b6
-  have hB6 : s6.stackSp.toNat ≤ gArgsBufV.toNat := Nat.le_trans b6.2 hSpLe
-  have hMk6 : readPubkey s6 gMkt1KeyV = gMktKey := hEnv6.2.2.2.2.2.2.2.1
-  have hOutD : Dex.read sMid gDDataV = gCMidD := hOut1.1
-  have hOutM : Market.read sMid gMkt1DataV = gCMidM := hOut1.2.1
-  have hOutHT : PortfolioHeader.read sMid gTakerDataV = gCMidHT := by
-    have h := hOut1.2.2.1
-    rw [hSlK] at h
-    exact h
-  have hOutHL : PortfolioHeader.read sMid gLpDataV = gCMidHL := by
-    have h := hOut1.2.2.2.1
-    rw [hSlK] at h
-    exact h
-  have hOutLT : Leg.read sMid (legPtrAt gTakerDataV 0) = gCMidLT := by
-    have h := hOut1.2.2.2.2.1
-    rw [hSlK] at h
-    exact h
-  have hOutLL : Leg.read sMid (legPtrAt gLpDataV 0) = gCMidLL := by
-    have h := hOut1.2.2.2.2.2.1
-    rw [hSlK] at h
-    exact h
-  have hD6 : Dex.read s6 gDDataV = gCMidD :=
-    (Dex.read_eq_of_memStackOr gQuadFrame_tkLp.pfL.vd m6 fun _ _ h => h).trans hOutD
-  have hM6 : Market.read s6 gMkt1DataV = gCMidM :=
-    (Market.read_eq_of_memStackOr gQuadFrame_tkLp.pfL.vm m6 fun _ _ h => h).trans hOutM
-  have hHT6 : PortfolioHeader.read s6 gTakerDataV = gCMidHT :=
-    (PortfolioHeader.read_eq_of_memStackOr (sv_of_lt (by decide)) m6 fun _ _ h => h).trans hOutHT
-  have hHL6 : PortfolioHeader.read s6 gLpDataV = gCMidHL :=
-    (PortfolioHeader.read_eq_of_memStackOr (sv_of_lt (by decide)) m6 fun _ _ h => h).trans hOutHL
-  have hLT6 : Leg.read s6 (legPtrAt gTakerDataV 0) = gCMidLT :=
-    (Leg.read_eq_of_memStackOr (gQuadFrame_tkLp.pfL.leg (by decide)).vl m6 fun _ _ h => h).trans hOutLT
-  have hLL6 : Leg.read s6 (legPtrAt gLpDataV 0) = gCMidLL :=
-    (Leg.read_eq_of_memStackOr (gQuadFrame_tkLp.pfS.leg (by decide)).vl m6 fun _ _ h => h).trans hOutLL
-  have hSib6 : Leg.read s6 (legPtrAt gTakerDataV 1) = gSibVal :=
-    ((Leg.read_eq_of_memStackOr (gQuadFrame_tkLp.pfL.leg (by decide)).vl m6 fun _ _ h => h).trans
-      (hOthTkM 1 (by decide) (by decide))).trans B.reads.2.2.2.2.2.1
-  have hInTk6 : ∀ j : UInt64, j.toNat < 8 → j ≠ 0 → j ≠ 1 →
-      (Leg.read s6 (legPtrAt gTakerDataV j)).active = 0 := fun j hj h0 h1 =>
-    (congrArg Leg.active ((Leg.read_eq_of_memStackOr (gQuadFrame_tkLp.pfL.leg hj).vl m6
-      fun _ _ h => h).trans (hOthTkM j hj h0))).trans (B.inTk j hj h0 h1)
-  have hInLp6 : ∀ j : UInt64, j.toNat < 8 → (Leg.read s6 (legPtrAt gLpDataV j)).active = 0 :=
-    fun j hj => by
-      by_cases h0 : j = 0
-      · subst h0
-        rw [hLL6]
-        decide
-      · exact (congrArg Leg.active ((Leg.read_eq_of_memStackOr (gQuadFrame_tkLp.pfS.leg hj).vl m6
-          fun _ _ h => h).trans (hOthLpM j hj h0))).trans (B.inLp j hj h0)
-  have hKind : (if gCLL.active ≠ 0 ∧ sideRedVal gCM0.oiShort gCM0.rawBasisShort gCLL.rawBasis
-        (sideCapVal gCM0.oiShort gCM0.rawBasisShort gCLL.rawBasis) = gCLL.rawBasis ∧
-        (settleFullL (settleFullM gCM0 gCHT gCLT) gCHL gCLL
-          (gStateCoreOf gStateCaseC gCOffer 999000 400000).slot).posPnl = 0
-      then LpStartKind.unalloc else LpStartKind.flat) = .unalloc := by
-    rw [hSlK]
-    decide
-  dsimp only
-  rw [hKind]
-  refine ⟨{
-    D := gCMidD, M := gCMidM, HSell := gCMidHT, HBuy := gCMidHL, LSell := gCMidLT,
-    LBuy := gCMidLL, slotSell := 0, slotBuy := 0, mktKey := gMkt1KeyV, qty := 200000,
-    execPrice := 999000, freshCtx := gFreshCtxV, modeValid := Or.inl rfl, hiSell := by decide,
-    hiBuy := by decide, room := rm6, align := al6, modeRead := fun _ => md6,
-    argsRead := ⟨mk6, qy6, px6, fc6⟩,
-    cSell := ⟨hD6, hM6, hHT6, hLT6, MemStackOr.refl _ _⟩,
-    cBuy := ⟨hD6, hM6, hHL6, hLL6, MemStackOr.refl _ _⟩,
-    statusOk := Or.inl (by decide), oracleFresh := fun _ => hSl6.symm ▸ by decide,
-    findSell := gFindLeg0 hLT6 (by decide) (by decide),
-    mktKeySell := hMk6.symm ▸ by decide, mktKeyValid := sv_of_lt (by decide),
-    mktKeyNotStack := fun x hx => Nat.le_trans (by decide) hx.1,
-    mktKeyDisjBuy := Or.inr (by decide), actSell := by decide, sideSell := by decide,
-    lpAlloc := fun _ => ⟨fun j hj => Or.inl (hInLp6 j hj),
-      fun j hj => absurd hj (Nat.not_lt_zero _), by decide⟩,
-    lpHit := fun h => absurd rfl h, lpSide := trivial,
-    oiPos := by decide, adlOk := by decide, mktSell := by decide, qtyPos := by decide,
-    qtyLeCap := by decide, remPos := by decide, cntSell := fun _ => hMk6.symm ▸ by decide,
-    settleSell := by decide, settleBuy := hMk6.symm ▸ by decide,
-    fullMmSell := fun _ => hSl6.symm ▸ by decide, fullImSell := fun _ => hSl6.symm ▸ by decide,
-    fitsDebSell := hSl6.symm ▸ hMk6.symm ▸ by decide, clampOk := fun _ _ => by decide,
-    sprBound := by decide,
-    sprPayBuy := fun _ h => by
-      rcases h with a | b
-      · exact absurd a.2 (by decide)
-      · exact absurd b.1 (by decide),
-    sprRecvSell := fun _ h => by
-      rcases h with a | b
-      · exact absurd a.2 (by decide)
-      · exact absurd b.1 (by decide),
-    sprPaySell := fun _ _ => hSl6.symm ▸ hMk6.symm ▸ by decide,
-    sprRecvBuy := fun _ _ => hMk6.symm ▸ by decide,
-    feeNotBound := by decide, feeValBound := by decide, feeOk := fun _ => hMk6.symm ▸ by decide,
-    cntBuy := fun _ => hMk6.symm ▸ by decide, rawBuyOvf := hMk6.symm ▸ by decide,
-    fitsCredBuy := hSl6.symm ▸ hMk6.symm ▸ by decide, freshNz := by decide,
-    multiGateBuy := fun t hBel hH hL hM hOth => by
-      rw [hSl6] at hH hL ⊢
-      rw [hMk6] at hH hL hM ⊢
-      refine ⟨by decide, by decide, gLocked_lp_slot0 (gStaticEnv_pres hEnv6 hB6 (fun _ h => h) hBel)
-        (Nat.le_trans hBel.2 hB6) hH hL hM
-        (fun j hj hne => (congrArg Leg.active (hOth j hj hne)).trans (hInLp6 j hj))
-        (by
-          unfold gMkt1LiveProp
-          decide)⟩,
-    multiGateSell := fun _ _ _ t hBel hH hL hM hOth => by
-      rw [hSl6] at hH hL ⊢
-      rw [hMk6] at hH hL hM ⊢
-      refine ⟨by decide, by decide, gLocked_taker_sib1 (gStaticEnv_pres hEnv6 hB6 (fun _ h => h) hBel)
-        (Nat.le_trans hBel.2 hB6) hH
-        (Or.inr (by
-          rw [hL]
-          decide))
-        ((hOth 1 (by decide) (by decide)).trans hSib6)
-        (fun j hj h0 h1 => (congrArg Leg.active (hOth j hj h0)).trans (hInTk6 j hj h0 h1))
-        (by decide)⟩ },
-    hOutD.symm, hOutM.symm, hOutHT.symm, hOutHL.symm, hOutLT.symm, hOutLL.symm,
-    rfl, rfl, rfl, rfl, rfl⟩
+def gC2HT : PortfolioHeader :=
+  ⟨MAGIC_PORTFOLIO, 1, 1, 15001, gDexKey, gTakerOwnerKey, 515799, 15001, 30001, ⟨0, 0, 0, 0⟩⟩
+
+def gC2HL : PortfolioHeader :=
+  ⟨MAGIC_PORTFOLIO, 1, 2, 0, gDexKey, gLpOwnerKey, 10012700, 0, 0, gMatcherCtxKey⟩
+
+def gC2LT : Leg :=
+  ⟨1, SIDE_LONG, 0, 0, 1, gMktKey, 250000, Percolator.K_ZERO + 10000000, 0, 10001, 20001, 100, 10001⟩
+
+def gC2LL : Leg := zeroLeg
+
+theorem gC2_eq_postTrade :
+    gC2D0 = postTradeDex gD0Val gC1M0 gC1HT gC1HL gC1LT gC1LL ∧
+    gC2M0 = postTradeMkt gC1M0 gC1HT gC1HL gC1LT gC1LL 200000 ∧
+    gC2HT = postTradeHdrL gC1M0 gC1HT gC1HL gC1LT gC1LL 200000 999000 100 ∧
+    gC2HL = postTradeHdrS gC1M0 gC1HT gC1HL gC1LT gC1LL 200000 999000 100 ∧
+    gC2LT = postTradeLegL gC1M0 gC1HT gC1HL gC1LT gC1LL 200000 100 ∧
+    gC2LL = postTradeLegS gC1M0 gC1HT gC1HL gC1LT gC1LL 200000 100 := by
+  decide
+
+def gC2Offer : MatcherOffer :=
+  ⟨1, gIxPtrV, gMktArrV, gMcDataV, gArgsBufV, gMkt1AccV, 4, 0, 200000, 0⟩
+
+def gC2DexByte (off : Nat) : UInt8 :=
+  let q := off / 8
+  let r := off % 8
+  if q == 0 then u64Byte (MAGIC_DEX.toUInt64 ||| ((6 : UInt64) <<< 48)) r
+  else if off < 40 then gPubByte gMintKey (off - 8)
+  else if off < 72 then gPubByte gVaultKey (off - 40)
+  else if q == 9 then u64Byte 2 r
+  else if q == 10 then u64Byte 3 r
+  else if q == 11 then u64Byte 20000000 r
+  else if q == 12 then u64Byte 19001000 r
+  else if q == 14 then u64Byte 49000 r
+  else 0
+
+def gC2MktByte (off : Nat) : UInt8 :=
+  let q := off / 8
+  let r := off % 8
+  if q == 0 then u64Byte MAGIC_MARKET.toUInt64 r
+  else if q == 1 then u64Byte 1 r
+  else if off < 48 then gPubByte gDexKey (off - 16)
+  else if off < 80 then gPubByte gOracleKey (off - 48)
+  else if q == 10 then u64Byte 1000000 r
+  else if q == 11 || q == 13 then u64Byte 99 r
+  else if q == 14 || q == 16 || q == 20 then u64Byte 1000 r
+  else if q == 17 || q == 37 then u64Byte 500 r
+  else if q == 18 then u64Byte 10 r
+  else if q == 21 then u64Byte 10000000 r
+  else if q == 22 then u64Byte 49000 r
+  else if q == 26 || q == 27 then u64Byte 600000 r
+  else if q == 28 || q == 29 then u64Byte 750000 r
+  else if q == 30 || q == 31 then u64Byte 800000000 r
+  else if q == 32 then u64Byte (Percolator.K_ZERO + 10000000) r
+  else if q == 33 then u64Byte Percolator.K_ZERO r
+  else if q == 36 then u64Byte 1 r
+  else 0
+
+def gC2TakerByte (off : Nat) : UInt8 :=
+  let q := off / 8
+  let r := off % 8
+  if q == 0 then u64Byte (MAGIC_PORTFOLIO.toUInt64 ||| ((1 : UInt64) <<< 32)) r
+  else if q == 1 then u64Byte 1 r
+  else if q == 2 then u64Byte 15001 r
+  else if off < 56 then gPubByte gDexKey (off - 24)
+  else if off < 88 then gPubByte gTakerOwnerKey (off - 56)
+  else if q == 11 then u64Byte 515799 r
+  else if q == 12 then u64Byte 15001 r
+  else if q == 13 then u64Byte 30001 r
+  else if off < 144 then 0
+  else if off < 248 then
+    let o := off - 144
+    let ql := o / 8
+    if ql == 7 then u64Byte (Percolator.K_ZERO + 10000000) (o % 8)
+    else gLegByte 1 gMktKey SIDE_LONG 250000 0 10001 20001 10001 o
+  else if off < 352 then gLegByte 2 gMkt2Key SIDE_LONG 100000 0 5000 10000 5000 (off - 248)
+  else 0
+
+def gC2LpByte (off : Nat) : UInt8 :=
+  let q := off / 8
+  let r := off % 8
+  if q == 0 then u64Byte (MAGIC_PORTFOLIO.toUInt64 ||| ((1 : UInt64) <<< 32)) r
+  else if q == 1 then u64Byte 2 r
+  else if q == 2 then 0
+  else if off < 56 then gPubByte gDexKey (off - 24)
+  else if off < 88 then gPubByte gLpOwnerKey (off - 56)
+  else if q == 11 then u64Byte 10012700 r
+  else if off >= 112 && off < 144 then gPubByte gMatcherCtxKey (off - 112)
+  else 0
+
+/-- Serialized Tx 2 transaction state with the exact post-Tx-1 accounts (`Dex`, `Market 1`,
+    `Taker`, `LP`, all 8 legs of both portfolios) and Op 23 `mode = 4, takerIsLong = 0, maxQty = 200_000`. -/
+def gStateCaseC2Canon : SvmState :=
+  let s0 := gBuildFastTx gC2MktByte gC2TakerByte gC2LpByte 4 0 200000
+  { s0 with mem := fun a =>
+      if ACC_MEM_LO.toNat + 8 ≤ a.toNat ∧ a.toNat < ACC_MEM_LO.toNat + 10480 then
+        gAcctByte gDexKey gProgId false true false 136 gC2DexByte (a.toNat - (ACC_MEM_LO.toNat + 8))
+      else s0.mem a }
+
+def gBuildSettledTail {s0 : SvmState} {off : MatcherOffer} {px fq : UInt64}
+    {M0 : Market} {HT HL : PortfolioHeader} {LT LL : Leg}
+    (B : gPrefixBundle s0 off px fq M0 HT HL LT LL)
+    (hCnt : off.k = 1) (hMode : off.mode = 1) (hSide : off.takerIsLong = 1)
+    (hMc : off.mcData = gMcDataV) (hMkt : off.mkt = gMkt1AccV) (hArgs : off.argsBuf = gArgsBufV) :
+    SettledMatcherTailReady (gFrontOf s0) (gStateCOf s0) px fq :=
+  { sLoop := gStateLOf s0, sCore := gStateCoreOf s0 off px fq, offer := off, setup := B.setup
+    frame := fun x hx =>
+      (TypedVaultLpOracleAmmHandler.matcherBackSetup_above_stack_mem
+        (B.spC.symm ▸ by decide) (B.spC.symm ▸ by decide)
+        (B.fEq.2.2.2.2.1.symm ▸ by decide) B.setup).1 x
+        (Nat.le_of_not_lt fun hlt => hx (Or.inl hlt))
+    read := B.read, count := hCnt, modeOk := Or.inl hMode, context := hMc.trans B.fEq.2.2.2.1.symm
+    write := B.write
+    quad := by
+      rw [hMode, hSide, B.fEq.1, B.fEq.2.1, B.fEq.2.2.1, hMkt]
+      exact gQuadFrame_tkLp
+    stackLe := B.spL.symm ▸ B.spC.symm ▸ by decide
+    room := ⟨B.spL.symm ▸ by decide, B.spL.symm ▸ by decide⟩
+    align := B.spL.symm ▸ by decide
+    slot := B.slotL.trans B.slotC.symm
+    argsBound := hArgs.symm ▸ B.spC.symm ▸ by decide
+    argsBase := hArgs.symm ▸ B.spC.symm ▸ by decide
+    ctxAbove := B.spC.symm ▸ B.fEq.2.2.2.2.1.symm ▸ by decide
+    ctxHi := B.fEq.2.2.2.2.1.symm ▸ by decide }
+
+/-- All Tx 2 prefix + pre-Core equalities (with post-Tx-1 `gC2D0` instead of `gD0Val`). -/
+def gC2PrefixPropAux (s0 : SvmState) (off : MatcherOffer) (px fq : UInt64)
+    (f : MatcherFront) (sM sC sL sK : SvmState) : Prop :=
+  ((match parseIxOnly ACC_MEM_LO s0 with
+    | .ok (_, _, ix, _) _ => decide (1 ≤ ix.len.toNat) && (s0.readU8 ix.ptr == 23) | _ => false) = true) ∧
+  ((match matcherFront ACC_MEM_LO s0 with | .ok _ _ => true | _ => false) = true) ∧
+  ((match sysInvokeSignedC f.wire.1 f.wire.2.1 f.wire.2.2 0 0 sM with
+    | .ok rc _ => rc == 0 | _ => false) = true) ∧
+  (sC.readU32 (f.mcData + AmmOff.magic) = MAGIC_MRET ∧ sC.readU32 (f.mcData + AmmOff.status) = 0 ∧
+    sC.readU64 (f.mcData + AmmOff.seq) = f.reqSeq ∧ sC.stackSp = 12884901056 ∧ sC.slot = 100) ∧
+  ((match matcherBackSetup f sC with | .ok _ _ => true | _ => false) = true) ∧
+  ((match matcherOfferWrite off px fq sL with | .ok _ _ => true | _ => false) = true) ∧
+  (f.dData = gDDataV ∧ f.takerData = gTakerDataV ∧ f.lpData = gLpDataV ∧
+    f.mcData = gMcDataV ∧ f.ctxBuf = gCtxBufV ∧ f.mktArr = gMktArrV ∧ f.k = 1) ∧
+  (sL.stackSp = gArgsBufV ∧ sL.slot = 100 ∧
+    sL.readU64 (gCtxBufV + 0) = gIxPtrV ∧ sL.readU64 (gCtxBufV + 8) = gMktArrV ∧
+    sL.readU64 (gCtxBufV + 16) = gMcDataV ∧ sL.readU64 (gCtxBufV + 24) = 1 ∧
+    sL.readU64 (gCtxBufV + 32) = gArgsBufV ∧ sL.readU64 (gMktArrV + 0 * 8) = gMkt1AccV ∧
+    sL.readU8 (gIxPtrV + (2 + 0 * 18)) = off.mode ∧ sL.readU8 (gIxPtrV + (2 + 0 * 18 + 1)) = off.takerIsLong ∧
+    sL.readU64 (gIxPtrV + (2 + 0 * 18 + 2)) = off.maxQty ∧ sL.readU64 (gIxPtrV + (2 + 0 * 18 + 10)) = off.limitPrice ∧
+    sL.readU64 (gMcDataV + 16 + 0 * 16 + 0) = px ∧ sL.readU64 (gMcDataV + 16 + 0 * 16 + 8) = fq) ∧
+  (sK.stackSp = gArgsBufV ∧ sK.slot = 100 ∧
+    sK.readU64 (gArgsBufV + TradeArgs.mktKeyOff) = gMkt1KeyV ∧ sK.readU8 (gArgsBufV + TradeArgs.allowWideCloseOff) = 0 ∧
+    sK.readU64 (gArgsBufV + TradeArgs.qtyOff) = fq ∧ sK.readU64 (gArgsBufV + TradeArgs.execPriceOff) = px ∧
+    sK.readU64 (gArgsBufV + TradeArgs.freshCtxOff) = gFreshCtxV) ∧
+  (Dex.read sK gDDataV = gC2D0 ∧ Market.read sK gMkt1DataV = gC2M0 ∧
+    PortfolioHeader.read sK gTakerDataV = gC2HT ∧ PortfolioHeader.read sK gLpDataV = gC2HL ∧
+    Leg.read sK (legPtrAt gTakerDataV 0) = gC2LT ∧ Leg.read sK (legPtrAt gTakerDataV 1) = gSibVal ∧
+    Leg.read s0 (legPtrAt gTakerDataV 1) = gSibVal ∧ Leg.read sK (legPtrAt gLpDataV 0) = gC2LL) ∧
+  (Leg.read sK (legPtrAt gTakerDataV 2) = zeroLeg ∧ Leg.read sK (legPtrAt gTakerDataV 3) = zeroLeg ∧
+    Leg.read sK (legPtrAt gTakerDataV 4) = zeroLeg ∧ Leg.read sK (legPtrAt gTakerDataV 5) = zeroLeg ∧
+    Leg.read sK (legPtrAt gTakerDataV 6) = zeroLeg ∧ Leg.read sK (legPtrAt gTakerDataV 7) = zeroLeg) ∧
+  ((Leg.read sK (legPtrAt gLpDataV 1)).active = 0 ∧ (Leg.read sK (legPtrAt gLpDataV 2)).active = 0 ∧
+    (Leg.read sK (legPtrAt gLpDataV 3)).active = 0 ∧ (Leg.read sK (legPtrAt gLpDataV 4)).active = 0 ∧
+    (Leg.read sK (legPtrAt gLpDataV 5)).active = 0 ∧ (Leg.read sK (legPtrAt gLpDataV 6)).active = 0 ∧
+    (Leg.read sK (legPtrAt gLpDataV 7)).active = 0) ∧
+  gStaticEnv sK ∧
+  (sC.readU64 (gMcDataV + AmmOff.quotesBase) = px ∧ sC.readU64 (gMcDataV + AmmOff.quotesBase + 8) = fq)
+
+def gC2PrefixProp : Prop :=
+  gC2PrefixPropAux gStateCaseC2Canon gC2Offer 996900 200000
+    (gFrontOf gStateCaseC2Canon) (gStateMOf gStateCaseC2Canon) (gStateCOf gStateCaseC2Canon)
+    (gStateLOf gStateCaseC2Canon) (gStateCoreOf gStateCaseC2Canon gC2Offer 996900 200000)
+
+/-- Every account (`Dex`, `Market 1`, `Taker`, `LP`, all 8 legs of both) of `gStateCaseC2Canon`
+    matches the exact post-Tx-1 values (`gC2D0`, `gC2M0`, `gC2HT`, `gC2HL`, `gC2LT`, `gC2LL`). -/
+theorem gC2Canon_accounts :
+    Dex.read gStateCaseC2Canon gDDataV = gC2D0 ∧
+    Market.read gStateCaseC2Canon gMkt1DataV = gC2M0 ∧
+    PortfolioHeader.read gStateCaseC2Canon gTakerDataV = gC2HT ∧
+    PortfolioHeader.read gStateCaseC2Canon gLpDataV = gC2HL ∧
+    Leg.read gStateCaseC2Canon (legPtrAt gTakerDataV 0) = gC2LT ∧
+    Leg.read gStateCaseC2Canon (legPtrAt gTakerDataV 1) = gSibVal ∧
+    Leg.read gStateCaseC2Canon (legPtrAt gLpDataV 0) = gC2LL ∧
+    (∀ j : UInt64, j.toNat < 8 → j ≠ 0 → j ≠ 1 →
+      Leg.read gStateCaseC2Canon (legPtrAt gTakerDataV j) = zeroLeg) ∧
+    (∀ j : UInt64, j.toNat < 8 → j ≠ 0 →
+      Leg.read gStateCaseC2Canon (legPtrAt gLpDataV j) = zeroLeg) := by
+  have h0 : Dex.read gStateCaseC2Canon gDDataV = gC2D0 ∧
+      Market.read gStateCaseC2Canon gMkt1DataV = gC2M0 ∧
+      PortfolioHeader.read gStateCaseC2Canon gTakerDataV = gC2HT ∧
+      PortfolioHeader.read gStateCaseC2Canon gLpDataV = gC2HL ∧
+      Leg.read gStateCaseC2Canon (legPtrAt gTakerDataV 0) = gC2LT ∧
+      Leg.read gStateCaseC2Canon (legPtrAt gTakerDataV 1) = gSibVal ∧
+      Leg.read gStateCaseC2Canon (legPtrAt gLpDataV 0) = gC2LL := by
+    decide +kernel
+  have hTk : ∀ j : Fin 8, j.val ≠ 0 → j.val ≠ 1 →
+      Leg.read gStateCaseC2Canon (legPtrAt gTakerDataV (UInt64.ofNat j.val)) = zeroLeg := by
+    decide +kernel
+  have hLp : ∀ j : Fin 8, j.val ≠ 0 →
+      Leg.read gStateCaseC2Canon (legPtrAt gLpDataV (UInt64.ofNat j.val)) = zeroLeg := by
+    decide +kernel
+  refine ⟨h0.1, h0.2.1, h0.2.2.1, h0.2.2.2.1, h0.2.2.2.2.1, h0.2.2.2.2.2.1, h0.2.2.2.2.2.2,
+    fun j hj h0' h1' => ?_, fun j hj h0' => ?_⟩
+  · have hEq : UInt64.ofNat j.toNat = j := UInt64.ofNat_toNat
+    rw [← hEq]
+    exact hTk ⟨j.toNat, hj⟩ (fun h => h0' (UInt64.toNat_inj.mp h)) (fun h => h1' (UInt64.toNat_inj.mp h))
+  · have hEq : UInt64.ofNat j.toNat = j := UInt64.ofNat_toNat
+    rw [← hEq]
+    exact hLp ⟨j.toNat, hj⟩ (fun h => h0' (UInt64.toNat_inj.mp h))
 
 end Percolator.Verify.TypedOp23LpGrowWitnessCSteps
 
