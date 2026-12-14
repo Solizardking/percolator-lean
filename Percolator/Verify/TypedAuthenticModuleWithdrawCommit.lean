@@ -275,20 +275,24 @@ theorem authentic_linked_withdraw_step {w : TypedWorld} {t : Tracking w} {metas 
       cases isBuf
       · exact t.distinct.symm
       · exact t.distinct
-    have hPb0' := pool_slot0_bound_of_totalShares bounds hLen10 hNd hW0 hW1 hK0 hFrCpi hPoolOnly hTotCpi0
+    obtain ⟨hPb0', hFr0'⟩ := pool_slot0_bound_and_frame bounds hLen10 hNd hW0 hW1 hK0 hFrCpi hPoolOnly hTotCpi0
       (hOth poolKey (hNe0 3 (by decide)) (hNe0 4 (by decide)) (hNe0 5 (by decide)) (hNe0 7 (by decide))) hPb0 hMktIdEq
     have hPbO' := other_pool_preserved_of_cpi bounds hLen10 hNd hFrCpi hInv env hK0 hRecSz hK3 hMktKPre hOwn5 hK7 hOth
       hPbO hNeOP s1.bound.market s1.bound.live hMktIdEq
     refine ⟨hInv', hFrz', wd_build_post isBuf s1 hGood hDex (hMktKPre ▸ hmPost) hmPO hmPS hmPR
       (by cases isBuf
           · exact hLe0 rfl rfl
-          · exact hLe1 rfl rfl) hBurnLt hNewTotNat hPayBound
+          · exact (hLe1 rfl rfl).1) hBurnLt hNewTotNat hPayBound
       (by cases isBuf
           · exact hPb0'
           · exact hPbO')
       (by cases isBuf
           · exact hPbO'
-          · exact hPb0')⟩
+          · exact hPb0')
+      (fun hB => (hLe1 rfl hB).2.1) (fun hB => by
+        subst hB
+        exact hFr0')
+      (fun hB => (hLe1 rfl hB).2.2)⟩
   · simp only [hPayPos, ↓reduceIte, Pure.pure, SolanaM.pure] at hBr
     cases hBr
     exact wd_zero_pay_step isBuf s1 env hInv hDex hGood bounds hLen10 hNd hW0 hW1 hK0 hMktKPre

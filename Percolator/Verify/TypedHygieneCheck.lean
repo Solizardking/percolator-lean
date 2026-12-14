@@ -179,6 +179,8 @@ import Percolator.Verify.TypedIncClaimWitness
 import Percolator.Verify.TypedIncSafetyWitness
 import Percolator.Verify.TypedInsDelayedExitAuthExec
 import Percolator.Verify.TypedInsDelayedExitGenesis
+import Percolator.Verify.TypedBufDelayedExitGenesis
+import Percolator.Verify.TypedBufDelayedExitWitness
 import Percolator.Verify.TypedInsDelayedExitWitness
 import Percolator.Verify.TypedInsNoDilutionWitness
 import Percolator.Verify.TypedInsQueueNiWitness

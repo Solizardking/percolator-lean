@@ -1,4 +1,5 @@
 import Percolator.Verify.TypedAuthenticLinkedCpiCommon
+import Percolator.Verify.TypedAuthenticVaultNn
 
 /-!
 Unified `.committed`-mode 7-account Core pool CPI postcondition theorem (`core_pool_cpi7_commit`):
@@ -76,7 +77,15 @@ theorem core_pool_cpi7_commit {w : TypedWorld} {c : Chain} {metas : List TxAccMe
       (isWithdraw = false → isBuf = false → (mktOf mPre).insurance.toNat + amt.toNat < 2 ^ 64) ∧
       (isWithdraw = false → isBuf = true → (mktOf mPre).buffer.toNat + amt.toNat < 2 ^ 64) ∧
       (isWithdraw = true → isBuf = false → amt ≤ (mktOf mPre).insurance) ∧
-      (isWithdraw = true → isBuf = true → amt ≤ (mktOf mPre).buffer)) ∧
+      (isWithdraw = true → isBuf = true → amt ≤ (mktOf mPre).buffer ∧
+        (∀ dPre dPost, c.accts w.dexKey = some dPre → c'.accts w.dexKey = some dPost →
+          dexOf dPost =
+            { dexOf dPre with
+              totalBuffer := (dexOf dPre).totalBuffer - amt
+              vaultBalance := (dexOf dPre).vaultBalance - amt }) ∧
+        (∀ vPre vPost, c.accts w.vaultKey = some vPre → c'.accts w.vaultKey = some vPost →
+          vPost.data.size = 165 →
+          byteArrayReadU32 vPost.data 109 = byteArrayReadU32 vPre.data 109))) ∧
     (∀ key, key ≠ k 3 → key ≠ k 4 → key ≠ k 5 → key ≠ k 7 → c'.accts key = cMid.accts key) := by
   intro cMid c' k
   obtain ⟨hInvMid, hFrzMid⟩ := cMid_preserves_inv bounds hLen hNd hW0 hW1 hFr hInv hOwn0 hOwn1 hModNeCore hModNeSpl
@@ -125,7 +134,7 @@ theorem core_pool_cpi7_commit {w : TypedWorld} {c : Chain} {metas : List TxAccMe
       obtain ⟨b, hAuth, hPos, hLink, _, _, hPre, hPost, hNoWrap⟩ :=
         handleDepositInsurance_gen_noWrap hAgB hPol w.hProgNe2022 hPool2
       rw [byteArrayReadU64_ix9] at hPos hPost hNoWrap
-      obtain ⟨hK3, hK7, hOwn5, hLens, mPost, hmPost, hmPO, hmPS, hmPR⟩ :=
+      obtain ⟨hK3, hK7, hOwn5, hLens, mPost, hmPost, hmPO, hmPS, hmPR, _⟩ :=
         cpi7_common_facts bounds hLen hNd hW0 hW1 hJ2 hFr hInvMid hMktPre hMktDex (Or.inl ⟨rfl, rfl⟩)
           b hAuth hLink hPre hPost
       have hSt := hVOp.depositInsurance cMid cpiMetas [k j2] _ defaultCpiHandler cs2'
@@ -143,7 +152,7 @@ theorem core_pool_cpi7_commit {w : TypedWorld} {c : Chain} {metas : List TxAccMe
       obtain ⟨b, hAuth, hPos, hLink, _, _, hPre, hPost, hNoWrap⟩ :=
         handleDepositBuffer_gen_noWrap hAgB hPol w.hProgNe2022 hPool2
       rw [byteArrayReadU64_ix9] at hPos hPost hNoWrap
-      obtain ⟨hK3, hK7, hOwn5, hLens, mPost, hmPost, hmPO, hmPS, hmPR⟩ :=
+      obtain ⟨hK3, hK7, hOwn5, hLens, mPost, hmPost, hmPO, hmPS, hmPR, _⟩ :=
         cpi7_common_facts bounds hLen hNd hW0 hW1 hJ2 hFr hInvMid hMktPre hMktDex (Or.inl ⟨rfl, rfl⟩)
           b hAuth hLink hPre hPost
       have hSt := hVOp.depositBuffer cMid cpiMetas [k j2] _ defaultCpiHandler cs2'
@@ -163,7 +172,7 @@ theorem core_pool_cpi7_commit {w : TypedWorld} {c : Chain} {metas : List TxAccMe
       obtain ⟨b, hAuth, hLink, _, _, hPos, hLe, _, _, hPre, hPost⟩ :=
         handleWithdrawInsurance_gen hAgB hPol w.hProgNe2022 hPool2
       rw [byteArrayReadU64_ix9] at hPos hLe hPost
-      obtain ⟨hK3, hK7, hOwn5, hLens, mPost, hmPost, hmPO, hmPS, hmPR⟩ :=
+      obtain ⟨hK3, hK7, hOwn5, hLens, mPost, hmPost, hmPO, hmPS, hmPR, _⟩ :=
         cpi7_common_facts bounds hLen hNd hW0 hW1 hJ2 hFr hInvMid hMktPre hMktDex (Or.inr ⟨rfl, rfl⟩)
           b hAuth hLink hPre hPost
       have hSt := hVOp.withdrawInsurance cMid cpiMetas [k j2] _ defaultCpiHandler cs2'
@@ -186,7 +195,7 @@ theorem core_pool_cpi7_commit {w : TypedWorld} {c : Chain} {metas : List TxAccMe
       obtain ⟨b, hAuth, hLink, _, _, hPos, hLe, _, _, hPre, hPost⟩ :=
         handleWithdrawBuffer_gen hAgB hPol w.hProgNe2022 hPool2
       rw [byteArrayReadU64_ix9] at hPos hLe hPost
-      obtain ⟨hK3, hK7, hOwn5, hLens, mPost, hmPost, hmPO, hmPS, hmPR⟩ :=
+      obtain ⟨hK3, hK7, hOwn5, hLens, mPost, hmPost, hmPO, hmPS, hmPR, hDexP⟩ :=
         cpi7_common_facts bounds hLen hNd hW0 hW1 hJ2 hFr hInvMid hMktPre hMktDex (Or.inr ⟨rfl, rfl⟩)
           b hAuth hLink hPre hPost
       have hSt := hVOp.withdrawBuffer cMid cpiMetas [k j2] _ defaultCpiHandler cs2'
@@ -203,7 +212,64 @@ theorem core_pool_cpi7_commit {w : TypedWorld} {c : Chain} {metas : List TxAccMe
         exact hLe
       exact ⟨hInv', hFrz', hK3, hK7, hOwn5, ⟨mPost, (hEqA (k 4)).trans hmPost, hmPO, hmPS, hmPR⟩,
         ⟨hPos, fun h _ => Bool.noConfusion h, fun h _ => Bool.noConfusion h,
-          fun _ h => Bool.noConfusion h, fun _ _ => hLe'⟩, hOth⟩
+          fun _ h => Bool.noConfusion h, fun _ _ => ⟨hLe',
+            fun dPre dPost hD1 hD2 => by
+              have hK3' : k 3 = w.dexKey := hK3
+              have hD2' : (commitTx cMid cpiMetas [k j2] cs2').accts (k 3) = some dPost := by
+                rw [← hEqA (k 3), hK3']
+                exact hD2
+              exact hDexP dPre dPost hD1 hD2',
+            fun vPre vPost hV1 hV2 hVSz => by
+              have hK7' : k 7 = w.vaultKey := hK7
+              obtain ⟨_, vA, _, _, _, _, hvA, hVi, _, _, _, _, _, _⟩ := id hInvMid
+              have hV2' : (commitTx cMid cpiMetas [k j2] cs2').accts (k 7) = some vPost := by
+                rw [← hEqA (k 7), hK7']
+                exact hV2
+              have hML7 : cpiMetas.length = 7 := rfl
+              have hTok : (cpiMetas[6]'(by omega)).key = splTokenProgId :=
+                hAuth.vaultOwner.symm.trans (by
+                  change (cMid.acctOrEmpty (k 7)).owner = splTokenProgId
+                  rw [hK7', acctOrEmpty_eq_of_lookup hvA]
+                  exact hVi.1)
+              have hW5 : metaIsWritable cpiMetas (cpiMetas[5]'(by omega)).key = true :=
+                List.any_eq_true.mpr ⟨⟨k 7, true⟩, by simp [cpiMetas], by simp [cpiMetas]⟩
+              have hVSzMid : (cMid.acctOrEmpty (cpiMetas[5]'(by omega)).key).data.size = 165 := by
+                change (cMid.acctOrEmpty (k 7)).data.size = 165
+                rw [hK7', acctOrEmpty_eq_of_lookup hvA]
+                exact hVi.2.1
+              have hNe (i j : Fin 10) (hne : i.val ≠ j.val) : k i ≠ k j :=
+                txAccSpecs_nonDup_key_ne c metas sg (by omega) (by omega) hne (hNd i) (hNd j)
+              have hNodup : (cpiMetas.map TxAccMeta.key).Nodup := by
+                simp only [cpiMetas, List.map_cons, List.map_nil, List.nodup_cons, List.mem_cons,
+                  List.not_mem_nil, or_false, not_or, not_false_eq_true, List.nodup_nil, and_true]
+                exact ⟨⟨hNe 3 4 (by decide), hNe 3 j2 (Ne.symm hJ2.1), hNe 3 5 (by decide),
+                  hNe 3 6 (by decide), hNe 3 7 (by decide), hNe 3 8 (by decide)⟩,
+                  ⟨hNe 4 j2 (Ne.symm hJ2.2.1), hNe 4 5 (by decide), hNe 4 6 (by decide),
+                    hNe 4 7 (by decide), hNe 4 8 (by decide)⟩,
+                  ⟨hNe j2 5 hJ2.2.2.1, hNe j2 6 hJ2.2.2.2.1, hNe j2 7 hJ2.2.2.2.2.1,
+                    hNe j2 8 hJ2.2.2.2.2.2⟩,
+                  ⟨hNe 5 6 (by decide), hNe 5 7 (by decide), hNe 5 8 (by decide)⟩,
+                  ⟨hNe 6 7 (by decide), hNe 6 8 (by decide)⟩, hNe 7 8 (by decide)⟩
+              have hCNd : ∀ j : Fin 7, ((txAccSpecs cMid cpiMetas [k j2])[j.val]'(by
+                rw [txAccSpecs_length]
+                omega)).isDup = false := fun j => by
+                have hEq := TypedAuthenticLinkedMemEq.txAccSpecs_of_nodup cMid cpiMetas [k j2] []
+                  cpiMetas hNodup
+                change ((txAccSpecsAux cMid cpiMetas [k j2] [] cpiMetas)[j.val]'_).isDup = false
+                simp only [hEq, List.getElem_map]
+              have hIx9 : (ByteArray.mk (#[IxOp.withdrawBuffer] ++ (u64ToLeBytes amt).toArray)).size = 9 := by
+                change (#[IxOp.withdrawBuffer] ++ (u64ToLeBytes amt).toArray).size = 9
+                rw [Array.size_append, List.size_toArray]
+                rfl
+              have hNn := TypedAuthenticVaultNn.handleWithdrawBuffer_vault_nn hAgB (Nat.le_of_eq hML7.symm)
+                hIx9 hCNd hTok hW5 hVSzMid hPool2 vPost hV2' hVSz
+              obtain ⟨vMid, hvMid, _, hvMidD, _⟩ :=
+                (cMid_accts_other bounds hLen hNd hFr (hNe 7 0 (by decide)) (hNe 7 1 (by decide))).1
+                  vPre (hK7'.symm ▸ hV1)
+              have hVMidEq : cMid.acctOrEmpty (cpiMetas[5]'(by omega)).key = vMid :=
+                acctOrEmpty_eq_of_lookup hvMid
+              rw [hVMidEq, hvMidD] at hNn
+              exact hNn⟩⟩, hOth⟩
 
 #print axioms core_pool_cpi7_commit
 end Percolator.Verify.TypedAuthenticLinkedCpiPost

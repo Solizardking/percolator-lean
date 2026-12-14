@@ -525,6 +525,8 @@ import Percolator.Verify.TypedGovSafetyWitness
 import Percolator.Verify.TypedIncSafetyWitness
 
 import Percolator.Verify.TypedInsDelayedExitGenesis
+import Percolator.Verify.TypedBufDelayedExitGenesis
+import Percolator.Verify.TypedBufDelayedExitWitness
 
 import Percolator.Verify.TypedInsDelayedExitWitness
 import Percolator.Verify.TypedResolveDebtWitness

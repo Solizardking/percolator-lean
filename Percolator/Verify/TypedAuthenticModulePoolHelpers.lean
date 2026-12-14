@@ -16,7 +16,7 @@ open Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.TypedAuthen
 open Percolator.Verify.TypedAuthenticLinkedCommitWriteback Percolator.Verify.TypedAuthenticLinkedMidInv
 open Percolator.Verify.TypedAgavePoolTrace
 
-theorem pool_slot0_bound_of_totalShares {w : TypedWorld} {t : Tracking w} {c c' : Chain}
+theorem pool_slot0_bound_and_frame {w : TypedWorld} {t : Tracking w} {c c' : Chain}
     {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
     {cpiStart : SvmState} {poolKey : Pubkey} {kind : UInt8} {m1 m2 : ChainAcct} {oldSh : Nat}
     {newSh : UInt64}
@@ -41,7 +41,10 @@ theorem pool_slot0_bound_of_totalShares {w : TypedWorld} {t : Tracking w} {c c' 
     (hEq0 : c'.accts poolKey = (commitTx c metas sg cpiStart).accts poolKey)
     (hPb : PoolBound t c poolKey kind m1 oldSh)
     (hMktId : byteArrayReadU64 m2.data MktOff.marketId.toNat = byteArrayReadU64 m1.data MktOff.marketId.toNat) :
-    PoolBound t c' poolKey kind m2 newSh.toNat := by
+    PoolBound t c' poolKey kind m2 newSh.toNat ∧
+    (∀ p1 p2, c.accts poolKey = some p1 → c'.accts poolKey = some p2 →
+      p2.data.size = p1.data.size ∧
+      ∀ d < 168, d < 16 ∨ 24 ≤ d → byteArrayRead p2.data d = byteArrayRead p1.data d) := by
   obtain ⟨p, hp, hPOwn, hPSz, hPMag, hPKind, hPMkt, hPMId, _⟩ := hPb
   have hCom0 := commitTx_writable_at_slot c metas sg cpiStart (hK0 ▸ hW0) (by omega) hK0 (hNd 0)
   rw [hCom0] at hEq0
@@ -164,7 +167,7 @@ theorem pool_slot0_bound_of_totalShares {w : TypedWorld} {t : Tracking w} {c c' 
       rw [u64_add_assoc]
       rfl
     rw [h41, h42, h43, hp5, hp6, hp7, h0, h1, h2, h3, h4, h5, h6, h7]
-  refine ⟨p', hEq0, hOwnEq, hSz' ▸ hPSz, ?_, ?_, ?_, ?_, by rw [hTotEq]⟩
+  refine ⟨⟨p', hEq0, hOwnEq, hSz' ▸ hPSz, ?_, ?_, ?_, ?_, by rw [hTotEq]⟩, fun p1 p2 hp1 hp2 => ?_⟩
   · unfold byteArrayReadU32
     simp only [hByte 0 (by decide) (Or.inl (by decide)), hByte 1 (by decide) (Or.inl (by decide)),
       hByte 2 (by decide) (Or.inl (by decide)), hByte 3 (by decide) (Or.inl (by decide))]
@@ -191,6 +194,38 @@ theorem pool_slot0_bound_of_totalShares {w : TypedWorld} {t : Tracking w} {c c' 
         hByte 164 (by decide) (Or.inr (by decide)), hByte 165 (by decide) (Or.inr (by decide)),
         hByte 166 (by decide) (Or.inr (by decide)), hByte 167 (by decide) (Or.inr (by decide))]
     exact hEq160.trans hPMId
+  · have h1 := Option.some.inj (hp1.symm.trans hp)
+    have h2 := Option.some.inj (hp2.symm.trans hEq0)
+    subst h1 h2
+    exact ⟨hSz', fun d hd hOut => hByte d hd hOut⟩
+
+theorem pool_slot0_bound_of_totalShares {w : TypedWorld} {t : Tracking w} {c c' : Chain}
+    {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
+    {cpiStart : SvmState} {poolKey : Pubkey} {kind : UInt8} {m1 m2 : ChainAcct} {oldSh : Nat}
+    {newSh : UInt64}
+    (bounds : AgaveTxBounds c metas sg ix) (hLen : 10 ≤ metas.length)
+    (hNd : ∀ j : Fin 10, ((txAccSpecs c metas sg)[j.val]'(txAccSpecs_length c metas sg ▸
+      Nat.lt_of_lt_of_le j.isLt hLen)).isDup = false)
+    (hW0 : metaIsWritable metas (metas[0]'(by omega)).key = true)
+    (hW1 : metaIsWritable metas (metas[1]'(by omega)).key = true)
+    (hK0 : (metas[0]'(by omega)).key = poolKey)
+    (hFr : MemStackOr (serializeLinkedCoreTx w.progId c metas sg ix t.moduleId hCpi) cpiStart (fun x =>
+      let specs := txAccSpecs c metas sg
+      inSpan (AccountView.dataPtr (accPtr ACC_MEM_LO specs 0))
+        (specs[0]'(txAccSpecs_length c metas sg ▸ by omega)).dataLen x ∨
+      inSpan (AccountView.dataPtr (accPtr ACC_MEM_LO specs 1))
+        (specs[1]'(txAccSpecs_length c metas sg ▸ by omega)).dataLen x))
+    (hPoolOnly : ∀ x : Ptr,
+      inSpan (AccountView.dataPtr (accPtr ACC_MEM_LO (txAccSpecs c metas sg) 0)) InsPoolOff.size x →
+      ¬ inSpan (AccountView.dataPtr (accPtr ACC_MEM_LO (txAccSpecs c metas sg) 0) + InsPoolOff.totalShares) 8 x →
+      cpiStart.mem x = (serializeLinkedCoreTx w.progId c metas sg ix t.moduleId hCpi).mem x)
+    (hTotSh : cpiStart.readU64
+      (AccountView.dataPtr (accPtr ACC_MEM_LO (txAccSpecs c metas sg) 0) + InsPoolOff.totalShares) = newSh)
+    (hEq0 : c'.accts poolKey = (commitTx c metas sg cpiStart).accts poolKey)
+    (hPb : PoolBound t c poolKey kind m1 oldSh)
+    (hMktId : byteArrayReadU64 m2.data MktOff.marketId.toNat = byteArrayReadU64 m1.data MktOff.marketId.toNat) :
+    PoolBound t c' poolKey kind m2 newSh.toNat :=
+  (pool_slot0_bound_and_frame bounds hLen hNd hW0 hW1 hK0 hFr hPoolOnly hTotSh hEq0 hPb hMktId).1
 
 theorem unaffected_pool_bound {w : TypedWorld} {t : Tracking w} {c c' : Chain}
     {otherKey : Pubkey} {otherKind : UInt8} {m1 m2 : ChainAcct} {sh : Nat}

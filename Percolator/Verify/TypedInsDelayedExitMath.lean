@@ -197,6 +197,16 @@ private theorem step_facts_unmatured {w : TypedWorld} {t : Tracking w} {rInsKey 
       commit ▸ UInt64.le_refl _, facts.1,
       fun _ _ _ => by rw [hI, hS]
                       exact Nat.le_refl _, facts.2.2.1⟩
+  | bufLiquidityLinked exec ro =>
+    obtain ⟨goodB, hInsEq, hBufR⟩ := exec.bufStep_and_ratio good
+    have hI : (acctMktInsurance b.nav.market).toNat = (acctMktInsurance a.nav.market).toNat :=
+      congrArg Prod.fst hInsEq
+    have hS : b.nav.insuranceShares = a.nav.insuranceShares :=
+      congrArg (fun p : Nat × Nat × Nat × Bool => p.2.2.1) hInsEq
+    exact ⟨goodB, exec.commit ▸ receipt_readOnly_frame _ _ _ _ (fun m hm hw => (ro m hm hw).1),
+      exec.commit ▸ receipt_readOnly_frame _ _ _ _ (fun m hm hw => (ro m hm hw).2),
+      exec.commit ▸ UInt64.le_refl _, hInsEq ▸ .refl _,
+      fun _ _ _ => hI ▸ hS ▸ Nat.le_refl _, fun _ => hBufR⟩
   | insQueueOp bounds opKind exec counters ro =>
     obtain ⟨hIns, hBuf, hZero⟩ := ins_queue_dispatch_preserves_nav bounds opKind exec counters
     have hI : (acctMktInsurance b.nav.market).toNat = (acctMktInsurance a.nav.market).toNat :=

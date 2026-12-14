@@ -114,7 +114,9 @@ theorem cpi7_common_facts {w : TypedWorld} {c : Chain} {metas : List TxAccMeta} 
     k 3 = w.dexKey ∧ k 7 = w.vaultKey ∧ (c.acctOrEmpty (k 5)).owner = splTokenProgId ∧
     Cpi7LensPreserved c metas sg hLen j2 cpiStart cs2' ∧
     ∃ mPost, cCore.accts (k 4) = some mPost ∧ mPost.owner = mPre.owner ∧ mPost.data.size = mPre.data.size ∧
-      mktOf mPost = mu (mktOf mPre) := by
+      mktOf mPost = mu (mktOf mPre) ∧
+      (∀ dPre dPost, c.accts w.dexKey = some dPre → cCore.accts (k 3) = some dPost →
+        dexOf dPost = du (dexOf dPre)) := by
   intro cMid k cpiMetas cCore
   have hNe (i j : Fin 10) (hne : i.val ≠ j.val) : k i ≠ k j :=
     txAccSpecs_nonDup_key_ne c metas sg (Nat.lt_of_lt_of_le i.isLt hLen) (Nat.lt_of_lt_of_le j.isLt hLen)
@@ -163,7 +165,7 @@ theorem cpi7_common_facts {w : TypedWorld} {c : Chain} {metas : List TxAccMeta} 
     change (b.acct 5).owner = splTokenProgId
     rw [hB5Eq, hVi.1])
   have hSpl := hPost.spl hTok
-  obtain ⟨d', hd', _, hdSz', _⟩ := hPost.dexCommit
+  obtain ⟨d', hd', _, hdSz', hdR'⟩ := hPost.dexCommit
   obtain ⟨mPost, hmPost, hmPostO, hmPostS, hmPostR⟩ := hPost.stateCommit
   have hmPostR' : Market.readBytes mPost.data = mu (Market.readBytes (b.acct 1).data) := hmPostR
   obtain ⟨s', hs', _, hsSz', _⟩ := hSpl.srcCommit
@@ -200,9 +202,16 @@ theorem cpi7_common_facts {w : TypedWorld} {c : Chain} {metas : List TxAccMeta} 
      cpi7_slot_len_eq bounds hLen hNd hW0 hW1 hFr 7 5 (by decide : 165 ≤ MAX_ACCOUNT_DATA_LEN.toNat)
         rfl (hMW ⟨k 7, true⟩ (by simp [cpiMetas]) rfl) (hCNd 5) hSz7Mid ha5 ha5Sz⟩
   refine ⟨hK3, hK7, hOwn5C, hLens, mPost, hmPost, hmPostO.trans (by rw [hB1Eq, hmOwn]),
-    hmPostS.trans (by rw [hB1Eq, hmDat]), ?_⟩
-  change Market.readBytes mPost.data = mu (Market.readBytes mPre.data)
-  rw [hmPostR', hB1Eq, hmDat]
+    hmPostS.trans (by rw [hB1Eq, hmDat]), ?_, fun dPre dPost hDPre hDPost => ?_⟩
+  · change Market.readBytes mPost.data = mu (Market.readBytes mPre.data)
+    rw [hmPostR', hB1Eq, hmDat]
+  · obtain ⟨dMid, hdMid, _, hdMidDat, _⟩ :=
+      (cMid_accts_other bounds hLen hNd hFr (hNe 3 0 (by decide)) (hNe 3 1 (by decide))).1 dPre
+        (hK3.symm ▸ hDPre)
+    have hdEq : dPost = d' := Option.some.inj (hDPost.symm.trans hd')
+    have hdMidEq : dA = dMid := Option.some.inj (hdA.symm.trans (hK3 ▸ hdMid))
+    change Dex.readBytes dPost.data = du (Dex.readBytes dPre.data)
+    rw [hdEq, hdR', hB0Eq, hdMidEq, hdMidDat]
 
 #print axioms cpi7_common_facts
 end Percolator.Verify.TypedAuthenticLinkedCpiCommon

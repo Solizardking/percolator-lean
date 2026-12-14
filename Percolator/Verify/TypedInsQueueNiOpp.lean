@@ -187,7 +187,7 @@ theorem LinkedInsWithdrawExec.mktBufEq {w : TypedWorld} {t : Tracking w} {a b : 
     Option.some.inj (b.bound.market.symm.trans
       ((congrArg (fun c => c.accts t.key) hChEq).trans s2.bound.market))
   apply UInt64.toNat_inj.mp
-  rw [hMktEq, ← s2.bound.cash, (hInsExtra rfl).2, a.bound.cash]
+  rw [hMktEq, ← s2.bound.cash, (hInsExtra.1 rfl).2, a.bound.cash]
 
 /-- Pool-step, buffer preservation, NAV-goodness, and live-cash ratio preservation for a
 linked-Core compiled `InsuranceModule.dispatch` Op 2 withdrawal. -/
@@ -204,7 +204,7 @@ theorem LinkedInsWithdrawExec.insStep_and_ratio {w : TypedWorld} {t : Tracking w
   obtain ⟨_, _, s2, hCh, _, hGood2, hEdge, hInsExtra⟩ :=
     authentic_linked_withdraw_step false a e.env e.hInv e.hDex good e.bounds e.authentic
       e.hLen e.hOp e.hPool0 e.hRetain e.hDisp
-  obtain ⟨hRatio2, hBuf2⟩ := hInsExtra rfl
+  obtain ⟨hRatio2, hBuf2⟩ := hInsExtra.1 rfl
   have hChEq : b.chain = s2.chain := e.commit.trans hCh.symm
   have hMktEq : b.nav.market = s2.nav.market :=
     Option.some.inj (b.bound.market.symm.trans
@@ -236,10 +236,62 @@ theorem LinkedInsWithdrawExec.insStep_and_ratio {w : TypedWorld} {t : Tracking w
     simp_all only
   exact ⟨hNavEq ▸ hGood2, hBufEq, hNavEq ▸ hEdge.1, hNavEq ▸ hRatio2⟩
 
+/-- Linked-Core (committed-mode CPI) compiled `InsuranceModule.dispatch` Op 2 buffer withdrawal
+    evidence (`kind = 1`), deriving insurance preservation and buffer ratio from
+    `authentic_linked_withdraw_step true`. -/
+structure LinkedBufWithdrawExec {w : TypedWorld} (t : Tracking w) (a b : Snapshot t) where
+  metas : List TxAccMeta
+  sg : List Pubkey
+  ix : ByteArray
+  hCpi : VerifyCpiHandler
+  post : SvmState
+  env : ModuleEnv w t
+  hInv : w.Inv a.chain
+  hDex : (mktOf a.nav.market).dex = w.dexKey
+  bounds : AgaveTxBounds a.chain metas sg ix
+  authentic : AuthenticCpi w hCpi
+  hLen : 1 ≤ ix.size
+  hOp : byteArrayRead ix 0 = 2
+  hPool0 : metas.head?.map TxAccMeta.key = some t.bufPool
+  hRetain : ∀ p, a.chain.accts t.bufPool = some p →
+    (byteArrayReadU64 ix 1).toNat < (byteArrayReadU64 p.data InsPoolOff.totalShares.toNat).toNat
+  hDisp : InsuranceModule.dispatch ACC_MEM_LO
+    (serializeLinkedCoreTx w.progId a.chain metas sg ix t.moduleId hCpi) = .ok () post
+  commit : b.chain = commitTx a.chain metas sg post
+  hChg : b.nav.buffer.cumCharged = a.nav.buffer.cumCharged
+
+theorem LinkedBufWithdrawExec.bufStep_and_ratio {w : TypedWorld} {t : Tracking w} {a b : Snapshot t}
+    (e : LinkedBufWithdrawExec t a b) (good : a.nav.Good) :
+    b.nav.Good ∧ b.nav.insurance = a.nav.insurance ∧
+    a.nav.buffer.cash * b.nav.buffer.totalShares ≤ b.nav.buffer.cash * a.nav.buffer.totalShares := by
+  obtain ⟨_, _, s2, hCh, _, hGood2, hEdge, hExtra⟩ :=
+    authentic_linked_withdraw_step true a e.env e.hInv e.hDex good e.bounds e.authentic
+      e.hLen e.hOp e.hPool0 e.hRetain e.hDisp
+  obtain ⟨hIns2, hChg2, _, _⟩ := hExtra.2 rfl
+  have hChEq : b.chain = s2.chain := e.commit.trans hCh.symm
+  have hMktEq : b.nav.market = s2.nav.market :=
+    Option.some.inj (b.bound.market.symm.trans ((congrArg (fun c => c.accts t.key) hChEq).trans s2.bound.market))
+  have hInsShEq : b.nav.insuranceShares = s2.nav.insuranceShares := by
+    obtain ⟨pB, hpB, _, _, _, _, _, _, hShB⟩ := b.bound.insurancePool
+    obtain ⟨p2, hp2, _, _, _, _, _, _, hSh2⟩ := s2.bound.insurancePool
+    rw [← hShB, Option.some.inj (hpB.symm.trans ((congrArg (fun c => c.accts t.insPool) hChEq).trans hp2)), hSh2]
+  have hBufShEq : b.nav.buffer.totalShares = s2.nav.buffer.totalShares := by
+    obtain ⟨pB, hpB, _, _, _, _, _, _, hShB⟩ := b.bound.bufferPool
+    obtain ⟨p2, hp2, _, _, _, _, _, _, hSh2⟩ := s2.bound.bufferPool
+    rw [← hShB, Option.some.inj (hpB.symm.trans ((congrArg (fun c => c.accts t.bufPool) hChEq).trans hp2)), hSh2]
+  have hCashEq : b.nav.buffer.cash = s2.nav.buffer.cash := by rw [b.bound.cash, hMktEq, ← s2.bound.cash]
+  have hInsEq : b.nav.insurance = a.nav.insurance := by
+    unfold PoolNavState.insurance
+    rw [hMktEq, hInsShEq]
+    exact hIns2
+  exact ⟨⟨hMktEq ▸ hGood2.1, b.bound.cash, hInsShEq ▸ hGood2.2.2.1, hBufShEq ▸ hGood2.2.2.2⟩,
+    hInsEq, hCashEq ▸ hBufShEq ▸ hEdge.2.2.1 hChg2⟩
+
 #print axioms insLiquidity_derives_mktBufEq
 #print axioms bufLiquidity_derives_mktInsEq
 #print axioms LinkedInsWithdrawExec.mktBufEq
 #print axioms LinkedInsWithdrawExec.insStep_and_ratio
+#print axioms LinkedBufWithdrawExec.bufStep_and_ratio
 
 end Percolator.Verify.TypedInsQueueNiOpp
 

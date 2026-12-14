@@ -97,8 +97,8 @@ theorem wd_zero_pay_step {w : TypedWorld} {t : Tracking w} {metas : List TxAccMe
     s1.nav.market s1.bound.market
   have hMktIdEq : byteArrayReadU64 mPost.data MktOff.marketId.toNat =
       byteArrayReadU64 s1.nav.market.data MktOff.marketId.toNat := by rw [hmPD]
-  have hPb0' := pool_slot0_bound_of_totalShares bounds hLen10 hNd hW0 hW1 hK0 hFrWr hPoolOnly hTotWr0 rfl
-    hPb0 hMktIdEq
+  obtain ⟨hPb0', hFr0'⟩ := pool_slot0_bound_and_frame bounds hLen10 hNd hW0 hW1 hK0 hFrWr hPoolOnly
+    hTotWr0 rfl hPb0 hMktIdEq
   have hNeO1 : otherKey ≠ (metas[1]'(by omega)).key := by
     obtain ⟨pOth, hpOth, _, hSzOth, _, _, _, _, _⟩ := hPbO
     intro hEq
@@ -129,7 +129,38 @@ theorem wd_zero_pay_step {w : TypedWorld} {t : Tracking w} {metas : List TxAccMe
         · exact hPbO')
     (by cases isBuf
         · exact hPbO'
-        · exact hPb0')⟩
+        · exact hPb0')
+    (fun _ d1 d2 hD1 hD2 => by
+      have hNeD0 : w.dexKey ≠ (metas[0]'(by omega)).key := fun hEq => by
+        obtain ⟨d, _, hdL, hdI, _⟩ := hInv
+        rw [← hEq, acctOrEmpty_eq_of_lookup hdL] at hOwn0
+        exact env.modNeCore (hOwn0.symm.trans hdI.1)
+      have hNeD1 : w.dexKey ≠ (metas[1]'(by omega)).key := fun hEq => by
+        obtain ⟨d, _, hdL, hdI, _⟩ := hInv
+        rw [← hEq, acctOrEmpty_eq_of_lookup hdL] at hOwn1
+        exact env.modNeCore (hOwn1.symm.trans hdI.1)
+      obtain ⟨dm, hdm, _, hdmD, _⟩ := (cMid_accts_other bounds hLen10 hNd hFrWr hNeD0 hNeD1).1 d1 hD1
+      have hEq := Option.some.inj (hD2.symm.trans hdm)
+      rw [hEq]
+      unfold dexOf
+      rw [hdmD]
+      simp only [UInt64.sub_zero])
+    (fun hB => by
+      subst hB
+      exact hFr0')
+    (fun _ v1 v2 hV1 hV2 _ => by
+      obtain ⟨_, vL, _, _, _, _, hvL, hvI, _, _, _, _, _, _⟩ := id hInv
+      have hNeV0 : w.vaultKey ≠ (metas[0]'(by omega)).key := by
+        intro hEq
+        rw [← hEq, acctOrEmpty_eq_of_lookup hvL] at hOwn0
+        exact env.modNeSpl (hOwn0.symm.trans hvI.1)
+      have hNeV1 : w.vaultKey ≠ (metas[1]'(by omega)).key := by
+        intro hEq
+        rw [← hEq, acctOrEmpty_eq_of_lookup hvL] at hOwn1
+        exact env.modNeSpl (hOwn1.symm.trans hvI.1)
+      obtain ⟨vm, hvm, _, hvmD, _⟩ := (cMid_accts_other bounds hLen10 hNd hFrWr hNeV0 hNeV1).1 v1 hV1
+      have hEq := Option.some.inj (hV2.symm.trans hvm)
+      rw [hEq, hvmD])⟩
 
 #print axioms wdPreWrites_mkt_key_eq
 #print axioms wd_zero_pay_step

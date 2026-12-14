@@ -138,10 +138,24 @@ theorem ten_slot_wd_mkt_spans {coreId modId : Pubkey} {c : Chain} {metas : List 
 (`isBuf = false`), the exact live-cash ratio `I0 * S1 ≤ I1 * S0` and unchanged buffer state. -/
 abbrev WdPostFacts {w : TypedWorld} {t : Tracking w} (isBuf : Bool) (s1 s2 : Snapshot t) : Prop :=
   PoolNavEdgeFacts t.cap s1.nav s2.nav ∧
-    (isBuf = false →
+    ((isBuf = false →
       (acctMktInsurance s1.nav.market).toNat * s2.nav.insuranceShares ≤
         (acctMktInsurance s2.nav.market).toNat * s1.nav.insuranceShares ∧
-      s2.nav.buffer = s1.nav.buffer)
+      s2.nav.buffer = s1.nav.buffer) ∧
+     (isBuf = true →
+      s2.nav.insurance = s1.nav.insurance ∧
+      s2.nav.buffer.cumCharged = s1.nav.buffer.cumCharged ∧
+      (∀ d1 d2, s1.chain.accts w.dexKey = some d1 → s2.chain.accts w.dexKey = some d2 →
+        dexOf d2 = { dexOf d1 with
+          totalBuffer := (dexOf d1).totalBuffer -
+            ((mktOf s1.nav.market).buffer - (mktOf s2.nav.market).buffer),
+          vaultBalance := (dexOf d1).vaultBalance -
+            ((mktOf s1.nav.market).buffer - (mktOf s2.nav.market).buffer) }) ∧
+      (∀ p1 p2, s1.chain.accts t.bufPool = some p1 → s2.chain.accts t.bufPool = some p2 →
+        p2.data.size = p1.data.size ∧
+        ∀ d < 168, d < 16 ∨ 24 ≤ d → byteArrayRead p2.data d = byteArrayRead p1.data d) ∧
+      (∀ v1 v2, s1.chain.accts w.vaultKey = some v1 → s2.chain.accts w.vaultKey = some v2 →
+        v2.data.size = 165 → byteArrayReadU32 v2.data 109 = byteArrayReadU32 v1.data 109)))
 
 theorem wd_build_post {w : TypedWorld} {t : Tracking w} {c' : Chain}
     {mPost : ChainAcct} {burn pay newTot : UInt64} (isBuf : Bool) (s1 : Snapshot t)
@@ -158,7 +172,17 @@ theorem wd_build_post {w : TypedWorld} {t : Tracking w} {c' : Chain}
       else (acctMktInsurance s1.nav.market).toNat)) /
       (if isBuf then s1.nav.buffer.totalShares else s1.nav.insuranceShares))
     (hInsPb : PoolBound t c' t.insPool 0 mPost (if isBuf then s1.nav.insuranceShares else newTot.toNat))
-    (hBufPb : PoolBound t c' t.bufPool 1 mPost (if isBuf then newTot.toNat else s1.nav.buffer.totalShares)) :
+    (hBufPb : PoolBound t c' t.bufPool 1 mPost (if isBuf then newTot.toNat else s1.nav.buffer.totalShares))
+    (hBufDex : isBuf = true → ∀ d1 d2, s1.chain.accts w.dexKey = some d1 → c'.accts w.dexKey = some d2 →
+      dexOf d2 =
+        { dexOf d1 with
+          totalBuffer := (dexOf d1).totalBuffer - pay
+          vaultBalance := (dexOf d1).vaultBalance - pay })
+    (hBufFr : isBuf = true → ∀ p1 p2, s1.chain.accts t.bufPool = some p1 → c'.accts t.bufPool = some p2 →
+      p2.data.size = p1.data.size ∧
+      ∀ d < 168, d < 16 ∨ 24 ≤ d → byteArrayRead p2.data d = byteArrayRead p1.data d)
+    (hVltNn : isBuf = true → ∀ v1 v2, s1.chain.accts w.vaultKey = some v1 → c'.accts w.vaultKey = some v2 →
+      v2.data.size = 165 → byteArrayReadU32 v2.data 109 = byteArrayReadU32 v1.data 109) :
     ∃ s2 : Snapshot t, s2.chain = c' ∧ (mktOf s2.nav.market).dex = w.dexKey ∧
       s2.nav.Good ∧ WdPostFacts isBuf s1 s2 := by
   let insVal : UInt64 := if isBuf then (mktOf s1.nav.market).insurance
@@ -208,7 +232,7 @@ theorem wd_build_post {w : TypedWorld} {t : Tracking w} {c' : Chain}
         omega, hGood.2.2.2⟩,
       ⟨.single hStep, .refl _, fun _ => Nat.le_refl _, fun hLt => by
         rw [hFr2] at hLt
-        omega⟩, fun _ => ⟨hRatio, rfl⟩⟩
+        omega⟩, ⟨fun _ => ⟨hRatio, rfl⟩, fun h => Bool.noConfusion h⟩⟩
   | true =>
     simp only [↓reduceIte] at hPayLeCash hBurnLt hNewTot hPayBound hInsPb hBufPb
     have hBufSub : (acctMktBuffer mPost).toNat = s1.nav.buffer.cash - pay.toNat :=
@@ -249,7 +273,22 @@ theorem wd_build_post {w : TypedWorld} {t : Tracking w} {c' : Chain}
         omega⟩,
       ⟨hInsEq.symm ▸ .refl _, .step (.refl _) hBufSt, fun _ => hFair, fun hLt => by
         rw [hFr2] at hLt
-        omega⟩, fun h => Bool.noConfusion h⟩
+        omega⟩, ⟨fun h => Bool.noConfusion h, fun _ => ⟨hInsEq, rfl, fun d1 d2 hD1 hD2 => by
+          have hSubEq : (mktOf s1.nav.market).buffer - (mktOf mPost).buffer = pay := by
+            rw [hMktEq]
+            simp only [↓reduceIte]
+            exact UInt64.toNat_inj.mp (by
+              have hLeN := UInt64.le_iff_toNat_le.mp hPayLeCash
+              rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr (by
+                rw [UInt64.toNat_sub_of_le _ _ hLeN]
+                omega)), UInt64.toNat_sub_of_le _ _ hLeN]
+              omega)
+          change dexOf d2 =
+            { dexOf d1 with
+              totalBuffer := (dexOf d1).totalBuffer - ((mktOf s1.nav.market).buffer - (mktOf mPost).buffer)
+              vaultBalance := (dexOf d1).vaultBalance - ((mktOf s1.nav.market).buffer - (mktOf mPost).buffer) }
+          rw [hSubEq]
+          exact hBufDex rfl d1 d2 hD1 hD2, hBufFr rfl, hVltNn rfl⟩⟩⟩
 
 #print axioms poolWithdrawOp_kind
 #print axioms poolCashOff_kind

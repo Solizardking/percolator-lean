@@ -26,7 +26,7 @@ open Percolator.Verify.TypedInsWithdrawExists Percolator.Verify.TypedCoreCpiDisc
 open Percolator.Verify.TypedInsDelayedExitMath Percolator.Verify.TypedInsDelayedExitBridge
 
 /-- Helper: connect pre-request pool shares and live market NAV to post-request `Snapshot`. -/
-private theorem preReq_pool_mkt_reads {w : TypedWorld} {t : Tracking w} {cPre : Chain}
+theorem preReq_pool_mkt_reads {w : TypedWorld} {t : Tracking w} {cPre : Chain}
     {metasR : List TxAccMeta} {sgR : List Pubkey} {ixR : ByteArray} {hCpiR : VerifyCpiHandler}
     {kind : UInt8} {a : Snapshot t} {rKey : Pubkey} {poolR recR ownerR mktR : AccountView}
     {ixSlice : LeanSVM.ByteSlice} {progIdR : Ptr}
