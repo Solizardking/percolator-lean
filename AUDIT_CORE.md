@@ -179,7 +179,7 @@ Every internal helper of the typed core maps to compiled-execution specification
 
 - **Dispatcher structure**: [`dispatch_cases`](Percolator/Verify/TypedChainComposition.lean#L171) splits a successful run into the 21 opcode/handler pairs; [`dispatch_eq_route`](Percolator/Verify/TypedChainComposition.lean#L120), [`dispatch_invalid_opcodes_err`](Percolator/Verify/TypedChainComposition.lean#L128), [`dispatch_empty_ix_err`](Percolator/Verify/TypedChainComposition.lean#L140).
 - **Per-handler preservation** (`handle*_pres`, `HandlerPres w op`): discharged unconditionally for all 21 ops and assembled by [`TypedComposition.waveHandlers`](Percolator/Verify/TypedComposition.lean#L44) (zero extra hypotheses).
-- **Whole-dispatch invariants** for Agave traces with vault seed coverage include DEX counter conservation,
+- **Whole-dispatch invariants** for Agave traces with [`VaultScopedTrace`](Percolator/Verify/TypedChainComposition.lean#L614) coverage (`VaultSeedScope` requires the slot-0 DEX key to lie in `w.vaultSeedDomain` on every succeeding outflow opcode `7, 9, 12, 21, 25`: `WithdrawCollateral`, `WithdrawInsurance`, `Liquidate`, `ClaimReward`, `WithdrawBuffer`) include DEX counter conservation,
   vault backing, outflow opcode membership, and the telescoping ledger.
   [`TypedComposition`](Percolator/Verify/TypedComposition.lean)
 - **Finite account sums** additionally tie live portfolio and market credits to the DEX counters.
@@ -212,7 +212,7 @@ Every internal helper of the typed core maps to compiled-execution specification
 | **25** | `handleWithdrawBuffer` | [Source][t22-43] | [Proof][t22-44] | [Spec][t22-45] |
 | **Dead** (`1,3,15,18,20,≥26`) | `SolanaM.fail PErr.invalidInstruction` (`123`) | [`Dispatch.lean#L12` (`dispatch`)](Percolator/Core/Dispatch.lean#L12) | [`TypedChainComposition.lean#L128` (`dispatch_invalid_opcodes_err`)](Percolator/Verify/TypedChainComposition.lean#L128) (`dispatch_invalid_opcodes_err`) | [`TypedChainComposition.lean#L171` (`dispatch_cases`)](Percolator/Verify/TypedChainComposition.lean#L171) (`dispatch_cases`) |
 
-Wind-down and liveness theorems for Ops 13/14/16/17/7 are in [`TypedWindDownAndLiveness`](Percolator/Verify/TypedWindDownAndLiveness.lean), [`TypedWindDownTrace`](Percolator/Verify/TypedWindDownTrace.lean), [`TypedOutageExit`](Percolator/Verify/TypedOutageExit.lean), [`TypedMultiMarketOutageExit`](Percolator/Verify/TypedMultiMarketOutageExit.lean), and [`TypedGeneralLiveness`](Percolator/Verify/TypedGeneralLiveness.lean); liquidation in `TypedLiq*`; census/ADL bounds in [`TypedCensorshipBounds`](Percolator/Verify/TypedCensorshipBounds.lean) and [`TypedAdlSafety`](Percolator/Verify/TypedAdlSafety.lean).
+Wind-down and liveness theorems for Ops 13/14/16/17/7 are in [`TypedWindDownAndLiveness`](Percolator/Verify/TypedWindDownAndLiveness.lean), [`TypedWindDownTrace`](Percolator/Verify/TypedWindDownTrace.lean), [`TypedOutageExit`](Percolator/Verify/TypedOutageExit.lean), [`TypedMultiMarketOutageExit`](Percolator/Verify/TypedMultiMarketOutageExit.lean), [`TypedGeneralLiveness`](Percolator/Verify/TypedGeneralLiveness.lean), and [`TypedWindDownGenesisFull`](Percolator/Verify/TypedWindDownGenesisFull.lean) (where [`winddown_composed_exit_from_genesis_book`](Percolator/Verify/TypedWindDownGenesisFull.lean#L61) requires an initial single-state [`BookMarginFits`](Percolator/Verify/TypedWindDownDynProbe.lean#L51) premise rather than being unconditional across arbitrary 64-bit margin overflows); liquidation in `TypedLiq*`; census/ADL bounds in [`TypedCensorshipBounds`](Percolator/Verify/TypedCensorshipBounds.lean) and [`TypedAdlSafety`](Percolator/Verify/TypedAdlSafety.lean).
 
 **Exact-rule theorems (`TypedCoreExactRules`, Tier D on the compiled handlers):** Op 2 birth rules [`TypedCoreExactRules.handleCreateMarket_birth_rules`](Percolator/Verify/TypedCoreExactRules.lean#L281); Op 4 funding cap, empty-market snap and `k` update [`TypedCoreExactRules.handleUpdateOracle_funding_and_snap`](Percolator/Verify/TypedCoreExactRules.lean#L490) proves the combined `|Δprice| + fundE6` clamp and, for `¬empty ∧ fundingCfg ≠ 0`, the birth-frozen `maxFund8hBps` rate with elapsed slots capped at 720,000 (80h): `funding.toNat ≤ pre.markPrice.toNat * (((pre.fundingCfg >>> 32) &&& 0xFFFF).toNat * 100 * min (s.slot - pre.lastOracleSlot).toNat 720000) / (10^6 * 72000)`. Core performs one `mulDiv64` floor over `oldPrice · (maxFund8hBps · 100) · dtCap / (10^6 · 72000)`, then takes the minimum with the remaining move budget, so the single-fraction bound follows. Funding is forced to 0 only when `fundingCfg = 0` or all four of `oiLong, oiShort, rawBasisLong, rawBasisShort` are 0; Op 12 trigger and exact fee [`TypedCoreExactRules.handleLiquidate_trigger_and_exact_fee`](Percolator/Verify/TypedCoreExactRules.lean#L668), healthy-victim rejection [`TypedCoreExactRules.handleLiquidate_rejects_healthy_victim`](Percolator/Verify/TypedCoreExactRules.lean#L739), sibling freshness [`TypedCoreExactRules.op12_anti_selective_sibling_fresh`](Percolator/Verify/TypedCoreExactRules.lean#L974); mode-0 #46 `ADL_MIN` / wind-down [`TypedCoreExactRules.handleLiquidate_active_preserves_adl_min_or_winddown`](Percolator/Verify/TypedCoreExactRules.lean#L939); `applySidePay` roundtrip/reduced bounds [`TypedCoreExactRules.compiled_applySidePay_unreduced_roundtrip`](Percolator/Verify/TypedCoreExactRules.lean#L140), [`TypedCoreExactRules.compiled_applySidePay_unreduced_roundtrip_short`](Percolator/Verify/TypedCoreExactRules.lean#L169), [`TypedCoreExactRules.compiled_applySidePay_reduced_bound`](Percolator/Verify/TypedCoreExactRules.lean#L155), [`TypedCoreExactRules.compiled_applySidePay_reduced_bound_short`](Percolator/Verify/TypedCoreExactRules.lean#L184); Op 11 open-arm spread band [`TypedCoreExactRules.handleTrade_open_arm_spread_band`](Percolator/Verify/TypedCoreExactRules.lean#L1228) (via [`TypedCoreExactRules.tradeCore_mode0_spread_band`](Percolator/Verify/TypedCoreExactRules.lean#L1203), [`TypedCoreExactRules.applyExecSpread_clamp_band`](Percolator/Verify/TypedCoreExactRules.lean#L1124)), fee formula [`TypedCoreExactRules.computeMarginReq_exact`](Percolator/Verify/TypedCoreExactRules.lean#L1113); Op 23 [`TypedCoreExactRules.handleTradeWithMatcher_binds_limit_and_buy`](Percolator/Verify/TypedCoreExactRules.lean#L1079). Honest scope: the spread band is proved for the mode-0 open arm only; the mode-1 / Op 23 spread band and the end-to-end trade-fee charge remain kernel/test coverage.
 
@@ -229,19 +229,56 @@ An external auditor can reproduce the proofs, the certified ELFs and the tests w
    lake build
    ```
 
-2. **Compile and `--certify` the typed core** (the core entry module is `Percolator.Core.Dispatch`, entrypoint `Percolator.Core.entrypoint`; the 8 companions and fixtures are built the same way in [`scripts/build-and-test.sh`](scripts/build-and-test.sh)):
+2. **Compile and `--certify` the typed core** (the core entry module is `Percolator.Core.Dispatch`, entrypoint `Percolator.Core.entrypoint`; the 10 companions and 2 fixtures are built the same way in [`scripts/build-and-test.sh`](scripts/build-and-test.sh)):
    ```bash
    lake build lean-svm:lean-svm && \
      LEAN_PATH=".lake/packages/lean-svm/.lake/build/lib/lean:.lake/build/lib/lean" \
      .lake/packages/lean-svm/.lake/build/bin/lean-svm build Percolator.Core.Dispatch Percolator.Core.entrypoint -o build/percolator.so --certify && \
      sha256sum build/percolator.so
    ```
-   Binary sizes and digests are not recorded here: they change with every source edit, so recompute them from your own build.
+   Expected sizes and SHA-256 digests (`expectedElfSize`, `expectedSha256Hex`) for the 12 `TypedCertified*` targets are recorded in `Percolator/Verify/TypedCertified*.lean`; recompute `build/*.so` locally to verify against your build.
 
-3. **Run the full pipeline** (proofs, 11 `--certify` targets = 9 production ELFs + 2 fixtures, 17 LiteSVM suites, `cargo test --release`):
+3. **Run the full pipeline** (proofs, 13 `--certify` ELF targets = 11 production ELFs + 2 fixtures covering all 12 `TypedCertified*` leaves + `noop.so`, 17 LiteSVM suites, `cargo test --release`):
    ```bash
    ./scripts/build-and-test.sh
    ```
+
+---
+
+## 6. Certification & TCB Boundary
+
+- **Proved:**
+  - Executable Lean handler properties (`SolanaM` / `SvmState` specs, pure models, companion specs).
+  - Core chain conservation (`C + I + R + F + B = V <= SPL`) and authorization (`unauthorisedOut = 0`) under modeled `TypedWorld` and [`VaultScopedTrace`](Percolator/Verify/TypedChainComposition.lean#L614) (outflow opcodes `7, 9, 12, 21, 25`).
+  - `WaveHandlers` construction ([`TypedComposition.waveHandlers`](Percolator/Verify/TypedComposition.lean#L44)) across all 21 live Core opcodes.
+  - Static strict compilation (`--certify` in [`scripts/build-and-test.sh`](scripts/build-and-test.sh)) and reproducible ELF sizes / FIPS 180-4 SHA-256 digests (`expectedElfSize` / `expectedSha256Hex`) of all 12 `TypedCertified*` targets (plus `noop.so` from `Examples.Noop`, 13 ELFs total).
+  - Helper-call runtime non-vacuity on a small IR program ([`helperCall_serializeTxWithCpiSp_satisfiable`](Percolator/Verify/TypedCertifiedElfNonVacuity.lean#L128), `depth = 1`, `initSp = STACK_MEM_LO + 4096`).
+  - Conditional symbolic `ProgramMachine` refinement ([`TypedCertifiedElfBridge`](Percolator/Verify/TypedCertifiedElfBridge.lean) and the 12 `TypedCertified*` leaves wired in `#105`).
+- **Currently parameterized / assumed (tracked by `#169` & `lean-svm#73`, and `#171`):**
+  - Concrete `StrictElfArtifact` instantiation (`art`) for each of the 12 targets.
+  - `SourceCorrespondence` (Lean `dispatch` / `handleEvil` → `Mono` IR).
+  - Per-input `CursorScratchRuntimeObligations` for the 11 cursor-scratch targets (and direct-ABI `AbiRuntimeObligations` for `EvilMatcher`).
+  - Canonical stack relocation (`StackSpAccAgreement` bridging `STACK_MEM_HI` `serializeTxWithCpi` to relocated `initSp` `serializeTxWithCpiSp`).
+  - `VaultScopedTrace` seed-domain coverage (`VaultSeedScope`) on every successful outflow opcode (`7, 9, 12, 21, 25`).
+  - Initial wind-down [`BookMarginFits`](Percolator/Verify/TypedWindDownDynProbe.lean#L51) premise on [`winddown_composed_exit_from_genesis_book`](Percolator/Verify/TypedWindDownGenesisFull.lean#L61).
+  - Agave loader / interpreter / JIT external execution TCB outside `ProgramMachine` and `TypedWorld`.
+  - Operational deployment facts (verifying on-chain ELF hashes, freezing/burning loader upgrade authority, quote-mint freeze / Token-2022 policy).
+  - Arbitrary compositional 6-program security across Core, Vault, Insurance, Reward, Oracle, and Matcher (tracked by `#171`).
+
+| Target | Binary (`expectedElfSize`) | Conditional Leaf | Proved (`ProgramMachine` / Lean) | Parameterized / Assumed (`#169`, `lean-svm#73`) |
+|---|---|---|---|---|
+| `Core` | `percolator.so` (`113,504` B) | [`TypedCertifiedCore.lean`](Percolator/Verify/TypedCertifiedCore.lean) | `WaveHandlers`, `VaultScopedTrace` (`7, 9, 12, 21, 25`), conditional `ProgramMachine` dispatch & `Chain` step | `StrictElfArtifact`, `SourceCorrespondence`, `CursorScratchRuntimeObligations`, `StackSpAccAgreement` |
+| `PercolatorVault` | `percolator_vault.so` (`63,656` B) | [`TypedCertifiedPercolatorVault.lean`](Percolator/Verify/TypedCertifiedPercolatorVault.lean) | Handler specs, conditional `ProgramMachine` Op 5/3 existence, unknown-op reject, `Chain` commit | `StrictElfArtifact`, `SourceCorrespondence`, `CursorScratchRuntimeObligations` |
+| `InsuranceModule` | `insurance_module.so` (`28,056` B) | [`TypedCertifiedInsuranceModule.lean`](Percolator/Verify/TypedCertifiedInsuranceModule.lean) | Handler/share specs, conditional `ProgramMachine` withdraw existence, unknown-op reject, `Chain` commit | `StrictElfArtifact`, `SourceCorrespondence`, `CursorScratchRuntimeObligations` |
+| `RewardModule` | `reward_module.so` (`38,280` B) | [`TypedCertifiedRewardModule.lean`](Percolator/Verify/TypedCertifiedRewardModule.lean) | Auction/claim specs, conditional `ProgramMachine` Op 4 claim liveness/solvency, `Chain` commit | `StrictElfArtifact`, `SourceCorrespondence`, `CursorScratchRuntimeObligations` |
+| `GovernanceModule` | `governance_module.so` (`24,912` B) | [`TypedCertifiedGovernanceModule.lean`](Percolator/Verify/TypedCertifiedGovernanceModule.lean) | Escrow/vote specs, conditional `ProgramMachine` unlock liveness, unknown-op reject, `Chain` commit | `StrictElfArtifact`, `SourceCorrespondence`, `CursorScratchRuntimeObligations` |
+| `IncentivesModule` | `incentives_module.so` (`38,760` B) | [`TypedCertifiedIncentivesModule.lean`](Percolator/Verify/TypedCertifiedIncentivesModule.lean) | Cap/epoch specs, conditional `ProgramMachine` claim liveness, unknown-op reject, `Chain` commit | `StrictElfArtifact`, `SourceCorrespondence`, `CursorScratchRuntimeObligations` |
+| `OracleAdapter` | `oracle_adapter.so` (`25,152` B) | [`TypedCertifiedOracleAdapter.lean`](Percolator/Verify/TypedCertifiedOracleAdapter.lean) | Init/crank specs, conditional `ProgramMachine` init/crank soundness, `Chain` commit | `StrictElfArtifact`, `SourceCorrespondence`, `CursorScratchRuntimeObligations` |
+| `OracleAmmMatcher` | `oracle_amm_matcher.so` (`35,472` B) | [`TypedCertifiedOracleAmmMatcher.lean`](Percolator/Verify/TypedCertifiedOracleAmmMatcher.lean) | Quote/risk specs, conditional `ProgramMachine` quote/config soundness, `Chain` commit | `StrictElfArtifact`, `SourceCorrespondence`, `CursorScratchRuntimeObligations` |
+| `EwmaOracle` | `ewma_oracle.so` (`27,008` B) | [`TypedCertifiedEwmaOracle.lean`](Percolator/Verify/TypedCertifiedEwmaOracle.lean) | Init/crank/settle specs, conditional `ProgramMachine` init/crank soundness, `Chain` commit | `StrictElfArtifact`, `SourceCorrespondence`, `CursorScratchRuntimeObligations` |
+| `Matcher` | `matcher.so` (`12,256` B) | [`TypedCertifiedMatcher.lean`](Percolator/Verify/TypedCertifiedMatcher.lean) | Config/quote specs, conditional `ProgramMachine` config/quote bounds, `Chain` commit | `StrictElfArtifact`, `SourceCorrespondence`, `CursorScratchRuntimeObligations` |
+| `LimitMatcher` | `limit_matcher.so` (`20,168` B) | [`TypedCertifiedLimitMatcher.lean`](Percolator/Verify/TypedCertifiedLimitMatcher.lean) | Order/trigger specs, conditional `ProgramMachine` cancel/unknown-op/commit | `StrictElfArtifact`, `SourceCorrespondence`, `CursorScratchRuntimeObligations` |
+| `EvilMatcher` | `evil_matcher.so` (`1,776` B, fixture) | [`TypedCertifiedEvilMatcher.lean`](Percolator/Verify/TypedCertifiedEvilMatcher.lean) | Direct-ABI conditional `ProgramMachine` refinement, attackMode reject, `Chain` commit | `StrictElfArtifact`, `AbiRuntimeObligations` (`Mono` correspondence, `RefinementConditions`, `RuntimeAdmissibility`, `InputRep`) |
 
 [t22-1]: Percolator/Core/SimpleOps.lean#L21
   "SimpleOps.lean#L21 (handleInitDex)"

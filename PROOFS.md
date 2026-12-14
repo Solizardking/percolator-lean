@@ -88,7 +88,7 @@ The Lean 4 kernel (`leanprover/lean4:v4.36.0`) checks every proof on top of `Lea
 
 ### 5.1 Tier A — Agave traces with vault seed coverage
 
-`VaultScopedTrace` covers the slot-zero DEX seeds for successful outflow opcodes.
+[`VaultScopedTrace`](Percolator/Verify/TypedChainComposition.lean#L614) requires `VaultScopedStep` / `TxVaultScope` at every step along the `ProgramAgaveTrace`: whenever `Core.dispatch` succeeds on an outflow opcode (`LiveOp.isOutflow = true`, characterized by [`LiveOp.isOutflow_iff`](Percolator/Verify/TypedChainComposition.lean#L207) as opcodes `7, 9, 12, 21, 25`: `WithdrawCollateral`, `WithdrawInsurance`, `Liquidate`, `ClaimReward`, `WithdrawBuffer`), the slot-0 DEX key belongs to `w.vaultSeedDomain` for all PDA bumps (`VaultSeedScope`).
 `TypedWorld` uses the concrete Ed25519 predicate and `DomainScopedPdaUnique` for those seeds.
 `concreteTypedWorld` checks the hash of every bump for its DEX in the Lean kernel.
 [`TypedChainComposition`](Percolator/Verify/TypedChainComposition.lean)
@@ -123,6 +123,7 @@ The Lean 4 kernel (`leanprover/lean4:v4.36.0`) checks every proof on top of `Lea
   [`op7_withdraw_open_leg_stale_oracle`](Percolator/Verify/TypedGeneralLiveness.lean#L808)
 - The two-market exit witness is described in §6.4.
   [Two-market exit (`multiMarket_withdraw_stale_sibling_ok`)](Percolator/Verify/TypedMultiMarketOutageExit.lean#L846)
+- The composed genesis-to-exit wind-down theorem [`winddown_composed_exit_from_genesis_book`](Percolator/Verify/TypedWindDownGenesisFull.lean#L61) drains all open legs (non-losing, solvent-losing, bankrupt) and resolves/claims flat claimants from `CleanGenesis + InitDexStep + VaultScopedTrace`, conditioned on `ChainDataBounded`, `STATUS_WINDDOWN`, and an initial single-state [`BookMarginFits`](Percolator/Verify/TypedWindDownDynProbe.lean#L51) premise (ensuring `u64` margin sums fit on open portfolios holding legs on that market, rather than claiming unconditional exit across arbitrary margin overflows).
 - The building blocks include `Op 16` resolution with `totalPosPnl ≠ 0`, which leaves the Dex bytes
   unchanged, and `Op 17` claiming with `posPnl.toNat < totalPosPnl.toNat`.
   [`Op 14` start wind-down (`op14_startWindDown_constructive`)](Percolator/Verify/TypedWindDownAndLiveness.lean#L104),
@@ -240,7 +241,7 @@ The generic statement is [`TypedCensorshipBounds.window_survival`](Percolator/Ve
   separate wind-down reachability theorem starts with a Dex and reaches `Op 14` on an empty market.
   [Stale-oracle withdrawal (`op7_withdraw_open_leg_stale_oracle`)](Percolator/Verify/TypedGeneralLiveness.lean#L808),
   [wind-down reachability (`dex_to_windDown_reachable`)](Percolator/Verify/TypedWindDownTrace.lean#L1323)
-- **Not proven:** a general theorem that every wind-down state admits an exit in `≤ activeLegs₀ + 4` transactions. What exists is the witness family above plus the pure-model [`PureLiquidateAndWindDown.pureWindDown_terminates_to_resolved`](Percolator/Verify/PureLiquidateAndWindDown.lean#L585). Exit assumes block inclusion.
+- **Not proven:** a general theorem that every wind-down state admits an exit in `≤ activeLegs₀ + 4` transactions without margin-fit bounds. What exists is the witness family above, the composed genesis-to-exit theorem [`winddown_composed_exit_from_genesis_book`](Percolator/Verify/TypedWindDownGenesisFull.lean#L61) (which takes an initial single-state [`BookMarginFits`](Percolator/Verify/TypedWindDownDynProbe.lean#L51) premise), plus the pure-model [`PureLiquidateAndWindDown.pureWindDown_terminates_to_resolved`](Percolator/Verify/PureLiquidateAndWindDown.lean#L585). Exit assumes block inclusion.
 
 ### 6.5 Genesis and frozen rules
 
@@ -261,7 +262,7 @@ fields for its DEX. The trace preservation theorem also requires coverage of the
 |---|---|---|
 | Lean 4 kernel + build hygiene | `[propext, Classical.choice, Quot.sound]` | Enforced by `TypedHygieneCheck` over 47 non-empty namespaces (§2–3); the unused-existential check is a syntactic heuristic. |
 | `lean-svm` `343d639` | Pinned in Lake | Agave runtime/syscalls, SPL Token v1, and PDA derivation. |
-| `lean-svm build … --certify` | Run for all **11** targets in [`scripts/build-and-test.sh`](scripts/build-and-test.sh) (9 production programs + `evil_matcher` + `noop` fixtures) | As implemented by the pinned `lean-svm`, checks lowering, optimization and refinement of each compiled program, and verifies the emitted ELF layout/bytes against the assembler's own output. `Lower`, the assembler and `emitElf` remain in the TCB, and no `CertifiedElfBinding` / `StaticProgramEquiv` theorem instantiates the production `.so` files yet (the only instance is a sample). The validators themselves are in the TCB. |
+| `lean-svm build … --certify` | **12** `TypedCertified*` targets (11 production programs + `EvilMatcher`), plus `noop.so` (`13` ELFs total in [`scripts/build-and-test.sh`](scripts/build-and-test.sh)) | As implemented by the pinned `lean-svm`, checks lowering, optimization and refinement of each compiled program, and verifies the emitted ELF layout/bytes against the assembler's own output. `#105` wired [`TypedCertifiedElfBridge`](Percolator/Verify/TypedCertifiedElfBridge.lean), the 12 conditional `TypedCertified*` `ProgramMachine` refinement leaves, and [`TypedCertifiedElfNonVacuity`](Percolator/Verify/TypedCertifiedElfNonVacuity.lean); concrete `StrictElfArtifact`, `SourceCorrespondence`, `CursorScratchRuntimeObligations` / `AbiRuntimeObligations`, and canonical stack relocation remain parameterized and are tracked by `#169` and `lean-svm#73`. |
 | `TypedWorld` assumptions | Fields of the structure | Vault PDA is off-curve, derived from `[TAG_DEX_VAULT, dex, bump]`, seed-unique, and not an allowed inbound-CPI signer. Signature authenticity is modeled by the `allowedSigners` predicate (a field of `TypedWorld`), not derived. |
 | Companion CPI contracts | Hypotheses of Tier-C/D theorems | e.g. `CoreInsDepositCpiContract`, `LpTrace` are hypotheses. `CalleeHardening` is a **proven conclusion** (`calleeLinkFacts`), not a hypothesis. [`TypedProofBAndD.typed_proofD_calleeLinked_cash_floor`](Percolator/Verify/TypedProofBAndD.lean#L274) is a pure `LpPool`/`LpTrace` model result conjoined with `CalleeHardening`. `CalleeLink` notes: **b1–b3** — the legacy `calleeLinkedCpiHandler` passes `id` for the clock/rent/`isExecutable` sysvars; only the `Full` handler (`mkCalleeState`) copies them, and the policy/contract theorems are stated for the legacy handler; **b5** — `commitOneCpiAccount` copies owner, lamports, both length fields, and `info.dataLen.toNat` data bytes, not newly grown realloc bytes beyond the original `dataLen`. |
 | SPL quote mint | Deployment fact | Classic SPL Token v1. See the freeze-authority boundary below. |
@@ -272,6 +273,41 @@ fields for its DEX. The trace preservation theorem also requires coverage of the
 Freezing changes the vault's state from initialized to frozen and blocks SPL transfers. The step falls outside
 `SplTokenV1AcctRule`, the reduced SPL rule used by `AgaveExternalIxStep` in Tier A.
 [InitDex mint checks (`handleInitDex`)](Percolator/Core/SimpleOps.lean#L21)
+
+### 7.1 Certification & TCB Boundary
+
+- **Proved:**
+  - Executable Lean handler properties (`SolanaM` / `SvmState` specs, pure models, companion specs).
+  - Core chain conservation (`C + I + R + F + B = V <= SPL`) and authorization (`unauthorisedOut = 0`) under modeled `TypedWorld` and [`VaultScopedTrace`](Percolator/Verify/TypedChainComposition.lean#L614) (outflow opcodes `7, 9, 12, 21, 25`).
+  - `WaveHandlers` construction ([`TypedComposition.waveHandlers`](Percolator/Verify/TypedComposition.lean#L44)) across all 21 live Core opcodes.
+  - Static strict compilation (`--certify` in [`scripts/build-and-test.sh`](scripts/build-and-test.sh)) and reproducible ELF sizes / FIPS 180-4 SHA-256 digests (`expectedElfSize` / `expectedSha256Hex`) for all 12 `TypedCertified*` targets (plus `noop.so` from `Examples.Noop`, 13 ELFs total).
+  - Helper-call runtime non-vacuity on a small IR program ([`helperCall_serializeTxWithCpiSp_satisfiable`](Percolator/Verify/TypedCertifiedElfNonVacuity.lean#L128), `depth = 1`, `initSp = STACK_MEM_LO + 4096`).
+  - Conditional symbolic `ProgramMachine` refinement ([`TypedCertifiedElfBridge`](Percolator/Verify/TypedCertifiedElfBridge.lean) and the 12 `TypedCertified*` leaves, conditional on `art` and `obs`).
+- **Currently parameterized / assumed (tracked by `#169` & `lean-svm#73`, and `#171`):**
+  - Concrete `StrictElfArtifact` instantiation (`art : StrictElfArtifact env entry opts expectedElfSize expectedSha256Hex`) for each of the 12 targets.
+  - `SourceCorrespondence` (Lean `dispatch` / `handleEvil` → `Mono` IR).
+  - Per-input `CursorScratchRuntimeObligations` for the 11 cursor-scratch targets (and direct-ABI `AbiRuntimeObligations` for `EvilMatcher`).
+  - Canonical stack relocation (`StackSpAccAgreement` bridging `STACK_MEM_HI` `serializeTxWithCpi` to relocated `initSp` `serializeTxWithCpiSp`).
+  - `VaultScopedTrace` seed-domain coverage (`VaultSeedScope`) on every successful outflow opcode (`7, 9, 12, 21, 25`).
+  - Initial wind-down [`BookMarginFits`](Percolator/Verify/TypedWindDownDynProbe.lean#L51) premise on [`winddown_composed_exit_from_genesis_book`](Percolator/Verify/TypedWindDownGenesisFull.lean#L61).
+  - Agave loader / interpreter / JIT external execution TCB outside `ProgramMachine` and `TypedWorld`.
+  - Operational deployment facts (on-chain ELF byte matching, loader upgrade-authority freeze/burn, quote-mint freeze / Token-2022 policy).
+  - Arbitrary compositional 6-program security across Core, Vault, Insurance, Reward, Oracle, and Matcher (tracked by `#171`).
+
+| Target | Binary (`expectedElfSize`) | Conditional Leaf | Proved (`ProgramMachine` / Lean) | Parameterized / Assumed (`#169`, `lean-svm#73`) |
+|---|---|---|---|---|
+| `Core` | `percolator.so` (`113,504` B) | [`TypedCertifiedCore.lean`](Percolator/Verify/TypedCertifiedCore.lean) | `WaveHandlers`, `VaultScopedTrace` (`7, 9, 12, 21, 25`), conditional `ProgramMachine` dispatch & `Chain` step | `StrictElfArtifact`, `SourceCorrespondence`, `CursorScratchRuntimeObligations`, `StackSpAccAgreement` |
+| `PercolatorVault` | `percolator_vault.so` (`63,656` B) | [`TypedCertifiedPercolatorVault.lean`](Percolator/Verify/TypedCertifiedPercolatorVault.lean) | Handler specs, conditional `ProgramMachine` Op 5/3 existence, unknown-op reject, `Chain` commit | `StrictElfArtifact`, `SourceCorrespondence`, `CursorScratchRuntimeObligations` |
+| `InsuranceModule` | `insurance_module.so` (`28,056` B) | [`TypedCertifiedInsuranceModule.lean`](Percolator/Verify/TypedCertifiedInsuranceModule.lean) | Handler/share specs, conditional `ProgramMachine` withdraw existence, unknown-op reject, `Chain` commit | `StrictElfArtifact`, `SourceCorrespondence`, `CursorScratchRuntimeObligations` |
+| `RewardModule` | `reward_module.so` (`38,280` B) | [`TypedCertifiedRewardModule.lean`](Percolator/Verify/TypedCertifiedRewardModule.lean) | Auction/claim specs, conditional `ProgramMachine` Op 4 claim liveness/solvency, `Chain` commit | `StrictElfArtifact`, `SourceCorrespondence`, `CursorScratchRuntimeObligations` |
+| `GovernanceModule` | `governance_module.so` (`24,912` B) | [`TypedCertifiedGovernanceModule.lean`](Percolator/Verify/TypedCertifiedGovernanceModule.lean) | Escrow/vote specs, conditional `ProgramMachine` unlock liveness, unknown-op reject, `Chain` commit | `StrictElfArtifact`, `SourceCorrespondence`, `CursorScratchRuntimeObligations` |
+| `IncentivesModule` | `incentives_module.so` (`38,760` B) | [`TypedCertifiedIncentivesModule.lean`](Percolator/Verify/TypedCertifiedIncentivesModule.lean) | Cap/epoch specs, conditional `ProgramMachine` claim liveness, unknown-op reject, `Chain` commit | `StrictElfArtifact`, `SourceCorrespondence`, `CursorScratchRuntimeObligations` |
+| `OracleAdapter` | `oracle_adapter.so` (`25,152` B) | [`TypedCertifiedOracleAdapter.lean`](Percolator/Verify/TypedCertifiedOracleAdapter.lean) | Init/crank specs, conditional `ProgramMachine` init/crank soundness, `Chain` commit | `StrictElfArtifact`, `SourceCorrespondence`, `CursorScratchRuntimeObligations` |
+| `OracleAmmMatcher` | `oracle_amm_matcher.so` (`35,472` B) | [`TypedCertifiedOracleAmmMatcher.lean`](Percolator/Verify/TypedCertifiedOracleAmmMatcher.lean) | Quote/risk specs, conditional `ProgramMachine` quote/config soundness, `Chain` commit | `StrictElfArtifact`, `SourceCorrespondence`, `CursorScratchRuntimeObligations` |
+| `EwmaOracle` | `ewma_oracle.so` (`27,008` B) | [`TypedCertifiedEwmaOracle.lean`](Percolator/Verify/TypedCertifiedEwmaOracle.lean) | Init/crank/settle specs, conditional `ProgramMachine` init/crank soundness, `Chain` commit | `StrictElfArtifact`, `SourceCorrespondence`, `CursorScratchRuntimeObligations` |
+| `Matcher` | `matcher.so` (`12,256` B) | [`TypedCertifiedMatcher.lean`](Percolator/Verify/TypedCertifiedMatcher.lean) | Config/quote specs, conditional `ProgramMachine` config/quote bounds, `Chain` commit | `StrictElfArtifact`, `SourceCorrespondence`, `CursorScratchRuntimeObligations` |
+| `LimitMatcher` | `limit_matcher.so` (`20,168` B) | [`TypedCertifiedLimitMatcher.lean`](Percolator/Verify/TypedCertifiedLimitMatcher.lean) | Order/trigger specs, conditional `ProgramMachine` cancel/unknown-op/commit | `StrictElfArtifact`, `SourceCorrespondence`, `CursorScratchRuntimeObligations` |
+| `EvilMatcher` | `evil_matcher.so` (`1,776` B, fixture) | [`TypedCertifiedEvilMatcher.lean`](Percolator/Verify/TypedCertifiedEvilMatcher.lean) | Direct-ABI conditional `ProgramMachine` refinement, attackMode reject, `Chain` commit | `StrictElfArtifact`, `AbiRuntimeObligations` (`Mono` correspondence, `RefinementConditions`, `RuntimeAdmissibility`, `InputRep`) |
 
 ---
 
@@ -291,14 +327,14 @@ Freezing changes the vault's state from initialized to frozen and blocks SPL tra
 
 Counts below are **definitions in the source tree**; this documentation pass did not execute the test suites.
 
-- `scripts/build-and-test.sh` builds `lean-svm`, runs `lake build` (kernel-checks all proofs and the hygiene audit), compiles **11** `--certify` ELFs, then runs **17** LiteSVM verification/exchange/stress/fuzz suites (`cargo run --release` in [`svm-runner`](svm-runner)) and `cargo test --release`.
+- `scripts/build-and-test.sh` builds `lean-svm`, runs `lake build` (kernel-checks all proofs and the hygiene audit), compiles **13** `--certify` ELFs (covering all **12** `TypedCertified*` targets — 11 production programs + `EvilMatcher` — plus `noop.so` from `Examples.Noop`), then runs **17** LiteSVM verification/exchange/stress/fuzz suites (`cargo run --release` in [`svm-runner`](svm-runner)) and `cargo test --release`.
 - The release suite defines 69 tests (66 `boring_*` and 3 `companion_*`). `boring_67` exercises the
   `EwmaOracle` settle guards and `RewardModule` mint-extension checks using the `LeanSVM.Token2022` SDK.
   [Release tests](svm-runner/src/boring_tests.rs)
-- Digests of the certified ELFs depend on the pinned compiler; regenerate with `./scripts/build-and-test.sh` and `sha256sum build/*.so`. No digest table is kept here because `build/` is not checked in and an unreproduced table would be unverifiable.
+- Digests of the certified ELFs depend on the pinned compiler; regenerate with `./scripts/build-and-test.sh` and `sha256sum build/*.so`. Expected byte sizes and SHA-256 digests (`expectedElfSize`, `expectedSha256Hex`) for the 12 targets are recorded in their `Percolator/Verify/TypedCertified*.lean` leaves, while `build/` is not checked in.
 
 ```bash
-./scripts/build-and-test.sh                 # proofs + hygiene + 11 certified ELFs + 17 suites + boring tests
+./scripts/build-and-test.sh                 # proofs + hygiene + 13 certified ELFs (12 TypedCertified* + noop.so) + 17 suites + boring tests
 lake build Percolator.Verify.TypedHygieneCheck   # proofs and namespace audit only
 ```
 
