@@ -10,7 +10,7 @@ The typed Core spans 2,578 lines, with another 464 in `Layout.lean`. The eight c
 The proof stack has 44 `Typed*` files (43 audited plus `TypedHygieneCheck`) and four `Pure*` files.
 `TypedHygieneCheck` audits 47 non-empty namespaces for the allowed axioms
 `[propext, Classical.choice, Quot.sound]` and uses a syntactic heuristic for unused existentials.
-Lean `v4.36.0` checks proofs against the program on the pinned `lean-svm` revision `ee030d3`.
+Lean `v4.36.0` checks proofs against the program on the pinned `lean-svm` revision `80f7c43`.
 
 ---
 
@@ -36,7 +36,7 @@ Vault debits occur only on opcodes `7, 9, 12, 21, 25`. [Tier A theorems][custody
 | Item | Status | Boundary |
 |---|---|---|
 | Lean 4 kernel, build hygiene | `[propext, Classical.choice, Quot.sound]` only | `TypedHygieneCheck` over 47 non-empty prefixes (41 `Typed*`, 4 `Pure*`, `Percolator.Core.Kernels.Specs.`, `Percolator.Verify.KernelSpecs.`; syntactic heuristic with known false negatives); no `sorry`, `native_decide` or `bv_decide` tactic in `Percolator/`. `decide +kernel` is used in 4 files (see `PROOFS.md` §3). |
-| `lean-svm` pin | `ee030d377abb6ebbc00fa8cb02ab21a679804331` | Agave, SPL Token v1, PDA derivation. |
+| `lean-svm` pin | `80f7c43f3797949c48f71ec74fd9b7f9fc7a3b0a` | Agave, SPL Token v1, PDA derivation. |
 | `--certify` | 11 targets (9 production + 2 fixtures) in `scripts/build-and-test.sh` | Lowering, optimization and refinement checks, plus a check of the emitted ELF layout/bytes against the assembler's own output. `Lower`, the assembler and `emitElf` remain in the TCB; no `CertifiedElfBinding` / `StaticProgramEquiv` theorem instantiates the production `.so` files yet. |
 | `TypedWorld` assumptions | Structure fields | Concrete off-curve PDA, scoped seed uniqueness, signer policy. |
 | Companion CPI contracts | Hypotheses of Tier-C/D theorems | `CoreInsDepositCpiContract`, `LpTrace` (hypotheses). `CalleeHardening` is a proven conclusion (`calleeLinkFacts`); `typed_proofD_calleeLinked_cash_floor` is a pure `LpPool`/`LpTrace` model result conjoined with it. `CalleeLink` notes: **b1–b3** — legacy `calleeLinkedCpiHandler` passes `id` for clock/rent/`isExecutable` sysvars, only the `Full` handler copies them; **b5** — `commitOneCpiAccount` copies owner, lamports, both length fields, and the original `dataLen` bytes of data (not newly grown realloc bytes). |
