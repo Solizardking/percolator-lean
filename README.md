@@ -95,7 +95,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Worst case:** A bug in `insurance_module.so` can lose or lock capital across insurance/buffer pools governed by this program ID or misallocate their shares. Runtime ownership and PDA signing strictly isolate it from unrelated trading portfolios, vaults, governance escrow and incentives mint authority; the implemented handler checks also bind each pool to its own market authority. Core-held insurance and buffers also depend on Core. Fronting and bankruptcy can cause the specified pool losses without a module bug.
 
-**Proof boundary:** [Pool binding](Percolator/Verify/TypedFrozenAndGenesis.lean#L230) · [Buffer authority binding](Percolator/Verify/TypedFrozenAndGenesis.lean#L241) · [Compiled share ledger](Percolator/Verify/TypedShareLedgerInsWithdraw.lean#L1435) · [Core/pool interleavings and loss accounting](Percolator/Verify/TypedCorePoolNavComplete.lean#L1741) · [Core insurance payment discharge](Percolator/Verify/TypedCoreCpiDischarge.lean#L3929).
+**Proof boundary:** [Pool binding](Percolator/Verify/TypedFrozenAndGenesis.lean#L230) · [Buffer authority binding](Percolator/Verify/TypedFrozenAndGenesis.lean#L241) · [Compiled share ledger](Percolator/Verify/TypedShareLedgerInsWithdraw.lean#L1435) · [Core/pool interleavings and loss accounting](Percolator/Verify/TypedCorePoolNavComplete.lean#L1489) · [Core insurance payment discharge](Percolator/Verify/TypedCoreCpiDischarge.lean#L3929).
 
 ### 9. Fee auction — `reward_module.so`
 
@@ -235,7 +235,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Limits:** The first 1,000 shares remain locked; pre-existing value can add unallocated shares. Deposits stop during wind-down or excessive fronting. Set minimum shares to limit rounding loss. Exiting with advances outstanding forfeits your portion of those advances. Deposit cooldowns remain even with zero queue delay; delayed exits cap upside while retaining downside. Resolution can write off outstanding fronting.
 
-**Proofs:** [Deposit floor](Percolator/Verify/TypedInsuranceSpecs.lean#L992) · [Slippage bound](Percolator/Verify/TypedInsSlippageAndNoSat.lean#L76) · [Payment formula](Percolator/Verify/TypedInsuranceSpecs.lean#L1412) · [Linked Core execution (#101)](Percolator/Verify/TypedCoreCpiDischarge.lean#L3929) · [Full payment witness](Percolator/Verify/TypedVaultCpiDischarge.lean#L1606) · [Loss-aware interleavings (#107)](Percolator/Verify/TypedCorePoolNavComplete.lean#L1741).
+**Proofs:** [Deposit floor](Percolator/Verify/TypedInsuranceSpecs.lean#L992) · [Slippage bound](Percolator/Verify/TypedInsSlippageAndNoSat.lean#L76) · [Payment formula](Percolator/Verify/TypedInsuranceSpecs.lean#L1412) · [Linked Core execution (#101)](Percolator/Verify/TypedCoreCpiDischarge.lean#L3929) · [Full payment witness](Percolator/Verify/TypedVaultCpiDischarge.lean#L1606) · [Loss-aware interleavings (#107)](Percolator/Verify/TypedCorePoolNavComplete.lean#L1489).
 
 ### 13. Can I share collateral across markets?
 
@@ -251,7 +251,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Limits:** Bad debt consumes buffer cash; an empty buffer can trigger wind-down. Pool shares do not prevent loss. Timing and Core transfer checks still apply.
 
-**Proofs:** [Bad-debt charge](Percolator/Verify/TypedKernelSpecs.lean#L1024) · [Direct withdrawal](Percolator/Verify/TypedVaultSpecs.lean#L1171) · [Payment existence](Percolator/Verify/TypedInsWithdrawPayment.lean#L353) · [Share burn](Percolator/Verify/TypedCorePoolNavComplete.lean#L1806) · [Buffer loss accounting](Percolator/Verify/TypedCorePoolNavComplete.lean#L1741).
+**Proofs:** [Bad-debt charge](Percolator/Verify/TypedKernelSpecs.lean#L1024) · [Direct withdrawal](Percolator/Verify/TypedVaultSpecs.lean#L1171) · [Payment existence](Percolator/Verify/TypedInsWithdrawPayment.lean#L353) · [Share burn](Percolator/Verify/TypedCorePoolNavComplete.lean#L1554) · [Buffer loss accounting](Percolator/Verify/TypedCorePoolNavComplete.lean#L1489).
 
 ### 14b. Can I collect auction proceeds?
 
@@ -267,7 +267,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Limits:** Half-equity headroom from a 10% state is shared among all LPs and assumes unchanged margin. Cash, losses, minimum locked shares, cooldowns, feed alignment and delayed caps still matter. A delayed witness paying one token from a particular open-leg fixture does not prove every vault can exit in every state.
 
-**Proofs:** [Post-deposit NAV](Percolator/Verify/TypedVaultDepositNavPost.lean#L1669) · [Open deposit witness (#108)](Percolator/Verify/TypedVaultDepositWitnessFinal.lean#L874) · [Entry cap](Percolator/Verify/TypedOracleAmmSpecs.lean#L97) · [Exit cap](Percolator/Verify/TypedCompanionSuite.lean#L948) · [Flat payment (#101)](Percolator/Verify/TypedVaultCpiDischarge.lean#L937) · [Withdrawal prices (#113)](Percolator/Verify/TypedVaultWithdrawSpotSafety.lean#L246) · [Delayed open-leg dispatcher payment (#114/#115)](Percolator/Verify/TypedVaultOpenDelayedFinal.lean#L415).
+**Proofs:** [Post-deposit NAV](Percolator/Verify/TypedVaultDepositNavPost.lean#L1482) · [Open deposit witness (#108)](Percolator/Verify/TypedVaultDepositWitnessFinal.lean#L874) · [Entry cap](Percolator/Verify/TypedOracleAmmSpecs.lean#L97) · [Exit cap](Percolator/Verify/TypedCompanionSuite.lean#L948) · [Flat payment (#101)](Percolator/Verify/TypedVaultCpiDischarge.lean#L937) · [Withdrawal prices (#113)](Percolator/Verify/TypedVaultWithdrawSpotSafety.lean#L246) · [Delayed open-leg dispatcher payment (#114/#115)](Percolator/Verify/TypedVaultOpenDelayedFinal.lean#L415).
 
 ### 15b. Can a market maker reduce inventory during an exit?
 
@@ -338,8 +338,8 @@ The newly closed user-story obligations #100–#104, #106, #108, #112 and #114/#
 | #104 | [Off-mark matcher/Core reducing execution](Percolator/Verify/TypedReduceOnlyOffMark.lean#L2856) retains explicit price, inventory and paying-side admission conditions. |
 | #105 | **In progress:** strict certification and per-binary SHA-256 ELF refinement composition. No completed production binary/deployment theorem is claimed. |
 | #106 | [Reward account-database trace](Percolator/Verify/TypedRewardAccountDbOpPres.lean#L1242), [SPL-burn settlement liveness](Percolator/Verify/TypedRewardAccountDbOpPres.lean#L1285), [wSOL-sink settlement liveness](Percolator/Verify/TypedRewardAccountDbOpPres.lean#L1320), [claim liveness](Percolator/Verify/TypedRewardAccountDbOpPres.lean#L1359) and [multi-transaction witness](Percolator/Verify/TypedRewardAccountDbFinal.lean#L291) cover the modeled auction environment. |
-| #107 | [All-live-op insurance/buffer laws](Percolator/Verify/TypedCoreLiveOpsDischarge.lean#L2842) and [pool interleavings](Percolator/Verify/TypedCorePoolNavComplete.lean#L1741) account for real buffer losses and fronting write-offs. |
-| #108 | [Final deposit NAV](Percolator/Verify/TypedVaultDepositNavPost.lean#L1669) and [open-position witness](Percolator/Verify/TypedVaultDepositWitnessFinal.lean#L874) connect Core credit to share-price bounds. |
+| #107 | [All-live-op insurance/buffer laws](Percolator/Verify/TypedCoreLiveOpsDischarge.lean#L2842) and [pool interleavings](Percolator/Verify/TypedCorePoolNavComplete.lean#L1489) account for real buffer losses and fronting write-offs. |
+| #108 | [Final deposit NAV](Percolator/Verify/TypedVaultDepositNavPost.lean#L1482) and [open-position witness](Percolator/Verify/TypedVaultDepositWitnessFinal.lean#L874) connect Core credit to share-price bounds. |
 | #109 | [Multi-DEX flat exit](Percolator/Verify/TypedMultiDexUnscopedExit.lean#L167) retains the covered DEX set and seed-domain assumptions. |
 | #110 | [Live multi-leg cash withdrawal](Percolator/Verify/TypedWithdrawOpenMultiLeg.lean#L1132) requires freshness, solvency and token-account conditions. |
 | #111 | [Matured queue protection](Percolator/Verify/TypedWithdrawQueueNiAgave.lean#L235) requires receipt non-writability and permitted other-activity premises. |

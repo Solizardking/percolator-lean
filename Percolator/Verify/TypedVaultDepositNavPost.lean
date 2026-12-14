@@ -37,6 +37,15 @@ private theorem bind_at {α β : Type} {m : SolanaM α} {f : α → SolanaM β}
     {s t : SvmState} {a : α} (run : m s = .ok a t) : (m >>= f) s = f a t := by
   simp only [Bind.bind, SolanaM.bind, run]
 
+private theorem frame_false_above {s t : SvmState} {x : Ptr}
+    (frame : SymFrame (fun _ => False) s t) (above : s.stackSp.toNat ≤ x.toNat) : t.mem x = s.mem x :=
+  frame.mem x (fun h => h.elim (fun low => False.elim (Nat.not_lt_of_ge above low)) False.elim)
+
+private theorem frame_false_u64 {s t : SvmState} {p : Ptr}
+    (frame : SymFrame (fun _ => False) s t) (above : s.stackSp.toNat ≤ p.toNat)
+    (nw : p.toNat + 8 ≤ 2 ^ 64) : t.readU64 p = s.readU64 p :=
+  frame.readU64_preserved above nw (fun _ _ h => h.elim)
+
 private theorem collateral_credit_tail_exists {s : SvmState} {dex pfl : AccountView} {amount : UInt64}
     (dexValid : SpanValid dex.dataPtr Dex.size) (pflValid : SpanValid pfl.dataPtr PflOff.size)
     (disj : spansDisjoint dex.dataPtr Dex.size pfl.dataPtr PflOff.size)
@@ -48,43 +57,34 @@ private theorem collateral_credit_tail_exists {s : SvmState} {dex pfl : AccountV
       let _ ← Dex.add_totalCapital dex.dataPtr amount
       let _ ← PortfolioHeader.add_capital pfl.dataPtr amount
       pure ()) s = .ok () t := by
-  have vbValid := dexValid.field_noWrap (off := Dex.vaultBalanceOff) (w := 8) (by decide)
-  have tcValid := dexValid.field_noWrap (off := Dex.totalCapitalOff) (w := 8) (by decide)
-  have cpValid := pflValid.field_noWrap (off := PflOff.capital) (w := 8) (by decide)
-  have vt : spansDisjoint (dex.dataPtr + Dex.vaultBalanceOff) 8
-      (dex.dataPtr + Dex.totalCapitalOff) 8 := by
+  have vb := dexValid.field_noWrap (off := Dex.vaultBalanceOff) (w := 8) (by decide)
+  have tc := dexValid.field_noWrap (off := Dex.totalCapitalOff) (w := 8) (by decide)
+  have cp := pflValid.field_noWrap (off := PflOff.capital) (w := 8) (by decide)
+  have vt : spansDisjoint (dex.dataPtr + Dex.vaultBalanceOff) 8 (dex.dataPtr + Dex.totalCapitalOff) 8 := by
     unfold spansDisjoint
-    rw [vbValid.1, tcValid.1]
+    rw [vb.1, tc.1]
     change dex.dataPtr.toNat + 88 + 8 ≤ dex.dataPtr.toNat + 96 ∨
       dex.dataPtr.toNat + 96 + 8 ≤ dex.dataPtr.toNat + 88
     omega
-  have dexCapital : spansDisjoint dex.dataPtr Dex.size (pfl.dataPtr + PflOff.capital) 8 :=
+  have dexCap : spansDisjoint dex.dataPtr Dex.size (pfl.dataPtr + PflOff.capital) 8 :=
     spansDisjoint_symm (spansDisjoint_sub_left pflValid (by decide) (spansDisjoint_symm disj))
-  have vc : spansDisjoint (dex.dataPtr + Dex.vaultBalanceOff) 8 (pfl.dataPtr + PflOff.capital) 8 :=
-    spansDisjoint_sub_left dexValid (by decide) dexCapital
-  have tc : spansDisjoint (dex.dataPtr + Dex.totalCapitalOff) 8 (pfl.dataPtr + PflOff.capital) 8 :=
-    spansDisjoint_sub_left dexValid (by decide) dexCapital
   let t1 := s.writeU64 (dex.dataPtr + Dex.vaultBalanceOff)
     (s.readU64 (dex.dataPtr + Dex.vaultBalanceOff) + amount)
-  have r1 : t1.readU64 (dex.dataPtr + Dex.totalCapitalOff) =
-      s.readU64 (dex.dataPtr + Dex.totalCapitalOff) :=
-    readU64_writeU64_disjoint_span _ _ _ _ vbValid.2.1 tcValid.2.1 vt
+  have r1 : t1.readU64 (dex.dataPtr + Dex.totalCapitalOff) = s.readU64 (dex.dataPtr + Dex.totalCapitalOff) :=
+    readU64_writeU64_disjoint_span _ _ _ _ vb.2.1 tc.2.1 vt
   let t2 := t1.writeU64 (dex.dataPtr + Dex.totalCapitalOff)
     (t1.readU64 (dex.dataPtr + Dex.totalCapitalOff) + amount)
   have r2 : t2.readU64 (pfl.dataPtr + PflOff.capital) = s.readU64 (pfl.dataPtr + PflOff.capital) := by
     change (t1.writeU64 _ _).readU64 _ = _
-    rw [readU64_writeU64_disjoint_span _ _ _ _ tcValid.2.1 cpValid.2.1 tc]
-    exact readU64_writeU64_disjoint_span _ _ _ _ vbValid.2.1 cpValid.2.1 vc
-  have h1 := fwd_addU64AtErr dex.dataPtr Dex.vaultBalanceOff amount Err.arithmeticOverflow s
-    vaultRoom vbValid.2.1
+    rw [readU64_writeU64_disjoint_span _ _ _ _ tc.2.1 cp.2.1 (spansDisjoint_sub_left dexValid (by decide) dexCap)]
+    exact readU64_writeU64_disjoint_span _ _ _ _ vb.2.1 cp.2.1 (spansDisjoint_sub_left dexValid (by decide) dexCap)
+  have h1 := fwd_addU64AtErr dex.dataPtr Dex.vaultBalanceOff amount Err.arithmeticOverflow s vaultRoom vb.2.1
   have h2 := fwd_addU64AtErr dex.dataPtr Dex.totalCapitalOff amount Err.arithmeticOverflow t1
-    (by
-      rw [r1]
-      exact totalRoom) tcValid.2.1
+    (by rw [r1]
+        exact totalRoom) tc.2.1
   have h3 := fwd_addU64AtErr pfl.dataPtr PflOff.capital amount Err.arithmeticOverflow t2
-    (by
-      rw [r2]
-      exact capitalRoom) cpValid.2.1
+    (by rw [r2]
+        exact capitalRoom) cp.2.1
   unfold Dex.add_vaultBalance Dex.add_totalCapital PortfolioHeader.add_capital
   rw [bind_at h1.run, bind_at h2.run, bind_at h3.run]
   exact ⟨_, rfl⟩
@@ -122,61 +122,44 @@ theorem core_collateral_handler_exists {s : SvmState} (I : CoreDepositInputs s)
     ∃ t, Core.VaultOps.handleDepositCollateral ACC_MEM_LO s = .ok () t := by
   rcases H with ⟨len, signer, wd, wp, ownedDex, ownedPfl, dexKey, vaultMint, positive, distinct,
     transfer, transferRoom, callerSigner, dexAvoid, vaultRoom, totalRoom, capitalRoom⟩
-  have pflValid := I.valid
-  have dexValid := I.dexValid
-  have disj := I.disj
-  have pflAvoid := I.avoid
   obtain ⟨⟨⟩, t, exec, balances⟩ := tokenTransferChecked_succeeds transfer transferRoom callerSigner
   have frame := exec.mem
-  have dexRead : t.readU64 (I.dex.dataPtr + Dex.vaultBalanceOff) =
-      s.readU64 (I.dex.dataPtr + Dex.vaultBalanceOff) := by
-    exact frame.readU64_outside dexValid (by decide) (fun x hx =>
-      dexAvoid x (dexValid.inSpan_sub (by decide) hx))
-  have totalRead : t.readU64 (I.dex.dataPtr + Dex.totalCapitalOff) =
-      s.readU64 (I.dex.dataPtr + Dex.totalCapitalOff) := by
-    exact frame.readU64_outside dexValid (by decide) (fun x hx =>
-      dexAvoid x (dexValid.inSpan_sub (by decide) hx))
+  have dexKeep {off : Ptr} (fit : off.toNat + 8 ≤ Dex.size.toNat) :
+      t.readU64 (I.dex.dataPtr + off) = s.readU64 (I.dex.dataPtr + off) :=
+    frame.readU64_outside I.dexValid fit (fun x hx => dexAvoid x (I.dexValid.inSpan_sub fit hx))
   have capRead : t.readU64 (I.pfl.dataPtr + PflOff.capital) =
       s.readU64 (I.pfl.dataPtr + PflOff.capital) := by
-    apply frame.readU64_outside pflValid (by decide)
+    apply frame.readU64_outside I.valid (by decide)
     intro x hx dirty
-    apply pflAvoid x (pflValid.inSpan_sub (by decide) hx)
+    apply I.avoid x (I.valid.inSpan_sub (by decide) hx)
     rcases dirty with src | dst
     · apply Or.inr
       apply Or.inl
-      change (I.token.dataPtr + 64).toNat ≤ x.toNat ∧
-        x.toNat < (I.token.dataPtr + 64).toNat + 8 at src
-      change (I.token.dataPtr + 64).toNat ≤ x.toNat ∧
-        x.toNat < (I.token.dataPtr + 64).toNat + 65
+      change (I.token.dataPtr + 64).toNat ≤ x.toNat ∧ x.toNat < (I.token.dataPtr + 64).toNat + 8 at src
+      change (I.token.dataPtr + 64).toNat ≤ x.toNat ∧ x.toNat < (I.token.dataPtr + 64).toNat + 65
       omega
     · exact Or.inr (Or.inr (Or.inl dst))
-  obtain ⟨post, finish⟩ := collateral_credit_tail_exists dexValid pflValid disj
-    (by
-      rw [dexRead]
-      exact vaultRoom)
-    (by
-      rw [totalRead]
-      exact totalRoom)
-    (by
-      rw [capRead]
-      exact capitalRoom)
-  have signedRun : (AccountView.requireSigner I.owner) s = .ok () s := by
-    svm_fwd_run
-  have dexWritable : (AccountView.requireWritable I.dex) s = .ok () s := by
-    svm_fwd_run
-  have pflWritable : (AccountView.requireWritable I.pfl) s = .ok () s := by
-    svm_fwd_run
+  obtain ⟨post, finish⟩ := collateral_credit_tail_exists I.dexValid I.valid I.disj
+    (by rw [dexKeep (off := Dex.vaultBalanceOff) (by decide)]
+        exact vaultRoom)
+    (by rw [dexKeep (off := Dex.totalCapitalOff) (by decide)]
+        exact totalRoom)
+    (by rw [capRead]
+        exact capitalRoom)
+  have rs : (AccountView.requireSigner I.owner) s = .ok () s := by svm_fwd_run
+  have rw1 : (AccountView.requireWritable I.dex) s = .ok () s := by svm_fwd_run
+  have rw2 : (AccountView.requireWritable I.pfl) s = .ok () s := by svm_fwd_run
   unfold Core.VaultOps.handleDepositCollateral
   rw [bind_at I.unpack]
   dsimp only
-  rw [bind_at (require_succeeds _ _ s (by simpa only [decide_eq_true_eq] using len))]
-  rw [bind_at signedRun, bind_at dexWritable, bind_at pflWritable]
-  rw [bind_at ownedDex, bind_at ownedPfl, bind_at dexKey, bind_at vaultMint, bind_at distinct]
-  rw [bind_at (show loadU64 I.ix.ptr 1 s = .ok (s.readU64 (I.ix.ptr + 1)) s from rfl)]
-  rw [bind_at (require_succeeds _ _ s (by simpa only [decide_eq_true_eq] using positive))]
-  rw [bind_at (show Dex.get_decimals I.dex.dataPtr s =
-    .ok (s.readU8 (I.dex.dataPtr + Dex.decimalsOff)) s from rfl)]
-  rw [bind_at exec.run]
+  rw [bind_at (require_succeeds _ _ s (by simpa only [decide_eq_true_eq] using len)),
+    bind_at rs, bind_at rw1, bind_at rw2, bind_at ownedDex, bind_at ownedPfl, bind_at dexKey,
+    bind_at vaultMint, bind_at distinct,
+    bind_at (show loadU64 I.ix.ptr 1 s = .ok (s.readU64 (I.ix.ptr + 1)) s from rfl),
+    bind_at (require_succeeds _ _ s (by simpa only [decide_eq_true_eq] using positive)),
+    bind_at (show Dex.get_decimals I.dex.dataPtr s =
+      .ok (s.readU8 (I.dex.dataPtr + Dex.decimalsOff)) s from rfl),
+    bind_at exec.run]
   exact ⟨post, finish⟩
 
 /-- Valid collateral input constructs a successful opcode 6 Core dispatch. -/
@@ -268,33 +251,27 @@ theorem loadFreshPvNav_of_scan_zero
     let nav := u.readU64 (pfl.dataPtr + PflOff.capital) +
       u.readU64 (pfl.dataPtr + PflOff.totalLockedMm)
     loadFreshPvNav vData pfl perc mCtx slot 1 s = .ok (nav, nav) u := by
-  have hk : pubkeyEq pfl.keyPtr (vData + PvOff.vaultPortfolio) s = .ok true s := by
-    apply (pubkeyEq_ok_iff ..).mpr
-    exact ⟨by simp only [key, decide_true], rfl⟩
-  have ho : pubkeyEq pfl.ownerPtr perc.keyPtr s = .ok true s := by
-    apply (pubkeyEq_ok_iff ..).mpr
-    exact ⟨by simp only [owner, decide_true], rfl⟩
-  unfold loadFreshPvNav
-  rw [bind_at hk, bind_at (require_succeeds true VErr.pflMismatch s rfl)]
-  rw [bind_at ho, bind_at (require_succeeds true Err.illegalOwner s rfl)]
-  rw [bind_at (show AccountView.dataLen pfl s = .ok PflOff.size s from by
+  have pkOk {a b : Ptr} (h : readPubkey s a = readPubkey s b) : pubkeyEq a b s = .ok true s :=
+    (pubkeyEq_ok_iff ..).mpr ⟨by simp only [h, decide_true], rfl⟩
+  have hLen : AccountView.dataLen pfl s = .ok PflOff.size s := by
     change SvmStep.ok (s.readU64 (pfl + ABI.accDataLenOffset)) s = _
-    rw [len])]
-  rw [bind_at (require_succeeds (PflOff.size == PflOff.size) Err.invalidAccountData s (by decide))]
-  rw [bind_at (show loadU32 pfl.dataPtr PflOff.magic s = .ok MAGIC_PORTFOLIO s from by
+    rw [len]
+  have hMag : loadU32 pfl.dataPtr PflOff.magic s = .ok MAGIC_PORTFOLIO s := by
     change SvmStep.ok (s.readU32 (pfl.dataPtr + PflOff.magic)) s = _
-    rw [magic])]
-  rw [bind_at (require_succeeds (MAGIC_PORTFOLIO == MAGIC_PORTFOLIO) PErr.invalidMagic s (by decide)),
-    bind_at scan]
-  rw [bind_at (show loadU64 pfl.dataPtr PflOff.capital u =
-    .ok (u.readU64 (pfl.dataPtr + PflOff.capital)) u from rfl)]
-  rw [bind_at (show loadU64 pfl.dataPtr PflOff.totalLockedMm u =
-    .ok (u.readU64 (pfl.dataPtr + PflOff.totalLockedMm)) u from rfl)]
-  rw [bind_at (checkedAdd64_succeeds _ _ u room)]
-  rw [bind_at (checkedAdd64_succeeds _ 0 u (by
-    simpa only [UInt64.toNat_zero, Nat.add_zero] using
-      (u.readU64 (pfl.dataPtr + PflOff.capital) +
-        u.readU64 (pfl.dataPtr + PflOff.totalLockedMm)).toNat_lt))]
+    rw [magic]
+  unfold loadFreshPvNav
+  rw [bind_at (pkOk key), bind_at (require_succeeds true VErr.pflMismatch s rfl),
+    bind_at (pkOk owner), bind_at (require_succeeds true Err.illegalOwner s rfl),
+    bind_at hLen, bind_at (require_succeeds (PflOff.size == PflOff.size) Err.invalidAccountData s (by decide)),
+    bind_at hMag, bind_at (require_succeeds (MAGIC_PORTFOLIO == MAGIC_PORTFOLIO) PErr.invalidMagic s (by decide)),
+    bind_at scan,
+    bind_at (show loadU64 pfl.dataPtr PflOff.capital u = .ok (u.readU64 (pfl.dataPtr + PflOff.capital)) u from rfl),
+    bind_at (show loadU64 pfl.dataPtr PflOff.totalLockedMm u =
+      .ok (u.readU64 (pfl.dataPtr + PflOff.totalLockedMm)) u from rfl),
+    bind_at (checkedAdd64_succeeds _ _ u room),
+    bind_at (checkedAdd64_succeeds _ 0 u (by
+      simpa only [UInt64.toNat_zero, Nat.add_zero] using
+        (u.readU64 (pfl.dataPtr + PflOff.capital) + u.readU64 (pfl.dataPtr + PflOff.totalLockedMm)).toNat_lt))]
   simp only [UInt64.add_zero]
   rfl
 
@@ -515,73 +492,12 @@ theorem linked_core_committed_portfolio_preserved
   have inside := portfolio_byte_in_span valid fit
   exact Nat.le_trans hi (Nat.le_trans valid.1 inside.1)
 
-/-- Compose portfolio byte preservation through the transfer tail's real table allocation
-    and staged linked invocation. All extra premises describe the pre-call layout. -/
-theorem deposit_tail_portfolio_preserved {s t : SvmState}
-    {pp dex pfl owner token mint vault tp : AccountView} {amount : UInt64} {vData : Ptr}
-    (layout : DepositSupplyLayout s vData [dex, pfl, owner, token, mint, vault, tp])
-    (valid : SpanValid pfl.dataPtr PflOff.size)
-    (len : s.readU64 (pfl + ABI.accDataLenOffset) = PflOff.size)
-    (run : depositTransferTail pp dex pfl owner token mint vault tp amount s = .ok () t) :
-    ∃ table u,
-      let L := depositLayout (table.stackSp - 1208) dex pfl owner token mint vault tp
-      CpiForwardSpec table u t L.call pp ⟨table.stackSp - 1208 + 1120, 9⟩ L.entries L.views 1208 ∧
-      (LinkedCoreDepositInputs table u L pp pfl amount →
-        PortfolioCommitGeometry u.mem (L.call.inv u) pfl →
-        ∀ off : Nat, off < PflOff.size.toNat → off < 88 ∨ 96 ≤ off →
-          t.mem (pfl.dataPtr + UInt64.ofNat off) = s.mem (pfl.dataPtr + UInt64.ofNat off)) := by
-  obtain ⟨table, u, frame, step, _, _, spec, _, _⟩ :=
-    deposit_tail_spec layout.room layout.nonzero layout.headers run
-  have hi : table.stackSp.toNat ≤ STACK_MEM_HI.toNat := Nat.le_trans step.2 layout.room.2
-  have header := WireAuto.CpiBufAuto.inAccMem_hdr_dataLen
-    (layout.headers pfl (by simp))
-  have tableLen : table.readU64 (pfl + ABI.accDataLenOffset) = PflOff.size := by
-    refine (frame.readU64_preserved (Nat.le_trans layout.room.2 header.1)
-      (Nat.le_of_lt header.2) (fun _ _ h => h.elim)).trans len
-  refine ⟨table, u, spec, ?_⟩
-  intro I G off fit outside
-  have committed := linked_core_committed_portfolio_preserved I G spec hi valid tableLen off fit outside
-  refine committed.trans (frame.mem _ ?_)
-  have inside := portfolio_byte_in_span valid fit
-  rintro (low | impossible)
-  · have above := Nat.le_trans layout.room.2 (Nat.le_trans valid.1 inside.1)
-    omega
-  · exact impossible
-
-/-- Trailing-market bytes outside all forwarded account windows survive the complete
-    transfer tail, including stack staging and the actual syscall writeback. -/
-theorem deposit_tail_byte_outside {s t : SvmState}
-    {pp dex pfl owner token mint vault tp : AccountView} {amount : UInt64} {vData x : Ptr}
-    (layout : DepositSupplyLayout s vData [dex, pfl, owner, token, mint, vault, tp])
-    (above : STACK_MEM_HI.toNat ≤ x.toNat)
-    (outside : ¬ CpiCommitted.CpiFoot s [dex, pfl, owner, token, mint, vault, tp] x)
-    (run : depositTransferTail pp dex pfl owner token mint vault tp amount s = .ok () t) :
-    t.mem x = s.mem x := by
-  obtain ⟨table, u, frame, step, _, _, spec, _, _⟩ :=
-    deposit_tail_spec layout.room layout.nonzero layout.headers run
-  have hi : table.stackSp.toNat ≤ STACK_MEM_HI.toNat := Nat.le_trans step.2 layout.room.2
-  have lengths (a : AccountView) (ha : a ∈ [dex, pfl, owner, token, mint, vault, tp]) :
-      table.readU64 (a + ABI.accDataLenOffset) = s.readU64 (a + ABI.accDataLenOffset) := by
-    have header := WireAuto.CpiBufAuto.inAccMem_hdr_dataLen (layout.headers a ha)
-    exact frame.readU64_preserved (Nat.le_trans layout.room.2 header.1) (Nat.le_of_lt header.2)
-      (fun _ _ h => h.elim)
-  have committed : t.mem x = table.mem x := by
-    have stackAbove : STACK_MEM_HI.toNat ≤ x.toNat :=
-      above
-    apply CpiCommitted.preserve_outside_cpiFoot spec.wire spec.frame hi stackAbove layout.headers
-    · intro a ha
-      rw [lengths a ha]
-      exact layout.nowrap a ha
-    · intro ⟨a, ha, low, high⟩
-      apply outside
-      refine ⟨a, ha, low, ?_⟩
-      rwa [lengths a ha] at high
-  refine committed.trans (frame.mem x ?_)
-  rintro (low | impossible)
-  · have bound := layout.room.2
-    have gap : STACK_MEM_HI.toNat ≤ ACC_MEM_LO.toNat := by decide
-    omega
-  · exact impossible
+private theorem tail_header_len {s table : SvmState} {a : AccountView}
+    (frame : SymFrame (fun _ => False) s table) (hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
+    (hdr : WireAuto.CpiBufAuto.inAccMem a 88) :
+    table.readU64 (a + ABI.accDataLenOffset) = s.readU64 (a + ABI.accDataLenOffset) :=
+  let d := WireAuto.CpiBufAuto.inAccMem_hdr_dataLen hdr
+  frame_false_u64 frame (Nat.le_trans hi d.1) (Nat.le_of_lt d.2)
 
 /-- Capital credit and all non-capital portfolio bytes refer to the same staged invocation
     and the same committed post-state. This avoids independently choosing two CPI witnesses. -/
@@ -608,26 +524,58 @@ theorem deposit_tail_portfolio_credit {s t : SvmState}
   obtain ⟨table, u, frame, step, tailMeta, cfg, spec, staged, bytes⟩ :=
     deposit_tail_spec layout.room layout.nonzero layout.headers run
   have hi : table.stackSp.toNat ≤ STACK_MEM_HI.toNat := Nat.le_trans step.2 layout.room.2
-  have header := WireAuto.CpiBufAuto.inAccMem_hdr_dataLen (layout.headers pfl (by simp))
-  have tableLen : table.readU64 (pfl + ABI.accDataLenOffset) = PflOff.size := by
-    refine (frame.readU64_preserved (Nat.le_trans layout.room.2 header.1)
-      (Nat.le_of_lt header.2) (fun _ _ h => h.elim)).trans len
-  refine ⟨table, u, spec, frame, step, tailMeta, cfg, staged, bytes, ?_⟩
-  intro I G
+  have tableLen : table.readU64 (pfl + ABI.accDataLenOffset) = PflOff.size :=
+    (tail_header_len frame layout.room.2 (layout.headers pfl (by simp))).trans len
+  refine ⟨table, u, spec, frame, step, tailMeta, cfg, staged, bytes, fun I G => ?_⟩
   have credit := I.credit spec hi
-  have cap : table.readU64 (pfl.dataPtr + PflOff.capital) = s.readU64 (pfl.dataPtr + PflOff.capital) :=
-    frame.readU64_preserved (Nat.le_trans layout.room.2 I.capitalMem.1)
-      (Nat.le_of_lt I.capitalMem.2) (fun _ _ h => h.elim)
-  rw [cap] at credit
-  refine ⟨credit.1, credit.2, ?_⟩
-  intro off fit outside
-  have kept := linked_core_committed_portfolio_preserved I G spec hi valid tableLen off fit outside
-  refine kept.trans (frame.mem _ ?_)
-  have inside := portfolio_byte_in_span valid fit
-  rintro (low | impossible)
-  · have above := Nat.le_trans layout.room.2 (Nat.le_trans valid.1 inside.1)
-    omega
-  · exact impossible
+  rw [frame_false_u64 frame (Nat.le_trans layout.room.2 I.capitalMem.1) (Nat.le_of_lt I.capitalMem.2)] at credit
+  refine ⟨credit.1, credit.2, fun off fit outside =>
+    (linked_core_committed_portfolio_preserved I G spec hi valid tableLen off fit outside).trans
+      (frame_false_above frame (Nat.le_trans layout.room.2
+        (Nat.le_trans valid.1 (portfolio_byte_in_span valid fit).1)))⟩
+
+/-- Compose portfolio byte preservation through the transfer tail's real table allocation
+    and staged linked invocation. All extra premises describe the pre-call layout. -/
+theorem deposit_tail_portfolio_preserved {s t : SvmState}
+    {pp dex pfl owner token mint vault tp : AccountView} {amount : UInt64} {vData : Ptr}
+    (layout : DepositSupplyLayout s vData [dex, pfl, owner, token, mint, vault, tp])
+    (valid : SpanValid pfl.dataPtr PflOff.size)
+    (len : s.readU64 (pfl + ABI.accDataLenOffset) = PflOff.size)
+    (run : depositTransferTail pp dex pfl owner token mint vault tp amount s = .ok () t) :
+    ∃ table u,
+      let L := depositLayout (table.stackSp - 1208) dex pfl owner token mint vault tp
+      CpiForwardSpec table u t L.call pp ⟨table.stackSp - 1208 + 1120, 9⟩ L.entries L.views 1208 ∧
+      (LinkedCoreDepositInputs table u L pp pfl amount →
+        PortfolioCommitGeometry u.mem (L.call.inv u) pfl →
+        ∀ off : Nat, off < PflOff.size.toNat → off < 88 ∨ 96 ≤ off →
+          t.mem (pfl.dataPtr + UInt64.ofNat off) = s.mem (pfl.dataPtr + UInt64.ofNat off)) := by
+  obtain ⟨table, u, spec, _, _, _, _, _, _, h⟩ := deposit_tail_portfolio_credit layout valid len run
+  exact ⟨table, u, spec, fun I G => (h I G).2.2⟩
+
+/-- Trailing-market bytes outside all forwarded account windows survive the complete
+    transfer tail, including stack staging and the actual syscall writeback. -/
+theorem deposit_tail_byte_outside {s t : SvmState}
+    {pp dex pfl owner token mint vault tp : AccountView} {amount : UInt64} {vData x : Ptr}
+    (layout : DepositSupplyLayout s vData [dex, pfl, owner, token, mint, vault, tp])
+    (above : STACK_MEM_HI.toNat ≤ x.toNat)
+    (outside : ¬ CpiCommitted.CpiFoot s [dex, pfl, owner, token, mint, vault, tp] x)
+    (run : depositTransferTail pp dex pfl owner token mint vault tp amount s = .ok () t) :
+    t.mem x = s.mem x := by
+  obtain ⟨table, u, frame, step, _, _, spec, _, _⟩ :=
+    deposit_tail_spec layout.room layout.nonzero layout.headers run
+  have lengths (a : AccountView) (ha : a ∈ [dex, pfl, owner, token, mint, vault, tp]) :=
+    tail_header_len frame layout.room.2 (layout.headers a ha)
+  have committed : t.mem x = table.mem x := by
+    apply CpiCommitted.preserve_outside_cpiFoot spec.wire spec.frame
+      (Nat.le_trans step.2 layout.room.2) above layout.headers
+    · intro a ha
+      rw [lengths a ha]
+      exact layout.nowrap a ha
+    · intro ⟨a, ha, low, high⟩
+      apply outside
+      refine ⟨a, ha, low, ?_⟩
+      rwa [lengths a ha] at high
+  exact committed.trans (frame_false_above frame (Nat.le_trans layout.room.2 above))
 
 /-- Agreement on a valid account-memory span. The direction is post-state to pre-state. -/
 structure RegionAgreement (s t : SvmState) (base len : Ptr) : Prop where
@@ -663,6 +611,20 @@ theorem readKey {s t : SvmState} {base len off : Ptr}
 
 end RegionAgreement
 
+private theorem mem_at_nat_off {s t : SvmState} {base len x : Ptr}
+    (valid : SpanValid base len) (hx : inSpan base len x)
+    (h : t.mem (base + UInt64.ofNat (x.toNat - base.toNat)) =
+      s.mem (base + UInt64.ofNat (x.toNat - base.toNat))) : t.mem x = s.mem x := by
+  have addr : base + UInt64.ofNat (x.toNat - base.toNat) = x := by
+    apply UInt64.toNat_inj.mp
+    have bound := valid.2
+    have lower := hx.1
+    have upper := hx.2
+    have xlt := x.toNat_lt
+    rw [u64_add_ofNat_toNat_noWrap (by omega)]
+    omega
+  rwa [addr] at h
+
 private theorem linked_core_committed_header_preserved
     {s u t : SvmState} {L : CpiBufLayout} {perc pfl : AccountView}
     {ix : LeanSVM.ByteSlice} {reserve : Nat} {amount : UInt64}
@@ -672,7 +634,6 @@ private theorem linked_core_committed_header_preserved
     (hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
     (valid : SpanValid pfl 88) :
     RegionAgreement s t pfl 88 := by
-  have width : (88 : UInt64).toNat = 88 := rfl
   have success := spec.ok.success
   rw [I.handler] at success
   obtain ⟨cs, ct, marshal, _, run, proposalEq⟩ :=
@@ -680,31 +641,28 @@ private theorem linked_core_committed_header_preserved
       u.mem (proposal L.call u) (L.call.inv u) I.program success
   obtain ⟨CI, pflEq, _⟩ := I.inputs cs marshal
   have fields := marshalCpiCalleeState_fields marshal
-  have policy : CpiPolicyAgave (bytesToPubkey cs.callerProgramId) cs.cpiHandler := by
-    rw [fields.2.2.2.2.2]
-    exact defaultCpiHandler_satisfies_cpiPolicyAgave _
+  have policy : CpiPolicyAgave (bytesToPubkey cs.callerProgramId) cs.cpiHandler :=
+    fields.2.2.2.2.2 ▸ defaultCpiHandler_satisfies_cpiPolicyAgave _
   have frame := core_collateral_nav_frame CI.unpack policy CI.room CI.transfer CI.tokenDisj
     (core_dispatch_deposit_is_handler CI.parseIx CI.opcode run)
+  have width : (88 : UInt64).toNat = 88 := rfl
   have copied (n : Nat) (fit : n < 88) :
       t.mem (pfl + UInt64.ofNat n) = s.mem (pfl + UInt64.ofNat n) := by
     have addr : (pfl + UInt64.ofNat n).toNat = pfl.toNat + n :=
-      u64_add_ofNat_toNat_noWrap (by
-        have bound := valid.2
-        omega)
-    have original : STACK_MEM_HI.toNat ≤ (pfl + UInt64.ofNat n).toNat := by
-      rw [addr]
-      exact Nat.le_trans valid.1 (Nat.le_add_right _ _)
+      u64_add_ofNat_toNat_noWrap (by have bound := valid.2
+                                     omega)
+    have orig := spec.wire.above (pfl + UInt64.ofNat n)
+      (Nat.le_trans hi (addr ▸ Nat.le_trans valid.1 (Nat.le_add_right _ _)))
     rw [spec.ok.writeback (pfl + UInt64.ofNat n), proposalEq, G.target ct n fit]
     split
     · split
-      · exact spec.wire.above _ (Nat.le_trans hi original)
-      · rename_i after
+      · exact orig
+      · have add := u64_add_ofNat_toNat_noWrap
+          (a := accPtr ACC_MEM_LO (cpiCalleeAccSpecs u.mem (L.call.inv u)) 1) (k := n)
+          (by have bound := G.valid.2
+              omega)
         have calleeInside : inSpan CI.pfl 88 (CI.pfl + UInt64.ofNat n) := by
           rw [pflEq]
-          have add := u64_add_ofNat_toNat_noWrap
-            (a := accPtr ACC_MEM_LO (cpiCalleeAccSpecs u.mem (L.call.inv u)) 1) (k := n) (by
-              have bound := G.valid.2
-              omega)
           unfold inSpan
           rw [add]
           omega
@@ -719,27 +677,14 @@ private theorem linked_core_committed_header_preserved
             omega
           · exact G.separate cs marshal CI pflEq _ calleeInside dirty
         rw [← pflEq, kept, pflEq, G.source cs marshal n (by omega) fit]
-        exact spec.wire.above _ (Nat.le_trans hi original)
-    · exact spec.wire.above _ (Nat.le_trans hi original)
-  refine ⟨valid, ?_⟩
-  intro x hx
-  let n := x.toNat - pfl.toNat
-  have fit : n < 88 := by
-    have lower := hx.1
-    have upper := hx.2
-    change pfl.toNat ≤ x.toNat at lower
-    change x.toNat < pfl.toNat + 88 at upper
-    omega
-  have addr : pfl + UInt64.ofNat n = x := by
-    apply UInt64.toNat_inj.mp
-    rw [u64_add_ofNat_toNat_noWrap (by
-      have bound := valid.2
-      omega)]
-    have lower := hx.1
-    have xBound := x.toNat_lt
-    dsimp only [n]
-    omega
-  simpa only [addr] using copied n fit
+        exact orig
+    · exact orig
+  refine ⟨valid, fun x hx => mem_at_nat_off valid hx (copied (x.toNat - pfl.toNat) ?_)⟩
+  have lower := hx.1
+  have upper := hx.2
+  change pfl.toNat ≤ x.toNat at lower
+  change x.toNat < pfl.toNat + 88 at upper
+  omega
 
 /-- Convert the committed byte readback to any fitting region avoiding the capital word. -/
 theorem portfolio_noncapital_region {s t : SvmState} {base off width : Ptr}
@@ -749,39 +694,16 @@ theorem portfolio_noncapital_region {s t : SvmState} {base off width : Ptr}
     (kept : ∀ n : Nat, n < PflOff.size.toNat → n < 88 ∨ 96 ≤ n →
       t.mem (base + UInt64.ofNat n) = s.mem (base + UInt64.ofNat n)) :
     RegionAgreement s t (base + off) width := by
-  refine ⟨valid.subspan fit, ?_⟩
-  intro x hx
-  have field := valid.field_noWrap fit
+  refine ⟨valid.subspan fit, fun x hx => ?_⟩
   have whole := valid.inSpan_sub fit hx
-  let n := x.toNat - base.toNat
-  have hn : n < PflOff.size.toNat := by
-    have lower := whole.1
-    have upper := whole.2
-    omega
-  have address : base + UInt64.ofNat n = x := by
-    apply UInt64.toNat_inj.mp
-    have nv : (UInt64.ofNat n).toNat = n := by
-      change n % 2 ^ 64 = n
-      apply Nat.mod_eq_of_lt
-      exact Nat.lt_trans hn (by decide)
-    rw [UInt64.toNat_add, nv, Nat.mod_eq_of_lt (by
-      have bound := valid.2
-      omega)]
-    have lower := whole.1
-    dsimp only [n]
-    omega
-  have avoid : n < 88 ∨ 96 ≤ n := by
-    have lower := hx.1
-    have upper := hx.2
-    rw [field.1] at lower upper
-    rcases outside with before | after
-    · left
-      dsimp only [n]
-      omega
-    · right
-      dsimp only [n]
-      omega
-  simpa only [address] using kept n hn avoid
+  have field := valid.field_noWrap fit
+  have lower := whole.1
+  have upper := whole.2
+  have xl := hx.1
+  have xu := hx.2
+  rw [field.1] at xl xu
+  exact mem_at_nat_off valid whole (kept (x.toNat - base.toNat) (by omega)
+    (outside.elim (fun h => Or.inl (by omega)) (fun h => Or.inr (by omega))))
 
 /-- Every leg lies beyond capital, including all reserved bytes in the leg slot. -/
 theorem portfolio_leg_region {s t : SvmState} {base j : Ptr}
@@ -798,13 +720,12 @@ theorem portfolio_leg_region {s t : SvmState} {base j : Ptr}
     change (144 + j.toNat * 104) % 2 ^ 64 = 144 + j.toNat * 104
     exact Nat.mod_eq_of_lt (by omega)
   rw [UInt64.add_assoc]
-  apply portfolio_noncapital_region valid ?_ ?_ kept
-  · rw [off]
-    change 144 + j.toNat * 104 + 104 ≤ 976
-    omega
-  · right
-    rw [off]
-    omega
+  exact portfolio_noncapital_region valid
+    (by rw [off]
+        change 144 + j.toNat * 104 + 104 ≤ 976
+        omega)
+    (Or.inr (by rw [off]
+                omega)) kept
 
 open Percolator.Verify.TypedVaultWithdrawFull in
 /-- The complete live-market freshness predicate transports across preserved leg and market bytes. -/
@@ -945,31 +866,23 @@ theorem loadFreshPvNav_of_fresh_credit
   obtain ⟨t, scan, frame⟩ :=
     Percolator.Verify.TypedVaultWithdrawFull.scanPvPflPosPnlLoop_ok
       pflMem percMem headers markets count ctxBound 8 0 0 s1 rfl ctxAbove room
-      ctxStart ctxKey ctxCount cursors nondup fresh (by
-        simp only [UInt64.toNat_zero, pnl, Nat.add_zero]
-        decide)
+      ctxStart ctxKey ctxCount cursors nondup fresh (by simp only [UInt64.toNat_zero, pnl, Nat.add_zero]
+                                                        decide)
   have scanZero : scanPvPflPosPnlLoop pfl.dataPtr mCtx slot 0 0 1 s1 = .ok 0 t := by
-    simpa only [pnl, UInt64.toNat_zero, Nat.add_zero,
-      show UInt64.ofNat 0 = (0 : UInt64) from rfl] using scan
-  have cap := frame.readU64 (WireAuto.CpiBufAuto.inAccMem_sub pflMem
-    (off := PflOff.capital) (w := 8) (by decide))
-  have mm := frame.readU64 (WireAuto.CpiBufAuto.inAccMem_sub pflMem
-    (off := PflOff.totalLockedMm) (w := 8) (by decide))
+    simpa only [pnl, UInt64.toNat_zero, Nat.add_zero, show UInt64.ofNat 0 = (0 : UInt64) from rfl] using scan
+  have cap := frame.readU64 (WireAuto.CpiBufAuto.inAccMem_sub pflMem (off := PflOff.capital) (w := 8) (by decide))
+  have mm := frame.readU64 (WireAuto.CpiBufAuto.inAccMem_sub pflMem (off := PflOff.totalLockedMm) (w := 8) (by decide))
   have total : (t.readU64 (pfl.dataPtr + PflOff.capital)).toNat +
       (t.readU64 (pfl.dataPtr + PflOff.totalLockedMm)).toNat = navDep.toNat + amount.toNat := by
     rw [cap, mm, credit, locked, nav]
     omega
   have bound : (t.readU64 (pfl.dataPtr + PflOff.capital)).toNat +
-      (t.readU64 (pfl.dataPtr + PflOff.totalLockedMm)).toNat < 2 ^ 64 := by
-    rw [total]
-    exact fit
+      (t.readU64 (pfl.dataPtr + PflOff.totalLockedMm)).toNat < 2 ^ 64 := total ▸ fit
   have value : t.readU64 (pfl.dataPtr + PflOff.capital) +
       t.readU64 (pfl.dataPtr + PflOff.totalLockedMm) = navDep + amount := by
     apply UInt64.toNat_inj.mp
-    rw [UInt64.toNat_add, Nat.mod_eq_of_lt bound, total,
-      UInt64.toNat_add, Nat.mod_eq_of_lt fit]
-  refine ⟨t, ?_⟩
-  simpa only [value] using loadFreshPvNav_of_scan_zero key owner len magic scanZero bound
+    rw [UInt64.toNat_add, Nat.mod_eq_of_lt bound, total, UInt64.toNat_add, Nat.mod_eq_of_lt fit]
+  exact ⟨t, by simpa only [value] using loadFreshPvNav_of_scan_zero key owner len magic scanZero bound⟩
 
 open Percolator.Verify.TypedVaultWithdrawFull in
 /-- Finite account and leg conditions consumed by the strict NAV scan. -/
@@ -1017,28 +930,23 @@ theorem NavScanInputs.preserved {s t : SvmState} {vData slot : Ptr}
     {pfl perc : AccountView} {mkts : List AccountView}
     (I : NavScanInputs s vData pfl perc mkts slot)
     (A : NavByteAgreement s t vData pfl perc mkts) : NavScanInputs t vData pfl perc mkts slot := by
-  have key := A.header.readKey (off := ABI.accKeyOffset) (by decide)
-  have owner := A.header.readKey (off := ABI.accOwnerOffset) (by decide)
-  have vaultKey : readPubkey t (vData + PvOff.vaultPortfolio) =
-      readPubkey s (vData + PvOff.vaultPortfolio) := by
-    simpa only [UInt64.add_zero] using A.vaultKey.readKey (off := 0) (by decide)
-  have program : readPubkey t perc.keyPtr = readPubkey s perc.keyPtr := by
-    simpa only [UInt64.add_zero] using A.program.readKey (off := 0) (by decide)
   have magic := portfolio_noncapital_region A.valid (off := PflOff.magic) (width := 4)
     (by decide) (Or.inl (by decide)) A.portfolio
-  refine ⟨key.trans (I.key.trans vaultKey.symm), owner.trans (I.owner.trans program.symm),
-    (A.header.readU64 (off := ABI.accDataLenOffset) (by decide)).trans I.len,
-    ?_, I.pflMem, I.percMem, I.headers, I.markets, I.count, ?_,
+  have vk : readPubkey t (vData + PvOff.vaultPortfolio) = readPubkey s (vData + PvOff.vaultPortfolio) := by
+    simpa only [UInt64.add_zero] using A.vaultKey.readKey (off := 0) (by decide)
+  have pk : readPubkey t perc.keyPtr = readPubkey s perc.keyPtr := by
+    simpa only [UInt64.add_zero] using A.program.readKey (off := 0) (by decide)
+  have mag : t.readU32 (pfl.dataPtr + PflOff.magic) = s.readU32 (pfl.dataPtr + PflOff.magic) := by
+    simpa only [UInt64.add_zero] using magic.readU32 (off := 0) (by decide)
+  refine ⟨(A.header.readKey (off := ABI.accKeyOffset) (by decide)).trans (I.key.trans vk.symm),
+    (A.header.readKey (off := ABI.accOwnerOffset) (by decide)).trans (I.owner.trans pk.symm),
+    (A.header.readU64 (off := ABI.accDataLenOffset) (by decide)).trans I.len, mag.trans I.magic,
+    I.pflMem, I.percMem, I.headers, I.markets, I.count, fun m hm => ?_,
     portfolio_fresh_preserved A.valid A.portfolio A.program A.headers A.markets I.fresh,
     (portfolio_pnl_preserved A.valid A.portfolio 0).trans I.pnl⟩
-  · have read : t.readU32 (pfl.dataPtr + PflOff.magic) =
-        s.readU32 (pfl.dataPtr + PflOff.magic) := by
-      simpa only [UInt64.add_zero] using magic.readU32 (off := 0) (by decide)
-    exact read.trans I.magic
-  · intro m hm
-    have read : t.readU8 m = s.readU8 m := by
-      simpa only [UInt64.add_zero] using (A.headers m hm).readU8 (off := 0) (by decide)
-    exact read.trans (I.nondup m hm)
+  have rd : t.readU8 m = s.readU8 m := by
+    simpa only [UInt64.add_zero] using (A.headers m hm).readU8 (off := 0) (by decide)
+  exact rd.trans (I.nondup m hm)
 
 open Percolator.Verify.TypedVaultWithdrawFull in
 /-- Allocate and initialize the same three context words used by the deposit pricing prefix. -/
@@ -1054,10 +962,6 @@ def evalFreshPvNav (vData : Ptr) (pfl perc : AccountView) (mkts : List AccountVi
     (slot : UInt64) : SolanaM (UInt64 × UInt64) := do
   let ctx ← freshNavContext perc mkts
   loadFreshPvNav vData pfl perc ctx slot 1
-
-private theorem freshNavContext_exists (s : SvmState) (perc : AccountView) (mkts : List AccountView) :
-    ∃ ctx t, freshNavContext perc mkts s = .ok ctx t := by
-  exact ⟨_, _, rfl⟩
 
 open Percolator.Verify.TypedVaultWithdrawFull in
 private theorem freshNavContext_spec {s t : SvmState} {perc : AccountView}
@@ -1077,75 +981,20 @@ private theorem freshNavContext_spec {s t : SvmState} {perc : AccountView}
   have addr : ctx_1.toNat + 24 = s.stackSp.toNat := halloc
   have upper := room.2
   have lower := room.1
-  refine ⟨frame, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · omega
-  · rw [sp]
-    exact Nat.le_refl _
-  · constructor
-    · rw [sp]
-      omega
-    · rw [sp]
-      omega
-  · svm_frame_close
-  · svm_frame_close
-  · svm_frame_close
-  · have memFrame : MemStackOr s t (fun _ => False) := by
-      intro x outside
-      apply frame.mem x
-      rintro (low | impossible)
-      · apply outside (Or.inl (Nat.lt_of_lt_of_le low room.2))
-      · exact impossible
-    apply TrailCursors.mem_frame memFrame mkts headers
-    · intro m hm x hx impossible
-      exact impossible
-    · exact cursors
+  refine ⟨frame, by omega, sp ▸ Nat.le_refl _,
+    ⟨by rw [sp]
+        omega,
+     by rw [sp]
+        omega⟩,
+    by svm_frame_close, by svm_frame_close, by svm_frame_close,
+    TrailCursors.mem_frame (frame.to_memStackOr upper) mkts headers (fun _ _ _ _ h => h) cursors⟩
 
 /-- Stack scratch writes preserve any account region. -/
 private theorem stack_region {s t : SvmState} {base len : Ptr}
     (frame : SymFrame (fun _ => False) s t)
     (hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
-    (valid : SpanValid base len) : RegionAgreement s t base len := by
-  refine ⟨valid, fun x hx => frame.mem x ?_⟩
-  rintro (low | impossible)
-  · have above := valid.1
-    have lower := hx.1
-    omega
-  · exact impossible
-
-open Percolator.Verify.TypedVaultWithdrawFull in
-/-- Fresh context allocation preserves all validation and finite freshness inputs. -/
-theorem evalFreshPvNav_of_scan {s : SvmState} {vData slot : Ptr}
-    {pfl perc : AccountView} {mkts : List AccountView} {nav : UInt64}
-    (I : NavScanInputs s vData pfl perc mkts slot)
-    (header : SpanValid pfl 88)
-    (vaultKey : SpanValid (vData + PvOff.vaultPortfolio) 32)
-    (room : MathSpecs.StackRoom s 216)
-    (cursors : TrailCursors (trailStartOf mkts) mkts s)
-    (value : nav.toNat = (s.readU64 (pfl.dataPtr + PflOff.capital)).toNat +
-      (s.readU64 (pfl.dataPtr + PflOff.totalLockedMm)).toNat) :
-    ∃ t, evalFreshPvNav vData pfl perc mkts slot s = .ok (nav, nav) t := by
-  obtain ⟨ctx, u, run⟩ := freshNavContext_exists s perc mkts
-  obtain ⟨frame, C⟩ := freshNavContext_spec room cursors I.headers run
-  have region : ∀ {base len}, SpanValid base len → RegionAgreement s u base len :=
-    stack_region frame room.2
-  have valid : SpanValid pfl.dataPtr PflOff.size := I.pflMem
-  have A : NavByteAgreement s u vData pfl perc mkts := by
-    refine ⟨valid, ?_, region header, region vaultKey, region I.percMem,
-      fun m hm => region (I.headers m hm), fun m hm => region (I.markets m hm)⟩
-    intro n hn _
-    exact (region valid).bytes _ (portfolio_byte_in_span valid hn)
-  have J := I.preserved A
-  have cap := (region valid).readU64 (off := PflOff.capital) (by decide)
-  have locked := (region valid).readU64 (off := PflOff.totalLockedMm) (by decide)
-  obtain ⟨t, navRun⟩ := loadFreshPvNav_of_fresh_credit (amount := 0) J.key J.owner J.len J.magic
-    J.pflMem J.percMem J.headers J.markets J.count C.bound C.above C.room
-    C.start C.key C.count C.cursors J.nondup J.fresh J.pnl value
-    (by simp only [cap, UInt64.toNat_zero, Nat.add_zero]) locked
-    (by simpa only [UInt64.toNat_zero, Nat.add_zero] using nav.toNat_lt)
-  refine ⟨t, ?_⟩
-  unfold evalFreshPvNav
-  rw [bind_at run]
-  simpa only [UInt64.add_zero] using navRun
+    (valid : SpanValid base len) : RegionAgreement s t base len :=
+  ⟨valid, fun _ hx => frame_false_above frame (Nat.le_trans hi (Nat.le_trans valid.1 hx.1))⟩
 
 /-- Reevaluate NAV on the actual credited state using byte preservation to replay all
     finite validation and scan conditions. Only capital changes, by the exact deposit amount. -/
@@ -1171,6 +1020,35 @@ theorem loadFreshPvNav_post_deposit
   exact loadFreshPvNav_of_fresh_credit post.key post.owner post.len post.magic
     post.pflMem post.percMem post.headers post.markets post.count C.bound C.above C.room
     C.start C.key C.count C.cursors post.nondup post.fresh post.pnl nav credit locked fit
+
+open Percolator.Verify.TypedVaultWithdrawFull in
+/-- Fresh context allocation preserves all validation and finite freshness inputs. -/
+theorem evalFreshPvNav_of_scan {s : SvmState} {vData slot : Ptr}
+    {pfl perc : AccountView} {mkts : List AccountView} {nav : UInt64}
+    (I : NavScanInputs s vData pfl perc mkts slot)
+    (header : SpanValid pfl 88)
+    (vaultKey : SpanValid (vData + PvOff.vaultPortfolio) 32)
+    (room : MathSpecs.StackRoom s 216)
+    (cursors : TrailCursors (trailStartOf mkts) mkts s)
+    (value : nav.toNat = (s.readU64 (pfl.dataPtr + PflOff.capital)).toNat +
+      (s.readU64 (pfl.dataPtr + PflOff.totalLockedMm)).toNat) :
+    ∃ t, evalFreshPvNav vData pfl perc mkts slot s = .ok (nav, nav) t := by
+  obtain ⟨ctx, u, run⟩ : ∃ ctx t, freshNavContext perc mkts s = .ok ctx t := ⟨_, _, rfl⟩
+  obtain ⟨frame, C⟩ := freshNavContext_spec room cursors I.headers run
+  have region : ∀ {base len}, SpanValid base len → RegionAgreement s u base len := stack_region frame room.2
+  have valid : SpanValid pfl.dataPtr PflOff.size := I.pflMem
+  have A : NavByteAgreement s u vData pfl perc mkts :=
+    ⟨valid, fun n hn _ => (region valid).bytes _ (portfolio_byte_in_span valid hn),
+      region header, region vaultKey, region I.percMem,
+      fun m hm => region (I.headers m hm), fun m hm => region (I.markets m hm)⟩
+  have cap := (region valid).readU64 (off := PflOff.capital) (by decide)
+  obtain ⟨t, navRun⟩ := loadFreshPvNav_post_deposit (amount := 0) I A C value
+    (by simp only [cap, UInt64.toNat_zero, Nat.add_zero])
+    (by simpa only [UInt64.toNat_zero, Nat.add_zero] using nav.toNat_lt)
+  refine ⟨t, ?_⟩
+  unfold evalFreshPvNav
+  rw [bind_at run]
+  simpa only [UInt64.add_zero] using navRun
 
 private theorem RegionAgreement.nextCursor {s t : SvmState} {a nxt : AccountView}
     (A : RegionAgreement s t a 88) (run : nextCursor a s = .ok nxt s) :
@@ -1215,9 +1093,8 @@ private theorem margin_frame {eff oi raw mark bps floor result : UInt64} {s t : 
   svm_symexec +split h
   all_goals
     refine ⟨by svm_frame_close, ?_⟩
-    first
-      | exact hstack.mono (by omega)
-      | simpa only [hpost] using MathSpecs.StackStep.refl s 16
+    first | exact hstack.mono (by omega)
+          | simpa only [hpost] using MathSpecs.StackStep.refl s 16
 
 private theorem verify_leg_frame {m lp key slot rem : UInt64} {mode : UInt8} {s t : SvmState}
     (room : 24 ≤ s.stackSp.toNat)
@@ -1232,7 +1109,7 @@ private theorem verify_leg_frame {m lp key slot rem : UInt64} {mode : UInt8} {s 
       | exact ⟨by svm_frame_close, hstack.mono (by omega)⟩
       | unfold SolanaM.fail at h
         cases h
-      | have hp : 0 < rem.toNat := UInt64.lt_iff_toNat_lt.mp ‹rem > 0›
+      | have hp := UInt64.lt_iff_toNat_lt.mp ‹rem > 0›
         have le : (1 : UInt64) ≤ rem := UInt64.le_iff_toNat_le.mpr (by
           change 1 ≤ rem.toNat
           omega)
@@ -1259,16 +1136,14 @@ private theorem scan_frame {fData mCtx slot idx acc result : UInt64} {mode : UIn
           rw [UInt64.toNat_add]
           change (idx.toNat + 1) % 2 ^ 64 = idx.toNat + 1
           exact Nat.mod_eq_of_lt (by omega)
-        have dec : 8 - (idx + 1).toNat < n := by omega
-        obtain ⟨hRF, hRS⟩ := ih _ dec h rfl (by
+        obtain ⟨hRF, hRS⟩ := ih _ (by omega) h rfl (by
           first
             | have hs := hstack.1
               omega
             | omega)
         refine ⟨by svm_frame_close, ?_⟩
-        first
-          | exact (hstack.trans hRS).mono (by omega)
-          | exact hRS.mono (by omega)
+        first | exact (hstack.trans hRS).mono (by omega)
+              | exact hRS.mono (by omega)
 
 private theorem nav_frame {vData mCtx slot : UInt64} {pfl perc : AccountView}
     {mode : UInt8} {result : UInt64 × UInt64} {s t : SvmState}
@@ -1279,35 +1154,10 @@ private theorem nav_frame {vData mCtx slot : UInt64} {pfl perc : AccountView}
   svm_symexec h using [scan_frame]
   exact ⟨by svm_frame_close, hstack⟩
 
-open Percolator.OracleAdapter
-
-private theorem pure_scale64 (a b : UInt64) : PureM (scaleU64ToE6 a b) := by
-  unfold scaleU64ToE6
-  exact SvmPeel.PureOp.pureM
-private theorem pure_scale64c (a b : UInt64) : PureM (scaleU64ToE6Ceil a b) := by
-  haveI : ∀ a b, SvmPeel.PureOp (scaleU64ToE6 a b) := fun a b => ⟨pure_scale64 a b⟩
-  unfold scaleU64ToE6Ceil
-  exact SvmPeel.PureOp.pureM
-private theorem pure_div128 (a b c : UInt64) : PureM (divU128By64 a b c) := by
-  unfold divU128By64
-  exact SvmPeel.PureOp.pureM
-private theorem pure_div128c (a b c : UInt64) : PureM (divU128By64Ceil a b c) := by
-  haveI : ∀ a b c, SvmPeel.PureOp (divU128By64 a b c) := fun a b c => ⟨pure_div128 a b c⟩
-  unfold divU128By64Ceil
-  exact SvmPeel.PureOp.pureM
-private theorem pure_scale128 (a b c : UInt64) : PureM (scaleU128ToE6 a b c) := by
-  haveI : ∀ a b, SvmPeel.PureOp (scaleU64ToE6 a b) := fun a b => ⟨pure_scale64 a b⟩
-  haveI : ∀ a b c, SvmPeel.PureOp (divU128By64 a b c) := fun a b c => ⟨pure_div128 a b c⟩
-  unfold scaleU128ToE6
-  exact SvmPeel.PureOp.pureM
+open Percolator.OracleAdapter in
 private theorem oracle_pure (feed : AccountView) (a b c : Ptr) (ft : UInt8) (p q : Bool) (m cs ct : UInt64) :
-  PureM (parseOracleFeed feed a b c ft p q m cs ct) := by
-  haveI : ∀ a b, SvmPeel.PureOp (scaleU64ToE6 a b) := fun a b => ⟨pure_scale64 a b⟩
-  haveI : ∀ a b, SvmPeel.PureOp (scaleU64ToE6Ceil a b) := fun a b => ⟨pure_scale64c a b⟩
-  haveI : ∀ a b c, SvmPeel.PureOp (divU128By64 a b c) := fun a b c => ⟨pure_div128 a b c⟩
-  haveI : ∀ a b c, SvmPeel.PureOp (divU128By64Ceil a b c) := fun a b c => ⟨pure_div128c a b c⟩
-  haveI : ∀ a b c, SvmPeel.PureOp (scaleU128ToE6 a b c) := fun a b c => ⟨pure_scale128 a b c⟩
-  unfold parseOracleFeed
+    PureM (parseOracleFeed feed a b c ft p q m cs ct) := by
+  unfold parseOracleFeed scaleU128ToE6 scaleU64ToE6Ceil scaleU64ToE6 divU128By64Ceil divU128By64
   dsimp only
   repeat'
     first
@@ -1322,8 +1172,7 @@ private theorem pair_frame {vData ammData : Ptr} {perc mkt feed : AccountView}
   haveI : ∀ feed key owner fid kind pin stale age slot ts,
       SvmPeel.PureOp (OracleAdapter.parseOracleFeed feed key owner fid kind pin stale age slot ts) :=
     fun f k o i t p st a sl ts => ⟨oracle_pure f k o i t p st a sl ts⟩
-  haveI : ∀ d mid idx count,
-      SvmPeel.PureOp (OracleAmmMatcher.findAmmMarketSlotLoop d mid idx count) :=
+  haveI : ∀ d mid idx count, SvmPeel.PureOp (OracleAmmMatcher.findAmmMarketSlotLoop d mid idx count) :=
     fun d m i c => ⟨Percolator.Verify.TypedOracleAmmSpecs.pure_findAmmMarketSlotLoop d m i c⟩
   unfold pvDepositPairAligned at h
   svm_symexec h using [PercolatorVault.requireNonDup]
@@ -1341,13 +1190,11 @@ private theorem pairs_frame {vData ammData : Ptr} {perc : AccountView}
     svm_symexec +split h using [pair_frame]
     all_goals first
       | exact ⟨by svm_frame_close, by simpa only [hpost] using MathSpecs.StackStep.refl s _⟩
-      | have hp : 0 < rem.toNat := UInt64.lt_iff_toNat_lt.mp ‹rem > 0›
+      | have hp := UInt64.lt_iff_toNat_lt.mp ‹rem > 0›
         have le : (1 : UInt64) ≤ rem := UInt64.le_iff_toNat_le.mpr (by
           change 1 ≤ rem.toNat
           omega)
-        have next : (rem - 1).toNat = rem.toNat - 1 := by
-          rw [UInt64.toNat_sub_of_le _ _ le]
-          rfl
+        have next : (rem - 1).toNat = rem.toNat - 1 := UInt64.toNat_sub_of_le _ _ le
         obtain ⟨hRF, hRS⟩ := ih _ (by omega) h rfl (by
           have hs := hstack.1
           omega)
@@ -1370,8 +1217,7 @@ private theorem spot_frame {vData mCtx : Ptr} {pfl perc : AccountView} {s t : Sv
     (h : pvCheckDepositSpotAligned vData pfl perc mCtx false s = .ok () t) :
     SymFrame (fun _ => False) s t ∧
       MathSpecs.StackStep s t (40 + 8 * (s.readU64 (mCtx + 16)).toNat) := by
-  haveI : ∀ cur rem, SvmPeel.PureOp (pvSkipAccounts cur rem) :=
-    fun c r => ⟨skip_pure c r⟩
+  haveI : ∀ cur rem, SvmPeel.PureOp (pvSkipAccounts cur rem) := fun c r => ⟨skip_pure c r⟩
   unfold pvCheckDepositSpotAligned at h
   svm_symexec +split h using [PercolatorVault.requireNonDup, OracleAdapter.getClockSlotAndTs]
   all_goals first
@@ -1389,9 +1235,8 @@ private theorem receipt_frame {vault receipt depositor : AccountView} {magic : U
   svm_symexec +split h using [Percolator.Verify.TypedVaultAmmRewards.pvInitDepositReceipt]
   all_goals
     refine ⟨by svm_frame_close, ?_⟩
-    first
-      | exact hstack
-      | simpa only [hpost] using MathSpecs.StackStep.refl s 0
+    first | exact hstack
+          | simpa only [hpost] using MathSpecs.StackStep.refl s 0
 
 private theorem clock_frame {s t : SvmState} {slot : UInt64} (room : 40 ≤ s.stackSp.toNat)
     (h : PercolatorVault.getClockSlot s = .ok slot t) :
@@ -1400,27 +1245,19 @@ private theorem clock_frame {s t : SvmState} {slot : UInt64} (room : 40 ≤ s.st
   svm_symexec h
   exact ⟨by svm_frame_close, hstack⟩
 
-private theorem count_pure (vData : Ptr) (pfl : AccountView) (n : UInt64) :
-    PureM (pvDepositMktCount vData pfl n) := by
-  unfold pvDepositMktCount
-  exact SvmPeel.PureOp.pureM
-
 private theorem context_frame {s t : SvmState} {n ctx : UInt64} {perc : AccountView}
     (room : 24 ≤ s.stackSp.toNat)
     (h : Percolator.Verify.TypedVaultAmmRewards.pvNavCtx n perc s = .ok ctx t) :
     SymFrame (fun _ => False) s t ∧ MathSpecs.StackStep s t 24 ∧
-      ctx = s.stackSp - 24 ∧ t.stackSp = ctx ∧
-      t.readU64 (ctx + 8) = keyPtr perc ∧ t.readU64 (ctx + 16) = n := by
+      ctx = s.stackSp - 24 ∧ t.stackSp = ctx ∧ t.readU64 (ctx + 16) = n := by
   unfold Percolator.Verify.TypedVaultAmmRewards.pvNavCtx
     Percolator.Verify.TypedVaultAmmRewards.withNavCtx at h
   svm_symexec +split h
   all_goals
     subst ctx
-    refine ⟨by svm_frame_close, hstack, hctx_1, ?_, ?_, ?_⟩
-    · rw [hs₄, hs₃, hs₂, hs₁]
-      rfl
-    · svm_frame_close
-    · svm_frame_close
+    refine ⟨by svm_frame_close, hstack, hctx_1, ?_, by svm_frame_close⟩
+    rw [hs₄, hs₃, hs₂, hs₁]
+    rfl
 
 private theorem pricing_prefix_frame
     {s ready sC sM pre navOut aligned : SvmState}
@@ -1434,56 +1271,39 @@ private theorem pricing_prefix_frame
     (hNav : loadFreshPvNav vault.dataPtr pfl perc mCtx slot 1 pre = .ok (nav, nav) navOut)
     (hSpot : pvCheckDepositSpotAligned vault.dataPtr pfl perc mCtx false navOut = .ok () aligned) :
     SymFrame (inSpan receipt.dataPtr PvRecOff.size) s aligned := by
+  have rm := layout.room
   obtain ⟨rF, rS⟩ := receipt_frame layout.receiptValid hReceipt
-  obtain ⟨cF, cS⟩ := clock_frame (by
-    have := rS.1
-    have := layout.room
-    omega) hClock
-  have same : sM = sC := count_pure vault.dataPtr pfl n sC nMkts sM hCount
+  have rSp := rS.1
+  obtain ⟨cF, cS⟩ := clock_frame (by omega) hClock
+  have cSp := cS.1
+  have same : sM = sC := SvmPeel.PureOp.pureM (m := pvDepositMktCount vault.dataPtr pfl n) sC nMkts sM hCount
   subst sM
-  obtain ⟨xF, xS, xAddr, xSp, xKey, xCount⟩ := context_frame (by
-    have := rS.1
-    have := cS.1
-    have := layout.room
-    omega) hCtx
-  obtain ⟨nF, nS⟩ := nav_frame (by
-    have := rS.1
-    have := cS.1
-    have := xS.1
-    have := layout.room
-    omega) hNav
+  obtain ⟨xF, xS, xAddr, xSp, xCount⟩ := context_frame (by omega) hCtx
+  have xSp_le := xS.1
+  obtain ⟨nF, nS⟩ := nav_frame (by omega) hNav
+  have nSp := nS.1
   have ctxNat : mCtx.toNat + 24 = sC.stackSp.toNat := by
-    rw [xAddr, UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr (by
-      have := rS.1
-      have := cS.1
-      have := layout.room
+    rw [xAddr, u64_sub_toNat_noWrap (by
       change 24 ≤ sC.stackSp.toNat
-      omega))]
-    have := rS.1
-    have := cS.1
-    have := layout.room
+      omega)]
     change sC.stackSp.toNat - 24 + 24 = sC.stackSp.toNat
     omega
-  have word (off : Ptr) (fit : off.toNat + 8 ≤ 24) :
-      navOut.readU64 (mCtx + off) = pre.readU64 (mCtx + off) := by
-    have limit := UInt64.toNat_lt sC.stackSp
-    have add : (mCtx + off).toNat = mCtx.toNat + off.toNat := by
-      rw [UInt64.toNat_add, Nat.mod_eq_of_lt (by omega)]
-    exact nF.readU64_preserved (by
-      rw [xSp, add]
-      omega) (by omega) (fun _ _ h => h.elim)
-  have navCount : navOut.readU64 (mCtx + 16) = nMkts := (word 16 (by decide)).trans xCount
-  obtain ⟨aF, aS⟩ := spot_frame (by
+  have lim := UInt64.toNat_lt sC.stackSp
+  have add16 : (mCtx + 16).toNat = mCtx.toNat + 16 := by
+    rw [UInt64.toNat_add, Nat.mod_eq_of_lt (by
+      change mCtx.toNat + 16 < 2 ^ 64
+      omega)]
+    rfl
+  have navCount : navOut.readU64 (mCtx + 16) = nMkts :=
+    (frame_false_u64 nF (by
+      rw [xSp, add16]
+      omega) (by
+      rw [add16]
+      omega)).trans xCount
+  obtain ⟨aF, _⟩ := spot_frame (by
     rw [navCount]
-    have := rS.1
-    have := cS.1
-    have := xS.1
-    have := nS.1
-    have := layout.room
     omega) hSpot
-  have before := ((rF.trans_false_right cF).trans_false_right xF).trans_false_right nF
-  have after := before.trans_false_right aF
-  exact after
+  exact (((rF.trans_false_right cF).trans_false_right xF).trans_false_right nF).trans_false_right aF
 
 structure DepositPricingTrace (input : Ptr) (s : SvmState) where
   n : UInt64
@@ -1581,28 +1401,21 @@ private theorem nav_agreement_of_transfer {input : Ptr} {s post t : SvmState}
       omega
     · exact geo.receipt x read receipt
     · exact geo.vault x read vault
-  have external (x : Ptr) (above : STACK_MEM_HI.toNat ≤ x.toNat)
-      (read : NavExternalByte T.vault.dataPtr T.pfl T.perc mkts x) : t.mem x = s.mem x :=
-    (deposit_tail_byte_outside supply above (geo.forwarded x read) run).trans
-      (before x above (Or.inr (Or.inr read)))
   have region {base len : Ptr} (valid : SpanValid base len)
       (read : ∀ x, inSpan base len x → NavExternalByte T.vault.dataPtr T.pfl T.perc mkts x) :
       RegionAgreement s t base len :=
-    ⟨valid, fun x hx => external x (Nat.le_trans valid.1 hx.1) (read x hx)⟩
-  refine ⟨layout.portfolioValid, ?_, ⟨geo.header, fun x hx =>
+    ⟨valid, fun x hx =>
+      (deposit_tail_byte_outside supply (Nat.le_trans valid.1 hx.1) (geo.forwarded x (read x hx)) run).trans
+        (before x (Nat.le_trans valid.1 hx.1) (Or.inr (Or.inr (read x hx))))⟩
+  refine ⟨layout.portfolioValid, fun n fit outside => ?_, ⟨geo.header, fun x hx =>
       (header.bytes x hx).trans (before x (Nat.le_trans geo.header.1 hx.1) (Or.inr (Or.inl hx)))⟩,
     region geo.vaultKey (fun _ h => Or.inl h),
-    region ⟨scan.percMem.1, scan.percMem.2⟩ (fun _ h => Or.inr (Or.inl h)), ?_, ?_⟩
-  · intro n fit outside
-    have inside := portfolio_byte_in_span layout.portfolioValid fit
-    exact (portfolio n fit outside).trans
-      (before _ (Nat.le_trans layout.portfolioValid.1 inside.1) (Or.inl inside))
-  · intro m hm
-    exact region ⟨(scan.headers m hm).1, (scan.headers m hm).2⟩
-      (fun _ h => Or.inr (Or.inr ⟨m, hm, Or.inl h⟩))
-  · intro m hm
-    exact region ⟨(scan.markets m hm).1, (scan.markets m hm).2⟩
-      (fun _ h => Or.inr (Or.inr ⟨m, hm, Or.inr h⟩))
+    region ⟨scan.percMem.1, scan.percMem.2⟩ (fun _ h => Or.inr (Or.inl h)),
+    fun m hm => region ⟨(scan.headers m hm).1, (scan.headers m hm).2⟩ (fun _ h => Or.inr (Or.inr ⟨m, hm, Or.inl h⟩)),
+    fun m hm => region ⟨(scan.markets m hm).1, (scan.markets m hm).2⟩ (fun _ h => Or.inr (Or.inr ⟨m, hm, Or.inr h⟩))⟩
+  exact (portfolio n fit outside).trans (before _
+    (Nat.le_trans layout.portfolioValid.1 (portfolio_byte_in_span layout.portfolioValid fit).1)
+    (Or.inl (portfolio_byte_in_span layout.portfolioValid fit)))
 
 private theorem dispatch_pricing_mint {input : Ptr} {s s1 : SvmState}
     (T : DepositPricingTrace input s)
@@ -1738,17 +1551,13 @@ theorem dispatch_spot_no_dilution_final_nav
   have pricingFrame := before_transfer_frame T layout count room mul applyRun
   have postLen : sPost.readU64 (T.pfl + ABI.accDataLenOffset) = PflOff.size := by
     have field := geometry.header.field_noWrap (off := ABI.accDataLenOffset) (w := 8) (by decide)
-    have above : s.stackSp.toNat ≤ (T.pfl + ABI.accDataLenOffset).toNat := by
-      rw [field.1]
-      exact Nat.le_trans beforeRoom.2 (Nat.le_trans geometry.header.1 (Nat.le_add_right _ _))
     have read := pricingFrame.readU64_preserved
-      above field.2.1
-      (fun x hx dirty => by
-        have inside := geometry.header.inSpan_sub (off := ABI.accDataLenOffset) (by decide) hx
-        have relevant : inSpan T.pfl.dataPtr PflOff.size x ∨
-            inSpan T.pfl 88 x ∨ NavExternalByte T.vault.dataPtr T.pfl T.perc mkts x :=
-          Or.inr (Or.inl inside)
-        exact dirty.elim (geometry.receipt x relevant) (geometry.vault x relevant))
+      (Nat.le_trans beforeRoom.2 (field.1 ▸ Nat.le_trans geometry.header.1 (Nat.le_add_right _ _))) field.2.1
+      (fun x hx dirty =>
+        let rel : inSpan T.pfl.dataPtr PflOff.size x ∨ inSpan T.pfl 88 x ∨
+            NavExternalByte T.vault.dataPtr T.pfl T.perc mkts x :=
+          Or.inr (Or.inl (geometry.header.inSpan_sub (off := ABI.accDataLenOffset) (by decide) hx))
+        dirty.elim (geometry.receipt x rel) (geometry.vault x rel))
     exact read.trans scan.len
   obtain ⟨table, u, spec, frame, step, tailMeta, cfg, staged, bytes, effects⟩ :=
     deposit_tail_portfolio_credit supplyLayout layout.portfolioValid postLen transferred
@@ -1760,23 +1569,18 @@ theorem dispatch_spot_no_dilution_final_nav
   have tableHi := Nat.le_trans step.2 supplyLayout.room.2
   have header := linked_core_committed_header_preserved core headerGeometry spec tableHi geometry.header
   have postHeader : RegionAgreement sPost s1 T.pfl 88 := ⟨geometry.header, fun x hx =>
-    (header.bytes x hx).trans (frame.mem x (by
-      rintro (low | impossible)
-      · have lower := hx.1
-        have above := geometry.header.1
-        have upper := supplyLayout.room.2
-        omega
-      · exact impossible))⟩
+    (header.bytes x hx).trans (frame_false_above frame (Nat.le_trans supplyLayout.room.2
+      (Nat.le_trans geometry.header.1 hx.1)))⟩
   have agreement := nav_agreement_of_transfer T layout supplyLayout scan geometry beforeRoom
     pricingFrame transferred postHeader portfolio
   obtain ⟨before, preNav⟩ := evalFreshPvNav_of_scan scan agreement.header.valid
     agreement.vaultKey.valid beforeRoom cursors nav
   have navBefore : vaultNavNat s T.pfl = T.nav.toNat := nav.symm
-  have lockedRegion := portfolio_noncapital_region agreement.valid
-    (off := PflOff.totalLockedMm) (width := 8) (by decide) (Or.inl (by decide)) agreement.portfolio
   have locked : s1.readU64 (T.pfl.dataPtr + PflOff.totalLockedMm) =
       s.readU64 (T.pfl.dataPtr + PflOff.totalLockedMm) := by
-    simpa only [UInt64.add_zero] using lockedRegion.readU64 (off := 0) (by decide)
+    simpa only [UInt64.add_zero] using (portfolio_noncapital_region agreement.valid
+      (off := PflOff.totalLockedMm) (width := 8) (by decide) (Or.inl (by decide))
+      agreement.portfolio).readU64 (off := 0) (by decide)
   have navAfter : vaultNavNat s1 T.pfl = T.nav.toNat + (s.readU64 (T.ix.ptr + 1)).toNat := by
     unfold vaultNavNat
     rw [credit.2, locked, nav]
@@ -1789,80 +1593,53 @@ theorem dispatch_spot_no_dilution_final_nav
   obtain ⟨after, postNav⟩ := evalFreshPvNav_of_scan (scan.preserved agreement)
     agreement.header.valid agreement.vaultKey.valid afterRoom
     (trailCursors_preserved agreement.headers cursors) postValue
-  refine ⟨before, after, preNav, postNav, supply, credit.1, ?_, ?_, ?_⟩
-  · rw [navBefore]
-    exact noOvermint
+  refine ⟨before, after, preNav, postNav, supply, credit.1,
+    navBefore ▸ noOvermint, ?_, ?_⟩
   · rw [navBefore, navAfter, supplyNat]
     exact incumbent
   · rw [navAfter, supplyNat]
     exact redemption
 
-private def witCells (off : Nat) (bs : List UInt8) : List (Nat × UInt8) :=
-  bs.zipIdx off |>.map fun (b, i) => (i, b)
-
-private def witU32cells (off : Nat) (v : UInt32) : List (Nat × UInt8) :=
-  witCells off [v.toUInt8, (v >>> 8).toUInt8, (v >>> 16).toUInt8, (v >>> 24).toUInt8]
-
-private def witU64cells (off : Nat) (v : UInt64) : List (Nat × UInt8) :=
-  witCells off (u64ToLeBytes v)
-
-private def witPubkeyCells (off : Nat) (k : Pubkey) : List (Nat × UInt8) :=
-  witCells off (pubkeyToBytes k)
-
-private def witBytes (n : Nat) (cells : List (Nat × UInt8)) : ByteArray :=
-  ⟨((List.range n).map fun k => (cells.lookup k).getD 0).toArray⟩
+private def witData (n : Nat) (u32s : List (Ptr × UInt32)) (u64s : List (Ptr × UInt64))
+    (pks : List (Ptr × Pubkey)) (u8s : List (Nat × UInt8) := []) : ByteArray :=
+  let cells (off : Nat) (bs : List UInt8) := bs.zipIdx off |>.map fun (b, i) => (i, b)
+  let all := u8s ++
+    u32s.flatMap (fun (p, v) =>
+      cells p.toNat [v.toUInt8, (v >>> 8).toUInt8, (v >>> 16).toUInt8, (v >>> 24).toUInt8]) ++
+    u64s.flatMap (fun (p, v) => cells p.toNat (u64ToLeBytes v)) ++
+    pks.flatMap (fun (p, k) => cells p.toNat (pubkeyToBytes k))
+  ⟨((List.range n).map fun k => (all.lookup k).getD 0).toArray⟩
 
 private def pk (n : UInt64) : Pubkey := ⟨n, 0, 0, 0⟩
 
-private def witVaultData : ByteArray :=
-  witBytes 304 (witU32cells PvOff.magic.toNat MAGIC_PVAULT ++ witPubkeyCells PvOff.percProg.toNat (pk 201) ++
-    witPubkeyCells PvOff.dex.toNat (pk 5) ++ witPubkeyCells PvOff.allowedMatcherProg.toNat (pk 202) ++
-    witPubkeyCells PvOff.vaultPortfolio.toNat (pk 6) ++ witU64cells PvOff.totalShares.toNat 1000 ++
-    witU64cells PvOff.totalDeposited.toNat 1000)
-
-private def witRecData : ByteArray :=
-  witBytes 152 (witU32cells PvRecOff.magic.toNat MAGIC_PVREC ++ witPubkeyCells PvRecOff.vault.toNat (pk 1) ++
-    witPubkeyCells PvRecOff.owner.toNat (pk 3) ++ witU64cells PvRecOff.shares.toNat 1000 ++
-    witU64cells PvRecOff.lastDepositSlot.toNat 100 ++ witU64cells PvRecOff.startSlot.toNat 100 ++
-    witU64cells PvRecOff.minShares.toNat 1000 ++ witU64cells PvRecOff.lastAccrualSlot.toNat 100)
-
-private def witPflData : ByteArray :=
-  witBytes 976 (witU32cells PflOff.magic.toNat MAGIC_PORTFOLIO ++ witU64cells PflOff.capital.toNat 1000 ++
-    witPubkeyCells PflOff.dex.toNat (pk 5) ++ witPubkeyCells PflOff.matcherCtx.toNat (pk 10) ++
-    witU64cells PflOff.totalIm.toNat 1 ++ [(4, 1), (144, 1), (145, SIDE_LONG), (147, 1)] ++
-    witPubkeyCells 160 (pk 9) ++ witU64cells 192 1_000_000 ++ witU64cells 200 K_ZERO ++
-    witU64cells 224 1 ++ witU64cells 232 100)
-
-private def witMktData : ByteArray :=
-  witBytes 464 (witU32cells MktOff.magic.toNat MAGIC_MARKET ++ [(MktOff.status.toNat, STATUS_ACTIVE)] ++
-    witPubkeyCells MktOff.dex.toNat (pk 5) ++ witU64cells MktOff.kLong.toNat K_ZERO ++
-    witU64cells MktOff.oiLong.toNat 1_000_000 ++ witU64cells MktOff.rawBasisLong.toNat 1_000_000 ++
-    witU64cells MktOff.markPrice.toNat 1_000_000 ++ witU64cells MktOff.lastOracleSlot.toNat 100)
-
-private def witAmmData : ByteArray :=
-  witBytes 1856 (witU32cells 0 MAGIC_MRET ++ [(169, 1), (384, OracleAdapter.FEED_PYTH_V2), (385, 1)] ++
-    witPubkeyCells 80 (pk 6) ++ witPubkeyCells 112 (pk 5) ++ witPubkeyCells 272 (pk 201) ++
-    witPubkeyCells 424 (pk 11) ++ witPubkeyCells 456 (pk 203) ++ witPubkeyCells 488 (pk 12))
-
-private def witFeedData : ByteArray :=
-  witBytes 133 (witU64cells 0 OracleAdapter.DISC_PYTH_V2 ++ [(40, 1)] ++ witPubkeyCells 41 (pk 12) ++
-    witU64cells 73 1_000_000 ++ witU32cells 89 (0 - 6) ++ witU64cells 125 100)
-
-private def witDexData : ByteArray :=
-  witBytes 136 (witU32cells 0 MAGIC_DEX ++ witPubkeyCells 8 (pk 7) ++ witPubkeyCells 40 (pk 8) ++
-    witU64cells 88 1000 ++ witU64cells 96 1000)
-
-private def witTokenData (owner : Pubkey) : ByteArray :=
-  witBytes 165 (witPubkeyCells 0 (pk 7) ++ witPubkeyCells 32 owner ++ witU64cells 64 1000 ++ [(108, 1)])
-
 private def witAccounts : List ChainAcct :=
-  let a (k o : Pubkey) (d : ByteArray) : ChainAcct :=
-    { key := k, owner := o, lamports := 1, data := d, executable := false }
-  [a (pk 1) (pk 200) witVaultData, a (pk 2) (pk 200) witRecData, a (pk 3) systemProgId ByteArray.empty,
-   a (pk 4) splTokenProgId (witTokenData (pk 3)), a (pk 5) (pk 201) witDexData, a (pk 6) (pk 201) witPflData,
-   a (pk 7) splTokenProgId (witBytes 82 [(45, 1)]), a (pk 8) splTokenProgId (witTokenData (pk 8)),
+  let a (k o : Pubkey) (d : ByteArray) := WitnessAuto.mkAcct k o 1 d
+  let tok (o : Pubkey) := witData 165 [] [(64, 1000)] [(0, pk 7), (32, o)] [(108, 1)]
+  [a (pk 1) (pk 200) (witData 304 [(PvOff.magic, MAGIC_PVAULT)]
+    [(PvOff.totalShares, 1000), (PvOff.totalDeposited, 1000)]
+    [(PvOff.percProg, pk 201), (PvOff.dex, pk 5), (PvOff.allowedMatcherProg, pk 202),
+     (PvOff.vaultPortfolio, pk 6)]),
+   a (pk 2) (pk 200) (witData 152 [(PvRecOff.magic, MAGIC_PVREC)]
+    [(PvRecOff.shares, 1000), (PvRecOff.lastDepositSlot, 100), (PvRecOff.startSlot, 100),
+     (PvRecOff.minShares, 1000), (PvRecOff.lastAccrualSlot, 100)]
+    [(PvRecOff.vault, pk 1), (PvRecOff.owner, pk 3)]),
+   a (pk 3) systemProgId ByteArray.empty, a (pk 4) splTokenProgId (tok (pk 3)),
+   a (pk 5) (pk 201) (witData 136 [(0, MAGIC_DEX)] [(88, 1000), (96, 1000)] [(8, pk 7), (40, pk 8)]),
+   a (pk 6) (pk 201) (witData 976 [(PflOff.magic, MAGIC_PORTFOLIO)]
+    [(PflOff.capital, 1000), (PflOff.totalIm, 1), (192, 1_000_000), (200, K_ZERO), (224, 1), (232, 100)]
+    [(PflOff.dex, pk 5), (PflOff.matcherCtx, pk 10), (160, pk 9)]
+    [(4, 1), (144, 1), (145, SIDE_LONG), (147, 1)]),
+   a (pk 7) splTokenProgId (witData 82 [] [] [] [(45, 1)]), a (pk 8) splTokenProgId (tok (pk 8)),
    a splTokenProgId systemProgId ByteArray.empty, a (pk 201) systemProgId ByteArray.empty,
-   a (pk 9) (pk 201) witMktData, a (pk 10) (pk 202) witAmmData, a (pk 11) (pk 203) witFeedData]
+   a (pk 9) (pk 201) (witData 464 [(MktOff.magic, MAGIC_MARKET)]
+    [(MktOff.kLong, K_ZERO), (MktOff.oiLong, 1_000_000), (MktOff.rawBasisLong, 1_000_000),
+     (MktOff.markPrice, 1_000_000), (MktOff.lastOracleSlot, 100)]
+    [(MktOff.dex, pk 5)] [(MktOff.status.toNat, STATUS_ACTIVE)]),
+   a (pk 10) (pk 202) (witData 1856 [(0, MAGIC_MRET)] []
+    [(80, pk 6), (112, pk 5), (272, pk 201), (424, pk 11), (456, pk 203), (488, pk 12)]
+    [(169, 1), (384, OracleAdapter.FEED_PYTH_V2), (385, 1)]),
+   a (pk 11) (pk 203) (witData 133 [(89, 0 - 6)]
+    [(0, OracleAdapter.DISC_PYTH_V2), (73, 1_000_000), (125, 100)] [(41, pk 12)] [(40, 1)])]
 
 private def witChain : Chain := WitnessAuto.mkChain 100 witAccounts
 
@@ -1871,7 +1648,7 @@ private def witMetas : List TxAccMeta :=
    ⟨pk 8, true⟩, ⟨splTokenProgId, false⟩, ⟨pk 201, false⟩, ⟨pk 9, false⟩, ⟨pk 10, false⟩, ⟨pk 11, false⟩]
 
 private def witState : SvmState :=
-  LinkedCpiAuto.serializeTxWithLinkedCpi witChain witMetas [pk 3] (witBytes 9 ([(0, 2)] ++ witU64cells 1 1000))
+  LinkedCpiAuto.serializeTxWithLinkedCpi witChain witMetas [pk 3] (witData 9 [] [(1, 1000)] [] [(0, 2)])
     (pk 200) (calleeLinkedProgramCpiHandler (pk 201) Percolator.Core.dispatch defaultCpiHandler)
     [pubkeyToBytes (pk 201)]
 
