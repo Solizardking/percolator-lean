@@ -1,8 +1,10 @@
 import LeanSVM.Verify
 import LeanSVM.Verify.LinkedCpiAuto
+import LeanSVM.Verify.StructFrameAuto
 import Percolator.GovernanceModule
 open LeanSVM.AccountView (dataPtr keyPtr ownerPtr nextCursor)
 open LeanSVM LeanSVM.Input LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.DoStep LeanSVM.Verify.SvmPeel
+open LeanSVM.Verify.StructFrameAuto
 open Percolator Percolator.GovernanceModule
 namespace Percolator.Verify.TypedGovernanceSpecs
 /-! ## 1. `CpiHandlerFree` combinators and the `cpi_free` tactic -/
@@ -12,15 +14,13 @@ def swapStep {α : Type} (h : VerifyCpiHandler) : SvmStep α → SvmStep α
   | .err e t => .err e {t with cpiHandler := h}
 /-- A primitive commutes with a handler swap when its result and state do. -/
 theorem cpiFree_step {α : Type} (m : SolanaM α)
-    (swap : ∀ s h, m {s with cpiHandler := h} = swapStep h (m s)) : CpiHandlerFree m := by
-  intro h s t v run
+    (swap : ∀ s h, m {s with cpiHandler := h} = swapStep h (m s)) : CpiHandlerFree m := fun h s t v run => by
   rw [swap, run]
   rfl
 theorem cpiFree_bind {α β : Type} {m : SolanaM α} {f : α → SolanaM β}
-    (hm : CpiHandlerFree m) (hf : ∀ a, CpiHandlerFree (f a)) : CpiHandlerFree (m >>= f) := by
-  intro h2 s s' b h
-  obtain ⟨a, s1, h1, h2'⟩ := (bind_ok_iff m f b s s').mp h
-  exact (bind_ok_iff m f b _ _).mpr ⟨a, { s1 with cpiHandler := h2 }, hm h2 s s1 a h1, hf a h2 s1 s' b h2'⟩
+    (hm : CpiHandlerFree m) (hf : ∀ a, CpiHandlerFree (f a)) : CpiHandlerFree (m >>= f) := fun h2 s s' b h =>
+  let ⟨a, s1, h1, h2'⟩ := (bind_ok_iff m f b s s').mp h
+  (bind_ok_iff m f b _ _).mpr ⟨a, { s1 with cpiHandler := h2 }, hm h2 s s1 a h1, hf a h2 s1 s' b h2'⟩
 theorem cpiFree_ite {α : Type} (p : Prop) [Decidable p] {a b : SolanaM α} (ha : CpiHandlerFree a)
     (hb : CpiHandlerFree b) : CpiHandlerFree (if p then a else b) := by
   split
@@ -40,31 +40,40 @@ private theorem writeBytes_swap (s : SvmState) (h : VerifyCpiHandler) (a : UInt6
     ({s with cpiHandler := h}).writeBytes a bs = {s.writeBytes a bs with cpiHandler := h} := by
   induction bs generalizing s a with
   | nil => rfl
-  | cons b _ ih => exact ih (s.writeU8 a b) (a + 1)
+  | cons _ _ ih => exact ih (s.writeU8 a _) (a + 1)
 private theorem readBytes_swap (s : SvmState) (h : VerifyCpiHandler) (p : UInt64) (n : Nat) :
     ({s with cpiHandler := h}).readBytes p n = s.readBytes p n := by
   induction n generalizing p with
   | zero => rfl
   | succ _ ih => exact congrArg (s.mem p :: ·) (ih (p + 1))
+private theorem apply_swap (d e : UInt64) (s : SvmState) (h : VerifyCpiHandler)
+    (found : Option (List UInt8 × UInt8)) :
+    applyPdaResult d e {s with cpiHandler := h} found = swapStep h (applyPdaResult d e s found) := by
+  cases found with
+  | none => rfl
+  | some pair =>
+    simp only [applyPdaResult]
+    split
+    · rfl
+    · exact congrArg (SvmStep.ok 0) (writeBytes_swap (s.writeU8 e pair.2) h d pair.1)
+private theorem decoded_swap (c d e : UInt64) (s : SvmState) (h : VerifyCpiHandler) (seeds : Option (List UInt8)) :
+    tryFindPdaDecoded c d e {s with cpiHandler := h} seeds = swapStep h (tryFindPdaDecoded c d e s seeds) := by
+  cases seeds
+  · rfl
+  · rw [tryFindPdaDecoded, tryFindPdaDecoded, readBytes_swap]
+    exact apply_swap d e s h _
 theorem cpiFree_tryFind (a b c d e : UInt64) : CpiHandlerFree (sysTryFindProgramAddress a b c d e) := by
   refine cpiFree_step _ fun s h => ?_
   unfold sysTryFindProgramAddress
   split
   · rfl
-  · cases decodeSignerSeedGroup s.mem a b.toNat with
+  · cases seeds : decodeSignerSeedGroup s.mem a b.toNat with
     | none => rfl
     | some seedBytes =>
       dsimp only
       split
       · rfl
-      · rw [tryFindPdaDecoded, tryFindPdaDecoded, readBytes_swap]
-        cases tryFindPda seedBytes (s.readBytes c 32) with
-        | none => rfl
-        | some pair =>
-          simp only [applyPdaResult]
-          split
-          · rfl
-          · exact congrArg (SvmStep.ok 0) (writeBytes_swap (s.writeU8 e pair.2) h d pair.1)
+      · exact decoded_swap c d e s h (some seedBytes)
 theorem cpiFree_sysGetClock (outPtr : UInt64) : CpiHandlerFree (sysGetClock outPtr) :=
   (LinkedCpiAuto.SwapCpiFree.sysGetClock outPtr).to_cpiHandlerFree
 theorem cpiFree_skipAccounts (rem : UInt64) (cursor : Ptr) : CpiHandlerFree (Input.skipAccounts cursor rem) :=
@@ -124,38 +133,56 @@ theorem cpiFree_mulDiv64 (a b denom : UInt64) : CpiHandlerFree (Math.mulDiv64 a 
   (LinkedCpiAuto.SwapCpiFree.mulDiv64 a b denom).to_cpiHandlerFree
 /-! ## 2. Canonical record address step -/
 private theorem writeBytes_meta (s : SvmState) (a : UInt64) (bs : List UInt8) :
-    (s.writeBytes a bs).stackSp = s.stackSp ∧ (s.writeBytes a bs).slot = s.slot ∧
-      (s.writeBytes a bs).cpiTrace = s.cpiTrace := by
+    (s.writeBytes a bs).stackSp = s.stackSp ∧ (s.writeBytes a bs).slot = s.slot := by
   induction bs generalizing s a with
-  | nil => exact ⟨rfl, rfl, rfl⟩
-  | cons b rest ih => exact ih (s.writeU8 a b) (a + 1)
+  | nil => exact ⟨rfl, rfl⟩
+  | cons _ _ ih => exact ih (s.writeU8 a _) (a + 1)
 private theorem tryFind_meta {a b c d e rc : UInt64} {s t : SvmState}
     (h : tryFindProgramAddress a b c d e s = .ok rc t) :
     t.stackSp = s.stackSp ∧ t.slot = s.slot ∧ t.cpiTrace = s.cpiTrace := by
-  unfold tryFindProgramAddress sysTryFindProgramAddress at h
-  split at h
-  · cases h
-  split at h
-  · cases h
-  · split at h
+  refine ⟨?_, ?_, PreservesCpiTrace.tryFindProgramAddress a b c d e s rc t h⟩
+  all_goals
+    unfold tryFindProgramAddress sysTryFindProgramAddress at h
+    split at h
     · cases h
-      exact ⟨rfl, rfl, rfl⟩
-    · unfold tryFindPdaDecoded at h
-      dsimp only at h
-      generalize tryFindPda _ _ = found at h
-      cases found with
-      | none =>
-        cases h
-        exact ⟨rfl, rfl, rfl⟩
-      | some pair =>
-        obtain ⟨digest, bump⟩ := pair
-        simp only [applyPdaResult] at h
-        split at h
-        · cases h
-        · cases h
-          exact writeBytes_meta _ _ _
+    split at h
+    · cases h
+    · split at h
+      · cases h
+        rfl
+      · unfold tryFindPdaDecoded at h
+        dsimp only at h
+        generalize tryFindPda _ _ = found at h
+        cases found with
+        | none =>
+          cases h
+          rfl
+        | some pair =>
+          simp only [applyPdaResult] at h
+          split at h
+          · cases h
+          · cases h
+            first | exact (writeBytes_meta _ _ _).1 | exact (writeBytes_meta _ _ _).2
 /-- `[p, p + n)` lies in the account input region: at or above the stack top and without wrap. -/
 abbrev AboveStack (p : Ptr) (n : Nat) : Prop := STACK_MEM_HI.toNat ≤ p.toNat ∧ p.toNat + n < 2 ^ 64
+/-- A stack-only step leaves every byte of the account input region unchanged. -/
+theorem input_mem_kept {s mid : SvmState} (frame : SymExec.SymFrame (fun _ => False) s mid)
+    (top : s.stackSp.toNat ≤ STACK_MEM_HI.toNat) (y : Ptr) (high : ¬ y.toNat < STACK_MEM_HI.toNat) :
+    mid.mem y = s.mem y :=
+  frame.mem y fun bad => bad.elim (fun low => by omega) False.elim
+theorem input_pubkey_kept {s mid : SvmState} (frame : SymExec.SymFrame (fun _ => False) s mid)
+    (top : s.stackSp.toNat ≤ STACK_MEM_HI.toNat) {p : Ptr} (above : AboveStack p 32) :
+    readPubkey mid p = readPubkey s p :=
+  readPubkey_eq_of_mem_eq_outside (Nat.le_of_lt above.2) (input_mem_kept frame top) fun x inside => by
+    unfold inSpan at inside
+    omega
+theorem input_u32_kept {s mid : SvmState} (frame : SymExec.SymFrame (fun _ => False) s mid)
+    (top : s.stackSp.toNat ≤ STACK_MEM_HI.toNat) {p off : Ptr} {n : Nat} (above : AboveStack p n)
+    (fit : off.toNat + 4 ≤ n) : mid.readU32 (p + off) = s.readU32 (p + off) := by
+  have addr : (p + off).toNat = p.toNat + off.toNat := u64_add_toNat_noWrap (by omega)
+  refine readU32_eq_of_mem_eq_outside (by omega) (input_mem_kept frame top) fun x inside => ?_
+  unfold inSpan at inside
+  omega
 /-- `addr` is the canonical program address of the seeds `[tag, k1 : 32 bytes, k2 : len bytes]` under the program
     id at `pid`, all read in `s`: the runtime's `tryFindPda` returns exactly `addr` (with its canonical bump). -/
 def CanonicalPda (s : SvmState) (tag : UInt32) (k1 k2 len pid : UInt64) (addr : Pubkey) : Prop :=
@@ -163,10 +190,8 @@ def CanonicalPda (s : SvmState) (tag : UInt32) (k1 k2 len pid : UInt64) (addr : 
     (pubkeyToBytes (readPubkey s pid)) = some (pubkeyToBytes addr, bump)
 /-- One key tuple has one canonical address: two records of the same `[tag, k1, k2]` are the same account. -/
 theorem canonicalPda_unique {s : SvmState} {tag : UInt32} {k1 k2 len pid : UInt64} {a b : Pubkey}
-    (ha : CanonicalPda s tag k1 k2 len pid a) (hb : CanonicalPda s tag k1 k2 len pid b) : a = b := by
-  obtain ⟨_, ha⟩ := ha
-  obtain ⟨_, hb⟩ := hb
-  exact pubkeyToBytes_injective (congrArg Prod.fst (Option.some.inj (ha.symm.trans hb)))
+    (ha : CanonicalPda s tag k1 k2 len pid a) (hb : CanonicalPda s tag k1 k2 len pid b) : a = b :=
+  pubkeyToBytes_injective (congrArg Prod.fst (Option.some.inj (ha.choose_spec.symm.trans hb.choose_spec)))
 /-- `acc` sits at the canonical program address of `[tag, k1, k2]` in `s`, for keys in the input region. -/
 abbrev AtCanonicalPda (s : SvmState) (acc : AccountView) (pid : Ptr) (tag : UInt32) (k1 k2 : Ptr) (len : UInt64) :
     Prop :=
@@ -196,7 +221,6 @@ private theorem decode_cons {mem : UInt64 → UInt8} {p : UInt64} {k : Nat} {see
   · cases h
   · rename_i rest found
     exact ⟨rest, found, (Option.some.inj h).symm⟩
-/-- A successful three-seed `tryFindProgramAddress` wrote the `tryFindPda` address of the decoded seeds. -/
 private theorem tryFind_ok {a pid d e : UInt64} {s t : SvmState} (fits : d.toNat + 32 ≤ 2 ^ 64)
     (h : tryFindProgramAddress a 3 pid d e s = .ok 0 t) :
     ∃ seeds bump, decodeSignerSeedGroup s.mem a 3 = some seeds ∧
@@ -223,6 +247,27 @@ private theorem tryFind_ok {a pid d e : UInt64} {s t : SvmState} (fits : d.toNat
       rw [len, (SvmStep.ok.inj h).2, readBytes_eq] at back
       rw [readBytes_eq] at pda
       exact ⟨seeds, bump, found, back ▸ pda⟩
+/-- For keys in the input region, the record address compared by `checkPdaKey` is the canonical one. -/
+theorem atCanonicalPda {s mid : SvmState} {acc : AccountView} {pid k1 k2 buf : Ptr} {tag : UInt32} {len : UInt64}
+    (frame : SymExec.SymFrame (fun _ => False) s mid) (top : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
+    (derived : AboveStack k1 32 → AboveStack k2 len.toNat → AboveStack pid 32 →
+      CanonicalPda s tag k1 k2 len pid (readPubkey mid buf))
+    (hit : readPubkey mid buf = readPubkey mid (keyPtr acc)) : AtCanonicalPda s acc pid tag k1 k2 len :=
+  fun a1 a2 ap ak => input_pubkey_kept frame top ak ▸ hit ▸ derived a1 a2 ap
+/-- `atCanonicalPda` for a second derivation: the address was derived in `pre`, a stack-only step after `s`. -/
+theorem atCanonicalPda_after {s pre mid : SvmState} {acc : AccountView} {pid k1 k2 buf : Ptr} {tag : UInt32}
+    {len : UInt64} (before : SymExec.SymFrame (fun _ => False) s pre)
+    (frame : SymExec.SymFrame (fun _ => False) pre mid) (top : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
+    (derived : AboveStack k1 32 → AboveStack k2 len.toNat → AboveStack pid 32 →
+      CanonicalPda pre tag k1 k2 len pid (readPubkey mid buf))
+    (hit : readPubkey mid buf = readPubkey mid (keyPtr acc)) : AtCanonicalPda s acc pid tag k1 k2 len := by
+  intro a1 a2 ap ak
+  obtain ⟨bump, found⟩ := atCanonicalPda frame (Nat.le_trans before.spLe top) derived hit a1 a2 ap ak
+  refine ⟨bump, ?_⟩
+  rw [← input_pubkey_kept before top a1, ← input_pubkey_kept before top ap, ← input_pubkey_kept before top ak,
+    memReadBytes_congr (m2 := pre.mem) k2 len.toNat a2.2 fun y lo =>
+      (input_mem_kept before top y (by omega)).symm]
+  exact found
 private theorem buf_u64 (s : SvmState) (x i j v : UInt64) (fits : x.toNat + 104 ≤ 2 ^ 64) (hi : i.toNat + 8 ≤ 104)
     (hj : j.toNat + 8 ≤ 104) (apart : i.toNat + 8 ≤ j.toNat ∨ j.toNat + 8 ≤ i.toNat) :
     (s.writeU64 (x + i) v).readU64 (x + j) = s.readU64 (x + j) := by
@@ -241,29 +286,6 @@ private theorem buf_u32 (s : SvmState) (x i v : UInt64) (fits : x.toNat + 104 �
   unfold inSpan at inside bad
   rw [show (4 : UInt64).toNat = 4 from rfl] at inside
   omega
-/-- For keys in the input region, the record address compared by `checkPdaKey` is the canonical one. -/
-theorem atCanonicalPda {s mid : SvmState} {acc : AccountView} {pid k1 k2 buf : Ptr} {tag : UInt32} {len : UInt64}
-    (frame : SymExec.SymFrame (fun _ => False) s mid) (top : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
-    (derived : AboveStack k1 32 → AboveStack k2 len.toNat → AboveStack pid 32 →
-      CanonicalPda s tag k1 k2 len pid (readPubkey mid buf))
-    (hit : readPubkey mid buf = readPubkey mid (keyPtr acc)) : AtCanonicalPda s acc pid tag k1 k2 len :=
-  fun a1 a2 ap ak => (frame.readPubkey_preserved (Nat.le_trans top ak.1) (Nat.le_of_lt ak.2)
-    fun _ _ h => h) ▸ hit ▸ derived a1 a2 ap
-/-- `atCanonicalPda` for a second derivation: the address was derived in `pre`, a stack-only step after `s`. -/
-theorem atCanonicalPda_after {s pre mid : SvmState} {acc : AccountView} {pid k1 k2 buf : Ptr} {tag : UInt32}
-    {len : UInt64} (before : SymExec.SymFrame (fun _ => False) s pre)
-    (frame : SymExec.SymFrame (fun _ => False) pre mid) (top : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
-    (derived : AboveStack k1 32 → AboveStack k2 len.toNat → AboveStack pid 32 →
-      CanonicalPda pre tag k1 k2 len pid (readPubkey mid buf))
-    (hit : readPubkey mid buf = readPubkey mid (keyPtr acc)) : AtCanonicalPda s acc pid tag k1 k2 len := by
-  intro a1 a2 ap ak
-  have keep {p : Ptr} (above : AboveStack p 32) : readPubkey pre p = readPubkey s p :=
-    before.readPubkey_preserved (Nat.le_trans top above.1) (Nat.le_of_lt above.2) fun _ _ h => h
-  obtain ⟨bump, found⟩ := atCanonicalPda frame (Nat.le_trans before.spLe top) derived hit a1 a2 ap ak
-  refine ⟨bump, ?_⟩
-  rw [← keep a1, ← keep ap, ← keep ak, memReadBytes_congr (m2 := pre.mem) k2 len.toNat a2.2 fun y _ =>
-    (before.mem y fun bad => bad.elim (fun low => absurd low (by omega)) False.elim).symm]
-  exact found
 @[svm_symexec_rule]
 theorem step_derivePda {β : Type} {tag : UInt32} {k1 k2 len pid : UInt64} {f : Ptr → SolanaM β} {r : β}
     {s t : SvmState} (room : MathSpecs.StackRoom s 104) (h : (derivePda tag k1 k2 len pid >>= f) s = .ok r t) :
@@ -337,7 +359,7 @@ theorem derivePda_trace {tag : UInt32} {k1 k2 len pid buf : UInt64} {s t : SvmSt
   svm_symexec h
   obtain ⟨rc, mid, call, h⟩ := (bind_ok_iff ..).mp h
   svm_symexec h
-  rw [hpost, (tryFind_meta call).2.2]
+  rw [hpost, PreservesCpiTrace.tryFindProgramAddress _ _ _ _ _ _ _ _ call]
   simp only [hs₁₀, hs₉, hs₈, hs₇, hs₆, hs₅, hs₄, hs₃, hs₂, hs₁, writeU64_cpiTrace, writeU32_cpiTrace,
     SymExec.withStackSp]
 /-! ## 3. Record frames and escrow ledger sums -/
@@ -345,27 +367,11 @@ theorem derivePda_trace {tag : UInt32} {k1 k2 len pid buf : UInt64} {s t : SvmSt
 theorem inSpan_of_field {p size off x : UInt64} {n : Nat} (valid : SpanValid p size)
     (fit : off.toNat + n ≤ size.toNat) (w : SymExec.WSpan (p + off) n x) : inSpan p size x := by
   have bound := x.toNat_lt
-  have addr : (p + off).toNat = p.toNat + off.toNat := u64_add_toNat_noWrap (by
-    have := valid.2
-    omega)
+  have := valid.2
+  have addr : (p + off).toNat = p.toNat + off.toNat := u64_add_toNat_noWrap (by omega)
   unfold SymExec.WSpan at w
   unfold inSpan
-  have := valid.2
   omega
-/-- A stack-only step leaves every byte of the account input region unchanged. -/
-theorem input_mem_kept {s mid : SvmState} (frame : SymExec.SymFrame (fun _ => False) s mid)
-    (top : s.stackSp.toNat ≤ STACK_MEM_HI.toNat) (y : Ptr) (high : ¬ y.toNat < STACK_MEM_HI.toNat) :
-    mid.mem y = s.mem y :=
-  frame.mem y fun bad => bad.elim (fun low => absurd low (by omega)) False.elim
-theorem input_pubkey_kept {s mid : SvmState} (frame : SymExec.SymFrame (fun _ => False) s mid)
-    (top : s.stackSp.toNat ≤ STACK_MEM_HI.toNat) {p : Ptr} (above : AboveStack p 32) :
-    readPubkey mid p = readPubkey s p :=
-  frame.readPubkey_preserved (Nat.le_trans top above.1) (Nat.le_of_lt above.2) fun _ _ h => h
-theorem input_u32_kept {s mid : SvmState} (frame : SymExec.SymFrame (fun _ => False) s mid)
-    (top : s.stackSp.toNat ≤ STACK_MEM_HI.toNat) {p off : Ptr} {n : Nat} (above : AboveStack p n)
-    (fit : off.toNat + 4 ≤ n) : mid.readU32 (p + off) = s.readU32 (p + off) := by
-  have addr : (p + off).toNat = p.toNat + off.toNat := u64_add_toNat_noWrap (by omega)
-  exact frame.readU32_preserved (by omega) (by omega) fun _ _ h => h
 /-- `s'` agrees with `s` on the whole account input region outside the listed record data spans. -/
 abbrev WritesOnly (s s' : SvmState) (written : List (Ptr × UInt64)) : Prop :=
   ∀ x : Ptr, STACK_MEM_HI.toNat ≤ x.toNat → (∀ w ∈ written, ¬ inSpan w.1 w.2 x) → s'.mem x = s.mem x
@@ -374,6 +380,62 @@ theorem outside_field {written : List (Ptr × UInt64)} {p size off x : UInt64} {
     (outside : ∀ w ∈ written, ¬ inSpan w.1 w.2 x) (mem : (p, size) ∈ written) (valid : SpanValid p size)
     (fit : off.toNat + n ≤ size.toNat) (w : SymExec.WSpan (p + off) n x) : False :=
   outside _ mem (inSpan_of_field valid fit w)
+open Lean Elab Tactic Meta in
+local elab "close_writes_only " hframe:ident : tactic => do
+  let [g] ← getGoals | throwError "close_writes_only: expected 1 goal"
+  let (#[_, _, outFv], g) ← g.introN 3 [`x_, `high_, `outside_] | throwError "close_writes_only: intro"
+  let g ← g.withContext do
+    let mem ← elabTerm (← `(SymExec.SymFrame.mem $hframe)) none
+    let [sg] ← g.apply mem | throwError "close_writes_only: apply"
+    pure sg
+  let (badFv, g) ← g.intro1P
+  let outStx := mkIdent `outside_
+  let mut xs ← g.withContext do
+    let outTy ← instantiateMVars (← outFv.getType)
+    pure (outTy.bindingBody!.bindingDomain!.getArg! 3)
+  let mut spans : Array (Expr × Expr × Term) := #[]
+  let mut tailPrefix : Term ← `(List.Mem.head _)
+  while xs.isAppOfArity ``List.cons 3 do
+    let pair := xs.getArg! 1
+    let p := pair.getArg! 2
+    let sz := pair.getArg! 3
+    spans := spans.push (p, sz, tailPrefix)
+    tailPrefix ← `(List.Mem.tail _ $tailPrefix)
+    xs := xs.getArg! 2
+  let rec loop : Nat → MVarId → FVarId → TacticM Unit
+    | 0, _, _ => throwError "close_writes_only: depth limit"
+    | fuel + 1, g, fv => g.withContext do
+      let t ← Core.betaReduce (← instantiateMVars (← fv.getType))
+      if t.isAppOfArity ``Or 2 then
+        for sg in ← g.cases fv do
+          let some (Expr.fvar fid) := sg.fields[0]? | continue
+          loop fuel sg.mvarId fid
+      else
+        let g ← g.rename fv `w_
+        let wStx := mkIdent `w_
+        setGoals [g]
+        if t.isAppOfArity ``LT.lt 4 then
+          evalTactic (← `(tactic| omega))
+        else
+          let addr := t.getArg! 0
+          let wBase := if addr.isAppOfArity ``HAdd.hAdd 6 then addr.getArg! 4 else addr
+          let mut matched := false
+          for (p, _, memStx) in spans do
+            if ← withReducible (isDefEq wBase p) then
+              evalTactic (← `(tactic| exact outside_field $outStx $memStx (by assumption) (by decide) $wStx))
+              matched := true
+              break
+          if !matched then
+            for (_, _, memStx) in spans do
+              let saved ← saveState
+              try
+                evalTactic (← `(tactic| exact outside_field $outStx $memStx (by assumption) (by decide) $wStx))
+                matched := true
+                break
+              catch _ => saved.restore
+          if !matched then throwError "close_writes_only: unmatched {t}"
+  loop 64 g badFv
+  setGoals []
 /-- A field of `n` bytes at `off` inside a valid record does not wrap. -/
 theorem field_fits {p size off : UInt64} {n : Nat} (valid : SpanValid p size) (fit : off.toNat + n ≤ size.toNat) :
     (p + off).toNat + n ≤ 2 ^ 64 := by
@@ -403,9 +465,9 @@ theorem field_misses_key {p size off off' x : UInt64} {n : Nat} (valid : SpanVal
     (keyFit : off.toNat + 32 ≤ size.toNat) (fit : off'.toNat + n ≤ size.toNat)
     (apart : off'.toNat + n ≤ off.toNat ∨ off.toNat + 32 ≤ off'.toNat) (w : SymExec.WSpan (p + off') n x) :
     (x.toNat < STACK_MEM_HI.toNat ∨ inSpan p size x) ∧ ¬ inSpan (p + off) 32 x := by
+  refine ⟨.inr (inSpan_of_field valid fit w), fun hit => ?_⟩
   have room := valid.2
   have key : (p + off).toNat = p.toNat + off.toNat := u64_add_toNat_noWrap (by omega)
-  refine ⟨.inr (inSpan_of_field valid fit w), fun hit => ?_⟩
   have addr : (p + off').toNat = p.toNat + off'.toNat := u64_add_toNat_noWrap (by omega)
   have width : (32 : UInt64).toNat = 32 := rfl
   unfold SymExec.WSpan at w
@@ -431,26 +493,23 @@ theorem copied_key_then_kept {W W₂ : Ptr → Prop} {s t u s' : SvmState} {base
   have dj : spansDisjoint (base + off) 32 src 32 := by
     unfold spansDisjoint
     omega
-  have dst : readPubkey s' (base + off) = readPubkey u (base + off) :=
-    readPubkey_eq_of_mem_eq_outside dstFit after fun x hit w => (later x w).2 hit
-  have moved : readPubkey s' src = readPubkey u src :=
-    readPubkey_eq_of_mem_eq_outside srcFit after fun x inSrc w => by
-      have where_ := (later x w).1
-      unfold inSpan at inSrc where_
-      omega
-  have kept : readPubkey u src = readPubkey t src :=
-    readPubkey_eq_of_mem_eq_outside srcFit (WritesWithin.pubkeyCopy _ _ dstFit t () u copy) fun x inSrc inDst => by
+  have dst := readPubkey_eq_of_mem_eq_outside dstFit after fun x hit w => (later x w).2 hit
+  have moved := readPubkey_eq_of_mem_eq_outside srcFit after fun x inSrc w => by
+    have where_ := (later x w).1
+    unfold inSpan at inSrc where_
+    omega
+  have kept := readPubkey_eq_of_mem_eq_outside srcFit (WritesWithin.pubkeyCopy _ _ dstFit t () u copy)
+    fun x inSrc inDst => by
       unfold spansDisjoint at dj
       unfold inSpan at inSrc inDst
       omega
-  have entry : readPubkey s' src = readPubkey s src :=
-    readPubkey_eq_of_mem_eq_outside srcFit frame.mem fun x inSrc bad => by
-      have hit := fun w => inside x w
-      unfold inSpan at inSrc hit
-      rcases bad with low | w
-      · omega
-      · have := hit w
-        omega
+  have entry := readPubkey_eq_of_mem_eq_outside srcFit frame.mem fun x inSrc bad => by
+    unfold inSpan at inSrc
+    rcases bad with low | w
+    · omega
+    · have hit := inside x w
+      unfold inSpan at hit
+      omega
   exact dst.trans ((copyPubkeyAt_spec valid fit dj srcFit copy).1.trans (kept.symm.trans (moved.symm.trans entry)))
 /-- `copied_key_then_kept` for a copy that is the last write of a handler. -/
 theorem copied_key_at_entry {W : Ptr → Prop} {s t s' : SvmState} {base size off src : Ptr}
@@ -502,9 +561,12 @@ theorem sumTo_mono (f : Nat → Nat) {n m : Nat} (le : n ≤ m) : sumTo f n ≤ 
 /-- One System-program call: the trace grows by one invocation whose program key is `sysProg.key`. -/
 abbrev SystemCall (sysProg : AccountView) (spent : Nat) (s t : SvmState) : Prop :=
   s.stackSp.toNat - spent ≤ t.stackSp.toNat ∧ ∃ inv, t.cpiTrace = s.cpiTrace ++ [inv] ∧ inv.progKeyPtr = keyPtr sysProg
+/-- `t` has the CPI trace and stack pointer of `s`. -/
 private abbrev Quiet (s t : SvmState) : Prop := t.cpiTrace = s.cpiTrace ∧ t.stackSp = s.stackSp
 private theorem Quiet.next {s u t : SvmState} (a : Quiet s u) (b : Quiet u t) : Quiet s t :=
   ⟨b.1.trans a.1, b.2.trans a.2⟩
+private theorem quiet_writes {s t : SvmState} (trace : t.cpiTrace = s.cpiTrace) (sp : t.stackSp = s.stackSp) :
+    Quiet s t := ⟨trace, sp⟩
 private theorem quiet_meta {p a w sg s t} (run : writeMeta p a w sg s = .ok () t) : Quiet s t := by
   cases run
   exact ⟨rfl, rfl⟩
@@ -526,18 +588,17 @@ private theorem system_call {sysProg : AccountView} {spent : Nat} {s pre u t : S
     (stack : MathSpecs.StackStep u t 0) : SystemCall sysProg spent s t := by
   have grown := (sysInvokeSignedC_cpiTrace_spec _ _ _ _ _ _ _ _ call).1 rfl
   rw [quiet.1, alloc.1] at grown
-  refine ⟨?_, _, grown, (memReadU64_eq_readU64 ..).trans header⟩
-  have hsp := stack.1
-  rw [quiet.2] at hsp
-  omega
+  have sp := stack.1
+  rw [quiet.2] at sp
+  exact ⟨by omega, _, grown, (memReadU64_eq_readU64 ..).trans header⟩
 theorem transfer_trace {sysProg a b : AccountView} {l : UInt64} {s t : SvmState} (room : 200 ≤ s.stackSp.toNat)
     (run : systemTransfer sysProg a b l s = .ok () t) : SystemCall sysProg 200 s t := by
   unfold systemTransfer at run
   svm_symexec run
   subst hreq
   refine system_call (pre := s₁) (hs₁ ▸ ⟨rfl, halloc⟩) ?_ hwriteInstruction_1.program hcpi hstack
-  exact ((((Quiet.next (And.intro (by simp only [hs₃, hs₂, writeU64_cpiTrace, writeU32_cpiTrace])
-    (by simp only [hs₃, hs₂, writeU64_stackSp, writeU32_stackSp])) (quiet_meta hwriteMeta)).next
+  exact (((((quiet_writes (by simp only [hs₃, hs₂, writeU64_cpiTrace, writeU32_cpiTrace])
+    (by simp only [hs₃, hs₂, writeU64_stackSp, writeU32_stackSp])).next (quiet_meta hwriteMeta)).next
     (quiet_meta hwriteMeta_1)).next (quiet_info hwriteAccountInfo)).next (quiet_info hwriteAccountInfo_1)).next
     (quiet_ix hwriteInstruction)
 theorem allocate_trace {sysProg a : AccountView} {size seeds : UInt64} {s t : SvmState}
@@ -547,8 +608,8 @@ theorem allocate_trace {sysProg a : AccountView} {size seeds : UInt64} {s t : Sv
   svm_symexec run
   subst hreq_1
   refine system_call (pre := s₁) (hs₁ ▸ ⟨rfl, halloc⟩) ?_ hwriteInstruction_1.program hcpi hstack
-  exact ((Quiet.next (And.intro (by simp only [hs₅, hs₄, hs₃, hs₂, writeU64_cpiTrace, writeU32_cpiTrace])
-    (by simp only [hs₅, hs₄, hs₃, hs₂, writeU64_stackSp, writeU32_stackSp])) (quiet_meta hwriteMeta)).next
+  exact (((quiet_writes (by simp only [hs₅, hs₄, hs₃, hs₂, writeU64_cpiTrace, writeU32_cpiTrace])
+    (by simp only [hs₅, hs₄, hs₃, hs₂, writeU64_stackSp, writeU32_stackSp])).next (quiet_meta hwriteMeta)).next
     (quiet_info hwriteAccountInfo)).next (quiet_ix hwriteInstruction)
 theorem assign_trace {sysProg a : AccountView} {owner seeds : UInt64} {s t : SvmState}
     (room : 168 ≤ s.stackSp.toNat) (run : Token2022.systemAssignWithSeeds sysProg a owner seeds 4 s = .ok () t) :
@@ -557,8 +618,8 @@ theorem assign_trace {sysProg a : AccountView} {owner seeds : UInt64} {s t : Svm
   svm_symexec run
   subst hreq_1
   refine system_call (pre := s₁) (hs₁ ▸ ⟨rfl, halloc⟩) ?_ hwriteInstruction_1.program hcpi hstack
-  exact (((Quiet.next (And.intro (by simp only [hs₄, hs₃, hs₂, writeU64_cpiTrace, writeU32_cpiTrace])
-    (by simp only [hs₄, hs₃, hs₂, writeU64_stackSp, writeU32_stackSp])) (quiet_copy hcopy)).next
+  exact ((((quiet_writes (by simp only [hs₄, hs₃, hs₂, writeU64_cpiTrace, writeU32_cpiTrace])
+    (by simp only [hs₄, hs₃, hs₂, writeU64_stackSp, writeU32_stackSp])).next (quiet_copy hcopy)).next
     (quiet_meta hwriteMeta)).next (quiet_info hwriteAccountInfo)).next (quiet_ix hwriteInstruction)
 /-- `allocTail` invokes only the System program: every invocation it appends to the CPI trace names
     `sysProg.key` as its program. -/
@@ -566,27 +627,27 @@ theorem allocTail_system_only {payer acc sysProg : AccountView} {progId buf : Pt
     {s t : SvmState} (room : 512 ≤ s.stackSp.toNat)
     (run : allocTail payer acc sysProg progId size lamports buf s = .ok () t) :
     ∃ invs, t.cpiTrace = s.cpiTrace ++ invs ∧ ∀ inv ∈ invs, inv.progKeyPtr = keyPtr sysProg := by
-  unfold allocTail at run
   have funded : ∃ u first, s.stackSp.toNat - 200 ≤ u.stackSp.toNat ∧ u.cpiTrace = s.cpiTrace ++ first ∧
       (∀ inv ∈ first, inv.progKeyPtr = keyPtr sysProg) ∧ (Token2022.systemAllocateWithSeeds sysProg acc size
         (buf + 8) 4 >>= fun _ => Token2022.systemAssignWithSeeds sysProg acc progId (buf + 8) 4) u = .ok () t := by
+    unfold allocTail at run
     split at run
-    · obtain ⟨_, u, paid, rest⟩ := (bind_ok_iff ..).mp run
+    · obtain ⟨_, u, paid, run⟩ := (bind_ok_iff ..).mp run
       obtain ⟨sp, inv, grown, prog⟩ := transfer_trace (by omega) paid
-      exact ⟨u, [inv], sp, grown, fun x m => List.mem_singleton.mp m ▸ prog, rest⟩
-    · exact ⟨s, [], Nat.sub_le .., (List.append_nil _).symm, fun _ m => absurd m List.not_mem_nil, run⟩
-  obtain ⟨u, first, sp, grown, prog, rest⟩ := funded
-  obtain ⟨_, w, sized, owned⟩ := (bind_ok_iff ..).mp rest
+      exact ⟨u, [inv], sp, grown, fun x mem => List.mem_singleton.mp mem ▸ prog, run⟩
+    · exact ⟨s, [], Nat.sub_le .., (List.append_nil _).symm, fun _ mem => (List.not_mem_nil mem).elim, run⟩
+  obtain ⟨u, first, sp, grown, prog, run⟩ := funded
+  obtain ⟨_, w, sized, owned⟩ := (bind_ok_iff ..).mp run
   obtain ⟨sp₂, inv₂, grown₂, prog₂⟩ := allocate_trace (by omega) sized
   obtain ⟨-, inv₃, grown₃, prog₃⟩ := assign_trace (by omega) owned
-  refine ⟨first ++ [inv₂, inv₃], ?_, fun x m => ?_⟩
+  refine ⟨first ++ [inv₂, inv₃], ?_, fun x mem => ?_⟩
   · rw [grown₃, grown₂, grown, List.append_assoc, List.append_assoc]
     rfl
-  · simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at m
-    rcases m with old | rfl | rfl
+  · rcases List.mem_append.mp mem with old | new
     · exact prog x old
-    · exact prog₂
-    · exact prog₃
+    · rcases List.mem_cons.mp new with rfl | last
+      · exact prog₂
+      · exact List.mem_singleton.mp last ▸ prog₃
 /-- What a successful record allocation checked in `s`, left untouched up to `mid` (the state handed to the
     System program) and invoked up to `s'`. The System program is pinned by its all-zero key, the record sits at
     the canonical program address of `[tag, k1, k2]`, the prefix writes no byte of the account input region (no
@@ -623,7 +684,7 @@ theorem strictMajority_iff (yes snapshot live : UInt64) :
   simp only [gt_iff_lt, decide_eq_true_eq, UInt64.lt_iff_toNat_lt, UInt64.toNat_div, UInt64.reduceToNat]
   rw [maxU64_toNat]
   omega
-
+open LeanSVM.Verify.MathAuto in
 /-- `strictVetoMajority` requires positive supply, strict `> 50%` of `max(snapshot, live)`,
     and strictly more votes than `min(origYes, max(snapshot, live) - 1)`. -/
 theorem strictVetoMajority_iff (vetoYes snapshot live origYes : UInt64) :
@@ -634,23 +695,16 @@ theorem strictVetoMajority_iff (vetoYes snapshot live origYes : UInt64) :
   unfold strictVetoMajority
   dsimp only
   simp only [Bool.and_eq_true, decide_eq_true_eq, gt_iff_lt, UInt64.lt_iff_toNat_lt]
-  have hzero : (0 : UInt64).toNat = 0 := rfl
-  have htwo : (2 : UInt64).toNat = 2 := rfl
   split
   · rename_i hpos
-    rw [maxU64_toNat, hzero] at hpos
+    rw [maxU64_toNat] at hpos
     have hsub : (maxU64 snapshot live - 1).toNat = max snapshot.toNat live.toNat - 1 := by
-      rw [MathAuto.toNat_sub_eq, maxU64_toNat]
-      · rfl
-      · rw [maxU64_toNat]
-        exact hpos
-    simp only [maxU64_toNat, minU64_toNat, UInt64.toNat_div, hsub, htwo, hzero]
-    omega
-  · rename_i hneg
-    rw [maxU64_toNat, hzero] at hneg
-    simp only [maxU64_toNat, hzero]
-    omega
-
+      rw [MathAuto.toNat_sub_eq (maxU64_toNat snapshot live ▸ hpos), maxU64_toNat]
+      rfl
+    simp only [UInt64.toNat_div, maxU64_toNat, minU64_toNat, hsub] at *
+    u64_arith
+  · simp only [UInt64.toNat_div, maxU64_toNat] at *
+    u64_arith
 /-- Unanimous proposals (`origYes ≥ supply`) can still be vetoed by a unanimous veto (`vetoYes ≥ supply`),
     and zero supply always rejects. -/
 theorem strictVetoMajority_edge_cases (vetoYes snapshot live origYes : UInt64) :
@@ -660,15 +714,13 @@ theorem strictVetoMajority_edge_cases (vetoYes snapshot live origYes : UInt64) :
     (0 < max snapshot.toNat live.toNat → max snapshot.toNat live.toNat ≤ origYes.toNat →
       (strictVetoMajority vetoYes snapshot live origYes = true ↔
         max snapshot.toNat live.toNat ≤ vetoYes.toNat)) := by
-  have hiff := strictVetoMajority_iff vetoYes snapshot live origYes
-  refine ⟨fun hz => Bool.eq_false_iff.mpr fun hm => ?_, fun _ _ hm => ?_, fun _ _ => ?_⟩
-  · have := hiff.mp hm
+  refine ⟨fun hz => Bool.eq_false_iff.mpr fun h => ?_, fun _ hlt hm => ?_, fun hpos hunan => ?_⟩
+  · have := (strictVetoMajority_iff ..).mp h
     omega
-  · have := hiff.mp hm
+  · have := (strictVetoMajority_iff ..).mp hm
     omega
-  · rw [hiff]
+  · rw [strictVetoMajority_iff]
     omega
-
 theorem drainClosedAccount_effect {acc dest : AccountView} {s s' : SvmState}
     (h : drainClosedAccount acc dest s = .ok () s')
     (hAccLam : (acc + ABI.accLamportsOffset).toNat + 8 ≤ 2 ^ 64)
@@ -683,44 +735,14 @@ theorem drainClosedAccount_effect {acc dest : AccountView} {s s' : SvmState}
       s.readU64 (dest + ABI.accLamportsOffset) + s.readU64 (acc + ABI.accLamportsOffset) := by
   unfold drainClosedAccount at h
   svm_symexec h
-  have keepU64 {p : Ptr} (hp : p.toNat + 8 ≤ 2 ^ 64) (hd : spansDisjoint p 8 (dataPtr acc) 4) :
-      (s₂.writeU32 (acc.dataPtr + 0) DEAD_MAGIC).readU64 p = s₂.readU64 p :=
-    readU64_eq_of_memEqRange hp fun x hx => mem_writeU32_outside s₂ (acc.dataPtr + 0) x DEAD_MAGIC
-      (by simpa using hMagic) fun hin => by
-        have hd' : spansDisjoint p 8 (acc.dataPtr + 0) 4 := by simpa [AccountView.dataPtr] using hd
-        unfold spansDisjoint at hd'
-        unfold inSpan at hx hin
-        omega
-  subst hs₃ hs₂ hs₁
-  refine ⟨by simp, (keepU64 hAccLam hAccMagicDisj).trans (SvmState.readU64_writeU64_same ..),
-    (keepU64 hDestLam hDestMagicDisj).trans
-      ((readU64_writeU64_disjoint_span _ _ _ _ hAccLam hDestLam hLamDisj).trans
-        (SvmState.readU64_writeU64_same ..))⟩
-
+  have d1 : spansDisjoint (acc + ABI.accLamportsOffset) 8 (acc.dataPtr + 0) 4 := by
+    simpa [AccountView.dataPtr] using hAccMagicDisj
+  have d2 : spansDisjoint (dest + ABI.accLamportsOffset) 8 (acc.dataPtr + 0) 4 := by
+    simpa [AccountView.dataPtr] using hDestMagicDisj
+  exact ⟨by simpa [AccountView.dataPtr] using (show s'.readU32 (acc.dataPtr + 0) = DEAD_MAGIC by svm_frame_close),
+    by svm_frame_close, by svm_frame_close⟩
 abbrev DrainTargetChoice (_s : SvmState) (owner dest target : AccountView) (_ownerIdx : UInt8) : Prop :=
   target = dest ∨ target = owner
-private theorem writesOnly_of_symFrame {W : Ptr → Prop} {s s' : SvmState}
-    {written : List (Ptr × UInt64)} (frame : SymExec.SymFrame W s s')
-    (top : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
-    (covered : ∀ x, W x → x.toNat < STACK_MEM_HI.toNat ∨ ∃ w ∈ written, inSpan w.1 w.2 x) :
-    WritesOnly s s' written := fun x high outside =>
-  frame.mem x fun bad => bad.elim (fun low => absurd (Nat.lt_of_lt_of_le low top) (Nat.not_lt.mpr high))
-    fun w => (covered x w).elim (fun low => absurd low (Nat.not_lt.mpr high))
-      fun ⟨_, mem, hit⟩ => outside _ mem hit
-private theorem cover_field {written : List (Ptr × UInt64)} {p size off x : UInt64} {n : Nat}
-    (mem : (p, size) ∈ written) (valid : SpanValid p size) (fit : off.toNat + n ≤ size.toNat)
-    (w : SymExec.WSpan (p + off) n x) :
-    x.toNat < STACK_MEM_HI.toNat ∨ ∃ u ∈ written, inSpan u.1 u.2 x :=
-  .inr ⟨(p, size), mem, inSpan_of_field valid fit w⟩
-private theorem resolveDrainDest_bind {α : Type} {owner dest : AccountView} {idx : UInt8} {err : UInt64}
-    {f : AccountView → SolanaM α} {r : α} {s t : SvmState}
-    (h : (resolveDrainDest owner dest idx err >>= f) s = .ok r t) :
-    ∃ target, DrainTargetChoice s owner dest target idx ∧ f target s = .ok r t := by
-  unfold resolveDrainDest at h
-  simp only [bind_assoc] at h
-  svm_symexec +split h
-  · exact ⟨dest, .inl rfl, h⟩
-  · exact ⟨owner, .inr rfl, h⟩
 /-- What a successful `FinalizeProposal` checked in `s` and wrote in `s'`. -/
 abbrev Finalized (s s' : SvmState) (prop realm mint : AccountView) : Prop :=
   let p := GovProposal.read s (dataPtr prop)
@@ -742,17 +764,12 @@ theorem gov_finalize_requires_strict_majority_and_window (input : Ptr) (s s' : S
   unfold handleFinalizeProposal checkRec at h
   simp only [bind_assoc] at h
   svm_symexec h
-  refine ⟨v.1, v.2.1, v.2.2.1, v.2.2.2, realm, mint, hparse, hcursor, hcursor_1, hkey, hkey_1,
-    hadd, ?_, hreq_10, hreq_11, ?_, ?_, ?_⟩
-  · have window := UInt64.lt_iff_toNat_lt.mp hreq_9
-    rw [MathAuto.toNat_add_eq hadd] at window
-    exact window
-  · exact (strictMajority_iff ..).mp hreq_12
-  · exact Nat.div_lt_of_lt_mul ((strictMajority_iff ..).mp hreq_12)
-  · intro valid
-    refine ⟨by svm_struct_update,
-      writesOnly_of_symFrame hframe hHi fun _ w => cover_field (.head _) valid (by decide) w⟩
-
+  have window := UInt64.lt_iff_toNat_lt.mp hreq_9
+  rw [MathAuto.toNat_add_eq hadd] at window
+  exact ⟨v.1, v.2.1, v.2.2.1, v.2.2.2, realm, mint, hparse, hcursor, hcursor_1, hkey, hkey_1,
+    hadd, window, hreq_10, hreq_11, (strictMajority_iff ..).mp hreq_12,
+    Nat.div_lt_of_lt_mul ((strictMajority_iff ..).mp hreq_12),
+    fun valid => ⟨by svm_struct_update, by close_writes_only hframe⟩⟩
 /-- What a successful `VetoProposal` checked in `s` and wrote in `s'`. -/
 abbrev Vetoed (s s' : SvmState) (vetoProp origProp realm mint : AccountView) : Prop :=
   let vp := GovProposal.read s (dataPtr vetoProp)
@@ -773,7 +790,6 @@ abbrev Vetoed (s s' : SvmState) (vetoProp origProp realm mint : AccountView) : P
     GovProposal.read s' (dataPtr vetoProp) = { vp with passed := 1 } ∧
     GovProposal.read s' (dataPtr origProp) = { op with passed := 2 } ∧
     WritesOnly s s' [(dataPtr vetoProp, GovProposal.size), (dataPtr origProp, GovProposal.size)])
-
 theorem gov_veto_requires_strict_veto_majority_and_window (input : Ptr) (s s' : SvmState)
     (hLo : 41 ≤ s.stackSp.toNat) (hHi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
     (h : handleVetoProposal input s = .ok () s') :
@@ -795,10 +811,7 @@ theorem gov_veto_requires_strict_veto_majority_and_window (input : Ptr) (s s' : 
       { GovProposal.read s (dataPtr v.2.1) with passed := 1 } := by svm_struct_update
   have hop : GovProposal.read s' (dataPtr origProp) =
       { GovProposal.read s (dataPtr origProp) with passed := 2 } := by svm_struct_update
-  refine ⟨hvp, hop, writesOnly_of_symFrame hframe hHi fun _ w => ?_⟩
-  rcases w with w | w
-  · exact cover_field (.head _) validVp (by decide) w
-  · exact cover_field (.tail _ (.head _)) validOp (by decide) w
+  exact ⟨hvp, hop, by close_writes_only hframe⟩
 /-- What a successful `CastVote` checked in `s` and wrote in `s'`. The vote record sits at the canonical address
     of `[TAG_GOV_VOTE, prop.key, voter.key]`, so a voter has exactly one record per proposal. The signer is the
     escrow owner, the escrow keeps its `amount` and `owner`, and its lock moves to exactly
@@ -840,12 +853,6 @@ theorem gov_castVote_no_double_vote_and_locks_past_end (input : Ptr) (s s' : Svm
     hreq_13, hF₁.slotEq ▸ UInt64.lt_iff_toNat_lt.mp hreq_17, UInt64.lt_iff_toNat_lt.mp hreq_18, hreq_15,
     by simpa [VoteRecord.read, GovProposal.read] using hreq_16,
     atCanonicalPda hF₁ hHi hderivePda hreq_14, fun validProp validEscrow validRec _ _ _ => ?_⟩
-  have only : WritesOnly s s' [(dataPtr voteRec, VoteRecord.size), (dataPtr escrow, VoteEscrow.size),
-      (v.2.1.dataPtr, GovProposal.size)] := writesOnly_of_symFrame hframe hHi fun _ w => by
-    rcases w with ((((((w | w) | w) | w) | w) | w) | w)
-    iterate 5 exact cover_field (.head _) validRec (by decide) w
-    · exact cover_field (.tail _ (.head _)) validEscrow (by decide) w
-    · exact cover_field (.tail _ (.tail _ (.head _))) validProp (by decide) w
   clear hderivePda
   have voted : (VoteRecord.read s' (dataPtr voteRec)).voted = 1 := by svm_struct_update
   have unlock : (VoteEscrow.read s' (dataPtr escrow)).unlockSlot =
@@ -859,7 +866,7 @@ theorem gov_castVote_no_double_vote_and_locks_past_end (input : Ptr) (s s' : Svm
   have owner : (VoteEscrow.read s' (dataPtr escrow)).owner = (VoteEscrow.read s (dataPtr escrow)).owner := by
     svm_struct_update
   rw [unlock, yes, maxU64_toNat]
-  exact ⟨voted, rfl, amount, owner, MathAuto.toNat_add_eq hadd, only⟩
+  exact ⟨voted, rfl, amount, owner, MathAuto.toNat_add_eq hadd, by close_writes_only hframe⟩
 /-- What a successful `UnlockVoteCoins` checked in `s` before its only CPI. The last conjunct states the time
     separation from `CastVote`: once an escrow may exit, every proposal it voted on (`votingEnd ≤ unlockSlot`)
     is closed for voting (`CastVote` needs `nowSlot < votingEnd`). -/
@@ -908,14 +915,9 @@ theorem gov_unlock_owner_only_and_disjoint_from_voting (input : Ptr) (s s' : Svm
     hkey_3, hreq_9, hreq_12.trans hkey_2.symm, hreq_13, fun valid => ?_⟩
   have rest : (VoteEscrow.read mid (dataPtr escrow)).amount =
       (VoteEscrow.read s (dataPtr escrow)).amount - s.readU64 (v.2.2.1.ptr + 1) := by svm_struct_update
-  have owned : (VoteEscrow.read mid (dataPtr escrow)).owner = (VoteEscrow.read s (dataPtr escrow)).owner := by
-    svm_struct_update
-  have locked : (VoteEscrow.read mid (dataPtr escrow)).unlockSlot =
-      (VoteEscrow.read s (dataPtr escrow)).unlockSlot := by svm_struct_update
   have left : (VoteEscrow.read mid (dataPtr escrow)).amount.toNat = _ :=
     (congrArg UInt64.toNat rest).trans (MathAuto.toNat_sub_eq hsub)
-  refine ⟨left ▸ Nat.sub_add_cancel hsub, owned, locked,
-    writesOnly_of_symFrame hframe hHi fun _ w => cover_field (.head _) valid (by decide) w⟩
+  exact ⟨left ▸ Nat.sub_add_cancel hsub, by svm_struct_update, by svm_struct_update, by close_writes_only hframe⟩
 /-- What a successful `InitGovRealm` checked in `s` and pinned in `s'`: the mint has no freeze authority, the
     escrow vault is a token account of that mint with no delegate and no close authority, and its key is stored
     in the realm. -/
@@ -935,10 +937,7 @@ theorem gov_init_pins_unfreezable_single_vault (input : Ptr) (s s' : SvmState) (
   simp only [bind_assoc] at h
   svm_symexec h
   refine ⟨v.1, v.2.1, v.2.2.1, v.2.2.2, mint, vault, hparse, hcursor, hcursor_1, hreq_9, fun aboveVault aboveMint => ?_,
-    fun valid => ⟨writesOnly_of_symFrame hframe hHi (by
-      simp only [or_imp, forall_and]
-      and_intros
-      all_goals exact fun _ w => cover_field (.head _) valid (by decide) w), fun apart aboveKey => ?_⟩⟩
+    fun valid => ⟨by close_writes_only hframe, fun apart aboveKey => ?_⟩⟩
   · rw [← input_pubkey_kept hF₁ hHi ⟨aboveVault.1, Nat.lt_of_le_of_lt (Nat.add_le_add_left (by decide) _) aboveVault.2⟩,
       ← input_pubkey_kept hF₁ hHi aboveMint, ← input_u32_kept hF₁ hHi aboveVault (off := 72) (by decide),
       ← input_u32_kept hF₁ hHi aboveVault (off := 129) (by decide)]
@@ -956,7 +955,6 @@ theorem createProposal_requires_prop_signer (input : Ptr) (s s' : SvmState)
   simp only [bind_assoc] at h
   svm_symexec h 20
   exact ⟨v.1, v.2.1, v.2.2.1, v.2.2.2, prop, hparse, hcursor, hreq_7⟩
-
 /-- A successful `CreateProposal` writes only the realm and the fresh proposal. -/
 theorem gov_createProposal_writes_only_realm_and_proposal (input : Ptr) (s s' : SvmState)
     (hLo : 41 ≤ s.stackSp.toNat) (hHi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
@@ -969,11 +967,7 @@ theorem gov_createProposal_writes_only_realm_and_proposal (input : Ptr) (s s' : 
   unfold handleCreateProposal checkRec checkSized at h
   simp only [bind_assoc] at h
   svm_symexec h
-  refine ⟨v.1, v.2.1, v.2.2.1, v.2.2.2, prop, hparse, hcursor, fun validRealm validProp =>
-    writesOnly_of_symFrame hframe hHi fun _ w => ?_⟩
-  rcases w with ((((((((((((w | w) | w) | w) | w) | w) | w) | w) | w) | w) | w) | w) | w)
-  · exact cover_field (.head _) validRealm (by decide) w
-  all_goals exact cover_field (.tail _ (.head _)) validProp (by decide) w
+  exact ⟨v.1, v.2.1, v.2.2.1, v.2.2.2, prop, hparse, hcursor, fun validRealm validProp => by close_writes_only hframe⟩
 /-- What a successful `LockVoteCoins` checked in `s` and credited in `mid` (the state handed to the transfer):
     the voter signed, the destination is the vault pinned in the realm, an existing escrow belongs to the voter,
     and the escrow grows by exactly `amount` while an existing lock slot and owner are unchanged. A fresh escrow
@@ -1018,8 +1012,6 @@ theorem gov_lock_credits_exact_amount (input : Ptr) (s s' : SvmState) (hLo : 145
     rw [ite_eq_left (beq_iff_eq.mpr hc)] at hs₆
     have total : (VoteEscrow.read mid (dataPtr escrow)).amount = 0 + s.readU64 (v.2.2.1.ptr + 1) := by
       svm_struct_update
-    have stamped : (VoteEscrow.read mid (dataPtr escrow)).magic = GOV_ESCROW_MAGIC := by svm_struct_update
-    have opened : (VoteEscrow.read mid (dataPtr escrow)).unlockSlot = 0 := by svm_struct_update
     have tail : ∀ y, ¬ (SymExec.WSpan (dataPtr escrow + VoteEscrow.unlockSlotOff) 8 y ∨
         SymExec.WSpan (dataPtr escrow + VoteEscrow.amountOff) 8 y) → mid.mem y = s₄.mem y := fun y out => by
       rw [hs₆, hs₅, mem_writeU64_outside_span _ _ y _ (field_fits valid (by decide)) fun w =>
@@ -1033,12 +1025,9 @@ theorem gov_lock_credits_exact_amount (input : Ptr) (s s' : SvmState) (hLo : 145
         all_goals exact inSpan_of_field valid (by decide) w) hcopy_1 tail fun y w => by
         rcases w with w | w
         all_goals exact field_misses_key valid (by decide) (by decide) (by decide) w
-    refine ⟨?_, fun live => (live hc).elim, fun _ => ⟨stamped, opened⟩, fun apart above =>
+    refine ⟨?_, fun live => (live hc).elim, fun _ => ⟨by svm_struct_update, by svm_struct_update⟩, fun apart above =>
       ⟨(get_owner_reads ..).trans (congrArg (SvmStep.ok · mid) (owner apart above)), owner apart above⟩,
-      fun _ apart above => ?_, writesOnly_of_symFrame hframe hHi (by
-        simp only [or_imp, forall_and]
-        and_intros
-        all_goals exact fun _ w => cover_field (.head _) valid (by decide) w)⟩
+      fun _ apart above => ?_, by close_writes_only hframe⟩
     · rw [total, ite_eq_left (show (VoteEscrow.read s (dataPtr escrow)).magic = 0 from hc)]
       exact MathAuto.toNat_add_eq hadd
     · have sp : s₃.stackSp.toNat ≤ STACK_MEM_HI.toNat := Nat.le_trans hF₃.spLe (by
@@ -1066,15 +1055,12 @@ theorem gov_lock_credits_exact_amount (input : Ptr) (s s' : SvmState) (hLo : 145
         (VoteEscrow.read s (dataPtr escrow)).amount + s.readU64 (v.2.2.1.ptr + 1) := by svm_struct_update
     have owned : (VoteEscrow.read mid (dataPtr escrow)).owner = (VoteEscrow.read s (dataPtr escrow)).owner := by
       svm_struct_update
-    have locked : (VoteEscrow.read mid (dataPtr escrow)).unlockSlot =
-        (VoteEscrow.read s (dataPtr escrow)).unlockSlot := by svm_struct_update
     have owner := owned.trans (hreq_15.resolve_left hc)
-    refine ⟨?_, fun _ => ⟨owned, locked⟩, fun fresh => (hc fresh).elim, fun _ _ =>
+    refine ⟨?_, fun _ => ⟨owned, by svm_struct_update⟩, fun fresh => (hc fresh).elim, fun _ _ =>
       ⟨(get_owner_reads ..).trans (congrArg (SvmStep.ok · mid) owner), owner⟩, fun fresh => (hc fresh).elim,
-      writesOnly_of_symFrame hframe hHi fun _ w => cover_field (.head _) valid (by decide) w⟩
-    · rw [total, ite_eq_right (show ¬ (VoteEscrow.read s (dataPtr escrow)).magic = 0 from hc)]
-      exact MathAuto.toNat_add_eq hadd
-
+      by close_writes_only hframe⟩
+    rw [total, ite_eq_right (show ¬ (VoteEscrow.read s (dataPtr escrow)).magic = 0 from hc)]
+    exact MathAuto.toNat_add_eq hadd
 theorem gov_lock_fresh_escrow_requires_escrow_signer (input : Ptr) (s s' : SvmState)
     (hLo : 145 ≤ s.stackSp.toNat) (hHi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
     (h : handleLockVoteCoins input s = .ok () s') :
@@ -1093,17 +1079,6 @@ theorem gov_lock_fresh_escrow_requires_escrow_signer (input : Ptr) (s s' : SvmSt
     gov_lock_credits_exact_amount input s s' hLo hHi h
   exact ⟨n, realm, ix, progId, escrow, voter, voterTok, mint, vault, args, mid, hparse, hcursor,
     hcursor_1, hcursor_2, hcursor_3, hcursor_4, hlock, hlocked.2.1⟩
-
-private theorem escrow_zeroed {escrow : AccountView} {s₁ s₂ s₃ : SvmState}
-    (hs₂ : s₂ = s₁.writeU64 (dataPtr escrow + VoteEscrow.amountOff) 0)
-    (hs₃ : s₃ = s₂.writeU64 (dataPtr escrow + VoteEscrow.unlockSlotOff) 0)
-    (valid : SpanValid (dataPtr escrow) VoteEscrow.size) :
-    (VoteEscrow.read s₃ (dataPtr escrow)).amount = 0 ∧
-    (VoteEscrow.read s₃ (dataPtr escrow)).unlockSlot = 0 := by
-  have a := VoteEscrow.set_amount_read (dataPtr escrow) 0 valid (by simpa [VoteEscrow.set_amount] using hs₂)
-  have u := VoteEscrow.set_unlockSlot_read (dataPtr escrow) 0 valid (by simpa [VoteEscrow.set_unlockSlot] using hs₃)
-  exact ⟨(congrArg VoteEscrow.amount u).trans (congrArg VoteEscrow.amount a), congrArg VoteEscrow.unlockSlot u⟩
-
 theorem gov_closeVoteEscrow_owner_signed_and_drains (input : Ptr) (s s' : SvmState)
     (hLo : 41 ≤ s.stackSp.toNat) (_hHi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
     (h : handleCloseVoteEscrow input s = .ok () s') :
@@ -1122,24 +1097,13 @@ theorem gov_closeVoteEscrow_owner_signed_and_drains (input : Ptr) (s s' : SvmSta
       drainClosedAccount escrow target pre = .ok () s' := by
   unfold handleCloseVoteEscrow checkRec at h
   svm_symexec h
-  obtain ⟨target, hChoice, hDrain⟩ := resolveDrainDest_bind h
-  exact ⟨n, escrow, _, progId, owner, dest, target, s₃, hparse, hcursor, hcursor_1, hreq_5, hkey,
-    hreq_6, UInt64.le_iff_toNat_le.mp hreq_7, hChoice, escrow_zeroed hs₂ hs₃, hDrain⟩
-
-private theorem closeVoteRecord_live_late {s : SvmState} {vr prop : AccountView}
-    (h : (decide (readPubkey s (vr.dataPtr + VoteRecord.realmOff) =
-          readPubkey s (dataPtr prop + GovProposal.realmOff)) &&
-        s.readU64 (vr.dataPtr + VoteRecord.proposalIdOff) ==
-          s.readU64 (dataPtr prop + GovProposal.proposalIdOff)) = false ∨
-      (GovProposal.read s (dataPtr prop)).votingEndSlot ≤ s.slot)
-    (sameProp : (VoteRecord.read s (dataPtr vr)).realm = (GovProposal.read s (dataPtr prop)).realm ∧
-      (VoteRecord.read s (dataPtr vr)).proposalId = (GovProposal.read s (dataPtr prop)).proposalId) :
-    (GovProposal.read s (dataPtr prop)).votingEndSlot.toNat ≤ s.slot.toNat := by
-  rcases h with mismatch | late
-  · simp only [VoteRecord.read, GovProposal.read] at sameProp
-    simp [sameProp.1, sameProp.2] at mismatch
-  · exact UInt64.le_iff_toNat_le.mp late
-
+  unfold resolveDrainDest at h
+  simp only [bind_assoc] at h
+  svm_symexec +split h
+  all_goals
+    refine ⟨n, escrow, _, progId, owner, dest, _, s₃, hparse, hcursor, hcursor_1, hreq_5, hkey,
+      hreq_6, UInt64.le_iff_toNat_le.mp hreq_7, ?_, fun valid => ⟨by svm_field_eq, by svm_field_eq⟩, h⟩
+    first | exact Or.inl rfl | exact Or.inr rfl
 theorem gov_closeVoteRecord_owner_signed_and_drains (input : Ptr) (s s' : SvmState)
     (hLo : 145 ≤ s.stackSp.toNat) (hHi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
     (h : handleCloseVoteRecord input s = .ok () s') :
@@ -1190,15 +1154,22 @@ theorem gov_closeVoteRecord_owner_signed_and_drains (input : Ptr) (s s' : SvmSta
           (s₁.readU64 (prop + ABI.accDataLenOffset) = 0 ∧
             s₁.readU64 (prop + ABI.accLamportsOffset) = 0)) := by
       first
-      | exact Or.inl ⟨⟨hc_1.1.1, hc, hc_1.2⟩, closeVoteRecord_live_late hreq_8⟩
+      | refine Or.inl ⟨⟨hc_1.1.1, hc, hc_1.2⟩, fun sameProp => ?_⟩
+        rcases hreq_8 with mismatch | late
+        · simp only [VoteRecord.read, GovProposal.read] at sameProp
+          simp [sameProp.1, sameProp.2] at mismatch
+        · simpa [GovProposal.read] using UInt64.le_iff_toNat_le.mp late
       | rcases hreq_8 with dead | gc
         · first | exact (hc dead.1.2).elim | exact Or.inr (Or.inl ⟨dead.1.1, dead.1.2, dead.2⟩)
         · exact Or.inr (Or.inr gc)
-    obtain ⟨target, hChoice, hDrain⟩ := resolveDrainDest_bind h
-    exact ⟨v.1, v.2.fst, v.2.snd.fst, v.2.snd.snd, prop, voter, dest, target, s₁, _,
-      hparse, hcursor, hcursor_1, hcursor_2, hF₁, hreq_6, by simpa [VoteRecord.read] using hreq_7,
-      atCanonicalPda hF₁ hHi hderivePda hreq_4, hChoice, info, cleared, hDrain⟩
-
+    unfold resolveDrainDest at h
+    simp only [bind_assoc] at h
+    svm_symexec +split h
+    all_goals
+      refine ⟨v.1, v.2.fst, v.2.snd.fst, v.2.snd.snd, prop, voter, dest, _, s₁, _,
+        hparse, hcursor, hcursor_1, hcursor_2, hF₁, hreq_6, by simpa [VoteRecord.read] using hreq_7,
+        atCanonicalPda hF₁ hHi hderivePda hreq_4, ?_, info, cleared, h⟩
+      first | exact Or.inl rfl | exact Or.inr rfl
 theorem gov_closeProposal_drains_after_finalize_window (input : Ptr) (s s' : SvmState)
     (hLo : 41 ≤ s.stackSp.toNat) (_hHi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
     (h : handleCloseProposal input s = .ok () s') :
@@ -1216,17 +1187,10 @@ theorem gov_closeProposal_drains_after_finalize_window (input : Ptr) (s s' : Svm
       drainClosedAccount prop dest pre = .ok () s' := by
   unfold handleCloseProposal finalizeEndSlot checkRec at h
   svm_symexec h
-  have hFit : (GovProposal.read s (dataPtr prop)).votingEndSlot.toNat +
-      (GovRealm.read s (dataPtr realm)).votingPeriodSlots.toNat < 2 ^ 64 := by
-    simpa [GovProposal.read, GovRealm.read] using hadd
-  have hClosed : (GovProposal.read s (dataPtr prop)).votingEndSlot.toNat +
-      (GovRealm.read s (dataPtr realm)).votingPeriodSlots.toNat ≤ s.slot.toNat := by
-    have closed := UInt64.le_iff_toNat_le.mp hreq_9
-    rw [MathAuto.toNat_add_eq hadd] at closed
-    exact closed
-  exact ⟨n, prop, _, progId, realm, dest, _, hparse, hcursor, hcursor_1, hkey, hreq_8, hFit,
-    hClosed, h⟩
-
+  have hClosed := UInt64.le_iff_toNat_le.mp hreq_9
+  rw [MathAuto.toNat_add_eq hadd] at hClosed
+  exact ⟨n, prop, _, progId, realm, dest, _, hparse, hcursor, hcursor_1, hkey, hreq_8,
+    by simpa [GovProposal.read, GovRealm.read] using hadd, hClosed, h⟩
 theorem gov_closeVoteRecord_later_slots_cannot_cast
     (inputClose inputCast : Ptr) (sClose sClose' sCast sCast' : SvmState)
     (hLoClose : 145 ≤ sClose.stackSp.toNat) (hHiClose : sClose.stackSp.toNat ≤ STACK_MEM_HI.toNat)
@@ -1256,25 +1220,20 @@ theorem gov_closeVoteRecord_later_slots_cannot_cast
           (GovProposal.read sCast (dataPtr propCast)).votingEndSlot →
         False) := by
   obtain ⟨nClose, voteRecClose, ixClose, progIdClose, propClose, voterClose, destClose, _, entryClose,
-    preClose, hpClose, hc1, hc2, hc3, hEntryClose, -, -, -, -, hCloseInfo, -, -⟩ :=
+    _, hpClose, hc1, hc2, hc3, hEntryClose, -, -, -, -, hCloseInfo, -, -⟩ :=
     gov_closeVoteRecord_owner_signed_and_drains inputClose sClose sClose' hLoClose hHiClose close
   obtain ⟨-, nCast, propCast, ixCast, progIdCast, escrowCast, voteRecCast, voterCast,
     hpCast, hh1, hh2, hh3, hCastInfo⟩ :=
     gov_castVote_no_double_vote_and_locks_past_end inputCast sCast sCast' hLoCast hHiCast cast
-  rcases hCastInfo with ⟨-, -, -, hCastEarly, _, _, _, _, _⟩
   refine ⟨nClose, voteRecClose, ixClose, progIdClose, propClose, voterClose, destClose, entryClose,
     nCast, propCast, ixCast, progIdCast, escrowCast, voteRecCast, voterCast,
-    hpClose, hc1, hc2, hc3, hEntryClose, hpCast, hh1, hh2, hh3, ?_⟩
-  intro hLive hLater sameEnd
+    hpClose, hc1, hc2, hc3, hEntryClose, hpCast, hh1, hh2, hh3, fun hLive hLater sameEnd => ?_⟩
   have hCloseLate : (GovProposal.read entryClose (dataPtr propClose)).votingEndSlot.toNat ≤ entryClose.slot.toNat := by
     rcases hCloseInfo with hLiveInfo | hClosed | hGc
     · exact hLiveInfo.2 ⟨hLive.2.1, hLive.2.2⟩
     · exact absurd (hLive.1.2.2.symm.trans hClosed.2.2) (by decide)
     · exact absurd (hLive.1.2.1.symm.trans hGc.1) (by decide)
-  have hCloseLate' : (GovProposal.read entryClose (dataPtr propClose)).votingEndSlot.toNat ≤ sCast.slot.toNat :=
-    Nat.le_trans (by simpa [hEntryClose.slotEq] using hCloseLate) hLater
-  exact Nat.not_lt_of_ge (by simpa [sameEnd] using hCloseLate') hCastEarly
-
+  exact Nat.not_lt_of_ge (sameEnd ▸ Nat.le_trans (hEntryClose.slotEq ▸ hCloseLate) hLater) hCastInfo.2.2.2.1
 theorem gov_closeProposal_later_slots_cannot_finalize
     (inputClose inputFin : Ptr) (sClose sClose' sFin sFin' : SvmState)
     (hLoClose : 41 ≤ sClose.stackSp.toNat) (hHiClose : sClose.stackSp.toNat ≤ STACK_MEM_HI.toNat)
@@ -1295,17 +1254,15 @@ theorem gov_closeProposal_later_slots_cannot_finalize
         (GovRealm.read sClose (dataPtr realmClose)).votingPeriodSlots =
           (GovRealm.read sFin (dataPtr realmFin)).votingPeriodSlots →
         False) := by
-  obtain ⟨nClose, propClose, ixClose, progIdClose, realmClose, destClose, preClose, hpClose, hc1,
+  obtain ⟨nClose, propClose, ixClose, progIdClose, realmClose, destClose, _, hpClose, hc1,
     hc2, _, _, _, hCloseLate, -⟩ :=
     gov_closeProposal_drains_after_finalize_window inputClose sClose sClose' hLoClose hHiClose close
   obtain ⟨-, nFin, propFin, ixFin, progIdFin, realmFin, mintFin, hpFin, hf1, hf2, hFinInfo⟩ :=
     gov_finalize_requires_strict_majority_and_window inputFin sFin sFin' hLoFin hHiFin fin
-  rcases hFinInfo with ⟨_, _, _, hFinEarly, _, _, _, _, _⟩
   refine ⟨nClose, propClose, ixClose, progIdClose, realmClose, destClose,
-    nFin, propFin, ixFin, progIdFin, realmFin, mintFin, hpClose, hc1, hc2, hpFin, hf1, hf2, ?_⟩
-  intro hLater sameEnd samePeriod
-  have hCloseLate' := Nat.le_trans hCloseLate hLater
-  exact Nat.not_lt_of_ge (by simpa [sameEnd, samePeriod] using hCloseLate') hFinEarly
+    nFin, propFin, ixFin, progIdFin, realmFin, mintFin, hpClose, hc1, hc2, hpFin, hf1, hf2,
+    fun hLater sameEnd samePeriod => ?_⟩
+  exact Nat.not_lt_of_ge (sameEnd ▸ samePeriod ▸ Nat.le_trans hCloseLate hLater) hFinInfo.2.2.2.1
 /-- Vault balance and escrow ledger of one realm after any sequence of locks and unlocks. Each step carries
     exactly what `gov_lock_credits_exact_amount` and `gov_unlock_owner_only_and_disjoint_from_voting` prove of the
     compiled handlers: a lock credits one escrow by the amount it transfers into the pinned vault, and an unlock
@@ -1329,17 +1286,17 @@ theorem gov_escrow_solvency_trace {vault : Nat} {ledger : Nat → Nat} (trace : 
       intro n
       induction n with
       | zero => exact Nat.zero_le _
-      | succ _ ih => exact ih
+      | succ k ih => exact ih
     | lock i amount _ ih =>
       intro n
       have moved := sumTo_update ‹Nat → Nat› i (‹Nat → Nat› i + amount) n
-      have covered := ih n
+      have := ih n
       split at moved
       all_goals omega
     | unlock i amount _ held ih =>
       intro n
       have moved := sumTo_update ‹Nat → Nat› i (‹Nat → Nat› i - amount) n
-      have covered := ih n
+      have := ih n
       have whole := ih (i + 1)
       simp only [sumTo] at whole
       split at moved
