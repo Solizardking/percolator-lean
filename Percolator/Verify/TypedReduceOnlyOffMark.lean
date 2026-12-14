@@ -41,6 +41,18 @@ open Percolator.Verify.TypedMultiMarketOutageExit
 def absDiffNat (a b : Nat) : Nat :=
   if a > b then a - b else b - a
 
+private theorem absDiffNat_le {a b d : Nat} (h1 : a ≤ b + d) (h2 : b ≤ a + d) :
+    absDiffNat a b ≤ d := by
+  unfold absDiffNat
+  split
+  all_goals omega
+
+private theorem le_of_absDiffNat_add {a b c d : Nat} (h : absDiffNat a b + c ≤ d) :
+    a + c ≤ b + d ∧ b + c ≤ a + d := by
+  unfold absDiffNat at h
+  split at h
+  all_goals exact ⟨by omega, by omega⟩
+
 /-- Core's compiled `applyExecSpread` divergence bound `⌊markP · (imBps - mmBps) / BPS_DEN⌋`. -/
 def coreMaxSlipNat (markP imBps mmBps : Nat) : Nat :=
   floorMulDiv markP (imBps - mmBps) BPS_DEN.toNat
@@ -83,6 +95,14 @@ def quotedReducingExecPrice (d sPtr fData : Ptr) (markP maxMove : UInt64)
   let markLo := if markP > md then markP - md else 1
   let markHi := markP + md
   reducingBandValue mode buying (reducingRawValue buying refP skew redSp) markLo markHi
+
+private theorem rs_lt_u64 (ammInv maxInv maxSkew : UInt64) :
+    floorMulDiv (if ammInv < maxInv then ammInv else maxInv).toNat maxSkew.toNat maxInv.toNat < 2 ^ 64 := by
+  have le : (if ammInv < maxInv then ammInv else maxInv).toNat ≤ maxInv.toNat := by
+    split
+    · exact Nat.le_of_lt (UInt64.lt_iff_toNat_lt.mp ‹_›)
+    · exact Nat.le_refl _
+  exact Nat.lt_of_le_of_lt (floorMulDiv_le_right _ _ _ le) maxSkew.toNat_lt
 
 /-- Forward existence of compiled `oracleAmmQuoteBody` exposing the exact written off-mark
     `execPrice`, `fillQty`, and `MatcherReturn` header `(MAGIC_MRET, 0, reqSeq)`. -/
@@ -201,18 +221,9 @@ theorem oracleAmmQuoteBody_reducing_price_exists {d sPtr fData : Ptr} {feedAcc :
       UInt64.toNat_inj.mp (hpad.trans (Nat.mod_eq_of_lt cpb).symm)
     have hMdW : md = UInt64.ofNat (floorMulDiv markP.toNat maxMove.toNat BPS_DEN.toNat) :=
       UInt64.toNat_inj.mp (hmd.trans (Nat.mod_eq_of_lt mmb).symm)
-    have hRsBound : floorMulDiv (if s.readU64 (fData + PflOff.headerSize + k * PflOff.legStride + LegOff.rawBasis) <
-        s.readU64 (sPtr + AmmSlotOff.maxInvQty) then s.readU64 (fData + PflOff.headerSize + k * PflOff.legStride +
-        LegOff.rawBasis) else s.readU64 (sPtr + AmmSlotOff.maxInvQty)).toNat
-        (s.readU64 (d + AmmOff.maxSkewBps)).toNat (s.readU64 (sPtr + AmmSlotOff.maxInvQty)).toNat < 2 ^ 64 := by
-      have le : (if s.readU64 (fData + PflOff.headerSize + k * PflOff.legStride + LegOff.rawBasis) <
-          s.readU64 (sPtr + AmmSlotOff.maxInvQty) then s.readU64 (fData + PflOff.headerSize + k * PflOff.legStride +
-          LegOff.rawBasis) else s.readU64 (sPtr + AmmSlotOff.maxInvQty)).toNat ≤
-          (s.readU64 (sPtr + AmmSlotOff.maxInvQty)).toNat := by
-        split
-        · exact Nat.le_of_lt (UInt64.lt_iff_toNat_lt.mp ‹_›)
-        · exact Nat.le_refl _
-      exact Nat.lt_of_le_of_lt (floorMulDiv_le_right _ _ _ le) (s.readU64 (d + AmmOff.maxSkewBps)).toNat_lt
+    have hRsBound := rs_lt_u64
+      (s.readU64 (fData + PflOff.headerSize + k * PflOff.legStride + LegOff.rawBasis))
+      (s.readU64 (sPtr + AmmSlotOff.maxInvQty)) (s.readU64 (d + AmmOff.maxSkewBps))
     have hRsW : rs = UInt64.ofNat (floorMulDiv
         (if s.readU64 (fData + PflOff.headerSize + k * PflOff.legStride + LegOff.rawBasis) <
           s.readU64 (sPtr + AmmSlotOff.maxInvQty) then s.readU64 (fData + PflOff.headerSize + k * PflOff.legStride +
@@ -239,8 +250,8 @@ theorem reducingBandValue_mode4_within_divergence (buying : Bool) (refP skewBps 
       (if markP > md then markP - md else 1) (markP + md)
     0 < px.toNat ∧ absDiffNat px.toNat markP.toNat ≤ md.toNat := by
   have hGt : markP > md := UInt64.lt_iff_toNat_lt.mpr hLt
-  have hLoNat : (markP - md).toNat = markP.toNat - md.toNat := by
-    rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr (by omega))]
+  have hLoNat : (markP - md).toNat = markP.toNat - md.toNat :=
+    UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr (by omega))
   have hHiNat : (markP + md).toNat = markP.toNat + md.toNat := by
     rw [UInt64.toNat_add, Nat.mod_eq_of_lt hAdd]
   have hGuard := hOk.2.2.1 (by decide)
@@ -255,42 +266,22 @@ theorem reducingBandValue_mode4_within_divergence (buying : Bool) (refP skewBps 
       omega
     by_cases hCap : reducingRawValue false refP skewBps redSp > markP + md
     · simp only [hCap, ↓reduceIte, hHiNat] at hPos ⊢
-      refine ⟨hPos, ?_⟩
-      unfold absDiffNat
-      split
-      · omega
-      · omega
+      exact ⟨hPos, absDiffNat_le (by omega) (by omega)⟩
     · simp only [hCap, ↓reduceIte] at hPos ⊢
       have hLe : (reducingRawValue false refP skewBps redSp).toNat ≤ markP.toNat + md.toNat := by
-        have := UInt64.not_lt.mp hCap
-        rw [UInt64.le_iff_toNat_le, hHiNat] at this
-        exact this
-      refine ⟨hPos, ?_⟩
-      unfold absDiffNat
-      split
-      · omega
-      · omega
+        simpa [UInt64.le_iff_toNat_le, hHiNat] using UInt64.not_lt.mp hCap
+      exact ⟨hPos, absDiffNat_le (by omega) (by omega)⟩
   · simp only [↓reduceIte] at hGuard hPos ⊢
     have hLe : (reducingRawValue true refP skewBps redSp).toNat ≤ markP.toNat + md.toNat := by
       have := UInt64.le_iff_toNat_le.mp hGuard
       omega
     by_cases hCap : reducingRawValue true refP skewBps redSp < markP - md
     · simp only [hCap, ↓reduceIte, hLoNat] at hPos ⊢
-      refine ⟨hPos, ?_⟩
-      unfold absDiffNat
-      split
-      · omega
-      · omega
+      exact ⟨hPos, absDiffNat_le (by omega) (by omega)⟩
     · simp only [hCap, ↓reduceIte] at hPos ⊢
       have hGe : markP.toNat - md.toNat ≤ (reducingRawValue true refP skewBps redSp).toNat := by
-        have := UInt64.not_lt.mp hCap
-        rw [UInt64.le_iff_toNat_le, hLoNat] at this
-        exact this
-      refine ⟨hPos, ?_⟩
-      unfold absDiffNat
-      split
-      · omega
-      · omega
+        simpa [UInt64.le_iff_toNat_le, hLoNat] using UInt64.not_lt.mp hCap
+      exact ⟨hPos, absDiffNat_le (by omega) (by omega)⟩
 
 /-- Exact divergence bound for `mode = 1` (`reducingRawValue` without matcher band clamp): whenever
     `|refP - markP| + reducingDelta refP skewBps redSp ≤ md` (and `md < markP`, no u64 wrap on add),
@@ -304,23 +295,16 @@ theorem reducingRawValue_within_divergence (buying : Bool) (refP skewBps redSp m
     absDiffNat (reducingRawValue buying refP skewBps redSp).toNat markP.toNat ≤ md := by
   unfold reducingRawValue
   dsimp only
+  obtain ⟨hC1, hC2⟩ := le_of_absDiffNat_add hClose
   have hd : (UInt64.ofNat (reducingDelta refP skewBps redSp)).toNat = reducingDelta refP skewBps redSp :=
     Nat.mod_eq_of_lt hBnd
   by_cases ha : reducingAdds buying skewBps redSp = true
   · simp only [ha, ↓reduceIte]
-    have hOv := hAdd ha
     have hVal : (refP + UInt64.ofNat (reducingDelta refP skewBps redSp)).toNat =
         refP.toNat + reducingDelta refP skewBps redSp := by
-      rw [UInt64.toNat_add, hd, Nat.mod_eq_of_lt hOv]
+      rw [UInt64.toNat_add, hd, Nat.mod_eq_of_lt (hAdd ha)]
     rw [hVal]
-    unfold absDiffNat at hClose ⊢
-    split at hClose
-    · split
-      · omega
-      · omega
-    · split
-      · omega
-      · omega
+    exact absDiffNat_le (by omega) (by omega)
   · simp only [ha, Bool.false_eq_true, ↓reduceIte]
     by_cases hgt : refP > UInt64.ofNat (reducingDelta refP skewBps redSp)
     · simp only [hgt, ↓reduceIte]
@@ -328,29 +312,13 @@ theorem reducingRawValue_within_divergence (buying : Bool) (refP skewBps redSp m
           refP.toNat - reducingDelta refP skewBps redSp := by
         rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_of_lt hgt), hd]
       rw [hSub]
-      unfold absDiffNat at hClose ⊢
-      split at hClose
-      · split
-        · omega
-        · omega
-      · split
-        · omega
-        · omega
+      exact absDiffNat_le (by omega) (by omega)
     · simp only [hgt, ↓reduceIte]
       have hLe : refP.toNat ≤ reducingDelta refP skewBps redSp := by
-        have := UInt64.not_lt.mp hgt
-        rw [UInt64.le_iff_toNat_le, hd] at this
-        exact this
+        simpa [UInt64.le_iff_toNat_le, hd] using UInt64.not_lt.mp hgt
       have h1 : (1 : UInt64).toNat = 1 := rfl
       rw [h1]
-      unfold absDiffNat at hClose ⊢
-      split at hClose
-      · split
-        · omega
-        · omega
-      · split
-        · omega
-        · omega
+      exact absDiffNat_le (by omega) (by omega)
 
 /-- Clean specialization for `mode = 1` at `feedP = markP`, `confPad = 0`:
     any spread/skew delta `reducingDelta markP skewBps redSp ≤ md < markP` stays inside `md`. -/
@@ -421,18 +389,9 @@ theorem oracleAmmQuoteBody_reducing_within_core_guard {d sPtr fData : Ptr} {feed
       confPadNat feedC (s.readU64 (d + AmmOff.confMultBps)) := Nat.mod_eq_of_lt H.cpb
   have hMdNat : (UInt64.ofNat (floorMulDiv markP.toNat (imBps - mmBps).toNat BPS_DEN.toNat)).toNat =
       floorMulDiv markP.toNat (imBps - mmBps).toNat BPS_DEN.toNat := Nat.mod_eq_of_lt H.mmb
-  have hRsBound : floorMulDiv (if s.readU64 (fData + PflOff.headerSize + k * PflOff.legStride + LegOff.rawBasis) <
-      s.readU64 (sPtr + AmmSlotOff.maxInvQty) then s.readU64 (fData + PflOff.headerSize + k * PflOff.legStride +
-      LegOff.rawBasis) else s.readU64 (sPtr + AmmSlotOff.maxInvQty)).toNat
-      (s.readU64 (d + AmmOff.maxSkewBps)).toNat (s.readU64 (sPtr + AmmSlotOff.maxInvQty)).toNat < 2 ^ 64 := by
-    have le : (if s.readU64 (fData + PflOff.headerSize + k * PflOff.legStride + LegOff.rawBasis) <
-        s.readU64 (sPtr + AmmSlotOff.maxInvQty) then s.readU64 (fData + PflOff.headerSize + k * PflOff.legStride +
-        LegOff.rawBasis) else s.readU64 (sPtr + AmmSlotOff.maxInvQty)).toNat ≤
-        (s.readU64 (sPtr + AmmSlotOff.maxInvQty)).toNat := by
-      split
-      · exact Nat.le_of_lt (UInt64.lt_iff_toNat_lt.mp ‹_›)
-      · exact Nat.le_refl _
-    exact Nat.lt_of_le_of_lt (floorMulDiv_le_right _ _ _ le) (s.readU64 (d + AmmOff.maxSkewBps)).toNat_lt
+  have hRsBound := rs_lt_u64
+    (s.readU64 (fData + PflOff.headerSize + k * PflOff.legStride + LegOff.rawBasis))
+    (s.readU64 (sPtr + AmmSlotOff.maxInvQty)) (s.readU64 (d + AmmOff.maxSkewBps))
   have hRsNat : (UInt64.ofNat (floorMulDiv (if s.readU64 (fData + PflOff.headerSize + k * PflOff.legStride +
       LegOff.rawBasis) < s.readU64 (sPtr + AmmSlotOff.maxInvQty) then s.readU64 (fData + PflOff.headerSize +
       k * PflOff.legStride + LegOff.rawBasis) else s.readU64 (sPtr + AmmSlotOff.maxInvQty)).toNat
@@ -810,6 +769,60 @@ def baseRedMkt (M : Market) (qty : UInt64) : Market :=
            rawBasisLong := M.rawBasisLong - qty, rawBasisShort := M.rawBasisShort - qty,
            adlLong := ADL_ONE, adlShort := ADL_ONE }
 
+private theorem debitedMkt_preserves (M : Market) (L : Leg) (q : UInt64) :
+    (debitedMkt M L q).mmBps = M.mmBps ∧ (debitedMkt M L q).imBps = M.imBps ∧
+    (debitedMkt M L q).minMm = M.minMm ∧ (debitedMkt M L q).markPrice = M.markPrice ∧
+    (debitedMkt M L q).lastOracleSlot = M.lastOracleSlot ∧
+    (debitedMkt M L q).oiLong = M.oiLong ∧ (debitedMkt M L q).oiShort = M.oiShort ∧
+    (debitedMkt M L q).rawBasisLong = M.rawBasisLong ∧
+    (debitedMkt M L q).rawBasisShort = M.rawBasisShort := by
+  unfold debitedMkt
+  split
+  all_goals exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+
+private theorem op17Wall_quadL {d m pL pS : Ptr} {slotL : UInt64} (pfL : PFrame d m pL) (hiL : slotL.toNat < 8)
+    {s0 s1 : SvmState} (h : MemStackOr s0 s1 (Op17Wall d m pL (legPtrAt pL slotL))) :
+    MemStackOr s0 s1 (QuadWall d m pL pS) :=
+  MemStackOr.weaken (fun _ hx => by
+    rcases hx with hx | hx | hx | hx
+    · exact Or.inl hx
+    · exact Or.inr (Or.inl hx)
+    · exact Or.inr (Or.inr (Or.inl (hdr_pfl hx)))
+    · exact Or.inr (Or.inr (Or.inl (legPtrAt_inSpan_pfl pfL hiL hx)))) h
+
+private theorem op17Wall_quadR {d m pL pS : Ptr} {slotS : UInt64} (pfS : PFrame d m pS) (hiS : slotS.toNat < 8)
+    {s0 s1 : SvmState} (h : MemStackOr s0 s1 (Op17Wall d m pS (legPtrAt pS slotS))) :
+    MemStackOr s0 s1 (QuadWall d m pL pS) :=
+  MemStackOr.weaken (fun _ hx => by
+    rcases hx with hx | hx | hx | hx
+    · exact Or.inl hx
+    · exact Or.inr (Or.inl hx)
+    · exact Or.inr (Or.inr (Or.inr (hdr_pfl hx)))
+    · exact Or.inr (Or.inr (Or.inr (legPtrAt_inSpan_pfl pfS hiS hx)))) h
+
+private theorem bilateral_remCap_step {rem oi raw qty : UInt64} {s s' : SvmState}
+    (hle : qty ≤ rem) (hOiEq : oi - qty = raw - qty) (hqRaw : qty ≤ raw)
+    (hNoAdl : oi = raw) (hMkt : rem ≤ oi)
+    {K : SolanaM Unit} (hK : K s = .ok () s') :
+    (do
+      if rem - qty > 0 then
+        SolanaM.require ((← legCloseCap (rem - qty) (oi - qty) (raw - qty)) > 0) PErr.invalidParams
+      K) s = .ok () s' := by
+  by_cases h0 : rem - qty > 0
+  · simp only [h0, ↓reduceIte]
+    have h0n : 0 < (rem - qty).toNat := UInt64.lt_iff_toNat_lt.mp h0
+    have hoiPos : 0 < (raw - qty).toNat := by
+      have := UInt64.le_iff_toNat_le.mp hle
+      have := UInt64.le_iff_toNat_le.mp hMkt
+      rw [hNoAdl] at this
+      rw [UInt64.toNat_sub_of_le _ _ hle] at h0n
+      rw [UInt64.toNat_sub_of_le _ _ hqRaw]
+      omega
+    refine bind_step (by
+      rw [hOiEq]
+      exact legCloseCap_eq_ok _ _ hoiPos s) (bind_step (guard (decide_eq_true h0)) hK)
+  · simpa only [h0, ↓reduceIte] using hK
+
 /-- `bilateralReduceCore` forward existence (with `requirePosRemEff = true`) when no ADL is active
     (`oiLong = rawBasisLong`, `oiShort = rawBasisShort`) and `0 < qty ≤ min rLegL rLegS`. -/
 theorem bilateralReduceCore_noAdl_exists {d m pL pS : Ptr} (qf : QuadFrame d m pL pS)
@@ -890,48 +903,6 @@ theorem bilateralReduceCore_noAdl_exists {d m pL pS : Ptr} (qf : QuadFrame d m p
   have hAdlS : deriveAdlU64 (M.oiShort - qty) (M.rawBasisShort - qty) s = .ok ADL_ONE s := by
     rw [hOiEqS]
     exact deriveAdlU64_eq_ok _ s
-  have hRemCapL : (if LL.rawBasis - qty > 0 then do
-        SolanaM.require ((← legCloseCap (LL.rawBasis - qty) (M.oiLong - qty) (M.rawBasisLong - qty)) > 0)
-          PErr.invalidParams
-      else pure ()) s = .ok () s := by
-    by_cases h0 : LL.rawBasis - qty > 0
-    · simp only [h0, ↓reduceIte]
-      have h0n : 0 < (LL.rawBasis - qty).toNat := UInt64.lt_iff_toNat_lt.mp h0
-      have hoiPos : 0 < (M.rawBasisLong - qty).toNat := by
-        have := UInt64.le_iff_toNat_le.mp hleL
-        have := UInt64.le_iff_toNat_le.mp hMktL
-        rw [hNoAdlL] at this
-        rw [UInt64.toNat_sub_of_le _ _ hleL] at h0n
-        rw [UInt64.toNat_sub_of_le _ _ hqRawL]
-        omega
-      refine bind_step (by
-        rw [hOiEqL]
-        exact legCloseCap_eq_ok _ _ hoiPos s) ?_
-      simp only [SolanaM.require, h0, decide_true, ↓reduceIte]
-      rfl
-    · simp only [h0, ↓reduceIte]
-      rfl
-  have hRemCapS : (if LS.rawBasis - qty > 0 then do
-        SolanaM.require ((← legCloseCap (LS.rawBasis - qty) (M.oiShort - qty) (M.rawBasisShort - qty)) > 0)
-          PErr.invalidParams
-      else pure ()) s = .ok () s := by
-    by_cases h0 : LS.rawBasis - qty > 0
-    · simp only [h0, ↓reduceIte]
-      have h0n : 0 < (LS.rawBasis - qty).toNat := UInt64.lt_iff_toNat_lt.mp h0
-      have hoiPos : 0 < (M.rawBasisShort - qty).toNat := by
-        have := UInt64.le_iff_toNat_le.mp hleS
-        have := UInt64.le_iff_toNat_le.mp hMktS
-        rw [hNoAdlS] at this
-        rw [UInt64.toNat_sub_of_le _ _ hleS] at h0n
-        rw [UInt64.toNat_sub_of_le _ _ hqRawS]
-        omega
-      refine bind_step (by
-        rw [hOiEqS]
-        exact legCloseCap_eq_ok _ _ hoiPos s) ?_
-      simp only [SolanaM.require, h0, decide_true, ↓reduceIte]
-      rfl
-    · simp only [h0, ↓reduceIte]
-      rfl
   obtain ⟨s1, hs1, sp1, c1L⟩ := ctx_set_Market_oiLong fL cL0 (M.oiLong - qty)
   obtain ⟨s2, hs2, sp2, c2L⟩ := ctx_set_Market_oiShort fL c1L (M.oiShort - qty)
   obtain ⟨s3, hs3, sp3, c3L⟩ := ctx_set_Market_rawBasisLong fL c2L (M.rawBasisLong - qty)
@@ -955,35 +926,29 @@ theorem bilateralReduceCore_noAdl_exists {d m pL pS : Ptr} (qf : QuadFrame d m p
       omega, by
       have := room.2
       omega⟩
+  have hM2p := debitedMkt_preserves (baseRedMkt M qty) LL qty
+  have hM3p := debitedMkt_preserves (debitedMkt (baseRedMkt M qty) LL qty) LS qty
+  have hBaseOr : (baseRedMkt M qty).lastOracleSlot = M.lastOracleSlot := rfl
+  have hM2mm : (debitedMkt (baseRedMkt M qty) LL qty).mmBps = M.mmBps := hM2p.1
+  have hM2im : (debitedMkt (baseRedMkt M qty) LL qty).imBps = M.imBps := hM2p.2.1
+  have hM2min : (debitedMkt (baseRedMkt M qty) LL qty).minMm = M.minMm := hM2p.2.2.1
+  have hM2or : (debitedMkt (baseRedMkt M qty) LL qty).lastOracleSlot = M.lastOracleSlot := hM2p.2.2.2.2.1
+  have hM3mm : (debitedMkt (debitedMkt (baseRedMkt M qty) LL qty) LS qty).mmBps = M.mmBps := hM3p.1.trans hM2mm
+  have hM3im : (debitedMkt (debitedMkt (baseRedMkt M qty) LL qty) LS qty).imBps = M.imBps := hM3p.2.1.trans hM2im
   have hCntS' : LS.rawBasis = qty → 1 ≤ (debitedMkt (baseRedMkt M qty) LL qty).activeLegs.toNat := by
     intro hEq
     have h0 := hCntS hEq
     unfold debitedMkt at h0 ⊢
-    by_cases hL : LL.rawBasis = qty
-    · simp [hL, baseRedMkt] at h0 ⊢
-      exact h0
-    · simp [hL, baseRedMkt] at h0 ⊢
-      exact h0
+    split
+    all_goals simp_all [baseRedMkt]
   have hFullMmS' : LS.rawBasis = qty →
       (if HS.totalMm ≥ LS.cachedMm then HS.totalMm - LS.cachedMm else 0).toNat +
-        (debitedMkt (baseRedMkt M qty) LL qty).minMm.toNat < 2 ^ 64 := by
-    intro hEq
-    have h0 := hFullMmS hEq
-    rwa [show (debitedMkt (baseRedMkt M qty) LL qty).minMm = M.minMm by
-      unfold debitedMkt baseRedMkt
-      split
-      · rfl
-      · rfl]
+        (debitedMkt (baseRedMkt M qty) LL qty).minMm.toNat < 2 ^ 64 :=
+    fun hEq => hM2min.symm ▸ hFullMmS hEq
   have hFullImS' : LS.rawBasis = qty →
       (if HS.totalIm ≥ LS.cachedIm then HS.totalIm - LS.cachedIm else 0).toNat +
-        (debitedMkt (baseRedMkt M qty) LL qty).minMm.toNat < 2 ^ 64 := by
-    intro hEq
-    have h0 := hFullImS hEq
-    rwa [show (debitedMkt (baseRedMkt M qty) LL qty).minMm = M.minMm by
-      unfold debitedMkt baseRedMkt
-      split
-      · rfl
-      · rfl]
+        (debitedMkt (baseRedMkt M qty) LL qty).minMm.toNat < 2 ^ 64 :=
+    fun hEq => hM2min.symm ▸ hFullImS hEq
   obtain ⟨s8, nMS, nIS, hDebS, sp8, hnMS, hnIS, c8S, _⟩ :=
     debitLegRaw_reduce_exists qf.pfS hiS qty curSlot c7S room7 hsS hq hleS hCntS' hFullMmS' hFullImS' hFitsS
   have c7L0 : Ctx s7 s7 d m pL (legPtrAt pL slotL) D _ _ _ :=
@@ -992,22 +957,8 @@ theorem bilateralReduceCore_noAdl_exists {d m pL pS : Ptr} (qf : QuadFrame d m p
     quad_transport_other_pfl qf.swap hiL hiS c8S c7L0
   have hW07 : MemStackOr s s7 (Op17Wall d m pL (legPtrAt pL slotL)) := op17_wall_of_ctx fL c7L
   have hW78 : MemStackOr s7 s8 (Op17Wall d m pS (legPtrAt pS slotS)) := op17_wall_of_ctx fS c8S
-  have hWall78 : MemStackOr s s8 (QuadWall d m pL pS) := by
-    have hW1 : MemStackOr s s7 (QuadWall d m pL pS) :=
-      MemStackOr.weaken (fun _ h => by
-        rcases h with h | h | h | h
-        · exact Or.inl h
-        · exact Or.inr (Or.inl h)
-        · exact Or.inr (Or.inr (Or.inl (hdr_pfl h)))
-        · exact Or.inr (Or.inr (Or.inl (legPtrAt_inSpan_pfl qf.pfL hiL h)))) hW07
-    have hW2 : MemStackOr s7 s8 (QuadWall d m pL pS) :=
-      MemStackOr.weaken (fun _ h => by
-        rcases h with h | h | h | h
-        · exact Or.inl h
-        · exact Or.inr (Or.inl h)
-        · exact Or.inr (Or.inr (Or.inr (hdr_pfl h)))
-        · exact Or.inr (Or.inr (Or.inr (legPtrAt_inSpan_pfl qf.pfS hiS h)))) hW78
-    exact hW1.trans_same hW2
+  have hWall78 : MemStackOr s s8 (QuadWall d m pL pS) :=
+    (op17Wall_quadL qf.pfL hiL hW07).trans_same (op17Wall_quadR qf.pfS hiS hW78)
   have hSp8 : StackStep s s8 80 := by
     have h1 := sp7.1
     have h2 := sp7.2
@@ -1016,17 +967,11 @@ theorem bilateralReduceCore_noAdl_exists {d m pL pS : Ptr} (qf : QuadFrame d m p
     rw [sp6Eq] at h1 h2
     exact ⟨by omega, Nat.le_trans h4 h2⟩
   have hOtherL : ∀ j : UInt64, j.toNat < 8 → j ≠ slotL →
-      Leg.read s8 (legPtrAt pL j) = Leg.read s (legPtrAt pL j) := by
-    intro j hj hne
-    have h1 := Ctx.other_leg qf.pfL hiL hj hne.symm c7L
-    have h2 := foreign_leg qf.swap hiS hj hW78
-    exact h2.trans h1
+      Leg.read s8 (legPtrAt pL j) = Leg.read s (legPtrAt pL j) :=
+    fun j hj hne => (foreign_leg qf.swap hiS hj hW78).trans (Ctx.other_leg qf.pfL hiL hj hne.symm c7L)
   have hOtherS : ∀ j : UInt64, j.toNat < 8 → j ≠ slotS →
-      Leg.read s8 (legPtrAt pS j) = Leg.read s (legPtrAt pS j) := by
-    intro j hj hne
-    have h1 := foreign_leg qf hiL hj hW07
-    have h2 := Ctx.other_leg qf.pfS hiS hj hne.symm c8S
-    exact h2.trans h1
+      Leg.read s8 (legPtrAt pS j) = Leg.read s (legPtrAt pS j) :=
+    fun j hj hne => (Ctx.other_leg qf.pfS hiS hj hne.symm c8S).trans (foreign_leg qf hiL hj hW07)
   have hTail : (do
       Market.set_oiLong m (M.oiLong - qty)
       Market.set_oiShort m (M.oiShort - qty)
@@ -1038,102 +983,22 @@ theorem bilateralReduceCore_noAdl_exists {d m pL pS : Ptr} (qf : QuadFrame d m p
       debitLegRaw m pS slotS qty curSlot : SolanaM Unit) s = .ok () s8 :=
     bind_step hs1 (bind_step hs2 (bind_step hs3 (bind_step hs4
       (bind_step hs5 (bind_step hs6 (bind_step hDebL hDebS))))))
-  have hStepCapS : (do
-      if LS.rawBasis - qty > 0 then
-        SolanaM.require ((← legCloseCap (LS.rawBasis - qty) (M.oiShort - qty) (M.rawBasisShort - qty)) > 0)
-          PErr.invalidParams
-      Market.set_oiLong m (M.oiLong - qty)
-      Market.set_oiShort m (M.oiShort - qty)
-      Market.set_rawBasisLong m (M.rawBasisLong - qty)
-      Market.set_rawBasisShort m (M.rawBasisShort - qty)
-      Market.set_adlLong m ADL_ONE
-      Market.set_adlShort m ADL_ONE
-      debitLegRaw m pL slotL qty curSlot
-      debitLegRaw m pS slotS qty curSlot : SolanaM Unit) s = .ok () s8 := by
-    by_cases h0 : LS.rawBasis - qty > 0
-    · simp only [h0, ↓reduceIte]
-      have h0n : 0 < (LS.rawBasis - qty).toNat := UInt64.lt_iff_toNat_lt.mp h0
-      have hoiPos : 0 < (M.rawBasisShort - qty).toNat := by
-        have := UInt64.le_iff_toNat_le.mp hleS
-        have := UInt64.le_iff_toNat_le.mp hMktS
-        rw [hNoAdlS] at this
-        rw [UInt64.toNat_sub_of_le _ _ hleS] at h0n
-        rw [UInt64.toNat_sub_of_le _ _ hqRawS]
-        omega
-      refine bind_step (by
-          rw [hOiEqS]
-          exact legCloseCap_eq_ok _ _ hoiPos s)
-        (bind_step (guard (by simp [h0])) hTail)
-    · simp only [h0, ↓reduceIte]
-      exact hTail
+  have hStepCapS := bilateral_remCap_step hleS hOiEqS hqRawS hNoAdlS hMktS hTail
   have run : bilateralReduceCore m pL pS slotL slotS qty qty qty curSlot true s = .ok () s8 := by
     unfold bilateralReduceCore
     refine bind_step (fieldRun Market.oiLong cL.rm) (bind_step (fieldRun Market.oiShort cL.rm) ?_)
     refine bind_step (fieldRun Market.rawBasisLong cL.rm) (bind_step (fieldRun Market.rawBasisShort cL.rm) ?_)
-    refine bind_step (guard hReq1) ?_
-    refine bind_step (fieldRun Leg.rawBasis cL.rl) (bind_step (fieldRun Leg.rawBasis cS.rl) ?_)
-    refine bind_step (guard hReq2) (bind_step (guard hReq3) ?_)
-    refine bind_step hAdlL (bind_step hAdlS ?_)
+    refine bind_step (guard hReq1)
+      (bind_step (fieldRun Leg.rawBasis cL.rl) (bind_step (fieldRun Leg.rawBasis cS.rl) ?_))
+    refine bind_step (guard hReq2) (bind_step (guard hReq3) (bind_step hAdlL (bind_step hAdlS ?_)))
     simp only [↓reduceIte]
-    by_cases h0 : LL.rawBasis - qty > 0
-    · simp only [h0, ↓reduceIte]
-      have h0n : 0 < (LL.rawBasis - qty).toNat := UInt64.lt_iff_toNat_lt.mp h0
-      have hoiPos : 0 < (M.rawBasisLong - qty).toNat := by
-        have := UInt64.le_iff_toNat_le.mp hleL
-        have := UInt64.le_iff_toNat_le.mp hMktL
-        rw [hNoAdlL] at this
-        rw [UInt64.toNat_sub_of_le _ _ hleL] at h0n
-        rw [UInt64.toNat_sub_of_le _ _ hqRawL]
-        omega
-      exact bind_step (by
-          rw [hOiEqL]
-          exact legCloseCap_eq_ok _ _ hoiPos s)
-        (bind_step (guard (by simp [h0])) hStepCapS)
-    · simp only [h0, ↓reduceIte]
-      exact hStepCapS
-  have hBaseMm : (baseRedMkt M qty).mmBps = M.mmBps := rfl
-  have hBaseIm : (baseRedMkt M qty).imBps = M.imBps := rfl
-  have hBaseOr : (baseRedMkt M qty).lastOracleSlot = M.lastOracleSlot := rfl
-  have hM2mm : (debitedMkt (baseRedMkt M qty) LL qty).mmBps = M.mmBps := by
-    unfold debitedMkt
-    split
-    · rfl
-    · rfl
-  have hM2im : (debitedMkt (baseRedMkt M qty) LL qty).imBps = M.imBps := by
-    unfold debitedMkt
-    split
-    · rfl
-    · rfl
-  have hM2or : (debitedMkt (baseRedMkt M qty) LL qty).lastOracleSlot = M.lastOracleSlot := by
-    unfold debitedMkt
-    split
-    · exact hBaseOr
-    · exact hBaseOr
-  have hM3mm : (debitedMkt (debitedMkt (baseRedMkt M qty) LL qty) LS qty).mmBps = M.mmBps := by
-    unfold debitedMkt
-    split
-    · exact hM2mm
-    · exact hM2mm
-  have hM3im : (debitedMkt (debitedMkt (baseRedMkt M qty) LL qty) LS qty).imBps = M.imBps := by
-    unfold debitedMkt
-    split
-    · exact hM2im
-    · exact hM2im
-  have hM3or : (debitedMkt (debitedMkt (baseRedMkt M qty) LL qty) LS qty).lastOracleSlot = M.lastOracleSlot := by
-    unfold debitedMkt
-    split
-    · split
-      · exact hBaseOr
-      · exact hBaseOr
-    · split
-      · exact hBaseOr
-      · exact hBaseOr
+    exact bilateral_remCap_step hleL hOiEqL hqRawL hNoAdlL hMktL hStepCapS
   have hNML_w : UInt64.ofNat (newMarginNat (debitedLeg LL qty)
       (debitedMkt (baseRedMkt M qty) LL qty) M.mmBps) = nML :=
-    UInt64.toNat_inj.mp (by rw [← hBaseMm, ← hnML, UInt64.ofNat_toNat])
+    UInt64.toNat_inj.mp (by rw [← show (baseRedMkt M qty).mmBps = M.mmBps from rfl, ← hnML, UInt64.ofNat_toNat])
   have hNIL_w : UInt64.ofNat (newMarginNat (debitedLeg LL qty)
       (debitedMkt (baseRedMkt M qty) LL qty) M.imBps) = nIL :=
-    UInt64.toNat_inj.mp (by rw [← hBaseIm, ← hnIL, UInt64.ofNat_toNat])
+    UInt64.toNat_inj.mp (by rw [← show (baseRedMkt M qty).imBps = M.imBps from rfl, ← hnIL, UInt64.ofNat_toNat])
   have hNMS_w : UInt64.ofNat (newMarginNat (debitedLeg LS qty)
       (debitedMkt (debitedMkt (baseRedMkt M qty) LL qty) LS qty) M.mmBps) = nMS :=
     UInt64.toNat_inj.mp (by rw [← hM2mm, ← hnMS, UInt64.ofNat_toNat])
@@ -1152,6 +1017,68 @@ theorem bilateralReduceCore_noAdl_exists {d m pL pS : Ptr} (qf : QuadFrame d m p
 def execSpreadNat (qty execPrice markPrice : Nat) : Nat :=
   if execPrice = 0 ∨ execPrice = markPrice then 0
   else ceilMulDiv qty (absDiffNat execPrice markPrice) POS_SCALE.toNat
+
+private theorem applyExecSpread_transfer {d m pP pR : Ptr} (qf : QuadFrame d m pP pR)
+    {slotP slotR : UInt64} (hiP : slotP.toNat < 8) (hiR : slotR.toNat < 8)
+    (sprVal : UInt64) {s sS : SvmState} {D : Dex} {M : Market} {HP HR : PortfolioHeader} {LP LR : Leg}
+    (cP : Ctx s s d m pP (legPtrAt pP slotP) D M HP LP)
+    (cR : Ctx s s d m pR (legPtrAt pR slotR) D M HR LR)
+    (hCumMem : MemStackOr s sS (fun _ => False)) (hStepTot : StackStep s sS 16)
+    (hPay : sprVal.toNat ≤ HP.capital.toNat) (hRecv : HR.capital.toNat + sprVal.toNat < 2 ^ 64) :
+    ∃ s2,
+      (do
+        let capP ← PortfolioHeader.get_capital pP
+        SolanaM.require (capP >= sprVal) PErr.insufficientFunds
+        PortfolioHeader.set_capital pP (capP - sprVal)
+        let _ ← PortfolioHeader.add_capital pR sprVal : SolanaM Unit) sS = .ok () s2 ∧
+      StackStep s s2 16 ∧ MemStackOr s s2 (QuadWall d m pP pR) ∧
+      (∀ j : UInt64, j.toNat < 8 → Leg.read s2 (legPtrAt pP j) = Leg.read s (legPtrAt pP j)) ∧
+      (∀ j : UInt64, j.toNat < 8 → Leg.read s2 (legPtrAt pR j) = Leg.read s (legPtrAt pR j)) ∧
+      Ctx s2 s2 d m pP (legPtrAt pP slotP) D M { HP with capital := HP.capital - sprVal } LP ∧
+      Ctx s2 s2 d m pR (legPtrAt pR slotR) D M { HR with capital := HR.capital + sprVal } LR := by
+  have fP := qf.pfL.leg hiP
+  have fR := qf.pfS.leg hiR
+  have cSP := cP.stackOnly fP hCumMem
+  have cSR := cR.stackOnly fR hCumMem
+  have cSP0 : Ctx sS sS d m pP (legPtrAt pP slotP) D M HP LP := ⟨cSP.rd, cSP.rm, cSP.rh, cSP.rl, MemStackOr.refl _ _⟩
+  have cSR0 : Ctx sS sS d m pR (legPtrAt pR slotR) D M HR LR := ⟨cSR.rd, cSR.rm, cSR.rh, cSR.rl, MemStackOr.refl _ _⟩
+  obtain ⟨s1, hs1, sp1, c1P⟩ := ctx_set_PortfolioHeader_capital fP cSP0 (HP.capital - sprVal)
+  have c1R : Ctx s1 s1 d m pR (legPtrAt pR slotR) D M HR LR := quad_transport_other_pfl qf hiR hiP c1P cSR0
+  obtain ⟨_, s2, hs2, sp2, c2R⟩ := ctx_add_PortfolioHeader_capital fR c1R sprVal hRecv
+  have hW01 : MemStackOr s s1 (Op17Wall d m pP (legPtrAt pP slotP)) :=
+    (MemStackOr.weaken (fun _ h => h.elim) hCumMem).trans_same (op17_wall_of_ctx fP c1P)
+  have hW12 : MemStackOr s1 s2 (Op17Wall d m pR (legPtrAt pR slotR)) := op17_wall_of_ctx fR c2R
+  have hWall : MemStackOr s s2 (QuadWall d m pP pR) :=
+    (op17Wall_quadL qf.pfL hiP hW01).trans_same (op17Wall_quadR qf.pfS hiR hW12)
+  have hStep2 : StackStep s s2 16 := by
+    have h1 := hStepTot.1
+    have h2 := hStepTot.2
+    exact ⟨by
+      rw [sp2, sp1]
+      omega, by
+      rw [sp2, sp1]
+      omega⟩
+  have c1P0 : Ctx s1 s1 d m pP (legPtrAt pP slotP) D M { HP with capital := HP.capital - sprVal } LP :=
+    ⟨c1P.rd, c1P.rm, c1P.rh, c1P.rl, MemStackOr.refl _ _⟩
+  have c2P : Ctx s2 s2 d m pP (legPtrAt pP slotP) D M { HP with capital := HP.capital - sprVal } LP :=
+    quad_transport_other_pfl qf.swap hiP hiR c2R c1P0
+  have hLP2 : ∀ j : UInt64, j.toNat < 8 → Leg.read s2 (legPtrAt pP j) = Leg.read s (legPtrAt pP j) := by
+    intro j hj
+    by_cases e : j = slotP
+    · subst e
+      exact c2P.rl.trans cP.rl.symm
+    · exact (foreign_leg qf.swap hiR hj hW12).trans ((Ctx.other_leg qf.pfL hiP hj (Ne.symm e) c1P).trans
+        (Leg.read_eq_of_memStackOr (qf.pfL.leg hj).vl hCumMem fun _ _ h => h))
+  have hLR2 : ∀ j : UInt64, j.toNat < 8 → Leg.read s2 (legPtrAt pR j) = Leg.read s (legPtrAt pR j) := by
+    intro j hj
+    by_cases e : j = slotR
+    · subst e
+      exact c2R.rl.trans cR.rl.symm
+    · exact (Ctx.other_leg qf.pfS hiR hj (Ne.symm e) c2R).trans (foreign_leg qf hiP hj hW01)
+  refine ⟨s2, ?_, hStep2, hWall, hLP2, hLR2, c2P, ⟨c2R.rd, c2R.rm, c2R.rh, c2R.rl, MemStackOr.refl _ _⟩⟩
+  refine bind_step (fieldRun PortfolioHeader.capital cSP.rh) ?_
+  refine bind_step (guard (decide_eq_true (show HP.capital ≥ sprVal from UInt64.le_iff_toNat_le.mpr hPay))) ?_
+  exact bind_step hs1 (bind_step hs2 rfl)
 
 /-- Constructive forward existence for `applyExecSpread m pA pB qty execPrice clamp`:
     when `clamp = true`, requires `|execPrice - markP| ≤ coreMaxSlipNat markP imBps mmBps`, and
@@ -1320,149 +1247,37 @@ theorem applyExecSpread_exists {d m pA pB : Ptr} (qf : QuadFrame d m pA pB)
       omega, this.2⟩
   by_cases hPosSp : sprVal > 0
   · by_cases hGt : execPrice > M.markPrice
-    · have hPay : sprVal.toNat ≤ HA.capital.toNat := by
-        rw [hSpNat]
-        exact hPayA h0 hGt
-      have hRecv : HB.capital.toNat + sprVal.toNat < 2 ^ 64 := by
-        rw [hSpNat]
-        exact hRecvB h0 hGt
-      obtain ⟨s1, hs1, sp1, c1A⟩ := ctx_set_PortfolioHeader_capital fA cSA0 (HA.capital - sprVal)
-      have c1B : Ctx s1 s1 d m pB (legPtrAt pB slotB) D M HB LB :=
-        quad_transport_other_pfl qf hiB hiA c1A cSB0
-      obtain ⟨_, s2, hs2, sp2, c2B⟩ := ctx_add_PortfolioHeader_capital fB c1B sprVal hRecv
-      have hW01 : MemStackOr s s1 (Op17Wall d m pA (legPtrAt pA slotA)) :=
-        (MemStackOr.weaken (fun _ h => h.elim) hCumMem).trans_same (op17_wall_of_ctx fA c1A)
-      have hW12 : MemStackOr s1 s2 (Op17Wall d m pB (legPtrAt pB slotB)) := op17_wall_of_ctx fB c2B
-      have hWall : MemStackOr s s2 (QuadWall d m pA pB) := by
-        have hW1 : MemStackOr s s1 (QuadWall d m pA pB) :=
-          MemStackOr.weaken (fun _ h => by
-            rcases h with h | h | h | h
-            · exact Or.inl h
-            · exact Or.inr (Or.inl h)
-            · exact Or.inr (Or.inr (Or.inl (hdr_pfl h)))
-            · exact Or.inr (Or.inr (Or.inl (legPtrAt_inSpan_pfl qf.pfL hiA h)))) hW01
-        have hW2 : MemStackOr s1 s2 (QuadWall d m pA pB) :=
-          MemStackOr.weaken (fun _ h => by
-            rcases h with h | h | h | h
-            · exact Or.inl h
-            · exact Or.inr (Or.inl h)
-            · exact Or.inr (Or.inr (Or.inr (hdr_pfl h)))
-            · exact Or.inr (Or.inr (Or.inr (legPtrAt_inSpan_pfl qf.pfS hiB h)))) hW12
-        exact hW1.trans_same hW2
-      have hStep2 : StackStep s s2 16 := by
-        have h1 := hStepTot.1
-        have h2 := hStepTot.2
-        exact ⟨by
-          rw [sp2, sp1]
-          omega, by
-          rw [sp2, sp1]
-          omega⟩
-      have c1A0 : Ctx s1 s1 d m pA (legPtrAt pA slotA) D M { HA with capital := HA.capital - sprVal } LA :=
-        ⟨c1A.rd, c1A.rm, c1A.rh, c1A.rl, MemStackOr.refl _ _⟩
-      have c2A : Ctx s2 s2 d m pA (legPtrAt pA slotA) D M { HA with capital := HA.capital - sprVal } LA :=
-        quad_transport_other_pfl qf.swap hiA hiB c2B c1A0
-      have hLA2 : ∀ j : UInt64, j.toNat < 8 → Leg.read s2 (legPtrAt pA j) = Leg.read s (legPtrAt pA j) := by
-        intro j hj
-        by_cases e : j = slotA
-        · subst e
-          exact c2A.rl.trans cA.rl.symm
-        · exact (foreign_leg qf.swap hiB hj hW12).trans
-            ((Ctx.other_leg qf.pfL hiA hj (Ne.symm e) c1A).trans (hLegSA j hj))
-      have hLB2 : ∀ j : UInt64, j.toNat < 8 → Leg.read s2 (legPtrAt pB j) = Leg.read s (legPtrAt pB j) := by
-        intro j hj
-        by_cases e : j = slotB
-        · subst e
-          exact c2B.rl.trans cB.rl.symm
-        · exact (Ctx.other_leg qf.pfS hiB hj (Ne.symm e) c2B).trans (foreign_leg qf hiA hj hW01)
+    · obtain ⟨s2, hTx, hStep2, hWall, hLA2, hLB2, c2A, c2B⟩ := applyExecSpread_transfer qf hiA hiB sprVal cA0 cB0
+        hCumMem hStepTot (hSpNat ▸ hPayA h0 hGt) (hSpNat ▸ hRecvB h0 hGt)
       refine ⟨s2, ?_, hStep2, hWall, hLA2, hLB2, ?_, ?_⟩
       · unfold applyExecSpread
         refine (congrFun (ite_eq_right h0n) s).trans (bind_step (fieldRun Market.markPrice cA.rm) ?_)
         refine (congrFun (ite_eq_right hmn) s).trans (hCbind _ (bind_step hSprRun ?_))
-        simp only [hPosSp, hGt, ↓reduceIte]
-        refine bind_step (fieldRun PortfolioHeader.capital cSA.rh) ?_
-        refine bind_step (guard (decide_eq_true (show HA.capital ≥ sprVal from UInt64.le_iff_toNat_le.mpr hPay))) ?_
-        exact bind_step hs1 (bind_step hs2 rfl)
-      · simp only [h0, hm, or_self, ↓reduceIte, hGt, ← hSpWord]
-        exact c2A
-      · simp only [h0, hm, or_self, ↓reduceIte, hGt, ← hSpWord]
-        exact ⟨c2B.rd, c2B.rm, c2B.rh, c2B.rl, MemStackOr.refl _ _⟩
+        simpa only [hPosSp, hGt, ↓reduceIte] using hTx
+      · simpa only [h0, hm, or_self, ↓reduceIte, hGt, ← hSpWord] using c2A
+      · simpa only [h0, hm, or_self, ↓reduceIte, hGt, ← hSpWord] using c2B
     · have hLt : execPrice < M.markPrice := by
-        have := UInt64.not_lt.mp hGt
-        exact UInt64.lt_iff_toNat_lt.mpr (by
-          have hle := UInt64.le_iff_toNat_le.mp this
-          have hne : execPrice.toNat ≠ M.markPrice.toNat := fun e => hm (UInt64.toNat_inj.mp e)
-          omega)
-      have hPay : sprVal.toNat ≤ HB.capital.toNat := by
-        rw [hSpNat]
-        exact hPayB h0 hLt
-      have hRecv : HA.capital.toNat + sprVal.toNat < 2 ^ 64 := by
-        rw [hSpNat]
-        exact hRecvA h0 hLt
-      obtain ⟨s1, hs1, sp1, c1B⟩ := ctx_set_PortfolioHeader_capital fB cSB0 (HB.capital - sprVal)
-      have c1A : Ctx s1 s1 d m pA (legPtrAt pA slotA) D M HA LA :=
-        quad_transport_other_pfl qf.swap hiA hiB c1B cSA0
-      obtain ⟨_, s2, hs2, sp2, c2A⟩ := ctx_add_PortfolioHeader_capital fA c1A sprVal hRecv
-      have hW01 : MemStackOr s s1 (Op17Wall d m pB (legPtrAt pB slotB)) :=
-        (MemStackOr.weaken (fun _ h => h.elim) hCumMem).trans_same (op17_wall_of_ctx fB c1B)
-      have hW12 : MemStackOr s1 s2 (Op17Wall d m pA (legPtrAt pA slotA)) := op17_wall_of_ctx fA c2A
-      have hWall : MemStackOr s s2 (QuadWall d m pA pB) := by
-        have hW1 : MemStackOr s s1 (QuadWall d m pA pB) :=
-          MemStackOr.weaken (fun _ h => by
-            rcases h with h | h | h | h
-            · exact Or.inl h
-            · exact Or.inr (Or.inl h)
-            · exact Or.inr (Or.inr (Or.inr (hdr_pfl h)))
-            · exact Or.inr (Or.inr (Or.inr (legPtrAt_inSpan_pfl qf.pfS hiB h)))) hW01
-        have hW2 : MemStackOr s1 s2 (QuadWall d m pA pB) :=
-          MemStackOr.weaken (fun _ h => by
-            rcases h with h | h | h | h
-            · exact Or.inl h
-            · exact Or.inr (Or.inl h)
-            · exact Or.inr (Or.inr (Or.inl (hdr_pfl h)))
-            · exact Or.inr (Or.inr (Or.inl (legPtrAt_inSpan_pfl qf.pfL hiA h)))) hW12
-        exact hW1.trans_same hW2
-      have hStep2 : StackStep s s2 16 := by
-        have h1 := hStepTot.1
-        have h2 := hStepTot.2
-        exact ⟨by
-          rw [sp2, sp1]
-          omega, by
-          rw [sp2, sp1]
-          omega⟩
-      have c1B0 : Ctx s1 s1 d m pB (legPtrAt pB slotB) D M { HB with capital := HB.capital - sprVal } LB :=
-        ⟨c1B.rd, c1B.rm, c1B.rh, c1B.rl, MemStackOr.refl _ _⟩
-      have c2B : Ctx s2 s2 d m pB (legPtrAt pB slotB) D M { HB with capital := HB.capital - sprVal } LB :=
-        quad_transport_other_pfl qf hiB hiA c2A c1B0
-      have hLA2 : ∀ j : UInt64, j.toNat < 8 → Leg.read s2 (legPtrAt pA j) = Leg.read s (legPtrAt pA j) := by
-        intro j hj
-        by_cases e : j = slotA
-        · subst e
-          exact c2A.rl.trans cA.rl.symm
-        · exact (Ctx.other_leg qf.pfL hiA hj (Ne.symm e) c2A).trans (foreign_leg qf.swap hiB hj hW01)
-      have hLB2 : ∀ j : UInt64, j.toNat < 8 → Leg.read s2 (legPtrAt pB j) = Leg.read s (legPtrAt pB j) := by
-        intro j hj
-        by_cases e : j = slotB
-        · subst e
-          exact c2B.rl.trans cB.rl.symm
-        · exact (foreign_leg qf hiA hj hW12).trans ((Ctx.other_leg qf.pfS hiB hj (Ne.symm e) c1B).trans (hLegSB j hj))
-      refine ⟨s2, ?_, hStep2, hWall, hLA2, hLB2, ?_, ?_⟩
+        have hle := UInt64.le_iff_toNat_le.mp (UInt64.not_lt.mp hGt)
+        have hne : execPrice.toNat ≠ M.markPrice.toNat := fun e => hm (UInt64.toNat_inj.mp e)
+        exact UInt64.lt_iff_toNat_lt.mpr (by omega)
+      obtain ⟨s2, hTx, hStep2, hWall, hLB2, hLA2, c2B, c2A⟩ := applyExecSpread_transfer qf.swap hiB hiA sprVal cB0 cA0
+        hCumMem hStepTot (hSpNat ▸ hPayB h0 hLt) (hSpNat ▸ hRecvA h0 hLt)
+      refine ⟨s2, ?_, hStep2, MemStackOr.weaken (fun _ h => by
+        rcases h with h | h | h | h
+        · exact Or.inl h
+        · exact Or.inr (Or.inl h)
+        · exact Or.inr (Or.inr (Or.inr h))
+        · exact Or.inr (Or.inr (Or.inl h))) hWall, hLA2, hLB2, ?_, ?_⟩
       · unfold applyExecSpread
         refine (congrFun (ite_eq_right h0n) s).trans (bind_step (fieldRun Market.markPrice cA.rm) ?_)
         refine (congrFun (ite_eq_right hmn) s).trans (hCbind _ (bind_step hSprRun ?_))
-        simp only [hPosSp, hGt, ↓reduceIte]
-        refine bind_step (fieldRun PortfolioHeader.capital cSB.rh) ?_
-        refine bind_step (guard (decide_eq_true (show HB.capital ≥ sprVal from UInt64.le_iff_toNat_le.mpr hPay))) ?_
-        exact bind_step hs1 (bind_step hs2 rfl)
-      · simp only [h0, hm, or_self, ↓reduceIte, hGt, ← hSpWord]
-        exact ⟨c2A.rd, c2A.rm, c2A.rh, c2A.rl, MemStackOr.refl _ _⟩
-      · simp only [h0, hm, or_self, ↓reduceIte, hGt, ← hSpWord]
-        exact c2B
+        simpa only [hPosSp, hGt, ↓reduceIte] using hTx
+      · simpa only [h0, hm, or_self, ↓reduceIte, hGt, ← hSpWord] using c2A
+      · simpa only [h0, hm, or_self, ↓reduceIte, hGt, ← hSpWord] using c2B
   · have hsp0 : sprVal = 0 := UInt64.toNat_inj.mp (by
-      have := UInt64.not_lt.mp hPosSp
-      rw [UInt64.le_iff_toNat_le] at this
+      have := UInt64.le_iff_toNat_le.mp (UInt64.not_lt.mp hPosSp)
       exact Nat.eq_zero_of_le_zero this)
-    have hWall : MemStackOr s sS (QuadWall d m pA pB) :=
-      MemStackOr.weaken (fun _ h => h.elim) hCumMem
+    have hWall : MemStackOr s sS (QuadWall d m pA pB) := MemStackOr.weaken (fun _ h => h.elim) hCumMem
     refine ⟨sS, ?_, hStepTot, hWall, hLegSA, hLegSB, ?_, ?_⟩
     · unfold applyExecSpread
       refine (congrFun (ite_eq_right h0n) s).trans (bind_step (fieldRun Market.markPrice cA.rm) ?_)
@@ -1471,12 +1286,10 @@ theorem applyExecSpread_exists {d m pA pB : Ptr} (qf : QuadFrame d m pA pB)
       rfl
     · simp only [h0, hm, or_self, ↓reduceIte, ← hSpWord, hsp0]
       split
-      · exact ⟨cSA.rd, cSA.rm, by simpa using cSA.rh, cSA.rl, MemStackOr.refl _ _⟩
-      · exact ⟨cSA.rd, cSA.rm, by simpa using cSA.rh, cSA.rl, MemStackOr.refl _ _⟩
+      all_goals exact ⟨cSA.rd, cSA.rm, by simpa using cSA.rh, cSA.rl, MemStackOr.refl _ _⟩
     · simp only [h0, hm, or_self, ↓reduceIte, ← hSpWord, hsp0]
       split
-      · exact ⟨cSB.rd, cSB.rm, by simpa using cSB.rh, cSB.rl, MemStackOr.refl _ _⟩
-      · exact ⟨cSB.rd, cSB.rm, by simpa using cSB.rh, cSB.rl, MemStackOr.refl _ _⟩
+      all_goals exact ⟨cSB.rd, cSB.rm, by simpa using cSB.rh, cSB.rl, MemStackOr.refl _ _⟩
 
 /-- On a full close of a single-leg portfolio (`totalIm = 0`, all legs inactive or flat),
     `requirePortfolioIm` succeeds unconditionally as long as `capital + totalLockedMm < 2 ^ 64`,
@@ -1947,6 +1760,157 @@ abbrev Mode1OffMarkHyps (d m pL pS args : Ptr) (s : SvmState) :=
 abbrev NettedOffMarkHyps (d m pBuyer pSeller args : Ptr) (s : SvmState) :=
   OffMarkHyps 296 4 d m pSeller pBuyer args s
 
+private theorem findLegLoop_stackOnly {d m p : Ptr} (pf : PFrame d m p) (mid idx : UInt64)
+    {s t : SvmState} (hm : MemStackOr s t (fun _ => False)) {r : UInt64}
+    (h : findLegLoop p mid idx s = .ok r s) :
+    findLegLoop p mid idx t = .ok r t :=
+  findLegLoop_of_mem_agree pf mid idx (fun _ hx =>
+    hm _ (fun hF => hF.elim (fun hlt => absurd (Nat.le_trans pf.vp.1 hx.1) (Nat.not_le_of_lt hlt)) id)) h
+
+private theorem reducedMkt_fields (M : Market) (LL LS : Leg) (qty : UInt64) :
+    (reducedMkt M LL LS qty).markPrice = M.markPrice ∧
+    (reducedMkt M LL LS qty).imBps = M.imBps ∧
+    (reducedMkt M LL LS qty).mmBps = M.mmBps ∧
+    (reducedMkt M LL LS qty).lastOracleSlot = M.lastOracleSlot := by
+  have p1 := debitedMkt_preserves (baseRedMkt M qty) LL qty
+  have p2 := debitedMkt_preserves (debitedMkt (baseRedMkt M qty) LL qty) LS qty
+  exact ⟨p2.2.2.2.1.trans p1.2.2.2.1, p2.2.1.trans p1.2.1, p2.1.trans p1.1, p2.2.2.2.2.1.trans p1.2.2.2.2.1⟩
+
+private theorem offMark_payingImStep {d m p : Ptr} (pf : PFrame d m p) {slot : UInt64} (hi : slot.toNat < 8)
+    {s5 : SvmState} {D : Dex} {M M_after : Market} {H : PortfolioHeader} {L : Leg}
+    {qty execPrice freshCtx curSlot : UInt64}
+    (c5 : Ctx s5 s5 d m p (legPtrAt p slot) D M_after
+      { reducedHdr (settledHdr H L M) (settledLeg H L M curSlot) M_after qty with
+        capital := (reducedHdr (settledHdr H L M) (settledLeg H L M curSlot) M_after qty).capital -
+          UInt64.ofNat (execSpreadNat qty.toNat execPrice.toNat M.markPrice.toNat) }
+      (reducedLeg (settledHdr H L M) (settledLeg H L M curSlot) M_after qty curSlot))
+    (room5 : MathSpecs.StackRoom s5 40) (hNz : freshCtx ≠ 0) (hAct : L.active ≠ 0) (hOpen : L.side ≠ SIDE_FLAT)
+    (hle : qty ≤ L.rawBasis) (hSprBound : execSpreadNat qty.toNat execPrice.toNat M.markPrice.toNat < 2 ^ 64)
+    (hPay : execSpreadNat qty.toNat execPrice.toNat M.markPrice.toNat ≤
+      (reducedHdr (settledHdr H L M) (settledLeg H L M curSlot) M_after qty).capital.toNat)
+    (hOther : ∀ j : UInt64, j.toNat < 8 → j ≠ slot →
+      (Leg.read s5 (legPtrAt p j)).active = 0 ∨ (Leg.read s5 (legPtrAt p j)).side = SIDE_FLAT)
+    (hSingleIm : L.rawBasis = qty → H.totalIm ≤ L.cachedIm)
+    (hFitFull : L.rawBasis = qty →
+      let H' := reducedHdr (settledHdr H L M) (settledLeg H L M curSlot) M_after qty
+      (H'.capital.toNat - execSpreadNat qty.toNat execPrice.toNat M.markPrice.toNat) + H'.totalLockedMm.toNat < 2 ^ 64)
+    (hPartial : qty < L.rawBasis →
+      let H' := { reducedHdr (settledHdr H L M) (settledLeg H L M curSlot) M_after qty with
+        capital := (reducedHdr (settledHdr H L M) (settledLeg H L M curSlot) M_after qty).capital -
+          UInt64.ofNat (execSpreadNat qty.toNat execPrice.toNat M.markPrice.toNat) }
+      let L' := reducedLeg (settledHdr H L M) (settledLeg H L M curSlot) M_after qty curSlot
+      L'.cachedMm.toNat ≤ L'.lockedMm.toNat ∧
+      H'.capital.toNat + H'.totalLockedMm.toNat < 2 ^ 64 ∧
+      H'.totalIm.toNat ≤ H'.capital.toNat + H'.totalLockedMm.toNat ∧
+      (PortfolioHeader.read s5 p = H' → Leg.read s5 (legPtrAt p slot) = L' → Market.read s5 m = M_after →
+        ∃ sup : SuppliedLiveLeg p (legPtrAt p slot) freshCtx curSlot s5,
+          L'.cachedIm.toNat = newMarginNat L' (Market.read s5 (AccountView.dataPtr sup.market))
+            (Market.read s5 (AccountView.dataPtr sup.market)).imBps)) :
+    ∃ s6, requirePortfolioIm p freshCtx curSlot s5 = .ok () s6 ∧ MemStackOr s5 s6 (fun _ => False) := by
+  let spr := UInt64.ofNat (execSpreadNat qty.toNat execPrice.toNat M.markPrice.toNat)
+  let H' := reducedHdr (settledHdr H L M) (settledLeg H L M curSlot) M_after qty
+  let L' := reducedLeg (settledHdr H L M) (settledLeg H L M curSlot) M_after qty curSlot
+  have hGate : PayingImGate d m p slot freshCtx curSlot s5 { H' with capital := H'.capital - spr } L' := by
+    refine ⟨hOther, ?_, ?_⟩
+    · by_cases hFull : qty = L.rawBasis
+      · have hSprNat : spr.toNat = execSpreadNat qty.toNat execPrice.toNat M.markPrice.toNat :=
+          UInt64.toNat_ofNat_of_lt hSprBound
+        have hLePay : spr ≤ H'.capital := UInt64.le_iff_toNat_le.mpr (hSprNat ▸ hPay)
+        have hSub : (H'.capital - spr).toNat =
+            H'.capital.toNat - execSpreadNat qty.toNat execPrice.toNat M.markPrice.toNat := by
+          rw [UInt64.toNat_sub_of_le _ _ hLePay, hSprNat]
+        dsimp only
+        rw [hSub]
+        exact hFitFull hFull.symm
+      · have hneQ : qty.toNat ≠ L.rawBasis.toNat := fun e => hFull (UInt64.toNat_inj.mp e)
+        exact (hPartial (UInt64.lt_iff_toNat_lt.mpr (by
+          have := UInt64.le_iff_toNat_le.mp hle
+          omega))).2.1
+    · by_cases hFull : qty = L.rawBasis
+      · left
+        have hEq : L.rawBasis = qty := hFull.symm
+        refine ⟨by simp [L', reducedLeg, debitedLeg, settledLeg, hEq], ?_⟩
+        have hImLe := hSingleIm hEq
+        have hImSettled : (settledHdr H L M).totalIm = (settledLeg H L M curSlot).cachedIm := by
+          unfold settledHdr settledLeg
+          have hSub0 : (if H.totalIm ≥ L.cachedIm then H.totalIm - L.cachedIm else 0) = 0 := by
+            split
+            · exact UInt64.le_antisymm (UInt64.le_iff_toNat_le.mpr (by
+                rw [UInt64.toNat_sub_of_le _ _ ‹_›]
+                have := UInt64.le_iff_toNat_le.mp hImLe
+                omega)) UInt64.zero_le
+            · rfl
+          simp [hSub0]
+        have hNm0 : newMarginNat (debitedLeg (settledLeg H L M curSlot) qty) M_after M_after.imBps = 0 := by
+          simp [debitedLeg, settledLeg, hEq, newMarginNat, effNat, marginAdlFloorNat, SIDE_FLAT]
+        simp [H', reducedHdr, hImSettled, hNm0]
+      · right
+        have hneQ : qty.toNat ≠ L.rawBasis.toNat := fun e => hFull (UInt64.toNat_inj.mp e)
+        have hPart : qty < L.rawBasis := UInt64.lt_iff_toNat_lt.mpr (by
+          have := UInt64.le_iff_toNat_le.mp hle
+          omega)
+        have hNe : L.rawBasis ≠ qty := fun e => hFull e.symm
+        have hPG := hPartial hPart
+        refine ⟨by simpa [L', reducedLeg, debitedLeg, settledLeg, ite_eq_right hNe] using hAct,
+          by simpa [L', reducedLeg, debitedLeg, settledLeg, ite_eq_right hNe] using hOpen,
+          rfl, rfl, hPG.1, hPG.2.2.1, hPG.2.2.2 c5.rh c5.rl c5.rm⟩
+  obtain ⟨s6, hReqIm, -, hM6⟩ := requirePortfolioIm_of_payingGate pf hi freshCtx curSlot c5 room5 hNz hGate
+  exact ⟨s6, hReqIm, hM6⟩
+
+private theorem freeLeg_post_read {p : Ptr} {slot : UInt64} {sPre sPost : SvmState}
+    {M M_after : Market} {H : PortfolioHeader} {L : Leg} {qty curSlot : UInt64}
+    (hPre : Leg.read sPre (legPtrAt p slot) =
+      reducedLeg (settledHdr H L M) (settledLeg H L M curSlot) M_after qty curSlot)
+    (hZero : (Leg.read sPre (legPtrAt p slot)).active ≠ 0 ∧
+      (Leg.read sPre (legPtrAt p slot)).side = SIDE_FLAT ∧
+      (Leg.read sPre (legPtrAt p slot)).rawBasis = 0 ∧
+      (Leg.read sPre (legPtrAt p slot)).posPnl = 0 ∧
+      (Leg.read sPre (legPtrAt p slot)).lockedMm = 0 →
+      Leg.read sPost (legPtrAt p slot) = zeroLeg)
+    (hKeep : (¬ ((Leg.read sPre (legPtrAt p slot)).active ≠ 0 ∧
+        (Leg.read sPre (legPtrAt p slot)).side = SIDE_FLAT ∧
+        (Leg.read sPre (legPtrAt p slot)).rawBasis = 0 ∧
+        (Leg.read sPre (legPtrAt p slot)).posPnl = 0 ∧
+        (Leg.read sPre (legPtrAt p slot)).lockedMm = 0)) → sPost = sPre)
+    (hAct : L.active ≠ 0) (hPnl : L.posPnl = 0) (hle : qty ≤ L.rawBasis) :
+    (qty = L.rawBasis → Leg.read sPost (legPtrAt p slot) = zeroLeg) ∧
+    (qty < L.rawBasis → (Leg.read sPost (legPtrAt p slot)).rawBasis = L.rawBasis - qty) := by
+  have hLock0 (oldLock cap tot : UInt64) : (lockRebal oldLock 0 cap tot).1 = 0 := by
+    unfold lockRebal
+    by_cases hPos : oldLock > 0
+    · simp [hPos]
+    · have hZero' : oldLock = 0 := UInt64.toNat_inj.mp (by
+        have := UInt64.le_iff_toNat_le.mp (UInt64.not_lt.mp hPos)
+        have hz : (0 : UInt64).toNat = 0 := rfl
+        omega)
+      simp [hZero']
+  constructor
+  · intro hEq
+    refine hZero ⟨?_, ?_, ?_, ?_, ?_⟩
+    · simp [hPre, reducedLeg, debitedLeg, settledLeg, hEq.symm, hAct]
+    · simp [hPre, reducedLeg, debitedLeg, settledLeg, hEq.symm]
+    · simp [hPre, reducedLeg, debitedLeg, settledLeg, hEq.symm]
+    · simp [hPre, reducedLeg, debitedLeg, settledLeg, hEq.symm, hPnl]
+    · have hNm0 : UInt64.ofNat (newMarginNat (debitedLeg (settledLeg H L M curSlot) qty)
+          M_after M_after.mmBps) = 0 := by
+        simp [debitedLeg, settledLeg, hEq.symm, newMarginNat, effNat, marginAdlFloorNat, SIDE_FLAT]
+      simp [hPre, reducedLeg, hNm0, hLock0]
+  · intro hLt
+    have hNe : L.rawBasis ≠ qty := fun e =>
+      Nat.ne_of_lt (UInt64.lt_iff_toNat_lt.mp hLt) (congrArg UInt64.toNat e.symm)
+    have hs : sPost = sPre := hKeep (fun h => by
+      have hrb : (Leg.read sPre (legPtrAt p slot)).rawBasis = L.rawBasis - qty := by
+        simp [hPre, reducedLeg, debitedLeg, settledLeg, ite_eq_right hNe]
+      rw [h.2.2.1] at hrb
+      have : 0 < (L.rawBasis - qty).toNat := by
+        rw [UInt64.toNat_sub_of_le _ _ hle]
+        have := UInt64.lt_iff_toNat_lt.mp hLt
+        omega
+      rw [← hrb] at this
+      simp at this)
+    rw [hs, hPre]
+    simp [reducedLeg, debitedLeg, settledLeg, ite_eq_right hNe]
+
 /-- Constructive forward existence on compiled `Core.Kernels.tradeCore` (`mode = 1`) at ANY off-mark
     execution price `execPrice`:
     - Admits the receiving side (`pL` when `execPrice ≥ markP`, `pS` when `execPrice ≤ markP`) with ZERO
@@ -1992,14 +1956,8 @@ theorem tradeCore_mode1_offMark_exists {d m pL pS args : Ptr} (qf : QuadFrame d 
     rw [spCk, hSubCk]
     omega
   have roomCk : MathSpecs.StackRoom sCk 216 := hCkStep.room_after (H.room.mono (by omega))
-  have hFindL_ck : findLegLoop pL H.M.marketId 0 sCk = .ok H.slotL sCk :=
-    findLegLoop_of_mem_agree qf.pfL H.M.marketId 0 (fun x hx =>
-      hCkMem x (fun hF => hF.elim (fun hlt =>
-        absurd (Nat.le_trans qf.pfL.vp.1 hx.1) (Nat.not_le_of_lt hlt)) id)) H.findL
-  have hFindS_ck : findLegLoop pS H.M.marketId 0 sCk = .ok H.slotS sCk :=
-    findLegLoop_of_mem_agree qf.pfS H.M.marketId 0 (fun x hx =>
-      hCkMem x (fun hF => hF.elim (fun hlt =>
-        absurd (Nat.le_trans qf.pfS.vp.1 hx.1) (Nat.not_le_of_lt hlt)) id)) H.findS
+  have hFindL_ck := findLegLoop_stackOnly qf.pfL H.M.marketId 0 hCkMem H.findL
+  have hFindS_ck := findLegLoop_stackOnly qf.pfS H.M.marketId 0 hCkMem H.findS
   have cLCk : Ctx s sCk d m pL (legPtrAt pL H.slotL) H.D H.M H.HL H.LL := H.cL.stackOnly fL hCkMem
   have cSCk : Ctx s sCk d m pS (legPtrAt pS H.slotS) H.D H.M H.HS H.LS := H.cS.stackOnly fS hCkMem
   have cLCk0 : Ctx sCk sCk d m pL (legPtrAt pL H.slotL) H.D H.M H.HL H.LL :=
@@ -2023,22 +1981,9 @@ theorem tradeCore_mode1_offMark_exists {d m pL pS args : Ptr} (qf : QuadFrame d 
     quad_transport_other_pfl qf.swap H.hiL H.hiS c3S c2L0
   have hWck2_op := op17_wall_of_ctx fL c2L
   have hW23_op := op17_wall_of_ctx fS c3S
-  have hW12 : MemStackOr s s2 (QuadWall d m pL pS) :=
-    (MemStackOr.weaken (fun _ h => h.elim) hCkMem).trans_same
-      (MemStackOr.weaken (fun _ h => by
-        rcases h with h | h | h | h
-        · exact Or.inl h
-        · exact Or.inr (Or.inl h)
-        · exact Or.inr (Or.inr (Or.inl (hdr_pfl h)))
-        · exact Or.inr (Or.inr (Or.inl (legPtrAt_inSpan_pfl qf.pfL H.hiL h)))) hWck2_op)
-  have hW23 : MemStackOr s2 s3 (QuadWall d m pL pS) :=
-    MemStackOr.weaken (fun _ h => by
-      rcases h with h | h | h | h
-      · exact Or.inl h
-      · exact Or.inr (Or.inl h)
-      · exact Or.inr (Or.inr (Or.inr (hdr_pfl h)))
-      · exact Or.inr (Or.inr (Or.inr (legPtrAt_inSpan_pfl qf.pfS H.hiS h)))) hW23_op
-  have hW03 : MemStackOr s s3 (QuadWall d m pL pS) := hW12.trans_same hW23
+  have hW03 : MemStackOr s s3 (QuadWall d m pL pS) :=
+    ((MemStackOr.weaken (fun _ h => h.elim) hCkMem).trans_same (op17Wall_quadL qf.pfL H.hiL hWck2_op)).trans_same
+      (op17Wall_quadR qf.pfS H.hiS hW23_op)
   have room3 : MathSpecs.StackRoom s3 136 := spSetS.room_after (room2.mono (by omega))
   have hCapL : sideCapAndRedU64 H.M.oiLong H.M.rawBasisLong (settledLeg H.HL H.LL H.M s.slot).rawBasis H.qty s3 =
       .ok H.qty s3 := by
@@ -2073,107 +2018,17 @@ theorem tradeCore_mode1_offMark_exists {d m pL pS args : Ptr} (qf : QuadFrame d 
       (settledLeg H.HL H.LL H.M s.slot) H.qty) (settledLeg H.HS H.LS H.M s.slot) H.qty =
       reducedMkt H.M H.LL H.LS H.qty := by
     simp only [reducedMkt, debitedMkt, hRL_eq, hRS_eq]
-  have hM3_mark : (reducedMkt H.M H.LL H.LS H.qty).markPrice = H.M.markPrice := by
-    simp only [reducedMkt, debitedMkt, baseRedMkt]
-    split
-    · split
-      · rfl
-      · rfl
-    · split
-      · rfl
-      · rfl
-  have hM3_im : (reducedMkt H.M H.LL H.LS H.qty).imBps = H.M.imBps := by
-    simp only [reducedMkt, debitedMkt, baseRedMkt]
-    split
-    · split
-      · rfl
-      · rfl
-    · split
-      · rfl
-      · rfl
-  have hM3_mm : (reducedMkt H.M H.LL H.LS H.qty).mmBps = H.M.mmBps := by
-    simp only [reducedMkt, debitedMkt, baseRedMkt]
-    split
-    · split
-      · rfl
-      · rfl
-    · split
-      · rfl
-      · rfl
-  have hM3_or : (reducedMkt H.M H.LL H.LS H.qty).lastOracleSlot = H.M.lastOracleSlot := by
-    simp only [reducedMkt, debitedMkt, baseRedMkt]
-    split
-    · split
-      · rfl
-      · rfl
-    · split
-      · rfl
-      · rfl
+  obtain ⟨hM3_mark, hM3_im, hM3_mm, hM3_or⟩ := reducedMkt_fields H.M H.LL H.LS H.qty
   have hM2_nm (bps : UInt64) : newMarginNat (debitedLeg (settledLeg H.HL H.LL H.M s.slot) H.qty)
       (debitedMkt (baseRedMkt H.M H.qty) (settledLeg H.HL H.LL H.M s.slot) H.qty) bps =
       newMarginNat (debitedLeg (settledLeg H.HL H.LL H.M s.slot) H.qty) (reducedMkt H.M H.LL H.LS H.qty) bps := by
-    have h1 : (debitedMkt (baseRedMkt H.M H.qty) (settledLeg H.HL H.LL H.M s.slot) H.qty).oiLong =
-        (reducedMkt H.M H.LL H.LS H.qty).oiLong := by
-      simp only [reducedMkt, debitedMkt, hRL_eq]
-      split
-      · split
-        · rfl
-        · rfl
-      · split
-        · rfl
-        · rfl
-    have h2 : (debitedMkt (baseRedMkt H.M H.qty) (settledLeg H.HL H.LL H.M s.slot) H.qty).oiShort =
-        (reducedMkt H.M H.LL H.LS H.qty).oiShort := by
-      simp only [reducedMkt, debitedMkt, hRL_eq]
-      split
-      · split
-        · rfl
-        · rfl
-      · split
-        · rfl
-        · rfl
-    have h3 : (debitedMkt (baseRedMkt H.M H.qty) (settledLeg H.HL H.LL H.M s.slot) H.qty).rawBasisLong =
-        (reducedMkt H.M H.LL H.LS H.qty).rawBasisLong := by
-      simp only [reducedMkt, debitedMkt, hRL_eq]
-      split
-      · split
-        · rfl
-        · rfl
-      · split
-        · rfl
-        · rfl
-    have h4 : (debitedMkt (baseRedMkt H.M H.qty) (settledLeg H.HL H.LL H.M s.slot) H.qty).rawBasisShort =
-        (reducedMkt H.M H.LL H.LS H.qty).rawBasisShort := by
-      simp only [reducedMkt, debitedMkt, hRL_eq]
-      split
-      · split
-        · rfl
-        · rfl
-      · split
-        · rfl
-        · rfl
-    have h5 : (debitedMkt (baseRedMkt H.M H.qty) (settledLeg H.HL H.LL H.M s.slot) H.qty).markPrice =
-        (reducedMkt H.M H.LL H.LS H.qty).markPrice := by
-      simp only [reducedMkt, debitedMkt, hRL_eq]
-      split
-      · split
-        · rfl
-        · rfl
-      · split
-        · rfl
-        · rfl
-    have h6 : (debitedMkt (baseRedMkt H.M H.qty) (settledLeg H.HL H.LL H.M s.slot) H.qty).minMm =
-        (reducedMkt H.M H.LL H.LS H.qty).minMm := by
-      simp only [reducedMkt, debitedMkt, hRL_eq]
-      split
-      · split
-        · rfl
-        · rfl
-      · split
-        · rfl
-        · rfl
+    have p := debitedMkt_preserves (debitedMkt (baseRedMkt H.M H.qty) H.LL H.qty) H.LS H.qty
+    have hd : debitedMkt (baseRedMkt H.M H.qty) (settledLeg H.HL H.LL H.M s.slot) H.qty =
+        debitedMkt (baseRedMkt H.M H.qty) H.LL H.qty := by simp only [debitedMkt, hRL_eq]
+    rw [hd]
     unfold newMarginNat effNat marginAdlFloorNat adlDustNat
-    simp only [h1, h2, h3, h4, h5, h6]
+    simp only [reducedMkt, p.2.2.1, p.2.2.2.1, p.2.2.2.2.2.1, p.2.2.2.2.2.2.1,
+      p.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2]
   have c4L' : Ctx s4 s4 d m pL (legPtrAt pL H.slotL) H.D (reducedMkt H.M H.LL H.LS H.qty)
       (reducedHdr (settledHdr H.HL H.LL H.M) (settledLeg H.HL H.LL H.M s.slot) (reducedMkt H.M H.LL H.LS H.qty) H.qty)
       (reducedLeg (settledHdr H.HL H.LL H.M) (settledLeg H.HL H.LL H.M s.slot)
@@ -2268,11 +2123,11 @@ theorem tradeCore_mode1_offMark_exists {d m pL pS args : Ptr} (qf : QuadFrame d 
       have h0 : H.execPrice ≠ 0 := bne_iff_ne.mp h0b
       have hne : H.execPrice ≠ H.M.markPrice := hM3_mark ▸ bne_iff_ne.mp hmb
       have hNz : H.freshCtx ≠ 0 := H.freshNz h0 hne
+      have hCondFalse : ¬ (H.execPrice = 0 ∨ H.execPrice = H.M.markPrice) := not_or.mpr ⟨h0, hne⟩
       simp only [hOff, ↓reduceIte]
       by_cases hGt : H.execPrice > (reducedMkt H.M H.LL H.LS H.qty).markPrice
       · simp only [hGt, ↓reduceIte]
         have hGt' : H.execPrice > H.M.markPrice := hM3_mark ▸ hGt
-        have hCondFalse : ¬ (H.execPrice = 0 ∨ H.execPrice = H.M.markPrice) := not_or.mpr ⟨h0, hne⟩
         have c5S_0 := c5S
         rw [hM3_mark] at c5S_0
         have c5S' : Ctx s5 s5 d m pS (legPtrAt pS H.slotS) H.D (reducedMkt H.M H.LL H.LS H.qty)
@@ -2284,106 +2139,21 @@ theorem tradeCore_mode1_offMark_exists {d m pL pS args : Ptr} (qf : QuadFrame d 
             (reducedLeg (settledHdr H.HS H.LS H.M) (settledLeg H.HS H.LS H.M s.slot)
               (reducedMkt H.M H.LL H.LS H.qty) H.qty s.slot) := by
           simpa only [hCondFalse, hGt', ↓reduceIte] using c5S_0
-        have hS_other : ∀ j : UInt64, j.toNat < 8 → j ≠ H.slotS →
-            (Leg.read s5 (legPtrAt pS j)).active = 0 ∨ (Leg.read s5 (legPtrAt pS j)).side = SIDE_FLAT := by
-          intro j hj hneJ
-          rw [hOtherS5 j hj hneJ]
-          exact H.otherFlatS h0 hGt' j hj hneJ
-        have hGateS : PayingImGate d m pS H.slotS H.freshCtx s.slot s5
-            { reducedHdr (settledHdr H.HS H.LS H.M) (settledLeg H.HS H.LS H.M s.slot)
-                (reducedMkt H.M H.LL H.LS H.qty) H.qty with
-              capital := (reducedHdr (settledHdr H.HS H.LS H.M) (settledLeg H.HS H.LS H.M s.slot)
-                (reducedMkt H.M H.LL H.LS H.qty) H.qty).capital -
-                UInt64.ofNat (execSpreadNat H.qty.toNat H.execPrice.toNat H.M.markPrice.toNat) }
-            (reducedLeg (settledHdr H.HS H.LS H.M) (settledLeg H.HS H.LS H.M s.slot)
-              (reducedMkt H.M H.LL H.LS H.qty) H.qty s.slot) := by
-          refine ⟨hS_other, ?_, ?_⟩
-          · by_cases hFull : H.qty = H.LS.rawBasis
-            · have hEqS : H.LS.rawBasis = H.qty := hFull.symm
-              have hPay := H.payS h0 hGt'
-              have hSprNat : (UInt64.ofNat (execSpreadNat H.qty.toNat H.execPrice.toNat
-                  H.M.markPrice.toNat)).toNat =
-                  execSpreadNat H.qty.toNat H.execPrice.toNat H.M.markPrice.toNat :=
-                UInt64.toNat_ofNat_of_lt H.sprBound
-              have hSub : ((reducedHdr (settledHdr H.HS H.LS H.M) (settledLeg H.HS H.LS H.M s.slot)
-                  (reducedMkt H.M H.LL H.LS H.qty) H.qty).capital -
-                  UInt64.ofNat (execSpreadNat H.qty.toNat H.execPrice.toNat H.M.markPrice.toNat)).toNat =
-                  (reducedHdr (settledHdr H.HS H.LS H.M) (settledLeg H.HS H.LS H.M s.slot)
-                  (reducedMkt H.M H.LL H.LS H.qty) H.qty).capital.toNat -
-                  execSpreadNat H.qty.toNat H.execPrice.toNat H.M.markPrice.toNat := by
-                have hLePay : UInt64.ofNat (execSpreadNat H.qty.toNat H.execPrice.toNat H.M.markPrice.toNat) ≤
-                    (reducedHdr (settledHdr H.HS H.LS H.M) (settledLeg H.HS H.LS H.M s.slot)
-                      (reducedMkt H.M H.LL H.LS H.qty) H.qty).capital :=
-                  UInt64.le_iff_toNat_le.mpr (by
-                    rw [hSprNat]
-                    exact hPay)
-                rw [UInt64.toNat_sub_of_le _ _ hLePay, hSprNat]
-              dsimp only
-              rw [hSub]
-              exact H.fitCapFullS h0 hGt' hEqS
-            · have hPart : H.qty < H.LS.rawBasis := by
-                have hneQ : H.qty.toNat ≠ H.LS.rawBasis.toNat := fun e => hFull (UInt64.toNat_inj.mp e)
-                exact UInt64.lt_iff_toNat_lt.mpr (by
-                  have := UInt64.le_iff_toNat_le.mp H.leS
-                  omega)
-              exact (H.partialGateS h0 hGt' hPart).2.1
-          · by_cases hFull : H.qty = H.LS.rawBasis
-            · left
-              have hEqS : H.LS.rawBasis = H.qty := hFull.symm
-              refine ⟨?_, ?_⟩
-              · simp [reducedLeg, debitedLeg, settledLeg, hEqS]
-              · have hImLe := H.singleImS h0 hGt' hEqS
-                have hImSettled : (settledHdr H.HS H.LS H.M).totalIm = (settledLeg H.HS H.LS H.M s.slot).cachedIm := by
-                  unfold settledHdr settledLeg
-                  have hSub0 : (if H.HS.totalIm ≥ H.LS.cachedIm then H.HS.totalIm - H.LS.cachedIm else 0) = 0 := by
-                    split
-                    · exact UInt64.le_antisymm (UInt64.le_iff_toNat_le.mpr (by
-                        rw [UInt64.toNat_sub_of_le _ _ ‹_›]
-                        have := UInt64.le_iff_toNat_le.mp hImLe
-                        omega)) UInt64.zero_le
-                    · rfl
-                  simp [hSub0]
-                have hNm0 : newMarginNat (debitedLeg (settledLeg H.HS H.LS H.M s.slot) H.qty)
-                    (reducedMkt H.M H.LL H.LS H.qty) (reducedMkt H.M H.LL H.LS H.qty).imBps = 0 := by
-                  simp [debitedLeg, settledLeg, hEqS, newMarginNat, effNat, marginAdlFloorNat, SIDE_FLAT]
-                simp [reducedHdr, hImSettled, hNm0]
-            · right
-              have hPart : H.qty < H.LS.rawBasis := by
-                have hneQ : H.qty.toNat ≠ H.LS.rawBasis.toNat := fun e => hFull (UInt64.toNat_inj.mp e)
-                exact UInt64.lt_iff_toNat_lt.mpr (by
-                  have := UInt64.le_iff_toNat_le.mp H.leS
-                  omega)
-              have hNeS : H.LS.rawBasis ≠ H.qty := fun e => hFull e.symm
-              have hPG := H.partialGateS h0 hGt' hPart
-              have hActS' : (reducedLeg (settledHdr H.HS H.LS H.M) (settledLeg H.HS H.LS H.M s.slot)
-                  (reducedMkt H.M H.LL H.LS H.qty) H.qty s.slot).active ≠ 0 := by
-                simpa [reducedLeg, debitedLeg, settledLeg, ite_eq_right hNeS] using H.actS
-              have hOpenS' : (reducedLeg (settledHdr H.HS H.LS H.M) (settledLeg H.HS H.LS H.M s.slot)
-                  (reducedMkt H.M H.LL H.LS H.qty) H.qty s.slot).side ≠ SIDE_FLAT := by
-                simp [reducedLeg, debitedLeg, settledLeg, ite_eq_right hNeS, H.sideS, SIDE_SHORT, SIDE_FLAT]
-              have hStampS' : (reducedLeg (settledHdr H.HS H.LS H.M) (settledLeg H.HS H.LS H.M s.slot)
-                  (reducedMkt H.M H.LL H.LS H.qty) H.qty s.slot).lastRefreshSlot = s.slot := rfl
-              have hBkS' : (reducedLeg (settledHdr H.HS H.LS H.M) (settledLeg H.HS H.LS H.M s.slot)
-                  (reducedMkt H.M H.LL H.LS H.qty) H.qty s.slot).bankruptMark = 0 := rfl
-              refine ⟨hActS', hOpenS', hStampS', hBkS', hPG.1, hPG.2.2.1,
-                hPG.2.2.2 s5 hB05 c5S'.rh c5S'.rl c5S'.rm⟩
-        obtain ⟨s6, hReqIm, -, hM6⟩ :=
-          requirePortfolioIm_of_payingGate qf.pfS H.hiS H.freshCtx s.slot c5S' room5 hNz hGateS
-        exact ⟨s6, hReqIm, hM6,
-          (Market.read_eq_of_memStackOr fS.vm hM6 fun _ _ h => h).trans c5S.rm,
+        obtain ⟨s6, hReqIm, hM6⟩ := offMark_payingImStep qf.pfS H.hiS c5S' room5 hNz H.actS
+          (by simp [H.sideS, SIDE_SHORT, SIDE_FLAT]) H.leS H.sprBound (H.payS h0 hGt')
+          (fun j hj hneJ => hOtherS5 j hj hneJ ▸ H.otherFlatS h0 hGt' j hj hneJ)
+          (H.singleImS h0 hGt') (H.fitCapFullS h0 hGt')
+          (fun hPart => let hPG := H.partialGateS h0 hGt' hPart
+            ⟨hPG.1, hPG.2.1, hPG.2.2.1, fun hp hl hm => hPG.2.2.2 s5 hB05 hp hl hm⟩)
+        exact ⟨s6, hReqIm, hM6, (Market.read_eq_of_memStackOr fS.vm hM6 fun _ _ h => h).trans c5S.rm,
           (Leg.read_eq_of_memStackOr fL.vl hM6 fun _ _ h => h).trans c5L.rl,
           (Leg.read_eq_of_memStackOr fS.vl hM6 fun _ _ h => h).trans c5S.rl⟩
       · have hLt' : H.execPrice < H.M.markPrice := by
-          have := UInt64.not_lt.mp hGt
-          rw [hM3_mark] at this
-          have := UInt64.le_iff_toNat_le.mp this
+          have := UInt64.le_iff_toNat_le.mp (hM3_mark ▸ UInt64.not_lt.mp hGt)
           have hneN : H.execPrice.toNat ≠ H.M.markPrice.toNat := fun e => hne (UInt64.toNat_inj.mp e)
           exact UInt64.lt_iff_toNat_lt.mpr (by omega)
         simp only [hGt, ↓reduceIte]
-        have hNotGt' : ¬ H.execPrice > H.M.markPrice := by
-          rw [← hM3_mark]
-          exact hGt
-        have hCondFalse : ¬ (H.execPrice = 0 ∨ H.execPrice = H.M.markPrice) := not_or.mpr ⟨h0, hne⟩
+        have hNotGt' : ¬ H.execPrice > H.M.markPrice := hM3_mark ▸ hGt
         have c5L_0 := c5L
         rw [hM3_mark] at c5L_0
         have c5L' : Ctx s5 s5 d m pL (legPtrAt pL H.slotL) H.D (reducedMkt H.M H.LL H.LS H.qty)
@@ -2395,93 +2165,13 @@ theorem tradeCore_mode1_offMark_exists {d m pL pS args : Ptr} (qf : QuadFrame d 
             (reducedLeg (settledHdr H.HL H.LL H.M) (settledLeg H.HL H.LL H.M s.slot)
               (reducedMkt H.M H.LL H.LS H.qty) H.qty s.slot) := by
           simpa only [hCondFalse, hNotGt', ↓reduceIte] using c5L_0
-        have hL_other : ∀ j : UInt64, j.toNat < 8 → j ≠ H.slotL →
-            (Leg.read s5 (legPtrAt pL j)).active = 0 ∨ (Leg.read s5 (legPtrAt pL j)).side = SIDE_FLAT := by
-          intro j hj hneJ
-          rw [hOtherL5 j hj hneJ]
-          exact H.otherFlatL h0 hLt' j hj hneJ
-        have hGateL : PayingImGate d m pL H.slotL H.freshCtx s.slot s5
-            { reducedHdr (settledHdr H.HL H.LL H.M) (settledLeg H.HL H.LL H.M s.slot)
-                (reducedMkt H.M H.LL H.LS H.qty) H.qty with
-              capital := (reducedHdr (settledHdr H.HL H.LL H.M) (settledLeg H.HL H.LL H.M s.slot)
-                (reducedMkt H.M H.LL H.LS H.qty) H.qty).capital -
-                UInt64.ofNat (execSpreadNat H.qty.toNat H.execPrice.toNat H.M.markPrice.toNat) }
-            (reducedLeg (settledHdr H.HL H.LL H.M) (settledLeg H.HL H.LL H.M s.slot)
-              (reducedMkt H.M H.LL H.LS H.qty) H.qty s.slot) := by
-          refine ⟨hL_other, ?_, ?_⟩
-          · by_cases hFull : H.qty = H.LL.rawBasis
-            · have hEqL : H.LL.rawBasis = H.qty := hFull.symm
-              have hPay := H.payL h0 hLt'
-              have hSprNat : (UInt64.ofNat (execSpreadNat H.qty.toNat H.execPrice.toNat
-                  H.M.markPrice.toNat)).toNat =
-                  execSpreadNat H.qty.toNat H.execPrice.toNat H.M.markPrice.toNat :=
-                UInt64.toNat_ofNat_of_lt H.sprBound
-              have hSub : ((reducedHdr (settledHdr H.HL H.LL H.M) (settledLeg H.HL H.LL H.M s.slot)
-                  (reducedMkt H.M H.LL H.LS H.qty) H.qty).capital -
-                  UInt64.ofNat (execSpreadNat H.qty.toNat H.execPrice.toNat H.M.markPrice.toNat)).toNat =
-                  (reducedHdr (settledHdr H.HL H.LL H.M) (settledLeg H.HL H.LL H.M s.slot)
-                  (reducedMkt H.M H.LL H.LS H.qty) H.qty).capital.toNat -
-                  execSpreadNat H.qty.toNat H.execPrice.toNat H.M.markPrice.toNat := by
-                have hLePay : UInt64.ofNat (execSpreadNat H.qty.toNat H.execPrice.toNat H.M.markPrice.toNat) ≤
-                    (reducedHdr (settledHdr H.HL H.LL H.M) (settledLeg H.HL H.LL H.M s.slot)
-                      (reducedMkt H.M H.LL H.LS H.qty) H.qty).capital :=
-                  UInt64.le_iff_toNat_le.mpr (by
-                    rw [hSprNat]
-                    exact hPay)
-                rw [UInt64.toNat_sub_of_le _ _ hLePay, hSprNat]
-              dsimp only
-              rw [hSub]
-              exact H.fitCapFullL h0 hLt' hEqL
-            · have hPart : H.qty < H.LL.rawBasis := by
-                have hneQ : H.qty.toNat ≠ H.LL.rawBasis.toNat := fun e => hFull (UInt64.toNat_inj.mp e)
-                exact UInt64.lt_iff_toNat_lt.mpr (by
-                  have := UInt64.le_iff_toNat_le.mp H.leL
-                  omega)
-              exact (H.partialGateL h0 hLt' hPart).2.1
-          · by_cases hFull : H.qty = H.LL.rawBasis
-            · left
-              have hEqL : H.LL.rawBasis = H.qty := hFull.symm
-              refine ⟨?_, ?_⟩
-              · simp [reducedLeg, debitedLeg, settledLeg, hEqL]
-              · have hImLe := H.singleImL h0 hLt' hEqL
-                have hImSettled : (settledHdr H.HL H.LL H.M).totalIm = (settledLeg H.HL H.LL H.M s.slot).cachedIm := by
-                  unfold settledHdr settledLeg
-                  have hSub0 : (if H.HL.totalIm ≥ H.LL.cachedIm then H.HL.totalIm - H.LL.cachedIm else 0) = 0 := by
-                    split
-                    · exact UInt64.le_antisymm (UInt64.le_iff_toNat_le.mpr (by
-                        rw [UInt64.toNat_sub_of_le _ _ ‹_›]
-                        have := UInt64.le_iff_toNat_le.mp hImLe
-                        omega)) UInt64.zero_le
-                    · rfl
-                  simp [hSub0]
-                have hNm0 : newMarginNat (debitedLeg (settledLeg H.HL H.LL H.M s.slot) H.qty)
-                    (reducedMkt H.M H.LL H.LS H.qty) (reducedMkt H.M H.LL H.LS H.qty).imBps = 0 := by
-                  simp [debitedLeg, settledLeg, hEqL, newMarginNat, effNat, marginAdlFloorNat, SIDE_FLAT]
-                simp [reducedHdr, hImSettled, hNm0]
-            · right
-              have hPart : H.qty < H.LL.rawBasis := by
-                have hneQ : H.qty.toNat ≠ H.LL.rawBasis.toNat := fun e => hFull (UInt64.toNat_inj.mp e)
-                exact UInt64.lt_iff_toNat_lt.mpr (by
-                  have := UInt64.le_iff_toNat_le.mp H.leL
-                  omega)
-              have hNeL : H.LL.rawBasis ≠ H.qty := fun e => hFull e.symm
-              have hPG := H.partialGateL h0 hLt' hPart
-              have hActL' : (reducedLeg (settledHdr H.HL H.LL H.M) (settledLeg H.HL H.LL H.M s.slot)
-                  (reducedMkt H.M H.LL H.LS H.qty) H.qty s.slot).active ≠ 0 := by
-                simpa [reducedLeg, debitedLeg, settledLeg, ite_eq_right hNeL] using H.actL
-              have hOpenL' : (reducedLeg (settledHdr H.HL H.LL H.M) (settledLeg H.HL H.LL H.M s.slot)
-                  (reducedMkt H.M H.LL H.LS H.qty) H.qty s.slot).side ≠ SIDE_FLAT := by
-                simp [reducedLeg, debitedLeg, settledLeg, ite_eq_right hNeL, H.sideL, SIDE_LONG, SIDE_FLAT]
-              have hStampL' : (reducedLeg (settledHdr H.HL H.LL H.M) (settledLeg H.HL H.LL H.M s.slot)
-                  (reducedMkt H.M H.LL H.LS H.qty) H.qty s.slot).lastRefreshSlot = s.slot := rfl
-              have hBkL' : (reducedLeg (settledHdr H.HL H.LL H.M) (settledLeg H.HL H.LL H.M s.slot)
-                  (reducedMkt H.M H.LL H.LS H.qty) H.qty s.slot).bankruptMark = 0 := rfl
-              refine ⟨hActL', hOpenL', hStampL', hBkL', hPG.1, hPG.2.2.1,
-                hPG.2.2.2 s5 hB05 c5L'.rh c5L'.rl c5L'.rm⟩
-        obtain ⟨s6, hReqIm, -, hM6⟩ :=
-          requirePortfolioIm_of_payingGate qf.pfL H.hiL H.freshCtx s.slot c5L' room5 hNz hGateL
-        exact ⟨s6, hReqIm, hM6,
-          (Market.read_eq_of_memStackOr fL.vm hM6 fun _ _ h => h).trans c5L.rm,
+        obtain ⟨s6, hReqIm, hM6⟩ := offMark_payingImStep qf.pfL H.hiL c5L' room5 hNz H.actL
+          (by simp [H.sideL, SIDE_LONG, SIDE_FLAT]) H.leL H.sprBound (H.payL h0 hLt')
+          (fun j hj hneJ => hOtherL5 j hj hneJ ▸ H.otherFlatL h0 hLt' j hj hneJ)
+          (H.singleImL h0 hLt') (H.fitCapFullL h0 hLt')
+          (fun hPart => let hPG := H.partialGateL h0 hLt' hPart
+            ⟨hPG.1, hPG.2.1, hPG.2.2.1, fun hp hl hm => hPG.2.2.2 s5 hB05 hp hl hm⟩)
+        exact ⟨s6, hReqIm, hM6, (Market.read_eq_of_memStackOr fL.vm hM6 fun _ _ h => h).trans c5L.rm,
           (Leg.read_eq_of_memStackOr fL.vl hM6 fun _ _ h => h).trans c5L.rl,
           (Leg.read_eq_of_memStackOr fS.vl hM6 fun _ _ h => h).trans c5S.rl⟩
     · simp only [hOff, Bool.false_eq_true, ↓reduceIte]
@@ -2514,15 +2204,6 @@ theorem tradeCore_mode1_offMark_exists {d m pL pS args : Ptr} (qf : QuadFrame d 
   have hL8_eq : Leg.read s8 (legPtrAt pL H.slotL) = Leg.read s7 (legPtrAt pL H.slotL) :=
     Leg.read_eq_of_memStackOr fL.vl hS8_pfl fun _ hx h =>
       not_inSpan_of_spansDisjoint (spansDisjoint_symm qf.disjLS) (legPtrAt_inSpan_pfl qf.pfL H.hiL hx) h
-  have hLock0 (oldLock cap tot : UInt64) : (lockRebal oldLock 0 cap tot).1 = 0 := by
-    unfold lockRebal
-    by_cases hPos : oldLock > 0
-    · simp [hPos]
-    · have hZero : oldLock = 0 := UInt64.toNat_inj.mp (by
-        have hLe := UInt64.le_iff_toNat_le.mp (UInt64.not_lt.mp hPos)
-        have hz : (0 : UInt64).toNat = 0 := rfl
-        omega)
-      simp [hZero]
   have hReqMktL : Leg.require_market (legPtrAt pL H.slotL) H.mktKey PErr.marketMismatch sCk = .ok () sCk := by
     refine (Leg.require_market_ok_iff ..).mpr ⟨?_, rfl⟩
     have hm1 := hCkMem.readPubkey_outside H.mktKeyValid (off := 0) (by decide) fun _ _ h => h
@@ -2536,24 +2217,17 @@ theorem tradeCore_mode1_offMark_exists {d m pL pS args : Ptr} (qf : QuadFrame d 
   have hRunCore : tradeCore d m pL pS args s = .ok () s8 := by
     unfold tradeCore
     refine bind_step (show TradeArgs.get_mktKey args s = .ok H.mktKey s from by
-      unfold TradeArgs.get_mktKey loadU64 rawLoadU64
-      rw [TradeArgs.mktKeyOff, u64_add_0] at hMk
-      simp [hMk]) ?_
+      simpa [TradeArgs.get_mktKey, loadU64, rawLoadU64, TradeArgs.mktKeyOff, u64_add_0] using hMk) ?_
     refine bind_step (show TradeArgs.get_mode args s = .ok 1 s from by
-      unfold TradeArgs.get_mode loadU8 rawLoadU8
-      simp [hMd]) ?_
+      simpa [TradeArgs.get_mode, loadU8, rawLoadU8] using hMd) ?_
     refine bind_step (show TradeArgs.get_allowWideClose args s = .ok H.allowWide s from by
-      unfold TradeArgs.get_allowWideClose loadU8 rawLoadU8
-      simp [hAw]) ?_
+      simpa [TradeArgs.get_allowWideClose, loadU8, rawLoadU8] using hAw) ?_
     refine bind_step (show TradeArgs.get_qty args s = .ok H.qty s from by
-      unfold TradeArgs.get_qty loadU64 rawLoadU64
-      simp [hQy]) ?_
+      simpa [TradeArgs.get_qty, loadU64, rawLoadU64] using hQy) ?_
     refine bind_step (show TradeArgs.get_execPrice args s = .ok H.execPrice s from by
-      unfold TradeArgs.get_execPrice loadU64 rawLoadU64
-      simp [hPx]) ?_
+      simpa [TradeArgs.get_execPrice, loadU64, rawLoadU64] using hPx) ?_
     refine bind_step (show TradeArgs.get_freshCtx args s = .ok H.freshCtx s from by
-      unfold TradeArgs.get_freshCtx loadU64 rawLoadU64
-      simp [hFc]) ?_
+      simpa [TradeArgs.get_freshCtx, loadU64, rawLoadU64] using hFc) ?_
     refine bind_step (guard hQpos) (bind_step (fieldRun Market.status H.cL.rm) ?_)
     refine bind_step hClk (bind_step (fieldRun Market.marketId cLCk.rm) ?_)
     have hMd0' : ((1 : UInt8) == 0) = false := rfl
@@ -2583,58 +2257,10 @@ theorem tradeCore_mode1_offMark_exists {d m pL pS args : Ptr} (qf : QuadFrame d 
     · simp only [hOff, Bool.false_eq_true, ↓reduceIte] at hImRun ⊢
       obtain ⟨-, rfl⟩ := (pure_ok_iff ..).mp hImRun
       exact bind_step hFreeL hFreeS
-  refine ⟨s8, hRunCore, hW08, hM8.trans (hM7.trans hM6), ?_, ?_, ?_, ?_⟩
-  · intro hEqL
-    rw [hL8_eq]
-    refine zL7 ⟨?_, ?_, ?_, ?_, ?_⟩
-    · simp [hL6, reducedLeg, debitedLeg, settledLeg, hEqL.symm, H.actL]
-    · simp [hL6, reducedLeg, debitedLeg, settledLeg, hEqL.symm]
-    · simp [hL6, reducedLeg, debitedLeg, settledLeg, hEqL.symm]
-    · simp [hL6, reducedLeg, debitedLeg, settledLeg, hEqL.symm, H.pnlL]
-    · have hNm0 : UInt64.ofNat (newMarginNat (debitedLeg (settledLeg H.HL H.LL H.M s.slot) H.qty)
-          (reducedMkt H.M H.LL H.LS H.qty) (reducedMkt H.M H.LL H.LS H.qty).mmBps) = 0 := by
-        simp [debitedLeg, settledLeg, hEqL.symm, newMarginNat, effNat, marginAdlFloorNat, SIDE_FLAT]
-      simp [hL6, reducedLeg, hNm0, hLock0]
-  · intro hLtL
-    have hNeL' : H.LL.rawBasis ≠ H.qty := fun e =>
-      Nat.ne_of_lt (UInt64.lt_iff_toNat_lt.mp hLtL) (congrArg UInt64.toNat e.symm)
-    have hKeep : s7 = s6 := kL7 (fun h => by
-      have hrb : (Leg.read s6 (legPtrAt pL H.slotL)).rawBasis = H.LL.rawBasis - H.qty := by
-        simp [hL6, reducedLeg, debitedLeg, hRL_eq, ite_eq_right hNeL']
-      rw [h.2.2.1] at hrb
-      have : 0 < (H.LL.rawBasis - H.qty).toNat := by
-        rw [UInt64.toNat_sub_of_le _ _ H.leL]
-        have := UInt64.lt_iff_toNat_lt.mp hLtL
-        omega
-      rw [← hrb] at this
-      simp at this)
-    rw [hL8_eq, hKeep, hL6]
-    simp [reducedLeg, debitedLeg, hRL_eq, ite_eq_right hNeL']
-  · intro hEqS
-    refine zS8 ⟨?_, ?_, ?_, ?_, ?_⟩
-    · simp [hS7_eq, hS6, reducedLeg, debitedLeg, settledLeg, hEqS.symm, H.actS]
-    · simp [hS7_eq, hS6, reducedLeg, debitedLeg, settledLeg, hEqS.symm]
-    · simp [hS7_eq, hS6, reducedLeg, debitedLeg, settledLeg, hEqS.symm]
-    · simp [hS7_eq, hS6, reducedLeg, debitedLeg, settledLeg, hEqS.symm, H.pnlS]
-    · have hNm0 : UInt64.ofNat (newMarginNat (debitedLeg (settledLeg H.HS H.LS H.M s.slot) H.qty)
-          (reducedMkt H.M H.LL H.LS H.qty) (reducedMkt H.M H.LL H.LS H.qty).mmBps) = 0 := by
-        simp [debitedLeg, settledLeg, hEqS.symm, newMarginNat, effNat, marginAdlFloorNat, SIDE_FLAT]
-      simp [hS7_eq, hS6, reducedLeg, hNm0, hLock0]
-  · intro hLtS
-    have hNeS' : H.LS.rawBasis ≠ H.qty := fun e =>
-      Nat.ne_of_lt (UInt64.lt_iff_toNat_lt.mp hLtS) (congrArg UInt64.toNat e.symm)
-    have hKeep : s8 = s7 := kS8 (fun h => by
-      have hrb : (Leg.read s7 (legPtrAt pS H.slotS)).rawBasis = H.LS.rawBasis - H.qty := by
-        simp [hS7_eq, hS6, reducedLeg, debitedLeg, hRS_eq, ite_eq_right hNeS']
-      rw [h.2.2.1] at hrb
-      have : 0 < (H.LS.rawBasis - H.qty).toNat := by
-        rw [UInt64.toNat_sub_of_le _ _ H.leS]
-        have := UInt64.lt_iff_toNat_lt.mp hLtS
-        omega
-      rw [← hrb] at this
-      simp at this)
-    rw [hKeep, hS7_eq, hS6]
-    simp [reducedLeg, debitedLeg, hRS_eq, ite_eq_right hNeS']
+  have hPostL := freeLeg_post_read hL6 zL7 kL7 H.actL H.pnlL H.leL
+  have hPostS := freeLeg_post_read (hS7_eq.trans hS6) zS8 kS8 H.actS H.pnlS H.leS
+  refine ⟨s8, hRunCore, hW08, hM8.trans (hM7.trans hM6),
+    fun h => hL8_eq ▸ hPostL.1 h, fun h => hL8_eq ▸ hPostL.2 h, hPostS.1, hPostS.2⟩
 
 /-- Exact `legCloseCapU64` when no ADL is active (`oiSide = rawSide`), the leg at `slot < 8`
     is found by `findLegLoop` on `targetSide` (`SIDE_LONG` or `SIDE_SHORT`), and `0 < L.rawBasis ≤ oiSide`. -/
@@ -2671,15 +2297,11 @@ theorem legCloseCapU64_noAdl_ok {d m p : Ptr} {slot : UInt64} (hi : slot.toNat <
         rw [e] at hle
         simp at hle
         omega
-      have h2 : M.rawBasisLong ≠ 0 := fun e => by
-        rw [← hNoAdl] at e
-        exact h1 e
-      simp [h1, h2]
+      simp [h1, hNoAdl ▸ h1]
     have hCapEq : (if L.rawBasis < M.oiLong then L.rawBasis else M.oiLong) = L.rawBasis := by
-      by_cases hLt : L.rawBasis < M.oiLong
-      · simp only [hLt, ↓reduceIte]
-      · simp only [hLt, ↓reduceIte]
-        exact UInt64.le_antisymm (UInt64.not_lt.mp hLt) hMkt
+      split
+      · rfl
+      · exact UInt64.le_antisymm (UInt64.not_lt.mp ‹_›) hMkt
     refine bind_step (fieldRun Market.oiLong c.rm) (bind_step (fieldRun Market.rawBasisLong c.rm) ?_)
     simp only [hOiPos, Bool.false_eq_true, ↓reduceIte, beq_iff_eq.mpr hNoAdl, hCapEq]
     rfl
@@ -2693,15 +2315,11 @@ theorem legCloseCapU64_noAdl_ok {d m p : Ptr} {slot : UInt64} (hi : slot.toNat <
         rw [e] at hle
         simp at hle
         omega
-      have h2 : M.rawBasisShort ≠ 0 := fun e => by
-        rw [← hNoAdl] at e
-        exact h1 e
-      simp [h1, h2]
+      simp [h1, hNoAdl ▸ h1]
     have hCapEq : (if L.rawBasis < M.oiShort then L.rawBasis else M.oiShort) = L.rawBasis := by
-      by_cases hLt : L.rawBasis < M.oiShort
-      · simp only [hLt, ↓reduceIte]
-      · simp only [hLt, ↓reduceIte]
-        exact UInt64.le_antisymm (UInt64.not_lt.mp hLt) hMkt
+      split
+      · rfl
+      · exact UInt64.le_antisymm (UInt64.not_lt.mp ‹_›) hMkt
     refine bind_step (fieldRun Market.oiShort c.rm) (bind_step (fieldRun Market.rawBasisShort c.rm) ?_)
     simp only [hOiPos, Bool.false_eq_true, ↓reduceIte, beq_iff_eq.mpr hNoAdl, hCapEq]
     rfl
@@ -2741,6 +2359,96 @@ private theorem stack_writeU8_memStackOr {s : SvmState} {addr : UInt64} {v : UIn
     rw [e] at hgt
     exact Nat.not_le_of_lt hHi hgt
   exact mem_writeU8_ne s addr x v hne
+
+private theorem write_subArgs_ok (s1 : SvmState) (subArgs mktKey qty execPrice freshCtx : UInt64)
+    (allowWide : UInt8) (b : Nat) (hb : subArgs.toNat + 40 ≤ b)
+    (hNw : subArgs.toNat + 40 ≤ 2 ^ 64) (hHi : subArgs.toNat + 40 ≤ STACK_MEM_HI.toNat) :
+    ∃ t2 t3 t4 t5 t6 t7 : SvmState,
+      TradeArgs.set_mktKey subArgs mktKey s1 = .ok () t2 ∧
+      TradeArgs.set_execPrice subArgs execPrice t2 = .ok () t3 ∧
+      TradeArgs.set_freshCtx subArgs freshCtx t3 = .ok () t4 ∧
+      TradeArgs.set_mode subArgs 1 t4 = .ok () t5 ∧
+      TradeArgs.set_allowWideClose subArgs allowWide t5 = .ok () t6 ∧
+      TradeArgs.set_qty subArgs qty t6 = .ok () t7 ∧
+      MemStackOr s1 t7 (fun _ => False) ∧
+      HandlerAuto.MemBelowBoundOr b s1 t7 (fun _ => False) ∧
+      t7.stackSp = s1.stackSp ∧ t7.slot = s1.slot ∧
+      t7.readU64 (subArgs + TradeArgs.mktKeyOff) = mktKey ∧
+      t7.readU8 (subArgs + TradeArgs.modeOff) = 1 ∧
+      t7.readU8 (subArgs + TradeArgs.allowWideCloseOff) = allowWide ∧
+      t7.readU64 (subArgs + TradeArgs.qtyOff) = qty ∧
+      t7.readU64 (subArgs + TradeArgs.execPriceOff) = execPrice ∧
+      t7.readU64 (subArgs + TradeArgs.freshCtxOff) = freshCtx := by
+  let s2 := s1.writeU64 (subArgs + 0) mktKey
+  let s3 := s2.writeU64 (subArgs + 24) execPrice
+  let s4 := s3.writeU64 (subArgs + 32) freshCtx
+  let s5 := s4.writeU8 (subArgs + 8) 1
+  let s6 := s5.writeU8 (subArgs + 9) allowWide
+  let s7 := s6.writeU64 (subArgs + 16) qty
+  have nw64 (c : UInt64) (hc : c.toNat + 8 ≤ 40) : subArgs.toNat + c.toNat + 8 ≤ 2 ^ 64 := by omega
+  have nw8 (c : UInt64) (hc : c.toNat < 40) : subArgs.toNat + c.toNat + 1 ≤ 2 ^ 64 := by omega
+  have w64 (c : UInt64) (hc : c.toNat + 8 ≤ 40) {st : SvmState} (v : UInt64) :
+      MemStackOr st (st.writeU64 (subArgs + c) v) (fun _ => False) := by
+    have ha : (subArgs + c).toNat = subArgs.toNat + c.toNat := u64_add_toNat_noWrap (by omega)
+    exact stack_writeU64_memStackOr (by
+      rw [ha]
+      omega) (by
+      rw [ha]
+      omega)
+  have w8 (c : UInt64) (hc : c.toNat < 40) {st : SvmState} (v : UInt8) :
+      MemStackOr st (st.writeU8 (subArgs + c) v) (fun _ => False) := by
+    have ha : (subArgs + c).toNat = subArgs.toNat + c.toNat := u64_add_toNat_noWrap (by omega)
+    exact stack_writeU8_memStackOr (by
+      rw [ha]
+      omega)
+  have b64 (c : UInt64) (hc : c.toNat + 8 ≤ 40) {st : SvmState} (v : UInt64) :=
+    below_writeU64_at (s := st) (a := subArgs) (c := c) (v := v) (b := b) hc hb hNw
+  have b8 (c : UInt64) (hc : c.toNat < 40) {st : SvmState} (v : UInt8) :=
+    below_writeU8_at (s := st) (a := subArgs) (c := c) (v := v) (b := b) hc hb hNw
+  refine ⟨s2, s3, s4, s5, s6, s7, rfl, rfl, rfl, rfl, rfl, rfl,
+    (((((w64 0 (by decide) mktKey).trans_same (w64 24 (by decide) execPrice)).trans_same
+      (w64 32 (by decide) freshCtx)).trans_same (w8 8 (by decide) 1)).trans_same
+      (w8 9 (by decide) allowWide)).trans_same (w64 16 (by decide) qty),
+    (((((b64 0 (by decide) mktKey).trans_same (b64 24 (by decide) execPrice)).trans_same
+      (b64 32 (by decide) freshCtx)).trans_same (b8 8 (by decide) 1)).trans_same
+      (b8 9 (by decide) allowWide)).trans_same (b64 16 (by decide) qty),
+    rfl, rfl, ?_, ?_, ?_, SvmState.readU64_writeU64_same _ _ _, ?_, ?_⟩
+  · change (s6.writeU64 (subArgs + 16) qty).readU64 (subArgs + 0) = mktKey
+    rw [readU64_writeU64_field_disj s6 subArgs 0 16 qty (by decide) (nw64 0 (by decide)) (nw64 16 (by decide)),
+      readU64_writeU8_field_disj s5 subArgs 0 9 allowWide (by decide) (nw64 0 (by decide)) (nw8 9 (by decide)),
+      readU64_writeU8_field_disj s4 subArgs 0 8 1 (by decide) (nw64 0 (by decide)) (nw8 8 (by decide)),
+      readU64_writeU64_field_disj s3 subArgs 0 32 freshCtx (by decide) (nw64 0 (by decide)) (nw64 32 (by decide)),
+      readU64_writeU64_field_disj s2 subArgs 0 24 execPrice (by decide) (nw64 0 (by decide)) (nw64 24 (by decide))]
+    exact SvmState.readU64_writeU64_same _ _ _
+  · change (s6.writeU64 (subArgs + 16) qty).readU8 (subArgs + 8) = 1
+    rw [readU8_writeU64_field_disj s6 subArgs 8 16 qty (by decide) (nw8 8 (by decide)) (nw64 16 (by decide))]
+    have hNe89 : subArgs + 8 ≠ subArgs + 9 := fun e => by
+      have ha : (subArgs + 8).toNat = subArgs.toNat + 8 := u64_add_toNat_noWrap (by
+        have : (8 : UInt64).toNat = 8 := rfl
+        omega)
+      have hb' : (subArgs + 9).toNat = subArgs.toNat + 9 := u64_add_toNat_noWrap (by
+        have : (9 : UInt64).toNat = 9 := rfl
+        omega)
+      have e' := congrArg UInt64.toNat e
+      rw [ha, hb'] at e'
+      omega
+    change (s5.writeU8 (subArgs + 9) allowWide).mem (subArgs + 8) = 1
+    rw [mem_writeU8_ne s5 (subArgs + 9) (subArgs + 8) allowWide hNe89]
+    exact mem_writeU8_same s4 (subArgs + 8) 1
+  · change (s6.writeU64 (subArgs + 16) qty).readU8 (subArgs + 9) = allowWide
+    rw [readU8_writeU64_field_disj s6 subArgs 9 16 qty (by decide) (nw8 9 (by decide)) (nw64 16 (by decide))]
+    exact mem_writeU8_same s5 (subArgs + 9) allowWide
+  · change (s6.writeU64 (subArgs + 16) qty).readU64 (subArgs + 24) = execPrice
+    rw [readU64_writeU64_field_disj s6 subArgs 24 16 qty (by decide) (nw64 24 (by decide)) (nw64 16 (by decide)),
+      readU64_writeU8_field_disj s5 subArgs 24 9 allowWide (by decide) (nw64 24 (by decide)) (nw8 9 (by decide)),
+      readU64_writeU8_field_disj s4 subArgs 24 8 1 (by decide) (nw64 24 (by decide)) (nw8 8 (by decide)),
+      readU64_writeU64_field_disj s3 subArgs 24 32 freshCtx (by decide) (nw64 24 (by decide)) (nw64 32 (by decide))]
+    exact SvmState.readU64_writeU64_same _ _ _
+  · change (s6.writeU64 (subArgs + 16) qty).readU64 (subArgs + 32) = freshCtx
+    rw [readU64_writeU64_field_disj s6 subArgs 32 16 qty (by decide) (nw64 32 (by decide)) (nw64 16 (by decide)),
+      readU64_writeU8_field_disj s5 subArgs 32 9 allowWide (by decide) (nw64 32 (by decide)) (nw8 9 (by decide)),
+      readU64_writeU8_field_disj s4 subArgs 32 8 1 (by decide) (nw64 32 (by decide)) (nw8 8 (by decide))]
+    exact SvmState.readU64_writeU64_same _ _ _
 
 /-- Constructive forward existence on compiled `Core.Kernels.tradeNettedCore` (`mode = 4`)
     when the trade is purely risk-reducing (`0 < qty ≤ min LL.rawBasis LS.rawBasis`,
@@ -2819,237 +2527,13 @@ theorem tradeNettedCore_reducing_offMark_exists {d m pBuyer pSeller args : Ptr}
     have := H.room.2
     rw [hSpNat]
     omega
-  have h0_off : TradeArgs.mktKeyOff = 0 := rfl
-  have h8_off : TradeArgs.modeOff = 8 := rfl
-  have h9_off : TradeArgs.allowWideCloseOff = 9 := rfl
-  have h16_off : TradeArgs.qtyOff = 16 := rfl
-  have h24_off : TradeArgs.execPriceOff = 24 := rfl
-  have h32_off : TradeArgs.freshCtxOff = 32 := rfl
-  have h0n : (0 : UInt64).toNat = 0 := rfl
-  have h8n : (8 : UInt64).toNat = 8 := rfl
-  have h9n : (9 : UInt64).toNat = 9 := rfl
-  have h16n : (16 : UInt64).toNat = 16 := rfl
-  have h24n : (24 : UInt64).toNat = 24 := rfl
-  have h32n : (32 : UInt64).toNat = 32 := rfl
+  have hSubSp : subArgs.toNat + 40 ≤ s.stackSp.toNat := by
+    have := H.room.1
+    omega
   obtain ⟨s2, s3, s4, s5, s6, s7, hStep1, hStep2, hStep3, hStep4, hStep5, hStep6,
-      hMem17, hBel17, hSp7, hSlot7, hRdMk, hRdMd, hRdAw, hRdQy, hRdPx, hRdFc⟩ :
-      ∃ t2 t3 t4 t5 t6 t7 : SvmState,
-        TradeArgs.set_mktKey subArgs H.mktKey s1 = .ok () t2 ∧
-        TradeArgs.set_execPrice subArgs H.execPrice t2 = .ok () t3 ∧
-        TradeArgs.set_freshCtx subArgs H.freshCtx t3 = .ok () t4 ∧
-        TradeArgs.set_mode subArgs 1 t4 = .ok () t5 ∧
-        TradeArgs.set_allowWideClose subArgs H.allowWide t5 = .ok () t6 ∧
-        TradeArgs.set_qty subArgs H.qty t6 = .ok () t7 ∧
-        MemStackOr s1 t7 (fun _ => False) ∧
-        HandlerAuto.MemBelowBoundOr s.stackSp.toNat s1 t7 (fun _ => False) ∧
-        t7.stackSp = s1.stackSp ∧ t7.slot = s.slot ∧
-        t7.readU64 (subArgs + TradeArgs.mktKeyOff) = H.mktKey ∧
-        t7.readU8 (subArgs + TradeArgs.modeOff) = 1 ∧
-        t7.readU8 (subArgs + TradeArgs.allowWideCloseOff) = H.allowWide ∧
-        t7.readU64 (subArgs + TradeArgs.qtyOff) = H.qty ∧
-        t7.readU64 (subArgs + TradeArgs.execPriceOff) = H.execPrice ∧
-        t7.readU64 (subArgs + TradeArgs.freshCtxOff) = H.freshCtx := by
-    let s2 := s1.writeU64 (subArgs + 0) H.mktKey
-    let s3 := s2.writeU64 (subArgs + 24) H.execPrice
-    let s4 := s3.writeU64 (subArgs + 32) H.freshCtx
-    let s5 := s4.writeU8 (subArgs + 8) 1
-    let s6 := s5.writeU8 (subArgs + 9) H.allowWide
-    let s7 := s6.writeU64 (subArgs + 16) H.qty
-    have hW12 : MemStackOr s1 s2 (fun _ => False) := stack_writeU64_memStackOr
-      (by
-        rw [u64_add_0]
-        omega)
-      (by
-        rw [u64_add_0]
-        omega)
-    have hW23 : MemStackOr s2 s3 (fun _ => False) := stack_writeU64_memStackOr
-      (by
-        rw [u64_add_toNat_noWrap (by
-          rw [h24n]
-          omega), h24n]
-        omega)
-      (by
-        rw [u64_add_toNat_noWrap (by
-          rw [h24n]
-          omega), h24n]
-        omega)
-    have hW34 : MemStackOr s3 s4 (fun _ => False) := stack_writeU64_memStackOr
-      (by
-        rw [u64_add_toNat_noWrap (by
-          rw [h32n]
-          omega), h32n]
-        omega)
-      (by
-        rw [u64_add_toNat_noWrap (by
-          rw [h32n]
-          omega), h32n]
-        omega)
-    have hW45 : MemStackOr s4 s5 (fun _ => False) := stack_writeU8_memStackOr (by
-      rw [u64_add_toNat_noWrap (by
-        rw [h8n]
-        omega), h8n]
-      omega)
-    have hW56 : MemStackOr s5 s6 (fun _ => False) := stack_writeU8_memStackOr (by
-      rw [u64_add_toNat_noWrap (by
-        rw [h9n]
-        omega), h9n]
-      omega)
-    have hW67 : MemStackOr s6 s7 (fun _ => False) := stack_writeU64_memStackOr
-      (by
-        rw [u64_add_toNat_noWrap (by
-          rw [h16n]
-          omega), h16n]
-        omega)
-      (by
-        rw [u64_add_toNat_noWrap (by
-          rw [h16n]
-          omega), h16n]
-        omega)
-    have hSubSp : subArgs.toNat + 40 ≤ s.stackSp.toNat := by
-      have := H.room.1
-      omega
-    have hB12 := below_writeU64_at (s := s1) (a := subArgs) (c := 0) (v := H.mktKey) (b := s.stackSp.toNat)
-      (by decide) hSubSp hNoWrapSub
-    have hB23 := below_writeU64_at (s := s2) (a := subArgs) (c := 24) (v := H.execPrice) (b := s.stackSp.toNat)
-      (by decide) hSubSp hNoWrapSub
-    have hB34 := below_writeU64_at (s := s3) (a := subArgs) (c := 32) (v := H.freshCtx) (b := s.stackSp.toNat)
-      (by decide) hSubSp hNoWrapSub
-    have hB45 := below_writeU8_at (s := s4) (a := subArgs) (c := 8) (v := 1) (b := s.stackSp.toNat)
-      (by decide) hSubSp hNoWrapSub
-    have hB56 := below_writeU8_at (s := s5) (a := subArgs) (c := 9) (v := H.allowWide) (b := s.stackSp.toNat)
-      (by decide) hSubSp hNoWrapSub
-    have hB67 := below_writeU64_at (s := s6) (a := subArgs) (c := 16) (v := H.qty) (b := s.stackSp.toNat)
-      (by decide) hSubSp hNoWrapSub
-    refine ⟨s2, s3, s4, s5, s6, s7, rfl, rfl, rfl, rfl, rfl, rfl,
-      ((((hW12.trans_same hW23).trans_same hW34).trans_same hW45).trans_same hW56).trans_same hW67,
-      ((((hB12.trans_same hB23).trans_same hB34).trans_same hB45).trans_same hB56).trans_same hB67,
-      rfl, rfl, ?_, ?_, ?_, ?_, ?_, ?_⟩
-    · rw [h0_off]
-      change (s6.writeU64 (subArgs + 16) H.qty).readU64 (subArgs + 0) = H.mktKey
-      rw [readU64_writeU64_field_disj s6 subArgs 0 16 H.qty (by decide)
-        (by
-          rw [h0n]
-          omega)
-        (by
-          rw [h16n]
-          omega)]
-      rw [readU64_writeU8_field_disj s5 subArgs 0 9 H.allowWide (by decide)
-        (by
-          rw [h0n]
-          omega)
-        (by
-          rw [h9n]
-          omega)]
-      rw [readU64_writeU8_field_disj s4 subArgs 0 8 1 (by decide)
-        (by
-          rw [h0n]
-          omega)
-        (by
-          rw [h8n]
-          omega)]
-      rw [readU64_writeU64_field_disj s3 subArgs 0 32 H.freshCtx (by decide)
-        (by
-          rw [h0n]
-          omega)
-        (by
-          rw [h32n]
-          omega)]
-      rw [readU64_writeU64_field_disj s2 subArgs 0 24 H.execPrice (by decide)
-        (by
-          rw [h0n]
-          omega)
-        (by
-          rw [h24n]
-          omega)]
-      exact SvmState.readU64_writeU64_same _ _ _
-    · rw [h8_off]
-      change (s6.writeU64 (subArgs + 16) H.qty).readU8 (subArgs + 8) = 1
-      rw [readU8_writeU64_field_disj s6 subArgs 8 16 H.qty (by decide)
-        (by
-          rw [h8n]
-          omega)
-        (by
-          rw [h16n]
-          omega)]
-      have hNe89 : subArgs + 8 ≠ subArgs + 9 := fun e => by
-        have ha : (subArgs + 8).toNat = subArgs.toNat + 8 := u64_add_toNat_noWrap (by
-          rw [h8n]
-          omega)
-        have hb : (subArgs + 9).toNat = subArgs.toNat + 9 := u64_add_toNat_noWrap (by
-          rw [h9n]
-          omega)
-        have e' := congrArg UInt64.toNat e
-        rw [ha, hb] at e'
-        omega
-      change (s5.writeU8 (subArgs + 9) H.allowWide).mem (subArgs + 8) = 1
-      rw [mem_writeU8_ne s5 (subArgs + 9) (subArgs + 8) H.allowWide hNe89]
-      exact mem_writeU8_same s4 (subArgs + 8) 1
-    · rw [h9_off]
-      change (s6.writeU64 (subArgs + 16) H.qty).readU8 (subArgs + 9) = H.allowWide
-      rw [readU8_writeU64_field_disj s6 subArgs 9 16 H.qty (by decide)
-        (by
-          rw [h9n]
-          omega)
-        (by
-          rw [h16n]
-          omega)]
-      exact mem_writeU8_same s5 (subArgs + 9) H.allowWide
-    · exact SvmState.readU64_writeU64_same _ _ _
-    · rw [h24_off]
-      change (s6.writeU64 (subArgs + 16) H.qty).readU64 (subArgs + 24) = H.execPrice
-      rw [readU64_writeU64_field_disj s6 subArgs 24 16 H.qty (by decide)
-        (by
-          rw [h24n]
-          omega)
-        (by
-          rw [h16n]
-          omega)]
-      rw [readU64_writeU8_field_disj s5 subArgs 24 9 H.allowWide (by decide)
-        (by
-          rw [h24n]
-          omega)
-        (by
-          rw [h9n]
-          omega)]
-      rw [readU64_writeU8_field_disj s4 subArgs 24 8 1 (by decide)
-        (by
-          rw [h24n]
-          omega)
-        (by
-          rw [h8n]
-          omega)]
-      rw [readU64_writeU64_field_disj s3 subArgs 24 32 H.freshCtx (by decide)
-        (by
-          rw [h24n]
-          omega)
-        (by
-          rw [h32n]
-          omega)]
-      exact SvmState.readU64_writeU64_same _ _ _
-    · rw [h32_off]
-      change (s6.writeU64 (subArgs + 16) H.qty).readU64 (subArgs + 32) = H.freshCtx
-      rw [readU64_writeU64_field_disj s6 subArgs 32 16 H.qty (by decide)
-        (by
-          rw [h32n]
-          omega)
-        (by
-          rw [h16n]
-          omega)]
-      rw [readU64_writeU8_field_disj s5 subArgs 32 9 H.allowWide (by decide)
-        (by
-          rw [h32n]
-          omega)
-        (by
-          rw [h9n]
-          omega)]
-      rw [readU64_writeU8_field_disj s4 subArgs 32 8 1 (by decide)
-        (by
-          rw [h32n]
-          omega)
-        (by
-          rw [h8n]
-          omega)]
-      exact SvmState.readU64_writeU64_same _ _ _
+      hMem17, hBel17, hSp7, hSlot7, hRdMk, hRdMd, hRdAw, hRdQy, hRdPx, hRdFc⟩ :=
+    write_subArgs_ok s1 subArgs H.mktKey H.qty H.execPrice H.freshCtx H.allowWide s.stackSp.toNat
+      hSubSp hNoWrapSub hSubHi
   have hMem01 : MemStackOr s s1 (fun _ => False) := fun _ _ => rfl
   have hMem07 : MemStackOr s s7 (fun _ => False) := hMem01.trans_same hMem17
   have hMemB07 : HandlerAuto.MemBelowSpOr s s7 (QuadWall d m pSeller pBuyer) :=
@@ -3097,12 +2581,8 @@ theorem tradeNettedCore_reducing_offMark_exists {d m pBuyer pSeller args : Ptr}
       cL := cL7
       cS := cS7
       statusOk := H.statusOk
-      findL := findLegLoop_of_mem_agree qf.pfL H.M.marketId 0 (fun x hx =>
-        hMem07 x (fun hF => hF.elim (fun hlt => absurd (Nat.le_trans qf.pfL.vp.1 hx.1) (Nat.not_le_of_lt hlt)) id))
-        H.findL
-      findS := findLegLoop_of_mem_agree qf.pfS H.M.marketId 0 (fun x hx =>
-        hMem07 x (fun hF => hF.elim (fun hlt => absurd (Nat.le_trans qf.pfS.vp.1 hx.1) (Nat.not_le_of_lt hlt)) id))
-        H.findS
+      findL := findLegLoop_stackOnly qf.pfL H.M.marketId 0 hMem07 H.findL
+      findS := findLegLoop_stackOnly qf.pfS H.M.marketId 0 hMem07 H.findS
       mktKeyL := by rw [hMk7, H.mktKeyL]
       mktKeyS := by rw [hMk7, H.mktKeyS]
       mktKeyValid := H.mktKeyValid
@@ -3168,21 +2648,15 @@ theorem tradeNettedCore_reducing_offMark_exists {d m pBuyer pSeller args : Ptr}
   have hRunNetted : tradeNettedCore d m pBuyer pSeller args s = .ok () sPost := by
     unfold tradeNettedCore
     refine bind_step (show TradeArgs.get_mktKey args s = .ok H.mktKey s from by
-      unfold TradeArgs.get_mktKey loadU64 rawLoadU64
-      rw [TradeArgs.mktKeyOff, u64_add_0] at hMk
-      simp [hMk]) ?_
+      simpa [TradeArgs.get_mktKey, loadU64, rawLoadU64, TradeArgs.mktKeyOff, u64_add_0] using hMk) ?_
     refine bind_step (show TradeArgs.get_allowWideClose args s = .ok H.allowWide s from by
-      unfold TradeArgs.get_allowWideClose loadU8 rawLoadU8
-      simp [hAw]) ?_
+      simpa [TradeArgs.get_allowWideClose, loadU8, rawLoadU8] using hAw) ?_
     refine bind_step (show TradeArgs.get_qty args s = .ok H.qty s from by
-      unfold TradeArgs.get_qty loadU64 rawLoadU64
-      simp [hQy]) ?_
+      simpa [TradeArgs.get_qty, loadU64, rawLoadU64] using hQy) ?_
     refine bind_step (show TradeArgs.get_execPrice args s = .ok H.execPrice s from by
-      unfold TradeArgs.get_execPrice loadU64 rawLoadU64
-      simp [hPx]) ?_
+      simpa [TradeArgs.get_execPrice, loadU64, rawLoadU64] using hPx) ?_
     refine bind_step (show TradeArgs.get_freshCtx args s = .ok H.freshCtx s from by
-      unfold TradeArgs.get_freshCtx loadU64 rawLoadU64
-      simp [hFc]) ?_
+      simpa [TradeArgs.get_freshCtx, loadU64, rawLoadU64] using hFc) ?_
     refine bind_step (guard hQpos) ?_
     refine bind_step (fieldRun Market.marketId H.cL.rm) ?_
     refine bind_step hCapB ?_
@@ -3378,50 +2852,31 @@ theorem payingGate_final_clause_stack_backed {d m pL pS p lp ctx slot arr : Ptr}
     ∃ sup : SuppliedLiveLeg p lp ctx slot t,
       LL'.cachedIm.toNat = newMarginNat LL' (Market.read t (AccountView.dataPtr sup.market))
         (Market.read t (AccountView.dataPtr sup.market)).imBps := by
-  have hH : STACK_MEM_HI.toNat < 2 ^ 64 := by decide
   have h8 : (8 : UInt64).toNat = 8 := rfl
-  have h16 : (16 : UInt64).toNat = 16 := rfl
+  have ctxOff (c : UInt64) (hc : c.toNat + 8 ≤ 40) :
+      (ctx + c).toNat + (8 : UInt64).toNat ≤ 2 ^ 64 ∧ s.stackSp.toNat ≤ (ctx + c).toNat ∧
+      ∀ x, inSpan (ctx + c) 8 x → ¬ QuadWall d m pL pS x := by
+    have hc' : (ctx + c).toNat = ctx.toNat + c.toNat := by
+      have : STACK_MEM_HI.toNat < 2 ^ 64 := by decide
+      exact u64_add_toNat_noWrap (by omega)
+    exact stackSpan_safe (a := ctx + c) (n := 8) qf (by
+      rw [hc']
+      omega) (by
+      rw [hc', h8]
+      omega)
   refine payingGate_final_clause_of_entry h hm frame rh rl rm count array head hKey ?_ hMagic hOpen hPos hBk
     hEntry hFresh hPost hMm hFits hIm
   intro a n hmem
   simp only [List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at hmem
-  rcases hmem with ⟨ha, hn⟩ | ⟨ha, hn⟩ | ⟨ha, hn⟩ | ⟨ha, hn⟩ | h1 | h1 | h1 | h1
-  · rw [ha, hn]
-    exact stackSpan_safe (a := ctx) (n := 8) qf hCtxLo (by
+  rcases hmem with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |
+      ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+  · simpa only [u64_add_0] using ctxOff 0 (by decide)
+  · exact ctxOff 8 (by decide)
+  · exact ctxOff 16 (by decide)
+  · exact stackSpan_safe qf hArrLo (by
       rw [h8]
       omega)
-  · rw [ha, hn]
-    have hc : (ctx + 8).toNat = ctx.toNat + 8 := by
-      rw [u64_add_toNat_noWrap (by
-        rw [h8]
-        omega), h8]
-    exact stackSpan_safe (a := ctx + 8) (n := 8) qf (by
-      rw [hc]
-      omega) (by
-      rw [hc, h8]
-      omega)
-  · rw [ha, hn]
-    have hc : (ctx + 16).toNat = ctx.toNat + 16 := by
-      rw [u64_add_toNat_noWrap (by
-        rw [h16]
-        omega), h16]
-    exact stackSpan_safe (a := ctx + 16) (n := 8) qf (by
-      rw [hc]
-      omega) (by
-      rw [hc, h8]
-      omega)
-  · rw [ha, hn]
-    exact stackSpan_safe (a := arr) (n := 8) qf hArrLo (by
-      rw [h8]
-      omega)
-  · obtain ⟨rfl, rfl⟩ := h1
-    exact hOff _ _ (by simp)
-  · obtain ⟨rfl, rfl⟩ := h1
-    exact hOff _ _ (by simp)
-  · obtain ⟨rfl, rfl⟩ := h1
-    exact hOff _ _ (by simp)
-  · obtain ⟨rfl, rfl⟩ := h1
-    exact hOff _ _ (by simp)
+  all_goals exact hOff _ _ (by simp)
 
 /-- Agreement with the actual post-quote matcher state `tM`: shared Market data, AMM
     Portfolio data and account key, and every byte of the 32-byte response copied to `dCtxCore`.
@@ -3460,6 +2915,31 @@ theorem MatcherCoreAgree.response_readU64 {dCtx dCtxCore fData mCore : Ptr} {tM 
     omega
   simp only [SvmState.readU64, u64_add_assoc, h.response_readU32 off (by omega),
     h.response_readU32 (off + 4) hHi]
+
+private theorem matcher_fill_bounds {dCtx sPtr fData : Ptr} {feedAcc : AccountView}
+    {reqSeq mid maxQty markP maxMove mSlot nAllowed : UInt64}
+    {mode takerIsLong isRamping : UInt8} {sM st : SvmState} {k feedP feedC fq : UInt64}
+    (HM : QuoteHyps dCtx sPtr fData feedAcc reqSeq mid maxQty markP maxMove mSlot nAllowed
+      mode takerIsLong isRamping sM st k feedP feedC)
+    (hFillEq : fq.toNat = execQty maxQty.toNat (sM.readU64 (sPtr + AmmSlotOff.maxFillQty)).toNat
+      (ammInvOf sM fData k)) :
+    0 < fq.toNat ∧ fq.toNat ≤ maxQty.toNat ∧ fq.toNat ≤ ammInvOf sM fData k := by
+  have hFacts := amm_reducing_facts sM fData k mode takerIsLong HM.hk HM.hRed
+  refine ⟨?_, ?_, ?_⟩
+  · rw [hFillEq]
+    simp only [execQty, ammInvOf, HM.hk, ↓reduceIte]
+    exact Nat.lt_min.mpr ⟨Nat.lt_min.mpr ⟨HM.hq, HM.hmf⟩, hFacts.2⟩
+  · rw [hFillEq]
+    exact Nat.le_trans (Nat.min_le_left _ _) (Nat.min_le_left _ _)
+  · rw [hFillEq]
+    exact Nat.min_le_right _ _
+
+private theorem reducedMkt_oi (M : Market) (LL LS : Leg) (qty : UInt64) :
+    (reducedMkt M LL LS qty).oiLong = M.oiLong - qty ∧
+    (reducedMkt M LL LS qty).oiShort = M.oiShort - qty := by
+  have p1 := debitedMkt_preserves (baseRedMkt M qty) LL qty
+  have p2 := debitedMkt_preserves (debitedMkt (baseRedMkt M qty) LL qty) LS qty
+  exact ⟨p2.2.2.2.2.2.1.trans p1.2.2.2.2.2.1, p2.2.2.2.2.2.2.1.trans p1.2.2.2.2.2.2.1⟩
 
 /-- **End-to-End Compiled Matcher + Compiled Core Off-Mark Reducing Close (`mode = 1`):**
     For a risk-reducing request (`mode = 1`), compiled `OracleAmmMatcher.oracleAmmQuoteBody` succeeds
@@ -3526,19 +3006,7 @@ theorem oracleAmm_and_tradeCore_reducing_offMark_exists
       (Market.read sPost mCore).oiShort = (Market.read sC mCore).oiShort - fq := by
   obtain ⟨tM, hQuote, hMemM, hFillEq, hPosP, hMaxP, hDiv, hMag, hSt, hSeq⟩ :=
     oracleAmmQuoteBody_reducing_within_core_guard hImMm HM hMdLt (fun _ => hMode1)
-  have hFacts := amm_reducing_facts sM fData k 1 takerIsLong HM.hk HM.hRed
-  have hFillPos : 0 < (tM.readU64 (dCtx + (AmmOff.quotesBase + 8))).toNat := by
-    rw [hFillEq]
-    simp only [execQty, ammInvOf, HM.hk, ↓reduceIte]
-    exact Nat.lt_min.mpr ⟨Nat.lt_min.mpr ⟨HM.hq, HM.hmf⟩, hFacts.2⟩
-  have hFillMax : (tM.readU64 (dCtx + (AmmOff.quotesBase + 8))).toNat ≤ maxQty.toNat := by
-    rw [hFillEq]
-    unfold execQty
-    exact Nat.le_trans (Nat.min_le_left _ _) (Nat.min_le_left _ _)
-  have hFillInv : (tM.readU64 (dCtx + (AmmOff.quotesBase + 8))).toNat ≤ ammInvOf sM fData k := by
-    rw [hFillEq]
-    unfold execQty
-    exact Nat.min_le_right _ _
+  obtain ⟨hFillPos, hFillMax, hFillInv⟩ := matcher_fill_bounds HM hFillEq
   obtain ⟨hLim, HC, hEqQ, hEqP, _, _, _, _, _, _, _, hAgree⟩ := hLink tM hQuote hFillEq ⟨hPosP, hMaxP⟩ hDiv
   have hPx := hAgree.response_readU64 AmmOff.quotesBase (by decide)
   have hFq := hAgree.response_readU64 (AmmOff.quotesBase + 8) (by decide)
@@ -3551,28 +3019,13 @@ theorem oracleAmm_and_tradeCore_reducing_offMark_exists
   rw [hPx, hFq] at hLeg
   have hLeg := hLeg ⟨hPosP, hMaxP⟩ ⟨hFillPos, hFillMax⟩ hLim
   obtain ⟨sPost, hCore, hWall, hPostM, _⟩ := tradeCore_mode1_offMark_exists qf HC
+  have hOi := reducedMkt_oi HC.M HC.LL HC.LS HC.qty
   have hOiL : (Market.read sPost mCore).oiLong =
       (Market.read sC mCore).oiLong - tM.readU64 (dCtx + (AmmOff.quotesBase + 8)) := by
-    rw [hPostM, ← HC.cL.rm, ← hEqQ]
-    simp [reducedMkt, debitedMkt, baseRedMkt]
-    split
-    · split
-      · rfl
-      · rfl
-    · split
-      · rfl
-      · rfl
+    simpa only [hPostM, ← HC.cL.rm, ← hEqQ] using hOi.1
   have hOiS : (Market.read sPost mCore).oiShort =
       (Market.read sC mCore).oiShort - tM.readU64 (dCtx + (AmmOff.quotesBase + 8)) := by
-    rw [hPostM, ← HC.cL.rm, ← hEqQ]
-    simp [reducedMkt, debitedMkt, baseRedMkt]
-    split
-    · split
-      · rfl
-      · rfl
-    · split
-      · rfl
-      · rfl
+    simpa only [hPostM, ← HC.cL.rm, ← hEqQ] using hOi.2
   exact ⟨tM, sPost, hQuote, hMemM, hAgree, hHdr, hLeg, hFillPos, hFillMax, hFillInv, hDiv,
     hCore, hWall, hOiL, hOiS⟩
 
@@ -3624,19 +3077,7 @@ theorem oracleAmm_and_tradeNettedCore_reducing_offMark_exists
       (Market.read sPost mCore).oiShort = (Market.read sC mCore).oiShort - fq := by
   obtain ⟨tM, hQuote, hMemM, hFillEq, hPosP, hMaxP, hDiv, hMag, hSt, hSeq⟩ :=
     oracleAmmQuoteBody_reducing_within_core_guard hImMm HM hMdLt (fun h => absurd h (by decide))
-  have hFacts := amm_reducing_facts sM fData k 4 takerIsLong HM.hk HM.hRed
-  have hFillPos : 0 < (tM.readU64 (dCtx + (AmmOff.quotesBase + 8))).toNat := by
-    rw [hFillEq]
-    simp only [execQty, ammInvOf, HM.hk, ↓reduceIte]
-    exact Nat.lt_min.mpr ⟨Nat.lt_min.mpr ⟨HM.hq, HM.hmf⟩, hFacts.2⟩
-  have hFillMax : (tM.readU64 (dCtx + (AmmOff.quotesBase + 8))).toNat ≤ maxQty.toNat := by
-    rw [hFillEq]
-    unfold execQty
-    exact Nat.le_trans (Nat.min_le_left _ _) (Nat.min_le_left _ _)
-  have hFillInv : (tM.readU64 (dCtx + (AmmOff.quotesBase + 8))).toNat ≤ ammInvOf sM fData k := by
-    rw [hFillEq]
-    unfold execQty
-    exact Nat.min_le_right _ _
+  obtain ⟨hFillPos, hFillMax, hFillInv⟩ := matcher_fill_bounds HM hFillEq
   obtain ⟨HC, hEqQ, hEqP, _, _, _, _, _, _, _, hAgree⟩ := hLink tM hQuote hFillEq ⟨hPosP, hMaxP⟩ hDiv
   have hPx := hAgree.response_readU64 AmmOff.quotesBase (by decide)
   have hFq := hAgree.response_readU64 (AmmOff.quotesBase + 8) (by decide)
@@ -3649,28 +3090,13 @@ theorem oracleAmm_and_tradeNettedCore_reducing_offMark_exists
   rw [hPx, hFq] at hLeg
   have hLeg := hLeg ⟨hPosP, hMaxP⟩ ⟨hFillPos, hFillMax⟩ (fun h => absurd rfl h)
   obtain ⟨sPost, hCore, hWall, hPostM, _⟩ := tradeNettedCore_reducing_offMark_exists qf HC
+  have hOi := reducedMkt_oi HC.M HC.LL HC.LS HC.qty
   have hOiL : (Market.read sPost mCore).oiLong =
       (Market.read sC mCore).oiLong - tM.readU64 (dCtx + (AmmOff.quotesBase + 8)) := by
-    rw [hPostM, ← HC.cL.rm, ← hEqQ]
-    simp [reducedMkt, debitedMkt, baseRedMkt]
-    split
-    · split
-      · rfl
-      · rfl
-    · split
-      · rfl
-      · rfl
+    simpa only [hPostM, ← HC.cL.rm, ← hEqQ] using hOi.1
   have hOiS : (Market.read sPost mCore).oiShort =
       (Market.read sC mCore).oiShort - tM.readU64 (dCtx + (AmmOff.quotesBase + 8)) := by
-    rw [hPostM, ← HC.cL.rm, ← hEqQ]
-    simp [reducedMkt, debitedMkt, baseRedMkt]
-    split
-    · split
-      · rfl
-      · rfl
-    · split
-      · rfl
-      · rfl
+    simpa only [hPostM, ← HC.cL.rm, ← hEqQ] using hOi.2
   exact ⟨tM, sPost, hQuote, hMemM, hAgree, hHdr, hLeg, hFillPos, hFillMax, hFillInv, hDiv,
     hCore, hWall, hOiL, hOiS⟩
 
