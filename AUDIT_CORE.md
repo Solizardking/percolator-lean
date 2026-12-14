@@ -148,22 +148,22 @@ Every internal helper of the typed core maps to compiled-execution specification
 
 | Core symbol(s) | Core location | Compiled specs / invariant frames |
 |---|---|---|
-| `pubkeyIsZero`, `checkTokenProg`, `checkSysProg`, `checkDexVaultAndMint`, `loadOptU8`, `loadOptU64`, `checkFundingCfg`, `getClockSlot`, `zeroWordsLoop`, `checkOracleFresh` | [`Kernels.lean#L48` (`pubkeyIsZero`)](Percolator/Core/Kernels.lean#L48) | [`TypedGeneralLiveness.lean#L17` (`pubkeyIsZero_eq`)](Percolator/Verify/TypedGeneralLiveness.lean#L17), [`TypedLiqMode1.lean#L64` (`loadOptU8_pure`)](Percolator/Verify/TypedLiqMode1.lean#L64), [`TypedKernelSpecs.lean#L679` (`zeroWordsLoop_eq`)](Percolator/Verify/TypedKernelSpecs.lean#L679), [`TypedTradeWire3.lean#L237` (`checkOracleFresh_pure`)](Percolator/Verify/TypedTradeWire3.lean#L237) |
+| `pubkeyIsZero`, `checkTokenProg`, `checkSysProg`, `checkDexVaultAndMint`, `loadOptU8`, `loadOptU64`, `checkFundingCfg`, `getClockSlot`, `zeroWordsLoop`, `checkOracleFresh` | [`Kernels.lean#L48` (`pubkeyIsZero`)](Percolator/Core/Kernels.lean#L48) | [`TypedGeneralLiveness.lean#L17` (`pubkeyIsZero_eq`)](Percolator/Verify/TypedGeneralLiveness.lean#L17), [`TypedLiqMode1.lean#L64` (`loadOptU8_pure`)](Percolator/Verify/TypedLiqMode1.lean#L64), [`TypedKernelSpecs.lean#L693` (`zeroWordsLoop_eq`)](Percolator/Verify/TypedKernelSpecs.lean#L693), [`TypedTradeWire3.lean#L237` (`checkOracleFresh_pure`)](Percolator/Verify/TypedTradeWire3.lean#L237) |
 | `sweepResolvedDust` | [`Kernels.lean#L120` (`sweepResolvedDust`)](Percolator/Core/Kernels.lean#L120) | [`TypedKernelInvMkt.lean#L138` (`sweepResolvedDust_preserves_inv`)](Percolator/Verify/TypedKernelInvMkt.lean#L138) |
-| `legPtrAt`, `findLegLoop`, `findEmptySlotLoop` | [`Kernels.lean#L164` (`legPtrAt`)](Percolator/Core/Kernels.lean#L164) | [`TypedKernelSpecs.lean#L244` (`legPtrAt_eq`)](Percolator/Verify/TypedKernelSpecs.lean#L244), [`TypedKernelSpecs.lean#L632` (`findLegLoop_spec`)](Percolator/Verify/TypedKernelSpecs.lean#L632), [`TypedKernelSpecs.lean#L643` (`findEmptySlotLoop_spec`)](Percolator/Verify/TypedKernelSpecs.lean#L643) |
-| `mulDiv64CeilSat`, `mulDiv64Sat`, `satAddGain`, `creditSatGain` | [`Kernels.lean#L226` (`mulDiv64CeilSat`)](Percolator/Core/Kernels.lean#L226) | [`TypedKernelSpecs.lean#L398` (`mulDiv64CeilSat_spec`)](Percolator/Verify/TypedKernelSpecs.lean#L398), [`TypedKernelSpecs.lean#L378` (`mulDiv64Sat_spec`)](Percolator/Verify/TypedKernelSpecs.lean#L378), [`TypedKernelSpecs.lean#L1385` (`satAddGain_toNat`)](Percolator/Verify/TypedKernelSpecs.lean#L1385), [`TypedKernelSpecs.lean#L1390` (`creditSatGain_spec`)](Percolator/Verify/TypedKernelSpecs.lean#L1390) |
-| `effQtyCeil`, `legCloseCap`, `adlDustMargin` | [`Kernels.lean#L238` (`effQtyCeil`)](Percolator/Core/Kernels.lean#L238) | [`TypedKernelSpecs.lean#L561` (`effQtyCeil_spec`)](Percolator/Verify/TypedKernelSpecs.lean#L561), [`TypedKernelSpecs.lean#L566` (`legCloseCap_spec`)](Percolator/Verify/TypedKernelSpecs.lean#L566), [`TypedKernelSpecs.lean#L448` (`adlDustMargin_toNat`)](Percolator/Verify/TypedKernelSpecs.lean#L448) |
-| `computeMarginReq`, `computeMarginWithFloor`, `computeMarginWithAdlFloor` | [`Kernels.lean#L273` (`computeMarginReq`)](Percolator/Core/Kernels.lean#L273) | [`TypedKernelSpecs.lean#L423` (`computeMarginReq_spec`)](Percolator/Verify/TypedKernelSpecs.lean#L423), [`TypedKernelSpecs.lean#L434` (`computeMarginWithFloor_spec`)](Percolator/Verify/TypedKernelSpecs.lean#L434), [`TypedKernelSpecs.lean#L454` (`computeMarginWithAdlFloor_spec`)](Percolator/Verify/TypedKernelSpecs.lean#L454) |
-| `verifyLegFreshAgainstMkt`, `findMktInArrLoop`, `findMktInTrailLoop`, `verifyLegMktFresh`, `checkAllLegsFreshLoop`, `requirePortfolioIm` | [`Kernels.lean#L297` (`verifyLegFreshAgainstMkt`)](Percolator/Core/Kernels.lean#L297) | [`TypedKernelSpecs.lean#L794` (`verifyLegFreshAgainstMkt_spec`)](Percolator/Verify/TypedKernelSpecs.lean#L794), [`TypedTradeAndLiqSpecs.lean#L40` (`findMktInArrLoop_pure`)](Percolator/Verify/TypedTradeAndLiqSpecs.lean#L40), [`TypedTradeAndLiqSpecs.lean#L49` (`findMktInTrailLoop_readback`)](Percolator/Verify/TypedTradeAndLiqSpecs.lean#L49), [`TypedTradeAndLiqSpecs.lean#L75` (`verifyLegMktFresh_spec`)](Percolator/Verify/TypedTradeAndLiqSpecs.lean#L75), [`TypedKernelSpecs.lean#L766` (`checkAllLegsFreshLoop_spec`)](Percolator/Verify/TypedKernelSpecs.lean#L766), [`TypedLiqMode1.lean#L39` (`requirePortfolioIm_stack`)](Percolator/Verify/TypedLiqMode1.lean#L39) |
-| `findOrAllocLegSlot`, `freeLegIfEmpty`, `checkAllLegsFlatLoop` | [`Kernels.lean#L425` (`findOrAllocLegSlot`)](Percolator/Core/Kernels.lean#L425) | [`TypedTradeWire3.lean#L361` (`findOrAllocLegSlot_pres`)](Percolator/Verify/TypedTradeWire3.lean#L361), [`TypedKernelSpecs.lean#L729` (`freeLegIfEmpty_spec`)](Percolator/Verify/TypedKernelSpecs.lean#L729), [`TypedKernelSpecs.lean#L654` (`checkAllLegsFlatLoop_spec`)](Percolator/Verify/TypedKernelSpecs.lean#L654) |
-| `deriveAdlU64`, `proportionalRawRedU64`, `postAdlRawAddU64`, `proportionalOiForRawU64`, `legEffectiveQty` | [`Kernels.lean#L485` (`deriveAdlU64`)](Percolator/Core/Kernels.lean#L485) | [`TypedKernelSpecs.lean#L464` (`deriveAdlU64_spec`)](Percolator/Verify/TypedKernelSpecs.lean#L464), [`TypedKernelSpecs.lean#L506` (`proportionalRawRedU64_spec`)](Percolator/Verify/TypedKernelSpecs.lean#L506), [`TypedKernelSpecs.lean#L517` (`postAdlRawAddU64_spec`)](Percolator/Verify/TypedKernelSpecs.lean#L517), [`TypedKernelSpecs.lean#L512` (`proportionalOiForRawU64_spec`)](Percolator/Verify/TypedKernelSpecs.lean#L512), [`TypedKernelSpecs.lean#L579` (`legEffectiveQty_spec`)](Percolator/Verify/TypedKernelSpecs.lean#L579) |
+| `legPtrAt`, `findLegLoop`, `findEmptySlotLoop` | [`Kernels.lean#L164` (`legPtrAt`)](Percolator/Core/Kernels.lean#L164) | [`TypedKernelSpecs.lean#L247` (`legPtrAt_eq`)](Percolator/Verify/TypedKernelSpecs.lean#L247), [`TypedKernelSpecs.lean#L645` (`findLegLoop_spec`)](Percolator/Verify/TypedKernelSpecs.lean#L645), [`TypedKernelSpecs.lean#L656` (`findEmptySlotLoop_spec`)](Percolator/Verify/TypedKernelSpecs.lean#L656) |
+| `mulDiv64CeilSat`, `mulDiv64Sat`, `satAddGain`, `creditSatGain` | [`Kernels.lean#L226` (`mulDiv64CeilSat`)](Percolator/Core/Kernels.lean#L226) | [`TypedKernelSpecs.lean#L404` (`mulDiv64CeilSat_spec`)](Percolator/Verify/TypedKernelSpecs.lean#L404), [`TypedKernelSpecs.lean#L384` (`mulDiv64Sat_spec`)](Percolator/Verify/TypedKernelSpecs.lean#L384), [`TypedKernelSpecs.lean#L1416` (`satAddGain_toNat`)](Percolator/Verify/TypedKernelSpecs.lean#L1416), [`TypedKernelSpecs.lean#L1424` (`creditSatGain_spec`)](Percolator/Verify/TypedKernelSpecs.lean#L1424) |
+| `effQtyCeil`, `legCloseCap`, `adlDustMargin` | [`Kernels.lean#L238` (`effQtyCeil`)](Percolator/Core/Kernels.lean#L238) | [`TypedKernelSpecs.lean#L572` (`effQtyCeil_spec`)](Percolator/Verify/TypedKernelSpecs.lean#L572), [`TypedKernelSpecs.lean#L577` (`legCloseCap_spec`)](Percolator/Verify/TypedKernelSpecs.lean#L577), [`TypedKernelSpecs.lean#L455` (`adlDustMargin_toNat`)](Percolator/Verify/TypedKernelSpecs.lean#L455) |
+| `computeMarginReq`, `computeMarginWithFloor`, `computeMarginWithAdlFloor` | [`Kernels.lean#L273` (`computeMarginReq`)](Percolator/Core/Kernels.lean#L273) | [`TypedKernelSpecs.lean#L430` (`computeMarginReq_spec`)](Percolator/Verify/TypedKernelSpecs.lean#L430), [`TypedKernelSpecs.lean#L441` (`computeMarginWithFloor_spec`)](Percolator/Verify/TypedKernelSpecs.lean#L441), [`TypedKernelSpecs.lean#L462` (`computeMarginWithAdlFloor_spec`)](Percolator/Verify/TypedKernelSpecs.lean#L462) |
+| `verifyLegFreshAgainstMkt`, `findMktInArrLoop`, `findMktInTrailLoop`, `verifyLegMktFresh`, `checkAllLegsFreshLoop`, `requirePortfolioIm` | [`Kernels.lean#L297` (`verifyLegFreshAgainstMkt`)](Percolator/Core/Kernels.lean#L297) | [`TypedKernelSpecs.lean#L809` (`verifyLegFreshAgainstMkt_spec`)](Percolator/Verify/TypedKernelSpecs.lean#L809), [`TypedTradeAndLiqSpecs.lean#L40` (`findMktInArrLoop_pure`)](Percolator/Verify/TypedTradeAndLiqSpecs.lean#L40), [`TypedTradeAndLiqSpecs.lean#L49` (`findMktInTrailLoop_readback`)](Percolator/Verify/TypedTradeAndLiqSpecs.lean#L49), [`TypedTradeAndLiqSpecs.lean#L75` (`verifyLegMktFresh_spec`)](Percolator/Verify/TypedTradeAndLiqSpecs.lean#L75), [`TypedKernelSpecs.lean#L780` (`checkAllLegsFreshLoop_spec`)](Percolator/Verify/TypedKernelSpecs.lean#L780), [`TypedLiqMode1.lean#L39` (`requirePortfolioIm_stack`)](Percolator/Verify/TypedLiqMode1.lean#L39) |
+| `findOrAllocLegSlot`, `freeLegIfEmpty`, `checkAllLegsFlatLoop` | [`Kernels.lean#L425` (`findOrAllocLegSlot`)](Percolator/Core/Kernels.lean#L425) | [`TypedTradeWire3.lean#L361` (`findOrAllocLegSlot_pres`)](Percolator/Verify/TypedTradeWire3.lean#L361), [`TypedKernelSpecs.lean#L743` (`freeLegIfEmpty_spec`)](Percolator/Verify/TypedKernelSpecs.lean#L743), [`TypedKernelSpecs.lean#L667` (`checkAllLegsFlatLoop_spec`)](Percolator/Verify/TypedKernelSpecs.lean#L667) |
+| `deriveAdlU64`, `proportionalRawRedU64`, `postAdlRawAddU64`, `proportionalOiForRawU64`, `legEffectiveQty` | [`Kernels.lean#L485` (`deriveAdlU64`)](Percolator/Core/Kernels.lean#L485) | [`TypedKernelSpecs.lean#L472` (`deriveAdlU64_spec`)](Percolator/Verify/TypedKernelSpecs.lean#L472), [`TypedKernelSpecs.lean#L514` (`proportionalRawRedU64_spec`)](Percolator/Verify/TypedKernelSpecs.lean#L514), [`TypedKernelSpecs.lean#L525` (`postAdlRawAddU64_spec`)](Percolator/Verify/TypedKernelSpecs.lean#L525), [`TypedKernelSpecs.lean#L520` (`proportionalOiForRawU64_spec`)](Percolator/Verify/TypedKernelSpecs.lean#L520), [`TypedKernelSpecs.lean#L591` (`legEffectiveQty_spec`)](Percolator/Verify/TypedKernelSpecs.lean#L591) |
 | `closeSingleLegSide` | [`Kernels.lean#L495` (`closeSingleLegSide`)](Percolator/Core/Kernels.lean#L495) | [`TypedKernelInvMkt.lean#L100` (`closeSingleLegSide_preserves_inv`)](Percolator/Verify/TypedKernelInvMkt.lean#L100), [`TypedKernelInvMkt.lean#L100` (`closeSingleLegSide_preserves_inv`)](Percolator/Verify/TypedKernelInvMkt.lean#L100) |
-| `syncLegMargins` | [`Kernels.lean#L559` (`syncLegMargins`)](Percolator/Core/Kernels.lean#L559) | [`TypedKernelSpecs.lean#L1074` (`syncLegMargins_spec`)](Percolator/Verify/TypedKernelSpecs.lean#L1074), [`TypedKernelInvPfl.lean#L29` (`syncLegMargins_preserves_lockedMm`)](Percolator/Verify/TypedKernelInvPfl.lean#L29) |
-| `creditMarketFromLoser` | [`Kernels.lean#L611` (`creditMarketFromLoser`)](Percolator/Core/Kernels.lean#L611) | [`TypedKernelSpecs.lean#L319` (`creditMarketFromLoser_spec`)](Percolator/Verify/TypedKernelSpecs.lean#L319), [`TypedKernelInvMkt.lean#L16` (`creditMarketFromLoser_preserves_mktInv`)](Percolator/Verify/TypedKernelInvMkt.lean#L16) |
-| `realizeFrontedPnl`, `realizeWinnerPnl` | [`Kernels.lean#L625` (`realizeFrontedPnl`)](Percolator/Core/Kernels.lean#L625) | [`TypedKernelSpecs.lean#L878` (`realizeFrontedPnl_spec`)](Percolator/Verify/TypedKernelSpecs.lean#L878), [`TypedKernelSpecs.lean#L878` (`realizeFrontedPnl_spec`)](Percolator/Verify/TypedKernelSpecs.lean#L878), [`TypedKernelSpecs.lean#L944` (`realizeWinnerPnl_spec`)](Percolator/Verify/TypedKernelSpecs.lean#L944), [`TypedKernelSpecs.lean#L944` (`realizeWinnerPnl_spec`)](Percolator/Verify/TypedKernelSpecs.lean#L944) |
-| `writeOffShortfall` | [`Kernels.lean#L697` (`writeOffShortfall`)](Percolator/Core/Kernels.lean#L697) | [`TypedKernelSpecs.lean#L1005` (`writeOffShortfall_spec`)](Percolator/Verify/TypedKernelSpecs.lean#L1005) |
-| `settleFirewallLoss` | [`Kernels.lean#L760` (`settleFirewallLoss`)](Percolator/Core/Kernels.lean#L760) | [`TypedKernelSpecs.lean#L1375` (`settleFirewallLoss_spec`)](Percolator/Verify/TypedKernelSpecs.lean#L1375) |
-| `settleAndRefreshLeg` | [`Kernels.lean#L793` (`settleAndRefreshLeg`)](Percolator/Core/Kernels.lean#L793) | [`TypedKernelSpecs.lean#L1567` (`settleAndRefreshLeg_core`)](Percolator/Verify/TypedKernelSpecs.lean#L1567), [`TypedKernelInvMkt.lean#L168` (`settleAndRefreshLeg_preserves_inv`)](Percolator/Verify/TypedKernelInvMkt.lean#L168) |
+| `syncLegMargins` | [`Kernels.lean#L559` (`syncLegMargins`)](Percolator/Core/Kernels.lean#L559) | [`TypedKernelSpecs.lean#L1095` (`syncLegMargins_spec`)](Percolator/Verify/TypedKernelSpecs.lean#L1095), [`TypedKernelInvPfl.lean#L29` (`syncLegMargins_preserves_lockedMm`)](Percolator/Verify/TypedKernelInvPfl.lean#L29) |
+| `creditMarketFromLoser` | [`Kernels.lean#L611` (`creditMarketFromLoser`)](Percolator/Core/Kernels.lean#L611) | [`TypedKernelSpecs.lean#L325` (`creditMarketFromLoser_spec`)](Percolator/Verify/TypedKernelSpecs.lean#L325), [`TypedKernelInvMkt.lean#L16` (`creditMarketFromLoser_preserves_mktInv`)](Percolator/Verify/TypedKernelInvMkt.lean#L16) |
+| `realizeFrontedPnl`, `realizeWinnerPnl` | [`Kernels.lean#L625` (`realizeFrontedPnl`)](Percolator/Core/Kernels.lean#L625) | [`TypedKernelSpecs.lean#L894` (`realizeFrontedPnl_spec`)](Percolator/Verify/TypedKernelSpecs.lean#L894), [`TypedKernelSpecs.lean#L894` (`realizeFrontedPnl_spec`)](Percolator/Verify/TypedKernelSpecs.lean#L894), [`TypedKernelSpecs.lean#L963` (`realizeWinnerPnl_spec`)](Percolator/Verify/TypedKernelSpecs.lean#L963), [`TypedKernelSpecs.lean#L963` (`realizeWinnerPnl_spec`)](Percolator/Verify/TypedKernelSpecs.lean#L963) |
+| `writeOffShortfall` | [`Kernels.lean#L697` (`writeOffShortfall`)](Percolator/Core/Kernels.lean#L697) | [`TypedKernelSpecs.lean#L1024` (`writeOffShortfall_spec`)](Percolator/Verify/TypedKernelSpecs.lean#L1024) |
+| `settleFirewallLoss` | [`Kernels.lean#L760` (`settleFirewallLoss`)](Percolator/Core/Kernels.lean#L760) | [`TypedKernelSpecs.lean#L1406` (`settleFirewallLoss_spec`)](Percolator/Verify/TypedKernelSpecs.lean#L1406) |
+| `settleAndRefreshLeg` | [`Kernels.lean#L793` (`settleAndRefreshLeg`)](Percolator/Core/Kernels.lean#L793) | [`TypedKernelSpecs.lean#L1603` (`settleAndRefreshLeg_core`)](Percolator/Verify/TypedKernelSpecs.lean#L1603), [`TypedKernelInvMkt.lean#L168` (`settleAndRefreshLeg_preserves_inv`)](Percolator/Verify/TypedKernelInvMkt.lean#L168) |
 | `applyExecSpread`, `creditTradeFee`, `creditLegRaw`, `debitLegRaw`, `sideCapAndRedU64` | [`Kernels.lean#L830` (`applyExecSpread`)](Percolator/Core/Kernels.lean#L830) | [`TypedTradeWire3.lean#L1295` (`spread_qrule`)](Percolator/Verify/TypedTradeWire3.lean#L1295), [`TypedTradeWire3.lean#L1208` (`fee_flow`)](Percolator/Verify/TypedTradeWire3.lean#L1208), [`TypedKernelInvPfl.lean#L253` (`creditLegRaw_preserves_inv`)](Percolator/Verify/TypedKernelInvPfl.lean#L253), [`TypedKernelInvPfl.lean#L257` (`debitLegRaw_preserves_inv`)](Percolator/Verify/TypedKernelInvPfl.lean#L257), [`TypedCensorshipBounds.lean#L269` (`sideCapAndRedU64_spec`)](Percolator/Verify/TypedCensorshipBounds.lean#L269) |
 | `bilateralReduceCore` | [`Kernels.lean#L900` (`bilateralReduceCore`)](Percolator/Core/Kernels.lean#L900) | [`TypedKernelInvPfl.lean#L368` (`bilateralReduceCore_preserves_inv`)](Percolator/Verify/TypedKernelInvPfl.lean#L368) |
 | `tradeCore` (`@[noinline]`), `legCloseCapU64`, `tradeNettedCore` (`@[noinline]`) | [`Kernels.lean#L939` (`tradeCore`)](Percolator/Core/Kernels.lean#L939) | [`TypedTradeWire3.lean#L1482` (`tradeCore_spec`)](Percolator/Verify/TypedTradeWire3.lean#L1482), [`TypedTradeWire3.lean#L232` (`legCloseCapU64_qrule`)](Percolator/Verify/TypedTradeWire3.lean#L232), [`TypedTradeWire3.lean#L1535` (`tradeNettedCore_spec`)](Percolator/Verify/TypedTradeWire3.lean#L1535) |
@@ -249,8 +249,8 @@ An external auditor can reproduce the proofs, the certified ELFs and the tests w
 [t22-2]: Percolator/Verify/TypedSimpleWire.lean#L690
   "TypedSimpleWire.lean#L690 (initDex_pres)"
 
-[t22-3]: Percolator/Verify/TypedSimpleSpecs.lean#L768
-  "TypedSimpleSpecs.lean#L768 (handleInitDex_spec)"
+[t22-3]: Percolator/Verify/TypedSimpleSpecs.lean#L771
+  "TypedSimpleSpecs.lean#L771 (handleInitDex_spec)"
 
 [t22-4]: Percolator/Core/SimpleOps.lean#L68
   "SimpleOps.lean#L68 (handleCreateMarket)"
@@ -258,8 +258,8 @@ An external auditor can reproduce the proofs, the certified ELFs and the tests w
 [t22-5]: Percolator/Verify/TypedSimpleWire.lean#L578
   "TypedSimpleWire.lean#L578 (createMarket_pres)"
 
-[t22-6]: Percolator/Verify/TypedSimpleSpecs.lean#L878
-  "TypedSimpleSpecs.lean#L878 (handleCreateMarket_spec)"
+[t22-6]: Percolator/Verify/TypedSimpleSpecs.lean#L881
+  "TypedSimpleSpecs.lean#L881 (handleCreateMarket_spec)"
 
 [t22-7]: Percolator/Core/SimpleOps.lean#L180
   "SimpleOps.lean#L180 (handleUpdateOracle)"
@@ -267,8 +267,8 @@ An external auditor can reproduce the proofs, the certified ELFs and the tests w
 [t22-8]: Percolator/Verify/TypedSimpleWire.lean#L404
   "TypedSimpleWire.lean#L404 (updateOracle_pres)"
 
-[t22-9]: Percolator/Verify/TypedSimpleSpecs.lean#L437
-  "TypedSimpleSpecs.lean#L437 (handleUpdateOracle_spec)"
+[t22-9]: Percolator/Verify/TypedSimpleSpecs.lean#L438
+  "TypedSimpleSpecs.lean#L438 (handleUpdateOracle_spec)"
 
 [t22-10]: Percolator/Core/SimpleOps.lean#L262
   "SimpleOps.lean#L262 (handleInitPortfolio)"
@@ -276,8 +276,8 @@ An external auditor can reproduce the proofs, the certified ELFs and the tests w
 [t22-11]: Percolator/Verify/TypedSimpleWire.lean#L358
   "TypedSimpleWire.lean#L358 (initPortfolio_pres)"
 
-[t22-12]: Percolator/Verify/TypedSimpleSpecs.lean#L204
-  "TypedSimpleSpecs.lean#L204 (handleInitPortfolio_spec)"
+[t22-12]: Percolator/Verify/TypedSimpleSpecs.lean#L205
+  "TypedSimpleSpecs.lean#L205 (handleInitPortfolio_spec)"
 
 [t22-13]: Percolator/Core/VaultOps.lean#L36
   "VaultOps.lean#L36 (handleDepositCollateral)"
@@ -285,8 +285,8 @@ An external auditor can reproduce the proofs, the certified ELFs and the tests w
 [t22-14]: Percolator/Verify/TypedVaultWire.lean#L266
   "TypedVaultWire.lean#L266 (vaultOpsPres)"
 
-[t22-15]: Percolator/Verify/TypedVaultSpecs.lean#L1293
-  "TypedVaultSpecs.lean#L1293 (handleDepositCollateral_spec)"
+[t22-15]: Percolator/Verify/TypedVaultSpecs.lean#L1263
+  "TypedVaultSpecs.lean#L1263 (handleDepositCollateral_spec)"
 
 [t22-16]: Percolator/Core/VaultOps.lean#L59
   "VaultOps.lean#L59 (handleWithdrawCollateral)"
@@ -294,8 +294,8 @@ An external auditor can reproduce the proofs, the certified ELFs and the tests w
 [t22-17]: Percolator/Verify/TypedVaultWire.lean#L266
   "TypedVaultWire.lean#L266 (vaultOpsPres)"
 
-[t22-18]: Percolator/Verify/TypedVaultSpecs.lean#L1401
-  "TypedVaultSpecs.lean#L1401 (handleWithdrawCollateral_spec)"
+[t22-18]: Percolator/Verify/TypedVaultSpecs.lean#L1371
+  "TypedVaultSpecs.lean#L1371 (handleWithdrawCollateral_spec)"
 
 [t22-19]: Percolator/Core/VaultOps.lean#L108
   "VaultOps.lean#L108 (handleDepositInsurance)"
@@ -303,8 +303,8 @@ An external auditor can reproduce the proofs, the certified ELFs and the tests w
 [t22-20]: Percolator/Verify/TypedVaultWire.lean#L266
   "TypedVaultWire.lean#L266 (vaultOpsPres)"
 
-[t22-21]: Percolator/Verify/TypedVaultSpecs.lean#L1143
-  "TypedVaultSpecs.lean#L1143 (handleDepositInsurance_gen_noWrap)"
+[t22-21]: Percolator/Verify/TypedVaultSpecs.lean#L1145
+  "TypedVaultSpecs.lean#L1145 (handleDepositInsurance_gen_noWrap)"
 
 [t22-22]: Percolator/Core/VaultOps.lean#L140
   "VaultOps.lean#L140 (handleWithdrawInsurance)"
@@ -312,8 +312,8 @@ An external auditor can reproduce the proofs, the certified ELFs and the tests w
 [t22-23]: Percolator/Verify/TypedVaultWire.lean#L266
   "TypedVaultWire.lean#L266 (vaultOpsPres)"
 
-[t22-24]: Percolator/Verify/TypedVaultSpecs.lean#L1148
-  "TypedVaultSpecs.lean#L1148 (handleWithdrawInsurance_gen)"
+[t22-24]: Percolator/Verify/TypedVaultSpecs.lean#L1150
+  "TypedVaultSpecs.lean#L1150 (handleWithdrawInsurance_gen)"
 
 [t22-25]: Percolator/Core/SimpleOps.lean#L273
   "SimpleOps.lean#L273 (handleStartWindDown)"
@@ -321,8 +321,8 @@ An external auditor can reproduce the proofs, the certified ELFs and the tests w
 [t22-26]: Percolator/Verify/TypedSimpleWire.lean#L348
   "TypedSimpleWire.lean#L348 (startWindDown_pres)"
 
-[t22-27]: Percolator/Verify/TypedSimpleSpecs.lean#L137
-  "TypedSimpleSpecs.lean#L137 (handleStartWindDown_spec)"
+[t22-27]: Percolator/Verify/TypedSimpleSpecs.lean#L138
+  "TypedSimpleSpecs.lean#L138 (handleStartWindDown_spec)"
 
 [t22-28]: Percolator/Core/SimpleOps.lean#L288
   "SimpleOps.lean#L288 (handleResolveMarket)"
@@ -330,8 +330,8 @@ An external auditor can reproduce the proofs, the certified ELFs and the tests w
 [t22-29]: Percolator/Verify/TypedSimpleWire.lean#L558
   "TypedSimpleWire.lean#L558 (resolveMarket_pres)"
 
-[t22-30]: Percolator/Verify/TypedSimpleSpecs.lean#L359
-  "TypedSimpleSpecs.lean#L359 (handleResolveMarket_spec)"
+[t22-30]: Percolator/Verify/TypedSimpleSpecs.lean#L360
+  "TypedSimpleSpecs.lean#L360 (handleResolveMarket_spec)"
 
 [t22-31]: Percolator/Core/SimpleOps.lean#L315
   "SimpleOps.lean#L315 (handleCloseAccount)"
@@ -339,8 +339,8 @@ An external auditor can reproduce the proofs, the certified ELFs and the tests w
 [t22-32]: Percolator/Verify/TypedSimpleWire.lean#L506
   "TypedSimpleWire.lean#L506 (closeAccount_pres)"
 
-[t22-33]: Percolator/Verify/TypedSimpleSpecs.lean#L540
-  "TypedSimpleSpecs.lean#L540 (handleCloseAccount_spec)"
+[t22-33]: Percolator/Verify/TypedSimpleSpecs.lean#L541
+  "TypedSimpleSpecs.lean#L541 (handleCloseAccount_spec)"
 
 [t22-34]: Percolator/Core/VaultOps.lean#L243
   "VaultOps.lean#L243 (handleClaimReward)"
@@ -348,8 +348,8 @@ An external auditor can reproduce the proofs, the certified ELFs and the tests w
 [t22-35]: Percolator/Verify/TypedVaultWire.lean#L266
   "TypedVaultWire.lean#L266 (vaultOpsPres)"
 
-[t22-36]: Percolator/Verify/TypedVaultSpecs.lean#L1173
-  "TypedVaultSpecs.lean#L1173 (handleClaimReward_complete)"
+[t22-36]: Percolator/Verify/TypedVaultSpecs.lean#L1175
+  "TypedVaultSpecs.lean#L1175 (handleClaimReward_complete)"
 
 [t22-37]: Percolator/Core/SimpleOps.lean#L354
   "SimpleOps.lean#L354 (handleSetPortfolioMatcher)"
@@ -357,8 +357,8 @@ An external auditor can reproduce the proofs, the certified ELFs and the tests w
 [t22-38]: Percolator/Verify/TypedSimpleWire.lean#L371
   "TypedSimpleWire.lean#L371 (setPortfolioMatcher_pres)"
 
-[t22-39]: Percolator/Verify/TypedSimpleSpecs.lean#L283
-  "TypedSimpleSpecs.lean#L283 (handleSetPortfolioMatcher_spec)"
+[t22-39]: Percolator/Verify/TypedSimpleSpecs.lean#L284
+  "TypedSimpleSpecs.lean#L284 (handleSetPortfolioMatcher_spec)"
 
 [t22-40]: Percolator/Core/VaultOps.lean#L175
   "VaultOps.lean#L175 (handleDepositBuffer)"
@@ -366,8 +366,8 @@ An external auditor can reproduce the proofs, the certified ELFs and the tests w
 [t22-41]: Percolator/Verify/TypedVaultWire.lean#L266
   "TypedVaultWire.lean#L266 (vaultOpsPres)"
 
-[t22-42]: Percolator/Verify/TypedVaultSpecs.lean#L1159
-  "TypedVaultSpecs.lean#L1159 (handleDepositBuffer_gen)"
+[t22-42]: Percolator/Verify/TypedVaultSpecs.lean#L1160
+  "TypedVaultSpecs.lean#L1160 (handleDepositBuffer_gen)"
 
 [t22-43]: Percolator/Core/VaultOps.lean#L208
   "VaultOps.lean#L208 (handleWithdrawBuffer)"
@@ -375,5 +375,5 @@ An external auditor can reproduce the proofs, the certified ELFs and the tests w
 [t22-44]: Percolator/Verify/TypedVaultWire.lean#L266
   "TypedVaultWire.lean#L266 (vaultOpsPres)"
 
-[t22-45]: Percolator/Verify/TypedVaultSpecs.lean#L1170
-  "TypedVaultSpecs.lean#L1170 (handleWithdrawBuffer_gen)"
+[t22-45]: Percolator/Verify/TypedVaultSpecs.lean#L1171
+  "TypedVaultSpecs.lean#L1171 (handleWithdrawBuffer_gen)"

@@ -184,151 +184,97 @@ theorem rewardModule_nextReserveRate_virtZero_ok (prevRate Q B : UInt64) (s : Sv
   have hMax : MAX_RATE_E6.toNat = 1_000_000_000_000 := rfl
   have hHalf : (MAX_RATE_E6 >>> 1).toNat = 500_000_000_000 := by decide
   have hPos : POS_SCALE.toNat = 1_000_000 := rfl
-  have hUp : MIN_RATE_E6.toNat ≤ (if prevRate ≥ MAX_RATE_E6 >>> 1 then MAX_RATE_E6 else prevRate <<< 1).toNat ∧
-      (if prevRate ≥ MAX_RATE_E6 >>> 1 then MAX_RATE_E6 else prevRate <<< 1).toNat ≤ MAX_RATE_E6.toNat := by
-    by_cases hp : prevRate ≥ MAX_RATE_E6 >>> 1
-    · rw [ite_eq_left hp]
-      omega
-    · rw [ite_eq_right hp]
-      have h1 : prevRate.toNat < 500_000_000_000 := by
-        have := mt UInt64.le_iff_toNat_le.mpr hp
-        omega
+  have hLoN := UInt64.le_iff_toNat_le.mp hLo
+  have hHiN := UInt64.le_iff_toNat_le.mp hHi
+  let upCap := if prevRate ≥ MAX_RATE_E6 >>> 1 then MAX_RATE_E6 else prevRate <<< 1
+  have hUp : MIN_RATE_E6.toNat ≤ upCap.toNat ∧ upCap.toNat ≤ MAX_RATE_E6.toNat := by
+    dsimp only [upCap]
+    split
+    · omega
+    · rename_i hp
+      have h1 := mt UInt64.le_iff_toNat_le.mpr hp
       have hsh : (prevRate <<< 1).toNat = prevRate.toNat * 2 := by
         change (prevRate <<< (1 : UInt64)).toNat = _
         rw [UInt64.toNat_shiftLeft]
         simp only [show (1 : UInt64).toNat % 64 = 1 by decide, Nat.shiftLeft_eq, Nat.pow_one]
         exact Nat.mod_eq_of_lt (by omega)
-      have := UInt64.le_iff_toNat_le.mp hLo
       omega
-  have hUpLo : MIN_RATE_E6 ≤ if prevRate ≥ MAX_RATE_E6 >>> 1 then MAX_RATE_E6 else prevRate <<< 1 :=
-    UInt64.le_iff_toNat_le.mpr hUp.1
-  have hUpHi : (if prevRate ≥ MAX_RATE_E6 >>> 1 then MAX_RATE_E6 else prevRate <<< 1) ≤ MAX_RATE_E6 :=
-    UInt64.le_iff_toNat_le.mpr hUp.2
+  have hUpLo : MIN_RATE_E6 ≤ upCap := UInt64.le_iff_toNat_le.mpr hUp.1
+  have hUpHi : upCap ≤ MAX_RATE_E6 := UInt64.le_iff_toNat_le.mpr hUp.2
   by_cases hc : (B ≥ 0 && B > 0 && Q > 0) = true
   · rw [ite_eq_left hc]
     by_cases hq : B / Q ≥ 1_000_000
     · rw [ite_eq_left hq]
-      exact ⟨_, s, rfl, hUpLo, hUpHi⟩
+      exact ⟨upCap, s, rfl, hUpLo, hUpHi⟩
     · rw [ite_eq_right hq]
-      have hBdiv : B.toNat / Q.toNat < 1_000_000 := by
-        have hnot : ¬ (1_000_000 ≤ B / Q) := hq
-        have hlt := mt UInt64.le_iff_toNat_le.mpr hnot
-        have h1m : (1_000_000 : UInt64).toNat = 1_000_000 := rfl
-        rw [UInt64.toNat_div, h1m] at hlt
-        omega
+      have hlt := mt UInt64.le_iff_toNat_le.mpr hq
+      rw [UInt64.toNat_div, show (1_000_000 : UInt64).toNat = 1_000_000 from rfl] at hlt
       have hdm := Nat.div_add_mod B.toNat Q.toNat
       have hmod := Nat.mod_lt B.toNat hQ
       have hmul1 : Q.toNat * (B.toNat / Q.toNat) ≤ Q.toNat * 999_999 :=
         Nat.mul_le_mul_left _ (by omega)
-      have hBmul : B.toNat < 1_000_000 * Q.toNat := by omega
       have hBound : B.toNat * POS_SCALE.toNat / Q.toNat < 2 ^ 64 := by
         rw [hPos]
-        have hmul2 : B.toNat * 1_000_000 < (1_000_000 * Q.toNat) * 1_000_000 :=
-          Nat.mul_lt_mul_of_pos_right hBmul (by decide)
-        have hmul3 : B.toNat * 1_000_000 < 1_000_000_000_000 * Q.toNat := by
-          rw [Nat.mul_assoc, Nat.mul_comm Q.toNat, ← Nat.mul_assoc] at hmul2
-          exact hmul2
+        have hmul2 := Nat.mul_lt_mul_of_pos_right (show B.toNat < 1_000_000 * Q.toNat by omega)
+          (show 0 < 1_000_000 by decide)
+        rw [Nat.mul_assoc, Nat.mul_comm Q.toNat, ← Nat.mul_assoc] at hmul2
         have hdiv2 : B.toNat * 1_000_000 / Q.toNat < 1_000_000_000_000 :=
-          (Nat.div_lt_iff_lt_mul hQ).mpr hmul3
+          (Nat.div_lt_iff_lt_mul hQ).mpr hmul2
         omega
-      have hQne : Q ≠ 0 := by
-        intro hz
-        rw [hz] at hQ
-        exact absurd hQ (by decide)
+      have hQne : Q ≠ 0 := fun hz => by simp [hz] at hQ
       obtain ⟨cr, s', hcr, -, -, -⟩ := LeanSVM.Math.mulDiv64_succeeds B POS_SCALE Q s hQne hBound hSp
-      let upCap := if prevRate ≥ MAX_RATE_E6 >>> 1 then MAX_RATE_E6 else prevRate <<< 1
       let r1 := if cr < MIN_RATE_E6 then MIN_RATE_E6 else cr
-      have hr1 : MIN_RATE_E6.toNat ≤ r1.toNat := by
-        by_cases h1 : cr < MIN_RATE_E6
-        · dsimp only [r1]
-          rw [ite_eq_left h1]
-          omega
-        · dsimp only [r1]
-          rw [ite_eq_right h1]
+      have hr1 : MIN_RATE_E6 ≤ r1 := by
+        dsimp only [r1]
+        split
+        · exact UInt64.le_refl _
+        · rename_i h1
           have := mt UInt64.lt_iff_toNat_lt.mpr h1
-          omega
-      refine ⟨_, s', (bind_ok_iff ..).mpr ⟨cr, s', hcr, rfl⟩, ?_, ?_⟩
-      · by_cases h2 : r1 > upCap
-        · rw [ite_eq_left h2]
-          exact hUpLo
-        · rw [ite_eq_right h2]
-          exact UInt64.le_iff_toNat_le.mpr hr1
-      · by_cases h2 : r1 > upCap
-        · rw [ite_eq_left h2]
-          exact hUpHi
-        · rw [ite_eq_right h2]
-          have hle := mt UInt64.lt_iff_toNat_lt.mpr h2
-          have hUp2 : upCap.toNat ≤ MAX_RATE_E6.toNat := hUp.2
-          rw [hMax] at hUp2
-          dsimp only [r1, upCap] at hle hUp2
+          exact UInt64.le_iff_toNat_le.mpr (by omega)
+      refine ⟨if r1 > upCap then upCap else r1, s', (bind_ok_iff ..).mpr ⟨cr, s', hcr, rfl⟩, ?_, ?_⟩
+      · split
+        · exact hUpLo
+        · exact hr1
+      · split
+        · exact hUpHi
+        · rename_i h2
+          have := mt UInt64.lt_iff_toNat_lt.mpr h2
           exact UInt64.le_iff_toNat_le.mpr (by omega)
   · rw [ite_eq_right hc]
     have hB0 : B = 0 := by
-      have hQpos : Q > 0 := UInt64.lt_iff_toNat_lt.mpr hQ
-      have hb0 : (0 : UInt64) ≤ B := UInt64.le_iff_toNat_le.mpr (Nat.zero_le _)
       by_cases hbz : B = 0
       · exact hbz
-      · have hbPos : B > 0 := UInt64.lt_iff_toNat_lt.mpr (Nat.pos_of_ne_zero fun hz =>
-          hbz (UInt64.toNat_inj.mp hz))
+      · have hQpos : Q > 0 := UInt64.lt_iff_toNat_lt.mpr hQ
+        have hb0 : (0 : UInt64) ≤ B := UInt64.le_iff_toNat_le.mpr (Nat.zero_le _)
+        have hbPos : B > 0 := UInt64.lt_iff_toNat_lt.mpr (Nat.pos_of_ne_zero fun hz => hbz (UInt64.toNat_inj.mp hz))
         exact absurd (Bool.and_eq_true_iff.mpr ⟨Bool.and_eq_true_iff.mpr ⟨decide_eq_true hb0, decide_eq_true hbPos⟩,
           decide_eq_true hQpos⟩) hc
     subst hB0
-    have hBf : ((0 : UInt64) > 0 && (0 : UInt64) ≥ ((0 : UInt64) + 3) >>> 2) = false := by decide
-    rw [ite_eq_right (by
-      rw [hBf]
-      decide)]
+    rw [ite_eq_right (by decide)]
+    have hsh : (prevRate >>> 1).toNat = prevRate.toNat / 2 := by
+      change (prevRate >>> (1 : UInt64)).toNat = _
+      rw [UInt64.toNat_shiftRight]
+      simp only [show (1 : UInt64).toNat % 64 = 1 by decide, Nat.shiftRight_eq_div_pow, Nat.pow_one]
     refine ⟨_, s, rfl, ?_, ?_⟩
-    · by_cases h1 : prevRate >>> 1 < MIN_RATE_E6
-      · rw [ite_eq_left h1]
-        exact UInt64.le_refl _
-      · rw [ite_eq_right h1]
-        exact UInt64.le_iff_toNat_le.mpr (by
-          have := mt UInt64.lt_iff_toNat_lt.mpr h1
-          omega)
-    · have hsh : (prevRate >>> 1).toNat = prevRate.toNat / 2 := by
-        change (prevRate >>> (1 : UInt64)).toNat = _
-        rw [UInt64.toNat_shiftRight]
-        simp only [show (1 : UInt64).toNat % 64 = 1 by decide, Nat.shiftRight_eq_div_pow, Nat.pow_one]
-      have := UInt64.le_iff_toNat_le.mp hHi
-      by_cases h1 : prevRate >>> 1 < MIN_RATE_E6
-      · rw [ite_eq_left h1]
-        exact by decide
-      · rw [ite_eq_right h1]
+    · split
+      · exact UInt64.le_refl _
+      · rename_i h1
+        have := mt UInt64.lt_iff_toNat_lt.mpr h1
         exact UInt64.le_iff_toNat_le.mpr (by omega)
+    · split
+      · decide
+      · exact UInt64.le_iff_toNat_le.mpr (by omega)
 
-private theorem maxEpochPotU64_mem (r mp : UInt64) (s s1 : SvmState)
-    (hSp : StackRoom s 8) (h : maxEpochPotU64 r s = .ok mp s1) :
-    memEqOutside s1.mem s.mem (fun x => x.toNat < STACK_MEM_HI.toNat) ∧
+private theorem stackSp_sub8 {s s1 : SvmState} (hSp : StackRoom s 8)
+    (hsp : s1.stackSp = s.stackSp ∨ s1.stackSp = s.stackSp - 8) :
     s.stackSp.toNat - 8 ≤ s1.stackSp.toNat ∧ s1.stackSp.toNat ≤ STACK_MEM_HI.toNat := by
-  unfold maxEpochPotU64 at h
-  by_cases hz : r == 0
-  · simp only [hz, ↓reduceIte, pure_ok_iff] at h
-    rcases h with ⟨-, rfl⟩
-    exact ⟨memEqOutside_refl _ _, Nat.sub_le _ _, hSp.2⟩
-  · simp only [hz, Bool.false_eq_true, ↓reduceIte] at h
-    by_cases hq : MAX_VIRT_BIDS / r > 0xFFFFFFFFFFFFFFFF / POS_SCALE
-    · simp only [hq, ↓reduceIte, pure_ok_iff] at h
-      rcases h with ⟨-, rfl⟩
-      exact ⟨memEqOutside_refl _ _, Nat.sub_le _ _, hSp.2⟩
-    · simp only [hq, ↓reduceIte] at h
-      obtain ⟨frac, s2, hmd, hadd⟩ := SymExec.step_bind h
-      obtain ⟨-, rfl, -, hs2⟩ := (checkedAdd64_ok_iff ..).mp hadd
-      subst hs2
-      obtain ⟨-, -, hsp, -⟩ := Math.mulDiv64_ok_spec (MAX_VIRT_BIDS % r) POS_SCALE r frac s s1 hSp.1 hmd
-      have h8 : (8 : UInt64).toNat = 8 := rfl
-      have hsp' : s.stackSp.toNat - 8 ≤ s1.stackSp.toNat ∧ s1.stackSp.toNat ≤ STACK_MEM_HI.toNat := by
-        have hSp1 := hSp.1
-        have hSp2 := hSp.2
-        rcases hsp with hs | hs
-        · rw [hs]
-          exact ⟨Nat.sub_le _ _, hSp2⟩
-        · rw [hs]
-          have hSub8 : (8 : UInt64).toNat ≤ s.stackSp.toNat := by
-            rw [h8]
-            exact hSp1
-          rw [u64_sub_toNat_noWrap hSub8, h8]
-          exact ⟨Nat.le_refl _, by omega⟩
-      exact ⟨WritesWithin.mulDiv64_stack_frame _ _ _ _ _ _ hSp.1 hSp.2 hmd, hsp'⟩
+  have hSp1 := hSp.1
+  have hSp2 := hSp.2
+  rcases hsp with hs | hs
+  · rw [hs]
+    exact ⟨Nat.sub_le _ _, hSp2⟩
+  · rw [hs, u64_sub_toNat_noWrap (show (8 : UInt64).toNat ≤ s.stackSp.toNat from hSp1)]
+    exact ⟨Nat.le_refl _, by omega⟩
 
 private theorem maxEpochPotU64_succeeds (r : UInt64) (s : SvmState) (hSp : StackRoom s 8) :
     ∃ mp s1, maxEpochPotU64 r s = .ok mp s1 ∧
@@ -347,208 +293,94 @@ private theorem maxEpochPotU64_succeeds (r : UInt64) (s : SvmState) (hSp : Stack
     · simp only [hq, ↓reduceIte]
       exact ⟨_, s, rfl, memEqOutside_refl _ _, rfl, Or.inl rfl, Nat.sub_le _ _, hSp.2⟩
     · simp only [hq, ↓reduceIte]
-      have hqLe : (MAX_VIRT_BIDS / r).toNat ≤ (0xFFFFFFFFFFFFFFFF / POS_SCALE : UInt64).toNat :=
-        Nat.le_of_not_lt (mt UInt64.lt_iff_toNat_lt.mpr hq)
-      have hPosNat : POS_SCALE.toNat = 1_000_000 := rfl
       have hMaxNat : (0xFFFFFFFFFFFFFFFF / POS_SCALE : UInt64).toNat = 18_446_744_073_709 := by decide
+      have hqLe : (MAX_VIRT_BIDS / r).toNat ≤ 18_446_744_073_709 :=
+        hMaxNat ▸ Nat.le_of_not_lt (mt UInt64.lt_iff_toNat_lt.mpr hq)
+      have hPosNat : POS_SCALE.toNat = 1_000_000 := rfl
       have hVirtNat : MAX_VIRT_BIDS.toNat = 4_611_686_018_427_387_903 := by decide
       have hDivNat : (MAX_VIRT_BIDS / r).toNat = MAX_VIRT_BIDS.toNat / r.toNat := UInt64.toNat_div ..
       have hRemNat : (MAX_VIRT_BIDS % r).toNat = MAX_VIRT_BIDS.toNat % r.toNat := UInt64.toNat_mod ..
-      have hRemLt : (MAX_VIRT_BIDS % r).toNat < r.toNat := by
-        rw [hRemNat]
-        exact Nat.mod_lt _ hrPos
       have hFracLt : floorMulDiv (MAX_VIRT_BIDS % r).toNat POS_SCALE.toNat r.toNat < POS_SCALE.toNat := by
         unfold floorMulDiv
         rw [Nat.div_lt_iff_lt_mul hrPos, Nat.mul_comm POS_SCALE.toNat]
-        exact Nat.mul_lt_mul_of_pos_right hRemLt (by omega)
-      have hFracFit : floorMulDiv (MAX_VIRT_BIDS % r).toNat POS_SCALE.toNat r.toNat < 2 ^ 64 := by omega
+        exact Nat.mul_lt_mul_of_pos_right (hRemNat ▸ Nat.mod_lt _ hrPos) (by decide)
       obtain ⟨frac, s1, hmd, hqFrac, hsp, _⟩ :=
-        Math.mulDiv64_succeeds (MAX_VIRT_BIDS % r) POS_SCALE r s hrNe hFracFit hSp.1
+        Math.mulDiv64_succeeds (MAX_VIRT_BIDS % r) POS_SCALE r s hrNe
+          (Nat.lt_trans hFracLt (by decide)) hSp.1
       have hMeta := MathSpecs.mulDiv64_preservesMeta (MAX_VIRT_BIDS % r) POS_SCALE r s frac s1 hmd
       have hSumLt : ((MAX_VIRT_BIDS / r) * POS_SCALE).toNat + frac.toNat < 2 ^ 64 := by
-        have hqLe' : (MAX_VIRT_BIDS / r).toNat ≤ 18_446_744_073_709 := hMaxNat ▸ hqLe
-        have hMulFit : (MAX_VIRT_BIDS / r).toNat * POS_SCALE.toNat < 2 ^ 64 := by
-          rw [hPosNat]
-          omega
         have hMulEq : ((MAX_VIRT_BIDS / r) * POS_SCALE).toNat = (MAX_VIRT_BIDS / r).toNat * POS_SCALE.toNat := by
-          rw [UInt64.toNat_mul, Nat.mod_eq_of_lt hMulFit]
+          rw [UInt64.toNat_mul, Nat.mod_eq_of_lt (by
+            rw [hPosNat]
+            omega)]
         rw [hMulEq, hqFrac]
         by_cases hEq : (MAX_VIRT_BIDS / r).toNat = 18_446_744_073_709
-        · have hMod : MAX_VIRT_BIDS.toNat = r.toNat * (MAX_VIRT_BIDS.toNat / r.toNat) +
-              MAX_VIRT_BIDS.toNat % r.toNat := (Nat.div_add_mod _ _).symm
+        · have hMod := (Nat.div_add_mod MAX_VIRT_BIDS.toNat r.toNat).symm
+          have hModLt := Nat.mod_lt MAX_VIRT_BIDS.toNat hrPos
           have hR250 : r.toNat = 250_000 := by
             rw [hDivNat] at hEq
             rw [hEq, hVirtNat] at hMod
-            have hModLt := Nat.mod_lt MAX_VIRT_BIDS.toNat hrPos
+            rw [hVirtNat] at hModLt
             have hGe : r.toNat * 18_446_744_073_709 ≤ 4_611_686_018_427_387_903 := by
               rw [hMod]
               exact Nat.le_add_right _ _
-            have hLt : 4_611_686_018_427_387_903 < r.toNat * 18_446_744_073_710 := by
-              rw [hVirtNat] at hModLt
-              omega
+            have hLt : 4_611_686_018_427_387_903 < r.toNat * 18_446_744_073_710 := by omega
             omega
           have hFrac250 : (MAX_VIRT_BIDS % r).toNat * POS_SCALE.toNat / r.toNat = 551_612 := by
             rw [hRemNat, hR250, hVirtNat, hPosNat]
           rw [hEq, hFrac250, hPosNat]
           omega
-        · rw [hPosNat]
-          have hFracLt' : (MAX_VIRT_BIDS % r).toNat * 1_000_000 / r.toNat < 1_000_000 := by
-            unfold floorMulDiv at hFracLt
-            exact hPosNat ▸ hFracLt
+        · unfold floorMulDiv at hFracLt
+          rw [hPosNat] at hFracLt ⊢
           omega
       have hAdd := (checkedAdd64_ok_iff ((MAX_VIRT_BIDS / r) * POS_SCALE) frac
         ((MAX_VIRT_BIDS / r) * POS_SCALE + frac) s1 s1).mpr
         ⟨hSumLt, rfl, u64_add_toNat_noWrap hSumLt, rfl⟩
-      have h8 : (8 : UInt64).toNat = 8 := rfl
-      have hsp' : s.stackSp.toNat - 8 ≤ s1.stackSp.toNat ∧ s1.stackSp.toNat ≤ STACK_MEM_HI.toNat := by
-        have hSp1 := hSp.1
-        have hSp2 := hSp.2
-        rcases hsp with hs | hs
-        · rw [hs]
-          exact ⟨Nat.sub_le _ _, hSp2⟩
-        · rw [hs]
-          have hSub8 : (8 : UInt64).toNat ≤ s.stackSp.toNat := by
-            rw [h8]
-            exact hSp1
-          rw [u64_sub_toNat_noWrap hSub8, h8]
-          exact ⟨Nat.le_refl _, by omega⟩
       refine ⟨_, s1, (bind_ok_iff ..).mpr ⟨frac, s1, hmd, hAdd⟩,
-        WritesWithin.mulDiv64_stack_frame _ _ _ _ _ _ hSp.1 hSp.2 hmd, hMeta.1, hsp, hsp'⟩
-
-private theorem computeVirtBidsU64_mem (q r v : UInt64) (s s1 : SvmState)
-    (hSp : StackRoom s 8) (h : computeVirtBidsU64 q r s = .ok v s1) :
-    memEqOutside s1.mem s.mem (fun x => x.toNat < STACK_MEM_HI.toNat) ∧
-    s.stackSp.toNat - 8 ≤ s1.stackSp.toNat ∧ s1.stackSp.toNat ≤ STACK_MEM_HI.toNat := by
-  unfold computeVirtBidsU64 at h
-  have hmc : Math.mulDiv64Ceil q r POS_SCALE s = .ok v s1 := by
-    have extract : ∀ {st : SvmState},
-        (do let vc ← Math.mulDiv64Ceil q r POS_SCALE
-            SolanaM.require (decide (vc ≤ MAX_VIRT_BIDS)) PErr.invalidParams
-            pure vc) st = .ok v s1 → Math.mulDiv64Ceil q r POS_SCALE st = .ok v s1 := by
-      intro st hr
-      obtain ⟨vc, s2, hmc0, hr2⟩ := SymExec.step_bind hr
-      obtain ⟨_, s3, hreq2, hpure⟩ := SymExec.step_bind hr2
-      obtain ⟨-, rfl⟩ := (require_ok_iff ..).mp hreq2
-      obtain ⟨rfl, rfl⟩ := (pure_ok_iff ..).mp hpure
-      exact hmc0
-    rcases (do_ite_ok_iff ..).mp h with ⟨_, h1⟩ | ⟨_, h1⟩
-    · obtain ⟨_, s0, hreq, hrest⟩ := SymExec.step_bind h1
-      obtain ⟨_, rfl⟩ := (require_ok_iff ..).mp hreq
-      exact extract hrest
-    · exact extract h1
-  obtain ⟨-, -, hsp, -⟩ := Math.mulDiv64Ceil_ok_spec q r POS_SCALE v s s1 hSp.1 hmc
-  have h8 : (8 : UInt64).toNat = 8 := rfl
-  have hsp' : s.stackSp.toNat - 8 ≤ s1.stackSp.toNat ∧ s1.stackSp.toNat ≤ STACK_MEM_HI.toNat := by
-    have hSp1 := hSp.1
-    have hSp2 := hSp.2
-    rcases hsp with hs | hs
-    · rw [hs]
-      exact ⟨Nat.sub_le _ _, hSp2⟩
-    · rw [hs]
-      have hSub8 : (8 : UInt64).toNat ≤ s.stackSp.toNat := by
-        rw [h8]
-        exact hSp1
-      rw [u64_sub_toNat_noWrap hSub8, h8]
-      exact ⟨Nat.le_refl _, by omega⟩
-  exact ⟨WritesWithin.mulDiv64Ceil_stack_frame _ _ _ _ _ _ hSp.1 hSp.2 hmc, hsp'⟩
-
-private theorem getSlot_mem (slot : UInt64) (s s1 : SvmState)
-    (hSp : StackRoom s 41) (h : getSlot s = .ok slot s1) :
-    memEqOutside s1.mem s.mem (fun x => x.toNat < STACK_MEM_HI.toNat) := by
-  unfold getSlot stackAlloc rawStackAlloc at h
-  dsimp only at h
-  have h40' : ((40 + 7) &&& 0xFFFFFFFFFFFFFFF8 : UInt64) = 40 := by decide
-  rw [h40'] at h
-  rw [bind_ok_iff] at h
-  rcases h with ⟨buf, sA, hA, hrest⟩
-  cases hA
-  obtain ⟨rc, sC, hC, hreq⟩ := SymExec.step_bind hrest
-  obtain ⟨_, sR, hR, hld⟩ := SymExec.step_bind hreq
-  obtain ⟨hrc, hReqSt⟩ := (require_ok_iff ..).mp hR
-  have hrc0 : rc = 0 := beq_iff_eq.mp hrc
-  subst hrc0
-  have h40 : (40 : UInt64).toNat = 40 := rfl
-  have hSub : (s.stackSp - 40).toNat = s.stackSp.toNat - 40 := by
-    have h40Le : (40 : UInt64).toNat ≤ s.stackSp.toNat := by
-      rw [h40]
-      exact Nat.le_trans (by decide) hSp.1
-    rw [u64_sub_toNat_noWrap h40Le, h40]
-  have hAcc : STACK_MEM_HI.toNat ≤ ACC_MEM_LO.toNat := by decide
-  unfold sysGetClock at hC
-  by_cases hz : (s.stackSp - 40) == 0
-  · rw [ite_eq_left hz] at hC
-    cases hC
-  · rw [ite_eq_right hz] at hC
-    by_cases hbad : ((s.stackSp - 40).toNat ≥ ACC_MEM_LO.toNat ||
-        ((s.stackSp - 40).toNat % 8 != 0)) = true
-    · rw [ite_eq_left hbad] at hC
-      cases hC
-    · rw [ite_eq_right hbad] at hC
-      cases hld
-      cases hReqSt
-      cases hC
-      have hSpLo : 40 ≤ s.stackSp.toNat := Nat.le_trans (by decide) hSp.1
-      have hHiLt : STACK_MEM_HI.toNat < 2 ^ 64 := by decide
-      have hSp2 := hSp.2
-      have hOut (x : UInt64) (hx : ¬ x.toNat < STACK_MEM_HI.toNat) (k : UInt64) (hk : k.toNat ≤ 32)
-          (v : UInt64) (st : SvmState) : (st.writeU64 (s.stackSp - 40 + k) v).mem x = st.mem x := by
-        have hNw : (s.stackSp - 40).toNat + k.toNat < 2 ^ 64 := by omega
-        have hAdd := u64_add_toNat_noWrap hNw
-        exact CPI.mem_writeU64_outside_nat st _ x v (by omega) (Or.inr (by omega))
-      intro x hx
-      dsimp only
-      rw [hOut x hx 32 (by decide), hOut x hx 24 (by decide), hOut x hx 16 (by decide),
-        hOut x hx 8 (by decide)]
-      exact CPI.mem_writeU64_outside_nat _ _ x _ (by omega) (Or.inr (by omega))
+        WritesWithin.mulDiv64_stack_frame _ _ _ _ _ _ hSp.1 hSp.2 hmd, hMeta.1, hsp, stackSp_sub8 hSp hsp⟩
 
 private theorem getSlot_succeeds (s : SvmState) (hSp : StackRoom s 41)
     (hAlign : s.stackSp.toNat % 8 = 0) :
     ∃ s1, getSlot s = .ok s.slot s1 ∧
       memEqOutside s1.mem s.mem (fun x => x.toNat < STACK_MEM_HI.toNat) := by
+  have hSp1 := hSp.1
+  have hSp2 := hSp.2
+  have h40 : (40 : UInt64).toNat = 40 := rfl
   have h40' : ((40 + 7) &&& 0xFFFFFFFFFFFFFFF8 : UInt64) = 40 := by decide
-  have hSub : (s.stackSp - 40).toNat = s.stackSp.toNat - 40 := by
-    have h40n : (40 : UInt64).toNat = 40 := rfl
-    have h40Le : (40 : UInt64).toNat ≤ s.stackSp.toNat := by
-      rw [h40n]
-      exact Nat.le_trans (by decide) hSp.1
-    rw [u64_sub_toNat_noWrap h40Le, h40n]
+  have hSub : (s.stackSp - 40).toNat = s.stackSp.toNat - 40 :=
+    u64_sub_toNat_noWrap (show (40 : UInt64).toNat ≤ s.stackSp.toNat by omega)
   have hNe : s.stackSp - 40 ≠ 0 := fun hz => by
     have := congrArg UInt64.toNat hz
-    rw [hSub] at this
-    change s.stackSp.toNat - 40 = 0 at this
-    have := hSp.1
+    rw [hSub, UInt64.toNat_zero] at this
     omega
   have hAcc : STACK_MEM_HI.toNat ≤ ACC_MEM_LO.toNat := by decide
-  have hSp2 := hSp.2
-  have hLtAcc : (s.stackSp - 40).toNat < ACC_MEM_LO.toNat := by
-    have hSp1 := hSp.1
-    rw [hSub]
-    omega
-  have hAl : (s.stackSp - 40).toNat % 8 = 0 := by
-    rw [hSub]
-    have hSp1 := hSp.1
-    have hD : s.stackSp.toNat = 8 * (s.stackSp.toNat / 8) := by
-      have := Nat.div_add_mod s.stackSp.toNat 8
-      omega
-    omega
   obtain ⟨s2, hClk, hRd, -, -, -, -⟩ :=
-    (sysGetClock_spec (s.stackSp - 40) { s with stackSp := s.stackSp - 40 }).2 hNe hLtAcc hAl
+    (sysGetClock_spec (s.stackSp - 40) { s with stackSp := s.stackSp - 40 }).2 hNe (by omega) (by omega)
   have hFull : getSlot s = .ok s.slot s2 := by
     unfold getSlot stackAlloc rawStackAlloc
     dsimp only
     rw [h40', bind_ok_iff]
-    refine ⟨s.stackSp - 40, { s with stackSp := s.stackSp - 40 }, rfl, ?_⟩
-    rw [bind_ok_iff]
-    refine ⟨0, s2, hClk, ?_⟩
-    rw [bind_ok_iff]
-    refine ⟨(), s2, rfl, ?_⟩
+    refine ⟨s.stackSp - 40, { s with stackSp := s.stackSp - 40 }, rfl, (bind_ok_iff ..).mpr ⟨0, s2, hClk, ?_⟩⟩
+    refine (bind_ok_iff ..).mpr ⟨(), s2, rfl, ?_⟩
     unfold loadU64 rawLoadU64
     rw [UInt64.add_zero, hRd]
-  exact ⟨s2, hFull, getSlot_mem s.slot s s2 hSp hFull⟩
-
-private theorem mem_store64_out (s : SvmState) (p v x : UInt64) (hp : p.toNat + 8 < 2 ^ 64)
-    (hx : x.toNat < p.toNat ∨ p.toNat + 8 ≤ x.toNat) : (s.writeU64 p v).mem x = s.mem x :=
-  CPI.mem_writeU64_outside_nat s p x v hp hx
+  have hMem : memEqOutside s2.mem s.mem (fun x => x.toNat < STACK_MEM_HI.toNat) := by
+    have hHiLt : STACK_MEM_HI.toNat < 2 ^ 64 := by decide
+    have hOut (x : UInt64) (hx : ¬ x.toNat < STACK_MEM_HI.toNat) (k : UInt64) (hk : k.toNat ≤ 32)
+        (v : UInt64) (st : SvmState) : (st.writeU64 (s.stackSp - 40 + k) v).mem x = st.mem x := by
+      have hAdd := u64_add_toNat_noWrap (a := s.stackSp - 40) (b := k) (by omega)
+      exact CPI.mem_writeU64_outside_nat st _ x v (by omega) (Or.inr (by omega))
+    unfold sysGetClock at hClk
+    rw [ite_eq_right (fun hz => hNe (beq_iff_eq.mp hz)), ite_eq_right (fun hb => by
+      simp only [Bool.or_eq_true, decide_eq_true_eq, bne_iff_ne] at hb
+      omega)] at hClk
+    cases hClk
+    intro x hx
+    dsimp only
+    rw [hOut x hx 32 (by decide), hOut x hx 24 (by decide), hOut x hx 16 (by decide),
+      hOut x hx 8 (by decide)]
+    exact CPI.mem_writeU64_outside_nat _ _ x _ (by omega) (Or.inr (by omega))
+  exact ⟨s2, hFull, hMem⟩
 
 private theorem startEpoch_tail_writes (cfg epochAcc : AccountView)
     (curSlot endSlot newId epochPot excessRoll virtBids : UInt64) (s s' : SvmState)
@@ -576,96 +408,13 @@ private theorem startEpoch_tail_writes (cfg epochAcc : AccountView)
     s'.readU64 (dataPtr epochAcc + EpochOff.virtBids) = virtBids ∧
     s'.readU64 (dataPtr cfg + RewOff.activeQuote) = epochPot ∧
     s'.readU64 (dataPtr cfg + RewOff.rolloverQuote) = excessRoll := by
-  dsimp only at h
-  iterate 4 obtain ⟨_, _, _, h⟩ := SymExec.step_bind h
-  obtain ⟨_, s4, _, h⟩ := SymExec.step_bind h
-  obtain ⟨_, s5, h5, h⟩ := SymExec.step_bind h
-  obtain ⟨_, s6, h6, h⟩ := SymExec.step_bind h
-  obtain ⟨_, s7, h7, h⟩ := SymExec.step_bind h
-  obtain ⟨_, s8, h8, h⟩ := SymExec.step_bind h
-  obtain ⟨_, s9, h9, h⟩ := SymExec.step_bind h
-  obtain ⟨_, s10, h10, h⟩ := SymExec.step_bind h
-  obtain ⟨_, s11, h11, h⟩ := SymExec.step_bind h
-  obtain ⟨_, s12, h12, h⟩ := SymExec.step_bind h
-  cases h
-  have rfl5 : s5 = s4.writeU64 (dataPtr epochAcc + EpochOff.quotePot) epochPot := by
-    cases h5
-    rfl
-  have rfl6 : s6 = s5.writeU64 (dataPtr epochAcc + EpochOff.virtBids) virtBids := by
-    cases h6
-    rfl
-  have rfl7 : s7 = s6.writeU64 (dataPtr epochAcc + EpochOff.startSlot) curSlot := by
-    cases h7
-    rfl
-  have rfl8 : s8 = s7.writeU64 (dataPtr epochAcc + EpochOff.endSlot) endSlot := by
-    cases h8
-    rfl
-  have rfl10 : s10 = s9.writeU64 (dataPtr cfg + RewOff.activeEpochId) newId := by
-    cases h10
-    rfl
-  have rfl11 : s11 = s10.writeU64 (dataPtr cfg + RewOff.activeQuote) epochPot := by
-    cases h11
-    rfl
-  have rfl12 : s12 = s11.writeU64 (dataPtr cfg + RewOff.rolloverQuote) excessRoll := by
-    cases h12
-    rfl
-  have aE (off : UInt64) (ho : off.toNat ≤ 112) :=
-    u64_add_toNat_noWrap (a := dataPtr epochAcc) (b := off) (by omega)
-  have aC (off : UInt64) (ho : off.toNat ≤ 400) :=
-    u64_add_toNat_noWrap (a := dataPtr cfg) (b := off) (by omega)
-  have a48 : (dataPtr epochAcc + EpochOff.quotePot).toNat = (dataPtr epochAcc).toNat + 48 := aE _ (by decide)
-  have a56 : (dataPtr epochAcc + EpochOff.virtBids).toNat = (dataPtr epochAcc).toNat + 56 := aE _ (by decide)
-  have a80 : (dataPtr epochAcc + EpochOff.startSlot).toNat = (dataPtr epochAcc).toNat + 80 := aE _ (by decide)
-  have a88 : (dataPtr epochAcc + EpochOff.endSlot).toNat = (dataPtr epochAcc).toNat + 88 := aE _ (by decide)
-  have a296 : (dataPtr cfg + RewOff.activeEpochAcc).toNat = (dataPtr cfg).toNat + 296 := aC _ (by decide)
-  have a352 : (dataPtr cfg + RewOff.activeEpochId).toNat = (dataPtr cfg).toNat + 352 := aC _ (by decide)
-  have a360 : (dataPtr cfg + RewOff.activeQuote).toNat = (dataPtr cfg).toNat + 360 := aC _ (by decide)
-  have a368 : (dataPtr cfg + RewOff.rolloverQuote).toNat = (dataPtr cfg).toNat + 368 := aC _ (by decide)
-  have c400 : (400 : UInt64).toNat = 400 := rfl
-  have c112 : (112 : UInt64).toNat = 112 := rfl
-  have c32 : (32 : UInt64).toNat = 32 := rfl
-  unfold spansDisjoint at hDisj
-  have step9 (x : UInt64) (hx : x.toNat < (dataPtr cfg + RewOff.activeEpochAcc).toNat ∨
-      (dataPtr cfg + RewOff.activeEpochAcc).toNat + 32 ≤ x.toNat) : s9.mem x = s8.mem x :=
-    WritesWithin.pubkeyCopy (dataPtr cfg + RewOff.activeEpochAcc) (keyPtr epochAcc) (by omega) s8 () s9 h9 x
-      fun hw => by
-        unfold inSpan at hw
-        omega
-  have stepPost (x : UInt64) (hD : x.toNat < (dataPtr cfg).toNat ∨ (dataPtr cfg).toNat + 400 ≤ x.toNat) :
-      s12.mem x = s8.mem x := by
-    rw [rfl12, mem_store64_out _ _ _ _ (by omega) (by omega), rfl11,
-      mem_store64_out _ _ _ _ (by omega) (by omega), rfl10,
-      mem_store64_out _ _ _ _ (by omega) (by omega), step9 _ (by omega)]
+  svm_symexec h
   refine ⟨?_, ?_, ?_, ?_⟩
-  · have h5eq : s5.readU64 (dataPtr epochAcc + EpochOff.quotePot) = epochPot :=
-      rfl5 ▸ SvmState.readU64_writeU64_same s4 _ _
-    rw [← h5eq]
-    exact readU64_eq_of_mem_agree (by omega) fun x hx => by
-      unfold inSpanNat at hx
-      rw [stepPost x (by omega), rfl8, mem_store64_out _ _ _ _ (by omega) (by omega),
-        rfl7, mem_store64_out _ _ _ _ (by omega) (by omega),
-        rfl6, mem_store64_out _ _ _ _ (by omega) (by omega)]
-  · have h6eq : s6.readU64 (dataPtr epochAcc + EpochOff.virtBids) = virtBids :=
-      rfl6 ▸ SvmState.readU64_writeU64_same s5 _ _
-    rw [← h6eq]
-    exact readU64_eq_of_mem_agree (by omega) fun x hx => by
-      unfold inSpanNat at hx
-      rw [stepPost x (by omega), rfl8, mem_store64_out _ _ _ _ (by omega) (by omega),
-        rfl7, mem_store64_out _ _ _ _ (by omega) (by omega)]
-  · have h11eq : s11.readU64 (dataPtr cfg + RewOff.activeQuote) = epochPot :=
-      rfl11 ▸ SvmState.readU64_writeU64_same s10 _ _
-    rw [← h11eq]
-    exact readU64_eq_of_mem_agree (by omega) fun x hx => by
-      unfold inSpanNat at hx
-      rw [rfl12, mem_store64_out _ _ _ _ (by omega) (by omega)]
-  · have h12eq : s12.readU64 (dataPtr cfg + RewOff.rolloverQuote) = excessRoll :=
-      rfl12 ▸ SvmState.readU64_writeU64_same s11 _ _
-    rw [← h12eq]
-    exact readU64_eq_of_mem_agree (by omega) fun _ _ => rfl
+  all_goals svm_frame_close
 
 private theorem startEpoch_pot_tail (cfg epochAcc : AccountView)
     (mktTerminal : Bool) (pulled : UInt64) (s0 s' : SvmState)
-    (hSp : StackRoom s0 57)
+    (_hSp : StackRoom s0 57)
     (_hAccC : ACC_MEM_LO.toNat ≤ (dataPtr cfg).toNat)
     (_hAccE : ACC_MEM_LO.toNat ≤ (dataPtr epochAcc).toNat)
     (hC : (dataPtr cfg).toNat + 400 < 2 ^ 64)
@@ -689,9 +438,7 @@ private theorem startEpoch_pot_tail (cfg epochAcc : AccountView)
         epochRolloverNat totalPot.toNat B 0 = 0) := by
   unfold startEpochTail at h
   svm_symexec h
-  have hSp1 := hSp.1
-  obtain ⟨maxPot, sMax, hMax, h⟩ := SymExec.step_bind h
-  obtain ⟨-, hMaxSp⟩ := maxEpochPotU64_mem _ maxPot s0 sMax (hSp.mono (by omega)) hMax
+  obtain ⟨maxPot, sMax, _, h⟩ := SymExec.step_bind h
   let totalPot := s0.readU64 (dataPtr cfg + RewOff.rolloverQuote) + pulled
   let minBatch := s0.readU64 (dataPtr cfg + RewOff.minBatchQuote)
   let isDust := mktTerminal && (totalPot < minBatch || totalPot == 1)
@@ -731,26 +478,15 @@ private theorem startEpoch_pot_tail (cfg epochAcc : AccountView)
       s'.readU64 (dataPtr cfg + RewOff.rolloverQuote) = excessRoll := by
     rcases (do_ite_ok_iff ..).mp h with ⟨hcD, hv⟩ | ⟨hcD, hv⟩
     · obtain ⟨virtBids, sV, hv1, hvRest⟩ := SymExec.step_bind hv
-      rw [pure_ok_iff] at hv1
-      rcases hv1 with ⟨rfl, rfl⟩
-      obtain ⟨_, _, _, hvRest⟩ := SymExec.step_bind hvRest
-      obtain ⟨_, _, _, hvRest⟩ := SymExec.step_bind hvRest
-      obtain ⟨_, _, _, hvRest⟩ := SymExec.step_bind hvRest
-      obtain ⟨_, _, _, hvRest⟩ := SymExec.step_bind hvRest
-      obtain ⟨_, _, _, hTail⟩ := SymExec.step_bind hvRest
+      rcases (pure_ok_iff ..).mp hv1 with ⟨rfl, rfl⟩
+      iterate 5 obtain ⟨_, _, _, hvRest⟩ := SymExec.step_bind hvRest
       obtain ⟨w1, w2, w3, w4⟩ := startEpoch_tail_writes cfg epochAcc _ _ _ epochPot excessRoll 0 _ s'
-        hC hE hDisj hTail
+        hC hE hDisj hvRest
       exact ⟨0, fun _ => rfl, w1, w2, w3, w4⟩
-    · obtain ⟨virtBids, sV, hv1, hvRest⟩ := SymExec.step_bind hv
-      have hMaxSp1 := hMaxSp.1
-      obtain ⟨-, hVSp⟩ := computeVirtBidsU64_mem epochPot _ virtBids sMax sV ⟨by omega, hMaxSp.2⟩ hv1
-      obtain ⟨_, _, _, hvRest⟩ := SymExec.step_bind hvRest
-      obtain ⟨_, _, _, hvRest⟩ := SymExec.step_bind hvRest
-      obtain ⟨_, _, _, hvRest⟩ := SymExec.step_bind hvRest
-      obtain ⟨_, _, _, hvRest⟩ := SymExec.step_bind hvRest
-      obtain ⟨_, _, _, hTail⟩ := SymExec.step_bind hvRest
+    · obtain ⟨virtBids, sV, _, hvRest⟩ := SymExec.step_bind hv
+      iterate 5 obtain ⟨_, _, _, hvRest⟩ := SymExec.step_bind hvRest
       obtain ⟨w1, w2, w3, w4⟩ := startEpoch_tail_writes cfg epochAcc _ _ _ epochPot excessRoll virtBids _ s'
-        hC hE hDisj hTail
+        hC hE hDisj hvRest
       exact ⟨virtBids, fun hT => absurd hT hcD, w1, w2, w3, w4⟩
   obtain ⟨virtBids, hvZero, p1, p2, p3, p4⟩ := hPost
   refine ⟨hGate, hSub, p1.trans p3.symm, ?_, ?_⟩
@@ -856,55 +592,35 @@ theorem startEpochTail_terminal_dust_succeeds (cfg epochAcc : AccountView) (pull
   have hGateBool : (decide (totalPot ≥ minBatch) || (true && decide (totalPot > 0))) = true := by
     simp only [Bool.true_and, Bool.or_eq_true, decide_eq_true_eq]
     exact Or.inr hPos
-  have hSz : ((EpochOff.size >>> 3).toNat * 8) = 112 := by decide
   obtain ⟨_, sZ, hZOk, _⟩ := ExecAuto.exec_zeroWords (dataPtr epochAcc) 0 (EpochOff.size >>> 3) sSlot (by
-    have : (0 : UInt64).toNat = 0 := rfl
-    rw [this, hSz]
+    have hSz : ((EpochOff.size >>> 3).toNat * 8) = 112 := by decide
+    rw [UInt64.toNat_zero, Nat.add_zero, hSz]
     exact hE)
-  have hEOff8 : (dataPtr epochAcc + EpochOff.cfg).toNat + 32 ≤ 2 ^ 64 := by
-    have h8 : EpochOff.cfg.toNat = 8 := rfl
-    have hNw : (dataPtr epochAcc).toNat + EpochOff.cfg.toNat < 2 ^ 64 := by omega
-    rw [u64_add_toNat_noWrap hNw, h8]
-    omega
-  have hCOff296 : (dataPtr cfg + RewOff.activeEpochAcc).toNat + 32 ≤ 2 ^ 64 := by
-    have h296 : RewOff.activeEpochAcc.toNat = 296 := rfl
-    have hNw : (dataPtr cfg).toNat + RewOff.activeEpochAcc.toNat < 2 ^ 64 := by omega
-    rw [u64_add_toNat_noWrap hNw, h296]
-    omega
-  have h400 : (400 : UInt64).toNat = 400 := rfl
-  have h112 : (112 : UInt64).toNat = 112 := rfl
-  have h32 : (32 : UInt64).toNat = 32 := rfl
-  have hDisjEC : spansDisjoint (dataPtr epochAcc + EpochOff.cfg) 32 (keyPtr cfg) 32 := by
-    unfold spansDisjoint at hKDE ⊢
-    have h8 : EpochOff.cfg.toNat = 8 := rfl
-    have hNw : (dataPtr epochAcc).toNat + EpochOff.cfg.toNat < 2 ^ 64 := by omega
-    rw [u64_add_toNat_noWrap hNw, h8]
-    rcases hKDE with hl | hr
+  have subDisj {a b sz1 off : UInt64} (hA : a.toNat + sz1.toNat < 2 ^ 64)
+      (hFit : off.toNat + 32 ≤ sz1.toNat) (hD : spansDisjoint a sz1 b 32) :
+      (a + off).toNat + 32 ≤ 2 ^ 64 ∧ spansDisjoint (a + off) 32 b 32 := by
+    have hNw := u64_add_toNat_noWrap (a := a) (b := off) (by omega)
+    have h32 : (32 : UInt64).toNat = 32 := rfl
+    refine ⟨by omega, ?_⟩
+    unfold spansDisjoint at hD ⊢
+    rw [h32] at hD ⊢
+    rcases hD with hl | hr
     · exact Or.inl (by omega)
     · exact Or.inr (by omega)
-  have hDisjCE : spansDisjoint (dataPtr cfg + RewOff.activeEpochAcc) 32 (keyPtr epochAcc) 32 := by
-    unfold spansDisjoint at hKDC ⊢
-    have h296 : RewOff.activeEpochAcc.toNat = 296 := rfl
-    have hNw : (dataPtr cfg).toNat + RewOff.activeEpochAcc.toNat < 2 ^ 64 := by omega
-    rw [u64_add_toNat_noWrap hNw, h296]
-    rcases hKDC with hl | hr
-    · exact Or.inl (by omega)
-    · exact Or.inr (by omega)
+  obtain ⟨hEOff8, hDisjEC⟩ := subDisj (sz1 := 112) (off := EpochOff.cfg) hE (by decide) hKDE
+  obtain ⟨hCOff296, hDisjCE⟩ := subDisj (sz1 := 400) (off := RewOff.activeEpochAcc) hC (by decide) hKDC
   have hPk1 {st : SvmState} := (pubkeyCopy_ok_iff (dataPtr epochAcc + EpochOff.cfg) (keyPtr cfg) st _
     hDisjEC hEOff8 hKC).mpr rfl
   have hPk2 {st : SvmState} := (pubkeyCopy_ok_iff (dataPtr cfg + RewOff.activeEpochAcc) (keyPtr epochAcc) st _
     hDisjCE hCOff296 hKE).mpr rfl
   have hAddTot : checkedAdd64 (s0.readU64 (dataPtr cfg + RewOff.rolloverQuote)) pulled s0 = .ok totalPot s0 :=
-    (checkedAdd64_ok_iff ..).mpr ⟨hPotNW, rfl, u64_add_toNat_noWrap hPotNW, rfl⟩
-  have hSlotNW' : sMax.slot.toNat + epSlots.toNat < 2 ^ 64 := by
-    rw [hMaxSlot]
-    exact hSlotNW
+    checkedAdd64_succeeds _ _ _ hPotNW
   have hAddSlot : checkedAdd64 sMax.slot epSlots sSlot = .ok (sMax.slot + epSlots) sSlot :=
-    (checkedAdd64_ok_iff ..).mpr ⟨hSlotNW', rfl, u64_add_toNat_noWrap hSlotNW', rfl⟩
+    checkedAdd64_succeeds _ _ _ (hMaxSlot ▸ hSlotNW)
   have hGateOk : SolanaM.require (totalPot >= minBatch || (true && totalPot > 0)) RErr.belowMinBatch s0 =
       .ok () s0 := (require_ok_iff ..).mpr ⟨hGateBool, rfl⟩
   have hNewIdOk : checkedAdd64 curEpId 1 sSlot = .ok (curEpId + 1) sSlot :=
-    (checkedAdd64_ok_iff ..).mpr ⟨hEpNW, rfl, u64_add_toNat_noWrap hEpNW, rfl⟩
+    checkedAdd64_succeeds _ _ _ hEpNW
   have hLdEpSlots : loadU64 (dataPtr cfg) RewOff.epochSlots sMax = .ok epSlots sMax :=
     (loadU64_ok_iff ..).mpr ⟨by simp [epSlots, hMaxEqC RewOff.epochSlots (by decide)], rfl⟩
   have hLdEpId : loadU64 (dataPtr cfg) RewOff.activeEpochId sSlot = .ok curEpId sSlot :=
@@ -919,16 +635,8 @@ theorem startEpochTail_terminal_dust_succeeds (cfg epochAcc : AccountView) (pull
     dsimp only
     rw [hDustBool]
     simp only [Bool.true_or, ↓reduceIte, UInt64.sub_self]
-    apply stepEx rfl
-    apply stepEx hLdEpSlots
-    apply stepEx hSlotOk
-    apply stepEx hAddSlot
-    apply stepEx hLdEpId
-    apply stepEx hNewIdOk
-    apply stepEx hZOk
-    apply stepEx rfl
-    apply stepEx rfl
-    apply stepEx hPk1
+    refine stepEx rfl (stepEx hLdEpSlots (stepEx hSlotOk (stepEx hAddSlot
+      (stepEx hLdEpId (stepEx hNewIdOk (stepEx hZOk (stepEx rfl (stepEx rfl (stepEx hPk1 ?_)))))))))
     iterate 5 apply stepEx rfl
     apply stepEx hPk2
     iterate 3 apply stepEx rfl
@@ -995,6 +703,23 @@ theorem rewardModule_startEpoch_resolved_submin_clears (input : Ptr) (s s' : Svm
   let ix := v.2.2.1
   let progId := v.2.2.2
   have hparse' : parseIxOnly input s = .ok (n, cfg, ix, progId) s := hparse
+  suffices hGoal : ∃ (stTail : SvmState) (pulled : UInt64),
+      let mktIsLive := decide (readPubkey s (ownerPtr mkt) = readPubkey s (keyPtr percProg)) &&
+        s.readU64 (mkt + ABI.accDataLenOffset) == MktOff.size &&
+        s.readU32 (dataPtr mkt + MktOff.magic) == MAGIC_MARKET
+      let mktStatus := if mktIsLive then s.readU8 (dataPtr mkt + MktOff.status) else 0
+      let mktTerminal := !mktIsLive || mktStatus == STATUS_RESOLVED
+      let availMkt := if mktIsLive then s.readU64 (dataPtr mkt + MktOff.rewardAccrued) else 0
+      (availMkt = 0 → stTail = s ∧ pulled = 0) ∧
+      (0 < availMkt →
+        pulled = stTail.readU64 (dataPtr quoteVault + 64) - s.readU64 (dataPtr quoteVault + 64)) ∧
+      startEpochTail cfg epochAcc mktTerminal pulled stTail = .ok () s' by
+    obtain ⟨stTail, pulled, hZ, hP, hT⟩ := hGoal
+    exact ⟨n, cfg, epochAcc, dex, mkt, rewAuthPda, quoteMint, dexVault, quoteVault, quoteTokProg, percProg,
+      ix, progId, stTail, pulled, hparse', hcursor, hcursor_1, hcursor_2, hcursor_3, hcursor_4,
+      hcursor_5, hcursor_6, hcursor_7, hcursor_8, hZ, hP, hT, fun hr ha hb hc hd he =>
+        startEpoch_pot_tail cfg epochAcc _ _ stTail s' hr ha hb hc hd he hT⟩
+  have hCfgEq : v.2.1 = cfg := rfl
   rcases (do_ite_ok_iff ..).mp h with ⟨hc1, h1⟩ | ⟨hc1, h1⟩
   · svm_symexec h1
     rcases (do_ite_ok_iff ..).mp h1 with ⟨hc2, h2⟩ | ⟨hc2, h2⟩
@@ -1016,50 +741,23 @@ theorem rewardModule_startEpoch_resolved_submin_clears (input : Ptr) (s s' : Svm
         rw [hPostSt, hPostQ] at h3
         obtain ⟨pulled, stTail, hSub, hTail⟩ := SymExec.step_bind h3
         rcases (checkedSub64_ok_iff ..).mp hSub with ⟨-, hPulled, -, hSubSt⟩
-        rw [hSubSt, hPulled] at hTail
-        rw [hMagic] at hTail
-        have hCfgEq : v.2.1 = cfg := rfl
-        refine ⟨n, cfg, epochAcc, dex, mkt, rewAuthPda, quoteMint, dexVault, quoteVault, quoteTokProg,
-          percProg, ix, progId, stCpi,
-          stCpi.readU64 (dataPtr quoteVault + 64) - s.readU64 (dataPtr quoteVault + 64),
-          hparse', hcursor, hcursor_1, hcursor_2, hcursor_3, hcursor_4, hcursor_5, hcursor_6, hcursor_7,
-          hcursor_8, fun hz => by
+        rw [hSubSt, hPulled, hMagic] at hTail
+        exact ⟨stCpi, stCpi.readU64 (dataPtr quoteVault + 64) - s.readU64 (dataPtr quoteVault + 64),
+          fun hz => by
             simp only [hLiveT, ↓reduceIte] at hz
             rw [hz] at hAv
             exact absurd hAv (by decide),
-          fun _ => rfl, ?_, fun hr ha hb hc hd he => ?_⟩
-        · simp only [hLiveT, ↓reduceIte, Bool.not_true, Bool.false_or]
-          have hTail' := hCfgEq ▸ hTail
-          simp only [Bool.not_true, Bool.false_or] at hTail'
-          exact hTail'
-        · simp only [hLiveT, ↓reduceIte, Bool.not_true, Bool.false_or]
-          have hTail' := hCfgEq ▸ hTail
-          simp only [Bool.not_true, Bool.false_or] at hTail'
-          have hRes := startEpoch_pot_tail cfg epochAcc _ _ stCpi s' hr ha hb hc hd he hTail'
-          dsimp only at hRes
-          exact hRes
+          fun _ => rfl, by simpa only [hLiveT, ↓reduceIte, Bool.not_true, Bool.false_or] using (hCfgEq ▸ hTail)⟩
       · rw [hMagic] at h3
-        have h0 : (0 : UInt64).toNat = 0 := rfl
-        have hAv0 : s.readU64 (dataPtr mkt + MktOff.rewardAccrued) = 0 := by
-          have : ¬ (0 < s.readU64 (dataPtr mkt + MktOff.rewardAccrued)) := hAv
-          exact UInt64.toNat_inj.mp (by
-            have := mt UInt64.lt_iff_toNat_lt.mpr this
+        have hAv0 : s.readU64 (dataPtr mkt + MktOff.rewardAccrued) = 0 :=
+          UInt64.toNat_inj.mp (by
+            have h0 : (0 : UInt64).toNat = 0 := rfl
+            have := mt UInt64.lt_iff_toNat_lt.mpr hAv
             omega)
-        have hCfgEq : v.2.1 = cfg := rfl
-        refine ⟨n, cfg, epochAcc, dex, mkt, rewAuthPda, quoteMint, dexVault, quoteVault, quoteTokProg,
-          percProg, ix, progId, s, 0, hparse', hcursor, hcursor_1, hcursor_2, hcursor_3, hcursor_4,
-          hcursor_5, hcursor_6, hcursor_7, hcursor_8, fun _ => ⟨rfl, rfl⟩,
-          fun hp => absurd hp (by simp [hAv0]), ?_, fun hr ha hb hc hd he => ?_⟩
-        · simp only [hLiveT, ↓reduceIte, Bool.not_true, Bool.false_or]
-          have h3' := hCfgEq ▸ h3
-          simp only [Bool.not_true, Bool.false_or] at h3'
-          exact h3'
-        · simp only [hLiveT, ↓reduceIte, Bool.not_true, Bool.false_or]
-          have h3' := hCfgEq ▸ h3
-          simp only [Bool.not_true, Bool.false_or] at h3'
-          have hRes := startEpoch_pot_tail cfg epochAcc _ 0 s s' hr ha hb hc hd he h3'
-          dsimp only at hRes
-          exact hRes
+        exact ⟨s, 0, fun _ => ⟨rfl, rfl⟩, fun hp => absurd hp (by
+            simp only [hLiveT, ↓reduceIte, hAv0]
+            decide),
+          by simpa only [hLiveT, ↓reduceIte, Bool.not_true, Bool.false_or] using (hCfgEq ▸ h3)⟩
     · svm_symexec h2
       have hMagicF : (s.readU32 (dataPtr mkt + MktOff.magic) == MAGIC_MARKET) = false :=
         Bool.eq_false_iff.mpr hc2
@@ -1068,40 +766,18 @@ theorem rewardModule_startEpoch_resolved_submin_clears (input : Ptr) (s s' : Svm
           s.readU64 (mkt + ABI.accDataLenOffset) == MktOff.size &&
           s.readU32 (dataPtr mkt + MktOff.magic) == MAGIC_MARKET) = false := by
         rw [hMagicF, Bool.and_false]
-      have hCfgEq : v.2.1 = cfg := rfl
-      refine ⟨n, cfg, epochAcc, dex, mkt, rewAuthPda, quoteMint, dexVault, quoteVault, quoteTokProg,
-        percProg, ix, progId, s, 0, hparse', hcursor, hcursor_1, hcursor_2, hcursor_3, hcursor_4,
-        hcursor_5, hcursor_6, hcursor_7, hcursor_8, fun _ => ⟨rfl, rfl⟩,
-        fun hp => absurd hp (by
-          rw [hLiveF, ite_eq_right Bool.false_ne_true]
-          decide), ?_, fun hr ha hb hc hd he => ?_⟩
-      · simp only [hLiveF, Bool.false_eq_true, ↓reduceIte, Bool.not_false, Bool.true_or]
-        exact hCfgEq ▸ (by simpa only [Bool.not_false, Bool.true_or] using h2)
-      · simp only [hLiveF, Bool.false_eq_true, ↓reduceIte, Bool.not_false, Bool.true_or]
-        have hRes := startEpoch_pot_tail cfg epochAcc true 0 s s' hr ha hb hc hd he
-          (by simpa only [Bool.not_false, Bool.true_or] using (hCfgEq ▸ h2))
-        dsimp only at hRes
-        simpa using hRes
+      exact ⟨s, 0, fun _ => ⟨rfl, rfl⟩, fun hp => absurd hp (by
+          simp only [hLiveF, Bool.false_eq_true, ↓reduceIte]
+          decide),
+        by simpa only [hLiveF, Bool.false_eq_true, ↓reduceIte, Bool.not_false, Bool.true_or] using (hCfgEq ▸ h2)⟩
   · svm_symexec h1
-    have h1F : (decide (readPubkey s (ownerPtr mkt) = readPubkey s (keyPtr percProg)) &&
-        s.readU64 (mkt + ABI.accDataLenOffset) == MktOff.size) = false := Bool.eq_false_iff.mpr hc1
     have hLiveF : (decide (readPubkey s (ownerPtr mkt) = readPubkey s (keyPtr percProg)) &&
         s.readU64 (mkt + ABI.accDataLenOffset) == MktOff.size &&
         s.readU32 (dataPtr mkt + MktOff.magic) == MAGIC_MARKET) = false := by
-      rw [h1F, Bool.false_and]
-    have hCfgEq : v.2.1 = cfg := rfl
-    refine ⟨n, cfg, epochAcc, dex, mkt, rewAuthPda, quoteMint, dexVault, quoteVault, quoteTokProg,
-      percProg, ix, progId, s, 0, hparse', hcursor, hcursor_1, hcursor_2, hcursor_3, hcursor_4,
-      hcursor_5, hcursor_6, hcursor_7, hcursor_8, fun _ => ⟨rfl, rfl⟩,
-      fun hp => absurd hp (by
-        rw [hLiveF, ite_eq_right Bool.false_ne_true]
-        decide), ?_, fun hr ha hb hc hd he => ?_⟩
-    · simp only [hLiveF, Bool.false_eq_true, ↓reduceIte, Bool.not_false, Bool.true_or]
-      exact hCfgEq ▸ (by simpa only [Bool.not_false, Bool.true_or] using h1)
-    · simp only [hLiveF, Bool.false_eq_true, ↓reduceIte, Bool.not_false, Bool.true_or]
-      have hRes := startEpoch_pot_tail cfg epochAcc true 0 s s' hr ha hb hc hd he
-        (by simpa only [Bool.not_false, Bool.true_or] using (hCfgEq ▸ h1))
-      dsimp only at hRes
-      simpa using hRes
+      rw [Bool.eq_false_iff.mpr hc1, Bool.false_and]
+    exact ⟨s, 0, fun _ => ⟨rfl, rfl⟩, fun hp => absurd hp (by
+        simp only [hLiveF, Bool.false_eq_true, ↓reduceIte]
+        decide),
+      by simpa only [hLiveF, Bool.false_eq_true, ↓reduceIte, Bool.not_false, Bool.true_or] using (hCfgEq ▸ h1)⟩
 
 end Percolator.Verify.TypedRewardModuleSpecs

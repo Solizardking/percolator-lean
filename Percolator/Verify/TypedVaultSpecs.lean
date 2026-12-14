@@ -942,6 +942,43 @@ private theorem withdrawCollateral_dex_fields (b : Slots c metas signers ix pid)
   obtain ⟨_, s4, va, leV, fv, _, write2, h⟩ := fieldStep (nd 0) d h
     (fun v t => Dex.read_after_sub_vaultBalance (b.dataPtr 0) _ _ v _ t d.span)
   exact ⟨sc, s4, ca, leD, va, leV, (signer.sub write1).sub write2, fd.trans_same fv, h⟩
+private theorem deposit_unified {α : Type} (codec : TypedStructCodec α)
+    (b : Slots c metas signers ix pid) (nd : ∀ i, b.nonDup i = true)
+    (d : StateSlot b 0 Dex.size) (a : StateSlot b 1 codec.size)
+    {t post : SvmState} {amount : UInt64} {du : Dex → Dex} {au : α → α}
+    (auth : Authorization b vaultSlots) (hPol : CpiPolicyAgave pid hCpi) (hNe22 : pid ≠ splToken2022ProgId)
+    (hXfer : CPI.tokenTransferChecked (b.slotPtr 6) (b.slotPtr 3) (b.slotPtr 4)
+      (b.slotPtr 5) (b.slotPtr 2) amount (Dex.read (b.sPreCpi hCpi) (b.dataPtr 0)).decimals
+      (b.sPreCpi hCpi) = .ok () t)
+    {dirty : List (Fin 7)} (tail : MemStackOr t post (TxCommitFrame.dirtyData b dirty))
+    (sub : ∀ n ∈ dirty, n ∈ [0, 1])
+    (hd : Dex.read post (b.dataPtr 0) = du (Dex.read t (b.dataPtr 0)))
+    (ha : codec.read post (b.dataPtr 1) = au (codec.read t (b.dataPtr 1)))
+    (hCon : Dex.read t (b.dataPtr 0) = Dex.read b.sPre (b.dataPtr 0) →
+      Conserves (Dex.read b.sPre (b.dataPtr 0)) → Conserves (du (Dex.read b.sPre (b.dataPtr 0)))) :
+    FrameSlots b 3 5 b.sPre post ∧
+    (b.key 6 = splTokenProgId → (b.acct 3).splOwner = b.key 2 ∨ (b.acct 3).splDelegateOpt = 1) ∧
+    Dex.read t (b.dataPtr 0) = Dex.read b.sPre (b.dataPtr 0) ∧
+    codec.read t (b.dataPtr 1) = codec.read b.sPre (b.dataPtr 1) ∧
+    VaultResult codec b 3 5 4 amount du au hCpi post ∧
+    ((b.acct 1).data.size = portfolioLayout.totalSize.toNat → ∀ j : Nat, j < 8 →
+      Leg.read t (b.dataPtr 1 + 144 + UInt64.ofNat j * 104) =
+        Leg.read b.sPre (b.dataPtr 1 + 144 + UInt64.ofNat j * 104)) := by
+  rcases auth.tokenProgram with hTok | hTok22
+  · have eff := transfer_effect_user b nd hTok hPol hXfer
+    obtain ⟨frameAll, sameS, sameD⟩ := deposit_frame b nd eff tail sub
+    have preD := xfer_keeps_state (svm_codec Dex) nd eff d (by decide) (by decide)
+    have preA := xfer_keeps_state codec nd eff a (by decide) (by decide)
+    dsimp only [Fin.val_zero, Fin.val_one] at preD preA
+    exact ⟨frameGen_to_slots b nd frameAll, fun _ => eff.auth, preD, preA,
+      finalizeGen codec b nd d a hTok eff (by decide) (by decide) frameAll sameS sameD
+        (hd.trans (congrArg du preD)) (ha.trans (congrArg au preA)) (hCon preD),
+      fun hsz j hj => legs_of_transfer nd (Nat.le_of_eq hsz.symm) eff (by decide) (by decide) j hj⟩
+  · obtain ⟨frSlots, hFr, preD, preA, hRes⟩ := deposit_tok22_common codec b nd d a (du := du) (au := au)
+      hTok22 hPol hNe22 hXfer tail sub hd ha hCon
+    exact ⟨frSlots, fun hSpl => absurd (hSpl.symm.trans hTok22) (by decide), preD, preA, hRes,
+      fun hsz j hj => (legs_of_slots_transfer (src := 3) (dst := 5) nd (Nat.le_of_eq hsz.symm)
+        hFr (by decide) (by decide) j hj).trans (readCpi Leg.read b (b.dataPtr 1 + 144 + UInt64.ofNat j * 104))⟩
 private theorem marketTransfers (hB : AgaveTxBounds c metas signers ix)
     {hCpi : VerifyCpiHandler} (hPol : CpiPolicyAgave pid hCpi) (hNe22 : pid ≠ splToken2022ProgId)
     {post : SvmState} :
@@ -999,55 +1036,19 @@ private theorem marketTransfers (hB : AgaveTxBounds c metas signers ix)
     have hlink' := linkKey Market.read Market.dex (j := 1) (nd 0) hlink
     have hPre := pre_gen (svm_codec Market) nd d a fd fa
     have hStRead : Market.readBytes (b.acct 1).data = Market.read b.sPre (b.dataPtr 1) := hPre.stRead
-    rcases auth.tokenProgram with hTok | hTok22
-    · have eff := transfer_effect_user b nd hTok hPol hXfer
-      obtain ⟨frameAll, sameS, sameD⟩ := deposit_frame b nd eff (writes_join fm fdv) (by simp [or_comm])
-      have preD := xfer_keeps_state (svm_codec Dex) nd eff d (by decide) (by decide)
-      have preM := xfer_keeps_state (svm_codec Market) nd eff a (by decide) (by decide)
-      dsimp only [Fin.val_zero, Fin.val_one] at preD preM
-      refine ⟨b, auth, hpos, hlink', ((Bool.or_eq_true _ _).mp hstatus).imp beq_iff_eq.mp beq_iff_eq.mp,
-        fun _ => eff.auth, hPre, ?_⟩
-      first
-        | refine ⟨(finalizeGen (svm_codec Market) b nd d a hTok eff (by decide) (by decide) frameAll sameS sameD
-            (by rw [va, da, midD, preD]) (by
-              change Market.read post (b.dataPtr 1) = _
-              rw [postM, ma, preM])
-            (fun hCon => by
-              rw [da, midD, preD] at ovV
-              rw [midD, preD] at ovD
-              unfold Conserves at hCon ⊢
-              simp only [MathAuto.toNat_add_eq ovD, MathAuto.toNat_add_eq ovV]
-              omega)).1,
-            by rwa [hStRead, ← preM]⟩
-        | exact (finalizeGen (svm_codec Market) b nd d a hTok eff (by decide) (by decide) frameAll sameS sameD
-            (by rw [va, da, midD, preD]) (by
-              change Market.read post (b.dataPtr 1) = _
-              rw [postM, ma, preM])
-            (fun hCon => by
-              rw [da, midD, preD] at ovV
-              rw [midD, preD] at ovD
-              unfold Conserves at hCon ⊢
-              simp only [MathAuto.toNat_add_eq ovD, MathAuto.toNat_add_eq ovV]
-              omega)).1
-    · obtain ⟨frSlots, _, preD, preM, hRes⟩ := deposit_tok22_common (svm_codec Market) b nd d a
-        (du := dNew) (au := mNew) hTok22 hPol hNe22 hXfer (writes_join fm fdv) (by simp [or_comm])
-        (by rw [va, da, midD]) (by
-          change Market.read _ (b.dataPtr 1) = _
-          rw [postM, ma]) (fun hPreD hCon => by
-          rw [da, midD, hPreD] at ovV
-          rw [midD, hPreD] at ovD
-          unfold Conserves at hCon ⊢
-          dsimp only [dNew] at hCon ⊢
-          simp only [MathAuto.toNat_add_eq ovD, MathAuto.toNat_add_eq ovV]
-          omega)
-      dsimp only [Fin.val_zero, Fin.val_one] at preD preM
-      refine ⟨b, auth, hpos, hlink', ((Bool.or_eq_true _ _).mp hstatus).imp beq_iff_eq.mp beq_iff_eq.mp,
-        fun hSpl => absurd (hSpl.symm.trans hTok22) (by decide), hPre, ?_⟩
-      first
-        | refine ⟨hRes.1, ?_⟩
-          rw [hStRead, ← preM]
-          exact ovM
-        | exact hRes.1
+    obtain ⟨_, hAuth, _, preM, hRes, _⟩ := deposit_unified (svm_codec Market) b nd d a (du := dNew) (au := mNew)
+      auth hPol hNe22 hXfer (writes_join fm fdv) (by simp [or_comm]) (by rw [va, da, midD]) (by
+        change Market.read post (b.dataPtr 1) = _
+        rw [postM, ma]) (fun hPreD hCon => by
+        rw [da, midD, hPreD] at ovV
+        rw [midD, hPreD] at ovD
+        unfold Conserves at hCon ⊢
+        dsimp only [dNew] at hCon ⊢
+        simp only [MathAuto.toNat_add_eq ovD, MathAuto.toNat_add_eq ovV]
+        omega)
+    change Market.read t (b.dataPtr 1) = Market.read b.sPre (b.dataPtr 1) at preM
+    refine ⟨b, auth, hpos, hlink', ((Bool.or_eq_true _ _).mp hstatus).imp beq_iff_eq.mp beq_iff_eq.mp, hAuth, hPre, ?_⟩
+    exact ⟨hRes.1, by rwa [hStRead, ← preM]⟩
   case' insurance | buffer =>
     obtain ⟨hnon, hauth, run⟩ := checkedAuthority run
     rw [b.sPreCpi_readPubkey] at hnon
@@ -1217,62 +1218,30 @@ theorem handleDepositCollateral_complete_noWrap (hB : AgaveTxBounds c metas sign
   have midP := a.keep (svm_codec PortfolioHeader) (nd 1) fdc
   dsimp only [Fin.val_zero, Fin.val_one] at postD midP vd cd pd ovV ovC ovP
   have hPre := pre_gen (svm_codec PortfolioHeader) nd d a fd fa
-  rcases auth.tokenProgram with hTok | hTok22
-  · have eff := transfer_effect_user b nd hTok hPol hXfer
-    obtain ⟨frameAll, sameS, sameD⟩ := deposit_frame b nd eff (writes_join fdc fp) (by simp [or_comm])
-    have preD := xfer_keeps_state (svm_codec Dex) nd eff d (by decide) (by decide)
-    have preP := xfer_keeps_state (svm_codec PortfolioHeader) nd eff a (by decide) (by decide)
-    dsimp only [Fin.val_zero, Fin.val_one] at preD preP
-    refine ⟨b, auth, hpos, linkKey PortfolioHeader.read PortfolioHeader.dex (j := 1) (nd 0) hlink,
-      fun _ => eff.auth, hPre, ?_, ?_, ?_⟩
-    · refine finalizeGen (svm_codec PortfolioHeader) b nd d a hTok eff (by decide) (by decide) frameAll sameS sameD
-        ?_ ?_ ?_
-      · rw [postD, cd, vd, preD]
-      · change PortfolioHeader.read post (b.dataPtr 1) = _
-        rw [pd, midP, preP]
-      · intro hCon
-        rw [vd, preD] at ovC
-        rw [preD] at ovV
-        dsimp only at ovC
-        obtain ⟨hV, hC⟩ := deposit_conserves_u64 ovV ovC rfl rfl
-        unfold Conserves at hCon ⊢
-        dsimp only
-        rw [hV, hC]
-        omega
-    · refine commit_legs (core_readback_slots b nd (frameGen_to_slots b nd frameAll) (by decide) (by decide) wa)
-        (Nat.le_of_eq hsz1.symm) fun j hj => ?_
-      have head := legLens.readElem_eq_of_hdr_structWrites aFull.span hj (fun _ hg => (List.mem_singleton.mp hg) ▸
-        Nat.le_of_lt (by decide)) hwp
-      exact head.trans ((legs_of_clean (nd 1) (Nat.le_of_eq hsz1.symm) fdc (by decide) j hj).trans
-        (legs_of_transfer nd (Nat.le_of_eq hsz1.symm) eff (by decide) (by decide) j hj))
-    · rw [midP, preP] at ovP
-      rwa [show PortfolioHeader.readBytes (b.acct 1).data = PortfolioHeader.read b.sPre (b.dataPtr 1) from hPre.stRead]
-  · obtain ⟨frSlots, hFr, preD, preP, hRes⟩ := deposit_tok22_common (svm_codec PortfolioHeader) b nd d a
-      (du := fun d => {d with vaultBalance := d.vaultBalance + byteArrayReadU64 ix 1,
-                              totalCapital := d.totalCapital + byteArrayReadU64 ix 1})
-      (au := fun p => {p with capital := p.capital + byteArrayReadU64 ix 1})
-      hTok22 hPol hNe22 hXfer (writes_join fdc fp) (by simp [or_comm]) (by rw [postD, cd, vd]) (by
-        change PortfolioHeader.read _ (b.dataPtr 1) = _
-        rw [pd, midP]) (fun hPreD hCon => by
-        rw [vd, hPreD] at ovC
-        rw [hPreD] at ovV
-        obtain ⟨hV, hC⟩ := deposit_conserves_u64 ovV (by simpa only using ovC) rfl rfl
-        unfold Conserves at hCon ⊢
-        dsimp only
-        rw [hV, hC]
-        omega)
-    refine ⟨b, auth, hpos, linkKey PortfolioHeader.read PortfolioHeader.dex (j := 1) (nd 0) hlink,
-      fun hSpl => absurd (hSpl.symm.trans hTok22) (by decide), hPre, hRes, ?_, ?_⟩
-    · refine commit_legs (core_readback_slots b nd frSlots (by decide) (by decide) wa) (Nat.le_of_eq hsz1.symm)
-        fun j hj => ?_
-      have head := legLens.readElem_eq_of_hdr_structWrites aFull.span hj (fun _ hg => (List.mem_singleton.mp hg) ▸
-        Nat.le_of_lt (by decide)) hwp
-      exact head.trans ((legs_of_clean (nd 1) (Nat.le_of_eq hsz1.symm) fdc (by decide) j hj).trans
-        ((legs_of_slots_transfer (src := 3) (dst := 5) nd (Nat.le_of_eq hsz1.symm)
-          hFr (by decide) (by decide) j hj).trans (readCpi Leg.read b _)))
-    · dsimp only [Fin.val_zero, Fin.val_one] at preD preP
-      rw [midP, preP] at ovP
-      rwa [show PortfolioHeader.readBytes (b.acct 1).data = PortfolioHeader.read b.sPre (b.dataPtr 1) from hPre.stRead]
+  obtain ⟨frSlots, hAuth, _, preP, hRes, hLegs⟩ := deposit_unified (svm_codec PortfolioHeader) b nd d a
+    (du := fun d => {d with vaultBalance := d.vaultBalance + byteArrayReadU64 ix 1,
+                            totalCapital := d.totalCapital + byteArrayReadU64 ix 1})
+    (au := fun p => {p with capital := p.capital + byteArrayReadU64 ix 1}) auth hPol hNe22
+    hXfer (writes_join fdc fp) (by simp [or_comm]) (by rw [postD, cd, vd]) (by
+      change PortfolioHeader.read post (b.dataPtr 1) = _
+      rw [pd, midP]) (fun hPreD hCon => by
+      rw [vd, hPreD] at ovC
+      rw [hPreD] at ovV
+      obtain ⟨hV, hC⟩ := deposit_conserves_u64 ovV (by simpa only using ovC) rfl rfl
+      unfold Conserves at hCon ⊢
+      dsimp only
+      rw [hV, hC]
+      omega)
+  refine ⟨b, auth, hpos, linkKey PortfolioHeader.read PortfolioHeader.dex (j := 1) (nd 0) hlink,
+    hAuth, hPre, hRes, ?_, ?_⟩
+  · refine commit_legs (core_readback_slots b nd frSlots (by decide) (by decide) wa) (Nat.le_of_eq hsz1.symm)
+      fun j hj => ?_
+    have head := legLens.readElem_eq_of_hdr_structWrites aFull.span hj (fun _ hg => (List.mem_singleton.mp hg) ▸
+      Nat.le_of_lt (by decide)) hwp
+    exact head.trans ((legs_of_clean (nd 1) (Nat.le_of_eq hsz1.symm) fdc (by decide) j hj).trans (hLegs hsz1 j hj))
+  · change PortfolioHeader.read t (b.dataPtr 1) = PortfolioHeader.read b.sPre (b.dataPtr 1) at preP
+    rw [midP, preP] at ovP
+    rwa [show PortfolioHeader.readBytes (b.acct 1).data = PortfolioHeader.read b.sPre (b.dataPtr 1) from hPre.stRead]
 theorem handleDepositCollateral_complete (hB : AgaveTxBounds c metas signers ix)
     {hCpi : VerifyCpiHandler} (hPol : CpiPolicyAgave pid hCpi) (hNe22 : pid ≠ splToken2022ProgId)
     {post : SvmState}

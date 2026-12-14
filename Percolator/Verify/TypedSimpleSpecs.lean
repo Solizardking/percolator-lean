@@ -666,7 +666,9 @@ private theorem initVaultCpis (b : Lifecycle.InitDexAccs.Bundle c metas signers 
   have W2 : MemStackOr b.tx.sPre s2 W := W1.trans_same (toW allocFr fun _ hx => by
     change inSpanNat (b.tx.slotPtr 3 + 80) 8 _ ∨ inSpanNat (b.tx.slotPtr 3 + 88) 165 _ at hx
     simp only [inSpanNat, inSpan, UInt64.reduceToNat, h80, h88] at hx ⊢
-    rcases hx with h | h <;> omega)
+    rcases hx with h | h
+    · omega
+    · omega)
   have sp2' : s2.stackSp.toNat = top.stackSp.toNat - 200 := by rw [sp2, u64_sub_toNat_noWrap (by omega), n200]
   obtain ⟨sp3, _, h3, _, s3Own, _, assignFr⟩ := systemAssignSigned_memStackOr hPol (h2.trans hH1)
     (by omega) (by omega) i5.1 (by omega) (keyAt W2 5 (by decide) |>.trans sysKey) i3.1 (by omega)

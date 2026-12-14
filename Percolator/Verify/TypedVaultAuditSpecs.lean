@@ -22,11 +22,34 @@ private theorem bind_ok {α β : Type} {m : SolanaM α} {f : α → SolanaM β}
   unfold SolanaM.bind
   rw [h]
 
-private theorem peel_ok_err {α β : Type} {m : SolanaM α} {f : α → SolanaM β}
-    {a : α} {s t u : SvmState} {c : UInt64}
-    (hm : m s = .ok a t) (h : (m >>= f) s = .err c u) : f a t = .err c u := by
-  rw [bind_ok hm] at h
-  exact h
+private theorem req_eq_ok {α : Type} [BEq α] [LawfulBEq α] {a b : α} {err : UInt64}
+    {s : SvmState} (h : a = b) : SolanaM.require (a == b) err s = .ok () s :=
+  require_succeeds _ _ s (h ▸ beq_self_eq_true _)
+
+local macro "legPrefix " mktCur:ident lp:ident perc:ident s:ident
+    hnd:ident hkey:ident hown:ident hlen:ident hmag:ident hk:ident : tactic =>
+  `(tactic| (
+    have h1 : PercolatorVault.requireNonDup $mktCur $s = .ok () $s := by
+      unfold PercolatorVault.requireNonDup
+      exact (bind_ok_iff ..).mpr ⟨SvmState.readU8 $s $mktCur, $s, rfl, req_eq_ok $hnd⟩
+    have h2 : pubkeyEq (keyPtr $mktCur) ($lp + LegOff.market) $s =
+        .ok (decide (readPubkey $s (keyPtr $mktCur) = readPubkey $s ($lp + LegOff.market))) $s :=
+      (pubkeyEq_ok_iff _ _ _ $s $s).mpr ⟨rfl, rfl⟩
+    have h3 : pubkeyEq (ownerPtr $mktCur) $perc $s =
+        .ok (decide (readPubkey $s (ownerPtr $mktCur) = readPubkey $s $perc)) $s :=
+      (pubkeyEq_ok_iff _ _ _ $s $s).mpr ⟨rfl, rfl⟩
+    unfold verifyLegMarketEntryKLoop
+    simp only [show ((1 : UInt64) > 0) = true from by decide, ↓reduceDIte]
+    rw [bind_ok h1, bind_ok h2, ($hkey)]
+    simp only [decide_eq_true_eq, ↓reduceIte]
+    rw [bind_ok h3, ($hown), bind_ok (require_succeeds _ _ $s (by simp)),
+      bind_ok (rfl : AccountView.dataLen $mktCur $s = .ok _ $s), bind_ok (req_eq_ok $hlen),
+      bind_ok (rfl : loadU32 (dataPtr $mktCur) MktOff.magic $s = .ok _ $s), bind_ok (req_eq_ok $hmag),
+      bind_ok (rfl : loadU8 $lp LegOff.side $s = .ok _ $s),
+      bind_ok (rfl : loadU64 (dataPtr $mktCur) _ $s = .ok _ $s),
+      bind_ok (rfl : loadU64 $lp LegOff.entryK $s = .ok _ $s), bind_ok (req_eq_ok $hk),
+      bind_ok (rfl : loadU64 (dataPtr $mktCur) MktOff.lastOracleSlot $s = .ok _ $s),
+      bind_ok (rfl : loadU8 (dataPtr $mktCur) MktOff.status $s = .ok _ $s)]))
 
 private theorem legStrictErr {mktCur lp perc curSlot : UInt64} {s : SvmState} {mode : UInt8}
     (hnd : s.mem mktCur = ABI.nonDupMarker)
@@ -41,208 +64,14 @@ private theorem legStrictErr {mktCur lp perc curSlot : UInt64} {s : SvmState} {m
       s.readU8 (dataPtr mktCur + MktOff.status) == STATUS_ACTIVE)) = true)
     (hstale : s.readU64 (dataPtr mktCur + MktOff.lastOracleSlot) ≠ curSlot) :
     verifyLegMarketEntryKLoop mktCur lp perc curSlot 1 mode s = .err PErr.oracleStale s := by
-  have hbeq : (s.readU64 (dataPtr mktCur + MktOff.lastOracleSlot) == curSlot) = false :=
-    beq_eq_false_iff_ne.mpr hstale
-  have hnd8 : s.readU8 mktCur = ABI.nonDupMarker := hnd
-  have h1 : PercolatorVault.requireNonDup mktCur s = .ok () s := by
-    unfold PercolatorVault.requireNonDup
-    rw [bind_ok_iff]
-    refine ⟨s.readU8 mktCur, s, rfl, ?_⟩
-    apply require_succeeds
-    rw [hnd8]
-    exact beq_self_eq_true _
-  have h2 : pubkeyEq (keyPtr mktCur) (lp + LegOff.market) s =
-      .ok (decide (readPubkey s (keyPtr mktCur) = readPubkey s (lp + LegOff.market))) s :=
-    (pubkeyEq_ok_iff _ _ _ s s).mpr ⟨rfl, rfl⟩
-  have h3 : pubkeyEq (ownerPtr mktCur) perc s =
-      .ok (decide (readPubkey s (ownerPtr mktCur) = readPubkey s perc)) s :=
-    (pubkeyEq_ok_iff _ _ _ s s).mpr ⟨rfl, rfl⟩
-  have h4 : AccountView.dataLen mktCur s = .ok (s.readU64 (mktCur + ABI.accDataLenOffset)) s := rfl
-  have h5 : loadU32 (dataPtr mktCur) MktOff.magic s =
-      .ok (s.readU32 (dataPtr mktCur + MktOff.magic)) s := rfl
-  have h6 : loadU8 lp LegOff.side s = .ok (s.readU8 (lp + LegOff.side)) s := rfl
-  have h7 : loadU64 lp LegOff.entryK s = .ok (s.readU64 (lp + LegOff.entryK)) s := rfl
-  have h8 : loadU64 (dataPtr mktCur) MktOff.lastOracleSlot s =
-      .ok (s.readU64 (dataPtr mktCur + MktOff.lastOracleSlot)) s := rfl
-  have h9 : loadU8 (dataPtr mktCur) MktOff.status s =
-      .ok (s.readU8 (dataPtr mktCur + MktOff.status)) s := rfl
-  have hreq : SolanaM.require (s.readU64 (dataPtr mktCur + MktOff.lastOracleSlot) == curSlot)
-      PErr.oracleStale s = .err PErr.oracleStale s := by
-    unfold SolanaM.require SolanaM.fail
-    rw [hbeq]
-    rfl
-  unfold verifyLegMarketEntryKLoop
-  simp only [show ((1 : UInt64) > 0) = true from by decide, ↓reduceDIte]
-  rw [bind_ok h1, bind_ok h2, hkey]
-  simp only [decide_eq_true_eq, ↓reduceIte]
-  rw [bind_ok h3, hown]
-  rw [bind_ok (require_succeeds _ _ s (by simp)), bind_ok h4]
-  have hlenOk : SolanaM.require (s.readU64 (mktCur + ABI.accDataLenOffset) == MktOff.size)
-      Err.invalidAccountData s = .ok () s := by
-    apply require_succeeds
-    rw [hlen]
-    exact beq_self_eq_true _
-  rw [bind_ok hlenOk, bind_ok h5]
-  have hmagOk : SolanaM.require (s.readU32 (dataPtr mktCur + MktOff.magic) == MAGIC_MARKET)
-      PErr.invalidMagic s = .ok () s := by
-    apply require_succeeds
-    rw [hmag]
-    exact beq_self_eq_true _
-  rw [bind_ok hmagOk, bind_ok h6]
-  have h10 : loadU64 (dataPtr mktCur)
-      (if (s.readU8 (lp + LegOff.side) == SIDE_LONG) = true then MktOff.kLong else MktOff.kShort) s =
-      .ok (s.readU64 (dataPtr mktCur +
-        (if (s.readU8 (lp + LegOff.side) == SIDE_LONG) = true then MktOff.kLong else MktOff.kShort))) s := rfl
-  rw [bind_ok h10, bind_ok h7]
-  have hkOk : SolanaM.require (s.readU64 (lp + LegOff.entryK) ==
-      s.readU64 (dataPtr mktCur +
-        (if (s.readU8 (lp + LegOff.side) == SIDE_LONG) = true then MktOff.kLong else MktOff.kShort)))
-      PErr.stalePortfolioLeg s = .ok () s := by
-    apply require_succeeds
-    rw [hk]
-    exact beq_self_eq_true _
-  rw [bind_ok hkOk, bind_ok h8, bind_ok h9]
+  legPrefix mktCur lp perc s hnd hkey hown hlen hmag hk
   simp only [hstrict, ↓reduceIte]
-  exact bind_err hreq
+  exact bind_err (by
+    unfold SolanaM.require SolanaM.fail
+    rw [beq_eq_false_iff_ne.mpr hstale]
+    rfl)
 
-private theorem legLaxOk {mktCur lp perc curSlot : UInt64} {s : SvmState} {mode : UInt8}
-    (hnd : s.mem mktCur = ABI.nonDupMarker)
-    (hkey : readPubkey s (keyPtr mktCur) = readPubkey s (lp + LegOff.market))
-    (hown : readPubkey s (ownerPtr mktCur) = readPubkey s perc)
-    (hlen : s.readU64 (mktCur + ABI.accDataLenOffset) = MktOff.size)
-    (hmag : s.readU32 (dataPtr mktCur + MktOff.magic) = MAGIC_MARKET)
-    (hk : s.readU64 (lp + LegOff.entryK) =
-      s.readU64 (dataPtr mktCur +
-        (if (s.readU8 (lp + LegOff.side) == SIDE_LONG) = true then MktOff.kLong else MktOff.kShort)))
-    (hlax : (mode == 1 || (mode == 2 &&
-      s.readU8 (dataPtr mktCur + MktOff.status) == STATUS_ACTIVE)) = false)
-    (hstale : s.readU64 (dataPtr mktCur + MktOff.lastOracleSlot) ≠ curSlot)
-    (hrawSide : s.readU64 (dataPtr mktCur +
-      (if (s.readU8 (lp + LegOff.side) == SIDE_LONG) = true then MktOff.rawBasisLong
-       else MktOff.rawBasisShort)) = 0)
-    (hrawB : s.readU64 (lp + LegOff.rawBasis) = 0)
-    (hcache : s.readU64 (lp + LegOff.cachedMm) = 0) :
-    verifyLegMarketEntryKLoop mktCur lp perc curSlot 1 mode s = .ok () s := by
-  have hbne : (s.readU64 (dataPtr mktCur + MktOff.lastOracleSlot) != curSlot) = true := by
-    rw [bne_iff_ne]
-    exact hstale
-  have hnd8 : s.readU8 mktCur = ABI.nonDupMarker := hnd
-  have h1 : PercolatorVault.requireNonDup mktCur s = .ok () s := by
-    unfold PercolatorVault.requireNonDup
-    rw [bind_ok_iff]
-    refine ⟨s.readU8 mktCur, s, rfl, ?_⟩
-    apply require_succeeds
-    rw [hnd8]
-    exact beq_self_eq_true _
-  have h2 : pubkeyEq (keyPtr mktCur) (lp + LegOff.market) s =
-      .ok (decide (readPubkey s (keyPtr mktCur) = readPubkey s (lp + LegOff.market))) s :=
-    (pubkeyEq_ok_iff _ _ _ s s).mpr ⟨rfl, rfl⟩
-  have h3 : pubkeyEq (ownerPtr mktCur) perc s =
-      .ok (decide (readPubkey s (ownerPtr mktCur) = readPubkey s perc)) s :=
-    (pubkeyEq_ok_iff _ _ _ s s).mpr ⟨rfl, rfl⟩
-  have h4 : AccountView.dataLen mktCur s = .ok (s.readU64 (mktCur + ABI.accDataLenOffset)) s := rfl
-  have h5 : loadU32 (dataPtr mktCur) MktOff.magic s =
-      .ok (s.readU32 (dataPtr mktCur + MktOff.magic)) s := rfl
-  have h6 : loadU8 lp LegOff.side s = .ok (s.readU8 (lp + LegOff.side)) s := rfl
-  have h7 : loadU64 lp LegOff.entryK s = .ok (s.readU64 (lp + LegOff.entryK)) s := rfl
-  have h8 : loadU64 (dataPtr mktCur) MktOff.lastOracleSlot s =
-      .ok (s.readU64 (dataPtr mktCur + MktOff.lastOracleSlot)) s := rfl
-  have h9 : loadU8 (dataPtr mktCur) MktOff.status s =
-      .ok (s.readU8 (dataPtr mktCur + MktOff.status)) s := rfl
-  have hpost : loadU8 lp LegOff.postOracle s = .ok (s.readU8 (lp + LegOff.postOracle)) s := rfl
-  have hraw : loadU64 lp LegOff.rawBasis s = .ok (s.readU64 (lp + LegOff.rawBasis)) s := rfl
-  have hmark : loadU64 (dataPtr mktCur) MktOff.markPrice s =
-      .ok (s.readU64 (dataPtr mktCur + MktOff.markPrice)) s := rfl
-  have hmm : loadU64 (dataPtr mktCur) MktOff.mmBps s =
-      .ok (s.readU64 (dataPtr mktCur + MktOff.mmBps)) s := rfl
-  have hmin : loadU64 (dataPtr mktCur) MktOff.minMm s =
-      .ok (s.readU64 (dataPtr mktCur + MktOff.minMm)) s := rfl
-  have hcacheL : loadU64 lp LegOff.cachedMm s = .ok (s.readU64 (lp + LegOff.cachedMm)) s := rfl
-  unfold verifyLegMarketEntryKLoop
-  simp only [show ((1 : UInt64) > 0) = true from by decide, ↓reduceDIte]
-  rw [bind_ok h1, bind_ok h2, hkey]
-  simp only [decide_eq_true_eq, ↓reduceIte]
-  rw [bind_ok h3, hown]
-  rw [bind_ok (require_succeeds _ _ s (by simp)), bind_ok h4]
-  have hlenOk : SolanaM.require (s.readU64 (mktCur + ABI.accDataLenOffset) == MktOff.size)
-      Err.invalidAccountData s = .ok () s := by
-    apply require_succeeds
-    rw [hlen]
-    exact beq_self_eq_true _
-  rw [bind_ok hlenOk, bind_ok h5]
-  have hmagOk : SolanaM.require (s.readU32 (dataPtr mktCur + MktOff.magic) == MAGIC_MARKET)
-      PErr.invalidMagic s = .ok () s := by
-    apply require_succeeds
-    rw [hmag]
-    exact beq_self_eq_true _
-  rw [bind_ok hmagOk, bind_ok h6]
-  have h10 : loadU64 (dataPtr mktCur)
-      (if (s.readU8 (lp + LegOff.side) == SIDE_LONG) = true then MktOff.kLong else MktOff.kShort) s =
-      .ok (s.readU64 (dataPtr mktCur +
-        (if (s.readU8 (lp + LegOff.side) == SIDE_LONG) = true then MktOff.kLong else MktOff.kShort))) s := rfl
-  rw [bind_ok h10, bind_ok h7]
-  have hkOk : SolanaM.require (s.readU64 (lp + LegOff.entryK) ==
-      s.readU64 (dataPtr mktCur +
-        (if (s.readU8 (lp + LegOff.side) == SIDE_LONG) = true then MktOff.kLong else MktOff.kShort)))
-      PErr.stalePortfolioLeg s = .ok () s := by
-    apply require_succeeds
-    rw [hk]
-    exact beq_self_eq_true _
-  rw [bind_ok hkOk, bind_ok h8, bind_ok h9]
-  simp only [hlax, Bool.false_eq_true, ↓reduceIte]
-  rw [bind_ok hpost]
-  have hcond : (s.readU64 (dataPtr mktCur + MktOff.lastOracleSlot) != curSlot ||
-      s.readU8 (lp + LegOff.postOracle) == 1) = true := by
-    rw [hbne]
-    rfl
-  rw [bind_ok (require_succeeds _ _ s hcond), bind_ok hraw]
-  have h11 : loadU64 (dataPtr mktCur)
-      (if (s.readU8 (lp + LegOff.side) == SIDE_LONG) = true then MktOff.oiLong else MktOff.oiShort) s =
-      .ok (s.readU64 (dataPtr mktCur +
-        (if (s.readU8 (lp + LegOff.side) == SIDE_LONG) = true then MktOff.oiLong else MktOff.oiShort))) s := rfl
-  have h12 : loadU64 (dataPtr mktCur)
-      (if (s.readU8 (lp + LegOff.side) == SIDE_LONG) = true then MktOff.rawBasisLong
-       else MktOff.rawBasisShort) s =
-      .ok (s.readU64 (dataPtr mktCur +
-        (if (s.readU8 (lp + LegOff.side) == SIDE_LONG) = true then MktOff.rawBasisLong
-         else MktOff.rawBasisShort))) s := rfl
-  rw [bind_ok h11, bind_ok h12, bind_ok hmark, bind_ok hmm, bind_ok hmin]
-  have hrawSideB : (s.readU64 (dataPtr mktCur +
-      (if (s.readU8 (lp + LegOff.side) == SIDE_LONG) = true then MktOff.rawBasisLong
-       else MktOff.rawBasisShort)) == 0) = true := by
-    rw [hrawSide]
-    exact beq_self_eq_true _
-  simp only [hrawSideB, ↓reduceIte]
-  have hpure0 : (pure (0 : UInt64) : SolanaM UInt64) s = .ok 0 s := rfl
-  rw [bind_ok hpure0]
-  have hmargin : pvComputeMarginWithAdlFloor 0
-      (s.readU64 (dataPtr mktCur +
-        (if (s.readU8 (lp + LegOff.side) == SIDE_LONG) = true then MktOff.oiLong else MktOff.oiShort)))
-      (s.readU64 (dataPtr mktCur +
-        (if (s.readU8 (lp + LegOff.side) == SIDE_LONG) = true then MktOff.rawBasisLong
-         else MktOff.rawBasisShort)))
-      (s.readU64 (dataPtr mktCur + MktOff.markPrice))
-      (s.readU64 (dataPtr mktCur + MktOff.mmBps))
-      (s.readU64 (dataPtr mktCur + MktOff.minMm)) s = .ok 0 s := by
-    unfold pvComputeMarginWithAdlFloor
-    simp
-  rw [bind_ok hmargin]
-  have hexp : (if (s.readU64 (lp + LegOff.rawBasis) > 0 &&
-      (0 : UInt64) < s.readU64 (dataPtr mktCur + MktOff.minMm)) then
-      s.readU64 (dataPtr mktCur + MktOff.minMm) else 0) = 0 := by
-    rw [hrawB]
-    simp
-  simp only [hexp]
-  rw [bind_ok hcacheL]
-  have hcacheOk : SolanaM.require (s.readU64 (lp + LegOff.cachedMm) == 0)
-      PErr.stalePortfolioLeg s = .ok () s := by
-    apply require_succeeds
-    rw [hcache]
-    exact beq_self_eq_true _
-  rw [bind_ok hcacheOk]
-  rfl
-
-private theorem legLaxOkGen {mktCur lp perc curSlot effRaw expMm0 : UInt64} {s : SvmState}
+private theorem legLaxOkCore {mktCur lp perc curSlot effRaw expMm0 : UInt64} {s : SvmState}
     {mode : UInt8}
     (hnd : s.mem mktCur = ABI.nonDupMarker)
     (hkey : readPubkey s (keyPtr mktCur) = readPubkey s (lp + LegOff.market))
@@ -255,12 +84,6 @@ private theorem legLaxOkGen {mktCur lp perc curSlot effRaw expMm0 : UInt64} {s :
     (hlax : (mode == 1 || (mode == 2 &&
       s.readU8 (dataPtr mktCur + MktOff.status) == STATUS_ACTIVE)) = false)
     (hstale : s.readU64 (dataPtr mktCur + MktOff.lastOracleSlot) ≠ curSlot)
-    (hrawSidePos : 0 < (s.readU64 (dataPtr mktCur +
-      (if (s.readU8 (lp + LegOff.side) == SIDE_LONG) = true then MktOff.rawBasisLong
-       else MktOff.rawBasisShort))).toNat)
-    (_hoiPos : 0 < (s.readU64 (dataPtr mktCur +
-      (if (s.readU8 (lp + LegOff.side) == SIDE_LONG) = true then MktOff.oiLong
-       else MktOff.oiShort))).toNat)
     (hEff : (if (s.readU64 (dataPtr mktCur +
         (if (s.readU8 (lp + LegOff.side) == SIDE_LONG) = true then MktOff.rawBasisLong
          else MktOff.rawBasisShort)) == 0) then pure 0
@@ -288,117 +111,71 @@ private theorem legLaxOkGen {mktCur lp perc curSlot effRaw expMm0 : UInt64} {s :
           expMm0 < s.readU64 (dataPtr mktCur + MktOff.minMm))
         then s.readU64 (dataPtr mktCur + MktOff.minMm) else expMm0)) :
     verifyLegMarketEntryKLoop mktCur lp perc curSlot 1 mode s = .ok () s := by
-  have hbne : (s.readU64 (dataPtr mktCur + MktOff.lastOracleSlot) != curSlot) = true := by
-    rw [bne_iff_ne]
-    exact hstale
-  have hnd8 : s.readU8 mktCur = ABI.nonDupMarker := hnd
-  have h1 : PercolatorVault.requireNonDup mktCur s = .ok () s := by
-    unfold PercolatorVault.requireNonDup
-    rw [bind_ok_iff]
-    refine ⟨s.readU8 mktCur, s, rfl, ?_⟩
-    apply require_succeeds
-    rw [hnd8]
-    exact beq_self_eq_true _
-  have h2 : pubkeyEq (keyPtr mktCur) (lp + LegOff.market) s =
-      .ok (decide (readPubkey s (keyPtr mktCur) = readPubkey s (lp + LegOff.market))) s :=
-    (pubkeyEq_ok_iff _ _ _ s s).mpr ⟨rfl, rfl⟩
-  have h3 : pubkeyEq (ownerPtr mktCur) perc s =
-      .ok (decide (readPubkey s (ownerPtr mktCur) = readPubkey s perc)) s :=
-    (pubkeyEq_ok_iff _ _ _ s s).mpr ⟨rfl, rfl⟩
-  have h4 : AccountView.dataLen mktCur s = .ok (s.readU64 (mktCur + ABI.accDataLenOffset)) s := rfl
-  have h5 : loadU32 (dataPtr mktCur) MktOff.magic s =
-      .ok (s.readU32 (dataPtr mktCur + MktOff.magic)) s := rfl
-  have h6 : loadU8 lp LegOff.side s = .ok (s.readU8 (lp + LegOff.side)) s := rfl
-  have h7 : loadU64 lp LegOff.entryK s = .ok (s.readU64 (lp + LegOff.entryK)) s := rfl
-  have h8 : loadU64 (dataPtr mktCur) MktOff.lastOracleSlot s =
-      .ok (s.readU64 (dataPtr mktCur + MktOff.lastOracleSlot)) s := rfl
-  have h9 : loadU8 (dataPtr mktCur) MktOff.status s =
-      .ok (s.readU8 (dataPtr mktCur + MktOff.status)) s := rfl
-  have hpost : loadU8 lp LegOff.postOracle s = .ok (s.readU8 (lp + LegOff.postOracle)) s := rfl
-  have hraw : loadU64 lp LegOff.rawBasis s = .ok (s.readU64 (lp + LegOff.rawBasis)) s := rfl
-  have hmark : loadU64 (dataPtr mktCur) MktOff.markPrice s =
-      .ok (s.readU64 (dataPtr mktCur + MktOff.markPrice)) s := rfl
-  have hmm : loadU64 (dataPtr mktCur) MktOff.mmBps s =
-      .ok (s.readU64 (dataPtr mktCur + MktOff.mmBps)) s := rfl
-  have hmin : loadU64 (dataPtr mktCur) MktOff.minMm s =
-      .ok (s.readU64 (dataPtr mktCur + MktOff.minMm)) s := rfl
-  have hcacheL : loadU64 lp LegOff.cachedMm s = .ok (s.readU64 (lp + LegOff.cachedMm)) s := rfl
-  unfold verifyLegMarketEntryKLoop
-  simp only [show ((1 : UInt64) > 0) = true from by decide, ↓reduceDIte]
-  rw [bind_ok h1, bind_ok h2, hkey]
-  simp only [decide_eq_true_eq, ↓reduceIte]
-  rw [bind_ok h3, hown]
-  rw [bind_ok (require_succeeds _ _ s (by simp)), bind_ok h4]
-  have hlenOk : SolanaM.require (s.readU64 (mktCur + ABI.accDataLenOffset) == MktOff.size)
-      Err.invalidAccountData s = .ok () s := by
-    apply require_succeeds
-    rw [hlen]
-    exact beq_self_eq_true _
-  rw [bind_ok hlenOk, bind_ok h5]
-  have hmagOk : SolanaM.require (s.readU32 (dataPtr mktCur + MktOff.magic) == MAGIC_MARKET)
-      PErr.invalidMagic s = .ok () s := by
-    apply require_succeeds
-    rw [hmag]
-    exact beq_self_eq_true _
-  rw [bind_ok hmagOk, bind_ok h6]
-  have h10 : loadU64 (dataPtr mktCur)
-      (if (s.readU8 (lp + LegOff.side) == SIDE_LONG) = true then MktOff.kLong else MktOff.kShort) s =
-      .ok (s.readU64 (dataPtr mktCur +
-        (if (s.readU8 (lp + LegOff.side) == SIDE_LONG) = true then MktOff.kLong else MktOff.kShort))) s := rfl
-  rw [bind_ok h10, bind_ok h7]
-  have hkOk : SolanaM.require (s.readU64 (lp + LegOff.entryK) ==
-      s.readU64 (dataPtr mktCur +
-        (if (s.readU8 (lp + LegOff.side) == SIDE_LONG) = true then MktOff.kLong else MktOff.kShort)))
-      PErr.stalePortfolioLeg s = .ok () s := by
-    apply require_succeeds
-    rw [hk]
-    exact beq_self_eq_true _
-  rw [bind_ok hkOk, bind_ok h8, bind_ok h9]
+  legPrefix mktCur lp perc s hnd hkey hown hlen hmag hk
   simp only [hlax, Bool.false_eq_true, ↓reduceIte]
-  rw [bind_ok hpost]
   have hcond : (s.readU64 (dataPtr mktCur + MktOff.lastOracleSlot) != curSlot ||
       s.readU8 (lp + LegOff.postOracle) == 1) = true := by
-    rw [hbne]
+    rw [bne_iff_ne.mpr hstale]
     rfl
-  rw [bind_ok (require_succeeds _ _ s hcond), bind_ok hraw]
-  have h11 : loadU64 (dataPtr mktCur)
-      (if (s.readU8 (lp + LegOff.side) == SIDE_LONG) = true then MktOff.oiLong else MktOff.oiShort) s =
-      .ok (s.readU64 (dataPtr mktCur +
-        (if (s.readU8 (lp + LegOff.side) == SIDE_LONG) = true then MktOff.oiLong else MktOff.oiShort))) s := rfl
-  have h12 : loadU64 (dataPtr mktCur)
+  rw [bind_ok (rfl : loadU8 lp LegOff.postOracle s = .ok _ s),
+    bind_ok (require_succeeds _ _ s hcond),
+    bind_ok (rfl : loadU64 lp LegOff.rawBasis s = .ok _ s),
+    bind_ok (rfl : loadU64 (dataPtr mktCur) _ s = .ok _ s),
+    bind_ok (rfl : loadU64 (dataPtr mktCur) _ s = .ok _ s),
+    bind_ok (rfl : loadU64 (dataPtr mktCur) MktOff.markPrice s = .ok _ s),
+    bind_ok (rfl : loadU64 (dataPtr mktCur) MktOff.mmBps s = .ok _ s),
+    bind_ok (rfl : loadU64 (dataPtr mktCur) MktOff.minMm s = .ok _ s)]
+  by_cases h0 : (s.readU64 (dataPtr mktCur +
       (if (s.readU8 (lp + LegOff.side) == SIDE_LONG) = true then MktOff.rawBasisLong
-       else MktOff.rawBasisShort) s =
-      .ok (s.readU64 (dataPtr mktCur +
+       else MktOff.rawBasisShort)) == 0) = true
+  · simp only [h0, ↓reduceIte] at hEff ⊢
+    rw [bind_ok hEff, bind_ok hMm, bind_ok (rfl : loadU64 lp LegOff.cachedMm s = .ok _ s),
+      bind_ok (req_eq_ok hCached)]
+    rfl
+  · have h0f : (s.readU64 (dataPtr mktCur +
         (if (s.readU8 (lp + LegOff.side) == SIDE_LONG) = true then MktOff.rawBasisLong
-         else MktOff.rawBasisShort))) s := rfl
-  rw [bind_ok h11, bind_ok h12, bind_ok hmark, bind_ok hmm, bind_ok hmin]
-  have hrawNe : (s.readU64 (dataPtr mktCur +
+         else MktOff.rawBasisShort)) == 0) = false := Bool.eq_false_iff.mpr h0
+    simp only [h0f, Bool.false_eq_true, ↓reduceIte] at hEff ⊢
+    by_cases hge : s.readU64 (dataPtr mktCur +
+        (if (s.readU8 (lp + LegOff.side) == SIDE_LONG) = true then MktOff.oiLong
+         else MktOff.oiShort)) >= s.readU64 (dataPtr mktCur +
+        (if (s.readU8 (lp + LegOff.side) == SIDE_LONG) = true then MktOff.rawBasisLong
+         else MktOff.rawBasisShort))
+    · simp only [hge, ↓reduceIte] at hEff ⊢
+      rw [bind_ok hEff, bind_ok hMm, bind_ok (rfl : loadU64 lp LegOff.cachedMm s = .ok _ s),
+        bind_ok (req_eq_ok hCached)]
+      rfl
+    · simp only [hge, ↓reduceIte] at hEff ⊢
+      rw [bind_ok hEff, bind_ok hMm, bind_ok (rfl : loadU64 lp LegOff.cachedMm s = .ok _ s),
+        bind_ok (req_eq_ok hCached)]
+      rfl
+
+private theorem legLaxOk {mktCur lp perc curSlot : UInt64} {s : SvmState} {mode : UInt8}
+    (hnd : s.mem mktCur = ABI.nonDupMarker)
+    (hkey : readPubkey s (keyPtr mktCur) = readPubkey s (lp + LegOff.market))
+    (hown : readPubkey s (ownerPtr mktCur) = readPubkey s perc)
+    (hlen : s.readU64 (mktCur + ABI.accDataLenOffset) = MktOff.size)
+    (hmag : s.readU32 (dataPtr mktCur + MktOff.magic) = MAGIC_MARKET)
+    (hk : s.readU64 (lp + LegOff.entryK) =
+      s.readU64 (dataPtr mktCur +
+        (if (s.readU8 (lp + LegOff.side) == SIDE_LONG) = true then MktOff.kLong else MktOff.kShort)))
+    (hlax : (mode == 1 || (mode == 2 &&
+      s.readU8 (dataPtr mktCur + MktOff.status) == STATUS_ACTIVE)) = false)
+    (hstale : s.readU64 (dataPtr mktCur + MktOff.lastOracleSlot) ≠ curSlot)
+    (hrawSide : s.readU64 (dataPtr mktCur +
       (if (s.readU8 (lp + LegOff.side) == SIDE_LONG) = true then MktOff.rawBasisLong
-       else MktOff.rawBasisShort)) == 0) = false := by
-    apply beq_eq_false_iff_ne.mpr
-    intro hz
-    rw [hz] at hrawSidePos
-    simp at hrawSidePos
-  simp only [hrawNe, Bool.false_eq_true, ↓reduceIte] at hEff ⊢
-  have hcacheOk : SolanaM.require (s.readU64 (lp + LegOff.cachedMm) ==
-      (if (s.readU64 (lp + LegOff.rawBasis) > 0 &&
-          expMm0 < s.readU64 (dataPtr mktCur + MktOff.minMm))
-        then s.readU64 (dataPtr mktCur + MktOff.minMm) else expMm0))
-      PErr.stalePortfolioLeg s = .ok () s := by
-    apply require_succeeds
-    rw [hCached]
-    exact beq_self_eq_true _
-  by_cases hge : s.readU64 (dataPtr mktCur +
-      (if (s.readU8 (lp + LegOff.side) == SIDE_LONG) = true then MktOff.oiLong
-       else MktOff.oiShort)) >= s.readU64 (dataPtr mktCur +
-      (if (s.readU8 (lp + LegOff.side) == SIDE_LONG) = true then MktOff.rawBasisLong
-       else MktOff.rawBasisShort))
-  · simp only [hge, ↓reduceIte] at hEff ⊢
-    rw [bind_ok hEff, bind_ok hMm, bind_ok hcacheL, bind_ok hcacheOk]
-    rfl
-  · simp only [hge, ↓reduceIte] at hEff ⊢
-    rw [bind_ok hEff, bind_ok hMm, bind_ok hcacheL, bind_ok hcacheOk]
-    rfl
+       else MktOff.rawBasisShort)) = 0)
+    (hrawB : s.readU64 (lp + LegOff.rawBasis) = 0)
+    (hcache : s.readU64 (lp + LegOff.cachedMm) = 0) :
+    verifyLegMarketEntryKLoop mktCur lp perc curSlot 1 mode s = .ok () s :=
+  legLaxOkCore (effRaw := 0) (expMm0 := 0) hnd hkey hown hlen hmag hk hlax hstale
+    (by
+      rw [hrawSide]
+      rfl)
+    (by
+      unfold pvComputeMarginWithAdlFloor
+      simp)
+    (by simp [hrawB, hcache])
 
 theorem verifyLeg_mode1_rejects_stale {mktCur lp perc curSlot : UInt64} {s : SvmState}
     (hnd : s.mem mktCur = ABI.nonDupMarker)
@@ -528,13 +305,14 @@ theorem verifyLeg_mode2_winddown_allows_stale_gen {mktCur lp perc curSlot effRaw
           expMm0 < s.readU64 (dataPtr mktCur + MktOff.minMm))
         then s.readU64 (dataPtr mktCur + MktOff.minMm) else expMm0)) :
     verifyLegMarketEntryKLoop mktCur lp perc curSlot 1 2 s = .ok () s :=
-  legLaxOkGen hnd hkey hown hlen hmag hk (by
+  let _ := And.intro hrawSidePos hoiPos
+  legLaxOkCore hnd hkey hown hlen hmag hk (by
     have h1 : ((2 : UInt8) == 1) = false := by decide
     have h2 : ((2 : UInt8) == 2) = true := by decide
     have h3 : (s.readU8 (dataPtr mktCur + MktOff.status) == STATUS_ACTIVE) = false :=
       beq_eq_false_iff_ne.mpr hwind
     rw [h1, h2, h3]
-    rfl) hstale hrawSidePos hoiPos hEff hMm hCached
+    rfl) hstale hEff hMm hCached
 
 theorem verifyLeg_mode0_allows_stale_gen {mktCur lp perc curSlot effRaw expMm0 : UInt64}
     {s : SvmState}
@@ -580,11 +358,12 @@ theorem verifyLeg_mode0_allows_stale_gen {mktCur lp perc curSlot effRaw expMm0 :
           expMm0 < s.readU64 (dataPtr mktCur + MktOff.minMm))
         then s.readU64 (dataPtr mktCur + MktOff.minMm) else expMm0)) :
     verifyLegMarketEntryKLoop mktCur lp perc curSlot 1 0 s = .ok () s :=
-  legLaxOkGen hnd hkey hown hlen hmag hk (by
+  let _ := And.intro hrawSidePos hoiPos
+  legLaxOkCore hnd hkey hown hlen hmag hk (by
     have h1 : ((0 : UInt8) == 1) = false := by decide
     have h2 : ((0 : UInt8) == 2) = false := by decide
     rw [h1, h2]
-    rfl) hstale hrawSidePos hoiPos hEff hMm hCached
+    rfl) hstale hEff hMm hCached
 
 theorem op7_full_preconditions_and_ungriefability {input : Ptr} {s t : SvmState}
     (hSp : 8 ≤ s.stackSp.toNat)
@@ -733,27 +512,13 @@ theorem op7_op8_mutually_exclusive {pendVal freeCap totIm remEq : UInt64} :
       (pendVal ≤ freeCap ∧ (totIm = 0 ∨ totIm ≤ remEq / 5))) := by
   rintro ⟨h7, h8⟩
   have h1 : pendVal.toNat > freeCap.toNat ∨
-      (totIm.toNat > 0 ∧ totIm.toNat > (remEq / 5).toNat) := by
-    rcases h7 with hgt | ⟨hpos, hgt⟩
-    · exact Or.inl (UInt64.lt_iff_toNat_lt.mp hgt)
-    · exact Or.inr ⟨UInt64.lt_iff_toNat_lt.mp hpos, by
-        have hdiv : (remEq / 5).toNat = remEq.toNat / 5 := UInt64.toNat_div remEq 5
-        rw [hdiv]
-        exact UInt64.lt_iff_toNat_lt.mp hgt⟩
+      (totIm.toNat > 0 ∧ totIm.toNat > (remEq / 5).toNat) :=
+    h7.imp UInt64.lt_iff_toNat_lt.mp fun ⟨hp, hg⟩ =>
+      ⟨UInt64.lt_iff_toNat_lt.mp hp, UInt64.lt_iff_toNat_lt.mp hg⟩
   have h2 : pendVal.toNat ≤ freeCap.toNat ∧
-      (totIm.toNat = 0 ∨ totIm.toNat ≤ (remEq / 5).toNat) := by
-    refine ⟨UInt64.le_iff_toNat_le.mp h8.1, ?_⟩
-    rcases h8.2 with hz | hle
-    · exact Or.inl (by simp [hz])
-    · exact Or.inr (by
-        have hdiv : (remEq / 5).toNat = remEq.toNat / 5 := UInt64.toNat_div remEq 5
-        rw [hdiv]
-        exact UInt64.le_iff_toNat_le.mp hle)
-  rcases h1 with hgt | ⟨hpos, hgt⟩
-  · omega
-  · rcases h2.2 with hz | hle
-    · omega
-    · omega
+      (totIm.toNat = 0 ∨ totIm.toNat ≤ (remEq / 5).toNat) :=
+    ⟨UInt64.le_iff_toNat_le.mp h8.1, h8.2.imp (by simp [·]) UInt64.le_iff_toNat_le.mp⟩
+  omega
 
 theorem op7_op8_handlers_mutually_exclusive {input : Ptr} {s s1 s2 : SvmState}
     (hSp : 8 ≤ s.stackSp.toNat)
@@ -806,16 +571,10 @@ theorem totalPending_withdraw_sub {curPend burnSh earlyPend newPend : UInt64} {s
   · split
     · exact UInt64.le_refl _
     · rename_i hge
-      exact UInt64.le_iff_toNat_le.mpr (by
-        have hle : burnSh.toNat ≤ earlyPend.toNat :=
-          UInt64.le_iff_toNat_le.mp (Nat.le_of_not_ge hge)
-        omega)
+      exact UInt64.le_iff_toNat_le.mpr (Nat.le_of_not_ge fun h => hge (UInt64.le_iff_toNat_le.mpr h))
   · split
     · rename_i hge
-      exact UInt64.le_iff_toNat_le.mpr (by
-        have hle : earlyPend.toNat ≤ burnSh.toNat :=
-          UInt64.le_iff_toNat_le.mp hge
-        omega)
+      exact hge
     · exact UInt64.le_refl _
 
 theorem handleCancelWithdrawVault_totalPendingShares {input : Ptr} {s t : SvmState}
@@ -850,75 +609,36 @@ theorem handleCancelWithdrawVault_totalPendingShares {input : Ptr} {s t : SvmSta
   unfold handleCancelWithdrawVault at h
   svm_symexec h using [checkPvVault]
   obtain ⟨curSlot, sC, hClk, h⟩ := (bind_ok_iff ..).mp h
-  have ⟨hSlot, _, _, _, _⟩ := DoStep.do_getSlot_ok hSpLo hSpHi
+  have ⟨_, _, _, hMemC, _⟩ := DoStep.do_getSlot_ok hSpLo hSpHi
     (Percolator.Verify.TypedVaultAmmRewards.pv_getClockSlot_eq _ _ _ hClk)
   svm_symexec h using [accruePvReceipt]
   have hvSpan : SpanValid (dataPtr vault) PvOff.size := hVaultSpan vault receipt owner _ progId hparse
   have hrSpan : SpanValid (dataPtr receipt) PvRecOff.size :=
     hReceiptSpan vault receipt owner _ progId hparse
-  have e1 : sC.readU64 (dataPtr vault + PvOff.totalPendingShares) =
-      s.readU64 (dataPtr vault + PvOff.totalPendingShares) := by
-    have hNW : (dataPtr vault + PvOff.totalPendingShares).toNat + 8 ≤ 2 ^ 64 :=
-      (hvSpan.field_noWrap (off := PvOff.totalPendingShares) (w := 8) (by decide)).2.1
-    exact readU64_eq_of_memEqRange hNW fun x hx => by
-      have h1 := (hvSpan.field_noWrap (off := PvOff.totalPendingShares) (w := 8) (by decide)).2.2
-      have h2 : (dataPtr vault + PvOff.totalPendingShares).toNat ≤ x.toNat := hx.1
-      have hxAcc : ¬ x.toNat < STACK_MEM_HI.toNat := by omega
-      exact (DoStep.do_getSlot_ok hSpLo hSpHi
-        (Percolator.Verify.TypedVaultAmmRewards.pv_getClockSlot_eq _ _ _ hClk)).2.2.2.1 x hxAcc
-  have e2 : sC.readU64 (dataPtr receipt + PvRecOff.pendingWithdrawShares) =
-      s.readU64 (dataPtr receipt + PvRecOff.pendingWithdrawShares) := by
-    have hNW : (dataPtr receipt + PvRecOff.pendingWithdrawShares).toNat + 8 ≤ 2 ^ 64 :=
-      (hrSpan.field_noWrap (off := PvRecOff.pendingWithdrawShares) (w := 8) (by decide)).2.1
-    exact readU64_eq_of_memEqRange hNW fun x hx => by
-      have h1 := (hrSpan.field_noWrap (off := PvRecOff.pendingWithdrawShares) (w := 8)
-        (by decide)).2.2
-      have h2 : (dataPtr receipt + PvRecOff.pendingWithdrawShares).toNat ≤ x.toNat := hx.1
-      have hxAcc : ¬ x.toNat < STACK_MEM_HI.toNat := by omega
-      exact (DoStep.do_getSlot_ok hSpLo hSpHi
-        (Percolator.Verify.TypedVaultAmmRewards.pv_getClockSlot_eq _ _ _ hClk)).2.2.2.1 x hxAcc
+  have clkRead : ∀ {base sz off : UInt64}, SpanValid base sz → off.toNat + 8 ≤ sz.toNat →
+      sC.readU64 (base + off) = s.readU64 (base + off) := by
+    intro base sz off hsp hfit
+    have hf := hsp.field_noWrap (off := off) (w := 8) hfit
+    exact readU64_eq_of_memEqRange hf.2.1 fun x hx =>
+      hMemC x (by
+        have h1 := hf.2.2
+        have h2 := hx.1
+        omega)
+  have e1 := clkRead hvSpan (off := PvOff.totalPendingShares) (by decide)
+  have e2 := clkRead hrSpan (off := PvRecOff.pendingWithdrawShares) (by decide)
   have hleS : (s.readU64 (dataPtr receipt + PvRecOff.pendingWithdrawShares)).toNat ≤
       (s.readU64 (dataPtr vault + PvOff.totalPendingShares)).toNat := by
     rw [← e1, ← e2]
     exact hsub
-  have hsubOk : checkedSub64 (s.readU64 (dataPtr vault + PvOff.totalPendingShares))
-      (s.readU64 (dataPtr receipt + PvRecOff.pendingWithdrawShares))
-      Err.arithmeticOverflow sC =
-      .ok (s.readU64 (dataPtr vault + PvOff.totalPendingShares) -
-        s.readU64 (dataPtr receipt + PvRecOff.pendingWithdrawShares)) sC :=
-    checkedSub64_succeeds _ _ _ _ hleS
-  have hdisjVR : spansDisjoint (dataPtr vault) PvOff.size (dataPtr receipt) PvRecOff.size :=
-    hDisj vault receipt owner _ progId hparse
+  have hdisjVR := hDisj vault receipt owner _ progId hparse
   have hstore : t.readU64 (dataPtr vault + PvOff.totalPendingShares) =
       sC.readU64 (dataPtr vault + PvOff.totalPendingShares) -
         sC.readU64 (dataPtr receipt + PvRecOff.pendingWithdrawShares) := by
-    have hNWv : (dataPtr vault + PvOff.totalPendingShares).toNat + 8 ≤ 2 ^ 64 :=
-      (hvSpan.field_noWrap (off := PvOff.totalPendingShares) (w := 8) (by decide)).2.1
-    have hNWr : ∀ off : UInt64, off.toNat + 8 ≤ PvRecOff.size.toNat →
-        (dataPtr receipt + off).toNat + 8 ≤ 2 ^ 64 :=
-      fun off hfit => (hrSpan.field_noWrap (off := off) (w := 8) hfit).2.1
-    have hdisj8 : ∀ off : UInt64, off.toNat + 8 ≤ PvRecOff.size.toNat →
-        spansDisjoint (dataPtr receipt + off) 8 (dataPtr vault + PvOff.totalPendingShares) 8 := by
-      intro off hfit
-      have hsub := spansDisjoint_sub_left (o1 := off) (w1 := 8) hrSpan hfit hdisjVR.symm
-      exact (spansDisjoint_sub_left (o1 := PvOff.totalPendingShares) (w1 := 8) hvSpan
-        (by decide) hsub.symm).symm
-    have step : ∀ (st : SvmState) (off : UInt64) (v : UInt64),
-        off.toNat + 8 ≤ PvRecOff.size.toNat →
-        (st.writeU64 (dataPtr receipt + off) v).readU64
-          (dataPtr vault + PvOff.totalPendingShares) =
-          st.readU64 (dataPtr vault + PvOff.totalPendingShares) :=
-      fun st off v hfit => readU64_writeU64_disjoint_span st _ _ _ (hNWr off hfit) hNWv
-        (hdisj8 off hfit)
-    rw [hsC₈, step sC₇ _ _ (by decide), hsC₇, step sC₆ _ _ (by decide), hsC₆,
-      step sC₅ _ _ (by decide), hsC₅, step sC₄ _ _ (by decide), hsC₄,
-      step sC₃ _ _ (by decide), hsC₃, step sC₂ _ _ (by decide), hsC₂,
-      step sC₁ _ _ (by decide), hsC₁]
-    exact SvmState.readU64_writeU64_same ..
+    svm_frame_close
   rw [e1, e2] at hstore
   have hnat := u64_sub_toNat_noWrap hleS
-  refine ⟨vault, receipt, owner, _, progId, curSlot, _, sC, sC, hparse, hClk, hsubOk,
-    fun _ => ⟨hstore, by omega, hleS⟩⟩
+  refine ⟨vault, receipt, owner, _, progId, curSlot, _, sC, sC, hparse, hClk,
+    checkedSub64_succeeds _ _ _ _ hleS, fun _ => ⟨hstore, by omega, hleS⟩⟩
 
 theorem handleRequestWithdrawVault_totalPendingShares {input : Ptr} {s t : SvmState}
     (hSpLo : 200 < s.stackSp.toNat)
@@ -955,26 +675,21 @@ theorem handleRequestWithdrawVault_totalPendingShares {input : Ptr} {s t : SvmSt
   obtain ⟨mCtx, pre, hCtx, h⟩ :=
     Percolator.Verify.TypedVaultAmmRewards.navCtx_bind (n := n - 5) (perc := percProg) h
   obtain ⟨⟨totCap, navDep⟩, sNav, hNav, h⟩ := (bind_ok_iff ..).mp h
-  by_cases hzero : (totCap == 0) = true
-  · simp only [hzero, ↓reduceIte] at h
-    obtain ⟨capPayout, sM, hCap, h⟩ := (bind_ok_iff ..).mp h
-    svm_symexec h using [accruePvReceipt, checkedAdd64]
-    have haddPend : (sM.readU64 (vault.dataPtr + PvOff.totalPendingShares)).toNat +
-        (s.readU64 (ix.ptr + 1)).toNat < 2 ^ 64 := by assumption
-    refine ⟨n, vault, ix, progId, receipt, owner, vaultPfl, percProg, mCtx, sC, pre, sNav, sM,
-      totCap, navDep, capPayout, hparse, hcursor, hcursor_1, hcursor_2, hcursor_3, hCtx, hNav,
-      by simpa only [hzero, ↓reduceIte] using hCap, checkedAdd64_succeeds _ _ _ haddPend,
-      fun hr hv hd => ⟨by svm_frame_close, haddPend⟩⟩
-  · simp only [hzero, Bool.false_eq_true, ↓reduceIte] at h
-    obtain ⟨capPayout, sM, hCap, h⟩ := (bind_ok_iff ..).mp h
-    svm_symexec h using [accruePvReceipt, checkedAdd64]
-    have haddPend : (sM.readU64 (vault.dataPtr + PvOff.totalPendingShares)).toNat +
-        (s.readU64 (ix.ptr + 1)).toNat < 2 ^ 64 := by assumption
-    refine ⟨n, vault, ix, progId, receipt, owner, vaultPfl, percProg, mCtx, sC, pre, sNav, sM,
-      totCap, navDep, capPayout, hparse, hcursor, hcursor_1, hcursor_2, hcursor_3, hCtx, hNav,
-      by simpa only [hzero, Bool.false_eq_true, ↓reduceIte] using hCap,
-      checkedAdd64_succeeds _ _ _ haddPend, fun hr hv hd => ⟨by svm_frame_close,
-      haddPend⟩⟩
+  obtain ⟨capPayout, sM, hCap, h⟩ : ∃ capPayout sM,
+      (if totCap == 0 then (pure (0 : UInt64) : SolanaM UInt64) else
+        Math.mulDiv64 (s.readU64 (ix.ptr + 1)) totCap
+          (s.readU64 (vault.dataPtr + PvOff.totalShares))) sNav = .ok capPayout sM ∧ _ := by
+    by_cases hz : (totCap == 0) = true
+    · simp only [hz, ↓reduceIte] at h ⊢
+      exact (bind_ok_iff ..).mp h
+    · simp only [hz, Bool.false_eq_true, ↓reduceIte] at h ⊢
+      exact (bind_ok_iff ..).mp h
+  svm_symexec h using [accruePvReceipt, checkedAdd64]
+  have haddPend : (sM.readU64 (vault.dataPtr + PvOff.totalPendingShares)).toNat +
+      (s.readU64 (ix.ptr + 1)).toNat < 2 ^ 64 := by assumption
+  refine ⟨n, vault, ix, progId, receipt, owner, vaultPfl, percProg, mCtx, sC, pre, sNav, sM,
+    totCap, navDep, capPayout, hparse, hcursor, hcursor_1, hcursor_2, hcursor_3, hCtx, hNav,
+    hCap, checkedAdd64_succeeds _ _ _ haddPend, fun hr hv hd => ⟨by svm_frame_close, haddPend⟩⟩
 
 local macro "skipVaultStep " h:ident : tactic =>
   `(tactic| obtain ⟨_, _, _, $h⟩ := (bind_ok_iff ..).mp $h)

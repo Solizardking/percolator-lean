@@ -196,11 +196,14 @@ theorem u64_eq_zero_of_not_pos {x : UInt64} (h : ¬ x > 0) : x = 0 := by u64_ari
 def minU (a b : UInt64) : UInt64 := if a < b then a else b
 theorem minU_toNat (a b : UInt64) : (minU a b).toNat = min a.toNat b.toNat := by
   unfold minU
-  split <;> u64_arith
+  split
+  all_goals u64_arith
 private theorem ite_lt_max {a b : UInt64} : (if a < b then b else a).toNat = max a.toNat b.toNat := by
-  split <;> u64_arith
+  split
+  all_goals u64_arith
 private theorem ite_lt_min {a b : UInt64} : (if a < b then a else b).toNat = min a.toNat b.toNat := by
-  split <;> u64_arith
+  split
+  all_goals u64_arith
 def bucketSum (D : Dex) : Nat :=
   D.totalCapital.toNat + D.totalInsurance.toNat + D.totalResidual.toNat + D.totalRewards.toNat + D.totalBuffer.toNat
 def Cons5 (D : Dex) : Prop := bucketSum D = D.vaultBalance.toNat
@@ -304,7 +307,10 @@ private theorem creditMarketFromLoser_core : CreditAccounting ∧
   have hsub := toNat_sub_eq (show (minU capDeb M.insFronted).toNat ≤ capDeb.toNat by omega)
   unfold minU at hmin hsub ⊢
   generalize (if capDeb < M.insFronted then capDeb else M.insFronted) = repay at h hmin hsub ⊢
-  by_cases hp : repay > 0 <;> by_cases hq : capDeb - repay > 0 <;> simp only [hp, hq, ↓reduceIte] at h
+  by_cases hp : repay > 0
+  all_goals
+    by_cases hq : capDeb - repay > 0
+    all_goals simp only [hp, hq, ↓reduceIte] at h
   all_goals
     ctx_peel h
     fin
@@ -413,7 +419,8 @@ theorem mulDiv64CeilSat_spec {a b d q : UInt64} {s s' : SvmState} (hd : 0 < d.to
     try simp only [beq_iff_eq, ← UInt64.toNat_inj, UInt64.toNat_mod, ka_hab hbranch_2] at hbranch_3
     simp only [beq_iff_eq, ← UInt64.toNat_inj, UInt64.toNat_mul, UInt64.toNat_zero, UInt64.toNat_add,
       UInt64.toNat_one, eM] at *
-    split <;> omega
+    split
+    all_goals omega
 /-! ### 6. Margin requirements & ADL helpers -/
 theorem c_pos_scale : POS_SCALE.toNat = 1000000 := rfl
 theorem c_bps_den : BPS_DEN.toNat = 10000 := rfl
@@ -450,7 +457,8 @@ theorem adlDustMargin_toNat (eff oi raw : UInt64) :
   unfold adlDustMargin adlDustNat
   simp only [Bool.or_eq_true, beq_iff_eq, ge_iff_le, UInt64.le_iff_toNat_le, eq_iff_toNat, decide_eq_true_eq,
     UInt64.toNat_zero, or_assoc]
-  split <;> first | rfl | u64_arith
+  split
+  all_goals first | rfl | u64_arith
 theorem computeMarginWithAdlFloor_spec {eff oi raw mark bps floor r : UInt64} {s s' : SvmState}
     (hSp : StackRoom s 16) (h : computeMarginWithAdlFloor eff oi raw mark bps floor s = .ok r s') :
     r.toNat = marginAdlFloorNat eff.toNat oi.toNat raw.toNat mark.toNat bps.toNat floor.toNat ∧ StepOK s s' 16 := by
@@ -546,14 +554,17 @@ private theorem read_mkt_oi {m : Ptr} {s : SvmState} {M : Market} (hM : Market.r
     s.readU64 (m + if (sd == SIDE_LONG) = true then Market.rawBasisLongOff else Market.rawBasisShortOff) =
       (if sd = SIDE_LONG then M.rawBasisLong else M.rawBasisShort) := by
   subst hM
-  by_cases hl : sd = SIDE_LONG <;> simp only [hl, beq_iff_eq, ↓reduceIte]
+  by_cases hl : sd = SIDE_LONG
+  all_goals simp only [hl, beq_iff_eq, ↓reduceIte]
   all_goals exact ⟨rfl, rfl⟩
 private theorem qty_step {rawB oi raw r : UInt64} {s s' : SvmState} {f : Nat} {m : SolanaM UInt64}
     (hm : m s = .ok r s' → r.toNat = f ∧ StepOK s s' 8)
     (h : (if (raw == 0) = true then pure 0 else if oi ≥ raw then pure rawB else m) s = .ok r s') :
     r.toNat = (if raw = 0 then 0 else if oi ≥ raw then rawB.toNat else f) ∧ StepOK s s' 8 := by
-  by_cases hz : raw = 0 <;> by_cases ge : oi ≥ raw <;>
-    simp only [beq_iff_eq, hz, ge, ↓reduceIte] at h ⊢
+  by_cases hz : raw = 0
+  all_goals
+    by_cases ge : oi ≥ raw
+    all_goals simp only [beq_iff_eq, hz, ge, ↓reduceIte] at h ⊢
   all_goals first
     | exact hm h
     | obtain ⟨rfl, rfl⟩ := (pure_ok_iff ..).mp h
@@ -572,7 +583,8 @@ theorem activeEffQty_spec {isActive : Bool} {rawB oi raw r : UInt64} {s s' : Svm
     r.toNat = (if isActive = true then (if raw = 0 then 0 else if oi ≥ raw then rawB.toNat
       else (rawB.toNat * oi.toNat + raw.toNat - 1) / raw.toNat) else 0) ∧ StepOK s s' 8 := by
   unfold activeEffQty at h
-  cases isActive <;> simp only [Bool.false_eq_true, ↓reduceIte] at h ⊢
+  cases isActive
+  all_goals simp only [Bool.false_eq_true, ↓reduceIte] at h ⊢
   · obtain ⟨rfl, rfl⟩ := (pure_ok_iff _ _ _ _).mp h
     exact ⟨rfl, StepOK.refl _ _⟩
   · exact effQtyCeil_spec hSp h
@@ -587,7 +599,8 @@ theorem legEffectiveQty_spec {d m p lp : Ptr} (f : Frame d m p lp) {s0 s s' : Sv
     StepOK s s' 8 ∧ Ctx s0 s' d m p lp D M H L := by
   unfold legEffectiveQty at h
   ctx_peel h
-  by_cases hc : L.side = SIDE_FLAT ∨ L.rawBasis = 0 <;> simp only [Bool.or_eq_true, beq_iff_eq, hc, ↓reduceIte] at h ⊢
+  by_cases hc : L.side = SIDE_FLAT ∨ L.rawBasis = 0
+  all_goals simp only [Bool.or_eq_true, beq_iff_eq, hc, ↓reduceIte] at h ⊢
   · obtain ⟨rfl, rfl⟩ := (pure_ok_iff _ _ _ _).mp h
     exact ⟨rfl, StepOK.refl _ _, c⟩
   · unfold sideEffQty at h
@@ -666,7 +679,8 @@ theorem checkAllLegsFlatLoop_succeeds (p idx : UInt64) (s : SvmState)
       (Leg.read s (legPtrAt p j)).active = 0 ∧ (Leg.read s (legPtrAt p j)).side = SIDE_FLAT) :
     checkAllLegsFlatLoop p idx s = .ok () s := by
   rw [checkAllLegsFlatLoop]
-  by_cases hi : idx ≥ MAX_LEGS <;> simp only [hi, ↓reduceDIte]
+  by_cases hi : idx ≥ MAX_LEGS
+  all_goals simp only [hi, ↓reduceDIte]
   · rfl
   · have h8 := lt8_of_not_ge hi
     have := succ_toNat h8
@@ -790,7 +804,8 @@ private theorem mkt_side_eq (m : Ptr) (s : SvmState) (sd : UInt8) :
     s.readU64 (m + if (sd == SIDE_LONG) = true then Market.rawBasisLongOff else Market.rawBasisShortOff) =
       (if sd == SIDE_LONG then (Market.read s m).rawBasisLong else (Market.read s m).rawBasisShort) := by
   unfold kSideOf
-  cases sd == SIDE_LONG <;> exact ⟨rfl, rfl, rfl⟩
+  cases sd == SIDE_LONG
+  all_goals exact ⟨rfl, rfl, rfl⟩
 theorem verifyLegFreshAgainstMkt_spec (pfl lp mkt progId cur : UInt64) (rl : Bool) (s s' : SvmState)
     (h : verifyLegFreshAgainstMkt pfl lp mkt progId cur rl s = .ok () s') :
     let M := Market.read s (AccountView.dataPtr mkt)
@@ -873,7 +888,8 @@ theorem credit_mkt_inv_spec {M : Market} {capDeb : UInt64} (hI : MktGlobalInv M)
   refine ⟨h1, h2, h3, ?_, fun hb => by simp [hz hb, minU], h6⟩
   rcases hmx with pool | fronted
   · unfold minU
-    split <;> simp [pool]
+    split
+    all_goals simp [pool]
   · simp [fronted, minU]
 theorem realizeFrontedPnl_spec {d m p lp : Ptr} (f : Frame d m p lp) (posPnl rPool totPnl availIns ret : UInt64)
     (s s' : SvmState) {D : Dex} {M : Market} {H : PortfolioHeader} {L : Leg} (hD : Dex.read s d = D)
@@ -893,8 +909,8 @@ theorem realizeFrontedPnl_spec {d m p lp : Ptr} (f : Frame d m p lp) (posPnl rPo
   unfold realizeFrontedPnl at h
   ctx_peel h
   refine ⟨hn, ?_⟩
-  by_cases hc : (decide (rPool + availIns ≥ totPnl) && decide (posPnl ≤ totPnl)) = true <;>
-    simp only [hc, Bool.false_eq_true, ↓reduceIte] at h
+  by_cases hc : (decide (rPool + availIns ≥ totPnl) && decide (posPnl ≤ totPnl)) = true
+  all_goals simp only [hc, Bool.false_eq_true, ↓reduceIte] at h
   · right
     simp only [Bool.and_eq_true, decide_eq_true_eq, ge_iff_le] at hc
     have hc1 : totPnl.toNat ≤ rPool.toNat + availIns.toNat := by u64_arith
@@ -904,7 +920,10 @@ theorem realizeFrontedPnl_spec {d m p lp : Ptr} (f : Frame d m p lp) (posPnl rPo
     generalize (if posPnl < rPool then posPnl else rPool) = fromR at h hRn ⊢
     have hsub := toNat_sub_eq (show fromR.toNat ≤ posPnl.toNat by omega)
     generalize posPnl - fromR = fromIns at h hsub ⊢
-    by_cases h1 : fromR > 0 <;> by_cases h2 : fromIns > 0 <;> simp only [h1, h2, ↓reduceIte] at h
+    by_cases h1 : fromR > 0
+    all_goals
+      by_cases h2 : fromIns > 0
+      all_goals simp only [h1, h2, ↓reduceIte] at h
     all_goals
       ctx_peel h
       obtain ⟨hr0, rfl⟩ := (pure_ok_iff _ _ _ _).mp h
@@ -969,8 +988,8 @@ theorem realizeWinnerPnl_spec {d m p lp : Ptr} (f : Frame d m p lp) (posPnl ret 
   ctx_peel h
   split at h
   · ctx_peel h
-    by_cases hb : (M.maxFrontBps.toUInt64 == BPS_DEN) = true <;>
-      simp only [hb, Bool.false_eq_true, ↓reduceIte] at h
+    by_cases hb : (M.maxFrontBps.toUInt64 == BPS_DEN) = true
+    all_goals simp only [hb, Bool.false_eq_true, ↓reduceIte] at h
     all_goals bd
     · obtain ⟨rfl, rfl⟩ := (pure_ok_iff _ _ _ _).mp hk
       exact frontedFinish f posPnl ret _ c h
@@ -1009,7 +1028,8 @@ theorem writeOffShortfall_spec {d m p lp : Ptr} (f : Frame d m p lp) (sf ret : U
     ret = sf ∧ ((sf = 0 ∧ Ctx s s' d m p lp D M H L) ∨ (sf ≠ 0 ∧ allowBankrupt = true ∧ WriteOffOut% s s')) := by
   have c : Ctx s s d m p lp D M H L := ⟨hD, hM, hH, hL, MemStackOr.refl _ _⟩
   unfold writeOffShortfall at h
-  by_cases hs0 : (sf == 0) = true <;> simp only [hs0, Bool.false_eq_true, ↓reduceIte] at h
+  by_cases hs0 : (sf == 0) = true
+  all_goals simp only [hs0, Bool.false_eq_true, ↓reduceIte] at h
   · obtain ⟨hr0, rfl⟩ := (pure_ok_iff _ _ _ _).mp h
     exact ⟨hr0.trans (eq_of_beq hs0).symm, Or.inl ⟨eq_of_beq hs0, c⟩⟩
   · cases allowBankrupt
@@ -1020,7 +1040,8 @@ theorem writeOffShortfall_spec {d m p lp : Ptr} (f : Frame d m p lp) (sf ret : U
       generalize hcv : (if sf < M.buffer then sf else M.buffer) = cc at h
       rw [show minU sf M.buffer = cc from hcv] at hmin ⊢
       have hne : sf ≠ 0 := fun hz => hs0 (by simp [hz])
-      by_cases hcp : cc > 0 <;> simp only [hcp, ↓reduceIte] at h
+      by_cases hcp : cc > 0
+      all_goals simp only [hcp, ↓reduceIte] at h
       · ctx_peel h
         bd
         obtain ⟨⟨D2, M2, c2, rfl, rfl, -, hsum⟩, hbR, -⟩ := creditMarketFromLoser_core f cc _ _ c.rd c.rm c.rh c.rl hk
@@ -1112,7 +1133,10 @@ theorem syncLegMargins_spec {d m p : Ptr} (pf : PFrame d m p) {slotIdx : UInt64}
   rw [e1, e2] at hqEff hq1 hq2
   have hq0 : eff.toNat = effNat L M := by
     rw [hqEff, effNat]
-    by_cases hf : L.side = SIDE_FLAT <;> by_cases hr : L.rawBasis = 0 <;> simp [hf, hr, UInt64.pos_iff_ne_zero]
+    by_cases hf : L.side = SIDE_FLAT
+    all_goals
+      by_cases hr : L.rawBasis = 0
+      all_goals simp [hf, hr, UInt64.pos_iff_ne_zero]
   generalize hNM : (if (L.side != SIDE_FLAT && decide (L.rawBasis > 0) && decide (newMm0 < M.minMm)) = true
     then M.minMm else newMm0) = newMm at h
   generalize hNI : (if (L.side != SIDE_FLAT && decide (L.rawBasis > 0) && decide (newIm0 < M.minMm)) = true
@@ -1124,12 +1148,14 @@ theorem syncLegMargins_spec {d m p : Ptr} (pf : PFrame d m p) {slotIdx : UInt64}
   have hm := minU_toNat (newMm - L.lockedMm) H.capital
   unfold minU at hm
   unfold LockFacts lockRebal minU
-  by_cases hA : L.lockedMm > newMm <;> simp only [hA, ↓reduceIte] at h ⊢
+  by_cases hA : L.lockedMm > newMm
+  all_goals simp only [hA, ↓reduceIte] at h ⊢
   case' neg =>
-    by_cases hB : newMm > L.lockedMm <;> simp only [hB, ↓reduceIte] at h ⊢
+    by_cases hB : newMm > L.lockedMm
+    all_goals simp only [hB, ↓reduceIte] at h ⊢
     case' pos =>
-      by_cases hT : (if newMm - L.lockedMm < H.capital then newMm - L.lockedMm else H.capital) > 0 <;>
-        simp only [hT, ↓reduceIte] at ⊢
+      by_cases hT : (if newMm - L.lockedMm < H.capital then newMm - L.lockedMm else H.capital) > 0
+      all_goals simp only [hT, ↓reduceIte] at ⊢
   all_goals
     ctx_peel h
     try simp only [hT, ↓reduceIte] at h
@@ -1221,7 +1247,8 @@ theorem syncLegMargins_sums {d m p : Ptr} (pf : PFrame d m p) {slotIdx : UInt64}
 /-! ### 11. `settleFirewallLoss` -/
 theorem ite_bind_unit {β : Type} (c : Prop) [Decidable c] (A : SolanaM Unit) (k : Unit → SolanaM β) :
     ((if c then A else pure ()) >>= k) = (if c then A >>= k else k ()) := by
-  split <;> rfl
+  split
+  all_goals rfl
 def burnStep (m : Ptr) (pb : UInt64) : SolanaM Unit :=
   if pb > 0 then (Market.sub_totalPosPnl m pb >>= fun _ => pure ()) else pure ()
 def freeStep (p : Ptr) (freeCap fd : UInt64) : SolanaM Unit :=
@@ -1255,7 +1282,8 @@ theorem burnStep_spec {s0 s s1 : SvmState} {d m p lp : Ptr} (f : Frame d m p lp)
     ∃ M', Ctx s0 s1 d m p lp D M' H L ∧ M' = { M with totalPosPnl := M.totalPosPnl - pb } ∧
       pb.toNat ≤ M.totalPosPnl.toNat := by
   unfold burnStep at h
-  by_cases hq : pb > 0 <;> simp only [hq, ↓reduceIte] at h
+  by_cases hq : pb > 0
+  all_goals simp only [hq, ↓reduceIte] at h
   all_goals
     ctx_peel h
     fin
@@ -1267,7 +1295,8 @@ theorem freeStep_spec {s0 s s1 : SvmState} {d m p lp : Ptr} (f : Frame d m p lp)
     ∃ H', Ctx s0 s1 d m p lp D M H' L ∧ H' = { H with capital := H.capital - fd } := by
   unfold freeStep at h
   subst hfc
-  by_cases hq : fd > 0 <;> simp only [hq, ↓reduceIte] at h
+  by_cases hq : fd > 0
+  all_goals simp only [hq, ↓reduceIte] at h
   · obtain ⟨r, w⟩ := PortfolioHeader.read_after_set_capital _ _ _ _ f.vp h
     rw [c.rh] at r
     exact ⟨_, c.wH f (by decide) (by decide) r w, rfl⟩
@@ -1280,7 +1309,8 @@ theorem lockStep_spec {s0 s s1 : SvmState} {d m p lp : Ptr} (f : Frame d m p lp)
       L' = { L with lockedMm := L.lockedMm - ld } ∧ (ld > 0 → ld.toNat ≤ H.totalLockedMm.toNat) := by
   unfold lockStep at h
   subst hll
-  by_cases hq : ld > 0 <;> simp only [hq, ↓reduceIte] at h
+  by_cases hq : ld > 0
+  all_goals simp only [hq, ↓reduceIte] at h
   all_goals
     ctx_peel h
     fin
@@ -1296,7 +1326,8 @@ theorem capStep_spec {s0 s s1 : SvmState} {d m p lp : Ptr} (f : Frame d m p lp) 
       M' = creditedMkt% M capDeb ∧
       bucketSum D' = bucketSum D ∧ D'.vaultBalance = D.vaultBalance ∧ (MktPnlSolvent M → MktPnlSolvent M') := by
   unfold capStep at h
-  by_cases hq : capDeb > 0 <;> simp only [hq, ↓reduceIte] at h
+  by_cases hq : capDeb > 0
+  all_goals simp only [hq, ↓reduceIte] at h
   · ctx_peel h
     obtain ⟨⟨D2, M2, c2, rfl, rfl, -, hsum⟩, hbR, -⟩ := creditMarketFromLoser_core f capDeb _ _ c.rd c.rm c.rh c.rl h
     refine ⟨_, _, c.trans c2, by assumption, rfl, rfl, ?_, rfl,
@@ -1386,7 +1417,10 @@ theorem satAddGain_toNat (a pp tp : UInt64) :
     (satAddGain a pp tp).toNat + tp.toNat ≤ 2 ^ 64 - 1 ∧ (satAddGain a pp tp).toNat ≤ a.toNat := by
   unfold satAddGain
   dsimp only
-  split <;> split <;> u64_arith
+  split
+  all_goals
+    split
+    all_goals u64_arith
 theorem creditSatGain_spec {d m p lp : Ptr} (f : Frame d m p lp) (posPnl rawGain r : UInt64) (s s' : SvmState)
     {D : Dex} {M : Market} {H : PortfolioHeader} {L : Leg} (hD : Dex.read s d = D) (hM : Market.read s m = M)
     (hH : PortfolioHeader.read s p = H) (hL : Leg.read s lp = L) (h : creditSatGain m posPnl rawGain s = .ok r s') :
@@ -1420,7 +1454,8 @@ theorem winner_norm_rel {s s2 : SvmState} {d m p lp : Ptr} {D : Dex} {M : Market
       MktRel D D2 M M2 ∧ (H2.magic, H2.dex) = (H.magic, H.dex) := by
   rcases wo with ⟨-, c⟩ | ⟨hr0, hp, D2, M2, H2, c, -, hb, hV, hsol, hf⟩
   · exact ⟨D, M, H, c, rfl, rfl, rfl, id, MktRel.refl, rfl⟩
-  · rcases hf with ⟨hle, hD, hM, hH⟩ | ⟨hD, hM, hH⟩ <;> subst hD hM hH
+  · rcases hf with ⟨hle, hD, hM, hH⟩ | ⟨hD, hM, hH⟩
+    all_goals subst hD hM hH
     · refine ⟨_, _, _, c, rfl, hb, hV, hsol,
         ⟨fun hI => ⟨hI.1, hI.2.1, hI.2.2.1, ?_, hI.2.2.2.2⟩, rfl, fun _ => rfl⟩, rfl⟩
       have := hI.2.2.2.1
@@ -1440,7 +1475,8 @@ theorem winner_norm {s s2 : SvmState} {d m p lp : Ptr} {D : Dex} {M : Market} {H
   rcases wo with ⟨-, c⟩ | ⟨-, -, D2, M2, H2, c, -, hb, hV, hsol, hf⟩
   · exact ⟨D, M, H, c, rfl, rfl, rfl, id⟩
   · refine ⟨D2, M2, H2, c, ?_, hb, hV, hsol⟩
-    rcases hf with ⟨-, -, -, hH⟩ | ⟨-, -, hH⟩ <;> rw [hH]
+    rcases hf with ⟨-, -, -, hH⟩ | ⟨-, -, hH⟩
+    all_goals rw [hH]
 /-- The selected leg's lock and the header's aggregate lock change by the same amount. -/
 structure LockMove (H H' : PortfolioHeader) (L L' : Leg) : Prop where
   identity : (H'.magic, H'.dex, L'.active) = (H.magic, H.dex, L.active)
@@ -1573,13 +1609,14 @@ theorem settleAndRefreshLeg_core :
     ⟨compose hL (Nat.zero_le _) ⟨c, rfl, rfl, fun hs => hs, rfl, fun _ => rfl⟩ hF, fun hne => absurd hF.1 hne⟩
   unfold settleAndRefreshLeg at h
   ctx_peel h
-  by_cases hc : (L.side != SIDE_FLAT && decide (L.rawBasis > 0)) = true <;>
-    simp only [hc, Bool.false_eq_true, ↓reduceIte] at h
+  by_cases hc : (L.side != SIDE_FLAT && decide (L.rawBasis > 0)) = true
+  all_goals simp only [hc, Bool.false_eq_true, ↓reduceIte] at h
   · ctx_peel h
     have hdPos : 0 < (POS_SCALE * K_SCALE).toNat := by decide
     generalize hks :
       s.readU64 (m + if (L.side == SIDE_LONG) = true then Market.kLongOff else Market.kShortOff) = kS at h
-    by_cases hg : kS > L.entryK <;> simp only [hg, ↓reduceIte] at h
+    by_cases hg : kS > L.entryK
+    all_goals simp only [hg, ↓reduceIte] at h
     · bdn rg sA hk1
       obtain ⟨-, hstep⟩ := mulDiv64Sat_spec hdPos (hSp.mono (by omega)) hk1
       have c := c.stackOnly f hstep.2.1
@@ -1595,7 +1632,8 @@ theorem settleAndRefreshLeg_core :
         try unfold MktPnlSolvent at hs
         simp only [toNat_add_eq htp]
         omega
-    · by_cases hl : L.entryK > kS <;> simp only [hl, ↓reduceIte] at h
+    · by_cases hl : L.entryK > kS
+      all_goals simp only [hl, ↓reduceIte] at h
       · bdn loss sA hk1
         obtain ⟨-, hstep⟩ := mulDiv64CeilSat_spec hdPos (hSp.mono (by omega)) hk1
         have c := c.stackOnly f hstep.2.1
@@ -1616,7 +1654,8 @@ theorem settleAndRefreshLeg_core :
           subst hH1 hL1
           exact lockRel_loss _ _ _ (ld_le _ _) hle
         have rel : MktRel D D1 M M1 (x.snd = 0) := ⟨hm1.inv, hm1.keys, fun _ => hm1.status trivial⟩
-        by_cases hs : x.snd > 0 <;> simp only [hs, ↓reduceIte] at h
+        by_cases hs : x.snd > 0
+        all_goals simp only [hs, ↓reduceIte] at h
         · ctx_peel h
           split at h
           · setM Market.read_after_set_status
@@ -1659,13 +1698,15 @@ theorem bind_loadU32_ok {α : Type} {p off : UInt64} {f : UInt32 → SolanaM α}
 theorem do_if_jp_ok {α : Type} {c : Prop} [Decidable c] {m : SolanaM Unit} {jp : Unit → SolanaM α} {r : α}
     {s s' : SvmState} (h : (if c then (m >>= jp) else jp ()) s = .ok r s') :
     ∃ s1, (if c then m else pure ()) s = .ok () s1 ∧ jp () s1 = .ok r s' := by
-  by_cases hc : c <;> simp only [hc, ↓reduceIte, bind_ok_iff, pure_ok_iff] at h ⊢
+  by_cases hc : c
+  all_goals simp only [hc, ↓reduceIte, bind_ok_iff, pure_ok_iff] at h ⊢
   · rcases h with ⟨⟨⟩, s1, h1, h2⟩
     exact ⟨s1, h1, h2⟩
   · exact ⟨s, ⟨trivial, rfl⟩, h⟩
 theorem do_if_val_jp_ok {α β : Type} {c : Prop} [Decidable c] {m1 m2 : SolanaM α} {jp : α → SolanaM β}
     {r : β} {s s' : SvmState} (h : (if c then (m1 >>= jp) else (m2 >>= jp)) s = .ok r s') :
     ∃ a s1, (if c then m1 else m2) s = .ok a s1 ∧ jp a s1 = .ok r s' := by
-  by_cases hc : c <;> simp only [hc, ↓reduceIte, bind_ok_iff] at h ⊢
+  by_cases hc : c
+  all_goals simp only [hc, ↓reduceIte, bind_ok_iff] at h ⊢
   all_goals exact h
 end Percolator.Verify.KernelSpecs
