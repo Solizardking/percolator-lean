@@ -212,6 +212,10 @@ import Percolator.Verify.TypedWindDownFlatClaimantWitness
 import Percolator.Verify.TypedWindDownReachablePlan
 import Percolator.Verify.TypedWinnerFrontedWitness
 import Percolator.Verify.TypedWinnerPayoutWitness
+import Percolator.Verify.TypedResolveWinnerClaim
+import Percolator.Verify.TypedResolveWinnerWitness
+import Percolator.Verify.TypedResolveWinnerGenesisWitness
+import Percolator.Verify.AbstractCoreProofDemo
 
 /-!
 # Typed Core proof hygiene
@@ -228,10 +232,6 @@ live under `Percolator.Verify.*`. Auditing `"Percolator.Core.Kernels.Specs."` an
 
 namespace Percolator.Verify.TypedHygieneCheck
 
-import Percolator.Verify.TypedResolveWinnerClaim
-import Percolator.Verify.TypedResolveWinnerWitness
-import Percolator.Verify.TypedResolveWinnerGenesisWitness
-import Percolator.Verify.AbstractCoreProofDemo
 open Lean Elab Command
 
 /-- Attach source locations to the names printed by LeanSVM's audit. Its existential
