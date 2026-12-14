@@ -217,6 +217,92 @@ private theorem liqFeeBlock_equity_mpq {d m p i : Ptr} (pf : PFrame d m p) (hi :
   · simp only [hp, ↓reduceIte] at h
     exact Or.inl ⟨u64_eq_zero_of_not_pos hp, ((pure_ok_iff ..).mp h).2⟩
 
+def liqFreshCheck (mkt victim tokProg : AccountView) (pid n curSlot : UInt64) (mode : UInt8) : SolanaM Ptr := do
+  let mktArr ← LeanSVM.stackAlloc 8
+  LeanSVM.storeU64 mktArr 0 mkt
+  let (trailStart, trailCnt) ← if mode == 1 then do
+      SolanaM.require (n >= 9) Err.notEnoughAccountKeys
+      let lpTmp ← AccountView.nextCursor tokProg
+      let loTmp ← AccountView.nextCursor lpTmp
+      let tc := if n > 9 then n - 9 else 0
+      let ts ← if tc > 0 then AccountView.nextCursor loTmp else pure 0
+      pure (ts, tc)
+    else do
+      let tc := if n > 7 then n - 7 else 0
+      let ts ← if tc > 0 then AccountView.nextCursor tokProg else pure 0
+      pure (ts, tc)
+  let freshCtx ← LeanSVM.stackAlloc 40
+  LeanSVM.storeU64 freshCtx 0 pid
+  LeanSVM.storeU64 freshCtx 8 mktArr
+  LeanSVM.storeU64 freshCtx 16 1
+  LeanSVM.storeU64 freshCtx 24 trailStart
+  LeanSVM.storeU64 freshCtx 32 trailCnt
+  checkAllLegsFreshLoop (AccountView.dataPtr victim) freshCtx curSlot 0 false
+  pure freshCtx
+
+private theorem liqFreshCheck_eq_bind (mkt victim tokProg : AccountView) (pid n curSlot : UInt64) (mode : UInt8)
+    (k : Ptr → SolanaM Unit) :
+    (liqFreshCheck mkt victim tokProg pid n curSlot mode >>= k) =
+    (do
+      let mktArr ← LeanSVM.stackAlloc 8
+      LeanSVM.storeU64 mktArr 0 mkt
+      let (trailStart, trailCnt) ← if mode == 1 then do
+          SolanaM.require (n >= 9) Err.notEnoughAccountKeys
+          let lpTmp ← AccountView.nextCursor tokProg
+          let loTmp ← AccountView.nextCursor lpTmp
+          let tc := if n > 9 then n - 9 else 0
+          let ts ← if tc > 0 then AccountView.nextCursor loTmp else pure 0
+          pure (ts, tc)
+        else do
+          let tc := if n > 7 then n - 7 else 0
+          let ts ← if tc > 0 then AccountView.nextCursor tokProg else pure 0
+          pure (ts, tc)
+      let freshCtx ← LeanSVM.stackAlloc 40
+      LeanSVM.storeU64 freshCtx 0 pid
+      LeanSVM.storeU64 freshCtx 8 mktArr
+      LeanSVM.storeU64 freshCtx 16 1
+      LeanSVM.storeU64 freshCtx 24 trailStart
+      LeanSVM.storeU64 freshCtx 32 trailCnt
+      checkAllLegsFreshLoop (AccountView.dataPtr victim) freshCtx curSlot 0 false
+      k freshCtx) := by
+  unfold liqFreshCheck
+  simp only [ite_bind_solana, bind_assoc, pure_bind]
+
+def liqFeePrep (mkt : AccountView) (posPnl rawClose remRaw freeCap legLock legMm shortfall : UInt64)
+    (mode side : UInt8) : SolanaM UInt64 := do
+  let avail ← checkedAdd64 freeCap legLock
+  let eq ← checkedAdd64 avail posPnl
+  SolanaM.require (shortfall > 0 || eq < legMm) PErr.positionHealthy
+  SolanaM.require (mode == 1 || shortfall > 0) PErr.invalidParams
+  let mark ← Market.get_markPrice (AccountView.dataPtr mkt)
+  let closeEff ← sideEffQty (AccountView.dataPtr mkt) side rawClose
+  let notional ← mulDiv64Ceil closeEff mark POS_SCALE
+  let maxFee ← mulDiv64 notional (← Market.get_liqFeeBps (AccountView.dataPtr mkt)) BPS_DEN
+  let fee := if maxFee < avail then maxFee else avail
+  if remRaw > 0 then
+    let minMm ← Market.get_minMm (AccountView.dataPtr mkt)
+    let mmBps ← Market.get_mmBps (AccountView.dataPtr mkt)
+    let isLong := side == SIDE_LONG
+    let oiSide ← loadU64 (AccountView.dataPtr mkt) (if isLong then Market.oiLongOff else Market.oiShortOff)
+    let rawSide ← loadU64 (AccountView.dataPtr mkt) (if isLong then Market.rawBasisLongOff else Market.rawBasisShortOff)
+    let remEff ← effQtyCeil remRaw oiSide rawSide
+    let remCap ← legCloseCap remRaw oiSide rawSide
+    let remMm ← computeMarginWithAdlFloor remEff oiSide rawSide mark mmBps minMm
+    let postEq ← checkedAdd64 (avail - fee) posPnl
+    SolanaM.require (remCap > 0 && remEff > 0 && avail - fee > 0 && postEq ≥ remMm && remMm ≥ minMm) PErr.invalidParams
+  pure fee
+
+private theorem liqPostFresh_eq_prep (dex mkt victim liqTok mint vault tokProg : AccountView) (lp : Ptr)
+    (posPnl rawClose remRaw freeCap legLock legMm shortfall : UInt64) (mode side : UInt8)
+    (tail : SolanaM Unit) :
+    liqPostFresh dex mkt victim liqTok mint vault tokProg lp posPnl rawClose remRaw freeCap legLock legMm
+      shortfall mode side tail =
+    (liqFeePrep mkt posPnl rawClose remRaw freeCap legLock legMm shortfall mode side >>= fun fee =>
+      liqFeeBlock (AccountView.dataPtr dex) (AccountView.dataPtr victim) lp freeCap legLock fee
+        tokProg vault mint liqTok (AccountView.keyPtr dex) >>= fun _ => tail) := by
+  unfold liqPostFresh liqFeePrep
+  simp only [liqFeeThen_eq, ite_bind_solana, bind_assoc, pure_bind]
+
 private theorem liqPostFresh_mode1_mpq (dex mkt victim liqTok mint vault tokProg : AccountView) (lp : Ptr)
     (posPnl rawClose remRaw freeCap legLock legMm shortfall : UInt64) (mode side : UInt8)
     (tail : SolanaM Unit) {s0 sPost : SvmState} (hSp : StackRoom s0 64)
@@ -225,6 +311,7 @@ private theorem liqPostFresh_mode1_mpq (dex mkt victim liqTok mint vault tokProg
       shortfall mode side tail s0 = .ok () sPost) :
     (0 < shortfall.toNat ∨ freeCap.toNat + legLock.toNat + posPnl.toNat < legMm.toNat) ∧
     ∃ (liqFee : UInt64) (sFeeIn sFee : SvmState), StepOK s0 sFeeIn 56 ∧ MPq s0 sFeeIn ∧
+      liqFeePrep mkt posPnl rawClose remRaw freeCap legLock legMm shortfall mode side s0 = .ok liqFee sFeeIn ∧
       liqFee.toNat = liqFeeExact (sideEffQtyNat (Market.read s0 (AccountView.dataPtr mkt)) side rawClose)
         (Market.read s0 (AccountView.dataPtr mkt)).markPrice.toNat
         (Market.read s0 (AccountView.dataPtr mkt)).liqFeeBps.toNat (freeCap.toNat + legLock.toNat) ∧
@@ -232,9 +319,13 @@ private theorem liqPostFresh_mode1_mpq (dex mkt victim liqTok mint vault tokProg
       liqFeeBlock (AccountView.dataPtr dex) (AccountView.dataPtr victim) lp freeCap legLock liqFee
         tokProg vault mint liqTok (AccountView.keyPtr dex) sFeeIn = .ok () sFee ∧
       tail sFee = .ok () sPost := by
-  unfold liqPostFresh at h
+  rw [liqPostFresh_eq_prep] at h
+  obtain ⟨feeOut, sFeeIn0, hPrep, hAfterPrep⟩ := (bind_ok_iff ..).mp h
+  obtain ⟨⟨⟩, sFee0, hFee0, hTail0⟩ := (bind_ok_iff ..).mp hAfterPrep
+  have hPrepOrig := hPrep
+  unfold liqFeePrep at hPrep
   revert hSp
-  svm_peel_body h
+  svm_peel_body hPrep
   intro hSp
   have hAv := MathAuto.toNat_add_eq hadd
   simp only [Bool.or_eq_true, beq_iff_eq, decide_eq_true_eq] at hreq hreq_1
@@ -242,7 +333,7 @@ private theorem liqPostFresh_mode1_mpq (dex mkt victim liqTok mint vault tokProg
     hreq.imp UInt64.lt_iff_toNat_lt.mp fun hlt => by
       have := UInt64.lt_iff_toNat_lt.mp hlt
       omega
-  obtain ⟨closeEff, s1, hSEff, h⟩ := (bind_ok_iff ..).mp h
+  obtain ⟨closeEff, s1, hSEff, hPrep⟩ := (bind_ok_iff ..).mp hPrep
   have hEffVal : closeEff.toNat = sideEffQtyNat (Market.read s0 (AccountView.dataPtr mkt)) side rawClose := by
     unfold sideEffQty at hSEff
     replace hSEff := SvmPeel.bind_loadU64_ok hSEff
@@ -256,15 +347,15 @@ private theorem liqPostFresh_mode1_mpq (dex mkt victim liqTok mint vault tokProg
       exact hE
   have steps1 : StepOK s0 s1 8 ∧ MPq s0 s1 :=
     ⟨sideEffQty_stepOK _ _ _ _ (hSp.mono (by omega)) hSEff, MPq.of_pres (mp_sEff _ _ _) (pp_sEff _ _ _) hSEff⟩
-  obtain ⟨notional, s2, hNot, h⟩ := (bind_ok_iff ..).mp h
+  obtain ⟨notional, s2, hNot, hPrep⟩ := (bind_ok_iff ..).mp hPrep
   have hNotSp := mulDiv64Ceil_step (steps1.1.1.room_after (need := 8) (hSp.mono (by omega))) hNot
   have steps2 : StepOK s0 s2 (8 + 8) ∧ MPq s0 s2 :=
     ⟨steps1.1.trans hNotSp.2.2, steps1.2.trans (MPq.of_pres (SvmMetaPres.mdc _ _ _) (PrivPres.mdc _ _ _) hNot)⟩
-  replace h := bind_loadU64_ok h
+  replace hPrep := bind_loadU64_ok hPrep
   have hBpsEq : s2.readU64 (AccountView.dataPtr mkt + Market.liqFeeBpsOff) =
       (Market.read s0 (AccountView.dataPtr mkt)).liqFeeBps :=
     congrArg Market.liqFeeBps (Market.read_eq_of_memStackOr hvm steps2.1.2.1 (fun _ _ b => b))
-  obtain ⟨maxFee, s3, hMax, h⟩ := (bind_ok_iff ..).mp h
+  obtain ⟨maxFee, s3, hMax, hPrep⟩ := (bind_ok_iff ..).mp hPrep
   have hMaxSp := mulDiv64_step (steps2.1.1.room_after (need := 8) (hSp.mono (by omega))) hMax
   have steps3 : StepOK s0 s3 (8 + 8 + 8) ∧ MPq s0 s3 :=
     ⟨steps2.1.trans hMaxSp.2.2, steps2.2.trans (MPq.of_pres (SvmMetaPres.md _ _ _) (PrivPres.md _ _ _) hMax)⟩
@@ -277,30 +368,33 @@ private theorem liqPostFresh_mode1_mpq (dex mkt victim liqTok mint vault tokProg
     rw [hM, hMaxSp.2.1, hNotSp.2.1, hEffVal, hBpsEq, hAv]
     rfl
   by_cases more : remRaw > 0
-  · simp only [more, ↓reduceIte] at h
-    svm_peel_body h
-    obtain ⟨_, s4, h4, h⟩ := (bind_ok_iff ..).mp h
+  · simp only [more, ↓reduceIte] at hPrep
+    svm_peel_body hPrep
+    obtain ⟨_, s4, h4, hP4⟩ := (bind_ok_iff ..).mp hPrep
     have steps4 : StepOK s0 s4 (8 + 8 + 8 + 8) ∧ MPq s0 s4 :=
       ⟨steps3.1.trans (effQtyCeil_spec (steps3.1.1.room_after (need := 8) (hSp.mono (by omega))) h4).2,
         steps3.2.trans (MPq.of_pres (mp_eqc _ _ _) (pp_eqc _ _ _) h4)⟩
-    obtain ⟨_, s5, h5, h⟩ := (bind_ok_iff ..).mp h
+    obtain ⟨_, s5, h5, hP5⟩ := (bind_ok_iff ..).mp hP4
     have steps5 : StepOK s0 s5 (8 + 8 + 8 + 8 + 8) ∧ MPq s0 s5 :=
       ⟨steps4.1.trans (legCloseCap_spec (steps4.1.1.room_after (need := 8) (hSp.mono (by omega))) h5).2,
         steps4.2.trans (MPq.of_pres (mp_lcc _ _ _) (pp_lcc _ _ _) h5)⟩
-    obtain ⟨_, s6, h6, h⟩ := (bind_ok_iff ..).mp h
+    obtain ⟨_, s6, h6, hP6⟩ := (bind_ok_iff ..).mp hP5
     have steps6 : StepOK s0 s6 (8 + 8 + 8 + 8 + 8 + 16) ∧ MPq s0 s6 :=
       ⟨steps5.1.trans (computeMarginWithAdlFloor_spec (steps5.1.1.room_after (need := 16) (hSp.mono (by omega))) h6).2,
         steps5.2.trans (MPq.of_pres (mp_cmaf _ _ _ _ _ _) (pp_cmaf _ _ _ _ _ _) h6)⟩
-    svm_peel_body h
-    rw [liqFeeThen_eq] at h
-    obtain ⟨_, sFee, fee, tailRun⟩ := (bind_ok_iff ..).mp h
-    exact ⟨hTrig, _, _, sFee, steps6.1.mono (by decide), steps6.2,
-      hFeeDef, hFeeDef ▸ Nat.min_le_right _ _, fee, tailRun⟩
-  · simp only [more, ↓reduceIte] at h
-    rw [liqFeeThen_eq] at h
-    obtain ⟨_, sFee, fee, tailRun⟩ := (bind_ok_iff ..).mp h
-    exact ⟨hTrig, _, _, sFee, steps3.1.mono (by decide), steps3.2,
-      hFeeDef, hFeeDef ▸ Nat.min_le_right _ _, fee, tailRun⟩
+    obtain ⟨_, hP7⟩ := bind_checkedAdd64_ok hP6
+    obtain ⟨_, hP8⟩ := bind_require_ok hP7
+    obtain ⟨hFeEq, hStEq⟩ := (pure_ok_iff ..).mp hP8
+    subst hFeEq
+    subst hStEq
+    exact ⟨hTrig, _, _, sFee0, steps6.1.mono (by decide), steps6.2, hPrepOrig,
+      hFeeDef, hFeeDef ▸ Nat.min_le_right _ _, hFee0, hTail0⟩
+  · simp only [more, ↓reduceIte] at hPrep
+    obtain ⟨hFeEq, hStEq⟩ := (pure_ok_iff ..).mp hPrep
+    subst hFeEq
+    subst hStEq
+    exact ⟨hTrig, _, _, sFee0, steps3.1.mono (by decide), steps3.2, hPrepOrig,
+      hFeeDef, hFeeDef ▸ Nat.min_le_right _ _, hFee0, hTail0⟩
 
 private theorem mode1_prefix_exact {input : Ptr} {s sPost : SvmState} (hSp : StackRoom s 2048)
     (hPF : ∀ (dex mkt victim liqTok mint vault tokProg : AccountView) (slice : LeanSVM.ByteSlice) (pid : Ptr),
@@ -330,6 +424,16 @@ private theorem mode1_prefix_exact {input : Ptr} {s sPost : SvmState} (hSp : Sta
       Stk s sIn 40 ∧
       settleAndRefreshLeg (AccountView.dataPtr dex) (AccountView.dataPtr mkt) (AccountView.dataPtr victim)
         slotIdx curSlot (mode == 0) sIn = .ok shortfall sSettle ∧
+      liqFreshCheck mkt victim tokProg pid n curSlot mode sSettle = .ok freshCtx sFresh ∧
+      liqFeePrep mkt (Leg.read sSettle (legPtrAt (AccountView.dataPtr victim) slotIdx)).posPnl
+        (liqRawClose shortfall (PortfolioHeader.read sSettle (AccountView.dataPtr victim)).capital
+          (Leg.read sSettle (legPtrAt (AccountView.dataPtr victim) slotIdx)).lockedMm reqQty rawB)
+        (rawB - liqRawClose shortfall (PortfolioHeader.read sSettle (AccountView.dataPtr victim)).capital
+          (Leg.read sSettle (legPtrAt (AccountView.dataPtr victim) slotIdx)).lockedMm reqQty rawB)
+        (PortfolioHeader.read sSettle (AccountView.dataPtr victim)).capital
+        (Leg.read sSettle (legPtrAt (AccountView.dataPtr victim) slotIdx)).lockedMm
+        (Leg.read sSettle (legPtrAt (AccountView.dataPtr victim) slotIdx)).cachedMm
+        shortfall mode side sFresh = .ok liqFee sFeeIn ∧
       Stk sSettle sFresh (48 + 192) ∧ StackStep s sFresh 336 ∧ StepOK sFresh sFeeIn 56 ∧ MPq s sFeeIn ∧
       (0 < shortfall.toNat ∨ legEquityState sSettle (AccountView.dataPtr victim) slotIdx <
         (Leg.read sSettle (legPtrAt (AccountView.dataPtr victim) slotIdx)).cachedMm.toNat) ∧
@@ -388,10 +492,11 @@ private theorem mode1_prefix_exact {input : Ptr} {s sPost : SvmState} (hSp : Sta
   let tail ctx := liqPostFresh dex mkt victim liqTok mint vault tokProg (legPtrAt victim.dataPtr slotIdx) leg.posPnl
     close (rawB - close) cap leg.lockedMm leg.cachedMm shortfall mode side
     (liqTail dex mkt victim tokProg pid n shortfall mode side close curSlot mid ctx slotIdx)
-  suffices joined : ∃ ctx u, Stk sSettle u 240 ∧ MPq sSettle u ∧ tail ctx u = .ok () sPost by
-    obtain ⟨ctx, u, total, metadata, rest⟩ := joined
+  suffices joined : ∃ ctx u, liqFreshCheck mkt victim tokProg pid n curSlot mode sSettle = .ok ctx u ∧
+      Stk sSettle u 240 ∧ MPq sSettle u ∧ tail ctx u = .ok () sPost by
+    obtain ⟨ctx, u, hFreshRun, total, metadata, rest⟩ := joined
     have steps : StackStep s u 336 := (cs.trans (hStS.trans (k2 := 240) total.2)).mono (by decide)
-    obtain ⟨hTrig, fee, feeIn, feeOut, mathStep, meta', hFeeEq, hBound, hFeeRun, hTailRun⟩ :=
+    obtain ⟨hTrig, fee, feeIn, feeOut, mathStep, meta', hPrepRun, hFeeEq, hBound, hFeeRun, hTailRun⟩ :=
       liqPostFresh_mode1_mpq _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ (steps.room_after (hSp.mono (by decide))) pf.vm rest
     have hSideEq : side = (Leg.read sIn (legPtrAt victim.dataPtr slotIdx)).side := by
       unfold Leg.get_side at hSideL
@@ -401,22 +506,30 @@ private theorem mode1_prefix_exact {input : Ptr} {s sPost : SvmState} (hSp : Sta
       exact ((loadU64_ok_iff ..).mp hRawL).1
     exact ⟨dex, mkt, victim, liqTok, mint, vault, tokProg, slice, pid, mode, side, n, reqQty, rawB, slotIdx,
       curSlot, mid, shortfall, ctx, fee, sIn, sSettle, u, feeIn, feeOut, hParse, hn, hModeLd, hReqLd, hDMP,
-      hMD, hPD, hVM, hi, hClock, hMidL, hLoc, hSideEq, hRawEq, ⟨cm, cs⟩, hSettle, total, steps, mathStep,
+      hMD, hPD, hVM, hi, hClock, hMidL, hLoc, hSideEq, hRawEq, ⟨cm, cs⟩, hSettle, hFreshRun, hPrepRun,
+      total, steps, mathStep,
       (((MPq.of_pres mp_clock pp_clock hClock).trans
         (MPq.of_pres (mp_settle _ _ _ _ _ _) (pp_settle _ _ _ _ _ _) hSettle)).trans metadata).trans meta',
       hTrig, hFeeEq, hBound, hFeeRun, hTailRun⟩
-  svm_symexec +split h
+  have hFreshBind : (liqFreshCheck mkt victim tokProg pid n curSlot mode >>= fun ctx => tail ctx) sSettle =
+      .ok () sPost := by
+    rw [liqFreshCheck_eq_bind]
+    exact h
+  obtain ⟨ctx0, u0, hFresh0, rest0⟩ := (bind_ok_iff ..).mp hFreshBind
+  have hFreshCopy := hFresh0
+  unfold liqFreshCheck at hFreshCopy
+  svm_symexec +split hFreshCopy
   all_goals
-    change (checkAllLegsFreshLoop victim.dataPtr freshCtx curSlot 0 false >>= fun _ => tail freshCtx) sSettle₈ =
-      .ok () sPost at h
-    clear_value tail
-    obtain ⟨⟨⟩, u, loop, rest⟩ := (bind_ok_iff ..).mp h
+    change (checkAllLegsFreshLoop victim.dataPtr freshCtx curSlot 0 false >>= fun _ => pure freshCtx) sSettle₈ =
+      .ok ctx0 u0 at hFreshCopy
+    obtain ⟨⟨⟩, u1, loop, hPure⟩ := (bind_ok_iff ..).mp hFreshCopy
+    obtain ⟨rfl, rfl⟩ := (pure_ok_iff ..).mp hPure
     have before : MPq sSettle sSettle₈ := by
       rw [hsSettle₈, hsSettle₇, hsSettle₆, hsSettle₅, hsSettle₄, hsSettle₃, hsSettle₂, hsSettle₁]
       exact ⟨rfl, rfl, rfl⟩
-    exact ⟨_, u, Stk.trans (k1 := 48) (k2 := 192) ⟨by svm_frame_close, hstack⟩
+    exact ⟨_, u0, hFresh0, Stk.trans (k1 := 48) (k2 := 192) ⟨by svm_frame_close, hstack⟩
         (checkAllLegsFreshLoop_stack _ _ _ 0 false (hstack.room_after (hSpS.mono (by decide))) loop),
-      before.trans (MPq.of_pres (mp_cafl _ _ _ _ _ 0 rfl) (pp_cafl _ _ _ _ _ 0 rfl) loop), rest⟩
+      before.trans (MPq.of_pres (mp_cafl _ _ _ _ _ 0 rfl) (pp_cafl _ _ _ _ _ 0 rfl) loop), rest0⟩
 
 /-- **Issue #132 Deliverable 3 (compiled `handleLiquidate` mode-1 exactness):**
 For every successful mode-1 `handleLiquidate` (partial `reqQty > 0` or full `reqQty = 0`,
@@ -485,9 +598,10 @@ theorem handleLiquidate_mode1_exact {input : Ptr} {s sPost : SvmState}
     (hRun : handleLiquidate input s = .ok () sPost) :
     ∃ (dex mkt victim liqTok mint vault tokProg keeper owner : AccountView)
       (slice : LeanSVM.ByteSlice) (pid : Ptr) (side : UInt8)
-      (reqQty rawB slotIdx curSlot mid liqFee rawClose keeperSlot : UInt64)
-      (sIn sSettle sFeeIn sFee sKAlloc sKSet : SvmState),
+      (n reqQty rawB slotIdx curSlot mid freshCtx liqFee rawClose keeperSlot : UInt64)
+      (sIn sSettle sFresh sFeeIn sFee sKAlloc sKSet : SvmState),
       LiquidateBaseAccs.unpack input s = .ok (dex, mkt, victim, liqTok, mint, vault, tokProg, slice, pid) s ∧
+      Input.numAccounts input s = .ok n s ∧
       loadOptU8 slice.ptr slice.len 1 s = .ok 1 s ∧
       loadOptU64 slice.ptr slice.len 2 s = .ok reqQty s ∧
       Core.Kernels.getClockSlot s = .ok curSlot sIn ∧
@@ -497,6 +611,13 @@ theorem handleLiquidate_mode1_exact {input : Ptr} {s sPost : SvmState}
       rawB = (Leg.read s (legPtrAt (AccountView.dataPtr victim) slotIdx)).rawBasis ∧
       settleAndRefreshLeg (AccountView.dataPtr dex) (AccountView.dataPtr mkt)
         (AccountView.dataPtr victim) slotIdx curSlot false sIn = .ok 0 sSettle ∧
+      liqFreshCheck mkt victim tokProg pid n curSlot 1 sSettle = .ok freshCtx sFresh ∧
+      liqFeePrep mkt (Leg.read sSettle (legPtrAt (AccountView.dataPtr victim) slotIdx)).posPnl
+        rawClose (rawB - rawClose)
+        (PortfolioHeader.read sSettle (AccountView.dataPtr victim)).capital
+        (Leg.read sSettle (legPtrAt (AccountView.dataPtr victim) slotIdx)).lockedMm
+        (Leg.read sSettle (legPtrAt (AccountView.dataPtr victim) slotIdx)).cachedMm
+        0 1 side sFresh = .ok liqFee sFeeIn ∧
       MemStackOr sSettle sFeeIn (fun _ => False) ∧
       MPq s sFeeIn ∧
       liqFeeBlock (AccountView.dataPtr dex) (AccountView.dataPtr victim)
@@ -504,6 +625,7 @@ theorem handleLiquidate_mode1_exact {input : Ptr} {s sPost : SvmState}
         (PortfolioHeader.read sSettle (AccountView.dataPtr victim)).capital
         (Leg.read sSettle (legPtrAt (AccountView.dataPtr victim) slotIdx)).lockedMm liqFee
         tokProg vault mint liqTok (AccountView.keyPtr dex) sFeeIn = .ok () sFee ∧
+      liqTail dex mkt victim tokProg pid n 0 1 side rawClose curSlot mid freshCtx slotIdx sFee = .ok () sPost ∧
       AccountView.nextCursor tokProg s = .ok keeper s ∧
       AccountView.nextCursor keeper sFee = .ok owner sFee ∧
       findOrAllocLegSlot (AccountView.dataPtr keeper) (AccountView.keyPtr mkt) mid sFee = .ok keeperSlot sKAlloc ∧
@@ -515,7 +637,7 @@ theorem handleLiquidate_mode1_exact {input : Ptr} {s sPost : SvmState}
   obtain ⟨dex, mkt, victim, liqTok, mint, vault, tokProg, slice, pid, mode, side, n, reqQty, rawB,
     slotIdx, curSlot, mid, sf, freshCtx, liqFee, sIn, sSettle, sFresh, sFeeIn, sFee,
     hUnpack, hNum, hModeLd, hReqLd, hDMP, hMD, hPD, hVM, hiV, hClock, hMidL, hLoc,
-    hSideIn, hRawIn, hInStk, hSettleRun, hFreshStk, hAllStep, hFeeStep, hMpqFeeIn,
+    hSideIn, hRawIn, hInStk, hSettleRun, hFreshRun, hPrepRun, hFreshStk, hAllStep, hFeeStep, hMpqFeeIn,
     hTrig, hFeeEq, hFeeBound, hFeeRun, hTailRun⟩ :=
     mode1_prefix_exact hSp (fun dex mkt victim liqTok mint vault tokProg slice pid hu hc hm hp =>
       (hPF dex mkt victim liqTok mint vault tokProg slice pid hu hc hm hp).1) hRun
@@ -679,12 +801,13 @@ theorem handleLiquidate_mode1_exact {input : Ptr} {s sPost : SvmState}
     hSideIn.trans (congrArg Leg.side (hVIn.2.1 slotIdx hiV))
   have hRawS : rawB = (Leg.read s (legPtrAt v slotIdx)).rawBasis :=
     hRawIn.trans (congrArg Leg.rawBasis (hVIn.2.1 slotIdx hiV))
-  refine ⟨dex, mkt, victim, liqTok, mint, vault, tokProg, keeper, owner, slice, pid, side, reqQty, rawB,
-    slotIdx, curSlot, mid, liqFee,
+  refine ⟨dex, mkt, victim, liqTok, mint, vault, tokProg, keeper, owner, slice, pid, side, n, reqQty, rawB,
+    slotIdx, curSlot, mid, freshCtx, liqFee,
     liqRawClose 0 (PortfolioHeader.read sSettle v).capital
       (Leg.read sSettle (legPtrAt v slotIdx)).lockedMm reqQty rawB,
-    keeperSlot, sIn, sSettle, sFeeIn, sFee, sKAlloc, sKSet,
-    hUnpack, hModeLd, hReqLd, hClock, hMidL, hLoc, hSideS, hRawS, hSettleRun, hSetToFeeIn, hMpqFeeIn, hFeeRun,
+    keeperSlot, sIn, sSettle, sFresh, sFeeIn, sFee, sKAlloc, sKSet,
+    hUnpack, hNum, hModeLd, hReqLd, hClock, hMidL, hLoc, hSideS, hRawS, hSettleRun, hFreshRun, hPrepRun,
+    hSetToFeeIn, hMpqFeeIn, hFeeRun, hTailRun,
     hCurTokS, hCurKeepFee, hKAlloc, hKSet, ?_⟩
   have hKLegEq := hFeeKLegs keeperSlot hRes.keeperSlotLt
   have hKLegEqS : legEquityState sFee k keeperSlot = legEquityState s k keeperSlot := by
