@@ -491,3 +491,4 @@ import Percolator.Verify.TypedVaultLpOracleAmmWitness
 import Percolator.Verify.TypedLiveWinnerHaircut
 import Percolator.Verify.TypedLiveWinnerOpenSeq
 import Percolator.Verify.TypedWinnerPayoutWitness
+import Percolator.Verify.TypedRewardOpenWitness
