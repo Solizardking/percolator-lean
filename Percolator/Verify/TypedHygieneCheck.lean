@@ -231,6 +231,7 @@ namespace Percolator.Verify.TypedHygieneCheck
 import Percolator.Verify.TypedResolveWinnerClaim
 import Percolator.Verify.TypedResolveWinnerWitness
 import Percolator.Verify.TypedResolveWinnerGenesisWitness
+import Percolator.Verify.AbstractCoreProofDemo
 open Lean Elab Command
 
 /-- Attach source locations to the names printed by LeanSVM's audit. Its existential
