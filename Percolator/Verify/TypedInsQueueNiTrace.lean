@@ -1,4 +1,5 @@
 import Percolator.Verify.TypedInsQueueNiSteps
+import Percolator.Verify.TypedInsQueueNiOpp
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -17,7 +18,7 @@ open Percolator.Verify.TypedBufferNavAndBounty Percolator.Verify.TypedBufferExit
 open Percolator.Verify.TypedCoreLiveOpsDischarge Percolator.Verify.TypedCorePoolNavComplete
 open Percolator.Verify.TypedCorePoolHistoryProjection Percolator.Verify.TypedWithdrawQueueNi
 open Percolator.Verify.TypedWithdrawQueueNiAgave Percolator.Verify.TypedQueueNiMath
-open Percolator.Verify.TypedInsQueueNiSteps
+open Percolator.Verify.TypedInsQueueNiSteps Percolator.Verify.TypedInsQueueNiOpp
 
 /-- Ghost buffer counter equality shorthand (non-on-chain accounting fields). -/
 abbrev SameGhostCounters (a b : BufferState) : Prop :=
@@ -58,7 +59,6 @@ inductive CompiledInsBufQueueStep {w : TypedWorld} (t : Tracking w) (rInsKey rBu
         (serializeTxWithCpi a.chain metas sg ix t.moduleId hCpi) post
         a.nav.insurance b.nav.insurance)
       (bufRO : ∀ m ∈ metas, m.isWritable = true → m.key ≠ t.bufPool)
-      (mktBufEq : acctMktBuffer b.nav.market = acctMktBuffer a.nav.market)
       (counters : SameGhostCounters a.nav.buffer b.nav.buffer)
       (ro : BothProtRO metas rInsKey rBufKey) : CompiledInsBufQueueStep t rInsKey rBufKey a b
   | bufLiquidity {a b : Snapshot t} {metas : List TxAccMeta} {sg : List Pubkey}
@@ -69,9 +69,6 @@ inductive CompiledInsBufQueueStep {w : TypedWorld} (t : Tracking w) (rInsKey rBu
         (serializeTxWithCpi a.chain metas sg ix t.moduleId hCpi) post
         a.nav.buffer b.nav.buffer)
       (insRO : ∀ m ∈ metas, m.isWritable = true → m.key ≠ t.insPool)
-      (mktInsEq : acctMktInsurance b.nav.market = acctMktInsurance a.nav.market ∧
-        acctMktInsFronted b.nav.market = acctMktInsFronted a.nav.market ∧
-        acctMktStatus b.nav.market = acctMktStatus a.nav.market)
       (ro : BothProtRO metas rInsKey rBufKey) : CompiledInsBufQueueStep t rInsKey rBufKey a b
   | insQueueOp {a b : Snapshot t} {metas : List TxAccMeta} {sg : List Pubkey}
       {ix : ByteArray} {hCpi : VerifyCpiHandler}
@@ -142,7 +139,8 @@ private theorem step_facts {w : TypedWorld} {t : Tracking w} {rInsKey rBufKey : 
     exact Nat.mul_le_mul_right _ (by
       have := Nat.le_of_mul_le_mul_right hComb good.2.2.1
       omega)
-  | insLiquidity bounds authentic commit execution bufRO mktBufEq counters ro =>
+  | insLiquidity bounds authentic commit execution bufRO counters ro =>
+    have mktBufEq := insLiquidity_derives_mktBufEq bounds authentic commit execution
     have hBufEq := ins_commit_derives_buf_eq commit bufRO mktBufEq counters
     obtain ⟨goodB, facts⟩ := compiledCorePoolStep_facts (bufPool := t.bufPool)
       (.insuranceModule (execution.compiled good.2.2.1) hBufEq b.bound.cash) good
@@ -152,7 +150,8 @@ private theorem step_facts {w : TypedWorld} {t : Tracking w} {rInsKey rBufKey : 
       fun _ _ _ => poolInsuranceStep_cash_ratio (execution.compiled good.2.2.1) good.2.2.1,
       fun _ => by rw [hBufEq]
                   exact Nat.le_refl _⟩
-  | bufLiquidity bounds authentic commit execution insRO mktInsEq ro =>
+  | bufLiquidity bounds authentic commit execution insRO ro =>
+    have mktInsEq := bufLiquidity_derives_mktInsEq bounds authentic commit execution
     have hInsEq := buf_commit_derives_ins_eq commit insRO mktInsEq
     obtain ⟨goodB, facts⟩ := compiledCorePoolStep_facts (insPool := t.insPool) (cap := t.cap)
       (.bufferModule execution.compiled hInsEq b.bound.cash) good

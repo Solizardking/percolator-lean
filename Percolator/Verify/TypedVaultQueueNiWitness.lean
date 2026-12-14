@@ -1,16 +1,24 @@
 import Percolator.Verify.TypedVaultQueueNiTrace
+import Percolator.Verify.TypedVaultQueueNiWdCommit
+import Percolator.Verify.TypedVaultQueueNiDepCommit
 import LeanSVM.Verify.Hygiene
 
 /-!
-# Concrete Compiled `PercolatorVault.dispatch` Non-Vacuity Witness (Issue #134)
+# Concrete Compiled `PercolatorVault.dispatch` Non-Vacuity Witnesses (Issue #134)
 
-Executes compiled `PercolatorVault.dispatch` Op 6 (`CancelWithdrawVault`) by
-another LP AND a non-vacuous Op 3 (`WithdrawVault`) step via
-`rejectCpiHandler_withdraw_contract` on a real serialized chain satisfying real
-share-ledger invariants (`withdrawDelaySlots = 10`, `percProg = vPercProg`,
-`vaultPortfolio = vPflKey`, `totalShares = 1501 = 1000 dead + 500 + 1`,
-`totalPendingShares = 501 = 500 + 1` dropping to `500`), instantiating
-`compiled_vault_queue_ni` with a partial prorated burn `burn = 250 ≤ 500`.
+Instantiates `compiled_vault_queue_ni` with concrete, state-changing, non-vacuous
+executions of compiled `PercolatorVault.dispatch` on a realistic serialized `Chain`
+(`vChain0`, `slot = 10`, `withdrawDelaySlots = 10`, protected receipt with reachable
+`withdrawRequestSlot = 0`, `withdrawUnlockSlot = 10 = 0 + 10`, `Matured 10 0 5 10`):
+1. **Op 3 (`WithdrawVault`)**: `vWdDispatch_ok` proves compiled Op 3 genuinely succeeds
+   (`.ok () postWd`, `vChainWd ≠ vChain0`, `totalShares: 1502 → 1501`,
+   `totalPendingShares: 502 → 501`) under `rejectCpiHandler_withdraw_contract`.
+2. **Op 2 (`DepositVault`)**: `vDepDispatch_ok` + `vDepSpec` prove compiled Op 2 with
+   committed-mode linked Core Op 6 (`DepositCollateral`) CPI genuinely succeeds
+   (`.ok () postDep`, `vChainDep ≠ vChain0`, `totalShares: 1502 → 3004`,
+   `2000 ≤ vaultCapNav vChainDep vPflKey`), certifying `VaultDepositCommitSpec` is non-vacuous.
+3. **Op 6 (`CancelWithdrawVault`)**: compiled Op 6 succeeds (`vChainCancel ≠ vChain0`,
+   `totalPendingShares: 502 → 501`).
 -/
 
 namespace Percolator.Verify.TypedVaultQueueNiWitness
@@ -20,150 +28,50 @@ open Percolator.Verify.TypedShareLedgerTrace
 open Percolator.Verify.TypedWithdrawQueueNi (Matured)
 open Percolator.Verify.TypedQueueNiMath
 open Percolator.Verify.TypedVaultQueueNiSteps
+open Percolator.Verify.TypedVaultQueueNiReadback
 open Percolator.Verify.TypedVaultQueueNiCommit
 open Percolator.Verify.TypedVaultQueueNiTrace
+open Percolator.Verify.TypedVaultQueueNiFixture
+open Percolator.Verify.TypedVaultQueueNiWdBody
+open Percolator.Verify.TypedVaultQueueNiWdCommit
+open Percolator.Verify.TypedVaultQueueNiDepExec
+open Percolator.Verify.TypedVaultQueueNiDepSpec
+open Percolator.Verify.TypedVaultQueueNiDepCommit
 
-private def wWord (v : UInt64) : ByteArray :=
-  ByteArray.mk #[u64Byte v 0, u64Byte v 1, u64Byte v 2, u64Byte v 3,
-    u64Byte v 4, u64Byte v 5, u64Byte v 6, u64Byte v 7]
+private theorem vDepS0_eq :
+    serializeTxWithLinkedCpi vChain0 vDepMetas [vOtherOwn] vDepIx vVaultProg vDepCpi
+      [pubkeyToBytes vPercProg] = vDepS0 := rfl
 
-private def wZeros (n : Nat) : ByteArray := ByteArray.mk (Array.replicate n 0)
-private def wKey (n : UInt64) : Pubkey := ⟨n, 0, 0, 0⟩
-private def wPub (k : Pubkey) : ByteArray := wWord k.w0 ++ wWord k.w1 ++ wWord k.w2 ++ wWord k.w3
-private def wAcct (key owner : Pubkey) (data : ByteArray) : ChainAcct :=
-  ⟨key, owner, 10000000, data, false⟩
+private theorem vChainDep_eq :
+    executeChainTxnWithLinkedCpi vChain0 vVaultProg PercolatorVault.dispatch vDepMetas [vOtherOwn]
+      vDepIx vDepCpi [pubkeyToBytes vPercProg] = vChainDep := rfl
 
-private def vVaultProg : Pubkey := wKey 404
-private def vPercProg : Pubkey := wKey 409
-private def vVaultKey : Pubkey := wKey 401
-private def vOtherRec : Pubkey := wKey 402
-private def vOtherOwn : Pubkey := wKey 403
-private def vPflKey : Pubkey := wKey 405
-private def vProtRec : Pubkey := wKey 406
-private def vProtOwn : Pubkey := wKey 407
-
-/-- 304-byte vault matching real share-ledger invariants:
-`magic @ 0`, `percProg = vPercProg @ 8`, `vaultPortfolio = vPflKey @ 72`,
-`totalShares = 1501 @ 152` (`1000` dead + `500` protected + `1` other),
-`withdrawDelaySlots = 10 @ 264`, `totalPendingShares = 501 @ 296` (`500 + 1`). -/
-private def vVaultData : ByteArray :=
-  wWord MAGIC_PVAULT.toUInt64 ++ wPub vPercProg ++ wZeros 32 ++ wPub vPflKey ++ wZeros 48 ++
-    wWord 1501 ++ wZeros 104 ++ wWord 10 ++ wZeros 24 ++ wWord 501
-
-private def vPflData : ByteArray :=
-  wWord MAGIC_PORTFOLIO.toUInt64 ++ wWord 0 ++ wWord 500 ++ wZeros 64 ++ wWord 2500 ++ wZeros 880
-
-private def vOtherRecData : ByteArray :=
-  wWord MAGIC_PVREC.toUInt64 ++ wPub vVaultKey ++ wPub vOtherOwn ++
-    wWord 1 ++ wWord 0 ++ wWord 1 ++ wZeros 56
-
-private def vProtRecData : ByteArray :=
-  wWord MAGIC_PVREC.toUInt64 ++ wPub vVaultKey ++ wPub vProtOwn ++
-    wWord 500 ++ wWord 0 ++ wWord 500 ++ wWord 5 ++ wWord 0 ++ wWord 0 ++ wWord 800 ++ wZeros 24
-
-private def vVaultAcct : ChainAcct := wAcct vVaultKey vVaultProg vVaultData
-private def vPflAcct : ChainAcct := wAcct vPflKey vPercProg vPflData
-private def vProtAcct : ChainAcct := wAcct vProtRec vVaultProg vProtRecData
-
-private def vAccts : List ChainAcct :=
-  [vVaultAcct, wAcct vOtherRec vVaultProg vOtherRecData, wAcct vOtherOwn vVaultProg .empty,
-    vPflAcct, vProtAcct]
-
-private def vChain0 : Chain where
-  accts := fun k => vAccts.find? (fun a => a.key == k)
-  slot := 10
-  keysConsistent := fun _ _ h => by simpa only [beq_iff_eq] using List.find?_some h
-
-private def vMetas : List TxAccMeta := [⟨vVaultKey, true⟩, ⟨vOtherRec, true⟩, ⟨vOtherOwn, false⟩]
-private def vIx : ByteArray := ByteArray.mk #[6]
-
-private def vChain1 : Chain :=
-  executeChainTxnWithCpi vChain0 vVaultProg PercolatorVault.dispatch vMetas [vOtherOwn]
-    vIx defaultCpiHandler
-
-private def vWdMetas : List TxAccMeta :=
-  [⟨vVaultKey, true⟩, ⟨vOtherRec, true⟩, ⟨vOtherOwn, true⟩, ⟨wKey 410, true⟩,
-    ⟨wKey 411, false⟩, ⟨vPflKey, true⟩, ⟨wKey 412, false⟩, ⟨wKey 413, false⟩,
-    ⟨wKey 414, true⟩, ⟨wKey 415, false⟩, ⟨vPercProg, false⟩]
-
-private def vWdIx : ByteArray := ByteArray.mk #[3] ++ wWord 1
-
-private def vChain2 : Chain :=
-  executeChainTxnWithCpi vChain1 vVaultProg PercolatorVault.dispatch vWdMetas [vOtherOwn]
-    vWdIx rejectCpiHandler
-
-private theorem vLookupVault : vChain0.accts vVaultKey = some vVaultAcct := by
-  change vAccts.find? (fun a => a.key == vVaultKey) = some vVaultAcct
-  unfold vAccts
-  apply List.find?_cons_of_pos
-  decide +kernel
-
-private theorem vLookupPfl : vChain0.accts vPflKey = some vPflAcct := by
-  change vAccts.find? (fun a => a.key == vPflKey) = some vPflAcct
-  unfold vAccts
-  rw [List.find?_cons_of_neg (by decide +kernel), List.find?_cons_of_neg (by decide +kernel),
-    List.find?_cons_of_neg (by decide +kernel)]
-  apply List.find?_cons_of_pos
-  decide +kernel
-
-private theorem vLookupProt : vChain0.accts vProtRec = some vProtAcct := by
-  change vAccts.find? (fun a => a.key == vProtRec) = some vProtAcct
-  unfold vAccts
-  rw [List.find?_cons_of_neg (by decide +kernel), List.find?_cons_of_neg (by decide +kernel),
-    List.find?_cons_of_neg (by decide +kernel), List.find?_cons_of_neg (by decide +kernel)]
-  apply List.find?_cons_of_pos
-  decide +kernel
-
-private theorem vBounds : AgaveTxBounds vChain0 vMetas [vOtherOwn] vIx := by
-  unfold AgaveTxBounds
-  decide +kernel
-
-private theorem vWdBounds : AgaveTxBounds vChain1 vWdMetas [vOtherOwn] vWdIx := by
-  unfold AgaveTxBounds
-  decide +kernel
-
-private theorem vLive0 : VaultLive vVaultProg vPercProg vVaultKey vPflKey vChain0 :=
-  ⟨⟨vVaultAcct, vLookupVault, rfl, by decide +kernel, by decide +kernel⟩,
-    ⟨vPflAcct, vLookupPfl, rfl, by decide +kernel, by decide +kernel⟩, by decide +kernel⟩
-
-private theorem vProt0 :
-    ProtectedVaultReceipt vChain0 vVaultProg vVaultKey vProtRec vProtOwn 500 500 5 800 0 :=
-  ⟨vProtAcct, vLookupProt, rfl, by decide +kernel, by decide +kernel, by decide +kernel,
-    by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
-    by decide +kernel, by decide +kernel⟩
-
-/-- Concrete state-changing compiled `PercolatorVault.dispatch` witness proving
-non-vacuity of BOTH `compiled_vault_queue_ni` (with realistic share-ledger invariants
-`withdrawDelaySlots = 10`, `totalPendingShares = 501 → 500`, `vaultPortfolio = vPflKey`,
-and partial prorated burn `250 ≤ 500`) AND the non-vacuous Op 3 `vaultWithdraw`
-step constructor via `rejectCpiHandler_withdraw_contract`. -/
+/-- Concrete state-changing compiled Op 3 (`WithdrawVault`) non-vacuity witness for
+`compiled_vault_queue_ni`: compiled `PercolatorVault.dispatch` Op 3 genuinely returns
+`.ok () postWd` and commits `totalShares: 1502 → 1501`, `totalPendingShares: 502 → 501`
+while preserving the matured protected receipt (`withdrawUnlockSlot = 10 = 0 + 10`). -/
 theorem compiled_vault_queue_ni_witness :
-    ∃ (c0 c2 : Chain),
-      CompiledVaultQueueTrace vVaultProg vPercProg vVaultKey vPflKey vProtRec c0 c2 ∧
-      c2 ≠ c0 ∧
+    ∃ (c0 c1 : Chain) (postWd : SvmState),
+      CompiledVaultQueueTrace vVaultProg vPercProg vVaultKey vPflKey vProtRec c0 c1 ∧
+      PercolatorVault.dispatch ACC_MEM_LO vWdS0 = .ok () postWd ∧
+      c1 ≠ c0 ∧
       byteArrayReadU64 (c0.acctOrEmpty vVaultKey).data PvOff.withdrawDelaySlots.toNat = 10 ∧
       byteArrayReadPubkey (c0.acctOrEmpty vVaultKey).data PvOff.vaultPortfolio.toNat = vPflKey ∧
-      vaultTotalPendingShares c0 vVaultKey = 501 ∧
-      vaultTotalPendingShares c2 vVaultKey = 500 ∧
-      c2.accts vProtRec = c0.accts vProtRec ∧
-      ProtectedVaultReceipt c2 vVaultProg vVaultKey vProtRec vProtOwn 500 500 5 800 0 ∧
-      Matured 5 0 5 c2.slot.toNat ∧
-      proratedClaimPayout 250 3000 1501 800 500 ≤
-        proratedClaimPayout 250 (vaultCapNav c2 vPflKey)
-          (vaultTotalShares c2 vVaultKey) 800 500 := by
-  have hStep1 : CompiledVaultQueueStep vVaultProg vPercProg vVaultKey vPflKey vProtRec
-      vChain0 vChain1 :=
-    .vaultQueueOp vMetas [vOtherOwn] vIx defaultCpiHandler (by decide +kernel) vBounds
-      (Or.inr (Or.inr (Or.inl (by decide +kernel)))) (by
-        intro m hm hw
-        simp only [vMetas, List.mem_cons, List.not_mem_nil, or_false] at hm
-        rcases hm with rfl | rfl | rfl
-        · decide +kernel
-        · decide +kernel
-        · contradiction)
-  have hStep2 : CompiledVaultQueueStep vVaultProg vPercProg vVaultKey vPflKey vProtRec
-      vChain1 vChain2 :=
-    .vaultWithdraw vWdMetas [vOtherOwn] vWdIx rejectCpiHandler vWdBounds
+      vaultTotalShares c0 vVaultKey = 1502 ∧
+      vaultTotalShares c1 vVaultKey = 1501 ∧
+      vaultTotalPendingShares c0 vVaultKey = 502 ∧
+      vaultTotalPendingShares c1 vVaultKey = 501 ∧
+      c1.accts vProtRec = c0.accts vProtRec ∧
+      ProtectedVaultReceipt c1 vVaultProg vVaultKey vProtRec vProtOwn 500 500 10 800 0 ∧
+      Matured 10 0 5 c1.slot.toNat ∧
+      proratedClaimPayout 250 1000 1502 800 500 ≤
+        proratedClaimPayout 250 (vaultCapNav c1 vPflKey)
+          (vaultTotalShares c1 vVaultKey) 800 500 := by
+  obtain ⟨postWd, hWdOk, _, _, _⟩ := vWdDispatch_ok
+  obtain ⟨hSh1, hPend1, hNe⟩ := vChainWd_facts
+  have hStepWd : CompiledVaultQueueStep vVaultProg vPercProg vVaultKey vPflKey vProtRec
+      vChain0 vChainWd :=
+    .vaultWithdraw vWdMetas [vWdOwn] vWdIx rejectCpiHandler vBoundsWd
       (by decide +kernel) (by decide +kernel) (by
         intro m hm hw
         simp only [vWdMetas, List.mem_cons, List.not_mem_nil, or_false] at hm
@@ -171,23 +79,98 @@ theorem compiled_vault_queue_ni_witness :
         all_goals first | decide +kernel | contradiction)
       rfl rfl rejectCpiHandler_withdraw_contract
   have hTr : CompiledVaultQueueTrace vVaultProg vPercProg vVaultKey vPflKey vProtRec
-      vChain0 vChain2 := .snoc (.snoc (.refl _) hStep1) hStep2
-  have hMat0 : Matured 5 0 5 vChain0.slot.toNat := ⟨by decide +kernel, by decide +kernel⟩
+      vChain0 vChainWd := .snoc (.refl _) hStepWd
+  have hMat0 : Matured 10 0 5 vChain0.slot.toNat := ⟨by decide +kernel, by decide +kernel⟩
   obtain ⟨_, hRecEq, hProt1, hMat1, hPay⟩ :=
     compiled_vault_queue_ni (burn := 250) vLive0 vProt0 hMat0 hTr
-  have hP0 : vaultTotalPendingShares vChain0 vVaultKey = 501 := by decide +kernel
-  have hP2 : vaultTotalPendingShares vChain2 vVaultKey = 500 := by decide +kernel
-  have hNe : vChain2 ≠ vChain0 := by
-    intro hEq
-    have h02 := congrArg (fun c => vaultTotalPendingShares c vVaultKey) hEq
-    omega
-  have hNav0 : vaultCapNav vChain0 vPflKey = 3000 := by decide +kernel
-  have hSh0 : vaultTotalShares vChain0 vVaultKey = 1501 := by decide +kernel
+  have hNav0 : vaultCapNav vChain0 vPflKey = 1000 := by decide +kernel
+  have hSh0 : vaultTotalShares vChain0 vVaultKey = 1502 := by decide +kernel
   rw [hNav0, hSh0] at hPay
-  exact ⟨vChain0, vChain2, hTr, hNe, by decide +kernel, by decide +kernel, hP0, hP2,
-    hRecEq, hProt1, hMat1, hPay⟩
+  exact ⟨vChain0, vChainWd, postWd, hTr, hWdOk, hNe, by decide +kernel, by decide +kernel,
+    hSh0, hSh1, by decide +kernel, hPend1, hRecEq, hProt1, hMat1, hPay⟩
+
+/-- Concrete state-changing compiled Op 2 (`DepositVault`) non-vacuity witness with
+committed-mode linked Core Op 6 (`DepositCollateral`) CPI: proves `VaultDepositCommitSpec`
+and `CompiledVaultQueueStep.vaultDeposit` are genuinely satisfiable on a real succeeding
+`PercolatorVault.dispatch` execution (`totalShares: 1502 → 3004`, `vaultCapNav ≥ 2000`). -/
+theorem compiled_vault_deposit_ni_witness :
+    ∃ (c0 c1 : Chain) (postDep : SvmState),
+      CompiledVaultQueueTrace vVaultProg vPercProg vVaultKey vPflKey vProtRec c0 c1 ∧
+      PercolatorVault.dispatch ACC_MEM_LO vDepS0 = .ok () postDep ∧
+      c1 ≠ c0 ∧
+      vaultTotalShares c0 vVaultKey = 1502 ∧
+      vaultTotalShares c1 vVaultKey = 3004 ∧
+      2000 ≤ vaultCapNav c1 vPflKey ∧
+      c1.accts vProtRec = c0.accts vProtRec ∧
+      ProtectedVaultReceipt c1 vVaultProg vVaultKey vProtRec vProtOwn 500 500 10 800 0 ∧
+      Matured 10 0 5 c1.slot.toNat ∧
+      proratedClaimPayout 250 1000 1502 800 500 ≤
+        proratedClaimPayout 250 (vaultCapNav c1 vPflKey)
+          (vaultTotalShares c1 vVaultKey) 800 500 := by
+  obtain ⟨postDep, hDepOk, _⟩ := vDepDispatch_ok
+  obtain ⟨hSh1, hNav1, hNe⟩ := vChainDep_facts
+  have hStepDep : CompiledVaultQueueStep vVaultProg vPercProg vVaultKey vPflKey vProtRec
+      vChain0 vChainDep := by
+    rw [← vChainDep_eq]
+    exact .vaultDeposit vDepMetas [vOtherOwn] vDepIx vDepCpi (by
+        intro m hm hw
+        simp only [vDepMetas, List.mem_cons, List.not_mem_nil, or_false] at hm
+        rcases hm with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+        all_goals first | decide +kernel | contradiction)
+      (fun post hRun =>
+        vDepSpec post ((congrArg (PercolatorVault.dispatch ACC_MEM_LO) vDepS0_eq).symm.trans hRun))
+  have hTr : CompiledVaultQueueTrace vVaultProg vPercProg vVaultKey vPflKey vProtRec
+      vChain0 vChainDep := .snoc (.refl _) hStepDep
+  have hMat0 : Matured 10 0 5 vChain0.slot.toNat := ⟨by decide +kernel, by decide +kernel⟩
+  obtain ⟨_, hRecEq, hProt1, hMat1, hPay⟩ :=
+    compiled_vault_queue_ni (burn := 250) vLive0 vProt0 hMat0 hTr
+  have hNav0 : vaultCapNav vChain0 vPflKey = 1000 := by decide +kernel
+  have hSh0 : vaultTotalShares vChain0 vVaultKey = 1502 := by decide +kernel
+  rw [hNav0, hSh0] at hPay
+  exact ⟨vChain0, vChainDep, postDep, hTr, hDepOk, hNe, hSh0, hSh1, hNav1, hRecEq, hProt1, hMat1, hPay⟩
+
+/-- Concrete state-changing compiled Op 6 (`CancelWithdrawVault`) non-vacuity witness
+preserving the matured protected receipt (`withdrawUnlockSlot = 10 = 0 + 10`). -/
+theorem compiled_vault_cancel_ni_witness :
+    ∃ (c0 c1 : Chain),
+      CompiledVaultQueueTrace vVaultProg vPercProg vVaultKey vPflKey vProtRec c0 c1 ∧
+      c1 ≠ c0 ∧
+      vaultTotalPendingShares c0 vVaultKey = 502 ∧
+      vaultTotalPendingShares c1 vVaultKey = 501 ∧
+      c1.accts vProtRec = c0.accts vProtRec ∧
+      ProtectedVaultReceipt c1 vVaultProg vVaultKey vProtRec vProtOwn 500 500 10 800 0 ∧
+      Matured 10 0 5 c1.slot.toNat ∧
+      proratedClaimPayout 250 1000 1502 800 500 ≤
+        proratedClaimPayout 250 (vaultCapNav c1 vPflKey)
+          (vaultTotalShares c1 vVaultKey) 800 500 := by
+  have hStepCancel : CompiledVaultQueueStep vVaultProg vPercProg vVaultKey vPflKey vProtRec
+      vChain0 vChainCancel :=
+    .vaultQueueOp vCancelMetas [vOtherOwn] vCancelIx defaultCpiHandler (by decide +kernel) vBoundsCancel
+      (Or.inr (Or.inr (Or.inl (by decide +kernel)))) (by
+        intro m hm hw
+        simp only [vCancelMetas, List.mem_cons, List.not_mem_nil, or_false] at hm
+        rcases hm with rfl | rfl | rfl
+        · decide +kernel
+        · decide +kernel
+        · contradiction)
+  have hTr : CompiledVaultQueueTrace vVaultProg vPercProg vVaultKey vPflKey vProtRec
+      vChain0 vChainCancel := .snoc (.refl _) hStepCancel
+  have hMat0 : Matured 10 0 5 vChain0.slot.toNat := ⟨by decide +kernel, by decide +kernel⟩
+  obtain ⟨_, hRecEq, hProt1, hMat1, hPay⟩ :=
+    compiled_vault_queue_ni (burn := 250) vLive0 vProt0 hMat0 hTr
+  have hP0 : vaultTotalPendingShares vChain0 vVaultKey = 502 := by decide +kernel
+  have hP1 : vaultTotalPendingShares vChainCancel vVaultKey = 501 := by decide +kernel
+  have hNe : vChainCancel ≠ vChain0 := fun hEq => by
+    have h01 := congrArg (fun c => vaultTotalPendingShares c vVaultKey) hEq
+    omega
+  have hNav0 : vaultCapNav vChain0 vPflKey = 1000 := by decide +kernel
+  have hSh0 : vaultTotalShares vChain0 vVaultKey = 1502 := by decide +kernel
+  rw [hNav0, hSh0] at hPay
+  exact ⟨vChain0, vChainCancel, hTr, hNe, hP0, hP1, hRecEq, hProt1, hMat1, hPay⟩
 
 #print axioms compiled_vault_queue_ni_witness
+#print axioms compiled_vault_deposit_ni_witness
+#print axioms compiled_vault_cancel_ni_witness
 
 end Percolator.Verify.TypedVaultQueueNiWitness
 

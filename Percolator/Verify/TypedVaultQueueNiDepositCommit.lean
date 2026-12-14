@@ -2,35 +2,26 @@ import Percolator.Verify.TypedVaultQueueNiDeposit
 import Percolator.Verify.TypedVaultQueueNiReadback
 import LeanSVM.Verify.Hygiene
 
-/-!
-# Commit-Level 10-Account Op 2 (`DepositVault`) Bridge
-
-Derives `SlotReadback`, `MAGIC_PVAULT`, and `MAGIC_PORTFOLIO` directly from
-`before_transfer_frame`, `deposit_tail_byte_outside`, `readback_of_header`,
-`readback_of_fields`, and `vault_deposit_dispatch_ratio_mono` on 10-account
-`DepositVault` transactions (matching compiled `handleDepositVault`'s `n ≥ 10`).
--/
+/-! # Commit-Level 10-Account Op 2 (`DepositVault`) Linked-CPI Bridge -/
 
 namespace Percolator.Verify.TypedVaultQueueNiDepositCommit
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.TxCommitFrame LeanSVM.Verify.CpiInvokeAuto
-open Percolator PercolatorVault
-open Percolator.Verify.TypedShareLedgerTrace
-open Percolator.Verify.TypedVaultDepositNoDilution
-open Percolator.Verify.TypedVaultDepositNavPost
-open Percolator.Verify.TypedVaultQueueNiSteps
-open Percolator.Verify.TypedVaultQueueNiDeposit
+open Percolator PercolatorVault Percolator.Verify.TypedShareLedgerTrace
+open Percolator.Verify.TypedVaultDepositNoDilution Percolator.Verify.TypedVaultDepositNavPost
+open Percolator.Verify.TypedVaultQueueNiSteps Percolator.Verify.TypedVaultQueueNiDeposit
 open Percolator.Verify.TypedVaultQueueNiReadback
 
 private theorem deposit_trace_slots {progId : Pubkey} {c : Chain} {metas : List TxAccMeta}
-    {sg : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
+    {sg : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler} {linked : List (List UInt8)}
     (b : TxSlotBundle c metas sg ix progId 10)
-    (T : DepositPricingTrace ACC_MEM_LO (serializeTxWithCpi c metas sg ix progId hCpi)) :
+    (T : DepositPricingTrace ACC_MEM_LO (serializeTxWithLinkedCpi c metas sg ix progId hCpi linked)) :
     T.vault = b.slotPtr 0 ∧ T.receipt = b.slotPtr 1 ∧ T.depositor = b.slotPtr 2 ∧
     T.token = b.slotPtr 3 ∧ T.dex = b.slotPtr 4 ∧ T.pfl = b.slotPtr 5 ∧
     T.mint = b.slotPtr 6 ∧ T.dexVault = b.slotPtr 7 ∧ T.tokProg = b.slotPtr 8 ∧
     T.perc = b.slotPtr 9 := by
-  have valid := b.hB.valid_input_withCpi progId hCpi
+  have valid := serializeTxWithLinkedCpi_valid_input (progId := progId) (hCpi := hCpi)
+    (linked := linked) b.hB
   have hLen : 10 ≤ b.specs.length := by
     simpa only [TxSlotBundle.specs, txAccSpecs_length] using b.hLen
   have hP := valid.parseIxOnly_valid
@@ -38,8 +29,8 @@ private theorem deposit_trace_slots {progId : Pubkey} {c : Chain} {metas : List 
   have s0 : T.vault = b.slotPtr 0 := congrArg (fun r => r.2.1) (SvmStep.ok.inj hP).1
   have step (k : Nat) (hk : k < b.specs.length) {u v : AccountView}
       (hu : u = b.slotPtr k)
-      (hc : AccountView.nextCursor u (serializeTxWithCpi c metas sg ix progId hCpi) =
-        .ok v (serializeTxWithCpi c metas sg ix progId hCpi)) : v = b.slotPtr (k + 1) := by
+      (hc : AccountView.nextCursor u (serializeTxWithLinkedCpi c metas sg ix progId hCpi linked) =
+        .ok v (serializeTxWithLinkedCpi c metas sg ix progId hCpi linked)) : v = b.slotPtr (k + 1) := by
     rw [hu] at hc
     change AccountView.nextCursor (accPtr ACC_MEM_LO (txAccSpecs c metas sg) k) _ = _ at hc
     rw [valid.nextCursor_at hk] at hc
@@ -56,18 +47,18 @@ private theorem deposit_trace_slots {progId : Pubkey} {c : Chain} {metas : List 
   exact ⟨s0, s1, s2, s3, s4, s5, s6, s7, s8, s9⟩
 
 private theorem deposit_pre_agree {progId : Pubkey} {c : Chain} {metas : List TxAccMeta}
-    {sg : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
+    {sg : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler} {linked : List (List UInt8)}
     {b : TxSlotBundle c metas sg ix progId 10}
-    {T : DepositPricingTrace ACC_MEM_LO (serializeTxWithCpi c metas sg ix progId hCpi)}
+    {T : DepositPricingTrace ACC_MEM_LO (serializeTxWithLinkedCpi c metas sg ix progId hCpi linked)}
     {sPost : SvmState} (hNd : ∀ i : Fin 10, b.nonDup i = true)
     (e0 : T.vault = b.slotPtr 0) (e1 : T.receipt = b.slotPtr 1)
-    (layout : DepositReadLayout (serializeTxWithCpi c metas sg ix progId hCpi)
+    (layout : DepositReadLayout (serializeTxWithLinkedCpi c metas sg ix progId hCpi linked)
       T.vault T.receipt T.pfl)
-    (beforeRoom : MathSpecs.StackRoom (serializeTxWithCpi c metas sg ix progId hCpi) 216)
+    (beforeRoom : MathSpecs.StackRoom (serializeTxWithLinkedCpi c metas sg ix progId hCpi linked) 216)
     (hPreFr : SymExec.SymFrame (fun x => inSpan T.receipt.dataPtr PvRecOff.size x ∨
       inSpan (T.vault.dataPtr + PvOff.totalShares) 8 x ∨
       inSpan (T.vault.dataPtr + PvOff.totalDeposited) 8 x)
-      (serializeTxWithCpi c metas sg ix progId hCpi) sPost)
+      (serializeTxWithLinkedCpi c metas sg ix progId hCpi linked) sPost)
     (j : Fin 10) (hj1 : j ≠ 1) {w : Nat} (hw : j = 0 → w ≤ 92) (hwO : j ≠ 0 → w ≤ 88) {x : Ptr}
     (hx : (b.slotPtr j.val).toNat ≤ x.toNat ∧ x.toNat < (b.slotPtr j.val).toNat + w) :
     sPost.mem x = b.sPre.mem x := by
@@ -126,13 +117,13 @@ private theorem deposit_pre_agree {progId : Pubkey} {c : Chain} {metas : List Tx
         have := hwO hj0
         omega)
 
-/-- Packaged 10-account Op 2 (`DepositVault`) execution witness (ZERO assumed post-state
-readbacks or magic values — `SlotReadback` for slots 0 & 5, `MAGIC_PVAULT`, and
-`MAGIC_PORTFOLIO` are all derived directly from compiled execution + `commitTx`). -/
+/-- Packaged 10-account Op 2 (`DepositVault`) execution witness using committed-mode
+linked Core CPI (`linkedCalleeProgs = [pubkeyToBytes percProgId]`, non-vacuous!)
+with ZERO assumed post-state readbacks or magic values. -/
 def VaultDepositCommitSpec (vaultProgId percProgId vault vaultPfl : Pubkey) (c : Chain)
     (metas : List TxAccMeta) (sg : List Pubkey) (ix : ByteArray) (hCpi : VerifyCpiHandler)
     (post : SvmState) : Prop :=
-  let s0 := serializeTxWithCpi c metas sg ix vaultProgId hCpi
+  let s0 := serializeTxWithLinkedCpi c metas sg ix vaultProgId hCpi [pubkeyToBytes percProgId]
   ∃ (b : TxSlotBundle c metas sg ix vaultProgId 10) (T : DepositPricingTrace ACC_MEM_LO s0)
     (sPre sPost : SvmState) (minted : UInt64) (mkts : List AccountView),
     (∀ i : Fin 10, b.nonDup i = true) ∧
@@ -159,7 +150,7 @@ def VaultDepositCommitSpec (vaultProgId percProgId vault vaultPfl : Pubkey) (c :
         [IxOp.depositCollateral] ++ u64ToLeBytes (s0.readU64 (T.ix.ptr + 1)) →
       CpiInvokeSpec table u L.call T.perc ⟨table.stackSp - 1208 + 1120, 9⟩ L.entries L.views →
       cpiPrivilegesValid u.mem (L.call.inv u) = true →
-      ∃ _I : LinkedCoreDepositInputs table u L T.perc T.pfl (s0.readU64 (T.ix.ptr + 1)),
+      Nonempty (LinkedCoreDepositInputs table u L T.perc T.pfl (s0.readU64 (T.ix.ptr + 1))) ∧
         Nonempty (PortfolioCommitGeometry u.mem (L.call.inv u) T.pfl) ∧
         PortfolioHeaderGeometry u.mem (L.call.inv u) T.pfl (accKey table T.perc)) ∧
     DepositNavGeometry T sPost mkts ∧ NavScanInputs s0 T.vault.dataPtr T.pfl T.perc mkts T.slot ∧
@@ -175,16 +166,18 @@ theorem vault_deposit_commit_preserves {vaultProgId percProgId vault vaultPfl : 
     {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
     (live : VaultLive vaultProgId percProgId vault vaultPfl c)
     (hSpec : ∀ post, PercolatorVault.dispatch ACC_MEM_LO
-      (serializeTxWithCpi c metas sg ix vaultProgId hCpi) = .ok () post →
+      (serializeTxWithLinkedCpi c metas sg ix vaultProgId hCpi [pubkeyToBytes percProgId]) =
+        .ok () post →
       VaultDepositCommitSpec vaultProgId percProgId vault vaultPfl c metas sg ix hCpi post) :
-    let c' := executeChainTxnWithCpi c vaultProgId PercolatorVault.dispatch metas sg ix hCpi
+    let c' := executeChainTxnWithLinkedCpi c vaultProgId PercolatorVault.dispatch metas sg ix hCpi
+      [pubkeyToBytes percProgId]
     VaultLive vaultProgId percProgId vault vaultPfl c' ∧
       vaultCapNav c vaultPfl * vaultTotalShares c' vault ≤
         vaultCapNav c' vaultPfl * vaultTotalShares c vault := by
-  unfold executeChainTxnWithCpi
+  unfold executeChainTxnWithLinkedCpi
   dsimp only
   cases run : PercolatorVault.dispatch ACC_MEM_LO
-      (serializeTxWithCpi c metas sg ix vaultProgId hCpi) with
+      (serializeTxWithLinkedCpi c metas sg ix vaultProgId hCpi [pubkeyToBytes percProgId]) with
   | err _ _ => exact ⟨live, Nat.le_refl _⟩
   | ok res post =>
     cases res
@@ -193,7 +186,9 @@ theorem vault_deposit_commit_preserves {vaultProgId percProgId vault vaultPfl : 
       afterRoom, cursors, nav, fit⟩ := hSpec post run
     obtain ⟨e0, e1, e2, e3, e4, e5, e6, e7, e8, e9⟩ := deposit_trace_slots b T
     have hDep := vault_deposit_dispatch_ratio_mono T op run layout count room shares mul applyRun
-      supplyLayout linked geometry scan beforeRoom afterRoom cursors nav fit
+      supplyLayout (fun table u hF hS hT hC1 hC2 hB w hP => by
+        obtain ⟨⟨I⟩, hG, hH⟩ := linked table u hF hS hT hC1 hC2 hB w hP
+        exact ⟨I, hG, hH⟩) geometry scan beforeRoom afterRoom cursors nav fit
     have hPreFr := before_transfer_frame T layout count room mul applyRun
     have hStk : STACK_MEM_HI.toNat ≤ ACC_MEM_LO.toNat := by decide
     have hOutCpi (k : Fin 10) (hk : k = 0 ∨ k = 9) {w : Nat} (hwFit : w ≤ 88 + (b.acct k).data.size)
@@ -280,8 +275,10 @@ theorem vault_deposit_commit_preserves {vaultProgId percProgId vault vaultPfl : 
       change post.readU32 (AccountView.dataPtr (b.slotPtr (5 : Fin 10).val)) = MAGIC_PORTFOLIO
       rw [← e5']
       exact hDep.2.2.2.1)
-    have hPreS := bundle_pre_vaultTotalShares (hCpi := hCpi) b 0 (hNd 0) key0 live.1
-    have hPreN := bundle_pre_vaultCapNav (hCpi := hCpi) b 5 (hNd 5) key5 live.2.1
+    have hPreS := bundle_pre_vaultTotalShares_linked (hCpi := hCpi)
+      (linked := [pubkeyToBytes percProgId]) b 0 (hNd 0) key0 live.1
+    have hPreN := bundle_pre_vaultCapNav_linked (hCpi := hCpi)
+      (linked := [pubkeyToBytes percProgId]) b 5 (hNd 5) key5 live.2.1
     have hTvD : T.vault.dataPtr = b.dataPtr (0 : Fin 10).val := congrArg AccountView.dataPtr e0
     refine ⟨⟨hV.1, hP.1, ?_⟩, ?_⟩
     · rw [hV.2, ← hTvD]

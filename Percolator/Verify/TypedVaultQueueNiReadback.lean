@@ -171,11 +171,99 @@ theorem slot_readback_and_magic_of_unchanged92 {progId vault : Pubkey} {c : Chai
   have hEq := h92.readU32 hSp92 (off := 88) (by decide)
   exact ⟨hRb, hEq.symm.trans (bundle_pre_vaultMagic b i hw.1 hKey hLive)⟩
 
+/-- Serialize transaction with explicit `cpiHandler` AND `linkedCalleeProgs` so
+committed-mode linked-callee CPI (e.g. `PercolatorVault` → Core `DepositCollateral`)
+is genuinely reachable on real `Chain` states. -/
+def serializeTxWithLinkedCpi (c : Chain) (metas : List TxAccMeta) (sg : List Pubkey)
+    (ix : ByteArray) (progId : Pubkey) (hCpi : VerifyCpiHandler)
+    (linked : List (List UInt8)) : SvmState :=
+  { serializeTxWithCpi c metas sg ix progId hCpi with linkedCalleeProgs := linked }
+
+/-- Execute one transaction with explicit `cpiHandler` and `linkedCalleeProgs`,
+committing writable accounts on `.ok () sPost` and reverting atomically on `.err`. -/
+def executeChainTxnWithLinkedCpi (c : Chain) (progId : Pubkey) (entrypoint : Ptr → SolanaM Unit)
+    (metas : List TxAccMeta) (sg : List Pubkey) (ix : ByteArray)
+    (hCpi : VerifyCpiHandler) (linked : List (List UInt8)) : Chain :=
+  let sPre := serializeTxWithLinkedCpi c metas sg ix progId hCpi linked
+  match entrypoint ACC_MEM_LO sPre with
+  | .ok () sPost => commitTx c metas sg sPost
+  | .err _ _ => c
+
+private theorem valid_input_with_linked {s : SvmState} {input : Ptr}
+    {accs : List SerializedAccSpec} {ixLen : UInt64} (linked : List (List UInt8))
+    (v : ValidSerializedInput s input accs ixLen) :
+    ValidSerializedInput { s with linkedCalleeProgs := linked } input accs ixLen :=
+  ⟨v.aboveAccLo, v.noWrap, v.lenLt64, v.numAccsEq, v.slotsValid, v.ixLenEq⟩
+
+/-- `ValidSerializedInput` holds for `serializeTxWithLinkedCpi` (identical memory image). -/
+theorem serializeTxWithLinkedCpi_valid_input {c : Chain} {metas : List TxAccMeta}
+    {sg : List Pubkey} {ix : ByteArray} {progId : Pubkey} {hCpi : VerifyCpiHandler}
+    {linked : List (List UInt8)} (bounds : AgaveTxBounds c metas sg ix) :
+    ValidSerializedInput (serializeTxWithLinkedCpi c metas sg ix progId hCpi linked)
+      ACC_MEM_LO (txAccSpecs c metas sg) (UInt64.ofNat ix.size) :=
+  valid_input_with_linked linked
+    (serializeTxWithCpi_valid_input_of_bounds c metas sg ix progId hCpi bounds)
+
+/-- Read-only meta condition preserves `rKey` across `executeChainTxnWithLinkedCpi`. -/
+theorem executeChainTxnWithLinkedCpi_readOnly_eq (c : Chain) (progId : Pubkey)
+    (prog : Ptr → SolanaM Unit) (metas : List TxAccMeta) (sg : List Pubkey)
+    (ix : ByteArray) (hCpi : VerifyCpiHandler) (linked : List (List UInt8)) {rKey : Pubkey}
+    (hRO : ∀ m ∈ metas, m.isWritable = true → m.key ≠ rKey) :
+    (executeChainTxnWithLinkedCpi c progId prog metas sg ix hCpi linked).accts rKey =
+      c.accts rKey := by
+  unfold executeChainTxnWithLinkedCpi
+  dsimp only
+  cases prog ACC_MEM_LO (serializeTxWithLinkedCpi c metas sg ix progId hCpi linked) with
+  | err _ _ => rfl
+  | ok _ post => exact TypedWithdrawQueueNiAgave.receipt_readOnly_frame c metas sg post hRO
+
+/-- Clock preservation for `executeChainTxnWithLinkedCpi`. -/
+theorem executeChainTxnWithLinkedCpi_slot_eq (c : Chain) (progId : Pubkey)
+    (prog : Ptr → SolanaM Unit) (metas : List TxAccMeta) (sg : List Pubkey)
+    (ix : ByteArray) (hCpi : VerifyCpiHandler) (linked : List (List UInt8)) :
+    (executeChainTxnWithLinkedCpi c progId prog metas sg ix hCpi linked).slot = c.slot := by
+  unfold executeChainTxnWithLinkedCpi
+  dsimp only
+  cases prog ACC_MEM_LO (serializeTxWithLinkedCpi c metas sg ix progId hCpi linked) with
+  | err _ _ => rfl
+  | ok _ _ => rfl
+
+private theorem readU64_with_linked (s : SvmState) (linked : List (List UInt8)) (p : Ptr) :
+    ({ s with linkedCalleeProgs := linked } : SvmState).readU64 p = s.readU64 p := rfl
+
+/-- Pre-state `totalShares` readback on `serializeTxWithLinkedCpi`. -/
+theorem bundle_pre_vaultTotalShares_linked {progId vault : Pubkey} {c : Chain}
+    {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
+    {linked : List (List UInt8)} {n : Nat}
+    (b : TxSlotBundle c metas sg ix progId n) (i : Fin n) (hNd : b.nonDup i = true)
+    (hKey : b.key i = vault) (hLive : isLiveVault progId c vault) :
+    ((serializeTxWithLinkedCpi c metas sg ix progId hCpi linked).readU64
+      (b.dataPtr i.val + PvOff.totalShares)).toNat = vaultTotalShares c vault := by
+  rw [serializeTxWithLinkedCpi, readU64_with_linked]
+  exact bundle_pre_vaultTotalShares (hCpi := hCpi) b i hNd hKey hLive
+
+private theorem vaultNavNat_with_linked (s : SvmState) (linked : List (List UInt8))
+    (p : AccountView) : vaultNavNat { s with linkedCalleeProgs := linked } p = vaultNavNat s p := rfl
+
+/-- Pre-state `vaultCapNav` readback on `serializeTxWithLinkedCpi`. -/
+theorem bundle_pre_vaultCapNav_linked {progId percProgId vaultPfl : Pubkey} {c : Chain}
+    {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
+    {linked : List (List UInt8)} {n : Nat}
+    (b : TxSlotBundle c metas sg ix progId n) (i : Fin n) (hNd : b.nonDup i = true)
+    (hKey : b.key i = vaultPfl) (hLive : isLiveVaultPfl percProgId c vaultPfl) :
+    vaultNavNat (serializeTxWithLinkedCpi c metas sg ix progId hCpi linked) (b.slotPtr i.val) =
+      vaultCapNav c vaultPfl := by
+  rw [serializeTxWithLinkedCpi, vaultNavNat_with_linked]
+  exact bundle_pre_vaultCapNav (hCpi := hCpi) b i hNd hKey hLive
+
 #print axioms bundle_pre_vaultTotalShares
 #print axioms bundle_pre_vaultCapNav
 #print axioms slotReadback_isLiveVault
 #print axioms slotReadback_isLiveVaultPfl
 #print axioms slot_readback_and_magic_of_unchanged92
+#print axioms serializeTxWithLinkedCpi_valid_input
+#print axioms executeChainTxnWithLinkedCpi_readOnly_eq
+#print axioms executeChainTxnWithLinkedCpi_slot_eq
 
 end Percolator.Verify.TypedVaultQueueNiReadback
 

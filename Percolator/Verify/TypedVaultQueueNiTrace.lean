@@ -25,6 +25,7 @@ open Percolator.Verify.TypedWithdrawQueueNi
 open Percolator.Verify.TypedQueueNiMath
 open Percolator.Verify.TypedVaultQueueNiSteps
 open Percolator.Verify.TypedVaultQueueNiDeposit
+open Percolator.Verify.TypedVaultQueueNiReadback
 open Percolator.Verify.TypedVaultQueueNiDepositCommit
 open Percolator.Verify.TypedVaultQueueNiCommit
 
@@ -36,10 +37,12 @@ inductive CompiledVaultQueueStep (vaultProgId percProgId vault vaultPfl rKey : P
       (hCpi : VerifyCpiHandler)
       (hRecRO : ∀ m ∈ metas, m.isWritable = true → m.key ≠ rKey)
       (hSpec : ∀ post, PercolatorVault.dispatch ACC_MEM_LO
-        (serializeTxWithCpi c metas sg ix vaultProgId hCpi) = .ok () post →
+        (serializeTxWithLinkedCpi c metas sg ix vaultProgId hCpi [pubkeyToBytes percProgId]) =
+          .ok () post →
         VaultDepositCommitSpec vaultProgId percProgId vault vaultPfl c metas sg ix hCpi post) :
       CompiledVaultQueueStep vaultProgId percProgId vault vaultPfl rKey c
-        (executeChainTxnWithCpi c vaultProgId PercolatorVault.dispatch metas sg ix hCpi)
+        (executeChainTxnWithLinkedCpi c vaultProgId PercolatorVault.dispatch metas sg ix hCpi
+          [pubkeyToBytes percProgId])
   | vaultWithdraw {c : Chain} (metas : List TxAccMeta) (sg : List Pubkey) (ix : ByteArray)
       (hCpi : VerifyCpiHandler)
       (bounds : AgaveTxBounds c metas sg ix) (nonempty : 0 < ix.size)
@@ -97,9 +100,9 @@ theorem compiledVaultQueueStep_preserves {vaultProgId percProgId vault vaultPfl 
   cases step with
   | vaultDeposit metas sg ix hCpi hRecRO hSpec =>
     obtain ⟨hL, hRat⟩ := vault_deposit_commit_preserves live hSpec
-    exact ⟨hL, TypedQueueNiMath.executeChainTxnWithCpi_readOnly_eq c vaultProgId
-        PercolatorVault.dispatch metas sg ix hCpi hRecRO,
-      by rw [executeChainTxnWithCpi_slot_eq]
+    exact ⟨hL, executeChainTxnWithLinkedCpi_readOnly_eq c vaultProgId
+        PercolatorVault.dispatch metas sg ix hCpi [pubkeyToBytes percProgId] hRecRO,
+      by rw [executeChainTxnWithLinkedCpi_slot_eq]
          exact Nat.le_refl _, hRat⟩
   | vaultWithdraw metas sg ix hCpi bounds nonempty opcode hRecRO hK0 hK5 hCpiOk =>
     obtain ⟨hL, hRat⟩ := vault_withdraw_commit_preserves live bounds nonempty opcode hK0 hK5 hCpiOk

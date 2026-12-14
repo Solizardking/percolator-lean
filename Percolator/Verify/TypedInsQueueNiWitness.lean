@@ -57,15 +57,15 @@ private def iPoolData (kind : UInt8) : ByteArray :=
 
 private def iOtherRecData : ByteArray :=
   wWord MAGIC_INS_RECPT.toUInt64 ++ wWord 1 ++ wPub iInsPool ++ wPub iOtherOwn ++
-    wWord 0 ++ wWord 1 ++ wWord 1 ++ wZeros 32
+    wWord 0 ++ wWord 1 ++ wWord 10 ++ wZeros 32
 
 private def iProtInsRecData : ByteArray :=
   wWord MAGIC_INS_RECPT.toUInt64 ++ wWord 400 ++ wPub iInsPool ++ wPub iProtOwn ++
-    wWord 0 ++ wWord 400 ++ wWord 5 ++ wWord 0 ++ wWord 0 ++ wWord 1000 ++ wWord 400
+    wWord 0 ++ wWord 400 ++ wWord 10 ++ wWord 0 ++ wWord 0 ++ wWord 1000 ++ wWord 400
 
 private def iProtBufRecData : ByteArray :=
   wWord MAGIC_INS_RECPT.toUInt64 ++ wWord 400 ++ wPub iBufPool ++ wPub iProtOwn ++
-    wWord 0 ++ wWord 400 ++ wWord 5 ++ wWord 0 ++ wWord 0 ++ wWord 800 ++ wWord 400
+    wWord 0 ++ wWord 400 ++ wWord 10 ++ wWord 0 ++ wWord 0 ++ wWord 800 ++ wWord 400
 
 private def iMktAcct : ChainAcct := wAcct iMktKey concreteTypedWorld.progId iMktData
 private def iInsAcct : ChainAcct := wAcct iInsPool iModProg (iPoolData 0)
@@ -180,11 +180,11 @@ theorem compiled_ins_queue_ni_witness :
       fieldNat (a.chain.acctOrEmpty iInsPool) InsPoolOff.withdrawDelaySlots = 10 ∧
       fieldNat (a.chain.acctOrEmpty iBufPool) InsPoolOff.withdrawDelaySlots = 10 ∧
       b.chain.accts iProtInsRec = a.chain.accts iProtInsRec ∧
-      ProtectedInsReceipt b.chain iModProg iInsPool iProtInsRec iProtOwn 400 400 5 1000 0 ∧
-      Matured 5 0 5 b.chain.slot.toNat ∧
+      ProtectedInsReceipt b.chain iModProg iInsPool iProtInsRec iProtOwn 400 400 10 1000 0 ∧
+      Matured 10 0 5 b.chain.slot.toNat ∧
       b.chain.accts iProtBufRec = a.chain.accts iProtBufRec ∧
-      ProtectedInsReceipt b.chain iModProg iBufPool iProtBufRec iProtOwn 400 400 5 800 0 ∧
-      Matured 5 0 5 b.chain.slot.toNat ∧
+      ProtectedInsReceipt b.chain iModProg iBufPool iProtBufRec iProtOwn 400 400 10 800 0 ∧
+      Matured 10 0 5 b.chain.slot.toNat ∧
       proratedClaimPayout 200 6000 2000 1000 400 ≤
         proratedClaimPayout 200 (acctMktInsurance b.nav.market).toNat
           b.nav.insuranceShares 1000 400 ∧
@@ -208,16 +208,16 @@ theorem compiled_ins_queue_ni_witness :
   have hGood : a.nav.Good :=
     ⟨fun _ => by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel⟩
   have hProtIns0 : ProtectedInsReceipt iChain0 iModProg iInsPool iProtInsRec iProtOwn
-      400 400 5 1000 0 :=
+      400 400 10 1000 0 :=
     ⟨iProtInsAcct, iLookupProtIns, rfl, by decide +kernel, by decide +kernel, by decide +kernel,
       by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
       by decide +kernel, by decide +kernel⟩
   have hProtBuf0 : ProtectedInsReceipt iChain0 iModProg iBufPool iProtBufRec iProtOwn
-      400 400 5 800 0 :=
+      400 400 10 800 0 :=
     ⟨iProtBufAcct, iLookupProtBuf, rfl, by decide +kernel, by decide +kernel, by decide +kernel,
       by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
       by decide +kernel, by decide +kernel⟩
-  have hMat0 : Matured 5 0 5 a.chain.slot.toNat := ⟨by decide +kernel, by decide +kernel⟩
+  have hMat0 : Matured 10 0 5 a.chain.slot.toNat := ⟨by decide +kernel, by decide +kernel⟩
   obtain ⟨hRecIEq, hProtIns1, hMatI1, _, hInsPay, _⟩ :=
     compiled_ins_queue_ni_fronting_allowed (burn := 200) hTr hGood hProtIns0 hMat0
       (by decide +kernel) (by decide +kernel)
