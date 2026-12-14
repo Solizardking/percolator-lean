@@ -552,403 +552,49 @@ theorem aligned_open_one_market_witness :
     type_of% Percolator.Verify.TypedVaultWithdrawFull.withdrawSafety_open_one_market_witness :=
   Percolator.Verify.TypedVaultWithdrawFull.withdrawSafety_open_one_market_witness
 
+private inductive KVTree (α : Type) where
+  | e
+  | l (k : UInt64) (v : α)
+  | n (k : UInt64) (v : α) (lo hi : KVTree α)
+
+private def KVTree.get {α : Type} (d : α) (p : UInt64) : KVTree α → α
+  | .e => d
+  | .l k v => if p == k then v else d
+  | .n k v lo hi => if p < k then lo.get d p else if p == k then v else hi.get d p
+
+private def wfTree : KVTree UInt8 :=
+  (.n 17179963660 215 (.n 17179910992 255 (.n 17179879834 1 (.n 17179869282 76 (.n 17179869272 48 (.n 17179869194 1
+  (.n 17179869192 255 (.l 17179869184 14) .e) (.l 17179869200 1)) (.n 17179869280 80 (.l 17179869273 1) (.l
+  17179869281 86))) (.n 17179869352 6 (.n 17179869288 11 (.l 17179869283 84) (.l 17179869320 5)) (.n 17179869433 3
+  (.l 17179869432 233) (.l 17179879832 255)))) (.n 17179879960 3 (.n 17179879921 86 (.n 17179879912 152 (.l
+  17179879840 2) (.l 17179879920 80)) (.n 17179879923 82 (.l 17179879922 76) (.l 17179879928 1))) (.n 17179890322 1
+  (.n 17179890320 255 (.l 17179879992 2) (.l 17179890321 1)) (.n 17179900656 255 (.l 17179890328 3) (.l 17179900664
+  4))))) (.n 17179921561 2 (.n 17179921418 76 (.n 17179921408 208 (.n 17179921336 6 (.n 17179921328 255 (.l
+  17179911000 5) .e) (.l 17179921368 11)) (.n 17179921416 80 (.l 17179921409 3) (.l 17179921417 70))) (.n
+  17179921505 3 (.n 17179921420 1 (.l 17179921419 79) (.l 17179921504 233)) (.n 17179921528 13 (.l 17179921520 1)
+  (.l 17179921560 1)))) (.n 17179942984 8 (.n 17179921648 1 (.n 17179921608 1 (.l 17179921576 12) (.l 17179921640
+  1)) (.n 17179932648 7 (.l 17179932640 255) (.l 17179942976 255))) (.n 17179963656 6 (.n 17179953320 9 (.l
+  17179953312 255) (.l 17179963648 255)) (.n 17179963658 246 (.l 17179963657 221) (.l 17179963659 225)))))) (.n
+  17179984401 1 (.n 17179963677 91 (.n 17179963669 235 (.n 17179963665 203 (.n 17179963663 147 (.n 17179963662 161
+  (.l 17179963661 101) .e) (.l 17179963664 217)) (.n 17179963667 70 (.l 17179963666 225) (.l 17179963668 206))) (.n
+  17179963673 180 (.n 17179963671 172 (.l 17179963670 121) (.l 17179963672 28)) (.n 17179963675 237 (.l 17179963674
+  133) (.l 17179963676 95)))) (.n 17179963685 255 (.n 17179963681 140 (.n 17179963679 145 (.l 17179963678 55) (.l
+  17179963680 58)) (.n 17179963683 133 (.l 17179963682 245) (.l 17179963684 126))) (.n 17179984320 255 (.n
+  17179973984 255 (.l 17179963687 169) (.l 17179973992 11)) (.n 17179984360 11 (.l 17179984328 12) (.l 17179984400
+  208))))) (.n 17180007312 255 (.n 17179995201 7 (.n 17179984424 5 (.n 17179984410 84 (.n 17179984409 75 (.l
+  17179984408 77) .e) (.l 17179984411 80)) (.n 17179995128 13 (.l 17179995120 255) (.l 17179995200 64))) (.n
+  17179995211 84 (.n 17179995209 82 (.l 17179995208 77) (.l 17179995210 69)) (.n 17179995592 1 (.l 17179995377 1)
+  (.l 17179995632 14)))) (.n 17180007405 126 (.n 17180007401 241 (.n 17180007392 133 (.l 17180007320 14) (.l
+  17180007400 34)) (.n 17180007403 99 (.l 17180007402 35) (.l 17180007404 157))) (.n 17180007473 1 (.n 17180007407
+  205 (.l 17180007406 244) (.l 17180007440 1)) (.n 17180017792 3 (.l 17180017784 9) (.l 17180017793 1)))))))
+
 /-- Serialized 14-account withdrawal: one refreshed open short, slot 1, feed price 1,000,000. -/
 private def withdrawalFixtureMem (status : UInt8) (mark : UInt64) (dead : Bool) (p : Ptr) : UInt8 :=
   if p == 17179984412 then status else
   if p >= 17179984488 && p < 17179984496 then
     (mark >>> ((p - 17179984488) * 8)).toUInt8 else
   if dead && p >= 17180007400 && p < 17180007533 then 0 else
-  if p < 17179963660 then
-    if p < 17179910992 then
-      if p < 17179879834 then
-        if p < 17179869282 then
-          if p < 17179869272 then
-            if p < 17179869194 then
-              if p < 17179869192 then
-                if p == 17179869184 then 14 else 0
-              else
-                if p == 17179869192 then 255 else 0
-            else
-              if p < 17179869200 then
-                if p == 17179869194 then 1 else 0
-              else
-                if p == 17179869200 then 1 else 0
-          else
-            if p < 17179869280 then
-              if p < 17179869273 then
-                if p == 17179869272 then 48 else 0
-              else
-                if p == 17179869273 then 1 else 0
-            else
-              if p < 17179869281 then
-                if p == 17179869280 then 80 else 0
-              else
-                if p == 17179869281 then 86 else 0
-        else
-          if p < 17179869352 then
-            if p < 17179869288 then
-              if p < 17179869283 then
-                if p == 17179869282 then 76 else 0
-              else
-                if p == 17179869283 then 84 else 0
-            else
-              if p < 17179869320 then
-                if p == 17179869288 then 11 else 0
-              else
-                if p == 17179869320 then 5 else 0
-          else
-            if p < 17179869433 then
-              if p < 17179869432 then
-                if p == 17179869352 then 6 else 0
-              else
-                if p == 17179869432 then 233 else 0
-            else
-              if p < 17179879832 then
-                if p == 17179869433 then 3 else 0
-              else
-                if p == 17179879832 then 255 else 0
-      else
-        if p < 17179879960 then
-          if p < 17179879921 then
-            if p < 17179879912 then
-              if p < 17179879840 then
-                if p == 17179879834 then 1 else 0
-              else
-                if p == 17179879840 then 2 else 0
-            else
-              if p < 17179879920 then
-                if p == 17179879912 then 152 else 0
-              else
-                if p == 17179879920 then 80 else 0
-          else
-            if p < 17179879923 then
-              if p < 17179879922 then
-                if p == 17179879921 then 86 else 0
-              else
-                if p == 17179879922 then 76 else 0
-            else
-              if p < 17179879928 then
-                if p == 17179879923 then 82 else 0
-              else
-                if p == 17179879928 then 1 else 0
-        else
-          if p < 17179890322 then
-            if p < 17179890320 then
-              if p < 17179879992 then
-                if p == 17179879960 then 3 else 0
-              else
-                if p == 17179879992 then 2 else 0
-            else
-              if p < 17179890321 then
-                if p == 17179890320 then 255 else 0
-              else
-                if p == 17179890321 then 1 else 0
-          else
-            if p < 17179900656 then
-              if p < 17179890328 then
-                if p == 17179890322 then 1 else 0
-              else
-                if p == 17179890328 then 3 else 0
-            else
-              if p < 17179900664 then
-                if p == 17179900656 then 255 else 0
-              else
-                if p == 17179900664 then 4 else 0
-    else
-      if p < 17179921560 then
-        if p < 17179921417 then
-          if p < 17179921368 then
-            if p < 17179921328 then
-              if p < 17179911000 then
-                if p == 17179910992 then 255 else 0
-              else
-                if p == 17179911000 then 5 else 0
-            else
-              if p < 17179921336 then
-                if p == 17179921328 then 255 else 0
-              else
-                if p == 17179921336 then 6 else 0
-          else
-            if p < 17179921409 then
-              if p < 17179921408 then
-                if p == 17179921368 then 11 else 0
-              else
-                if p == 17179921408 then 208 else 0
-            else
-              if p < 17179921416 then
-                if p == 17179921409 then 3 else 0
-              else
-                if p == 17179921416 then 80 else 0
-        else
-          if p < 17179921504 then
-            if p < 17179921419 then
-              if p < 17179921418 then
-                if p == 17179921417 then 70 else 0
-              else
-                if p == 17179921418 then 76 else 0
-            else
-              if p < 17179921420 then
-                if p == 17179921419 then 79 else 0
-              else
-                if p == 17179921420 then 1 else 0
-          else
-            if p < 17179921520 then
-              if p < 17179921505 then
-                if p == 17179921504 then 233 else 0
-              else
-                if p == 17179921505 then 3 else 0
-            else
-              if p < 17179921528 then
-                if p == 17179921520 then 1 else 0
-              else
-                if p == 17179921528 then 13 else 0
-      else
-        if p < 17179942976 then
-          if p < 17179921640 then
-            if p < 17179921576 then
-              if p < 17179921561 then
-                if p == 17179921560 then 1 else 0
-              else
-                if p == 17179921561 then 2 else 0
-            else
-              if p < 17179921608 then
-                if p == 17179921576 then 12 else 0
-              else
-                if p == 17179921608 then 1 else 0
-          else
-            if p < 17179932640 then
-              if p < 17179921648 then
-                if p == 17179921640 then 1 else 0
-              else
-                if p == 17179921648 then 1 else 0
-            else
-              if p < 17179932648 then
-                if p == 17179932640 then 255 else 0
-              else
-                if p == 17179932648 then 7 else 0
-        else
-          if p < 17179963648 then
-            if p < 17179953312 then
-              if p < 17179942984 then
-                if p == 17179942976 then 255 else 0
-              else
-                if p == 17179942984 then 8 else 0
-            else
-              if p < 17179953320 then
-                if p == 17179953312 then 255 else 0
-              else
-                if p == 17179953320 then 9 else 0
-          else
-            if p < 17179963657 then
-              if p < 17179963656 then
-                if p == 17179963648 then 255 else 0
-              else
-                if p == 17179963656 then 6 else 0
-            else
-              if p < 17179963658 then
-                if p == 17179963657 then 221 else 0
-              else
-                if p < 17179963659 then
-                  if p == 17179963658 then 246 else 0
-                else
-                  if p == 17179963659 then 225 else 0
-  else
-    if p < 17179984401 then
-      if p < 17179963676 then
-        if p < 17179963668 then
-          if p < 17179963664 then
-            if p < 17179963662 then
-              if p < 17179963661 then
-                if p == 17179963660 then 215 else 0
-              else
-                if p == 17179963661 then 101 else 0
-            else
-              if p < 17179963663 then
-                if p == 17179963662 then 161 else 0
-              else
-                if p == 17179963663 then 147 else 0
-          else
-            if p < 17179963666 then
-              if p < 17179963665 then
-                if p == 17179963664 then 217 else 0
-              else
-                if p == 17179963665 then 203 else 0
-            else
-              if p < 17179963667 then
-                if p == 17179963666 then 225 else 0
-              else
-                if p == 17179963667 then 70 else 0
-        else
-          if p < 17179963672 then
-            if p < 17179963670 then
-              if p < 17179963669 then
-                if p == 17179963668 then 206 else 0
-              else
-                if p == 17179963669 then 235 else 0
-            else
-              if p < 17179963671 then
-                if p == 17179963670 then 121 else 0
-              else
-                if p == 17179963671 then 172 else 0
-          else
-            if p < 17179963674 then
-              if p < 17179963673 then
-                if p == 17179963672 then 28 else 0
-              else
-                if p == 17179963673 then 180 else 0
-            else
-              if p < 17179963675 then
-                if p == 17179963674 then 133 else 0
-              else
-                if p == 17179963675 then 237 else 0
-      else
-        if p < 17179963684 then
-          if p < 17179963680 then
-            if p < 17179963678 then
-              if p < 17179963677 then
-                if p == 17179963676 then 95 else 0
-              else
-                if p == 17179963677 then 91 else 0
-            else
-              if p < 17179963679 then
-                if p == 17179963678 then 55 else 0
-              else
-                if p == 17179963679 then 145 else 0
-          else
-            if p < 17179963682 then
-              if p < 17179963681 then
-                if p == 17179963680 then 58 else 0
-              else
-                if p == 17179963681 then 140 else 0
-            else
-              if p < 17179963683 then
-                if p == 17179963682 then 245 else 0
-              else
-                if p == 17179963683 then 133 else 0
-        else
-          if p < 17179973992 then
-            if p < 17179963687 then
-              if p < 17179963685 then
-                if p == 17179963684 then 126 else 0
-              else
-                if p == 17179963685 then 255 else 0
-            else
-              if p < 17179973984 then
-                if p == 17179963687 then 169 else 0
-              else
-                if p == 17179973984 then 255 else 0
-          else
-            if p < 17179984328 then
-              if p < 17179984320 then
-                if p == 17179973992 then 11 else 0
-              else
-                if p == 17179984320 then 255 else 0
-            else
-              if p < 17179984360 then
-                if p == 17179984328 then 12 else 0
-              else
-                if p < 17179984400 then
-                  if p == 17179984360 then 11 else 0
-                else
-                  if p == 17179984400 then 208 else 0
-    else
-      if p < 17179995632 then
-        if p < 17179995200 then
-          if p < 17179984411 then
-            if p < 17179984409 then
-              if p < 17179984408 then
-                if p == 17179984401 then 1 else 0
-              else
-                if p == 17179984408 then 77 else 0
-            else
-              if p < 17179984410 then
-                if p == 17179984409 then 75 else 0
-              else
-                if p == 17179984410 then 84 else 0
-          else
-            if p < 17179995120 then
-              if p < 17179984424 then
-                if p == 17179984411 then 80 else 0
-              else
-                if p == 17179984424 then 5 else 0
-            else
-              if p < 17179995128 then
-                if p == 17179995120 then 255 else 0
-              else
-                if p == 17179995128 then 13 else 0
-        else
-          if p < 17179995210 then
-            if p < 17179995208 then
-              if p < 17179995201 then
-                if p == 17179995200 then 64 else 0
-              else
-                if p == 17179995201 then 7 else 0
-            else
-              if p < 17179995209 then
-                if p == 17179995208 then 77 else 0
-              else
-                if p == 17179995209 then 82 else 0
-          else
-            if p < 17179995377 then
-              if p < 17179995211 then
-                if p == 17179995210 then 69 else 0
-              else
-                if p == 17179995211 then 84 else 0
-            else
-              if p < 17179995592 then
-                if p == 17179995377 then 1 else 0
-              else
-                if p == 17179995592 then 1 else 0
-      else
-        if p < 17180007404 then
-          if p < 17180007400 then
-            if p < 17180007320 then
-              if p < 17180007312 then
-                if p == 17179995632 then 14 else 0
-              else
-                if p == 17180007312 then 255 else 0
-            else
-              if p < 17180007392 then
-                if p == 17180007320 then 14 else 0
-              else
-                if p == 17180007392 then 133 else 0
-          else
-            if p < 17180007402 then
-              if p < 17180007401 then
-                if p == 17180007400 then 34 else 0
-              else
-                if p == 17180007401 then 241 else 0
-            else
-              if p < 17180007403 then
-                if p == 17180007402 then 35 else 0
-              else
-                if p == 17180007403 then 99 else 0
-        else
-          if p < 17180007440 then
-            if p < 17180007406 then
-              if p < 17180007405 then
-                if p == 17180007404 then 157 else 0
-              else
-                if p == 17180007405 then 126 else 0
-            else
-              if p < 17180007407 then
-                if p == 17180007406 then 244 else 0
-              else
-                if p == 17180007407 then 205 else 0
-          else
-            if p < 17180017784 then
-              if p < 17180007473 then
-                if p == 17180007440 then 1 else 0
-              else
-                if p == 17180007473 then 1 else 0
-            else
-              if p < 17180017792 then
-                if p == 17180017784 then 9 else 0
-              else
-                if p < 17180017793 then
-                  if p == 17180017792 then 3 else 0
-                else
-                  if p == 17180017793 then 1 else 0
+  wfTree.get 0 p
 
 private def withdrawalFixture (status : UInt8) (mark : UInt64) (dead : Bool) : SvmState :=
   { mem := withdrawalFixtureMem status mark dead, stackSp := 4096, slot := 1 }
@@ -971,246 +617,29 @@ theorem mid_ramp_withdrawal_rejection_witness :
       (withdrawalFixture STATUS_ACTIVE 900000 false)).1 = VErr.spotDiverged := by
   decide +kernel
 
+private def taTree : KVTree UInt64 :=
+  (.n 17179932816 7 (.n 17179900664 4 (.n 17179879832 65791 (.n 17179869280 1414288976 (.n 17179869200 1 (.n
+  17179869192 65791 (.l 17179869184 14) .e) (.l 17179869272 304)) (.n 17179869352 6 (.n 17179869320 5 (.l
+  17179869288 11) .e) (.l 17179869432 1001))) (.n 17179879960 3 (.n 17179879920 1380734544 (.n 17179879912 152 (.l
+  17179879840 2) .e) (.l 17179879928 1)) (.n 17179890328 3 (.n 17179890320 66047 (.l 17179879992 2) .e) (.l
+  17179900656 255)))) (.n 17179921584 5625366096 (.n 17179911168 5 (.n 17179911000 5 (.n 17179910992 255 (.l
+  17179900736 165) .e) (.l 17179911160 255)) (.n 17179921536 11 (.n 17179921504 6 (.l 17179921496 255) .e) (.l
+  17179921576 976))) (.n 17179921744 12 (.n 17179921696 13 (.n 17179921688 1 (.l 17179921672 1001) .e) (.l
+  17179921728 513)) (.n 17179921816 1 (.n 17179921808 1 (.l 17179921776 1) .e) (.l 17179932808 255))))) (.n
+  17179974408 255 (.n 17179963904 255 (.n 17179953488 9 (.n 17179943224 82 (.n 17179943152 8 (.l 17179943144 255)
+  .e) (.l 17179953480 255)) (.n 17179953648 165 (.n 17179953576 9 (.l 17179953568 255) .e) (.l 17179953720 1000)))
+  (.n 17179964072 255 (.n 17179963928 10463932726783620124 (.n 17179963920 12428223917890587609 (.l 17179963912
+  10637895772709248262) .e) (.l 17179963936 12178014311288245306)) (.n 17179964096 10463932726783620124 (.n
+  17179964088 12428223917890587609 (.l 17179964080 10637895772709248262) .e) (.l 17179964104
+  12178014311288245306)))) (.n 17179995624 1856 (.n 17179984824 464 (.n 17179984752 12 (.n 17179984744 255 (.l
+  17179974416 11) .e) (.l 17179984784 11)) (.n 17179995544 255 (.n 17179984912 900000 (.l 17179984848 5) .e) (.l
+  17179995552 13))) (.n 17180007736 255 (.n 17179996016 1 (.n 17179995800 256 (.l 17179995632 1413829197) .e) (.l
+  17179996056 14)) (.n 17180018208 9 (.n 17180007816 133 (.l 17180007744 14) .e) (.l 17180018216 259))))))
+
 /-- Serialized terminal fixture with allocated SPL token accounts and a zeroed oracle payload. -/
 private def terminalAccountWord (status : UInt8) (p : Ptr) : UInt64 :=
-  if p < 17179943144 then
-    if p < 17179900736 then
-      if p < 17179879840 then
-        if p < 17179869288 then
-          if p < 17179869200 then
-            if p < 17179869192 then
-              if p == 17179869184 then 14 else 0
-            else
-              if p == 17179869192 then 65791 else 0
-          else
-            if p < 17179869272 then
-              if p == 17179869200 then 1 else 0
-            else
-              if p < 17179869280 then
-                if p == 17179869272 then 304 else 0
-              else
-                if p == 17179869280 then 1414288976 else 0
-        else
-          if p < 17179869352 then
-            if p < 17179869320 then
-              if p == 17179869288 then 11 else 0
-            else
-              if p == 17179869320 then 5 else 0
-          else
-            if p < 17179869432 then
-              if p == 17179869352 then 6 else 0
-            else
-              if p < 17179879832 then
-                if p == 17179869432 then 1001 else 0
-              else
-                if p == 17179879832 then 65791 else 0
-      else
-        if p < 17179879992 then
-          if p < 17179879920 then
-            if p < 17179879912 then
-              if p == 17179879840 then 2 else 0
-            else
-              if p == 17179879912 then 152 else 0
-          else
-            if p < 17179879928 then
-              if p == 17179879920 then 1380734544 else 0
-            else
-              if p < 17179879960 then
-                if p == 17179879928 then 1 else 0
-              else
-                if p == 17179879960 then 3 else 0
-        else
-          if p < 17179890328 then
-            if p < 17179890320 then
-              if p == 17179879992 then 2 else 0
-            else
-              if p == 17179890320 then 66047 else 0
-          else
-            if p < 17179900656 then
-              if p == 17179890328 then 3 else 0
-            else
-              if p < 17179900664 then
-                if p == 17179900656 then 255 else 0
-              else
-                if p == 17179900664 then 4 else 0
-    else
-      if p < 17179921672 then
-        if p < 17179921496 then
-          if p < 17179911000 then
-            if p < 17179910992 then
-              if p == 17179900736 then 165 else 0
-            else
-              if p == 17179910992 then 255 else 0
-          else
-            if p < 17179911160 then
-              if p == 17179911000 then 5 else 0
-            else
-              if p < 17179911168 then
-                if p == 17179911160 then 255 else 0
-              else
-                if p == 17179911168 then 5 else 0
-        else
-          if p < 17179921536 then
-            if p < 17179921504 then
-              if p == 17179921496 then 255 else 0
-            else
-              if p == 17179921504 then 6 else 0
-          else
-            if p < 17179921576 then
-              if p == 17179921536 then 11 else 0
-            else
-              if p < 17179921584 then
-                if p == 17179921576 then 976 else 0
-              else
-                if p == 17179921584 then 5625366096 else 0
-      else
-        if p < 17179921776 then
-          if p < 17179921696 then
-            if p < 17179921688 then
-              if p == 17179921672 then 1001 else 0
-            else
-              if p == 17179921688 then 1 else 0
-          else
-            if p < 17179921728 then
-              if p == 17179921696 then 13 else 0
-            else
-              if p < 17179921744 then
-                if p == 17179921728 then 513 else 0
-              else
-                if p == 17179921744 then 12 else 0
-        else
-          if p < 17179921816 then
-            if p < 17179921808 then
-              if p == 17179921776 then 1 else 0
-            else
-              if p == 17179921808 then 1 else 0
-          else
-            if p < 17179932808 then
-              if p == 17179921816 then 1 else 0
-            else
-              if p < 17179932816 then
-                if p == 17179932808 then 255 else 0
-              else
-                if p == 17179932816 then 7 else 0
-  else
-    if p < 17179974416 then
-      if p < 17179963912 then
-        if p < 17179953568 then
-          if p < 17179943224 then
-            if p < 17179943152 then
-              if p == 17179943144 then 255 else 0
-            else
-              if p == 17179943152 then 8 else 0
-          else
-            if p < 17179953480 then
-              if p == 17179943224 then 82 else 0
-            else
-              if p < 17179953488 then
-                if p == 17179953480 then 255 else 0
-              else
-                if p == 17179953488 then 9 else 0
-        else
-          if p < 17179953648 then
-            if p < 17179953576 then
-              if p == 17179953568 then 255 else 0
-            else
-              if p == 17179953576 then 9 else 0
-          else
-            if p < 17179953720 then
-              if p == 17179953648 then 165 else 0
-            else
-              if p < 17179963904 then
-                if p == 17179953720 then 1000 else 0
-              else
-                if p == 17179963904 then 255 else 0
-      else
-        if p < 17179964080 then
-          if p < 17179963928 then
-            if p < 17179963920 then
-              if p == 17179963912 then 10637895772709248262 else 0
-            else
-              if p == 17179963920 then 12428223917890587609 else 0
-          else
-            if p < 17179963936 then
-              if p == 17179963928 then 10463932726783620124 else 0
-            else
-              if p < 17179964072 then
-                if p == 17179963936 then 12178014311288245306 else 0
-              else
-                if p == 17179964072 then 255 else 0
-        else
-          if p < 17179964096 then
-            if p < 17179964088 then
-              if p == 17179964080 then 10637895772709248262 else 0
-            else
-              if p == 17179964088 then 12428223917890587609 else 0
-          else
-            if p < 17179964104 then
-              if p == 17179964096 then 10463932726783620124 else 0
-            else
-              if p < 17179974408 then
-                if p == 17179964104 then 12178014311288245306 else 0
-              else
-                if p == 17179974408 then 255 else 0
-    else
-      if p < 17179995624 then
-        if p < 17179984832 then
-          if p < 17179984752 then
-            if p < 17179984744 then
-              if p == 17179974416 then 11 else 0
-            else
-              if p == 17179984744 then 255 else 0
-          else
-            if p < 17179984784 then
-              if p == 17179984752 then 12 else 0
-            else
-              if p < 17179984824 then
-                if p == 17179984784 then 11 else 0
-              else
-                if p == 17179984824 then 464 else 0
-        else
-          if p < 17179984912 then
-            if p < 17179984848 then
-              if p == 17179984832 then ((1347701581 : UInt64) ||| (status.toUInt64 <<< 32)) else 0
-            else
-              if p == 17179984848 then 5 else 0
-          else
-            if p < 17179995544 then
-              if p == 17179984912 then 900000 else 0
-            else
-              if p < 17179995552 then
-                if p == 17179995544 then 255 else 0
-              else
-                if p == 17179995552 then 13 else 0
-      else
-        if p < 17180007736 then
-          if p < 17179995800 then
-            if p < 17179995632 then
-              if p == 17179995624 then 1856 else 0
-            else
-              if p == 17179995632 then 1413829197 else 0
-          else
-            if p < 17179996016 then
-              if p == 17179995800 then 256 else 0
-            else
-              if p < 17179996056 then
-                if p == 17179996016 then 1 else 0
-              else
-                if p == 17179996056 then 14 else 0
-        else
-          if p < 17180007816 then
-            if p < 17180007744 then
-              if p == 17180007736 then 255 else 0
-            else
-              if p == 17180007744 then 14 else 0
-          else
-            if p < 17180018208 then
-              if p == 17180007816 then 133 else 0
-            else
-              if p < 17180018216 then
-                if p == 17180018208 then 9 else 0
-              else
-                if p == 17180018216 then 259 else 0
+  if p == 17179984832 then ((1347701581 : UInt64) ||| (status.toUInt64 <<< 32))
+  else taTree.get 0 p
 
 private def terminalAccountMem (status : UInt8) (p : Ptr) : UInt8 :=
   (terminalAccountWord status (p &&& 18446744073709551608) >>> ((p &&& 7) * 8)).toUInt8
@@ -1242,281 +671,40 @@ private abbrev TerminalPtr (p : Ptr) (sz : Nat) : Prop :=
   17179869192 ≤ p.toNat ∧ p.toNat + sz ≤ 0x500000000 ∧
     (p.toNat + sz ≤ 17179869576 ∨ 17179869584 ≤ p.toNat)
 
+private theorem terminal_outside_frame {p : Ptr} {sz : Nat} (hp : TerminalPtr p sz) :
+    (STACK_MEM_HI.toNat ≤ p.toNat ∧ p.toNat + sz < 2 ^ 64) ∧
+    (∀ x : Ptr, inSpanNat p sz x → ¬ inSpan 17179869576 8 x) := by
+  have hl : STACK_MEM_HI.toNat ≤ 17179869192 := by decide
+  refine ⟨⟨by omega, by omega⟩, fun x hx hw => ?_⟩
+  unfold inSpan at hw
+  change 17179869576 ≤ x.toNat ∧ x.toNat < 17179869576 + 8 at hw
+  obtain ⟨_, _, h | h⟩ := hp
+  all_goals simp only [inSpanNat] at hx
+  all_goals omega
+
 private theorem terminal_read64 {w : SvmState}
     (f : MemStackOr terminalInitial w (fun x => inSpan 17179869576 8 x))
-    (p : Ptr) (hp : TerminalPtr p 8) : w.readU64 p = terminalInitial.readU64 p := by
-  apply CpiBufAuto.readU64_outside_writes f
-  · constructor
-    · have := hp.1
-      have hl : STACK_MEM_HI.toNat ≤ 17179869192 := by decide
-      omega
-    · have := hp.2.1
-      omega
-  · intro x hx hw
-    unfold inSpan at hx hw
-    change 17179869576 ≤ x.toNat ∧ x.toNat < 17179869576 + 8 at hw
-    obtain ⟨lo, hi, h | h⟩ := hp
-    all_goals simp only [UInt64.reduceToNat] at hx
-    all_goals omega
+    (p : Ptr) (hp : TerminalPtr p 8) : w.readU64 p = terminalInitial.readU64 p :=
+  let h := terminal_outside_frame hp
+  CpiBufAuto.readU64_outside_writes f h.1 h.2
 
 private theorem terminal_read32 {w : SvmState}
     (f : MemStackOr terminalInitial w (fun x => inSpan 17179869576 8 x))
-    (p : Ptr) (hp : TerminalPtr p 4) : w.readU32 p = terminalInitial.readU32 p := by
-  apply CpiBufAuto.readU32_outside_writes f
-  · constructor
-    · have := hp.1
-      have hl : STACK_MEM_HI.toNat ≤ 17179869192 := by decide
-      omega
-    · have := hp.2.1
-      omega
-  · intro x hx hw
-    unfold inSpan at hx hw
-    change 17179869576 ≤ x.toNat ∧ x.toNat < 17179869576 + 8 at hw
-    obtain ⟨lo, hi, h | h⟩ := hp
-    all_goals simp only [UInt64.reduceToNat] at hx
-    all_goals omega
+    (p : Ptr) (hp : TerminalPtr p 4) : w.readU32 p = terminalInitial.readU32 p :=
+  let h := terminal_outside_frame hp
+  CpiBufAuto.readU32_outside_writes f h.1 h.2
 
 private theorem terminal_read8 {w : SvmState}
     (f : MemStackOr terminalInitial w (fun x => inSpan 17179869576 8 x))
-    (p : Ptr) (hp : TerminalPtr p 1) : w.readU8 p = terminalInitial.readU8 p := by
-  apply CpiBufAuto.readU8_outside_writes f
-  · constructor
-    · have := hp.1
-      have hl : STACK_MEM_HI.toNat ≤ 17179869192 := by decide
-      omega
-    · have := hp.2.1
-      omega
-  · intro x hx hw
-    unfold inSpan at hx hw
-    change 17179869576 ≤ x.toNat ∧ x.toNat < 17179869576 + 8 at hw
-    obtain ⟨lo, hi, h | h⟩ := hp
-    all_goals simp only [UInt64.reduceToNat] at hx
-    all_goals omega
+    (p : Ptr) (hp : TerminalPtr p 1) : w.readU8 p = terminalInitial.readU8 p :=
+  let h := terminal_outside_frame hp
+  CpiBufAuto.readU8_outside_writes f h.1 h.2
 
 private theorem terminal_readKey {w : SvmState}
     (f : MemStackOr terminalInitial w (fun x => inSpan 17179869576 8 x))
-    (p : Ptr) (hp : TerminalPtr p 32) : readPubkey w p = readPubkey terminalInitial p := by
-  apply CpiBufAuto.readPubkey_outside_writes f
-  · constructor
-    · have := hp.1
-      have hl : STACK_MEM_HI.toNat ≤ 17179869192 := by decide
-      omega
-    · have := hp.2.1
-      omega
-  · intro x hx hw
-    unfold inSpan at hx hw
-    change 17179869576 ≤ x.toNat ∧ x.toNat < 17179869576 + 8 at hw
-    obtain ⟨lo, hi, h | h⟩ := hp
-    all_goals simp only [UInt64.reduceToNat] at hx
-    all_goals omega
-
-private theorem terminal_value64_400000450 :
-    terminalInitial.readU64 17179921576 = 976 := by decide
-
-private theorem terminal_value64_4000004c0 :
-    terminalInitial.readU64 17179921688 = 1 := by decide
-
-private theorem terminal_value8_400004000 :
-    terminalInitial.readU8 17179984744 = 255 := by decide
-
-private theorem terminal_value64_400004050 :
-    terminalInitial.readU64 17179984824 = 464 := by decide
-
-private theorem terminal_value8_400006a30 :
-    terminalInitial.readU8 17179995544 = 255 := by decide
-
-private theorem terminal_value64_400006a80 :
-    terminalInitial.readU64 17179995624 = 1856 := by decide
-
-private theorem terminal_value32_400006a88 :
-    terminalInitial.readU32 17179995632 = 1413829197 := by decide
-
-private theorem terminal_word_17179869320 : terminalInitial.readU64 17179869320 = 5 := by
-  decide +kernel
-
-private theorem terminal_word_17179869328 : terminalInitial.readU64 17179869328 = 0 := by
-  decide +kernel
-
-private theorem terminal_word_17179869336 : terminalInitial.readU64 17179869336 = 0 := by
-  decide +kernel
-
-private theorem terminal_word_17179869344 : terminalInitial.readU64 17179869344 = 0 := by
-  decide +kernel
-
-private theorem terminal_word_17179869352 : terminalInitial.readU64 17179869352 = 6 := by
-  decide +kernel
-
-private theorem terminal_word_17179869360 : terminalInitial.readU64 17179869360 = 0 := by
-  decide +kernel
-
-private theorem terminal_word_17179869368 : terminalInitial.readU64 17179869368 = 0 := by
-  decide +kernel
-
-private theorem terminal_word_17179869376 : terminalInitial.readU64 17179869376 = 0 := by
-  decide +kernel
-
-private theorem terminal_word_17179869448 : terminalInitial.readU64 17179869448 = 0 := by
-  decide +kernel
-
-private theorem terminal_word_17179869456 : terminalInitial.readU64 17179869456 = 0 := by
-  decide +kernel
-
-private theorem terminal_word_17179869464 : terminalInitial.readU64 17179869464 = 0 := by
-  decide +kernel
-
-private theorem terminal_word_17179869472 : terminalInitial.readU64 17179869472 = 0 := by
-  decide +kernel
-
-private theorem terminal_word_17179921504 : terminalInitial.readU64 17179921504 = 6 := by
-  decide +kernel
-
-private theorem terminal_word_17179921512 : terminalInitial.readU64 17179921512 = 0 := by
-  decide +kernel
-
-private theorem terminal_word_17179921520 : terminalInitial.readU64 17179921520 = 0 := by
-  decide +kernel
-
-private theorem terminal_word_17179921528 : terminalInitial.readU64 17179921528 = 0 := by
-  decide +kernel
-
-private theorem terminal_word_17179921696 : terminalInitial.readU64 17179921696 = 13 := by
-  decide +kernel
-
-private theorem terminal_word_17179921704 : terminalInitial.readU64 17179921704 = 0 := by
-  decide +kernel
-
-private theorem terminal_word_17179921712 : terminalInitial.readU64 17179921712 = 0 := by
-  decide +kernel
-
-private theorem terminal_word_17179921720 : terminalInitial.readU64 17179921720 = 0 := by
-  decide +kernel
-
-private theorem terminal_word_17179974416 : terminalInitial.readU64 17179974416 = 11 := by
-  decide +kernel
-
-private theorem terminal_word_17179974424 : terminalInitial.readU64 17179974424 = 0 := by
-  decide +kernel
-
-private theorem terminal_word_17179974432 : terminalInitial.readU64 17179974432 = 0 := by
-  decide +kernel
-
-private theorem terminal_word_17179974440 : terminalInitial.readU64 17179974440 = 0 := by
-  decide +kernel
-
-private theorem terminal_word_17179984784 : terminalInitial.readU64 17179984784 = 11 := by
-  decide +kernel
-
-private theorem terminal_word_17179984792 : terminalInitial.readU64 17179984792 = 0 := by
-  decide +kernel
-
-private theorem terminal_word_17179984800 : terminalInitial.readU64 17179984800 = 0 := by
-  decide +kernel
-
-private theorem terminal_word_17179984808 : terminalInitial.readU64 17179984808 = 0 := by
-  decide +kernel
-
-private theorem terminal_word_17179984848 : terminalInitial.readU64 17179984848 = 5 := by
-  decide +kernel
-
-private theorem terminal_word_17179984856 : terminalInitial.readU64 17179984856 = 0 := by
-  decide +kernel
-
-private theorem terminal_word_17179984864 : terminalInitial.readU64 17179984864 = 0 := by
-  decide +kernel
-
-private theorem terminal_word_17179984872 : terminalInitial.readU64 17179984872 = 0 := by
-  decide +kernel
-
-private theorem terminal_word_17179995552 : terminalInitial.readU64 17179995552 = 13 := by
-  decide +kernel
-
-private theorem terminal_word_17179995560 : terminalInitial.readU64 17179995560 = 0 := by
-  decide +kernel
-
-private theorem terminal_word_17179995568 : terminalInitial.readU64 17179995568 = 0 := by
-  decide +kernel
-
-private theorem terminal_word_17179995576 : terminalInitial.readU64 17179995576 = 0 := by
-  decide +kernel
-
-private theorem terminal_word_17179995584 : terminalInitial.readU64 17179995584 = 0 := by
-  decide +kernel
-
-private theorem terminal_word_17179995592 : terminalInitial.readU64 17179995592 = 0 := by
-  decide +kernel
-
-private theorem terminal_word_17179995600 : terminalInitial.readU64 17179995600 = 0 := by
-  decide +kernel
-
-private theorem terminal_word_17179995608 : terminalInitial.readU64 17179995608 = 0 := by
-  decide +kernel
-
-private theorem terminal_key_17179921504_17179869352 :
-    readPubkey terminalInitial 17179921504 = readPubkey terminalInitial 17179869352 := by
-  simp only [readPubkey, UInt64.reduceAdd, terminal_word_17179869352,
-    terminal_word_17179869360,
-    terminal_word_17179869368,
-    terminal_word_17179869376,
-    terminal_word_17179921504,
-    terminal_word_17179921512,
-    terminal_word_17179921520,
-    terminal_word_17179921528]
-
-private theorem terminal_key_17179995552_17179921696 :
-    readPubkey terminalInitial 17179995552 = readPubkey terminalInitial 17179921696 := by
-  simp only [readPubkey, UInt64.reduceAdd, terminal_word_17179921696,
-    terminal_word_17179921704,
-    terminal_word_17179921712,
-    terminal_word_17179921720,
-    terminal_word_17179995552,
-    terminal_word_17179995560,
-    terminal_word_17179995568,
-    terminal_word_17179995576]
-
-private theorem terminal_key_17179995584_17179869448 :
-    readPubkey terminalInitial 17179995584 = readPubkey terminalInitial 17179869448 := by
-  simp only [readPubkey, UInt64.reduceAdd, terminal_word_17179869448,
-    terminal_word_17179869456,
-    terminal_word_17179869464,
-    terminal_word_17179869472,
-    terminal_word_17179995584,
-    terminal_word_17179995592,
-    terminal_word_17179995600,
-    terminal_word_17179995608]
-
-private theorem terminal_key_17179984784_17179974416 :
-    readPubkey terminalInitial 17179984784 = readPubkey terminalInitial 17179974416 := by
-  simp only [readPubkey, UInt64.reduceAdd, terminal_word_17179974416,
-    terminal_word_17179974424,
-    terminal_word_17179974432,
-    terminal_word_17179974440,
-    terminal_word_17179984784,
-    terminal_word_17179984792,
-    terminal_word_17179984800,
-    terminal_word_17179984808]
-
-private theorem terminal_key_17179984848_17179869320 :
-    readPubkey terminalInitial 17179984848 = readPubkey terminalInitial 17179869320 := by
-  simp only [readPubkey, UInt64.reduceAdd, terminal_word_17179869320,
-    terminal_word_17179869328,
-    terminal_word_17179869336,
-    terminal_word_17179869344,
-    terminal_word_17179984848,
-    terminal_word_17179984856,
-    terminal_word_17179984864,
-    terminal_word_17179984872]
-
-private theorem terminal_keys_400000408_4000000a0 :
-    readPubkey terminalInitial 17179921504 = readPubkey terminalInitial 17179869352 := by
-  exact terminal_key_17179921504_17179869352
-
-private theorem terminal_keys_400006a38_4000004c8 :
-    readPubkey terminalInitial 17179995552 = readPubkey terminalInitial 17179921696 := by
-  exact terminal_key_17179995552_17179921696
-
-private theorem terminal_keys_400006a58_400000100 :
-    readPubkey terminalInitial 17179995584 = readPubkey terminalInitial 17179869448 := by
-  exact terminal_key_17179995584_17179869448
+    (p : Ptr) (hp : TerminalPtr p 32) : readPubkey w p = readPubkey terminalInitial p :=
+  let h := terminal_outside_frame hp
+  CpiBufAuto.readPubkey_outside_writes f h.1 h.2
 
 private theorem terminal_keyEq {w : SvmState}
     (f : MemStackOr terminalInitial w (fun x => inSpan 17179869576 8 x))
@@ -1530,11 +718,11 @@ private theorem terminal_keyEq {w : SvmState}
 private theorem terminal_count {w : SvmState}
     (f : MemStackOr terminalInitial w (fun x => inSpan 17179869576 8 x)) :
     pvDepositMktCount 17179869280 17179921496 13 w = .ok 1 w := by
-  have hk := terminal_keyEq f 17179921504 17179869352 (by decide) (by decide) terminal_keys_400000408_4000000a0
+  have hk := terminal_keyEq f 17179921504 17179869352 (by decide) (by decide) (by decide +kernel)
   have hd : w.readU64 17179921576 = 976 :=
-    (terminal_read64 f _ (by decide)).trans terminal_value64_400000450
+    (terminal_read64 f _ (by decide)).trans (by decide +kernel)
   have hi : w.readU64 17179921688 = 1 :=
-    (terminal_read64 f _ (by decide)).trans terminal_value64_4000004c0
+    (terminal_read64 f _ (by decide)).trans (by decide +kernel)
   simp [pvDepositMktCount, AccountView.keyPtr, AccountView.dataPtr, ABI.accKeyOffset,
     PvOff.vaultPortfolio, ABI.accDataOffset, ABI.accDataLenOffset, hk, hd, hi,
     PflOff.totalIm, PortfolioHeader.totalImOff, PflOff.size, AccountView.dataLen, loadU64, rawLoadU64,
@@ -1572,19 +760,19 @@ private theorem terminal_prefix {w : SvmState}
         pvDepositPairsLoop 17179869280 17179995632 17179974408
           17179984744 17180007736 1 r.1 r.2 true) w := by
   have h0 : w.readU64 17179921688 = 1 :=
-    (terminal_read64 f _ (by decide)).trans terminal_value64_4000004c0
+    (terminal_read64 f _ (by decide)).trans (by decide +kernel)
   have h1 : w.readU8 17179984744 = 255 :=
-    (terminal_read8 f _ (by decide)).trans terminal_value8_400004000
+    (terminal_read8 f _ (by decide)).trans (by decide +kernel)
   have h2 : w.readU64 17179984824 = 464 :=
-    (terminal_read64 f _ (by decide)).trans terminal_value64_400004050
+    (terminal_read64 f _ (by decide)).trans (by decide +kernel)
   have h3 : w.readU8 17179995544 = 255 :=
-    (terminal_read8 f _ (by decide)).trans terminal_value8_400006a30
+    (terminal_read8 f _ (by decide)).trans (by decide +kernel)
   have h4 : w.readU64 17179995624 = 1856 :=
-    (terminal_read64 f _ (by decide)).trans terminal_value64_400006a80
+    (terminal_read64 f _ (by decide)).trans (by decide +kernel)
   have h5 : w.readU32 17179995632 = 1413829197 :=
-    (terminal_read32 f _ (by decide)).trans terminal_value32_400006a88
-  have hk0 := terminal_keyEq f 17179995552 17179921696 (by decide) (by decide) terminal_keys_400006a38_4000004c8
-  have hk1 := terminal_keyEq f 17179995584 17179869448 (by decide) (by decide) terminal_keys_400006a58_400000100
+    (terminal_read32 f _ (by decide)).trans (by decide +kernel)
+  have hk0 := terminal_keyEq f 17179995552 17179921696 (by decide) (by decide) (by decide +kernel)
+  have hk1 := terminal_keyEq f 17179995584 17179869448 (by decide) (by decide) (by decide +kernel)
   have hn : AccountView.nextCursor 17179984744 w = .ok 17179995544 w := by
     simp [AccountView.nextCursor, rawLoadU8, rawLoadU64, Bind.bind, Pure.pure,
       SolanaM.bind, SolanaM.pure, ABI.accDataLenOffset, ABI.accStrideRoundAdd,
@@ -1613,9 +801,9 @@ private theorem terminal_pair {w : SvmState}
     pvDepositPairsLoop 17179869280 17179995632 17179974408
       17179984744 17180007736 1 slot ts true w = .ok () w := by
   have nd : w.readU8 17179984744 = 255 :=
-    (terminal_read8 f _ (by decide)).trans terminal_value8_400004000
+    (terminal_read8 f _ (by decide)).trans (by decide +kernel)
   have len : w.readU64 17179984824 = 464 :=
-    (terminal_read64 f _ (by decide)).trans terminal_value64_400004050
+    (terminal_read64 f _ (by decide)).trans (by decide +kernel)
   have status : w.readU8 17179984836 = STATUS_WINDDOWN := by
     rw [terminal_read8 f _ (by decide)]
     decide
@@ -1624,10 +812,10 @@ private theorem terminal_pair {w : SvmState}
     decide
   have own : readPubkey w 17179984784 = readPubkey w 17179974416 := by
     rw [terminal_readKey f _ (by decide), terminal_readKey f _ (by decide)]
-    exact terminal_key_17179984784_17179974416
+    exact (by decide +kernel)
   have dex : readPubkey w 17179984848 = readPubkey w 17179869320 := by
     rw [terminal_readKey f _ (by decide), terminal_readKey f _ (by decide)]
-    exact terminal_key_17179984848_17179869320
+    exact (by decide +kernel)
   have pair := terminal_pair_without_live_feed (vData := 17179869280) (ammData := 17179995632)
     (perc := 17179974408) (mkt := 17179984744) (slot := slot) (ts := ts)
     nd own len magic dex (Or.inl status) 17180007736
@@ -1665,7 +853,7 @@ theorem withdrawSafety_winddown_dead_feed :
   · decide
   · intro w f
     have hi : w.readU64 17179921688 = 1 :=
-      (terminal_read64 f _ (by decide)).trans terminal_value64_4000004c0
+      (terminal_read64 f _ (by decide)).trans (by decide +kernel)
     change (if w.readU64 17179921688 == 0 then 3 else 1) = 1
     rw [hi]
     rfl

@@ -99,15 +99,10 @@ theorem LinkedMetaPres.getClockSlot : LinkedMetaPres InsuranceModule.getClockSlo
       · cases h2
       · cases h2
         exact .refl _
-  have e3 : LinkedMetaEq s2 s3 := by
-    have hEq := PureM.require _ _ s2 _ s3 h3
-    subst hEq
-    exact .refl _
-  have e4 : LinkedMetaEq s3 t := by
-    have hEq := PureM.loadU64 _ _ s3 _ t h
-    subst hEq
-    exact .refl _
-  exact e1.trans (e2.trans (e3.trans e4))
+  have hEq3 := PureM.require _ _ s2 _ s3 h3
+  have hEq4 := PureM.loadU64 _ _ s3 _ t h
+  subst hEq3 hEq4
+  exact e1.trans e2
 
 theorem LinkedMetaPres.mulDiv64 (a b c : UInt64) : LinkedMetaPres (LeanSVM.Math.mulDiv64 a b c) := by
   intro s r t h
@@ -115,69 +110,46 @@ theorem LinkedMetaPres.mulDiv64 (a b c : UInt64) : LinkedMetaPres (LeanSVM.Math.
   · exact .refl _
   · exact ⟨rfl, rfl, rfl, rfl⟩
 
+local macro "linked_meta_auto" : tactic => `(tactic|
+  repeat' with_reducible first
+    | exact LinkedMetaPres.of_pureM SvmPeel.PureOp.pureM
+    | exact LinkedMetaPres.mulDiv64 _ _ _
+    | exact LinkedMetaPres.getClockSlot
+    | exact LinkedMetaPres.zeroWords _ _ _
+    | exact LinkedMetaPres.storeU64 _ _ _
+    | exact LinkedMetaPres.storeU32 _ _ _
+    | exact LinkedMetaPres.pubkeyCopy _ _
+    | exact LinkedMetaPres.stackAlloc _
+    | apply LinkedMetaPres.bind
+    | apply LinkedMetaPres.ite
+    | apply LinkedMetaPres.cond
+    | intro _)
+
 theorem linkedMeta_depPreInit (kind : UInt8) (input : Ptr) : LinkedMetaPres (depPreInit kind input) := by
   unfold depPreInit InsuranceModule.requireNonDup checkInsPool depositNav requireMarketId
     LeanSVM.Token2022.checkTokenOr2022ProgWithErr
-  repeat' with_reducible first
-    | exact LinkedMetaPres.of_pureM SvmPeel.PureOp.pureM
-    | exact LinkedMetaPres.mulDiv64 _ _ _
-    | exact LinkedMetaPres.getClockSlot
-    | apply LinkedMetaPres.bind
-    | apply LinkedMetaPres.ite
-    | apply LinkedMetaPres.cond
-    | intro _
+  linked_meta_auto
 
 theorem linkedMeta_depInitReceipt (r p o : AccountView) : LinkedMetaPres (depInitReceipt r p o) := by
   unfold depInitReceipt
-  repeat' with_reducible first
-    | exact LinkedMetaPres.of_pureM SvmPeel.PureOp.pureM
-    | exact LinkedMetaPres.zeroWords _ _ _
-    | exact LinkedMetaPres.storeU32 _ _ _
-    | exact LinkedMetaPres.pubkeyCopy _ _
-    | apply LinkedMetaPres.bind
-    | apply LinkedMetaPres.ite
-    | intro _
+  linked_meta_auto
 
 theorem linkedMeta_depWrites (a : InsLiquidityAccounts) (m n : UInt64) : LinkedMetaPres (depWrites a m n) := by
   unfold depWrites
-  repeat' with_reducible first
-    | exact LinkedMetaPres.of_pureM SvmPeel.PureOp.pureM
-    | exact LinkedMetaPres.getClockSlot
-    | exact LinkedMetaPres.storeU64 _ _ _
-    | exact LinkedMetaPres.storeU32 _ _ _
-    | exact LinkedMetaPres.stackAlloc _
-    | apply LinkedMetaPres.bind
-    | intro _
+  linked_meta_auto
 
 theorem linkedMeta_wdPreWrites (kind : UInt8) (input : Ptr) : LinkedMetaPres (wdPreWrites kind input) := by
   unfold wdPreWrites InsuranceModule.requireNonDup checkInsPool exitCapLimit
-  repeat' with_reducible first
-    | exact LinkedMetaPres.of_pureM SvmPeel.PureOp.pureM
-    | exact LinkedMetaPres.mulDiv64 _ _ _
-    | exact LinkedMetaPres.getClockSlot
-    | apply LinkedMetaPres.bind
-    | apply LinkedMetaPres.ite
-    | apply LinkedMetaPres.cond
-    | intro _
+  linked_meta_auto
 
 theorem linkedMeta_wdBurnWrites (a : InsLiquidityAccounts) (b c t d k : UInt64) :
     LinkedMetaPres (wdBurnWrites a b c t d k) := by
   unfold wdBurnWrites commitExitQueue
-  repeat' with_reducible first
-    | exact LinkedMetaPres.of_pureM SvmPeel.PureOp.pureM
-    | exact LinkedMetaPres.storeU64 _ _ _
-    | apply LinkedMetaPres.bind
-    | apply LinkedMetaPres.ite
-    | intro _
+  linked_meta_auto
 
 theorem linkedMeta_wdCpiPrep (a : InsLiquidityAccounts) : LinkedMetaPres (wdCpiPrep a) := by
   unfold wdCpiPrep LeanSVM.Token2022.checkTokenOr2022ProgWithErr
-  repeat' with_reducible first
-    | exact LinkedMetaPres.of_pureM SvmPeel.PureOp.pureM
-    | exact LinkedMetaPres.storeU64 _ _ _
-    | exact LinkedMetaPres.stackAlloc _
-    | apply LinkedMetaPres.bind
-    | intro _
+  linked_meta_auto
 
 theorem dispatch_linked_op_run {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey}
     {ix : ByteArray} {modId coreId : Pubkey} {hCpi : VerifyCpiHandler} {t : SvmState} {op : UInt8}

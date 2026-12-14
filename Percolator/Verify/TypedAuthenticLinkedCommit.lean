@@ -142,27 +142,14 @@ theorem committed_cpi7_commit_eq {c : Chain} {metas : List TxAccMeta} {sg : List
       [mk call.infosPtr 3, mk (call.infosPtr + 56) 4, mk (call.infosPtr + 56 + 56) j2,
        mk (call.infosPtr + 56 + 56 + 56) 5, mk (call.infosPtr + 56 + 56 + 56 + 56) 6,
        mk (call.infosPtr + 56 + 56 + 56 + 56 + 56) 7, mk (call.infosPtr + 56 + 56 + 56 + 56 + 56 + 56) 8] := by
-    have hEq' : (call.inv u).infos = expectedCpiInfosList cpiStart call.infosPtr
-        [accPtr ACC_MEM_LO oSpecs 3, accPtr ACC_MEM_LO oSpecs 4, accPtr ACC_MEM_LO oSpecs j2.val,
-         accPtr ACC_MEM_LO oSpecs 5, accPtr ACC_MEM_LO oSpecs 6, accPtr ACC_MEM_LO oSpecs 7,
-         accPtr ACC_MEM_LO oSpecs 8] := hInfosEq
-    rw [hEq']
+    change (call.inv u).infos = _
+    rw [hInfosEq]
     dsimp only [expectedCpiInfosList]
-    have hL3 : cpiStart.readU64 (accPtr ACC_MEM_LO oSpecs 3 + ABI.accDataLenOffset) =
-        (oSpecs[3]'(by omega)).dataLen := (hOB 3).2.2
-    have hL4 : cpiStart.readU64 (accPtr ACC_MEM_LO oSpecs 4 + ABI.accDataLenOffset) =
-        (oSpecs[4]'(by omega)).dataLen := (hOB 4).2.2
-    have hL5 : cpiStart.readU64 (accPtr ACC_MEM_LO oSpecs 5 + ABI.accDataLenOffset) =
-        (oSpecs[5]'(by omega)).dataLen := (hOB 5).2.2
-    have hL6 : cpiStart.readU64 (accPtr ACC_MEM_LO oSpecs 6 + ABI.accDataLenOffset) =
-        (oSpecs[6]'(by omega)).dataLen := (hOB 6).2.2
-    have hL7 : cpiStart.readU64 (accPtr ACC_MEM_LO oSpecs 7 + ABI.accDataLenOffset) =
-        (oSpecs[7]'(by omega)).dataLen := (hOB 7).2.2
-    have hL8 : cpiStart.readU64 (accPtr ACC_MEM_LO oSpecs 8 + ABI.accDataLenOffset) =
-        (oSpecs[8]'(by omega)).dataLen := (hOB 8).2.2
-    rw [expectedInfo_eq_mkInfo hL3, expectedInfo_eq_mkInfo hL4, expectedInfo_eq_mkInfo (hOB j2).2.2,
-      expectedInfo_eq_mkInfo hL5, expectedInfo_eq_mkInfo hL6, expectedInfo_eq_mkInfo hL7, expectedInfo_eq_mkInfo hL8]
-    rfl
+    simp only [List.cons.injEq, and_true]
+    exact ⟨expectedInfo_eq_mkInfo (hOB 3).2.2, expectedInfo_eq_mkInfo (hOB 4).2.2,
+      expectedInfo_eq_mkInfo (hOB j2).2.2, expectedInfo_eq_mkInfo (hOB 5).2.2,
+      expectedInfo_eq_mkInfo (hOB 6).2.2, expectedInfo_eq_mkInfo (hOB 7).2.2,
+      expectedInfo_eq_mkInfo (hOB 8).2.2⟩
   have hWrM (idx : Fin 7) (b : Bool) (hB : (idx.val == 0 || idx.val == 1 || idx.val == 3 || idx.val == 5) = b) :
       cpiMetaAllowsWrite u.mem (call.inv u) ([mk call.infosPtr 3, mk (call.infosPtr + 56) 4,
         mk (call.infosPtr + 56 + 56) j2, mk (call.infosPtr + 56 + 56 + 56) 5,
@@ -171,18 +158,9 @@ theorem committed_cpi7_commit_eq {c : Chain} {metas : List TxAccMeta} {sg : List
     have h := hWrIdx idx (by omega)
     simp only [hInfosMk] at h
     exact h.trans hB
-  have hW0' : cpiMetaAllowsWrite u.mem (call.inv u) (mk call.infosPtr 3) = true := hWrM 0 true rfl
-  have hW1' : cpiMetaAllowsWrite u.mem (call.inv u) (mk (call.infosPtr + 56) 4) = true := hWrM 1 true rfl
-  have hW2' : cpiMetaAllowsWrite u.mem (call.inv u) (mk (call.infosPtr + 56 + 56) j2) = false := hWrM 2 false rfl
-  have hW3' : cpiMetaAllowsWrite u.mem (call.inv u) (mk (call.infosPtr + 56 + 56 + 56) 5) = true := hWrM 3 true rfl
-  have hW4' : cpiMetaAllowsWrite u.mem (call.inv u) (mk (call.infosPtr + 56 + 56 + 56 + 56) 6) = false :=
-    hWrM 4 false rfl
-  have hW5' : cpiMetaAllowsWrite u.mem (call.inv u) (mk (call.infosPtr + 56 + 56 + 56 + 56 + 56) 7) = true :=
-    hWrM 5 true rfl
-  have hW6' : cpiMetaAllowsWrite u.mem (call.inv u) (mk (call.infosPtr + 56 + 56 + 56 + 56 + 56 + 56) 8) = false :=
-    hWrM 6 false rfl
   have hSum := cpi7_writeback_summary hMem2 hRes hInfosMk hSpecsEq hCL hCNd
-    ⟨hW0', hW1', hW2', hW3', hW4', hW5', hW6'⟩ hWire.infosEnd
+    ⟨hWrM 0 true rfl, hWrM 1 true rfl, hWrM 2 false rfl, hWrM 3 true rfl,
+     hWrM 4 false rfl, hWrM 5 true rfl, hWrM 6 false rfl⟩ hWire.infosEnd
     ⟨⟨(hOB 3).1, (hOB 3).2.1⟩, ⟨(hOB 4).1, (hOB 4).2.1⟩, ⟨(hOB 5).1, (hOB 5).2.1⟩, ⟨(hOB 7).1, (hOB 7).2.1⟩⟩
     ⟨hCB 0 3 rfl, hCB 1 4 rfl, hCB 3 5 rfl, hCB 5 7 rfl⟩
     ⟨hODisj 3 4 (by decide), hODisj 3 5 (by decide), hODisj 3 7 (by decide),
@@ -195,20 +173,17 @@ theorem committed_cpi7_commit_eq {c : Chain} {metas : List TxAccMeta} {sg : List
     have hE2 := (txAccSpecs_nonDup_fields c metas sg (by omega) (hNd j)).2.2.2.2.2.1
     rw [hE1, hE2]
     cases (c.acctOrEmpty (k j)).executable
-    · rfl
-    · rfl
+    all_goals rfl
   have hStackEnd : call.infosPtr.toNat + 56 * 7 ≤ STACK_MEM_HI.toNat := hWire.infosEnd
   have hStH : STACK_MEM_HI.toNat < 2 ^ 64 := by decide
   have h56 : (56 : UInt64).toNat = 56 := rfl
-  have hp1 : (call.infosPtr + 56).toNat = call.infosPtr.toNat + 56 := u64_add_toNat_noWrap (by omega)
-  have hp2 : (call.infosPtr + 56 + 56).toNat = call.infosPtr.toNat + 112 := by
-    rw [u64_add_toNat_noWrap (by omega), hp1, h56]
-  have hp3 : (call.infosPtr + 56 + 56 + 56).toNat = call.infosPtr.toNat + 168 := by
-    rw [u64_add_toNat_noWrap (by omega), hp2, h56]
-  have hp4 : (call.infosPtr + 56 + 56 + 56 + 56).toNat = call.infosPtr.toNat + 224 := by
-    rw [u64_add_toNat_noWrap (by omega), hp3, h56]
-  have hp5 : (call.infosPtr + 56 + 56 + 56 + 56 + 56).toNat = call.infosPtr.toNat + 280 := by
-    rw [u64_add_toNat_noWrap (by omega), hp4, h56]
+  have hStep (p : Ptr) (hp : p.toNat + 56 ≤ STACK_MEM_HI.toNat) : (p + 56).toNat = p.toNat + 56 :=
+    u64_add_toNat_noWrap (by omega)
+  have hp1 := hStep call.infosPtr (by omega)
+  have hp2 := hStep (call.infosPtr + 56) (by omega)
+  have hp3 := hStep (call.infosPtr + 56 + 56) (by omega)
+  have hp4 := hStep (call.infosPtr + 56 + 56 + 56) (by omega)
+  have hp5 := hStep (call.infosPtr + 56 + 56 + 56 + 56) (by omega)
   have hWrSlot (oj : Fin 10) (ci : Fin 7) (pI : Ptr) (hEqK : key = k oj)
       (hKm : (cpiMetas[ci.val]'(by omega)).key = k oj) (hMWc : metaIsWritable cpiMetas (k oj) = true)
       (hIn : mk pI oj ∈ (call.inv u).infos) (hW : cpiMetaAllowsWrite u.mem (call.inv u) (mk pI oj) = true)
@@ -246,27 +221,16 @@ theorem committed_cpi7_commit_eq {c : Chain} {metas : List TxAccMeta} {sg : List
       (hCB ci oj hKm))
   by_cases hk3 : key = k 3
   · exact hWrSlot 3 0 call.infosPtr hk3 rfl (by simp [cpiMetas, metaIsWritable])
-      (by
-        rw [hInfosMk]
-        exact List.mem_cons_self) hW0' hLens.1 hSum.1 (by omega)
+      (by simp [hInfosMk]) (hWrM 0 true rfl) hLens.1 hSum.1 (by omega)
   · by_cases hk4 : key = k 4
     · exact hWrSlot 4 1 (call.infosPtr + 56) hk4 rfl (by simp [cpiMetas, metaIsWritable])
-        (by
-          rw [hInfosMk]
-          exact List.mem_cons_of_mem _ List.mem_cons_self) hW1' hLens.2.1 hSum.2.1 (by omega)
+        (by simp [hInfosMk]) (hWrM 1 true rfl) hLens.2.1 hSum.2.1 (by omega)
     · by_cases hk5 : key = k 5
       · exact hWrSlot 5 3 (call.infosPtr + 56 + 56 + 56) hk5 rfl (by simp [cpiMetas, metaIsWritable])
-          (by
-            rw [hInfosMk]
-            exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))
-          hW3' hLens.2.2.1 hSum.2.2.1 (by omega)
+          (by simp [hInfosMk]) (hWrM 3 true rfl) hLens.2.2.1 hSum.2.2.1 (by omega)
       · by_cases hk7 : key = k 7
         · exact hWrSlot 7 5 (call.infosPtr + 56 + 56 + 56 + 56 + 56) hk7 rfl (by simp [cpiMetas, metaIsWritable])
-            (by
-              rw [hInfosMk]
-              exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
-                (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))))
-            hW5' hLens.2.2.2 hSum.2.2.2.1 (by omega)
+            (by simp [hInfosMk]) (hWrM 5 true rfl) hLens.2.2.2 hSum.2.2.2.1 (by omega)
         · exact committed_cpi7_other_key bounds hLen hNd hFr hHi hWire.above hEndMem hSum.2.2.2.2 hk3 hk4 hk5 hk7
 
 #print axioms committed_cpi7_commit_eq

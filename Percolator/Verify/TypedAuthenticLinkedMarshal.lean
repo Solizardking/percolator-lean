@@ -1,5 +1,6 @@
 import Percolator.Verify.TypedAuthenticCoreReplay
 import Percolator.Verify.TypedAuthenticModuleCpiStage
+import LeanSVM.Verify.LinkedCpiAuto
 
 /-!
 Exact marshaling equivalence for 7-account `.committed`-mode Core pool CPIs:
@@ -79,46 +80,12 @@ theorem cMid_slot_agree {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey}
   have hSlotVal := hv.slotsValid k.val (Nat.lt_of_lt_of_le k.isLt hSL)
   simp only [ValidAccSlot, hNdK, Bool.false_eq_true, ↓reduceIte] at hSlotVal
   have hHdrEq : ∀ off : Nat, off < 88 → cpiStart.mem (p + UInt64.ofNat off) = s.mem (p + UInt64.ofNat off) := by
+    have hWf := LinkedCpiAuto.wallFrame_preserves_serialized_skeleton hv hFr (fun x hx => by
+      rcases hx with h0 | h1
+      · exact ⟨0, by omega, hNd 0, h0⟩
+      · exact ⟨1, by omega, hNd 1, h1⟩)
     intro off hoff
-    have hAdd : (p + UInt64.ofNat off).toNat = p.toNat + off := u64_add_ofNat_toNat_noWrap (by omega)
-    refine hFr _ fun hSR => ?_
-    rcases hSR with hLo | hW
-    · omega
-    · rcases hW with h0 | h1
-      · obtain ⟨_, _, h03, _, h05, h06⟩ := nonDup_slot_bounds hv (Nat.lt_of_lt_of_le (by decide : 0 < 10) hSL) (hNd 0)
-        rw [h03] at h05
-        have hD0 : (AccountView.dataPtr (accPtr ACC_MEM_LO specs 0)).toNat =
-            (accPtr ACC_MEM_LO specs 0).toNat + 88 := by
-          rw [AccountView.dataPtr, u64_add_toNat_noWrap (by omega)]
-          rfl
-        unfold inSpan at h0
-        change (AccountView.dataPtr (accPtr ACC_MEM_LO specs 0)).toNat ≤ (p + UInt64.ofNat off).toNat ∧
-          (p + UInt64.ofNat off).toNat < (AccountView.dataPtr (accPtr ACC_MEM_LO specs 0)).toNat +
-            (specs[0]'(Nat.lt_of_lt_of_le (by decide : 0 < 10) hSL)).dataLen.toNat at h0
-        rw [hD0, hAdd, hPDef] at h0
-        by_cases hk0 : k.val = 0
-        · rw [hk0] at h0
-          omega
-        · have hd := slot_disj_other hv (Nat.lt_of_lt_of_le k.isLt hSL)
-            (Nat.lt_of_lt_of_le (by decide : 0 < 10) hSL) hk0
-          omega
-      · obtain ⟨_, _, h13, _, h15, h16⟩ := nonDup_slot_bounds hv (Nat.lt_of_lt_of_le (by decide : 1 < 10) hSL) (hNd 1)
-        rw [h13] at h15
-        have hD1 : (AccountView.dataPtr (accPtr ACC_MEM_LO specs 1)).toNat =
-            (accPtr ACC_MEM_LO specs 1).toNat + 88 := by
-          rw [AccountView.dataPtr, u64_add_toNat_noWrap (by omega)]
-          rfl
-        unfold inSpan at h1
-        change (AccountView.dataPtr (accPtr ACC_MEM_LO specs 1)).toNat ≤ (p + UInt64.ofNat off).toNat ∧
-          (p + UInt64.ofNat off).toNat < (AccountView.dataPtr (accPtr ACC_MEM_LO specs 1)).toNat +
-            (specs[1]'(Nat.lt_of_lt_of_le (by decide : 1 < 10) hSL)).dataLen.toNat at h1
-        rw [hD1, hAdd, hPDef] at h1
-        by_cases hk1 : k.val = 1
-        · rw [hk1] at h1
-          omega
-        · have hd := slot_disj_other hv (Nat.lt_of_lt_of_le k.isLt hSL)
-            (Nat.lt_of_lt_of_le (by decide : 1 < 10) hSL) hk1
-          omega
+    exact hWf.1 k.val (Nat.lt_of_lt_of_le k.isLt hSL) off hoff (by omega)
   have hRdU64 (off : UInt64) (ho : off.toNat + 8 ≤ 88) : cpiStart.readU64 (p + off) = s.readU64 (p + off) := by
     have hOff : (p + off).toNat = p.toNat + off.toNat := u64_add_toNat_noWrap (by omega)
     refine readU64_eq_of_memEqRange (by omega) fun x hx => ?_
@@ -205,42 +172,26 @@ theorem cMid_slot_agree {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey}
           have : ABI.accDataOffset.toNat = 88 := rfl
           omega), u64_add_toNat_noWrap (by omega)]
         rfl
+      have hNotIn (j : Fin 10) (hNe : k.val ≠ j.val) :
+          ¬ inSpan (AccountView.dataPtr (accPtr ACC_MEM_LO specs j.val))
+            (specs[j.val]'(Nat.lt_of_lt_of_le j.isLt hSL)).dataLen
+            (AccountView.dataPtr p + UInt64.ofNat d) := by
+        obtain ⟨_, _, hj3, _, hj5, _⟩ := nonDup_slot_bounds hv (Nat.lt_of_lt_of_le j.isLt hSL) (hNd j)
+        rw [hj3] at hj5
+        have hDj : (AccountView.dataPtr (accPtr ACC_MEM_LO specs j.val)).toNat =
+            (accPtr ACC_MEM_LO specs j.val).toNat + 88 := by
+          rw [AccountView.dataPtr, u64_add_toNat_noWrap (by omega)]
+          rfl
+        have hdj := slot_disj_other hv (Nat.lt_of_lt_of_le k.isLt hSL) (Nat.lt_of_lt_of_le j.isLt hSL) hNe
+        intro hj
+        unfold inSpan at hj
+        rw [hDj, hD, hPDef] at hj
+        omega
       refine hFr _ fun hSR => ?_
-      rcases hSR with hLo | hW
+      rcases hSR with hLo | h0 | h1
       · omega
-      · rcases hW with h0 | h1
-        · obtain ⟨_, _, h03, _, h05, h06⟩ := nonDup_slot_bounds hv (Nat.lt_of_lt_of_le (by decide : 0 < 10) hSL) (hNd 0)
-          rw [h03] at h05
-          have hD0 : (AccountView.dataPtr (accPtr ACC_MEM_LO specs 0)).toNat =
-              (accPtr ACC_MEM_LO specs 0).toNat + 88 := by
-            rw [AccountView.dataPtr, u64_add_toNat_noWrap (by omega)]
-            rfl
-          have hd0 := slot_disj_other hv (Nat.lt_of_lt_of_le k.isLt hSL)
-            (Nat.lt_of_lt_of_le (by decide : 0 < 10) hSL) hKNe0
-          unfold inSpan at h0
-          change (AccountView.dataPtr (accPtr ACC_MEM_LO specs 0)).toNat ≤
-              (AccountView.dataPtr p + UInt64.ofNat d).toNat ∧
-            (AccountView.dataPtr p + UInt64.ofNat d).toNat <
-              (AccountView.dataPtr (accPtr ACC_MEM_LO specs 0)).toNat +
-                (specs[0]'(Nat.lt_of_lt_of_le (by decide : 0 < 10) hSL)).dataLen.toNat at h0
-          rw [hD0, hD, hPDef] at h0
-          omega
-        · obtain ⟨_, _, h13, _, h15, h16⟩ := nonDup_slot_bounds hv (Nat.lt_of_lt_of_le (by decide : 1 < 10) hSL) (hNd 1)
-          rw [h13] at h15
-          have hD1 : (AccountView.dataPtr (accPtr ACC_MEM_LO specs 1)).toNat =
-              (accPtr ACC_MEM_LO specs 1).toNat + 88 := by
-            rw [AccountView.dataPtr, u64_add_toNat_noWrap (by omega)]
-            rfl
-          have hd1 := slot_disj_other hv (Nat.lt_of_lt_of_le k.isLt hSL)
-            (Nat.lt_of_lt_of_le (by decide : 1 < 10) hSL) hKNe1
-          unfold inSpan at h1
-          change (AccountView.dataPtr (accPtr ACC_MEM_LO specs 1)).toNat ≤
-              (AccountView.dataPtr p + UInt64.ofNat d).toNat ∧
-            (AccountView.dataPtr p + UInt64.ofNat d).toNat <
-              (AccountView.dataPtr (accPtr ACC_MEM_LO specs 1)).toNat +
-                (specs[1]'(Nat.lt_of_lt_of_le (by decide : 1 < 10) hSL)).dataLen.toNat at h1
-          rw [hD1, hD, hPDef] at h1
-          omega
+      · exact hNotIn 0 hKNe0 h0
+      · exact hNotIn 1 hKNe1 h1
     have hSzEq : (c.acctOrEmpty key).data.size = specK.dataLen.toNat := by
       have hBnd : (c.acctOrEmpty key).data.size + ABI.accStrideRoundAdd.toNat < 2 ^ 64 :=
         bounds.2.1 (metas[k.val]'(by omega)) (List.getElem_mem _)

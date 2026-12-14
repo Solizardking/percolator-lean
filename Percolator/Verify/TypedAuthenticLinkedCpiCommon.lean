@@ -188,27 +188,17 @@ theorem cpi7_common_facts {w : TypedWorld} {c : Chain} {metas : List TxAccMeta} 
       obtain ⟨a5m, ha5m, ho5m, _, _⟩ := hO.1 a5c hc5
       have hEq : b.acct 3 = a5m := acctOrEmpty_eq_of_lookup ha5m
       rw [acctOrEmpty_eq_of_lookup hc5, ← ho5m, ← hEq, hOwn5Mid]
+  have hMW (m : TxAccMeta) (hm : m ∈ cpiMetas) (hw : m.isWritable = true) : metaIsWritable cpiMetas m.key = true :=
+    List.any_eq_true.mpr ⟨m, hm, by simp [hw]⟩
   have hLens : Cpi7LensPreserved c metas sg hLen j2 cpiStart cs2' :=
     ⟨cpi7_slot_len_eq bounds hLen hNd hW0 hW1 hFr 3 0 (by decide : Dex.size.toNat ≤ MAX_ACCOUNT_DATA_LEN.toNat)
-        rfl (by
-          simp only [metaIsWritable, List.any_cons, List.any_nil, Bool.or_false, Bool.or_eq_true,
-            Bool.and_eq_true, beq_iff_eq]
-          exact Or.inl ⟨rfl, trivial⟩) (hCNd 0) hPre.dexSize hd' (hdSz'.trans hPre.dexSize),
+        rfl (hMW ⟨k 3, true⟩ (by simp [cpiMetas]) rfl) (hCNd 0) hPre.dexSize hd' (hdSz'.trans hPre.dexSize),
      cpi7_slot_len_eq bounds hLen hNd hW0 hW1 hFr 4 1 (by decide : Market.size.toNat ≤ MAX_ACCOUNT_DATA_LEN.toNat)
-        rfl (by
-          simp only [metaIsWritable, List.any_cons, List.any_nil, Bool.or_false, Bool.or_eq_true,
-            Bool.and_eq_true, beq_iff_eq]
-          exact Or.inr (Or.inl ⟨rfl, trivial⟩)) (hCNd 1) hPre.stSize hmPost (hmPostS.trans hPre.stSize),
+        rfl (hMW ⟨k 4, true⟩ (by simp [cpiMetas]) rfl) (hCNd 1) hPre.stSize hmPost (hmPostS.trans hPre.stSize),
      cpi7_slot_len_eq bounds hLen hNd hW0 hW1 hFr 5 3 (by decide : 165 ≤ MAX_ACCOUNT_DATA_LEN.toNat)
-        rfl (by
-          simp only [metaIsWritable, List.any_cons, List.any_nil, Bool.or_false, Bool.or_eq_true,
-            Bool.and_eq_true, beq_iff_eq]
-          exact Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, trivial⟩)))) (hCNd 3) hSz5Mid ha3 ha3Sz,
+        rfl (hMW ⟨k 5, true⟩ (by simp [cpiMetas]) rfl) (hCNd 3) hSz5Mid ha3 ha3Sz,
      cpi7_slot_len_eq bounds hLen hNd hW0 hW1 hFr 7 5 (by decide : 165 ≤ MAX_ACCOUNT_DATA_LEN.toNat)
-        rfl (by
-          simp only [metaIsWritable, List.any_cons, List.any_nil, Bool.or_false, Bool.or_eq_true,
-            Bool.and_eq_true, beq_iff_eq]
-          exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, trivial⟩)))))) (hCNd 5) hSz7Mid ha5 ha5Sz⟩
+        rfl (hMW ⟨k 7, true⟩ (by simp [cpiMetas]) rfl) (hCNd 5) hSz7Mid ha5 ha5Sz⟩
   refine ⟨hK3, hK7, hOwn5C, hLens, mPost, hmPost, hmPostO.trans (by rw [hB1Eq, hmOwn]),
     hmPostS.trans (by rw [hB1Eq, hmDat]), ?_⟩
   change Market.readBytes mPost.data = mu (Market.readBytes mPre.data)

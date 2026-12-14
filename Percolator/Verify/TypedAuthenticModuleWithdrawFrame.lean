@@ -1,4 +1,5 @@
 import Percolator.Verify.TypedAuthenticModuleWithdrawStage
+import LeanSVM.Verify.LinkedCpiAuto
 
 /-!
 Memory-frame and 7-slot table readback lemmas for `wdBurnWrites` and `wdCpiPrep`,
@@ -171,36 +172,20 @@ theorem slot_hdr_disj_pool_rec {s : SvmState} {specs : List SerializedAccSpec} {
       ¬ (inSpan (AccountView.dataPtr (accPtr ACC_MEM_LO specs 0)) InsPoolOff.size y ∨
         inSpan (AccountView.dataPtr (accPtr ACC_MEM_LO specs 1)) InsRecOff.size y) := by
   intro y hy hIn
-  have hb (i : Nat) (hi : i < 10) := nonDup_slot_bounds hv (Nat.lt_of_lt_of_le hi hSL) (hNd ⟨i, hi⟩)
-  have hbk := hb k hk
+  have hbk := nonDup_slot_bounds hv (Nat.lt_of_lt_of_le hk hSL) (hNd ⟨k, hk⟩)
   dsimp only at hbk
   rw [hbk.2.2.1] at hbk
-  have h88 : ABI.accDataOffset.toNat = 88 := rfl
   have hAdd : (accPtr ACC_MEM_LO specs k + off).toNat = (accPtr ACC_MEM_LO specs k).toNat + off.toNat :=
     u64_add_toNat_noWrap (by omega)
+  unfold inSpan at hy
+  have hY : y = accPtr ACC_MEM_LO specs k + UInt64.ofNat (y.toNat - (accPtr ACC_MEM_LO specs k).toNat) := by
+    apply UInt64.toNat_inj.mp
+    rw [u64_add_ofNat_toNat_noWrap (by omega)]
+    omega
+  rw [hY] at hIn
   rcases hIn with hP | hR
-  · have hb0 := hb 0 (by decide)
-    dsimp only at hb0
-    rw [hb0.2.2.1] at hb0
-    have hD0 : (AccountView.dataPtr (accPtr ACC_MEM_LO specs 0)).toNat = (accPtr ACC_MEM_LO specs 0).toNat + 88 := by
-      rw [AccountView.dataPtr, u64_add_toNat_noWrap (by omega), h88]
-    unfold inSpan at hy hP
-    by_cases hk0 : k = 0
-    · subst hk0
-      omega
-    · have hd := slot_disj_other hv (Nat.lt_of_lt_of_le hk hSL) (Nat.lt_of_lt_of_le (by decide : 0 < 10) hSL) hk0
-      omega
-  · have hb1 := hb 1 (by decide)
-    dsimp only at hb1
-    rw [hb1.2.2.1] at hb1
-    have hD1 : (AccountView.dataPtr (accPtr ACC_MEM_LO specs 1)).toNat = (accPtr ACC_MEM_LO specs 1).toNat + 88 := by
-      rw [AccountView.dataPtr, u64_add_toNat_noWrap (by omega), h88]
-    unfold inSpan at hy hR
-    by_cases hk1 : k = 1
-    · subst hk1
-      omega
-    · have hd := slot_disj_other hv (Nat.lt_of_lt_of_le hk hSL) (Nat.lt_of_lt_of_le (by decide : 1 < 10) hSL) hk1
-      omega
+  · exact LinkedCpiAuto.data_slot_disjoint_hdr hv (by omega) (by omega) (hNd 0) hSz0 (by omega) (by omega) hP
+  · exact LinkedCpiAuto.data_slot_disjoint_hdr hv (by omega) (by omega) (hNd 1) hSz1 (by omega) (by omega) hR
 
 #print axioms wdBurnWrites_frame
 #print axioms wdCpiPrep_frame

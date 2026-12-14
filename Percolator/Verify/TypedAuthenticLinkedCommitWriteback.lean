@@ -1,4 +1,5 @@
 import Percolator.Verify.TypedAuthenticLinkedCommitSlot
+import LeanSVM.Verify.LinkedCpiAuto
 
 /-!
 Abstract 7-slot `.committed`-mode writeback readback and outside-window exclusion theorem
@@ -148,42 +149,35 @@ theorem cpi7_writeback_summary {origMem : UInt64 → UInt8} {inv : CpiInvocation
          mkInfo (p0 + 56 + 56 + 56 + 56 + 56 + 56) a6 l6 bs6 bw6] cSpecs origMem = _ :=
       (congrArg (commitCpiCalleeWritableGo origMem inv cSpecs cs' 0 _ · origMem) hEqL).trans hGo
     exact hGo2
-  have hR0 : (∀ d < 32, m (ownerPtr a0 + UInt64.ofNat d) = cs'.mem (sl0 + accOwnerOffset + UInt64.ofNat d)) ∧
-      memReadU64 m (a0 + accLamportsOffset) = cs'.readU64 (sl0 + accLamportsOffset) ∧
-      (∀ d < 8, m (a0 + accLamportsOffset + 8 + UInt64.ofNat d) = cs'.mem (sl0 + accDataLenOffset + UInt64.ofNat d)) ∧
-      (∀ d < 8, m (p0 + 16 + UInt64.ofNat d) = cs'.mem (sl0 + accDataLenOffset + UInt64.ofNat d)) ∧
-      (∀ d < l0.toNat, m (dataPtr a0 + UInt64.ofNat d) = cs'.mem (dataPtr sl0 + UInt64.ofNat d)) := by
+  let ReadOk (pI a sl : Ptr) (l : UInt64) : Prop :=
+    (∀ d < 32, m (ownerPtr a + UInt64.ofNat d) = cs'.mem (sl + accOwnerOffset + UInt64.ofNat d)) ∧
+    memReadU64 m (a + accLamportsOffset) = cs'.readU64 (sl + accLamportsOffset) ∧
+    (∀ d < 8, m (a + accLamportsOffset + 8 + UInt64.ofNat d) = cs'.mem (sl + accDataLenOffset + UInt64.ofNat d)) ∧
+    (∀ d < 8, m (pI + 16 + UInt64.ofNat d) = cs'.mem (sl + accDataLenOffset + UInt64.ofNat d)) ∧
+    (∀ d < l.toNat, m (dataPtr a + UInt64.ofNat d) = cs'.mem (dataPtr sl + UInt64.ofNat d))
+  have hR0 : ReadOk p0 a0 sl0 l0 := by
+    dsimp only [ReadOk]
     rw [hmDef]
     exact commitOne_read_preserve (commitOne_read_preserve (commitOne_read_preserve
       (commitOneCpiAccount_read hWr.1 (by omega) hB.1.1 hB.1.2)
       (by omega) (by omega) (by omega) hB.1.1 hB.1.2 hB.2.1.1 hB.2.1.2 hDisj.1)
       (by omega) (by omega) (by omega) hB.1.1 hB.1.2 hB.2.2.1.1 hB.2.2.1.2 hDisj.2.1)
       (by omega) (by omega) (by omega) hB.1.1 hB.1.2 hB.2.2.2.1 hB.2.2.2.2 hDisj.2.2.1
-  have hR1 : (∀ d < 32, m (ownerPtr a1 + UInt64.ofNat d) = cs'.mem (sl1 + accOwnerOffset + UInt64.ofNat d)) ∧
-      memReadU64 m (a1 + accLamportsOffset) = cs'.readU64 (sl1 + accLamportsOffset) ∧
-      (∀ d < 8, m (a1 + accLamportsOffset + 8 + UInt64.ofNat d) = cs'.mem (sl1 + accDataLenOffset + UInt64.ofNat d)) ∧
-      (∀ d < 8, m (p0 + 56 + 16 + UInt64.ofNat d) = cs'.mem (sl1 + accDataLenOffset + UInt64.ofNat d)) ∧
-      (∀ d < l1.toNat, m (dataPtr a1 + UInt64.ofNat d) = cs'.mem (dataPtr sl1 + UInt64.ofNat d)) := by
+  have hR1 : ReadOk (p0 + 56) a1 sl1 l1 := by
+    dsimp only [ReadOk]
     rw [hmDef]
     exact commitOne_read_preserve (commitOne_read_preserve
       (commitOneCpiAccount_read hWr.2.1 (by omega) hB.2.1.1 hB.2.1.2)
       (by omega) (by omega) (by omega) hB.2.1.1 hB.2.1.2 hB.2.2.1.1 hB.2.2.1.2 hDisj.2.2.2.1)
       (by omega) (by omega) (by omega) hB.2.1.1 hB.2.1.2 hB.2.2.2.1 hB.2.2.2.2 hDisj.2.2.2.2.1
-  have hR3 : (∀ d < 32, m (ownerPtr a3 + UInt64.ofNat d) = cs'.mem (sl3 + accOwnerOffset + UInt64.ofNat d)) ∧
-      memReadU64 m (a3 + accLamportsOffset) = cs'.readU64 (sl3 + accLamportsOffset) ∧
-      (∀ d < 8, m (a3 + accLamportsOffset + 8 + UInt64.ofNat d) = cs'.mem (sl3 + accDataLenOffset + UInt64.ofNat d)) ∧
-      (∀ d < 8, m (p0 + 56 + 56 + 56 + 16 + UInt64.ofNat d) = cs'.mem (sl3 + accDataLenOffset + UInt64.ofNat d)) ∧
-      (∀ d < l3.toNat, m (dataPtr a3 + UInt64.ofNat d) = cs'.mem (dataPtr sl3 + UInt64.ofNat d)) := by
+  have hR3 : ReadOk (p0 + 56 + 56 + 56) a3 sl3 l3 := by
+    dsimp only [ReadOk]
     rw [hmDef]
     exact commitOne_read_preserve
       (commitOneCpiAccount_read hWr.2.2.2.1 (by omega) hB.2.2.1.1 hB.2.2.1.2)
       (by omega) (by omega) (by omega) hB.2.2.1.1 hB.2.2.1.2 hB.2.2.2.1 hB.2.2.2.2 hDisj.2.2.2.2.2
-  have hR5 : (∀ d < 32, m (ownerPtr a5 + UInt64.ofNat d) = cs'.mem (sl5 + accOwnerOffset + UInt64.ofNat d)) ∧
-      memReadU64 m (a5 + accLamportsOffset) = cs'.readU64 (sl5 + accLamportsOffset) ∧
-      (∀ d < 8, m (a5 + accLamportsOffset + 8 + UInt64.ofNat d) = cs'.mem (sl5 + accDataLenOffset + UInt64.ofNat d)) ∧
-      (∀ d < 8, m (p0 + 56 + 56 + 56 + 56 + 56 + 16 + UInt64.ofNat d) =
-        cs'.mem (sl5 + accDataLenOffset + UInt64.ofNat d)) ∧
-      (∀ d < l5.toNat, m (dataPtr a5 + UInt64.ofNat d) = cs'.mem (dataPtr sl5 + UInt64.ofNat d)) := by
+  have hR5 : ReadOk (p0 + 56 + 56 + 56 + 56 + 56) a5 sl5 l5 := by
+    dsimp only [ReadOk]
     rw [hmDef]
     exact commitOneCpiAccount_read hWr.2.2.2.2.2.1 (by omega) hB.2.2.2.1 hB.2.2.2.2
   have hInfL (pI slotC : Ptr) (origLen : UInt64)
@@ -250,46 +244,29 @@ theorem cpiStart_slot_dataLen {c : Chain} {metas : List TxAccMeta} {sg : List Pu
   have hvO : ValidSerializedInput (serializeLinkedCoreTx coreId c metas sg ix modId hCpi)
       ACC_MEM_LO oSpecs (UInt64.ofNat ix.size) :=
     serializeLinkedCoreTx_valid_input_of_bounds coreId c metas sg ix modId hCpi bounds
-  obtain ⟨h1j, h2j, h3j, _, h5j, h6j⟩ := nonDup_slot_bounds hvO (by omega) hNdJ
+  obtain ⟨_, _, h3j, _, h5j, _⟩ := nonDup_slot_bounds hvO (by omega) hNdJ
   rw [h3j] at h5j
   rw [← h3j]
-  have hD80 : ABI.accDataLenOffset.toNat = 80 := rfl
-  have hA : (accPtr ACC_MEM_LO oSpecs j + ABI.accDataLenOffset).toNat =
-      (accPtr ACC_MEM_LO oSpecs j).toNat + 80 := u64_add_toNat_noWrap (by omega)
-  apply readU64_eq_of_memEqRange (by omega)
-  intro x hx
-  unfold inSpan at hx
-  have h8 : (8 : UInt64).toNat = 8 := rfl
-  refine hFr x fun hBad => ?_
-  rcases hBad with hLoX | h01
-  · omega
-  · rcases h01 with hS0 | hS1
-    · obtain ⟨_, _, h30, _, h50, _⟩ := nonDup_slot_bounds hvO (by omega) hNd0
-      rw [h30] at h50
-      have h88 : accDataOffset.toNat = 88 := rfl
-      have hD0 : (dataPtr (accPtr ACC_MEM_LO oSpecs 0)).toNat = (accPtr ACC_MEM_LO oSpecs 0).toNat + 88 :=
-        u64_add_toNat_noWrap (by omega)
-      unfold inSpan at hS0
-      change (dataPtr (accPtr ACC_MEM_LO oSpecs 0)).toNat ≤ x.toNat ∧
-        x.toNat < (dataPtr (accPtr ACC_MEM_LO oSpecs 0)).toNat + (oSpecs[0]'(by omega)).dataLen.toNat at hS0
-      by_cases hJ0 : j = 0
-      · subst hJ0
-        omega
-      · have hDj := slot_disj_other hvO (by omega) (by omega) hJ0
-        omega
-    · obtain ⟨_, _, h31, _, h51, _⟩ := nonDup_slot_bounds hvO (by omega) hNd1
-      rw [h31] at h51
-      have h88 : accDataOffset.toNat = 88 := rfl
-      have hD1 : (dataPtr (accPtr ACC_MEM_LO oSpecs 1)).toNat = (accPtr ACC_MEM_LO oSpecs 1).toNat + 88 :=
-        u64_add_toNat_noWrap (by omega)
-      unfold inSpan at hS1
-      change (dataPtr (accPtr ACC_MEM_LO oSpecs 1)).toNat ≤ x.toNat ∧
-        x.toNat < (dataPtr (accPtr ACC_MEM_LO oSpecs 1)).toNat + (oSpecs[1]'(by omega)).dataLen.toNat at hS1
-      by_cases hJ1 : j = 1
-      · subst hJ1
-        omega
-      · have hDj := slot_disj_other hvO (by omega) (by omega) hJ1
-        omega
+  have hWf := LinkedCpiAuto.wallFrame_preserves_serialized_skeleton hvO hFr fun x hx => by
+    rcases hx with h0 | h1
+    · exact ⟨0, by omega, hNd0, h0⟩
+    · exact ⟨1, by omega, hNd1, h1⟩
+  apply readU64_eq_of_mem_eq
+  intro k hk
+  have hAdd : accPtr ACC_MEM_LO oSpecs j + ABI.accDataLenOffset + UInt64.ofNat k =
+      accPtr ACC_MEM_LO oSpecs j + UInt64.ofNat (80 + k) := by
+    rw [u64_add_assoc]
+    congr 1
+    apply UInt64.toNat_inj.mp
+    have h80 : ABI.accDataLenOffset.toNat = 80 := rfl
+    have hkN : (UInt64.ofNat k).toNat = k := UInt64.toNat_ofNat_of_lt (Nat.lt_trans hk (by decide))
+    have h80k : (UInt64.ofNat (80 + k)).toNat = 80 + k :=
+      UInt64.toNat_ofNat_of_lt (by
+        change 80 + k < 2 ^ 64
+        omega)
+    rw [u64_add_toNat_noWrap (by omega), h80, hkN, h80k]
+  rw [hAdd]
+  exact hWf.1 j (by omega) (80 + k) (by omega) (by omega)
 
 #print axioms cpi7_writeback_summary
 #print axioms cpiStart_slot_dataLen

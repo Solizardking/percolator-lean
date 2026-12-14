@@ -5,6 +5,7 @@ import LeanSVM.Verify.CalleeLink
 import LeanSVM.Verify.CpiCommitted
 import LeanSVM.Verify.CpiStaging
 import LeanSVM.Verify.SplTransport
+import LeanSVM.Verify.SharePoolAuto
 import Percolator.Core.Dispatch
 import Percolator.Verify.TypedOracleAmmSpecs
 import Percolator.Verify.TypedVaultSpecs
@@ -46,30 +47,14 @@ theorem deposit_pool_bounds (amount sharesBefore navBefore minted : Nat)
     sharesBefore * (navBefore + amount) ≥ (sharesBefore + minted) * navBefore ∧
     minted * (navBefore + amount) ≤ amount * (sharesBefore + minted) ∧
     minted * (navBefore + amount) / (sharesBefore + minted) ≤ amount := by
-  subst hm
-  generalize hgen : amount * sharesBefore / navBefore = m
-  have hFloor : m * navBefore ≤ amount * sharesBefore := by
-    rw [← hgen]
-    exact Nat.div_mul_le_self _ _
-  have hCommAS : amount * sharesBefore = sharesBefore * amount := Nat.mul_comm _ _
-  have hCommMA : m * amount = amount * m := Nat.mul_comm _ _
-  have hIncL : sharesBefore * (navBefore + amount) =
-      sharesBefore * navBefore + sharesBefore * amount := Nat.mul_add _ _ _
-  have hIncR : (sharesBefore + m) * navBefore =
-      sharesBefore * navBefore + m * navBefore := Nat.add_mul _ _ _
-  have hRedL : m * (navBefore + amount) = m * navBefore + m * amount := Nat.mul_add _ _ _
-  have hRedR : amount * (sharesBefore + m) =
-      amount * sharesBefore + amount * m := Nat.mul_add _ _ _
-  have hDen : 0 < sharesBefore + m := Nat.lt_of_lt_of_le hS (Nat.le_add_right _ _)
-  have hRed : m * (navBefore + amount) ≤ amount * (sharesBefore + m) := by
-    have _ := hN
-    rw [hRedL, hRedR, hCommMA]
+  have hFloor : minted * navBefore ≤ amount * sharesBefore := hm ▸ Nat.div_mul_le_self _ _
+  have hNonDil := (LeanSVM.Verify.SharePoolAuto.deposit_floor_nonDilutive (Nat.le_refl navBefore) hm).2
+  have hRed : minted * (navBefore + amount) ≤ amount * (sharesBefore + minted) := by
+    rw [Nat.mul_add, Nat.mul_add, Nat.mul_comm minted amount]
     omega
-  refine ⟨hFloor, ?_, hRed, ?_⟩
-  · rw [hIncL, hIncR]
-    omega
-  · have hdiv := Nat.div_le_div_right (c := sharesBefore + m) hRed
-    rwa [Nat.mul_div_cancel _ hDen] at hdiv
+  refine ⟨hFloor, ?_, hRed, hm ▸ LeanSVM.Verify.SharePoolAuto.floor_mint_postDeposit_redeem_le hS hN⟩
+  rw [Nat.mul_comm sharesBefore, Nat.mul_comm (sharesBefore + minted)]
+  exact hNonDil
 
 /-- At share price 1 the swapped product `m * (N + A) ≤ A * S` fails. -/
 theorem not_swapped_nav_product :

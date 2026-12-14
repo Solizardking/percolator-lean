@@ -27,17 +27,15 @@ theorem cpi7_slot_allows_sign2 {s u : SvmState} {call : CpiCallArgs} {program : 
   intro h2
   obtain ⟨hRes, _, _, _, hInfosEq⟩ := cpi7_resolve_positional wire hi wins nodup
   obtain ⟨_, _, _, hMLZ, resP, hResP, hCheck⟩ := (cpiMetasResolveOk_eq_true_iff u.mem (call.inv u)).mp hPriv
-  have hResEq : resP = (call.inv u).infos := Option.some.inj (hResP.symm.trans hRes)
-  subst hResEq
-  have hMLen : (decodeCpiMetas u.mem (call.inv u).metasPtr (call.inv u).metasLen.toNat).length = 7 := by
-    rw [wire.metas]
-    rfl
+  cases Option.some.inj (hResP.symm.trans hRes)
   have hMLne : (call.inv u).metasLen ≠ 0 := fun h0 => by
-    have : (decodeCpiMetas u.mem (call.inv u).metasPtr (call.inv u).metasLen.toNat).length = 0 := by
+    have h1 : (decodeCpiMetas u.mem (call.inv u).metasPtr (call.inv u).metasLen.toNat).length = 7 := by
+      rw [wire.metas]
+      rfl
+    have h2' : (decodeCpiMetas u.mem (call.inv u).metasPtr (call.inv u).metasLen.toNat).length = 0 := by
       rw [h0]
       rfl
     omega
-  have hMPne : (call.inv u).metasPtr ≠ 0 := hMLZ hMLne
   have hMk : (decodeCpiMetas u.mem (call.inv u).metasPtr (call.inv u).metasLen.toNat)[2]? =
       some (expectedCpiMeta a2 0 1) := by
     rw [wire.metas]
@@ -48,22 +46,28 @@ theorem cpi7_slot_allows_sign2 {s u : SvmState} {call : CpiCallArgs} {program : 
   have hAuth : ((cpiCallerPrivileges (call.inv u).callerSlotPrivileges u.mem ((call.inv u).infos[2]'h2)).1 ||
       cpiSignedBySeeds u.mem (call.inv u).callerProgramId ((call.inv u).infos[2]'h2).keyPtr
         (call.inv u).seedsPtr (call.inv u).seedsLen) = true := by
-    simp only [expectedCpiMeta, Bool.or_eq_true, Bool.not_eq_true'] at hc
+    simp only [expectedCpiMeta, Bool.or_eq_true, Bool.not_eq_true'] at hc ⊢
     rcases hc with (hF | hA) | hB
     · exact absurd hF (by decide)
-    · exact (Bool.or_eq_true _ _).mpr (Or.inl hA)
-    · exact (Bool.or_eq_true _ _).mpr (Or.inr hB)
+    · exact Or.inl hA
+    · exact Or.inr hB
   have hKeyEq : ((call.inv u).infos[2]'h2).keyPtr = (expectedCpiMeta a2 0 1).pubkeyPtr := by
     simp only [hInfosEq, expectedCpiInfosList, List.getElem_cons_succ, List.getElem_cons_zero]
     rfl
   apply cpiCalleeIsSigner_implies_cpiMetaAllowsSign u.mem (call.inv u) 2 ((call.inv u).infos[2]'h2)
   unfold cpiCalleeIsSigner
   have hNeg : ((call.inv u).metasLen == 0 || (call.inv u).metasPtr == 0) = false := by
-    simp [hMLne, hMPne]
+    simp [hMLne, hMLZ hMLne]
   have hEq32 : memEq32 u.mem ((call.inv u).infos[2]'h2).keyPtr (expectedCpiMeta a2 0 1).pubkeyPtr = true :=
     (memEq32_iff_memReadPubkey u.mem _ _).mpr (by rw [hKeyEq])
   simp only [hNeg, Bool.false_eq_true, ↓reduceIte, hMk, hAuth, hEq32]
   rfl
+
+private theorem memEq32_false_of_ne {m : Ptr → UInt8} {p q : Ptr}
+    (hne : memReadPubkey m p ≠ memReadPubkey m q) : memEq32 m p q = false := by
+  cases h : memEq32 m p q
+  · rfl
+  · exact absurd ((memEq32_iff_memReadPubkey m p q).mp h) hne
 
 theorem cpi7_meta_disallows_write {s u : SvmState} {call : CpiCallArgs} {program : AccountView}
     {ix : LeanSVM.ByteSlice} {a0 a1 a2 a3 a4 a5 a6 : AccountView} {info : CpiAccountInfo}
@@ -79,12 +83,8 @@ theorem cpi7_meta_disallows_write {s u : SvmState} {call : CpiCallArgs} {program
   split
   · rfl
   · rw [wire.metas]
-    have hF (a : AccountView) (hne : memReadPubkey u.mem info.keyPtr ≠ memReadPubkey u.mem (AccountView.keyPtr a)) :
-        memEq32 u.mem info.keyPtr (AccountView.keyPtr a) = false := by
-      cases h : memEq32 u.mem info.keyPtr (AccountView.keyPtr a)
-      · rfl
-      · exact absurd ((memEq32_iff_memReadPubkey u.mem _ _).mp h) hne
-    simp [expectedCpiMetasList, expectedCpiMeta, hF a0 hNe0, hF a1 hNe1, hF a3 hNe3, hF a5 hNe5]
+    simp [expectedCpiMetasList, expectedCpiMeta, memEq32_false_of_ne hNe0, memEq32_false_of_ne hNe1,
+      memEq32_false_of_ne hNe3, memEq32_false_of_ne hNe5]
 
 theorem cpi7_meta_disallows_sign {s u : SvmState} {call : CpiCallArgs} {program : AccountView}
     {ix : LeanSVM.ByteSlice} {a0 a1 a2 a3 a4 a5 a6 : AccountView} {info : CpiAccountInfo}
@@ -97,11 +97,7 @@ theorem cpi7_meta_disallows_sign {s u : SvmState} {call : CpiCallArgs} {program 
   split
   · rfl
   · rw [wire.metas]
-    have hF : memEq32 u.mem info.keyPtr (AccountView.keyPtr a2) = false := by
-      cases h : memEq32 u.mem info.keyPtr (AccountView.keyPtr a2)
-      · rfl
-      · exact absurd ((memEq32_iff_memReadPubkey u.mem _ _).mp h) hNe2
-    simp [expectedCpiMetasList, expectedCpiMeta, hF]
+    simp [expectedCpiMetasList, expectedCpiMeta, memEq32_false_of_ne hNe2]
 
 theorem cpi7_one_spec_eq {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey}
     {ix : ByteArray} {modId coreId : Pubkey} {hCpi : VerifyCpiHandler}
@@ -157,13 +153,14 @@ theorem cpi7_one_spec_eq {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey}
   have hL72 : ABI.accLamportsOffset.toNat = 72 := rfl
   have hE3 : ABI.accIsExecutableOffset.toNat = 3 := rfl
   have h8 : (8 : UInt64).toNat = 8 := rfl
+  have hOff (off : UInt64) (ho : off.toNat ≤ 80) :
+      (accPtr ACC_MEM_LO specs j.val + off).toNat = (accPtr ACC_MEM_LO specs j.val).toNat + off.toNat :=
+    u64_add_toNat_noWrap (by omega)
   have hSub : (AccountView.keyPtr (accPtr ACC_MEM_LO specs j.val)) - ABI.accKeyOffset =
-      accPtr ACC_MEM_LO specs j.val := by
-    apply UInt64.toNat_inj.mp
-    have hAdd : (accPtr ACC_MEM_LO specs j.val + ABI.accKeyOffset).toNat =
-        (accPtr ACC_MEM_LO specs j.val).toNat + 8 := u64_add_toNat_noWrap (by omega)
-    rw [AccountView.keyPtr, UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr (by omega)), hAdd, hK8]
-    omega
+      accPtr ACC_MEM_LO specs j.val := UInt64.toNat_inj.mp (by
+    have hK := hOff ABI.accKeyOffset (by decide)
+    rw [AccountView.keyPtr, UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr (by omega)), hK]
+    omega)
   have hAbv (x : Ptr) (hx : STACK_MEM_HI.toNat ≤ x.toNat) : u.mem x = cpiStart.mem x :=
     hWire.above x (Nat.le_trans hHi hx)
   have hGe8 : accPtr ACC_MEM_LO specs j.val ≥ ACC_MEM_LO + 8 := by
@@ -174,33 +171,27 @@ theorem cpi7_one_spec_eq {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey}
   have hU0 : u.mem (accPtr ACC_MEM_LO specs j.val) = ABI.nonDupMarker := (hAbv _ (by omega)).trans hNdM
   have hUEx : u.mem (accPtr ACC_MEM_LO specs j.val + ABI.accIsExecutableOffset) =
       cpiStart.mem (accPtr ACC_MEM_LO specs j.val + ABI.accIsExecutableOffset) :=
-    hAbv _ (by
-      have : (accPtr ACC_MEM_LO specs j.val + ABI.accIsExecutableOffset).toNat =
-          (accPtr ACC_MEM_LO specs j.val).toNat + 3 := u64_add_toNat_noWrap (by omega)
-      omega)
-  have hUKey : memReadPubkey u.mem (AccountView.keyPtr (accPtr ACC_MEM_LO specs j.val)) = kj :=
-    (readPubkey_eq_of_memEqRange (s1 := u) (s2 := cpiStart) (by
-      have : (AccountView.keyPtr (accPtr ACC_MEM_LO specs j.val)).toNat =
-          (accPtr ACC_MEM_LO specs j.val).toNat + 8 := u64_add_toNat_noWrap (by omega)
-      omega) fun x hx => hAbv x (by
-      have : (AccountView.keyPtr (accPtr ACC_MEM_LO specs j.val)).toNat =
-          (accPtr ACC_MEM_LO specs j.val).toNat + 8 := u64_add_toNat_noWrap (by omega)
-      unfold inSpan at hx
-      omega)).trans hKey
+    hAbv _ (by have := hOff ABI.accIsExecutableOffset (by decide)
+               omega)
+  have hUKey : memReadPubkey u.mem (AccountView.keyPtr (accPtr ACC_MEM_LO specs j.val)) = kj := by
+    have hK : (AccountView.keyPtr (accPtr ACC_MEM_LO specs j.val)).toNat = (accPtr ACC_MEM_LO specs j.val).toNat + 8 :=
+      hOff ABI.accKeyOffset (by decide)
+    exact (readPubkey_eq_of_memEqRange (s1 := u) (s2 := cpiStart) (by omega) fun x hx =>
+      hAbv x (by
+        unfold inSpan at hx
+        omega)).trans hKey
   have hUOwn : memReadPubkey u.mem (AccountView.ownerPtr (accPtr ACC_MEM_LO specs j.val)) =
-      (cMid.acctOrEmpty kj).owner :=
-    (readPubkey_eq_of_memEqRange (s1 := u) (s2 := cpiStart) (by
-      have : (AccountView.ownerPtr (accPtr ACC_MEM_LO specs j.val)).toNat =
-          (accPtr ACC_MEM_LO specs j.val).toNat + 40 := u64_add_toNat_noWrap (by omega)
-      omega) fun x hx => hAbv x (by
-      have : (AccountView.ownerPtr (accPtr ACC_MEM_LO specs j.val)).toNat =
-          (accPtr ACC_MEM_LO specs j.val).toNat + 40 := u64_add_toNat_noWrap (by omega)
-      unfold inSpan at hx
-      omega)).trans hOwn.symm
+      (cMid.acctOrEmpty kj).owner := by
+    have hO : (AccountView.ownerPtr (accPtr ACC_MEM_LO specs j.val)).toNat =
+        (accPtr ACC_MEM_LO specs j.val).toNat + 40 := hOff ABI.accOwnerOffset (by decide)
+    exact (readPubkey_eq_of_memEqRange (s1 := u) (s2 := cpiStart) (by omega) fun x hx =>
+      hAbv x (by
+        unfold inSpan at hx
+        omega)).trans hOwn.symm
   have hULam : memReadU64 u.mem (accPtr ACC_MEM_LO specs j.val + ABI.accLamportsOffset) =
       (cMid.acctOrEmpty kj).lamports := by
-    have hA : (accPtr ACC_MEM_LO specs j.val + ABI.accLamportsOffset).toNat =
-        (accPtr ACC_MEM_LO specs j.val).toNat + 72 := u64_add_toNat_noWrap (by omega)
+    have hL : (accPtr ACC_MEM_LO specs j.val + ABI.accLamportsOffset).toNat =
+        (accPtr ACC_MEM_LO specs j.val).toNat + 72 := hOff ABI.accLamportsOffset (by decide)
     exact (readU64_eq_of_memEqRange (s1 := { u with mem := u.mem }) (by omega) fun x hx =>
       hAbv x (by
         unfold inSpan at hx
@@ -215,8 +206,7 @@ theorem cpi7_one_spec_eq {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey}
   congr 1
   simp only [specs, AccountView.ownerPtr, hGe8, hExB, beq_self_eq_true, Bool.and_self, decide_true, ↓reduceIte]
   cases (cMid.acctOrEmpty kj).executable
-  · rfl
-  · rfl
+  all_goals rfl
 
 theorem dispatch_pool_handler {cs cs' : SvmState} {specs : List SerializedAccSpec}
     (isWithdraw isBuf : Bool) (hv : ValidSerializedInput cs ACC_MEM_LO specs 9)

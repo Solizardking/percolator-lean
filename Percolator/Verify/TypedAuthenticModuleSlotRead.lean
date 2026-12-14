@@ -58,38 +58,26 @@ theorem linked_slot_readU64 {coreId modId : Pubkey} {c : Chain} {metas : List Tx
     rw [hPtr] at h1
     exact h1
   unfold byteArrayReadU64 byteArrayReadU32 SvmState.readU64 SvmState.readU32
-  have h0 := hB 0 (by decide)
-  have h1 := hB 1 (by decide)
-  have h2 := hB 2 (by decide)
-  have h3 := hB 3 (by decide)
-  have h4 := hB 4 (by decide)
-  have h5 := hB 5 (by decide)
-  have h6 := hB 6 (by decide)
-  have h7 := hB 7 (by decide)
-  simp only [Nat.add_zero, show (UInt64.ofNat 0) = 0 from rfl, u64_add_0] at h0
-  rw [show (UInt64.ofNat 1) = 1 from rfl] at h1
-  rw [show (UInt64.ofNat 2) = 2 from rfl] at h2
-  rw [show (UInt64.ofNat 3) = 3 from rfl] at h3
-  rw [show (UInt64.ofNat 4) = 4 from rfl] at h4
-  rw [show (UInt64.ofNat 5) = 5 from rfl] at h5
-  rw [show (UInt64.ofNat 6) = 6 from rfl] at h6
-  rw [show (UInt64.ofNat 7) = 7 from rfl] at h7
-  have h41 : off.toNat + 4 + 1 = off.toNat + 5 := by omega
-  have h42 : off.toNat + 4 + 2 = off.toNat + 6 := by omega
-  have h43 : off.toNat + 4 + 3 = off.toNat + 7 := by omega
-  have hp5 : AccountView.dataPtr (accPtr ACC_MEM_LO (txAccSpecs c metas sg) k) + off + 4 + 1 =
-      AccountView.dataPtr (accPtr ACC_MEM_LO (txAccSpecs c metas sg) k) + off + 5 := by
-    rw [u64_add_assoc]
-    rfl
-  have hp6 : AccountView.dataPtr (accPtr ACC_MEM_LO (txAccSpecs c metas sg) k) + off + 4 + 2 =
-      AccountView.dataPtr (accPtr ACC_MEM_LO (txAccSpecs c metas sg) k) + off + 6 := by
-    rw [u64_add_assoc]
-    rfl
-  have hp7 : AccountView.dataPtr (accPtr ACC_MEM_LO (txAccSpecs c metas sg) k) + off + 4 + 3 =
-      AccountView.dataPtr (accPtr ACC_MEM_LO (txAccSpecs c metas sg) k) + off + 7 := by
-    rw [u64_add_assoc]
-    rfl
-  rw [h41, h42, h43, hp5, hp6, hp7, h0, h1, h2, h3, h4, h5, h6, h7]
+  have h0 : (serializeLinkedCoreTx coreId c metas sg ix modId hCpi).mem
+      (AccountView.dataPtr (accPtr ACC_MEM_LO (txAccSpecs c metas sg) k) + off) =
+      byteArrayRead acct.data off.toNat := by
+    simpa only [Nat.add_zero, show (UInt64.ofNat 0) = 0 from rfl, u64_add_0] using hB 0 (by decide)
+  have h4p (j : Nat) :
+      AccountView.dataPtr (accPtr ACC_MEM_LO (txAccSpecs c metas sg) k) + off + 4 + UInt64.ofNat j =
+      AccountView.dataPtr (accPtr ACC_MEM_LO (txAccSpecs c metas sg) k) + off + UInt64.ofNat (4 + j) := by
+    rw [u64_add_assoc, show (4 : UInt64) = UInt64.ofNat 4 from rfl, ← UInt64.ofNat_add]
+  have hB' (j : Nat) (hj : j < 8) :
+      (serializeLinkedCoreTx coreId c metas sg ix modId hCpi).mem
+        (AccountView.dataPtr (accPtr ACC_MEM_LO (txAccSpecs c metas sg) k) + off + UInt64.ofNat j) =
+        byteArrayRead acct.data (off.toNat + j) := hB j hj
+  rw [show off.toNat + 4 + 1 = off.toNat + 5 by omega,
+    show off.toNat + 4 + 2 = off.toNat + 6 by omega,
+    show off.toNat + 4 + 3 = off.toNat + 7 by omega,
+    show (1 : UInt64) = UInt64.ofNat 1 from rfl, show (2 : UInt64) = UInt64.ofNat 2 from rfl,
+    show (3 : UInt64) = UInt64.ofNat 3 from rfl,
+    h4p 1, h4p 2, h4p 3, show (4 : UInt64) = UInt64.ofNat 4 from rfl,
+    h0, hB' 1 (by decide), hB' 2 (by decide), hB' 3 (by decide),
+    hB' 4 (by decide), hB' 5 (by decide), hB' 6 (by decide), hB' 7 (by decide)]
 
 theorem linked_slot_readPubkey {coreId modId : Pubkey} {c : Chain} {metas : List TxAccMeta}
     {sg : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler} {k : Nat} {acct : ChainAcct}
@@ -130,26 +118,17 @@ theorem linked_slot_header {coreId modId : Pubkey} {c : Chain} {metas : List TxA
   have hIk := serializeTx_slot_info c metas sg ix modId bounds hk hNd
   have hMem : (serializeLinkedCoreTx coreId c metas sg ix modId hCpi).mem =
       (serializeTx c metas sg ix modId).mem := rfl
-  have hPk (q : Ptr) : readPubkey (serializeLinkedCoreTx coreId c metas sg ix modId hCpi) q =
-      readPubkey (serializeTx c metas sg ix modId) q := by
-    unfold readPubkey SvmState.readU64 SvmState.readU32
-    rw [hMem]
   have h64 (q : Ptr) : (serializeLinkedCoreTx coreId c metas sg ix modId hCpi).readU64 q =
       (serializeTx c metas sg ix modId).readU64 q := by
     unfold SvmState.readU64 SvmState.readU32
     rw [hMem]
-  have h8 (q : Ptr) : (serializeLinkedCoreTx coreId c metas sg ix modId hCpi).readU8 q =
-      (serializeTx c metas sg ix modId).mem q := by
-    unfold SvmState.readU8
-    rw [hMem]
-  refine ⟨(hPk _).trans hIk.2.2.2.1, (hPk _).trans hIk.2.2.2.2.1,
-    (h64 _).trans hIk.2.2.2.2.2.2.1, ?_, ?_⟩
-  · intro h
-    rw [h8] at h
-    exact hIk.2.2.2.2.2.2.2.1.mp h
-  · intro h
-    rw [h8] at h
-    exact hIk.2.2.2.2.2.2.2.2.1.mp h
+  have hPk (q : Ptr) : readPubkey (serializeLinkedCoreTx coreId c metas sg ix modId hCpi) q =
+      readPubkey (serializeTx c metas sg ix modId) q := by
+    unfold readPubkey
+    rw [h64, h64, h64, h64]
+  exact ⟨(hPk _).trans hIk.2.2.2.1, (hPk _).trans hIk.2.2.2.2.1, (h64 _).trans hIk.2.2.2.2.2.2.1,
+    fun h => hIk.2.2.2.2.2.2.2.1.mp (congrFun hMem.symm _ ▸ h),
+    fun h => hIk.2.2.2.2.2.2.2.2.1.mp (congrFun hMem.symm _ ▸ h)⟩
 
 theorem linked_progId_eq {coreId modId : Pubkey} {c : Chain} {metas : List TxAccMeta}
     {sg : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
@@ -161,7 +140,7 @@ theorem linked_progId_eq {coreId modId : Pubkey} {c : Chain} {metas : List TxAcc
   have hPk : readPubkey (serializeLinkedCoreTx coreId c metas sg ix modId hCpi)
       (afterAccsPtr ACC_MEM_LO (txAccSpecs c metas sg) + 8 + UInt64.ofNat ix.size) =
       readPubkey (serializeTx c metas sg ix modId)
-      (afterAccsPtr ACC_MEM_LO (txAccSpecs c metas sg) + 8 + UInt64.ofNat ix.size) := by
+        (afterAccsPtr ACC_MEM_LO (txAccSpecs c metas sg) + 8 + UInt64.ofNat ix.size) := by
     unfold readPubkey SvmState.readU64 SvmState.readU32
     rw [hMem]
   exact hPk.trans (serializeTx_progId_eq c metas sg ix modId bounds)

@@ -127,11 +127,20 @@ theorem committed_cpi7_replay {c : Chain} {metas : List TxAccMeta} {sg : List Pu
   have hAgB : AgaveTxBounds cMid cpiMetas cpiSg cpiIx := by
     refine ⟨by omega, ?_, ?_⟩
     · intro m hm
-      have hInfoLen (j : Fin 10) (idx : Fin 7) (pI : Ptr) (hEl : inv.infos[idx.val]'(by omega) =
-          expectedCpiInfo cpiStart pI (accPtr ACC_MEM_LO specs j.val)) :
+      have hInfoLen (j : Fin 10) (idx : Fin 7) (pI : Ptr)
+          (hEl : (expectedCpiInfosList cpiStart call.infosPtr
+            [accPtr ACC_MEM_LO specs 3, accPtr ACC_MEM_LO specs 4, accPtr ACC_MEM_LO specs j2.val,
+             accPtr ACC_MEM_LO specs 5, accPtr ACC_MEM_LO specs 6, accPtr ACC_MEM_LO specs 7,
+             accPtr ACC_MEM_LO specs 8])[idx.val]'(by
+               rw [← hInfosEq]
+               omega) =
+            expectedCpiInfo cpiStart pI (accPtr ACC_MEM_LO specs j.val)) :
           (cMid.acctOrEmpty (k j)).data.size + ABI.accStrideRoundAdd.toNat < 2 ^ 64 := by
         have hMemI := hMB.2.1 (inv.infos[idx.val]'(by omega)) (List.getElem_mem _)
-        rw [hEl] at hMemI
+        have hEl' : inv.infos[idx.val]'(by omega) = expectedCpiInfo cpiStart pI (accPtr ACC_MEM_LO specs j.val) := by
+          simp only [inv, hInfosEq]
+          exact hEl
+        rw [hEl'] at hMemI
         have hSz : (cMid.acctOrEmpty (k j)).data.size =
             (specs[j.val]'(Nat.lt_of_lt_of_le j.isLt hSL)).dataLen.toNat := (hAgree j).2.2.2.1
         have hDl : cpiStart.readU64 (accPtr ACC_MEM_LO specs j.val + ABI.accDataLenOffset) =
@@ -141,27 +150,13 @@ theorem committed_cpi7_replay {c : Chain} {metas : List TxAccMeta} {sg : List Pu
         omega
       simp only [cpiMetas, List.mem_cons, List.not_mem_nil, or_false] at hm
       rcases hm with rfl | rfl | rfl | rfl | rfl | rfl | rfl
-      · exact hInfoLen 3 0 call.infosPtr (by
-          simp only [inv, hInfosEq]
-          rfl)
-      · exact hInfoLen 4 1 (call.infosPtr + 56) (by
-          simp only [inv, hInfosEq]
-          rfl)
-      · exact hInfoLen j2 2 (call.infosPtr + 56 + 56) (by
-          simp only [inv, hInfosEq]
-          rfl)
-      · exact hInfoLen 5 3 (call.infosPtr + 56 + 56 + 56) (by
-          simp only [inv, hInfosEq]
-          rfl)
-      · exact hInfoLen 6 4 (call.infosPtr + 56 + 56 + 56 + 56) (by
-          simp only [inv, hInfosEq]
-          rfl)
-      · exact hInfoLen 7 5 (call.infosPtr + 56 + 56 + 56 + 56 + 56) (by
-          simp only [inv, hInfosEq]
-          rfl)
-      · exact hInfoLen 8 6 (call.infosPtr + 56 + 56 + 56 + 56 + 56 + 56) (by
-          simp only [inv, hInfosEq]
-          rfl)
+      · exact hInfoLen 3 0 call.infosPtr rfl
+      · exact hInfoLen 4 1 (call.infosPtr + 56) rfl
+      · exact hInfoLen j2 2 (call.infosPtr + 56 + 56) rfl
+      · exact hInfoLen 5 3 (call.infosPtr + 56 + 56 + 56) rfl
+      · exact hInfoLen 6 4 (call.infosPtr + 56 + 56 + 56 + 56) rfl
+      · exact hInfoLen 7 5 (call.infosPtr + 56 + 56 + 56 + 56 + 56) rfl
+      · exact hInfoLen 8 6 (call.infosPtr + 56 + 56 + 56 + 56 + 56 + 56) rfl
     · have hB3 := hMB.2.2
       rw [hSpecsEq, hDLen] at hB3
       simpa [hIxSz] using hB3
@@ -175,7 +170,7 @@ theorem committed_cpi7_replay {c : Chain} {metas : List TxAccMeta} {sg : List Pu
         have hA : (buf + 544).toNat = buf.toNat + 544 := u64_add_toNat_noWrap (by omega)
         omega) hOp hAmt
     intro i hi
-    have hSlot (j : Fin 10) (pI : Ptr) (hi' : i < inv.infos.length)
+    have hSlot (i : Nat) (j : Fin 10) (pI : Ptr) (hi' : i < inv.infos.length)
         (hEl : inv.infos[i]'hi' = expectedCpiInfo cpiStart pI (accPtr ACC_MEM_LO specs j.val))
         (hKeyM : (cpiMetas[i]'(by omega)).key = k j) :
         ((txAccSpecs cMid cpiMetas cpiSg)[i]'(by
@@ -217,50 +212,32 @@ theorem committed_cpi7_replay {c : Chain} {metas : List TxAccMeta} {sg : List Pu
         inv.infos[n]'hn = expectedCpiInfo cpiStart pI v := by
       simp only [inv, hInfosEq]
       exact h
-    cases i with
-    | zero => exact hSlot 3 call.infosPtr hi (hEl 0 hi _ _ rfl) rfl
-    | succ i1 =>
-      cases i1 with
-      | zero => exact hSlot 4 (call.infosPtr + 56) hi (hEl 1 hi _ _ rfl) rfl
-      | succ i2 =>
-        cases i2 with
-        | zero => exact hSlot j2 (call.infosPtr + 56 + 56) hi (hEl 2 hi _ _ rfl) rfl
-        | succ i3 =>
-          cases i3 with
-          | zero => exact hSlot 5 (call.infosPtr + 56 + 56 + 56) hi (hEl 3 hi _ _ rfl) rfl
-          | succ i4 =>
-            cases i4 with
-            | zero => exact hSlot 6 (call.infosPtr + 56 + 56 + 56 + 56) hi (hEl 4 hi _ _ rfl) rfl
-            | succ i5 =>
-              cases i5 with
-              | zero => exact hSlot 7 (call.infosPtr + 56 + 56 + 56 + 56 + 56) hi (hEl 5 hi _ _ rfl) rfl
-              | succ i6 =>
-                cases i6 with
-                | zero => exact hSlot 8 (call.infosPtr + 56 + 56 + 56 + 56 + 56 + 56) hi (hEl 6 hi _ _ rfl) rfl
-                | succ _ => omega
+    match i, hi with
+    | 0, hi => exact hSlot 0 3 call.infosPtr hi (hEl 0 hi _ _ rfl) rfl
+    | 1, hi => exact hSlot 1 4 (call.infosPtr + 56) hi (hEl 1 hi _ _ rfl) rfl
+    | 2, hi => exact hSlot 2 j2 (call.infosPtr + 56 + 56) hi (hEl 2 hi _ _ rfl) rfl
+    | 3, hi => exact hSlot 3 5 (call.infosPtr + 56 + 56 + 56) hi (hEl 3 hi _ _ rfl) rfl
+    | 4, hi => exact hSlot 4 6 (call.infosPtr + 56 + 56 + 56 + 56) hi (hEl 4 hi _ _ rfl) rfl
+    | 5, hi => exact hSlot 5 7 (call.infosPtr + 56 + 56 + 56 + 56 + 56) hi (hEl 5 hi _ _ rfl) rfl
+    | 6, hi => exact hSlot 6 8 (call.infosPtr + 56 + 56 + 56 + 56 + 56 + 56) hi (hEl 6 hi _ _ rfl) rfl
+    | _ + 7, hi => omega
   have hStateEq : CoreVaultStateEq cs (serializeTx cMid cpiMetas cpiSg cpiIx coreId) := by
-    refine ⟨hMemEq, hCsSp, hCsPid, ?_, hCsCpi, ?_, ?_, rfl⟩
-    · unfold marshalCpiCalleeState marshalCpiCalleeStateWith at hM
-      cases hb : cpiCalleeMarshalBoundsBool u.mem inv with
-      | false => simp [hb] at hM
-      | true =>
-        simp only [hb, ↓reduceIte, Option.some.injEq] at hM
-        rw [← hM]
+    have hM' := hM
+    unfold marshalCpiCalleeState marshalCpiCalleeStateWith at hM'
+    cases hb : cpiCalleeMarshalBoundsBool u.mem inv with
+    | false => simp [hb] at hM'
+    | true =>
+      simp only [hb, ↓reduceIte, Option.some.injEq] at hM'
+      refine ⟨hMemEq, hCsSp, hCsPid, ?_, hCsCpi, ?_, hCsAlloc.trans hUAlloc, rfl⟩
+      · rw [← hM']
         dsimp only [serializeTx]
         congr 1
         funext p
         dsimp only [inv]
         rw [show cpiCalleeAccSpecs u.mem (call.inv u) = txAccSpecs cMid cpiMetas cpiSg from hSpecsEq]
         rfl
-    · unfold marshalCpiCalleeState marshalCpiCalleeStateWith at hM
-      cases hb : cpiCalleeMarshalBoundsBool u.mem inv with
-      | false => simp [hb] at hM
-      | true =>
-        simp only [hb, ↓reduceIte, Option.some.injEq] at hM
-        rw [← hM]
+      · rw [← hM']
         rfl
-    · rw [hCsAlloc]
-      exact hUAlloc
   have hOpCs : cs.mem (afterAccsPtr ACC_MEM_LO (cpiCalleeAccSpecs u.mem inv) + 8) = coreOp := by
     have hIx0 := marshalCpiCalleeState_ix_byte hM (off := 0) (by
       rw [hDLen]

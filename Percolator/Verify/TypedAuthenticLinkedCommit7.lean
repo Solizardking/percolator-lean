@@ -17,6 +17,23 @@ theorem commitOneCpiAccount_ro {origMem curMem : UInt64 → UInt8} {inv : CpiInv
   unfold commitOneCpiAccount
   simp [hRO]
 
+private theorem slotFieldPtrs {pI accV : Ptr} {origLen : UInt64}
+    (hStack : pI.toNat + 56 ≤ STACK_MEM_HI.toNat) (hHi : accV.toNat + 88 + origLen.toNat < 2 ^ 64) :
+    (AccountView.ownerPtr accV).toNat = accV.toNat + 40 ∧
+    (accV + ABI.accLamportsOffset).toNat = accV.toNat + 72 ∧
+    (accV + ABI.accLamportsOffset + 8).toNat = accV.toNat + 80 ∧
+    (AccountView.dataPtr accV).toNat = accV.toNat + 88 ∧
+    (pI + 16).toNat = pI.toNat + 16 := by
+  have hO40 : ABI.accOwnerOffset.toNat = 40 := rfl
+  have hL72 : ABI.accLamportsOffset.toNat = 72 := rfl
+  have hD88 : ABI.accDataOffset.toNat = 88 := rfl
+  have h8 : (8 : UInt64).toNat = 8 := rfl
+  have h16 : (16 : UInt64).toNat = 16 := rfl
+  have hStH : STACK_MEM_HI.toNat < 2 ^ 64 := by decide
+  have hLamA : (accV + ABI.accLamportsOffset).toNat = accV.toNat + 72 := u64_add_toNat_noWrap (by omega)
+  exact ⟨u64_add_toNat_noWrap (by omega), hLamA, by rw [u64_add_toNat_noWrap (by omega), hLamA, h8],
+    u64_add_toNat_noWrap (by omega), u64_add_toNat_noWrap (by omega)⟩
+
 theorem commitOne_outside_of_bounds {origMem curMem : UInt64 → UInt8} {inv : CpiInvocation}
     {cs' : SvmState} {slotPtr pI accV : Ptr} {origLen : UInt64} {bS bW : Bool} {x : UInt64}
     (hStack : pI.toNat + 56 ≤ STACK_MEM_HI.toNat) (hLo : STACK_MEM_HI.toNat < accV.toNat)
@@ -29,37 +46,23 @@ theorem commitOne_outside_of_bounds {origMem curMem : UInt64 → UInt8} {inv : C
         isSigner := bS, isWritable := bW }
     commitOneCpiAccount origMem inv cs' slotPtr info curMem x = curMem x := by
   intro info
-  have hO40 : ABI.accOwnerOffset.toNat = 40 := rfl
-  have hL72 : ABI.accLamportsOffset.toNat = 72 := rfl
-  have hD88 : ABI.accDataOffset.toNat = 88 := rfl
+  obtain ⟨hOwnA, hLamA, hLenA, hDatA, hInfA⟩ := slotFieldPtrs hStack hHi
   have h8 : (8 : UInt64).toNat = 8 := rfl
-  have h16 : (16 : UInt64).toNat = 16 := rfl
-  have hStH : STACK_MEM_HI.toNat < 2 ^ 64 := by decide
-  have hOwnA : info.ownerPtr.toNat = accV.toNat + 40 := u64_add_toNat_noWrap (by omega)
-  have hLamA : info.lamportsPtr.toNat = accV.toNat + 72 := u64_add_toNat_noWrap (by omega)
-  have hLenA : (info.lamportsPtr + 8).toNat = accV.toNat + 80 := by
-    rw [u64_add_toNat_noWrap (by omega), hLamA, h8]
-  have hDatA : info.dataPtr.toNat = accV.toNat + 88 := u64_add_toNat_noWrap (by omega)
-  have hInfA : (info.infoPtr + 16).toNat = pI.toNat + 16 := by
-    have : info.infoPtr.toNat = pI.toNat := rfl
-    rw [u64_add_toNat_noWrap (by omega)]
-    omega
   have hO : ¬ inSpanNat info.ownerPtr 32 x := by
-    unfold inSpanNat
+    dsimp only [info, inSpanNat]
     omega
   have hI : ¬ inSpanNat (info.infoPtr + 16) 8 x := by
-    unfold inSpanNat
+    dsimp only [info, inSpanNat]
     omega
   have hL2 : ¬ inSpanNat (info.lamportsPtr + 8) 8 x := by
-    unfold inSpanNat
+    dsimp only [info, inSpanNat]
     omega
   have hD : ¬ inSpanNat info.dataPtr info.dataLen.toNat x := by
-    unfold inSpanNat
-    change ¬ (info.dataPtr.toNat ≤ x.toNat ∧ x.toNat < info.dataPtr.toNat + origLen.toNat)
+    dsimp only [info, inSpanNat]
     omega
   have hL : ¬ inSpan info.lamportsPtr 8 x := by
     unfold inSpan
-    rw [hLamA, h8]
+    change ¬ ((accV + ABI.accLamportsOffset).toNat ≤ x.toNat ∧ x.toNat < (accV + ABI.accLamportsOffset).toNat + 8)
     omega
   unfold commitOneCpiAccount
   cases hW : cpiMetaAllowsWrite origMem inv info with
@@ -135,18 +138,8 @@ theorem cpiAccWritable_outside_of_bounds {origMem propMem : UInt64 → UInt8} {i
       { infoPtr := pI, keyPtr := accV + ABI.accKeyOffset, lamportsPtr := accV + ABI.accLamportsOffset,
         dataLen := origLen, dataPtr := AccountView.dataPtr accV, ownerPtr := AccountView.ownerPtr accV,
         isSigner := bS, isWritable := bW } a .committed = false := by
-  have hO40 : ABI.accOwnerOffset.toNat = 40 := rfl
-  have hL72 : ABI.accLamportsOffset.toNat = 72 := rfl
-  have hD88 : ABI.accDataOffset.toNat = 88 := rfl
-  have h8 : (8 : UInt64).toNat = 8 := rfl
-  have h16 : (16 : UInt64).toNat = 16 := rfl
+  obtain ⟨hOwnA, hLamA, hLenA, hDatA, hInfA⟩ := slotFieldPtrs hStack hHi
   have hStH : STACK_MEM_HI.toNat < 2 ^ 64 := by decide
-  have hOwnA : (AccountView.ownerPtr accV).toNat = accV.toNat + 40 := u64_add_toNat_noWrap (by omega)
-  have hLamA : (accV + ABI.accLamportsOffset).toNat = accV.toNat + 72 := u64_add_toNat_noWrap (by omega)
-  have hLenA : (accV + ABI.accLamportsOffset + 8).toNat = accV.toNat + 80 := by
-    rw [u64_add_toNat_noWrap (by omega), hLamA, h8]
-  have hDatA : (AccountView.dataPtr accV).toNat = accV.toNat + 88 := u64_add_toNat_noWrap (by omega)
-  have hInfA : (pI + 16).toNat = pI.toNat + 16 := u64_add_toNat_noWrap (by omega)
   rw [cpiAccWritable_eq hW hLen hMax a]
   dsimp only
   have h1 : decide (a - (accV + ABI.accLamportsOffset) < 8) = false :=
@@ -212,18 +205,9 @@ theorem commitOne_read_preserve {origMem curMem : UInt64 → UInt8} {inv : CpiIn
     (∀ d, d < l1.toNat → m (AccountView.dataPtr a1 + UInt64.ofNat d) =
       cs'.mem (AccountView.dataPtr slot1 + UInt64.ofNat d)) := by
   intro info2 m
-  have hO40 : ABI.accOwnerOffset.toNat = 40 := rfl
-  have hL72 : ABI.accLamportsOffset.toNat = 72 := rfl
-  have hD88 : ABI.accDataOffset.toNat = 88 := rfl
+  obtain ⟨hOwn1, hLam1, hLen1, hDat1, hInf1⟩ := slotFieldPtrs hS1 hHi1
   have h8 : (8 : UInt64).toNat = 8 := rfl
-  have h16 : (16 : UInt64).toNat = 16 := rfl
   have hStH : STACK_MEM_HI.toNat < 2 ^ 64 := by decide
-  have hOwn1 : (AccountView.ownerPtr a1).toNat = a1.toNat + 40 := u64_add_toNat_noWrap (by omega)
-  have hLam1 : (a1 + ABI.accLamportsOffset).toNat = a1.toNat + 72 := u64_add_toNat_noWrap (by omega)
-  have hLen1 : (a1 + ABI.accLamportsOffset + 8).toNat = a1.toNat + 80 := by
-    rw [u64_add_toNat_noWrap (by omega), hLam1, h8]
-  have hDat1 : (AccountView.dataPtr a1).toNat = a1.toNat + 88 := u64_add_toNat_noWrap (by omega)
-  have hInf1 : (p1 + 16).toNat = p1.toNat + 16 := u64_add_toNat_noWrap (by omega)
   obtain ⟨hPO, hPL, hPLn, hPI, hPD⟩ := hPrev
   refine ⟨fun d hd => ?_, ?_, fun d hd => ?_, fun d hd => ?_, fun d hd => ?_⟩
   · have hx : (AccountView.ownerPtr a1 + UInt64.ofNat d).toNat = a1.toNat + 40 + d := by

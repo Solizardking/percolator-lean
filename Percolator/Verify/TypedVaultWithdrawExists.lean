@@ -475,6 +475,145 @@ theorem fr64 {w t : SvmState} {W : Ptr → Prop} (hF : MemStackOr w t W) {a : Pt
     (hnw : a.toNat + 8 ≤ 2 ^ 64) (hsub : ∀ x, inSpan a 8 x → W x) : MemStackOr w (t.writeU64 a v) W :=
   (hF.trans (CpiBufAuto.memStackOr_writeU64 v hnw)).weaken fun x hx => hx.elim id (hsub x)
 
+private theorem readU64_zero_of_span {s : SvmState} {p : Ptr} (hnw : p.toNat + 8 ≤ 2 ^ 64)
+    (hz : ∀ x : Ptr, p.toNat ≤ x.toNat → x.toNat < p.toNat + 8 → s.mem x = 0) : s.readU64 p = 0 := by
+  have hk : ∀ k : UInt64, k.toNat < 8 → s.mem (p + k) = 0 := fun k hk => by
+    have hpk := u64_add_toNat_noWrap (a := p) (b := k) (by omega)
+    exact hz (p + k) (by omega) (by omega)
+  unfold SvmState.readU64 SvmState.readU32
+  simp only [u64_add_assoc, UInt64.reduceAdd]
+  rw [hz p (Nat.le_refl _) (by omega), hk 1 (by decide), hk 2 (by decide), hk 3 (by decide),
+    hk 4 (by decide), hk 5 (by decide), hk 6 (by decide), hk 7 (by decide)]
+  decide
+
+theorem apply_full_ext (receipt owner : AccountView) (burn : UInt64) (w : SvmState)
+    (mR : CpiBufAuto.inAccMem (AccountView.dataPtr receipt) PvRecOff.size.toNat)
+    (mHr : CpiBufAuto.inAccMem receipt 88) (mHo : CpiBufAuto.inAccMem owner 88)
+    (d1 : spansDisjoint receipt 240 owner 88)
+    (fit : (w.readU64 (owner + ABI.accLamportsOffset)).toNat +
+      (w.readU64 (receipt + ABI.accLamportsOffset)).toNat < 2 ^ 64) :
+    ∃ u, pvApplyWithdrawReceipt receipt owner 0 burn w = .ok () u ∧
+      MemStackOr w u (fun x => inSpan receipt 240 x ∨ inSpan owner 88 x) ∧
+      u.readU32 (AccountView.dataPtr receipt + PvRecOff.magic) = MAGIC_CLOSED ∧
+      u.readU64 (owner + ABI.accLamportsOffset) =
+        w.readU64 (owner + ABI.accLamportsOffset) + w.readU64 (receipt + ABI.accLamportsOffset) ∧
+      u.readU64 (receipt + ABI.accLamportsOffset) = 0 ∧
+      ∀ off : UInt64, 88 ≤ off.toNat → off.toNat + 8 ≤ 128 →
+        u.readU64 (AccountView.dataPtr receipt + off) = 0 := by
+  unfold pvApplyWithdrawReceipt
+  simp only [beq_self_eq_true, ↓reduceIte]
+  have e152 : PvRecOff.size >>> 3 * 8 = PvRecOff.size := by decide
+  have e152n : (PvRecOff.size >>> 3).toNat * 8 = 152 := by decide
+  have eS : PvRecOff.size.toNat = 152 := rfl
+  have hz : (AccountView.dataPtr receipt).toNat + (PvRecOff.size >>> 3).toNat * 8 < 2 ^ 64 := by
+    have := mR.2
+    omega
+  obtain ⟨t1, h1⟩ := zw_ok (AccountView.dataPtr receipt) (PvRecOff.size >>> 3).toNat 0 (PvRecOff.size >>> 3) w rfl
+  have zSpec := zeroWords_exact (AccountView.dataPtr receipt) 0 (PvRecOff.size >>> 3) w t1 (by simpa using hz) h1
+  have f1 : MemStackOr w t1 (fun x => inSpan (AccountView.dataPtr receipt) PvRecOff.size x) := fun x hx => by
+    have h0 : (0 : UInt64).toNat = 0 := rfl
+    have := mR.2
+    simp only [stackOrRegion, not_or, Nat.not_lt, inSpan] at hx
+    exact zSpec.2.2 x (by omega)
+  have mMag := CpiBufAuto.inAccMem_sub mR (off := PvRecOff.magic) (w := 4) (by decide)
+  have hl := CpiBufAuto.inAccMem_hdr_lamports mHr
+  have ho := CpiBufAuto.inAccMem_hdr_lamports mHo
+  let t2 := t1.writeU32 (AccountView.dataPtr receipt + PvRecOff.magic) MAGIC_CLOSED
+  have c2 := (fwd_storeU32 (AccountView.dataPtr receipt) PvRecOff.magic MAGIC_CLOSED t1 mMag.noWrap).run
+  have f12 := CpiBufAuto.memStackOr_writeU32 (s := t1) MAGIC_CLOSED mMag.noWrap
+  have f2 : MemStackOr w t2 (fun x => inSpan (AccountView.dataPtr receipt) PvRecOff.size x) :=
+    fr32 f1 _ mMag.noWrap fun x hx => by
+      have := mR.2
+      simp only [inSpan, UInt64.toNat_add, PvRecOff.magic, PvRecOff.size, UInt64.reduceToNat] at hx ⊢
+      omega
+  have hL1 : t2.readU64 (receipt + ABI.accLamportsOffset) = w.readU64 (receipt + ABI.accLamportsOffset) :=
+    CpiBufAuto.readU64_outside_writes f2 hl fun x hx hw => by
+      have := mHr.1
+      have := mHr.2
+      simp only [inSpan, AccountView.dataPtr, UInt64.toNat_add, ABI.accLamportsOffset, ABI.accDataOffset,
+        PvRecOff.size, UInt64.reduceToNat] at hx hw
+      omega
+  have hL2 : t2.readU64 (owner + ABI.accLamportsOffset) = w.readU64 (owner + ABI.accLamportsOffset) :=
+    CpiBufAuto.readU64_outside_writes f2 ho fun x hx hw => by
+      have := mHr.1
+      have := mHr.2
+      have := mHo.1
+      have := mHo.2
+      simp only [spansDisjoint, inSpan, AccountView.dataPtr, UInt64.toNat_add, ABI.accLamportsOffset,
+        ABI.accDataOffset, PvRecOff.size, UInt64.reduceToNat] at d1 hx hw
+      omega
+  let sumL := w.readU64 (owner + ABI.accLamportsOffset) + w.readU64 (receipt + ABI.accLamportsOffset)
+  let t3 := t2.writeU64 (owner + ABI.accLamportsOffset) sumL
+  let t4 := t3.writeU64 (receipt + ABI.accLamportsOffset) 0
+  have c3 := (fwd_rawStoreU64 (owner + ABI.accLamportsOffset) sumL t2 ho.noWrap).run
+  have c4 := (fwd_rawStoreU64 (receipt + ABI.accLamportsOffset) 0 t3 hl.noWrap).run
+  have f23 := CpiBufAuto.memStackOr_writeU64 (s := t2) sumL ho.noWrap
+  have f34 := CpiBufAuto.memStackOr_writeU64 (s := t3) 0 hl.noWrap
+  have hRun : (zeroWords (AccountView.dataPtr receipt) 0 (PvRecOff.size >>> 3) >>= fun _ =>
+      storeU32 (AccountView.dataPtr receipt) PvRecOff.magic MAGIC_CLOSED >>= fun _ =>
+      AccountView.lamports receipt >>= fun recLam => AccountView.lamports owner >>= fun ownLam =>
+      checkedAdd64 ownLam recLam >>= fun newOwnLam =>
+      AccountView.setLamports owner newOwnLam >>= fun _ => AccountView.setLamports receipt 0) w = .ok () t4 := by
+    have hAdd : checkedAdd64 (t2.readU64 (owner + ABI.accLamportsOffset))
+        (t2.readU64 (receipt + ABI.accLamportsOffset)) t2 = .ok sumL t2 := by
+      rw [hL2, hL1]
+      exact checkedAdd64_succeeds _ _ t2 fit
+    exact (bind_ok_iff ..).mpr ⟨(), t1, h1, (bind_ok_iff ..).mpr ⟨(), t2, c2,
+      (bind_ok_iff ..).mpr ⟨_, t2, rfl, (bind_ok_iff ..).mpr ⟨_, t2, rfl,
+        (bind_ok_iff ..).mpr ⟨sumL, t2, hAdd, (bind_ok_iff ..).mpr ⟨(), t3, c3, c4⟩⟩⟩⟩⟩⟩
+  have fAll : MemStackOr w t4 (fun x => inSpan receipt 240 x ∨ inSpan owner 88 x) :=
+    ((f2.trans f23).trans f34).weaken fun x hx => by
+      have := mHr.1
+      have := mHr.2
+      have := mHo.1
+      have := mHo.2
+      simp only [inSpan, AccountView.dataPtr, UInt64.toNat_add, ABI.accLamportsOffset, ABI.accDataOffset,
+        PvRecOff.size, UInt64.reduceToNat] at hx ⊢
+      omega
+  have hMag : t4.readU32 (AccountView.dataPtr receipt + PvRecOff.magic) = MAGIC_CLOSED :=
+    (CpiBufAuto.readU32_outside_writes (f23.trans f34) mMag fun x hx hw => by
+      have := mHr.1
+      have := mHr.2
+      have := mHo.1
+      have := mHo.2
+      simp only [spansDisjoint, inSpan, AccountView.dataPtr, UInt64.toNat_add, ABI.accLamportsOffset,
+        ABI.accDataOffset, PvRecOff.magic, UInt64.reduceToNat] at d1 hx hw
+      omega).trans (readU32_writeU32_same _ _ _)
+  have hOwn : t4.readU64 (owner + ABI.accLamportsOffset) = sumL :=
+    (CpiBufAuto.readU64_outside_writes f34 ho fun x hx hw => by
+      have := mHr.1
+      have := mHr.2
+      have := mHo.1
+      have := mHo.2
+      simp only [spansDisjoint, inSpan, UInt64.toNat_add, ABI.accLamportsOffset, UInt64.reduceToNat] at d1 hx hw
+      omega).trans (SvmState.readU64_writeU64_same _ _ _)
+  refine ⟨t4, hRun, fAll, hMag, hOwn, SvmState.readU64_writeU64_same _ _ _, fun off hlo hhi => ?_⟩
+  have mOff := CpiBufAuto.inAccMem_sub mR (off := off) (w := 8) (by omega)
+  have aOff := CpiBufAuto.inAccMem.add_toNat mR (off := off) (by omega)
+  have aDat := CpiBufAuto.inAccMem.add_toNat mHr (off := ABI.accDataOffset) (by decide)
+  have eOff : (AccountView.dataPtr receipt + off).toNat = receipt.toNat + 88 + off.toNat := by
+    rw [aOff]
+    change (receipt + ABI.accDataOffset).toNat + off.toNat = _
+    rw [aDat]
+    rfl
+  rw [CpiBufAuto.readU64_outside_writes (f12.trans (f23.trans f34)) mOff fun x hx hw => by
+    have := mHr.1
+    have := mHr.2
+    have := mHo.1
+    have := mHo.2
+    have := mR.2
+    unfold inSpan at hx
+    rw [eOff] at hx
+    simp only [spansDisjoint, inSpan, AccountView.dataPtr, UInt64.toNat_add, ABI.accLamportsOffset,
+      ABI.accDataOffset, PvRecOff.magic, UInt64.reduceToNat] at d1 hx hw
+    omega]
+  refine readU64_zero_of_span (by have := mR.2
+                                  omega) fun x hx1 hx2 => zSpec.2.1 x (by
+    have h0 : (0 : UInt64).toNat = 0 := rfl
+    omega) (by
+    have h0 : (0 : UInt64).toNat = 0 := rfl
+    omega)
+
 theorem apply_full (receipt owner : AccountView) (burn : UInt64) (w : SvmState)
     (mR : CpiBufAuto.inAccMem (AccountView.dataPtr receipt) PvRecOff.size.toNat)
     (mHr : CpiBufAuto.inAccMem receipt 88) (mHo : CpiBufAuto.inAccMem owner 88)
@@ -487,130 +626,8 @@ theorem apply_full (receipt owner : AccountView) (burn : UInt64) (w : SvmState)
       u.readU64 (owner + ABI.accLamportsOffset) =
         w.readU64 (owner + ABI.accLamportsOffset) + w.readU64 (receipt + ABI.accLamportsOffset) ∧
       u.readU64 (receipt + ABI.accLamportsOffset) = 0 := by
-  unfold pvApplyWithdrawReceipt
-  simp only [beq_self_eq_true, ↓reduceIte]
-  have e152 : PvRecOff.size >>> 3 * 8 = PvRecOff.size := by decide
-  have eS : PvRecOff.size.toNat = 152 := rfl
-  have hz : (AccountView.dataPtr receipt).toNat + (PvRecOff.size >>> 3).toNat * 8 < 2 ^ 64 := by
-    have := mR.2
-    have e : (PvRecOff.size >>> 3).toNat * 8 = PvRecOff.size.toNat := by decide
-    omega
-  obtain ⟨t1, h1, f1⟩ := zw_ex (AccountView.dataPtr receipt) (PvRecOff.size >>> 3) w hz
-  rw [e152] at f1
-  refine seq_u (Q := fun t => MemStackOr w t (fun x => inSpan (AccountView.dataPtr receipt) PvRecOff.size x))
-    ⟨t1, h1, f1⟩ fun t1 f1 => ?_
-  have im := CpiBufAuto.inAccMem_sub mR (off := PvRecOff.magic) (w := 4) (by decide)
-  have c2 := fwd_storeU32 (AccountView.dataPtr receipt) PvRecOff.magic MAGIC_CLOSED t1 im.noWrap
-  refine seq_u (Q := fun t => MemStackOr w t (fun x => inSpan (AccountView.dataPtr receipt) PvRecOff.size x) ∧
-    t.readU32 (AccountView.dataPtr receipt + PvRecOff.magic) = MAGIC_CLOSED)
-    ⟨_, c2.run, fr32 f1 _ im.noWrap fun x hx => ?_, readU32_writeU32_same _ _ _⟩ fun t2 f2 => ?_
-  · have hmn := mR.1
-    have hm2 := mR.2
-    have ad := CpiBufAuto.inAccMem.add_toNat mR (off := PvRecOff.magic) (by decide)
-    have e : PvRecOff.magic.toNat = 0 := rfl
-    have e4 : (4 : UInt64).toNat = 4 := rfl
-    unfold inSpan at hx ⊢
-    omega
-  have hl := CpiBufAuto.inAccMem_hdr_lamports mHr
-  have hr : CpiBufAuto.inAccMem (AccountView.dataPtr receipt) PvRecOff.size.toNat := mR
-  have av : CpiBufAuto.Avoids (receipt + ABI.accLamportsOffset) 8
-      (fun x => inSpan (AccountView.dataPtr receipt) PvRecOff.size x) := by
-    intro x hx hw
-    have h1 := mHr.1
-    have h2 := mHr.2
-    simp only [inSpan, AccountView.dataPtr, UInt64.toNat_add, ABI.accLamportsOffset, ABI.accDataOffset,
-      PvRecOff.size, UInt64.reduceToNat] at hx hw
-    omega
-  have e1 := CpiBufAuto.readU64_outside_writes f2.1 hl av
-  have ho := CpiBufAuto.inAccMem_hdr_lamports mHo
-  have av2 : CpiBufAuto.Avoids (owner + ABI.accLamportsOffset) 8
-      (fun x => inSpan (AccountView.dataPtr receipt) PvRecOff.size x) := by
-    intro x hx hw
-    have h1 := mHr.1
-    have h2 := mHr.2
-    have h3 := mHo.1
-    have h4 := mHo.2
-    have d1' := d1
-    have e240 : (240 : UInt64).toNat = 240 := rfl
-    unfold spansDisjoint at d1'
-    simp only [inSpan, AccountView.dataPtr, UInt64.toNat_add, ABI.accLamportsOffset, ABI.accDataOffset,
-      PvRecOff.size, UInt64.reduceToNat] at hx hw
-    omega
-  have e2 := CpiBufAuto.readU64_outside_writes f2.1 ho av2
-  refine seq_ld rfl (seq_ld rfl (seq_add ?_ ?_))
-  · rw [e1, e2]
-    exact fit
-  rw [e1, e2]
-  have e240 : (240 : UInt64).toNat = 240 := rfl
-  have c3 := fwd_rawStoreU64 (owner + ABI.accLamportsOffset)
-    (w.readU64 (owner + ABI.accLamportsOffset) + w.readU64 (receipt + ABI.accLamportsOffset)) t2 ho.noWrap
-  have mMag := CpiBufAuto.inAccMem_sub mR (off := PvRecOff.magic) (w := 4) (by decide)
-  have eD : (AccountView.dataPtr receipt).toNat = receipt.toNat + 88 := by
-    unfold AccountView.dataPtr
-    have := mHr.2
-    rw [UInt64.toNat_add]
-    have e88 : ABI.accDataOffset.toNat = 88 := rfl
-    rw [e88]
-    exact Nat.mod_eq_of_lt (by omega)
-  have adM := CpiBufAuto.inAccMem.add_toNat mR (off := PvRecOff.magic) (by decide)
-  have eM : PvRecOff.magic.toNat = 0 := rfl
-  have e4 : (4 : UInt64).toNat = 4 := rfl
-  have avO : CpiBufAuto.Avoids (AccountView.dataPtr receipt + PvRecOff.magic) 4
-      (fun x => inSpan (owner + ABI.accLamportsOffset) 8 x) := by
-    intro x hx hw
-    have h3 := mHo.1
-    have h4 := mHo.2
-    have d1' := d1
-    unfold spansDisjoint at d1'
-    have e8 : (8 : UInt64).toNat = 8 := rfl
-    simp only [inSpan, AccountView.dataPtr, UInt64.toNat_add, ABI.accLamportsOffset, ABI.accDataOffset,
-      PvRecOff.magic, UInt64.reduceToNat] at hx hw
-    omega
-  have avR : CpiBufAuto.Avoids (AccountView.dataPtr receipt + PvRecOff.magic) 4
-      (fun x => inSpan (receipt + ABI.accLamportsOffset) 8 x) := by
-    intro x hx hw
-    have h1 := mHr.1
-    have h2 := mHr.2
-    have e8 : (8 : UInt64).toNat = 8 := rfl
-    simp only [inSpan, AccountView.dataPtr, UInt64.toNat_add, ABI.accLamportsOffset, ABI.accDataOffset,
-      PvRecOff.magic, UInt64.reduceToNat] at hx hw
-    omega
-  refine seq_u (Q := fun t => MemStackOr w t (fun x => inSpan receipt 240 x ∨ inSpan owner 88 x) ∧
-    t.readU32 (AccountView.dataPtr receipt + PvRecOff.magic) = MAGIC_CLOSED ∧
-    t.readU64 (owner + ABI.accLamportsOffset) =
-      w.readU64 (owner + ABI.accLamportsOffset) + w.readU64 (receipt + ABI.accLamportsOffset))
-    ⟨_, c3.run, (f2.1.trans (CpiBufAuto.memStackOr_writeU64 _ ho.noWrap)).weaken fun x hx => ?_,
-      (CpiBufAuto.readU32_outside_writes (CpiBufAuto.memStackOr_writeU64 _ ho.noWrap) mMag avO).trans f2.2,
-      SvmState.readU64_writeU64_same _ _ _⟩ fun t3 f3 => ?_
-  · have h1 := mHr.1
-    have h2 := mHr.2
-    have h3 := mHo.1
-    have h4 := mHo.2
-    simp only [inSpan, AccountView.dataPtr, UInt64.toNat_add, ABI.accLamportsOffset, ABI.accDataOffset,
-      PvRecOff.size, UInt64.reduceToNat] at hx ⊢
-    omega
-  have avOR : CpiBufAuto.Avoids (owner + ABI.accLamportsOffset) 8
-      (fun x => inSpan (receipt + ABI.accLamportsOffset) 8 x) := by
-    intro x hx hw
-    have h3 := mHo.1
-    have h4 := mHo.2
-    have h1 := mHr.1
-    have h2 := mHr.2
-    have d1' := d1
-    have e240 : (240 : UInt64).toNat = 240 := rfl
-    have e88 : (88 : UInt64).toNat = 88 := rfl
-    unfold spansDisjoint at d1'
-    simp only [inSpan, UInt64.toNat_add, ABI.accLamportsOffset, UInt64.reduceToNat] at hx hw
-    omega
-  have c4 := fwd_rawStoreU64 (receipt + ABI.accLamportsOffset) 0 t3 hl.noWrap
-  refine ⟨_, c4.run, fr64 f3.1 _ hl.noWrap fun x hx => Or.inl ?_,
-    (CpiBufAuto.readU32_outside_writes (CpiBufAuto.memStackOr_writeU64 _ hl.noWrap) mMag avR).trans f3.2.1,
-    (CpiBufAuto.readU64_outside_writes (CpiBufAuto.memStackOr_writeU64 _ hl.noWrap) ho avOR).trans f3.2.2,
-    SvmState.readU64_writeU64_same _ _ _⟩
-  have h1 := mHr.1
-  have h2 := mHr.2
-  simp only [inSpan, UInt64.toNat_add, ABI.accLamportsOffset, UInt64.reduceToNat, e240] at hx ⊢
-  omega
+  obtain ⟨u, h1, h2, h3, h4, h5, -⟩ := apply_full_ext receipt owner burn w mR mHr mHo d1 fit
+  exact ⟨u, h1, h2, h3, h4, h5⟩
 
 /-- Offsets of the receipt fields (all `u64`) inside its 152-byte data. -/
 theorem rec_offs : PvRecOff.shares.toNat = 72 ∧ PvRecOff.pendingWithdrawShares.toNat = 88 ∧
@@ -1106,7 +1123,9 @@ theorem flat_count (a : Accs) (n : UInt64) (w : SvmState) (fh : FreshHyp a w) :
     constructor
     · simp only [fh.k1, decide_true]
     · rfl
-  have sub : n - 1 - 10 = n - 11 := by bv_decide
+  have sub : n - 1 - 10 = n - 11 := by
+    apply UInt64.toBitVec_inj.mp
+    simp [UInt64.toBitVec_sub, BitVec.sub_eq_add_neg, BitVec.add_assoc]
   simp [Bind.bind, SolanaM.bind, loadU64, rawLoadU64, AccountView.dataLen,
     SolanaM.pure, Pure.pure, hk, fh.k3, fh.flat, SolanaM.require, sub]
 

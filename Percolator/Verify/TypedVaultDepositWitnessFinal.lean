@@ -49,44 +49,25 @@ private theorem bind_at {α β : Type} {m : SolanaM α} {f : α → SolanaM β}
     {s t : SvmState} {a : α} (run : m s = .ok a t) : (m >>= f) s = f a t := by
   simp only [Bind.bind, SolanaM.bind, run]
 
-private theorem marker {cs : SvmState} (hv : ValidSerializedInput cs ACC_MEM_LO cSpecs 9) (i : Fin 7) :
-    cs.readU8 (cA i.1) = ABI.nonDupMarker := by
-  have h := hv.slotsValid i.1 i.isLt
-  rw [ValidAccSlot, nondup i] at h
-  exact h.1
-
-private theorem slotLen {cs : SvmState} (hv : ValidSerializedInput cs ACC_MEM_LO cSpecs 9) (i : Fin 7) :
-    cs.readU64 (cA i.1 + 80) = (cSpecs[i.1]'i.isLt).dataLen := by
-  have h := hv.slotsValid i.1 i.isLt
-  rw [ValidAccSlot, nondup i] at h
-  exact h.2.2.2.2.2.2.2.1
-
-private theorem slotKey {cs : SvmState} (hv : ValidSerializedInput cs ACC_MEM_LO cSpecs 9) (i : Fin 7) :
-    accKey cs (cA i.1) = (cSpecs[i.1]'i.isLt).key := by
-  have h := hv.slotsValid i.1 i.isLt
-  rw [ValidAccSlot, nondup i] at h
-  exact h.2.2.2.2.1
-
 private theorem reqNondup {cs : SvmState} (hv : ValidSerializedInput cs ACC_MEM_LO cSpecs 9) (i : Fin 7) :
-    AccountView.requireNonDup (cA i.1) PErr.aliasedAccounts cs = .ok () cs := by
+    AccountView.requireNonDup (accPtr ACC_MEM_LO cSpecs i.1) PErr.aliasedAccounts cs = .ok () cs := by
+  have h := hv.slotsValid i.1 i.isLt
+  rw [ValidAccSlot, nondup i] at h
+  simp only [Bool.false_eq_true, ↓reduceIte] at h
   unfold AccountView.requireNonDup
-  rw [bind_at (show rawLoadU8 (cA i.1) cs = .ok (cs.readU8 (cA i.1)) cs from rfl)]
-  rw [marker hv i]
+  rw [bind_at (show rawLoadU8 (accPtr ACC_MEM_LO cSpecs i.1) cs =
+      .ok (cs.readU8 (accPtr ACC_MEM_LO cSpecs i.1)) cs from rfl), h.1]
   rfl
-
-private theorem parsed {cs : SvmState} (hv : ValidSerializedInput cs ACC_MEM_LO cSpecs 9) :
-    Input.parse7 ACC_MEM_LO cs = .ok (cdex, cpfl, cowner, ctoken, cmint, cvault, ctp, cix, cpid) cs := by
-  exact hv.parse7_valid (by decide)
 
 private theorem unpacked {cs : SvmState} (hv : ValidSerializedInput cs ACC_MEM_LO cSpecs 9) :
     Core.VaultOps.VaultTransferAccs.unpack ACC_MEM_LO cs =
       .ok (cdex, cpfl, cowner, ctoken, cmint, cvault, ctp, cix, cpid) cs := by
   unfold Core.VaultOps.VaultTransferAccs.unpack unpack7 Input.parseStrict7
   simp only [bind_assoc]
-  rw [bind_at (parsed hv)]
+  rw [bind_at (hv.parse7_valid (by decide))]
   dsimp only
-  rw [← account0, ← account1, ← account2, ← account3, ← account4, ← account5, ← account6]
-  rw [bind_at (reqNondup hv ⟨0, by decide⟩), bind_at (reqNondup hv ⟨1, by decide⟩),
+  rw [← account0, ← account1, ← account2, ← account3, ← account4, ← account5, ← account6,
+    bind_at (reqNondup hv ⟨0, by decide⟩), bind_at (reqNondup hv ⟨1, by decide⟩),
     bind_at (reqNondup hv ⟨2, by decide⟩), bind_at (reqNondup hv ⟨3, by decide⟩),
     bind_at (reqNondup hv ⟨4, by decide⟩), bind_at (reqNondup hv ⟨5, by decide⟩),
     bind_at (reqNondup hv ⟨6, by decide⟩)]
@@ -114,24 +95,17 @@ private def inputs {cs : SvmState} (hv : ValidSerializedInput cs ACC_MEM_LO cSpe
     rw [sp]
     decide +kernel
   transfer := by
-    constructor
-    · decide +kernel
-    · decide +kernel
-    · exact slotKey hv ⟨6, by decide⟩
-    · decide +kernel
-    · have h : cs.readU64 (ctoken + ABI.accDataLenOffset) = 165 := slotLen hv ⟨3, by decide⟩
-      rw [h]
+    have slotF (i : Fin 7) := by
+      have h := hv.slotsValid i.1 i.isLt
+      rw [ValidAccSlot, nondup i] at h
+      exact h
+    refine ⟨by decide +kernel, by decide +kernel, (slotF ⟨6, by decide⟩).2.2.2.2.1, by decide +kernel, ?_,
+      by decide +kernel, ?_, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel⟩
+    · rw [show cs.readU64 (ctoken + ABI.accDataLenOffset) = 165 from (slotF ⟨3, by decide⟩).2.2.2.2.2.2.2.1]
       decide +kernel
-    · decide +kernel
-    · have h : cs.readU64 (cvault + ABI.accDataLenOffset) = 165 := slotLen hv ⟨5, by decide⟩
-      rw [h]
+    · rw [show cs.readU64 (cvault + ABI.accDataLenOffset) = 165 from (slotF ⟨5, by decide⟩).2.2.2.2.2.2.2.1]
       decide +kernel
-    · decide +kernel
-    · decide +kernel
-    · decide +kernel
-    · decide +kernel
-  tokenDisj := by
-    intro _
+  tokenDisj := fun _ => by
     unfold spansDisjoint
     decide +kernel
   valid := by
@@ -188,23 +162,19 @@ private theorem infoAgree {s t : SvmState} (agree : HighAgree s t) {acc : Accoun
     expectedCpiInfo s q acc = expectedCpiInfo t q acc := by
   have field (off : Nat) (fit : off < 88) : (acc + UInt64.ofNat off).toNat = acc.toNat + off :=
     u64_add_ofNat_toNat_noWrap (by omega)
-  have lenAddr : (acc + ABI.accDataLenOffset).toNat = acc.toNat + 80 := field 80 (by decide)
-  have sigAddr : (acc + ABI.accIsSignerOffset).toNat = acc.toNat + 1 := field 1 (by decide)
-  have wrAddr : (acc + ABI.accIsWritableOffset).toNat = acc.toNat + 2 := field 2 (by decide)
-  have len : s.readU64 (acc + ABI.accDataLenOffset) = t.readU64 (acc + ABI.accDataLenOffset) := by
-    apply highWord agree
-    · rw [lenAddr]
-      omega
-    · rw [lenAddr]
-      omega
-  have sg : s.mem (acc + ABI.accIsSignerOffset) = t.mem (acc + ABI.accIsSignerOffset) :=
-    agree _ (by rw [sigAddr]
-                omega)
-  have wr : s.mem (acc + ABI.accIsWritableOffset) = t.mem (acc + ABI.accIsWritableOffset) :=
-    agree _ (by rw [wrAddr]
-                omega)
+  have h80 := field 80 (by decide)
+  have h1 := field 1 (by decide)
+  have h2 := field 2 (by decide)
   unfold expectedCpiInfo
-  rw [len, sg, wr]
+  rw [highWord agree (p := acc + ABI.accDataLenOffset)
+        (by rw [show ABI.accDataLenOffset = UInt64.ofNat 80 from rfl, h80]
+            omega)
+        (by rw [show ABI.accDataLenOffset = UInt64.ofNat 80 from rfl, h80]
+            omega),
+    agree _ (by rw [show ABI.accIsSignerOffset = UInt64.ofNat 1 from rfl, h1]
+                omega),
+    agree _ (by rw [show ABI.accIsWritableOffset = UInt64.ofNat 2 from rfl, h2]
+                omega)]
 
 private theorem infosAgree {s t : SvmState} (agree : HighAgree s t) (q : Ptr) :
     expectedCpiInfosList s q [dex, vaultPfl, depositor, token, mint, dexVault, tokProg] =
@@ -217,11 +187,6 @@ private theorem infosAgree {s t : SvmState} (agree : HighAgree s t) (q : Ptr) :
     infoAgree agree (acc := mint) (by decide) (by decide),
     infoAgree agree (acc := dexVault) (by decide) (by decide),
     infoAgree agree (acc := tokProg) (by decide) (by decide)]
-
-private theorem actualHigh (p : Ptr) (above : 17179890320 ≤ p.toNat) : staged.mem p = s0.mem p := by
-  rw [stageWire]
-  unfold wireMem
-  rw [ite_eq_left above]
 
 private theorem tableHigh {table : SvmState} (frame : SymFrame (fun _ => False) sPost table) :
     HighAgree table staged := by
@@ -237,16 +202,20 @@ private theorem tableHigh {table : SvmState} (frame : SymFrame (fun _ => False) 
       omega
     · change 17179869552 ≤ p.toNat ∧ p.toNat < 17179869560 at dep
       omega
-  have actual : staged.mem p = s0.mem p := actualHigh p above
+  have actual : staged.mem p = s0.mem p := by
+    rw [stageWire]
+    unfold wireMem
+    rw [ite_eq_left above]
   exact before.trans actual.symm
 
 private theorem wireHigh {table u : SvmState} {call : CpiCallArgs} {program : AccountView}
     {ix : LeanSVM.ByteSlice} {es : List MetaEntry} {vs : List AccountView}
     (frame : SymFrame (fun _ => False) sPost table) (step : MathSpecs.StackStep sPost table 56)
-    (spec : CpiInvokeSpec table u call program ix es vs) : HighAgree u staged := by
-  intro p above
-  have sp : table.stackSp.toNat ≤ 8589938688 := Nat.le_trans step.2 prefixFrame.spLe
-  exact (spec.above p (by omega)).trans (tableHigh frame p above)
+    (spec : CpiInvokeSpec table u call program ix es vs) : HighAgree u staged :=
+  fun p above =>
+    (spec.above p (by have sp := Nat.le_trans step.2 prefixFrame.spLe
+                      have h0 : s0.stackSp.toNat ≤ 17179890320 := by decide
+                      omega)).trans (tableHigh frame p above)
 
 private def infoAt (q : Ptr) (i : Fin 7) : CpiAccountInfo :=
   { (infos[i.1]'i.isLt) with infoPtr := q + UInt64.ofNat (56 * i.1) }
@@ -255,36 +224,17 @@ private def metaAt (i : Fin 7) : CpiAccountMeta :=
   ⟨(infos[i.1]'i.isLt).keyPtr, (cSpecs[i.1]'i.isLt).isWritable != 0,
     (cSpecs[i.1]'i.isLt).isSigner != 0⟩
 
-private theorem infosFn (q : Ptr) : infosAt q = List.ofFn (infoAt q) := by rfl
-
-private theorem metasFn :
-    expectedCpiMetasList (depositEntries dex vaultPfl depositor token mint dexVault tokProg) =
-      List.ofFn metaAt := by rfl
-
-private theorem keyActual (i : Fin 7) :
-    memReadPubkey staged.mem (infos[i.1]'i.isLt).keyPtr = (cSpecs[i.1]'i.isLt).key :=
-  congrArg SerializedAccSpec.key (specAt i).symm
-
 private theorem infoKey {u : SvmState} (agree : HighAgree u staged) (q : Ptr) (i : Fin 7) :
-    cpiInfoKey u.mem (infoAt q i) = (cSpecs[i.1]'i.isLt).key := by
-  have lo : ∀ i : Fin 7, 17179890320 ≤ (infos[i.1]'i.isLt).keyPtr.toNat := by decide +kernel
-  have nw : ∀ i : Fin 7, (infos[i.1]'i.isLt).keyPtr.toNat + 32 < 2 ^ 64 := by decide +kernel
-  exact (highKey agree (lo i) (nw i)).trans (keyActual i)
-
-private theorem metaKey {u : SvmState} (agree : HighAgree u staged) (i : Fin 7) :
-    cpiMetaKey u.mem (metaAt i) = (cSpecs[i.1]'i.isLt).key := infoKey agree 0 i
-
-private theorem keysInject (i j : Fin 7) :
-    (cSpecs[i.1]'i.isLt).key = (cSpecs[j.1]'j.isLt).key ↔ i = j :=
-  (by decide +kernel : ∀ i j : Fin 7,
-    (cSpecs[i.1]'i.isLt).key = (cSpecs[j.1]'j.isLt).key ↔ i = j) i j
+    cpiInfoKey u.mem (infoAt q i) = (cSpecs[i.1]'i.isLt).key :=
+  (highKey agree ((by decide +kernel : ∀ i : Fin 7, 17179890320 ≤ (infos[i.1]'i.isLt).keyPtr.toNat) i)
+    ((by decide +kernel : ∀ i : Fin 7, (infos[i.1]'i.isLt).keyPtr.toNat + 32 < 2 ^ 64) i)).trans
+    (congrArg SerializedAccSpec.key (specAt i).symm)
 
 private theorem infoKeysEq {u : SvmState} (agree : HighAgree u staged) (q : Ptr) :
     (infosAt q).map (cpiInfoKey u.mem) = List.ofFn (fun i : Fin 7 => (cSpecs[i.1]'i.isLt).key) := by
-  rw [infosFn, List.map_ofFn]
-  apply congrArg List.ofFn
-  funext i
-  exact infoKey agree q i
+  change (List.ofFn (infoAt q)).map (cpiInfoKey u.mem) = _
+  rw [List.map_ofFn]
+  exact congrArg List.ofFn (funext (infoKey agree q))
 
 private theorem infoKeys {u : SvmState} (agree : HighAgree u staged) (q : Ptr) :
     ((infosAt q).map (cpiInfoKey u.mem)).Nodup := by
@@ -297,9 +247,7 @@ private theorem resolve {u : SvmState} {inv : CpiInvocation} (agree : HighAgree 
     resolveCpiInfos u.mem inv = some (infosAt q) := by
   have keys : (List.ofFn metaAt).map (cpiMetaKey u.mem) = (infosAt q).map (cpiInfoKey u.mem) := by
     rw [infoKeysEq agree q, List.map_ofFn]
-    apply congrArg List.ofFn
-    funext i
-    exact metaKey agree i
+    exact congrArg List.ofFn (funext fun i => infoKey agree 0 i)
   unfold resolveCpiInfos
   rw [inf, metas, keys]
   exact cpi_resolveKeys_positional_of_nodup _ _ (infoKeys agree q)
@@ -316,37 +264,33 @@ private theorem anySelect {u : SvmState} (agree : HighAgree u staged) (q : Ptr) 
     obtain ⟨selected, same⟩ := (Bool.and_eq_true _ _).mp accepted
     have key := (memEq32_iff_memReadPubkey ..).mp same
     change cpiInfoKey u.mem (infoAt q i) = cpiMetaKey u.mem (metaAt j) at key
-    rw [infoKey agree, metaKey agree] at key
-    have ij := (keysInject i j).mp key
+    rw [infoKey agree, show cpiMetaKey u.mem (metaAt j) = _ from infoKey agree 0 j] at key
+    have ij := ((by decide +kernel : ∀ i j : Fin 7,
+      (cSpecs[i.1]'i.isLt).key = (cSpecs[j.1]'j.isLt).key ↔ i = j) i j).mp key
     subst j
     exact selected
   · intro selected
     refine ⟨metaAt i, List.mem_ofFn.mpr ⟨i, rfl⟩, (Bool.and_eq_true _ _).mpr ⟨selected, ?_⟩⟩
     apply (memEq32_iff_memReadPubkey ..).mpr
     change cpiInfoKey u.mem (infoAt q i) = cpiMetaKey u.mem (metaAt i)
-    rw [infoKey agree, metaKey agree]
-
-private theorem metaIndex {u : SvmState} {inv : CpiInvocation}
-    (metas : decodeCpiMetas u.mem inv.metasPtr inv.metasLen.toNat = List.ofFn metaAt) (i : Fin 7) :
-    (decodeCpiMetas u.mem inv.metasPtr inv.metasLen.toNat)[i.1]? = some (metaAt i) := by
-  rw [metas]
-  simp only [List.getElem?_ofFn, i.isLt, ↓reduceDIte]
-
-private theorem infoIndex (q : Ptr) (i : Fin 7) : (infosAt q)[i.1]? = some (infoAt q i) := by
-  rw [infosFn]
-  simp only [List.getElem?_ofFn, i.isLt, ↓reduceDIte]
+    rw [infoKey agree, show cpiMetaKey u.mem (metaAt i) = _ from infoKey agree 0 i]
 
 private theorem metaLookup {u : SvmState} {inv : CpiInvocation} (agree : HighAgree u staged) (q : Ptr)
     (inf : inv.infos = infosAt q)
     (metas : decodeCpiMetas u.mem inv.metasPtr inv.metasLen.toNat = List.ofFn metaAt) (i : Fin 7) :
     cpiMetaInfo u.mem inv i.1 = some (infoAt q i) := by
-  have hr := resolve agree q inf metas
-  obtain ⟨hm, hmEq⟩ := List.getElem?_eq_some_iff.mp (metaIndex metas i)
-  obtain ⟨hi, hiEq⟩ := List.getElem?_eq_some_iff.mp (infoIndex q i)
-  have look := resolveCpiInfos_getElem hr hm hi
+  have hmIdx : (decodeCpiMetas u.mem inv.metasPtr inv.metasLen.toNat)[i.1]? = some (metaAt i) := by
+    rw [metas]
+    simp only [List.getElem?_ofFn, i.isLt, ↓reduceDIte]
+  have hiIdx : (infosAt q)[i.1]? = some (infoAt q i) := by
+    change (List.ofFn (infoAt q))[i.1]? = some (infoAt q i)
+    simp only [List.getElem?_ofFn, i.isLt, ↓reduceDIte]
+  obtain ⟨hm, hmEq⟩ := List.getElem?_eq_some_iff.mp hmIdx
+  obtain ⟨hi, hiEq⟩ := List.getElem?_eq_some_iff.mp hiIdx
+  have look := resolveCpiInfos_getElem (resolve agree q inf metas) hm hi
   rw [hmEq, hiEq] at look
   unfold cpiMetaInfo
-  rw [metaIndex metas i]
+  rw [hmIdx]
   exact look
 
 private theorem rights {u : SvmState} {inv : CpiInvocation} (agree : HighAgree u staged) (q : Ptr)
@@ -354,7 +298,10 @@ private theorem rights {u : SvmState} {inv : CpiInvocation} (agree : HighAgree u
     (metas : decodeCpiMetas u.mem inv.metasPtr inv.metasLen.toNat = List.ofFn metaAt)
     (priv : cpiPrivilegesValid u.mem inv = true) (i : Fin 7) :
     CpiMetaSpec u.mem inv i.1 (metaAt i) (infoAt q i) := by
-  obtain ⟨info, found, facts⟩ := resolveMeta priv (metaIndex metas i)
+  have hmIdx : (decodeCpiMetas u.mem inv.metasPtr inv.metasLen.toNat)[i.1]? = some (metaAt i) := by
+    rw [metas]
+    simp only [List.getElem?_ofFn, i.isLt, ↓reduceDIte]
+  obtain ⟨info, found, facts⟩ := resolveMeta priv hmIdx
   have eq : info = infoAt q i := Option.some.inj (found.symm.trans (metaLookup agree q inf metas i))
   subst info
   exact facts
@@ -383,88 +330,43 @@ private theorem signFlag {u : SvmState} {inv : CpiInvocation} (agree : HighAgree
     simp only [Bool.and_false, ite_self]
   | true => exact (rights agree q inf metas priv i).signAllowed h
 
-private theorem reflectSigner (mem : Ptr → UInt8) (inv : CpiInvocation) (info : CpiAccountInfo) :
-    cpiMetaAllowsSign mem inv info = ((cpiCalleeAccSpec mem inv info).isSigner != 0) := by
-  dsimp only [cpiCalleeAccSpec]
-  generalize cpiMetaAllowsSign mem inv info = b
-  cases b
-  all_goals decide +kernel
-
-private theorem oldSign (i : Fin 7) : cpiMetaAllowsSign staged.mem inv (infos[i.1]'i.isLt) = (metaAt i).isSigner := by
-  rw [reflectSigner, ← specAt i]
-  rfl
-
-private theorem executable {u : SvmState} (agree : HighAgree u staged) (q : Ptr) (i : Fin 7) (inv : CpiInvocation) :
-    (cpiCalleeAccSpec u.mem inv (infoAt q i)).isExecutable =
-      (cpiCalleeAccSpec staged.mem inv (infos[i.1]'i.isLt)).isExecutable := by
-  have low : ∀ i : Fin 7, 17179890320 ≤ ((infos[i.1]'i.isLt).keyPtr - ABI.accKeyOffset).toNat := by
-    decide +kernel
-  have low3 : ∀ i : Fin 7,
-      17179890320 ≤ ((infos[i.1]'i.isLt).keyPtr - ABI.accKeyOffset + ABI.accIsExecutableOffset).toNat := by
-    decide +kernel
-  have b0 := agree _ (low i)
-  have b3 := agree _ (low3 i)
-  unfold cpiCalleeAccSpec
-  dsimp only [infoAt]
-  rw [b0, b3]
-  rfl
-
-private theorem dupFalse (mem : Ptr → UInt8) (inv : CpiInvocation) (info : CpiAccountInfo) :
-    (cpiCalleeAccSpec mem inv info).isDup = false := rfl
-
-private theorem idxMarker (mem : Ptr → UInt8) (inv : CpiInvocation) (info : CpiAccountInfo) :
-    (cpiCalleeAccSpec mem inv info).dupIdx = ABI.nonDupMarker := rfl
-
-private theorem extSpec {a b : SerializedAccSpec}
-    (dup : a.isDup = b.isDup) (idx : a.dupIdx = b.dupIdx)
-    (sg : a.isSigner = b.isSigner) (wr : a.isWritable = b.isWritable)
-    (ex : a.isExecutable = b.isExecutable) (key : a.key = b.key) (owner : a.owner = b.owner)
-    (lam : a.lamports = b.lamports) (len : a.dataLen = b.dataLen) : a = b := by
-  cases a
-  cases b
-  simp_all
-
-private theorem specCongr {m n : Ptr → UInt8} {a b : CpiInvocation} {x y : CpiAccountInfo}
-    (sg : cpiMetaAllowsSign m a x = cpiMetaAllowsSign n b y)
-    (wr : cpiMetaAllowsWrite m a x = cpiMetaAllowsWrite n b y)
-    (ex : (cpiCalleeAccSpec m a x).isExecutable = (cpiCalleeAccSpec n b y).isExecutable)
-    (key : memReadPubkey m x.keyPtr = memReadPubkey n y.keyPtr)
-    (own : memReadPubkey m x.ownerPtr = memReadPubkey n y.ownerPtr)
-    (lam : memReadU64 m x.lamportsPtr = memReadU64 n y.lamportsPtr)
-    (len : x.dataLen = y.dataLen) : cpiCalleeAccSpec m a x = cpiCalleeAccSpec n b y := by
-  apply extSpec
-  · rw [dupFalse, dupFalse]
-  · rw [idxMarker, idxMarker]
-  · dsimp only [cpiCalleeAccSpec]
-    rw [sg]
-  · dsimp only [cpiCalleeAccSpec]
-    rw [wr]
-  · exact ex
-  · exact key
-  · exact own
-  · exact lam
-  · exact len
-
-private theorem specNormalized {u : SvmState} {inv : CpiInvocation} (agree : HighAgree u staged) (q : Ptr)
-    (inf : inv.infos = infosAt q)
-    (metas : decodeCpiMetas u.mem inv.metasPtr inv.metasLen.toNat = List.ofFn metaAt)
-    (priv : cpiPrivilegesValid u.mem inv = true) (i : Fin 7) :
-    cpiCalleeAccSpec u.mem inv (infoAt q i) = (cSpecs[i.1]'i.isLt) := by
-  have sg := (signFlag agree q inf metas priv i).trans (oldSign i).symm
+private theorem specNormalized {u : SvmState} {inv0 : CpiInvocation} (agree : HighAgree u staged) (q : Ptr)
+    (inf : inv0.infos = infosAt q)
+    (metas : decodeCpiMetas u.mem inv0.metasPtr inv0.metasLen.toNat = List.ofFn metaAt)
+    (priv : cpiPrivilegesValid u.mem inv0 = true) (i : Fin 7) :
+    cpiCalleeAccSpec u.mem inv0 (infoAt q i) = (cSpecs[i.1]'i.isLt) := by
+  have hOldSign : cpiMetaAllowsSign staged.mem inv (infos[i.1]'i.isLt) = (metaAt i).isSigner := by
+    have hR : ∀ b : Bool, ((if b then (1 : UInt8) else 0) != 0) = b := by decide
+    have hS := congrArg (fun s : SerializedAccSpec => s.isSigner != 0) (specAt i)
+    dsimp only [cpiCalleeAccSpec] at hS
+    rw [hR] at hS
+    exact hS.symm
+  have sg := (signFlag agree q inf metas priv i).trans hOldSign.symm
   have wr := (writeFlag agree q inf metas priv i).trans (writable i).symm
-  have keyLo : ∀ i : Fin 7, 17179890320 ≤ (infos[i.1]'i.isLt).keyPtr.toNat := by decide +kernel
-  have keyNw : ∀ i : Fin 7, (infos[i.1]'i.isLt).keyPtr.toNat + 32 < 2 ^ 64 := by decide +kernel
-  have ownLo : ∀ i : Fin 7, 17179890320 ≤ (infos[i.1]'i.isLt).ownerPtr.toNat := by decide +kernel
-  have ownNw : ∀ i : Fin 7, (infos[i.1]'i.isLt).ownerPtr.toNat + 32 < 2 ^ 64 := by decide +kernel
-  have lamLo : ∀ i : Fin 7, 17179890320 ≤ (infos[i.1]'i.isLt).lamportsPtr.toNat := by decide +kernel
-  have lamNw : ∀ i : Fin 7, (infos[i.1]'i.isLt).lamportsPtr.toNat + 8 < 2 ^ 64 := by decide +kernel
-  have key := highKey agree (keyLo i) (keyNw i)
-  have own := highKey agree (ownLo i) (ownNw i)
-  have lam := highWord agree (lamLo i) (lamNw i)
-  have ex := executable agree q i inv
-  exact (specCongr sg wr ex key own lam rfl).trans (specAt i).symm
-
-private theorem specsFn : cSpecs = List.ofFn (fun i : Fin 7 => (cSpecs[i.1]'i.isLt)) := by rfl
+  have b0 := agree _ ((by decide +kernel : ∀ i : Fin 7,
+    17179890320 ≤ ((infos[i.1]'i.isLt).keyPtr - ABI.accKeyOffset).toNat) i)
+  have b3 := agree _ ((by decide +kernel : ∀ i : Fin 7,
+    17179890320 ≤ ((infos[i.1]'i.isLt).keyPtr - ABI.accKeyOffset + ABI.accIsExecutableOffset).toNat) i)
+  have hK : memReadPubkey u.mem (infos[i.1]'i.isLt).keyPtr =
+      memReadPubkey staged.mem (infos[i.1]'i.isLt).keyPtr :=
+    highKey agree ((by decide +kernel : ∀ i : Fin 7, 17179890320 ≤ (infos[i.1]'i.isLt).keyPtr.toNat) i)
+      ((by decide +kernel : ∀ i : Fin 7, (infos[i.1]'i.isLt).keyPtr.toNat + 32 < 2 ^ 64) i)
+  have hO : memReadPubkey u.mem (infos[i.1]'i.isLt).ownerPtr =
+      memReadPubkey staged.mem (infos[i.1]'i.isLt).ownerPtr :=
+    highKey agree ((by decide +kernel : ∀ i : Fin 7, 17179890320 ≤ (infos[i.1]'i.isLt).ownerPtr.toNat) i)
+      ((by decide +kernel : ∀ i : Fin 7, (infos[i.1]'i.isLt).ownerPtr.toNat + 32 < 2 ^ 64) i)
+  have hL : memReadU64 u.mem (infos[i.1]'i.isLt).lamportsPtr =
+      memReadU64 staged.mem (infos[i.1]'i.isLt).lamportsPtr :=
+    highWord agree ((by decide +kernel : ∀ i : Fin 7, 17179890320 ≤ (infos[i.1]'i.isLt).lamportsPtr.toNat) i)
+      ((by decide +kernel : ∀ i : Fin 7, (infos[i.1]'i.isLt).lamportsPtr.toNat + 8 < 2 ^ 64) i)
+  have hEq : cpiCalleeAccSpec u.mem inv0 (infoAt q i) =
+      cpiCalleeAccSpec staged.mem inv (infos[i.1]'i.isLt) := by
+    unfold cpiCalleeAccSpec
+    rw [sg, wr]
+    dsimp only [infoAt]
+    rw [b0, b3, hK, hO, hL]
+    rfl
+  exact hEq.trans (specAt i).symm
 
 private theorem normalized {u : SvmState} {inv : CpiInvocation} (agree : HighAgree u staged) (q : Ptr)
     (inf : inv.infos = infosAt q)
@@ -474,64 +376,9 @@ private theorem normalized {u : SvmState} {inv : CpiInvocation} (agree : HighAgr
   rw [resolve agree q inf metas]
   dsimp only
   rw [cpiCalleeAccSpecsOf_eq_map_of_nodup _ _ _ (infoKeys agree q)]
-  refine Eq.trans ?_ specsFn.symm
-  rw [infosFn, List.map_ofFn]
-  apply congrArg List.ofFn
-  funext i
-  exact specNormalized agree q inf metas priv i
-
-private theorem wordFromBytes (mem : Ptr → UInt8) (p : Ptr) (v : UInt64)
-    (bytes : ∀ k : Nat, k < 8 → mem (p + UInt64.ofNat k) = u64Byte v k) : memReadU64 mem p = v := by
-  apply u64ToLeBytes_injective
-  rw [← memReadBytes_8_eq_u64ToLeBytes]
-  apply List.ext_getElem?
-  intro k
-  by_cases hk : k < 8
-  · rw [getMemBytes mem p 8 k hk, getLeBytes v k hk, bytes k hk]
-  · rw [List.getElem?_eq_none (by
-      change 8 ≤ k
-      omega), List.getElem?_eq_none (by
-      change 8 ≤ k
-      omega)]
-
-private theorem opcode {u cs : SvmState} {inv : CpiInvocation} {pid : Pubkey}
-    (marshal : marshalCpiCalleeState pid u.mem inv = some cs)
-    (specs : cpiCalleeAccSpecs u.mem inv = cSpecs) (len : inv.dataLen = 9)
-    (bytes : memReadBytes u.mem inv.dataPtr 9 = [IxOp.depositCollateral] ++ u64ToLeBytes 1000) :
-    cs.readU8 (cix.ptr + 0) = IxOp.depositCollateral := by
-  have head := congrArg (fun xs : List UInt8 => xs[0]?) bytes
-  rw [getMemBytes u.mem inv.dataPtr 9 0 (by decide)] at head
-  change some (u.mem (inv.dataPtr + 0)) = some IxOp.depositCollateral at head
-  have source := Option.some.inj head
-  have copy := marshalCpiCalleeState_ix_byte marshal (off := 0) (by
-    rw [len]
-    decide)
-  rw [specs] at copy
-  change cs.readU8 (cix.ptr + 0) = u.mem (inv.dataPtr + 0) at copy
-  exact copy.trans source
-
-private theorem wireAmount {u cs : SvmState} {inv : CpiInvocation} {pid : Pubkey}
-    (marshal : marshalCpiCalleeState pid u.mem inv = some cs)
-    (specs : cpiCalleeAccSpecs u.mem inv = cSpecs) (len : inv.dataLen = 9)
-    (bytes : memReadBytes u.mem inv.dataPtr 9 = [IxOp.depositCollateral] ++ u64ToLeBytes 1000) :
-    cs.readU64 (cix.ptr + 1) = 1000 := by
-  apply wordFromBytes
-  intro k hk
-  have head := congrArg (fun xs : List UInt8 => xs[k + 1]?) bytes
-  rw [getMemBytes u.mem inv.dataPtr 9 (k + 1) (by omega)] at head
-  change some (u.mem (inv.dataPtr + UInt64.ofNat (k + 1))) = (u64ToLeBytes 1000)[k]? at head
-  rw [getLeBytes 1000 k hk] at head
-  have source := Option.some.inj head
-  have copy := marshalCpiCalleeState_ix_byte marshal (off := k + 1) (by
-    rw [len]
-    change k + 1 < 9
-    omega)
-  rw [specs] at copy
-  change cs.mem (cix.ptr + UInt64.ofNat (k + 1)) = u.mem (inv.dataPtr + UInt64.ofNat (k + 1)) at copy
-  have addr : cix.ptr + 1 + UInt64.ofNat k = cix.ptr + UInt64.ofNat (k + 1) := by
-    simpa only [Nat.add_comm, show UInt64.ofNat 1 = (1 : UInt64) from rfl] using addNat cix.ptr 1 k
-  rw [addr]
-  exact copy.trans source
+  change (List.ofFn (infoAt q)).map (cpiCalleeAccSpec u.mem inv) = List.ofFn (fun i : Fin 7 => (cSpecs[i.1]'i.isLt))
+  rw [List.map_ofFn]
+  exact congrArg List.ofFn (funext (specNormalized agree q inf metas priv))
 
 private def lay (table : SvmState) : CpiBufLayout :=
   depositLayout (table.stackSp - 1208) dex vaultPfl depositor token mint dexVault tokProg
@@ -541,12 +388,12 @@ private abbrev Wire (table u : SvmState) :=
     (lay table).entries (lay table).views
 
 private theorem wireInfos {table u : SvmState} (frame : SymFrame (fun _ => False) sPost table)
-    (spec : Wire table u) : ((lay table).call.inv u).infos = infosAt (lay table).call.infosPtr := by
-  exact spec.infos.trans ((infosAgree (tableHigh frame) _).trans (expectedActual _))
+    (spec : Wire table u) : ((lay table).call.inv u).infos = infosAt (lay table).call.infosPtr :=
+  spec.infos.trans ((infosAgree (tableHigh frame) _).trans (expectedActual _))
 
 private theorem wireMetas {table u : SvmState} (spec : Wire table u) :
     decodeCpiMetas u.mem ((lay table).call.inv u).metasPtr ((lay table).call.inv u).metasLen.toNat =
-      List.ofFn metaAt := spec.metas.trans metasFn
+      List.ofFn metaAt := spec.metas
 
 private theorem wireSpecs {table u : SvmState} (frame : SymFrame (fun _ => False) sPost table)
     (step : MathSpecs.StackStep sPost table 56) (spec : Wire table u)
@@ -554,50 +401,28 @@ private theorem wireSpecs {table u : SvmState} (frame : SymFrame (fun _ => False
     cpiCalleeAccSpecs u.mem ((lay table).call.inv u) = cSpecs :=
   normalized (wireHigh frame step spec) _ (wireInfos frame spec) (wireMetas spec) priv
 
-private theorem infoBound {table u : SvmState} (spec : Wire table u) :
-    (lay table).call.infosPtr.toNat + 392 ≤ STACK_MEM_HI.toNat := spec.infosEnd
-
-private theorem readKeyState (s : SvmState) (p : Ptr) : readPubkey s p = memReadPubkey s.mem p := rfl
-
-private theorem actualProgram : readPubkey staged perc.keyPtr = percKey := by
-  have addr : inv.progKeyPtr = perc.keyPtr := rfl
-  have key := programKey
-  rw [addr] at key
-  exact (readKeyState staged perc.keyPtr).trans key
-
 private theorem tableProgram {table : SvmState} (frame : SymFrame (fun _ => False) sPost table) :
     accKey table perc = percKey := by
-  have actual : readPubkey staged perc.keyPtr = percKey := actualProgram
-  exact (highKey (tableHigh frame) (by decide) (by decide)).trans actual
+  have hp : perc.keyPtr = inv.progKeyPtr := by decide +kernel
+  change memReadPubkey table.mem perc.keyPtr = percKey
+  rw [hp]
+  exact (highKey (tableHigh frame) (by decide +kernel) (by decide +kernel)).trans programKey
 
 private theorem tableHi {table : SvmState} (step : MathSpecs.StackStep sPost table 56) :
     table.stackSp.toNat ≤ STACK_MEM_HI.toNat :=
   Nat.le_trans (Nat.le_trans step.2 prefixFrame.spLe) (by decide)
 
-private theorem linkedHandler {table u : SvmState} (frame : SymFrame (fun _ => False) sPost table)
-    (tailMeta : SplTransport.TailMeta sPost table) (spec : Wire table u) :
-    u.cpiHandler = calleeLinkedProgramCpiHandler (accKey table perc) Core.dispatch defaultCpiHandler := by
-  rw [tableProgram frame]
-  exact spec.handler.trans (tailMeta.1.trans handlerPost)
-
 private theorem wireProgramKey {table u : SvmState} (step : MathSpecs.StackStep sPost table 56) (spec : Wire table u) :
-    memReadPubkey u.mem ((lay table).call.inv u).progKeyPtr = accKey table perc := by
-  apply spec.programKey
-  · constructor
-    all_goals decide +kernel
-  · exact tableHi step
-
-private theorem wireProgram {table u : SvmState} (step : MathSpecs.StackStep sPost table 56) (spec : Wire table u) :
-    isProgInv (accKey table perc) u.mem ((lay table).call.inv u) :=
-  (isProgInv_iff_readPubkey _ u _).mpr (wireProgramKey step spec)
+    memReadPubkey u.mem ((lay table).call.inv u).progKeyPtr = accKey table perc :=
+  spec.programKey (by constructor
+                      all_goals decide +kernel) (tableHi step)
 
 private theorem mode {table u : SvmState} (frame : SymFrame (fun _ => False) sPost table)
     (step : MathSpecs.StackStep sPost table 56) (cfg : CpiStaging.CfgKept sPost table)
     (stagedCfg : CpiStaging.CfgKept table u) (spec : Wire table u) :
     cpiModeOf u ((lay table).call.inv u) = .committed := by
-  have key := (wireProgramKey step spec).trans (tableProgram frame)
   have bytes : memReadBytes u.mem ((lay table).call.inv u).progKeyPtr 32 = pubkeyToBytes percKey := by
-    rw [memReadBytes_32_eq_pubkeyToBytes_mem, key]
+    rw [memReadBytes_32_eq_pubkeyToBytes_mem, wireProgramKey step spec, tableProgram frame]
   unfold cpiModeOf
   rw [stagedCfg.2.2, cfg.2.2, linkedPost, bytes]
   decide +kernel
@@ -614,10 +439,36 @@ private theorem inputsFromWire {table u cs : SvmState} (frame : SymFrame (fun _ 
   have specs := wireSpecs frame step spec priv
   have hv := marshaledValid marshal
   rw [specs, spec.dataLen] at hv
-  have fields := marshalCpiCalleeState_fields marshal
-  have op := opcode marshal specs spec.dataLen bytes
-  have amount := wireAmount marshal specs spec.dataLen bytes
-  refine ⟨inputs hv fields.2.2.1 op, ?_, amount⟩
+  have copyAt (n : Nat) (hn : n < 9) : cs.mem (cix.ptr + UInt64.ofNat n) =
+      u.mem (((lay table).call.inv u).dataPtr + UInt64.ofNat n) := by
+    have h9 : n < ((lay table).call.inv u).dataLen.toNat := by
+      rw [spec.dataLen]
+      exact hn
+    have c := marshalCpiCalleeState_ix_byte marshal (off := n) h9
+    rw [specs] at c
+    exact c
+  have op : cs.readU8 (cix.ptr + 0) = IxOp.depositCollateral := by
+    have head := congrArg (fun xs : List UInt8 => xs[0]?) bytes
+    rw [getMemBytes _ _ 9 0 (by decide)] at head
+    exact (copyAt 0 (by decide)).trans (Option.some.inj head)
+  have amount : cs.readU64 (cix.ptr + 1) = 1000 := by
+    apply u64ToLeBytes_injective
+    rw [← memReadU64_eq_readU64, ← memReadBytes_8_eq_u64ToLeBytes]
+    apply List.ext_getElem?
+    intro k
+    by_cases hk : k < 8
+    · rw [getMemBytes cs.mem (cix.ptr + 1) 8 k hk, getLeBytes 1000 k hk]
+      have head := congrArg (fun xs : List UInt8 => xs[k + 1]?) bytes
+      rw [getMemBytes _ _ 9 (k + 1) (by omega)] at head
+      change some (u.mem (((lay table).call.inv u).dataPtr + UInt64.ofNat (k + 1))) = (u64ToLeBytes 1000)[k]? at head
+      rw [getLeBytes 1000 k hk] at head
+      have addr : cix.ptr + 1 + UInt64.ofNat k = cix.ptr + UInt64.ofNat (k + 1) := by
+        simpa only [Nat.add_comm, show UInt64.ofNat 1 = (1 : UInt64) from rfl] using addNat cix.ptr 1 k
+      rw [addr, copyAt (k + 1) (by omega), Option.some.inj head]
+    · rw [List.getElem?_eq_none (by change 8 ≤ k
+                                    omega), List.getElem?_eq_none (by change 8 ≤ k
+                                                                      omega)]
+  refine ⟨inputs hv (marshalCpiCalleeState_fields marshal).2.2.1 op, ?_, amount⟩
   change cpfl = accPtr ACC_MEM_LO (cpiCalleeAccSpecs u.mem ((lay table).call.inv u)) 1
   rw [specs]
   exact account1.symm
@@ -646,19 +497,6 @@ private def FixedOutside (info : CpiAccountInfo) (p len : Ptr) : Prop :=
   spansDisjoint info.ownerPtr 32 p len ∧ spansDisjoint (info.lamportsPtr + 8) 8 p len ∧
     spansDisjoint info.dataPtr info.dataLen p len ∧ spansDisjoint info.lamportsPtr 8 p len
 
-private theorem headerFixed (q : Ptr) (j : Fin 7) (ne : j.1 ≠ 1) : FixedOutside (infoAt q j) vaultPfl 88 := by
-  have h : ∀ j : Fin 7, j.1 ≠ 1 → FixedOutside (infos[j.1]'j.isLt) vaultPfl 88 := by
-    unfold FixedOutside spansDisjoint
-    decide +kernel
-  exact h j ne
-
-private theorem dataFixed (q : Ptr) (j : Fin 7) (ne : j.1 ≠ 1) :
-    FixedOutside (infoAt q j) vaultPfl.dataPtr PflOff.size := by
-  have h : ∀ j : Fin 7, j.1 ≠ 1 → FixedOutside (infos[j.1]'j.isLt) vaultPfl.dataPtr PflOff.size := by
-    unfold FixedOutside spansDisjoint
-    decide +kernel
-  exact h j ne
-
 private theorem outsideInfo {q p len : Ptr} {j : Fin 7} (bound : q.toNat + 392 ≤ STACK_MEM_HI.toNat)
     (lo : STACK_MEM_HI.toNat ≤ p.toNat) (fixed : FixedOutside (infoAt q j) p len) :
     OutsideInfo (infoAt q j) p len :=
@@ -666,96 +504,56 @@ private theorem outsideInfo {q p len : Ptr} {j : Fin 7} (bound : q.toNat + 392 �
 
 private theorem headerOutside {q : Ptr} (bound : q.toNat + 392 ≤ STACK_MEM_HI.toNat) (j : Fin 7) (ne : j.1 ≠ 1) :
     OutsideInfo (infoAt q j) vaultPfl 88 :=
-  outsideInfo bound (by decide) (headerFixed q j ne)
+  outsideInfo bound (by decide) ((by
+    unfold FixedOutside spansDisjoint
+    decide +kernel : ∀ j : Fin 7, j.1 ≠ 1 → FixedOutside (infos[j.1]'j.isLt) vaultPfl 88) j ne)
 
 private theorem dataOutside {q : Ptr} (bound : q.toNat + 392 ≤ STACK_MEM_HI.toNat) (j : Fin 7) (ne : j.1 ≠ 1) :
     OutsideInfo (infoAt q j) vaultPfl.dataPtr PflOff.size :=
-  outsideInfo bound (by decide) (dataFixed q j ne)
-
-private theorem prefixFixed (q : Ptr) : FixedOutside (infoAt q ⟨1, by decide⟩) vaultPfl 40 := by
-  change FixedOutside (infos[1]'(by decide)) vaultPfl 40
-  unfold FixedOutside spansDisjoint
-  decide +kernel
+  outsideInfo bound (by decide) ((by
+    unfold FixedOutside spansDisjoint
+    decide +kernel : ∀ j : Fin 7, j.1 ≠ 1 → FixedOutside (infos[j.1]'j.isLt) vaultPfl.dataPtr PflOff.size) j ne)
 
 private theorem prefixOutside {q : Ptr} (bound : q.toNat + 392 ≤ STACK_MEM_HI.toNat) :
     OutsideInfo (infoAt q ⟨1, by decide⟩) vaultPfl 40 :=
-  outsideInfo bound (by decide) (prefixFixed q)
-
-private def full (mem : Ptr → UInt8) (inv : CpiInvocation) (ct : SvmState) (q : Ptr) : Ptr → UInt8 :=
-  commitOneCpiAccount mem inv ct (cA 6) (infoAt q ⟨6, by decide⟩)
-    (commitOneCpiAccount mem inv ct (cA 5) (infoAt q ⟨5, by decide⟩)
-    (commitOneCpiAccount mem inv ct (cA 4) (infoAt q ⟨4, by decide⟩)
-    (commitOneCpiAccount mem inv ct (cA 3) (infoAt q ⟨3, by decide⟩)
-    (commitOneCpiAccount mem inv ct (cA 2) (infoAt q ⟨2, by decide⟩)
-    (commitOneCpiAccount mem inv ct (cA 1) (infoAt q ⟨1, by decide⟩)
-    (commitOneCpiAccount mem inv ct (cA 0) (infoAt q ⟨0, by decide⟩) (mem)))))))
+  outsideInfo bound (by decide) (by
+    change FixedOutside (infos[1]'(by decide)) vaultPfl 40
+    unfold FixedOutside spansDisjoint
+    decide +kernel)
 
 private def model (mem : Ptr → UInt8) (inv : CpiInvocation) (ct : SvmState) (q : Ptr) : Ptr → UInt8 :=
   commitOneCpiAccount mem inv ct (cA 5) (infoAt q ⟨5, by decide⟩)
     (commitOneCpiAccount mem inv ct (cA 3) (infoAt q ⟨3, by decide⟩)
     (commitOneCpiAccount mem inv ct (cA 1) (infoAt q ⟨1, by decide⟩)
-    (commitOneCpiAccount mem inv ct (cA 0) (infoAt q ⟨0, by decide⟩) (mem))))
-
-private theorem wireSpecsOf {mem : Ptr → UInt8} {inv : CpiInvocation} {q : Ptr}
-    (res : resolveCpiInfos mem inv = some (infosAt q)) (specs : cpiCalleeAccSpecs mem inv = cSpecs) :
-    cpiCalleeAccSpecsOf mem inv (infosAt q) = cSpecs := by
-  unfold cpiCalleeAccSpecs at specs
-  rw [res] at specs
-  exact specs
-
-private theorem wireFullEq {mem : Ptr → UInt8} {inv : CpiInvocation} {q : Ptr}
-    (res : resolveCpiInfos mem inv = some (infosAt q)) (specs : cpiCalleeAccSpecs mem inv = cSpecs)
-    (ct : SvmState) : commitCpiCalleeWritable mem inv ct = full mem inv ct q := by
-  unfold commitCpiCalleeWritable
-  rw [res]
-  dsimp only
-  rw [wireSpecsOf res specs]
-  exact expand mem inv ct
-    (infoAt q ⟨0, by decide⟩)
-    (infoAt q ⟨1, by decide⟩)
-    (infoAt q ⟨2, by decide⟩)
-    (infoAt q ⟨3, by decide⟩)
-    (infoAt q ⟨4, by decide⟩)
-    (infoAt q ⟨5, by decide⟩)
-    (infoAt q ⟨6, by decide⟩)
-    (cSpecs[0]'(by decide))
-    (cSpecs[1]'(by decide))
-    (cSpecs[2]'(by decide))
-    (cSpecs[3]'(by decide))
-    (cSpecs[4]'(by decide))
-    (cSpecs[5]'(by decide))
-    (cSpecs[6]'(by decide))
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+    (commitOneCpiAccount mem inv ct (cA 0) (infoAt q ⟨0, by decide⟩) mem)))
 
 private theorem wireCommitEq {mem : Ptr → UInt8} {inv : CpiInvocation} {q : Ptr}
     (res : resolveCpiInfos mem inv = some (infosAt q)) (specs : cpiCalleeAccSpecs mem inv = cSpecs)
     (wr : ∀ i : Fin 7, cpiMetaAllowsWrite mem inv (infoAt q i) = (metaAt i).isWritable)
     (ct : SvmState) : commitCpiCalleeWritable mem inv ct = model mem inv ct q := by
-  have ro2 : cpiMetaAllowsWrite mem inv (infoAt q ⟨2, by decide⟩) = false :=
-    (wr ⟨2, by decide⟩).trans (by rfl)
-  have ro4 : cpiMetaAllowsWrite mem inv (infoAt q ⟨4, by decide⟩) = false :=
-    (wr ⟨4, by decide⟩).trans (by rfl)
-  have ro6 : cpiMetaAllowsWrite mem inv (infoAt q ⟨6, by decide⟩) = false :=
-    (wr ⟨6, by decide⟩).trans (by rfl)
-  rw [wireFullEq res specs]
-  unfold full
-  rw [oneReadOnly ro6, oneReadOnly ro4, oneReadOnly ro2]
+  have hOf : cpiCalleeAccSpecsOf mem inv (infosAt q) = cSpecs := by
+    unfold cpiCalleeAccSpecs at specs
+    rw [res] at specs
+    exact specs
+  unfold commitCpiCalleeWritable
+  rw [res]
+  dsimp only
+  have hcs : cSpecs = [cSpecs[0]'(by decide), cSpecs[1]'(by decide), cSpecs[2]'(by decide),
+      cSpecs[3]'(by decide), cSpecs[4]'(by decide), cSpecs[5]'(by decide), cSpecs[6]'(by decide)] := rfl
+  have his : infosAt q = [infoAt q ⟨0, by decide⟩, infoAt q ⟨1, by decide⟩, infoAt q ⟨2, by decide⟩,
+      infoAt q ⟨3, by decide⟩, infoAt q ⟨4, by decide⟩, infoAt q ⟨5, by decide⟩, infoAt q ⟨6, by decide⟩] := rfl
+  rw [hOf, hcs, his, expand mem inv ct (infoAt q ⟨0, by decide⟩) (infoAt q ⟨1, by decide⟩) (infoAt q ⟨2, by decide⟩)
+    (infoAt q ⟨3, by decide⟩) (infoAt q ⟨4, by decide⟩) (infoAt q ⟨5, by decide⟩) (infoAt q ⟨6, by decide⟩)
+    (cSpecs[0]'(by decide)) (cSpecs[1]'(by decide)) (cSpecs[2]'(by decide)) (cSpecs[3]'(by decide))
+    (cSpecs[4]'(by decide)) (cSpecs[5]'(by decide)) (cSpecs[6]'(by decide))
+    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide),
+    ← hcs, oneReadOnly ((wr ⟨6, by decide⟩).trans rfl), oneReadOnly ((wr ⟨4, by decide⟩).trans rfl),
+    oneReadOnly ((wr ⟨2, by decide⟩).trans rfl)]
   rfl
 
-private theorem nondupEq {xs : List SerializedAccSpec} (eq : xs = cSpecs) {j : Nat} {hj : j < xs.length} :
-    (xs[j]'hj).isDup = false := by
-  subst xs
-  exact nondup ⟨j, hj⟩
-
-private theorem atInfo (q : Ptr) (j : Fin 7) (hj : j.1 < (infosAt q).length) :
-    ((infosAt q)[j.1]'hj) = infoAt q j := by
-  apply Option.some.inj
-  exact (List.getElem?_eq_getElem hj).symm.trans (infoIndex q j)
-
-private theorem dataInside (off : Nat) (fit : off < PflOff.size.toNat) :
-    inSpan vaultPfl.dataPtr PflOff.size (vaultPfl.dataPtr + UInt64.ofNat off) := by
-  change vaultPfl.dataPtr.toNat ≤ _ ∧ _ < vaultPfl.dataPtr.toNat + PflOff.size.toNat
-  have nw : vaultPfl.dataPtr.toNat + PflOff.size.toNat < 2 ^ 64 := by decide +kernel
+private theorem addInside {p len : Ptr} (nw : p.toNat + len.toNat < 2 ^ 64) (k : Nat) (hk : k < len.toNat) :
+    inSpan p len (p + UInt64.ofNat k) := by
+  change p.toNat ≤ _ ∧ _ < p.toNat + len.toNat
   rw [u64_add_ofNat_toNat_noWrap (by omega)]
   omega
 
@@ -773,17 +571,25 @@ private theorem laterStrong {q : Ptr} (bound : q.toNat + 392 ≤ STACK_MEM_HI.to
     ¬ inSpanNat ((infosAt q)[j]'hj).dataPtr ((infosAt q)[j]'hj).dataLen.toNat
       (vaultPfl.dataPtr + UInt64.ofNat off) ∧
     ¬ inSpan ((infosAt q)[j]'hj).lamportsPtr 8 (vaultPfl.dataPtr + UInt64.ofNat off) := by
-  have jlt : j < 7 := hj
-  let jj : Fin 7 := ⟨j, jlt⟩
-  rw [atInfo q jj hj]
-  have out := dataOutside bound jj (by
+  have hAt : (infosAt q)[j]'hj = infoAt q ⟨j, hj⟩ := by
+    match j, hj with
+    | 0, _ => rfl
+    | 1, _ => rfl
+    | 2, _ => rfl
+    | 3, _ => rfl
+    | 4, _ => rfl
+    | 5, _ => rfl
+    | 6, _ => rfl
+    | _ + 7, hj =>
+      have : (infosAt q).length = 7 := rfl
+      omega
+  rw [hAt]
+  have out := dataOutside bound ⟨j, hj⟩ (by
     change j ≠ 1
     omega)
-  have inside := dataInside off fit
-  exact ⟨not_inSpan_of_spansDisjoint out.1 inside,
-    not_inSpan_of_spansDisjoint out.2.1 inside,
-    not_inSpan_of_spansDisjoint out.2.2.1 inside,
-    not_inSpan_of_spansDisjoint out.2.2.2.1 inside,
+  have inside := addInside (p := vaultPfl.dataPtr) (len := PflOff.size) (by decide +kernel) off fit
+  exact ⟨not_inSpan_of_spansDisjoint out.1 inside, not_inSpan_of_spansDisjoint out.2.1 inside,
+    not_inSpan_of_spansDisjoint out.2.2.1 inside, not_inSpan_of_spansDisjoint out.2.2.2.1 inside,
     not_inSpan_of_spansDisjoint out.2.2.2.2 inside⟩
 
 private def geometry {mem : Ptr → UInt8} {inv : CpiInvocation} {q : Ptr}
@@ -796,8 +602,12 @@ private def geometry {mem : Ptr → UInt8} {inv : CpiInvocation} {q : Ptr}
   index := by
     change 1 < 7
     decide
-  dataPtr := by rfl
-  nonDup := nondupEq specs
+  dataPtr := rfl
+  nonDup := by
+    have h := congrArg (fun xs : List SerializedAccSpec => xs[1]?.map SerializedAccSpec.isDup) specs
+    rw [List.getElem?_eq_getElem (l := cpiCalleeAccSpecs mem inv) _,
+      List.getElem?_eq_getElem (l := cSpecs) (by decide)] at h
+    exact (Option.some.inj h).trans (nondup ⟨1, by decide⟩)
   writable := wr
   owned := owned
   sourceBound := by
@@ -809,38 +619,22 @@ private def geometry {mem : Ptr → UInt8} {inv : CpiInvocation} {q : Ptr}
   fit := by
     change 88 + 8 ≤ 976
     decide
-  selfLam := by
-    intro k hk
-    change ¬ inSpan (infoAt q ⟨1, by decide⟩).lamportsPtr 8
-      (vaultPfl.dataPtr + UInt64.ofNat (PflOff.capital.toNat + k))
-    apply not_inSpan_of_spansDisjoint (selfLamSep q)
-    apply dataInside
-    change 88 + k < 976
-    omega
-  later := by
-    intro j hj after _ _ k hk
-    change ¬ inSpanNat ((infosAt q)[j]'hj).ownerPtr 32
-        (vaultPfl.dataPtr + UInt64.ofNat (PflOff.capital.toNat + k)) ∧ _
-    exact laterStrong bound j hj after (PflOff.capital.toNat + k) (by
+  selfLam := fun k hk =>
+    not_inSpan_of_spansDisjoint (selfLamSep q) (addInside (p := vaultPfl.dataPtr) (len := PflOff.size)
+      (by decide +kernel) (PflOff.capital.toNat + k) (by
+        change 88 + k < 976
+        omega))
+  later := fun j hj after _ _ k hk =>
+    laterStrong bound j hj after (PflOff.capital.toNat + k) (by
       change 88 + k < 976
       omega)
   allFit := by
     change 976 ≤ 976
     decide
-  selfLamAll := by
-    intro off fit
-    change ¬ inSpan (infoAt q ⟨1, by decide⟩).lamportsPtr 8 (vaultPfl.dataPtr + UInt64.ofNat off)
-    exact not_inSpan_of_spansDisjoint (selfLamSep q) (dataInside off fit)
-  laterAll := by
-    intro j hj after _ _ off fit
-    change ¬ inSpanNat ((infosAt q)[j]'hj).ownerPtr 32 (vaultPfl.dataPtr + UInt64.ofNat off) ∧ _
-    exact laterStrong bound j hj after off fit
-
-private theorem addInside {p len : Ptr} (nw : p.toNat + len.toNat < 2 ^ 64) (k : Nat) (hk : k < len.toNat) :
-    inSpan p len (p + UInt64.ofNat k) := by
-  change p.toNat ≤ _ ∧ _ < p.toNat + len.toNat
-  rw [u64_add_ofNat_toNat_noWrap (by omega)]
-  omega
+  selfLamAll := fun off fit =>
+    not_inSpan_of_spansDisjoint (selfLamSep q) (addInside (p := vaultPfl.dataPtr) (len := PflOff.size)
+      (by decide +kernel) off fit)
+  laterAll := fun j hj after _ _ off fit => laterStrong bound j hj after off fit
 
 private theorem offsetSplit (p : Ptr) (n a : Nat) (ha : a ≤ n) :
     p + UInt64.ofNat n = p + UInt64.ofNat a + UInt64.ofNat (n - a) := by
@@ -850,10 +644,8 @@ private theorem outsideByte {orig cur : Ptr → UInt8} {inv : CpiInvocation} {ct
     {slot x p len : Ptr} {info : CpiAccountInfo}
     (out : OutsideInfo info p len) (inside : inSpan p len x) :
     commitOneCpiAccount orig inv ct slot info cur x = cur x :=
-  oneOutside (not_inSpan_of_spansDisjoint out.1 inside)
-    (not_inSpan_of_spansDisjoint out.2.1 inside)
-    (not_inSpan_of_spansDisjoint out.2.2.1 inside)
-    (not_inSpan_of_spansDisjoint out.2.2.2.1 inside)
+  oneOutside (not_inSpan_of_spansDisjoint out.1 inside) (not_inSpan_of_spansDisjoint out.2.1 inside)
+    (not_inSpan_of_spansDisjoint out.2.2.1 inside) (not_inSpan_of_spansDisjoint out.2.2.2.1 inside)
     (not_inSpan_of_spansDisjoint out.2.2.2.2 inside)
 
 private def inner (mem : Ptr → UInt8) (inv : CpiInvocation) (ct : SvmState) (q : Ptr) : Ptr → UInt8 :=
@@ -868,132 +660,9 @@ private theorem outerEq (mem : Ptr → UInt8) (inv : CpiInvocation) (ct : SvmSta
   rw [outsideByte (headerOutside bound ⟨5, by decide⟩ (by decide)) inside,
     outsideByte (headerOutside bound ⟨3, by decide⟩ (by decide)) inside]
 
-private theorem headerPrefix (mem : Ptr → UInt8) (inv : CpiInvocation) (ct : SvmState) {q : Ptr}
-    (bound : q.toNat + 392 ≤ STACK_MEM_HI.toNat) (n : Nat) (hn : n < 40) :
-    model mem inv ct q (vaultPfl + UInt64.ofNat n) = mem (vaultPfl + UInt64.ofNat n) := by
-  rw [outerEq mem inv ct bound n (by omega)]
-  unfold inner
-  have inside40 := addInside (p := vaultPfl) (len := 40) (by decide) n hn
-  have inside88 := addInside (p := vaultPfl) (len := 88) (by decide) n (by
-    change n < 88
-    omega)
-  rw [outsideByte (prefixOutside bound) inside40,
-    outsideByte (headerOutside bound ⟨0, by decide⟩ (by decide)) inside88]
-
-private theorem ownerFixed (q : Ptr) :
-    spansDisjoint ((infoAt q ⟨1, by decide⟩).lamportsPtr + 8) 8 (infoAt q ⟨1, by decide⟩).ownerPtr 32 ∧
-    spansDisjoint (infoAt q ⟨1, by decide⟩).dataPtr (infoAt q ⟨1, by decide⟩).dataLen
-      (infoAt q ⟨1, by decide⟩).ownerPtr 32 ∧
-    spansDisjoint (infoAt q ⟨1, by decide⟩).lamportsPtr 8 (infoAt q ⟨1, by decide⟩).ownerPtr 32 := by
-  change spansDisjoint ((infos[1]'(by decide)).lamportsPtr + 8) 8 (infos[1]'(by decide)).ownerPtr 32 ∧
-    spansDisjoint (infos[1]'(by decide)).dataPtr (infos[1]'(by decide)).dataLen
-      (infos[1]'(by decide)).ownerPtr 32 ∧
-    spansDisjoint (infos[1]'(by decide)).lamportsPtr 8 (infos[1]'(by decide)).ownerPtr 32
-  unfold spansDisjoint
-  decide +kernel
-
-private theorem owner (mem : Ptr → UInt8) (inv : CpiInvocation) (ct : SvmState) {q : Ptr}
-    (bound : q.toNat + 392 ≤ STACK_MEM_HI.toNat)
-    (wr : cpiMetaAllowsWrite mem inv (infoAt q ⟨1, by decide⟩) = true)
-    (n : Nat) (lo : 40 ≤ n) (hi : n < 72) :
-    model mem inv ct q (vaultPfl + UInt64.ofNat n) = ct.mem (cA 1 + UInt64.ofNat n) := by
-  rw [outerEq mem inv ct bound n (by omega)]
-  have addr : vaultPfl + UInt64.ofNat n =
-      (infoAt q ⟨1, by decide⟩).ownerPtr + UInt64.ofNat (n - 40) := by
-    change vaultPfl + UInt64.ofNat n = vaultPfl + UInt64.ofNat 40 + UInt64.ofNat (n - 40)
-    exact offsetSplit _ _ _ lo
-  have src : cA 1 + ABI.accOwnerOffset + UInt64.ofNat (n - 40) = cA 1 + UInt64.ofNat n := by
-    change cA 1 + UInt64.ofNat 40 + UInt64.ofNat (n - 40) = cA 1 + UInt64.ofNat n
-    exact (offsetSplit _ _ _ lo).symm
-  have inside := addInside (p := (infoAt q ⟨1, by decide⟩).ownerPtr) (len := 32)
-    (by
-      change 17179921672 + 32 < 2 ^ 64
-      decide) (n - 40) (by
-      change n - 40 < 32
-      omega)
-  have fixed := ownerFixed q
-  have low := infoLow (j := ⟨1, by decide⟩) (p := (infoAt q ⟨1, by decide⟩).ownerPtr) (len := 32)
-    bound (by
-      change STACK_MEM_HI.toNat ≤ (vaultPfl + 40).toNat
-      decide)
-  have byte := oneOwnerByte (ct := ct) (slot := cA 1)
-    (cur := commitOneCpiAccount mem inv ct (cA 0) (infoAt q ⟨0, by decide⟩) mem)
-    wr (show n - 40 < 32 from by omega) (by
-      change 17179921672 + 32 ≤ 2 ^ 64
-      decide)
-    (not_inSpan_of_spansDisjoint low inside)
-    (not_inSpan_of_spansDisjoint fixed.1 inside)
-    (not_inSpan_of_spansDisjoint fixed.2.1 inside)
-    (not_inSpan_of_spansDisjoint fixed.2.2 inside)
-  unfold inner
-  rw [addr]
-  exact byte.trans (congrArg ct.mem src)
-
 private theorem byteOfWord {m n : Ptr → UInt8} {p q : Ptr} (word : memReadU64 m p = memReadU64 n q)
     (k : Nat) (hk : k < 8) : m (p + UInt64.ofNat k) = n (q + UInt64.ofNat k) :=
   (readByte m p k hk).symm.trans ((congrArg (fun v => u64Byte v k) word).trans (readByte n q k hk))
-
-private theorem headerLamports (mem : Ptr → UInt8) (inv : CpiInvocation) (ct : SvmState) {q : Ptr}
-    (bound : q.toNat + 392 ≤ STACK_MEM_HI.toNat)
-    (wr : cpiMetaAllowsWrite mem inv (infoAt q ⟨1, by decide⟩) = true)
-    (n : Nat) (lo : 72 ≤ n) (hi : n < 80) :
-    model mem inv ct q (vaultPfl + UInt64.ofNat n) = ct.mem (cA 1 + UInt64.ofNat n) := by
-  rw [outerEq mem inv ct bound n (by omega)]
-  have word := oneLamRead (ct := ct) (slot := cA 1)
-    (cur := commitOneCpiAccount mem inv ct (cA 0) (infoAt q ⟨0, by decide⟩) mem)
-    wr (by
-      change 17179921704 + 8 ≤ 2 ^ 64
-      decide)
-  have byte := byteOfWord (n := ct.mem) word (n - 72) (by omega)
-  have addr : vaultPfl + UInt64.ofNat n =
-      (infoAt q ⟨1, by decide⟩).lamportsPtr + UInt64.ofNat (n - 72) := by
-    change vaultPfl + UInt64.ofNat n = vaultPfl + UInt64.ofNat 72 + UInt64.ofNat (n - 72)
-    exact offsetSplit _ _ _ lo
-  have src : cA 1 + ABI.accLamportsOffset + UInt64.ofNat (n - 72) = cA 1 + UInt64.ofNat n := by
-    change cA 1 + UInt64.ofNat 72 + UInt64.ofNat (n - 72) = cA 1 + UInt64.ofNat n
-    exact (offsetSplit _ _ _ lo).symm
-  unfold inner
-  rw [addr]
-  exact byte.trans (congrArg ct.mem src)
-
-private theorem slotLength (mem : Ptr → UInt8) (inv : CpiInvocation) (ct : SvmState) {q : Ptr}
-    (bound : q.toNat + 392 ≤ STACK_MEM_HI.toNat)
-    (wr : cpiMetaAllowsWrite mem inv (infoAt q ⟨1, by decide⟩) = true)
-    (n : Nat) (lo : 80 ≤ n) (hi : n < 88) :
-    model mem inv ct q (vaultPfl + UInt64.ofNat n) = ct.mem (cA 1 + UInt64.ofNat n) := by
-  rw [outerEq mem inv ct bound n hi]
-  have word := oneSlotLenWord (ct := ct) (slot := cA 1)
-    (cur := commitOneCpiAccount mem inv ct (cA 0) (infoAt q ⟨0, by decide⟩) mem)
-    wr (by
-      change 17179921712 + 8 ≤ 2 ^ 64
-      decide) (by
-      change spansDisjoint 17179921720 976 17179921712 8 ∧
-        spansDisjoint 17179921704 8 17179921712 8
-      unfold spansDisjoint
-      decide +kernel)
-  have byte := byteOfWord (n := ct.mem) word (n - 80) (by omega)
-  have addr : vaultPfl + UInt64.ofNat n =
-      (infoAt q ⟨1, by decide⟩).lamportsPtr + 8 + UInt64.ofNat (n - 80) := by
-    change vaultPfl + UInt64.ofNat n = vaultPfl + UInt64.ofNat 80 + UInt64.ofNat (n - 80)
-    exact offsetSplit _ _ _ lo
-  have src : cA 1 + ABI.accDataLenOffset + UInt64.ofNat (n - 80) = cA 1 + UInt64.ofNat n := by
-    change cA 1 + UInt64.ofNat 80 + UInt64.ofNat (n - 80) = cA 1 + UInt64.ofNat n
-    exact (offsetSplit _ _ _ lo).symm
-  unfold inner
-  rw [addr]
-  exact byte.trans (congrArg ct.mem src)
-
-private theorem headerFacts {cs : SvmState}
-    (hv : ValidSerializedInput cs ACC_MEM_LO cSpecs 9) (i : Fin 7) :
-    readPubkey cs (cA i.1 + 40) = (cSpecs[i.1]'i.isLt).owner ∧
-    cs.readU64 (cA i.1 + 72) = (cSpecs[i.1]'i.isLt).lamports ∧
-    cs.readU64 (cA i.1 + 80) = (cSpecs[i.1]'i.isLt).dataLen := by
-  have h := hv.slotsValid i.1 i.isLt
-  rw [ValidAccSlot, nondup i] at h
-  exact ⟨h.2.2.2.2.2.1, h.2.2.2.2.2.2.1, h.2.2.2.2.2.2.2.1⟩
-
-private theorem readWordState (s : SvmState) (p : Ptr) :
-    s.readU64 p = memReadU64 s.mem p := rfl
 
 private theorem headerSource {table u cs : SvmState}
     (frame : SymFrame (fun _ => False) sPost table)
@@ -1005,35 +674,28 @@ private theorem headerSource {table u cs : SvmState}
   have specs := wireSpecs frame step spec priv
   have hv := marshaledValid marshal
   rw [specs, spec.dataLen] at hv
-  have h := headerFacts hv ⟨1, by decide⟩
-  simp only [readWordState, readKeyState] at h
+  have hs := hv.slotsValid 1 (by decide)
+  have hnd1 : (cSpecs[1]'(by decide)).isDup = false := nondup ⟨1, by decide⟩
+  rw [ValidAccSlot, hnd1] at hs
+  simp only [Bool.false_eq_true, ↓reduceIte] at hs
   have agree := wireHigh frame step spec
   by_cases own : n < 72
-  · have source := highKey agree (p := vaultPfl + 40) (by decide) (by decide)
-    simp only [readKeyState] at source
-    have initial := ownerInitial ⟨1, by decide⟩
-    change memReadPubkey staged.mem (vaultPfl + 40) = (cSpecs[1]'(by decide)).owner at initial
-    have key : memReadPubkey cs.mem (cA 1 + 40) = memReadPubkey u.mem (vaultPfl + 40) :=
-      h.1.trans (source.trans initial).symm
+  · have key : memReadPubkey cs.mem (cA 1 + 40) = memReadPubkey u.mem (vaultPfl + 40) :=
+      hs.2.2.2.2.2.1.trans ((highKey agree (p := vaultPfl + 40) (by decide) (by decide)).trans
+        (ownerInitial ⟨1, by decide⟩)).symm
     rw [offsetSplit (cA 1) n 40 lo, offsetSplit vaultPfl n 40 lo]
     exact (readKeyByte cs.mem (cA 1 + 40) (n - 40) (by omega)).symm.trans
       ((congrArg (fun k => pubkeyByte k (n - 40)) key).trans
         (readKeyByte u.mem (vaultPfl + 40) (n - 40) (by omega)))
   · by_cases lam : n < 80
-    · have source := highWord agree (p := vaultPfl + 72) (by decide) (by decide)
-      simp only [readWordState] at source
-      have initial := congrArg SerializedAccSpec.lamports (specAt ⟨1, by decide⟩).symm
-      change memReadU64 staged.mem (vaultPfl + 72) = (cSpecs[1]'(by decide)).lamports at initial
-      have word : memReadU64 cs.mem (cA 1 + 72) = memReadU64 u.mem (vaultPfl + 72) :=
-        h.2.1.trans (source.trans initial).symm
+    · have word : memReadU64 cs.mem (cA 1 + 72) = memReadU64 u.mem (vaultPfl + 72) :=
+        hs.2.2.2.2.2.2.1.trans ((highWord agree (p := vaultPfl + 72) (by decide) (by decide)).trans
+          (congrArg SerializedAccSpec.lamports (specAt ⟨1, by decide⟩).symm)).symm
       rw [offsetSplit (cA 1) n 72 (by omega), offsetSplit vaultPfl n 72 (by omega)]
       exact byteOfWord word (n - 72) (by omega)
-    · have source := highWord agree (p := vaultPfl + 80) (by decide) (by decide)
-      simp only [readWordState] at source
-      have initial := slotLenInitial ⟨1, by decide⟩
-      change memReadU64 staged.mem (vaultPfl + 80) = (cSpecs[1]'(by decide)).dataLen at initial
-      have word : memReadU64 cs.mem (cA 1 + 80) = memReadU64 u.mem (vaultPfl + 80) :=
-        h.2.2.trans (source.trans initial).symm
+    · have word : memReadU64 cs.mem (cA 1 + 80) = memReadU64 u.mem (vaultPfl + 80) :=
+        hs.2.2.2.2.2.2.2.1.trans ((highWord agree (p := vaultPfl + 80) (by decide) (by decide)).trans
+          (slotLenInitial ⟨1, by decide⟩)).symm
       rw [offsetSplit (cA 1) n 80 (by omega), offsetSplit vaultPfl n 80 (by omega)]
       exact byteOfWord word (n - 80) (by omega)
 
@@ -1046,6 +708,7 @@ private theorem headerGeometry {table u : SvmState}
   have agree := wireHigh frame step spec
   have res := resolve agree _ (wireInfos frame spec) (wireMetas spec)
   have wr := writeFlag agree _ (wireInfos frame spec) (wireMetas spec) priv
+  have bound : (lay table).call.infosPtr.toNat + 392 ≤ STACK_MEM_HI.toNat := spec.infosEnd
   constructor
   · rw [specs]
     unfold SpanValid
@@ -1054,16 +717,61 @@ private theorem headerGeometry {table u : SvmState}
     rw [specs]
     exact headerSource frame step spec priv marshal n lo hi
   · intro ct n hi
-    rw [wireCommitEq res specs wr ct, specs]
+    rw [wireCommitEq res specs wr ct, specs, outerEq _ _ _ bound n hi]
     by_cases pref : n < 40
     · rw [ite_eq_left pref]
-      exact headerPrefix _ _ _ (infoBound spec) n pref
+      unfold inner
+      rw [outsideByte (prefixOutside bound) (addInside (p := vaultPfl) (len := 40) (by decide) n pref),
+        outsideByte (headerOutside bound ⟨0, by decide⟩ (by decide))
+          (addInside (p := vaultPfl) (len := 88) (by decide) n (by change n < 88
+                                                                   omega))]
     · rw [ite_eq_right pref]
       by_cases own : n < 72
-      · exact owner _ _ _ (infoBound spec) (wr ⟨1, by decide⟩) n (by omega) own
+      · have inside := addInside (p := (infoAt (lay table).call.infosPtr ⟨1, by decide⟩).ownerPtr) (len := 32)
+          (by change 17179921672 + 32 < 2 ^ 64
+              decide) (n - 40) (by change n - 40 < 32
+                                   omega)
+        have fixed : spansDisjoint ((infos[1]'(by decide)).lamportsPtr + 8) 8 (infos[1]'(by decide)).ownerPtr 32 ∧
+            spansDisjoint (infos[1]'(by decide)).dataPtr (infos[1]'(by decide)).dataLen
+              (infos[1]'(by decide)).ownerPtr 32 ∧
+            spansDisjoint (infos[1]'(by decide)).lamportsPtr 8 (infos[1]'(by decide)).ownerPtr 32 := by
+          unfold spansDisjoint
+          decide +kernel
+        have low := infoLow (j := ⟨1, by decide⟩) (p := (infoAt (lay table).call.infosPtr ⟨1, by decide⟩).ownerPtr)
+          (len := 32) bound (by change STACK_MEM_HI.toNat ≤ (vaultPfl + 40).toNat
+                                decide)
+        have byte := oneOwnerByte (ct := ct) (slot := cA 1)
+          (cur := commitOneCpiAccount u.mem ((lay table).call.inv u) ct (cA 0)
+            (infoAt (lay table).call.infosPtr ⟨0, by decide⟩) u.mem)
+          (wr ⟨1, by decide⟩) (show n - 40 < 32 from by omega) (by change 17179921672 + 32 ≤ 2 ^ 64
+                                                                   decide)
+          (not_inSpan_of_spansDisjoint low inside) (not_inSpan_of_spansDisjoint fixed.1 inside)
+          (not_inSpan_of_spansDisjoint fixed.2.1 inside) (not_inSpan_of_spansDisjoint fixed.2.2 inside)
+        unfold inner
+        rw [offsetSplit vaultPfl n 40 (by omega)]
+        exact byte.trans (congrArg ct.mem (offsetSplit (cA 1) n 40 (by omega)).symm)
       · by_cases lam : n < 80
-        · exact headerLamports _ _ _ (infoBound spec) (wr ⟨1, by decide⟩) n (by omega) lam
-        · exact slotLength _ _ _ (infoBound spec) (wr ⟨1, by decide⟩) n (by omega) hi
+        · have word := oneLamRead (ct := ct) (slot := cA 1)
+            (cur := commitOneCpiAccount u.mem ((lay table).call.inv u) ct (cA 0)
+              (infoAt (lay table).call.infosPtr ⟨0, by decide⟩) u.mem)
+            (wr ⟨1, by decide⟩) (by change 17179921704 + 8 ≤ 2 ^ 64
+                                    decide)
+          unfold inner
+          rw [offsetSplit vaultPfl n 72 (by omega)]
+          exact (byteOfWord (n := ct.mem) word (n - 72) (by omega)).trans
+            (congrArg ct.mem (offsetSplit (cA 1) n 72 (by omega)).symm)
+        · have word := oneSlotLenWord (ct := ct) (slot := cA 1)
+            (cur := commitOneCpiAccount u.mem ((lay table).call.inv u) ct (cA 0)
+              (infoAt (lay table).call.infosPtr ⟨0, by decide⟩) u.mem)
+            (wr ⟨1, by decide⟩) (by change 17179921712 + 8 ≤ 2 ^ 64
+                                    decide) (by change spansDisjoint 17179921720 976 17179921712 8 ∧
+                                                  spansDisjoint 17179921704 8 17179921712 8
+                                                unfold spansDisjoint
+                                                decide +kernel)
+          unfold inner
+          rw [offsetSplit vaultPfl n 80 (by omega)]
+          exact (byteOfWord (n := ct.mem) word (n - 80) (by omega)).trans
+            (congrArg ct.mem (offsetSplit (cA 1) n 80 (by omega)).symm)
   · intro cs marshal I hp
     have hv := marshaledValid marshal
     rw [specs, spec.dataLen] at hv
@@ -1099,7 +807,7 @@ private theorem linked {table u : SvmState}
     apply (memEq32_iff_memReadPubkey ..).mpr
     rw [wireProgramKey step spec, tableProgram frame]
     exact (highKey agree (p := vaultPfl + 40) (by decide) (by decide)).trans (ownerInitial ⟨1, by decide⟩)
-  let G := geometry res specs wr own (infoBound spec)
+  let G := geometry res specs wr own spec.infosEnd
   have windows : ∀ v ∈ (lay table).views, AccWindow v := by
     intro v hv
     change v ∈ [dex, vaultPfl, depositor, token, mint, dexVault, tokProg] at hv
@@ -1114,8 +822,10 @@ private theorem linked {table u : SvmState}
   have len : table.readU64 (vaultPfl + ABI.accDataLenOffset) = 976 := by
     exact (highWord (tableHigh frame) (by decide) (by decide)).trans (slotLenInitial ⟨1, by decide⟩)
   refine ⟨{
-    handler := linkedHandler frame tailMeta spec
-    program := wireProgram step spec
+    handler := by
+      rw [tableProgram frame]
+      exact spec.handler.trans (tailMeta.1.trans handlerPost)
+    program := (isProgInv_iff_readPubkey _ u _).mpr (wireProgramKey step spec)
     window := windows vaultPfl (by simp [lay, depositLayout])
     windows := windows
     index := 1

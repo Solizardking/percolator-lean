@@ -2,6 +2,8 @@ import Percolator.Verify.TypedVaultDepositNoDilution
 import Percolator.Verify.TypedVaultWithdrawFull
 import LeanSVM.Verify.ConstructiveAuto
 import LeanSVM.Verify.ConstructiveCpiFwd
+import LeanSVM.Verify.LinkedCpiAuto
+import LeanSVM.Verify.WitnessAuto
 
 /-!
 Portfolio byte preservation through the linked Core collateral deposit and committed transfer tail,
@@ -811,96 +813,48 @@ theorem leg_market_fresh_preserved {s t : SvmState} {m : AccountView} {lp percKe
     (market : RegionAgreement s t m.dataPtr MktOff.size)
     (leg : RegionAgreement s t lp LegOff.size) (program : RegionAgreement s t percKey 32)
     (f : LegMarketFresh m lp percKey curSlot mode s) : LegMarketFresh m lp percKey curSlot mode t := by
-  have r8m : ∀ {off : Ptr}, off.toNat + 1 ≤ MktOff.size.toNat →
-      t.readU8 (AccountView.dataPtr m + off) = s.readU8 (AccountView.dataPtr m + off) :=
-    fun ho => market.readU8 ho
-  have r64m : ∀ {off : Ptr}, off.toNat + 8 ≤ MktOff.size.toNat →
-      t.readU64 (AccountView.dataPtr m + off) = s.readU64 (AccountView.dataPtr m + off) :=
-    fun ho => market.readU64 ho
-  have r8l : ∀ {off : Ptr}, off.toNat + 1 ≤ LegOff.size.toNat → t.readU8 (lp + off) = s.readU8 (lp + off) :=
-    fun ho => leg.readU8 ho
-  have r64l : ∀ {off : Ptr}, off.toNat + 8 ≤ LegOff.size.toNat → t.readU64 (lp + off) = s.readU64 (lp + off) :=
-    fun ho => leg.readU64 ho
-  have eSide : t.readU8 (lp + LegOff.side) = s.readU8 (lp + LegOff.side) := r8l (by decide)
+  have rSide {o1 o2 : Ptr} (h1 : o1.toNat + 8 ≤ MktOff.size.toNat) (h2 : o2.toNat + 8 ≤ MktOff.size.toNat) :
+      t.readU64 (AccountView.dataPtr m + (if t.readU8 (lp + LegOff.side) == SIDE_LONG then o1 else o2)) =
+      s.readU64 (AccountView.dataPtr m + (if s.readU8 (lp + LegOff.side) == SIDE_LONG then o1 else o2)) := by
+    rw [leg.readU8 (off := LegOff.side) (by decide)]
+    split
+    · exact market.readU64 h1
+    · exact market.readU64 h2
+  have eOi := rSide (o1 := MktOff.oiLong) (o2 := MktOff.oiShort) (by decide) (by decide)
+  have eRawS := rSide (o1 := MktOff.rawBasisLong) (o2 := MktOff.rawBasisShort) (by decide) (by decide)
+  have eRaw := leg.readU64 (off := LegOff.rawBasis) (by decide)
+  have eMk := market.readU64 (off := MktOff.markPrice) (by decide)
+  have eMm := market.readU64 (off := MktOff.mmBps) (by decide)
   have eNd : t.readU8 m = s.readU8 m := by
     simpa only [UInt64.add_zero] using header.readU8 (off := 0) (by decide)
-  have eKey : readPubkey t (AccountView.keyPtr m) = readPubkey s (AccountView.keyPtr m) :=
-    header.readKey (off := ABI.accKeyOffset) (by decide)
-  have eLKey : readPubkey t (lp + LegOff.market) = readPubkey s (lp + LegOff.market) :=
-    leg.readKey (off := LegOff.market) (by decide)
-  have eOwn : readPubkey t (AccountView.ownerPtr m) = readPubkey s (AccountView.ownerPtr m) :=
-    header.readKey (off := ABI.accOwnerOffset) (by decide)
   have ePKey : readPubkey t percKey = readPubkey s percKey := by
     simpa only [UInt64.add_zero] using program.readKey (off := 0) (by decide)
-  have eLen : t.readU64 (m + ABI.accDataLenOffset) = s.readU64 (m + ABI.accDataLenOffset) :=
-    header.readU64 (off := ABI.accDataLenOffset) (by decide)
-  have eMag : t.readU32 (AccountView.dataPtr m + MktOff.magic) =
-      s.readU32 (AccountView.dataPtr m + MktOff.magic) :=
-    market.readU32 (off := MktOff.magic) (by decide)
-  have eEk : t.readU64 (lp + LegOff.entryK) = s.readU64 (lp + LegOff.entryK) := r64l (by decide)
-  have eSt : t.readU8 (AccountView.dataPtr m + MktOff.status) = s.readU8 (AccountView.dataPtr m + MktOff.status) :=
-    r8m (by decide)
-  have eLo : t.readU64 (AccountView.dataPtr m + MktOff.lastOracleSlot) =
-      s.readU64 (AccountView.dataPtr m + MktOff.lastOracleSlot) := r64m (by decide)
-  have ePo : t.readU8 (lp + LegOff.postOracle) = s.readU8 (lp + LegOff.postOracle) := r8l (by decide)
-  have eRaw : t.readU64 (lp + LegOff.rawBasis) = s.readU64 (lp + LegOff.rawBasis) := r64l (by decide)
-  have eCm : t.readU64 (lp + LegOff.cachedMm) = s.readU64 (lp + LegOff.cachedMm) := r64l (by decide)
-  have eMk : t.readU64 (AccountView.dataPtr m + MktOff.markPrice) =
-      s.readU64 (AccountView.dataPtr m + MktOff.markPrice) := r64m (by decide)
-  have eMm : t.readU64 (AccountView.dataPtr m + MktOff.mmBps) =
-      s.readU64 (AccountView.dataPtr m + MktOff.mmBps) := r64m (by decide)
-  have eMn : t.readU64 (AccountView.dataPtr m + MktOff.minMm) =
-      s.readU64 (AccountView.dataPtr m + MktOff.minMm) := r64m (by decide)
-  have eKside : t.readU64 (AccountView.dataPtr m +
-      (if t.readU8 (lp + LegOff.side) == SIDE_LONG then MktOff.kLong else MktOff.kShort)) =
-      s.readU64 (AccountView.dataPtr m +
-      (if s.readU8 (lp + LegOff.side) == SIDE_LONG then MktOff.kLong else MktOff.kShort)) := by
-    rw [eSide]
-    by_cases hs : s.readU8 (lp + LegOff.side) == SIDE_LONG
-    · simp only [hs, ↓reduceIte]
-      exact r64m (by decide)
-    · simp only [hs, Bool.false_eq_true, ↓reduceIte]
-      exact r64m (by decide)
-  have eOiSide : t.readU64 (AccountView.dataPtr m +
-      (if t.readU8 (lp + LegOff.side) == SIDE_LONG then MktOff.oiLong else MktOff.oiShort)) =
-      s.readU64 (AccountView.dataPtr m +
-      (if s.readU8 (lp + LegOff.side) == SIDE_LONG then MktOff.oiLong else MktOff.oiShort)) := by
-    rw [eSide]
-    by_cases hs : s.readU8 (lp + LegOff.side) == SIDE_LONG
-    · simp only [hs, ↓reduceIte]
-      exact r64m (by decide)
-    · simp only [hs, Bool.false_eq_true, ↓reduceIte]
-      exact r64m (by decide)
-  have eRawSide : t.readU64 (AccountView.dataPtr m +
-      (if t.readU8 (lp + LegOff.side) == SIDE_LONG then MktOff.rawBasisLong else MktOff.rawBasisShort)) =
-      s.readU64 (AccountView.dataPtr m +
-      (if s.readU8 (lp + LegOff.side) == SIDE_LONG then MktOff.rawBasisLong else MktOff.rawBasisShort)) := by
-    rw [eSide]
-    by_cases hs : s.readU8 (lp + LegOff.side) == SIDE_LONG
-    · simp only [hs, ↓reduceIte]
-      exact r64m (by decide)
-    · simp only [hs, Bool.false_eq_true, ↓reduceIte]
-      exact r64m (by decide)
-  refine ⟨eNd ▸ f.nd, eKey.trans (f.key.trans eLKey.symm), eOwn.trans (f.own.trans ePKey.symm),
-    eLen.trans f.dlen, eMag.trans f.magic, eEk.trans (f.entryK.trans eKside.symm),
-    fun hst => ?_, fun hlx => ?_, ?_, ?_, ?_⟩
-  · rw [eSt] at hst
-    have hst' := f.fStrict hst
-    rw [eLo, ePo]
-    exact hst'
-  · rw [eSt] at hlx
-    have hlx' := f.fLax hlx
-    rw [eLo, ePo]
-    exact hlx'
-  · dsimp only
-    rw [eOiSide, eRawSide, eRaw, eMk]
-    exact f.fit1
-  · dsimp only
-    rw [eOiSide, eRawSide, eRaw, eMk, eMm]
-    exact f.fit2
-  · dsimp only
-    rw [eOiSide, eRawSide, eCm, eRaw, eMk, eMm, eMn]
-    exact f.cachedMm
+  refine ⟨eNd ▸ f.nd,
+    (header.readKey (off := ABI.accKeyOffset) (by decide)).trans
+      (f.key.trans (leg.readKey (off := LegOff.market) (by decide)).symm),
+    (header.readKey (off := ABI.accOwnerOffset) (by decide)).trans (f.own.trans ePKey.symm),
+    (header.readU64 (off := ABI.accDataLenOffset) (by decide)).trans f.dlen,
+    (market.readU32 (off := MktOff.magic) (by decide)).trans f.magic,
+    (leg.readU64 (off := LegOff.entryK) (by decide)).trans
+      (f.entryK.trans (rSide (o1 := MktOff.kLong) (o2 := MktOff.kShort) (by decide) (by decide)).symm),
+    fun hst => by
+      rw [market.readU8 (off := MktOff.status) (by decide)] at hst
+      rw [market.readU64 (off := MktOff.lastOracleSlot) (by decide), leg.readU8 (off := LegOff.postOracle) (by decide)]
+      exact f.fStrict hst,
+    fun hlx => by
+      rw [market.readU8 (off := MktOff.status) (by decide)] at hlx
+      rw [market.readU64 (off := MktOff.lastOracleSlot) (by decide), leg.readU8 (off := LegOff.postOracle) (by decide)]
+      exact f.fLax hlx,
+    by dsimp only
+       rw [eOi, eRawS, eRaw, eMk]
+       exact f.fit1,
+    by dsimp only
+       rw [eOi, eRawS, eRaw, eMk, eMm]
+       exact f.fit2,
+    by dsimp only
+       rw [eOi, eRawS, leg.readU64 (off := LegOff.cachedMm) (by decide), eRaw, eMk, eMm,
+         market.readU64 (off := MktOff.minMm) (by decide)]
+       exact f.cachedMm⟩
 
 open Percolator.Verify.TypedVaultWithdrawFull in
 /-- Live freshness transports using precisely the non-capital portfolio and trailing-market bytes. -/
@@ -1843,185 +1797,85 @@ theorem dispatch_spot_no_dilution_final_nav
   · rw [navAfter, supplyNat]
     exact redemption
 
+private def witCells (off : Nat) (bs : List UInt8) : List (Nat × UInt8) :=
+  bs.zipIdx off |>.map fun (b, i) => (i, b)
+
 private def witU32cells (off : Nat) (v : UInt32) : List (Nat × UInt8) :=
-  [(off, v.toUInt8), (off + 1, (v >>> 8).toUInt8),
-   (off + 2, (v >>> 16).toUInt8), (off + 3, (v >>> 24).toUInt8)]
+  witCells off [v.toUInt8, (v >>> 8).toUInt8, (v >>> 16).toUInt8, (v >>> 24).toUInt8]
 
 private def witU64cells (off : Nat) (v : UInt64) : List (Nat × UInt8) :=
-  [(off, v.toUInt8), (off + 1, (v >>> 8).toUInt8),
-   (off + 2, (v >>> 16).toUInt8), (off + 3, (v >>> 24).toUInt8),
-   (off + 4, (v >>> 32).toUInt8), (off + 5, (v >>> 40).toUInt8),
-   (off + 6, (v >>> 48).toUInt8), (off + 7, (v >>> 56).toUInt8)]
+  witCells off (u64ToLeBytes v)
 
 private def witPubkeyCells (off : Nat) (k : Pubkey) : List (Nat × UInt8) :=
-  witU64cells off k.w0 ++ witU64cells (off + 8) k.w1 ++
-    witU64cells (off + 16) k.w2 ++ witU64cells (off + 24) k.w3
+  witCells off (pubkeyToBytes k)
 
 private def witBytes (n : Nat) (cells : List (Nat × UInt8)) : ByteArray :=
   ⟨((List.range n).map fun k => (cells.lookup k).getD 0).toArray⟩
 
-private def witProgId : Pubkey := ⟨200, 0, 0, 0⟩
-
-private def witVaultKey : Pubkey := ⟨1, 0, 0, 0⟩
-
-private def witRecKey : Pubkey := ⟨2, 0, 0, 0⟩
-
-private def witDepKey : Pubkey := ⟨3, 0, 0, 0⟩
-
-private def witDepTokKey : Pubkey := ⟨4, 0, 0, 0⟩
-
-private def witDexKey : Pubkey := ⟨5, 0, 0, 0⟩
-
-private def witPflKey : Pubkey := ⟨6, 0, 0, 0⟩
-
-private def witMintKey : Pubkey := ⟨7, 0, 0, 0⟩
-
-private def witDexVaultKey : Pubkey := ⟨8, 0, 0, 0⟩
-
-private def witPercKey : Pubkey := ⟨201, 0, 0, 0⟩
-
-private def witMktKey : Pubkey := ⟨9, 0, 0, 0⟩
-
-private def witAmmKey : Pubkey := ⟨10, 0, 0, 0⟩
-
-private def witFeedKey : Pubkey := ⟨11, 0, 0, 0⟩
-
-private def witMatcherKey : Pubkey := ⟨202, 0, 0, 0⟩
-
-private def witFeedOwner : Pubkey := ⟨203, 0, 0, 0⟩
-
-private def witFeedId : Pubkey := ⟨12, 0, 0, 0⟩
+private def pk (n : UInt64) : Pubkey := ⟨n, 0, 0, 0⟩
 
 private def witVaultData : ByteArray :=
-  witBytes 304 (
-    witU32cells PvOff.magic.toNat MAGIC_PVAULT ++
-    witPubkeyCells PvOff.percProg.toNat witPercKey ++
-    witPubkeyCells PvOff.dex.toNat witDexKey ++
-    witPubkeyCells PvOff.allowedMatcherProg.toNat witMatcherKey ++
-    witPubkeyCells PvOff.vaultPortfolio.toNat witPflKey ++
-    witU64cells PvOff.totalShares.toNat 1000 ++
+  witBytes 304 (witU32cells PvOff.magic.toNat MAGIC_PVAULT ++ witPubkeyCells PvOff.percProg.toNat (pk 201) ++
+    witPubkeyCells PvOff.dex.toNat (pk 5) ++ witPubkeyCells PvOff.allowedMatcherProg.toNat (pk 202) ++
+    witPubkeyCells PvOff.vaultPortfolio.toNat (pk 6) ++ witU64cells PvOff.totalShares.toNat 1000 ++
     witU64cells PvOff.totalDeposited.toNat 1000)
 
 private def witRecData : ByteArray :=
-  witBytes 152 (
-    witU32cells PvRecOff.magic.toNat MAGIC_PVREC ++
-    witPubkeyCells PvRecOff.vault.toNat witVaultKey ++
-    witPubkeyCells PvRecOff.owner.toNat witDepKey ++
-    witU64cells PvRecOff.shares.toNat 1000 ++
-    witU64cells PvRecOff.lastDepositSlot.toNat 100 ++
-    witU64cells PvRecOff.startSlot.toNat 100 ++
-    witU64cells PvRecOff.minShares.toNat 1000 ++
-    witU64cells PvRecOff.lastAccrualSlot.toNat 100)
+  witBytes 152 (witU32cells PvRecOff.magic.toNat MAGIC_PVREC ++ witPubkeyCells PvRecOff.vault.toNat (pk 1) ++
+    witPubkeyCells PvRecOff.owner.toNat (pk 3) ++ witU64cells PvRecOff.shares.toNat 1000 ++
+    witU64cells PvRecOff.lastDepositSlot.toNat 100 ++ witU64cells PvRecOff.startSlot.toNat 100 ++
+    witU64cells PvRecOff.minShares.toNat 1000 ++ witU64cells PvRecOff.lastAccrualSlot.toNat 100)
 
 private def witPflData : ByteArray :=
-  witBytes 976 (
-    witU32cells PflOff.magic.toNat MAGIC_PORTFOLIO ++
-    witU64cells PflOff.capital.toNat 1000 ++
-    witPubkeyCells PflOff.dex.toNat witDexKey ++
-    witPubkeyCells PflOff.matcherCtx.toNat witAmmKey ++
-    witU64cells PflOff.totalIm.toNat 1 ++
-    [(4, 1), (144, 1), (145, SIDE_LONG), (147, 1)] ++
-    witPubkeyCells 160 witMktKey ++
-    witU64cells 192 1_000_000 ++
-    witU64cells 200 K_ZERO ++
-    witU64cells 224 1 ++
-    witU64cells 232 100)
+  witBytes 976 (witU32cells PflOff.magic.toNat MAGIC_PORTFOLIO ++ witU64cells PflOff.capital.toNat 1000 ++
+    witPubkeyCells PflOff.dex.toNat (pk 5) ++ witPubkeyCells PflOff.matcherCtx.toNat (pk 10) ++
+    witU64cells PflOff.totalIm.toNat 1 ++ [(4, 1), (144, 1), (145, SIDE_LONG), (147, 1)] ++
+    witPubkeyCells 160 (pk 9) ++ witU64cells 192 1_000_000 ++ witU64cells 200 K_ZERO ++
+    witU64cells 224 1 ++ witU64cells 232 100)
 
 private def witMktData : ByteArray :=
-  witBytes 464 (
-    witU32cells MktOff.magic.toNat MAGIC_MARKET ++
-    [(MktOff.status.toNat, STATUS_ACTIVE)] ++
-    witPubkeyCells MktOff.dex.toNat witDexKey ++
-    witU64cells MktOff.kLong.toNat K_ZERO ++
-    witU64cells MktOff.oiLong.toNat 1_000_000 ++
-    witU64cells MktOff.rawBasisLong.toNat 1_000_000 ++
-    witU64cells MktOff.markPrice.toNat 1_000_000 ++
-    witU64cells MktOff.lastOracleSlot.toNat 100)
+  witBytes 464 (witU32cells MktOff.magic.toNat MAGIC_MARKET ++ [(MktOff.status.toNat, STATUS_ACTIVE)] ++
+    witPubkeyCells MktOff.dex.toNat (pk 5) ++ witU64cells MktOff.kLong.toNat K_ZERO ++
+    witU64cells MktOff.oiLong.toNat 1_000_000 ++ witU64cells MktOff.rawBasisLong.toNat 1_000_000 ++
+    witU64cells MktOff.markPrice.toNat 1_000_000 ++ witU64cells MktOff.lastOracleSlot.toNat 100)
 
 private def witAmmData : ByteArray :=
-  witBytes 1856 (
-    witU32cells 0 MAGIC_MRET ++
-    [(169, 1), (384, OracleAdapter.FEED_PYTH_V2), (385, 1)] ++
-    witPubkeyCells 80 witPflKey ++
-    witPubkeyCells 112 witDexKey ++
-    witPubkeyCells 272 witPercKey ++
-    witPubkeyCells 424 witFeedKey ++
-    witPubkeyCells 456 witFeedOwner ++
-    witPubkeyCells 488 witFeedId)
+  witBytes 1856 (witU32cells 0 MAGIC_MRET ++ [(169, 1), (384, OracleAdapter.FEED_PYTH_V2), (385, 1)] ++
+    witPubkeyCells 80 (pk 6) ++ witPubkeyCells 112 (pk 5) ++ witPubkeyCells 272 (pk 201) ++
+    witPubkeyCells 424 (pk 11) ++ witPubkeyCells 456 (pk 203) ++ witPubkeyCells 488 (pk 12))
 
 private def witFeedData : ByteArray :=
-  witBytes 133 (
-    witU64cells 0 OracleAdapter.DISC_PYTH_V2 ++ [(40, 1)] ++
-    witPubkeyCells 41 witFeedId ++
-    witU64cells 73 1_000_000 ++
-    witU32cells 89 (0 - 6) ++
-    witU64cells 125 100)
+  witBytes 133 (witU64cells 0 OracleAdapter.DISC_PYTH_V2 ++ [(40, 1)] ++ witPubkeyCells 41 (pk 12) ++
+    witU64cells 73 1_000_000 ++ witU32cells 89 (0 - 6) ++ witU64cells 125 100)
 
 private def witDexData : ByteArray :=
-  witBytes 136 (
-    witU32cells 0 MAGIC_DEX ++
-    witPubkeyCells 8 witMintKey ++
-    witPubkeyCells 40 witDexVaultKey ++
+  witBytes 136 (witU32cells 0 MAGIC_DEX ++ witPubkeyCells 8 (pk 7) ++ witPubkeyCells 40 (pk 8) ++
     witU64cells 88 1000 ++ witU64cells 96 1000)
 
 private def witTokenData (owner : Pubkey) : ByteArray :=
-  witBytes 165 (
-    witPubkeyCells 0 witMintKey ++ witPubkeyCells 32 owner ++
-    witU64cells 64 1000 ++ [(108, 1)])
-
-private def witMintData : ByteArray := witBytes 82 [(45, 1)]
-
-private def witIxData : ByteArray :=
-  witBytes 9 ([(0, 2)] ++ witU64cells 1 1000)
-
-private def witAcct (k owner : Pubkey) (data : ByteArray) : ChainAcct :=
-  { key := k, owner := owner, lamports := 1, data := data, executable := false }
-
-private def witEmptyAcct (k owner : Pubkey) : ChainAcct :=
-  witAcct k owner ByteArray.empty
+  witBytes 165 (witPubkeyCells 0 (pk 7) ++ witPubkeyCells 32 owner ++ witU64cells 64 1000 ++ [(108, 1)])
 
 private def witAccounts : List ChainAcct :=
-  [witAcct witVaultKey witProgId witVaultData,
-   witAcct witRecKey witProgId witRecData,
-   witEmptyAcct witDepKey systemProgId,
-   witAcct witDepTokKey splTokenProgId (witTokenData witDepKey),
-   witAcct witDexKey witPercKey witDexData,
-   witAcct witPflKey witPercKey witPflData,
-   witAcct witMintKey splTokenProgId witMintData,
-   witAcct witDexVaultKey splTokenProgId (witTokenData witDexVaultKey),
-   witEmptyAcct splTokenProgId systemProgId,
-   witEmptyAcct witPercKey systemProgId,
-   witAcct witMktKey witPercKey witMktData,
-   witAcct witAmmKey witMatcherKey witAmmData,
-   witAcct witFeedKey witFeedOwner witFeedData]
+  let a (k o : Pubkey) (d : ByteArray) : ChainAcct :=
+    { key := k, owner := o, lamports := 1, data := d, executable := false }
+  [a (pk 1) (pk 200) witVaultData, a (pk 2) (pk 200) witRecData, a (pk 3) systemProgId ByteArray.empty,
+   a (pk 4) splTokenProgId (witTokenData (pk 3)), a (pk 5) (pk 201) witDexData, a (pk 6) (pk 201) witPflData,
+   a (pk 7) splTokenProgId (witBytes 82 [(45, 1)]), a (pk 8) splTokenProgId (witTokenData (pk 8)),
+   a splTokenProgId systemProgId ByteArray.empty, a (pk 201) systemProgId ByteArray.empty,
+   a (pk 9) (pk 201) witMktData, a (pk 10) (pk 202) witAmmData, a (pk 11) (pk 203) witFeedData]
 
-private def witChain : Chain :=
-  { slot := 100
-    accts := fun k => witAccounts.find? (fun a => a.key == k)
-    keysConsistent := fun k a h => by
-      have hk : (a.key == k) = true := List.find?_some (p := fun b : ChainAcct => b.key == k) h
-      exact beq_iff_eq.mp hk }
+private def witChain : Chain := WitnessAuto.mkChain 100 witAccounts
 
 private def witMetas : List TxAccMeta :=
-  [⟨witVaultKey, true⟩, ⟨witRecKey, true⟩, ⟨witDepKey, false⟩, ⟨witDepTokKey, true⟩,
-   ⟨witDexKey, true⟩, ⟨witPflKey, true⟩, ⟨witMintKey, false⟩, ⟨witDexVaultKey, true⟩,
-   ⟨splTokenProgId, false⟩, ⟨witPercKey, false⟩,
-   ⟨witMktKey, false⟩, ⟨witAmmKey, false⟩, ⟨witFeedKey, false⟩]
-
-private def witSigners : List Pubkey := [witDepKey]
-
-private def witCpiHandler : VerifyCpiHandler :=
-  calleeLinkedProgramCpiHandler witPercKey Percolator.Core.dispatch defaultCpiHandler
+  [⟨pk 1, true⟩, ⟨pk 2, true⟩, ⟨pk 3, false⟩, ⟨pk 4, true⟩, ⟨pk 5, true⟩, ⟨pk 6, true⟩, ⟨pk 7, false⟩,
+   ⟨pk 8, true⟩, ⟨splTokenProgId, false⟩, ⟨pk 201, false⟩, ⟨pk 9, false⟩, ⟨pk 10, false⟩, ⟨pk 11, false⟩]
 
 private def witState : SvmState :=
-  { serializeTxWithCpi witChain witMetas witSigners witIxData witProgId witCpiHandler with
-    linkedCalleeProgs := [pubkeyToBytes witPercKey] }
+  LinkedCpiAuto.serializeTxWithLinkedCpi witChain witMetas [pk 3] (witBytes 9 ([(0, 2)] ++ witU64cells 1 1000))
+    (pk 200) (calleeLinkedProgramCpiHandler (pk 201) Percolator.Core.dispatch defaultCpiHandler)
+    [pubkeyToBytes (pk 201)]
 
-private def witSpecs : List SerializedAccSpec :=
-  txAccSpecs witChain witMetas witSigners
-
-private def witPflDataPtr : Ptr :=
-  accPtr ACC_MEM_LO witSpecs 5 + ABI.accDataOffset
+private def witSpecs : List SerializedAccSpec := txAccSpecs witChain witMetas [pk 3]
 
 
 /-- Fresh NAV replay is satisfiable on the serialized open-spot fixture with an empty stack. -/

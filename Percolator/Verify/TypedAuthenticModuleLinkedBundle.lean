@@ -1,5 +1,6 @@
 import Percolator.Verify.TypedAuthenticModulePoolHelpers
 import Percolator.Verify.TypedAuthenticLinkedMetaPres
+import LeanSVM.Verify.LinkedCpiAuto
 
 /-!
 Shared bundle & kind-peek helpers for compiled `InsuranceModule` liquidity handlers on
@@ -16,46 +17,18 @@ open Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.TypedAuthen
 open Percolator.Verify.TypedAuthenticModuleLayout Percolator.Verify.TypedShareLedgerIns
 open Percolator.Verify.TypedCorePoolHistoryProjection Percolator.Verify.TypedModuleMathAndIns
 
-private theorem readU8_of_mem_eq {s1 s2 : SvmState} (h : s1.mem = s2.mem) (p : Ptr) :
-    s1.readU8 p = s2.readU8 p := by
-  unfold SvmState.readU8
-  rw [h]
-
-private theorem readU32_of_mem_eq {s1 s2 : SvmState} (h : s1.mem = s2.mem) (p : Ptr) :
-    s1.readU32 p = s2.readU32 p := by
-  unfold SvmState.readU32
-  rw [h]
-
-private theorem readU64_of_mem_eq {s1 s2 : SvmState} (h : s1.mem = s2.mem) (p : Ptr) :
-    s1.readU64 p = s2.readU64 p := by
-  unfold SvmState.readU64 SvmState.readU32
-  rw [h]
-
-private theorem readPubkey_of_mem_eq {s1 s2 : SvmState} (h : s1.mem = s2.mem) (p : Ptr) :
-    readPubkey s1 p = readPubkey s2 p := by
-  unfold readPubkey SvmState.readU64 SvmState.readU32
-  rw [h]
-
 private theorem nextCursor_of_mem_eq {s1 s2 : SvmState} {acc r : Ptr} (hMem : s1.mem = s2.mem)
     (h : AccountView.nextCursor acc s1 = .ok r s1) :
-    AccountView.nextCursor acc s2 = .ok r s2 := by
-  unfold AccountView.nextCursor at h ⊢
-  simp only [rawLoadU8, Bind.bind, SolanaM.bind, Pure.pure] at h ⊢
-  rw [readU8_of_mem_eq hMem] at h
-  by_cases hc : (s2.readU8 acc == ABI.nonDupMarker) = true
-  · simp only [hc, ↓reduceIte, rawLoadU64, SolanaM.bind, SolanaM.pure] at h ⊢
-    rw [readU64_of_mem_eq hMem] at h
-    rw [← (SvmStep.ok.inj h).1]
-  · simp only [hc, Bool.false_eq_true, ↓reduceIte, SolanaM.pure] at h ⊢
-    rw [← (SvmStep.ok.inj h).1]
+    AccountView.nextCursor acc s2 = .ok r s2 :=
+  LinkedCpiAuto.nextCursor_of_hdr_agree (congrFun hMem.symm acc)
+    (fun _ => readU64_eq_of_mem_eq fun _ _ => congrFun hMem.symm _) h
 
 private theorem requireNonDup_of_mem_eq {s1 s2 : SvmState} {acc err : UInt64} (hMem : s1.mem = s2.mem)
     (h : AccountView.requireNonDup acc err s1 = .ok () s1) :
     AccountView.requireNonDup acc err s2 = .ok () s2 := by
   unfold AccountView.requireNonDup at h ⊢
-  simp only [rawLoadU8, Bind.bind, SolanaM.bind, SolanaM.require] at h ⊢
-  rw [readU8_of_mem_eq hMem] at h
-  by_cases hc : (s2.readU8 acc == ABI.nonDupMarker) = true
+  simp only [rawLoadU8, Bind.bind, SolanaM.bind, SolanaM.require, SvmState.readU8, hMem] at h ⊢
+  by_cases hc : (s2.mem acc == ABI.nonDupMarker) = true
   · simp only [hc, ↓reduceIte, SolanaM.pure]
   · simp only [hc, Bool.false_eq_true, ↓reduceIte, SolanaM.fail] at h
     cases h
@@ -80,10 +53,24 @@ theorem linked_deposit_bundle {coreId modId : Pubkey} {c : Chain} {metas : List 
   obtain ⟨_, h10, h9, c0, c1, c2, c3, c4, c5, c6, c7, c8⟩ := hAdm.parsed
   have hMem : (serializeLinkedCoreTx coreId c metas sg ix modId hCpi).mem =
       (serializeTxWithCpi c metas sg ix modId hCpi).mem := rfl
+  have h8 (p : Ptr) : (serializeLinkedCoreTx coreId c metas sg ix modId hCpi).readU8 p =
+      (serializeTxWithCpi c metas sg ix modId hCpi).readU8 p := congrFun hMem p
+  have h32 (p : Ptr) : (serializeLinkedCoreTx coreId c metas sg ix modId hCpi).readU32 p =
+      (serializeTxWithCpi c metas sg ix modId hCpi).readU32 p := by
+    unfold SvmState.readU32
+    rw [hMem]
+  have h64 (p : Ptr) : (serializeLinkedCoreTx coreId c metas sg ix modId hCpi).readU64 p =
+      (serializeTxWithCpi c metas sg ix modId hCpi).readU64 p := by
+    unfold SvmState.readU64 SvmState.readU32
+    rw [hMem]
   have hOwn : accOwner (serializeTxWithCpi c metas sg ix modId hCpi) a.pool =
       readPubkey (serializeTxWithCpi c metas sg ix modId hCpi) a.program := by
+    have hPk (p : Ptr) : readPubkey (serializeLinkedCoreTx coreId c metas sg ix modId hCpi) p =
+        readPubkey (serializeTxWithCpi c metas sg ix modId hCpi) p := by
+      unfold readPubkey
+      rw [h64, h64, h64, h64]
     unfold accOwner
-    rw [← readPubkey_of_mem_eq hMem, ← readPubkey_of_mem_eq hMem]
+    rw [← hPk, ← hPk]
     exact hAdm.poolOwner
   have hAdm2 : InsLiquidityAdmission a ACC_MEM_LO (serializeTxWithCpi c metas sg ix modId hCpi) :=
     ⟨⟨hParse2, h10, h9, nextCursor_of_mem_eq hMem c0, nextCursor_of_mem_eq hMem c1,
@@ -91,12 +78,8 @@ theorem linked_deposit_bundle {coreId modId : Pubkey} {c : Chain} {metas : List 
       nextCursor_of_mem_eq hMem c5, nextCursor_of_mem_eq hMem c6, nextCursor_of_mem_eq hMem c7,
       nextCursor_of_mem_eq hMem c8⟩,
      fun v hv => requireNonDup_of_mem_eq hMem (hAdm.canonical v hv),
-     (readU8_of_mem_eq hMem _).symm ▸ hAdm.poolWritable,
-     (readU8_of_mem_eq hMem _).symm ▸ hAdm.receiptWritable,
-     (readU8_of_mem_eq hMem _).symm ▸ hAdm.ownerSigner,
-     hOwn,
-     (readU64_of_mem_eq hMem _).symm ▸ hAdm.poolSize,
-     (readU32_of_mem_eq hMem _).symm ▸ hAdm.poolMagic⟩
+     (h8 _).symm ▸ hAdm.poolWritable, (h8 _).symm ▸ hAdm.receiptWritable, (h8 _).symm ▸ hAdm.ownerSigner,
+     hOwn, (h64 _).symm ▸ hAdm.poolSize, (h32 _).symm ▸ hAdm.poolMagic⟩
   exact deposit_bundle bounds hAdm2
 
 theorem peekPoolKind_at_slot0 {w : TypedWorld} {t : Tracking w} {c : Chain}
@@ -125,11 +108,8 @@ theorem peekPoolKind_at_slot0 {w : TypedWorld} {t : Tracking w} {c : Chain}
       rw [hSpLen, UInt64.toNat_ofNat', Nat.mod_eq_of_lt hSLt]
     have h1 : (1 : UInt64).toNat = 1 := rfl
     exact UInt64.le_iff_toNat_le.mpr (by omega)
-  have hMem : (serializeLinkedCoreTx w.progId c metas sg ix t.moduleId hCpi).mem =
-      (serializeTx c metas sg ix t.moduleId).mem := rfl
   have hDl0 : (serializeLinkedCoreTx w.progId c metas sg ix t.moduleId hCpi).readU64
       (accPtr ACC_MEM_LO (txAccSpecs c metas sg) 0 + ABI.accDataLenOffset) = UInt64.ofNat p.data.size := by
-    rw [readU64_of_mem_eq hMem]
     have h := hI0.2.2.2.2.2.2.1
     rw [hOr0] at h
     exact h
@@ -158,7 +138,6 @@ theorem peekPoolKind_at_slot0 {w : TypedWorld} {t : Tracking w} {c : Chain}
   have hRd5 : (serializeLinkedCoreTx w.progId c metas sg ix t.moduleId hCpi).readU8
       (AccountView.dataPtr (accPtr ACC_MEM_LO (txAccSpecs c metas sg) 0) + InsPoolOff.poolKind) =
       byteArrayRead p.data InsPoolOff.poolKind.toNat := by
-    rw [readU8_of_mem_eq hMem]
     have h5lt : InsPoolOff.poolKind.toNat < p.data.size := by
       have h5 : InsPoolOff.poolKind.toNat = 5 := rfl
       have h168 : InsPoolOff.size.toNat = 168 := rfl

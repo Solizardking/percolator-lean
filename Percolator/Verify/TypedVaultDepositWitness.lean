@@ -34,151 +34,42 @@ private def fixtureMem (words : FixtureWords) (addr : UInt64) : UInt8 :=
     u64Byte (readFixture words (rel / 8)) (rel % 8)
 
 private def words : FixtureWords :=
-  (.branch 7971 7
-    (.branch 3942 12178014311288245306
-      (.branch 1341 152
-        (.branch 17 5
-          (.branch 10 1
-            (.branch 2 1
-              (.branch 1 65791
-                (.branch 0 13 .empty .empty)
-                .empty)
-              (.branch 6 200 .empty .empty))
-            (.branch 12 1414288976
-              (.branch 11 304 .empty .empty)
-              (.branch 13 201 .empty .empty)))
-          (.branch 1331 65791
-            (.branch 33 202
-              (.branch 31 1000
-                (.branch 21 6 .empty .empty)
-                .empty)
-              (.branch 46 1000 .empty .empty))
-            (.branch 1336 200
-              (.branch 1332 2 .empty .empty)
-              (.branch 1340 1 .empty .empty))))
-        (.branch 2642 511
-          (.branch 1352 100
-            (.branch 1347 3
-              (.branch 1343 1
-                (.branch 1342 1380734544 .empty .empty)
-                .empty)
-              (.branch 1351 1000 .empty .empty))
-            (.branch 1358 1000
-              (.branch 1355 100 .empty .empty)
-              (.branch 1360 100 .empty .empty)))
-          (.branch 3935 4
-            (.branch 2651 1
-              (.branch 2643 3 .empty .empty)
-              (.branch 3934 65791 .empty .empty))
-            (.branch 3940 12428223917890587609
-              (.branch 3939 10637895772709248262 .empty .empty)
-              (.branch 3941 10463932726783620124 .empty .empty)))))
-      (.branch 6556 65791
-        (.branch 5252 201
-          (.branch 3953 1000
-            (.branch 3945 7
-              (.branch 3944 165
-                (.branch 3943 1 .empty .empty)
-                .empty)
-              (.branch 3949 3 .empty .empty))
-            (.branch 5247 65791
-              (.branch 3958 4294967296 .empty .empty)
-              (.branch 5248 5 .empty .empty)))
-          (.branch 5259 7
-            (.branch 5257 136
-              (.branch 5256 1 .empty .empty)
-              (.branch 5258 1480934480 .empty .empty))
-            (.branch 5269 1000
-              (.branch 5263 8 .empty .empty)
-              (.branch 5270 1000 .empty .empty))))
-        (.branch 6581 10
-          (.branch 6567 5625366096
-            (.branch 6565 1
-              (.branch 6561 201
-                (.branch 6557 6 .empty .empty)
-                .empty)
-              (.branch 6566 976 .empty .empty))
-            (.branch 6578 1000
-              (.branch 6570 5 .empty .empty)
-              (.branch 6580 1 .empty .empty)))
-          (.branch 6592 4611686018427387904
-            (.branch 6587 9
-              (.branch 6585 16777473 .empty .empty)
-              (.branch 6591 1000000 .empty .empty))
-            (.branch 6596 100
-              (.branch 6595 1 .empty .empty)
-              (.branch 7970 255 .empty .empty))))))
-    (.branch 13181 1347701581
-      (.branch 9288 8
-        (.branch 9274 8
-          (.branch 7979 1
-            (.branch 7977 10463932726783620124
-              (.branch 7976 12428223917890587609
-                (.branch 7975 10637895772709248262 .empty .empty)
-                .empty)
-              (.branch 7978 12178014311288245306 .empty .empty))
-            (.branch 7986 1099511627776
-              (.branch 7980 82 .empty .empty)
-              (.branch 9273 65791 .empty .empty)))
-          (.branch 9281 12178014311288245306
-            (.branch 9279 12428223917890587609
-              (.branch 9278 10637895772709248262 .empty .empty)
-              (.branch 9280 10463932726783620124 .empty .empty))
-            (.branch 9283 165
-              (.branch 9282 1 .empty .empty)
-              (.branch 9284 7 .empty .empty))))
-        (.branch 11878 255
-          (.branch 10588 12428223917890587609
-            (.branch 10586 255
-              (.branch 9297 4294967296
-                (.branch 9292 1000 .empty .empty)
-                .empty)
-              (.branch 10587 10637895772709248262 .empty .empty))
-            (.branch 10590 12178014311288245306
-              (.branch 10589 10463932726783620124 .empty .empty)
-              (.branch 10595 1 .empty .empty)))
-          (.branch 13171 9
-            (.branch 11887 1
-              (.branch 11879 201 .empty .empty)
-              (.branch 13170 255 .empty .empty))
-            (.branch 13179 1
-              (.branch 13175 201 .empty .empty)
-              (.branch 13180 464 .empty .empty)))))
-      (.branch 14579 257
-        (.branch 14525 202
-          (.branch 13209 1000000
-            (.branch 13192 100
-              (.branch 13191 1000000
-                (.branch 13183 5 .empty .empty)
-                .empty)
-              (.branch 13207 1000000 .empty .empty))
-            (.branch 14520 255
-              (.branch 13213 4611686018427387904 .empty .empty)
-              (.branch 14521 10 .empty .empty)))
-          (.branch 14541 6
-            (.branch 14530 1856
-              (.branch 14529 1 .empty .empty)
-              (.branch 14531 1413829197 .empty .empty))
-            (.branch 14552 256
-              (.branch 14545 5 .empty .empty)
-              (.branch 14565 201 .empty .empty))))
-        (.branch 16055 14840625886530892066
-          (.branch 16045 11
-            (.branch 14592 12
-              (.branch 14588 203
-                (.branch 14584 11 .empty .empty)
-                .empty)
-              (.branch 16044 255 .empty .empty))
-            (.branch 16053 1
-              (.branch 16049 203 .empty .empty)
-              (.branch 16054 133 .empty .empty)))
-          (.branch 16070 109951162777600
-            (.branch 16064 256000000
-              (.branch 16060 3073 .empty .empty)
-              (.branch 16066 1099511626240 .empty .empty))
-            (.branch 17354 256002
-              (.branch 17353 9 .empty .empty)
-              (.branch 17355 51200 .empty .empty)))))))
+  (.branch 7971 7 (.branch 3942 12178014311288245306 (.branch 1341 152 (.branch 17 5 (.branch 10 1 (.branch 2 1
+  (.branch 1 65791 (.branch 0 13 .empty .empty) .empty) (.branch 6 200 .empty .empty)) (.branch 12 1414288976
+  (.branch 11 304 .empty .empty) (.branch 13 201 .empty .empty))) (.branch 1331 65791 (.branch 33 202 (.branch 31
+  1000 (.branch 21 6 .empty .empty) .empty) (.branch 46 1000 .empty .empty)) (.branch 1336 200 (.branch 1332 2
+  .empty .empty) (.branch 1340 1 .empty .empty)))) (.branch 2642 511 (.branch 1352 100 (.branch 1347 3 (.branch 1343
+  1 (.branch 1342 1380734544 .empty .empty) .empty) (.branch 1351 1000 .empty .empty)) (.branch 1358 1000 (.branch
+  1355 100 .empty .empty) (.branch 1360 100 .empty .empty))) (.branch 3935 4 (.branch 2651 1 (.branch 2643 3 .empty
+  .empty) (.branch 3934 65791 .empty .empty)) (.branch 3940 12428223917890587609 (.branch 3939 10637895772709248262
+  .empty .empty) (.branch 3941 10463932726783620124 .empty .empty))))) (.branch 6556 65791 (.branch 5252 201
+  (.branch 3953 1000 (.branch 3945 7 (.branch 3944 165 (.branch 3943 1 .empty .empty) .empty) (.branch 3949 3 .empty
+  .empty)) (.branch 5247 65791 (.branch 3958 4294967296 .empty .empty) (.branch 5248 5 .empty .empty))) (.branch
+  5259 7 (.branch 5257 136 (.branch 5256 1 .empty .empty) (.branch 5258 1480934480 .empty .empty)) (.branch 5269
+  1000 (.branch 5263 8 .empty .empty) (.branch 5270 1000 .empty .empty)))) (.branch 6581 10 (.branch 6567 5625366096
+  (.branch 6565 1 (.branch 6561 201 (.branch 6557 6 .empty .empty) .empty) (.branch 6566 976 .empty .empty))
+  (.branch 6578 1000 (.branch 6570 5 .empty .empty) (.branch 6580 1 .empty .empty))) (.branch 6592
+  4611686018427387904 (.branch 6587 9 (.branch 6585 16777473 .empty .empty) (.branch 6591 1000000 .empty .empty))
+  (.branch 6596 100 (.branch 6595 1 .empty .empty) (.branch 7970 255 .empty .empty)))))) (.branch 13181 1347701581
+  (.branch 9288 8 (.branch 9274 8 (.branch 7979 1 (.branch 7977 10463932726783620124 (.branch 7976
+  12428223917890587609 (.branch 7975 10637895772709248262 .empty .empty) .empty) (.branch 7978 12178014311288245306
+  .empty .empty)) (.branch 7986 1099511627776 (.branch 7980 82 .empty .empty) (.branch 9273 65791 .empty .empty)))
+  (.branch 9281 12178014311288245306 (.branch 9279 12428223917890587609 (.branch 9278 10637895772709248262 .empty
+  .empty) (.branch 9280 10463932726783620124 .empty .empty)) (.branch 9283 165 (.branch 9282 1 .empty .empty)
+  (.branch 9284 7 .empty .empty)))) (.branch 11878 255 (.branch 10588 12428223917890587609 (.branch 10586 255
+  (.branch 9297 4294967296 (.branch 9292 1000 .empty .empty) .empty) (.branch 10587 10637895772709248262 .empty
+  .empty)) (.branch 10590 12178014311288245306 (.branch 10589 10463932726783620124 .empty .empty) (.branch 10595 1
+  .empty .empty))) (.branch 13171 9 (.branch 11887 1 (.branch 11879 201 .empty .empty) (.branch 13170 255 .empty
+  .empty)) (.branch 13179 1 (.branch 13175 201 .empty .empty) (.branch 13180 464 .empty .empty))))) (.branch 14579
+  257 (.branch 14525 202 (.branch 13209 1000000 (.branch 13192 100 (.branch 13191 1000000 (.branch 13183 5 .empty
+  .empty) .empty) (.branch 13207 1000000 .empty .empty)) (.branch 14520 255 (.branch 13213 4611686018427387904
+  .empty .empty) (.branch 14521 10 .empty .empty))) (.branch 14541 6 (.branch 14530 1856 (.branch 14529 1 .empty
+  .empty) (.branch 14531 1413829197 .empty .empty)) (.branch 14552 256 (.branch 14545 5 .empty .empty) (.branch
+  14565 201 .empty .empty)))) (.branch 16055 14840625886530892066 (.branch 16045 11 (.branch 14592 12 (.branch 14588
+  203 (.branch 14584 11 .empty .empty) .empty) (.branch 16044 255 .empty .empty)) (.branch 16053 1 (.branch 16049
+  203 .empty .empty) (.branch 16054 133 .empty .empty))) (.branch 16070 109951162777600 (.branch 16064 256000000
+  (.branch 16060 3073 .empty .empty) (.branch 16066 1099511626240 .empty .empty)) (.branch 17354 256002 (.branch
+  17353 9 .empty .empty) (.branch 17355 51200 .empty .empty)))))))
 
 private def percKey : Pubkey := ⟨201, 0, 0, 0⟩
 
@@ -306,138 +197,77 @@ private def pricing : DepositPricingTrace ACC_MEM_LO s0 where
   pre := pre
   navOut := navOut
   aligned := aligned
-  parse := by
-    apply pure_checked (PureM.parseIxOnly _)
-    decide +kernel
-  cursor := by
-    apply step_checked
-    decide +kernel
-  cursor1 := by
-    apply step_checked
-    decide +kernel
-  cursor2 := by
-    apply step_checked
-    decide +kernel
-  cursor3 := by
-    apply step_checked
-    decide +kernel
-  cursor4 := by
-    apply step_checked
-    decide +kernel
-  cursor5 := by
-    apply step_checked
-    decide +kernel
-  cursor6 := by
-    apply step_checked
-    decide +kernel
-  cursor7 := by
-    apply step_checked
-    decide +kernel
-  cursor8 := by
-    apply step_checked
-    decide +kernel
-  receiptRun := by
-    apply step_checked
-    decide +kernel
-  clockRun := by
-    apply step_checked
-    decide +kernel
-  countRun := by
-    apply step_checked
-    decide +kernel
-  contextRun := by
-    apply step_checked
-    decide +kernel
-  navRun := by
-    apply step_checked
-    decide +kernel
-  spotRun := by
-    apply step_checked
-    decide +kernel
+  parse := pure_checked (PureM.parseIxOnly _) (by decide +kernel)
+  cursor := step_checked (by decide +kernel)
+  cursor1 := step_checked (by decide +kernel)
+  cursor2 := step_checked (by decide +kernel)
+  cursor3 := step_checked (by decide +kernel)
+  cursor4 := step_checked (by decide +kernel)
+  cursor5 := step_checked (by decide +kernel)
+  cursor6 := step_checked (by decide +kernel)
+  cursor7 := step_checked (by decide +kernel)
+  cursor8 := step_checked (by decide +kernel)
+  receiptRun := step_checked (by decide +kernel)
+  clockRun := step_checked (by decide +kernel)
+  countRun := step_checked (by decide +kernel)
+  contextRun := step_checked (by decide +kernel)
+  navRun := step_checked (by decide +kernel)
+  spotRun := step_checked (by decide +kernel)
 
 private theorem readLayout : DepositReadLayout s0 vault receipt vaultPfl := by
   constructor
   all_goals try simp only [SpanValid, spansDisjoint]
   all_goals decide +kernel
 
-private theorem mintRun : Math.mulDiv64 1000 1000 1000 aligned = .ok 1000 sPre := by
-  apply step_checked
-  decide +kernel
+private theorem mintRun : Math.mulDiv64 1000 1000 1000 aligned = .ok 1000 sPre :=
+  step_checked (by decide +kernel)
 
 private theorem receiptRun :
     pvApplyDepositReceipt receipt.dataPtr vault.dataPtr true 100 1000 1000 2000 sPre =
-      .ok () sPost := by
-  apply step_checked
-  decide +kernel
+      .ok () sPost :=
+  step_checked (by decide +kernel)
 
 private theorem marketFresh :
     Percolator.Verify.TypedVaultWithdrawFull.LegMarketFresh mkt
-      (vaultPfl.dataPtr + PflOff.headerSize) perc.keyPtr 100 1 s0 := by
-  constructor
-  · decide +kernel
-  · decide +kernel
-  · decide +kernel
-  · decide +kernel
-  · decide +kernel
-  · decide +kernel
-  · intro _
-    exact ⟨by decide +kernel, by decide +kernel⟩
-  · intro _
-    exact Or.inr (by decide +kernel)
-  · decide +kernel
-  · decide +kernel
-  · decide +kernel
+      (vaultPfl.dataPtr + PflOff.headerSize) perc.keyPtr 100 1 s0 :=
+  ⟨by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    by decide +kernel, by decide +kernel, fun _ => ⟨by decide +kernel, by decide +kernel⟩,
+    fun _ => Or.inr (by decide +kernel), by decide +kernel, by decide +kernel, by decide +kernel⟩
 
 private theorem scanInputs : NavScanInputs s0 vault.dataPtr vaultPfl perc [mkt] 100 := by
-  constructor
-  · decide +kernel
-  · decide +kernel
-  · decide +kernel
-  · decide +kernel
-  · unfold WireAuto.CpiBufAuto.inAccMem
+  refine ⟨by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    by unfold WireAuto.CpiBufAuto.inAccMem
+       decide +kernel,
+    by unfold WireAuto.CpiBufAuto.inAccMem
+       decide +kernel,
+    fun a ha => by
+      have eq := List.mem_singleton.mp ha
+      subst eq
+      unfold WireAuto.CpiBufAuto.inAccMem
+      decide +kernel,
+    fun a ha => by
+      have eq := List.mem_singleton.mp ha
+      subst eq
+      unfold WireAuto.CpiBufAuto.inAccMem
+      decide +kernel,
+    by decide,
+    fun a ha => by
+      have eq := List.mem_singleton.mp ha
+      subst eq
+      decide +kernel,
+    ?_, by decide +kernel⟩
+  intro j hj active _
+  have hZero : ∀ k : Fin 8, k.1 ≠ 0 →
+      s0.readU8 (vaultPfl.dataPtr + PflOff.headerSize + UInt64.ofNat k.1 * PflOff.legStride + LegOff.active) = 0 := by
     decide +kernel
-  · unfold WireAuto.CpiBufAuto.inAccMem
-    decide +kernel
-  · intro a ha
-    have eq : a = mkt := List.mem_singleton.mp ha
-    subst a
-    unfold WireAuto.CpiBufAuto.inAccMem
-    decide +kernel
-  · intro a ha
-    have eq : a = mkt := List.mem_singleton.mp ha
-    subst a
-    unfold WireAuto.CpiBufAuto.inAccMem
-    decide +kernel
-  · decide
-  · intro a ha
-    have eq : a = mkt := List.mem_singleton.mp ha
-    subst a
-    decide +kernel
-  · intro j hj active side
-    have cases : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 ∨ j = 6 ∨ j = 7 := by
-      have toNat_cases : j.toNat = 0 ∨ j.toNat = 1 ∨ j.toNat = 2 ∨ j.toNat = 3 ∨
-          j.toNat = 4 ∨ j.toNat = 5 ∨ j.toNat = 6 ∨ j.toNat = 7 := by omega
-      rcases toNat_cases with h | h | h | h | h | h | h | h
-      all_goals first
-        | exact Or.inl (UInt64.toNat_inj.mp h)
-        | exact Or.inr (Or.inl (UInt64.toNat_inj.mp h))
-        | exact Or.inr (Or.inr (Or.inl (UInt64.toNat_inj.mp h)))
-        | exact Or.inr (Or.inr (Or.inr (Or.inl (UInt64.toNat_inj.mp h))))
-        | exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl (UInt64.toNat_inj.mp h)))))
-        | exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl (UInt64.toNat_inj.mp h))))))
-        | exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl (UInt64.toNat_inj.mp h)))))))
-        | exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (UInt64.toNat_inj.mp h)))))))
-    rcases cases with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-    · refine ⟨?_, ?_, ?_, ?_⟩
-      · decide +kernel
-      · decide +kernel
-      · exact ⟨mkt, List.mem_singleton_self _, by decide +kernel⟩
-      · intro m hm _
-        have eq : m = mkt := List.mem_singleton.mp hm
-        subst m
-        exact marketFresh
-    all_goals contradiction
-  · decide +kernel
+  have hj0 : j = 0 := Classical.byContradiction fun hne => by
+    have hlt : j.toNat < 8 := hj
+    have h0 := hZero ⟨j.toNat, hlt⟩ (fun h => hne (UInt64.toNat_inj.mp h))
+    simp only [UInt64.ofNat_toNat] at h0
+    exact active h0
+  subst hj0
+  exact ⟨by decide +kernel, by decide +kernel, ⟨mkt, List.mem_singleton_self _, by decide +kernel⟩,
+    fun m hm _ => List.mem_singleton.mp hm ▸ marketFresh⟩
 
 /-- A concrete pricing prefix reaches live spot alignment and mints exactly 1000 shares.
 The unconditional final NAV theorem instantiation remains required for issue #108.
@@ -609,37 +439,15 @@ private theorem navGeometry : DepositNavGeometry pricing sPost [mkt] := by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
     simp only [NavExternalByte, List.mem_singleton, exists_eq_left] at hx
     rcases ha with rfl | rfl | rfl | rfl | rfl | rfl | rfl
-    · rw [len_dex] at hi
-      dsimp [inSpan, inSpanNat, vaultPfl, vault, perc, mkt, dex, depositor, token, mint,
-        dexVault, tokProg, AccountView.dataPtr, AccountView.keyPtr, PvOff.vaultPortfolio,
-        MktOff.size, MAX_PERMITTED_DATA_INCREASE, ABI.accDataOffset, ABI.accKeyOffset] at hx lo hi
-      omega
-    · rw [len_vaultPfl] at hi
-      dsimp [inSpan, inSpanNat, vaultPfl, vault, perc, mkt, dex, depositor, token, mint,
-        dexVault, tokProg, AccountView.dataPtr, AccountView.keyPtr, PvOff.vaultPortfolio,
-        MktOff.size, MAX_PERMITTED_DATA_INCREASE, ABI.accDataOffset, ABI.accKeyOffset] at hx lo hi
-      omega
-    · rw [len_depositor] at hi
-      dsimp [inSpan, inSpanNat, vaultPfl, vault, perc, mkt, dex, depositor, token, mint,
-        dexVault, tokProg, AccountView.dataPtr, AccountView.keyPtr, PvOff.vaultPortfolio,
-        MktOff.size, MAX_PERMITTED_DATA_INCREASE, ABI.accDataOffset, ABI.accKeyOffset] at hx lo hi
-      omega
-    · rw [len_token] at hi
-      dsimp [inSpan, inSpanNat, vaultPfl, vault, perc, mkt, dex, depositor, token, mint,
-        dexVault, tokProg, AccountView.dataPtr, AccountView.keyPtr, PvOff.vaultPortfolio,
-        MktOff.size, MAX_PERMITTED_DATA_INCREASE, ABI.accDataOffset, ABI.accKeyOffset] at hx lo hi
-      omega
-    · rw [len_mint] at hi
-      dsimp [inSpan, inSpanNat, vaultPfl, vault, perc, mkt, dex, depositor, token, mint,
-        dexVault, tokProg, AccountView.dataPtr, AccountView.keyPtr, PvOff.vaultPortfolio,
-        MktOff.size, MAX_PERMITTED_DATA_INCREASE, ABI.accDataOffset, ABI.accKeyOffset] at hx lo hi
-      omega
-    · rw [len_dexVault] at hi
-      dsimp [inSpan, inSpanNat, vaultPfl, vault, perc, mkt, dex, depositor, token, mint,
-        dexVault, tokProg, AccountView.dataPtr, AccountView.keyPtr, PvOff.vaultPortfolio,
-        MktOff.size, MAX_PERMITTED_DATA_INCREASE, ABI.accDataOffset, ABI.accKeyOffset] at hx lo hi
-      omega
-    · rw [len_tokProg] at hi
+    all_goals first
+      | rw [len_dex] at hi
+      | rw [len_vaultPfl] at hi
+      | rw [len_depositor] at hi
+      | rw [len_token] at hi
+      | rw [len_mint] at hi
+      | rw [len_dexVault] at hi
+      | rw [len_tokProg] at hi
+    all_goals
       dsimp [inSpan, inSpanNat, vaultPfl, vault, perc, mkt, dex, depositor, token, mint,
         dexVault, tokProg, AccountView.dataPtr, AccountView.keyPtr, PvOff.vaultPortfolio,
         MktOff.size, MAX_PERMITTED_DATA_INCREASE, ABI.accDataOffset, ABI.accKeyOffset] at hx lo hi
@@ -957,204 +765,60 @@ private theorem rangeSelf (m : Ptr → UInt8) (p : Ptr) (n : Nat) :
   | succ n ih =>
     simp only [memEqRangeBool, beq_self_eq_true, ih, Bool.and_self]
 
-private theorem ti_handler : fastCallee.cpiHandler = defaultCpiHandler := by
-  rfl
-
-private theorem ti_budget : fastCallee.txDataAllocated ≤ MAX_TX_DATA_ALLOC := by
-  decide +kernel
-
-private theorem ti_tokenSpan : WireAuto.CpiBufAuto.inAccMem ctp 88 := by
-  unfold WireAuto.CpiBufAuto.inAccMem
-  decide +kernel
-
-private theorem ti_sourceSpan : WireAuto.CpiBufAuto.inAccMem ctoken 253 := by
-  unfold WireAuto.CpiBufAuto.inAccMem
-  decide +kernel
-
-private theorem ti_mintSpan : WireAuto.CpiBufAuto.inAccMem cmint 170 := by
-  unfold WireAuto.CpiBufAuto.inAccMem
-  decide +kernel
-
-private theorem ti_destSpan : WireAuto.CpiBufAuto.inAccMem cvault 253 := by
-  unfold WireAuto.CpiBufAuto.inAccMem
-  decide +kernel
-
-private theorem ti_authoritySpan : WireAuto.CpiBufAuto.inAccMem cowner 88 := by
-  unfold WireAuto.CpiBufAuto.inAccMem
-  decide +kernel
-
-private theorem ti_tokenKey : accKey fastCallee ctp = splTokenProgId := by
-  decide +kernel
-
-private theorem ti_sourceOwner : accOwner fastCallee ctoken = splTokenProgId := by
-  decide +kernel
-
-private theorem ti_mintOwner : accOwner fastCallee cmint = splTokenProgId := by
-  decide +kernel
-
-private theorem ti_destOwner : accOwner fastCallee cvault = splTokenProgId := by
-  decide +kernel
-
-private theorem ti_sourceSize : fastCallee.readU64 (ctoken + ABI.accDataLenOffset) = 165 := by
-  decide +kernel
-
-private theorem ti_mintSize : fastCallee.readU64 (cmint + ABI.accDataLenOffset) = 82 := by
-  decide +kernel
-
-private theorem ti_destSize : fastCallee.readU64 (cvault + ABI.accDataLenOffset) = 165 := by
-  decide +kernel
-
-private theorem ti_sourceWritable : SplTokenSpecs.accCallerWritable fastCallee ctoken = true := by
-  decide +kernel
-
-private theorem ti_destWritable : SplTokenSpecs.accCallerWritable fastCallee cvault = true := by
-  decide +kernel
-
-private theorem ti_mintInitialized : fastCallee.mem (cmint.dataPtr + 45) = 1 := by
-  decide +kernel
-
-private theorem ti_mintDecimals : fastCallee.mem (cmint.dataPtr + 44) = (0 : UInt8) := by
-  decide +kernel
-
-private theorem ti_sourceInitialized : fastCallee.mem (ctoken.dataPtr + 108) = 1 := by
-  decide +kernel
-
-private theorem ti_destInitialized : fastCallee.mem (cvault.dataPtr + 108) = 1 := by
-  decide +kernel
-
-private theorem srcMintWord0 : fastCallee.readU64 ctoken.dataPtr = 7 := by
-  decide +kernel
-
-private theorem srcMintWord8 : fastCallee.readU64 (ctoken.dataPtr + 8) = 0 := by
-  decide +kernel
-
-private theorem srcMintWord16 : fastCallee.readU64 (ctoken.dataPtr + 16) = 0 := by
-  decide +kernel
-
-private theorem srcMintWord24 : fastCallee.readU64 (ctoken.dataPtr + 24) = 0 := by
-  decide +kernel
-
-private theorem srcMintKey : readPubkey fastCallee ctoken.dataPtr = ⟨7, 0, 0, 0⟩ := by
+private theorem fastKeyEq (p q : Ptr)
+    (h0 : fastCallee.readU64 p = fastCallee.readU64 q := by decide +kernel)
+    (h1 : fastCallee.readU64 (p + 8) = fastCallee.readU64 (q + 8) := by decide +kernel)
+    (h2 : fastCallee.readU64 (p + 16) = fastCallee.readU64 (q + 16) := by decide +kernel)
+    (h3 : fastCallee.readU64 (p + 24) = fastCallee.readU64 (q + 24) := by decide +kernel) :
+    readPubkey fastCallee p = readPubkey fastCallee q := by
   unfold readPubkey
-  rw [srcMintWord0, srcMintWord8, srcMintWord16, srcMintWord24]
-
-private theorem dstMintWord0 : fastCallee.readU64 cvault.dataPtr = 7 := by
-  decide +kernel
-
-private theorem dstMintWord8 : fastCallee.readU64 (cvault.dataPtr + 8) = 0 := by
-  decide +kernel
-
-private theorem dstMintWord16 : fastCallee.readU64 (cvault.dataPtr + 16) = 0 := by
-  decide +kernel
-
-private theorem dstMintWord24 : fastCallee.readU64 (cvault.dataPtr + 24) = 0 := by
-  decide +kernel
-
-private theorem dstMintKey : readPubkey fastCallee cvault.dataPtr = ⟨7, 0, 0, 0⟩ := by
-  unfold readPubkey
-  rw [dstMintWord0, dstMintWord8, dstMintWord16, dstMintWord24]
-
-private theorem srcOwnerWord0 : fastCallee.readU64 (ctoken.dataPtr + 32) = 3 := by
-  decide +kernel
-
-private theorem srcOwnerWord8 : fastCallee.readU64 ((ctoken.dataPtr + 32) + 8) = 0 := by
-  decide +kernel
-
-private theorem srcOwnerWord16 : fastCallee.readU64 ((ctoken.dataPtr + 32) + 16) = 0 := by
-  decide +kernel
-
-private theorem srcOwnerWord24 : fastCallee.readU64 ((ctoken.dataPtr + 32) + 24) = 0 := by
-  decide +kernel
-
-private theorem srcOwnerKey : readPubkey fastCallee (ctoken.dataPtr + 32) = ⟨3, 0, 0, 0⟩ := by
-  unfold readPubkey
-  rw [srcOwnerWord0, srcOwnerWord8, srcOwnerWord16, srcOwnerWord24]
-
-private theorem mintKey : accKey fastCallee cmint = ⟨7, 0, 0, 0⟩ := by decide +kernel
-
-private theorem ownerKey : accKey fastCallee cowner = ⟨3, 0, 0, 0⟩ := by decide +kernel
-
-private theorem ti_sourceMint : readPubkey fastCallee ctoken.dataPtr = accKey fastCallee cmint := by
-  exact srcMintKey.trans mintKey.symm
-
-private theorem ti_destMint : readPubkey fastCallee cvault.dataPtr = accKey fastCallee cmint := by
-  exact dstMintKey.trans mintKey.symm
-
-private theorem ti_sourceNonNative : fastCallee.readU32 (ctoken.dataPtr + 109) = 0 := by
-  decide +kernel
-
-private theorem ti_destNonNative : fastCallee.readU32 (cvault.dataPtr + 109) = 0 := by
-  decide +kernel
-
-private theorem ti_sourceAuthority : readPubkey fastCallee (ctoken.dataPtr + 32) = accKey fastCallee cowner := by
-  exact srcOwnerKey.trans ownerKey.symm
-
-private theorem ti_noMatchingDelegate : fastCallee.readU32 (ctoken.dataPtr + 72) ≠ 1 ∨
-    readPubkey fastCallee (ctoken.dataPtr + 76) ≠ accKey fastCallee cowner := by
-  decide +kernel
-
-private theorem ti_distinct : accKey fastCallee ctoken ≠ accKey fastCallee cvault := by
-  decide +kernel
-
-private theorem ti_canonical : ∀ a ∈ [ctoken, cmint, cvault, cowner], ∀ b ∈ [ctoken, cmint, cvault, cowner],
-    accKey fastCallee a = accKey fastCallee b → a = b := by
-  intro a ha b hb eq
-  exact nodup_map_keyOf_inj (accKey fastCallee) [ctoken, cmint, cvault, cowner] a b
-    (by decide +kernel) ha hb eq
-
-private theorem ti_balanceDisjoint : spansDisjoint (ctoken.dataPtr + 64) 8 (cvault.dataPtr + 64) 8 := by
-  unfold spansDisjoint
-  decide +kernel
-
-private theorem ti_srcDstDisjoint : spansDisjoint ctoken 253 cvault 253 := by
-  unfold spansDisjoint
-  decide +kernel
-
-private theorem ti_debit : (1000 : UInt64).toNat ≤ (splBalance fastCallee ctoken).toNat := by
-  decide +kernel
-
-private theorem ti_credit : (splBalance fastCallee cvault).toNat + (1000 : UInt64).toNat < 2 ^ 64 := by
-  decide +kernel
-
-private theorem ti_baseline : fastCallee.cpiBaselineMem.isSome = true →
-    cpiDirectDiffValid (fastCallee.cpiBaselineMem.getD fastCallee.mem) fastCallee.mem fastCallee.callerProgramId
-      fastCallee.cpiBaselineSlots = true ∧
-    ∀ slot ∈ fastCallee.cpiBaselineSlots, STACK_MEM_HI.toNat ≤ slot.1.toNat ∧
-      slot.1.toNat + 88 + (memReadU64 (fastCallee.cpiBaselineMem.getD fastCallee.mem) (slot.1 + 80)).toNat < 2 ^ 64
-          := by
-  intro _
-  constructor
-  · change cpiDirectDiffValid fastCallee.mem fastCallee.mem
-      (pubkeyToBytes percKey) (cpiBaselineSlotsOf cSpecs) = true
-    simp only [cpiDirectDiffValid, rangeSelf, beq_self_eq_true]
-    decide +kernel
-  · intro slot hs
-    change slot ∈ cpiBaselineSlotsOf cSpecs at hs
-    change slot ∈ [(17179869192, true), (17179879664, true), (17179890976, false),
-      (17179901312, true), (17179911816, false), (17179922240, true), (17179932744, false)] at hs
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hs
-    rcases hs with rfl | rfl | rfl | rfl | rfl | rfl | rfl
-    all_goals decide +kernel
-
-private theorem ti_directMode : ¬ fastCallee.linkedCalleeProgs.contains (pubkeyToBytes splTokenProgId) := by
-  decide +kernel
-
-private theorem ti_callerSlots : ∀ a ∈ [ctoken, cmint, cvault, cowner], CallerAccount fastCallee a := by
-  intro a ha
-  simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
-  rcases ha with rfl | rfl | rfl | rfl
-  all_goals
-    unfold CallerAccount
-    decide +kernel
+  rw [h0, h1, h2, h3]
 
 private theorem transferInputs : LeanSVM.Verify.ConstructiveAuto.TransferInputs
     fastCallee ctp ctoken cmint cvault cowner 1000 0 := by
-  exact ⟨ti_handler, ti_budget, ti_tokenSpan, ti_sourceSpan, ti_mintSpan, ti_destSpan, ti_authoritySpan, ti_tokenKey,
-      ti_sourceOwner, ti_mintOwner, ti_destOwner, ti_sourceSize, ti_mintSize, ti_destSize, ti_sourceWritable,
-      ti_destWritable, ti_mintInitialized, ti_mintDecimals, ti_sourceInitialized, ti_destInitialized, ti_sourceMint,
-      ti_destMint, ti_sourceNonNative, ti_destNonNative, ti_sourceAuthority, ti_noMatchingDelegate, ti_distinct,
-      ti_canonical, ti_balanceDisjoint, ti_srcDstDisjoint, ti_debit, ti_credit, ti_baseline, ti_directMode,
-      ti_callerSlots⟩
+  refine ⟨rfl, by decide +kernel,
+    by unfold WireAuto.CpiBufAuto.inAccMem
+       decide +kernel,
+    by unfold WireAuto.CpiBufAuto.inAccMem
+       decide +kernel,
+    by unfold WireAuto.CpiBufAuto.inAccMem
+       decide +kernel,
+    by unfold WireAuto.CpiBufAuto.inAccMem
+       decide +kernel,
+    by unfold WireAuto.CpiBufAuto.inAccMem
+       decide +kernel,
+    by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    fastKeyEq ctoken.dataPtr cmint.keyPtr, fastKeyEq cvault.dataPtr cmint.keyPtr,
+    by decide +kernel, by decide +kernel, fastKeyEq (ctoken.dataPtr + 32) cowner.keyPtr,
+    by decide +kernel, by decide +kernel,
+    fun a ha b hb eq =>
+      nodup_map_keyOf_inj (accKey fastCallee) [ctoken, cmint, cvault, cowner] a b
+        (by decide +kernel) ha hb eq,
+    by unfold spansDisjoint
+       decide +kernel,
+    by unfold spansDisjoint
+       decide +kernel,
+    by decide +kernel, by decide +kernel, ?_, by decide +kernel, ?_⟩
+  · intro _
+    constructor
+    · change cpiDirectDiffValid fastCallee.mem fastCallee.mem
+        (pubkeyToBytes percKey) (cpiBaselineSlotsOf cSpecs) = true
+      simp only [cpiDirectDiffValid, rangeSelf, beq_self_eq_true]
+      decide +kernel
+    · intro slot hs
+      change slot ∈ [(17179869192, true), (17179879664, true), (17179890976, false),
+        (17179901312, true), (17179911816, false), (17179922240, true), (17179932744, false)] at hs
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hs
+      rcases hs with rfl | rfl | rfl | rfl | rfl | rfl | rfl
+      all_goals decide +kernel
+  · intro a ha
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
+    rcases ha with rfl | rfl | rfl | rfl
+    all_goals
+      unfold CallerAccount
+      decide +kernel
 
 private theorem amountWord : fastCallee.readU64 (cix.ptr + 1) = 1000 := by
   decide +kernel
@@ -1757,24 +1421,6 @@ private theorem oneOutside {orig cur : Ptr → UInt8} {inv : CpiInvocation} {ct 
         memPatchRange_outside _ _ _ _ _ _ infoLen,
         memPatchRange_outside _ _ _ _ _ _ owner]
 
-private theorem oneOutsideRead {orig cur : Ptr → UInt8} {inv : CpiInvocation} {ct : SvmState}
-    {slot p : Ptr} {info : CpiAccountInfo} (valid : SpanValid p 8) (sep : OutsideInfo info p 8) :
-    memReadU64 (commitOneCpiAccount orig inv ct slot info cur) p = memReadU64 cur p := by
-  apply readCopy
-  intro k hk
-  have hx : inSpan p 8 (p + UInt64.ofNat k) := by
-    change p.toNat ≤ (p + UInt64.ofNat k).toNat ∧ (p + UInt64.ofNat k).toNat < p.toNat + 8
-    rw [u64_add_ofNat_toNat_noWrap (by
-      have bound := valid.2
-      change p.toNat + 8 < 2 ^ 64 at bound
-      omega)]
-    omega
-  exact oneOutside (not_inSpan_of_spansDisjoint sep.1 hx)
-    (not_inSpan_of_spansDisjoint sep.2.1 hx)
-    (not_inSpan_of_spansDisjoint sep.2.2.1 hx)
-    (not_inSpan_of_spansDisjoint sep.2.2.2.1 hx)
-    (not_inSpan_of_spansDisjoint sep.2.2.2.2 hx)
-
 private theorem oneLamRead {orig cur : Ptr → UInt8} {inv : CpiInvocation} {ct : SvmState}
     {slot : Ptr} {info : CpiAccountInfo} (hw : cpiMetaAllowsWrite orig inv info = true)
     (nw : info.lamportsPtr.toNat + 8 ≤ 2 ^ 64) :
@@ -1802,44 +1448,16 @@ private theorem oneOwnerByte {orig cur : Ptr → UInt8} {inv : CpiInvocation} {c
   split
   · rename_i bound
     rw [memWriteU64_outside _ info.lamportsPtr _ _ (of_decide_eq_true bound) lam,
-      memPatchRange_outside _ _ _ _ _ _ data,
-      memPatchRange_outside _ _ _ _ _ _ slotLen,
+      memPatchRange_outside _ _ _ _ _ _ data, memPatchRange_outside _ _ _ _ _ _ slotLen,
       memPatchRange_outside _ _ _ _ _ _ infoLen]
     exact memPatchRange_inside_of_lt _ _ _ _ _ _ nw hk
-  · rw [memPatchRange_outside _ _ _ _ _ _ data,
-      memPatchRange_outside _ _ _ _ _ _ slotLen,
+  · rw [memPatchRange_outside _ _ _ _ _ _ data, memPatchRange_outside _ _ _ _ _ _ slotLen,
       memPatchRange_outside _ _ _ _ _ _ infoLen]
     exact memPatchRange_inside_of_lt _ _ _ _ _ _ nw hk
 
-private theorem specsOf : cpiCalleeAccSpecsOf staged.mem inv infos = cSpecs := by
-  have h := specsEq
-  unfold cpiCalleeAccSpecs at h
-  rw [resolveEq] at h
-  exact h
-
-private theorem wr0 : cpiMetaAllowsWrite staged.mem inv (infos[0]'(by decide)) = true := by
-  exact (writable ⟨0, by decide⟩).trans (by decide +kernel)
-
-private theorem wr1 : cpiMetaAllowsWrite staged.mem inv (infos[1]'(by decide)) = true := by
-  exact (writable ⟨1, by decide⟩).trans (by decide +kernel)
-
-private theorem wr2 : cpiMetaAllowsWrite staged.mem inv (infos[2]'(by decide)) = false := by
-  exact (writable ⟨2, by decide⟩).trans (by decide +kernel)
-
-private theorem wr3 : cpiMetaAllowsWrite staged.mem inv (infos[3]'(by decide)) = true := by
-  exact (writable ⟨3, by decide⟩).trans (by decide +kernel)
-
-private theorem wr4 : cpiMetaAllowsWrite staged.mem inv (infos[4]'(by decide)) = false := by
-  exact (writable ⟨4, by decide⟩).trans (by decide +kernel)
-
-private theorem wr5 : cpiMetaAllowsWrite staged.mem inv (infos[5]'(by decide)) = true := by
-  exact (writable ⟨5, by decide⟩).trans (by decide +kernel)
-
-private theorem wr6 : cpiMetaAllowsWrite staged.mem inv (infos[6]'(by decide)) = false := by
-  exact (writable ⟨6, by decide⟩).trans (by decide +kernel)
-
-
-
+private theorem wrAt (i : Nat) (b : Bool) (hi : i < infos.length := by decide)
+    (h : ((cSpecs[i]'hi).isWritable != 0) = b := by decide +kernel) :
+    cpiMetaAllowsWrite staged.mem inv (infos[i]'hi) = b := (writable ⟨i, hi⟩).trans h
 
 private theorem expand (orig : Ptr → UInt8) (inv : CpiInvocation) (ct : SvmState)
     (a b c d e f g : CpiAccountInfo) (A B C D E F G : SerializedAccSpec)
@@ -1854,36 +1472,32 @@ private theorem expand (orig : Ptr → UInt8) (inv : CpiInvocation) (ct : SvmSta
           [A,B,C,D,E,F,G] 0) a (orig))))))) := by
   simp only [commitCpiCalleeWritableGo, ha, hb, hc, hd, he, hf, hg, Bool.false_eq_true, ↓reduceIte]
 
-
 private def commitModel (ct : SvmState) : Ptr → UInt8 :=
   commitOneCpiAccount staged.mem inv ct (cA 5) (infos[5]'(by decide))
     (commitOneCpiAccount staged.mem inv ct (cA 3) (infos[3]'(by decide))
       (commitOneCpiAccount staged.mem inv ct (cA 1) (infos[1]'(by decide))
         (commitOneCpiAccount staged.mem inv ct (cA 0) (infos[0]'(by decide)) staged.mem)))
 
-private def fullModel (ct : SvmState) : Ptr → UInt8 :=
-  commitOneCpiAccount staged.mem inv ct (cA 6) (infos[6]'(by decide)) (commitOneCpiAccount staged.mem inv ct
-      (cA 5) (infos[5]'(by decide)) (commitOneCpiAccount staged.mem inv ct (cA 4) (infos[4]'(by decide))
-      (commitOneCpiAccount staged.mem inv ct (cA 3) (infos[3]'(by decide)) (commitOneCpiAccount staged.mem inv
-      ct (cA 2) (infos[2]'(by decide)) (commitOneCpiAccount staged.mem inv ct (cA 1) (infos[1]'(by decide))
-      (commitOneCpiAccount staged.mem inv ct (cA 0) (infos[0]'(by decide)) (staged.mem)))))))
-
-private theorem fullEq (ct : SvmState) : commitCpiCalleeWritable staged.mem inv ct = fullModel ct := by
+private theorem commitEq (ct : SvmState) : commitCpiCalleeWritable staged.mem inv ct = commitModel ct := by
+  have hOf : cpiCalleeAccSpecsOf staged.mem inv infos = cSpecs := by
+    have h := specsEq
+    unfold cpiCalleeAccSpecs at h
+    rw [resolveEq] at h
+    exact h
   unfold commitCpiCalleeWritable
   rw [resolveEq]
   dsimp only
-  rw [specsOf]
-  exact expand staged.mem inv ct
-    (infos[0]'(by decide)) (infos[1]'(by decide)) (infos[2]'(by decide)) (infos[3]'(by decide)) (infos[4]'(by
-        decide)) (infos[5]'(by decide)) (infos[6]'(by decide))
+  have hcs : cSpecs = [cSpecs[0]'(by decide), cSpecs[1]'(by decide), cSpecs[2]'(by decide),
+      cSpecs[3]'(by decide), cSpecs[4]'(by decide), cSpecs[5]'(by decide), cSpecs[6]'(by decide)] := rfl
+  have his : infos = [infos[0]'(by decide), infos[1]'(by decide), infos[2]'(by decide),
+      infos[3]'(by decide), infos[4]'(by decide), infos[5]'(by decide), infos[6]'(by decide)] := rfl
+  rw [hOf, hcs, his, expand staged.mem inv ct
+    (infos[0]'(by decide)) (infos[1]'(by decide)) (infos[2]'(by decide)) (infos[3]'(by decide))
+    (infos[4]'(by decide)) (infos[5]'(by decide)) (infos[6]'(by decide))
     (cSpecs[0]'(by decide)) (cSpecs[1]'(by decide)) (cSpecs[2]'(by decide)) (cSpecs[3]'(by decide))
-        (cSpecs[4]'(by decide)) (cSpecs[5]'(by decide)) (cSpecs[6]'(by decide))
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-
-private theorem commitEq (ct : SvmState) : commitCpiCalleeWritable staged.mem inv ct = commitModel ct := by
-  rw [fullEq]
-  unfold fullModel
-  rw [oneReadOnly wr6, oneReadOnly wr4, oneReadOnly wr2]
+    (cSpecs[4]'(by decide)) (cSpecs[5]'(by decide)) (cSpecs[6]'(by decide))
+    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide),
+    ← hcs, oneReadOnly (wrAt 6 false), oneReadOnly (wrAt 4 false), oneReadOnly (wrAt 2 false)]
   rfl
 
 
@@ -1986,420 +1600,6 @@ private theorem oneOutsideReadAny {orig cur : Ptr → UInt8} {inv : CpiInvocatio
 
 
 
-private theorem read_0_lam (ct : SvmState) :
-    memReadU64 (commitCpiCalleeWritable staged.mem inv ct) (infos[0]'(by decide)).lamportsPtr = ct.readU64 (cA
-        0 + 72) := by
-  rw [commitEq]
-  unfold commitModel
-  rw [oneOutsideReadAny (info := (infos[5]'(by decide)))
-    (by decide +kernel) (by
-      unfold OutsideInfo spansDisjoint
-      decide +kernel)]
-  rw [oneOutsideReadAny (info := (infos[3]'(by decide)))
-    (by decide +kernel) (by
-      unfold OutsideInfo spansDisjoint
-      decide +kernel)]
-  rw [oneOutsideReadAny (info := (infos[1]'(by decide)))
-    (by decide +kernel) (by
-      unfold OutsideInfo spansDisjoint
-      decide +kernel)]
-  exact oneLamRead wr0 (by decide +kernel)
-
-private theorem read_0_infoLen (ct : SvmState) :
-    memReadU64 (commitCpiCalleeWritable staged.mem inv ct) ((infos[0]'(by decide)).infoPtr + 16) = ct.readU64
-        (cA 0 + 80) := by
-  rw [commitEq]
-  unfold commitModel
-  rw [oneOutsideReadAny (info := (infos[5]'(by decide)))
-    (by decide +kernel) (by
-      unfold OutsideInfo spansDisjoint
-      decide +kernel)]
-  rw [oneOutsideReadAny (info := (infos[3]'(by decide)))
-    (by decide +kernel) (by
-      unfold OutsideInfo spansDisjoint
-      decide +kernel)]
-  rw [oneOutsideReadAny (info := (infos[1]'(by decide)))
-    (by decide +kernel) (by
-      unfold OutsideInfo spansDisjoint
-      decide +kernel)]
-  exact oneInfoLenWord wr0 (by decide +kernel) (by
-      unfold spansDisjoint
-      decide +kernel)
-
-private theorem read_0_slotLen (ct : SvmState) :
-    memReadU64 (commitCpiCalleeWritable staged.mem inv ct) ((infos[0]'(by decide)).lamportsPtr + 8) =
-        ct.readU64 (cA 0 + 80) := by
-  rw [commitEq]
-  unfold commitModel
-  rw [oneOutsideReadAny (info := (infos[5]'(by decide)))
-    (by decide +kernel) (by
-      unfold OutsideInfo spansDisjoint
-      decide +kernel)]
-  rw [oneOutsideReadAny (info := (infos[3]'(by decide)))
-    (by decide +kernel) (by
-      unfold OutsideInfo spansDisjoint
-      decide +kernel)]
-  rw [oneOutsideReadAny (info := (infos[1]'(by decide)))
-    (by decide +kernel) (by
-      unfold OutsideInfo spansDisjoint
-      decide +kernel)]
-  exact oneSlotLenWord wr0 (by decide +kernel) (by
-      unfold spansDisjoint
-      decide +kernel)
-
-private theorem read_0_own0 (ct : SvmState) :
-    memReadU64 (commitCpiCalleeWritable staged.mem inv ct) ((infos[0]'(by decide)).ownerPtr + 0) = ct.readU64
-        (cA 0 + 40 + 0) := by
-  rw [commitEq]
-  unfold commitModel
-  rw [oneOutsideReadAny (info := (infos[5]'(by decide)))
-    (by decide +kernel) (by
-      unfold OutsideInfo spansDisjoint
-      decide +kernel)]
-  rw [oneOutsideReadAny (info := (infos[3]'(by decide)))
-    (by decide +kernel) (by
-      unfold OutsideInfo spansDisjoint
-      decide +kernel)]
-  rw [oneOutsideReadAny (info := (infos[1]'(by decide)))
-    (by decide +kernel) (by
-      unfold OutsideInfo spansDisjoint
-      decide +kernel)]
-  exact oneOwnerWord 0 (by decide) wr0 (by decide +kernel)
-    (by unfold spansDisjoint
-        decide +kernel)
-
-private theorem read_0_own8 (ct : SvmState) :
-    memReadU64 (commitCpiCalleeWritable staged.mem inv ct) ((infos[0]'(by decide)).ownerPtr + 8) = ct.readU64
-        (cA 0 + 40 + 8) := by
-  rw [commitEq]
-  unfold commitModel
-  rw [oneOutsideReadAny (info := (infos[5]'(by decide)))
-    (by decide +kernel) (by
-      unfold OutsideInfo spansDisjoint
-      decide +kernel)]
-  rw [oneOutsideReadAny (info := (infos[3]'(by decide)))
-    (by decide +kernel) (by
-      unfold OutsideInfo spansDisjoint
-      decide +kernel)]
-  rw [oneOutsideReadAny (info := (infos[1]'(by decide)))
-    (by decide +kernel) (by
-      unfold OutsideInfo spansDisjoint
-      decide +kernel)]
-  exact oneOwnerWord 8 (by decide) wr0 (by decide +kernel)
-    (by unfold spansDisjoint
-        decide +kernel)
-
-private theorem read_0_own16 (ct : SvmState) :
-    memReadU64 (commitCpiCalleeWritable staged.mem inv ct) ((infos[0]'(by decide)).ownerPtr + 16) = ct.readU64
-        (cA 0 + 40 + 16) := by
-  rw [commitEq]
-  unfold commitModel
-  rw [oneOutsideReadAny (info := (infos[5]'(by decide)))
-    (by decide +kernel) (by
-      unfold OutsideInfo spansDisjoint
-      decide +kernel)]
-  rw [oneOutsideReadAny (info := (infos[3]'(by decide)))
-    (by decide +kernel) (by
-      unfold OutsideInfo spansDisjoint
-      decide +kernel)]
-  rw [oneOutsideReadAny (info := (infos[1]'(by decide)))
-    (by decide +kernel) (by
-      unfold OutsideInfo spansDisjoint
-      decide +kernel)]
-  exact oneOwnerWord 16 (by decide) wr0 (by decide +kernel)
-    (by unfold spansDisjoint
-        decide +kernel)
-
-private theorem read_0_own24 (ct : SvmState) :
-    memReadU64 (commitCpiCalleeWritable staged.mem inv ct) ((infos[0]'(by decide)).ownerPtr + 24) = ct.readU64
-        (cA 0 + 40 + 24) := by
-  rw [commitEq]
-  unfold commitModel
-  rw [oneOutsideReadAny (info := (infos[5]'(by decide)))
-    (by decide +kernel) (by
-      unfold OutsideInfo spansDisjoint
-      decide +kernel)]
-  rw [oneOutsideReadAny (info := (infos[3]'(by decide)))
-    (by decide +kernel) (by
-      unfold OutsideInfo spansDisjoint
-      decide +kernel)]
-  rw [oneOutsideReadAny (info := (infos[1]'(by decide)))
-    (by decide +kernel) (by
-      unfold OutsideInfo spansDisjoint
-      decide +kernel)]
-  exact oneOwnerWord 24 (by decide) wr0 (by decide +kernel)
-    (by unfold spansDisjoint
-        decide +kernel)
-
-private theorem read_1_lam (ct : SvmState) :
-    memReadU64 (commitCpiCalleeWritable staged.mem inv ct) (infos[1]'(by decide)).lamportsPtr = ct.readU64 (cA
-        1 + 72) := by
-  rw [commitEq]
-  unfold commitModel
-  rw [oneOutsideReadAny (info := (infos[5]'(by decide)))
-    (by decide +kernel) (by
-      unfold OutsideInfo spansDisjoint
-      decide +kernel)]
-  rw [oneOutsideReadAny (info := (infos[3]'(by decide)))
-    (by decide +kernel) (by
-      unfold OutsideInfo spansDisjoint
-      decide +kernel)]
-  exact oneLamRead wr1 (by decide +kernel)
-
-private theorem read_1_infoLen (ct : SvmState) :
-    memReadU64 (commitCpiCalleeWritable staged.mem inv ct) ((infos[1]'(by decide)).infoPtr + 16) = ct.readU64
-        (cA 1 + 80) := by
-  rw [commitEq]
-  unfold commitModel
-  rw [oneOutsideReadAny (info := (infos[5]'(by decide)))
-    (by decide +kernel) (by
-      unfold OutsideInfo spansDisjoint
-      decide +kernel)]
-  rw [oneOutsideReadAny (info := (infos[3]'(by decide)))
-    (by decide +kernel) (by
-      unfold OutsideInfo spansDisjoint
-      decide +kernel)]
-  exact oneInfoLenWord wr1 (by decide +kernel) (by
-      unfold spansDisjoint
-      decide +kernel)
-
-private theorem read_1_slotLen (ct : SvmState) :
-    memReadU64 (commitCpiCalleeWritable staged.mem inv ct) ((infos[1]'(by decide)).lamportsPtr + 8) =
-        ct.readU64 (cA 1 + 80) := by
-  rw [commitEq]
-  unfold commitModel
-  rw [oneOutsideReadAny (info := (infos[5]'(by decide)))
-    (by decide +kernel) (by
-      unfold OutsideInfo spansDisjoint
-      decide +kernel)]
-  rw [oneOutsideReadAny (info := (infos[3]'(by decide)))
-    (by decide +kernel) (by
-      unfold OutsideInfo spansDisjoint
-      decide +kernel)]
-  exact oneSlotLenWord wr1 (by decide +kernel) (by
-      unfold spansDisjoint
-      decide +kernel)
-
-private theorem read_1_own0 (ct : SvmState) :
-    memReadU64 (commitCpiCalleeWritable staged.mem inv ct) ((infos[1]'(by decide)).ownerPtr + 0) = ct.readU64
-        (cA 1 + 40 + 0) := by
-  rw [commitEq]
-  unfold commitModel
-  rw [oneOutsideReadAny (info := (infos[5]'(by decide)))
-    (by decide +kernel) (by
-      unfold OutsideInfo spansDisjoint
-      decide +kernel)]
-  rw [oneOutsideReadAny (info := (infos[3]'(by decide)))
-    (by decide +kernel) (by
-      unfold OutsideInfo spansDisjoint
-      decide +kernel)]
-  exact oneOwnerWord 0 (by decide) wr1 (by decide +kernel)
-    (by unfold spansDisjoint
-        decide +kernel)
-
-private theorem read_1_own8 (ct : SvmState) :
-    memReadU64 (commitCpiCalleeWritable staged.mem inv ct) ((infos[1]'(by decide)).ownerPtr + 8) = ct.readU64
-        (cA 1 + 40 + 8) := by
-  rw [commitEq]
-  unfold commitModel
-  rw [oneOutsideReadAny (info := (infos[5]'(by decide)))
-    (by decide +kernel) (by
-      unfold OutsideInfo spansDisjoint
-      decide +kernel)]
-  rw [oneOutsideReadAny (info := (infos[3]'(by decide)))
-    (by decide +kernel) (by
-      unfold OutsideInfo spansDisjoint
-      decide +kernel)]
-  exact oneOwnerWord 8 (by decide) wr1 (by decide +kernel)
-    (by unfold spansDisjoint
-        decide +kernel)
-
-private theorem read_1_own16 (ct : SvmState) :
-    memReadU64 (commitCpiCalleeWritable staged.mem inv ct) ((infos[1]'(by decide)).ownerPtr + 16) = ct.readU64
-        (cA 1 + 40 + 16) := by
-  rw [commitEq]
-  unfold commitModel
-  rw [oneOutsideReadAny (info := (infos[5]'(by decide)))
-    (by decide +kernel) (by
-      unfold OutsideInfo spansDisjoint
-      decide +kernel)]
-  rw [oneOutsideReadAny (info := (infos[3]'(by decide)))
-    (by decide +kernel) (by
-      unfold OutsideInfo spansDisjoint
-      decide +kernel)]
-  exact oneOwnerWord 16 (by decide) wr1 (by decide +kernel)
-    (by unfold spansDisjoint
-        decide +kernel)
-
-private theorem read_1_own24 (ct : SvmState) :
-    memReadU64 (commitCpiCalleeWritable staged.mem inv ct) ((infos[1]'(by decide)).ownerPtr + 24) = ct.readU64
-        (cA 1 + 40 + 24) := by
-  rw [commitEq]
-  unfold commitModel
-  rw [oneOutsideReadAny (info := (infos[5]'(by decide)))
-    (by decide +kernel) (by
-      unfold OutsideInfo spansDisjoint
-      decide +kernel)]
-  rw [oneOutsideReadAny (info := (infos[3]'(by decide)))
-    (by decide +kernel) (by
-      unfold OutsideInfo spansDisjoint
-      decide +kernel)]
-  exact oneOwnerWord 24 (by decide) wr1 (by decide +kernel)
-    (by unfold spansDisjoint
-        decide +kernel)
-
-private theorem read_3_lam (ct : SvmState) :
-    memReadU64 (commitCpiCalleeWritable staged.mem inv ct) (infos[3]'(by decide)).lamportsPtr = ct.readU64 (cA
-        3 + 72) := by
-  rw [commitEq]
-  unfold commitModel
-  rw [oneOutsideReadAny (info := (infos[5]'(by decide)))
-    (by decide +kernel) (by
-      unfold OutsideInfo spansDisjoint
-      decide +kernel)]
-  exact oneLamRead wr3 (by decide +kernel)
-
-private theorem read_3_infoLen (ct : SvmState) :
-    memReadU64 (commitCpiCalleeWritable staged.mem inv ct) ((infos[3]'(by decide)).infoPtr + 16) = ct.readU64
-        (cA 3 + 80) := by
-  rw [commitEq]
-  unfold commitModel
-  rw [oneOutsideReadAny (info := (infos[5]'(by decide)))
-    (by decide +kernel) (by
-      unfold OutsideInfo spansDisjoint
-      decide +kernel)]
-  exact oneInfoLenWord wr3 (by decide +kernel) (by
-      unfold spansDisjoint
-      decide +kernel)
-
-private theorem read_3_slotLen (ct : SvmState) :
-    memReadU64 (commitCpiCalleeWritable staged.mem inv ct) ((infos[3]'(by decide)).lamportsPtr + 8) =
-        ct.readU64 (cA 3 + 80) := by
-  rw [commitEq]
-  unfold commitModel
-  rw [oneOutsideReadAny (info := (infos[5]'(by decide)))
-    (by decide +kernel) (by
-      unfold OutsideInfo spansDisjoint
-      decide +kernel)]
-  exact oneSlotLenWord wr3 (by decide +kernel) (by
-      unfold spansDisjoint
-      decide +kernel)
-
-private theorem read_3_own0 (ct : SvmState) :
-    memReadU64 (commitCpiCalleeWritable staged.mem inv ct) ((infos[3]'(by decide)).ownerPtr + 0) = ct.readU64
-        (cA 3 + 40 + 0) := by
-  rw [commitEq]
-  unfold commitModel
-  rw [oneOutsideReadAny (info := (infos[5]'(by decide)))
-    (by decide +kernel) (by
-      unfold OutsideInfo spansDisjoint
-      decide +kernel)]
-  exact oneOwnerWord 0 (by decide) wr3 (by decide +kernel)
-    (by unfold spansDisjoint
-        decide +kernel)
-
-private theorem read_3_own8 (ct : SvmState) :
-    memReadU64 (commitCpiCalleeWritable staged.mem inv ct) ((infos[3]'(by decide)).ownerPtr + 8) = ct.readU64
-        (cA 3 + 40 + 8) := by
-  rw [commitEq]
-  unfold commitModel
-  rw [oneOutsideReadAny (info := (infos[5]'(by decide)))
-    (by decide +kernel) (by
-      unfold OutsideInfo spansDisjoint
-      decide +kernel)]
-  exact oneOwnerWord 8 (by decide) wr3 (by decide +kernel)
-    (by unfold spansDisjoint
-        decide +kernel)
-
-private theorem read_3_own16 (ct : SvmState) :
-    memReadU64 (commitCpiCalleeWritable staged.mem inv ct) ((infos[3]'(by decide)).ownerPtr + 16) = ct.readU64
-        (cA 3 + 40 + 16) := by
-  rw [commitEq]
-  unfold commitModel
-  rw [oneOutsideReadAny (info := (infos[5]'(by decide)))
-    (by decide +kernel) (by
-      unfold OutsideInfo spansDisjoint
-      decide +kernel)]
-  exact oneOwnerWord 16 (by decide) wr3 (by decide +kernel)
-    (by unfold spansDisjoint
-        decide +kernel)
-
-private theorem read_3_own24 (ct : SvmState) :
-    memReadU64 (commitCpiCalleeWritable staged.mem inv ct) ((infos[3]'(by decide)).ownerPtr + 24) = ct.readU64
-        (cA 3 + 40 + 24) := by
-  rw [commitEq]
-  unfold commitModel
-  rw [oneOutsideReadAny (info := (infos[5]'(by decide)))
-    (by decide +kernel) (by
-      unfold OutsideInfo spansDisjoint
-      decide +kernel)]
-  exact oneOwnerWord 24 (by decide) wr3 (by decide +kernel)
-    (by unfold spansDisjoint
-        decide +kernel)
-
-private theorem read_5_lam (ct : SvmState) :
-    memReadU64 (commitCpiCalleeWritable staged.mem inv ct) (infos[5]'(by decide)).lamportsPtr = ct.readU64 (cA
-        5 + 72) := by
-  rw [commitEq]
-  unfold commitModel
-  exact oneLamRead wr5 (by decide +kernel)
-
-private theorem read_5_infoLen (ct : SvmState) :
-    memReadU64 (commitCpiCalleeWritable staged.mem inv ct) ((infos[5]'(by decide)).infoPtr + 16) = ct.readU64
-        (cA 5 + 80) := by
-  rw [commitEq]
-  unfold commitModel
-  exact oneInfoLenWord wr5 (by decide +kernel) (by
-      unfold spansDisjoint
-      decide +kernel)
-
-private theorem read_5_slotLen (ct : SvmState) :
-    memReadU64 (commitCpiCalleeWritable staged.mem inv ct) ((infos[5]'(by decide)).lamportsPtr + 8) =
-        ct.readU64 (cA 5 + 80) := by
-  rw [commitEq]
-  unfold commitModel
-  exact oneSlotLenWord wr5 (by decide +kernel) (by
-      unfold spansDisjoint
-      decide +kernel)
-
-private theorem read_5_own0 (ct : SvmState) :
-    memReadU64 (commitCpiCalleeWritable staged.mem inv ct) ((infos[5]'(by decide)).ownerPtr + 0) = ct.readU64
-        (cA 5 + 40 + 0) := by
-  rw [commitEq]
-  unfold commitModel
-  exact oneOwnerWord 0 (by decide) wr5 (by decide +kernel)
-    (by unfold spansDisjoint
-        decide +kernel)
-
-private theorem read_5_own8 (ct : SvmState) :
-    memReadU64 (commitCpiCalleeWritable staged.mem inv ct) ((infos[5]'(by decide)).ownerPtr + 8) = ct.readU64
-        (cA 5 + 40 + 8) := by
-  rw [commitEq]
-  unfold commitModel
-  exact oneOwnerWord 8 (by decide) wr5 (by decide +kernel)
-    (by unfold spansDisjoint
-        decide +kernel)
-
-private theorem read_5_own16 (ct : SvmState) :
-    memReadU64 (commitCpiCalleeWritable staged.mem inv ct) ((infos[5]'(by decide)).ownerPtr + 16) = ct.readU64
-        (cA 5 + 40 + 16) := by
-  rw [commitEq]
-  unfold commitModel
-  exact oneOwnerWord 16 (by decide) wr5 (by decide +kernel)
-    (by unfold spansDisjoint
-        decide +kernel)
-
-private theorem read_5_own24 (ct : SvmState) :
-    memReadU64 (commitCpiCalleeWritable staged.mem inv ct) ((infos[5]'(by decide)).ownerPtr + 24) = ct.readU64
-        (cA 5 + 40 + 24) := by
-  rw [commitEq]
-  unfold commitModel
-  exact oneOwnerWord 24 (by decide) wr5 (by decide +kernel)
-    (by unfold spansDisjoint
-        decide +kernel)
-
-
-
 private def headerOff (k : Fin 6) : Ptr := UInt64.ofNat (40 + 8 * k.1)
 
 private theorem headerKept {ct : SvmState} (frame : MemStackOr fastCallee ct allWrite)
@@ -2449,223 +1649,174 @@ private theorem slotLenInitial (i : Fin 7) :
 
 
 
-private theorem post_0_lam {ct : SvmState} (frame : MemStackOr fastCallee ct allWrite) :
-    memReadU64 (commitCpiCalleeWritable staged.mem inv ct) (infos[0]'(by decide)).lamportsPtr =
-      memReadU64 staged.mem (infos[0]'(by decide)).lamportsPtr := by
-  exact (read_0_lam ct).trans ((headerKept frame ⟨0, by decide⟩ ⟨4, by decide⟩).trans
-    (headerFields ⟨0, by decide⟩).2.1)
 
-private theorem post_0_infoLen {ct : SvmState} (frame : MemStackOr fastCallee ct allWrite) :
-    memReadU64 (commitCpiCalleeWritable staged.mem inv ct) ((infos[0]'(by decide)).infoPtr + 16) =
-      (infos[0]'(by decide)).dataLen := by
-  exact (read_0_infoLen ct).trans ((headerKept frame ⟨0, by decide⟩ ⟨5, by decide⟩).trans
-    (headerFields ⟨0, by decide⟩).2.2)
+private abbrev wrIdx (k : Fin 4) : Fin 7 :=
+  match k with
+  | ⟨0, _⟩ => ⟨0, by decide⟩
+  | ⟨1, _⟩ => ⟨1, by decide⟩
+  | ⟨2, _⟩ => ⟨3, by decide⟩
+  | ⟨3, _⟩ => ⟨5, by decide⟩
 
-private theorem post_0_slotLen {ct : SvmState} (frame : MemStackOr fastCallee ct allWrite) :
-    memReadU64 (commitCpiCalleeWritable staged.mem inv ct) ((infos[0]'(by decide)).lamportsPtr + 8) =
-      (infos[0]'(by decide)).dataLen := by
-  exact (read_0_slotLen ct).trans ((headerKept frame ⟨0, by decide⟩ ⟨5, by decide⟩).trans
-    (headerFields ⟨0, by decide⟩).2.2)
+private theorem read_wr_peel (ct : SvmState) (k : Fin 4) (p : Ptr) (nw : p.toNat + 8 < 2 ^ 64)
+    (outAfter : ∀ j : Fin 4, k.1 < j.1 →
+      OutsideInfo (infos[(wrIdx j).1]'(wrIdx j).isLt) p 8) :
+    memReadU64 (commitCpiCalleeWritable staged.mem inv ct) p =
+      match k with
+      | ⟨0, _⟩ => memReadU64 (commitOneCpiAccount staged.mem inv ct (cA 0)
+          (infos[0]'(by decide)) staged.mem) p
+      | ⟨1, _⟩ => memReadU64 (commitOneCpiAccount staged.mem inv ct (cA 1) (infos[1]'(by decide))
+          (commitOneCpiAccount staged.mem inv ct (cA 0) (infos[0]'(by decide)) staged.mem)) p
+      | ⟨2, _⟩ => memReadU64 (commitOneCpiAccount staged.mem inv ct (cA 3) (infos[3]'(by decide))
+          (commitOneCpiAccount staged.mem inv ct (cA 1) (infos[1]'(by decide))
+          (commitOneCpiAccount staged.mem inv ct (cA 0) (infos[0]'(by decide)) staged.mem))) p
+      | ⟨3, _⟩ => memReadU64 (commitModel ct) p := by
+  rw [commitEq]
+  match k with
+  | ⟨0, _⟩ =>
+    unfold commitModel
+    rw [oneOutsideReadAny (info := infos[5]'(by decide)) nw (outAfter ⟨3, by decide⟩ (show (0 : Nat) < 3 by decide)),
+      oneOutsideReadAny (info := infos[3]'(by decide)) nw (outAfter ⟨2, by decide⟩ (show (0 : Nat) < 2 by decide)),
+      oneOutsideReadAny (info := infos[1]'(by decide)) nw (outAfter ⟨1, by decide⟩ (show (0 : Nat) < 1 by decide))]
+  | ⟨1, _⟩ =>
+    unfold commitModel
+    rw [oneOutsideReadAny (info := infos[5]'(by decide)) nw (outAfter ⟨3, by decide⟩ (show (1 : Nat) < 3 by decide)),
+      oneOutsideReadAny (info := infos[3]'(by decide)) nw (outAfter ⟨2, by decide⟩ (show (1 : Nat) < 2 by decide))]
+  | ⟨2, _⟩ =>
+    unfold commitModel
+    rw [oneOutsideReadAny (info := infos[5]'(by decide)) nw (outAfter ⟨3, by decide⟩ (show (2 : Nat) < 3 by decide))]
+  | ⟨3, _⟩ => rfl
 
-private theorem post_0_own0 {ct : SvmState} (frame : MemStackOr fastCallee ct allWrite) :
-    memReadU64 (commitCpiCalleeWritable staged.mem inv ct) ((infos[0]'(by decide)).ownerPtr + 0) =
-      memReadU64 staged.mem ((infos[0]'(by decide)).ownerPtr + 0) := by
-  have kept : ct.readU64 (cA 0 + 40 + 0) = fastCallee.readU64 (cA 0 + 40 + 0) := by
-    rw [u64_add_assoc]
-    exact headerKept frame ⟨0, by decide⟩ ⟨0, by decide⟩
-  exact (read_0_own0 ct).trans (kept.trans
-    (keyWord (headerFields ⟨0, by decide⟩).1 ⟨0, by decide⟩))
+private theorem post_wr_lam {ct : SvmState} (frame : MemStackOr fastCallee ct allWrite) (k : Fin 4) :
+    memReadU64 (commitCpiCalleeWritable staged.mem inv ct)
+      (infos[(wrIdx k).1]'(wrIdx k).isLt).lamportsPtr =
+    memReadU64 staged.mem (infos[(wrIdx k).1]'(wrIdx k).isLt).lamportsPtr := by
+  have hRd : memReadU64 (commitCpiCalleeWritable staged.mem inv ct)
+      (infos[(wrIdx k).1]'(wrIdx k).isLt).lamportsPtr = ct.readU64 (cA (wrIdx k).1 + 72) := by
+    have hNw : ∀ k : Fin 4, (infos[(wrIdx k).1]'(wrIdx k).isLt).lamportsPtr.toNat + 8 < 2 ^ 64 := by
+      decide +kernel
+    have hOut : ∀ k j : Fin 4, k.1 < j.1 →
+        OutsideInfo (infos[(wrIdx j).1]'(wrIdx j).isLt)
+          (infos[(wrIdx k).1]'(wrIdx k).isLt).lamportsPtr 8 := by
+      unfold OutsideInfo spansDisjoint
+      decide +kernel
+    rw [read_wr_peel ct k _ (hNw k) (hOut k)]
+    match k with
+    | ⟨0, _⟩ => exact oneLamRead (wrAt 0 true) (Nat.le_of_lt (hNw ⟨0, by decide⟩))
+    | ⟨1, _⟩ => exact oneLamRead (wrAt 1 true) (Nat.le_of_lt (hNw ⟨1, by decide⟩))
+    | ⟨2, _⟩ => exact oneLamRead (wrAt 3 true) (Nat.le_of_lt (hNw ⟨2, by decide⟩))
+    | ⟨3, _⟩ => exact oneLamRead (wrAt 5 true) (Nat.le_of_lt (hNw ⟨3, by decide⟩))
+  exact hRd.trans ((headerKept frame (wrIdx k) ⟨4, by decide⟩).trans (headerFields (wrIdx k)).2.1)
 
-private theorem post_0_own8 {ct : SvmState} (frame : MemStackOr fastCallee ct allWrite) :
-    memReadU64 (commitCpiCalleeWritable staged.mem inv ct) ((infos[0]'(by decide)).ownerPtr + 8) =
-      memReadU64 staged.mem ((infos[0]'(by decide)).ownerPtr + 8) := by
-  have kept : ct.readU64 (cA 0 + 40 + 8) = fastCallee.readU64 (cA 0 + 40 + 8) := by
-    rw [u64_add_assoc]
-    exact headerKept frame ⟨0, by decide⟩ ⟨1, by decide⟩
-  exact (read_0_own8 ct).trans (kept.trans
-    (keyWord (headerFields ⟨0, by decide⟩).1 ⟨1, by decide⟩))
+private theorem post_wr_infoLen {ct : SvmState} (frame : MemStackOr fastCallee ct allWrite) (k : Fin 4) :
+    memReadU64 (commitCpiCalleeWritable staged.mem inv ct)
+      ((infos[(wrIdx k).1]'(wrIdx k).isLt).infoPtr + 16) =
+    (infos[(wrIdx k).1]'(wrIdx k).isLt).dataLen := by
+  have hRd : memReadU64 (commitCpiCalleeWritable staged.mem inv ct)
+      ((infos[(wrIdx k).1]'(wrIdx k).isLt).infoPtr + 16) = ct.readU64 (cA (wrIdx k).1 + 80) := by
+    have hNw : ∀ k : Fin 4, ((infos[(wrIdx k).1]'(wrIdx k).isLt).infoPtr + 16).toNat + 8 < 2 ^ 64 := by
+      decide +kernel
+    have hDisj : ∀ k : Fin 4,
+        spansDisjoint ((infos[(wrIdx k).1]'(wrIdx k).isLt).lamportsPtr + 8) 8
+          ((infos[(wrIdx k).1]'(wrIdx k).isLt).infoPtr + 16) 8 ∧
+        spansDisjoint (infos[(wrIdx k).1]'(wrIdx k).isLt).dataPtr
+          (infos[(wrIdx k).1]'(wrIdx k).isLt).dataLen
+          ((infos[(wrIdx k).1]'(wrIdx k).isLt).infoPtr + 16) 8 ∧
+        spansDisjoint (infos[(wrIdx k).1]'(wrIdx k).isLt).lamportsPtr 8
+          ((infos[(wrIdx k).1]'(wrIdx k).isLt).infoPtr + 16) 8 := by
+      unfold spansDisjoint
+      decide +kernel
+    have hOut : ∀ k j : Fin 4, k.1 < j.1 →
+        OutsideInfo (infos[(wrIdx j).1]'(wrIdx j).isLt)
+          ((infos[(wrIdx k).1]'(wrIdx k).isLt).infoPtr + 16) 8 := by
+      unfold OutsideInfo spansDisjoint
+      decide +kernel
+    rw [read_wr_peel ct k _ (hNw k) (hOut k)]
+    match k with
+    | ⟨0, _⟩ => exact oneInfoLenWord (wrAt 0 true) (Nat.le_of_lt (hNw ⟨0, by decide⟩)) (hDisj ⟨0, by decide⟩)
+    | ⟨1, _⟩ => exact oneInfoLenWord (wrAt 1 true) (Nat.le_of_lt (hNw ⟨1, by decide⟩)) (hDisj ⟨1, by decide⟩)
+    | ⟨2, _⟩ => exact oneInfoLenWord (wrAt 3 true) (Nat.le_of_lt (hNw ⟨2, by decide⟩)) (hDisj ⟨2, by decide⟩)
+    | ⟨3, _⟩ => exact oneInfoLenWord (wrAt 5 true) (Nat.le_of_lt (hNw ⟨3, by decide⟩)) (hDisj ⟨3, by decide⟩)
+  exact hRd.trans ((headerKept frame (wrIdx k) ⟨5, by decide⟩).trans (headerFields (wrIdx k)).2.2)
 
-private theorem post_0_own16 {ct : SvmState} (frame : MemStackOr fastCallee ct allWrite) :
-    memReadU64 (commitCpiCalleeWritable staged.mem inv ct) ((infos[0]'(by decide)).ownerPtr + 16) =
-      memReadU64 staged.mem ((infos[0]'(by decide)).ownerPtr + 16) := by
-  have kept : ct.readU64 (cA 0 + 40 + 16) = fastCallee.readU64 (cA 0 + 40 + 16) := by
-    rw [u64_add_assoc]
-    exact headerKept frame ⟨0, by decide⟩ ⟨2, by decide⟩
-  exact (read_0_own16 ct).trans (kept.trans
-    (keyWord (headerFields ⟨0, by decide⟩).1 ⟨2, by decide⟩))
+private theorem post_wr_slotLen {ct : SvmState} (frame : MemStackOr fastCallee ct allWrite) (k : Fin 4) :
+    memReadU64 (commitCpiCalleeWritable staged.mem inv ct)
+      ((infos[(wrIdx k).1]'(wrIdx k).isLt).lamportsPtr + 8) =
+    (infos[(wrIdx k).1]'(wrIdx k).isLt).dataLen := by
+  have hRd : memReadU64 (commitCpiCalleeWritable staged.mem inv ct)
+      ((infos[(wrIdx k).1]'(wrIdx k).isLt).lamportsPtr + 8) = ct.readU64 (cA (wrIdx k).1 + 80) := by
+    have hNw : ∀ k : Fin 4, ((infos[(wrIdx k).1]'(wrIdx k).isLt).lamportsPtr + 8).toNat + 8 < 2 ^ 64 := by
+      decide +kernel
+    have hDisj : ∀ k : Fin 4,
+        spansDisjoint (infos[(wrIdx k).1]'(wrIdx k).isLt).dataPtr
+          (infos[(wrIdx k).1]'(wrIdx k).isLt).dataLen
+          ((infos[(wrIdx k).1]'(wrIdx k).isLt).lamportsPtr + 8) 8 ∧
+        spansDisjoint (infos[(wrIdx k).1]'(wrIdx k).isLt).lamportsPtr 8
+          ((infos[(wrIdx k).1]'(wrIdx k).isLt).lamportsPtr + 8) 8 := by
+      unfold spansDisjoint
+      decide +kernel
+    have hOut : ∀ k j : Fin 4, k.1 < j.1 →
+        OutsideInfo (infos[(wrIdx j).1]'(wrIdx j).isLt)
+          ((infos[(wrIdx k).1]'(wrIdx k).isLt).lamportsPtr + 8) 8 := by
+      unfold OutsideInfo spansDisjoint
+      decide +kernel
+    rw [read_wr_peel ct k _ (hNw k) (hOut k)]
+    match k with
+    | ⟨0, _⟩ => exact oneSlotLenWord (wrAt 0 true) (Nat.le_of_lt (hNw ⟨0, by decide⟩)) (hDisj ⟨0, by decide⟩)
+    | ⟨1, _⟩ => exact oneSlotLenWord (wrAt 1 true) (Nat.le_of_lt (hNw ⟨1, by decide⟩)) (hDisj ⟨1, by decide⟩)
+    | ⟨2, _⟩ => exact oneSlotLenWord (wrAt 3 true) (Nat.le_of_lt (hNw ⟨2, by decide⟩)) (hDisj ⟨2, by decide⟩)
+    | ⟨3, _⟩ => exact oneSlotLenWord (wrAt 5 true) (Nat.le_of_lt (hNw ⟨3, by decide⟩)) (hDisj ⟨3, by decide⟩)
+  exact hRd.trans ((headerKept frame (wrIdx k) ⟨5, by decide⟩).trans (headerFields (wrIdx k)).2.2)
 
-private theorem post_0_own24 {ct : SvmState} (frame : MemStackOr fastCallee ct allWrite) :
-    memReadU64 (commitCpiCalleeWritable staged.mem inv ct) ((infos[0]'(by decide)).ownerPtr + 24) =
-      memReadU64 staged.mem ((infos[0]'(by decide)).ownerPtr + 24) := by
-  have kept : ct.readU64 (cA 0 + 40 + 24) = fastCallee.readU64 (cA 0 + 40 + 24) := by
-    rw [u64_add_assoc]
-    exact headerKept frame ⟨0, by decide⟩ ⟨3, by decide⟩
-  exact (read_0_own24 ct).trans (kept.trans
-    (keyWord (headerFields ⟨0, by decide⟩).1 ⟨3, by decide⟩))
-
-private theorem post_1_lam {ct : SvmState} (frame : MemStackOr fastCallee ct allWrite) :
-    memReadU64 (commitCpiCalleeWritable staged.mem inv ct) (infos[1]'(by decide)).lamportsPtr =
-      memReadU64 staged.mem (infos[1]'(by decide)).lamportsPtr := by
-  exact (read_1_lam ct).trans ((headerKept frame ⟨1, by decide⟩ ⟨4, by decide⟩).trans
-    (headerFields ⟨1, by decide⟩).2.1)
-
-private theorem post_1_infoLen {ct : SvmState} (frame : MemStackOr fastCallee ct allWrite) :
-    memReadU64 (commitCpiCalleeWritable staged.mem inv ct) ((infos[1]'(by decide)).infoPtr + 16) =
-      (infos[1]'(by decide)).dataLen := by
-  exact (read_1_infoLen ct).trans ((headerKept frame ⟨1, by decide⟩ ⟨5, by decide⟩).trans
-    (headerFields ⟨1, by decide⟩).2.2)
-
-private theorem post_1_slotLen {ct : SvmState} (frame : MemStackOr fastCallee ct allWrite) :
-    memReadU64 (commitCpiCalleeWritable staged.mem inv ct) ((infos[1]'(by decide)).lamportsPtr + 8) =
-      (infos[1]'(by decide)).dataLen := by
-  exact (read_1_slotLen ct).trans ((headerKept frame ⟨1, by decide⟩ ⟨5, by decide⟩).trans
-    (headerFields ⟨1, by decide⟩).2.2)
-
-private theorem post_1_own0 {ct : SvmState} (frame : MemStackOr fastCallee ct allWrite) :
-    memReadU64 (commitCpiCalleeWritable staged.mem inv ct) ((infos[1]'(by decide)).ownerPtr + 0) =
-      memReadU64 staged.mem ((infos[1]'(by decide)).ownerPtr + 0) := by
-  have kept : ct.readU64 (cA 1 + 40 + 0) = fastCallee.readU64 (cA 1 + 40 + 0) := by
-    rw [u64_add_assoc]
-    exact headerKept frame ⟨1, by decide⟩ ⟨0, by decide⟩
-  exact (read_1_own0 ct).trans (kept.trans
-    (keyWord (headerFields ⟨1, by decide⟩).1 ⟨0, by decide⟩))
-
-private theorem post_1_own8 {ct : SvmState} (frame : MemStackOr fastCallee ct allWrite) :
-    memReadU64 (commitCpiCalleeWritable staged.mem inv ct) ((infos[1]'(by decide)).ownerPtr + 8) =
-      memReadU64 staged.mem ((infos[1]'(by decide)).ownerPtr + 8) := by
-  have kept : ct.readU64 (cA 1 + 40 + 8) = fastCallee.readU64 (cA 1 + 40 + 8) := by
-    rw [u64_add_assoc]
-    exact headerKept frame ⟨1, by decide⟩ ⟨1, by decide⟩
-  exact (read_1_own8 ct).trans (kept.trans
-    (keyWord (headerFields ⟨1, by decide⟩).1 ⟨1, by decide⟩))
-
-private theorem post_1_own16 {ct : SvmState} (frame : MemStackOr fastCallee ct allWrite) :
-    memReadU64 (commitCpiCalleeWritable staged.mem inv ct) ((infos[1]'(by decide)).ownerPtr + 16) =
-      memReadU64 staged.mem ((infos[1]'(by decide)).ownerPtr + 16) := by
-  have kept : ct.readU64 (cA 1 + 40 + 16) = fastCallee.readU64 (cA 1 + 40 + 16) := by
-    rw [u64_add_assoc]
-    exact headerKept frame ⟨1, by decide⟩ ⟨2, by decide⟩
-  exact (read_1_own16 ct).trans (kept.trans
-    (keyWord (headerFields ⟨1, by decide⟩).1 ⟨2, by decide⟩))
-
-private theorem post_1_own24 {ct : SvmState} (frame : MemStackOr fastCallee ct allWrite) :
-    memReadU64 (commitCpiCalleeWritable staged.mem inv ct) ((infos[1]'(by decide)).ownerPtr + 24) =
-      memReadU64 staged.mem ((infos[1]'(by decide)).ownerPtr + 24) := by
-  have kept : ct.readU64 (cA 1 + 40 + 24) = fastCallee.readU64 (cA 1 + 40 + 24) := by
-    rw [u64_add_assoc]
-    exact headerKept frame ⟨1, by decide⟩ ⟨3, by decide⟩
-  exact (read_1_own24 ct).trans (kept.trans
-    (keyWord (headerFields ⟨1, by decide⟩).1 ⟨3, by decide⟩))
-
-private theorem post_3_lam {ct : SvmState} (frame : MemStackOr fastCallee ct allWrite) :
-    memReadU64 (commitCpiCalleeWritable staged.mem inv ct) (infos[3]'(by decide)).lamportsPtr =
-      memReadU64 staged.mem (infos[3]'(by decide)).lamportsPtr := by
-  exact (read_3_lam ct).trans ((headerKept frame ⟨3, by decide⟩ ⟨4, by decide⟩).trans
-    (headerFields ⟨3, by decide⟩).2.1)
-
-private theorem post_3_infoLen {ct : SvmState} (frame : MemStackOr fastCallee ct allWrite) :
-    memReadU64 (commitCpiCalleeWritable staged.mem inv ct) ((infos[3]'(by decide)).infoPtr + 16) =
-      (infos[3]'(by decide)).dataLen := by
-  exact (read_3_infoLen ct).trans ((headerKept frame ⟨3, by decide⟩ ⟨5, by decide⟩).trans
-    (headerFields ⟨3, by decide⟩).2.2)
-
-private theorem post_3_slotLen {ct : SvmState} (frame : MemStackOr fastCallee ct allWrite) :
-    memReadU64 (commitCpiCalleeWritable staged.mem inv ct) ((infos[3]'(by decide)).lamportsPtr + 8) =
-      (infos[3]'(by decide)).dataLen := by
-  exact (read_3_slotLen ct).trans ((headerKept frame ⟨3, by decide⟩ ⟨5, by decide⟩).trans
-    (headerFields ⟨3, by decide⟩).2.2)
-
-private theorem post_3_own0 {ct : SvmState} (frame : MemStackOr fastCallee ct allWrite) :
-    memReadU64 (commitCpiCalleeWritable staged.mem inv ct) ((infos[3]'(by decide)).ownerPtr + 0) =
-      memReadU64 staged.mem ((infos[3]'(by decide)).ownerPtr + 0) := by
-  have kept : ct.readU64 (cA 3 + 40 + 0) = fastCallee.readU64 (cA 3 + 40 + 0) := by
-    rw [u64_add_assoc]
-    exact headerKept frame ⟨3, by decide⟩ ⟨0, by decide⟩
-  exact (read_3_own0 ct).trans (kept.trans
-    (keyWord (headerFields ⟨3, by decide⟩).1 ⟨0, by decide⟩))
-
-private theorem post_3_own8 {ct : SvmState} (frame : MemStackOr fastCallee ct allWrite) :
-    memReadU64 (commitCpiCalleeWritable staged.mem inv ct) ((infos[3]'(by decide)).ownerPtr + 8) =
-      memReadU64 staged.mem ((infos[3]'(by decide)).ownerPtr + 8) := by
-  have kept : ct.readU64 (cA 3 + 40 + 8) = fastCallee.readU64 (cA 3 + 40 + 8) := by
-    rw [u64_add_assoc]
-    exact headerKept frame ⟨3, by decide⟩ ⟨1, by decide⟩
-  exact (read_3_own8 ct).trans (kept.trans
-    (keyWord (headerFields ⟨3, by decide⟩).1 ⟨1, by decide⟩))
-
-private theorem post_3_own16 {ct : SvmState} (frame : MemStackOr fastCallee ct allWrite) :
-    memReadU64 (commitCpiCalleeWritable staged.mem inv ct) ((infos[3]'(by decide)).ownerPtr + 16) =
-      memReadU64 staged.mem ((infos[3]'(by decide)).ownerPtr + 16) := by
-  have kept : ct.readU64 (cA 3 + 40 + 16) = fastCallee.readU64 (cA 3 + 40 + 16) := by
-    rw [u64_add_assoc]
-    exact headerKept frame ⟨3, by decide⟩ ⟨2, by decide⟩
-  exact (read_3_own16 ct).trans (kept.trans
-    (keyWord (headerFields ⟨3, by decide⟩).1 ⟨2, by decide⟩))
-
-private theorem post_3_own24 {ct : SvmState} (frame : MemStackOr fastCallee ct allWrite) :
-    memReadU64 (commitCpiCalleeWritable staged.mem inv ct) ((infos[3]'(by decide)).ownerPtr + 24) =
-      memReadU64 staged.mem ((infos[3]'(by decide)).ownerPtr + 24) := by
-  have kept : ct.readU64 (cA 3 + 40 + 24) = fastCallee.readU64 (cA 3 + 40 + 24) := by
-    rw [u64_add_assoc]
-    exact headerKept frame ⟨3, by decide⟩ ⟨3, by decide⟩
-  exact (read_3_own24 ct).trans (kept.trans
-    (keyWord (headerFields ⟨3, by decide⟩).1 ⟨3, by decide⟩))
-
-private theorem post_5_lam {ct : SvmState} (frame : MemStackOr fastCallee ct allWrite) :
-    memReadU64 (commitCpiCalleeWritable staged.mem inv ct) (infos[5]'(by decide)).lamportsPtr =
-      memReadU64 staged.mem (infos[5]'(by decide)).lamportsPtr := by
-  exact (read_5_lam ct).trans ((headerKept frame ⟨5, by decide⟩ ⟨4, by decide⟩).trans
-    (headerFields ⟨5, by decide⟩).2.1)
-
-private theorem post_5_infoLen {ct : SvmState} (frame : MemStackOr fastCallee ct allWrite) :
-    memReadU64 (commitCpiCalleeWritable staged.mem inv ct) ((infos[5]'(by decide)).infoPtr + 16) =
-      (infos[5]'(by decide)).dataLen := by
-  exact (read_5_infoLen ct).trans ((headerKept frame ⟨5, by decide⟩ ⟨5, by decide⟩).trans
-    (headerFields ⟨5, by decide⟩).2.2)
-
-private theorem post_5_slotLen {ct : SvmState} (frame : MemStackOr fastCallee ct allWrite) :
-    memReadU64 (commitCpiCalleeWritable staged.mem inv ct) ((infos[5]'(by decide)).lamportsPtr + 8) =
-      (infos[5]'(by decide)).dataLen := by
-  exact (read_5_slotLen ct).trans ((headerKept frame ⟨5, by decide⟩ ⟨5, by decide⟩).trans
-    (headerFields ⟨5, by decide⟩).2.2)
-
-private theorem post_5_own0 {ct : SvmState} (frame : MemStackOr fastCallee ct allWrite) :
-    memReadU64 (commitCpiCalleeWritable staged.mem inv ct) ((infos[5]'(by decide)).ownerPtr + 0) =
-      memReadU64 staged.mem ((infos[5]'(by decide)).ownerPtr + 0) := by
-  have kept : ct.readU64 (cA 5 + 40 + 0) = fastCallee.readU64 (cA 5 + 40 + 0) := by
-    rw [u64_add_assoc]
-    exact headerKept frame ⟨5, by decide⟩ ⟨0, by decide⟩
-  exact (read_5_own0 ct).trans (kept.trans
-    (keyWord (headerFields ⟨5, by decide⟩).1 ⟨0, by decide⟩))
-
-private theorem post_5_own8 {ct : SvmState} (frame : MemStackOr fastCallee ct allWrite) :
-    memReadU64 (commitCpiCalleeWritable staged.mem inv ct) ((infos[5]'(by decide)).ownerPtr + 8) =
-      memReadU64 staged.mem ((infos[5]'(by decide)).ownerPtr + 8) := by
-  have kept : ct.readU64 (cA 5 + 40 + 8) = fastCallee.readU64 (cA 5 + 40 + 8) := by
-    rw [u64_add_assoc]
-    exact headerKept frame ⟨5, by decide⟩ ⟨1, by decide⟩
-  exact (read_5_own8 ct).trans (kept.trans
-    (keyWord (headerFields ⟨5, by decide⟩).1 ⟨1, by decide⟩))
-
-private theorem post_5_own16 {ct : SvmState} (frame : MemStackOr fastCallee ct allWrite) :
-    memReadU64 (commitCpiCalleeWritable staged.mem inv ct) ((infos[5]'(by decide)).ownerPtr + 16) =
-      memReadU64 staged.mem ((infos[5]'(by decide)).ownerPtr + 16) := by
-  have kept : ct.readU64 (cA 5 + 40 + 16) = fastCallee.readU64 (cA 5 + 40 + 16) := by
-    rw [u64_add_assoc]
-    exact headerKept frame ⟨5, by decide⟩ ⟨2, by decide⟩
-  exact (read_5_own16 ct).trans (kept.trans
-    (keyWord (headerFields ⟨5, by decide⟩).1 ⟨2, by decide⟩))
-
-private theorem post_5_own24 {ct : SvmState} (frame : MemStackOr fastCallee ct allWrite) :
-    memReadU64 (commitCpiCalleeWritable staged.mem inv ct) ((infos[5]'(by decide)).ownerPtr + 24) =
-      memReadU64 staged.mem ((infos[5]'(by decide)).ownerPtr + 24) := by
-  have kept : ct.readU64 (cA 5 + 40 + 24) = fastCallee.readU64 (cA 5 + 40 + 24) := by
-    rw [u64_add_assoc]
-    exact headerKept frame ⟨5, by decide⟩ ⟨3, by decide⟩
-  exact (read_5_own24 ct).trans (kept.trans
-    (keyWord (headerFields ⟨5, by decide⟩).1 ⟨3, by decide⟩))
-
-
+private theorem post_wr_own {ct : SvmState} (frame : MemStackOr fastCallee ct allWrite)
+    (is5 : Bool) (w : Fin 4) :
+    let i : Fin 7 := if is5 then ⟨5, by decide⟩ else ⟨3, by decide⟩
+    memReadU64 (commitCpiCalleeWritable staged.mem inv ct)
+      ((infos[i.1]'i.isLt).ownerPtr + UInt64.ofNat (8 * w.1)) =
+    memReadU64 staged.mem
+      ((infos[i.1]'i.isLt).ownerPtr + UInt64.ofNat (8 * w.1)) := by
+  intro i
+  have hFit : ∀ w : Fin 4, 8 * w.1 + 8 ≤ 32 := by decide +kernel
+  have hOff : (40 : UInt64) + UInt64.ofNat (8 * w.1) = headerOff ⟨w.1, by omega⟩ := by
+    match w with
+    | ⟨0, _⟩ | ⟨1, _⟩ | ⟨2, _⟩ | ⟨3, _⟩ => rfl
+  cases is5 with
+  | false =>
+    dsimp only [i]
+    have hNw : ∀ w : Fin 4, ((infos[3]'(by decide)).ownerPtr + UInt64.ofNat (8 * w.1)).toNat + 8 < 2 ^ 64 := by
+      decide +kernel
+    have hOut : ∀ w : Fin 4, OutsideInfo (infos[5]'(by decide))
+        ((infos[3]'(by decide)).ownerPtr + UInt64.ofNat (8 * w.1)) 8 := by
+      unfold OutsideInfo spansDisjoint
+      decide +kernel
+    have hRd : memReadU64 (commitCpiCalleeWritable staged.mem inv ct)
+        ((infos[3]'(by decide)).ownerPtr + UInt64.ofNat (8 * w.1)) =
+        ct.readU64 (cA 3 + 40 + UInt64.ofNat (8 * w.1)) := by
+      rw [commitEq]
+      unfold commitModel
+      rw [oneOutsideReadAny (info := infos[5]'(by decide)) (hNw w) (hOut w)]
+      exact oneOwnerWord (8 * w.1) (hFit w) (wrAt 3 true) (by decide +kernel) (by
+        unfold spansDisjoint
+        decide +kernel)
+    have kept : ct.readU64 (cA 3 + 40 + UInt64.ofNat (8 * w.1)) =
+        fastCallee.readU64 (cA 3 + 40 + UInt64.ofNat (8 * w.1)) := by
+      rw [u64_add_assoc, hOff]
+      exact headerKept frame ⟨3, by decide⟩ ⟨w.1, by omega⟩
+    exact hRd.trans (kept.trans (keyWord (headerFields ⟨3, by decide⟩).1 w))
+  | true =>
+    dsimp only [i]
+    have hRd : memReadU64 (commitCpiCalleeWritable staged.mem inv ct)
+        ((infos[5]'(by decide)).ownerPtr + UInt64.ofNat (8 * w.1)) =
+        ct.readU64 (cA 5 + 40 + UInt64.ofNat (8 * w.1)) := by
+      rw [commitEq]
+      unfold commitModel
+      exact oneOwnerWord (8 * w.1) (hFit w) (wrAt 5 true) (by decide +kernel) (by
+        unfold spansDisjoint
+        decide +kernel)
+    have kept : ct.readU64 (cA 5 + 40 + UInt64.ofNat (8 * w.1)) =
+        fastCallee.readU64 (cA 5 + 40 + UInt64.ofNat (8 * w.1)) := by
+      rw [u64_add_assoc, hOff]
+      exact headerKept frame ⟨5, by decide⟩ ⟨w.1, by omega⟩
+    exact hRd.trans (kept.trans (keyWord (headerFields ⟨5, by decide⟩).1 w))
 
 private theorem lamportsCongr (orig prop : Ptr → UInt8) (inv : CpiInvocation)
     (xs : List CpiAccountInfo)
@@ -2705,47 +1856,27 @@ private theorem growthZero (orig prop : Ptr → UInt8) (inv : CpiInvocation)
         rw [same info (List.mem_cons_self ..) hw ho]
         simp
 
+private theorem ownAt (i : Nat) (b : Bool) (hi : i < infos.length := by decide)
+    (h : ((cSpecs[i]'hi).owner == percKey) = b := by decide +kernel) :
+    memEq32 staged.mem (infos[i]'hi).ownerPtr inv.progKeyPtr = b := (owned ⟨i, hi⟩).trans h
 
-
-private theorem own0 : memEq32 staged.mem (infos[0]'(by decide)).ownerPtr inv.progKeyPtr =
-    true :=
-  (owned ⟨0, by decide⟩).trans (by decide +kernel)
-
-private theorem own1 : memEq32 staged.mem (infos[1]'(by decide)).ownerPtr inv.progKeyPtr =
-    true :=
-  (owned ⟨1, by decide⟩).trans (by decide +kernel)
-
-private theorem own3 : memEq32 staged.mem (infos[3]'(by decide)).ownerPtr inv.progKeyPtr =
-    false :=
-  (owned ⟨3, by decide⟩).trans (by decide +kernel)
-
-private theorem own5 : memEq32 staged.mem (infos[5]'(by decide)).ownerPtr inv.progKeyPtr =
-    false :=
-  (owned ⟨5, by decide⟩).trans (by decide +kernel)
-
-private theorem across3 {ct : SvmState} (frame : MemStackOr fastCallee ct allWrite) :
+private theorem across_wr {ct : SvmState} (frame : MemStackOr fastCallee ct allWrite) (is5 : Bool) :
+    let i : Fin 7 := if is5 then ⟨5, by decide⟩ else ⟨3, by decide⟩
     memEq32Across (commitCpiCalleeWritable staged.mem inv ct) staged.mem
-      (infos[3]'(by decide)).ownerPtr (infos[3]'(by decide)).ownerPtr = true := by
+      (infos[i.1]'i.isLt).ownerPtr (infos[i.1]'i.isLt).ownerPtr = true := by
+  intro i
   unfold memEq32Across
-  have h0 := post_3_own0 frame
-  have h8 := post_3_own8 frame
-  have h16 := post_3_own16 frame
-  have h24 := post_3_own24 frame
-  simp only [UInt64.add_zero] at h0
-  rw [h0, h8, h16, h24]
-  simp only [beq_self_eq_true, Bool.and_self]
-
-private theorem across5 {ct : SvmState} (frame : MemStackOr fastCallee ct allWrite) :
-    memEq32Across (commitCpiCalleeWritable staged.mem inv ct) staged.mem
-      (infos[5]'(by decide)).ownerPtr (infos[5]'(by decide)).ownerPtr = true := by
-  unfold memEq32Across
-  have h0 := post_5_own0 frame
-  have h8 := post_5_own8 frame
-  have h16 := post_5_own16 frame
-  have h24 := post_5_own24 frame
-  simp only [UInt64.add_zero] at h0
-  rw [h0, h8, h16, h24]
-  simp only [beq_self_eq_true, Bool.and_self]
+  have h0 := post_wr_own frame is5 ⟨0, by decide⟩
+  have h8 := post_wr_own frame is5 ⟨1, by decide⟩
+  have h16 := post_wr_own frame is5 ⟨2, by decide⟩
+  have h24 := post_wr_own frame is5 ⟨3, by decide⟩
+  change memReadU64 _ (_ + 0) = memReadU64 _ (_ + 0) at h0
+  rw [UInt64.add_zero] at h0
+  change memReadU64 _ (_ + 8) = memReadU64 _ (_ + 8) at h8
+  change memReadU64 _ (_ + 16) = memReadU64 _ (_ + 16) at h16
+  change memReadU64 _ (_ + 24) = memReadU64 _ (_ + 24) at h24
+  rw [h0, h8, h16, h24, beq_self_eq_true, beq_self_eq_true, beq_self_eq_true, beq_self_eq_true]
+  rfl
 
 private theorem lamports {ct : SvmState} (frame : MemStackOr fastCallee ct allWrite) :
     cpiLamportsSumDedup staged.mem (commitCpiCalleeWritable staged.mem inv ct) inv
@@ -2759,16 +1890,13 @@ private theorem lamports {ct : SvmState} (frame : MemStackOr fastCallee ct allWr
     have bound : i < 7 := hi
     omega
   rcases cases with rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  · exact post_0_lam frame
-  · exact post_1_lam frame
-  · rw [wr2] at hw
-    contradiction
-  · exact post_3_lam frame
-  · rw [wr4] at hw
-    contradiction
-  · exact post_5_lam frame
-  · rw [wr6] at hw
-    contradiction
+  · exact post_wr_lam frame ⟨0, by decide⟩
+  · exact post_wr_lam frame ⟨1, by decide⟩
+  · exact absurd (hw.symm.trans (wrAt 2 false)) (by decide)
+  · exact post_wr_lam frame ⟨2, by decide⟩
+  · exact absurd (hw.symm.trans (wrAt 4 false)) (by decide)
+  · exact post_wr_lam frame ⟨3, by decide⟩
+  · exact absurd (hw.symm.trans (wrAt 6 false)) (by decide)
 
 private theorem writeback {ct : SvmState} (frame : MemStackOr fastCallee ct allWrite) :
     cpiCommittedWritebackOk staged.mem (commitCpiCalleeWritable staged.mem inv ct) inv = true := by
@@ -2782,15 +1910,17 @@ private theorem writeback {ct : SvmState} (frame : MemStackOr fastCallee ct allW
     have bound : i < 7 := hi
     omega
   rcases cases with rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  · simp only [own0, Bool.or_true, Bool.true_or]
-  · simp only [own1, Bool.or_true, Bool.true_or]
-  · simp only [wr2, Bool.not_false, Bool.true_or]
-  · rw [across3 frame]
+  · simp only [ownAt 0 true, Bool.or_true, Bool.true_or]
+  · simp only [ownAt 1 true, Bool.or_true, Bool.true_or]
+  · simp only [wrAt 2 false, Bool.not_false, Bool.true_or]
+  · rw [show memEq32Across (commitCpiCalleeWritable staged.mem inv ct) staged.mem
+      (infos[3]'hi).ownerPtr (infos[3]'hi).ownerPtr = true from across_wr frame false]
     exact Bool.or_true _
-  · simp only [wr4, Bool.not_false, Bool.true_or]
-  · rw [across5 frame]
+  · simp only [wrAt 4 false, Bool.not_false, Bool.true_or]
+  · rw [show memEq32Across (commitCpiCalleeWritable staged.mem inv ct) staged.mem
+      (infos[5]'hi).ownerPtr (infos[5]'hi).ownerPtr = true from across_wr frame true]
     exact Bool.or_true _
-  · simp only [wr6, Bool.not_false, Bool.true_or]
+  · simp only [wrAt 6 false, Bool.not_false, Bool.true_or]
 
 private theorem lengths {ct : SvmState} (frame : MemStackOr fastCallee ct allWrite) :
     cpiDataLensValid staged.mem (commitCpiCalleeWritable staged.mem inv ct) inv inv.infos = true := by
@@ -2803,50 +1933,49 @@ private theorem lengths {ct : SvmState} (frame : MemStackOr fastCallee ct allWri
     have bound : i < 7 := hi
     omega
   rcases cases with rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  · simp only [wr0, own0, Bool.not_true, Bool.false_or, Bool.false_eq_true, ↓reduceIte]
-    have original : memReadU64 staged.mem ((infos[0]'hi).lamportsPtr + 8) =
-        (infos[0]'hi).dataLen := slotLenInitial ⟨0, by decide⟩
-    rw [post_0_infoLen frame, post_0_slotLen frame, original]
-    have size : (infos[0]'hi).dataLen = 136 := rfl
-    rw [size]
+  · simp only [wrAt 0 true, ownAt 0 true, Bool.not_true, Bool.false_or,
+      Bool.false_eq_true, ↓reduceIte]
+    rw [show memReadU64 (commitCpiCalleeWritable staged.mem inv ct) ((infos[0]'hi).infoPtr + 16) =
+        (infos[0]'hi).dataLen from post_wr_infoLen frame ⟨0, by decide⟩,
+      show memReadU64 (commitCpiCalleeWritable staged.mem inv ct) ((infos[0]'hi).lamportsPtr + 8) =
+        (infos[0]'hi).dataLen from post_wr_slotLen frame ⟨0, by decide⟩,
+      show memReadU64 staged.mem ((infos[0]'hi).lamportsPtr + 8) =
+        (infos[0]'hi).dataLen from slotLenInitial ⟨0, by decide⟩,
+      show (infos[0]'hi).dataLen = 136 from rfl]
     decide +kernel
-  · simp only [wr1, own1, Bool.not_true, Bool.false_or, Bool.false_eq_true, ↓reduceIte]
-    have original : memReadU64 staged.mem ((infos[1]'hi).lamportsPtr + 8) =
-        (infos[1]'hi).dataLen := slotLenInitial ⟨1, by decide⟩
-    rw [post_1_infoLen frame, post_1_slotLen frame, original]
-    have size : (infos[1]'hi).dataLen = 976 := rfl
-    rw [size]
+  · simp only [wrAt 1 true, ownAt 1 true, Bool.not_true, Bool.false_or,
+      Bool.false_eq_true, ↓reduceIte]
+    rw [show memReadU64 (commitCpiCalleeWritable staged.mem inv ct) ((infos[1]'hi).infoPtr + 16) =
+        (infos[1]'hi).dataLen from post_wr_infoLen frame ⟨1, by decide⟩,
+      show memReadU64 (commitCpiCalleeWritable staged.mem inv ct) ((infos[1]'hi).lamportsPtr + 8) =
+        (infos[1]'hi).dataLen from post_wr_slotLen frame ⟨1, by decide⟩,
+      show memReadU64 staged.mem ((infos[1]'hi).lamportsPtr + 8) =
+        (infos[1]'hi).dataLen from slotLenInitial ⟨1, by decide⟩,
+      show (infos[1]'hi).dataLen = 976 from rfl]
     decide +kernel
-  · simp only [wr2, Bool.not_false, Bool.true_or, ↓reduceIte]
-  · simp only [own3, Bool.not_false, Bool.or_true, ↓reduceIte]
-  · simp only [wr4, Bool.not_false, Bool.true_or, ↓reduceIte]
-  · simp only [own5, Bool.not_false, Bool.or_true, ↓reduceIte]
-  · simp only [wr6, Bool.not_false, Bool.true_or, ↓reduceIte]
+  · simp only [wrAt 2 false, Bool.not_false, Bool.true_or, ↓reduceIte]
+  · simp only [ownAt 3 false, Bool.not_false, Bool.or_true, ↓reduceIte]
+  · simp only [wrAt 4 false, Bool.not_false, Bool.true_or, ↓reduceIte]
+  · simp only [ownAt 5 false, Bool.not_false, Bool.or_true, ↓reduceIte]
+  · simp only [wrAt 6 false, Bool.not_false, Bool.true_or, ↓reduceIte]
 
-private theorem lengthRead {ct : SvmState} (frame : MemStackOr fastCallee ct allWrite)
-    (info : CpiAccountInfo) (member : info ∈ inv.infos)
-    (hw : cpiMetaAllowsWrite staged.mem inv info = true) :
-    memReadU64 (commitCpiCalleeWritable staged.mem inv ct) (info.infoPtr + 16) = info.dataLen := by
+private theorem growth {ct : SvmState} (frame : MemStackOr fastCallee ct allWrite) :
+    cpiTotalDataIncrease staged.mem (commitCpiCalleeWritable staged.mem inv ct) inv inv.infos = 0 := by
+  apply growthZero
+  intro info member hw _
   change info ∈ infos at member
   obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp member
   have cases : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 := by
     have bound : i < 7 := hi
     omega
   rcases cases with rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  · exact post_0_infoLen frame
-  · exact post_1_infoLen frame
-  · rw [wr2] at hw
-    contradiction
-  · exact post_3_infoLen frame
-  · rw [wr4] at hw
-    contradiction
-  · exact post_5_infoLen frame
-  · rw [wr6] at hw
-    contradiction
-
-private theorem growth {ct : SvmState} (frame : MemStackOr fastCallee ct allWrite) :
-    cpiTotalDataIncrease staged.mem (commitCpiCalleeWritable staged.mem inv ct) inv inv.infos = 0 :=
-  growthZero _ _ _ _ fun info member hw _ => lengthRead frame info member hw
+  · exact post_wr_infoLen frame ⟨0, by decide⟩
+  · exact post_wr_infoLen frame ⟨1, by decide⟩
+  · exact absurd (hw.symm.trans (wrAt 2 false)) (by decide)
+  · exact post_wr_infoLen frame ⟨2, by decide⟩
+  · exact absurd (hw.symm.trans (wrAt 4 false)) (by decide)
+  · exact post_wr_infoLen frame ⟨3, by decide⟩
+  · exact absurd (hw.symm.trans (wrAt 6 false)) (by decide)
 
 
 private theorem stackStage : staged.stackSp = 8589937320 := by
@@ -2885,121 +2014,10 @@ private def tableModel (s : SvmState) (p : Ptr) : SvmState :=
   (((((((s.writeU64 (p + 0) dex).writeU64 (p + 8) vaultPfl).writeU64 (p + 16) depositor).writeU64 (p + 24)
       token).writeU64 (p + 32) mint).writeU64 (p + 40) dexVault).writeU64 (p + 48) tokProg)
 
-private theorem table0 (s : SvmState) (p : Ptr) (bound : p.toNat + 56 < 2 ^ 64) :
-    (tableModel s p).readU64 (p + 0) = dex := by
-  unfold tableModel
-  generalize hs1 : s.writeU64 (p + 0) dex = s1
-  symm at hs1
-  generalize hs2 : s1.writeU64 (p + 8) vaultPfl = s2
-  symm at hs2
-  generalize hs3 : s2.writeU64 (p + 16) depositor = s3
-  symm at hs3
-  generalize hs4 : s3.writeU64 (p + 24) token = s4
-  symm at hs4
-  generalize hs5 : s4.writeU64 (p + 32) mint = s5
-  symm at hs5
-  generalize hs6 : s5.writeU64 (p + 40) dexVault = s6
-  symm at hs6
-  generalize hs7 : s6.writeU64 (p + 48) tokProg = s7
-  symm at hs7
-  svm_frame_close
-
-private theorem table1 (s : SvmState) (p : Ptr) (bound : p.toNat + 56 < 2 ^ 64) :
-    (tableModel s p).readU64 (p + 8) = vaultPfl := by
-  unfold tableModel
-  generalize hs1 : s.writeU64 (p + 0) dex = s1
-  symm at hs1
-  generalize hs2 : s1.writeU64 (p + 8) vaultPfl = s2
-  symm at hs2
-  generalize hs3 : s2.writeU64 (p + 16) depositor = s3
-  symm at hs3
-  generalize hs4 : s3.writeU64 (p + 24) token = s4
-  symm at hs4
-  generalize hs5 : s4.writeU64 (p + 32) mint = s5
-  symm at hs5
-  generalize hs6 : s5.writeU64 (p + 40) dexVault = s6
-  symm at hs6
-  generalize hs7 : s6.writeU64 (p + 48) tokProg = s7
-  symm at hs7
-  svm_frame_close
-
-private theorem table2 (s : SvmState) (p : Ptr) (bound : p.toNat + 56 < 2 ^ 64) :
-    (tableModel s p).readU64 (p + 16) = depositor := by
-  unfold tableModel
-  generalize hs1 : s.writeU64 (p + 0) dex = s1
-  symm at hs1
-  generalize hs2 : s1.writeU64 (p + 8) vaultPfl = s2
-  symm at hs2
-  generalize hs3 : s2.writeU64 (p + 16) depositor = s3
-  symm at hs3
-  generalize hs4 : s3.writeU64 (p + 24) token = s4
-  symm at hs4
-  generalize hs5 : s4.writeU64 (p + 32) mint = s5
-  symm at hs5
-  generalize hs6 : s5.writeU64 (p + 40) dexVault = s6
-  symm at hs6
-  generalize hs7 : s6.writeU64 (p + 48) tokProg = s7
-  symm at hs7
-  svm_frame_close
-
-private theorem table3 (s : SvmState) (p : Ptr) (bound : p.toNat + 56 < 2 ^ 64) :
-    (tableModel s p).readU64 (p + 24) = token := by
-  unfold tableModel
-  generalize hs1 : s.writeU64 (p + 0) dex = s1
-  symm at hs1
-  generalize hs2 : s1.writeU64 (p + 8) vaultPfl = s2
-  symm at hs2
-  generalize hs3 : s2.writeU64 (p + 16) depositor = s3
-  symm at hs3
-  generalize hs4 : s3.writeU64 (p + 24) token = s4
-  symm at hs4
-  generalize hs5 : s4.writeU64 (p + 32) mint = s5
-  symm at hs5
-  generalize hs6 : s5.writeU64 (p + 40) dexVault = s6
-  symm at hs6
-  generalize hs7 : s6.writeU64 (p + 48) tokProg = s7
-  symm at hs7
-  svm_frame_close
-
-private theorem table4 (s : SvmState) (p : Ptr) (bound : p.toNat + 56 < 2 ^ 64) :
-    (tableModel s p).readU64 (p + 32) = mint := by
-  unfold tableModel
-  generalize hs1 : s.writeU64 (p + 0) dex = s1
-  symm at hs1
-  generalize hs2 : s1.writeU64 (p + 8) vaultPfl = s2
-  symm at hs2
-  generalize hs3 : s2.writeU64 (p + 16) depositor = s3
-  symm at hs3
-  generalize hs4 : s3.writeU64 (p + 24) token = s4
-  symm at hs4
-  generalize hs5 : s4.writeU64 (p + 32) mint = s5
-  symm at hs5
-  generalize hs6 : s5.writeU64 (p + 40) dexVault = s6
-  symm at hs6
-  generalize hs7 : s6.writeU64 (p + 48) tokProg = s7
-  symm at hs7
-  svm_frame_close
-
-private theorem table5 (s : SvmState) (p : Ptr) (bound : p.toNat + 56 < 2 ^ 64) :
-    (tableModel s p).readU64 (p + 40) = dexVault := by
-  unfold tableModel
-  generalize hs1 : s.writeU64 (p + 0) dex = s1
-  symm at hs1
-  generalize hs2 : s1.writeU64 (p + 8) vaultPfl = s2
-  symm at hs2
-  generalize hs3 : s2.writeU64 (p + 16) depositor = s3
-  symm at hs3
-  generalize hs4 : s3.writeU64 (p + 24) token = s4
-  symm at hs4
-  generalize hs5 : s4.writeU64 (p + 32) mint = s5
-  symm at hs5
-  generalize hs6 : s5.writeU64 (p + 40) dexVault = s6
-  symm at hs6
-  generalize hs7 : s6.writeU64 (p + 48) tokProg = s7
-  symm at hs7
-  svm_frame_close
-
-private theorem table6 (s : SvmState) (p : Ptr) (bound : p.toNat + 56 < 2 ^ 64) :
+private theorem tableReads (s : SvmState) (p : Ptr) (bound : p.toNat + 56 < 2 ^ 64) :
+    (tableModel s p).readU64 (p + 0) = dex ∧ (tableModel s p).readU64 (p + 8) = vaultPfl ∧
+    (tableModel s p).readU64 (p + 16) = depositor ∧ (tableModel s p).readU64 (p + 24) = token ∧
+    (tableModel s p).readU64 (p + 32) = mint ∧ (tableModel s p).readU64 (p + 40) = dexVault ∧
     (tableModel s p).readU64 (p + 48) = tokProg := by
   unfold tableModel
   generalize hs1 : s.writeU64 (p + 0) dex = s1
@@ -3016,10 +2034,8 @@ private theorem table6 (s : SvmState) (p : Ptr) (bound : p.toNat + 56 < 2 ^ 64) 
   symm at hs6
   generalize hs7 : s6.writeU64 (p + 48) tokProg = s7
   symm at hs7
-  svm_frame_close
-
-
-
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  all_goals svm_frame_close
 
 private theorem stagingInv {s t : SvmState} (room : MathSpecs.StackRoom s 1264) (run : stageDeposit s = .ok () t) :
     depositTransferTail perc dex vaultPfl depositor token mint dexVault tokProg 1000 s =
@@ -3074,20 +2090,8 @@ private theorem stagingInv {s t : SvmState} (room : MathSpecs.StackRoom s 1264) 
   have bound : accs.toNat + 56 < 2 ^ 64 := by
     have limit := s.stackSp.toNat_lt
     omega
-  have t0 := table0 s₁ accs bound
-  rw [← tableEq] at t0
-  have t1 := table1 s₁ accs bound
-  rw [← tableEq] at t1
-  have t2 := table2 s₁ accs bound
-  rw [← tableEq] at t2
-  have t3 := table3 s₁ accs bound
-  rw [← tableEq] at t3
-  have t4 := table4 s₁ accs bound
-  rw [← tableEq] at t4
-  have t5 := table5 s₁ accs bound
-  rw [← tableEq] at t5
-  have t6 := table6 s₁ accs bound
-  rw [← tableEq] at t6
+  obtain ⟨t0, t1, t2, t3, t4, t5, t6⟩ := tableReads s₁ accs bound
+  rw [← tableEq] at t0 t1 t2 t3 t4 t5 t6
   unfold depositTransferTail
   rw [bind_at ((stackAlloc_ok_iff ..).mpr ⟨haccs, hs₁⟩)]
   rw [bind_at ((storeU64_ok_iff _ _ _ () _ _).mpr hs₂)]
@@ -3244,24 +2248,6 @@ private def afterHeader (amount : UInt64) (magic : UInt32) : SolanaM Unit := do
 
   depositTransferTail perc dex vaultPfl depositor token mint dexVault tokProg amount
 
-private theorem c0 : AccountView.nextCursor vault s0 = .ok receipt s0 := pricing.cursor
-
-private theorem c1 : AccountView.nextCursor receipt s0 = .ok depositor s0 := pricing.cursor1
-
-private theorem c2 : AccountView.nextCursor depositor s0 = .ok token s0 := pricing.cursor2
-
-private theorem c3 : AccountView.nextCursor token s0 = .ok dex s0 := pricing.cursor3
-
-private theorem c4 : AccountView.nextCursor dex s0 = .ok vaultPfl s0 := pricing.cursor4
-
-private theorem c5 : AccountView.nextCursor vaultPfl s0 = .ok mint s0 := pricing.cursor5
-
-private theorem c6 : AccountView.nextCursor mint s0 = .ok dexVault s0 := pricing.cursor6
-
-private theorem c7 : AccountView.nextCursor dexVault s0 = .ok tokProg s0 := pricing.cursor7
-
-private theorem c8 : AccountView.nextCursor tokProg s0 = .ok perc s0 := pricing.cursor8
-
 private theorem handleShape : handleDepositVault ACC_MEM_LO s0 =
     (header >>= fun am => afterHeader am.1 am.2) s0 := by
   unfold handleDepositVault
@@ -3270,99 +2256,75 @@ private theorem handleShape : handleDepositVault ACC_MEM_LO s0 =
   rw [bind_at (require_succeeds
     ((13 : UInt64) >= 10 && ((9 : UInt64) == 9 || (9 : UInt64) >= 17))
     Err.invalidInstructionData s0 (by decide))]
-  rw [bind_at c0, bind_at c1, bind_at c2,
-    bind_at c3, bind_at c4, bind_at c5,
-    bind_at c6, bind_at c7, bind_at c8]
+  rw [bind_at (show AccountView.nextCursor vault s0 = .ok receipt s0 from pricing.cursor),
+    bind_at (show AccountView.nextCursor receipt s0 = .ok depositor s0 from pricing.cursor1),
+    bind_at (show AccountView.nextCursor depositor s0 = .ok token s0 from pricing.cursor2),
+    bind_at (show AccountView.nextCursor token s0 = .ok dex s0 from pricing.cursor3),
+    bind_at (show AccountView.nextCursor dex s0 = .ok vaultPfl s0 from pricing.cursor4),
+    bind_at (show AccountView.nextCursor vaultPfl s0 = .ok mint s0 from pricing.cursor5),
+    bind_at (show AccountView.nextCursor mint s0 = .ok dexVault s0 from pricing.cursor6),
+    bind_at (show AccountView.nextCursor dexVault s0 = .ok tokProg s0 from pricing.cursor7),
+    bind_at (show AccountView.nextCursor tokProg s0 = .ok perc s0 from pricing.cursor8)]
   simp only [header, headerFlags, headerKeys, headerReceipt, afterHeader, depositReceiptBranch,
     Percolator.Verify.TypedVaultAmmRewards.pvInitDepositReceipt,
     Percolator.Verify.TypedVaultAmmRewards.pvNavCtx,
     Percolator.Verify.TypedVaultAmmRewards.withNavCtx, depositTransferTail, bind_if, bind_assoc, pure_bind]
 
-
-
-
-private theorem initialMagic : s0.readU32 (receipt.dataPtr + PvRecOff.magic) = MAGIC_PVREC := by
-  decide +kernel
-
-private theorem branchRun : depositReceiptBranch vault receipt depositor MAGIC_PVREC s0 = .ok () ready := by
-  have h := pricing.receiptRun
-  change depositReceiptBranch vault receipt depositor (s0.readU32 (receipt.dataPtr + PvRecOff.magic)) s0 =
-    .ok () ready at h
-  rw [initialMagic] at h
-  exact h
-
-private theorem clockRun : PercolatorVault.getClockSlot ready = .ok 100 clock := pricing.clockRun
-private theorem countRun : pvDepositMktCount vault.dataPtr vaultPfl 13 clock = .ok 1 counted := pricing.countRun
-private theorem contextRun : Percolator.Verify.TypedVaultAmmRewards.pvNavCtx 1 perc counted = .ok mCtx pre :=
-  pricing.contextRun
-private theorem navRun : loadFreshPvNav vault.dataPtr vaultPfl perc mCtx 100 1 pre = .ok (1000, 1000) navOut :=
-  pricing.navRun
-private theorem spotRun : pvCheckDepositSpotAligned vault.dataPtr vaultPfl perc mCtx false navOut = .ok () aligned :=
-  pricing.spotRun
-
-private theorem capWord : aligned.readU64 (vault.dataPtr + PvOff.depositCap) = 0 := by decide +kernel
-private theorem alignedSupply : aligned.readU64 (vault.dataPtr + PvOff.totalShares) = 1000 := by
-  decide +kernel
-
-private theorem supplyWord : aligned.readU64 (vault.dataPtr + PvOff.totalShares) = 1000 := alignedSupply
-
-private theorem capLoad : loadU64 vault.dataPtr PvOff.depositCap aligned = .ok 0 aligned := by
-  change SvmStep.ok (aligned.readU64 (vault.dataPtr + PvOff.depositCap)) aligned = _
-  rw [capWord]
-
-private theorem supplyLoad : loadU64 vault.dataPtr PvOff.totalShares aligned = .ok 1000 aligned := by
-  change SvmStep.ok (aligned.readU64 (vault.dataPtr + PvOff.totalShares)) aligned = _
-  rw [supplyWord]
-
-private theorem addRun (s : SvmState) : checkedAdd64 1000 1000 s = .ok 2000 s := by rfl
-
 private theorem afterHeader_exists : ∃ t, afterHeader 1000 MAGIC_PVREC s0 = .ok () t := by
   obtain ⟨t, tailRun⟩ := transferTail_exists
+  have hBranch : depositReceiptBranch vault receipt depositor MAGIC_PVREC s0 = .ok () ready := by
+    have h := pricing.receiptRun
+    change depositReceiptBranch vault receipt depositor (s0.readU32 (receipt.dataPtr + PvRecOff.magic)) s0 =
+      .ok () ready at h
+    rwa [show s0.readU32 (receipt.dataPtr + PvRecOff.magic) = MAGIC_PVREC from by decide +kernel] at h
+  have hCap : loadU64 vault.dataPtr PvOff.depositCap aligned = .ok 0 aligned := by
+    change SvmStep.ok (aligned.readU64 (vault.dataPtr + PvOff.depositCap)) aligned = _
+    rw [show aligned.readU64 (vault.dataPtr + PvOff.depositCap) = 0 from by decide +kernel]
+  have hSup : loadU64 vault.dataPtr PvOff.totalShares aligned = .ok 1000 aligned := by
+    change SvmStep.ok (aligned.readU64 (vault.dataPtr + PvOff.totalShares)) aligned = _
+    rw [show aligned.readU64 (vault.dataPtr + PvOff.totalShares) = 1000 from by decide +kernel]
   unfold afterHeader
-  rw [bind_at branchRun]
-  rw [bind_at (show OracleAmmMatcher.ammOptIxU64 ⟨17180008016, 9⟩ 17 9 ready = .ok 0 ready from rfl)]
-  rw [bind_at clockRun, bind_at countRun, bind_at contextRun]
-  rw [bind_at navRun]
+  rw [bind_at hBranch,
+    bind_at (show OracleAmmMatcher.ammOptIxU64 ⟨17180008016, 9⟩ 17 9 ready = .ok 0 ready from rfl),
+    bind_at (show PercolatorVault.getClockSlot ready = .ok 100 clock from pricing.clockRun),
+    bind_at (show pvDepositMktCount vault.dataPtr vaultPfl 13 clock = .ok 1 counted from pricing.countRun),
+    bind_at (show Percolator.Verify.TypedVaultAmmRewards.pvNavCtx 1 perc counted = .ok mCtx pre from
+      pricing.contextRun),
+    bind_at (show loadFreshPvNav vault.dataPtr vaultPfl perc mCtx 100 1 pre = .ok (1000, 1000) navOut from
+      pricing.navRun)]
   dsimp only
-  rw [bind_at spotRun]
-  rw [bind_at (require_succeeds ((1000 : UInt64) == 1000) PErr.nonzeroState aligned (by decide))]
-  rw [bind_at capLoad, bind_at (addRun aligned)]
+  rw [bind_at (show pvCheckDepositSpotAligned vault.dataPtr vaultPfl perc mCtx false navOut = .ok () aligned from
+      pricing.spotRun),
+    bind_at (require_succeeds ((1000 : UInt64) == 1000) PErr.nonzeroState aligned (by decide)),
+    bind_at hCap, bind_at (show checkedAdd64 1000 1000 aligned = .ok 2000 aligned from rfl)]
   simp only [show ¬ ((0 : UInt64) > 0) from by decide, ↓reduceIte, pure_bind]
-  rw [bind_at supplyLoad]
+  rw [bind_at hSup]
   simp only [show ((1000 : UInt64) == 0) = false from by decide, Bool.false_eq_true, ↓reduceIte]
-  rw [bind_at (require_succeeds (decide ((1000 : UInt64) > 0)) PErr.nonzeroState aligned (by decide))]
-  rw [bind_at mintRun]
-  rw [bind_at (require_succeeds (decide ((1000 : UInt64) > 0)) PErr.invalidParams sPre (by decide))]
-  rw [bind_at (addRun sPre)]
-  rw [bind_at (require_succeeds (decide ((1000 : UInt64) >= 0)) VErr.minSharesNotMet sPre (by decide))]
+  rw [bind_at (require_succeeds (decide ((1000 : UInt64) > 0)) PErr.nonzeroState aligned (by decide)),
+    bind_at mintRun,
+    bind_at (require_succeeds (decide ((1000 : UInt64) > 0)) PErr.invalidParams sPre (by decide)),
+    bind_at (show checkedAdd64 1000 1000 sPre = .ok 2000 sPre from rfl),
+    bind_at (require_succeeds (decide ((1000 : UInt64) >= 0)) VErr.minSharesNotMet sPre (by decide))]
   simp only [show (MAGIC_PVREC != (0 : UInt32)) = true from by decide]
   rw [bind_at receiptRun]
   exact ⟨t, tailRun⟩
-
-
-
-
-private theorem opcodeWord : s0.readU8 (17180008016 + 0) = 2 := by decide +kernel
-
-private theorem opcodeRun : loadU8 17180008016 0 s0 = .ok 2 s0 := by
-  change SvmStep.ok (s0.readU8 (17180008016 + 0)) s0 = _
-  rw [opcodeWord]
-
-private theorem dispatchShape : PercolatorVault.dispatch ACC_MEM_LO s0 = handleDepositVault ACC_MEM_LO s0 := by
-  unfold PercolatorVault.dispatch
-  rw [bind_at pricing.parse]
-  dsimp only [pricing]
-  rw [bind_at (require_succeeds (decide ((9 : UInt64) >= 1)) Err.invalidInstructionData s0 (by decide))]
-  rw [bind_at opcodeRun]
-  simp only [show ((2 : UInt8) == 0) = false from by decide,
-    show ((2 : UInt8) == 1) = false from by decide, show ((2 : UInt8) == 2) = true from by decide,
-    Bool.false_eq_true, ↓reduceIte]
 
 /-- The open-vault fixture constructively executes dispatch through its real linked Core CPI and exit. -/
 theorem open_vault_deposit_dispatch_exists : ∃ s1, PercolatorVault.dispatch ACC_MEM_LO s0 = .ok () s1 := by
   obtain ⟨s1, afterRun⟩ := afterHeader_exists
   refine ⟨s1, ?_⟩
-  rw [dispatchShape, handleShape, bind_at headerRun]
+  unfold PercolatorVault.dispatch
+  rw [bind_at pricing.parse]
+  dsimp only [pricing]
+  rw [bind_at (require_succeeds (decide ((9 : UInt64) >= 1)) Err.invalidInstructionData s0 (by decide))]
+  have hOp : loadU8 17180008016 0 s0 = .ok 2 s0 := by
+    change SvmStep.ok (s0.readU8 (17180008016 + 0)) s0 = _
+    rw [show s0.readU8 (17180008016 + 0) = 2 from by decide +kernel]
+  rw [bind_at hOp]
+  simp only [show ((2 : UInt8) == 0) = false from by decide,
+    show ((2 : UInt8) == 1) = false from by decide, show ((2 : UInt8) == 2) = true from by decide,
+    Bool.false_eq_true, ↓reduceIte]
+  rw [handleShape, bind_at headerRun]
   exact afterRun
 
 end Percolator.Verify.TypedVaultDepositWitness
