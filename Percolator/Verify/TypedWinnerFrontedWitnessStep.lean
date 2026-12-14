@@ -20,8 +20,8 @@ open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedReduceOnlyMultiLegDispatch Percolator.Verify.TypedMatcherBatchLoop
 open Percolator.Verify.TypedTradeWire3 (QuadFrame)
 open Percolator.Verify.TypedOp23SettledOracleAmmHyps
-open Percolator.Verify.TypedOp23LpGrowWitnessFixture (gCopyRangeMem)
 open Percolator.Verify.TypedWinnerFrontedOp23Helpers Percolator.Verify.TypedWinnerFrontedOp23
+open Percolator.Verify.TypedWinnerFrontedSetup
 open Percolator.Verify.TypedWinnerFrontedFixture
 
 def fFrontStep : SvmStep MatcherFront := matcherFront ACC_MEM_LO fFastState0
@@ -45,17 +45,6 @@ def fOffer0 : MatcherOffer :=
 
 def fWriteStep : SvmStep Unit := matcherOfferWrite fOffer0 999500 1000000 fStateLoop
 def fStateCore : SvmState := match fWriteStep with | .ok _ s => s | .err _ s => s
-
-def fAmmState0Val : SvmState :=
-  let inv := decodeCpiInvocation fStateM.mem fFront.wire.1 fFront.wire.2.1 fFront.wire.2.2 0 0
-    fStateM.callerProgramId fStateM.txDataAllocated fStateM.callerSlotPrivileges
-  match inv.infos with
-  | ctxInfo :: _ :: lpInfo :: _ =>
-    fAmmState0 fStateM.mem ctxInfo.dataPtr lpInfo.dataPtr inv.dataPtr inv.dataLen
-  | _ => SvmState.empty
-
-def fAmmState1Val : SvmState := (OracleAmmMatcher.entrypoint ACC_MEM_LO fAmmState0Val).2
-def fAmmCtxV : Ptr := ACC_MEM_LO + 96
 
 theorem fChain0_cdb : ChainDataBounded fChain0 := by
   intro k a ha
@@ -126,21 +115,12 @@ theorem fWrite_ok : matcherOfferWrite fOffer0 999500 1000000 fStateLoop = .ok ()
   change fWriteStep = _
   rw [h]
 
-theorem fAmmEntry_ok : OracleAmmMatcher.entrypoint ACC_MEM_LO fAmmState0Val = (0, fAmmState1Val) := by
-  have h0 : (OracleAmmMatcher.entrypoint ACC_MEM_LO fAmmState0Val).1 = 0 := by decide +kernel
-  exact Prod.ext h0 rfl
-
-theorem fRetAgree_and_hdr :
-    (fStateC.readU32 (fFront.mcData + AmmOff.magic) = fAmmState1Val.readU32 (fAmmCtxV + AmmOff.magic) ∧
-     fStateC.readU32 (fFront.mcData + AmmOff.status) = fAmmState1Val.readU32 (fAmmCtxV + AmmOff.status) ∧
-     fStateC.readU64 (fFront.mcData + AmmOff.seq) = fAmmState1Val.readU64 (fAmmCtxV + AmmOff.seq) ∧
-     fStateC.readU64 (fFront.mcData + AmmOff.quotesBase) = 999500 ∧
-     fStateC.readU64 (fFront.mcData + (AmmOff.quotesBase + 8)) = 1000000) ∧
-    (fAmmState1Val.readU32 (fAmmCtxV + AmmOff.magic) = MAGIC_MRET ∧
-     fAmmState1Val.readU32 (fAmmCtxV + AmmOff.status) = 0 ∧
-     fAmmState1Val.readU64 (fAmmCtxV + AmmOff.seq) = fFront.reqSeq ∧
-     fAmmState1Val.readU64 (fAmmCtxV + AmmOff.quotesBase) = 999500 ∧
-     fAmmState1Val.readU64 (fAmmCtxV + (AmmOff.quotesBase + 8)) = 1000000) := by
+theorem fMcRet :
+    fStateC.readU32 (fFront.mcData + AmmOff.magic) = MAGIC_MRET ∧
+    fStateC.readU32 (fFront.mcData + AmmOff.status) = 0 ∧
+    fStateC.readU64 (fFront.mcData + AmmOff.seq) = fFront.reqSeq ∧
+    fStateC.readU64 (fFront.mcData + AmmOff.quotesBase) = 999500 ∧
+    fStateC.readU64 (fFront.mcData + (AmmOff.quotesBase + 8)) = 1000000 := by
   decide +kernel
 
 theorem fPtrs_eq :
@@ -157,71 +137,68 @@ theorem fPtrs_eq :
   rw [hB0, hB1, hB3, hB5, hB6]
   decide +kernel
 
-theorem fCpiFrame : MemStackOr fStateM fStateC (dirtyData fBundle [⟨5, by decide⟩]) := by
+private theorem cpiFrame_of_allowed {sM sC cs' : SvmState} {f : MatcherFront}
+    (hSys : sysInvokeSignedC f.wire.1 f.wire.2.1 f.wire.2.2 0 0 sM = .ok 0 sC)
+    (hCallEq :
+      let inv := decodeCpiInvocation sM.mem f.wire.1 f.wire.2.1 f.wire.2.2 0 0
+        sM.callerProgramId sM.txDataAllocated sM.callerSlotPrivileges
+      sM.cpiHandler sM.mem inv = (0, fun x =>
+        if TypedVaultLpOracleAmmHandler.oracleAmmWriteAllowed sM.mem inv x then
+          commitCpiCalleeWritable sM.mem inv cs' x
+        else sM.mem x))
+    (hWrBounds :
+      let inv := decodeCpiInvocation sM.mem f.wire.1 f.wire.2.1 f.wire.2.2 0 0
+        sM.callerProgramId sM.txDataAllocated sM.callerSlotPrivileges
+      inv.infos.all (fun info =>
+        !cpiMetaAllowsWrite sM.mem inv info ||
+        (info.dataPtr == ACC_MEM_LO + 53864 && info.dataLen == 1856)) = true)
+    (hB5 : fBundle.dataPtr 5 = ACC_MEM_LO + 53864)
+    (hSz5 : (fBundle.acct ⟨5, by decide⟩).data.size = 1856) :
+    MemStackOr sM sC (dirtyData fBundle [⟨5, by decide⟩]) := by
+  let inv := decodeCpiInvocation sM.mem f.wire.1 f.wire.2.1 f.wire.2.2 0 0
+    sM.callerProgramId sM.txDataAllocated sM.callerSlotPrivileges
   obtain ⟨_, _, _, proposal, hCall, _, _, _, _, hWb, _, _⟩ :=
-    sysInvokeSignedC_ok0_elim _ _ _ _ _ fStateM fStateC fCpi_ok
-  have hCpiEq : fStateM.cpiHandler = fRealOracleAmmCpi :=
-    (TypedVaultLpOracleAmmFront.matcherFront_wire fBundle.hB (by decide)
-      (fSerialize_eq_fast.symm ▸ fFront_ok)).1
-  have hInfo :
-      ∃ ctxI feedI lpI rest,
-        (decodeCpiInvocation fStateM.mem fFront.wire.1 fFront.wire.2.1 fFront.wire.2.2 0 0
-          fStateM.callerProgramId fStateM.txDataAllocated fStateM.callerSlotPrivileges).infos =
-          ctxI :: feedI :: lpI :: rest ∧
-        ctxI.dataPtr = ACC_MEM_LO + 53864 := by
-    have hChk :
-        (match (decodeCpiInvocation fStateM.mem fFront.wire.1 fFront.wire.2.1 fFront.wire.2.2 0 0
-          fStateM.callerProgramId fStateM.txDataAllocated fStateM.callerSlotPrivileges).infos with
-        | cI :: _ :: _ :: _ => cI.dataPtr == ACC_MEM_LO + 53864
-        | _ => false) = true := by decide +kernel
-    cases h : (decodeCpiInvocation fStateM.mem fFront.wire.1 fFront.wire.2.1 fFront.wire.2.2 0 0
-      fStateM.callerProgramId fStateM.txDataAllocated fStateM.callerSlotPrivileges).infos with
-    | nil =>
-      rw [h] at hChk
-      cases hChk
-    | cons cI t1 =>
-      cases t1 with
-      | nil =>
-        rw [h] at hChk
-        cases hChk
-      | cons fI t2 =>
-        cases t2 with
-        | nil =>
-          rw [h] at hChk
-          cases hChk
-        | cons lI rest =>
-          rw [h] at hChk
-          exact ⟨cI, fI, lI, rest, rfl, beq_iff_eq.mp hChk⟩
-  obtain ⟨ctxI, feedI, lpI, rest, hInfos, hCtxPtr⟩ := hInfo
-  have hB5 : fBundle.dataPtr 5 = ACC_MEM_LO + 53864 := by decide +kernel
-  have hSz5 : (fBundle.acct ⟨5, by decide⟩).data.size = 1856 := by decide +kernel
-  have hPropOut : ∀ x : Ptr, ¬ (ctxI.dataPtr.toNat ≤ x.toNat ∧ x.toNat < ctxI.dataPtr.toNat + 1856) →
-      proposal x = fStateM.mem x := by
-    intro x hOut
-    rw [hCpiEq] at hCall
-    unfold fRealOracleAmmCpi at hCall
-    rw [hInfos] at hCall
-    dsimp only at hCall
-    split at hCall
-    · have hEq := (Prod.mk.inj hCall).2
-      rw [← hEq]
-      unfold gCopyRangeMem
-      exact ite_eq_right (by simpa [AmmOff.size] using hOut)
-    · exact congrFun (Prod.mk.inj hCall).2.symm x
+    sysInvokeSignedC_ok0_elim _ _ _ _ _ sM sC hSys
+  have hPropEq : proposal = fun x =>
+      if TypedVaultLpOracleAmmHandler.oracleAmmWriteAllowed sM.mem inv x then
+        commitCpiCalleeWritable sM.mem inv cs' x
+      else sM.mem x :=
+    (Prod.mk.inj (hCall.symm.trans hCallEq)).2
   intro x hx
   have hNotDirty : ¬ dirtyData fBundle [⟨5, by decide⟩] x := (not_or.mp hx).2
-  have hOut : ¬ (ctxI.dataPtr.toNat ≤ x.toNat ∧ x.toNat < ctxI.dataPtr.toNat + 1856) := by
-    intro hIn
+  have hNotAllow : TypedVaultLpOracleAmmHandler.oracleAmmWriteAllowed sM.mem inv x = false := by
+    unfold TypedVaultLpOracleAmmHandler.oracleAmmWriteAllowed
+    rw [List.any_eq_false]
+    intro info hMem hT
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at hT
+    dsimp only at hWrBounds
+    have hAll := List.all_eq_true.mp hWrBounds info hMem
+    change (!cpiMetaAllowsWrite sM.mem inv info ||
+      (info.dataPtr == ACC_MEM_LO + 53864 && info.dataLen == 1856)) = true at hAll
+    simp only [hT.1.1, Bool.not_true, Bool.false_or, Bool.and_eq_true, beq_iff_eq] at hAll
     apply hNotDirty
-    refine ⟨⟨5, by decide⟩, ?_, rfl, ?_⟩
-    · exact List.mem_cons_self
-    · unfold inSpanNat
-      rw [hB5, hSz5, ← hCtxPtr]
-      omega
+    refine ⟨⟨5, by decide⟩, List.mem_cons_self, rfl, ?_⟩
+    unfold inSpanNat at hT ⊢
+    rw [hB5, hSz5]
+    rw [hAll.1, hAll.2] at hT
+    exact hT.2
   rw [hWb]
   split
-  · exact hPropOut x hOut
+  · rw [hPropEq]
+    dsimp only
+    rw [hNotAllow]
+    rfl
   · rfl
+
+theorem fCpiFrame : MemStackOr fStateM fStateC (dirtyData fBundle [⟨5, by decide⟩]) := by
+  have hFrontB : matcherFront ACC_MEM_LO
+      (fBundle.sPreCpi (oracleAmmCpiHandler fKeys.matcherProgKey fChain0.slot)) = .ok fFront fStateM := by
+    change matcherFront ACC_MEM_LO
+      (serializeTxWithCpi fChain0 fMetas23 [fOwnerWKey] fOp23Ix fProgId fRealOracleAmmCpi) = _
+    rw [fSerialize_eq_fast]
+    exact fFront_ok
+  obtain ⟨_, _, cs', _, _, hCallEq⟩ := op23_callee_linked_amm_entry fKeys fBundle hFrontB fCpi_ok
+  exact cpiFrame_of_allowed fCpi_ok hCallEq (by decide +kernel) (by decide +kernel) (by decide +kernel)
 
 private theorem fFrameSetup_aux {f : MatcherFront} {sC sL : SvmState}
     (h1 : 80 ≤ sC.stackSp.toNat) (h2 : sC.stackSp.toNat ≤ STACK_MEM_HI.toNat)
@@ -283,7 +260,7 @@ def fTailReady : SettledMatcherTailReady fFront fStateC 999500 1000000 where
 
 #print axioms fFront_ok
 #print axioms fCpi_ok
-#print axioms fAmmEntry_ok
+#print axioms fMcRet
 #print axioms fCpiFrame
 #eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedWinnerFrontedWitnessStep."
 

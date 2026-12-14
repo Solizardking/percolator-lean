@@ -125,7 +125,7 @@ private theorem op23_extract_readbacks
 theorem op23_oracleAmm_close_commit_step
     {c0 : Chain} {pid dexKey pflWKey ownerWKey lpPflKey matcherProgKey matcherCtxKey mktKey feedKey : Pubkey}
     {ix : ByteArray} {hCpi : VerifyCpiHandler} {d0 m0 fW0 fLp0 : ChainAcct}
-    {ammCtx : Ptr} {sM sC tAmm : SvmState} {f : MatcherFront} {px fq : UInt64}
+    {sM sC : SvmState} {f : MatcherFront} {px fq : UInt64}
     (b : TxSlotBundle c0 (op23AmmMetas dexKey pflWKey ownerWKey lpPflKey matcherProgKey
       matcherCtxKey mktKey feedKey) [ownerWKey] ix pid 8)
     (hNd : ∀ i : Fin 8, b.nonDup i = true)
@@ -139,16 +139,11 @@ theorem op23_oracleAmm_close_commit_step
     (front : matcherFront ACC_MEM_LO (b.sPreCpi hCpi) = .ok f sM)
     (syscall : sysInvokeSignedC f.wire.1 f.wire.2.1 f.wire.2.2 0 0 sM = .ok 0 sC)
     (hCpiFrame : MemStackOr sM sC (dirtyData b [⟨5, by decide⟩]))
-    (retAgree : sC.readU32 (f.mcData + AmmOff.magic) = tAmm.readU32 (ammCtx + AmmOff.magic) ∧
-      sC.readU32 (f.mcData + AmmOff.status) = tAmm.readU32 (ammCtx + AmmOff.status) ∧
-      sC.readU64 (f.mcData + AmmOff.seq) = tAmm.readU64 (ammCtx + AmmOff.seq) ∧
+    (mcRet : sC.readU32 (f.mcData + AmmOff.magic) = MAGIC_MRET ∧
+      sC.readU32 (f.mcData + AmmOff.status) = 0 ∧
+      sC.readU64 (f.mcData + AmmOff.seq) = f.reqSeq ∧
       sC.readU64 (f.mcData + AmmOff.quotesBase) = px ∧
       sC.readU64 (f.mcData + (AmmOff.quotesBase + 8)) = fq)
-    (ammHdr : tAmm.readU32 (ammCtx + AmmOff.magic) = MAGIC_MRET ∧
-      tAmm.readU32 (ammCtx + AmmOff.status) = 0 ∧
-      tAmm.readU64 (ammCtx + AmmOff.seq) = f.reqSeq ∧
-      tAmm.readU64 (ammCtx + AmmOff.quotesBase) = px ∧
-      tAmm.readU64 (ammCtx + (AmmOff.quotesBase + 8)) = fq)
     (tail : SettledMatcherTailReady f sC px fq)
     (hMode : tail.offer.mode = 1) (hSide : tail.offer.takerIsLong = 1)
     (hMkt : AccountView.dataPtr tail.offer.mkt = b.dataPtr 6)
@@ -213,7 +208,7 @@ theorem op23_oracleAmm_close_commit_step
   have hOpMem : (b.sPreCpi hCpi).readU8 (afterAccsPtr ACC_MEM_LO b.specs + 8) = 23 :=
     bundle_ix0_eq b hLen hOp
   obtain ⟨t1, hHandler, hDisp, hEntry, hWrMem, hCoreMem, hOut', hQtyEq, hPxEq, hSibL'⟩ :=
-    op23_dispatch_abstract front syscall hCtxSpan retAgree ammHdr tail hMode hSide hQuoteOk H
+    op23_dispatch_abstract front syscall hCtxSpan mcRet tail hMode hSide hQuoteOk H
       hValid.parseIxOnly_valid (hIxLenNat.symm ▸ hLen) hOpMem
   rw [hQtyEq, hPxEq] at hOut'
   have hPreCoreMc : MemStackOr (b.sPreCpi hCpi) tail.sCore (dirtyData b [⟨5, by decide⟩]) :=

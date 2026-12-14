@@ -170,9 +170,34 @@ theorem meta_own_sz {c : Chain} {metas : List TxAccMeta} {signers : List Pubkey}
   simp only [Chain.acctOrEmpty, h0, h1] at hm
   exact ⟨hm.1, hm.2.2⟩
 
+/-- Preserves `ChainDataBounded` across a 3-account update keeping data sizes fixed. -/
+theorem cdb_update3_local {c c' : Chain} {k0 k1 k2 : Pubkey} {a0 a1 a2 a0' a1' a2' : ChainAcct}
+    (hc : ChainDataBounded c)
+    (h0 : c.accts k0 = some a0) (h1 : c.accts k1 = some a1) (h2 : c.accts k2 = some a2)
+    (h0' : c'.accts k0 = some a0') (h1' : c'.accts k1 = some a1') (h2' : c'.accts k2 = some a2')
+    (s0 : a0'.data.size = a0.data.size) (s1 : a1'.data.size = a1.data.size)
+    (s2 : a2'.data.size = a2.data.size)
+    (hFr : ∀ k, k ≠ k0 → k ≠ k1 → k ≠ k2 → c'.accts k = c.accts k) :
+    ChainDataBounded c' := by
+  intro k a ha
+  by_cases e0 : k = k0
+  · subst e0
+    cases h0'.symm.trans ha
+    exact s0.symm ▸ hc k a0 h0
+  · by_cases e1 : k = k1
+    · subst e1
+      cases h1'.symm.trans ha
+      exact s1.symm ▸ hc k a1 h1
+    · by_cases e2 : k = k2
+      · subst e2
+        cases h2'.symm.trans ha
+        exact s2.symm ▸ hc k a2 h2
+      · exact hc k a ((hFr k e0 e1 e2).symm.trans ha)
+
 #print axioms op23_writable
 #print axioms quadWall_sub_dirty
 #print axioms leg_read_pre_of_mcFrame
+#print axioms cdb_update3_local
 
 #eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedWinnerFrontedOp23Helpers."
 

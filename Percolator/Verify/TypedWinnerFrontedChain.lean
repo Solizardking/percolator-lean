@@ -39,20 +39,20 @@ open Percolator.Verify.TypedOutageExit (AT withdrawMetas withdrawIx withdrawIx_s
 open Percolator.Verify.TypedExactTrace
 open Percolator.Verify.TypedWinnerPayoutSetup (nodup_getElem_ne nodup_of_map)
 
-/-- **Issue #162 Headline Theorem (Fronting-Enabled Op 23 AMM Close → Op 10 Fronted Realize →
-    Op 7 SPL Wallet Withdrawal)**:
+/-- **Issue #162 Headline Theorem (Fronting-Enabled Callee-Linked Op 23 AMM Close → Op 10 Fronted
+    Realize → Full-Profit Op 7 SPL Wallet Withdrawal)**:
     Allows arbitrary `maxFrontBps > 0` and `insFronted > 0` (NO `maxFrontBps = 0` or
-    `insFronted = 0` restriction!), chains real compiled `OracleAmmMatcher.entrypoint` +
-    `Core.dispatch` + `commitTx` across Op 23, permissionless Op 10 (fronted branch), and
-    PDA-signed Op 7, proving exact `insFronted` increase, exact realized PnL credit, and exact
-    SPL token wallet credit `tokWFinal.splAmount = tokW0.splAmount + payout`. -/
+    `insFronted = 0` restriction!), binds Tx 1 to the real callee-linked handler
+    `oracleAmmCpiHandler K.matcherProgKey c0.slot` (deriving `OracleAmmMatcher.entrypoint` on the
+    exact marshaled CPI invocation), chains `Core.dispatch` + `commitTx` across Op 23,
+    permissionless Op 10 (fronted branch), and PDA-signed Op 7, and drains the **full** post-trade
+    profit equation `payout = H1.capital + L1.posPnl` (`capital → 0`) into the trader-owned SPL
+    token wallet (`tokW0.splOwner = K.ownerWKey`, `tokWFinal.splAmount = tokW0.splAmount + payout`). -/
 theorem winner_fronted_op23_op10_op7_exact_chain
     {isOffCurve : IsOffCurvePda} {isProgPda allowedSigners allowedInboundPdas : Pubkey → Prop}
     {matcherIxGuard : ByteArray → Prop}
     (K : WinnerFrontedKeys) {c0 : Chain} {d0 m0 fW0 fLp0 tokW0 mnt0 vlt0 : ChainAcct}
-    {ix23 : ByteArray} {hCpi : VerifyCpiHandler}
-    {ammInput ammCtx : Ptr} {sM sC sAmm0 tAmm : SvmState} {f : MatcherFront}
-    {px fq payout : UInt64}
+    {ix23 : ByteArray} {sM sC : SvmState} {f : MatcherFront} {px fq : UInt64}
     (b : TxSlotBundle c0 (op23AmmMetas K.dexKey K.pflWKey K.ownerWKey K.lpPflKey
       K.matcherProgKey K.matcherCtxKey K.mktKey K.feedKey) [K.ownerWKey] ix23 K.pid 8)
     (hNd : ∀ i : Fin 8, b.nonDup i = true)
@@ -68,20 +68,14 @@ theorem winner_fronted_op23_op10_op7_exact_chain
       fLp0.data.size = portfolioLayout.totalSize.toNat ∧ m0.data.size = Market.size.toNat)
     (hMcSz : AmmOff.size.toNat ≤ (b.acct ⟨5, by decide⟩).data.size)
     (hLen : 1 ≤ ix23.size) (hOp : byteArrayRead ix23 0 = IxOp.tradeWithMatcher)
-    (front : matcherFront ACC_MEM_LO (b.sPreCpi hCpi) = .ok f sM)
-    (ammEntry : OracleAmmMatcher.entrypoint ammInput sAmm0 = (0, tAmm))
+    (front : matcherFront ACC_MEM_LO (b.sPreCpi (oracleAmmCpiHandler K.matcherProgKey c0.slot)) = .ok f sM)
     (syscall : sysInvokeSignedC f.wire.1 f.wire.2.1 f.wire.2.2 0 0 sM = .ok 0 sC)
     (hCpiFrame : MemStackOr sM sC (dirtyData b [⟨5, by decide⟩]))
-    (retAgree : sC.readU32 (f.mcData + AmmOff.magic) = tAmm.readU32 (ammCtx + AmmOff.magic) ∧
-      sC.readU32 (f.mcData + AmmOff.status) = tAmm.readU32 (ammCtx + AmmOff.status) ∧
-      sC.readU64 (f.mcData + AmmOff.seq) = tAmm.readU64 (ammCtx + AmmOff.seq) ∧
+    (mcRet : sC.readU32 (f.mcData + AmmOff.magic) = MAGIC_MRET ∧
+      sC.readU32 (f.mcData + AmmOff.status) = 0 ∧
+      sC.readU64 (f.mcData + AmmOff.seq) = f.reqSeq ∧
       sC.readU64 (f.mcData + AmmOff.quotesBase) = px ∧
       sC.readU64 (f.mcData + (AmmOff.quotesBase + 8)) = fq)
-    (ammHdr : tAmm.readU32 (ammCtx + AmmOff.magic) = MAGIC_MRET ∧
-      tAmm.readU32 (ammCtx + AmmOff.status) = 0 ∧
-      tAmm.readU64 (ammCtx + AmmOff.seq) = f.reqSeq ∧
-      tAmm.readU64 (ammCtx + AmmOff.quotesBase) = px ∧
-      tAmm.readU64 (ammCtx + (AmmOff.quotesBase + 8)) = fq)
     (tail : SettledMatcherTailReady f sC px fq)
     (hMode : tail.offer.mode = 1) (hSide : tail.offer.takerIsLong = 1)
     (hMkt : AccountView.dataPtr tail.offer.mkt = b.dataPtr 6)
@@ -117,10 +111,8 @@ theorem winner_fronted_op23_op10_op7_exact_chain
       let H1 := postTradeHdrL H.M H.HL H.HS H.LL H.LS fq px tail.sCore.slot
       let L1 := postTradeLegL H.M H.HL H.HS H.LL H.LS fq tail.sCore.slot
       let D2 := TypedLiveWinnerRealize.realizeD D1 M1 L1.posPnl
-      let H2 := { H1 with capital := H1.capital + L1.posPnl }
-      0 < payout.toNat ∧ payout.toNat ≤ H2.capital.toNat ∧
-      (H2.capital.toNat - payout.toNat) + H2.totalLockedMm.toNat < 2 ^ 64 ∧
-      H2.totalIm.toNat ≤ (H2.capital.toNat - payout.toNat) + H2.totalLockedMm.toNat ∧
+      let payout := H1.capital + L1.posPnl
+      H1.totalIm.toNat ≤ H1.totalLockedMm.toNat ∧
       payout.toNat ≤ D2.totalCapital.toNat ∧ payout.toNat ≤ D2.vaultBalance.toNat ∧
       payout.toNat ≤ vlt0.splAmount.toNat ∧ tokW0.splAmount.toNat + payout.toNat < 2 ^ 64)
     (sigW : allowedSigners K.ownerWKey ∧ ¬ isOffCurve K.ownerWKey) :
@@ -128,11 +120,13 @@ theorem winner_fronted_op23_op10_op7_exact_chain
     let H1 := postTradeHdrL H.M H.HL H.HS H.LL H.LS fq px tail.sCore.slot
     let L1 := postTradeLegL H.M H.HL H.HS H.LL H.LS fq tail.sCore.slot
     let fromIns := L1.posPnl - minU L1.posPnl M1.realizedPool
+    let payout := H1.capital + L1.posPnl
     ∃ cClose cRealized cFinal m1 fW1 m2 fW2 dFinal fWFinal tokWFinal vltFinal,
       WinnerFrontedTrace K isOffCurve isProgPda allowedSigners allowedInboundPdas matcherIxGuard
-        ix23 hCpi ammInput sAmm0 tAmm payout c0 cClose cRealized cFinal ∧
+        ix23 payout c0 cClose cRealized cFinal ∧
       AT K.pid isOffCurve isProgPda allowedSigners allowedInboundPdas matcherIxGuard cClose cRealized ∧
       AT K.pid isOffCurve isProgPda allowedSigners allowedInboundPdas matcherIxGuard cRealized cFinal ∧
+      tokW0.splOwner = K.ownerWKey ∧
       cClose.accts K.mktKey = some m1 ∧ cClose.accts K.pflWKey = some fW1 ∧
       Market.readBytes m1.data = M1 ∧
       (Market.readBytes m1.data).status = STATUS_ACTIVE ∧
@@ -144,20 +138,28 @@ theorem winner_fronted_op23_op10_op7_exact_chain
       0 < fromIns.toNat ∧
       (Market.readBytes m2.data).insFronted = M1.insFronted + fromIns ∧
       0 < (Market.readBytes m2.data).insFronted.toNat ∧
-      (PortfolioHeader.readBytes fW2.data).capital = H1.capital + L1.posPnl ∧
+      (PortfolioHeader.readBytes fW2.data).capital = payout ∧
       portfolioLayout.readSlotBytes fW2.data H.slotL.toNat = zeroLeg ∧
       cFinal.accts K.dexKey = some dFinal ∧ cFinal.accts K.pflWKey = some fWFinal ∧
       cFinal.accts K.tokWKey = some tokWFinal ∧ cFinal.accts K.vaultKey = some vltFinal ∧
-      (PortfolioHeader.readBytes fWFinal.data).capital = (H1.capital + L1.posPnl) - payout ∧
+      (PortfolioHeader.readBytes fWFinal.data).capital = 0 ∧
       tokWFinal.splAmount = tokW0.splAmount + payout ∧
       vltFinal.splAmount = vlt0.splAmount - payout := by
   dsimp only
+  let payout := (postTradeHdrL H.M H.HL H.HS H.LL H.LS fq px tail.sCore.slot).capital +
+    (postTradeLegL H.M H.HL H.HS H.LL H.LS fq tail.sCore.slot).posPnl
+  have hPayoutPos : 0 < payout.toNat := by
+    have hCapOv := hPost1.2.2.2.2.2.2.2.2.2.2.2.2.capital
+    have hPnlPos := hPost1.2.2.2.2.2.2.2.2.1
+    rw [show payout.toNat = _ from u64_add_toNat_noWrap hCapOv]
+    omega
+  obtain ⟨hProg, cs, cs', hMarshal, hAmmEntry, _⟩ := op23_callee_linked_amm_entry K b front syscall
   have kn (i j : Nat) (hi : i < 12 := by decide) (hj : j < 12 := by decide) (hne : i ≠ j := by decide) :=
     nodup_getElem_ne hDistinct (i := i) (j := j) hi hj hne
   obtain ⟨t1, _, hDisp1, hEntry1, hc1, ⟨d1, m1, fW1, _, hd1, hm1, hfW1, _,
       od1, om1, ofW1, _, sd1, sm1, sfW1, _, rD1, rM1, rHW1, rLW1, hSib1, _⟩, hFr1⟩ :=
     op23_oracleAmm_close_commit_step b hNd hc0 hIxSz hd0 hfW0 hfLp0 hm0 hSz hMcSz hLen hOp
-      front syscall hCpiFrame retAgree ammHdr tail hMode hSide hMkt hQuoteOk H
+      front syscall hCpiFrame mcRet tail hMode hSide hMkt hQuoteOk H
   let c1 := commitTx c0 (op23AmmMetas K.dexKey K.pflWKey K.ownerWKey K.lpPflKey
     K.matcherProgKey K.matcherCtxKey K.mktKey K.feedKey) [K.ownerWKey] t1
   have hDist10 : [K.dexKey, K.mktKey, K.pflWKey].Nodup :=
@@ -229,7 +231,7 @@ theorem winner_fronted_op23_op10_op7_exact_chain
     op7_withdraw_constructive c2 K.pid K.dexKey K.pflWKey K.ownerWKey K.tokWKey K.mintKey
       K.vaultKey K.tokProgKey d2 fW2 tokW0 mnt0 vlt0 (withdrawIx payout) payout hB7 hDist7
       hd2 hfW2 htok2 hmnt2 hvlt2 (withdrawIx_op payout) (by simp [withdrawIx_size])
-      (withdrawIx_amount payout) hWdr.1 ⟨od2, ofW2⟩
+      (withdrawIx_amount payout) hPayoutPos ⟨od2, ofW2⟩
       ⟨sd2.trans (sd1.trans hSz.1), sfW2.trans (sfW1.trans hSz.2.1)⟩
       ⟨(congrArg Dex.magic rD2').trans (mD1Mag.trans hD0Meta.1),
         (congrArg PortfolioHeader.magic rHW2').trans (mH1Mag.trans hH0Meta.1)⟩
@@ -246,21 +248,21 @@ theorem winner_fronted_op23_op10_op7_exact_chain
           rfl
         · rw [hSib2 j.toNat hj he, hSib1 j.toNat hj he]
           exact hOtherFlat j.toNat hj he)
-      (show payout.toNat ≤ (PortfolioHeader.readBytes fW2.data).capital.toNat from rHW2'.symm ▸ hWdr.2.1)
+      (show payout.toNat ≤ (PortfolioHeader.readBytes fW2.data).capital.toNat from rHW2'.symm ▸ Nat.le_refl _)
       (show ((PortfolioHeader.readBytes fW2.data).capital.toNat - payout.toNat) +
-        (PortfolioHeader.readBytes fW2.data).totalLockedMm.toNat < 2 ^ 64 from rHW2'.symm ▸ hWdr.2.2.1)
+        (PortfolioHeader.readBytes fW2.data).totalLockedMm.toNat < 2 ^ 64 from
+        rHW2'.symm ▸ (Nat.sub_self payout.toNat ▸ Nat.zero_add _ ▸ UInt64.toNat_lt _))
       (show (PortfolioHeader.readBytes fW2.data).totalIm.toNat ≤
         ((PortfolioHeader.readBytes fW2.data).capital.toNat - payout.toNat) +
-          (PortfolioHeader.readBytes fW2.data).totalLockedMm.toNat from rHW2'.symm ▸ hWdr.2.2.2.1)
-      (show payout.toNat ≤ (Dex.readBytes d2.data).totalCapital.toNat from rD2'.symm ▸ hWdr.2.2.2.2.1)
-      (show payout.toNat ≤ (Dex.readBytes d2.data).vaultBalance.toNat from rD2'.symm ▸ hWdr.2.2.2.2.2.1)
+          (PortfolioHeader.readBytes fW2.data).totalLockedMm.toNat from
+        rHW2'.symm ▸ (Nat.sub_self payout.toNat ▸ Nat.zero_add _ ▸ hWdr.1))
+      (show payout.toNat ≤ (Dex.readBytes d2.data).totalCapital.toNat from rD2'.symm ▸ hWdr.2.1)
+      (show payout.toNat ≤ (Dex.readBytes d2.data).vaultBalance.toNat from rD2'.symm ▸ hWdr.2.2.1)
       hSpl.splOwn hSpl.splSz hSpl.mintInit
       (hSpl.mintDec.trans ((congrArg Dex.decimals rD2').trans (mD1Dec.trans hD0Meta.2.2.2.1)).symm)
       hSpl.vaultSt hSpl.destSt hSpl.vaultMint hSpl.destMint hSpl.vaultNN hSpl.destNN hSpl.vaultAuth
-      hWdr.2.2.2.2.2.2.1 hWdr.2.2.2.2.2.2.2
-      (by
-        rw [(congrArg Dex.vaultBump rD2').trans (mD1Bmp.trans hD0Meta.2.2.2.2)]
-        exact hSpl.pda)
+      hWdr.2.2.2.1 hWdr.2.2.2.2
+      (((congrArg Dex.vaultBump rD2').trans (mD1Bmp.trans hD0Meta.2.2.2.2)).symm ▸ hSpl.pda)
       hSpl.offCurve hSpl.vaultDelegate
   let c3 := commitTx c2 (withdrawMetas K.dexKey K.pflWKey K.ownerWKey K.tokWKey K.mintKey
     K.vaultKey K.tokProgKey) [K.ownerWKey] t3
@@ -278,15 +280,17 @@ theorem winner_fronted_op23_op10_op7_exact_chain
           (postTradeMkt H.M H.HL H.HS H.LL H.LS fq).realizedPool) := by
     rw [rM2, rM1, rLW1]
     rfl
+  have hCapZero : (PortfolioHeader.readBytes fW3.data).capital = 0 :=
+    (hCap3.trans (congrArg (· - payout) (congrArg PortfolioHeader.capital rHW2'))).trans (UInt64.sub_self _)
   refine ⟨c1, c2, c3, m1, fW1, m2, fW2, d3, fW3, tokW3, vlt3,
-    ⟨ammEntry, ⟨t1, hDisp1, hEntry1, rfl⟩, hStep10, hStep7⟩,
-    hStep10.toAT, hStep7.toAT,
+    ⟨⟨f, sM, sC, cs, cs', t1, front, hProg, hMarshal, hAmmEntry, syscall, hDisp1, hEntry1, rfl⟩,
+      hStep10, hStep7⟩,
+    hStep10.toAT, hStep7.toAT, hSpl.destOwner,
     hm1, hfW1, rM1, hM1Act, rM1 ▸ hPost1.2.2.2.2.2.2.2.2.2.1,
     rLW1 ▸ hPost1.2.2.2.1, congrArg Leg.posPnl rLW1, hPost1.2.2.2.2.2.2.2.2.1,
     hm2, hfW2, hFromInsPos, hInsFrEq, hInsFrEq.symm ▸ hInsFrPos0,
     congrArg PortfolioHeader.capital rHW2', rLW2,
-    hd3, hfW3, htok3, hvlt3, hCap3.trans (congrArg (· - payout) (congrArg PortfolioHeader.capital rHW2')),
-    hTok3, hVlt3⟩
+    hd3, hfW3, htok3, hvlt3, hCapZero, hTok3, hVlt3⟩
 
 #print axioms winner_fronted_op23_op10_op7_exact_chain
 #eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedWinnerFrontedChain."

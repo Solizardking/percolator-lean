@@ -1,4 +1,5 @@
 import Percolator.Verify.TypedWinnerFrontedOp23
+import Percolator.Verify.TypedVaultLpOracleAmmHandler
 import Percolator.Verify.TypedLiveWinnerFlat
 import Percolator.Verify.TypedExactTrace
 import LeanSVM.Verify.Hygiene
@@ -15,6 +16,7 @@ namespace Percolator.Verify.TypedWinnerFrontedSetup
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.ChainLiveness
 open Percolator Percolator.OracleAmmMatcher Percolator.Core Percolator.Core.Kernels
 open Percolator.Core.Kernels.Specs
+open Percolator.Verify.TypedReduceOnlyMultiLegDispatch
 open Percolator.Verify.TypedWinnerFrontedOp23Helpers
 open Percolator.Verify.TypedWindDownAndLiveness (op17Metas)
 open Percolator.Verify.TypedMultiMarketOutageExit (refreshIx)
@@ -37,31 +39,57 @@ structure WinnerFrontedKeys where
   vaultKey : Pubkey
   tokProgKey : Pubkey
 
+/-- Agave-marshaling callee-linked `VerifyCpiHandler` executing compiled `OracleAmmMatcher.dispatch`
+    at `slot` on `marshalCpiCalleeState`, committing only `oracleAmmWriteAllowed` bytes via
+    `commitCpiCalleeWritable`, and delegating all non-matcher targets to `defaultCpiHandler`. -/
+def oracleAmmCpiHandler (ammProg : Pubkey) (slot : UInt64) : VerifyCpiHandler := fun mem inv =>
+  if isProgInvBool ammProg mem inv then
+    match marshalCpiCalleeState ammProg mem inv with
+    | none => (1, mem)
+    | some cs0 =>
+      match OracleAmmMatcher.dispatch ACC_MEM_LO { cs0 with slot := slot } with
+      | .ok () cs' =>
+        let raw := commitCpiCalleeWritable mem inv cs'
+        (0, fun x =>
+          if TypedVaultLpOracleAmmHandler.oracleAmmWriteAllowed mem inv x then raw x else mem x)
+      | .err e _ => (if e == 0 then 1 else e, mem)
+  else
+    defaultCpiHandler mem inv
+
 /-- Structured 3-transaction compiled `Core.dispatch` + `commitTx` trace retaining:
-    - Tx 1: compiled `OracleAmmMatcher.entrypoint` + Op 23 `Core.dispatch` + `commitTx`
+    - Tx 1: callee-linked Op 23 `Core.dispatch` + `commitTx` executing compiled
+      `OracleAmmMatcher.entrypoint` on the exact marshaled CPI callee state from `decodeCpiInvocation`
     - Tx 2: permissionless Op 10 `RefreshLeg` `CompiledTxStep` (`signers = []`)
     - Tx 3: PDA-signed Op 7 `WithdrawCollateral` `CompiledTxStep` (`signers = [ownerWKey]`). -/
 structure WinnerFrontedTrace
     (K : WinnerFrontedKeys) (isOffCurve : IsOffCurvePda)
     (isProgPda allowedSigners allowedInboundPdas : Pubkey → Prop)
     (matcherIxGuard : ByteArray → Prop)
-    (ix23 : ByteArray) (hCpi : VerifyCpiHandler)
-    (ammInput : Ptr) (sAmm0 tAmm : SvmState) (payout : UInt64)
+    (ix23 : ByteArray) (payout : UInt64)
     (c0 cClose cRealized cFinal : Chain) : Prop where
-  ammEntry : OracleAmmMatcher.entrypoint ammInput sAmm0 = (0, tAmm)
-  op23Dispatched : ∃ t1,
+  op23CalleeLinked :
     let metas23 := op23AmmMetas K.dexKey K.pflWKey K.ownerWKey K.lpPflKey
       K.matcherProgKey K.matcherCtxKey K.mktKey K.feedKey
-    Core.dispatch ACC_MEM_LO (serializeTxWithCpi c0 metas23 [K.ownerWKey] ix23 K.pid hCpi) = .ok () t1 ∧
-    Core.entrypoint ACC_MEM_LO (serializeTxWithCpi c0 metas23 [K.ownerWKey] ix23 K.pid hCpi) = (0, t1) ∧
-    cClose = commitTx c0 metas23 [K.ownerWKey] t1
+    let hCpi := oracleAmmCpiHandler K.matcherProgKey c0.slot
+    let s0 := serializeTxWithCpi c0 metas23 [K.ownerWKey] ix23 K.pid hCpi
+    ∃ f sM sC cs cs' t1,
+      matcherFront ACC_MEM_LO s0 = .ok f sM ∧
+      let inv := decodeCpiInvocation sM.mem f.wire.1 f.wire.2.1 f.wire.2.2 0 0
+        sM.callerProgramId sM.txDataAllocated sM.callerSlotPrivileges
+      isProgInv K.matcherProgKey sM.mem inv ∧
+      marshalCpiCalleeState K.matcherProgKey sM.mem inv = some cs ∧
+      OracleAmmMatcher.entrypoint ACC_MEM_LO { cs with slot := c0.slot } = (0, cs') ∧
+      sysInvokeSignedC f.wire.1 f.wire.2.1 f.wire.2.2 0 0 sM = .ok 0 sC ∧
+      Core.dispatch ACC_MEM_LO s0 = .ok () t1 ∧
+      Core.entrypoint ACC_MEM_LO s0 = (0, t1) ∧
+      cClose = commitTx c0 metas23 [K.ownerWKey] t1
   op10Step : CompiledTxStep K.pid isOffCurve isProgPda allowedSigners allowedInboundPdas matcherIxGuard
     (op17Metas K.dexKey K.mktKey K.pflWKey) [] refreshIx IxOp.refreshLeg cClose cRealized
   op7Step : CompiledTxStep K.pid isOffCurve isProgPda allowedSigners allowedInboundPdas matcherIxGuard
     (withdrawMetas K.dexKey K.pflWKey K.ownerWKey K.tokWKey K.mintKey K.vaultKey K.tokProgKey)
     [K.ownerWKey] (withdrawIx payout) IxOp.withdrawCollateral cRealized cFinal
 
-/-- SPL Token & Vault PDA obligations for the Op 7 withdrawal leg. -/
+/-- SPL Token & Vault PDA obligations for the Op 7 withdrawal leg, including trader wallet ownership. -/
 structure WinnerFrontedSplPre (K : WinnerFrontedKeys) (d0 tokW0 mnt0 vlt0 : ChainAcct) : Prop where
   tokId : K.tokProgKey = splTokenProgId
   splOwn : vlt0.owner = splTokenProgId ∧ mnt0.owner = splTokenProgId ∧ tokW0.owner = splTokenProgId
@@ -72,6 +100,7 @@ structure WinnerFrontedSplPre (K : WinnerFrontedKeys) (d0 tokW0 mnt0 vlt0 : Chai
   destSt : byteArrayRead tokW0.data 108 = 1
   vaultMint : byteArrayReadPubkey vlt0.data 0 = K.mintKey
   destMint : byteArrayReadPubkey tokW0.data 0 = K.mintKey
+  destOwner : tokW0.splOwner = K.ownerWKey
   vaultNN : byteArrayReadU32 vlt0.data 109 = 0
   destNN : byteArrayReadU32 tokW0.data 109 = 0
   vaultAuth : byteArrayReadPubkey vlt0.data 32 = K.vaultKey
@@ -80,36 +109,69 @@ structure WinnerFrontedSplPre (K : WinnerFrontedKeys) (d0 tokW0 mnt0 vlt0 : Chai
   offCurve : ConcreteIsOffCurvePda K.vaultKey
   vaultDelegate : byteArrayReadU32 vlt0.data 72 = 1 → byteArrayReadPubkey vlt0.data 76 ≠ K.vaultKey
 
-/-- Preserves `ChainDataBounded` across a 3-account update keeping data sizes fixed. -/
-theorem cdb_update3_local {c c' : Chain} {k0 k1 k2 : Pubkey} {a0 a1 a2 a0' a1' a2' : ChainAcct}
-    (hc : ChainDataBounded c)
-    (h0 : c.accts k0 = some a0) (h1 : c.accts k1 = some a1) (h2 : c.accts k2 = some a2)
-    (h0' : c'.accts k0 = some a0') (h1' : c'.accts k1 = some a1') (h2' : c'.accts k2 = some a2')
-    (s0 : a0'.data.size = a0.data.size) (s1 : a1'.data.size = a1.data.size)
-    (s2 : a2'.data.size = a2.data.size)
-    (hFr : ∀ k, k ≠ k0 → k ≠ k1 → k ≠ k2 → c'.accts k = c.accts k) :
-    ChainDataBounded c' := by
-  intro k a ha
-  by_cases e0 : k = k0
-  · subst e0
-    rw [h0'] at ha
-    cases ha
-    rw [s0]
-    exact hc k a0 h0
-  · by_cases e1 : k = k1
-    · subst e1
-      rw [h1'] at ha
-      cases ha
-      rw [s1]
-      exact hc k a1 h1
-    · by_cases e2 : k = k2
-      · subst e2
-        rw [h2'] at ha
-        cases ha
-        rw [s2]
-        exact hc k a2 h2
-      · rw [hFr k e0 e1 e2] at ha
-        exact hc k a ha
+/-- Derives the marshaled `OracleAmmMatcher.entrypoint` execution and authorized
+    `commitCpiCalleeWritable` writeback directly from the decoded Op 23 CPI invocation. -/
+theorem op23_callee_linked_amm_entry
+    (K : WinnerFrontedKeys) {c0 : Chain} {ix23 : ByteArray}
+    {f : MatcherFront} {sM sC : SvmState}
+    (b : TxSlotBundle c0 (op23AmmMetas K.dexKey K.pflWKey K.ownerWKey K.lpPflKey
+      K.matcherProgKey K.matcherCtxKey K.mktKey K.feedKey) [K.ownerWKey] ix23 K.pid 8)
+    (front : matcherFront ACC_MEM_LO (b.sPreCpi (oracleAmmCpiHandler K.matcherProgKey c0.slot)) = .ok f sM)
+    (syscall : sysInvokeSignedC f.wire.1 f.wire.2.1 f.wire.2.2 0 0 sM = .ok 0 sC) :
+    let inv := decodeCpiInvocation sM.mem f.wire.1 f.wire.2.1 f.wire.2.2 0 0
+      sM.callerProgramId sM.txDataAllocated sM.callerSlotPrivileges
+    isProgInv K.matcherProgKey sM.mem inv ∧
+    ∃ cs cs',
+      marshalCpiCalleeState K.matcherProgKey sM.mem inv = some cs ∧
+      OracleAmmMatcher.entrypoint ACC_MEM_LO { cs with slot := c0.slot } = (0, cs') ∧
+      sM.cpiHandler sM.mem inv = (0, fun x =>
+        if TypedVaultLpOracleAmmHandler.oracleAmmWriteAllowed sM.mem inv x then
+          commitCpiCalleeWritable sM.mem inv cs' x
+        else sM.mem x) := by
+  have hW := TypedVaultLpOracleAmmFront.matcherFront_wire b.hB (by simp [op23AmmMetas]) front
+  have hCpiEq : sM.cpiHandler = oracleAmmCpiHandler K.matcherProgKey c0.slot := hW.1
+  have hProgPtr := hW.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+  have hProgKey := hW.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+  let inv := decodeCpiInvocation sM.mem f.wire.1 f.wire.2.1 f.wire.2.2 0 0
+    sM.callerProgramId sM.txDataAllocated sM.callerSlotPrivileges
+  have hProg : isProgInv K.matcherProgKey sM.mem inv := by
+    have hLen6 : 6 ≤ (op23AmmMetas K.dexKey K.pflWKey K.ownerWKey K.lpPflKey
+        K.matcherProgKey K.matcherCtxKey K.mktKey K.feedKey).length := by simp [op23AmmMetas]
+    have hPtrEq : inv.progKeyPtr =
+        AccountView.keyPtr ((mkCanonBundle (progId := K.pid) b.hB hLen6).slotPtr 4) := hProgPtr
+    have hK4 : (mkCanonBundle (progId := K.pid) b.hB hLen6).key 4 = K.matcherProgKey := rfl
+    rw [hK4] at hProgKey
+    unfold isProgInv
+    rw [hPtrEq]
+    exact ⟨congrArg Pubkey.w0 hProgKey, congrArg Pubkey.w1 hProgKey,
+      congrArg Pubkey.w2 hProgKey, congrArg Pubkey.w3 hProgKey⟩
+  obtain ⟨_, _, _, proposal, hCall, _⟩ := sysInvokeSignedC_ok0_elim _ _ _ _ _ sM sC syscall
+  have hCall' : oracleAmmCpiHandler K.matcherProgKey c0.slot sM.mem inv = (0, proposal) :=
+    hCpiEq ▸ hCall
+  unfold oracleAmmCpiHandler at hCall'
+  rw [(isProgInvBool_eq_true_iff K.matcherProgKey sM.mem inv).mpr hProg] at hCall'
+  simp only [↓reduceIte] at hCall'
+  cases hM : marshalCpiCalleeState K.matcherProgKey sM.mem inv with
+  | none =>
+    rw [hM] at hCall'
+    exact absurd (Prod.mk.inj hCall').1 (by decide)
+  | some cs =>
+    rw [hM] at hCall'
+    dsimp only at hCall'
+    cases hD : OracleAmmMatcher.dispatch ACC_MEM_LO { cs with slot := c0.slot } with
+    | ok u cs' =>
+      cases u
+      rw [hD] at hCall'
+      have hEntry : OracleAmmMatcher.entrypoint ACC_MEM_LO { cs with slot := c0.slot } = (0, cs') := by
+        unfold OracleAmmMatcher.entrypoint SolanaM.runEntry
+        rw [hD]
+      exact ⟨hProg, cs, cs', hM, hEntry, hCall.trans (congrArg (0, ·) (Prod.mk.inj hCall').2.symm)⟩
+    | err e _ =>
+      rw [hD] at hCall'
+      have hE0 : (if e == 0 then 1 else e) = 0 := (Prod.mk.inj hCall').1
+      split at hE0
+      · exact absurd hE0 (by decide)
+      · exact absurd (beq_iff_eq.mpr hE0) (by assumption)
 
 open Percolator.Verify.TypedLiveRefresh Percolator.Verify.TypedLiveWinnerRealize
 open Percolator.Verify.TypedOp23SettledDeltas Percolator.Verify.TypedOp23SettledMath
@@ -135,26 +197,21 @@ private theorem settleFull_meta_eq (D : Dex) (M : Market) (H : PortfolioHeader) 
     refine ⟨?_, ?_, ?_, ?_⟩
     all_goals repeat (first | rfl | split)
   have hRealD (D' : Dex) (M' : Market) (pp : UInt64) :
-      (TypedOp23SettledMath.realizeD D' M' pp).magic = D'.magic ∧
-      (TypedOp23SettledMath.realizeD D' M' pp).quoteMint = D'.quoteMint ∧
-      (TypedOp23SettledMath.realizeD D' M' pp).vaultPda = D'.vaultPda ∧
-      (TypedOp23SettledMath.realizeD D' M' pp).decimals = D'.decimals ∧
-      (TypedOp23SettledMath.realizeD D' M' pp).vaultBump = D'.vaultBump := by
+      let rd := TypedOp23SettledMath.realizeD D' M' pp
+      rd.magic = D'.magic ∧ rd.quoteMint = D'.quoteMint ∧ rd.vaultPda = D'.vaultPda ∧
+      rd.decimals = D'.decimals ∧ rd.vaultBump = D'.vaultBump := by
     unfold TypedOp23SettledMath.realizeD
     refine ⟨?_, ?_, ?_, ?_, ?_⟩
     all_goals repeat (first | rfl | split)
   have hRealM (M' : Market) (pp : UInt64) :
-      (TypedOp23SettledMath.realizeM M' pp).magic = M'.magic ∧
-      (TypedOp23SettledMath.realizeM M' pp).dex = M'.dex ∧
-      (TypedOp23SettledMath.realizeM M' pp).status = M'.status ∧
-      (TypedOp23SettledMath.realizeM M' pp).marketId = M'.marketId := by
+      let rm := TypedOp23SettledMath.realizeM M' pp
+      rm.magic = M'.magic ∧ rm.dex = M'.dex ∧ rm.status = M'.status ∧ rm.marketId = M'.marketId := by
     unfold TypedOp23SettledMath.realizeM
     refine ⟨?_, ?_, ?_, ?_⟩
     all_goals repeat (first | rfl | split)
   have hRealH (H' : PortfolioHeader) (M' : Market) (pp : UInt64) :
-      (TypedOp23SettledMath.realizeH H' M' pp).magic = H'.magic ∧
-      (TypedOp23SettledMath.realizeH H' M' pp).dex = H'.dex ∧
-      (TypedOp23SettledMath.realizeH H' M' pp).owner = H'.owner := by
+      let rh := TypedOp23SettledMath.realizeH H' M' pp
+      rh.magic = H'.magic ∧ rh.dex = H'.dex ∧ rh.owner = H'.owner := by
     unfold TypedOp23SettledMath.realizeH
     refine ⟨?_, ?_, ?_⟩
     all_goals repeat (first | rfl | split)
@@ -232,7 +289,7 @@ theorem fronted_slice_pos {D1 : Dex} {M1 : Market} {H1 : PortfolioHeader} {pp : 
   rw [u64_add_toNat_noWrap hNoOv]
   omega
 
-#print axioms cdb_update3_local
+#print axioms op23_callee_linked_amm_entry
 #print axioms fronted_slice_pos
 #eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedWinnerFrontedSetup."
 

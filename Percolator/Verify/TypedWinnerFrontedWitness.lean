@@ -72,23 +72,25 @@ private theorem fOtherFlat_ok :
   · exact Or.inl h7
 
 /-- **Issue #162 Concrete Compiled Non-Vacuity Witness**:
-    End-to-end real compiled `OracleAmmMatcher.entrypoint` + `Core.dispatch` + `commitTx` execution
-    on `concreteTypedWorld` with `maxFrontBps = 5000`, `insFronted = 10_000 > 0`, on-curve RFC 8032
-    Ed25519 trader signer `fOwnerWKey`, realizing `5_000` through the insurance-fronted branch
-    (`fromIns = 5_000 > 0`) and crediting `254_500` SPL tokens into the trader's wallet
-    (`500_000 → 754_500`). -/
+    End-to-end real callee-linked `OracleAmmMatcher.entrypoint` + `Core.dispatch` + `commitTx`
+    execution on `concreteTypedWorld` (with proven `concreteTypedWorld.Inv fChain0`,
+    `maxFrontBps = 5000`, `insFronted = 10_000 > 0`, on-curve RFC 8032 Ed25519 trader signer
+    `fOwnerWKey`, trader-owned wallet `fTokWAcct.splOwner = fOwnerWKey`), realizing `5_000`
+    through the insurance-fronted branch (`fromIns = 5_000 > 0`) and draining the full profit
+    equation `254_500` (`capital → 0`) into the trader's SPL wallet (`500_000 → 754_500`). -/
 theorem winner_fronted_op23_op10_op7_concrete_witness :
+    concreteTypedWorld.Inv fChain0 ∧
     ∃ cClose cRealized cFinal m1 fW1 m2 fW2 dFinal fWFinal tokWFinal vltFinal,
       WinnerFrontedTrace fKeys ConcreteIsOffCurvePda (fun _ => False)
         concreteTypedWorld.allowedSigners concreteTypedWorld.allowedInboundPdas (fun _ => True)
-        fOp23Ix fRealOracleAmmCpi ACC_MEM_LO fAmmState0Val fAmmState1Val 254500
-        fChain0 cClose cRealized cFinal ∧
+        fOp23Ix 254500 fChain0 cClose cRealized cFinal ∧
       AT fKeys.pid ConcreteIsOffCurvePda (fun _ => False)
         concreteTypedWorld.allowedSigners concreteTypedWorld.allowedInboundPdas (fun _ => True)
         cClose cRealized ∧
       AT fKeys.pid ConcreteIsOffCurvePda (fun _ => False)
         concreteTypedWorld.allowedSigners concreteTypedWorld.allowedInboundPdas (fun _ => True)
         cRealized cFinal ∧
+      fTokWAcct.splOwner = fOwnerWKey ∧
       ¬ ConcreteIsOffCurvePda fOwnerWKey ∧
       (Market.readBytes fMktAcct.data).maxFrontBps = 5000 ∧
       (Market.readBytes fMktAcct.data).insFronted = 10000 ∧
@@ -107,20 +109,25 @@ theorem winner_fronted_op23_op10_op7_concrete_witness :
       (PortfolioHeader.readBytes fWFinal.data).capital = 0 ∧
       tokWFinal.splAmount = 754500 ∧
       vltFinal.splAmount = 365500 := by
+  have hFrontB : TypedReduceOnlyMultiLegDispatch.matcherFront ACC_MEM_LO
+      (fBundle.sPreCpi (oracleAmmCpiHandler fKeys.matcherProgKey fChain0.slot)) = .ok fFront fStateM := by
+    change TypedReduceOnlyMultiLegDispatch.matcherFront ACC_MEM_LO
+      (serializeTxWithCpi fChain0 fMetas23 [fOwnerWKey] fOp23Ix fProgId fRealOracleAmmCpi) = _
+    rw [fSerialize_eq_fast]
+    exact fFront_ok
   have hChain := winner_fronted_op23_op10_op7_exact_chain
     (isOffCurve := ConcreteIsOffCurvePda) (isProgPda := fun _ => False)
     (allowedSigners := concreteTypedWorld.allowedSigners)
     (allowedInboundPdas := concreteTypedWorld.allowedInboundPdas)
     (matcherIxGuard := fun _ => True)
     (d0 := fDexAcct) (m0 := fMktAcct) (fW0 := fPflWAcct) (fLp0 := fLpPflAcct)
-    (tokW0 := fTokWAcct) (mnt0 := fMintAcct) (vlt0 := fVaultAcct) (payout := 254500)
+    (tokW0 := fTokWAcct) (mnt0 := fMintAcct) (vlt0 := fVaultAcct)
     fKeys fBundle fNonDup8 fDistinct12 fChain0_cdb (by decide)
     rfl rfl rfl rfl rfl rfl rfl
     ⟨rfl, rfl, rfl⟩
     ⟨by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel⟩
     (by decide +kernel) (by decide) (by decide)
-    (fSerialize_eq_fast.symm ▸ fFront_ok) fAmmEntry_ok fCpi_ok fCpiFrame
-    fRetAgree_and_hdr.1 fRetAgree_and_hdr.2 fTailReady
+    hFrontB fCpi_ok fCpiFrame fMcRet fTailReady
     fPtrs_eq.2.2.2.2.2.1 fPtrs_eq.2.2.2.2.2.2.1 fPtrs_eq.2.2.2.2.1
     (by
       change 0 < (999500 : UInt64).toNat ∧ (999500 : UInt64).toNat ≤ MAX_PRICE.toNat ∧
@@ -149,20 +156,7 @@ theorem winner_fronted_op23_op10_op7_concrete_witness :
       exact fPost1)
     fSplPre
     (by
-      change let D1 := TypedOp23SettledMath.postTradeDex fD0Val fM0Val fHL0Val fHS0Val fLL0Val fLS0Val
-        let M1 := TypedOp23SettledMath.postTradeMkt fM0Val fHL0Val fHS0Val fLL0Val fLS0Val 1000000
-        let H1 := TypedOp23SettledMath.postTradeHdrL fM0Val fHL0Val fHS0Val fLL0Val fLS0Val
-          1000000 999500 fStateCore.slot
-        let L1 := TypedOp23SettledMath.postTradeLegL fM0Val fHL0Val fHS0Val fLL0Val fLS0Val 1000000 fStateCore.slot
-        let D2 := TypedLiveWinnerRealize.realizeD D1 M1 L1.posPnl
-        let H2 := { H1 with capital := H1.capital + L1.posPnl }
-        0 < (254500 : UInt64).toNat ∧ (254500 : UInt64).toNat ≤ H2.capital.toNat ∧
-        (H2.capital.toNat - (254500 : UInt64).toNat) + H2.totalLockedMm.toNat < 2 ^ 64 ∧
-        H2.totalIm.toNat ≤ (H2.capital.toNat - (254500 : UInt64).toNat) + H2.totalLockedMm.toNat ∧
-        (254500 : UInt64).toNat ≤ D2.totalCapital.toNat ∧
-        (254500 : UInt64).toNat ≤ D2.vaultBalance.toNat ∧
-        (254500 : UInt64).toNat ≤ fVaultAcct.splAmount.toNat ∧
-        fTokWAcct.splAmount.toNat + (254500 : UInt64).toNat < 2 ^ 64
+      dsimp only [fTailReady, fCoreHyps]
       rw [fStateCore_slot]
       exact fWdr)
     ⟨by
@@ -171,14 +165,14 @@ theorem winner_fronted_op23_op10_op7_concrete_witness :
   dsimp only [fTailReady, fCoreHyps] at hChain
   rw [fStateCore_slot] at hChain
   obtain ⟨cClose, cRealized, cFinal, m1, fW1, m2, fW2, dFinal, fWFinal, tokWFinal, vltFinal,
-    hTr, hAt1, hAt2, hm1, hfW1, hM1Eq, hAct1, _, hSide1, hPnl1, _, hm2, hfW2, _, hIns2, _,
+    hTr, hAt1, hAt2, hDestOwn, hm1, hfW1, hM1Eq, hAct1, _, hSide1, hPnl1, _, hm2, hfW2, _, hIns2, _,
     hCap2, hZero2, hdF, hfWF, htokF, hvltF, hCapF, hTokF, hVltF⟩ := hChain
   have hM0Mb : (Market.readBytes fMktAcct.data).maxFrontBps = 5000 := by decide +kernel
   have hM0If : (Market.readBytes fMktAcct.data).insFronted = 10000 := by decide +kernel
   have hTok0 : fTokWAcct.splAmount = 500000 := by decide +kernel
   have hVlt0 : fVaultAcct.splAmount = 620000 := by decide +kernel
-  exact ⟨cClose, cRealized, cFinal, m1, fW1, m2, fW2, dFinal, fWFinal, tokWFinal, vltFinal,
-    hTr, hAt1, hAt2, fOwnerW_onCurve, hM0Mb, hM0If,
+  exact ⟨fChain0_inv, cClose, cRealized, cFinal, m1, fW1, m2, fW2, dFinal, fWFinal, tokWFinal, vltFinal,
+    hTr, hAt1, hAt2, hDestOwn, fOwnerW_onCurve, hM0Mb, hM0If,
     hm1, hfW1, hAct1, (congrArg Market.maxFrontBps hM1Eq).trans (by decide),
     (congrArg Market.insFronted hM1Eq).trans (by decide), hSide1, hPnl1,
     hm2, hfW2, hIns2, hCap2, hZero2, hdF, hfWF, htokF, hvltF, hCapF,

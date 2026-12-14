@@ -1,6 +1,5 @@
 import Percolator.Verify.TypedWinnerFrontedSetup
 import Percolator.Verify.TypedChainComposition
-import Percolator.Verify.TypedOp23LpGrowWitnessFixture
 import LeanSVM.Verify.WitnessAuto
 import LeanSVM.Verify.Hygiene
 
@@ -22,7 +21,6 @@ open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedChainComposition
 open Percolator.Verify.TypedWinnerFrontedOp23Helpers
 open Percolator.Verify.TypedWinnerFrontedSetup
-open Percolator.Verify.TypedOp23LpGrowWitnessFixture (gAcctByte gCopyRangeMem)
 
 def fProgId : Pubkey := concreteTypedWorld.progId
 def fDexKey : Pubkey := concreteTypedWorld.dexKey
@@ -60,12 +58,12 @@ def fKeys : WinnerFrontedKeys where
   vaultKey := fVaultKey
   tokProgKey := splTokenProgId
 
-/-- Dex (`136` bytes): `vaultBump = 255`, `decimals = 0`, `vaultBalance = 620_000`,
-    `totalCapital = 600_000`, `totalInsurance = 10_000`, `totalResidual = 0`. -/
+/-- Dex (`136` bytes): `vaultBump = 255`, `decimals = 0`, `vaultBalance = 610_000`
+    (`= totalCapital 600_000 + totalInsurance 10_000`, satisfying `DexBucketsConserved`). -/
 def fDexPieces : List BufPiece :=
   [.word (MAGIC_DEX.toUInt64 ||| ((255 : UInt64) <<< 40)),
    .pub fMintKey, .pub fVaultKey,
-   .word 2, .word 3, .word 620000, .word 600000, .word 10000, .word 0, .word 0, .word 0]
+   .word 2, .word 3, .word 610000, .word 600000, .word 10000, .word 0, .word 0, .word 0]
 
 /-- Market (`464` bytes): `status = STATUS_ACTIVE`, `maxFrontBps = 5000`, `insurance = 10_000`,
     `insFronted = 10_000 > 0`, `cumFronted = 10_000`, `realizedPool = 0`, `totalPosPnl = 0`,
@@ -152,36 +150,8 @@ def fMetas23 : List TxAccMeta :=
 def fOp23Ix : ByteArray :=
   baOfPieces [.u8 23, .u8 1, .u8 1, .u8 1, .word 1000000, .word 0]
 
-/-- Marshaled `OracleAmmMatcher` CPI input state built verbatim from live `mem`. -/
-def fAmmState0 (mem : Ptr → UInt8) (ctxPtr lpPtr reqPtr reqLen : UInt64) : SvmState :=
-  let reqByte (off : Nat) : UInt8 := mem (reqPtr + UInt64.ofNat off)
-  let ctxByte (off : Nat) : UInt8 := mem (ctxPtr + UInt64.ofNat off)
-  let lpByte (off : Nat) : UInt8 := mem (lpPtr + UInt64.ofNat off)
-  let feedByte (off : Nat) : UInt8 := readPieces fFeedPieces off
-  let ammMem : Ptr → UInt8 := fun a =>
-    if a.toNat < ACC_MEM_LO.toNat then 0
-    else
-      let off := a.toNat - ACC_MEM_LO.toNat
-      if off < 8 then u64Byte 3 off
-      else if off < 12200 then gAcctByte fMatcherCtxKey fMatcherProgKey false true false 1856 ctxByte (off - 8)
-      else if off < 22568 then gAcctByte fFeedKey fFeedOwnerKey false false false 32 feedByte (off - 12200)
-      else if off < 33880 then gAcctByte fLpPflKey fProgId false false false 976 lpByte (off - 22568)
-      else if off < 33888 then u64Byte reqLen (off - 33880)
-      else if off < 33888 + reqLen.toNat then reqByte (off - 33888)
-      else if off < 33888 + reqLen.toNat + 32 then pubkeyByte fMatcherProgKey (off - (33888 + reqLen.toNat))
-      else 0
-  { SvmState.empty with mem := ammMem, stackSp := STACK_MEM_HI, slot := 100 }
-
-/-- Real compiled `OracleAmmMatcher.entrypoint` CPI handler writing back all `1856` bytes of `matcherCtx`. -/
-def fRealOracleAmmCpi : VerifyCpiHandler := fun mem inv =>
-  match inv.infos with
-  | ctxInfo :: _ :: lpInfo :: _ =>
-    let sAmm0 := fAmmState0 mem ctxInfo.dataPtr lpInfo.dataPtr inv.dataPtr inv.dataLen
-    let (rc, sAmm1) := OracleAmmMatcher.entrypoint ACC_MEM_LO sAmm0
-    if rc == 0 then
-      (0, gCopyRangeMem mem sAmm1.mem ctxInfo.dataPtr (ACC_MEM_LO + 96) AmmOff.size.toNat)
-    else (rc, mem)
-  | _ => (1, mem)
+/-- Real callee-linked `OracleAmmMatcher` CPI handler at `fChain0.slot = 100`. -/
+abbrev fRealOracleAmmCpi : VerifyCpiHandler := oracleAmmCpiHandler fMatcherProgKey 100
 
 def fSpec0 : SerializedAccSpec :=
   { isWritable := 1, key := fDexKey, owner := fProgId, lamports := 1000000, dataLen := 136 }

@@ -48,22 +48,17 @@ theorem front_ptrs_of_bundle {c : Chain} {metas : List TxAccMeta} {sg : List Pub
 
 /-- Abstract `SvmState`-level Op 23 dispatch + `QuadWall` frame (keeps `s` opaque to avoid `whnf`
     on `serializeTxWithCpi`). -/
-theorem op23_dispatch_abstract {input ammCtx : Ptr} {s sM sC tAmm : SvmState}
+theorem op23_dispatch_abstract {input : Ptr} {s sM sC : SvmState}
     {f : MatcherFront} {px fq : UInt64} {n : UInt64} {acc : AccountView}
     {ix : LeanSVM.ByteSlice} {pid : Ptr}
     (front : matcherFront input s = .ok f sM)
     (syscall : sysInvokeSignedC f.wire.1 f.wire.2.1 f.wire.2.2 0 0 sM = .ok 0 sC)
     (hCtxSpan : SpanValid f.mcData AmmOff.size)
-    (retAgree : sC.readU32 (f.mcData + AmmOff.magic) = tAmm.readU32 (ammCtx + AmmOff.magic) ∧
-      sC.readU32 (f.mcData + AmmOff.status) = tAmm.readU32 (ammCtx + AmmOff.status) ∧
-      sC.readU64 (f.mcData + AmmOff.seq) = tAmm.readU64 (ammCtx + AmmOff.seq) ∧
+    (mcRet : sC.readU32 (f.mcData + AmmOff.magic) = MAGIC_MRET ∧
+      sC.readU32 (f.mcData + AmmOff.status) = 0 ∧
+      sC.readU64 (f.mcData + AmmOff.seq) = f.reqSeq ∧
       sC.readU64 (f.mcData + AmmOff.quotesBase) = px ∧
       sC.readU64 (f.mcData + (AmmOff.quotesBase + 8)) = fq)
-    (ammHdr : tAmm.readU32 (ammCtx + AmmOff.magic) = MAGIC_MRET ∧
-      tAmm.readU32 (ammCtx + AmmOff.status) = 0 ∧
-      tAmm.readU64 (ammCtx + AmmOff.seq) = f.reqSeq ∧
-      tAmm.readU64 (ammCtx + AmmOff.quotesBase) = px ∧
-      tAmm.readU64 (ammCtx + (AmmOff.quotesBase + 8)) = fq)
     (tail : SettledMatcherTailReady f sC px fq)
     (hMode : tail.offer.mode = 1) (hSide : tail.offer.takerIsLong = 1)
     (hQuoteOk : 0 < px.toNat ∧ px.toNat ≤ MAX_PRICE.toNat ∧ 0 < fq.toNat ∧
@@ -83,22 +78,21 @@ theorem op23_dispatch_abstract {input ammCtx : Ptr} {s sM sC tAmm : SvmState}
       H.qty = fq ∧ H.execPrice = px ∧
       (∀ j : UInt64, j.toNat < 8 → j ≠ H.slotL →
         Leg.read t1 (legPtrAt f.takerData j) = Leg.read tail.sCore (legPtrAt f.takerData j)) := by
-  have hHdr := validateMatcherHeader_of_oracleAmm
-    (retAgree.1.trans ammHdr.1) (retAgree.2.1.trans ammHdr.2.1) (retAgree.2.2.1.trans ammHdr.2.2.1)
+  have hHdr := validateMatcherHeader_of_oracleAmm mcRet.1 mcRet.2.1 mcRet.2.2.1
   have pxLoop : tail.sLoop.readU64 (tail.offer.mcData + 16 + 0 * 16) = px := by
     have h0 : tail.offer.mcData + 16 + 0 * 16 = f.mcData + AmmOff.quotesBase := by
       rw [tail.context]
       change f.mcData + 16 + 0 * 16 = f.mcData + 16
       simp
     rw [h0, rd64 tail.frame hCtxSpan (show AmmOff.quotesBase.toNat + 8 ≤ AmmOff.size.toNat by decide)]
-    exact retAgree.2.2.2.1
+    exact mcRet.2.2.2.1
   have fqLoop : tail.sLoop.readU64 (tail.offer.mcData + 16 + 0 * 16 + 8) = fq := by
     have h0 : tail.offer.mcData + 16 + 0 * 16 + 8 = f.mcData + (AmmOff.quotesBase + 8) := by
       rw [tail.context]
       change f.mcData + 16 + 0 * 16 + 8 = f.mcData + (16 + 8)
       rw [UInt64.zero_mul, u64_add_0, UInt64.add_assoc]
     rw [h0, rd64 tail.frame hCtxSpan (show (AmmOff.quotesBase + 8).toNat + 8 ≤ AmmOff.size.toNat by decide)]
-    exact retAgree.2.2.2.2
+    exact mcRet.2.2.2.2
   have hLeg : validateMatcherLeg (tail.offer.mcData + 16 + 0 * 16) tail.offer.maxQty
       tail.offer.limitPrice (if offerTakerBuys tail.offer.mode tail.offer.takerIsLong then 1 else 0)
       tail.sLoop = .ok (px, fq) tail.sLoop := by

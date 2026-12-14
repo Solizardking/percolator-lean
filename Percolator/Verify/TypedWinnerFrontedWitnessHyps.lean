@@ -174,6 +174,7 @@ theorem fSplPre : WinnerFrontedSplPre fKeys fDexAcct fTokWAcct fMintAcct fVaultA
   destSt := by decide +kernel
   vaultMint := by decide +kernel
   destMint := by decide +kernel
+  destOwner := by decide +kernel
   vaultNN := by decide +kernel
   destNN := by decide +kernel
   vaultAuth := by decide +kernel
@@ -206,21 +207,67 @@ theorem fWdr :
     let H1 := postTradeHdrL fM0Val fHL0Val fHS0Val fLL0Val fLS0Val 1000000 999500 100
     let L1 := postTradeLegL fM0Val fHL0Val fHS0Val fLL0Val fLS0Val 1000000 100
     let D2 := TypedLiveWinnerRealize.realizeD D1 M1 L1.posPnl
-    let H2 := { H1 with capital := H1.capital + L1.posPnl }
-    0 < (254500 : UInt64).toNat ∧ (254500 : UInt64).toNat ≤ H2.capital.toNat ∧
-    (H2.capital.toNat - (254500 : UInt64).toNat) + H2.totalLockedMm.toNat < 2 ^ 64 ∧
-    H2.totalIm.toNat ≤ (H2.capital.toNat - (254500 : UInt64).toNat) + H2.totalLockedMm.toNat ∧
-    (254500 : UInt64).toNat ≤ D2.totalCapital.toNat ∧
-    (254500 : UInt64).toNat ≤ D2.vaultBalance.toNat ∧
-    (254500 : UInt64).toNat ≤ fVaultAcct.splAmount.toNat ∧
-    fTokWAcct.splAmount.toNat + (254500 : UInt64).toNat < 2 ^ 64 := by
+    let payout := H1.capital + L1.posPnl
+    H1.totalIm.toNat ≤ H1.totalLockedMm.toNat ∧
+    payout.toNat ≤ D2.totalCapital.toNat ∧ payout.toNat ≤ D2.vaultBalance.toNat ∧
+    payout.toNat ≤ fVaultAcct.splAmount.toNat ∧
+    fTokWAcct.splAmount.toNat + payout.toNat < 2 ^ 64 := by
   have hV : fVaultAcct.splAmount = 620000 := by decide +kernel
   have hT : fTokWAcct.splAmount = 500000 := by decide +kernel
   rw [hV, hT]
   decide
 
+/-- Concrete global invariant (`concreteTypedWorld.Inv fChain0`), including exact five-bucket
+    conservation (`600_000 + 10_000 = 610_000 = vaultBalance ≤ 620_000 = vlt0.splAmount`). -/
+theorem fChain0_inv : concreteTypedWorld.Inv fChain0 := by
+  refine ⟨fDexAcct, fVaultAcct, rfl, ⟨rfl, by decide +kernel, by decide +kernel⟩, by decide +kernel,
+    (by
+      unfold DexBucketsConserved
+      decide +kernel), rfl,
+    (by
+      unfold ChainAcct.isInitSplTokenV1
+      decide +kernel),
+    by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, ?_, ?_⟩
+  · intro k a ha hMkt _
+    change fAccts.find? (fun x => x.key == k) = some a at ha
+    have hMem := List.mem_of_find?_eq_some ha
+    simp only [fAccts, List.mem_cons, List.not_mem_nil, or_false] at hMem
+    rcases hMem with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    · exact absurd hMkt.2.1 (by decide +kernel)
+    · exact absurd hMkt.2.1 (by decide +kernel)
+    · exact absurd hMkt.1 (by decide)
+    · exact absurd hMkt.2.1 (by decide +kernel)
+    · exact absurd hMkt.1 (by decide)
+    · exact absurd hMkt.1 (by decide)
+    · exact ⟨by decide +kernel, by decide +kernel, by decide +kernel,
+        Or.inl (by decide +kernel), fun h => absurd h (by decide +kernel),
+        fun h => absurd h (by decide +kernel)⟩
+    · exact absurd hMkt.1 (by decide)
+    · exact absurd hMkt.1 (by decide)
+    · exact absurd hMkt.1 (by decide)
+    · exact absurd hMkt.1 (by decide)
+  · intro k a ha hPfl _
+    change fAccts.find? (fun x => x.key == k) = some a at ha
+    have hMem := List.mem_of_find?_eq_some ha
+    simp only [fAccts, List.mem_cons, List.not_mem_nil, or_false] at hMem
+    rcases hMem with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    · exact absurd hPfl.2.1 (by decide +kernel)
+    · unfold PflMmExact TypedChainComposition.legSum
+      decide +kernel
+    · exact absurd hPfl.1 (by decide)
+    · unfold PflMmExact TypedChainComposition.legSum
+      decide +kernel
+    · exact absurd hPfl.1 (by decide)
+    · exact absurd hPfl.1 (by decide)
+    · exact absurd hPfl.2.1 (by decide +kernel)
+    · exact absurd hPfl.1 (by decide)
+    · exact absurd hPfl.1 (by decide)
+    · exact absurd hPfl.1 (by decide)
+    · exact absurd hPfl.1 (by decide)
+
 #print axioms fCoreHyps
 #print axioms fSplPre
+#print axioms fChain0_inv
 #eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedWinnerFrontedWitnessHyps."
 
 end Percolator.Verify.TypedWinnerFrontedWitnessHyps

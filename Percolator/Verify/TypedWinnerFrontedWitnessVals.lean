@@ -21,7 +21,7 @@ open Percolator.Verify.TypedWinnerFrontedWitnessStep
 def fD0Val : Dex :=
   { magic := MAGIC_DEX, version := 0, vaultBump := 255, decimals := 0, allowFreeze := 0
     quoteMint := fMintKey, vaultPda := fVaultKey, nextMarketId := 2, nextPortfolioId := 3
-    vaultBalance := 620000, totalCapital := 600000, totalInsurance := 10000
+    vaultBalance := 610000, totalCapital := 600000, totalInsurance := 10000
     totalResidual := 0, totalRewards := 0, totalBuffer := 0 }
 
 def fM0Val : Market :=
