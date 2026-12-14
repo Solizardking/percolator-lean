@@ -50,11 +50,11 @@ private theorem prop_prefix136_eq {s1 s2 : SvmState} {p : Ptr}
     hU64 GovProposal.newValueOff (by decide), hU64 GovProposal.votingEndSlotOff (by decide),
     hU64 GovProposal.snapshotSupplyOff (by decide)]
 
-theorem op4_prop_auth_step {cfg : GovRealmCfg} {c : Chain} {metas : List TxAccMeta}
+theorem op4_prop_auth_step {cfg : GovRealmCfg} {c0 c : Chain} {metas : List TxAccMeta}
     {sg : List Pubkey} {ix : ByteArray} {sPost : SvmState}
-    (hInv : PropAuthInv cfg c) (hB : AgaveTxBounds c metas sg ix)
+    (hInv : PropAuthInv cfg c0 c) (hB : AgaveTxBounds c metas sg ix)
     (hOk : handleCastVote ACC_MEM_LO (serializeTx c metas sg ix cfg.govProg) = .ok () sPost) :
-    PropAuthInv cfg (commitTx c metas sg sPost) ∧ VetoTerminalStep cfg c (commitTx c metas sg sPost) := by
+    PropAuthInv cfg c0 (commitTx c metas sg sPost) ∧ VetoTerminalStep cfg c (commitTx c metas sg sPost) := by
   have hLo : 145 ≤ (serializeTx c metas sg ix cfg.govProg).stackSp.toNat :=
     show 145 ≤ STACK_MEM_HI.toNat by decide
   have hHi : (serializeTx c metas sg ix cfg.govProg).stackSp.toNat ≤ STACK_MEM_HI.toNat := Nat.le_refl _

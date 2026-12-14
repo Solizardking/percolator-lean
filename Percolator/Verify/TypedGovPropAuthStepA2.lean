@@ -12,11 +12,11 @@ open Percolator.Verify.TypedGovSplTailHelpers Percolator.Verify.TypedGovDrainFra
 open Percolator.Verify.TypedGovSlotFrame Percolator.Verify.TypedGovVaultStepA1
 open Percolator.Verify.TypedGovPropAuthStepA
 
-theorem op7_prop_auth_step {cfg : GovRealmCfg} {c : Chain} {metas : List TxAccMeta}
+theorem op7_prop_auth_step {cfg : GovRealmCfg} {c0 c : Chain} {metas : List TxAccMeta}
     {sg : List Pubkey} {ix : ByteArray} {sPost : SvmState}
-    (hInv : PropAuthInv cfg c) (hB : AgaveTxBounds c metas sg ix)
+    (hInv : PropAuthInv cfg c0 c) (hB : AgaveTxBounds c metas sg ix)
     (hOk : handleCloseVoteEscrow ACC_MEM_LO (serializeTx c metas sg ix cfg.govProg) = .ok () sPost) :
-    PropAuthInv cfg (commitTx c metas sg sPost) ∧ VetoTerminalStep cfg c (commitTx c metas sg sPost) := by
+    PropAuthInv cfg c0 (commitTx c metas sg sPost) ∧ VetoTerminalStep cfg c (commitTx c metas sg sPost) := by
   have hLo : 41 ≤ (serializeTx c metas sg ix cfg.govProg).stackSp.toNat :=
     show 41 ≤ STACK_MEM_HI.toNat by decide
   have hHi : (serializeTx c metas sg ix cfg.govProg).stackSp.toNat ≤ STACK_MEM_HI.toNat := Nat.le_refl _
@@ -59,7 +59,7 @@ theorem op7_prop_auth_step {cfg : GovRealmCfg} {c : Chain} {metas : List TxAccMe
     exact slot_marker_outside_data (pid := cfg.govProg) hB h0lt hd hnd0 hSz0 hIn
   have hFinish : ∀ d (hd : d < metas.length),
       drainClosedAccount (slotOf c metas sg 0) (slotOf c metas sg d) s₃ = .ok () sPost →
-      PropAuthInv cfg (commitTx c metas sg sPost) ∧ VetoTerminalStep cfg c (commitTx c metas sg sPost) := by
+      PropAuthInv cfg c0 (commitTx c metas sg sPost) ∧ VetoTerminalStep cfg c (commitTx c metas sg sPost) := by
     intro d hd hDr
     have hndd := drainClosed_nonDup_dest (pid := cfg.govProg) hB hd (hDmk d hd) hDr
     refine propAuth_of_non144_only hInv fun k hk => ?_
@@ -102,11 +102,11 @@ theorem op7_prop_auth_step {cfg : GovRealmCfg} {c : Chain} {metas : List TxAccMe
   · exact hFinish 2 h2lt hOk
   · exact hFinish 1 h1lt hOk
 
-theorem op8_prop_auth_step {cfg : GovRealmCfg} {c : Chain} {metas : List TxAccMeta}
+theorem op8_prop_auth_step {cfg : GovRealmCfg} {c0 c : Chain} {metas : List TxAccMeta}
     {sg : List Pubkey} {ix : ByteArray} {sPost : SvmState}
-    (hInv : PropAuthInv cfg c) (hB : AgaveTxBounds c metas sg ix)
+    (hInv : PropAuthInv cfg c0 c) (hB : AgaveTxBounds c metas sg ix)
     (hOk : handleCloseVoteRecord ACC_MEM_LO (serializeTx c metas sg ix cfg.govProg) = .ok () sPost) :
-    PropAuthInv cfg (commitTx c metas sg sPost) ∧ VetoTerminalStep cfg c (commitTx c metas sg sPost) := by
+    PropAuthInv cfg c0 (commitTx c metas sg sPost) ∧ VetoTerminalStep cfg c (commitTx c metas sg sPost) := by
   have hLo : 145 ≤ (serializeTx c metas sg ix cfg.govProg).stackSp.toNat :=
     show 145 ≤ STACK_MEM_HI.toNat by decide
   have hHi : (serializeTx c metas sg ix cfg.govProg).stackSp.toNat ≤ STACK_MEM_HI.toNat := Nat.le_refl _
@@ -130,7 +130,7 @@ theorem op8_prop_auth_step {cfg : GovRealmCfg} {c : Chain} {metas : List TxAccMe
         (serializeTx c metas sg ix cfg.govProg) sPre →
       (resolveDrainDest voter dest 2 GErr.aliased >>= fun target =>
         drainClosedAccount a0 target) sPre = .ok () sPost →
-      PropAuthInv cfg (commitTx c metas sg sPost) ∧ VetoTerminalStep cfg c (commitTx c metas sg sPost) := by
+      PropAuthInv cfg c0 (commitTx c metas sg sPost) ∧ VetoTerminalStep cfg c (commitTx c metas sg sPost) := by
     intro sPre n a0 prop voter dest ixS pidPtr hp hn4 hc0 hc1 hc2 hmk0 hlen0 hSpP hFrP hRun
     obtain ⟨hn, ha0, -, -⟩ := parseIxOnly_slot0 hB hp
     subst ha0
@@ -166,7 +166,7 @@ theorem op8_prop_auth_step {cfg : GovRealmCfg} {c : Chain} {metas : List TxAccMe
         (field_wspan_in_data hHi0 (by decide) hW)
     have hFinish : ∀ d (hd : d < metas.length),
         drainClosedAccount (slotOf c metas sg 0) (slotOf c metas sg d) sPre = .ok () sPost →
-        PropAuthInv cfg (commitTx c metas sg sPost) ∧ VetoTerminalStep cfg c (commitTx c metas sg sPost) := by
+        PropAuthInv cfg c0 (commitTx c metas sg sPost) ∧ VetoTerminalStep cfg c (commitTx c metas sg sPost) := by
       intro d hd hDr
       have hndd := drainClosed_nonDup_dest (pid := cfg.govProg) hB hd (hDmk d hd) hDr
       refine propAuth_of_non144_only hInv fun k hk => ?_

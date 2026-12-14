@@ -17,8 +17,9 @@ theorem op3_claimEpoch_safety_step {cfg : IncCfg} {c : Chain} {metas : List TxAc
     {sg : List Pubkey} {ix : ByteArray} {sPost : SvmState}
     (hC : IncCfgLive cfg c) (hPS : IncPoolsSafe cfg c) (hB : AgaveTxBounds c metas sg ix)
     (hNoPdaSig : cfg.incAuthKey ∉ sg)
-    (hUniq : PdaTargetSeedUnique cfg.incAuthKey
-      (pda3SeedsBytes TAG_INC_MINT cfg.cfgKey cfg.bump) (pubkeyToBytes cfg.incProg))
+    (hUniq : metas[0]?.map TxAccMeta.key ≠ some cfg.cfgKey →
+      PdaTargetSeedUnique cfg.incAuthKey
+        (pda3SeedsBytes TAG_INC_MINT cfg.cfgKey cfg.bump) (pubkeyToBytes cfg.incProg))
     (hOk : handleClaimEpoch ACC_MEM_LO (serializeTx c metas sg ix cfg.incProg) = .ok () sPost) :
     let c' := commitTx c metas sg sPost
     IncCfgLive cfg c' ∧
@@ -34,7 +35,8 @@ theorem op3_claimEpoch_safety_step {cfg : IncCfg} {c : Chain} {metas : List TxAc
         ∀ k, k ≠ poolKey → livePoolMinted cfg c' k = livePoolMinted cfg c k)) ∧
     (∀ chkKey ownerKey, IncChkLive cfg chkKey ownerKey c → ownerKey ∉ sg →
       (c'.acctOrEmpty chkKey).owner = (c.acctOrEmpty chkKey).owner ∧
-      (c'.acctOrEmpty chkKey).data = (c.acctOrEmpty chkKey).data) := by
+      (c'.acctOrEmpty chkKey).data = (c.acctOrEmpty chkKey).data) ∧
+    IncPoolFrozen cfg c c' := by
   obtain ⟨hLen8, payout, bump, mid, hnd0, hnd1, hnd2, hnd4, hnd5, hnd6, hOwn0, hSz0, hBump, hCfgMint,
     hOwn1, hSz1, hPoolMag, hPoolCfg, hAddLe, hAddNW, hMidMinted, hSz2, hChkOwn, hSig3, hW1, hW4,
     hOwn4Pre, hSz4, hSz5, hLenMP, hLenDP, hOwnMP, hAuth4Pre, hNoOv4, hSup4, hPdaCond, hFrMid, hFrCpi⟩ :=
@@ -194,11 +196,29 @@ theorem op3_claimEpoch_safety_step {cfg : IncCfg} {c : Chain} {metas : List TxAc
           · have hS := hSameOf k h1k h2k h4k h5k
             have hPre := incPoolLive_of_owner_data hk hS.1.symm hS.2.symm
             simpa only [incPoolRecord, hS.2] using hPS k hPre
+  have hPoolFrozen : IncPoolFrozen cfg c (commitTx c metas sg sPost) := fun k hL => by
+    by_cases h1k : (metas[1]'h1lt).key = k
+    · subst h1k
+      have h0C : (metas[0]'h0lt).key = cfg.cfgKey := hPoolCfg.symm.trans hL.cfgMatch
+      exact ⟨⟨hPool1.1, hPool1.2.1, hPool1.2.2.1, hPool1.2.2.2.1.trans h0C⟩,
+        hPool1.2.2.2.2.1, hPool1.2.2.2.2.2.1⟩
+    · have hS := hSameOf k h1k
+        (fun e => absurd ((e ▸ hSz2).symm.trans hL.size) (by decide))
+        (fun e => absurd ((e ▸ hSz4).symm.trans hL.size) (by decide))
+        (fun e => absurd ((e ▸ hSz5).symm.trans hL.size) (by decide))
+      exact incPoolFrozen_at_of_owner_data hL hS.1 hS.2
   by_cases h4M : (metas[4]'h4lt).key = cfg.mintKey
   · have hAuth6 : (metas[6]'h6lt).key = cfg.incAuthKey := hAuth4Pre.symm.trans (h4M ▸ hC.mintAuth)
     have hPda := hPdaCond (hAuth6.symm ▸ hNoPdaSig)
     rw [hAuth6] at hPda
-    have h0C : (metas[0]'h0lt).key = cfg.cfgKey := (pda3_target_seed_unique hUniq hPda).2.1
+    have h0C : (metas[0]'h0lt).key = cfg.cfgKey := by
+      by_cases hEq0 : (metas[0]'h0lt).key = cfg.cfgKey
+      · exact hEq0
+      · have h0Ne : metas[0]?.map TxAccMeta.key ≠ some cfg.cfgKey := by
+          rw [List.getElem?_eq_getElem h0lt]
+          intro hE
+          exact hEq0 (Option.some.inj hE)
+        exact (pda3_target_seed_unique (hUniq h0Ne) hPda).2.1
     have hLive1Pre : IncPoolLive cfg (metas[1]'h1lt).key c := ⟨hOwn1, hSz1, hPoolMag, hPoolCfg.trans h0C⟩
     have hM4 := mint4_post_claim (cfg := cfg) hB hLen8 hnd1 hnd2 hnd4 hnd5 hSz1 hSz2 hSz4 hW4
       hLenMP hOwnMP hNoOv4 hSup4 hFrMid hFrCpi
@@ -215,7 +235,7 @@ theorem op3_claimEpoch_safety_step {cfg : IncCfg} {c : Chain} {metas : List TxAc
         (h4M ▸ hM4.2.2.2.2.1).trans hC.mintAuthSome, (h4M ▸ hM4.2.2.2.2.2).trans hC.mintAuth⟩
     refine ⟨hCfgLive', hPoolsSafePost,
       Or.inr ⟨(metas[1]'h1lt).key, payout.toNat, hLive1Pre, hAddLe, h4M ▸ hM4.2.2.1, ?_, hOtherPool⟩,
-      hChkPres⟩
+      hChkPres, hPoolFrozen⟩
     simp only [livePoolMinted, hPool1.1, hPool1.2.1, hPool1.2.2.1, hPool1.2.2.2.1, h0C, hOwn1, hSz1,
       hPoolMag, hPoolCfg, true_and, ↓reduceIte]
     exact hPool1.2.2.2.2.2.2
@@ -231,7 +251,7 @@ theorem op3_claimEpoch_safety_step {cfg : IncCfg} {c : Chain} {metas : List TxAc
       Or.inl ⟨by
           unfold splMintSupply
           rw [hMint'.2], fun k => ?_⟩,
-      hChkPres⟩
+      hChkPres, hPoolFrozen⟩
     by_cases h1k : k = (metas[1]'h1lt).key
     · subst h1k
       simp only [livePoolMinted]

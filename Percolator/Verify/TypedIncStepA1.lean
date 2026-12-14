@@ -24,7 +24,8 @@ theorem op1_initEpochPool_safety_step {cfg : IncCfg} {c : Chain} {metas : List T
     (∀ k, livePoolMinted cfg c' k = livePoolMinted cfg c k) ∧
     (∀ k, (c.acctOrEmpty k).data.size = 160 ∨ (c'.acctOrEmpty k).data.size = 160 →
       (c'.acctOrEmpty k).owner = (c.acctOrEmpty k).owner ∧
-      (c'.acctOrEmpty k).data = (c.acctOrEmpty k).data) := by
+      (c'.acctOrEmpty k).data = (c.acctOrEmpty k).data) ∧
+    IncPoolFrozen cfg c c' := by
   obtain ⟨_, ix', _, h0lt, h2lt, hp, hnd0, hnd2, hSz0, hSz2, hPreMag2, hLen2P, hSP2,
     hPostCfg2, hPostEp2, hSameOf⟩ := op1_frame (cfg := cfg) hB hOk
   have hLo : 161 ≤ (serializeTx c metas sg ix cfg.incProg).stackSp.toNat :=
@@ -50,7 +51,7 @@ theorem op1_initEpochPool_safety_step {cfg : IncCfg} {c : Chain} {metas : List T
   refine ⟨incCfgLive_of_same_accts hC (commitTx_isSome_of_isSome _ _ _ _ _ hC.cfgExists) hC'.1 hC'.2
       (commitTx_isSome_of_isSome _ _ _ _ _ hC.mintExists) hM'.1 hM'.2, by
       unfold splMintSupply
-      rw [hM'.2], fun k hL => ?_, fun k => ?_, fun k hk => ?_⟩
+      rw [hM'.2], fun k hL => ?_, fun k => ?_, fun k hk => ?_, fun k hL => ?_⟩
   · by_cases h2k : (metas[2]'h2lt).key = k
     · subst h2k
       rcases commitTx_accts_cases c metas sg sPost (metas[2]'h2lt).key with hEq | ⟨j, hj, hkj, -, hndj, hSlot⟩
@@ -130,6 +131,12 @@ theorem op1_initEpochPool_safety_step {cfg : IncCfg} {c : Chain} {metas : List T
           rw [readChainAcctFromSlot_size, hLen2P] at hPost
           cases hPost
     · exact hSameOf k h2k
+  · have h2k : (metas[2]'h2lt).key ≠ k := fun e => by
+      have hM := hL.magic
+      rw [← e, hPreMag2] at hM
+      cases hM
+    have hEq := hSameOf k h2k
+    exact incPoolFrozen_at_of_owner_data hL hEq.1 hEq.2
 
 end Percolator.Verify.TypedIncStepA1
 

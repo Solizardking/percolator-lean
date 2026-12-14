@@ -21,8 +21,9 @@ theorem op2_unlock_vault_step {cfg : GovRealmCfg} {c : Chain} {metas : List TxAc
     {sg : List Pubkey} {ix : ByteArray} {sPost : SvmState}
     (hWf : cfg.WellFormed) (hR : GovRealmLive cfg c) (hB : AgaveTxBounds c metas sg ix)
     (hNoPdaSig : cfg.escAuthKey ∉ sg)
-    (hUniq : PdaTargetSeedUnique cfg.escAuthKey
-      (pda3SeedsBytes TAG_GOV_ESCROW cfg.realmKey cfg.bump) (pubkeyToBytes cfg.govProg))
+    (hUniq : metas[0]?.map TxAccMeta.key ≠ some cfg.realmKey →
+      PdaTargetSeedUnique cfg.escAuthKey
+        (pda3SeedsBytes TAG_GOV_ESCROW cfg.realmKey cfg.bump) (pubkeyToBytes cfg.govProg))
     (hOk : handleUnlockVoteCoins ACC_MEM_LO (serializeTx c metas sg ix cfg.govProg) = .ok () sPost) :
     let c' := commitTx c metas sg sPost
     GovRealmLive cfg c' ∧
@@ -101,7 +102,12 @@ theorem op2_unlock_vault_step {cfg : GovRealmCfg} {c : Chain} {metas : List TxAc
       · have h6Eq : (metas[6]'(by omega)).key = cfg.escAuthKey := hOw.symm.trans hR.vaultAuth
         obtain ⟨bump, hPda⟩ := hPdaOut (h6Eq.symm ▸ hNoPdaSig)
         rw [h6Eq] at hPda
-        have hEqS := pda3_target_seed_unique hUniq hPda
+        have h0Ne : metas[0]?.map TxAccMeta.key ≠ some cfg.realmKey := by
+          have h0lt : 0 < metas.length := by omega
+          rw [List.getElem?_eq_getElem h0lt]
+          intro hEq
+          exact h0R (Option.some.inj hEq)
+        have hEqS := pda3_target_seed_unique (hUniq h0Ne) hPda
         exact h0R hEqS.2.1
       · have hBad : (0 : UInt32) = 1 := hR.vaultNoDelegate.symm.trans hDel
         cases hBad

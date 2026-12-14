@@ -32,7 +32,8 @@ theorem op7_closeApplied_safety_step {cfg : IncCfg} {c : Chain} {metas : List Tx
     (∀ k, livePoolMinted cfg c' k = livePoolMinted cfg c k) ∧
     (∀ k, (c.acctOrEmpty k).data.size = 160 ∨ (c'.acctOrEmpty k).data.size = 160 →
       (c'.acctOrEmpty k).owner = (c.acctOrEmpty k).owner ∧
-      (c'.acctOrEmpty k).data = (c.acctOrEmpty k).data) := by
+      (c'.acctOrEmpty k).data = (c.acctOrEmpty k).data) ∧
+    IncPoolFrozen cfg c c' := by
   have hFinish : ∀ {sPre : SvmState} (n : UInt64) (a0 prop applied dest : AccountView)
       (ixS : LeanSVM.ByteSlice) (pidPtr : Ptr),
       Input.parseIxOnly ACC_MEM_LO (serializeTx c metas sg ix cfg.incProg) =
@@ -57,7 +58,8 @@ theorem op7_closeApplied_safety_step {cfg : IncCfg} {c : Chain} {metas : List Tx
       (∀ k, livePoolMinted cfg c' k = livePoolMinted cfg c k) ∧
       (∀ k, (c.acctOrEmpty k).data.size = 160 ∨ (c'.acctOrEmpty k).data.size = 160 →
         (c'.acctOrEmpty k).owner = (c.acctOrEmpty k).owner ∧
-        (c'.acctOrEmpty k).data = (c.acctOrEmpty k).data) := by
+        (c'.acctOrEmpty k).data = (c.acctOrEmpty k).data) ∧
+      IncPoolFrozen cfg c c' := by
     intro sPre n a0 prop applied dest ixS pidPtr hp hn4 hc0 hc1 hc2 hmk2 hlen2 hSpP hFrP hDr
     obtain ⟨hn, ha0, -, -⟩ := parseIxOnly_slot0 hB hp
     subst ha0
@@ -194,7 +196,7 @@ theorem op7_closeApplied_safety_step {cfg : IncCfg} {c : Chain} {metas : List Tx
     refine ⟨incCfgLive_of_same_accts hC (commitTx_isSome_of_isSome _ _ _ _ _ hC.cfgExists) hC'.1 hC'.2
         (commitTx_isSome_of_isSome _ _ _ _ _ hC.mintExists) hM'.1 hM'.2, by
         unfold splMintSupply
-        rw [hM'.2], fun k hL => ?_, fun k => ?_, fun k hk => ?_⟩
+        rw [hM'.2], fun k hL => ?_, fun k => ?_, fun k hk => ?_, fun k hL => ?_⟩
     · have h2k : (metas[2]'h2lt).key ≠ k := fun e => by
         subst e
         have h104 := hL.size
@@ -234,6 +236,13 @@ theorem op7_closeApplied_safety_step {cfg : IncCfg} {c : Chain} {metas : List Tx
         have h80 : AppliedProposal.size.toNat = 80 := rfl
         omega
       exact hSameOf k h2k
+    · have h2k : (metas[2]'h2lt).key ≠ k := fun e => by
+        subst e
+        have h80 : AppliedProposal.size.toNat = 80 := rfl
+        have h104 := hL.size
+        omega
+      have hEq := hSameOf k h2k
+      exact incPoolFrozen_at_of_owner_data hL hEq.1 hEq.2
   have hLo : 200 ≤ (serializeTx c metas sg ix cfg.incProg).stackSp.toNat :=
     show 200 ≤ STACK_MEM_HI.toNat by decide
   have hHi : (serializeTx c metas sg ix cfg.incProg).stackSp.toNat ≤ STACK_MEM_HI.toNat := Nat.le_refl _

@@ -17,6 +17,7 @@ open Percolator.Verify.TypedGovEscrowCpiFrame Percolator.Verify.TypedGovOpTailA
 open Percolator.Verify.TypedGovSplTailHelpers Percolator.Verify.TypedGovSlotFrame
 open Percolator.Verify.TypedGovVaultStepA1
 open Percolator.Verify.TypedGovVaultStepB2 Percolator.Verify.TypedGovVaultStepC2
+open Percolator.Verify.TypedGovSafetyTrace
 
 /-- Immutable action identity and parameters of a `GovProposal` fixed at `CreateProposal`. -/
 structure PropActionPayload where
@@ -46,25 +47,46 @@ structure GovPropLive (cfg : GovRealmCfg) (propKey : Pubkey) (c : Chain) : Prop 
   magic : (propRecord c propKey).magic = GOV_PROP_MAGIC
   realm : (propRecord c propKey).realm = cfg.realmKey
 
-/-- Authorization witness proving a live non-veto proposal passed via an authentic CPI-free
-    `FinalizeProposal` execution inside the finalization window with strict coin-weighted majority. -/
-inductive PropFinalizeWitness (cfg : GovRealmCfg) (propKey : Pubkey)
+/-- Read the live SPL Token mint `supply` field (offset `36`) from `c`. -/
+def govMintSupply (c : Chain) (mintKey : Pubkey) : UInt64 :=
+  byteArrayReadU64 (c.acctOrEmpty mintKey).data 36
+
+/-- Non-vacuous authorization witness proving a live non-veto proposal passed via an actual
+    compiled `GovernanceModule.dispatch` / `handleFinalizeProposal` execution on a trace-reachable
+    state `cPre` (`CompiledGovTrace cfg c0 cPre`), transitioning `passed : 0 → 1` inside the
+    finalization window with strict coin-weighted majority against `cPre`'s on-chain realm/mint. -/
+inductive PropFinalizeWitness (cfg : GovRealmCfg) (c0 : Chain) (propKey : Pubkey)
     (payload : PropActionPayload) : Prop where
-  | mk (finalizeSlot periodSlots liveSupply yesVotes : Nat)
+  | mk (cPre : Chain) (metas : List TxAccMeta) (sg : List Pubkey) (ix : ByteArray)
+      (sPost : SvmState)
+      (traceToPre : CompiledGovTrace cfg c0 cPre)
+      (bounds : AgaveTxBounds cPre metas sg ix)
+      (dispOk : GovernanceModule.dispatch ACC_MEM_LO
+        (serializeTx cPre metas sg ix cfg.govProg) = .ok () sPost)
+      (handleOk : handleFinalizeProposal ACC_MEM_LO
+        (serializeTx cPre metas sg ix cfg.govProg) = .ok () sPost)
+      (propLivePre : GovPropLive cfg propKey cPre)
+      (prePassedZero : (propRecord cPre propKey).passed = 0)
+      (postPassedOne : (propRecord (commitTx cPre metas sg sPost) propKey).passed = 1)
+      (payloadEq : propPayload (propRecord cPre propKey) = payload)
       (actionNonVeto : payload.actionKind ≠ 3)
-      (withinWindow : finalizeSlot < payload.votingEndSlot.toNat + periodSlots)
-      (strictMaj : max payload.snapshotSupply.toNat liveSupply < 2 * yesVotes)
-      (strictMajHalf : max payload.snapshotSupply.toNat liveSupply / 2 < yesVotes) :
-      PropFinalizeWitness cfg propKey payload
+      (withinWindow : cPre.slot.toNat <
+        payload.votingEndSlot.toNat +
+          (GovRealm.readBytes (cPre.acctOrEmpty cfg.realmKey).data).votingPeriodSlots.toNat)
+      (strictMaj : max payload.snapshotSupply.toNat (govMintSupply cPre cfg.mintKey).toNat <
+        2 * (propRecord cPre propKey).yesVotes.toNat)
+      (strictMajHalf : max payload.snapshotSupply.toNat (govMintSupply cPre cfg.mintKey).toNat / 2 <
+        (propRecord cPre propKey).yesVotes.toNat) :
+      PropFinalizeWitness cfg c0 propKey payload
 
 /-- Inductive proposal-authorization invariant over all live non-veto proposals of `cfg`. -/
-def PropAuthInv (cfg : GovRealmCfg) (c : Chain) : Prop :=
+def PropAuthInv (cfg : GovRealmCfg) (c0 c : Chain) : Prop :=
   ∀ propKey : Pubkey,
     GovPropLive cfg propKey c →
     (propRecord c propKey).actionKind ≠ 3 →
     (propRecord c propKey).passed = 0 ∨
     ((propRecord c propKey).passed = 1 ∧
-      PropFinalizeWitness cfg propKey (propPayload (propRecord c propKey))) ∨
+      PropFinalizeWitness cfg c0 propKey (propPayload (propRecord c propKey))) ∨
     (propRecord c propKey).passed = 2
 
 /-- Terminal-veto step property: any live non-veto proposal with `passed = 2` remains permanently
@@ -104,12 +126,12 @@ theorem vetoTerminal_of_owner_data {cfg : GovRealmCfg} {k : Pubkey} {c c' : Chai
       unfold propPayload propRecord
       rw [hD]⟩
 
-theorem propAuth_of_non144_only {cfg : GovRealmCfg} {c c' : Chain}
-    (hInv : PropAuthInv cfg c)
+theorem propAuth_of_non144_only {cfg : GovRealmCfg} {c0 c c' : Chain}
+    (hInv : PropAuthInv cfg c0 c)
     (hPres : ∀ k, (c.acctOrEmpty k).data.size = 144 ∨ (c'.acctOrEmpty k).data.size = 144 →
       (c'.acctOrEmpty k).owner = (c.acctOrEmpty k).owner ∧
       (c'.acctOrEmpty k).data = (c.acctOrEmpty k).data) :
-    PropAuthInv cfg c' ∧ VetoTerminalStep cfg c c' := by
+    PropAuthInv cfg c0 c' ∧ VetoTerminalStep cfg c c' := by
   refine ⟨fun k hL hNV => ?_, fun k hL _ hP2 => ?_⟩
   · have hEq := hPres k (Or.inr hL.size)
     have hL0 := govPropLive_of_owner_data hL hEq.1.symm hEq.2.symm
@@ -165,11 +187,11 @@ theorem govProp_pre_read_from_slot {c : Chain} {metas : List TxAccMeta} {sg : Li
   exact (codec.readBytes_eq (ba := (c.acctOrEmpty (metas[j]'hj).key).data) hSp
     fun idx hidx => (hInfo.2.2.2.2.2.2.2.2.2 idx (by omega)).symm).symm
 
-theorem op0_prop_auth_step {cfg : GovRealmCfg} {c : Chain} {metas : List TxAccMeta}
+theorem op0_prop_auth_step {cfg : GovRealmCfg} {c0 c : Chain} {metas : List TxAccMeta}
     {sg : List Pubkey} {ix : ByteArray} {sPost : SvmState}
-    (hInv : PropAuthInv cfg c) (hB : AgaveTxBounds c metas sg ix)
+    (hInv : PropAuthInv cfg c0 c) (hB : AgaveTxBounds c metas sg ix)
     (hOk : handleInitGovRealm ACC_MEM_LO (serializeTx c metas sg ix cfg.govProg) = .ok () sPost) :
-    PropAuthInv cfg (commitTx c metas sg sPost) ∧ VetoTerminalStep cfg c (commitTx c metas sg sPost) := by
+    PropAuthInv cfg c0 (commitTx c metas sg sPost) ∧ VetoTerminalStep cfg c (commitTx c metas sg sPost) := by
   have hLo : 145 ≤ (serializeTx c metas sg ix cfg.govProg).stackSp.toNat :=
     show 145 ≤ STACK_MEM_HI.toNat by decide
   have hHi : (serializeTx c metas sg ix cfg.govProg).stackSp.toNat ≤ STACK_MEM_HI.toNat := Nat.le_refl _
@@ -219,11 +241,11 @@ theorem op0_prop_auth_step {cfg : GovRealmCfg} {c : Chain} {metas : List TxAccMe
     omega
   · exact hOther k h0k
 
-theorem op1_prop_auth_step {cfg : GovRealmCfg} {c : Chain} {metas : List TxAccMeta}
+theorem op1_prop_auth_step {cfg : GovRealmCfg} {c0 c : Chain} {metas : List TxAccMeta}
     {sg : List Pubkey} {ix : ByteArray} {sPost : SvmState}
-    (hR : GovRealmLive cfg c) (hInv : PropAuthInv cfg c) (hB : AgaveTxBounds c metas sg ix)
+    (hR : GovRealmLive cfg c) (hInv : PropAuthInv cfg c0 c) (hB : AgaveTxBounds c metas sg ix)
     (hOk : handleLockVoteCoins ACC_MEM_LO (serializeTx c metas sg ix cfg.govProg) = .ok () sPost) :
-    PropAuthInv cfg (commitTx c metas sg sPost) ∧ VetoTerminalStep cfg c (commitTx c metas sg sPost) := by
+    PropAuthInv cfg c0 (commitTx c metas sg sPost) ∧ VetoTerminalStep cfg c (commitTx c metas sg sPost) := by
   obtain ⟨hLen7, _, _, _, _, hSz1, _, hSz3, hSz3P, _, hSz5, _, _, _, _, _, _, _, hSz5P,
     _, _, hSz1P, _, hSameOf⟩ := lock_cpi_bundle hR hB hOk
   refine propAuth_of_non144_only hInv fun k hk => ?_
@@ -238,11 +260,11 @@ theorem op1_prop_auth_step {cfg : GovRealmCfg} {c : Chain} {metas : List TxAccMe
     omega
   exact hSameOf k h1 h3 h5
 
-theorem op2_prop_auth_step {cfg : GovRealmCfg} {c : Chain} {metas : List TxAccMeta}
+theorem op2_prop_auth_step {cfg : GovRealmCfg} {c0 c : Chain} {metas : List TxAccMeta}
     {sg : List Pubkey} {ix : ByteArray} {sPost : SvmState}
-    (hR : GovRealmLive cfg c) (hInv : PropAuthInv cfg c) (hB : AgaveTxBounds c metas sg ix)
+    (hR : GovRealmLive cfg c) (hInv : PropAuthInv cfg c0 c) (hB : AgaveTxBounds c metas sg ix)
     (hOk : handleUnlockVoteCoins ACC_MEM_LO (serializeTx c metas sg ix cfg.govProg) = .ok () sPost) :
-    PropAuthInv cfg (commitTx c metas sg sPost) ∧ VetoTerminalStep cfg c (commitTx c metas sg sPost) := by
+    PropAuthInv cfg c0 (commitTx c metas sg sPost) ∧ VetoTerminalStep cfg c (commitTx c metas sg sPost) := by
   obtain ⟨hLen8, _, _, _, _, hSz1, _, hSz3, _, hSz3P, _, hSz5, _, hSz5P, _, _, _, _, _, _, _, _, _,
     _, _, _, hSz1P, _, hSameOf⟩ := unlock_cpi_bundle hR hB hOk
   refine propAuth_of_non144_only hInv fun k hk => ?_

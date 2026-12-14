@@ -1,22 +1,24 @@
-import Percolator.Verify.TypedIncSafetyTrace
-import Percolator.Verify.TypedIncInitPoolExists
-import Percolator.Verify.TypedGovWitnessFixture
+import Percolator.Verify.TypedIncWitnessSteps
 
 /-!
-# Concrete Multi-Step Incentives Mint-Cap & Projection Non-Vacuity Witness
+# Concrete Multi-Step Nonzero-Issuance Incentives Safety & Projection Witness
 
-Closes Deliverable 4 (Incentives half) of issue `#154`: constructs a concrete compiled
-`IncentivesModule.dispatch` trace starting from canonical-PDA genesis `witnessIncChain0`
-(`incAuth` bump `250`, `incTarget` bump `253`, `incPool0` bump `255`):
-1. `InitEpochPool` (op 1, `epoch = 0`): initializes `witnessIncPool0` from `magic = 0` to
-   `INC_POOL_MAGIC`, `epoch = 0`, `epochMintCap = 500`, `totalMinted = 0`, `totalScore = 0`,
-   preserving `IncCfgLive`, `IncPoolsSafe`, and `splMintSupply = 0`.
-2. `slotTick 260`: advances past epoch 0 + submission grace window (`250`).
+Closes Deliverable 4 (Incentives half) of issue `#154` **unconditionally** (zero hypotheses):
+constructs a 5-step compiled `IncentivesModule.dispatch` trace from canonical-PDA genesis
+`witnessIncChain0` (`incAuth` bump `255`, `incTarget` bump `254`, `incPool0` bump `255`,
+`incChk` bump `254`):
+1. `InitEpochPool` (op 1, `epoch = 0`): initializes `witnessIncPool0` (`epochMintCap = 500`).
+2. `slotTick 200`: advances to end of epoch 0 (`< claimOpenSlot = 250`).
+3. `SubmitReceipt` (op 2): credits `delta = 1000` (`shares = 1000`, `dt = 100`) to `witnessIncChk`
+   and `witnessIncPool0.totalScore = 1000`.
+4. `slotTick 260`: advances past `claimOpenSlot = 250`.
+5. `ClaimEpoch` (op 3): mints `payout = 500` (`> 0`) via authentic `defaultCpiHandler` PDA-signed
+   SPL Token v1 `MintTo` CPI (`splMintSupply: 0 → 500 ≤ 500`, `totalMinted: 0 → 500`).
 
 Simultaneously inhabits:
-- `TypedIncDispatchStep.CompiledIncTrace` + `compiled_inc_trace_mint_cap_and_supply`,
-- `TypedIncSafetyTrace.compiled_inc_trace_projects_to_targetClaimTrace`,
-- `TypedIncSafetyTrace.compiled_inc_trace_projects_to_claimTrace`.
+- `CompiledIncTrace` + `compiled_inc_trace_mint_cap_and_supply`,
+- `compiled_inc_trace_projects_to_targetClaimTrace` with actual pool cap `500` (NOT `UInt64.size`),
+- `compiled_inc_trace_projects_to_claimTrace` with nonzero issuance `subCum = 500`.
 -/
 
 namespace Percolator.Verify.TypedIncSafetyWitness
@@ -25,243 +27,146 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.TxBuilderAut
 open Percolator Percolator.IncentivesModule Percolator.GovernanceModule
 open Percolator.Verify.TypedIncentivesSpecs
 open Percolator.Verify.TypedIncSafetyDefs Percolator.Verify.TypedIncDispatchStep
-open Percolator.Verify.TypedIncSafetyTrace Percolator.Verify.TypedIncInitPoolRun
-open Percolator.Verify.TypedIncInitPoolExists Percolator.Verify.TypedGovWitnessFixture
+open Percolator.Verify.TypedIncSafetyTrace Percolator.Verify.TypedIncWitnessFixture
+open Percolator.Verify.TypedIncWitnessSteps
+open Percolator.Verify.TypedIncInitPoolRun Percolator.Verify.TypedIncSubmitRun
+open Percolator.Verify.TypedIncSubmitExists Percolator.Verify.TypedIncClaimCore
+open Percolator.Verify.TypedIncSafetyClaimExists
 
-def witnessIncProg : Pubkey := ⟨20, 0, 0, 0⟩
-def witnessIncCfgKey : Pubkey := ⟨22, 0, 0, 0⟩
-def witnessIncMint : Pubkey := ⟨23, 0, 0, 0⟩
-def witnessIncTgtSeed : Pubkey := ⟨25, 0, 0, 0⟩
-def witnessIncRcptProg : Pubkey := ⟨27, 0, 0, 0⟩
-def witnessIncTarget : Pubkey := ⟨29, 0, 0, 0⟩
-
-/-- Canonical PDA of `[TAG_INC_MINT, witnessIncCfgKey]` under `witnessIncProg` (`bump = 255`). -/
-def witnessIncAuth : Pubkey :=
-  ⟨2214950511083815641, 10605697105175762856, 8663382010340533989, 15271822549612564864⟩
-
-/-- Canonical PDA of `[TAG_INC_POOL, witnessIncTarget, epoch=0]` (`bump = 255`). -/
-def witnessIncPool0 : Pubkey :=
-  ⟨5910655061710177987, 3981370613794279238, 5816894202505384099, 16056526947156477274⟩
-
-def witnessIncCfg : IncCfg where
-  incProg := witnessIncProg
-  cfgKey := witnessIncCfgKey
-  mintKey := witnessIncMint
-  incAuthKey := witnessIncAuth
-  govProg := witnessGovProg
-  govRealm := witnessRealm
-  initEpochMint := 1000
-  rampStep := 0
-  terminalEpochMint := 1000
-  epochLenSlots := 100
-  genesisSlot := 100
-  activationDelayEpochs := 1
-  maxTargets := 4
-  bump := 255
-
-private def witnessIncCfgData : ByteArray :=
-  wU32 INC_CFG_MAGIC ++ ByteArray.mk #[1, 255, 0, 0] ++
-    wPubkey witnessIncMint ++ wPubkey witnessGovProg ++ wPubkey witnessRealm ++
-    wU64 1000 ++ wU64 0 ++ wU64 1000 ++ wU64 100 ++ wU64 100 ++ wU64 1 ++ wU64 4 ++
-    wU64 10000 ++ wU64 0 ++ wU64 0 ++ wU64 1 ++ wU64 0 ++ wU64 5000
-
-private def witnessIncMintData : ByteArray :=
-  wU32 1 ++ wPubkey witnessIncAuth ++ wU64 0 ++ ByteArray.mk #[6, 1] ++ wZeros 36
-
-private def witnessIncTargetData : ByteArray :=
-  wU32 INC_TARGET_MAGIC ++ ByteArray.mk #[0, 0, 0, 0] ++
-    wPubkey witnessIncCfgKey ++ wPubkey witnessIncTgtSeed ++ wPubkey witnessIncRcptProg ++
-    wU64 5000 ++ wU64 0 ++ wU64 0 ++ wU64 0 ++ wU64 0
-
-private def witnessIncAccts : List ChainAcct :=
-  [⟨witnessIncCfgKey, witnessIncProg, 1000000, witnessIncCfgData, false⟩,
-   ⟨witnessIncMint, splTokenProgId, 1000000, witnessIncMintData, false⟩,
-   ⟨witnessIncTarget, witnessIncProg, 1000000, witnessIncTargetData, false⟩,
-   ⟨witnessIncPool0, witnessIncProg, 1000000, wZeros 104, false⟩]
-
-/-- Concrete genesis chain (`slot = 100`) with live `IncentiveConfig`, live SPL mint owned by
-    canonical `witnessIncAuth`, active `witnessIncTarget` (`weight = 5000 bps`), and fresh
-    `witnessIncPool0` (`magic = 0`). -/
-def witnessIncChain0 : Chain where
-  accts := fun k => witnessIncAccts.find? (fun a => a.key == k)
-  slot := 100
-  keysConsistent := by
-    intro k a h
-    simpa only [beq_iff_eq] using List.find?_some h
-
-theorem witnessIncCfg_wf : witnessIncCfg.WellFormed := by
-  refine ⟨by decide, by decide, by decide, by decide, by decide, by decide,
-    by decide, by decide, ?_, ?_, ?_⟩
-  · decide +kernel
-  · decide +kernel
-  · change ed25519IsOffCurve witnessIncAuth = true
-    decide +kernel
-
-private theorem witnessIncCfg_rec :
-    incCfgRecord witnessIncChain0 witnessIncCfg.cfgKey =
-      { magic := INC_CFG_MAGIC, version := 1, pdaBump := 255, mint := witnessIncMint,
-        govProgram := witnessGovProg, govRealm := witnessRealm, initEpochMint := 1000,
-        rampStep := 0, terminalEpochMint := 1000, epochLenSlots := 100, genesisSlot := 100,
-        activationDelayEpochs := 1, maxTargets := 4, activeMintBps := 10000,
-        pendingMintBps := 0, pendingMintActivateEpoch := 0, targetCount := 1,
-        pendingMintPropId := 0, weightReserve := 5000 } := by
-  decide +kernel
-
-private theorem witnessIncTarget_rec :
-    IncentiveTarget.readBytes (witnessIncChain0.acctOrEmpty witnessIncTarget).data =
-      { magic := INC_TARGET_MAGIC, targetKind := 0, cfg := witnessIncCfgKey,
-        targetKey := witnessIncTgtSeed, receiptProgram := witnessIncRcptProg,
-        activeWeight := 5000, pendingWeight := 0, pendingActivateEpoch := 0,
-        targetIndex := 0, pendingPropId := 0 } := by
-  decide +kernel
-
-theorem witnessIncCfg_live0 : IncCfgLive witnessIncCfg witnessIncChain0 := by
-  refine ⟨by decide +kernel, by decide +kernel, by decide +kernel, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
-    ?_, ?_, ?_, ?_, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
-    by decide +kernel, by decide +kernel⟩
-  all_goals
-    rw [witnessIncCfg_rec]
-    try rfl
-
-theorem witnessIncPool0_pda :
-    tryFindPda (u32ToLeBytes TAG_INC_POOL ++ pubkeyToBytes witnessIncTarget ++ u64ToLeBytes 0)
-      (pubkeyToBytes witnessIncProg) = some (pubkeyToBytes witnessIncPool0, 255) := by
-  decide +kernel
-
-private theorem witnessInc_genesis : IncGenesis witnessIncCfg witnessIncChain0 := by
-  have hNoLive : ∀ k, ¬ IncPoolLive witnessIncCfg k witnessIncChain0 := by
-    intro k hL
-    have hMag := hL.magic
-    by_cases h1 : k = witnessIncCfgKey
-    · subst h1
-      exact absurd hMag (by decide +kernel)
-    · by_cases h2 : k = witnessIncMint
-      · subst h2
-        exact absurd hMag (by decide +kernel)
-      · by_cases h3 : k = witnessIncTarget
-        · subst h3
-          exact absurd hMag (by decide +kernel)
-        · by_cases h4 : k = witnessIncPool0
-          · subst h4
-            exact absurd hMag (by decide +kernel)
-          · have hNone : witnessIncChain0.accts k = none := by
-              unfold witnessIncChain0 witnessIncAccts
-              simp [List.find?, beq_eq_false_iff_ne.mpr (Ne.symm h1),
-                beq_eq_false_iff_ne.mpr (Ne.symm h2), beq_eq_false_iff_ne.mpr (Ne.symm h3),
-                beq_eq_false_iff_ne.mpr (Ne.symm h4)]
-            have hSz : (witnessIncChain0.acctOrEmpty k).data.size = 0 := by
-              unfold Chain.acctOrEmpty
-              rw [hNone]
-              rfl
-            have := hL.size
-            rw [hSz] at this
-            exact absurd this (by decide)
-  refine ⟨witnessIncCfg_live0, fun k hL => False.elim (hNoLive k hL), fun k => ?_⟩
-  unfold livePoolMinted
-  dsimp only
-  split
-  · rename_i hCond
-    exact False.elim (hNoLive k ⟨hCond.1, hCond.2.1, hCond.2.2.1, hCond.2.2.2⟩)
-  · rfl
-
-/-- **Concrete Multi-Step Incentives Compiled Mint-Cap & Projection Non-Vacuity Witness**:
-    Executes compiled `IncentivesModule.dispatch` op 1 (`InitEpochPool`, `epoch = 0`, canonical
-    PDA `bump = 255`) followed by `slotTick 260`, inhabiting `CompiledIncTrace`,
-    `compiled_inc_trace_mint_cap_and_supply`, `TargetClaimTrace` projection, and `ClaimTrace`
-    projection. -/
-theorem inc_safety_and_projection_witness
-    (hUniq : PdaTargetSeedUnique witnessIncCfg.incAuthKey
-      (pda3SeedsBytes TAG_INC_MINT witnessIncCfg.cfgKey witnessIncCfg.bump)
-      (pubkeyToBytes witnessIncCfg.incProg)) :
+/-- **Unconditional Concrete Multi-Step Incentives Nonzero-Issuance Safety & Projection Witness**:
+    Zero hypotheses. Executes 5 real steps (`InitEpochPool (cap=500) → slotTick 200 →
+    SubmitReceipt (delta=1000) → slotTick 260 → ClaimEpoch (payout=500)` over authentic
+    `defaultCpiHandler` SPL Token `MintTo` CPI) with canonical PDAs (`witnessIncTarget` bump `254`),
+    inhabiting `CompiledIncTrace`, `TargetClaimTrace` (with actual cap `500`), and `ClaimTrace`
+    (with nonzero issuance `500`). -/
+theorem inc_safety_and_projection_witness :
     let poolOf : Nat → Pubkey := fun _ => witnessIncPool0
     let cap := baseEpochMintNat witnessIncCfg.initEpochMint.toNat witnessIncCfg.rampStep.toNat
       witnessIncCfg.terminalEpochMint.toNat
     ∃ cFinal : Chain,
-      CompiledIncTrace witnessIncCfg witnessIncChain0 cFinal 0 ∧
+      CompiledIncTrace witnessIncCfg witnessIncChain0 cFinal ∧
       IncCfgLive witnessIncCfg cFinal ∧
       IncPoolsSafe witnessIncCfg cFinal ∧
       IncPoolLive witnessIncCfg witnessIncPool0 cFinal ∧
       (incPoolRecord cFinal witnessIncPool0).epochMintCap = 500 ∧
-      (incPoolRecord cFinal witnessIncPool0).totalMinted = 0 ∧
-      (splMintSupply cFinal witnessIncCfg.mintKey).toNat = 0 ∧
-      TargetClaimTrace ([witnessIncPool0].map TypedGovSafetyDefs.pubkeyToNat) (fun _ => UInt64.size)
-        (pubkeyLedgerMap witnessIncCfg cFinal [witnessIncPool0]) 0 ∧
-      ClaimTrace cap 1 (fun e => if e < 1 then livePoolMinted witnessIncCfg cFinal (poolOf e) else 0) 0 := by
-  have hPre : InitPoolPre witnessIncCfg witnessIncTarget witnessIncPool0 witnessIncChain0 0 255 := by
-    refine ⟨?_, witnessIncCfg_live0, by decide +kernel, by decide +kernel,
-      by rw [witnessIncTarget_rec],
-      by rw [witnessIncTarget_rec]
-         rfl,
-      by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
-      witnessIncPool0_pda,
-      by decide,
-      by decide,
-      by decide,
-      by decide,
-      by rw [witnessIncCfg_rec]
-         decide,
-      by rw [witnessIncTarget_rec]
-         decide⟩
-    unfold InitPoolKeysDistinct initPoolMetas mkMetas
-    decide +kernel
-  obtain ⟨sPool, -, hDisp1, -, hLive1, hRec1, hClean1⟩ := inc_dispatch_initEpochPool_exists hPre
-  let c1 := commitTx witnessIncChain0
-    (initPoolMetas witnessIncCfg.cfgKey witnessIncTarget witnessIncPool0) [] sPool
-  have hB1 := initPoolBounds hPre
-  have hMint1Eq : splMintSupply c1 witnessIncMint = splMintSupply witnessIncChain0 witnessIncMint := by
-    have hM := hClean1 witnessIncMint (by decide)
-    unfold splMintSupply Chain.acctOrEmpty
-    rw [hM]
-  have hMinted1Eq : ∀ k, livePoolMinted witnessIncCfg c1 k = livePoolMinted witnessIncCfg witnessIncChain0 k := by
-    intro k
-    by_cases hk : k = witnessIncPool0
-    · subst hk
-      have h0 : livePoolMinted witnessIncCfg witnessIncChain0 witnessIncPool0 = 0 :=
-        witnessInc_genesis.zeroMinted witnessIncPool0
-      rw [h0]
-      unfold livePoolMinted
-      rw [hRec1]
-      dsimp only
-      split
-      · rfl
-      · rfl
-    · have hc := hClean1 k hk
-      unfold livePoolMinted incPoolRecord Chain.acctOrEmpty
-      rw [hc]
-  have hStep1 : CompiledIncStep witnessIncCfg witnessIncChain0 c1 none 0 :=
-    CompiledIncStep.incDispatch hB1 (by simp) hUniq hDisp1 ⟨rfl, hMint1Eq, hMinted1Eq⟩
-  have hTr1 : CompiledIncTrace witnessIncCfg witnessIncChain0 c1 0 :=
-    CompiledIncTrace.step (CompiledIncTrace.genesis witnessInc_genesis) hStep1
-  let c2 : Chain := { c1 with slot := 260 }
-  have hTr2 : CompiledIncTrace witnessIncCfg witnessIncChain0 c2 0 :=
-    CompiledIncTrace.step hTr1 (CompiledIncStep.slotTick 260 (by
+      (incPoolRecord cFinal witnessIncPool0).totalMinted = 500 ∧
+      (splMintSupply cFinal witnessIncCfg.mintKey).toNat = 500 ∧
+      TargetClaimTrace ([witnessIncPool0].map TypedGovSafetyDefs.pubkeyToNat) (fun _ => 500)
+        (pubkeyLedgerMap witnessIncCfg cFinal [witnessIncPool0]) 500 ∧
+      ClaimTrace cap 1 (fun e => if e < 1 then livePoolMinted witnessIncCfg cFinal (poolOf e) else 0) 500 := by
+  obtain ⟨s1, hDisp1, hB1, hPL1, hPR1, hCl1⟩ := step1_initPool
+  let c1 := commitTx witnessIncChain0 (initPoolMetas witnessIncCfg.cfgKey witnessIncTarget witnessIncPool0) [] s1
+  have hTr1 : CompiledIncTrace witnessIncCfg witnessIncChain0 c1 :=
+    CompiledIncTrace.step (CompiledIncTrace.genesis witnessInc_genesis)
+      (CompiledIncStep.incDispatch hB1 (by simp) (fun _ hNe => absurd rfl hNe) hDisp1)
+  let c2 : Chain := { c1 with slot := 200 }
+  have hTr2 : CompiledIncTrace witnessIncCfg witnessIncChain0 c2 :=
+    CompiledIncTrace.step hTr1 (CompiledIncStep.slotTick 200 (by
       have : c1.slot = 100 := rfl
       rw [this]
       decide))
-  obtain ⟨hCL2, hPS2, hSup2⟩ := compiled_inc_trace_mint_cap_and_supply witnessIncCfg_wf hTr2
-  have hSup0 : (splMintSupply witnessIncChain0 witnessIncCfg.mintKey).toNat = 0 := by decide +kernel
-  have hSup2Eq : (splMintSupply c2 witnessIncCfg.mintKey).toNat = 0 := by
-    rw [hSup2, hSup0]
-  have hLive2 : IncPoolLive witnessIncCfg witnessIncPool0 c2 :=
-    ⟨hLive1.ownerProg, hLive1.size, hLive1.magic, hLive1.cfgMatch⟩
-  have hCap2 : (incPoolRecord c2 witnessIncPool0).epochMintCap = 500 := by
-    change (incPoolRecord c1 witnessIncPool0).epochMintCap = 500
-    rw [congrArg EpochPool.epochMintCap hRec1]
-    unfold initPoolCapNat
-    rw [witnessIncCfg_rec, witnessIncTarget_rec]
-    decide +kernel
-  have hMnt2 : (incPoolRecord c2 witnessIncPool0).totalMinted = 0 := by
-    change (incPoolRecord c1 witnessIncPool0).totalMinted = 0
-    exact congrArg EpochPool.totalMinted hRec1
-  obtain ⟨subCum, hTProj0, -, hSubLe, -⟩ :=
-    compiled_inc_trace_projects_to_targetClaimTrace [witnessIncPool0]
-      (List.pairwise_singleton _ _)
-      (fun _ => UInt64.size) (fun _ _ _ _ => Nat.le_of_lt (UInt64.toNat_lt _)) hTr2
-  have hSubZero : subCum = 0 := Nat.le_zero.mp hSubLe
-  rw [hSubZero] at hTProj0
-  have hCProj := compiled_inc_trace_zero_claims_projects_to_claimTrace (E := 1)
-    (fun _ => witnessIncPool0) hTr2
-  exact ⟨c2, hTr2, hCL2, hPS2, hLive2, hCap2, hMnt2, hSup2Eq, hTProj0, hCProj⟩
+  have hPL2 : IncPoolLive witnessIncCfg witnessIncPool0 c2 :=
+    ⟨hPL1.ownerProg, hPL1.size, hPL1.magic, hPL1.cfgMatch⟩
+  have hPre3 := mk_submit_pre (c2 := c2) rfl hPL2 hPR1 hCl1
+  obtain ⟨s3, -, hDisp3, hPL3, hPR3, hKL3, hKEp3, hKUn3, hKSc3, hKTgt3, hCl3⟩ :=
+    inc_dispatch_submitReceipt_exists hPre3
+  let c3 := commitTx c2
+    (submitMetas witnessIncCfg.cfgKey witnessIncTarget witnessIncPool0 witnessIncChk
+      witnessIncReceipt witnessIncOwner) [witnessIncOwner] s3
+  have hNotSig : witnessIncCfg.incAuthKey ∉ ([witnessIncOwner] : List Pubkey) := by decide
+  have hTr3 : CompiledIncTrace witnessIncCfg witnessIncChain0 c3 :=
+    CompiledIncTrace.step hTr2
+      (CompiledIncStep.incDispatch (submitBounds hPre3) hNotSig (fun _ hNe => absurd rfl hNe) hDisp3)
+  let c4 : Chain := { c3 with slot := 260 }
+  have hTr4 : CompiledIncTrace witnessIncCfg witnessIncChain0 c4 :=
+    CompiledIncTrace.step hTr3 (CompiledIncStep.slotTick 260 (by
+      have : c3.slot = 200 := rfl
+      rw [this]
+      decide))
+  have hA4 : ∀ k, k ≠ witnessIncPool0 → k ≠ witnessIncChk →
+      c4.accts k = witnessIncChain0.accts k := fun k hkp hkk => by
+    change c3.accts k = witnessIncChain0.accts k
+    rw [hCl3 k hkp hkk]
+    exact hCl1 k hkp
+  have hPL4 : IncPoolLive witnessIncCfg witnessIncPool0 c4 :=
+    ⟨hPL3.ownerProg, hPL3.size, hPL3.magic, hPL3.cfgMatch⟩
+  have hKL4 : IncChkLive witnessIncCfg witnessIncChk witnessIncOwner c4 :=
+    ⟨hKL3.ownerProg, hKL3.size, hKL3.magic, hKL3.cfgMatch, hKL3.owner⟩
+  have hPR4 : incPoolRecord c4 witnessIncPool0 =
+      { magic := INC_POOL_MAGIC, cfg := witnessIncCfg.cfgKey, epoch := 0,
+        epochMintCap := 500, totalScore := 1000, totalMinted := 0, target := witnessIncTarget } := by
+    change incPoolRecord c3 witnessIncPool0 = _
+    rw [hPR3, show incPoolRecord c2 witnessIncPool0 = incPoolRecord c1 witnessIncPool0 from rfl, hPR1]
+    rfl
+  have hKEp4 : (incChkRecord c4 witnessIncChk).lastEpoch = 0 := by
+    change (incChkRecord c3 witnessIncChk).lastEpoch = 0
+    rw [hKEp3, show incPoolRecord c2 witnessIncPool0 = incPoolRecord c1 witnessIncPool0 from rfl, hPR1]
+  have hPre5 := mk_claim_pre (c4 := c4) rfl hPL4 hKL4 hPR4 hKEp4 hKUn3 hKSc3 hKTgt3 hA4
+  obtain ⟨hB5, s5, -, hDisp5, hPL5, hPR5, hSup5, -⟩ :=
+    inc_dispatch_claimEpoch_exists
+      (by
+        unfold Chain.acctOrEmpty
+        rw [hA4 witnessIncOwner (by decide) (by decide)]
+        decide +kernel)
+      (by
+        unfold Chain.acctOrEmpty
+        rw [hA4 witnessIncCfg.incAuthKey (by decide) (by decide)]
+        decide +kernel)
+      (by
+        unfold Chain.acctOrEmpty
+        rw [hA4 splTokenProgId (by decide) (by decide)]
+        decide +kernel)
+      hPre5
+  let c5 := commitTx c4
+    (claimMetas witnessIncCfg.cfgKey witnessIncPool0 witnessIncChk witnessIncOwner
+      witnessIncCfg.mintKey witnessIncDestTok witnessIncCfg.incAuthKey splTokenProgId)
+    [witnessIncOwner] s5
+  have hTr5 : CompiledIncTrace witnessIncCfg witnessIncChain0 c5 :=
+    CompiledIncTrace.step hTr4
+      (CompiledIncStep.incDispatch hB5 hNotSig (fun _ hNe => absurd rfl hNe) hDisp5)
+  obtain ⟨hCL5, hPS5, -⟩ := compiled_inc_trace_mint_cap_and_supply witnessIncCfg_wf hTr5
+  have hCap5 : (incPoolRecord c5 witnessIncPool0).epochMintCap = 500 := by rw [hPR5, hPR4]
+  have hMnt5 : (incPoolRecord c5 witnessIncPool0).totalMinted = 500 := by
+    rw [hPR5, hPR4]
+    decide
+  have hEp5 : (incPoolRecord c5 witnessIncPool0).epoch = 0 := by rw [hPR5, hPR4]
+  have hSup5Nat : (splMintSupply c5 witnessIncCfg.mintKey).toNat = 500 := by
+    have hSup4 : splMintSupply c4 witnessIncCfg.mintKey = 0 := by
+      unfold splMintSupply Chain.acctOrEmpty
+      rw [hA4 witnessIncCfg.mintKey (by decide) (by decide)]
+      decide +kernel
+    rw [hSup5, hSup4]
+    decide
+  have hLiveM5 : livePoolMinted witnessIncCfg c5 witnessIncPool0 = 500 := by
+    unfold livePoolMinted
+    dsimp only
+    rw [ite_eq_left ⟨hPL5.ownerProg, hPL5.size, hPL5.magic, hPL5.cfgMatch⟩, hMnt5]
+    rfl
+  obtain ⟨subT, hTProj, hTEx, -, -⟩ :=
+    compiled_inc_trace_projects_to_targetClaimTrace witnessIncCfg_wf [witnessIncPool0]
+      (List.pairwise_singleton _ _) (fun _ => 500)
+      (fun k hk _ => by
+        have hEq : k = witnessIncPool0 := List.mem_singleton.mp hk
+        subst hEq
+        rw [hCap5]
+        decide) hTr5
+  have hSubT500 : subT = 500 := by
+    rw [hTEx]
+    simp [hLiveM5]
+  rw [hSubT500] at hTProj
+  obtain ⟨subC, hCProj, hCEx, -, -, -⟩ :=
+    compiled_inc_trace_projects_to_claimTrace (E := 1) witnessIncCfg_wf (fun _ => witnessIncPool0)
+      (fun e1 e2 h1 h2 _ => by omega)
+      (fun e he _ => by
+        have h0 : e = 0 := by omega
+        subst h0
+        rw [hEp5]
+        rfl) hTr5
+  have hSubC500 : subC = 500 := by
+    rw [hCEx]
+    simp [TypedGovernanceSpecs.sumTo, hLiveM5]
+  rw [hSubC500] at hCProj
+  exact ⟨c5, hTr5, hCL5, hPS5, hPL5, hCap5, hMnt5, hSup5Nat, hTProj, hCProj⟩
 
 end Percolator.Verify.TypedIncSafetyWitness
 

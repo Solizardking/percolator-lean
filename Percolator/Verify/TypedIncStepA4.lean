@@ -59,7 +59,8 @@ theorem op8_vetoPending_safety_step {cfg : IncCfg} {c : Chain} {metas : List TxA
     (∀ k, livePoolMinted cfg c' k = livePoolMinted cfg c k) ∧
     (∀ k, (c.acctOrEmpty k).data.size = 160 ∨ (c'.acctOrEmpty k).data.size = 160 →
       (c'.acctOrEmpty k).owner = (c.acctOrEmpty k).owner ∧
-      (c'.acctOrEmpty k).data = (c.acctOrEmpty k).data) := by
+      (c'.acctOrEmpty k).data = (c.acctOrEmpty k).data) ∧
+    IncPoolFrozen cfg c c' := by
   have hLo : 200 ≤ (serializeTx c metas sg ix cfg.incProg).stackSp.toNat :=
     show 200 ≤ STACK_MEM_HI.toNat by decide
   have hHi : (serializeTx c metas sg ix cfg.incProg).stackSp.toNat ≤ STACK_MEM_HI.toNat := Nat.le_refl _

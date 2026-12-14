@@ -12,11 +12,11 @@ open Percolator.Verify.TypedGovSplTailHelpers Percolator.Verify.TypedGovDrainFra
 open Percolator.Verify.TypedGovSlotFrame Percolator.Verify.TypedGovAllocAllFrame
 open Percolator.Verify.TypedGovVaultStepA1 Percolator.Verify.TypedGovPropAuthStepA
 
-theorem op6_prop_auth_step {cfg : GovRealmCfg} {c : Chain} {metas : List TxAccMeta}
+theorem op6_prop_auth_step {cfg : GovRealmCfg} {c0 c : Chain} {metas : List TxAccMeta}
     {sg : List Pubkey} {ix : ByteArray} {sPost : SvmState}
-    (hWf : cfg.WellFormed) (hInv : PropAuthInv cfg c) (hB : AgaveTxBounds c metas sg ix)
+    (hWf : cfg.WellFormed) (hInv : PropAuthInv cfg c0 c) (hB : AgaveTxBounds c metas sg ix)
     (hOk : handleAllocVoteRecord ACC_MEM_LO (serializeTx c metas sg ix cfg.govProg) = .ok () sPost) :
-    PropAuthInv cfg (commitTx c metas sg sPost) ∧ VetoTerminalStep cfg c (commitTx c metas sg sPost) := by
+    PropAuthInv cfg c0 (commitTx c metas sg sPost) ∧ VetoTerminalStep cfg c (commitTx c metas sg sPost) := by
   unfold handleAllocVoteRecord at hOk
   obtain ⟨⟨payer, voteRec, sysProg, progId, lamports, buf⟩, mid, hPref, hTail⟩ := (bind_ok_iff ..).mp hOk
   have hPrefOrig := hPref
@@ -126,11 +126,11 @@ theorem op6_prop_auth_step {cfg : GovRealmCfg} {c : Chain} {metas : List TxAccMe
     · have hEq := hSameOf k h1k
       exact vetoTerminal_of_owner_data hL hP2 hEq.1 hEq.2
 
-theorem op9_prop_auth_step {cfg : GovRealmCfg} {c : Chain} {metas : List TxAccMeta}
+theorem op9_prop_auth_step {cfg : GovRealmCfg} {c0 c : Chain} {metas : List TxAccMeta}
     {sg : List Pubkey} {ix : ByteArray} {sPost : SvmState}
-    (hInv : PropAuthInv cfg c) (hB : AgaveTxBounds c metas sg ix)
+    (hInv : PropAuthInv cfg c0 c) (hB : AgaveTxBounds c metas sg ix)
     (hOk : handleCloseProposal ACC_MEM_LO (serializeTx c metas sg ix cfg.govProg) = .ok () sPost) :
-    PropAuthInv cfg (commitTx c metas sg sPost) ∧ VetoTerminalStep cfg c (commitTx c metas sg sPost) := by
+    PropAuthInv cfg c0 (commitTx c metas sg sPost) ∧ VetoTerminalStep cfg c (commitTx c metas sg sPost) := by
   have hLo : 41 ≤ (serializeTx c metas sg ix cfg.govProg).stackSp.toNat :=
     show 41 ≤ STACK_MEM_HI.toNat by decide
   have hHi : (serializeTx c metas sg ix cfg.govProg).stackSp.toNat ≤ STACK_MEM_HI.toNat := Nat.le_refl _

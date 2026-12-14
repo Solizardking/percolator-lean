@@ -23,7 +23,8 @@ theorem op6_closeChk_safety_step {cfg : IncCfg} {c : Chain} {metas : List TxAccM
     (∀ k, livePoolMinted cfg c' k = livePoolMinted cfg c k) ∧
     (∀ chkKey ownerKey, IncChkLive cfg chkKey ownerKey c → ownerKey ∉ sg →
       (c'.acctOrEmpty chkKey).owner = (c.acctOrEmpty chkKey).owner ∧
-      (c'.acctOrEmpty chkKey).data = (c.acctOrEmpty chkKey).data) := by
+      (c'.acctOrEmpty chkKey).data = (c.acctOrEmpty chkKey).data) ∧
+    IncPoolFrozen cfg c c' := by
   have hLo : 41 ≤ (serializeTx c metas sg ix cfg.incProg).stackSp.toNat :=
     show 41 ≤ STACK_MEM_HI.toNat by decide
   have hHi : (serializeTx c metas sg ix cfg.incProg).stackSp.toNat ≤ STACK_MEM_HI.toNat := Nat.le_refl _
@@ -54,7 +55,8 @@ theorem op6_closeChk_safety_step {cfg : IncCfg} {c : Chain} {metas : List TxAccM
       IncPoolsSafe cfg c' ∧ (∀ k, livePoolMinted cfg c' k = livePoolMinted cfg c k) ∧
       (∀ chkKey ownerKey, IncChkLive cfg chkKey ownerKey c → ownerKey ∉ sg →
         (c'.acctOrEmpty chkKey).owner = (c.acctOrEmpty chkKey).owner ∧
-        (c'.acctOrEmpty chkKey).data = (c.acctOrEmpty chkKey).data) := by
+        (c'.acctOrEmpty chkKey).data = (c.acctOrEmpty chkKey).data) ∧
+      IncPoolFrozen cfg c c' := by
     intro sPre n a0 chk owner dest ixS pidPtr hp hn4 hc0 hc1 hc2 hmk1 hlen1 hmk2 hsig2 hownEq hSpP hFrP hRun
     obtain ⟨hn, ha0, -, -⟩ := parseIxOnly_slot0 hB hp
     subst ha0
@@ -99,7 +101,8 @@ theorem op6_closeChk_safety_step {cfg : IncCfg} {c : Chain} {metas : List TxAccM
         IncPoolsSafe cfg c' ∧ (∀ k, livePoolMinted cfg c' k = livePoolMinted cfg c k) ∧
         (∀ chkKey ownerKey, IncChkLive cfg chkKey ownerKey c → ownerKey ∉ sg →
           (c'.acctOrEmpty chkKey).owner = (c.acctOrEmpty chkKey).owner ∧
-          (c'.acctOrEmpty chkKey).data = (c.acctOrEmpty chkKey).data) := by
+          (c'.acctOrEmpty chkKey).data = (c.acctOrEmpty chkKey).data) ∧
+        IncPoolFrozen cfg c c' := by
       intro d hd hDr
       have hndd := incDrainClosed_nonDup_dest (pid := cfg.incProg) hB hd (hDmk d hd) hDr
       have hSameOf : ∀ k, (metas[1]'h1lt).key ≠ k →
@@ -131,7 +134,7 @@ theorem op6_closeChk_safety_step {cfg : IncCfg} {c : Chain} {metas : List TxAccM
         by
           unfold splMintSupply
           rw [hMint'.2],
-        fun k hk => ?_, fun k => ?_, fun chkKey ownerKey hChk hNoSig => ?_⟩
+        fun k hk => ?_, fun k => ?_, fun chkKey ownerKey hChk hNoSig => ?_, fun k hL => ?_⟩
       · by_cases h1k : (metas[1]'h1lt).key = k
         · exact absurd ((h1k ▸ hSz1Post).symm.trans hk.size) (by decide)
         · have hS := hSameOf k h1k
@@ -146,6 +149,8 @@ theorem op6_closeChk_safety_step {cfg : IncCfg} {c : Chain} {metas : List TxAccM
           simp only [livePoolMinted, incPoolRecord, hS.1, hS.2]
           rfl
       · exact hSameOf chkKey fun e => hNoSig ((hChk.owner.symm.trans (e ▸ hChkOwn)) ▸ hSig2)
+      · have hEq := hSameOf k fun e => absurd ((e ▸ hSz1).symm.trans hL.size) (by decide)
+        exact incPoolFrozen_at_of_owner_data hL hEq.1 hEq.2
     unfold IncentivesModule.resolveDrainDest at hRun
     simp only [bind_assoc] at hRun
     svm_symexec +split hRun

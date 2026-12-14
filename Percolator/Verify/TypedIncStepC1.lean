@@ -23,7 +23,8 @@ theorem op2_submitReceipt_safety_step {cfg : IncCfg} {c : Chain} {metas : List T
     (∀ chkKey ownerKey, IncChkLive cfg chkKey ownerKey c →
       ReceiptOwnerMatches c chkKey ownerKey → ownerKey ∉ sg →
       (c'.acctOrEmpty chkKey).owner = (c.acctOrEmpty chkKey).owner ∧
-      (c'.acctOrEmpty chkKey).data = (c.acctOrEmpty chkKey).data) := by
+      (c'.acctOrEmpty chkKey).data = (c.acctOrEmpty chkKey).data) ∧
+    IncPoolFrozen cfg c c' := by
   have hLo : 265 ≤ (serializeTx c metas sg ix cfg.incProg).stackSp.toNat :=
     show 265 ≤ STACK_MEM_HI.toNat by decide
   have hHi : (serializeTx c metas sg ix cfg.incProg).stackSp.toNat ≤ STACK_MEM_HI.toNat := Nat.le_refl _
@@ -203,7 +204,7 @@ theorem op2_submitReceipt_safety_step {cfg : IncCfg} {c : Chain} {metas : List T
       by
         unfold splMintSupply
         rw [hMint'.2],
-      fun k hk => ?_, fun k => ?_, fun chkKey ownerKey hChk hRM hNoSig => ?_⟩
+      fun k hk => ?_, fun k => ?_, fun chkKey ownerKey hChk hRM hNoSig => ?_, fun k hL => ?_⟩
     · by_cases h2k : (metas[2]'h2lt).key = k
       · subst h2k
         have hPre : IncPoolLive cfg (metas[2]'h2lt).key c :=
@@ -270,6 +271,12 @@ theorem op2_submitReceipt_safety_step {cfg : IncCfg} {c : Chain} {metas : List T
           rw [← hInfo5.2.2.2.1, hOwn5Eq, hRd4, ← hRecKey]
           exact hRM.2 (hRecKey.symm ▸ hSz4)
         exact hNoSig (hK5 ▸ hSig5)
+    · by_cases h2k : (metas[2]'h2lt).key = k
+      · subst h2k
+        exact ⟨⟨hPool2Eq.1.trans hL.ownerProg, hPool2Eq.2.1, hPool2Eq.2.2.1.trans hL.magic,
+          hPool2Eq.2.2.2.1.trans hL.cfgMatch⟩, hPool2Eq.2.2.2.2.1, hPool2Eq.2.2.2.2.2.1⟩
+      · have hS := hSameOf k h2k (fun e => absurd ((e ▸ hSz3).symm.trans hL.size) (by decide))
+        exact incPoolFrozen_at_of_owner_data hL hS.1 hS.2
   · rcases hw with (((((((((w | w) | w) | w) | w) | w) | w) | w) | w) | w)
     · exact Or.inl (field_wspan_in_data (sz := ReceiptCheckpoint.size) hHi3 (by decide) w)
     · exact Or.inl (field_wspan_in_data (sz := ReceiptCheckpoint.size) hHi3 (by decide) w)

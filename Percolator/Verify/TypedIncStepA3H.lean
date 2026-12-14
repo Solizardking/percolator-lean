@@ -35,7 +35,8 @@ theorem finish_cfg_tail_frame {cfg : IncCfg} {c : Chain} {metas : List TxAccMeta
     (∀ k, livePoolMinted cfg c' k = livePoolMinted cfg c k) ∧
     (∀ k, (c.acctOrEmpty k).data.size = 160 ∨ (c'.acctOrEmpty k).data.size = 160 →
       (c'.acctOrEmpty k).owner = (c.acctOrEmpty k).owner ∧
-      (c'.acctOrEmpty k).data = (c.acctOrEmpty k).data) := by
+      (c'.acctOrEmpty k).data = (c.acctOrEmpty k).data) ∧
+    IncPoolFrozen cfg c c' := by
   have hSt : STACK_MEM_HI.toNat ≤ ACC_MEM_LO.toNat := by decide
   have hSp0 : (serializeTx c metas sg ix cfg.incProg).stackSp = STACK_MEM_HI := rfl
   have hDisjHdr : ∀ j (hj : j < metas.length),

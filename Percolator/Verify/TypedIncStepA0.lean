@@ -40,7 +40,8 @@ theorem op0_initWithGenesisTargets_safety_step {cfg : IncCfg} {c : Chain} {metas
     (∀ k, livePoolMinted cfg c' k = livePoolMinted cfg c k) ∧
     (∀ k, (c.acctOrEmpty k).data.size = 160 ∨ (c'.acctOrEmpty k).data.size = 160 →
       (c'.acctOrEmpty k).owner = (c.acctOrEmpty k).owner ∧
-      (c'.acctOrEmpty k).data = (c.acctOrEmpty k).data) := by
+      (c'.acctOrEmpty k).data = (c.acctOrEmpty k).data) ∧
+    IncPoolFrozen cfg c c' := by
   unfold handleInitWithGenesisTargets at hOk
   obtain ⟨⟨⟩, s1, hInit, hTail⟩ := (bind_ok_iff ..).mp hOk
   have hLo : 200 ≤ (serializeTx c metas sg ix cfg.incProg).stackSp.toNat :=
@@ -188,7 +189,7 @@ theorem op0_initWithGenesisTargets_safety_step {cfg : IncCfg} {c : Chain} {metas
   refine ⟨incCfgLive_of_same_accts hC (commitTx_isSome_of_isSome _ _ _ _ _ hC.cfgExists) hC'.1 hC'.2
       (commitTx_isSome_of_isSome _ _ _ _ _ hC.mintExists) hM'.1 hM'.2, by
       unfold splMintSupply
-      rw [hM'.2], fun k hL => ?_, fun k => ?_, fun k hk => ?_⟩
+      rw [hM'.2], fun k hL => ?_, fun k => ?_, fun k hk => ?_, fun k hL => ?_⟩
   · have h104 : (c.acctOrEmpty k).data.size = 104 := (hPostSz k).symm.trans hL.size
     have h0k : (metas[0]'h0lt).key ≠ k := fun e => by
       rw [← e, hSz0] at h104
@@ -229,6 +230,14 @@ theorem op0_initWithGenesisTargets_safety_step {cfg : IncCfg} {c : Chain} {metas
       rw [← e, hSz0] at h160
       cases h160
     exact hSameOf k h0k (by omega)
+  · have h0k : (metas[0]'h0lt).key ≠ k := fun e => by
+      have h104 := hL.size
+      rw [← e, hSz0] at h104
+      cases h104
+    have hEq := hSameOf k h0k (by
+      have := hL.size
+      omega)
+    exact incPoolFrozen_at_of_owner_data hL hEq.1 hEq.2
 
 end Percolator.Verify.TypedIncStepA0
 

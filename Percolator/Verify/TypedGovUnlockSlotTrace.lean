@@ -10,8 +10,8 @@ whose transitions are:
   initializing a fresh escrow (`magic = 0 → GOV_ESCROW_MAGIC`, `unlockSlot = 0`),
 - `govDispatch`: real compiled `GovernanceModule.dispatch` (all 11 opcodes) on a live escrow,
 - `slotTick`: monotonic advancement of the Agave slot clock, and
-- `externalNonGovTx`: non-governance Agave transaction (`progId ≠ cfg.govProg`, monotonic slot,
-  preserving `govProg`-owned escrow bytes).
+- `externalNonGovTx`: real `executeChainTxnWithCpi` execution of a non-governance program
+  (`progId ≠ cfg.govProg`) obeying Agave owner isolation (deriving escrow-byte preservation).
 
 Proves from genesis (`escrowUnlockSlot c0 = 0`) that:
 1. `escrow.unlockSlot ≤ listMaxNat votedEnds` over proposals where `ownerKey` actually signed
@@ -63,12 +63,50 @@ def castVoteEnd? (c : Chain) (metas : List TxAccMeta) (sg : List Pubkey)
     | none => none
   else none
 
+/-- Agave post-instruction owner-isolation property for an arbitrary program `progId`:
+    whenever `entry` succeeds under `hCpi`, every account not owned by `progId` preserves its
+    `owner` and `data` bytes across `commitTx`. -/
+def AgaveOwnerIsolated (progId : Pubkey) (entry : Ptr → SolanaM Unit)
+    (hCpi : VerifyCpiHandler) : Prop :=
+  ∀ (c : Chain) (metas : List TxAccMeta) (sg : List Pubkey) (ix : ByteArray) (sPost : SvmState),
+    entry ACC_MEM_LO (serializeTxWithCpi c metas sg ix progId hCpi) = .ok () sPost →
+    ∀ k, (c.acctOrEmpty k).owner ≠ progId →
+      ((commitTx c metas sg sPost).acctOrEmpty k).owner = (c.acctOrEmpty k).owner ∧
+      ((commitTx c metas sg sPost).acctOrEmpty k).data = (c.acctOrEmpty k).data
+
+theorem executeChainTxnWithCpi_preserves_non_owner_data {progId : Pubkey}
+    {entry : Ptr → SolanaM Unit} {hCpi : VerifyCpiHandler}
+    (hIso : AgaveOwnerIsolated progId entry hCpi)
+    (c : Chain) (metas : List TxAccMeta) (sg : List Pubkey) (ix : ByteArray)
+    {k : Pubkey} (hNe : (c.acctOrEmpty k).owner ≠ progId) :
+    ((executeChainTxnWithCpi c progId entry metas sg ix hCpi).acctOrEmpty k).data =
+      (c.acctOrEmpty k).data := by
+  unfold executeChainTxnWithCpi
+  dsimp only
+  cases h : entry ACC_MEM_LO (serializeTxWithCpi c metas sg ix progId hCpi) with
+  | err _ _ => rfl
+  | ok u sPost =>
+    cases u
+    exact (hIso c metas sg ix sPost h k hNe).2
+
+theorem executeChainTxnWithCpi_slot_eq (c : Chain) (progId : Pubkey)
+    (entry : Ptr → SolanaM Unit) (metas : List TxAccMeta) (sg : List Pubkey)
+    (ix : ByteArray) (hCpi : VerifyCpiHandler) :
+    (executeChainTxnWithCpi c progId entry metas sg ix hCpi).slot = c.slot := by
+  unfold executeChainTxnWithCpi
+  dsimp only
+  cases entry ACC_MEM_LO (serializeTxWithCpi c metas sg ix progId hCpi) with
+  | err _ _ => rfl
+  | ok u _ =>
+    cases u
+    rfl
+
 /-- One step of a compiled governance escrow history:
     - `govDispatchFreshLock`: fresh `LockVoteCoins` (`magic = 0 → GOV_ESCROW_MAGIC`, `unlockSlot = 0`),
     - `govDispatch`: any of all 11 compiled `GovernanceModule.dispatch` opcodes on a live escrow,
     - `slotTick`: monotonic advancement of the Agave slot clock,
-    - `externalNonGovTx`: non-governance Agave transaction (`progId ≠ cfg.govProg`, monotonic slot,
-      preserving `govProg`-owned escrow bytes). -/
+    - `externalNonGovTx`: real `executeChainTxnWithCpi` execution of a non-governance program
+      (`progId ≠ cfg.govProg`) obeying `AgaveOwnerIsolated` on a `govProg`-owned escrow. -/
 inductive GovEscrowStep (cfg : GovRealmCfg) (escrowKey ownerKey : Pubkey) :
     Chain → Chain → Option Nat → Prop where
   | govDispatchFreshLock (c : Chain) (metas : List TxAccMeta) (sg : List Pubkey) (ix : ByteArray)
@@ -93,11 +131,13 @@ inductive GovEscrowStep (cfg : GovRealmCfg) (escrowKey ownerKey : Pubkey) :
         (castVoteEnd? c metas sg escrowKey ownerKey ix)
   | slotTick (c : Chain) (newSlot : UInt64) (hMono : c.slot.toNat ≤ newSlot.toNat) :
       GovEscrowStep cfg escrowKey ownerKey c { c with slot := newSlot } none
-  | externalNonGovTx (c c' : Chain) (progId : Pubkey)
+  | externalNonGovTx (c : Chain) (progId : Pubkey) (entry : Ptr → SolanaM Unit)
+      (metas : List TxAccMeta) (sg : List Pubkey) (ix : ByteArray) (hCpi : VerifyCpiHandler)
       (hNonGov : progId ≠ cfg.govProg)
-      (hMono : c.slot.toNat ≤ c'.slot.toNat)
-      (hOwnerPres : (c'.acctOrEmpty escrowKey).data = (c.acctOrEmpty escrowKey).data) :
-      GovEscrowStep cfg escrowKey ownerKey c c' none
+      (hEscOwn : (c.acctOrEmpty escrowKey).owner = cfg.govProg)
+      (hIso : AgaveOwnerIsolated progId entry hCpi) :
+      GovEscrowStep cfg escrowKey ownerKey c
+        (executeChainTxnWithCpi c progId entry metas sg ix hCpi) none
 
 /-- Multi-step compiled governance escrow trace collecting `votingEndSlot` of every proposal
     for which `ownerKey` signed a `CastVote` (`op = 4`) on `escrowKey`. -/
@@ -171,7 +211,9 @@ private theorem step_unlockSlot_bound {cfg : GovRealmCfg} {escrowKey ownerKey : 
       exact Nat.zero_le _
   | slotTick _ _ =>
     exact Nat.le_max_left _ _
-  | externalNonGovTx _ _ _ _ hOwnerPres =>
+  | externalNonGovTx progId entry metas sg ix hCpi hNonGov hEscOwn hIso =>
+    have hNe : (c1.acctOrEmpty escrowKey).owner ≠ progId := hEscOwn ▸ hNonGov.symm
+    have hOwnerPres := executeChainTxnWithCpi_preserves_non_owner_data hIso c1 metas sg ix hNe
     simp only [escrowUnlockSlot, escrowRecord, hOwnerPres]
     exact Nat.le_max_left _ _
 
@@ -229,7 +271,9 @@ theorem gov_escrow_trace_slot_mono {cfg : GovRealmCfg} {escrowKey ownerKey : Pub
     | govDispatchFreshLock _ _ _ _ _ _ _ _ _ _ _ _ => exact ih
     | govDispatch _ _ _ _ _ _ _ => exact ih
     | slotTick _ hMono => exact Nat.le_trans ih hMono
-    | externalNonGovTx _ _ _ hMono _ => exact Nat.le_trans ih hMono
+    | externalNonGovTx progId entry metas sg ix hCpi _ _ _ =>
+      rw [executeChainTxnWithCpi_slot_eq c1 progId entry metas sg ix hCpi]
+      exact ih
 
 end Percolator.Verify.TypedGovUnlockSlotTrace
 

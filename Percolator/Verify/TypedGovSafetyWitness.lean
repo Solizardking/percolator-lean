@@ -89,10 +89,7 @@ private theorem witness_propGenesis : GovPropGenesis witnessCfg witnessChain0 :=
     (`yes = 100`) → `FinalizeProposal` (`passed = 1`) → `slotTick 250` → `UnlockVoteCoins` (40),
     simultaneously inhabiting `CompiledGovTrace`, `EscrowTrace` projection, vault solvency, and
     authorized proposal passage (`PropFinalizeWitness`). -/
-theorem gov_safety_and_prop_auth_witness
-    (hUniq : PdaTargetSeedUnique witnessCfg.escAuthKey
-      (pda3SeedsBytes TAG_GOV_ESCROW witnessCfg.realmKey witnessCfg.bump)
-      (pubkeyToBytes witnessCfg.govProg)) :
+theorem gov_safety_and_prop_auth_witness :
     ∃ cFinal : Chain,
       CompiledGovTrace witnessCfg witnessChain0 cFinal ∧
       GovRealmLive witnessCfg cFinal ∧
@@ -102,16 +99,19 @@ theorem gov_safety_and_prop_auth_witness
       (splTokenAmount cFinal witnessCfg.vaultKey).toNat = 60 ∧
       GovPropLive witnessCfg witnessProp cFinal ∧
       (propRecord cFinal witnessProp).passed = 1 ∧
-      PropFinalizeWitness witnessCfg witnessProp (propPayload (propRecord cFinal witnessProp)) := by
+      PropFinalizeWitness witnessCfg witnessChain0 witnessProp
+        (propPayload (propRecord cFinal witnessProp)) := by
   obtain ⟨m⟩ := witness_lock_and_castVote
   have hTr1 : CompiledGovTrace witnessCfg witnessChain0 m.c1 := by
     rw [m.hC1]
     exact CompiledGovTrace.step (CompiledGovTrace.nil witnessChain0)
-      (CompiledGovStep.govDispatch witnessChain0 _ _ _ m.sLock m.hB1 (by decide) hUniq m.hDisp1)
+      (CompiledGovStep.govDispatch witnessChain0 _ _ _ m.sLock m.hB1 (by decide)
+        (fun hOp _ => absurd hOp (by decide)) m.hDisp1)
   have hTr2 : CompiledGovTrace witnessCfg witnessChain0 m.c2 := by
     rw [m.hC2]
     exact CompiledGovTrace.step hTr1
-      (CompiledGovStep.govDispatch m.c1 _ _ _ m.sVote m.hB2 (by decide) hUniq m.hDisp2)
+      (CompiledGovStep.govDispatch m.c1 _ _ _ m.sVote m.hB2 (by decide)
+        (fun hOp _ => absurd hOp (by decide)) m.hDisp2)
   -- Step 3: FinalizeProposal (passed: 0 → 1)
   have hR2A : m.c2.acctOrEmpty witnessCfg.realmKey = witnessChain0.acctOrEmpty witnessRealm := m.hR2A
   have hM2A : m.c2.acctOrEmpty witnessCfg.mintKey = witnessChain0.acctOrEmpty witnessMint := m.hM2A
@@ -136,7 +136,8 @@ theorem gov_safety_and_prop_auth_witness
   have hB3 := finPropBounds witnessFinPropKeys_distinct m.hR2 m.hPSz2
   have hTr3 : CompiledGovTrace witnessCfg witnessChain0 c3 :=
     CompiledGovTrace.step hTr2
-      (CompiledGovStep.govDispatch m.c2 _ _ _ sFin hB3 (by simp) hUniq hDisp3)
+      (CompiledGovStep.govDispatch m.c2 _ _ _ sFin hB3 (by simp)
+        (fun hOp _ => absurd hOp (by decide)) hDisp3)
   -- Step 4: slotTick 250
   let c4 : Chain := { c3 with slot := 250 }
   have hTr4 : CompiledGovTrace witnessCfg witnessChain0 c4 :=
@@ -207,7 +208,8 @@ theorem gov_safety_and_prop_auth_witness
   have hB5 := unlockBounds hR4 hEL4 hD4 hSz4 40
   have hTr5 : CompiledGovTrace witnessCfg witnessChain0 c5 :=
     CompiledGovTrace.step hTr4
-      (CompiledGovStep.govDispatch c4 _ _ _ sUnl hB5 (by decide) hUniq hDisp5)
+      (CompiledGovStep.govDispatch c4 _ _ _ sUnl hB5 (by decide)
+        (fun _ hNe => absurd rfl hNe) hDisp5)
   obtain ⟨hR5, hProj5⟩ := compiled_gov_trace_projects_to_escrowTrace witnessCfg_wf witness_govGenesis hTr5
   have hProp5Eq : c5.accts witnessProp = c4.accts witnessProp := by
     rcases commitTx_accts_cases c4 (unlockMetas witnessCfg witnessEscrow witnessOwner witnessOwnerTok)

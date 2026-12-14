@@ -7,8 +7,7 @@ import Percolator.Verify.TypedIncMintCpi
 namespace Percolator.Verify.TypedIncSafetyDefs
 
 open LeanSVM LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.MathSpecs
-open Percolator Percolator.IncentivesModule
-open Percolator.Verify.TypedIncentivesSpecs
+open Percolator Percolator.IncentivesModule Percolator.Verify.TypedIncentivesSpecs
 open Percolator.Verify.TypedGovSafetyDefs Percolator.Verify.TypedGovOpTailA
 open Percolator.Verify.TypedGovEscrowCpiFrame Percolator.Verify.TypedGovSlotFrame
 
@@ -278,6 +277,20 @@ theorem incRoute_cases {input : Ptr} {op : UInt8} {s sPost : SvmState}
   split at h
   · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨beq_iff_eq.mp ‹_›, h⟩)))))))
   cases h
+
+/-- Live `EpochPool` identity & cap immutability: live pools stay live with fixed `epoch` and `epochMintCap`. -/
+def IncPoolFrozen (cfg : IncCfg) (c c' : Chain) : Prop :=
+  ∀ k, IncPoolLive cfg k c → IncPoolLive cfg k c' ∧
+    (incPoolRecord c' k).epoch = (incPoolRecord c k).epoch ∧
+    (incPoolRecord c' k).epochMintCap = (incPoolRecord c k).epochMintCap
+
+theorem incPoolFrozen_at_of_owner_data {cfg : IncCfg} {k : Pubkey} {c c' : Chain}
+    (hL : IncPoolLive cfg k c) (hO : (c'.acctOrEmpty k).owner = (c.acctOrEmpty k).owner)
+    (hD : (c'.acctOrEmpty k).data = (c.acctOrEmpty k).data) :
+    IncPoolLive cfg k c' ∧ (incPoolRecord c' k).epoch = (incPoolRecord c k).epoch ∧
+    (incPoolRecord c' k).epochMintCap = (incPoolRecord c k).epochMintCap :=
+  ⟨incPoolLive_of_owner_data hL hO hD, congrArg (fun d => (EpochPool.readBytes d).epoch) hD,
+    congrArg (fun d => (EpochPool.readBytes d).epochMintCap) hD⟩
 
 end Percolator.Verify.TypedIncSafetyDefs
 

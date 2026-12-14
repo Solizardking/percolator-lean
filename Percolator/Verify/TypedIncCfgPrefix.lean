@@ -207,12 +207,13 @@ theorem inc_preserve_from_cfg_tail_writes {cfg : IncCfg} {c : Chain} {metas : Li
     (∀ k, livePoolMinted cfg c' k = livePoolMinted cfg c k) ∧
     (∀ k, (c.acctOrEmpty k).data.size = 160 ∨ (c'.acctOrEmpty k).data.size = 160 →
       (c'.acctOrEmpty k).owner = (c.acctOrEmpty k).owner ∧
-      (c'.acctOrEmpty k).data = (c.acctOrEmpty k).data) := by
+      (c'.acctOrEmpty k).data = (c.acctOrEmpty k).data) ∧
+    IncPoolFrozen cfg c c' := by
   have hM' := hSameOf cfg.mintKey (Or.inl hC.mintSize)
   refine ⟨incCfgLive_of_slot0_tail_writes hC hB h0lt hnd0 hSz0 hM'
       (fun k hne h208 => hSameOf k (Or.inr (Or.inr (Or.inr ⟨hne, h208⟩)))) hS0Mem, by
       unfold splMintSupply
-      rw [hM'.2], fun k hL => ?_, fun k => ?_, fun k hk => ?_⟩
+      rw [hM'.2], fun k hL => ?_, fun k => ?_, fun k hk => ?_, fun k hL => ?_⟩
   · have h104 : (c.acctOrEmpty k).data.size = 104 := (hPostSz k).symm.trans hL.size
     have hEq := hSameOf k (Or.inr (Or.inl h104))
     have hL0 := incPoolLive_of_owner_data hL hEq.1.symm hEq.2.symm
@@ -244,6 +245,8 @@ theorem inc_preserve_from_cfg_tail_writes {cfg : IncCfg} {c : Chain} {metas : Li
       · exact h
       · exact (hPostSz k).symm.trans h
     exact hSameOf k (Or.inr (Or.inr (Or.inl h160)))
+  · have hEq := hSameOf k (Or.inr (Or.inl hL.size))
+    exact incPoolFrozen_at_of_owner_data hL hEq.1 hEq.2
 
 end Percolator.Verify.TypedIncCfgPrefix
 

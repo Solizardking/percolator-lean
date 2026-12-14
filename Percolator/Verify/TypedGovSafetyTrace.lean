@@ -53,8 +53,9 @@ theorem gov_dispatch_escrow_trace_step {cfg : GovRealmCfg} {c : Chain}
     {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray} {sPost : SvmState}
     (hWf : cfg.WellFormed) (hR : GovRealmLive cfg c) (hB : AgaveTxBounds c metas sg ix)
     (hNoPdaSig : cfg.escAuthKey ∉ sg)
-    (hUniq : PdaTargetSeedUnique cfg.escAuthKey
-      (pda3SeedsBytes TAG_GOV_ESCROW cfg.realmKey cfg.bump) (pubkeyToBytes cfg.govProg))
+    (hUniq : byteArrayRead ix 0 = 2 → metas[0]?.map TxAccMeta.key ≠ some cfg.realmKey →
+      PdaTargetSeedUnique cfg.escAuthKey
+        (pda3SeedsBytes TAG_GOV_ESCROW cfg.realmKey cfg.bump) (pubkeyToBytes cfg.govProg))
     (hDisp : GovernanceModule.dispatch ACC_MEM_LO
       (serializeTx c metas sg ix cfg.govProg) = .ok () sPost) :
     let c' := commitTx c metas sg sPost
@@ -64,7 +65,7 @@ theorem gov_dispatch_escrow_trace_step {cfg : GovRealmCfg} {c : Chain}
     (∀ k, liveEscrowAmt cfg c' k < liveEscrowAmt cfg c k → (escrowRecord c k).owner ∈ sg) := by
   obtain ⟨_, hRoute⟩ := govOpPrefix_serializeTx hB hDisp
   rcases route_cases hRoute with
-    ⟨-, hOp⟩ | ⟨-, hOp⟩ | ⟨-, hOp⟩ | ⟨-, hOp⟩ | ⟨-, hOp⟩ | ⟨-, hOp⟩ |
+    ⟨-, hOp⟩ | ⟨-, hOp⟩ | ⟨hOp2, hOp⟩ | ⟨-, hOp⟩ | ⟨-, hOp⟩ | ⟨-, hOp⟩ |
     ⟨-, hOp⟩ | ⟨-, hOp⟩ | ⟨-, hOp⟩ | ⟨-, hOp⟩ | ⟨-, hOp⟩
   · have h := op0_initRealm_vault_step hWf hR hB hOp
     have p := preserve_step h.1 h.2.1 h.2.2
@@ -92,7 +93,7 @@ theorem gov_dispatch_escrow_trace_step {cfg : GovRealmCfg} {c : Chain}
           omega
         · rw [hOth k hk] at hLt
           omega
-  · obtain ⟨hR', hCases⟩ := op2_unlock_vault_step hWf hR hB hNoPdaSig hUniq hOp
+  · obtain ⟨hR', hCases⟩ := op2_unlock_vault_step hWf hR hB hNoPdaSig (hUniq hOp2) hOp
     refine ⟨hR', fun hTr => ?_, fun k hLt => ?_⟩
     · rcases hCases with ⟨d, hV, hEq⟩ | ⟨eKey, d, _, _, hLeE, _, hV, hUpd, hOth⟩
       · have hLed : pubkeyLedger cfg (commitTx c metas sg sPost) = pubkeyLedger cfg c := by
@@ -157,8 +158,9 @@ inductive CompiledGovStep (cfg : GovRealmCfg) : Chain → Chain → Prop where
       (sPost : SvmState)
       (hB : AgaveTxBounds c metas sg ix)
       (hNoPdaSig : cfg.escAuthKey ∉ sg)
-      (hUniq : PdaTargetSeedUnique cfg.escAuthKey
-        (pda3SeedsBytes TAG_GOV_ESCROW cfg.realmKey cfg.bump) (pubkeyToBytes cfg.govProg))
+      (hUniq : byteArrayRead ix 0 = 2 → metas[0]?.map TxAccMeta.key ≠ some cfg.realmKey →
+        PdaTargetSeedUnique cfg.escAuthKey
+          (pda3SeedsBytes TAG_GOV_ESCROW cfg.realmKey cfg.bump) (pubkeyToBytes cfg.govProg))
       (hDisp : GovernanceModule.dispatch ACC_MEM_LO
         (serializeTx c metas sg ix cfg.govProg) = .ok () sPost) :
       CompiledGovStep cfg c (commitTx c metas sg sPost)
@@ -254,8 +256,9 @@ theorem compiled_gov_dispatch_owner_only_decrease_or_close {cfg : GovRealmCfg}
     (hWf : cfg.WellFormed) (hR : GovRealmLive cfg c)
     (hE : GovEscrowLive cfg escrowKey ownerKey c) (hB : AgaveTxBounds c metas sg ix)
     (hNoPdaSig : cfg.escAuthKey ∉ sg)
-    (hUniq : PdaTargetSeedUnique cfg.escAuthKey
-      (pda3SeedsBytes TAG_GOV_ESCROW cfg.realmKey cfg.bump) (pubkeyToBytes cfg.govProg))
+    (hUniq : byteArrayRead ix 0 = 2 → metas[0]?.map TxAccMeta.key ≠ some cfg.realmKey →
+      PdaTargetSeedUnique cfg.escAuthKey
+        (pda3SeedsBytes TAG_GOV_ESCROW cfg.realmKey cfg.bump) (pubkeyToBytes cfg.govProg))
     (hNotOwner : ownerKey ∉ sg)
     (hDisp : GovernanceModule.dispatch ACC_MEM_LO
       (serializeTx c metas sg ix cfg.govProg) = .ok () sPost) :

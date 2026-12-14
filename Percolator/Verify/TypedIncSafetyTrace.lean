@@ -4,8 +4,11 @@ import Percolator.Verify.TypedIncDispatchStep
 # Compiled `IncentivesModule.dispatch` Projections onto `ClaimTrace` and `TargetClaimTrace`
 
 Projects real compiled Agave traces of `IncentivesModule.dispatch` (all 9 opcodes, authentic
-`defaultCpiHandler` SPL `MintTo` CPI) onto `TypedIncentivesSpecs.ClaimTrace` and
-`TypedIncentivesSpecs.TargetClaimTrace`, closing the Issue `#154` Incentives model-to-trace gap.
+`defaultCpiHandler` SPL `MintTo` CPI) directly by induction on the executed trace onto:
+- `TypedIncentivesSpecs.TargetClaimTrace` parameterized by the tracked pools' actual on-chain
+  `epochMintCap` (no universal quantification over unrelated chains), and
+- `TypedIncentivesSpecs.ClaimTrace` parameterized by the tracked epoch pools on the final state
+  (no contradictory universal `hEpochClaim` over unrelated chains/steps).
 -/
 
 namespace Percolator.Verify.TypedIncSafetyTrace
@@ -31,265 +34,254 @@ private theorem pubkeyToNat_natToPubkey' {x : Nat} (hlt : x < 2 ^ 256) :
 def pubkeyLedgerMap (cfg : IncCfg) (c : Chain) (poolKeys : List Pubkey) (u : Nat) : Nat :=
   if u < 2 ^ 256 ∧ natToPubkey u ∈ poolKeys then livePoolMinted cfg c (natToPubkey u) else 0
 
-private theorem livePoolMinted_eq_of_accts_eq {cfg : IncCfg} {c c' : Chain} {k : Pubkey}
-    (h : c'.accts k = c.accts k) : livePoolMinted cfg c' k = livePoolMinted cfg c k := by
-  have hAO : c'.acctOrEmpty k = c.acctOrEmpty k := by
-    unfold Chain.acctOrEmpty
-    rw [h]
-  simp only [livePoolMinted, incPoolRecord, hAO]
-  rfl
+/-- Exact on-chain `epochMintCap` map for `poolKeys` at chain state `c`. -/
+def poolCapMap (cfg : IncCfg) (c : Chain) (poolKeys : List Pubkey) (u : Nat) : Nat :=
+  if u < 2 ^ 256 ∧ natToPubkey u ∈ poolKeys then
+    if (c.acctOrEmpty (natToPubkey u)).owner = cfg.incProg ∧
+        (c.acctOrEmpty (natToPubkey u)).data.size = 104 ∧
+        (incPoolRecord c (natToPubkey u)).magic = INC_POOL_MAGIC ∧
+        (incPoolRecord c (natToPubkey u)).cfg = cfg.cfgKey then
+      (incPoolRecord c (natToPubkey u)).epochMintCap.toNat
+    else 0
+  else 0
+
+private theorem incPoolFrozen_trans {cfg : IncCfg} {c1 c2 c3 : Chain}
+    (h12 : IncPoolFrozen cfg c1 c2) (h23 : IncPoolFrozen cfg c2 c3) :
+    IncPoolFrozen cfg c1 c3 := fun k hL1 => by
+  obtain ⟨hL2, hE12, hC12⟩ := h12 k hL1
+  obtain ⟨hL3, hE23, hC23⟩ := h23 k hL2
+  exact ⟨hL3, hE23.trans hE12, hC23.trans hC12⟩
+
+private theorem proj_target_aux {cfg : IncCfg} {c0 c : Chain} (hWf : cfg.WellFormed)
+    (poolKeys : List Pubkey) (cap : Nat → Nat) (hTr : CompiledIncTrace cfg c0 c) :
+    ∀ (cEnd : Chain), IncPoolFrozen cfg c cEnd →
+      (∀ k ∈ poolKeys, IncPoolLive cfg k cEnd →
+        (incPoolRecord cEnd k).epochMintCap.toNat ≤ cap (pubkeyToNat k)) →
+      ∃ subCum : Nat,
+        TargetClaimTrace (poolKeys.map pubkeyToNat) cap (pubkeyLedgerMap cfg c poolKeys) subCum ∧
+        subCum ≤ (splMintSupply c cfg.mintKey).toNat - (splMintSupply c0 cfg.mintKey).toNat := by
+  induction hTr with
+  | genesis hG =>
+    intro cEnd _ _
+    refine ⟨0, ?_, Nat.zero_le _⟩
+    have hZ : pubkeyLedgerMap cfg c0 poolKeys = fun _ => 0 := by
+      funext u
+      unfold pubkeyLedgerMap
+      split
+      · exact hG.zeroMinted _
+      · rfl
+    rw [hZ]
+    exact .nil
+  | @step c1 c2 hPre hSt ih =>
+    intro cEnd hFroz2 hCapEnd
+    obtain ⟨hC1, hPS1, hSup1⟩ := compiled_inc_trace_mint_cap_and_supply hWf hPre
+    obtain ⟨-, -, hFroz12, hDelta⟩ := step_preserves_state hWf hC1 hPS1 hSt
+    have hFroz1 := incPoolFrozen_trans hFroz12 hFroz2
+    obtain ⟨sub, hTCT, hLe⟩ := ih cEnd hFroz1 hCapEnd
+    rcases hDelta with ⟨hSupEq, hAll⟩ | ⟨pKey, delta, hLive1, hAdd, hSup, hUpd, hOther⟩
+    · have hLed : pubkeyLedgerMap cfg c2 poolKeys = pubkeyLedgerMap cfg c1 poolKeys := by
+        funext u
+        unfold pubkeyLedgerMap
+        split
+        · exact hAll _
+        · rfl
+      rw [hLed, hSupEq]
+      exact ⟨sub, hTCT, hLe⟩
+    · by_cases hMem : pKey ∈ poolKeys
+      · obtain ⟨hLiveEnd, -, hCapEq⟩ := hFroz1 pKey hLive1
+        have hCapP := hCapEnd pKey hMem hLiveEnd
+        rw [hCapEq] at hCapP
+        have hLiveM : livePoolMinted cfg c1 pKey = (incPoolRecord c1 pKey).totalMinted.toNat := by
+          simp only [livePoolMinted, hLive1.ownerProg, hLive1.size, hLive1.magic, hLive1.cfgMatch,
+            and_self, ↓reduceIte]
+        have hIn : pubkeyToNat pKey ∈ poolKeys.map pubkeyToNat := List.mem_map_of_mem hMem
+        have hBdP : pubkeyLedgerMap cfg c1 poolKeys (pubkeyToNat pKey) + delta ≤ cap (pubkeyToNat pKey) := by
+          simp only [pubkeyLedgerMap, pubkeyToNat_lt, natToPubkey_pubkeyToNat, hMem, and_self,
+            ↓reduceIte, hLiveM]
+          omega
+        have hNext := hTCT.claim (pubkeyToNat pKey) delta hIn hBdP
+        have hLed : pubkeyLedgerMap cfg c2 poolKeys =
+            (fun u => if u = pubkeyToNat pKey then
+              pubkeyLedgerMap cfg c1 poolKeys (pubkeyToNat pKey) + delta
+              else pubkeyLedgerMap cfg c1 poolKeys u) := by
+          funext u
+          by_cases hu : u = pubkeyToNat pKey
+          · subst hu
+            simp only [pubkeyLedgerMap, pubkeyToNat_lt, natToPubkey_pubkeyToNat, hMem,
+              and_self, ↓reduceIte, hUpd]
+          · rw [ite_eq_right hu]
+            unfold pubkeyLedgerMap
+            split
+            · rename_i hU
+              exact hOther (natToPubkey u) fun hE =>
+                hu ((pubkeyToNat_natToPubkey' hU.1).symm.trans (congrArg pubkeyToNat hE))
+            · rfl
+        rw [hLed]
+        exact ⟨sub + delta, hNext, by omega⟩
+      · have hLed : pubkeyLedgerMap cfg c2 poolKeys = pubkeyLedgerMap cfg c1 poolKeys := by
+          funext u
+          unfold pubkeyLedgerMap
+          split
+          · rename_i hU
+            exact hOther (natToPubkey u) fun hE => hMem (hE ▸ hU.2)
+          · rfl
+        rw [hLed]
+        exact ⟨sub, hTCT, by omega⟩
 
 /-- **Headline Theorem 2 (Projection of Compiled `IncentivesModule.dispatch` Trace onto `TargetClaimTrace`):**
-    For ANY finite `Nodup` list of pool keys `poolKeys` with cap bound `cap`, every reachable
-    compiled trace projects onto `TypedIncentivesSpecs.TargetClaimTrace (poolKeys.map pubkeyToNat) cap`,
-    inheriting `incentives_target_claim_trace_bounded` and `incentives_target_claim_trace_exact`. -/
-theorem compiled_inc_trace_projects_to_targetClaimTrace {cfg : IncCfg} {c0 c : Chain} {cum : Nat}
-    (poolKeys : List Pubkey) (hNd : poolKeys.Nodup) (cap : Nat → Nat)
-    (hCap : ∀ k ∈ poolKeys, ∀ c', IncPoolLive cfg k c' →
-      (incPoolRecord c' k).epochMintCap.toNat ≤ cap (pubkeyToNat k))
-    (hTr : CompiledIncTrace cfg c0 c cum) :
+    For ANY finite `Nodup` list of pool keys `poolKeys` and ANY cap function `cap` bounding each
+    tracked pool's actual on-chain `epochMintCap` at the final state `c` (in particular,
+    `poolCapMap cfg c poolKeys`), every reachable compiled trace projects directly onto
+    `TypedIncentivesSpecs.TargetClaimTrace (poolKeys.map pubkeyToNat) cap`, inheriting
+    `incentives_target_claim_trace_bounded` and `incentives_target_claim_trace_exact`. -/
+theorem compiled_inc_trace_projects_to_targetClaimTrace {cfg : IncCfg} {c0 c : Chain}
+    (hWf : cfg.WellFormed) (poolKeys : List Pubkey) (hNd : poolKeys.Nodup) (cap : Nat → Nat)
+    (hCap : ∀ k ∈ poolKeys, IncPoolLive cfg k c →
+      (incPoolRecord c k).epochMintCap.toNat ≤ cap (pubkeyToNat k))
+    (hTr : CompiledIncTrace cfg c0 c) :
     ∃ subCum : Nat,
       TargetClaimTrace (poolKeys.map pubkeyToNat) cap (pubkeyLedgerMap cfg c poolKeys) subCum ∧
       subCum = (poolKeys.map (livePoolMinted cfg c)).sum ∧
-      subCum ≤ cum ∧
+      subCum ≤ (splMintSupply c cfg.mintKey).toNat - (splMintSupply c0 cfg.mintKey).toNat ∧
       ∀ k ∈ poolKeys, livePoolMinted cfg c k ≤ cap (pubkeyToNat k) := by
   have hKeysNd : (poolKeys.map pubkeyToNat).Nodup :=
     List.Pairwise.map pubkeyToNat (fun _ _ h hEq => h (pubkeyToNat_injective hEq)) hNd
-  have hSumEq : ∀ c', ((poolKeys.map pubkeyToNat).map (pubkeyLedgerMap cfg c' poolKeys)).sum =
-      (poolKeys.map (livePoolMinted cfg c')).sum := fun c' => by
+  have hSumEq : ((poolKeys.map pubkeyToNat).map (pubkeyLedgerMap cfg c poolKeys)).sum =
+      (poolKeys.map (livePoolMinted cfg c)).sum := by
     rw [List.map_map]
     congr 1
     exact List.map_congr_left fun k hk => by
       simp only [Function.comp_apply, pubkeyLedgerMap, pubkeyToNat_lt, natToPubkey_pubkeyToNat,
         hk, and_self, ↓reduceIte]
-  have hSub : ∃ subCum : Nat,
-      TargetClaimTrace (poolKeys.map pubkeyToNat) cap (pubkeyLedgerMap cfg c poolKeys) subCum ∧
-      subCum ≤ cum := by
-    induction hTr with
-    | genesis hG =>
-      refine ⟨0, ?_, Nat.le_refl 0⟩
-      have hZ : pubkeyLedgerMap cfg c0 poolKeys = fun _ => 0 := by
-        funext u
-        unfold pubkeyLedgerMap
-        split
-        · exact hG.zeroMinted _
-        · rfl
-      rw [hZ]
-      exact .nil
-    | @step c1 c2 claimed? cum1 delta hPre hSt ih =>
-      obtain ⟨sub, hTCT, hLe⟩ := ih
-      cases hSt with
-      | @incDispatch metas sg ix sPost _ _ hB hNS hUniq hDisp hClm =>
-        cases claimed? with
-        | none =>
-          rcases hClm with ⟨rfl, -, hAll⟩
-          have hLed : pubkeyLedgerMap cfg (commitTx c1 metas sg sPost) poolKeys =
-              pubkeyLedgerMap cfg c1 poolKeys := by
-            funext u
-            unfold pubkeyLedgerMap
-            split
-            · exact hAll _
-            · rfl
-          rw [hLed]
-          exact ⟨sub, hTCT, by omega⟩
-        | some pKey =>
-          rcases hClm with ⟨hLive, hAdd, -, hUpd, hOther⟩
-          by_cases hMem : pKey ∈ poolKeys
-          · have hLiveM : livePoolMinted cfg c1 pKey = (incPoolRecord c1 pKey).totalMinted.toNat := by
-              simp only [livePoolMinted, hLive.ownerProg, hLive.size, hLive.magic, hLive.cfgMatch,
-                and_self, ↓reduceIte]
-            have hCapP := hCap pKey hMem c1 hLive
-            have hIn : pubkeyToNat pKey ∈ poolKeys.map pubkeyToNat := List.mem_map_of_mem hMem
-            have hBdP : pubkeyLedgerMap cfg c1 poolKeys (pubkeyToNat pKey) + delta ≤ cap (pubkeyToNat pKey) := by
-              simp only [pubkeyLedgerMap, pubkeyToNat_lt, natToPubkey_pubkeyToNat, hMem, and_self,
-                ↓reduceIte, hLiveM]
-              omega
-            have hNext := hTCT.claim (pubkeyToNat pKey) delta hIn hBdP
-            have hLed : pubkeyLedgerMap cfg (commitTx c1 metas sg sPost) poolKeys =
-                (fun u => if u = pubkeyToNat pKey then
-                  pubkeyLedgerMap cfg c1 poolKeys (pubkeyToNat pKey) + delta
-                  else pubkeyLedgerMap cfg c1 poolKeys u) := by
-              funext u
-              by_cases hu : u = pubkeyToNat pKey
-              · subst hu
-                simp only [pubkeyLedgerMap, pubkeyToNat_lt, natToPubkey_pubkeyToNat, hMem,
-                  and_self, ↓reduceIte, hUpd]
-              · rw [ite_eq_right hu]
-                unfold pubkeyLedgerMap
-                split
-                · rename_i hU
-                  exact hOther (natToPubkey u) fun hE =>
-                    hu ((pubkeyToNat_natToPubkey' hU.1).symm.trans (congrArg pubkeyToNat hE))
-                · rfl
-            rw [hLed]
-            exact ⟨sub + delta, hNext, by omega⟩
-          · have hLed : pubkeyLedgerMap cfg (commitTx c1 metas sg sPost) poolKeys =
-                pubkeyLedgerMap cfg c1 poolKeys := by
-              funext u
-              unfold pubkeyLedgerMap
-              split
-              · rename_i hU
-                exact hOther (natToPubkey u) fun hE => hMem (hE ▸ hU.2)
-              · rfl
-            rw [hLed]
-            exact ⟨sub, hTCT, by omega⟩
-      | slotTick s' _ =>
-        have hLed : pubkeyLedgerMap cfg { c1 with slot := s' } poolKeys =
-            pubkeyLedgerMap cfg c1 poolKeys := by
-          funext u
-          unfold pubkeyLedgerMap
-          split
-          · exact livePoolMinted_eq_of_accts_eq rfl
-          · rfl
-        rw [hLed]
-        exact ⟨sub, hTCT, by omega⟩
-      | externalNonIncTx progId _ _ hOwn _ =>
-        have hLed : pubkeyLedgerMap cfg c2 poolKeys = pubkeyLedgerMap cfg c1 poolKeys := by
-          funext u
-          unfold pubkeyLedgerMap
-          split
-          · by_cases hO : (c1.acctOrEmpty (natToPubkey u)).owner = cfg.incProg ∨
-                (c2.acctOrEmpty (natToPubkey u)).owner = cfg.incProg
-            · exact livePoolMinted_eq_of_accts_eq (hOwn _ hO)
-            · simp only [livePoolMinted]
-              rw [ite_eq_right (fun h => hO (Or.inr h.1)), ite_eq_right (fun h => hO (Or.inl h.1))]
-          · rfl
-        rw [hLed]
-        exact ⟨sub, hTCT, by omega⟩
-  obtain ⟨subCum, hTCT, hLe⟩ := hSub
+  obtain ⟨subCum, hTCT, hLe⟩ :=
+    proj_target_aux hWf poolKeys cap hTr c (fun _ hL => ⟨hL, rfl, rfl⟩) hCap
   have hEx := incentives_target_claim_trace_exact hKeysNd hTCT
   have hBd := incentives_target_claim_trace_bounded hTCT
-  refine ⟨subCum, hTCT, hEx.trans (hSumEq c), hLe, fun k hk => ?_⟩
+  refine ⟨subCum, hTCT, hEx.trans hSumEq, hLe, fun k hk => ?_⟩
   have hK := hBd (pubkeyToNat k)
   simpa only [pubkeyLedgerMap, pubkeyToNat_lt, natToPubkey_pubkeyToNat, hk, and_self, ↓reduceIte] using hK
 
-/-- **Headline Theorem 3 (Projection of Compiled `IncentivesModule.dispatch` Trace onto `ClaimTrace`):**
-    When every claim step on `cfg` targets the epoch pool `poolOf e` for an epoch `e < E` with
-    `epoch = e`, the compiled trace projects directly onto `TypedIncentivesSpecs.ClaimTrace`
-    and inherits `incentives_cumulative_issuance_bounded`. -/
-theorem compiled_inc_trace_projects_to_claimTrace {cfg : IncCfg} {c0 c : Chain} {cum E : Nat}
-    (hWf : cfg.WellFormed) (poolOf : Nat → Pubkey)
+private theorem sumTo_zero' (n : Nat) : sumTo (fun _ => 0) n = 0 := by
+  induction n with
+  | zero => rfl
+  | succ k ih => exact ih
+
+private theorem sumTo_bump' (f : Nat → Nat) (e p n : Nat) :
+    sumTo (fun x => if x = e then f e + p else f x) n = sumTo f n + if e < n then p else 0 := by
+  induction n with
+  | zero => rfl
+  | succ k ih =>
+    simp only [sumTo, ih]
+    by_cases hke : k = e
+    · subst hke
+      simp only [↓reduceIte, Nat.lt_irrefl, Nat.lt_add_one]
+      omega
+    · have hSh : e < k + 1 ↔ e < k := by omega
+      simp only [hke, ↓reduceIte, hSh]
+      omega
+
+private theorem claimTrace_total_eq_sumTo {cap minted : Nat → Nat} {E total : Nat}
+    (hCT : ClaimTrace cap E minted total) : total = sumTo minted E := by
+  induction hCT with
+  | genesis => exact (sumTo_zero' E).symm
+  | claim e payout _ he _ ih => simp only [sumTo_bump', ih, he, ↓reduceIte]
+
+private theorem proj_claim_aux {cfg : IncCfg} {c0 c : Chain} (hWf : cfg.WellFormed)
+    (E : Nat) (poolOf : Nat → Pubkey)
     (hInj : ∀ e1 e2, e1 < E → e2 < E → poolOf e1 = poolOf e2 → e1 = e2)
-    (hTr : CompiledIncTrace cfg c0 c cum)
-    (hEpochClaim : ∀ (c1 c2 : Chain) (pKey : Pubkey) (d : Nat),
-      CompiledIncStep cfg c1 c2 (some pKey) d →
-      ∃ e, e < E ∧ poolOf e = pKey ∧ (incPoolRecord c1 pKey).epoch.toNat = e) :
-    let cap := baseEpochMintNat cfg.initEpochMint.toNat cfg.rampStep.toNat cfg.terminalEpochMint.toNat
-    ClaimTrace cap E (fun e => if e < E then livePoolMinted cfg c (poolOf e) else 0) cum ∧
-    cum ≤ sumTo cap E ∧
-    sumTo cap E ≤ E * cfg.terminalEpochMint.toNat := by
-  have hCT : ClaimTrace
-      (baseEpochMintNat cfg.initEpochMint.toNat cfg.rampStep.toNat cfg.terminalEpochMint.toNat) E
-      (fun e => if e < E then livePoolMinted cfg c (poolOf e) else 0) cum := by
-    induction hTr with
-    | genesis hG =>
-      have hZ : (fun e => if e < E then livePoolMinted cfg c0 (poolOf e) else 0) = fun _ => 0 := by
+    (hTr : CompiledIncTrace cfg c0 c) :
+    ∀ (cEnd : Chain), IncPoolFrozen cfg c cEnd →
+      (∀ e, e < E → IncPoolLive cfg (poolOf e) cEnd →
+        (incPoolRecord cEnd (poolOf e)).epoch.toNat = e) →
+      ∃ subCum : Nat,
+        ClaimTrace (baseEpochMintNat cfg.initEpochMint.toNat cfg.rampStep.toNat cfg.terminalEpochMint.toNat)
+          E (fun e => if e < E then livePoolMinted cfg c (poolOf e) else 0) subCum ∧
+        subCum ≤ (splMintSupply c cfg.mintKey).toNat - (splMintSupply c0 cfg.mintKey).toNat := by
+  induction hTr with
+  | genesis hG =>
+    intro cEnd _ _
+    refine ⟨0, ?_, Nat.zero_le _⟩
+    have hZ : (fun e => if e < E then livePoolMinted cfg c0 (poolOf e) else 0) = fun _ => 0 := by
+      funext e
+      split
+      · exact hG.zeroMinted _
+      · rfl
+    rw [hZ]
+    exact .genesis
+  | @step c1 c2 hPre hSt ih =>
+    intro cEnd hFroz2 hEpEnd
+    obtain ⟨hC1, hPS1, hSup1⟩ := compiled_inc_trace_mint_cap_and_supply hWf hPre
+    obtain ⟨-, -, hFroz12, hDelta⟩ := step_preserves_state hWf hC1 hPS1 hSt
+    have hFroz1 := incPoolFrozen_trans hFroz12 hFroz2
+    obtain ⟨sub, hCT, hLe⟩ := ih cEnd hFroz1 hEpEnd
+    rcases hDelta with ⟨hSupEq, hAll⟩ | ⟨pKey, delta, hLive1, hAdd, hSup, hUpd, hOther⟩
+    · have hFun : (fun e => if e < E then livePoolMinted cfg c2 (poolOf e) else 0) =
+          (fun e => if e < E then livePoolMinted cfg c1 (poolOf e) else 0) := by
         funext e
         split
-        · exact hG.zeroMinted _
+        · exact hAll _
         · rfl
-      rw [hZ]
-      exact .genesis
-    | @step c1 c2 claimed? cum1 delta hPre hSt ih =>
-      have hPreSafe := (compiled_inc_trace_mint_cap_and_supply hWf hPre).2.1
-      cases hSt with
-      | @incDispatch metas sg ix sPost _ _ hB hNS hUniq hDisp hClm =>
-        cases claimed? with
-        | none =>
-          rcases hClm with ⟨rfl, -, hAll⟩
-          simpa only [hAll, Nat.add_zero] using ih
-        | some pKey =>
-          rcases hClm with ⟨hLive, hAdd, hSup, hUpd, hOther⟩
-          obtain ⟨e, he, hPEq, hEpEq⟩ :=
-            hEpochClaim c1 (commitTx c1 metas sg sPost) pKey delta
-              (.incDispatch hB hNS hUniq hDisp ⟨hLive, hAdd, hSup, hUpd, hOther⟩)
-          have hCapLe := (hPreSafe pKey hLive).2.1
-          rw [hEpEq] at hCapLe
-          have hLiveM : livePoolMinted cfg c1 pKey = (incPoolRecord c1 pKey).totalMinted.toNat := by
-            simp only [livePoolMinted, hLive.ownerProg, hLive.size, hLive.magic, hLive.cfgMatch,
-              and_self, ↓reduceIte]
-          have hBound : (if e < E then livePoolMinted cfg c1 (poolOf e) else 0) + delta ≤
-              baseEpochMintNat cfg.initEpochMint.toNat cfg.rampStep.toNat cfg.terminalEpochMint.toNat e := by
-            rw [ite_eq_left he, hPEq, hLiveM]
-            omega
-          have hStep := ih.claim e delta he hBound
-          have hFun : (fun x => if x < E then livePoolMinted cfg (commitTx c1 metas sg sPost) (poolOf x) else 0) =
-              (fun x => if x = e then (if e < E then livePoolMinted cfg c1 (poolOf e) else 0) + delta
-                else if x < E then livePoolMinted cfg c1 (poolOf x) else 0) := by
-            funext x
-            by_cases hxe : x = e
-            · subst hxe
-              rw [ite_eq_left rfl, ite_eq_left he, ite_eq_left he, hPEq, hUpd]
-            · rw [ite_eq_right hxe]
-              by_cases hxE : x < E
-              · rw [ite_eq_left hxE, ite_eq_left hxE]
-                exact hOther (poolOf x) fun hEq => hxe (hInj x e hxE he (hEq.trans hPEq.symm))
-              · rw [ite_eq_right hxE, ite_eq_right hxE]
-          rw [hFun]
-          exact hStep
-      | slotTick s' _ =>
-        have hFun : (fun e => if e < E then livePoolMinted cfg { c1 with slot := s' } (poolOf e) else 0) =
-            (fun e => if e < E then livePoolMinted cfg c1 (poolOf e) else 0) := by
-          funext e
-          split
-          · exact livePoolMinted_eq_of_accts_eq rfl
-          · rfl
-        rw [hFun, Nat.add_zero]
-        exact ih
-      | externalNonIncTx progId _ _ hOwn _ =>
-        have hFun : (fun e => if e < E then livePoolMinted cfg c2 (poolOf e) else 0) =
-            (fun e => if e < E then livePoolMinted cfg c1 (poolOf e) else 0) := by
-          funext e
-          split
-          · by_cases hO : (c1.acctOrEmpty (poolOf e)).owner = cfg.incProg ∨
-                (c2.acctOrEmpty (poolOf e)).owner = cfg.incProg
-            · exact livePoolMinted_eq_of_accts_eq (hOwn _ hO)
-            · simp only [livePoolMinted]
-              rw [ite_eq_right (fun h => hO (Or.inr h.1)), ite_eq_right (fun h => hO (Or.inl h.1))]
-          · rfl
-        rw [hFun, Nat.add_zero]
-        exact ih
-  obtain ⟨h1, h2⟩ := incentives_cumulative_issuance_bounded (fun _ => Nat.le_refl _) hCT
-  exact ⟨hCT, h1, h2⟩
+      rw [hFun, hSupEq]
+      exact ⟨sub, hCT, hLe⟩
+    · by_cases hEx : ∃ e, e < E ∧ poolOf e = pKey
+      · obtain ⟨e, he, hPEq⟩ := hEx
+        obtain ⟨hLiveEnd, hEpEq, -⟩ := hFroz1 pKey hLive1
+        have hEpE := hEpEnd e he (hPEq.symm ▸ hLiveEnd)
+        rw [hPEq, hEpEq] at hEpE
+        have hCapLe := (hPS1 pKey hLive1).2.1
+        rw [hEpE] at hCapLe
+        have hLiveM : livePoolMinted cfg c1 pKey = (incPoolRecord c1 pKey).totalMinted.toNat := by
+          simp only [livePoolMinted, hLive1.ownerProg, hLive1.size, hLive1.magic, hLive1.cfgMatch,
+            and_self, ↓reduceIte]
+        have hBound : (if e < E then livePoolMinted cfg c1 (poolOf e) else 0) + delta ≤
+            baseEpochMintNat cfg.initEpochMint.toNat cfg.rampStep.toNat cfg.terminalEpochMint.toNat e := by
+          rw [ite_eq_left he, hPEq, hLiveM]
+          omega
+        have hStep := hCT.claim e delta he hBound
+        have hFun : (fun x => if x < E then livePoolMinted cfg c2 (poolOf x) else 0) =
+            (fun x => if x = e then (if e < E then livePoolMinted cfg c1 (poolOf e) else 0) + delta
+              else if x < E then livePoolMinted cfg c1 (poolOf x) else 0) := by
+          funext x
+          by_cases hxe : x = e
+          · subst hxe
+            rw [ite_eq_left rfl, ite_eq_left he, ite_eq_left he, hPEq, hUpd]
+          · rw [ite_eq_right hxe]
+            by_cases hxE : x < E
+            · rw [ite_eq_left hxE, ite_eq_left hxE]
+              exact hOther (poolOf x) fun hEq => hxe (hInj x e hxE he (hEq.trans hPEq.symm))
+            · rw [ite_eq_right hxE, ite_eq_right hxE]
+        rw [hFun]
+        exact ⟨sub + delta, hStep, by omega⟩
+      · have hFun : (fun x => if x < E then livePoolMinted cfg c2 (poolOf x) else 0) =
+            (fun x => if x < E then livePoolMinted cfg c1 (poolOf x) else 0) := by
+          funext x
+          by_cases hxE : x < E
+          · rw [ite_eq_left hxE, ite_eq_left hxE]
+            exact hOther (poolOf x) fun hEq => hEx ⟨x, hxE, hEq⟩
+          · rw [ite_eq_right hxE, ite_eq_right hxE]
+        rw [hFun]
+        exact ⟨sub, hCT, by omega⟩
 
-/-- Any compiled `IncentivesModule.dispatch` trace with zero cumulative minted (`cum = 0`)
-    keeps every pool's `livePoolMinted` at `0` and directly inhabits `TypedIncentivesSpecs.ClaimTrace`. -/
-theorem compiled_inc_trace_zero_claims_projects_to_claimTrace {cfg : IncCfg} {c0 c : Chain} {E : Nat}
-    (poolOf : Nat → Pubkey) (hTr : CompiledIncTrace cfg c0 c 0) :
+/-- **Headline Theorem 3 (Direct Trace Projection of Compiled `IncentivesModule.dispatch` onto `ClaimTrace`):**
+    For ANY injective epoch-pool family `poolOf : Nat → Pubkey` on `e < E` whose live pools at the
+    final state `c` have `epoch = e`, the compiled trace projects DIRECTLY onto
+    `TypedIncentivesSpecs.ClaimTrace` (with zero universal quantification over unrelated chains or
+    steps!) and inherits `incentives_cumulative_issuance_bounded`. -/
+theorem compiled_inc_trace_projects_to_claimTrace {cfg : IncCfg} {c0 c : Chain} {E : Nat}
+    (hWf : cfg.WellFormed) (poolOf : Nat → Pubkey)
+    (hInj : ∀ e1 e2, e1 < E → e2 < E → poolOf e1 = poolOf e2 → e1 = e2)
+    (hEp : ∀ e, e < E → IncPoolLive cfg (poolOf e) c → (incPoolRecord c (poolOf e)).epoch.toNat = e)
+    (hTr : CompiledIncTrace cfg c0 c) :
     let cap := baseEpochMintNat cfg.initEpochMint.toNat cfg.rampStep.toNat cfg.terminalEpochMint.toNat
-    ClaimTrace cap E (fun e => if e < E then livePoolMinted cfg c (poolOf e) else 0) 0 := by
-  have hAllZero : ∀ {c' : Chain} {cum : Nat}, CompiledIncTrace cfg c0 c' cum → cum = 0 →
-      ∀ k, livePoolMinted cfg c' k = 0 := by
-    intro c' cum hT
-    induction hT with
-    | genesis hG => exact fun _ k => hG.zeroMinted k
-    | @step c1 c2 claimed? cum1 delta _ hSt ih =>
-      intro hSum k
-      have hC1 : cum1 = 0 := by omega
-      have hD : delta = 0 := by omega
-      have ih0 := ih hC1
-      cases hSt with
-      | incDispatch _ _ _ _ hClm =>
-        cases claimed? with
-        | none => exact (hClm.2.2 k).trans (ih0 k)
-        | some pKey =>
-          by_cases hk : k = pKey
-          · subst hk
-            rw [hClm.2.2.2.1, ih0 k, hD]
-          · exact (hClm.2.2.2.2 k hk).trans (ih0 k)
-      | slotTick _ _ => exact (livePoolMinted_eq_of_accts_eq rfl).trans (ih0 k)
-      | externalNonIncTx _ _ _ hOwn _ =>
-        by_cases hO : (c1.acctOrEmpty k).owner = cfg.incProg ∨ (c2.acctOrEmpty k).owner = cfg.incProg
-        · exact (livePoolMinted_eq_of_accts_eq (hOwn k hO)).trans (ih0 k)
-        · simp only [livePoolMinted]
-          rw [ite_eq_right fun h => hO (Or.inr h.1)]
-  have hFun : (fun e => if e < E then livePoolMinted cfg c (poolOf e) else 0) = fun _ => 0 := by
-    funext e
-    split
-    · exact hAllZero hTr rfl _
-    · rfl
-  rw [hFun]
-  exact .genesis
+    ∃ subCum : Nat,
+      ClaimTrace cap E (fun e => if e < E then livePoolMinted cfg c (poolOf e) else 0) subCum ∧
+      subCum = sumTo (fun e => if e < E then livePoolMinted cfg c (poolOf e) else 0) E ∧
+      subCum ≤ (splMintSupply c cfg.mintKey).toNat - (splMintSupply c0 cfg.mintKey).toNat ∧
+      subCum ≤ sumTo cap E ∧
+      sumTo cap E ≤ E * cfg.terminalEpochMint.toNat := by
+  obtain ⟨subCum, hCT, hLe⟩ := proj_claim_aux hWf E poolOf hInj hTr c (fun _ hL => ⟨hL, rfl, rfl⟩) hEp
+  obtain ⟨h1, h2⟩ := incentives_cumulative_issuance_bounded (fun _ => Nat.le_refl _) hCT
+  exact ⟨subCum, hCT, claimTrace_total_eq_sumTo hCT, hLe, h1, h2⟩
 
 end Percolator.Verify.TypedIncSafetyTrace
 

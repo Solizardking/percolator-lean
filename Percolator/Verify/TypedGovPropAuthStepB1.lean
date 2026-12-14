@@ -111,11 +111,11 @@ private theorem createProp_post_passed_zero {input : Ptr} {s s' : SvmState}
     all_goals exact hDisjOff _ _ (by decide) (by decide) w
   exact hEq.trans hP0
 
-theorem op3_prop_auth_step {cfg : GovRealmCfg} {c : Chain} {metas : List TxAccMeta}
+theorem op3_prop_auth_step {cfg : GovRealmCfg} {c0 c : Chain} {metas : List TxAccMeta}
     {sg : List Pubkey} {ix : ByteArray} {sPost : SvmState}
-    (hInv : PropAuthInv cfg c) (hB : AgaveTxBounds c metas sg ix)
+    (hInv : PropAuthInv cfg c0 c) (hB : AgaveTxBounds c metas sg ix)
     (hOk : handleCreateProposal ACC_MEM_LO (serializeTx c metas sg ix cfg.govProg) = .ok () sPost) :
-    PropAuthInv cfg (commitTx c metas sg sPost) ∧ VetoTerminalStep cfg c (commitTx c metas sg sPost) := by
+    PropAuthInv cfg c0 (commitTx c metas sg sPost) ∧ VetoTerminalStep cfg c (commitTx c metas sg sPost) := by
   have hOkOrig := hOk
   have hLo : 41 ≤ (serializeTx c metas sg ix cfg.govProg).stackSp.toNat :=
     show 41 ≤ STACK_MEM_HI.toNat by decide

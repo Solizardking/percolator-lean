@@ -28,7 +28,8 @@ theorem op5_allocRecord_safety_step {cfg : IncCfg} {c : Chain} {metas : List TxA
     (∀ k, livePoolMinted cfg c' k = livePoolMinted cfg c k) ∧
     (∀ chkKey ownerKey, IncChkLive cfg chkKey ownerKey c →
       (c'.acctOrEmpty chkKey).owner = (c.acctOrEmpty chkKey).owner ∧
-      (c'.acctOrEmpty chkKey).data = (c.acctOrEmpty chkKey).data) := by
+      (c'.acctOrEmpty chkKey).data = (c.acctOrEmpty chkKey).data) ∧
+    IncPoolFrozen cfg c c' := by
   unfold handleAllocRecord at hOk
   obtain ⟨⟨payer, record, sysProg, progId, size, lamports, buf⟩, mid, hPref, hTail⟩ := (bind_ok_iff ..).mp hOk
   have hMidHand : mid.cpiHandler = defaultCpiHandler :=
@@ -145,7 +146,7 @@ theorem op5_allocRecord_safety_step {cfg : IncCfg} {c : Chain} {metas : List TxA
     by
       unfold splMintSupply
       rw [hMint'.2],
-    fun k hk => ?_, fun k => ?_, fun chkKey ownerKey hChk => ?_⟩
+    fun k hk => ?_, fun k => ?_, fun chkKey ownerKey hChk => ?_, fun k hL => ?_⟩
   · by_cases h1k : (metas[1]'h1lt).key = k
     · exact absurd (h1k ▸ hk) hNotPool1
     · have hS := hSameOf k h1k
@@ -162,6 +163,8 @@ theorem op5_allocRecord_safety_step {cfg : IncCfg} {c : Chain} {metas : List TxA
       simp only [livePoolMinted, incPoolRecord, hS.1, hS.2]
       rfl
   · exact hSameOf chkKey (fun e => Nat.noConfusion ((e ▸ hSz1).symm.trans hChk.size))
+  · have hEq := hSameOf k (fun e => Nat.noConfusion ((e ▸ hSz1).symm.trans hL.size))
+    exact incPoolFrozen_at_of_owner_data hL hEq.1 hEq.2
 
 end Percolator.Verify.TypedIncStepB
 

@@ -108,7 +108,8 @@ theorem op4_applyGov_safety_step {cfg : IncCfg} {c : Chain} {metas : List TxAccM
     (∀ k, livePoolMinted cfg c' k = livePoolMinted cfg c k) ∧
     (∀ k, (c.acctOrEmpty k).data.size = 160 ∨ (c'.acctOrEmpty k).data.size = 160 →
       (c'.acctOrEmpty k).owner = (c.acctOrEmpty k).owner ∧
-      (c'.acctOrEmpty k).data = (c.acctOrEmpty k).data) := by
+      (c'.acctOrEmpty k).data = (c.acctOrEmpty k).data) ∧
+    IncPoolFrozen cfg c c' := by
   rw [handleApplyGov_eq] at hOk
   obtain ⟨r, sMid, hPre, hTail⟩ := (bind_ok_iff ..).mp hOk
   rcases r with ⟨cfgA, propA, targetA, progId, actionKind, targetKind, newValue, proposalId,
