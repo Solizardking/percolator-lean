@@ -1,5 +1,7 @@
 import Percolator.Verify.TypedCoreOwnerScopedNi
 import Percolator.Verify.TypedCoreExactRules
+import Percolator.Verify.TypedCoreLiveOpsDischarge
+import LeanSVM.Verify.OwnerNiAuto
 
 /-!
 Per-op open-portfolio rule deltas across all 21 Core operations.
@@ -91,11 +93,9 @@ theorem openPortfolio_externalTx_delta
     (step : AgaveExternalIxStep ext w.isOffCurve (fun k => k = w.vaultKey) w.allowedSigners c post)
     (lookup : c.accts key = some before) (owned : before.owner = w.progId) :
     ∃ after, post.accts key = some after ∧ LamportCreditOnly before after ∧
-      after = {before with lamports := after.lamports} := by
-  obtain ⟨lamports, monotone, committed⟩ :=
-    ProgramAgaveStep.externalTx_preserves_progOwned ne step lookup owned
-  exact ⟨{before with lamports := lamports}, committed,
-    ⟨rfl, rfl, UInt64.le_iff_toNat_le.mpr monotone⟩, rfl⟩
+      after = {before with lamports := after.lamports} :=
+  let ⟨after, hPost, hCred, hEq⟩ := OwnerNiAuto.externalTx_lamportCreditOnly ne step lookup owned
+  ⟨after, hPost, ⟨hCred.1, hCred.2.1, hCred.2.2.2.2⟩, hEq⟩
 
 /-- Every foreign-program transaction preserves an open portfolio and its exact authority. -/
 theorem OpenPortfolioAt.of_external
@@ -407,20 +407,8 @@ theorem readonly_portfolio_stutter
     {c : AccountDb} {pid key : Pubkey} {metas : List TxAccMeta} {sg : List Pubkey}
     {ix : ByteArray} {cpi : VerifyCpiHandler}
     (readonly : ∀ m ∈ metas, m.isWritable = true → m.key ≠ key) :
-    (executeChainTxnWithCpi c pid Core.dispatch metas sg ix cpi).accts key = c.accts key := by
-  unfold executeChainTxnWithCpi
-  dsimp only
-  cases run : Core.dispatch ACC_MEM_LO (serializeTxWithCpi c metas sg ix pid cpi) with
-  | err _ _ => rfl
-  | ok value post =>
-    cases value
-    refine commitTx_readOnly_eq c metas sg post ?_
-    unfold metaIsWritable
-    apply Bool.eq_false_iff.mpr
-    intro writable
-    obtain ⟨m, member, both⟩ := List.any_eq_true.mp writable
-    obtain ⟨keyEq, writeEq⟩ := Bool.and_eq_true_iff.mp both
-    exact readonly m member writeEq (eq_of_beq keyEq)
+    (executeChainTxnWithCpi c pid Core.dispatch metas sg ix cpi).accts key = c.accts key :=
+  OwnerNiAuto.executeChainTxnWithCpi_readOnly_eq c pid Core.dispatch metas sg ix cpi readonly
 
 /-- The Core read-only route transports an open portfolio even when its owner signs elsewhere. -/
 theorem openPortfolio_readonly_delta
@@ -3987,16 +3975,6 @@ private theorem openMatcherAuthorization
     cases Option.some.inj hl
     exact enabled
 
-private theorem ownerSetupClock {α : Type} {k : UInt64 → SolanaM α} {r : α} {s s' : SvmState}
-    (room : StackRoom s 41) (h : (Percolator.Core.Kernels.getClockSlot >>= k) s = .ok r s') :
-    ∃ mid, mid.cpiHandler = s.cpiHandler ∧ mid.callerProgramId = s.callerProgramId ∧
-      SymExec.SymFrame (fun _ => False) s mid ∧ StackStep s mid 40 ∧ k s.slot mid = .ok r s' := by
-  obtain ⟨slot, mid, clock, rest⟩ := (bind_ok_iff ..).mp h
-  obtain ⟨rfl, stack, mem, slotEq⟩ := getClockSlot_stepB room clock
-  have run := (kernelClock_iff ..).mp clock
-  exact ⟨mid, SvmMetaPres.getClockSlot.cpiHandler run, SvmMetaPres.getClockSlot.callerProgramId run,
-    ⟨mem, stack.2, slotEq⟩, stack, rest⟩
-
 open LeanSVM.Input LeanSVM.CPI FrameAuto HandlerAuto TxCommitAuto CpiInvokeAuto in
 theorem openMatcherSetup {α : Type} {s t : SvmState} {r : α} {k8 : UInt8} {lp a0 a1 a2 seq : Ptr}
     {f : Ptr → Ptr → Ptr → SolanaM α} (hSp : s.stackSp = STACK_MEM_HI)
@@ -4025,27 +4003,9 @@ theorem openMatcherSetup {α : Type} {s t : SvmState} {r : α} {k8 : UInt8} {lp 
       TypedTradeWire3.MemBelowBoundOr STACK_MEM_HI.toNat s u (fun _ => False) ∧ u.readU8 (reqBuf + 0) = 2 ∧
       u.readU64 (ctxBuf + 8) = a1 ∧ u.readU64 (ctxBuf + 24) = mktArr ∧ u.readU64 (ctxBuf + 32) = reqBuf ∧
       u.readU64 (ctxBuf + 40) = k8.toUInt64 := by
-  have hRoom : StackRoom s 576 := by
-    rw [StackRoom, hSp]
-    decide
-  svm_symexec h using [ownerSetupClock]
-  have hsp : s₁₆.stackSp = ctxBuf ∧ s₁₆.cpiHandler = s₁.cpiHandler := by
-    subst_vars
-    exact ⟨rfl, rfl⟩
-  refine ⟨mktArr, reqBuf, ctxBuf, s₁₆, h, hsp.1, hsp.2.trans hgetClockSlot,
-    ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  rotate_left 4
-  · rw [← hSp]
-    change SymExec.MemBelowBoundOr _ _ _ _
-    svm_frame_close
-  all_goals try svm_frame_close
-  all_goals
-    have e2 : s₂.stackSp.toNat = mktArr.toNat := congrArg (fun t => t.stackSp.toNat) hs₂
-    have e3 : s₃.stackSp.toNat = reqBuf.toNat := congrArg (fun t => t.stackSp.toNat) hs₃
-    have h1 := hSp ▸ hF₁.spLe
-    have h2 := hstack.1
-    rw [hsp.1, hSp] at h2
-    omega
+  obtain ⟨mktArr, reqBuf, ctxBuf, u, h1, h2, h3, h4, h5, h6, h7, h8, h9, _, h10, h11, h12, h13⟩ :=
+    TypedCoreLiveOpsDischarge.FinancialTrade.op23_setup' hSp h
+  exact ⟨mktArr, reqBuf, ctxBuf, u, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13⟩
 
 theorem matcherTailBindings {α : Type} {s t : SvmState} {r : α} {mc seq a0 mktArr k a3 a4 b0 ctxBuf : Ptr}
     {f : Ptr → SolanaM α} (hRoom : StackRoom s 80) (hCtx : s.stackSp.toNat + 256 = ctxBuf.toNat)
@@ -4071,15 +4031,8 @@ theorem matcherTailBindings {α : Type} {s t : SvmState} {r : α} {mc seq a0 mkt
     ∃ argsBuf u, f argsBuf u = .ok r t ∧ u.stackSp.toNat = argsBuf.toNat ∧ argsBuf.toNat + 336 = ctxBuf.toNat ∧
       MemBelowBoundOr (ctxBuf.toNat + 40) s u (fun _ => False) ∧
       u.readU64 (ctxBuf + 0) = b0 ∧ u.readU64 (ctxBuf + 16) = mc ∧ u.readU64 (ctxBuf + 8) = mktArr ∧
-      u.readU64 (ctxBuf + 24) = k ∧ u.readU64 (ctxBuf + 32) = argsBuf := by
-  svm_symexec h using [validateMatcherHeader]
-  have hSp : s₁₃.stackSp = argsBuf ∧ s₆.stackSp.toNat = freshCtx.toNat := by
-    subst_vars
-    exact ⟨rfl, rfl⟩
-  refine ⟨hreq.1.1, hreq.1.2, hreq.2, argsBuf, s₁₃, h, by rw [hSp.1], by omega, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · change SymExec.MemBelowBoundOr _ _ _ _
-    svm_frame_close
-  all_goals svm_frame_close
+      u.readU64 (ctxBuf + 24) = k ∧ u.readU64 (ctxBuf + 32) = argsBuf :=
+  TypedCoreLiveOpsDischarge.FinancialTrade.op23_tail_ext hRoom hCtx hHi h
 
 structure OpenMatcherCtx {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey}
     {ix : ByteArray} {progId : Pubkey} (hB : AgaveTxBounds c metas signers ix) (sPost : SvmState) where
@@ -4129,128 +4082,15 @@ theorem openMatcherPrefix
     (hRun : handleTradeWithMatcher ACC_MEM_LO
       (serializeTxWithCpi c metas signers ix progId hCpi) = .ok () sPost) :
     Nonempty (OpenMatcherCtx (progId := progId) hB sPost) := by
-  have valid : ValidSerializedInput (serializeTxWithCpi c metas signers ix progId hCpi) ACC_MEM_LO
-      (fullBundle hB progId).specs (UInt64.ofNat ix.size) := (fullBundle hB progId).validInputWithCpi hCpi
-  have hSpLen : (fullBundle hB progId).specs.length = metas.length := txAccSpecs_length c metas signers
-  unfold handleTradeWithMatcher at hRun
-  svm_symexec hRun
-  cases valid.parseIxOnly_valid.symm.trans hparse
-  unfold TradeWithMatcherPrefixAccs.unpack unpack6 at hRun
-  rw [bind_assoc] at hRun
-  svm_peel_prefix hRun with valid
-  dsimp only at hRun hreq_1 hreq_2
-  svm_symexec hRun 32 using [pubkeyIsZero]
-  cases (valid.nextCursor_at (by omega)).symm.trans hcursor
-  generalize hK8 : (serializeTxWithCpi c metas signers ix progId hCpi).readU8
-    (afterAccsPtr ACC_MEM_LO (fullBundle hB progId).specs + 8 + 1) = k8 at hreq_1 hreq_2 hreq_3 hreq_6 hRun
-  simp only [serializeTxWithCpi_readU8, serializeTxWithCpi_readU32, serializeTxWithCpi_readU64,
-    serializeTxWithCpi_readPubkey, serializeTxWithCpi_accOwner, serializeTxWithCpi_mem] at *
-  have hk1Nat : 1 ≤ k8.toUInt64.toNat := UInt64.le_iff_toNat_le.mp hreq_1.1
-  have hk8Nat : k8.toUInt64.toNat ≤ 8 := UInt64.le_iff_toNat_le.mp hreq_1.2
-  have hIxFit : 2 + k8.toUInt64.toNat * 18 ≤ ix.size := by
-    have hEn := UInt64.le_iff_toNat_le.mp hreq_3
-    have hB2 := hB.2.1
-    u64_arith
+  obtain ⟨k8, mcAcct, mktArr, _, ctxBuf, argsBuf, _, _, settlePre, ctx, hIxFit, hSp5600, hC0, hC2⟩ :=
+    TypedCoreLiveOpsDischarge.FinancialTrade.matcher_prefix_ext hB hPol hRun
   have hkByte : k8 = TxBuilderAuto.byteArrayReadU8 ix 1 := by
-    have fit : 1 < ix.size := by
-      have enough := UInt64.le_iff_toNat_le.mp hreq.2
-      u64_arith
-    exact hK8.symm.trans (ChainLiveness.serializeTx_ix_readU8 c metas signers ix progId hB 1 fit)
-  have hB1 := hB.1
-  have hNLe := UInt64.le_iff_toNat_le.mp hreq_2
-  simp only [hSpLen, UInt64.toNat_add, UInt64.toNat_ofNat', UInt64.reduceToNat, Nat.reducePow] at hNLe
-  have hMLen : 6 + k8.toUInt64.toNat ≤ metas.length := by omega
-  let programSlot : Fin metas.length := ⟨4, by omega⟩
-  let contextSlot : Fin metas.length := ⟨5, by omega⟩
-  let b := fullBundle hB progId
-  have canonical (i : Fin metas.length) := nonDup_of_marker_above hB progId i.isLt (s := b.sPre) fun _ _ => rfl
-  have dex : Owned b ⟨0, by omega⟩ Dex.size MAGIC_DEX :=
-    .of_checks (canonical ⟨0, by omega⟩ h_nd_0) (by decide) hrequireWritable howned howned_1 howned_2
-  have taker : Owned b ⟨1, by omega⟩ PflOff.size MAGIC_PORTFOLIO :=
-    .of_checks (canonical ⟨1, by omega⟩ h_nd_1) (by decide) hrequireWritable_1 howned_3 howned_1_1 howned_2_1
-  have lp : Owned b ⟨3, by omega⟩ PflOff.size MAGIC_PORTFOLIO :=
-    .of_checks (canonical ⟨3, by omega⟩ h_nd_3) (by decide) hrequireWritable_2 howned_4 howned_1_2 howned_2_2
-  have hNd4 := canonical programSlot h_nd_4
-  have hNd5 := canonical contextSlot h_nd_5
-  have hProg4Ne : b.key programSlot ≠ progId := fun hEq =>
-    hkeyNe_1 ((b.lift_read_keyPtr hNd4).trans (hEq.trans b.lift_progId.symm))
-  obtain ⟨h5Ge, h5NW, hI5⟩ := b.slot_info hNd5
-  have hMcSz : 16 + k8.toUInt64.toNat * 16 ≤ (b.acct contextSlot).data.size := by
-    have fit : _ ≤ (UInt64.ofNat (b.acct contextSlot).data.size).toNat :=
-      UInt64.le_iff_toNat_le.mp (hI5.2.2.2.2.1 ▸ hreq_6)
-    u64_arith
-  obtain ⟨mcAcct, hMcSome⟩ : ∃ a, c.accts (b.key contextSlot) = some a :=
-    Option.ne_none_iff_exists'.mp fun h => by simp [TxSlotBundle.acct, Chain.acctOrEmpty, h] at hMcSz
-  dsimp only [contextSlot] at h5Ge h5NW hMcSz
-  have hMcOwnEq : mcAcct.owner = b.key programSlot := by
-    rw [← show b.acct contextSlot = mcAcct from AgaveAuto.acctOrEmpty_eq_of_lookup hMcSome, ← hI5.2.2.1,
-      ← b.lift_read_keyPtr hNd4]
-    exact hkey_4
-  rw [hSpLen] at hRun
-  have hStackLt : STACK_MEM_HI.toNat < ACC_MEM_LO.toNat := by decide
-  have hHiVal : STACK_MEM_HI.toNat = 0x300000000 := by decide
-  obtain ⟨mktArr, reqBuf, ctxBuf, sBefore, hBody, hBefSp, hBefHdl, hCtxLo, hCtxReq, hReqMkt, hMktHi,
-    hBefMem, hReq, hBefC1, hBefC3, hBefC4, hBefC5⟩ := openMatcherSetup (h := hRun) rfl
-  obtain ⟨afterMkts, sPrepCpi, hPrep, hBody⟩ := (bind_ok_iff ..).mp hBody
-  obtain ⟨hPrepSp, hPrepHdl, hPrepOut, rfl, hPrepMkts⟩ :=
-    prepMatcherOffersLoop_spec hB progId (i := 0) (k := k8.toUInt64) (Nat.zero_le _) hk8Nat hMLen
-      hCtxReq hReqMkt hMktHi (fun x hx => hBefMem x (not_or_intro (by omega) id)) hBefC1 hBefC3 hBefC4 hBefC5 hPrep
-  have hPSp := congrArg UInt64.toNat (hPrepSp.trans hBefSp)
-  have hPrepMem : MemStackOr b.sPre sPrepCpi (b.inDirtySlots []) :=
-    fun x hx => (hPrepOut x (.inr (.inl (Nat.le_trans hMktHi (Nat.le_of_not_lt fun h => hx (Or.inl h)))))).trans
-      (hBefMem x fun h => hx (h.imp_right False.elim))
-  have hPrepReq : sPrepCpi.mem reqBuf = 2 :=
-    (hPrepOut _ (Or.inl (by omega))).trans (by simpa only [SvmState.readU8, UInt64.add_zero] using hReq)
-  obtain ⟨afterCpi, hTail, hCpiWit, hCpiSp', hAfterMem, hAfterStack, hNotSpl⟩ : ∃ sAfter,
-      (_ : SolanaM Unit) sAfter = .ok () sPost ∧
-      ((∃ extra : AccountView, cpiCallMatcher (b.slotPtr 4) (b.slotPtr 5) extra (b.slotPtr 3) reqBuf
-          (((32 + k8.toUInt64 * 48) <<< 8) ||| 3) sPrepCpi = .ok () sAfter) ∨
-        cpiCallMatcher (b.slotPtr 4) (b.slotPtr 5) 0 0 reqBuf (((32 + k8.toUInt64 * 48) <<< 8) ||| 1) sPrepCpi =
-          .ok () sAfter) ∧
-      sAfter.stackSp = sPrepCpi.stackSp - 256 ∧ MemStackOr b.sPre sAfter (b.inDirtySlots [5]) ∧
-      (∀ p len, CallerStackWindow sPrepCpi p len → AccMemUnchanged sPrepCpi sAfter p len) ∧
-      b.key programSlot ≠ splTokenProgId := by
-    rcases TypedTradeAndLiqSpecs.ifRun hBody with ⟨hExtra, hBody⟩ | ⟨_, hBody⟩
-    · svm_symexec hBody using [@isNonDupAcc]
-      obtain ⟨⟨⟩, sAfter, hBr, hJp⟩ := (bind_ok_iff ..).mp hBody
-      have h6k := UInt64.le_iff_toNat_le.mp hExtra
-      simp only [UInt64.toNat_add, UInt64.toNat_ofNat', UInt64.reduceToNat, Nat.reducePow] at h6k
-      refine ⟨sAfter, hJp, Or.inl ⟨_, hBr⟩, ?_⟩
-      rw [Percolator.Verify.TypedTradeAndLiqSpecs.matcherCpi_three] at hBr
-      have hNdExtra := nonDup_of_marker_above hB progId (j := 6 + k8.toUInt64.toNat) (by omega)
-        (fun x hx => hPrepMem x (by
-          rintro (hStk | ⟨j, hjM, _, _⟩)
-          · omega
-          · cases hjM)) (by assumption)
-      exact matcherCall_spec programSlot contextSlot ⟨6 + k8.toUInt64.toNat, by omega⟩ ⟨3, by omega⟩
-        (Or.inr ⟨rfl, ⟨hNdExtra, rfl⟩, lp.nd, rfl⟩) hNd4 hNd5 hPol (hPrepHdl.trans hBefHdl) (by omega) (by omega)
-        (by omega) hPrepReq (packedLen_pos hk8Nat (by decide)) hPrepMem hBr
-    · obtain ⟨⟨⟩, sAfter, hBr, hJp⟩ := (bind_ok_iff ..).mp hBody
-      refine ⟨sAfter, hJp, Or.inr hBr, ?_⟩
-      rw [Percolator.Verify.TypedTradeAndLiqSpecs.matcherCpi_single] at hBr
-      exact matcherCall_spec programSlot contextSlot contextSlot contextSlot (Or.inl rfl) hNd4 hNd5 hPol
-        (hPrepHdl.trans hBefHdl) (by omega) (by omega) (by omega) hPrepReq (packedLen_pos hk8Nat (by decide))
-        hPrepMem hBr
-  have hAfterSpN : afterCpi.stackSp.toNat + 256 = ctxBuf.toNat := by
-    have : (256 : UInt64).toNat = 256 := rfl
-    rw [hCpiSp', hPrepSp, hBefSp, u64_sub_toNat_noWrap (by omega)]
-    omega
-  obtain ⟨_, _, _, argsBuf, settlePre, hTail, hSettleSp, hArgsCtx, hSettleStack,
-    hSettleC0, hSettleC2, hSettleC1, hSettleC3, hSettleC4⟩ :=
-    matcherTailBindings ⟨by omega, by omega⟩ hAfterSpN (by omega) hTail
-  have hSettleMemPre : MemStackOr b.sPre settlePre (b.inDirtySlots [5]) :=
-    AgaveAuto.CpiFrame.append hAfterMem (hSettleStack.to_memStackOr (by omega))
-  have hSettleMktArr : ∀ j : Nat, j < k8.toUInt64.toNat →
-      settlePre.readU64 (mktArr + UInt64.ofNat (j * 8)) = b.slotPtr (6 + j) := fun j hj => by
-    have hmb := u64_add_ofNat_toNat_noWrap (a := mktArr) (k := j * 8) (by omega)
-    refine (readU64_eq_of_mem_agree (by omega) fun x hx => ?_).trans (hPrepMkts j (Nat.zero_le _) hj).2.1
-    unfold inSpanNat at hx
-    exact (hSettleStack x (not_or_intro (by omega) id)).trans
-      (hAfterStack mktArr 64 ⟨by omega, hMktHi⟩ x (show inSpanNat mktArr 64 x from ⟨by omega, by omega⟩)).symm
-  exact ⟨⟨k8, hkByte, hk1Nat, hk8Nat, hIxFit, hMLen, dex, taker, lp, hNd5, hMcSz, hProg4Ne,
-    mcAcct, hMcSome, hMcOwnEq, mktArr, ctxBuf, argsBuf, settlePre, by omega, by omega, hMktHi,
-    by omega, by omega, by omega, hSettleMemPre, hSettleC0, hSettleC1, hSettleC2, hSettleC3, hSettleC4,
-    fun j hj => (hPrepMkts j (Nat.zero_le _) hj).2.2, hSettleMktArr, hTail⟩⟩
+    have h1 : 1 < ix.size := by omega
+    exact ctx.hkByte.trans (ChainLiveness.serializeTx_ix_readU8 c metas signers ix progId hB 1 h1)
+  exact ⟨⟨k8, hkByte, ctx.hk1Nat, ctx.hk8Nat, hIxFit, ctx.hMLen, ctx.dex, ctx.taker, ctx.lp, ctx.hNd5,
+    ctx.hMcSz, ctx.hProg4Ne, mcAcct, ctx.hMcSome, ctx.hMcOwnEq, mktArr, ctxBuf, argsBuf, settlePre,
+    ctx.hArgsFit, ctx.hCtxMkt, ctx.hMktHi, ctx.hSpLo, hSp5600, ctx.hSpHi, ctx.hSettleMemPre,
+    hC0, ctx.hSettleC1, hC2, ctx.hSettleC3, ctx.hSettleC4, ctx.mkts, ctx.hSettleMktArr, ctx.hTail⟩⟩
 
 theorem open_matcher_other_delta
     {w : TypedWorld} {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey}
@@ -4347,6 +4187,8 @@ private theorem ownersKept_lift {d m l r : Ptr} {s t : SvmState} {k : Nat}
     (fun hit => hit.elim (Or.inr ∘ Or.inl) (Or.inr ∘ Or.inr ∘ Or.inl))),
     frame.stack, own, congrArg PortfolioHeader.owner other⟩
 
+open TypedCoreLiveOpsDischarge.FinancialTrade
+
 private theorem ownerFindLeg {s t : SvmState} {α : Type} {p mid : Ptr}
     {f : UInt64 → SolanaM α} {a : α}
     (run : (findLegLoop p mid 0 >>= f) s = .ok a t) :
@@ -4355,20 +4197,7 @@ private theorem ownerFindLeg {s t : SvmState} {α : Type} {p mid : Ptr}
   obtain ⟨rfl, found⟩ := findLegLoop_spec p mid 0 i s u find
   exact ⟨i, found, rest⟩
 
-private theorem ownerOracle {s t : SvmState} {α : Type} {m cur : Ptr}
-    {f : Unit → SolanaM α} {a : α}
-    (run : (checkOracleFresh m cur >>= f) s = .ok a t) : f () s = .ok a t := by
-  have pureOracle : PureM (checkOracleFresh m cur) := checkOracleFresh_pure m cur
-  obtain ⟨_, _, next⟩ := SvmPeel.bind_pureM_ok (hm := ⟨pureOracle⟩) run
-  exact next
-
-private theorem ownerOracleIte {s t : SvmState} {α : Type} {m cur : Ptr}
-    {condition : Prop} [Decidable condition] {f : Unit → SolanaM α} {a : α}
-    (run : (if condition then checkOracleFresh m cur >>= f else f ()) s = .ok a t) :
-    f () s = .ok a t := by
-  split at run
-  · exact ownerOracle run
-  · exact run
+private abbrev ownerOracleIte := @TypedCoreLiveOpsDischarge.FinancialTrade.oracle_ite
 
 private structure OwnerQuad where
   d : Ptr
@@ -4508,29 +4337,6 @@ private theorem ownerClock {α : Type} {f : UInt64 → SolanaM α} {a : α} {s t
   obtain ⟨rfl, stack, mem, slotEq⟩ := getClockSlot_stepB room clock
   exact ⟨u, ⟨mem, stack.2, slotEq⟩, stack, rest⟩
 
-private theorem ownerPostAdl {q oi raw result : UInt64} {s t : SvmState}
-    (low : 8 ≤ s.stackSp.toNat) (high : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
-    (run : postAdlRawAddU64 q oi raw s = .ok result t) :
-    SymExec.SymFrame (fun _ => False) s t ∧ StackStep s t 8 := by
-  have room : StackRoom s 8 := ⟨low, high⟩
-  svm_symexec +split run using [postAdlRawAddU64]
-  all_goals first | exact ownerRuleOf (.of_eq hpost _ _) | exact ownerRuleOf (by svm_step_compose)
-
-private theorem ownerMargin {eff mark bps result : UInt64} {s t : SvmState}
-    (low : 16 ≤ s.stackSp.toNat) (high : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
-    (run : computeMarginReq eff mark bps s = .ok result t) :
-    SymExec.SymFrame (fun _ => False) s t ∧ StackStep s t 16 := by
-  have room : StackRoom s 16 := ⟨low, high⟩
-  svm_symexec +split run using [computeMarginReq]
-  all_goals first | exact ownerRuleOf (.of_eq hpost _ _) | exact ownerRuleOf (by svm_step_compose)
-
-private theorem ownerSideCap {oi marketRaw legRaw qty result : UInt64} {s t : SvmState}
-    (low : 16 ≤ s.stackSp.toNat) (high : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
-    (run : sideCapAndRedU64 oi marketRaw legRaw qty s = .ok result t) :
-    SymExec.SymFrame (fun _ => False) s t ∧ StackStep s t 16 := by
-  have room : StackRoom s 16 := ⟨low, high⟩
-  svm_symexec +split run using [sideCapAndRedU64, proportionalRawRedU64]
-  all_goals first | exact ownerRuleOf (.of_eq hpost _ _) | exact ownerRuleOf (by svm_step_compose)
 
 private theorem ownerRequireImQ {Q : OwnerQuad} {b : Bool} {ctx cur : Ptr} {s t : SvmState}
     (qf : Q.Frame) (low : 320 ≤ s.stackSp.toNat) (high : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
@@ -4798,7 +4604,7 @@ private theorem tradeCore_m23_ownersKept {Q : OwnerQuad} {args : Ptr} {s t : Svm
     svm_symexec run using [ownerClock]
     replace run := ownerOracleIte run
     svm_symexec +split run using [ownerFindLeg, ownerAllocQ, ownerSettleQ,
-      ownerSideCap, closeCap_frame, ownerDebitQ, ownerSpreadQ, ownerMargin, ownerSetCapQ,
+      sideCap_rule, closeCap_frame, ownerDebitQ, ownerSpreadQ, marginReq_rule, ownerSetCapQ,
       ownerFeeQ, ownerPremiumQ, ownerCreditQ, ownerRequireImQ, ownerFreeQ]
   owners_quad_finish
 
@@ -4812,8 +4618,8 @@ private theorem tradeCore_m0_ownersKept {Q : OwnerQuad} {args : Ptr} {s t : SvmS
   have high := room.2
   have low := room.1
   unfold tradeCore at run
-  svm_symexec +split run using [ownerClock, ownerOracle, ownerAllocQ, ownerSettleQ, ownerSpreadQ,
-    ownerPostAdl, deriveAdl_frame, closeCap_frame, ownerMargin, ownerSetCapQ, ownerFeeQ,
+  svm_symexec +split run using [ownerClock, oracle_rule, ownerAllocQ, ownerSettleQ, ownerSpreadQ,
+    postAdl_rule, deriveAdl_frame, closeCap_frame, marginReq_rule, ownerSetCapQ, ownerFeeQ,
     ownerPremiumQ, ownerMarketWriteQ, ownerCreditQ, ownerRequireImQ]
   owners_quad_finish
 
@@ -4827,7 +4633,7 @@ private theorem tradeCore_m1_ownersKept {Q : OwnerQuad} {args : Ptr} {s t : SvmS
   have high := room.2
   have low := room.1
   unfold tradeCore at run
-  svm_symexec +split run using [ownerClock, ownerFindLeg, ownerSettleQ, ownerSideCap,
+  svm_symexec +split run using [ownerClock, ownerFindLeg, ownerSettleQ, sideCap_rule,
     ownerBilateral, ownerSpreadQ, ownerRequireImQ, ownerFreeQ]
   owners_quad_finish
 
@@ -4861,18 +4667,13 @@ private theorem ownerCoreRule {Q : OwnerQuad} {b : Bool} {args : Ptr} {s t : Svm
   omega
 
 private theorem ownerLegCloseCap {m p mid : Ptr} {side : UInt8} {result : UInt64} {s t : SvmState}
-    (low : 8 ≤ s.stackSp.toNat) (_high : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
+    (low : 8 ≤ s.stackSp.toNat) (high : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
     (run : legCloseCapU64 m p mid side s = .ok result t) :
     SymExec.SymFrame (fun _ => False) s t ∧ StackStep s t 8 ∧
       s.stackSp.toNat ≤ t.stackSp.toNat + 8 ∧ t.stackSp.toNat ≤ s.stackSp.toNat := by
-  have base : SymExec.SymFrame (fun _ => False) s t ∧ StackStep s t 8 := by
-    svm_symexec +split run using [legCloseCapU64, ownerFindLeg]
-    all_goals first
-      | exact ownerRuleOf (.of_eq hpost _ _)
-      | exact ownerRuleOf (by svm_step_compose)
-  refine ⟨base.1, base.2, ?_, base.2.2⟩
-  have bound := base.2.1
-  omega
+  have base := TypedCoreLiveOpsDischarge.FinancialTrade.legCap_rule ⟨low, high⟩ run
+  have hB := base.2.1
+  exact ⟨base.1, base.2, by omega, base.2.2⟩
 
 private theorem ownerArgsMode {p : Ptr} {mode : UInt8} {s t : SvmState}
     (run : TradeArgs.set_mode p mode s = .ok () t) :
@@ -4996,24 +4797,7 @@ private theorem tradeNettedCore_ownersKept {Q : OwnerQuad} {args : Ptr} {s t : S
     · exact PeelFrameAuto.StackStep.mono hstack (by decide)
     · owners_netted_close
 
-private theorem openOwnedValid {c metas signers ix pid n}
-    {b : TxSlotBundle c metas signers ix pid n} {i : Fin n} {size : UInt64} {magic : UInt32}
-    (account : Owned b i size magic) : SpanValid (b.dataPtr i.val) size :=
-  FrameAuto.slot_spanValid (FrameAuto.slot_data_span account.nd (Nat.le_add_right_of_le account.fits)) account.nd
-
-private theorem ownerDataSlotsFrame {c metas signers ix pid n} {b : TxSlotBundle c metas signers ix pid n}
-    {d m l r : Fin n} (dex : Owned b d Dex.size MAGIC_DEX) (mkt : Owned b m Market.size MAGIC_MARKET)
-    (left : Owned b l PflOff.size MAGIC_PORTFOLIO) (right : Owned b r PflOff.size MAGIC_PORTFOLIO)
-    (dm : d ≠ m) (dl : d ≠ l) (dr : d ≠ r) (ml : m ≠ l) (mr : m ≠ r) (lr : l ≠ r) :
-    QuadFrame (b.dataPtr d.val) (b.dataPtr m.val) (b.dataPtr l.val) (b.dataPtr r.val) := by
-  have disj {i j : Fin n} {u v : UInt64} {p q : UInt32}
-      (a : Owned b i u p) (z : Owned b j v q) (ne : i ≠ j) :=
-    b.lift_disj_data ne a.nd z.nd a.fits z.fits
-  exact ⟨⟨openOwnedValid dex, openOwnedValid mkt, openOwnedValid left,
-      disj dex mkt dm, disj dex left dl, disj mkt left ml⟩,
-    ⟨openOwnedValid dex, openOwnedValid mkt, openOwnedValid right,
-      disj dex mkt dm, disj dex right dr, disj mkt right mr⟩,
-    disj left right lr⟩
+private abbrev openOwnedValid := @TypedCoreLiveOpsDischarge.FinancialTrade.owned_valid
 
 private theorem tradeDispatch_ownersKept {d m l r args : Ptr} {mode : UInt8} {s t : SvmState}
     (takerLong : Bool) (qf : QuadFrame d m l r) (room : StackRoom s 3368)
@@ -5063,8 +4847,8 @@ local macro "band_mode_proof" : tactic => `(tactic| (
   svm_symexec run using [ownerClock]
   try replace run := ownerOracleIte run
   try simp only [wide1, beq_self_eq_true] at run
-  svm_symexec +split run using [bandSpreadStop, ownerOracle, ownerFindLeg, ownerAllocQ,
-    ownerSettleQ, ownerSideCap, closeCap_frame, ownerDebitQ, ownerBilateral]
+  svm_symexec +split run using [bandSpreadStop, oracle_rule, ownerFindLeg, ownerAllocQ,
+    ownerSettleQ, sideCap_rule, closeCap_frame, ownerDebitQ, ownerBilateral]
   all_goals exact bandTransport (by band_close) happlyExecSpread))
 
 private theorem tradeCore_zero_limit_band {Q : OwnerQuad} {args : Ptr} {s t : SvmState}
@@ -5247,92 +5031,33 @@ private theorem settleMatcherOffersLoop_ownersKept
       (b.dataPtr 3) ctxBuf i s = .ok () sEnd) :
     OwnersKept (b.dataPtr 1) (b.dataPtr 3) s sEnd ∧
       MatcherBandTrace (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 3) ctxBuf i s := by
-  have hStackLt : STACK_MEM_HI.toNat < ACC_MEM_LO.toNat := by decide
-  have hHi64 : STACK_MEM_HI.toNat < 2 ^ 64 := by decide
-  induction i using settleMatcherOffersLoop.induct generalizing s with
-  | case1 i hi8 ih =>
-    have hiNat : i.toNat < 8 := UInt64.lt_iff_toNat_lt.mp hi8
-    rw [settleMatcherOffersLoop, dite_eq_left hi8] at hOk
-    svm_peel_body hOk
-    rcases TypedTradeAndLiqSpecs.ifRun hOk with ⟨hik, hOk⟩ | ⟨hik, hOk⟩
-    · have hikNat : i.toNat < k.toNat := UInt64.lt_iff_toNat_lt.mp (hCtx3 ▸ hik)
-      have hI1 := LoopAuto.idx_succ_toNat hi8
-      have hArgs32Lt : argsBuf.toNat + 32 ≤ STACK_MEM_HI.toNat := by omega
-      have market := hMkt i.toNat hikNat
-      svm_peel_body hOk
-      rw [hCtx1, hCtx4, show i * 8 = UInt64.ofNat (i.toNat * 8) by simp, hRd i.toNat (Nat.le_refl _) hikNat] at hOk
-      generalize hMode : s.readU8 (s.readU64 (ctxBuf + 0) + (2 + i * 18)) = mode at hOk
-      obtain ⟨⟨price, qty⟩, s11, hVal, hOk⟩ := (bind_ok_iff ..).mp hOk
-      obtain ⟨hPriceRead, hQtyRead, hP1, hP2, hQ1, hQ2, hL1, hL2, hs11⟩ := TypedTradeAndLiqSpecs.matcherLeg_valid hVal
-      subst s11
-      svm_symexec hOk 5
-      have hPreMem16 : MemBelowBoundOr (argsBuf.toNat + 32) s s₅ (fun _ => False) := by
-        change SymExec.MemBelowBoundOr _ _ _ _
-        svm_frame_close
-      have hSp16 := Nat.le_antisymm hstack.2 hstack.1
-      have qfBase := ownerDataSlotsFrame dex market left right (by simp +arith) (by simp) (by simp) (by simp +arith)
-        (by simp +arith) (by simp)
-      have hQuad16 := MemBelowBoundOr.quad_unchanged qfBase hArgs32Lt hPreMem16
-      simp only [← Bool.cond_eq_ite (s.readU8 (s.readU64 (ctxBuf + 0) + (2 + i * 18 + 1)) != 0)] at hOk
-      replace hOk := apply_ite (fun m : SolanaM Unit => m >>= _) (mode == 4) .. ▸ hOk
-      obtain ⟨⟨⟩, corePost, run, hOk⟩ := (bind_ok_iff ..).mp hOk
-      have q := (tradeDispatch_spec _ qfBase ⟨by omega, by omega⟩ run).1
-      have ownCore := tradeDispatch_ownersKept _ qfBase ⟨by omega, by omega⟩ run
-      have core := matcherCoreExec_from_dispatch hCtx1 hCtx4
-        (show s.readU64 (mktArr + i * 8) = b.slotPtr (6 + i.toNat) by
-          simpa only [show i * 8 = UInt64.ofNat (i.toNat * 8) by simp] using
-            hRd i.toNat (Nat.le_refl _) hikNat)
-        hMode hPriceRead hQtyRead (by rw [hs₅, hs₄, hs₃, hs₂, hs₁]) run
-      have bandThis (zero : matcherLimit s ctxBuf i = 0) : AuthorizedMatcherBand s ctxBuf i
-          (Market.read s (AccountView.dataPtr (s.readU64 (s.readU64 (ctxBuf + 8) + i * 8)))) := by
-        change s.readU64 (s.readU64 (ctxBuf + 0) + (2 + i * 18 + 10)) = 0 at zero
-        have stored : s₅.readU8 (argsBuf + TradeArgs.allowWideCloseOff) =
-            (if s.readU64 (s.readU64 (ctxBuf + 0) + (2 + i * 18 + 10)) != 0 then 1 else 0) := by
-          svm_frame_close
-        have wide : s₅.readU8 (argsBuf + TradeArgs.allowWideCloseOff) = 0 := by
-          simpa only [zero, bne_self_eq_false, Bool.false_eq_true, ↓reduceIte] using stored
-        have priceRead : s₅.readU64 (argsBuf + TradeArgs.execPriceOff) = price := by svm_frame_close
-        have positive : s₅.readU64 (argsBuf + TradeArgs.execPriceOff) ≠ 0 := by
-          rw [priceRead]
-          exact fun zero => UInt64.lt_irrefl 0 (zero ▸ hP1)
-        have band := tradeDispatch_band _ qfBase ⟨by omega, by omega⟩ wide positive run
-        rw [priceRead, hQuad16.2.1] at band
-        unfold AuthorizedMatcherBand matcherPrice
-        rw [hCtx1, show i * 8 = UInt64.ofNat (i.toNat * 8) by simp,
-          hRd i.toNat (Nat.le_refl _) hikNat, ← hPriceRead]
-        exact band
-      have hSpNext : (8 - (i + 1).toNat) * 3368 ≤ s₅.stackSp.toNat - 3368 := by
-        rw [hI1, Nat.sub_add_eq, Nat.sub_one_mul, hSp16]
-        exact Nat.sub_le_sub_right hSpLo 3368
-      have hTotMem : MemBelowBoundOr (argsBuf.toNat + 32) s corePost (b.inDirtyDataSlots [0, 6 + i.toNat, 1, 3]) :=
-        (hPreMem16.weaken (Nat.le_refl _) (fun _ hF => False.elim hF)).trans_same
-          (MemBelowBoundOr.weaken (by omega) (dataSlots_wall dex market left right) q.frame.mem)
-      have hStackRd (p : UInt64) (off : Nat) (hLo : argsBuf.toNat + 32 ≤ p.toNat)
-          (hHi : p.toNat + off + 8 ≤ STACK_MEM_HI.toNat) :
-          corePost.readU64 (p + UInt64.ofNat off) = s.readU64 (p + UInt64.ofNat off) := by
-        have hpo := u64_add_ofNat_toNat_noWrap (a := p) (k := off) (by omega)
-        refine HandlerAuto.MemBelowBoundOr.readU64_eq_of_disj hTotMem (by omega) (by omega) fun x hx h => ?_
-        obtain ⟨j, -, nd, hj⟩ := b.inDirtyDataSlots_sub_inDirtySlots h
-        have := (b.slot_info nd).1
-        simp only [inSpan, UInt64.reduceToNat] at hx
-        unfold inSlotFull inSpanNat at hj
-        omega
-      have recResult :=
-        ih (s := corePost) (by omega) (Nat.le_trans hSpNext q.frame.stack.1) (Nat.le_trans q.frame.stack.2 (by omega))
-          ((hStackRd ctxBuf 8 (by omega) (by omega)).trans hCtx1)
-          ((hStackRd ctxBuf 24 (by omega) (by omega)).trans hCtx3)
-          ((hStackRd ctxBuf 32 (by omega) (by omega)).trans hCtx4) dex left right
-          hMkt (fun j hj1 hj2 => (hStackRd mktArr (j * 8) (by omega) (by omega)).trans (hRd j (by omega) hj2))
-          hOk
-      exact ⟨⟨recResult.1.1.trans (ownCore.1.trans (congrArg PortfolioHeader.owner hQuad16.2.2.1)),
-        recResult.1.2.trans (ownCore.2.trans (congrArg PortfolioHeader.owner hQuad16.2.2.2.1))⟩,
-        .step bandThis core recResult.2⟩
-    · obtain ⟨_, rfl⟩ := (pure_ok_iff _ _ _ _).mp hOk
-      exact ⟨OwnersKept.refl _ _ _, .done (fun guard => hik guard.2)⟩
-  | case2 i hi8 =>
-    rw [settleMatcherOffersLoop, dite_eq_right hi8] at hOk
-    obtain ⟨_, rfl⟩ := (pure_ok_iff _ _ _ _).mp hOk
-    exact ⟨OwnersKept.refl _ _ _, .done (fun guard => hi8 guard.1)⟩
+  refine TypedCoreLiveOpsDischarge.FinancialTrade.settleMatcherLoop_induct b
+    (fun idx st st' => OwnersKept (b.dataPtr 1) (b.dataPtr 3) st st' ∧
+      MatcherBandTrace (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 3) ctxBuf idx st)
+    hiLe hkLe hMLen hArgsFit hCtxMkt hMktHi hSpLo hSpHi hCtx1 hCtx3 hCtx4 dex left right hMkt hRd
+    (fun _ _ hStop => ⟨OwnersKept.refl _ _ _, .done hStop⟩) ?_ hOk
+  intro idx _ hikNat st s5 corePost mode price qty qfBase hC1 hC4 hRdI hMode hPriceRead hQtyRead hP1
+    hArgsEq hWide5 hPx5 hLo5 hHi5 hQuad run _ recResult
+  have ownCore := tradeDispatch_ownersKept _ qfBase ⟨hLo5, hHi5⟩ run
+  have hRdMul : st.readU64 (mktArr + idx * 8) = b.slotPtr (6 + idx.toNat) := by
+    simpa only [show idx * 8 = UInt64.ofNat (idx.toNat * 8) by simp] using hRdI
+  have core := matcherCoreExec_from_dispatch hC1 hC4 hRdMul hMode hPriceRead hQtyRead hArgsEq run
+  have bandThis (zero : matcherLimit st ctxBuf idx = 0) : AuthorizedMatcherBand st ctxBuf idx
+      (Market.read st (AccountView.dataPtr (st.readU64 (st.readU64 (ctxBuf + 8) + idx * 8)))) := by
+    change st.readU64 (st.readU64 (ctxBuf + 0) + (2 + idx * 18 + 10)) = 0 at zero
+    have wide : s5.readU8 (argsBuf + TradeArgs.allowWideCloseOff) = 0 := by
+      simpa only [zero, bne_self_eq_false, Bool.false_eq_true, ↓reduceIte] using hWide5
+    have positive : s5.readU64 (argsBuf + TradeArgs.execPriceOff) ≠ 0 := by
+      rw [hPx5]
+      exact fun z => UInt64.lt_irrefl 0 (z ▸ hP1)
+    have band := tradeDispatch_band _ qfBase ⟨hLo5, hHi5⟩ wide positive run
+    rw [hPx5, hQuad.2.1] at band
+    unfold AuthorizedMatcherBand matcherPrice
+    rw [hC1, hRdMul, ← hPriceRead]
+    exact band
+  exact ⟨⟨recResult.1.1.trans (ownCore.1.trans (congrArg PortfolioHeader.owner hQuad.2.2.1)),
+    recResult.1.2.trans (ownCore.2.trans (congrArg PortfolioHeader.owner hQuad.2.2.2))⟩,
+    .step bandThis core recResult.2⟩
 
 theorem openMatcherStoredOwner
     {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
