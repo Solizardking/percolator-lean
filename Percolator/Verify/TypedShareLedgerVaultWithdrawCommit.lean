@@ -251,7 +251,7 @@ theorem withdraw_pre_cpi_facts {progId : Pubkey} {c : Chain}
 
 open Percolator.PercolatorVault
 
-private theorem withdraw_receipt_frame {receipt owner : AccountView} {remaining burn : UInt64}
+theorem withdraw_receipt_frame_shared {receipt owner : AccountView} {remaining burn : UInt64}
     {s t : SvmState} (rspan : SpanValid receipt 240) (ospan : SpanValid owner 88)
     (_disjoint : spansDisjoint receipt 240 owner 88)
     (room : 8 ≤ s.stackSp.toNat) (hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
@@ -284,6 +284,50 @@ private theorem withdraw_receipt_frame {receipt owner : AccountView} {remaining 
     svm_symexec run
     svm_frame_close
 
+private theorem write64_linked (s : SvmState) (p value : UInt64) :
+    (s.writeU64 p value).linkedCalleeProgs = s.linkedCalleeProgs := rfl
+
+/-- Shared arithmetic and queue validation including runtime CPI configuration. -/
+theorem withdraw_b1_execution_config_core
+    {a : Percolator.Verify.TypedVaultWithdrawExists.Accs} {ix : LeanSVM.ByteSlice}
+    {slot cap mk nm : UInt64} {s t : SvmState}
+    (vspan : SpanValid a.vault.dataPtr PvOff.size)
+    (rspan : SpanValid a.receipt.dataPtr PvRecOff.size)
+    (disjoint : spansDisjoint a.vault.dataPtr PvOff.size a.receipt.dataPtr PvRecOff.size)
+    (room : 32 ≤ s.stackSp.toNat) (hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
+    (run : Percolator.Verify.TypedVaultWithdrawExists.hwB1 a ix slot cap mk nm s = .ok () t) :
+    ∃ (payout : UInt64) (u : SvmState),
+      MemStackOr s u (fun x => inSpan (a.vault.dataPtr + PvOff.totalShares) 8 x ∨
+        inSpan (a.receipt.dataPtr + PvRecOff.cumShareSlots) 16 x) ∧
+      MathSpecs.StackStep s u 16 ∧
+      s.readU64 (ix.ptr + 1) ≤ s.readU64 (a.receipt.dataPtr + PvRecOff.shares) ∧
+      s.readU64 (ix.ptr + 1) ≤ s.readU64 (a.vault.dataPtr + PvOff.totalShares) ∧
+      u.readU64 (a.vault.dataPtr + PvOff.totalShares) =
+        s.readU64 (a.vault.dataPtr + PvOff.totalShares) - s.readU64 (ix.ptr + 1) ∧
+      Percolator.Verify.TypedVaultWithdrawExists.hwB2 a (s.readU64 (ix.ptr + 1))
+        (s.readU64 (a.receipt.dataPtr + PvRecOff.shares)) payout mk nm u = .ok () t ∧
+      u.cpiHandler = s.cpiHandler ∧ u.linkedCalleeProgs = s.linkedCalleeProgs := by
+  have mulCfg {x y d q : UInt64} {s1 s2 : SvmState} (r : Math.mulDiv64 x y d s1 = .ok q s2) :
+      s2.cpiHandler = s1.cpiHandler ∧ s2.linkedCalleeProgs = s1.linkedCalleeProgs := by
+    rcases MathSpecs.mulDiv64_state_eq x y d q s1 s2 r with rfl | rfl
+    · exact ⟨rfl, rfl⟩
+    · exact ⟨rfl, rfl⟩
+  unfold Percolator.Verify.TypedVaultWithdrawExists.hwB1
+    Percolator.Verify.TypedVaultWithdrawExists.hwB1b pvQueuedPayout pvExitCapLimit accruePvReceipt at run
+  svm_symexec +split run
+  all_goals
+    refine ⟨_, _, ?_, ?_, ?_, ?_, ?_, run, ?_⟩
+    · svm_frame_close
+    · first
+      | exact hstack.mono (by decide)
+      | exact MathSpecs.StackStep.refl _ _
+    · exact hreq.1.1.2
+    · exact UInt64.le_trans hreq.1.1.2 hreq.1.2
+    · svm_pres_close
+    · try have cfg1 := mulCfg hmulDiv
+      try have cfg2 := mulCfg hmulDiv_3
+      simp_all only [writeU64_cpiHandler, write64_linked, and_self]
+
 /-- Successful arithmetic and queue validation expose the receipt mutation and payout continuation. -/
 theorem withdraw_b1_execution
     {a : Percolator.Verify.TypedVaultWithdrawExists.Accs} {ix : LeanSVM.ByteSlice}
@@ -303,18 +347,9 @@ theorem withdraw_b1_execution
         s.readU64 (a.vault.dataPtr + PvOff.totalShares) - s.readU64 (ix.ptr + 1) ∧
       Percolator.Verify.TypedVaultWithdrawExists.hwB2 a (s.readU64 (ix.ptr + 1))
         (s.readU64 (a.receipt.dataPtr + PvRecOff.shares)) payout mk nm u = .ok () t := by
-  unfold Percolator.Verify.TypedVaultWithdrawExists.hwB1
-    Percolator.Verify.TypedVaultWithdrawExists.hwB1b pvQueuedPayout pvExitCapLimit accruePvReceipt at run
-  svm_symexec +split run
-  all_goals
-    refine ⟨_, _, ?_, ?_, ?_, ?_, ?_, run⟩
-    · svm_frame_close
-    · first
-      | exact hstack.mono (by decide)
-      | exact MathSpecs.StackStep.refl _ _
-    · exact hreq.1.1.2
-    · exact UInt64.le_trans hreq.1.1.2 hreq.1.2
-    · svm_pres_close
+  obtain ⟨payout, u, h1, h2, h3, h4, h5, h6, _, _⟩ :=
+    withdraw_b1_execution_config_core vspan rspan disjoint room hi run
+  exact ⟨payout, u, h1, h2, h3, h4, h5, h6⟩
 
 /-- Exact ledger fields after withdrawal bookkeeping and before the optional payment. -/
 structure WithdrawLedgerFields {progId : Pubkey} {c : Chain}
@@ -345,7 +380,7 @@ structure WithdrawLedgerFields {progId : Pubkey} {c : Chain}
   closed : (b.sPre.readU64 (b.dataPtr 1 + PvRecOff.shares)).toNat - burn = 0 →
     t.readU32 (b.dataPtr 1 + PvRecOff.magic) = MAGIC_CLOSED
 
-private theorem withdraw_clean_receipt_iff {progId vault k : Pubkey} {c c' : Chain}
+theorem withdraw_clean_receipt_iff_shared {progId vault k : Pubkey} {c c' : Chain}
     {dirty : Pubkey → Prop} (frame : AgaveAuto.AccountFrame c c' dirty) (clean : ¬ dirty k) :
     VaultRecBound progId vault c' k ↔ VaultRecBound progId vault c k := by
   constructor
@@ -382,7 +417,7 @@ theorem withdraw_bookkeeping_preserves {progId vault : Pubkey} {c : Chain}
     fields.poolSize fields.recSize fields.oldMagic fields.oldBinding fields.covered fields.poolMagic
     fields.total fields.pendingTotal fields.shares fields.pending fields.retained fields.closed
   · intro k notPool notRec
-    exact withdraw_clean_receipt_iff accounts (not_or.mpr ⟨notPool, notRec⟩)
+    exact withdraw_clean_receipt_iff_shared accounts (not_or.mpr ⟨notPool, notRec⟩)
   · intro k a notPool notRec old _
     obtain ⟨a', post, owner, data, _⟩ := accounts.present k a (not_or.mpr ⟨notPool, notRec⟩) old
     exact ⟨a', post, owner, data⟩
@@ -401,6 +436,69 @@ theorem withdraw_zero_payout_preserves {progId vault : Pubkey} {c : Chain}
     ∃ keys', VaultShareLedgerInv progId vault keys' dead (commitTx c metas signers t) := by
   obtain rfl := vault_withdraw_zero_cpi_state run
   exact withdraw_bookkeeping_preserves b nd inv fields frame
+
+/-- Shared receipt bookkeeping including runtime CPI configuration. -/
+theorem withdraw_b2_execution_config_core
+    {a : Percolator.Verify.TypedVaultWithdrawExists.Accs} {current burn payout mk nm : UInt64}
+    {s t : SvmState} (rspan : SpanValid a.receipt 240) (ospan : SpanValid a.owner 88)
+    (disjoint : spansDisjoint a.receipt 240 a.owner 88)
+    (room : 8 ≤ s.stackSp.toNat) (hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
+    (covered : burn ≤ current)
+    (queued : s.readU64 (a.receipt.dataPtr + PvRecOff.pendingWithdrawShares) ≤ current)
+    (run : Percolator.Verify.TypedVaultWithdrawExists.hwB2 a burn current payout mk nm s = .ok () t) :
+    ∃ u : SvmState,
+      MemStackOr s u (fun x => inSpan a.receipt.dataPtr PvRecOff.size x ∨
+        inSpan (a.receipt + ABI.accLamportsOffset) 8 x ∨
+        inSpan (a.owner + ABI.accLamportsOffset) 8 x) ∧
+      MathSpecs.StackStep s u 8 ∧
+      (u.readU64 (a.receipt.dataPtr + PvRecOff.shares)).toNat = current.toNat - burn.toNat ∧
+      (u.readU64 (a.receipt.dataPtr + PvRecOff.pendingWithdrawShares)).toNat =
+        (s.readU64 (a.receipt.dataPtr + PvRecOff.pendingWithdrawShares)).toNat - burn.toNat ∧
+      (current = burn → u.readU32 (a.receipt.dataPtr + PvRecOff.magic) = MAGIC_CLOSED) ∧
+      (current ≠ burn → u.readU32 (a.receipt.dataPtr + PvRecOff.magic) =
+        s.readU32 (a.receipt.dataPtr + PvRecOff.magic) ∧
+        readPubkey u (a.receipt.dataPtr + PvRecOff.vault) =
+          readPubkey s (a.receipt.dataPtr + PvRecOff.vault)) ∧
+      Percolator.Verify.TypedVaultWithdrawExists.hwCpi a payout mk nm u = .ok () t ∧
+      u.cpiHandler = s.cpiHandler ∧ u.linkedCalleeProgs = s.linkedCalleeProgs := by
+  unfold Percolator.Verify.TypedVaultWithdrawExists.hwB2 at run
+  obtain ⟨_, u, applyRun, tail⟩ := (bind_ok_iff ..).mp run
+  have frame := withdraw_receipt_frame_shared rspan ospan disjoint room hi applyRun
+  have step := (Percolator.Verify.TypedVaultWithdrawExists.app_pl
+    a.receipt a.owner (current - burn) burn s () u room applyRun).2
+  obtain ⟨shares, pending, closed, retained⟩ :=
+    vault_receipt_burn_effect rspan ospan disjoint room hi covered queued applyRun
+  refine ⟨u, frame, step, shares, pending, closed, ?_, tail, ?_⟩
+  · intro different
+    refine ⟨retained different, ?_⟩
+    have remaining : current - burn ≠ 0 := by
+      intro zero
+      have sub := u64_sub_toNat_noWrap (UInt64.le_iff_toNat_le.mp covered)
+      have same := congrArg UInt64.toNat zero
+      rw [sub] at same
+      apply different
+      apply UInt64.toNat_inj.mp
+      have bound := UInt64.le_iff_toNat_le.mp covered
+      change current.toNat - burn.toNat = 0 at same
+      omega
+    have data : SpanValid a.receipt.dataPtr PvRecOff.size := rspan.subspan (by decide)
+    have partialFrame := (vault_apply_partial_effect data room hi remaining applyRun).1
+    exact partialFrame.readPubkey_outside data (by decide) (by
+      intro x hit write
+      have fit := data.field_noWrap (by decide :
+        PvRecOff.shares.toNat + (64 : UInt64).toNat ≤ PvRecOff.size.toNat)
+      have binding := data.field_noWrap (by decide :
+        PvRecOff.vault.toNat + 32 ≤ PvRecOff.size.toNat)
+      unfold inSpan at hit write
+      rw [fit.1] at write
+      rw [binding.1] at hit
+      change _ + 8 ≤ _ ∧ _ < _ + 8 + 32 at hit
+      change _ + 72 ≤ _ ∧ _ < _ + 72 + 64 at write
+      omega)
+  · have plain := (Percolator.Verify.TypedVaultWithdrawExists.app_pl
+        a.receipt a.owner (current - burn) burn s () u room applyRun).1
+    obtain ⟨_, _, rfl⟩ := plain
+    exact ⟨rfl, rfl⟩
 
 /-- Receipt bookkeeping exposes the optional payout and its exact burn and pending deltas. -/
 theorem withdraw_b2_execution
@@ -425,40 +523,9 @@ theorem withdraw_b2_execution
         readPubkey u (a.receipt.dataPtr + PvRecOff.vault) =
           readPubkey s (a.receipt.dataPtr + PvRecOff.vault)) ∧
       Percolator.Verify.TypedVaultWithdrawExists.hwCpi a payout mk nm u = .ok () t := by
-  unfold Percolator.Verify.TypedVaultWithdrawExists.hwB2 at run
-  obtain ⟨_, u, applyRun, tail⟩ := (bind_ok_iff ..).mp run
-  have frame := withdraw_receipt_frame rspan ospan disjoint room hi applyRun
-  have step := (Percolator.Verify.TypedVaultWithdrawExists.app_pl
-    a.receipt a.owner (current - burn) burn s () u room applyRun).2
-  obtain ⟨shares, pending, closed, retained⟩ :=
-    vault_receipt_burn_effect rspan ospan disjoint room hi covered queued applyRun
-  refine ⟨u, frame, step, shares, pending, closed, ?_, tail⟩
-  intro different
-  refine ⟨retained different, ?_⟩
-  have remaining : current - burn ≠ 0 := by
-    intro zero
-    have sub := u64_sub_toNat_noWrap (UInt64.le_iff_toNat_le.mp covered)
-    have same := congrArg UInt64.toNat zero
-    rw [sub] at same
-    apply different
-    apply UInt64.toNat_inj.mp
-    have bound := UInt64.le_iff_toNat_le.mp covered
-    change current.toNat - burn.toNat = 0 at same
-    omega
-  have data : SpanValid a.receipt.dataPtr PvRecOff.size := rspan.subspan (by decide)
-  have partialFrame := (vault_apply_partial_effect data room hi remaining applyRun).1
-  exact partialFrame.readPubkey_outside data (by decide) (by
-    intro x hit write
-    have fit := data.field_noWrap (by decide :
-      PvRecOff.shares.toNat + (64 : UInt64).toNat ≤ PvRecOff.size.toNat)
-    have binding := data.field_noWrap (by decide :
-      PvRecOff.vault.toNat + 32 ≤ PvRecOff.size.toNat)
-    unfold inSpan at hit write
-    rw [fit.1] at write
-    rw [binding.1] at hit
-    change _ + 8 ≤ _ ∧ _ < _ + 8 + 32 at hit
-    change _ + 72 ≤ _ ∧ _ < _ + 72 + 64 at write
-    omega)
+  obtain ⟨u, h1, h2, h3, h4, h5, h6, h7, _, _⟩ :=
+    withdraw_b2_execution_config_core rspan ospan disjoint room hi covered queued run
+  exact ⟨u, h1, h2, h3, h4, h5, h6, h7⟩
 
 /-- A positive payout prepares seven account pointers, executes its transfer, and checks the exit gate. -/
 theorem withdraw_pos_payout_execution

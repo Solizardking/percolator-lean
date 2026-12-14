@@ -947,67 +947,9 @@ theorem vault_external_cpi_assigned_zero {progId : Pubkey} {call : CpiCallArgs}
     (before : readPubkey s info.ownerPtr ≠ progId) (after : readPubkey t info.ownerPtr = progId) :
     byteArrayReadU32
       (readByteArray t info.dataPtr (t.readU64 (info.lamportsPtr + 8)).toNat) 0 = 0 := by
-  have header := vault_cpi_owned_header ok member writable owned ownerFit lengthFit
   have canonical := vault_rejected_cpi_external env reject ok.success
-  have zero := env.assignZero s.mem (call.inv s) (CpiInvokeAuto.proposal call s)
-    canonical.1 canonical.2 ok.success (env.noSelf _ _ _ ok.success) info member before
-    (header.1.symm.trans after)
-  have lengths := List.all_eq_true.mp ok.dataLens info member
-  simp only [writable, owned, Bool.not_true, Bool.or_self, Bool.false_eq_true, ↓reduceIte,
-    Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at lengths
-  have newLen := lengths.1.1.2
-  have growth := lengths.1.2
-  have maxLen := lengths.2
-  have bound : memReadU64 (CpiInvokeAuto.proposal call s) (info.lamportsPtr + 8) ≤
-      cpiWritebackDataLen info.dataLen
-        (memReadU64 (CpiInvokeAuto.proposal call s) (info.infoPtr + 16)) := by
-    rw [← newLen]
-    have oldMax := lengths.1.1.1.2
-    have addBound : memReadU64 (CpiInvokeAuto.proposal call s) (info.infoPtr + 16) ≤
-        info.dataLen + MAX_PERMITTED_DATA_INCREASE := by
-      rw [UInt64.le_iff_toNat_le, u64_add_toNat_noWrap (by omega)]
-      exact growth
-    by_cases grow : memReadU64 (CpiInvokeAuto.proposal call s) (info.infoPtr + 16) > info.dataLen
-    · simp only [cpiWritebackDataLen, cpiCappedDataLen, grow, ite_true, addBound, maxLen]
-      exact UInt64.le_refl _
-    · simp only [cpiWritebackDataLen, cpiCappedDataLen, grow, ite_false, oldMax, ite_true]
-      apply UInt64.le_iff_toNat_le.mpr
-      have ng := grow
-      rw [gt_iff_lt, UInt64.lt_iff_toNat_lt] at ng
-      omega
-  have bytes (j : Nat) (fit : j < (t.readU64 (info.lamportsPtr + 8)).toNat) :
-      t.mem (info.dataPtr + UInt64.ofNat j) = 0 := by
-    have jFit : j < (memReadU64 (CpiInvokeAuto.proposal call s) (info.lamportsPtr + 8)).toNat := by
-      rwa [header.2] at fit
-    have j64 : (UInt64.ofNat j).toNat = j := UInt64.toNat_ofNat_of_lt' (by
-      change j < 2 ^ 64
-      have := (memReadU64 (CpiInvokeAuto.proposal call s) (info.lamportsPtr + 8)).toNat_lt
-      omega)
-    have inside : info.dataPtr + UInt64.ofNat j - info.dataPtr <
-        cpiWritebackDataLen info.dataLen
-          (memReadU64 (CpiInvokeAuto.proposal call s) (info.infoPtr + 16)) := by
-      have sub : info.dataPtr + UInt64.ofNat j - info.dataPtr = UInt64.ofNat j := by
-        rw [UInt64.add_comm info.dataPtr, UInt64.add_sub_cancel]
-      rw [sub, UInt64.lt_iff_toNat_lt, j64]
-      have := UInt64.le_iff_toNat_le.mp bound
-      omega
-    have allow : cpiAddrWritable s.mem (CpiInvokeAuto.proposal call s) (call.inv s)
-        (info.dataPtr + UInt64.ofNat j) = true := by
-      apply List.any_eq_true.mpr
-      refine ⟨info, member, ?_⟩
-      simp only [cpiAccountWritable, cpiWriteWindowOf, writable, Bool.not_true,
-        Bool.false_eq_true, ite_false, owned, Bool.true_or, CpiWriteWindow.contains,
-        Bool.true_and, ite_true, inside, decide_true, Bool.or_true]
-    rw [ok.writeback _, cpiAddrWritable_mono_mode _ _ _ _ _ allow]
-    exact zero j jFit
-  have readZero (j : Nat) : byteArrayRead
-      (readByteArray t info.dataPtr (t.readU64 (info.lamportsPtr + 8)).toNat) j = 0 := by
-    by_cases fit : j < (t.readU64 (info.lamportsPtr + 8)).toNat
-    · rw [byteArrayRead_readByteArray _ _ _ _ fit]
-      exact bytes j fit
-    · simp [byteArrayRead, readByteArray_size, fit]
-  simp only [byteArrayReadU32, readZero]
-  rfl
+  exact external_cpi_assigned_zero_shared env ok canonical.2 canonical.1 member writable owned
+    ownerFit lengthFit dataFit before after
 
 /-- The two counter words occupy a span disjoint from the ledger and cooldown fields. -/
 theorem vault_takeover_counter_disjoint {data off width : Ptr}

@@ -145,10 +145,10 @@ private theorem withdraw_default_rejects_portfolio {mem : Ptr → UInt8} {inv : 
   · simp -zeta only [ite_true, length, UInt64.reduceLT, ite_false]
     repeat' split
     all_goals rfl
-/-- A positive payout preserves the ledger written before its single checked invocation. -/
-theorem withdraw_pos_payout_preserves {progId vault : Pubkey} {c : Chain}
+/-- A positive payout preserves any ledger already holding on the pre-CPI committed state. -/
+theorem withdraw_payment_preserves_shared {progId vault : Pubkey} {c : Chain}
     {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
-    {keys : List Pubkey} {dead burn : Nat} {u t : SvmState}
+    {keys : List Pubkey} {dead : Nat} {u t : SvmState}
     {a : Percolator.Verify.TypedVaultWithdrawExists.Accs} {payout mk nm : UInt64}
     {trails : List AccountView}
     (b : TxSlotBundle c metas signers ix progId 11)
@@ -168,8 +168,7 @@ theorem withdraw_pos_payout_preserves {progId vault : Pubkey} {c : Chain}
         (txSlotLayout c metas signers ix progId hCpi b.hB).origLen i)
     (pflSize : (b.acct 5).data.size ≠ 165)
     (env : CpiAgaveTxStrict progId (txSlotLayout c metas signers ix progId hCpi b.hB) hCpi)
-    (inv : VaultShareLedgerInv progId vault keys dead c)
-    (fields : WithdrawLedgerFields b burn u)
+    (ledger : VaultShareLedgerInv progId vault keys dead (commitTx c metas signers u))
     (frame : MemStackOr b.sPre u (withdrawFootprint b))
     (positive : payout > 0)
     (run : Percolator.Verify.TypedVaultWithdrawExists.hwCpi a payout mk nm u = .ok () t) :
@@ -277,9 +276,41 @@ theorem withdraw_pos_payout_preserves {progId vault : Pubkey} {c : Chain}
     intro x outside
     apply scratch.agreeAccMem (by omega)
     exact Nat.le_of_not_gt (fun low => outside (Or.inl low))
-  obtain ⟨keys', ledger⟩ := withdraw_bookkeeping_preserves b nd inv fields frame
-  exact ⟨keys', withdraw_call_commit_preserves b.hB callEnv.1 step capacity
+  exact ⟨keys, withdraw_call_commit_preserves b.hB callEnv.1 step capacity
     (prep.trans_same scratchFrame) reject ledger⟩
+
+/-- A positive payout preserves the ledger written before its single checked invocation. -/
+theorem withdraw_pos_payout_preserves {progId vault : Pubkey} {c : Chain}
+    {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
+    {keys : List Pubkey} {dead burn : Nat} {u t : SvmState}
+    {a : Percolator.Verify.TypedVaultWithdrawExists.Accs} {payout mk nm : UInt64}
+    {trails : List AccountView}
+    (b : TxSlotBundle c metas signers ix progId 11)
+    (nd : ∀ i, b.nonDup i = true)
+    (bindings : [a.vault, a.receipt, a.owner, a.destTok, a.dex, a.vaultPfl, a.vaultAuthPda,
+      a.mint, a.dexVault, a.tokProg, a.percProg] =
+      [b.slotPtr 0, b.slotPtr 1, b.slotPtr 2, b.slotPtr 3, b.slotPtr 4, b.slotPtr 5, b.slotPtr 6,
+        b.slotPtr 7, b.slotPtr 8, b.slotPtr 9, b.slotPtr 10])
+    (handler : u.cpiHandler = hCpi) (unlinked : u.linkedCalleeProgs = [])
+    (room : 1265 ≤ u.stackSp.toNat) (hi : u.stackSp.toNat ≤ STACK_MEM_HI.toNat)
+    (trailing : nm.toNat ≤ 8) (trailLength : trails.length = nm.toNat)
+    (trailPath : TakeoverTrailPath u mk trails)
+    (trailSlots : ∀ a ∈ trails,
+      ∃ i, a = (txSlotLayout c metas signers ix progId hCpi b.hB).slotPtr i)
+    (entryLengths : ∀ i,
+      (u.readU64 ((txSlotLayout c metas signers ix progId hCpi b.hB).lamportsPtr i + 8)).toNat =
+        (txSlotLayout c metas signers ix progId hCpi b.hB).origLen i)
+    (pflSize : (b.acct 5).data.size ≠ 165)
+    (env : CpiAgaveTxStrict progId (txSlotLayout c metas signers ix progId hCpi b.hB) hCpi)
+    (inv : VaultShareLedgerInv progId vault keys dead c)
+    (fields : WithdrawLedgerFields b burn u)
+    (frame : MemStackOr b.sPre u (withdrawFootprint b))
+    (positive : payout > 0)
+    (run : Percolator.Verify.TypedVaultWithdrawExists.hwCpi a payout mk nm u = .ok () t) :
+    ∃ keys', VaultShareLedgerInv progId vault keys' dead (commitTx c metas signers t) := by
+  obtain ⟨keys', ledger⟩ := withdraw_bookkeeping_preserves b nd inv fields frame
+  exact withdraw_payment_preserves_shared b nd bindings handler unlinked room hi trailing
+    trailLength trailPath trailSlots entryLengths pflSize env ledger frame positive run
 
 /-- Compiled vault steps carry the immutable transaction layout used by every accepted CPI. -/
 inductive VaultCompiledStepNoSelf (progId : Pubkey) : Chain → Chain → Prop where

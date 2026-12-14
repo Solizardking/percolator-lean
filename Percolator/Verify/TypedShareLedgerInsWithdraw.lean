@@ -15,6 +15,7 @@ open Percolator.InsuranceModule
 open Percolator.Verify.TypedShareLedgerTrace
 open Percolator.Verify.TypedShareLedgerOps
 open Percolator.Verify.TypedShareLedgerIns
+open Percolator.Verify.TypedShareLedgerInsDeposit
 open Percolator.Verify.TypedModuleMathAndIns
 
 
@@ -409,14 +410,6 @@ private theorem withdraw_cpi_external {progId : Pubkey} {h : VerifyCpiHandler}
     rw [env.policy.1 mem call (Or.inr system), rejects] at run
     exact (by decide : (1 : UInt64) ≠ 0) (Prod.mk.inj run).1
 
-private structure WithdrawLayout (a : InsLiquidityAccounts) : Prop where
-  poolSpan : SpanValid a.pool.dataPtr InsPoolOff.size
-  receiptSpan : SpanValid a.receipt.dataPtr InsRecOff.size
-  separate : spansDisjoint a.pool.dataPtr InsPoolOff.size a.receipt.dataPtr InsRecOff.size
-  poolKey : SpanValid a.pool.keyPtr 32
-  ownerKey : SpanValid a.owner.keyPtr 32
-  poolKeySeparate : spansDisjoint a.receipt.dataPtr InsRecOff.size a.pool.keyPtr 32
-  ownerKeySeparate : spansDisjoint a.receipt.dataPtr InsRecOff.size a.owner.keyPtr 32
 
 private theorem withdraw_bundle_layout {progId : Pubkey} {c : Chain}
     {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
@@ -424,138 +417,8 @@ private theorem withdraw_bundle_layout {progId : Pubkey} {c : Chain}
     {a : InsLiquidityAccounts} (pool : a.pool = b.slotPtr 0) (rec : a.receipt = b.slotPtr 1)
     (owner : a.owner = b.slotPtr 2)
     (poolSize : InsPoolOff.size.toNat ≤ (b.acct 0).data.size)
-    (recSize : InsRecOff.size.toNat ≤ (b.acct 1).data.size) : WithdrawLayout a := by
-  have p := FrameAuto.slot_data_span (b := b) (i := 0) (w := InsPoolOff.size) (nd 0)
-    (Nat.le_trans poolSize (Nat.le_add_right _ _))
-  have r := FrameAuto.slot_data_span (b := b) (i := 1) (w := InsRecOff.size) (nd 1)
-    (Nat.le_trans recSize (Nat.le_add_right _ _))
-  have key (i : Fin 10) :
-      FrameAuto.WithinSlot b i (AccountView.keyPtr (b.slotPtr i.val)) 32 :=
-    FrameAuto.slot_subspan (off := ABI.accKeyOffset) (nd i) (by
-      change 8 + 32 ≤ 88 + (b.acct i).data.size + ABI.maxPermittedDataIncrease.toNat
-      omega)
-  constructor
-  · rw [pool]
-    exact FrameAuto.slot_spanValid p (nd 0)
-  · rw [rec]
-    exact FrameAuto.slot_spanValid r (nd 1)
-  · rw [pool, rec]
-    exact FrameAuto.slots_disjoint p r (by decide) (nd 0) (nd 1)
-  · rw [pool]
-    exact FrameAuto.slot_spanValid (key 0) (nd 0)
-  · rw [owner]
-    exact FrameAuto.slot_spanValid (key 2) (nd 2)
-  · rw [rec, pool]
-    exact FrameAuto.slots_disjoint r (key 0) (by decide) (nd 1) (nd 0)
-  · rw [rec, owner]
-    exact FrameAuto.slots_disjoint r (key 2) (by decide) (nd 1) (nd 2)
-
-private def WithdrawReadback {progId : Pubkey} {c : Chain}
-    {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
-    (b : TxSlotBundle c metas signers ix progId 10) (s t : SvmState) : Prop :=
-  let post := commitTx c metas signers t
-  insTotalShares post (b.key 0) = (s.readU64 (b.dataPtr 0 + InsPoolOff.totalShares)).toNat ∧
-    insSharesOf post (b.key 1) = (s.readU64 (b.dataPtr 1 + InsRecOff.shares)).toNat ∧
-    insPendingOf post (b.key 1) = (s.readU64 (b.dataPtr 1 + InsRecOff.pendingWithdrawShares)).toNat ∧
-    byteArrayReadU32 (post.acctOrEmpty (b.key 1)).data InsRecOff.magic.toNat =
-      s.readU32 (b.dataPtr 1 + InsRecOff.magic) ∧
-    byteArrayReadPubkey (post.acctOrEmpty (b.key 1)).data InsRecOff.pool.toNat =
-      readPubkey s (b.dataPtr 1 + InsRecOff.pool) ∧
-    insDelayOf post (b.key 0) = (s.readU64 (b.dataPtr 0 + InsPoolOff.withdrawDelaySlots)).toNat
-
-private def WithdrawCpiFrame {progId : Pubkey} {c : Chain}
-    {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
-    (b : TxSlotBundle c metas signers ix progId 10) (pool : Pubkey)
-    (call : CpiCallArgs) (s u t : SvmState) : Prop :=
-  (∀ j, TxCommitFrame.WritableSlot b j → (b.acct j).owner = progId →
-    TxCommitFrame.SlotReadback b t j ∧
-      AccMemUnchanged s t (b.dataPtr j.val) (UInt64.ofNat (b.acct j).data.size)) ∧
-  (∀ j (info : CpiAccountInfo), b.nonDup j = true → info ∈ (call.inv u).infos →
-    cpiMetaAllowsWrite u.mem (call.inv u) info = true →
-    memEq32 u.mem info.ownerPtr (call.inv u).progKeyPtr = true →
-    info.ownerPtr = AccountView.ownerPtr (b.slotPtr j.val) →
-    info.lamportsPtr = b.slotPtr j.val + ABI.accLamportsOffset →
-    info.dataPtr = b.dataPtr j.val → info.dataLen = UInt64.ofNat (b.acct j).data.size →
-    (b.acct j).owner ≠ progId →
-    ¬ InsRecBound progId pool (commitTx c metas signers t) (b.key j))
-
-private theorem ins_withdraw_cpi_commit_assigned_not_receipt {progId pool : Pubkey} {c : Chain}
-    {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {n : Nat}
-    (b : TxSlotBundle c metas signers ix progId n) (j : Fin n)
-    {call : CpiCallArgs} {s t : SvmState} {info : CpiAccountInfo}
-    {dex market owner token mint vault tokenProgram : CpiAccountInfo}
-    (nd : b.nonDup j = true)
-    (header : AccMemUnchanged b.sPre s (b.slotPtr j.val) 88)
-    (env : CpiAgaveStrict progId s.cpiHandler) (run : CpiStep call 0 s t)
-    (length : (call.inv s).dataLen = 9)
-    (opcode : s.mem (call.inv s).dataPtr = 9 ∨ s.mem (call.inv s).dataPtr = 25)
-    (_infos : (call.inv s).infos = [dex, market, owner, token, mint, vault, tokenProgram])
-    (member : info ∈ (call.inv s).infos)
-    (writable : cpiMetaAllowsWrite s.mem (call.inv s) info = true)
-    (owned : memEq32 s.mem info.ownerPtr (call.inv s).progKeyPtr = true)
-    (ownerPtr : info.ownerPtr = AccountView.ownerPtr (b.slotPtr j.val))
-    (lamportsPtr : info.lamportsPtr = b.slotPtr j.val + ABI.accLamportsOffset)
-    (dataPtr : info.dataPtr = b.dataPtr j.val)
-    (dataLen : info.dataLen = UInt64.ofNat (b.acct j).data.size)
-    (foreign : (b.acct j).owner ≠ progId) :
-    ¬ InsRecBound progId pool (commitTx c metas signers t) (b.key j) := by
-  have ok := CpiInvokeAuto.signedCall_of_run run
-  have external := withdraw_cpi_external env ok.success length opcode
-  apply ins_external_cpi_commit_not_receipt
-  intro a lookup assigned
-  exact ins_external_cpi_commit_zero b j nd header env run external.1 external.2
-    member writable owned ownerPtr lamportsPtr dataPtr dataLen foreign lookup assigned
-
-private theorem ins_withdraw_cpi_commit_frame {progId pool : Pubkey} {c : Chain}
-    {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {n : Nat}
-    (b : TxSlotBundle c metas signers ix progId n)
-    {s u t : SvmState} {call : CpiCallArgs} {program : AccountView} {data : LeanSVM.ByteSlice}
-    {entries : List CpiInvokeAuto.MetaEntry} {views : List AccountView} {k : Nat}
-    {dex market owner token mint vault tokenProgram : CpiAccountInfo}
-    (wire : CpiInvokeAuto.CpiInvokeSpec s u call program data entries views)
-    (frame : AccountFrameAuto.StepFrame (CpiInvokeAuto.writableByte call u) k s t)
-    (hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
-    (headers : ∀ i, b.nonDup i = true → AccMemUnchanged b.sPre s (b.slotPtr i.val) 88)
-    (mapped : ∀ a ∈ views, ∃ i : Fin n, b.nonDup i = true ∧ a = b.slotPtr i.val)
-    (programWindow : CpiInvokeAuto.AccWindow program)
-    (direct : cpiModeOf u (call.inv u) = .direct)
-    (env : CpiAgaveStrict progId u.cpiHandler)
-    (ok : CpiInvokeAuto.SignedCpiCallSpec call u t)
-    (length : (call.inv u).dataLen = 9)
-    (opcode : u.mem (call.inv u).dataPtr = 9 ∨ u.mem (call.inv u).dataPtr = 25)
-    (infos : (call.inv u).infos = [dex, market, owner, token, mint, vault, tokenProgram])
-    :
-    (∀ j, TxCommitFrame.WritableSlot b j → (b.acct j).owner = progId →
-      TxCommitFrame.SlotReadback b t j ∧
-        AccMemUnchanged s t (b.dataPtr j.val) (UInt64.ofNat (b.acct j).data.size)) ∧
-    (∀ j (info : CpiAccountInfo), b.nonDup j = true → info ∈ (call.inv u).infos →
-      cpiMetaAllowsWrite u.mem (call.inv u) info = true →
-      memEq32 u.mem info.ownerPtr (call.inv u).progKeyPtr = true →
-      info.ownerPtr = AccountView.ownerPtr (b.slotPtr j.val) →
-      info.lamportsPtr = b.slotPtr j.val + ABI.accLamportsOffset →
-      info.dataPtr = b.dataPtr j.val → info.dataLen = UInt64.ofNat (b.acct j).data.size →
-      (b.acct j).owner ≠ progId →
-      ¬ InsRecBound progId pool (commitTx c metas signers t) (b.key j)) := by
-  have foreign : accKey s program ≠ progId := by
-    have noSelf := env.noSelf u.mem (call.inv u) (CpiInvokeAuto.proposal call u) ok.success
-    have key := wire.programKey_window programWindow hi
-    change readPubkey { mem := u.mem } (call.inv u).progKeyPtr = accKey s program at key
-    change readPubkey { mem := u.mem } (call.inv u).progKeyPtr ≠ progId at noSelf
-    rwa [key] at noSelf
-  constructor
-  · intro j writable owned
-    exact ins_cpi_caller_owned_readback b j wire frame hi writable headers mapped
-      programWindow foreign direct owned
-  · intro j info nd member writable owned ownerPtr lamportsPtr dataPtr dataLen before
-    have header : AccMemUnchanged b.sPre u (b.slotPtr j.val) 88 := by
-      intro x hx
-      have lower := (b.slot_info nd).1
-      exact (headers j nd x hx).trans (wire.above x (Nat.le_trans hi (by
-        have : STACK_MEM_HI.toNat ≤ ACC_MEM_LO.toNat := by decide
-        exact Nat.le_trans this (Nat.le_trans lower hx.1)))).symm
-    exact ins_withdraw_cpi_commit_assigned_not_receipt b j nd header env ok.run length opcode infos
-      member writable owned ownerPtr lamportsPtr dataPtr dataLen before
-
+    (recSize : InsRecOff.size.toNat ≤ (b.acct 1).data.size) : DepositLayout a :=
+  deposit_bundle_layout b nd pool rec owner poolSize recSize
 
 private theorem withdraw_post_cpi_commit {progId pool : Pubkey} {c : Chain}
     {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
@@ -574,428 +437,26 @@ private theorem withdraw_post_cpi_commit {progId pool : Pubkey} {c : Chain}
     (ok : CpiInvokeAuto.SignedCpiCallSpec call u t)
     (length : (call.inv u).dataLen = 9)
     (opcode : u.mem (call.inv u).dataPtr = 9 ∨ u.mem (call.inv u).dataPtr = 25)
-    (infos : (call.inv u).infos = [dex, market, owner, token, mint, vault, tokenProgram])
+    (_infos : (call.inv u).infos = [dex, market, owner, token, mint, vault, tokenProgram])
     (poolWritable : TxCommitFrame.WritableSlot b 0) (recWritable : TxCommitFrame.WritableSlot b 1)
     (poolOwner : (b.acct 0).owner = progId) (recOwner : (b.acct 1).owner = progId)
     (poolSize : InsPoolOff.size.toNat ≤ (b.acct 0).data.size)
     (recSize : InsRecOff.size.toNat ≤ (b.acct 1).data.size) :
-    WithdrawReadback b s t ∧ WithdrawCpiFrame b pool call s u t := by
-  have facts := ins_withdraw_cpi_commit_frame (pool := pool) b wire frame hi headers mapped
-    programWindow direct env ok length opcode infos
-  have owned := facts.1
-  obtain ⟨poolRead, poolFrame⟩ := owned 0 poolWritable poolOwner
-  obtain ⟨recRead, recFrame⟩ := owned 1 recWritable recOwner
-  have narrow (j : Fin 10) (nd : b.nonDup j = true) {size : UInt64}
-      (fit : size.toNat ≤ (b.acct j).data.size)
-      (same : AccMemUnchanged s t (b.dataPtr j.val) (UInt64.ofNat (b.acct j).data.size)) :
-      AccMemUnchanged s t (b.dataPtr j.val) size := by
-    have bound := (b.slot_info nd).2.1
-    have sizeEq : (UInt64.ofNat (b.acct j).data.size).toNat = (b.acct j).data.size :=
-      UInt64.toNat_ofNat_of_lt' (by
-        change (b.acct j).data.size < 2 ^ 64
-        omega)
-    have fit' : size.toNat ≤ (UInt64.ofNat (b.acct j).data.size).toNat := by
-      rw [sizeEq]
-      exact fit
-    intro x hit
-    apply same x
-    exact ⟨hit.1, Nat.lt_of_lt_of_le hit.2 (Nat.add_le_add_left fit' _)⟩
-  exact ⟨ins_liquidity_commit_readback poolRead recRead poolSize recSize
-    (narrow 0 poolWritable.1 poolSize poolFrame) (narrow 1 recWritable.1 recSize recFrame), facts⟩
+    DepositReadback b s t ∧ DepositCpiFrame b pool call s u t :=
+  ins_liquidity_post_cpi_readback b
+    (ins_cpi_commit_frame_shared (pool := pool) b wire frame hi headers mapped programWindow direct env ok
+      (fun j _ nd header member writable owned ownerPtr lamportsPtr dataPtr dataLen foreign => by
+        have external := withdraw_cpi_external env ok.success length opcode
+        apply ins_external_cpi_commit_not_receipt
+        intro a lookup assigned
+        exact ins_external_cpi_commit_zero b j nd header env ok.run external.1 external.2
+          member writable owned ownerPtr lamportsPtr dataPtr dataLen foreign lookup assigned))
+    poolWritable recWritable poolOwner recOwner poolSize recSize
 
 open CpiInvokeAuto
 open Percolator.Verify.TypedInsCpiForward
 open WireAuto.CpiBufAuto (inAccMem inAccMem_sub)
 
-private theorem withdraw_noncallee_span {progId : Pubkey} {c : Chain}
-    {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {n : Nat}
-    (b : TxSlotBundle c metas signers ix progId n) (j : Fin n)
-    {s u t : SvmState} {call : CpiCallArgs} {program : AccountView} {data : LeanSVM.ByteSlice}
-    {entries : List CpiInvokeAuto.MetaEntry} {views : List AccountView} {k : Nat} {p len : Ptr}
-    (wire : CpiInvokeAuto.CpiInvokeSpec s u call program data entries views)
-    (frame : AccountFrameAuto.StepFrame (CpiInvokeAuto.writableByte call u) k s t)
-    (hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
-    (nd : b.nonDup j = true)
-    (headers : ∀ i, b.nonDup i = true → AccMemUnchanged b.sPre s (b.slotPtr i.val) 88)
-    (mapped : ∀ a ∈ views, ∃ i : Fin n, b.nonDup i = true ∧ a = b.slotPtr i.val)
-    (programWindow : CpiInvokeAuto.AccWindow program)
-    (notOwned : accOwner s (b.slotPtr j.val) ≠ accKey s program)
-    (direct : cpiModeOf u (call.inv u) = .direct)
-    (valid : SpanValid p len)
-    (inside : ∀ x, inSpan p len x →
-      inSlotHeaderOrData (b.slotPtr j.val) (b.acct j).data.size x) :
-    AccMemUnchanged s t p len := by
-  have slotJ := b.slot_info nd
-  have mems (a : AccountView) (ha : a ∈ views) : WireAuto.CpiBufAuto.inAccMem a 88 := by
-    obtain ⟨i, ndi, rfl⟩ := mapped a ha
-    exact (WireAuto.CpiBufAuto.inAccMem_slot ndi).mono (by
-      change 88 ≤ 88 + (b.acct i).data.size + ABI.maxPermittedDataIncrease.toNat
-      omega)
-  apply wire.preserve_window frame hi (Nat.le_trans hi valid.1) valid.1
-    (fun a ha => CpiInvokeAuto.AccWindow.of_inAccMem (mems a ha))
-  intro a ha x hx
-  obtain ⟨i, ndi, rfl⟩ := mapped a ha
-  have slotI := b.slot_info ndi
-  have hdrI := b.slot_hdr_info_of_unchanged ndi (headers i ndi)
-  have mi := mems (b.slotPtr i.val) ha
-  have ai := CpiInvokeAuto.AccWindow.field_addrs mi
-  have point := inside x hx
-  have j40 : (b.slotPtr j.val + 40).toNat = (b.slotPtr j.val).toNat + 40 := by
-    apply u64_add_toNat_noWrap
-    change (b.slotPtr j.val).toNat + 40 < 2 ^ 64
-    have := slotJ.2.1
-    omega
-  have j80 : (b.slotPtr j.val + 80).toNat = (b.slotPtr j.val).toNat + 80 := by
-    apply u64_add_toNat_noWrap
-    change (b.slotPtr j.val).toNat + 80 < 2 ^ 64
-    have := slotJ.2.1
-    omega
-  have jData : (AccountView.dataPtr (b.slotPtr j.val)).toNat = (b.slotPtr j.val).toNat + 88 := by
-    apply dataPtr_toNat_of_lt
-    have := slotJ.2.1
-    omega
-  have loc : (b.slotPtr j.val).toNat ≤ x.toNat ∧
-      x.toNat < (b.slotPtr j.val).toNat + 88 + (b.acct j).data.size := by
-    simp only [inSlotHeaderOrData, inSpanNat, j40, j80, jData] at point
-    rcases point with h | h | h
-    all_goals omega
-  have dataBound : (AccountView.dataPtr (b.slotPtr i.val)).toNat +
-      (s.readU64 (b.slotPtr i.val + ABI.accDataLenOffset)).toNat +
-        MAX_PERMITTED_DATA_INCREASE.toNat < 2 ^ 64 := by
-    rw [hdrI.2.2.1, UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by
-      have := slotI.2.1
-      omega), ai.2.2.2]
-    exact slotI.2.1
-  right
-  by_cases eq : i = j
-  · subst i
-    have notOwned := wire.not_owned_of_accOwner hi (CpiInvokeAuto.AccWindow.of_inAccMem mi)
-      programWindow notOwned
-    refine ⟨?_, Or.inl ⟨notOwned, direct⟩⟩
-    rw [ai.1]
-    simp only [inSlotHeaderOrData, inSpanNat, j40, j80, jData] at point
-    rcases point with h | h | h
-    all_goals omega
-  · have separate := TxCommitFrame.slotDisjoint (b := b) eq ndi nd
-    rcases separate with before | after
-    · exact CpiInvokeAuto.AccWindow.disjoint_above mi dataBound (by
-        rw [ai.2.2.2]
-        change (b.slotPtr i.val).toNat + 88 +
-          (s.readU64 (b.slotPtr i.val + ABI.accDataLenOffset)).toNat +
-            MAX_PERMITTED_DATA_INCREASE.toNat ≤ x.toNat
-        rw [hdrI.2.2.1, UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by
-          have := slotI.2.1
-          omega)]
-        exact Nat.le_trans before loc.1) (cpiModeOf u (call.inv u))
-    · exact CpiInvokeAuto.AccWindow.disjoint_below mi (by
-        change x.toNat < (b.slotPtr i.val).toNat
-        have : ABI.maxPermittedDataIncrease.toNat = 10240 := rfl
-        omega) dataBound (cpiModeOf u (call.inv u))
-
-/-- Commit reads back the original owner and size for any caller-owned writable CPI slot. -/
-private theorem withdraw_noncallee_readback {progId : Pubkey} {c : Chain}
-    {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {n : Nat}
-    (b : TxSlotBundle c metas signers ix progId n) (j : Fin n)
-    {s u t : SvmState} {call : CpiCallArgs} {program : AccountView} {data : LeanSVM.ByteSlice}
-    {entries : List CpiInvokeAuto.MetaEntry} {views : List AccountView} {k : Nat}
-    (wire : CpiInvokeAuto.CpiInvokeSpec s u call program data entries views)
-    (frame : AccountFrameAuto.StepFrame (CpiInvokeAuto.writableByte call u) k s t)
-    (hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
-    (writable : TxCommitFrame.WritableSlot b j)
-    (headers : ∀ i, b.nonDup i = true → AccMemUnchanged b.sPre s (b.slotPtr i.val) 88)
-    (mapped : ∀ a ∈ views, ∃ i : Fin n, b.nonDup i = true ∧ a = b.slotPtr i.val)
-    (programWindow : CpiInvokeAuto.AccWindow program)
-    (notOwned : accOwner s (b.slotPtr j.val) ≠ accKey s program)
-    (direct : cpiModeOf u (call.inv u) = .direct)
-    :
-    TxCommitFrame.SlotReadback b t j ∧
-      AccMemUnchanged s t (b.dataPtr j.val) (UInt64.ofNat (b.acct j).data.size) := by
-  have nd := writable.1
-  have slot := b.slot_info nd
-  have hdr := b.slot_hdr_info_of_unchanged nd (headers j nd)
-  have mem : WireAuto.CpiBufAuto.inAccMem (b.slotPtr j.val) 88 :=
-    (WireAuto.CpiBufAuto.inAccMem_slot nd).mono (by omega)
-  have addrs := CpiInvokeAuto.AccWindow.field_addrs mem
-  have sizeNat : (UInt64.ofNat (b.acct j).data.size).toNat = (b.acct j).data.size :=
-    UInt64.toNat_ofNat_of_lt' (by
-      change (b.acct j).data.size < 2 ^ 64
-      have := slot.2.1
-      omega)
-  have ownedFrame {p len : Ptr} (valid : SpanValid p len)
-      (inside : ∀ x, inSpan p len x →
-        inSlotHeaderOrData (b.slotPtr j.val) (b.acct j).data.size x) :
-      AccMemUnchanged s t p len := withdraw_noncallee_span b j wire frame hi nd headers mapped
-    programWindow notOwned direct valid inside
-  have ownerNat : (b.slotPtr j.val + 40).toNat = (b.slotPtr j.val).toNat + 40 := addrs.2.1
-  have lengthNat : (b.slotPtr j.val + 80).toNat = (b.slotPtr j.val).toNat + 80 := by
-    simpa only [u64_add_assoc, show ABI.accLamportsOffset + 8 = 80 from rfl] using addrs.2.2.1
-  have ownerSpan : SpanValid (b.slotPtr j.val + 40) 32 := by
-    unfold SpanValid
-    rw [ownerNat]
-    constructor
-    · exact Nat.le_trans mem.1 (Nat.le_add_right _ _)
-    · change (b.slotPtr j.val).toNat + 40 + 32 < 2 ^ 64
-      have := slot.2.1
-      omega
-  have lengthSpan : SpanValid (b.slotPtr j.val + 80) 8 := by
-    unfold SpanValid
-    rw [lengthNat]
-    constructor
-    · exact Nat.le_trans mem.1 (Nat.le_add_right _ _)
-    · change (b.slotPtr j.val).toNat + 80 + 8 < 2 ^ 64
-      have := slot.2.1
-      omega
-  have ownerFrame := ownedFrame ownerSpan (fun _ hx => Or.inl hx)
-  have lengthFrame := ownedFrame lengthSpan (fun _ hx => Or.inr (Or.inl hx))
-  have dataFrame := ownedFrame (b.slot_spanValid nd).1 (by
-    intro x hx
-    right
-    right
-    change (b.dataPtr j.val).toNat ≤ x.toNat ∧
-      x.toNat < (b.dataPtr j.val).toNat + (b.acct j).data.size
-    simpa only [inSpan, sizeNat] using hx)
-  refine ⟨TxCommitFrame.readback_of_fields writable ?_ ?_, dataFrame⟩
-  · have eq := (ownerFrame.readPubkey ownerSpan (off := 0) (by decide)).symm
-    simp only [u64_add_0] at eq
-    exact eq.trans hdr.2.1
-  · have length := (lengthFrame.readU64 lengthSpan (off := 0) (by decide)).symm
-    simp only [u64_add_0] at length
-    change t.readU64 (b.slotPtr j.val + ABI.accDataLenOffset) =
-      s.readU64 (b.slotPtr j.val + ABI.accDataLenOffset) at length
-    rw [length, hdr.2.2.1, sizeNat]
-
-
-private theorem withdraw_info_member (s : SvmState) (p : Ptr) (views : List AccountView)
-    {a : AccountView} (member : a ∈ views) :
-    ∃ q, expectedCpiInfo s q a ∈ expectedCpiInfosList s p views := by
-  induction views generalizing p with
-  | nil => exact (List.not_mem_nil member).elim
-  | cons v vs ih =>
-    rcases List.mem_cons.mp member with rfl | tail
-    · exact ⟨p, List.mem_cons_self⟩
-    · obtain ⟨q, found⟩ := ih (p + 56) tail
-      exact ⟨q, List.mem_cons_of_mem _ found⟩
-
-private theorem withdraw_readonly_readback {progId : Pubkey} {c : Chain}
-    {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
-    (b : TxSlotBundle c metas signers ix progId 10) (j : Fin 10)
-    {s u t : SvmState} {call : CpiCallArgs} {program : AccountView} {data : LeanSVM.ByteSlice}
-    {entries : List MetaEntry} {views : List AccountView}
-    (wire : CpiInvokeSpec s u call program data entries views)
-    (signed : SignedCpiCallSpec call u t)
-    (hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
-    (writable : TxCommitFrame.WritableSlot b j)
-    (headers : ∀ i, b.nonDup i = true → AccMemUnchanged b.sPre s (b.slotPtr i.val) 88)
-    (mapped : ∀ a ∈ views, ∃ i : Fin 10, b.nonDup i = true ∧ a = b.slotPtr i.val)
-    (readonly : ∀ p, expectedCpiInfo s p (b.slotPtr j.val) ∈ (call.inv u).infos →
-      cpiMetaAllowsWrite u.mem (call.inv u) (expectedCpiInfo s p (b.slotPtr j.val)) ≠ true) :
-    TxCommitFrame.SlotReadback b t j ∧
-      AccMemUnchanged s t (b.dataPtr j.val) (UInt64.ofNat (b.acct j).data.size) := by
-  let dirty := ((List.finRange 10).filter (fun i => decide (i ≠ j))).map Fin.val
-  have frame := wire.frameSlots signed b (dirty := dirty) hi (by
-    intro a ha p wr
-    obtain ⟨i, nd, eq⟩ := mapped a ha
-    have ne : i ≠ j := by
-      intro same
-      subst i
-      obtain ⟨q, found⟩ := withdraw_info_member s call.infosPtr views ha
-      rw [← wire.infos] at found
-      rw [eq] at found wr
-      exact readonly q found wr
-    refine ⟨i, ?_, nd, eq, ?_⟩
-    · exact List.mem_map.mpr ⟨i, List.mem_filter.mpr ⟨List.mem_finRange _, decide_eq_true ne⟩, rfl⟩
-    · rw [eq]
-      exact (b.slot_hdr_info_of_unchanged nd (headers i nd)).2.2.1)
-  have clean : j.val ∉ dirty := by
-    intro member
-    obtain ⟨i, member, eq⟩ := List.mem_map.mp member
-    exact (of_decide_eq_true (List.mem_filter.mp member).2) (Fin.ext eq)
-  obtain ⟨full, bytes⟩ := b.slot_unchanged_of_memStackOr frame writable.1 clean
-  have slot := b.slot_info writable.1
-  have len : (UInt64.ofNat (88 + (b.acct j).data.size)).toNat = 88 + (b.acct j).data.size :=
-    UInt64.toNat_ofNat_of_lt' (by
-      change 88 + (b.acct j).data.size < 2 ^ 64
-      have := slot.2.1
-      omega)
-  have header : AccMemUnchanged b.sPre t (b.slotPtr j.val) 88 := by
-    apply (headers j writable.1).trans
-    intro x hit
-    apply full x
-    simp only [inSpan, len]
-    exact ⟨hit.1, Nat.lt_of_lt_of_le hit.2 (by
-      change (b.slotPtr j.val).toNat + 88 ≤ (b.slotPtr j.val).toNat + (88 + (b.acct j).data.size)
-      omega)⟩
-  exact ⟨(TxCommitFrame.readback_of_header writable header).1, bytes⟩
-
-private theorem withdraw_slot_effects {progId pool : Pubkey} {c : Chain}
-    {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
-    (b : TxSlotBundle c metas signers ix progId 10) (j : Fin 10)
-    {s u t : SvmState} {call : CpiCallArgs} {program : AccountView} {data : LeanSVM.ByteSlice}
-    {entries : List MetaEntry} {views : List AccountView} {k : Nat}
-    (wire : CpiInvokeSpec s u call program data entries views)
-    (signed : SignedCpiCallSpec call u t)
-    (frame : AccountFrameAuto.StepFrame (writableByte call u) k s t)
-    (hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
-    (writable : TxCommitFrame.WritableSlot b j)
-    (headers : ∀ i, b.nonDup i = true → AccMemUnchanged b.sPre s (b.slotPtr i.val) 88)
-    (mapped : ∀ a ∈ views, ∃ i : Fin 10, b.nonDup i = true ∧ a = b.slotPtr i.val)
-    (programWindow : AccWindow program)
-    (direct : cpiModeOf u (call.inv u) = .direct)
-    (facts : WithdrawCpiFrame b pool call s u t) :
-    (TxCommitFrame.SlotReadback b t j ∧
-      AccMemUnchanged s t (b.dataPtr j.val) (UInt64.ofNat (b.acct j).data.size)) ∨
-      ((b.acct j).owner ≠ progId ∧ ¬ InsRecBound progId pool (commitTx c metas signers t) (b.key j)) := by
-  by_cases owned : (b.acct j).owner = progId
-  · exact Or.inl (facts.1 j writable owned)
-  by_cases foreign : accOwner s (b.slotPtr j.val) ≠ accKey s program
-  · exact Or.inl (withdraw_noncallee_readback b j wire frame hi writable headers mapped
-      programWindow foreign direct)
-  by_cases allowed : ∃ p, expectedCpiInfo s p (b.slotPtr j.val) ∈ (call.inv u).infos ∧
-      cpiMetaAllowsWrite u.mem (call.inv u) (expectedCpiInfo s p (b.slotPtr j.val)) = true
-  · obtain ⟨p, member, wr⟩ := allowed
-    have mem : inAccMem (b.slotPtr j.val) 88 :=
-      (WireAuto.CpiBufAuto.inAccMem_slot writable.1).mono (by omega)
-    have calleeOwned := wire.owned_of_accOwner hi (AccWindow.of_inAccMem mem)
-      programWindow (Classical.not_not.mp foreign)
-    exact Or.inr ⟨owned, facts.2 j _ writable.1 member wr calleeOwned rfl rfl rfl
-      (b.slot_hdr_info_of_unchanged writable.1 (headers j writable.1)).2.2.1 owned⟩
-  · exact Or.inl (withdraw_readonly_readback b j wire signed hi writable headers mapped
-      (fun p member wr => allowed ⟨p, member, wr⟩))
-
-private theorem withdraw_receipt_frame {progId pool k : Pubkey} {c post : Chain}
-    (present : ∀ a, c.accts k = some a →
-      ∃ b, post.accts k = some b ∧ b.owner = a.owner ∧ b.data = a.data)
-    (absent : c.accts k = none → ∀ b, post.accts k = some b → b.data.size = 0) :
-    InsRecBound progId pool post k ↔ InsRecBound progId pool c k := by
-  constructor
-  · rintro ⟨b, hb, bo, bs, bm, bv⟩
-    cases old : c.accts k with
-    | none =>
-      have zero := absent old b hb
-      change b.data.size = 136 at bs
-      omega
-    | some a =>
-      obtain ⟨d, hd, owner, data⟩ := present a old
-      have eq := Option.some.inj (hb.symm.trans hd)
-      subst d
-      exact ⟨a, old, owner ▸ bo, data ▸ bs, data ▸ bm, data ▸ bv⟩
-  · rintro ⟨a, ha, ao, az, am, av⟩
-    obtain ⟨b, hb, bo, bd⟩ := present a ha
-    exact ⟨b, hb, bo.trans ao, bd ▸ az, bd ▸ am, bd ▸ av⟩
-
-private theorem withdraw_other_accounts {progId pool : Pubkey} {c : Chain}
-    {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
-    (b : TxSlotBundle c metas signers ix progId 10) {s t : SvmState}
-    (nd : ∀ i, b.nonDup i = true)
-    (headers : ∀ i, b.nonDup i = true → AccMemUnchanged b.sPre s (b.slotPtr i.val) 88)
-    (before : AgaveAuto.AccountFrame c (commitTx c metas signers s)
-      (fun k => k = b.key 0 ∨ k = b.key 1))
-    (outside : AgaveAuto.AccountFrame c (commitTx c metas signers t)
-      (fun k => ∃ i : Fin 10, k = b.key i))
-    (slots : ∀ j, TxCommitFrame.WritableSlot b j →
-      (TxCommitFrame.SlotReadback b t j ∧
-        AccMemUnchanged s t (b.dataPtr j.val) (UInt64.ofNat (b.acct j).data.size)) ∨
-        ((b.acct j).owner ≠ progId ∧
-          ¬ InsRecBound progId pool (commitTx c metas signers t) (b.key j))) :
-    (∀ k, k ≠ b.key 0 → k ≠ b.key 1 →
-      (InsRecBound progId pool (commitTx c metas signers t) k ↔ InsRecBound progId pool c k)) ∧
-    (∀ k a, k ≠ b.key 0 → k ≠ b.key 1 → c.accts k = some a → a.owner = progId →
-      ∃ a', (commitTx c metas signers t).accts k = some a' ∧ a'.owner = a.owner ∧ a'.data = a.data) := by
-  have perKey (k : Pubkey) (notPool : k ≠ b.key 0) (notRec : k ≠ b.key 1) :
-      (InsRecBound progId pool (commitTx c metas signers t) k ↔ InsRecBound progId pool c k) ∧
-      (∀ a, c.accts k = some a → a.owner = progId →
-        ∃ a', (commitTx c metas signers t).accts k = some a' ∧ a'.owner = a.owner ∧ a'.data = a.data) := by
-    by_cases writable : metaIsWritable metas k = true
-    · by_cases parsed : ∃ j : Fin 10, k = b.key j
-      · obtain ⟨j, rfl⟩ := parsed
-        rcases slots j ⟨nd j, writable⟩ with ⟨post, bytes⟩ | ⟨foreign, noReceipt⟩
-        · have pre := (TxCommitFrame.readback_of_header ⟨nd j, writable⟩ (headers j (nd j))).1
-          have sizeNat : (UInt64.ofNat (b.acct j).data.size).toNat = (b.acct j).data.size :=
-            UInt64.toNat_ofNat_of_lt' (by
-              change (b.acct j).data.size < 2 ^ 64
-              have := (b.slot_info (nd j)).2.1
-              omega)
-          have sameData : ((commitTx c metas signers t).acctOrEmpty (b.key j)).data =
-              ((commitTx c metas signers s).acctOrEmpty (b.key j)).data := by
-            rw [post.data_eq, pre.data_eq]
-            apply byteArray_ext_of_read_eq (by rw [readByteArray_size, readByteArray_size])
-            intro off fit
-            rw [readByteArray_size] at fit
-            rw [byteArrayRead_readByteArray _ _ _ _ fit, byteArrayRead_readByteArray _ _ _ _ fit]
-            apply (bytes _ ?_).symm
-            have off64 := UInt64.toNat_ofNat_of_lt' (Nat.lt_trans fit (by
-              change (b.acct j).data.size < 2 ^ 64
-              have := (b.slot_info (nd j)).2.1
-              omega))
-            rw [inSpan, sizeNat, u64_add_toNat_noWrap (by
-              rw [off64]
-              have := post.span_valid.2
-              omega), off64]
-            omega
-          have present (a : ChainAcct) (old : c.accts (b.key j) = some a) :
-              ∃ a', (commitTx c metas signers t).accts (b.key j) = some a' ∧
-                a'.owner = a.owner ∧ a'.data = a.data := by
-            obtain ⟨mid, lookup, owner, data, _⟩ := before.present _ a
-              (fun hit => hit.elim notPool notRec) old
-            have eq := Option.some.inj (pre.lookup.symm.trans lookup)
-            exact ⟨_, post.lookup, post.owner_eq.trans (pre.owner_eq.symm.trans (eq ▸ owner)),
-              sameData.trans (eq ▸ data)⟩
-          have absent (old : c.accts (b.key j) = none) (a' : ChainAcct)
-              (lookup : (commitTx c metas signers t).accts (b.key j) = some a') : a'.data.size = 0 := by
-            have eq := Option.some.inj (post.lookup.symm.trans lookup)
-            have zero := (before.absent _ (fun hit => hit.elim notPool notRec) old _ pre.lookup).2
-            rw [← eq, sameData]
-            exact zero
-          exact ⟨withdraw_receipt_frame present absent, fun a old _ => present a old⟩
-        · have noOld : ¬ InsRecBound progId pool c (b.key j) := by
-            rintro ⟨a, old, owner, _⟩
-            have eq : (b.acct j).owner = a.owner := by
-              change (c.acctOrEmpty (b.key j)).owner = a.owner
-              rw [AgaveAuto.acctOrEmpty_eq_of_lookup old]
-            exact foreign (eq.trans owner)
-          refine ⟨iff_of_false noReceipt noOld, ?_⟩
-          intro a old owner
-          have eq : (b.acct j).owner = a.owner := by
-            change (c.acctOrEmpty (b.key j)).owner = a.owner
-            rw [AgaveAuto.acctOrEmpty_eq_of_lookup old]
-          exact (foreign (eq.trans owner)).elim
-      · have present (a : ChainAcct) (old : c.accts k = some a) := outside.present k a parsed old
-        exact ⟨withdraw_receipt_frame
-          (fun a old => by
-            obtain ⟨a', lookup, owner, data, _⟩ := present a old
-            exact ⟨a', lookup, owner, data⟩)
-          (fun old a' lookup => (outside.absent k parsed old a' lookup).2),
-          fun a old _ => by
-            obtain ⟨a', lookup, owner, data, _⟩ := present a old
-            exact ⟨a', lookup, owner, data⟩⟩
-    · have same := commitTx_readOnly_eq c metas signers t (Bool.eq_false_iff.mpr writable)
-      refine ⟨?_, fun a old _ => ⟨a, same.trans old, rfl, rfl⟩⟩
-      change (∃ a, (commitTx c metas signers t).accts k = some a ∧ _) ↔ _
-      simp only [same]
-      rfl
-  exact ⟨fun k hp hr => (perKey k hp hr).1, fun k a hp hr old owner => (perKey k hp hr).2 a old owner⟩
-
-private theorem withdraw_commit_mem (c : Chain) (metas : List TxAccMeta) (signers : List Pubkey)
-    {s t : SvmState} (mem : s.mem = t.mem) : commitTx c metas signers s = commitTx c metas signers t := by
-  have read (key : Pubkey) (p : Ptr) (exec : Bool) :
-      readChainAcctFromSlot s key p exec = readChainAcctFromSlot t key p exec := by
-    cases s
-    cases t
-    dsimp only at mem
-    cases mem
-    rfl
-  have go (idx : Nat) (ms : List TxAccMeta) (ss : List SerializedAccSpec) (acc : Pubkey → Option ChainAcct) :
-      commitAcctsGo metas (txAccSpecs c metas signers) s idx ms ss acc =
-        commitAcctsGo metas (txAccSpecs c metas signers) t idx ms ss acc := by
-    induction ms generalizing idx ss acc with
-    | nil => rfl
-    | cons m ms ih =>
-      cases ss with
-      | nil => rfl
-      | cons spec ss =>
-        simp only [commitAcctsGo, read]
-        exact ih _ _ _
-  simp only [commitTx, go]
 
 
 private theorem withdraw_cpi_decode {s t : SvmState}
@@ -1155,7 +616,7 @@ private theorem withdraw_suffix_effect {progId pool : Pubkey} {c : Chain}
     (poolSize : InsPoolOff.size.toNat ≤ (b.acct 0).data.size)
     (recSize : InsRecOff.size.toNat ≤ (b.acct 1).data.size)
     (run : WithdrawSuffix a kind payout s = .ok () t) :
-    WithdrawReadback b s t ∧ TxCommitFrame.SlotReadback b t 0 ∧ TxCommitFrame.SlotReadback b t 1 ∧
+    DepositReadback b s t ∧ TxCommitFrame.SlotReadback b t 0 ∧ TxCommitFrame.SlotReadback b t 1 ∧
       AccMemUnchanged s t (b.dataPtr 0) (UInt64.ofNat (b.acct 0).data.size) ∧
       (∀ k, k ≠ b.key 0 → k ≠ b.key 1 →
         (InsRecBound progId pool (commitTx c metas signers t) k ↔ InsRecBound progId pool c k)) ∧
@@ -1261,9 +722,9 @@ private theorem withdraw_suffix_effect {progId pool : Pubkey} {c : Chain}
         (AgaveAuto.SlotsAvoid.of_dirtyDataSlots (fun i _ => ⟨i, rfl⟩))
         (AgaveAuto.SlotsAvoid.of_dirtySlots (fun i _ => ⟨i, rfl⟩)))
     have slots (j : Fin 10) (writable : TxCommitFrame.WritableSlot b j) :=
-      withdraw_slot_effects b j wire signed frame writtenRoom.2 writable
+      deposit_slot_effects b j wire signed frame writtenRoom.2 writable
         header8 mapped programWindow direct facts
-    have others := withdraw_other_accounts b nd headers before outsideCommit (by
+    have others := deposit_other_accounts b nd headers before outsideCommit (by
       intro j writable
       rcases slots j writable with ⟨read, bytes⟩ | foreign
       · exact Or.inl ⟨read, (slotClean j).trans bytes⟩
@@ -1292,7 +753,7 @@ private theorem withdraw_suffix_effect {progId pool : Pubkey} {c : Chain}
   · cases run
     have p := (TxCommitFrame.readback_of_header wp (headers 0 (nd 0))).1
     have r := (TxCommitFrame.readback_of_header wr (headers 1 (nd 1))).1
-    have facts := withdraw_other_accounts (pool := pool) b nd headers before
+    have facts := deposit_other_accounts (pool := pool) b nd headers before
       (AgaveAuto.accountFrame_of_avoid b.hB (pid := progId) rfl outside
         (AgaveAuto.SlotsAvoid.of_dirtyDataSlots (fun i _ => ⟨i, rfl⟩)))
       (fun j writable => Or.inl ⟨(TxCommitFrame.readback_of_header writable (headers j (nd j))).1,
@@ -1424,7 +885,7 @@ private theorem withdraw_ledger_commit {pid tracked : Pubkey} {c : Chain}
     (magicField : written.readU32 (b.dataPtr 1 + InsRecOff.magic) = MAGIC_INS_RECPT)
     (bindingField : readPubkey written (b.dataPtr 1 + InsRecOff.pool) = b.key 0)
     (poolMagicField : written.readU32 (b.dataPtr 0 + InsPoolOff.magic) = MAGIC_INS_POOL)
-    (readback : WithdrawReadback b written final)
+    (readback : DepositReadback b written final)
     (poolRead : TxCommitFrame.SlotReadback b final 0) (recRead : TxCommitFrame.SlotReadback b final 1)
     (poolFrame : AccMemUnchanged written final (b.dataPtr 0) (UInt64.ofNat (b.acct 0).data.size))
     (identity : ∀ k, k ≠ b.key 0 → k ≠ b.key 1 →
@@ -1849,7 +1310,7 @@ private theorem withdraw_success_preserves {pid tracked : Pubkey} {c : Chain}
   have loggedMem : t.mem = final.mem := by
     cases logged
     rfl
-  rw [withdraw_commit_mem c metas signers loggedMem]
+  rw [deposit_commit_mem c metas signers loggedMem]
   obtain ⟨readback, poolRead, recRead, poolFrame, identity, owned⟩ :=
     withdraw_suffix_effect (pool := tracked) b nd epool erec edex emarket etoken emint evault etokProg ecore
       suffixRoom (cfg.1 ▸ initialEnv) (cfg.2.trans initialLinked) headers beforeFrame dirty

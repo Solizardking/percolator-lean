@@ -1614,38 +1614,8 @@ theorem ins_cpi_owned_header {call : CpiCallArgs} {s t : SvmState} {info : CpiAc
     (lengthFit : (info.lamportsPtr + 8).toNat + 8 ≤ 2 ^ 64) :
     readPubkey t info.ownerPtr = readPubkey { mem := CpiInvokeAuto.proposal call s } info.ownerPtr ∧
       t.readU64 (info.lamportsPtr + 8) =
-        memReadU64 (CpiInvokeAuto.proposal call s) (info.lamportsPtr + 8) := by
-  constructor
-  · apply readPubkey_eq_of_memEqRange ownerFit
-    intro x hx
-    have inside : x - info.ownerPtr < 32 := by
-      rw [UInt64.lt_iff_toNat_lt, u64_sub_toNat_noWrap hx.1]
-      change _ < 32
-      have := hx.2
-      change x.toNat < info.ownerPtr.toNat + 32 at this
-      omega
-    have allow : cpiAddrWritable s.mem (CpiInvokeAuto.proposal call s) (call.inv s) x = true := by
-      apply List.any_eq_true.mpr
-      refine ⟨info, member, ?_⟩
-      simp only [cpiAccountWritable, cpiWriteWindowOf, writable, Bool.not_true,
-        Bool.false_eq_true, ite_false, owned, Bool.true_or, CpiWriteWindow.contains,
-        Bool.true_and, ite_true, inside, decide_true, Bool.or_true]
-    rw [ok.writeback x, cpiAddrWritable_mono_mode _ _ _ _ _ allow]
-    rfl
-  · change t.readU64 (info.lamportsPtr + 8) =
-      ({ mem := CpiInvokeAuto.proposal call s } : SvmState).readU64 (info.lamportsPtr + 8)
-    apply readU64_eq_of_memEqRange lengthFit
-    intro x hx
-    have inside : x - (info.lamportsPtr + 8) < 8 := by
-      rw [UInt64.lt_iff_toNat_lt, u64_sub_toNat_noWrap hx.1]
-      change _ < 8
-      have := hx.2
-      change x.toNat < (info.lamportsPtr + 8).toNat + 8 at this
-      omega
-    have allow := cpiAddrWritable_of_owned_dataLen s.mem (CpiInvokeAuto.proposal call s)
-      (call.inv s) info x member writable owned inside
-    rw [ok.writeback x, cpiAddrWritable_mono_mode _ _ _ _ _ allow]
-    rfl
+        memReadU64 (CpiInvokeAuto.proposal call s) (info.lamportsPtr + 8) :=
+  cpi_owned_header_shared ok member writable owned ownerFit lengthFit
 
 /-- External assignment remains zero after syscall writeback, including growth and short data. -/
 theorem ins_external_cpi_assigned_zero {progId : Pubkey} {call : CpiCallArgs}
@@ -1662,67 +1632,9 @@ theorem ins_external_cpi_assigned_zero {progId : Pubkey} {call : CpiCallArgs}
     (dataFit : info.dataPtr.toNat + info.dataLen.toNat + MAX_PERMITTED_DATA_INCREASE.toNat < 2 ^ 64)
     (before : readPubkey s info.ownerPtr ≠ progId) (after : readPubkey t info.ownerPtr = progId) :
     byteArrayReadU32
-      (readByteArray t info.dataPtr (t.readU64 (info.lamportsPtr + 8)).toNat) 0 = 0 := by
-  have header := ins_cpi_owned_header ok member writable owned ownerFit lengthFit
-  have zero := env.assignZero s.mem (call.inv s) (CpiInvokeAuto.proposal call s)
-    notSystem notToken ok.success (env.noSelf _ _ _ ok.success) info member before
-    (header.1.symm.trans after)
-  have lengths := List.all_eq_true.mp ok.dataLens info member
-  simp only [writable, owned, Bool.not_true, Bool.or_self, Bool.false_eq_true, ↓reduceIte,
-    Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at lengths
-  have newLen := lengths.1.1.2
-  have growth := lengths.1.2
-  have maxLen := lengths.2
-  have bound : memReadU64 (CpiInvokeAuto.proposal call s) (info.lamportsPtr + 8) ≤
-      cpiWritebackDataLen info.dataLen
-        (memReadU64 (CpiInvokeAuto.proposal call s) (info.infoPtr + 16)) := by
-    rw [← newLen]
-    have oldMax := lengths.1.1.1.2
-    have addBound : memReadU64 (CpiInvokeAuto.proposal call s) (info.infoPtr + 16) ≤
-        info.dataLen + MAX_PERMITTED_DATA_INCREASE := by
-      rw [UInt64.le_iff_toNat_le, u64_add_toNat_noWrap (by omega)]
-      exact growth
-    by_cases grow : memReadU64 (CpiInvokeAuto.proposal call s) (info.infoPtr + 16) > info.dataLen
-    · simp only [cpiWritebackDataLen, cpiCappedDataLen, grow, ite_true, addBound, maxLen]
-      exact UInt64.le_refl _
-    · simp only [cpiWritebackDataLen, cpiCappedDataLen, grow, ite_false, oldMax, ite_true]
-      apply UInt64.le_iff_toNat_le.mpr
-      have ng := grow
-      rw [gt_iff_lt, UInt64.lt_iff_toNat_lt] at ng
-      omega
-  have bytes (j : Nat) (fit : j < (t.readU64 (info.lamportsPtr + 8)).toNat) :
-      t.mem (info.dataPtr + UInt64.ofNat j) = 0 := by
-    have jFit : j < (memReadU64 (CpiInvokeAuto.proposal call s) (info.lamportsPtr + 8)).toNat := by
-      rwa [header.2] at fit
-    have j64 : (UInt64.ofNat j).toNat = j := UInt64.toNat_ofNat_of_lt' (by
-      change j < 2 ^ 64
-      have := (memReadU64 (CpiInvokeAuto.proposal call s) (info.lamportsPtr + 8)).toNat_lt
-      omega)
-    have inside : info.dataPtr + UInt64.ofNat j - info.dataPtr <
-        cpiWritebackDataLen info.dataLen
-          (memReadU64 (CpiInvokeAuto.proposal call s) (info.infoPtr + 16)) := by
-      have sub : info.dataPtr + UInt64.ofNat j - info.dataPtr = UInt64.ofNat j := by
-        rw [UInt64.add_comm info.dataPtr, UInt64.add_sub_cancel]
-      rw [sub, UInt64.lt_iff_toNat_lt, j64]
-      have := UInt64.le_iff_toNat_le.mp bound
-      omega
-    have allow : cpiAddrWritable s.mem (CpiInvokeAuto.proposal call s) (call.inv s)
-        (info.dataPtr + UInt64.ofNat j) = true := by
-      apply List.any_eq_true.mpr
-      refine ⟨info, member, ?_⟩
-      simp only [cpiAccountWritable, cpiWriteWindowOf, writable, Bool.not_true,
-        Bool.false_eq_true, ite_false, owned, Bool.true_or, CpiWriteWindow.contains,
-        Bool.true_and, ite_true, inside, decide_true, Bool.or_true]
-    rw [ok.writeback _, cpiAddrWritable_mono_mode _ _ _ _ _ allow]
-    exact zero j jFit
-  have readZero (j : Nat) : byteArrayRead
-      (readByteArray t info.dataPtr (t.readU64 (info.lamportsPtr + 8)).toNat) j = 0 := by
-    by_cases fit : j < (t.readU64 (info.lamportsPtr + 8)).toNat
-    · rw [byteArrayRead_readByteArray _ _ _ _ fit]
-      exact bytes j fit
-    · simp [byteArrayRead, readByteArray_size, fit]
-  simp only [byteArrayReadU32, readZero]
-  rfl
+      (readByteArray t info.dataPtr (t.readU64 (info.lamportsPtr + 8)).toNat) 0 = 0 :=
+  external_cpi_assigned_zero_shared env ok notToken notSystem member writable owned
+    ownerFit lengthFit dataFit before after
 
 /-- A newly assigned committed CPI slot has zero magic, even if the callee grows its data. -/
 theorem ins_external_cpi_commit_zero {progId : Pubkey} {c : Chain}
@@ -1744,64 +1656,9 @@ theorem ins_external_cpi_commit_zero {progId : Pubkey} {c : Chain}
     (dataLen : info.dataLen = UInt64.ofNat (b.acct j).data.size)
     (foreign : (b.acct j).owner ≠ progId)
     {a : ChainAcct} (lookup : (commitTx c metas signers t).accts (b.key j) = some a)
-    (owner : a.owner = progId) : byteArrayReadU32 a.data 0 = 0 := by
-  by_cases wr : metaIsWritable metas (b.key j) = true
-  · have committed := commitTx_writable_at_slot c metas signers t wr
-      (Nat.lt_of_lt_of_le j.isLt b.hLen) rfl (b.hNonDup j nd)
-    rw [committed] at lookup
-    cases lookup
-    have hdr := b.slot_hdr_info_of_unchanged nd header
-    have slot := b.slot_info nd
-    have dataNat : info.dataLen.toNat = (b.acct j).data.size := by
-      rw [dataLen, UInt64.toNat_ofNat']
-      exact Nat.mod_eq_of_lt (by
-        have := slot.2.1
-        omega)
-    have op : info.ownerPtr.toNat = (b.slotPtr j.val).toNat + 40 := by
-      rw [ownerPtr]
-      exact u64_add_toNat_noWrap (by
-        have := slot.2.1
-        change _ + 40 < 2 ^ 64
-        omega)
-    have lp : (info.lamportsPtr + 8).toNat = (b.slotPtr j.val).toNat + 80 := by
-      rw [lamportsPtr, u64_add_assoc]
-      exact u64_add_toNat_noWrap (by
-        have := slot.2.1
-        change _ + 80 < 2 ^ 64
-        omega)
-    have dp : info.dataPtr.toNat = (b.slotPtr j.val).toNat + 88 := by
-      rw [dataPtr]
-      exact dataPtr_toNat_of_lt (by
-        have := slot.2.1
-        omega)
-    have before : readPubkey s info.ownerPtr ≠ progId := by
-      rw [ownerPtr]
-      change accOwner s (b.slotPtr j.val) ≠ progId
-      rw [hdr.2.1]
-      exact foreign
-    have after : readPubkey t info.ownerPtr = progId := by
-      rw [ownerPtr]
-      exact owner
-    have zero := ins_external_cpi_assigned_zero env (CpiInvokeAuto.signedCall_of_run run)
-      notToken notSystem member writable owned (by
-        rw [op]
-        have := slot.2.1
-        omega)
-      (by
-        rw [lp]
-        have := slot.2.1
-        omega)
-      (by
-        rw [dp, dataNat]
-        exact slot.2.1) before after
-    simpa only [readChainAcctFromSlot, dataPtr, lamportsPtr, u64_add_assoc,
-      show ABI.accLamportsOffset + 8 = ABI.accDataLenOffset from rfl,
-      TxSlotBundle.dataPtr, TxSlotBundle.slotPtr, TxSlotBundle.specs] using zero
-  · have readOnly := commitTx_readOnly_eq c metas signers t (Bool.eq_false_iff.mpr wr)
-    rw [readOnly] at lookup
-    have oldForeign : (c.acctOrEmpty (b.key j)).owner ≠ progId := foreign
-    rw [AgaveAuto.acctOrEmpty_eq_of_lookup lookup] at oldForeign
-    exact (oldForeign owner).elim
+    (owner : a.owner = progId) : byteArrayReadU32 a.data 0 = 0 :=
+  external_cpi_commit_zero_shared b j env (CpiInvokeAuto.signedCall_of_run run) notToken notSystem
+    nd member writable owned ownerPtr lamportsPtr dataPtr dataLen header foreign lookup owner
 
 
 /-- Zero magic excludes a newly assigned committed slot from every insurance receipt enumeration. -/
@@ -1891,74 +1748,12 @@ theorem ins_cpi_caller_owned_span {progId : Pubkey} {c : Chain}
     (valid : SpanValid p len)
     (inside : ∀ x, inSpan p len x →
       inSlotHeaderOrData (b.slotPtr j.val) (b.acct j).data.size x) :
-    AccMemUnchanged s t p len := by
-  have slotJ := b.slot_info nd
-  have mems (a : AccountView) (ha : a ∈ views) : WireAuto.CpiBufAuto.inAccMem a 88 := by
-    obtain ⟨i, ndi, rfl⟩ := mapped a ha
-    exact (WireAuto.CpiBufAuto.inAccMem_slot ndi).mono (by
-      change 88 ≤ 88 + (b.acct i).data.size + ABI.maxPermittedDataIncrease.toNat
-      omega)
-  apply wire.preserve_window frame hi (Nat.le_trans hi valid.1) valid.1
-    (fun a ha => CpiInvokeAuto.AccWindow.of_inAccMem (mems a ha))
-  intro a ha x hx
-  obtain ⟨i, ndi, rfl⟩ := mapped a ha
-  have slotI := b.slot_info ndi
-  have hdrI := b.slot_hdr_info_of_unchanged ndi (headers i ndi)
-  have mi := mems (b.slotPtr i.val) ha
-  have ai := CpiInvokeAuto.AccWindow.field_addrs mi
-  have point := inside x hx
-  have j40 : (b.slotPtr j.val + 40).toNat = (b.slotPtr j.val).toNat + 40 := by
-    apply u64_add_toNat_noWrap
-    change (b.slotPtr j.val).toNat + 40 < 2 ^ 64
-    have := slotJ.2.1
-    omega
-  have j80 : (b.slotPtr j.val + 80).toNat = (b.slotPtr j.val).toNat + 80 := by
-    apply u64_add_toNat_noWrap
-    change (b.slotPtr j.val).toNat + 80 < 2 ^ 64
-    have := slotJ.2.1
-    omega
-  have jData : (AccountView.dataPtr (b.slotPtr j.val)).toNat = (b.slotPtr j.val).toNat + 88 := by
-    apply dataPtr_toNat_of_lt
-    have := slotJ.2.1
-    omega
-  have loc : (b.slotPtr j.val).toNat ≤ x.toNat ∧
-      x.toNat < (b.slotPtr j.val).toNat + 88 + (b.acct j).data.size := by
-    simp only [inSlotHeaderOrData, inSpanNat, j40, j80, jData] at point
-    rcases point with h | h | h
-    all_goals omega
-  have dataBound : (AccountView.dataPtr (b.slotPtr i.val)).toNat +
-      (s.readU64 (b.slotPtr i.val + ABI.accDataLenOffset)).toNat +
-        MAX_PERMITTED_DATA_INCREASE.toNat < 2 ^ 64 := by
-    rw [hdrI.2.2.1, UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by
-      have := slotI.2.1
-      omega), ai.2.2.2]
-    exact slotI.2.1
-  right
-  by_cases eq : i = j
-  · subst i
-    have notOwned := wire.not_owned_of_accOwner hi (CpiInvokeAuto.AccWindow.of_inAccMem mi)
-      programWindow (by rw [hdrI.2.1, owner]
-                        exact Ne.symm foreign)
-    refine ⟨?_, Or.inl ⟨notOwned, direct⟩⟩
-    rw [ai.1]
-    simp only [inSlotHeaderOrData, inSpanNat, j40, j80, jData] at point
-    rcases point with h | h | h
-    all_goals omega
-  · have separate := TxCommitFrame.slotDisjoint (b := b) eq ndi nd
-    rcases separate with before | after
-    · exact CpiInvokeAuto.AccWindow.disjoint_above mi dataBound (by
-        rw [ai.2.2.2]
-        change (b.slotPtr i.val).toNat + 88 +
-          (s.readU64 (b.slotPtr i.val + ABI.accDataLenOffset)).toNat +
-            MAX_PERMITTED_DATA_INCREASE.toNat ≤ x.toNat
-        rw [hdrI.2.2.1, UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by
-          have := slotI.2.1
-          omega)]
-        exact Nat.le_trans before loc.1) (cpiModeOf u (call.inv u))
-    · exact CpiInvokeAuto.AccWindow.disjoint_below mi (by
-        change x.toNat < (b.slotPtr i.val).toNat
-        have : ABI.maxPermittedDataIncrease.toNat = 10240 := rfl
-        omega) dataBound (cpiModeOf u (call.inv u))
+    AccMemUnchanged s t p len :=
+  cpi_noncallee_span b j wire frame hi nd headers mapped programWindow
+    (by
+      rw [(b.slot_hdr_info_of_unchanged nd (headers j nd)).2.1, owner]
+      exact Ne.symm foreign)
+    direct valid inside
 
 /-- Commit reads back the original owner and size for any caller-owned writable CPI slot. -/
 theorem ins_cpi_caller_owned_readback {progId : Pubkey} {c : Chain}
@@ -1977,60 +1772,67 @@ theorem ins_cpi_caller_owned_readback {progId : Pubkey} {c : Chain}
     (direct : cpiModeOf u (call.inv u) = .direct)
     (owner : (b.acct j).owner = progId) :
     TxCommitFrame.SlotReadback b t j ∧
-      AccMemUnchanged s t (b.dataPtr j.val) (UInt64.ofNat (b.acct j).data.size) := by
-  have nd := writable.1
-  have slot := b.slot_info nd
-  have hdr := b.slot_hdr_info_of_unchanged nd (headers j nd)
-  have mem : WireAuto.CpiBufAuto.inAccMem (b.slotPtr j.val) 88 :=
-    (WireAuto.CpiBufAuto.inAccMem_slot nd).mono (by omega)
-  have addrs := CpiInvokeAuto.AccWindow.field_addrs mem
-  have sizeNat : (UInt64.ofNat (b.acct j).data.size).toNat = (b.acct j).data.size :=
-    UInt64.toNat_ofNat_of_lt' (by
-      change (b.acct j).data.size < 2 ^ 64
-      have := slot.2.1
-      omega)
-  have ownedFrame {p len : Ptr} (valid : SpanValid p len)
-      (inside : ∀ x, inSpan p len x →
-        inSlotHeaderOrData (b.slotPtr j.val) (b.acct j).data.size x) :
-      AccMemUnchanged s t p len := ins_cpi_caller_owned_span b j wire frame hi nd headers mapped
-    programWindow foreign direct owner valid inside
-  have ownerNat : (b.slotPtr j.val + 40).toNat = (b.slotPtr j.val).toNat + 40 := addrs.2.1
-  have lengthNat : (b.slotPtr j.val + 80).toNat = (b.slotPtr j.val).toNat + 80 := by
-    simpa only [u64_add_assoc, show ABI.accLamportsOffset + 8 = 80 from rfl] using addrs.2.2.1
-  have ownerSpan : SpanValid (b.slotPtr j.val + 40) 32 := by
-    unfold SpanValid
-    rw [ownerNat]
-    constructor
-    · exact Nat.le_trans mem.1 (Nat.le_add_right _ _)
-    · change (b.slotPtr j.val).toNat + 40 + 32 < 2 ^ 64
-      have := slot.2.1
-      omega
-  have lengthSpan : SpanValid (b.slotPtr j.val + 80) 8 := by
-    unfold SpanValid
-    rw [lengthNat]
-    constructor
-    · exact Nat.le_trans mem.1 (Nat.le_add_right _ _)
-    · change (b.slotPtr j.val).toNat + 80 + 8 < 2 ^ 64
-      have := slot.2.1
-      omega
-  have ownerFrame := ownedFrame ownerSpan (fun _ hx => Or.inl hx)
-  have lengthFrame := ownedFrame lengthSpan (fun _ hx => Or.inr (Or.inl hx))
-  have dataFrame := ownedFrame (b.slot_spanValid nd).1 (by
-    intro x hx
-    right
-    right
-    change (b.dataPtr j.val).toNat ≤ x.toNat ∧
-      x.toNat < (b.dataPtr j.val).toNat + (b.acct j).data.size
-    simpa only [inSpan, sizeNat] using hx)
-  refine ⟨TxCommitFrame.readback_of_fields writable ?_ ?_, dataFrame⟩
-  · have eq := (ownerFrame.readPubkey ownerSpan (off := 0) (by decide)).symm
-    simp only [u64_add_0] at eq
-    exact eq.trans hdr.2.1
-  · have length := (lengthFrame.readU64 lengthSpan (off := 0) (by decide)).symm
-    simp only [u64_add_0] at length
-    change t.readU64 (b.slotPtr j.val + ABI.accDataLenOffset) =
-      s.readU64 (b.slotPtr j.val + ABI.accDataLenOffset) at length
-    rw [length, hdr.2.2.1, sizeNat]
+      AccMemUnchanged s t (b.dataPtr j.val) (UInt64.ofNat (b.acct j).data.size) :=
+  cpi_noncallee_readback b j wire frame hi writable headers mapped programWindow
+    (by
+      rw [(b.slot_hdr_info_of_unchanged writable.1 (headers j writable.1)).2.1, owner]
+      exact Ne.symm foreign)
+    direct
+
+/-- Shared CPI frame for caller-owned slots and external-assignment receipt exclusion. -/
+theorem ins_cpi_commit_frame_shared {progId pool : Pubkey} {c : Chain}
+    {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {n : Nat}
+    (b : TxSlotBundle c metas signers ix progId n)
+    {s u t : SvmState} {call : CpiCallArgs} {program : AccountView} {data : LeanSVM.ByteSlice}
+    {entries : List CpiInvokeAuto.MetaEntry} {views : List AccountView} {k : Nat}
+    (wire : CpiInvokeAuto.CpiInvokeSpec s u call program data entries views)
+    (frame : AccountFrameAuto.StepFrame (CpiInvokeAuto.writableByte call u) k s t)
+    (hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
+    (headers : ∀ i, b.nonDup i = true → AccMemUnchanged b.sPre s (b.slotPtr i.val) 88)
+    (mapped : ∀ a ∈ views, ∃ i : Fin n, b.nonDup i = true ∧ a = b.slotPtr i.val)
+    (programWindow : CpiInvokeAuto.AccWindow program)
+    (direct : cpiModeOf u (call.inv u) = .direct)
+    (env : CpiAgaveStrict progId u.cpiHandler)
+    (ok : CpiInvokeAuto.SignedCpiCallSpec call u t)
+    (notRec : ∀ j (info : CpiAccountInfo), b.nonDup j = true →
+      AccMemUnchanged b.sPre u (b.slotPtr j.val) 88 →
+      info ∈ (call.inv u).infos →
+      cpiMetaAllowsWrite u.mem (call.inv u) info = true →
+      memEq32 u.mem info.ownerPtr (call.inv u).progKeyPtr = true →
+      info.ownerPtr = AccountView.ownerPtr (b.slotPtr j.val) →
+      info.lamportsPtr = b.slotPtr j.val + ABI.accLamportsOffset →
+      info.dataPtr = b.dataPtr j.val → info.dataLen = UInt64.ofNat (b.acct j).data.size →
+      (b.acct j).owner ≠ progId →
+      ¬ InsRecBound progId pool (commitTx c metas signers t) (b.key j)) :
+    (∀ j, TxCommitFrame.WritableSlot b j → (b.acct j).owner = progId →
+      TxCommitFrame.SlotReadback b t j ∧
+        AccMemUnchanged s t (b.dataPtr j.val) (UInt64.ofNat (b.acct j).data.size)) ∧
+    (∀ j (info : CpiAccountInfo), b.nonDup j = true → info ∈ (call.inv u).infos →
+      cpiMetaAllowsWrite u.mem (call.inv u) info = true →
+      memEq32 u.mem info.ownerPtr (call.inv u).progKeyPtr = true →
+      info.ownerPtr = AccountView.ownerPtr (b.slotPtr j.val) →
+      info.lamportsPtr = b.slotPtr j.val + ABI.accLamportsOffset →
+      info.dataPtr = b.dataPtr j.val → info.dataLen = UInt64.ofNat (b.acct j).data.size →
+      (b.acct j).owner ≠ progId →
+      ¬ InsRecBound progId pool (commitTx c metas signers t) (b.key j)) := by
+  have foreign : accKey s program ≠ progId := by
+    have noSelf := env.noSelf u.mem (call.inv u) (CpiInvokeAuto.proposal call u) ok.success
+    have key := wire.programKey_window programWindow hi
+    change readPubkey { mem := u.mem } (call.inv u).progKeyPtr = accKey s program at key
+    change readPubkey { mem := u.mem } (call.inv u).progKeyPtr ≠ progId at noSelf
+    rwa [key] at noSelf
+  constructor
+  · intro j writable owned
+    exact ins_cpi_caller_owned_readback b j wire frame hi writable headers mapped
+      programWindow foreign direct owned
+  · intro j info nd member writable owned ownerPtr lamportsPtr dataPtr dataLen before
+    have header : AccMemUnchanged b.sPre u (b.slotPtr j.val) 88 := by
+      intro x hx
+      have lower := (b.slot_info nd).1
+      exact (headers j nd x hx).trans (wire.above x (Nat.le_trans hi (by
+        have : STACK_MEM_HI.toNat ≤ ACC_MEM_LO.toNat := by decide
+        exact Nat.le_trans this (Nat.le_trans lower hx.1)))).symm
+    exact notRec j info nd header member writable owned ownerPtr lamportsPtr dataPtr dataLen before
 
 /-- The deposit CPI frames caller-owned slots and excludes receipts on external assignments. -/
 theorem ins_deposit_cpi_commit_frame {progId pool : Pubkey} {c : Chain}
@@ -2062,26 +1864,11 @@ theorem ins_deposit_cpi_commit_frame {progId pool : Pubkey} {c : Chain}
       info.lamportsPtr = b.slotPtr j.val + ABI.accLamportsOffset →
       info.dataPtr = b.dataPtr j.val → info.dataLen = UInt64.ofNat (b.acct j).data.size →
       (b.acct j).owner ≠ progId →
-      ¬ InsRecBound progId pool (commitTx c metas signers t) (b.key j)) := by
-  have foreign : accKey s program ≠ progId := by
-    have noSelf := env.noSelf u.mem (call.inv u) (CpiInvokeAuto.proposal call u) ok.success
-    have key := wire.programKey_window programWindow hi
-    change readPubkey { mem := u.mem } (call.inv u).progKeyPtr = accKey s program at key
-    change readPubkey { mem := u.mem } (call.inv u).progKeyPtr ≠ progId at noSelf
-    rwa [key] at noSelf
-  constructor
-  · intro j writable owned
-    exact ins_cpi_caller_owned_readback b j wire frame hi writable headers mapped
-      programWindow foreign direct owned
-  · intro j info nd member writable owned ownerPtr lamportsPtr dataPtr dataLen before
-    have header : AccMemUnchanged b.sPre u (b.slotPtr j.val) 88 := by
-      intro x hx
-      have lower := (b.slot_info nd).1
-      exact (headers j nd x hx).trans (wire.above x (Nat.le_trans hi (by
-        have : STACK_MEM_HI.toNat ≤ ACC_MEM_LO.toNat := by decide
-        exact Nat.le_trans this (Nat.le_trans lower hx.1)))).symm
-    exact ins_deposit_cpi_commit_assigned_not_receipt b j nd header env ok.run length opcode infos
-      marketSize member writable owned ownerPtr lamportsPtr dataPtr dataLen before
+      ¬ InsRecBound progId pool (commitTx c metas signers t) (b.key j)) :=
+  ins_cpi_commit_frame_shared b wire frame hi headers mapped programWindow direct env ok
+    (fun j _ nd header member writable owned ownerPtr lamportsPtr dataPtr dataLen before =>
+      ins_deposit_cpi_commit_assigned_not_receipt b j nd header env ok.run length opcode infos
+        marketSize member writable owned ownerPtr lamportsPtr dataPtr dataLen before)
 
 end Percolator.Verify.TypedShareLedgerIns
 

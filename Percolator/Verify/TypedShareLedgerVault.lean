@@ -842,20 +842,46 @@ private theorem queue_commit {progId : Pubkey} {c : Chain} {n : Nat}
     · exact Or.inl (congrArg b.key (Fin.ext eq))
     · exact Or.inr (congrArg b.key (Fin.ext eq))
 
-/-- The serialized cancellation handler commits the same pending subtraction to both accounts. -/
-theorem vault_cancel_commit_effect {progId : Pubkey} {c : Chain}
+private theorem vault_queue_commit_of_bundle {progId : Pubkey} {c : Chain}
     {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
-    {t : SvmState} (bounds : AgaveTxBounds c metas signers ix)
-    (run : handleCancelWithdrawVault ACC_MEM_LO
-      (serializeTxWithCpi c metas signers ix progId hCpi) = .ok () t) :
+    {n : Nat} {t : SvmState} (b : TxSlotBundle c metas signers ix progId (n + 3))
+    (nd : ∀ i, b.nonDup i = true)
+    (rwritable : (serializeTxWithCpi c metas signers ix progId hCpi).readU8
+      (b.slotPtr 1 + ABI.accIsWritableOffset) ≠ 0)
+    (vowned : accOwner (serializeTxWithCpi c metas signers ix progId hCpi) (b.slotPtr 0) =
+      readPubkey (serializeTxWithCpi c metas signers ix progId hCpi) b.progIdPtr)
+    (vlen : (serializeTxWithCpi c metas signers ix progId hCpi).readU64
+      (b.slotPtr 0 + ABI.accDataLenOffset) = PvOff.size)
+    (vmagic : (serializeTxWithCpi c metas signers ix progId hCpi).readU32
+      (AccountView.dataPtr (b.slotPtr 0) + PvOff.magic) = MAGIC_PVAULT)
+    (rowned : accOwner (serializeTxWithCpi c metas signers ix progId hCpi) (b.slotPtr 1) =
+      readPubkey (serializeTxWithCpi c metas signers ix progId hCpi) b.progIdPtr)
+    (rlen : (serializeTxWithCpi c metas signers ix progId hCpi).readU64
+      (b.slotPtr 1 + ABI.accDataLenOffset) = PvRecOff.size)
+    (rmagic : (serializeTxWithCpi c metas signers ix progId hCpi).readU32
+      (AccountView.dataPtr (b.slotPtr 1) + PvRecOff.magic) = MAGIC_PVREC)
+    (binding : readPubkey (serializeTxWithCpi c metas signers ix progId hCpi)
+      (AccountView.dataPtr (b.slotPtr 1) + PvRecOff.vault) =
+      accKey (serializeTxWithCpi c metas signers ix progId hCpi) (b.slotPtr 0))
+    (body : SpanValid (b.dataPtr 0) PvOff.size → SpanValid (b.dataPtr 1) PvRecOff.size →
+      spansDisjoint (b.dataPtr 0) PvOff.size (b.dataPtr 1) PvRecOff.size →
+      STACK_MEM_HI.toNat ≤ (b.slotPtr 0 + ABI.accIsWritableOffset).toNat →
+      (serializeTxWithCpi c metas signers ix progId hCpi).readU8
+          (b.slotPtr 0 + ABI.accIsWritableOffset) ≠ 0 ∧
+        MemStackOr (serializeTxWithCpi c metas signers ix progId hCpi) t
+          (fun x => inSpan (b.dataPtr 0 + PvOff.totalPendingShares) 8 x ∨
+            inSpan (b.dataPtr 1 + PvRecOff.pendingWithdrawShares) 64 x) ∧
+        (t.readU64 (b.dataPtr 1 + PvRecOff.pendingWithdrawShares)).toNat ≤
+          ((serializeTxWithCpi c metas signers ix progId hCpi).readU64
+            (b.dataPtr 1 + PvRecOff.shares)).toNat ∧
+        (t.readU64 (b.dataPtr 0 + PvOff.totalPendingShares)).toNat +
+          ((serializeTxWithCpi c metas signers ix progId hCpi).readU64
+            (b.dataPtr 1 + PvRecOff.pendingWithdrawShares)).toNat =
+          ((serializeTxWithCpi c metas signers ix progId hCpi).readU64
+            (b.dataPtr 0 + PvOff.totalPendingShares)).toNat +
+          (t.readU64 (b.dataPtr 1 + PvRecOff.pendingWithdrawShares)).toNat) :
     Nonempty (VaultQueueEffect progId c (commitTx c metas signers t)) := by
-  have room : 41 ≤ (serializeTxWithCpi c metas signers ix progId hCpi).stackSp.toNat := by
-    change 41 ≤ STACK_MEM_HI.toNat
-    decide
-  obtain ⟨vault, receipt, owner, slice, pid, parsed, rwritable, vowned, vlen, vmagic,
-    rowned, rlen, rmagic, binding, effect⟩ := vault_cancel_effect room (Nat.le_refl _) run
-  obtain ⟨b, nd, rfl, rfl, rfl⟩ := strict3_bundle bounds parsed
-  have own (i : Fin 3) (owned : accOwner (serializeTxWithCpi c metas signers ix progId hCpi)
+  have own (i : Fin (n + 3)) (owned : accOwner (serializeTxWithCpi c metas signers ix progId hCpi)
       (b.slotPtr i.val) = readPubkey (serializeTxWithCpi c metas signers ix progId hCpi) b.progIdPtr) :
       accOwner b.sPre (b.slotPtr i.val) = progId := by
     simp only [accOwner, serializeTxWithCpi_readPubkey] at owned
@@ -876,7 +902,7 @@ theorem vault_cancel_commit_effect {progId : Pubkey} {c : Chain}
   have vacct : b.acct 0 = va := AgaveAuto.acctOrEmpty_eq_of_lookup vold
   have racct : b.acct 1 = ra := AgaveAuto.acctOrEmpty_eq_of_lookup rold
   have disjoint : spansDisjoint (b.dataPtr 0) PvOff.size (b.dataPtr 1) PvRecOff.size :=
-    b.lift_disj_data (by decide) (nd 0) (nd 1)
+    b.lift_disj_data (fun h => Nat.zero_ne_one (congrArg Fin.val h)) (nd 0) (nd 1)
       (by simp only [vacct, vs, Nat.le_refl]) (by simp only [racct, rs, Nat.le_refl])
   have header : STACK_MEM_HI.toNat ≤ (b.slotPtr 0 + ABI.accIsWritableOffset).toNat := by
     have info := b.slot_info (nd 0)
@@ -887,9 +913,28 @@ theorem vault_cancel_commit_effect {progId : Pubkey} {c : Chain}
       u64_add_toNat_noWrap (a := b.slotPtr 0) (b := ABI.accIsWritableOffset) (by omega)
     have lower : STACK_MEM_HI.toNat ≤ ACC_MEM_LO.toNat := by decide
     omega
+  obtain ⟨vwritable, frame, pending, aggregate⟩ := body vspan rspan disjoint header
+  exact queue_commit b nd vold rold vm rm vo vs vmag ro rs rmag
+    vspan rspan disjoint vwritable rwritable binding frame pending aggregate
+
+/-- The serialized cancellation handler commits the same pending subtraction to both accounts. -/
+theorem vault_cancel_commit_effect {progId : Pubkey} {c : Chain}
+    {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
+    {t : SvmState} (bounds : AgaveTxBounds c metas signers ix)
+    (run : handleCancelWithdrawVault ACC_MEM_LO
+      (serializeTxWithCpi c metas signers ix progId hCpi) = .ok () t) :
+    Nonempty (VaultQueueEffect progId c (commitTx c metas signers t)) := by
+  have room : 41 ≤ (serializeTxWithCpi c metas signers ix progId hCpi).stackSp.toNat := by
+    change 41 ≤ STACK_MEM_HI.toNat
+    decide
+  obtain ⟨vault, receipt, owner, slice, pid, parsed, rwritable, vowned, vlen, vmagic,
+    rowned, rlen, rmagic, binding, effect⟩ := vault_cancel_effect room (Nat.le_refl _) run
+  obtain ⟨b, nd, rfl, rfl, rfl⟩ := strict3_bundle bounds parsed
+  apply vault_queue_commit_of_bundle b nd
+    rwritable vowned vlen vmagic rowned rlen rmagic binding
+  intro vspan rspan disjoint header
   obtain ⟨vwritable, frame, pending, aggregate⟩ := effect vspan rspan disjoint header
-  apply queue_commit b nd vold rold vm rm vo vs vmag ro rs rmag
-    vspan rspan disjoint vwritable rwritable binding frame
+  refine ⟨vwritable, frame, ?_, ?_⟩
   · change (t.readU64 (AccountView.dataPtr (b.slotPtr 1) + PvRecOff.pendingWithdrawShares)).toNat ≤ _
     rw [pending]
     exact Nat.zero_le _
@@ -986,6 +1031,28 @@ theorem vault_dispatch_cancel_amm_exit_run {input : Ptr} {s t : SvmState}
   svm_symexec tail
   simpa [u64_add_0, opcode] using tail
 
+private theorem vault_compiled_dispatch_preserves {progId vault : Pubkey} {c : Chain}
+    {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
+    {keys : List Pubkey} {dead : Nat} {op : UInt8}
+    (bounds : AgaveTxBounds c metas signers ix) (nonempty : 0 < ix.size)
+    (opcode : byteArrayRead ix 0 = op) (inv : VaultShareLedgerInv progId vault keys dead c)
+    (step : ∀ t,
+      let s0 := serializeTxWithCpi c metas signers ix progId hCpi
+      s0.readU8 (afterAccsPtr ACC_MEM_LO (txAccSpecs c metas signers) + 8) = op →
+      PercolatorVault.dispatch ACC_MEM_LO s0 = .ok () t →
+      VaultShareLedgerInv progId vault keys dead (commitTx c metas signers t)) :
+    VaultShareLedgerInv progId vault keys dead
+      (executeChainTxnWithCpi c progId PercolatorVault.dispatch metas signers ix hCpi) := by
+  have read := ChainLiveness.serializeTx_ix_readU8 c metas signers ix progId bounds 0 nonempty
+  simp only [show UInt64.ofNat 0 = 0 from rfl, u64_add_0, opcode] at read
+  unfold executeChainTxnWithCpi
+  dsimp only
+  cases run : PercolatorVault.dispatch ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId hCpi) with
+  | err _ _ => exact inv
+  | ok result t =>
+    cases result
+    exact step t read run
+
 /-- Opcode 6 preserves all vault ledgers with the same keys and exact dead shares. -/
 theorem vault_compiled_cancel_preserves {progId vault : Pubkey} {c : Chain}
     {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
@@ -993,19 +1060,10 @@ theorem vault_compiled_cancel_preserves {progId vault : Pubkey} {c : Chain}
     (bounds : AgaveTxBounds c metas signers ix) (nonempty : 0 < ix.size)
     (opcode : byteArrayRead ix 0 = 6) (inv : VaultShareLedgerInv progId vault keys dead c) :
     VaultShareLedgerInv progId vault keys dead
-      (executeChainTxnWithCpi c progId PercolatorVault.dispatch metas signers ix hCpi) := by
-  have parsed := (serializeTxWithCpi_valid_input_of_bounds c metas signers ix progId hCpi bounds).parseIxOnly_valid
-  have read := ChainLiveness.serializeTx_ix_readU8 c metas signers ix progId bounds 0 nonempty
-  simp only [show UInt64.ofNat 0 = 0 from rfl, u64_add_0, opcode] at read
-  unfold executeChainTxnWithCpi
-  dsimp only
-  cases run : PercolatorVault.dispatch ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId hCpi) with
-  | err error post => exact inv
-  | ok result t =>
-    cases result
-    have selected := vault_dispatch_cancel_run parsed read run
-    obtain ⟨effect⟩ := vault_cancel_commit_effect bounds selected
-    exact effect.preserves inv
+      (executeChainTxnWithCpi c progId PercolatorVault.dispatch metas signers ix hCpi) :=
+  vault_compiled_dispatch_preserves bounds nonempty opcode inv fun _ read run =>
+    let parsed := (serializeTxWithCpi_valid_input_of_bounds c metas signers ix progId hCpi bounds).parseIxOnly_valid
+    (Classical.choice (vault_cancel_commit_effect bounds (vault_dispatch_cancel_run parsed read run))).preserves inv
 
 /-- Cancellation and invalid instructions preserve the exact enumeration and dead amount. -/
 theorem vault_compiled_cancel_or_invalid_preserves_share_ledger
@@ -1390,7 +1448,7 @@ theorem vault_request_effect {input : Ptr} {s t : SvmState}
       · rw [pending, total, hreq_18]
         simp only [UInt64.toNat_zero, Nat.add_zero]
 
-private theorem request_bundle {progId : Pubkey} {c : Chain}
+private theorem vault_bundle5 {progId : Pubkey} {c : Chain}
     {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
     {n : UInt64} {vault receipt owner pfl perc : AccountView} {slice : LeanSVM.ByteSlice} {pid : Ptr}
     (bounds : AgaveTxBounds c metas signers ix)
@@ -1408,7 +1466,8 @@ private theorem request_bundle {progId : Pubkey} {c : Chain}
     (markers : ∀ a ∈ [vault, receipt, owner, pfl, perc],
       (serializeTxWithCpi c metas signers ix progId hCpi).readU8 a = ABI.nonDupMarker) :
     ∃ b : TxSlotBundle c metas signers ix progId 5,
-      (∀ i, b.nonDup i = true) ∧ vault = b.slotPtr 0 ∧ receipt = b.slotPtr 1 ∧ pid = b.progIdPtr := by
+      (∀ i, b.nonDup i = true) ∧ vault = b.slotPtr 0 ∧ receipt = b.slotPtr 1 ∧
+      owner = b.slotPtr 2 ∧ pfl = b.slotPtr 3 ∧ perc = b.slotPtr 4 ∧ pid = b.progIdPtr := by
   have valid := serializeTxWithCpi_valid_input_of_bounds c metas signers ix progId hCpi bounds
   rw [valid.parseIxOnly_valid] at parsed
   cases parsed
@@ -1442,7 +1501,8 @@ private theorem request_bundle {progId : Pubkey} {c : Chain}
       · simp
       · simp
       · simp }
-  exact ⟨b, fun _ => rfl, rfl, rfl, rfl⟩
+  exact ⟨b, fun _ => rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+
 /-- A serialized withdrawal request commits a covered queue change and the matching aggregate. -/
 theorem vault_request_commit_effect {progId : Pubkey} {c : Chain}
     {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
@@ -1456,42 +1516,9 @@ theorem vault_request_commit_effect {progId : Pubkey} {c : Chain}
   obtain ⟨n, vault, receipt, owner, pfl, perc, slice, pid, parsed, c1, c2, c3, c4, count, markers,
     rwritable, vowned, vlen, vmagic, rowned, rlen, rmagic, binding, effect⟩ :=
     vault_request_effect room (Nat.le_refl _) run
-  obtain ⟨b, nd, rfl, rfl, rfl⟩ := request_bundle bounds parsed c1 c2 c3 c4 count markers
-  have own (i : Fin 5) (owned : accOwner (serializeTxWithCpi c metas signers ix progId hCpi)
-      (b.slotPtr i.val) = readPubkey (serializeTxWithCpi c metas signers ix progId hCpi) b.progIdPtr) :
-      accOwner b.sPre (b.slotPtr i.val) = progId := by
-    simp only [accOwner, serializeTxWithCpi_readPubkey] at owned
-    change readPubkey b.sPre _ = readPubkey b.sPre _ at owned
-    exact owned.trans b.lift_progId
-  have vl : b.sPre.readU64 (b.slotPtr 0 + ABI.accDataLenOffset) = PvOff.size := by
-    simpa only [serializeTxWithCpi_readU64, TxSlotBundle.sPre] using vlen
-  have rl : b.sPre.readU64 (b.slotPtr 1 + ABI.accDataLenOffset) = PvRecOff.size := by
-    simpa only [serializeTxWithCpi_readU64, TxSlotBundle.sPre] using rlen
-  have vm : b.sPre.readU32 (b.dataPtr 0) = MAGIC_PVAULT := by
-    simpa only [serializeTxWithCpi_readU32, TxSlotBundle.sPre, TxSlotBundle.dataPtr,
-      PvOff.magic, u64_add_0] using vmagic
-  have rm : b.sPre.readU32 (b.dataPtr 1) = MAGIC_PVREC := by
-    simpa only [serializeTxWithCpi_readU32, TxSlotBundle.sPre, TxSlotBundle.dataPtr,
-      PvRecOff.magic, u64_add_0] using rmagic
-  obtain ⟨va, vold, vo, vs, vmag, vspan⟩ := b.unpack_owned_magic_slot (nd 0) (by decide) (own 0 vowned) vl vm
-  obtain ⟨ra, rold, ro, rs, rmag, rspan⟩ := b.unpack_owned_magic_slot (nd 1) (by decide) (own 1 rowned) rl rm
-  have vacct : b.acct 0 = va := AgaveAuto.acctOrEmpty_eq_of_lookup vold
-  have racct : b.acct 1 = ra := AgaveAuto.acctOrEmpty_eq_of_lookup rold
-  have disjoint : spansDisjoint (b.dataPtr 0) PvOff.size (b.dataPtr 1) PvRecOff.size :=
-    b.lift_disj_data (by decide) (nd 0) (nd 1)
-      (by simp only [vacct, vs, Nat.le_refl]) (by simp only [racct, rs, Nat.le_refl])
-  have header : STACK_MEM_HI.toNat ≤ (b.slotPtr 0 + ABI.accIsWritableOffset).toNat := by
-    have info := b.slot_info (nd 0)
-    simp only [Fin.val_zero] at info
-    have fit : ABI.accIsWritableOffset.toNat ≤ 88 := by decide
-    have add : (b.slotPtr 0 + ABI.accIsWritableOffset).toNat =
-        (b.slotPtr 0).toNat + ABI.accIsWritableOffset.toNat :=
-      u64_add_toNat_noWrap (a := b.slotPtr 0) (b := ABI.accIsWritableOffset) (by omega)
-    have lower : STACK_MEM_HI.toNat ≤ ACC_MEM_LO.toNat := by decide
-    omega
-  obtain ⟨vwritable, frame, pending, aggregate⟩ := effect vspan rspan disjoint header
-  exact queue_commit b nd vold rold vm rm vo vs vmag ro rs rmag
-    vspan rspan disjoint vwritable rwritable binding frame pending aggregate
+  obtain ⟨b, nd, rfl, rfl, _, _, _, rfl⟩ := vault_bundle5 bounds parsed c1 c2 c3 c4 count markers
+  exact vault_queue_commit_of_bundle b nd
+    rwritable vowned vlen vmagic rowned rlen rmagic binding effect
 
 /-- Opcode 5 preserves the exact receipt enumeration and dead-share amount. -/
 theorem vault_compiled_request_preserves {progId vault : Pubkey} {c : Chain}
@@ -1500,19 +1527,10 @@ theorem vault_compiled_request_preserves {progId vault : Pubkey} {c : Chain}
     (bounds : AgaveTxBounds c metas signers ix) (nonempty : 0 < ix.size)
     (opcode : byteArrayRead ix 0 = 5) (inv : VaultShareLedgerInv progId vault keys dead c) :
     VaultShareLedgerInv progId vault keys dead
-      (executeChainTxnWithCpi c progId PercolatorVault.dispatch metas signers ix hCpi) := by
-  have parsed := (serializeTxWithCpi_valid_input_of_bounds c metas signers ix progId hCpi bounds).parseIxOnly_valid
-  have read := ChainLiveness.serializeTx_ix_readU8 c metas signers ix progId bounds 0 nonempty
-  simp only [show UInt64.ofNat 0 = 0 from rfl, u64_add_0, opcode] at read
-  unfold executeChainTxnWithCpi
-  dsimp only
-  cases run : PercolatorVault.dispatch ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId hCpi) with
-  | err error post => exact inv
-  | ok result t =>
-    cases result
-    have selected := vault_dispatch_request_run parsed read run
-    obtain ⟨effect⟩ := vault_request_commit_effect bounds selected
-    exact effect.preserves inv
+      (executeChainTxnWithCpi c progId PercolatorVault.dispatch metas signers ix hCpi) :=
+  vault_compiled_dispatch_preserves bounds nonempty opcode inv fun _ read run =>
+    let parsed := (serializeTxWithCpi_valid_input_of_bounds c metas signers ix progId hCpi bounds).parseIxOnly_valid
+    (Classical.choice (vault_request_commit_effect bounds (vault_dispatch_request_run parsed read run))).preserves inv
 
 private theorem vault_default_one_byte_rejects {mem : Ptr → UInt8} {inv : CpiInvocation}
     (short : inv.dataLen = 1) : defaultCpiHandler mem inv = (1, mem) := by
@@ -1689,38 +1707,8 @@ theorem vault_cpi_owned_header {call : CpiCallArgs} {s t : SvmState} {info : Cpi
     (lengthFit : (info.lamportsPtr + 8).toNat + 8 ≤ 2 ^ 64) :
     readPubkey t info.ownerPtr = readPubkey { mem := CpiInvokeAuto.proposal call s } info.ownerPtr ∧
       t.readU64 (info.lamportsPtr + 8) =
-        memReadU64 (CpiInvokeAuto.proposal call s) (info.lamportsPtr + 8) := by
-  constructor
-  · apply readPubkey_eq_of_memEqRange ownerFit
-    intro x hx
-    have inside : x - info.ownerPtr < 32 := by
-      rw [UInt64.lt_iff_toNat_lt, u64_sub_toNat_noWrap hx.1]
-      change _ < 32
-      have := hx.2
-      change x.toNat < info.ownerPtr.toNat + 32 at this
-      omega
-    have allow : cpiAddrWritable s.mem (CpiInvokeAuto.proposal call s) (call.inv s) x = true := by
-      apply List.any_eq_true.mpr
-      refine ⟨info, member, ?_⟩
-      simp only [cpiAccountWritable, cpiWriteWindowOf, writable, Bool.not_true,
-        Bool.false_eq_true, ite_false, owned, Bool.true_or, CpiWriteWindow.contains,
-        Bool.true_and, ite_true, inside, decide_true, Bool.or_true]
-    rw [ok.writeback x, cpiAddrWritable_mono_mode _ _ _ _ _ allow]
-    rfl
-  · change t.readU64 (info.lamportsPtr + 8) =
-      ({ mem := CpiInvokeAuto.proposal call s } : SvmState).readU64 (info.lamportsPtr + 8)
-    apply readU64_eq_of_memEqRange lengthFit
-    intro x hx
-    have inside : x - (info.lamportsPtr + 8) < 8 := by
-      rw [UInt64.lt_iff_toNat_lt, u64_sub_toNat_noWrap hx.1]
-      change _ < 8
-      have := hx.2
-      change x.toNat < (info.lamportsPtr + 8).toNat + 8 at this
-      omega
-    have allow := cpiAddrWritable_of_owned_dataLen s.mem (CpiInvokeAuto.proposal call s)
-      (call.inv s) info x member writable owned inside
-    rw [ok.writeback x, cpiAddrWritable_mono_mode _ _ _ _ _ allow]
-    rfl
+        memReadU64 (CpiInvokeAuto.proposal call s) (info.lamportsPtr + 8) :=
+  cpi_owned_header_shared ok member writable owned ownerFit lengthFit
 
 /-- One-byte external assignment remains zero after syscall writeback, even after growth. -/
 theorem vault_one_byte_cpi_assigned_zero {progId : Pubkey} {call : CpiCallArgs}
@@ -1736,67 +1724,9 @@ theorem vault_one_byte_cpi_assigned_zero {progId : Pubkey} {call : CpiCallArgs}
     (before : readPubkey s info.ownerPtr ≠ progId) (after : readPubkey t info.ownerPtr = progId) :
     byteArrayReadU32
       (readByteArray t info.dataPtr (t.readU64 (info.lamportsPtr + 8)).toNat) 0 = 0 := by
-  have header := vault_cpi_owned_header ok member writable owned ownerFit lengthFit
   have canonical := vault_one_byte_cpi_external env short ok.success
-  have zero := env.assignZero s.mem (call.inv s) (CpiInvokeAuto.proposal call s)
-    canonical.1 canonical.2 ok.success (env.noSelf _ _ _ ok.success) info member before
-    (header.1.symm.trans after)
-  have lengths := List.all_eq_true.mp ok.dataLens info member
-  simp only [writable, owned, Bool.not_true, Bool.or_self, Bool.false_eq_true, ↓reduceIte,
-    Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at lengths
-  have newLen := lengths.1.1.2
-  have growth := lengths.1.2
-  have maxLen := lengths.2
-  have bound : memReadU64 (CpiInvokeAuto.proposal call s) (info.lamportsPtr + 8) ≤
-      cpiWritebackDataLen info.dataLen
-        (memReadU64 (CpiInvokeAuto.proposal call s) (info.infoPtr + 16)) := by
-    rw [← newLen]
-    have oldMax := lengths.1.1.1.2
-    have addBound : memReadU64 (CpiInvokeAuto.proposal call s) (info.infoPtr + 16) ≤
-        info.dataLen + MAX_PERMITTED_DATA_INCREASE := by
-      rw [UInt64.le_iff_toNat_le, u64_add_toNat_noWrap (by omega)]
-      exact growth
-    by_cases grow : memReadU64 (CpiInvokeAuto.proposal call s) (info.infoPtr + 16) > info.dataLen
-    · simp only [cpiWritebackDataLen, cpiCappedDataLen, grow, ite_true, addBound, maxLen]
-      exact UInt64.le_refl _
-    · simp only [cpiWritebackDataLen, cpiCappedDataLen, grow, ite_false, oldMax, ite_true]
-      apply UInt64.le_iff_toNat_le.mpr
-      have ng := grow
-      rw [gt_iff_lt, UInt64.lt_iff_toNat_lt] at ng
-      omega
-  have bytes (j : Nat) (fit : j < (t.readU64 (info.lamportsPtr + 8)).toNat) :
-      t.mem (info.dataPtr + UInt64.ofNat j) = 0 := by
-    have jFit : j < (memReadU64 (CpiInvokeAuto.proposal call s) (info.lamportsPtr + 8)).toNat := by
-      rwa [header.2] at fit
-    have j64 : (UInt64.ofNat j).toNat = j := UInt64.toNat_ofNat_of_lt' (by
-      change j < 2 ^ 64
-      have := (memReadU64 (CpiInvokeAuto.proposal call s) (info.lamportsPtr + 8)).toNat_lt
-      omega)
-    have inside : info.dataPtr + UInt64.ofNat j - info.dataPtr <
-        cpiWritebackDataLen info.dataLen
-          (memReadU64 (CpiInvokeAuto.proposal call s) (info.infoPtr + 16)) := by
-      have sub : info.dataPtr + UInt64.ofNat j - info.dataPtr = UInt64.ofNat j := by
-        rw [UInt64.add_comm info.dataPtr, UInt64.add_sub_cancel]
-      rw [sub, UInt64.lt_iff_toNat_lt, j64]
-      have := UInt64.le_iff_toNat_le.mp bound
-      omega
-    have allow : cpiAddrWritable s.mem (CpiInvokeAuto.proposal call s) (call.inv s)
-        (info.dataPtr + UInt64.ofNat j) = true := by
-      apply List.any_eq_true.mpr
-      refine ⟨info, member, ?_⟩
-      simp only [cpiAccountWritable, cpiWriteWindowOf, writable, Bool.not_true,
-        Bool.false_eq_true, ite_false, owned, Bool.true_or, CpiWriteWindow.contains,
-        Bool.true_and, ite_true, inside, decide_true, Bool.or_true]
-    rw [ok.writeback _, cpiAddrWritable_mono_mode _ _ _ _ _ allow]
-    exact zero j jFit
-  have readZero (j : Nat) : byteArrayRead
-      (readByteArray t info.dataPtr (t.readU64 (info.lamportsPtr + 8)).toNat) j = 0 := by
-    by_cases fit : j < (t.readU64 (info.lamportsPtr + 8)).toNat
-    · rw [byteArrayRead_readByteArray _ _ _ _ fit]
-      exact bytes j fit
-    · simp [byteArrayRead, readByteArray_size, fit]
-  simp only [byteArrayReadU32, readZero]
-  rfl
+  exact external_cpi_assigned_zero_shared env ok canonical.2 canonical.1 member writable owned
+    ownerFit lengthFit dataFit before after
 
 /-- Commit a stack-only preamble and one external writable CPI account without changing the ledger. -/
 theorem vault_one_byte_cpi_commit_frame {progId vault : Pubkey} {c : Chain}
@@ -1836,65 +1766,12 @@ theorem vault_one_byte_cpi_commit_frame {progId vault : Pubkey} {c : Chain}
     rfl
   apply vault_ledger_of_external_slot accounts foreign
   · intro a lookup owner
-    by_cases wr : metaIsWritable metas (b.key j) = true
-    · have committed := commitTx_writable_at_slot c metas signers t wr
-        (Nat.lt_of_lt_of_le j.isLt b.hLen) rfl (b.hNonDup j nd)
-      rw [committed] at lookup
-      cases lookup
-      have hdr := b.slot_hdr_info_of_unchanged nd
-        (b.hdr_unchanged_of_inDirtyDataSlots
-          (dirty := []) (prep.weaken (fun _ h => h.elim)) nd)
-      have slot := b.slot_info nd
-      have dataNat : info.dataLen.toNat = (b.acct j).data.size := by
-        rw [dataLen, UInt64.toNat_ofNat']
-        exact Nat.mod_eq_of_lt (by
-          have := slot.2.1
-          omega)
-      have op : info.ownerPtr.toNat = (b.slotPtr j.val).toNat + 40 := by
-        rw [ownerPtr]
-        exact u64_add_toNat_noWrap (by
-          have := slot.2.1
-          change _ + 40 < 2 ^ 64
-          omega)
-      have lp : (info.lamportsPtr + 8).toNat = (b.slotPtr j.val).toNat + 80 := by
-        rw [lamportsPtr, u64_add_assoc]
-        exact u64_add_toNat_noWrap (by
-          have := slot.2.1
-          change _ + 80 < 2 ^ 64
-          omega)
-      have dp : info.dataPtr.toNat = (b.slotPtr j.val).toNat + 88 := by
-        rw [dataPtr]
-        exact dataPtr_toNat_of_lt (by
-          have := slot.2.1
-          omega)
-      have before : readPubkey s info.ownerPtr ≠ progId := by
-        rw [ownerPtr]
-        change accOwner s (b.slotPtr j.val) ≠ progId
-        rw [hdr.2.1]
-        exact foreign
-      have after : readPubkey t info.ownerPtr = progId := by
-        rw [ownerPtr]
-        exact owner
-      have zero := vault_one_byte_cpi_assigned_zero env (CpiInvokeAuto.signedCall_of_run run)
-        short member writable owned (by
-          rw [op]
-          have := slot.2.1
-          omega)
-        (by
-          rw [lp]
-          have := slot.2.1
-          omega)
-        (by
-          rw [dp, dataNat]
-          exact slot.2.1) before after
-      simpa only [readChainAcctFromSlot, dataPtr, lamportsPtr, u64_add_assoc,
-        show ABI.accLamportsOffset + 8 = ABI.accDataLenOffset from rfl,
-        TxSlotBundle.dataPtr, TxSlotBundle.slotPtr, TxSlotBundle.specs] using zero
-    · have readOnly := commitTx_readOnly_eq c metas signers t (Bool.eq_false_iff.mpr wr)
-      rw [readOnly] at lookup
-      have oldForeign : (c.acctOrEmpty (b.key j)).owner ≠ progId := foreign
-      rw [AgaveAuto.acctOrEmpty_eq_of_lookup lookup] at oldForeign
-      exact (oldForeign owner).elim
+    have ok := CpiInvokeAuto.signedCall_of_run run
+    have canonical := vault_one_byte_cpi_external env short ok.success
+    exact external_cpi_commit_zero_shared b j env ok canonical.2 canonical.1 nd member writable owned
+      ownerPtr lamportsPtr dataPtr dataLen
+      (b.hdr_unchanged_of_inDirtyDataSlots (dirty := []) (prep.weaken (fun _ h => h.elim)) nd)
+      foreign lookup owner
   · exact inv
 
 theorem vault_amm_exit_call_run {matcher amm pfl auth : AccountView}
@@ -1914,18 +1791,32 @@ theorem vault_amm_exit_call_run {matcher amm pfl auth : AccountView}
 
 open CpiInvokeAuto
 
-/-- The shared AMM-exit helper has a one-byte wire and an entirely stack-only preamble. -/
-theorem vault_amm_exit_wire {matcher amm pfl auth : AccountView}
-    {vk : Ptr} {bump op : UInt8} {s t : SvmState}
+private theorem vault_3acc_pda_wire {matcher a0 a1 a2 : AccountView}
+    {w0 s0 w1 s1 w2 s2 : UInt8} {vk : Ptr} {bump op : UInt8} {s t : SvmState}
     (room : 337 ≤ s.stackSp.toNat) (hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
-    (windows : ∀ a ∈ [amm, pfl, auth], AccWindow a)
-    (run : cpiVaultAmmExit matcher amm pfl auth vk bump op s = .ok () t) :
+    (windows : ∀ a ∈ [a0, a1, a2], AccWindow a)
+    (run : (do
+      let buf ← stackAlloc 336
+      let metas := buf + 40
+      let infos := buf + 88
+      let data := buf + 256
+      let sbuf := buf + 264
+      storeU8 data 0 op
+      CPI.writeMeta metas a0 w0 s0
+      CPI.writeMeta (metas + 16) a1 w1 s1
+      CPI.writeMeta (metas + 32) a2 w2 s2
+      CPI.writeAccountInfo infos a0
+      CPI.writeAccountInfo (infos + 56) a1
+      CPI.writeAccountInfo (infos + 112) a2
+      CPI.writeInstruction buf matcher.keyPtr metas 3 data 1
+      let signersArr ← writePvPdaSeeds sbuf vk bump
+      let rc ← sysInvokeSignedC buf infos 3 signersArr 1
+      SolanaM.require (rc == 0) rc) s = .ok () t) :
     ∃ buf u,
       CpiInvokeSpec s u ⟨buf, buf + 88, 3, buf + 264 + 56, 1⟩ matcher ⟨buf + 256, 1⟩
-        [(amm, 1, 0), (pfl, 0, 0), (auth, 0, 1)] [amm, pfl, auth] ∧
+        [(a0, w0, s0), (a1, w1, s1), (a2, w2, s2)] [a0, a1, a2] ∧
       SignedCpiCallSpec ⟨buf, buf + 88, 3, buf + 264 + 56, 1⟩ u t ∧
       CpiScratchFrame buf s.stackSp s u := by
-  unfold cpiVaultAmmExit at run
   svm_symexec run
   obtain ⟨seed, u, seeds, tail⟩ := (bind_ok_iff ..).mp run
   have bg : CpiScratchBudget s 336 buf := by
@@ -1936,11 +1827,11 @@ theorem vault_amm_exit_wire {matcher amm pfl auth : AccountView}
         change 336 < s.stackSp.toNat
         omega)
   let L : CpiBufLayout := ⟨buf, buf + 40, buf + 88,
-    [(amm, 1, 0), (pfl, 0, 0), (auth, 0, 1)], [amm, pfl, auth], buf + 264 + 56, 1⟩
+    [(a0, w0, s0), (a1, w1, s1), (a2, w2, s2)], [a0, a1, a2], buf + 264 + 56, 1⟩
   have fit : L.Fits buf s.stackSp := by
     apply CpiBufLayout.Fits.of_metasFirst
-      (buf := buf) (entries := [(amm, 1, 0), (pfl, 0, 0), (auth, 0, 1)])
-      (views := [amm, pfl, auth]) (groups := buf + 264 + 56) (count := 1) (Nat.le_refl _) (by
+      (buf := buf) (entries := [(a0, w0, s0), (a1, w1, s1), (a2, w2, s2)])
+      (views := [a0, a1, a2]) (groups := buf + 264 + 56) (count := 1) (Nat.le_refl _) (by
       change buf.toNat + 40 + 16 * 3 + 56 * 3 ≤ s.stackSp.toNat
       omega) hi (by exact (by decide : 3 ≤ 255)) (by exact (by decide : 3 ≤ 255))
   have start : CpiScratchFrame buf s.stackSp s s₁ := by
@@ -1986,8 +1877,8 @@ theorem vault_amm_exit_wire {matcher amm pfl auth : AccountView}
   have privEq : u.callerSlotPrivileges = s₉.callerSlotPrivileges := by
     cases seeds
     rfl
-  have scU : CpiScratchFrame buf s.stackSp s u := by
-    apply sc9.stepSpan (p := buf + 264) (w := 72) (by
+  have scU : CpiScratchFrame buf s.stackSp s u :=
+    sc9.stepSpan (p := buf + 264) (w := 72) (by
       rw [sb]
       omega)
       spEq handlerEq callerEq allocEq slotEq traceEq privEq outside
@@ -2021,14 +1912,13 @@ theorem vault_amm_exit_wire {matcher amm pfl auth : AccountView}
   exact ⟨buf, u, CpiInvokeSpec.of_slices (L := L) scU metasU infosU hdrU,
     signedCall_of_checked tail, scU⟩
 
-/-- The AMM-exit wire gives writable access only to its first account-info record. -/
-theorem vault_amm_exit_only_writable {s u : SvmState} {call : CpiCallArgs}
-    {matcher amm pfl auth : AccountView} {slice : LeanSVM.ByteSlice}
+private theorem vault_3acc_first_only_writable {s u : SvmState} {call : CpiCallArgs}
+    {matcher a0 a1 a2 : AccountView} {slice : LeanSVM.ByteSlice} {s1 s2 : UInt8}
     (wire : CpiInvokeSpec s u call matcher slice
-      [(amm, 1, 0), (pfl, 0, 0), (auth, 0, 1)] [amm, pfl, auth])
-    (pflKey : accKey u pfl ≠ accKey u amm) (authKey : accKey u auth ≠ accKey u amm) :
+      [(a0, 1, 0), (a1, 0, s1), (a2, 0, s2)] [a0, a1, a2])
+    (k1 : accKey u a1 ≠ accKey u a0) (k2 : accKey u a2 ≠ accKey u a0) :
     ∀ info ∈ (call.inv u).infos, cpiMetaAllowsWrite u.mem (call.inv u) info = true →
-      info = expectedCpiInfo s call.infosPtr amm := by
+      info = expectedCpiInfo s call.infosPtr a0 := by
   intro info member writable
   rw [wire.infos] at member
   simp only [expectedCpiInfosList, List.mem_cons, List.not_mem_nil, or_false] at member
@@ -2044,8 +1934,116 @@ theorem vault_amm_exit_only_writable {s u : SvmState} {call : CpiCallArgs}
         show ((1 : UInt8) != 0) = true from rfl, bne_self_eq_false,
         Bool.false_and, Bool.or_false, Bool.true_and, expectedCpiInfo] at writable
       first
-      | exact pflKey ((memEq32_iff_memReadPubkey ..).mp writable)
-      | exact authKey ((memEq32_iff_memReadPubkey ..).mp writable)
+      | exact k1 ((memEq32_iff_memReadPubkey ..).mp writable)
+      | exact k2 ((memEq32_iff_memReadPubkey ..).mp writable)
+
+private theorem vault_3acc_first_commit_preserves {progId vault : Pubkey} {c : Chain}
+    {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {n : Nat}
+    (b : TxSlotBundle c metas signers ix progId n) (iProg i0 i1 i2 : Fin n)
+    {s u t : SvmState} {buf : Ptr} {s1 s2 : UInt8} {keys : List Pubkey} {dead : Nat}
+    (ne1 : i1 ≠ i0) (ne2 : i2 ≠ i0)
+    (nd : ∀ i, b.nonDup i = true) (prep : MemStackOr b.sPre s (fun _ => False))
+    (env : CpiAgaveStrict progId s.cpiHandler)
+    (hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
+    (owned : accOwner s (b.slotPtr i0.val) = accKey s (b.slotPtr iProg.val))
+    (wire : CpiInvokeSpec s u ⟨buf, buf + 88, 3, buf + 264 + 56, 1⟩ (b.slotPtr iProg.val) ⟨buf + 256, 1⟩
+      [(b.slotPtr i0.val, 1, 0), (b.slotPtr i1.val, 0, s1), (b.slotPtr i2.val, 0, s2)]
+      [b.slotPtr i0.val, b.slotPtr i1.val, b.slotPtr i2.val])
+    (ok : SignedCpiCallSpec ⟨buf, buf + 88, 3, buf + 264 + 56, 1⟩ u t)
+    (scratch : CpiScratchFrame buf s.stackSp s u)
+    (inv : VaultShareLedgerInv progId vault keys dead c) :
+    VaultShareLedgerInv progId vault keys dead (commitTx c metas signers t) := by
+  have hdr (i : Fin n) := b.slot_hdr_info_of_unchanged (nd i)
+    (b.hdr_unchanged_of_inDirtyDataSlots (dirty := []) (prep.weaken (fun _ h => h.elim)) (nd i))
+  have window (i : Fin n) : AccWindow (b.slotPtr i.val) := by
+    have h := b.slot_info (nd i)
+    exact ⟨Nat.le_trans (by decide : STACK_MEM_HI.toNat ≤ ACC_MEM_LO.toNat) h.1,
+      by have := h.2.1
+         omega⟩
+  have callPrep : MemStackOr s u (fun _ => False) := by
+    intro x outside
+    apply wire.above x
+    have bound : STACK_MEM_HI.toNat ≤ x.toNat :=
+      Nat.le_of_not_gt (fun h => outside (Or.inl h))
+    omega
+  have fullPrep : MemStackOr b.sPre u (fun _ => False) :=
+    (prep.trans callPrep).weaken (fun _ h => h.elim id id)
+  have hdrU (i : Fin n) := b.slot_hdr_info_of_unchanged (nd i)
+    (b.hdr_unchanged_of_inDirtyDataSlots (dirty := []) (fullPrep.weaken (fun _ h => h.elim)) (nd i))
+  let call : CpiCallArgs := ⟨buf, buf + 88, 3, buf + 264 + 56, 1⟩
+  have idx : (decodeCpiMetas u.mem (call.inv u).metasPtr (call.inv u).metasLen.toNat)[0]? =
+        some (expectedCpiMeta (b.slotPtr i0.val) 1 0) := by
+    rw [wire.metas]
+    rfl
+  obtain ⟨info, found, rights⟩ := resolveMeta ok.privileges idx
+  have resolved := wire.metaInfo 0
+  change cpiMetaInfo u.mem _ 0 =
+    resolveKey (cpiInfoKey u.mem) (expectedCpiInfosList s (buf + 88)
+      [b.slotPtr i0.val, b.slotPtr i1.val, b.slotPtr i2.val]) (accKey u (b.slotPtr i0.val)) at resolved
+  simp only [resolveKey, expectedCpiInfosList, List.find?_cons, cpiInfoKey, expectedCpiInfo,
+    accKey, memReadPubkey_eq_readPubkey, beq_self_eq_true] at resolved
+  have same : info = expectedCpiInfo s (buf + 88) (b.slotPtr i0.val) :=
+    Option.some.inj (found.symm.trans resolved)
+  subst info
+  have callee : memEq32 u.mem (AccountView.ownerPtr (b.slotPtr i0.val))
+      (call.inv u).progKeyPtr = true :=
+    wire.owned_of_accOwner hi (window i0) (window iProg) owned
+  have envU : CpiAgaveStrict progId u.cpiHandler := scratch.handler ▸ env
+  have foreign : (b.acct i0).owner ≠ progId := by
+    have external := envU.noSelf _ _ _ ok.success
+    have target := wire.programKey_window (window iProg) hi
+    change readPubkey u _ ≠ progId at external
+    rw [memReadPubkey_eq_readPubkey] at target
+    have keyP : accKey s (b.slotPtr iProg.val) = b.key iProg := (hdr iProg).1
+    rw [target, keyP] at external
+    have owner0 : accOwner s (b.slotPtr i0.val) = (b.acct i0).owner := (hdr i0).2.1
+    rw [← owner0, owned, keyP]
+    exact external
+  apply vault_one_byte_cpi_commit_frame b i0 (nd i0) fullPrep envU ok.run wire.dataLen
+    rights.member (rights.writeAllowed rfl) callee
+  · apply vault_3acc_first_only_writable wire
+    · rw [(hdrU i1).1, (hdrU i0).1]
+      exact b.key_ne ne1 (nd i1) (nd i0)
+    · rw [(hdrU i2).1, (hdrU i0).1]
+      exact b.key_ne ne2 (nd i2) (nd i0)
+  · have bound := wire.infosEnd
+    change (buf + 88).toNat + 56 * 3 ≤ STACK_MEM_HI.toNat at bound
+    exact Nat.le_trans (by
+      have lim : STACK_MEM_HI.toNat < 2 ^ 64 := by decide
+      rw [u64_add_toNat_noWrap (by
+        change (buf + 88).toNat + 16 < 2 ^ 64
+        omega)]
+      change (buf + 88).toNat + 16 + 8 ≤ (buf + 88).toNat + 56 * 3
+      omega) bound
+  · rfl
+  · rfl
+  · rfl
+  · exact (hdr i0).2.2.1
+  · exact foreign
+  · exact inv
+
+/-- The shared AMM-exit helper has a one-byte wire and an entirely stack-only preamble. -/
+theorem vault_amm_exit_wire {matcher amm pfl auth : AccountView}
+    {vk : Ptr} {bump op : UInt8} {s t : SvmState}
+    (room : 337 ≤ s.stackSp.toNat) (hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
+    (windows : ∀ a ∈ [amm, pfl, auth], AccWindow a)
+    (run : cpiVaultAmmExit matcher amm pfl auth vk bump op s = .ok () t) :
+    ∃ buf u,
+      CpiInvokeSpec s u ⟨buf, buf + 88, 3, buf + 264 + 56, 1⟩ matcher ⟨buf + 256, 1⟩
+        [(amm, 1, 0), (pfl, 0, 0), (auth, 0, 1)] [amm, pfl, auth] ∧
+      SignedCpiCallSpec ⟨buf, buf + 88, 3, buf + 264 + 56, 1⟩ u t ∧
+      CpiScratchFrame buf s.stackSp s u :=
+  vault_3acc_pda_wire room hi windows run
+
+/-- The AMM-exit wire gives writable access only to its first account-info record. -/
+theorem vault_amm_exit_only_writable {s u : SvmState} {call : CpiCallArgs}
+    {matcher amm pfl auth : AccountView} {slice : LeanSVM.ByteSlice}
+    (wire : CpiInvokeSpec s u call matcher slice
+      [(amm, 1, 0), (pfl, 0, 0), (auth, 0, 1)] [amm, pfl, auth])
+    (pflKey : accKey u pfl ≠ accKey u amm) (authKey : accKey u auth ≠ accKey u amm) :
+    ∀ info ∈ (call.inv u).infos, cpiMetaAllowsWrite u.mem (call.inv u) info = true →
+      info = expectedCpiInfo s call.infosPtr amm :=
+  vault_3acc_first_only_writable wire pflKey authKey
 
 /-- The shared AMM-exit CPI helper preserves the exact ledger after any stack-only handler prefix. -/
 theorem vault_amm_exit_commit_preserves {progId vault : Pubkey} {c : Chain}
@@ -2060,8 +2058,6 @@ theorem vault_amm_exit_commit_preserves {progId vault : Pubkey} {c : Chain}
       vk bump op s = .ok () t)
     (inv : VaultShareLedgerInv progId vault keys dead c) :
     VaultShareLedgerInv progId vault keys dead (commitTx c metas signers t) := by
-  have hdr (i : Fin 5) := b.slot_hdr_info_of_unchanged (nd i)
-    (b.hdr_unchanged_of_inDirtyDataSlots (dirty := []) (prep.weaken (fun _ h => h.elim)) (nd i))
   have window (i : Fin 5) : AccWindow (b.slotPtr i.val) := by
     have h := b.slot_info (nd i)
     exact ⟨Nat.le_trans (by decide : STACK_MEM_HI.toNat ≤ ACC_MEM_LO.toNat) h.1,
@@ -2074,126 +2070,44 @@ theorem vault_amm_exit_commit_preserves {progId vault : Pubkey} {c : Chain}
     · exact window 4
     · exact window 1
     · exact window 2) run
-  have callPrep : MemStackOr s u (fun _ => False) := by
-    intro x outside
-    apply wire.above x
-    have bound : STACK_MEM_HI.toNat ≤ x.toNat :=
-      Nat.le_of_not_gt (fun h => outside (Or.inl h))
-    omega
-  have fullPrep : MemStackOr b.sPre u (fun _ => False) :=
-    (prep.trans callPrep).weaken (fun _ h => h.elim id id)
-  have hdrU (i : Fin 5) := b.slot_hdr_info_of_unchanged (nd i)
-    (b.hdr_unchanged_of_inDirtyDataSlots (dirty := []) (fullPrep.weaken (fun _ h => h.elim)) (nd i))
-  let call : CpiCallArgs := ⟨buf, buf + 88, 3, buf + 264 + 56, 1⟩
-  have idx : (decodeCpiMetas u.mem (call.inv u).metasPtr (call.inv u).metasLen.toNat)[0]? =
-        some (expectedCpiMeta (b.slotPtr 4) 1 0) := by
-    rw [wire.metas]
-    rfl
-  obtain ⟨info, found, rights⟩ := resolveMeta ok.privileges idx
-  have resolved := wire.metaInfo 0
-  change cpiMetaInfo u.mem _ 0 =
-    resolveKey (cpiInfoKey u.mem) (expectedCpiInfosList s (buf + 88)
-      [b.slotPtr 4, b.slotPtr 1, b.slotPtr 2]) (accKey u (b.slotPtr 4)) at resolved
-  simp only [resolveKey, expectedCpiInfosList, List.find?_cons, cpiInfoKey, expectedCpiInfo,
-    accKey, memReadPubkey_eq_readPubkey, beq_self_eq_true] at resolved
-  have same : info = expectedCpiInfo s (buf + 88) (b.slotPtr 4) :=
-    Option.some.inj (found.symm.trans resolved)
-  subst info
-  have callee : memEq32 u.mem (AccountView.ownerPtr (b.slotPtr 4))
-      (call.inv u).progKeyPtr = true :=
-    wire.owned_of_accOwner hi (window 4) (window 3) owned
-  have envU : CpiAgaveStrict progId u.cpiHandler := scratch.handler ▸ env
-  have foreign : (b.acct 4).owner ≠ progId := by
-    have external := envU.noSelf _ _ _ ok.success
-    have target := wire.programKey_window (window 3) hi
-    change readPubkey u _ ≠ progId at external
-    rw [memReadPubkey_eq_readPubkey] at target
-    have key3 : accKey s (b.slotPtr 3) = b.key 3 := (hdr 3).1
-    rw [target, key3] at external
-    have owner4 : accOwner s (b.slotPtr 4) = (b.acct 4).owner := (hdr 4).2.1
-    rw [← owner4, owned, key3]
-    exact external
-  apply vault_one_byte_cpi_commit_frame b 4 (nd 4) fullPrep envU ok.run wire.dataLen
-    rights.member (rights.writeAllowed rfl) callee
-  · apply vault_amm_exit_only_writable wire
-    · have k1 : accKey u (b.slotPtr 1) = b.key 1 := (hdrU 1).1
-      have k4 : accKey u (b.slotPtr 4) = b.key 4 := (hdrU 4).1
-      rw [k1, k4]
-      exact b.key_ne (by decide) (nd 1) (nd 4)
-    · have k2 : accKey u (b.slotPtr 2) = b.key 2 := (hdrU 2).1
-      have k4 : accKey u (b.slotPtr 4) = b.key 4 := (hdrU 4).1
-      rw [k2, k4]
-      exact b.key_ne (by decide) (nd 2) (nd 4)
-  · have bound := wire.infosEnd
-    change (buf + 88).toNat + 56 * 3 ≤ STACK_MEM_HI.toNat at bound
-    exact Nat.le_trans (by
-      have lim : STACK_MEM_HI.toNat < 2 ^ 64 := by decide
-      rw [u64_add_toNat_noWrap (by
-        change (buf + 88).toNat + 16 < 2 ^ 64
-        omega)]
-      change (buf + 88).toNat + 16 + 8 ≤ (buf + 88).toNat + 56 * 3
-      omega) bound
-  · rfl
-  · rfl
-  · rfl
-  · exact (hdr 4).2.2.1
-  · exact foreign
-  · exact inv
+  exact vault_3acc_first_commit_preserves b 3 4 1 2 (by decide) (by decide) nd prep env hi owned
+    wire ok scratch inv
 
-private theorem vault_amm_exit_bundle {progId : Pubkey} {c : Chain}
+private theorem vault_amm_exit_after_mulDiv {progId vault : Pubkey} {c : Chain}
     {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
-    {n : UInt64} {vault receipt owner pfl perc : AccountView} {slice : LeanSVM.ByteSlice} {pid : Ptr}
-    (bounds : AgaveTxBounds c metas signers ix)
-    (parsed : Input.parseIxOnly ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId hCpi) =
-      .ok (n, vault, slice, pid) (serializeTxWithCpi c metas signers ix progId hCpi))
-    (cursor1 : AccountView.nextCursor vault (serializeTxWithCpi c metas signers ix progId hCpi) =
-      .ok receipt (serializeTxWithCpi c metas signers ix progId hCpi))
-    (cursor2 : AccountView.nextCursor receipt (serializeTxWithCpi c metas signers ix progId hCpi) =
-      .ok owner (serializeTxWithCpi c metas signers ix progId hCpi))
-    (cursor3 : AccountView.nextCursor owner (serializeTxWithCpi c metas signers ix progId hCpi) =
-      .ok pfl (serializeTxWithCpi c metas signers ix progId hCpi))
-    (cursor4 : AccountView.nextCursor pfl (serializeTxWithCpi c metas signers ix progId hCpi) =
-      .ok perc (serializeTxWithCpi c metas signers ix progId hCpi))
-    (count : 5 ≤ n.toNat)
-    (markers : ∀ a ∈ [vault, receipt, owner, pfl, perc],
-      (serializeTxWithCpi c metas signers ix progId hCpi).readU8 a = ABI.nonDupMarker) :
-    ∃ b : TxSlotBundle c metas signers ix progId 5,
-      (∀ i, b.nonDup i = true) ∧ vault = b.slotPtr 0 ∧ receipt = b.slotPtr 1 ∧
-      owner = b.slotPtr 2 ∧ pfl = b.slotPtr 3 ∧ perc = b.slotPtr 4 ∧ pid = b.progIdPtr := by
-  have valid := serializeTxWithCpi_valid_input_of_bounds c metas signers ix progId hCpi bounds
-  rw [valid.parseIxOnly_valid] at parsed
-  cases parsed
-  have length : 5 ≤ (txAccSpecs c metas signers).length := by
-    rw [UInt64.toNat_ofNat', Nat.mod_eq_of_lt valid.lenLt64] at count
-    exact count
-  have c1 := valid.nextCursor_at (by omega : 0 < (txAccSpecs c metas signers).length)
-  have c2 := valid.nextCursor_at (by omega : 1 < (txAccSpecs c metas signers).length)
-  have c3 := valid.nextCursor_at (by omega : 2 < (txAccSpecs c metas signers).length)
-  have c4 := valid.nextCursor_at (by omega : 3 < (txAccSpecs c metas signers).length)
-  rw [c1] at cursor1
-  cases cursor1
-  rw [c2] at cursor2
-  cases cursor2
-  rw [c3] at cursor3
-  cases cursor3
-  rw [c4] at cursor4
-  cases cursor4
-  let b : TxSlotBundle c metas signers ix progId 5 := {
-    hB := bounds
-    hLen := by simpa only [txAccSpecs_length] using length
-    hNonDup := by
-      intro i _
-      apply nonDup_of_marker_on_validInput valid
-      apply markers
-      have cases : i.val = 0 ∨ i.val = 1 ∨ i.val = 2 ∨ i.val = 3 ∨ i.val = 4 := by omega
-      rcases cases with eq | eq | eq | eq | eq
-      all_goals simp only [eq]
-      · exact List.mem_cons_self
-      · exact List.mem_cons_of_mem _ List.mem_cons_self
-      · simp
-      · simp
-      · simp }
-  exact ⟨b, fun _ => rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+    {s1 t : SvmState} {keys : List Pubkey} {dead : Nat} {a0 b0 d0 q0 : UInt64} {op : UInt8}
+    {vk : Ptr} {bump : UInt8}
+    (b : TxSlotBundle c metas signers ix progId 5) (nd : ∀ i, b.nonDup i = true)
+    (env : CpiAgaveStrict progId hCpi)
+    (hmul : Math.mulDiv64 a0 b0 d0 (serializeTxWithCpi c metas signers ix progId hCpi) = .ok q0 s1)
+    (hframe : SymExec.SymFrame (fun _ => False) (serializeTxWithCpi c metas signers ix progId hCpi) s1)
+    (hstack : MathSpecs.StackStep (serializeTxWithCpi c metas signers ix progId hCpi) s1 8)
+    (hown : readPubkey (serializeTxWithCpi c metas signers ix progId hCpi)
+      (AccountView.ownerPtr (b.slotPtr 4)) =
+      readPubkey (serializeTxWithCpi c metas signers ix progId hCpi)
+        (AccountView.keyPtr (b.slotPtr 3)))
+    (run : cpiVaultAmmExit (b.slotPtr 3) (b.slotPtr 4) (b.slotPtr 1) (b.slotPtr 2) vk bump op s1 = .ok () t)
+    (inv : VaultShareLedgerInv progId vault keys dead c) :
+    VaultShareLedgerInv progId vault keys dead (commitTx c metas signers t) := by
+  have handler : s1.cpiHandler = hCpi := (MathSpecs.mulDiv64_preservesMeta _ _ _ _ _ _ hmul).2.2.2.2.2.2.2
+  have pre : MemStackOr b.sPre s1 (fun _ => False) := hframe.to_memStackOr (Nat.le_refl _)
+  apply vault_amm_exit_commit_preserves b nd pre (handler ▸ env) (run := run) (inv := inv)
+  · have stackLower := hstack.1
+    change STACK_MEM_HI.toNat - 8 ≤ s1.stackSp.toNat at stackLower
+    have lo : 345 ≤ STACK_MEM_HI.toNat := by decide
+    omega
+  · exact Nat.le_trans hstack.2 (Nat.le_refl _)
+  · have h4 := b.slot_info (nd 4)
+    have h3 := b.slot_info (nd 3)
+    change accOwner s1 (b.slotPtr 4) = accKey s1 (b.slotPtr 3)
+    have hdr (i : Fin 5) := b.slot_hdr_info_of_unchanged (nd i)
+      (b.hdr_unchanged_of_inDirtyDataSlots (dirty := []) (pre.weaken (fun _ h => h.elim)) (nd i))
+    have owner4 : accOwner s1 (b.slotPtr 4) = (b.acct 4).owner := (hdr 4).2.1
+    have key3 : accKey s1 (b.slotPtr 3) = b.key 3 := (hdr 3).1
+    rw [owner4, key3]
+    simp only [serializeTxWithCpi_readPubkey] at hown
+    change accOwner b.sPre (b.slotPtr 4) = accKey b.sPre (b.slotPtr 3) at hown
+    exact h4.2.2.2.2.1.symm.trans (hown.trans h3.2.2.2.1)
 
 /-- Successful opcode 7 reaches the shared external CPI commit bridge. -/
 theorem vault_amm_exit_request_commit_preserves {progId vault : Pubkey} {c : Chain}
@@ -2215,36 +2129,10 @@ theorem vault_amm_exit_request_commit_preserves {progId vault : Pubkey} {c : Cha
     intro a ha
     simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
     rcases ha with rfl | rfl | rfl | rfl | rfl
-    · exact hreq_1
-    · exact hreq_2
-    · exact hreq_3
-    · exact hreq_4
-    · exact hreq_5
-  obtain ⟨b, nd, rfl, rfl, rfl, rfl, rfl, rfl⟩ := vault_amm_exit_bundle bounds hparse
+    all_goals assumption
+  obtain ⟨b, nd, rfl, rfl, rfl, rfl, rfl, rfl⟩ := vault_bundle5 bounds hparse
     hcursor hcursor_1 hcursor_2 hcursor_3 (UInt64.le_iff_toNat_le.mp hreq) markers
-  have mdMeta := MathSpecs.mulDiv64_preservesMeta _ _ _ _ _ _ hmulDiv
-  have handler : s₁.cpiHandler = hCpi := mdMeta.2.2.2.2.2.2.2
-  have pre : MemStackOr b.sPre s₁ (fun _ => False) := hframe.to_memStackOr (Nat.le_refl _)
-  apply vault_amm_exit_commit_preserves b nd pre (handler ▸ env) (run := run) (inv := inv)
-  · have stackLower := hstack.1
-    change STACK_MEM_HI.toNat - 8 ≤ s₁.stackSp.toNat at stackLower
-    have lo : 345 ≤ STACK_MEM_HI.toNat := by decide
-    omega
-  · exact Nat.le_trans hstack.2 (Nat.le_refl _)
-  · have h4 := b.slot_info (nd 4)
-    have h3 := b.slot_info (nd 3)
-    change accOwner s₁ (b.slotPtr 4) = accKey s₁ (b.slotPtr 3)
-    have hdr (i : Fin 5) := b.slot_hdr_info_of_unchanged (nd i)
-      (b.hdr_unchanged_of_inDirtyDataSlots (dirty := []) (pre.weaken (fun _ h => h.elim)) (nd i))
-    have owner4 : accOwner s₁ (b.slotPtr 4) = (b.acct 4).owner := (hdr 4).2.1
-    have key3 : accKey s₁ (b.slotPtr 3) = b.key 3 := (hdr 3).1
-    rw [owner4, key3]
-    have own := hreq_15.trans hreq_9.symm
-    simp only [serializeTxWithCpi_readPubkey] at own
-    change accOwner b.sPre (b.slotPtr 4) = accKey b.sPre (b.slotPtr 3) at own
-    have initialOwner : accOwner b.sPre (b.slotPtr 4) = (b.acct 4).owner := h4.2.2.2.2.1
-    have initialKey : accKey b.sPre (b.slotPtr 3) = b.key 3 := h3.2.2.2.1
-    exact initialOwner.symm.trans (own.trans initialKey)
+  exact vault_amm_exit_after_mulDiv b nd env hmulDiv hframe hstack (hreq_15.trans hreq_9.symm) run inv
 
 /-- Successful opcode 8 reaches the shared external CPI commit bridge. -/
 theorem vault_amm_exit_cancel_commit_preserves {progId vault : Pubkey} {c : Chain}
@@ -2267,42 +2155,15 @@ theorem vault_amm_exit_cancel_commit_preserves {progId vault : Pubkey} {c : Chai
       intro a ha
       simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
       rcases ha with rfl | rfl | rfl | rfl | rfl
-      · exact hreq_1
-      · exact hreq_2
-      · exact hreq_3
-      · exact hreq_4
-      · exact hreq_5
-    obtain ⟨b, nd, rfl, rfl, rfl, rfl, rfl, rfl⟩ := vault_amm_exit_bundle bounds hparse
+      all_goals assumption
+    obtain ⟨b, nd, rfl, rfl, rfl, rfl, rfl, rfl⟩ := vault_bundle5 bounds hparse
       hcursor hcursor_1 hcursor_2 hcursor_3 (UInt64.le_iff_toNat_le.mp hreq) markers
-  · have pre : MemStackOr b.sPre initial
-        (fun _ => False) := fun _ _ => rfl
+  · have pre : MemStackOr b.sPre initial (fun _ => False) := fun _ _ => rfl
     apply vault_amm_exit_commit_preserves b nd pre env (run := run) (inv := inv)
     · exact (by decide : 337 ≤ STACK_MEM_HI.toNat)
     · exact Nat.le_refl _
     · exact hreq_15.trans hreq_9.symm
-  · have mdMeta := MathSpecs.mulDiv64_preservesMeta _ _ _ _ _ _ hmulDiv
-    have handler : s₁.cpiHandler = hCpi := mdMeta.2.2.2.2.2.2.2
-    have pre : MemStackOr b.sPre s₁ (fun _ => False) := hframe.to_memStackOr (Nat.le_refl _)
-    apply vault_amm_exit_commit_preserves b nd pre (handler ▸ env) (run := run) (inv := inv)
-    · have stackLower := hstack.1
-      change STACK_MEM_HI.toNat - 8 ≤ s₁.stackSp.toNat at stackLower
-      have lo : 345 ≤ STACK_MEM_HI.toNat := by decide
-      omega
-    · exact Nat.le_trans hstack.2 (Nat.le_refl _)
-    · have h4 := b.slot_info (nd 4)
-      have h3 := b.slot_info (nd 3)
-      change accOwner s₁ (b.slotPtr 4) = accKey s₁ (b.slotPtr 3)
-      have hdr (i : Fin 5) := b.slot_hdr_info_of_unchanged (nd i)
-        (b.hdr_unchanged_of_inDirtyDataSlots (dirty := []) (pre.weaken (fun _ h => h.elim)) (nd i))
-      have owner4 : accOwner s₁ (b.slotPtr 4) = (b.acct 4).owner := (hdr 4).2.1
-      have key3 : accKey s₁ (b.slotPtr 3) = b.key 3 := (hdr 3).1
-      rw [owner4, key3]
-      have own := hreq_15.trans hreq_9.symm
-      simp only [serializeTxWithCpi_readPubkey] at own
-      change accOwner b.sPre (b.slotPtr 4) = accKey b.sPre (b.slotPtr 3) at own
-      have initialOwner : accOwner b.sPre (b.slotPtr 4) = (b.acct 4).owner := h4.2.2.2.2.1
-      have initialKey : accKey b.sPre (b.slotPtr 3) = b.key 3 := h3.2.2.2.1
-      exact initialOwner.symm.trans (own.trans initialKey)
+  · exact vault_amm_exit_after_mulDiv b nd env hmulDiv hframe hstack (hreq_15.trans hreq_9.symm) run inv
 
 /-- Opcode 7 preserves the exact vault receipt enumeration and dead-share amount. -/
 theorem vault_compiled_amm_exit_request_preserves {progId vault : Pubkey} {c : Chain}
@@ -2312,18 +2173,10 @@ theorem vault_compiled_amm_exit_request_preserves {progId vault : Pubkey} {c : C
     (nonempty : 0 < ix.size) (opcode : byteArrayRead ix 0 = 7)
     (inv : VaultShareLedgerInv progId vault keys dead c) :
     VaultShareLedgerInv progId vault keys dead
-      (executeChainTxnWithCpi c progId PercolatorVault.dispatch metas signers ix hCpi) := by
-  have parsed := (serializeTxWithCpi_valid_input_of_bounds c metas signers ix progId hCpi bounds).parseIxOnly_valid
-  have read := ChainLiveness.serializeTx_ix_readU8 c metas signers ix progId bounds 0 nonempty
-  simp only [show UInt64.ofNat 0 = 0 from rfl, u64_add_0, opcode] at read
-  unfold executeChainTxnWithCpi
-  dsimp only
-  cases run : PercolatorVault.dispatch ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId hCpi) with
-  | err error post => exact inv
-  | ok result t =>
-    cases result
-    have selected := vault_dispatch_request_amm_exit_run parsed read run
-    exact vault_amm_exit_request_commit_preserves bounds env selected inv
+      (executeChainTxnWithCpi c progId PercolatorVault.dispatch metas signers ix hCpi) :=
+  vault_compiled_dispatch_preserves bounds nonempty opcode inv fun _ read run =>
+    let parsed := (serializeTxWithCpi_valid_input_of_bounds c metas signers ix progId hCpi bounds).parseIxOnly_valid
+    vault_amm_exit_request_commit_preserves bounds env (vault_dispatch_request_amm_exit_run parsed read run) inv
 
 /-- Opcode 8 preserves the exact vault receipt enumeration and dead-share amount. -/
 theorem vault_compiled_amm_exit_cancel_preserves {progId vault : Pubkey} {c : Chain}
@@ -2333,18 +2186,10 @@ theorem vault_compiled_amm_exit_cancel_preserves {progId vault : Pubkey} {c : Ch
     (nonempty : 0 < ix.size) (opcode : byteArrayRead ix 0 = 8)
     (inv : VaultShareLedgerInv progId vault keys dead c) :
     VaultShareLedgerInv progId vault keys dead
-      (executeChainTxnWithCpi c progId PercolatorVault.dispatch metas signers ix hCpi) := by
-  have parsed := (serializeTxWithCpi_valid_input_of_bounds c metas signers ix progId hCpi bounds).parseIxOnly_valid
-  have read := ChainLiveness.serializeTx_ix_readU8 c metas signers ix progId bounds 0 nonempty
-  simp only [show UInt64.ofNat 0 = 0 from rfl, u64_add_0, opcode] at read
-  unfold executeChainTxnWithCpi
-  dsimp only
-  cases run : PercolatorVault.dispatch ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId hCpi) with
-  | err error post => exact inv
-  | ok result t =>
-    cases result
-    have selected := vault_dispatch_cancel_amm_exit_run parsed read run
-    exact vault_amm_exit_cancel_commit_preserves bounds env selected inv
+      (executeChainTxnWithCpi c progId PercolatorVault.dispatch metas signers ix hCpi) :=
+  vault_compiled_dispatch_preserves bounds nonempty opcode inv fun _ read run =>
+    let parsed := (serializeTxWithCpi_valid_input_of_bounds c metas signers ix progId hCpi bounds).parseIxOnly_valid
+    vault_amm_exit_cancel_commit_preserves bounds env (vault_dispatch_cancel_amm_exit_run parsed read run) inv
 
 /-- Both queue opcodes and invalid instructions retain the exact keys and dead shares. -/
 theorem vault_compiled_queue_or_invalid_preserves_share_ledger
@@ -2395,102 +2240,8 @@ theorem vault_matcher_wire {matcher amm pfl auth : AccountView}
       CpiInvokeSpec s u ⟨buf, buf + 88, 3, buf + 264 + 56, 1⟩ matcher ⟨buf + 256, 1⟩
         [(amm, 1, 0), (pfl, 0, 1), (auth, 0, 0)] [amm, pfl, auth] ∧
       SignedCpiCallSpec ⟨buf, buf + 88, 3, buf + 264 + 56, 1⟩ u t ∧
-      CpiScratchFrame buf s.stackSp s u := by
-  unfold vault_matcher_cpi at run
-  svm_symexec run
-  obtain ⟨seed, u, seeds, tail⟩ := (bind_ok_iff ..).mp run
-  have bg : CpiScratchBudget s 336 buf := by
-    refine ⟨⟨?_, hi⟩, ?_, hbuf⟩
-    · change 336 ≤ s.stackSp.toNat
-      omega
-    · exact UInt64.lt_iff_toNat_lt.mpr (by
-        change 336 < s.stackSp.toNat
-        omega)
-  let L : CpiBufLayout := ⟨buf, buf + 40, buf + 88,
-    [(amm, 1, 0), (pfl, 0, 1), (auth, 0, 0)], [amm, pfl, auth], buf + 264 + 56, 1⟩
-  have fit : L.Fits buf s.stackSp := by
-    apply CpiBufLayout.Fits.of_metasFirst
-      (buf := buf) (entries := [(amm, 1, 0), (pfl, 0, 1), (auth, 0, 0)])
-      (views := [amm, pfl, auth]) (groups := buf + 264 + 56) (count := 1) (Nat.le_refl _) (by
-      change buf.toNat + 40 + 16 * 3 + 56 * 3 ≤ s.stackSp.toNat
-      omega) hi (by exact (by decide : 3 ≤ 255)) (by exact (by decide : 3 ≤ 255))
-  have start : CpiScratchFrame buf s.stackSp s s₁ := by
-    rw [hs₁]
-    exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, fun _ _ => rfl⟩
-  have opRun : storeU8 (buf + 256) 0 IxOp.setPortfolioMatcher s₁ = .ok () s₂ := by
-    rw [hs₂]
-    rfl
-  have sc2 : CpiScratchFrame buf s.stackSp s s₂ :=
-    start.step_storeU8 (by
-      rw [u64_add_0, bg.off_toNat (k := 256) (by decide)]
-      constructor
-      · omega
-      · change buf.toNat + 256 + 1 ≤ s.stackSp.toNat
-        omega) opRun
-  simp only [u64_add_assoc, UInt64.reduceAdd] at hwriteMeta_1 hwriteMeta_2
-  simp only [u64_add_assoc, UInt64.reduceAdd] at hwriteAccountInfo_1 hwriteAccountInfo_2
-  have metas : writeMetasList (buf + 40) L.entries s₂ = .ok () s₅ := by
-    simp only [L, writeMetasList, u64_add_assoc, UInt64.reduceAdd, bind_ok_iff, pure_ok_iff]
-    exact ⟨(), s₃, hwriteMeta, (), s₄, hwriteMeta_1, (), s₅, hwriteMeta_2, True.intro, rfl⟩
-  have infos : writeInfosList (buf + 88) L.views s₅ = .ok () s₈ := by
-    simp only [L, writeInfosList, u64_add_assoc, UInt64.reduceAdd, bind_ok_iff, pure_ok_iff]
-    exact ⟨(), s₆, hwriteAccountInfo, (), s₇, hwriteAccountInfo_1,
-      (), s₈, hwriteAccountInfo_2, True.intro, rfl⟩
-  obtain ⟨wire, _, sc9, _⟩ := bg.marshal_metasFirst_within (L := L) (wAll := 256)
-    (kM := 40) (kI := 88) matcher ⟨buf + 256, 1⟩ fit sc2 windows rfl rfl rfl rfl rfl
-    (by decide) (by decide) (by exact (by decide : 40 + 16 * 3 ≤ 256))
-    (by exact (by decide : 88 + 56 * 3 ≤ 256)) metas infos hwriteInstruction
-  have sb : (buf + 264).toNat = buf.toNat + 264 :=
-    u64_add_toNat_noWrap (by
-      change buf.toNat + 264 < 2 ^ 64
-      have := s.stackSp.toNat_lt
-      omega)
-  obtain ⟨ret, spEq, handlerEq, callerEq, allocEq, slotEq, _, outside, _⟩ :=
-    CpiStaging.writePdaSigner3_ok_spec (buf + 264) TAG_PV_AUTH vk bump s₉ u seed
-      (by rw [sb]
-          have := s.stackSp.toNat_lt
-          omega) seeds
-  subst seed
-  have traceEq : u.cpiTrace = s₉.cpiTrace := by
-    cases seeds
-    rfl
-  have privEq : u.callerSlotPrivileges = s₉.callerSlotPrivileges := by
-    cases seeds
-    rfl
-  have scU : CpiScratchFrame buf s.stackSp s u := by
-    apply sc9.stepSpan (p := buf + 264) (w := 72) (by
-      rw [sb]
-      omega)
-      spEq handlerEq callerEq allocEq slotEq traceEq privEq outside
-  have safe {p : Ptr} {w : Nat} (endBound : p.toNat + w ≤ (buf + 264).toNat) :
-      ∀ x, inSpanNat p w x → ¬ inSpanNat (buf + 264) 72 x := by
-    intro x hx hy
-    exact Nat.not_lt_of_ge (Nat.le_trans endBound hy.1) hx.2
-  have metas9 : MetasReady s₉ L.metasPtr L.entries := by
-    refine ⟨Nat.le_trans fit.metasBounds.2 hi, ?_⟩
-    have hdr := IxHdrReady.of_write (Nat.le_trans fit.ixBounds.2 hi) hwriteInstruction
-    have eq := wire.metas
-    change decodeCpiMetas s₉.mem (s₉.readU64 (buf + 8)) (s₉.readU64 (buf + 16)).toNat = _ at eq
-    rw [hdr.2.2.1, hdr.2.2.2.1] at eq
-    exact eq
-  have infos9 : InfosReady s s₉ L.infosPtr L.views := ⟨wire.infosEnd, wire.infos⟩
-  have hdr9 := IxHdrReady.of_write (Nat.le_trans fit.ixBounds.2 hi) hwriteInstruction
-  have metasU := metas9.preserve outside (safe (by
-    change (buf + 40).toNat + 16 * 3 ≤ (buf + 264).toNat
-    rw [bg.off_toNat (k := 40) (by decide), sb]
-    change buf.toNat + 40 + 16 * 3 ≤ buf.toNat + 264
-    omega))
-  have infosU := infos9.preserve outside (safe (by
-    change (buf + 88).toNat + 56 * 3 ≤ (buf + 264).toNat
-    rw [bg.off_toNat (k := 88) (by decide), sb]
-    change buf.toNat + 88 + 56 * 3 ≤ buf.toNat + 264
-    omega))
-  have hdrU := hdr9.preserve outside (safe (by
-    change buf.toNat + 40 ≤ (buf + 264).toNat
-    rw [sb]
-    omega))
-  exact ⟨buf, u, CpiInvokeSpec.of_slices (L := L) scU metasU infosU hdrU,
-    signedCall_of_checked tail, scU⟩
+      CpiScratchFrame buf s.stackSp s u :=
+  vault_3acc_pda_wire room hi windows run
 
 theorem vault_matcher_only_writable {s u : SvmState} {call : CpiCallArgs}
     {matcher amm pfl auth : AccountView} {slice : LeanSVM.ByteSlice}
@@ -2498,24 +2249,8 @@ theorem vault_matcher_only_writable {s u : SvmState} {call : CpiCallArgs}
       [(amm, 1, 0), (pfl, 0, 1), (auth, 0, 0)] [amm, pfl, auth])
     (pflKey : accKey u pfl ≠ accKey u amm) (authKey : accKey u auth ≠ accKey u amm) :
     ∀ info ∈ (call.inv u).infos, cpiMetaAllowsWrite u.mem (call.inv u) info = true →
-      info = expectedCpiInfo s call.infosPtr amm := by
-  intro info member writable
-  rw [wire.infos] at member
-  simp only [expectedCpiInfosList, List.mem_cons, List.not_mem_nil, or_false] at member
-  rcases member with rfl | rfl | rfl
-  · rfl
-  all_goals
-    exfalso
-    unfold cpiMetaAllowsWrite at writable
-    split at writable
-    · cases writable
-    · rw [wire.metas] at writable
-      simp only [expectedCpiMetasList, expectedCpiMeta, List.any_cons, List.any_nil,
-        show ((1 : UInt8) != 0) = true from rfl, bne_self_eq_false,
-        Bool.false_and, Bool.or_false, Bool.true_and, expectedCpiInfo] at writable
-      first
-      | exact pflKey ((memEq32_iff_memReadPubkey ..).mp writable)
-      | exact authKey ((memEq32_iff_memReadPubkey ..).mp writable)
+      info = expectedCpiInfo s call.infosPtr amm :=
+  vault_3acc_first_only_writable wire pflKey authKey
 
 theorem vault_matcher_commit_preserves {progId vault : Pubkey} {c : Chain}
     {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
@@ -2529,8 +2264,6 @@ theorem vault_matcher_commit_preserves {progId vault : Pubkey} {c : Chain}
       vk bump s = .ok () t)
     (inv : VaultShareLedgerInv progId vault keys dead c) :
     VaultShareLedgerInv progId vault keys dead (commitTx c metas signers t) := by
-  have hdr (i : Fin 6) := b.slot_hdr_info_of_unchanged (nd i)
-    (b.hdr_unchanged_of_inDirtyDataSlots (dirty := []) (prep.weaken (fun _ h => h.elim)) (nd i))
   have window (i : Fin 6) : AccWindow (b.slotPtr i.val) := by
     have h := b.slot_info (nd i)
     exact ⟨Nat.le_trans (by decide : STACK_MEM_HI.toNat ≤ ACC_MEM_LO.toNat) h.1,
@@ -2543,71 +2276,8 @@ theorem vault_matcher_commit_preserves {progId vault : Pubkey} {c : Chain}
     · exact window 2
     · exact window 3
     · exact window 5) run
-  have callPrep : MemStackOr s u (fun _ => False) := by
-    intro x outside
-    apply wire.above x
-    have bound : STACK_MEM_HI.toNat ≤ x.toNat :=
-      Nat.le_of_not_gt (fun h => outside (Or.inl h))
-    omega
-  have fullPrep : MemStackOr b.sPre u (fun _ => False) :=
-    (prep.trans callPrep).weaken (fun _ h => h.elim id id)
-  have hdrU (i : Fin 6) := b.slot_hdr_info_of_unchanged (nd i)
-    (b.hdr_unchanged_of_inDirtyDataSlots (dirty := []) (fullPrep.weaken (fun _ h => h.elim)) (nd i))
-  let call : CpiCallArgs := ⟨buf, buf + 88, 3, buf + 264 + 56, 1⟩
-  have idx : (decodeCpiMetas u.mem (call.inv u).metasPtr (call.inv u).metasLen.toNat)[0]? =
-        some (expectedCpiMeta (b.slotPtr 2) 1 0) := by
-    rw [wire.metas]
-    rfl
-  obtain ⟨info, found, rights⟩ := resolveMeta ok.privileges idx
-  have resolved := wire.metaInfo 0
-  change cpiMetaInfo u.mem _ 0 =
-    resolveKey (cpiInfoKey u.mem) (expectedCpiInfosList s (buf + 88)
-      [b.slotPtr 2, b.slotPtr 3, b.slotPtr 5]) (accKey u (b.slotPtr 2)) at resolved
-  simp only [resolveKey, expectedCpiInfosList, List.find?_cons, cpiInfoKey, expectedCpiInfo,
-    accKey, memReadPubkey_eq_readPubkey, beq_self_eq_true] at resolved
-  have same : info = expectedCpiInfo s (buf + 88) (b.slotPtr 2) :=
-    Option.some.inj (found.symm.trans resolved)
-  subst info
-  have callee : memEq32 u.mem (AccountView.ownerPtr (b.slotPtr 2))
-      (call.inv u).progKeyPtr = true :=
-    wire.owned_of_accOwner hi (window 2) (window 4) owned
-  have envU : CpiAgaveStrict progId u.cpiHandler := scratch.handler ▸ env
-  have foreign : (b.acct 2).owner ≠ progId := by
-    have external := envU.noSelf _ _ _ ok.success
-    have target := wire.programKey_window (window 4) hi
-    change readPubkey u _ ≠ progId at external
-    rw [memReadPubkey_eq_readPubkey] at target
-    have key3 : accKey s (b.slotPtr 4) = b.key 4 := (hdr 4).1
-    rw [target, key3] at external
-    have owner4 : accOwner s (b.slotPtr 2) = (b.acct 2).owner := (hdr 2).2.1
-    rw [← owner4, owned, key3]
-    exact external
-  apply vault_one_byte_cpi_commit_frame b 2 (nd 2) fullPrep envU ok.run wire.dataLen
-    rights.member (rights.writeAllowed rfl) callee
-  · apply vault_matcher_only_writable wire
-    · have k1 : accKey u (b.slotPtr 3) = b.key 3 := (hdrU 3).1
-      have k4 : accKey u (b.slotPtr 2) = b.key 2 := (hdrU 2).1
-      rw [k1, k4]
-      exact b.key_ne (by decide) (nd 3) (nd 2)
-    · have k2 : accKey u (b.slotPtr 5) = b.key 5 := (hdrU 5).1
-      have k4 : accKey u (b.slotPtr 2) = b.key 2 := (hdrU 2).1
-      rw [k2, k4]
-      exact b.key_ne (by decide) (nd 5) (nd 2)
-  · have bound := wire.infosEnd
-    change (buf + 88).toNat + 56 * 3 ≤ STACK_MEM_HI.toNat at bound
-    exact Nat.le_trans (by
-      have lim : STACK_MEM_HI.toNat < 2 ^ 64 := by decide
-      rw [u64_add_toNat_noWrap (by
-        change (buf + 88).toNat + 16 < 2 ^ 64
-        omega)]
-      change (buf + 88).toNat + 16 + 8 ≤ (buf + 88).toNat + 56 * 3
-      omega) bound
-  · rfl
-  · rfl
-  · rfl
-  · exact (hdr 2).2.2.1
-  · exact foreign
-  · exact inv
+  exact vault_3acc_first_commit_preserves b 4 2 3 5 (by decide) (by decide) nd prep env hi owned
+    wire ok scratch inv
 
 private theorem vault_matcher_bundle {progId : Pubkey} {c : Chain}
     {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
@@ -2739,17 +2409,10 @@ theorem vault_compiled_set_matcher_preserves {progId vault : Pubkey} {c : Chain}
     (nonempty : 0 < ix.size) (opcode : byteArrayRead ix 0 = 1)
     (inv : VaultShareLedgerInv progId vault keys dead c) :
     VaultShareLedgerInv progId vault keys dead
-      (executeChainTxnWithCpi c progId PercolatorVault.dispatch metas signers ix hCpi) := by
-  have parsed := (serializeTxWithCpi_valid_input_of_bounds c metas signers ix progId hCpi bounds).parseIxOnly_valid
-  have read := ChainLiveness.serializeTx_ix_readU8 c metas signers ix progId bounds 0 nonempty
-  simp only [show UInt64.ofNat 0 = 0 from rfl, u64_add_0, opcode] at read
-  unfold executeChainTxnWithCpi
-  dsimp only
-  cases run : PercolatorVault.dispatch ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId hCpi) with
-  | err error post => exact inv
-  | ok result t =>
-    cases result
-    exact vault_matcher_handler_commit_preserves bounds env (vault_dispatch_set_matcher_run parsed read run) inv
+      (executeChainTxnWithCpi c progId PercolatorVault.dispatch metas signers ix hCpi) :=
+  vault_compiled_dispatch_preserves bounds nonempty opcode inv fun _ read run =>
+    let parsed := (serializeTxWithCpi_valid_input_of_bounds c metas signers ix progId hCpi bounds).parseIxOnly_valid
+    vault_matcher_handler_commit_preserves bounds env (vault_dispatch_set_matcher_run parsed read run) inv
 
 private theorem vault_cpi_committed_assigned_zero {progId : Pubkey} {c : Chain}
     {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {n : Nat}
@@ -2769,65 +2432,11 @@ private theorem vault_cpi_committed_assigned_zero {progId : Pubkey} {c : Chain}
     ∀ a, (commitTx c metas signers t).accts (b.key j) = some a → a.owner = progId →
       byteArrayReadU32 a.data 0 = 0 := by
   intro a lookup owner
-  by_cases wr : metaIsWritable metas (b.key j) = true
-  · have committed := commitTx_writable_at_slot c metas signers t wr
-      (Nat.lt_of_lt_of_le j.isLt b.hLen) rfl (b.hNonDup j nd)
-    rw [committed] at lookup
-    cases lookup
-    have hdr := b.slot_hdr_info_of_unchanged nd
-      (b.hdr_unchanged_of_inDirtyDataSlots
-        prep nd)
-    have slot := b.slot_info nd
-    have dataNat : info.dataLen.toNat = (b.acct j).data.size := by
-      rw [dataLen, UInt64.toNat_ofNat']
-      exact Nat.mod_eq_of_lt (by
-        have := slot.2.1
-        omega)
-    have op : info.ownerPtr.toNat = (b.slotPtr j.val).toNat + 40 := by
-      rw [ownerPtr]
-      exact u64_add_toNat_noWrap (by
-        have := slot.2.1
-        change _ + 40 < 2 ^ 64
-        omega)
-    have lp : (info.lamportsPtr + 8).toNat = (b.slotPtr j.val).toNat + 80 := by
-      rw [lamportsPtr, u64_add_assoc]
-      exact u64_add_toNat_noWrap (by
-        have := slot.2.1
-        change _ + 80 < 2 ^ 64
-        omega)
-    have dp : info.dataPtr.toNat = (b.slotPtr j.val).toNat + 88 := by
-      rw [dataPtr]
-      exact dataPtr_toNat_of_lt (by
-        have := slot.2.1
-        omega)
-    have before : readPubkey s info.ownerPtr ≠ progId := by
-      rw [ownerPtr]
-      change accOwner s (b.slotPtr j.val) ≠ progId
-      rw [hdr.2.1]
-      exact foreign
-    have after : readPubkey t info.ownerPtr = progId := by
-      rw [ownerPtr]
-      exact owner
-    have zero := vault_one_byte_cpi_assigned_zero env (CpiInvokeAuto.signedCall_of_run run)
-      short member writable owned (by
-        rw [op]
-        have := slot.2.1
-        omega)
-      (by
-        rw [lp]
-        have := slot.2.1
-        omega)
-      (by
-        rw [dp, dataNat]
-        exact slot.2.1) before after
-    simpa only [readChainAcctFromSlot, dataPtr, lamportsPtr, u64_add_assoc,
-      show ABI.accLamportsOffset + 8 = ABI.accDataLenOffset from rfl,
-      TxSlotBundle.dataPtr, TxSlotBundle.slotPtr, TxSlotBundle.specs] using zero
-  · have readOnly := commitTx_readOnly_eq c metas signers t (Bool.eq_false_iff.mpr wr)
-    rw [readOnly] at lookup
-    have oldForeign : (c.acctOrEmpty (b.key j)).owner ≠ progId := foreign
-    rw [AgaveAuto.acctOrEmpty_eq_of_lookup lookup] at oldForeign
-    exact (oldForeign owner).elim
+  have ok := CpiInvokeAuto.signedCall_of_run run
+  have canonical := vault_one_byte_cpi_external env short ok.success
+  exact external_cpi_commit_zero_shared b j env ok canonical.2 canonical.1 nd member writable owned
+    ownerPtr lamportsPtr dataPtr dataLen (b.hdr_unchanged_of_inDirtyDataSlots prep nd)
+    foreign lookup owner
 
 private def vault_init_fill (vault dex vaultPfl vaultFeeTok percProg allowedMatcherProg : AccountView)
     (pdaBump nAllowed8 : UInt8) (lockupSlots depositCap minDeposit withdrawDelaySlots : UInt64)
@@ -2858,102 +2467,8 @@ theorem vault_init_wire {matcher amm pfl auth : AccountView}
       CpiInvokeSpec s u ⟨buf, buf + 88, 3, buf + 264 + 56, 1⟩ matcher ⟨buf + 256, 1⟩
         [(amm, 1, 0), (pfl, 1, 0), (auth, 0, 1)] [amm, pfl, auth] ∧
       SignedCpiCallSpec ⟨buf, buf + 88, 3, buf + 264 + 56, 1⟩ u t ∧
-      CpiScratchFrame buf s.stackSp s u := by
-  unfold cpiInitPvPortfolio at run
-  svm_symexec run
-  obtain ⟨seed, u, seeds, tail⟩ := (bind_ok_iff ..).mp run
-  have bg : CpiScratchBudget s 336 buf := by
-    refine ⟨⟨?_, hi⟩, ?_, hbuf⟩
-    · change 336 ≤ s.stackSp.toNat
-      omega
-    · exact UInt64.lt_iff_toNat_lt.mpr (by
-        change 336 < s.stackSp.toNat
-        omega)
-  let L : CpiBufLayout := ⟨buf, buf + 40, buf + 88,
-    [(amm, 1, 0), (pfl, 1, 0), (auth, 0, 1)], [amm, pfl, auth], buf + 264 + 56, 1⟩
-  have fit : L.Fits buf s.stackSp := by
-    apply CpiBufLayout.Fits.of_metasFirst
-      (buf := buf) (entries := [(amm, 1, 0), (pfl, 1, 0), (auth, 0, 1)])
-      (views := [amm, pfl, auth]) (groups := buf + 264 + 56) (count := 1) (Nat.le_refl _) (by
-      change buf.toNat + 40 + 16 * 3 + 56 * 3 ≤ s.stackSp.toNat
-      omega) hi (by exact (by decide : 3 ≤ 255)) (by exact (by decide : 3 ≤ 255))
-  have start : CpiScratchFrame buf s.stackSp s s₁ := by
-    rw [hs₁]
-    exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, fun _ _ => rfl⟩
-  have opRun : storeU8 (buf + 256) 0 IxOp.initPortfolio s₁ = .ok () s₂ := by
-    rw [hs₂]
-    rfl
-  have sc2 : CpiScratchFrame buf s.stackSp s s₂ :=
-    start.step_storeU8 (by
-      rw [u64_add_0, bg.off_toNat (k := 256) (by decide)]
-      constructor
-      · omega
-      · change buf.toNat + 256 + 1 ≤ s.stackSp.toNat
-        omega) opRun
-  simp only [u64_add_assoc, UInt64.reduceAdd] at hwriteMeta_1 hwriteMeta_2
-  simp only [u64_add_assoc, UInt64.reduceAdd] at hwriteAccountInfo_1 hwriteAccountInfo_2
-  have metas : writeMetasList (buf + 40) L.entries s₂ = .ok () s₅ := by
-    simp only [L, writeMetasList, u64_add_assoc, UInt64.reduceAdd, bind_ok_iff, pure_ok_iff]
-    exact ⟨(), s₃, hwriteMeta, (), s₄, hwriteMeta_1, (), s₅, hwriteMeta_2, True.intro, rfl⟩
-  have infos : writeInfosList (buf + 88) L.views s₅ = .ok () s₈ := by
-    simp only [L, writeInfosList, u64_add_assoc, UInt64.reduceAdd, bind_ok_iff, pure_ok_iff]
-    exact ⟨(), s₆, hwriteAccountInfo, (), s₇, hwriteAccountInfo_1,
-      (), s₈, hwriteAccountInfo_2, True.intro, rfl⟩
-  obtain ⟨wire, _, sc9, _⟩ := bg.marshal_metasFirst_within (L := L) (wAll := 256)
-    (kM := 40) (kI := 88) matcher ⟨buf + 256, 1⟩ fit sc2 windows rfl rfl rfl rfl rfl
-    (by decide) (by decide) (by exact (by decide : 40 + 16 * 3 ≤ 256))
-    (by exact (by decide : 88 + 56 * 3 ≤ 256)) metas infos hwriteInstruction
-  have sb : (buf + 264).toNat = buf.toNat + 264 :=
-    u64_add_toNat_noWrap (by
-      change buf.toNat + 264 < 2 ^ 64
-      have := s.stackSp.toNat_lt
-      omega)
-  obtain ⟨ret, spEq, handlerEq, callerEq, allocEq, slotEq, _, outside, _⟩ :=
-    CpiStaging.writePdaSigner3_ok_spec (buf + 264) TAG_PV_AUTH vk bump s₉ u seed
-      (by rw [sb]
-          have := s.stackSp.toNat_lt
-          omega) seeds
-  subst seed
-  have traceEq : u.cpiTrace = s₉.cpiTrace := by
-    cases seeds
-    rfl
-  have privEq : u.callerSlotPrivileges = s₉.callerSlotPrivileges := by
-    cases seeds
-    rfl
-  have scU : CpiScratchFrame buf s.stackSp s u := by
-    apply sc9.stepSpan (p := buf + 264) (w := 72) (by
-      rw [sb]
-      omega)
-      spEq handlerEq callerEq allocEq slotEq traceEq privEq outside
-  have safe {p : Ptr} {w : Nat} (endBound : p.toNat + w ≤ (buf + 264).toNat) :
-      ∀ x, inSpanNat p w x → ¬ inSpanNat (buf + 264) 72 x := by
-    intro x hx hy
-    exact Nat.not_lt_of_ge (Nat.le_trans endBound hy.1) hx.2
-  have metas9 : MetasReady s₉ L.metasPtr L.entries := by
-    refine ⟨Nat.le_trans fit.metasBounds.2 hi, ?_⟩
-    have hdr := IxHdrReady.of_write (Nat.le_trans fit.ixBounds.2 hi) hwriteInstruction
-    have eq := wire.metas
-    change decodeCpiMetas s₉.mem (s₉.readU64 (buf + 8)) (s₉.readU64 (buf + 16)).toNat = _ at eq
-    rw [hdr.2.2.1, hdr.2.2.2.1] at eq
-    exact eq
-  have infos9 : InfosReady s s₉ L.infosPtr L.views := ⟨wire.infosEnd, wire.infos⟩
-  have hdr9 := IxHdrReady.of_write (Nat.le_trans fit.ixBounds.2 hi) hwriteInstruction
-  have metasU := metas9.preserve outside (safe (by
-    change (buf + 40).toNat + 16 * 3 ≤ (buf + 264).toNat
-    rw [bg.off_toNat (k := 40) (by decide), sb]
-    change buf.toNat + 40 + 16 * 3 ≤ buf.toNat + 264
-    omega))
-  have infosU := infos9.preserve outside (safe (by
-    change (buf + 88).toNat + 56 * 3 ≤ (buf + 264).toNat
-    rw [bg.off_toNat (k := 88) (by decide), sb]
-    change buf.toNat + 88 + 56 * 3 ≤ buf.toNat + 264
-    omega))
-  have hdrU := hdr9.preserve outside (safe (by
-    change buf.toNat + 40 ≤ (buf + 264).toNat
-    rw [sb]
-    omega))
-  exact ⟨buf, u, CpiInvokeSpec.of_slices (L := L) scU metasU infosU hdrU,
-    signedCall_of_checked tail, scU⟩
+      CpiScratchFrame buf s.stackSp s u :=
+  vault_3acc_pda_wire room hi windows run
 
 private theorem vault_opt_pure (ix : LeanSVM.ByteSlice) (minLen off : UInt64) :
     PureM (OracleAmmMatcher.ammOptIxU64 ix minLen off) := by
@@ -3505,17 +3020,10 @@ theorem vault_compiled_init_preserves {progId vault : Pubkey} {c : Chain}
     (nonempty : 0 < ix.size) (opcode : byteArrayRead ix 0 = 0)
     (inv : VaultShareLedgerInv progId vault keys dead c) :
     VaultShareLedgerInv progId vault keys dead
-      (executeChainTxnWithCpi c progId PercolatorVault.dispatch metas signers ix hCpi) := by
-  have parsed := (serializeTxWithCpi_valid_input_of_bounds c metas signers ix progId hCpi bounds).parseIxOnly_valid
-  have read := ChainLiveness.serializeTx_ix_readU8 c metas signers ix progId bounds 0 nonempty
-  simp only [show UInt64.ofNat 0 = 0 from rfl, u64_add_0, opcode] at read
-  unfold executeChainTxnWithCpi
-  dsimp only
-  cases run : PercolatorVault.dispatch ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId hCpi) with
-  | err error post => exact inv
-  | ok result t =>
-    cases result
-    exact vault_init_handler_commit_preserves bounds env (vault_dispatch_init_run parsed read run) inv
+      (executeChainTxnWithCpi c progId PercolatorVault.dispatch metas signers ix hCpi) :=
+  vault_compiled_dispatch_preserves bounds nonempty opcode inv fun _ read run =>
+    let parsed := (serializeTxWithCpi_valid_input_of_bounds c metas signers ix progId hCpi bounds).parseIxOnly_valid
+    vault_init_handler_commit_preserves bounds env (vault_dispatch_init_run parsed read run) inv
 
 /-- All vault opcodes except deposit, withdraw and takeover preserve the exact ledger. -/
 theorem vault_compiled_nontrading_preserves {progId vault : Pubkey} {c : Chain}

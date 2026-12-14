@@ -87,7 +87,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Worst case:** A bug in `percolator_vault.so` can lose or lock pooled capital across vaults governed by this program ID or misallocate their shares. Runtime ownership and PDA signing strictly isolate it from unrelated traders' Core portfolios, independent insurance pools, governance escrow and incentives mint authority; the implemented handler checks also bind each vault to its own PDA portfolio. Its own Core deposits also depend on Core.
 
-**Proof boundary:** [Vault authority binding](Percolator/Verify/TypedCompanionSuite.lean#L723) · [Pinned AMM portfolio](Percolator/Verify/TypedVaultAmmRewards.lean#L358) · [Fee account has no delegate/close authority](Percolator/Verify/TypedVaultAmmRewards.lean#L370) · [Compiled share/pending ledger](Percolator/Verify/TypedShareLedgerVaultTrace.lean#L2305) · [Linked Core withdrawal](Percolator/Verify/TypedVaultCpiDischarge.lean#L968). These last two results retain their deployment/CPI and state premises.
+**Proof boundary:** [Vault authority binding](Percolator/Verify/TypedCompanionSuite.lean#L723) · [Pinned AMM portfolio](Percolator/Verify/TypedVaultAmmRewards.lean#L358) · [Fee account has no delegate/close authority](Percolator/Verify/TypedVaultAmmRewards.lean#L370) · [Compiled share/pending ledger](Percolator/Verify/TypedShareLedgerVaultTrace.lean#L1379) · [Linked Core withdrawal](Percolator/Verify/TypedVaultCpiDischarge.lean#L968). These last two results retain their deployment/CPI and state premises.
 
 ### 8. Insurance and buffer pools — `insurance_module.so`
 
@@ -95,7 +95,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Worst case:** A bug in `insurance_module.so` can lose or lock capital across insurance/buffer pools governed by this program ID or misallocate their shares. Runtime ownership and PDA signing strictly isolate it from unrelated trading portfolios, vaults, governance escrow and incentives mint authority; the implemented handler checks also bind each pool to its own market authority. Core-held insurance and buffers also depend on Core. Fronting and bankruptcy can cause the specified pool losses without a module bug.
 
-**Proof boundary:** [Pool binding](Percolator/Verify/TypedFrozenAndGenesis.lean#L230) · [Buffer authority binding](Percolator/Verify/TypedFrozenAndGenesis.lean#L241) · [Compiled share ledger](Percolator/Verify/TypedShareLedgerInsWithdraw.lean#L1972) · [Core/pool interleavings and loss accounting](Percolator/Verify/TypedCorePoolNavComplete.lean#L1771) · [Core insurance payment discharge](Percolator/Verify/TypedCoreCpiDischarge.lean#L3929).
+**Proof boundary:** [Pool binding](Percolator/Verify/TypedFrozenAndGenesis.lean#L230) · [Buffer authority binding](Percolator/Verify/TypedFrozenAndGenesis.lean#L241) · [Compiled share ledger](Percolator/Verify/TypedShareLedgerInsWithdraw.lean#L1435) · [Core/pool interleavings and loss accounting](Percolator/Verify/TypedCorePoolNavComplete.lean#L1771) · [Core insurance payment discharge](Percolator/Verify/TypedCoreCpiDischarge.lean#L3929).
 
 ### 9. Fee auction — `reward_module.so`
 
@@ -283,7 +283,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Limits:** The queue noninterference theorem protects a non-writable receipt and has its own permitted-other-activity arithmetic conditions. Ledger traces require the strict modeled CPI/deployment environment, including no successful self invocation. Neither result promises a fixed cash payout through trading losses.
 
-**Proofs:** [Matured queue protection (#111)](Percolator/Verify/TypedWithdrawQueueNiAgave.lean#L240) · [Insurance dispatch ledger (#112)](Percolator/Verify/TypedShareLedgerInsWithdraw.lean#L1972) · [Vault dispatch ledger (#112)](Percolator/Verify/TypedShareLedgerVaultTrace.lean#L2305) · [Dead shares remain fixed](Percolator/Verify/TypedShareLedgerVaultTrace.lean#L2320).
+**Proofs:** [Matured queue protection (#111)](Percolator/Verify/TypedWithdrawQueueNiAgave.lean#L240) · [Insurance dispatch ledger (#112)](Percolator/Verify/TypedShareLedgerInsWithdraw.lean#L1435) · [Vault dispatch ledger (#112)](Percolator/Verify/TypedShareLedgerVaultTrace.lean#L1379) · [Dead shares remain fixed](Percolator/Verify/TypedShareLedgerVaultTrace.lean#L1394).
 
 ## Incentives and voting
 
@@ -343,7 +343,7 @@ The newly closed user-story obligations #100–#104, #106, #108, #112 and #114/#
 | #109 | [Multi-DEX flat exit](Percolator/Verify/TypedMultiDexUnscopedExit.lean#L167) retains the covered DEX set and seed-domain assumptions. |
 | #110 | [Live multi-leg cash withdrawal](Percolator/Verify/TypedWithdrawOpenMultiLeg.lean#L1239) requires freshness, solvency and token-account conditions. |
 | #111 | [Matured queue protection](Percolator/Verify/TypedWithdrawQueueNiAgave.lean#L240) requires receipt non-writability and permitted other-activity premises. |
-| #112 | [Insurance ledger](Percolator/Verify/TypedShareLedgerInsWithdraw.lean#L1972) and [vault ledger](Percolator/Verify/TypedShareLedgerVaultTrace.lean#L2305) cover compiled traces in their strict CPI/deployment environment. |
+| #112 | [Insurance ledger](Percolator/Verify/TypedShareLedgerInsWithdraw.lean#L1435) and [vault ledger](Percolator/Verify/TypedShareLedgerVaultTrace.lean#L1379) cover compiled traces in their strict CPI/deployment environment. |
 | #113 | [Withdrawal price authentication](Percolator/Verify/TypedVaultWithdrawSpotSafety.lean#L246) and [diverged-price rejection](Percolator/Verify/TypedVaultWithdrawSpotSafety.lean#L963) establish the stated guard behavior. |
 | #114 / #115 | [Delayed request/dispatch composition](Percolator/Verify/TypedVaultOpenDelayedDischarge.lean#L1542), [full open-leg payment fixture](Percolator/Verify/TypedVaultOpenDelayedFinal.lean#L1467) and [mixed live/terminal alignment](Percolator/Verify/TypedVaultSpotAlignedSufficiency.lean#L676) retain feed, timer, cash and exit-gate conditions. |
 
