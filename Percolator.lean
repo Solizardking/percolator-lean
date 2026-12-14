@@ -495,3 +495,4 @@ import Percolator.Verify.TypedRewardOpenWitness
 import Percolator.Verify.TypedClearDeadLegFreshWitness
 import Percolator.Verify.TypedMode4BothImDispatch
 import Percolator.Verify.TypedLiqSameMktWitness
+import Percolator.Verify.TypedAuthenticPoolWitness
