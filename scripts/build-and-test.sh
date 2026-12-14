@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+echo "=== 0. Check for orphaned Lean modules ==="
+python3 -B scripts/check_orphans.py
+
 echo "=== 1. Build the typed core, companion programs, and companion proofs ==="
-lake build Percolator.Core.Dispatch Percolator.Matcher Percolator.OracleAdapter \
+lake build Percolator Percolator.Core.Dispatch Percolator.Matcher Percolator.OracleAdapter \
   Percolator.RewardModule Percolator.InsuranceModule Percolator.PercolatorVault \
   Percolator.EvilMatcher Percolator.LimitMatcher Percolator.OracleAmmMatcher \
   Percolator.EwmaOracle Percolator.GovernanceModule Percolator.IncentivesModule \

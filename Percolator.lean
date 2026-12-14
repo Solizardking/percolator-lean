@@ -1,6 +1,7 @@
 import Percolator.Layout
 import Percolator.Core.Dispatch
 import Percolator.Matcher
+import Percolator.EvilMatcher
 import Percolator.OracleAmmMatcher
 import Percolator.LimitMatcher
 import Percolator.OracleAdapter
@@ -15,6 +16,7 @@ import Percolator.Verify.TypedIncentivesSpecs
 import Percolator.Verify.TypedCompanionFixes
 import Percolator.Verify.TypedCoreUnconditionalExit
 import Percolator.Verify.TypedHygieneCheck
+import Percolator.Verify.HygieneCheck
 import Percolator.Verify.TypedIncentivesNotice
 import Percolator.Verify.TypedMarketCreateRules
 import Percolator.Verify.TypedPortfolioSumsSV
@@ -526,3 +528,24 @@ import Percolator.Verify.TypedInsDelayedExitGenesis
 
 import Percolator.Verify.TypedInsDelayedExitWitness
 import Percolator.Verify.TypedResolveDebtWitness
+import Percolator.Verify.TypedCertifiedCore
+import Percolator.Verify.TypedCertifiedElfNonVacuity
+import Percolator.Verify.TypedCertifiedEvilMatcher
+import Percolator.Verify.TypedCertifiedEwmaOracle
+import Percolator.Verify.TypedCertifiedGovernanceModule
+import Percolator.Verify.TypedCertifiedIncentivesModule
+import Percolator.Verify.TypedCertifiedInsuranceModule
+import Percolator.Verify.TypedCertifiedLimitMatcher
+import Percolator.Verify.TypedCertifiedMatcher
+import Percolator.Verify.TypedCertifiedOracleAdapter
+import Percolator.Verify.TypedCertifiedOracleAmmMatcher
+import Percolator.Verify.TypedCertifiedPercolatorVault
+import Percolator.Verify.TypedCertifiedRewardModule
+import Percolator.Verify.TypedGovToIncApplyWitness
+import Percolator.Verify.TypedInsDelayedExitAuthExec
+import Percolator.Verify.TypedInsResolvedExitGenesis
+import Percolator.Verify.TypedInsResolvedExitWitness
+import Percolator.Verify.TypedVaultLpWdFlatRun
+import Percolator.Verify.TypedWinnerFrontedWitness
+import Percolator.Verify.TypedResolveWinnerClaim
+import Percolator.Verify.TypedResolveWinnerWitness

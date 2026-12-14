@@ -156,6 +156,59 @@ import Percolator.Verify.TypedLiqPositiveWitness
 import Percolator.Verify.TypedLiqLiveSelected
 import Percolator.Verify.TypedLiqLiveWitness
 import Percolator.Verify.TypedVaultDelayedFlat
+import Percolator.Verify.TypedAuthenticPoolWitness
+import Percolator.Verify.TypedBalancedHaircutWitness
+import Percolator.Verify.TypedCertifiedCore
+import Percolator.Verify.TypedCertifiedElfNonVacuity
+import Percolator.Verify.TypedCertifiedEvilMatcher
+import Percolator.Verify.TypedCertifiedEwmaOracle
+import Percolator.Verify.TypedCertifiedGovernanceModule
+import Percolator.Verify.TypedCertifiedIncentivesModule
+import Percolator.Verify.TypedCertifiedInsuranceModule
+import Percolator.Verify.TypedCertifiedLimitMatcher
+import Percolator.Verify.TypedCertifiedMatcher
+import Percolator.Verify.TypedCertifiedOracleAdapter
+import Percolator.Verify.TypedCertifiedOracleAmmMatcher
+import Percolator.Verify.TypedCertifiedPercolatorVault
+import Percolator.Verify.TypedCertifiedRewardModule
+import Percolator.Verify.TypedClearDeadLegFreshWitness
+import Percolator.Verify.TypedGenesisNonFlatExits
+import Percolator.Verify.TypedGovToIncApplyWitness
+import Percolator.Verify.TypedIncClaimWitness
+import Percolator.Verify.TypedIncSafetyWitness
+import Percolator.Verify.TypedInsDelayedExitAuthExec
+import Percolator.Verify.TypedInsDelayedExitGenesis
+import Percolator.Verify.TypedInsDelayedExitWitness
+import Percolator.Verify.TypedInsNoDilutionWitness
+import Percolator.Verify.TypedInsQueueNiWitness
+import Percolator.Verify.TypedInsResolvedExitGenesis
+import Percolator.Verify.TypedInsResolvedExitWitness
+import Percolator.Verify.TypedLiqMode1Dispatch
+import Percolator.Verify.TypedLiqSameMktWitness
+import Percolator.Verify.TypedLiqSlotFeeBound
+import Percolator.Verify.TypedLiveWinnerHaircut
+import Percolator.Verify.TypedLiveWinnerOpenSeq
+import Percolator.Verify.TypedMode4BothImDispatch
+import Percolator.Verify.TypedOp23CloseLongCor
+import Percolator.Verify.TypedOp23CloseShortCor
+import Percolator.Verify.TypedOp23LpGrowWitness
+import Percolator.Verify.TypedOp23SettledCloseLongCor
+import Percolator.Verify.TypedOp23SettledCloseShortCor
+import Percolator.Verify.TypedOp23SettledWitness
+import Percolator.Verify.TypedOpenStepIndexedDelta
+import Percolator.Verify.TypedOracleFieldFrameFinal
+import Percolator.Verify.TypedResolveDebtWitness
+import Percolator.Verify.TypedRewardOpenWitnessFull
+import Percolator.Verify.TypedRewardSinkWitness
+import Percolator.Verify.TypedSameSlotPool
+import Percolator.Verify.TypedVaultLpNonVacuity
+import Percolator.Verify.TypedVaultLpWdFlatRun
+import Percolator.Verify.TypedVaultQueueLiveWitness
+import Percolator.Verify.TypedVaultQueueNiWitness
+import Percolator.Verify.TypedWindDownFlatClaimantWitness
+import Percolator.Verify.TypedWindDownReachablePlan
+import Percolator.Verify.TypedWinnerFrontedWitness
+import Percolator.Verify.TypedWinnerPayoutWitness
 
 /-!
 # Typed Core proof hygiene
@@ -164,12 +217,16 @@ Run LeanSVM's pinned audit on the source theorems and the facade. The audit incl
 private declarations and checks both statement hygiene and transitive kernel axioms.
 The trailing dot on each prefix delimits the namespace.
 
-`TypedKernelSpecs.lean` declares its theorems in `Percolator.Core.Kernels.Specs`.
-The suite checks both the requested module-name prefix and that declaration namespace.
+`TypedKernelSpecs.lean` declares its theorems in `Percolator.Core.Kernels.Specs` and
+`TypedKernelInvMkt.lean` in `Percolator.Core.Kernels.Specs.InvMkt`; all other proof modules
+live under `Percolator.Verify.*`. Auditing `"Percolator.Core.Kernels.Specs."` and
+`"Percolator.Verify."` dynamically covers every theorem across every imported module.
 -/
 
 namespace Percolator.Verify.TypedHygieneCheck
 
+import Percolator.Verify.TypedResolveWinnerClaim
+import Percolator.Verify.TypedResolveWinnerWitness
 open Lean Elab Command
 
 /-- Attach source locations to the names printed by LeanSVM's audit. Its existential
@@ -200,170 +257,8 @@ private def locateFindings (nsPrefix report : String) : MetaM String := do
 #eval show CommandElabM Unit from liftTermElabM do
   for nsPrefix in [
     "Percolator.Core.Kernels.Specs.",
-    "Percolator.Verify.KernelSpecs.",
-    "Percolator.Verify.TypedTradeAndLiqSpecs.",
-    "Percolator.Verify.TypedChainComposition.",
-    "Percolator.Verify.TypedChainSums.",
-    "Percolator.Verify.TypedCompanionFixes.",
-    "Percolator.Verify.TypedAdlSafety.",
-    "Percolator.Verify.TypedProofBAndD.",
-    "Percolator.Verify.TypedInsuranceSpecs.",
-    "Percolator.Verify.TypedModuleMathAndIns.",
-    "Percolator.Verify.TypedSimpleSpecs.",
-    "Percolator.Verify.TypedVaultSpecs.",
-    "Percolator.Verify.TypedEwmaAndOcoSpecs.",
-    "Percolator.Verify.TypedMatcherSpecs.",
-    "Percolator.Verify.TypedRewardModuleSpecs.",
-    "Percolator.Verify.TypedOracleAmmSpecs.",
-    "Percolator.Verify.TypedOracleAdapterSpecs.",
-    "Percolator.Verify.TypedCompanionSuite.",
-    "Percolator.Verify.TypedKernelInvPfl.",
-    "Percolator.Verify.TypedCommitAndSplBridge.",
-    "Percolator.Verify.TypedPnlSolvent.",
-    "Percolator.Verify.TypedWindDownAndLiveness.",
-    "Percolator.Verify.TypedWindDownTrace.",
-    "Percolator.Verify.TypedOutageExit.",
-    "Percolator.Verify.TypedLiqPhases.",
-    "Percolator.Verify.TypedLiqMode1.",
-    "Percolator.Verify.TypedLiqId.",
-    "Percolator.Verify.TypedLiqEnv4.",
-    "Percolator.Verify.TypedLiqMeta.",
-    "Percolator.Verify.TypedSimpleWire.",
-    "Percolator.Verify.TypedVaultWire.",
-    "Percolator.Verify.TypedTradeWire1.",
-    "Percolator.Verify.TypedTradeWire2.",
-    "Percolator.Verify.TypedTradeWire3.",
-    "Percolator.Verify.TypedComposition.",
-    "Percolator.Verify.TypedInsSlippageAndNoSat.",
-    "Percolator.Verify.TypedInsCpiNonVacuity.",
-    "Percolator.Verify.TypedCensorshipBounds.",
-    "Percolator.Verify.TypedFrozenAndGenesis.",
-    "Percolator.Verify.TypedGeneralLiveness.",
-    "Percolator.Verify.TypedGenesisReachable.",
-    "Percolator.Verify.TypedCompanionStrengthened.",
-    "Percolator.Verify.TypedMultiMarketOutageExit.",
-    "Percolator.Verify.TypedCoreExactRules.",
-    "Percolator.Verify.TypedVaultAmmRewards.",
-    "Percolator.Verify.TypedVaultAuditSpecs.",
-    "Percolator.Verify.TypedGovernanceSpecs.",
-    "Percolator.Verify.TypedIncentivesSpecs.",
-    "Percolator.Verify.TypedIncentivesGenesisSpecs.",
-    "Percolator.Verify.TypedMigrationBounty.",
-    "Percolator.Verify.TypedCoreNoninterference.",
-    "Percolator.Verify.TypedCoreNiSimpleVault.",
-    "Percolator.Verify.TypedCoreNiRefreshClaimSupport.",
-    "Percolator.Verify.TypedCoreNiRefreshClaim.",
-    "Percolator.Verify.TypedCoreNiTrade.",
-    "Percolator.Verify.TypedCoreUnconditionalExit.",
-    "Percolator.Verify.TypedVaultExitLiveness.",
-    "Percolator.Verify.TypedInsExitLiveness.",
-    "Percolator.Verify.TypedIncentivesNotice.",
-    "Percolator.Verify.PureKernels.",
-    "Percolator.Verify.PureTradeCore.",
-    "Percolator.Verify.PureLiquidateAndWindDown.",
-    "Percolator.Verify.PureChainInvariants.",
-    "Percolator.Verify.TypedLiqMode1Helpers.",
-    "Percolator.Verify.TypedMultiDexUnscopedExit.",
-    "Percolator.Verify.TypedLiqMode1StackFrame.",
-    "Percolator.Verify.TypedMarketSumsT3.",
-    "Percolator.Verify.TypedLiqMode1Exists.",
-    "Percolator.Verify.TypedReduceOnlyForwardPrefix.",
-    "Percolator.Verify.TypedReduceOnlyForwardStep.",
-    "Percolator.Verify.TypedReduceOnlyForward.",
-    "Percolator.Verify.TypedMarketSumsT4.",
-    "Percolator.Verify.TypedMarketSumsTrace.",
-    "Percolator.Verify.TypedLiqMode1Chain.",
-    "Percolator.Verify.TypedRewardClaimExists.",
-    "Percolator.Verify.TypedRewardClaimTail.",
-    "Percolator.Verify.TypedRewardTraceInv.",
-    "Percolator.Verify.TypedRewardCompiledTrace.",
-    "Percolator.Verify.TypedRewardFullTrace.",
-    "Percolator.Verify.TypedRewardAccountDbTrace.",
-    "Percolator.Verify.TypedRewardAccountDbClosure.",
-    "Percolator.Verify.TypedRewardAccountDbComplete.",
-    "Percolator.Verify.TypedRewardAccountDbFinal.",
-    "Percolator.Verify.TypedRewardAccountDbLiveness.",
-    "Percolator.Verify.TypedRewardAccountDbClosureFinal.",
-    "Percolator.Verify.TypedRewardAccountDbOpPres.",
-    "Percolator.Verify.TypedInsCpiForward.",
-    "Percolator.Verify.TypedInsCoreLiveOpsLaw.",
-    "Percolator.Verify.TypedBufferNavAndBounty.",
-    "Percolator.Verify.TypedInsWithdrawExists.",
-    "Percolator.Verify.TypedInsRequestCloseExists.",
-    "Percolator.Verify.TypedInsWithdrawPayment.",
-    "Percolator.Verify.TypedCoreCpiDischarge.",
-    "Percolator.Verify.TypedVaultCpiDischarge.",
-    "Percolator.Verify.TypedVaultWithdrawExists.",
-    "Percolator.Verify.TypedVaultWithdrawCpi.",
-    "Percolator.Verify.TypedVaultWithdrawFinal.",
-    "Percolator.Verify.TypedDustRouting.",
-    "Percolator.Verify.TypedVaultWithdrawFull.",
-    "Percolator.Verify.TypedVaultWithdrawSpotSafety.",
-    "Percolator.Verify.TypedVaultSpotAlignedSufficiency.",
-    "Percolator.Verify.TypedVaultOpenDelayedDischarge.",
-    "Percolator.Verify.TypedVaultOpenDelayedWitness.",
-    "Percolator.Verify.TypedVaultOpenDelayedWitnessRun.",
-    "Percolator.Verify.TypedVaultOpenDelayedClosure.",
-    "Percolator.Verify.TypedVaultOpenDelayedFinal.",
-    "Percolator.Verify.TypedToken2022Guard.",
-    "Percolator.Verify.TypedToken2022Ops.",
-    "Percolator.Verify.TypedToken2022Vault.",
-    "Percolator.Verify.TypedToken2022Chain.",
-    "Percolator.Verify.Token2022InitFixture.",
-    "Percolator.Verify.TypedEntrypointDispatch.",
-    "Percolator.Verify.TypedShareLedgerTrace.",
-    "Percolator.Verify.TypedShareLedgerOps.",
-    "Percolator.Verify.TypedShareLedgerIns.",
-    "Percolator.Verify.TypedShareLedgerInsDeposit.",
-    "Percolator.Verify.TypedShareLedgerInsWithdraw.",
-    "Percolator.Verify.TypedShareLedgerVault.",
-    "Percolator.Verify.TypedShareLedgerVaultOps.",
-    "Percolator.Verify.TypedShareLedgerVaultTakeover.",
-    "Percolator.Verify.TypedShareLedgerVaultTakeoverCommit.",
-    "Percolator.Verify.TypedShareLedgerVaultDeposit.",
-    "Percolator.Verify.TypedShareLedgerVaultWithdraw.",
-    "Percolator.Verify.TypedShareLedgerVaultWithdrawCommit.",
-    "Percolator.Verify.TypedShareLedgerVaultWithdrawFinal.",
-    "Percolator.Verify.TypedShareLedgerVaultTrace.",
-    "Percolator.Verify.TypedLiqMultiLegExists.",
-    "Percolator.Verify.TypedWindDownLosingLeg.",
-    "Percolator.Verify.TypedLiqMultiLegMode1.",
-    "Percolator.Verify.TypedCloseAccountExists.",
-    "Percolator.Verify.TypedWithdrawOpenMultiLeg.",
-    "Percolator.Verify.TypedAuditIndex.",
-    "Percolator.Verify.TypedWindDownLosingComplete.",
-    "Percolator.Verify.TypedReduceOnlyOffMark."
-    , "Percolator.Verify.TypedLiqMultiLegCover."
-  , "Percolator.Verify.TypedLiqMultiLegFinal."
-  , "Percolator.Verify.TypedCoreInsBufLink."
-  , "Percolator.Verify.TypedCoreLiveOpsDischarge."
-  , "Percolator.Verify.TypedVaultDepositNoDilution."
-  , "Percolator.Verify.TypedVaultDepositNavPost."
-  , "Percolator.Verify.TypedVaultDepositWitness."
-  , "Percolator.Verify.TypedVaultDepositWitnessFinal."
-  , "Percolator.Verify.TypedLiqMultiLegComplete."
-  , "Percolator.Verify.TypedRewardSettleAndTrace."
-  , "Percolator.Verify.TypedCorePoolNavComplete."
-  , "Percolator.Verify.TypedTokenOwnerPin."
-  , "Percolator.Verify.TypedInsWithdrawMinPayout."
-  , "Percolator.Verify.TypedWindDownClearClaim."
-  , "Percolator.Verify.TypedLiveRefresh."
-  , "Percolator.Verify.TypedResolveFrontedDebt."
-  , "Percolator.Verify.TypedReduceOnlyMultiLegDispatch."
-  , "Percolator.Verify.TypedCorePoolHistoryProjection."
-  , "Percolator.Verify.TypedBufferShortfallAccounting."
-  , "Percolator.Verify.TypedVaultOpenTrailGeneral."
-  , "Percolator.Verify.TypedLiqBankruptcyFee."
-  , "Percolator.Verify.TypedOpenOwnerScopedNi."
-  , "Percolator.Verify.TypedOpenOwnerScopedHistory."
-  , "Percolator.Verify.TypedLiqSolventPnl."
-  , "Percolator.Verify.TypedLiqSelected."
-  , "Percolator.Verify.TypedLiqPositiveFixture."
-  , "Percolator.Verify.TypedLiqPositiveWitness."
-  , "Percolator.Verify.TypedLiqLiveSelected."
-  , "Percolator.Verify.TypedLiqLiveWitness."
-  , "Percolator.Verify.TypedVaultDelayedFlat."
-] do
+    "Percolator.Verify."
+  ] do
     try
       LeanSVM.Verify.Hygiene.auditNamespace nsPrefix
     catch ex =>
