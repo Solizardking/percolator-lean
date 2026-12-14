@@ -4,6 +4,8 @@
   `Percolator.Verify.TypedLiqSameMktWitness`.
 -/
 import Percolator.Verify.TypedLiqSameMktNoLoop
+import Percolator.Core.Dispatch
+import LeanSVM.Verify.CryptoPda
 import LeanSVM.Verify.Hygiene
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.TypedAccounts
@@ -18,7 +20,11 @@ def wMktKey : Pubkey := ⟨0x504552435f4d4b54, 0x0000000000000003, 0, 3⟩
 def wAliceKey : Pubkey := ⟨0x504552435f414c49, 0x4345000000000004, 0, 4⟩
 def wAliceOwn : Pubkey := ⟨0x504552435f414c4f, 0x574e000000000005, 0, 5⟩
 def wTakerKey : Pubkey := ⟨0x504552435f544b52, 0x50464c0000000006, 0, 6⟩
-def wTakerOwn : Pubkey := ⟨0x504552435f544b52, 0x4f574e0000000007, 0, 7⟩
+def wTakerOwn : Pubkey :=
+  ⟨13189549630638545623, 4181421597044657109, 2676166062905680142, 1896305677284541103⟩
+
+theorem wTakerOwn_onCurve : ed25519IsOffCurve wTakerOwn = false := by
+  decide +kernel
 def wBobKey : Pubkey := ⟨0x504552435f424f42, 0x50464c0000000008, 0, 8⟩
 def wBobOwn : Pubkey := ⟨0x504552435f424f42, 0x4f574e0000000009, 0, 9⟩
 def wMintKey : Pubkey := ⟨0x504552435f4d4e54, 0x000000000000000a, 0, 10⟩
@@ -131,22 +137,45 @@ theorem stepState_ok {r : SvmStep Unit} {s : SvmState} (h : r = .ok () s) : step
   subst h
   rfl
 
+theorem dispatch_eq_handleLiquidate {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey}
+    {ix : ByteArray} {progId : Pubkey} {hCpi : VerifyCpiHandler}
+    (hB : AgaveTxBounds c metas signers ix) (hLen : 1 ≤ ix.size) (hOp : ix.get! 0 = IxOp.liquidate) :
+    Core.dispatch ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId hCpi) =
+      handleLiquidate ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId hCpi) := by
+  let b : TxSlotBundle c metas signers ix progId metas.length := mkCanonBundle hB (Nat.le_refl _)
+  have valid := b.validInputWithCpi hCpi
+  have hLenU : UInt64.ofNat ix.size ≥ 1 := by
+    have hSz := hB.2.2
+    refine UInt64.le_iff_toNat_le.mpr ?_
+    rw [UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by omega)]
+    exact hLen
+  have hByte0 : (b.sPreCpi hCpi).readU8 (afterAccsPtr ACC_MEM_LO b.specs + 8 + 0) = IxOp.liquidate := by
+    change (serializeTxWithCpi c metas signers ix progId hCpi).readU8 _ = _
+    rw [serializeTxWithCpi_readU8]
+    exact (TxBuilderAuto.readIxByte b 0 (by omega)).trans hOp
+  unfold Core.dispatch
+  have hP := valid.parseIxOnly_valid
+  change Input.parseIxOnly ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId hCpi) = _ at hP
+  simp (config := { decide := true }) only [bind, SolanaM.bind, hP, SolanaM.require, hLenU,
+    ↓reduceIte, SolanaM.pure, loadU8, rawLoadU8, hByte0, IxOp.liquidate]
+  rfl
+
 def wStep1 : SvmStep Unit :=
-  handleLiquidate ACC_MEM_LO (serializeTxWithCpi wChain0 wMetas1 wSg1 wIx1 wProgId defaultCpiHandler)
+  Core.dispatch ACC_MEM_LO (serializeTxWithCpi wChain0 wMetas1 wSg1 wIx1 wProgId defaultCpiHandler)
 
 def wPost1 : SvmState := stepState wStep1
 
 def wChain1 : Chain := commitTx wChain0 wMetas1 wSg1 wPost1
 
 def wStep2 : SvmStep Unit :=
-  handleLiquidate ACC_MEM_LO (serializeTxWithCpi wChain1 wMetas2 wSg2 wIx2 wProgId defaultCpiHandler)
+  Core.dispatch ACC_MEM_LO (serializeTxWithCpi wChain1 wMetas2 wSg2 wIx2 wProgId defaultCpiHandler)
 
 def wPost2 : SvmState := stepState wStep2
 
 def wChain2 : Chain := commitTx wChain1 wMetas2 wSg2 wPost2
 
 def wStep3 : SvmStep Unit :=
-  handleLiquidate ACC_MEM_LO (serializeTxWithCpi wChain2 wMetas3 wSg1 wIx3 wProgId defaultCpiHandler)
+  Core.dispatch ACC_MEM_LO (serializeTxWithCpi wChain2 wMetas3 wSg1 wIx3 wProgId defaultCpiHandler)
 
 def zeroAliceCap (a : ChainAcct) : ChainAcct :=
   let pre := a.data.extract 0 88
@@ -175,7 +204,7 @@ def zeroCapChain (c : Chain) : Chain :=
 def wChain2ZeroCap : Chain := zeroCapChain wChain2
 
 def wStep3ZeroCap : SvmStep Unit :=
-  handleLiquidate ACC_MEM_LO
+  Core.dispatch ACC_MEM_LO
     (serializeTxWithCpi wChain2ZeroCap wMetas3 wSg1 wIx3 wProgId defaultCpiHandler)
 
 def isOkUnit : SvmStep Unit → Bool

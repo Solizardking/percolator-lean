@@ -83,6 +83,7 @@ private theorem isOkUnit_ok {r : SvmStep Unit} {s : SvmState} (h : r = .ok () s)
        with exact error code `PErr.positionHealthy` (`116`) — both on `wChain2` (`freeCap = 11`)
        and on `wChain2ZeroCap` (`freeCap = 0`, isolated firewall only). -/
 theorem same_market_three_tx_no_loop_witness :
+    ed25519IsOffCurve wTakerOwn = false ∧
     isOkUnit wStep1 = true ∧
     (legOf (wChain1.acctOrEmpty wAliceKey) 0).rawBasis = 600000 ∧
     (legOf (wChain1.acctOrEmpty wAliceKey) 0).cachedMm = 49 ∧
@@ -98,7 +99,8 @@ theorem same_market_three_tx_no_loop_witness :
     errCodeOf wStep3ZeroCap = some PErr.positionHealthy ∧
     PErr.positionHealthy = 116 := by
   have h3 := wStep3_err_positionHealthy
-  refine ⟨isOkUnit_ok wStep1_constructive.1,
+  refine ⟨wTakerOwn_onCurve,
+    isOkUnit_ok wStep1_constructive.1,
     (congrArg Leg.rawBasis wAlice1Leg).trans rfl,
     (congrArg Leg.cachedMm wAlice1Leg).trans rfl,
     (congrArg Leg.lockedMm wAlice1Leg).trans rfl,
@@ -118,7 +120,8 @@ def wMixedSeq :
       (mktOf (wChain1.acctOrEmpty wMktKey)) (mktOf (wChain2.acctOrEmpty wMktKey)) wChain1 wChain2 :=
   .consSame
     (SameMktLiqStep.of_opp_safe wMetas2 wSg2 wIx2 defaultCpiHandler wPost2
-      wB2 (defaultCpiHandler_satisfies_cpiPolicyAgave wProgId) wStep2_constructive.1
+      wB2 (defaultCpiHandler_satisfies_cpiPolicyAgave wProgId)
+      ((dispatch_eq_handleLiquidate wB2 (by decide) (by decide)).symm.trans wStep2_constructive.1)
       (fun _ => rfl) (by decide) rfl rfl
       (fun _ j _ _ _ hFirst => by
         cases j with
@@ -150,7 +153,7 @@ theorem same_market_three_tx_headline_instantiation :
       hBind, _, hPart⟩ :=
     handleLiquidate_partial_after_mixed_mkts_errors wBounds0.1
       (defaultCpiHandler_satisfies_cpiPolicyAgave wProgId) (by decide) (by decide)
-      wStep1_constructive.1
+      ((dispatch_eq_handleLiquidate wBounds0.1 (by decide) (by decide)).symm.trans wStep1_constructive.1)
   have keysN : (wMetas1.map TxAccMeta.key).Nodup := by decide
   let b0 : TxSlotBundle wChain0 wMetas1 wSg1 wIx1 wProgId 7 := mkCanonBundle (k := 7) wBounds0.1 (by decide)
   have nd (j : Fin 7) : b0.nonDup j = true := by
@@ -278,7 +281,8 @@ theorem same_market_three_tx_headline_instantiation :
       (Leg.read tSet (legPtrAt (b0.dataPtr 2) 0)).lockedMm reqQty 1000000).toNat < 1000000
     rw [hReq400, ct0.rh, ct0.rl, hReb]
     decide
-  exact hPart hLt wMixedSeq wB3 (fun _ _ => ⟨rfl, rfl⟩)
+  obtain ⟨code, st, hErr⟩ := hPart hLt wMixedSeq wB3 (fun _ _ => ⟨rfl, rfl⟩)
+  exact ⟨code, st, (dispatch_eq_handleLiquidate wB3 (by decide) (by decide)).trans hErr⟩
 
 end Percolator.Verify.TypedLiqSameMktWitness
 

@@ -136,8 +136,9 @@ theorem wStep2_constructive :
   have h1 := wStep1_constructive
   have hA := wChain0_accts_core
   obtain ⟨m1, hm1, hm1Own, hm1Sz, hm1Rd⟩ := h1.2.2.1
+  have hB2 := agaveTxBounds_of_sizes_eq wBounds0.2.1 h1.2.2.2.2.2.1
   obtain ⟨sPost, hEq, hD2, hM2, hUnt, hSz⟩ := tx2_on_chain wChain1
-    (agaveTxBounds_of_sizes_eq wBounds0.2.1 h1.2.2.2.2.2.1)
+    hB2
     wChain1_slot
     (h1.2.1.trans hA.1) hm1 hm1Own hm1Sz hm1Rd
     ((h1.2.2.2.2.1 wBobKey (by decide) (by decide) (by decide)).trans hA.2.2.2.2.2.2.1)
@@ -145,7 +146,8 @@ theorem wStep2_constructive :
     ((h1.2.2.2.2.1 wLiqTokKey (by decide) (by decide) (by decide)).trans hA.2.2.2.1)
     ((h1.2.2.2.2.1 wMintKey (by decide) (by decide) (by decide)).trans hA.2.2.2.2.2.2.2.1)
     h1.2.2.2.2.2.2
-  have hEq' : wStep2 = .ok () sPost := hEq
+  have hEq' : wStep2 = .ok () sPost :=
+    (dispatch_eq_handleLiquidate hB2 (by decide) (by decide)).trans hEq
   have hp2 : wPost2 = sPost := stepState_ok hEq'
   have hc2 : wChain2 = commitTx wChain1 wMetas2 wSg2 sPost := congrArg (commitTx wChain1 wMetas2 wSg2) hp2
   rw [hp2, hc2]

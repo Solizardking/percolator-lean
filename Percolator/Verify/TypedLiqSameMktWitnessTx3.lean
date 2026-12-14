@@ -93,8 +93,10 @@ theorem wStep3_err_positionHealthy :
     ((hZAc (by decide)).trans hm2) hm2Own hm2Sz hm2Rd
     hZA (hZ.1.trans ha1Own) hZ.2.1 hZ.2.2.1 hZ.2.2.2.1 hZ.2.2.2.2
     ((hZAc (by decide)).trans hVault2) ((hZAc (by decide)).trans hMint2)
-  have hErr1' : wStep3 = .err PErr.positionHealthy st1 := hErr1
-  have hErr2' : wStep3ZeroCap = .err PErr.positionHealthy st2 := hErr2
+  have hErr1' : wStep3 = .err PErr.positionHealthy st1 :=
+    (dispatch_eq_handleLiquidate hB3 (by decide) (by decide)).trans hErr1
+  have hErr2' : wStep3ZeroCap = .err PErr.positionHealthy st2 :=
+    (dispatch_eq_handleLiquidate hB3Z (by decide) (by decide)).trans hErr2
   refine ⟨errCodeOf_err hErr1', errCodeOf_err hErr2', ?_⟩
   unfold pflOf Chain.acctOrEmpty
   rw [hZA]

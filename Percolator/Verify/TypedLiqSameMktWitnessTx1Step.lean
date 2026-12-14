@@ -199,8 +199,7 @@ theorem wStep1_exec :
           (PortfolioHeader.require_owner_ok_iff ..).mpr ⟨(congrArg PortfolioHeader.owner hRkU).trans
             ((by decide : wT1Val.owner = b.key 8).trans (info 8).1.symm), rfl⟩⟩)
   have hStep1Eq : wStep1 = .ok () sPost := by
-    unfold wStep1
-    rw [serializeTxWithCpi_default]
+    rw [wStep1, dispatch_eq_handleLiquidate wBounds0.1 (by decide) (by decide), serializeTxWithCpi_default]
     change Core.TradeAndLiqOps.handleLiquidate ACC_MEM_LO b.sPre = .ok () sPost
     unfold Core.TradeAndLiqOps.handleLiquidate
     have hUnpack : Core.TradeAndLiqOps.LiquidateBaseAccs.unpack ACC_MEM_LO b.sPre =
