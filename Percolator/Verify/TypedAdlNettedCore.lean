@@ -46,53 +46,20 @@ private theorem writeSubArgs_ok {s : SvmState} {subArgs mktKey execPrice freshCt
   let s5 := s4.writeU8 (subArgs + 8) 1
   let s6 := s5.writeU8 (subArgs + 9) allowWide
   let s7 := s6.writeU64 (subArgs + 16) qty
-  have hB : MemBelowBoundOr bound s s7 (fun _ => False) :=
-    (((((below_writeU64_at (s := s) (c := 0) (by decide) hFit hNw).trans_same
-      (below_writeU64_at (s := s2) (c := 24) (by decide) hFit hNw)).trans_same
-      (below_writeU64_at (s := s3) (c := 32) (by decide) hFit hNw)).trans_same
-      (below_writeU8_at (s := s4) (c := 8) (by decide) hFit hNw)).trans_same
-      (below_writeU8_at (s := s5) (c := 9) (by decide) hFit hNw)).trans_same
-      (below_writeU64_at (s := s6) (c := 16) (by decide) hFit hNw)
-  have hOk64 (c : UInt64) (hc : c.toNat + 8 ≤ 40) : subArgs.toNat + c.toNat + 8 ≤ 2 ^ 64 := by omega
-  have hOk8 (c : UInt64) (hc : c.toNat + 1 ≤ 40) : subArgs.toNat + c.toNat + 1 ≤ 2 ^ 64 := by omega
+  have hRun : (do
+      TradeArgs.set_mktKey subArgs mktKey
+      TradeArgs.set_execPrice subArgs execPrice
+      TradeArgs.set_freshCtx subArgs freshCtx
+      TradeArgs.set_mode subArgs 1
+      TradeArgs.set_allowWideClose subArgs allowWide
+      TradeArgs.set_qty subArgs qty) s = .ok () s7 := rfl
+  svm_symexec hRun
+  have hB : SymExec.MemBelowBoundOr bound s s7 (fun _ => False) := by
+    svm_frame_close
   refine ⟨s2, s3, s4, s5, s6, s7, rfl, rfl, rfl, rfl, rfl, rfl,
-    fun x hx => hB x fun h => hx (h.elim (fun hlt => Or.inl (Nat.lt_of_lt_of_le hlt hHi)) Or.inr),
-    hB, rfl, rfl, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · change s7.readU64 (subArgs + 0) = mktKey
-    rw [readU64_writeU64_field_disj _ subArgs 0 16 qty (by decide) (hOk64 0 (by decide)) (hOk64 16 (by decide)),
-      readU64_writeU8_field_disj _ subArgs 0 9 allowWide (by decide) (hOk64 0 (by decide)) (hOk8 9 (by decide)),
-      readU64_writeU8_field_disj _ subArgs 0 8 1 (by decide) (hOk64 0 (by decide)) (hOk8 8 (by decide)),
-      readU64_writeU64_field_disj _ subArgs 0 32 freshCtx (by decide) (hOk64 0 (by decide)) (hOk64 32 (by decide)),
-      readU64_writeU64_field_disj _ subArgs 0 24 execPrice (by decide) (hOk64 0 (by decide)) (hOk64 24 (by decide))]
-    exact SvmState.readU64_writeU64_same _ _ _
-  · change s7.readU8 (subArgs + 8) = 1
-    rw [readU8_writeU64_field_disj _ subArgs 8 16 qty (by decide) (hOk8 8 (by decide)) (hOk64 16 (by decide))]
-    have hNe89 : subArgs + 8 ≠ subArgs + 9 := fun e => by
-      have h1 := congrArg UInt64.toNat e
-      rw [u64_add_toNat_noWrap (by change subArgs.toNat + 8 < 2 ^ 64
-                                   omega),
-        u64_add_toNat_noWrap (by change subArgs.toNat + 9 < 2 ^ 64
-                                 omega)] at h1
-      have : (8 : UInt64).toNat = 8 := rfl
-      have : (9 : UInt64).toNat = 9 := rfl
-      omega
-    exact (mem_writeU8_ne s5 (subArgs + 9) (subArgs + 8) allowWide hNe89).trans
-      (mem_writeU8_same _ _ _)
-  · change s7.readU8 (subArgs + 9) = allowWide
-    rw [readU8_writeU64_field_disj _ subArgs 9 16 qty (by decide) (hOk8 9 (by decide)) (hOk64 16 (by decide))]
-    exact mem_writeU8_same _ _ _
-  · exact SvmState.readU64_writeU64_same _ _ _
-  · change s7.readU64 (subArgs + 24) = execPrice
-    rw [readU64_writeU64_field_disj _ subArgs 24 16 qty (by decide) (hOk64 24 (by decide)) (hOk64 16 (by decide)),
-      readU64_writeU8_field_disj _ subArgs 24 9 allowWide (by decide) (hOk64 24 (by decide)) (hOk8 9 (by decide)),
-      readU64_writeU8_field_disj _ subArgs 24 8 1 (by decide) (hOk64 24 (by decide)) (hOk8 8 (by decide)),
-      readU64_writeU64_field_disj _ subArgs 24 32 freshCtx (by decide) (hOk64 24 (by decide)) (hOk64 32 (by decide))]
-    exact SvmState.readU64_writeU64_same _ _ _
-  · change s7.readU64 (subArgs + 32) = freshCtx
-    rw [readU64_writeU64_field_disj _ subArgs 32 16 qty (by decide) (hOk64 32 (by decide)) (hOk64 16 (by decide)),
-      readU64_writeU8_field_disj _ subArgs 32 9 allowWide (by decide) (hOk64 32 (by decide)) (hOk8 9 (by decide)),
-      readU64_writeU8_field_disj _ subArgs 32 8 1 (by decide) (hOk64 32 (by decide)) (hOk8 8 (by decide))]
-    exact SvmState.readU64_writeU64_same _ _ _
+    hB.to_memStackOr hHi, hB, rfl, rfl, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  all_goals
+    svm_frame_close
 
 private theorem step_netted_combine {s sA sB s1 s7 sPost : SvmState} {k1 k2 k3 k4 k5 : Nat}
     (spA : StackStep s sA k1) (spB : StackStep sA sB k2)
@@ -249,19 +216,14 @@ theorem tradeNettedCore_adl_multi_exists {d m pBuyer pSeller args : Ptr}
     rw [UInt64.sub_self]
     decide
   have hRunNetted : tradeNettedCore d m pBuyer pSeller args s = .ok () sPost := by
-    unfold tradeNettedCore
-    refine bind_step (show TradeArgs.get_mktKey args s = .ok H.mktKey s from by
-      unfold TradeArgs.get_mktKey loadU64 rawLoadU64
-      rw [TradeArgs.mktKeyOff, u64_add_0] at hMk
-      simp [hMk]) (bind_step (show TradeArgs.get_allowWideClose args s = .ok H.allowWide s from by
-      unfold TradeArgs.get_allowWideClose loadU8 rawLoadU8
-      simp [hAw]) (bind_step (show TradeArgs.get_qty args s = .ok H.qty s from by
-      unfold TradeArgs.get_qty loadU64 rawLoadU64
-      simp [hQy]) (bind_step (show TradeArgs.get_execPrice args s = .ok H.execPrice s from by
-      unfold TradeArgs.get_execPrice loadU64 rawLoadU64
-      simp [hPx]) (bind_step (show TradeArgs.get_freshCtx args s = .ok H.freshCtx s from by
-      unfold TradeArgs.get_freshCtx loadU64 rawLoadU64
-      simp [hFc]) (bind_step (guard hQpos) (bind_step (fieldRun Market.marketId H.cL.rm)
+    unfold tradeNettedCore TradeArgs.get_mktKey TradeArgs.get_allowWideClose
+      TradeArgs.get_qty TradeArgs.get_execPrice TradeArgs.get_freshCtx
+    refine bind_step ((loadU64_ok_iff ..).mpr ⟨hMk.symm, rfl⟩)
+      (bind_step ((loadU8_ok_iff ..).mpr ⟨hAw.symm, rfl⟩)
+      (bind_step ((loadU64_ok_iff ..).mpr ⟨hQy.symm, rfl⟩)
+      (bind_step ((loadU64_ok_iff ..).mpr ⟨hPx.symm, rfl⟩)
+      (bind_step ((loadU64_ok_iff ..).mpr ⟨hFc.symm, rfl⟩)
+      (bind_step (guard hQpos) (bind_step (fieldRun Market.marketId H.cL.rm)
       (bind_step hCapB (bind_step hCapS ?_))))))))
     rw [hCBoth]
     refine bind_step hAllocExec.run (bind_step hSt1 (bind_step hSt2 (bind_step hSt3 ?_)))

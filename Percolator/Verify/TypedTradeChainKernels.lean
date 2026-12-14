@@ -76,11 +76,15 @@ theorem syncLegMargins_flat_release_exists {d m p : Ptr} (pf : PFrame d m p) {i 
   obtain ⟨s7, h7, sp7, c7⟩ := ctx_set_Leg_postOracle f c6 po
   have hSp7 : s7.stackSp = s.stackSp :=
     sp7.trans (sp6.trans (sp5.trans (sp4.trans (sp3.trans (sp2.trans sp1)))))
-  by_cases hPos : L.lockedMm > 0
-  · obtain ⟨s8, h8, sp8, c8⟩ := ctx_set_Leg_lockedMm f c7 0
-    obtain ⟨_, s9, h9, sp9, c9⟩ := ctx_sub_PortfolioHeader_totalLockedMm f c8 L.lockedMm hLockLe
-    obtain ⟨_, t, h10, sp10, ct⟩ := ctx_add_PortfolioHeader_capital f c9 L.lockedMm hCapFit
-    refine ⟨t, ?_, sp10.trans (sp9.trans (sp8.trans hSp7)), ct⟩
+  have hPre : ∀ {t : SvmState},
+      ((if L.lockedMm > 0 then do
+          Leg.set_lockedMm (legPtrAt p i) 0
+          let _ ← PortfolioHeader.sub_totalLockedMm p L.lockedMm
+          let _ ← PortfolioHeader.add_capital p L.lockedMm
+          pure ()
+        else pure ()) s7 = .ok () t) →
+      syncLegMargins m p i curSlot s = .ok () t := by
+    intro t hTail
     unfold syncLegMargins activeEffQty computeMarginWithAdlFloor
     refine bind_step (fieldRun Leg.cachedMm c.rl) (bind_step (fieldRun Leg.cachedIm c.rl)
       (bind_step (fieldRun Leg.side c.rl) (bind_step (fieldRun Leg.rawBasis c.rl) ?_)))
@@ -112,67 +116,29 @@ theorem syncLegMargins_flat_release_exists {d m p : Ptr} (pf : PFrame d m p) {i 
       (bind_step (checkedAdd64_succeeds baseIm 0 s hIm0) ?_)
     simp only [UInt64.add_zero]
     refine bind_step h1 (bind_step h2 (bind_step h3 (bind_step h4 (bind_step h5 (bind_step h6 ?_)))))
-    refine bind_step (fieldRun Market.lastOracleSlot c6.rm) (bind_step h7 ?_)
-    refine bind_step (fieldRun Leg.lockedMm c7.rl) ?_
+    refine bind_step (fieldRun Market.lastOracleSlot c6.rm) (bind_step h7 (bind_step (fieldRun Leg.lockedMm c7.rl) ?_))
+    simpa only [UInt64.sub_zero, gt_iff_lt, UInt64.not_lt_zero, ↓reduceIte] using hTail
+  by_cases hPos : L.lockedMm > 0
+  · obtain ⟨s8, h8, sp8, c8⟩ := ctx_set_Leg_lockedMm f c7 0
+    obtain ⟨_, s9, h9, sp9, c9⟩ := ctx_sub_PortfolioHeader_totalLockedMm f c8 L.lockedMm hLockLe
+    obtain ⟨_, t, h10, sp10, ct⟩ := ctx_add_PortfolioHeader_capital f c9 L.lockedMm hCapFit
+    refine ⟨t, hPre ?_, sp10.trans (sp9.trans (sp8.trans hSp7)), ct⟩
     rw [ite_eq_left hPos]
-    simp only [UInt64.sub_zero]
     exact bind_step h8 (bind_step h9 (bind_step h10 rfl))
   · have hZ : L.lockedMm = 0 := UInt64.toNat_inj.mp (by
       have : ¬ (0 < L.lockedMm.toNat) := fun h => hPos (UInt64.lt_iff_toNat_lt.mpr h)
       rw [UInt64.toNat_zero]
       omega)
-    refine ⟨s7, ?_, hSp7, ?_⟩
-    · unfold syncLegMargins activeEffQty computeMarginWithAdlFloor
-      refine bind_step (fieldRun Leg.cachedMm c.rl) (bind_step (fieldRun Leg.cachedIm c.rl)
-        (bind_step (fieldRun Leg.side c.rl) (bind_step (fieldRun Leg.rawBasis c.rl) ?_)))
-      refine bind_step (Percolator.Verify.TypedMultiMarketOutageExit.load_sideSel s m L.side
-        Market.oiLongOff Market.oiShortOff M.oiLong M.oiShort (congrArg Market.oiLong c.rm)
-        (congrArg Market.oiShort c.rm)) ?_
-      refine bind_step (Percolator.Verify.TypedMultiMarketOutageExit.load_sideSel s m L.side
-        Market.rawBasisLongOff Market.rawBasisShortOff M.rawBasisLong M.rawBasisShort
-        (congrArg Market.rawBasisLong c.rm) (congrArg Market.rawBasisShort c.rm)) ?_
-      rw [ite_eq_right hNotAct]
-      refine bind_step rfl (bind_step (fieldRun Market.markPrice c.rm) (bind_step (fieldRun Market.minMm c.rm)
-        (bind_step (fieldRun Market.mmBps c.rm) ?_)))
-      rw [ite_eq_left (by decide : ((0 : UInt64) == 0) = true)]
-      refine bind_step rfl (bind_step (fieldRun Market.imBps c.rm) ?_)
-      rw [ite_eq_left (by decide : ((0 : UInt64) == 0) = true)]
-      refine bind_step rfl (bind_step (fieldRun PortfolioHeader.totalMm c.rh)
-        (bind_step (fieldRun PortfolioHeader.totalIm c.rh) ?_))
-      have hF0 : (false && decide ((0 : UInt64) < M.minMm)) = false := rfl
-      simp only [hAct, hF0, Bool.false_eq_true, ↓reduceIte]
-      have hMm0 : baseMm.toNat + (0 : UInt64).toNat < 2 ^ 64 := by
-        rw [UInt64.toNat_zero]
-        have := UInt64.toNat_lt baseMm
-        omega
-      have hIm0 : baseIm.toNat + (0 : UInt64).toNat < 2 ^ 64 := by
-        rw [UInt64.toNat_zero]
-        have := UInt64.toNat_lt baseIm
-        omega
-      refine bind_step (checkedAdd64_succeeds baseMm 0 s hMm0)
-        (bind_step (checkedAdd64_succeeds baseIm 0 s hIm0) ?_)
-      simp only [UInt64.add_zero]
-      refine bind_step h1 (bind_step h2 (bind_step h3 (bind_step h4 (bind_step h5 (bind_step h6 ?_)))))
-      refine bind_step (fieldRun Market.lastOracleSlot c6.rm) (bind_step h7 ?_)
-      refine bind_step (fieldRun Leg.lockedMm c7.rl) ?_
-      simp only [hZ, gt_iff_lt, UInt64.lt_irrefl, ↓reduceIte]
-      rfl
-    · have hLz : { L with
-          cachedMm := 0
-          cachedIm := 0
-          lastRefreshSlot := curSlot
-          bankruptMark := 0
-          postOracle := po
-          lockedMm := 0 } =
-        { L with
-          cachedMm := 0
-          cachedIm := 0
-          lastRefreshSlot := curSlot
-          bankruptMark := 0
-          postOracle := po } := by
-        cases L
-        simp_all
-      simpa only [hZ, UInt64.add_zero, UInt64.sub_zero, hLz, baseMm, baseIm, po] using c7
+    refine ⟨s7, hPre (by simp [hZ]), hSp7, ?_⟩
+    have hLz : { L with
+        cachedMm := 0, cachedIm := 0, lastRefreshSlot := curSlot, bankruptMark := 0,
+        postOracle := po, lockedMm := 0 } =
+      { L with
+        cachedMm := 0, cachedIm := 0, lastRefreshSlot := curSlot, bankruptMark := 0,
+        postOracle := po } := by
+      cases L
+      simp_all
+    simpa only [hZ, UInt64.add_zero, UInt64.sub_zero, hLz, baseMm, baseIm, po] using c7
 
 /-- `settleAndRefreshLeg` on a newly allocated flat slot 0 (`posPnl = 0`, zero margins/lock). -/
 theorem settleAndRefreshLeg_flat0_exists {d m p : Ptr} (pf : PFrame d m p) (curSlot : UInt64)

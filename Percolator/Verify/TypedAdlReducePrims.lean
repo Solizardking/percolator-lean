@@ -252,10 +252,12 @@ theorem legCloseCapU64_adl_ok {d m p : Ptr} {slot : UInt64} (hi : slot.toNat < 8
       simpa only [rawS, hb, Bool.false_eq_true, ↓reduceIte] using fieldRun Market.rawBasisShort c.rm
   have hNz : (oiS == 0 || rawS == 0) = false := by
     simp [beq_eq_false_iff_ne.mpr hoiNe, beq_eq_false_iff_ne.mpr hrawNe]
-  by_cases heq : oiS = rawS
-  · refine ⟨s, ?_, step_refl, MemStackOr.refl _ _,
-      ⟨MemBelowSpOr.refl _ _, Nat.le_refl _⟩, rfl, rfl⟩
-    change legCloseCapU64 m p M.marketId targetSide s = .ok (sideCapVal oiS rawS L.rawBasis) s
+  have runPrefix {v : UInt64} {t : SvmState}
+      (hTail : (if oiS == rawS then pure (if L.rawBasis < oiS then L.rawBasis else oiS)
+        else do
+          let q ← Math.mulDiv64 L.rawBasis oiS rawS
+          pure (if q < oiS then q else oiS)) s = .ok v t) :
+      legCloseCapU64 m p M.marketId targetSide s = .ok v t := by
     unfold legCloseCapU64
     refine bind_step hFind ?_
     simp only [hSlotLt, ↓reduceIte]
@@ -263,30 +265,26 @@ theorem legCloseCapU64_adl_ok {d m p : Ptr} {slot : UInt64} (hi : slot.toNat < 8
     simp only [hSide, bne_self_eq_false, Bool.false_eq_true, ↓reduceIte]
     refine bind_step (fieldRun Leg.rawBasis c.rl) ?_
     simp only [hRbNe0, Bool.false_eq_true, ↓reduceIte]
-    refine bind_step hLoadOi ?_
-    refine bind_step hLoadRaw ?_
+    refine bind_step hLoadOi (bind_step hLoadRaw ?_)
     simp only [hNz, Bool.false_eq_true, ↓reduceIte]
-    simp only [heq, beq_self_eq_true, ↓reduceIte, sideCapVal]
-    rfl
+    exact hTail
+  by_cases heq : oiS = rawS
+  · refine ⟨s, runPrefix ?_, step_refl, MemStackOr.refl _ _, ⟨MemBelowSpOr.refl _ _, Nat.le_refl _⟩, rfl, rfl⟩
+    have hCap : sideCapVal oiS rawS L.rawBasis = if L.rawBasis < oiS then L.rawBasis else oiS := by
+      simp only [sideCapVal, heq, beq_self_eq_true, ↓reduceIte]
+    simp only [beq_iff_eq.mpr heq, ↓reduceIte]
+    exact hCap ▸ rfl
   · have hbe : (oiS == rawS) = false := beq_eq_false_iff_ne.mpr heq
     have hFit : floorMulDiv L.rawBasis.toNat oiS.toNat rawS.toNat < 2 ^ 64 :=
       Nat.lt_of_le_of_lt (floorMulDiv_le_right (UInt64.le_iff_toNat_le.mp hmkt) hrawPos) oiS.toNat_lt
     obtain ⟨t, hmul, hst, hmem, hbel, hsl, hmod⟩ := mulDiv64_exec hrawNe hFit room
-    refine ⟨t, ?_, hst, hmem, hbel, hsl, hmod⟩
-    change legCloseCapU64 m p M.marketId targetSide s = .ok (sideCapVal oiS rawS L.rawBasis) t
-    unfold legCloseCapU64
-    refine bind_step hFind ?_
-    simp only [hSlotLt, ↓reduceIte]
-    refine bind_step (fieldRun Leg.side c.rl) ?_
-    simp only [hSide, bne_self_eq_false, Bool.false_eq_true, ↓reduceIte]
-    refine bind_step (fieldRun Leg.rawBasis c.rl) ?_
-    simp only [hRbNe0, Bool.false_eq_true, ↓reduceIte]
-    refine bind_step hLoadOi ?_
-    refine bind_step hLoadRaw ?_
-    simp only [hNz, hbe, Bool.false_eq_true, ↓reduceIte]
-    refine bind_step hmul ?_
-    simp only [sideCapVal, hbe, Bool.false_eq_true, ↓reduceIte]
-    rfl
+    refine ⟨t, runPrefix ?_, hst, hmem, hbel, hsl, hmod⟩
+    have hCap : sideCapVal oiS rawS L.rawBasis =
+        if UInt64.ofNat (floorMulDiv L.rawBasis.toNat oiS.toNat rawS.toNat) < oiS then
+          UInt64.ofNat (floorMulDiv L.rawBasis.toNat oiS.toNat rawS.toNat) else oiS := by
+      simp only [sideCapVal, hbe, Bool.false_eq_true, ↓reduceIte]
+    simp only [hbe, Bool.false_eq_true, ↓reduceIte]
+    exact hCap ▸ bind_step hmul rfl
 
 end Percolator.Verify.TypedAdlReducePrims
 

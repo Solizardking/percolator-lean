@@ -65,30 +65,15 @@ theorem tradeCore_close_long_handoff_exists {d m pL pC mktSlot progIdPtr : Ptr}
       Leg.read t (legPtrAt pC 0) = openedLeg M mktKey SIDE_LONG qty mm im curSlot ∧
       (∀ j : UInt64, j.toNat < 8 → j ≠ 0 → Leg.read t (legPtrAt pL j) = zeroLeg) ∧
       (∀ j : UInt64, j.toNat < 8 → j ≠ 0 → Leg.read t (legPtrAt pC j) = zeroLeg) := by
-  have hRmArgs : StackRoom sArgs 4000 := ⟨hSpArgs ▸ by decide, hSpArgs ▸ by decide⟩
-  obtain ⟨_, sClk, hClkEx, hClkRd, -⟩ :=
-    fwd_getClockSlot sArgs (hRmArgs.mono (by omega)) (hSpArgs ▸ by decide)
-  have hClk : Core.Kernels.getClockSlot sArgs = .ok curSlot sClk := by
-    unfold Core.Kernels.getClockSlot
-    obtain ⟨_, _, a, rest⟩ := (bind_ok_iff ..).mp hClkEx.run
-    obtain ⟨_, _, r, rest⟩ := (bind_ok_iff ..).mp rest
-    obtain ⟨chk, next⟩ := SvmPeel.bind_require_ok rest
-    exact bind_step a (bind_step r (bind_step (guard chk)
-      (by simpa only [LeanSVM.loadU64, u64_add_0, hSlotArgs, hClkRd] using next)))
-  obtain ⟨-, stClk, memClk, -⟩ := getClockSlot_stepB (hRmArgs.mono (by omega)) hClk
-  have hBClk : Below sArgs sClk (QuadWall d m pL pC) :=
-    ⟨memClk.weaken (Nat.le_refl _) fun _ h => h.elim, stClk.2⟩
-  have hQClk := MemBelowBoundOr.quad_unchanged qf hRmArgs.2 memClk
-  have hRmClk : StackRoom sClk 3960 := stClk.room_after hRmArgs
-  have hMClk : Market.read sClk m = M := hQClk.2.1.trans hM
-  have hLLClk0 : Leg.read sClk (legPtrAt pL 0) = LL := (hQClk.2.2.2.2.1 0 (by decide)).trans hLL0
+  obtain ⟨sClk, hClk, hFresh, hBClk, hRmClk, hDClk, hMClk, hHLClk, hHCClk, hLLClk, hLCClk⟩ :=
+    tradeCore_clock_fresh qf hSpArgs hSlotArgs hD hM hHL hHC data.fresh
+  have hLLClk0 : Leg.read sClk (legPtrAt pL 0) = LL := (hLLClk 0 (by decide)).trans hLL0
   have hMetaClk := hMeta sClk hBClk
   obtain ⟨sA1, sA2, sA3, s1, hAlC, hSideC, hSetL, hSetC, hRawS3, hDeb, hSpr,
       hB1, st1, hD1, hM1, hHL1, hHC1, hLL1, hLC1, hLLo1, hLCo1⟩ :=
-    close_mode2_alloc_settle_debit qf (hQClk.1.trans hD) hMClk (hQClk.2.2.1.trans hHL)
-      (hQClk.2.2.2.1.trans hHC) hLLClk0
-      (fun j hj hne => (hQClk.2.2.2.2.1 j hj).trans (hLLo j hj hne))
-      (fun j hj => (hQClk.2.2.2.2.2.1 j hj).trans (hLC j hj))
+    close_mode2_alloc_settle_debit qf hDClk hMClk hHLClk hHCClk hLLClk0
+      (fun j hj hne => (hLLClk j hj).trans (hLLo j hj hne))
+      (fun j hj => (hLCClk j hj).trans (hLC j hj))
       hMkSpan hMkDisjC hMetaClk.1 (hRmClk.mono (by omega)) data
   have hRm1 : StackRoom s1 3912 := st1.room_after hRmClk
   obtain ⟨s2, hFeeRun, hB2, st2⟩ := computeMarginReq_below (qty := qty) (markPrice := M.markPrice)
@@ -108,10 +93,6 @@ theorem tradeCore_close_long_handoff_exists {d m pL pC mktSlot progIdPtr : Ptr}
       ((hLC3 0 (by decide)).trans ((hQ2.2.2.2.2.2.1 0 (by decide)).trans hLC1))
       (fun j hj hne => (hLL3 j hj).trans ((hQ2.2.2.2.2.1 j hj).trans (hLLo1 j hj hne)))
       (fun j hj hne => (hLC3 j hj).trans ((hQ2.2.2.2.2.2.1 j hj).trans (hLCo1 j hj hne)))
-  have hFresh : checkOracleFresh m curSlot sClk = .ok () sClk := by
-    unfold checkOracleFresh
-    exact bind_step (fieldRun Market.lastOracleSlot hMClk)
-      (bind_step (fieldRun Market.maxStaleness hMClk) (guard (decide_eq_true data.fresh)))
   have hPosB : decide (qty > 0) = true :=
     decide_eq_true (UInt64.lt_iff_toNat_lt.mpr (UInt64.toNat_zero.symm ▸ data.qtyPos))
   have hFindSell : findLegLoop pL M.marketId 0 sClk = .ok 0 sClk :=

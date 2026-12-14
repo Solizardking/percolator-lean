@@ -143,15 +143,16 @@ theorem newMarginNat_bal_eq (L : Leg) (M : Market) (bps : UInt64)
   · rw [ite_eq_right hlt, Nat.max_eq_right (Nat.le_of_not_lt hlt),
       ite_eq_right (fun hc => hlt hc.2)]
 
-theorem syncFits_bal_open {L : Leg} {M : Market} {H : PortfolioHeader}
+/-- `SyncFits` for any balanced single-leg portfolio whose header totals equal slot 0's cached margins/lock. -/
+theorem syncFits_bal_general {L : Leg} {M : Market} {H : PortfolioHeader}
     (hSide : L.side ≠ SIDE_FLAT) (hPos : 0 < L.rawBasis.toNat)
     (hBal : (if L.side = SIDE_LONG then M.oiLong else M.oiShort) = L.rawBasis ∧
       (if L.side = SIDE_LONG then M.rawBasisLong else M.rawBasisShort) = L.rawBasis)
     (hNotOk : (L.rawBasis.toNat * M.markPrice.toNat + POS_SCALE.toNat - 1) / POS_SCALE.toNat < 2 ^ 64)
     (hMmFit : balMarginNat L.rawBasis M.markPrice M.mmBps M.minMm < 2 ^ 64)
     (hImFit : balMarginNat L.rawBasis M.markPrice M.imBps M.minMm < 2 ^ 64)
-    (hL0 : L.cachedMm = 0 ∧ L.cachedIm = 0 ∧ L.lockedMm = 0)
-    (hH0 : H.totalMm = 0 ∧ H.totalIm = 0 ∧ H.totalLockedMm = 0) :
+    (hEq : L.cachedMm = H.totalMm ∧ L.cachedIm = H.totalIm ∧ L.lockedMm = H.totalLockedMm)
+    (hCapFit : H.capital.toNat + H.totalLockedMm.toNat < 2 ^ 64) :
     SyncFits L M H := by
   have hNz : L.rawBasis ≠ 0 := fun h => by
     rw [h, UInt64.toNat_zero] at hPos
@@ -181,21 +182,30 @@ theorem syncFits_bal_open {L : Leg} {M : Market} {H : PortfolioHeader}
   rw [hEff, hBal.1, hBal.2, hDust, newMarginNat_bal_eq L M M.mmBps hSide hPos hBal,
     newMarginNat_bal_eq L M M.imBps hSide hPos hBal]
   have hP : POS_SCALE.toNat = 1000000 := rfl
-  refine ⟨?_, hReqLe M.mmBps hMmFit, ?_, hReqLe M.imBps hImFit, ?_, ?_, ?_, ?_, ?_⟩
-  · rw [← hP]
-    exact hNotOk
-  · rw [Nat.add_zero]
-    exact hReqLe M.mmBps hMmFit
-  · rw [Nat.add_zero]
-    exact hReqLe M.imBps hImFit
-  · rw [hH0.1, hL0.1, ite_eq_left (UInt64.le_refl _), UInt64.sub_zero, UInt64.toNat_zero, Nat.zero_add]
+  refine ⟨hP ▸ hNotOk, hReqLe M.mmBps hMmFit, (Nat.add_zero _).symm ▸ hReqLe M.mmBps hMmFit,
+    hReqLe M.imBps hImFit, (Nat.add_zero _).symm ▸ hReqLe M.imBps hImFit, ?_, ?_, ?_, hCapFit⟩
+  · rw [hEq.1, ite_eq_left (UInt64.le_refl _), UInt64.sub_self, UInt64.toNat_zero, Nat.zero_add]
     exact hMmFit
-  · rw [hH0.2.1, hL0.2.1, ite_eq_left (UInt64.le_refl _), UInt64.sub_zero, UInt64.toNat_zero, Nat.zero_add]
+  · rw [hEq.2.1, ite_eq_left (UInt64.le_refl _), UInt64.sub_self, UInt64.toNat_zero, Nat.zero_add]
     exact hImFit
-  · rw [hL0.2.2, UInt64.toNat_zero]
-    exact Nat.zero_le _
-  · rw [hH0.2.2, UInt64.toNat_zero, Nat.add_zero]
-    exact H.capital.toNat_lt
+  · rw [hEq.2.2]
+    exact Nat.le_refl _
+
+theorem syncFits_bal_open {L : Leg} {M : Market} {H : PortfolioHeader}
+    (hSide : L.side ≠ SIDE_FLAT) (hPos : 0 < L.rawBasis.toNat)
+    (hBal : (if L.side = SIDE_LONG then M.oiLong else M.oiShort) = L.rawBasis ∧
+      (if L.side = SIDE_LONG then M.rawBasisLong else M.rawBasisShort) = L.rawBasis)
+    (hNotOk : (L.rawBasis.toNat * M.markPrice.toNat + POS_SCALE.toNat - 1) / POS_SCALE.toNat < 2 ^ 64)
+    (hMmFit : balMarginNat L.rawBasis M.markPrice M.mmBps M.minMm < 2 ^ 64)
+    (hImFit : balMarginNat L.rawBasis M.markPrice M.imBps M.minMm < 2 ^ 64)
+    (hL0 : L.cachedMm = 0 ∧ L.cachedIm = 0 ∧ L.lockedMm = 0)
+    (hH0 : H.totalMm = 0 ∧ H.totalIm = 0 ∧ H.totalLockedMm = 0) :
+    SyncFits L M H :=
+  syncFits_bal_general hSide hPos hBal hNotOk hMmFit hImFit
+    ⟨hL0.1.trans hH0.1.symm, hL0.2.1.trans hH0.2.1.symm, hL0.2.2.trans hH0.2.2.symm⟩
+    (by
+      rw [hH0.2.2, UInt64.toNat_zero, Nat.add_zero]
+      exact H.capital.toNat_lt)
 
 #print axioms computeMarginReq_exists
 #print axioms newMarginNat_bal_eq

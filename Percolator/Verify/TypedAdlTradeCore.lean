@@ -208,28 +208,16 @@ theorem tradeCore_mode1_adl_multi_exists {d m pL pS args : Ptr} (qf : QuadFrame 
     rw [← hM3Eq]
     exact fieldRun Market.markPrice P.c5S.rm
   have hRunCore : tradeCore d m pL pS args s = .ok () s8 := by
-    unfold tradeCore
-    refine bind_step (show TradeArgs.get_mktKey args s = .ok H.mktKey s from by
-      unfold TradeArgs.get_mktKey loadU64 rawLoadU64
-      rw [TradeArgs.mktKeyOff, u64_add_0] at hMk
-      simp [hMk]) ?_
-    refine bind_step (show TradeArgs.get_mode args s = .ok 1 s from by
-      unfold TradeArgs.get_mode loadU8 rawLoadU8
-      simp [hMd]) ?_
-    refine bind_step (show TradeArgs.get_allowWideClose args s = .ok H.allowWide s from by
-      unfold TradeArgs.get_allowWideClose loadU8 rawLoadU8
-      simp [hAw]) ?_
-    refine bind_step (show TradeArgs.get_qty args s = .ok H.qty s from by
-      unfold TradeArgs.get_qty loadU64 rawLoadU64
-      simp [hQy]) ?_
-    refine bind_step (show TradeArgs.get_execPrice args s = .ok H.execPrice s from by
-      unfold TradeArgs.get_execPrice loadU64 rawLoadU64
-      simp [hPx]) ?_
-    refine bind_step (show TradeArgs.get_freshCtx args s = .ok H.freshCtx s from by
-      unfold TradeArgs.get_freshCtx loadU64 rawLoadU64
-      simp [hFc]) ?_
-    refine bind_step (guard hQpos) (bind_step (fieldRun Market.status H.cL.rm)
-      (bind_step P.hClk (bind_step (fieldRun Market.marketId P.cLCk.rm) ?_)))
+    unfold tradeCore TradeArgs.get_mktKey TradeArgs.get_mode TradeArgs.get_allowWideClose
+      TradeArgs.get_qty TradeArgs.get_execPrice TradeArgs.get_freshCtx
+    refine bind_step ((loadU64_ok_iff ..).mpr ⟨hMk.symm, rfl⟩)
+      (bind_step ((loadU8_ok_iff ..).mpr ⟨hMd.symm, rfl⟩)
+      (bind_step ((loadU8_ok_iff ..).mpr ⟨hAw.symm, rfl⟩)
+      (bind_step ((loadU64_ok_iff ..).mpr ⟨hQy.symm, rfl⟩)
+      (bind_step ((loadU64_ok_iff ..).mpr ⟨hPx.symm, rfl⟩)
+      (bind_step ((loadU64_ok_iff ..).mpr ⟨hFc.symm, rfl⟩)
+      (bind_step (guard hQpos) (bind_step (fieldRun Market.status H.cL.rm)
+      (bind_step P.hClk (bind_step (fieldRun Market.marketId P.cLCk.rm) ?_)))))))))
     simp only [show ((1 : UInt8) == 0) = false from rfl, Bool.false_eq_true, ↓reduceIte,
       show ((1 : UInt8) == 1) = true from rfl]
     refine bind_step (guard hStOk) (bind_step P.hFindL (bind_step P.hFindS
@@ -245,11 +233,10 @@ theorem tradeCore_mode1_adl_multi_exists {d m pL pS args : Ptr} (qf : QuadFrame 
       (bind_step P.hBilat (bind_step P.hSpr (bind_step hMark5 ?_)))))))))))))))))))))
     by_cases hOff : (H.execPrice != 0 && H.execPrice != M3.markPrice) = true
     · simp only [hOff, ↓reduceIte] at hImRun ⊢
-      by_cases hGt : H.execPrice > M3.markPrice
-      · simp only [hGt, ↓reduceIte] at hImRun ⊢
-        exact bind_step hImRun (bind_step hFreeL hFreeS)
-      · simp only [hGt, ↓reduceIte] at hImRun ⊢
-        exact bind_step hImRun (bind_step hFreeL hFreeS)
+      split at hImRun
+      all_goals rename_i hGt
+      all_goals simp only [hGt, ↓reduceIte]
+      all_goals exact bind_step hImRun (bind_step hFreeL hFreeS)
     · simp only [hOff, Bool.false_eq_true, ↓reduceIte] at hImRun ⊢
       obtain ⟨-, rfl⟩ := (pure_ok_iff ..).mp hImRun
       exact bind_step hFreeL hFreeS

@@ -1377,40 +1377,13 @@ elab "unlet_run " h:ident : tactic => withMainContext do
 
 theorem fronted_credit {d m p lp : Ptr} (f : Frame d m p lp) {s t : SvmState}
     (pos pool total avail ret : UInt64)
-    (h : realizeFrontedPnl d m p pos pool total avail s = .ok ret t) : CreditDelta s t d p := by
-  have c := (Ctx.init : Ctx s s d m p lp _ _ _ _)
-  unfold realizeFrontedPnl at h
-  repeat' (first | ctx_peel_step h | unlet_run h | split at h)
-  all_goals
-    fin
-    unfold CreditDelta
-    rw [c.rd, c.rh]
-    u64_arith
+    (h : realizeFrontedPnl d m p pos pool total avail s = .ok ret t) : CreditDelta s t d p :=
+  TypedTradeWire3.fronted_credit f h
 
 theorem winner_credit {d m p lp : Ptr} (f : Frame d m p lp) {s t : SvmState}
     {pos ret : UInt64} (room : StackRoom s 8)
-    (h : realizeWinnerPnl d m p pos s = .ok ret t) : CreditDelta s t d p := by
-  have c := (Ctx.init : Ctx s s d m p lp _ _ _ _)
-  unfold realizeWinnerPnl at h
-  repeat' (first | ctx_peel_step h | unlet_run h | split at h)
-  all_goals first
-  | (fin
-     unfold CreditDelta
-     rw [c.rd, c.rh]
-     u64_arith)
-  | (have next := fronted_credit f _ _ _ _ _ h
-     unfold CreditDelta at next ⊢
-     rw [c.rd, c.rh] at next
-     exact next)
-  | (bdn cap s1 hm
-     have step := mulDiv64_step room hm
-     have c := c.stackOnly f step.2.2.2.1
-     repeat' (first | ctx_peel_step h | unlet_run h | split at h)
-     all_goals
-       have next := fronted_credit f _ _ _ _ _ h
-       unfold CreditDelta at next ⊢
-       rw [c.rd, c.rh] at next
-       exact next)
+    (h : realizeWinnerPnl d m p pos s = .ok ret t) : CreditDelta s t d p :=
+  TypedTradeWire3.winner_credit f room h
 
 theorem tail_credit {d m p i : Ptr} (pf : PFrame d m p) (hi : i.toNat < 8)
     {s t : SvmState} (slot pp r0 rr : UInt64)

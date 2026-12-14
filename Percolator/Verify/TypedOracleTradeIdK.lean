@@ -165,13 +165,11 @@ theorem updatePremiumEwma_oracle_idk {m : Ptr} (vm : SpanValid m Market.size)
         obtain ⟨_, _, h3, hok3⟩ := (bind_ok_iff ..).mp hok2
         obtain ⟨_, rfl⟩ := (Market.get_premiumEwma_ok_iff ..).mp h3
         exact storeU64_sp hok3
-  refine ⟨StackStep.of_sp_eq 0 hSp, ?_⟩
-  refine QOracle.of_memStackOr vm h.2.1 fun x hx hw => ?_
+  refine ⟨StackStep.of_sp_eq 0 hSp, QOracle.of_memStackOr vm h.2.1 fun x hx hw => ?_⟩
   rcases hw with ⟨g, hg, hgx⟩
   cases List.mem_singleton.mp hg
-  exact (safe_mkt_nonOracle vm (by
-    unfold NonOracleOff
-    decide)).2 x hgx hx
+  exact (safe_mkt_nonOracle vm (by unfold NonOracleOff
+                                   decide)).2 x hgx hx
 
 theorem creditTradeFee_oracle_idk {d m fL fS : Ptr} (pfL : PFrame d m fL) (pfS : PFrame d m fS)
     (totalFee : UInt64) :
@@ -291,85 +289,91 @@ theorem IdK.bind_require_cond {m : Ptr} (_vm : SpanValid m Market.size)
 /-! ### Full `tradeCore` & `tradeNettedCore` oracle preservation -/
 
 local macro "lt8" : tactic => `(tactic| (
-  try simp only [Bool.and_eq_true, decide_eq_true_eq, UInt64.lt_iff_toNat_lt] at *
   have : MAX_LEGS.toNat = 8 := rfl
   omega))
 
-private theorem tradeCore_mode0_idk {d m fL fS : Ptr}
-    (pfL : PFrame d m fL) (pfS : PFrame d m fS)
-    (mktKeyPtr qty execPrice freshCtx curSlot mid : UInt64) (st : UInt8) :
-    IdK (QOracle m) 983 (do
-      SolanaM.require (st == STATUS_ACTIVE) PErr.invalidStatus
-      checkOracleFresh m curSlot
-      let slotL ← findOrAllocLegSlot fL mktKeyPtr mid
-      let slotS ← findOrAllocLegSlot fS mktKeyPtr mid
-      let lpL := legPtrAt fL slotL
-      let lpS := legPtrAt fS slotS
-      let sL ← Leg.get_side lpL
-      let sS ← Leg.get_side lpS
-      SolanaM.require (sL == SIDE_FLAT || sL == SIDE_LONG) PErr.invalidSide
-      SolanaM.require (sS == SIDE_FLAT || sS == SIDE_SHORT) PErr.invalidSide
-      let _ ← settleAndRefreshLeg d m fL slotL curSlot false
-      let _ ← settleAndRefreshLeg d m fS slotS curSlot false
-      applyExecSpread m fL fS qty execPrice
-      let oiL ← Market.get_oiLong m
-      let oiS ← Market.get_oiShort m
-      let rL ← Market.get_rawBasisLong m
-      let rS ← Market.get_rawBasisShort m
-      let maxOi ← Market.get_maxOi m
-      let oiL' ← checkedAdd64 oiL qty
-      let oiS' ← checkedAdd64 oiS qty
-      SolanaM.require (oiL' <= maxOi && oiS' <= maxOi) PErr.oiLimitExceeded
-      let markP ← Market.get_markPrice m
-      let maxOi' := if oiL' > oiS' then oiL' else oiS'
-      let openNot ← Math.mulDiv64Ceil maxOi' markP POS_SCALE
-      SolanaM.require (openNot <= MAX_MKT_NOTIONAL) PErr.oiLimitExceeded
-      let rawAddL ← postAdlRawAddU64 qty oiL rL
-      let rawAddS ← postAdlRawAddU64 qty oiS rS
-      let rL' ← checkedAdd64 rL rawAddL
-      let rS' ← checkedAdd64 rS rawAddS
-      SolanaM.require (rL' <= MAX_RAW && rS' <= MAX_RAW && oiL' <= rL' && oiS' <= rS') PErr.oiLimitExceeded
-      let adlL' ← deriveAdlU64 oiL' rL'
-      let adlS' ← deriveAdlU64 oiS' rS'
-      let newRawL ← checkedAdd64 (← Leg.get_rawBasis lpL) rawAddL
-      let newRawS ← checkedAdd64 (← Leg.get_rawBasis lpS) rawAddS
-      SolanaM.require ((← legCloseCap newRawL oiL' rL') > 0 &&
-                       (← legCloseCap newRawS oiS' rS') > 0) PErr.invalidParams
-      let fee ← computeMarginReq qty markP (← Market.get_tradeFeeBps m)
-      if fee > 0 then
-        let cL ← PortfolioHeader.get_capital fL
-        let cS ← PortfolioHeader.get_capital fS
-        SolanaM.require (cL >= fee && cS >= fee) PErr.insufficientFunds
-        PortfolioHeader.set_capital fL (cL - fee)
-        PortfolioHeader.set_capital fS (cS - fee)
-        creditTradeFee d m (← checkedAdd64 fee fee)
-        updatePremiumEwma m qty execPrice markP maxOi'
-      Market.set_oiLong m oiL'
-      Market.set_oiShort m oiS'
-      Market.set_rawBasisLong m rL'
-      Market.set_rawBasisShort m rS'
-      Market.set_adlLong m adlL'
-      Market.set_adlShort m adlS'
-      creditLegRaw m fL slotL SIDE_LONG rawAddL curSlot
-      creditLegRaw m fS slotS SIDE_SHORT rawAddS curSlot
-      requirePortfolioIm fL freshCtx curSlot
-      requirePortfolioIm fS freshCtx curSlot) := by
+private theorem checkOracleFresh_oracle_idk {m : Ptr} (vm : SpanValid m Market.size) (cur : UInt64) :
+    IdK (QOracle m) 0 (checkOracleFresh m cur) := by
+  have c := clOracle vm
+  unfold checkOracleFresh Market.get_lastOracleSlot Market.get_maxStaleness
+  repeat (first | ik_step c | dsimp only)
+
+private theorem postAdlRawAdd_oracle_idk {m : Ptr} (vm : SpanValid m Market.size) (oi raw q : UInt64) :
+    IdK (QOracle m) 8 (postAdlRawAddU64 oi raw q) := by
+  have c := clOracle vm
+  apply IdK.mono
+  · unfold postAdlRawAddU64
+    repeat (first | ik_step c | dsimp only)
+  · omega
+
+private theorem deriveAdl_oracle_idk {m : Ptr} (vm : SpanValid m Market.size) (oi raw : UInt64) :
+    IdK (QOracle m) 8 (deriveAdlU64 oi raw) := by
+  have c := clOracle vm
+  apply IdK.mono
+  · unfold deriveAdlU64
+    repeat (first | ik_step c | dsimp only)
+  · omega
+
+private theorem legCloseCap_oracle_idk {m : Ptr} (vm : SpanValid m Market.size) (r oi raw : UInt64) :
+    IdK (QOracle m) 8 (legCloseCap r oi raw) := by
+  have c := clOracle vm
+  apply IdK.mono
+  · unfold legCloseCap
+    repeat (first | ik_step c | dsimp only)
+  · omega
+
+private theorem computeMarginReq_oracle_idk {m : Ptr} (vm : SpanValid m Market.size) (q p b : UInt64) :
+    IdK (QOracle m) 16 (computeMarginReq q p b) := by
+  have c := clOracle vm
+  apply IdK.mono
+  · unfold computeMarginReq
+    repeat (first | ik_step c | dsimp only)
+  · omega
+
+private theorem sideCapAndRed_oracle_idk {m : Ptr} (vm : SpanValid m Market.size) (oi rM rL q : UInt64) :
+    IdK (QOracle m) 16 (sideCapAndRedU64 oi rM rL q) := by
+  have c := clOracle vm
+  apply IdK.mono
+  · unfold sideCapAndRedU64 proportionalRawRedU64
+    repeat (first | ik_step c | dsimp only)
+  · omega
+
+theorem tradeCore_oracle_idk {d m fL fS argsPtr : Ptr}
+    (pfL : PFrame d m fL) (pfS : PFrame d m fS) :
+    IdK (QOracle m) 1024 (tradeCore d m fL fS argsPtr) := by
   have c := clOracle pfL.vm
   apply IdK.mono
-  · unfold Market.get_oiLong Market.get_oiShort Market.get_rawBasisLong Market.get_rawBasisShort
-      Market.get_maxOi Market.get_markPrice Market.get_tradeFeeBps
-      Market.set_oiLong Market.set_oiShort Market.set_rawBasisLong Market.set_rawBasisShort
-      Market.set_adlLong Market.set_adlShort
-      Leg.get_side Leg.get_rawBasis PortfolioHeader.get_capital PortfolioHeader.set_capital
-      checkOracleFresh postAdlRawAddU64 deriveAdlU64 legCloseCap computeMarginReq
+  · unfold tradeCore TradeArgs.get_mktKey TradeArgs.get_mode TradeArgs.get_allowWideClose
+      TradeArgs.get_qty TradeArgs.get_execPrice TradeArgs.get_freshCtx
+      Market.get_status Market.get_marketId Market.get_oiLong Market.get_oiShort
+      Market.get_rawBasisLong Market.get_rawBasisShort Market.get_maxOi Market.get_markPrice
+      Market.get_tradeFeeBps Market.set_oiLong Market.set_oiShort Market.set_rawBasisLong
+      Market.set_rawBasisShort Market.set_adlLong Market.set_adlShort
+      Leg.get_side Leg.get_rawBasis Leg.require_market
+      PortfolioHeader.get_capital PortfolioHeader.set_capital
     repeat (first
       | (with_reducible apply IdK.bind_findOrAlloc pfL
          intro _ _)
       | (with_reducible apply IdK.bind_findOrAlloc pfS
          intro _ _)
+      | (with_reducible apply IdK.bind_require_cond pfL.vm
+         intro hReq
+         try simp only [Bool.and_eq_true, decide_eq_true_eq, UInt64.lt_iff_toNat_lt] at hReq)
+      | with_reducible apply IdK.bind' c
+      | with_reducible apply IdK.ite'
+      | intro _
+      | with_reducible exact checkOracleFresh_oracle_idk pfL.vm _
+      | with_reducible exact postAdlRawAdd_oracle_idk pfL.vm _ _ _
+      | with_reducible exact deriveAdl_oracle_idk pfL.vm _ _
+      | with_reducible exact legCloseCap_oracle_idk pfL.vm _ _ _
+      | with_reducible exact computeMarginReq_oracle_idk pfL.vm _ _ _
+      | with_reducible exact sideCapAndRed_oracle_idk pfL.vm _ _ _ _
+      | with_reducible exact getClockSlot_oracle_idk pfL.vm
+      | with_reducible exact findLegLoop_oracle_idk pfL.vm _ _ _
       | with_reducible exact creditTradeFee_oracle_idk pfL pfS _
       | with_reducible exact updatePremiumEwma_oracle_idk pfL.vm _ _ _ _
       | with_reducible exact applyExecSpread_oracle_idk pfL pfS _ _ _
+      | with_reducible exact applyExecSpread_oracle_idk pfS pfL _ _ _
       | with_reducible exact requirePortfolioIm_oracle_idk pfL.vm _ _ _
       | (with_reducible apply settle_oracle_idk pfL
          lt8)
@@ -379,57 +383,7 @@ private theorem tradeCore_mode0_idk {d m fL fS : Ptr}
          lt8)
       | (with_reducible apply credit_oracle_idk pfS
          lt8)
-      | ikO2s
-      | dsimp only)
-  · omega
-
-private theorem tradeCore_mode1_idk {d m fL fS : Ptr}
-    (pfL : PFrame d m fL) (pfS : PFrame d m fS)
-    (mktKeyPtr qty execPrice freshCtx curSlot mid : UInt64) (allowWideClose st : UInt8) :
-    IdK (QOracle m) 983 (do
-      SolanaM.require (st == STATUS_ACTIVE || st == STATUS_WINDDOWN) PErr.invalidStatus
-      let slotL ← findLegLoop fL mid 0
-      let slotS ← findLegLoop fS mid 0
-      SolanaM.require (slotL < MAX_LEGS && slotS < MAX_LEGS) PErr.legNotFound
-      let lpL := legPtrAt fL slotL
-      let lpS := legPtrAt fS slotS
-      Leg.require_market lpL mktKeyPtr PErr.marketMismatch
-      Leg.require_market lpS mktKeyPtr PErr.marketMismatch
-      SolanaM.require ((← Leg.get_side lpL) == SIDE_LONG && (← Leg.get_side lpS) == SIDE_SHORT) PErr.invalidSide
-      let _ ← settleAndRefreshLeg d m fL slotL curSlot false
-      let _ ← settleAndRefreshLeg d m fS slotS curSlot false
-      let oiL ← Market.get_oiLong m
-      let oiS ← Market.get_oiShort m
-      let rLegL ← Leg.get_rawBasis lpL
-      let rLegS ← Leg.get_rawBasis lpS
-      let rMktL ← Market.get_rawBasisLong m
-      let rMktS ← Market.get_rawBasisShort m
-      let redL ← sideCapAndRedU64 oiL rMktL rLegL qty
-      let redS ← sideCapAndRedU64 oiS rMktS rLegS qty
-      bilateralReduceCore m fL fS slotL slotS qty redL redS curSlot true
-      applyExecSpread m fS fL qty execPrice (allowWideClose == 0)
-      let markP ← Market.get_markPrice m
-      if execPrice != 0 && execPrice != markP then
-        if execPrice > markP then
-          requirePortfolioIm fS freshCtx curSlot
-        else
-          requirePortfolioIm fL freshCtx curSlot
-      freeLegIfEmpty fL slotL
-      freeLegIfEmpty fS slotS) := by
-  have c := clOracle pfL.vm
-  apply IdK.mono
-  · unfold Market.get_oiLong Market.get_oiShort Market.get_rawBasisLong Market.get_rawBasisShort
-      Market.get_markPrice Leg.get_side Leg.get_rawBasis Leg.require_market
-      sideCapAndRedU64 proportionalRawRedU64
-    repeat (first
-      | (with_reducible apply IdK.bind_require_cond pfL.vm
-         intro _)
-      | with_reducible exact findLegLoop_oracle_idk pfL.vm _ _ _
-      | with_reducible exact applyExecSpread_oracle_idk pfS pfL _ _ _
-      | with_reducible exact requirePortfolioIm_oracle_idk pfL.vm _ _ _
-      | (with_reducible apply settle_oracle_idk pfL
-         lt8)
-      | (with_reducible apply settle_oracle_idk pfS
+      | (with_reducible apply debit_oracle_idk pfL
          lt8)
       | (with_reducible apply bilateralReduceCore_oracle_idk pfL pfS
          · lt8
@@ -440,229 +394,6 @@ private theorem tradeCore_mode1_idk {d m fL fS : Ptr}
          lt8)
       | ikO2s
       | dsimp only)
-  · omega
-
-private theorem tradeCore_mode23_tail {d m fL fS : Ptr}
-    (pfL : PFrame d m fL) (pfS : PFrame d m fS)
-    (qty execPrice freshCtx curSlot : UInt64) (mode targetSide : UInt8)
-    (oiSide rMktSide slotSell slotBuy : UInt64)
-    (hSell : slotSell.toNat < 8) (hBuy : slotBuy.toNat < 8) :
-    IdK (QOracle m) 950 (do
-      let lpSell := legPtrAt fL slotSell
-      let _ ← settleAndRefreshLeg d m fL slotSell curSlot false
-      let _ ← settleAndRefreshLeg d m fS slotBuy curSlot false
-      let rSell ← Leg.get_rawBasis lpSell
-      let rawXfer ← sideCapAndRedU64 oiSide rMktSide rSell qty
-      let rSell' := rSell - rawXfer
-      if rSell' > 0 then
-        SolanaM.require ((← legCloseCap rSell' oiSide rMktSide) > 0) PErr.invalidParams
-      debitLegRaw m fL slotSell rawXfer curSlot
-      if mode == 2 then
-        applyExecSpread m fS fL qty execPrice
-      else
-        applyExecSpread m fL fS qty execPrice
-      let markP ← Market.get_markPrice m
-      let fee ← computeMarginReq qty markP (← Market.get_tradeFeeBps m)
-      if fee > 0 then
-        let cBuy ← PortfolioHeader.get_capital fS
-        SolanaM.require (cBuy >= fee) PErr.insufficientFunds
-        PortfolioHeader.set_capital fS (cBuy - fee)
-        creditTradeFee d m fee
-        updatePremiumEwma m qty execPrice markP oiSide
-      creditLegRaw m fS slotBuy targetSide rawXfer curSlot
-      requirePortfolioIm fS freshCtx curSlot
-      if execPrice != 0 && execPrice != markP then
-        let sellerPaid := (mode == 2 && execPrice < markP) || (mode == 3 && execPrice > markP)
-        if sellerPaid then
-          requirePortfolioIm fL freshCtx curSlot
-      freeLegIfEmpty fL slotSell) := by
-  have c := clOracle pfL.vm
-  apply IdK.mono
-  · unfold Market.get_markPrice Market.get_tradeFeeBps
-      Leg.get_rawBasis PortfolioHeader.get_capital PortfolioHeader.set_capital
-      legCloseCap computeMarginReq sideCapAndRedU64 proportionalRawRedU64
-    repeat (first
-      | with_reducible exact creditTradeFee_oracle_idk pfL pfS _
-      | with_reducible exact updatePremiumEwma_oracle_idk pfL.vm _ _ _ _
-      | with_reducible exact applyExecSpread_oracle_idk pfL pfS _ _ _
-      | with_reducible exact applyExecSpread_oracle_idk pfS pfL _ _ _
-      | with_reducible exact requirePortfolioIm_oracle_idk pfL.vm _ _ _
-      | with_reducible exact settle_oracle_idk pfL hSell _ _
-      | with_reducible exact settle_oracle_idk pfS hBuy _ _
-      | with_reducible exact debit_oracle_idk pfL hSell
-      | with_reducible exact credit_oracle_idk pfS hBuy
-      | with_reducible exact freeLegIfEmpty_oracle_idk pfL hSell
-      | ikO2s
-      | dsimp only)
-  · omega
-
-private theorem tradeCore_mode23_idk {d m fL fS : Ptr}
-    (pfL : PFrame d m fL) (pfS : PFrame d m fS)
-    (mktKeyPtr qty execPrice freshCtx curSlot mid : UInt64) (mode st : UInt8) :
-    IdK (QOracle m) 983 (do
-      SolanaM.require (st == STATUS_ACTIVE || st == STATUS_WINDDOWN) PErr.invalidStatus
-      if st == STATUS_ACTIVE then checkOracleFresh m curSlot
-      let targetSide := if mode == 2 then SIDE_LONG else SIDE_SHORT
-      let oiSide ← loadU64 m (if mode == 2 then Market.oiLongOff else Market.oiShortOff)
-      let rMktSide ← loadU64 m (if mode == 2 then Market.rawBasisLongOff else Market.rawBasisShortOff)
-      SolanaM.require (oiSide > 0 && qty <= oiSide) PErr.invalidParams
-      let slotSell ← findLegLoop fL mid 0
-      SolanaM.require (slotSell < MAX_LEGS) PErr.legNotFound
-      let lpSell := legPtrAt fL slotSell
-      Leg.require_market lpSell mktKeyPtr PErr.marketMismatch
-      SolanaM.require ((← Leg.get_side lpSell) == targetSide) PErr.invalidSide
-      let slotBuy ← findOrAllocLegSlot fS mktKeyPtr mid
-      let lpBuy := legPtrAt fS slotBuy
-      let sBuy ← Leg.get_side lpBuy
-      SolanaM.require (sBuy == SIDE_FLAT || sBuy == targetSide) PErr.invalidSide
-      let _ ← settleAndRefreshLeg d m fL slotSell curSlot false
-      let _ ← settleAndRefreshLeg d m fS slotBuy curSlot false
-      let rSell ← Leg.get_rawBasis lpSell
-      let rawXfer ← sideCapAndRedU64 oiSide rMktSide rSell qty
-      let rSell' := rSell - rawXfer
-      if rSell' > 0 then
-        SolanaM.require ((← legCloseCap rSell' oiSide rMktSide) > 0) PErr.invalidParams
-      debitLegRaw m fL slotSell rawXfer curSlot
-      if mode == 2 then
-        applyExecSpread m fS fL qty execPrice
-      else
-        applyExecSpread m fL fS qty execPrice
-      let markP ← Market.get_markPrice m
-      let fee ← computeMarginReq qty markP (← Market.get_tradeFeeBps m)
-      if fee > 0 then
-        let cBuy ← PortfolioHeader.get_capital fS
-        SolanaM.require (cBuy >= fee) PErr.insufficientFunds
-        PortfolioHeader.set_capital fS (cBuy - fee)
-        creditTradeFee d m fee
-        updatePremiumEwma m qty execPrice markP oiSide
-      creditLegRaw m fS slotBuy targetSide rawXfer curSlot
-      requirePortfolioIm fS freshCtx curSlot
-      if execPrice != 0 && execPrice != markP then
-        let sellerPaid := (mode == 2 && execPrice < markP) || (mode == 3 && execPrice > markP)
-        if sellerPaid then
-          requirePortfolioIm fL freshCtx curSlot
-      freeLegIfEmpty fL slotSell) := by
-  have c := clOracle pfL.vm
-  apply IdK.mono
-  · unfold Leg.get_side Leg.require_market
-    apply IdK.bind' c (IdK.of_pure c (PureM.require _ _))
-    intro _
-    have hFresh : IdK (QOracle m) 8 (checkOracleFresh m curSlot) := by
-      apply IdK.mono
-      · unfold checkOracleFresh Market.get_lastOracleSlot Market.get_maxStaleness
-        repeat ikO2s
-      · omega
-    have hRest : IdK (QOracle m) 968 (do
-        let targetSide := if mode == 2 then SIDE_LONG else SIDE_SHORT
-        let oiSide ← loadU64 m (if mode == 2 then Market.oiLongOff else Market.oiShortOff)
-        let rMktSide ← loadU64 m (if mode == 2 then Market.rawBasisLongOff else Market.rawBasisShortOff)
-        SolanaM.require (oiSide > 0 && qty <= oiSide) PErr.invalidParams
-        let slotSell ← findLegLoop fL mid 0
-        SolanaM.require (slotSell < MAX_LEGS) PErr.legNotFound
-        let lpSell : Ptr := legPtrAt fL slotSell
-        requireKeyEq (lpSell + Leg.marketOff) mktKeyPtr PErr.marketMismatch
-        SolanaM.require ((← loadU8 lpSell Leg.sideOff) == targetSide) PErr.invalidSide
-        let slotBuy ← findOrAllocLegSlot fS mktKeyPtr mid
-        let lpBuy : Ptr := legPtrAt fS slotBuy
-        let sBuy ← loadU8 lpBuy Leg.sideOff
-        SolanaM.require (sBuy == SIDE_FLAT || sBuy == targetSide) PErr.invalidSide
-        let _ ← settleAndRefreshLeg d m fL slotSell curSlot false
-        let _ ← settleAndRefreshLeg d m fS slotBuy curSlot false
-        let rSell ← Leg.get_rawBasis lpSell
-        let rawXfer ← sideCapAndRedU64 oiSide rMktSide rSell qty
-        let rSell' := rSell - rawXfer
-        if rSell' > 0 then
-          SolanaM.require ((← legCloseCap rSell' oiSide rMktSide) > 0) PErr.invalidParams
-        debitLegRaw m fL slotSell rawXfer curSlot
-        if mode == 2 then
-          applyExecSpread m fS fL qty execPrice
-        else
-          applyExecSpread m fL fS qty execPrice
-        let markP ← Market.get_markPrice m
-        let fee ← computeMarginReq qty markP (← Market.get_tradeFeeBps m)
-        if fee > 0 then
-          let cBuy ← PortfolioHeader.get_capital fS
-          SolanaM.require (cBuy >= fee) PErr.insufficientFunds
-          PortfolioHeader.set_capital fS (cBuy - fee)
-          creditTradeFee d m fee
-          updatePremiumEwma m qty execPrice markP oiSide
-        creditLegRaw m fS slotBuy targetSide rawXfer curSlot
-        requirePortfolioIm fS freshCtx curSlot
-        if execPrice != 0 && execPrice != markP then
-          let sellerPaid := (mode == 2 && execPrice < markP) || (mode == 3 && execPrice > markP)
-          if sellerPaid then
-            requirePortfolioIm fL freshCtx curSlot
-        freeLegIfEmpty fL slotSell) := by
-      apply IdK.mono
-      · apply IdK.bind' c (IdK.of_pure c (PureM.loadU64 _ _))
-        intro oiSide
-        apply IdK.bind' c (IdK.of_pure c (PureM.loadU64 _ _))
-        intro rMktSide
-        apply IdK.bind' c (IdK.of_pure c (PureM.require _ _))
-        intro _
-        apply IdK.bind' c (findLegLoop_oracle_idk pfL.vm _ _ _)
-        intro slotSell
-        apply IdK.bind_require_cond pfL.vm
-        intro hSellRaw
-        have hSell : slotSell.toNat < 8 := by lt8
-        apply IdK.bind' c (IdK.of_pure c (PureM.bind (PureM.pubkeyEq _ _) fun _ => PureM.require _ _))
-        intro _
-        apply IdK.bind' c (IdK.of_pure c (PureM.loadU8 _ _))
-        intro _
-        apply IdK.bind' c (IdK.of_pure c (PureM.require _ _))
-        intro _
-        apply IdK.bind_findOrAlloc pfS
-        intro slotBuy hBuy
-        apply IdK.bind' c (IdK.of_pure c (PureM.loadU8 _ _))
-        intro sBuy
-        apply IdK.bind' c (IdK.of_pure c (PureM.require _ _))
-        intro _
-        exact tradeCore_mode23_tail pfL pfS qty execPrice freshCtx curSlot mode
-          (if mode == 2 then SIDE_LONG else SIDE_SHORT) oiSide rMktSide slotSell slotBuy hSell hBuy
-      · omega
-    dsimp only
-    by_cases hst : (st == STATUS_ACTIVE) = true
-    · simp only [hst, ↓reduceIte]
-      exact IdK.bind' c hFresh fun _ => hRest
-    · simp only [hst, Bool.false_eq_true, ↓reduceIte]
-      exact IdK.mono (k := 968) (k' := 8 + 968) hRest (by omega)
-  · omega
-
-theorem tradeCore_oracle_idk {d m fL fS argsPtr : Ptr}
-    (pfL : PFrame d m fL) (pfS : PFrame d m fS) :
-    IdK (QOracle m) 1024 (tradeCore d m fL fS argsPtr) := by
-  have c := clOracle pfL.vm
-  apply IdK.mono
-  · unfold tradeCore TradeArgs.get_mktKey TradeArgs.get_mode TradeArgs.get_allowWideClose
-      TradeArgs.get_qty TradeArgs.get_execPrice TradeArgs.get_freshCtx
-      Market.get_status Market.get_marketId
-    apply IdK.bind' c (IdK.of_pure c (PureM.loadU64 _ _))
-    intro mktKeyPtr
-    apply IdK.bind' c (IdK.of_pure c (PureM.loadU8 _ _))
-    intro mode
-    apply IdK.bind' c (IdK.of_pure c (PureM.loadU8 _ _))
-    intro allowWideClose
-    apply IdK.bind' c (IdK.of_pure c (PureM.loadU64 _ _))
-    intro qty
-    apply IdK.bind' c (IdK.of_pure c (PureM.loadU64 _ _))
-    intro execPrice
-    apply IdK.bind' c (IdK.of_pure c (PureM.loadU64 _ _))
-    intro freshCtx
-    apply IdK.bind' c (IdK.of_pure c (PureM.require _ _))
-    intro _
-    apply IdK.bind' c (IdK.of_pure c (PureM.loadU8 _ _))
-    intro st
-    apply IdK.bind' c (getClockSlot_oracle_idk pfL.vm)
-    intro curSlot
-    apply IdK.bind' c (IdK.of_pure c (PureM.loadU64 _ _))
-    intro mid
-    apply IdK.ite'
-    · exact tradeCore_mode0_idk pfL pfS mktKeyPtr qty execPrice freshCtx curSlot mid st
-    · apply IdK.ite'
-      · exact tradeCore_mode1_idk pfL pfS mktKeyPtr qty execPrice freshCtx curSlot mid allowWideClose st
-      · apply IdK.ite'
-        · exact tradeCore_mode23_idk pfL pfS mktKeyPtr qty execPrice freshCtx curSlot mid mode st
-        · exact IdK.of_pure c (PureM.fail _)
   · omega
 
 theorem tradeCore_qoracle {d m fL fS argsPtr : Ptr}

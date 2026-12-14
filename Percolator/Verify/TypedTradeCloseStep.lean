@@ -141,43 +141,8 @@ theorem syncFits_bal_existing {L : Leg} {M : Market} {H : PortfolioHeader}
     (hImFit : balMarginNat L.rawBasis M.markPrice M.imBps M.minMm < 2 ^ 64)
     (hEq : L.cachedMm = H.totalMm ∧ L.cachedIm = H.totalIm ∧ L.lockedMm = H.totalLockedMm)
     (hCapFit : H.capital.toNat + H.totalLockedMm.toNat < 2 ^ 64) :
-    SyncFits L M H := by
-  have hNz : L.rawBasis ≠ 0 := fun h => by
-    rw [h, UInt64.toNat_zero] at hPos
-    exact Nat.lt_irrefl 0 hPos
-  have hNzNat : L.rawBasis.toNat ≠ 0 := Nat.ne_of_gt hPos
-  have hEff : effNat L M = L.rawBasis.toNat := by
-    unfold effNat
-    rw [ite_eq_right (not_or.mpr ⟨hSide, hNz⟩)]
-    dsimp only
-    rw [hBal.1, hBal.2, ite_eq_right hNz, ite_eq_left (UInt64.le_refl _)]
-  have hDust : adlDustNat L.rawBasis.toNat L.rawBasis.toNat L.rawBasis.toNat = 0 := by
-    unfold adlDustNat
-    rw [ite_eq_left (Or.inr (Or.inl (Nat.le_refl _)))]
-  have hReqLe (bps : UInt64) (hFit : balMarginNat L.rawBasis M.markPrice bps M.minMm < 2 ^ 64) :
-      marginReqNat L.rawBasis.toNat M.markPrice.toNat bps.toNat < 2 ^ 64 := by
-    unfold marginReqNat
-    have hP : POS_SCALE.toNat = 1000000 := rfl
-    have hB : BPS_DEN.toNat = 10000 := rfl
-    unfold balMarginNat at hFit
-    dsimp only at hFit
-    rw [hP, hB] at hFit
-    rw [ite_eq_right hNzNat]
-    split at hFit
-    · omega
-    · exact hFit
-  unfold SyncFits
-  rw [hEff, hBal.1, hBal.2, hDust, newMarginNat_bal_eq L M M.mmBps hSide hPos hBal,
-    newMarginNat_bal_eq L M M.imBps hSide hPos hBal]
-  have hP : POS_SCALE.toNat = 1000000 := rfl
-  refine ⟨hP ▸ hNotOk, hReqLe M.mmBps hMmFit, (Nat.add_zero _).symm ▸ hReqLe M.mmBps hMmFit,
-    hReqLe M.imBps hImFit, (Nat.add_zero _).symm ▸ hReqLe M.imBps hImFit, ?_, ?_, ?_, hCapFit⟩
-  · rw [hEq.1, ite_eq_left (UInt64.le_refl _), UInt64.sub_self, UInt64.toNat_zero, Nat.zero_add]
-    exact hMmFit
-  · rw [hEq.2.1, ite_eq_left (UInt64.le_refl _), UInt64.sub_self, UInt64.toNat_zero, Nat.zero_add]
-    exact hImFit
-  · rw [hEq.2.2]
-    exact Nat.le_refl _
+    SyncFits L M H :=
+  syncFits_bal_general hSide hPos hBal hNotOk hMmFit hImFit hEq hCapFit
 
 /-- CPS buyer fee block in `tradeCore` (`mode = 2`): charges `fee` to buyer `pC`, credits
 `rewardAccrued`/`totalRewards`, and runs no-op `updatePremiumEwma` (`fundingCfg = 0`). -/

@@ -35,49 +35,33 @@ theorem set_cap_quad {d m pL pS p1 p2 : Ptr} (qf : QuadFrame d m pL pS)
     · exact ⟨qf.pfL, qf.pfS, qf.disjLS⟩
     · exact ⟨qf.pfS, qf.pfL, spansDisjoint_symm qf.disjLS⟩
   obtain ⟨pf1, pf2, hDisj12⟩ := hF
-  have hNw : (p1 + PortfolioHeader.capitalOff).toNat + 8 ≤ 2 ^ 64 := by
-    have h2 := pf1.vp.2
-    have hOff : PortfolioHeader.capitalOff.toNat + 8 ≤ PflOff.size.toNat := by decide
-    rw [u64_add_toNat_noWrap (by omega)]
-    omega
-  have hIn : ∀ x, inSpan (p1 + PortfolioHeader.capitalOff) 8 x → QuadWall d m pL pS x := fun x hx => by
+  have ⟨vd, vm, vp1, dm, dp1, mp1⟩ := pf1
+  have ⟨_, _, vp2, _, dp2, mp2⟩ := pf2
+  let t := s.writeU64 (p1 + PortfolioHeader.capitalOff) v
+  have hRun : PortfolioHeader.set_capital p1 v s = .ok () t := rfl
+  have hSym := hRun
+  svm_symexec hSym
+  svm_step_compose => writes
+  have hQuad : Below s t (QuadWall d m pL pS) := by
     rcases hPair with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-    · exact Or.inr (Or.inr (Or.inl (pf1.vp.inSpan_sub (by decide) hx)))
-    · exact Or.inr (Or.inr (Or.inr (pf1.vp.inSpan_sub (by decide) hx)))
-  have hB : Below s (s.writeU64 (p1 + PortfolioHeader.capitalOff) v) (QuadWall d m pL pS) :=
-    ⟨fun x hx => mem_writeU64_outside_span s _ x v hNw fun hi => hx (Or.inr (hIn x hi)), Nat.le_refl _⟩
-  obtain ⟨rh, w⟩ := PortfolioHeader.read_after_set_capital p1 v s _ (pf1.vp.mono (by decide)) rfl
-  have hW : MemStackOr s (s.writeU64 (p1 + PortfolioHeader.capitalOff) v)
-      (inSpan (p1 + PortfolioHeader.capitalOff) 8) :=
-    MemStackOr.weaken (fun _ ⟨_, hg, hx⟩ => by
-      cases List.mem_singleton.mp hg
-      exact hx) w
-  refine ⟨s.writeU64 (p1 + PortfolioHeader.capitalOff) v, rfl, hB, rfl,
-    Dex.read_eq_of_memStackOr qf.pfL.vd hW fun _ hd hc =>
-      not_inSpan_of_spansDisjoint pf1.dp (pf1.vp.inSpan_sub (by decide) hc) hd,
-    Market.read_eq_of_memStackOr qf.pfL.vm hW fun _ hm hc =>
-      not_inSpan_of_spansDisjoint pf1.mp (pf1.vp.inSpan_sub (by decide) hc) hm,
-    rh,
-    PortfolioHeader.read_eq_of_memStackOr (pf2.vp.mono (by decide)) hW fun _ hp2 hc =>
-      not_inSpan_of_spansDisjoint hDisj12 (hdr_pfl hp2) (pf1.vp.inSpan_sub (by decide) hc),
-    fun j hj => Leg.read_eq_of_memStackOr (pf1.leg hj).vl hW fun x hl hc => by
-      have h2 := pf1.vp.2
-      have hT : PflOff.size.toNat = 976 := rfl
-      have h144 : (144 : UInt64).toNat = 144 := rfl
-      have h104 : (104 : UInt64).toNat = 104 := rfl
-      have hOff : PortfolioHeader.capitalOff.toNat + 8 ≤ 144 := by decide
-      have hL := u64_add_toNat_noWrap (a := p1) (b := 144) (by omega)
-      have hM : (j * 104).toNat = j.toNat * 104 := by
-        rw [UInt64.toNat_mul, h104, Nat.mod_eq_of_lt (by omega)]
-      have hA : (legPtrAt p1 j).toNat = p1.toNat + 144 + j.toNat * 104 := by
-        change (p1 + 144 + j * 104).toNat = _
-        rw [u64_add_toNat_noWrap (by omega), hL, hM, h144]
-      have hC := u64_add_toNat_noWrap (a := p1) (b := PortfolioHeader.capitalOff) (by omega)
-      unfold inSpan at hl hc
-      have h8 : (8 : UInt64).toNat = 8 := rfl
-      omega,
-    fun j hj => Leg.read_eq_of_memStackOr (pf2.leg hj).vl hW fun _ hl2 hc =>
-      not_inSpan_of_spansDisjoint hDisj12 (legPtrAt_inSpan_pfl pf2 hj hl2) (pf1.vp.inSpan_sub (by decide) hc)⟩
+    · refine ⟨writes.mem.weaken ?_, writes.stack.2⟩
+      change ∀ x, _ → QuadWall d m p1 p2 x
+      unfold QuadWall
+      svm_wall_sub
+    · refine ⟨writes.mem.weaken ?_, writes.stack.2⟩
+      change ∀ x, _ → QuadWall d m p2 p1 x
+      unfold QuadWall
+      svm_wall_sub
+  refine ⟨t, hRun, hQuad, rfl, by svm_struct_update, by svm_struct_update,
+    by svm_struct_update, by svm_struct_update, ?_, ?_⟩
+  · intro j hj
+    have vl := (pf1.leg hj).vl
+    have := legPtrAt_toNat pf1 hj
+    svm_struct_update
+  · intro j hj
+    have vl := (pf2.leg hj).vl
+    have := legPtrAt_toNat pf2 hj
+    svm_struct_update
 
 /-- Combines a one-armed `if c then a` step with its continuation `k`. -/
 theorem ite_seq_step {c : Prop} [Decidable c] {a k : SolanaM Unit} {s s1 s2 : SvmState}
@@ -114,64 +98,44 @@ theorem set_mkt_six {d m pL pS : Ptr} (qf : QuadFrame d m pL pS)
       PortfolioHeader.read t pL = HL ∧ PortfolioHeader.read t pS = HS ∧
       (∀ j : UInt64, j.toNat < 8 → Leg.read t (legPtrAt pL j) = Leg.read s (legPtrAt pL j)) ∧
       (∀ j : UInt64, j.toNat < 8 → Leg.read t (legPtrAt pS j) = Leg.read s (legPtrAt pS j)) := by
-  have vm := qf.pfL.vm
-  have mkStep (off v : UInt64) (hf : off.toNat + 8 ≤ Market.size.toNat) (u : SvmState) :
-      ∃ u', u' = u.writeU64 (m + off) v ∧
-        Below u u' (QuadWall d m pL pS) ∧ u'.stackSp = u.stackSp ∧
-        MemStackOr u u' (inSpan m Market.size) := by
-    have h2 := vm.2
-    have hNw : (m + off).toNat + 8 ≤ 2 ^ 64 := by
-      rw [u64_add_toNat_noWrap (by omega)]
-      omega
-    exact ⟨u.writeU64 (m + off) v, rfl,
-      ⟨fun x hx => mem_writeU64_outside_span u (m + off) x v hNw fun hi =>
-          hx (Or.inr (Or.inr (Or.inl (vm.inSpan_sub hf hi)))), Nat.le_refl _⟩,
-      rfl,
-      fun x hx => mem_writeU64_outside_span u (m + off) x v hNw fun hi =>
-        hx (Or.inr (vm.inSpan_sub hf hi))⟩
-  obtain ⟨s1, hs1, b1, sp1, w1⟩ := mkStep Market.oiLongOff qty (by decide) s
-  obtain ⟨s2, hs2, b2, sp2, w2⟩ := mkStep Market.oiShortOff qty (by decide) s1
-  obtain ⟨s3, hs3, b3, sp3, w3⟩ := mkStep Market.rawBasisLongOff qty (by decide) s2
-  obtain ⟨s4, hs4, b4, sp4, w4⟩ := mkStep Market.rawBasisShortOff qty (by decide) s3
-  obtain ⟨s5, hs5, b5, sp5, w5⟩ := mkStep Market.adlLongOff ADL_ONE (by decide) s4
-  obtain ⟨t, ht, b6, sp6, w6⟩ := mkStep Market.adlShortOff ADL_ONE (by decide) s5
-  have hW : MemStackOr s t (inSpan m Market.size) :=
-    ((((w1.trans_same w2).trans_same w3).trans_same w4).trans_same w5).trans_same w6
-  have hSet1 : Market.set_oiLong m qty s = .ok () s1 := hs1.symm ▸ rfl
-  have hSet2 : Market.set_oiShort m qty s1 = .ok () s2 := hs2.symm ▸ rfl
-  have hSet3 : Market.set_rawBasisLong m qty s2 = .ok () s3 := hs3.symm ▸ rfl
-  have hSet4 : Market.set_rawBasisShort m qty s3 = .ok () s4 := hs4.symm ▸ rfl
-  have hSet5 : Market.set_adlLong m ADL_ONE s4 = .ok () s5 := hs5.symm ▸ rfl
-  have hSet6 : Market.set_adlShort m ADL_ONE s5 = .ok () t := ht.symm ▸ rfl
-  obtain ⟨r1, -⟩ := Market.read_after_set_oiLong m qty s s1 vm hSet1
-  obtain ⟨r2, -⟩ := Market.read_after_set_oiShort m qty s1 s2 vm hSet2
-  obtain ⟨r3, -⟩ := Market.read_after_set_rawBasisLong m qty s2 s3 vm hSet3
-  obtain ⟨r4, -⟩ := Market.read_after_set_rawBasisShort m qty s3 s4 vm hSet4
-  obtain ⟨r5, -⟩ := Market.read_after_set_adlLong m ADL_ONE s4 s5 vm hSet5
-  obtain ⟨r6, -⟩ := Market.read_after_set_adlShort m ADL_ONE s5 t vm hSet6
-  have hRun : ∀ {k : SolanaM Unit} {u : SvmState}, k t = .ok () u →
-      (do
-        Market.set_oiLong m qty
-        Market.set_oiShort m qty
-        Market.set_rawBasisLong m qty
-        Market.set_rawBasisShort m qty
-        Market.set_adlLong m ADL_ONE
-        Market.set_adlShort m ADL_ONE
-        k) s = .ok () u := fun hk =>
-    bind_step hSet1 (bind_step hSet2 (bind_step hSet3 (bind_step hSet4 (bind_step hSet5 (bind_step hSet6 hk)))))
-  refine ⟨t, hRun, ((((b1.trans b2).trans b3).trans b4).trans b5).trans b6,
-    sp6.trans (sp5.trans (sp4.trans (sp3.trans (sp2.trans sp1)))),
-    (Dex.read_eq_of_memStackOr qf.pfL.vd hW fun _ hd hm =>
-      not_inSpan_of_spansDisjoint qf.pfL.dm hm hd).trans hD,
-    by rw [r6, r5, r4, r3, r2, r1, hM],
-    (PortfolioHeader.read_eq_of_memStackOr (qf.pfL.vp.mono (by decide)) hW fun _ hp hm =>
-      not_inSpan_of_spansDisjoint qf.pfL.mp (hdr_pfl hp) hm).trans hHL,
-    (PortfolioHeader.read_eq_of_memStackOr (qf.pfS.vp.mono (by decide)) hW fun _ hp hm =>
-      not_inSpan_of_spansDisjoint qf.pfS.mp (hdr_pfl hp) hm).trans hHS,
-    fun j hj => Leg.read_eq_of_memStackOr (qf.pfL.leg hj).vl hW fun _ hl hm =>
-      not_inSpan_of_spansDisjoint qf.pfL.mp (legPtrAt_inSpan_pfl qf.pfL hj hl) hm,
-    fun j hj => Leg.read_eq_of_memStackOr (qf.pfS.leg hj).vl hW fun _ hl hm =>
-      not_inSpan_of_spansDisjoint qf.pfS.mp (legPtrAt_inSpan_pfl qf.pfS hj hl) hm⟩
+  obtain ⟨vd, vm, vpL, dm, dpL, mpL⟩ := qf.pfL
+  obtain ⟨-, -, vpS, -, dpS, mpS⟩ := qf.pfS
+  let t := (((((s.writeU64 (m + Market.oiLongOff) qty).writeU64 (m + Market.oiShortOff) qty).writeU64
+    (m + Market.rawBasisLongOff) qty).writeU64 (m + Market.rawBasisShortOff) qty).writeU64
+    (m + Market.adlLongOff) ADL_ONE).writeU64 (m + Market.adlShortOff) ADL_ONE
+  have hSix : (do
+      Market.set_oiLong m qty
+      Market.set_oiShort m qty
+      Market.set_rawBasisLong m qty
+      Market.set_rawBasisShort m qty
+      Market.set_adlLong m ADL_ONE
+      Market.set_adlShort m ADL_ONE) s = .ok () t := rfl
+  have hSym := hSix
+  svm_symexec hSym
+  svm_step_compose => writes
+  have hQuad : Below s t (QuadWall d m pL pS) :=
+    ⟨writes.mem.weaken (by
+      change ∀ x, _ → QuadWall d m pL pS x
+      unfold QuadWall
+      svm_wall_sub), writes.stack.2⟩
+  refine ⟨t, fun hk => bind_step rfl (bind_step rfl (bind_step rfl (bind_step rfl (bind_step rfl (bind_step rfl hk))))),
+    hQuad, rfl, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · rw [← hD]
+    svm_struct_update
+  · rw [← hM]
+    svm_struct_update
+  · rw [← hHL]
+    svm_struct_update
+  · rw [← hHS]
+    svm_struct_update
+  · intro j hj
+    have vl := (qf.pfL.leg hj).vl
+    have := legPtrAt_toNat qf.pfL hj
+    svm_struct_update
+  · intro j hj
+    have vl := (qf.pfS.leg hj).vl
+    have := legPtrAt_toNat qf.pfS hj
+    svm_struct_update
 
 /-- Executes the optional `fee > 0` debit + `creditTradeFee` + `updatePremiumEwma` block in
 `tradeCore` (`mode = 0`), returning `(if fee > 0 then ... else pure ()) s = .ok () t`. -/

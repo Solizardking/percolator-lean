@@ -109,91 +109,62 @@ theorem creditTradeFee_exists {d m pL pS : Ptr} (qf : QuadFrame d m pL pS)
       PortfolioHeader.read t pS = PortfolioHeader.read s pS ∧
       (∀ j : UInt64, j.toNat < 8 → Leg.read t (legPtrAt pL j) = Leg.read s (legPtrAt pL j)) ∧
       (∀ j : UInt64, j.toNat < 8 → Leg.read t (legPtrAt pS j) = Leg.read s (legPtrAt pS j)) := by
-  have pf := qf.pfL
-  have hNw {b w off : UInt64} (vb : SpanValid b w) (hf : off.toNat + 8 ≤ w.toNat) :
-      (b + off).toNat + 8 ≤ 2 ^ 64 := by
-    have h2 := vb.2
-    rw [u64_add_toNat_noWrap (by omega)]
-    omega
+  obtain ⟨vd, vm, vpL, dm, dpL, mpL⟩ := qf.pfL
+  obtain ⟨-, -, vpS, -, dpS, mpS⟩ := qf.pfS
   obtain ⟨_, s1, h1⟩ := op17_sub_ok (err := Err.arithmeticOverflow) (ptr := d)
     (off := Dex.totalCapitalOff) (delta := totalFee) (s := s) (by
       rw [show s.readU64 (d + Dex.totalCapitalOff) = (Dex.read s d).totalCapital from rfl, hD]
       exact hTotCap)
-  obtain ⟨rd1, -, -, -, w1⟩ := Dex.read_after_sub_totalCapital d totalFee _ _ _ _ pf.vd h1
-  have hEq1 := ((subU64At_ok_iff ..).mp h1).2.2.2
-  have sp1 : s1.stackSp = s.stackSp := hEq1 ▸ rfl
-  have hb1 : Below s s1 (QuadWall d m pL pS) := by
-    refine ⟨fun x hx => ?_, Nat.le_of_eq (congrArg UInt64.toNat sp1)⟩
-    have hNe : ¬ inSpan (d + Dex.totalCapitalOff) 8 x := fun hi =>
-      hx (Or.inr (Or.inl (pf.vd.inSpan_sub (by decide) hi)))
-    rw [hEq1]
-    exact mem_writeU64_outside_span s (d + Dex.totalCapitalOff) x _ (hNw pf.vd (by decide)) hNe
-  have hM1 : Market.read s1 m = M :=
-    (Market.read_eq_of_memStackOr pf.vm (MemStackOr.weaken (fun _ ⟨_, hg, hx⟩ => by
-      cases List.mem_singleton.mp hg
-      exact pf.vd.inSpan_sub (by decide) hx) w1) fun _ hm hd =>
-      not_inSpan_of_spansDisjoint pf.dm hm hd).trans hM
+  obtain ⟨rd1, -, -, -, _⟩ := Dex.read_after_sub_totalCapital d totalFee _ _ _ _ vd h1
+  have hM1 : Market.read s1 m = M := by
+    have h1' := h1
+    svm_symexec h1'
+    rw [← hM]
+    svm_struct_update
   obtain ⟨_, s2, h2⟩ := op17_add_ok (err := Err.arithmeticOverflow) (ptr := m)
     (off := Market.rewardAccruedOff) (delta := totalFee) (s := s1) (by
       rw [show s1.readU64 (m + Market.rewardAccruedOff) = (Market.read s1 m).rewardAccrued from rfl, hM1]
       exact hRewFit)
-  obtain ⟨rm2, -, -, -, w2⟩ := Market.read_after_add_rewardAccrued _ _ _ _ _ pf.vm h2
-  have hEq2 := ((addU64AtErr_ok_iff ..).mp h2).2.2.2
-  have sp2 : s2.stackSp = s1.stackSp := hEq2 ▸ rfl
-  have hb2 : Below s1 s2 (QuadWall d m pL pS) := by
-    refine ⟨fun x hx => ?_, Nat.le_of_eq (congrArg UInt64.toNat sp2)⟩
-    have hNe : ¬ inSpan (m + Market.rewardAccruedOff) 8 x := fun hi =>
-      hx (Or.inr (Or.inr (Or.inl (pf.vm.inSpan_sub (by decide) hi))))
-    rw [hEq2]
-    exact mem_writeU64_outside_span s1 (m + Market.rewardAccruedOff) x _ (hNw pf.vm (by decide)) hNe
+  obtain ⟨rm2, -, -, -, _⟩ := Market.read_after_add_rewardAccrued _ _ _ _ _ vm h2
   have hD2 : Dex.read s2 d = { D with totalCapital := D.totalCapital - totalFee } := by
-    have hEq := Dex.read_eq_of_memStackOr pf.vd (MemStackOr.weaken (fun _ ⟨_, hg, hx⟩ => by
-      cases List.mem_singleton.mp hg
-      exact pf.vm.inSpan_sub (by decide) hx) w2) fun _ hd hm =>
-      not_inSpan_of_spansDisjoint pf.dm hm hd
+    have h2' := h2
+    svm_symexec h2'
+    have hEq : Dex.read s2 d = Dex.read s1 d := by svm_struct_update
     rw [hEq, rd1, hD]
   obtain ⟨_, t, h3⟩ := op17_add_ok (err := Err.arithmeticOverflow) (ptr := d)
     (off := Dex.totalRewardsOff) (delta := totalFee) (s := s2) (by
       rw [show s2.readU64 (d + Dex.totalRewardsOff) = (Dex.read s2 d).totalRewards from rfl, hD2]
       exact hTotRewFit)
-  obtain ⟨rd3, -, -, -, w3⟩ := Dex.read_after_add_totalRewards _ _ _ _ _ pf.vd h3
-  have hEq3 := ((addU64AtErr_ok_iff ..).mp h3).2.2.2
-  have sp3 : t.stackSp = s2.stackSp := hEq3 ▸ rfl
-  have hb3 : Below s2 t (QuadWall d m pL pS) := by
-    refine ⟨fun x hx => ?_, Nat.le_of_eq (congrArg UInt64.toNat sp3)⟩
-    have hNe : ¬ inSpan (d + Dex.totalRewardsOff) 8 x := fun hi =>
-      hx (Or.inr (Or.inl (pf.vd.inSpan_sub (by decide) hi)))
-    rw [hEq3]
-    exact mem_writeU64_outside_span s2 (d + Dex.totalRewardsOff) x _ (hNw pf.vd (by decide)) hNe
+  obtain ⟨rd3, -, -, -, _⟩ := Dex.read_after_add_totalRewards _ _ _ _ _ vd h3
   have hMt : Market.read t m = { M with rewardAccrued := M.rewardAccrued + totalFee } := by
-    have hEq := Market.read_eq_of_memStackOr pf.vm (MemStackOr.weaken (fun _ ⟨_, hg, hx⟩ => by
-      cases List.mem_singleton.mp hg
-      exact pf.vd.inSpan_sub (by decide) hx) w3) fun _ hm hd =>
-      not_inSpan_of_spansDisjoint pf.dm hm hd
+    have h3' := h3
+    svm_symexec h3'
+    have hEq : Market.read t m = Market.read s2 m := by svm_struct_update
     rw [hEq, rm2, hM1]
-  have hWdm : MemStackOr s t (fun x => inSpan d Dex.size x ∨ inSpan m Market.size x) :=
-    ((MemStackOr.weaken (fun _ ⟨_, hg, hx⟩ => by
-        cases List.mem_singleton.mp hg
-        exact Or.inl (pf.vd.inSpan_sub (by decide) hx)) w1).trans_same
-      (MemStackOr.weaken (fun _ ⟨_, hg, hx⟩ => by
-        cases List.mem_singleton.mp hg
-        exact Or.inr (pf.vm.inSpan_sub (by decide) hx)) w2)).trans_same
-      (MemStackOr.weaken (fun _ ⟨_, hg, hx⟩ => by
-        cases List.mem_singleton.mp hg
-        exact Or.inl (pf.vd.inSpan_sub (by decide) hx)) w3)
-  have hPflPres {p : Ptr} (pfp : PFrame d m p) :
-      PortfolioHeader.read t p = PortfolioHeader.read s p ∧
-      ∀ j : UInt64, j.toNat < 8 → Leg.read t (legPtrAt p j) = Leg.read s (legPtrAt p j) :=
-    ⟨PortfolioHeader.read_eq_of_memStackOr (pfp.vp.mono (by decide)) hWdm fun _ hp hor =>
-        hor.elim (not_inSpan_of_spansDisjoint pfp.dp (hdr_pfl hp))
-          (not_inSpan_of_spansDisjoint pfp.mp (hdr_pfl hp)),
-      fun j hj => Leg.read_eq_of_memStackOr (pfp.leg hj).vl hWdm fun _ hl hor =>
-        hor.elim (not_inSpan_of_spansDisjoint pfp.dp (legPtrAt_inSpan_pfl pfp hj hl))
-          (not_inSpan_of_spansDisjoint pfp.mp (legPtrAt_inSpan_pfl pfp hj hl))⟩
-  refine ⟨t, bind_step h1 (bind_step h2 (bind_step h3 rfl)),
-    (hb1.trans hb2).trans hb3, sp3.trans (sp2.trans sp1), ?_, hMt,
-    (hPflPres qf.pfL).1, (hPflPres qf.pfS).1, (hPflPres qf.pfL).2, (hPflPres qf.pfS).2⟩
-  rw [rd3, hD2]
+  have hRun : creditTradeFee d m totalFee s = .ok () t := bind_step h1 (bind_step h2 (bind_step h3 rfl))
+  have hSym := hRun
+  unfold creditTradeFee at hSym
+  svm_symexec hSym 3
+  obtain ⟨_, rfl⟩ := (pure_ok_iff ..).mp hSym
+  svm_step_compose => writes
+  have hQuad : Below s t (QuadWall d m pL pS) :=
+    ⟨writes.mem.weaken (by
+      change ∀ x, _ → QuadWall d m pL pS x
+      unfold QuadWall
+      svm_wall_sub), writes.stack.2⟩
+  refine ⟨t, hRun, hQuad, UInt64.toNat_inj.mp (Nat.le_antisymm writes.stack.2 writes.stack.1),
+    rd3.trans (congrArg (fun x => { x with totalRewards := x.totalRewards + totalFee }) hD2),
+    hMt, ?_, ?_, ?_, ?_⟩
+  · svm_struct_update
+  · svm_struct_update
+  · intro j hj
+    have vl := (qf.pfL.leg hj).vl
+    have := legPtrAt_toNat qf.pfL hj
+    svm_struct_update
+  · intro j hj
+    have vl := (qf.pfS.leg hj).vl
+    have := legPtrAt_toNat qf.pfS hj
+    svm_struct_update
 
 /-- Builds `SuppliedLiveLeg p (legPtrAt p 0) freshCtx curSlot u` from `Below sArgs u (QuadWall d m pL pS)`
 when `mktSlot` is the sole entry in `mktArr` (`freshCtx + 8`), its key matches slot 0's `leg.market`,
@@ -264,20 +235,10 @@ theorem suppliedLiveLeg_slot0 {d m pL pS p mktSlot progIdPtr curSlot : Ptr}
 above `s.stackSp` (`Below s t (fun _ => False)`) and consumes at most 320 stack bytes. -/
 theorem requirePortfolioIm_below {d m p fc cur : Ptr} (pf : PFrame d m p) {s t : SvmState}
     (hSp : StackRoom s 320) (h : requirePortfolioIm p fc cur s = .ok () t) :
-    Below s t (fun _ => False) ∧ StackStep s t 320 := by
-  unfold requirePortfolioIm at h
-  obtain ⟨_, u, hLoop, r1⟩ := (bind_ok_iff ..).mp h
-  have hB := (checkAllLegsFreshLoop_stepB pf fc cur 0 true (by simpa using hSp) hLoop).1
-  obtain ⟨_, _, hc, r2⟩ := (bind_ok_iff ..).mp r1
-  obtain ⟨rfl, rfl⟩ := (loadU64_ok_iff ..).mp hc
-  obtain ⟨_, _, hl, r3⟩ := (bind_ok_iff ..).mp r2
-  obtain ⟨rfl, rfl⟩ := (loadU64_ok_iff ..).mp hl
-  obtain ⟨_, _, ha, r4⟩ := (bind_ok_iff ..).mp r3
-  obtain ⟨-, -, -, rfl⟩ := (checkedAdd64_ok_iff ..).mp ha
-  obtain ⟨_, _, hi, r5⟩ := (bind_ok_iff ..).mp r4
-  obtain ⟨rfl, rfl⟩ := (loadU64_ok_iff ..).mp hi
-  obtain ⟨_, rfl⟩ := (require_ok_iff ..).mp r5
-  exact ⟨⟨hB.2.1, hB.1.2⟩, hB.1⟩
+    Below s t (fun _ => False) ∧ StackStep s t 320 :=
+  have hB := (checkAllLegsFreshLoop_stepB pf fc cur 0 true (by simpa using hSp)
+    (TypedTradeAndLiqSpecs.requirePortfolioIm_header h).1).1
+  ⟨⟨hB.2.1, hB.1.2⟩, hB.1⟩
 
 #print axioms mulDiv64Ceil_below
 #print axioms computeMarginReq_below

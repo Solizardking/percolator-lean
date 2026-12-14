@@ -120,43 +120,29 @@ theorem keep_of_postGen {α : Type} {codec : TypedStructCodec α}
   by_cases h1k : k = b.key 1
   · subst h1k
     exact h1 a b' ha hma hdex hb hmb
+  have hNeTok {j : Fin 7} (hj : (b.acct j).data.size = 165) : k ≠ b.key j := fun eq => by
+    subst eq
+    have hacc : b.acct j = a := by simp [TxSlotBundle.acct, Chain.acctOrEmpty, ha]
+    exact absurd ((hacc ▸ hj).symm.trans hma.2.1) (by decide)
+  have hKeep22 (hTok22 : b.key 6 = splToken2022ProgId) {j : Fin 7} (hj : j = src ∨ j = dst) (hk : k = b.key j) :
+      MarketOracleFieldsEq (mktOf a) (mktOf b') := by
+    subst hk
+    have hne : (b.acct j).owner ≠ splToken2022ProgId := by
+      have hacc : b.acct j = a := by simp [TxSlotBundle.acct, Chain.acctOrEmpty, ha]
+      rw [hacc, hma.1]
+      exact w.hProgNe2022
+    obtain ⟨a', ha', -, hdata⟩ := (post.tok22Keep hTok22 j hj hne).1 a ha
+    cases hb.symm.trans ha'
+    exact mktEq_of_data_eq hdata
   rcases post.tokProg with hTok1 | hTok22
   · let spl := post.spl hTok1
-    have hns : k ≠ b.key src := by
-      intro eq
-      subst eq
-      have hacc : b.acct src = a := by simp [TxSlotBundle.acct, Chain.acctOrEmpty, ha]
-      have hsz := hma.2.1
-      rw [← hacc, spl.srcSize] at hsz
-      exact absurd hsz (by decide)
-    have hnd : k ≠ b.key dst := by
-      intro eq
-      subst eq
-      have hacc : b.acct dst = a := by simp [TxSlotBundle.acct, Chain.acctOrEmpty, ha]
-      have hsz := hma.2.1
-      rw [← hacc, spl.dstSize] at hsz
-      exact absurd hsz (by decide)
-    obtain ⟨a', ha', -, hdata⟩ := post.others k a h0 h1k hns hnd ha
+    obtain ⟨a', ha', -, hdata⟩ := post.others k a h0 h1k (hNeTok spl.srcSize) (hNeTok spl.dstSize) ha
     cases hb.symm.trans ha'
     exact mktEq_of_data_eq hdata
   · by_cases hs : k = b.key src
-    · subst hs
-      have hne : (b.acct src).owner ≠ splToken2022ProgId := by
-        have hacc : b.acct src = a := by simp [TxSlotBundle.acct, Chain.acctOrEmpty, ha]
-        rw [hacc, hma.1]
-        exact w.hProgNe2022
-      obtain ⟨a', ha', -, hdata⟩ := (post.tok22Keep hTok22 src (Or.inl rfl) hne).1 a ha
-      cases hb.symm.trans ha'
-      exact mktEq_of_data_eq hdata
+    · exact hKeep22 hTok22 (Or.inl rfl) hs
     by_cases hd' : k = b.key dst
-    · subst hd'
-      have hne : (b.acct dst).owner ≠ splToken2022ProgId := by
-        have hacc : b.acct dst = a := by simp [TxSlotBundle.acct, Chain.acctOrEmpty, ha]
-        rw [hacc, hma.1]
-        exact w.hProgNe2022
-      obtain ⟨a', ha', -, hdata⟩ := (post.tok22Keep hTok22 dst (Or.inr rfl) hne).1 a ha
-      cases hb.symm.trans ha'
-      exact mktEq_of_data_eq hdata
+    · exact hKeep22 hTok22 (Or.inr rfl) hd'
     obtain ⟨a', ha', -, hdata⟩ := post.others k a h0 h1k hs hd' ha
     cases hb.symm.trans ha'
     exact mktEq_of_data_eq hdata
@@ -203,64 +189,55 @@ theorem keep_startWindDown (w : TypedWorld) : Keeps w .startWindDown := by
       subst hb3
       exact mktEq_refl _
 
+private theorem keep_of_single_pfl {w : TypedWorld} {c c' : Chain} {pflKey : Pubkey} {aPost : ChainAcct}
+    (haPost : c'.accts pflKey = some aPost) (hSz : aPost.data.size = portfolioLayout.totalSize.toNat)
+    (hUnt : ∀ k, k ≠ pflKey → c.accts k ≠ none → c'.accts k = c.accts k) : Frozen w c c' := by
+  intro k a b' ha _ _ hb hmb
+  by_cases hk : k = pflKey
+  · subst hk
+    obtain rfl : b' = aPost := Option.some.inj (hb.symm.trans haPost)
+    exact absurd hmb (not_mkt_of_pflSize (hSz.trans (congrArg UInt64.toNat portfolioLayout_totalSize)))
+  · have hEq := hUnt k hk (by simp [ha])
+    obtain rfl : b' = a := Option.some.inj (hb.symm.trans (hEq.trans ha))
+    exact mktEq_refl _
+
 theorem keep_initPortfolio (w : TypedWorld) : Keeps w .initPortfolio := by
   apply keep_of_simple (by decide) fun w c metas signers ix sPost hB hRun => by
     obtain ⟨b, -, ⟨aPost, haPost, _, hSz, _, _⟩, hUnt⟩ := (TypedSimpleSpecs.initPortfolio_effect hB hRun).1
-    intro k a b' ha hma _ hb hmb
-    by_cases hk : k = b.pflKey
-    · subst hk
-      have hb2 : b' = aPost := (Option.some.injEq ..).mp (hb.symm.trans haPost)
-      subst hb2
-      exact absurd hmb (not_mkt_of_pflSize (hSz.trans (congrArg UInt64.toNat portfolioLayout_totalSize)))
-    · have hEq := hUnt k hk (fun hc => by
-        rw [hc] at ha
-        cases ha)
-      have hb3 : b' = a := (Option.some.injEq ..).mp (hb.symm.trans (hEq.trans ha))
-      subst hb3
-      exact mktEq_refl _
+    exact keep_of_single_pfl haPost hSz (fun k hk hne => hUnt k hk (fun h => absurd h hne))
 
 theorem keep_setPortfolioMatcher (w : TypedWorld) : Keeps w .setPortfolioMatcher := by
   apply keep_of_simple (by decide) fun w c metas signers ix sPost hB hRun => by
     obtain ⟨b, _, _, _, _, aPost, haPost, _, hSz, _, _, hUnt⟩ :=
       (TypedSimpleSpecs.setPortfolioMatcher_effect hB hRun).1
-    intro k a b' ha hma _ hb hmb
-    by_cases hk : k = b.pflKey
-    · subst hk
-      have hb2 : b' = aPost := (Option.some.injEq ..).mp (hb.symm.trans haPost)
-      subst hb2
-      exact absurd hmb (not_mkt_of_pflSize (hSz.trans (congrArg UInt64.toNat portfolioLayout_totalSize)))
-    · have hEq := hUnt k hk (fun hc => by
-        rw [hc] at ha
-        cases ha)
-      have hb3 : b' = a := (Option.some.injEq ..).mp (hb.symm.trans (hEq.trans ha))
-      subst hb3
-      exact mktEq_refl _
+    exact keep_of_single_pfl haPost hSz (fun k hk hne => hUnt k hk (fun h => absurd h hne))
+
+private theorem keep_of_pflPost {α : Type} {codec : TypedStructCodec α}
+    {w : TypedWorld} {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey}
+    {ix : ByteArray} {hCpi : VerifyCpiHandler} {sPost : SvmState}
+    {b : TxSlotBundle c metas signers ix w.progId 7}
+    {src dst mint : Fin 7} {amount : UInt64} {du : Dex → Dex} {au : α → α}
+    (pre : PreGen codec b portfolioLayout.totalSize MAGIC_PORTFOLIO)
+    (post : PostGen codec b src dst mint amount du au hCpi sPost) :
+    Frozen w c (commitTx c metas signers sPost) :=
+  keep_of_postGen pre post fun _ _ _ _ _ hb hmb => by
+    obtain ⟨_, lookup, _, size, _⟩ := post.stateCommit
+    obtain rfl := Option.some.inj (lookup.symm.trans hb)
+    exact absurd hmb (not_mkt (size.trans pre.stSize))
 
 theorem keep_depositCollateral (w : TypedWorld) : Keeps w .depositCollateral := by
   intro c c' hStep
   cases hStep with
   | live _ _ metas signers ix hCpi sPost hB hPol _ _ hRun _ =>
-    obtain ⟨b, -, -, -, -, Pre, ⟨Post, _⟩, _, _⟩ :=
-      handleDepositCollateral_complete hB hPol w.hProgNe2022 hRun
-    apply keep_of_postGen Pre Post
-    intro a b' _ _ _ hb hmb
-    obtain ⟨a', lookup, _, size, _⟩ := Post.stateCommit
-    have hEq : a' = b' := Option.some.inj (lookup.symm.trans hb)
-    subst hEq
-    exact absurd hmb (not_mkt (size.trans Pre.stSize))
+    obtain ⟨_, -, -, -, -, Pre, ⟨Post, _⟩, _, _⟩ := handleDepositCollateral_complete hB hPol w.hProgNe2022 hRun
+    exact keep_of_pflPost Pre Post
 
 theorem keep_withdrawCollateral (w : TypedWorld) : Keeps w .withdrawCollateral := by
   intro c c' hStep
   cases hStep with
   | live _ _ metas signers ix hCpi sPost hB hPol _ _ hRun _ =>
-    obtain ⟨b, -, -, -, -, -, Pre, ⟨Post, _⟩, _, _⟩ :=
-      handleWithdrawCollateral_complete hB hPol w.hProgNe2022 hRun
-    apply keep_of_postGen Pre Post
-    intro a b' _ _ _ hb hmb
-    obtain ⟨a', lookup, _, size, _⟩ := Post.stateCommit
-    have hEq : a' = b' := Option.some.inj (lookup.symm.trans hb)
-    subst hEq
-    exact absurd hmb (not_mkt (size.trans Pre.stSize))
+    obtain ⟨_, -, -, -, -, -, Pre, ⟨Post, _⟩, _, _⟩ := handleWithdrawCollateral_complete hB hPol w.hProgNe2022 hRun
+    exact keep_of_pflPost Pre Post
 
 theorem keep_depositInsurance (w : TypedWorld) : Keeps w .depositInsurance := by
   intro c c' hStep
@@ -588,7 +565,7 @@ private theorem o13Rest_qoracle {d m p : Ptr} (pf : PFrame d m p) {i : UInt64} (
         | dsimp only)
     · omega
   unfold TypedTradeWire1.o13Rest at h
-  rcases TypedTradeWire1.dmp_ifRun h with ⟨hLong, h⟩ | ⟨hLong, h⟩
+  rcases TypedTradeWire1.dmp_ifRun h with ⟨_, h⟩ | ⟨_, h⟩
   · obtain ⟨_, sMid, hClose, hRest⟩ := (bind_ok_iff ..).mp h
     have h1 := IdK.run (close_oracle_idk pf true rawB wd) (fun _ => hSp.mono (by omega)) hClose
     have h2 := IdK.run hTail (fun _ => StackStep.room_after (hSp.mono (by omega)) h1.1) hRest
