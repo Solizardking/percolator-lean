@@ -70,8 +70,10 @@ theorem authentic_linked_insWithdraw_step {w : TypedWorld} {t : Tracking w} {met
     let c' := commitTx s1.chain metas sg post
     w.Inv c' ∧ w.Frozen s1.chain c' ∧
     ∃ s2 : Snapshot t, s2.chain = c' ∧ (mktOf s2.nav.market).dex = w.dexKey ∧
-      s2.nav.Good ∧ PoolNavEdgeFacts t.cap s1.nav s2.nav :=
-  authentic_linked_withdraw_step false s1 env hInv hDex hGood bounds hAuth hLen hOp hPool0 hRetain hDisp
+      s2.nav.Good ∧ PoolNavEdgeFacts t.cap s1.nav s2.nav := by
+  obtain ⟨hI, hF, s2, hC, hD, hG, hE, _⟩ :=
+    authentic_linked_withdraw_step false s1 env hInv hDex hGood bounds hAuth hLen hOp hPool0 hRetain hDisp
+  exact ⟨hI, hF, s2, hC, hD, hG, hE⟩
 
 /-- Committed-mode authentic buffer withdrawal (`op = 2`, `kind = 1`) on `serializeLinkedCoreTx`. -/
 theorem authentic_linked_bufWithdraw_step {w : TypedWorld} {t : Tracking w} {metas : List TxAccMeta}
@@ -88,8 +90,10 @@ theorem authentic_linked_bufWithdraw_step {w : TypedWorld} {t : Tracking w} {met
     let c' := commitTx s1.chain metas sg post
     w.Inv c' ∧ w.Frozen s1.chain c' ∧
     ∃ s2 : Snapshot t, s2.chain = c' ∧ (mktOf s2.nav.market).dex = w.dexKey ∧
-      s2.nav.Good ∧ PoolNavEdgeFacts t.cap s1.nav s2.nav :=
-  authentic_linked_withdraw_step true s1 env hInv hDex hGood bounds hAuth hLen hOp hPool0 hRetain hDisp
+      s2.nav.Good ∧ PoolNavEdgeFacts t.cap s1.nav s2.nav := by
+  obtain ⟨hI, hF, s2, hC, hD, hG, hE, _⟩ :=
+    authentic_linked_withdraw_step true s1 env hInv hDex hGood bounds hAuth hLen hOp hPool0 hRetain hDisp
+  exact ⟨hI, hF, s2, hC, hD, hG, hE⟩
 
 #print axioms authentic_linked_insDeposit_step
 #print axioms authentic_linked_bufDeposit_step

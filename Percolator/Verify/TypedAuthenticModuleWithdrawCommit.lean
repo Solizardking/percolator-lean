@@ -36,7 +36,7 @@ theorem authentic_linked_withdraw_step {w : TypedWorld} {t : Tracking w} {metas 
     let c' := commitTx s1.chain metas sg post
     w.Inv c' ∧ w.Frozen s1.chain c' ∧
     ∃ s2 : Snapshot t, s2.chain = c' ∧ (mktOf s2.nav.market).dex = w.dexKey ∧
-      s2.nav.Good ∧ PoolNavEdgeFacts t.cap s1.nav s2.nav := by
+      s2.nav.Good ∧ WdPostFacts isBuf s1 s2 := by
   intro c'
   let c := s1.chain
   let s := serializeLinkedCoreTx w.progId c metas sg ix t.moduleId hCpi

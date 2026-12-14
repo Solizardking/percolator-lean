@@ -69,7 +69,7 @@ theorem wd_zero_pay_step {w : TypedWorld} {t : Tracking w} {metas : List TxAccMe
     let c' := commitTx s1.chain metas sg written
     w.Inv c' ∧ w.Frozen s1.chain c' ∧
     ∃ s2 : Snapshot t, s2.chain = c' ∧ (mktOf s2.nav.market).dex = w.dexKey ∧
-      s2.nav.Good ∧ PoolNavEdgeFacts t.cap s1.nav s2.nav := by
+      s2.nav.Good ∧ WdPostFacts isBuf s1 s2 := by
   intro c'
   let poolKey := if isBuf then t.bufPool else t.insPool
   let otherKey := if isBuf then t.insPool else t.bufPool

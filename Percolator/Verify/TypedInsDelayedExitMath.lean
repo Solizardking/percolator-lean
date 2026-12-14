@@ -179,8 +179,7 @@ private theorem step_facts_unmatured {w : TypedWorld} {t : Tracking w} {rInsKey 
       fun _ => by rw [hBufEq]
                   exact Nat.le_refl _⟩
   | insLiquidityLinked exec counters ro =>
-    have hBufEq := ins_commit_derives_buf_eq exec.commit exec.bufRO exec.mktBufEq counters
-    obtain ⟨goodB, hTr, hRat⟩ := exec.insStep_and_ratio good hBufEq
+    obtain ⟨goodB, hBufEq, hTr, hRat⟩ := exec.insStep_and_ratio good counters
     exact ⟨goodB, exec.commit ▸ receipt_readOnly_frame _ _ _ _ (fun m hm hw => (ro m hm hw).1),
       exec.commit ▸ receipt_readOnly_frame _ _ _ _ (fun m hm hw => (ro m hm hw).2),
       exec.commit ▸ UInt64.le_refl _, hTr, fun _ _ _ => hRat, fun _ => hBufEq ▸ Nat.le_refl _⟩

@@ -1,4 +1,5 @@
 import Percolator.Verify.TypedInsQueueNiOppWd
+import Percolator.Verify.TypedAuthenticModuleWithdrawCommit
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -17,6 +18,8 @@ open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedInsuranceSpe
 open Percolator.Verify.TypedModuleMathAndIns Percolator.Verify.TypedBufferNavAndBounty
 open Percolator.Verify.TypedCorePoolNavComplete Percolator.Verify.TypedCorePoolHistoryProjection
 open Percolator.Verify.TypedInsQueueNiOppDep Percolator.Verify.TypedInsQueueNiOppWd
+open Percolator.Verify.TypedAgavePoolTrace Percolator.Verify.TypedAuthenticCoreReplayPrims
+open Percolator.Verify.TypedAuthenticModuleWdPost Percolator.Verify.TypedAuthenticModuleWithdrawCommit
 
 private theorem commit_mkt_byte_eq {w : TypedWorld} {t : Tracking w} {a b : Snapshot t}
     {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
@@ -149,96 +152,89 @@ theorem bufLiquidity_derives_mktInsEq {w : TypedWorld} {t : Tracking w} {a b : S
       (by omega) (Or.inl (by omega))
   · exact byOff MktOff.status.toNat (by decide) (by decide)
 
-/-- Linked-Core (committed-mode CPI) compiled insurance withdrawal step evidence, deriving
-    opposite-pool market buffer preservation directly from `handleWithdraw_opp_byte`. -/
+/-- Linked-Core (committed-mode CPI) compiled `InsuranceModule.dispatch` Op 2 withdrawal step
+    evidence, deriving opposite-pool preservation and all economic postconditions directly from
+    `authentic_linked_withdraw_step`. -/
 structure LinkedInsWithdrawExec {w : TypedWorld} (t : Tracking w) (a b : Snapshot t) where
   metas : List TxAccMeta
   sg : List Pubkey
   ix : ByteArray
   hCpi : VerifyCpiHandler
   post : SvmState
-  v : InsLiquidityAccounts
-  burn : Nat
-  pay : Nat
+  env : ModuleEnv w t
+  hInv : w.Inv a.chain
+  hDex : (mktOf a.nav.market).dex = w.dexKey
   bounds : AgaveTxBounds a.chain metas sg ix
   authentic : AuthenticCpi w hCpi
+  hLen : 1 ≤ ix.size
+  hOp : byteArrayRead ix 0 = 2
+  hPool0 : metas.head?.map TxAccMeta.key = some t.insPool
+  hRetain : ∀ p, a.chain.accts t.insPool = some p →
+    (byteArrayReadU64 ix 1).toNat < (byteArrayReadU64 p.data InsPoolOff.totalShares.toNat).toNat
+  hDisp : InsuranceModule.dispatch ACC_MEM_LO
+    (serializeLinkedCoreTx w.progId a.chain metas sg ix t.moduleId hCpi) = .ok () post
   commit : b.chain = commitTx a.chain metas sg post
-  hKind : peekPoolKind ACC_MEM_LO
-    { serializeTxWithCpi a.chain metas sg ix t.moduleId hCpi with
-      linkedCalleeProgs := [pubkeyToBytes w.progId] } =
-    .ok 0 { serializeTxWithCpi a.chain metas sg ix t.moduleId hCpi with
-      linkedCalleeProgs := [pubkeyToBytes w.progId] }
-  hRun : handleWithdraw ACC_MEM_LO
-    { serializeTxWithCpi a.chain metas sg ix t.moduleId hCpi with
-      linkedCalleeProgs := [pubkeyToBytes w.progId] } = .ok () post
-  hParse : v.Parsed ACC_MEM_LO
-    { serializeTxWithCpi a.chain metas sg ix t.moduleId hCpi with
-      linkedCalleeProgs := [pubkeyToBytes w.progId] }
-  hCore : accKey { serializeTxWithCpi a.chain metas sg ix t.moduleId hCpi with
-      linkedCalleeProgs := [pubkeyToBytes w.progId] } v.core = w.progId
-  hMkt : accKey { serializeTxWithCpi a.chain metas sg ix t.moduleId hCpi with
-      linkedCalleeProgs := [pubkeyToBytes w.progId] } v.market = t.key
-  hMktLen : MktOff.size.toNat ≤
-    ({ serializeTxWithCpi a.chain metas sg ix t.moduleId hCpi with
-      linkedCalleeProgs := [pubkeyToBytes w.progId] }.readU64
-      (v.market + ABI.accDataLenOffset)).toNat
-  hBurnLt : burn < a.nav.insuranceShares
-  hPayLe : pay ≤ burn * (acctMktInsurance a.nav.market).toNat / a.nav.insuranceShares
-  hCashPost : (acctMktInsurance b.nav.market).toNat = (acctMktInsurance a.nav.market).toNat - pay
-  hFrontPost : acctMktInsFronted b.nav.market = acctMktInsFronted a.nav.market
-  hStatusPost : acctMktStatus b.nav.market = acctMktStatus a.nav.market
-  hSharesPost : b.nav.insuranceShares = a.nav.insuranceShares - burn
-  bufRO : ∀ m ∈ metas, m.isWritable = true → m.key ≠ t.bufPool
 
 /-- Derived opposite-pool market buffer preservation for a linked-Core insurance withdrawal. -/
 theorem LinkedInsWithdrawExec.mktBufEq {w : TypedWorld} {t : Tracking w} {a b : Snapshot t}
-    (e : LinkedInsWithdrawExec t a b) :
+    (e : LinkedInsWithdrawExec t a b) (good : a.nav.Good) :
     acctMktBuffer b.nav.market = acctMktBuffer a.nav.market := by
-  unfold acctMktBuffer
-  apply byteArrayReadU64_eq_of_bytes
-  intro k hk
-  have hBufFit : MktOff.buffer.toNat + 8 ≤ MktOff.size.toNat := by decide
-  have hDisjIB : MktOff.insurance.toNat + 8 ≤ MktOff.buffer.toNat := by decide
-  have hbFit : MktOff.buffer.toNat + k < MktOff.size.toNat := by omega
-  have hbDisj : MktOff.buffer.toNat + k < MktOff.insurance.toNat ∨
-      MktOff.insurance.toNat + 8 ≤ MktOff.buffer.toNat + k := Or.inr (by omega)
-  obtain ⟨h4, hNd4, hSlot4, hByte⟩ :=
-    handleWithdraw_opp_byte (isBuf := false) e.bounds e.authentic e.hKind e.hRun e.hParse e.hCore
-      e.hMktLen hbFit hbDisj
-  exact commit_mkt_byte_eq (hCpi := e.hCpi) e.bounds e.commit h4 hNd4 hSlot4 e.hMkt hbFit hByte
+  obtain ⟨_, _, s2, hCh, _, _, _, hInsExtra⟩ :=
+    authentic_linked_withdraw_step false a e.env e.hInv e.hDex good e.bounds e.authentic
+      e.hLen e.hOp e.hPool0 e.hRetain e.hDisp
+  have hChEq : b.chain = s2.chain := e.commit.trans hCh.symm
+  have hMktEq : b.nav.market = s2.nav.market :=
+    Option.some.inj (b.bound.market.symm.trans
+      ((congrArg (fun c => c.accts t.key) hChEq).trans s2.bound.market))
+  apply UInt64.toNat_inj.mp
+  rw [hMktEq, ← s2.bound.cash, (hInsExtra rfl).2, a.bound.cash]
 
-/-- Pool-step, NAV-goodness, and live-cash ratio preservation for a linked-Core withdrawal. -/
+/-- Pool-step, buffer preservation, NAV-goodness, and live-cash ratio preservation for a
+linked-Core compiled `InsuranceModule.dispatch` Op 2 withdrawal. -/
 theorem LinkedInsWithdrawExec.insStep_and_ratio {w : TypedWorld} {t : Tracking w} {a b : Snapshot t}
-    (e : LinkedInsWithdrawExec t a b) (good : a.nav.Good) (hBufEq : b.nav.buffer = a.nav.buffer) :
+    (e : LinkedInsWithdrawExec t a b) (good : a.nav.Good)
+    (counters : b.nav.buffer.cumIn = a.nav.buffer.cumIn ∧
+      b.nav.buffer.cumOut = a.nav.buffer.cumOut ∧
+      b.nav.buffer.cumCharged = a.nav.buffer.cumCharged) :
     b.nav.Good ∧
+    b.nav.buffer = a.nav.buffer ∧
     InsPoolTrace t.cap a.nav.insurance b.nav.insurance ∧
     (acctMktInsurance a.nav.market).toNat * b.nav.insuranceShares ≤
       (acctMktInsurance b.nav.market).toNat * a.nav.insuranceShares := by
-  have hGoodB : b.nav.Good :=
-    ⟨fun hR => e.hFrontPost ▸ good.1 (e.hStatusPost ▸ hR), b.bound.cash,
-      by have := e.hBurnLt
-         have := e.hSharesPost
-         omega,
-      hBufEq ▸ good.2.2.2⟩
-  have hStep : InsPoolStep t.cap a.nav.insurance b.nav.insurance := by
-    unfold PoolNavState.insurance
-    rw [e.hCashPost, e.hFrontPost, e.hSharesPost, e.hStatusPost]
-    exact .withdraw _ _ _ e.burn e.pay _ e.hBurnLt e.hPayLe
-  have hRatio : (acctMktInsurance a.nav.market).toNat * b.nav.insuranceShares ≤
-      (acctMktInsurance b.nav.market).toNat * a.nav.insuranceShares := by
-    rw [e.hCashPost, e.hSharesPost]
-    have hMul : e.pay * a.nav.insuranceShares ≤
-        e.burn * (acctMktInsurance a.nav.market).toNat :=
-      Nat.le_trans (Nat.mul_le_mul_right _ e.hPayLe) (Nat.div_mul_le_self _ _)
-    have hDist1 : (acctMktInsurance a.nav.market).toNat * (a.nav.insuranceShares - e.burn) =
-        (acctMktInsurance a.nav.market).toNat * a.nav.insuranceShares -
-          (acctMktInsurance a.nav.market).toNat * e.burn := Nat.mul_sub_left_distrib ..
-    have hDist2 : ((acctMktInsurance a.nav.market).toNat - e.pay) * a.nav.insuranceShares =
-        (acctMktInsurance a.nav.market).toNat * a.nav.insuranceShares -
-          e.pay * a.nav.insuranceShares := Nat.mul_sub_right_distrib ..
-    rw [hDist1, hDist2, Nat.mul_comm (acctMktInsurance a.nav.market).toNat e.burn]
-    exact Nat.sub_le_sub_left hMul _
-  exact ⟨hGoodB, .single hStep, hRatio⟩
+  obtain ⟨_, _, s2, hCh, _, hGood2, hEdge, hInsExtra⟩ :=
+    authentic_linked_withdraw_step false a e.env e.hInv e.hDex good e.bounds e.authentic
+      e.hLen e.hOp e.hPool0 e.hRetain e.hDisp
+  obtain ⟨hRatio2, hBuf2⟩ := hInsExtra rfl
+  have hChEq : b.chain = s2.chain := e.commit.trans hCh.symm
+  have hMktEq : b.nav.market = s2.nav.market :=
+    Option.some.inj (b.bound.market.symm.trans
+      ((congrArg (fun c => c.accts t.key) hChEq).trans s2.bound.market))
+  have hInsShEq : b.nav.insuranceShares = s2.nav.insuranceShares := by
+    obtain ⟨pB, hpB, _, _, _, _, _, _, hShB⟩ := b.bound.insurancePool
+    obtain ⟨p2, hp2, _, _, _, _, _, _, hSh2⟩ := s2.bound.insurancePool
+    have hpEq := Option.some.inj (hpB.symm.trans
+      ((congrArg (fun c => c.accts t.insPool) hChEq).trans hp2))
+    rw [← hShB, hpEq, hSh2]
+  have hBufShEq : b.nav.buffer.totalShares = s2.nav.buffer.totalShares := by
+    obtain ⟨pB, hpB, _, _, _, _, _, _, hShB⟩ := b.bound.bufferPool
+    obtain ⟨p2, hp2, _, _, _, _, _, _, hSh2⟩ := s2.bound.bufferPool
+    have hpEq := Option.some.inj (hpB.symm.trans
+      ((congrArg (fun c => c.accts t.bufPool) hChEq).trans hp2))
+    rw [← hShB, hpEq, hSh2]
+  have hBufEq : b.nav.buffer = a.nav.buffer := by
+    have hCashB : b.nav.buffer.cash = a.nav.buffer.cash := by
+      rw [b.bound.cash, hMktEq, ← s2.bound.cash, hBuf2]
+    have hShB : b.nav.buffer.totalShares = a.nav.buffer.totalShares := by
+      rw [hBufShEq, hBuf2]
+    cases hb : b.nav.buffer
+    cases ha : a.nav.buffer
+    simp_all only
+  have hNavEq : b.nav = s2.nav := by
+    have hBS2 : b.nav.buffer = s2.nav.buffer := hBufEq.trans hBuf2.symm
+    cases hb : b.nav
+    cases h2 : s2.nav
+    simp_all only
+  exact ⟨hNavEq ▸ hGood2, hBufEq, hNavEq ▸ hEdge.1, hNavEq ▸ hRatio2⟩
 
 #print axioms insLiquidity_derives_mktBufEq
 #print axioms bufLiquidity_derives_mktInsEq

@@ -134,6 +134,15 @@ theorem ten_slot_wd_mkt_spans {coreId modId : Pubkey} {c : Chain} {metas : List 
     rw [u64_add_toNat_noWrap (by omega), hD4]
   exact ⟨⟨by omega, by omega⟩, ⟨by omega, by omega⟩, ⟨by omega, by omega⟩⟩
 
+/-- Extended withdraw post-state facts: `PoolNavEdgeFacts` plus for insurance withdrawals
+(`isBuf = false`), the exact live-cash ratio `I0 * S1 ≤ I1 * S0` and unchanged buffer state. -/
+abbrev WdPostFacts {w : TypedWorld} {t : Tracking w} (isBuf : Bool) (s1 s2 : Snapshot t) : Prop :=
+  PoolNavEdgeFacts t.cap s1.nav s2.nav ∧
+    (isBuf = false →
+      (acctMktInsurance s1.nav.market).toNat * s2.nav.insuranceShares ≤
+        (acctMktInsurance s2.nav.market).toNat * s1.nav.insuranceShares ∧
+      s2.nav.buffer = s1.nav.buffer)
+
 theorem wd_build_post {w : TypedWorld} {t : Tracking w} {c' : Chain}
     {mPost : ChainAcct} {burn pay newTot : UInt64} (isBuf : Bool) (s1 : Snapshot t)
     (hGood : s1.nav.Good) (hDex : (mktOf s1.nav.market).dex = w.dexKey)
@@ -151,7 +160,7 @@ theorem wd_build_post {w : TypedWorld} {t : Tracking w} {c' : Chain}
     (hInsPb : PoolBound t c' t.insPool 0 mPost (if isBuf then s1.nav.insuranceShares else newTot.toNat))
     (hBufPb : PoolBound t c' t.bufPool 1 mPost (if isBuf then newTot.toNat else s1.nav.buffer.totalShares)) :
     ∃ s2 : Snapshot t, s2.chain = c' ∧ (mktOf s2.nav.market).dex = w.dexKey ∧
-      s2.nav.Good ∧ PoolNavEdgeFacts t.cap s1.nav s2.nav := by
+      s2.nav.Good ∧ WdPostFacts isBuf s1 s2 := by
   let insVal : UInt64 := if isBuf then (mktOf s1.nav.market).insurance
     else (mktOf s1.nav.market).insurance - pay
   let bufVal : UInt64 := if isBuf then (mktOf s1.nav.market).buffer - pay
@@ -180,12 +189,26 @@ theorem wd_build_post {w : TypedWorld} {t : Tracking w} {c' : Chain}
       dsimp only [s2, nav2]
       rw [hInsSub, hFr2, hSt2, hNewTot]
       exact .withdraw _ _ _ burn.toNat pay.toNat _ hBurnLt hPayBound
+    have hRatio : (acctMktInsurance s1.nav.market).toNat * newTot.toNat ≤
+        (acctMktInsurance mPost).toNat * s1.nav.insuranceShares := by
+      rw [hInsSub, hNewTot]
+      have hMul : pay.toNat * s1.nav.insuranceShares ≤
+          burn.toNat * (acctMktInsurance s1.nav.market).toNat :=
+        Nat.le_trans (Nat.mul_le_mul_right _ hPayBound) (Nat.div_mul_le_self _ _)
+      have hDist1 : (acctMktInsurance s1.nav.market).toNat * (s1.nav.insuranceShares - burn.toNat) =
+          (acctMktInsurance s1.nav.market).toNat * s1.nav.insuranceShares -
+            (acctMktInsurance s1.nav.market).toNat * burn.toNat := Nat.mul_sub_left_distrib ..
+      have hDist2 : ((acctMktInsurance s1.nav.market).toNat - pay.toNat) * s1.nav.insuranceShares =
+          (acctMktInsurance s1.nav.market).toNat * s1.nav.insuranceShares -
+            pay.toNat * s1.nav.insuranceShares := Nat.mul_sub_right_distrib ..
+      rw [hDist1, hDist2, Nat.mul_comm (acctMktInsurance s1.nav.market).toNat burn.toNat]
+      exact Nat.sub_le_sub_left hMul _
     refine ⟨s2, rfl, hDex2, ⟨hZero2, hCash2, by
         change 0 < newTot.toNat
         omega, hGood.2.2.2⟩,
-      .single hStep, .refl _, fun _ => Nat.le_refl _, fun hLt => by
+      ⟨.single hStep, .refl _, fun _ => Nat.le_refl _, fun hLt => by
         rw [hFr2] at hLt
-        omega⟩
+        omega⟩, fun _ => ⟨hRatio, rfl⟩⟩
   | true =>
     simp only [↓reduceIte] at hPayLeCash hBurnLt hNewTot hPayBound hInsPb hBufPb
     have hBufSub : (acctMktBuffer mPost).toNat = s1.nav.buffer.cash - pay.toNat :=
@@ -224,9 +247,9 @@ theorem wd_build_post {w : TypedWorld} {t : Tracking w} {c' : Chain}
     refine ⟨s2, rfl, hDex2, ⟨hZero2, hBufSub.symm, hGood.2.2.1, by
         change 0 < newTot.toNat
         omega⟩,
-      hInsEq.symm ▸ .refl _, .step (.refl _) hBufSt, fun _ => hFair, fun hLt => by
+      ⟨hInsEq.symm ▸ .refl _, .step (.refl _) hBufSt, fun _ => hFair, fun hLt => by
         rw [hFr2] at hLt
-        omega⟩
+        omega⟩, fun h => Bool.noConfusion h⟩
 
 #print axioms poolWithdrawOp_kind
 #print axioms poolCashOff_kind
