@@ -53,6 +53,13 @@ theorem activeLegCount_eq_zero {s : SvmState} {p : Ptr} (h : legFlatAll s p) :
   have ha := (h (UInt64.ofNat j) hj8).1
   simp [ha]
 
+private theorem legPtrAt_toNat {p j : Ptr} (hp : p.toNat + PflOff.size.toNat < 2 ^ 64)
+    (hj : j.toNat < 8) : (legPtrAt p j).toNat = p.toNat + 144 + j.toNat * 104 := by
+  have hsz : PflOff.size.toNat = 976 := rfl
+  change (p + 144 + j * 104).toNat = _
+  simp only [UInt64.toNat_add, UInt64.toNat_mul, UInt64.reduceToNat]
+  omega
+
 theorem legFlatAll_of_mem_zero {s : SvmState} {p : Ptr} (hp : p.toNat + PflOff.size.toNat < 2 ^ 64)
     (hzero : ∀ x : UInt64, inSpan p PflOff.size x → p.toNat + 4 ≤ x.toNat → s.mem x = 0)
     (hfit : ∀ j : UInt64, j.toNat < 8 →
@@ -62,26 +69,17 @@ theorem legFlatAll_of_mem_zero {s : SvmState} {p : Ptr} (hp : p.toNat + PflOff.s
   intro j hj
   obtain ⟨h0, h1, h4⟩ := hfit j hj
   have hsz : PflOff.size.toNat = 976 := rfl
-  have hleg : (legPtrAt p j).toNat = p.toNat + 144 + j.toNat * 104 := by
-    change (p + 144 + j * 104).toNat = _
-    simp only [UInt64.toNat_add, UInt64.toNat_mul, UInt64.reduceToNat]
-    omega
-  constructor
-  · have e : (Leg.read s (legPtrAt p j)).active = s.readU8 (legPtrAt p j) := by
-      simp [Leg.read]
+  have hleg := legPtrAt_toNat hp hj
+  refine ⟨?_, ?_⟩
+  · have e : (Leg.read s (legPtrAt p j)).active = s.readU8 (legPtrAt p j) := by simp [Leg.read]
+    exact e ▸ hzero (legPtrAt p j) h0 h4
+  · have e : (Leg.read s (legPtrAt p j)).side = s.readU8 (legPtrAt p j + 1) := by simp [Leg.read]
+    have h1n : (1 : UInt64).toNat = 1 := rfl
+    have hb : (legPtrAt p j).toNat + (1 : UInt64).toNat < 2 ^ 64 := by omega
     rw [e]
-    exact hzero (legPtrAt p j) h0 h4
-  · have e : (Leg.read s (legPtrAt p j)).side = s.readU8 (legPtrAt p j + 1) := by
-      simp [Leg.read]
-    rw [e]
-    have h41 : p.toNat + 4 ≤ (legPtrAt p j + 1).toNat := by
-      have h1n : (1 : UInt64).toNat = 1 := rfl
-      have hb : (legPtrAt p j).toNat + (1 : UInt64).toNat < 2 ^ 64 := by
-        rw [hleg, h1n]
-        omega
+    exact hzero (legPtrAt p j + 1) h1 (by
       rw [u64_add_toNat_noWrap hb, h1n, hleg]
-      omega
-    exact hzero (legPtrAt p j + 1) h1 h41
+      omega)
 
 private theorem via {α β : Type} {act : SolanaM α} {f : α → SolanaM β} {s t : SvmState} {r : β}
     {P : α → SvmState → Prop} (run : (act >>= f) s = .ok r t)
@@ -90,21 +88,114 @@ private theorem via {α β : Type} {act : SolanaM α} {f : α → SolanaM β} {s
   let ⟨v, u, ok, next⟩ := (bind_ok_iff ..).mp run
   ⟨v, u, spec ok, next⟩
 
-private theorem fieldFrame {s t : SvmState} {base size off width : UInt64}
-    (hv : SpanValid base size) (fit : off.toNat + width.toNat ≤ size.toNat)
-    (h : StructMemWrites base [⟨off, width⟩] s t) :
-    MemStackOr s t (inSpan base size) :=
-  MemStackOr.weaken (fun _ => Core.Kernels.Specs.inFieldSpans_inSpan hv
-    (fun _ member => List.mem_singleton.mp member ▸ fit)) h
+private theorem zero_and_magic_post {data size : Ptr} {s s0 s1 : SvmState}
+    (hv : SpanValid data size) (fit : (0 : UInt64).toNat + 4 ≤ size.toNat)
+    (hdiv : (size >>> 3).toNat * 8 = size.toNat)
+    (hzero : zeroWordsRun data (size >>> 3) s = .ok () s0)
+    (hmagic : PortfolioHeader.set_magic data MAGIC_CLOSED s0 = .ok () s1) :
+    MemStackOr s s1 (inSpan data size) ∧ s1.readU32 data = MAGIC_CLOSED ∧
+    (∀ x : UInt64, inSpan data size x → data.toNat + 4 ≤ x.toNat → s1.mem x = 0) := by
+  have h4 : (4 : UInt64).toNat = 4 := rfl
+  have h0 : (0 : UInt64).toNat = 0 := rfl
+  have hv2 := hv.2
+  have hDiv : (0 : UInt64).toNat + (size >>> 3).toNat * 8 ≤ size.toNat := by
+    rw [h0, Nat.zero_add, UInt64.toNat_shiftRight, Nat.shiftRight_eq_div_pow]
+    exact Nat.div_mul_le_self _ 8
+  have hnw4 : (data + 0).toNat + 4 ≤ 2 ^ 64 := by
+    rw [u64_add_0]
+    omega
+  have hs1 : s1 = s0.writeU32 (data + 0) MAGIC_CLOSED := (storeU32_ok_iff ..).mp hmagic
+  have f0 := zeroWords_memStackOr_span hv hDiv hzero
+  have f1 : MemStackOr s0 s1 (inSpan data size) := hs1 ▸ (memStackOr_writeU32 MAGIC_CLOSED hnw4).weaken
+    fun x hx => by
+      unfold inSpan at hx ⊢
+      rw [u64_add_0] at hx
+      omega
+  have hZ := (CPI.zeroWords_exact data 0 (size >>> 3) s s0 (by omega) hzero).2.1
+  refine ⟨f0.trans_same f1, hs1 ▸ by simpa only [u64_add_0] using readU32_writeU32_same s0 (data + 0) MAGIC_CLOSED,
+    fun x hx hx4 => ?_⟩
+  rw [hs1, mem_writeU32_outside _ _ _ _ hnw4 (by
+    intro hin
+    unfold inSpan at hin
+    rw [u64_add_0] at hin
+    omega)]
+  exact hZ x (by omega) (by
+    rw [h0, hdiv]
+    exact hx.2)
 
-private theorem slotDirtyOf {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey}
-    {ix : ByteArray} {p : Pubkey} {k : Nat} (b : TxSlotBundle c metas sg ix p k)
-    {i : Fin k} (ni : b.nonDup i = true) {sz : UInt64}
-    (hsz : sz.toNat ≤ (b.acct i).data.size) {x : UInt64}
-    (hx : inSpan (b.dataPtr i.val) sz x) :
-    b.inDirtyDataSlots [i.val] x :=
-  ⟨i, List.mem_singleton_self _, ni, hx.1,
-    Nat.lt_of_lt_of_le hx.2 (Nat.add_le_add_left (Nat.le_trans hsz (Nat.le_add_right _ _)) _)⟩
+private theorem close_two_lams_post {data size lamD lamA vD vA : Ptr} {s s1 t2 t : SvmState}
+    (hv : SpanValid data size) (fit : (0 : UInt64).toNat + 4 ≤ size.toNat)
+    (hpre : MemStackOr s s1 (inSpan data size) ∧ s1.readU32 data = MAGIC_CLOSED ∧
+      (∀ x : UInt64, inSpan data size x → data.toNat + 4 ≤ x.toNat → s1.mem x = 0))
+    (hnwD : lamD.toNat + 8 ≤ 2 ^ 64) (hnwA : lamA.toNat + 8 ≤ 2 ^ 64)
+    (hdD : ∀ x : UInt64, inSpan data size x → ¬ inSpan lamD 8 x)
+    (hdA : ∀ x : UInt64, inSpan data size x → ¬ inSpan lamA 8 x)
+    (ht2 : t2 = s1.writeU64 lamD vD) (ht : t = t2.writeU64 lamA vA) :
+    MemStackOr s t (fun x => inSpan data size x ∨ inSpan lamD 8 x ∨ inSpan lamA 8 x) ∧
+    t.readU32 data = MAGIC_CLOSED ∧
+    (∀ x : UInt64, inSpan data size x → data.toNat + 4 ≤ x.toNat → t.mem x = 0) := by
+  have hlam : MemStackOr s1 t (fun x => inSpan lamD 8 x ∨ inSpan lamA 8 x) :=
+    (ht2 ▸ memStackOr_writeU64 vD hnwD).trans_union (ht ▸ memStackOr_writeU64 vA hnwA)
+  have h4 : (4 : UInt64).toNat = 4 := rfl
+  have hdisj4 : ∀ x : UInt64, inSpan (data + 0) 4 x → ¬ (inSpan lamD 8 x ∨ inSpan lamA 8 x) := by
+    intro x hx hw
+    rw [u64_add_0] at hx
+    have hx' : inSpan data size x := by
+      unfold inSpan at hx ⊢
+      omega
+    exact hw.elim (hdD x hx') (hdA x hx')
+  have hmag : t.readU32 data = MAGIC_CLOSED := by
+    have h := hlam.readU32_outside hv fit hdisj4
+    rw [u64_add_0] at h
+    exact h.trans hpre.2.1
+  have hzero : ∀ x : UInt64, inSpan data size x → data.toNat + 4 ≤ x.toNat → t.mem x = 0 := by
+    intro x hx hx4
+    rw [← hlam.accMemUnchanged hv (fun x hx hw => hw.elim (hdD x hx) (hdA x hx)) x hx]
+    exact hpre.2.2 x hx hx4
+  exact ⟨hpre.1.trans_union hlam, hmag, hzero⟩
+
+private theorem bundle_slot_span {c metas sg ix p k} (b : TxSlotBundle c metas sg ix p k)
+    {n : Fin k} (nd : b.nonDup n = true) : SpanValid (b.slotPtr n.val) 88 :=
+  FrameAuto.slot_spanValid
+    (FrameAuto.slot_base_span (by simp [FrameAuto.slotSize, ABI.maxPermittedDataIncrease])) nd
+
+private theorem bundle_lam_disj_data {c metas sg ix p k} (b : TxSlotBundle c metas sg ix p k)
+    {i j : Fin k} (ni : b.nonDup i = true) (nj : b.nonDup j = true) (hne : i ≠ j)
+    {size : UInt64} (hsize : size.toNat ≤ (b.acct i).data.size) :
+    (∀ x : UInt64, inSpan (b.dataPtr i.val) size x →
+      ¬ inSpan (b.slotPtr j.val + ABI.accLamportsOffset) 8 x) ∧
+    (∀ x : UInt64, inSpan (b.dataPtr i.val) size x →
+      ¬ inSpan (b.slotPtr i.val + ABI.accLamportsOffset) 8 x) := by
+  have hlam {n : Fin k} (nd : b.nonDup n = true) :
+      (b.slotPtr n.val + ABI.accLamportsOffset).toNat = (b.slotPtr n.val).toNat + 72 := by
+    have h := ((bundle_slot_span b nd).field_noWrap
+      (show ABI.accLamportsOffset.toNat + 8 ≤ (88 : UInt64).toNat by decide)).1
+    have he : ABI.accLamportsOffset.toNat = 72 := rfl
+    rw [he] at h
+    exact h
+  have hiInfo := b.slot_info ni
+  have hdataI : (b.dataPtr i.val).toNat = (b.slotPtr i.val).toNat + 88 :=
+    dataPtr_toNat_of_lt (a := b.slotPtr i.val) (by omega)
+  have hlenI : (UInt64.ofNat (b.acct i).data.size + ABI.maxPermittedDataIncrease).toNat =
+      (b.acct i).data.size + 10240 := by
+    have hM : ABI.maxPermittedDataIncrease.toNat = 10240 := rfl
+    rw [u64_add_toNat_noWrap (by
+      rw [UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by omega), hM]
+      omega), UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by omega), hM]
+  have hdisjJ := (b.disj_hdr (i := j) (j := i) (fun h => hne h.symm) nj ni).2
+  have h88 : (88 : UInt64).toNat = 88 := rfl
+  have h8 : (8 : UInt64).toNat = 8 := rfl
+  refine ⟨fun x hx hjx => ?_, fun x hx hix => ?_⟩
+  · unfold spansDisjoint at hdisjJ
+    rw [h88, hlenI] at hdisjJ
+    unfold inSpan at hx hjx
+    rw [hlam nj, h8] at hjx
+    rcases hdisjJ with h | h
+    · omega
+    · omega
+  · unfold inSpan at hx hix
+    rw [hlam ni, h8] at hix
+    omega
 
 /-- Tail of op 19 with the zeroed-portfolio bytes exposed (`closeTail` plus
 the fact that every byte past the magic word is zero after the close). -/
@@ -126,144 +217,18 @@ theorem closeTailGuard {c metas sg ix p k} (b : TxSlotBundle c metas sg ix p k) 
     t.readU32 (b.dataPtr i.val) = MAGIC_CLOSED ∧
     ∀ x : UInt64, inSpan (b.dataPtr i.val) size x →
       (b.dataPtr i.val).toNat + 4 ≤ x.toNat → t.mem x = 0 := by
+  have hlam := (closeTail b ni nj hne wi wj sz hsize fit hkj run).1
   have hv := b.slot_dataSpanValid_of_eq ni sz
-  have hSpan {n : Fin k} (nd : b.nonDup n = true) : SpanValid (b.slotPtr n.val) 88 :=
-    FrameAuto.slot_spanValid
-      (FrameAuto.slot_base_span (by simp [FrameAuto.slotSize, ABI.maxPermittedDataIncrease])) nd
-  have hiInfo := b.slot_info ni
-  have hjInfo := b.slot_info nj
-  have hlamI : (b.slotPtr i.val + ABI.accLamportsOffset).toNat =
-      (b.slotPtr i.val).toNat + 72 := by
-    have h := ((hSpan ni).field_noWrap
-      (show ABI.accLamportsOffset.toNat + 8 ≤ (88 : UInt64).toNat by decide)).1
-    have he : ABI.accLamportsOffset.toNat = 72 := rfl
-    rw [he] at h
-    exact h
-  have hlamJ : (b.slotPtr j.val + ABI.accLamportsOffset).toNat =
-      (b.slotPtr j.val).toNat + 72 := by
-    have h := ((hSpan nj).field_noWrap
-      (show ABI.accLamportsOffset.toNat + 8 ≤ (88 : UInt64).toNat by decide)).1
-    have he : ABI.accLamportsOffset.toNat = 72 := rfl
-    rw [he] at h
-    exact h
-  have hdataI : (b.dataPtr i.val).toNat = (b.slotPtr i.val).toNat + 88 :=
-    dataPtr_toNat_of_lt (a := b.slotPtr i.val) (by omega)
-  have hlenI : (UInt64.ofNat (b.acct i).data.size +
-        ABI.maxPermittedDataIncrease).toNat =
-      (b.acct i).data.size + 10240 := by
-    have hM : ABI.maxPermittedDataIncrease.toNat = 10240 := rfl
-    rw [u64_add_toNat_noWrap (by
-      rw [UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by omega), hM]
-      omega), UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by omega), hM]
-  have hdisjJ := (b.disj_hdr (i := j) (j := i) (fun h => hne h.symm) nj ni).2
-  have hnotLamJ : ∀ x : UInt64, inSpan (b.dataPtr i.val) size x →
-      ¬ inSpan (b.slotPtr j.val + ABI.accLamportsOffset) 8 x := by
-    intro x hx hjx
-    unfold spansDisjoint at hdisjJ
-    have h88 : (88 : UInt64).toNat = 88 := rfl
-    have h8 : (8 : UInt64).toNat = 8 := rfl
-    rw [h88, hlenI] at hdisjJ
-    unfold inSpan at hx hjx
-    rw [hlamJ] at hjx
-    rw [h8] at hjx
-    rcases hdisjJ with h | h
-    · omega
-    · omega
-  have hnotLamI : ∀ x : UInt64, inSpan (b.dataPtr i.val) size x →
-      ¬ inSpan (b.slotPtr i.val + ABI.accLamportsOffset) 8 x := by
-    intro x hx hix
-    unfold inSpan at hx hix
-    rw [hlamI] at hix
-    have h8 : (8 : UInt64).toNat = 8 := rfl
-    rw [h8] at hix
-    omega
+  have ⟨hnotLamJ, hnotLamI⟩ := bundle_lam_disj_data b ni nj hne hsize
   obtain ⟨⟨⟩, s0, hzero, run⟩ := (bind_ok_iff ..).mp run
   obtain ⟨⟨⟩, s1, hmagic, run⟩ := (bind_ok_iff ..).mp run
-  obtain ⟨magic, w1⟩ := storeU32_at_spec hv fit (hmagic : storeU32 (b.dataPtr i.val) 0
-    MAGIC_CLOSED s0 = .ok () s1)
-  have hDiv : (0 : UInt64).toNat + (size >>> 3).toNat * 8 ≤ size.toNat := by
-    rw [UInt64.toNat_zero, Nat.zero_add, UInt64.toNat_shiftRight, Nat.shiftRight_eq_div_pow]
-    exact Nat.div_mul_le_self _ 8
-  have frameExact : MemStackOr b.sPre s1 (inSpan (b.dataPtr i.val) size) :=
-    (zeroWords_memStackOr_span hv hDiv hzero).trans_same (fieldFrame hv fit w1)
-  have frame := frameExact.weaken fun _ hx => slotDirtyOf b ni hsize hx
-  have readLam {n : Fin k} (nd : b.nonDup n = true) :
-      s1.readU64 (b.slotPtr n.val + ABI.accLamportsOffset) =
-      (b.acct n).lamports := ((b.hdr_unchanged_of_inDirtyDataSlots frame nd).readU64 (hSpan nd)
-    (by decide)).symm.trans (b.slot_info nd).2.2.2.2.2.1
-  have lamSpan {n : Fin k} (nd : b.nonDup n = true) {v : UInt64} {a c : SvmState}
-      (eq : c = a.writeU64 (b.slotPtr n.val + ABI.accLamportsOffset) v) :
-      MemStackOr a c (inSpan (b.slotPtr n.val + ABI.accLamportsOffset) 8) :=
-    fun x hx => eq ▸ mem_writeU64_outside_span a _ x v ((hSpan nd).field_noWrap (by decide)).2.1
-      fun hi => hx (Or.inr hi)
-  have hZ := (CPI.zeroWords_exact _ 0 _ _ s0 (by
-    have h0 : (0 : UInt64).toNat = 0 := rfl
-    rw [h0]
-    have hv2 := hv.2
-    omega) hzero).2.1
-  have hs1eq : s1 = s0.writeU32 (b.dataPtr i.val + 0) MAGIC_CLOSED :=
-    (storeU32_ok_iff ..).mp hmagic
-  have hZero : ∀ x : UInt64, inSpan (b.dataPtr i.val) size x →
-      (b.dataPtr i.val).toNat + 4 ≤ x.toNat → s1.mem x = 0 := by
-    intro x hx hx4
-    have hne : ¬ inSpanNat (b.dataPtr i.val + 0) 4 x := by
-      intro hin
-      rw [u64_add_0] at hin
-      unfold inSpanNat at hin
-      omega
-    have heq : s1.mem x = s0.mem x := by
-      rw [hs1eq]
-      exact mem_writeU32_outside _ _ _ _ (by
-        rw [u64_add_0]
-        have hv2 := hv.2
-        omega) hne
-    rw [heq]
-    apply hZ
-    · have h0 : (0 : UInt64).toNat = 0 := rfl
-      rw [h0]
-      omega
-    · have h0 : (0 : UInt64).toNat = 0 := rfl
-      rw [h0, hdiv]
-      exact hx.2
+  have hpre := zero_and_magic_post hv fit hdiv hzero hmagic
   svm_symexec run
-  have lamFrame : MemStackOr s1 t (fun x =>
-      inSpan (b.slotPtr j.val + ABI.accLamportsOffset) 8 x ∨
-      inSpan (b.slotPtr i.val + ABI.accLamportsOffset) 8 x) :=
-    (lamSpan nj hs1₁).trans_union (lamSpan ni hs1₂)
-  have hmagicT : t.readU32 (b.dataPtr i.val) = MAGIC_CLOSED := by
-    have hdisj : ∀ x : UInt64, inSpan (b.dataPtr i.val + 0) 4 x →
-        ¬ (inSpan (b.slotPtr j.val + ABI.accLamportsOffset) 8 x ∨
-          inSpan (b.slotPtr i.val + ABI.accLamportsOffset) 8 x) := by
-      intro x hx hw
-      rw [u64_add_0] at hx
-      have hx' : inSpan (b.dataPtr i.val) size x := by
-        unfold inSpan at hx ⊢
-        have h4 : (4 : UInt64).toNat = 4 := rfl
-        rw [h4] at hx
-        omega
-      exact hw.elim (hnotLamJ x hx') (hnotLamI x hx')
-    have h := lamFrame.readU32_outside hv fit hdisj
-    rw [u64_add_0] at h
-    exact h.trans (by simpa only [u64_add_0] using magic)
-  have hzeroT : ∀ x : UInt64, inSpan (b.dataPtr i.val) size x →
-      (b.dataPtr i.val).toNat + 4 ≤ x.toNat → t.mem x = 0 := by
-    intro x hx hx4
-    have hUnchanged := lamFrame.accMemUnchanged hv
-      (fun x hx hw => hw.elim (hnotLamJ x hx) (hnotLamI x hx))
-    rw [← hUnchanged x hx]
-    exact hZero x hx hx4
-  refine ⟨?_, frameExact.trans lamFrame, hmagicT, hzeroT⟩
-  subst hkj
-  refine ⟨_, _, commitTx_writable_at_slot c metas sg t wi (Nat.lt_of_lt_of_le i.isLt b.hLen) rfl
-      (b.hNonDup i ni),
-    commitTx_writable_at_slot c metas sg t wj (Nat.lt_of_lt_of_le j.isLt b.hLen) rfl
-      (b.hNonDup j nj), hs1₂ ▸ SvmState.readU64_writeU64_same _ _ _, by
-        change (t.readU64 (b.slotPtr j.val + ABI.accLamportsOffset)).toNat = _
-        rw [hs1₂, readU64_writeU64_disjoint_span s1₁ _ _ 0 ((hSpan ni).field_noWrap (by decide)).2.1
-          ((hSpan nj).field_noWrap (by decide)).2.1 (by svm_disj), hs1₁,
-          SvmState.readU64_writeU64_same, MathAuto.toNat_add_eq ‹_›, readLam ni, readLam nj,
-          Nat.add_comm]
-        rfl⟩
+  have hpost := close_two_lams_post hv fit hpre
+    ((bundle_slot_span b nj).field_noWrap (by decide)).2.1
+    ((bundle_slot_span b ni).field_noWrap (by decide)).2.1
+    hnotLamJ hnotLamI hs1₁ hs1₂
+  exact ⟨hlam, hpost⟩
 
 /-- Exact write footprint of the op 19 tail program `closeProgram`: only the
 portfolio data span and the two lamport spans are ever written. -/
@@ -275,83 +240,52 @@ theorem closeProgram_writesWithin {c metas sg ix p k} (b : TxSlotBundle c metas 
       inSpan (b.slotPtr j.val + ABI.accLamportsOffset) 8 x ∨
       inSpan (b.slotPtr i.val + ABI.accLamportsOffset) 8 x) (closeProgram b i j size) := by
   have hv := b.slot_dataSpanValid_of_eq ni sz
-  have hSpan {n : Fin k} (nd : b.nonDup n = true) : SpanValid (b.slotPtr n.val) 88 :=
-    FrameAuto.slot_spanValid
-      (FrameAuto.slot_base_span (by simp [FrameAuto.slotSize, ABI.maxPermittedDataIncrease])) nd
   have hlamNW {n : Fin k} (nd : b.nonDup n = true) :
       (b.slotPtr n.val + ABI.accLamportsOffset).toNat + 8 ≤ 2 ^ 64 :=
-    ((hSpan nd).field_noWrap (by decide)).2.1
+    ((bundle_slot_span b nd).field_noWrap (by decide)).2.1
   have hdivle : (size >>> 3).toNat * 8 ≤ size.toNat := by
     rw [UInt64.toNat_shiftRight, Nat.shiftRight_eq_div_pow]
     exact Nat.div_mul_le_self _ 8
   have hz : WritesWithin (fun x => inSpan (b.dataPtr i.val) size x ∨
         inSpan (b.slotPtr j.val + ABI.accLamportsOffset) 8 x ∨
         inSpan (b.slotPtr i.val + ABI.accLamportsOffset) 8 x)
-      (zeroWordsRun (b.dataPtr i.val) (size >>> 3)) := by
-    have h := WritesWithin.zeroWords (b.dataPtr i.val) 0 (size >>> 3) (by
-      rw [u64_add_0]
-      have hv2 := hv.2
-      omega) (by
-      have hv2 := hv.2
-      have h0 : (0 : UInt64).toNat = 0 := rfl
+      (zeroWordsRun (b.dataPtr i.val) (size >>> 3)) :=
+    (WritesWithin.zeroWords (b.dataPtr i.val) 0 (size >>> 3)
+      (by
+        rw [u64_add_0]
+        have hv2 := hv.2
+        omega)
+      (by
+        have hv2 := hv.2
+        have h0 : (0 : UInt64).toNat = 0 := rfl
+        omega)).weaken fun x hx => Or.inl (by
+      unfold inSpanNat at hx
+      unfold inSpan
+      rw [u64_add_0] at hx
       omega)
-    refine h.weaken fun x hx => Or.inl ?_
-    unfold inSpanNat at hx
-    unfold inSpan
-    rw [u64_add_0] at hx
-    omega
-  have hvHdr : SpanValid (b.dataPtr i.val) PortfolioHeader.size := by
-    have hiInfo := b.slot_info ni
-    have hdataI : (b.dataPtr i.val).toNat = (b.slotPtr i.val).toNat + 88 :=
-      dataPtr_toNat_of_lt (a := b.slotPtr i.val) (by omega)
-    have hszHdr : PortfolioHeader.size.toNat = 144 := rfl
-    have hM : ABI.maxPermittedDataIncrease.toNat = 10240 := rfl
-    refine ⟨hv.1, by omega⟩
+  have hiInfo := b.slot_info ni
+  have hdataI : (b.dataPtr i.val).toNat = (b.slotPtr i.val).toNat + 88 :=
+    dataPtr_toNat_of_lt (a := b.slotPtr i.val) (by omega)
+  have hszHdr : PortfolioHeader.size.toNat = 144 := rfl
+  have hM : ABI.maxPermittedDataIncrease.toNat = 10240 := rfl
   have hm : WritesWithin (fun x => inSpan (b.dataPtr i.val) size x ∨
         inSpan (b.slotPtr j.val + ABI.accLamportsOffset) 8 x ∨
         inSpan (b.slotPtr i.val + ABI.accLamportsOffset) 8 x)
-      (PortfolioHeader.set_magic (b.dataPtr i.val) MAGIC_CLOSED) := by
-    have hm0 := PortfolioHeader.set_magic_writesWithin_field (b.dataPtr i.val)
-      MAGIC_CLOSED hvHdr
-    refine hm0.weaken fun x hx => Or.inl ?_
-    unfold inSpan at hx ⊢
-    have haddr : (b.dataPtr i.val + PortfolioHeader.magicOff).toNat =
-        (b.dataPtr i.val).toNat := by
-      rw [show PortfolioHeader.magicOff = 0 from rfl, u64_add_0]
-    rw [haddr] at hx
-    have h4 : (4 : UInt64).toNat = 4 := rfl
-    rw [h4] at hx
-    omega
-  have hreadI : WritesWithin (fun x => inSpan (b.dataPtr i.val) size x ∨
-        inSpan (b.slotPtr j.val + ABI.accLamportsOffset) 8 x ∨
-        inSpan (b.slotPtr i.val + ABI.accLamportsOffset) 8 x)
-      (AccountView.lamports (b.slotPtr i.val)) :=
-    WritesWithin.of_pureM_any _ (PureM.lamports _)
-  have hreadJ : WritesWithin (fun x => inSpan (b.dataPtr i.val) size x ∨
-        inSpan (b.slotPtr j.val + ABI.accLamportsOffset) 8 x ∨
-        inSpan (b.slotPtr i.val + ABI.accLamportsOffset) 8 x)
-      (AccountView.lamports (b.slotPtr j.val)) :=
-    WritesWithin.of_pureM_any _ (PureM.lamports _)
-  have hsetJ : ∀ v : UInt64, WritesWithin (fun x => inSpan (b.dataPtr i.val) size x ∨
-        inSpan (b.slotPtr j.val + ABI.accLamportsOffset) 8 x ∨
-        inSpan (b.slotPtr i.val + ABI.accLamportsOffset) 8 x)
-      (AccountView.setLamports (b.slotPtr j.val) v) :=
-    fun v => (WritesWithin.setLamports _ v (hlamNW nj)).weaken
-      fun x hx => Or.inr (Or.inl hx)
-  have hsetI : ∀ v : UInt64, WritesWithin (fun x => inSpan (b.dataPtr i.val) size x ∨
-        inSpan (b.slotPtr j.val + ABI.accLamportsOffset) 8 x ∨
-        inSpan (b.slotPtr i.val + ABI.accLamportsOffset) 8 x)
-      (AccountView.setLamports (b.slotPtr i.val) v) :=
-    fun v => (WritesWithin.setLamports _ v (hlamNW ni)).weaken
-      fun x hx => Or.inr (Or.inr hx)
+      (PortfolioHeader.set_magic (b.dataPtr i.val) MAGIC_CLOSED) :=
+    (PortfolioHeader.set_magic_writesWithin_field (b.dataPtr i.val)
+      MAGIC_CLOSED ⟨hv.1, by omega⟩).weaken fun x hx => Or.inl (by
+        unfold inSpan at hx ⊢
+        rw [show (b.dataPtr i.val + PortfolioHeader.magicOff).toNat = (b.dataPtr i.val).toNat from by
+          rw [show PortfolioHeader.magicOff = 0 from rfl, u64_add_0]] at hx
+        have h4 : (4 : UInt64).toNat = 4 := rfl
+        omega)
   unfold closeProgram
-  refine WritesWithin.bind hz fun _ => ?_
-  refine WritesWithin.bind hm fun _ => ?_
-  refine WritesWithin.bind hreadI fun funds => ?_
-  refine WritesWithin.bind hreadJ fun destFunds => ?_
-  refine WritesWithin.bind (WritesWithin.of_pureM_any _ (PureM.checkedAdd64 _ _)) fun sum => ?_
-  refine WritesWithin.bind (hsetJ sum) fun _ => ?_
-  exact hsetI 0
+  refine WritesWithin.bind hz fun _ => WritesWithin.bind hm fun _ =>
+    WritesWithin.bind (WritesWithin.of_pureM_any _ (PureM.lamports _)) fun _ =>
+    WritesWithin.bind (WritesWithin.of_pureM_any _ (PureM.lamports _)) fun _ =>
+    WritesWithin.bind (WritesWithin.of_pureM_any _ (PureM.checkedAdd64 _ _)) fun sum =>
+    WritesWithin.bind ((WritesWithin.setLamports _ sum (hlamNW nj)).weaken fun _ hx => Or.inr (Or.inl hx))
+      fun _ => (WritesWithin.setLamports _ 0 (hlamNW ni)).weaken fun _ hx => Or.inr (Or.inr hx)
 
 private theorem closeAccount_effect_guards {c metas signers ix p t}
     (bounds : AgaveTxBounds c metas signers ix)
@@ -489,62 +423,6 @@ theorem handleCloseAccount_guard_spec {c metas signers ix p t}
   exact ⟨b, sig, ne, lam, guards, sz, kind, len, fits, wi, wjDest, own, hww, frameT,
     magicT, zeroT⟩
 
-private theorem zw_ok (base : UInt64) : ∀ (k : Nat) (off n : UInt64) (s : SvmState), n.toNat = k →
-    ∃ t, CPI.zeroWords base off n s = .ok () t := by
-  intro k
-  induction k with
-  | zero =>
-    intro off n s hn
-    have hz : n = 0 := UInt64.toNat_inj.mp (by
-      rw [hn]
-      rfl)
-    subst hz
-    exact ⟨s, by
-      rw [CPI.zeroWords]
-      rfl⟩
-  | succ k ih =>
-    intro off n s hn
-    have hne : (n == 0) = false := by
-      rw [beq_eq_false_iff_ne]
-      intro h
-      rw [h] at hn
-      exact Nat.noConfusion hn
-    have h1 : (1 : UInt64).toNat = 1 := rfl
-    have hsub : (n - 1).toNat = k := by
-      rw [u64_sub_toNat_noWrap (a := n) (b := 1) (by omega), h1, hn]
-      omega
-    obtain ⟨t, ht⟩ := ih (off + 8) (n - 1) (s.writeU64 (base + off) 0) hsub
-    refine ⟨t, ?_⟩
-    rw [CPI.zeroWords]
-    simp only [hne, Bool.false_eq_true, ↓reduceDIte, storeU64, rawStoreU64, Bind.bind, SolanaM.bind]
-    exact ht
-
-private theorem zw_ex (base n : UInt64) (s : SvmState) (hv : base.toNat + n.toNat * 8 < 2 ^ 64) :
-    ∃ t, CPI.zeroWords base 0 n s = .ok () t ∧ MemStackOr s t (fun x => inSpan base (n * 8) x) := by
-  obtain ⟨t, ht⟩ := zw_ok base n.toNat 0 n s rfl
-  refine ⟨t, ht, fun x hx => ?_⟩
-  have o := (CPI.zeroWords_exact base 0 n s t (by simpa using hv) ht).2.2
-  have h8 : (n * 8).toNat = n.toNat * 8 := by
-    rw [UInt64.toNat_mul]
-    have e : (8 : UInt64).toNat = 8 := rfl
-    rw [e]
-    exact Nat.mod_eq_of_lt (by omega)
-  have hx' : ¬ (x.toNat < STACK_MEM_HI.toNat ∨ inSpan base (n * 8) x) := hx
-  unfold inSpan at hx'
-  rw [h8] at hx'
-  exact o x (by
-    have h0 : (0 : UInt64).toNat = 0 := rfl
-    rw [h0]
-    omega)
-
-private theorem fr32 {w t : SvmState} {W : Ptr → Prop} (hF : MemStackOr w t W) {a : Ptr} (v : UInt32)
-    (hnw : a.toNat + 4 ≤ 2 ^ 64) (hsub : ∀ x, inSpan a 4 x → W x) : MemStackOr w (t.writeU32 a v) W :=
-  (hF.trans (memStackOr_writeU32 v hnw)).weaken fun x hx => hx.elim id (hsub x)
-
-private theorem fr64 {w t : SvmState} {W : Ptr → Prop} (hF : MemStackOr w t W) {a : Ptr} (v : UInt64)
-    (hnw : a.toNat + 8 ≤ 2 ^ 64) (hsub : ∀ x, inSpan a 8 x → W x) : MemStackOr w (t.writeU64 a v) W :=
-  (hF.trans (memStackOr_writeU64 v hnw)).weaken fun x hx => hx.elim id (hsub x)
-
 /-- Every read the op 19 portfolio branch performs, in header form. -/
 structure CloseHdr (s : SvmState) (input : Ptr) (acc authority dest : AccountView) (progId : Ptr)
     (ix : LeanSVM.ByteSlice) :
@@ -628,25 +506,14 @@ theorem legFlatAll_of_span_zero {u : SvmState} {p : Ptr} (hv : SpanValid p PflOf
     legFlatAll u p := by
   have hsz : PflOff.size.toNat = 976 := rfl
   have hv2 := hv.2
-  refine legFlatAll_of_mem_zero hv.2 hz fun j hj => ?_
-  have hleg : (legPtrAt p j).toNat = p.toNat + 144 + j.toNat * 104 := by
-    change (p + 144 + j * 104).toNat = _
-    simp only [UInt64.toNat_add, UInt64.toNat_mul, UInt64.reduceToNat]
-    omega
+  refine legFlatAll_of_mem_zero hv2 hz fun j hj => ?_
+  have hleg := legPtrAt_toNat hv2 hj
   have h1n : (1 : UInt64).toNat = 1 := rfl
-  have h4 : p.toNat + 4 ≤ (legPtrAt p j).toNat := by
-    rw [hleg]
-    omega
-  refine ⟨?_, ?_, h4⟩
+  have hb : (legPtrAt p j).toNat + (1 : UInt64).toNat < 2 ^ 64 := by omega
+  refine ⟨?_, ?_, by omega⟩
   · unfold inSpan
-    rw [hleg]
-    constructor
-    · omega
-    · omega
-  · have hb : (legPtrAt p j).toNat + (1 : UInt64).toNat < 2 ^ 64 := by
-      rw [hleg, h1n]
-      omega
-    unfold inSpan
+    omega
+  · unfold inSpan
     rw [u64_add_toNat_noWrap hb, h1n, hleg]
     omega
 
@@ -677,213 +544,163 @@ def closeTailProg (acc dest : AccountView) : SolanaM Unit := do
   dest.setLamports (← checkedAdd64 destLam accLam)
   acc.setLamports 0
 
+private theorem lay_lam_disj_data {acc p : AccountView} (hacc : SpanValid acc 88)
+    (hp : SpanValid p 88)
+    (hdisj : spansDisjoint (p + ABI.accLamportsOffset) 8 acc.dataPtr PflOff.size) :
+    ∀ x : UInt64, inSpan acc.dataPtr PflOff.size x → ¬ inSpan (p + ABI.accLamportsOffset) 8 x := by
+  intro x hx hw
+  have e8 : (8 : UInt64).toNat = 8 := rfl
+  have eSz : PflOff.size.toNat = 976 := rfl
+  have e88 : (88 : UInt64).toNat = 88 := rfl
+  have eLam : ABI.accLamportsOffset.toNat = 72 := rfl
+  have eData : ABI.accDataOffset.toNat = 88 := rfl
+  have hacc2 := hacc.2
+  have e1 := (hp.field_noWrap (by decide : ABI.accLamportsOffset.toNat + 8 ≤ 88)).1
+  have ed := FrameAuto.dataPtr_noWrap (a := acc) (by omega)
+  unfold inSpan at hx hw
+  rw [e1, e8, eLam] at hw
+  rw [eSz] at hx
+  rcases hdisj with h | h
+  · omega
+  · omega
+
 theorem closeTail_exists (acc dest : AccountView) (s : SvmState) (lay : CloseLay acc dest)
     (hno : (s.readU64 (dest + ABI.accLamportsOffset)).toNat +
       (s.readU64 (acc + ABI.accLamportsOffset)).toNat < 2 ^ 64) :
     ∃ u, closeTailProg acc dest s = .ok () u ∧ ClosePost s u acc dest := by
   have hsz : PflOff.size.toNat = 976 := rfl
-  have hwords : (PflOff.size >>> 3).toNat * 8 = PflOff.size.toNat := by decide
-  have hdiv8 : (PflOff.size >>> 3) * 8 = PflOff.size := by decide
   have hdat := lay.dataSpan
   have hacc := lay.accSpan
   have hde := lay.destSpan
   have hdat2 := hdat.2
-  have hacc2 := hacc.2
-  have hde2 := hde.2
-  have e4n : (4 : UInt64).toNat = 4 := rfl
-  have e0n : (0 : UInt64).toNat = 0 := rfl
-  have emn : PortfolioHeader.magicOff.toNat = 0 := rfl
-  have hfitAcc : ABI.accLamportsOffset.toNat + 8 ≤ 88 := by decide
-  have hfitDest : ABI.accLamportsOffset.toNat + 8 ≤ 88 := by decide
-  have hnwAcc : (acc + ABI.accLamportsOffset).toNat + 8 ≤ 2 ^ 64 :=
-    (hacc.field_noWrap hfitAcc).2.1
-  have hnwDest : (dest + ABI.accLamportsOffset).toNat + 8 ≤ 2 ^ 64 :=
-    (hde.field_noWrap hfitDest).2.1
+  have hfit : ABI.accLamportsOffset.toNat + 8 ≤ 88 := by decide
+  have hnwAcc := (hacc.field_noWrap hfit).2.1
+  have hnwDest := (hde.field_noWrap hfit).2.1
   have hnwData4 : (acc.dataPtr + PortfolioHeader.magicOff).toNat + 4 ≤ 2 ^ 64 :=
     (hdat.field_noWrap (by decide)).2.1
-  have hsubAcc : SpanValid (acc + ABI.accLamportsOffset) 8 := hacc.subspan hfitAcc
-  have hsubDest : SpanValid (dest + ABI.accLamportsOffset) 8 := hde.subspan hfitDest
-  have eAcc88 : (88 : UInt64).toNat = 88 := rfl
-  have eLam : ABI.accLamportsOffset.toNat = 72 := rfl
-  have eDataOff : ABI.accDataOffset.toNat = 88 := rfl
-  have hnotAcc : ∀ x : UInt64, inSpan (acc + ABI.accLamportsOffset) 8 x →
-      ¬ inSpan acc.dataPtr PflOff.size x := by
-    intro x hx hw
-    have e1 := (hacc.field_noWrap hfitAcc).1
-    have ed := FrameAuto.dataPtr_noWrap (a := acc) (by
-      have h2 := hacc.2
-      omega)
-    unfold inSpan at hx hw
-    rcases lay.disjAccLam with h | h
-    · omega
-    · omega
-  have hnotDest : ∀ x : UInt64, inSpan (dest + ABI.accLamportsOffset) 8 x →
-      ¬ inSpan acc.dataPtr PflOff.size x := by
-    intro x hx hw
-    have e1 := (hde.field_noWrap hfitDest).1
-    have ed := FrameAuto.dataPtr_noWrap (a := acc) (by
-      have h2 := hacc.2
-      omega)
-    have eD1 := (hde.field_noWrap hfitDest).1
-    unfold inSpan at hx hw
-    rcases lay.disjDestLam with h | h
-    · omega
-    · omega
-  have hsub4 : ∀ x : UInt64, inSpan (acc.dataPtr + PortfolioHeader.magicOff) 4 x →
-      inSpan acc.dataPtr PflOff.size x := by
-    intro x hx
-    have e := (hdat.field_noWrap (show PortfolioHeader.magicOff.toNat + 4 ≤ PflOff.size.toNat
-      by decide)).1
-    unfold inSpan at hx ⊢
-    omega
-  have hnotAcc4 : ∀ x : UInt64, inSpan (acc.dataPtr + PortfolioHeader.magicOff) 4 x →
-      ¬ inSpan (acc + ABI.accLamportsOffset) 8 x :=
-    fun x hx hw => hnotAcc x hw (hsub4 x hx)
-  have hnotDest4 : ∀ x : UInt64, inSpan (acc.dataPtr + PortfolioHeader.magicOff) 4 x →
-      ¬ inSpan (dest + ABI.accLamportsOffset) 8 x :=
-    fun x hx hw => hnotDest x hw (hsub4 x hx)
-  obtain ⟨t1, h1, f1⟩ := zw_ex acc.dataPtr (PflOff.size >>> 3) s (by omega)
-  rw [hdiv8] at f1
-  have hz1 : ∀ x : UInt64, inSpan acc.dataPtr PflOff.size x → t1.mem x = 0 := by
-    intro x hx
-    have hZ := (CPI.zeroWords_exact acc.dataPtr 0 (PflOff.size >>> 3) s t1 (by omega) h1).2.1
-    unfold inSpan at hx
-    refine hZ x ?_ ?_
-    · rw [show (0 : UInt64).toNat = 0 from rfl]
-      omega
-    · rw [show (0 : UInt64).toNat = 0 from rfl, hwords]
-      omega
-  unfold closeTailProg
-  refine seq_u (Q := fun t => MemStackOr s t (fun x => inSpan acc.dataPtr PflOff.size x) ∧
-      (∀ x : UInt64, inSpan acc.dataPtr PflOff.size x → t.mem x = 0))
-    ⟨t1, h1, f1, hz1⟩ fun t1 f1 => ?_
+  have hnotAcc := lay_lam_disj_data hacc hacc lay.disjAccLam
+  have hnotDest := lay_lam_disj_data hacc hde lay.disjDestLam
+  have h0n : (0 : UInt64).toNat = 0 := rfl
+  have h3n : (PflOff.size >>> 3).toNat = 122 := rfl
+  obtain ⟨⟨⟩, t1, c1, _⟩ := fwd_zeroWords acc.dataPtr 0 (PflOff.size >>> 3) s (by omega)
   have c2 := fwd_storeU32 acc.dataPtr PortfolioHeader.magicOff MAGIC_CLOSED t1 hnwData4
-  refine seq_u (Q := fun t => MemStackOr s t (fun x => inSpan acc.dataPtr PflOff.size x) ∧
-      t.readU32 (acc.dataPtr + PortfolioHeader.magicOff) = MAGIC_CLOSED ∧
-      (∀ x : UInt64, inSpan acc.dataPtr PflOff.size x → acc.dataPtr.toNat + 4 ≤ x.toNat →
-        t.mem x = 0))
-    ⟨_, c2.run, fr32 f1.1 MAGIC_CLOSED hnwData4 (fun x hx => hsub4 x hx),
-      readU32_writeU32_same _ _ _, fun x hx hx4 => ?_⟩ fun t2 f2 => ?_
-  have hne : ¬ inSpan (acc.dataPtr + PortfolioHeader.magicOff) 4 x := by
-    intro hin
-    have e := (hdat.field_noWrap (show PortfolioHeader.magicOff.toNat + 4 ≤ PflOff.size.toNat
-      by decide)).1
-    unfold inSpan at hin
-    omega
-  rw [mem_writeU32_outside t1 _ x MAGIC_CLOSED hnwData4 hne]
-  exact f1.2 x hx
-  have eAcc : t2.readU64 (acc + ABI.accLamportsOffset) =
-      s.readU64 (acc + ABI.accLamportsOffset) :=
-    f2.1.readU64_disjoint hsubAcc hnotAcc
+  let t2 := t1.writeU32 (acc.dataPtr + PortfolioHeader.magicOff) MAGIC_CLOSED
+  have hpre := zero_and_magic_post hdat (by decide) (by decide) c1.run c2.run
+  have eAcc : t2.readU64 (acc + ABI.accLamportsOffset) = s.readU64 (acc + ABI.accLamportsOffset) :=
+    hpre.1.readU64_disjoint (hacc.subspan hfit) fun x hx hw => hnotAcc x hw hx
   have eDest : t2.readU64 (dest + ABI.accLamportsOffset) =
       s.readU64 (dest + ABI.accLamportsOffset) :=
-    f2.1.readU64_disjoint hsubDest hnotDest
+    hpre.1.readU64_disjoint (hde.subspan hfit) fun x hx hw => hnotDest x hw hx
+  unfold closeTailProg
+  refine seq_u (Q := fun t => t = t1) ⟨t1, c1.run, rfl⟩ fun _ ht1 => ?_
+  subst ht1
+  refine seq_u (Q := fun t => t = t2) ⟨t2, c2.run, rfl⟩ fun _ ht2 => ?_
+  subst ht2
   refine seq_ld rfl ?_
   rw [eAcc]
   refine seq_ld rfl ?_
   rw [eDest]
   refine seq_add hno ?_
-  have c3 := fwd_rawStoreU64 (dest + ABI.accLamportsOffset)
-    (s.readU64 (dest + ABI.accLamportsOffset) + s.readU64 (acc + ABI.accLamportsOffset))
-    t2 hnwDest
-  refine seq_u (Q := fun t => MemStackOr s t (fun x => inSpan acc.dataPtr PflOff.size x ∨
-        inSpan (dest + ABI.accLamportsOffset) 8 x ∨
-        inSpan (acc + ABI.accLamportsOffset) 8 x) ∧
-      t.readU32 (acc.dataPtr + PortfolioHeader.magicOff) = MAGIC_CLOSED ∧
-      (∀ x : UInt64, inSpan acc.dataPtr PflOff.size x → acc.dataPtr.toNat + 4 ≤ x.toNat →
-        t.mem x = 0) ∧
-      t.readU64 (dest + ABI.accLamportsOffset) =
-        s.readU64 (dest + ABI.accLamportsOffset) + s.readU64 (acc + ABI.accLamportsOffset))
-    ⟨_, c3.run, fr64 (f2.1.weaken (fun x hx => Or.inl hx)) _ hnwDest
-      (fun x hx => Or.inr (Or.inl hx)),
-      ((memStackOr_writeU64 _ hnwDest).readU32_outside hdat (by decide) hnotDest4).trans f2.2.1,
-      fun x hx hx4 => ?_, SvmState.readU64_writeU64_same _ _ _⟩ fun t3 f3 => ?_
-  rw [mem_writeU64_outside_span t2 _ x _ hnwDest (fun hw => hnotDest x hw hx)]
-  exact f2.2.2 x hx hx4
+  let vD := s.readU64 (dest + ABI.accLamportsOffset) + s.readU64 (acc + ABI.accLamportsOffset)
+  have c3 := fwd_rawStoreU64 (dest + ABI.accLamportsOffset) vD t2 hnwDest
+  let t3 := t2.writeU64 (dest + ABI.accLamportsOffset) vD
   have c4 := fwd_rawStoreU64 (acc + ABI.accLamportsOffset) 0 t3 hnwAcc
-  have hz4 : ∀ x : UInt64, inSpan acc.dataPtr PflOff.size x → acc.dataPtr.toNat + 4 ≤ x.toNat →
-      (t3.writeU64 (acc + ABI.accLamportsOffset) 0).mem x = 0 := by
-    intro x hx hx4
-    rw [mem_writeU64_outside_span t3 _ x _ hnwAcc (fun hw => hnotAcc x hw hx)]
-    exact f3.2.2.1 x hx hx4
-  have hm4 : (t3.writeU64 (acc + ABI.accLamportsOffset) 0).readU32 acc.dataPtr =
-      MAGIC_CLOSED := by
-    have h := ((memStackOr_writeU64 0 hnwAcc).readU32_outside hdat (by decide) hnotAcc4).trans
-      f3.2.1
-    rwa [show PortfolioHeader.magicOff = 0 from rfl, u64_add_0] at h
-  have hd4 : (t3.writeU64 (acc + ABI.accLamportsOffset) 0).readU64
-        (dest + ABI.accLamportsOffset) =
-      s.readU64 (dest + ABI.accLamportsOffset) + s.readU64 (acc + ABI.accLamportsOffset) :=
-    (readU64_writeU64_disjoint_span t3 _ _ 0 hnwAcc hnwDest lay.disjLams).trans f3.2.2.2
-  refine ⟨_, c4.run, fr64 f3.1 _ hnwAcc (fun x hx => Or.inr (Or.inr hx)), hm4, hz4, hd4,
-    SvmState.readU64_writeU64_same _ _ _,
-    readU64_zero_of_off hdat hz4 (by decide) (by decide),
-    readU64_zero_of_off hdat hz4 (by decide) (by decide),
-    readU64_zero_of_off hdat hz4 (by decide) (by decide),
-    readU64_zero_of_off hdat hz4 (by decide) (by decide),
-    legFlatAll_of_span_zero hdat hz4⟩
+  let t4 := t3.writeU64 (acc + ABI.accLamportsOffset) 0
+  have hpost := close_two_lams_post hdat (by decide) hpre hnwDest hnwAcc hnotDest hnotAcc
+    (s1 := t2) (t2 := t3) (t := t4) rfl rfl
+  have hd4 : t4.readU64 (dest + ABI.accLamportsOffset) = vD :=
+    (readU64_writeU64_disjoint_span t3 _ _ 0 hnwAcc hnwDest lay.disjLams).trans
+      (SvmState.readU64_writeU64_same _ _ _)
+  exact ⟨t4, (bind_ok_iff ..).mpr ⟨(), t3, c3.run, c4.run⟩,
+    hpost.1, hpost.2.1, hpost.2.2, hd4, SvmState.readU64_writeU64_same _ _ _,
+    readU64_zero_of_off hdat hpost.2.2 (by decide) (by decide),
+    readU64_zero_of_off hdat hpost.2.2 (by decide) (by decide),
+    readU64_zero_of_off hdat hpost.2.2 (by decide) (by decide),
+    readU64_zero_of_off hdat hpost.2.2 (by decide) (by decide),
+    legFlatAll_of_span_zero hdat hpost.2.2⟩
+
+private theorem unpack_close_ok {input progId : Ptr} {acc authority destStub dest : AccountView}
+    {ix : LeanSVM.ByteSlice} {s : SvmState}
+    (hp : Input.parse3 input s = .ok (acc, authority, destStub, ix, progId) s)
+    (ndA : s.mem acc = ABI.nonDupMarker) (ndAu : s.mem authority = ABI.nonDupMarker)
+    (hres : destStub.resolveDup (UInt8.ofNat 1) authority PErr.aliasedAccounts s = .ok dest s) :
+    CloseAccountAccs.unpack input s = .ok (acc, authority, dest, ix, progId) s := by
+  unfold CloseAccountAccs.unpack
+  refine (bind_ok_iff ..).mpr ⟨(acc, authority, destStub, ix, progId), s, hp, ?_⟩
+  show (do
+    acc.requireNonDup PErr.aliasedAccounts
+    authority.requireNonDup PErr.aliasedAccounts
+    let a2 ← destStub.resolveDup (UInt8.ofNat 1) authority PErr.aliasedAccounts
+    pure (acc, authority, a2, ix, progId) : SolanaM _) s =
+      .ok (acc, authority, dest, ix, progId) s
+  refine (bind_ok_iff ..).mpr ⟨(), s, (AccountView.requireNonDup_ok_iff ..).mpr ⟨ndA, rfl⟩, ?_⟩
+  refine (bind_ok_iff ..).mpr ⟨(), s, (AccountView.requireNonDup_ok_iff ..).mpr ⟨ndAu, rfl⟩, ?_⟩
+  exact (bind_ok_iff ..).mpr ⟨dest, s, hres, rfl⟩
+
+private theorem closeAccount_exists_core (input progId : Ptr) (acc authority dest : AccountView)
+    (ix : LeanSVM.ByteSlice) (s : SvmState)
+    (hunpack : CloseAccountAccs.unpack input s = .ok (acc, authority, dest, ix, progId) s)
+    (signer : s.readU8 (authority + ABI.accIsSignerOffset) ≠ 0)
+    (wAcc : s.readU8 (acc + ABI.accIsWritableOffset) ≠ 0)
+    (wDest : s.readU8 (dest + ABI.accIsWritableOffset) ≠ 0)
+    (keyNe : readPubkey s (acc + ABI.accKeyOffset) ≠ readPubkey s (dest + ABI.accKeyOffset))
+    (ownerEq : readPubkey s (acc + ABI.accOwnerOffset) = readPubkey s progId)
+    (dlen : s.readU64 (acc + ABI.accDataLenOffset) = PflOff.size)
+    (magic : s.readU32 (acc.dataPtr + PortfolioHeader.magicOff) = MAGIC_PORTFOLIO)
+    (owner : readPubkey s (acc.dataPtr + PortfolioHeader.ownerOff) =
+      readPubkey s (authority + ABI.accKeyOffset))
+    (cap : s.readU64 (acc.dataPtr + PortfolioHeader.capitalOff) = 0)
+    (lock : s.readU64 (acc.dataPtr + PortfolioHeader.totalLockedMmOff) = 0)
+    (mm : s.readU64 (acc.dataPtr + PortfolioHeader.totalMmOff) = 0)
+    (im : s.readU64 (acc.dataPtr + PortfolioHeader.totalImOff) = 0)
+    (flat : legFlatAll s acc.dataPtr) (lay : CloseLay acc dest)
+    (noOverflow : (s.readU64 (dest + ABI.accLamportsOffset)).toNat +
+      (s.readU64 (acc + ABI.accLamportsOffset)).toNat < 2 ^ 64) :
+    ∃ u, handleCloseAccount input s = .ok () u ∧ ClosePost s u acc dest := by
+  unfold handleCloseAccount
+  refine seq (Q := fun r t => r = (acc, authority, dest, ix, progId) ∧ t = s)
+    ⟨_, s, hunpack, rfl, rfl⟩ fun r t hr => ?_
+  rw [hr.1, hr.2]
+  refine seq_u (Q := fun t => t = s) ⟨s, (requireSigner_ok_iff ..).mpr ⟨signer, rfl⟩, rfl⟩ fun _ ht => ?_
+  cases ht
+  refine seq_u (Q := fun t => t = s) ⟨s, (requireWritable_ok_iff ..).mpr ⟨wAcc, rfl⟩, rfl⟩ fun _ ht => ?_
+  cases ht
+  refine seq_u (Q := fun t => t = s) ⟨s, (requireWritable_ok_iff ..).mpr ⟨wDest, rfl⟩, rfl⟩ fun _ ht => ?_
+  cases ht
+  refine seq_u (Q := fun t => t = s) ⟨s, (requireKeyNe_ok_iff ..).mpr ⟨keyNe, rfl⟩, rfl⟩ fun _ ht => ?_
+  cases ht
+  refine seq_u (Q := fun t => t = s) ⟨s, (requireKeyEq_ok_iff ..).mpr ⟨ownerEq, rfl⟩, rfl⟩ fun _ ht => ?_
+  cases ht
+  refine seq_ld rfl ?_
+  refine seq_ld rfl ?_
+  rw [dlen, magic]
+  simp only [beq_self_eq_true, ↓reduceIte]
+  refine seq_req rfl ?_
+  refine seq_u (Q := fun t => t = s)
+    ⟨s, (PortfolioHeader.require_owner_ok_iff ..).mpr ⟨owner, rfl⟩, rfl⟩ fun _ ht => ?_
+  cases ht
+  refine seq_ld rfl ?_
+  refine seq_ld rfl ?_
+  refine seq_ld rfl ?_
+  refine seq_ld rfl ?_
+  refine seq_req (by simp [cap, lock, mm, im]) ?_
+  refine seq_u (Q := fun t => t = s)
+    ⟨s, Percolator.Core.Kernels.Specs.checkAllLegsFlatLoop_succeeds _ _ _
+      (fun j _ hj => flat j hj), rfl⟩ fun _ ht => ?_
+  cases ht
+  refine seq_ld rfl ?_
+  exact closeTail_exists acc dest s lay noOverflow
 
 /-- Constructive execution of `handleCloseAccount` on an emptied flat portfolio. -/
 theorem handleCloseAccount_exists (input progId : Ptr) (acc authority dest : AccountView)
     (ix : LeanSVM.ByteSlice) (s : SvmState)
     (hdr : CloseHdr s input acc authority dest progId ix) (lay : CloseLay acc dest) :
-    ∃ u, handleCloseAccount input s = .ok () u ∧ ClosePost s u acc dest := by
-  have hres : dest.resolveDup (UInt8.ofNat 1) authority PErr.aliasedAccounts s = .ok dest s :=
-    (AccountView.resolveDup_ok_iff ..).mpr ⟨rfl, Or.inl ⟨hdr.ndDest, rfl⟩⟩
-  have hndA : acc.requireNonDup PErr.aliasedAccounts s = .ok () s :=
-    (AccountView.requireNonDup_ok_iff ..).mpr ⟨hdr.ndAcc, rfl⟩
-  have hndAu : authority.requireNonDup PErr.aliasedAccounts s = .ok () s :=
-    (AccountView.requireNonDup_ok_iff ..).mpr ⟨hdr.ndAuth, rfl⟩
-  have hunpack : CloseAccountAccs.unpack input s = .ok (acc, authority, dest, ix, progId) s := by
-    unfold CloseAccountAccs.unpack
-    refine (bind_ok_iff ..).mpr ⟨(acc, authority, dest, ix, progId), s, hdr.parse3ok, ?_⟩
-    show (do
-      acc.requireNonDup PErr.aliasedAccounts
-      authority.requireNonDup PErr.aliasedAccounts
-      let a2 ← dest.resolveDup (UInt8.ofNat 1) authority PErr.aliasedAccounts
-      pure (acc, authority, a2, ix, progId) : SolanaM _) s =
-        .ok (acc, authority, dest, ix, progId) s
-    refine (bind_ok_iff ..).mpr ⟨(), s, hndA, ?_⟩
-    refine (bind_ok_iff ..).mpr ⟨(), s, hndAu, ?_⟩
-    exact (bind_ok_iff ..).mpr ⟨dest, s, hres, rfl⟩
-  unfold handleCloseAccount
-  refine seq (Q := fun r t => r = (acc, authority, dest, ix, progId) ∧ t = s)
-    ⟨_, s, hunpack, rfl, rfl⟩ fun r t hr => ?_
-  rw [hr.1, hr.2]
-  refine seq_u (Q := fun t => t = s)
-    ⟨s, (requireSigner_ok_iff ..).mpr ⟨hdr.signer, rfl⟩, rfl⟩ fun t ht => ?_
-  cases ht
-  refine seq_u (Q := fun t => t = s)
-    ⟨s, (requireWritable_ok_iff ..).mpr ⟨hdr.wAcc, rfl⟩, rfl⟩ fun t ht => ?_
-  cases ht
-  refine seq_u (Q := fun t => t = s)
-    ⟨s, (requireWritable_ok_iff ..).mpr ⟨hdr.wDest, rfl⟩, rfl⟩ fun t ht => ?_
-  cases ht
-  refine seq_u (Q := fun t => t = s)
-    ⟨s, (requireKeyNe_ok_iff ..).mpr ⟨hdr.keyNe, rfl⟩, rfl⟩ fun t ht => ?_
-  cases ht
-  refine seq_u (Q := fun t => t = s)
-    ⟨s, (requireKeyEq_ok_iff ..).mpr ⟨hdr.ownerEq, rfl⟩, rfl⟩ fun t ht => ?_
-  cases ht
-  refine seq_ld rfl ?_
-  refine seq_ld rfl ?_
-  rw [hdr.dlen, hdr.magic]
-  simp only [beq_self_eq_true, ↓reduceIte]
-  refine seq_req rfl ?_
-  refine seq_u (Q := fun t => t = s)
-    ⟨s, (PortfolioHeader.require_owner_ok_iff ..).mpr ⟨hdr.owner, rfl⟩, rfl⟩ fun t ht => ?_
-  cases ht
-  refine seq_ld rfl ?_
-  refine seq_ld rfl ?_
-  refine seq_ld rfl ?_
-  refine seq_ld rfl ?_
-  refine seq_req (by simp [hdr.cap, hdr.lock, hdr.mm, hdr.im]) ?_
-  refine seq_u (Q := fun t => t = s)
-    ⟨s, Percolator.Core.Kernels.Specs.checkAllLegsFlatLoop_succeeds _ _ _
-      (fun j _ hj => hdr.flat j hj), rfl⟩ fun t ht => ?_
-  cases ht
-  refine seq_ld rfl ?_
-  exact closeTail_exists acc dest s lay hdr.noOverflow
+    ∃ u, handleCloseAccount input s = .ok () u ∧ ClosePost s u acc dest :=
+  closeAccount_exists_core input progId acc authority dest ix s
+    (unpack_close_ok hdr.parse3ok hdr.ndAcc hdr.ndAuth
+      ((AccountView.resolveDup_ok_iff ..).mpr ⟨rfl, Or.inl ⟨hdr.ndDest, rfl⟩⟩))
+    hdr.signer hdr.wAcc hdr.wDest hdr.keyNe hdr.ownerEq hdr.dlen hdr.magic hdr.owner
+    hdr.cap hdr.lock hdr.mm hdr.im hdr.flat lay hdr.noOverflow
 
 /-- Constructive execution of `handleCloseAccount` when the owner reclaims rent
 to their own wallet: the raw destination cursor is a duplicate stub with
@@ -892,68 +709,13 @@ theorem handleCloseAccount_owner_exists (input progId : Ptr)
     (acc authority destStub : AccountView) (ix : LeanSVM.ByteSlice) (s : SvmState)
     (hdr : CloseOwnerHdr s input acc authority destStub progId ix)
     (lay : CloseLay acc authority) :
-    ∃ u, handleCloseAccount input s = .ok () u ∧ ClosePost s u acc authority := by
-  have hdupNe : s.mem destStub ≠ ABI.nonDupMarker := by
-    rw [hdr.dupDest]
-    decide
-  have hres : destStub.resolveDup (UInt8.ofNat 1) authority PErr.aliasedAccounts s =
-      .ok authority s :=
-    (AccountView.resolveDup_ok_iff ..).mpr ⟨rfl, Or.inr ⟨hdupNe, hdr.dupDest, rfl⟩⟩
-  have hndA : acc.requireNonDup PErr.aliasedAccounts s = .ok () s :=
-    (AccountView.requireNonDup_ok_iff ..).mpr ⟨hdr.ndAcc, rfl⟩
-  have hndAu : authority.requireNonDup PErr.aliasedAccounts s = .ok () s :=
-    (AccountView.requireNonDup_ok_iff ..).mpr ⟨hdr.ndAuth, rfl⟩
-  have hunpack : CloseAccountAccs.unpack input s =
-      .ok (acc, authority, authority, ix, progId) s := by
-    unfold CloseAccountAccs.unpack
-    refine (bind_ok_iff ..).mpr ⟨(acc, authority, destStub, ix, progId), s, hdr.parse3ok, ?_⟩
-    show (do
-      acc.requireNonDup PErr.aliasedAccounts
-      authority.requireNonDup PErr.aliasedAccounts
-      let a2 ← destStub.resolveDup (UInt8.ofNat 1) authority PErr.aliasedAccounts
-      pure (acc, authority, a2, ix, progId) : SolanaM _) s =
-        .ok (acc, authority, authority, ix, progId) s
-    refine (bind_ok_iff ..).mpr ⟨(), s, hndA, ?_⟩
-    refine (bind_ok_iff ..).mpr ⟨(), s, hndAu, ?_⟩
-    exact (bind_ok_iff ..).mpr ⟨authority, s, hres, rfl⟩
-  unfold handleCloseAccount
-  refine seq (Q := fun r t => r = (acc, authority, authority, ix, progId) ∧ t = s)
-    ⟨_, s, hunpack, rfl, rfl⟩ fun r t hr => ?_
-  rw [hr.1, hr.2]
-  refine seq_u (Q := fun t => t = s)
-    ⟨s, (requireSigner_ok_iff ..).mpr ⟨hdr.signer, rfl⟩, rfl⟩ fun t ht => ?_
-  cases ht
-  refine seq_u (Q := fun t => t = s)
-    ⟨s, (requireWritable_ok_iff ..).mpr ⟨hdr.wAcc, rfl⟩, rfl⟩ fun t ht => ?_
-  cases ht
-  refine seq_u (Q := fun t => t = s)
-    ⟨s, (requireWritable_ok_iff ..).mpr ⟨hdr.wAuth, rfl⟩, rfl⟩ fun t ht => ?_
-  cases ht
-  refine seq_u (Q := fun t => t = s)
-    ⟨s, (requireKeyNe_ok_iff ..).mpr ⟨hdr.keyNe, rfl⟩, rfl⟩ fun t ht => ?_
-  cases ht
-  refine seq_u (Q := fun t => t = s)
-    ⟨s, (requireKeyEq_ok_iff ..).mpr ⟨hdr.ownerEq, rfl⟩, rfl⟩ fun t ht => ?_
-  cases ht
-  refine seq_ld rfl ?_
-  refine seq_ld rfl ?_
-  rw [hdr.dlen, hdr.magic]
-  simp only [beq_self_eq_true, ↓reduceIte]
-  refine seq_req rfl ?_
-  refine seq_u (Q := fun t => t = s)
-    ⟨s, (PortfolioHeader.require_owner_ok_iff ..).mpr ⟨hdr.owner, rfl⟩, rfl⟩ fun t ht => ?_
-  cases ht
-  refine seq_ld rfl ?_
-  refine seq_ld rfl ?_
-  refine seq_ld rfl ?_
-  refine seq_ld rfl ?_
-  refine seq_req (by simp [hdr.cap, hdr.lock, hdr.mm, hdr.im]) ?_
-  refine seq_u (Q := fun t => t = s)
-    ⟨s, Percolator.Core.Kernels.Specs.checkAllLegsFlatLoop_succeeds _ _ _
-      (fun j _ hj => hdr.flat j hj), rfl⟩ fun t ht => ?_
-  cases ht
-  refine seq_ld rfl ?_
-  exact closeTail_exists acc authority s lay hdr.noOverflow
+    ∃ u, handleCloseAccount input s = .ok () u ∧ ClosePost s u acc authority :=
+  closeAccount_exists_core input progId acc authority authority ix s
+    (unpack_close_ok hdr.parse3ok hdr.ndAcc hdr.ndAuth
+      ((AccountView.resolveDup_ok_iff ..).mpr
+        ⟨rfl, Or.inr ⟨hdr.dupDest ▸ by decide, hdr.dupDest, rfl⟩⟩))
+    hdr.signer hdr.wAcc hdr.wAuth hdr.keyNe hdr.ownerEq hdr.dlen hdr.magic hdr.owner
+    hdr.cap hdr.lock hdr.mm hdr.im hdr.flat lay hdr.noOverflow
 
 /-- Op 19 dispatch succeeds on an emptied flat portfolio, crediting the destination. -/
 theorem op19_closeAccount_dispatch_exists (input progId : Ptr) (acc authority dest : AccountView)
@@ -1037,166 +799,91 @@ private def witMem (x : UInt64) : UInt8 :=
 
 private def witState : SvmState := { mem := witMem }
 
-private theorem witNextAcc : AccountView.nextCursor witAcc witState =
-    .ok witAuth witState := by
-  unfold AccountView.nextCursor
-  refine (bind_ok_iff ..).mpr ⟨ABI.nonDupMarker, witState, ?_, ?_⟩
-  · unfold rawLoadU8
-    rw [show witState.readU8 witAcc = ABI.nonDupMarker from by decide +kernel]
-  · simp only [beq_self_eq_true, ↓reduceIte]
-    refine (bind_ok_iff ..).mpr ⟨976, witState, ?_, ?_⟩
-    · unfold rawLoadU64
-      rw [show witState.readU64 (witAcc + ABI.accDataLenOffset) = 976 from by
-        decide +kernel]
-    · rw [show (976 : UInt64) + ABI.accStrideRoundAdd &&& ABI.align8Mask = 11312 by
-        decide]
-      rfl
+private theorem wit_nc_nd {s : SvmState} {p next : Ptr} (dlen : UInt64)
+    (hnd : s.mem p = ABI.nonDupMarker)
+    (hlen : s.readU64 (p + ABI.accDataLenOffset) = dlen)
+    (hstep : p + ((dlen + ABI.accStrideRoundAdd) &&& ABI.align8Mask) = next) :
+    AccountView.nextCursor p s = .ok next s := by
+  rw [AccountView.nextCursor_exact, hnd, ite_eq_left rfl, hlen, hstep]
 
-private theorem witNextAuth : AccountView.nextCursor witAuth witState =
-    .ok witDest witState := by
-  unfold AccountView.nextCursor
-  refine (bind_ok_iff ..).mpr ⟨ABI.nonDupMarker, witState, ?_, ?_⟩
-  · unfold rawLoadU8
-    rw [show witState.readU8 witAuth = ABI.nonDupMarker from by decide +kernel]
-  · simp only [beq_self_eq_true, ↓reduceIte]
-    refine (bind_ok_iff ..).mpr ⟨0, witState, ?_, ?_⟩
-    · unfold rawLoadU64
-      rw [show witState.readU64 (witAuth + ABI.accDataLenOffset) = 0 from by
-        decide +kernel]
-    · rw [show (0 : UInt64) + ABI.accStrideRoundAdd &&& ABI.align8Mask = 10336 by
-        decide]
-      rfl
+private theorem wit_nc_dup {s : SvmState} {p : Ptr} (hdup : s.mem p ≠ ABI.nonDupMarker) :
+    AccountView.nextCursor p s = .ok (p + 8) s := by
+  rw [AccountView.nextCursor_exact, ite_eq_right hdup]
 
-private theorem witNextDest : AccountView.nextCursor witDest witState =
-    .ok witAfter witState := by
-  unfold AccountView.nextCursor
-  refine (bind_ok_iff ..).mpr ⟨ABI.nonDupMarker, witState, ?_, ?_⟩
-  · unfold rawLoadU8
-    rw [show witState.readU8 witDest = ABI.nonDupMarker from by decide +kernel]
-  · simp only [beq_self_eq_true, ↓reduceIte]
-    refine (bind_ok_iff ..).mpr ⟨0, witState, ?_, ?_⟩
-    · unfold rawLoadU64
-      rw [show witState.readU64 (witDest + ABI.accDataLenOffset) = 0 from by
-        decide +kernel]
-    · rw [show (0 : UInt64) + ABI.accStrideRoundAdd &&& ABI.align8Mask = 10336 by
-        decide]
-      rfl
+private theorem wit_parse_pair {s : SvmState} {a1 a2 after : Ptr}
+    {ix : LeanSVM.ByteSlice} {prog : Ptr}
+    (hn3 : s.readU64 witBase = 3)
+    (nc0 : AccountView.nextCursor witAcc s = .ok a1 s)
+    (nc1 : AccountView.nextCursor a1 s = .ok a2 s)
+    (nc2 : AccountView.nextCursor a2 s = .ok after s)
+    (hlen : s.readU64 after = ix.len)
+    (hix : ix.ptr = after + 8) (hprog : prog = ix.ptr + ix.len) :
+    Input.parse3 witBase s = .ok (witAcc, a1, a2, ix, prog) s ∧
+    Input.parseIxOnly witBase s = .ok (3, witAcc, ix, prog) s := by
+  cases ix with | mk ixPtr ixLen =>
+  dsimp only at hix hprog hlen
+  subst hix hprog
+  have hfirst : Input.firstAccount witBase = witAcc := rfl
+  have hskip0 : Input.skipAccounts after 0 s = .ok after s := by
+    unfold Input.skipAccounts
+    simp only [↓reduceDIte]
+    rfl
+  have hskip3 : Input.skipAccounts witAcc 3 s = .ok after s := by
+    unfold Input.skipAccounts
+    rw [dite_eq_right (by decide : ¬ ((3 : UInt64) = 0))]
+    refine (bind_ok_iff ..).mpr ⟨a1, s, nc0, ?_⟩
+    unfold Input.skipAccounts
+    rw [dite_eq_right (by decide : ¬ (((3 : UInt64) - 1) = 0))]
+    refine (bind_ok_iff ..).mpr ⟨a2, s, nc1, ?_⟩
+    unfold Input.skipAccounts
+    rw [dite_eq_right (by decide : ¬ (((3 : UInt64) - 1 - 1) = 0))]
+    exact (bind_ok_iff ..).mpr ⟨after, s, nc2, hskip0⟩
+  have hnum : Input.numAccounts witBase s = .ok 3 s := by
+    unfold Input.numAccounts rawLoadU64
+    rw [hn3]
+  have hlenM : rawLoadU64 after s = .ok ixLen s := by
+    unfold rawLoadU64
+    rw [hlen]
+  refine ⟨?_, ?_⟩
+  · unfold Input.parse3
+    rw [hfirst]
+    refine (bind_ok_iff ..).mpr ⟨3, s, hnum, ?_⟩
+    refine (bind_ok_iff ..).mpr ⟨(), s, require_succeeds _ _ _ (by decide), ?_⟩
+    refine (bind_ok_iff ..).mpr ⟨a1, s, nc0, ?_⟩
+    refine (bind_ok_iff ..).mpr ⟨a2, s, nc1, ?_⟩
+    refine (bind_ok_iff ..).mpr ⟨after, s, nc2, ?_⟩
+    refine (bind_ok_iff ..).mpr ⟨after, s, hskip0, ?_⟩
+    exact (bind_ok_iff ..).mpr ⟨ixLen, s, hlenM, rfl⟩
+  · unfold Input.parseIxOnly
+    rw [hfirst]
+    refine (bind_ok_iff ..).mpr ⟨3, s, hnum, ?_⟩
+    refine (bind_ok_iff ..).mpr ⟨after, s, hskip3, ?_⟩
+    exact (bind_ok_iff ..).mpr ⟨ixLen, s, hlenM, rfl⟩
 
-private theorem witSkip0 : Input.skipAccounts witAfter 0 witState =
-    .ok witAfter witState := by
-  unfold Input.skipAccounts
-  simp only [↓reduceDIte]
-  rfl
-
-private theorem witParse3 : Input.parse3 witBase witState =
-    .ok (witAcc, witAuth, witDest, witIx, witProg) witState := by
-  unfold Input.parse3
-  refine (bind_ok_iff ..).mpr ⟨3, witState, ?_, ?_⟩
-  · unfold Input.numAccounts rawLoadU64
-    rw [show witState.readU64 witBase = 3 from by decide +kernel]
-  refine (bind_ok_iff ..).mpr ⟨(), witState, require_succeeds _ _ _ (by decide), ?_⟩
-  refine (bind_ok_iff ..).mpr ⟨witAuth, witState, witNextAcc, ?_⟩
-  refine (bind_ok_iff ..).mpr ⟨witDest, witState, witNextAuth, ?_⟩
-  refine (bind_ok_iff ..).mpr ⟨witAfter, witState, witNextDest, ?_⟩
-  refine (bind_ok_iff ..).mpr ⟨witAfter, witState, witSkip0, ?_⟩
-  refine (bind_ok_iff ..).mpr ⟨1, witState, ?_, rfl⟩
-  unfold rawLoadU64
-  rw [show witState.readU64 witAfter = 1 from by decide +kernel]
-
-private theorem witSkip3 : Input.skipAccounts witAcc 3 witState =
-    .ok witAfter witState := by
-  unfold Input.skipAccounts
-  rw [dite_eq_right (by decide : ¬ ((3 : UInt64) = 0))]
-  refine (bind_ok_iff ..).mpr ⟨witAuth, witState, witNextAcc, ?_⟩
-  unfold Input.skipAccounts
-  rw [dite_eq_right (by decide : ¬ (((3 : UInt64) - 1) = 0))]
-  refine (bind_ok_iff ..).mpr ⟨witDest, witState, witNextAuth, ?_⟩
-  unfold Input.skipAccounts
-  rw [dite_eq_right (by decide : ¬ (((3 : UInt64) - 1 - 1) = 0))]
-  refine (bind_ok_iff ..).mpr ⟨witAfter, witState, witNextDest, ?_⟩
-  exact witSkip0
-
-private theorem witParseIx : Input.parseIxOnly witBase witState =
-    .ok (3, witAcc, witIx, witProg) witState := by
-  unfold Input.parseIxOnly
-  refine (bind_ok_iff ..).mpr ⟨3, witState, ?_, ?_⟩
-  · unfold Input.numAccounts rawLoadU64
-    rw [show witState.readU64 witBase = 3 from by decide +kernel]
-  refine (bind_ok_iff ..).mpr ⟨witAfter, witState, witSkip3, ?_⟩
-  refine (bind_ok_iff ..).mpr ⟨1, witState, ?_, rfl⟩
-  unfold rawLoadU64
-  rw [show witState.readU64 witAfter = 1 from by decide +kernel]
-
-private theorem witFlat : legFlatAll witState witAcc.dataPtr := by
+private theorem wit_legFlatAll (s : SvmState) (p : Ptr)
+    (h : (List.range 8).all (fun n =>
+      let lp := legPtrAt p (UInt64.ofNat n)
+      s.readU8 lp == 0 && s.readU8 (lp + 1) == SIDE_FLAT) = true) :
+    legFlatAll s p := by
   intro j hj
-  have hjeq : j = UInt64.ofNat j.toNat := by
-    apply UInt64.toNat_inj.mp
-    rw [UInt64.toNat_ofNat']
-    exact (Nat.mod_eq_of_lt (by omega : j.toNat < 2 ^ 64)).symm
-  rw [hjeq]
-  have hcases : j.toNat = 0 ∨ j.toNat = 1 ∨ j.toNat = 2 ∨ j.toNat = 3 ∨
-      j.toNat = 4 ∨ j.toNat = 5 ∨ j.toNat = 6 ∨ j.toNat = 7 := by omega
-  rcases hcases with h | h | h | h | h | h | h | h
-  all_goals rw [h]
-  all_goals refine ⟨by decide +kernel, by decide +kernel⟩
+  rw [List.all_eq_true] at h
+  have hmem := h j.toNat (List.mem_range.mpr hj)
+  simp only [Bool.and_eq_true, beq_iff_eq] at hmem
+  rw [UInt64.ofNat_toNat] at hmem
+  exact ⟨by simpa [Leg.read] using hmem.1, by simpa [Leg.read] using hmem.2⟩
 
-private theorem witDisjAccLam :
-    spansDisjoint (witAcc + ABI.accLamportsOffset) 8 witAcc.dataPtr PflOff.size := by
-  unfold spansDisjoint
-  have e1 : (witAcc + ABI.accLamportsOffset).toNat = 17179869184 + 80 := rfl
-  have e2 : witAcc.dataPtr.toNat = 17179869184 + 96 := rfl
-  have e3 : (8 : UInt64).toNat = 8 := rfl
-  have e4 : PflOff.size.toNat = 976 := rfl
-  rw [e1, e2, e3, e4]
-  omega
+private theorem wit_disj {a la b lb : UInt64}
+    (h : a.toNat + la.toNat ≤ b.toNat ∨ b.toNat + lb.toNat ≤ a.toNat) :
+    spansDisjoint a la b lb := h
 
-private theorem witDisjDestLam :
-    spansDisjoint (witDest + ABI.accLamportsOffset) 8 witAcc.dataPtr PflOff.size := by
-  unfold spansDisjoint
-  have e1 : (witDest + ABI.accLamportsOffset).toNat = 17179869184 + 21728 := rfl
-  have e2 : witAcc.dataPtr.toNat = 17179869184 + 96 := rfl
-  have e3 : (8 : UInt64).toNat = 8 := rfl
-  have e4 : PflOff.size.toNat = 976 := rfl
-  rw [e1, e2, e3, e4]
-  omega
-
-private theorem witDisjLams :
-    spansDisjoint (witAcc + ABI.accLamportsOffset) 8
-      (witDest + ABI.accLamportsOffset) 8 := by
-  unfold spansDisjoint
-  have e1 : (witAcc + ABI.accLamportsOffset).toNat = 17179869184 + 80 := rfl
-  have e2 : (witDest + ABI.accLamportsOffset).toNat = 17179869184 + 21728 := rfl
-  have e3 : (8 : UInt64).toNat = 8 := rfl
-  rw [e1, e2, e3]
-  omega
-
-private theorem witLay : CloseLay witAcc witDest where
-  dataSpan := ⟨by decide +kernel, by decide +kernel⟩
-  accSpan := ⟨by decide +kernel, by decide +kernel⟩
-  destSpan := ⟨by decide +kernel, by decide +kernel⟩
-  disjAccLam := witDisjAccLam
-  disjDestLam := witDisjDestLam
-  disjLams := witDisjLams
-
-private theorem witHdr : CloseHdr witState witBase witAcc witAuth witDest witProg witIx where
-  parse3ok := witParse3
-  ndAcc := by decide +kernel
-  ndAuth := by decide +kernel
-  ndDest := by decide +kernel
-  signer := by decide +kernel
-  wAcc := by decide +kernel
-  wDest := by decide +kernel
-  keyNe := by decide +kernel
-  ownerEq := by decide +kernel
-  dlen := by decide +kernel
-  magic := by decide +kernel
-  owner := by decide +kernel
-  cap := by decide +kernel
-  lock := by decide +kernel
-  mm := by decide +kernel
-  im := by decide +kernel
-  flat := witFlat
-  noOverflow := by decide +kernel
+private theorem witParsePair :
+    Input.parse3 witBase witState = .ok (witAcc, witAuth, witDest, witIx, witProg) witState ∧
+    Input.parseIxOnly witBase witState = .ok (3, witAcc, witIx, witProg) witState :=
+  wit_parse_pair (by decide +kernel)
+    (wit_nc_nd 976 (by decide +kernel) (by decide +kernel) (by decide))
+    (wit_nc_nd 0 (by decide +kernel) (by decide +kernel) (by decide))
+    (wit_nc_nd 0 (by decide +kernel) (by decide +kernel) (by decide))
+    (by decide +kernel) rfl rfl
 
 /-- Concrete non-vacuity witness for op 19 on an emptied flat portfolio. -/
 theorem closeAccount_concrete_witness : ∃ u, Core.dispatch witBase witState =
@@ -1204,9 +891,18 @@ theorem closeAccount_concrete_witness : ∃ u, Core.dispatch witBase witState =
     u.readU64 (witDest + ABI.accLamportsOffset) = 1005 ∧
     u.readU64 (witAcc + ABI.accLamportsOffset) = 0 ∧
     u.readU32 witAcc.dataPtr = MAGIC_CLOSED := by
+  have hdr : CloseHdr witState witBase witAcc witAuth witDest witProg witIx :=
+    ⟨witParsePair.1, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+      by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+      by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+      by decide +kernel, wit_legFlatAll witState witAcc.dataPtr (by decide +kernel),
+      by decide +kernel⟩
+  have lay : CloseLay witAcc witDest :=
+    ⟨⟨by decide +kernel, by decide +kernel⟩, ⟨by decide +kernel, by decide +kernel⟩,
+      ⟨by decide +kernel, by decide +kernel⟩,
+      wit_disj (by decide), wit_disj (by decide), wit_disj (by decide)⟩
   obtain ⟨u, hu, hp⟩ := op19_closeAccount_dispatch_exists witBase witProg witAcc
-    witAuth witDest witIx 3 witState witHdr witLay witParseIx (by decide)
-    (by decide +kernel)
+    witAuth witDest witIx 3 witState hdr lay witParsePair.2 (by decide) (by decide +kernel)
   refine ⟨u, hu, hp, ?_, hp.2.2.2.2.1, hp.2.1⟩
   rw [hp.2.2.2.1]
   decide +kernel
@@ -1231,159 +927,16 @@ private def witOwnerMem (x : UInt64) : UInt8 :=
 
 private def witOwnerState : SvmState := { mem := witOwnerMem }
 
-private theorem witOwnerNextAcc : AccountView.nextCursor witAcc witOwnerState =
-    .ok witAuth witOwnerState := by
-  unfold AccountView.nextCursor
-  refine (bind_ok_iff ..).mpr ⟨ABI.nonDupMarker, witOwnerState, ?_, ?_⟩
-  · unfold rawLoadU8
-    rw [show witOwnerState.readU8 witAcc = ABI.nonDupMarker from by decide +kernel]
-  · simp only [beq_self_eq_true, ↓reduceIte]
-    refine (bind_ok_iff ..).mpr ⟨976, witOwnerState, ?_, ?_⟩
-    · unfold rawLoadU64
-      rw [show witOwnerState.readU64 (witAcc + ABI.accDataLenOffset) = 976 from by
-        decide +kernel]
-    · rw [show (976 : UInt64) + ABI.accStrideRoundAdd &&& ABI.align8Mask = 11312 by
-        decide]
-      rfl
-
-private theorem witOwnerNextAuth : AccountView.nextCursor witAuth witOwnerState =
-    .ok witDest witOwnerState := by
-  unfold AccountView.nextCursor
-  refine (bind_ok_iff ..).mpr ⟨ABI.nonDupMarker, witOwnerState, ?_, ?_⟩
-  · unfold rawLoadU8
-    rw [show witOwnerState.readU8 witAuth = ABI.nonDupMarker from by decide +kernel]
-  · simp only [beq_self_eq_true, ↓reduceIte]
-    refine (bind_ok_iff ..).mpr ⟨0, witOwnerState, ?_, ?_⟩
-    · unfold rawLoadU64
-      rw [show witOwnerState.readU64 (witAuth + ABI.accDataLenOffset) = 0 from by
-        decide +kernel]
-    · rw [show (0 : UInt64) + ABI.accStrideRoundAdd &&& ABI.align8Mask = 10336 by
-        decide]
-      rfl
-
-private theorem witOwnerNextDest : AccountView.nextCursor witDest witOwnerState =
-    .ok witOwnerAfter witOwnerState := by
-  rw [AccountView.nextCursor_exact]
-  have hne : witOwnerState.mem witDest ≠ ABI.nonDupMarker := by decide +kernel
-  rw [ite_eq_right hne]
-  rfl
-
-private theorem witOwnerSkip0 : Input.skipAccounts witOwnerAfter 0 witOwnerState =
-    .ok witOwnerAfter witOwnerState := by
-  unfold Input.skipAccounts
-  simp only [↓reduceDIte]
-  rfl
-
-private theorem witOwnerParse3 : Input.parse3 witBase witOwnerState =
-    .ok (witAcc, witAuth, witDest, witOwnerIx, witOwnerProg) witOwnerState := by
-  unfold Input.parse3
-  refine (bind_ok_iff ..).mpr ⟨3, witOwnerState, ?_, ?_⟩
-  · unfold Input.numAccounts rawLoadU64
-    rw [show witOwnerState.readU64 witBase = 3 from by decide +kernel]
-  refine (bind_ok_iff ..).mpr ⟨(), witOwnerState, require_succeeds _ _ _ (by decide), ?_⟩
-  refine (bind_ok_iff ..).mpr ⟨witAuth, witOwnerState, witOwnerNextAcc, ?_⟩
-  refine (bind_ok_iff ..).mpr ⟨witDest, witOwnerState, witOwnerNextAuth, ?_⟩
-  refine (bind_ok_iff ..).mpr ⟨witOwnerAfter, witOwnerState, witOwnerNextDest, ?_⟩
-  refine (bind_ok_iff ..).mpr ⟨witOwnerAfter, witOwnerState, witOwnerSkip0, ?_⟩
-  refine (bind_ok_iff ..).mpr ⟨1, witOwnerState, ?_, rfl⟩
-  unfold rawLoadU64
-  rw [show witOwnerState.readU64 witOwnerAfter = 1 from by decide +kernel]
-
-private theorem witOwnerSkip3 : Input.skipAccounts witAcc 3 witOwnerState =
-    .ok witOwnerAfter witOwnerState := by
-  unfold Input.skipAccounts
-  rw [dite_eq_right (by decide : ¬ ((3 : UInt64) = 0))]
-  refine (bind_ok_iff ..).mpr ⟨witAuth, witOwnerState, witOwnerNextAcc, ?_⟩
-  unfold Input.skipAccounts
-  rw [dite_eq_right (by decide : ¬ (((3 : UInt64) - 1) = 0))]
-  refine (bind_ok_iff ..).mpr ⟨witDest, witOwnerState, witOwnerNextAuth, ?_⟩
-  unfold Input.skipAccounts
-  rw [dite_eq_right (by decide : ¬ (((3 : UInt64) - 1 - 1) = 0))]
-  refine (bind_ok_iff ..).mpr ⟨witOwnerAfter, witOwnerState, witOwnerNextDest, ?_⟩
-  exact witOwnerSkip0
-
-private theorem witOwnerParseIx : Input.parseIxOnly witBase witOwnerState =
-    .ok (3, witAcc, witOwnerIx, witOwnerProg) witOwnerState := by
-  unfold Input.parseIxOnly
-  refine (bind_ok_iff ..).mpr ⟨3, witOwnerState, ?_, ?_⟩
-  · unfold Input.numAccounts rawLoadU64
-    rw [show witOwnerState.readU64 witBase = 3 from by decide +kernel]
-  refine (bind_ok_iff ..).mpr ⟨witOwnerAfter, witOwnerState, witOwnerSkip3, ?_⟩
-  refine (bind_ok_iff ..).mpr ⟨1, witOwnerState, ?_, rfl⟩
-  unfold rawLoadU64
-  rw [show witOwnerState.readU64 witOwnerAfter = 1 from by decide +kernel]
-
-private theorem witOwnerFlat : legFlatAll witOwnerState witAcc.dataPtr := by
-  intro j hj
-  have hjeq : j = UInt64.ofNat j.toNat := by
-    apply UInt64.toNat_inj.mp
-    rw [UInt64.toNat_ofNat']
-    exact (Nat.mod_eq_of_lt (by omega : j.toNat < 2 ^ 64)).symm
-  rw [hjeq]
-  have hcases : j.toNat = 0 ∨ j.toNat = 1 ∨ j.toNat = 2 ∨ j.toNat = 3 ∨
-      j.toNat = 4 ∨ j.toNat = 5 ∨ j.toNat = 6 ∨ j.toNat = 7 := by omega
-  rcases hcases with h | h | h | h | h | h | h | h
-  all_goals rw [h]
-  all_goals refine ⟨by decide +kernel, by decide +kernel⟩
-
-private theorem witOwnerDisjAccLam :
-    spansDisjoint (witAcc + ABI.accLamportsOffset) 8 witAcc.dataPtr PflOff.size := by
-  unfold spansDisjoint
-  have e1 : (witAcc + ABI.accLamportsOffset).toNat = 17179869184 + 80 := rfl
-  have e2 : witAcc.dataPtr.toNat = 17179869184 + 96 := rfl
-  have e3 : (8 : UInt64).toNat = 8 := rfl
-  have e4 : PflOff.size.toNat = 976 := rfl
-  rw [e1, e2, e3, e4]
-  omega
-
-private theorem witOwnerDisjAuthLam :
-    spansDisjoint (witAuth + ABI.accLamportsOffset) 8 witAcc.dataPtr PflOff.size := by
-  unfold spansDisjoint
-  have e1 : (witAuth + ABI.accLamportsOffset).toNat = 17179869184 + 11392 := rfl
-  have e2 : witAcc.dataPtr.toNat = 17179869184 + 96 := rfl
-  have e3 : (8 : UInt64).toNat = 8 := rfl
-  have e4 : PflOff.size.toNat = 976 := rfl
-  rw [e1, e2, e3, e4]
-  omega
-
-private theorem witOwnerDisjLams :
-    spansDisjoint (witAcc + ABI.accLamportsOffset) 8
-      (witAuth + ABI.accLamportsOffset) 8 := by
-  unfold spansDisjoint
-  have e1 : (witAcc + ABI.accLamportsOffset).toNat = 17179869184 + 80 := rfl
-  have e2 : (witAuth + ABI.accLamportsOffset).toNat = 17179869184 + 11392 := rfl
-  have e3 : (8 : UInt64).toNat = 8 := rfl
-  rw [e1, e2, e3]
-  omega
-
-private theorem witOwnerLay : CloseLay witAcc witAuth where
-  dataSpan := ⟨by decide +kernel, by decide +kernel⟩
-  accSpan := ⟨by decide +kernel, by decide +kernel⟩
-  destSpan := ⟨by decide +kernel, by decide +kernel⟩
-  disjAccLam := witOwnerDisjAccLam
-  disjDestLam := witOwnerDisjAuthLam
-  disjLams := witOwnerDisjLams
-
-private theorem witOwnerHdr : CloseOwnerHdr witOwnerState witBase witAcc witAuth witDest
-    witOwnerProg witOwnerIx where
-  parse3ok := witOwnerParse3
-  ndAcc := by decide +kernel
-  ndAuth := by decide +kernel
-  dupDest := by decide +kernel
-  signer := by decide +kernel
-  wAcc := by decide +kernel
-  wAuth := by decide +kernel
-  keyNe := by decide +kernel
-  ownerEq := by decide +kernel
-  dlen := by decide +kernel
-  magic := by decide +kernel
-  owner := by decide +kernel
-  cap := by decide +kernel
-  lock := by decide +kernel
-  mm := by decide +kernel
-  im := by decide +kernel
-  flat := witOwnerFlat
-  noOverflow := by decide +kernel
+private theorem witOwnerParsePair :
+    Input.parse3 witBase witOwnerState =
+      .ok (witAcc, witAuth, witDest, witOwnerIx, witOwnerProg) witOwnerState ∧
+    Input.parseIxOnly witBase witOwnerState =
+      .ok (3, witAcc, witOwnerIx, witOwnerProg) witOwnerState :=
+  wit_parse_pair (by decide +kernel)
+    (wit_nc_nd 976 (by decide +kernel) (by decide +kernel) (by decide))
+    (wit_nc_nd 0 (by decide +kernel) (by decide +kernel) (by decide))
+    (wit_nc_dup (by decide +kernel))
+    (by decide +kernel) rfl rfl
 
 /-- Concrete non-vacuity witness for op 19 with the owner as recipient: the
 raw destination cursor is a duplicate stub with marker `1`, and owner `777`
@@ -1395,9 +948,19 @@ theorem closeAccount_owner_concrete_witness : ∃ u, Core.dispatch witBase witOw
     u.readU32 witAcc.dataPtr = MAGIC_CLOSED ∧
     witOwnerState.mem witDest = UInt8.ofNat 1 ∧
     readPubkey witOwnerState (witAuth + ABI.accKeyOffset) = witPk 777 := by
+  have hdr : CloseOwnerHdr witOwnerState witBase witAcc witAuth witDest witOwnerProg witOwnerIx :=
+    ⟨witOwnerParsePair.1, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+      by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+      by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+      by decide +kernel, wit_legFlatAll witOwnerState witAcc.dataPtr (by decide +kernel),
+      by decide +kernel⟩
+  have lay : CloseLay witAcc witAuth :=
+    ⟨⟨by decide +kernel, by decide +kernel⟩, ⟨by decide +kernel, by decide +kernel⟩,
+      ⟨by decide +kernel, by decide +kernel⟩,
+      wit_disj (by decide), wit_disj (by decide), wit_disj (by decide)⟩
   obtain ⟨u, hu, hp⟩ := op19_closeAccount_owner_dispatch_exists witBase witOwnerProg witAcc
-    witAuth witDest witOwnerIx 3 witOwnerState witOwnerHdr witOwnerLay witOwnerParseIx
-    (by decide) (by decide +kernel)
+    witAuth witDest witOwnerIx 3 witOwnerState hdr lay witOwnerParsePair.2 (by decide)
+    (by decide +kernel)
   refine ⟨u, hu, hp, ?_, hp.2.2.2.2.1, hp.2.1, by decide +kernel, by decide +kernel⟩
   rw [hp.2.2.2.1]
   decide +kernel
