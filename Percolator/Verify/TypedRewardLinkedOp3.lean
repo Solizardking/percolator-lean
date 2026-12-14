@@ -79,49 +79,19 @@ private theorem handleSettleEpoch_link_eq {a : Pubkey} {L : RewardDbLayout} {cor
   have hCfg0 : tup.2.1 = V t c 0 :=
     congrArg (fun x => x.2.1) (SvmStep.ok.inj (hP.symm.trans hv.parseIxOnly_valid)).1
   rw [hCfg0]
-  refine step_pure (agnostic_nextCursor _) (PureM.nextCursor _) fun ep hC1 => ?_
-  have h1 : ep = V t c 1 := (SvmStep.ok.inj (hC1.symm.trans (slot_nextCursor hb (by omega)))).1
-  rw [h1]
-  refine step_pure (agnostic_nextCursor _) (PureM.nextCursor _) fun au hC2 => ?_
-  have h2 : au = V t c 2 := (SvmStep.ok.inj (hC2.symm.trans (slot_nextCursor hb (by omega)))).1
-  rw [h2]
-  refine step_pure (agnostic_nextCursor _) (PureM.nextCursor _) fun esc hC3 => ?_
-  have h3 : esc = V t c 3 := (SvmStep.ok.inj (hC3.symm.trans (slot_nextCursor hb (by omega)))).1
-  rw [h3]
-  refine step_pure (agnostic_nextCursor _) (PureM.nextCursor _) fun tm hC4 => ?_
-  have h4 : tm = V t c 4 := (SvmStep.ok.inj (hC4.symm.trans (slot_nextCursor hb (by omega)))).1
-  rw [h4]
-  refine step_pure (agnostic_nextCursor _) (PureM.nextCursor _) fun tp hC5 => ?_
-  have h5 : tp = V t c 5 := (SvmStep.ok.inj (hC5.symm.trans (slot_nextCursor hb (by omega)))).1
-  rw [h5]
+  iterate 5 (refine step_cursor hb (by omega) ?_)
   refine step_pure (agnostic_requireNonDup _) (pureM_requireNonDup _) fun _ hNd0 => ?_
-  refine step_pure (agnostic_requireNonDup _) (pureM_requireNonDup _) fun _ _ => ?_
-  refine step_pure (agnostic_requireNonDup _) (pureM_requireNonDup _) fun _ _ => ?_
-  refine step_pure (agnostic_requireNonDup _) (pureM_requireNonDup _) fun _ _ => ?_
-  refine step_pure (agnostic_requireNonDup _) (pureM_requireNonDup _) fun _ _ => ?_
+  iterate 4 peel1_link
   refine step_pure (agnostic_requireNonDup _) (pureM_requireNonDup _) fun _ hNd5 => ?_
-  refine step_pure (agnostic_isWritable _) (PureM.isWritable _) fun _ _ => ?_
-  refine step_pure (agnostic_require _ _) (PureM.require _ _) fun _ _ => ?_
-  refine step_pure (agnostic_isWritable _) (PureM.isWritable _) fun _ _ => ?_
-  refine step_pure (agnostic_require _ _) (PureM.require _ _) fun _ _ => ?_
+  iterate 4 peel1_link
   refine step_pure (agnostic_checkRewardCfg _ _) (pureM_checkRewardCfg _ _) fun _ hCfgOk => ?_
   refine step_pure (agnostic_checkEpochAcc _ _ _) (pureM_checkEpochAcc _ _ _) fun _ _ => ?_
-  refine step_pure (agnostic_loadU64 _ _) (PureM.loadU64 _ _) fun _ _ => ?_
-  refine step_pure (agnostic_require _ _) (PureM.require _ _) fun _ _ => ?_
-  refine step_pure (agnostic_pubkeyEq _ _) (PureM.pubkeyEq _ _) fun _ _ => ?_
-  refine step_pure (agnostic_require _ _) (PureM.require _ _) fun _ _ => ?_
-  refine step_pure (agnostic_loadU8 _ _) (PureM.loadU8 _ _) fun _ _ => ?_
-  refine step_pure (agnostic_require _ _) (PureM.require _ _) fun _ _ => ?_
+  iterate 6 peel1_link
   have hCfgLen := checkRewardCfg_len hCfgOk
   have hKS0 := keySafe_init L c t (V t c 5) (minSp := 497) (by decide)
   refine step_link agnostic_getSlot fun _ s1 hSlot => ?_
   have hSlotProps := getSlot_props ⟨Nat.le_trans (by decide : 41 ≤ 497) hKS0.2.2.1, hKS0.2.2.2.1⟩ hSlot
-  refine step_pure (agnostic_loadU64 _ _) (PureM.loadU64 _ _) fun _ _ => ?_
-  refine step_pure (agnostic_require _ _) (PureM.require _ _) fun _ _ => ?_
-  refine step_pure (agnostic_pubkeyEq _ _) (PureM.pubkeyEq _ _) fun _ _ => ?_
-  refine step_pure (agnostic_require _ _) (PureM.require _ _) fun _ _ => ?_
-  refine step_pure (agnostic_pubkeyEq _ _) (PureM.pubkeyEq _ _) fun _ _ => ?_
-  refine step_pure (agnostic_require _ _) (PureM.require _ _) fun _ _ => ?_
+  iterate 6 peel1_link
   refine step_pure (agnostic_pubkeyEq _ _) (PureM.pubkeyEq _ _) fun eqTp hEqTp => ?_
   refine step_pure (agnostic_require _ _) (PureM.require _ _) fun _ hReqTp => ?_
   have hEqTp' : pubkeyEq (V t c 5).keyPtr ((V t c 0).dataPtr + RewOff.targetTokProg) s1 =

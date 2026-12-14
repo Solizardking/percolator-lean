@@ -449,13 +449,7 @@ theorem startEpochTail_framed {s t : SvmState} {cfg ep : AccountView}
   rcases (do_ite_ok_iff ..).mp run with ⟨dust, run⟩ | ⟨dust, run⟩
   all_goals
     obtain ⟨virt, afterVirt, virtRun, run⟩ := SymExec.step_bind run
-    have capRoom : StackRoom afterCap 49 := by
-      have := room.1
-      have := room.2
-      unfold StackStep at capStack
-      constructor
-      · omega
-      · omega
+    have capRoom : StackRoom afterCap 49 := capStack.room_after room
   · obtain ⟨_, rfl⟩ := (pure_ok_iff ..).mp virtRun
     svm_symexec run
     obtain ⟨slot, afterClock, clockRun, run⟩ := SymExec.step_bind run
@@ -463,28 +457,16 @@ theorem startEpochTail_framed {s t : SvmState} {cfg ep : AccountView}
     svm_symexec run 3
     have suffix := startEpochStores_frame cfgValid epValid run
     obtain ⟨_, _, _, _, pending⟩ := startEpochStores_accounting cfgValid epValid separate run
-    constructor
-    · svm_pres_close
-    · apply pending.trans
-      svm_pres_close
+    exact ⟨by svm_pres_close, pending.trans (by svm_pres_close)⟩
   · obtain ⟨virtFrame, virtStack⟩ := computeVirtBids_frame (capRoom.mono (by decide)) virtRun
-    have virtRoom : StackRoom afterVirt 41 := by
-      have := capRoom.1
-      have := capRoom.2
-      unfold StackStep at virtStack
-      constructor
-      · omega
-      · omega
+    have virtRoom : StackRoom afterVirt 41 := virtStack.room_after capRoom
     svm_symexec run
     obtain ⟨slot, afterClock, clockRun, run⟩ := SymExec.step_bind run
     obtain ⟨clockFrame, clockStack⟩ := getSlot_frame virtRoom clockRun
     svm_symexec run 3
     have suffix := startEpochStores_frame cfgValid epValid run
     obtain ⟨_, _, _, _, pending⟩ := startEpochStores_accounting cfgValid epValid separate run
-    constructor
-    · svm_pres_close
-    · apply pending.trans
-      svm_pres_close
+    exact ⟨by svm_pres_close, pending.trans (by svm_pres_close)⟩
 
 /-- The complete start suffix preserves every previously settled epoch and receipt. -/
 theorem startEpochTail_settled_frame {s t : SvmState} {l : Layout} {ep : AccountView}
@@ -546,6 +528,26 @@ theorem claimBody_eq (prog : AccountView) (table : Ptr) (amount : UInt64) (cfg :
   rw [bind_load64, bind_load64, bind_load64, bind_load64, bind_load64, bind_load64, bind_load64]
   simp only [claimBody, claimMarshal, claimEntries, writeMetasList, writeInfosList,
     bind_assoc, pure_bind, u64_add_assoc, UInt64.reduceAdd, UInt64.add_zero]
+
+private theorem stepFrame_of_signed {s z t : SvmState} {call : CpiCallArgs} {k : Nat}
+    {buf : Ptr} {prog : AccountView} {ix : LeanSVM.ByteSlice}
+    {entries : List MetaEntry} {views : List AccountView}
+    (bg : CpiScratchBudget s (UInt64.ofNat k) buf) (hk : k < 2 ^ 64)
+    (scratchZ : CpiScratchFrame buf s.stackSp s z)
+    (wireZ : CpiInvokeSpec s z call prog ix entries views)
+    (signed : SignedCpiCallSpec call z t) :
+    AccountFrameAuto.StepFrame (writableByte call z) k s t := by
+  have hn := bg.bNat
+  rw [UInt64.toNat_ofNat', Nat.mod_eq_of_lt hk] at hn
+  refine ⟨fun x hx => ?_, ?_, signed.frame.slotEq.trans scratchZ.slot⟩
+  · have above : s.stackSp.toNat ≤ x.toNat := Nat.le_of_not_gt fun h => hx (Or.inl h)
+    exact (signed.frame.mem x fun h => h.elim (fun h => by
+      rw [scratchZ.sp] at h
+      exact hx (Or.inl (by omega))) (fun h => hx (Or.inr h))).trans (wireZ.above x above)
+  · have hs := signed.frame.stack
+    unfold StackStep at hs ⊢
+    rw [scratchZ.sp] at hs
+    omega
 
 /-- Wire recovery for the actual seven-account reward-claim CPI. -/
 theorem claimBody_wire {prog dex mkt auth mint vault dest tok : AccountView}
@@ -621,30 +623,36 @@ theorem claimBody_wire {prog dex mkt auth mint vault dest tok : AccountView}
         intro x hx
         svm_frame_arith))
   have signed : SignedCpiCallSpec L.call z t := signedCall_of_checked run
-  refine ⟨z, wireZ, signed, ?_⟩
-  constructor
-  · intro x hx
-    have above : s.stackSp.toNat ≤ x.toNat := Nat.le_of_not_gt fun h => hx (Or.inl h)
-    exact (signed.frame.mem x (by
-      intro h
-      rcases h with h | h
-      · rw [scratchZ.sp] at h
-        have := bg.bNat
-        exact hx (Or.inl (by omega))
-      · exact hx (Or.inr h))).trans (wireZ.above x above)
-  · have hs := signed.frame.stack
-    unfold StackStep at hs ⊢
-    rw [scratchZ.sp] at hs
-    have hn := bg.bNat
-    change buf.toNat = s.stackSp.toNat - 632 at hn
-    omega
-  · exact signed.frame.slotEq.trans scratchZ.slot
+  exact ⟨z, wireZ, signed, stepFrame_of_signed (k := 632) bg (by decide) scratchZ wireZ signed⟩
 
 /-- Caller account bytes that any of the decoded CPI views may write, including realloc space. -/
 def rewardCpiRegion (s : SvmState) (views : List AccountView) (x : Ptr) : Prop :=
   ∃ a ∈ views, a.toNat ≤ x.toNat ∧
     x.toNat < a.dataPtr.toNat + (s.readU64 (a + ABI.accDataLenOffset)).toNat +
       MAX_PERMITTED_DATA_INCREASE.toNat
+
+private theorem dataLen_eq_of_scratch {s p : SvmState} {a : AccountView}
+    (valid : WireAuto.CpiBufAuto.inAccMem a 88) (scratch : MemStackOr s p (fun _ => False)) :
+    p.readU64 (a + ABI.accDataLenOffset) = s.readU64 (a + ABI.accDataLenOffset) := by
+  have valid' : SpanValid a 88 := valid
+  have field := valid'.field_noWrap (off := ABI.accDataLenOffset) (w := 8) (by decide)
+  refine readU64_eq_of_mem_agree field.2.1 fun x hx => scratch x ?_
+  simp only [stackOrRegion, or_false]
+  have := valid.1
+  unfold inSpanNat at hx
+  rw [field.1] at hx
+  omega
+
+private theorem rewardCpiRegion_congr {s p : SvmState} {views : List AccountView}
+    (hLen : ∀ a ∈ views, p.readU64 (a + ABI.accDataLenOffset) = s.readU64 (a + ABI.accDataLenOffset)) :
+    rewardCpiRegion p views = rewardCpiRegion s views := by
+  funext x
+  exact propext ⟨fun ⟨a, ha, lo, hi⟩ => ⟨a, ha, lo, by simpa only [hLen a ha] using hi⟩,
+    fun ⟨a, ha, lo, hi⟩ => ⟨a, ha, lo, by simpa only [hLen a ha] using hi⟩⟩
+
+private theorem memStackOr_trans_scratch {s p z : SvmState} {R : Ptr → Prop}
+    (h1 : MemStackOr s p (fun _ => False)) (h2 : MemStackOr p z R) : MemStackOr s z R :=
+  fun x hx => (h2 x hx).trans (h1 x fun h => h.elim (fun h => hx (Or.inl h)) False.elim)
 
 /-- Recover an account-region frame from the decoded wire, independently of the callee's proposal. -/
 theorem rewardCpi_wire_frame {s u t : SvmState} {call : CpiCallArgs}
@@ -850,58 +858,20 @@ theorem compiled_start_discharge {s t : SvmState} {l : Layout}
     rcases frontRun with ⟨rfl, rfl⟩ | ⟨prep, table, amount, bump, scratch, spent, tableEq, claim, credit⟩
     · exact ⟨inputs.room.mono (by decide), ⟨fun _ _ => rfl, fun _ _ => rfl⟩, rfl, rfl, by simp⟩
     · have prepRoom : StackRoom prep 689 := spent.room_after inputs.room
-      have lengths (a : AccountView) (ha : a ∈ [dex, mkt, auth, mint, vault, l.quoteVault, tok]) :
-          prep.readU64 (a + ABI.accDataLenOffset) = s.readU64 (a + ABI.accDataLenOffset) := by
-        have valid : SpanValid a 88 := inputs.mems a ha
-        have field := valid.field_noWrap (off := ABI.accDataLenOffset) (w := 8) (by decide)
-        apply readU64_eq_of_mem_agree field.2.1
-        intro x hx
-        apply scratch
-        simp only [stackOrRegion, or_false]
-        have := valid.1
-        unfold inSpanNat at hx
-        rw [field.1] at hx
-        omega
-      have mems : ∀ a ∈ [prep.readU64 (table + 0), prep.readU64 (table + 8),
-          prep.readU64 (table + 16), prep.readU64 (table + 24), prep.readU64 (table + 32),
-          prep.readU64 (table + 40), prep.readU64 (table + 48)], WireAuto.CpiBufAuto.inAccMem a 88 := by
-        rw [tableEq]
-        exact inputs.mems
-      have limits : ∀ a : AccountView, a ∈ [prep.readU64 (table + 0), prep.readU64 (table + 8),
-          prep.readU64 (table + 16), prep.readU64 (table + 24), prep.readU64 (table + 32),
-          prep.readU64 (table + 40), prep.readU64 (table + 48)] →
-          a.dataPtr.toNat + (prep.readU64 (a + ABI.accDataLenOffset)).toNat +
-            MAX_PERMITTED_DATA_INCREASE.toNat < 2 ^ 64 := by
-        rw [tableEq]
-        intro a ha
-        rw [lengths a ha]
-        exact inputs.limits a ha
-      have frame := cpiClaimReward_frame (prepRoom.mono (by decide)) mems limits claim
-      rw [tableEq] at frame
-      have region : rewardCpiRegion prep [dex, mkt, auth, mint, vault, l.quoteVault, tok] =
-          rewardCpiRegion s [dex, mkt, auth, mint, vault, l.quoteVault, tok] := by
-        funext x
-        apply propext
-        constructor
-        · rintro ⟨a, ha, lo, hi⟩
-          exact ⟨a, ha, lo, by simpa only [lengths a ha] using hi⟩
-        · rintro ⟨a, ha, lo, hi⟩
-          exact ⟨a, ha, lo, by simpa only [lengths a ha] using hi⟩
-      rw [region] at frame
-      have front : MemStackOr s z (rewardCpiRegion s [dex, mkt, auth, mint, vault, l.quoteVault, tok]) := by
-        intro x hx
-        exact (frame.1 x hx).trans (scratch x (by
-          intro h
-          rcases h with h | h
-          · exact hx (Or.inl h)
-          · exact h.elim))
-      refine ⟨frame.2.1.room_after prepRoom, ?_, inputs.rollover.read64 front,
-        inputs.pending.read64 front, credit⟩
-      constructor
-      · intro p hp
-        exact (inputs.epochs p hp).epoch_eq front
-      · intro p hp
-        exact front _ ((inputs.flags p hp).disjoint _ ⟨Nat.le_refl _, by omega⟩)
+      have lengths (a : AccountView) (ha : a ∈ [dex, mkt, auth, mint, vault, l.quoteVault, tok]) :=
+        dataLen_eq_of_scratch (inputs.mems a ha) scratch
+      have frame := cpiClaimReward_frame (prepRoom.mono (by decide)) (tableEq.symm ▸ inputs.mems)
+        (by
+          rw [tableEq]
+          intro a ha
+          rw [lengths a ha]
+          exact inputs.limits a ha) claim
+      rw [tableEq, rewardCpiRegion_congr lengths] at frame
+      have front := memStackOr_trans_scratch scratch frame.1
+      exact ⟨frame.2.1.room_after prepRoom,
+        ⟨fun p hp => (inputs.epochs p hp).epoch_eq front,
+          fun p hp => front _ ((inputs.flags p hp).disjoint _ ⟨Nat.le_refl _, by omega⟩)⟩,
+        inputs.rollover.read64 front, inputs.pending.read64 front, credit⟩
   obtain ⟨effect⟩ := startEpochTail_effect inputs.inactive facts.1 inputs.cfgValid inputs.epValid
     inputs.separate inputs.stores inputs.quote facts.2.1 facts.2.2.1 facts.2.2.2.1 facts.2.2.2.2 tail
   exact .start ACC_MEM_LO inputs.entry run effect
@@ -978,25 +948,7 @@ theorem bidTransferBody_frame {s t : SvmState} {tok src mint dst auth : AccountV
   obtain ⟨wire, scratch⟩ := marshalLayout_spec fits sc3 (by omega)
     (fun a ha => AccWindow.of_inAccMem88 (mems a ha)) staged
   have signed : SignedCpiCallSpec L.call u t := signedCall_of_checked run
-  have frame : AccountFrameAuto.StepFrame (writableByte L.call u) 344 s t := by
-    constructor
-    · intro x hx
-      have above : s.stackSp.toNat ≤ x.toNat :=
-        Nat.le_of_not_gt fun h => hx (Or.inl h)
-      exact (signed.frame.mem x (by
-        intro h
-        rcases h with h | h
-        · rw [scratch.sp] at h
-          have := bg.bNat
-          exact hx (Or.inl (by omega))
-        · exact hx (Or.inr h))).trans (wire.above x above)
-    · have hs := signed.frame.stack
-      unfold StackStep at hs ⊢
-      rw [scratch.sp] at hs
-      have hn := bg.bNat
-      change buf.toNat = s.stackSp.toNat - 344 at hn
-      omega
-    · exact signed.frame.slotEq.trans scratch.slot
+  have frame := stepFrame_of_signed (k := 344) bg (by decide) scratch wire signed
   exact ⟨rewardCpi_wire_frame wire frame room.2 mems limits, frame.stack⟩
 
 
@@ -1094,37 +1046,14 @@ theorem bidTransfer_frame {s t : SvmState} {tok src mint dst auth : AccountView}
   rw [a0, a1, a2, a3] at run
   have scratch : MemStackOr s s₅ (fun _ => False) := by svm_pres_close
   have spent : StackStep s s₅ 32 := by svm_pres_close
-  have lengths (a : AccountView) (ha : a ∈ [src, mint, dst, auth]) :
-      s₅.readU64 (a + ABI.accDataLenOffset) = s.readU64 (a + ABI.accDataLenOffset) := by
-    have valid : SpanValid a 88 := mems a ha
-    have field := valid.field_noWrap (off := ABI.accDataLenOffset) (w := 8) (by decide)
-    apply readU64_eq_of_mem_agree field.2.1
-    intro x hx
-    apply scratch
-    simp only [stackOrRegion, or_false]
-    unfold inSpanNat at hx
-    rw [field.1] at hx
-    have := valid.1
-    omega
+  have lengths (a : AccountView) (ha : a ∈ [src, mint, dst, auth]) :=
+    dataLen_eq_of_scratch (mems a ha) scratch
   have frame := bidTransferBody_frame (spent.room_after room) mems (by
     intro a ha
     rw [lengths a ha]
     exact limits a ha) run
-  have region : rewardCpiRegion s₅ [src, mint, dst, auth] = rewardCpiRegion s [src, mint, dst, auth] := by
-    funext x
-    apply propext
-    constructor
-    · rintro ⟨a, ha, lo, hi⟩
-      exact ⟨a, ha, lo, by simpa only [lengths a ha] using hi⟩
-    · rintro ⟨a, ha, lo, hi⟩
-      exact ⟨a, ha, lo, by simpa only [lengths a ha] using hi⟩
-  rw [region] at frame
-  intro x hx
-  exact (frame.1 x hx).trans (scratch x (by
-    intro h
-    rcases h with h | h
-    · exact hx (Or.inl h)
-    · exact h.elim))
+  rw [rewardCpiRegion_congr lengths] at frame
+  exact memStackOr_trans_scratch scratch frame.1
 
 
 def bidStoresRegion (ep rc : AccountView) (x : Ptr) : Prop :=
@@ -1209,16 +1138,7 @@ theorem compiled_bid_discharge {s t : SvmState} {l : Layout}
     intro a ha
     rw [lengths a ha]
     exact inputs.limits a ha) transfer
-  have region : rewardCpiRegion z [src, mint, l.targetEscrow, bidder] =
-      rewardCpiRegion s [src, mint, l.targetEscrow, bidder] := by
-    funext x
-    apply propext
-    constructor
-    · rintro ⟨a, ha, lo, hi⟩
-      exact ⟨a, ha, lo, by simpa only [lengths a ha] using hi⟩
-    · rintro ⟨a, ha, lo, hi⟩
-      exact ⟨a, ha, lo, by simpa only [lengths a ha] using hi⟩
-  rw [region] at cpiFrame
+  rw [rewardCpiRegion_congr lengths] at cpiFrame
   have front : MemStackOr s post (fun x => inSpan rc.dataPtr 120 x ∨
       rewardCpiRegion s [src, mint, l.targetEscrow, bidder] x) := by
     intro x hx

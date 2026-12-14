@@ -28,26 +28,6 @@ theorem op4 {a e r : Pubkey} {L : RewardDbLayout} {c d : AccountDb} {t : RewardD
   have hRecR := op4_rc_bound inv sp
   have hFstEq := cut_fst_eq L e r b f p q sp
   have hRowNd := (inv.receipts.settled _ hRowMem).1
-  have hVPk {k : Pubkey} (hk : k = L.quoteVaultKey ∨ k = L.targetEscrowKey) (off : UInt64)
-      (hf : off.toNat + 32 ≤ 64) : dbPubkey d k off = dbPubkey c k off := by
-    have w (m : UInt64) (hm : m.toNat + 8 ≤ 64) : dbWord d k m = dbWord c k m :=
-      byteArrayReadU64_eq_of_bytes fun i hi =>
-        op4_vault_frozen inv fr sp hk (m.toNat + i) (Or.inl (by omega))
-    have h8 : (off + 8).toNat = off.toNat + 8 := by
-      have : (8 : UInt64).toNat = 8 := rfl
-      rw [u64_add_toNat_noWrap (by omega), this]
-    have h16 : (off + 16).toNat = off.toNat + 16 := by
-      have : (16 : UInt64).toNat = 16 := rfl
-      rw [u64_add_toNat_noWrap (by omega), this]
-    have h24 : (off + 24).toNat = off.toNat + 24 := by
-      have : (24 : UInt64).toNat = 24 := rfl
-      rw [u64_add_toNat_noWrap (by omega), this]
-    unfold dbPubkey
-    rw [w off (by omega), w (off + 8) (by omega), w (off + 16) (by omega), w (off + 24) (by omega)]
-  have hVU32 {k : Pubkey} (hk : k = L.quoteVaultKey ∨ k = L.targetEscrowKey) (off : Nat)
-      (hf : 72 ≤ off) : byteArrayReadU32 (dbData d k) off = byteArrayReadU32 (dbData c k) off :=
-    byteArrayReadU32_eq_of_bytes fun i hi =>
-      op4_vault_frozen inv fr sp hk (off + i) (Or.inr (by omega))
   have hEpWord (off : UInt64) (hf : off.toNat + 8 ≤ 96) : dbWord d e off = dbWord c e off :=
     byteArrayReadU64_eq_of_bytes fun i hi => op4_ep_frozen inv fr sp (off.toNat + i) (by omega)
   have hAcc : RewardDbInv (cut L e b f p q) d := op4_accounting inv fr sp obs
@@ -164,30 +144,12 @@ theorem op4 {a e r : Pubkey} {L : RewardDbLayout} {c d : AccountDb} {t : RewardD
             rw [op4_ep_frozen inv fr sp EpochOff.settled.toNat (by decide)]
             exact hSp.2.2.2
         · exact hRowEp row (List.mem_append_right b h3)
-  refine ⟨hAcc, hRec, hEps, ?_, inv.custody.offCurve,
-    (hVPk (Or.inl rfl) 32 (by decide)).trans inv.custody.quoteAuthority,
-    (hVPk (Or.inr rfl) 32 (by decide)).trans inv.custody.targetAuthority,
-    (hVU32 (Or.inl rfl) 72 (by decide)).trans inv.custody.quoteDelegate,
-    (hVU32 (Or.inr rfl) 72 (by decide)).trans inv.custody.targetDelegate,
-    (hVU32 (Or.inl rfl) 129 (by decide)).trans inv.custody.quoteCloseAuthority,
-    (hVU32 (Or.inr rfl) 129 (by decide)).trans inv.custody.targetCloseAuthority,
-    ?_, ?_, inv.custody.distinct,
-    (hVPk (Or.inl rfl) 0 (by decide)).trans
-      (inv.custody.quoteMint.trans (op4_cfg_pk inv fr sp RewOff.quoteMint (by decide)).symm),
-    (hVPk (Or.inr rfl) 0 (by decide)).trans
-      (inv.custody.targetMint.trans (op4_cfg_pk inv fr sp RewOff.targetMint (by decide)).symm),
-    (fr.owner _).trans
-      (inv.custody.targetProgram.trans (op4_cfg_pk inv fr sp RewOff.targetTokProg (by decide)).symm)⟩
-  · have hB : dbByte d L.cfgKey RewOff.pdaBump = dbByte c L.cfgKey RewOff.pdaBump :=
-      op4_cfg_frozen inv fr sp RewOff.pdaBump.toNat (Or.inl (by decide))
-    exact (congrArg (fun b => pdaDerive (pda3SeedsBytes TAG_REW_AUTH L.cfgKey b)
-      (pubkeyToBytes L.progId)) hB).trans inv.custody.derived
-  · change byteArrayRead (dbData d L.quoteVaultKey) 108 = 1
-    rw [op4_vault_frozen inv fr sp (Or.inl rfl) 108 (Or.inr (by decide))]
-    exact inv.custody.quoteInitialized
-  · change byteArrayRead (dbData d L.targetEscrowKey) 108 = 1
-    rw [op4_vault_frozen inv fr sp (Or.inr rfl) 108 (Or.inr (by decide))]
-    exact inv.custody.targetInitialized
+  exact ⟨hAcc, hRec, hEps,
+    TypedRewardAccountDbOpPres.custody_rebuild inv.custody L.activeEpoch? L.activeReceipts
+      (b ++ (e, p ++ q) :: f) (fr.owner _)
+      (fun off ho => op4_cfg_frozen inv fr sp off (Or.inl (by omega)))
+      (op4_vault_frozen inv fr sp (Or.inl rfl))
+      (op4_vault_frozen inv fr sp (Or.inr rfl))⟩
 
 end Percolator.Verify.TypedRewardDbOp4Pres
 

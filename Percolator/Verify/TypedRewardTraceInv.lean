@@ -240,6 +240,75 @@ theorem RewardTraceInv.sweepIn {l : Layout} {s : SvmState} (h : RewardTraceInv l
     rw [pay]
     omega
 
+theorem handleClaimQuote_exists_from_inv_mem {l : Layout} {s : SvmState} (h : RewardTraceInv l s)
+    {ep rc bd au dt qm tp : AccountView} {rs : List AccountView}
+    (epoch : (ep, rs) ∈ l.settledEpochs) (receipt : rc ∈ rs)
+    {accs : List SerializedAccSpec} {ixLen : UInt64}
+    (valid : ValidSerializedInput s ACC_MEM_LO accs ixLen) (len : 9 ≤ accs.length)
+    (h0 : l.cfg = accPtr ACC_MEM_LO accs 0) (h1 : ep = accPtr ACC_MEM_LO accs 1)
+    (h2 : rc = accPtr ACC_MEM_LO accs 2) (h3 : bd = accPtr ACC_MEM_LO accs 3)
+    (h4 : au = accPtr ACC_MEM_LO accs 4) (h5 : l.quoteVault = accPtr ACC_MEM_LO accs 5)
+    (h6 : dt = accPtr ACC_MEM_LO accs 6) (h7 : qm = accPtr ACC_MEM_LO accs 7)
+    (h8 : tp = accPtr ACC_MEM_LO accs 8)
+    (G : ClaimGuards s (UInt64.ofNat accs.length) l.cfg ep rc bd au l.quoteVault dt qm tp
+      (afterAccsPtr ACC_MEM_LO accs + 8 + ixLen))
+    (room : StackRoom s 457)
+    (lam : (s.readU64 (bd + ABI.accLamportsOffset)).toNat +
+      (s.readU64 (rc + ABI.accLamportsOffset)).toNat < 2 ^ 64)
+    (denomFit : (s.readU64 (ep.dataPtr + EpochOff.totalBids)).toNat +
+      (s.readU64 (ep.dataPtr + EpochOff.virtBids)).toNat < 2 ^ 64)
+    (credit : (splBalance s dt).toNat + (readEpoch s ep rs).payout
+      (s.readU64 (rc.dataPtr + BidOff.amount)).toNat < 2 ^ 64)
+    (spl0 : ConstructiveAuto.TransferInputsGeneral s tp l.quoteVault qm dt au 0
+      (s.readU8 (l.cfg.dataPtr + RewOff.quoteDecimals)))
+    (base : s.cpiBaselineMem = none) (linked : s.linkedCalleeProgs = [])
+    (callerLen : s.callerProgramId.length = 32)
+    (pda : pdaDerive (pda3SeedsBytes TAG_REW_AUTH (readPubkey s l.cfg.keyPtr)
+      (s.readU8 (l.cfg.dataPtr + RewOff.pdaBump))) s.callerProgramId = pubkeyToBytes (accKey s au))
+    (off : ConcreteIsOffCurvePda (accKey s au)) :
+    ∃ u, handleClaimQuote ACC_MEM_LO s = .ok () u ∧ ClaimPost l.cfg ep rc bd l.quoteVault dt s u ∧
+      (∀ x, ¬ WclaimMem l.cfg ep rc bd l.quoteVault dt x → u.mem x = s.mem x) := by
+  let b := (s.readU64 (rc.dataPtr + BidOff.amount)).toNat
+  let e := readEpoch s ep rs
+  have hb : b ∈ e.unclaimed := List.mem_map_of_mem receipt
+  have bounds := h.claim_bounds epoch hb
+  have payoutLt : e.payout b < 2 ^ 64 :=
+    Nat.lt_of_le_of_lt bounds.2.2.2 (splBalance s l.quoteVault).toNat_lt
+  have formula (ha : 0 < b) (ht : 0 < e.totalBids) :
+      floorMulDiv e.quotePot b
+        (s.readU64 (ep.dataPtr + EpochOff.totalBids) +
+          s.readU64 (ep.dataPtr + EpochOff.virtBids)).toNat = e.payout b := by
+    rw [u64_add_toNat_noWrap denomFit]
+    unfold floorMulDiv Epoch.payout batchPayoutNat
+    rw [ite_eq_right (show e.totalBids + e.virtBids ≠ 0 by omega)]
+    rfl
+  have zeroPay (hz : ¬ (0 < b ∧ 0 < e.totalBids)) : e.payout b = 0 := by
+    have bidBound : e.claimedBids + b ≤ e.totalBids := bounds.1
+    have b0 : b = 0 := by omega
+    simp [Epoch.payout, b0, batchPayoutNat]
+  apply handleClaimQuote_exists_mem valid len h0 h1 h2 h3 h4 h5 h6 h7 h8 G room lam
+  · intro hz
+    exact h.sweepIn epoch receipt 0 (by
+      change 0 = e.payout b
+      exact (zeroPay hz).symm)
+  · intro ha ht
+    refine ⟨denomFit, ?_⟩
+    change floorMulDiv e.quotePot b
+      (s.readU64 (ep.dataPtr + EpochOff.totalBids) +
+        s.readU64 (ep.dataPtr + EpochOff.virtBids)).toNat < 2 ^ 64
+    rw [formula ha ht]
+    exact payoutLt
+  · intro r ha ht hr
+    exact h.sweepIn epoch receipt r (hr.trans (formula ha ht))
+  · intro r ha ht hr _
+    have pay : r.toNat = e.payout b := hr.trans (formula ha ht)
+    refine ⟨base, linked, callerLen, ?_, ?_, ?_, pda, off⟩
+    · rw [pay]
+      exact bounds.2.1
+    · rw [pay]
+      exact bounds.2.2.1
+    · exact spl0.reamount (pay ▸ bounds.2.2.2) (pay ▸ credit)
+
 /-- Constructive claim liveness from memory-linked receipt accounting, with no single-epoch
 vault equality assumption. Unsolicited quote surplus is therefore permitted. -/
 theorem handleClaimQuote_exists_from_inv {l : Layout} {s : SvmState} (h : RewardTraceInv l s)
@@ -268,47 +337,10 @@ theorem handleClaimQuote_exists_from_inv {l : Layout} {s : SvmState} (h : Reward
     (pda : pdaDerive (pda3SeedsBytes TAG_REW_AUTH (readPubkey s l.cfg.keyPtr)
       (s.readU8 (l.cfg.dataPtr + RewOff.pdaBump))) s.callerProgramId = pubkeyToBytes (accKey s au))
     (off : ConcreteIsOffCurvePda (accKey s au)) :
-    ∃ u, handleClaimQuote ACC_MEM_LO s = .ok () u ∧ ClaimPost l.cfg ep rc bd l.quoteVault dt s u := by
-  let b := (s.readU64 (rc.dataPtr + BidOff.amount)).toNat
-  let e := readEpoch s ep rs
-  have hb : b ∈ e.unclaimed := List.mem_map_of_mem receipt
-  have bounds := h.claim_bounds epoch hb
-  have payoutLt : e.payout b < 2 ^ 64 :=
-    Nat.lt_of_le_of_lt bounds.2.2.2 (splBalance s l.quoteVault).toNat_lt
-  have formula (ha : 0 < b) (ht : 0 < e.totalBids) :
-      floorMulDiv e.quotePot b
-        (s.readU64 (ep.dataPtr + EpochOff.totalBids) +
-          s.readU64 (ep.dataPtr + EpochOff.virtBids)).toNat = e.payout b := by
-    rw [u64_add_toNat_noWrap denomFit]
-    unfold floorMulDiv Epoch.payout batchPayoutNat
-    rw [ite_eq_right (show e.totalBids + e.virtBids ≠ 0 by omega)]
-    rfl
-  have zeroPay (hz : ¬ (0 < b ∧ 0 < e.totalBids)) : e.payout b = 0 := by
-    have bidBound : e.claimedBids + b ≤ e.totalBids := bounds.1
-    have b0 : b = 0 := by omega
-    simp [Epoch.payout, b0, batchPayoutNat]
-  apply handleClaimQuote_exists valid len h0 h1 h2 h3 h4 h5 h6 h7 h8 G room lam
-  · intro hz
-    exact h.sweepIn epoch receipt 0 (by
-      change 0 = e.payout b
-      exact (zeroPay hz).symm)
-  · intro ha ht
-    refine ⟨denomFit, ?_⟩
-    change floorMulDiv e.quotePot b
-      (s.readU64 (ep.dataPtr + EpochOff.totalBids) +
-        s.readU64 (ep.dataPtr + EpochOff.virtBids)).toNat < 2 ^ 64
-    rw [formula ha ht]
-    exact payoutLt
-  · intro r ha ht hr
-    exact h.sweepIn epoch receipt r (hr.trans (formula ha ht))
-  · intro r ha ht hr _
-    have pay : r.toNat = e.payout b := hr.trans (formula ha ht)
-    refine ⟨base, linked, callerLen, ?_, ?_, ?_, pda, off⟩
-    · rw [pay]
-      exact bounds.2.1
-    · rw [pay]
-      exact bounds.2.2.1
-    · exact spl0.reamount (pay ▸ bounds.2.2.2) (pay ▸ credit)
+    ∃ u, handleClaimQuote ACC_MEM_LO s = .ok () u ∧ ClaimPost l.cfg ep rc bd l.quoteVault dt s u :=
+  let ⟨u, hRun, hPost, _⟩ := handleClaimQuote_exists_from_inv_mem h epoch receipt valid len
+    h0 h1 h2 h3 h4 h5 h6 h7 h8 G room lam denomFit credit spl0 base linked callerLen pda off
+  ⟨u, hRun, hPost⟩
 
 /-- Donations preserve all accounting reads and settled/active flags, and only increase token balances. -/
 structure Donation (l : Layout) (s t : SvmState) : Prop where

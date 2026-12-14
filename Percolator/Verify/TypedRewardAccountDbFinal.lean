@@ -1,8 +1,10 @@
 import Percolator.Verify.TypedRewardAccountDbComplete
+import LeanSVM.Verify.WitnessAuto
 
 namespace Percolator.Verify.TypedRewardAccountDbFinal
 
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs
+open LeanSVM.Verify.WitnessAuto
 open Percolator Percolator.RewardModule
 open Percolator.Verify.TypedRewardAccountDbTrace
 open Percolator.Verify.TypedRewardAccountDbComplete
@@ -26,127 +28,32 @@ private theorem db_ext {c d : AccountDb} (accounts : c.accts = d.accts)
 
 private def witnessKey (n : Nat) : Pubkey := ⟨UInt64.ofNat n, 0, 0, 0⟩
 
-private def witnessCfg : ByteArray :=
-  ⟨#[
-    82, 69, 87, 77, 2, 0, 0, 0, 14, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 9, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 11, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 6, 221, 246, 225, 215, 101, 161, 147,
-    217, 203, 225, 70, 206, 235, 121, 172, 28, 180, 133, 237, 95, 91, 55, 145, 58, 140, 245, 133, 126, 255, 0, 169,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    11, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]⟩
-
-private def witnessOldEpoch : ByteArray :=
-  ⟨#[
-    69, 80, 67, 72, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]⟩
-
-private def witnessFreshEpoch : ByteArray :=
-  ⟨#[
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]⟩
-
-private def witnessQuote : ByteArray :=
-  ⟨#[
-    11, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 26, 15, 196, 75, 14, 89, 217, 125, 213, 103, 81, 60, 65, 142, 226, 158,
-    153, 90, 48, 4, 151, 184, 202, 214, 7, 90, 233, 16, 138, 1, 241, 183, 10, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]⟩
-
-private def witnessTarget : ByteArray :=
-  ⟨#[
-    5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 26, 15, 196, 75, 14, 89, 217, 125, 213, 103, 81, 60, 65, 142, 226, 158,
-    153, 90, 48, 4, 151, 184, 202, 214, 7, 90, 233, 16, 138, 1, 241, 183, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]⟩
-
-private def witnessCfg1 : ByteArray :=
-  ⟨#[
-    82, 69, 87, 77, 2, 0, 0, 0, 14, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 9, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 11, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 6, 221, 246, 225, 215, 101, 161, 147,
-    217, 203, 225, 70, 206, 235, 121, 172, 28, 180, 133, 237, 95, 91, 55, 145, 58, 140, 245, 133, 126, 255, 0, 169,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    11, 0, 0, 0, 0, 0, 0, 0, 232, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]⟩
-
-private def witnessCfg2 : ByteArray :=
-  ⟨#[
-    82, 69, 87, 77, 2, 0, 0, 0, 14, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 9, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 11, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 6, 221, 246, 225, 215, 101, 161, 147,
-    217, 203, 225, 70, 206, 235, 121, 172, 28, 180, 133, 237, 95, 91, 55, 145, 58, 140, 245, 133, 126, 255, 0, 169,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    11, 0, 0, 0, 0, 0, 0, 0, 232, 3, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0,
-    10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]⟩
-
-private def witnessEpoch1 : ByteArray :=
-  ⟨#[
-    69, 80, 67, 72, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]⟩
-
-private def witnessEpoch2 : ByteArray :=
-  ⟨#[
-    69, 80, 67, 72, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0,
-    10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]⟩
-
-private def witnessMint : ByteArray :=
-  ⟨#[
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0]⟩
-
 private def witnessAuthority : Pubkey :=
   ⟨9068377242622758682, 11448869613565208533, 15477386028161981081, 13254376870828923399⟩
+
+private def witnessCfgOf (ep : Nat) (rate epId act roll : UInt64) : ByteArray :=
+  baOfPieces [.u32 MAGIC_REWARD, .u8 2, .zeros 3, .pub (witnessKey 14), .pub (witnessKey 9),
+    .pub (witnessKey 10), .pub (witnessKey 11), .pub (witnessKey 8), .pub (witnessKey 5),
+    .pub (witnessKey 4), .pub splTokenProgId, .zeros 32, .pub (witnessKey ep), .zeros 8,
+    .word 11, .word rate, .word epId, .word act, .word roll, .zeros 24]
+
+private def witnessEpOf (settled : UInt8) (epId : UInt64) : ByteArray :=
+  baOfPieces [.u32 MAGIC_EPOCH, .u8 settled, .zeros 3, .pub (witnessKey 1), .word epId, .word 10,
+    .zeros 56]
+
+private def witnessTokOf (mint : Nat) (amt : UInt64) : ByteArray :=
+  baOfPieces [.pub (witnessKey mint), .pub witnessAuthority, .word amt, .zeros 36, .u8 1, .zeros 56]
+
+private def witnessCfg : ByteArray := witnessCfgOf 2 0 0 10 0
+private def witnessCfg1 : ByteArray := witnessCfgOf 2 1000 0 0 10
+private def witnessCfg2 : ByteArray := witnessCfgOf 7 1000 1 10 0
+private def witnessOldEpoch : ByteArray := witnessEpOf 0 0
+private def witnessEpoch1 : ByteArray := witnessEpOf 1 0
+private def witnessEpoch2 : ByteArray := witnessEpOf 0 1
+private def witnessFreshEpoch : ByteArray := baOfPieces [.zeros 112]
+private def witnessQuote : ByteArray := witnessTokOf 11 10
+private def witnessTarget : ByteArray := witnessTokOf 5 0
+private def witnessMint : ByteArray := baOfPieces [.zeros 45, .u8 1, .zeros 36]
 
 private def witnessDbAt (phase : Nat) : AccountDb :=
   { accts := fun key => some
@@ -216,389 +123,186 @@ private def witnessLayout2 : RewardDbLayout := witnessLayout1.start (witnessKey 
 
 private def witnessDb2 : AccountDb := witnessDbAt 2
 
+private theorem witnessTxSucceeds {tx : RewardDbTxn} {L : RewardDbLayout} {p0 p1 : Nat}
+    {k1 k2 : Pubkey}
+    (hCfg : Option.map TxAccMeta.key tx.metas[0]? = some L.cfgKey)
+    (hOk : witnessResultOk (RewardModule.dispatch ACC_MEM_LO (tx.serialize L (witnessDbAt p0))) = true)
+    (h1 : (tx.execute L (witnessDbAt p0)).accts k1 = (witnessDbAt p1).accts k1)
+    (h2 : (tx.execute L (witnessDbAt p0)).accts k2 = (witnessDbAt p1).accts k2)
+    (hRO : ∀ k, k ≠ k1 → k ≠ k2 →
+      metaIsWritable tx.metas k = false ∧ (witnessDbAt p0).accts k = (witnessDbAt p1).accts k) :
+    tx.Succeeds L (witnessDbAt p0) (witnessDbAt p1) := by
+  cases run : RewardModule.dispatch ACC_MEM_LO (tx.serialize L (witnessDbAt p0)) with
+  | ok value post =>
+    cases value
+    have succ : tx.Succeeds L (witnessDbAt p0) (commitTx (witnessDbAt p0) tx.metas tx.signers post) :=
+      ⟨hCfg, post, run, rfl⟩
+    have accts : (commitTx (witnessDbAt p0) tx.metas tx.signers post).accts = (witnessDbAt p1).accts := by
+      funext key
+      by_cases hk1 : key = k1
+      · subst key
+        exact (congrArg (fun d : AccountDb => d.accts k1) succ.execute).symm.trans h1
+      by_cases hk2 : key = k2
+      · subst key
+        exact (congrArg (fun d : AccountDb => d.accts k2) succ.execute).symm.trans h2
+      obtain ⟨ro, eq⟩ := hRO key hk1 hk2
+      rw [commitTx_readOnly_eq _ _ _ _ ro, eq]
+    exact ⟨hCfg, post, run, (db_ext accts rfl rfl rfl rfl rfl rfl).symm⟩
+  | err _ _ =>
+    rw [run] at hOk
+    cases hOk
+
+private theorem witnessSettleA1 :
+    (witnessSettleTx.execute witnessLayout witnessDb).accts (witnessKey 1) =
+      witnessDb1.accts (witnessKey 1) := by decide +kernel
+private theorem witnessSettleA2 :
+    (witnessSettleTx.execute witnessLayout witnessDb).accts (witnessKey 2) =
+      witnessDb1.accts (witnessKey 2) := by decide +kernel
+private theorem witnessStartA1 :
+    (witnessStartTx.execute witnessLayout1 witnessDb1).accts (witnessKey 1) =
+      witnessDb2.accts (witnessKey 1) := by decide +kernel
+private theorem witnessStartA7 :
+    (witnessStartTx.execute witnessLayout1 witnessDb1).accts (witnessKey 7) =
+      witnessDb2.accts (witnessKey 7) := by decide +kernel
+
+private theorem witnessSettleSucceeds : witnessSettleTx.Succeeds witnessLayout witnessDb witnessDb1 :=
+  witnessTxSucceeds (k1 := witnessKey 1) (k2 := witnessKey 2) rfl witnessSettleOk
+    witnessSettleA1 witnessSettleA2 fun k h1 h2 =>
+      ⟨by simp [metaIsWritable, witnessSettleTx, List.any_cons, Ne.symm h1, Ne.symm h2], by
+        simp only [witnessDbAt, h1, h2, ↓reduceIte,
+          show (0 : Nat) ≠ 2 by decide, show (1 : Nat) ≠ 2 by decide]⟩
+
+private theorem witnessStartSucceeds : witnessStartTx.Succeeds witnessLayout1 witnessDb1 witnessDb2 :=
+  witnessTxSucceeds (k1 := witnessKey 1) (k2 := witnessKey 7) rfl witnessStartOk
+    witnessStartA1 witnessStartA7 fun k h1 h7 =>
+      ⟨by simp [metaIsWritable, witnessStartTx, List.any_cons, Ne.symm h1, Ne.symm h7], by
+        simp only [witnessDbAt, h1, h7, ↓reduceIte,
+          show (1 : Nat) ≠ 0 by decide, show (2 : Nat) ≠ 0 by decide]⟩
+
 private theorem witnessInitialInv : RewardDbInv witnessLayout witnessDb := by
-  constructor
-  · decide +kernel
+  refine ⟨by decide +kernel, ?_, ?_, ?_, (fun h => by cases h), (fun _ h => by cases h),
+    Nat.zero_le _, by decide +kernel, List.nodup_nil, (fun _ => rfl), ?_⟩
   · intro ep active
-    change some (witnessKey 2) = some ep at active
     cases Option.some.inj active
     decide +kernel
   · intro ep active
-    change some (witnessKey 2) = some ep at active
     cases Option.some.inj active
     decide +kernel
   · intro ep active
-    change some (witnessKey 2) = some ep at active
     cases Option.some.inj active
     decide +kernel
-  · intro idle
-    change some (witnessKey 2) = none at idle
-    cases idle
+  · refine ⟨by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+      Or.inl (by decide +kernel), ?_, (fun _ h => by cases h), (fun _ h => by cases h),
+      by decide +kernel, by decide +kernel⟩
+    intro ep active
+    cases Option.some.inj active
+    decide +kernel
+
+private theorem witnessFinalInv : RewardDbInv witnessLayout2 witnessDb2 := by
+  refine ⟨by decide +kernel, ?_, ?_, ?_, (fun h => by cases h), ?_, by decide +kernel,
+    by decide +kernel, List.nodup_nil, (fun _ => rfl), ?_⟩
+  · intro ep active
+    cases Option.some.inj active
+    decide +kernel
+  · intro ep active
+    cases Option.some.inj active
+    decide +kernel
+  · intro ep active
+    cases Option.some.inj active
+    decide +kernel
   · intro p member
-    change p ∈ [] at member
-    cases member
-  · exact Nat.zero_le _
-  · decide +kernel
-  · exact List.nodup_nil
-  · intro _
-    rfl
-  · constructor
-    · decide +kernel
-    · decide +kernel
-    · decide +kernel
-    · decide +kernel
-    · exact Or.inl (by decide +kernel)
+    cases List.mem_singleton.mp member
+    exact ⟨⟨by decide +kernel, by decide +kernel, by decide +kernel⟩, by decide +kernel⟩
+  · refine ⟨by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+      Or.inl (by decide +kernel), ?_, ?_, (fun _ h => by cases h),
+      by decide +kernel, by decide +kernel⟩
     · intro ep active
-      change some (witnessKey 2) = some ep at active
       cases Option.some.inj active
       decide +kernel
     · intro p hp
-      cases hp
-    · intro rc hr
-      cases hr
-    · decide +kernel
-    · decide +kernel
-
-private theorem witnessSettleAccount1 :
-    (witnessSettleTx.execute witnessLayout witnessDb).accts (witnessKey 1) = witnessDb1.accts (witnessKey 1) := by
-  decide +kernel
-
-private theorem witnessSettleAccount2 :
-    (witnessSettleTx.execute witnessLayout witnessDb).accts (witnessKey 2) = witnessDb1.accts (witnessKey 2) := by
-  decide +kernel
-
-private theorem witnessSettleSucceeds : witnessSettleTx.Succeeds witnessLayout witnessDb witnessDb1 := by
-  have ok := witnessSettleOk
-  cases run : RewardModule.dispatch ACC_MEM_LO (witnessSettleTx.serialize witnessLayout witnessDb) with
-  | ok value post =>
-    cases value
-    refine ⟨rfl, post, run, ?_⟩
-    have accts : (commitTx witnessDb witnessSettleTx.metas witnessSettleTx.signers post).accts = witnessDb1.accts := by
-      funext key
-      by_cases h1 : key = witnessKey 1
-      · subst key
-        have computed := witnessSettleAccount1
-        have success : witnessSettleTx.Succeeds witnessLayout witnessDb
-            (commitTx witnessDb witnessSettleTx.metas witnessSettleTx.signers post) := ⟨rfl, post, run, rfl⟩
-        exact (congrArg (fun db : AccountDb => db.accts (witnessKey 1)) success.execute).symm.trans computed
-      by_cases h2 : key = witnessKey 2
-      · subst key
-        have computed := witnessSettleAccount2
-        have success : witnessSettleTx.Succeeds witnessLayout witnessDb
-            (commitTx witnessDb witnessSettleTx.metas witnessSettleTx.signers post) := ⟨rfl, post, run, rfl⟩
-        exact (congrArg (fun db : AccountDb => db.accts (witnessKey 2)) success.execute).symm.trans computed
-      have readonly : metaIsWritable witnessSettleTx.metas key = false := by
-        simp [metaIsWritable, witnessSettleTx, List.any_cons, Ne.symm h1, Ne.symm h2]
-      rw [commitTx_readOnly_eq _ _ _ _ readonly]
-      simp only [witnessDb, witnessDb1, witnessDbAt, h1, h2, ↓reduceIte,
-        show (0 : Nat) ≠ 2 by decide, show (1 : Nat) ≠ 2 by decide]
-    exact (db_ext accts rfl rfl rfl rfl rfl rfl).symm
-  | err code failed =>
-    rw [run] at ok
-    cases ok
+      cases List.mem_singleton.mp hp
+      decide +kernel
 
 private theorem witnessSettleBound : witnessSettleTx.Bound witnessLayout witnessDb := by
-  constructor
-  · unfold AgaveTxBounds
-    refine ⟨by decide +kernel, ?_, by decide +kernel⟩
-    intro m hm
-    simp only [witnessSettleTx, List.mem_cons, List.not_mem_nil, or_false] at hm
-    rcases hm with rfl | rfl | rfl | rfl | rfl | rfl
-    all_goals decide +kernel
-  · rfl
-  · decide +kernel
-  · decide +kernel
-  · decide +kernel
-  · decide +kernel
-  · intro _
-    rfl
-  · decide +kernel
-  · exact defaultCpiHandler_satisfies_cpiPolicyAgaveStrict _
-
-/-- A concrete persistent database executes a real, freshly serialized compiled settlement. -/
-private theorem witnessStartAccount1 :
-    (witnessStartTx.execute witnessLayout1 witnessDb1).accts (witnessKey 1) = witnessDb2.accts (witnessKey 1) := by
-  decide +kernel
-
-private theorem witnessStartAccount7 :
-    (witnessStartTx.execute witnessLayout1 witnessDb1).accts (witnessKey 7) = witnessDb2.accts (witnessKey 7) := by
-  decide +kernel
-
-private theorem witnessStartSucceeds : witnessStartTx.Succeeds witnessLayout1 witnessDb1 witnessDb2 := by
-  have ok := witnessStartOk
-  cases run : RewardModule.dispatch ACC_MEM_LO (witnessStartTx.serialize witnessLayout1 witnessDb1) with
-  | ok value post =>
-    cases value
-    refine ⟨rfl, post, run, ?_⟩
-    have accts : (commitTx witnessDb1 witnessStartTx.metas witnessStartTx.signers post).accts = witnessDb2.accts := by
-      funext key
-      by_cases h1 : key = witnessKey 1
-      · subst key
-        have computed := witnessStartAccount1
-        have success : witnessStartTx.Succeeds witnessLayout1 witnessDb1
-            (commitTx witnessDb1 witnessStartTx.metas witnessStartTx.signers post) := ⟨rfl, post, run, rfl⟩
-        exact (congrArg (fun db : AccountDb => db.accts (witnessKey 1)) success.execute).symm.trans computed
-      by_cases h7 : key = witnessKey 7
-      · subst key
-        have computed := witnessStartAccount7
-        have success : witnessStartTx.Succeeds witnessLayout1 witnessDb1
-            (commitTx witnessDb1 witnessStartTx.metas witnessStartTx.signers post) := ⟨rfl, post, run, rfl⟩
-        exact (congrArg (fun db : AccountDb => db.accts (witnessKey 7)) success.execute).symm.trans computed
-      have readonly : metaIsWritable witnessStartTx.metas key = false := by
-        simp [metaIsWritable, witnessStartTx, List.any_cons, Ne.symm h1, Ne.symm h7]
-      rw [commitTx_readOnly_eq _ _ _ _ readonly]
-      simp only [witnessDb1, witnessDb2, witnessDbAt, h1, h7, ↓reduceIte,
-        show (1 : Nat) ≠ 0 by decide, show (2 : Nat) ≠ 0 by decide]
-    exact (db_ext accts rfl rfl rfl rfl rfl rfl).symm
-  | err code failed =>
-    rw [run] at ok
-    cases ok
-
-private theorem witnessFinalCfgOwner : dbOwner witnessDb2 (witnessKey 1) = Pubkey.zero := by
-  decide +kernel
-
-private theorem witnessFinalQuoteOwner : dbOwner witnessDb2 (witnessKey 8) = splTokenProgId := by
-  decide +kernel
-
-private theorem witnessFinalTargetOwner : dbOwner witnessDb2 (witnessKey 4) = splTokenProgId := by
-  decide +kernel
-
-private theorem witnessFinalActiveOwner : dbOwner witnessDb2 (witnessKey 7) = Pubkey.zero := by
-  decide +kernel
-
-private theorem witnessFinalSettledOwner : dbOwner witnessDb2 (witnessKey 2) = Pubkey.zero := by
-  decide +kernel
-
-private theorem witnessFinalQuoteKey :
-    dbPubkey witnessDb2 (witnessKey 1) RewOff.quoteVault = witnessKey 8 := by
-  decide +kernel
-
-private theorem witnessFinalTargetKey :
-    dbPubkey witnessDb2 (witnessKey 1) RewOff.targetEscrow = witnessKey 4 := by
-  decide +kernel
-
-private theorem witnessFinalBinding : RewardDbBinding witnessLayout2 witnessDb2 := by
-  constructor
-  · decide +kernel
-  · decide +kernel
-  · exact witnessFinalCfgOwner
-  · exact witnessFinalQuoteOwner
-  · exact Or.inl witnessFinalTargetOwner
-  · intro ep active
-    change some (witnessKey 7) = some ep at active
-    cases Option.some.inj active
-    exact witnessFinalActiveOwner
-  · intro p hp
-    change p ∈ [(witnessKey 2, [])] at hp
-    have eq := List.mem_singleton.mp hp
-    subst p
-    exact witnessFinalSettledOwner
-  · intro rc hr
-    cases hr
-  · exact witnessFinalQuoteKey
-  · exact witnessFinalTargetKey
-
-private theorem witnessFinalInv : RewardDbInv witnessLayout2 witnessDb2 := by
-  constructor
-  · decide +kernel
-  · intro ep active
-    change some (witnessKey 7) = some ep at active
-    cases Option.some.inj active
-    decide +kernel
-  · intro ep active
-    change some (witnessKey 7) = some ep at active
-    cases Option.some.inj active
-    decide +kernel
-  · intro ep active
-    change some (witnessKey 7) = some ep at active
-    cases Option.some.inj active
-    decide +kernel
-  · intro idle
-    cases idle
-  · intro p member
-    change p ∈ [(witnessKey 2, [])] at member
-    have eq := List.mem_singleton.mp member
-    subst p
-    constructor
-    · constructor
-      all_goals decide +kernel
-    · decide +kernel
-  · decide +kernel
-  · decide +kernel
-  · exact List.nodup_nil
-  · intro _
-    rfl
-  · exact witnessFinalBinding
+  refine ⟨⟨by decide +kernel, ?_, by decide +kernel⟩, rfl, by decide +kernel, by decide +kernel,
+    by decide +kernel, by decide +kernel, (fun _ => rfl), by decide +kernel,
+    defaultCpiHandler_satisfies_cpiPolicyAgaveStrict _⟩
+  intro m hm
+  simp only [witnessSettleTx, List.mem_cons, List.not_mem_nil, or_false] at hm
+  rcases hm with rfl | rfl | rfl | rfl | rfl | rfl
+  all_goals decide +kernel
 
 private theorem witnessStartBound : witnessStartTx.Bound witnessLayout1 witnessDb1 := by
-  constructor
-  · unfold AgaveTxBounds
-    refine ⟨by decide +kernel, ?_, by decide +kernel⟩
-    intro m hm
-    simp only [witnessStartTx, List.mem_cons, List.not_mem_nil, or_false] at hm
-    rcases hm with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  refine ⟨⟨by decide +kernel, ?_, by decide +kernel⟩, rfl,
+    (fun h => by cases (show (1 : UInt8) = 0 from h)),
+    (fun h => by cases (show (1 : UInt8) = 0 from h)),
+    (fun _ => rfl), by decide +kernel, by decide +kernel, by decide +kernel,
+    defaultCpiHandler_satisfies_cpiPolicyAgaveStrict _⟩
+  intro m hm
+  simp only [witnessStartTx, List.mem_cons, List.not_mem_nil, or_false] at hm
+  rcases hm with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  all_goals decide +kernel
+
+private theorem witnessNoReceiptMagicAt (phase : Nat) (hp : phase = 0 ∨ phase = 2) (rc : Pubkey) :
+    (dbWord (witnessDbAt phase) rc BidOff.magic).toUInt32 ≠ MAGIC_BID := by
+  rcases hp with rfl | rfl
+  all_goals
+    intro magic
+    dsimp only [dbWord, dbData, Chain.acctOrEmpty, witnessDbAt] at magic
+    repeat' split at magic
+    all_goals revert magic
     all_goals decide +kernel
-  · rfl
-  · intro opcode
-    have impossible : (1 : UInt8) = 0 := opcode
-    cases impossible
-  · intro opcode
-    have impossible : (1 : UInt8) = 0 := opcode
-    cases impossible
-  · intro _
-    rfl
-  · decide +kernel
-  · decide +kernel
-  · decide +kernel
-  · exact defaultCpiHandler_satisfies_cpiPolicyAgaveStrict _
 
-
-private theorem witnessNoReceiptMagic (rc : Pubkey) :
-    (dbWord witnessDb rc BidOff.magic).toUInt32 ≠ MAGIC_BID := by
-  intro magic
-  change (byteArrayReadU64 (if rc = witnessKey 1 then witnessCfg
-    else if rc = witnessKey 2 then
-      witnessOldEpoch
-    else if rc = witnessKey 7 then witnessFreshEpoch
-    else if rc = witnessKey 8 then witnessQuote
-    else if rc = witnessKey 4 then witnessTarget
-    else if rc = witnessKey 5 ∨ rc = witnessKey 11 then witnessMint
-    else ByteArray.empty) 0).toUInt32 = MAGIC_BID at magic
-  repeat' first | split at magic
-  all_goals revert magic
-  all_goals decide +kernel
-
-private theorem witnessNoReceipt (rc ep : Pubkey) (epId : UInt64) :
-    ¬ RewardReceiptBound witnessLayout witnessDb rc ep epId := by
-  intro bound
-  exact witnessNoReceiptMagic rc bound.2.1
-
-private theorem witnessInitialReceipts : RewardReceiptExact witnessLayout witnessDb := by
-  constructor
-  · intro ep active rc
-    constructor
-    · intro member
-      cases member
-    · intro bound
-      exact False.elim (witnessNoReceipt rc ep _ bound)
-  · intro ep active rc epId bound
-    exact False.elim (witnessNoReceipt rc ep epId bound)
-  · intro _
-    rfl
-  · intro p member
-    cases member
-  · intro p member
-    cases member
-  · intro ep inactive untracked rc epId
-    exact witnessNoReceipt rc ep epId
-
-private theorem witnessInitialEpochs : RewardEpochBinding witnessLayout witnessDb := by
-  constructor
-  · decide +kernel
-  · intro ep active
-    change some (witnessKey 2) = some ep at active
-    cases Option.some.inj active
-    decide +kernel
-  · intro p member
-    cases member
-  · exact List.nodup_nil
-
-private theorem witnessInitialCustody : RewardDbCustody witnessAuthority witnessLayout witnessDb := by
-  constructor
-  · decide +kernel
-  · change ed25519IsOffCurve witnessAuthority = true
-    decide +kernel
-  all_goals decide +kernel
-
-private theorem witnessInitialComplete : CompleteRewardDbInv witnessAuthority witnessLayout witnessDb :=
-  ⟨witnessInitialInv, witnessInitialReceipts, witnessInitialEpochs, witnessInitialCustody⟩
-
-private theorem witnessFinalMagic :
-    (dbWord witnessDb2 (witnessKey 1) BidOff.magic).toUInt32 ≠ MAGIC_BID ∧
-    (dbWord witnessDb2 (witnessKey 2) BidOff.magic).toUInt32 ≠ MAGIC_BID ∧
-    (dbWord witnessDb2 (witnessKey 7) BidOff.magic).toUInt32 ≠ MAGIC_BID := by
-  decide +kernel
-
-private theorem witnessFinalNoReceiptMagic (rc : Pubkey) :
-    (dbWord witnessDb2 rc BidOff.magic).toUInt32 ≠ MAGIC_BID := by
-  by_cases h1 : rc = witnessKey 1
-  · subst rc
-    exact witnessFinalMagic.1
-  by_cases h2 : rc = witnessKey 2
-  · subst rc
-    exact witnessFinalMagic.2.1
-  by_cases h7 : rc = witnessKey 7
-  · subst rc
-    exact witnessFinalMagic.2.2
-  have startReadonly : metaIsWritable witnessStartTx.metas rc = false := by
-    simp [metaIsWritable, witnessStartTx, List.any_cons, Ne.symm h1, Ne.symm h7]
-  have settleReadonly : metaIsWritable witnessSettleTx.metas rc = false := by
-    simp [metaIsWritable, witnessSettleTx, List.any_cons, Ne.symm h1, Ne.symm h2]
-  have second : dbData witnessDb2 rc = dbData witnessDb1 rc := by
-    obtain ⟨_, post, _, eq⟩ := witnessStartSucceeds
-    rw [eq]
-    exact witnessStartTx.committed_readonly witnessDb1 post startReadonly
-  have first : dbData witnessDb1 rc = dbData witnessDb rc := by
-    obtain ⟨_, post, _, eq⟩ := witnessSettleSucceeds
-    rw [eq]
-    exact witnessSettleTx.committed_readonly witnessDb post settleReadonly
-  simpa only [dbWord, second, first] using witnessNoReceiptMagic rc
-
-private theorem witnessFinalReceipts : RewardReceiptExact witnessLayout2 witnessDb2 := by
+private theorem witnessNoReceipts {L : RewardDbLayout} {phase : Nat} (hp : phase = 0 ∨ phase = 2)
+    (hAct : L.activeReceipts = [])
+    (hSet : ∀ p ∈ L.settledEpochs, p.2 = []) :
+    RewardReceiptExact L (witnessDbAt phase) := by
   have absent (rc ep : Pubkey) (epId : UInt64) :
-      ¬ RewardReceiptBound witnessLayout2 witnessDb2 rc ep epId := by
-    intro bound
-    exact witnessFinalNoReceiptMagic rc bound.2.1
-  constructor
-  · intro ep active rc
-    constructor
-    · intro member
-      cases member
-    · intro bound
-      exact False.elim (absent rc ep _ bound)
-  · intro ep active rc epId bound
-    exact False.elim (absent rc ep epId bound)
-  · intro _
-    rfl
-  · intro p member
-    change p ∈ [(witnessKey 2, [])] at member
-    have eq := List.mem_singleton.mp member
-    subst p
-    refine ⟨List.nodup_nil, ?_⟩
-    intro rc
-    constructor
-    · intro impossible
-      cases impossible
-    · intro bound
-      exact False.elim (absent rc (witnessKey 2) _ bound)
-  · intro p member rc epId bound
-    exact False.elim (absent rc p.1 epId bound)
-  · intro ep inactive untracked rc epId
-    exact absent rc ep epId
+      ¬ RewardReceiptBound L (witnessDbAt phase) rc ep epId :=
+    fun b => witnessNoReceiptMagicAt phase hp rc b.2.1
+  refine ⟨fun ep _ rc => ⟨fun m => (by
+      rw [hAct] at m
+      cases m),
+    fun b => (absent rc ep _ b).elim⟩,
+    fun ep _ rc epId b => (absent rc ep epId b).elim, fun _ => hAct,
+    fun p mp => ⟨by
+      rw [hSet p mp]
+      exact List.nodup_nil, fun rc =>
+      ⟨fun m => (by
+          rw [hSet p mp] at m
+          cases m),
+        fun b => (absent rc p.1 _ b).elim⟩⟩,
+    fun p _ rc epId b => (absent rc p.1 epId b).elim,
+    fun ep _ _ rc epId => absent rc ep epId⟩
 
-private theorem witnessFinalEpochs : RewardEpochBinding witnessLayout2 witnessDb2 := by
-  constructor
-  · decide +kernel
+private theorem witnessInitialComplete : CompleteRewardDbInv witnessAuthority witnessLayout witnessDb := by
+  refine ⟨witnessInitialInv, witnessNoReceipts (Or.inl rfl) rfl (fun _ h => by cases h),
+    ⟨by decide +kernel, ?_, (fun _ h => by cases h), List.nodup_nil⟩, ?_⟩
   · intro ep active
-    change some (witnessKey 7) = some ep at active
+    cases Option.some.inj active
+    decide +kernel
+  · constructor
+    · decide +kernel
+    · change ed25519IsOffCurve witnessAuthority = true
+      decide +kernel
+    all_goals decide +kernel
+
+private theorem witnessFinalComplete : CompleteRewardDbInv witnessAuthority witnessLayout2 witnessDb2 := by
+  refine ⟨witnessFinalInv, witnessNoReceipts (Or.inr rfl) rfl (fun p hp => by
+      cases List.mem_singleton.mp hp
+      rfl),
+    ⟨by decide +kernel, ?_, ?_, by decide +kernel⟩, ?_⟩
+  · intro ep active
     cases Option.some.inj active
     decide +kernel
   · intro p member
-    change p ∈ [(witnessKey 2, [])] at member
-    have eq := List.mem_singleton.mp member
-    subst p
+    cases List.mem_singleton.mp member
     decide +kernel
-  · decide +kernel
-
-private theorem witnessFinalCustody : RewardDbCustody witnessAuthority witnessLayout2 witnessDb2 := by
-  constructor
-  · decide +kernel
-  · change ed25519IsOffCurve witnessAuthority = true
-    decide +kernel
-  all_goals decide +kernel
-
-private theorem witnessFinalComplete : CompleteRewardDbInv witnessAuthority witnessLayout2 witnessDb2 :=
-  ⟨witnessFinalInv, witnessFinalReceipts, witnessFinalEpochs, witnessFinalCustody⟩
+  · constructor
+    · decide +kernel
+    · change ed25519IsOffCurve witnessAuthority = true
+      decide +kernel
+    all_goals decide +kernel
 
 /-- Custodied vaults survive compiled settlement and a fresh serialization that starts a different epoch. -/
 theorem completeRewardDbTrace_multi_tx_witness :

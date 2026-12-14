@@ -85,28 +85,41 @@ def claimAfterPayout (cfg ep rc bd au qv bq qm tp : AccountView)
     tokenTransferCheckedSigned tp qv qm bq au payout qDec TAG_REW_AUTH cfg.keyPtr bump
   log64 EVT_CLAIM_QUOTE epId bidAmt payout (← loadU64 ep.dataPtr EpochOff.claimedQuote)
 
+private def claimCpiBody (cfg ep au qv bq qm tp : AccountView)
+    (epId bidAmt payout : UInt64) : SolanaM Unit := do
+  if payout > 0 then
+    let qDec ← loadU8 cfg.dataPtr RewOff.quoteDecimals
+    let bump ← loadU8 cfg.dataPtr RewOff.pdaBump
+    tokenTransferCheckedSigned tp qv qm bq au payout qDec TAG_REW_AUTH cfg.keyPtr bump
+  log64 EVT_CLAIM_QUOTE epId bidAmt payout (← loadU64 ep.dataPtr EpochOff.claimedQuote)
+
+private def claimDustBody (cfg ep au qv bq qm tp : AccountView)
+    (epId totBids bidAmt payout newCB : UInt64) : SolanaM Unit := do
+  if totBids > 0 && newCB == totBids then
+    let curClaimedQ ← loadU64 ep.dataPtr EpochOff.claimedQuote
+    let quotePaid ← loadU64 ep.dataPtr EpochOff.quotePaid
+    let dust ← checkedSub64 quotePaid curClaimedQ Err.arithmeticOverflow
+    if dust > 0 then
+      let newPend ← checkedSub64 (← loadU64 cfg.dataPtr RewOff.pendingClaims) dust
+        Err.arithmeticOverflow
+      let newRoll ← checkedAdd64 (← loadU64 cfg.dataPtr RewOff.rolloverQuote) dust
+      storeU64 cfg.dataPtr RewOff.pendingClaims newPend
+      storeU64 cfg.dataPtr RewOff.rolloverQuote newRoll
+      storeU64 ep.dataPtr EpochOff.claimedQuote quotePaid
+  claimCpiBody cfg ep au qv bq qm tp epId bidAmt payout
+
 private theorem claimCpi_link_eq {coreProgId : Pubkey} {s0 sx : SvmState}
     {cfg ep au qv bq qm tp : AccountView} {epId bidAmt payout : UInt64}
     (hLo8 : ACC_MEM_LO.toNat ≤ tp.toNat) (hNW8 : tp.toNat + 88 < 2 ^ 64)
     (hNe0 : accKey s0 tp ≠ coreProgId) (hKSx : KeySafe s0 sx tp 448) :
-    (do
-      if payout > 0 then
-        let qDec ← loadU8 cfg.dataPtr RewOff.quoteDecimals
-        let bump ← loadU8 cfg.dataPtr RewOff.pdaBump
-        tokenTransferCheckedSigned tp qv qm bq au payout qDec TAG_REW_AUTH cfg.keyPtr bump
-      log64 EVT_CLAIM_QUOTE epId bidAmt payout (← loadU64 ep.dataPtr EpochOff.claimedQuote))
-      (addLink coreProgId sx) =
-    mapLink (rewardLinkedCpi coreProgId) [pubkeyToBytes coreProgId]
-      ((do
-        if payout > 0 then
-          let qDec ← loadU8 cfg.dataPtr RewOff.quoteDecimals
-          let bump ← loadU8 cfg.dataPtr RewOff.pdaBump
-          tokenTransferCheckedSigned tp qv qm bq au payout qDec TAG_REW_AUTH cfg.keyPtr bump
-        log64 EVT_CLAIM_QUOTE epId bidAmt payout (← loadU64 ep.dataPtr EpochOff.claimedQuote)) sx) := by
+    claimCpiBody cfg ep au qv bq qm tp epId bidAmt payout (addLink coreProgId sx) =
+      mapLink (rewardLinkedCpi coreProgId) [pubkeyToBytes coreProgId]
+        (claimCpiBody cfg ep au qv bq qm tp epId bidAmt payout sx) := by
+  unfold claimCpiBody
   by_cases hPos : (payout > 0)
   · simp only [hPos, ↓reduceIte]
-    refine step_pure (agnostic_loadU8 _ _) (PureM.loadU8 _ _) fun qDec _ => ?_
-    refine step_pure (agnostic_loadU8 _ _) (PureM.loadU8 _ _) fun bump _ => ?_
+    peel1_link
+    peel1_link
     have hNeX : accKey sx tp ≠ coreProgId := by
       rw [keySafe_accKey hNW8 hKSx]
       exact hNe0
@@ -124,53 +137,18 @@ private theorem claimDust_link_eq {coreProgId : Pubkey} {s0 sy : SvmState}
     (hDisj0 : cfg.toNat + 88 + 400 ≤ tp.keyPtr.toNat ∨ tp.keyPtr.toNat + 32 ≤ cfg.toNat)
     (hDisj1 : ep.toNat + 88 + 112 ≤ tp.keyPtr.toNat ∨ tp.keyPtr.toNat + 32 ≤ ep.toNat)
     (hKSy : KeySafe s0 sy tp 448) :
-    (do
-      if totBids > 0 && newCB == totBids then
-        let curClaimedQ ← loadU64 ep.dataPtr EpochOff.claimedQuote
-        let quotePaid ← loadU64 ep.dataPtr EpochOff.quotePaid
-        let dust ← checkedSub64 quotePaid curClaimedQ Err.arithmeticOverflow
-        if dust > 0 then
-          let newPend ← checkedSub64 (← loadU64 cfg.dataPtr RewOff.pendingClaims) dust
-            Err.arithmeticOverflow
-          let newRoll ← checkedAdd64 (← loadU64 cfg.dataPtr RewOff.rolloverQuote) dust
-          storeU64 cfg.dataPtr RewOff.pendingClaims newPend
-          storeU64 cfg.dataPtr RewOff.rolloverQuote newRoll
-          storeU64 ep.dataPtr EpochOff.claimedQuote quotePaid
-      if payout > 0 then
-        let qDec ← loadU8 cfg.dataPtr RewOff.quoteDecimals
-        let bump ← loadU8 cfg.dataPtr RewOff.pdaBump
-        tokenTransferCheckedSigned tp qv qm bq au payout qDec TAG_REW_AUTH cfg.keyPtr bump
-      log64 EVT_CLAIM_QUOTE epId bidAmt payout (← loadU64 ep.dataPtr EpochOff.claimedQuote))
-      (addLink coreProgId sy) =
-    mapLink (rewardLinkedCpi coreProgId) [pubkeyToBytes coreProgId]
-      ((do
-        if totBids > 0 && newCB == totBids then
-          let curClaimedQ ← loadU64 ep.dataPtr EpochOff.claimedQuote
-          let quotePaid ← loadU64 ep.dataPtr EpochOff.quotePaid
-          let dust ← checkedSub64 quotePaid curClaimedQ Err.arithmeticOverflow
-          if dust > 0 then
-            let newPend ← checkedSub64 (← loadU64 cfg.dataPtr RewOff.pendingClaims) dust
-              Err.arithmeticOverflow
-            let newRoll ← checkedAdd64 (← loadU64 cfg.dataPtr RewOff.rolloverQuote) dust
-            storeU64 cfg.dataPtr RewOff.pendingClaims newPend
-            storeU64 cfg.dataPtr RewOff.rolloverQuote newRoll
-            storeU64 ep.dataPtr EpochOff.claimedQuote quotePaid
-        if payout > 0 then
-          let qDec ← loadU8 cfg.dataPtr RewOff.quoteDecimals
-          let bump ← loadU8 cfg.dataPtr RewOff.pdaBump
-          tokenTransferCheckedSigned tp qv qm bq au payout qDec TAG_REW_AUTH cfg.keyPtr bump
-        log64 EVT_CLAIM_QUOTE epId bidAmt payout (← loadU64 ep.dataPtr EpochOff.claimedQuote)) sy) := by
+    claimDustBody cfg ep au qv bq qm tp epId totBids bidAmt payout newCB (addLink coreProgId sy) =
+      mapLink (rewardLinkedCpi coreProgId) [pubkeyToBytes coreProgId]
+        (claimDustBody cfg ep au qv bq qm tp epId totBids bidAmt payout newCB sy) := by
+  unfold claimDustBody
   by_cases hLast : (decide (totBids > 0) && newCB == totBids) = true
   · simp only [hLast, ↓reduceIte]
-    refine step_pure (agnostic_loadU64 _ _) (PureM.loadU64 _ _) fun _ _ => ?_
-    refine step_pure (agnostic_loadU64 _ _) (PureM.loadU64 _ _) fun _ _ => ?_
+    peel1_link
+    peel1_link
     refine step_pure (agnostic_checkedSub64 _ _ _) (PureM.checkedSub64 _ _ _) fun dust _ => ?_
     by_cases hDust : (dust > 0)
     · simp only [hDust, ↓reduceIte]
-      refine step_pure (agnostic_loadU64 _ _) (PureM.loadU64 _ _) fun _ _ => ?_
-      refine step_pure (agnostic_checkedSub64 _ _ _) (PureM.checkedSub64 _ _ _) fun _ _ => ?_
-      refine step_pure (agnostic_loadU64 _ _) (PureM.loadU64 _ _) fun _ _ => ?_
-      refine step_pure (agnostic_checkedAdd64 _ _) (PureM.checkedAdd64 _ _) fun _ _ => ?_
+      repeat peel1_link
       refine step_link (agnostic_storeU64 _ _ _) fun _ sy1 hw1 => ?_
       have hKy1 := keySafe_dataU64 hNW0 (by decide) hDisj0 hKSy hw1
       refine step_link (agnostic_storeU64 _ _ _) fun _ sy2 hw2 => ?_
@@ -220,38 +198,34 @@ theorem claimAfterPayout_link_eq {coreProgId : Pubkey} {s0 s1 : SvmState}
     have h4 : (4 : UInt64).toNat = 4 := rfl
     have h32 : (32 : UInt64).toNat = 32 := rfl
     omega) hKa hW0
-  refine step_pure (agnostic_lamports _) (PureM.lamports _) fun _ _ => ?_
-  refine step_pure (agnostic_lamports _) (PureM.lamports _) fun _ _ => ?_
-  refine step_pure (agnostic_checkedAdd64 _ _) (PureM.checkedAdd64 _ _) fun _ _ => ?_
+  repeat peel1_link
   refine step_link (agnostic_setLamports _ _) fun _ sc hL3 => ?_
   have hKc := keySafe_lam hNW3 hDisj3 hKb hL3
   refine step_link (agnostic_setLamports _ _) fun _ sd hL2 => ?_
   have hKd := keySafe_lam hNW2 hDisj2 hKc hL2
-  refine step_pure (agnostic_loadU64 _ _) (PureM.loadU64 _ _) fun _ _ => ?_
+  peel1_link
   refine step_pure (agnostic_checkedAdd64 _ _) (PureM.checkedAdd64 _ _) fun newCB _ => ?_
-  refine step_pure (agnostic_require _ _) (PureM.require _ _) fun _ _ => ?_
+  peel1_link
   refine step_link (agnostic_storeU64 _ _ _) fun _ se hWe1 => ?_
   have hKe := keySafe_dataU64 hNW1 (by decide) hDisj1 hKd hWe1
   by_cases hPos : (payout > 0)
   · simp only [hPos, ↓reduceIte]
-    refine step_pure (agnostic_loadU64 _ _) (PureM.loadU64 _ _) fun _ _ => ?_
-    refine step_pure (agnostic_checkedAdd64 _ _) (PureM.checkedAdd64 _ _) fun _ _ => ?_
-    refine step_pure (agnostic_loadU64 _ _) (PureM.loadU64 _ _) fun _ _ => ?_
-    refine step_pure (agnostic_require _ _) (PureM.require _ _) fun _ _ => ?_
+    repeat peel1_link
     refine step_link (agnostic_storeU64 _ _ _) fun _ sf hwf => ?_
     have hKf := keySafe_dataU64 hNW1 (by decide) hDisj1 hKe hwf
-    refine step_pure (agnostic_loadU64 _ _) (PureM.loadU64 _ _) fun _ _ => ?_
-    refine step_pure (agnostic_checkedSub64 _ _ _) (PureM.checkedSub64 _ _ _) fun _ _ => ?_
+    repeat peel1_link
     refine step_link (agnostic_storeU64 _ _ _) fun _ sg hwg => ?_
     have hDust := claimDust_link_eq (epId := epId) (totBids := totBids) (bidAmt := bidAmt)
       (payout := payout) (newCB := newCB) (au := au) (qv := qv) (bq := bq) (qm := qm)
       hLo8 hNW8 hNe0 hNW0 hNW1 hDisj0 hDisj1 (keySafe_dataU64 hNW0 (by decide) hDisj0 hKf hwg)
+    unfold claimDustBody claimCpiBody at hDust
     simp only [hPos, ↓reduceIte] at hDust
     exact hDust
   · simp only [hPos, ↓reduceIte]
     have hDust := claimDust_link_eq (epId := epId) (totBids := totBids) (bidAmt := bidAmt)
       (payout := payout) (newCB := newCB) (au := au) (qv := qv) (bq := bq) (qm := qm)
       hLo8 hNW8 hNe0 hNW0 hNW1 hDisj0 hDisj1 hKe
+    unfold claimDustBody claimCpiBody at hDust
     simp only [hPos, ↓reduceIte] at hDust
     exact hDust
 

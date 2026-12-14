@@ -21,13 +21,11 @@ theorem nextReserveRateU64_acc_eq {prevRate Q B Bv v : UInt64} {s t : SvmState}
   split at run
   · split at run
     · cases run
-      intro _ _
-      rfl
+      exact fun _ _ => rfl
     · obtain ⟨q, m, hmd, hret⟩ := SymExec.step_bind run
       cases hret
       rcases mulDiv64_state_eq B POS_SCALE Q q s t hmd with rfl | rfl
-      · intro _ _
-        rfl
+      · exact fun _ _ => rfl
       · intro x hx
         have hSub : (s.stackSp - 8).toNat = s.stackSp.toNat - 8 := by
           have : (8 : UInt64).toNat = 8 := rfl
@@ -40,21 +38,9 @@ theorem nextReserveRateU64_acc_eq {prevRate Q B Bv v : UInt64} {s t : SvmState}
           have : (8 : UInt64).toNat = 8 := rfl
           omega)
   · dsimp only at run
-    split at run
-    · split at run
-      · cases run
-        intro _ _
-        rfl
-      · split at run
-        · cases run
-          intro _ _
-          rfl
-        · cases run
-          intro _ _
-          rfl
-    · cases run
-      intro _ _
-      rfl
+    repeat' split at run
+    all_goals cases run
+    all_goals exact fun _ _ => rfl
 
 private theorem add_const {p c : UInt64} {n : Nat} (hc : c.toNat = n)
     (hnw : p.toNat + n < 2 ^ 64) : (p + c).toNat = p.toNat + n := by
@@ -102,11 +88,20 @@ theorem settleTail2_spec {cfg ep : AccountView} {epId qPot tot virt qp : UInt64}
     have : (400 : UInt64).toNat = 400 := rfl
     have : (112 : UInt64).toNat = 112 := rfl
     omega
-  have hDisj (a b : UInt64) (na nb : Nat) (ha : a.toNat = na) (hb : b.toNat = nb)
-      (h1 : na + 8 ≤ nb ∨ nb + 8 ≤ na) : spansDisjoint a 8 b 8 := by
-    unfold spansDisjoint
-    have : (8 : UInt64).toNat = 8 := rfl
-    omega
+  have skip64 {st : SvmState} {p q v : UInt64} (hp : p.toNat + 8 ≤ 2 ^ 64)
+      (hq : q.toNat + 8 ≤ 2 ^ 64) (hd : p.toNat + 8 ≤ q.toNat ∨ q.toNat + 8 ≤ p.toNat) :
+      (st.writeU64 p v).readU64 q = st.readU64 q :=
+    readU64_writeU64_disjoint_span _ _ _ _ hp hq (by
+      unfold spansDisjoint
+      have : (8 : UInt64).toNat = 8 := rfl
+      omega)
+  have skipM {st : SvmState} {p x v : UInt64} (hp : p.toNat + 8 ≤ 2 ^ 64)
+      (hd : x.toNat < p.toNat ∨ p.toNat + 8 ≤ x.toNat) :
+      (st.writeU64 p v).mem x = st.mem x :=
+    mem_writeU64_outside_span _ _ _ _ hp (by
+      unfold inSpan
+      have : (8 : UInt64).toNat = 8 := rfl
+      omega)
   have hEp4 : (ep.dataPtr + EpochOff.settled).toNat = ep.dataPtr.toNat + 4 :=
     add_const (n := 4) rfl (by omega)
   have hEp72 : (ep.dataPtr + EpochOff.quotePaid).toNat = ep.dataPtr.toNat + 72 :=
@@ -128,23 +123,20 @@ theorem settleTail2_spec {cfg ep : AccountView} {epId qPot tot virt qp : UInt64}
       (hx72 : ¬ inSpan (ep.dataPtr + EpochOff.quotePaid) 8 x)
       (hxC : ¬ inSpan (cfg.dataPtr + 344) 56 x) : t.mem x = m.mem x := by
     have hNotC (off : UInt64) (k : Nat) (ho : (cfg.dataPtr + off).toNat = cfg.dataPtr.toNat + k)
-        (hk1 : 344 ≤ k) (hk2 : k + 8 ≤ 400) : ¬ inSpan (cfg.dataPtr + off) 8 x := by
-      intro hin
-      apply hxC
-      unfold inSpan at hin ⊢
-      have : (8 : UInt64).toNat = 8 := rfl
-      have : (56 : UInt64).toNat = 56 := rfl
-      omega
-    have hLog := congrFun hlog_1 x
-    rw [hLog, hm₈,
+        (hk1 : 344 ≤ k) (hk2 : k + 8 ≤ 400) : ¬ inSpan (cfg.dataPtr + off) 8 x := fun hin =>
+      hxC (by
+        unfold inSpan at hin ⊢
+        have : (8 : UInt64).toNat = 8 := rfl
+        have : (56 : UInt64).toNat = 56 := rfl
+        omega)
+    rw [congrFun hlog_1 x, hm₈,
       mem_writeU64_outside_span _ _ _ _ (by omega) (hNotC _ 344 hC344' (by decide) (by decide)),
       hm₇, mem_writeU64_outside_span _ _ _ _ (by omega) (hNotC _ 392 hC392 (by decide) (by decide)),
       hm₆, mem_writeU64_outside_span _ _ _ _ (by omega) (hNotC _ 384 hC384 (by decide) (by decide)),
       hm₅, mem_writeU64_outside_span _ _ _ _ (by omega) (hNotC _ 376 hC376 (by decide) (by decide)),
       hm₄, mem_writeU64_outside_span _ _ _ _ (by omega) (hNotC _ 368 hC368 (by decide) (by decide)),
       hm₃, mem_writeU64_outside_span _ _ _ _ (by omega) (hNotC _ 360 hC360 (by decide) (by decide)),
-      hm₂, mem_writeU64_outside_span _ _ _ _ (by omega) hx72,
-      hm₁]
+      hm₂, mem_writeU64_outside_span _ _ _ _ (by omega) hx72, hm₁]
     unfold SvmState.writeU8
     dsimp only
     rw [ite_eq_right fun h => hx4 (eq_of_beq h)]
@@ -154,15 +146,10 @@ theorem settleTail2_spec {cfg ep : AccountView} {epId qPot tot virt qp : UInt64}
     apply readU64_eq_of_mem_agree (by omega)
     intro x hx
     unfold inSpanNat at hx
-    have h8 : (8 : UInt64).toNat = 8 := rfl
     have hNe4 : x ≠ ep.dataPtr + EpochOff.settled := fun hEq => by
       have := congrArg UInt64.toNat hEq
       omega
-    rw [hm₃, mem_writeU64_outside_span _ _ _ _ (by omega) (by
-      unfold inSpan
-      omega), hm₂, mem_writeU64_outside_span _ _ _ _ (by omega) (by
-      unfold inSpan
-      omega), hm₁]
+    rw [hm₃, skipM (by omega) (by omega), hm₂, skipM (by omega) (by omega), hm₁]
     unfold SvmState.writeU8
     dsimp only
     rw [ite_eq_right fun h => hNe4 (eq_of_beq h)]
@@ -171,72 +158,26 @@ theorem settleTail2_spec {cfg ep : AccountView} {epId qPot tot virt qp : UInt64}
   have hPendPre := hPreC RewOff.pendingClaims 376 hC376 (by decide)
   refine ⟨UInt64.le_iff_toNat_le.mp hsub, ?_, ?_, ?_, ?_, ?_,
     fun x hx h4 h72 hC => (hOut x h4 h72 hC).trans (hRateMem x hx)⟩
-  · have hEq : t.mem (ep.dataPtr + EpochOff.settled) = m₁.mem (ep.dataPtr + EpochOff.settled) := by
-      have h8 : (8 : UInt64).toNat = 8 := rfl
-      rw [congrFun hlog_1 _, hm₈, mem_writeU64_outside_span _ _ _ _ (by omega) (by
-        unfold inSpan
-        omega), hm₇, mem_writeU64_outside_span _ _ _ _ (by omega) (by
-        unfold inSpan
-        omega), hm₆, mem_writeU64_outside_span _ _ _ _ (by omega) (by
-        unfold inSpan
-        omega), hm₅, mem_writeU64_outside_span _ _ _ _ (by omega) (by
-        unfold inSpan
-        omega), hm₄, mem_writeU64_outside_span _ _ _ _ (by omega) (by
-        unfold inSpan
-        omega), hm₃, mem_writeU64_outside_span _ _ _ _ (by omega) (by
-        unfold inSpan
-        omega), hm₂, mem_writeU64_outside_span _ _ _ _ (by omega) (by
-        unfold inSpan
-        omega)]
-    rw [hEq, hm₁]
-    unfold SvmState.writeU8
-    simp
-  · rw [readU64_eq_of_mem_eq (fun _ _ => congrFun hlog_1 _), hm₈,
-      readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega)
-        (hDisj _ _ _ _ hC344' hEp72 (by omega)), hm₇,
-      readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega)
-        (hDisj _ _ _ _ hC392 hEp72 (by omega)), hm₆,
-      readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega)
-        (hDisj _ _ _ _ hC384 hEp72 (by omega)), hm₅,
-      readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega)
-        (hDisj _ _ _ _ hC376 hEp72 (by omega)), hm₄,
-      readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega)
-        (hDisj _ _ _ _ hC368 hEp72 (by omega)), hm₃,
-      readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega)
-        (hDisj _ _ _ _ hC360 hEp72 (by omega)), hm₂, SvmState.readU64_writeU64_same]
-  · rw [readU64_eq_of_mem_eq (fun _ _ => congrFun hlog_1 _), hm₈,
-      readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega)
-        (hDisj _ _ _ _ hC344' hC360 (by omega)), hm₇,
-      readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega)
-        (hDisj _ _ _ _ hC392 hC360 (by omega)), hm₆,
-      readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega)
-        (hDisj _ _ _ _ hC384 hC360 (by omega)), hm₅,
-      readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega)
-        (hDisj _ _ _ _ hC376 hC360 (by omega)), hm₄,
-      readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega)
-        (hDisj _ _ _ _ hC368 hC360 (by omega)), hm₃, SvmState.readU64_writeU64_same]
-  · have hEq : t.readU64 (cfg.dataPtr + RewOff.rolloverQuote) =
-        m₃.readU64 (cfg.dataPtr + RewOff.rolloverQuote) + (qPot - qp) := by
-      rw [readU64_eq_of_mem_eq (fun _ _ => congrFun hlog_1 _), hm₈,
-        readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega)
-          (hDisj _ _ _ _ hC344' hC368 (by omega)), hm₇,
-        readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega)
-          (hDisj _ _ _ _ hC392 hC368 (by omega)), hm₆,
-        readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega)
-          (hDisj _ _ _ _ hC384 hC368 (by omega)), hm₅,
-        readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega)
-          (hDisj _ _ _ _ hC376 hC368 (by omega)), hm₄, SvmState.readU64_writeU64_same]
-    rw [hEq, hRollAdd, hRollPre, hSubNat]
-  · have hEq : t.readU64 (cfg.dataPtr + RewOff.pendingClaims) =
-        m₃.readU64 (cfg.dataPtr + RewOff.pendingClaims) + qp := by
-      rw [readU64_eq_of_mem_eq (fun _ _ => congrFun hlog_1 _), hm₈,
-        readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega)
-          (hDisj _ _ _ _ hC344' hC376 (by omega)), hm₇,
-        readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega)
-          (hDisj _ _ _ _ hC392 hC376 (by omega)), hm₆,
-        readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega)
-          (hDisj _ _ _ _ hC384 hC376 (by omega)), hm₅, SvmState.readU64_writeU64_same]
-    rw [hEq, hPendAdd, hPendPre]
+  · rw [congrFun hlog_1 _, hm₈, skipM (by omega) (by omega), hm₇, skipM (by omega) (by omega),
+      hm₆, skipM (by omega) (by omega), hm₅, skipM (by omega) (by omega),
+      hm₄, skipM (by omega) (by omega), hm₃, skipM (by omega) (by omega),
+      hm₂, skipM (by omega) (by omega), hm₁]
+    simp [SvmState.writeU8]
+  · rw [readU64_eq_of_mem_eq (fun _ _ => congrFun hlog_1 _), hm₈, skip64 (by omega) (by omega) (by omega),
+      hm₇, skip64 (by omega) (by omega) (by omega), hm₆, skip64 (by omega) (by omega) (by omega),
+      hm₅, skip64 (by omega) (by omega) (by omega), hm₄, skip64 (by omega) (by omega) (by omega),
+      hm₃, skip64 (by omega) (by omega) (by omega), hm₂, SvmState.readU64_writeU64_same]
+  · rw [readU64_eq_of_mem_eq (fun _ _ => congrFun hlog_1 _), hm₈, skip64 (by omega) (by omega) (by omega),
+      hm₇, skip64 (by omega) (by omega) (by omega), hm₆, skip64 (by omega) (by omega) (by omega),
+      hm₅, skip64 (by omega) (by omega) (by omega), hm₄, skip64 (by omega) (by omega) (by omega),
+      hm₃, SvmState.readU64_writeU64_same]
+  · rw [readU64_eq_of_mem_eq (fun _ _ => congrFun hlog_1 _), hm₈, skip64 (by omega) (by omega) (by omega),
+      hm₇, skip64 (by omega) (by omega) (by omega), hm₆, skip64 (by omega) (by omega) (by omega),
+      hm₅, skip64 (by omega) (by omega) (by omega), hm₄, SvmState.readU64_writeU64_same,
+      hRollAdd, hRollPre, hSubNat]
+  · rw [readU64_eq_of_mem_eq (fun _ _ => congrFun hlog_1 _), hm₈, skip64 (by omega) (by omega) (by omega),
+      hm₇, skip64 (by omega) (by omega) (by omega), hm₆, skip64 (by omega) (by omega) (by omega),
+      hm₅, SvmState.readU64_writeU64_same, hPendAdd, hPendPre]
 
 /-- Default-handler `tokenTransferCheckedSigned` spec (excludes Token-2022) with tight
 non-delegated write footprint, shared by `op3` (`burnMode ≠ 0`) and `op4` (`claimQuote`). -/

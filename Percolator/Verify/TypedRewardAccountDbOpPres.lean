@@ -10,6 +10,68 @@ open Percolator.Verify.TypedRewardCompiledTrace
 open Percolator.Verify.TypedRewardAccountDbTrace
 open Percolator.Verify.TypedRewardAccountDbComplete
 
+/-- Word equality from byte-prefix agreement. -/
+private theorem prefixWord {c d : AccountDb} (key : Pubkey) (limit : Nat)
+    (frame : ∀ off : Nat, off < limit →
+      byteArrayRead (dbData d key) off = byteArrayRead (dbData c key) off)
+    (off : UInt64) (fit : off.toNat + 8 ≤ limit) :
+    dbWord d key off = dbWord c key off := by
+  simp (disch := omega) only [dbWord, byteArrayReadU64, byteArrayReadU32, frame]
+
+/-- Pubkey equality from byte-prefix agreement. -/
+private theorem prefixPubkey {c d : AccountDb} (key : Pubkey) (limit : Nat)
+    (frame : ∀ off : Nat, off < limit →
+      byteArrayRead (dbData d key) off = byteArrayRead (dbData c key) off)
+    (off : UInt64) (fit : off.toNat + 32 ≤ limit) (small : limit < 2 ^ 64) :
+    dbPubkey d key off = dbPubkey c key off := by
+  have offsets : (off + 8).toNat = off.toNat + 8 ∧
+      (off + 16).toNat = off.toNat + 16 ∧ (off + 24).toNat = off.toNat + 24 := by
+    repeat' constructor
+    all_goals simp only [UInt64.toNat_add, UInt64.reduceToNat]
+    all_goals omega
+  simp only [dbPubkey]
+  rw [prefixWord key limit frame off (by omega),
+    prefixWord key limit frame (off + 8) (by omega),
+    prefixWord key limit frame (off + 16) (by omega),
+    prefixWord key limit frame (off + 24) (by omega)]
+
+/-- Rebuild `RewardDbCustody` from unchanged cfg prefix (`< 296`), unchanged vault headers/flags
+(outside `[64, 72)`), and unchanged target escrow owner. -/
+theorem custody_rebuild {authPda : Pubkey} {L : RewardDbLayout} {c d : AccountDb}
+    (h : RewardDbCustody authPda L c)
+    (active : Option Pubkey) (receipts : List Pubkey) (settled : List (Pubkey × List Pubkey))
+    (targetOwner : dbOwner d L.targetEscrowKey = dbOwner c L.targetEscrowKey)
+    (cfg : ∀ off : Nat, off < 296 →
+      byteArrayRead (dbData d L.cfgKey) off = byteArrayRead (dbData c L.cfgKey) off)
+    (quote : ∀ off : Nat, (off < 64 ∨ 72 ≤ off) →
+      byteArrayRead (dbData d L.quoteVaultKey) off = byteArrayRead (dbData c L.quoteVaultKey) off)
+    (target : ∀ off : Nat, (off < 64 ∨ 72 ≤ off) →
+      byteArrayRead (dbData d L.targetEscrowKey) off =
+        byteArrayRead (dbData c L.targetEscrowKey) off) :
+    RewardDbCustody authPda
+      { L with activeEpoch? := active, activeReceipts := receipts, settledEpochs := settled } d := by
+  have cfgPk := prefixPubkey L.cfgKey 296 cfg
+  have qPk := prefixPubkey L.quoteVaultKey 64 (fun off h => quote off (Or.inl h))
+  have tPk := prefixPubkey L.targetEscrowKey 64 (fun off h => target off (Or.inl h))
+  refine ⟨?_, h.offCurve, (qPk 32 (by decide) (by decide)).trans h.quoteAuthority,
+    (tPk 32 (by decide) (by decide)).trans h.targetAuthority, ?_, ?_, ?_, ?_,
+    (quote 108 (by decide)).trans h.quoteInitialized,
+    (target 108 (by decide)).trans h.targetInitialized, h.distinct, ?_, ?_, ?_⟩
+  · simpa only [dbByte, RewOff.pdaBump, UInt64.reduceToNat, cfg 4 (by decide)] using h.derived
+  · simpa (disch := decide) only [byteArrayReadU32, quote] using h.quoteDelegate
+  · simpa (disch := decide) only [byteArrayReadU32, target] using h.targetDelegate
+  · simpa (disch := decide) only [byteArrayReadU32, quote] using h.quoteCloseAuthority
+  · simpa (disch := decide) only [byteArrayReadU32, target] using h.targetCloseAuthority
+  · change dbPubkey d L.quoteVaultKey 0 = dbPubkey d L.cfgKey RewOff.quoteMint
+    rw [qPk 0 (by decide) (by decide), cfgPk RewOff.quoteMint (by decide) (by decide)]
+    exact h.quoteMint
+  · change dbPubkey d L.targetEscrowKey 0 = dbPubkey d L.cfgKey RewOff.targetMint
+    rw [tPk 0 (by decide) (by decide), cfgPk RewOff.targetMint (by decide) (by decide)]
+    exact h.targetMint
+  · change dbOwner d L.targetEscrowKey = dbPubkey d L.cfgKey RewOff.targetTokProg
+    rw [targetOwner, cfgPk RewOff.targetTokProg (by decide) (by decide)]
+    exact h.targetProgram
+
 /-- Rebuild binding from pre-state owners and the unchanged vault-key bytes. -/
 private theorem binding_rebuild {L : RewardDbLayout} {c d : AccountDb}
     (h : RewardDbBinding L c) (owners : ∀ key, dbOwner d key = dbOwner c key)
@@ -32,6 +94,19 @@ private theorem binding_rebuild {L : RewardDbLayout} {c d : AccountDb}
     exact (owners _).trans (hs p member)
   · intro rc member
     exact (owners _).trans (hr rc member)
+
+private theorem receiptBound_iff_of_badMagic {L L' : RewardDbLayout} {c d : AccountDb}
+    {rc ep : Pubkey} {epId : UInt64}
+    (hOld : (dbWord c rc BidOff.magic).toUInt32 ≠ MAGIC_BID)
+    (hNew : (dbWord d rc BidOff.magic).toUInt32 ≠ MAGIC_BID) :
+    RewardReceiptBound L' d rc ep epId ↔ RewardReceiptBound L c rc ep epId :=
+  iff_of_false (fun h => hNew h.2.1) (fun h => hOld h.2.1)
+
+private theorem receiptBound_iff_of_foreign {L L' : RewardDbLayout} {c d : AccountDb}
+    {rc ep : Pubkey} {epId : UInt64} (hProg : L'.progId = L.progId)
+    (owners : dbOwner d rc = dbOwner c rc) (hFor : dbOwner c rc ≠ L.progId) :
+    RewardReceiptBound L' d rc ep epId ↔ RewardReceiptBound L c rc ep epId :=
+  iff_of_false (fun h => hFor (owners.symm.trans (h.1.trans hProg))) (fun h => hFor h.1)
 
 /-- Config magic excludes successful reinitialization, and rollback retains the complete database. -/
 theorem complete_op0_init_preserves {authPda : Pubkey} {L : RewardDbLayout} {c : AccountDb}
@@ -80,22 +155,11 @@ theorem complete_op1_startEpoch_preserves {authPda epKey : Pubkey} {L : RewardDb
     (epochSettled : dbByte d epKey EpochOff.settled = 0)
     (activeKey : dbPubkey d L.cfgKey RewOff.activeEpochAcc = epKey) :
     CompleteRewardDbInv authPda (L.start epKey) d := by
-  have cfgMagic : dbWord d L.cfgKey RewOff.magic = dbWord c L.cfgKey RewOff.magic := by
-    simp (disch := decide) only [dbWord, RewOff.magic, byteArrayReadU64, byteArrayReadU32,
-      UInt64.reduceToNat, cfgFrame]
+  have cfgMagic : dbWord d L.cfgKey RewOff.magic = dbWord c L.cfgKey RewOff.magic :=
+    prefixWord L.cfgKey 296 (fun off h => cfgFrame off (Or.inl h)) RewOff.magic (by decide)
   have cfgPubkey (off : UInt64) (fit : off.toNat + 32 ≤ 296) :
-      dbPubkey d L.cfgKey off = dbPubkey c L.cfgKey off := by
-    have word (n : UInt64) (hn : n.toNat + 8 ≤ 296) :
-        dbWord d L.cfgKey n = dbWord c L.cfgKey n := by
-      simp (disch := omega) only [dbWord, byteArrayReadU64, byteArrayReadU32, cfgFrame]
-    have offsets : (off + 8).toNat = off.toNat + 8 ∧
-        (off + 16).toNat = off.toNat + 16 ∧ (off + 24).toNat = off.toNat + 24 := by
-      repeat' constructor
-      all_goals simp only [UInt64.toNat_add, UInt64.reduceToNat]
-      all_goals omega
-    simp only [dbPubkey]
-    rw [word off (by omega), word (off + 8) (by omega),
-      word (off + 16) (by omega), word (off + 24) (by omega)]
+      dbPubkey d L.cfgKey off = dbPubkey c L.cfgKey off :=
+    prefixPubkey L.cfgKey 296 (fun off h => cfgFrame off (Or.inl h)) off fit (by decide)
   have binding : RewardDbBinding (L.start epKey) d := by
     apply binding_rebuild inv.accounting.binding owners
     · intro ep member
@@ -120,26 +184,11 @@ theorem complete_op1_startEpoch_preserves {authPda epKey : Pubkey} {L : RewardDb
       RewardReceiptBound (L.start epKey) d rc ep epId ↔ RewardReceiptBound L c rc ep epId := by
     by_cases changed : rc = L.cfgKey ∨ rc = epKey
     · obtain ⟨old, new⟩ := nonbid rc changed
-      constructor
-      · intro h
-        exact False.elim (new h.2.1)
-      · intro h
-        exact False.elim (old h.2.1)
+      exact receiptBound_iff_of_badMagic old new
     · by_cases token : rc = L.quoteVaultKey
-      · subst rc
-        have old := inv.vault_owners.1
-        constructor
-        · intro h
-          exact False.elim (old ((owners _).symm.trans h.1))
-        · intro h
-          exact False.elim (old h.1)
+      · exact token ▸ receiptBound_iff_of_foreign rfl (owners _) inv.vault_owners.1
       · by_cases ext : rc ∈ [dexKey, mktKey, dexVaultKey]
-        · have old := foreign rc ext
-          constructor
-          · intro h
-            exact False.elim (old ((owners _).symm.trans h.1))
-          · intro h
-            exact False.elim (old h.1)
+        · exact receiptBound_iff_of_foreign rfl (owners _) (foreign rc ext)
         · have data := footprint rc (fun h => changed (Or.inl h))
             (fun h => changed (Or.inr h)) token ext
           simp only [RewardReceiptBound, RewardDbLayout.start, dbPubkey, dbWord, data, owners]
@@ -211,40 +260,8 @@ theorem complete_op1_startEpoch_preserves {authPda epKey : Pubkey} {L : RewardDb
       simpa only [RewardDbLayout.start, dbWord, dbPubkey, dbByte, settledData p member, owners]
         using inv.epochs.settled p member
     · exact inv.epochs.settledDistinct
-  · have quotePubkey (off : UInt64) (fit : off.toNat + 32 ≤ 64) :
-        dbPubkey d L.quoteVaultKey off = dbPubkey c L.quoteVaultKey off := by
-      have word (n : UInt64) (hn : n.toNat + 8 ≤ 64) :
-          dbWord d L.quoteVaultKey n = dbWord c L.quoteVaultKey n := by
-        simp (disch := omega) only [dbWord, byteArrayReadU64, byteArrayReadU32, quoteFrame]
-      have offsets : (off + 8).toNat = off.toNat + 8 ∧
-          (off + 16).toNat = off.toNat + 16 ∧ (off + 24).toNat = off.toNat + 24 := by
-        repeat' constructor
-        all_goals simp only [UInt64.toNat_add, UInt64.reduceToNat]
-        all_goals omega
-      simp only [dbPubkey]
-      rw [word off (by omega), word (off + 8) (by omega),
-        word (off + 16) (by omega), word (off + 24) (by omega)]
-    constructor
-    · simpa only [RewardDbLayout.start, cfgBump] using inv.custody.derived
-    · exact inv.custody.offCurve
-    · exact (quotePubkey 32 (by decide)).trans inv.custody.quoteAuthority
-    · simpa only [RewardDbLayout.start, dbPubkey, dbWord, targetFrame] using inv.custody.targetAuthority
-    · simpa (disch := decide) only [RewardDbLayout.start, byteArrayReadU32, quoteFrame] using inv.custody.quoteDelegate
-    · simpa only [RewardDbLayout.start, targetFrame] using inv.custody.targetDelegate
-    · simpa (disch := decide) only [RewardDbLayout.start, byteArrayReadU32, quoteFrame]
-        using inv.custody.quoteCloseAuthority
-    · simpa only [RewardDbLayout.start, targetFrame] using inv.custody.targetCloseAuthority
-    · exact (quoteFrame 108 (by decide)).trans inv.custody.quoteInitialized
-    · simpa only [RewardDbLayout.start, dbByte, targetFrame] using inv.custody.targetInitialized
-    · exact inv.custody.distinct
-    · rw [show (L.start epKey).quoteVaultKey = L.quoteVaultKey from rfl, quotePubkey 0 (by decide)]
-      exact inv.custody.quoteMint.trans (cfgPubkey RewOff.quoteMint (by decide)).symm
-    · change dbPubkey d L.targetEscrowKey 0 = dbPubkey d L.cfgKey RewOff.targetMint
-      rw [cfgPubkey RewOff.targetMint (by decide)]
-      simpa only [RewardDbLayout.start, dbPubkey, dbWord, targetFrame] using inv.custody.targetMint
-    · change dbOwner d L.targetEscrowKey = dbPubkey d L.cfgKey RewOff.targetTokProg
-      rw [owners, cfgPubkey RewOff.targetTokProg (by decide)]
-      exact inv.custody.targetProgram
+  · exact custody_rebuild inv.custody (some epKey) [] L.settledEpochs (owners _)
+      (fun off h => cfgFrame off (Or.inl h)) quoteFrame (fun off _ => by rw [targetFrame])
 
 /-- Compiled submit preserves exact receipt tracking for both a fresh bid and a top-up. -/
 theorem complete_op2_submitBid_preserves {authPda epKey bidRecKey bidderTokKey : Pubkey}
@@ -284,27 +301,6 @@ theorem complete_op2_submitBid_preserves {authPda epKey bidRecKey bidderTokKey :
     (topupFrame : bidRecKey ∈ L.activeReceipts → ∀ off : Nat, off < 112 →
       byteArrayRead (dbData d bidRecKey) off = byteArrayRead (dbData c bidRecKey) off) :
     CompleteRewardDbInv authPda (L.bid bidRecKey) d := by
-  have prefixWord (key : Pubkey) (limit : Nat)
-      (frame : ∀ off : Nat, off < limit →
-        byteArrayRead (dbData d key) off = byteArrayRead (dbData c key) off)
-      (off : UInt64) (fit : off.toNat + 8 ≤ limit) :
-      dbWord d key off = dbWord c key off := by
-    simp (disch := omega) only [dbWord, byteArrayReadU64, byteArrayReadU32, frame]
-  have prefixPubkey (key : Pubkey) (limit : Nat)
-      (frame : ∀ off : Nat, off < limit →
-        byteArrayRead (dbData d key) off = byteArrayRead (dbData c key) off)
-      (off : UInt64) (fit : off.toNat + 32 ≤ limit) (small : limit < 2 ^ 64) :
-      dbPubkey d key off = dbPubkey c key off := by
-    have offsets : (off + 8).toNat = off.toNat + 8 ∧
-        (off + 16).toNat = off.toNat + 16 ∧ (off + 24).toNat = off.toNat + 24 := by
-      repeat' constructor
-      all_goals simp only [UInt64.toNat_add, UInt64.reduceToNat]
-      all_goals omega
-    simp only [dbPubkey]
-    rw [prefixWord key limit frame off (by omega),
-      prefixWord key limit frame (off + 8) (by omega),
-      prefixWord key limit frame (off + 16) (by omega),
-      prefixWord key limit frame (off + 24) (by omega)]
   have epPrefix := fun off h => epochFrame off (Or.inl h)
   have epWord (off : UInt64) (fit : off.toNat + 8 ≤ 64) :
       dbWord d epKey off = dbWord c epKey off := prefixWord epKey 64 epPrefix off fit
@@ -363,21 +359,11 @@ theorem complete_op2_submitBid_preserves {authPda epKey bidRecKey bidderTokKey :
     · subst rc
       have oldMagic := oldActive.2.1
       have newMagic := (congrArg UInt64.toUInt32 (epWord EpochOff.magic (by decide))).trans oldMagic
-      constructor
-      · intro h
-        exact False.elim ((by decide : MAGIC_EPOCH ≠ MAGIC_BID) (newMagic.symm.trans h.2.1))
-      · intro h
-        exact False.elim ((by decide : MAGIC_EPOCH ≠ MAGIC_BID) (oldMagic.symm.trans h.2.1))
+      exact receiptBound_iff_of_badMagic (fun h => (by decide : MAGIC_EPOCH ≠ MAGIC_BID) (oldMagic.symm.trans h))
+        (fun h => (by decide : MAGIC_EPOCH ≠ MAGIC_BID) (newMagic.symm.trans h))
     · by_cases token : rc = bidderTokKey ∨ rc = L.targetEscrowKey
-      · have foreign : dbOwner c rc ≠ L.progId := by
-          rcases token with rfl | rfl
-          · exact bidderForeign
-          · exact inv.vault_owners.2
-        constructor
-        · intro h
-          exact False.elim (foreign ((owners _).symm.trans h.1))
-        · intro h
-          exact False.elim (foreign h.1)
+      · exact receiptBound_iff_of_foreign rfl (owners _)
+          (token.elim (fun h => h ▸ bidderForeign) (fun h => h ▸ inv.vault_owners.2))
       · have data := footprint rc epoch different (fun h => token (Or.inl h))
           (fun h => token (Or.inr h))
         simp only [RewardReceiptBound, RewardDbLayout.bid, dbPubkey, dbWord, data, owners]
@@ -524,27 +510,10 @@ theorem complete_op2_submitBid_preserves {authPda epKey bidRecKey bidderTokKey :
       simpa only [RewardDbLayout.bid, dbWord, dbPubkey, dbByte, settledData p member, owners]
         using inv.epochs.settled p member
     · exact inv.epochs.settledDistinct
-  · have targetPrefix := fun off h => targetFrame off (Or.inl h)
-    have targetPubkey := prefixPubkey L.targetEscrowKey 64 targetPrefix
-    constructor
-    · simpa only [RewardDbLayout.bid, dbByte, cfgFrame] using inv.custody.derived
-    · exact inv.custody.offCurve
-    · simpa only [RewardDbLayout.bid, dbPubkey, dbWord, quoteFrame] using inv.custody.quoteAuthority
-    · exact (targetPubkey 32 (by decide) (by decide)).trans inv.custody.targetAuthority
-    · simpa only [RewardDbLayout.bid, quoteFrame] using inv.custody.quoteDelegate
-    · simpa (disch := decide) only [RewardDbLayout.bid, byteArrayReadU32, targetFrame]
-        using inv.custody.targetDelegate
-    · simpa only [RewardDbLayout.bid, quoteFrame] using inv.custody.quoteCloseAuthority
-    · simpa (disch := decide) only [RewardDbLayout.bid, byteArrayReadU32, targetFrame]
-        using inv.custody.targetCloseAuthority
-    · simpa only [RewardDbLayout.bid, dbByte, quoteFrame] using inv.custody.quoteInitialized
-    · exact (targetFrame 108 (by decide)).trans inv.custody.targetInitialized
-    · exact inv.custody.distinct
-    · simpa only [RewardDbLayout.bid, dbPubkey, dbWord, quoteFrame, cfgFrame] using inv.custody.quoteMint
-    · change dbPubkey d L.targetEscrowKey 0 = dbPubkey d L.cfgKey RewOff.targetMint
-      rw [targetPubkey 0 (by decide) (by decide)]
-      simpa only [dbPubkey, dbWord, cfgFrame] using inv.custody.targetMint
-    · simpa only [RewardDbLayout.bid, owners, dbPubkey, dbWord, cfgFrame] using inv.custody.targetProgram
+  · exact custody_rebuild inv.custody L.activeEpoch?
+      (if bidRecKey ∈ L.activeReceipts then L.activeReceipts else bidRecKey :: L.activeReceipts)
+      L.settledEpochs (owners _) (fun off _ => by rw [cfgFrame])
+      (fun off _ => by rw [quoteFrame]) targetFrame
 
 
 open Percolator.Verify.TypedRewardAccountDbClosureFinal
@@ -693,27 +662,6 @@ theorem complete_op3_settleEpoch_preserves {authPda epKey mintKey sinkKey : Pubk
       change paid + l.liability s ≤
         (s.readU64 (l.cfg.dataPtr + RewOff.pendingClaims)).toNat + paid
       omega
-  have prefixWord (key : Pubkey) (limit : Nat)
-      (frame : ∀ off : Nat, off < limit →
-        byteArrayRead (dbData d key) off = byteArrayRead (dbData c key) off)
-      (off : UInt64) (fit : off.toNat + 8 ≤ limit) :
-      dbWord d key off = dbWord c key off := by
-    simp (disch := omega) only [dbWord, byteArrayReadU64, byteArrayReadU32, frame]
-  have prefixPubkey (key : Pubkey) (limit : Nat)
-      (frame : ∀ off : Nat, off < limit →
-        byteArrayRead (dbData d key) off = byteArrayRead (dbData c key) off)
-      (off : UInt64) (fit : off.toNat + 32 ≤ limit) (small : limit < 2 ^ 64) :
-      dbPubkey d key off = dbPubkey c key off := by
-    have offsets : (off + 8).toNat = off.toNat + 8 ∧
-        (off + 16).toNat = off.toNat + 16 ∧ (off + 24).toNat = off.toNat + 24 := by
-      repeat' constructor
-      all_goals simp only [UInt64.toNat_add, UInt64.reduceToNat]
-      all_goals omega
-    simp only [dbPubkey]
-    rw [prefixWord key limit frame off (by omega),
-      prefixWord key limit frame (off + 8) (by omega),
-      prefixWord key limit frame (off + 16) (by omega),
-      prefixWord key limit frame (off + 24) (by omega)]
   have cfgPrefix := fun off h => cfgFrame off (by omega)
   have cfgWord := prefixWord L.cfgKey 344 cfgPrefix
   have cfgPubkey := prefixPubkey L.cfgKey 344 cfgPrefix
@@ -745,32 +693,18 @@ theorem complete_op3_settleEpoch_preserves {authPda epKey mintKey sinkKey : Pubk
       RewardReceiptBound (L.settle epKey) d rc ep epId ↔ RewardReceiptBound L c rc ep epId := by
     by_cases cfg : rc = L.cfgKey
     · subst rc
-      have magic := congrArg UInt64.toUInt32 (cfgWord RewOff.magic (by decide))
-      rw [inv.epochs.cfgMagic] at magic
-      constructor
-      · intro h
-        exact False.elim ((by decide : MAGIC_REWARD ≠ MAGIC_BID) (magic.symm.trans h.2.1))
-      · intro h
-        exact False.elim ((by decide : MAGIC_REWARD ≠ MAGIC_BID)
-          (inv.epochs.cfgMagic.symm.trans h.2.1))
+      have magic := (congrArg UInt64.toUInt32 (cfgWord RewOff.magic (by decide))).trans inv.epochs.cfgMagic
+      exact receiptBound_iff_of_badMagic
+        (fun h => (by decide : MAGIC_REWARD ≠ MAGIC_BID) (inv.epochs.cfgMagic.symm.trans h))
+        (fun h => (by decide : MAGIC_REWARD ≠ MAGIC_BID) (magic.symm.trans h))
     · by_cases epoch : rc = epKey
       · subst rc
-        constructor
-        · intro h
-          exact False.elim ((by decide : MAGIC_EPOCH ≠ MAGIC_BID)
-            ((epMagic.trans oldActive.2.1).symm.trans h.2.1))
-        · intro h
-          exact False.elim ((by decide : MAGIC_EPOCH ≠ MAGIC_BID) (oldActive.2.1.symm.trans h.2.1))
+        exact receiptBound_iff_of_badMagic
+          (fun h => (by decide : MAGIC_EPOCH ≠ MAGIC_BID) (oldActive.2.1.symm.trans h))
+          (fun h => (by decide : MAGIC_EPOCH ≠ MAGIC_BID) ((epMagic.trans oldActive.2.1).symm.trans h))
       · by_cases token : rc = L.targetEscrowKey ∨ rc ∈ [mintKey, sinkKey]
-        · have old : dbOwner c rc ≠ L.progId := by
-            rcases token with rfl | external
-            · exact inv.vault_owners.2
-            · exact foreign rc external
-          constructor
-          · intro h
-            exact False.elim (old ((owners _).symm.trans h.1))
-          · intro h
-            exact False.elim (old h.1)
+        · exact receiptBound_iff_of_foreign rfl (owners _)
+            (token.elim (fun h => h ▸ inv.vault_owners.2) (foreign rc))
         · have data := footprint rc cfg epoch (fun h => token (Or.inl h))
             (fun h => token (Or.inr h))
           simp only [RewardReceiptBound, RewardDbLayout.settle, dbPubkey, dbWord, data, owners]
@@ -867,32 +801,8 @@ theorem complete_op3_settleEpoch_preserves {authPda epKey mintKey sinkKey : Pubk
           using inv.epochs.settled p member
     · simpa only [RewardDbLayout.settle, List.map_cons, List.nodup_cons]
         using And.intro oldActive.2.2.2.2.1 inv.epochs.settledDistinct
-  · have targetPrefix := fun off h => targetFrame off (Or.inl h)
-    have targetPubkey := prefixPubkey L.targetEscrowKey 64 targetPrefix
-    constructor
-    · simpa only [RewardDbLayout.settle, dbByte, RewOff.pdaBump, UInt64.reduceToNat,
-        cfgFrame 4 (by decide)] using inv.custody.derived
-    · exact inv.custody.offCurve
-    · simpa only [RewardDbLayout.settle, dbPubkey, dbWord, quoteFrame] using inv.custody.quoteAuthority
-    · exact (targetPubkey 32 (by decide) (by decide)).trans inv.custody.targetAuthority
-    · simpa only [RewardDbLayout.settle, quoteFrame] using inv.custody.quoteDelegate
-    · simpa (disch := decide) only [RewardDbLayout.settle, byteArrayReadU32, targetFrame]
-        using inv.custody.targetDelegate
-    · simpa only [RewardDbLayout.settle, quoteFrame] using inv.custody.quoteCloseAuthority
-    · simpa (disch := decide) only [RewardDbLayout.settle, byteArrayReadU32, targetFrame]
-        using inv.custody.targetCloseAuthority
-    · simpa only [RewardDbLayout.settle, dbByte, quoteFrame] using inv.custody.quoteInitialized
-    · exact (targetFrame 108 (by decide)).trans inv.custody.targetInitialized
-    · exact inv.custody.distinct
-    · change dbPubkey d L.quoteVaultKey 0 = dbPubkey d L.cfgKey RewOff.quoteMint
-      rw [cfgPubkey RewOff.quoteMint (by decide) (by decide)]
-      simpa only [dbPubkey, dbWord, quoteFrame] using inv.custody.quoteMint
-    · change dbPubkey d L.targetEscrowKey 0 = dbPubkey d L.cfgKey RewOff.targetMint
-      rw [targetPubkey 0 (by decide) (by decide), cfgPubkey RewOff.targetMint (by decide) (by decide)]
-      exact inv.custody.targetMint
-    · change dbOwner d L.targetEscrowKey = dbPubkey d L.cfgKey RewOff.targetTokProg
-      rw [owners, cfgPubkey RewOff.targetTokProg (by decide) (by decide)]
-      exact inv.custody.targetProgram
+  · exact custody_rebuild inv.custody none [] ((epKey, L.activeReceipts) :: L.settledEpochs) (owners _)
+      (fun off h => cfgFrame off (by omega)) (fun off _ => by rw [quoteFrame]) targetFrame
 
 
 /-- Compiled claim closes one live receipt and preserves accounting, exact tracking, and custody. -/
@@ -929,27 +839,6 @@ theorem complete_op4_claimQuote_preserves {authPda epKey bidRecKey destKey : Pub
     (closed : (dbWord d bidRecKey BidOff.magic).toUInt32 = MAGIC_CLOSED) :
     CompleteRewardDbInv authPda
       { L with settledEpochs := beforeKeys ++ (epKey, preKeys ++ restKeys) :: afterKeys } d := by
-  have prefixWord (key : Pubkey) (limit : Nat)
-      (frame : ∀ off : Nat, off < limit →
-        byteArrayRead (dbData d key) off = byteArrayRead (dbData c key) off)
-      (off : UInt64) (fit : off.toNat + 8 ≤ limit) :
-      dbWord d key off = dbWord c key off := by
-    simp (disch := omega) only [dbWord, byteArrayReadU64, byteArrayReadU32, frame]
-  have prefixPubkey (key : Pubkey) (limit : Nat)
-      (frame : ∀ off : Nat, off < limit →
-        byteArrayRead (dbData d key) off = byteArrayRead (dbData c key) off)
-      (off : UInt64) (fit : off.toNat + 32 ≤ limit) (small : limit < 2 ^ 64) :
-      dbPubkey d key off = dbPubkey c key off := by
-    have offsets : (off + 8).toNat = off.toNat + 8 ∧
-        (off + 16).toNat = off.toNat + 16 ∧ (off + 24).toNat = off.toNat + 24 := by
-      repeat' constructor
-      all_goals simp only [UInt64.toNat_add, UInt64.reduceToNat]
-      all_goals omega
-    simp only [dbPubkey]
-    rw [prefixWord key limit frame off (by omega),
-      prefixWord key limit frame (off + 8) (by omega),
-      prefixWord key limit frame (off + 16) (by omega),
-      prefixWord key limit frame (off + 24) (by omega)]
   let L' : RewardDbLayout :=
     { L with settledEpochs := beforeKeys ++ (epKey, preKeys ++ restKeys) :: afterKeys }
   have distinct :
@@ -963,32 +852,17 @@ theorem complete_op4_claimQuote_preserves {authPda epKey bidRecKey destKey : Pub
     exact (List.nodup_append.mp distinct).2.2 _ h _ List.mem_cons_self rfl
   have rightAbsent : bidRecKey ∉ restKeys ++ afterKeys.flatMap Prod.snd :=
     (List.nodup_cons.mp (List.nodup_append.mp distinct).2.1).1
-  have filterBefore : beforeKeys.map
-      (fun p => (p.1, p.2.filter (fun rc => rc ≠ bidRecKey))) = beforeKeys := by
-    refine Eq.trans ?_ (List.map_id' beforeKeys)
+  have filterPairs (xs : List (Pubkey × List Pubkey)) (hAbs : ∀ p ∈ xs, bidRecKey ∉ p.2) :
+      xs.map (fun p => (p.1, p.2.filter (fun rc => rc ≠ bidRecKey))) = xs := by
+    refine Eq.trans ?_ (List.map_id' xs)
     apply List.map_congr_left
     intro p hp
-    have absent : bidRecKey ∉ p.2 := by
-      intro h
-      exact leftAbsent (List.mem_append_left _ (List.mem_flatMap.mpr ⟨p, hp, h⟩))
-    have eq : p.2.filter (fun rc => rc ≠ bidRecKey) = p.2 := by
-      apply List.filter_eq_self.mpr
-      intro rc hr
-      exact decide_eq_true (fun same => absent (same ▸ hr))
-    exact congrArg (fun rs => (p.1, rs)) eq
-  have filterAfter : afterKeys.map
-      (fun p => (p.1, p.2.filter (fun rc => rc ≠ bidRecKey))) = afterKeys := by
-    refine Eq.trans ?_ (List.map_id' afterKeys)
-    apply List.map_congr_left
-    intro p hp
-    have absent : bidRecKey ∉ p.2 := by
-      intro h
-      exact rightAbsent (List.mem_append_right _ (List.mem_flatMap.mpr ⟨p, hp, h⟩))
-    have eq : p.2.filter (fun rc => rc ≠ bidRecKey) = p.2 := by
-      apply List.filter_eq_self.mpr
-      intro rc hr
-      exact decide_eq_true (fun same => absent (same ▸ hr))
-    exact congrArg (fun rs => (p.1, rs)) eq
+    exact congrArg (fun rs => (p.1, rs))
+      (List.filter_eq_self.mpr fun rc hr => decide_eq_true (fun same => hAbs p hp (same ▸ hr)))
+  have filterBefore := filterPairs beforeKeys fun p hp h =>
+    leftAbsent (List.mem_append_left _ (List.mem_flatMap.mpr ⟨p, hp, h⟩))
+  have filterAfter := filterPairs afterKeys fun p hp h =>
+    rightAbsent (List.mem_append_right _ (List.mem_flatMap.mpr ⟨p, hp, h⟩))
   have filterPre : preKeys.filter (fun rc => rc ≠ bidRecKey) = preKeys := by
     apply List.filter_eq_self.mpr
     intro rc hr
@@ -1161,30 +1035,9 @@ theorem complete_op4_claimQuote_preserves {authPda epKey bidRecKey destKey : Pub
       · simpa only [L', dbWord, dbPubkey, dbByte, epochData q.1 old.1 old.2.1 same, owners] using old
     · rw [keys]
       exact inv.epochs.settledDistinct
-  · have quotePubkey := prefixPubkey L.quoteVaultKey 64 (fun off h => quoteFrame off (Or.inl h))
-    constructor
-    · simpa only [L', dbByte, RewOff.pdaBump, UInt64.reduceToNat, cfgFrame 4 (by decide)]
-        using inv.custody.derived
-    · exact inv.custody.offCurve
-    · exact (quotePubkey 32 (by decide) (by decide)).trans inv.custody.quoteAuthority
-    · simpa only [L', dbPubkey, dbWord, targetFrame] using inv.custody.targetAuthority
-    · simpa (disch := decide) only [L', byteArrayReadU32, quoteFrame] using inv.custody.quoteDelegate
-    · simpa only [L', targetFrame] using inv.custody.targetDelegate
-    · simpa (disch := decide) only [L', byteArrayReadU32, quoteFrame]
-        using inv.custody.quoteCloseAuthority
-    · simpa only [L', targetFrame] using inv.custody.targetCloseAuthority
-    · exact (quoteFrame 108 (by decide)).trans inv.custody.quoteInitialized
-    · simpa only [L', dbByte, targetFrame] using inv.custody.targetInitialized
-    · exact inv.custody.distinct
-    · change dbPubkey d L.quoteVaultKey 0 = dbPubkey d L.cfgKey RewOff.quoteMint
-      rw [quotePubkey 0 (by decide) (by decide), cfgPubkey RewOff.quoteMint (by decide) (by decide)]
-      exact inv.custody.quoteMint
-    · change dbPubkey d L.targetEscrowKey 0 = dbPubkey d L.cfgKey RewOff.targetMint
-      rw [cfgPubkey RewOff.targetMint (by decide) (by decide)]
-      simpa only [dbPubkey, dbWord, targetFrame] using inv.custody.targetMint
-    · change dbOwner d L.targetEscrowKey = dbPubkey d L.cfgKey RewOff.targetTokProg
-      rw [owners, cfgPubkey RewOff.targetTokProg (by decide) (by decide)]
-      exact inv.custody.targetProgram
+  · exact custody_rebuild inv.custody L.activeEpoch? L.activeReceipts
+      (beforeKeys ++ (epKey, preKeys ++ restKeys) :: afterKeys) (owners _)
+      (fun off h => cfgFrame off (by omega)) quoteFrame (fun off _ => by rw [targetFrame])
 
 
 /-- Verified compiled executions with persistent readback and explicit write footprints.

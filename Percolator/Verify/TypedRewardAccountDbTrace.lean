@@ -1044,81 +1044,53 @@ private theorem witnessFinalReads :
     dbByte witnessDb2 (witnessKey 2) EpochOff.settled = 1 := by
   decide +kernel
 
-private theorem witnessInitialInv : RewardDbInv witnessLayout witnessDb := by
-  constructor
-  · decide +kernel
-  · intro ep active
-    change some (witnessKey 2) = some ep at active
-    cases Option.some.inj active
-    decide +kernel
-  · intro ep active
-    change some (witnessKey 2) = some ep at active
-    cases Option.some.inj active
-    decide +kernel
-  · intro ep active
-    change some (witnessKey 2) = some ep at active
-    cases Option.some.inj active
-    decide +kernel
-  · intro idle
-    change some (witnessKey 2) = none at idle
-    cases idle
-  · intro p member
-    change p ∈ [] at member
-    cases member
-  · exact Nat.zero_le _
-  · decide +kernel
-  · exact List.nodup_nil
-  · intro _
-    rfl
-  · constructor
-    · decide +kernel
-    · decide +kernel
-    · decide +kernel
-    · decide +kernel
-    · exact Or.inl (by decide +kernel)
-    · intro ep active
-      change some (witnessKey 2) = some ep at active
-      cases Option.some.inj active
-      decide +kernel
-    · intro p hp
-      cases hp
-    · intro rc hr
-      cases hr
-    · decide +kernel
-    · decide +kernel
-
-private theorem witnessSettleSucceeds : witnessSettleTx.Succeeds witnessLayout witnessDb witnessDb1 := by
-  have ok := witnessSettleOk
-  cases run : RewardModule.dispatch ACC_MEM_LO (witnessSettleTx.serialize witnessLayout witnessDb) with
+private theorem witnessSucceeds {tx : RewardDbTxn} {L : RewardDbLayout} {db : AccountDb}
+    (hCfg : Option.map TxAccMeta.key tx.metas[0]? = some L.cfgKey)
+    (hOk : witnessResultOk (RewardModule.dispatch ACC_MEM_LO (tx.serialize L db)) = true) :
+    tx.Succeeds L db (tx.execute L db) := by
+  cases run : RewardModule.dispatch ACC_MEM_LO (tx.serialize L db) with
   | ok value post =>
     cases value
-    have succeeds : witnessSettleTx.Succeeds witnessLayout witnessDb
-        (commitTx witnessDb witnessSettleTx.metas witnessSettleTx.signers post) :=
-      ⟨rfl, post, run, rfl⟩
-    change witnessSettleTx.Succeeds witnessLayout witnessDb (witnessSettleTx.execute witnessLayout witnessDb)
+    have succeeds : tx.Succeeds L db (commitTx db tx.metas tx.signers post) := ⟨hCfg, post, run, rfl⟩
     rw [succeeds.execute]
     exact succeeds
-  | err code failed =>
-    rw [run] at ok
-    cases ok
+  | err _ _ =>
+    rw [run] at hOk
+    cases hOk
+
+private theorem witnessInitialInv : RewardDbInv witnessLayout witnessDb := by
+  refine ⟨by decide +kernel, ?_, ?_, ?_, (fun h => by cases h), (fun _ h => by cases h),
+    Nat.zero_le _, by decide +kernel, List.nodup_nil, (fun _ => rfl), ?_⟩
+  · intro ep active
+    cases Option.some.inj active
+    decide +kernel
+  · intro ep active
+    cases Option.some.inj active
+    decide +kernel
+  · intro ep active
+    cases Option.some.inj active
+    decide +kernel
+  · refine ⟨by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+      Or.inl (by decide +kernel), ?_, (fun _ h => by cases h), (fun _ h => by cases h),
+      by decide +kernel, by decide +kernel⟩
+    intro ep active
+    cases Option.some.inj active
+    decide +kernel
+
+private theorem witnessSettleSucceeds : witnessSettleTx.Succeeds witnessLayout witnessDb witnessDb1 :=
+  witnessSucceeds rfl witnessSettleOk
+
+private theorem witnessStartSucceeds : witnessStartTx.Succeeds witnessLayout1 witnessDb1 witnessDb2 :=
+  witnessSucceeds rfl witnessStartOk
 
 private theorem witnessSettleBound : witnessSettleTx.Bound witnessLayout witnessDb := by
-  constructor
-  · unfold AgaveTxBounds
-    refine ⟨by decide +kernel, ?_, by decide +kernel⟩
-    intro m hm
-    simp only [witnessSettleTx, List.mem_cons, List.not_mem_nil, or_false] at hm
-    rcases hm with rfl | rfl | rfl | rfl | rfl | rfl
-    all_goals decide +kernel
-  · rfl
-  · decide +kernel
-  · decide +kernel
-  · decide +kernel
-  · decide +kernel
-  · intro _
-    rfl
-  · decide +kernel
-  · exact defaultCpiHandler_satisfies_cpiPolicyAgaveStrict _
+  refine ⟨⟨by decide +kernel, ?_, by decide +kernel⟩, rfl, by decide +kernel, by decide +kernel,
+    by decide +kernel, by decide +kernel, (fun _ => rfl), by decide +kernel,
+    defaultCpiHandler_satisfies_cpiPolicyAgaveStrict _⟩
+  intro m hm
+  simp only [witnessSettleTx, List.mem_cons, List.not_mem_nil, or_false] at hm
+  rcases hm with rfl | rfl | rfl | rfl | rfl | rfl
+  all_goals decide +kernel
 
 /-- A concrete persistent database executes a real, freshly serialized compiled settlement. -/
 theorem rewardDbTrace_settle_witness :
@@ -1127,68 +1099,25 @@ theorem rewardDbTrace_settle_witness :
   exact .settleEpoch (tx := witnessSettleTx) (witnessKey 2) rfl rfl
     (by decide +kernel) witnessSettleBound witnessSettleSucceeds
 
-private theorem witnessStartSucceeds : witnessStartTx.Succeeds witnessLayout1 witnessDb1 witnessDb2 := by
-  have ok := witnessStartOk
-  cases run : RewardModule.dispatch ACC_MEM_LO (witnessStartTx.serialize witnessLayout1 witnessDb1) with
-  | ok value post =>
-    cases value
-    have succeeds : witnessStartTx.Succeeds witnessLayout1 witnessDb1
-        (commitTx witnessDb1 witnessStartTx.metas witnessStartTx.signers post) :=
-      ⟨rfl, post, run, rfl⟩
-    change witnessStartTx.Succeeds witnessLayout1 witnessDb1 (witnessStartTx.execute witnessLayout1 witnessDb1)
-    rw [succeeds.execute]
-    exact succeeds
-  | err code failed =>
-    rw [run] at ok
-    cases ok
-
-private theorem witnessFinalCfgOwner : dbOwner witnessDb2 (witnessKey 1) = Pubkey.zero := by
+private theorem witnessFinalOwnersA :
+    dbOwner witnessDb2 (witnessKey 1) = Pubkey.zero ∧
+    dbOwner witnessDb2 (witnessKey 8) = splTokenProgId ∧
+    dbOwner witnessDb2 (witnessKey 4) = splTokenProgId ∧
+    dbOwner witnessDb2 (witnessKey 7) = Pubkey.zero ∧
+    dbOwner witnessDb2 (witnessKey 2) = Pubkey.zero := by
   decide +kernel
 
-private theorem witnessFinalQuoteOwner : dbOwner witnessDb2 (witnessKey 8) = splTokenProgId := by
-  decide +kernel
-
-private theorem witnessFinalTargetOwner : dbOwner witnessDb2 (witnessKey 4) = splTokenProgId := by
-  decide +kernel
-
-private theorem witnessFinalActiveOwner : dbOwner witnessDb2 (witnessKey 7) = Pubkey.zero := by
-  decide +kernel
-
-private theorem witnessFinalSettledOwner : dbOwner witnessDb2 (witnessKey 2) = Pubkey.zero := by
-  decide +kernel
-
-private theorem witnessFinalQuoteKey :
-    dbPubkey witnessDb2 (witnessKey 1) RewOff.quoteVault = witnessKey 8 := by
-  decide +kernel
-
-private theorem witnessFinalTargetKey :
+private theorem witnessFinalKeys :
+    dbPubkey witnessDb2 (witnessKey 1) RewOff.quoteVault = witnessKey 8 ∧
     dbPubkey witnessDb2 (witnessKey 1) RewOff.targetEscrow = witnessKey 4 := by
   decide +kernel
 
-private theorem witnessFinalBinding : RewardDbBinding witnessLayout2 witnessDb2 := by
-  constructor
-  · decide +kernel
-  · decide +kernel
-  · exact witnessFinalCfgOwner
-  · exact witnessFinalQuoteOwner
-  · exact Or.inl witnessFinalTargetOwner
-  · intro ep active
-    change some (witnessKey 7) = some ep at active
-    cases Option.some.inj active
-    exact witnessFinalActiveOwner
-  · intro p hp
-    change p ∈ [(witnessKey 2, [])] at hp
-    have eq := List.mem_singleton.mp hp
-    subst p
-    exact witnessFinalSettledOwner
-  · intro rc hr
-    cases hr
-  · exact witnessFinalQuoteKey
-  · exact witnessFinalTargetKey
-
 private theorem witnessFinalInv : RewardDbInv witnessLayout2 witnessDb2 := by
   obtain ⟨activeQuote, rollover, pending, quote, _, epoch2, open2, epoch1, settled1⟩ := witnessFinalReads
-  constructor
+  obtain ⟨o1, o8, o4, o7, o2⟩ := witnessFinalOwnersA
+  obtain ⟨k8, k4⟩ := witnessFinalKeys
+  refine ⟨?_, ?_, ?_, ?_, (fun h => by cases h), ?_, ?_, by decide +kernel, List.nodup_nil,
+    (fun _ => rfl), ?_⟩
   · change (dbWord witnessDb2 (witnessKey 1) RewOff.activeQuote).toNat +
       (dbWord witnessDb2 (witnessKey 1) RewOff.rolloverQuote).toNat +
       (dbWord witnessDb2 (witnessKey 1) RewOff.pendingClaims).toNat ≤
@@ -1196,7 +1125,6 @@ private theorem witnessFinalInv : RewardDbInv witnessLayout2 witnessDb2 := by
     rw [activeQuote, rollover, pending, quote]
     decide +kernel
   · intro ep active
-    change some (witnessKey 7) = some ep at active
     cases Option.some.inj active
     have total : (dbWord witnessDb2 (witnessKey 7) EpochOff.totalBids).toNat = 0 :=
       congrArg Epoch.totalBids epoch2
@@ -1204,11 +1132,9 @@ private theorem witnessFinalInv : RewardDbInv witnessLayout2 witnessDb2 := by
     rw [total]
     exact Nat.zero_le _
   · intro ep active
-    change some (witnessKey 7) = some ep at active
     cases Option.some.inj active
     exact open2
   · intro ep active
-    change some (witnessKey 7) = some ep at active
     cases Option.some.inj active
     change let e := dbEpoch witnessDb2 (witnessKey 7) []
       e.quotePot = (dbWord witnessDb2 (witnessKey 1) RewOff.activeQuote).toNat ∧
@@ -1216,98 +1142,62 @@ private theorem witnessFinalInv : RewardDbInv witnessLayout2 witnessDb2 := by
     dsimp only
     rw [epoch2, activeQuote]
     decide +kernel
-  · intro idle
-    change some (witnessKey 7) = none at idle
-    cases idle
   · intro p member
-    change p ∈ [(witnessKey 2, [])] at member
-    have eq := List.mem_singleton.mp member
-    subst p
+    cases List.mem_singleton.mp member
+    change (dbEpoch witnessDb2 (witnessKey 2) []).Inv ∧
+      dbByte witnessDb2 (witnessKey 2) EpochOff.settled = 1
     rw [epoch1, settled1]
-    constructor
-    · constructor
-      all_goals decide +kernel
-    · rfl
+    exact ⟨⟨by decide +kernel, by decide +kernel, by decide +kernel⟩, rfl⟩
   · change [(dbEpoch witnessDb2 (witnessKey 2) []).remaining].sum ≤
       (dbWord witnessDb2 (witnessKey 1) RewOff.pendingClaims).toNat
     rw [epoch1, pending]
     decide +kernel
-  · decide +kernel
-  · exact List.nodup_nil
-  · intro _
-    rfl
-  · exact witnessFinalBinding
+  · refine ⟨by decide +kernel, by decide +kernel, o1, o8, Or.inl o4, ?_, ?_,
+      (fun _ h => by cases h), k8, k4⟩
+    · intro ep active
+      cases Option.some.inj active
+      exact o7
+    · intro p hp
+      cases List.mem_singleton.mp hp
+      exact o2
 
-private theorem witnessStartSize0 :
-    (witnessDb1.acctOrEmpty (witnessKey 1)).data.size + ABI.accStrideRoundAdd.toNat < 2 ^ 64 := by
-  decide +kernel
-
-private theorem witnessStartSize1 :
-    (witnessDb1.acctOrEmpty (witnessKey 7)).data.size + ABI.accStrideRoundAdd.toNat < 2 ^ 64 := by
-  decide +kernel
-
-private theorem witnessStartSize2 :
-    (witnessDb1.acctOrEmpty (witnessKey 9)).data.size + ABI.accStrideRoundAdd.toNat < 2 ^ 64 := by
-  decide +kernel
-
-private theorem witnessStartSize3 :
-    (witnessDb1.acctOrEmpty (witnessKey 10)).data.size + ABI.accStrideRoundAdd.toNat < 2 ^ 64 := by
-  decide +kernel
-
-private theorem witnessStartSize4 :
+private theorem witnessStartSizesA :
+    (witnessDb1.acctOrEmpty (witnessKey 1)).data.size + ABI.accStrideRoundAdd.toNat < 2 ^ 64 ∧
+    (witnessDb1.acctOrEmpty (witnessKey 7)).data.size + ABI.accStrideRoundAdd.toNat < 2 ^ 64 ∧
+    (witnessDb1.acctOrEmpty (witnessKey 9)).data.size + ABI.accStrideRoundAdd.toNat < 2 ^ 64 ∧
+    (witnessDb1.acctOrEmpty (witnessKey 10)).data.size + ABI.accStrideRoundAdd.toNat < 2 ^ 64 ∧
     (witnessDb1.acctOrEmpty (witnessKey 3)).data.size + ABI.accStrideRoundAdd.toNat < 2 ^ 64 := by
   decide +kernel
 
-private theorem witnessStartSize5 :
-    (witnessDb1.acctOrEmpty (witnessKey 11)).data.size + ABI.accStrideRoundAdd.toNat < 2 ^ 64 := by
-  decide +kernel
-
-private theorem witnessStartSize6 :
-    (witnessDb1.acctOrEmpty (witnessKey 12)).data.size + ABI.accStrideRoundAdd.toNat < 2 ^ 64 := by
-  decide +kernel
-
-private theorem witnessStartSize7 :
-    (witnessDb1.acctOrEmpty (witnessKey 8)).data.size + ABI.accStrideRoundAdd.toNat < 2 ^ 64 := by
-  decide +kernel
-
-private theorem witnessStartSize8 :
-    (witnessDb1.acctOrEmpty (splTokenProgId)).data.size + ABI.accStrideRoundAdd.toNat < 2 ^ 64 := by
-  decide +kernel
-
-private theorem witnessStartSize9 :
+private theorem witnessStartSizesB :
+    (witnessDb1.acctOrEmpty (witnessKey 11)).data.size + ABI.accStrideRoundAdd.toNat < 2 ^ 64 ∧
+    (witnessDb1.acctOrEmpty (witnessKey 12)).data.size + ABI.accStrideRoundAdd.toNat < 2 ^ 64 ∧
+    (witnessDb1.acctOrEmpty (witnessKey 8)).data.size + ABI.accStrideRoundAdd.toNat < 2 ^ 64 ∧
+    (witnessDb1.acctOrEmpty splTokenProgId).data.size + ABI.accStrideRoundAdd.toNat < 2 ^ 64 ∧
     (witnessDb1.acctOrEmpty (witnessKey 14)).data.size + ABI.accStrideRoundAdd.toNat < 2 ^ 64 := by
   decide +kernel
 
 private theorem witnessStartBound : witnessStartTx.Bound witnessLayout1 witnessDb1 := by
-  constructor
-  · unfold AgaveTxBounds
-    refine ⟨by decide +kernel, ?_, by decide +kernel⟩
-    intro m hm
-    simp only [witnessStartTx, List.mem_cons, List.not_mem_nil, or_false] at hm
-    rcases hm with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-    · exact witnessStartSize0
-    · exact witnessStartSize1
-    · exact witnessStartSize2
-    · exact witnessStartSize3
-    · exact witnessStartSize4
-    · exact witnessStartSize5
-    · exact witnessStartSize6
-    · exact witnessStartSize7
-    · exact witnessStartSize8
-    · exact witnessStartSize9
-  · rfl
-  · intro opcode
-    have impossible : (1 : UInt8) = 0 := opcode
-    cases impossible
-  · intro opcode
-    have impossible : (1 : UInt8) = 0 := opcode
-    cases impossible
-  · intro _
-    rfl
-  · decide +kernel
-  · decide +kernel
-  · decide +kernel
-  · exact defaultCpiHandler_satisfies_cpiPolicyAgaveStrict _
+  obtain ⟨s0, s1, s2, s3, s4⟩ := witnessStartSizesA
+  obtain ⟨s5, s6, s7, s8, s9⟩ := witnessStartSizesB
+  refine ⟨⟨by decide +kernel, ?_, by decide +kernel⟩, rfl,
+    (fun h => by cases (show (1 : UInt8) = 0 from h)),
+    (fun h => by cases (show (1 : UInt8) = 0 from h)),
+    (fun _ => rfl), by decide +kernel, by decide +kernel, by decide +kernel,
+    defaultCpiHandler_satisfies_cpiPolicyAgaveStrict _⟩
+  intro m hm
+  simp only [witnessStartTx, List.mem_cons, List.not_mem_nil, or_false] at hm
+  rcases hm with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · exact s0
+  · exact s1
+  · exact s2
+  · exact s3
+  · exact s4
+  · exact s5
+  · exact s6
+  · exact s7
+  · exact s8
+  · exact s9
 
 /-- Two real compiled transactions commit and reserialize different epoch pubkeys in slot one. -/
 theorem rewardDbTrace_multi_tx_witness :

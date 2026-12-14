@@ -637,91 +637,27 @@ private theorem settleWrites_frame (cfg ep esc tm tp au sink : AccountView)
   have dp := settleDpFacts cfg ep au esc tm tp sink G
   have dCfg := dp.dCfg
   have dEp := dp.dEp
-  have dSet := dp.dSet
-  have dQp := dp.dQp
-  have dAct := dp.dAct
-  have dRoll := dp.dRoll
-  have dPend := dp.dPend
-  have dTotQ := dp.dTotQ
-  have dTotB := dp.dTotB
-  have dRate := dp.dRate
-  have cSet : EpochOff.settled.toNat = 4 := rfl
-  have cQp : EpochOff.quotePaid.toNat = 72 := rfl
-  have cAct : RewOff.activeQuote.toNat = 360 := rfl
-  have cRoll : RewOff.rolloverQuote.toNat = 368 := rfl
-  have cPend : RewOff.pendingClaims.toNat = 376 := rfl
-  have cTotQ : RewOff.totalQuoteSpent.toNat = 384 := rfl
-  have cTotB : RewOff.totalTargetBurned.toNat = 392 := rfl
-  have cRate : RewOff.reserveRateE6.toNat = 344 := rfl
+  have dSet : (ep.dataPtr + EpochOff.settled).toNat = ep.toNat + 88 + 4 := dp.dSet
+  have dQp : (ep.dataPtr + EpochOff.quotePaid).toNat = ep.toNat + 88 + 72 := dp.dQp
   obtain ⟨o0, o1, o2, o3, o4, o5, hi, nw⟩ := G
-  have f0 := frame.w8 (ep.dataPtr + EpochOff.settled) 1 (fun _ h => Or.inr h)
+  have stepCfg {s : SvmState} (f : FrW t s (WsettleAccounts cfg ep)) (off v : UInt64)
+      (hFit : off.toNat + 8 ≤ 400) :
+      FrW t (s.writeU64 (cfg.dataPtr + off) v) (WsettleAccounts cfg ep) := by
+    have hO := dp_add cfg off (by omega)
+    exact (f.w64 (cfg.dataPtr + off) v (by omega) (fun _ h => Or.inr h)).mono fun x h =>
+      h.elim id (fun h => Or.inr (Or.inl (by unfold Sp at h ⊢
+                                             omega)))
   have f1 : FrW t (z.writeU8 (ep.dataPtr + EpochOff.settled) 1) (WsettleAccounts cfg ep) :=
-    f0.mono (by
-      intro x h
-      rcases h with h | h
-      · exact h
-      · exact Or.inr (Or.inr (by
-          unfold Sp at h ⊢
-          omega)))
-  have f2 := (f1.w64 (ep.dataPtr + EpochOff.quotePaid)
-    (qp) (by omega) (fun _ h => Or.inr h)).mono (by
-      intro x h
-      rcases h with h | h
-      · exact h
-      · exact Or.inr (Or.inr (by
-          unfold Sp at h ⊢
-          omega)))
-  have f3 := (f2.w64 (cfg.dataPtr + RewOff.activeQuote)
-    (0) (by omega) (fun _ h => Or.inr h)).mono (by
-      intro x h
-      rcases h with h | h
-      · exact h
-      · exact Or.inr (Or.inl (by
-          unfold Sp at h ⊢
-          omega)))
-  have f4 := (f3.w64 (cfg.dataPtr + RewOff.rolloverQuote)
-    (t.readU64 (cfg.dataPtr + RewOff.rolloverQuote) + (pot - qp)) (by omega) (fun _ h => Or.inr h)).mono (by
-      intro x h
-      rcases h with h | h
-      · exact h
-      · exact Or.inr (Or.inl (by
-          unfold Sp at h ⊢
-          omega)))
-  have f5 := (f4.w64 (cfg.dataPtr + RewOff.pendingClaims)
-    (t.readU64 (cfg.dataPtr + RewOff.pendingClaims) + qp) (by omega) (fun _ h => Or.inr h)).mono (by
-      intro x h
-      rcases h with h | h
-      · exact h
-      · exact Or.inr (Or.inl (by
-          unfold Sp at h ⊢
-          omega)))
-  have f6 := (f5.w64 (cfg.dataPtr + RewOff.totalQuoteSpent)
-    (RewardModule.satAdd64 (t.readU64 (cfg.dataPtr + RewOff.totalQuoteSpent)) qp)
-    (by omega) (fun _ h => Or.inr h)).mono (by
-      intro x h
-      rcases h with h | h
-      · exact h
-      · exact Or.inr (Or.inl (by
-          unfold Sp at h ⊢
-          omega)))
-  have f7 := (f6.w64 (cfg.dataPtr + RewOff.totalTargetBurned)
-    (RewardModule.satAdd64 (t.readU64 (cfg.dataPtr + RewOff.totalTargetBurned)) tot)
-    (by omega) (fun _ h => Or.inr h)).mono (by
-      intro x h
-      rcases h with h | h
-      · exact h
-      · exact Or.inr (Or.inl (by
-          unfold Sp at h ⊢
-          omega)))
-  have f8 := (f7.w64 (cfg.dataPtr + RewOff.reserveRateE6)
-    (rate) (by omega) (fun _ h => Or.inr h)).mono (by
-      intro x h
-      rcases h with h | h
-      · exact h
-      · exact Or.inr (Or.inl (by
-          unfold Sp at h ⊢
-          omega)))
-  exact f8
+    (frame.w8 (ep.dataPtr + EpochOff.settled) 1 (fun _ h => Or.inr h)).mono fun x h =>
+      h.elim id (fun h => Or.inr (Or.inr (by unfold Sp at h ⊢
+                                             omega)))
+  have f2 : FrW t ((z.writeU8 (ep.dataPtr + EpochOff.settled) 1).writeU64
+      (ep.dataPtr + EpochOff.quotePaid) qp) (WsettleAccounts cfg ep) :=
+    (f1.w64 (ep.dataPtr + EpochOff.quotePaid) qp (by omega) (fun _ h => Or.inr h)).mono fun x h =>
+      h.elim id (fun h => Or.inr (Or.inr (by unfold Sp at h ⊢
+                                             omega)))
+  exact stepCfg (stepCfg (stepCfg (stepCfg (stepCfg (stepCfg f2 _ 0 (by decide))
+    _ _ (by decide)) _ _ (by decide)) _ _ (by decide)) _ _ (by decide)) _ rate (by decide)
 
 private theorem settleTail2_precise (cfg ep esc tm tp au sink : AccountView)
     (epId pot tot virt qp : UInt64) (t : SvmState) (G : GeoS cfg ep au esc tm tp sink)
@@ -884,93 +820,28 @@ private theorem settleNative_finish (n : UInt64) (cfg ep esc tm tp au sink : Acc
   have dp := settleDpFacts cfg ep au esc tm tp sink G
   have dCfg := dp.dCfg
   have dEp := dp.dEp
-  have dPot := dp.dPot
-  have cdPot : EpochOff.quotePot.toNat = 48 := rfl
-  have dVirt := dp.dVirt
-  have cdVirt : EpochOff.virtBids.toNat = 56 := rfl
-  have dTot := dp.dTot
-  have cdTot : EpochOff.totalBids.toNat = 64 := rfl
-  have dCQ := dp.dCQ
-  have cdCQ : EpochOff.claimedQuote.toNat = 96 := rfl
-  have dCB := dp.dCB
-  have cdCB : EpochOff.claimedBids.toNat = 104 := rfl
-  have dRate := dp.dRate
-  have cdRate : RewOff.reserveRateE6.toNat = 344 := rfl
-  have dRoll := dp.dRoll
-  have cdRoll : RewOff.rolloverQuote.toNat = 368 := rfl
-  have dPend := dp.dPend
-  have cdPend : RewOff.pendingClaims.toNat = 376 := rfl
-  have dTotQ := dp.dTotQ
-  have cdTotQ : RewOff.totalQuoteSpent.toNat = 384 := rfl
-  have dTotB := dp.dTotB
-  have cdTotB : RewOff.totalTargetBurned.toNat = 392 := rfl
   have G' := G
   obtain ⟨o0, o1, o2, o3, o4, o5, hi, nw⟩ := G'
-  have readAccount : ∀ p : Ptr, p.toNat + 8 ≤ 2 ^ 64 →
-      (∀ x, Sp p 8 x → Sp cfg.dataPtr 400 x ∨ Sp ep.dataPtr 112 x) →
-      w.readU64 p = s.readU64 p := by
-    intro p fit span
-    exact frame.rd64 p fit (fun x h => raw.accounting x (span x h))
-  have rPot : w.readU64 (ep.dataPtr + EpochOff.quotePot) =
-      s.readU64 (ep.dataPtr + EpochOff.quotePot) := readAccount _ (by omega) (by
-    intro x h
-    apply Or.inr
-    unfold Sp at h ⊢
-    omega)
-  have rVirt : w.readU64 (ep.dataPtr + EpochOff.virtBids) =
-      s.readU64 (ep.dataPtr + EpochOff.virtBids) := readAccount _ (by omega) (by
-    intro x h
-    apply Or.inr
-    unfold Sp at h ⊢
-    omega)
-  have rTot : w.readU64 (ep.dataPtr + EpochOff.totalBids) =
-      s.readU64 (ep.dataPtr + EpochOff.totalBids) := readAccount _ (by omega) (by
-    intro x h
-    apply Or.inr
-    unfold Sp at h ⊢
-    omega)
-  have rCQ : w.readU64 (ep.dataPtr + EpochOff.claimedQuote) =
-      s.readU64 (ep.dataPtr + EpochOff.claimedQuote) := readAccount _ (by omega) (by
-    intro x h
-    apply Or.inr
-    unfold Sp at h ⊢
-    omega)
-  have rCB : w.readU64 (ep.dataPtr + EpochOff.claimedBids) =
-      s.readU64 (ep.dataPtr + EpochOff.claimedBids) := readAccount _ (by omega) (by
-    intro x h
-    apply Or.inr
-    unfold Sp at h ⊢
-    omega)
-  have rRate : w.readU64 (cfg.dataPtr + RewOff.reserveRateE6) =
-      s.readU64 (cfg.dataPtr + RewOff.reserveRateE6) := readAccount _ (by omega) (by
-    intro x h
-    apply Or.inl
-    unfold Sp at h ⊢
-    omega)
-  have rRoll : w.readU64 (cfg.dataPtr + RewOff.rolloverQuote) =
-      s.readU64 (cfg.dataPtr + RewOff.rolloverQuote) := readAccount _ (by omega) (by
-    intro x h
-    apply Or.inl
-    unfold Sp at h ⊢
-    omega)
-  have rPend : w.readU64 (cfg.dataPtr + RewOff.pendingClaims) =
-      s.readU64 (cfg.dataPtr + RewOff.pendingClaims) := readAccount _ (by omega) (by
-    intro x h
-    apply Or.inl
-    unfold Sp at h ⊢
-    omega)
-  have rSpent : w.readU64 (cfg.dataPtr + RewOff.totalQuoteSpent) =
-      s.readU64 (cfg.dataPtr + RewOff.totalQuoteSpent) := readAccount _ (by omega) (by
-    intro x h
-    apply Or.inl
-    unfold Sp at h ⊢
-    omega)
-  have rBurned : w.readU64 (cfg.dataPtr + RewOff.totalTargetBurned) =
-      s.readU64 (cfg.dataPtr + RewOff.totalTargetBurned) := readAccount _ (by omega) (by
-    intro x h
-    apply Or.inl
-    unfold Sp at h ⊢
-    omega)
+  have rdEp (off : UInt64) (hFit : off.toNat + 8 ≤ 112) :
+      w.readU64 (ep.dataPtr + off) = s.readU64 (ep.dataPtr + off) := by
+    have hO := dp_add ep off (by omega)
+    exact frame.rd64 _ (by omega) fun x h => raw.accounting x (Or.inr (by unfold Sp at h ⊢
+                                                                          omega))
+  have rdCfg (off : UInt64) (hFit : off.toNat + 8 ≤ 400) :
+      w.readU64 (cfg.dataPtr + off) = s.readU64 (cfg.dataPtr + off) := by
+    have hO := dp_add cfg off (by omega)
+    exact frame.rd64 _ (by omega) fun x h => raw.accounting x (Or.inl (by unfold Sp at h ⊢
+                                                                          omega))
+  have rPot := rdEp EpochOff.quotePot (by decide)
+  have rVirt := rdEp EpochOff.virtBids (by decide)
+  have rTot := rdEp EpochOff.totalBids (by decide)
+  have rCQ := rdEp EpochOff.claimedQuote (by decide)
+  have rCB := rdEp EpochOff.claimedBids (by decide)
+  have rRate := rdCfg RewOff.reserveRateE6 (by decide)
+  have rRoll := rdCfg RewOff.rolloverQuote (by decide)
+  have rPend := rdCfg RewOff.pendingClaims (by decide)
+  have rSpent := rdCfg RewOff.totalQuoteSpent (by decide)
+  have rBurned := rdCfg RewOff.totalTargetBurned (by decide)
   obtain ⟨u, run, result, suffixFrame⟩ := settleTail2_precise cfg ep esc tm tp au sink
     (s.readU64 (ep.dataPtr + EpochOff.epochId))
     (s.readU64 (ep.dataPtr + EpochOff.quotePot))

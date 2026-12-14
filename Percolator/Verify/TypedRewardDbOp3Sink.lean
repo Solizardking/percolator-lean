@@ -1,4 +1,5 @@
 import Percolator.Verify.TypedRewardDbOp3Burn
+import LeanSVM.Verify.LinkedCpiAuto
 
 /-!
 wSOL dead-sink transfer branch (`burnMode ≠ 0`, `totBids > 0`) for `op3` (`handleSettleEpoch`).
@@ -82,25 +83,12 @@ theorem op3_sink_branch {a e : Pubkey} {L : RewardDbLayout} {c : AccountDb}
     exact hle
   have j6 : 6 < t.metas.length := by omega
   have hNx5 : AccountView.nextCursor (V t c 5) z0 = .ok (V t c 6) z0 := by
-    have h1 := slot_nextCursor hb j5
     have h80 : (V t c 5 + ABI.accDataLenOffset).toNat = (V t c 5).toNat + 80 :=
       add_const (n := 80) rfl (by omega)
-    have hEq : z0.readU64 (V t c 5 + ABI.accDataLenOffset) =
-        (t.serialize L c).readU64 (V t c 5 + ABI.accDataLenOffset) :=
-      readU64_eq_of_mem_agree (by omega) fun x hx => hZ0Mem x (by
+    exact LinkedCpiAuto.nextCursor_of_hdr_agree (hZ0Mem _ hLo5)
+      (fun _ => readU64_eq_of_mem_agree (by omega) fun x hx => hZ0Mem x (by
         unfold inSpanNat at hx
-        omega)
-    have hEq1 : z0.mem (V t c 5) = (t.serialize L c).mem (V t c 5) := hZ0Mem _ hLo5
-    unfold AccountView.nextCursor rawLoadU8 rawLoadU64 SvmState.readU8 at h1 ⊢
-    dsimp only [bind, SolanaM.bind, pure, SolanaM.pure] at h1 ⊢
-    rw [hEq1]
-    by_cases hnd5b : ((t.serialize L c).mem (V t c 5) == ABI.nonDupMarker) = true
-    · rw [ite_eq_left hnd5b] at h1 ⊢
-      dsimp only [SolanaM.bind, SolanaM.pure] at h1 ⊢
-      rw [hEq]
-      exact congrArg (fun r => SvmStep.ok r z0) (SvmStep.ok.inj h1).1
-    · rw [ite_eq_right hnd5b] at h1 ⊢
-      exact congrArg (fun r => SvmStep.ok r z0) (SvmStep.ok.inj h1).1
+        omega)) (slot_nextCursor hb j5)
   cases hNx5.symm.trans hcursor
   have nd6 : ((txAccSpecs c t.metas t.signers)[6]'(txAccSpecs_length c t.metas t.signers ▸ j6)).isDup
       = false := by

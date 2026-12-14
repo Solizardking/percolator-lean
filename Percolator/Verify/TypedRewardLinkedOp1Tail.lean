@@ -1,5 +1,6 @@
 import Percolator.Verify.TypedRewardDbOp1Tail
 import Percolator.Verify.TypedRewardLinkedCpiFrame
+import LeanSVM.Verify.LinkedCpiAuto
 
 /-!
 Generalizes `startEpochTail_tight` to arbitrary `pulled : UInt64` and provides linked-CPI entry
@@ -9,6 +10,7 @@ namespace Percolator.Verify.TypedRewardLinkedOp1Tail
 
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.CPI
 open LeanSVM.Verify.DoStep LeanSVM.Verify.TxForward LeanSVM.Verify.SvmPeel
+open LeanSVM.Verify.LinkedCpiAuto
 open LeanSVM.AccountView
 open Percolator Percolator.RewardModule
 open Percolator.Verify.TypedRewardAccountDbTrace
@@ -19,37 +21,13 @@ open Percolator.Verify.TypedRewardDbFrame
 open Percolator.Verify.TypedRewardDbOp1Tail
 open Percolator.Verify.TypedRewardLinkedDefs
 
-private theorem validInput_of_mem_eq {s1 s2 : SvmState} {input : Ptr}
-    {accs : List SerializedAccSpec} {ixLen : UInt64} (h : s1.mem = s2.mem)
-    (hv : ValidSerializedInput s1 input accs ixLen) :
-    ValidSerializedInput s2 input accs ixLen := by
-  have hU64 (p : Ptr) : s2.readU64 p = s1.readU64 p :=
-    readU64_eq_of_mem_eq fun _ _ => (congrFun h _).symm
-  have hPk (p : Ptr) : readPubkey s2 p = readPubkey s1 p := by
-    unfold readPubkey
-    rw [hU64, hU64, hU64, hU64]
-  refine ⟨hv.aboveAccLo, hv.noWrap, hv.lenLt64, (hU64 input).trans hv.numAccsEq, ?_,
-    (hU64 (afterAccsPtr input accs)).trans hv.ixLenEq⟩
-  intro k hk
-  have hs := hv.slotsValid k hk
-  unfold ValidAccSlot at hs ⊢
-  cases hdup : (accs[k]'hk).isDup
-  · simp only [hdup, Bool.false_eq_true, ↓reduceIte] at hs ⊢
-    obtain ⟨m1, m2, m3, m4, m5, m6, m7, m8, m9⟩ := hs
-    exact ⟨(congrFun h _).symm.trans m1, (congrFun h _).symm.trans m2, (congrFun h _).symm.trans m3,
-      (congrFun h _).symm.trans m4, (hPk _).trans m5, (hPk _).trans m6,
-      (hU64 _).trans m7, (hU64 _).trans m8, m9⟩
-  · simp only [hdup, ↓reduceIte] at hs ⊢
-    exact ⟨(congrFun h _).symm.trans hs.1, hs.2⟩
-
 /-- `ValidSerializedInput` lifts directly to `serializeLinked` (same memory as `serializeTxWithCpi`). -/
 theorem validInput_linked {L : RewardDbLayout} {coreProgId : Pubkey} {c : AccountDb}
     {t : RewardDbTxn} (hb : t.Bound L c) :
     ValidSerializedInput (serializeLinked t L coreProgId c) ACC_MEM_LO
       (txAccSpecs c t.metas t.signers) (UInt64.ofNat t.ix.size) :=
-  validInput_of_mem_eq (serializeLinked_mem t L coreProgId c).symm
-    (serializeTxWithCpi_valid_input_of_bounds c t.metas t.signers t.ix L.progId
-      defaultCpiHandler hb.bounds)
+  serializeTxWithLinkedCpi_valid_input_of_bounds c t.metas t.signers t.ix L.progId
+    (rewardLinkedCpi coreProgId) [pubkeyToBytes coreProgId] hb.bounds
 
 /-- `DispatchAt` recovery on `serializeLinked` (identical memory to `t.serialize L c`). -/
 theorem entryLinked {L : RewardDbLayout} {coreProgId : Pubkey} {c : AccountDb}
@@ -101,62 +79,9 @@ theorem startEpochTail_tight_any {s t : SvmState} {cfg ep : AccountView}
     readEpoch t ep [] =
       ⟨(t.readU64 (cfg.dataPtr + RewOff.activeQuote)).toNat, 0,
         (t.readU64 (ep.dataPtr + EpochOff.virtBids)).toNat, 0, 0, 0, []⟩ ∧
-    t.readU8 (ep.dataPtr + EpochOff.settled) = 0 := by
-  have hacc := startEpochTail_capped_accounting cfgValid epValid separate run
-  obtain ⟨cap, _, virt, _, hPot, hRoll, hEp, hFlag⟩ := hacc
-  have hPotLe : (t.readU64 (cfg.dataPtr + RewOff.activeQuote)).toNat ≤
-      (s.readU64 (cfg.dataPtr + RewOff.rolloverQuote)).toNat + pulled.toNat := by
-    rw [hPot]
-    exact Nat.min_le_left _ _
-  have hCons : (t.readU64 (cfg.dataPtr + RewOff.activeQuote)).toNat +
-      (t.readU64 (cfg.dataPtr + RewOff.rolloverQuote)).toNat =
-      (s.readU64 (cfg.dataPtr + RewOff.rolloverQuote)).toNat + pulled.toNat := by
-    rw [hRoll]
-    omega
-  have hEpEq : readEpoch t ep [] =
-      ⟨(t.readU64 (cfg.dataPtr + RewOff.activeQuote)).toNat, 0,
-        (t.readU64 (ep.dataPtr + EpochOff.virtBids)).toNat, 0, 0, 0, []⟩ := by
-    have hv : (t.readU64 (ep.dataPtr + EpochOff.virtBids)).toNat = virt.toNat :=
-      congrArg Epoch.virtBids hEp
-    rw [hv]
-    exact hEp
-  unfold startEpochTail at run
-  svm_symexec run
-  obtain ⟨cap', afterCap, capRun, run⟩ := SymExec.step_bind run
-  obtain ⟨capFrame, capStack⟩ := maxEpochPot_frame (room.mono (by decide)) capRun
-  rcases (do_ite_ok_iff ..).mp run with ⟨_, run⟩ | ⟨_, run⟩
-  all_goals
-    obtain ⟨virt', afterVirt, virtRun, run⟩ := SymExec.step_bind run
-    have capRoom : MathSpecs.StackRoom afterCap 49 := by
-      have := room.1
-      have := room.2
-      unfold StackStep at capStack
-      exact ⟨by omega, by omega⟩
-  · obtain ⟨_, rfl⟩ := (pure_ok_iff ..).mp virtRun
-    svm_symexec run
-    obtain ⟨slot, afterClock, clockRun, run⟩ := SymExec.step_bind run
-    obtain ⟨clockFrame, clockStack⟩ := getSlot_frame (capRoom.mono (by decide)) clockRun
-    svm_symexec run 3
-    obtain ⟨fr, mg, ec, ac⟩ := startEpochStores_tight cfgValid epValid cfgKeyValid epKeyValid
-      separate disjCK disjEK1 disjEK2 run
-    have hCK : readPubkey afterClock cfg.keyPtr = readPubkey s cfg.keyPtr := by svm_pres_close
-    have hEK : readPubkey afterClock ep.keyPtr = readPubkey s ep.keyPtr := by svm_pres_close
-    exact ⟨by svm_pres_close, mg, ec.trans hCK, ac.trans hEK, hCons, hEpEq, hFlag⟩
-  · obtain ⟨virtFrame, virtStack⟩ := computeVirtBids_frame (capRoom.mono (by decide)) virtRun
-    have virtRoom : MathSpecs.StackRoom afterVirt 41 := by
-      have := capRoom.1
-      have := capRoom.2
-      unfold StackStep at virtStack
-      exact ⟨by omega, by omega⟩
-    svm_symexec run
-    obtain ⟨slot, afterClock, clockRun, run⟩ := SymExec.step_bind run
-    obtain ⟨clockFrame, clockStack⟩ := getSlot_frame virtRoom clockRun
-    svm_symexec run 3
-    obtain ⟨fr, mg, ec, ac⟩ := startEpochStores_tight cfgValid epValid cfgKeyValid epKeyValid
-      separate disjCK disjEK1 disjEK2 run
-    have hCK : readPubkey afterClock cfg.keyPtr = readPubkey s cfg.keyPtr := by svm_pres_close
-    have hEK : readPubkey afterClock ep.keyPtr = readPubkey s ep.keyPtr := by svm_pres_close
-    exact ⟨by svm_pres_close, mg, ec.trans hCK, ac.trans hEK, hCons, hEpEq, hFlag⟩
+    t.readU8 (ep.dataPtr + EpochOff.settled) = 0 :=
+  TypedRewardDbOp1Tail.startEpochTail_tight_any room cfgValid epValid cfgKeyValid epKeyValid
+    separate disjCK disjEK1 disjEK2 run
 
 /-- Prefix decomposition of `handleStartEpoch` retaining account-memory preservation,
 caller slot privileges, and `quoteVault` key binding into the `cpiClaimReward` branch. -/

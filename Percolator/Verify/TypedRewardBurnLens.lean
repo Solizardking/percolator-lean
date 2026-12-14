@@ -86,88 +86,70 @@ theorem sizes {a e : Pubkey} {L : RewardDbLayout} {c : AccountDb} {t : RewardDbT
   have hB88 := addOffNat (burnBuf z) 88 88 rfl (by omega)
   have hB144 := addOffNat (burnBuf z + 88) 56 56 rfl (by omega)
   have hB200 := addOffNat (burnBuf z + 88 + 56) 56 56 rfl (by omega)
+  have slotOk (ip : Ptr) (acc : AccountView)
+      (hip : ip.toNat + 24 ≤ STACK_MEM_HI.toNat) (hLo : STACK_MEM_HI.toNat ≤ acc.toNat)
+      (hNW : acc.toNat + 88 < 2 ^ 64)
+      (hD1 : acc.toNat + 88 ≤ (v L.targetEscrowKey).toNat + 152 ∨
+        (v L.targetEscrowKey).toNat + 160 ≤ acc.toNat + 80)
+      (hD2 : acc.toNat + 88 ≤ m.toNat + 124 ∨ m.toNat + 132 ≤ acc.toNat + 80)
+      (hLe : (expectedCpiInfo z ip acc).dataLen ≤ MAX_ACCOUNT_DATA_LEN)
+      (hU0 : memReadU64 u.mem (acc + 80) = (expectedCpiInfo z ip acc).dataLen)
+      (hdec' : memReadU64 u.mem ((expectedCpiInfo z ip acc).infoPtr + 16) =
+        (expectedCpiInfo z ip acc).dataLen) :
+      memReadU64 (settlementBurnMem u.mem (expectedCpiInfo z (burnBuf z + 88) (v L.targetEscrowKey))
+        (expectedCpiInfo z (burnBuf z + 88 + 56) m)
+        ((t.serialize L c).readU64 ((v e).dataPtr + EpochOff.totalBids)))
+        ((expectedCpiInfo z ip acc).infoPtr + 16) = (expectedCpiInfo z ip acc).dataLen ∧
+      memReadU64 u.mem ((expectedCpiInfo z ip acc).lamportsPtr + 8) =
+        (expectedCpiInfo z ip acc).dataLen ∧
+      memReadU64 (settlementBurnMem u.mem (expectedCpiInfo z (burnBuf z + 88) (v L.targetEscrowKey))
+        (expectedCpiInfo z (burnBuf z + 88 + 56) m)
+        ((t.serialize L c).readU64 ((v e).dataPtr + EpochOff.totalBids)))
+        ((expectedCpiInfo z ip acc).lamportsPtr + 8) = (expectedCpiInfo z ip acc).dataLen ∧
+      (expectedCpiInfo z ip acc).dataLen ≤ MAX_ACCOUNT_DATA_LEN := by
+    have hI : ((expectedCpiInfo z ip acc).infoPtr + 16).toNat = ip.toNat + 16 :=
+      addOffNat ip 16 16 rfl (by omega)
+    have hLamEq : (expectedCpiInfo z ip acc).lamportsPtr + 8 = acc + 80 := by
+      change (acc + 72) + 8 = _
+      simp only [u64_add_assoc]
+      rfl
+    have hL : ((expectedCpiInfo z ip acc).lamportsPtr + 8).toNat = acc.toNat + 80 := by
+      rw [hLamEq]
+      exact addOffNat acc 80 80 rfl (by omega)
+    have hU : memReadU64 u.mem ((expectedCpiInfo z ip acc).lamportsPtr + 8) =
+        (expectedCpiInfo z ip acc).dataLen := by
+      rw [hLamEq]
+      exact hU0
+    refine ⟨(burnMem_readU64_disj (Or.inl (by omega)) (Or.inl (by omega))
+        (by omega) (by omega) (by omega)).trans hdec', hU,
+      (burnMem_readU64_disj (by omega) (by omega) (by omega) (by omega) (by omega)).trans hU, hLe⟩
+  have accLenU (acc : AccountView) (hLo : STACK_MEM_HI.toNat ≤ acc.toNat)
+      (hNW : acc.toNat + 88 < 2 ^ 64) :
+      memReadU64 u.mem (acc + 80) = (t.serialize L c).readU64 (acc + 80) := by
+    have hs := accSpanOfBounds (acc := acc) (off := 80) (w := 8) (by omega) (by svm_frame_arith)
+    exact burnReadU64_acc hz hw _ hs.1 hs.2
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hi
   rcases hi with rfl | rfl | rfl
-  · have hInfo : ((expectedCpiInfo z (burnBuf z + 88) (v L.targetEscrowKey)).infoPtr + 16).toNat =
-        (burnBuf z).toNat + 104 := by
-      change ((burnBuf z + 88) + 16).toNat = _
-      have := addOffNat (burnBuf z + 88) 16 16 rfl (by omega)
-      omega
-    have hLamEq : (expectedCpiInfo z (burnBuf z + 88) (v L.targetEscrowKey)).lamportsPtr + 8 =
-        v L.targetEscrowKey + 80 := by
-      change (v L.targetEscrowKey + 72) + 8 = _
-      simp only [u64_add_assoc]
-      rfl
-    have hLam : ((expectedCpiInfo z (burnBuf z + 88) (v L.targetEscrowKey)).lamportsPtr + 8).toNat =
-        (v L.targetEscrowKey).toNat + 80 := by
-      rw [hLamEq]
-      exact addOffNat (v L.targetEscrowKey) 80 80 rfl (by omega)
-    have hLen := burn_esc_len inv pre hz hw
-    have hU : memReadU64 u.mem
-        ((expectedCpiInfo z (burnBuf z + 88) (v L.targetEscrowKey)).lamportsPtr + 8) =
-        (expectedCpiInfo z (burnBuf z + 88) (v L.targetEscrowKey)).dataLen := by
-      rw [hLamEq, hLen]
-      have hs := accSpanOfBounds (acc := v L.targetEscrowKey) (off := 80) (w := 8)
-        (by omega) (by svm_frame_arith)
-      exact (burnReadU64_acc hz hw _ hs.1 hs.2).trans pre.escSize
-    refine ⟨?_, hU, ?_, ?_⟩
-    · exact (burnMem_readU64_disj (Or.inl (by omega)) (Or.inl (by omega))
-        (by omega) (by omega) (by omega)).trans hdec
-    · exact (burnMem_readU64_disj (Or.inl (by omega)) (Or.inl (by omega))
-        (by omega) (by omega) (by omega)).trans hU
-    · rw [hLen]
-      decide
-  · have hInfo : ((expectedCpiInfo z (burnBuf z + 88 + 56) m).infoPtr + 16).toNat =
-        (burnBuf z).toNat + 160 := by
-      change (((burnBuf z + 88) + 56) + 16).toNat = _
-      have := addOffNat (burnBuf z + 88 + 56) 16 16 rfl (by omega)
-      omega
-    have hLamEq : (expectedCpiInfo z (burnBuf z + 88 + 56) m).lamportsPtr + 8 = m + 80 := by
-      change (m + 72) + 8 = _
-      simp only [u64_add_assoc]
-      rfl
-    have hLam : ((expectedCpiInfo z (burnBuf z + 88 + 56) m).lamportsPtr + 8).toNat =
-        m.toNat + 80 := by
-      rw [hLamEq]
-      exact addOffNat m 80 80 rfl (by omega)
-    have hLen := burn_mint_len inv pre hz hw
-    have hU : memReadU64 u.mem ((expectedCpiInfo z (burnBuf z + 88 + 56) m).lamportsPtr + 8) =
-        (expectedCpiInfo z (burnBuf z + 88 + 56) m).dataLen := by
-      rw [hLamEq, hLen]
-      have hs := accSpanOfBounds (acc := m) (off := 80) (w := 8) (by omega) (by svm_frame_arith)
-      exact (burnReadU64_acc hz hw _ hs.1 hs.2).trans pre.mintSize
-    refine ⟨?_, hU, ?_, ?_⟩
-    · exact (burnMem_readU64_disj (Or.inl (by omega)) (Or.inl (by omega))
-        (by omega) (by omega) (by omega)).trans hdec
-    · exact (burnMem_readU64_disj (Or.inr (by omega)) (Or.inl (by omega))
-        (by omega) (by omega) (by omega)).trans hU
-    · rw [hLen]
-      decide
-  · have hInfo : ((expectedCpiInfo z (burnBuf z + 88 + 56 + 56) au).infoPtr + 16).toNat =
-        (burnBuf z).toNat + 216 := by
-      change ((((burnBuf z + 88) + 56) + 56) + 16).toNat = _
-      have := addOffNat (burnBuf z + 88 + 56 + 56) 16 16 rfl (by omega)
-      omega
-    have hLamEq : (expectedCpiInfo z (burnBuf z + 88 + 56 + 56) au).lamportsPtr + 8 =
-        au + 80 := by
-      change (au + 72) + 8 = _
-      simp only [u64_add_assoc]
-      rfl
-    have hLam : ((expectedCpiInfo z (burnBuf z + 88 + 56 + 56) au).lamportsPtr + 8).toNat =
-        au.toNat + 80 := by
-      rw [hLamEq]
-      exact addOffNat au 80 80 rfl (by omega)
-    have hU : memReadU64 u.mem
-        ((expectedCpiInfo z (burnBuf z + 88 + 56 + 56) au).lamportsPtr + 8) =
-        (expectedCpiInfo z (burnBuf z + 88 + 56 + 56) au).dataLen := by
-      rw [hLamEq]
-      have hs := accSpanOfBounds (acc := au) (off := 80) (w := 8) (by omega) (by svm_frame_arith)
-      exact (burnReadU64_acc hz hw _ hs.1 hs.2).trans (burnReadU64_z hz _ hs.1 hs.2).symm
-    refine ⟨?_, hU, ?_, burn_au_len_le inv pre hz hw⟩
-    · exact (burnMem_readU64_disj (Or.inl (by omega)) (Or.inl (by omega))
-        (by omega) (by omega) (by omega)).trans hdec
-    · exact (burnMem_readU64_disj (Or.inl (by omega)) (Or.inl (by omega))
-        (by omega) (by omega) (by omega)).trans hU
+  · have hLen := burn_esc_len inv pre hz hw
+    exact slotOk _ _ (by omega) (by omega) (by omega) (Or.inl (by omega)) (Or.inl (by omega))
+      (by
+        rw [hLen]
+        decide)
+      (by
+        rw [hLen]
+        exact (accLenU _ (by omega) (by omega)).trans pre.escSize) hdec
+  · have hLen := burn_mint_len inv pre hz hw
+    exact slotOk _ _ (by omega) (by omega) (by omega) (Or.inr (by omega)) (Or.inl (by omega))
+      (by
+        rw [hLen]
+        decide)
+      (by
+        rw [hLen]
+        exact (accLenU _ (by omega) (by omega)).trans pre.mintSize) hdec
+  · have hs := accSpanOfBounds (acc := au) (off := 80) (w := 8) (by omega) (by svm_frame_arith)
+    exact slotOk _ _ (by omega) (by omega) (by omega) (Or.inl (by omega)) (Or.inl (by omega))
+      (burn_au_len_le inv pre hz hw)
+      ((accLenU _ (by omega) (by omega)).trans (burnReadU64_z hz _ hs.1 hs.2).symm) hdec
 
 theorem lens {a e : Pubkey} {L : RewardDbLayout} {c : AccountDb} {t : RewardDbTxn}
     {v : Pubkey → AccountView} {au m p y : AccountView} {z u : SvmState}

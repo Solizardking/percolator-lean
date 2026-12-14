@@ -197,6 +197,26 @@ theorem mem_writeU32_out (s : SvmState) (p : Ptr) (v : UInt32) (x : Ptr)
   unfold SvmState.writeU32 SvmState.writeU16 SvmState.writeU8
   simp [hNe0, hNe1, hNe2, hNe3']
 
+theorem addConst {p c : UInt64} {n : Nat} (hc : c.toNat = n)
+    (hnw : p.toNat + n < 2 ^ 64) : (p + c).toNat = p.toNat + n := by
+  rw [u64_add_toNat_noWrap (by omega), hc]
+
+theorem skip64 {st : SvmState} {p q v : UInt64} (hp : p.toNat + 8 ≤ 2 ^ 64)
+    (hq : q.toNat + 8 ≤ 2 ^ 64) (hd : p.toNat + 8 ≤ q.toNat ∨ q.toNat + 8 ≤ p.toNat) :
+    (st.writeU64 p v).readU64 q = st.readU64 q :=
+  readU64_writeU64_disjoint_span _ _ _ _ hp hq (by
+    unfold spansDisjoint
+    have : (8 : UInt64).toNat = 8 := rfl
+    omega)
+
+theorem skipM {st : SvmState} {p x v : UInt64} (hp : p.toNat + 8 ≤ 2 ^ 64)
+    (hd : x.toNat < p.toNat ∨ p.toNat + 8 ≤ x.toNat) :
+    (st.writeU64 p v).mem x = st.mem x :=
+  mem_writeU64_outside_span _ _ _ _ hp (by
+    unfold inSpan
+    have : (8 : UInt64).toNat = 8 := rfl
+    omega)
+
 end Percolator.Verify.TypedRewardDbOp4Tail
 
 #print axioms Percolator.Verify.TypedRewardDbOp4Tail.paySplit

@@ -66,49 +66,17 @@ private theorem handleSubmitBid_link_eq {a : Pubkey} {L : RewardDbLayout} {coreP
   have hCfg0 : tup.2.1 = V t c 0 :=
     congrArg (fun x => x.2.1) (SvmStep.ok.inj (hP.symm.trans hv.parseIxOnly_valid)).1
   rw [hCfg0]
-  refine step_pure (agnostic_nextCursor _) (PureM.nextCursor _) fun ep hC1 => ?_
-  have h1 : ep = V t c 1 := (SvmStep.ok.inj (hC1.symm.trans (slot_nextCursor hb (by omega)))).1
-  rw [h1]
-  refine step_pure (agnostic_nextCursor _) (PureM.nextCursor _) fun rc hC2 => ?_
-  have h2 : rc = V t c 2 := (SvmStep.ok.inj (hC2.symm.trans (slot_nextCursor hb (by omega)))).1
-  rw [h2]
-  refine step_pure (agnostic_nextCursor _) (PureM.nextCursor _) fun bd hC3 => ?_
-  have h3 : bd = V t c 3 := (SvmStep.ok.inj (hC3.symm.trans (slot_nextCursor hb (by omega)))).1
-  rw [h3]
-  refine step_pure (agnostic_nextCursor _) (PureM.nextCursor _) fun bTok hC4 => ?_
-  have h4 : bTok = V t c 4 := (SvmStep.ok.inj (hC4.symm.trans (slot_nextCursor hb (by omega)))).1
-  rw [h4]
-  refine step_pure (agnostic_nextCursor _) (PureM.nextCursor _) fun esc hC5 => ?_
-  have h5 : esc = V t c 5 := (SvmStep.ok.inj (hC5.symm.trans (slot_nextCursor hb (by omega)))).1
-  rw [h5]
-  refine step_pure (agnostic_nextCursor _) (PureM.nextCursor _) fun tm hC6 => ?_
-  have h6 : tm = V t c 6 := (SvmStep.ok.inj (hC6.symm.trans (slot_nextCursor hb (by omega)))).1
-  rw [h6]
-  refine step_pure (agnostic_nextCursor _) (PureM.nextCursor _) fun tp hC7 => ?_
-  have h7 : tp = V t c 7 := (SvmStep.ok.inj (hC7.symm.trans (slot_nextCursor hb (by omega)))).1
-  rw [h7]
+  iterate 7 (refine step_cursor hb (by omega) ?_)
+  simp only [Nat.reduceAdd]
   refine step_pure (agnostic_requireNonDup _) (pureM_requireNonDup _) fun _ hNd0 => ?_
-  refine step_pure (agnostic_requireNonDup _) (pureM_requireNonDup _) fun _ _ => ?_
+  peel1_link
   refine step_pure (agnostic_requireNonDup _) (pureM_requireNonDup _) fun _ hNd2 => ?_
-  refine step_pure (agnostic_requireNonDup _) (pureM_requireNonDup _) fun _ _ => ?_
-  refine step_pure (agnostic_requireNonDup _) (pureM_requireNonDup _) fun _ _ => ?_
-  refine step_pure (agnostic_requireNonDup _) (pureM_requireNonDup _) fun _ _ => ?_
-  refine step_pure (agnostic_requireNonDup _) (pureM_requireNonDup _) fun _ _ => ?_
+  iterate 4 peel1_link
   refine step_pure (agnostic_requireNonDup _) (pureM_requireNonDup _) fun _ hNd7 => ?_
-  refine step_pure (agnostic_isSigner _) (PureM.isSigner _) fun _ _ => ?_
-  refine step_pure (agnostic_require _ _) (PureM.require _ _) fun _ _ => ?_
-  refine step_pure (agnostic_isWritable _) (PureM.isWritable _) fun _ _ => ?_
-  refine step_pure (agnostic_require _ _) (PureM.require _ _) fun _ _ => ?_
-  refine step_pure (agnostic_isWritable _) (PureM.isWritable _) fun _ _ => ?_
-  refine step_pure (agnostic_require _ _) (PureM.require _ _) fun _ _ => ?_
+  iterate 6 peel1_link
   refine step_pure (agnostic_checkRewardCfg _ _) (pureM_checkRewardCfg _ _) fun _ hCfgOk => ?_
   refine step_pure (agnostic_checkEpochAcc _ _ _) (pureM_checkEpochAcc _ _ _) fun _ _ => ?_
-  refine step_pure (agnostic_loadU64 _ _) (PureM.loadU64 _ _) fun _ _ => ?_
-  refine step_pure (agnostic_require _ _) (PureM.require _ _) fun _ _ => ?_
-  refine step_pure (agnostic_pubkeyEq _ _) (PureM.pubkeyEq _ _) fun _ _ => ?_
-  refine step_pure (agnostic_require _ _) (PureM.require _ _) fun _ _ => ?_
-  refine step_pure (agnostic_loadU8 _ _) (PureM.loadU8 _ _) fun _ _ => ?_
-  refine step_pure (agnostic_require _ _) (PureM.require _ _) fun _ _ => ?_
+  iterate 6 peel1_link
   have hCfgLen := checkRewardCfg_len hCfgOk
   have hKS0 := keySafe_init L c t (V t c 7) (minSp := 489) (by decide)
   refine step_link agnostic_getSlot fun _ s1 hSlot => ?_
@@ -118,12 +86,7 @@ private theorem handleSubmitBid_link_eq {a : Pubkey} {L : RewardDbLayout} {coreP
     ((LeanSVM.Verify.requireNonDup_ok_iff _ PErr.aliasedAccounts _ _).mp hNd2).1
   obtain ⟨lo2, hi2, _⟩ := serializeTx_slot_info c t.metas t.signers t.ix L.progId hb.bounds
     (by omega) hnd2
-  refine step_pure (agnostic_loadU64 _ _) (PureM.loadU64 _ _) fun _ _ => ?_
-  refine step_pure (agnostic_require _ _) (PureM.require _ _) fun _ _ => ?_
-  refine step_pure (agnostic_pubkeyEq _ _) (PureM.pubkeyEq _ _) fun _ _ => ?_
-  refine step_pure (agnostic_require _ _) (PureM.require _ _) fun _ _ => ?_
-  refine step_pure (agnostic_pubkeyEq _ _) (PureM.pubkeyEq _ _) fun _ _ => ?_
-  refine step_pure (agnostic_require _ _) (PureM.require _ _) fun _ _ => ?_
+  iterate 6 peel1_link
   refine step_pure (agnostic_pubkeyEq _ _) (PureM.pubkeyEq _ _) fun eqTp hEqTp => ?_
   refine step_pure (agnostic_require _ _) (PureM.require _ _) fun _ hReqTp => ?_
   have hEqTp' : pubkeyEq (V t c 7).keyPtr ((V t c 0).dataPtr + RewOff.targetTokProg) s1 =
@@ -134,12 +97,9 @@ private theorem handleSubmitBid_link_eq {a : Pubkey} {L : RewardDbLayout} {coreP
   obtain ⟨hNe0, hLo7, hNW7⟩ := tp_ne_core_after_getSlot inv hDist hb (by omega) (by omega)
     hNd0 hNd7 hCfgLen hSlotProps.2.2 hEqTp'
   have hKS1 := keySafe_getSlot hLo7 hNW7 hKS0 hSlot
-  refine step_pure (agnostic_pubkeyEq _ _) (PureM.pubkeyEq _ _) fun _ _ => ?_
-  refine step_pure (agnostic_require _ _) (PureM.require _ _) fun _ _ => ?_
+  iterate 2 peel1_link
   refine step_pure (agnostic_loadU64 _ _) (PureM.loadU64 _ _) fun amount _ => ?_
-  refine step_pure (agnostic_require _ _) (PureM.require _ _) fun _ _ => ?_
-  refine step_pure (agnostic_pubkeyEq _ _) (PureM.pubkeyEq _ _) fun _ _ => ?_
-  refine step_pure (agnostic_require _ _) (PureM.require _ _) fun _ _ => ?_
+  iterate 3 peel1_link
   refine step_pure (agnostic_dataLen _) (PureM.dataLen _) fun rLen hRLen => ?_
   refine step_pure (agnostic_require _ _) (PureM.require _ _) fun _ hReqRLen => ?_
   have hSz2 : (dbData c (t.metas[2]'(by omega)).key).size = 120 := by
@@ -249,16 +209,8 @@ private theorem handleSubmitBid_link_eq {a : Pubkey} {L : RewardDbLayout} {coreP
       have : (8 : UInt64).toNat = 8 := rfl
       omega)) hKe hW1
     exact hFinish s2 hKS2
-  · simp only [hM0]
-    refine step_pure (agnostic_require _ _) (PureM.require _ _) fun _ _ => ?_
-    refine step_pure (agnostic_pubkeyEq _ _) (PureM.pubkeyEq _ _) fun _ _ => ?_
-    refine step_pure (agnostic_require _ _) (PureM.require _ _) fun _ _ => ?_
-    refine step_pure (agnostic_pubkeyEq _ _) (PureM.pubkeyEq _ _) fun _ _ => ?_
-    refine step_pure (agnostic_require _ _) (PureM.require _ _) fun _ _ => ?_
-    refine step_pure (agnostic_pubkeyEq _ _) (PureM.pubkeyEq _ _) fun _ _ => ?_
-    refine step_pure (agnostic_require _ _) (PureM.require _ _) fun _ _ => ?_
-    refine step_pure (agnostic_loadU64 _ _) (PureM.loadU64 _ _) fun _ _ => ?_
-    refine step_pure (agnostic_require _ _) (PureM.require _ _) fun _ _ => ?_
+  · simp only [hM0, Bool.false_eq_true, ↓reduceIte]
+    iterate 9 peel1_link
     exact hFinish s1 hKS1
 
 theorem dispatch_linked_eq_op2 {a : Pubkey} {L : RewardDbLayout} {coreProgId : Pubkey}

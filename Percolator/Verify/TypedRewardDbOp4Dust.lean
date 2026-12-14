@@ -10,10 +10,6 @@ open LeanSVM.Verify.DoStep LeanSVM.Verify.TxForward LeanSVM.Verify.SvmPeel
 open Percolator Percolator.RewardModule
 open Percolator.Verify.TypedRewardDbOp4Tail
 
-private theorem add_const {p c : UInt64} {n : Nat} (hc : c.toNat = n)
-    (hnw : p.toNat + n < 2 ^ 64) : (p + c).toNat = p.toNat + n := by
-  rw [u64_add_toNat_noWrap (by omega), hc]
-
 /-- Final-receipt dust-sweep branch of `closeThen`, starting from `CloseMid`. -/
 theorem dustStep_spec {cfg ep rc bd : AccountView} {totBids bidAmt payout newCB : UInt64}
     {k : SolanaM Unit} {s m u : SvmState}
@@ -65,15 +61,15 @@ theorem dustStep_spec {cfg ep rc bd : AccountView} {totBids bidAmt payout newCB 
   have h4 : (4 : UInt64).toNat = 4 := rfl
   unfold spansDisjoint at dCE dCR dER
   have hEp96 : (ep.dataPtr + EpochOff.claimedQuote).toNat = ep.dataPtr.toNat + 96 :=
-    add_const (n := 96) rfl (by omega)
+    addConst (n := 96) rfl (by omega)
   have hEp96' : (ep.dataPtr + 96).toNat = ep.dataPtr.toNat + 96 := hEp96
   have hEp104 : (ep.dataPtr + EpochOff.claimedBids).toNat = ep.dataPtr.toNat + 104 :=
-    add_const (n := 104) rfl (by omega)
+    addConst (n := 104) rfl (by omega)
   have hC368 : (cfg.dataPtr + RewOff.rolloverQuote).toNat = cfg.dataPtr.toNat + 368 :=
-    add_const (n := 368) rfl (by omega)
+    addConst (n := 368) rfl (by omega)
   have hC368' : (cfg.dataPtr + 368).toNat = cfg.dataPtr.toNat + 368 := hC368
   have hC376 : (cfg.dataPtr + RewOff.pendingClaims).toNat = cfg.dataPtr.toNat + 376 :=
-    add_const (n := 376) rfl (by omega)
+    addConst (n := 376) rfl (by omega)
   rcases (do_ite_ok_iff ..).mp run with ⟨hLast, run⟩ | ⟨hNotLast, run⟩
   · have hCond : 0 < totBids.toNat ∧
         (s.readU64 (ep.dataPtr + EpochOff.claimedBids)).toNat + bidAmt.toNat = totBids.toNat := by
@@ -99,45 +95,30 @@ theorem dustStep_spec {cfg ep rc bd : AccountView} {totBids bidAmt payout newCB 
       have hPendLe := UInt64.le_iff_toNat_le.mp hsub_1
       have hMemOut : ∀ x : Ptr, ¬ CloseFootprint cfg ep rc bd x → m₃.mem x = m.mem x := by
         intro x hx
-        rw [hm₃, mem_writeU64_outside_span _ _ _ _ (by omega) (fun hin => hx (Or.inr (Or.inr (Or.inr
-          (Or.inl (by
-            unfold inSpan at hin ⊢
-            omega)))))),
-          hm₂, mem_writeU64_outside_span _ _ _ _ (by omega) (fun hin => hx (Or.inr (Or.inr (Or.inr
-            (Or.inr (by
-              unfold inSpan at hin ⊢
-              omega)))))),
-          hm₁, mem_writeU64_outside_span _ _ _ _ (by omega) (fun hin => hx (Or.inr (Or.inr (Or.inr
-            (Or.inr (by
-              unfold inSpan at hin ⊢
-              omega))))))]
+        have hNotE : x.toNat < ep.dataPtr.toNat + 96 ∨ ep.dataPtr.toNat + 112 ≤ x.toNat :=
+          Classical.byContradiction fun hc =>
+            hx (Or.inr (Or.inr (Or.inr (Or.inl (by unfold inSpan
+                                                   omega)))))
+        have hNotC : x.toNat < cfg.dataPtr.toNat + 368 ∨ cfg.dataPtr.toNat + 384 ≤ x.toNat :=
+          Classical.byContradiction fun hc =>
+            hx (Or.inr (Or.inr (Or.inr (Or.inr (by unfold inSpan
+                                                   omega)))))
+        rw [hm₃, skipM (by omega) (by omega), hm₂, skipM (by omega) (by omega),
+          hm₁, skipM (by omega) (by omega)]
       have hMg3 : m₃.readU32 (rc.dataPtr + BidOff.magic) = MAGIC_CLOSED := by
-        have h1 : m₃.readU32 (rc.dataPtr + BidOff.magic) = m.readU32 (rc.dataPtr + BidOff.magic) := by
-          apply readU32_eq_of_mem_agree (by
-            change (rc.dataPtr + 0).toNat + 4 ≤ 2 ^ 64
-            rw [UInt64.add_zero]
-            omega)
-          intro x hx
-          unfold inSpanNat at hx
-          change (rc.dataPtr + 0).toNat ≤ x.toNat ∧ x.toNat < (rc.dataPtr + 0).toNat + 4 at hx
-          rw [UInt64.add_zero] at hx
-          rw [hm₃, mem_writeU64_outside_span _ _ _ _ (by omega) (by
-            unfold inSpan
-            omega), hm₂, mem_writeU64_outside_span _ _ _ _ (by omega) (by
-            unfold inSpan
-            omega), hm₁, mem_writeU64_outside_span _ _ _ _ (by omega) (by
-            unfold inSpan
-            omega)]
-        exact h1.trans hm.mg
+        refine (readU32_eq_of_mem_agree (by
+          change (rc.dataPtr + 0).toNat + 4 ≤ 2 ^ 64
+          rw [UInt64.add_zero]
+          omega) fun x hx => ?_).trans hm.mg
+        unfold inSpanNat at hx
+        change (rc.dataPtr + 0).toNat ≤ x.toNat ∧ x.toNat < (rc.dataPtr + 0).toNat + 4 at hx
+        rw [UInt64.add_zero] at hx
+        rw [hm₃, skipM (by omega) (by omega), hm₂, skipM (by omega) (by omega),
+          hm₁, skipM (by omega) (by omega)]
       have hCb3 : m₃.readU64 (ep.dataPtr + EpochOff.claimedBids) =
           m.readU64 (ep.dataPtr + EpochOff.claimedBids) := by
-        rw [hm₃, readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega) (by
-          unfold spansDisjoint
-          omega), hm₂, readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega) (by
-          unfold spansDisjoint
-          omega), hm₁, readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega) (by
-          unfold spansDisjoint
-          omega)]
+        rw [hm₃, skip64 (by omega) (by omega) (by omega), hm₂, skip64 (by omega) (by omega) (by omega),
+          hm₁, skip64 (by omega) (by omega) (by omega)]
       have hCq3 : m₃.readU64 (ep.dataPtr + EpochOff.claimedQuote) =
           m.readU64 (ep.dataPtr + EpochOff.quotePaid) := by
         rw [hm₃, SvmState.readU64_writeU64_same]
@@ -145,18 +126,13 @@ theorem dustStep_spec {cfg ep rc bd : AccountView} {totBids bidAmt payout newCB 
           m.readU64 (cfg.dataPtr + RewOff.pendingClaims) -
             (m.readU64 (ep.dataPtr + EpochOff.quotePaid) -
               m.readU64 (ep.dataPtr + EpochOff.claimedQuote)) := by
-        rw [hm₃, readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega) (by
-          unfold spansDisjoint
-          omega), hm₂, readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega) (by
-          unfold spansDisjoint
-          omega), hm₁, SvmState.readU64_writeU64_same]
+        rw [hm₃, skip64 (by omega) (by omega) (by omega), hm₂, skip64 (by omega) (by omega) (by omega),
+          hm₁, SvmState.readU64_writeU64_same]
       have hRoll3 : m₃.readU64 (cfg.dataPtr + RewOff.rolloverQuote) =
           m.readU64 (cfg.dataPtr + RewOff.rolloverQuote) +
             (m.readU64 (ep.dataPtr + EpochOff.quotePaid) -
               m.readU64 (ep.dataPtr + EpochOff.claimedQuote)) := by
-        rw [hm₃, readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega) (by
-          unfold spansDisjoint
-          omega), hm₂, SvmState.readU64_writeU64_same]
+        rw [hm₃, skip64 (by omega) (by omega) (by omega), hm₂, SvmState.readU64_writeU64_same]
       have hMeta3 : m₃.stackSp = m.stackSp ∧ m₃.cpiHandler = m.cpiHandler ∧
           m₃.callerSlotPrivileges = m.callerSlotPrivileges := by
         rw [hm₃, hm₂, hm₁]

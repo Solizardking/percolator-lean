@@ -487,52 +487,19 @@ private theorem getSlot_mem (slot : UInt64) (s s1 : SvmState)
       cases hld
       cases hReqSt
       cases hC
-      have h8 : (8 : UInt64).toNat = 8 := rfl
-      have h16 : (16 : UInt64).toNat = 16 := rfl
-      have h24 : (24 : UInt64).toNat = 24 := rfl
-      have h32 : (32 : UInt64).toNat = 32 := rfl
       have hSpLo : 40 ≤ s.stackSp.toNat := Nat.le_trans (by decide) hSp.1
       have hHiLt : STACK_MEM_HI.toNat < 2 ^ 64 := by decide
-      have hOut (x : UInt64) (hx : ¬ x.toNat < STACK_MEM_HI.toNat) :
-          ∀ p : UInt64, p.toNat + 8 ≤ STACK_MEM_HI.toNat → ∀ (v : UInt64) (st : SvmState),
-            (st.writeU64 p v).mem x = st.mem x := fun p hp v st =>
-        CPI.mem_writeU64_outside_nat st p x v (by
-          have : STACK_MEM_HI.toNat ≤ ACC_MEM_LO.toNat := by decide
-          have : ACC_MEM_LO.toNat < 2 ^ 64 := by decide
-          omega) (Or.inr (by omega))
-      intro x hx
-      have hx' : ¬ x.toNat < STACK_MEM_HI.toNat := hx
       have hSp2 := hSp.2
-      have hp0 : (s.stackSp - 40).toNat + 8 ≤ STACK_MEM_HI.toNat := by
-        rw [hSub]
-        omega
-      have hp8 : (s.stackSp - 40 + 8).toNat + 8 ≤ STACK_MEM_HI.toNat := by
-        have hNw : (s.stackSp - 40).toNat + (8 : UInt64).toNat < 2 ^ 64 := by
-          rw [hSub, h8]
-          omega
-        rw [u64_add_toNat_noWrap hNw, h8]
-        omega
-      have hp16 : (s.stackSp - 40 + 16).toNat + 8 ≤ STACK_MEM_HI.toNat := by
-        have hNw : (s.stackSp - 40).toNat + (16 : UInt64).toNat < 2 ^ 64 := by
-          rw [hSub, h16]
-          omega
-        rw [u64_add_toNat_noWrap hNw, h16]
-        omega
-      have hp24 : (s.stackSp - 40 + 24).toNat + 8 ≤ STACK_MEM_HI.toNat := by
-        have hNw : (s.stackSp - 40).toNat + (24 : UInt64).toNat < 2 ^ 64 := by
-          rw [hSub, h24]
-          omega
-        rw [u64_add_toNat_noWrap hNw, h24]
-        omega
-      have hp32 : (s.stackSp - 40 + 32).toNat + 8 ≤ STACK_MEM_HI.toNat := by
-        have hNw : (s.stackSp - 40).toNat + (32 : UInt64).toNat < 2 ^ 64 := by
-          rw [hSub, h32]
-          omega
-        rw [u64_add_toNat_noWrap hNw, h32]
-        omega
+      have hOut (x : UInt64) (hx : ¬ x.toNat < STACK_MEM_HI.toNat) (k : UInt64) (hk : k.toNat ≤ 32)
+          (v : UInt64) (st : SvmState) : (st.writeU64 (s.stackSp - 40 + k) v).mem x = st.mem x := by
+        have hNw : (s.stackSp - 40).toNat + k.toNat < 2 ^ 64 := by omega
+        have hAdd := u64_add_toNat_noWrap hNw
+        exact CPI.mem_writeU64_outside_nat st _ x v (by omega) (Or.inr (by omega))
+      intro x hx
       dsimp only
-      rw [hOut x hx' _ hp32, hOut x hx' _ hp24, hOut x hx' _ hp16, hOut x hx' _ hp8,
-        hOut x hx' _ hp0]
+      rw [hOut x hx 32 (by decide), hOut x hx 24 (by decide), hOut x hx 16 (by decide),
+        hOut x hx 8 (by decide)]
+      exact CPI.mem_writeU64_outside_nat _ _ x _ (by omega) (Or.inr (by omega))
 
 private theorem getSlot_succeeds (s : SvmState) (hSp : StackRoom s 41)
     (hAlign : s.stackSp.toNat % 8 = 0) :
@@ -610,11 +577,8 @@ private theorem startEpoch_tail_writes (cfg epochAcc : AccountView)
     s'.readU64 (dataPtr cfg + RewOff.activeQuote) = epochPot ∧
     s'.readU64 (dataPtr cfg + RewOff.rolloverQuote) = excessRoll := by
   dsimp only at h
-  obtain ⟨_, s0, _, h⟩ := SymExec.step_bind h
-  obtain ⟨_, s1, h1, h⟩ := SymExec.step_bind h
-  obtain ⟨_, s2, h2, h⟩ := SymExec.step_bind h
-  obtain ⟨_, s3, h3, h⟩ := SymExec.step_bind h
-  obtain ⟨_, s4, h4, h⟩ := SymExec.step_bind h
+  iterate 4 obtain ⟨_, _, _, h⟩ := SymExec.step_bind h
+  obtain ⟨_, s4, _, h⟩ := SymExec.step_bind h
   obtain ⟨_, s5, h5, h⟩ := SymExec.step_bind h
   obtain ⟨_, s6, h6, h⟩ := SymExec.step_bind h
   obtain ⟨_, s7, h7, h⟩ := SymExec.step_bind h
@@ -645,22 +609,18 @@ private theorem startEpoch_tail_writes (cfg epochAcc : AccountView)
   have rfl12 : s12 = s11.writeU64 (dataPtr cfg + RewOff.rolloverQuote) excessRoll := by
     cases h12
     rfl
-  have c48 : EpochOff.quotePot.toNat = 48 := rfl
-  have c56 : EpochOff.virtBids.toNat = 56 := rfl
-  have c80 : EpochOff.startSlot.toNat = 80 := rfl
-  have c88 : EpochOff.endSlot.toNat = 88 := rfl
-  have c296 : RewOff.activeEpochAcc.toNat = 296 := rfl
-  have c352 : RewOff.activeEpochId.toNat = 352 := rfl
-  have c360 : RewOff.activeQuote.toNat = 360 := rfl
-  have c368 : RewOff.rolloverQuote.toNat = 368 := rfl
-  have a48 := u64_add_toNat_noWrap (a := dataPtr epochAcc) (b := EpochOff.quotePot) (by omega)
-  have a56 := u64_add_toNat_noWrap (a := dataPtr epochAcc) (b := EpochOff.virtBids) (by omega)
-  have a80 := u64_add_toNat_noWrap (a := dataPtr epochAcc) (b := EpochOff.startSlot) (by omega)
-  have a88 := u64_add_toNat_noWrap (a := dataPtr epochAcc) (b := EpochOff.endSlot) (by omega)
-  have a296 := u64_add_toNat_noWrap (a := dataPtr cfg) (b := RewOff.activeEpochAcc) (by omega)
-  have a352 := u64_add_toNat_noWrap (a := dataPtr cfg) (b := RewOff.activeEpochId) (by omega)
-  have a360 := u64_add_toNat_noWrap (a := dataPtr cfg) (b := RewOff.activeQuote) (by omega)
-  have a368 := u64_add_toNat_noWrap (a := dataPtr cfg) (b := RewOff.rolloverQuote) (by omega)
+  have aE (off : UInt64) (ho : off.toNat ≤ 112) :=
+    u64_add_toNat_noWrap (a := dataPtr epochAcc) (b := off) (by omega)
+  have aC (off : UInt64) (ho : off.toNat ≤ 400) :=
+    u64_add_toNat_noWrap (a := dataPtr cfg) (b := off) (by omega)
+  have a48 : (dataPtr epochAcc + EpochOff.quotePot).toNat = (dataPtr epochAcc).toNat + 48 := aE _ (by decide)
+  have a56 : (dataPtr epochAcc + EpochOff.virtBids).toNat = (dataPtr epochAcc).toNat + 56 := aE _ (by decide)
+  have a80 : (dataPtr epochAcc + EpochOff.startSlot).toNat = (dataPtr epochAcc).toNat + 80 := aE _ (by decide)
+  have a88 : (dataPtr epochAcc + EpochOff.endSlot).toNat = (dataPtr epochAcc).toNat + 88 := aE _ (by decide)
+  have a296 : (dataPtr cfg + RewOff.activeEpochAcc).toNat = (dataPtr cfg).toNat + 296 := aC _ (by decide)
+  have a352 : (dataPtr cfg + RewOff.activeEpochId).toNat = (dataPtr cfg).toNat + 352 := aC _ (by decide)
+  have a360 : (dataPtr cfg + RewOff.activeQuote).toNat = (dataPtr cfg).toNat + 360 := aC _ (by decide)
+  have a368 : (dataPtr cfg + RewOff.rolloverQuote).toNat = (dataPtr cfg).toNat + 368 := aC _ (by decide)
   have c400 : (400 : UInt64).toNat = 400 := rfl
   have c112 : (112 : UInt64).toNat = 112 := rfl
   have c32 : (32 : UInt64).toNat = 32 := rfl
@@ -682,8 +642,7 @@ private theorem startEpoch_tail_writes (cfg epochAcc : AccountView)
     rw [← h5eq]
     exact readU64_eq_of_mem_agree (by omega) fun x hx => by
       unfold inSpanNat at hx
-      have h12_8 := stepPost x (by omega)
-      rw [h12_8, rfl8, mem_store64_out _ _ _ _ (by omega) (by omega),
+      rw [stepPost x (by omega), rfl8, mem_store64_out _ _ _ _ (by omega) (by omega),
         rfl7, mem_store64_out _ _ _ _ (by omega) (by omega),
         rfl6, mem_store64_out _ _ _ _ (by omega) (by omega)]
   · have h6eq : s6.readU64 (dataPtr epochAcc + EpochOff.virtBids) = virtBids :=
@@ -691,8 +650,7 @@ private theorem startEpoch_tail_writes (cfg epochAcc : AccountView)
     rw [← h6eq]
     exact readU64_eq_of_mem_agree (by omega) fun x hx => by
       unfold inSpanNat at hx
-      have h12_8 := stepPost x (by omega)
-      rw [h12_8, rfl8, mem_store64_out _ _ _ _ (by omega) (by omega),
+      rw [stepPost x (by omega), rfl8, mem_store64_out _ _ _ _ (by omega) (by omega),
         rfl7, mem_store64_out _ _ _ _ (by omega) (by omega)]
   · have h11eq : s11.readU64 (dataPtr cfg + RewOff.activeQuote) = epochPot :=
       rfl11 ▸ SvmState.readU64_writeU64_same s10 _ _

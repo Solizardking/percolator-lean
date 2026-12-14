@@ -53,79 +53,24 @@ private theorem handleClaimQuote_link_eq {L : RewardDbLayout} {coreProgId : Pubk
   have hCfg0 : tup.2.1 = V t c 0 :=
     congrArg (fun x => x.2.1) (SvmStep.ok.inj (hP.symm.trans hv.parseIxOnly_valid)).1
   rw [hCfg0]
-  refine step_pure (agnostic_nextCursor _) (PureM.nextCursor _) fun ep hC1 => ?_
-  have h1 : ep = V t c 1 := (SvmStep.ok.inj (hC1.symm.trans (slot_nextCursor hb (by omega)))).1
-  rw [h1]
-  refine step_pure (agnostic_nextCursor _) (PureM.nextCursor _) fun rc hC2 => ?_
-  have h2 : rc = V t c 2 := (SvmStep.ok.inj (hC2.symm.trans (slot_nextCursor hb (by omega)))).1
-  rw [h2]
-  refine step_pure (agnostic_nextCursor _) (PureM.nextCursor _) fun bd hC3 => ?_
-  have h3 : bd = V t c 3 := (SvmStep.ok.inj (hC3.symm.trans (slot_nextCursor hb (by omega)))).1
-  rw [h3]
-  refine step_pure (agnostic_nextCursor _) (PureM.nextCursor _) fun au hC4 => ?_
-  have h4 : au = V t c 4 := (SvmStep.ok.inj (hC4.symm.trans (slot_nextCursor hb (by omega)))).1
-  rw [h4]
-  refine step_pure (agnostic_nextCursor _) (PureM.nextCursor _) fun qv hC5 => ?_
-  have h5 : qv = V t c 5 := (SvmStep.ok.inj (hC5.symm.trans (slot_nextCursor hb (by omega)))).1
-  rw [h5]
-  refine step_pure (agnostic_nextCursor _) (PureM.nextCursor _) fun bq hC6 => ?_
-  have h6 : bq = V t c 6 := (SvmStep.ok.inj (hC6.symm.trans (slot_nextCursor hb (by omega)))).1
-  rw [h6]
-  refine step_pure (agnostic_nextCursor _) (PureM.nextCursor _) fun qm hC7 => ?_
-  have h7 : qm = V t c 7 := (SvmStep.ok.inj (hC7.symm.trans (slot_nextCursor hb (by omega)))).1
-  rw [h7]
-  refine step_pure (agnostic_nextCursor _) (PureM.nextCursor _) fun tp hC8 => ?_
-  have h8 : tp = V t c 8 := (SvmStep.ok.inj (hC8.symm.trans (slot_nextCursor hb (by omega)))).1
-  rw [h8]
+  iterate 8 (refine step_cursor hb (by omega) ?_)
   refine step_pure (agnostic_requireNonDup _) (pureM_requireNonDup _) fun _ hNd0 => ?_
   refine step_pure (agnostic_requireNonDup _) (pureM_requireNonDup _) fun _ hNd1 => ?_
   refine step_pure (agnostic_requireNonDup _) (pureM_requireNonDup _) fun _ hNd2 => ?_
   refine step_pure (agnostic_requireNonDup _) (pureM_requireNonDup _) fun _ hNd3 => ?_
-  refine step_pure (agnostic_requireNonDup _) (pureM_requireNonDup _) fun _ _ => ?_
-  refine step_pure (agnostic_requireNonDup _) (pureM_requireNonDup _) fun _ _ => ?_
-  refine step_pure (agnostic_requireNonDup _) (pureM_requireNonDup _) fun _ _ => ?_
-  refine step_pure (agnostic_requireNonDup _) (pureM_requireNonDup _) fun _ _ => ?_
+  iterate 4 peel1_link
   refine step_pure (agnostic_requireNonDup _) (pureM_requireNonDup _) fun _ hNd8 => ?_
-  refine step_pure (agnostic_isSigner _) (PureM.isSigner _) fun _ _ => ?_
-  refine step_pure (agnostic_require _ _) (PureM.require _ _) fun _ _ => ?_
-  refine step_pure (agnostic_isWritable _) (PureM.isWritable _) fun _ _ => ?_
-  refine step_pure (agnostic_require _ _) (PureM.require _ _) fun _ _ => ?_
-  refine step_pure (agnostic_isWritable _) (PureM.isWritable _) fun _ _ => ?_
-  refine step_pure (agnostic_require _ _) (PureM.require _ _) fun _ _ => ?_
-  refine step_pure (agnostic_isWritable _) (PureM.isWritable _) fun _ _ => ?_
-  refine step_pure (agnostic_require _ _) (PureM.require _ _) fun _ _ => ?_
-  refine step_pure (agnostic_isWritable _) (PureM.isWritable _) fun _ _ => ?_
-  refine step_pure (agnostic_require _ _) (PureM.require _ _) fun _ _ => ?_
-  refine step_pure (agnostic_pubkeyEq _ _) (PureM.pubkeyEq _ _) fun _ _ => ?_
-  refine step_pure (agnostic_require _ _) (PureM.require _ _) fun _ _ => ?_
+  iterate 12 peel1_link
   refine step_pure (agnostic_checkRewardCfg _ _) (pureM_checkRewardCfg _ _) fun _ hCfgOk => ?_
   refine step_pure (agnostic_checkEpochAcc _ _ _) (pureM_checkEpochAcc _ _ _) fun _ hEpOk => ?_
-  refine step_pure (agnostic_loadU8 _ _) (PureM.loadU8 _ _) fun _ _ => ?_
-  refine step_pure (agnostic_require _ _) (PureM.require _ _) fun _ _ => ?_
-  refine step_pure (agnostic_pubkeyEq _ _) (PureM.pubkeyEq _ _) fun _ _ => ?_
-  refine step_pure (agnostic_require _ _) (PureM.require _ _) fun _ _ => ?_
+  iterate 4 peel1_link
   refine step_pure (agnostic_dataLen _) (PureM.dataLen _) fun rLen hRLen => ?_
   refine step_pure (agnostic_require _ _) (PureM.require _ _) fun _ hReqRLen => ?_
-  refine step_pure (agnostic_loadU32 _ _) (PureM.loadU32 _ _) fun _ _ => ?_
-  refine step_pure (agnostic_require _ _) (PureM.require _ _) fun _ _ => ?_
-  refine step_pure (agnostic_pubkeyEq _ _) (PureM.pubkeyEq _ _) fun _ _ => ?_
-  refine step_pure (agnostic_require _ _) (PureM.require _ _) fun _ _ => ?_
-  refine step_pure (agnostic_pubkeyEq _ _) (PureM.pubkeyEq _ _) fun _ _ => ?_
-  refine step_pure (agnostic_require _ _) (PureM.require _ _) fun _ _ => ?_
-  refine step_pure (agnostic_pubkeyEq _ _) (PureM.pubkeyEq _ _) fun _ _ => ?_
-  refine step_pure (agnostic_require _ _) (PureM.require _ _) fun _ _ => ?_
+  iterate 8 peel1_link
   refine step_pure (agnostic_loadU64 _ _) (PureM.loadU64 _ _) fun epId _ => ?_
-  refine step_pure (agnostic_loadU64 _ _) (PureM.loadU64 _ _) fun _ _ => ?_
-  refine step_pure (agnostic_require _ _) (PureM.require _ _) fun _ _ => ?_
-  refine step_pure (agnostic_pubkeyEq _ _) (PureM.pubkeyEq _ _) fun _ _ => ?_
-  refine step_pure (agnostic_require _ _) (PureM.require _ _) fun _ _ => ?_
-  refine step_pure (agnostic_pubkeyEq _ _) (PureM.pubkeyEq _ _) fun _ _ => ?_
-  refine step_pure (agnostic_require _ _) (PureM.require _ _) fun _ _ => ?_
-  refine step_pure (agnostic_pubkeyEq _ _) (PureM.pubkeyEq _ _) fun _ _ => ?_
-  refine step_pure (agnostic_require _ _) (PureM.require _ _) fun _ _ => ?_
+  iterate 8 peel1_link
   refine step_pure (agnostic_checkTokenOr2022 _ _) (pureM_checkTokenOr2022 _ _) fun _ hTokOk => ?_
-  refine step_pure (agnostic_requireKeyEq _ _ _) (PureM.requireKeyEq _ _ _) fun _ _ => ?_
-  refine step_pure (agnostic_requireKeyEq _ _ _) (PureM.requireKeyEq _ _ _) fun _ _ => ?_
+  iterate 2 peel1_link
   refine step_pure (agnostic_loadU64 _ _) (PureM.loadU64 _ _) fun qPot _ => ?_
   refine step_pure (agnostic_loadU64 _ _) (PureM.loadU64 _ _) fun virtBids _ => ?_
   refine step_pure (agnostic_loadU64 _ _) (PureM.loadU64 _ _) fun totBids _ => ?_

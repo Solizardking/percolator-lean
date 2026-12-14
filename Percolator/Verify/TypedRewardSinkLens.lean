@@ -100,86 +100,79 @@ theorem sinkSizes {a e : Pubkey} {L : RewardDbLayout} {c : AccountDb} {t : Rewar
   have lamEq (acc : AccountView) : (acc + 72) + 8 = acc + 80 := by
     simp only [u64_add_assoc]
     rfl
-  have infoDisj (ip : Ptr) (hip : ip.toNat + 24 ≤ STACK_MEM_HI.toNat)
-      (hd : memReadU64 u.mem (ip + 16) = i.dataLen) :
+  have infoDisj (ip : Ptr) (dlen : UInt64) (hip : ip.toNat + 24 ≤ STACK_MEM_HI.toNat)
+      (hd : memReadU64 u.mem (ip + 16) = dlen) :
       memReadU64 (settlementNativeSinkMem u.mem (sinkF0 z (v L.targetEscrowKey)) (sinkD0 z y)
-        ((t.serialize L c).readU64 ((v e).dataPtr + EpochOff.totalBids))) (ip + 16) = i.dataLen := by
+        ((t.serialize L c).readU64 ((v e).dataPtr + EpochOff.totalBids))) (ip + 16) = dlen := by
     have h16 := addOffNat ip 16 16 rfl (by omega)
     exact (sinkMem_readU64_disj gw (by omega) (Or.inl (by omega)) (Or.inl (by omega))
       (Or.inl (by omega)) (Or.inl (by omega))).trans hd
+  have slotOk (ip : Ptr) (acc : AccountView)
+      (hip : ip.toNat + 24 ≤ STACK_MEM_HI.toNat) (hLo : STACK_MEM_HI.toNat ≤ acc.toNat)
+      (hNW : acc.toNat + 88 < 2 ^ 64)
+      (hD1 : acc.toNat + 88 ≤ (v L.targetEscrowKey).toNat + 152 ∨
+        (v L.targetEscrowKey).toNat + 160 ≤ acc.toNat + 80)
+      (hD2 : acc.toNat + 88 ≤ y.toNat + 152 ∨ y.toNat + 160 ≤ acc.toNat + 80)
+      (hD3 : acc.toNat + 88 ≤ (v L.targetEscrowKey).toNat + 72 ∨
+        (v L.targetEscrowKey).toNat + 80 ≤ acc.toNat + 80)
+      (hD4 : acc.toNat + 88 ≤ y.toNat + 72 ∨ y.toNat + 80 ≤ acc.toNat + 80)
+      (hLe : (expectedCpiInfo z ip acc).dataLen ≤ MAX_ACCOUNT_DATA_LEN)
+      (hU0 : memReadU64 u.mem (acc + 80) = (expectedCpiInfo z ip acc).dataLen)
+      (hdec' : memReadU64 u.mem ((expectedCpiInfo z ip acc).infoPtr + 16) =
+        (expectedCpiInfo z ip acc).dataLen) :
+      memReadU64 (settlementNativeSinkMem u.mem (sinkF0 z (v L.targetEscrowKey)) (sinkD0 z y)
+        ((t.serialize L c).readU64 ((v e).dataPtr + EpochOff.totalBids)))
+        ((expectedCpiInfo z ip acc).infoPtr + 16) = (expectedCpiInfo z ip acc).dataLen ∧
+      memReadU64 u.mem ((expectedCpiInfo z ip acc).lamportsPtr + 8) =
+        (expectedCpiInfo z ip acc).dataLen ∧
+      memReadU64 (settlementNativeSinkMem u.mem (sinkF0 z (v L.targetEscrowKey)) (sinkD0 z y)
+        ((t.serialize L c).readU64 ((v e).dataPtr + EpochOff.totalBids)))
+        ((expectedCpiInfo z ip acc).lamportsPtr + 8) = (expectedCpiInfo z ip acc).dataLen ∧
+      (expectedCpiInfo z ip acc).dataLen ≤ MAX_ACCOUNT_DATA_LEN := by
+    have hL8 : ((expectedCpiInfo z ip acc).lamportsPtr + 8).toNat = acc.toNat + 80 := by
+      change ((acc + 72) + 8).toNat = _
+      rw [lamEq]
+      exact addOffNat acc 80 80 rfl (by omega)
+    have hU : memReadU64 u.mem ((expectedCpiInfo z ip acc).lamportsPtr + 8) =
+        (expectedCpiInfo z ip acc).dataLen := by
+      change memReadU64 u.mem ((acc + 72) + 8) = _
+      rw [lamEq]
+      exact hU0
+    exact ⟨infoDisj ip _ hip hdec', hU,
+      (sinkMem_readU64_disj gw (by omega) (by omega) (by omega) (by omega) (by omega)).trans hU, hLe⟩
+  have accLenU (acc : AccountView) (hLo : STACK_MEM_HI.toNat ≤ acc.toNat)
+      (hNW : acc.toNat + 88 < 2 ^ 64) :
+      memReadU64 u.mem (acc + 80) = (t.serialize L c).readU64 (acc + 80) := by
+    have hs := accSpanOfBounds (acc := acc) (off := 80) (w := 8) (by omega) (by svm_frame_arith)
+    exact sinkReadU64_acc hz hw _ hs.1 hs.2
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hi
   rcases hi with rfl | rfl | rfl | rfl
   · have hLen : (sinkF0 z (v L.targetEscrowKey)).dataLen = 165 :=
       sink_len_eq pre hz (by omega) (by omega) pre.escSize
-    have hL8 : ((expectedCpiInfo z (sinkBuf z + 104) (v L.targetEscrowKey)).lamportsPtr + 8).toNat =
-        (v L.targetEscrowKey).toNat + 80 := by
-      change ((v L.targetEscrowKey + 72) + 8).toNat = _
-      rw [lamEq]
-      exact addOffNat (v L.targetEscrowKey) 80 80 rfl (by omega)
-    have hU : memReadU64 u.mem
-        ((expectedCpiInfo z (sinkBuf z + 104) (v L.targetEscrowKey)).lamportsPtr + 8) =
-        (expectedCpiInfo z (sinkBuf z + 104) (v L.targetEscrowKey)).dataLen := by
-      change memReadU64 u.mem ((v L.targetEscrowKey + 72) + 8) = _
-      rw [lamEq, hLen]
-      have hs := accSpanOfBounds (acc := v L.targetEscrowKey) (off := 80) (w := 8)
-        (by omega) (by svm_frame_arith)
-      exact (sinkReadU64_acc hz hw _ hs.1 hs.2).trans pre.escSize
-    refine ⟨infoDisj (sinkBuf z + 104) (by omega) hdec, hU, ?_, ?_⟩
-    · exact (sinkMem_readU64_disj gw (by omega) (Or.inl (by omega)) (Or.inl (by omega))
-        (Or.inr (by omega)) (Or.inl (by omega))).trans hU
-    · rw [hLen]
-      decide
+    exact slotOk _ _ (by omega) (by omega) (by omega) (Or.inl (by omega)) (Or.inl (by omega))
+      (Or.inr (by omega)) (Or.inl (by omega)) (by
+        rw [hLen]
+        decide) (by
+        rw [hLen]
+        exact (accLenU _ (by omega) (by omega)).trans pre.escSize) hdec
   · have hLen : (sinkM0 z m).dataLen = 82 := sink_len_eq pre hz (by omega) (by omega) pre.mintSize
-    have hL8 : ((expectedCpiInfo z (sinkBuf z + 104 + 56) m).lamportsPtr + 8).toNat =
-        m.toNat + 80 := by
-      change ((m + 72) + 8).toNat = _
-      rw [lamEq]
-      exact addOffNat m 80 80 rfl (by omega)
-    have hU : memReadU64 u.mem ((expectedCpiInfo z (sinkBuf z + 104 + 56) m).lamportsPtr + 8) =
-        (expectedCpiInfo z (sinkBuf z + 104 + 56) m).dataLen := by
-      change memReadU64 u.mem ((m + 72) + 8) = _
-      rw [lamEq, hLen]
-      have hs := accSpanOfBounds (acc := m) (off := 80) (w := 8) (by omega) (by svm_frame_arith)
-      exact (sinkReadU64_acc hz hw _ hs.1 hs.2).trans pre.mintSize
-    refine ⟨infoDisj (sinkBuf z + 104 + 56) (by omega) hdec, hU, ?_, ?_⟩
-    · exact (sinkMem_readU64_disj gw (by omega) (Or.inr (by omega)) (Or.inl (by omega))
-        (Or.inr (by omega)) (Or.inl (by omega))).trans hU
-    · rw [hLen]
-      decide
+    exact slotOk _ _ (by omega) (by omega) (by omega) (Or.inr (by omega)) (Or.inl (by omega))
+      (Or.inr (by omega)) (Or.inl (by omega)) (by
+        rw [hLen]
+        decide) (by
+        rw [hLen]
+        exact (accLenU _ (by omega) (by omega)).trans pre.mintSize) hdec
   · have hLen : (sinkD0 z y).dataLen = 165 := sink_len_eq pre hz (by omega) (by omega) pre.sinkSize
-    have hL8 : ((expectedCpiInfo z (sinkBuf z + 104 + 56 + 56) y).lamportsPtr + 8).toNat =
-        y.toNat + 80 := by
-      change ((y + 72) + 8).toNat = _
-      rw [lamEq]
-      exact addOffNat y 80 80 rfl (by omega)
-    have hU : memReadU64 u.mem
-        ((expectedCpiInfo z (sinkBuf z + 104 + 56 + 56) y).lamportsPtr + 8) =
-        (expectedCpiInfo z (sinkBuf z + 104 + 56 + 56) y).dataLen := by
-      change memReadU64 u.mem ((y + 72) + 8) = _
-      rw [lamEq, hLen]
-      have hs := accSpanOfBounds (acc := y) (off := 80) (w := 8) (by omega) (by svm_frame_arith)
-      exact (sinkReadU64_acc hz hw _ hs.1 hs.2).trans pre.sinkSize
-    refine ⟨infoDisj (sinkBuf z + 104 + 56 + 56) (by omega) hdec, hU, ?_, ?_⟩
-    · exact (sinkMem_readU64_disj gw (by omega) (Or.inr (by omega)) (Or.inl (by omega))
-        (Or.inr (by omega)) (Or.inr (by omega))).trans hU
-    · rw [hLen]
-      decide
-  · have hL8 : ((expectedCpiInfo z (sinkBuf z + 104 + 56 + 56 + 56) au).lamportsPtr + 8).toNat =
-        au.toNat + 80 := by
-      change ((au + 72) + 8).toNat = _
-      rw [lamEq]
-      exact addOffNat au 80 80 rfl (by omega)
-    have hU : memReadU64 u.mem
-        ((expectedCpiInfo z (sinkBuf z + 104 + 56 + 56 + 56) au).lamportsPtr + 8) =
-        (expectedCpiInfo z (sinkBuf z + 104 + 56 + 56 + 56) au).dataLen := by
-      change memReadU64 u.mem ((au + 72) + 8) = _
-      rw [lamEq]
-      have hs := accSpanOfBounds (acc := au) (off := 80) (w := 8) (by omega) (by svm_frame_arith)
-      exact (sinkReadU64_acc hz hw _ hs.1 hs.2).trans (burnReadU64_z hz _ hs.1 hs.2).symm
-    refine ⟨infoDisj (sinkBuf z + 104 + 56 + 56 + 56) (by omega) hdec, hU, ?_,
-      (sink_inits inv pre hz hw).2.2.2.2⟩
-    exact (sinkMem_readU64_disj gw (by omega) (Or.inl (by omega)) (Or.inl (by omega))
-      (Or.inl (by omega)) (Or.inl (by omega))).trans hU
+    exact slotOk _ _ (by omega) (by omega) (by omega) (Or.inr (by omega)) (Or.inl (by omega))
+      (Or.inr (by omega)) (Or.inr (by omega)) (by
+        rw [hLen]
+        decide) (by
+        rw [hLen]
+        exact (accLenU _ (by omega) (by omega)).trans pre.sinkSize) hdec
+  · have hs := accSpanOfBounds (acc := au) (off := 80) (w := 8) (by omega) (by svm_frame_arith)
+    exact slotOk _ _ (by omega) (by omega) (by omega) (Or.inl (by omega)) (Or.inl (by omega))
+      (Or.inl (by omega)) (Or.inl (by omega)) (sink_inits inv pre hz hw).2.2.2.2
+      ((accLenU _ (by omega) (by omega)).trans (burnReadU64_z hz _ hs.1 hs.2).symm) hdec
 
 theorem sinkLens {a e : Pubkey} {L : RewardDbLayout} {c : AccountDb} {t : RewardDbTxn}
     {v : Pubkey → AccountView} {au m p y : AccountView} {z u : SvmState}

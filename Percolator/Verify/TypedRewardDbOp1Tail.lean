@@ -73,8 +73,8 @@ theorem startEpochStores_tight {s t : SvmState} {cfg ep : AccountView}
       readPubkey s₁₀ (cfg.dataPtr + RewOff.activeEpochAcc) := by svm_pres_close
   exact ⟨hFrame, hMagic, hEpCfgT.trans (hEpCfg1.trans hEpCfg0), hActT.trans (hAct1.trans hAct0)⟩
 
-theorem startEpochTail_tight {s t : SvmState} {cfg ep : AccountView}
-    {terminal : Bool}
+theorem startEpochTail_tight_any {s t : SvmState} {cfg ep : AccountView}
+    {terminal : Bool} {pulled : UInt64}
     (room : StackRoom s 57)
     (cfgValid : SpanValid cfg.dataPtr 400) (epValid : SpanValid ep.dataPtr 112)
     (cfgKeyValid : SpanValid cfg.keyPtr 32) (epKeyValid : SpanValid ep.keyPtr 32)
@@ -82,14 +82,14 @@ theorem startEpochTail_tight {s t : SvmState} {cfg ep : AccountView}
     (disjCK : spansDisjoint ep.dataPtr 112 cfg.keyPtr 32)
     (disjEK1 : spansDisjoint cfg.dataPtr 400 ep.keyPtr 32)
     (disjEK2 : spansDisjoint ep.dataPtr 112 ep.keyPtr 32)
-    (run : startEpochTail cfg ep terminal 0 s = .ok () t) :
+    (run : startEpochTail cfg ep terminal pulled s = .ok () t) :
     MemStackOr s t (fun x => inSpan (cfg.dataPtr + 296) 80 x ∨ inSpan ep.dataPtr 112 x) ∧
     t.readU32 (ep.dataPtr + EpochOff.magic) = MAGIC_EPOCH ∧
     readPubkey t (ep.dataPtr + EpochOff.cfg) = readPubkey s cfg.keyPtr ∧
     readPubkey t (cfg.dataPtr + RewOff.activeEpochAcc) = readPubkey s ep.keyPtr ∧
     (t.readU64 (cfg.dataPtr + RewOff.activeQuote)).toNat +
       (t.readU64 (cfg.dataPtr + RewOff.rolloverQuote)).toNat =
-      (s.readU64 (cfg.dataPtr + RewOff.rolloverQuote)).toNat ∧
+      (s.readU64 (cfg.dataPtr + RewOff.rolloverQuote)).toNat + pulled.toNat ∧
     readEpoch t ep [] =
       ⟨(t.readU64 (cfg.dataPtr + RewOff.activeQuote)).toNat, 0,
         (t.readU64 (ep.dataPtr + EpochOff.virtBids)).toNat, 0, 0, 0, []⟩ ∧
@@ -97,23 +97,13 @@ theorem startEpochTail_tight {s t : SvmState} {cfg ep : AccountView}
   have hacc := startEpochTail_capped_accounting cfgValid epValid separate run
   obtain ⟨cap, _, virt, _, hPot, hRoll, hEp, hFlag⟩ := hacc
   have hPotLe : (t.readU64 (cfg.dataPtr + RewOff.activeQuote)).toNat ≤
-      (s.readU64 (cfg.dataPtr + RewOff.rolloverQuote)).toNat := by
+      (s.readU64 (cfg.dataPtr + RewOff.rolloverQuote)).toNat + pulled.toNat := by
     rw [hPot]
-    have h0 : (0 : UInt64).toNat = 0 := rfl
-    have hle := Nat.min_le_left
-      ((s.readU64 (cfg.dataPtr + RewOff.rolloverQuote)).toNat + (0 : UInt64).toNat)
-      (if (terminal &&
-          (s.readU64 (cfg.dataPtr + RewOff.rolloverQuote) + 0 <
-              s.readU64 (cfg.dataPtr + RewOff.minBatchQuote) ||
-            s.readU64 (cfg.dataPtr + RewOff.rolloverQuote) + 0 == 1))
-        then (s.readU64 (cfg.dataPtr + RewOff.rolloverQuote)).toNat + (0 : UInt64).toNat
-        else cap.toNat)
-    omega
+    exact Nat.min_le_left _ _
   have hCons : (t.readU64 (cfg.dataPtr + RewOff.activeQuote)).toNat +
       (t.readU64 (cfg.dataPtr + RewOff.rolloverQuote)).toNat =
-      (s.readU64 (cfg.dataPtr + RewOff.rolloverQuote)).toNat := by
+      (s.readU64 (cfg.dataPtr + RewOff.rolloverQuote)).toNat + pulled.toNat := by
     rw [hRoll]
-    have h0 : (0 : UInt64).toNat = 0 := rfl
     omega
   have hEpEq : readEpoch t ep [] =
       ⟨(t.readU64 (cfg.dataPtr + RewOff.activeQuote)).toNat, 0,
@@ -159,6 +149,30 @@ theorem startEpochTail_tight {s t : SvmState} {cfg ep : AccountView}
     have hCK : readPubkey afterClock cfg.keyPtr = readPubkey s cfg.keyPtr := by svm_pres_close
     have hEK : readPubkey afterClock ep.keyPtr = readPubkey s ep.keyPtr := by svm_pres_close
     exact ⟨by svm_pres_close, mg, ec.trans hCK, ac.trans hEK, hCons, hEpEq, hFlag⟩
+
+theorem startEpochTail_tight {s t : SvmState} {cfg ep : AccountView}
+    {terminal : Bool}
+    (room : StackRoom s 57)
+    (cfgValid : SpanValid cfg.dataPtr 400) (epValid : SpanValid ep.dataPtr 112)
+    (cfgKeyValid : SpanValid cfg.keyPtr 32) (epKeyValid : SpanValid ep.keyPtr 32)
+    (separate : spansDisjoint cfg.dataPtr 400 ep.dataPtr 112)
+    (disjCK : spansDisjoint ep.dataPtr 112 cfg.keyPtr 32)
+    (disjEK1 : spansDisjoint cfg.dataPtr 400 ep.keyPtr 32)
+    (disjEK2 : spansDisjoint ep.dataPtr 112 ep.keyPtr 32)
+    (run : startEpochTail cfg ep terminal 0 s = .ok () t) :
+    MemStackOr s t (fun x => inSpan (cfg.dataPtr + 296) 80 x ∨ inSpan ep.dataPtr 112 x) ∧
+    t.readU32 (ep.dataPtr + EpochOff.magic) = MAGIC_EPOCH ∧
+    readPubkey t (ep.dataPtr + EpochOff.cfg) = readPubkey s cfg.keyPtr ∧
+    readPubkey t (cfg.dataPtr + RewOff.activeEpochAcc) = readPubkey s ep.keyPtr ∧
+    (t.readU64 (cfg.dataPtr + RewOff.activeQuote)).toNat +
+      (t.readU64 (cfg.dataPtr + RewOff.rolloverQuote)).toNat =
+      (s.readU64 (cfg.dataPtr + RewOff.rolloverQuote)).toNat ∧
+    readEpoch t ep [] =
+      ⟨(t.readU64 (cfg.dataPtr + RewOff.activeQuote)).toNat, 0,
+        (t.readU64 (ep.dataPtr + EpochOff.virtBids)).toNat, 0, 0, 0, []⟩ ∧
+    t.readU8 (ep.dataPtr + EpochOff.settled) = 0 :=
+  startEpochTail_tight_any room cfgValid epValid cfgKeyValid epKeyValid
+    separate disjCK disjEK1 disjEK2 run
 
 end Percolator.Verify.TypedRewardDbOp1Tail
 

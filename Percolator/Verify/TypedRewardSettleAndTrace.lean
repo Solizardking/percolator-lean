@@ -21,27 +21,19 @@ theorem getSlot_succeeds (s : SvmState) (hSp : StackRoom s 41)
     ∃ t, getSlot s = .ok s.slot t ∧ Fr s t 40 ∧ TailMeta s t ∧ t.slot = s.slot := by
   have h40' : ((40 + 7) &&& 0xFFFFFFFFFFFFFFF8 : UInt64) = 40 := by decide
   have h40n : (40 : UInt64).toNat = 40 := rfl
+  have hSp1 := hSp.1
+  have hSp2 := hSp.2
   have hSub : (s.stackSp - 40).toNat = s.stackSp.toNat - 40 := by
-    have h40Le : (40 : UInt64).toNat ≤ s.stackSp.toNat := by
-      rw [h40n]
-      exact Nat.le_trans (by decide) hSp.1
-    rw [u64_sub_toNat_noWrap h40Le, h40n]
+    rw [u64_sub_toNat_noWrap (by rw [h40n]
+                                 exact Nat.le_trans (by decide) hSp1), h40n]
   have hNe : s.stackSp - 40 ≠ 0 := fun hz => by
     have hh := congrArg UInt64.toNat hz
     rw [hSub] at hh
     change s.stackSp.toNat - 40 = 0 at hh
-    have h1 := hSp.1
     omega
   have hAcc : STACK_MEM_HI.toNat ≤ ACC_MEM_LO.toNat := by decide
-  have hSp2 := hSp.2
-  have hLtAcc : (s.stackSp - 40).toNat < ACC_MEM_LO.toNat := by
-    have hSp1 := hSp.1
-    rw [hSub]
-    omega
-  have hAl : (s.stackSp - 40).toNat % 8 = 0 := by
-    have hSp1 := hSp.1
-    rw [hSub]
-    omega
+  have hLtAcc : (s.stackSp - 40).toNat < ACC_MEM_LO.toNat := by omega
+  have hAl : (s.stackSp - 40).toNat % 8 = 0 := by omega
   obtain ⟨t, hClk, hRd, -, -, -, -⟩ :=
     (sysGetClock_spec (s.stackSp - 40) { s with stackSp := s.stackSp - 40 }).2 hNe hLtAcc hAl
   have hFull : getSlot s = .ok s.slot t := by
@@ -55,110 +47,51 @@ theorem getSlot_succeeds (s : SvmState) (hSp : StackRoom s 41)
     refine ⟨(), t, rfl, ?_⟩
     unfold loadU64 rawLoadU64
     rw [UInt64.add_zero, hRd]
-  have hSlot : t.slot = s.slot := by
-    have hh := hClk
-    unfold sysGetClock at hh
-    rw [beq_false_of_ne hNe] at hh
-    simp only [Bool.false_eq_true, ↓reduceIte] at hh
+  have ht : t = (((((({ s with stackSp := s.stackSp - 40 }).writeU64 (s.stackSp - 40) s.slot).writeU64
+      (s.stackSp - 40 + 8) s.epochStartTimestamp).writeU64 (s.stackSp - 40 + 16) s.epoch).writeU64
+      (s.stackSp - 40 + 24) s.leaderScheduleEpoch).writeU64 (s.stackSp - 40 + 32) s.unixTimestamp) := by
+    unfold sysGetClock at hClk
     have hcond : (decide ((s.stackSp - 40).toNat ≥ ACC_MEM_LO.toNat) ||
         ((s.stackSp - 40).toNat % 8 != 0)) = false := by
       simp [decide_eq_false (Nat.not_le.mpr hLtAcc), hAl]
-    rw [hcond] at hh
-    simp only [Bool.false_eq_true, ↓reduceIte] at hh
-    cases hh
-    rfl
-  refine ⟨t, hFull, ?_, ?_, hSlot⟩
-  · refine ⟨⟨?_, ?_⟩, ?_⟩
-    · have e1 : t.stackSp = s.stackSp - 40 := by
-        have hh := hClk
-        unfold sysGetClock at hh
-        rw [beq_false_of_ne hNe] at hh
-        simp only [Bool.false_eq_true, ↓reduceIte] at hh
-        have hcond : (decide ((s.stackSp - 40).toNat ≥ ACC_MEM_LO.toNat) ||
-            ((s.stackSp - 40).toNat % 8 != 0)) = false := by
-          simp [decide_eq_false (Nat.not_le.mpr hLtAcc), hAl]
-        rw [hcond] at hh
-        simp only [Bool.false_eq_true, ↓reduceIte] at hh
-        cases hh
-        rfl
-      rw [e1, hSub]
+    rw [beq_false_of_ne hNe] at hClk
+    simp only [Bool.false_eq_true, ↓reduceIte, hcond] at hClk
+    exact (SvmStep.ok.inj hClk).2.symm
+  refine ⟨t, hFull, ⟨⟨?_, ?_⟩, ?_⟩, ?_, ?_⟩
+  · have hsp : t.stackSp = s.stackSp - 40 := by
+      rw [ht]
+      rfl
+    rw [hsp, hSub]
+    omega
+  · have hsp : t.stackSp = s.stackSp - 40 := by
+      rw [ht]
+      rfl
+    rw [hsp, hSub]
+    omega
+  · intro x hx
+    rw [ht]
+    have hxGe : STACK_MEM_HI.toNat ≤ x.toNat := Nat.le_of_not_gt (fun h => hx (Or.inl h))
+    have hb := s.stackSp.toNat_lt
+    have hOff (c : UInt64) (hc : c.toNat ≤ 32) :
+        (s.stackSp - 40 + c).toNat = (s.stackSp - 40).toNat + c.toNat :=
+      u64_add_toNat_noWrap (by omega)
+    have hStep (c : UInt64) (hc : c.toNat ≤ 32) :
+        (s.stackSp - 40 + c).toNat + 8 < 2 ^ 64 ∧ (s.stackSp - 40 + c).toNat + 8 ≤ x.toNat := by
+      rw [hOff c hc]
       omega
-    · have e1 : t.stackSp = s.stackSp - 40 := by
-        have hh := hClk
-        unfold sysGetClock at hh
-        rw [beq_false_of_ne hNe] at hh
-        simp only [Bool.false_eq_true, ↓reduceIte] at hh
-        have hcond : (decide ((s.stackSp - 40).toNat ≥ ACC_MEM_LO.toNat) ||
-            ((s.stackSp - 40).toNat % 8 != 0)) = false := by
-          simp [decide_eq_false (Nat.not_le.mpr hLtAcc), hAl]
-        rw [hcond] at hh
-        simp only [Bool.false_eq_true, ↓reduceIte] at hh
-        cases hh
-        rfl
-      rw [e1, hSub]
-      omega
-    · intro x hx
-      have hh := hClk
-      unfold sysGetClock at hh
-      rw [beq_false_of_ne hNe] at hh
-      simp only [Bool.false_eq_true, ↓reduceIte] at hh
-      have hcond : (decide ((s.stackSp - 40).toNat ≥ ACC_MEM_LO.toNat) ||
-          ((s.stackSp - 40).toNat % 8 != 0)) = false := by
-        simp [decide_eq_false (Nat.not_le.mpr hLtAcc), hAl]
-      rw [hcond] at hh
-      simp only [Bool.false_eq_true, ↓reduceIte] at hh
-      cases hh
-      have h8 : (8 : UInt64).toNat = 8 := rfl
-      have h16 : (16 : UInt64).toNat = 16 := rfl
-      have h24 : (24 : UInt64).toNat = 24 := rfl
-      have h32 : (32 : UInt64).toNat = 32 := rfl
-      have hb := s.stackSp.toNat_lt
-      have hOff : ∀ c : UInt64, c.toNat ≤ 32 →
-          (s.stackSp - 40 + c).toNat = (s.stackSp - 40).toNat + c.toNat :=
-        fun c hc => u64_add_toNat_noWrap (by omega)
-      have hSp1 := hSp.1
-      have hxGe : STACK_MEM_HI.toNat ≤ x.toNat :=
-        Nat.le_of_not_gt (fun h => hx (Or.inl h))
-      have hk32 : (s.stackSp - 40 + 32).toNat + 8 < 2 ^ 64 := by
-        rw [hOff 32 (by decide)]
-        omega
-      have hk32' : (s.stackSp - 40 + 32).toNat + 8 ≤ x.toNat := by
-        rw [hOff 32 (by decide)]
-        omega
-      have hk24 : (s.stackSp - 40 + 24).toNat + 8 < 2 ^ 64 := by
-        rw [hOff 24 (by decide)]
-        omega
-      have hk24' : (s.stackSp - 40 + 24).toNat + 8 ≤ x.toNat := by
-        rw [hOff 24 (by decide)]
-        omega
-      have hk16 : (s.stackSp - 40 + 16).toNat + 8 < 2 ^ 64 := by
-        rw [hOff 16 (by decide)]
-        omega
-      have hk16' : (s.stackSp - 40 + 16).toNat + 8 ≤ x.toNat := by
-        rw [hOff 16 (by decide)]
-        omega
-      have hk8 : (s.stackSp - 40 + 8).toNat + 8 < 2 ^ 64 := by
-        rw [hOff 8 (by decide)]
-        omega
-      have hk8' : (s.stackSp - 40 + 8).toNat + 8 ≤ x.toNat := by
-        rw [hOff 8 (by decide)]
-        omega
-      rw [CPI.mem_writeU64_outside_nat _ _ _ _ hk32 (Or.inr hk32'),
-        CPI.mem_writeU64_outside_nat _ _ _ _ hk24 (Or.inr hk24'),
-        CPI.mem_writeU64_outside_nat _ _ _ _ hk16 (Or.inr hk16'),
-        CPI.mem_writeU64_outside_nat _ _ _ _ hk8 (Or.inr hk8'),
-        CPI.mem_writeU64_outside_nat _ _ _ _ (by omega) (Or.inr (by omega))]
-  · have hh := hClk
-    unfold sysGetClock at hh
-    rw [beq_false_of_ne hNe] at hh
-    simp only [Bool.false_eq_true, ↓reduceIte] at hh
-    have hcond : (decide ((s.stackSp - 40).toNat ≥ ACC_MEM_LO.toNat) ||
-        ((s.stackSp - 40).toNat % 8 != 0)) = false := by
-      simp [decide_eq_false (Nat.not_le.mpr hLtAcc), hAl]
-    rw [hcond] at hh
-    simp only [Bool.false_eq_true, ↓reduceIte] at hh
-    cases hh
+    have h32 := hStep 32 (by decide)
+    have h24 := hStep 24 (by decide)
+    have h16 := hStep 16 (by decide)
+    have h8 := hStep 8 (by decide)
+    rw [CPI.mem_writeU64_outside_nat _ _ _ _ h32.1 (Or.inr h32.2),
+      CPI.mem_writeU64_outside_nat _ _ _ _ h24.1 (Or.inr h24.2),
+      CPI.mem_writeU64_outside_nat _ _ _ _ h16.1 (Or.inr h16.2),
+      CPI.mem_writeU64_outside_nat _ _ _ _ h8.1 (Or.inr h8.2),
+      CPI.mem_writeU64_outside_nat _ _ _ _ (by omega) (Or.inr (by omega))]
+  · rw [ht]
     exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
+  · rw [ht]
+    rfl
 
 /-- The compiled reserve-rate update succeeds under 8 bytes of stack room and its value is
 exactly `nextReserveRateNat`, with a stack-confined frame. -/
@@ -905,35 +838,9 @@ theorem settleDpCfgA (cfg ep au esc tm tp sink : AccountView)
       (cfg.dataPtr + RewOff.targetMint).toNat = cfg.toNat + 88 + RewOff.targetMint.toNat ∧
       (cfg.dataPtr + RewOff.targetTokProg).toNat = cfg.toNat + 88 + RewOff.targetTokProg.toNat := by
   obtain ⟨o0, o1, o2, o3, o4, o5, hi, nw⟩ := G
-  have cactiveQuote : RewOff.activeQuote.toNat = 360 := rfl
-  have cactiveEpochAcc : RewOff.activeEpochAcc.toNat = 296 := rfl
-  have cpdaBump : RewOff.pdaBump.toNat = 4 := rfl
-  have cburnMode : RewOff.burnMode.toNat = 5 := rfl
-  have ctargetEscrow : RewOff.targetEscrow.toNat = 200 := rfl
-  have ctargetMint : RewOff.targetMint.toNat = 168 := rfl
-  have ctargetTokProg : RewOff.targetTokProg.toNat = 232 := rfl
-  have dAct :
-      (cfg.dataPtr + RewOff.activeQuote).toNat = cfg.toNat + 88 + RewOff.activeQuote.toNat :=
-    dp_add cfg RewOff.activeQuote (by omega)
-  have dEpAcc :
-      (cfg.dataPtr + RewOff.activeEpochAcc).toNat = cfg.toNat + 88 + RewOff.activeEpochAcc.toNat :=
-    dp_add cfg RewOff.activeEpochAcc (by omega)
-  have dBump :
-      (cfg.dataPtr + RewOff.pdaBump).toNat = cfg.toNat + 88 + RewOff.pdaBump.toNat :=
-    dp_add cfg RewOff.pdaBump (by omega)
-  have dBurn :
-      (cfg.dataPtr + RewOff.burnMode).toNat = cfg.toNat + 88 + RewOff.burnMode.toNat :=
-    dp_add cfg RewOff.burnMode (by omega)
-  have dEscPk :
-      (cfg.dataPtr + RewOff.targetEscrow).toNat = cfg.toNat + 88 + RewOff.targetEscrow.toNat :=
-    dp_add cfg RewOff.targetEscrow (by omega)
-  have dMintPk :
-      (cfg.dataPtr + RewOff.targetMint).toNat = cfg.toNat + 88 + RewOff.targetMint.toNat :=
-    dp_add cfg RewOff.targetMint (by omega)
-  have dTokPk :
-      (cfg.dataPtr + RewOff.targetTokProg).toNat = cfg.toNat + 88 + RewOff.targetTokProg.toNat :=
-    dp_add cfg RewOff.targetTokProg (by omega)
-  exact ⟨dAct, dEpAcc, dBump, dBurn, dEscPk, dMintPk, dTokPk⟩
+  have mk (off : UInt64) (h : off.toNat ≤ 400) := dp_add cfg off (by omega)
+  exact ⟨mk _ (by decide), mk _ (by decide), mk _ (by decide), mk _ (by decide),
+    mk _ (by decide), mk _ (by decide), mk _ (by decide)⟩
 
 /-- Chunk of the settle address facts: dSinkPk onward. -/
 theorem settleDpCfgB (cfg ep au esc tm tp sink : AccountView)
@@ -946,35 +853,9 @@ theorem settleDpCfgB (cfg ep au esc tm tp sink : AccountView)
       (cfg.dataPtr + RewOff.totalQuoteSpent).toNat = cfg.toNat + 88 + RewOff.totalQuoteSpent.toNat ∧
       (cfg.dataPtr + RewOff.totalTargetBurned).toNat = cfg.toNat + 88 + RewOff.totalTargetBurned.toNat := by
   obtain ⟨o0, o1, o2, o3, o4, o5, hi, nw⟩ := G
-  have cburnSinkTok : RewOff.burnSinkTok.toNat = 264 := rfl
-  have ctargetDecimals : RewOff.targetDecimals.toNat = 7 := rfl
-  have creserveRateE6 : RewOff.reserveRateE6.toNat = 344 := rfl
-  have crolloverQuote : RewOff.rolloverQuote.toNat = 368 := rfl
-  have cpendingClaims : RewOff.pendingClaims.toNat = 376 := rfl
-  have ctotalQuoteSpent : RewOff.totalQuoteSpent.toNat = 384 := rfl
-  have ctotalTargetBurned : RewOff.totalTargetBurned.toNat = 392 := rfl
-  have dSinkPk :
-      (cfg.dataPtr + RewOff.burnSinkTok).toNat = cfg.toNat + 88 + RewOff.burnSinkTok.toNat :=
-    dp_add cfg RewOff.burnSinkTok (by omega)
-  have dDec :
-      (cfg.dataPtr + RewOff.targetDecimals).toNat = cfg.toNat + 88 + RewOff.targetDecimals.toNat :=
-    dp_add cfg RewOff.targetDecimals (by omega)
-  have dRate :
-      (cfg.dataPtr + RewOff.reserveRateE6).toNat = cfg.toNat + 88 + RewOff.reserveRateE6.toNat :=
-    dp_add cfg RewOff.reserveRateE6 (by omega)
-  have dRoll :
-      (cfg.dataPtr + RewOff.rolloverQuote).toNat = cfg.toNat + 88 + RewOff.rolloverQuote.toNat :=
-    dp_add cfg RewOff.rolloverQuote (by omega)
-  have dPend :
-      (cfg.dataPtr + RewOff.pendingClaims).toNat = cfg.toNat + 88 + RewOff.pendingClaims.toNat :=
-    dp_add cfg RewOff.pendingClaims (by omega)
-  have dTotQ :
-      (cfg.dataPtr + RewOff.totalQuoteSpent).toNat = cfg.toNat + 88 + RewOff.totalQuoteSpent.toNat :=
-    dp_add cfg RewOff.totalQuoteSpent (by omega)
-  have dTotB :
-      (cfg.dataPtr + RewOff.totalTargetBurned).toNat = cfg.toNat + 88 + RewOff.totalTargetBurned.toNat :=
-    dp_add cfg RewOff.totalTargetBurned (by omega)
-  exact ⟨dSinkPk, dDec, dRate, dRoll, dPend, dTotQ, dTotB⟩
+  have mk (off : UInt64) (h : off.toNat ≤ 400) := dp_add cfg off (by omega)
+  exact ⟨mk _ (by decide), mk _ (by decide), mk _ (by decide), mk _ (by decide),
+    mk _ (by decide), mk _ (by decide), mk _ (by decide)⟩
 
 /-- Chunk of the settle address facts: dSet onward. -/
 theorem settleDpEp (cfg ep au esc tm tp sink : AccountView)
@@ -989,43 +870,9 @@ theorem settleDpEp (cfg ep au esc tm tp sink : AccountView)
       (ep.dataPtr + EpochOff.claimedQuote).toNat = ep.toNat + 88 + EpochOff.claimedQuote.toNat ∧
       (ep.dataPtr + EpochOff.claimedBids).toNat = ep.toNat + 88 + EpochOff.claimedBids.toNat := by
   obtain ⟨o0, o1, o2, o3, o4, o5, hi, nw⟩ := G
-  have csettled : EpochOff.settled.toNat = 4 := rfl
-  have cendSlot : EpochOff.endSlot.toNat = 88 := rfl
-  have cquotePot : EpochOff.quotePot.toNat = 48 := rfl
-  have cvirtBids : EpochOff.virtBids.toNat = 56 := rfl
-  have ctotalBids : EpochOff.totalBids.toNat = 64 := rfl
-  have cepochId : EpochOff.epochId.toNat = 40 := rfl
-  have cquotePaid : EpochOff.quotePaid.toNat = 72 := rfl
-  have cclaimedQuote : EpochOff.claimedQuote.toNat = 96 := rfl
-  have cclaimedBids : EpochOff.claimedBids.toNat = 104 := rfl
-  have dSet :
-      (ep.dataPtr + EpochOff.settled).toNat = ep.toNat + 88 + EpochOff.settled.toNat :=
-    dp_add ep EpochOff.settled (by omega)
-  have dEnd :
-      (ep.dataPtr + EpochOff.endSlot).toNat = ep.toNat + 88 + EpochOff.endSlot.toNat :=
-    dp_add ep EpochOff.endSlot (by omega)
-  have dPot :
-      (ep.dataPtr + EpochOff.quotePot).toNat = ep.toNat + 88 + EpochOff.quotePot.toNat :=
-    dp_add ep EpochOff.quotePot (by omega)
-  have dVirt :
-      (ep.dataPtr + EpochOff.virtBids).toNat = ep.toNat + 88 + EpochOff.virtBids.toNat :=
-    dp_add ep EpochOff.virtBids (by omega)
-  have dTot :
-      (ep.dataPtr + EpochOff.totalBids).toNat = ep.toNat + 88 + EpochOff.totalBids.toNat :=
-    dp_add ep EpochOff.totalBids (by omega)
-  have dEpId :
-      (ep.dataPtr + EpochOff.epochId).toNat = ep.toNat + 88 + EpochOff.epochId.toNat :=
-    dp_add ep EpochOff.epochId (by omega)
-  have dQp :
-      (ep.dataPtr + EpochOff.quotePaid).toNat = ep.toNat + 88 + EpochOff.quotePaid.toNat :=
-    dp_add ep EpochOff.quotePaid (by omega)
-  have dCQ :
-      (ep.dataPtr + EpochOff.claimedQuote).toNat = ep.toNat + 88 + EpochOff.claimedQuote.toNat :=
-    dp_add ep EpochOff.claimedQuote (by omega)
-  have dCB :
-      (ep.dataPtr + EpochOff.claimedBids).toNat = ep.toNat + 88 + EpochOff.claimedBids.toNat :=
-    dp_add ep EpochOff.claimedBids (by omega)
-  exact ⟨dSet, dEnd, dPot, dVirt, dTot, dEpId, dQp, dCQ, dCB⟩
+  have mk (off : UInt64) (h : off.toNat ≤ 112) := dp_add ep off (by omega)
+  exact ⟨mk _ (by decide), mk _ (by decide), mk _ (by decide), mk _ (by decide),
+    mk _ (by decide), mk _ (by decide), mk _ (by decide), mk _ (by decide), mk _ (by decide)⟩
 
 /-- Chunk of the settle address facts: dEsc64 onward. -/
 theorem settleDpTok (cfg ep au esc tm tp sink : AccountView)
@@ -1099,66 +946,87 @@ theorem settleDpFacts (cfg ep au esc tm tp sink : AccountView) (G : GeoS cfg ep 
     dSinkB, dQp, dCQ, dCB, dRate, dRoll, dPend, dTotQ,
     dTotB, kCfg, kEp, kEsc, kTm, kTp, kSink, kAu⟩
 
+/-- Unified readback bundle for all 8 fields written by `settleWrites` plus any disjoint epoch word. -/
+private theorem settleWrites_readbacks (cfg ep esc tm tp au sink : AccountView)
+    (G : GeoS cfg ep au esc tm tp sink) (t z1 : SvmState) (qPot qp tot r : UInt64) :
+    let w := settleWrites cfg ep t z1 qPot qp tot r
+    w.readU8 (ep.dataPtr + EpochOff.settled) = 1 ∧
+    w.readU64 (ep.dataPtr + EpochOff.quotePaid) = qp ∧
+    w.readU64 (cfg.dataPtr + RewOff.activeQuote) = 0 ∧
+    w.readU64 (cfg.dataPtr + RewOff.rolloverQuote) =
+      t.readU64 (cfg.dataPtr + RewOff.rolloverQuote) + (qPot - qp) ∧
+    w.readU64 (cfg.dataPtr + RewOff.pendingClaims) =
+      t.readU64 (cfg.dataPtr + RewOff.pendingClaims) + qp ∧
+    w.readU64 (cfg.dataPtr + RewOff.totalQuoteSpent) =
+      RewardModule.satAdd64 (t.readU64 (cfg.dataPtr + RewOff.totalQuoteSpent)) qp ∧
+    w.readU64 (cfg.dataPtr + RewOff.totalTargetBurned) =
+      RewardModule.satAdd64 (t.readU64 (cfg.dataPtr + RewOff.totalTargetBurned)) tot ∧
+    w.readU64 (cfg.dataPtr + RewOff.reserveRateE6) = r ∧
+    (∀ off : UInt64, off.toNat + 8 ≤ 112 → (off.toNat + 8 ≤ 4 ∨ 5 ≤ off.toNat) →
+      (off.toNat + 8 ≤ 72 ∨ 80 ≤ off.toNat) → w.readU64 (ep.dataPtr + off) = z1.readU64 (ep.dataPtr + off)) := by
+  have hdp := settleDpFacts cfg ep au esc tm tp sink G
+  obtain ⟨o0, o1, o2, o3, o4, o5, hi, nw⟩ := G
+  have dEp := hdp.dEp
+  have dCfg := hdp.dCfg
+  have dSet : (ep.dataPtr + EpochOff.settled).toNat = ep.toNat + 88 + 4 := hdp.dSet
+  have dQp : (ep.dataPtr + EpochOff.quotePaid).toNat = ep.toNat + 88 + 72 := hdp.dQp
+  have dRate : (cfg.dataPtr + RewOff.reserveRateE6).toNat = cfg.toNat + 88 + 344 := hdp.dRate
+  have dAct : (cfg.dataPtr + RewOff.activeQuote).toNat = cfg.toNat + 88 + 360 := hdp.dAct
+  have dRoll : (cfg.dataPtr + RewOff.rolloverQuote).toNat = cfg.toNat + 88 + 368 := hdp.dRoll
+  have dPend : (cfg.dataPtr + RewOff.pendingClaims).toNat = cfg.toNat + 88 + 376 := hdp.dPend
+  have dTotQ : (cfg.dataPtr + RewOff.totalQuoteSpent).toNat = cfg.toNat + 88 + 384 := hdp.dTotQ
+  have dTotB : (cfg.dataPtr + RewOff.totalTargetBurned).toNat = cfg.toNat + 88 + 392 := hdp.dTotB
+  have h8n : (8 : UInt64).toNat = 8 := rfl
+  have h1n : (1 : UInt64).toNat = 1 := rfl
+  have skip64 {s : SvmState} {p q v : UInt64} (hp : p.toNat + 8 ≤ 2 ^ 64) (hq : q.toNat + 8 ≤ 2 ^ 64)
+      (hd : q.toNat + 8 ≤ p.toNat ∨ p.toNat + 8 ≤ q.toNat) :
+      (s.writeU64 p v).readU64 q = s.readU64 q :=
+    readU64_writeU64_disjoint_span _ _ _ _ hp hq (by unfold spansDisjoint
+                                                     omega)
+  have skip8 {s : SvmState} {p q v : UInt64} (hp : p.toNat + 8 < 2 ^ 64)
+      (hd : q.toNat < p.toNat ∨ p.toNat + 8 ≤ q.toNat) :
+      (s.writeU64 p v).readU8 q = s.readU8 q :=
+    readU8_eq_of_mem_agree (fun x hx => CPI.mem_writeU64_outside_nat _ _ _ _ hp (by
+      unfold inSpanNat at hx
+      omega))
+  dsimp only
+  unfold settleWrites
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, readU64_writeU64_same' _ _ _, ?_⟩
+  · rw [skip8 (by omega) (by omega), skip8 (by omega) (by omega), skip8 (by omega) (by omega),
+      skip8 (by omega) (by omega), skip8 (by omega) (by omega), skip8 (by omega) (by omega),
+      skip8 (by omega) (by omega), readU8_writeU8_same]
+  · rw [skip64 (by omega) (by omega) (by omega), skip64 (by omega) (by omega) (by omega),
+      skip64 (by omega) (by omega) (by omega), skip64 (by omega) (by omega) (by omega),
+      skip64 (by omega) (by omega) (by omega), skip64 (by omega) (by omega) (by omega),
+      readU64_writeU64_same']
+  · rw [skip64 (by omega) (by omega) (by omega), skip64 (by omega) (by omega) (by omega),
+      skip64 (by omega) (by omega) (by omega), skip64 (by omega) (by omega) (by omega),
+      skip64 (by omega) (by omega) (by omega), readU64_writeU64_same']
+  · rw [skip64 (by omega) (by omega) (by omega), skip64 (by omega) (by omega) (by omega),
+      skip64 (by omega) (by omega) (by omega), skip64 (by omega) (by omega) (by omega),
+      readU64_writeU64_same']
+  · rw [skip64 (by omega) (by omega) (by omega), skip64 (by omega) (by omega) (by omega),
+      skip64 (by omega) (by omega) (by omega), readU64_writeU64_same']
+  · rw [skip64 (by omega) (by omega) (by omega), skip64 (by omega) (by omega) (by omega),
+      readU64_writeU64_same']
+  · rw [skip64 (by omega) (by omega) (by omega), readU64_writeU64_same']
+  · intro off hFit hNe4 hNe72
+    have hOff : (ep.dataPtr + off).toNat = ep.dataPtr.toNat + off.toNat := u64_add_toNat_noWrap (by omega)
+    rw [skip64 (by omega) (by omega) (by omega), skip64 (by omega) (by omega) (by omega),
+      skip64 (by omega) (by omega) (by omega), skip64 (by omega) (by omega) (by omega),
+      skip64 (by omega) (by omega) (by omega), skip64 (by omega) (by omega) (by omega),
+      skip64 (by omega) (by omega) (by omega)]
+    exact readU64_eq_of_mem_agree (by omega) fun x hx =>
+      mem_writeU8_outside _ _ _ _ (by unfold inSpanNat at hx
+                                      unfold inSpan
+                                      omega)
+
 /-- Component 1 of `settlePost_of_writes`. -/
 theorem settlePostSettled (cfg ep esc tm tp au sink : AccountView)
     (G : GeoS cfg ep au esc tm tp sink) (t z1 : SvmState)
     (qPot qp tot _virt r : UInt64) :
-    (settleWrites cfg ep t z1 qPot qp tot r).readU8 (ep.dataPtr + EpochOff.settled) = 1 := by
-  have hdp := settleDpFacts cfg ep au esc tm tp sink G
-  obtain ⟨o0, o1, o2, o3, o4, o5, hi, nw⟩ := G
-  have cSet : EpochOff.settled.toNat = 4 := rfl
-  have cQp : EpochOff.quotePaid.toNat = 72 := rfl
-  have cCQ : EpochOff.claimedQuote.toNat = 96 := rfl
-  have cCB : EpochOff.claimedBids.toNat = 104 := rfl
-  have cRate : RewOff.reserveRateE6.toNat = 344 := rfl
-  have cAct : RewOff.activeQuote.toNat = 360 := rfl
-  have cRoll : RewOff.rolloverQuote.toNat = 368 := rfl
-  have cPend : RewOff.pendingClaims.toNat = 376 := rfl
-  have cTotQ : RewOff.totalQuoteSpent.toNat = 384 := rfl
-  have cTotB : RewOff.totalTargetBurned.toNat = 392 := rfl
-  have h8n : (8 : UInt64).toNat = 8 := rfl
-  have dEp := hdp.dEp
-  have dCfg := hdp.dCfg
-  have dSet := hdp.dSet
-  have dQp := hdp.dQp
-  have dCQ := hdp.dCQ
-  have dCB := hdp.dCB
-  have dRate := hdp.dRate
-  have dAct := hdp.dAct
-  have dRoll := hdp.dRoll
-  have dPend := hdp.dPend
-  have dTotQ := hdp.dTotQ
-  have dTotB := hdp.dTotB
-  unfold settleWrites
-  rw [readU8_eq_of_mem_agree (fun x hx => CPI.mem_writeU64_outside_nat _ _ _ _
-      (by omega) (by
-        unfold inSpanNat at hx
-        omega)),
-    readU8_eq_of_mem_agree (fun x hx => CPI.mem_writeU64_outside_nat _ _ _ _
-      (by omega) (by
-        unfold inSpanNat at hx
-        omega)),
-    readU8_eq_of_mem_agree (fun x hx => CPI.mem_writeU64_outside_nat _ _ _ _
-      (by omega) (by
-        unfold inSpanNat at hx
-        omega)),
-    readU8_eq_of_mem_agree (fun x hx => CPI.mem_writeU64_outside_nat _ _ _ _
-      (by omega) (by
-        unfold inSpanNat at hx
-        omega)),
-    readU8_eq_of_mem_agree (fun x hx => CPI.mem_writeU64_outside_nat _ _ _ _
-      (by omega) (by
-        unfold inSpanNat at hx
-        omega)),
-    readU8_eq_of_mem_agree (fun x hx => CPI.mem_writeU64_outside_nat _ _ _ _
-      (by omega) (by
-        unfold inSpanNat at hx
-        omega)),
-    readU8_eq_of_mem_agree (fun x hx => CPI.mem_writeU64_outside_nat _ _ _ _
-      (by omega) (by
-        unfold inSpanNat at hx
-        omega)),
-    readU8_writeU8_same]
+    (settleWrites cfg ep t z1 qPot qp tot r).readU8 (ep.dataPtr + EpochOff.settled) = 1 :=
+  (settleWrites_readbacks cfg ep esc tm tp au sink G t z1 qPot qp tot r).1
 
 /-- Component 2 of `settlePost_of_writes`. -/
 theorem settlePostQuotePaid (cfg ep esc tm tp au sink : AccountView)
@@ -1171,111 +1039,14 @@ theorem settlePostQuotePaid (cfg ep esc tm tp au sink : AccountView)
     epochQuotePaidNat (t.readU64 (ep.dataPtr + EpochOff.quotePot)).toNat
         (t.readU64 (ep.dataPtr + EpochOff.totalBids)).toNat
         (t.readU64 (ep.dataPtr + EpochOff.virtBids)).toNat := by
-  have hdp := settleDpFacts cfg ep au esc tm tp sink G
-  obtain ⟨o0, o1, o2, o3, o4, o5, hi, nw⟩ := G
-  have cSet : EpochOff.settled.toNat = 4 := rfl
-  have cQp : EpochOff.quotePaid.toNat = 72 := rfl
-  have cCQ : EpochOff.claimedQuote.toNat = 96 := rfl
-  have cCB : EpochOff.claimedBids.toNat = 104 := rfl
-  have cRate : RewOff.reserveRateE6.toNat = 344 := rfl
-  have cAct : RewOff.activeQuote.toNat = 360 := rfl
-  have cRoll : RewOff.rolloverQuote.toNat = 368 := rfl
-  have cPend : RewOff.pendingClaims.toNat = 376 := rfl
-  have cTotQ : RewOff.totalQuoteSpent.toNat = 384 := rfl
-  have cTotB : RewOff.totalTargetBurned.toNat = 392 := rfl
-  have h8n : (8 : UInt64).toNat = 8 := rfl
-  have dEp := hdp.dEp
-  have dCfg := hdp.dCfg
-  have dSet := hdp.dSet
-  have dQp := hdp.dQp
-  have dCQ := hdp.dCQ
-  have dCB := hdp.dCB
-  have dRate := hdp.dRate
-  have dAct := hdp.dAct
-  have dRoll := hdp.dRoll
-  have dPend := hdp.dPend
-  have dTotQ := hdp.dTotQ
-  have dTotB := hdp.dTotB
-  unfold settleWrites
-  rw [readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega)
-      (by
-        unfold spansDisjoint
-        omega),
-    readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega)
-      (by
-        unfold spansDisjoint
-        omega),
-    readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega)
-      (by
-        unfold spansDisjoint
-        omega),
-    readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega)
-      (by
-        unfold spansDisjoint
-        omega),
-    readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega)
-      (by
-        unfold spansDisjoint
-        omega),
-    readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega)
-      (by
-        unfold spansDisjoint
-        omega),
-    readU64_writeU64_same']
-  exact hqp
+  rw [(settleWrites_readbacks cfg ep esc tm tp au sink G t z1 qPot qp tot r).2.1, hqp]
 
 /-- Component 3 of `settlePost_of_writes`. -/
 theorem settlePostActive (cfg ep esc tm tp au sink : AccountView)
     (G : GeoS cfg ep au esc tm tp sink) (t z1 : SvmState)
     (qPot qp tot _virt r : UInt64) :
     ((settleWrites cfg ep t z1 qPot qp tot r).readU64 (cfg.dataPtr + RewOff.activeQuote)).toNat = 0 := by
-  have hdp := settleDpFacts cfg ep au esc tm tp sink G
-  obtain ⟨o0, o1, o2, o3, o4, o5, hi, nw⟩ := G
-  have cSet : EpochOff.settled.toNat = 4 := rfl
-  have cQp : EpochOff.quotePaid.toNat = 72 := rfl
-  have cCQ : EpochOff.claimedQuote.toNat = 96 := rfl
-  have cCB : EpochOff.claimedBids.toNat = 104 := rfl
-  have cRate : RewOff.reserveRateE6.toNat = 344 := rfl
-  have cAct : RewOff.activeQuote.toNat = 360 := rfl
-  have cRoll : RewOff.rolloverQuote.toNat = 368 := rfl
-  have cPend : RewOff.pendingClaims.toNat = 376 := rfl
-  have cTotQ : RewOff.totalQuoteSpent.toNat = 384 := rfl
-  have cTotB : RewOff.totalTargetBurned.toNat = 392 := rfl
-  have h8n : (8 : UInt64).toNat = 8 := rfl
-  have dEp := hdp.dEp
-  have dCfg := hdp.dCfg
-  have dSet := hdp.dSet
-  have dQp := hdp.dQp
-  have dCQ := hdp.dCQ
-  have dCB := hdp.dCB
-  have dRate := hdp.dRate
-  have dAct := hdp.dAct
-  have dRoll := hdp.dRoll
-  have dPend := hdp.dPend
-  have dTotQ := hdp.dTotQ
-  have dTotB := hdp.dTotB
-  unfold settleWrites
-  rw [readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega)
-      (by
-        unfold spansDisjoint
-        omega),
-    readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega)
-      (by
-        unfold spansDisjoint
-        omega),
-    readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega)
-      (by
-        unfold spansDisjoint
-        omega),
-    readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega)
-      (by
-        unfold spansDisjoint
-        omega),
-    readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega)
-      (by
-        unfold spansDisjoint
-        omega),
-    readU64_writeU64_same']
+  rw [(settleWrites_readbacks cfg ep esc tm tp au sink G t z1 qPot qp tot r).2.2.1]
   rfl
 
 /-- Component 4 of `settlePost_of_writes`. -/
@@ -1295,50 +1066,8 @@ theorem settlePostRollover (cfg ep esc tm tp au sink : AccountView)
         epochQuotePaidNat (t.readU64 (ep.dataPtr + EpochOff.quotePot)).toNat
         (t.readU64 (ep.dataPtr + EpochOff.totalBids)).toNat
         (t.readU64 (ep.dataPtr + EpochOff.virtBids)).toNat) := by
-  have hdp := settleDpFacts cfg ep au esc tm tp sink G
-  obtain ⟨o0, o1, o2, o3, o4, o5, hi, nw⟩ := G
-  have cSet : EpochOff.settled.toNat = 4 := rfl
-  have cQp : EpochOff.quotePaid.toNat = 72 := rfl
-  have cCQ : EpochOff.claimedQuote.toNat = 96 := rfl
-  have cCB : EpochOff.claimedBids.toNat = 104 := rfl
-  have cRate : RewOff.reserveRateE6.toNat = 344 := rfl
-  have cAct : RewOff.activeQuote.toNat = 360 := rfl
-  have cRoll : RewOff.rolloverQuote.toNat = 368 := rfl
-  have cPend : RewOff.pendingClaims.toNat = 376 := rfl
-  have cTotQ : RewOff.totalQuoteSpent.toNat = 384 := rfl
-  have cTotB : RewOff.totalTargetBurned.toNat = 392 := rfl
-  have h8n : (8 : UInt64).toNat = 8 := rfl
-  have dEp := hdp.dEp
-  have dCfg := hdp.dCfg
-  have dSet := hdp.dSet
-  have dQp := hdp.dQp
-  have dCQ := hdp.dCQ
-  have dCB := hdp.dCB
-  have dRate := hdp.dRate
-  have dAct := hdp.dAct
-  have dRoll := hdp.dRoll
-  have dPend := hdp.dPend
-  have dTotQ := hdp.dTotQ
-  have dTotB := hdp.dTotB
-  unfold settleWrites
-  rw [readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega)
-      (by
-        unfold spansDisjoint
-        omega),
-    readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega)
-      (by
-        unfold spansDisjoint
-        omega),
-    readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega)
-      (by
-        unfold spansDisjoint
-        omega),
-    readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega)
-      (by
-        unfold spansDisjoint
-        omega),
-    readU64_writeU64_same', u64_add_toNat_noWrap hRollFit, u64_sub_toNat_noWrap hLe,
-    hQN, hqp]
+  rw [(settleWrites_readbacks cfg ep esc tm tp au sink G t z1 qPot qp tot r).2.2.2.1,
+    u64_add_toNat_noWrap hRollFit, u64_sub_toNat_noWrap hLe, hQN, hqp]
 
 /-- Component 5 of `settlePost_of_writes`. -/
 theorem settlePostPending (cfg ep esc tm tp au sink : AccountView)
@@ -1353,45 +1082,8 @@ theorem settlePostPending (cfg ep esc tm tp au sink : AccountView)
       epochQuotePaidNat (t.readU64 (ep.dataPtr + EpochOff.quotePot)).toNat
         (t.readU64 (ep.dataPtr + EpochOff.totalBids)).toNat
         (t.readU64 (ep.dataPtr + EpochOff.virtBids)).toNat := by
-  have hdp := settleDpFacts cfg ep au esc tm tp sink G
-  obtain ⟨o0, o1, o2, o3, o4, o5, hi, nw⟩ := G
-  have cSet : EpochOff.settled.toNat = 4 := rfl
-  have cQp : EpochOff.quotePaid.toNat = 72 := rfl
-  have cCQ : EpochOff.claimedQuote.toNat = 96 := rfl
-  have cCB : EpochOff.claimedBids.toNat = 104 := rfl
-  have cRate : RewOff.reserveRateE6.toNat = 344 := rfl
-  have cAct : RewOff.activeQuote.toNat = 360 := rfl
-  have cRoll : RewOff.rolloverQuote.toNat = 368 := rfl
-  have cPend : RewOff.pendingClaims.toNat = 376 := rfl
-  have cTotQ : RewOff.totalQuoteSpent.toNat = 384 := rfl
-  have cTotB : RewOff.totalTargetBurned.toNat = 392 := rfl
-  have h8n : (8 : UInt64).toNat = 8 := rfl
-  have dEp := hdp.dEp
-  have dCfg := hdp.dCfg
-  have dSet := hdp.dSet
-  have dQp := hdp.dQp
-  have dCQ := hdp.dCQ
-  have dCB := hdp.dCB
-  have dRate := hdp.dRate
-  have dAct := hdp.dAct
-  have dRoll := hdp.dRoll
-  have dPend := hdp.dPend
-  have dTotQ := hdp.dTotQ
-  have dTotB := hdp.dTotB
-  unfold settleWrites
-  rw [readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega)
-      (by
-        unfold spansDisjoint
-        omega),
-    readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega)
-      (by
-        unfold spansDisjoint
-        omega),
-    readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega)
-      (by
-        unfold spansDisjoint
-        omega),
-    readU64_writeU64_same', u64_add_toNat_noWrap pendFit, hqp]
+  rw [(settleWrites_readbacks cfg ep esc tm tp au sink G t z1 qPot qp tot r).2.2.2.2.1,
+    u64_add_toNat_noWrap pendFit, hqp]
 
 /-- Component 6 of `settlePost_of_writes`. -/
 theorem settlePostTotQ (cfg ep esc tm tp au sink : AccountView)
@@ -1405,41 +1097,8 @@ theorem settlePostTotQ (cfg ep esc tm tp au sink : AccountView)
       epochQuotePaidNat (t.readU64 (ep.dataPtr + EpochOff.quotePot)).toNat
         (t.readU64 (ep.dataPtr + EpochOff.totalBids)).toNat
         (t.readU64 (ep.dataPtr + EpochOff.virtBids)).toNat) := by
-  have hdp := settleDpFacts cfg ep au esc tm tp sink G
-  obtain ⟨o0, o1, o2, o3, o4, o5, hi, nw⟩ := G
-  have cSet : EpochOff.settled.toNat = 4 := rfl
-  have cQp : EpochOff.quotePaid.toNat = 72 := rfl
-  have cCQ : EpochOff.claimedQuote.toNat = 96 := rfl
-  have cCB : EpochOff.claimedBids.toNat = 104 := rfl
-  have cRate : RewOff.reserveRateE6.toNat = 344 := rfl
-  have cAct : RewOff.activeQuote.toNat = 360 := rfl
-  have cRoll : RewOff.rolloverQuote.toNat = 368 := rfl
-  have cPend : RewOff.pendingClaims.toNat = 376 := rfl
-  have cTotQ : RewOff.totalQuoteSpent.toNat = 384 := rfl
-  have cTotB : RewOff.totalTargetBurned.toNat = 392 := rfl
-  have h8n : (8 : UInt64).toNat = 8 := rfl
-  have dEp := hdp.dEp
-  have dCfg := hdp.dCfg
-  have dSet := hdp.dSet
-  have dQp := hdp.dQp
-  have dCQ := hdp.dCQ
-  have dCB := hdp.dCB
-  have dRate := hdp.dRate
-  have dAct := hdp.dAct
-  have dRoll := hdp.dRoll
-  have dPend := hdp.dPend
-  have dTotQ := hdp.dTotQ
-  have dTotB := hdp.dTotB
-  unfold settleWrites
-  rw [readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega)
-      (by
-        unfold spansDisjoint
-        omega),
-    readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega)
-      (by
-        unfold spansDisjoint
-        omega),
-    readU64_writeU64_same', satAdd64_toNat, hqp]
+  rw [(settleWrites_readbacks cfg ep esc tm tp au sink G t z1 qPot qp tot r).2.2.2.2.2.1,
+    satAdd64_toNat, hqp]
 
 /-- Component 7 of `settlePost_of_writes`. -/
 theorem settlePostTotB (cfg ep esc tm tp au sink : AccountView)
@@ -1449,37 +1108,8 @@ theorem settlePostTotB (cfg ep esc tm tp au sink : AccountView)
     ((settleWrites cfg ep t z1 qPot qp tot r).readU64 (cfg.dataPtr + RewOff.totalTargetBurned)).toNat =
     min (2 ^ 64 - 1) ((t.readU64 (cfg.dataPtr + RewOff.totalTargetBurned)).toNat +
       (t.readU64 (ep.dataPtr + EpochOff.totalBids)).toNat) := by
-  have hdp := settleDpFacts cfg ep au esc tm tp sink G
-  obtain ⟨o0, o1, o2, o3, o4, o5, hi, nw⟩ := G
-  have cSet : EpochOff.settled.toNat = 4 := rfl
-  have cQp : EpochOff.quotePaid.toNat = 72 := rfl
-  have cCQ : EpochOff.claimedQuote.toNat = 96 := rfl
-  have cCB : EpochOff.claimedBids.toNat = 104 := rfl
-  have cRate : RewOff.reserveRateE6.toNat = 344 := rfl
-  have cAct : RewOff.activeQuote.toNat = 360 := rfl
-  have cRoll : RewOff.rolloverQuote.toNat = 368 := rfl
-  have cPend : RewOff.pendingClaims.toNat = 376 := rfl
-  have cTotQ : RewOff.totalQuoteSpent.toNat = 384 := rfl
-  have cTotB : RewOff.totalTargetBurned.toNat = 392 := rfl
-  have h8n : (8 : UInt64).toNat = 8 := rfl
-  have dEp := hdp.dEp
-  have dCfg := hdp.dCfg
-  have dSet := hdp.dSet
-  have dQp := hdp.dQp
-  have dCQ := hdp.dCQ
-  have dCB := hdp.dCB
-  have dRate := hdp.dRate
-  have dAct := hdp.dAct
-  have dRoll := hdp.dRoll
-  have dPend := hdp.dPend
-  have dTotQ := hdp.dTotQ
-  have dTotB := hdp.dTotB
-  unfold settleWrites
-  rw [readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega)
-      (by
-        unfold spansDisjoint
-        omega),
-    readU64_writeU64_same', satAdd64_toNat, hTN]
+  rw [(settleWrites_readbacks cfg ep esc tm tp au sink G t z1 qPot qp tot r).2.2.2.2.2.2.1,
+    satAdd64_toNat, hTN]
 
 /-- Component 8 of `settlePost_of_writes`. -/
 theorem settlePostRate (cfg ep esc tm tp au sink : AccountView)
@@ -1495,33 +1125,27 @@ theorem settlePostRate (cfg ep esc tm tp au sink : AccountView)
       (t.readU64 (ep.dataPtr + EpochOff.quotePot)).toNat
       (t.readU64 (ep.dataPtr + EpochOff.totalBids)).toNat
       (t.readU64 (ep.dataPtr + EpochOff.virtBids)).toNat := by
+  rw [(settleWrites_readbacks cfg ep esc tm tp au sink G t z1 qPot qp tot r).2.2.2.2.2.2.2.1,
+    hrNat, hQN, hTN, hVN]
+
+theorem settlePostEpWord (cfg ep esc tm tp au sink : AccountView)
+    (G : GeoS cfg ep au esc tm tp sink) (t z1 : SvmState) (W : Ptr → Prop)
+    (qPot qp tot r off : UInt64) (hFit : off.toNat + 8 ≤ 112)
+    (hNe4 : off.toNat + 8 ≤ 4 ∨ 5 ≤ off.toNat) (hNe72 : off.toNat + 8 ≤ 72 ∨ 80 ≤ off.toNat)
+    (hFrW1 : FrW t z1 (fun x => W x ∨ x.toNat < STACK_MEM_HI.toNat))
+    (hWep : ∀ x, Sp ep.dataPtr 112 x → ¬ W x) :
+    (settleWrites cfg ep t z1 qPot qp tot r).readU64 (ep.dataPtr + off) = t.readU64 (ep.dataPtr + off) := by
   have hdp := settleDpFacts cfg ep au esc tm tp sink G
+  have hrb := (settleWrites_readbacks cfg ep esc tm tp au sink G t z1 qPot qp tot r).2.2.2.2.2.2.2.2
   obtain ⟨o0, o1, o2, o3, o4, o5, hi, nw⟩ := G
-  have cSet : EpochOff.settled.toNat = 4 := rfl
-  have cQp : EpochOff.quotePaid.toNat = 72 := rfl
-  have cCQ : EpochOff.claimedQuote.toNat = 96 := rfl
-  have cCB : EpochOff.claimedBids.toNat = 104 := rfl
-  have cRate : RewOff.reserveRateE6.toNat = 344 := rfl
-  have cAct : RewOff.activeQuote.toNat = 360 := rfl
-  have cRoll : RewOff.rolloverQuote.toNat = 368 := rfl
-  have cPend : RewOff.pendingClaims.toNat = 376 := rfl
-  have cTotQ : RewOff.totalQuoteSpent.toNat = 384 := rfl
-  have cTotB : RewOff.totalTargetBurned.toNat = 392 := rfl
-  have h8n : (8 : UInt64).toNat = 8 := rfl
   have dEp := hdp.dEp
-  have dCfg := hdp.dCfg
-  have dSet := hdp.dSet
-  have dQp := hdp.dQp
-  have dCQ := hdp.dCQ
-  have dCB := hdp.dCB
-  have dRate := hdp.dRate
-  have dAct := hdp.dAct
-  have dRoll := hdp.dRoll
-  have dPend := hdp.dPend
-  have dTotQ := hdp.dTotQ
-  have dTotB := hdp.dTotB
-  unfold settleWrites
-  rw [readU64_writeU64_same', hrNat, hQN, hTN, hVN]
+  have hOff : (ep.dataPtr + off).toNat = ep.dataPtr.toNat + off.toNat := u64_add_toNat_noWrap (by omega)
+  rw [hrb off hFit hNe4 hNe72]
+  exact hFrW1.rd64 _ (by omega) fun x hx h => h.elim
+    (hWep x (by unfold Sp at hx ⊢
+                omega))
+    (by unfold Sp at hx
+        omega)
 
 /-- Component 9 of `settlePost_of_writes`. -/
 theorem settlePostClaimedQ (cfg ep esc tm tp au sink : AccountView)
@@ -1530,78 +1154,9 @@ theorem settlePostClaimedQ (cfg ep esc tm tp au sink : AccountView)
     (hFrW1 : FrW t z1 (fun x => W x ∨ x.toNat < STACK_MEM_HI.toNat))
     (hWep : ∀ x, Sp ep.dataPtr 112 x → ¬ W x) :
     (settleWrites cfg ep t z1 qPot qp tot r).readU64 (ep.dataPtr + EpochOff.claimedQuote) =
-    t.readU64 (ep.dataPtr + EpochOff.claimedQuote) := by
-  have hdp := settleDpFacts cfg ep au esc tm tp sink G
-  obtain ⟨o0, o1, o2, o3, o4, o5, hi, nw⟩ := G
-  have cSet : EpochOff.settled.toNat = 4 := rfl
-  have cQp : EpochOff.quotePaid.toNat = 72 := rfl
-  have cCQ : EpochOff.claimedQuote.toNat = 96 := rfl
-  have cCB : EpochOff.claimedBids.toNat = 104 := rfl
-  have cRate : RewOff.reserveRateE6.toNat = 344 := rfl
-  have cAct : RewOff.activeQuote.toNat = 360 := rfl
-  have cRoll : RewOff.rolloverQuote.toNat = 368 := rfl
-  have cPend : RewOff.pendingClaims.toNat = 376 := rfl
-  have cTotQ : RewOff.totalQuoteSpent.toNat = 384 := rfl
-  have cTotB : RewOff.totalTargetBurned.toNat = 392 := rfl
-  have h8n : (8 : UInt64).toNat = 8 := rfl
-  have h1n : (1 : UInt64).toNat = 1 := rfl
-  have dEp := hdp.dEp
-  have dCfg := hdp.dCfg
-  have dSet := hdp.dSet
-  have dQp := hdp.dQp
-  have dCQ := hdp.dCQ
-  have dCB := hdp.dCB
-  have dRate := hdp.dRate
-  have dAct := hdp.dAct
-  have dRoll := hdp.dRoll
-  have dPend := hdp.dPend
-  have dTotQ := hdp.dTotQ
-  have dTotB := hdp.dTotB
-  unfold settleWrites
-  have h8eq : (z1.writeU8 (ep.dataPtr + EpochOff.settled) 1).readU64
-      (ep.dataPtr + EpochOff.claimedQuote) =
-      z1.readU64 (ep.dataPtr + EpochOff.claimedQuote) :=
-    readU64_eq_of_mem_agree (by omega) fun x hx =>
-      mem_writeU8_outside _ _ _ _ (by
-        unfold inSpanNat at hx
-        unfold inSpan
-        omega)
-  rw [readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega)
-      (by
-        unfold spansDisjoint
-        omega),
-    readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega)
-      (by
-        unfold spansDisjoint
-        omega),
-    readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega)
-      (by
-        unfold spansDisjoint
-        omega),
-    readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega)
-      (by
-        unfold spansDisjoint
-        omega),
-    readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega)
-      (by
-        unfold spansDisjoint
-        omega),
-    readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega)
-      (by
-        unfold spansDisjoint
-        omega),
-    readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega)
-      (by
-        unfold spansDisjoint
-        omega),
-    h8eq]
-  exact hFrW1.rd64 _ (by omega) (by
-    intro x hx h
-    rcases h with h | h
-    · exact hWep x (by unfold Sp at hx ⊢
-                       omega) h
-    · unfold Sp at hx
-      omega)
+    t.readU64 (ep.dataPtr + EpochOff.claimedQuote) :=
+  settlePostEpWord cfg ep esc tm tp au sink G t z1 W qPot qp tot r EpochOff.claimedQuote
+    (by decide) (by decide) (by decide) hFrW1 hWep
 
 /-- Component 10 of `settlePost_of_writes`. -/
 theorem settlePostClaimedB (cfg ep esc tm tp au sink : AccountView)
@@ -1610,78 +1165,9 @@ theorem settlePostClaimedB (cfg ep esc tm tp au sink : AccountView)
     (hFrW1 : FrW t z1 (fun x => W x ∨ x.toNat < STACK_MEM_HI.toNat))
     (hWep : ∀ x, Sp ep.dataPtr 112 x → ¬ W x) :
     (settleWrites cfg ep t z1 qPot qp tot r).readU64 (ep.dataPtr + EpochOff.claimedBids) =
-    t.readU64 (ep.dataPtr + EpochOff.claimedBids) := by
-  have hdp := settleDpFacts cfg ep au esc tm tp sink G
-  obtain ⟨o0, o1, o2, o3, o4, o5, hi, nw⟩ := G
-  have cSet : EpochOff.settled.toNat = 4 := rfl
-  have cQp : EpochOff.quotePaid.toNat = 72 := rfl
-  have cCQ : EpochOff.claimedQuote.toNat = 96 := rfl
-  have cCB : EpochOff.claimedBids.toNat = 104 := rfl
-  have cRate : RewOff.reserveRateE6.toNat = 344 := rfl
-  have cAct : RewOff.activeQuote.toNat = 360 := rfl
-  have cRoll : RewOff.rolloverQuote.toNat = 368 := rfl
-  have cPend : RewOff.pendingClaims.toNat = 376 := rfl
-  have cTotQ : RewOff.totalQuoteSpent.toNat = 384 := rfl
-  have cTotB : RewOff.totalTargetBurned.toNat = 392 := rfl
-  have h8n : (8 : UInt64).toNat = 8 := rfl
-  have h1n : (1 : UInt64).toNat = 1 := rfl
-  have dEp := hdp.dEp
-  have dCfg := hdp.dCfg
-  have dSet := hdp.dSet
-  have dQp := hdp.dQp
-  have dCQ := hdp.dCQ
-  have dCB := hdp.dCB
-  have dRate := hdp.dRate
-  have dAct := hdp.dAct
-  have dRoll := hdp.dRoll
-  have dPend := hdp.dPend
-  have dTotQ := hdp.dTotQ
-  have dTotB := hdp.dTotB
-  unfold settleWrites
-  have h8eq : (z1.writeU8 (ep.dataPtr + EpochOff.settled) 1).readU64
-      (ep.dataPtr + EpochOff.claimedBids) =
-      z1.readU64 (ep.dataPtr + EpochOff.claimedBids) :=
-    readU64_eq_of_mem_agree (by omega) fun x hx =>
-      mem_writeU8_outside _ _ _ _ (by
-        unfold inSpanNat at hx
-        unfold inSpan
-        omega)
-  rw [readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega)
-      (by
-        unfold spansDisjoint
-        omega),
-    readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega)
-      (by
-        unfold spansDisjoint
-        omega),
-    readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega)
-      (by
-        unfold spansDisjoint
-        omega),
-    readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega)
-      (by
-        unfold spansDisjoint
-        omega),
-    readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega)
-      (by
-        unfold spansDisjoint
-        omega),
-    readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega)
-      (by
-        unfold spansDisjoint
-        omega),
-    readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega)
-      (by
-        unfold spansDisjoint
-        omega),
-    h8eq]
-  exact hFrW1.rd64 _ (by omega) (by
-    intro x hx h
-    rcases h with h | h
-    · exact hWep x (by unfold Sp at hx ⊢
-                       omega) h
-    · unfold Sp at hx
-      omega)
+    t.readU64 (ep.dataPtr + EpochOff.claimedBids) :=
+  settlePostEpWord cfg ep esc tm tp au sink G t z1 W qPot qp tot r EpochOff.claimedBids
+    (by decide) (by decide) (by decide) hFrW1 hWep
 
 /-- Component 11 of `settlePost_of_writes`. -/
 theorem settlePostFrame (cfg ep esc tm tp au sink : AccountView)
@@ -1690,32 +1176,7 @@ theorem settlePostFrame (cfg ep esc tm tp au sink : AccountView)
     (hFrFin : ∀ x, ¬ Wsettle cfg ep esc tm sink x →
       (settleWrites cfg ep t z1 qPot qp tot r).mem x = t.mem x) :
     ∀ x, ¬ Wsettle cfg ep esc tm sink x → (settleWrites cfg ep t z1 qPot qp tot r).mem x = t.mem x := by
-  have hdp := settleDpFacts cfg ep au esc tm tp sink G
-  obtain ⟨o0, o1, o2, o3, o4, o5, hi, nw⟩ := G
-  have cSet : EpochOff.settled.toNat = 4 := rfl
-  have cQp : EpochOff.quotePaid.toNat = 72 := rfl
-  have cCQ : EpochOff.claimedQuote.toNat = 96 := rfl
-  have cCB : EpochOff.claimedBids.toNat = 104 := rfl
-  have cRate : RewOff.reserveRateE6.toNat = 344 := rfl
-  have cAct : RewOff.activeQuote.toNat = 360 := rfl
-  have cRoll : RewOff.rolloverQuote.toNat = 368 := rfl
-  have cPend : RewOff.pendingClaims.toNat = 376 := rfl
-  have cTotQ : RewOff.totalQuoteSpent.toNat = 384 := rfl
-  have cTotB : RewOff.totalTargetBurned.toNat = 392 := rfl
-  have h8n : (8 : UInt64).toNat = 8 := rfl
-  have dEp := hdp.dEp
-  have dCfg := hdp.dCfg
-  have dSet := hdp.dSet
-  have dQp := hdp.dQp
-  have dCQ := hdp.dCQ
-  have dCB := hdp.dCB
-  have dRate := hdp.dRate
-  have dAct := hdp.dAct
-  have dRoll := hdp.dRoll
-  have dPend := hdp.dPend
-  have dTotQ := hdp.dTotQ
-  have dTotB := hdp.dTotB
-  unfold settleWrites
+  let _ := G
   exact hFrFin
 
 /-- The exact `SettlePost` holds at the explicit settle store sequence. -/
@@ -1788,98 +1249,24 @@ theorem settleRdFacts {cfg ep au esc tm tp sink : AccountView} {t z4 : SvmState}
         t.readU64 (cfg.dataPtr + RewOff.totalTargetBurned) := by
   have hdp := settleDpFacts cfg ep au esc tm tp sink G
   obtain ⟨o0, o1, o2, o3, o4, o5, hi, nw⟩ := G
-  have cSet : EpochOff.settled.toNat = 4 := rfl
-  have cQp : EpochOff.quotePaid.toNat = 72 := rfl
-  have cCQ : EpochOff.claimedQuote.toNat = 96 := rfl
-  have cCB : EpochOff.claimedBids.toNat = 104 := rfl
-  have cRate : RewOff.reserveRateE6.toNat = 344 := rfl
-  have cAct : RewOff.activeQuote.toNat = 360 := rfl
-  have cRoll : RewOff.rolloverQuote.toNat = 368 := rfl
-  have cPend : RewOff.pendingClaims.toNat = 376 := rfl
-  have cTotQ : RewOff.totalQuoteSpent.toNat = 384 := rfl
-  have cTotB : RewOff.totalTargetBurned.toNat = 392 := rfl
-  have h8n : (8 : UInt64).toNat = 8 := rfl
   have dEp := hdp.dEp
   have dCfg := hdp.dCfg
-  have dSet := hdp.dSet
-  have dQp := hdp.dQp
-  have dCQ := hdp.dCQ
-  have dCB := hdp.dCB
-  have dRate := hdp.dRate
-  have dAct := hdp.dAct
-  have dRoll := hdp.dRoll
-  have dPend := hdp.dPend
-  have dTotQ := hdp.dTotQ
-  have dTotB := hdp.dTotB
-  have hRdRoll :
-      z4.readU64
-      (cfg.dataPtr + RewOff.rolloverQuote) =
-      t.readU64 (cfg.dataPtr + RewOff.rolloverQuote) :=
-    I3.rd64 _ (by omega) (by
-      intro x hx hWx
+  have dSet : (ep.dataPtr + EpochOff.settled).toNat = ep.toNat + 88 + 4 := hdp.dSet
+  have dQp : (ep.dataPtr + EpochOff.quotePaid).toNat = ep.toNat + 88 + 72 := hdp.dQp
+  have dAct : (cfg.dataPtr + RewOff.activeQuote).toNat = cfg.toNat + 88 + 360 := hdp.dAct
+  have rd (off : UInt64) (h1 : 368 ≤ off.toNat) (h2 : off.toNat + 8 ≤ 400) :
+      z4.readU64 (cfg.dataPtr + off) = t.readU64 (cfg.dataPtr + off) := by
+    have hO := dp_add cfg off (by omega)
+    exact I3.rd64 _ (by omega) fun x hx hWx => by
       rcases hWx with ((((h | h) | h) | h) | h)
       · exact hWcfg x (by unfold Sp at hx ⊢
                           omega) h
-      · unfold Sp at hx
+      all_goals
+        unfold Sp at hx
+        try unfold Sp at h
         omega
-      · unfold Sp at hx h
-        omega
-      · unfold Sp at hx h
-        omega
-      · unfold Sp at hx h
-        omega)
-  have hRdPend :
-      z4.readU64
-      (cfg.dataPtr + RewOff.pendingClaims) =
-      t.readU64 (cfg.dataPtr + RewOff.pendingClaims) :=
-    I3.rd64 _ (by omega) (by
-      intro x hx hWx
-      rcases hWx with ((((h | h) | h) | h) | h)
-      · exact hWcfg x (by unfold Sp at hx ⊢
-                          omega) h
-      · unfold Sp at hx
-        omega
-      · unfold Sp at hx h
-        omega
-      · unfold Sp at hx h
-        omega
-      · unfold Sp at hx h
-        omega)
-  have hRdTotQ :
-      z4.readU64
-      (cfg.dataPtr + RewOff.totalQuoteSpent) =
-      t.readU64 (cfg.dataPtr + RewOff.totalQuoteSpent) :=
-    I3.rd64 _ (by omega) (by
-      intro x hx hWx
-      rcases hWx with ((((h | h) | h) | h) | h)
-      · exact hWcfg x (by unfold Sp at hx ⊢
-                          omega) h
-      · unfold Sp at hx
-        omega
-      · unfold Sp at hx h
-        omega
-      · unfold Sp at hx h
-        omega
-      · unfold Sp at hx h
-        omega)
-  have hRdTotB :
-      z4.readU64
-      (cfg.dataPtr + RewOff.totalTargetBurned) =
-      t.readU64 (cfg.dataPtr + RewOff.totalTargetBurned) :=
-    I3.rd64 _ (by omega) (by
-      intro x hx hWx
-      rcases hWx with ((((h | h) | h) | h) | h)
-      · exact hWcfg x (by unfold Sp at hx ⊢
-                          omega) h
-      · unfold Sp at hx
-        omega
-      · unfold Sp at hx h
-        omega
-      · unfold Sp at hx h
-        omega
-      · unfold Sp at hx h
-        omega)
-  exact ⟨hRdRoll, hRdPend, hRdTotQ, hRdTotB⟩
+  exact ⟨rd _ (by decide) (by decide), rd _ (by decide) (by decide),
+    rd _ (by decide) (by decide), rd _ (by decide) (by decide)⟩
 
 /-- The eight settle stores touch only the settle write footprint: outside
 `Wsettle` the final state agrees with the entry state. -/
@@ -1898,58 +1285,27 @@ theorem settleFinalFrame {cfg ep au esc tm tp sink : AccountView} {t z9 : SvmSta
     ∀ x, ¬ Wsettle cfg ep esc tm sink x → z9.mem x = t.mem x := by
   have hdp := settleDpFacts cfg ep au esc tm tp sink G
   obtain ⟨o0, o1, o2, o3, o4, o5, hi, nw⟩ := G
-  have cSet : EpochOff.settled.toNat = 4 := rfl
-  have cQp : EpochOff.quotePaid.toNat = 72 := rfl
-  have cCQ : EpochOff.claimedQuote.toNat = 96 := rfl
-  have cCB : EpochOff.claimedBids.toNat = 104 := rfl
-  have cRate : RewOff.reserveRateE6.toNat = 344 := rfl
-  have cAct : RewOff.activeQuote.toNat = 360 := rfl
-  have cRoll : RewOff.rolloverQuote.toNat = 368 := rfl
-  have cPend : RewOff.pendingClaims.toNat = 376 := rfl
-  have cTotQ : RewOff.totalQuoteSpent.toNat = 384 := rfl
-  have cTotB : RewOff.totalTargetBurned.toNat = 392 := rfl
-  have h8n : (8 : UInt64).toNat = 8 := rfl
   have dEp := hdp.dEp
   have dCfg := hdp.dCfg
-  have dSet := hdp.dSet
-  have dQp := hdp.dQp
-  have dCQ := hdp.dCQ
-  have dCB := hdp.dCB
-  have dRate := hdp.dRate
-  have dAct := hdp.dAct
-  have dRoll := hdp.dRoll
-  have dPend := hdp.dPend
-  have dTotQ := hdp.dTotQ
-  have dTotB := hdp.dTotB
+  have dSet : (ep.dataPtr + EpochOff.settled).toNat = ep.toNat + 88 + 4 := hdp.dSet
+  have dQp : (ep.dataPtr + EpochOff.quotePaid).toNat = ep.toNat + 88 + 72 := hdp.dQp
+  have dRate : (cfg.dataPtr + RewOff.reserveRateE6).toNat = cfg.toNat + 88 + 344 := hdp.dRate
+  have dAct : (cfg.dataPtr + RewOff.activeQuote).toNat = cfg.toNat + 88 + 360 := hdp.dAct
+  have dRoll : (cfg.dataPtr + RewOff.rolloverQuote).toNat = cfg.toNat + 88 + 368 := hdp.dRoll
+  have dPend : (cfg.dataPtr + RewOff.pendingClaims).toNat = cfg.toNat + 88 + 376 := hdp.dPend
+  have dTotQ : (cfg.dataPtr + RewOff.totalQuoteSpent).toNat = cfg.toNat + 88 + 384 := hdp.dTotQ
+  have dTotB : (cfg.dataPtr + RewOff.totalTargetBurned).toNat = cfg.toNat + 88 + 392 := hdp.dTotB
   intro x hx
   refine I8.mono (fun x hx => ?_) x hx
   rcases hx with (((((((((h | h) | h) | h) | h) | h) | h) | h) | h) | h)
   · exact hWsub x h
   · exact Or.inl h
-  · exact Or.inr (Or.inr (Or.inl (by
-      unfold Sp at h ⊢
-      omega)))
-  · exact Or.inr (Or.inr (Or.inl (by
-      unfold Sp at h ⊢
-      omega)))
-  · exact Or.inr (Or.inl (by
-      unfold Sp at h ⊢
-      omega))
-  · exact Or.inr (Or.inl (by
-      unfold Sp at h ⊢
-      omega))
-  · exact Or.inr (Or.inl (by
-      unfold Sp at h ⊢
-      omega))
-  · exact Or.inr (Or.inl (by
-      unfold Sp at h ⊢
-      omega))
-  · exact Or.inr (Or.inl (by
-      unfold Sp at h ⊢
-      omega))
-  · exact Or.inr (Or.inl (by
-      unfold Sp at h ⊢
-      omega))
+  · exact Or.inr (Or.inr (Or.inl (by unfold Sp at h ⊢
+                                     omega)))
+  · exact Or.inr (Or.inr (Or.inl (by unfold Sp at h ⊢
+                                     omega)))
+  all_goals exact Or.inr (Or.inl (by unfold Sp at h ⊢
+                                     omega))
 
 /-- The second half of the settle tail runs to the explicit `settleWrites` state
 with the exact reserve-rate value and frame. -/
@@ -2096,9 +1452,17 @@ theorem settleTail2_run (cfg ep esc tm tp au sink : AccountView)
   · simp only [settleWrites, ← hz9, ← hz8, ← hz7, ← hz6, ← hz5, ← hz4, ← hz3, ← hz2]
   · exact settleFinalFrame ⟨o0, o1, o2, o3, o4, o5, hi, nw⟩ hWsub I8
 
-/-- The second half of the settle tail succeeds from a framed state whose cfg and epoch
-spans are untouched by the frame, producing the exact `SettlePost`. -/
-theorem settleTail2_succeeds (cfg ep esc tm tp au sink : AccountView)
+/-- Epoch fields preserved by settlement stores (`quotePot`, `virtBids`, `totalBids`, `claimed*`). -/
+abbrev PreservedEpochFieldCore (off : UInt64) : Prop :=
+  (48 ≤ off.toNat ∧ off.toNat + 8 ≤ 72) ∨ (96 ≤ off.toNat ∧ off.toNat + 8 ≤ 112)
+
+/-- `SettlePost` strengthened with preservation of every `PreservedEpochFieldCore`. -/
+def FineSettlePostCore (cfg ep esc tm sink : AccountView) (s t : SvmState) : Prop :=
+  SettlePost cfg ep esc tm sink s t ∧
+    ∀ off, PreservedEpochFieldCore off →
+      t.readU64 (ep.dataPtr + off) = s.readU64 (ep.dataPtr + off)
+
+theorem settleTail2_succeeds_fine_core (cfg ep esc tm tp au sink : AccountView)
     (epId qPot tot virt qp : UInt64) (t z : SvmState) (W : Ptr → Prop)
     (G : GeoS cfg ep au esc tm tp sink) (hFr : FrW t z W)
     (hWsub : ∀ x, W x → Wsettle cfg ep esc tm sink x)
@@ -2117,7 +1481,7 @@ theorem settleTail2_succeeds (cfg ep esc tm tp au sink : AccountView)
       (qPot.toNat - qp.toNat) < 2 ^ 64)
     (pendFit : (t.readU64 (cfg.dataPtr + RewOff.pendingClaims)).toNat + qp.toNat < 2 ^ 64) :
     ∃ u, settleTail2 cfg ep epId qPot tot virt qp z = .ok () u ∧
-      SettlePost cfg ep esc tm sink t u := by
+      FineSettlePostCore cfg ep esc tm sink t u := by
   obtain ⟨u, hrun, r, z1, rfl, hrNat, hFrW1, hFrFin⟩ :=
     settleTail2_run cfg ep esc tm tp au sink epId qPot tot virt qp t z W G hFr hWsub hWcfg
       room8 hQp hTot hVirt hqp hLe hVirt3 rollFit pendFit
@@ -2131,8 +1495,10 @@ theorem settleTail2_succeeds (cfg ep esc tm tp au sink : AccountView)
       (qPot - qp).toNat < 2 ^ 64 := by
     rw [u64_sub_toNat_noWrap hLe]
     exact rollFit
-  exact ⟨_, hrun, (settlePost_of_writes cfg ep esc tm tp au sink G t z1 W qPot qp tot virt r
-    hFrW1 hWep hLe hqp hQN hTN hVN hrNat hRollFit pendFit hFrFin).logs⟩
+  refine ⟨_, hrun, (settlePost_of_writes cfg ep esc tm tp au sink G t z1 W qPot qp tot virt r
+    hFrW1 hWep hLe hqp hQN hTN hVN hrNat hRollFit pendFit hFrFin).logs, fun off field =>
+      settlePostEpWord cfg ep esc tm tp au sink G t z1 W qPot qp tot r off
+        (by omega) (by omega) (by omega) hFrW1 hWep⟩
 
 /-- The framed read facts the sink arm guards and transfer consume, extracted
 from the sink proof: the cursor reads on `tp`, the sink-token and escrow key
@@ -2169,83 +1535,29 @@ theorem settleSink_loads (n : UInt64) (cfg ep esc tm tp au sink : AccountView)
       cfg.keyPtr.toNat + 32 < 2 ^ 64 := by
   have hdp := settleDpFacts cfg ep au esc tm tp sink G
   obtain ⟨o0, o1, o2, o3, o4, o5, hi, nw⟩ := G
-  have cSinkTok : RewOff.burnSinkTok.toNat = 264 := rfl
-  have cDec : RewOff.targetDecimals.toNat = 7 := rfl
-  have cBump : RewOff.pdaBump.toNat = 4 := rfl
-  have dTp := hdp.dTp
-  have dSink := hdp.dSink
-  have dDec := hdp.dDec
-  have dBump := hdp.dBump
-  have dSinkPk := hdp.dSinkPk
+  have dDec : (cfg.dataPtr + RewOff.targetDecimals).toNat = cfg.toNat + 88 + 7 := hdp.dDec
+  have dBump : (cfg.dataPtr + RewOff.pdaBump).toNat = cfg.toNat + 88 + 4 := hdp.dBump
+  have dSinkPk : (cfg.dataPtr + RewOff.burnSinkTok).toNat = cfg.toNat + 88 + 264 := hdp.dSinkPk
   have hKcfg := hdp.kCfg
   have hKesc := hdp.kEsc
   have hKau := hdp.kAu
   have hKsink := hdp.kSink
-  have hRdTp8 : z2.readU8 tp = t.readU8 tp :=
-    hFrW2.rd8 _ (by
-      intro x hx hWx
-      unfold Sp at hx
-      omega)
-  have hRdTp64 : z2.readU64 (tp + ABI.accDataLenOffset) =
-      t.readU64 (tp + ABI.accDataLenOffset) :=
-    hFrW2.rd64 _ (by
-      have h72 : ABI.accDataLenOffset.toNat = 80 := rfl
-      have e72 : (tp + ABI.accDataLenOffset).toNat = tp.toNat + 80 := by
-        rw [u64_add_toNat_noWrap (by omega), h72]
-      omega) (by
-      have h72 : ABI.accDataLenOffset.toNat = 80 := rfl
-      have e72 : (tp + ABI.accDataLenOffset).toNat = tp.toNat + 80 := by
-        rw [u64_add_toNat_noWrap (by omega), h72]
-      intro x hx hWx
-      unfold Sp at hx
-      omega)
-  have hRdSink8 : z2.readU8 sink = t.readU8 sink :=
-    hFrW2.rd8 sink (by
-      intro x hx hWx
-      unfold Sp at hx
-      omega)
-  have hRdSinkPk : readPubkey z2 sink.keyPtr = readPubkey t sink.keyPtr :=
-    hFrW2.rdPk sink.keyPtr (by omega) (by
-      intro x hx hWx
-      unfold Sp at hx
-      omega)
-  have hRdBurnPk : readPubkey z2 (cfg.dataPtr + RewOff.burnSinkTok) =
-      readPubkey t (cfg.dataPtr + RewOff.burnSinkTok) :=
-    hFrW2.rdPk (cfg.dataPtr + RewOff.burnSinkTok) (by omega) (by
-      intro x hx hWx
-      unfold Sp at hx
-      omega)
-  have hRdEscPk : readPubkey z2 esc.keyPtr = readPubkey t esc.keyPtr :=
-    hFrW2.rdPk esc.keyPtr (by omega) (by
-      intro x hx hWx
-      unfold Sp at hx
-      omega)
-  have hRdDec : z2.readU8 (cfg.dataPtr + RewOff.targetDecimals) =
-      t.readU8 (cfg.dataPtr + RewOff.targetDecimals) :=
-    hFrW2.rd8 _ (by
-      intro x hx hWx
-      unfold Sp at hx
-      omega)
-  have hRdCfgKey : readPubkey z2 cfg.keyPtr = readPubkey t cfg.keyPtr :=
-    hFrW2.rdPk cfg.keyPtr (by omega) (by
-      intro x hx hWx
-      unfold Sp at hx
-      omega)
-  have hRdBump : z2.readU8 (cfg.dataPtr + RewOff.pdaBump) =
-      t.readU8 (cfg.dataPtr + RewOff.pdaBump) :=
-    hFrW2.rd8 _ (by
-      intro x hx hWx
-      unfold Sp at hx
-      omega)
-  have hRdAuKey : accKey z2 au = accKey t au :=
-    hFrW2.rdPk au.keyPtr (by omega) (by
-      intro x hx hWx
-      unfold Sp at hx
-      omega)
+  have r8 (p : Ptr) (hp : STACK_MEM_HI.toNat ≤ p.toNat) :=
+    hFrW2.rd8 p fun x hx hWx => by unfold Sp at hx
+                                   omega
+  have r64 (p : Ptr) (hp : STACK_MEM_HI.toNat ≤ p.toNat) (hnw : p.toNat + 8 ≤ 2 ^ 64) :=
+    hFrW2.rd64 p hnw fun x hx hWx => by unfold Sp at hx
+                                        omega
+  have rPk (p : Ptr) (hp : STACK_MEM_HI.toNat ≤ p.toNat) (hnw : p.toNat + 32 ≤ 2 ^ 64) :=
+    hFrW2.rdPk p hnw fun x hx hWx => by unfold Sp at hx
+                                        omega
+  have h80 : ABI.accDataLenOffset.toNat = 80 := rfl
+  have e80 : (tp + ABI.accDataLenOffset).toNat = tp.toNat + 80 := u64_add_toNat_noWrap (by omega)
   obtain ⟨SI, hn7⟩ := I.sink htotN hbN
-  exact ⟨SI, hn7, hRdTp8, hRdTp64, hRdSink8, hRdSinkPk, hRdBurnPk, hRdEscPk, hRdDec,
-    hRdCfgKey, hRdBump, hRdAuKey, by omega, by omega, by omega, by omega, by omega,
-    by omega, by omega⟩
+  exact ⟨SI, hn7, r8 tp (by omega), r64 _ (by omega) (by omega), r8 sink (by omega),
+    rPk _ (by omega) (by omega), rPk _ (by omega) (by omega), rPk _ (by omega) (by omega),
+    r8 _ (by omega), rPk _ (by omega) (by omega), r8 _ (by omega), rPk _ (by omega) (by omega),
+    by omega, by omega, by omega, by omega, by omega, by omega, by omega⟩
 
 /-- The SPL transfer contract and the PDA derivation for the sink arm,
 transported from the entry-state `SinkIn` contract to the framed post-guard
@@ -2350,7 +1662,7 @@ theorem settleSink_transfer (cfg ep esc tm tp au sink : AccountView) (t z2 : Svm
   · exact SI.roomAfter z2 w hRoom2 (fun x hx => hFrW2 x (by omega)) hMetaT2 hrun
 
 /-- Finish the sink arm in a small context, independently of the CPI transport certificate. -/
-theorem settleSink_finish (n : UInt64) (cfg ep esc tm tp au sink : AccountView)
+theorem settleSink_finish_fine_core (n : UInt64) (cfg ep esc tm tp au sink : AccountView)
     (t w : SvmState) (G : GeoS cfg ep au esc tm tp sink)
     (I : SettleIn t n cfg ep esc tm tp au sink) (r : UInt64)
     (hrNat : r.toNat = epochQuotePaidNat (t.readU64 (ep.dataPtr + EpochOff.quotePot)).toNat
@@ -2362,7 +1674,7 @@ theorem settleSink_finish (n : UInt64) (cfg ep esc tm tp au sink : AccountView)
         (t.readU64 (ep.dataPtr + EpochOff.quotePot))
         (t.readU64 (ep.dataPtr + EpochOff.totalBids))
         (t.readU64 (ep.dataPtr + EpochOff.virtBids)) r w = .ok () u ∧
-      SettlePost cfg ep esc tm sink t u := by
+      FineSettlePostCore cfg ep esc tm sink t u := by
   have hG : GeoS cfg ep au esc tm tp sink := G
   have hdp := settleDpFacts cfg ep au esc tm tp sink G
   obtain ⟨o0, o1, o2, o3, o4, o5, hi, nw⟩ := G
@@ -2376,7 +1688,7 @@ theorem settleSink_finish (n : UInt64) (cfg ep esc tm tp au sink : AccountView)
   have dSinkB := hdp.dSinkB
   have h64n : (64 : UInt64).toNat = 64 := rfl
   have h8n : (8 : UInt64).toNat = 8 := rfl
-  refine settleTail2_succeeds cfg ep esc tm tp au sink _ _ _ _ _ t w _ hG hw.1 ?_ ?_ ?_
+  refine settleTail2_succeeds_fine_core cfg ep esc tm tp au sink _ _ _ _ _ t w _ hG hw.1 ?_ ?_ ?_
     hw.2 rfl rfl rfl hrNat ?_ I.virt3 ?_ ?_
   · intro x hx
     rcases hx with h | h
@@ -2416,7 +1728,7 @@ theorem settleSink_finish (n : UInt64) (cfg ep esc tm tp au sink : AccountView)
 
 /-- The sink-burn arm of the settle midsection succeeds from the framed
 post-payout state, producing the exact `SettlePost`. -/
-theorem settleSink_succeeds (n : UInt64) (cfg ep esc tm tp au sink : AccountView)
+theorem settleSink_succeeds_fine_core (n : UInt64) (cfg ep esc tm tp au sink : AccountView)
     (t z2 : SvmState) (G : GeoS cfg ep au esc tm tp sink)
     (I : SettleIn t n cfg ep esc tm tp au sink)
     (hFrW2 : FrW t z2 (fun x => x.toNat < STACK_MEM_HI.toNat))
@@ -2433,7 +1745,7 @@ theorem settleSink_succeeds (n : UInt64) (cfg ep esc tm tp au sink : AccountView
         (t.readU64 (ep.dataPtr + EpochOff.totalBids))
         (t.readU64 (ep.dataPtr + EpochOff.virtBids)) r
         (t.readU8 (cfg.dataPtr + RewOff.pdaBump)) z2 = .ok () u ∧
-      SettlePost cfg ep esc tm sink t u := by
+      FineSettlePostCore cfg ep esc tm sink t u := by
   obtain ⟨SI, hn7, hRdTp8, hRdTp64, hRdSink8, hRdSinkPk, hRdBurnPk, hRdEscPk, hRdDec,
     hRdCfgKey, hRdBump, hRdAuKey, hTpS, hEscS, hTmS, hSinkS, hAuS, hSeedLo, hSeedHi⟩ :=
     settleSink_loads n cfg ep esc tm tp au sink t z2 G I hFrW2 htotN hbN
@@ -2462,7 +1774,7 @@ theorem settleSink_succeeds (n : UInt64) (cfg ep esc tm tp au sink : AccountView
     (settleSink_transfer cfg ep esc tm tp au sink t z2 SI hFrW2 hMetaT2 hRoom2
       hRdCfgKey hRdBump hRdAuKey hTpS hEscS hTmS hSinkS hAuS hSeedLo hSeedHi)
     fun w hw => ?_
-  exact settleSink_finish n cfg ep esc tm tp au sink t w G I r hrNat hw
+  exact settleSink_finish_fine_core n cfg ep esc tm tp au sink t w G I r hrNat hw
 
 /-- The burn remainder of the settle midsection plus the second half. -/
 def settleBurnProg (cfg ep esc tm tp au : AccountView)
@@ -2486,38 +1798,17 @@ theorem settleMid_loadsPk (cfg ep esc tm tp au sink : AccountView) (t z1 : SvmSt
         readPubkey t (cfg.dataPtr + RewOff.targetTokProg) := by
   have hdp := settleDpFacts cfg ep au esc tm tp sink G
   obtain ⟨o0, o1, o2, o3, o4, o5, hi, nw⟩ := G
-  have cEsc : RewOff.targetEscrow.toNat = 200 := rfl
-  have cMint : RewOff.targetMint.toNat = 168 := rfl
-  have cTok : RewOff.targetTokProg.toNat = 232 := rfl
-  have dCfg := hdp.dCfg
-  have dEsc := hdp.dEsc
-  have dTm := hdp.dTm
-  have dTp := hdp.dTp
-  have dEscPk := hdp.dEscPk
-  have dMintPk := hdp.dMintPk
-  have dTokPk := hdp.dTokPk
+  have dEscPk : (cfg.dataPtr + RewOff.targetEscrow).toNat = cfg.toNat + 88 + 200 := hdp.dEscPk
+  have dMintPk : (cfg.dataPtr + RewOff.targetMint).toNat = cfg.toNat + 88 + 168 := hdp.dMintPk
+  have dTokPk : (cfg.dataPtr + RewOff.targetTokProg).toNat = cfg.toNat + 88 + 232 := hdp.dTokPk
   have hKesc := hdp.kEsc
   have hKtm := hdp.kTm
   have hKtp := hdp.kTp
-  exact ⟨hFrW1.rdPk esc.keyPtr (by omega) (by
-      intro x hx hWx
-      unfold Sp at hx
-      omega), hFrW1.rdPk (cfg.dataPtr + RewOff.targetEscrow) (by omega) (by
-      intro x hx hWx
-      unfold Sp at hx
-      omega), hFrW1.rdPk tm.keyPtr (by omega) (by
-      intro x hx hWx
-      unfold Sp at hx
-      omega), hFrW1.rdPk (cfg.dataPtr + RewOff.targetMint) (by omega) (by
-      intro x hx hWx
-      unfold Sp at hx
-      omega), hFrW1.rdPk tp.keyPtr (by omega) (by
-      intro x hx hWx
-      unfold Sp at hx
-      omega), hFrW1.rdPk (cfg.dataPtr + RewOff.targetTokProg) (by omega) (by
-      intro x hx hWx
-      unfold Sp at hx
-      omega)⟩
+  have rPk (p : Ptr) (hp : STACK_MEM_HI.toNat ≤ p.toNat) (hnw : p.toNat + 32 ≤ 2 ^ 64) :=
+    hFrW1.rdPk p hnw fun x hx hWx => by unfold Sp at hx
+                                        omega
+  exact ⟨rPk _ (by omega) (by omega), rPk _ (by omega) (by omega), rPk _ (by omega) (by omega),
+    rPk _ (by omega) (by omega), rPk _ (by omega) (by omega), rPk _ (by omega) (by omega)⟩
 
 /-- The six field reads the settle midsection performs on its framed entry
 state still hold their entry values. -/
@@ -2538,43 +1829,24 @@ theorem settleMid_loadsRd (cfg ep esc tm tp au sink : AccountView) (t z1 : SvmSt
         t.readU8 (cfg.dataPtr + RewOff.burnMode) := by
   have hdp := settleDpFacts cfg ep au esc tm tp sink G
   obtain ⟨o0, o1, o2, o3, o4, o5, hi, nw⟩ := G
-  have cPot : EpochOff.quotePot.toNat = 48 := rfl
-  have cVirt : EpochOff.virtBids.toNat = 56 := rfl
-  have cTot : EpochOff.totalBids.toNat = 64 := rfl
-  have cEpId : EpochOff.epochId.toNat = 40 := rfl
-  have cBump : RewOff.pdaBump.toNat = 4 := rfl
-  have cBurn : RewOff.burnMode.toNat = 5 := rfl
-  have dEp := hdp.dEp
-  have dCfg := hdp.dCfg
-  have dPot := hdp.dPot
-  have dVirt := hdp.dVirt
-  have dTot := hdp.dTot
-  have dEpId := hdp.dEpId
-  have dBump := hdp.dBump
-  have dBurn := hdp.dBurn
-  exact ⟨hFrW1.rd64 (ep.dataPtr + EpochOff.quotePot) (by omega) (by
-      intro x hx hWx
-      unfold Sp at hx
-      omega), hFrW1.rd64 (ep.dataPtr + EpochOff.virtBids) (by omega) (by
-      intro x hx hWx
-      unfold Sp at hx
-      omega), hFrW1.rd64 (ep.dataPtr + EpochOff.totalBids) (by omega) (by
-      intro x hx hWx
-      unfold Sp at hx
-      omega), hFrW1.rd64 (ep.dataPtr + EpochOff.epochId) (by omega) (by
-      intro x hx hWx
-      unfold Sp at hx
-      omega), hFrW1.rd8 (cfg.dataPtr + RewOff.pdaBump) (by
-      intro x hx hWx
-      unfold Sp at hx
-      omega), hFrW1.rd8 (cfg.dataPtr + RewOff.burnMode) (by
-      intro x hx hWx
-      unfold Sp at hx
-      omega)⟩
+  have dPot : (ep.dataPtr + EpochOff.quotePot).toNat = ep.toNat + 88 + 48 := hdp.dPot
+  have dVirt : (ep.dataPtr + EpochOff.virtBids).toNat = ep.toNat + 88 + 56 := hdp.dVirt
+  have dTot : (ep.dataPtr + EpochOff.totalBids).toNat = ep.toNat + 88 + 64 := hdp.dTot
+  have dEpId : (ep.dataPtr + EpochOff.epochId).toNat = ep.toNat + 88 + 40 := hdp.dEpId
+  have dBump : (cfg.dataPtr + RewOff.pdaBump).toNat = cfg.toNat + 88 + 4 := hdp.dBump
+  have dBurn : (cfg.dataPtr + RewOff.burnMode).toNat = cfg.toNat + 88 + 5 := hdp.dBurn
+  have r64 (p : Ptr) (hp : STACK_MEM_HI.toNat ≤ p.toNat) (hnw : p.toNat + 8 ≤ 2 ^ 64) :=
+    hFrW1.rd64 p hnw fun x hx hWx => by unfold Sp at hx
+                                        omega
+  have r8 (p : Ptr) (hp : STACK_MEM_HI.toNat ≤ p.toNat) :=
+    hFrW1.rd8 p fun x hx hWx => by unfold Sp at hx
+                                   omega
+  exact ⟨r64 _ (by omega) (by omega), r64 _ (by omega) (by omega), r64 _ (by omega) (by omega),
+    r64 _ (by omega) (by omega), r8 _ (by omega), r8 _ (by omega)⟩
 
 /-- The burn arm of the settle midsection succeeds from the framed
 post-payout state, producing the exact `SettlePost`. -/
-theorem settleBurn_succeeds (n : UInt64) (cfg ep esc tm tp au sink : AccountView)
+theorem settleBurn_succeeds_fine_core (n : UInt64) (cfg ep esc tm tp au sink : AccountView)
     (t z2 : SvmState) (G : GeoS cfg ep au esc tm tp sink)
     (I : SettleIn t n cfg ep esc tm tp au sink)
     (hFrW2 : FrW t z2 (fun x => x.toNat < STACK_MEM_HI.toNat))
@@ -2591,7 +1863,7 @@ theorem settleBurn_succeeds (n : UInt64) (cfg ep esc tm tp au sink : AccountView
         (t.readU64 (ep.dataPtr + EpochOff.totalBids))
         (t.readU64 (ep.dataPtr + EpochOff.virtBids)) r
         (t.readU8 (cfg.dataPtr + RewOff.pdaBump)) z2 = .ok () u ∧
-      SettlePost cfg ep esc tm sink t u := by
+      FineSettlePostCore cfg ep esc tm sink t u := by
   have hG : GeoS cfg ep au esc tm tp sink := G
   have hdp := settleDpFacts cfg ep au esc tm tp sink G
   obtain ⟨o0, o1, o2, o3, o4, o5, hi, nw⟩ := G
@@ -2615,7 +1887,7 @@ theorem settleBurn_succeeds (n : UInt64) (cfg ep esc tm tp au sink : AccountView
   have hFrW3 : FrW t w (fun x => x.toNat < STACK_MEM_HI.toNat ∨
       Sp (esc.dataPtr + SPL_TOKEN_AMOUNT_OFF) 8 x ∨ Sp (tm.dataPtr + 36) 8 x) :=
     fun x hx => (hw.2.2 x hx).trans (hFrW2 x fun h => hx (Or.inl h))
-  refine settleTail2_succeeds cfg ep esc tm tp au sink _ _ _ _ _ t w _ hG hFrW3 ?_ ?_ ?_
+  refine settleTail2_succeeds_fine_core cfg ep esc tm tp au sink _ _ _ _ _ t w _ hG hFrW3 ?_ ?_ ?_
     hw.1 rfl rfl rfl hrNat ?_ I.virt3 ?_ ?_
   · intro x hx
     rcases hx with h | h | h
@@ -2651,7 +1923,7 @@ theorem settleBurn_succeeds (n : UInt64) (cfg ep esc tm tp au sink : AccountView
 
 /-- The zero-bid arm of the settle midsection succeeds from the framed entry
 state, producing the exact `SettlePost` at zero quote paid. -/
-theorem settleZero_succeeds (n : UInt64) (cfg ep esc tm tp au sink : AccountView)
+theorem settleZero_succeeds_fine_core (n : UInt64) (cfg ep esc tm tp au sink : AccountView)
     (t z1 : SvmState) (G : GeoS cfg ep au esc tm tp sink)
     (I : SettleIn t n cfg ep esc tm tp au sink)
     (hFrW1 : FrW t z1 (fun x => x.toNat < STACK_MEM_HI.toNat))
@@ -2662,7 +1934,7 @@ theorem settleZero_succeeds (n : UInt64) (cfg ep esc tm tp au sink : AccountView
         (t.readU64 (ep.dataPtr + EpochOff.quotePot))
         (t.readU64 (ep.dataPtr + EpochOff.totalBids))
         (t.readU64 (ep.dataPtr + EpochOff.virtBids)) 0 z1 = .ok () u ∧
-      SettlePost cfg ep esc tm sink t u := by
+      FineSettlePostCore cfg ep esc tm sink t u := by
   have hG : GeoS cfg ep au esc tm tp sink := G
   have hdp := settleDpFacts cfg ep au esc tm tp sink G
   obtain ⟨o0, o1, o2, o3, o4, o5, hi, nw⟩ := G
@@ -2674,7 +1946,7 @@ theorem settleZero_succeeds (n : UInt64) (cfg ep esc tm tp au sink : AccountView
     rw [htot0]
     unfold epochQuotePaidNat batchPayoutNat
     simp
-  refine settleTail2_succeeds cfg ep esc tm tp au sink _ _ _ _ _ t z1 _ hG hFrW1 ?_ ?_ ?_
+  refine settleTail2_succeeds_fine_core cfg ep esc tm tp au sink _ _ _ _ _ t z1 _ hG hFrW1 ?_ ?_ ?_
     hRoom1 rfl rfl rfl ?_ ?_ I.virt3 ?_ ?_
   · intro x hx
     exact Or.inl hx
@@ -2697,13 +1969,13 @@ theorem settleZero_succeeds (n : UInt64) (cfg ep esc tm tp au sink : AccountView
 
 /-- The settle remainder succeeds from the framed post-prefix state, producing
 the exact `SettlePost`, in both burn arms and in the zero-bid arm. -/
-theorem settleMid_succeeds (n : UInt64) (cfg ep esc tm tp au sink : AccountView)
+theorem settleMid_succeeds_fine_core (n : UInt64) (cfg ep esc tm tp au sink : AccountView)
     (t z1 : SvmState) (G : GeoS cfg ep au esc tm tp sink)
     (I : SettleIn t n cfg ep esc tm tp au sink)
     (hFrW1 : FrW t z1 (fun x => x.toNat < STACK_MEM_HI.toNat))
     (hMeta1 : TailMeta t z1) (hRoom1 : StackRoom z1 8) (hRoom465 : StackRoom z1 465) :
     ∃ u, settleMid n cfg ep esc tm tp au z1 = .ok () u ∧
-      SettlePost cfg ep esc tm sink t u := by
+      FineSettlePostCore cfg ep esc tm sink t u := by
   obtain ⟨hl1, hl2, hl3, hl4, hl5, hl6⟩ :=
     settleMid_loadsPk cfg ep esc tm tp au sink t z1 G hFrW1
   obtain ⟨hl7, hl8, hl9, hl10, hl11, hl12⟩ :=
@@ -2778,24 +2050,24 @@ theorem settleMid_succeeds (n : UInt64) (cfg ep esc tm tp au sink : AccountView)
           omega, Nat.le_trans hFr2.1.2 hRoom465.2⟩
     by_cases hb : t.readU8 (cfg.dataPtr + RewOff.burnMode) = 0
     · rw [ite_eq_left (beq_iff_eq.mpr hb)]
-      exact settleBurn_succeeds n cfg ep esc tm tp au sink t z2 G I hFrW2 hMetaT2 hRoom2
+      exact settleBurn_succeeds_fine_core n cfg ep esc tm tp au sink t z2 G I hFrW2 hMetaT2 hRoom2
         htotN hb r hrNat
     · rw [ite_eq_right (by simp [beq_iff_eq, hb])]
-      exact settleSink_succeeds n cfg ep esc tm tp au sink t z2 G I hFrW2 hMetaT2
+      exact settleSink_succeeds_fine_core n cfg ep esc tm tp au sink t z2 G I hFrW2 hMetaT2
         hRoom2 htotN hb r hrNat
   · have htotN0 : (t.readU64 (ep.dataPtr + EpochOff.totalBids)).toNat = 0 := by
       have hh : ¬ 0 < (t.readU64 (ep.dataPtr + EpochOff.totalBids)).toNat :=
         fun h => htot (UInt64.lt_iff_toNat_lt.mpr h)
       omega
     rw [ite_eq_right htot]
-    exact settleZero_succeeds n cfg ep esc tm tp au sink t z1 G I hFrW1 hRoom1 htotN0
+    exact settleZero_succeeds_fine_core n cfg ep esc tm tp au sink t z1 G I hFrW1 hRoom1 htotN0
 
 /-- The settle tail succeeds from any entry state satisfying `SettleIn` under the
 serialized geometry: permissionless, at `slot >= endSlot`, with the exact
 `SettlePost`. The ended-epoch prefix runs inline, then the midsection. -/
-theorem settleTail_succeeds (n : UInt64) (cfg ep esc tm tp au sink : AccountView) (t : SvmState)
+theorem settleTail_succeeds_fine_core (n : UInt64) (cfg ep esc tm tp au sink : AccountView) (t : SvmState)
     (G : GeoS cfg ep au esc tm tp sink) (I : SettleIn t n cfg ep esc tm tp au sink) :
-    ∃ u, settleTail n cfg ep esc tm tp au t = .ok () u ∧ SettlePost cfg ep esc tm sink t u := by
+    ∃ u, settleTail n cfg ep esc tm tp au t = .ok () u ∧ FineSettlePostCore cfg ep esc tm sink t u := by
   have hG : GeoS cfg ep au esc tm tp sink := G
   have hdp := settleDpFacts cfg ep au esc tm tp sink G
   obtain ⟨o0, o1, o2, o3, o4, o5, hi, nw⟩ := G
@@ -2829,7 +2101,123 @@ theorem settleTail_succeeds (n : UInt64) (cfg ep esc tm tp au sink : AccountView
     unfold Sp at hx
     omega)]
   refine seq_req (decide_eq_true (UInt64.le_iff_toNat_le.mpr I.slotGe)) ?_
-  exact settleMid_succeeds n cfg ep esc tm tp au sink t z1 hG I hFrW1 hMeta1 hRoom1 hRoom465
+  exact settleMid_succeeds_fine_core n cfg ep esc tm tp au sink t z1 hG I hFrW1 hMeta1 hRoom1 hRoom465
+
+theorem settleTail2_succeeds (cfg ep esc tm tp au sink : AccountView)
+    (epId qPot tot virt qp : UInt64) (t z : SvmState) (W : Ptr → Prop)
+    (G : GeoS cfg ep au esc tm tp sink) (hFr : FrW t z W)
+    (hWsub : ∀ x, W x → Wsettle cfg ep esc tm sink x)
+    (hWcfg : ∀ x, Sp cfg.dataPtr 400 x → ¬ W x)
+    (hWep : ∀ x, Sp ep.dataPtr 112 x → ¬ W x)
+    (room8 : StackRoom z 8)
+    (hQp : qPot = t.readU64 (ep.dataPtr + EpochOff.quotePot))
+    (hTot : tot = t.readU64 (ep.dataPtr + EpochOff.totalBids))
+    (hVirt : virt = t.readU64 (ep.dataPtr + EpochOff.virtBids))
+    (hqp : qp.toNat = epochQuotePaidNat (t.readU64 (ep.dataPtr + EpochOff.quotePot)).toNat
+      (t.readU64 (ep.dataPtr + EpochOff.totalBids)).toNat
+      (t.readU64 (ep.dataPtr + EpochOff.virtBids)).toNat)
+    (hLe : qp.toNat ≤ qPot.toNat)
+    (hVirt3 : virt.toNat + 3 < 2 ^ 64)
+    (rollFit : (t.readU64 (cfg.dataPtr + RewOff.rolloverQuote)).toNat +
+      (qPot.toNat - qp.toNat) < 2 ^ 64)
+    (pendFit : (t.readU64 (cfg.dataPtr + RewOff.pendingClaims)).toNat + qp.toNat < 2 ^ 64) :
+    ∃ u, settleTail2 cfg ep epId qPot tot virt qp z = .ok () u ∧
+      SettlePost cfg ep esc tm sink t u := by
+  obtain ⟨u, hrun, hpost⟩ := settleTail2_succeeds_fine_core cfg ep esc tm tp au sink epId qPot tot
+    virt qp t z W G hFr hWsub hWcfg hWep room8 hQp hTot hVirt hqp hLe hVirt3 rollFit pendFit
+  exact ⟨u, hrun, hpost.1⟩
+
+theorem settleSink_finish (n : UInt64) (cfg ep esc tm tp au sink : AccountView)
+    (t w : SvmState) (G : GeoS cfg ep au esc tm tp sink)
+    (I : SettleIn t n cfg ep esc tm tp au sink) (r : UInt64)
+    (hrNat : r.toNat = epochQuotePaidNat (t.readU64 (ep.dataPtr + EpochOff.quotePot)).toNat
+      (t.readU64 (ep.dataPtr + EpochOff.totalBids)).toNat
+      (t.readU64 (ep.dataPtr + EpochOff.virtBids)).toNat)
+    (hw : FrW t w (fun x => x.toNat < STACK_MEM_HI.toNat ∨
+      transferBalanceWrites esc sink x) ∧ StackRoom w 8) :
+    ∃ u, settleTail2 cfg ep (t.readU64 (ep.dataPtr + EpochOff.epochId))
+        (t.readU64 (ep.dataPtr + EpochOff.quotePot))
+        (t.readU64 (ep.dataPtr + EpochOff.totalBids))
+        (t.readU64 (ep.dataPtr + EpochOff.virtBids)) r w = .ok () u ∧
+      SettlePost cfg ep esc tm sink t u := by
+  obtain ⟨u, hrun, hpost⟩ := settleSink_finish_fine_core n cfg ep esc tm tp au sink t w G I r hrNat hw
+  exact ⟨u, hrun, hpost.1⟩
+
+theorem settleSink_succeeds (n : UInt64) (cfg ep esc tm tp au sink : AccountView)
+    (t z2 : SvmState) (G : GeoS cfg ep au esc tm tp sink)
+    (I : SettleIn t n cfg ep esc tm tp au sink)
+    (hFrW2 : FrW t z2 (fun x => x.toNat < STACK_MEM_HI.toNat))
+    (hMetaT2 : TailMeta t z2) (hRoom2 : StackRoom z2 457)
+    (htotN : 0 < (t.readU64 (ep.dataPtr + EpochOff.totalBids)).toNat)
+    (hbN : t.readU8 (cfg.dataPtr + RewOff.burnMode) ≠ 0)
+    (r : UInt64)
+    (hrNat : r.toNat = epochQuotePaidNat (t.readU64 (ep.dataPtr + EpochOff.quotePot)).toNat
+      (t.readU64 (ep.dataPtr + EpochOff.totalBids)).toNat
+      (t.readU64 (ep.dataPtr + EpochOff.virtBids)).toNat) :
+    ∃ u, settleSinkProg n cfg ep esc tm tp au sink
+        (t.readU64 (ep.dataPtr + EpochOff.epochId))
+        (t.readU64 (ep.dataPtr + EpochOff.quotePot))
+        (t.readU64 (ep.dataPtr + EpochOff.totalBids))
+        (t.readU64 (ep.dataPtr + EpochOff.virtBids)) r
+        (t.readU8 (cfg.dataPtr + RewOff.pdaBump)) z2 = .ok () u ∧
+      SettlePost cfg ep esc tm sink t u := by
+  obtain ⟨u, hrun, hpost⟩ := settleSink_succeeds_fine_core n cfg ep esc tm tp au sink t z2 G I
+    hFrW2 hMetaT2 hRoom2 htotN hbN r hrNat
+  exact ⟨u, hrun, hpost.1⟩
+
+theorem settleBurn_succeeds (n : UInt64) (cfg ep esc tm tp au sink : AccountView)
+    (t z2 : SvmState) (G : GeoS cfg ep au esc tm tp sink)
+    (I : SettleIn t n cfg ep esc tm tp au sink)
+    (hFrW2 : FrW t z2 (fun x => x.toNat < STACK_MEM_HI.toNat))
+    (hMetaT2 : TailMeta t z2) (hRoom2 : StackRoom z2 457)
+    (htotN : 0 < (t.readU64 (ep.dataPtr + EpochOff.totalBids)).toNat)
+    (hb : t.readU8 (cfg.dataPtr + RewOff.burnMode) = 0)
+    (r : UInt64)
+    (hrNat : r.toNat = epochQuotePaidNat (t.readU64 (ep.dataPtr + EpochOff.quotePot)).toNat
+      (t.readU64 (ep.dataPtr + EpochOff.totalBids)).toNat
+      (t.readU64 (ep.dataPtr + EpochOff.virtBids)).toNat) :
+    ∃ u, settleBurnProg cfg ep esc tm tp au
+        (t.readU64 (ep.dataPtr + EpochOff.epochId))
+        (t.readU64 (ep.dataPtr + EpochOff.quotePot))
+        (t.readU64 (ep.dataPtr + EpochOff.totalBids))
+        (t.readU64 (ep.dataPtr + EpochOff.virtBids)) r
+        (t.readU8 (cfg.dataPtr + RewOff.pdaBump)) z2 = .ok () u ∧
+      SettlePost cfg ep esc tm sink t u := by
+  obtain ⟨u, hrun, hpost⟩ := settleBurn_succeeds_fine_core n cfg ep esc tm tp au sink t z2 G I
+    hFrW2 hMetaT2 hRoom2 htotN hb r hrNat
+  exact ⟨u, hrun, hpost.1⟩
+
+theorem settleZero_succeeds (n : UInt64) (cfg ep esc tm tp au sink : AccountView)
+    (t z1 : SvmState) (G : GeoS cfg ep au esc tm tp sink)
+    (I : SettleIn t n cfg ep esc tm tp au sink)
+    (hFrW1 : FrW t z1 (fun x => x.toNat < STACK_MEM_HI.toNat))
+    (hRoom1 : StackRoom z1 8)
+    (htot0 : (t.readU64 (ep.dataPtr + EpochOff.totalBids)).toNat = 0) :
+    ∃ u, settleTail2 cfg ep
+        (t.readU64 (ep.dataPtr + EpochOff.epochId))
+        (t.readU64 (ep.dataPtr + EpochOff.quotePot))
+        (t.readU64 (ep.dataPtr + EpochOff.totalBids))
+        (t.readU64 (ep.dataPtr + EpochOff.virtBids)) 0 z1 = .ok () u ∧
+      SettlePost cfg ep esc tm sink t u := by
+  obtain ⟨u, hrun, hpost⟩ := settleZero_succeeds_fine_core n cfg ep esc tm tp au sink t z1 G I hFrW1 hRoom1 htot0
+  exact ⟨u, hrun, hpost.1⟩
+
+theorem settleMid_succeeds (n : UInt64) (cfg ep esc tm tp au sink : AccountView)
+    (t z1 : SvmState) (G : GeoS cfg ep au esc tm tp sink)
+    (I : SettleIn t n cfg ep esc tm tp au sink)
+    (hFrW1 : FrW t z1 (fun x => x.toNat < STACK_MEM_HI.toNat))
+    (hMeta1 : TailMeta t z1) (hRoom1 : StackRoom z1 8) (hRoom465 : StackRoom z1 465) :
+    ∃ u, settleMid n cfg ep esc tm tp au z1 = .ok () u ∧
+      SettlePost cfg ep esc tm sink t u := by
+  obtain ⟨u, hrun, hpost⟩ := settleMid_succeeds_fine_core n cfg ep esc tm tp au sink t z1 G I
+    hFrW1 hMeta1 hRoom1 hRoom465
+  exact ⟨u, hrun, hpost.1⟩
+
+theorem settleTail_succeeds (n : UInt64) (cfg ep esc tm tp au sink : AccountView) (t : SvmState)
+    (G : GeoS cfg ep au esc tm tp sink) (I : SettleIn t n cfg ep esc tm tp au sink) :
+    ∃ u, settleTail n cfg ep esc tm tp au t = .ok () u ∧ SettlePost cfg ep esc tm sink t u := by
+  obtain ⟨u, hrun, hpost⟩ := settleTail_succeeds_fine_core n cfg ep esc tm tp au sink t G I
+  exact ⟨u, hrun, hpost.1⟩
 
 /-- Permissionless account validation before the settle tail. No signer guard is needed. -/
 structure SettleGuards (s : SvmState) (n : UInt64) (cfg ep au esc tm tp : AccountView)
@@ -2871,6 +2259,29 @@ theorem SettlePost.writesWithinAt {cfg ep esc tm sink : AccountView} {s u : SvmS
   exact post.2.2.2.2.2.2.2.2.2.2
 
 /-- Constructive permissionless settlement at or after the end slot, with exact accounting and frame. -/
+theorem handleSettleEpoch_exists_fine_core {input : Ptr} {s : SvmState} {n : UInt64}
+    {cfg ep au esc tm tp sink : AccountView} {ix : LeanSVM.ByteSlice} {pid : Ptr}
+    (parse : parseIxOnly input s = .ok (n, cfg, ix, pid) s)
+    (c1 : AccountView.nextCursor cfg s = .ok ep s)
+    (c2 : AccountView.nextCursor ep s = .ok au s)
+    (c3 : AccountView.nextCursor au s = .ok esc s)
+    (c4 : AccountView.nextCursor esc s = .ok tm s)
+    (c5 : AccountView.nextCursor tm s = .ok tp s)
+    (guards : SettleGuards s n cfg ep au esc tm tp pid)
+    (geo : GeoS cfg ep au esc tm tp sink) (inputs : SettleIn s n cfg ep esc tm tp au sink) :
+    ∃ u, RewardModule.handleSettleEpoch input s = .ok () u ∧
+      FineSettlePostCore cfg ep esc tm sink s u ∧
+      WritesWithinAt (Wsettle cfg ep esc tm sink) (RewardModule.handleSettleEpoch input) s := by
+  have existsPost : ∃ u, RewardModule.handleSettleEpoch input s = .ok () u ∧
+      FineSettlePostCore cfg ep esc tm sink s u := by
+    obtain ⟨hn, n0, n1, n2, n3, n4, n5, w0, w1, o0, l0, m0, o1, l1, m1, k1⟩ := guards
+    unfold RewardModule.handleSettleEpoch
+    iterate 19 svm_fwd_step using [fwd_of_eq parse, fwd_of_eq c1, fwd_of_eq c2,
+      fwd_of_eq c3, fwd_of_eq c4, fwd_of_eq c5]
+    exact settleTail_succeeds_fine_core n cfg ep esc tm tp au sink s geo inputs
+  obtain ⟨u, run, post⟩ := existsPost
+  exact ⟨u, run, post, post.1.writesWithinAt run⟩
+
 theorem handleSettleEpoch_exists {input : Ptr} {s : SvmState} {n : UInt64}
     {cfg ep au esc tm tp sink : AccountView} {ix : LeanSVM.ByteSlice} {pid : Ptr}
     (parse : parseIxOnly input s = .ok (n, cfg, ix, pid) s)
@@ -2883,16 +2294,9 @@ theorem handleSettleEpoch_exists {input : Ptr} {s : SvmState} {n : UInt64}
     (geo : GeoS cfg ep au esc tm tp sink) (inputs : SettleIn s n cfg ep esc tm tp au sink) :
     ∃ u, RewardModule.handleSettleEpoch input s = .ok () u ∧ SettlePost cfg ep esc tm sink s u ∧
       WritesWithinAt (Wsettle cfg ep esc tm sink) (RewardModule.handleSettleEpoch input) s := by
-  have existsPost : ∃ u, RewardModule.handleSettleEpoch input s = .ok () u ∧
-      SettlePost cfg ep esc tm sink s u := by
-    obtain ⟨hn, n0, n1, n2, n3, n4, n5, w0, w1, o0, l0, m0, o1, l1, m1, k1⟩ := guards
-    unfold RewardModule.handleSettleEpoch
-    iterate 19 svm_fwd_step using [fwd_of_eq parse, fwd_of_eq c1, fwd_of_eq c2,
-      fwd_of_eq c3, fwd_of_eq c4, fwd_of_eq c5]
-    exact settleTail_succeeds n cfg ep esc tm tp au sink s geo inputs
-
-  obtain ⟨u, run, post⟩ := existsPost
-  exact ⟨u, run, post, post.writesWithinAt run⟩
+  obtain ⟨u, run, post, wr⟩ :=
+    handleSettleEpoch_exists_fine_core parse c1 c2 c3 c4 c5 guards geo inputs
+  exact ⟨u, run, post.1, wr⟩
 
 /-- Direct lift through the runtime dispatcher. Its SettleEpoch opcode is 3 (4 is ClaimQuote). -/
 theorem reward_settleEpoch_dispatch_exists {input : Ptr} {s : SvmState} {n : UInt64}

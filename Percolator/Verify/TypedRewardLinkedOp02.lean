@@ -44,6 +44,19 @@ theorem step_tail {coreProgId : Pubkey} {s : SvmState} {m : SolanaM α} {f : α 
       mapLink (rewardLinkedCpi coreProgId) [pubkeyToBytes coreProgId] ((m >>= f) s) :=
   bind_link_eq hm fun a s' _ => hf a s' _ _
 
+theorem step_cursor {L : RewardDbLayout} {coreProgId : Pubkey} {c : AccountDb}
+    {t : RewardDbTxn} {j : Nat} {f : AccountView → SolanaM β}
+    (hb : t.Bound L c) (hj : j < t.metas.length)
+    (hf : f (V t c (j + 1)) (addLink coreProgId (t.serialize L c)) =
+      mapLink (rewardLinkedCpi coreProgId) [pubkeyToBytes coreProgId]
+        (f (V t c (j + 1)) (t.serialize L c))) :
+    (AccountView.nextCursor (V t c j) >>= f) (addLink coreProgId (t.serialize L c)) =
+      mapLink (rewardLinkedCpi coreProgId) [pubkeyToBytes coreProgId]
+        ((AccountView.nextCursor (V t c j) >>= f) (t.serialize L c)) :=
+  step_pure (agnostic_nextCursor _) (PureM.nextCursor _) fun _ hv => by
+    rw [(SvmStep.ok.inj (hv.symm.trans (slot_nextCursor hb hj))).1]
+    exact hf
+
 theorem pureM_parseIxOnly (p : Ptr) : PureM (parseIxOnly p) := by
   unfold parseIxOnly
   exact PureM.bind (PureM.rawLoadU64 _) fun _ =>
@@ -71,6 +84,23 @@ theorem pureM_checkEpochAcc (ep cfg : AccountView) (pid : Ptr) :
 
 theorem pureM_requireNonDup (a : AccountView) : PureM (RewardModule.requireNonDup a) :=
   PureM.requireNonDup a PErr.aliasedAccounts
+
+/-- Peel one unused pure `Agnostic` step in a linked-CPI equivalence proof. -/
+macro "peel1_link" : tactic =>
+  `(tactic| first
+    | with_reducible refine step_pure (agnostic_require _ _) (PureM.require _ _) fun _ _ => ?_
+    | with_reducible refine step_pure (agnostic_requireNonDup _) (pureM_requireNonDup _) fun _ _ => ?_
+    | with_reducible refine step_pure (agnostic_isSigner _) (PureM.isSigner _) fun _ _ => ?_
+    | with_reducible refine step_pure (agnostic_isWritable _) (PureM.isWritable _) fun _ _ => ?_
+    | with_reducible refine step_pure (agnostic_pubkeyEq _ _) (PureM.pubkeyEq _ _) fun _ _ => ?_
+    | with_reducible refine step_pure (agnostic_requireKeyEq _ _ _) (PureM.requireKeyEq _ _ _) fun _ _ => ?_
+    | with_reducible refine step_pure (agnostic_lamports _) (PureM.lamports _) fun _ _ => ?_
+    | with_reducible refine step_pure (agnostic_checkedAdd64 _ _) (PureM.checkedAdd64 _ _) fun _ _ => ?_
+    | with_reducible refine step_pure (agnostic_checkedSub64 _ _ _) (PureM.checkedSub64 _ _ _) fun _ _ => ?_
+    | with_reducible refine step_pure (agnostic_loadU64 _ _) (PureM.loadU64 _ _) fun _ _ => ?_
+    | with_reducible refine step_pure (agnostic_loadU32 _ _) (PureM.loadU32 _ _) fun _ _ => ?_
+    | with_reducible refine step_pure (agnostic_loadU8 _ _) (PureM.loadU8 _ _) fun _ _ => ?_
+    | with_reducible refine step_pure (agnostic_nextCursor _) (PureM.nextCursor _) fun _ _ => ?_)
 
 theorem dispatch_op_link_eq {L : RewardDbLayout} {coreProgId : Pubkey} {c : AccountDb}
     {t : RewardDbTxn} {op : UInt8}

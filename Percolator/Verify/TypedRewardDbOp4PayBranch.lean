@@ -11,10 +11,6 @@ open LeanSVM.Verify.DoStep LeanSVM.Verify.TxForward LeanSVM.Verify.SvmPeel
 open Percolator Percolator.RewardModule
 open Percolator.Verify.TypedRewardDbOp4Tail
 
-private theorem add_const {p c : UInt64} {n : Nat} (hc : c.toNat = n)
-    (hnw : p.toNat + n < 2 ^ 64) : (p + c).toNat = p.toNat + n := by
-  rw [u64_add_toNat_noWrap (by omega), hc]
-
 /-- Optional `payout > 0` accounting branch of `closeThen`, updating `CloseMid`. -/
 theorem payBranch_spec {cfg ep rc bd : AccountView} {bidAmt payout : UInt64}
     {k : SolanaM Unit} {s r4 u : SvmState}
@@ -57,17 +53,17 @@ theorem payBranch_spec {cfg ep rc bd : AccountView} {bidAmt payout : UInt64}
   have h4 : (4 : UInt64).toNat = 4 := rfl
   unfold spansDisjoint at dCE dCR dER
   have hEp72 : (ep.dataPtr + EpochOff.quotePaid).toNat = ep.dataPtr.toNat + 72 :=
-    add_const (n := 72) rfl (by omega)
+    addConst (n := 72) rfl (by omega)
   have hEp96 : (ep.dataPtr + EpochOff.claimedQuote).toNat = ep.dataPtr.toNat + 96 :=
-    add_const (n := 96) rfl (by omega)
+    addConst (n := 96) rfl (by omega)
   have hEp96' : (ep.dataPtr + 96).toNat = ep.dataPtr.toNat + 96 := hEp96
   have hEp104 : (ep.dataPtr + EpochOff.claimedBids).toNat = ep.dataPtr.toNat + 104 :=
-    add_const (n := 104) rfl (by omega)
+    addConst (n := 104) rfl (by omega)
   have hC368 : (cfg.dataPtr + RewOff.rolloverQuote).toNat = cfg.dataPtr.toNat + 368 :=
-    add_const (n := 368) rfl (by omega)
+    addConst (n := 368) rfl (by omega)
   have hC368' : (cfg.dataPtr + 368).toNat = cfg.dataPtr.toNat + 368 := hC368
   have hC376 : (cfg.dataPtr + RewOff.pendingClaims).toNat = cfg.dataPtr.toNat + 376 :=
-    add_const (n := 376) rfl (by omega)
+    addConst (n := 376) rfl (by omega)
   rcases (do_ite_ok_iff ..).mp run with ⟨_, run⟩ | ⟨hPay0, run⟩
   · svm_symexec run 7
     obtain ⟨_, r4₂, hStP, run⟩ := SymExec.step_bind run
@@ -81,62 +77,39 @@ theorem payBranch_spec {cfg ep rc bd : AccountView} {bidAmt payout : UInt64}
     have hPendLe := UInt64.le_iff_toNat_le.mp hsub
     have hPendPre : r4₁.readU64 (cfg.dataPtr + RewOff.pendingClaims) =
         s.readU64 (cfg.dataPtr + RewOff.pendingClaims) := by
-      rw [hr4₁, readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega) (by
-        unfold spansDisjoint
-        omega), hPend]
+      rw [hr4₁, skip64 (by omega) (by omega) (by omega), hPend]
     have hMeta : r4₂.stackSp = s.stackSp ∧ r4₂.cpiHandler = s.cpiHandler ∧
         r4₂.callerSlotPrivileges = s.callerSlotPrivileges := by
       rw [hr4₂, hr4₁]
       exact ⟨hSp, hHd, hPr⟩
     refine ⟨r4₂, run, hMeta.1, hMeta.2.1, hMeta.2.2, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · intro x hx
-      rw [hr4₂, mem_writeU64_outside_span _ _ _ _ (by omega) (fun hin => hx (Or.inr (Or.inr (Or.inr
-          (Or.inr (by
-            unfold inSpan at hin ⊢
-            omega)))))),
-        hr4₁, mem_writeU64_outside_span _ _ _ _ (by omega) (fun hin => hx (Or.inr (Or.inr (Or.inr
-          (Or.inl (by
-            unfold inSpan at hin ⊢
-            omega))))))]
+      have hNotE : x.toNat < ep.dataPtr.toNat + 96 ∨ ep.dataPtr.toNat + 112 ≤ x.toNat :=
+        Classical.byContradiction fun hc =>
+          hx (Or.inr (Or.inr (Or.inr (Or.inl (by unfold inSpan
+                                                 omega)))))
+      have hNotC : x.toNat < cfg.dataPtr.toNat + 368 ∨ cfg.dataPtr.toNat + 384 ≤ x.toNat :=
+        Classical.byContradiction fun hc =>
+          hx (Or.inr (Or.inr (Or.inr (Or.inr (by unfold inSpan
+                                                 omega)))))
+      rw [hr4₂, skipM (by omega) (by omega), hr4₁, skipM (by omega) (by omega)]
       exact hOut x hx
-    · have h1 : r4₂.readU32 (rc.dataPtr + BidOff.magic) = r4.readU32 (rc.dataPtr + BidOff.magic) := by
-        apply readU32_eq_of_mem_agree (by
-          change (rc.dataPtr + 0).toNat + 4 ≤ 2 ^ 64
-          rw [UInt64.add_zero]
-          omega)
-        intro x hx
-        unfold inSpanNat at hx
-        change (rc.dataPtr + 0).toNat ≤ x.toNat ∧ x.toNat < (rc.dataPtr + 0).toNat + 4 at hx
-        rw [UInt64.add_zero] at hx
-        rw [hr4₂, mem_writeU64_outside_span _ _ _ _ (by omega) (by
-            unfold inSpan
-            omega),
-          hr4₁, mem_writeU64_outside_span _ _ _ _ (by omega) (by
-            unfold inSpan
-            omega)]
-      exact h1.trans hMg
-    · rw [hr4₂, readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega) (by
-        unfold spansDisjoint
-        omega), hr4₁, readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega) (by
-        unfold spansDisjoint
-        omega), hQp]
-    · rw [hr4₂, readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega) (by
-        unfold spansDisjoint
-        omega), hr4₁, readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega) (by
-        unfold spansDisjoint
-        omega)]
+    · refine (readU32_eq_of_mem_agree (by
+        change (rc.dataPtr + 0).toNat + 4 ≤ 2 ^ 64
+        rw [UInt64.add_zero]
+        omega) fun x hx => ?_).trans hMg
+      unfold inSpanNat at hx
+      change (rc.dataPtr + 0).toNat ≤ x.toNat ∧ x.toNat < (rc.dataPtr + 0).toNat + 4 at hx
+      rw [UInt64.add_zero] at hx
+      rw [hr4₂, skipM (by omega) (by omega), hr4₁, skipM (by omega) (by omega)]
+    · rw [hr4₂, skip64 (by omega) (by omega) (by omega), hr4₁, skip64 (by omega) (by omega) (by omega), hQp]
+    · rw [hr4₂, skip64 (by omega) (by omega) (by omega), hr4₁, skip64 (by omega) (by omega) (by omega)]
       exact hCb
-    · rw [hr4₂, readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega) (by
-        unfold spansDisjoint
-        omega), hr4₁, SvmState.readU64_writeU64_same, hCqAdd, hCq]
+    · rw [hr4₂, skip64 (by omega) (by omega) (by omega), hr4₁, SvmState.readU64_writeU64_same, hCqAdd, hCq]
     · rw [hr4₂, SvmState.readU64_writeU64_same, hPendSub, hPendPre]
       rw [hPendPre] at hPendLe
       omega
-    · rw [hr4₂, readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega) (by
-        unfold spansDisjoint
-        omega), hr4₁, readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega) (by
-        unfold spansDisjoint
-        omega), hRoll]
+    · rw [hr4₂, skip64 (by omega) (by omega) (by omega), hr4₁, skip64 (by omega) (by omega) (by omega), hRoll]
   · have hP0 : payout.toNat = 0 := by
       have hle := UInt64.le_iff_toNat_le.mp (UInt64.not_lt.mp hPay0)
       exact Nat.le_antisymm hle (Nat.zero_le _)

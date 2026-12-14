@@ -14,10 +14,6 @@ open Percolator.Verify.TypedRewardDbOp4Tail
 open Percolator.Verify.TypedRewardDbOp4Dust
 open Percolator.Verify.TypedRewardDbOp4PayBranch
 
-private theorem add_const {p c : UInt64} {n : Nat} (hc : c.toNat = n)
-    (hnw : p.toNat + n < 2 ^ 64) : (p + c).toNat = p.toNat + n := by
-  rw [u64_add_toNat_noWrap (by omega), hc]
-
 /-- Exact state-effect and frame specification for `closeThen`, separating it cleanly from `k`. -/
 theorem closeThen_spec {cfg ep rc bd : AccountView} {totBids bidAmt payout : UInt64}
     {k : SolanaM Unit} {s u : SvmState}
@@ -62,20 +58,20 @@ theorem closeThen_spec {cfg ep rc bd : AccountView} {totBids bidAmt payout : UIn
   have dCR' := dCR
   have dER' := dER
   unfold spansDisjoint at dCE dCR dCB dER dEB dRB
-  have hRc72 : (rc + ABI.accLamportsOffset).toNat = rc.toNat + 72 := add_const (n := 72) rfl (by omega)
-  have hBd72 : (bd + ABI.accLamportsOffset).toNat = bd.toNat + 72 := add_const (n := 72) rfl (by omega)
+  have hRc72 : (rc + ABI.accLamportsOffset).toNat = rc.toNat + 72 := addConst (n := 72) rfl (by omega)
+  have hBd72 : (bd + ABI.accLamportsOffset).toNat = bd.toNat + 72 := addConst (n := 72) rfl (by omega)
   have hEp72 : (ep.dataPtr + EpochOff.quotePaid).toNat = ep.dataPtr.toNat + 72 :=
-    add_const (n := 72) rfl (by omega)
+    addConst (n := 72) rfl (by omega)
   have hEp96 : (ep.dataPtr + EpochOff.claimedQuote).toNat = ep.dataPtr.toNat + 96 :=
-    add_const (n := 96) rfl (by omega)
+    addConst (n := 96) rfl (by omega)
   have hEp96' : (ep.dataPtr + 96).toNat = ep.dataPtr.toNat + 96 := hEp96
   have hEp104 : (ep.dataPtr + EpochOff.claimedBids).toNat = ep.dataPtr.toNat + 104 :=
-    add_const (n := 104) rfl (by omega)
+    addConst (n := 104) rfl (by omega)
   have hC368 : (cfg.dataPtr + RewOff.rolloverQuote).toNat = cfg.dataPtr.toNat + 368 :=
-    add_const (n := 368) rfl (by omega)
+    addConst (n := 368) rfl (by omega)
   have hC368' : (cfg.dataPtr + 368).toNat = cfg.dataPtr.toNat + 368 := hC368
   have hC376 : (cfg.dataPtr + RewOff.pendingClaims).toNat = cfg.dataPtr.toNat + 376 :=
-    add_const (n := 376) rfl (by omega)
+    addConst (n := 376) rfl (by omega)
   unfold closeThen at run
   obtain ⟨_, r0, hZero, run⟩ := SymExec.step_bind run
   obtain ⟨hSp1, hHd1, hPr1, hMem1⟩ := zeroWords_inv (BidOff.size >>> 3).toNat _ _ _ _ _ rfl hZero

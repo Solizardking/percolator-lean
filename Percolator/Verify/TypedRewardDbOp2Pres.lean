@@ -31,9 +31,6 @@ theorem op2 {a e r : Pubkey} {L : RewardDbLayout} {c d : AccountDb} {t : RewardD
   have hCfgPk (o : UInt64) : dbPubkey d L.cfgKey o = dbPubkey c L.cfgKey o := by
     unfold dbPubkey
     rw [hCfgW, hCfgW, hCfgW, hCfgW]
-  have hQPk (o : UInt64) : dbPubkey d L.quoteVaultKey o = dbPubkey c L.quoteVaultKey o := by
-    unfold dbPubkey dbWord
-    rw [hQ]
   have hEpWord (off : UInt64) (hf : off.toNat + 8 ≤ 64 ∨ 72 ≤ off.toNat) :
       dbWord d e off = dbWord c e off :=
     byteArrayReadU64_eq_of_bytes fun i hi =>
@@ -97,8 +94,6 @@ theorem op2 {a e r : Pubkey} {L : RewardDbLayout} {c d : AccountDb} {t : RewardD
     exact List.map_congr_left fun p hp => by
       dsimp only [Function.comp_apply]
       rw [hEpEq p hp]
-  have hTgtPk := op2_tgt_pk inv fr obs act
-  have hTgtU32 := op2_tgt_u32 inv fr obs act
   have hBind : RewardDbBinding (L.bid r) d := by
     refine ⟨inv.accounting.binding.notToken, inv.accounting.binding.notToken2022,
       (fr.owner _).trans inv.accounting.binding.cfgOwner,
@@ -263,21 +258,11 @@ theorem op2 {a e r : Pubkey} {L : RewardDbLayout} {c d : AccountDb} {t : RewardD
     · intro p hp
       simpa only [RewardDbLayout.bid, dbWord, dbPubkey, dbByte, (hSetSame p hp).1, fr.owner]
         using inv.epochs.settled p hp
-  refine ⟨hAcc, hRec, hEps,
-    by simpa only [RewardDbLayout.bid, dbByte, hCfg] using inv.custody.derived,
-    inv.custody.offCurve, (hQPk _).trans inv.custody.quoteAuthority,
-    (hTgtPk 32 (by decide)).trans inv.custody.targetAuthority,
-    hQ ▸ inv.custody.quoteDelegate,
-    (hTgtU32 72 (by decide)).trans inv.custody.targetDelegate,
-    hQ ▸ inv.custody.quoteCloseAuthority,
-    (hTgtU32 129 (by decide)).trans inv.custody.targetCloseAuthority,
-    by simpa only [RewardDbLayout.bid, dbByte, hQ] using inv.custody.quoteInitialized,
-    ?_, inv.custody.distinct, (hQPk _).trans (inv.custody.quoteMint.trans (hCfgPk _).symm),
-    (hTgtPk 0 (by decide)).trans (inv.custody.targetMint.trans (hCfgPk _).symm),
-    (fr.owner _).trans (inv.custody.targetProgram.trans (hCfgPk _).symm)⟩
-  · change byteArrayRead (dbData d L.targetEscrowKey) 108 = 1
-    rw [op2_target_frozen inv fr obs act 108 (Or.inr (by decide))]
-    exact inv.custody.targetInitialized
+  exact ⟨hAcc, hRec, hEps,
+    TypedRewardAccountDbOpPres.custody_rebuild inv.custody L.activeEpoch?
+      (if r ∈ L.activeReceipts then L.activeReceipts else r :: L.activeReceipts)
+      L.settledEpochs (fr.owner _) (fun off _ => by rw [hCfg]) (fun off _ => by rw [hQ])
+      (op2_target_frozen inv fr obs act)⟩
 
 end Percolator.Verify.TypedRewardDbOp2Pres
 
