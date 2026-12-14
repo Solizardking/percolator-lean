@@ -499,3 +499,4 @@ import Percolator.Verify.TypedAuthenticPoolWitness
 import Percolator.Verify.TypedVaultLpAtomicRefinement
 import Percolator.Verify.TypedBalancedHaircutWitness
 import Percolator.Verify.TypedVaultQueueLiveWitness
+import Percolator.Verify.TypedInsNoDilutionWitness
