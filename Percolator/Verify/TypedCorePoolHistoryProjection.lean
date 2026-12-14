@@ -211,37 +211,33 @@ def CoreBufDepositAt (pid : Pubkey) (h : VerifyCpiHandler) (mem : UInt64 → UIn
 
 open TypedInsCpiNonVacuity
 
-theorem restrict_insDeposit {pid : Pubkey} {h : VerifyCpiHandler} :
-    CoreInsDepositCpiContract pid (restrictCpiHandler (CoreInsDepositAt pid h) h) := by
-  apply (coreInsDepositCpiContract_iff_at _ _).mpr
-  intro mem inv prop mi call
+private theorem restrict_ok {P : (UInt64 → UInt8) → CpiInvocation → Prop}
+    {h : VerifyCpiHandler} {mem : UInt64 → UInt8} {inv : CpiInvocation} {prop : UInt64 → UInt8}
+    (call : restrictCpiHandler P h mem inv = (0, prop)) : P mem inv ∧ h mem inv = (0, prop) := by
   classical
-  by_cases ok : CoreInsDepositAt pid h mem inv
+  by_cases ok : P mem inv
   · rw [restrictCpiHandler_agrees ok] at call
-    exact ok prop mi call
+    exact ⟨ok, call⟩
   · simp only [restrictCpiHandler, ite_eq_right ok, Prod.mk.injEq] at call
     exact absurd call.1 (by decide)
+
+theorem restrict_insDeposit {pid : Pubkey} {h : VerifyCpiHandler} :
+    CoreInsDepositCpiContract pid (restrictCpiHandler (CoreInsDepositAt pid h) h) :=
+  (coreInsDepositCpiContract_iff_at _ _).mpr fun _ _ _ _ call =>
+    let ⟨ok, eq⟩ := restrict_ok call
+    ok _ _ eq
 
 theorem restrict_withdraw {pid : Pubkey} {h : VerifyCpiHandler} {op : UInt8} {off : UInt64} :
-    CoreWithdrawCpiContract pid (restrictCpiHandler (CoreWithdrawAt pid h op off) h) op off := by
-  apply (coreWithdrawCpiContract_iff_at _ _ _ _).mpr
-  intro mem inv prop mi call
-  classical
-  by_cases ok : CoreWithdrawAt pid h op off mem inv
-  · rw [restrictCpiHandler_agrees ok] at call
-    exact ok prop mi call
-  · simp only [restrictCpiHandler, ite_eq_right ok, Prod.mk.injEq] at call
-    exact absurd call.1 (by decide)
+    CoreWithdrawCpiContract pid (restrictCpiHandler (CoreWithdrawAt pid h op off) h) op off :=
+  (coreWithdrawCpiContract_iff_at _ _ _ _).mpr fun _ _ _ _ call =>
+    let ⟨ok, eq⟩ := restrict_ok call
+    ok _ _ eq
 
 theorem restrict_bufDeposit {pid : Pubkey} {h : VerifyCpiHandler} :
-    CoreBufDepositCpiContract pid (restrictCpiHandler (CoreBufDepositAt pid h) h) := by
-  intro mem prop inv mi call
-  classical
-  by_cases ok : CoreBufDepositAt pid h mem inv
-  · rw [restrictCpiHandler_agrees ok] at call
-    exact ok prop mi call
-  · simp only [restrictCpiHandler, ite_eq_right ok, Prod.mk.injEq] at call
-    exact absurd call.1 (by decide)
+    CoreBufDepositCpiContract pid (restrictCpiHandler (CoreBufDepositAt pid h) h) :=
+  fun _ _ _ _ call =>
+    let ⟨ok, eq⟩ := restrict_ok call
+    ok _ _ eq
 
 private theorem f13_disjoint_indices :
     ∀ k : Fin 8, k.val ≠ 2 →
@@ -526,31 +522,26 @@ theorem bound_stutter {w : TypedWorld} {t : Tracking w} {a b : Snapshot t}
       b.nav.buffer.cumCharged = a.nav.buffer.cumCharged) : b.nav = a.nav := by
   have m : b.nav.market = a.nav.market :=
     Option.some.inj (b.bound.market.symm.trans (market.trans a.bound.market))
-  obtain ⟨p, hp, _, _, _, _, _, _, hs⟩ := a.bound.insurancePool
-  obtain ⟨q, hq, _, _, _, _, _, _, ht⟩ := b.bound.insurancePool
-  have pq : q = p := Option.some.inj (hq.symm.trans (insurance.trans hp))
-  have shares : b.nav.insuranceShares = a.nav.insuranceShares := ht.symm.trans ((congrArg
-      (fun x : ChainAcct => (byteArrayReadU64 x.data InsPoolOff.totalShares.toNat).toNat) pq).trans hs)
-  obtain ⟨p, hp, _, _, _, _, _, _, hs⟩ := a.bound.bufferPool
-  obtain ⟨q, hq, _, _, _, _, _, _, ht⟩ := b.bound.bufferPool
-  have pq : q = p := Option.some.inj (hq.symm.trans (buffer.trans hp))
-  have bs : b.nav.buffer.totalShares = a.nav.buffer.totalShares := ht.symm.trans ((congrArg
-      (fun x : ChainAcct => (byteArrayReadU64 x.data InsPoolOff.totalShares.toNat).toNat) pq).trans hs)
+  have sharesOf {pool : Pubkey} {k : UInt8} {s1 s2 : Nat}
+      (heq : b.chain.accts pool = a.chain.accts pool)
+      (h1 : PoolBound t a.chain pool k a.nav.market s1)
+      (h2 : PoolBound t b.chain pool k b.nav.market s2) : s2 = s1 := by
+    obtain ⟨p, hp, _, _, _, _, _, _, hs⟩ := h1
+    obtain ⟨q, hq, _, _, _, _, _, _, ht⟩ := h2
+    have pq : q = p := Option.some.inj (hq.symm.trans (heq.trans hp))
+    exact ht.symm.trans ((congrArg (fun x : ChainAcct =>
+      (byteArrayReadU64 x.data InsPoolOff.totalShares.toNat).toNat) pq).trans hs)
+  have shares := sharesOf insurance a.bound.insurancePool b.bound.insurancePool
+  have bs := sharesOf buffer a.bound.bufferPool b.bound.bufferPool
   have cash : b.nav.buffer.cash = a.nav.buffer.cash :=
     b.bound.cash.trans ((congrArg (fun x => (acctMktBuffer x).toNat) m).trans a.bound.cash.symm)
-  have bufferExt (x y : BufferState) (hc : x.cash = y.cash) (hs : x.totalShares = y.totalShares)
-      (hi : x.cumIn = y.cumIn) (ho : x.cumOut = y.cumOut) (hl : x.cumCharged = y.cumCharged) :
-      x = y := by
-    cases x
-    cases y
-    simp_all only
-  have bufferEq := bufferExt b.nav.buffer a.nav.buffer cash bs counters.1 counters.2.1 counters.2.2
-  have navExt (x y : PoolNavState) (hm : x.market = y.market)
-      (hs : x.insuranceShares = y.insuranceShares) (hb : x.buffer = y.buffer) : x = y := by
-    cases x
-    cases y
-    simp_all only
-  exact navExt b.nav a.nav m shares bufferEq
+  cases ha : a.nav with
+  | mk ma sa ba =>
+    cases hb : b.nav with
+    | mk mb sb bb =>
+      cases ba
+      cases bb
+      simp_all only
 
 /-- Typed-chain evidence discharges the compiled market run at its exact chain endpoints. -/
 theorem typed_boundary_projection {w : TypedWorld} {t : Tracking w} {k : StepKind}

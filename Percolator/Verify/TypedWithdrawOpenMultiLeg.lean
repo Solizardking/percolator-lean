@@ -793,260 +793,24 @@ def withdrawMultiMetas (dexKey pflKey ownerKey destKey mintKey vaultKey tokKey :
   withdrawMetas dexKey pflKey ownerKey destKey mintKey vaultKey tokKey ++
     trailKeys.map fun k => ⟨k, false⟩
 
-/-- The total-capital field is the `u64` at offset 96 of the dex data. -/
-private theorem dex_totalCapital_readBytes (data : ByteArray) :
-    (Dex.readBytes data).totalCapital = byteArrayReadU64 data 96 := rfl
+private theorem dex_tc_rb (data : ByteArray) : (Dex.readBytes data).totalCapital = byteArrayReadU64 data 96 := rfl
+private theorem dex_vb_rb (data : ByteArray) : (Dex.readBytes data).vaultBalance = byteArrayReadU64 data 88 := rfl
+private theorem pf_cap_rb (d : ByteArray) :
+    (PortfolioHeader.readBytes d).capital = byteArrayReadU64 d 88 := rfl
 
-/-- The vault-balance field is the `u64` at offset 88 of the dex data. -/
-private theorem dex_vaultBalance_readBytes (data : ByteArray) :
-    (Dex.readBytes data).vaultBalance = byteArrayReadU64 data 88 := rfl
+private theorem op7_commit_u64 {c : Chain} {ix : ByteArray} {pid ownerKey key : Pubkey}
+    {metas : List TxAccMeta} {n : Nat}
+    {b : TxSlotBundle c metas [ownerKey] ix pid n} {t : SvmState} {i : Fin n}
+    {a : ChainAcct} {off : UInt64} {f : UInt64 → UInt64}
+    (ha : b.acct i = a) (hk : b.key i = key) (rb : SlotReadback b t i) (nd : b.nonDup i = true)
+    (fit : off.toNat + 8 ≤ (b.acct i).data.size)
+    (hout : t.readU64 (b.dataPtr i.val + off) = f (b.sPre.readU64 (b.dataPtr i.val + off))) :
+    byteArrayReadU64 ((commitTx c metas [ownerKey] t).acctOrEmpty key).data off.toNat =
+      f (byteArrayReadU64 a.data off.toNat) := by
+  rw [← hk]
+  exact (commitSlot_readU64 (off := off) rb fit).trans
+    (hout.trans (congrArg f (((slotFacts b i.isLt nd).readU64 off fit).trans (by simp only [ha]))))
 
-/-- The capital field is the `u64` at offset 88 of the portfolio data. -/
-private theorem pf_capital_readBytes (data : ByteArray) :
-    (PortfolioHeader.readBytes data).capital = byteArrayReadU64 data 88 := rfl
-
-/-- Exact total-capital field of the committed dex account after Op 7. -/
-private theorem op7_amt_totalCapital (c : Chain) (ix : ByteArray)
-    (pid dexKey _pflKey ownerKey _destKey _mintKey _vaultKey _tokKey : Pubkey)
-    (trailKeys : List Pubkey) (d : ChainAcct) (amount : UInt64)
-    (metas : List TxAccMeta)
-    (b : TxSlotBundle c metas [ownerKey] ix pid (7 + trailKeys.length)) (t : SvmState)
-    (hAcct0 : b.acct ⟨0, by omega⟩ = d) (hk0 : b.key ⟨0, by omega⟩ = dexKey)
-    (rb0 : SlotReadback b t ⟨0, by omega⟩)
-    (g0 : Dex.size.toNat ≤ (b.acct ⟨0, by omega⟩).data.size)
-    (nd0 : b.nonDup ⟨0, by omega⟩ = true)
-    (totalOut : t.readU64 (AccountView.dataPtr (b.slotPtr 0) + DexOff.totalCapital) =
-      b.sPre.readU64 (AccountView.dataPtr (b.slotPtr 0) + DexOff.totalCapital) - amount) :
-    (Dex.readBytes ((commitTx c metas [ownerKey] t).acctOrEmpty dexKey).data).totalCapital =
-      (Dex.readBytes d.data).totalCapital - amount := by
-  rw [← hk0]
-  have h1 : byteArrayReadU64 ((commitTx c metas [ownerKey] t).acctOrEmpty (b.key ⟨0, by omega⟩)).data 96 =
-      t.readU64 (b.dataPtr 0 + 96) :=
-    commitSlot_readU64 (off := 96) rb0 (Nat.le_trans (by decide) g0)
-  have h2 : b.sPre.readU64 (b.dataPtr 0 + 96) =
-      byteArrayReadU64 (b.acct ⟨0, by omega⟩).data 96 :=
-    (slotFacts b (show 0 < 7 + trailKeys.length by omega) nd0).readU64 96
-      (Nat.le_trans (by decide) g0)
-  rw [dex_totalCapital_readBytes, dex_totalCapital_readBytes]
-  have h3 : byteArrayReadU64 (b.acct ⟨0, by omega⟩).data 96 =
-      byteArrayReadU64 d.data 96 := by
-    simp only [hAcct0]
-  exact h1.trans (totalOut.trans (congrArg (· - amount) (h2.trans h3)))
-
-/-- Exact vault-balance field of the committed dex account after Op 7. -/
-private theorem op7_amt_vaultBalance (c : Chain) (ix : ByteArray)
-    (pid dexKey _pflKey ownerKey _destKey _mintKey _vaultKey _tokKey : Pubkey)
-    (trailKeys : List Pubkey) (d : ChainAcct) (amount : UInt64)
-    (metas : List TxAccMeta)
-    (b : TxSlotBundle c metas [ownerKey] ix pid (7 + trailKeys.length)) (t : SvmState)
-    (hAcct0 : b.acct ⟨0, by omega⟩ = d) (hk0 : b.key ⟨0, by omega⟩ = dexKey)
-    (rb0 : SlotReadback b t ⟨0, by omega⟩)
-    (g0 : Dex.size.toNat ≤ (b.acct ⟨0, by omega⟩).data.size)
-    (nd0 : b.nonDup ⟨0, by omega⟩ = true)
-    (vaultOut : t.readU64 (AccountView.dataPtr (b.slotPtr 0) + DexOff.vaultBalance) =
-      b.sPre.readU64 (AccountView.dataPtr (b.slotPtr 0) + DexOff.vaultBalance) - amount) :
-    (Dex.readBytes ((commitTx c metas [ownerKey] t).acctOrEmpty dexKey).data).vaultBalance =
-      (Dex.readBytes d.data).vaultBalance - amount := by
-  rw [← hk0]
-  have h1 : byteArrayReadU64 ((commitTx c metas [ownerKey] t).acctOrEmpty (b.key ⟨0, by omega⟩)).data 88 =
-      t.readU64 (b.dataPtr 0 + 88) :=
-    commitSlot_readU64 (off := 88) rb0 (Nat.le_trans (by decide) g0)
-  have h2 : b.sPre.readU64 (b.dataPtr 0 + 88) =
-      byteArrayReadU64 (b.acct ⟨0, by omega⟩).data 88 :=
-    (slotFacts b (show 0 < 7 + trailKeys.length by omega) nd0).readU64 88
-      (Nat.le_trans (by decide) g0)
-  rw [dex_vaultBalance_readBytes, dex_vaultBalance_readBytes]
-  have h3 : byteArrayReadU64 (b.acct ⟨0, by omega⟩).data 88 =
-      byteArrayReadU64 d.data 88 := by
-    simp only [hAcct0]
-  exact h1.trans (vaultOut.trans (congrArg (· - amount) (h2.trans h3)))
-
-/-- Exact capital field of the committed portfolio account after Op 7. -/
-private theorem op7_amt_capital (c : Chain) (ix : ByteArray)
-    (pid _dexKey pflKey ownerKey _destKey _mintKey _vaultKey _tokKey : Pubkey)
-    (trailKeys : List Pubkey) (f : ChainAcct) (amount : UInt64)
-    (metas : List TxAccMeta)
-    (b : TxSlotBundle c metas [ownerKey] ix pid (7 + trailKeys.length)) (t : SvmState)
-    (hAcct1 : b.acct ⟨1, by omega⟩ = f) (hk1 : b.key ⟨1, by omega⟩ = pflKey)
-    (rb1 : SlotReadback b t ⟨1, by omega⟩)
-    (g1 : portfolioLayout.totalSize.toNat ≤ (b.acct ⟨1, by omega⟩).data.size)
-    (nd1 : b.nonDup ⟨1, by omega⟩ = true)
-    (capOut : t.readU64 (AccountView.dataPtr (b.slotPtr 1) + PflOff.capital) =
-      b.sPre.readU64 (AccountView.dataPtr (b.slotPtr 1) + PflOff.capital) - amount) :
-    (PortfolioHeader.readBytes ((commitTx c metas [ownerKey] t).acctOrEmpty pflKey).data).capital =
-      (PortfolioHeader.readBytes f.data).capital - amount := by
-  rw [← hk1]
-  have h1 : byteArrayReadU64 ((commitTx c metas [ownerKey] t).acctOrEmpty (b.key ⟨1, by omega⟩)).data 88 =
-      t.readU64 (b.dataPtr 1 + 88) :=
-    commitSlot_readU64 (off := 88) rb1 (Nat.le_trans (by decide) g1)
-  have h2 : b.sPre.readU64 (b.dataPtr 1 + 88) =
-      byteArrayReadU64 (b.acct ⟨1, by omega⟩).data 88 :=
-    (slotFacts b (show 1 < 7 + trailKeys.length by omega) nd1).readU64 88
-      (Nat.le_trans (by decide) g1)
-  rw [pf_capital_readBytes, pf_capital_readBytes]
-  have h3 : byteArrayReadU64 (b.acct ⟨1, by omega⟩).data 88 =
-      byteArrayReadU64 f.data 88 := by
-    simp only [hAcct1]
-  exact h1.trans (capOut.trans (congrArg (· - amount) (h2.trans h3)))
-
-/-- Exact SPL amount of the committed vault token account after Op 7. -/
-private theorem op7_amt_src (c : Chain) (ix : ByteArray)
-    (pid _dexKey _pflKey ownerKey _destKey _mintKey vaultKey _tokKey : Pubkey)
-    (trailKeys : List Pubkey) (vlt : ChainAcct) (amount : UInt64)
-    (metas : List TxAccMeta)
-    (b : TxSlotBundle c metas [ownerKey] ix pid (7 + trailKeys.length)) (t : SvmState)
-    (hAcct5 : b.acct ⟨5, by omega⟩ = vlt) (hk5 : b.key ⟨5, by omega⟩ = vaultKey)
-    (rb5 : SlotReadback b t ⟨5, by omega⟩)
-    (g5 : 165 ≤ (b.acct ⟨5, by omega⟩).data.size)
-    (fitVSpl : 72 ≤ (b.acct ⟨5, by omega⟩).data.size)
-    (nd5 : b.nonDup ⟨5, by omega⟩ = true)
-    (srcOut : splBalance t (b.slotPtr 5) = splBalance b.sPre (b.slotPtr 5) - amount) :
-    ((commitTx c metas [ownerKey] t).acctOrEmpty vaultKey).splAmount = vlt.splAmount - amount := by
-  rw [← hk5]
-  exact (commitSlot_readU64 (off := 64) rb5 (Nat.le_trans (by decide) g5)).trans (srcOut.trans
-    (congrArg (· - amount) (((slotFacts b (show 5 < 7 + trailKeys.length by omega) nd5).splAmount
-      fitVSpl).trans (congrArg ChainAcct.splAmount hAcct5))))
-
-/-- Exact SPL amount of the committed destination token account after Op 7. -/
-private theorem op7_amt_dst (c : Chain) (ix : ByteArray)
-    (pid _dexKey _pflKey ownerKey destKey _mintKey _vaultKey _tokKey : Pubkey)
-    (trailKeys : List Pubkey) (dst : ChainAcct) (amount : UInt64)
-    (metas : List TxAccMeta)
-    (b : TxSlotBundle c metas [ownerKey] ix pid (7 + trailKeys.length)) (t : SvmState)
-    (hAcct3 : b.acct ⟨3, by omega⟩ = dst) (hk3 : b.key ⟨3, by omega⟩ = destKey)
-    (rb3 : SlotReadback b t ⟨3, by omega⟩)
-    (g3 : 165 ≤ (b.acct ⟨3, by omega⟩).data.size)
-    (fitDSpl : 72 ≤ (b.acct ⟨3, by omega⟩).data.size)
-    (nd3 : b.nonDup ⟨3, by omega⟩ = true)
-    (dstOut : splBalance t (b.slotPtr 3) = splBalance b.sPre (b.slotPtr 3) + amount) :
-    ((commitTx c metas [ownerKey] t).acctOrEmpty destKey).splAmount = dst.splAmount + amount := by
-  rw [← hk3]
-  exact (commitSlot_readU64 (off := 64) rb3 (Nat.le_trans (by decide) g3)).trans (dstOut.trans
-    (congrArg (· + amount) (((slotFacts b (show 3 < 7 + trailKeys.length by omega) nd3).splAmount
-      fitDSpl).trans (congrArg ChainAcct.splAmount hAcct3))))
-
-/-- Every portfolio slot of the committed chain equals the pre-transaction slot. -/
-private theorem op7_legs_preserved (c : Chain) (ix : ByteArray)
-    (pid _dexKey pflKey ownerKey _destKey _mintKey _vaultKey _tokKey : Pubkey)
-    (trailKeys : List Pubkey) (f : ChainAcct)
-    (metas : List TxAccMeta)
-    (b : TxSlotBundle c metas [ownerKey] ix pid (7 + trailKeys.length)) (t : SvmState)
-    (hAcct1 : b.acct ⟨1, by omega⟩ = f) (hk1 : b.key ⟨1, by omega⟩ = pflKey)
-    (legPres : ∀ j : Nat, j < 8 →
-      portfolioLayout.readSlotBytes
-        (((commitTx c metas [ownerKey] t)).acctOrEmpty (b.key ⟨1, by omega⟩)).data j =
-        portfolioLayout.readSlotBytes (b.acct ⟨1, by omega⟩).data j) :
-    ∀ j : UInt64, j.toNat < 8 →
-      portfolioLayout.readSlotBytes ((commitTx c metas [ownerKey] t).acctOrEmpty pflKey).data j.toNat =
-        portfolioLayout.readSlotBytes f.data j.toNat := fun j hj => by
-  rw [← hk1]
-  have h3 : portfolioLayout.readSlotBytes (b.acct ⟨1, by omega⟩).data j.toNat =
-      portfolioLayout.readSlotBytes f.data j.toNat := by
-    simp only [hAcct1]
-  exact (legPres j.toNat hj).trans h3
-
-/-- Post-state packaging for Op 7: the committed chain accounts for the dex, portfolio,
-    vault and destination slots carry the exact withdrawal amounts and preserved legs. -/
-private theorem op7_post_packaging (c : Chain) (ix : ByteArray)
-    (pid dexKey pflKey ownerKey destKey mintKey vaultKey tokKey : Pubkey)
-    (trailKeys : List Pubkey) (d f dst vlt : ChainAcct) (amount : UInt64)
-    (metas : List TxAccMeta)
-    (b : TxSlotBundle c metas [ownerKey] ix pid (7 + trailKeys.length)) (t : SvmState)
-    (hAcct0 : b.acct ⟨0, by omega⟩ = d) (hAcct1 : b.acct ⟨1, by omega⟩ = f)
-    (hAcct3 : b.acct ⟨3, by omega⟩ = dst) (hAcct5 : b.acct ⟨5, by omega⟩ = vlt)
-    (hk0 : b.key ⟨0, by omega⟩ = dexKey) (hk1 : b.key ⟨1, by omega⟩ = pflKey)
-    (hk3 : b.key ⟨3, by omega⟩ = destKey) (hk5 : b.key ⟨5, by omega⟩ = vaultKey)
-    (rb0 : SlotReadback b t ⟨0, by omega⟩) (rb1 : SlotReadback b t ⟨1, by omega⟩)
-    (rb3 : SlotReadback b t ⟨3, by omega⟩) (rb5 : SlotReadback b t ⟨5, by omega⟩)
-    (owner0 : (b.acct ⟨0, by omega⟩).owner = pid) (owner1 : (b.acct ⟨1, by omega⟩).owner = pid)
-    (g0 : Dex.size.toNat ≤ (b.acct ⟨0, by omega⟩).data.size)
-    (g1 : portfolioLayout.totalSize.toNat ≤ (b.acct ⟨1, by omega⟩).data.size)
-    (g3 : 165 ≤ (b.acct ⟨3, by omega⟩).data.size) (g5 : 165 ≤ (b.acct ⟨5, by omega⟩).data.size)
-    (fitVSpl : 72 ≤ (b.acct ⟨5, by omega⟩).data.size)
-    (fitDSpl : 72 ≤ (b.acct ⟨3, by omega⟩).data.size)
-    (capOut : t.readU64 (AccountView.dataPtr (b.slotPtr 1) + PflOff.capital) =
-      b.sPre.readU64 (AccountView.dataPtr (b.slotPtr 1) + PflOff.capital) - amount)
-    (totalOut : t.readU64 (AccountView.dataPtr (b.slotPtr 0) + DexOff.totalCapital) =
-      b.sPre.readU64 (AccountView.dataPtr (b.slotPtr 0) + DexOff.totalCapital) - amount)
-    (vaultOut : t.readU64 (AccountView.dataPtr (b.slotPtr 0) + DexOff.vaultBalance) =
-      b.sPre.readU64 (AccountView.dataPtr (b.slotPtr 0) + DexOff.vaultBalance) - amount)
-    (srcOut : splBalance t (b.slotPtr 5) = splBalance b.sPre (b.slotPtr 5) - amount)
-    (dstOut : splBalance t (b.slotPtr 3) = splBalance b.sPre (b.slotPtr 3) + amount)
-    (legPres : ∀ j : Nat, j < 8 →
-      portfolioLayout.readSlotBytes
-        ((commitTx c metas [ownerKey] t).acctOrEmpty (b.key ⟨1, by omega⟩)).data j =
-        portfolioLayout.readSlotBytes (b.acct ⟨1, by omega⟩).data j)
-    (nd0 : b.nonDup ⟨0, by omega⟩ = true) (nd1 : b.nonDup ⟨1, by omega⟩ = true)
-    (nd3 : b.nonDup ⟨3, by omega⟩ = true) (nd5 : b.nonDup ⟨5, by omega⟩ = true) :
-    ∃ d' f' vlt' dst',
-      (commitTx c metas [ownerKey] t).accts dexKey = some d' ∧
-      (commitTx c metas [ownerKey] t).accts pflKey = some f' ∧
-      (commitTx c metas [ownerKey] t).accts vaultKey = some vlt' ∧
-      (commitTx c metas [ownerKey] t).accts destKey = some dst' ∧
-      d'.owner = pid ∧ f'.owner = pid ∧ vlt'.owner = vlt.owner ∧ dst'.owner = dst.owner ∧
-      d'.data.size = d.data.size ∧ f'.data.size = f.data.size ∧
-      vlt'.data.size = vlt.data.size ∧ dst'.data.size = dst.data.size ∧
-      (Dex.readBytes d'.data).totalCapital = (Dex.readBytes d.data).totalCapital - amount ∧
-      (Dex.readBytes d'.data).vaultBalance = (Dex.readBytes d.data).vaultBalance - amount ∧
-      (PortfolioHeader.readBytes f'.data).capital =
-        (PortfolioHeader.readBytes f.data).capital - amount ∧
-      vlt'.splAmount = vlt.splAmount - amount ∧ dst'.splAmount = dst.splAmount + amount ∧
-      (∀ j : UInt64, j.toNat < 8 → portfolioLayout.readSlotBytes f'.data j.toNat =
-        portfolioLayout.readSlotBytes f.data j.toNat) := by
-  let post := commitTx c metas [ownerKey] t
-  have lk0 : post.accts dexKey = some (post.acctOrEmpty dexKey) := by
-    rw [← hk0]
-    exact rb0.lookup
-  have lk1 : post.accts pflKey = some (post.acctOrEmpty pflKey) := by
-    rw [← hk1]
-    exact rb1.lookup
-  have lk5 : post.accts vaultKey = some (post.acctOrEmpty vaultKey) := by
-    rw [← hk5]
-    exact rb5.lookup
-  have lk3 : post.accts destKey = some (post.acctOrEmpty destKey) := by
-    rw [← hk3]
-    exact rb3.lookup
-  have own0 : (post.acctOrEmpty dexKey).owner = pid := by
-    rw [← hk0]
-    exact rb0.owner_eq.trans owner0
-  have own1 : (post.acctOrEmpty pflKey).owner = pid := by
-    rw [← hk1]
-    exact rb1.owner_eq.trans owner1
-  have own5 : (post.acctOrEmpty vaultKey).owner = vlt.owner := by
-    rw [← hk5]
-    exact rb5.owner_eq.trans (congrArg ChainAcct.owner hAcct5)
-  have own3 : (post.acctOrEmpty destKey).owner = dst.owner := by
-    rw [← hk3]
-    exact rb3.owner_eq.trans (congrArg ChainAcct.owner hAcct3)
-  have sz0 : (post.acctOrEmpty dexKey).data.size = d.data.size := by
-    rw [← hk0]
-    exact rb0.data_size_eq.trans (congrArg (fun a => a.data.size) hAcct0)
-  have sz1 : (post.acctOrEmpty pflKey).data.size = f.data.size := by
-    rw [← hk1]
-    exact rb1.data_size_eq.trans (congrArg (fun a => a.data.size) hAcct1)
-  have sz5 : (post.acctOrEmpty vaultKey).data.size = vlt.data.size := by
-    rw [← hk5]
-    exact rb5.data_size_eq.trans (congrArg (fun a => a.data.size) hAcct5)
-  have sz3 : (post.acctOrEmpty destKey).data.size = dst.data.size := by
-    rw [← hk3]
-    exact rb3.data_size_eq.trans (congrArg (fun a => a.data.size) hAcct3)
-  have amtTc := op7_amt_totalCapital c ix pid dexKey pflKey ownerKey destKey mintKey vaultKey
-    tokKey trailKeys d amount metas b t hAcct0 hk0 rb0 g0 nd0 totalOut
-  have amtVb := op7_amt_vaultBalance c ix pid dexKey pflKey ownerKey destKey mintKey vaultKey
-    tokKey trailKeys d amount metas b t hAcct0 hk0 rb0 g0 nd0 vaultOut
-  have amtCap := op7_amt_capital c ix pid dexKey pflKey ownerKey destKey mintKey vaultKey tokKey
-    trailKeys f amount metas b t hAcct1 hk1 rb1 g1 nd1 capOut
-  have amtSrc := op7_amt_src c ix pid dexKey pflKey ownerKey destKey mintKey vaultKey tokKey
-    trailKeys vlt amount metas b t hAcct5 hk5 rb5 g5 fitVSpl nd5 srcOut
-  have amtDst := op7_amt_dst c ix pid dexKey pflKey ownerKey destKey mintKey vaultKey tokKey
-    trailKeys dst amount metas b t hAcct3 hk3 rb3 g3 fitDSpl nd3 dstOut
-  have hLegs := op7_legs_preserved c ix pid dexKey pflKey ownerKey destKey mintKey vaultKey
-    tokKey trailKeys f metas b t hAcct1 hk1 legPres
-  exact ⟨post.acctOrEmpty dexKey, post.acctOrEmpty pflKey, post.acctOrEmpty vaultKey,
-    post.acctOrEmpty destKey, lk0, lk1, lk5, lk3, own0, own1, own5, own3, sz0, sz1, sz5, sz3,
-    amtTc, amtVb, amtCap, amtSrc, amtDst, hLegs⟩
-
-/-- A key all of whose metas are read-only is not writable. -/
 private theorem metaNotWritable_of_key_readonly (metas : List TxAccMeta) (k : Pubkey)
     (h : ∀ m ∈ metas, m.key = k → m.isWritable = false) :
     metaIsWritable metas k = false := by
@@ -1060,56 +824,213 @@ private theorem metaNotWritable_of_key_readonly (metas : List TxAccMeta) (k : Pu
   · rw [beq_false_of_ne hmk]
     simp
 
-/-- Assemble the Op 7 conclusion components for a committed state satisfying the
-    dispatch and handler equations, the not-writable condition and the post packaging. -/
-private theorem op7_final_components (c : Chain) (ix : ByteArray)
-    (pid dexKey pflKey ownerKey destKey vaultKey : Pubkey) (metas : List TxAccMeta)
-    (t : SvmState) (d f dst vlt : ChainAcct) (amount : UInt64) (n : Nat)
-    (b : TxSlotBundle c metas [ownerKey] ix pid n)
+private theorem op7_leg_disj {c : Chain} {ix : ByteArray} {pid ownerKey : Pubkey}
+    {metas : List TxAccMeta} {k : Nat}
+    {b : TxSlotBundle c metas [ownerKey] ix pid (7 + k)}
+    (nd : ∀ i : Fin (7 + k), b.nonDup i = true)
+    (g0 : Dex.size.toNat ≤ (b.acct ⟨0, by omega⟩).data.size)
+    (g1 : portfolioLayout.totalSize.toNat ≤ (b.acct ⟨1, by omega⟩).data.size)
+    (g3 : 165 ≤ (b.acct ⟨3, by omega⟩).data.size) (g5 : 165 ≤ (b.acct ⟨5, by omega⟩).data.size)
+    (j : Nat) (hj : j < 8) :
+    ∀ x, inSpan (Core.Kernels.legPtrAt (b.dataPtr 1) (UInt64.ofNat j)) Leg.size x →
+      ¬ (inSpan (b.dataPtr 1 + PflOff.capital) 8 x ∨
+        inSpan (b.dataPtr 0 + DexOff.totalCapital) 8 x ∨
+        inSpan (b.dataPtr 0 + DexOff.vaultBalance) 8 x ∨ inSpan (b.dataPtr 5 + 64) 8 x ∨
+        inSpan (b.dataPtr 3 + 64) 8 x) := by
+  have fF (i : Fin (7 + k)) := slotFacts b i.isLt (nd i)
+  have fne {a b2 : Nat} (ha : a < 7 + k) (hb : b2 < 7 + k) (hab : a ≠ b2) :
+      (⟨a, ha⟩ : Fin (7 + k)) ≠ ⟨b2, hb⟩ := fun e => hab (congrArg Fin.val e)
+  have slotOffEq (i : Fin (7 + k)) (off : UInt64) (fit : off.toNat ≤ (b.acct i).data.size) :
+      (b.dataPtr i.val + off).toNat = (b.slotPtr i.val).toNat + 88 + off.toNat := by
+    have hFit : (b.slotPtr i.val).toNat + 88 + (b.acct i).data.size +
+        ABI.maxPermittedDataIncrease.toNat < 2 ^ 64 := (fF i).fits
+    have hdp : (b.dataPtr i.val).toNat = (b.slotPtr i.val).toNat + 88 :=
+      dataPtr_toNat_of_lt (a := b.slotPtr i.val) (by omega)
+    have hnw : (b.dataPtr i.val).toNat + off.toNat < 2 ^ 64 := by omega
+    rw [u64_add_toNat_noWrap hnw, hdp]
+  have d10 := slot_disj88 b (fne (by omega) (by omega) (by decide)) (nd ⟨1, by omega⟩) (nd ⟨0, by omega⟩)
+    (szi := portfolioLayout.totalSize) (szj := Dex.size) g1 g0
+  have d15 := slot_disj88 b (fne (by omega) (by omega) (by decide)) (nd ⟨1, by omega⟩) (nd ⟨5, by omega⟩)
+    (szi := portfolioLayout.totalSize) (szj := 165) g1 g5
+  have d13 := slot_disj88 b (fne (by omega) (by omega) (by decide)) (nd ⟨1, by omega⟩) (nd ⟨3, by omega⟩)
+    (szi := portfolioLayout.totalSize) (szj := 165) g1 g3
+  have hLegEq : (Core.Kernels.legPtrAt (b.dataPtr 1) (UInt64.ofNat j)).toNat =
+      (b.slotPtr 1).toNat + 88 + 144 + j * 104 := by
+    have hFit1 : (b.slotPtr 1).toNat + 88 + (b.acct ⟨1, by omega⟩).data.size +
+        ABI.maxPermittedDataIncrease.toNat < 2 ^ 64 := (fF ⟨1, by omega⟩).fits
+    have hdp1 : (b.dataPtr 1).toNat = (b.slotPtr 1).toNat + 88 :=
+      dataPtr_toNat_of_lt (a := b.slotPtr 1) (by omega)
+    have hjN : (UInt64.ofNat j).toNat = j := by
+      rw [UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by omega)]
+    have h144 : PortfolioHeader.size.toNat = 144 := rfl
+    have h104 : Leg.size.toNat = 104 := rfl
+    have h976 : portfolioLayout.totalSize.toNat = 976 := rfl
+    have hMul : ((UInt64.ofNat j) * Leg.size).toNat = j * 104 := by
+      rw [UInt64.toNat_mul, hjN, h104, Nat.mod_eq_of_lt (by omega)]
+    unfold Core.Kernels.legPtrAt slotAddr
+    have h1 := u64_add_toNat_noWrap (a := b.dataPtr 1) (b := PortfolioHeader.size) (by omega)
+    have h2 : (b.dataPtr 1 + PortfolioHeader.size).toNat + (UInt64.ofNat j * Leg.size).toNat < 2 ^ 64 := by
+      rw [h1, hdp1, h144, hMul]
+      omega
+    rw [u64_add_toNat_noWrap h2, h1, hdp1, h144, hMul]
+  intro x hx hW
+  have h104 : Leg.size.toNat = 104 := rfl
+  have hCapOff : PflOff.capital.toNat = 88 := rfl
+  have hTcOff : DexOff.totalCapital.toNat = 96 := rfl
+  have hVbOff : DexOff.vaultBalance.toNat = 88 := rfl
+  have h64 : (64 : UInt64).toNat = 64 := rfl
+  have h8 : (8 : UInt64).toNat = 8 := rfl
+  have h976 : portfolioLayout.totalSize.toNat = 976 := rfl
+  have h136 : Dex.size.toNat = 136 := rfl
+  have hCapEq := slotOffEq ⟨1, by omega⟩ PflOff.capital (by omega)
+  have hTcEq := slotOffEq ⟨0, by omega⟩ DexOff.totalCapital (by omega)
+  have hVbEq := slotOffEq ⟨0, by omega⟩ DexOff.vaultBalance (by omega)
+  have hVEq := slotOffEq ⟨5, by omega⟩ 64 (by omega)
+  have hDEq := slotOffEq ⟨3, by omega⟩ 64 (by omega)
+  dsimp only at hCapEq hTcEq hVbEq hVEq hDEq d10 d15 d13
+  have h88tot : (88 + portfolioLayout.totalSize).toNat = 1064 := by
+    rw [u64_add_toNat_noWrap (by
+      have h88 : (88 : UInt64).toNat = 88 := rfl
+      omega)]
+    rfl
+  have h88dex : (88 + Dex.size).toNat = 224 := by
+    rw [u64_add_toNat_noWrap (by
+      have h88 : (88 : UInt64).toNat = 88 := rfl
+      omega)]
+    rfl
+  have h88spl : (88 + (165 : UInt64)).toNat = 253 := rfl
+  unfold inSpan at hx hW
+  unfold spansDisjoint at d10 d15 d13
+  rw [hLegEq, h104] at hx
+  rw [hCapOff] at hCapEq
+  rw [hTcOff] at hTcEq
+  rw [hVbOff] at hVbEq
+  rw [h64] at hVEq hDEq
+  rw [h88tot, h88dex] at d10
+  rw [h88tot, h88spl] at d15 d13
+  rw [hCapEq, hTcEq, hVbEq, hVEq, hDEq, h8] at hW
+  rcases hW with h | h | h | h | h
+  · have h1 := h.1
+    have h2 := h.2
+    omega
+  · have h1 := h.1
+    have h2 := h.2
+    omega
+  · have h1 := h.1
+    have h2 := h.2
+    omega
+  · have h1 := h.1
+    have h2 := h.2
+    omega
+  · have h1 := h.1
+    have h2 := h.2
+    omega
+
+private theorem op7_legPres {c : Chain} {ix : ByteArray} {pid ownerKey : Pubkey}
+    {metas : List TxAccMeta} {k : Nat}
+    {b : TxSlotBundle c metas [ownerKey] ix pid (7 + k)} {t : SvmState}
+    (nd : ∀ i : Fin (7 + k), b.nonDup i = true)
+    (g0 : Dex.size.toNat ≤ (b.acct ⟨0, by omega⟩).data.size)
+    (g1 : portfolioLayout.totalSize.toNat ≤ (b.acct ⟨1, by omega⟩).data.size)
+    (g3 : 165 ≤ (b.acct ⟨3, by omega⟩).data.size) (g5 : 165 ≤ (b.acct ⟨5, by omega⟩).data.size)
+    (fSpan : SpanValid (b.dataPtr 1) portfolioLayout.totalSize)
+    (rb1 : SlotReadback b t ⟨1, by omega⟩)
+    (frameT : MemStackOr b.sPre t (fun x => inSpan (b.dataPtr 1 + PflOff.capital) 8 x ∨
+      inSpan (b.dataPtr 0 + DexOff.totalCapital) 8 x ∨
+      inSpan (b.dataPtr 0 + DexOff.vaultBalance) 8 x ∨ inSpan (b.dataPtr 5 + 64) 8 x ∨
+      inSpan (b.dataPtr 3 + 64) 8 x))
+    (preL : ∀ j, j < 8 → portfolioLayout.readSlotBytes (b.acct ⟨1, by omega⟩).data j =
+      Leg.read b.sPre (Core.Kernels.legPtrAt (b.dataPtr 1) (UInt64.ofNat j)))
+    (j : Nat) (hj : j < 8) :
+    portfolioLayout.readSlotBytes
+      ((commitTx c metas [ownerKey] t).acctOrEmpty (b.key ⟨1, by omega⟩)).data j =
+      portfolioLayout.readSlotBytes (b.acct ⟨1, by omega⟩).data j := by
+  have hjU : (UInt64.ofNat j).toNat < 8 := by
+    rw [UInt64.toNat_ofNat']
+    omega
+  have fr : portfolioLayout.readSlotBytes
+      ((commitTx c metas [ownerKey] t).acctOrEmpty (b.key ⟨1, by omega⟩)).data j =
+      Leg.read t (Core.Kernels.legPtrAt (b.dataPtr 1) (UInt64.ofNat j)) := by
+    have hFit : legLayout.totalSize ≤ (b.acct ⟨1, by omega⟩).data.size := g1
+    have h := (TypedArrayAuto.StructArrayLens.slotReadback_codec (L := legLayout) portfolioLayout.elem
+      rb1 hFit (by decide) hj).symm
+    have h1 : portfolioLayout.elem.readBytes
+        (sliceBytes ((commitTx c metas [ownerKey] t).acctOrEmpty (b.key ⟨1, by omega⟩)).data
+          (legLayout.elemOff j) portfolioLayout.elem.size.toNat) =
+        portfolioLayout.readSlotBytes
+          ((commitTx c metas [ownerKey] t).acctOrEmpty (b.key ⟨1, by omega⟩)).data j := rfl
+    have h2 : legLayout.elemPtr (b.dataPtr 1) j =
+        Core.Kernels.legPtrAt (b.dataPtr 1) (UInt64.ofNat j) := by
+      rw [TypedArrayAuto.ArrayLayout.elemPtr_eq_slotAddr]
+      rfl
+    rw [h1, h2] at h
+    exact h
+  rw [fr]
+  have hvLeg := portfolioLayout.slot_spanValid (portfolioLayout.frame_of_spanValid fSpan) hjU
+  have hEq : Leg.read t (Core.Kernels.legPtrAt (b.dataPtr 1) (UInt64.ofNat j)) =
+      Leg.read b.sPre (Core.Kernels.legPtrAt (b.dataPtr 1) (UInt64.ofNat j)) :=
+    Leg.read_eq_of_memStackOr hvLeg frameT (op7_leg_disj nd g0 g1 g3 g5 j hj)
+  rw [hEq]
+  exact (preL j hj).symm
+
+private theorem op7_post_pack {c : Chain} {ix : ByteArray}
+    {pid dexKey pflKey ownerKey destKey vaultKey : Pubkey}
+    {metas : List TxAccMeta} {k : Nat}
+    {b : TxSlotBundle c metas [ownerKey] ix pid (7 + k)} {t : SvmState}
+    {d f dst vlt : ChainAcct} {amount : UInt64}
     (disp : Core.dispatch ACC_MEM_LO (serializeTx c metas [ownerKey] ix pid) = .ok () t)
     (run : Core.VaultOps.handleWithdrawCollateral ACC_MEM_LO
       (serializeTx c metas [ownerKey] ix pid) = .ok () t)
     (hNotWrit : ∀ key, key ≠ dexKey → key ≠ pflKey → key ≠ destKey → key ≠ vaultKey →
       (commitTx c metas [ownerKey] t).accts key = c.accts key)
-    (hPost : ∃ d' f' vlt' dst', (commitTx c metas [ownerKey] t).accts dexKey = some d' ∧
-      (commitTx c metas [ownerKey] t).accts pflKey = some f' ∧
-      (commitTx c metas [ownerKey] t).accts vaultKey = some vlt' ∧
-      (commitTx c metas [ownerKey] t).accts destKey = some dst' ∧
-      d'.owner = pid ∧ f'.owner = pid ∧ vlt'.owner = vlt.owner ∧ dst'.owner = dst.owner ∧
-      d'.data.size = d.data.size ∧ f'.data.size = f.data.size ∧
-      vlt'.data.size = vlt.data.size ∧ dst'.data.size = dst.data.size ∧
-      (Dex.readBytes d'.data).totalCapital = (Dex.readBytes d.data).totalCapital - amount ∧
-      (Dex.readBytes d'.data).vaultBalance = (Dex.readBytes d.data).vaultBalance - amount ∧
-      (PortfolioHeader.readBytes f'.data).capital =
-        (PortfolioHeader.readBytes f.data).capital - amount ∧
-      vlt'.splAmount = vlt.splAmount - amount ∧ dst'.splAmount = dst.splAmount + amount ∧
-      (∀ j : UInt64, j.toNat < 8 → portfolioLayout.readSlotBytes f'.data j.toNat =
-        portfolioLayout.readSlotBytes f.data j.toNat)) :
+    (hAcct0 : b.acct ⟨0, by omega⟩ = d) (hAcct1 : b.acct ⟨1, by omega⟩ = f)
+    (hAcct3 : b.acct ⟨3, by omega⟩ = dst) (hAcct5 : b.acct ⟨5, by omega⟩ = vlt)
+    (hk0 : b.key ⟨0, by omega⟩ = dexKey) (hk1 : b.key ⟨1, by omega⟩ = pflKey)
+    (hk3 : b.key ⟨3, by omega⟩ = destKey) (hk5 : b.key ⟨5, by omega⟩ = vaultKey)
+    (rb0 : SlotReadback b t ⟨0, by omega⟩) (rb1 : SlotReadback b t ⟨1, by omega⟩)
+    (rb3 : SlotReadback b t ⟨3, by omega⟩) (rb5 : SlotReadback b t ⟨5, by omega⟩)
+    (own0 : (b.acct ⟨0, by omega⟩).owner = pid) (own1 : (b.acct ⟨1, by omega⟩).owner = pid)
+    (hTc : (Dex.readBytes ((commitTx c metas [ownerKey] t).acctOrEmpty dexKey).data).totalCapital =
+      (Dex.readBytes d.data).totalCapital - amount)
+    (hVb : (Dex.readBytes ((commitTx c metas [ownerKey] t).acctOrEmpty dexKey).data).vaultBalance =
+      (Dex.readBytes d.data).vaultBalance - amount)
+    (hCap : (PortfolioHeader.readBytes ((commitTx c metas [ownerKey] t).acctOrEmpty pflKey).data).capital =
+      (PortfolioHeader.readBytes f.data).capital - amount)
+    (hSrc : ((commitTx c metas [ownerKey] t).acctOrEmpty vaultKey).splAmount = vlt.splAmount - amount)
+    (hDst : ((commitTx c metas [ownerKey] t).acctOrEmpty destKey).splAmount = dst.splAmount + amount)
+    (hLegs : ∀ j : UInt64, j.toNat < 8 →
+      portfolioLayout.readSlotBytes ((commitTx c metas [ownerKey] t).acctOrEmpty pflKey).data j.toNat =
+        portfolioLayout.readSlotBytes f.data j.toNat) :
     Core.dispatch ACC_MEM_LO (serializeTx c metas [ownerKey] ix pid) = .ok () t ∧
-    Core.VaultOps.handleWithdrawCollateral ACC_MEM_LO
-      (serializeTx c metas [ownerKey] ix pid) = .ok () t ∧
+    Core.VaultOps.handleWithdrawCollateral ACC_MEM_LO (serializeTx c metas [ownerKey] ix pid) = .ok () t ∧
     (∀ (isOffCurve : IsOffCurvePda) (isProgPda allowedSigners allowedInboundPdas : Pubkey → Prop)
       (matcherIxGuard : ByteArray → Prop), allowedSigners ownerKey ∧ ¬ isOffCurve ownerKey →
       ProgramAgaveStep pid Core.dispatch isOffCurve isProgPda allowedSigners allowedInboundPdas
         matcherIxGuard c (commitTx c metas [ownerKey] t) [ownerKey]) ∧
     (∀ key, key ≠ dexKey → key ≠ pflKey → key ≠ destKey → key ≠ vaultKey →
       (commitTx c metas [ownerKey] t).accts key = c.accts key) ∧
-    (∃ d' f' vlt' dst', (commitTx c metas [ownerKey] t).accts dexKey = some d' ∧
-      (commitTx c metas [ownerKey] t).accts pflKey = some f' ∧
-      (commitTx c metas [ownerKey] t).accts vaultKey = some vlt' ∧
-      (commitTx c metas [ownerKey] t).accts destKey = some dst' ∧
-      d'.owner = pid ∧ f'.owner = pid ∧ vlt'.owner = vlt.owner ∧ dst'.owner = dst.owner ∧
-      d'.data.size = d.data.size ∧ f'.data.size = f.data.size ∧
-      vlt'.data.size = vlt.data.size ∧ dst'.data.size = dst.data.size ∧
+    (let post := commitTx c metas [ownerKey] t
+    ∃ d' f' vlt' dst', post.accts dexKey = some d' ∧ post.accts pflKey = some f' ∧
+      post.accts vaultKey = some vlt' ∧ post.accts destKey = some dst' ∧ d'.owner = pid ∧
+      f'.owner = pid ∧ vlt'.owner = vlt.owner ∧ dst'.owner = dst.owner ∧ d'.data.size = d.data.size ∧
+      f'.data.size = f.data.size ∧ vlt'.data.size = vlt.data.size ∧ dst'.data.size = dst.data.size ∧
       (Dex.readBytes d'.data).totalCapital = (Dex.readBytes d.data).totalCapital - amount ∧
       (Dex.readBytes d'.data).vaultBalance = (Dex.readBytes d.data).vaultBalance - amount ∧
-      (PortfolioHeader.readBytes f'.data).capital =
-        (PortfolioHeader.readBytes f.data).capital - amount ∧
+      (PortfolioHeader.readBytes f'.data).capital = (PortfolioHeader.readBytes f.data).capital - amount ∧
       vlt'.splAmount = vlt.splAmount - amount ∧ dst'.splAmount = dst.splAmount + amount ∧
       (∀ j : UInt64, j.toNat < 8 → portfolioLayout.readSlotBytes f'.data j.toNat =
         portfolioLayout.readSlotBytes f.data j.toNat)) :=
   ⟨disp, run, fun _ _ _ _ _ h => AgaveConstructiveStep.target_of_ok b
-    (fun _ hk => (List.mem_singleton.mp hk) ▸ h) disp, hNotWrit, hPost⟩
+      (fun _ hk => (List.mem_singleton.mp hk) ▸ h) disp,
+    hNotWrit, _, _, _, _, hk0 ▸ rb0.lookup, hk1 ▸ rb1.lookup, hk5 ▸ rb5.lookup, hk3 ▸ rb3.lookup,
+    hk0 ▸ rb0.owner_eq.trans own0, hk1 ▸ rb1.owner_eq.trans own1,
+    hk5 ▸ rb5.owner_eq.trans (congrArg ChainAcct.owner hAcct5),
+    hk3 ▸ rb3.owner_eq.trans (congrArg ChainAcct.owner hAcct3),
+    hk0 ▸ rb0.data_size_eq.trans (congrArg (·.data.size) hAcct0),
+    hk1 ▸ rb1.data_size_eq.trans (congrArg (·.data.size) hAcct1),
+    hk5 ▸ rb5.data_size_eq.trans (congrArg (·.data.size) hAcct5),
+    hk3 ▸ rb3.data_size_eq.trans (congrArg (·.data.size) hAcct3),
+    hTc, hVb, hCap, hSrc, hDst, hLegs⟩
 
 private theorem serialized_liveTrailFacts {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey}
     {ix : ByteArray} {pid : Pubkey} {trailKeys : List Pubkey}
@@ -1171,65 +1092,37 @@ private theorem serialized_liveTrailFacts {c : Chain} {metas : List TxAccMeta} {
         trailKeys[r.val] := (congrArg Leg.market hLj).trans hOpen.2.2.1
     have hFind := findMktInTrailLoop_mem7 trailKeys rfl hLenM nd hHdr hKeysM trailNd
       (Core.Kernels.legPtrAt (b.dataPtr 1) j + Leg.marketOff) r hMatch
-    have hNe : b.slotPtr (7 + r.val) ≠ 0 := by
-      intro e
-      have h : STACK_MEM_HI.toNat ≤ (b.slotPtr (7 + r.val)).toNat := (fF (⟨7 + r.val, by omega⟩ : Fin (7 +
-        trailKeys.length))).above
-      rw [e] at h
-      exact absurd h (by decide)
+    let rf : Fin (7 + trailKeys.length) := ⟨7 + r.val, by omega⟩
+    have hNe : b.slotPtr (7 + r.val) ≠ 0 := fun e =>
+      absurd (e ▸ (fF rf).above) (by decide)
     have hMktRead : Market.read sF0 (AccountView.dataPtr (b.slotPtr (7 + r.val))) =
         Market.readBytes (mktAcct r.val).data :=
-      (Market.read_eq_of_memStackOr ((fF (⟨7 + r.val, by omega⟩ : Fin (7 + trailKeys.length))).spanValid (gM
-        r.val r.isLt)) frame
+      (Market.read_eq_of_memStackOr ((fF rf).spanValid (gM r.val r.isLt)) frame
         (fun _ _ h => h)).trans (preM r.val r.isLt).symm
     have spanJ : SpanValid (b.slotPtr (7 + r.val)) 88 := by
-      have sJ := (b.slot_spanValid (nd (⟨7 + r.val, by omega⟩ : Fin (7 + trailKeys.length)))).2
+      have sJ := (b.slot_spanValid (nd rf)).2
       rw [hAcctM r.val r.isLt, mktSz r.val r.isLt] at sJ
       exact SpanValid.mono (by decide) sJ
     have hdrJ := CpiBufAuto.HdrEq.of_unchanged spanJ
       (fun x hx => (hAg x (Nat.le_trans spanJ.1 hx.1)).symm)
-    have hKeyEq : readPubkey sF0 (AccountView.keyPtr (b.slotPtr (7 + r.val))) =
-        (Leg.read sF0 (Core.Kernels.legPtrAt (b.dataPtr 1) j)).market :=
-      (hdrJ.key.trans (fF (⟨7 + r.val, by omega⟩ : Fin (7 + trailKeys.length))).key).trans ((hKeyM r.val r.isLt).trans
-        (hOpen.2.2.1.symm.trans (congrArg Leg.market hLj).symm))
-    have disP := b.disj_progId (nd (⟨7 + r.val, by omega⟩ : Fin (7 + trailKeys.length)))
+    have disP := b.disj_progId (nd rf)
     have hiPJ : STACK_MEM_HI.toNat ≤ b.progIdPtr.toNat ∧ b.progIdPtr.toNat + 32 ≤ 2 ^ 64 :=
-      ⟨Nat.le_trans (fF (⟨7 + r.val, by omega⟩ : Fin (7 + trailKeys.length))).above (by omega), by omega⟩
-    have hSizeJ : (b.acct (⟨7 + r.val, by omega⟩ : Fin (7 + trailKeys.length))).data.size = Market.size.toNat := by
-      rw [hAcctM r.val r.isLt]
-      exact mktSz r.val r.isLt
-    refine ⟨b.slotPtr (7 + r.val), Market.readBytes (mktAcct r.val).data, hFind, hNe, hMktRead,
-      hKeyEq, ?_, ?_, mktMagic r.val r.isLt, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-    · exact hdrJ.owner.trans (((fF (⟨7 + r.val, by omega⟩ : Fin (7 + trailKeys.length))).owner.trans
-        ((congrArg ChainAcct.owner (hAcctM r.val r.isLt)).trans
+      ⟨Nat.le_trans (fF rf).above (by omega), by omega⟩
+    have hOwnEq : accOwner sF0 (b.slotPtr (7 + r.val)) = readPubkey sF0 b.progIdPtr :=
+      hdrJ.owner.trans (((fF rf).owner.trans ((congrArg ChainAcct.owner (hAcctM r.val r.isLt)).trans
         ((mktOwn r.val r.isLt).trans b.lift_progId.symm))).trans
         (op7_readPubkey_of_eqHi hAg hiPJ.1 hiPJ.2).symm)
-    · exact hdrJ.dataLen.trans ((fF (⟨7 + r.val, by omega⟩ : Fin (7 + trailKeys.length))).dataLen.trans (congrArg
-      UInt64.ofNat hSizeJ))
-    · rw [hLj]
-      exact hOpen.1
-    · rw [hLj]
-      exact hOpen.2.1
-    · rw [hLj]
-      exact hOpen.2.2.2.1
-    · rw [hLj]
-      exact hOpen.2.2.2.2.1
-    · rw [hLj]
-      exact hOpen.2.2.2.2.2.1
-    · rw [hLj]
-      exact hOpen.2.2.2.2.2.2.1
-    · rw [hLj]
-      exact hOpen.2.2.2.2.2.2.2.1
-    · rw [hLj]
-      exact hOpen.2.2.2.2.2.2.2.2.1
-    · rw [hLj]
-      exact hOpen.2.2.2.2.2.2.2.2.2.1
-    · rw [hLj]
-      exact hOpen.2.2.2.2.2.2.2.2.2.2.1
-    · rw [hLj]
-      exact hOpen.2.2.2.2.2.2.2.2.2.2.2.1
-    · exact hOpen.2.2.2.2.2.2.2.2.2.2.2.2.1
-    · exact hOpen.2.2.2.2.2.2.2.2.2.2.2.2.2
+    have hLenEq : sF0.readU64 (b.slotPtr (7 + r.val) + ABI.accDataLenOffset) = Market.size :=
+      hdrJ.dataLen.trans ((fF rf).dataLen.trans (congrArg UInt64.ofNat
+        ((congrArg (·.data.size) (hAcctM r.val r.isLt)).trans (mktSz r.val r.isLt))))
+    have hKeyEq : readPubkey sF0 (AccountView.keyPtr (b.slotPtr (7 + r.val))) =
+        (Leg.read sF0 (Core.Kernels.legPtrAt (b.dataPtr 1) j)).market :=
+      (hdrJ.key.trans (fF rf).key).trans ((hKeyM r.val r.isLt).trans
+        (hOpen.2.2.1.symm.trans (congrArg Leg.market hLj).symm))
+    refine ⟨b.slotPtr (7 + r.val), Market.readBytes (mktAcct r.val).data, hFind, hNe, hMktRead,
+      hKeyEq, hOwnEq, hLenEq, mktMagic r.val r.isLt, ?_⟩
+    rw [hLj]
+    exact ⟨hOpen.1, hOpen.2.1, hOpen.2.2.2⟩
 
 /-- Withdrawing excess collateral from a live multi-leg portfolio. For a portfolio
     with arbitrary occupied slots and `k` live trailing markets (`1 ≤ k ≤ 8`),
@@ -1425,76 +1318,16 @@ theorem op7_withdraw_open_multiLeg_live_constructive (c : Chain) (pid dexKey pfl
       (b.slotPtr i.val).toNat + 88 + w < 2 ^ 64 := by
     have := (fF i).fits
     omega
-  have fitD5 : (64 : UInt64).toNat + (8 : UInt64).toNat ≤ (b.acct ⟨5, by omega⟩).data.size := by
-    have h := splSz.1
-    show 64 + 8 ≤ (b.acct ⟨5, by omega⟩).data.size
-    omega
-  have fitD3 : (64 : UInt64).toNat + (8 : UInt64).toNat ≤ (b.acct ⟨3, by omega⟩).data.size := by
-    have h := splSz.2.2
-    show 64 + 8 ≤ (b.acct ⟨3, by omega⟩).data.size
-    omega
-  have fitM45 : (45 : UInt64).toNat + 1 ≤ (b.acct ⟨4, by omega⟩).data.size := by
-    have h := splSz.2.1
-    show 45 + 1 ≤ (b.acct ⟨4, by omega⟩).data.size
-    omega
-  have fitM44 : (44 : UInt64).toNat + 1 ≤ (b.acct ⟨4, by omega⟩).data.size := by
-    have h := splSz.2.1
-    show 44 + 1 ≤ (b.acct ⟨4, by omega⟩).data.size
-    omega
-  have fitV108 : (108 : UInt64).toNat + 1 ≤ (b.acct ⟨5, by omega⟩).data.size := by
-    have h := splSz.1
-    show 108 + 1 ≤ (b.acct ⟨5, by omega⟩).data.size
-    omega
-  have fitD108 : (108 : UInt64).toNat + 1 ≤ (b.acct ⟨3, by omega⟩).data.size := by
-    have h := splSz.2.2
-    show 108 + 1 ≤ (b.acct ⟨3, by omega⟩).data.size
-    omega
-  have fitV0 : (0 : UInt64).toNat + 32 ≤ (b.acct ⟨5, by omega⟩).data.size := by
-    have h := splSz.1
-    show 0 + 32 ≤ (b.acct ⟨5, by omega⟩).data.size
-    omega
-  have fitD0 : (0 : UInt64).toNat + 32 ≤ (b.acct ⟨3, by omega⟩).data.size := by
-    have h := splSz.2.2
-    show 0 + 32 ≤ (b.acct ⟨3, by omega⟩).data.size
-    omega
-  have fitV109 : (109 : UInt64).toNat + 4 ≤ (b.acct ⟨5, by omega⟩).data.size := by
-    have h := splSz.1
-    show 109 + 4 ≤ (b.acct ⟨5, by omega⟩).data.size
-    omega
-  have fitD109 : (109 : UInt64).toNat + 4 ≤ (b.acct ⟨3, by omega⟩).data.size := by
-    have h := splSz.2.2
-    show 109 + 4 ≤ (b.acct ⟨3, by omega⟩).data.size
-    omega
-  have fitV72 : (72 : UInt64).toNat + 4 ≤ (b.acct ⟨5, by omega⟩).data.size := by
-    have h := splSz.1
-    show 72 + 4 ≤ (b.acct ⟨5, by omega⟩).data.size
-    omega
-  have fitV76 : (76 : UInt64).toNat + 32 ≤ (b.acct ⟨5, by omega⟩).data.size := by
-    have h := splSz.1
-    show 76 + 32 ≤ (b.acct ⟨5, by omega⟩).data.size
-    omega
-  have fitV32 : (32 : UInt64).toNat + 32 ≤ (b.acct ⟨5, by omega⟩).data.size := by
-    have h := splSz.1
-    show 32 + 32 ≤ (b.acct ⟨5, by omega⟩).data.size
-    omega
-  have fitVSpl : 72 ≤ (b.acct ⟨5, by omega⟩).data.size := by
-    have h := splSz.1
-    omega
-  have fitDSpl : 72 ≤ (b.acct ⟨3, by omega⟩).data.size := by
-    have h := splSz.2.2
-    omega
   have hTrailPos : (0 : UInt64) < UInt64.ofNat trailKeys.length := by
     rw [UInt64.lt_iff_toNat_lt, UInt64.toNat_ofNat',
       Nat.mod_eq_of_lt (show trailKeys.length < 2 ^ 64 by omega)]
     exact hk1
-  have hM44 : b.sPre.mem (AccountView.dataPtr (b.slotPtr 4) + 44) =
-      b.sPre.mem (AccountView.dataPtr (b.slotPtr 0) + DexOff.decimals) :=
-    ((fF ⟨4, by omega⟩).readU8 44 fitM44).trans mintDec
   have hCA : ∀ i : Fin (7 + trailKeys.length), CallerAccount b.sPre (b.slotPtr i.val) :=
     fun i => op7_callerAccount b (nd i)
   have hCW : ∀ i : Fin (7 + trailKeys.length), metaIsWritable metas (b.key i) = true →
       accCallerWritable b.sPre (b.slotPtr i.val) = true :=
     fun i hi => op7_callerWritable b (nd i) hi
+  have fitOf {k n m : Nat} (h1 : k ≤ n) (h2 : n ≤ m) : k ≤ m := Nat.le_trans h1 h2
   have coreA := op7_core_withdraw_open_multiLeg (dex := b.slotPtr 0) (pfl := b.slotPtr 1)
     (owner := b.slotPtr 2) (destTok := b.slotPtr 3) (mint := b.slotPtr 4) (vaultPda := b.slotPtr 5)
     (tokProg := b.slotPtr 6) (ix := ixSlice b) (progId := b.progIdPtr) (amount := amount)
@@ -1530,7 +1363,7 @@ theorem op7_withdraw_open_multiLeg_live_constructive (c : Chain) (pid dexKey pfl
     (dis ⟨1, by omega⟩ ⟨6, by omega⟩ (fne (by omega) (by omega) (by decide)) (v := 0) g1 (Nat.zero_le _))
     (data_field_disj b (i := ⟨5, by omega⟩) (j := ⟨3, by omega⟩)
       (fne (by omega) (by omega) (by decide)) (nd ⟨5, by omega⟩) (nd ⟨3, by omega⟩)
-      fitD5 fitD3)
+      (fitOf (by decide) g5) (fitOf (by decide) g3))
     (UInt64.le_iff_toNat_le.mpr (hIx ▸ ixLen)) ((readIxWord b 1 ixLen).trans ixAmt)
     (UInt64.lt_iff_toNat_lt.mpr amtPos) ((fF ⟨2, by omega⟩).signer_ne (List.mem_singleton_self _))
     ((fF ⟨0, by omega⟩).writable_ne (wr ⟨0, by omega⟩ rfl))
@@ -1553,25 +1386,24 @@ theorem op7_withdraw_open_multiLeg_live_constructive (c : Chain) (pid dexKey pfl
     ((fF ⟨5, by omega⟩).dataLen.trans (congrArg _ splSz.1))
     ((fF ⟨4, by omega⟩).dataLen.trans (congrArg _ splSz.2.1))
     ((fF ⟨3, by omega⟩).dataLen.trans (congrArg _ splSz.2.2))
-    (((fF ⟨4, by omega⟩).readU8 45 fitM45).trans mintInit)
-    hM44
-    (((fF ⟨5, by omega⟩).readU8 108 fitV108).trans vaultSt)
-    (((fF ⟨3, by omega⟩).readU8 108 fitD108).trans destSt) (by
-      have h := ((fF ⟨5, by omega⟩).readPubkey 0 fitV0).trans (vaultMint.trans
-        (fF ⟨4, by omega⟩).key.symm)
+    (((fF ⟨4, by omega⟩).readU8 45 (fitOf (by decide) g4)).trans mintInit)
+    (((fF ⟨4, by omega⟩).readU8 44 (fitOf (by decide) g4)).trans mintDec)
+    (((fF ⟨5, by omega⟩).readU8 108 (fitOf (by decide) g5)).trans vaultSt)
+    (((fF ⟨3, by omega⟩).readU8 108 (fitOf (by decide) g3)).trans destSt) (by
+      have h := ((fF ⟨5, by omega⟩).readPubkey 0 (fitOf (by decide) g5)).trans
+        (vaultMint.trans (fF ⟨4, by omega⟩).key.symm)
       simpa only [u64_add_0] using h) (by
-      have h := ((fF ⟨3, by omega⟩).readPubkey 0 fitD0).trans (destMint.trans
-        (fF ⟨4, by omega⟩).key.symm)
+      have h := ((fF ⟨3, by omega⟩).readPubkey 0 (fitOf (by decide) g3)).trans
+        (destMint.trans (fF ⟨4, by omega⟩).key.symm)
       simpa only [u64_add_0] using h)
-    (((fF ⟨5, by omega⟩).readU32 109 fitV109).trans vaultNN)
-    (((fF ⟨3, by omega⟩).readU32 109 fitD109).trans destNN)
-    (by
-      intro tag eq
-      exact vaultDelegate ((((fF ⟨5, by omega⟩).readU32 72 fitV72).symm.trans tag))
-        (((fF ⟨5, by omega⟩).readPubkey 76 fitV76).symm.trans (eq.trans k5)))
-    (((fF ⟨5, by omega⟩).readPubkey 32 fitV32).trans (vaultAuth.trans k5.symm))
-    ((fF ⟨5, by omega⟩).splAmount fitVSpl ▸ splBal)
-    ((fF ⟨3, by omega⟩).splAmount fitDSpl ▸ splNoOv) pda (k5 ▸ offCurve)
+    (((fF ⟨5, by omega⟩).readU32 109 (fitOf (by decide) g5)).trans vaultNN)
+    (((fF ⟨3, by omega⟩).readU32 109 (fitOf (by decide) g3)).trans destNN)
+    (fun tag eq => vaultDelegate
+      (((fF ⟨5, by omega⟩).readU32 72 (fitOf (by decide) g5)).symm.trans tag)
+      (((fF ⟨5, by omega⟩).readPubkey 76 (fitOf (by decide) g5)).symm.trans (eq.trans k5)))
+    (((fF ⟨5, by omega⟩).readPubkey 32 (fitOf (by decide) g5)).trans (vaultAuth.trans k5.symm))
+    ((fF ⟨5, by omega⟩).splAmount (fitOf (by decide) g5) ▸ splBal)
+    ((fF ⟨3, by omega⟩).splAmount (fitOf (by decide) g3) ▸ splNoOv) pda (k5 ▸ offCurve)
   case hLoop =>
     intro fc sInit hfc hAgInit r0 _ r16 r24 r32 hsp _ _ _ _ _ _
     have hfcNe : fc ≠ 0 := by
@@ -1628,14 +1460,16 @@ theorem op7_withdraw_open_multiLeg_live_constructive (c : Chain) (pid dexKey pfl
       (hx : inSpan (b.dataPtr i.val + o) w x) :
       dirtyData b [⟨0, by omega⟩, ⟨1, by omega⟩, ⟨3, by omega⟩, ⟨5, by omega⟩] x :=
     in_dirtyData_padded hi rfl (Nat.le_trans fit (Nat.le_add_right _ _)) hx
+  have h136 : Dex.size.toNat = 136 := rfl
+  have h976 : portfolioLayout.totalSize.toNat = 976 := rfl
   have mem : MemStackOr b.sPre t
       (dirtyData b [⟨0, by omega⟩, ⟨1, by omega⟩, ⟨3, by omega⟩, ⟨5, by omega⟩]) :=
     fun x h => frame x (Nat.le_of_not_gt (not_or.mp h).1)
-      (fun hx => (not_or.mp h).2 (dIn (i := ⟨1, by omega⟩) (by simp) (Nat.le_trans (by decide) g1) hx))
-      (fun hx => (not_or.mp h).2 (dIn (i := ⟨0, by omega⟩) (by simp) (Nat.le_trans (by decide) g0) hx))
-      (fun hx => (not_or.mp h).2 (dIn (i := ⟨0, by omega⟩) (by simp) (Nat.le_trans (by decide) g0) hx))
-      (fun hx => (not_or.mp h).2 (dIn (i := ⟨5, by omega⟩) (by simp) (Nat.le_trans (by decide) g5) hx))
-      (fun hx => (not_or.mp h).2 (dIn (i := ⟨3, by omega⟩) (by simp) (Nat.le_trans (by decide) g3) hx))
+      (fun hx => (not_or.mp h).2 (dIn (i := ⟨1, by omega⟩) (by simp) (fitOf (by decide) (h976 ▸ g1)) hx))
+      (fun hx => (not_or.mp h).2 (dIn (i := ⟨0, by omega⟩) (by simp) (fitOf (by decide) (h136 ▸ g0)) hx))
+      (fun hx => (not_or.mp h).2 (dIn (i := ⟨0, by omega⟩) (by simp) (fitOf (by decide) (h136 ▸ g0)) hx))
+      (fun hx => (not_or.mp h).2 (dIn (i := ⟨5, by omega⟩) (by simp) (fitOf (by decide) g5) hx))
+      (fun hx => (not_or.mp h).2 (dIn (i := ⟨3, by omega⟩) (by simp) (fitOf (by decide) g3) hx))
   have ⟨rb0, rb1, rb3, rb5⟩ := And.intro (fwd_commitTx_readback mem ⟨rfl, wr ⟨0, by omega⟩ rfl⟩)
     (And.intro (fwd_commitTx_readback mem ⟨rfl, wr ⟨1, by omega⟩ rfl⟩)
       (And.intro (fwd_commitTx_readback mem ⟨rfl, wr ⟨3, by omega⟩ rfl⟩)
@@ -1652,180 +1486,48 @@ theorem op7_withdraw_open_multiLeg_live_constructive (c : Chain) (pid dexKey pfl
       (fun hx => (not_or.mp h).2 (Or.inr (Or.inr (Or.inl hx))))
       (fun hx => (not_or.mp h).2 (Or.inr (Or.inr (Or.inr (Or.inl hx)))))
       (fun hx => (not_or.mp h).2 (Or.inr (Or.inr (Or.inr (Or.inr hx)))))
-  have hFit0 : (b.slotPtr 0).toNat + 88 + (b.acct ⟨0, by omega⟩).data.size +
-      ABI.maxPermittedDataIncrease.toNat < 2 ^ 64 := (fF ⟨0, by omega⟩).fits
-  have hFit1 : (b.slotPtr 1).toNat + 88 + (b.acct ⟨1, by omega⟩).data.size +
-      ABI.maxPermittedDataIncrease.toNat < 2 ^ 64 := (fF ⟨1, by omega⟩).fits
-  have hFit3 : (b.slotPtr 3).toNat + 88 + (b.acct ⟨3, by omega⟩).data.size +
-      ABI.maxPermittedDataIncrease.toNat < 2 ^ 64 := (fF ⟨3, by omega⟩).fits
-  have hFit5 : (b.slotPtr 5).toNat + 88 + (b.acct ⟨5, by omega⟩).data.size +
-      ABI.maxPermittedDataIncrease.toNat < 2 ^ 64 := (fF ⟨5, by omega⟩).fits
-  have hdp0 : (b.dataPtr 0).toNat = (b.slotPtr 0).toNat + 88 :=
-    dataPtr_toNat_of_lt (a := b.slotPtr 0) (by omega)
-  have hdp1 : (b.dataPtr 1).toNat = (b.slotPtr 1).toNat + 88 :=
-    dataPtr_toNat_of_lt (a := b.slotPtr 1) (by omega)
-  have hdp3 : (b.dataPtr 3).toNat = (b.slotPtr 3).toNat + 88 :=
-    dataPtr_toNat_of_lt (a := b.slotPtr 3) (by omega)
-  have hdp5 : (b.dataPtr 5).toNat = (b.slotPtr 5).toNat + 88 :=
-    dataPtr_toNat_of_lt (a := b.slotPtr 5) (by omega)
-  have hTotSz : portfolioLayout.totalSize.toNat = 976 := rfl
-  have hDexSz : Dex.size.toNat = 136 := rfl
-  have hCapOff : PflOff.capital.toNat = 88 := rfl
-  have hTcOff : DexOff.totalCapital.toNat = 96 := rfl
-  have hVbOff : DexOff.vaultBalance.toNat = 88 := rfl
-  have h88dex : (88 + Dex.size).toNat = 224 := by
-    rw [u64_add_toNat_noWrap (by decide)]
-    rfl
-  have h88tot : (88 + portfolioLayout.totalSize).toNat = 1064 := by
-    rw [u64_add_toNat_noWrap (by decide)]
-    rfl
-  have h88spl : (88 + (165 : UInt64)).toNat = 253 := rfl
-  have d10 : spansDisjoint (b.slotPtr 1) (88 + portfolioLayout.totalSize) (b.slotPtr 0)
-      (88 + Dex.size) :=
-    dis ⟨1, by omega⟩ ⟨0, by omega⟩ (fne (by omega) (by omega) (by decide))
-      (u := portfolioLayout.totalSize) (v := Dex.size) g1 g0
-  have d15 : spansDisjoint (b.slotPtr 1) (88 + portfolioLayout.totalSize) (b.slotPtr 5) (88 + 165) :=
-    dis ⟨1, by omega⟩ ⟨5, by omega⟩ (fne (by omega) (by omega) (by decide))
-      (u := portfolioLayout.totalSize) (v := 165) g1 g5
-  have d13 : spansDisjoint (b.slotPtr 1) (88 + portfolioLayout.totalSize) (b.slotPtr 3) (88 + 165) :=
-    dis ⟨1, by omega⟩ ⟨3, by omega⟩ (fne (by omega) (by omega) (by decide))
-      (u := portfolioLayout.totalSize) (v := 165) g1 g3
-  have legPres (j : Nat) (hj : j < 8) :
-      portfolioLayout.readSlotBytes
-        ((commitTx c metas [ownerKey] t).acctOrEmpty (b.key ⟨1, by omega⟩)).data j =
-        portfolioLayout.readSlotBytes (b.acct ⟨1, by omega⟩).data j := by
-    have hjU : (UInt64.ofNat j).toNat < 8 := by
-      rw [UInt64.toNat_ofNat']
-      omega
-    have fr : portfolioLayout.readSlotBytes
-        ((commitTx c metas [ownerKey] t).acctOrEmpty (b.key ⟨1, by omega⟩)).data j =
-        Leg.read t (Core.Kernels.legPtrAt (b.dataPtr 1) (UInt64.ofNat j)) := by
-      simpa only [TypedArrayAuto.ArrayLayout.elemPtr_eq_slotAddr, UInt64.ofNat_toNat] using!
-        (TypedArrayAuto.StructArrayLens.slotReadback_codec (L := legLayout) portfolioLayout.elem
-          rb1 g1 (by decide) hj).symm
-    rw [fr]
-    have hvLeg := portfolioLayout.slot_spanValid (portfolioLayout.frame_of_spanValid fSpan) hjU
-    have hLegEq : (Core.Kernels.legPtrAt (b.dataPtr 1) (UInt64.ofNat j)).toNat =
-        (b.dataPtr 1).toNat + 144 + (UInt64.ofNat j).toNat * 104 := by
-      have hjN : (UInt64.ofNat j).toNat = j := by
-        rw [UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by omega)]
-      have h144 : PortfolioHeader.size.toNat = 144 := rfl
-      have h104 : Leg.size.toNat = 104 := rfl
-      have hMulLt : (UInt64.ofNat j).toNat * Leg.size.toNat < 2 ^ 64 := by
-        rw [hjN, h104]
-        omega
-      have hNW1 : (b.dataPtr 1).toNat + PortfolioHeader.size.toNat < 2 ^ 64 := by
-        have h := fSpan.2
-        omega
-      have hNW2 : (b.dataPtr 1 + PortfolioHeader.size).toNat +
-          ((UInt64.ofNat j) * Leg.size).toNat < 2 ^ 64 := by
-        rw [u64_add_toNat_noWrap hNW1, UInt64.toNat_mul, Nat.mod_eq_of_lt hMulLt]
-        have h := fSpan.2
-        rw [h144, hjN, h104]
-        omega
-      unfold Core.Kernels.legPtrAt slotAddr
-      rw [u64_add_toNat_noWrap hNW2, u64_add_toNat_noWrap hNW1, UInt64.toNat_mul,
-        Nat.mod_eq_of_lt hMulLt, h104, h144]
-    have hDisj : ∀ x, inSpan (Core.Kernels.legPtrAt (b.dataPtr 1) (UInt64.ofNat j)) Leg.size x →
-        ¬ (inSpan (b.dataPtr 1 + PflOff.capital) 8 x ∨
-          inSpan (b.dataPtr 0 + DexOff.totalCapital) 8 x ∨
-          inSpan (b.dataPtr 0 + DexOff.vaultBalance) 8 x ∨ inSpan (b.dataPtr 5 + 64) 8 x ∨
-          inSpan (b.dataPtr 3 + 64) 8 x) := by
-      intro x hx hW
-      have hx1 := hx.1
-      have hx2 := hx.2
-      have h104 : Leg.size.toNat = 104 := rfl
-      rw [h104] at hx2
-      have hCapEq : (b.dataPtr 1 + PflOff.capital).toNat = (b.slotPtr 1).toNat + 176 := by
-        rw [u64_add_toNat_noWrap (by omega), hdp1]
-        omega
-      have hTcEq : (b.dataPtr 0 + DexOff.totalCapital).toNat = (b.slotPtr 0).toNat + 184 := by
-        rw [u64_add_toNat_noWrap (by omega), hdp0]
-        omega
-      have hVbEq : (b.dataPtr 0 + DexOff.vaultBalance).toNat = (b.slotPtr 0).toNat + 176 := by
-        rw [u64_add_toNat_noWrap (by omega), hdp0]
-        omega
-      have hVEq : (b.dataPtr 5 + 64).toNat = (b.slotPtr 5).toNat + 152 := by
-        rw [u64_add_toNat_noWrap (by omega), hdp5]
-        show (b.slotPtr 5).toNat + 88 + 64 = (b.slotPtr 5).toNat + 152
-        omega
-      have hDEq : (b.dataPtr 3 + 64).toNat = (b.slotPtr 3).toNat + 152 := by
-        rw [u64_add_toNat_noWrap (by omega), hdp3]
-        show (b.slotPtr 3).toNat + 88 + 64 = (b.slotPtr 3).toNat + 152
-        omega
-      have d10' : (b.slotPtr 1).toNat + 1064 ≤ (b.slotPtr 0).toNat ∨
-          (b.slotPtr 0).toNat + 224 ≤ (b.slotPtr 1).toNat := by
-        have h := d10
-        unfold spansDisjoint at h
-        rw [h88tot, h88dex] at h
-        exact h
-      have d15' : (b.slotPtr 1).toNat + 1064 ≤ (b.slotPtr 5).toNat ∨
-          (b.slotPtr 5).toNat + 253 ≤ (b.slotPtr 1).toNat := by
-        have h := d15
-        unfold spansDisjoint at h
-        rw [h88tot, h88spl] at h
-        exact h
-      have d13' : (b.slotPtr 1).toNat + 1064 ≤ (b.slotPtr 3).toNat ∨
-          (b.slotPtr 3).toNat + 253 ≤ (b.slotPtr 1).toNat := by
-        have h := d13
-        unfold spansDisjoint at h
-        rw [h88tot, h88spl] at h
-        exact h
-      rcases hW with h | h | h | h | h
-      · have h1 := h.1
-        have h2 : x.toNat < (b.dataPtr 1 + PflOff.capital).toNat + 8 := h.2
-        omega
-      · have h1 := h.1
-        have h2 := h.2
-        omega
-      · have h1 := h.1
-        have h2 := h.2
-        omega
-      · have h1 := h.1
-        have h2 := h.2
-        omega
-      · have h1 := h.1
-        have h2 := h.2
-        omega
-    have hEq : Leg.read t (Core.Kernels.legPtrAt (b.dataPtr 1) (UInt64.ofNat j)) =
-        Leg.read b.sPre (Core.Kernels.legPtrAt (b.dataPtr 1) (UInt64.ofNat j)) :=
-      Leg.read_eq_of_memStackOr hvLeg frameT hDisj
-    rw [hEq]
-    exact (preL j hj).symm
-  have hk0 : b.key ⟨0, by omega⟩ = dexKey := rfl
-  have hk1 : b.key ⟨1, by omega⟩ = pflKey := rfl
-  have hk5 : b.key ⟨5, by omega⟩ = vaultKey := rfl
-  have hk3 : b.key ⟨3, by omega⟩ = destKey := rfl
-  have hPost := op7_post_packaging c ix pid dexKey pflKey ownerKey destKey mintKey vaultKey tokKey
-    trailKeys d f dst vlt amount (withdrawMultiMetas dexKey pflKey ownerKey destKey mintKey vaultKey tokKey
-      trailKeys) b t hAcct0 hAcct1 hAcct3 hAcct5 hk0 hk1 hk3 hk5 rb0 rb1 rb3 rb5
-    owner.1 owner.2 g0 g1 g3 g5 fitVSpl fitDSpl capOut totalOut vaultOut srcOut dstOut legPres
-    (nd ⟨0, by omega⟩) (nd ⟨1, by omega⟩) (nd ⟨3, by omega⟩) (nd ⟨5, by omega⟩)
-  have hRO : ∀ (k : Pubkey), k ≠ dexKey → k ≠ pflKey → k ≠ destKey → k ≠ vaultKey →
-      ∀ m ∈ (withdrawMultiMetas dexKey pflKey ownerKey destKey mintKey vaultKey tokKey trailKeys), m.key = k →
-        m.isWritable = false := by
-    intro k h0 h1 h3 h5 m hm hmk
-    simp only [withdrawMultiMetas, List.mem_append, List.mem_map] at hm
-    rcases hm with hm | ⟨x, _, rfl⟩
-    · simp [withdrawMetas] at hm
-      rcases hm with rfl | rfl | rfl | rfl | rfl | rfl | rfl
-      · exact absurd hmk.symm h0
-      · exact absurd hmk.symm h1
-      · rfl
-      · exact absurd hmk.symm h3
-      · rfl
-      · exact absurd hmk.symm h5
-      · rfl
-    · rfl
   have hNotWrit : ∀ key, key ≠ dexKey → key ≠ pflKey → key ≠ destKey → key ≠ vaultKey →
-      (commitTx c (withdrawMultiMetas dexKey pflKey ownerKey destKey mintKey vaultKey tokKey trailKeys) [ownerKey]
-        t).accts key = c.accts key :=
-    fun k h0 h1 h3 h5 => commitTx_not_writable_eq _ _ _ _
-      (metaNotWritable_of_key_readonly (withdrawMultiMetas dexKey pflKey ownerKey destKey mintKey vaultKey tokKey
-        trailKeys) k (hRO k h0 h1 h3 h5))
-  refine ⟨t, op7_final_components c ix pid dexKey pflKey ownerKey destKey vaultKey
-    (withdrawMultiMetas dexKey pflKey ownerKey destKey mintKey vaultKey tokKey trailKeys) t d f dst vlt amount (7 +
-      trailKeys.length) b disp run hNotWrit hPost⟩
+      (commitTx c metas [ownerKey] t).accts key = c.accts key := fun k h0 h1 h3 h5 =>
+    commitTx_not_writable_eq _ _ _ _ (metaNotWritable_of_key_readonly metas k fun m hm hmk => by
+      simp only [metas, withdrawMultiMetas, List.mem_append, List.mem_map] at hm
+      rcases hm with hm | ⟨_, _, rfl⟩
+      · simp only [withdrawMetas, List.mem_cons, List.not_mem_nil, or_false] at hm
+        rcases hm with rfl | rfl | rfl | rfl | rfl | rfl | rfl
+        · exact absurd hmk.symm h0
+        · exact absurd hmk.symm h1
+        · rfl
+        · exact absurd hmk.symm h3
+        · rfl
+        · exact absurd hmk.symm h5
+        · rfl
+      · rfl)
+  have hTc : (Dex.readBytes ((commitTx c metas [ownerKey] t).acctOrEmpty dexKey).data).totalCapital =
+      (Dex.readBytes d.data).totalCapital - amount := by
+    rw [dex_tc_rb, dex_tc_rb]
+    exact op7_commit_u64 (off := 96) (f := (· - amount)) hAcct0 rfl rb0 (nd ⟨0, by omega⟩)
+      (fitOf (by decide) (h136 ▸ g0)) totalOut
+  have hVb : (Dex.readBytes ((commitTx c metas [ownerKey] t).acctOrEmpty dexKey).data).vaultBalance =
+      (Dex.readBytes d.data).vaultBalance - amount := by
+    rw [dex_vb_rb, dex_vb_rb]
+    exact op7_commit_u64 (off := 88) (f := (· - amount)) hAcct0 rfl rb0 (nd ⟨0, by omega⟩)
+      (fitOf (by decide) (h136 ▸ g0)) vaultOut
+  have hCap : (PortfolioHeader.readBytes ((commitTx c metas [ownerKey] t).acctOrEmpty pflKey).data).capital =
+      (PortfolioHeader.readBytes f.data).capital - amount := by
+    rw [pf_cap_rb, pf_cap_rb]
+    exact op7_commit_u64 (off := 88) (f := (· - amount)) hAcct1 rfl rb1 (nd ⟨1, by omega⟩)
+      (fitOf (by decide) (h976 ▸ g1)) capOut
+  have hSrc : ((commitTx c metas [ownerKey] t).acctOrEmpty vaultKey).splAmount = vlt.splAmount - amount :=
+    op7_commit_u64 (off := 64) (f := (· - amount)) hAcct5 rfl rb5 (nd ⟨5, by omega⟩)
+      (fitOf (by decide) g5) srcOut
+  have hDst : ((commitTx c metas [ownerKey] t).acctOrEmpty destKey).splAmount = dst.splAmount + amount :=
+    op7_commit_u64 (off := 64) (f := (· + amount)) hAcct3 rfl rb3 (nd ⟨3, by omega⟩)
+      (fitOf (by decide) g3) dstOut
+  have hLegs : ∀ j : UInt64, j.toNat < 8 →
+      portfolioLayout.readSlotBytes ((commitTx c metas [ownerKey] t).acctOrEmpty pflKey).data j.toNat =
+        portfolioLayout.readSlotBytes f.data j.toNat := fun j hj =>
+    (op7_legPres nd g0 g1 g3 g5 fSpan rb1 frameT preL j.toNat hj).trans (by simp only [hAcct1])
+  exact ⟨t, op7_post_pack disp run hNotWrit hAcct0 hAcct1 hAcct3 hAcct5 rfl rfl rfl rfl
+    rb0 rb1 rb3 rb5 owner.1 owner.2 hTc hVb hCap hSrc hDst hLegs⟩
 
 /-! A concrete long/short cross with two live markets. Token amounts are in the mint's
 smallest unit. Slots 0 and 2 hold market IDs 1 and 2, slot 1 is closed, and the
@@ -1981,118 +1683,52 @@ theorem op7_withdraw_two_leg_live_witness :
       (post.acctOrEmpty twoVault).splAmount = 195 ∧ (post.acctOrEmpty twoDest).splAmount = 15 ∧
       ∀ j : UInt64, j.toNat < 8 → portfolioLayout.readSlotBytes (post.acctOrEmpty twoPfl).data j.toNat =
         portfolioLayout.readSlotBytes (twoAccount twoPfl).data j.toNat) := by
+  have r2 {P : Nat → Prop} (h0 : P 0) (h1 : P 1) : ∀ r, r < twoMarkets.length → P r := fun r hr => by
+    change r < 2 at hr
+    rcases (show r = 0 ∨ r = 1 by omega) with rfl | rfl
+    · exact h0
+    · exact h1
   have result := op7_withdraw_open_multiLeg_live_constructive twoChain twoPid twoDex twoPfl twoOwner
     twoDest twoMint twoVault splTokenProgId twoMarkets (twoAccount twoDex) (twoAccount twoPfl)
     (twoAccount twoDest) (twoAccount twoMint) (twoAccount twoVault) twoMktAcct twoIx 5
-    (bounds := twoSetup.bounds)
-    (distinct := by decide +kernel)
-    (hd := twoLookup _ (by decide +kernel))
-    (hf := twoLookup _ (by decide +kernel))
-    (hdst := twoLookup _ (by decide +kernel))
-    (hmnt := twoLookup _ (by decide +kernel))
-    (hvlt := twoLookup _ (by decide +kernel))
-    (hmkt := ?hmkt)
-    (ixOp := by decide +kernel)
-    (ixLen := by decide +kernel)
-    (ixAmt := by decide +kernel)
-    (amtPos := by decide +kernel)
-    (owner := by decide +kernel)
-    (mktOwn := ?mktOwn)
-    (mktSz := ?mktSz)
-    (mktMagic := ?mktMagic)
-    (hk1 := by decide +kernel)
-    (hk8 := by decide +kernel)
-    (size := by decide +kernel)
-    (magic := by decide +kernel)
-    (linked := by decide +kernel)
-    (tokId := by decide +kernel)
-    (dexMint := by decide +kernel)
-    (dexVault := by decide +kernel)
-    (openLegs := ?openLegs)
-    (capGe := by decide +kernel)
-    (noOv := by decide +kernel)
-    (imOk := by decide +kernel)
-    (totCapGe := by decide +kernel)
-    (vaultBalGe := by decide +kernel)
-    (splOwn := by decide +kernel)
-    (splSz := by decide +kernel)
-    (mintInit := by decide +kernel)
-    (mintDec := by decide +kernel)
-    (vaultSt := by decide +kernel)
-    (destSt := by decide +kernel)
-    (vaultMint := by decide +kernel)
-    (destMint := by decide +kernel)
-    (vaultNN := by decide +kernel)
-    (destNN := by decide +kernel)
-    (vaultAuth := by decide +kernel)
-    (splBal := by decide +kernel)
-    (splNoOv := by decide +kernel)
-    (pda := by
+    twoSetup.bounds (by decide +kernel) (twoLookup _ (by decide +kernel))
+    (twoLookup _ (by decide +kernel)) (twoLookup _ (by decide +kernel))
+    (twoLookup _ (by decide +kernel)) (twoLookup _ (by decide +kernel))
+    (fun r hr => by
+      change r < 2 at hr
+      rcases (show r = 0 ∨ r = 1 by omega) with rfl | rfl
+      all_goals
+        simp only [twoMarkets, List.getElem_cons_zero, List.getElem_cons_succ]
+        exact twoLookup _ (by decide +kernel))
+    (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    (by decide +kernel) (r2 (by decide +kernel) (by decide +kernel))
+    (r2 (by decide +kernel) (by decide +kernel)) (r2 (by decide +kernel) (by decide +kernel))
+    (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    (fun i => by
+      rcases (show i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 ∨ i = 7 by omega) with
+        rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+      · refine Or.inr (Or.inr ⟨⟨1, by decide⟩, ?_⟩)
+        unfold LiveMarginFits
+        decide +kernel
+      · exact Or.inl (by decide +kernel)
+      · refine Or.inr (Or.inr ⟨⟨0, by decide⟩, ?_⟩)
+        unfold LiveMarginFits
+        decide +kernel
+      all_goals exact Or.inl (by decide +kernel))
+    (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    (by decide +kernel) (by decide +kernel) (by
       rw [twoBump]
       exact twoPda)
-    (offCurve := twoOffCurve)
-    (vaultDelegate := by decide +kernel)
-  case hmkt =>
-    intro r hr
-    have cases : r = 0 ∨ r = 1 := by
-      change r < 2 at hr
-      omega
-    rcases cases with rfl | rfl
-    all_goals
-      simp only [twoMarkets, List.getElem_cons_zero, List.getElem_cons_succ]
-      exact twoLookup _ (by decide +kernel)
-  case mktOwn =>
-    intro r hr
-    have cases : r = 0 ∨ r = 1 := by
-      change r < 2 at hr
-      omega
-    rcases cases with rfl | rfl
-    all_goals decide +kernel
-  case mktSz =>
-    intro r hr
-    have cases : r = 0 ∨ r = 1 := by
-      change r < 2 at hr
-      omega
-    rcases cases with rfl | rfl
-    all_goals decide +kernel
-  case mktMagic =>
-    intro r hr
-    have cases : r = 0 ∨ r = 1 := by
-      change r < 2 at hr
-      omega
-    rcases cases with rfl | rfl
-    all_goals decide +kernel
-  case openLegs =>
-    intro i
-    have cases : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 ∨ i = 7 := by
-      omega
-    rcases cases with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-    · right
-      right
-      refine ⟨⟨1, by decide⟩, ?_⟩
-      unfold LiveMarginFits
-      decide +kernel
-    · left
-      decide +kernel
-    · right
-      right
-      refine ⟨⟨0, by decide⟩, ?_⟩
-      unfold LiveMarginFits
-      decide +kernel
-    all_goals
-      left
-      decide +kernel
+    twoOffCurve (by decide +kernel)
   obtain ⟨t, dispatch, handler, _, _, d, f, v, u, hd, hf, hv, hu, _, _, _, _, _, _, _, _, _, _, cap,
     vault, user, legs⟩ := result
-  have readP : (commitTx twoChain twoMetas [twoOwner] t).acctOrEmpty twoPfl = f := by
-    simp [Chain.acctOrEmpty, twoMetas, hf]
-  have readV : (commitTx twoChain twoMetas [twoOwner] t).acctOrEmpty twoVault = v := by
-    simp [Chain.acctOrEmpty, twoMetas, hv]
-  have readU : (commitTx twoChain twoMetas [twoOwner] t).acctOrEmpty twoDest = u := by
-    simp [Chain.acctOrEmpty, twoMetas, hu]
   refine ⟨by decide +kernel, by decide +kernel, by decide +kernel, t, dispatch, handler, ?_⟩
   dsimp only
-  rw [readP, readV, readU]
+  simp only [Chain.acctOrEmpty, twoMetas, hf, hv, hu]
   exact ⟨cap.trans (by decide +kernel), vault.trans (by decide +kernel),
     user.trans (by decide +kernel), legs⟩
 

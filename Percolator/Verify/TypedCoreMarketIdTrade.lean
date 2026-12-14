@@ -18,182 +18,6 @@ private theorem hOptOracle {c : Prop} [Decidable c] {m cur : UInt64} {k : Unit �
     exact hk
   · exact hr
 
-private theorem mode0_tail {d m pL pS : Ptr} (qf : QuadFrame d m pL pS)
-    {slotL slotS qty execPrice curSlot freshCtx : UInt64}
-    (hL : slotL.toNat < 8) (hS : slotS.toNat < 8) {s2 s' : SvmState} (hSp2 : StackRoom s2 981)
-    (h : (do
-      let lpL := legPtrAt pL slotL
-      let lpS := legPtrAt pS slotS
-      let sL ← Leg.get_side lpL
-      let sS ← Leg.get_side lpS
-      SolanaM.require (sL == SIDE_FLAT || sL == SIDE_LONG) PErr.invalidSide
-      SolanaM.require (sS == SIDE_FLAT || sS == SIDE_SHORT) PErr.invalidSide
-      let _ ← settleAndRefreshLeg d m pL slotL curSlot false
-      let _ ← settleAndRefreshLeg d m pS slotS curSlot false
-      applyExecSpread m pL pS qty execPrice
-      let oiL ← Market.get_oiLong m
-      let oiS ← Market.get_oiShort m
-      let rL ← Market.get_rawBasisLong m
-      let rS ← Market.get_rawBasisShort m
-      let maxOi ← Market.get_maxOi m
-      let oiL' ← checkedAdd64 oiL qty
-      let oiS' ← checkedAdd64 oiS qty
-      SolanaM.require (oiL' <= maxOi && oiS' <= maxOi) PErr.oiLimitExceeded
-      let markP ← Market.get_markPrice m
-      let maxOi' := if oiL' > oiS' then oiL' else oiS'
-      let openNot ← mulDiv64Ceil maxOi' markP POS_SCALE
-      SolanaM.require (openNot <= MAX_MKT_NOTIONAL) PErr.oiLimitExceeded
-      let rawAddL ← postAdlRawAddU64 qty oiL rL
-      let rawAddS ← postAdlRawAddU64 qty oiS rS
-      let rL' ← checkedAdd64 rL rawAddL
-      let rS' ← checkedAdd64 rS rawAddS
-      SolanaM.require (rL' <= MAX_RAW && rS' <= MAX_RAW && oiL' <= rL' && oiS' <= rS') PErr.oiLimitExceeded
-      let adlL' ← deriveAdlU64 oiL' rL'
-      let adlS' ← deriveAdlU64 oiS' rS'
-      let newRawL ← checkedAdd64 (← Leg.get_rawBasis lpL) rawAddL
-      let newRawS ← checkedAdd64 (← Leg.get_rawBasis lpS) rawAddS
-      SolanaM.require ((← legCloseCap newRawL oiL' rL') > 0 &&
-        (← legCloseCap newRawS oiS' rS') > 0) PErr.invalidParams
-      let fee ← computeMarginReq qty markP (← Market.get_tradeFeeBps m)
-      if fee > 0 then
-        let cL ← PortfolioHeader.get_capital pL
-        let cS ← PortfolioHeader.get_capital pS
-        SolanaM.require (cL >= fee && cS >= fee) PErr.insufficientFunds
-        PortfolioHeader.set_capital pL (cL - fee)
-        PortfolioHeader.set_capital pS (cS - fee)
-        creditTradeFee d m (← checkedAdd64 fee fee)
-        updatePremiumEwma m qty execPrice markP maxOi'
-      Market.set_oiLong m oiL'
-      Market.set_oiShort m oiS'
-      Market.set_rawBasisLong m rL'
-      Market.set_rawBasisShort m rS'
-      Market.set_adlLong m adlL'
-      Market.set_adlShort m adlS'
-      creditLegRaw m pL slotL SIDE_LONG rawAddL curSlot
-      creditLegRaw m pS slotS SIDE_SHORT rawAddS curSlot
-      requirePortfolioIm pL freshCtx curSlot
-      requirePortfolioIm pS freshCtx curSlot) s2 = .ok () s') :
-    StackStep s2 s' 981 ∧ KeepsMid m s2 s' := by
-  have vm := qf.pfL.vm
-  exact IdK.run (Q := KeepsMid m) (k := 981) (hr := fun _ => hSp2) (hok := h) (by
-    apply IdK.mono
-    · ikunf
-      repeat' first
-        | with_reducible exact settleAndRefreshLeg_idk qf.pfL hL _ _
-        | with_reducible exact settleAndRefreshLeg_idk qf.pfS hS _ _
-        | with_reducible exact applyExecSpread_idk qf _ _ _
-        | with_reducible exact postAdlRawAdd_idk vm _ _ _
-        | with_reducible exact deriveAdl_idk vm _ _
-        | with_reducible exact legCloseCap_idk vm _ _ _
-        | with_reducible exact computeMarginReq_idk vm _ _ _
-        | with_reducible exact creditTradeFee_idk qf _
-        | with_reducible exact updatePremiumEwma_idk qf _ _ _ _
-        | with_reducible exact creditLegRaw_idk qf.pfL hL _ _ _
-        | with_reducible exact creditLegRaw_idk qf.pfS hS _ _ _
-        | with_reducible exact idk_requirePortfolioIm vm
-        | with_reducible exact idk_mkt_store64 vm (by decide)
-        | with_reducible exact idk_disj_s64 vm qf.pfL.vp (spansDisjoint_symm qf.pfL.mp) (by decide)
-        | with_reducible exact idk_disj_s64 vm qf.pfS.vp (spansDisjoint_symm qf.pfS.mp) (by decide)
-        | ik_step (clMid vm)
-    · omega)
-private theorem mode1_tail {d m pL pS : Ptr} (qf : QuadFrame d m pL pS)
-    {slotL slotS qty execPrice curSlot freshCtx mktKeyPtr : UInt64} {allowWideClose : UInt8}
-    (hL : slotL.toNat < 8) (hS : slotS.toNat < 8) {sClk s' : SvmState} (hSpClk : StackRoom sClk 983)
-    (h : (do
-      let lpL := legPtrAt pL slotL
-      let lpS := legPtrAt pS slotS
-      Leg.require_market lpL mktKeyPtr PErr.marketMismatch
-      Leg.require_market lpS mktKeyPtr PErr.marketMismatch
-      SolanaM.require ((← Leg.get_side lpL) == SIDE_LONG && (← Leg.get_side lpS) == SIDE_SHORT) PErr.invalidSide
-      let _ ← settleAndRefreshLeg d m pL slotL curSlot false
-      let _ ← settleAndRefreshLeg d m pS slotS curSlot false
-      let oiL ← Market.get_oiLong m
-      let oiS ← Market.get_oiShort m
-      let rLegL ← Leg.get_rawBasis lpL
-      let rLegS ← Leg.get_rawBasis lpS
-      let rMktL ← Market.get_rawBasisLong m
-      let rMktS ← Market.get_rawBasisShort m
-      let redL ← sideCapAndRedU64 oiL rMktL rLegL qty
-      let redS ← sideCapAndRedU64 oiS rMktS rLegS qty
-      bilateralReduceCore m pL pS slotL slotS qty redL redS curSlot true
-      applyExecSpread m pS pL qty execPrice (allowWideClose == 0)
-      let markP ← Market.get_markPrice m
-      if execPrice != 0 && execPrice != markP then
-        if execPrice > markP then requirePortfolioIm pS freshCtx curSlot
-        else requirePortfolioIm pL freshCtx curSlot
-      freeLegIfEmpty pL slotL
-      freeLegIfEmpty pS slotS) sClk = .ok () s') :
-    StackStep sClk s' 983 ∧ KeepsMid m sClk s' := by
-  have vm := qf.pfL.vm
-  exact IdK.run (Q := KeepsMid m) (k := 983) (hr := fun _ => hSpClk) (hok := h) (by
-    apply IdK.mono
-    · ikunf
-      repeat' first
-        | with_reducible exact pure_idk_of vm (legRequireMarket_pure _ _ _)
-        | with_reducible exact settleAndRefreshLeg_idk qf.pfL hL _ _
-        | with_reducible exact settleAndRefreshLeg_idk qf.pfS hS _ _
-        | with_reducible exact sideCapAndRed_idk vm _ _ _ _
-        | with_reducible exact bilateralReduceCore_idk qf hL hS _ _ _ _ _
-        | with_reducible exact applyExecSpread_idk qf.swap _ _ _
-        | with_reducible exact idk_requirePortfolioIm vm
-        | with_reducible exact idk_freeLeg qf.pfL hL
-        | with_reducible exact idk_freeLeg qf.pfS hS
-        | ik_step (clMid vm)
-    · omega)
-private theorem mode23_tail {d m pL pS : Ptr} (qf : QuadFrame d m pL pS)
-    {slotSell slotBuy oiSide rMktSide qty execPrice curSlot freshCtx : UInt64} {mode targetSide : UInt8}
-    (hSell : slotSell.toNat < 8) (hBuy : slotBuy.toNat < 8) {s1 s' : SvmState} (hSp1 : StackRoom s1 982)
-    (h : (do
-      let lpSell := legPtrAt pL slotSell
-      let lpBuy := legPtrAt pS slotBuy
-      let sBuy ← Leg.get_side lpBuy
-      SolanaM.require (sBuy == SIDE_FLAT || sBuy == targetSide) PErr.invalidSide
-      let _ ← settleAndRefreshLeg d m pL slotSell curSlot false
-      let _ ← settleAndRefreshLeg d m pS slotBuy curSlot false
-      let rSell ← Leg.get_rawBasis lpSell
-      let rawXfer ← sideCapAndRedU64 oiSide rMktSide rSell qty
-      let rSell' := rSell - rawXfer
-      if rSell' > 0 then
-        SolanaM.require ((← legCloseCap rSell' oiSide rMktSide) > 0) PErr.invalidParams
-      debitLegRaw m pL slotSell rawXfer curSlot
-      if mode == 2 then applyExecSpread m pS pL qty execPrice
-      else applyExecSpread m pL pS qty execPrice
-      let markP ← Market.get_markPrice m
-      let fee ← computeMarginReq qty markP (← Market.get_tradeFeeBps m)
-      if fee > 0 then
-        let cBuy ← PortfolioHeader.get_capital pS
-        SolanaM.require (cBuy >= fee) PErr.insufficientFunds
-        PortfolioHeader.set_capital pS (cBuy - fee)
-        creditTradeFee d m fee
-        updatePremiumEwma m qty execPrice markP oiSide
-      creditLegRaw m pS slotBuy targetSide rawXfer curSlot
-      requirePortfolioIm pS freshCtx curSlot
-      if execPrice != 0 && execPrice != markP then
-        let sellerPaid := (mode == 2 && execPrice < markP) || (mode == 3 && execPrice > markP)
-        if sellerPaid then requirePortfolioIm pL freshCtx curSlot
-      freeLegIfEmpty pL slotSell) s1 = .ok () s') :
-    StackStep s1 s' 982 ∧ KeepsMid m s1 s' := by
-  have vm := qf.pfL.vm
-  exact IdK.run (Q := KeepsMid m) (k := 982) (hr := fun _ => hSp1) (hok := h) (by
-    apply IdK.mono
-    · ikunf
-      repeat' first
-        | with_reducible exact settleAndRefreshLeg_idk qf.pfL hSell _ _
-        | with_reducible exact settleAndRefreshLeg_idk qf.pfS hBuy _ _
-        | with_reducible exact sideCapAndRed_idk vm _ _ _ _
-        | with_reducible exact legCloseCap_idk vm _ _ _
-        | with_reducible exact debitLegRaw_idk qf.pfL hSell _ _
-        | with_reducible exact applyExecSpread_idk qf _ _ _
-        | with_reducible exact applyExecSpread_idk qf.swap _ _ _
-        | with_reducible exact computeMarginReq_idk vm _ _ _
-        | with_reducible exact creditTradeFee_idk qf _
-        | with_reducible exact updatePremiumEwma_idk qf _ _ _ _
-        | with_reducible exact creditLegRaw_idk qf.pfS hBuy _ _ _
-        | with_reducible exact idk_requirePortfolioIm vm
-        | with_reducible exact idk_freeLeg qf.pfL hSell
-        | with_reducible exact idk_disj_s64 vm qf.pfS.vp (spansDisjoint_symm qf.pfS.mp) (by decide)
-        | ik_step (clMid vm)
-    · omega)
 /-- `tradeCore` preserves `Market.marketId` across all modes (0, 1, 2, 3). -/
 theorem tradeCore_mid {d m pL pS args : Ptr} (qf : QuadFrame d m pL pS) {s s' : SvmState}
     (hSp : StackRoom s 1024) (h : tradeCore d m pL pS args s = .ok () s') :
@@ -215,18 +39,52 @@ theorem tradeCore_mid {d m pL pS args : Ptr} (qf : QuadFrame d m pL pS) {s s' : 
     obtain ⟨slotS, s2, hA2, h⟩ := (bind_ok_iff ..).mp h
     have hS : slotS.toNat < 8 := (findOrAllocLegSlot_pres qf.pfS _ _ hA2).1
     obtain ⟨st2, q2⟩ := (idk_findOrAlloc qf.pfS mid).run (fun _ => hSp1.mono (by omega)) hA2
-    obtain ⟨stR, qR⟩ := mode0_tail qf hL hS (st2.room_after (need := 981) hSp1) h
-    exact ⟨((stClk.trans st1).trans (st2.trans stR)).mono (by omega),
-      (qClk.trans q1).trans (q2.trans qR)⟩
+    have hR := IdK.run (Q := KeepsMid m) (k := 981) (hr := fun _ => st2.room_after (need := 981) hSp1) (hok := h) (by
+      apply IdK.mono
+      · ikunf
+        repeat' first
+          | with_reducible exact settleAndRefreshLeg_idk qf.pfL hL _ _
+          | with_reducible exact settleAndRefreshLeg_idk qf.pfS hS _ _
+          | with_reducible exact applyExecSpread_idk qf _ _ _
+          | with_reducible exact postAdlRawAdd_idk vm _ _ _
+          | with_reducible exact deriveAdl_idk vm _ _
+          | with_reducible exact legCloseCap_idk vm _ _ _
+          | with_reducible exact computeMarginReq_idk vm _ _ _
+          | with_reducible exact creditTradeFee_idk qf _
+          | with_reducible exact updatePremiumEwma_idk qf _ _ _ _
+          | with_reducible exact creditLegRaw_idk qf.pfL hL _ _ _
+          | with_reducible exact creditLegRaw_idk qf.pfS hS _ _ _
+          | with_reducible exact idk_requirePortfolioIm vm
+          | with_reducible exact idk_mkt_store64 vm (by decide)
+          | with_reducible exact idk_disj_s64 vm qf.pfL.vp (spansDisjoint_symm qf.pfL.mp) (by decide)
+          | with_reducible exact idk_disj_s64 vm qf.pfS.vp (spansDisjoint_symm qf.pfS.mp) (by decide)
+          | ik_step (clMid vm)
+      · omega)
+    exact ⟨((stClk.trans st1).trans (st2.trans hR.1)).mono (by omega), (qClk.trans q1).trans (q2.trans hR.2)⟩
   · split at h
     · obtain ⟨_, h⟩ := hPure SvmPeel.PureOp.pureM h
       obtain ⟨slotL, h⟩ := hPure (findLegLoop_pureM _ _ _) h
       obtain ⟨slotS, h⟩ := hPure (findLegLoop_pureM _ _ _) h
       obtain ⟨hReq, h⟩ := SvmPeel.bind_require_ok h
       simp only [Bool.and_eq_true, decide_eq_true_eq] at hReq
-      obtain ⟨stR, qR⟩ := mode1_tail qf (UInt64.lt_iff_toNat_lt.mp hReq.1)
-        (UInt64.lt_iff_toNat_lt.mp hReq.2) hSpClk h
-      exact ⟨(stClk.trans stR).mono (by omega), qClk.trans qR⟩
+      have hL : slotL.toNat < 8 := UInt64.lt_iff_toNat_lt.mp hReq.1
+      have hS : slotS.toNat < 8 := UInt64.lt_iff_toNat_lt.mp hReq.2
+      have hR := IdK.run (Q := KeepsMid m) (k := 983) (hr := fun _ => hSpClk) (hok := h) (by
+        apply IdK.mono
+        · ikunf
+          repeat' first
+            | with_reducible exact pure_idk_of vm (legRequireMarket_pure _ _ _)
+            | with_reducible exact settleAndRefreshLeg_idk qf.pfL hL _ _
+            | with_reducible exact settleAndRefreshLeg_idk qf.pfS hS _ _
+            | with_reducible exact sideCapAndRed_idk vm _ _ _ _
+            | with_reducible exact bilateralReduceCore_idk qf hL hS _ _ _ _ _
+            | with_reducible exact applyExecSpread_idk qf.swap _ _ _
+            | with_reducible exact idk_requirePortfolioIm vm
+            | with_reducible exact idk_freeLeg qf.pfL hL
+            | with_reducible exact idk_freeLeg qf.pfS hS
+            | ik_step (clMid vm)
+        · omega)
+      exact ⟨(stClk.trans hR.1).mono (by omega), qClk.trans hR.2⟩
     · split at h
       · obtain ⟨_, h⟩ := hPure SvmPeel.PureOp.pureM h
         have hBody := hOptOracle h
@@ -236,11 +94,31 @@ theorem tradeCore_mid {d m pL pS args : Ptr} (qf : QuadFrame d m pL pS) {s s' : 
         obtain ⟨_, hBody⟩ := hPure (legRequireMarket_pure _ _ _) hBody
         iterate 2 obtain ⟨_, hBody⟩ := hPure SvmPeel.PureOp.pureM hBody
         obtain ⟨slotBuy, s1, hA, hBody⟩ := (bind_ok_iff ..).mp hBody
+        have hSell : slotSell.toNat < 8 := UInt64.lt_iff_toNat_lt.mp (of_decide_eq_true hReq)
         have hBuy : slotBuy.toNat < 8 := (findOrAllocLegSlot_pres qf.pfS _ _ hA).1
         obtain ⟨st1, q1⟩ := (idk_findOrAlloc qf.pfS mid).run (fun _ => hSpClk.mono (by omega)) hA
-        obtain ⟨stR, qR⟩ := mode23_tail qf (UInt64.lt_iff_toNat_lt.mp (of_decide_eq_true hReq))
-          hBuy (st1.room_after (need := 982) hSpClk) hBody
-        exact ⟨((stClk.trans st1).trans stR).mono (by omega), (qClk.trans q1).trans qR⟩
+        have hR := IdK.run (Q := KeepsMid m) (k := 982) (hr := fun _ => st1.room_after (need := 982) hSpClk)
+          (hok := hBody) (by
+          apply IdK.mono
+          · ikunf
+            repeat' first
+              | with_reducible exact settleAndRefreshLeg_idk qf.pfL hSell _ _
+              | with_reducible exact settleAndRefreshLeg_idk qf.pfS hBuy _ _
+              | with_reducible exact sideCapAndRed_idk vm _ _ _ _
+              | with_reducible exact legCloseCap_idk vm _ _ _
+              | with_reducible exact debitLegRaw_idk qf.pfL hSell _ _
+              | with_reducible exact applyExecSpread_idk qf _ _ _
+              | with_reducible exact applyExecSpread_idk qf.swap _ _ _
+              | with_reducible exact computeMarginReq_idk vm _ _ _
+              | with_reducible exact creditTradeFee_idk qf _
+              | with_reducible exact updatePremiumEwma_idk qf _ _ _ _
+              | with_reducible exact creditLegRaw_idk qf.pfS hBuy _ _ _
+              | with_reducible exact idk_requirePortfolioIm vm
+              | with_reducible exact idk_freeLeg qf.pfL hSell
+              | with_reducible exact idk_disj_s64 vm qf.pfS.vp (spansDisjoint_symm qf.pfS.mp) (by decide)
+              | ik_step (clMid vm)
+          · omega)
+        exact ⟨((stClk.trans st1).trans hR.1).mono (by omega), (qClk.trans q1).trans hR.2⟩
       · cases h
 
 /-- `tradeNettedCore` preserves `Market.marketId` across all netted sub-legs. -/

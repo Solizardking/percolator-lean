@@ -1,4 +1,5 @@
 import Percolator.Verify.TypedWithdrawQueueNi
+import LeanSVM.Verify.OwnerNiAuto
 import LeanSVM.Verify.Hygiene
 
 namespace Percolator.Verify.TypedWithdrawQueueNiAgave
@@ -218,13 +219,7 @@ open TypedWithdrawQueueNi InsuranceModule
 (Insurance Ops 0..5 for both pool kinds, Vault Ops 0..8) wrote to its serialized copy. -/
 theorem receipt_readOnly_frame (c : Chain) (metas : List TxAccMeta) (sg : List Pubkey) (post : SvmState) {rKey : Pubkey}
     (hRO : ∀ m ∈ metas, m.isWritable = true → m.key ≠ rKey) : (commitTx c metas sg post).accts rKey = c.accts rKey :=
-  commitTx_readOnly_eq c metas sg post (by
-    unfold metaIsWritable
-    rw [Bool.eq_false_iff]
-    intro h
-    obtain ⟨m, hm, hk⟩ := List.any_eq_true.mp h
-    obtain ⟨hk, hw⟩ := Bool.and_eq_true_iff.mp hk |>.imp beq_iff_eq.mp id
-    exact hRO m hm hw hk)
+  OwnerNiAuto.commitTx_readOnly_of_forall c metas sg post hRO
 
 /-- Value of the `u64` field at offset `off` of the account data, as a natural number. -/
 def fieldNat (a : ChainAcct) (off : UInt64) : Nat := (byteArrayReadU64 a.data off.toNat).toNat

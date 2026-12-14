@@ -563,6 +563,20 @@ theorem compiled_withdrawInsurance_tracked_laws
 
 open TypedTradeWire1 TypedTradeWire3
 
+private theorem other_market_fields_of_dirtyData
+    {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray} {pid key : Pubkey}
+    {n : Nat} {b : TxSlotBundle c metas sg ix pid n} {ds : List Nat} {post : SvmState}
+    {m1 m2 : ChainAcct}
+    (frame : MemStackOr b.sPre post (b.inDirtyDataSlots ds))
+    (old : c.accts key = some m1) (new : (commitTx c metas sg post).accts key = some m2)
+    (hAvoid : ∀ i : Fin n, key = b.key i → i.val ∉ ds) : InsBufFieldsEq m1 m2 := by
+  have untouched := b.commitTx_untouched_of_memStackOr rfl
+    (frame.weaken fun _ => b.inDirtyDataSlots_sub_inDirtySlots)
+    (key := key) (fun i _ hit member => hAvoid i hit.symm member) (by simp [old])
+  rw [new] at untouched
+  exact insBufFieldsEq_of_market_eq (congrArg (fun a : ChainAcct => Market.readBytes a.data)
+    (Option.some.inj (untouched.trans old)))
+
 /-- The three-slot frame excludes all other live markets, including extra transaction accounts. -/
 theorem dmp_other_market_fields
     {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray} {pid key : Pubkey}
@@ -570,21 +584,38 @@ theorem dmp_other_market_fields
     (frame : MemStackOr u.b.sPre post (u.b.inDirtyDataSlots [0, 1, 2]))
     (old : c.accts key = some m1) (new : (commitTx c metas sg post).accts key = some m2)
     (live : isLiveMktAcct pid m1) (other : key ≠ u.b.key 1) : InsBufFieldsEq m1 m2 := by
-  have dexSize : (u.b.acct 0).data.size = Dex.size.toNat := (dmp_acct_eq u.b u.hD) ▸ u.szD
-  have pflSize : (u.b.acct 2).data.size = PflOff.size.toNat := (dmp_acct_eq u.b u.hP) ▸ u.szP
-  have d := tracked_key_ne_of_size u.b old dexSize live (by decide)
-  have p := tracked_key_ne_of_size u.b old pflSize live (by decide)
-  have untouched := u.b.commitTx_untouched_of_memStackOr rfl
-    (frame.weaken fun _ => u.b.inDirtyDataSlots_sub_inDirtySlots)
-    (key := key) (fun i _ hit member => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at member
-      rcases member with h | h | h
-      · exact d (hit.symm.trans (congrArg u.b.key (Fin.ext h)))
-      · exact other (hit.symm.trans (congrArg u.b.key (Fin.ext h)))
-      · exact p (hit.symm.trans (congrArg u.b.key (Fin.ext h)))) (by simp [old])
-  rw [new] at untouched
-  have equal := Option.some.inj (untouched.trans old)
-  exact insBufFieldsEq_of_market_eq (congrArg (fun a : ChainAcct => Market.readBytes a.data) equal)
+  have d := tracked_key_ne_of_size u.b old ((dmp_acct_eq u.b u.hD) ▸ u.szD) live (by decide)
+  have p := tracked_key_ne_of_size u.b old ((dmp_acct_eq u.b u.hP) ▸ u.szP) live (by decide)
+  refine other_market_fields_of_dirtyData frame old new fun i hit mem => ?_
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at mem
+  rcases mem with h | h | h
+  · exact d (hit.trans (congrArg u.b.key (Fin.ext h)))
+  · exact other (hit.trans (congrArg u.b.key (Fin.ext h)))
+  · exact p (hit.trans (congrArg u.b.key (Fin.ext h)))
+
+private theorem dmp_settle_tracked_laws
+    {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray} {pid : Pubkey}
+    {post : SvmState} {key : Pubkey} {tracked1 tracked2 : ChainAcct}
+    (u : DMPCtx c metas sg ix pid)
+    (writes : MemStackOr u.b.sPre post (TypedKernelInvPfl.PflFoot
+      (u.b.dataPtr 0) (u.b.dataPtr 1) (u.b.dataPtr 2)))
+    (shapes : ∀ {m2 : ChainAcct}, Market.readBytes u.oM.data = Market.read u.b.sPre (u.b.dataPtr 1) →
+      Market.readBytes m2.data = Market.read post (u.b.dataPtr 1) →
+      InsSettleShape u.oM m2 ∧ BufChargeShape u.oM m2)
+    (old : c.accts key = some tracked1)
+    (new : (commitTx c metas sg post).accts key = some tracked2)
+    (live1 : isLiveMktAcct pid tracked1) (live2 : isLiveMktAcct pid tracked2)
+    (zero : ResolvedFrontedZero tracked1) :
+    MktInsStepLaw pid sg tracked1 tracked2 ∧ MktBufStepLaw pid sg tracked1 tracked2 ∧
+      ResolvedFrontedZero tracked2 := by
+  have frame : MemStackOr u.b.sPre post (u.b.inDirtyDataSlots [0, 1, 2]) :=
+    writes.weaken fun _ hx => dmp_foot_dirty u hx
+  obtain ⟨m2, hm2, -, -, -, read⟩ := Market.readBytes_commitTx u.b rfl frame
+    (u.hnd 1) u.hM (u.szM ▸ Nat.le_refl _) u.wM
+  obtain ⟨ins, buf⟩ := shapes u.rdM read
+  exact tracked_laws_of_selected old new u.hM hm2
+    (mktInsStepLaw_of_insSettleShape ins) (mktBufStepLaw_of_settleChargeRecord ins buf)
+    (dmp_other_market_fields u frame old new live1) live1 live2 zero
 
 /-- The compiled refreshLeg handler covers any tracked live market. -/
 theorem compiled_refreshLeg_tracked_laws
@@ -601,18 +632,8 @@ theorem compiled_refreshLeg_tracked_laws
     MktInsStepLaw pid sg tracked1 tracked2 ∧ MktBufStepLaw pid sg tracked1 tracked2 ∧
       ResolvedFrontedZero tracked2 := by
   obtain ⟨u, _, shapes⟩ := refreshLeg_shapes bounds run
-  obtain ⟨v, cert⟩ := refreshLeg_cert bounds run
-  have writes := cert.1
-  change MemStackOr u.b.sPre post (TypedKernelInvPfl.PflFoot
-    (u.b.dataPtr 0) (u.b.dataPtr 1) (u.b.dataPtr 2)) at writes
-  have frame : MemStackOr u.b.sPre post (u.b.inDirtyDataSlots [0, 1, 2]) :=
-    writes.weaken fun _ hx => dmp_foot_dirty u hx
-  obtain ⟨m2, hm2, -, -, -, read⟩ := Market.readBytes_commitTx u.b rfl frame
-    (u.hnd 1) u.hM (u.szM ▸ Nat.le_refl _) u.wM
-  obtain ⟨ins, buf⟩ := shapes u.rdM read
-  exact tracked_laws_of_selected old new u.hM hm2
-    (mktInsStepLaw_of_insSettleShape ins) (mktBufStepLaw_of_settleChargeRecord ins buf)
-    (dmp_other_market_fields u frame old new live1) live1 live2 zero
+  obtain ⟨_, cert⟩ := refreshLeg_cert bounds run
+  exact dmp_settle_tracked_laws u cert.1 shapes old new live1 live2 zero
 
 /-- The compiled clearDeadLeg handler covers any tracked live market. -/
 theorem compiled_clearDeadLeg_tracked_laws (w : TypedWorld)
@@ -629,18 +650,8 @@ theorem compiled_clearDeadLeg_tracked_laws (w : TypedWorld)
     MktInsStepLaw w.progId sg tracked1 tracked2 ∧ MktBufStepLaw w.progId sg tracked1 tracked2 ∧
       ResolvedFrontedZero tracked2 := by
   obtain ⟨u, -, effect⟩ := clearDeadLeg_effect bounds run
-  obtain ⟨v, -, -, -, -, cert⟩ := handleClearDeadLeg_core_spec w bounds run
-  have writes := cert.1
-  change MemStackOr u.b.sPre post (TypedKernelInvPfl.PflFoot
-    (u.b.dataPtr 0) (u.b.dataPtr 1) (u.b.dataPtr 2)) at writes
-  have frame : MemStackOr u.b.sPre post (u.b.inDirtyDataSlots [0, 1, 2]) :=
-    writes.weaken fun _ hx => dmp_foot_dirty u hx
-  obtain ⟨m2, hm2, -, -, -, read⟩ := Market.readBytes_commitTx u.b rfl frame
-    (u.hnd 1) u.hM (u.szM ▸ Nat.le_refl _) u.wM
-  obtain ⟨ins, buf⟩ := effect_shapes effect u.rdM read
-  exact tracked_laws_of_selected old new u.hM hm2
-    (mktInsStepLaw_of_insSettleShape ins) (mktBufStepLaw_of_settleChargeRecord ins buf)
-    (dmp_other_market_fields u frame old new live1) live1 live2 zero
+  obtain ⟨_, -, -, -, -, cert⟩ := handleClearDeadLeg_core_spec w bounds run
+  exact dmp_settle_tracked_laws u cert.1 (effect_shapes effect) old new live1 live2 zero
 
 /-- The compiled claimResolved handler covers any tracked live market. -/
 theorem compiled_claimResolved_tracked_laws (w : TypedWorld)
@@ -758,18 +769,13 @@ theorem compiled_trade_tracked_laws (w : TypedWorld)
   have d := tracked_key_ne_of_size b old dex.is.2.1 live1 (by decide)
   have l := tracked_key_ne_of_size b old left.is.2.1 live1 (by decide)
   have r := tracked_key_ne_of_size b old right.is.2.1 live1 (by decide)
-  have untouched := b.commitTx_untouched_of_memStackOr rfl
-    (memory.weaken fun _ => b.inDirtyDataSlots_sub_inDirtySlots)
-    (key := key) (fun i _ hit member => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at member
-      rcases member with h | h | h | h
-      · exact d (hit.symm.trans (congrArg b.key (Fin.ext h)))
-      · exact other (hit.symm.trans (congrArg b.key (Fin.ext h)))
-      · exact l (hit.symm.trans (congrArg b.key (Fin.ext h)))
-      · exact r (hit.symm.trans (congrArg b.key (Fin.ext h)))) (by simp [old])
-  rw [new] at untouched
-  have equal := Option.some.inj (untouched.trans old)
-  exact insBufFieldsEq_of_market_eq (congrArg (fun a : ChainAcct => Market.readBytes a.data) equal)
+  refine other_market_fields_of_dirtyData memory old new fun i hit mem => ?_
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at mem
+  rcases mem with h | h | h | h
+  · exact d (hit.trans (congrArg b.key (Fin.ext h)))
+  · exact other (hit.trans (congrArg b.key (Fin.ext h)))
+  · exact l (hit.trans (congrArg b.key (Fin.ext h)))
+  · exact r (hit.trans (congrArg b.key (Fin.ext h)))
 
 /-- The compiled resolveMarket handler covers arbitrary tracked live markets. -/
 theorem compiled_resolveMarket_tracked_laws
@@ -811,18 +817,12 @@ theorem compiled_resolveMarket_tracked_laws
     (mktInsStepLaw_of_any_core_liveOp (sg := sg) .resolveMarket ins)
     (mktBufStepLaw_of_any_core_buf_liveOp (sg := sg) .resolveMarket ⟨status, buf⟩) _ live1 live2 zero
   intro other
-  have d := tracked_key_ne_of_size b.tx old
-    (acctOrEmpty_eq_of_lookup hd ▸ dex.2.1) live1 (by decide)
-  have untouched := b.tx.commitTx_untouched_of_memStackOr rfl
-    (dirty.weaken fun _ => b.tx.inDirtyDataSlots_sub_inDirtySlots)
-    (key := key) (fun i _ hit member => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at member
-      rcases member with h | h
-      · exact d (hit.symm.trans (congrArg b.tx.key (Fin.ext h)))
-      · exact other (hit.symm.trans (congrArg b.tx.key (Fin.ext h)))) (by simp [old])
-  rw [committed, new] at untouched
-  have equal := Option.some.inj (untouched.trans old)
-  exact insBufFieldsEq_of_market_eq (congrArg (fun a : ChainAcct => Market.readBytes a.data) equal)
+  have d := tracked_key_ne_of_size b.tx old (acctOrEmpty_eq_of_lookup hd ▸ dex.2.1) live1 (by decide)
+  refine other_market_fields_of_dirtyData dirty old (committed ▸ new) fun i hit mem => ?_
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at mem
+  rcases mem with h | h
+  · exact d (hit.trans (congrArg b.tx.key (Fin.ext h)))
+  · exact other (hit.trans (congrArg b.tx.key (Fin.ext h)))
 
 open TypedCoreLiveOpsDischarge.FinancialTrade Core.TradeAndLiqOps
 open LeanSVM.Math LeanSVM.CPI CpiInvokeAuto Classical
@@ -1284,57 +1284,27 @@ theorem compiled_core_liveOp_tracked_market_ins_buf_laws (w : TypedWorld)
     (zero : ResolvedFrontedZero m1) :
     MktInsStepLaw w.progId sg m1 m2 ∧ MktBufStepLaw w.progId sg m1 m2 ∧ ResolvedFrontedZero m2 := by
   cases op with
-  | initDex =>
-    exact compiled_frame_tracked_market_ins_buf_laws trackedKey .initDex (by simp)
-      bounds policy h22 w.hProgNe2022 run old new live1 live2 zero
-  | createMarket =>
-    exact compiled_frame_tracked_market_ins_buf_laws trackedKey .createMarket (by simp)
-      bounds policy h22 w.hProgNe2022 run old new live1 live2 zero
-  | updateOracle =>
-    exact compiled_frame_tracked_market_ins_buf_laws trackedKey .updateOracle (by simp)
-      bounds policy h22 w.hProgNe2022 run old new live1 live2 zero
-  | initPortfolio =>
-    exact compiled_frame_tracked_market_ins_buf_laws trackedKey .initPortfolio (by simp)
-      bounds policy h22 w.hProgNe2022 run old new live1 live2 zero
-  | depositCollateral =>
-    exact compiled_frame_tracked_market_ins_buf_laws trackedKey .depositCollateral (by simp)
-      bounds policy h22 w.hProgNe2022 run old new live1 live2 zero
-  | withdrawCollateral =>
-    exact compiled_frame_tracked_market_ins_buf_laws trackedKey .withdrawCollateral (by simp)
-      bounds policy h22 w.hProgNe2022 run old new live1 live2 zero
   | depositInsurance =>
     exact compiled_depositInsurance_tracked_laws bounds policy w.hProgNe2022 run old new live1 live2 zero
   | withdrawInsurance =>
     exact compiled_withdrawInsurance_tracked_laws bounds policy w.hProgNe2022 run old new live1 live2 zero
-  | refreshLeg =>
-    exact compiled_refreshLeg_tracked_laws bounds run old new live1 live2 zero
-  | trade =>
-    exact compiled_trade_tracked_laws w bounds run old new live1 live2 zero
+  | refreshLeg => exact compiled_refreshLeg_tracked_laws bounds run old new live1 live2 zero
+  | trade => exact compiled_trade_tracked_laws w bounds run old new live1 live2 zero
   | liquidate =>
     exact compiled_liquidate_tracked_laws w bounds inv policy h22 signer scope run old new live1 live2 zero
-  | clearDeadLeg =>
-    exact compiled_clearDeadLeg_tracked_laws w bounds run old new live1 live2 zero
-  | startWindDown =>
-    exact compiled_startWindDown_tracked_laws bounds run old new live1 live2 zero
-  | resolveMarket =>
-    exact compiled_resolveMarket_tracked_laws bounds run old new live1 live2 zero
-  | claimResolved =>
-    exact compiled_claimResolved_tracked_laws w bounds run old new live1 live2 zero
-  | closeAccount =>
-    exact compiled_frame_tracked_market_ins_buf_laws trackedKey .closeAccount (by simp)
-      bounds policy h22 w.hProgNe2022 run old new live1 live2 zero
-  | claimReward =>
-    exact compiled_frame_tracked_market_ins_buf_laws trackedKey .claimReward (by simp)
-      bounds policy h22 w.hProgNe2022 run old new live1 live2 zero
-  | setPortfolioMatcher =>
-    exact compiled_frame_tracked_market_ins_buf_laws trackedKey .setPortfolioMatcher (by simp)
-      bounds policy h22 w.hProgNe2022 run old new live1 live2 zero
+  | clearDeadLeg => exact compiled_clearDeadLeg_tracked_laws w bounds run old new live1 live2 zero
+  | startWindDown => exact compiled_startWindDown_tracked_laws bounds run old new live1 live2 zero
+  | resolveMarket => exact compiled_resolveMarket_tracked_laws bounds run old new live1 live2 zero
+  | claimResolved => exact compiled_claimResolved_tracked_laws w bounds run old new live1 live2 zero
   | tradeWithMatcher =>
     exact compiled_tradeWithMatcher_tracked_laws w bounds policy run old new live1 live2 zero
   | depositBuffer =>
     exact compiled_depositBuffer_tracked_laws bounds policy w.hProgNe2022 run old new live1 live2 zero
   | withdrawBuffer =>
     exact compiled_withdrawBuffer_tracked_laws bounds policy w.hProgNe2022 run old new live1 live2 zero
+  | _ =>
+    exact compiled_frame_tracked_market_ins_buf_laws trackedKey _ (by simp)
+      bounds policy h22 w.hProgNe2022 run old new live1 live2 zero
 
 open InsuranceModule LeanSVM.Verify.MathSpecs
 
