@@ -1,17 +1,13 @@
 import Percolator.Verify.TypedInsResolvedExitMath
-import Percolator.Verify.TypedInsResolvedExitBridge
+import Percolator.Verify.TypedInsResolvedExitCommitReadback
 import LeanSVM.Verify.Hygiene
 
 /-!
 # End-to-End Resolved-Market Insurance Delayed Exit (Issue #163)
 
-Closes Issue #163 (reopening #148, extending #158): removes `actB : status ≠ STATUS_RESOLVED`
-and eliminates every assumed `InsPoolTrace` (`hPool`), `MarketDebtHistory`, and `InsCrossTxSync`.
-Composes compiled `InsuranceModule.dispatch` Op 4 (`RequestWithdraw`) → pre-resolve
-`CompiledInsBufQueueTrace` → genesis-backed `DebtChainTrace` + `Core.dispatch` Op 16
-(`ResolveMarket`) + `commitTx` → post-resolve `CompiledInsBufQueueTrace` → compiled
-`InsuranceModule.dispatch` Op 2 (`Withdraw`) on the `STATUS_RESOLVED` market, proving exact
-SPL token credit bounds against `traceTotalDebt` and `traceUncoveredDebt`.
+Removes `actB : status ≠ STATUS_RESOLVED` and every assumed `InsPoolTrace`/`MarketDebtHistory`:
+composes Op 4 `RequestWithdraw` -> `CompiledInsBufQueueTrace` -> genesis-backed `DebtChainTrace` +
+Op 16 `ResolveMarket` -> Op 2 `Withdraw` + post-`commitTx` SPL destination & vault readbacks.
 -/
 
 set_option autoImplicit false
@@ -31,7 +27,7 @@ open Percolator.Verify.TypedGenesisReachable
 open Percolator.Verify.TypedResolveDebtBase Percolator.Verify.TypedResolveDebtSteps
 open Percolator.Verify.TypedInsDelayedExitMath Percolator.Verify.TypedInsDelayedExitBridge
 open Percolator.Verify.TypedInsResolvedExitMath Percolator.Verify.TypedInsResolvedExitBridge
-open Percolator.Verify.TypedAdlSafety
+open Percolator.Verify.TypedInsResolvedExitCommitReadback Percolator.Verify.TypedAdlSafety
 
 private theorem resolved_payout_from_traces {w : TypedWorld} {t : Tracking w}
     {a pre postRes b : Snapshot t} {debtLog : List DebtStepRec}
@@ -220,7 +216,15 @@ theorem ins_resolved_delayed_exit_end_to_end (w : TypedWorld)
         splBalance sPost destW = splBalance sW destW + payout ∧
         splBalance sPost vaultW = splBalance sW vaultW - payout ∧
         sPost.readU64 (mktW.dataPtr + MktOff.insurance) =
-          sW.readU64 (mktW.dataPtr + MktOff.insurance) - payout) := by
+          sW.readU64 (mktW.dataPtr + MktOff.insurance) - payout ∧
+        (∃ destAcct,
+          (commitTx b.chain metasW sgW sPost).accts (metasW[5]'(by omega)).key = some destAcct ∧
+          (72 ≤ destAcct.data.size →
+            byteArrayReadU64 destAcct.data 64 = splBalance sW destW + payout)) ∧
+        (∃ vaultAcct,
+          (commitTx b.chain metasW sgW sPost).accts (metasW[7]'(by omega)).key = some vaultAcct ∧
+          (72 ≤ vaultAcct.data.size →
+            byteArrayReadU64 vaultAcct.data 64 = splBalance sW vaultW - payout))) := by
   intro sR sW poolW recW req burn i0 f0 s0Sh sPre i1 s1Sh xCap pay
   obtain ⟨s1, hReqK, hPostR⟩ := handleRequestWithdrawK_exists Hreq
   have hDispR : InsuranceModule.dispatch ACC_MEM_LO sR = .ok () s1 := by
@@ -247,11 +251,10 @@ theorem ins_resolved_delayed_exit_end_to_end (w : TypedWorld)
     rw [UInt64.toNat_ofNat', Nat.mod_eq_of_lt Hreq.fitCap, hNavEq, hS0Eq]
   rw [hCapEq] at hProtA
   obtain ⟨goodPre, hRecPre, _, _, insPreTr, _, _⟩ := compiled_ins_buf_queue_summary preTrace goodA
-  have hRecPreGet : pre.chain.accts rInsKey = some ra := hRecPre.trans hRaGet
   obtain ⟨goodPostRes, ⟨ra', hRa'Get, hRa'Own, hRa'Data⟩, hShPostRes, hStPostRes, hFrPostRes,
       hInsNondec, hDebtTot, hDebtNoSat⟩ :=
     resolveMarket_commit_post_facts w genesis initStep debtTr goodPre boundsRes parseRes lenRes
-      opRes runRes hMktAt1Res hCommitRes hRecPreGet hRaMag
+      opRes runRes hMktAt1Res hCommitRes (hRecPre.trans hRaGet) hRaMag
   obtain ⟨goodB, hRecB, _, _, insPostTr, _, _⟩ := compiled_ins_buf_queue_summary postTrace goodPostRes
   have hProtB := protectedInsReceipt_of_owner_data_eq hProtA hRaGet (hRecB.trans hRa'Get)
     hRa'Own hRa'Data
@@ -259,17 +262,17 @@ theorem ins_resolved_delayed_exit_end_to_end (w : TypedWorld)
   obtain ⟨hPendW, _, hCapW, hReadyW⟩ := withdraw_receipt_reads_and_ready (coreId := w.progId)
     (poolW := poolW) (ixSlice := ixSliceW) boundsW hProtB (by omega) hRecAt1W hNd1W
     hReqPos (UInt64.toNat_lt _) (UInt64.toNat_lt _) (hCapEq ▸ UInt64.toNat_lt _) hMatured hBurnLeReq
+  have hE2E := Hw hReadyW
   obtain ⟨sPost, hDispW, _, hTotW, hShW, hPayW⟩ :=
-    ins_withdraw_dispatch_end_to_end (Hw hReadyW) kindByteW hopW
+    ins_withdraw_dispatch_end_to_end hE2E kindByteW hopW
   have hPoolTotW : (sW.readU64 (poolW.dataPtr + InsPoolOff.totalShares)).toNat = s1Sh := by
     obtain ⟨pB, hpB, _, hpSz, _, _, _, _, hpSh⟩ := b.bound.insurancePool
     rw [serializeLinkedInsTx_readU64]
-    have h := ChainLiveness.serializeTx_slot_readU64_at b.chain metasW sgW ixW t.moduleId
-      boundsW (by omega) hNd0W (hPoolAt0W.symm ▸ hpB) InsPoolOff.totalShares (by
-        change 168 ≤ pB.data.size at hpSz
-        have : InsPoolOff.totalShares.toNat = 16 := rfl
-        omega)
-    exact (congrArg UInt64.toNat h).trans hpSh
+    exact (congrArg UInt64.toNat (ChainLiveness.serializeTx_slot_readU64_at b.chain metasW sgW ixW
+      t.moduleId boundsW (by omega) hNd0W (hPoolAt0W.symm ▸ hpB) InsPoolOff.totalShares
+      (by change 168 ≤ pB.data.size at hpSz
+          change 16 + 8 ≤ pB.data.size
+          omega))).trans hpSh
   have hPendPosW : 0 < (sW.readU64 (recW.dataPtr + InsRecOff.pendingWithdrawShares)).toNat := by
     rw [hPendW]
     exact hReqPos
@@ -284,10 +287,9 @@ theorem ins_resolved_delayed_exit_end_to_end (w : TypedWorld)
   obtain ⟨hStB, hFrB, hBndTot, hFullTot, hNoSatRes⟩ := resolved_payout_from_traces
     goodA goodPre hReqPos actA actPre rfl insPreTr hShPostRes hStPostRes hFrPostRes hInsNondec
     hDebtTot hDebtNoSat insPostTr hProLe
+  have hSplCommit := commitTx_withdraw_spl_pay_lift boundsW hLenW10 hE2E hPayW
   exact ⟨s1, sPost, hDispR, hACh, hProtB, hStB, hFrB, goodPre.2.2.1,
-    hDispW, hTotW, hShW, hProLe, hProEq, hBndTot, hFullTot, hNoSatRes, hPayW⟩
-
-#print axioms ins_resolved_delayed_exit_end_to_end
+    hDispW, hTotW, hShW, hProLe, hProEq, hBndTot, hFullTot, hNoSatRes, hSplCommit⟩
 
 end Percolator.Verify.TypedInsResolvedExitEndToEnd
 

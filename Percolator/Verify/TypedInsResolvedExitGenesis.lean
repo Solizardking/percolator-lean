@@ -170,7 +170,15 @@ theorem ins_resolved_delayed_exit_from_genesis (w : TypedWorld)
         splBalance sPost destW = splBalance sW destW + payout ∧
         splBalance sPost vaultW = splBalance sW vaultW - payout ∧
         sPost.readU64 (mktW.dataPtr + MktOff.insurance) =
-          sW.readU64 (mktW.dataPtr + MktOff.insurance) - payout) :=
+          sW.readU64 (mktW.dataPtr + MktOff.insurance) - payout ∧
+        (∃ destAcct,
+          (commitTx b.chain metasW sgW sPost).accts (metasW[5]'(by omega)).key = some destAcct ∧
+          (72 ≤ destAcct.data.size →
+            byteArrayReadU64 destAcct.data 64 = splBalance sW destW + payout)) ∧
+        (∃ vaultAcct,
+          (commitTx b.chain metasW sgW sPost).accts (metasW[7]'(by omega)).key = some vaultAcct ∧
+          (72 ≤ vaultAcct.data.size →
+            byteArrayReadU64 vaultAcct.data 64 = splBalance sW vaultW - payout))) :=
   ins_resolved_delayed_exit_end_to_end w genesis initStep boundsR Hreq hLiveReq hpeekR hIxR hLenR
     hopR hPoolAt0R hRecAt1R hOwnAt2R hMktAt3R hCommitA goodA actA preTrace actPre debtTr
     boundsRes parseRes lenRes opRes runRes hMktAt1Res hCommitRes postTrace boundsW hLenW10

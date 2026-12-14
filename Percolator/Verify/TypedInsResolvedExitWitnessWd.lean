@@ -1,4 +1,5 @@
 import Percolator.Verify.TypedInsResolvedExitWitnessWdPre
+import Percolator.Verify.TypedInsResolvedExitCommitReadback
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -22,6 +23,8 @@ open Percolator Percolator.Core Percolator.InsuranceModule
 open Percolator.Verify.TypedInsWithdrawExists Percolator.Verify.TypedCoreCpiDischarge
 open Percolator.Verify.TypedInsDelayedExitBridge Percolator.Verify.TypedInsDelayedExitFixture
 open Percolator.Verify.TypedInsDelayedExitCommonBytes
+open Percolator.Verify.TypedInsResolvedExitBridge
+open Percolator.Verify.TypedInsResolvedExitCommitReadback
 open Percolator.Verify.TypedInsResolvedExitWitnessFixture
 open Percolator.Verify.TypedInsResolvedExitWitnessWdPre
 
@@ -157,7 +160,8 @@ private theorem s7_endToEndHyps :
     all_goals decide +kernel
 
 /-- Stage 5b: Real compiled `InsuranceModule.dispatch` Op 2 (`Withdraw(1000)`) on the
-    `STATUS_RESOLVED` market `rChain7` with linked `Core.dispatch` Op 9 -> SPL `TransferChecked(987)`. -/
+    `STATUS_RESOLVED` market `rChain7` with linked `Core.dispatch` Op 9 -> SPL `TransferChecked(987)`
+    and post-`commitTx` persistent destination (`1087`) & vault (`4533`) SPL balance readbacks. -/
 theorem stage5_resolved_withdraw :
     let sW := serializeLinkedInsTx rChain7 rMetasWd rSgWd rIxWd fModProg fCoreProg
     let vW := accPtr ACC_MEM_LO (txAccSpecs rChain7 rMetasWd rSgWd)
@@ -169,7 +173,13 @@ theorem stage5_resolved_withdraw :
       splBalance s7 (vW 7) = 4533 ∧
       s7.readU64 (AccountView.dataPtr (vW 4) + MktOff.insurance) = 2962 ∧
       s7.readU64 (AccountView.dataPtr (vW 0) + InsPoolOff.totalShares) = 3000 ∧
-      s7.readU64 (AccountView.dataPtr (vW 1) + InsRecOff.shares) = 0 := by
+      s7.readU64 (AccountView.dataPtr (vW 1) + InsRecOff.shares) = 0 ∧
+      (∃ destAcct,
+        (commitTx rChain7 rMetasWd rSgWd s7).accts fDestA = some destAcct ∧
+        (72 ≤ destAcct.data.size → byteArrayReadU64 destAcct.data 64 = 1087)) ∧
+      (∃ vaultAcct,
+        (commitTx rChain7 rMetasWd rSgWd s7).accts fVaultKey = some vaultAcct ∧
+        (72 ≤ vaultAcct.data.size → byteArrayReadU64 vaultAcct.data 64 = 4533)) := by
   have hKinds := s7_e2e_fields
   obtain ⟨s7, hDisp, _, hTot, hSh, hPay⟩ :=
     ins_withdraw_dispatch_end_to_end s7_endToEndHyps hKinds.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
@@ -199,8 +209,42 @@ theorem stage5_resolved_withdraw :
     funext k
     change accPtr ACC_MEM_LO (txAccSpecs rChain7 rMetasWd rSgWd) k = accPtr ACC_MEM_LO s7Specs k
     rw [s7_specs_eq]
+  have hNd5 : ((txAccSpecs rChain7 rMetasWd rSgWd)[5]'(txAccSpecs_length rChain7 rMetasWd rSgWd ▸
+      (by decide : 5 < rMetasWd.length))).isDup = false := by
+    simp only [s7_specs_eq]
+    decide
+  have hNd7 : ((txAccSpecs rChain7 rMetasWd rSgWd)[7]'(txAccSpecs_length rChain7 rMetasWd rSgWd ▸
+      (by decide : 7 < rMetasWd.length))).isDup = false := by
+    simp only [s7_specs_eq]
+    decide
+  have hNW5 : (AccountView.dataPtr (accPtr ACC_MEM_LO (txAccSpecs rChain7 rMetasWd rSgWd) 5)).toNat +
+      64 + 8 ≤ 2 ^ 64 := by
+    rw [s7_specs_eq]
+    decide
+  have hNW7 : (AccountView.dataPtr (accPtr ACC_MEM_LO (txAccSpecs rChain7 rMetasWd rSgWd) 7)).toNat +
+      64 + 8 ≤ 2 ^ 64 := by
+    rw [s7_specs_eq]
+    decide
+  have hGet5 := commitTx_writable_at_slot rChain7 rMetasWd rSgWd s7 (k := fDestA)
+    (by decide) (by decide) rfl hNd5
+  have hGet7 := commitTx_writable_at_slot rChain7 rMetasWd rSgWd s7 (k := fVaultKey)
+    (by decide) (by decide) rfl hNd7
+  have hCmtDest : ∃ destAcct, (commitTx rChain7 rMetasWd rSgWd s7).accts fDestA = some destAcct ∧
+      (72 ≤ destAcct.data.size → byteArrayReadU64 destAcct.data 64 = 1087) :=
+    ⟨_, hGet5, fun hSz => commitTx_withdraw_spl_dest_credit (preBal := 100) (payout := 987)
+      (by decide) rfl hNd5 (by decide) hGet5 hSz hNW5 (by
+        change splBalance s7 (vW 5) = 100 + 987
+        rw [hVW]
+        exact hDest)⟩
+  have hCmtVlt : ∃ vaultAcct, (commitTx rChain7 rMetasWd rSgWd s7).accts fVaultKey = some vaultAcct ∧
+      (72 ≤ vaultAcct.data.size → byteArrayReadU64 vaultAcct.data 64 = 4533) :=
+    ⟨_, hGet7, fun hSz => commitTx_withdraw_spl_vault_debit (preBal := 5520) (payout := 987)
+      (by decide) rfl hNd7 (by decide) hGet7 hSz hNW7 (by
+        change splBalance s7 (vW 7) = 5520 - 987
+        rw [hVW]
+        exact hVlt)⟩
   rw [hSW, hVW]
-  exact ⟨s7, hDisp, hPre.1, hDest, hPre.2.1, hVlt, hMkt, hTot, hSh⟩
+  exact ⟨s7, hDisp, hPre.1, hDest, hPre.2.1, hVlt, hMkt, hTot, hSh, hCmtDest, hCmtVlt⟩
 
 #print axioms stage5_resolved_withdraw
 
