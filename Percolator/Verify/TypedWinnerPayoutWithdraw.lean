@@ -19,8 +19,12 @@ open Percolator.Verify.TypedWindDownTrace Percolator.Verify.TypedOutageExit
 open Percolator.Verify.TypedLiveWinnerRealize Percolator.Verify.TypedTradeChainHelpers
 open Percolator.Verify.TypedTradeOpenCore Percolator.Verify.TypedTradeCloseStep
 open Percolator.Verify.TypedWinnerPayoutSetup Percolator.Verify.TypedWinnerPayoutSolvent
+open Percolator.Verify.TypedExactTrace
 
-theorem stageC_withdraw_exact
+/-- Structured Stage C (`Op 7 WithdrawCollateral`, PDA-signed SPL `TransferChecked` CPI):
+retains exact `CompiledTxStep` (`signers = [ownerWKey]`, `op = IxOp.withdrawCollateral`,
+`Core.dispatch = .ok () t`, `commitTx`). -/
+theorem stageC_withdraw_exact_step
     {isOffCurve : IsOffCurvePda} {isProgPda allowedSigners allowedInboundPdas : Pubkey → Prop}
     {matcherIxGuard : ByteArray → Prop}
     (K : WinnerStoryKeys) {c0 c6 : Chain}
@@ -65,7 +69,9 @@ theorem stageC_withdraw_exact
     let pnl := UInt64.ofNat (qty.toNat * ((p1 - M0.markPrice) * K_SCALE).toNat / (POS_SCALE * K_SCALE).toNat)
     let payout := (principal - openFee) + pnl
     ∃ cFinal dFinal fWFinal tokWFinal vltFinal,
-      AT K.pid isOffCurve isProgPda allowedSigners allowedInboundPdas matcherIxGuard c6 cFinal ∧
+      CompiledTxStep K.pid isOffCurve isProgPda allowedSigners allowedInboundPdas matcherIxGuard
+        (withdrawMetas K.dexKey K.pflWKey K.ownerWKey K.tokWKey K.mintKey K.vaultKey K.tokProgKey)
+        [K.ownerWKey] (withdrawIx payout) IxOp.withdrawCollateral c6 cFinal ∧
       cFinal.accts K.dexKey = some dFinal ∧ cFinal.accts K.pflWKey = some fWFinal ∧
       cFinal.accts K.tokWKey = some tokWFinal ∧ cFinal.accts K.vaultKey = some vltFinal ∧
       (PortfolioHeader.readBytes fWFinal.data).capital = 0 ∧
@@ -113,7 +119,7 @@ theorem stageC_withdraw_exact
     rw [aVlt1, u64_add_toNat_noWrap pre.depSpl.vaultNoOv]
   have hTok1Bal : tokW1.splAmount.toNat = tokW0.splAmount.toNat - principal.toNat := by
     rw [aTok1, UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr pre.depSpl.srcBal)]
-  obtain ⟨t7, _, hSt7, _, d7, fW7, vlt7, tokW7, hd7, hfW7, hvlt7, htok7,
+  obtain ⟨t7, hDisp7, hSt7, _, d7, fW7, vlt7, tokW7, hd7, hfW7, hvlt7, htok7,
       _, _, _, _, _, _, _, _, _, _, hCap7, hVlt7Amt, hTok7Amt⟩ :=
     op7_withdraw_constructive c6 K.pid K.dexKey K.pflWKey K.ownerWKey K.tokWKey K.mintKey
       K.vaultKey K.tokProgKey d6 fW6 tokW1 mnt0 vlt1 (withdrawIx payout) payout hB7 hDist7
@@ -180,8 +186,11 @@ theorem stageC_withdraw_exact
   obtain ⟨c7, hc7Eq⟩ : ∃ c7, c7 = commitTx c6 (withdrawMetas K.dexKey K.pflWKey K.ownerWKey
       K.tokWKey K.mintKey K.vaultKey K.tokProgKey) [K.ownerWKey] t7 := ⟨_, rfl⟩
   rw [← hc7Eq] at hd7 hfW7 hvlt7 htok7
-  have hTrC : AT K.pid isOffCurve isProgPda allowedSigners allowedInboundPdas matcherIxGuard c6 c7 :=
-    .single (hc7Eq.symm ▸ hSt7 isOffCurve isProgPda allowedSigners allowedInboundPdas matcherIxGuard sigW)
+  have hStep7 : CompiledTxStep K.pid isOffCurve isProgPda allowedSigners allowedInboundPdas
+      matcherIxGuard (withdrawMetas K.dexKey K.pflWKey K.ownerWKey K.tokWKey K.mintKey K.vaultKey
+        K.tokProgKey) [K.ownerWKey] (withdrawIx payout) IxOp.withdrawCollateral c6 c7 :=
+    ⟨hc7Eq.symm ▸ hSt7 isOffCurve isProgPda allowedSigners allowedInboundPdas matcherIxGuard sigW,
+      hB7, by simp [withdrawIx_size], withdrawIx_op payout, ⟨t7, hDisp7, hc7Eq⟩⟩
   have hNetSpl : tokW7.splAmount.toNat + openFee.toNat = tokW0.splAmount.toNat + pnl.toNat := by
     rw [hTok7Amt, u64_add_toNat_noWrap (by
       rw [hTok1Bal, hPayoutNat, hOpenFeeNat, hPnlNat]
@@ -189,7 +198,7 @@ theorem stageC_withdraw_exact
     have hFeeLe : openFee.toNat ≤ principal.toNat := hOpenFeeNat.symm ▸ pre.openOk.capLGeFee
     have hPriLe := pre.depSpl.srcBal
     omega
-  refine ⟨c7, d7, fW7, tokW7, vlt7, hTrC, hd7, hfW7, htok7, hvlt7, ?_,
+  refine ⟨c7, d7, fW7, tokW7, vlt7, hStep7, hd7, hfW7, htok7, hvlt7, ?_,
     hTok7Amt.trans (congrArg (· + payout) aTok1), hNetSpl,
     hVlt7Amt.trans (congrArg (· - payout) aVlt1)⟩
   have hCap7' : (PortfolioHeader.readBytes fW7.data).capital =
@@ -197,7 +206,7 @@ theorem stageC_withdraw_exact
   rw [hCap7', hHW6]
   exact UInt64.sub_self _
 
-#print axioms stageC_withdraw_exact
+#print axioms stageC_withdraw_exact_step
 
 #eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedWinnerPayoutWithdraw."
 

@@ -20,6 +20,7 @@ open Percolator.Verify.TypedOutageExit Percolator.Verify.TypedDepositStep
 open Percolator.Verify.TypedTradeChainHelpers Percolator.Verify.TypedTradeOpenCore
 open Percolator.Verify.TypedTradeCloseStep Percolator.Verify.TypedTradeCloseChain
 open Percolator.Verify.TypedWinnerPayoutSetup Percolator.Verify.TypedWinnerPayoutStage1
+open Percolator.Verify.TypedExactTrace Percolator.Verify.TypedWinnerPayoutTrace
 
 private theorem closeData_of_pre {K : WinnerStoryKeys} {c0 : Chain}
     {d0 m0 fW0 fS0 fC0 tokW0 mnt0 vlt0 : ChainAcct} {principal qty p1 : UInt64}
@@ -51,21 +52,19 @@ private theorem closeData_of_pre {K : WinnerStoryKeys} {c0 : Chain}
     pre.mktUnfunded.2.2.1 pre.pxBounds.1 pre.oracleK.1 pre.oracleK.2.1 pre.exactPnl.2.1
   have hFee0Nat : (UInt64.ofNat (tradeFeeNat qty (Market.readBytes m0.data).markPrice
       (Market.readBytes m0.data).tradeFeeBps)).toNat =
-      tradeFeeNat qty (Market.readBytes m0.data).markPrice (Market.readBytes m0.data).tradeFeeBps := by
-    rw [UInt64.toNat_ofNat', Nat.mod_eq_of_lt pre.openOk.feeFit]
+      tradeFeeNat qty (Market.readBytes m0.data).markPrice (Market.readBytes m0.data).tradeFeeBps :=
+    (UInt64.toNat_ofNat' ..).trans (Nat.mod_eq_of_lt pre.openOk.feeFit)
   have hMm0Nat : (UInt64.ofNat (balMarginNat qty (Market.readBytes m0.data).markPrice
       (Market.readBytes m0.data).mmBps (Market.readBytes m0.data).minMm)).toNat =
       balMarginNat qty (Market.readBytes m0.data).markPrice (Market.readBytes m0.data).mmBps
-        (Market.readBytes m0.data).minMm := by
-    rw [UInt64.toNat_ofNat', Nat.mod_eq_of_lt pre.openOk.mmFit]
+        (Market.readBytes m0.data).minMm :=
+    (UInt64.toNat_ofNat' ..).trans (Nat.mod_eq_of_lt pre.openOk.mmFit)
   have hCapSub1 : (principal - UInt64.ofNat (tradeFeeNat qty (Market.readBytes m0.data).markPrice
       (Market.readBytes m0.data).tradeFeeBps)).toNat =
       principal.toNat - tradeFeeNat qty (Market.readBytes m0.data).markPrice
-        (Market.readBytes m0.data).tradeFeeBps := by
-    have hLe : UInt64.ofNat (tradeFeeNat qty (Market.readBytes m0.data).markPrice
-        (Market.readBytes m0.data).tradeFeeBps) ≤ principal :=
-      UInt64.le_iff_toNat_le.mpr (hFee0Nat.symm ▸ pre.openOk.capLGeFee)
-    rw [UInt64.toNat_sub_of_le _ _ hLe, hFee0Nat]
+        (Market.readBytes m0.data).tradeFeeBps :=
+    (UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr (hFee0Nat.symm ▸ pre.openOk.capLGeFee))).trans
+      (by rw [hFee0Nat])
   have hCapSub2 : (principal - UInt64.ofNat (tradeFeeNat qty (Market.readBytes m0.data).markPrice
       (Market.readBytes m0.data).tradeFeeBps) - UInt64.ofNat (balMarginNat qty
       (Market.readBytes m0.data).markPrice (Market.readBytes m0.data).mmBps
@@ -73,19 +72,14 @@ private theorem closeData_of_pre {K : WinnerStoryKeys} {c0 : Chain}
       principal.toNat - tradeFeeNat qty (Market.readBytes m0.data).markPrice
         (Market.readBytes m0.data).tradeFeeBps - balMarginNat qty (Market.readBytes m0.data).markPrice
         (Market.readBytes m0.data).mmBps (Market.readBytes m0.data).minMm := by
-    have hLe : UInt64.ofNat (balMarginNat qty (Market.readBytes m0.data).markPrice
-        (Market.readBytes m0.data).mmBps (Market.readBytes m0.data).minMm) ≤
-        principal - UInt64.ofNat (tradeFeeNat qty (Market.readBytes m0.data).markPrice
-          (Market.readBytes m0.data).tradeFeeBps) :=
-      UInt64.le_iff_toNat_le.mpr (by
-        rw [hMm0Nat, hCapSub1]
-        exact pre.openOk.mmLeCapL)
-    rw [UInt64.toNat_sub_of_le _ _ hLe, hCapSub1, hMm0Nat]
+    rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr (by
+      rw [hMm0Nat, hCapSub1]
+      exact pre.openOk.mmLeCapL)), hCapSub1, hMm0Nat]
   have hPnlNat : (UInt64.ofNat (qty.toNat * ((p1 - (Market.readBytes m0.data).markPrice) * K_SCALE).toNat /
       (POS_SCALE * K_SCALE).toNat)).toNat =
       qty.toNat * ((p1 - (Market.readBytes m0.data).markPrice) * K_SCALE).toNat /
-        (POS_SCALE * K_SCALE).toNat := by
-    rw [UInt64.toNat_ofNat', Nat.mod_eq_of_lt pre.exactPnl.2.1]
+        (POS_SCALE * K_SCALE).toNat :=
+    (UInt64.toNat_ofNat' ..).trans (Nat.mod_eq_of_lt pre.exactPnl.2.1)
   have hActFit := pre.openOk.actFit
   exact
     { active := pre.openOk.active
@@ -130,10 +124,12 @@ private theorem closeData_of_pre {K : WinnerStoryKeys} {c0 : Chain}
       mmLeCapC := pre.closeBuyer.2.2.2.2.2.2.2.2.2.2.1
       imLeCapC := pre.closeBuyer.2.2.2.2.2.2.2.2.2.2.2 }
 
-/-- Stage A (`Deposit → Open → tick + Oracle → Close mode 2`): reaches `cClose` on `STATUS_ACTIVE`
-where winner holds **provably deferred** `posPnl = pnl > 0` (`realizedPool = 0`, `maxFrontBps = 0`,
-`totalPosPnl = pnl`), `fW4.capital = principal - openFee`, and losing Short `fS2` is untouched. -/
-theorem winner_deposit_open_oracle_close_deferred
+/-- Structured Stage A (`Deposit → Open → tick + Oracle → Close mode 2`): returns exact
+`StageATrace` (all 4 compiled dispatches + clock tick) reaching `cClose` on `STATUS_ACTIVE`
+where winner holds **provably deferred** `posPnl = pnl > 0` (`realizedPool = 0`,
+`maxFrontBps = 0`, `totalPosPnl = pnl`), `fW4.capital = principal - openFee`, and losing Short
+`fS2` is untouched. -/
+theorem winner_deposit_open_oracle_close_exact
     {isOffCurve : IsOffCurvePda} {isProgPda allowedSigners allowedInboundPdas : Pubkey → Prop}
     {matcherIxGuard : ByteArray → Prop}
     (K : WinnerStoryKeys) {c0 : Chain} {d0 m0 fW0 fS0 fC0 tokW0 mnt0 vlt0 : ChainAcct}
@@ -162,7 +158,8 @@ theorem winner_deposit_open_oracle_close_deferred
     let HW4 := { HW0 with capital := principal - openFee, totalLockedMm := 0, totalMm := 0, totalIm := 0 }
     let LW4 := closedSellerLeg (openedLeg M0 K.mktKey SIDE_LONG qty mm0 im0 c0.slot) M3 (c0.slot + 1)
     ∃ cClose d4 m4 fW4 fS2 tokW1 vlt1,
-      AT K.pid isOffCurve isProgPda allowedSigners allowedInboundPdas matcherIxGuard c0 cClose ∧
+      StageATrace K isOffCurve isProgPda allowedSigners allowedInboundPdas matcherIxGuard
+        principal qty M0.markPrice p1 c0 cClose ∧
       ChainDataBounded cClose ∧ cClose.slot = c0.slot + 1 ∧
       cClose.accts K.dexKey = some d4 ∧ cClose.accts K.mktKey = some m4 ∧
       cClose.accts K.pflWKey = some fW4 ∧ cClose.accts K.pflSKey = some fS2 ∧
@@ -186,7 +183,7 @@ theorem winner_deposit_open_oracle_close_deferred
         byteArrayRead vlt1.data off = byteArrayRead vlt0.data off) := by
   dsimp only
   obtain ⟨c3, d2, m3, fW2, fS2, tokW1, vlt1, hTr13, s1⟩ :=
-    winner_deposit_open_oracle K pre sigW sigS sigO
+    winner_deposit_open_oracle_exact K pre sigW sigS sigO
   have hc3 := s1.cdb
   have hSlot3 := s1.slot
   obtain ⟨hd3, hm3, hfW3, hfS3, hfC3, htok3, hmnt3, hvlt3⟩ := s1.accts
@@ -212,7 +209,7 @@ theorem winner_deposit_open_oracle_close_deferred
       (portfolioLayout.readSlotBytes fW2.data 0) K.mktKey qty c3.slot := by
     rw [rD2, rM3, rHW2, rLW2, hSlot3]
     exact closeData_of_pre pre
-  obtain ⟨t4, _, hSt4, hFr4, d4, m4, fW4, fC4, hd4, hm4, hfW4, hfC4,
+  obtain ⟨t4, hDisp4, hSt4, hFr4, d4, m4, fW4, fC4, hd4, hm4, hfW4, hfC4,
       od4, om4, ofW4, _, sd4, sm4, sfW4, sfC4, rD4, rM4, rHW4, _, rLW4, _, roW4, _⟩ :=
     op11_trade_close_long_handoff_constructive c3 K.pid K.dexKey K.mktKey K.pflWKey K.ownerWKey
       K.pflCKey K.ownerCKey d2 m3 fW2 fC0 qty hB4 hDist4 hd3 hm3 hfW3 hfC3
@@ -222,15 +219,17 @@ theorem winner_deposit_open_oracle_close_deferred
       ⟨(congrArg Market.dex rM3).trans pre.linked.1,
         (congrArg PortfolioHeader.dex rHW2).trans pre.linked.2.2.1, pre.linked.2.2.2.2.2.2.1,
         (congrArg PortfolioHeader.owner rHW2).trans pre.linked.2.2.2.1, pre.linked.2.2.2.2.2.2.2⟩
-      (by
-        rw [rM3]
-        exact pre.pxBounds.2) s1.roW pre.flatC hCD
+      (rM3 ▸ pre.pxBounds.2) s1.roW pre.flatC hCD
   obtain ⟨c4, hc4Eq⟩ : ∃ c4, c4 = commitTx c3
       (tradeMetas K.dexKey K.mktKey K.pflWKey K.ownerWKey K.pflCKey K.ownerCKey)
       [K.ownerWKey, K.ownerCKey] t4 := ⟨_, rfl⟩
   rw [← hc4Eq] at hd4 hm4 hfW4 hfC4 hFr4
-  have hTr4 : AT K.pid isOffCurve isProgPda allowedSigners allowedInboundPdas matcherIxGuard c3 c4 :=
-    .single (hc4Eq.symm ▸ hSt4 isOffCurve isProgPda allowedSigners allowedInboundPdas matcherIxGuard sigW sigC)
+  have hM3Px : (Market.readBytes m3.data).markPrice = p1 := congrArg Market.markPrice rM3
+  have hStep4 : CompiledTxStep K.pid isOffCurve isProgPda allowedSigners allowedInboundPdas
+      matcherIxGuard (tradeMetas K.dexKey K.mktKey K.pflWKey K.ownerWKey K.pflCKey K.ownerCKey)
+      [K.ownerWKey, K.ownerCKey] (tradeIx 2 qty p1) IxOp.trade c3 c4 :=
+    ⟨hc4Eq.symm ▸ hSt4 isOffCurve isProgPda allowedSigners allowedInboundPdas matcherIxGuard sigW sigC,
+      hM3Px ▸ hB4, by simp [tradeIx_size], tradeIx_op 2 qty p1, ⟨t4, hM3Px ▸ hDisp4, hc4Eq⟩⟩
   have hc4 : ChainDataBounded c4 :=
     cdb_update4 hc3 hd3 hm3 hfW3 hfC3 hd4 hm4 hfW4 hfC4 sd4 sm4 sfW4 sfC4 hFr4
   have h4Fr : c4.accts K.pflSKey = some fS2 ∧ c4.accts K.tokWKey = some tokW1 ∧
@@ -282,7 +281,7 @@ theorem winner_deposit_open_oracle_close_deferred
         markPrice := p1, lastOracleSlot := c0.slot + 1 }).totalPosPnl = 0 := pre.mktUnfunded.2.2.1
     rw [hWinEq, hM3Tot, UInt64.zero_add]
     rfl
-  refine ⟨c4, d4, m4, fW4, fS2, tokW1, vlt1, hTr13.trans hTr4, hc4,
+  refine ⟨c4, d4, m4, fW4, fS2, tokW1, vlt1, ⟨c3, hTr13, hStep4⟩, hc4,
     ((congrArg Chain.slot hc4Eq).trans (commitTx_slot _ _ _ _)).trans hSlot3,
     hd4, hm4, hfW4, h4Fr.1, h4Fr.2.1, h4Fr.2.2.1, h4Fr.2.2.2, od4, om4, ofW4, ofS2, otok1, ovlt1,
     sd4.trans sd2, sm4.trans sm3, sfW4.trans sfW2, sfS2, stok1, svlt1,
@@ -292,7 +291,7 @@ theorem winner_deposit_open_oracle_close_deferred
     hM4Eq, hHW4Eq, by rw [rLW4, rM3, rLW2, hSlot3],
     roW4, s1.rHS, s1.rLS, aTok1, aVlt1, bTok1, bVlt1⟩
 
-#print axioms winner_deposit_open_oracle_close_deferred
+#print axioms winner_deposit_open_oracle_close_exact
 
 #eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedWinnerPayoutMid."
 

@@ -1,13 +1,16 @@
 import Percolator.Verify.TypedWinnerPayoutChain
 import Percolator.Verify.TypedWinnerPayoutBytes
 import Percolator.Verify.TypedChainComposition
+import Percolator.Verify.TypedMarketCreateRules
 import LeanSVM.Verify.Hygiene
 
 /-!
-Concrete `concreteTypedWorld` fixture (real SHA-256 vault PDA at bump 255, real Ed25519 off-curve
-vault PDA and on-curve signer keys, real SPL Token accounts) instantiating `WinnerStoryPre` with
-`principal = 1000`, `qty = POS_SCALE = 1_000_000`, `p0 = 1000`, `p1 = 1100`, `tradeFeeBps = 100`
-(`openFee = 10 > 0`, `realisedPnL = 100 > 0`, `payout = 1090 = 1000 + 100 - 10 > 1000`).
+Creation-compatible concrete `concreteTypedWorld` fixture (real SHA-256 vault PDA at bump 255,
+real Ed25519 off-curve vault PDA and on-curve signer keys, real SPL Token accounts) instantiating
+`WinnerStoryPre` with `CreateMarket`-valid risk parameters (`maxMoveBps = 400`, `mmBps = 2200`,
+`imBps = 2800`, `liqFeeBps = 0`, `tradeFeeBps = 100`, nonzero `rewardRecipient`),
+`principal = 1000`, `qty = POS_SCALE = 1_000_000`, `p0 = 1000`, `p1 = 1020`
+(`openFee = 10 > 0`, `realisedPnL = 20 > 0`, `payout = 1010 = 1000 + 20 - 10 > 1000`).
 -/
 
 namespace Percolator.Verify.TypedWinnerPayoutFixture
@@ -17,6 +20,7 @@ open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedDepositStep
 open Percolator.Verify.TypedTradeChainHelpers Percolator.Verify.TypedTradeOpenCore
 open Percolator.Verify.TypedWinnerPayoutSetup Percolator.Verify.TypedWinnerPayoutBytes
+open Percolator.Verify.TypedMarketCreateRules Percolator.Verify.TypedCoreExactRules
 
 def wOracle : Pubkey := ⟨1, 0, 0, 0⟩
 def wMkt : Pubkey := ⟨2, 0, 0, 0⟩
@@ -28,6 +32,7 @@ def wPflS : Pubkey := ⟨7, 0, 0, 0⟩
 def wPflC : Pubkey := ⟨8, 0, 0, 0⟩
 def wTokW : Pubkey := ⟨9, 0, 0, 0⟩
 def wMint : Pubkey := ⟨10, 0, 0, 0⟩
+def wRewardRecip : Pubkey := ⟨11, 0, 0, 0⟩
 
 def wKeys : WinnerStoryKeys where
   pid := concreteTypedWorld.progId
@@ -56,11 +61,12 @@ def wMktData : ByteArray :=
     wPk Market.dexOff.toNat concreteTypedWorld.dexKey ++ wPk Market.oracleAuthOff.toNat wOracle ++
     wU64 Market.marketIdOff.toNat 1 ++ wU64 Market.markPriceOff.toNat 1000 ++
     wU64 Market.lastOracleSlotOff.toNat 1 ++ wU64 Market.maxStalenessOff.toNat 10 ++
-    wU64 Market.imBpsOff.toNat 1000 ++ wU64 Market.mmBpsOff.toNat 500 ++
-    wU64 Market.tradeFeeBpsOff.toNat 100 ++ wU64 Market.maxMoveBpsOff.toNat 5000 ++
+    wU64 Market.imBpsOff.toNat 2800 ++ wU64 Market.mmBpsOff.toNat 2200 ++
+    wU64 Market.tradeFeeBpsOff.toNat 100 ++ wU64 Market.maxMoveBpsOff.toNat 400 ++
     wU64 Market.maxOiOff.toNat 10000000 ++ wU64 Market.kLongOff.toNat K_ZERO ++
     wU64 Market.kShortOff.toNat K_ZERO ++ wU64 Market.adlLongOff.toNat ADL_ONE ++
-    wU64 Market.adlShortOff.toNat ADL_ONE ++ wU64 Market.minMmOff.toNat 1)
+    wU64 Market.adlShortOff.toNat ADL_ONE ++ wU64 Market.minMmOff.toNat 1 ++
+    wPk Market.rewardRecipientOff.toNat wRewardRecip)
 
 def wPflData (owner : Pubkey) (cap : UInt64) : ByteArray :=
   wSparse 976 (wPflCells concreteTypedWorld.dexKey owner cap)
@@ -112,12 +118,12 @@ private def wMktRec : Market :=
   { magic := MAGIC_MARKET, status := STATUS_ACTIVE, maxFrontBps := 0, marketId := 1
     dex := concreteTypedWorld.dexKey, oracleAuth := wOracle, markPrice := 1000
     lastOracleSlot := 1, windDownSlot := 0, exitWindow := 0, maxStaleness := 10
-    imBps := 1000, mmBps := 500, liqFeeBps := 0, tradeFeeBps := 100, maxMoveBps := 5000
+    imBps := 2800, mmBps := 2200, liqFeeBps := 0, tradeFeeBps := 100, maxMoveBps := 400
     maxOi := 10000000, realizedPool := 0, insurance := 0, totalPosPnl := 0
     totalInsShares := 0, oiLong := 0, oiShort := 0, rawBasisLong := 0, rawBasisShort := 0
     adlLong := ADL_ONE, adlShort := ADL_ONE, kLong := K_ZERO, kShort := K_ZERO
     resolvedNum := 0, resolvedDen := 0, activeLegs := 0, minMm := 1, rewardAccrued := 0
-    rewardRecipient := wZeroPk, fundingCfg := 0, premiumEwma := 0, insFronted := 0
+    rewardRecipient := wRewardRecip, fundingCfg := 0, premiumEwma := 0, insFronted := 0
     insuranceAuth := wZeroPk, buffer := 0, bufferAuth := wZeroPk, cumFronted := 0
     cumRepaid := 0, cumBadDebtPaid := 0 }
 
@@ -149,48 +155,66 @@ theorem wCdb0 : ChainDataBounded wChain := by
   all_goals cases ha
   all_goals exact wSizeLe _ _ (by decide)
 
-/-- Complete `WinnerStoryPre` witness on `concreteTypedWorld` (`principal = 1000`, `qty = POS_SCALE`,
-`p0 = 1000`, `p1 = 1100`, `tradeFeeBps = 100`, `openFee = 10`, `realisedPnL = 100`, `payout = 1090`). -/
+/-- The fixture market satisfies `CreateMarketBounds` and every `SimpleOps.handleCreateMarket`
+creation-time parameter check (`SimpleOps.lean:89-109`). -/
+theorem wMkt_creation_valid :
+    let M := Market.readBytes wMktAcct.data
+    CreateMarketBounds M ∧
+    0 < M.minMm.toNat ∧ M.maxFrontBps.toNat ≤ BPS_DEN.toNat ∧
+    (0 < M.tradeFeeBps.toNat → M.rewardRecipient ≠ Pubkey.zero) ∧
+    0 < M.markPrice.toNat ∧ M.markPrice.toNat ≤ MAX_PRICE.toNat ∧
+    M.tradeFeeBps.toNat ≤ 1000 ∧ 0 < M.maxOi.toNat ∧ M.maxOi.toNat ≤ MAX_OI.toNat ∧
+    M.fundingCfg = 0 ∧
+    (M.maxOi.toNat * M.markPrice.toNat + POS_SCALE.toNat - 1) / POS_SCALE.toNat ≤
+      MAX_MKT_NOTIONAL.toNat := by
+  dsimp only [CreateMarketBounds, k5MoveBps, liqAtP5]
+  rw [wMkt_read]
+  decide
+
+/-- Complete creation-compatible `WinnerStoryPre` witness on `concreteTypedWorld`
+(`principal = 1000`, `qty = POS_SCALE`, `p0 = 1000`, `p1 = 1020`, `tradeFeeBps = 100`,
+`openFee = 10`, `realisedPnL = 20`, `payout = 1010`). -/
 theorem wStoryPre :
     WinnerStoryPre wKeys wChain wDexAcct wMktAcct wPflWAcct wPflSAcct wPflCAcct
-      wTokWAcct wMintAcct wVltAcct 1000 POS_SCALE 1100 where
+      wTokWAcct wMintAcct wVltAcct 1000 POS_SCALE 1020 where
   distinct := by decide
   cdb0 := wCdb0
   slotLt := by decide
   hd := by simp [wChain, wAcctLookup]
-  hm := by
-    change wAcctLookup wKeys.mktKey = some wMktAcct
-    unfold wAcctLookup
-    rw [ite_eq_right (by decide), ite_eq_left rfl]
+  hm := by simp [wChain, wAcctLookup, show wKeys.mktKey ≠ wKeys.dexKey from by decide]
   hfW := by
-    change wAcctLookup wKeys.pflWKey = some wPflWAcct
-    unfold wAcctLookup
-    rw [ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_left rfl]
+    simp [wChain, wAcctLookup, show wKeys.pflWKey ≠ wKeys.dexKey from by decide,
+      show wKeys.pflWKey ≠ wKeys.mktKey from by decide]
   hfS := by
-    change wAcctLookup wKeys.pflSKey = some wPflSAcct
-    unfold wAcctLookup
-    rw [ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_left rfl]
+    simp [wChain, wAcctLookup, show wKeys.pflSKey ≠ wKeys.dexKey from by decide,
+      show wKeys.pflSKey ≠ wKeys.mktKey from by decide,
+      show wKeys.pflSKey ≠ wKeys.pflWKey from by decide]
   hfC := by
-    change wAcctLookup wKeys.pflCKey = some wPflCAcct
-    unfold wAcctLookup
-    rw [ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide),
-      ite_eq_right (by decide), ite_eq_left rfl]
+    simp [wChain, wAcctLookup, show wKeys.pflCKey ≠ wKeys.dexKey from by decide,
+      show wKeys.pflCKey ≠ wKeys.mktKey from by decide,
+      show wKeys.pflCKey ≠ wKeys.pflWKey from by decide,
+      show wKeys.pflCKey ≠ wKeys.pflSKey from by decide]
   htokW := by
-    change wAcctLookup wKeys.tokWKey = some wTokWAcct
-    unfold wAcctLookup
-    rw [ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide),
-      ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_left rfl]
+    simp [wChain, wAcctLookup, show wKeys.tokWKey ≠ wKeys.dexKey from by decide,
+      show wKeys.tokWKey ≠ wKeys.mktKey from by decide,
+      show wKeys.tokWKey ≠ wKeys.pflWKey from by decide,
+      show wKeys.tokWKey ≠ wKeys.pflSKey from by decide,
+      show wKeys.tokWKey ≠ wKeys.pflCKey from by decide]
   hmnt := by
-    change wAcctLookup wKeys.mintKey = some wMintAcct
-    unfold wAcctLookup
-    rw [ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide),
-      ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_left rfl]
+    simp [wChain, wAcctLookup, show wKeys.mintKey ≠ wKeys.dexKey from by decide,
+      show wKeys.mintKey ≠ wKeys.mktKey from by decide,
+      show wKeys.mintKey ≠ wKeys.pflWKey from by decide,
+      show wKeys.mintKey ≠ wKeys.pflSKey from by decide,
+      show wKeys.mintKey ≠ wKeys.pflCKey from by decide,
+      show wKeys.mintKey ≠ wKeys.tokWKey from by decide]
   hvlt := by
-    change wAcctLookup wKeys.vaultKey = some wVltAcct
-    unfold wAcctLookup
-    rw [ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide),
-      ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide),
-      ite_eq_right (by decide), ite_eq_left rfl]
+    simp [wChain, wAcctLookup, show wKeys.vaultKey ≠ wKeys.dexKey from by decide,
+      show wKeys.vaultKey ≠ wKeys.mktKey from by decide,
+      show wKeys.vaultKey ≠ wKeys.pflWKey from by decide,
+      show wKeys.vaultKey ≠ wKeys.pflSKey from by decide,
+      show wKeys.vaultKey ≠ wKeys.pflCKey from by decide,
+      show wKeys.vaultKey ≠ wKeys.tokWKey from by decide,
+      show wKeys.vaultKey ≠ wKeys.mintKey from by decide]
   owner := ⟨rfl, rfl, rfl, rfl, rfl⟩
   size := ⟨wSparse_size 136 _, wSparse_size 464 _, wSparse_size 976 _, wSparse_size 976 _, wSparse_size 976 _⟩
   magic := by
@@ -215,34 +239,18 @@ theorem wStoryPre :
     rw [wDex_read]
     decide
   depSpl :=
-    { amtPos := by decide
-      tokId := rfl
-      dexMint := by
-        rw [wDex_read]
-        rfl
-      dexVault := by
-        rw [wDex_read]
-        rfl
-      splOwn := ⟨rfl, rfl, rfl⟩
-      splSz := ⟨wSparse_size 165 _, wSparse_size 82 _, wSparse_size 165 _⟩
-      mintInit := by decide +kernel
-      mintDec := by
-        rw [wDex_read]
-        decide +kernel
-      srcSt := by decide +kernel
-      vaultSt := by decide +kernel
-      srcMint := by decide +kernel
-      vaultMint := by decide +kernel
-      srcNN := by decide +kernel
-      vaultNN := by decide +kernel
-      srcAuth := by decide +kernel
-      srcNoDel := Or.inl (by decide +kernel)
-      srcBal := by
+    ⟨by decide, rfl, wDex_read ▸ rfl, wDex_read ▸ rfl, ⟨rfl, rfl, rfl⟩,
+      ⟨wSparse_size 165 _, wSparse_size 82 _, wSparse_size 165 _⟩,
+      by decide +kernel, by rw [wDex_read]
+                            decide +kernel,
+      by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+      by decide +kernel, by decide +kernel, by decide +kernel, Or.inl (by decide +kernel),
+      by
         rw [wTokW_spl]
-        decide
-      vaultNoOv := by
+        decide,
+      by
         rw [wVlt_spl]
-        decide }
+        decide⟩
   vltPda := ⟨by
       rw [wDex_read]
       exact concreteTypedWorld.hVaultDerived,
@@ -271,6 +279,7 @@ theorem wStoryPre :
     rw [wDex_read, wMkt_read, wVlt_spl, wTokW_spl]
     decide
 
+#print axioms wMkt_creation_valid
 #print axioms wStoryPre
 
 #eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedWinnerPayoutFixture."

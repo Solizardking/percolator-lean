@@ -497,3 +497,4 @@ import Percolator.Verify.TypedMode4BothImDispatch
 import Percolator.Verify.TypedLiqSameMktWitness
 import Percolator.Verify.TypedAuthenticPoolWitness
 import Percolator.Verify.TypedVaultLpAtomicRefinement
+import Percolator.Verify.TypedBalancedHaircutWitness
