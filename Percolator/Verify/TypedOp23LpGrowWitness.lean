@@ -52,7 +52,7 @@ theorem issue157_all_three_lp_regimes_witnessed :
       Core.dispatch ACC_MEM_LO gStateCaseC1 = .ok () sMid ∧
       Core.entrypoint ACC_MEM_LO gStateCaseC1 = (0, sMid) ∧
       (Leg.read sMid (legPtrAt gLpDataV 0)).active = 0 ∧
-      SameAccounts sMid gStateCaseC2Canon gDDataV gMkt1DataV gTakerDataV gLpDataV ∧
+      SameAccounts sMid gStateCaseC2Canon gDDataV gMkt1DataV gTakerDataV gLpDataV gMcDataV ∧
       OracleAmmMatcher.entrypoint ACC_MEM_LO (gAmmState0Of gStateCaseC2Canon) = (0, gAmmState1Of gStateCaseC2Canon) ∧
       Core.dispatch ACC_MEM_LO gStateCaseC2Canon = .ok () sC ∧
       Core.entrypoint ACC_MEM_LO gStateCaseC2Canon = (0, sC) ∧

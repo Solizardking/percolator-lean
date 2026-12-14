@@ -173,49 +173,24 @@ def gAmmCtxByte (off : Nat) : UInt8 :=
   else if off >= 384 && off < 568 then gAmmSlot0Byte (off - 384)
   else 0
 
-def gReadU64Mem (mem : Ptr → UInt8) (p : Ptr) : UInt64 :=
-  (mem p).toUInt64 ||| ((mem (p + 1)).toUInt64 <<< 8) ||| ((mem (p + 2)).toUInt64 <<< 16) |||
-  ((mem (p + 3)).toUInt64 <<< 24) ||| ((mem (p + 4)).toUInt64 <<< 32) |||
-  ((mem (p + 5)).toUInt64 <<< 40) ||| ((mem (p + 6)).toUInt64 <<< 48) ||| ((mem (p + 7)).toUInt64 <<< 56)
+/-- Copy `len` bytes from `src` at `srcPtr` into `dst` at `dstPtr` (O(1) functional update). -/
+def gCopyRangeMem (dst src : Ptr → UInt8) (dstPtr srcPtr : Ptr) (len : Nat) : Ptr → UInt8 := fun a =>
+  if dstPtr.toNat ≤ a.toNat ∧ a.toNat < dstPtr.toNat + len then
+    src (srcPtr + UInt64.ofNat (a.toNat - dstPtr.toNat))
+  else dst a
 
-def gWriteU64Mem (mem : Ptr → UInt8) (p v : UInt64) : Ptr → UInt8 := fun a =>
-  if p.toNat ≤ a.toNat ∧ a.toNat < p.toNat + 8 then u64Byte v (a.toNat - p.toNat) else mem a
-
-/-- Marshaled `OracleAmmMatcher` CPI input state built from live `mem` LP & request words (O(1) reads). -/
-def gAmmState0 (mem : Ptr → UInt8) (lpPtr reqPtr reqLen : UInt64) : SvmState :=
-  let rd := fun k : UInt64 => gReadU64Mem mem (reqPtr + k)
-  let (w0, w1, w2, w3, w4) := (rd 0, rd 8, rd 16, rd 24, rd 32)
-  let (w5, w6, w7, w8, w9) := (rd 40, rd 48, rd 56, rd 64, rd 72)
-  let reqByte (off : Nat) : UInt8 :=
-    let w := match off / 8 with
-      | 0 => w0 | 1 => w1 | 2 => w2 | 3 => w3 | 4 => w4
-      | 5 => w5 | 6 => w6 | 7 => w7 | 8 => w8 | _ => w9
-    u64Byte w (off % 8)
-  let lpCap := gReadU64Mem mem (lpPtr + 88)
-  let lpL0Hdr := gReadU64Mem mem (lpPtr + 144)
-  let lpL0Mid := gReadU64Mem mem (lpPtr + 152)
-  let lpL0Raw := gReadU64Mem mem (lpPtr + 192)
-  let lpL0Slot := gReadU64Mem mem (lpPtr + 232)
-  let lpLiveByte (off : Nat) : UInt8 :=
-    let q := off / 8
-    let r := off % 8
-    if q == 0 then u64Byte (MAGIC_PORTFOLIO.toUInt64 ||| ((1 : UInt64) <<< 32)) r
-    else if q == 1 then u64Byte 2 r
-    else if off < 56 then gPubByte gDexKey (off - 24)
-    else if off < 88 then gPubByte gLpOwnerKey (off - 56)
-    else if q == 11 then u64Byte lpCap r
-    else if off >= 112 && off < 144 then gPubByte gMatcherCtxKey (off - 112)
-    else if q == 18 then u64Byte lpL0Hdr r
-    else if q == 19 then u64Byte lpL0Mid r
-    else if q == 24 then u64Byte lpL0Raw r
-    else if q == 29 then u64Byte lpL0Slot r
-    else 0
+/-- Marshaled `OracleAmmMatcher` CPI input state built verbatim from live `mem` matcher context,
+    LP portfolio (all 976 bytes, including `totalLockedMm` at 16 and `totalIm` at 104), and request. -/
+def gAmmState0 (mem : Ptr → UInt8) (ctxPtr lpPtr reqPtr reqLen : UInt64) : SvmState :=
+  let reqByte (off : Nat) : UInt8 := mem (reqPtr + UInt64.ofNat off)
+  let ctxLiveByte (off : Nat) : UInt8 := mem (ctxPtr + UInt64.ofNat off)
+  let lpLiveByte (off : Nat) : UInt8 := mem (lpPtr + UInt64.ofNat off)
   let ammMem : Ptr → UInt8 := fun a =>
     if a.toNat < ACC_MEM_LO.toNat then 0
     else
       let off := a.toNat - ACC_MEM_LO.toNat
       if off < 8 then u64Byte 3 off
-      else if off < 12200 then gAcctByte gMatcherCtxKey gMatcherProgId false true false 1856 gAmmCtxByte (off - 8)
+      else if off < 12200 then gAcctByte gMatcherCtxKey gMatcherProgId false true false 1856 ctxLiveByte (off - 8)
       else if off < 22568 then gAcctByte gFeedKey gFeedOwnerKey false false false 32 gFeedByte (off - 12200)
       else if off < 33880 then gAcctByte gLpPflKey gProgId false false false 976 lpLiveByte (off - 22568)
       else if off < 33888 then u64Byte reqLen (off - 33880)
@@ -224,18 +199,15 @@ def gAmmState0 (mem : Ptr → UInt8) (lpPtr reqPtr reqLen : UInt64) : SvmState :
       else 0
   { SvmState.empty with mem := ammMem, stackSp := STACK_MEM_HI, slot := 100 }
 
-/-- REAL O(1) CPI handler invoking compiled `OracleAmmMatcher.entrypoint` on live `mem` accounts. -/
+/-- REAL O(1) CPI handler invoking compiled `OracleAmmMatcher.entrypoint` on live `mem` accounts
+    and writing back all 1,856 bytes of the mutated matcher context account. -/
 def gRealOracleAmmCpi : VerifyCpiHandler := fun mem inv =>
   match inv.infos with
   | ctxInfo :: _ :: lpInfo :: _ =>
-    let sAmm0 := gAmmState0 mem lpInfo.dataPtr inv.dataPtr inv.dataLen
+    let sAmm0 := gAmmState0 mem ctxInfo.dataPtr lpInfo.dataPtr inv.dataPtr inv.dataLen
     let (rc, sAmm1) := OracleAmmMatcher.entrypoint ACC_MEM_LO sAmm0
     if rc == 0 then
-      let b := ACC_MEM_LO + 96
-      let m1 := gWriteU64Mem mem ctxInfo.dataPtr (gReadU64Mem sAmm1.mem b)
-      let m2 := gWriteU64Mem m1 (ctxInfo.dataPtr + 8) (gReadU64Mem sAmm1.mem (b + 8))
-      let m3 := gWriteU64Mem m2 (ctxInfo.dataPtr + 16) (gReadU64Mem sAmm1.mem (b + 16))
-      (0, gWriteU64Mem m3 (ctxInfo.dataPtr + 24) (gReadU64Mem sAmm1.mem (b + 24)))
+      (0, gCopyRangeMem mem sAmm1.mem ctxInfo.dataPtr (ACC_MEM_LO + 96) AmmOff.size.toNat)
     else (rc, mem)
   | _ => (1, mem)
 
@@ -288,6 +260,37 @@ def gStateCaseB : SvmState :=
 def gStateCaseC1 : SvmState :=
   gBuildFastTx (gMktByte 1 800000 1000000 800000 (K_ZERO + 10000000) K_ZERO 2)
     (gTakerByte SIDE_LONG 500000 500) (gLpByte true 250000 12500 25000) 1 1 200000
+
+theorem gAcctByte_data (key owner : Pubkey) (sg wr ex : Bool) (dLen : UInt64)
+    (df : Nat → UInt8) (o : Nat) (ho : o < dLen.toNat) :
+    gAcctByte key owner sg wr ex dLen df (88 + o) = df o := by
+  unfold gAcctByte
+  simp only [beq_iff_eq, show ¬ (88 + o = 0) by omega, show ¬ (88 + o = 1) by omega,
+    show ¬ (88 + o = 2) by omega, show ¬ (88 + o = 3) by omega,
+    show ¬ (88 + o < 8) by omega, show ¬ (88 + o < 40) by omega,
+    show ¬ (88 + o < 72) by omega, show ¬ (88 + o < 80) by omega,
+    show ¬ (88 + o < 88) by omega, show 88 + o < 88 + dLen.toNat by omega,
+    ite_false, ite_true, show 88 + o - 88 = o by omega]
+
+theorem gMem_writeU64_ge (s : SvmState) (p v a : UInt64)
+    (hp : p.toNat + 8 ≤ a.toNat) : (s.writeU64 p v).mem a = s.mem a := by
+  have hne (k : UInt64) (hk : k.toNat < 8) : a ≠ p + k := fun h => by
+    have h1 := congrArg UInt64.toNat h
+    have ha := a.toNat_lt
+    rw [UInt64.toNat_add, Nat.mod_eq_of_lt (by omega)] at h1
+    omega
+  have hne0 : a ≠ p := fun h => by
+    have := congrArg UInt64.toNat h
+    omega
+  unfold SvmState.writeU64 SvmState.writeU32 SvmState.writeU16 SvmState.writeU8
+  dsimp only
+  simp only [UInt64.add_assoc, show (2 : UInt64) + 1 = 3 from rfl,
+    show (4 : UInt64) + 1 = 5 from rfl, show (4 : UInt64) + 2 = 6 from rfl,
+    show (6 : UInt64) + 1 = 7 from rfl, beq_eq_false_iff_ne.mpr hne0,
+    beq_eq_false_iff_ne.mpr (hne 1 (by decide)), beq_eq_false_iff_ne.mpr (hne 2 (by decide)),
+    beq_eq_false_iff_ne.mpr (hne 3 (by decide)), beq_eq_false_iff_ne.mpr (hne 4 (by decide)),
+    beq_eq_false_iff_ne.mpr (hne 5 (by decide)), beq_eq_false_iff_ne.mpr (hne 6 (by decide)),
+    beq_eq_false_iff_ne.mpr (hne 7 (by decide)), Bool.false_eq_true, ite_false]
 
 end Percolator.Verify.TypedOp23LpGrowWitnessFixture
 

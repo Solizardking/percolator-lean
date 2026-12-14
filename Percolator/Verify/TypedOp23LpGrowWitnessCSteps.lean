@@ -144,12 +144,17 @@ def gC2LpByte (off : Nat) : UInt8 :=
   else 0
 
 /-- Serialized Tx 2 transaction state with the exact post-Tx-1 accounts (`Dex`, `Market 1`,
-    `Taker`, `LP`, all 8 legs of both portfolios) and Op 23 `mode = 4, takerIsLong = 0, maxQty = 200_000`. -/
+    `Taker`, `LP`, all 8 legs of both portfolios, AND all 1,856 bytes of Tx 1's mutated
+    matcher context account at `gMcDataV`, with `seq = 1`) and Op 23 `mode = 4, takerIsLong = 0,
+    maxQty = 200_000`. -/
 def gStateCaseC2Canon : SvmState :=
   let s0 := gBuildFastTx gC2MktByte gC2TakerByte gC2LpByte 4 0 200000
+  let mcMem := (gStateCOf gStateCaseC1).mem
   { s0 with mem := fun a =>
       if ACC_MEM_LO.toNat + 8 ≤ a.toNat ∧ a.toNat < ACC_MEM_LO.toNat + 10480 then
         gAcctByte gDexKey gProgId false true false 136 gC2DexByte (a.toNat - (ACC_MEM_LO.toNat + 8))
+      else if gMcDataV.toNat ≤ a.toNat ∧ a.toNat < gMcDataV.toNat + AmmOff.size.toNat then
+        mcMem a
       else s0.mem a }
 
 def gBuildSettledTail {s0 : SvmState} {off : MatcherOffer} {px fq : UInt64}
@@ -178,49 +183,50 @@ def gBuildSettledTail {s0 : SvmState} {off : MatcherOffer} {px fq : UInt64}
     ctxAbove := B.spC.symm ▸ B.fEq.2.2.2.2.1.symm ▸ by decide
     ctxHi := B.fEq.2.2.2.2.1.symm ▸ by decide }
 
-/-- All Tx 2 prefix + pre-Core equalities (with post-Tx-1 `gC2D0` instead of `gD0Val`). -/
-def gC2PrefixPropAux (s0 : SvmState) (off : MatcherOffer) (px fq : UInt64)
-    (f : MatcherFront) (sM sC sL sK : SvmState) : Prop :=
+/-- Pre-CPI (`s0`, `f`, `sM`) decidable checks for Tx 2 (zero Tx-2 AMM CPI evaluations). -/
+def gC2PreMProp : Prop :=
+  let s0 := gStateCaseC2Canon
+  let f := gFrontOf s0
+  let sM := gStateMOf s0
+  let inv := decodeCpiInvocation sM.mem f.wire.1 f.wire.2.1 f.wire.2.2 0 0
+    sM.callerProgramId sM.txDataAllocated sM.callerSlotPrivileges
   ((match parseIxOnly ACC_MEM_LO s0 with
     | .ok (_, _, ix, _) _ => decide (1 ≤ ix.len.toNat) && (s0.readU8 ix.ptr == 23) | _ => false) = true) ∧
   ((match matcherFront ACC_MEM_LO s0 with | .ok _ _ => true | _ => false) = true) ∧
-  ((match sysInvokeSignedC f.wire.1 f.wire.2.1 f.wire.2.2 0 0 sM with
-    | .ok rc _ => rc == 0 | _ => false) = true) ∧
-  (sC.readU32 (f.mcData + AmmOff.magic) = MAGIC_MRET ∧ sC.readU32 (f.mcData + AmmOff.status) = 0 ∧
-    sC.readU64 (f.mcData + AmmOff.seq) = f.reqSeq ∧ sC.stackSp = 12884901056 ∧ sC.slot = 100) ∧
-  ((match matcherBackSetup f sC with | .ok _ _ => true | _ => false) = true) ∧
-  ((match matcherOfferWrite off px fq sL with | .ok _ _ => true | _ => false) = true) ∧
   (f.dData = gDDataV ∧ f.takerData = gTakerDataV ∧ f.lpData = gLpDataV ∧
-    f.mcData = gMcDataV ∧ f.ctxBuf = gCtxBufV ∧ f.mktArr = gMktArrV ∧ f.k = 1) ∧
-  (sL.stackSp = gArgsBufV ∧ sL.slot = 100 ∧
-    sL.readU64 (gCtxBufV + 0) = gIxPtrV ∧ sL.readU64 (gCtxBufV + 8) = gMktArrV ∧
-    sL.readU64 (gCtxBufV + 16) = gMcDataV ∧ sL.readU64 (gCtxBufV + 24) = 1 ∧
-    sL.readU64 (gCtxBufV + 32) = gArgsBufV ∧ sL.readU64 (gMktArrV + 0 * 8) = gMkt1AccV ∧
-    sL.readU8 (gIxPtrV + (2 + 0 * 18)) = off.mode ∧ sL.readU8 (gIxPtrV + (2 + 0 * 18 + 1)) = off.takerIsLong ∧
-    sL.readU64 (gIxPtrV + (2 + 0 * 18 + 2)) = off.maxQty ∧ sL.readU64 (gIxPtrV + (2 + 0 * 18 + 10)) = off.limitPrice ∧
-    sL.readU64 (gMcDataV + 16 + 0 * 16 + 0) = px ∧ sL.readU64 (gMcDataV + 16 + 0 * 16 + 8) = fq) ∧
-  (sK.stackSp = gArgsBufV ∧ sK.slot = 100 ∧
-    sK.readU64 (gArgsBufV + TradeArgs.mktKeyOff) = gMkt1KeyV ∧ sK.readU8 (gArgsBufV + TradeArgs.allowWideCloseOff) = 0 ∧
-    sK.readU64 (gArgsBufV + TradeArgs.qtyOff) = fq ∧ sK.readU64 (gArgsBufV + TradeArgs.execPriceOff) = px ∧
-    sK.readU64 (gArgsBufV + TradeArgs.freshCtxOff) = gFreshCtxV) ∧
-  (Dex.read sK gDDataV = gC2D0 ∧ Market.read sK gMkt1DataV = gC2M0 ∧
-    PortfolioHeader.read sK gTakerDataV = gC2HT ∧ PortfolioHeader.read sK gLpDataV = gC2HL ∧
-    Leg.read sK (legPtrAt gTakerDataV 0) = gC2LT ∧ Leg.read sK (legPtrAt gTakerDataV 1) = gSibVal ∧
-    Leg.read s0 (legPtrAt gTakerDataV 1) = gSibVal ∧ Leg.read sK (legPtrAt gLpDataV 0) = gC2LL) ∧
-  (Leg.read sK (legPtrAt gTakerDataV 2) = zeroLeg ∧ Leg.read sK (legPtrAt gTakerDataV 3) = zeroLeg ∧
-    Leg.read sK (legPtrAt gTakerDataV 4) = zeroLeg ∧ Leg.read sK (legPtrAt gTakerDataV 5) = zeroLeg ∧
-    Leg.read sK (legPtrAt gTakerDataV 6) = zeroLeg ∧ Leg.read sK (legPtrAt gTakerDataV 7) = zeroLeg) ∧
-  ((Leg.read sK (legPtrAt gLpDataV 1)).active = 0 ∧ (Leg.read sK (legPtrAt gLpDataV 2)).active = 0 ∧
-    (Leg.read sK (legPtrAt gLpDataV 3)).active = 0 ∧ (Leg.read sK (legPtrAt gLpDataV 4)).active = 0 ∧
-    (Leg.read sK (legPtrAt gLpDataV 5)).active = 0 ∧ (Leg.read sK (legPtrAt gLpDataV 6)).active = 0 ∧
-    (Leg.read sK (legPtrAt gLpDataV 7)).active = 0) ∧
-  gStaticEnv sK ∧
-  (sC.readU64 (gMcDataV + AmmOff.quotesBase) = px ∧ sC.readU64 (gMcDataV + AmmOff.quotesBase + 8) = fq)
-
-def gC2PrefixProp : Prop :=
-  gC2PrefixPropAux gStateCaseC2Canon gC2Offer 996900 200000
-    (gFrontOf gStateCaseC2Canon) (gStateMOf gStateCaseC2Canon) (gStateCOf gStateCaseC2Canon)
-    (gStateLOf gStateCaseC2Canon) (gStateCoreOf gStateCaseC2Canon gC2Offer 996900 200000)
+    f.mcData = gMcDataV ∧ f.ctxBuf = gCtxBufV ∧ f.mktArr = gMktArrV ∧ f.k = 1 ∧
+    f.n = 9 ∧ f.progId = gPidV ∧ f.afterMkts = gFeedAccV ∧ f.ixPtr = gIxPtrV) ∧
+  (sM.stackSp = 12884901056 ∧ sM.slot = 100) ∧
+  ((match inv.infos with
+    | [c, fd, lp] =>
+      !cpiMetaAllowsWrite sM.mem inv fd && !cpiMetaAllowsWrite sM.mem inv lp &&
+      (c.ownerPtr == 17179923000) && (c.lamportsPtr == 17179923032) &&
+      (c.dataPtr == gMcDataV) && (c.dataLen == AmmOff.size) &&
+      decide (c.infoPtr.toNat + 24 ≤ gMktArrV.toNat)
+    | _ => false) = true) ∧
+  (sM.readU64 (gMktArrV + 0) = gMkt1AccV ∧
+    sM.readU8 (gIxPtrV + 2) = 4 ∧ sM.readU8 (gIxPtrV + 3) = 0 ∧
+    sM.readU64 (gIxPtrV + 4) = 200000 ∧ sM.readU64 (gIxPtrV + 12) = 0) ∧
+  (Dex.read sM gDDataV = gC2D0 ∧ Market.read sM gMkt1DataV = gC2M0 ∧
+    PortfolioHeader.read sM gTakerDataV = gC2HT ∧ PortfolioHeader.read sM gLpDataV = gC2HL ∧
+    Leg.read sM (legPtrAt gTakerDataV 0) = gC2LT ∧ Leg.read sM (legPtrAt gTakerDataV 1) = gSibVal ∧
+    Leg.read sM (legPtrAt gLpDataV 0) = gC2LL) ∧
+  (Leg.read sM (legPtrAt gTakerDataV 2) = zeroLeg ∧ Leg.read sM (legPtrAt gTakerDataV 3) = zeroLeg ∧
+    Leg.read sM (legPtrAt gTakerDataV 4) = zeroLeg ∧ Leg.read sM (legPtrAt gTakerDataV 5) = zeroLeg ∧
+    Leg.read sM (legPtrAt gTakerDataV 6) = zeroLeg ∧ Leg.read sM (legPtrAt gTakerDataV 7) = zeroLeg) ∧
+  ((Leg.read sM (legPtrAt gLpDataV 1)).active = 0 ∧ (Leg.read sM (legPtrAt gLpDataV 2)).active = 0 ∧
+    (Leg.read sM (legPtrAt gLpDataV 3)).active = 0 ∧ (Leg.read sM (legPtrAt gLpDataV 4)).active = 0 ∧
+    (Leg.read sM (legPtrAt gLpDataV 5)).active = 0 ∧ (Leg.read sM (legPtrAt gLpDataV 6)).active = 0 ∧
+    (Leg.read sM (legPtrAt gLpDataV 7)).active = 0) ∧
+  (readPubkey sM gPidV = gProgId ∧ readPubkey sM gMkt1KeyV = gMktKey ∧
+    readPubkey sM (AccountView.ownerPtr gMkt1AccV) = gProgId ∧
+    sM.readU64 (gMkt1AccV + ABI.accDataLenOffset) = Market.size ∧
+    sM.readU8 gFeedAccV = ABI.nonDupMarker ∧ readPubkey sM (AccountView.keyPtr gFeedAccV) = gFeedKey ∧
+    sM.readU64 (gFeedAccV + ABI.accDataLenOffset) = 32 ∧
+    sM.readU8 gMkt2AccV = ABI.nonDupMarker ∧ readPubkey sM (AccountView.keyPtr gMkt2AccV) = gMkt2Key ∧
+    readPubkey sM (AccountView.ownerPtr gMkt2AccV) = gProgId ∧
+    sM.readU64 (gMkt2AccV + ABI.accDataLenOffset) = Market.size ∧
+    Market.read sM gMkt2DataV = gMkt2Val)
 
 /-- Every account (`Dex`, `Market 1`, `Taker`, `LP`, all 8 legs of both) of `gStateCaseC2Canon`
     matches the exact post-Tx-1 values (`gC2D0`, `gC2M0`, `gC2HT`, `gC2HL`, `gC2LT`, `gC2LL`). -/
@@ -258,6 +264,26 @@ theorem gC2Canon_accounts :
   · have hEq : UInt64.ofNat j.toNat = j := UInt64.ofNat_toNat
     rw [← hEq]
     exact hLp ⟨j.toNat, hj⟩ (fun h => h0' (UInt64.toNat_inj.mp h))
+
+/-- Every byte of the 1,856-byte matcher context account in `gStateCaseC2Canon` equals Tx 1's
+    post-CPI live matcher context `(gStateCOf gStateCaseC1).mem` (`seq = 1`). -/
+theorem gC2Canon_mcMem (o : Nat) (ho : o < AmmOff.size.toNat) :
+    gStateCaseC2Canon.mem (gMcDataV + UInt64.ofNat o) =
+      (gStateCOf gStateCaseC1).mem (gMcDataV + UInt64.ofNat o) := by
+  have hSz : AmmOff.size.toNat = 1856 := by decide
+  have hBase : ACC_MEM_LO.toNat = 17179869184 := by decide
+  have hMc : gMcDataV.toNat = 17179923048 := by decide
+  have hO : (UInt64.ofNat o).toNat = o :=
+    UInt64.toNat_ofNat_of_lt (Nat.lt_trans ho (by decide))
+  have hAdd : (gMcDataV + UInt64.ofNat o).toNat = gMcDataV.toNat + o := by
+    rw [u64_add_toNat_noWrap (by omega), hO]
+  unfold gStateCaseC2Canon
+  dsimp only
+  simp only [show ¬ (ACC_MEM_LO.toNat + 8 ≤ (gMcDataV + UInt64.ofNat o).toNat ∧
+    (gMcDataV + UInt64.ofNat o).toNat < ACC_MEM_LO.toNat + 10480) by omega,
+    show gMcDataV.toNat ≤ (gMcDataV + UInt64.ofNat o).toNat ∧
+    (gMcDataV + UInt64.ofNat o).toNat < gMcDataV.toNat + AmmOff.size.toNat by omega,
+    and_self, ite_false, ite_true]
 
 end Percolator.Verify.TypedOp23LpGrowWitnessCSteps
 

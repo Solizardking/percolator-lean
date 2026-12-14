@@ -271,6 +271,24 @@ theorem gFinishSingleMode4 {needRoom : Nat} {input : Ptr} {s sM sC t : SvmState}
     exact hHandler
   exact ⟨hHandler, hDisp, (entry_ok_iff .percolator).mpr hDisp⟩
 
+theorem gRd64_of_mem_eq {s1 s2 : SvmState} (p : Ptr)
+    (hm : ∀ k : UInt64, k.toNat < 8 → s1.mem (p + k) = s2.mem (p + k)) :
+    s1.readU64 p = s2.readU64 p := by
+  have h0 := hm 0 (by decide)
+  rw [u64_add_0] at h0
+  unfold SvmState.readU64 SvmState.readU32
+  simp only [UInt64.add_assoc, show (4 : UInt64) + 1 = 5 from rfl, show (4 : UInt64) + 2 = 6 from rfl,
+    show (4 : UInt64) + 3 = 7 from rfl, h0, hm 1 (by decide), hm 2 (by decide), hm 3 (by decide),
+    hm 4 (by decide), hm 5 (by decide), hm 6 (by decide), hm 7 (by decide)]
+
+theorem gPub_of_rd64_eq {s1 s2 : SvmState} (p : Ptr)
+    (hr : ∀ o : UInt64, o.toNat + 8 ≤ 32 → s1.readU64 (p + o) = s2.readU64 (p + o)) :
+    readPubkey s1 p = readPubkey s2 p := by
+  have h0 := hr 0 (by decide)
+  rw [u64_add_0] at h0
+  unfold readPubkey
+  rw [h0, hr 8 (by decide), hr 16 (by decide), hr 24 (by decide)]
+
 end Percolator.Verify.TypedOp23LpGrowWitnessCommon
 
 #eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedOp23LpGrowWitnessCommon."

@@ -46,7 +46,7 @@ theorem witness_caseC_lpFlip_twoTx_oracleAmm :
       (PortfolioHeader.read sMid gLpDataV).capital = 10012700 ∧
       (PortfolioHeader.read sMid gLpDataV).totalLockedMm = 0 ∧
       (Leg.read sMid (legPtrAt gLpDataV 0)).active = 0 ∧
-      SameAccounts sMid gStateCaseC2Canon gDDataV gMkt1DataV gTakerDataV gLpDataV ∧
+      SameAccounts sMid gStateCaseC2Canon gDDataV gMkt1DataV gTakerDataV gLpDataV gMcDataV ∧
       OracleAmmMatcher.entrypoint ACC_MEM_LO (gAmmState0Of gStateCaseC2Canon) = (0, gAmmState1Of gStateCaseC2Canon) ∧
       Core.dispatch ACC_MEM_LO gStateCaseC2Canon = .ok () s2 ∧
       Core.entrypoint ACC_MEM_LO gStateCaseC2Canon = (0, s2) ∧
@@ -113,12 +113,12 @@ theorem witness_caseC_lpFlip_twoTx_oracleAmm :
     exact sv_of_lt (by decide)
   obtain ⟨n1, acc1, ix1, pid1, hParse1, hLen1, hOp1⟩ := B1.parse
   have hA1 := gC1_amm
-  -- Prove `SameAccounts` from Tx 1's deterministic `Core.dispatch` post-state.
+  -- Prove `SameAccounts` from Tx 1's deterministic `Core.dispatch` post-state (including live `mcData`).
   have hSameLink : ∀ sMid, Core.dispatch ACC_MEM_LO gStateCaseC1 = .ok () sMid →
-      SameAccounts sMid gStateCaseC2Canon gDDataV gMkt1DataV gTakerDataV gLpDataV := by
+      SameAccounts sMid gStateCaseC2Canon gDDataV gMkt1DataV gTakerDataV gLpDataV gMcDataV := by
     intro sMid hD1
     have hRun1 : ∀ (f : MatcherFront) (sM sC : SvmState) (tail : SettledMatcherTailReady f sC 999000 200000),
-        f.dData = gDDataV → f.takerData = gTakerDataV → f.lpData = gLpDataV →
+        f.dData = gDDataV → f.takerData = gTakerDataV → f.lpData = gLpDataV → f.mcData = gMcDataV →
         tail.offer = gC1Offer → tail.sCore = sK1 →
         matcherFront ACC_MEM_LO gStateCaseC1 = .ok f sM →
         sysInvokeSignedC f.wire.1 f.wire.2.1 f.wire.2.2 0 0 sM = .ok 0 sC →
@@ -139,28 +139,31 @@ theorem witness_caseC_lpFlip_twoTx_oracleAmm :
           (∀ j : UInt64, j.toNat < 8 → j ≠ 0 →
             Leg.read sMid' (legPtrAt gTakerDataV j) = Leg.read sK1 (legPtrAt gTakerDataV j)) ∧
           (∀ j : UInt64, j.toNat < 8 → j ≠ 0 →
-            Leg.read sMid' (legPtrAt gLpDataV j) = Leg.read sK1 (legPtrAt gLpDataV j)) := by
-      intro f sM sC tail hFd hFt hFl hOff hCo hFr hCp hRt hHd hSp
+            Leg.read sMid' (legPtrAt gLpDataV j) = Leg.read sK1 (legPtrAt gLpDataV j)) ∧
+          (∀ o : Nat, o < AmmOff.size.toNat →
+            sMid'.mem (gMcDataV + UInt64.ofNat o) = sC.mem (gMcDataV + UInt64.ofNat o)) := by
+      intro f sM sC tail hFd hFt hFl hFm hOff hCo hFr hCp hRt hHd hSp
       cases f
-      dsimp only at hFd hFt hFl
+      dsimp only at hFd hFt hFl hFm
       subst hFd
       subst hFt
       subst hFl
+      subst hFm
       rcases tail with ⟨sL, sCo, of, se, fr, rd, cn, mo, cx, wr, qd, sl, rm, al, slo, ab, aba, ca, ch⟩
       dsimp only at hOff hCo
       cases hOff
       cases hCo
-      obtain ⟨sMid', _, _, _, hDm, _, _, hOu, hTk, hLp⟩ :=
+      obtain ⟨sMid', _, _, _, hDm, _, _, hOu, hTk, hLp, hMc⟩ :=
         dispatch_oracleAmm_reducing_mode1_entry_exists hFr (gAmmEntry_ok hA1) hCp hRt hHd
           ⟨sL, sK1, gC1Offer, se, fr, rd, cn, mo, cx, wr, qd, sl, rm, al, slo, ab, aba, ca, ch⟩
-          hSp rfl rfl rfl ⟨by decide, by decide, by decide,
+          hSp gC1_mcDisj rfl rfl rfl ⟨by decide, by decide, by decide,
             show (200000 : UInt64).toNat ≤ gC1Offer.maxQty.toNat by decide,
             show offerLimitOk 999000 gC1Offer.limitPrice 1 1 by
               unfold offerLimitOk
               decide⟩ H1 hParse1 hLen1 hOp1
-      exact ⟨sMid', hDm, hOu, hTk, hLp⟩
-    obtain ⟨sMid', hDm, hOu, hTk, hLp⟩ := hRun1 (gFrontOf gStateCaseC1) (gStateMOf gStateCaseC1)
-      (gStateCOf gStateCaseC1) hTail1 B1.fEq.1 B1.fEq.2.1 B1.fEq.2.2.1 rfl rfl B1.front B1.cpi
+      exact ⟨sMid', hDm, hOu, hTk, hLp, hMc⟩
+    obtain ⟨sMid', hDm, hOu, hTk, hLp, hMc⟩ := hRun1 (gFrontOf gStateCaseC1) (gStateMOf gStateCaseC1)
+      (gStateCOf gStateCaseC1) hTail1 B1.fEq.1 B1.fEq.2.1 B1.fEq.2.2.1 B1.fEq.2.2.2.1 rfl rfl B1.front B1.cpi
       ⟨hA1.2.1, hA1.2.2.1, hA1.2.2.2.1, hA1.2.2.2.2.1, hA1.2.2.2.2.2.1⟩
       ⟨hA1.2.2.2.2.2.2.1, hA1.2.2.2.2.2.2.2.1, hA1.2.2.2.2.2.2.2.2.1,
         hA1.2.2.2.2.2.2.2.2.2.1, hA1.2.2.2.2.2.2.2.2.2.2⟩ hSpan1
@@ -172,7 +175,8 @@ theorem witness_caseC_lpFlip_twoTx_oracleAmm :
     have hPt := gC2_eq_postTrade
     refine ⟨(hAc.1.trans hPt.1).trans hOu.1.symm, (hAc.2.1.trans hPt.2.1).trans hOu.2.1.symm,
       (hAc.2.2.1.trans hPt.2.2.1).trans hOu.2.2.1.symm,
-      (hAc.2.2.2.1.trans hPt.2.2.2.1).trans hOu.2.2.2.1.symm, fun j hj => ⟨?_, ?_⟩⟩
+      (hAc.2.2.2.1.trans hPt.2.2.2.1).trans hOu.2.2.2.1.symm, fun j hj => ⟨?_, ?_⟩,
+      fun o ho => (gC2Canon_mcMem o ho).trans (hMc o ho).symm⟩
     · by_cases h0 : j = 0
       · subst h0
         exact (hAc.2.2.2.2.1.trans hPt.2.2.2.2.1).trans hOu.2.2.2.2.1.symm
@@ -189,8 +193,9 @@ theorem witness_caseC_lpFlip_twoTx_oracleAmm :
           if h1 : j = 1 then h1 ▸ gC1_zeroLp.1
           else tail_zero_c1 (f := fun j => Leg.read sK1 (legPtrAt gLpDataV j)) gC1_zeroLp.2 j hj h0 h1
         exact ((hAc.2.2.2.2.2.2.2.2 j hj h0).trans hZeroLp.symm).trans (hLp j hj h0).symm
-  obtain ⟨sMid, s2, hE1, hD1, hEnt1, hOut1, hMidAct, hSame, hD2, hEnt2, hRes, hSib⟩ :=
-    gC1_run_twoTx B1.fEq.1 B1.fEq.2.1 B1.fEq.2.2.1 B1.front (gAmmEntry_ok hA1) B1.cpi
+  obtain ⟨sMid, s2, hE1, hD1, hEnt1, hOut1, hMidAct, hSame, hD2, hEnt2, _, hRes, hSib⟩ :=
+    gC1_run_twoTx B1.fEq.1 B1.fEq.2.1 B1.fEq.2.2.1 B1.fEq.2.2.2.1 B1.front
+      (gAmmState0Of_marshaled (by decide +kernel)) (gAmmEntry_ok hA1) B1.cpi
       ⟨hA1.2.1, hA1.2.2.1, hA1.2.2.2.1, hA1.2.2.2.2.1, hA1.2.2.2.2.2.1⟩
       ⟨hA1.2.2.2.2.2.2.1, hA1.2.2.2.2.2.2.2.1, hA1.2.2.2.2.2.2.2.2.1,
         hA1.2.2.2.2.2.2.2.2.2.1, hA1.2.2.2.2.2.2.2.2.2.2⟩
@@ -199,7 +204,7 @@ theorem witness_caseC_lpFlip_twoTx_oracleAmm :
       (B1.slotK.symm ▸ show (settleFullL (settleFullM gC1M0 gC1HT gC1LT) gC1HL gC1LL 100).posPnl = 0 by decide)
       rfl rfl hSameLink hParse1 hLen1 hOp1
   -- Extract exact `s2` fields from Tx 2's deterministic `Core.dispatch` outcome.
-  obtain ⟨tail2, H2, _, hfT2, hfL2, _, hQ2Eq, hSlSell2, hSlBuy2, hH2D, _, hCore2Eq, hFr2, hAmm2, hCpi2,
+  obtain ⟨tail2, H2, _, hfT2, hfL2, _, _, hQ2Eq, hSlSell2, hSlBuy2, hH2D, _, hCore2Eq, hFr2, _, hAmm2, hCpi2,
     hRet2, hHdr2, hSpan2, hSide2, hMkt2, hQ2, n2, acc2, ix2, pid2, hParse2, hLen2, hOp2⟩ := gC2_tx2_package
   obtain ⟨s2', _, _, _, hD2', _, _, hOut2, _, _⟩ :=
     dispatch_oracleAmm_lpGrow_mode4_entry_exists hFr2 hAmm2 hCpi2 hRet2 hHdr2 tail2
@@ -225,9 +230,8 @@ theorem witness_caseC_lpFlip_twoTx_oracleAmm :
       hoPostLegBuy .unalloc H2.M H2.HSell H2.HBuy H2.LSell H2.LBuy
         (readPubkey tail2.sCore H2.mktKey) (lpGrowHoMode 0) H2.qty H2.execPrice tail2.sCore.slot :=
     hfL2 ▸ hOut2.2.2.2.2.2.1
-  have hSlot2 : tail2.sCore.slot = 100 := hCore2Eq ▸ gC2_prefix.2.2.2.2.2.2.2.2.1.2.1
-  have hMk2 : readPubkey tail2.sCore gMkt1KeyV = gMktKey :=
-    hCore2Eq ▸ gC2_prefix.2.2.2.2.2.2.2.2.2.2.2.2.1.2.2.2.2.2.2.2.1
+  have hSlot2 : tail2.sCore.slot = 100 := hH2D.2.2.2.2.2.2.2.1
+  have hMk2 : readPubkey tail2.sCore gMkt1KeyV = gMktKey := hH2D.2.2.2.2.2.2.2.2
   have hOut2Eval :
       (PortfolioHeader.read s2 gTakerDataV).capital = 525180 ∧
       (PortfolioHeader.read s2 gTakerDataV).totalLockedMm = 5000 ∧
@@ -238,11 +242,11 @@ theorem witness_caseC_lpFlip_twoTx_oracleAmm :
       (Leg.read s2 (legPtrAt gLpDataV 0)).side = SIDE_LONG ∧
       (Leg.read s2 (legPtrAt gLpDataV 0)).rawBasis = 250000 := by
     rw [hH2D.1, hH2D.2.1, hH2D.2.2.1, hH2D.2.2.2.1, hH2D.2.2.2.2.1, hH2D.2.2.2.2.2.1,
-      hQ2Eq, hH2D.2.2.2.2.2.2, hSlot2, hMk2] at hHT2 hHL2
+      hQ2Eq, hH2D.2.2.2.2.2.2.1, hSlot2, hMk2] at hHT2 hHL2
     rw [hH2D.1, hH2D.2.1, hH2D.2.2.1, hH2D.2.2.2.1, hH2D.2.2.2.2.1, hH2D.2.2.2.2.2.1,
       hQ2Eq, hSlSell2, hSlot2, hMk2] at hLT2
     rw [hH2D.1, hH2D.2.1, hH2D.2.2.1, hH2D.2.2.2.1, hH2D.2.2.2.2.1, hH2D.2.2.2.2.2.1,
-      hQ2Eq, hH2D.2.2.2.2.2.2, hSlBuy2, hSlot2, hMk2] at hLL2
+      hQ2Eq, hH2D.2.2.2.2.2.2.1, hSlBuy2, hSlot2, hMk2] at hLL2
     rw [hHT2, hHL2, hLT2, hLL2]
     decide
   refine ⟨sMid, s2, hE1, hD1, hEnt1, ?_, ?_, ?_, ?_, hMidAct, hSame, hAmm2, hD2, hEnt2, hRes,

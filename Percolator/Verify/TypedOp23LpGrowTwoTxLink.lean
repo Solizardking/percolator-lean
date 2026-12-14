@@ -2,13 +2,11 @@ import Percolator.Verify.TypedOp23LpGrowDispatch
 import Percolator.Verify.TypedOp23SettledOracleAmmDispatch
 
 /-!
-Two-transaction compiled LP-flip building blocks (Issue #157 Astra P0 #1 & P0 #2):
-1. `dispatch_oracleAmm_reducing_mode1_entry_exists`: Tx 1 (`mode = 1` reducing close to flat)
-   through FULL compiled `OracleAmmMatcher.entrypoint`, `sysInvokeSignedC`, `validateMatcherHeader`,
-   `matcherBackSetup`, `validateMatcherLeg`, `matcherOfferWrite`, `dispatchOfferCore`,
-   `handleTradeWithMatcher`, `Core.dispatch`, and `Core.entrypoint`.
-2. `SameAccounts`: exact byte-level / struct-level account-state link from Tx 1's post-state
-   `sMid` to Tx 2's pre-state `s2Pre` (same Dex, Market, Taker, LP, and all 8 leg slots).
+Two-transaction compiled LP-flip building blocks (Issue #157):
+1. `SameAccounts` & `MatcherCpiInputMarshaled`: byte-level inter-tx & CPI input-marshalling links.
+2. `dispatch_oracleAmm_reducing_mode1_entry_exists`: Tx 1 (`mode = 1`) through full compiled
+   `OracleAmmMatcher.entrypoint` & `Core.entrypoint`, preserving sibling legs and `mcData`.
+3. `sysInvoke_mcOnly_frame`: Agave write-window frame for 3-account matcher CPIs.
 -/
 
 set_option autoImplicit false
@@ -21,30 +19,51 @@ open Percolator Percolator.OracleAmmMatcher Percolator.Core.Kernels Percolator.C
 open Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedReduceOnlyForward Percolator.Verify.TypedReduceOnlyOffMark
 open Percolator.Verify.TypedReduceOnlyMultiLegDispatch Percolator.Verify.TypedEntrypointDispatch
-open Percolator.Verify.TypedWindDownAndLiveness
+open Percolator.Verify.TypedWindDownAndLiveness Percolator.Verify.TypedMatcherBatchLoop
 open Percolator.Verify.TypedTradeWire3 (QuadFrame QuadWall)
 open Percolator.Verify.TypedLiqMode1Exists (Below)
-open Percolator.Verify.TypedMatcherBatchLoop Percolator.Verify.TypedOp23BatchDispatch
-open Percolator.Verify.TypedOp23OracleAmmQuote Percolator.Verify.TypedOp23OracleAmmDispatch
-open Percolator.Verify.TypedOp23SettledMath Percolator.Verify.TypedOp23SettledHyps
-open Percolator.Verify.TypedOp23SettledDispatchOffer
+open Percolator.Verify.TypedOp23BatchDispatch Percolator.Verify.TypedOp23OracleAmmQuote
+open Percolator.Verify.TypedOp23OracleAmmDispatch Percolator.Verify.TypedOp23SettledMath
+open Percolator.Verify.TypedOp23SettledHyps Percolator.Verify.TypedOp23SettledDispatchOffer
 open Percolator.Verify.TypedOp23SettledOracleAmmHyps Percolator.Verify.TypedOp23SettledOracleAmmDispatch
 
 /-- Account-state link between Tx 1's post-state `sMid` and Tx 2's pre-state `s2Pre`:
-    every Core account (Dex, Market, Taker Portfolio, LP Portfolio, and all 8 leg slots of both
-    portfolios) carries over verbatim from `sMid` to `s2Pre`. -/
-def SameAccounts (sMid s2Pre : SvmState) (dData mCore takerData lpData : Ptr) : Prop :=
+    every Core account (Dex, Market, Taker Portfolio, LP Portfolio, all 8 leg slots of both
+    portfolios) AND all `AmmOff.size` bytes of the live matcher context account (`mcData`)
+    carry over verbatim from `sMid` to `s2Pre`. -/
+def SameAccounts (sMid s2Pre : SvmState) (dData mCore takerData lpData mcData : Ptr) : Prop :=
   Dex.read s2Pre dData = Dex.read sMid dData ∧
   Market.read s2Pre mCore = Market.read sMid mCore ∧
   PortfolioHeader.read s2Pre takerData = PortfolioHeader.read sMid takerData ∧
   PortfolioHeader.read s2Pre lpData = PortfolioHeader.read sMid lpData ∧
   (∀ j : UInt64, j.toNat < 8 →
     Leg.read s2Pre (legPtrAt takerData j) = Leg.read sMid (legPtrAt takerData j) ∧
-    Leg.read s2Pre (legPtrAt lpData j) = Leg.read sMid (legPtrAt lpData j))
+    Leg.read s2Pre (legPtrAt lpData j) = Leg.read sMid (legPtrAt lpData j)) ∧
+  (∀ o : Nat, o < AmmOff.size.toNat →
+    s2Pre.mem (mcData + UInt64.ofNat o) = sMid.mem (mcData + UInt64.ofNat o))
+
+/-- Explicit CPI input-marshalling linkage from Core Op 23's pre-CPI state `sM` (via `f.wire`)
+    to `OracleAmmMatcher.entrypoint`'s input state `sAmm`: decoded CPI accounts match `f.mcData`
+    and `f.lpData`, and matcher context (`AmmOff.size` bytes), LP portfolio (`PflOff.size` bytes),
+    request payload (`inv.dataLen` bytes), and `slot` match byte-for-byte. -/
+def MatcherCpiInputMarshaled (sM sAmm : SvmState) (f : MatcherFront)
+    (ammCtx ammLp ammReq : Ptr) : Prop :=
+  let inv := decodeCpiInvocation sM.mem f.wire.1 f.wire.2.1 f.wire.2.2 0 0
+    sM.callerProgramId sM.txDataAllocated sM.callerSlotPrivileges
+  (∃ ctxInfo feedInfo lpInfo rest,
+    inv.infos = ctxInfo :: feedInfo :: lpInfo :: rest ∧
+    ctxInfo.dataPtr = f.mcData ∧ lpInfo.dataPtr = f.lpData) ∧
+  sAmm.slot = sM.slot ∧
+  (∀ o : Nat, o < AmmOff.size.toNat →
+    sAmm.mem (ammCtx + UInt64.ofNat o) = sM.mem (f.mcData + UInt64.ofNat o)) ∧
+  (∀ o : Nat, o < PflOff.size.toNat →
+    sAmm.mem (ammLp + UInt64.ofNat o) = sM.mem (f.lpData + UInt64.ofNat o)) ∧
+  (∀ o : Nat, o < inv.dataLen.toNat →
+    sAmm.mem (ammReq + UInt64.ofNat o) = sM.mem (inv.dataPtr + UInt64.ofNat o))
 
 /-- Full compiled `OracleAmmMatcher.entrypoint` + `Core.dispatch` / `Core.entrypoint` for Tx 1
-    (`mode = 1` inventory-reducing close, returning exact `SettledTradeOutcome` and sibling-leg
-    preservation on `sMid`). -/
+    (`mode = 1` inventory-reducing close, returning exact `SettledTradeOutcome`, sibling-leg
+    preservation, and full `AmmOff.size`-byte matcher context preservation on `sMid`). -/
 theorem dispatch_oracleAmm_reducing_mode1_entry_exists
     {input ammInput ammCtx : Ptr} {s sM sC sAmm0 tAmm : SvmState} {f : MatcherFront}
     {mCore : Ptr} {px fq : UInt64} {side : UInt8}
@@ -63,6 +82,9 @@ theorem dispatch_oracleAmm_reducing_mode1_entry_exists
       tAmm.readU64 (ammCtx + (AmmOff.quotesBase + 8)) = fq)
     (tail : SettledMatcherTailReady f sC px fq)
     (hCtxSpan : SpanValid f.mcData AmmOff.size)
+    (hMcDisj : ∀ x, inSpan f.mcData AmmOff.size x →
+      ¬ QuadWall f.dData mCore
+        (offerLongPfl f.takerData f.lpData 1 side) (offerShortPfl f.takerData f.lpData 1 side) x)
     (hMode : tail.offer.mode = 1) (hSide : tail.offer.takerIsLong = side)
     (hMkt : AccountView.dataPtr tail.offer.mkt = mCore)
     (hQuoteOk : 0 < px.toNat ∧ px.toNat ≤ MAX_PRICE.toNat ∧ 0 < fq.toNat ∧
@@ -87,7 +109,9 @@ theorem dispatch_oracleAmm_reducing_mode1_entry_exists
       (∀ j : UInt64, j.toNat < 8 → j ≠ H.slotL →
         Leg.read sMid (legPtrAt pL j) = Leg.read tail.sCore (legPtrAt pL j)) ∧
       (∀ j : UInt64, j.toNat < 8 → j ≠ H.slotS →
-        Leg.read sMid (legPtrAt pS j) = Leg.read tail.sCore (legPtrAt pS j)) := by
+        Leg.read sMid (legPtrAt pS j) = Leg.read tail.sCore (legPtrAt pS j)) ∧
+      (∀ o : Nat, o < AmmOff.size.toNat →
+        sMid.mem (f.mcData + UInt64.ofNat o) = sC.mem (f.mcData + UInt64.ofNat o)) := by
   have hdr := validateMatcherHeader_of_oracleAmm (retAgree.1.trans ammHdr.1)
     (retAgree.2.1.trans ammHdr.2.1) (retAgree.2.2.1.trans ammHdr.2.2.1)
   have pxLoop : tail.sLoop.readU64 (tail.offer.mcData + 16 + 0 * 16) = px := by
@@ -138,13 +162,7 @@ theorem dispatch_oracleAmm_reducing_mode1_entry_exists
     rw [hMkt, hMode, hSide]
     exact hCore
   have hLoop : settleMatcherOffersLoop f.dData f.takerData f.lpData f.ctxBuf 0 tail.sLoop = .ok () sMid :=
-    settleMatcherOffersLoop_step (i := 0)
-      (by
-        rw [tail.count]
-        decide)
-      (by
-        rw [tail.count]
-        decide)
+    settleMatcherOffersLoop_step (i := 0) (tail.count.symm ▸ by decide) (tail.count.symm ▸ by decide)
       tail.read (Or.inl hMode) hLeg tail.write hCoreOffer hDone
   have hHandler : handleTradeWithMatcher input s = .ok () sMid := by
     rw [handleTradeWithMatcher_factor]
@@ -153,8 +171,121 @@ theorem dispatch_oracleAmm_reducing_mode1_entry_exists
   have hDisp : Core.dispatch input s = .ok () sMid := by
     rw [TypedChainComposition.dispatch_eq_route parse len, opcode]
     exact hHandler
+  have hWrFacts := matcherOfferWrite_facts_general (bound := STACK_MEM_HI.toNat)
+    (Nat.le_trans tail.argsBound (Nat.le_trans tail.ctxAbove (by
+      have := tail.ctxHi
+      omega))) (Nat.le_refl _) tail.write
+  have hMcPres : ∀ o : Nat, o < AmmOff.size.toNat →
+      sMid.mem (f.mcData + UInt64.ofNat o) = sC.mem (f.mcData + UInt64.ofNat o) := by
+    intro o ho
+    have hO : (UInt64.ofNat o).toNat = o :=
+      UInt64.toNat_ofNat_of_lt (Nat.lt_trans ho (by decide))
+    have hAdd : (f.mcData + UInt64.ofNat o).toNat = f.mcData.toNat + o := by
+      have := hCtxSpan.2
+      rw [u64_add_toNat_noWrap (by omega), hO]
+    have hGe : STACK_MEM_HI.toNat ≤ (f.mcData + UInt64.ofNat o).toNat := by
+      have := hCtxSpan.1
+      omega
+    have hSpCore : tail.sCore.stackSp.toNat ≤ STACK_MEM_HI.toNat := by
+      rw [hWrFacts.2.1]
+      have := tail.stackLe
+      have := tail.ctxAbove
+      have := tail.ctxHi
+      omega
+    exact (hBel.1 _ fun h => h.elim (fun hlt => by omega) (hMcDisj _ ⟨by omega, by omega⟩)).trans
+      ((hWrFacts.1 _ fun h => h.elim (fun hlt => by omega) False.elim).trans
+        (tail.frame _ fun h => h.elim (fun hlt => by omega) False.elim))
   exact ⟨sMid, ammEntry, syscall, hHandler, hDisp, (entry_ok_iff .percolator).mpr hDisp,
-    hCore, hOut, hSibL, hSibS⟩
+    hCore, hOut, hSibL, hSibS, hMcPres⟩
+
+/-- `sysInvokeSignedC` with 3 accounts where only `ctxInfo` is writable preserves `stackSp`,
+    `slot`, and every byte at `a ≥ lo` outside `[ctxInfo.ownerPtr, ctxInfo.dataPtr + 12096)`. -/
+theorem sysInvoke_mcOnly_frame {ixPtr infosPtr infosLen lo : UInt64} {sM sC : SvmState}
+    {ctxInfo feedInfo lpInfo : CpiAccountInfo}
+    (hInv : (decodeCpiInvocation sM.mem ixPtr infosPtr infosLen 0 0
+      sM.callerProgramId sM.txDataAllocated sM.callerSlotPrivileges).infos = [ctxInfo, feedInfo, lpInfo])
+    (hRO1 : cpiMetaAllowsWrite sM.mem (decodeCpiInvocation sM.mem ixPtr infosPtr infosLen 0 0
+      sM.callerProgramId sM.txDataAllocated sM.callerSlotPrivileges) feedInfo = false)
+    (hRO2 : cpiMetaAllowsWrite sM.mem (decodeCpiInvocation sM.mem ixPtr infosPtr infosLen 0 0
+      sM.callerProgramId sM.txDataAllocated sM.callerSlotPrivileges) lpInfo = false)
+    (hGeo : ctxInfo.ownerPtr.toNat + 32 ≤ ctxInfo.lamportsPtr.toNat ∧
+      ctxInfo.lamportsPtr.toNat + 16 ≤ ctxInfo.dataPtr.toNat ∧ ctxInfo.dataLen = AmmOff.size ∧
+      ctxInfo.infoPtr.toNat + 24 ≤ lo.toNat ∧ ctxInfo.dataPtr.toNat + 12096 < 2 ^ 64)
+    (hCpi : sysInvokeSignedC ixPtr infosPtr infosLen 0 0 sM = .ok 0 sC) :
+    sC.stackSp = sM.stackSp ∧ sC.slot = sM.slot ∧
+    (∀ a : Ptr, lo.toNat ≤ a.toNat →
+      ¬ (ctxInfo.ownerPtr.toNat ≤ a.toNat ∧ a.toNat < ctxInfo.dataPtr.toNat + 12096) →
+      sC.mem a = sM.mem a) := by
+  unfold sysInvokeSignedC at hCpi
+  dsimp only at hCpi
+  split at hCpi
+  · cases hCpi
+  · split at hCpi
+    · cases hCpi
+    · split at hCpi
+      · cases hCpi
+      · split at hCpi
+        · cases hCpi
+        · split at hCpi
+          · cases hCpi
+          · split at hCpi
+            · cases hCpi
+            · split at hCpi
+              · cases hCpi
+              · injection hCpi with _ hEq
+                subst hEq
+                refine ⟨rfl, rfl, fun a hGe hOut => ?_⟩
+                dsimp only
+                rw [hInv]
+                simp only [List.filterMap_cons, List.filterMap_nil, cpiWriteWindowOf,
+                  hRO1, hRO2, Bool.not_false, ite_true]
+                let inv := decodeCpiInvocation sM.mem ixPtr infosPtr infosLen 0 0
+                  sM.callerProgramId sM.txDataAllocated sM.callerSlotPrivileges
+                by_cases hWr : cpiMetaAllowsWrite sM.mem inv ctxInfo = true
+                · simp only [inv, hWr, Bool.not_true, Bool.false_eq_true, ite_false,
+                    List.any_cons, List.any_nil, Bool.or_false, CpiWriteWindow.contains]
+                  have hSub (x y d : UInt64) (hnw : y.toNat + d.toNat < 2 ^ 64)
+                      (hd : x.toNat < y.toNat ∨ y.toNat + d.toNat ≤ x.toNat) : decide (x - y < d) = false := by
+                    rw [decide_eq_false_iff_not, UInt64.lt_iff_toNat_lt, UInt64.toNat_sub]
+                    have hx := x.toNat_lt
+                    have : UInt64.size = 2 ^ 64 := rfl
+                    omega
+                  have hMax (b : Bool) :
+                      (if b = true then cpiWritebackDataLen ctxInfo.dataLen
+                        (memReadU64 (sM.cpiHandler sM.mem inv).2 (ctxInfo.infoPtr + 16)) else 0).toNat ≤ 12096 := by
+                    cases b
+                    · simp only [Bool.false_eq_true, ite_false]
+                      decide
+                    · have hLe := cpiWritebackDataLen_le (origLen := ctxInfo.dataLen)
+                        (newLen := memReadU64 (sM.cpiHandler sM.mem inv).2 (ctxInfo.infoPtr + 16))
+                        (by
+                          rw [hGeo.2.2.1]
+                          decide)
+                      rw [UInt64.le_iff_toNat_le, hGeo.2.2.1] at hLe
+                      simpa only [ite_true, hGeo.2.2.1] using Nat.le_trans hLe
+                        (show (AmmOff.size + MAX_PERMITTED_DATA_INCREASE).toNat ≤ 12096 by decide)
+                  have hLo := lo.toNat_lt
+                  have ⟨h8n, h16n, h32n⟩ : (8 : UInt64).toNat = 8 ∧ (16 : UInt64).toNat = 16 ∧
+                      (32 : UInt64).toNat = 32 := ⟨rfl, rfl, rfl⟩
+                  have h16 : (ctxInfo.infoPtr + 16).toNat = ctxInfo.infoPtr.toNat + 16 :=
+                    u64_add_toNat_noWrap (by omega)
+                  have h8 : (ctxInfo.lamportsPtr + 8).toNat = ctxInfo.lamportsPtr.toNat + 8 :=
+                    u64_add_toNat_noWrap (by omega)
+                  have hMax' := hMax (cpiModeOf sM inv == .committed || memEq32 sM.mem ctxInfo.ownerPtr inv.progKeyPtr)
+                  have h5 := hSub a ctxInfo.dataPtr
+                    (if (cpiModeOf sM inv == .committed || memEq32 sM.mem ctxInfo.ownerPtr inv.progKeyPtr) = true
+                      then cpiWritebackDataLen ctxInfo.dataLen
+                        (memReadU64 (sM.cpiHandler sM.mem inv).2 (ctxInfo.infoPtr + 16)) else 0)
+                    (by omega) (by omega)
+                  simp only [hSub a ctxInfo.lamportsPtr 8 (by omega) (by omega),
+                    hSub a ctxInfo.ownerPtr 32 (by omega) (by omega),
+                    hSub a (ctxInfo.infoPtr + 16) 8 (by omega) (by omega),
+                    hSub a (ctxInfo.lamportsPtr + 8) 8 (by omega) (by omega),
+                    Bool.and_false, Bool.or_false, Bool.false_or]
+                  rw [show decide (a - ctxInfo.dataPtr < _) = false from h5]
+                  simp only [Bool.and_false, Bool.false_eq_true, ite_false]
+                · simp only [inv, Bool.eq_false_iff.mpr hWr, Bool.not_false, ite_true,
+                    List.any_nil, Bool.false_eq_true, ite_false]
 
 end Percolator.Verify.TypedOp23LpGrowTwoTxLink
 
