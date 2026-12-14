@@ -153,7 +153,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Limits:** A delegated matcher can fill its authorized portfolio without another LP signature. Settlement, liquidation, ADL and wind-down have separate rules.
 
-**Proofs:** [Withdrawal](Percolator/Verify/TypedVaultSpecs.lean#L1371) · [Direct trade](Percolator/Verify/TypedTradeAndLiqSpecs.lean#L183) · [Matcher authorization](Percolator/Verify/TypedTradeAndLiqSpecs.lean#L625) · [Account closure](Percolator/Verify/TypedSimpleSpecs.lean#L541).
+**Proofs:** [Withdrawal](Percolator/Verify/TypedVaultSpecs.lean#L1304) · [Direct trade](Percolator/Verify/TypedTradeAndLiqSpecs.lean#L183) · [Matcher authorization](Percolator/Verify/TypedTradeAndLiqSpecs.lean#L625) · [Account closure](Percolator/Verify/TypedSimpleSpecs.lean#L541).
 
 ### 3. Can the market maker change my terms?
 
@@ -251,7 +251,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Limits:** Bad debt consumes buffer cash; an empty buffer can trigger wind-down. Pool shares do not prevent loss. Timing and Core transfer checks still apply.
 
-**Proofs:** [Bad-debt charge](Percolator/Verify/TypedKernelSpecs.lean#L1024) · [Direct withdrawal](Percolator/Verify/TypedVaultSpecs.lean#L1171) · [Payment existence](Percolator/Verify/TypedInsWithdrawPayment.lean#L353) · [Share burn](Percolator/Verify/TypedCorePoolNavComplete.lean#L1455) · [Buffer loss accounting](Percolator/Verify/TypedCorePoolNavComplete.lean#L1396).
+**Proofs:** [Bad-debt charge](Percolator/Verify/TypedKernelSpecs.lean#L1024) · [Direct withdrawal](Percolator/Verify/TypedVaultSpecs.lean#L1109) · [Payment existence](Percolator/Verify/TypedInsWithdrawPayment.lean#L353) · [Share burn](Percolator/Verify/TypedCorePoolNavComplete.lean#L1455) · [Buffer loss accounting](Percolator/Verify/TypedCorePoolNavComplete.lean#L1396).
 
 ### 14b. Can I collect auction proceeds?
 

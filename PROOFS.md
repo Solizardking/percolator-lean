@@ -311,10 +311,10 @@ lake build Percolator.Verify.TypedHygieneCheck   # proofs and namespace audit on
 [t22-3]: Percolator/Verify/TypedSimpleSpecs.lean#L438
   "TypedSimpleSpecs.handleUpdateOracle_spec"
 
-[t22-4]: Percolator/Verify/TypedVaultSpecs.lean#L1263
+[t22-4]: Percolator/Verify/TypedVaultSpecs.lean#L1199
   "TypedVaultSpecs.handleDepositCollateral_spec"
 
-[t22-5]: Percolator/Verify/TypedVaultSpecs.lean#L1371
+[t22-5]: Percolator/Verify/TypedVaultSpecs.lean#L1304
   "TypedVaultSpecs.handleWithdrawCollateral_spec"
 
 [t22-6]: Percolator/Verify/TypedTradeAndLiqSpecs.lean#L183
