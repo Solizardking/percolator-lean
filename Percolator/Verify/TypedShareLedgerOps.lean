@@ -9,6 +9,7 @@ import LeanSVM.Verify.LinkedCpiAuto
 import LeanSVM.Verify.SlotFrameAuto
 import LeanSVM.Verify.OwnerNiAuto
 import LeanSVM.Verify.FrameAuto
+import LeanSVM.Verify.DispatchFrameTactic
 
 /-!
 Additional execution-environment lemmas for compiled share-ledger traces.
@@ -61,29 +62,25 @@ structure CpiAgaveStrict (progId : Pubkey) (h : VerifyCpiHandler) : Prop where
 theorem defaultCpiHandler_external_rejects {mem : UInt64 → UInt8} {inv : CpiInvocation}
     (notToken : ¬ isSplTokenV1Inv mem inv) (notSystem : ¬ isSystemProgInv mem inv) :
     defaultCpiHandler mem inv = (1, mem) := by
-  have systemFalse : memIsZero32 mem inv.progKeyPtr = false :=
-    Bool.eq_false_iff.mpr notSystem
+  have systemFalse : memIsZero32 mem inv.progKeyPtr = false := Bool.eq_false_iff.mpr notSystem
   have tokenFalse : (memReadU64 mem inv.progKeyPtr == CPI.TOKEN_PROG_W0 &&
       memReadU64 mem (inv.progKeyPtr + 8) == CPI.TOKEN_PROG_W1 &&
       memReadU64 mem (inv.progKeyPtr + 16) == CPI.TOKEN_PROG_W2 &&
-      memReadU64 mem (inv.progKeyPtr + 24) == CPI.TOKEN_PROG_W3) = false := by
-    refine Bool.eq_false_iff.mpr fun eq => notToken ?_
-    simp only [Bool.and_eq_true, beq_iff_eq] at eq
-    exact ⟨eq.1.1.1, eq.1.1.2, eq.1.2, eq.2⟩
-  unfold defaultCpiHandler
-  unfold memIsZero32 at systemFalse
+      memReadU64 mem (inv.progKeyPtr + 24) == CPI.TOKEN_PROG_W3) = false :=
+    Bool.eq_false_iff.mpr fun eq => notToken (by
+      simp only [Bool.and_eq_true, beq_iff_eq] at eq
+      exact ⟨eq.1.1.1, eq.1.1.2, eq.1.2, eq.2⟩)
+  simp only [defaultCpiHandler, memIsZero32] at systemFalse ⊢
   simp only [systemFalse, tokenFalse, Bool.false_eq_true, ite_false]
 
 theorem defaultCpiHandler_noSelf {progId : Pubkey}
     (systemDistinct : progId ≠ systemProgId) (tokenDistinct : progId ≠ splTokenProgId) :
     CpiNoSelfCpi progId defaultCpiHandler := by
   intro mem inv mem' run self
-  have notToken : ¬ isSplTokenV1Inv mem inv := by
-    intro token
-    exact tokenDistinct (self.symm.trans ((isSplTokenV1Inv_iff_readPubkey { mem := mem } inv).mp token))
-  have notSystem : ¬ isSystemProgInv mem inv := by
-    intro system
-    exact systemDistinct (self.symm.trans ((isSystemProgInv_iff_readPubkey { mem := mem } inv).mp system))
+  have notToken : ¬ isSplTokenV1Inv mem inv := fun token =>
+    tokenDistinct (self.symm.trans ((isSplTokenV1Inv_iff_readPubkey { mem := mem } inv).mp token))
+  have notSystem : ¬ isSystemProgInv mem inv := fun system =>
+    systemDistinct (self.symm.trans ((isSystemProgInv_iff_readPubkey { mem := mem } inv).mp system))
   rw [defaultCpiHandler_external_rejects notToken notSystem] at run
   exact (by decide : (1 : UInt64) ≠ 0) (Prod.mk.inj run).1
 
@@ -121,18 +118,13 @@ theorem rejectSelfCpi_policy {progId : Pubkey} {h : VerifyCpiHandler}
     CpiPolicyAgave progId (rejectSelfCpi progId h) := by
   apply cpiPolicyAgave_of_external_agreement policy
   · intro mem inv canonical
-    have distinct : cpiTarget mem inv ≠ progId := by
-      intro eq
-      rcases canonical with token | system
-      · have target := (isSplTokenV1Inv_iff_readPubkey { mem := mem } inv).mp token
-        exact tokenDistinct (eq.symm.trans target)
-      · have target := (isSystemProgInv_iff_readPubkey { mem := mem } inv).mp system
-        exact systemDistinct (eq.symm.trans target)
+    have distinct : cpiTarget mem inv ≠ progId := fun eq => canonical.elim
+      (fun t => tokenDistinct (eq.symm.trans ((isSplTokenV1Inv_iff_readPubkey { mem := mem } inv).mp t)))
+      (fun s => systemDistinct (eq.symm.trans ((isSystemProgInv_iff_readPubkey { mem := mem } inv).mp s)))
     simp only [rejectSelfCpi, distinct, ite_false]
   · intro mem inv external
-    have distinct : cpiTarget mem inv ≠ progId := by
-      intro eq
-      exact external ((isProgInv_iff_readPubkey progId { mem := mem } inv).mpr eq)
+    have distinct : cpiTarget mem inv ≠ progId := fun eq =>
+      external ((isProgInv_iff_readPubkey progId { mem := mem } inv).mpr eq)
     simp only [rejectSelfCpi, distinct, ite_false]
 
 theorem rejectSelfCpi_strict {progId : Pubkey} {h : VerifyCpiHandler}
@@ -160,8 +152,7 @@ theorem externalIdentityCpi_policy (progId : Pubkey) : CpiPolicyAgave progId ext
   · intro mem inv canonical
     simp only [externalIdentityCpi, canonical, ite_true]
   · intro mem mem' inv notToken notSystem _ run
-    have external := not_or.mpr ⟨notToken, notSystem⟩
-    simp only [externalIdentityCpi, external, ite_false] at run
+    simp only [externalIdentityCpi, not_or.mpr ⟨notToken, notSystem⟩, ite_false] at run
     have same := (Prod.mk.inj run).2
     subst mem'
     exact ⟨fun _ _ _ _ => rfl, fun _ _ _ _ _ => Nat.le_refl _, fun _ _ _ _ => rfl⟩
@@ -169,8 +160,7 @@ theorem externalIdentityCpi_policy (progId : Pubkey) : CpiPolicyAgave progId ext
 theorem externalIdentityCpi_assignZero (progId : Pubkey) :
     CpiExternalAssignZero progId externalIdentityCpi := by
   intro mem inv mem' notSystem notToken run _ info _ before after
-  have external := not_or.mpr ⟨notToken, notSystem⟩
-  simp only [externalIdentityCpi, external, ite_false, Prod.mk.injEq] at run
+  simp only [externalIdentityCpi, not_or.mpr ⟨notToken, notSystem⟩, ite_false, Prod.mk.injEq] at run
   exact False.elim (before (run.2 ▸ after))
 
 /-- Identity callbacks with self calls rejected also inhabit the strict environment. -/
@@ -311,10 +301,10 @@ theorem ins_compiled_invalid_eq {progId : Pubkey} {c : Chain}
     executeChainTxnWithCpi c progId InsuranceModule.dispatch metas signers ix hCpi = c := by
   have parsed := (serializeTxWithCpi_valid_input_of_bounds c metas signers ix progId hCpi bounds).parseIxOnly_valid
   by_cases short : ix.size = 0
-  · apply compiled_revert (ins_dispatch_short parsed ?_)
-    change UInt64.ofNat ix.size = 0
-    rw [short]
-    rfl
+  · exact compiled_revert (ins_dispatch_short parsed (by
+      change UInt64.ofNat ix.size = 0
+      rw [short]
+      rfl))
   · have read := ChainLiveness.serializeTx_ix_readU8 c metas signers ix progId bounds 0 (by omega)
     simp only [show UInt64.ofNat 0 = 0 from rfl, u64_add_0] at read
     have op : 6 ≤ ((serializeTxWithCpi c metas signers ix progId hCpi).readU8
@@ -350,11 +340,8 @@ theorem ins_cancel_effect {input : Ptr} {s t : SvmState}
         t.readU64 (receipt.dataPtr + InsRecOff.pendingWithdrawShares) = 0) := by
   unfold InsuranceModule.handleCancelWithdraw at run
   svm_symexec run using [ins_clock]
-  refine ⟨receipt, owner, _, progId, hparse, hreq, hreq_2, hreq_3, hreq_4, ?_⟩
-  intro valid
-  constructor
-  · svm_pres_close
-  · svm_pres_close
+  refine ⟨receipt, owner, _, progId, hparse, hreq, hreq_2, hreq_3, hreq_4, fun valid =>
+    ⟨by svm_pres_close, by svm_pres_close⟩⟩
 
 private theorem request_nav_readonly {kind : UInt8} {base : Ptr} {s t : SvmState} {v : UInt64}
     (run : InsuranceModule.requestNav kind base s = .ok v t) : t = s := by
@@ -399,23 +386,20 @@ theorem ins_request_effect {input : Ptr} {kind : UInt8} {s t : SvmState}
   have stackRoom : MathSpecs.StackRoom s 8 := ⟨by omega, stackHi⟩
   svm_symexec run using [ins_clock]
   refine ⟨pool, receipt, owner, mkt, ix, progId, hparse, hreq_1, hreq_6, hreq_7, hreq_8,
-    hreq_9, hreq_4, UInt64.lt_iff_toNat_lt.mp hreq_12, UInt64.le_iff_toNat_le.mp hreq, ?_⟩
-  intro valid
-  constructor
-  · svm_pres_close
-  · have same : t.readU64 (receipt.dataPtr + InsRecOff.pendingWithdrawShares) =
-        s.readU64 (ix.ptr + 1) := by svm_pres_close
-    exact ⟨same ▸ UInt64.le_iff_toNat_le.mp hreq_15, same⟩
+    hreq_9, hreq_4, UInt64.lt_iff_toNat_lt.mp hreq_12, UInt64.le_iff_toNat_le.mp hreq, fun valid => ?_⟩
+  have same : t.readU64 (receipt.dataPtr + InsRecOff.pendingWithdrawShares) =
+      s.readU64 (ix.ptr + 1) := by svm_pres_close
+  exact ⟨by svm_pres_close, same ▸ UInt64.le_iff_toNat_le.mp hreq_15, same⟩
 
 private theorem strict_bundle_exists {progId : Pubkey} {c : Chain}
     {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
     (bounds : AgaveTxBounds c metas signers ix) (n : Nat)
-    (count : n ≤ metas.length)
-    (hNd : ∀ i : Fin n, ((txAccSpecs c metas signers)[i.val]'(by
-      rw [txAccSpecs_length]
-      exact Nat.lt_of_lt_of_le i.isLt count)).isDup = false) :
+    (count : n ≤ (txAccSpecs c metas signers).length)
+    (hNd : ∀ i : Fin n, ((txAccSpecs c metas signers)[i.val]'(
+      Nat.lt_of_lt_of_le i.isLt count)).isDup = false) :
     ∃ b : TxSlotBundle c metas signers ix progId n, ∀ i, b.nonDup i = true :=
-  ⟨{ hB := bounds, hLen := count, hNonDup := fun i _ => hNd i }, fun _ => rfl⟩
+  ⟨{ hB := bounds, hLen := txAccSpecs_length c metas signers ▸ count, hNonDup := fun i _ => hNd i },
+    fun _ => rfl⟩
 
 private theorem strict4_bundle {progId : Pubkey} {c : Chain}
     {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
@@ -428,9 +412,8 @@ private theorem strict4_bundle {progId : Pubkey} {c : Chain}
       (∀ i, b.nonDup i = true) ∧ pool = b.slotPtr 0 ∧ receipt = b.slotPtr 1 ∧ pid = b.progIdPtr := by
   have valid := serializeTxWithCpi_valid_input_of_bounds c metas signers ix progId hCpi bounds
   obtain ⟨_, count, rfl, rfl, _, _, _, rfl, nd0, nd1, nd2, nd3⟩ := valid.parseStrict4_ok parsed
-  obtain ⟨b, nd⟩ := strict_bundle_exists bounds 4 (by simpa only [txAccSpecs_length] using count)
-    (fun i => match i with
-      | ⟨0, _⟩ => nd0 | ⟨1, _⟩ => nd1 | ⟨2, _⟩ => nd2 | ⟨3, _⟩ => nd3)
+  obtain ⟨b, nd⟩ := strict_bundle_exists bounds 4 count
+    (fun i => match i with | ⟨0, _⟩ => nd0 | ⟨1, _⟩ => nd1 | ⟨2, _⟩ => nd2 | ⟨3, _⟩ => nd3)
   exact ⟨b, nd, rfl, rfl, rfl⟩
 
 /-- Closing authenticates an empty receipt, stamps it closed, and transfers only lamports. -/
@@ -451,11 +434,8 @@ theorem ins_close_effect {input : Ptr} {s t : SvmState}
         t.readU32 (receipt.dataPtr + InsRecOff.magic) = MAGIC_CLOSED) := by
   unfold InsuranceModule.handleCloseReceipt at run
   svm_symexec run
-  refine ⟨receipt, owner, _, progId, hparse, hreq, hreq_3, hreq_4, hreq_5, hreq_7, ?_⟩
-  intro valid recSpan ownerSpan ownerDisj recDisj
-  constructor
-  · svm_pres_close
-  · svm_pres_close
+  refine ⟨receipt, owner, _, progId, hparse, hreq, hreq_3, hreq_4, hreq_5, hreq_7,
+    fun valid recSpan ownerSpan ownerDisj recDisj => ⟨by svm_pres_close, by svm_pres_close⟩⟩
 
 private theorem strict2_bundle {progId : Pubkey} {c : Chain}
     {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
@@ -468,7 +448,7 @@ private theorem strict2_bundle {progId : Pubkey} {c : Chain}
       (∀ i, b.nonDup i = true) ∧ receipt = b.slotPtr 0 ∧ owner = b.slotPtr 1 ∧ pid = b.progIdPtr := by
   have valid := serializeTxWithCpi_valid_input_of_bounds c metas signers ix progId hCpi bounds
   obtain ⟨_, count, rfl, rfl, _, rfl, nd0, nd1⟩ := valid.parseStrict2_ok parsed
-  obtain ⟨b, nd⟩ := strict_bundle_exists bounds 2 (by simpa only [txAccSpecs_length] using count)
+  obtain ⟨b, nd⟩ := strict_bundle_exists bounds 2 count
     (fun i => match i with | ⟨0, _⟩ => nd0 | ⟨1, _⟩ => nd1)
   exact ⟨b, nd, rfl, rfl, rfl⟩
 
@@ -499,11 +479,12 @@ private theorem ins_rec_unpack_slot {progId : Pubkey} {c : Chain}
   have lenPre : b.sPre.readU64 (b.slotPtr j.val + ABI.accDataLenOffset) = InsRecOff.size :=
     (SlotFrameAuto.readCpi SvmState.readU64 b (b.slotPtr j.val + ABI.accDataLenOffset)).symm.trans len
   obtain ⟨a, old, ao, size, am, span⟩ := b.unpack_owned_magic_slot nd (by decide) own lenPre mag
-  have wr : metaIsWritable metas (b.key j) = true := by
-    have wg : b.sPre.readU8 (b.slotPtr j.val + ABI.accIsWritableOffset) ≠ 0 :=
-      (SlotFrameAuto.readCpi SvmState.readU8 b (b.slotPtr j.val + ABI.accIsWritableOffset)).symm ▸
-        writableGuard
-    exact (b.slot_info nd).2.2.2.2.2.2.2.2.1.mp wg
+  have wrPre : b.sPre.readU8 (b.slotPtr j.val + ABI.accIsWritableOffset) ≠ 0 := by
+    rw [← SlotFrameAuto.readCpi SvmState.readU8 b (b.slotPtr j.val + ABI.accIsWritableOffset)
+      (hCpi := hCpi)]
+    exact writableGuard
+  have wr : metaIsWritable metas (b.key j) = true :=
+    (b.slot_info nd).2.2.2.2.2.2.2.2.1.mp wrPre
   exact ⟨a, old, ao, size, am, span, AgaveAuto.acctOrEmpty_eq_of_lookup old, wr⟩
 
 private theorem cpi_stackRoom {c : Chain} {metas : List TxAccMeta} {signers : List Pubkey}
@@ -525,9 +506,7 @@ private theorem slot_pfx_span {c : Chain} {metas : List TxAccMeta} {signers : Li
     {i : Fin n} (nd : b.nonDup i = true) (w : UInt64)
     (h : w.toNat ≤ 88 + ABI.maxPermittedDataIncrease.toNat) :
     SpanValid (b.slotPtr i.val) w :=
-  FrameAuto.slot_spanValid (FrameAuto.slot_base_span (b := b) (i := i) (by
-    unfold FrameAuto.slotSize
-    omega)) nd
+  FrameAuto.slot_spanValid (SlotFrameAuto.slotPrefix nd h) nd
 
 private theorem insRec_field_disj {base o w : Ptr} (span : SpanValid base InsRecOff.size)
     (ho : o.toNat + w.toNat ≤ 88) :
@@ -589,23 +568,18 @@ private theorem ins_pending_commit_core {progId : Pubkey} {c : Chain}
     AgaveAuto.accountFrame_of_avoid b.hB rfl dataFrame (AgaveAuto.SlotsAvoid.of_dirtyDataSlots
       fun i hi => congrArg b.key (Fin.ext (List.mem_singleton.mp hi))),
     ?_, span⟩
-  · have mag0 : b.sPre.readU32 (b.dataPtr j.val + 0) = MAGIC_INS_RECPT := by
-      simpa only [InsRecOff.magic, u64_add_0, TxSlotBundle.dataPtr] using
-        (SlotFrameAuto.readCpi SvmState.readU32 b (b.dataPtr j.val + InsRecOff.magic)).symm.trans magic
-    exact (read32 0 (size ▸ by decide)).trans
-      (((hFrame.readU32_outside span (by decide) (insRec_field_disj span (by decide))).trans
-        (SlotFrameAuto.readCpi SvmState.readU32 b (b.dataPtr j.val + 0))).trans (mag0.trans am.symm))
+  · exact (read32 0 (size ▸ by decide)).trans
+      ((hFrame.readU32_outside span (by decide) (insRec_field_disj span (by decide))).trans
+        (magic.trans am.symm))
   · rw [readKey _ (size ▸ by decide), UInt64.ofNat_toNat,
-      (hFrame.readPubkey_outside span (by decide) (insRec_field_disj span (by decide))).trans
-        (SlotFrameAuto.readCpi readPubkey b (b.dataPtr j.val + InsRecOff.pool))]
-    exact preKey
+      hFrame.readPubkey_outside span (by decide) (insRec_field_disj span (by decide))]
+    exact (SlotFrameAuto.readCpi readPubkey b (b.dataPtr j.val + InsRecOff.pool)
+      (hCpi := hCpi)).trans preKey
   · rw [read64 _ (size ▸ by decide), UInt64.ofNat_toNat,
-      (hFrame.readU64_outside span (by decide) (insRec_field_disj span (by decide))).trans
-        (SlotFrameAuto.readCpi SvmState.readU64 b (b.dataPtr j.val + InsRecOff.shares))]
-    exact preShares
-  · simp only [TxSlotBundle.key, TxSlotBundle.accMeta]
-    rw [List.getElem?_eq_getElem hJ]
-    rfl
+      hFrame.readU64_outside span (by decide) (insRec_field_disj span (by decide))]
+    exact (SlotFrameAuto.readCpi SvmState.readU64 b (b.dataPtr j.val + InsRecOff.shares)
+      (hCpi := hCpi)).trans preShares
+  · simp only [TxSlotBundle.key, TxSlotBundle.accMeta, List.getElem?_eq_getElem hJ, Option.map_some]
 
 /-- The chain-level effect of a successful cancellation, including accounts absent from the metas. -/
 theorem ins_cancel_commit_effect {progId : Pubkey} {c : Chain}
@@ -693,24 +667,23 @@ theorem ins_request_commit_effect {progId : Pubkey} {c : Chain}
     exact slot_delay b (nd 0)
       ((SlotFrameAuto.readCpi SvmState.readU64 b (b.slotPtr 0 + ABI.accDataLenOffset)) ▸ poolLen)
       ((SlotFrameAuto.readCpi SvmState.readU64 b (b.dataPtr 0 + InsPoolOff.withdrawDelaySlots)) ▸ delay)
-  refine ⟨b.key 1, a, a', old, post, ao, size, am, ownerEq, sizeEq, mEq, pEq, sEq,
-    by
-      rw [pendEq, preShares]
-      simp only [TxSlotBundle.dataPtr, Fin.val_one]
-      rw [← SlotFrameAuto.readCpi SvmState.readU64 b
-        (AccountView.dataPtr (b.slotPtr 1) + InsRecOff.shares) (hCpi := hCpi)]
-      exact pending,
+  refine ⟨b.key 1, a, a', old, post, ao, size, am, ownerEq, sizeEq, mEq, pEq, sEq, ?_,
     delayChain, accFrame, metaKey, ?_⟩
-  rw [pendEq]
-  change t.readU64 (AccountView.dataPtr (b.slotPtr 1) + InsRecOff.pendingWithdrawShares) = _
-  rw [exactPending]
-  obtain ⟨_, _, _, _, _, _, sliceEq, _⟩ :=
-    (serializeTxWithCpi_valid_input_of_bounds c metas signers ix progId hCpi bounds).parseStrict4_ok parsed
-  rw [sliceEq] at ixLength ⊢
-  change 9 ≤ (UInt64.ofNat ix.size).toNat at ixLength
-  rw [UInt64.toNat_ofNat'] at ixLength
-  exact serializeTx_ix_readU64 bounds (AccMemUnchanged.refl _ _ _) (off := 1)
-    (Nat.le_trans ixLength (Nat.mod_le _ _))
+  · rw [pendEq, preShares]
+    simp only [TxSlotBundle.dataPtr, Fin.val_one]
+    rw [← SlotFrameAuto.readCpi SvmState.readU64 b
+      (AccountView.dataPtr (b.slotPtr 1) + InsRecOff.shares) (hCpi := hCpi)]
+    exact pending
+  · rw [pendEq]
+    change t.readU64 (AccountView.dataPtr (b.slotPtr 1) + InsRecOff.pendingWithdrawShares) = _
+    rw [exactPending]
+    obtain ⟨_, _, _, _, _, _, sliceEq, _⟩ :=
+      (serializeTxWithCpi_valid_input_of_bounds c metas signers ix progId hCpi bounds).parseStrict4_ok parsed
+    rw [sliceEq] at ixLength ⊢
+    change 9 ≤ (UInt64.ofNat ix.size).toNat at ixLength
+    rw [UInt64.toNat_ofNat'] at ixLength
+    exact serializeTx_ix_readU64 bounds (AccMemUnchanged.refl _ _ _) (off := 1)
+      (Nat.le_trans ixLength (Nat.mod_le _ _))
 
 /-- Successful close commits a retired receipt and frames every other account's owner and data. -/
 theorem ins_close_commit_effect {progId : Pubkey} {c : Chain}
@@ -822,8 +795,7 @@ theorem receipt_bound_frame {layout : ReceiptLayout} {progId pool k : Pubkey} {c
       omega
     | some a =>
       obtain ⟨d, hd, owner, data⟩ := present a old
-      have eq := Option.some.inj (hb.symm.trans hd)
-      subst d
+      cases Option.some.inj (hb.symm.trans hd)
       exact ⟨a, old, owner ▸ bo, data ▸ bs, data ▸ bm, data ▸ bv⟩
   · rintro ⟨a, ha, ao, az, am, av⟩
     obtain ⟨b, hb, bo, bd⟩ := present a ha
@@ -868,31 +840,18 @@ private theorem insLedger_of_frame {progId pool rec : Pubkey} {c c' : Chain}
     congrArg (fun d => (byteArrayReadU64 d InsPoolOff.totalShares.toNat).toNat) poolData
   have delay : insDelayOf c' pool = insDelayOf c pool :=
     congrArg (fun d => (byteArrayReadU64 d InsPoolOff.withdrawDelaySlots.toNat).toNat) poolData
-  have cleanData (k : Pubkey) (hk : k ∈ keys') (clean : k ≠ rec) :
-      (c'.acctOrEmpty k).data = (c.acctOrEmpty k).data := by
+  have cleanPend (k : Pubkey) (hk : k ∈ keys') (clean : k ≠ rec) :
+      insPendingOf c' k = insPendingOf c k := by
     obtain ⟨b, hb, _⟩ := inv.receipts.sound k (hSub k hk)
     obtain ⟨d, hd, _, eq, _⟩ := frame.present k b clean hb
-    exact OwnerNiAuto.acctOrEmpty_data_eq_of_lookup hb hd eq
-  have cleanPend (k : Pubkey) (hk : k ∈ keys') (clean : k ≠ rec) :
-      insPendingOf c' k = insPendingOf c k :=
-    congrArg (fun d => (byteArrayReadU64 d InsRecOff.pendingWithdrawShares.toNat).toNat)
-      (cleanData k hk clean)
-  refine ⟨hRecs, ⟨pb, hpb⟩, ?_, ⟨pb, hpb, pbo.trans po, pbd ▸ ps, pbd ▸ pm⟩, ?_, ?_, ?_, ?_⟩
-  · rw [AgaveAuto.acctOrEmpty_eq_of_lookup hpb, pbo, po]
-  · rw [total, hSum]
-    exact inv.totalShares_eq
-  · rw [total]
-    exact inv.phase
-  · intro k hk
-    by_cases eq : k = rec
-    · exact eq ▸ hPendRec (eq ▸ hk)
-    · rw [cleanPend k hk eq, ins_shares_eq_clean inv frame (hSub k hk) eq]
-      exact inv.pending_le k (hSub k hk)
-  · intro k hk hn
-    rw [delay]
-    by_cases eq : k = rec
-    · exact hDelayRec (eq ▸ hk) (eq ▸ hn)
-    · exact inv.pending_delay k (hSub k hk) ((cleanPend k hk eq) ▸ hn)
+    exact congrArg (fun x => (byteArrayReadU64 x InsRecOff.pendingWithdrawShares.toNat).toNat)
+      (OwnerNiAuto.acctOrEmpty_data_eq_of_lookup hb hd eq)
+  refine ⟨hRecs, ⟨pb, hpb⟩, (AgaveAuto.acctOrEmpty_eq_of_lookup hpb).symm ▸ pbo.trans po,
+    ⟨pb, hpb, pbo.trans po, pbd ▸ ps, pbd ▸ pm⟩, total ▸ hSum ▸ inv.totalShares_eq, total ▸ inv.phase,
+    fun k hk => if eq : k = rec then eq ▸ hPendRec (eq ▸ hk) else
+      (cleanPend k hk eq).symm ▸ (ins_shares_eq_clean inv frame (hSub k hk) eq).symm ▸ inv.pending_le k (hSub k hk),
+    fun k hk hn => delay.symm ▸ if eq : k = rec then hDelayRec (eq ▸ hk) (eq ▸ hn) else
+      inv.pending_delay k (hSub k hk) ((cleanPend k hk eq) ▸ hn)⟩
 
 /-- Changing only a receipt's timers and clearing its queue preserves every pool's ledger. -/
 theorem ins_queue_ledger {progId pool rec : Pubkey} {c c' : Chain} {keys : List Pubkey} {dead : Nat}
@@ -921,22 +880,21 @@ theorem ins_queue_ledger {progId pool rec : Pubkey} {c c' : Chain} {keys : List 
         exact ⟨a, old, owner, size, magic, bindingEq.symm.trans binding⟩
       · rintro ⟨b, hb, _, _, _, binding⟩
         cases Option.some.inj (old.symm.trans hb)
-        exact ⟨a', post, ownerEq.trans owner, sizeEq.trans size, magicEq.trans magic,
-          bindingEq.trans binding⟩
+        exact ⟨a', post, ownerEq.trans owner, sizeEq.trans size, magicEq.trans magic, bindingEq.trans binding⟩
     · exact clean_receipt_iff (by decide : 0 < insReceiptLayout.size) frame eq
   have shares (k : Pubkey) (hk : k ∈ keys) : insSharesOf c' k = insSharesOf c k := by
     by_cases eq : k = rec
     · subst k
-      unfold insSharesOf
-      rw [AgaveAuto.acctOrEmpty_eq_of_lookup old, AgaveAuto.acctOrEmpty_eq_of_lookup post, sharesEq]
+      simp only [insSharesOf, AgaveAuto.acctOrEmpty_eq_of_lookup old,
+        AgaveAuto.acctOrEmpty_eq_of_lookup post, sharesEq]
     · exact ins_shares_eq_clean inv frame hk eq
   refine insLedger_of_frame inv frame different
     ⟨inv.receipts.nodup, fun k hk => (equiv k).mpr (inv.receipts.sound k hk),
       fun k hk => inv.receipts.complete k ((equiv k).mp hk)⟩
-    (fun _ hk => hk) (sumMap_congr shares) ?_ delayPositive
-  intro _
-  simpa only [insPendingOf, insSharesOf, AgaveAuto.acctOrEmpty_eq_of_lookup old,
-    AgaveAuto.acctOrEmpty_eq_of_lookup post, sharesEq] using pending
+    (fun _ hk => hk) (sumMap_congr shares) (fun _ => by
+      simpa only [insPendingOf, insSharesOf, AgaveAuto.acctOrEmpty_eq_of_lookup old,
+        AgaveAuto.acctOrEmpty_eq_of_lookup post, sharesEq] using pending)
+    delayPositive
 
 /-- Changing only a receipt's timers and clearing its queue preserves every pool's ledger. -/
 theorem ins_cancel_ledger {progId pool rec : Pubkey} {c c' : Chain} {keys : List Pubkey} {dead : Nat}
@@ -952,13 +910,11 @@ theorem ins_cancel_ledger {progId pool rec : Pubkey} {c c' : Chain} {keys : List
     (pending : byteArrayReadU64 a'.data InsRecOff.pendingWithdrawShares.toNat = 0)
     (frame : AgaveAuto.AccountFrame c c' (fun k => k = rec))
     (inv : InsShareLedgerInv progId pool keys dead c) :
-    InsShareLedgerInv progId pool keys dead c' := by
-  refine ins_queue_ledger old post owner size magic ownerEq sizeEq magicEq bindingEq sharesEq
-    (pending ▸ Nat.zero_le _) ?_ frame inv
-  intro _ nonzero
-  exact absurd (by
-    simp only [insPendingOf, AgaveAuto.acctOrEmpty_eq_of_lookup post, pending]
-    rfl) nonzero
+    InsShareLedgerInv progId pool keys dead c' :=
+  ins_queue_ledger old post owner size magic ownerEq sizeEq magicEq bindingEq sharesEq
+    (pending ▸ Nat.zero_le _) (fun _ nonzero => absurd (by
+      simp only [insPendingOf, AgaveAuto.acctOrEmpty_eq_of_lookup post, pending]
+      rfl) nonzero) frame inv
 
 private theorem ins_seed_frame {s t : SvmState} {buf mk cd dl : Ptr} {bump : UInt8} {tag : UInt64}
     (valid : buf.toNat + 176 ≤ 2 ^ 64)
@@ -978,7 +934,7 @@ private theorem ins_seed_frame {s t : SvmState} {buf mk cd dl : Ptr} {bump : UIn
 
 private theorem ins_sys_cpi_core {progId : Pubkey} {system pool : AccountView}
     {mk cd dl : Ptr} (buf : Ptr) {bump : UInt8} {tag dLen : UInt64} (frameSz seedOff : UInt64)
-    {opCode : UInt32} {poolSz : UInt64} {s s₄ s₅ s₆ s₇ s₈ t : SvmState}
+    {opCode : UInt32} {poolSz : UInt64} {s s₄ t : SvmState}
     (policy : CpiPolicyAgave progId s.cpiHandler)
     (poolMem : SpanValid pool poolSz) (poolSzGe : 88 ≤ poolSz.toNat)
     (sysMem : SpanValid system 88) (sysId : accKey s system = systemProgId)
@@ -987,14 +943,14 @@ private theorem ins_sys_cpi_core {progId : Pubkey} {system pool : AccountView}
     (bufHi : buf.toNat + frameSz.toNat ≤ STACK_MEM_HI.toNat)
     (seedFit : 124 ≤ seedOff.toNat ∧ seedOff.toNat + 176 ≤ frameSz.toNat)
     (op4 : s₄.readU32 (buf + 112) = opCode)
-    (h5 : CPI.writeMeta (buf + 40) pool 1 1 s₄ = .ok () s₅)
-    (h6 : CPI.writeAccountInfo (buf + 56) pool s₅ = .ok () s₆)
-    (h7 : CPI.writeInstruction buf system.keyPtr (buf + 40) 1 (buf + 112) dLen s₆ = .ok () s₇)
-    (h8 : InsuranceModule.writeInsPoolPdaSeedsD (buf + seedOff) mk cd dl bump tag s₇ = .ok () s₈)
     (run : (do
+      CPI.writeMeta (buf + 40) pool 1 1
+      CPI.writeAccountInfo (buf + 56) pool
+      CPI.writeInstruction buf system.keyPtr (buf + 40) 1 (buf + 112) dLen
+      InsuranceModule.writeInsPoolPdaSeedsD (buf + seedOff) mk cd dl bump tag
       let rc ← sysInvokeSignedC buf (buf + 56) 1 (buf + seedOff + 80) 1
-      SolanaM.require (rc == 0) rc) s₈ = .ok () t) :
-    ∃ (proposed : Ptr → UInt8),
+      SolanaM.require (rc == 0) rc) s₄ = .ok () t) :
+    ∃ (s₈ : SvmState) (proposed : Ptr → UInt8),
       let inv := decodeCpiInvocation s₈.mem buf (buf + 56) 1 (buf + seedOff + 80) 1
         s₈.callerProgramId s₈.txDataAllocated s₈.callerSlotPrivileges
       MemStackOr s s₈ (fun _ => False) ∧
@@ -1008,6 +964,10 @@ private theorem ins_sys_cpi_core {progId : Pubkey} {system pool : AccountView}
         then proposed x else s₈.mem x) ∧
       t.stackSp = buf ∧ t.cpiHandler = s.cpiHandler := by
   have stackMax : STACK_MEM_HI.toNat < 2 ^ 64 := by decide
+  obtain ⟨⟨⟩, s₅, h5, run⟩ := (bind_ok_iff ..).mp run
+  obtain ⟨⟨⟩, s₆, h6, run⟩ := (bind_ok_iff ..).mp run
+  obtain ⟨⟨⟩, s₇, h7, run⟩ := (bind_ok_iff ..).mp run
+  obtain ⟨⟨⟩, s₈, h8, run⟩ := (bind_ok_iff ..).mp run
   obtain ⟨sp5, hc5, _, _, _, _, _, fr5⟩ := writeMeta_ok_spec _ _ _ _ _ _ (by svm_frame_arith) h5
   obtain ⟨sp6, hc6, _, _, _, _, _, _, _, _, _, fr6⟩ :=
     writeAccountInfo_ok_spec _ _ _ _ (by svm_frame_arith) h6
@@ -1026,26 +986,27 @@ private theorem ins_sys_cpi_core {progId : Pubkey} {system pool : AccountView}
     (.of_inAccMem (n := poolSz.toNat) ⟨poolMem.1, poolMem.2⟩ poolSzGe)
     (fun x hx => (by svm_frame_close : memEqOutside s₅.mem s.mem (fun x => x.toNat < STACK_MEM_HI.toNat))
       x (Nat.not_lt.mpr hx))
-  have infos := CpiInvokeAuto.infoCons (u := s₈) h6 (by svm_frame_arith) (by svm_frame_close)
-    orig (n := 0) rfl
+  have infos := CpiInvokeAuto.infoCons (u := s₈) h6 (by svm_frame_arith) (by svm_frame_close) orig (n := 0) rfl
   obtain ⟨rc, u, invoke, guard⟩ := (bind_ok_iff ..).mp run
   obtain ⟨rcZero, rfl⟩ := (require_ok_iff ..).mp guard
   have invoke0 := (beq_iff_eq.mp rcZero) ▸ invoke
   let inv := decodeCpiInvocation s₈.mem buf (buf + 56) 1 (buf + seedOff + 80) 1
     s₈.callerProgramId s₈.txDataAllocated s₈.callerSlotPrivileges
-  have prog : inv.progKeyPtr = system.keyPtr :=
-    (show s₈.readU64 buf = s₇.readU64 buf by svm_frame_close).trans pk7
   have dataPtr : inv.dataPtr = buf + 112 :=
     (show s₈.readU64 (buf + 24) = s₇.readU64 (buf + 24) by svm_frame_close).trans dp7
   have systemKey : readPubkey s₈ system.keyPtr = systemProgId :=
     (prep.readPubkey_outside sysMem (by decide) (fun _ _ h => h)).trans sysId
+  have invProgKey : readPubkey s₈ inv.progKeyPtr = systemProgId := by
+    have pkEq : s₈.readU64 buf = system.keyPtr :=
+      (show s₈.readU64 buf = s₇.readU64 buf by svm_frame_close).trans pk7
+    simpa only [inv, decodeCpiInvocation, memReadU64_eq_readU64, pkEq] using systemKey
   have systemInv : isSystemProgInv s₈.mem inv :=
-    (isSystemProgInv_iff_readPubkey s₈ inv).mpr (prog ▸ systemKey)
+    (isSystemProgInv_iff_readPubkey s₈ inv).mpr invProgKey
   have handler : s₈.cpiHandler = s.cpiHandler := by rw [hc8, hc7, hc6, hc5, hc4]
   obtain ⟨_, _, _, proposed, callback, _, _, _, _, writeback, _⟩ :=
     sysInvokeSignedC_ok0_elim _ _ _ _ _ _ _ invoke0
   have metadata := sysInvokeSignedC_preserves_caller_meta _ _ _ _ _ _ _ _ invoke0
-  refine ⟨proposed, prep, systemInv, ?_, ?_,
+  refine ⟨s₈, proposed, prep, systemInv, ?_, ?_,
     (show s₈.readU64 (buf + 32) = s₇.readU64 (buf + 32) by svm_frame_close).trans dl7,
     infos, (policy.1 _ _ (Or.inr systemInv)).symm.trans (handler ▸ callback), writeback, ?_,
     metadata.2.2.2.2.2.2.2.2.trans handler⟩
@@ -1063,12 +1024,17 @@ private theorem writeback_memStackOr {s8 t : SvmState} {proposed : Ptr → UInt8
       then proposed x else s8.mem x)
     (proposalFrame : memEqOutside proposed s8.mem W')
     (hSub : ∀ x, ¬ (x.toNat < STACK_MEM_HI.toNat ∨ W x) → ¬ W' x) :
-    MemStackOr s8 t W := by
-  intro x hx
+    MemStackOr s8 t W := fun x hx => by
   rw [writeback x]
   split
   · exact proposalFrame x (hSub x hx)
   · rfl
+
+private theorem bufHi_sub {p stk k : Ptr} (hk : k.toNat ≤ stk.toNat)
+    (hi : stk.toNat ≤ STACK_MEM_HI.toNat) (hp : p = stk - k) :
+    p.toNat + k.toNat ≤ STACK_MEM_HI.toNat := by
+  rw [hp, u64_sub_toNat_noWrap hk]
+  omega
 
 private theorem ins_allocate_frame {progId : Pubkey} {system pool : AccountView}
     {mk cd : Ptr} {delay : UInt64} {bump : UInt8} {tag : UInt64} {s t : SvmState}
@@ -1085,11 +1051,6 @@ private theorem ins_allocate_frame {progId : Pubkey} {system pool : AccountView}
   have poolHi : pool.toNat + 256 < 2 ^ 64 := poolMem.2
   unfold InsuranceModule.systemAllocateInsPoolSigned at run
   svm_symexec run 4
-  have bufHi : buf.toNat + 312 ≤ STACK_MEM_HI.toNat := by
-    have h312 : (312 : UInt64).toNat = 312 := rfl
-    have hRoom : (312 : UInt64).toNat ≤ s.stackSp.toNat := h312 ▸ room.1
-    rw [hbuf, u64_sub_toNat_noWrap hRoom, h312]
-    omega
   have sp4 : s₄.stackSp = buf := by
     rw [hs₄, hs₃, hs₂, hs₁]
     rfl
@@ -1099,20 +1060,14 @@ private theorem ins_allocate_frame {progId : Pubkey} {system pool : AccountView}
   simp only [u64_add_0] at hs₃
   have op4 : s₄.readU32 (buf + 112) = 8 := by svm_frame_close
   have space4 : s₄.readU64 (buf + 112 + 4) = InsPoolOff.size := by svm_frame_close
-  obtain ⟨⟨⟩, s5, h5, run⟩ := (bind_ok_iff ..).mp run
-  obtain ⟨⟨⟩, s6, h6, run⟩ := (bind_ok_iff ..).mp run
-  obtain ⟨⟨⟩, s7, h7, run⟩ := (bind_ok_iff ..).mp run
-  obtain ⟨⟨⟩, s8, h8, run⟩ := (bind_ok_iff ..).mp run
-  obtain ⟨proposed, prep, systemInv, op, space, dataLen, infos, canonical, writeback, spEq, hcEq⟩ :=
+  obtain ⟨s8, proposed, prep, systemInv, op, space, dataLen, infos, canonical, writeback, spEq, hcEq⟩ :=
     ins_sys_cpi_core buf 312 128 policy poolMem (by decide) sysMem sysId (by svm_pres_close) sp4 hc4
-      bufHi ⟨by decide, by decide⟩ op4 h5 h6 h7 h8 run
+      (bufHi_sub (by exact room.1) room.2 hbuf) ⟨by decide, by decide⟩ op4 run
   rw [space4] at space
   obtain ⟨_, _, _, _, _, _, _, proposalFrame⟩ := defaultCpiHandler_systemAllocate_frame_ok
-    s8.mem proposed _ _ [] systemInv
-    (by
+    s8.mem proposed _ _ [] systemInv (by
       rw [dataLen]
-      decide)
-    op infos
+      decide) op infos
     (by
       change (buf + 56 + 16).toNat + 8 ≤ 2 ^ 64
       svm_frame_arith)
@@ -1157,11 +1112,6 @@ private theorem ins_assign_frame {progId : Pubkey} {system pool : AccountView}
   have stackMax : STACK_MEM_HI.toNat < 2 ^ 64 := by decide
   unfold InsuranceModule.systemAssignInsPoolSigned at run
   svm_symexec run 4
-  have bufHi : buf.toNat + 336 ≤ STACK_MEM_HI.toNat := by
-    have h336 : (336 : UInt64).toNat = 336 := rfl
-    have hRoom : (336 : UInt64).toNat ≤ s.stackSp.toNat := h336 ▸ room.1
-    rw [hbuf, u64_sub_toNat_noWrap hRoom, h336]
-    omega
   have sp4 : s₄.stackSp = buf := by
     rw [PeelFrameAuto.pubkeyCopy_stackSp hcopy, hs₃, hs₂, hs₁]
     rfl
@@ -1173,18 +1123,13 @@ private theorem ins_assign_frame {progId : Pubkey} {system pool : AccountView}
     rfl
   simp only [u64_add_0] at hs₃
   have op4 : s₄.readU32 (buf + 112) = 1 := by svm_frame_close
-  obtain ⟨⟨⟩, s5, h5, run⟩ := (bind_ok_iff ..).mp run
-  obtain ⟨⟨⟩, s6, h6, run⟩ := (bind_ok_iff ..).mp run
-  obtain ⟨⟨⟩, s7, h7, run⟩ := (bind_ok_iff ..).mp run
-  obtain ⟨⟨⟩, s8, h8, run⟩ := (bind_ok_iff ..).mp run
-  obtain ⟨proposed, prep, systemInv, op, _, dataLen, infos, canonical, writeback, spEq, hcEq⟩ :=
+  obtain ⟨s8, proposed, prep, systemInv, op, _, dataLen, infos, canonical, writeback, spEq, hcEq⟩ :=
     ins_sys_cpi_core buf 336 152 policy poolMem (by decide) sysMem sysId (by svm_pres_close) sp4 hc4
-      bufHi ⟨by decide, by decide⟩ op4 h5 h6 h7 h8 run
+      (bufHi_sub (by exact room.1) room.2 hbuf) ⟨by decide, by decide⟩ op4 run
   have assigned := defaultCpiHandler_systemAssign_exact_ok s8.mem proposed _ _ [] systemInv
     (by
       rw [dataLen]
-      decide)
-    op infos canonical
+      decide) op infos canonical
   have proposalFrame : memEqOutside proposed s8.mem (inSpanNat pool.ownerPtr 32) := by
     rcases assigned with same | changed
     · rw [same.2]
@@ -1201,7 +1146,7 @@ private theorem optional_u64 {β : Type} {s t : SvmState} {cond : Prop} [Decidab
     ∃ v, f v s = .ok r t := by
   by_cases hc : cond
   · simp only [hc, ite_true] at run
-    exact ⟨_, (SvmPeel.bind_loadU64_ok run)⟩
+    exact ⟨_, SvmPeel.bind_loadU64_ok run⟩
   · exact ⟨0, by simpa only [hc, ite_false, pure_bind] using run⟩
 
 private theorem optional_u8 {β : Type} {s t : SvmState} {cond : Prop} [Decidable cond]
@@ -1210,7 +1155,7 @@ private theorem optional_u8 {β : Type} {s t : SvmState} {cond : Prop} [Decidabl
     ∃ v, f v s = .ok r t := by
   by_cases hc : cond
   · simp only [hc, ite_true] at run
-    exact ⟨_, (SvmPeel.bind_loadU8_ok run)⟩
+    exact ⟨_, SvmPeel.bind_loadU8_ok run⟩
   · exact ⟨0, by simpa only [hc, ite_false, pure_bind] using run⟩
 
 private def ins_fill (pool market dex mint core : AccountView) (bump kind : UInt8)
@@ -1252,7 +1197,7 @@ private theorem strict7_bundle {progId : Pubkey} {c : Chain}
   have valid := serializeTxWithCpi_valid_input_of_bounds c metas signers ix progId hCpi bounds
   obtain ⟨_, count, rfl, rfl, _, _, _, _, rfl, _, _, nd0, nd1, nd2, nd3, nd4, nd5, nd6⟩ :=
     valid.parseStrict7_ok parsed
-  obtain ⟨b, nd⟩ := strict_bundle_exists bounds 7 (by simpa only [txAccSpecs_length] using count)
+  obtain ⟨b, nd⟩ := strict_bundle_exists bounds 7 count
     (fun i => match i with
       | ⟨0, _⟩ => nd0 | ⟨1, _⟩ => nd1 | ⟨2, _⟩ => nd2 | ⟨3, _⟩ => nd3
       | ⟨4, _⟩ => nd4 | ⟨5, _⟩ => nd5 | ⟨6, _⟩ => nd6)
@@ -1266,11 +1211,10 @@ private theorem init_key_frame {progId : Pubkey} {c : Chain}
   have kept := (b.slot_unchanged_of_memStackOr fr (nd 6) (by decide)).1
   have valid := (b.slot_spanValid (nd 6)).2
   have sz := (b.slot_info (nd 6)).2.1
-  have read := kept.readPubkey valid (off := ABI.accKeyOffset) (by
+  exact (kept.readPubkey valid (off := ABI.accKeyOffset) (by
     change 8 + 32 ≤ (UInt64.ofNat (88 + (b.acct 6).data.size)).toNat
     rw [UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by omega)]
-    omega)
-  exact read.symm
+    omega)).symm
 
 private theorem stackRoom_sub {s u : SvmState} {need k next : Nat}
     (room : MathSpecs.StackRoom s need) (hsp : u.stackSp = s.stackSp - UInt64.ofNat k)
@@ -1341,8 +1285,8 @@ private theorem ins_init_commit_effect {progId trackedPool : Pubkey} {c : Chain}
   have dSz : (168 : UInt64).toNat ≤ (b.acct 0).data.size + ABI.maxPermittedDataIncrease.toNat := by
     change 168 ≤ _ + 10240
     omega
-  have poolData : SpanValid (b.dataPtr 0) InsPoolOff.size :=
-    FrameAuto.slot_spanValid (FrameAuto.slot_data_span (b := b) (i := 0) (nd 0) dSz) (nd 0)
+  have wDat0 := FrameAuto.slot_data_span (b := b) (i := 0) (nd 0) dSz
+  have poolData : SpanValid (b.dataPtr 0) InsPoolOff.size := FrameAuto.slot_spanValid wDat0 (nd 0)
   let W := fun x => b.inDirtySlots [0] x ∨ inSpan (b.slotPtr 1 + ABI.accLamportsOffset) 8 x
   have inSlot {i : Fin 7} (p w : UInt64) (fit : FrameAuto.WithinSlot b i p w) {x : Ptr} (hx : inSpan p w x) :
       b.inDirtySlots [i.val] x :=
@@ -1372,8 +1316,6 @@ private theorem ins_init_commit_effect {progId trackedPool : Pubkey} {c : Chain}
   have sysTop := (init_key_frame b nd (topW.weaken fun _ h => to01 h)).trans sysId
   obtain ⟨allocFrame, allocSp, allocHandler⟩ := ins_allocate_frame (topHandler ▸ policy)
     ⟨Nat.le_trans (by decide) topRoom.1, topRoom.2⟩ poolMem (header 6) sysTop allocate
-  have wDat0 : FrameAuto.WithinSlot b 0 (b.dataPtr 0) InsPoolOff.size :=
-    FrameAuto.slot_data_span (b := b) (i := 0) (nd 0) dSz
   have sAlloc := topW.trans_same (allocFrame.weaken fun _ hit =>
     Or.inl (hit.elim
       (inSlot (b.slotPtr 0 + ABI.accDataLenOffset) 8 (within_slot_hdr b (nd 0) ABI.accDataLenOffset 8 (by decide)))
@@ -1390,10 +1332,12 @@ private theorem ins_init_commit_effect {progId trackedPool : Pubkey} {c : Chain}
     (AgaveAuto.SlotsAvoid.of_dirtySlots (b := b) (slots := [0])
       (dirty := fun k => k = b.key 0) fun i hi =>
         congrArg b.key (Fin.ext (List.mem_singleton.mp hi))).union (TypedSimpleWire.lamports_avoid b (nd 1))
-  have writable : metaIsWritable metas (b.key 0) = true := by
-    have wg : b.sPre.readU8 (b.slotPtr 0 + ABI.accIsWritableOffset) ≠ 0 :=
-      (SlotFrameAuto.readCpi SvmState.readU8 b (b.slotPtr 0 + ABI.accIsWritableOffset)).symm ▸ writableGuard
-    exact (b.slot_info (nd 0)).2.2.2.2.2.2.2.2.1.mp wg
+  have wrPre : b.sPre.readU8 (b.slotPtr 0 + ABI.accIsWritableOffset) ≠ 0 := by
+    rw [← SlotFrameAuto.readCpi SvmState.readU8 b (b.slotPtr 0 + ABI.accIsWritableOffset)
+      (hCpi := hCpi)]
+    exact writableGuard
+  have writable : metaIsWritable metas (b.key 0) = true :=
+    (b.slot_info (nd 0)).2.2.2.2.2.2.2.2.1.mp wrPre
   have initialSize : (b.acct 0).data.size = 0 := by
     have lenEq := (b.slot_info (nd 0)).2.2.2.2.2.2.1
     simp only [Fin.val_zero] at lenEq
@@ -1402,10 +1346,8 @@ private theorem ins_init_commit_effect {progId trackedPool : Pubkey} {c : Chain}
     change (b.acct 0).data.size + ABI.accStrideRoundAdd.toNat < 2 ^ 64 at sizeBound
     have natLen := congrArg UInt64.toNat
       ((SlotFrameAuto.readCpi SvmState.readU64 b (b.slotPtr 0 + ABI.accDataLenOffset)).symm.trans empty)
-    rw [lenEq, UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by omega)] at natLen
-    exact natLen
-  have accFrame := AgaveAuto.accountFrame_of_avoid bounds rfl allFrame avoid
-  refine ⟨b.key 0, initialSize, ?_, accFrame⟩
+    rwa [lenEq, UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by omega)] at natLen
+  refine ⟨b.key 0, initialSize, ?_, AgaveAuto.accountFrame_of_avoid bounds rfl allFrame avoid⟩
   rintro ⟨a, post, _, size, receiptMagic, _⟩
   have read := commitTx_slot_readU32 c metas signers t
     (j := 0) (Nat.lt_of_lt_of_le (by decide : 0 < 7) b.hLen) rfl (b.hNonDup 0 (nd 0)) writable post
@@ -1416,9 +1358,7 @@ private theorem ins_init_commit_effect {progId trackedPool : Pubkey} {c : Chain}
         InsPoolOff.size.toNat) _) poolData.2)
   have poolMagic : byteArrayReadU32 a.data 0 = MAGIC_INS_POOL := by
     simpa only [show UInt64.ofNat 0 = 0 from rfl, u64_add_0, InsPoolOff.magic] using read.trans magic
-  rw [poolMagic] at receiptMagic
-  exact (by decide : MAGIC_INS_POOL ≠ MAGIC_INS_RECPT) receiptMagic
-
+  exact (by decide : MAGIC_INS_POOL ≠ MAGIC_INS_RECPT) (poolMagic ▸ receiptMagic)
 
 /-- Initializing an empty account frames every pre-existing live pool and receipt. -/
 theorem ins_init_ledger {progId pool fresh : Pubkey} {c c' : Chain} {keys : List Pubkey} {dead : Nat}
@@ -1426,20 +1366,17 @@ theorem ins_init_ledger {progId pool fresh : Pubkey} {c c' : Chain} {keys : List
     (noReceipt : ¬ InsRecBound progId pool c' fresh)
     (frame : AgaveAuto.AccountFrame c c' (fun k => k = fresh))
     (inv : InsShareLedgerInv progId pool keys dead c) : InsShareLedgerInv progId pool keys dead c' := by
-  have notReceipt : ¬ InsRecBound progId pool c fresh := by
-    rintro ⟨a, old, _, size, _, _⟩
+  have notReceipt : ¬ InsRecBound progId pool c fresh := fun ⟨a, old, _, size, _, _⟩ => by
     rw [AgaveAuto.acctOrEmpty_eq_of_lookup old, size] at empty
-    contradiction
-  have different : pool ≠ fresh := by
-    intro eq
+    exact (by decide : InsRecOff.size.toNat ≠ 0) empty
+  have different : pool ≠ fresh := fun eq => by
     obtain ⟨pa, hpa, _, ps, _⟩ := inv.poolLive
     rw [← eq, AgaveAuto.acctOrEmpty_eq_of_lookup hpa] at empty
     change pa.data.size = 168 at ps
     omega
-  have equiv (k : Pubkey) : InsRecBound progId pool c' k ↔ InsRecBound progId pool c k := by
-    by_cases eq : k = fresh
-    · exact eq ▸ iff_of_false noReceipt notReceipt
-    · exact clean_receipt_iff (by decide : 0 < insReceiptLayout.size) frame eq
+  have equiv (k : Pubkey) : InsRecBound progId pool c' k ↔ InsRecBound progId pool c k :=
+    if eq : k = fresh then eq ▸ iff_of_false noReceipt notReceipt
+    else clean_receipt_iff (by decide : 0 < insReceiptLayout.size) frame eq
   refine insLedger_of_frame inv frame different
     ⟨inv.receipts.nodup, fun k hk => (equiv k).mpr (inv.receipts.sound k hk),
       fun k hk => inv.receipts.complete k ((equiv k).mp hk)⟩
@@ -1520,8 +1457,7 @@ private theorem sumMap_filter_zero {keys : List Pubkey} {f : Pubkey → Nat} {k 
     by_cases eq : a = k
     · simp only [List.filter_cons, eq, bne_self_eq_false, Bool.false_eq_true, ite_false,
         List.map_cons, List.sum_cons, zero, Nat.zero_add, ih]
-    · have neq : (a != k) = true := by simpa using eq
-      simp only [List.filter_cons, neq, ite_true, List.map_cons, List.sum_cons, ih]
+    · simp only [List.filter_cons, bne_iff_ne.mpr eq, ite_true, List.map_cons, List.sum_cons, ih]
 
 /-- Closing a zero-share receipt removes exactly that key and keeps the exact dead-share amount. -/
 theorem ins_close_ledger {progId pool rec : Pubkey} {c c' : Chain} {keys : List Pubkey} {dead : Nat}
@@ -1536,29 +1472,25 @@ theorem ins_close_ledger {progId pool rec : Pubkey} {c c' : Chain} {keys : List 
       (byteArrayReadPubkey a.data InsRecOff.pool.toNat ≠ pool →
         keys.filter (fun x => x != rec) = keys) := by
   have different := inv.poolLive.ne_receipt ⟨a, old, owner, size, magic, rfl⟩
-  have retired : ¬ InsRecBound progId pool c' rec := by
-    rintro ⟨b, hb, _, _, magic, _⟩
+  have retired : ¬ InsRecBound progId pool c' rec := fun ⟨b, hb, _, _, m, _⟩ => by
     cases Option.some.inj (post.symm.trans hb)
-    exact (by decide : MAGIC_CLOSED ≠ MAGIC_INS_RECPT) (closed ▸ magic)
+    exact (by decide : MAGIC_CLOSED ≠ MAGIC_INS_RECPT) (closed ▸ m)
   have shares (k : Pubkey) (member : k ∈ keys.filter (fun x => x != rec)) :
       insSharesOf c' k = insSharesOf c k :=
     let ⟨mem, neq⟩ := List.mem_filter.mp member
-    ins_shares_eq_clean inv frame mem (by simpa using neq)
+    ins_shares_eq_clean inv frame mem (bne_iff_ne.mp neq)
   have zeroShares : insSharesOf c rec = 0 := by
-    simp only [insSharesOf, AgaveAuto.acctOrEmpty_eq_of_lookup old, zero]
-    rfl
+    simp only [insSharesOf, AgaveAuto.acctOrEmpty_eq_of_lookup old, zero, UInt64.reduceToNat]
   refine ⟨insLedger_of_frame inv frame different
     (inv.receipts.close retired (fun k clean => clean_receipt_iff (by decide : 0 < insReceiptLayout.size) frame clean))
     (fun _ hk => (List.mem_filter.mp hk).1)
     ((sumMap_congr shares).trans (sumMap_filter_zero zeroShares))
     (fun hr => absurd rfl (bne_iff_ne.mp (List.mem_filter.mp hr).2))
-    (fun hr _ => absurd rfl (bne_iff_ne.mp (List.mem_filter.mp hr).2)), fun otherPool => ?_⟩
-  refine List.filter_eq_self.mpr fun k member => by
-    have neq : k ≠ rec := fun eq => by
-      obtain ⟨b, hb, _, _, _, binding⟩ := inv.receipts.sound rec (eq ▸ member)
-      cases Option.some.inj (old.symm.trans hb)
-      exact otherPool binding
-    simpa using neq
+    (fun hr _ => absurd rfl (bne_iff_ne.mp (List.mem_filter.mp hr).2)), fun otherPool =>
+      List.filter_eq_self.mpr fun k member => bne_iff_ne.mpr fun eq => by
+        obtain ⟨b, hb, _, _, _, binding⟩ := inv.receipts.sound rec (eq ▸ member)
+        cases Option.some.inj (old.symm.trans hb)
+        exact otherPool binding⟩
 
 /-- Successful dispatch of opcode 3 reaches exactly the close handler. -/
 theorem ins_dispatch_close_run {input : Ptr} {s t : SvmState}
@@ -1587,10 +1519,9 @@ theorem ins_compiled_close_preserves {progId pool : Pubkey} {c : Chain}
       obtain ⟨rec, a, a', old, post, owner, size, magic, zero, closed, frame⟩ :=
         ins_close_commit_effect bounds selected
       obtain ⟨ledger, other⟩ := ins_close_ledger old post owner size magic zero closed frame inv
-      refine ⟨_, Or.inr ⟨rec, ?_, rfl, fun absent => other (fun b => absent ⟨a, old, owner, size, magic, b⟩)⟩,
+      exact ⟨_, Or.inr ⟨rec, by simp only [insSharesOf, AgaveAuto.acctOrEmpty_eq_of_lookup old, zero,
+        UInt64.reduceToNat], rfl, fun absent => other (fun b => absent ⟨a, old, owner, size, magic, b⟩)⟩,
         ledger⟩
-      simp only [insSharesOf, AgaveAuto.acctOrEmpty_eq_of_lookup old, zero]
-      rfl
 
 /-- Successful dispatch of opcode 5 reaches exactly the cancellation handler. -/
 theorem ins_dispatch_cancel_run {input : Ptr} {s t : SvmState}
@@ -1647,11 +1578,11 @@ theorem ins_compiled_request_preserves {progId pool : Pubkey} {c : Chain}
       obtain ⟨rec, a, a', old, post, owner, size, magic, ownerEq, sizeEq, magicEq, bindingEq,
         sharesEq, pending, delay, frame, _, _⟩ := ins_request_commit_effect bounds handler
       refine ins_queue_ledger old post owner size magic ownerEq sizeEq magicEq bindingEq sharesEq pending
-        ?_ frame inv
-      intro bound _
-      obtain ⟨b, hb, _, _, _, binding⟩ := inv.receipts.sound rec bound
-      cases Option.some.inj (old.symm.trans hb)
-      exact Nat.ne_of_gt (binding ▸ delay)
+        (fun bound _ => by
+          obtain ⟨b, hb, _, _, _, binding⟩ := inv.receipts.sound rec bound
+          cases Option.some.inj (old.symm.trans hb)
+          exact Nat.ne_of_gt (binding ▸ delay))
+        frame inv
 
 /-- The strict compiled-step relation admits cancellation and invalid instructions,
     and both preserve the ledger with exactly the same keys and dead-share amount. -/
@@ -1742,18 +1673,16 @@ theorem ins_compiled_close_pendingSum {progId pool : Pubkey} {c : Chain}
         ins_close_commit_effect bounds selected
       refine ⟨keys.filter (fun x => x != rec),
         (ins_close_ledger old post owner size magic zero closed frame inv).1, ?_⟩
-      have clean : insPendingSum (commitTx c metas signers _) (keys.filter (fun x => x != rec)) =
-          insPendingSum c (keys.filter (fun x => x != rec)) :=
-        sumMap_congr fun k member =>
-          insPendingOf_accountFrame frame (bne_iff_ne.mp (List.mem_filter.mp member).2)
-      rw [clean]
+      unfold insPendingSum
+      rw [sumMap_congr fun k member =>
+        insPendingOf_accountFrame frame (bne_iff_ne.mp (List.mem_filter.mp member).2)]
       by_cases member : rec ∈ keys
       · have shares : insSharesOf c rec = 0 := by
           simp only [insSharesOf, AgaveAuto.acctOrEmpty_eq_of_lookup old, zero, UInt64.reduceToNat]
         exact sumMap_filter_zero (Nat.eq_zero_of_le_zero (shares ▸ inv.pending_le rec member))
-      · have hf : keys.filter (fun x => x != rec) = keys :=
+      · have flt : keys.filter (fun x => x != rec) = keys :=
           List.filter_eq_self.mpr fun k hk => bne_iff_ne.mpr fun eq => member (eq ▸ hk)
-        rw [hf]
+        rw [flt]
 
 /-- Successful requests bind the actual receipt and the exact instruction amount, including other pools. -/
 theorem ins_compiled_request_pendingSum {progId pool : Pubkey} {c : Chain}
@@ -1803,17 +1732,32 @@ theorem ins_compiled_cancel_pendingSum {progId pool : Pubkey} {c : Chain}
   refine ⟨rfl, zero, fun k different => insPendingOf_accountFrame frame different, ?_⟩
   simpa only [zero, ite_self, Nat.add_zero] using insPendingSum_accountFrame inv frame
 
-private theorem ins_dispatch_step_peel {progId : Pubkey} {c : Chain}
+private theorem ins_dispatch_match_elim {progId : Pubkey} {c : Chain}
     {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
-    {op : UInt8} (bounds : AgaveTxBounds c metas signers ix) (nonempty : 0 < ix.size)
-    (opcode : byteArrayRead ix 0 = op) :
-    let s := serializeTxWithCpi c metas signers ix progId hCpi
-    ∃ n first slice pid, Input.parseIxOnly ACC_MEM_LO s = .ok (n, first, slice, pid) s ∧
-      s.readU8 slice.ptr = op := by
+    {keys : List Pubkey} {op : UInt8} {handler : Ptr → SolanaM Unit}
+    (bounds : AgaveTxBounds c metas signers ix) (nonempty : 0 < ix.size)
+    (opcode : byteArrayRead ix 0 = op)
+    (dispatchRun : ∀ {n first slice pid s t},
+      Input.parseIxOnly ACC_MEM_LO s = .ok (n, first, slice, pid) s →
+      s.readU8 slice.ptr = op → InsuranceModule.dispatch ACC_MEM_LO s = .ok () t →
+      handler ACC_MEM_LO s = .ok () t)
+    {Q : Chain → Prop}
+    (hOk : ∀ t, handler ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId hCpi) = .ok () t →
+      Q (commitTx c metas signers t)) :
+    let post := executeChainTxnWithCpi c progId InsuranceModule.dispatch metas signers ix hCpi
+    match InsuranceModule.dispatch ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId hCpi) with
+    | .err _ _ => post = c ∧ insPendingSum post keys = insPendingSum c keys
+    | .ok _ _ => Q post := by
   have parsed := (serializeTxWithCpi_valid_input_of_bounds c metas signers ix progId hCpi bounds).parseIxOnly_valid
   have read := ChainLiveness.serializeTx_ix_readU8 c metas signers ix progId bounds 0 nonempty
   simp only [show UInt64.ofNat 0 = 0 from rfl, u64_add_0, opcode] at read
-  exact ⟨_, _, _, _, parsed, read⟩
+  unfold executeChainTxnWithCpi
+  dsimp only
+  cases run : InsuranceModule.dispatch ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId hCpi) with
+  | err _ _ => exact ⟨rfl, rfl⟩
+  | ok result t =>
+    cases result
+    exact hOk t (dispatchRun parsed read run)
 
 /-- Request dispatch either rolls back completely or satisfies exact target and amount accounting. -/
 theorem ins_compiled_request_pendingSum_delta {progId pool : Pubkey} {c : Chain}
@@ -1830,17 +1774,20 @@ theorem ins_compiled_request_pendingSum_delta {progId pool : Pubkey} {c : Chain}
         insPendingOf post receiptKey = (byteArrayReadU64 ix 1).toNat ∧
         (∀ k, k ≠ receiptKey → insPendingOf post k = insPendingOf c k) ∧
         insPendingSum post keys + (if receiptKey ∈ keys then insPendingOf c receiptKey else 0) =
-          insPendingSum c keys + (if receiptKey ∈ keys then (byteArrayReadU64 ix 1).toNat else 0) := by
-  obtain ⟨_, _, _, _, parsed, read⟩ := ins_dispatch_step_peel bounds nonempty opcode
-  unfold executeChainTxnWithCpi
-  dsimp only
-  cases run : InsuranceModule.dispatch ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId hCpi) with
-  | err _ _ => exact ⟨rfl, rfl⟩
-  | ok result t =>
-    cases result
-    obtain ⟨kind, u, peek, handler⟩ := (bind_ok_iff ..).mp (ins_dispatch_request_run parsed read run)
-    cases peek_readonly peek
-    exact ins_compiled_request_pendingSum bounds handler inv
+          insPendingSum c keys + (if receiptKey ∈ keys then (byteArrayReadU64 ix 1).toNat else 0) :=
+  ins_dispatch_match_elim
+    (Q := fun post =>
+      let receiptKey := ((metas[1]?).map TxAccMeta.key).getD Pubkey.zero
+      (metas[1]?).map TxAccMeta.key = some receiptKey ∧
+        insPendingOf post receiptKey = (byteArrayReadU64 ix 1).toNat ∧
+        (∀ k, k ≠ receiptKey → insPendingOf post k = insPendingOf c k) ∧
+        insPendingSum post keys + (if receiptKey ∈ keys then insPendingOf c receiptKey else 0) =
+          insPendingSum c keys + (if receiptKey ∈ keys then (byteArrayReadU64 ix 1).toNat else 0))
+    bounds nonempty opcode (fun p op r => ins_dispatch_request_run p op r)
+    fun _ selected => by
+      obtain ⟨kind, u, peek, handler⟩ := (bind_ok_iff ..).mp selected
+      cases peek_readonly peek
+      exact ins_compiled_request_pendingSum bounds handler inv
 
 /-- Cancellation dispatch either rolls back or clears the actual target, framing every other word. -/
 theorem ins_compiled_cancel_pendingSum_delta {progId pool : Pubkey} {c : Chain}
@@ -1856,23 +1803,21 @@ theorem ins_compiled_cancel_pendingSum_delta {progId pool : Pubkey} {c : Chain}
       (metas[0]?).map TxAccMeta.key = some receiptKey ∧ insPendingOf post receiptKey = 0 ∧
         (∀ k, k ≠ receiptKey → insPendingOf post k = insPendingOf c k) ∧
         insPendingSum post keys + (if receiptKey ∈ keys then insPendingOf c receiptKey else 0) =
-          insPendingSum c keys := by
-  obtain ⟨_, _, _, _, parsed, read⟩ := ins_dispatch_step_peel bounds nonempty opcode
-  unfold executeChainTxnWithCpi
-  dsimp only
-  cases run : InsuranceModule.dispatch ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId hCpi) with
-  | err _ _ => exact ⟨rfl, rfl⟩
-  | ok result t =>
-    cases result
-    exact ins_compiled_cancel_pendingSum bounds (ins_dispatch_cancel_run parsed read run) inv
+          insPendingSum c keys :=
+  ins_dispatch_match_elim
+    (Q := fun post =>
+      let receiptKey := ((metas[0]?).map TxAccMeta.key).getD Pubkey.zero
+      (metas[0]?).map TxAccMeta.key = some receiptKey ∧ insPendingOf post receiptKey = 0 ∧
+        (∀ k, k ≠ receiptKey → insPendingOf post k = insPendingOf c k) ∧
+        insPendingSum post keys + (if receiptKey ∈ keys then insPendingOf c receiptKey else 0) =
+          insPendingSum c keys)
+    bounds nonempty opcode (fun p op r => ins_dispatch_cancel_run p op r)
+    fun _ selected => ins_compiled_cancel_pendingSum bounds selected inv
 
 /-- Slot ticks and other account frames preserve the complete aggregate queue. -/
 theorem ins_frame_pendingSum {c c' : Chain} (accounts : c'.accts = c.accts) (keys : List Pubkey) :
-    insPendingSum c' keys = insPendingSum c keys := by
-  apply sumMap_congr
-  intro k _
-  unfold insPendingOf Chain.acctOrEmpty
-  rw [accounts]
+    insPendingSum c' keys = insPendingSum c keys :=
+  sumMap_congr fun k _ => by simp only [insPendingOf, Chain.acctOrEmpty, accounts]
 
 /-- Non-owner external transactions preserve every enumerated pending word and hence their sum. -/
 theorem ins_external_pendingSum {progId pool ext : Pubkey} {c c' : Chain}
@@ -1880,15 +1825,12 @@ theorem ins_external_pendingSum {progId pool ext : Pubkey} {c c' : Chain}
     {isOffCurve : IsOffCurvePda} {isProgPda allowedSigners : Pubkey → Prop}
     (different : ext ≠ progId)
     (run : AgaveExternalIxStep ext isOffCurve isProgPda allowedSigners c c')
-    (inv : InsShareLedgerInv progId pool keys dead c) : insPendingSum c' keys = insPendingSum c keys := by
-  apply sumMap_congr
-  intro k hk
-  obtain ⟨a, old, owner, _⟩ := inv.receipts.sound k hk
-  have own : (c.acctOrEmpty k).owner = progId := by
-    rw [AgaveAuto.acctOrEmpty_eq_of_lookup old]
-    exact owner
-  have data := (external_owned_data different run own ⟨a, old⟩).2
-  exact congrArg (fun d => (byteArrayReadU64 d InsRecOff.pendingWithdrawShares.toNat).toNat) data
+    (inv : InsShareLedgerInv progId pool keys dead c) : insPendingSum c' keys = insPendingSum c keys :=
+  sumMap_congr fun k hk => by
+    obtain ⟨a, old, owner, _⟩ := inv.receipts.sound k hk
+    have own : (c.acctOrEmpty k).owner = progId := (AgaveAuto.acctOrEmpty_eq_of_lookup old).symm ▸ owner
+    exact congrArg (fun d => (byteArrayReadU64 d InsRecOff.pendingWithdrawShares.toNat).toNat)
+      (external_owned_data different run own ⟨a, old⟩).2
 
 /-- A nonzero supply cannot return to the virgin phase while exact dead shares
     remain fixed and the complete live receipt sum is nonnegative. -/
@@ -2057,17 +1999,15 @@ theorem cpi_readonly_readback {progId : Pubkey} {c : Chain}
     TxCommitFrame.SlotReadback b t j ∧
       AccMemUnchanged s t (b.dataPtr j.val) (UInt64.ofNat (b.acct j).data.size) := by
   let dirty := ((List.finRange n).filter (fun i => decide (i ≠ j))).map Fin.val
-  have frame := wire.frameSlots signed b (dirty := dirty) hi (by
-    intro a ha p wr
+  have frame := wire.frameSlots signed b (dirty := dirty) hi fun a ha p wr => by
     obtain ⟨i, nd, eq⟩ := mapped a ha
-    have ne : i ≠ j := by
-      rintro rfl
+    have ne : i ≠ j := fun h => by
+      subst i
       obtain ⟨q, found⟩ := cpi_info_member s call.infosPtr views ha
       exact readonly q (eq ▸ wire.infos ▸ found) (eq ▸ wr)
-    refine ⟨i, List.mem_map.mpr ⟨i, List.mem_filter.mpr ⟨List.mem_finRange _, decide_eq_true ne⟩, rfl⟩,
-      nd, eq, eq ▸ (b.slot_hdr_info_of_unchanged nd (headers i nd)).2.2.1⟩)
-  have clean : j.val ∉ dirty := by
-    intro member
+    exact ⟨i, List.mem_map.mpr ⟨i, List.mem_filter.mpr ⟨List.mem_finRange _, decide_eq_true ne⟩, rfl⟩,
+      nd, eq, eq ▸ (b.slot_hdr_info_of_unchanged nd (headers i nd)).2.2.1⟩
+  have clean : j.val ∉ dirty := fun member => by
     obtain ⟨i, member, eq⟩ := List.mem_map.mp member
     exact (of_decide_eq_true (List.mem_filter.mp member).2) (Fin.ext eq)
   obtain ⟨full, bytes⟩ := b.slot_unchanged_of_memStackOr frame writable.1 clean
@@ -2122,19 +2062,16 @@ theorem cpi_other_accounts {layout : ReceiptLayout} {progId pool : Pubkey} {c : 
           have sameData : ((commitTx c metas signers t).acctOrEmpty (b.key j)).data =
               ((commitTx c metas signers s).acctOrEmpty (b.key j)).data := by
             rw [post.data_eq, pre.data_eq]
-            refine byteArray_ext_of_read_eq (by rw [readByteArray_size, readByteArray_size]) fun off fit => ?_
-            rw [readByteArray_size] at fit
-            rw [byteArrayRead_readByteArray _ _ _ _ fit, byteArrayRead_readByteArray _ _ _ _ fit]
-            refine (bytes _ ?_).symm
-            have off64 : (UInt64.ofNat off).toNat = off := UInt64.toNat_ofNat_of_lt' (by
-              change off < 2 ^ 64
-              omega)
-            have noW := u64_add_toNat_noWrap (a := b.dataPtr j.val) (b := UInt64.ofNat off) (by
-              rw [off64]
-              have := post.span_valid.2
-              omega)
-            rw [inSpan, sizeNat, noW, off64]
-            omega
+            exact DispatchFrameTactic.memEqOutside_readByteArray
+              (R := fun x => ¬ inSpanNat (b.dataPtr j.val) (b.acct j).data.size x)
+              (fun x hx => (bytes x (by
+                unfold inSpan
+                rw [sizeNat]
+                exact Classical.not_not.mp hx)).symm)
+              (by
+                have := post.span_valid.2
+                omega)
+              (fun _ hx h => h hx)
           have present (a : ChainAcct) (old : c.accts (b.key j) = some a) :
               ∃ a', (commitTx c metas signers t).accts (b.key j) = some a' ∧
                 a'.owner = a.owner ∧ a'.data = a.data := by
@@ -2143,26 +2080,22 @@ theorem cpi_other_accounts {layout : ReceiptLayout} {progId pool : Pubkey} {c : 
             exact ⟨_, post.lookup, post.owner_eq.trans (pre.owner_eq.symm.trans (eq ▸ owner)),
               sameData.trans (eq ▸ data)⟩
           have absent (old : c.accts (b.key j) = none) (a' : ChainAcct)
-              (lookup : (commitTx c metas signers t).accts (b.key j) = some a') : a'.data.size = 0 := by
-            have eq := Option.some.inj (post.lookup.symm.trans lookup)
-            exact (eq ▸ sameData) ▸ (before.absent _ (fun hit => hit.elim not0 not1) old _ pre.lookup).2
+              (lookup : (commitTx c metas signers t).accts (b.key j) = some a') : a'.data.size = 0 :=
+            Option.some.inj (post.lookup.symm.trans lookup) ▸
+              (sameData ▸ (before.absent _ (fun hit => hit.elim not0 not1) old _ pre.lookup).2)
           exact ⟨receipt_bound_frame pos present absent, fun a old _ => present a old⟩
-        · have foreignOwner {a} (old : c.accts (b.key j) = some a) (owner : a.owner = progId) : False := by
-            have eq : (b.acct j).owner = a.owner := by
-              change (c.acctOrEmpty (b.key j)).owner = a.owner
-              rw [AgaveAuto.acctOrEmpty_eq_of_lookup old]
-            exact foreign (eq.trans owner)
+        · have foreignOwner {a} (old : c.accts (b.key j) = some a) (owner : a.owner = progId) : False :=
+            foreign ((show (b.acct j).owner = a.owner from
+              AgaveAuto.acctOrEmpty_eq_of_lookup old ▸ rfl).trans owner)
           exact ⟨iff_of_false noReceipt (fun ⟨_, old, owner, _⟩ => foreignOwner old owner),
             fun _ old owner => (foreignOwner old owner).elim⟩
-      · have present (a : ChainAcct) (old : c.accts k = some a) := outside.present k a parsed old
-        exact ⟨receipt_bound_frame pos
-          (fun a old =>
-            let ⟨a', lk, ow, dt, _⟩ := present a old
-            ⟨a', lk, ow, dt⟩)
+      · have present (a : ChainAcct) (old : c.accts k = some a) :
+            ∃ a', (commitTx c metas signers t).accts k = some a' ∧ a'.owner = a.owner ∧ a'.data = a.data :=
+          let ⟨a', lk, ow, dt, _⟩ := outside.present k a parsed old
+          ⟨a', lk, ow, dt⟩
+        exact ⟨receipt_bound_frame pos present
           (fun old a' lookup => (outside.absent k parsed old a' lookup).2),
-          fun a old _ =>
-            let ⟨a', lk, ow, dt, _⟩ := present a old
-            ⟨a', lk, ow, dt⟩⟩
+          fun a old _ => present a old⟩
     · have same := commitTx_readOnly_eq c metas signers t (Bool.eq_false_iff.mpr writable)
       refine ⟨?_, fun a old _ => ⟨a, same.trans old, rfl, rfl⟩⟩
       change (∃ a, (commitTx c metas signers t).accts k = some a ∧ _) ↔ _
@@ -2184,9 +2117,7 @@ private theorem cpi_owned_writeback_pt {call : CpiCallArgs} {s t : SvmState} {in
     simp only [cpiAccountWritable, cpiWriteWindowOf, writable, Bool.not_true,
       Bool.false_eq_true, ite_false, owned, Bool.true_or, CpiWriteWindow.contains, Bool.true_and]
     rcases inside with h | h | h
-    · simp [h]
-    · simp [h]
-    · simp [h]
+    all_goals simp [h]
   rw [ok.writeback x, cpiAddrWritable_mono_mode _ _ _ _ _ allow]
   rfl
 
@@ -2205,13 +2136,11 @@ theorem cpi_owned_header_shared {call : CpiCallArgs} {s t : SvmState} {info : Cp
     (lengthFit : (info.lamportsPtr + 8).toNat + 8 ≤ 2 ^ 64) :
     readPubkey t info.ownerPtr = readPubkey { mem := CpiInvokeAuto.proposal call s } info.ownerPtr ∧
       t.readU64 (info.lamportsPtr + 8) =
-        memReadU64 (CpiInvokeAuto.proposal call s) (info.lamportsPtr + 8) := by
-  refine ⟨readPubkey_eq_of_memEqRange ownerFit fun _ hx =>
-      cpi_owned_writeback_pt ok member writable owned (Or.inl (u64_sub_lt_of_inSpan hx)), ?_⟩
-  change t.readU64 (info.lamportsPtr + 8) =
-    ({ mem := CpiInvokeAuto.proposal call s } : SvmState).readU64 (info.lamportsPtr + 8)
-  exact readU64_eq_of_memEqRange lengthFit fun _ hx =>
-    cpi_owned_writeback_pt ok member writable owned (Or.inr (Or.inl (u64_sub_lt_of_inSpan hx)))
+        memReadU64 (CpiInvokeAuto.proposal call s) (info.lamportsPtr + 8) :=
+  ⟨readPubkey_eq_of_memEqRange ownerFit fun _ hx =>
+      cpi_owned_writeback_pt ok member writable owned (Or.inl (u64_sub_lt_of_inSpan hx)),
+    readU64_eq_of_memEqRange (s2 := { mem := CpiInvokeAuto.proposal call s }) lengthFit fun _ hx =>
+      cpi_owned_writeback_pt ok member writable owned (Or.inr (Or.inl (u64_sub_lt_of_inSpan hx)))⟩
 
 theorem external_cpi_assigned_zero_shared {progId : Pubkey} {call : CpiCallArgs}
     {s t : SvmState} {info : CpiAccountInfo}
@@ -2236,8 +2165,7 @@ theorem external_cpi_assigned_zero_shared {progId : Pubkey} {call : CpiCallArgs}
   simp only [writable, owned, Bool.not_true, Bool.or_self, Bool.false_eq_true, ↓reduceIte,
     Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at lengths
   have bound : memReadU64 (CpiInvokeAuto.proposal call s) (info.lamportsPtr + 8) ≤
-      cpiWritebackDataLen info.dataLen
-        (memReadU64 (CpiInvokeAuto.proposal call s) (info.infoPtr + 16)) := by
+      cpiWritebackDataLen info.dataLen (memReadU64 (CpiInvokeAuto.proposal call s) (info.infoPtr + 16)) := by
     rw [← lengths.1.1.2]
     have addBound : memReadU64 (CpiInvokeAuto.proposal call s) (info.infoPtr + 16) ≤
         info.dataLen + MAX_PERMITTED_DATA_INCREASE := by
@@ -2253,8 +2181,7 @@ theorem external_cpi_assigned_zero_shared {progId : Pubkey} {call : CpiCallArgs}
   have readZero (j : Nat) : byteArrayRead
       (readByteArray t info.dataPtr (t.readU64 (info.lamportsPtr + 8)).toNat) j = 0 := by
     by_cases fit : j < (t.readU64 (info.lamportsPtr + 8)).toNat
-    · rw [byteArrayRead_readByteArray _ _ _ _ fit]
-      have jFit : j < (memReadU64 (CpiInvokeAuto.proposal call s) (info.lamportsPtr + 8)).toNat :=
+    · have jFit : j < (memReadU64 (CpiInvokeAuto.proposal call s) (info.lamportsPtr + 8)).toNat :=
         header.2 ▸ fit
       have j64 : (UInt64.ofNat j).toNat = j := UInt64.toNat_ofNat_of_lt' (by
         change j < 2 ^ 64
@@ -2265,6 +2192,7 @@ theorem external_cpi_assigned_zero_shared {progId : Pubkey} {call : CpiCallArgs}
             (memReadU64 (CpiInvokeAuto.proposal call s) (info.infoPtr + 16)) := by
         rw [UInt64.add_comm info.dataPtr, UInt64.add_sub_cancel, UInt64.lt_iff_toNat_lt, j64]
         exact Nat.lt_of_lt_of_le jFit (UInt64.le_iff_toNat_le.mp bound)
+      rw [byteArrayRead_readByteArray _ _ _ _ fit]
       exact (cpi_owned_writeback_pt ok member writable owned (Or.inr (Or.inr inside))).trans (zero j jFit)
     · simp [byteArrayRead, readByteArray_size, fit]
   simp only [byteArrayReadU32, readZero]
@@ -2306,9 +2234,8 @@ theorem external_cpi_commit_zero_shared {progId : Pubkey} {c : Chain}
     have lp : (info.lamportsPtr + 8).toNat = (b.slotPtr j.val).toNat + 80 := by
       rw [lamportsPtr, u64_add_assoc]
       exact FrameAuto.dataLenOffset_noWrap hdrEnd
-    have dp : info.dataPtr.toNat = (b.slotPtr j.val).toNat + 88 := by
-      rw [dataPtr]
-      exact FrameAuto.dataPtr_noWrap hdrEnd
+    have dp : info.dataPtr.toNat = (b.slotPtr j.val).toNat + 88 :=
+      dataPtr ▸ FrameAuto.dataPtr_noWrap hdrEnd
     have before : readPubkey s info.ownerPtr ≠ progId := by
       rw [ownerPtr]
       change accOwner s (b.slotPtr j.val) ≠ progId

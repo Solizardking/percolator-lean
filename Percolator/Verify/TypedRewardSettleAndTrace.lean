@@ -1,6 +1,7 @@
 import Percolator.Verify.TypedRewardClaimTail
 import Percolator.Verify.TypedRewardModuleSpecs
 import LeanSVM.Verify.SplTransferAuto
+import LeanSVM.Verify.DispatchFrameTactic
 
 /-!
 Permissionless compiled `SettleEpoch` existence, exact accounting, and memory framing.
@@ -9,7 +10,7 @@ The trace invariant is developed separately. The runtime routes SettleEpoch at o
 namespace Percolator.Verify.TypedRewardSettleAndTrace
 
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.SvmPeel LeanSVM.Verify.TxForward
-  LeanSVM.Verify.MathSpecs
+  LeanSVM.Verify.MathSpecs LeanSVM.Verify.MathAuto LeanSVM.Verify.DispatchFrameTactic
 open Percolator Percolator.RewardModule Percolator.Verify.TypedReduceOnlyForward
 open Percolator.Verify.TypedReduceOnlyForwardStep Percolator.Verify.TypedRewardClaimExists
 open Percolator.Verify.TypedRewardClaimTail
@@ -22,7 +23,7 @@ theorem getSlot_succeeds (s : SvmState) (hSp : StackRoom s 41)
   obtain ⟨t, hClk, hFr, hSp', -⟩ := SlotFrameAuto.getClockSlot_succeeds s hSp hAlign
   obtain ⟨hs1, hs2⟩ := hSp
   have hFull : getSlot s = .ok s.slot t := by
-    unfold getClockSlot at hClk
+    unfold getClockSlot getClock at hClk
     rcases (bind_ok_iff ..).mp hClk with ⟨buf, s1, hAlloc, h2⟩
     rcases (bind_ok_iff ..).mp h2 with ⟨rc, s2, hSys, h3⟩
     rcases (bind_ok_iff ..).mp h3 with ⟨_, s3, hReq, hLd⟩
@@ -30,8 +31,6 @@ theorem getSlot_succeeds (s : SvmState) (hSp : StackRoom s 41)
     by_cases hrc : (rc == 0) = true
     · rw [ite_eq_left hrc] at hReq
       cases hReq
-      unfold getClock at hSys
-      unfold getSlot
       exact (bind_ok_iff ..).mpr ⟨buf, s1, hAlloc, (bind_ok_iff ..).mpr ⟨rc, s2, hSys,
         (bind_ok_iff ..).mpr ⟨(), s2, by simp [SolanaM.require, hrc, SolanaM.pure],
           by simpa [loadU64, UInt64.add_zero] using hLd⟩⟩⟩
@@ -41,31 +40,27 @@ theorem getSlot_succeeds (s : SvmState) (hSp : StackRoom s 41)
 
 private theorem ite_lt_toNat (a b : UInt64) :
     (if a < b then b else a).toNat = max b.toNat a.toNat := by
-  by_cases h : a < b
-  · rw [ite_eq_left h, Nat.max_eq_left (Nat.le_of_lt (UInt64.lt_iff_toNat_lt.mp h))]
-  · rw [ite_eq_right h, Nat.max_eq_right (Nat.not_lt.mp (mt UInt64.lt_iff_toNat_lt.mpr h))]
+  split
+  all_goals u64_arith
 
 private theorem ite_gt_toNat (a b : UInt64) :
     (if a > b then b else a).toNat = min b.toNat a.toNat := by
-  by_cases h : a > b
-  · rw [ite_eq_left h, Nat.min_eq_left (Nat.le_of_lt (UInt64.lt_iff_toNat_lt.mp h))]
-  · rw [ite_eq_right h, Nat.min_eq_right (Nat.not_lt.mp (mt UInt64.lt_iff_toNat_lt.mpr h))]
+  split
+  all_goals u64_arith
 
 private theorem rate_up_toNat (prevRate : UInt64) :
     (if prevRate ≥ (MAX_RATE_E6 >>> 1) then MAX_RATE_E6 else prevRate <<< 1).toNat =
       min 1_000_000_000_000 (prevRate.toNat * 2) := by
   have hSh : (MAX_RATE_E6 >>> 1).toNat = 500_000_000_000 := by decide
   have hMax : MAX_RATE_E6.toNat = 1_000_000_000_000 := rfl
-  by_cases hp : prevRate ≥ (MAX_RATE_E6 >>> 1)
-  · have := UInt64.le_iff_toNat_le.mp hp
-    rw [ite_eq_left hp, hMax]
-    omega
-  · have := mt UInt64.le_iff_toNat_le.mpr hp
-    have h1 : (1 : UInt64).toNat % 64 = 1 := by decide
-    rw [ite_eq_right hp, UInt64ArithAuto.toNat_shiftLeft_exact (by
+  have h1 : (1 : UInt64).toNat % 64 = 1 := by decide
+  split
+  · u64_arith
+  · have hLt : prevRate.toNat * 2 ^ ((1 : UInt64).toNat % 64) < 2 ^ 64 := by
       rw [h1, Nat.pow_one]
-      omega), h1, Nat.pow_one]
-    omega
+      u64_arith
+    rw [UInt64ArithAuto.toNat_shiftLeft_exact hLt, h1, Nat.pow_one]
+    u64_arith
 
 private theorem rate_mulDiv_bound {Q B : UInt64} (hQ : 0 < Q.toNat) (hq : ¬ B / Q ≥ 1_000_000) :
     floorMulDiv B.toNat POS_SCALE.toNat Q.toNat < 2 ^ 64 := by
@@ -148,13 +143,8 @@ theorem nextReserveRate_succeeds (prevRate Q B Bvirt : UInt64) (s : SvmState)
         all_goals simp [Pure.pure, SolanaM.pure]
       · unfold nextReserveRateNat
         rw [ite_eq_right hNot1, ite_eq_left hc2]
-        by_cases h1 : prevRate < MIN_RATE_E6
-        · have := UInt64.lt_iff_toNat_lt.mp h1
-          rw [ite_eq_left h1, hMin]
-          omega
-        · have := mt UInt64.lt_iff_toNat_lt.mpr h1
-          rw [ite_eq_right h1, ite_gt_toNat, hMax]
-          omega
+        repeat' split
+        all_goals u64_arith
     · refine ⟨if prevRate >>> 1 < MIN_RATE_E6 then MIN_RATE_E6 else prevRate >>> 1, s, ?_, ?_, hPure⟩
       · rw [ite_eq_right hc, ite_eq_right (mt hQ.mp hc2)]
         split
@@ -714,6 +704,20 @@ theorem settleDpFacts (cfg ep au esc tm tp sink : AccountView) (G : GeoS cfg ep 
     dBump, dBurn, dEscPk, dMintPk, dTokPk, dSinkPk, dDec, dEsc64, dEscB, dSinkB, dQp, dCQ, dCB,
     dRate, dRoll, dPend, dTotQ, dTotB, kCfg, kEp, kEsc, kTm, kTp, kSink, kAu⟩
 
+private theorem w64_skip64 {s : SvmState} {p q v : UInt64} (hp : p.toNat + 8 < 2 ^ 64) (hq : q.toNat + 8 ≤ 2 ^ 64)
+    (hd : q.toNat + 8 ≤ p.toNat ∨ p.toNat + 8 ≤ q.toNat) :
+    (s.writeU64 p v).readU64 q = s.readU64 q :=
+  readU64_eq_of_mem_agree hq fun x hx => CPI.mem_writeU64_outside_nat _ _ _ _ hp (by
+    unfold inSpanNat at hx
+    omega)
+
+private theorem w64_skip8 {s : SvmState} {p q v : UInt64} (hp : p.toNat + 8 < 2 ^ 64)
+    (hd : q.toNat < p.toNat ∨ p.toNat + 8 ≤ q.toNat) :
+    (s.writeU64 p v).readU8 q = s.readU8 q :=
+  readU8_eq_of_mem_agree fun x hx => CPI.mem_writeU64_outside_nat _ _ _ _ hp (by
+    unfold inSpanNat at hx
+    omega)
+
 /-- Unified readback bundle for all 8 fields written by `settleWrites` plus any disjoint epoch word. -/
 private theorem settleWrites_readbacks (cfg ep esc tm tp au sink : AccountView)
     (G : GeoS cfg ep au esc tm tp sink) (t z1 : SvmState) (qPot qp tot r : UInt64) :
@@ -743,43 +747,31 @@ private theorem settleWrites_readbacks (cfg ep esc tm tp au sink : AccountView)
   have dRoll : (cfg.dataPtr + RewOff.rolloverQuote).toNat = cfg.toNat + 88 + 368 := hdp.dRoll
   have dPend : (cfg.dataPtr + RewOff.pendingClaims).toNat = cfg.toNat + 88 + 376 := hdp.dPend
   have dTotQ : (cfg.dataPtr + RewOff.totalQuoteSpent).toNat = cfg.toNat + 88 + 384 := hdp.dTotQ
-  have dTotB : (cfg.dataPtr + RewOff.totalTargetBurned).toNat = cfg.toNat + 88 + 392 := hdp.dTotB
+  have hTotB : (cfg.dataPtr + RewOff.totalTargetBurned).toNat = cfg.toNat + 88 + 392 := hdp.dTotB
   have h8n : (8 : UInt64).toNat = 8 := rfl
   have h1n : (1 : UInt64).toNat = 1 := rfl
-  have skip64 {s : SvmState} {p q v : UInt64} (hp : p.toNat + 8 < 2 ^ 64) (hq : q.toNat + 8 ≤ 2 ^ 64)
-      (hd : q.toNat + 8 ≤ p.toNat ∨ p.toNat + 8 ≤ q.toNat) :
-      (s.writeU64 p v).readU64 q = s.readU64 q :=
-    readU64_eq_of_mem_agree hq fun x hx => CPI.mem_writeU64_outside_nat _ _ _ _ hp (by
-      unfold inSpanNat at hx
-      omega)
-  have skip8 {s : SvmState} {p q v : UInt64} (hp : p.toNat + 8 < 2 ^ 64)
-      (hd : q.toNat < p.toNat ∨ p.toNat + 8 ≤ q.toNat) :
-      (s.writeU64 p v).readU8 q = s.readU8 q :=
-    readU8_eq_of_mem_agree fun x hx => CPI.mem_writeU64_outside_nat _ _ _ _ hp (by
-      unfold inSpanNat at hx
-      omega)
   dsimp only
   unfold settleWrites
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, readU64_writeU64_same' _ _ _, by
     intro off hFit hNe4 hNe72
     have hOff : (ep.dataPtr + off).toNat = ep.dataPtr.toNat + off.toNat := u64_add_toNat_noWrap (by omega)
-    iterate 7 rw [skip64 (by omega) (by omega) (by omega)]
+    iterate 7 rw [w64_skip64 (by omega) (by omega) (by omega)]
     exact readU64_eq_of_mem_agree (by omega) fun x hx => mem_writeU8_outside _ _ _ _ (by
       unfold inSpanNat inSpan at *
       omega)⟩
-  · iterate 7 rw [skip8 (by omega) (by omega)]
+  · iterate 7 rw [w64_skip8 (by omega) (by omega)]
     exact readU8_writeU8_same _ _ _
-  · iterate 6 rw [skip64 (by omega) (by omega) (by omega)]
+  · iterate 6 rw [w64_skip64 (by omega) (by omega) (by omega)]
     exact readU64_writeU64_same' _ _ _
-  · iterate 5 rw [skip64 (by omega) (by omega) (by omega)]
+  · iterate 5 rw [w64_skip64 (by omega) (by omega) (by omega)]
     exact readU64_writeU64_same' _ _ _
-  · iterate 4 rw [skip64 (by omega) (by omega) (by omega)]
+  · iterate 4 rw [w64_skip64 (by omega) (by omega) (by omega)]
     exact readU64_writeU64_same' _ _ _
-  · iterate 3 rw [skip64 (by omega) (by omega) (by omega)]
+  · iterate 3 rw [w64_skip64 (by omega) (by omega) (by omega)]
     exact readU64_writeU64_same' _ _ _
-  · iterate 2 rw [skip64 (by omega) (by omega) (by omega)]
+  · iterate 2 rw [w64_skip64 (by omega) (by omega) (by omega)]
     exact readU64_writeU64_same' _ _ _
-  · rw [skip64 (by omega) (by omega) (by omega)]
+  · rw [w64_skip64 (by omega) (by omega) (by omega)]
     exact readU64_writeU64_same' _ _ _
 
 /-- Component 1 of `settlePost_of_writes`. -/
@@ -1156,49 +1148,35 @@ theorem settleTail2_succeeds_fine_core (cfg ep esc tm tp au sink : AccountView)
     pendFit hFrFin).logs, fun off field => settlePostEpWord cfg ep esc tm tp au sink
       G t z1 W qPot qp tot r off (by omega) (by omega) (by omega) hFrW1 hWep⟩
 
-private theorem frStack_mem {t z : SvmState} (h : FrW t z (fun x => x.toNat < STACK_MEM_HI.toNat))
+private theorem fr_mem {t z : SvmState} (h : FrW t z (fun x => x.toNat < STACK_MEM_HI.toNat))
     {p : Ptr} {sz : UInt64} (hp : STACK_MEM_HI.toNat ≤ p.toNat) : memEqRange z.mem t.mem p sz :=
   fun x hx => h x (Nat.not_lt.mpr (Nat.le_trans hp hx.1))
 
-private theorem frStack_rd8 {t z : SvmState} (h : FrW t z (fun x => x.toNat < STACK_MEM_HI.toNat))
-    {p : Ptr} (hp : STACK_MEM_HI.toNat ≤ p.toNat) : z.readU8 p = t.readU8 p :=
-  readU8_eq_of_memEqRange (frStack_mem h hp)
-
-private theorem frStack_rd64 {t z : SvmState} (h : FrW t z (fun x => x.toNat < STACK_MEM_HI.toNat))
-    {p : Ptr} (hp : STACK_MEM_HI.toNat ≤ p.toNat) (hnw : p.toNat + 8 ≤ 2 ^ 64) :
-    z.readU64 p = t.readU64 p :=
-  readU64_eq_of_memEqRange hnw (frStack_mem h hp)
-
-private theorem frStack_rdPk {t z : SvmState} (h : FrW t z (fun x => x.toNat < STACK_MEM_HI.toNat))
-    {p : Ptr} (hp : STACK_MEM_HI.toNat ≤ p.toNat) (hnw : p.toNat + 32 ≤ 2 ^ 64) :
-    readPubkey z p = readPubkey t p :=
-  readPubkey_eq_of_memEqRange hnw (frStack_mem h hp)
-
-private theorem frStack_dp8 {t z : SvmState} (h : FrW t z (fun x => x.toNat < STACK_MEM_HI.toNat))
+private theorem fr_dp8 {t z : SvmState} (h : FrW t z (fun x => x.toNat < STACK_MEM_HI.toNat))
     {a : AccountView} {off : UInt64} (ha : STACK_MEM_HI.toNat ≤ a.toNat) (ho : off.toNat ≤ 400)
     (hnw : a.toNat + 88 + 400 < 2 ^ 64) : z.readU8 (a.dataPtr + off) = t.readU8 (a.dataPtr + off) := by
   have := dp_add a off (by omega)
-  exact frStack_rd8 h (by omega)
+  exact h _ (by omega)
 
-private theorem frStack_dp64 {t z : SvmState} (h : FrW t z (fun x => x.toNat < STACK_MEM_HI.toNat))
+private theorem fr_dp64 {t z : SvmState} (h : FrW t z (fun x => x.toNat < STACK_MEM_HI.toNat))
     {a : AccountView} {off : UInt64} (ha : STACK_MEM_HI.toNat ≤ a.toNat)
     (ho : off.toNat + 8 ≤ 400) (hnw : a.toNat + 88 + 400 < 2 ^ 64) :
-    z.readU64 (a.dataPtr + off) = t.readU64 (a.dataPtr + off) := by
+    z.readU64 (a.dataPtr + off) = t.readU64 (a.dataPtr + off) :=
   have := dp_add a off (by omega)
-  exact frStack_rd64 h (by omega) (by omega)
+  readU64_eq_of_memEqRange (by omega) (fr_mem h (by omega))
 
-private theorem frStack_dpPk {t z : SvmState} (h : FrW t z (fun x => x.toNat < STACK_MEM_HI.toNat))
+private theorem fr_dpPk {t z : SvmState} (h : FrW t z (fun x => x.toNat < STACK_MEM_HI.toNat))
     {a : AccountView} {off : UInt64} (ha : STACK_MEM_HI.toNat ≤ a.toNat)
     (ho : off.toNat + 32 ≤ 400) (hnw : a.toNat + 88 + 400 < 2 ^ 64) :
-    readPubkey z (a.dataPtr + off) = readPubkey t (a.dataPtr + off) := by
+    readPubkey z (a.dataPtr + off) = readPubkey t (a.dataPtr + off) :=
   have := dp_add a off (by omega)
-  exact frStack_rdPk h (by omega) (by omega)
+  readPubkey_eq_of_memEqRange (by omega) (fr_mem h (by omega))
 
-private theorem frStack_keyPk {t z : SvmState} (h : FrW t z (fun x => x.toNat < STACK_MEM_HI.toNat))
+private theorem fr_keyPk {t z : SvmState} (h : FrW t z (fun x => x.toNat < STACK_MEM_HI.toNat))
     {a : AccountView} (ha : STACK_MEM_HI.toNat ≤ a.toNat) (hnw : a.toNat + 88 < 2 ^ 64) :
     readPubkey z a.keyPtr = readPubkey t a.keyPtr :=
   have hkp : a.keyPtr.toNat = a.toNat + 8 := FrameAuto.keyPtr_noWrap hnw
-  frStack_rdPk h (by omega) (by omega)
+  readPubkey_eq_of_memEqRange (by omega) (fr_mem h (by omega))
 
 private theorem seq_pkEq {p1 p2 q1 q2 : Ptr} {err : UInt64} {k : SolanaM Unit}
     {s t : SvmState} {P : SvmState → Prop}
@@ -1289,11 +1267,11 @@ theorem settleSink_loads (n : UInt64) (cfg ep esc tm tp au sink : AccountView)
   have h80 : ABI.accDataLenOffset.toNat = 80 := rfl
   have e80 : (tp + ABI.accDataLenOffset).toNat = tp.toNat + 80 := u64_add_toNat_noWrap (by omega)
   obtain ⟨SI, hn7⟩ := I.sink htotN hbN
-  exact ⟨SI, hn7, frStack_rd8 hFrW2 (by omega), frStack_rd64 hFrW2 (by omega) (by omega),
-    frStack_rd8 hFrW2 (by omega), frStack_keyPk hFrW2 (by omega) (by omega),
-    frStack_dpPk hFrW2 (by omega) (by decide) (by omega), frStack_keyPk hFrW2 (by omega) (by omega),
-    frStack_dp8 hFrW2 (by omega) (by decide) (by omega), frStack_keyPk hFrW2 (by omega) (by omega),
-    frStack_dp8 hFrW2 (by omega) (by decide) (by omega), frStack_keyPk hFrW2 (by omega) (by omega),
+  exact ⟨SI, hn7, hFrW2 _ (by omega), readU64_eq_of_memEqRange (by omega) (fr_mem hFrW2 (by omega)),
+    hFrW2 _ (by omega), fr_keyPk hFrW2 (by omega) (by omega),
+    fr_dpPk hFrW2 (by omega) (by decide) (by omega), fr_keyPk hFrW2 (by omega) (by omega),
+    fr_dp8 hFrW2 (by omega) (by decide) (by omega), fr_keyPk hFrW2 (by omega) (by omega),
+    fr_dp8 hFrW2 (by omega) (by decide) (by omega), fr_keyPk hFrW2 (by omega) (by omega),
     by omega, by omega, by omega, by omega, by omega, by omega, by omega⟩
 
 /-- The SPL transfer contract and the PDA derivation for the sink arm,
@@ -1317,8 +1295,8 @@ theorem settleSink_transport (cfg ep esc tm tp au sink : AccountView) (t z2 : Sv
         (t.readU8 (cfg.dataPtr + RewOff.pdaBump))) z2.callerProgramId =
         pubkeyToBytes (accKey z2 au) := by
   refine ⟨LeanSVM.Verify.SplTransport.transfer_transport SI.spl hMetaT2 SI.base SI.linked
-    (frStack_mem hFrW2 hTpS) (frStack_mem hFrW2 hEscS) (frStack_mem hFrW2 hTmS)
-    (frStack_mem hFrW2 hSinkS) (frStack_mem hFrW2 hAuS), ?_⟩
+    (fr_mem hFrW2 hTpS) (fr_mem hFrW2 hEscS) (fr_mem hFrW2 hTmS)
+    (fr_mem hFrW2 hSinkS) (fr_mem hFrW2 hAuS), ?_⟩
   rw [hRdCfgKey, hMetaT2.2.1, hRdAuKey]
   exact SI.pda
 
@@ -1340,8 +1318,8 @@ theorem settleSink_exec (cfg ep esc tm tp au sink : AccountView) (t z2 : SvmStat
         (t.readU64 (ep.dataPtr + EpochOff.totalBids))
         (t.readU8 (cfg.dataPtr + RewOff.targetDecimals)) TAG_REW_AUTH
         cfg.keyPtr (t.readU8 (cfg.dataPtr + RewOff.pdaBump)) z2 = .ok () w ∧
-      TransferPost esc sink (t.readU64 (ep.dataPtr + EpochOff.totalBids)) z2 w := by
-  exact tokenTransferCheckedSigned_exec_ok_general (seed := cfg.keyPtr) (tag := TAG_REW_AUTH)
+      TransferPost esc sink (t.readU64 (ep.dataPtr + EpochOff.totalBids)) z2 w :=
+  tokenTransferCheckedSigned_exec_ok_general (seed := cfg.keyPtr) (tag := TAG_REW_AUTH)
     (bump := t.readU8 (cfg.dataPtr + RewOff.pdaBump)) splT (hRoom2.mono (by decide))
     ⟨hSeedLo, hSeedHi⟩ (hMetaT2.2.1.symm ▸ SI.callerLen) hpdaT (hRdAuKey.symm ▸ SI.off)
 
@@ -1430,8 +1408,7 @@ theorem settleSink_succeeds_fine_core (n : UInt64) (cfg ep esc tm tp au sink : A
     settleSink_loads n cfg ep esc tm tp au sink t z2 G I hFrW2 htotN hbN
   unfold settleSinkProg
   refine seq_req (decide_eq_true hn7) (seq_ld (nextCursor_congr SI.sinkCursor hRdTp8 hRdTp64) ?_)
-  have hMem : z2.mem sink = ABI.nonDupMarker :=
-    hRdSink8.trans (beq_iff_eq.mp SI.sinkNonDup)
+  have hMem : z2.mem sink = ABI.nonDupMarker := hRdSink8.trans (beq_iff_eq.mp SI.sinkNonDup)
   refine seq_u (Q := fun w => w = z2) ⟨z2, (AccountView.requireNonDup_ok_iff sink
     PErr.aliasedAccounts z2 z2).mpr ⟨hMem, rfl⟩, rfl⟩ fun w hw => ?_
   rw [hw]
@@ -1465,12 +1442,9 @@ theorem settleMid_loadsPk (cfg ep esc tm tp au sink : AccountView) (t z1 : SvmSt
       readPubkey z1 (cfg.dataPtr + RewOff.targetTokProg) =
         readPubkey t (cfg.dataPtr + RewOff.targetTokProg) := by
   obtain ⟨o0, o1, o2, o3, o4, o5, hi, nw⟩ := G
-  exact ⟨frStack_keyPk hFrW1 (by omega) (by omega),
-    frStack_dpPk hFrW1 (by omega) (by decide) (by omega),
-    frStack_keyPk hFrW1 (by omega) (by omega),
-    frStack_dpPk hFrW1 (by omega) (by decide) (by omega),
-    frStack_keyPk hFrW1 (by omega) (by omega),
-    frStack_dpPk hFrW1 (by omega) (by decide) (by omega)⟩
+  exact ⟨fr_keyPk hFrW1 (by omega) (by omega), fr_dpPk hFrW1 (by omega) (by decide) (by omega),
+    fr_keyPk hFrW1 (by omega) (by omega), fr_dpPk hFrW1 (by omega) (by decide) (by omega),
+    fr_keyPk hFrW1 (by omega) (by omega), fr_dpPk hFrW1 (by omega) (by decide) (by omega)⟩
 
 /-- The six field reads the settle midsection performs on its framed entry
 state still hold their entry values. -/
@@ -1490,12 +1464,9 @@ theorem settleMid_loadsRd (cfg ep esc tm tp au sink : AccountView) (t z1 : SvmSt
       z1.readU8 (cfg.dataPtr + RewOff.burnMode) =
         t.readU8 (cfg.dataPtr + RewOff.burnMode) := by
   obtain ⟨o0, o1, o2, o3, o4, o5, hi, nw⟩ := G
-  exact ⟨frStack_dp64 hFrW1 (by omega) (by decide) (by omega),
-    frStack_dp64 hFrW1 (by omega) (by decide) (by omega),
-    frStack_dp64 hFrW1 (by omega) (by decide) (by omega),
-    frStack_dp64 hFrW1 (by omega) (by decide) (by omega),
-    frStack_dp8 hFrW1 (by omega) (by decide) (by omega),
-    frStack_dp8 hFrW1 (by omega) (by decide) (by omega)⟩
+  exact ⟨fr_dp64 hFrW1 (by omega) (by decide) (by omega), fr_dp64 hFrW1 (by omega) (by decide) (by omega),
+    fr_dp64 hFrW1 (by omega) (by decide) (by omega), fr_dp64 hFrW1 (by omega) (by decide) (by omega),
+    fr_dp8 hFrW1 (by omega) (by decide) (by omega), fr_dp8 hFrW1 (by omega) (by decide) (by omega)⟩
 
 /-- The burn arm of the settle midsection succeeds from the framed
 post-payout state, producing the exact `SettlePost`. -/
@@ -1545,18 +1516,17 @@ theorem settleZero_succeeds_fine_core (n : UInt64) (cfg ep esc tm tp au sink : A
         (t.readU64 (ep.dataPtr + EpochOff.quotePot))
         (t.readU64 (ep.dataPtr + EpochOff.totalBids))
         (t.readU64 (ep.dataPtr + EpochOff.virtBids)) 0 z1 = .ok () u ∧
-      FineSettlePostCore cfg ep esc tm sink t u := by
-  exact settleTail2_of_arm n cfg ep esc tm tp au sink t z1 G I 0 (by
+      FineSettlePostCore cfg ep esc tm sink t u :=
+  settleTail2_of_arm n cfg ep esc tm tp au sink t z1 G I 0 (by
     rw [show (0 : UInt64).toNat = 0 from rfl, htot0]
     simp [epochQuotePaidNat, batchPayoutNat]) (fun _ => False) (fun _ h => h.elim)
     (fun x hx => hFrW1 x fun h => hx (Or.inl h)) hRoom1
 
 private theorem stackRoom_of_fr {s t : SvmState} {n r1 r2 : Nat}
-    (hFr : Fr s t n) (hRoom : StackRoom s r1) (hle : n + r2 ≤ r1) : StackRoom t r2 :=
-  ⟨by
-    have := hFr.1.1
-    have := hRoom.1
-    omega, Nat.le_trans hFr.1.2 hRoom.2⟩
+    (hFr : Fr s t n) (hRoom : StackRoom s r1) (hle : n + r2 ≤ r1) : StackRoom t r2 := by
+  have := hFr.1.1
+  have := hRoom.1
+  exact ⟨by omega, Nat.le_trans hFr.1.2 hRoom.2⟩
 
 /-- The settle remainder succeeds from the framed post-prefix state, producing
 the exact `SettlePost`, in both burn arms and in the zero-bid arm. -/
@@ -1628,7 +1598,7 @@ theorem settleTail_succeeds_fine_core (n : UInt64) (cfg ep esc tm tp au sink : A
     (seq_pkEq rfl rfl I.epKey (seq_ld rfl (seq_req (beq_iff_eq.mpr I.settled0)
       (seq_getSlot (I.room.mono (by omega)) I.align fun z1 hFr1 hMeta1 _ => ?_)))))
   have hFrW1 : FrW t z1 (fun x => x.toNat < STACK_MEM_HI.toNat) := FrW.ofFr hFr1
-  refine seq_ld64 (frStack_dp64 hFrW1 (by omega) (by decide) (by omega))
+  refine seq_ld64 (fr_dp64 hFrW1 (by omega) (by decide) (by omega))
     (seq_req (decide_eq_true (UInt64.le_iff_toNat_le.mpr I.slotGe))
       (settleMid_succeeds_fine_core n cfg ep esc tm tp au sink t z1 hG I hFrW1 hMeta1
         (stackRoom_of_fr hFr1 I.room (by decide)) (stackRoom_of_fr hFr1 I.room (by decide))))
@@ -1652,8 +1622,8 @@ theorem settleTail2_succeeds (cfg ep esc tm tp au sink : AccountView)
       (qPot.toNat - qp.toNat) < 2 ^ 64)
     (pendFit : (t.readU64 (cfg.dataPtr + RewOff.pendingClaims)).toNat + qp.toNat < 2 ^ 64) :
     ∃ u, settleTail2 cfg ep epId qPot tot virt qp z = .ok () u ∧
-      SettlePost cfg ep esc tm sink t u := by
-  exact Exists.imp (fun _ h => ⟨h.1, h.2.1⟩) (settleTail2_succeeds_fine_core cfg ep esc tm tp au sink
+      SettlePost cfg ep esc tm sink t u :=
+  Exists.imp (fun _ h => ⟨h.1, h.2.1⟩) (settleTail2_succeeds_fine_core cfg ep esc tm tp au sink
     epId qPot tot virt qp t z W G hFr hWsub hWcfg hWep room8 hQp hTot hVirt hqp hLe hVirt3 rollFit pendFit)
 
 theorem settleSink_finish (n : UInt64) (cfg ep esc tm tp au sink : AccountView)
@@ -1668,8 +1638,8 @@ theorem settleSink_finish (n : UInt64) (cfg ep esc tm tp au sink : AccountView)
         (t.readU64 (ep.dataPtr + EpochOff.quotePot))
         (t.readU64 (ep.dataPtr + EpochOff.totalBids))
         (t.readU64 (ep.dataPtr + EpochOff.virtBids)) r w = .ok () u ∧
-      SettlePost cfg ep esc tm sink t u := by
-  exact Exists.imp (fun _ h => ⟨h.1, h.2.1⟩)
+      SettlePost cfg ep esc tm sink t u :=
+  Exists.imp (fun _ h => ⟨h.1, h.2.1⟩)
     (settleSink_finish_fine_core n cfg ep esc tm tp au sink t w G I r hrNat hw)
 
 theorem settleSink_succeeds (n : UInt64) (cfg ep esc tm tp au sink : AccountView)
@@ -1689,8 +1659,8 @@ theorem settleSink_succeeds (n : UInt64) (cfg ep esc tm tp au sink : AccountView
         (t.readU64 (ep.dataPtr + EpochOff.totalBids))
         (t.readU64 (ep.dataPtr + EpochOff.virtBids)) r
         (t.readU8 (cfg.dataPtr + RewOff.pdaBump)) z2 = .ok () u ∧
-      SettlePost cfg ep esc tm sink t u := by
-  exact Exists.imp (fun _ h => ⟨h.1, h.2.1⟩) (settleSink_succeeds_fine_core n cfg ep esc tm tp au sink
+      SettlePost cfg ep esc tm sink t u :=
+  Exists.imp (fun _ h => ⟨h.1, h.2.1⟩) (settleSink_succeeds_fine_core n cfg ep esc tm tp au sink
     t z2 G I hFrW2 hMetaT2 hRoom2 htotN hbN r hrNat)
 
 theorem settleBurn_succeeds (n : UInt64) (cfg ep esc tm tp au sink : AccountView)
@@ -1710,8 +1680,8 @@ theorem settleBurn_succeeds (n : UInt64) (cfg ep esc tm tp au sink : AccountView
         (t.readU64 (ep.dataPtr + EpochOff.totalBids))
         (t.readU64 (ep.dataPtr + EpochOff.virtBids)) r
         (t.readU8 (cfg.dataPtr + RewOff.pdaBump)) z2 = .ok () u ∧
-      SettlePost cfg ep esc tm sink t u := by
-  exact Exists.imp (fun _ h => ⟨h.1, h.2.1⟩) (settleBurn_succeeds_fine_core n cfg ep esc tm tp au sink
+      SettlePost cfg ep esc tm sink t u :=
+  Exists.imp (fun _ h => ⟨h.1, h.2.1⟩) (settleBurn_succeeds_fine_core n cfg ep esc tm tp au sink
     t z2 G I hFrW2 hMetaT2 hRoom2 htotN hb r hrNat)
 
 theorem settleZero_succeeds (n : UInt64) (cfg ep esc tm tp au sink : AccountView)
@@ -1725,8 +1695,8 @@ theorem settleZero_succeeds (n : UInt64) (cfg ep esc tm tp au sink : AccountView
         (t.readU64 (ep.dataPtr + EpochOff.quotePot))
         (t.readU64 (ep.dataPtr + EpochOff.totalBids))
         (t.readU64 (ep.dataPtr + EpochOff.virtBids)) 0 z1 = .ok () u ∧
-      SettlePost cfg ep esc tm sink t u := by
-  exact Exists.imp (fun _ h => ⟨h.1, h.2.1⟩)
+      SettlePost cfg ep esc tm sink t u :=
+  Exists.imp (fun _ h => ⟨h.1, h.2.1⟩)
     (settleZero_succeeds_fine_core n cfg ep esc tm tp au sink t z1 G I hFrW1 hRoom1 htot0)
 
 theorem settleMid_succeeds (n : UInt64) (cfg ep esc tm tp au sink : AccountView)
@@ -1735,14 +1705,14 @@ theorem settleMid_succeeds (n : UInt64) (cfg ep esc tm tp au sink : AccountView)
     (hFrW1 : FrW t z1 (fun x => x.toNat < STACK_MEM_HI.toNat))
     (hMeta1 : TailMeta t z1) (hRoom1 : StackRoom z1 8) (hRoom465 : StackRoom z1 465) :
     ∃ u, settleMid n cfg ep esc tm tp au z1 = .ok () u ∧
-      SettlePost cfg ep esc tm sink t u := by
-  exact Exists.imp (fun _ h => ⟨h.1, h.2.1⟩)
+      SettlePost cfg ep esc tm sink t u :=
+  Exists.imp (fun _ h => ⟨h.1, h.2.1⟩)
     (settleMid_succeeds_fine_core n cfg ep esc tm tp au sink t z1 G I hFrW1 hMeta1 hRoom1 hRoom465)
 
 theorem settleTail_succeeds (n : UInt64) (cfg ep esc tm tp au sink : AccountView) (t : SvmState)
     (G : GeoS cfg ep au esc tm tp sink) (I : SettleIn t n cfg ep esc tm tp au sink) :
-    ∃ u, settleTail n cfg ep esc tm tp au t = .ok () u ∧ SettlePost cfg ep esc tm sink t u := by
-  exact Exists.imp (fun _ h => ⟨h.1, h.2.1⟩)
+    ∃ u, settleTail n cfg ep esc tm tp au t = .ok () u ∧ SettlePost cfg ep esc tm sink t u :=
+  Exists.imp (fun _ h => ⟨h.1, h.2.1⟩)
     (settleTail_succeeds_fine_core n cfg ep esc tm tp au sink t G I)
 
 /-- Permissionless account validation before the settle tail. No signer guard is needed. -/
@@ -1819,8 +1789,8 @@ theorem handleSettleEpoch_exists {input : Ptr} {s : SvmState} {n : UInt64}
     (guards : SettleGuards s n cfg ep au esc tm tp pid)
     (geo : GeoS cfg ep au esc tm tp sink) (inputs : SettleIn s n cfg ep esc tm tp au sink) :
     ∃ u, RewardModule.handleSettleEpoch input s = .ok () u ∧ SettlePost cfg ep esc tm sink s u ∧
-      WritesWithinAt (Wsettle cfg ep esc tm sink) (RewardModule.handleSettleEpoch input) s := by
-  exact Exists.imp (fun _ h => ⟨h.1, h.2.1.1, h.2.2⟩)
+      WritesWithinAt (Wsettle cfg ep esc tm sink) (RewardModule.handleSettleEpoch input) s :=
+  Exists.imp (fun _ h => ⟨h.1, h.2.1.1, h.2.2⟩)
     (handleSettleEpoch_exists_fine_core parse c1 c2 c3 c4 c5 guards geo inputs)
 
 /-- Direct lift through the runtime dispatcher. Its SettleEpoch opcode is 3 (4 is ClaimQuote). -/
@@ -1840,9 +1810,8 @@ theorem reward_settleEpoch_dispatch_exists {input : Ptr} {s : SvmState} {n : UIn
   obtain ⟨u, run, post, -⟩ := handleSettleEpoch_exists parse c1 c2 c3 c4 c5 guards geo inputs
   have hdisp : RewardModule.dispatch input s = .ok () u := by
     unfold RewardModule.dispatch
-    rw [(bind_ok_iff ..).mpr ⟨_, s, parse, (bind_ok_iff ..).mpr ⟨(), s,
-      by simp [SolanaM.require, len, SolanaM.pure], (bind_ok_iff ..).mpr ⟨3, s,
-        by simp [loadU8, rawLoadU8, op], run⟩⟩⟩]
+    iterate 3 svm_fwd_step using [fwd_of_eq parse]
+    simpa [op] using run
   exact ⟨u, hdisp, post, post.writesWithinAt hdisp⟩
 
 /-- Concrete six-account ABI layout, with no signer bytes set. -/
@@ -1909,20 +1878,6 @@ private theorem settleWitness_geo :
   constructor
   all_goals decide +kernel
 
-private theorem settleWitness_inputs :
-    SettleIn settleWitnessState 6 (settleWitnessAccount 0) (settleWitnessAccount 1)
-      (settleWitnessAccount 3) (settleWitnessAccount 4) (settleWitnessAccount 5)
-      (settleWitnessAccount 2) (settleWitnessAccount 6) := by
-  have zero : (settleWitnessState.readU64
-      ((settleWitnessAccount 1).dataPtr + EpochOff.totalBids)).toNat = 0 := by decide +kernel
-  constructor
-  all_goals first
-    | decide +kernel
-    | exact ⟨by decide +kernel, by decide +kernel⟩
-    | intro pos
-      rw [zero] at pos
-      exact (Nat.lt_irrefl 0 pos).elim
-
 /-- Kernel-checked non-vacuity: real permissionless dispatch settles the concrete open epoch. -/
 theorem reward_settleEpoch_dispatch_nonvacuity :
     ∃ u, RewardModule.dispatch ACC_MEM_LO settleWitnessState = .ok () u ∧
@@ -1938,10 +1893,20 @@ theorem reward_settleEpoch_dispatch_nonvacuity :
     iterate 6 refine skipAccounts_step (by decide +kernel) rfl ?_
     rw [skipAccounts, dite_eq_left (by decide +kernel)]
     rfl
+  have hIn : SettleIn settleWitnessState 6 (settleWitnessAccount 0) (settleWitnessAccount 1)
+      (settleWitnessAccount 3) (settleWitnessAccount 4) (settleWitnessAccount 5)
+      (settleWitnessAccount 2) (settleWitnessAccount 6) := by
+    have zero : (settleWitnessState.readU64
+        ((settleWitnessAccount 1).dataPtr + EpochOff.totalBids)).toNat = 0 := by decide +kernel
+    constructor
+    all_goals first
+      | decide +kernel
+      | exact ⟨by decide +kernel, by decide +kernel⟩
+      | exact fun pos => (Nat.lt_irrefl 0 (zero ▸ pos)).elim
   exact reward_settleEpoch_dispatch_exists hparse rfl rfl rfl rfl rfl
     (by constructor
         all_goals decide +kernel)
-    settleWitness_geo settleWitness_inputs (by decide +kernel) (by decide +kernel)
+    settleWitness_geo hIn (by decide +kernel) (by decide +kernel)
 
 /-- An off-curve reward authority for cfg key 1, caller key zero, and bump 2. -/
 def settlePositiveAuthority : Pubkey :=
@@ -1999,11 +1964,11 @@ private theorem settlePositive_roomAfter (z w : SvmState) (room : StackRoom z 45
     constructor
     all_goals first
       | rw [show accKey z (settleWitnessAccount 5) = accKey settlePositiveState (settleWitnessAccount 5)
-          from frStack_rdPk fr (by decide +kernel) (by decide +kernel)]
+          from fr_keyPk fr (by decide +kernel) (by decide +kernel)]
         decide +kernel
       | decide +kernel
       | change _ + 88 + (z.readU64 (_ + 80)).toNat + 10240 < 2 ^ 64
-        rw [frStack_rd64 fr (by decide +kernel) (by decide +kernel)]
+        rw [readU64_eq_of_memEqRange (by decide +kernel) (fr_mem fr (by decide +kernel))]
         decide +kernel
   obtain ⟨-, -, -, sp, -⟩ := SplTransferAuto.spl_transfer_checked_signed_full_spec
     (mt.1 ▸ defaultCpiHandler_satisfies_cpiPolicyAgave _) (room.mono (by decide)) geo
@@ -2012,7 +1977,7 @@ private theorem settlePositive_roomAfter (z w : SvmState) (room : StackRoom z 45
       decide +kernel) run
   have h1 := room.1
   have h2 := room.2
-  have nsp : w.stackSp.toNat = z.stackSp.toNat - 448 := by
+  have : w.stackSp.toNat = z.stackSp.toNat - 448 := by
     rw [sp, u64_sub_toNat_noWrap (by
       change 448 ≤ z.stackSp.toNat
       omega)]
