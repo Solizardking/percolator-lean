@@ -184,16 +184,6 @@ theorem handleTrade_unsigned_stutter
     (fun missing => by simp [lookup] at missing)
   exact unchanged.trans lookup
 
-private theorem setupClock {α : Type} {k : UInt64 → SolanaM α} {s s' : SvmState} {r : α}
-    (room : StackRoom s 41) (h : (Core.Kernels.getClockSlot >>= k) s = .ok r s') :
-    ∃ mid, mid.cpiHandler = s.cpiHandler ∧ mid.callerProgramId = s.callerProgramId ∧
-      SymExec.SymFrame (fun _ => False) s mid ∧ StackStep s mid 40 ∧ k s.slot mid = .ok r s' := by
-  obtain ⟨slot, mid, clock, rest⟩ := (bind_ok_iff ..).mp h
-  obtain ⟨rfl, stack, mem, slotEq⟩ := getClockSlot_stepB room clock
-  have run := (kernelClock_iff ..).mp clock
-  exact ⟨mid, SvmMetaPres.getClockSlot.cpiHandler run, SvmMetaPres.getClockSlot.callerProgramId run,
-    ⟨mem, stack.2, slotEq⟩, stack, rest⟩
-
 theorem matcherSetup_eq {α : Type} {s t : SvmState} {r : α} {k8 : UInt8} {lp a0 a1 a2 seq : Ptr}
     {f : Ptr → Ptr → Ptr → SolanaM α} (hSp : s.stackSp = STACK_MEM_HI)
     (h : (do
@@ -220,28 +210,8 @@ theorem matcherSetup_eq {α : Type} {s t : SvmState} {r : α} {k8 : UInt8} {lp a
       reqBuf.toNat + 416 ≤ mktArr.toNat ∧ mktArr.toNat + 64 ≤ STACK_MEM_HI.toNat ∧
       TypedTradeWire3.MemBelowBoundOr STACK_MEM_HI.toNat s u (fun _ => False) ∧ u.readU8 (reqBuf + 0) = 2 ∧
       u.readU64 (ctxBuf + 8) = a1 ∧ u.readU64 (ctxBuf + 24) = mktArr ∧ u.readU64 (ctxBuf + 32) = reqBuf ∧
-      u.readU64 (ctxBuf + 40) = k8.toUInt64 := by
-  have hRoom : StackRoom s 576 := by
-    rw [StackRoom, hSp]
-    decide
-  svm_symexec h using [setupClock]
-  have hsp : s₁₆.stackSp = ctxBuf ∧ s₁₆.cpiHandler = s₁.cpiHandler := by
-    subst_vars
-    exact ⟨rfl, rfl⟩
-  refine ⟨mktArr, reqBuf, ctxBuf, s₁₆, h, hsp.1, hsp.2.trans hgetClockSlot,
-    ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  rotate_left 4
-  · rw [← hSp]
-    change SymExec.MemBelowBoundOr _ _ _ _
-    svm_frame_close
-  all_goals try svm_frame_close
-  all_goals
-    have e2 : s₂.stackSp.toNat = mktArr.toNat := congrArg (fun t => t.stackSp.toNat) hs₂
-    have e3 : s₃.stackSp.toNat = reqBuf.toNat := congrArg (fun t => t.stackSp.toNat) hs₃
-    have h1 := hSp ▸ hF₁.spLe
-    have h2 := hstack.1
-    rw [hsp.1, hSp] at h2
-    omega
+      u.readU64 (ctxBuf + 40) = k8.toUInt64 :=
+  openMatcherSetup hSp h
 
 theorem matcherTail_eq {α : Type} {s t : SvmState} {r : α} {mc seq a0 mktArr k a3 a4 b0 ctxBuf : Ptr}
     {f : Ptr → SolanaM α} (hRoom : StackRoom s 80) (hCtx : s.stackSp.toNat + 256 = ctxBuf.toNat)
@@ -267,14 +237,8 @@ theorem matcherTail_eq {α : Type} {s t : SvmState} {r : α} {mc seq a0 mktArr k
       u.readU64 (ctxBuf + 0) = b0 ∧ u.readU64 (ctxBuf + 8) = mktArr ∧
       u.readU64 (ctxBuf + 16) = mc ∧
       u.readU64 (ctxBuf + 24) = k ∧ u.readU64 (ctxBuf + 32) = argsBuf := by
-  svm_symexec h using [validateMatcherHeader]
-  have hSp : s₁₃.stackSp = argsBuf ∧ s₆.stackSp.toNat = freshCtx.toNat := by
-    subst_vars
-    exact ⟨rfl, rfl⟩
-  refine ⟨argsBuf, s₁₃, h, by rw [hSp.1], by omega, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · change SymExec.MemBelowBoundOr _ _ _ _
-    svm_frame_close
-  all_goals svm_frame_close
+  obtain ⟨_, _, _, argsBuf, u, h1, h2, h3, h4, h5, h6, h7, h8, h9⟩ := matcherTailBindings hRoom hCtx hHi h
+  exact ⟨argsBuf, u, h1, h2, h3, h4, h5, h7, h6, h8, h9⟩
 
 #print axioms pre_portfolio_read
 #print axioms commit_portfolio_read

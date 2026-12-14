@@ -46,6 +46,223 @@ theorem settled_of_credit {m0 m1 : Market} {sA sB sC : SvmState} {p slot : Ptr} 
     right
     rw [hSd, hSetSide, hEk, hSetEk hNfA hRnz]
 
+theorem mkTradeSubStep_allocCredit {m p slot : Ptr} {qty px : UInt64} {side : UInt8}
+    {mFee : Market} {s sAllocIn sSettleIn sSettleOut sSprIn sSprOut t : SvmState}
+    (hi : slot.toNat < 8) (hQtyPos : 0 < qty.toNat)
+    (hMidEq : (Market.read s m).marketId = (Market.read sAllocIn m).marketId)
+    (hMSettle : MktPriceBpsKEq (Market.read sSettleIn m) (Market.read s m))
+    (hMSpr : MktPriceBpsKEq (Market.read sSprIn m) (Market.read s m))
+    (hMFee : MktPriceBpsKEq mFee (Market.read s m))
+    (hLegPre : Leg.read s (legPtrAt p slot) = Leg.read sAllocIn (legPtrAt p slot))
+    (hHdrPre : (PortfolioHeader.read sAllocIn p).capital = (PortfolioHeader.read s p).capital)
+    (hBr : ((Leg.read sAllocIn (legPtrAt p slot)).active = 0 ∧
+        legEquityState sSettleIn p slot = (PortfolioHeader.read sAllocIn p).capital.toNat ∧
+        (Leg.read sSettleIn (legPtrAt p slot)).side = SIDE_FLAT) ∨
+      ((Leg.read sAllocIn (legPtrAt p slot)).active ≠ 0 ∧
+        Leg.read sSettleIn (legPtrAt p slot) = Leg.read sAllocIn (legPtrAt p slot) ∧
+        (Leg.read sAllocIn (legPtrAt p slot)).marketId = (Market.read sAllocIn m).marketId))
+    (hEqPre : portfolioEquityState sSettleIn p = portfolioEquityState s p)
+    (hLgPre : (Leg.read sAllocIn (legPtrAt p slot)).active ≠ 0 →
+      legEquityState sSettleIn p slot = legEquityState s p slot)
+    (hEqMid : portfolioEquityState sSprIn p = portfolioEquityState sSettleOut p)
+    (hLgMid : legEquityState sSprIn p slot = legEquityState sSettleOut p slot)
+    (hRL : MarkSettleEquityRule (Market.read sSettleIn m) (Leg.read sSettleIn (legPtrAt p slot)) 0
+      (portfolioEquityState sSettleIn p) (portfolioEquityState sSettleOut p))
+    (hRLg : MarkSettleEquityRule (Market.read sSettleIn m) (Leg.read sSettleIn (legPtrAt p slot)) 0
+      (legEquityState sSettleIn p slot) (legEquityState sSettleOut p slot))
+    (hSprP : SpreadDelta (Market.read sSprIn m) qty px true
+      (portfolioEquityState sSprIn p) (portfolioEquityState sSprOut p))
+    (hSprL : SpreadDelta (Market.read sSprIn m) qty px true
+      (legEquityState sSprIn p slot) (legEquityState sSprOut p slot))
+    (hFeeP : portfolioEquityState t p + tradeFeeNat qty mFee.markPrice mFee.tradeFeeBps =
+      portfolioEquityState sSprOut p)
+    (hFeeL : legEquityState t p slot + tradeFeeNat qty mFee.markPrice mFee.tradeFeeBps =
+      legEquityState sSprOut p slot)
+    (hCleanSettle : InactiveLegsZeroPnl sSettleIn p)
+    (hActSettle : (Leg.read sSettleIn (legPtrAt p slot)).active ≠ 0)
+    (hSetSide : (Leg.read sSettleOut (legPtrAt p slot)).side = (Leg.read sSettleIn (legPtrAt p slot)).side)
+    (hSetEk : (Leg.read sSettleIn (legPtrAt p slot)).side ≠ SIDE_FLAT →
+      (Leg.read sSettleIn (legPtrAt p slot)).rawBasis ≠ 0 →
+      (Leg.read sSettleOut (legPtrAt p slot)).entryK =
+        if (Leg.read sSettleIn (legPtrAt p slot)).side = SIDE_LONG then (Market.read sSettleIn m).kLong
+        else (Market.read sSettleIn m).kShort)
+    (hCr : CreditLegPost mFee sSettleOut t p slot side)
+    (hMidPost : (Leg.read t (legPtrAt p slot)).marketId = (Market.read s m).marketId)
+    (hOth : ∀ j : UInt64, j.toNat < 8 → j ≠ slot → Leg.read t (legPtrAt p j) = Leg.read s (legPtrAt p j)) :
+    TradeSubStepEquityRule (Market.read s m) qty px true
+      (PortfolioSnap.ofState s p) (PortfolioSnap.ofState t p) := by
+  refine ⟨hQtyPos, ⟨slot.toNat, hi⟩, portfolioEquityState sSprIn p, portfolioEquityState sSprOut p,
+    legEquityState sSprIn p slot, legEquityState sSprOut p slot,
+    tradeFeeNat qty (Market.read s m).markPrice (Market.read s m).tradeFeeBps,
+    ?_, ?_, ?_, Or.inr rfl, ?_, ?_, ?_, ?_, ?_⟩
+  · have hS0Eq : (PortfolioSnap.ofState s p).legs ⟨slot.toNat, hi⟩ = Leg.read sAllocIn (legPtrAt p slot) := by
+      change Leg.read s (legPtrAt p (UInt64.ofNat slot.toNat)) = _
+      rw [fin8_u64_eq hi, hLegPre]
+    rw [hS0Eq, PortfolioSnap.ofState_portfolioEquity, PortfolioSnap.ofState_legEquity, fin8_u64_eq hi]
+    rcases hBr with ⟨hA0, hLgCap, hFl⟩ | ⟨hAnz, hSEq, hMid0⟩
+    · left
+      refine ⟨hA0, ?_, ?_⟩
+      · rw [hEqMid]
+        unfold MarkSettleEquityRule at hRL
+        rw [hFl] at hRL
+        simp only [true_or, ↓reduceIte] at hRL
+        rw [hRL, hEqPre]
+      · rw [hLgMid]
+        unfold MarkSettleEquityRule at hRLg
+        rw [hFl] at hRLg
+        simp only [true_or, ↓reduceIte] at hRLg
+        rw [hRLg, hLgCap, hHdrPre]
+        rfl
+    · right
+      refine ⟨hAnz, hMid0.trans hMidEq.symm, ?_, ?_⟩
+      · rw [hEqMid]
+        rw [hSEq, hEqPre] at hRL
+        unfold MarkSettleEquityRule at hRL ⊢
+        rw [← hMSettle.2.2.2.2.1, ← hMSettle.2.2.2.2.2.1]
+        exact hRL
+      · rw [hLgMid]
+        rw [hSEq, hLgPre hAnz] at hRLg
+        unfold MarkSettleEquityRule at hRLg ⊢
+        rw [← hMSettle.2.2.2.2.1, ← hMSettle.2.2.2.2.2.1]
+        exact hRLg
+  · unfold SpreadDelta at hSprP ⊢
+    rw [← hMSpr.1, ← hMSpr.2.1, ← hMSpr.2.2.1]
+    exact hSprP
+  · unfold SpreadDelta at hSprL ⊢
+    rw [← hMSpr.1, ← hMSpr.2.1, ← hMSpr.2.2.1]
+    exact hSprL
+  · rw [PortfolioSnap.ofState_portfolioEquity, ← hMFee.1, ← hMFee.2.2.2.1]
+    exact hFeeP
+  · rw [PortfolioSnap.ofState_legEquity, fin8_u64_eq hi, ← hMFee.1, ← hMFee.2.2.2.1]
+    exact hFeeL
+  · change LegSettledAt (Market.read s m) (Leg.read t (legPtrAt p (UInt64.ofNat slot.toNat)))
+    rw [fin8_u64_eq hi]
+    exact settled_of_credit hi hMFee hCleanSettle hActSettle hSetSide
+      (fun hnf hr => by rw [hSetEk hnf hr, hMSettle.2.2.2.2.1, hMSettle.2.2.2.2.2.1]) hCr
+  · change (Leg.read t (legPtrAt p (UInt64.ofNat slot.toNat))).active ≠ 0 →
+      (Leg.read t (legPtrAt p (UInt64.ofNat slot.toNat))).marketId = (Market.read s m).marketId
+    rw [fin8_u64_eq hi]
+    intro _
+    exact hMidPost
+  · intro j hjne
+    change Leg.read t (legPtrAt p (UInt64.ofNat j.val)) = Leg.read s (legPtrAt p (UInt64.ofNat j.val))
+    exact hOth _ (Specs.ofNat_lt8 j.isLt) (fin8_u64_ne hi hjne)
+
+theorem mkTradeSubStep_close_base {m p slot : Ptr} {qty px : UInt64} {clamp : Bool}
+    {s sSettleIn sSettleOut sSprIn sSprOut t : SvmState}
+    (hi : slot.toNat < 8) (hQtyPos : 0 < qty.toNat)
+    (hMSettle : MktPriceBpsKEq (Market.read sSettleIn m) (Market.read s m))
+    (hMSpr : MktPriceBpsKEq (Market.read sSprIn m) (Market.read s m))
+    (hLegPre : Leg.read s (legPtrAt p slot) = Leg.read sSettleIn (legPtrAt p slot))
+    (hAct : (Leg.read sSettleIn (legPtrAt p slot)).active ≠ 0)
+    (hMidPre : (Leg.read sSettleIn (legPtrAt p slot)).marketId = (Market.read s m).marketId)
+    (hEqPre : portfolioEquityState sSettleIn p = portfolioEquityState s p)
+    (hLgPre : legEquityState sSettleIn p slot = legEquityState s p slot)
+    (hEqMid : portfolioEquityState sSprIn p = portfolioEquityState sSettleOut p)
+    (hLgMid : legEquityState sSprIn p slot = legEquityState sSettleOut p slot)
+    (hRL : MarkSettleEquityRule (Market.read sSettleIn m) (Leg.read sSettleIn (legPtrAt p slot)) 0
+      (portfolioEquityState sSettleIn p) (portfolioEquityState sSettleOut p))
+    (hRLg : MarkSettleEquityRule (Market.read sSettleIn m) (Leg.read sSettleIn (legPtrAt p slot)) 0
+      (legEquityState sSettleIn p slot) (legEquityState sSettleOut p slot))
+    (hSprP : SpreadDelta (Market.read sSprIn m) qty px clamp
+      (portfolioEquityState sSprIn p) (portfolioEquityState sSprOut p))
+    (hSprL : SpreadDelta (Market.read sSprIn m) qty px clamp
+      (legEquityState sSprIn p slot) (legEquityState sSprOut p slot))
+    (hEqPost : portfolioEquityState t p = portfolioEquityState sSprOut p)
+    (hLgPost : legEquityState t p slot = legEquityState sSprOut p slot)
+    (hSettled : LegSettledAt (Market.read s m) (Leg.read t (legPtrAt p slot)))
+    (hMidPost : (Leg.read t (legPtrAt p slot)).active ≠ 0 →
+      (Leg.read t (legPtrAt p slot)).marketId = (Market.read s m).marketId)
+    (hOth : ∀ j : UInt64, j.toNat < 8 → j ≠ slot → Leg.read t (legPtrAt p j) = Leg.read s (legPtrAt p j)) :
+    TradeSubStepEquityRule (Market.read s m) qty px clamp
+      (PortfolioSnap.ofState s p) (PortfolioSnap.ofState t p) := by
+  refine ⟨hQtyPos, ⟨slot.toNat, hi⟩, portfolioEquityState sSprIn p, portfolioEquityState sSprOut p,
+    legEquityState sSprIn p slot, legEquityState sSprOut p slot, 0,
+    ?_, ?_, ?_, Or.inl rfl, ?_, ?_, ?_, ?_, ?_⟩
+  · right
+    have hLegEq : (PortfolioSnap.ofState s p).legs ⟨slot.toNat, hi⟩ = Leg.read sSettleIn (legPtrAt p slot) := by
+      change Leg.read s (legPtrAt p (UInt64.ofNat slot.toNat)) = _
+      rw [fin8_u64_eq hi, hLegPre]
+    rw [hLegEq, PortfolioSnap.ofState_portfolioEquity, PortfolioSnap.ofState_legEquity, fin8_u64_eq hi]
+    refine ⟨hAct, hMidPre, ?_, ?_⟩
+    · rw [hEqMid, ← hEqPre]
+      unfold MarkSettleEquityRule at hRL ⊢
+      rw [← hMSettle.2.2.2.2.1, ← hMSettle.2.2.2.2.2.1]
+      exact hRL
+    · rw [hLgMid, ← hLgPre]
+      unfold MarkSettleEquityRule at hRLg ⊢
+      rw [← hMSettle.2.2.2.2.1, ← hMSettle.2.2.2.2.2.1]
+      exact hRLg
+  · unfold SpreadDelta at hSprP ⊢
+    rw [← hMSpr.1, ← hMSpr.2.1, ← hMSpr.2.2.1]
+    exact hSprP
+  · unfold SpreadDelta at hSprL ⊢
+    rw [← hMSpr.1, ← hMSpr.2.1, ← hMSpr.2.2.1]
+    exact hSprL
+  · rw [PortfolioSnap.ofState_portfolioEquity, hEqPost, Nat.add_zero]
+  · rw [PortfolioSnap.ofState_legEquity, fin8_u64_eq hi, hLgPost, Nat.add_zero]
+  · change LegSettledAt (Market.read s m) (Leg.read t (legPtrAt p (UInt64.ofNat slot.toNat)))
+    rwa [fin8_u64_eq hi]
+  · change (Leg.read t (legPtrAt p (UInt64.ofNat slot.toNat))).active ≠ 0 →
+      (Leg.read t (legPtrAt p (UInt64.ofNat slot.toNat))).marketId = (Market.read s m).marketId
+    rwa [fin8_u64_eq hi]
+  · intro j hjne
+    change Leg.read t (legPtrAt p (UInt64.ofNat j.val)) = Leg.read s (legPtrAt p (UInt64.ofNat j.val))
+    exact hOth _ (Specs.ofNat_lt8 j.isLt) (fin8_u64_ne hi hjne)
+
+theorem mkTradeSubStep_close {m p slot : Ptr} {qty px : UInt64} {clamp : Bool}
+    {s sSettleIn sSettleOut sDebOut sSprOut t : SvmState}
+    (hi : slot.toNat < 8) (hQtyPos : 0 < qty.toNat)
+    (hMSettle : MktPriceBpsKEq (Market.read sSettleIn m) (Market.read s m))
+    (hMSpr : MktPriceBpsKEq (Market.read sDebOut m) (Market.read s m))
+    (hLegPre : Leg.read s (legPtrAt p slot) = Leg.read sSettleIn (legPtrAt p slot))
+    (hAct : (Leg.read sSettleIn (legPtrAt p slot)).active ≠ 0)
+    (hMidPre : (Leg.read sSettleIn (legPtrAt p slot)).marketId = (Market.read s m).marketId)
+    (hSideNonFlat : (Leg.read sSettleIn (legPtrAt p slot)).side ≠ SIDE_FLAT)
+    (hEqPre : portfolioEquityState sSettleIn p = portfolioEquityState s p)
+    (hLgPre : legEquityState sSettleIn p slot = legEquityState s p slot)
+    (hEqMid : portfolioEquityState sDebOut p = portfolioEquityState sSettleOut p)
+    (hLgMid : legEquityState sDebOut p slot = legEquityState sSettleOut p slot)
+    (hRL : MarkSettleEquityRule (Market.read sSettleIn m) (Leg.read sSettleIn (legPtrAt p slot)) 0
+      (portfolioEquityState sSettleIn p) (portfolioEquityState sSettleOut p))
+    (hRLg : MarkSettleEquityRule (Market.read sSettleIn m) (Leg.read sSettleIn (legPtrAt p slot)) 0
+      (legEquityState sSettleIn p slot) (legEquityState sSettleOut p slot))
+    (hSprP : SpreadDelta (Market.read sDebOut m) qty px clamp
+      (portfolioEquityState sDebOut p) (portfolioEquityState sSprOut p))
+    (hSprL : SpreadDelta (Market.read sDebOut m) qty px clamp
+      (legEquityState sDebOut p slot) (legEquityState sSprOut p slot))
+    (hEqPost : portfolioEquityState t p = portfolioEquityState sSprOut p)
+    (hLgPost : legEquityState t p slot = legEquityState sSprOut p slot)
+    (hCleanSettle : InactiveLegsZeroPnl sSettleIn p)
+    (hSetSide : (Leg.read sSettleOut (legPtrAt p slot)).side = (Leg.read sSettleIn (legPtrAt p slot)).side)
+    (hSetEk : (Leg.read sSettleIn (legPtrAt p slot)).side ≠ SIDE_FLAT →
+      (Leg.read sSettleIn (legPtrAt p slot)).rawBasis ≠ 0 →
+      (Leg.read sSettleOut (legPtrAt p slot)).entryK =
+        if (Leg.read sSettleIn (legPtrAt p slot)).side = SIDE_LONG then (Market.read sSettleIn m).kLong
+        else (Market.read sSettleIn m).kShort)
+    (hDebSide : (Leg.read sDebOut (legPtrAt p slot)).rawBasis ≠ 0 →
+      (Leg.read sDebOut (legPtrAt p slot)).side = (Leg.read sSettleOut (legPtrAt p slot)).side)
+    (hDebEk : (Leg.read sDebOut (legPtrAt p slot)).entryK = (Leg.read sSettleOut (legPtrAt p slot)).entryK)
+    (hDebMid : (Leg.read sDebOut (legPtrAt p slot)).marketId = (Market.read s m).marketId)
+    (hSprLeg : Leg.read sSprOut (legPtrAt p slot) = Leg.read sDebOut (legPtrAt p slot))
+    (hPostSlot : (Leg.read t (legPtrAt p slot)).active = 0 ∨
+      Leg.read t (legPtrAt p slot) = Leg.read sSprOut (legPtrAt p slot))
+    (hOth : ∀ j : UInt64, j.toNat < 8 → j ≠ slot → Leg.read t (legPtrAt p j) = Leg.read s (legPtrAt p j)) :
+    TradeSubStepEquityRule (Market.read s m) qty px clamp
+      (PortfolioSnap.ofState s p) (PortfolioSnap.ofState t p) :=
+  mkTradeSubStep_close_base hi hQtyPos hMSettle hMSpr hLegPre hAct hMidPre hEqPre hLgPre hEqMid hLgMid
+    hRL hRLg hSprP hSprL hEqPost hLgPost
+    (hPostSlot.elim Or.inl fun hEq7 =>
+      if hR0 : (Leg.read t (legPtrAt p slot)).rawBasis = 0 then Or.inr (Or.inr (Or.inl hR0))
+      else Or.inr (Or.inr (Or.inr (by
+        have hRnz6 : (Leg.read sDebOut (legPtrAt p slot)).rawBasis ≠ 0 := by rwa [hEq7, hSprLeg] at hR0
+        have hRnz0 : (Leg.read sSettleIn (legPtrAt p slot)).rawBasis ≠ 0 := fun hr0 =>
+          hSideNonFlat (hCleanSettle.2 slot hi hAct hr0)
+        rw [hEq7, hSprLeg, hDebSide hRnz6, hDebEk, hSetSide, hSetEk hSideNonFlat hRnz0,
+          hMSettle.2.2.2.2.1, hMSettle.2.2.2.2.2.1]))))
+    (fun hAnz => hPostSlot.elim (fun hA0 => absurd hA0 hAnz) fun hEq7 => by rw [hEq7, hSprLeg, hDebMid])
+    hOth
+
 theorem tradeCore_mode0_equity {d m fL fS args : Ptr} (qf : QuadFrame d m fL fS)
     {s t : SvmState} (hSp : StackRoom s 1056)
     (hMode : (TradeArgs.read s args).mode = 0)
@@ -147,131 +364,51 @@ theorem tradeCore_mode0_equity {d m fL fS args : Ptr} (qf : QuadFrame d m fL fS)
       (equity_eq_of_memStackOr qf.pfS.vp hiS (hMem0.to_memStackOr hSp.2) (fun _ _ b => b)).1
   refine ⟨fun hCL => ?_, fun hCS => ?_, hMT0, hWall, hStk⟩
   · obtain ⟨hEqL1, hCL1⟩ := hP1L (hCL.of_legs_eq hLL0)
-    have hSubL : TradeSubStepEquityRule (Market.read s m) (TradeArgs.read s args).qty
-        (TradeArgs.read s args).execPrice true (PortfolioSnap.ofState s fL) (PortfolioSnap.ofState t fL) := by
-      refine ⟨hQtyPos, ⟨slotL.toNat, hiL⟩, portfolioEquityState s4 fL, portfolioEquityState s5 fL,
-        legEquityState s4 fL slotL, legEquityState s5 fL slotL,
-        tradeFeeNat (TradeArgs.read s args).qty (Market.read s m).markPrice (Market.read s m).tradeFeeBps,
-        ?_, ?_, ?_, Or.inr rfl, ?_, ?_, ?_, ?_, ?_⟩
-      · have hS0Eq : (PortfolioSnap.ofState s fL).legs ⟨slotL.toNat, hiL⟩ = Leg.read s0 (legPtrAt fL slotL) := by
-          change Leg.read s (legPtrAt fL (UInt64.ofNat slotL.toNat)) = _
-          rw [fin8_u64_eq hiL, hLL0 slotL hiL]
-        rw [hS0Eq, PortfolioSnap.ofState_portfolioEquity, PortfolioSnap.ofState_legEquity, fin8_u64_eq hiL]
-        rcases hBrL1 with ⟨hA0, hLgCap, hFl1, _⟩ | ⟨hAnz, hS1Eq, hMid0⟩
-        · left
-          refine ⟨hA0, ?_, ?_⟩
-          · rw [hEqL4]
-            unfold MarkSettleEquityRule at hRL3
-            rw [hLL12 slotL hiL, hFl1] at hRL3
-            simp only [true_or, ↓reduceIte] at hRL3
-            rw [hRL3, hEqL2, hEqL1, hEqL0]
-          · rw [hLgL4 slotL hiL]
-            unfold MarkSettleEquityRule at hRLg3
-            rw [hLL12 slotL hiL, hFl1] at hRLg3
-            simp only [true_or, ↓reduceIte] at hRLg3
-            rw [hRLg3, hLgL2 slotL hiL, hLgCap, hHdr0L]
-            rfl
-        · right
-          refine ⟨hAnz, hMid0.trans hMidEq, ?_, ?_⟩
-          · rw [hEqL4]
-            rw [hM02, hLL12 slotL hiL, hS1Eq, hEqL2, hEqL1, hEqL0] at hRL3
-            exact hRL3
-          · rw [hLgL4 slotL hiL]
-            rw [hM02, hLL12 slotL hiL, hLgL2 slotL hiL, hS1Eq, hLgL0 slotL hiL] at hRLg3
-            exact hRLg3
-      · unfold SpreadDelta at hSprL ⊢
-        rw [← hM40.1, ← hM40.2.1, ← hM40.2.2.1]
-        exact hSprL
-      · have hSprLL' := hSprLL slotL hiL
-        unfold SpreadDelta at hSprLL' ⊢
-        rw [← hM40.1, ← hM40.2.1, ← hM40.2.2.1]
-        exact hSprLL'
-      · rw [PortfolioSnap.ofState_portfolioEquity, ← hM50.1, ← hM50.2.2.2.1]
-        exact hEqLF
-      · rw [PortfolioSnap.ofState_legEquity, fin8_u64_eq hiL, ← hM50.1, ← hM50.2.2.2.1]
-        exact hLgLF
-      · change LegSettledAt (Market.read s m) (Leg.read t (legPtrAt fL (UInt64.ofNat slotL.toNat)))
-        rw [fin8_u64_eq hiL]
-        exact settled_of_credit hiL hM50 (hCL2fn hCL1) hActL2 hSideL3 (hM02 ▸ hEkL3)
-          (creditPost_congr (MktPriceBpsKEq.refl _) (fun j hj => (hLL5 j hj).trans (hLL4 j hj))
-            (fun _ _ => rfl) hiL hCrL8)
-      · change (Leg.read t (legPtrAt fL (UInt64.ofNat slotL.toNat))).active ≠ 0 →
-          (Leg.read t (legPtrAt fL (UInt64.ofNat slotL.toNat))).marketId = (Market.read s m).marketId
-        rw [fin8_u64_eq hiL]
-        intro _
-        rw [hCrL8.2.1, hLL5 slotL hiL, hLL4 slotL hiL, hMidL3, hLL12 slotL hiL, hMidL1, hMidEq]
-      · intro j hjne
-        change Leg.read t (legPtrAt fL (UInt64.ofNat j.val)) = Leg.read s (legPtrAt fL (UInt64.ofNat j.val))
-        have hj64 := Specs.ofNat_lt8 j.isLt
-        have hne64 := fin8_u64_ne hiL hjne
-        rw [hCrL8.2.2.2.2 _ hj64 hne64, hLL5 _ hj64, hLL4 _ hj64, hOthL3 _ hj64 hne64, hLL12 _ hj64,
-          hOthL1 _ hj64 hne64, hLL0 _ hj64]
+    have hSubL := mkTradeSubStep_allocCredit (m := m) (p := fL) (slot := slotL) (side := SIDE_LONG)
+      (s := s) (sAllocIn := s0) (sSettleIn := s2) (sSettleOut := s3) (sSprIn := s4) (sSprOut := s5) (t := t)
+      hiL hQtyPos hMidEq.symm (hM02 ▸ MktPriceBpsKEq.refl _) hM40 hM50 (hLL0 slotL hiL).symm
+      (congrArg PortfolioHeader.capital hHdr0L)
+      (hBrL1.imp (fun ⟨a, b, c, _⟩ => ⟨a, by rw [hLgL2 slotL hiL, b], by rw [hLL12 slotL hiL, c]⟩)
+        (fun ⟨a, b, c⟩ => ⟨a, by rw [hLL12 slotL hiL, b], by
+          rw [hM0]
+          exact c.trans hMidEq⟩))
+      (by rw [hEqL2, hEqL1, hEqL0])
+      (fun hAnz => by
+        have hLeg1 := (hBrL1.resolve_left (fun h => hAnz h.1)).2.1
+        have hHdr1 := (findOrAllocLegSlot_pres qf.pfL _ _ hAlL).2.2.1
+        rw [hLgL2 slotL hiL, show legEquityState s1 fL slotL = legEquityState s0 fL slotL by
+          unfold legEquityState
+          rw [hHdr1, hLeg1], hLgL0 slotL hiL])
+      hEqL4 (hLgL4 slotL hiL) hRL3 hRLg3 hSprL (hSprLL slotL hiL) hEqLF hLgLF
+      (hCL2fn hCL1) hActL2 hSideL3 hEkL3
+      (creditPost_congr (MktPriceBpsKEq.refl _) (fun j hj => (hLL5 j hj).trans (hLL4 j hj))
+        (fun _ _ => rfl) hiL hCrL8)
+      (by rw [hCrL8.2.1, hLL5 slotL hiL, hLL4 slotL hiL, hMidL3, hLL12 slotL hiL, hMidL1, hMidEq])
+      (fun j hj hne => by
+        rw [hCrL8.2.2.2.2 _ hj hne, hLL5 _ hj, hLL4 _ hj, hOthL3 _ hj hne, hLL12 _ hj, hOthL1 _ hj hne, hLL0 _ hj])
     exact ⟨TradeFillEquityRule.single (Or.inl rfl) hSubL, hCL8 ((hC4.2 (hC3.1 (hCL2fn hCL1))).of_legs_eq hLL5)⟩
   · obtain ⟨hEqS2, hCS2⟩ := hP2S (hCS1fn (hCS.of_legs_eq hLS0))
-    have hSubS : TradeSubStepEquityRule (Market.read s m) (TradeArgs.read s args).qty
-        (TradeArgs.read s args).execPrice true (PortfolioSnap.ofState s fS) (PortfolioSnap.ofState t fS) := by
-      refine ⟨hQtyPos, ⟨slotS.toNat, hiS⟩, portfolioEquityState s4 fS, portfolioEquityState s5 fS,
-        legEquityState s4 fS slotS, legEquityState s5 fS slotS,
-        tradeFeeNat (TradeArgs.read s args).qty (Market.read s m).markPrice (Market.read s m).tradeFeeBps,
-        ?_, ?_, ?_, Or.inr rfl, ?_, ?_, ?_, ?_, ?_⟩
-      · have hS1Eq : (PortfolioSnap.ofState s fS).legs ⟨slotS.toNat, hiS⟩ = Leg.read s1 (legPtrAt fS slotS) := by
-          change Leg.read s (legPtrAt fS (UInt64.ofNat slotS.toNat)) = _
-          rw [fin8_u64_eq hiS, hLS01 slotS hiS, hLS0 slotS hiS]
-        rw [hS1Eq, PortfolioSnap.ofState_portfolioEquity, PortfolioSnap.ofState_legEquity, fin8_u64_eq hiS]
-        rcases hBrS2 with ⟨hA0, hLgCap, hFl2, _⟩ | ⟨hAnz, hS2Eq, hMid1⟩
-        · left
-          refine ⟨hA0, ?_, ?_⟩
-          · unfold MarkSettleEquityRule at hRS4
-            rw [hLS3 slotS hiS, hFl2] at hRS4
-            simp only [true_or, ↓reduceIte] at hRS4
-            rw [hRS4, hEqS3, hEqS2, hEqS1, hEqS0]
-          · unfold MarkSettleEquityRule at hRLgS4
-            rw [hLS3 slotS hiS, hFl2] at hRLgS4
-            simp only [true_or, ↓reduceIte] at hRLgS4
-            rw [hRLgS4, hLgS3 slotS hiS, hLgCap, hHdr1S]
-            rfl
-        · right
-          refine ⟨hAnz, hMid1.trans hMidEq, ?_, ?_⟩
-          · rw [hLS3 slotS hiS, hS2Eq, hEqS3, hEqS2, hEqS1, hEqS0] at hRS4
-            unfold MarkSettleEquityRule at hRS4 ⊢
-            rw [← hM30.2.2.2.2.1, ← hM30.2.2.2.2.2.1]
-            exact hRS4
-          · rw [hLS3 slotS hiS, hLgS3 slotS hiS, hS2Eq, hLgS1 slotS hiS, hLgS0 slotS hiS] at hRLgS4
-            unfold MarkSettleEquityRule at hRLgS4 ⊢
-            rw [← hM30.2.2.2.2.1, ← hM30.2.2.2.2.2.1]
-            exact hRLgS4
-      · unfold SpreadDelta at hSprS ⊢
-        rw [← hM40.1, ← hM40.2.1, ← hM40.2.2.1]
-        exact hSprS
-      · have hSprSL' := hSprSL slotS hiS
-        unfold SpreadDelta at hSprSL' ⊢
-        rw [← hM40.1, ← hM40.2.1, ← hM40.2.2.1]
-        exact hSprSL'
-      · rw [PortfolioSnap.ofState_portfolioEquity, ← hM50.1, ← hM50.2.2.2.1]
-        exact hEqSF
-      · rw [PortfolioSnap.ofState_legEquity, fin8_u64_eq hiS, ← hM50.1, ← hM50.2.2.2.1]
-        exact hLgSF
-      · change LegSettledAt (Market.read s m) (Leg.read t (legPtrAt fS (UInt64.ofNat slotS.toNat)))
-        rw [fin8_u64_eq hiS]
-        have hEkS4' : (Leg.read s3 (legPtrAt fS slotS)).side ≠ SIDE_FLAT →
-            (Leg.read s3 (legPtrAt fS slotS)).rawBasis ≠ 0 →
-            (Leg.read s4 (legPtrAt fS slotS)).entryK =
-              if (Leg.read s3 (legPtrAt fS slotS)).side = SIDE_LONG then (Market.read s m).kLong
-              else (Market.read s m).kShort := fun hnf hr => by
-          rw [hEkS4 hnf hr, hM30.2.2.2.2.1, hM30.2.2.2.2.2.1]
-        exact settled_of_credit hiS hM50 (hC3.2 hCS2) hActS3 hSideS4 hEkS4'
-          (creditPost_congr (MktPriceBpsKEq.refl _) hLS5 (fun _ _ => rfl) hiS hCrS8)
-      · change (Leg.read t (legPtrAt fS (UInt64.ofNat slotS.toNat))).active ≠ 0 →
-          (Leg.read t (legPtrAt fS (UInt64.ofNat slotS.toNat))).marketId = (Market.read s m).marketId
-        rw [fin8_u64_eq hiS]
-        intro _
-        rw [hCrS8.2.1, hLS5 slotS hiS, hMidS4, hLS3 slotS hiS, hMidS2, hMidEq]
-      · intro j hjne
-        change Leg.read t (legPtrAt fS (UInt64.ofNat j.val)) = Leg.read s (legPtrAt fS (UInt64.ofNat j.val))
-        have hj64 := Specs.ofNat_lt8 j.isLt
-        have hne64 := fin8_u64_ne hiS hjne
-        rw [hCrS8.2.2.2.2 _ hj64 hne64, hLS5 _ hj64, hOthS4 _ hj64 hne64, hLS3 _ hj64,
-          hOthS2 _ hj64 hne64, hLS01 _ hj64, hLS0 _ hj64]
+    have hSubS := mkTradeSubStep_allocCredit (m := m) (p := fS) (slot := slotS) (side := SIDE_SHORT)
+      (s := s) (sAllocIn := s1) (sSettleIn := s3) (sSettleOut := s4) (sSprIn := s4) (sSprOut := s5) (t := t)
+      hiS hQtyPos (by rw [hM1, hM0]) hM30 hM40 hM50
+      ((hLS01 slotS hiS).trans (hLS0 slotS hiS)).symm (congrArg PortfolioHeader.capital hHdr1S)
+      (hBrS2.imp (fun ⟨a, b, c, _⟩ => ⟨a, by rw [hLgS3 slotS hiS, b], by rw [hLS3 slotS hiS, c]⟩)
+        (fun ⟨a, b, c⟩ => ⟨a, by rw [hLS3 slotS hiS, b], by
+          rw [hM1, hM0]
+          exact c.trans hMidEq⟩))
+      (by rw [hEqS3, hEqS2, hEqS1, hEqS0])
+      (fun hAnz => by
+        have hLeg2 := (hBrS2.resolve_left (fun h => hAnz h.1)).2.1
+        have hHdr2 := (findOrAllocLegSlot_pres qf.pfS _ _ hAlS).2.2.1
+        rw [hLgS3 slotS hiS, show legEquityState s2 fS slotS = legEquityState s1 fS slotS by
+          unfold legEquityState
+          rw [hHdr2, hLeg2], hLgS1 slotS hiS, hLgS0 slotS hiS])
+      rfl rfl hRS4 hRLgS4 hSprS (hSprSL slotS hiS) hEqSF hLgSF
+      (hC3.2 hCS2) hActS3 hSideS4 hEkS4
+      (creditPost_congr (MktPriceBpsKEq.refl _) hLS5 (fun _ _ => rfl) hiS hCrS8)
+      (by rw [hCrS8.2.1, hLS5 slotS hiS, hMidS4, hLS3 slotS hiS, hMidS2, hMidEq])
+      (fun j hj hne => by
+        rw [hCrS8.2.2.2.2 _ hj hne, hLS5 _ hj, hOthS4 _ hj hne, hLS3 _ hj, hOthS2 _ hj hne, hLS01 _ hj, hLS0 _ hj])
     exact ⟨TradeFillEquityRule.single (Or.inl rfl) hSubS, hCS8 ((hC4.1 (hC3.2 hCS2)).of_legs_eq hLS5)⟩
 
 private theorem mode1_tail_equity {d m fL fS : Ptr} (qf : QuadFrame d m fL fS)
@@ -431,29 +568,11 @@ theorem tradeCore_mode1_equity {d m fL fS args : Ptr} (qf : QuadFrame d m fL fS)
   obtain ⟨_, uM, hGM, h⟩ := (bind_ok_iff ..).mp h
   rw [((pure_ok_iff ..).mp hGM).2] at h
   have hCL6fn : InactiveLegsZeroPnl s fL → InactiveLegsZeroPnl s6 fL := fun hCL =>
-    ⟨fun j hj ha => by
-      by_cases hji : j = slotL
-      · exact absurd (hji ▸ ha) hLegL6.1
-      · rw [hLegL6.2.2.2.2.2 j hj hji] at ha ⊢
-        exact ((hC4.2 (hC3.1 (hCL.of_legs_eq hLL0))).of_legs_eq hLL5).1 j hj ha,
-     fun j hj ha hr => by
-      by_cases hji : j = slotL
-      · subst hji
-        exact hLegL6.2.2.2.1 hr
-      · rw [hLegL6.2.2.2.2.2 j hj hji] at ha hr ⊢
-        exact ((hC4.2 (hC3.1 (hCL.of_legs_eq hLL0))).of_legs_eq hLL5).2 j hj ha hr⟩
+    inactiveZero_of_single_slot hLegL6.2.2.2.2.2 (fun ha => absurd ha hLegL6.1) (fun _ hr => hLegL6.2.2.2.1 hr)
+      ((hC4.2 (hC3.1 (hCL.of_legs_eq hLL0))).of_legs_eq hLL5)
   have hCS6fn : InactiveLegsZeroPnl s fS → InactiveLegsZeroPnl s6 fS := fun hCS =>
-    ⟨fun j hj ha => by
-      by_cases hji : j = slotS
-      · exact absurd (hji ▸ ha) hLegS6.1
-      · rw [hLegS6.2.2.2.2.2 j hj hji] at ha ⊢
-        exact ((hC4.1 (hC3.2 (hCS.of_legs_eq hLS0))).of_legs_eq hLS5).1 j hj ha,
-     fun j hj ha hr => by
-      by_cases hji : j = slotS
-      · subst hji
-        exact hLegS6.2.2.2.1 hr
-      · rw [hLegS6.2.2.2.2.2 j hj hji] at ha hr ⊢
-        exact ((hC4.1 (hC3.2 (hCS.of_legs_eq hLS0))).of_legs_eq hLS5).2 j hj ha hr⟩
+    inactiveZero_of_single_slot hLegS6.2.2.2.2.2 (fun ha => absurd ha hLegS6.1) (fun _ hr => hLegS6.2.2.2.1 hr)
+      ((hC4.1 (hC3.2 (hCS.of_legs_eq hLS0))).of_legs_eq hLS5)
   obtain ⟨hEqL8, hEqS8, hLgL8, hLgS8, hM8, hW8, hStk8, hCL8, hCS8, hSlL8, hSlS8, hOthL8, hOthS8⟩ :=
     mode1_tail_equity qf hiL hiS (hRm7.mono (by omega)) h
   have hM30 : MktPriceBpsKEq (Market.read s3 m) (Market.read s m) := hM0 ▸ hM3
@@ -462,120 +581,35 @@ theorem tradeCore_mode1_equity {d m fL fS args : Ptr} (qf : QuadFrame d m fL fS)
     ((((((hW0.trans_same hW3).trans_same (quadWall_swap hW4s)).trans_same hW5).trans_same hW6).trans_same
       (quadWall_swap (hW7s.weaken fun _ hw => Or.inr (Or.inr hw)))).trans_same hW8),
     (hStk0.trans (hStk3.trans (hStk4.trans (hstack.trans (hStk6.trans (hStk7.trans hStk8)))))).mono (by omega)⟩
-  · have hSubL : TradeSubStepEquityRule (Market.read s m) (TradeArgs.read s args).qty
-        (TradeArgs.read s args).execPrice ((TradeArgs.read s args).allowWideClose == 0)
-        (PortfolioSnap.ofState s fL) (PortfolioSnap.ofState t fL) := by
-      refine ⟨hQtyPos, ⟨slotL.toNat, hiL⟩, portfolioEquityState s6 fL, portfolioEquityState s7 fL,
-        legEquityState s6 fL slotL, legEquityState s7 fL slotL, 0, ?_, ?_, ?_, Or.inl rfl, ?_, ?_, ?_, ?_, ?_⟩
-      · right
-        have hLegEq : (PortfolioSnap.ofState s fL).legs ⟨slotL.toNat, hiL⟩ = Leg.read s0 (legPtrAt fL slotL) := by
-          change Leg.read s (legPtrAt fL (UInt64.ofNat slotL.toNat)) = _
-          rw [fin8_u64_eq hiL, hLL0 slotL hiL]
-        rw [hLegEq, PortfolioSnap.ofState_portfolioEquity, PortfolioSnap.ofState_legEquity, fin8_u64_eq hiL]
-        refine ⟨hActL0, hMidL0, ?_, ?_⟩
-        · rw [hEqL6, hEqL5, hEqL4, ← hEqL0, ← hM0]
-          exact hRL3
-        · rw [hLgL6, hLgL5 slotL hiL, hLgL4 slotL hiL, ← hLgL0 slotL hiL, ← hM0]
-          exact hRLg3
-      · unfold SpreadDelta at hSprL ⊢
-        rw [← hM60.1, ← hM60.2.1, ← hM60.2.2.1]
-        exact hSprL
-      · have hSprLL' := hSprLL slotL hiL
-        unfold SpreadDelta at hSprLL' ⊢
-        rw [← hM60.1, ← hM60.2.1, ← hM60.2.2.1]
-        exact hSprLL'
-      · rw [PortfolioSnap.ofState_portfolioEquity, hEqL8, Nat.add_zero]
-      · rw [PortfolioSnap.ofState_legEquity, fin8_u64_eq hiL, hLgL8, Nat.add_zero]
-      · change LegSettledAt (Market.read s m) (Leg.read t (legPtrAt fL (UInt64.ofNat slotL.toNat)))
-        rw [fin8_u64_eq hiL]
-        rcases hSlL8 with hA0 | hEq7
-        · exact Or.inl hA0
-        · by_cases hR0 : (Leg.read t (legPtrAt fL slotL)).rawBasis = 0
-          · exact Or.inr (Or.inr (Or.inl hR0))
-          · right
-            right
-            right
-            have hRnz6 : (Leg.read s6 (legPtrAt fL slotL)).rawBasis ≠ 0 := by
-              rwa [hEq7, hLL7 slotL hiL] at hR0
-            have hSd6 := hLegL6.2.2.2.2.1 hRnz6
-            have hRnz0 : (Leg.read s0 (legPtrAt fL slotL)).rawBasis ≠ 0 := fun hr0 =>
-              (by decide : SIDE_LONG ≠ SIDE_FLAT) (hSideL0 ▸ (hCL.of_legs_eq hLL0).2 slotL hiL hActL0 hr0)
-            rw [hEq7, hLL7 slotL hiL, hSd6, hLegL6.2.2.1, hLL5 slotL hiL, hLL4 slotL hiL,
-              hSideL3, hEkL3 (hSideL0 ▸ by decide) hRnz0, hM0]
-      · change (Leg.read t (legPtrAt fL (UInt64.ofNat slotL.toNat))).active ≠ 0 →
-          (Leg.read t (legPtrAt fL (UInt64.ofNat slotL.toNat))).marketId = (Market.read s m).marketId
-        rw [fin8_u64_eq hiL]
-        intro hAnz
-        rcases hSlL8 with hA0 | hEq7
-        · exact absurd hA0 hAnz
-        · rw [hEq7, hLL7 slotL hiL, hLegL6.2.1, hLL5 slotL hiL, hLL4 slotL hiL, hMidL3, hMidL0]
-      · intro j hjne
-        change Leg.read t (legPtrAt fL (UInt64.ofNat j.val)) = Leg.read s (legPtrAt fL (UInt64.ofNat j.val))
-        have hj64 := Specs.ofNat_lt8 j.isLt
-        have hne64 := fin8_u64_ne hiL hjne
-        rw [hOthL8 _ hj64 hne64, hLL7 _ hj64, hLegL6.2.2.2.2.2 _ hj64 hne64, hLL5 _ hj64,
-          hLL4 _ hj64, hOthL3 _ hj64 hne64, hLL0 _ hj64]
+  · have hSubL := mkTradeSubStep_close (m := m) (p := fL) (slot := slotL)
+      (s := s) (sSettleIn := s0) (sSettleOut := s3) (sDebOut := s6) (sSprOut := s7) (t := t)
+      hiL hQtyPos (hM0 ▸ MktPriceBpsKEq.refl _) hM60 (hLL0 slotL hiL).symm hActL0 hMidL0
+      (hSideL0 ▸ by decide) hEqL0 (hLgL0 slotL hiL) (by rw [hEqL6, hEqL5, hEqL4])
+      (by rw [hLgL6, hLgL5 slotL hiL, hLgL4 slotL hiL]) hRL3 hRLg3 hSprL (hSprLL slotL hiL) hEqL8 hLgL8
+      (hCL.of_legs_eq hLL0) hSideL3 hEkL3
+      (fun hr => by rw [hLegL6.2.2.2.2.1 hr, hLL5 slotL hiL, hLL4 slotL hiL])
+      (by rw [hLegL6.2.2.1, hLL5 slotL hiL, hLL4 slotL hiL])
+      (by rw [hLegL6.2.1, hLL5 slotL hiL, hLL4 slotL hiL, hMidL3, hMidL0])
+      (hLL7 slotL hiL) hSlL8
+      (fun j hj hne => by
+        rw [hOthL8 _ hj hne, hLL7 _ hj, hLegL6.2.2.2.2.2 _ hj hne, hLL5 _ hj, hLL4 _ hj, hOthL3 _ hj hne, hLL0 _ hj])
     exact ⟨TradeFillEquityRule.single (Or.inr rfl) hSubL, hCL8 ((hCL6fn hCL).of_legs_eq hLL7)⟩
-  · have hSubS : TradeSubStepEquityRule (Market.read s m) (TradeArgs.read s args).qty
-        (TradeArgs.read s args).execPrice ((TradeArgs.read s args).allowWideClose == 0)
-        (PortfolioSnap.ofState s fS) (PortfolioSnap.ofState t fS) := by
-      refine ⟨hQtyPos, ⟨slotS.toNat, hiS⟩, portfolioEquityState s6 fS, portfolioEquityState s7 fS,
-        legEquityState s6 fS slotS, legEquityState s7 fS slotS, 0, ?_, ?_, ?_, Or.inl rfl, ?_, ?_, ?_, ?_, ?_⟩
-      · right
-        have hLegEq : (PortfolioSnap.ofState s fS).legs ⟨slotS.toNat, hiS⟩ = Leg.read s3 (legPtrAt fS slotS) := by
-          change Leg.read s (legPtrAt fS (UInt64.ofNat slotS.toNat)) = _
-          rw [fin8_u64_eq hiS, hLS3 slotS hiS, hLS0 slotS hiS]
-        rw [hLegEq, PortfolioSnap.ofState_portfolioEquity, PortfolioSnap.ofState_legEquity, fin8_u64_eq hiS]
-        refine ⟨hActS3, (congrArg Leg.marketId (hLS3 slotS hiS)).trans hMidS0, ?_, ?_⟩
-        · rw [hEqS6, hEqS5, ← hEqS0, ← hEqS3]
-          unfold MarkSettleEquityRule at hRS4 ⊢
-          rw [← hM30.2.2.2.2.1, ← hM30.2.2.2.2.2.1]
-          exact hRS4
-        · rw [hLgS6, hLgS5 slotS hiS, ← hLgS0 slotS hiS, ← hLgS3 slotS hiS]
-          unfold MarkSettleEquityRule at hRLgS4 ⊢
-          rw [← hM30.2.2.2.2.1, ← hM30.2.2.2.2.2.1]
-          exact hRLgS4
-      · unfold SpreadDelta at hSprS ⊢
-        rw [← hM60.1, ← hM60.2.1, ← hM60.2.2.1]
-        exact hSprS
-      · have hSprSL' := hSprSL slotS hiS
-        unfold SpreadDelta at hSprSL' ⊢
-        rw [← hM60.1, ← hM60.2.1, ← hM60.2.2.1]
-        exact hSprSL'
-      · rw [PortfolioSnap.ofState_portfolioEquity, hEqS8, Nat.add_zero]
-      · rw [PortfolioSnap.ofState_legEquity, fin8_u64_eq hiS, hLgS8, Nat.add_zero]
-      · change LegSettledAt (Market.read s m) (Leg.read t (legPtrAt fS (UInt64.ofNat slotS.toNat)))
-        rw [fin8_u64_eq hiS]
-        rcases hSlS8 with hA0 | hEq7
-        · exact Or.inl hA0
-        · by_cases hR0 : (Leg.read t (legPtrAt fS slotS)).rawBasis = 0
-          · exact Or.inr (Or.inr (Or.inl hR0))
-          · right
-            right
-            right
-            have hRnz6 : (Leg.read s6 (legPtrAt fS slotS)).rawBasis ≠ 0 := by
-              rwa [hEq7, hLS7 slotS hiS] at hR0
-            have hSd6 := hLegS6.2.2.2.2.1 hRnz6
-            have hSd3 : (Leg.read s3 (legPtrAt fS slotS)).side = SIDE_SHORT := by
-              rw [hLS3 slotS hiS]
-              exact hSideS0
-            have hRnz3 : (Leg.read s3 (legPtrAt fS slotS)).rawBasis ≠ 0 := fun hr0 =>
-              (by decide : SIDE_SHORT ≠ SIDE_FLAT) (hSd3 ▸ (hC3.2 (hCS.of_legs_eq hLS0)).2 slotS hiS hActS3 hr0)
-            rw [hEq7, hLS7 slotS hiS, hSd6, hLegS6.2.2.1, hLS5 slotS hiS, hSideS4,
-              hEkS4 (hSd3 ▸ by decide) hRnz3, hM30.2.2.2.2.1, hM30.2.2.2.2.2.1]
-      · change (Leg.read t (legPtrAt fS (UInt64.ofNat slotS.toNat))).active ≠ 0 →
-          (Leg.read t (legPtrAt fS (UInt64.ofNat slotS.toNat))).marketId = (Market.read s m).marketId
-        rw [fin8_u64_eq hiS]
-        intro hAnz
-        rcases hSlS8 with hA0 | hEq7
-        · exact absurd hA0 hAnz
-        · rw [hEq7, hLS7 slotS hiS, hLegS6.2.1, hLS5 slotS hiS, hMidS4, hLS3 slotS hiS, hMidS0]
-      · intro j hjne
-        change Leg.read t (legPtrAt fS (UInt64.ofNat j.val)) = Leg.read s (legPtrAt fS (UInt64.ofNat j.val))
-        have hj64 := Specs.ofNat_lt8 j.isLt
-        have hne64 := fin8_u64_ne hiS hjne
-        rw [hOthS8 _ hj64 hne64, hLS7 _ hj64, hLegS6.2.2.2.2.2 _ hj64 hne64, hLS5 _ hj64,
-          hOthS4 _ hj64 hne64, hLS3 _ hj64, hLS0 _ hj64]
+  · have hSubS := mkTradeSubStep_close (m := m) (p := fS) (slot := slotS)
+      (s := s) (sSettleIn := s3) (sSettleOut := s4) (sDebOut := s6) (sSprOut := s7) (t := t)
+      hiS hQtyPos hM30 hM60 ((hLS0 slotS hiS).symm.trans (hLS3 slotS hiS).symm) hActS3
+      ((congrArg Leg.marketId (hLS3 slotS hiS)).trans hMidS0)
+      (by
+        rw [hLS3 slotS hiS, hSideS0]
+        decide)
+      (by rw [hEqS3, hEqS0]) (by rw [hLgS3 slotS hiS, hLgS0 slotS hiS])
+      (by rw [hEqS6, hEqS5]) (by rw [hLgS6, hLgS5 slotS hiS]) hRS4 hRLgS4 hSprS (hSprSL slotS hiS) hEqS8 hLgS8
+      (hC3.2 (hCS.of_legs_eq hLS0)) hSideS4 hEkS4
+      (fun hr => by rw [hLegS6.2.2.2.2.1 hr, hLS5 slotS hiS])
+      (by rw [hLegS6.2.2.1, hLS5 slotS hiS])
+      (by rw [hLegS6.2.1, hLS5 slotS hiS, hMidS4, hLS3 slotS hiS, hMidS0])
+      (hLS7 slotS hiS) hSlS8
+      (fun j hj hne => by
+        rw [hOthS8 _ hj hne, hLS7 _ hj, hLegS6.2.2.2.2.2 _ hj hne, hLS5 _ hj, hOthS4 _ hj hne, hLS3 _ hj, hLS0 _ hj])
     exact ⟨TradeFillEquityRule.single (Or.inr rfl) hSubS, hCS8 ((hCS6fn hCS).of_legs_eq hLS7)⟩
 
 #print axioms tradeCore_mode0_equity

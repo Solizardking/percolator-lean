@@ -42,18 +42,8 @@ theorem liqUnpack_ixSlice {c : AccountDb} {metas : List TxAccMeta} {signers : Li
   obtain ⟨⟨_, _, _, _, _, _, _, sl, _⟩, s1, hp7, hrest⟩ := (bind_ok_iff ..).mp unpack
   obtain ⟨rfl, _, _, _, _, _, _, _, _, hSl, _, _⟩ := hv.parseStrict7_ok hp7
   obtain ⟨hEq, _⟩ := (pure_ok_iff ..).mp hrest
-  have hSlEq : sl = slice := by
-    injection hEq with _ h1
-    injection h1 with _ h2
-    injection h2 with _ h3
-    injection h3 with _ h4
-    injection h4 with _ h5
-    injection h5 with _ h6
-    injection h6 with _ h7
-    injection h7 with h8 _
-    exact h8.symm
-  rw [← hSlEq, hSl]
-  exact ⟨rfl, rfl⟩
+  cases hEq
+  exact ⟨congrArg ByteSlice.ptr hSl, congrArg ByteSlice.len hSl⟩
 
 theorem loadOptU8_ix_eq {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey}
     {ix : ByteArray} {progId : Pubkey} {cpi : VerifyCpiHandler} {off : Nat} {v : UInt8}
@@ -335,23 +325,12 @@ theorem handleLiquidate_step_equity
       rw [hEqPost, hTailP, hFeeP, hEFeeIn.2.2.1]
     have hPostL : legEquity after idx.toNat + liqFee.toNat = legEquityState sSettle (b.dataPtr 2) idx := by
       rw [hLegEqPost idx.toNat hi, hIdxOf, hTailL, hFeeL, hEFeeIn.2.2.2]
-    have hClean : PortfolioInactiveZeroPnl pre → PortfolioInactiveZeroPnl after := fun hc => by
-      have hCIn : InactiveLegsZeroPnl sIn (b.dataPtr 2) := (hCleanPre.mp hc).of_legs_eq hPIn.2.1
-      have hCSet : InactiveLegsZeroPnl sSettle (b.dataPtr 2) :=
-        ⟨fun j hj ha => by
-          by_cases hji : j = idx
-          · exact absurd (hji ▸ ha) hSAct
-          · rw [hSEq.2.2.2.2.2.2.2 j hj hji] at ha ⊢
-            exact hCIn.1 j hj ha,
-         fun j hj ha hr => by
-          by_cases hji : j = idx
-          · subst hji
-            rw [hSEq.2.2.2.2.2.1]
-            rw [hSEq.2.2.2.2.2.2.1] at hr
-            exact hCIn.2 j hj active hr
-          · rw [hSEq.2.2.2.2.2.2.2 j hj hji] at ha hr ⊢
-            exact hCIn.2 j hj ha hr⟩
-      exact hCleanPost.mpr (hTailCl (hFeeCl (hCSet.of_legs_eq hEFeeIn.2.1)))
+    have hClean : PortfolioInactiveZeroPnl pre → PortfolioInactiveZeroPnl after := fun hc =>
+      let hcIn := (hCleanPre.mp hc).of_legs_eq hPIn.2.1
+      hCleanPost.mpr (hTailCl (hFeeCl ((inactiveZero_of_single_slot hSEq.2.2.2.2.2.2.2
+        (fun ha => absurd ha hSAct)
+        (fun _ hr => hSEq.2.2.2.2.2.1 ▸ hcIn.2 idx hi active (hSEq.2.2.2.2.2.2.1 ▸ hr))
+        hcIn).of_legs_eq hEFeeIn.2.1)))
     have hLocMid : findLegLoop (b.dataPtr 2)
         (mktOf (c.acctOrEmpty (metas.get ⟨1, Nat.lt_of_lt_of_le (by decide) b.hLen⟩).key)).marketId 0 sIn =
         .ok idx sIn := hMidVal ▸ loc

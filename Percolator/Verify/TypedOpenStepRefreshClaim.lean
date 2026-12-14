@@ -62,20 +62,10 @@ private theorem refresh_settle_equity {d m p slotIdx slot : Ptr} {s post : SvmSt
   have hSAct : (Leg.read settled (legPtrAt p slotIdx)).active ≠ 0 :=
     (settleAndRefreshLeg_pres pf hi slot hAct (hRm.mono (by omega)) hSettle).2.2.2.1 ▸ hAct
   have hFrEq := freeLegIfEmpty_equity pf hi hFree
-  have hSetClean : InactiveLegsZeroPnl s p → InactiveLegsZeroPnl settled p := fun hC =>
-    ⟨fun j hj ha => by
-      by_cases hji : j = slotIdx
-      · exact absurd (hji ▸ ha) hSAct
-      · rw [hSEq.2.2.2.2.2.2.2 j hj hji] at ha ⊢
-        exact hC.1 j hj ha,
-     fun j hj ha hr => by
-      by_cases hji : j = slotIdx
-      · subst hji
-        rw [hSEq.2.2.2.2.2.1]
-        rw [hSEq.2.2.2.2.2.2.1] at hr
-        exact hC.2 j hj hAct hr
-      · rw [hSEq.2.2.2.2.2.2.2 j hj hji] at ha hr ⊢
-        exact hC.2 j hj ha hr⟩
+  have hSetClean : InactiveLegsZeroPnl s p → InactiveLegsZeroPnl settled p := fun hc =>
+    inactiveZero_of_single_slot hSEq.2.2.2.2.2.2.2
+      (fun ha => absurd ha hSAct)
+      (fun _ hr => hSEq.2.2.2.2.2.1 ▸ hc.2 slotIdx hi hAct (hSEq.2.2.2.2.2.2.1 ▸ hr)) hc
   refine ⟨?_, ?_, fun hc => freeLegIfEmpty_preserves_clean pf hi hFree (hSetClean hc)⟩
   · have h1 := hSEq.1
     rwa [hSf0, ← hFrEq.1] at h1
@@ -85,64 +75,29 @@ private theorem refresh_settle_equity {d m p slotIdx slot : Ptr} {s post : SvmSt
 theorem markSettle_rw {M1 M2 : Market} {L1 L2 : Leg} {sf : UInt64} {a1 a2 b1 b2 : Nat}
     (hM : M1 = M2) (hL : L1 = L2) (hA : a1 = a2) (hB : b1 = b2)
     (h : MarkSettleEquityRule M1 L1 sf a1 b1) : MarkSettleEquityRule M2 L2 sf a2 b2 := by
-  subst hM
-  subst hL
-  subst hA
-  subst hB
+  subst hM hL hA hB
   exact h
 
 theorem markSettle_clamp_sf {M : Market} {L : Leg} {sf : UInt64} {a1 b1 a2 b2 : Nat}
     (h1 : MarkSettleEquityRule M L sf a1 b1) (h2 : MarkSettleEquityRule M L sf a2 b2) :
     ∃ sf' : UInt64, sf'.toNat ≤ markLossNat M L ∧
       MarkSettleEquityRule M L sf' a1 b1 ∧ MarkSettleEquityRule M L sf' a2 b2 := by
-  unfold MarkSettleEquityRule at h1 h2
+  unfold MarkSettleEquityRule at h1 h2 ⊢
   unfold markLossNat
   dsimp only at h1 h2 ⊢
   by_cases hf : L.side = SIDE_FLAT ∨ L.rawBasis = 0
-  · refine ⟨0, Nat.zero_le _, ?_, ?_⟩
-    · unfold MarkSettleEquityRule
-      dsimp only
-      rw [ite_eq_left hf] at h1 ⊢
-      exact h1
-    · unfold MarkSettleEquityRule
-      dsimp only
-      rw [ite_eq_left hf] at h2 ⊢
-      exact h2
-  · by_cases hg : L.entryK < if L.side = SIDE_LONG then M.kLong else M.kShort
-    · refine ⟨0, Nat.zero_le _, ?_, ?_⟩
-      · unfold MarkSettleEquityRule
-        dsimp only
-        rw [ite_eq_right hf, ite_eq_left hg] at h1 ⊢
-        exact h1
-      · unfold MarkSettleEquityRule
-        dsimp only
-        rw [ite_eq_right hf, ite_eq_left hg] at h2 ⊢
-        exact h2
-    · by_cases hl : (if L.side = SIDE_LONG then M.kLong else M.kShort) < L.entryK
-      · rw [ite_eq_right hf, ite_eq_right hg, ite_eq_left hl] at h1 h2
-        have hNo : ¬ (L.side = SIDE_FLAT ∨ L.rawBasis = 0 ∨
-            ¬ (if L.side = SIDE_LONG then M.kLong else M.kShort) < L.entryK) :=
-          fun bad => bad.elim (hf ∘ Or.inl) (fun b => b.elim (hf ∘ Or.inr) (· hl))
-        refine ⟨sf, ?_, ?_, ?_⟩
-        · rw [ite_eq_right hNo]
-          exact h1.1
-        · unfold MarkSettleEquityRule
-          dsimp only
-          rw [ite_eq_right hf, ite_eq_right hg, ite_eq_left hl]
-          exact h1
-        · unfold MarkSettleEquityRule
-          dsimp only
-          rw [ite_eq_right hf, ite_eq_right hg, ite_eq_left hl]
-          exact h2
-      · refine ⟨0, Nat.zero_le _, ?_, ?_⟩
-        · unfold MarkSettleEquityRule
-          dsimp only
-          rw [ite_eq_right hf, ite_eq_right hg, ite_eq_right hl] at h1 ⊢
-          exact h1
-        · unfold MarkSettleEquityRule
-          dsimp only
-          rw [ite_eq_right hf, ite_eq_right hg, ite_eq_right hl] at h2 ⊢
-          exact h2
+  · simp only [hf, ↓reduceIte] at h1 h2 ⊢
+    exact ⟨0, Nat.zero_le _, h1, h2⟩
+  · simp only [hf, ↓reduceIte] at h1 h2 ⊢
+    by_cases hg : L.entryK < if L.side = SIDE_LONG then M.kLong else M.kShort
+    · simp only [hg, ↓reduceIte] at h1 h2 ⊢
+      exact ⟨0, Nat.zero_le _, h1, h2⟩
+    · simp only [hg, ↓reduceIte] at h1 h2 ⊢
+      by_cases hl : (if L.side = SIDE_LONG then M.kLong else M.kShort) < L.entryK
+      · simp only [hf, hl, not_true_eq_false, or_false, ↓reduceIte] at h1 h2 ⊢
+        exact ⟨sf, h1.1, h1, h2⟩
+      · simp only [hl, ↓reduceIte] at h1 h2 ⊢
+        exact ⟨0, Nat.zero_le _, h1, h2⟩
 
 section
 attribute [local irreducible] MarkSettleEquityRule

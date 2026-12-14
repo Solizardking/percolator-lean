@@ -42,6 +42,23 @@ def CreditLegPost (m : Market) (s t : SvmState) (p slot : Ptr) (side : UInt8) : 
     (Leg.read t (legPtrAt p slot)).entryK = (Leg.read s (legPtrAt p slot)).entryK) ∧
   (∀ j : UInt64, j.toNat < 8 → j ≠ slot → Leg.read t (legPtrAt p j) = Leg.read s (legPtrAt p j))
 
+theorem inactiveZero_of_single_slot {s t : SvmState} {p i : Ptr}
+    (hOth : ∀ j : UInt64, j.toNat < 8 → j ≠ i → Leg.read t (legPtrAt p j) = Leg.read s (legPtrAt p j))
+    (hInact : (Leg.read t (legPtrAt p i)).active = 0 → (Leg.read t (legPtrAt p i)).posPnl = 0)
+    (hFlat : (Leg.read t (legPtrAt p i)).active ≠ 0 → (Leg.read t (legPtrAt p i)).rawBasis = 0 →
+      (Leg.read t (legPtrAt p i)).side = SIDE_FLAT)
+    (hC : InactiveLegsZeroPnl s p) : InactiveLegsZeroPnl t p :=
+  ⟨fun j hj ha => by
+      by_cases hji : j = i
+      · exact hji ▸ hInact (hji ▸ ha)
+      · rw [hOth j hj hji] at ha ⊢
+        exact hC.1 j hj ha,
+   fun j hj ha hr => by
+      by_cases hji : j = i
+      · exact hji ▸ hFlat (hji ▸ ha) (hji ▸ hr)
+      · rw [hOth j hj hji] at ha hr ⊢
+        exact hC.2 j hj ha hr⟩
+
 theorem creditLegRaw_quad_equity {d m p1 p2 : Ptr} (qf : QuadFrame d m p1 p2)
     {i cur raw : UInt64} {side : UInt8} {s t : SvmState} (hi : i.toNat < 8)
     (hAct : (Leg.read s (legPtrAt p1 i)).active ≠ 0) (hSp : StackRoom s 40)
@@ -63,23 +80,15 @@ theorem creditLegRaw_quad_equity {d m p1 p2 : Ptr} (qf : QuadFrame d m p1 p2)
   have hOth2 (j : UInt64) (hj : j.toNat < 8) := equity_eq_of_memStackOr qf.pfS.vp hj hW fun _ hx hw =>
     hw.elim (not_inSpan_of_spansDisjoint qf.pfS.mp hx) (not_inSpan_of_spansDisjoint qf.disjLS hx)
   have hF := hPr.2.2.2.2.2.2.1
-  refine ⟨hEq1, (hOth2 0 (by decide)).2.2.1, hLg1, fun j hj => (hOth2 j hj).2.2.2,
+  exact ⟨hEq1, (hOth2 0 (by decide)).2.2.1, hLg1, fun j hj => (hOth2 j hj).2.2.2,
     ⟨hMkt.2.2.2.2.2.2.2.2, congrArg (fun x => x.2.imBps) hF, congrArg (fun x => x.2.mmBps) hF,
       congrArg (fun x => x.2.tradeFeeBps) hF, hMkt.2.2.2.2.2.2.1, hMkt.2.2.2.2.2.2.2.1, hMidM⟩,
     hW.weaken fun _ hw => hw.elim (Or.inr ∘ Or.inl) (Or.inr ∘ Or.inr ∘ Or.inl), hStk,
-    fun hPos hC => ⟨fun j hj ha => ?_, fun j hj ha hr => ?_⟩, (hOth2 0 (by decide)).2.1,
-    ⟨hAct' ▸ hAct, hMidL, hFl, hOp, hOth1⟩⟩
-  · by_cases hji : j = i
-    · subst hji
-      exact absurd (hAct'.symm.trans ha) hAct
-    · rw [hOth1 j hj hji] at ha ⊢
-      exact hC.1 j hj ha
-  · by_cases hji : j = i
-    · subst hji
-      have hR0 : (Leg.read t (legPtrAt p1 j)).rawBasis.toNat = 0 := congrArg UInt64.toNat hr
-      omega
-    · rw [hOth1 j hj hji] at ha hr ⊢
-      exact hC.2 j hj ha hr
+    fun hPos => inactiveZero_of_single_slot hOth1 (fun ha => absurd (hAct'.symm.trans ha) hAct)
+      (fun _ hr => by
+        have hR0 : (Leg.read t (legPtrAt p1 i)).rawBasis.toNat = 0 := congrArg UInt64.toNat hr
+        omega),
+    (hOth2 0 (by decide)).2.1, ⟨hAct' ▸ hAct, hMidL, hFl, hOp, hOth1⟩⟩
 
 theorem debitLegRaw_quad_equity {d m p1 p2 : Ptr} (qf : QuadFrame d m p1 p2)
     {i cur raw : UInt64} {s t : SvmState} (hi : i.toNat < 8)
@@ -101,22 +110,12 @@ theorem debitLegRaw_quad_equity {d m p1 p2 : Ptr} (qf : QuadFrame d m p1 p2)
   have hOth2 (j : UInt64) (hj : j.toNat < 8) := equity_eq_of_memStackOr qf.pfS.vp hj hW fun _ hx hw =>
     hw.elim (not_inSpan_of_spansDisjoint qf.pfS.mp hx) (not_inSpan_of_spansDisjoint qf.disjLS hx)
   have hF := hPr.2.2.2.2.2.2.1
-  refine ⟨hEq1, (hOth2 0 (by decide)).2.2.1, hLg1, fun j hj => (hOth2 j hj).2.2.2,
+  exact ⟨hEq1, (hOth2 0 (by decide)).2.2.1, hLg1, fun j hj => (hOth2 j hj).2.2.2,
     ⟨hMkt.2.2.2.2.2.2.2.2, congrArg (fun x => x.2.imBps) hF, congrArg (fun x => x.2.mmBps) hF,
       congrArg (fun x => x.2.tradeFeeBps) hF, hMkt.2.2.2.2.2.2.1, hMkt.2.2.2.2.2.2.2.1, hMidM⟩,
     hW.weaken fun _ hw => hw.elim (Or.inr ∘ Or.inl) (Or.inr ∘ Or.inr ∘ Or.inl), hStk,
-    fun hC => ⟨fun j hj ha => ?_, fun j hj ha hr => ?_⟩, fun hC => hC.of_legs_eq (hOth2 0 (by decide)).2.1,
-    ⟨hAct' ▸ hAct, hMidL, hEkL, hFlL, hSdL, hOth1⟩⟩
-  · by_cases hji : j = i
-    · subst hji
-      exact absurd (hAct'.symm.trans ha) hAct
-    · rw [hOth1 j hj hji] at ha ⊢
-      exact hC.1 j hj ha
-  · by_cases hji : j = i
-    · subst hji
-      exact hFlL hr
-    · rw [hOth1 j hj hji] at ha hr ⊢
-      exact hC.2 j hj ha hr
+    inactiveZero_of_single_slot hOth1 (fun ha => absurd (hAct'.symm.trans ha) hAct) (fun _ => hFlL),
+    fun hC => hC.of_legs_eq (hOth2 0 (by decide)).2.1, ⟨hAct' ▸ hAct, hMidL, hEkL, hFlL, hSdL, hOth1⟩⟩
 
 theorem freeLegIfEmpty_quad_equity {d m p1 p2 : Ptr} (qf : QuadFrame d m p1 p2)
     {i : UInt64} {s t : SvmState} (hi : i.toNat < 8) (hHi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
@@ -147,30 +146,22 @@ theorem freeLegIfEmpty_quad_equity {d m p1 p2 : Ptr} (qf : QuadFrame d m p1 p2)
       rw [hRel.clear hEmp]
       rfl
     · exact Or.inr (by rw [hRel.keep hEmp])
-  have hClean1 : InactiveLegsZeroPnl s p1 → InactiveLegsZeroPnl t p1 := fun hC =>
-    ⟨fun j hj ha => by
-      by_cases hji : j = i
-      · subst hji
-        by_cases hEmp : releasable (Leg.read s (legPtrAt p1 j))
+  exact ⟨hEq1, (hOth2 0 (by decide)).2.2.1, hLg1, fun j hj => (hOth2 j hj).2.2.2,
+    hMkt, hW.weaken fun _ hx => Or.inr (Or.inr (Or.inl hx)), hSpEq,
+    fun hC => inactiveZero_of_single_slot hOth1
+      (fun ha => by
+        by_cases hEmp : releasable (Leg.read s (legPtrAt p1 i))
         · rw [hRel.clear hEmp]
           rfl
         · rw [hRel.keep hEmp] at ha ⊢
-          exact hC.1 j hj ha
-      · rw [hOth1 j hj hji] at ha ⊢
-        exact hC.1 j hj ha,
-     fun j hj ha hr => by
-      by_cases hji : j = i
-      · subst hji
-        by_cases hEmp : releasable (Leg.read s (legPtrAt p1 j))
+          exact hC.1 i hi ha)
+      (fun ha hr => by
+        by_cases hEmp : releasable (Leg.read s (legPtrAt p1 i))
         · rw [hRel.clear hEmp] at ha
           exact absurd rfl ha
         · rw [hRel.keep hEmp] at ha hr ⊢
-          exact hC.2 j hj ha hr
-      · rw [hOth1 j hj hji] at ha hr ⊢
-        exact hC.2 j hj ha hr⟩
-  exact ⟨hEq1, (hOth2 0 (by decide)).2.2.1, hLg1, fun j hj => (hOth2 j hj).2.2.2,
-    hMkt, hW.weaken fun _ hx => Or.inr (Or.inr (Or.inl hx)), hSpEq,
-    hClean1, fun hC => hC.of_legs_eq (hOth2 0 (by decide)).2.1,
+          exact hC.2 i hi ha hr) hC,
+    fun hC => hC.of_legs_eq (hOth2 0 (by decide)).2.1,
     hSlotOr, hOth1, (hOth2 0 (by decide)).2.1⟩
 
 theorem alloc_quad_equity {d m p1 p2 : Ptr} (qf : QuadFrame d m p1 p2)
@@ -200,28 +191,18 @@ theorem alloc_quad_equity {d m p1 p2 : Ptr} (qf : QuadFrame d m p1 p2)
   have hMkt := Market.read_eq_of_memStackOr qf.pfL.vm hW
     (fun _ hx => not_inSpan_of_spansDisjoint (spansDisjoint_symm qf.pfL.mp) hx)
   have hP1 : InactiveLegsZeroPnl s p1 →
-      portfolioEquityState t p1 = portfolioEquityState s p1 ∧ InactiveLegsZeroPnl t p1 := fun hC1 => by
-    refine ⟨?_, ⟨fun j hj ha => ?_, fun j hj ha hr => ?_⟩⟩
-    · rcases hCases with ⟨rfl, _⟩ | ⟨hA0, _, _, hPnlT, _⟩
-      · rfl
-      · have hPnlS := hC1.1 idx hi hA0
-        have hSum := TypedOpenSettleHelpers.sumPosPnl_of_other_eq hi hOth1
-        rw [hPnlT, hPnlS] at hSum
-        unfold portfolioEquityState
-        rw [hHdr]
-        omega
-    · by_cases hji : j = idx
-      · subst hji
-        exact absurd ha hAct
-      · rw [hOth1 j hj hji] at ha ⊢
-        exact hC1.1 j hj ha
-    · by_cases hji : j = idx
-      · subst hji
-        rcases hCases with ⟨rfl, _⟩ | ⟨_, hFl, _, _, _⟩
-        · exact hC1.2 j hj ha hr
-        · exact hFl
-      · rw [hOth1 j hj hji] at ha hr ⊢
-        exact hC1.2 j hj ha hr
+      portfolioEquityState t p1 = portfolioEquityState s p1 ∧ InactiveLegsZeroPnl t p1 := fun hC1 =>
+    ⟨by
+        rcases hCases with ⟨rfl, _⟩ | ⟨hA0, _, _, hPnlT, _⟩
+        · rfl
+        · have hPnlS := hC1.1 idx hi hA0
+          have hSum := TypedOpenSettleHelpers.sumPosPnl_of_other_eq hi hOth1
+          rw [hPnlT, hPnlS] at hSum
+          unfold portfolioEquityState
+          rw [hHdr]
+          omega,
+      inactiveZero_of_single_slot hOth1 (fun ha => absurd ha hAct)
+        (fun ha hr => hCases.elim (fun ⟨rfl, _⟩ => hC1.2 idx hi ha hr) (fun ⟨_, hFl, _, _, _⟩ => hFl)) hC1⟩
   have hBranch : ((Leg.read s (legPtrAt p1 idx)).active = 0 ∧
         legEquityState t p1 idx = (PortfolioHeader.read s p1).capital.toNat ∧
         (Leg.read t (legPtrAt p1 idx)).side = SIDE_FLAT ∧
@@ -230,8 +211,7 @@ theorem alloc_quad_equity {d m p1 p2 : Ptr} (qf : QuadFrame d m p1 p2)
         (Leg.read s (legPtrAt p1 idx)).marketId = mid) := by
     rcases hCases with ⟨rfl, _⟩ | ⟨hA0, hFl, hR0, hP0, hL0⟩
     · exact Or.inr ⟨hAct, rfl, (hMidS hAct).2⟩
-    · left
-      refine ⟨hA0, ?_, hFl, hR0⟩
+    · refine Or.inl ⟨hA0, ?_, hFl, hR0⟩
       unfold legEquityState
       rw [hHdr, hL0, hP0]
       simp
@@ -249,19 +229,13 @@ theorem settle_quad_clean {d m p1 p2 : Ptr} (qf : QuadFrame d m p1 p2)
   have hEq := settleAndRefreshLeg_equity qf.pfL hi hSp h
   have hAct' := (settleAndRefreshLeg_pres qf.pfL hi cur hAct hSp h).2.2.2.1
   have hOth2 := (settle_quad_equity qf hi hSp hAct h).2.2.2.2.1
-  refine ⟨fun hC => ⟨fun j hj ha => ?_, fun j hj ha hr => ?_⟩, fun hC => hC.of_legs_eq hOth2⟩
-  · by_cases hji : j = i
-    · subst hji
-      exact absurd (hAct'.symm.trans ha) hAct
-    · rw [hEq.2.2.2.2.2.2.2 j hj hji] at ha ⊢
-      exact hC.1 j hj ha
-  · by_cases hji : j = i
-    · subst hji
-      rw [hEq.2.2.2.2.2.1]
-      rw [hEq.2.2.2.2.2.2.1] at hr
-      exact hC.2 j hj hAct hr
-    · rw [hEq.2.2.2.2.2.2.2 j hj hji] at ha hr ⊢
-      exact hC.2 j hj ha hr
+  exact ⟨fun hC => inactiveZero_of_single_slot hEq.2.2.2.2.2.2.2
+      (fun ha => absurd (hAct'.symm.trans ha) hAct)
+      (fun _ hr => by
+        rw [hEq.2.2.2.2.2.1]
+        rw [hEq.2.2.2.2.2.2.1] at hr
+        exact hC.2 i hi hAct hr) hC,
+    fun hC => hC.of_legs_eq hOth2⟩
 
 theorem set_capital_legs_eq {p : Ptr} (vp : SpanValid p PflOff.size) {c : UInt64}
     {s t : SvmState} (h : PortfolioHeader.set_capital p c s = .ok () t) :

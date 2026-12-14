@@ -116,40 +116,32 @@ theorem tradeNettedCore_equity_both {d m fB fS args : Ptr} (qf : QuadFrame d m f
       have hPx3b : (TradeArgs.read s3₂ subArgs).execPrice = px :=
         (readU64_eq_of_memBelowSpOr qf hSubLo3 hSubHi (hframe.mem.weaken fun _ b => b.elim)).trans hPx3
       have hSubLo3b : s3₂.stackSp.toNat ≤ subArgs.toNat := Nat.le_trans hstack.2 hSubLo3
-      rcases TypedTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
-      · obtain ⟨s4, hK, hFS', hFB', hMc, hWcs, hStkc, hPx4⟩ :=
-          netted_sub_eq qf.swap (Or.inr (Or.inl rfl)) (hRm3b.mono (by omega)) hSubLo3b hSubHi hPx3b h
-        let cHo := if rem1 < remS then rem1 else remS
-        have hcLe : cHo.toNat ≤ rem1.toNat := min_le_left_toNat rem1 remS
-        have hSum : cBoth.toNat + cHo.toNat = qty.toNat - (rem1 - cHo).toNat := by
-          rw [MathAuto.toNat_sub_eq hcLe]
-          omega
-        have hAddQ : (qty.toNat - (rem1 - cHo).toNat) + (rem1 - cHo).toNat = qty.toNat := by
-          rw [MathAuto.toNat_sub_eq hcLe]
-          omega
-        exact ⟨s4, rem1 - cHo, hAddQ,
-          fun hc => by
-            obtain ⟨r1, c1⟩ := hB3 hc
-            obtain ⟨r2, c2⟩ := hFB' (c1.of_legs_eq hLB3b)
-            exact ⟨hSum ▸ TradeFillEquityRule.append r1 ((hSnapB3b ▸ r2).congr_mkt (hMk3b ▸ hM3)), c2⟩,
-          fun hc => by
-            obtain ⟨r1, c1⟩ := hS3 hc
-            obtain ⟨r2, c2⟩ := hFS' (c1.of_legs_eq hLS3b)
-            exact ⟨hSum ▸ TradeFillEquityRule.append r1 ((hSnapS3b ▸ r2).congr_mkt (hMk3b ▸ hM3)), c2⟩,
-          hMc.trans (hMk3b ▸ hM3), (hW3.trans_same hW3b).trans_same (quadWall_swap hWcs),
-          (hStk3.trans (hstack.trans hStkc)).mono (by omega), Nat.le_trans hStkc.2 hSubLo3b, hPx4, hK⟩
-      rcases TypedTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
-      · obtain ⟨s4, hK, hFB', hFS', hMc, hWc, hStkc, hPx4⟩ :=
-          netted_sub_eq qf (Or.inr (Or.inr rfl)) (hRm3b.mono (by omega)) hSubLo3b hSubHi hPx3b h
-        let cHo := if rem1 < remB then rem1 else remB
-        have hcLe : cHo.toNat ≤ rem1.toNat := min_le_left_toNat rem1 remB
-        have hSum : cBoth.toNat + cHo.toNat = qty.toNat - (rem1 - cHo).toNat := by
-          rw [MathAuto.toNat_sub_eq hcLe]
-          omega
-        have hAddQ : (qty.toNat - (rem1 - cHo).toNat) + (rem1 - cHo).toNat = qty.toNat := by
-          rw [MathAuto.toNat_sub_eq hcLe]
-          omega
-        exact ⟨s4, rem1 - cHo, hAddQ,
+      have stepHo {md : UInt8} {cHo : UInt64} {s4 : SvmState}
+          (hcLe : cHo.toNat ≤ rem1.toNat)
+          (hFB' : InactiveLegsZeroPnl s3₂ fB →
+            TradeFillEquityRule (Market.read s3₂ m) px cl 1 cHo.toNat
+              (PortfolioSnap.ofState s3₂ fB) (PortfolioSnap.ofState s4 fB) ∧ InactiveLegsZeroPnl s4 fB)
+          (hFS' : InactiveLegsZeroPnl s3₂ fS →
+            TradeFillEquityRule (Market.read s3₂ m) px cl 1 cHo.toNat
+              (PortfolioSnap.ofState s3₂ fS) (PortfolioSnap.ofState s4 fS) ∧ InactiveLegsZeroPnl s4 fS)
+          (hMc : MktPriceBpsKEq (Market.read s4 m) (Market.read s3₂ m))
+          (hWc : MemStackOr s3₂ s4 (QuadWall d m fB fS)) (hStkc : StackStep s3₂ s4 1056)
+          (hPx4 : (TradeArgs.read s4 subArgs).execPrice = px)
+          (hK : tailProg (rem1 - cHo) s4 = .ok () t) :
+          ∃ s4 rem2, (qty.toNat - rem2.toNat) + rem2.toNat = qty.toNat ∧
+            (InactiveLegsZeroPnl s fB →
+              TradeFillEquityRule (Market.read s m) px cl 2 (qty.toNat - rem2.toNat)
+                (PortfolioSnap.ofState s fB) (PortfolioSnap.ofState s4 fB) ∧ InactiveLegsZeroPnl s4 fB) ∧
+            (InactiveLegsZeroPnl s fS →
+              TradeFillEquityRule (Market.read s m) px cl 2 (qty.toNat - rem2.toNat)
+                (PortfolioSnap.ofState s fS) (PortfolioSnap.ofState s4 fS) ∧ InactiveLegsZeroPnl s4 fS) ∧
+            MktPriceBpsKEq (Market.read s4 m) (Market.read s m) ∧
+            MemStackOr s s4 (QuadWall d m fB fS) ∧ StackStep s s4 2184 ∧
+            s4.stackSp.toNat ≤ subArgs.toNat ∧
+            (TradeArgs.read s4 subArgs).execPrice = px ∧ tailProg rem2 s4 = .ok () t := by
+        have hSub := MathAuto.toNat_sub_eq hcLe
+        have hSum : cBoth.toNat + cHo.toNat = qty.toNat - (rem1 - cHo).toNat := by omega
+        exact ⟨s4, rem1 - cHo, by omega,
           fun hc => by
             obtain ⟨r1, c1⟩ := hB3 hc
             obtain ⟨r2, c2⟩ := hFB' (c1.of_legs_eq hLB3b)
@@ -160,6 +152,14 @@ theorem tradeNettedCore_equity_both {d m fB fS args : Ptr} (qf : QuadFrame d m f
             exact ⟨hSum ▸ TradeFillEquityRule.append r1 ((hSnapS3b ▸ r2).congr_mkt (hMk3b ▸ hM3)), c2⟩,
           hMc.trans (hMk3b ▸ hM3), (hW3.trans_same hW3b).trans_same hWc,
           (hStk3.trans (hstack.trans hStkc)).mono (by omega), Nat.le_trans hStkc.2 hSubLo3b, hPx4, hK⟩
+      rcases TypedTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
+      · obtain ⟨s4, hK, hFS', hFB', hMc, hWcs, hStkc, hPx4⟩ :=
+          netted_sub_eq qf.swap (Or.inr (Or.inl rfl)) (hRm3b.mono (by omega)) hSubLo3b hSubHi hPx3b h
+        exact stepHo (md := 2) (min_le_left_toNat rem1 remS) hFB' hFS' hMc (quadWall_swap hWcs) hStkc hPx4 hK
+      rcases TypedTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
+      · obtain ⟨s4, hK, hFB', hFS', hMc, hWc, hStkc, hPx4⟩ :=
+          netted_sub_eq qf (Or.inr (Or.inr rfl)) (hRm3b.mono (by omega)) hSubLo3b hSubHi hPx3b h
+        exact stepHo (md := 3) (min_le_left_toNat rem1 remB) hFB' hFS' hMc hWc hStkc hPx4 hK
       · have hEqQ : cBoth.toNat = qty.toNat - rem1.toNat := by omega
         exact ⟨s3₂, rem1, by omega,
           fun hc => ⟨hEqQ ▸ hSnapB3b ▸ (hB3 hc).1.mono_steps (by omega), (hB3 hc).2.of_legs_eq hLB3b⟩,

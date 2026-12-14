@@ -85,32 +85,11 @@ private theorem clear_tail_equity {d m p slotIdx rawB slot : Ptr} {side st : UIn
     (hEFl.2.2 (hc.of_legs_eq hECl.2.1)).of_legs_eq hECnt.2.1
   obtain ⟨_, _, _, _, cSync, _⟩ := syncLegMargins_spec pf hi slot afterCnt synced rfl rfl rfl rfl
     (hRmSync.mono (by omega)) hSync
-  have hActSync : (Leg.read synced (legPtrAt p slotIdx)).active = (Leg.read afterCnt (legPtrAt p slotIdx)).active := by
-    rw [cSync.rl]
-  have hSdSync : (Leg.read synced (legPtrAt p slotIdx)).side = (Leg.read afterCnt (legPtrAt p slotIdx)).side := by
-    rw [cSync.rl]
-  have hRwSync : (Leg.read synced (legPtrAt p slotIdx)).rawBasis =
-      (Leg.read afterCnt (legPtrAt p slotIdx)).rawBasis := by
-    rw [cSync.rl]
-  have hC3 : InactiveLegsZeroPnl synced p :=
-    ⟨fun j hj ha => by
-      by_cases hji : j = slotIdx
-      · subst hji
-        rw [hActSync] at ha
-        rw [hESync.2.2.2.1]
-        exact hC2.1 j hj ha
-      · rw [hESync.2.2.2.2.2.2.2.2 j hj hji] at ha ⊢
-        exact hC2.1 j hj ha,
-     fun j hj ha hr => by
-      by_cases hji : j = slotIdx
-      · subst hji
-        rw [hActSync] at ha
-        rw [hRwSync] at hr
-        rw [hSdSync]
-        exact hC2.2 j hj ha hr
-      · rw [hESync.2.2.2.2.2.2.2.2 j hj hji] at ha hr ⊢
-        exact hC2.2 j hj ha hr⟩
-  exact freeLegIfEmpty_preserves_clean pf hi hFree hC3
+  exact freeLegIfEmpty_preserves_clean pf hi hFree (inactiveZero_of_single_slot hESync.2.2.2.2.2.2.2.2
+    (fun ha => hESync.2.2.2.1 ▸ hC2.1 slotIdx hi ((congrArg Leg.active cSync.rl).symm.trans ha))
+    (fun ha hr => (congrArg Leg.side cSync.rl).trans
+      (hC2.2 slotIdx hi (fun h => ha ((congrArg Leg.active cSync.rl).trans h))
+        ((congrArg Leg.rawBasis cSync.rl).symm.trans hr))) hC2)
 
 private theorem clear_fresh_tail {d m p mktView pfl progId sf slotIdx rawB slot : Ptr} {side st : UInt8}
     {settled post : SvmState} (pf : PFrame d m p) (hi : slotIdx.toNat < 8) (hRmS : StackRoom settled 1900)
@@ -286,22 +265,10 @@ theorem handleClearDeadLeg_step_equity
       (markSettle_rw hMktEq hLegEq hEq1 hEq2 hSEq.1)
       (markSettle_rw hMktEq hLegEq hLEq1 hLEq2 hSEq.2.1)
     have hCleanAll : InactiveLegsZeroPnl clockPost (u'.b.dataPtr 2) →
-        InactiveLegsZeroPnl post (u'.b.dataPtr 2) := fun hc => by
-      have hC1 : InactiveLegsZeroPnl settled (u'.b.dataPtr 2) :=
-        ⟨fun j hj ha => by
-          by_cases hji : j = slotIdx
-          · exact absurd (hji ▸ ha) hSAct
-          · rw [hSEq.2.2.2.2.2.2.2 j hj hji] at ha ⊢
-            exact hc.1 j hj ha,
-         fun j hj ha hr => by
-          by_cases hji : j = slotIdx
-          · subst hji
-            rw [hSEq.2.2.2.2.2.1]
-            rw [hSEq.2.2.2.2.2.2.1] at hr
-            exact hc.2 j hj hAct hr
-          · rw [hSEq.2.2.2.2.2.2.2 j hj hji] at ha hr ⊢
-            exact hc.2 j hj ha hr⟩
-      exact hCleanAfter (hC1.of_legs_eq hEFr.2.1)
+        InactiveLegsZeroPnl post (u'.b.dataPtr 2) := fun hc =>
+      hCleanAfter ((inactiveZero_of_single_slot hSEq.2.2.2.2.2.2.2
+        (fun ha => absurd ha hSAct)
+        (fun _ hr => hSEq.2.2.2.2.2.1 ▸ hc.2 slotIdx hi hAct (hSEq.2.2.2.2.2.2.1 ▸ hr)) hc).of_legs_eq hEFr.2.1)
     exact ⟨after, hLk, Or.inr ⟨u.b.hLen, slotIdx.toNat, hi, sf', hTgt, hSfLe, hGate, hF1, hF2,
       fun hc => hCleanPost.mpr (hU2 ▸ hCleanAll ((hCleanPre.mp hc).of_legs_eq (hU2 ▸ hClockP.2.1)))⟩⟩
   · exact ⟨pre, dmp_non_target_stutter u cert hOpen lookup hTgt, Or.inl rfl⟩

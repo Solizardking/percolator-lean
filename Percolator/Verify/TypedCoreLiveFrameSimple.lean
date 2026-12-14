@@ -68,6 +68,16 @@ private theorem simple_dexMkt_af {c : Chain} {metas : List TxAccMeta} {sg : List
     (SlotsAvoid.of_dirtyDataSlots (b := b) fun _ h => (List.mem_cons.mp h).imp
       (congrArg b.key ∘ Fin.ext) (congrArg b.key ∘ Fin.ext ∘ List.mem_singleton.mp))⟩
 
+private theorem frames_of_dirty_non_live {pid : Pubkey} {c c' : AccountDb} {D : Pubkey → Prop}
+    (hAF : TypedSimpleWire.AccountFrame c c' D)
+    (hFor : ∀ k a, c.accts k = some a → a.owner ≠ pid → 0 < a.data.size → byteArrayReadU32 a.data 0 ≠ 0 → ¬ D k)
+    (hMkt : ∀ k m, c.accts k = some m → isLiveMktAcct pid m → ¬ D k) : CoreOpFrames pid c c' :=
+  ⟨fun k a ha ho _ _ hPos hMag => hAF.present k a (hFor k a ha ho hPos hMag) ha,
+   fun k m1 m2 h1 h2 l1 _ => by
+     obtain ⟨a', ha', -, hdata⟩ := hAF.present k m1 (hMkt k m1 h1 l1) h1
+     cases Option.some.inj (h2.symm.trans ha')
+     exact mid_eq_of_data hdata⟩
+
 private theorem initDex_frames {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey}
     {ix : ByteArray} {pid : Pubkey} {hCpi : VerifyCpiHandler} {post : SvmState}
     (hB : AgaveTxBounds c metas sg ix) (hPol : CpiPolicyAgave pid hCpi)
@@ -102,13 +112,9 @@ private theorem initDex_frames {c : Chain} {metas : List TxAccMeta} {sg : List P
     · have hEq : b.tx.acct 3 = a := acct_eq b.tx (i := 3) ha
       rw [hEq] at vsz
       omega
-  refine ⟨fun k a ha _ _ _ hPos hMag => hAF.present k a (hNotD k a ha hPos hMag) ha,
-    fun k m1 m2 h1 h2 l1 _ => ?_⟩
-  have hM1 : byteArrayReadU32 m1.data 0 = MAGIC_MARKET := l1.2.2
-  have hMagNe : byteArrayReadU32 m1.data 0 ≠ 0 := hM1 ▸ by decide
-  obtain ⟨a', ha', -, hdata⟩ := hAF.present k m1 (hNotD k m1 h1 (l1.2.1 ▸ by decide) hMagNe) h1
-  cases Option.some.inj (h2.symm.trans ha')
-  exact mid_eq_of_data hdata
+  exact frames_of_dirty_non_live hAF (fun k a ha _ => hNotD k a ha)
+    (fun k m h1 l1 => hNotD k m h1 (l1.2.1 ▸ by decide)
+      ((show byteArrayReadU32 m.data 0 = MAGIC_MARKET from l1.2.2) ▸ (by decide : MAGIC_MARKET ≠ 0)))
 
 private theorem createMarket_frames {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey}
     {ix : ByteArray} {pid : Pubkey} {hCpi : VerifyCpiHandler} {post : SvmState}
@@ -119,19 +125,13 @@ private theorem createMarket_frames {c : Chain} {metas : List TxAccMeta} {sg : L
   rw [← hComm]
   obtain ⟨b, d, m, hd, hm, hDex, hMSz, hMag0, -, -, hFr, -, -, -, -⟩ := createMarket_effect hB hDef
   obtain ⟨_, hAF⟩ := simple_dexMkt_af (b.allNonDup 0) (b.allNonDup 1) hd hm hDex.2.1 hMSz hFr
-  refine ⟨fun k a ha ho _ _ _ hMag => hAF.present k a ?_ ha, fun k m1 m2 h1 h2 l1 _ => ?_⟩
-  · rintro (rfl | rfl)
-    · exact ho (Option.some.inj (ha.symm.trans hd) ▸ hDex.1)
-    · exact hMag (Option.some.inj (ha.symm.trans hm) ▸ hMag0)
-  · have hND : ¬ (k = b.dexKey ∨ k = b.mktKey) := by
-      rintro (rfl | rfl)
-      · exact (by decide : Market.size.toNat ≠ Dex.size.toNat)
-          (l1.2.1.symm.trans (Option.some.inj (h1.symm.trans hd) ▸ hDex.2.1))
-      · have hM1 : byteArrayReadU32 m1.data 0 = MAGIC_MARKET := l1.2.2
-        exact (by decide : MAGIC_MARKET ≠ 0) (hM1.symm.trans (Option.some.inj (h1.symm.trans hm) ▸ hMag0))
-    obtain ⟨a', ha', -, hdata⟩ := hAF.present k m1 hND h1
-    cases Option.some.inj (h2.symm.trans ha')
-    exact mid_eq_of_data hdata
+  refine frames_of_dirty_non_live hAF
+    (fun _ a ha ho _ hMag h => h.elim
+      (fun e => ho (Option.some.inj ((e ▸ ha).symm.trans hd) ▸ hDex.1))
+      (fun e => hMag (Option.some.inj ((e ▸ ha).symm.trans hm) ▸ hMag0)))
+    (fun _ m1 h1 l1 h => h.elim
+      (fun e => absurd (l1.2.1.symm.trans (Option.some.inj ((e ▸ h1).symm.trans hd) ▸ hDex.2.1)) (by decide))
+      (fun e => absurd (l1.2.2.symm.trans (Option.some.inj ((e ▸ h1).symm.trans hm) ▸ hMag0)) (by decide)))
 
 private theorem updateOracle_frames {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey}
     {ix : ByteArray} {pid : Pubkey} {hCpi : VerifyCpiHandler} {post : SvmState}
@@ -261,15 +261,9 @@ theorem simpleOps_coreOpFrames {c : Chain} {metas : List TxAccMeta} {sg : List P
     have hAF := TypedSimpleWire.accountFrame_of_avoid hB (slot_dirty' (b.allNonDup 1) hOld hSz hW)
       (SlotsAvoid.of_dirtyDataSlots (b := b.tx) (dirty := (· = b.pflKey)) (slots := [1]) fun _ hj =>
         congrArg b.tx.key (Fin.ext (List.mem_singleton.mp hj)))
-    refine ⟨fun k a ha _ _ _ _ hMag =>
-      hAF.present k a (fun e => hMag (Option.some.inj ((e ▸ ha).symm.trans hOld) ▸ hMag0)) ha,
-      fun k m1 m2 h1 h2 l1 _ => ?_⟩
-    have hM1 : byteArrayReadU32 m1.data 0 = MAGIC_MARKET := l1.2.2
-    have hNe : k ≠ b.pflKey := fun e =>
-      (by decide : MAGIC_MARKET ≠ 0) (hM1.symm.trans (Option.some.inj ((e ▸ h1).symm.trans hOld) ▸ hMag0))
-    obtain ⟨a', ha', -, hdata⟩ := hAF.present k m1 hNe h1
-    cases Option.some.inj (h2.symm.trans ha')
-    exact mid_eq_of_data hdata
+    exact frames_of_dirty_non_live hAF
+      (fun _ a ha _ _ hMag e => hMag (Option.some.inj ((e ▸ ha).symm.trans hOld) ▸ hMag0))
+      (fun _ m1 h1 l1 e => absurd (l1.2.2.symm.trans (Option.some.inj ((e ▸ h1).symm.trans hOld) ▸ hMag0)) (by decide))
   · obtain ⟨t, hDef, hComm⟩ := simple_default_run (o := .startWindDown) (by simp) hRun
     rw [← hComm]
     obtain ⟨b, -, -, ⟨aPost, haPost, -, -, hR⟩, -⟩ := (startWindDown_effect hB hDef).1

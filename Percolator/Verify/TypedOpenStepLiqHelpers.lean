@@ -201,35 +201,11 @@ theorem liq_fee_stage_equity {w : TypedWorld} {c metas signers ix}
       (j : Fin 7) (choice : j = 3 ∨ j = 5) {x : Ptr}
       (hx : inSpan (AccountView.ownerPtr (b.slotPtr j.val)) 32 x ∨
         inSpanNat (b.slotPtr j.val + ABI.accDataLenOffset) (8 + (b.acct j).data.size) x) :
-      t.mem x = b.sPre.mem x := by
-    apply mem_clean (ds1 := []) (frame.weaken fun _ => Or.inl ∘ Or.inl ∘ dirty_lift)
+      t.mem x = b.sPre.mem x :=
+    mem_clean (ds1 := []) (frame.weaken fun _ => Or.inl ∘ Or.inl ∘ dirty_lift)
       (Nat.lt_of_lt_of_le j.isLt b.hLen) (b.hNonDup j (hnd j)) nofun
       (Or.inl (choice.elim (fun h => h ▸ by decide) fun h => h ▸ by decide)) (Nat.le_refl _)
-    have hSlot := b.slot_info (hnd j)
-    have hHi : (b.slotPtr j.val).toNat + 88 + (b.acct j).data.size +
-        ABI.maxPermittedDataIncrease.toNat < 2 ^ 64 := hSlot.2.1
-    have hSzEq : (c.acctOrEmpty (metas[j.val]'(Nat.lt_of_lt_of_le j.isLt b.hLen)).key).data.size =
-        (b.acct j).data.size := rfl
-    rcases hx with hO | hD
-    · change inSpan (b.slotPtr j.val + 40) 32 x at hO
-      have h40 : (b.slotPtr j.val + 40).toNat = (b.slotPtr j.val).toNat + 40 :=
-        u64_add_toNat_noWrap (by
-          change (b.slotPtr j.val).toNat + 40 < 2 ^ 64
-          omega)
-      unfold inSpan at hO
-      unfold inSpanNat
-      rw [hSzEq]
-      have h32 : (32 : UInt64).toNat = 32 := rfl
-      omega
-    · have h80 : (b.slotPtr j.val + 80).toNat = (b.slotPtr j.val).toNat + 80 :=
-        u64_add_toNat_noWrap (by
-          change (b.slotPtr j.val).toNat + 80 < 2 ^ 64
-          omega)
-      unfold inSpanNat at hD ⊢
-      rw [hSzEq]
-      change (b.slotPtr j.val + 80).toNat ≤ x.toNat ∧
-        x.toNat < (b.slotPtr j.val + 80).toNat + (8 + (b.acct j).data.size) at hD
-      omega
+      (TypedVaultWire.span_owner_or_data_sub_slot b (hnd j) hx)
   rcases liqFeeBlock_preCpi pf hi capital locked bound run with
     ⟨rfl, rfl⟩ | ⟨_, u, hUP, hUL, hUA, hUPnl, hUSd, hURw, hUO, hUW, hUM, hUSp, hCpi⟩
   · refine ⟨by rw [UInt64.toNat_zero, Nat.add_zero], by rw [UInt64.toNat_zero, Nat.add_zero], rfl, id,
@@ -256,22 +232,9 @@ theorem liq_fee_stage_equity {w : TypedWorld} {c metas signers ix}
       (congrArg Leg.active (hECpi.2.1 idx hi)).trans hUA, fun hc => ?_,
       (frame.trans mem).weaken (fun _ h => h.elim (Or.inl ∘ Or.inl ∘ dirty_lift) (Or.imp_left Or.inr)),
       roomFee, fun j choice live x hx => (keep j choice live x hx).trans (preKeep frame j choice hx)⟩
-    have hCU : InactiveLegsZeroPnl u (b.dataPtr 2) :=
-      ⟨fun j hj ha => by
-        by_cases hji : j = idx
-        · subst hji
-          rw [hUPnl]
-          exact hc.1 j hj (hUA ▸ ha)
-        · rw [hUO j hj hji] at ha ⊢
-          exact hc.1 j hj ha,
-       fun j hj ha hr => by
-        by_cases hji : j = idx
-        · subst hji
-          rw [hUSd]
-          exact hc.2 j hj (hUA ▸ ha) (hURw ▸ hr)
-        · rw [hUO j hj hji] at ha hr ⊢
-          exact hc.2 j hj ha hr⟩
-    exact hCU.of_legs_eq hECpi.2.1
+    exact (inactiveZero_of_single_slot hUO
+      (fun ha => hUPnl ▸ hc.1 idx hi (hUA ▸ ha))
+      (fun ha hr => hUSd ▸ hc.2 idx hi (hUA ▸ ha) (hURw ▸ hr)) hc).of_legs_eq hECpi.2.1
 
 theorem debitFreeK_equity {d m p slotIdx rawClose curSlot : Ptr} {s post : SvmState}
     (pf : PFrame d m p) (hi : slotIdx.toNat < 8) (hAct : (Leg.read s (legPtrAt p slotIdx)).active ≠ 0)
@@ -284,17 +247,8 @@ theorem debitFreeK_equity {d m p slotIdx rawClose curSlot : Ptr} {s post : SvmSt
   obtain ⟨_, _, _, hFlL, _⟩ := debitLegRaw_fields pf hi hRm hDeb
   obtain ⟨_, _, _, hAct1, _, _, _, _⟩ := debitLegRaw_pres pf hi rawClose curSlot hAct hRm hDeb
   obtain ⟨hFP, hFL, _, _, _⟩ := freeLegIfEmpty_equity pf hi hFree
-  refine ⟨hFP.trans hDP, hFL.trans hDL, fun hc => freeLegIfEmpty_preserves_clean pf hi hFree
-    ⟨fun j hj ha => ?_, fun j hj ha hr => ?_⟩⟩
-  · by_cases hji : j = slotIdx
-    · exact absurd (hji ▸ ha) (hAct1 ▸ hAct)
-    · rw [hDOth j hj hji] at ha ⊢
-      exact hc.1 j hj ha
-  · by_cases hji : j = slotIdx
-    · subst hji
-      exact hFlL hr
-    · rw [hDOth j hj hji] at ha hr ⊢
-      exact hc.2 j hj ha hr
+  exact ⟨hFP.trans hDP, hFL.trans hDL, fun hc => freeLegIfEmpty_preserves_clean pf hi hFree
+    (inactiveZero_of_single_slot hDOth (fun ha => absurd ha (hAct1 ▸ hAct)) (fun _ hr => hFlL hr) hc)⟩
 
 #print axioms liq_fee_stage_equity
 #print axioms debitFreeK_equity

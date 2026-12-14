@@ -263,9 +263,8 @@ theorem mode0_mid_fee {d m fL fS : Ptr} (qf : QuadFrame d m fL fS)
     CreditLegPost (Market.read s5 m) s5 t fS slotS SIDE_SHORT := by
   svm_symexec h 13 using [postAdl_frame]
   svm_symexec h 10 using [postAdl_frame, deriveAdl_frame']
-  obtain ⟨hEqL5a0, hEqS5a0, hLgL5a0, hLgS5a0, hM5a0, hW5a0, hLL5a0, hLS5a0, _, _⟩ := pure_of_symFrame qf hRm5.2 hframe
-  have hRm5a0 : StackRoom s5₅ 816 := hstack.room_after (need := 816) (hRm5.mono (by omega))
   obtain ⟨capL, s5₆, hCapL, h⟩ := (bind_ok_iff ..).mp h
+  have hRm5a0 : StackRoom s5₅ 816 := hstack.room_after (need := 816) (hRm5.mono (by omega))
   have hPosCL := legCloseCap_pos (hRm5a0.mono (by decide)).1 hRm5a0.2 hCapL
   obtain ⟨hFrCL, hStkCL⟩ := legCloseCap_frame (hRm5a0.mono (by decide)).1 hRm5a0.2 hCapL
   have hRm5₆ : StackRoom s5₆ 808 := hStkCL.room_after hRm5a0
@@ -276,18 +275,11 @@ theorem mode0_mid_fee {d m fL fS : Ptr} (qf : QuadFrame d m fL fS)
   have hCapPos : capL > 0 ∧ capS > 0 := by
     simp only [Bool.and_eq_true, decide_eq_true_eq] at hCapPosB
     exact hCapPosB
-  obtain ⟨hEqL5b, hEqS5b, hLgL5b, hLgS5b, hM5b, hW5b, hLL5b, hLS5b, _, _⟩ := pure_of_symFrame qf hRm5a0.2 hFrCL
-  obtain ⟨hEqL5c, hEqS5c, hLgL5c, hLgS5c, hM5c, hW5c, hLL5c, hLS5c, _, _⟩ := pure_of_symFrame qf hRm5₆.2 hFrCS
-  have hEqL5a : portfolioEquityState s5₇ fL = portfolioEquityState s5 fL := hEqL5c.trans (hEqL5b.trans hEqL5a0)
-  have hEqS5a : portfolioEquityState s5₇ fS = portfolioEquityState s5 fS := hEqS5c.trans (hEqS5b.trans hEqS5a0)
-  have hLgL5a : ∀ j : UInt64, j.toNat < 8 → legEquityState s5₇ fL j = legEquityState s5 fL j :=
-    fun j hj => (hLgL5c j hj).trans ((hLgL5b j hj).trans (hLgL5a0 j hj))
-  have hLgS5a : ∀ j : UInt64, j.toNat < 8 → legEquityState s5₇ fS j = legEquityState s5 fS j :=
-    fun j hj => (hLgS5c j hj).trans ((hLgS5b j hj).trans (hLgS5a0 j hj))
-  have hM5a : Market.read s5₇ m = Market.read s5 m := hM5c.trans (hM5b.trans hM5a0)
-  have hW5a : MemStackOr s5 s5₇ (QuadWall d m fL fS) := (hW5a0.trans_same hW5b).trans_same hW5c
-  have hLL5a : LegsEq s5 s5₇ fL := (hLL5a0.trans hLL5b).trans hLL5c
-  have hLS5a : LegsEq s5 s5₇ fS := (hLS5a0.trans hLS5b).trans hLS5c
+  have hLL5a0 := (pure_of_symFrame qf hRm5.2 hframe).2.2.2.2.2.2.1
+  have hLS5a0 := (pure_of_symFrame qf hRm5.2 hframe).2.2.2.2.2.2.2.1
+  have hFr5a : SymExec.SymFrame (fun _ => False) s5 s5₇ :=
+    ((hframe.trans hFrCL).trans hFrCS).weaken fun _ h => by simp at h
+  obtain ⟨hEqL5a, hEqS5a, hLgL5a, hLgS5a, hM5a, hW5a, hLL5a, hLS5a, _, _⟩ := pure_of_symFrame qf hRm5.2 hFr5a
   have hStk5a : StackStep s5 s5₇ 56 := (hstack.trans (hStkCL.trans hStkCS)).mono (by omega)
   have hRm5a : StackRoom s5₇ 800 := hStk5a.room_after (need := 800) (hRm5.mono (by omega))
   have hSp5a := hRm5a.1

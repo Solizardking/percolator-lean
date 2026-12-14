@@ -22,153 +22,51 @@ private theorem leg_set_posPnl_zero_equity {p i : Ptr} {s t : SvmState}
   have hVLegI : SpanValid (legPtrAt p i) Leg.size := by
     rw [← legLayout_ptr]
     exact Specs.legLayout.elemSpan_valid vp hi
-  have hElemI := Specs.legLayout.elemPtr_toNat vp hi
-  rw [legLayout_ptr] at hElemI
-  have hNwP := hVLegI.field_noWrap (by decide : Leg.posPnlOff.toNat + 8 ≤ Leg.size.toNat)
-  have hHdrV : SpanValid p PortfolioHeader.size :=
-    ⟨vp.1, Nat.lt_of_le_of_lt
-      (Nat.add_le_add_left (by decide : PortfolioHeader.size.toNat ≤ PflOff.size.toNat) p.toNat) vp.2⟩
-  have hHdr : PortfolioHeader.read t p = PortfolioHeader.read s p := by
-    apply PortfolioHeader.read_eq_of_memStackOr hHdrV hMem
-    intro x hx ⟨f, hf, hFx⟩
-    cases List.mem_singleton.mp hf
-    have := hx.1
-    have := hx.2
-    have h3 : (legPtrAt p i + Leg.posPnlOff).toNat ≤ x.toNat := hFx.1
-    have h4 : x.toNat < (legPtrAt p i + Leg.posPnlOff).toNat + (8 : UInt64).toNat := hFx.2
-    have := hNwP.1
-    have : Specs.legLayout.hdrSize = 144 := rfl
-    have : PortfolioHeader.size.toNat = 144 := rfl
-    omega
-  have hOther : ∀ j : UInt64, j.toNat < 8 → j ≠ i → Leg.read t (legPtrAt p j) = Leg.read s (legPtrAt p j) := by
-    intro j hj hne
-    have hVLegJ : SpanValid (legPtrAt p j) Leg.size := by
-      rw [← legLayout_ptr]
-      exact Specs.legLayout.elemSpan_valid vp hj
-    have hElemJ := Specs.legLayout.elemPtr_toNat vp hj
-    rw [legLayout_ptr] at hElemJ
-    apply Leg.read_eq_of_memStackOr hVLegJ hMem
-    intro x hx ⟨f, hf, hFx⟩
-    cases List.mem_singleton.mp hf
-    have hNeN : j.toNat ≠ i.toNat := fun e => hne (UInt64.toNat_inj.mp e)
-    have := hx.1
-    have := hx.2
-    have h3 : (legPtrAt p i + Leg.posPnlOff).toNat ≤ x.toNat := hFx.1
-    have h4 : x.toNat < (legPtrAt p i + Leg.posPnlOff).toNat + (8 : UInt64).toNat := hFx.2
-    have := hNwP.1
-    have hL104 : Specs.legLayout.stride = 104 := rfl
-    have : Leg.size.toNat = 104 := rfl
-    have : Leg.posPnlOff.toNat + 8 ≤ Leg.size.toNat := by decide
-    have : (8 : UInt64).toNat = 8 := rfl
-    rw [hL104] at hElemI hElemJ
-    omega
+  obtain ⟨hHdr, hOther, hField⟩ := leg_single_slot_frame vp hi (fun f hf => List.mem_singleton.mp hf ▸ (by decide)) hMem
+  have hF (fo : UInt64) (fs : Nat) (hFo : fo.toNat + fs ≤ Leg.size.toNat)
+      (hSep : Leg.posPnlOff.toNat + 8 ≤ fo.toNat ∨ fo.toNat + fs ≤ Leg.posPnlOff.toNat) :=
+    hField fo fs hFo (fun f hf => List.mem_singleton.mp hf ▸ hSep)
   have hPnl0 : (Leg.read t (legPtrAt p i)).posPnl = 0 := by
     change t.readU64 (legPtrAt p i + Leg.posPnlOff) = 0
     rw [hSt]
     exact SvmState.readU64_writeU64_same s (legPtrAt p i + Leg.posPnlOff) 0
-  have hLockI : (Leg.read t (legPtrAt p i)).lockedMm = (Leg.read s (legPtrAt p i)).lockedMm := by
-    have hNwL := hVLegI.field_noWrap (by decide : Leg.lockedMmOff.toNat + 8 ≤ Leg.size.toNat)
-    exact readU64_eq_of_mem_agree hNwL.2.1 fun x hx => by
-      apply hMem x
-      rintro (hStk | ⟨f, hf, hFx⟩)
-      · have := hVLegI.1
-        have : STACK_MEM_HI.toNat < ACC_MEM_LO.toNat := by decide
-        have := hNwL.1
-        have := hx.1
-        omega
-      · cases List.mem_singleton.mp hf
-        have := hNwL.1
-        have := hNwP.1
-        have := hx.1
-        have := hx.2
-        have h3 : (legPtrAt p i + Leg.posPnlOff).toNat ≤ x.toNat := hFx.1
-        have h4 : x.toNat < (legPtrAt p i + Leg.posPnlOff).toNat + (8 : UInt64).toNat := hFx.2
-        have : Leg.posPnlOff.toNat + 8 ≤ Leg.lockedMmOff.toNat ∨
-            Leg.lockedMmOff.toNat + 8 ≤ Leg.posPnlOff.toNat := by decide
-        have : (8 : UInt64).toNat = 8 := rfl
-        omega
-  have hSideI : (Leg.read t (legPtrAt p i)).side = (Leg.read s (legPtrAt p i)).side := by
-    have hNwS := hVLegI.field_noWrap (by decide : Leg.sideOff.toNat + 1 ≤ Leg.size.toNat)
-    change t.mem (legPtrAt p i + Leg.sideOff) = s.mem (legPtrAt p i + Leg.sideOff)
-    apply hMem (legPtrAt p i + Leg.sideOff)
-    rintro (hStk | ⟨f, hf, hFx⟩)
-    · have := hVLegI.1
-      have : STACK_MEM_HI.toNat < ACC_MEM_LO.toNat := by decide
-      have := hNwS.1
-      omega
-    · cases List.mem_singleton.mp hf
-      have := hNwS.1
-      have := hNwP.1
-      have h3 : (legPtrAt p i + Leg.posPnlOff).toNat ≤ (legPtrAt p i + Leg.sideOff).toNat := hFx.1
-      have h4 : (legPtrAt p i + Leg.sideOff).toNat < (legPtrAt p i + Leg.posPnlOff).toNat + (8 : UInt64).toNat :=
-        hFx.2
-      have : Leg.posPnlOff.toNat + 8 ≤ Leg.sideOff.toNat ∨ Leg.sideOff.toNat + 1 ≤ Leg.posPnlOff.toNat := by decide
-      have : (8 : UInt64).toNat = 8 := rfl
-      omega
-  have hRawI : (Leg.read t (legPtrAt p i)).rawBasis = (Leg.read s (legPtrAt p i)).rawBasis := by
-    have hNwR := hVLegI.field_noWrap (by decide : Leg.rawBasisOff.toNat + 8 ≤ Leg.size.toNat)
-    exact readU64_eq_of_mem_agree hNwR.2.1 fun x hx => by
-      apply hMem x
-      rintro (hStk | ⟨f, hf, hFx⟩)
-      · have := hVLegI.1
-        have : STACK_MEM_HI.toNat < ACC_MEM_LO.toNat := by decide
-        have := hNwR.1
-        have := hx.1
-        omega
-      · cases List.mem_singleton.mp hf
-        have := hNwR.1
-        have := hNwP.1
-        have := hx.1
-        have := hx.2
-        have h3 : (legPtrAt p i + Leg.posPnlOff).toNat ≤ x.toNat := hFx.1
-        have h4 : x.toNat < (legPtrAt p i + Leg.posPnlOff).toNat + (8 : UInt64).toNat := hFx.2
-        have : Leg.posPnlOff.toNat + 8 ≤ Leg.rawBasisOff.toNat ∨
-            Leg.rawBasisOff.toNat + 8 ≤ Leg.posPnlOff.toNat := by decide
-        have : (8 : UInt64).toNat = 8 := rfl
-        omega
-  have hActI : (Leg.read t (legPtrAt p i)).active = (Leg.read s (legPtrAt p i)).active := by
-    have hNwA := hVLegI.field_noWrap (by decide : Leg.activeOff.toNat + 1 ≤ Leg.size.toNat)
-    change t.mem (legPtrAt p i + Leg.activeOff) = s.mem (legPtrAt p i + Leg.activeOff)
-    apply hMem (legPtrAt p i + Leg.activeOff)
-    rintro (hStk | ⟨f, hf, hFx⟩)
-    · have := hVLegI.1
-      have : STACK_MEM_HI.toNat < ACC_MEM_LO.toNat := by decide
-      have := hNwA.1
-      omega
-    · cases List.mem_singleton.mp hf
-      have := hNwA.1
-      have := hNwP.1
-      have h3 : (legPtrAt p i + Leg.posPnlOff).toNat ≤ (legPtrAt p i + Leg.activeOff).toNat := hFx.1
-      have h4 : (legPtrAt p i + Leg.activeOff).toNat < (legPtrAt p i + Leg.posPnlOff).toNat + (8 : UInt64).toNat :=
-        hFx.2
-      have : Leg.posPnlOff.toNat + 8 ≤ Leg.activeOff.toNat ∨
-          Leg.activeOff.toNat + 1 ≤ Leg.posPnlOff.toNat := by decide
-      have : (8 : UInt64).toNat = 8 := rfl
-      omega
+  have hLockI : (Leg.read t (legPtrAt p i)).lockedMm = (Leg.read s (legPtrAt p i)).lockedMm :=
+    readU64_eq_of_mem_agree (hVLegI.field_noWrap (by decide : Leg.lockedMmOff.toNat + 8 ≤ Leg.size.toNat)).2.1
+      (hF Leg.lockedMmOff 8 (by decide) (by decide))
+  have hSideI : (Leg.read t (legPtrAt p i)).side = (Leg.read s (legPtrAt p i)).side :=
+    hF Leg.sideOff 1 (by decide) (by decide) _ ⟨Nat.le_refl _, by omega⟩
+  have hRawI : (Leg.read t (legPtrAt p i)).rawBasis = (Leg.read s (legPtrAt p i)).rawBasis :=
+    readU64_eq_of_mem_agree (hVLegI.field_noWrap (by decide : Leg.rawBasisOff.toNat + 8 ≤ Leg.size.toNat)).2.1
+      (hF Leg.rawBasisOff 8 (by decide) (by decide))
+  have hActI : (Leg.read t (legPtrAt p i)).active = (Leg.read s (legPtrAt p i)).active :=
+    hF Leg.activeOff 1 (by decide) (by decide) _ ⟨Nat.le_refl _, by omega⟩
   have hSum := sumPosPnl_of_other_eq hi hOther
   rw [hPnl0] at hSum
-  refine ⟨?_, ?_, fun hc => ⟨fun j hj ha => ?_, fun j hj ha hr => ?_⟩⟩
-  · unfold portfolioEquityState
-    rw [hHdr]
-    have : (0 : UInt64).toNat = 0 := rfl
-    omega
-  · unfold legEquityState
-    rw [hHdr, hLockI, hPnl0]
-    have : (0 : UInt64).toNat = 0 := rfl
-    omega
-  · by_cases hji : j = i
-    · subst hji
-      exact hPnl0
-    · rw [hOther j hj hji] at ha ⊢
-      exact hc.1 j hj ha
-  · by_cases hji : j = i
-    · subst hji
-      rw [hActI] at ha
-      rw [hRawI] at hr
-      rw [hSideI]
-      exact hc.2 j hj ha hr
-    · rw [hOther j hj hji] at ha hr ⊢
-      exact hc.2 j hj ha hr
+  refine ⟨by
+      unfold portfolioEquityState
+      rw [hHdr]
+      have : (0 : UInt64).toNat = 0 := rfl
+      omega,
+    by
+      unfold legEquityState
+      rw [hHdr, hLockI, hPnl0]
+      have : (0 : UInt64).toNat = 0 := rfl
+      omega,
+    fun hc => ⟨fun j hj ha => by
+      by_cases hji : j = i
+      · subst hji
+        exact hPnl0
+      · rw [hOther j hj hji] at ha ⊢
+        exact hc.1 j hj ha,
+     fun j hj ha hr => by
+      by_cases hji : j = i
+      · subst hji
+        rw [hActI] at ha
+        rw [hRawI] at hr
+        rw [hSideI]
+        exact hc.2 j hj ha hr
+      · rw [hOther j hj hji] at ha hr ⊢
+        exact hc.2 j hj ha hr⟩⟩
 
 theorem handleClaimResolved_step_equity
     {w : TypedWorld} {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey}
