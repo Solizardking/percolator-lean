@@ -3,54 +3,25 @@ import Percolator.Verify.TypedIncClaimStory
 
 /-!
 Certified-ELF composition leaf for `Percolator.IncentivesModule` (Issue #105).
-
-Composes `TypedCertifiedElfBridge` (`compileEntrypointCertifiedStrict` cursor-scratch refinement
-and FIPS 180-4 SHA-256 ELF binding) with `IncentivesModule.entrypoint` /
-`IncentivesModule.dispatch` non-circular reachable claim liveness (`inc_reachable_claim_liveness`),
-unknown-opcode rejection (`op ≥ 9`), and persistent `Chain` (`commitTx`) lifting.
+Composes `TypedCertifiedElfBridge` with `IncentivesModule.entrypoint` / `IncentivesModule.dispatch`
+reachable claim liveness (`inc_reachable_claim_liveness`), unknown-opcode rejection, and `Chain`
+commit lifting.
 -/
 set_option autoImplicit false
-
 namespace Percolator.Verify.TypedCertifiedIncentivesModule
-
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open LeanSVM.Compiler LeanSVM.Compiler.LowerObservation LeanSVM.Compiler.ProgramMachine
 open LeanSVM.Compiler.CertifiedAdmissibility LeanSVM.Compiler.CertificateSHA256
-open Percolator Percolator.IncentivesModule
-open Percolator.Verify.TypedCertifiedElfBridge
-open Percolator.Verify.TypedGovUnlockLayout
-open Percolator.Verify.TypedIncClaimLayout Percolator.Verify.TypedIncClaimTrace
-open Percolator.Verify.TypedIncClaimStory
-
-/-- Certified sBPF v3 ELF size (bytes) emitted by `--certify-strict` on `lean-svm = ce12050`. -/
+open Percolator Percolator.IncentivesModule Percolator.Verify.TypedCertifiedElfBridge
+open Percolator.Verify.TypedGovUnlockLayout Percolator.Verify.TypedIncClaimLayout
+open Percolator.Verify.TypedIncClaimTrace Percolator.Verify.TypedIncClaimStory
 def expectedElfSize : Nat := 38760
-
-/-- Certified sBPF v3 ELF SHA-256 hex digest emitted by `--certify-strict` on `lean-svm = ce12050`. -/
 def expectedSha256Hex : String :=
   "36c38222afeb5c38f306da7b2a212e22a8621beafdab2c2583535d5f9a721cbe"
-
-/-- Parsed nonempty instruction buffer carrying opcode `op`. -/
-def OpcodeInput (op : UInt8) (input : Ptr) (s : SvmState) : Prop :=
-  ∃ (n : UInt64) (acc : AccountView) (ix : LeanSVM.ByteSlice) (pid : Ptr),
-    parseIxOnly input s = .ok (n, acc, ix, pid) s ∧ 1 ≤ ix.len.toNat ∧ s.readU8 ix.ptr = op
-
-private theorem bind_ok {α β : Type} {m : SolanaM α} {f : α → SolanaM β}
-    {a : α} {s t : SvmState} (h : m s = .ok a t) : (m >>= f) s = f a t := by
-  simp only [Bind.bind, SolanaM.bind, h]
-
 theorem entry_ok_iff {input : Ptr} {s post : SvmState} :
     IncentivesModule.entrypoint input s = (0, post) ↔
-      IncentivesModule.dispatch input s = .ok () post := by
-  unfold IncentivesModule.entrypoint SolanaM.runEntry
-  cases h : IncentivesModule.dispatch input s with
-  | ok u t =>
-    cases u
-    simp
-  | err code t =>
-    by_cases hz : code = 0
-    · simp [hz, Err.customBase]
-    · simp [hz]
-
+      IncentivesModule.dispatch input s = .ok () post :=
+  runEntry_ok_iff
 theorem dispatch_eq_of_opcode {op : UInt8} {input : Ptr} {s : SvmState}
     (hOp : OpcodeInput op input s) :
     IncentivesModule.dispatch input s =
@@ -64,21 +35,11 @@ theorem dispatch_eq_of_opcode {op : UInt8} {input : Ptr} {s : SvmState}
        else if op == 7 then handleCloseAppliedProposal input
        else if op == 8 then handleVetoPendingActivation input
        else SolanaM.fail IErr.badOp) s := by
-  obtain ⟨n, acc, ix, pid, hParse, hLen, hByte⟩ := hOp
+  obtain ⟨_, _, _, _, hP, hR, hL⟩ := opcode_prefix_ok hOp
   unfold IncentivesModule.dispatch
-  have hReq : SolanaM.require (ix.len ≥ 1) Err.invalidInstructionData s = .ok () s :=
-    require_succeeds _ _ s (decide_eq_true (UInt64.le_iff_toNat_le.mpr hLen))
-  have hLoad : loadU8 ix.ptr 0 s = .ok op s := by
-    change SvmStep.ok (s.readU8 (ix.ptr + 0)) s = SvmStep.ok op s
-    rw [u64_add_0, hByte]
-  simp only [bind_ok hParse, bind_ok hReq, bind_ok hLoad]
+  simp only [bind_ok hP, bind_ok hR, bind_ok hL]
 
-/-- Headline certified-ELF non-circular reachable claim liveness theorem for
-`IncentivesModule.entrypoint` Op 3 (`handleClaimEpoch`): from pool birth and any compiled trace
-across all 9 opcodes, any live unclaimed checkpoint with positive score at `slot ≥ claimOpenSlot`
-succeeds on the exact strict-certified sBPF ELF binary (bound to `expectedElfSize` and
-`expectedSha256Hex`), transporting all committed protocol conclusions directly to
-`commitTx c metas [ownerKey] (machineSvmState z)`. -/
+/-- Headline certified-ELF non-circular reachable claim liveness theorem (Op 3). -/
 theorem certified_incentivesModule_reachable_claim_liveness {env opts}
     (art : StrictElfArtifact env ``IncentivesModule.entrypoint opts expectedElfSize expectedSha256Hex)
     {lowerPriv : Input → Ptr → Prop} {cfg : IncPoolCfg}
@@ -116,12 +77,7 @@ theorem certified_incentivesModule_reachable_claim_liveness {env opts}
       ((chkRecord c chkKey).epochScore.toNat * (poolRecord c cfg.poolKey).epochMintCap.toNat /
         (poolRecord c cfg.poolKey).totalScore.toNat)
     ∃ (a : LoadedArtifact) (z : Output),
-      a.elfBytes = art.result.elfBytes ∧ a.elfBytes.size = expectedElfSize ∧
-      a.sha256Hex = expectedSha256Hex ∧
-      ArtifactBinding a art.result.insns art.result.optProg.rodata ∧
-      MachineHalts art.result.insns art.result.optProg.rodata x z ∧ z.retCode = 0 ∧
-      (∀ n, (machineRun art.result.insns art.result.optProg.rodata n (initState x)).status ≠ .trapped) ∧
-      (∀ other, MachineHalts art.result.insns art.result.optProg.rodata x other → other = z) ∧
+      CertifiedElfExec art x a z ∧
       let cZ := commitTx c metas [ownerKey] (machineSvmState z)
       IncPoolTrace cfg c0 cZ ∧
       executeChainTxn c cfg.incProg IncentivesModule.dispatch metas [ownerKey] claimIx = cZ ∧
@@ -142,34 +98,26 @@ theorem certified_incentivesModule_reachable_claim_liveness {env opts}
   obtain ⟨sPostSp, hDispSp, hAccSp⟩ := hSp sPost hDisp
   obtain ⟨a, z, hBytes, hSzE, hSha, hBind, hHalts, hRc, _, hMemZ, hFault, hDet⟩ :=
     certified_elf_refines_dispatch_ok art obs (hPtr ▸ hDispSp)
-  have hCommit : commitTx c (claimMetas cfg chkKey ownerKey destTokKey) [ownerKey]
-      (machineSvmState z) =
-      commitTx c (claimMetas cfg chkKey ownerKey destTokKey) [ownerKey] sPost :=
-    (hMemZ.trans hAccSp).commitTx_eq (hFit sPost hDisp)
-  refine ⟨a, z, hBytes, hSzE, hSha, hBind, hHalts, hRc, hFault, hDet, ?_⟩
+  have hCommit := (hMemZ.trans hAccSp).commitTx_eq (hFit sPost hDisp)
+  refine ⟨a, z, ⟨hBytes, hSzE, hSha, hBind, hHalts, hRc, hFault, hDet⟩, ?_⟩
   rw [hCommit]
   exact ⟨hTrace', hExec, hPayNat, hChk, hPool, hSup, hDst, hML, hUn⟩
 
-/-- Unknown opcodes (`op ≥ 9`) deterministically halt with `IErr.badOp` (`≠ 0`) on the certified
-sBPF ELF binary while leaving all account memory unchanged. -/
+/-- Unknown opcodes (`op ≥ 9`) halt with `IErr.badOp` (`≠ 0`) on the certified ELF. -/
 theorem certified_incentivesModule_unknown_opcode_rejects {env opts}
     (art : StrictElfArtifact env ``IncentivesModule.entrypoint opts expectedElfSize expectedSha256Hex)
     {lowerPriv : Input → Ptr → Prop} {op : UInt8} {x : Input} {s : SvmState}
     (obs : CursorScratchRuntimeObligations art IncentivesModule.dispatch lowerPriv x s)
     (hOp : OpcodeInput op x.ptr s) (hGe : 9 ≤ op.toNat) :
     CertifiedMachineOutcome art x IErr.badOp s ∧ IErr.badOp ≠ 0 := by
-  have hNe : ∀ k : UInt8, k.toNat < 9 → op ≠ k := fun k hk heq => by
-    subst heq
-    omega
   have hErr : IncentivesModule.dispatch x.ptr s = .err IErr.badOp s := by
     rw [dispatch_eq_of_opcode hOp]
-    simp [hNe 0 (by decide), hNe 1 (by decide), hNe 2 (by decide), hNe 3 (by decide),
-      hNe 4 (by decide), hNe 5 (by decide), hNe 6 (by decide), hNe 7 (by decide),
-      hNe 8 (by decide), SolanaM.fail]
-  have hNorm : (if IErr.badOp == 0 then Err.customBase else IErr.badOp) = IErr.badOp := by decide
-  have hRes := certified_elf_refines_dispatch_err art obs hErr
-  dsimp only at hRes
-  rwa [hNorm] at hRes
+    simp [op_ne_of_lt_le hGe (k := 0) (by decide), op_ne_of_lt_le hGe (k := 1) (by decide),
+      op_ne_of_lt_le hGe (k := 2) (by decide), op_ne_of_lt_le hGe (k := 3) (by decide),
+      op_ne_of_lt_le hGe (k := 4) (by decide), op_ne_of_lt_le hGe (k := 5) (by decide),
+      op_ne_of_lt_le hGe (k := 6) (by decide), op_ne_of_lt_le hGe (k := 7) (by decide),
+      op_ne_of_lt_le hGe (k := 8) (by decide), SolanaM.fail]
+  exact certified_elf_refines_err_nonzero art obs hErr (by decide)
 
 /-- Persistent `Chain` commit lift for any succeeding `IncentivesModule.dispatch` transaction. -/
 theorem certified_incentivesModule_chain_txn_commit {env opts}
@@ -182,19 +130,10 @@ theorem certified_incentivesModule_chain_txn_commit {env opts}
     (hOk : IncentivesModule.dispatch ACC_MEM_LO
       (serializeTxWithCpiSp c metas signers ix progId cpi initSp) = .ok () post)
     (hFit : CommitSlotsInAccMem c metas signers post) :
-    ∃ (a : LoadedArtifact) (z : Output),
-      a.elfBytes = art.result.elfBytes ∧ a.elfBytes.size = expectedElfSize ∧
-      a.sha256Hex = expectedSha256Hex ∧
-      ArtifactBinding a art.result.insns art.result.optProg.rodata ∧
-      MachineHalts art.result.insns art.result.optProg.rodata x z ∧ z.retCode = 0 ∧
-      commitTx c metas signers (machineSvmState z) =
-        executeChainTxnWithCpiSp c progId IncentivesModule.dispatch metas signers ix cpi initSp ∧
-      (∀ n, (machineRun art.result.insns art.result.optProg.rodata n (initState x)).status ≠ .trapped) ∧
-      (∀ other, MachineHalts art.result.insns art.result.optProg.rodata x other → other = z) :=
+    CertifiedChainCommitOutcome art c progId IncentivesModule.dispatch metas signers ix cpi
+      initSp x :=
   lift_chain_txn_to_certified_elf art hPtr obs hOk hFit
-
 end Percolator.Verify.TypedCertifiedIncentivesModule
-
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
   LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedCertifiedIncentivesModule."

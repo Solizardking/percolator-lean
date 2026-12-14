@@ -3,50 +3,21 @@ import Percolator.Verify.TypedMatcherSpecs
 
 /-!
 Certified-ELF composition leaf for `Percolator.Matcher` (Issue #105).
-
-Composes `TypedCertifiedElfBridge` (`compileEntrypointCertifiedStrict` cursor-scratch refinement
-and FIPS 180-4 SHA-256 ELF binding) with `Matcher.entrypoint` / `Matcher.dispatch` protocol
-security theorems (`matcher_config_requires_authority`, `matcher_match_return_header_and_bounds`),
-unknown-opcode rejection (`op ≥ 3`), and persistent `Chain` (`commitTx`) lifting.
+Composes `TypedCertifiedElfBridge` with `Matcher.entrypoint` / `Matcher.dispatch` security specs,
+explicit `machineSvmState z` readback, unknown-opcode rejection, and `Chain` commit lifting.
 -/
 set_option autoImplicit false
-
 namespace Percolator.Verify.TypedCertifiedMatcher
-
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.AccountView
 open LeanSVM.Compiler LeanSVM.Compiler.LowerObservation LeanSVM.Compiler.ProgramMachine
-open LeanSVM.Compiler.CertifiedAdmissibility LeanSVM.Compiler.CertificateSHA256
-open Percolator Percolator.Matcher
+open LeanSVM.Compiler.CertifiedAdmissibility Percolator Percolator.Matcher
 open Percolator.Verify.TypedCertifiedElfBridge Percolator.Verify.TypedMatcherSpecs
-
-/-- Certified sBPF v3 ELF size (bytes) emitted by `--certify-strict` on `lean-svm = ce12050`. -/
 def expectedElfSize : Nat := 12256
-
-/-- Certified sBPF v3 ELF SHA-256 hex digest emitted by `--certify-strict` on `lean-svm = ce12050`. -/
 def expectedSha256Hex : String :=
   "54e478a0a3c63238912ce51a9230a515c4d947a391a7354afe4b3e6d4afe994f"
-
-/-- Parsed nonempty instruction buffer carrying opcode `op`. -/
-def OpcodeInput (op : UInt8) (input : Ptr) (s : SvmState) : Prop :=
-  ∃ (n : UInt64) (acc : AccountView) (ix : LeanSVM.ByteSlice) (pid : Ptr),
-    parseIxOnly input s = .ok (n, acc, ix, pid) s ∧ 1 ≤ ix.len.toNat ∧ s.readU8 ix.ptr = op
-
-private theorem bind_ok {α β : Type} {m : SolanaM α} {f : α → SolanaM β}
-    {a : α} {s t : SvmState} (h : m s = .ok a t) : (m >>= f) s = f a t := by
-  simp only [Bind.bind, SolanaM.bind, h]
-
 theorem entry_ok_iff {input : Ptr} {s post : SvmState} :
-    Matcher.entrypoint input s = (0, post) ↔ Matcher.dispatch input s = .ok () post := by
-  unfold Matcher.entrypoint SolanaM.runEntry
-  cases h : Matcher.dispatch input s with
-  | ok u t =>
-    cases u
-    simp
-  | err code t =>
-    by_cases hz : code = 0
-    · simp [hz, Err.customBase]
-    · simp [hz]
-
+    Matcher.entrypoint input s = (0, post) ↔ Matcher.dispatch input s = .ok () post :=
+  runEntry_ok_iff
 theorem dispatch_eq_of_opcode {op : UInt8} {input : Ptr} {s : SvmState}
     (hOp : OpcodeInput op input s) :
     Matcher.dispatch input s =
@@ -54,18 +25,22 @@ theorem dispatch_eq_of_opcode {op : UInt8} {input : Ptr} {s : SvmState}
        else if op == 1 then handleUpdatePropAmm input
        else if op == 2 then handlePropAmmQuote input
        else SolanaM.fail PErr.invalidInstruction) s := by
-  obtain ⟨n, acc, ix, pid, hParse, hLen, hByte⟩ := hOp
+  obtain ⟨_, _, _, _, hP, hR, hL⟩ := opcode_prefix_ok hOp
   unfold Matcher.dispatch
-  have hReq : SolanaM.require (ix.len ≥ 1) Err.invalidInstructionData s = .ok () s :=
-    require_succeeds _ _ s (decide_eq_true (UInt64.le_iff_toNat_le.mpr hLen))
-  have hLoad : loadU8 ix.ptr 0 s = .ok op s := by
-    change SvmStep.ok (s.readU8 (ix.ptr + 0)) s = SvmStep.ok op s
-    rw [u64_add_0, hByte]
-  simp only [bind_ok hParse, bind_ok hReq, bind_ok hLoad]
+  simp only [bind_ok hP, bind_ok hR, bind_ok hL]
+
+/-- Transparent post-state config-update readback predicate shared by `post` and `machineSvmState z`. -/
+abbrev MatcherConfigFields (s t : SvmState) (ctx : AccountView) (ix : LeanSVM.ByteSlice)
+    (progId : Ptr) : Prop :=
+  t.readU32 (dataPtr ctx + PropOff.magic) = MAGIC_MRET ∧
+  readPubkey t (dataPtr ctx + PropOff.owner) = readPubkey s (dataPtr ctx + PropOff.owner) ∧
+  readPubkey t (ownerPtr ctx) = readPubkey s progId ∧
+  t.readU64 (dataPtr ctx + PropOff.halfSpreadBps) = s.readU64 (ix.ptr + 4) ∧
+  t.readU64 (dataPtr ctx + PropOff.impactBps) = s.readU64 (ix.ptr + 12) ∧
+  t.readU64 (dataPtr ctx + PropOff.maxFillQty) = s.readU64 (ix.ptr + 20)
 
 /-- Headline certified-ELF config authorization theorem for `Matcher.entrypoint` (Op 1):
-lifts the full `matcher_config_requires_authority` specification (owner signer auth, parameter
-updates, and `memEqOutside` frame isolation) to the exact strict-certified sBPF ELF binary. -/
+lifts `matcher_config_requires_authority` and explicit `machineSvmState z` readback to the ELF. -/
 theorem certified_matcher_config_requires_authority {env opts}
     (art : StrictElfArtifact env ``Matcher.entrypoint opts expectedElfSize expectedSha256Hex)
     {lowerPriv : Input → Ptr → Prop} {x : Input} {s post : SvmState}
@@ -73,9 +48,9 @@ theorem certified_matcher_config_requires_authority {env opts}
     (obs : CursorScratchRuntimeObligations art Matcher.dispatch lowerPriv x s)
     (hOp : OpcodeInput 1 x.ptr s)
     (hParse : Input.parseStrict2 x.ptr PErr.aliasedAccounts s = .ok (ctx, authority, ix, progId) s)
-    (hEntry : Matcher.entrypoint x.ptr s = (0, post))
-    (hCtx : ctx.toNat + 360 < 2 ^ 64) :
-    CertifiedMachineOutcome art x 0 post ∧
+    (hEntry : Matcher.entrypoint x.ptr s = (0, post)) (hCtx : ctx.toNat + 360 < 2 ^ 64) :
+    ∃ (a : LoadedArtifact) (z : Output),
+      CertifiedElfWitness art x 0 post a z ∧
       s.readU8 (authority + ABI.accIsSignerOffset) ≠ 0 ∧
       s.readU8 (ctx + ABI.accIsWritableOffset) ≠ 0 ∧
       readPubkey s (keyPtr authority) = readPubkey s (dataPtr ctx + PropOff.owner) ∧
@@ -84,22 +59,39 @@ theorem certified_matcher_config_requires_authority {env opts}
       s.readU64 (ctx + ABI.accDataLenOffset) = PropOff.size ∧
       28 ≤ ix.len.toNat ∧ (s.readU64 (ix.ptr + 4)).toNat ≤ 10000 ∧
       0 < (s.readU64 (ix.ptr + 20)).toNat ∧
-      post.readU32 (dataPtr ctx + PropOff.magic) = MAGIC_MRET ∧
-      readPubkey post (dataPtr ctx + PropOff.owner) = readPubkey s (dataPtr ctx + PropOff.owner) ∧
-      readPubkey post (ownerPtr ctx) = readPubkey s progId ∧
-      post.readU64 (dataPtr ctx + PropOff.halfSpreadBps) = s.readU64 (ix.ptr + 4) ∧
-      post.readU64 (dataPtr ctx + PropOff.impactBps) = s.readU64 (ix.ptr + 12) ∧
-      post.readU64 (dataPtr ctx + PropOff.maxFillQty) = s.readU64 (ix.ptr + 20) ∧
-      memEqOutside post.mem s.mem (inSpanNat (dataPtr ctx + 176) 25) := by
+      MatcherConfigFields s post ctx ix progId ∧
+      memEqOutside post.mem s.mem (inSpanNat (dataPtr ctx + 176) 25) ∧
+      (ACC_MEM_LO.toNat ≤ ctx.toNat →
+        MatcherConfigFields s (machineSvmState z) ctx ix progId ∧
+        (∀ y, ACC_MEM_LO.toNat ≤ y.toNat → ¬ inSpanNat (dataPtr ctx + 176) 25 y →
+          (machineSvmState z).mem y = s.mem y)) := by
   have hDisp := entry_ok_iff.mp hEntry
   have hRun : handleUpdatePropAmm x.ptr s = .ok () post := by
     simpa [dispatch_eq_of_opcode hOp] using hDisp
-  exact ⟨certified_elf_refines_dispatch_ok art obs hDisp,
-    matcher_config_requires_authority x.ptr s post ctx authority ix progId hParse hRun hCtx⟩
+  obtain ⟨a, z, hW⟩ := certified_elf_refines_dispatch_ok art obs hDisp
+  obtain ⟨hS, hWr, hAuth, hOwn, hMag, hLen, hIx, hSp, hFill,
+    hPMag, hPOwn, hPProg, hPSp, hPImp, hPFill, hFrame⟩ :=
+    matcher_config_requires_authority x.ptr s post ctx authority ix progId hParse hRun hCtx
+  refine ⟨a, z, hW, hS, hWr, hAuth, hOwn, hMag, hLen, hIx, hSp, hFill,
+    ⟨hPMag, hPOwn, hPProg, hPSp, hPImp, hPFill⟩, hFrame, fun hAcc => ?_⟩
+  have hMem := hW.2.2.2.2.2.2.2.1
+  have hD : (dataPtr ctx).toNat = ctx.toNat + 88 := u64_add_ofNat_toNat_noWrap (k := 88) (by omega)
+  exact ⟨⟨(accMemEq_readU32_off hMem (dataPtr ctx) PropOff.magic (by omega)
+      (show (dataPtr ctx).toNat + 0 + 4 ≤ 2 ^ 64 from by omega)).trans hPMag,
+    (accMemEq_readPubkey_off hMem (dataPtr ctx) PropOff.owner (by omega)
+      (show (dataPtr ctx).toNat + 144 + 32 ≤ 2 ^ 64 from by omega)).trans hPOwn,
+    (accMemEq_readPubkey_off hMem ctx ABI.accOwnerOffset hAcc
+      (show ctx.toNat + 40 + 32 ≤ 2 ^ 64 from by omega)).trans hPProg,
+    (accMemEq_readU64_off hMem (dataPtr ctx) PropOff.halfSpreadBps (by omega)
+      (show (dataPtr ctx).toNat + 176 + 8 ≤ 2 ^ 64 from by omega)).trans hPSp,
+    (accMemEq_readU64_off hMem (dataPtr ctx) PropOff.impactBps (by omega)
+      (show (dataPtr ctx).toNat + 184 + 8 ≤ 2 ^ 64 from by omega)).trans hPImp,
+    (accMemEq_readU64_off hMem (dataPtr ctx) PropOff.maxFillQty (by omega)
+      (show (dataPtr ctx).toNat + 192 + 8 ≤ 2 ^ 64 from by omega)).trans hPFill⟩,
+    fun y hy hOut => (hMem y hy).trans (hFrame y hOut)⟩
 
 /-- Headline certified-ELF quote security theorem for `Matcher.entrypoint` (Op 2):
-lifts the full `matcher_match_return_header_and_bounds` specification (return header, per-leg
-fill/price bounds, full config immutability, and account-memory frame isolation) to the ELF. -/
+lifts `matcher_match_return_header_and_bounds` directly to `machineSvmState z` on the ELF. -/
 theorem certified_matcher_quote_bounds {env opts}
     (art : StrictElfArtifact env ``Matcher.entrypoint opts expectedElfSize expectedSha256Hex)
     {lowerPriv : Input → Ptr → Prop} {x : Input} {s post : SvmState}
@@ -112,7 +104,9 @@ theorem certified_matcher_quote_bounds {env opts}
     (hIxA : ACC_MEM_LO.toNat ≤ ix.ptr.toNat) (hIxW : ix.ptr.toNat + ix.len.toNat ≤ 2 ^ 64)
     (hDisj : spansDisjoint (dataPtr ctx) PropOff.size ix.ptr ix.len)
     (hLo : 128 ≤ s.stackSp.toNat) (hHi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat) :
-    CertifiedMachineOutcome art x 0 post ∧
+    ∃ (a : LoadedArtifact) (z : Output),
+      CertifiedElfWitness art x 0 post a z ∧
+      let mz := machineSvmState z
       s.mem ctx = ABI.nonDupMarker ∧ s.readU8 (ctx + ABI.accIsWritableOffset) ≠ 0 ∧
       readPubkey s (ownerPtr ctx) = readPubkey s progId ∧
       s.readU64 (ctx + ABI.accDataLenOffset) = PropOff.size ∧
@@ -121,48 +115,78 @@ theorem certified_matcher_quote_bounds {env opts}
       1 ≤ (s.readU8 (ix.ptr + 1)).toUInt64.toNat ∧ (s.readU8 (ix.ptr + 1)).toUInt64.toNat ≤ 8 ∧
       1 ≤ (s.readU8 (dataPtr ctx + PropOff.allowedCount)).toUInt64.toNat ∧
       (s.readU8 (dataPtr ctx + PropOff.allowedCount)).toUInt64.toNat ≤ 8 ∧
-      post.readU32 (dataPtr ctx + PropOff.magic) = MAGIC_MRET ∧
-      post.readU32 (dataPtr ctx + PropOff.status) = 0 ∧
-      post.readU64 (dataPtr ctx + PropOff.seq) = s.readU64 (ix.ptr + 24) ∧
-      (∀ j : UInt64, j < (s.readU8 (ix.ptr + 1)).toUInt64 → QuoteLeg s post (dataPtr ctx) ix.ptr j) ∧
-      readPubkey post (dataPtr ctx + PropOff.owner) = readPubkey s (dataPtr ctx + PropOff.owner) ∧
-      post.readU64 (dataPtr ctx + PropOff.halfSpreadBps) = s.readU64 (dataPtr ctx + PropOff.halfSpreadBps) ∧
-      post.readU64 (dataPtr ctx + PropOff.impactBps) = s.readU64 (dataPtr ctx + PropOff.impactBps) ∧
-      post.readU64 (dataPtr ctx + PropOff.maxFillQty) = s.readU64 (dataPtr ctx + PropOff.maxFillQty) ∧
-      post.readU8 (dataPtr ctx + PropOff.paused) = s.readU8 (dataPtr ctx + PropOff.paused) ∧
-      post.readU8 (dataPtr ctx + PropOff.allowedCount) = s.readU8 (dataPtr ctx + PropOff.allowedCount) ∧
+      mz.readU32 (dataPtr ctx + PropOff.magic) = MAGIC_MRET ∧
+      mz.readU32 (dataPtr ctx + PropOff.status) = 0 ∧
+      mz.readU64 (dataPtr ctx + PropOff.seq) = s.readU64 (ix.ptr + 24) ∧
+      (∀ j : UInt64, j < (s.readU8 (ix.ptr + 1)).toUInt64 → QuoteLeg s mz (dataPtr ctx) ix.ptr j) ∧
+      readPubkey mz (dataPtr ctx + PropOff.owner) = readPubkey s (dataPtr ctx + PropOff.owner) ∧
+      mz.readU64 (dataPtr ctx + PropOff.halfSpreadBps) = s.readU64 (dataPtr ctx + PropOff.halfSpreadBps) ∧
+      mz.readU64 (dataPtr ctx + PropOff.impactBps) = s.readU64 (dataPtr ctx + PropOff.impactBps) ∧
+      mz.readU64 (dataPtr ctx + PropOff.maxFillQty) = s.readU64 (dataPtr ctx + PropOff.maxFillQty) ∧
+      mz.readU8 (dataPtr ctx + PropOff.paused) = s.readU8 (dataPtr ctx + PropOff.paused) ∧
+      mz.readU8 (dataPtr ctx + PropOff.allowedCount) = s.readU8 (dataPtr ctx + PropOff.allowedCount) ∧
       (∀ i : UInt64, i.toNat < 8 →
-        post.readU64 (dataPtr ctx + (PropOff.allowedMarkets + i * 8)) =
+        mz.readU64 (dataPtr ctx + (PropOff.allowedMarkets + i * 8)) =
           s.readU64 (dataPtr ctx + (PropOff.allowedMarkets + i * 8))) ∧
-      (∀ y, ACC_MEM_LO.toNat ≤ y.toNat → ¬ inSpanNat (dataPtr ctx) 144 y → post.mem y = s.mem y) := by
+      (∀ y, ACC_MEM_LO.toNat ≤ y.toNat → ¬ inSpanNat (dataPtr ctx) 144 y → mz.mem y = s.mem y) := by
   have hDisp := entry_ok_iff.mp hEntry
   have hRun : handlePropAmmQuote x.ptr s = .ok () post := by
     simpa [dispatch_eq_of_opcode hOp] using hDisp
-  exact ⟨certified_elf_refines_dispatch_ok art obs hDisp,
+  obtain ⟨a, z, hW⟩ := certified_elf_refines_dispatch_ok art obs hDisp
+  obtain ⟨hND, hWr, hOwn, hLen, hMag, hPau, hN, hIx, hL1, hL8, hA1, hA8,
+    hPMag, hPSt, hPSeq, hLegs, hPOwn, hPSp, hPImp, hPFill, hPPau, hPAlc, hPMkts, hFrame⟩ :=
     matcher_match_return_header_and_bounds x.ptr s post n ctx ix progId
-      hParse hRun hCtx hAcc hIxA hIxW hDisj hLo hHi⟩
-
-/-- Unknown opcodes (`op ≥ 3`) deterministically halt with `PErr.invalidInstruction` (`≠ 0`)
-on the certified sBPF ELF binary while leaving all account memory unchanged. -/
+      hParse hRun hCtx hAcc hIxA hIxW hDisj hLo hHi
+  have hMem := hW.2.2.2.2.2.2.2.1
+  have hD : (dataPtr ctx).toNat = ctx.toNat + 88 := u64_add_ofNat_toNat_noWrap (k := 88) (by omega)
+  refine ⟨a, z, hW, hND, hWr, hOwn, hLen, hMag, hPau, hN, hIx, hL1, hL8, hA1, hA8,
+    (accMemEq_readU32_off hMem (dataPtr ctx) PropOff.magic (by omega)
+      (show (dataPtr ctx).toNat + 0 + 4 ≤ 2 ^ 64 from by omega)).trans hPMag,
+    (accMemEq_readU32_off hMem (dataPtr ctx) PropOff.status (by omega)
+      (show (dataPtr ctx).toNat + 4 + 4 ≤ 2 ^ 64 from by omega)).trans hPSt,
+    (accMemEq_readU64_off hMem (dataPtr ctx) PropOff.seq (by omega)
+      (show (dataPtr ctx).toNat + 8 + 8 ≤ 2 ^ 64 from by omega)).trans hPSeq,
+    ?_,
+    (accMemEq_readPubkey_off hMem (dataPtr ctx) PropOff.owner (by omega)
+      (show (dataPtr ctx).toNat + 144 + 32 ≤ 2 ^ 64 from by omega)).trans hPOwn,
+    (accMemEq_readU64_off hMem (dataPtr ctx) PropOff.halfSpreadBps (by omega)
+      (show (dataPtr ctx).toNat + 176 + 8 ≤ 2 ^ 64 from by omega)).trans hPSp,
+    (accMemEq_readU64_off hMem (dataPtr ctx) PropOff.impactBps (by omega)
+      (show (dataPtr ctx).toNat + 184 + 8 ≤ 2 ^ 64 from by omega)).trans hPImp,
+    (accMemEq_readU64_off hMem (dataPtr ctx) PropOff.maxFillQty (by omega)
+      (show (dataPtr ctx).toNat + 192 + 8 ≤ 2 ^ 64 from by omega)).trans hPFill,
+    (accMemEq_readU8_off hMem (dataPtr ctx) PropOff.paused (by omega)
+      (show (dataPtr ctx).toNat + 200 < 2 ^ 64 from by omega)).trans hPPau,
+    (accMemEq_readU8_off hMem (dataPtr ctx) PropOff.allowedCount (by omega)
+      (show (dataPtr ctx).toNat + 201 < 2 ^ 64 from by omega)).trans hPAlc,
+    ?_, fun y hy hOut => (hMem y hy).trans (hFrame y hy hOut)⟩
+  · intro j hj
+    have hj8 : j.toNat < 8 := Nat.lt_of_lt_of_le (UInt64.lt_iff_toNat_lt.mp hj) hL8
+    have hO1 : (PropOff.quotesBase + j * 16).toNat = 16 + j.toNat * 16 :=
+      u64_add_mul_toNat_noWrap (show 16 + j.toNat * 16 < 2 ^ 64 from by omega)
+    have hO2 : ((PropOff.quotesBase + j * 16) + 8).toNat = 16 + j.toNat * 16 + 8 :=
+      (u64_add_ofNat_toNat_noWrap (k := 8) (by omega)).trans (by omega)
+    have hEq1 := accMemEq_readU64_off hMem (dataPtr ctx) (PropOff.quotesBase + j * 16)
+      (by omega) (by omega)
+    have hEq2 := accMemEq_readU64_off hMem (dataPtr ctx)
+      ((PropOff.quotesBase + j * 16) + 8) (by omega) (by omega)
+    simpa only [QuoteLeg, hEq1, hEq2] using hLegs j hj
+  · intro i hi
+    have hO : (PropOff.allowedMarkets + i * 8).toNat = 208 + i.toNat * 8 :=
+      u64_add_mul_toNat_noWrap (show 208 + i.toNat * 8 < 2 ^ 64 from by omega)
+    exact (accMemEq_readU64_off hMem (dataPtr ctx) (PropOff.allowedMarkets + i * 8)
+      (by omega) (by omega)).trans (hPMkts i hi)
 theorem certified_matcher_unknown_opcode_rejects {env opts}
     (art : StrictElfArtifact env ``Matcher.entrypoint opts expectedElfSize expectedSha256Hex)
     {lowerPriv : Input → Ptr → Prop} {op : UInt8} {x : Input} {s : SvmState}
     (obs : CursorScratchRuntimeObligations art Matcher.dispatch lowerPriv x s)
     (hOp : OpcodeInput op x.ptr s) (hGe : 3 ≤ op.toNat) :
     CertifiedMachineOutcome art x PErr.invalidInstruction s ∧ PErr.invalidInstruction ≠ 0 := by
-  have hNe : ∀ k : UInt8, k.toNat < 3 → op ≠ k := fun k hk heq => by
-    subst heq
-    omega
   have hErr : Matcher.dispatch x.ptr s = .err PErr.invalidInstruction s := by
     rw [dispatch_eq_of_opcode hOp]
-    simp [hNe 0 (by decide), hNe 1 (by decide), hNe 2 (by decide), SolanaM.fail]
-  have hNorm : (if PErr.invalidInstruction == 0 then Err.customBase else PErr.invalidInstruction) =
-      PErr.invalidInstruction := by decide
-  have hRes := certified_elf_refines_dispatch_err art obs hErr
-  dsimp only at hRes
-  rwa [hNorm] at hRes
-
-/-- Persistent `Chain` commit lift for any succeeding `Matcher.dispatch` transaction. -/
+    simp [op_ne_of_lt_le hGe (k := 0) (by decide), op_ne_of_lt_le hGe (k := 1) (by decide),
+      op_ne_of_lt_le hGe (k := 2) (by decide), SolanaM.fail]
+  exact certified_elf_refines_err_nonzero art obs hErr (by decide)
 theorem certified_matcher_chain_txn_commit {env opts}
     (art : StrictElfArtifact env ``Matcher.entrypoint opts expectedElfSize expectedSha256Hex)
     {lowerPriv : Input → Ptr → Prop} {c : Chain} {progId : Pubkey} {metas : List TxAccMeta}
@@ -173,19 +197,9 @@ theorem certified_matcher_chain_txn_commit {env opts}
     (hOk : Matcher.dispatch ACC_MEM_LO
       (serializeTxWithCpiSp c metas signers ix progId cpi initSp) = .ok () post)
     (hFit : CommitSlotsInAccMem c metas signers post) :
-    ∃ (a : LoadedArtifact) (z : Output),
-      a.elfBytes = art.result.elfBytes ∧ a.elfBytes.size = expectedElfSize ∧
-      a.sha256Hex = expectedSha256Hex ∧
-      ArtifactBinding a art.result.insns art.result.optProg.rodata ∧
-      MachineHalts art.result.insns art.result.optProg.rodata x z ∧ z.retCode = 0 ∧
-      commitTx c metas signers (machineSvmState z) =
-        executeChainTxnWithCpiSp c progId Matcher.dispatch metas signers ix cpi initSp ∧
-      (∀ n, (machineRun art.result.insns art.result.optProg.rodata n (initState x)).status ≠ .trapped) ∧
-      (∀ other, MachineHalts art.result.insns art.result.optProg.rodata x other → other = z) :=
+    CertifiedChainCommitOutcome art c progId Matcher.dispatch metas signers ix cpi initSp x :=
   lift_chain_txn_to_certified_elf art hPtr obs hOk hFit
-
 end Percolator.Verify.TypedCertifiedMatcher
-
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
   LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedCertifiedMatcher."

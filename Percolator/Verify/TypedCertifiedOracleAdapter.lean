@@ -3,68 +3,33 @@ import Percolator.Verify.TypedOracleAdapterSpecs
 
 /-!
 Certified-ELF composition leaf for `Percolator.OracleAdapter` (Issue #105).
-
-Composes `TypedCertifiedElfBridge` (`compileEntrypointCertifiedStrict` cursor-scratch refinement
-and FIPS 180-4 SHA-256 ELF binding) with the `OracleAdapter.entrypoint` / `OracleAdapter.dispatch`
-protocol security theorems (`oracleAdapter_crank_respects_pin_and_auth`,
-`oracleAdapter_init_pins_feed_and_market`, unknown-opcode rejection, and `commitTx` lifting).
+Composes `TypedCertifiedElfBridge` with `OracleAdapter.entrypoint` / `OracleAdapter.dispatch`
+security theorems, unknown-opcode rejection, and `Chain` commit lifting.
 -/
 set_option autoImplicit false
-
 namespace Percolator.Verify.TypedCertifiedOracleAdapter
-
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.AccountView
 open LeanSVM.Compiler LeanSVM.Compiler.LowerObservation LeanSVM.Compiler.ProgramMachine
 open LeanSVM.Compiler.CertifiedAdmissibility LeanSVM.Compiler.CertificateSHA256
 open Percolator Percolator.OracleAdapter
 open Percolator.Verify.TypedCertifiedElfBridge Percolator.Verify.TypedOracleAdapterSpecs
-
-/-- Certified sBPF v3 ELF size (bytes) emitted by `--certify-strict` on `lean-svm = ce12050`. -/
 def expectedElfSize : Nat := 25152
-
-/-- Certified sBPF v3 ELF SHA-256 hex digest emitted by `--certify-strict` on `lean-svm = ce12050`. -/
 def expectedSha256Hex : String :=
   "2b4c1e5a6cffe48634e00213b1ff4a4a5c15350a540b7c4b0dc0b957beba4182"
-
-/-- Parsed nonempty instruction buffer carrying opcode `op`. -/
-def OpcodeInput (op : UInt8) (input : Ptr) (s : SvmState) : Prop :=
-  ∃ (n : UInt64) (acc : AccountView) (ix : LeanSVM.ByteSlice) (pid : Ptr),
-    parseIxOnly input s = .ok (n, acc, ix, pid) s ∧ 1 ≤ ix.len.toNat ∧ s.readU8 ix.ptr = op
-
-private theorem bind_ok {α β : Type} {m : SolanaM α} {f : α → SolanaM β}
-    {a : α} {s t : SvmState} (h : m s = .ok a t) : (m >>= f) s = f a t := by
-  simp only [Bind.bind, SolanaM.bind, h]
-
 theorem entry_ok_iff {input : Ptr} {s post : SvmState} :
-    OracleAdapter.entrypoint input s = (0, post) ↔ OracleAdapter.dispatch input s = .ok () post := by
-  unfold OracleAdapter.entrypoint SolanaM.runEntry
-  cases h : OracleAdapter.dispatch input s with
-  | ok u t =>
-    cases u
-    simp
-  | err code t =>
-    by_cases hz : code = 0
-    · simp [hz, Err.customBase]
-    · simp [hz]
-
+    OracleAdapter.entrypoint input s = (0, post) ↔ OracleAdapter.dispatch input s = .ok () post :=
+  runEntry_ok_iff
 theorem dispatch_eq_of_opcode {op : UInt8} {input : Ptr} {s : SvmState}
     (hOp : OpcodeInput op input s) :
     OracleAdapter.dispatch input s =
       (if op == 0 then handleInitAdapter input
        else if op == 1 then handleCrank input
        else SolanaM.fail PErr.invalidInstruction) s := by
-  obtain ⟨n, acc, ix, pid, hParse, hLen, hByte⟩ := hOp
+  obtain ⟨_, _, _, _, hP, hR, hL⟩ := opcode_prefix_ok hOp
   unfold OracleAdapter.dispatch
-  have hReq : SolanaM.require (ix.len ≥ 1) Err.invalidInstructionData s = .ok () s :=
-    require_succeeds _ _ s (decide_eq_true (UInt64.le_iff_toNat_le.mpr hLen))
-  have hLoad : loadU8 ix.ptr 0 s = .ok op s := by
-    change SvmStep.ok (s.readU8 (ix.ptr + 0)) s = SvmStep.ok op s
-    rw [u64_add_0, hByte]
-  simp only [bind_ok hParse, bind_ok hReq, bind_ok hLoad]
+  simp only [bind_ok hP, bind_ok hR, bind_ok hL]
 
-/-- Headline certified-ELF crank security theorem for `OracleAdapter.entrypoint` (Op 1):
-any succeeding execution lifts to the exact strict-certified sBPF ELF binary (bound to its
-SHA-256 digest) while preserving pinned `percProg`, `market`, and Pyth v2 `feedId` checks. -/
+/-- Headline certified-ELF crank security theorem for `OracleAdapter.entrypoint` (Op 1). -/
 theorem certified_oracleAdapter_crank_sound {env opts}
     (art : StrictElfArtifact env ``OracleAdapter.entrypoint opts expectedElfSize expectedSha256Hex)
     {lowerPriv : Input → Ptr → Prop} {x : Input} {s post : SvmState}
@@ -89,9 +54,7 @@ theorem certified_oracleAdapter_crank_sound {env opts}
   exact ⟨certified_elf_refines_dispatch_ok art obs hDisp,
     oracleAdapter_crank_respects_pin_and_auth x.ptr s post hRun⟩
 
-/-- Headline certified-ELF init security theorem for `OracleAdapter.entrypoint` (Op 0):
-any succeeding initialization lifts to the exact strict-certified sBPF ELF binary (bound to
-its SHA-256 digest) and pins `magic`, `feedType`, `percProg`, `market`, and `feedId`. -/
+/-- Headline certified-ELF init security theorem for `OracleAdapter.entrypoint` (Op 0). -/
 theorem certified_oracleAdapter_init_sound {env opts}
     (art : StrictElfArtifact env ``OracleAdapter.entrypoint opts expectedElfSize expectedSha256Hex)
     {lowerPriv : Input → Ptr → Prop} {x : Input} {s post : SvmState}
@@ -122,8 +85,7 @@ theorem certified_oracleAdapter_init_sound {env opts}
   exact ⟨certified_elf_refines_dispatch_ok art obs hDisp,
     oracleAdapter_init_pins_feed_and_market x.ptr s post hRun⟩
 
-/-- Unknown opcodes (`op ∉ {0, 1}`) deterministically halt with `PErr.invalidInstruction` (`≠ 0`)
-on the certified sBPF ELF binary while leaving all account memory unchanged. -/
+/-- Unknown opcodes (`op ∉ {0, 1}`) halt with `PErr.invalidInstruction` (`≠ 0`) on the ELF. -/
 theorem certified_oracleAdapter_unknown_opcode_rejects {env opts}
     (art : StrictElfArtifact env ``OracleAdapter.entrypoint opts expectedElfSize expectedSha256Hex)
     {lowerPriv : Input → Ptr → Prop} {op : UInt8} {x : Input} {s : SvmState}
@@ -133,11 +95,7 @@ theorem certified_oracleAdapter_unknown_opcode_rejects {env opts}
   have hErr : OracleAdapter.dispatch x.ptr s = .err PErr.invalidInstruction s := by
     rw [dispatch_eq_of_opcode hOp]
     simp [hNe0, hNe1, SolanaM.fail]
-  have hNorm : (if PErr.invalidInstruction == 0 then Err.customBase else PErr.invalidInstruction) =
-      PErr.invalidInstruction := by decide
-  have hRes := certified_elf_refines_dispatch_err art obs hErr
-  dsimp only at hRes
-  rwa [hNorm] at hRes
+  exact certified_elf_refines_err_nonzero art obs hErr (by decide)
 
 /-- Persistent `Chain` commit lift for any succeeding `OracleAdapter.dispatch` transaction. -/
 theorem certified_oracleAdapter_chain_txn_commit {env opts}
@@ -150,19 +108,9 @@ theorem certified_oracleAdapter_chain_txn_commit {env opts}
     (hOk : OracleAdapter.dispatch ACC_MEM_LO
       (serializeTxWithCpiSp c metas signers ix progId cpi initSp) = .ok () post)
     (hFit : CommitSlotsInAccMem c metas signers post) :
-    ∃ (a : LoadedArtifact) (z : Output),
-      a.elfBytes = art.result.elfBytes ∧ a.elfBytes.size = expectedElfSize ∧
-      a.sha256Hex = expectedSha256Hex ∧
-      ArtifactBinding a art.result.insns art.result.optProg.rodata ∧
-      MachineHalts art.result.insns art.result.optProg.rodata x z ∧ z.retCode = 0 ∧
-      commitTx c metas signers (machineSvmState z) =
-        executeChainTxnWithCpiSp c progId OracleAdapter.dispatch metas signers ix cpi initSp ∧
-      (∀ n, (machineRun art.result.insns art.result.optProg.rodata n (initState x)).status ≠ .trapped) ∧
-      (∀ other, MachineHalts art.result.insns art.result.optProg.rodata x other → other = z) :=
+    CertifiedChainCommitOutcome art c progId OracleAdapter.dispatch metas signers ix cpi initSp x :=
   lift_chain_txn_to_certified_elf art hPtr obs hOk hFit
-
 end Percolator.Verify.TypedCertifiedOracleAdapter
-
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
   LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedCertifiedOracleAdapter."

@@ -3,32 +3,21 @@ import Percolator.EvilMatcher
 
 /-!
 Certified-ELF composition leaf for `Percolator.EvilMatcher` (Issue #105).
-
-`EvilMatcher.entrypoint` is certified under direct `validateLowerProgramABI = true` (zero cursor
-displacement). This leaf composes `TypedCertifiedElfBridge` (`StrictElfArtifact`,
-`CertifiedMachineOutcome`, `AccMemEq.commitTx_eq`) with `strict_runtime_outcome` to lift
-`EvilMatcher.handleEvil` execution, unknown-attackMode rejection (`attackMode ≥ 8`), and
-persistent `Chain` (`commitTx`) commits to the exact strict-certified sBPF ELF binary.
+Composes `TypedCertifiedElfBridge` with `strict_runtime_outcome` (direct `validateLowerProgramABI`)
+for `EvilMatcher.handleEvil`, unknown-attackMode rejection (`attackMode ≥ 8`), and `Chain` commits.
 -/
 set_option autoImplicit false
-
 namespace Percolator.Verify.TypedCertifiedEvilMatcher
-
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.AccountView
 open LeanSVM.Compiler LeanSVM.Compiler.LowerObservation LeanSVM.Compiler.LowerSemantics
 open LeanSVM.Compiler.EntrypointSemantics LeanSVM.Compiler.ProgramMachine
 open LeanSVM.Compiler.CertifiedAdmissibility LeanSVM.Compiler.CertificateSHA256
 open Percolator Percolator.EvilMatcher Percolator.Verify.TypedCertifiedElfBridge
-
-/-- Certified sBPF v3 ELF size (bytes) emitted by `--certify-strict` on `lean-svm = ce12050`. -/
 def expectedElfSize : Nat := 1776
-
-/-- Certified sBPF v3 ELF SHA-256 hex digest emitted by `--certify-strict` on `lean-svm = ce12050`. -/
 def expectedSha256Hex : String :=
   "eb1d09e5c2952fee6efdcf7cb5dfe5c937464148d4311fa5566f36c38469d3c1"
 
-/-- Direct-ABI runtime obligations for programs certified under `validateLowerProgramABI = true`
-(exact `z.finalHost = post.toMeta` without cursor-scratch displacement). -/
+/-- Direct-ABI runtime obligations for programs certified under `validateLowerProgramABI = true`. -/
 def AbiRuntimeObligations {env entry opts sz hex}
     (art : StrictElfArtifact env entry opts sz hex)
     (dispatch : Ptr → SolanaM Unit) (model : Ptr → SvmState → UInt64 × SvmState)
@@ -41,25 +30,11 @@ def AbiRuntimeObligations {env entry opts sz hex}
     (abiObservationInput x) ∧
   RuntimeAdmissibility art.result.optProg art.result.entryCert art.result.helperCerts x ∧
   InputRep x s
-
-private theorem bind_ok {α β : Type} {m : SolanaM α} {f : α → SolanaM β}
-    {a : α} {s t : SvmState} (h : m s = .ok a t) : (m >>= f) s = f a t := by
-  simp only [Bind.bind, SolanaM.bind, h]
-
 theorem entry_ok_iff {input : Ptr} {s post : SvmState} :
-    EvilMatcher.entrypoint input s = (0, post) ↔ EvilMatcher.handleEvil input s = .ok () post := by
-  unfold EvilMatcher.entrypoint SolanaM.runEntry
-  cases h : EvilMatcher.handleEvil input s with
-  | ok u t =>
-    cases u
-    simp
-  | err code t =>
-    by_cases hz : code = 0
-    · simp [hz, Err.customBase]
-    · simp [hz]
+    EvilMatcher.entrypoint input s = (0, post) ↔ EvilMatcher.handleEvil input s = .ok () post :=
+  runEntry_ok_iff
 
-/-- Core direct-ABI refinement bridge for `EvilMatcher.entrypoint` (`handleEvil`), preserving
-exact `z.finalHost = post.toMeta` and binding `expectedElfSize` / `expectedSha256Hex`. -/
+/-- Core direct-ABI refinement bridge for `EvilMatcher.entrypoint` (`handleEvil`). -/
 theorem certified_evilMatcher_refines_runEntry {env opts}
     (art : StrictElfArtifact env ``EvilMatcher.entrypoint opts expectedElfSize expectedSha256Hex)
     {model : Ptr → SvmState → UInt64 × SvmState} {x : Input} {s post : SvmState} {rc : UInt64}
@@ -74,9 +49,7 @@ theorem certified_evilMatcher_refines_runEntry {env opts}
     hBind.1.trans ((congrArg sha256Hex hBytes).trans art.sha256Hex_eq),
     hBind, hHalts, hRc, hHost, hMem, hFault, hDet⟩
 
-/-- Unknown attack modes (`attackMode ≥ 8`) deterministically halt with `PErr.invalidInstruction`
-(`≠ 0`) on the certified `EvilMatcher` sBPF ELF binary while preserving exact host state and
-leaving account memory unchanged. -/
+/-- Unknown attack modes (`attackMode ≥ 8`) halt with `PErr.invalidInstruction` (`≠ 0`). -/
 theorem certified_evilMatcher_unknown_attackMode_rejects {env opts}
     (art : StrictElfArtifact env ``EvilMatcher.entrypoint opts expectedElfSize expectedSha256Hex)
     {model : Ptr → SvmState → UInt64 × SvmState} {x : Input} {s : SvmState}
@@ -87,9 +60,7 @@ theorem certified_evilMatcher_unknown_attackMode_rejects {env opts}
     (hGe : 8 ≤ (s.readU8 (dataPtr ctx + 48)).toNat) :
     CertifiedExactMachineOutcome art x PErr.invalidInstruction s ∧ PErr.invalidInstruction ≠ 0 := by
   have hNe : ∀ k : UInt8, k.toNat < 8 → (s.readU8 (dataPtr ctx + 48) == k) = false :=
-    fun k hk => beq_false_of_ne (fun heq => by
-      rw [heq] at hGe
-      omega)
+    fun k hk => beq_false_of_ne (op_ne_of_lt_le hGe hk)
   have hReq : SolanaM.require (n >= 1 && ix.len >= 80) Err.invalidInstructionData s = .ok () s :=
     require_succeeds _ _ s (Bool.and_eq_true_iff.mpr
       ⟨decide_eq_true (UInt64.le_iff_toNat_le.mpr hN),
@@ -130,27 +101,19 @@ theorem certified_evilMatcher_chain_txn_commit {env opts}
       (serializeTxWithCpiSp c metas signers ix progId cpi initSp) = .ok () post)
     (hFit : CommitSlotsInAccMem c metas signers post) :
     ∃ (a : LoadedArtifact) (z : Output),
-      a.elfBytes = art.result.elfBytes ∧ a.elfBytes.size = expectedElfSize ∧
-      a.sha256Hex = expectedSha256Hex ∧
-      ArtifactBinding a art.result.insns art.result.optProg.rodata ∧
-      MachineHalts art.result.insns art.result.optProg.rodata x z ∧
-      z.retCode = 0 ∧ z.finalHost = post.toMeta ∧
+      CertifiedElfExec art x a z ∧ z.finalHost = post.toMeta ∧
       commitTx c metas signers (machineSvmState z) =
-        executeChainTxnWithCpiSp c progId EvilMatcher.handleEvil metas signers ix cpi initSp ∧
-      (∀ n, (machineRun art.result.insns art.result.optProg.rodata n (initState x)).status ≠ .trapped) ∧
-      (∀ other, MachineHalts art.result.insns art.result.optProg.rodata x other → other = z) := by
+        executeChainTxnWithCpiSp c progId EvilMatcher.handleEvil metas signers ix cpi initSp := by
   have hRun : EvilMatcher.entrypoint x.ptr
       (serializeTxWithCpiSp c metas signers ix progId cpi initSp) = (0, post) := by
     rw [hPtr]
     exact entry_ok_iff.mpr hOk
   obtain ⟨a, z, hBytes, hSz, hSha, hBind, hHalts, hRc, hHost, hMem, hFault, hDet⟩ :=
     certified_evilMatcher_refines_runEntry art obs hRun
-  refine ⟨a, z, hBytes, hSz, hSha, hBind, hHalts, hRc, hHost, ?_, hFault, hDet⟩
+  refine ⟨a, z, ⟨hBytes, hSz, hSha, hBind, hHalts, hRc, hFault, hDet⟩, hHost, ?_⟩
   rw [hMem.commitTx_eq hFit]
-  simp only [executeChainTxnWithCpiSp, hOk]
-
+  simp only [executeChainTxnWithCpiSp, CertifiedProgramAuto.executeChainTxnWithCpiSp, hOk]
 end Percolator.Verify.TypedCertifiedEvilMatcher
-
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
   LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedCertifiedEvilMatcher."
