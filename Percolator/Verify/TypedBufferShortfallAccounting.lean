@@ -1530,27 +1530,8 @@ theorem op23_setup' {α : Type} {s t : SvmState} {r : α} {k8 : UInt8} {lp a0 a1
       reqBuf.toNat + 416 ≤ mktArr.toNat ∧ mktArr.toNat + 64 ≤ STACK_MEM_HI.toNat ∧
       MemBelowBoundOr STACK_MEM_HI.toNat s u (fun _ => False) ∧ u.readU8 (reqBuf + 0) = 2 ∧
       u.readU64 (ctxBuf + 0) = a0 ∧ u.readU64 (ctxBuf + 8) = a1 ∧ u.readU64 (ctxBuf + 24) = mktArr ∧
-      u.readU64 (ctxBuf + 32) = reqBuf ∧ u.readU64 (ctxBuf + 40) = k8.toUInt64 := by
-  have hRoom : MathSpecs.StackRoom s 576 := by
-    rw [MathSpecs.StackRoom, hSp]
-    decide
-  svm_symexec h
-  have hsp : s₁₆.stackSp = ctxBuf ∧ s₁₆.cpiHandler = s₁.cpiHandler := by
-    subst_vars
-    exact ⟨rfl, rfl⟩
-  refine ⟨mktArr, reqBuf, ctxBuf, s₁₆, h, hsp.1, hsp.2.trans hgetClockSlot, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  rotate_left 4
-  · rw [← hSp]
-    change SymExec.MemBelowBoundOr _ _ _ _
-    svm_frame_close
-  all_goals try svm_frame_close
-  all_goals
-    have e2 : s₂.stackSp.toNat = mktArr.toNat := congrArg (fun t => t.stackSp.toNat) hs₂
-    have e3 : s₃.stackSp.toNat = reqBuf.toNat := congrArg (fun t => t.stackSp.toNat) hs₃
-    have h1 := hSp ▸ hF₁.spLe
-    have h2 := hstack.1
-    rw [hsp.1, hSp] at h2
-    omega
+      u.readU64 (ctxBuf + 32) = reqBuf ∧ u.readU64 (ctxBuf + 40) = k8.toUInt64 :=
+  TypedCoreLiveOpsDischarge.FinancialTrade.op23_setup' hSp h
 
 theorem matcher_counter_frame (w : TypedWorld)
     {c : Chain} {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}

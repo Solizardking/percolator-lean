@@ -158,6 +158,19 @@ private theorem openMargins_clean {L : Leg} {M : Market} {s : SvmState} (hs : L.
   exact ⟨eff, a, nM, b, nI, t, run, runM, runI, ((stA.trans stB).trans stC).mono (by omega),
     (memA.trans_same memB).trans_same memC, newMargin_toNat value mVal rfl, newMargin_toNat value iVal rfl⟩
 
+set_option hygiene false in
+local macro "live_steps" : tactic => `(tactic| repeat' first
+  | exact guard ci
+  | exact guard cm
+  | refine bind_step (guard (by first | assumption | rfl)) ?_
+  | refine bind_step (fieldRun Leg.cachedMm lb) ?_
+  | refine bind_step (fieldRun Leg.cachedIm le) ?_
+  | refine bind_step (by first | exact k | exact oi | exact raw | exact effRun | exact mmRun | exact imRun) ?_
+  | refine bind_step (a := s.readU64 _) (t := s) rfl ?_
+  | refine bind_step (a := s.readU8 _) (t := s) rfl ?_
+  | refine bind_step (a := s.readU32 _) (t := s) rfl ?_
+  | exact (rfl : pure () e = .ok () e))
+
 open Core.Kernels in
 private theorem liveAgainst_exists {p lp mkt pid slot : Ptr} {s : SvmState}
     (span : SpanValid lp Leg.size)
@@ -208,29 +221,9 @@ private theorem liveAgainst_exists {p lp mkt pid slot : Ptr} {s : SvmState}
   have magic := beq_iff_eq.mpr magic
   have size := beq_iff_eq.mpr size
   have post := post
-  repeat' first
-    | exact guard ci
-    | exact guard cm
-    | refine bind_step (guard (by first | assumption | rfl)) ?_
-    | refine bind_step (fieldRun Leg.cachedMm lb) ?_
-    | refine bind_step (fieldRun Leg.cachedIm le) ?_
-    | refine bind_step (by first | exact k | exact oi | exact raw | exact effRun | exact mmRun | exact imRun) ?_
-    | refine bind_step (a := s.readU64 _) (t := s) rfl ?_
-    | refine bind_step (a := s.readU8 _) (t := s) rfl ?_
-    | refine bind_step (a := s.readU32 _) (t := s) rfl ?_
-    | exact (rfl : pure () e = .ok () e)
+  live_steps
   simp only [bk, Bool.or_true, ↓reduceIte]
-  repeat' first
-    | exact guard ci
-    | exact guard cm
-    | refine bind_step (guard (by first | assumption | rfl)) ?_
-    | refine bind_step (fieldRun Leg.cachedMm lb) ?_
-    | refine bind_step (fieldRun Leg.cachedIm le) ?_
-    | refine bind_step (by first | exact k | exact oi | exact raw | exact effRun | exact mmRun | exact imRun) ?_
-    | refine bind_step (a := s.readU64 _) (t := s) rfl ?_
-    | refine bind_step (a := s.readU8 _) (t := s) rfl ?_
-    | refine bind_step (a := s.readU32 _) (t := s) rfl ?_
-    | exact (rfl : pure () e = .ok () e)
+  live_steps
 
 def LiveTrailFacts (p progId trailStart trailCnt slot : UInt64) (t : SvmState) : Prop :=
   ∀ j : UInt64, j.toNat < 8 →
@@ -719,6 +712,31 @@ private theorem trail_byte_at : ∀ (n : Nat) (_hn : n ≤ 32) {m : Nat} {m1 m2 
     rw [← hStep p1, ← hStep p2]
     exact ih
 
+private theorem trail_slot_hdrs {n : Nat} {calleeId : Pubkey} {u : SvmState} {inv : CpiInvocation} {cs : SvmState}
+    (hM : marshalCpiCalleeState calleeId u.mem inv = some cs)
+    (hRes : resolveCpiInfos u.mem inv = some inv.infos)
+    (hLenI : inv.infos.length = n)
+    (hSpecs : cpiCalleeAccSpecs u.mem inv = List.map (cpiCalleeAccSpec u.mem inv) inv.infos)
+    (hND : ∀ k : Fin n, ((cpiCalleeAccSpecs u.mem inv)[k.1]'(by
+      rw [cpiCalleeAccSpecs_length hRes, hLenI]
+      exact k.2)).isDup = false)
+    {k : Nat} (hkI : k < inv.infos.length) :
+    let slot := accPtr ACC_MEM_LO (cpiCalleeAccSpecs u.mem inv) k
+    cs.readU64 (slot + ABI.accLamportsOffset) = memReadU64 u.mem (inv.infos[k]'hkI).lamportsPtr ∧
+    cs.readU64 (slot + ABI.accDataLenOffset) = (inv.infos[k]'hkI).dataLen ∧
+    accOwner cs slot = memReadPubkey u.mem (inv.infos[k]'hkI).ownerPtr := by
+  have hkS : k < (cpiCalleeAccSpecs u.mem inv).length := by
+    rw [cpiCalleeAccSpecs_length hRes]
+    exact hkI
+  have hVSp := (marshalCpiCalleeState_valid_input hM).slotsValid k hkS
+  unfold ValidAccSlot at hVSp
+  have hDk : ((cpiCalleeAccSpecs u.mem inv)[k]'hkS).isDup = false := hND ⟨k, hLenI ▸ hkI⟩
+  simp only [hDk, Bool.false_eq_true, ↓reduceIte] at hVSp
+  have hSpecK : (cpiCalleeAccSpecs u.mem inv)[k]'hkS = cpiCalleeAccSpec u.mem inv (inv.infos[k]'hkI) := by
+    simp only [hSpecs, List.getElem_map]
+  rw [hSpecK] at hVSp
+  exact ⟨hVSp.2.2.2.2.2.2.1, hVSp.2.2.2.2.2.2.2.1, hVSp.2.2.2.2.2.1⟩
+
 private theorem trail_diff_ok {n : Nat} {calleeId : Pubkey} {u : SvmState} {inv : CpiInvocation} {cs cs' : SvmState}
     (hM : marshalCpiCalleeState calleeId u.mem inv = some cs)
     (hRes : resolveCpiInfos u.mem inv = some inv.infos)
@@ -734,12 +752,9 @@ private theorem trail_diff_ok {n : Nat} {calleeId : Pubkey} {u : SvmState} {inv 
         cs.readU64 (accPtr ACC_MEM_LO (cpiCalleeAccSpecs u.mem inv) k + ABI.accDataLenOffset)) :
     cpiDirectDiffValid (cs'.cpiBaselineMem.getD cs.mem) cs'.mem
       (pubkeyToBytes calleeId) cs.cpiBaselineSlots = true := by
-  have hv := marshalCpiCalleeState_valid_input hM
   have hBase := marshalCpiCalleeStateWith_baseline hM
-  have hBaseSome : cs.cpiBaselineMem.isSome = true := by
-    rw [hBase.1]
-    rfl
-  rw [hBs hBaseSome]
+  rw [hBs (by rw [hBase.1]
+              rfl)]
   refine cpiDirectDiffValid_refl cs'.mem (pubkeyToBytes calleeId) cs.cpiBaselineSlots fun sl hsl => by
     rw [hBase.2] at hsl
     unfold cpiBaselineSlotsOf at hsl
@@ -749,38 +764,20 @@ private theorem trail_diff_ok {n : Nat} {calleeId : Pubkey} {u : SvmState} {inv 
       have := List.mem_zipIdx hkIn
       omega
     have hSpEq : spec = (cpiCalleeAccSpecs u.mem inv)[k]'hkLen := by
-      have hTmp := (List.mem_zipIdx hkIn).2.2
-      simp only [Nat.sub_zero] at hTmp
-      exact hTmp
-    have hSLen : (cpiCalleeAccSpecs u.mem inv).length = n := by
-      rw [cpiCalleeAccSpecs_length hRes, hLenI]
+      simpa only [Nat.sub_zero] using (List.mem_zipIdx hkIn).2.2
+    have hSLen : (cpiCalleeAccSpecs u.mem inv).length = n := by rw [cpiCalleeAccSpecs_length hRes, hLenI]
     have hKn : k < n := by omega
-    have hNotDup : spec.isDup = false := by
-      rw [hSpEq]
-      exact hND ⟨k, hKn⟩
+    have hNotDup : spec.isDup = false := hSpEq ▸ hND ⟨k, hKn⟩
     simp only [hNotDup, Bool.false_eq_true, ↓reduceIte, Option.some.injEq] at hEqSl
     rw [← hEqSl]
     dsimp only
-    have hkI : k < inv.infos.length := by
-        rw [hLenI]
-        exact hKn
-    have hVSp := hv.slotsValid k hkLen
-    unfold ValidAccSlot at hVSp
-    have hDk : ((cpiCalleeAccSpecs u.mem inv)[k]'hkLen).isDup = false := hND ⟨k, hKn⟩
-    simp only [hDk, Bool.false_eq_true, ↓reduceIte] at hVSp
-    have hSpecK : (cpiCalleeAccSpecs u.mem inv)[k]'hkLen =
-        cpiCalleeAccSpec u.mem inv (inv.infos[k]'hkI) := by
-      simp only [hSpecs, List.getElem_map]
-    rw [hSpecK] at hVSp
-    have hCsLen : cs.readU64 (accPtr ACC_MEM_LO (cpiCalleeAccSpecs u.mem inv) k + ABI.accDataLenOffset) =
-        (inv.infos[k]'hkI).dataLen :=
-      hVSp.2.2.2.2.2.2.2.1
-    have hCs'Len := hUnch k hKn
+    have hkI : k < inv.infos.length := hLenI ▸ hKn
+    have hCsLen := (trail_slot_hdrs hM hRes hLenI hSpecs hND hkI).2.1
     have hLen80 : ABI.accDataLenOffset = 80 := rfl
     have hMaxLe := UInt64.le_iff_toNat_le.mp (hInfoMax _ (List.getElem_mem hkI))
     have hMaxNat : MAX_ACCOUNT_DATA_LEN.toNat = 10_485_760 := rfl
     have hMpiNat : MAX_PERMITTED_DATA_INCREASE.toNat = 10240 := rfl
-    rw [memReadU64_eq_readU64 cs', ← hLen80, hCs'Len, hCsLen]
+    rw [memReadU64_eq_readU64 cs', ← hLen80, hUnch k hKn, hCsLen]
     omega
 
 private theorem trail_unch_adapt {n : Nat} {calleeId : Pubkey} {u : SvmState} {inv : CpiInvocation} {cs cs' : SvmState}
@@ -804,45 +801,16 @@ private theorem trail_unch_adapt {n : Nat} {calleeId : Pubkey} {u : SvmState} {i
       (∀ m : Nat, m < 32 → cs'.mem (slot + ABI.accOwnerOffset + UInt64.ofNat m) =
         u.mem ((inv.infos[i]'hi).ownerPtr + UInt64.ofNat m)) := by
   intro i hi _
-  have hv := marshalCpiCalleeState_valid_input hM
-  have hSLen : (cpiCalleeAccSpecs u.mem inv).length = n := by
-    rw [cpiCalleeAccSpecs_length hRes, hLenI]
-  have hiS : i < (cpiCalleeAccSpecs u.mem inv).length := by
-      rw [hSLen, ← hLenI]
-      exact hi
-  obtain ⟨u1, u2, u3⟩ := hUnch i (by
-      rw [← hLenI]
-      exact hi)
-  have hVSp := hv.slotsValid i hiS
-  unfold ValidAccSlot at hVSp
-  have hDk : ((cpiCalleeAccSpecs u.mem inv)[i]'hiS).isDup = false :=
-    hND ⟨i, by
-        rw [← hLenI]
-        exact hi⟩
-  simp only [hDk, Bool.false_eq_true, ↓reduceIte] at hVSp
-  have hSpecI : (cpiCalleeAccSpecs u.mem inv)[i]'hiS = cpiCalleeAccSpec u.mem inv (inv.infos[i]'hi) := by
-    simp only [hSpecs, List.getElem_map]
-  rw [hSpecI] at hVSp
-  have hCsLam : cs.readU64 (accPtr ACC_MEM_LO (cpiCalleeAccSpecs u.mem inv) i + ABI.accLamportsOffset) =
-      memReadU64 u.mem (inv.infos[i]'hi).lamportsPtr :=
-    hVSp.2.2.2.2.2.2.1
-  have hCsLen : cs.readU64 (accPtr ACC_MEM_LO (cpiCalleeAccSpecs u.mem inv) i + ABI.accDataLenOffset) =
-      (inv.infos[i]'hi).dataLen :=
-    hVSp.2.2.2.2.2.2.2.1
-  have hCsOwn : ∀ m : Nat, m < 32 →
-      cs.mem (accPtr ACC_MEM_LO (cpiCalleeAccSpecs u.mem inv) i + ABI.accOwnerOffset + UInt64.ofNat m) =
-      u.mem ((inv.infos[i]'hi).ownerPtr + UInt64.ofNat m) := fun m hm => by
-    have hOwEq : memReadPubkey u.mem (inv.infos[i]'hi).ownerPtr =
-        accOwner cs (accPtr ACC_MEM_LO (cpiCalleeAccSpecs u.mem inv) i) :=
-      hVSp.2.2.2.2.2.1.symm
-    unfold accOwner AccountView.ownerPtr at hOwEq
-    have hOwBytes : memReadBytes u.mem (inv.infos[i]'hi).ownerPtr 32 =
-        memReadBytes cs.mem (accPtr ACC_MEM_LO (cpiCalleeAccSpecs u.mem inv) i + ABI.accOwnerOffset) 32 := by
-      rw [memReadBytes_32_eq_pubkeyToBytes_mem, memReadBytes_32_eq_pubkeyToBytes_mem,
-        memReadPubkey_eq_readPubkey cs]
-      exact congrArg pubkeyToBytes hOwEq
-    exact (trail_byte_at 32 (by decide) hm hOwBytes).symm
-  exact ⟨u1.trans hCsLam, u2.trans hCsLen, fun m hm => (u3 m hm).trans (hCsOwn m hm)⟩
+  obtain ⟨u1, u2, u3⟩ := hUnch i (hLenI ▸ hi)
+  obtain ⟨hCsLam, hCsLen, hOwEq⟩ := trail_slot_hdrs hM hRes hLenI hSpecs hND hi
+  refine ⟨u1.trans hCsLam, u2.trans hCsLen, fun m hm => (u3 m hm).trans ?_⟩
+  unfold accOwner AccountView.ownerPtr at hOwEq
+  have hOwBytes : memReadBytes u.mem (inv.infos[i]'hi).ownerPtr 32 =
+      memReadBytes cs.mem (accPtr ACC_MEM_LO (cpiCalleeAccSpecs u.mem inv) i + ABI.accOwnerOffset) 32 := by
+    rw [memReadBytes_32_eq_pubkeyToBytes_mem, memReadBytes_32_eq_pubkeyToBytes_mem,
+      memReadPubkey_eq_readPubkey cs]
+    exact congrArg pubkeyToBytes hOwEq.symm
+  exact (trail_byte_at 32 (by decide) hm hOwBytes).symm
 
 private theorem trail_totalAccsBytes_map_le {mem : UInt64 → UInt8} {inv : CpiInvocation}
     (infos : List CpiAccountInfo)
@@ -875,41 +843,34 @@ private theorem trail_totalAccsBytes_map_le {mem : UInt64 → UInt8} {inv : CpiI
       · exact hDsz
       · exact hRec.2 x htl
 
-private theorem trail_expectedInfo_key_eq {s u : SvmState} {call : CpiCallArgs} {program : AccountView}
+private theorem trail_key_above {s u : SvmState} {call : CpiCallArgs} {program : AccountView}
     {ix : LeanSVM.ByteSlice} {entries : List MetaEntry} {views : List AccountView}
     (wire : CpiInvokeSpec s u call program ix entries views)
-    (hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat) {a : AccountView} (wa : AccWindow a) (p : Ptr) :
-    cpiInfoKey u.mem (expectedCpiInfo s p a) = accKey s a := by
+    (hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat) {a : AccountView} (wa : AccWindow a) :
+    memReadPubkey u.mem (AccountView.keyPtr a) = accKey s a := by
   have h8 : ABI.accKeyOffset.toNat = 8 := rfl
   have h32 : (32 : UInt64).toNat = 32 := rfl
   have hw := wa.1
   have hnw := wa.2
   have hk : (a + ABI.accKeyOffset).toNat = a.toNat + 8 := u64_add_toNat_noWrap (by omega)
-  unfold cpiInfoKey expectedCpiInfo
-  dsimp only
   unfold AccountView.keyPtr
   rw [memReadPubkey_eq_readPubkey u]
-  exact readPubkey_eq_of_memEqRange (by omega) fun x hx => by
-    unfold inSpan at hx
-    exact wire.above x (by omega)
+  exact readPubkey_eq_of_memEqRange (by omega) fun x hx => wire.above x (by unfold inSpan at hx
+                                                                            omega)
+
+private theorem trail_expectedInfo_key_eq {s u : SvmState} {call : CpiCallArgs} {program : AccountView}
+    {ix : LeanSVM.ByteSlice} {entries : List MetaEntry} {views : List AccountView}
+    (wire : CpiInvokeSpec s u call program ix entries views)
+    (hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat) {a : AccountView} (wa : AccWindow a) (p : Ptr) :
+    cpiInfoKey u.mem (expectedCpiInfo s p a) = accKey s a :=
+  trail_key_above wire hi wa
 
 private theorem trail_expectedMeta_key_eq {s u : SvmState} {call : CpiCallArgs} {program : AccountView}
     {ix : LeanSVM.ByteSlice} {entries : List MetaEntry} {views : List AccountView}
     (wire : CpiInvokeSpec s u call program ix entries views)
     (hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat) {a : AccountView} (wa : AccWindow a) (w sg : UInt8) :
-    cpiMetaKey u.mem (expectedCpiMeta a w sg) = accKey s a := by
-  have h8 : ABI.accKeyOffset.toNat = 8 := rfl
-  have h32 : (32 : UInt64).toNat = 32 := rfl
-  have hw := wa.1
-  have hnw := wa.2
-  have hk : (a + ABI.accKeyOffset).toNat = a.toNat + 8 := u64_add_toNat_noWrap (by omega)
-  unfold cpiMetaKey expectedCpiMeta
-  dsimp only
-  unfold AccountView.keyPtr
-  rw [memReadPubkey_eq_readPubkey u]
-  exact readPubkey_eq_of_memEqRange (by omega) fun x hx => by
-    unfold inSpan at hx
-    exact wire.above x (by omega)
+    cpiMetaKey u.mem (expectedCpiMeta a w sg) = accKey s a :=
+  trail_key_above wire hi wa
 
 /-- Positional CPI resolution for arbitrary account lists whose metas and infos have the same order. -/
 theorem trail_resolve_positional {s u : SvmState} {call : CpiCallArgs} {program : AccountView}
@@ -1068,21 +1029,27 @@ structure OpenOp7CalleeFacts (u : SvmState) (inv : CpiInvocation) (amount : UInt
   headerMem : ∀ i, i < inv.infos.length → inAccMem (calleeView u inv i) 88
   headerClear : ∀ i, i < inv.infos.length → Avoids (calleeView u inv i) 88 (coreOp7Writes u inv)
 
-/-- Execute real Core dispatch and validate its complete Agave proposal for all trailing accounts. -/
-theorem linked_core_op7_trail_exists {u cs : SvmState} {inv : CpiInvocation}
+/-- Propagate the transaction Clock slot into the exact compiled Core dispatcher. -/
+def coreDispatchAtSlot (slot : UInt64) : SvmProgram :=
+  fun input s => Core.dispatch input { s with slot := slot }
+
+private theorem linked_core_op7_trail_exists_gen {u raw : SvmState} {inv : CpiInvocation}
     {views : List AccountView} {program : Pubkey} {amount : UInt64} (fallback : VerifyCpiHandler)
+    (prog : SvmProgram) (cs : SvmState)
+    (hProg : ∀ t, Core.dispatch ACC_MEM_LO cs = .ok () t → prog ACC_MEM_LO raw = .ok () t)
+    (hMem : cs.mem = raw.mem) (hBase : cs.cpiBaselineMem = raw.cpiBaselineMem)
     (geom : TrailCpiTransport u inv views program)
-    (marshal : marshalCpiCalleeState program u.mem inv = some cs)
+    (marshal : marshalCpiCalleeState program u.mem inv = some raw)
     (facts : OpenOp7CalleeFacts u inv amount cs)
     (priv : cpiPrivilegesValid u.mem inv = true) :
     ∃ t, Core.dispatch ACC_MEM_LO cs = .ok () t ∧
-      calleeLinkedProgramCpiHandler program Core.dispatch fallback u.mem inv =
+      calleeLinkedProgramCpiHandler program prog fallback u.mem inv =
         (0, commitCpiCalleeWritable u.mem inv t) ∧
       cpiDataLensValid u.mem (commitCpiCalleeWritable u.mem inv t) inv inv.infos = true ∧
       cpiCommittedWritebackOk u.mem (commitCpiCalleeWritable u.mem inv t) inv = true ∧
       cpiTotalDataIncrease u.mem (commitCpiCalleeWritable u.mem inv t) inv inv.infos = 0 ∧
-      splBalance t (calleeView u inv 5) = splBalance cs (calleeView u inv 5) - amount ∧
-      splBalance t (calleeView u inv 3) = splBalance cs (calleeView u inv 3) + amount ∧
+      splBalance t (calleeView u inv 5) = splBalance raw (calleeView u inv 5) - amount ∧
+      splBalance t (calleeView u inv 3) = splBalance raw (calleeView u inv 3) + amount ∧
       FiveImGateWords t.readU64 (calleeView u inv 1).dataPtr := by
   obtain ⟨t, run, cap, _, _, debit, credit, frame, base⟩ :=
     core_withdraw_open_exists facts.collateral (calleeMarkets u inv) facts.fresh facts.room
@@ -1101,19 +1068,25 @@ theorem linked_core_op7_trail_exists {u cs : SvmState} {inv : CpiInvocation}
     exact run
   have headers : ∀ i, i < inv.infos.length →
       let slot := calleeView u inv i
-      t.readU64 (slot + ABI.accLamportsOffset) = cs.readU64 (slot + ABI.accLamportsOffset) ∧
-      t.readU64 (slot + ABI.accDataLenOffset) = cs.readU64 (slot + ABI.accDataLenOffset) ∧
+      t.readU64 (slot + ABI.accLamportsOffset) = raw.readU64 (slot + ABI.accLamportsOffset) ∧
+      t.readU64 (slot + ABI.accDataLenOffset) = raw.readU64 (slot + ABI.accDataLenOffset) ∧
       ∀ k : Nat, k < 32 → t.mem (slot + ABI.accOwnerOffset + UInt64.ofNat k) =
-        cs.mem (slot + ABI.accOwnerOffset + UInt64.ofNat k) := by
+        raw.mem (slot + ABI.accOwnerOffset + UInt64.ofNat k) := by
     intro i hi
     have hm := facts.headerMem i hi
     have clear := facts.headerClear i hi
     have hdr := HdrEq.of_avoids frame hm clear
-    refine ⟨hdr.lamports, hdr.dataLen, ?_⟩
+    have rLam : cs.readU64 (calleeView u inv i + ABI.accLamportsOffset) =
+        raw.readU64 (calleeView u inv i + ABI.accLamportsOffset) := by
+      rw [← memReadU64_eq_readU64 cs, ← memReadU64_eq_readU64 raw, hMem]
+    have rLen : cs.readU64 (calleeView u inv i + ABI.accDataLenOffset) =
+        raw.readU64 (calleeView u inv i + ABI.accDataLenOffset) := by
+      rw [← memReadU64_eq_readU64 cs, ← memReadU64_eq_readU64 raw, hMem]
+    refine ⟨hdr.lamports.trans rLam, hdr.dataLen.trans rLen, ?_⟩
     intro k hk
     have bytes : memReadBytes t.mem (calleeView u inv i + ABI.accOwnerOffset) 32 =
-        memReadBytes cs.mem (calleeView u inv i + ABI.accOwnerOffset) 32 := by
-      rw [memReadBytes_32_eq_pubkeyToBytes_mem, memReadBytes_32_eq_pubkeyToBytes_mem,
+        memReadBytes raw.mem (calleeView u inv i + ABI.accOwnerOffset) 32 := by
+      rw [← hMem, memReadBytes_32_eq_pubkeyToBytes_mem, memReadBytes_32_eq_pubkeyToBytes_mem,
         memReadPubkey_eq_readPubkey t, memReadPubkey_eq_readPubkey cs]
       exact congrArg pubkeyToBytes hdr.owner
     exact trail_byte_at 32 (by decide) hk bytes
@@ -1121,19 +1094,37 @@ theorem linked_core_op7_trail_exists {u cs : SvmState} {inv : CpiInvocation}
     intro info hmem
     obtain ⟨i, hlt, rfl⟩ := List.mem_iff_getElem.mp hmem
     exact (geom.originalLength i hlt).2
-  have diff := trail_diff_ok marshal geom.resolve rfl geom.specs geom.nondup maxLen base
-    (fun i hi => (headers i hi).2.1)
-  have linked := calleeLinkedCpiHandler_callee_succeeds program (calleeEntryOfProgram Core.dispatch)
-    fallback u.mem inv cs t geom.target priv marshal
-      ((calleeEntryOfProgram_ok0_iff Core.dispatch cs t).mpr dispatch) diff
+  have diff := trail_diff_ok marshal geom.resolve rfl geom.specs geom.nondup maxLen
+    (fun hb => base (hBase.symm ▸ hb)) (fun i hi => (headers i hi).2.1)
+  have linked := calleeLinkedCpiHandler_callee_succeeds program (calleeEntryOfProgram prog)
+    fallback u.mem inv raw t geom.target priv marshal
+      ((calleeEntryOfProgram_ok0_iff prog raw t).mpr (hProg t dispatch)) diff
   have unchanged := trail_unch_adapt marshal geom.resolve rfl geom.specs geom.nondup headers
   obtain ⟨lens, wb, increase⟩ := agave_commit_checks_ok marshal geom.resolve rfl geom.lengthEq geom.unique
     geom.shape geom.disjoint geom.originalLength unchanged
-  exact ⟨t, dispatch, linked, lens, wb, increase, debit, credit, gate⟩
+  have balEq (v : AccountView) : splBalance cs v = splBalance raw v := by
+    unfold splBalance
+    rw [← memReadU64_eq_readU64 cs, ← memReadU64_eq_readU64 raw, hMem]
+  exact ⟨t, dispatch, linked, lens, wb, increase,
+    debit.trans (by rw [balEq]), credit.trans (by rw [balEq]), gate⟩
 
-/-- Propagate the transaction Clock slot into the exact compiled Core dispatcher. -/
-def coreDispatchAtSlot (slot : UInt64) : SvmProgram :=
-  fun input s => Core.dispatch input { s with slot := slot }
+/-- Execute real Core dispatch and validate its complete Agave proposal for all trailing accounts. -/
+theorem linked_core_op7_trail_exists {u cs : SvmState} {inv : CpiInvocation}
+    {views : List AccountView} {program : Pubkey} {amount : UInt64} (fallback : VerifyCpiHandler)
+    (geom : TrailCpiTransport u inv views program)
+    (marshal : marshalCpiCalleeState program u.mem inv = some cs)
+    (facts : OpenOp7CalleeFacts u inv amount cs)
+    (priv : cpiPrivilegesValid u.mem inv = true) :
+    ∃ t, Core.dispatch ACC_MEM_LO cs = .ok () t ∧
+      calleeLinkedProgramCpiHandler program Core.dispatch fallback u.mem inv =
+        (0, commitCpiCalleeWritable u.mem inv t) ∧
+      cpiDataLensValid u.mem (commitCpiCalleeWritable u.mem inv t) inv inv.infos = true ∧
+      cpiCommittedWritebackOk u.mem (commitCpiCalleeWritable u.mem inv t) inv = true ∧
+      cpiTotalDataIncrease u.mem (commitCpiCalleeWritable u.mem inv t) inv inv.infos = 0 ∧
+      splBalance t (calleeView u inv 5) = splBalance cs (calleeView u inv 5) - amount ∧
+      splBalance t (calleeView u inv 3) = splBalance cs (calleeView u inv 3) + amount ∧
+      FiveImGateWords t.readU64 (calleeView u inv 1).dataPtr :=
+  linked_core_op7_trail_exists_gen fallback Core.dispatch cs (fun _ h => h) rfl rfl geom marshal facts priv
 
 /-- Execute real Core dispatch and validate its complete Agave proposal for all trailing accounts. -/
 theorem linked_core_op7_trail_exists_at_slot {u raw : SvmState} {slot : UInt64} {inv : CpiInvocation}
@@ -1150,54 +1141,9 @@ theorem linked_core_op7_trail_exists_at_slot {u raw : SvmState} {slot : UInt64} 
       cpiTotalDataIncrease u.mem (commitCpiCalleeWritable u.mem inv t) inv inv.infos = 0 ∧
       splBalance t (calleeView u inv 5) = splBalance raw (calleeView u inv 5) - amount ∧
       splBalance t (calleeView u inv 3) = splBalance raw (calleeView u inv 3) + amount ∧
-      FiveImGateWords t.readU64 (calleeView u inv 1).dataPtr := by
-  let cs := { raw with slot := slot }
-  obtain ⟨t, run, cap, _, _, debit, credit, frame, base⟩ :=
-    core_withdraw_open_exists facts.collateral (calleeMarkets u inv) facts.fresh facts.room
-  have gate := fiveImGateWords_of_core_op7_frame facts.collateral cap frame facts.five
-  have dispatch : Core.dispatch ACC_MEM_LO cs = .ok () t := by
-    have len : 1 ≤ (calleeIx u inv).len.toNat := by
-      change 1 ≤ inv.dataLen.toNat
-      rw [geom.ixLen]
-      decide
-    have route : TypedChainComposition.route IxOp.withdrawCollateral ACC_MEM_LO =
-        Core.VaultOps.handleWithdrawCollateral ACC_MEM_LO := by
-      unfold TypedChainComposition.route
-      repeat (rw [ite_eq_right (by decide)])
-      simp only [beq_self_eq_true, ↓reduceIte]
-    rw [TypedChainComposition.dispatch_eq_route facts.parsed len, facts.opcode, route]
-    exact run
-  have headers : ∀ i, i < inv.infos.length →
-      let slot := calleeView u inv i
-      t.readU64 (slot + ABI.accLamportsOffset) = cs.readU64 (slot + ABI.accLamportsOffset) ∧
-      t.readU64 (slot + ABI.accDataLenOffset) = cs.readU64 (slot + ABI.accDataLenOffset) ∧
-      ∀ k : Nat, k < 32 → t.mem (slot + ABI.accOwnerOffset + UInt64.ofNat k) =
-        cs.mem (slot + ABI.accOwnerOffset + UInt64.ofNat k) := by
-    intro i hi
-    have hm := facts.headerMem i hi
-    have clear := facts.headerClear i hi
-    have hdr := HdrEq.of_avoids frame hm clear
-    refine ⟨hdr.lamports, hdr.dataLen, ?_⟩
-    intro k hk
-    have bytes : memReadBytes t.mem (calleeView u inv i + ABI.accOwnerOffset) 32 =
-        memReadBytes cs.mem (calleeView u inv i + ABI.accOwnerOffset) 32 := by
-      rw [memReadBytes_32_eq_pubkeyToBytes_mem, memReadBytes_32_eq_pubkeyToBytes_mem,
-        memReadPubkey_eq_readPubkey t, memReadPubkey_eq_readPubkey cs]
-      exact congrArg pubkeyToBytes hdr.owner
-    exact trail_byte_at 32 (by decide) hk bytes
-  have maxLen : ∀ info ∈ inv.infos, info.dataLen ≤ MAX_ACCOUNT_DATA_LEN := by
-    intro info hmem
-    obtain ⟨i, hlt, rfl⟩ := List.mem_iff_getElem.mp hmem
-    exact (geom.originalLength i hlt).2
-  have diff := trail_diff_ok marshal geom.resolve rfl geom.specs geom.nondup maxLen base
-    (fun i hi => (headers i hi).2.1)
-  have linked := calleeLinkedCpiHandler_callee_succeeds program (calleeEntryOfProgram (coreDispatchAtSlot slot))
-    fallback u.mem inv raw t geom.target priv marshal
-      ((calleeEntryOfProgram_ok0_iff (coreDispatchAtSlot slot) raw t).mpr dispatch) diff
-  have unchanged := trail_unch_adapt marshal geom.resolve rfl geom.specs geom.nondup headers
-  obtain ⟨lens, wb, increase⟩ := agave_commit_checks_ok marshal geom.resolve rfl geom.lengthEq geom.unique
-    geom.shape geom.disjoint geom.originalLength unchanged
-  exact ⟨t, dispatch, linked, lens, wb, increase, debit, credit, gate⟩
+      FiveImGateWords t.readU64 (calleeView u inv 1).dataPtr :=
+  linked_core_op7_trail_exists_gen fallback (coreDispatchAtSlot slot) { raw with slot := slot }
+    (fun _ h => h) rfl rfl geom marshal facts priv
 
 /-- Read back any writable data word, independently of the number of trailing markets. -/
 theorem TrailCpiTransport.committed_word {u cs t : SvmState} {inv : CpiInvocation}

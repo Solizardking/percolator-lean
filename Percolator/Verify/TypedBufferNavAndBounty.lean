@@ -1,5 +1,6 @@
 import Percolator.Verify.TypedInsCoreLiveOpsLaw
 import Percolator.Verify.TypedBufferExitLiveness
+import LeanSVM.Verify.WitnessAuto
 import Percolator.Verify.TypedPnlSolvent
 import Percolator.Verify.TypedDustRouting
 
@@ -288,9 +289,9 @@ def BufKeepOp (op : LiveOp) : Prop :=
   op ≠ .depositBuffer ∧ op ≠ .withdrawBuffer ∧ ¬ BufChargeOp op
 
 /-- Exact handler market-account slot position for each Core LiveOp:
-    `startWindDown` and `updateOracle` take the market at slot 0; `tradeWithMatcher`
-    takes `k` trailing markets at slots `6 .. 6 + k - 1` (`k = ix[1]`); every other
-    market-mutating op takes the market at slot 1; marketless keep-ops leave the
+    `startWindDown` and `updateOracle` take the market at slot 0, `tradeWithMatcher`
+    takes `k` trailing markets at slots `6 .. 6 + k - 1` (`k = ix[1]`), every other
+    market-mutating op takes the market at slot 1, and marketless keep-ops leave the
     tracked market untouched. -/
 def CoreMktSlotOk (op : LiveOp) (pre : SvmState) (ix : LeanSVM.ByteSlice)
     (index : UInt64) : Prop :=
@@ -775,16 +776,18 @@ private def witCorePost : SvmState :=
   | .ok _ post => post
   | .err _ post => post
 
+private theorem pure_step_eq {α : Type} {m : SolanaM α} {s : SvmState} {v : α} [BEq α] [LawfulBEq α]
+    (hp : PureM m) (h : WitnessAuto.stepOkPred (m s) (fun r _ => r == v) = true) :
+    m s = .ok v s := by
+  obtain ⟨r, post, hr, hpred⟩ := WitnessAuto.of_stepOkPred h
+  cases hp s r post hr
+  rw [beq_iff_eq.mp hpred] at hr
+  exact hr
+
 private theorem witCore_run : Core.dispatch ACC_MEM_LO witCoreState = .ok () witCorePost := by
-  have ok : (match Core.dispatch ACC_MEM_LO witCoreState with
-    | .ok _ _ => true
-    | .err _ _ => false) = true := by decide +kernel
-  generalize eq : Core.dispatch ACC_MEM_LO witCoreState = result at ok
-  cases result with
-  | ok value post =>
-    cases value
-    simp only [witCorePost, eq]
-  | err => cases ok
+  obtain ⟨post, hp⟩ := WitnessAuto.of_stepOk (by decide +kernel :
+    WitnessAuto.stepOk (Core.dispatch ACC_MEM_LO witCoreState) = true)
+  simp only [witCorePost, hp]
 
 private theorem witCore_before : Market.read witCoreState (AccountView.dataPtr (ACC_MEM_LO + 10480)) =
     mktOf (witBufAcct Pubkey.zero 7000 1000 100 5000 STATUS_ACTIVE) := by
@@ -800,31 +803,15 @@ private theorem witCore_execution : CoreBufExecution .depositBuffer
   refine ⟨ACC_MEM_LO, witCoreState, witCorePost, 7, ACC_MEM_LO + 8, ACC_MEM_LO + 10480,
     ⟨ACC_MEM_LO + 72968, 9⟩, ACC_MEM_LO + 72977, 1, witCore_run, ?_, by decide +kernel, rfl,
     witCore_before, witCore_after, by decide +kernel, ?_⟩
-  · have good : (match parseIxOnly ACC_MEM_LO witCoreState with
-      | .ok (n, first, ix, pid) _ =>
-        (n == 7) && (first == ACC_MEM_LO + 8) && (ix.ptr == ACC_MEM_LO + 72968) &&
-          (ix.len == 9) && (pid == ACC_MEM_LO + 72977)
-      | .err _ _ => false) = true := by decide +kernel
-    generalize eq : parseIxOnly ACC_MEM_LO witCoreState = result at good
-    cases result with
-    | ok value post =>
-      cases PureM.parseIxOnly ACC_MEM_LO witCoreState value post eq
-      rcases value with ⟨n, first, ⟨ptr, len⟩, pid⟩
-      simp only [Bool.and_eq_true, beq_iff_eq] at good
-      rcases good with ⟨⟨⟨⟨rfl, rfl⟩, rfl⟩, rfl⟩, rfl⟩
-      rfl
-    | err => contradiction
-  · have good : (match skipAccounts (ACC_MEM_LO + 8) 1 witCoreState with
-      | .ok market _ => market == ACC_MEM_LO + 10480
-      | .err _ _ => false) = true := by decide +kernel
-    generalize eq : skipAccounts (ACC_MEM_LO + 8) 1 witCoreState = result at good
-    cases result with
-    | ok market post =>
-      cases PureM.skipAccounts (ACC_MEM_LO + 8) 1 witCoreState market post eq
-      simp only [beq_iff_eq] at good
-      subst market
-      rfl
-    | err => contradiction
+  · obtain ⟨⟨n, first, ⟨ptr, len⟩, pid⟩, post, hr, hpred⟩ := WitnessAuto.of_stepOkPred (by decide +kernel :
+      WitnessAuto.stepOkPred (parseIxOnly ACC_MEM_LO witCoreState) (fun v _ =>
+        (v.1 == 7) && (v.2.1 == ACC_MEM_LO + 8) && (v.2.2.1.ptr == ACC_MEM_LO + 72968) &&
+        (v.2.2.1.len == 9) && (v.2.2.2 == ACC_MEM_LO + 72977)) = true)
+    cases PureM.parseIxOnly ACC_MEM_LO witCoreState _ post hr
+    simp only [Bool.and_eq_true, beq_iff_eq] at hpred
+    rcases hpred with ⟨⟨⟨⟨rfl, rfl⟩, rfl⟩, rfl⟩, rfl⟩
+    exact hr
+  · exact pure_step_eq (PureM.skipAccounts (ACC_MEM_LO + 8) 1) (by decide +kernel)
 
 /-- Non-vacuity witness for the buffer refinement: a `DepositBuffer` of 3000
 into a buffer holding 7000 with 500 shares, as a one-step combined trace,
@@ -839,69 +826,24 @@ theorem buffer_nav_refinement_witness :
       MktBufStepLaw Pubkey.zero []
         (witBufAcct Pubkey.zero 7000 1000 100 5000 STATUS_ACTIVE)
         (witBufAcct Pubkey.zero 10000 1000 100 5000 STATUS_ACTIVE) := by
-  have hB1 : (acctMktBuffer (witBufAcct Pubkey.zero 7000 1000 100 5000 STATUS_ACTIVE)).toNat =
-      7000 := by
-    simp only [acctMktBuffer, byteArrayReadU64, byteArrayReadU32, witBuf_read_any,
-      show MktOff.buffer.toNat = 400 from rfl]
-    decide +kernel
-  have hB2 : (acctMktBuffer (witBufAcct Pubkey.zero 10000 1000 100 5000 STATUS_ACTIVE)).toNat =
-      10000 := by
-    simp only [acctMktBuffer, byteArrayReadU64, byteArrayReadU32, witBuf_read_any,
-      show MktOff.buffer.toNat = 400 from rfl]
-    decide +kernel
-  have hS1 : acctMktStatus (witBufAcct Pubkey.zero 7000 1000 100 5000 STATUS_ACTIVE) =
-      STATUS_ACTIVE := by
-    simp only [acctMktStatus, witBuf_read_any, show MktOff.status.toNat = 4 from rfl]
-    decide +kernel
-  have hS2 : acctMktStatus (witBufAcct Pubkey.zero 10000 1000 100 5000 STATUS_ACTIVE) =
-      STATUS_ACTIVE := by
-    simp only [acctMktStatus, witBuf_read_any, show MktOff.status.toNat = 4 from rfl]
-    decide +kernel
-  have hI1 : (acctMktInsurance (witBufAcct Pubkey.zero 7000 1000 100 5000 STATUS_ACTIVE)).toNat =
-      1000 := by
-    simp only [acctMktInsurance, byteArrayReadU64, byteArrayReadU32, witBuf_read_any,
-      show MktOff.insurance.toNat = 184 from rfl]
-    decide +kernel
-  have hI2 : (acctMktInsurance (witBufAcct Pubkey.zero 10000 1000 100 5000 STATUS_ACTIVE)).toNat =
-      1000 := by
-    simp only [acctMktInsurance, byteArrayReadU64, byteArrayReadU32, witBuf_read_any,
-      show MktOff.insurance.toNat = 184 from rfl]
-    decide +kernel
-  have hF1 : (acctMktInsFronted (witBufAcct Pubkey.zero 7000 1000 100 5000 STATUS_ACTIVE)).toNat =
-      100 := by
-    simp only [acctMktInsFronted, byteArrayReadU64, byteArrayReadU32, witBuf_read_any,
-      show MktOff.insFronted.toNat = 360 from rfl]
-    decide +kernel
-  have hF2 : (acctMktInsFronted (witBufAcct Pubkey.zero 10000 1000 100 5000 STATUS_ACTIVE)).toNat =
-      100 := by
-    simp only [acctMktInsFronted, byteArrayReadU64, byteArrayReadU32, witBuf_read_any,
-      show MktOff.insFronted.toNat = 360 from rfl]
-    decide +kernel
-  have hRec : CoreBufLiveOpRecord .depositBuffer []
-      (witBufAcct Pubkey.zero 7000 1000 100 5000 STATUS_ACTIVE)
-      (witBufAcct Pubkey.zero 10000 1000 100 5000 STATUS_ACTIVE) :=
-    ⟨⟨3000, by rw [hB2, hB1]⟩, by rw [hS2, hS1], by rw [hI2, hI1], by rw [hF2, hF1]⟩
-  have hLaw : MktBufStepLaw Pubkey.zero []
-      (witBufAcct Pubkey.zero 7000 1000 100 5000 STATUS_ACTIVE)
-      (witBufAcct Pubkey.zero 10000 1000 100 5000 STATUS_ACTIVE) := by
-    apply mktBufStepLaw_of_bufInRecord
-    · rw [hS2, hS1]
-    · rw [hB2, hB1]
-      decide +kernel
-    · rw [hF2, hF1]
-      exact Nat.le_refl _
+  let a1 := witBufAcct Pubkey.zero 7000 1000 100 5000 STATUS_ACTIVE
+  let a2 := witBufAcct Pubkey.zero 10000 1000 100 5000 STATUS_ACTIVE
+  have hFields : (acctMktBuffer a1).toNat = 7000 ∧ (acctMktBuffer a2).toNat = 10000 ∧
+      acctMktStatus a1 = STATUS_ACTIVE ∧ acctMktStatus a2 = STATUS_ACTIVE ∧
+      (acctMktInsurance a1).toNat = 1000 ∧ (acctMktInsurance a2).toNat = 1000 ∧
+      (acctMktInsFronted a1).toNat = 100 ∧ (acctMktInsFronted a2).toNat = 100 := by decide +kernel
+  obtain ⟨hB1, hB2, hS1, hS2, hI1, hI2, hF1, hF2⟩ := hFields
+  have hRec : CoreBufLiveOpRecord .depositBuffer [] a1 a2 :=
+    ⟨⟨3000, by omega⟩, hS2.trans hS1.symm, by omega, by omega⟩
+  have hLaw : MktBufStepLaw Pubkey.zero [] a1 a2 :=
+    mktBufStepLaw_of_bufInRecord (hS2.trans hS1.symm) (by omega) (by omega)
   have hstep : CombinedBufStep Pubkey.zero Pubkey.zero (BufferState.mk 7000 500 0 0 0)
       {cash := 7000 + 3000 - 0 - 0, totalShares := 500, cumIn := 0 + 3000,
         cumOut := 0 + 0, cumCharged := 0 + 0} :=
-    .coreDeposit 3000 witCore_execution hRec (by rw [hB2, hB1]) hB1.symm
-  refine ⟨BufferState.mk 7000 500 0 0 0,
-    {cash := 7000 + 3000 - 0 - 0,
-      totalShares := 500, cumIn := 0 + 3000, cumOut := 0 + 0, cumCharged := 0 + 0},
-    ?_, ?_, rfl, ?_, rfl, rfl, ?_, witBufAcct_live .., witBufAcct_live .., hLaw⟩
-  · exact .snoc (.refl _) hstep
-  · exact combinedBufTrace_refines_bufferTrace (.snoc (.refl _) hstep)
-  · decide +kernel
-  · decide +kernel
+    .coreDeposit 3000 witCore_execution hRec (by rw [hB1, hB2]) hB1.symm
+  exact ⟨BufferState.mk 7000 500 0 0 0, _, .snoc (.refl _) hstep,
+    combinedBufTrace_refines_bufferTrace (.snoc (.refl _) hstep),
+    rfl, by decide, rfl, rfl, by decide, witBufAcct_live .., witBufAcct_live .., hLaw⟩
 
 /-- Four genuine serialized accounts for a kind-one queued withdrawal. -/
 private def witModKey (n : UInt64) : Pubkey := ⟨n, 0, 0, 0⟩
@@ -954,26 +896,18 @@ private def witModAcc (i : Nat) : AccountView :=
 
 private theorem witMod_parse : parseIxOnly ACC_MEM_LO witModState =
     .ok (4, witModAcc 0, ⟨ACC_MEM_LO + 42128, 9⟩, ACC_MEM_LO + 42137) witModState := by
-  have good : (match parseIxOnly ACC_MEM_LO witModState with
-    | .ok (n, pool, ix, pid) _ =>
-      (n == 4) && (pool == witModAcc 0) && (ix.ptr == ACC_MEM_LO + 42128) &&
-        (ix.len == 9) && (pid == ACC_MEM_LO + 42137)
-    | .err _ _ => false) = true := by decide +kernel
-  generalize eq : parseIxOnly ACC_MEM_LO witModState = result at good
-  cases result with
-  | ok value post =>
-    cases PureM.parseIxOnly ACC_MEM_LO witModState value post eq
-    rcases value with ⟨n, pool, ⟨ptr, len⟩, pid⟩
-    simp only [Bool.and_eq_true, beq_iff_eq] at good
-    rcases good with ⟨⟨⟨⟨rfl, rfl⟩, rfl⟩, rfl⟩, rfl⟩
-    rfl
-  | err => contradiction
+  obtain ⟨⟨n, pool, ⟨ptr, len⟩, pid⟩, post, hr, hpred⟩ := WitnessAuto.of_stepOkPred (by decide +kernel :
+    WitnessAuto.stepOkPred (parseIxOnly ACC_MEM_LO witModState) (fun v _ =>
+      (v.1 == 4) && (v.2.1 == witModAcc 0) && (v.2.2.1.ptr == ACC_MEM_LO + 42128) &&
+      (v.2.2.1.len == 9) && (v.2.2.2 == ACC_MEM_LO + 42137)) = true)
+  cases PureM.parseIxOnly ACC_MEM_LO witModState _ post hr
+  simp only [Bool.and_eq_true, beq_iff_eq] at hpred
+  rcases hpred with ⟨⟨⟨⟨rfl, rfl⟩, rfl⟩, rfl⟩, rfl⟩
+  exact hr
 
 private theorem bind_ok {α β : Type} {m : SolanaM α} {f : α → SolanaM β}
     {s t : SvmState} {value : α} (run : m s = .ok value t) : (m >>= f) s = f value t := by
-  change (match m s with
-    | .ok v post => f v post
-    | .err code post => .err code post) = _
+  change (match m s with | .ok v post => f v post | .err code post => .err code post) = _
   rw [run]
 
 private theorem witMod_kind : peekPoolKind ACC_MEM_LO witModState = .ok 1 witModState := by
@@ -995,15 +929,9 @@ private def witModPost : SvmState :=
 
 private theorem witMod_run :
     InsuranceModule.handleRequestWithdraw ACC_MEM_LO witModState = .ok () witModPost := by
-  have ok : (match InsuranceModule.handleRequestWithdraw ACC_MEM_LO witModState with
-    | .ok _ _ => true
-    | .err _ _ => false) = true := by decide +kernel
-  generalize eq : InsuranceModule.handleRequestWithdraw ACC_MEM_LO witModState = result at ok
-  cases result with
-  | ok value post =>
-    cases value
-    simp only [witModPost, eq]
-  | err => cases ok
+  obtain ⟨post, hp⟩ := WitnessAuto.of_stepOk (by decide +kernel :
+    WitnessAuto.stepOk (InsuranceModule.handleRequestWithdraw ACC_MEM_LO witModState) = true)
+  simp only [witModPost, hp]
 
 /-- A real compiled dispatch queues one buffer share against seven cash units.
 Its unchanged cash/shares refine through a nonempty combined trace. All concrete
@@ -1023,18 +951,17 @@ theorem compiled_kind1_dispatch_buffer_witness :
     have op : witModState.readU8 (ACC_MEM_LO + 42128) = 4 := by decide +kernel
     simp only [SolanaM.require, show decide ((9 : UInt64) ≥ 1) = true from rfl, ↓reduceIte,
       loadU8, u64_add_0]
-    rw [bind_ok (show SolanaM.pure () witModState = .ok () witModState from rfl)]
-    rw [bind_ok (show rawLoadU8 (ACC_MEM_LO + 42128) witModState =
-      .ok (witModState.readU8 (ACC_MEM_LO + 42128)) witModState from rfl)]
+    rw [bind_ok (show SolanaM.pure () witModState = .ok () witModState from rfl),
+      bind_ok (show rawLoadU8 (ACC_MEM_LO + 42128) witModState =
+        .ok (witModState.readU8 (ACC_MEM_LO + 42128)) witModState from rfl)]
     simp only [op]
     exact witMod_run
-  have kind := witMod_kind
   have step : CombinedBufStep (witModKey 8) (witModKey 1) (BufferState.mk 7 1 0 0 0)
       (BufferState.mk 7 1 0 0 0) :=
-    .modRequestWithdraw (pool := witModAcc 0) (market := witModAcc 3) dispatch kind witMod_run witMod_parse
+    .modRequestWithdraw (pool := witModAcc 0) (market := witModAcc 3) dispatch witMod_kind witMod_run witMod_parse
       (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
       (by decide +kernel) (by decide +kernel)
-  exact ⟨witModPost, dispatch, kind, by decide +kernel, .snoc (.refl _) step,
+  exact ⟨witModPost, dispatch, witMod_kind, by decide +kernel, .snoc (.refl _) step,
     combinedBufTrace_refines_bufferTrace (.snoc (.refl _) step)⟩
 
 /-- Non-vacuity witness for the unconditional bounty theorem: insurance cash

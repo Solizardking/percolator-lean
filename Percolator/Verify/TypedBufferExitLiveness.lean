@@ -6,8 +6,8 @@ Astra W53: buffer-pool trace cash conservation with cumulative shortfall charges
 and residual-value redemption.
 
 The buffer pool is modelled abstractly: cash, total shares, and three cumulative
-counters (in, out, charged). Deposits and donations add cash; withdrawals burn
-shares proportionally; charges absorb bankruptcy shortfalls without touching
+counters (in, out, charged). Deposits and donations add cash, withdrawals burn
+shares proportionally, and charges absorb bankruptcy shortfalls without touching
 shares. Conservation is exact, and per-share residual value never rises on
 proportional redemptions.
 -/
@@ -77,20 +77,8 @@ inductive BufferTrace : BufferState → BufferState → Prop
 /-- Cumulative counters are monotone along a single step. -/
 theorem bufferStep_cum_mono {s u : BufferState} (h : BufferStep s u) :
     s.cumIn ≤ u.cumIn ∧ s.cumOut ≤ u.cumOut ∧ s.cumCharged ≤ u.cumCharged := by
-  cases h with
-  | deposit _ _ =>
-    dsimp only
-    omega
-  | donate _ =>
-    dsimp only
-    omega
-  | withdraw _ _ _ _ _ =>
-    dsimp only
-    omega
-  | authWithdraw _ _ =>
-    dsimp only
-    omega
-  | charge _ =>
+  cases h
+  all_goals
     dsimp only
     omega
 
@@ -108,20 +96,8 @@ theorem bufferTrace_cum_mono {s0 sN : BufferState} (tr : BufferTrace s0 sN) :
 theorem bufferStep_cash_conservation {s u : BufferState} (h : BufferStep s u) :
     s.cash + (u.cumIn - s.cumIn) =
       u.cash + (u.cumOut - s.cumOut) + (u.cumCharged - s.cumCharged) := by
-  cases h with
-  | deposit _ _ =>
-    dsimp only
-    omega
-  | donate _ =>
-    dsimp only
-    omega
-  | withdraw _ _ _ _ _ =>
-    dsimp only
-    omega
-  | authWithdraw _ _ =>
-    dsimp only
-    omega
-  | charge _ =>
+  cases h
+  all_goals
     dsimp only
     omega
 

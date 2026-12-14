@@ -296,38 +296,18 @@ private abbrev witnessAcc (k : Nat) : AccountView :=
   | 12 => 17179995680
   | 13 => 17180007872
   | _ => 17180018344
+private def witnessAccMem (n : Nat) : Nat → UInt8
+  | 0 => 0
+  | k + 1 =>
+    if n < (witnessAcc (14 - k)).toNat then
+      fixtureByte (pvAccounts.getD (13 - k) (fixtureAcc pkCore systemProgId 0)) (n - (witnessAcc (13 - k)).toNat)
+    else witnessAccMem n k
+
 private def witnessMem (addr : Ptr) : UInt8 :=
   let n := addr.toNat
   if n < 17179869184 then 0
   else if n < 17179869192 then u64Byte 14 (n - 17179869184)
-  else if n < 17179879832 then
-    fixtureByte (pvAccounts[0]'(by decide)) (n - 17179869192)
-  else if n < 17179890320 then
-    fixtureByte (pvAccounts[1]'(by decide)) (n - 17179879832)
-  else if n < 17179900656 then
-    fixtureByte (pvAccounts[2]'(by decide)) (n - 17179890320)
-  else if n < 17179911160 then
-    fixtureByte (pvAccounts[3]'(by decide)) (n - 17179900656)
-  else if n < 17179921632 then
-    fixtureByte (pvAccounts[4]'(by decide)) (n - 17179911160)
-  else if n < 17179932944 then
-    fixtureByte (pvAccounts[5]'(by decide)) (n - 17179921632)
-  else if n < 17179943280 then
-    fixtureByte (pvAccounts[6]'(by decide)) (n - 17179932944)
-  else if n < 17179953704 then
-    fixtureByte (pvAccounts[7]'(by decide)) (n - 17179943280)
-  else if n < 17179964208 then
-    fixtureByte (pvAccounts[8]'(by decide)) (n - 17179953704)
-  else if n < 17179974544 then
-    fixtureByte (pvAccounts[9]'(by decide)) (n - 17179964208)
-  else if n < 17179984880 then
-    fixtureByte (pvAccounts[10]'(by decide)) (n - 17179974544)
-  else if n < 17179995680 then
-    fixtureByte (pvAccounts[11]'(by decide)) (n - 17179984880)
-  else if n < 17180007872 then
-    fixtureByte (pvAccounts[12]'(by decide)) (n - 17179995680)
-  else if n < 17180018344 then
-    fixtureByte (pvAccounts[13]'(by decide)) (n - 17180007872)
+  else if n < 17180018344 then witnessAccMem n 14
   else if n < 17180018352 then u64Byte 9 (n - 17180018344)
   else if n == 17180018352 then 3
   else if n < 17180018361 then u64Byte 1 (n - 17180018353)
@@ -381,95 +361,64 @@ private theorem fixture_key_ok {p q : Ptr} {s : SvmState} (h : readPubkey s p = 
   apply (pubkeyEq_ok_iff ..).mpr
   exact ⟨by simp [h], rfl⟩
 
+set_option hygiene false in
+local macro "pending_val " h:ident : tactic => `(tactic| (
+  first
+    | rw [pending_r8 $h _ (by decide +kernel) (by decide +kernel)]
+    | rw [pending_r32 $h _ (by decide +kernel) (by decide +kernel)]
+    | rw [pending_r64 $h _ (by decide +kernel) (by decide +kernel)]
+    | rw [pending_rk $h _ (by decide +kernel) (by decide +kernel),
+          pending_rk $h _ (by decide +kernel) (by decide +kernel)]
+  decide +kernel))
+
 private theorem fixture_market {w : SvmState} (h : PendingFrame w) :
     MarketValid (witnessAcc 0).dataPtr (witnessAcc 10) (witnessAcc 11) w := by
   constructor
-  · rw [pending_r8 h _ (by decide +kernel) (by decide +kernel)]
-    decide +kernel
-  · rw [pending_rk h _ (by decide +kernel) (by decide +kernel),
-      pending_rk h _ (by decide +kernel) (by decide +kernel)]
-    decide +kernel
-  · rw [pending_r64 h _ (by decide +kernel) (by decide +kernel)]
-    decide +kernel
-  · rw [pending_r32 h _ (by decide +kernel) (by decide +kernel)]
-    decide +kernel
-  · rw [pending_rk h _ (by decide +kernel) (by decide +kernel),
-      pending_rk h _ (by decide +kernel) (by decide +kernel)]
-    decide +kernel
+  all_goals pending_val h
 
 private theorem fixture_active {w : SvmState} (h : PendingFrame w) :
     ActiveAligned (witnessAcc 0).dataPtr (witnessAcc 12).dataPtr (witnessAcc 10) (witnessAcc 11) (witnessAcc 13)
       100 0 true w 0 1000000 0 := by
-  have r8 (p : Ptr) (mem : inAccMem p 1) (clear : spansDisjoint pendingWord 8 p 1) := pending_r8 h p mem clear
-  have r32 (p : Ptr) (mem : inAccMem p 4) (clear : spansDisjoint pendingWord 8 p 4) := pending_r32 h p mem clear
-  have r64 (p : Ptr) (mem : inAccMem p 8) (clear : spansDisjoint pendingWord 8 p 8) := pending_r64 h p mem clear
-  have rk (p : Ptr) (mem : inAccMem p 32) (clear : spansDisjoint pendingWord 8 p 32) := pending_rk h p mem clear
   refine ⟨fixture_market h, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · rw [r8 _ (by decide +kernel) (by decide +kernel)]
-    decide +kernel
-  · rw [r8 _ (by decide +kernel) (by decide +kernel)]
-    decide +kernel
+  · pending_val h
+  · pending_val h
   · intro impossible
     cases impossible
-  · rw [r8 _ (by decide +kernel) (by decide +kernel)]
-    decide +kernel
-  · rw [r64 _ (by decide +kernel) (by decide +kernel), r8 _ (by decide +kernel) (by decide +kernel)]
+  · pending_val h
+  · rw [pending_r64 h _ (by decide +kernel) (by decide +kernel),
+      pending_r8 h _ (by decide +kernel) (by decide +kernel)]
     have mid : witnessState.readU64 (AccountView.dataPtr (witnessAcc 11) + MktOff.marketId) = 0 := by decide +kernel
     have cnt : (witnessState.readU8 ((witnessAcc 12).dataPtr + OracleAmmMatcher.AmmOff.allowedCount)).toUInt64 = 1 := by
       decide +kernel
     rw [mid, cnt, OracleAmmMatcher.findAmmMarketSlotLoop]
     simp only [show (0 : UInt64) < 1 from by decide +kernel, ↓reduceDIte]
     have allowed : w.readU64 ((witnessAcc 12).dataPtr + (OracleAmmMatcher.AmmOff.allowedMarkets + 0 * 8)) = 0 := by
-      rw [r64 _ (by decide +kernel) (by decide +kernel)]
-      decide +kernel
+      pending_val h
     simp only [loadU64, rawLoadU64, allowed, Bind.bind, SolanaM.bind, beq_self_eq_true,
       ↓reduceIte, Pure.pure, SolanaM.pure]
-  · rw [r8 _ (by decide +kernel) (by decide +kernel)]
-    decide +kernel
-  · rw [r8 _ (by decide +kernel) (by decide +kernel)]
-    decide +kernel
+  · pending_val h
+  · pending_val h
   · dsimp only
     have ft : w.readU8 (pvAmmSlotPtr (witnessAcc 12).dataPtr 0 + OracleAmmMatcher.AmmSlotOff.feedType) = 1 := by
-      rw [r8 _ (by decide +kernel) (by decide +kernel)]
-      decide +kernel
+      pending_val h
     have flags : w.readU8 (pvAmmSlotPtr (witnessAcc 12).dataPtr 0 + OracleAmmMatcher.AmmSlotOff.flags) = 0 := by
-      rw [r8 _ (by decide +kernel) (by decide +kernel)]
-      decide +kernel
+      pending_val h
     have age : w.readU64 (pvAmmSlotPtr (witnessAcc 12).dataPtr 0 + OracleAmmMatcher.AmmSlotOff.maxFeedAge) = 0 := by
-      rw [r64 _ (by decide +kernel) (by decide +kernel)]
-      decide +kernel
+      pending_val h
     have key := fixture_key_ok (p := AccountView.keyPtr (witnessAcc 13))
-      (q := pvAmmSlotPtr (witnessAcc 12).dataPtr 0 + OracleAmmMatcher.AmmSlotOff.feedAccount)
-      (by rw [rk _ (by decide +kernel) (by decide +kernel), rk _ (by decide +kernel) (by decide +kernel)]
-          decide +kernel)
+      (q := pvAmmSlotPtr (witnessAcc 12).dataPtr 0 + OracleAmmMatcher.AmmSlotOff.feedAccount) (by pending_val h)
     have owner := fixture_key_ok (p := AccountView.ownerPtr (witnessAcc 13))
-      (q := pvAmmSlotPtr (witnessAcc 12).dataPtr 0 + OracleAmmMatcher.AmmSlotOff.feedOwner)
-      (by rw [rk _ (by decide +kernel) (by decide +kernel), rk _ (by decide +kernel) (by decide +kernel)]
-          decide +kernel)
-    have len : w.readU64 ((witnessAcc 13) + ABI.accDataLenOffset) = 133 := by
-      rw [r64 _ (by decide +kernel) (by decide +kernel)]
-      decide +kernel
-    have disc : w.readU64 (AccountView.dataPtr (witnessAcc 13) + 0) = OracleAdapter.DISC_PYTH_V2 := by
-      rw [r64 _ (by decide +kernel) (by decide +kernel)]
-      decide +kernel
-    have ver : w.readU8 (AccountView.dataPtr (witnessAcc 13) + OracleAdapter.PythOff.verLevel) = 1 := by
-      rw [r8 _ (by decide +kernel) (by decide +kernel)]
-      decide +kernel
-    have price : w.readU64 (AccountView.dataPtr (witnessAcc 13) + OracleAdapter.PythOff.price) = 1 := by
-      rw [r64 _ (by decide +kernel) (by decide +kernel)]
-      decide +kernel
-    have conf : w.readU64 (AccountView.dataPtr (witnessAcc 13) + OracleAdapter.PythOff.conf) = 0 := by
-      rw [r64 _ (by decide +kernel) (by decide +kernel)]
-      decide +kernel
-    have expo : w.readU32 (AccountView.dataPtr (witnessAcc 13) + OracleAdapter.PythOff.expo) = 0 := by
-      rw [r32 _ (by decide +kernel) (by decide +kernel)]
-      decide +kernel
+      (q := pvAmmSlotPtr (witnessAcc 12).dataPtr 0 + OracleAmmMatcher.AmmSlotOff.feedOwner) (by pending_val h)
+    have len : w.readU64 ((witnessAcc 13) + ABI.accDataLenOffset) = 133 := by pending_val h
+    have disc : w.readU64 (AccountView.dataPtr (witnessAcc 13) + 0) = OracleAdapter.DISC_PYTH_V2 := by pending_val h
+    have ver : w.readU8 (AccountView.dataPtr (witnessAcc 13) + OracleAdapter.PythOff.verLevel) = 1 := by pending_val h
+    have price : w.readU64 (AccountView.dataPtr (witnessAcc 13) + OracleAdapter.PythOff.price) = 1 := by pending_val h
+    have conf : w.readU64 (AccountView.dataPtr (witnessAcc 13) + OracleAdapter.PythOff.conf) = 0 := by pending_val h
+    have expo : w.readU32 (AccountView.dataPtr (witnessAcc 13) + OracleAdapter.PythOff.expo) = 0 := by pending_val h
     have time : w.readU64 (AccountView.dataPtr (witnessAcc 13) + OracleAdapter.PythOff.publishTime) = 0 := by
-      rw [r64 _ (by decide +kernel) (by decide +kernel)]
-      decide +kernel
+      pending_val h
     have slot : w.readU64 (AccountView.dataPtr (witnessAcc 13) + OracleAdapter.PythOff.postedSlot) = 100 := by
-      rw [r64 _ (by decide +kernel) (by decide +kernel)]
-      decide +kernel
+      pending_val h
     rw [ft, flags, age]
     unfold OracleAdapter.parseOracleFeed
     simp only [UInt64.add_zero] at disc
@@ -478,22 +427,18 @@ private theorem fixture_active {w : SvmState} (h : PendingFrame w) :
       SolanaM.require, len, disc, ver, price, conf, expo, time, slot,
       OracleAdapter.FEED_CUSTOM, OracleAdapter.FEED_PYTH_V2, OracleAdapter.PythOff.minSize,
       show OracleAdapter.pow10Loop 1 6 = 1000000 from by decide +kernel, MAX_PRICE]
-  · rw [r64 _ (by decide +kernel) (by decide +kernel)]
-    decide +kernel
-  · rw [r64 _ (by decide +kernel) (by decide +kernel)]
-    decide +kernel
-  · rw [r64 _ (by decide +kernel) (by decide +kernel)]
-    decide +kernel
-
+  · pending_val h
+  · pending_val h
+  · pending_val h
 
 private theorem fixture_next {w : SvmState} (h : PendingFrame w)
     (k : Nat) (sz : UInt64)
-    (nd : witnessState.readU8 (witnessAcc k) = ABI.nonDupMarker)
-    (len : witnessState.readU64 (witnessAcc k + ABI.accDataLenOffset) = sz)
-    (mem8 : inAccMem (witnessAcc k) 1)
-    (clear8 : spansDisjoint pendingWord 8 (witnessAcc k) 1)
-    (mem64 : inAccMem (witnessAcc k + ABI.accDataLenOffset) 8)
-    (clear64 : spansDisjoint pendingWord 8 (witnessAcc k + ABI.accDataLenOffset) 8) :
+    (nd : witnessState.readU8 (witnessAcc k) = ABI.nonDupMarker := by decide +kernel)
+    (len : witnessState.readU64 (witnessAcc k + ABI.accDataLenOffset) = sz := by decide +kernel)
+    (mem8 : inAccMem (witnessAcc k) 1 := by decide +kernel)
+    (clear8 : spansDisjoint pendingWord 8 (witnessAcc k) 1 := by decide +kernel)
+    (mem64 : inAccMem (witnessAcc k + ABI.accDataLenOffset) 8 := by decide +kernel)
+    (clear64 : spansDisjoint pendingWord 8 (witnessAcc k + ABI.accDataLenOffset) 8 := by decide +kernel) :
     AccountView.nextCursor (witnessAcc k) w =
       .ok (witnessAcc k + ((sz + ABI.accStrideRoundAdd) &&& ABI.align8Mask)) w := by
   have n := (pending_r8 h _ mem8 clear8).trans nd
@@ -504,52 +449,20 @@ private theorem fixture_next {w : SvmState} (h : PendingFrame w)
 private theorem fixture_header {w : SvmState} (h : PendingFrame w) :
     OpenHeader (witnessAcc 0).dataPtr (witnessAcc 5) (witnessAcc 12) w := by
   constructor
-  · rw [pending_r64 h _ (by decide +kernel) (by decide +kernel)]
-    decide +kernel
-  · rw [pending_r8 h _ (by decide +kernel) (by decide +kernel)]
-    decide +kernel
-  · rw [pending_rk h _ (by decide +kernel) (by decide +kernel),
-      pending_rk h _ (by decide +kernel) (by decide +kernel)]
-    decide +kernel
-  · rw [pending_rk h _ (by decide +kernel) (by decide +kernel),
-      pending_rk h _ (by decide +kernel) (by decide +kernel)]
-    decide +kernel
-  · rw [pending_r64 h _ (by decide +kernel) (by decide +kernel)]
-    decide +kernel
-  · rw [pending_r32 h _ (by decide +kernel) (by decide +kernel)]
-    decide +kernel
+  all_goals pending_val h
 
 private theorem fixture_spot :
     SpotAlignedReads witnessAccs [witnessAcc 11] [witnessAcc 13] 14
       (witnessAcc 12) (witnessAcc 13) witnessState := by
-  refine ⟨by decide, by decide, rfl, by decide, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · exact fun _ h => fixture_header h
-  · intro w h
-    rw [pending_rk h _ (by decide +kernel) (by decide +kernel),
-      pending_rk h _ (by decide +kernel) (by decide +kernel)]
-    decide +kernel
-  · intro w h
-    rw [pending_r64 h _ (by decide +kernel) (by decide +kernel)]
-    decide +kernel
-  · intro w h
-    refine ⟨rfl, by decide +kernel, witnessAcc 12, ?_, rfl⟩
-    exact fixture_next h 11 MktOff.size (by decide +kernel) (by decide +kernel)
-      (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
-  · intro w h
-    exact fixture_next h 12 OracleAmmMatcher.AmmOff.size (by decide +kernel) (by decide +kernel)
-      (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
-  · intro w h
-    refine ⟨rfl, by decide +kernel, witnessAcc 14, ?_, trivial⟩
-    exact fixture_next h 13 OracleAdapter.PythOff.minSize (by decide +kernel) (by decide +kernel)
-      (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
-  · intro w h plain j t localRun
-    have frame : PendingFrame t := h.trans_same (localRun.frame.weaken (fun _ bad => bad.elim))
-    have clocks : w.slot = 100 ∧ w.unixTimestamp = 0 := by
-      obtain ⟨memory, stackPtr, rfl⟩ := plain
-      exact ⟨rfl, rfl⟩
-    change PairAccepted _ _ _ _ _ _ _ _ _ ∧ True
-    rw [clocks.1, clocks.2]
-    exact ⟨Or.inl ⟨0, 1000000, 0, fixture_active frame, by decide +kernel⟩, trivial⟩
+  refine ⟨by decide, by decide, rfl, by decide, fun _ h => fixture_header h,
+    fun _ h => by pending_val h, fun _ h => by pending_val h,
+    fun _ h => ⟨rfl, by decide +kernel, witnessAcc 12, fixture_next h 11 MktOff.size, rfl⟩,
+    fun _ h => fixture_next h 12 OracleAmmMatcher.AmmOff.size,
+    fun _ h => ⟨rfl, by decide +kernel, witnessAcc 14, fixture_next h 13 OracleAdapter.PythOff.minSize, trivial⟩, ?_⟩
+  intro w h plain j t localRun
+  have frame : PendingFrame t := h.trans_same (localRun.frame.weaken (fun _ bad => bad.elim))
+  obtain ⟨_, _, rfl⟩ := plain
+  exact ⟨Or.inl ⟨0, 1000000, 0, fixture_active frame, by decide +kernel⟩, trivial⟩
 
 /-- The concrete positive-slot open fixture passes the spot guard by its read-level sufficiency proof. -/
 theorem open_delayed_fixture_withdrawSafety :

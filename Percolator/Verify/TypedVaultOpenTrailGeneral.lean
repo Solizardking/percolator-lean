@@ -584,18 +584,18 @@ theorem callee_stack_room {u raw : SvmState} {inv : CpiInvocation} {program : Pu
   rw [stack]
   decide
 
-/-- The strict Core parser accepts every nonduplicate marshaled `7 + k` layout. -/
-theorem parseStrict7Trail_marshalCpiCalleeState {u raw : SvmState} {inv : CpiInvocation}
+private theorem parseStrict7Trail_of_mem_eq {u raw t : SvmState} {inv : CpiInvocation}
     {views : List AccountView} {program : Pubkey}
     (geom : TrailCpiTransport u inv views program)
     (marshal : marshalCpiCalleeState program u.mem inv = some raw)
-    (seven : 7 ≤ inv.infos.length) :
-    parseStrict7Trail ACC_MEM_LO PErr.aliasedAccounts raw =
+    (seven : 7 ≤ inv.infos.length) (hmem : t.mem = raw.mem) :
+    parseStrict7Trail ACC_MEM_LO PErr.aliasedAccounts t =
       .ok (calleeView u inv 0, calleeView u inv 1, calleeView u inv 2,
         calleeView u inv 3, calleeView u inv 4, calleeView u inv 5,
         calleeView u inv 6, calleeView u inv 7, UInt64.ofNat (inv.infos.length - 7),
-        calleeIx u inv, calleeProgram u inv) raw := by
-  have valid := marshalCpiCalleeState_valid_input marshal
+        calleeIx u inv, calleeProgram u inv) t := by
+  have valid := validSerializedInput_of_mem_eq (s1 := raw) (s2 := t) (by rw [hmem])
+    (marshalCpiCalleeState_valid_input marshal)
   have len := cpiCalleeAccSpecs_length geom.resolve
   have bounded : inv.infos.length < 2 ^ 64 := by
     have := geom.count
@@ -621,9 +621,11 @@ theorem parseStrict7Trail_marshalCpiCalleeState {u raw : SvmState} {inv : CpiInv
     | nil => rfl
     | cons a rest => rfl
   have nd (i : Nat) (hi : i < 7) :
-      AccountView.requireNonDup (calleeView u inv i) PErr.aliasedAccounts raw = .ok () raw := by
+      AccountView.requireNonDup (calleeView u inv i) PErr.aliasedAccounts t = .ok () t := by
     exact (AccountView.requireNonDup_ok_iff ..).mpr
-      ⟨(callee_header_of_transport geom marshal i (by omega)).1, rfl⟩
+      ⟨by change t.mem _ = _
+          rw [hmem]
+          exact (callee_header_of_transport geom marshal i (by omega)).1, rfl⟩
   unfold parseStrict7Trail Input.numAccounts
   refine TypedInsWithdrawExists.bind_step ((rawLoadU64_ok_iff ..).mpr ⟨valid.numAccsEq.symm, rfl⟩) ?_
   rw [number]
@@ -649,6 +651,19 @@ theorem parseStrict7Trail_marshalCpiCalleeState {u raw : SvmState} {inv : CpiInv
   refine TypedInsWithdrawExists.bind_step (nd 5 (by decide)) ?_
   refine TypedInsWithdrawExists.bind_step (nd 6 (by decide)) ?_
   rfl
+
+/-- The strict Core parser accepts every nonduplicate marshaled `7 + k` layout. -/
+theorem parseStrict7Trail_marshalCpiCalleeState {u raw : SvmState} {inv : CpiInvocation}
+    {views : List AccountView} {program : Pubkey}
+    (geom : TrailCpiTransport u inv views program)
+    (marshal : marshalCpiCalleeState program u.mem inv = some raw)
+    (seven : 7 ≤ inv.infos.length) :
+    parseStrict7Trail ACC_MEM_LO PErr.aliasedAccounts raw =
+      .ok (calleeView u inv 0, calleeView u inv 1, calleeView u inv 2,
+        calleeView u inv 3, calleeView u inv 4, calleeView u inv 5,
+        calleeView u inv 6, calleeView u inv 7, UInt64.ofNat (inv.infos.length - 7),
+        calleeIx u inv, calleeProgram u inv) raw :=
+  parseStrict7Trail_of_mem_eq geom marshal seven rfl
 
 /-- Header-preserving caller writes preserve the complete serialization geometry. -/
 theorem SerializedTrail.mem_frame {s t : SvmState} {views : List AccountView} {W : Ptr → Prop}
@@ -925,6 +940,204 @@ structure GeneralOp7TrailHyps (s : SvmState) (a : Accs) (mkts : List AccountView
   marketLengths : ∀ m ∈ mkts, s.readU64 (m + ABI.accDataLenOffset) = Market.size
   fresh : OpenLegFacts a.vaultPfl.dataPtr (a.percProg + ABI.accKeyOffset) s.slot mkts s
 
+private structure CalleeReloc {s P u cs : SvmState} {a : Accs}
+    {mkts : List AccountView} {amount : UInt64} {inv : CpiInvocation}
+    (h : GeneralOp7TrailHyps s a mkts amount)
+    (geom : TrailCpiTransport u inv (WViews a mkts) (accKey P a.percProg))
+    (marshal : marshalCpiCalleeState (accKey P a.percProg) u.mem inv = some cs) : Prop where
+  len : inv.infos.length = 7 + mkts.length
+  hdr : ∀ v ∈ a.percProg :: WViews a mkts, HdrEq s P v
+  header : ∀ i (hi : i < inv.infos.length),
+    accKey { cs with slot := P.slot } (calleeView u inv i) =
+      accKey s ((WViews a mkts)[i]'(geom.lengthEq ▸ hi)) ∧
+    accOwner { cs with slot := P.slot } (calleeView u inv i) =
+      accOwner s ((WViews a mkts)[i]'(geom.lengthEq ▸ hi)) ∧
+    ({ cs with slot := P.slot } : SvmState).readU64 (calleeView u inv i + ABI.accDataLenOffset) =
+      s.readU64 ((WViews a mkts)[i]'(geom.lengthEq ▸ hi) + ABI.accDataLenOffset)
+  infoLen : ∀ i (hi : i < inv.infos.length),
+    (inv.infos[i]'hi).dataLen =
+      s.readU64 ((WViews a mkts)[i]'(geom.lengthEq ▸ hi) + ABI.accDataLenOffset)
+  sizes : (inv.infos[0]'(by omega)).dataLen = DexOff.size ∧
+    (inv.infos[1]'(by omega)).dataLen = PflOff.size ∧
+    (inv.infos[3]'(by omega)).dataLen = 165 ∧
+    (inv.infos[4]'(by omega)).dataLen = 82 ∧
+    (inv.infos[5]'(by omega)).dataLen = 165
+  byte : ∀ i (hi : i < inv.infos.length) (off : Nat),
+    off < (inv.infos[i]'hi).dataLen.toNat →
+    ({ cs with slot := P.slot } : SvmState).mem ((calleeView u inv i).dataPtr + UInt64.ofNat off) =
+      s.mem (((WViews a mkts)[i]'(geom.lengthEq ▸ hi)).dataPtr + UInt64.ofNat off)
+  word : ∀ i (hi : i < inv.infos.length) (off : UInt64),
+    off.toNat + 8 ≤ (inv.infos[i]'hi).dataLen.toNat →
+    ({ cs with slot := P.slot } : SvmState).readU64 ((calleeView u inv i).dataPtr + off) =
+      s.readU64 (((WViews a mkts)[i]'(geom.lengthEq ▸ hi)).dataPtr + off)
+  u32 : ∀ i (hi : i < inv.infos.length) (off : UInt64),
+    off.toNat + 4 ≤ (inv.infos[i]'hi).dataLen.toNat →
+    ({ cs with slot := P.slot } : SvmState).readU32 ((calleeView u inv i).dataPtr + off) =
+      s.readU32 (((WViews a mkts)[i]'(geom.lengthEq ▸ hi)).dataPtr + off)
+  key : ∀ i (hi : i < inv.infos.length) (off : UInt64),
+    off.toNat + 32 ≤ (inv.infos[i]'hi).dataLen.toNat →
+    readPubkey { cs with slot := P.slot } ((calleeView u inv i).dataPtr + off) =
+      readPubkey s (((WViews a mkts)[i]'(geom.lengthEq ▸ hi)).dataPtr + off)
+  bounds : ∀ i (hi : i < inv.infos.length),
+    inAccMem (calleeView u inv i) (88 + (inv.infos[i]'hi).dataLen.toNat)
+  fullNat : ∀ i (hi : i < inv.infos.length),
+    (88 + (inv.infos[i]'hi).dataLen).toNat = 88 + (inv.infos[i]'hi).dataLen.toNat
+  subDisjoint : ∀ i j (hi : i < inv.infos.length) (hj : j < inv.infos.length)
+    (o n p q : Nat),
+    o + n ≤ 88 + (inv.infos[i]'hi).dataLen.toNat →
+    p + q ≤ 88 + (inv.infos[j]'hj).dataLen.toNat →
+    (i ≠ j ∨ o + n ≤ p ∨ p + q ≤ o) →
+    spansDisjoint (calleeView u inv i + UInt64.ofNat o) (UInt64.ofNat n)
+      (calleeView u inv j + UInt64.ofNat p) (UInt64.ofNat q)
+  windowDisjoint : ∀ i j (hi : i < inv.infos.length) (hj : j < inv.infos.length)
+    (n q : UInt64),
+    n.toNat ≤ 88 + (inv.infos[i]'hi).dataLen.toNat →
+    q.toNat ≤ 88 + (inv.infos[j]'hj).dataLen.toNat → i ≠ j →
+    spansDisjoint (calleeView u inv i) n (calleeView u inv j) q
+
+private theorem calleeReloc_of_general {s P u cs : SvmState} {a : Accs}
+    {mkts : List AccountView} {amount : UInt64} {call : CpiCallArgs}
+    {ix : LeanSVM.ByteSlice} {entries : List MetaEntry}
+    (h : GeneralOp7TrailHyps s a mkts amount)
+    (frame : MemStackOr s P (Wall a)) (step : StackStep s P 592)
+    (wire : CpiInvokeSpec P u call a.percProg ix entries (WViews a mkts))
+    (geom : TrailCpiTransport u (call.inv u) (WViews a mkts) (accKey P a.percProg))
+    (marshal : marshalCpiCalleeState (accKey P a.percProg) u.mem (call.inv u) = some cs) :
+    CalleeReloc h geom marshal := by
+  let inv := call.inv u
+  let t := { cs with slot := P.slot }
+  let cv := calleeView u inv
+  let vs := WViews a mkts
+  change TrailCpiTransport u inv vs (accKey P a.percProg) at geom
+  change marshalCpiCalleeState (accKey P a.percProg) u.mem inv = some cs at marshal
+  have len : inv.infos.length = 7 + mkts.length := by
+    rw [geom.lengthEq]
+    simp only [vs, vtViewsTrail, List.length_append, List.length_cons, List.length_nil]
+  have stack : P.stackSp.toNat ≤ STACK_MEM_HI.toNat := Nat.le_trans step.2 h.room.2
+  have hdr (v : AccountView) (hv : v ∈ a.percProg :: vs) : HdrEq s P v :=
+    HdrEq.of_avoids frame (by
+      rcases List.mem_cons.mp hv with rfl | hv
+      · exact h.program
+      · exact h.serialized.headers v hv) (h.headerClear v hv)
+  have mem (i : Nat) (hi : i < inv.infos.length) : vs[i]'(geom.lengthEq ▸ hi) ∈ vs :=
+    List.getElem_mem _
+  have header (i : Nat) (hi : i < inv.infos.length) :
+      accKey t (cv i) = accKey s (vs[i]'(geom.lengthEq ▸ hi)) ∧
+      accOwner t (cv i) = accOwner s (vs[i]'(geom.lengthEq ▸ hi)) ∧
+      t.readU64 (cv i + ABI.accDataLenOffset) = s.readU64 (vs[i]'(geom.lengthEq ▸ hi) + ABI.accDataLenOffset) := by
+    obtain ⟨k, o, sz⟩ := callee_header_from_caller wire geom marshal h.serialized.headers stack i hi
+    exact ⟨k.trans (hdr _ (List.mem_cons_of_mem _ (mem i hi))).key,
+      o.trans (hdr _ (List.mem_cons_of_mem _ (mem i hi))).owner,
+      sz.trans (hdr _ (List.mem_cons_of_mem _ (mem i hi))).dataLen⟩
+  have infoLen (i : Nat) (hi : i < inv.infos.length) :
+      (inv.infos[i]'hi).dataLen = s.readU64 (vs[i]'(geom.lengthEq ▸ hi) + ABI.accDataLenOffset) := by
+    rw [← (callee_header_of_transport geom marshal i hi).2.2.2]
+    exact (header i hi).2.2
+  have sizes : (inv.infos[0]'(by omega)).dataLen = DexOff.size ∧
+      (inv.infos[1]'(by omega)).dataLen = PflOff.size ∧
+      (inv.infos[3]'(by omega)).dataLen = 165 ∧
+      (inv.infos[4]'(by omega)).dataLen = 82 ∧
+      (inv.infos[5]'(by omega)).dataLen = 165 := by
+    simp only [infoLen, vs, vtViewsTrail, List.cons_append, List.nil_append,
+      List.getElem_cons_zero, List.getElem_cons_succ]
+    exact ⟨h.dexLength, h.portfolioLength, h.spl.destSz, h.spl.mintSz, h.spl.vaultSz⟩
+  have dataSpan (i : Nat) (hi : i < inv.infos.length) :
+      SpanValid (vs[i]'(geom.lengthEq ▸ hi)).dataPtr (inv.infos[i]'hi).dataLen := by
+    have hd := h.serialized.headers _ (mem i hi)
+    have bd := h.serialized.bounds _ (mem i hi)
+    have dp := dataPtr_toNat_of_lt (a := vs[i]'(geom.lengthEq ▸ hi)) (by
+      have := hd.2
+      omega)
+    rw [infoLen]
+    exact ⟨by have := hd.1
+              omega, by omega⟩
+  have byte (i : Nat) (hi : i < inv.infos.length) (off : Nat)
+      (fit : off < (inv.infos[i]'hi).dataLen.toNat) :
+      t.mem ((cv i).dataPtr + UInt64.ofNat off) =
+        s.mem ((vs[i]'(geom.lengthEq ▸ hi)).dataPtr + UInt64.ofNat off) := by
+    refine (initial_byte_from_caller wire stack geom marshal i hi off fit).trans ?_
+    have span := dataSpan i hi
+    have offNat : (UInt64.ofNat off).toNat = off :=
+      UInt64.toNat_ofNat_of_lt (Nat.lt_trans fit (UInt64.toNat_lt _))
+    have inside : inSpan (vs[i]'(geom.lengthEq ▸ hi)).dataPtr (inv.infos[i]'hi).dataLen
+        ((vs[i]'(geom.lengthEq ▸ hi)).dataPtr + UInt64.ofNat off) := by
+      unfold inSpan
+      rw [u64_add_toNat_noWrap (by
+        rw [offNat]
+        have := span.2
+        omega), offNat]
+      omega
+    exact ((frame.accMemUnchanged span (by
+      change Avoids (vs[i]'(geom.lengthEq ▸ hi)).dataPtr (inv.infos[i]'hi).dataLen (Wall a)
+      rw [infoLen]
+      exact h.dataClear _ (mem i hi))) _ inside).symm
+  have dataBytes (i : Nat) (hi : i < inv.infos.length) (off : UInt64) (n : Nat)
+      (fit : off.toNat + n ≤ (inv.infos[i]'hi).dataLen.toNat) :
+      memReadBytes t.mem ((cv i).dataPtr + off) n =
+        memReadBytes s.mem ((vs[i]'(geom.lengthEq ▸ hi)).dataPtr + off) n := by
+    apply bytes_eq_of_offsets
+    intro k hk
+    rw [← UInt64.ofNat_toNat (x := off), UInt64.add_assoc, UInt64.add_assoc, ← UInt64.ofNat_add]
+    exact byte i hi (off.toNat + k) (by omega)
+  have bounds (i : Nat) (hi : i < inv.infos.length) :
+      inAccMem (cv i) (88 + (inv.infos[i]'hi).dataLen.toNat) :=
+    calleeView_inAccMem geom marshal i hi
+  have fullNat (i : Nat) (hi : i < inv.infos.length) :
+      (88 + (inv.infos[i]'hi).dataLen).toNat = 88 + (inv.infos[i]'hi).dataLen.toNat :=
+    u64_add_toNat_noWrap (by
+      have := (bounds i hi).2
+      change 88 + _ < 2 ^ 64
+      omega)
+  have addr (i : Nat) (hi : i < inv.infos.length) (off : Nat)
+      (fit : off ≤ 88 + (inv.infos[i]'hi).dataLen.toNat) :
+      (cv i + UInt64.ofNat off).toNat = (cv i).toNat + off :=
+    u64_add_ofNat_toNat_noWrap (by
+      have := (bounds i hi).2
+      omega)
+  have subDisjoint (i j : Nat) (hi : i < inv.infos.length) (hj : j < inv.infos.length)
+      (o n p q : Nat) (fi : o + n ≤ 88 + (inv.infos[i]'hi).dataLen.toNat)
+      (fj : p + q ≤ 88 + (inv.infos[j]'hj).dataLen.toNat)
+      (sep : i ≠ j ∨ o + n ≤ p ∨ p + q ≤ o) :
+      spansDisjoint (cv i + UInt64.ofNat o) (UInt64.ofNat n)
+        (cv j + UInt64.ofNat p) (UInt64.ofNat q) := by
+    have bi := (bounds i hi).2
+    have bj := (bounds j hj).2
+    have nn : (UInt64.ofNat n).toNat = n := by
+      rw [UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by omega)]
+    have qn : (UInt64.ofNat q).toNat = q := by
+      rw [UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by omega)]
+    unfold spansDisjoint
+    rw [addr i hi o (by omega), addr j hj p (by omega), nn, qn]
+    by_cases eq : i = j
+    · subst j
+      rcases sep with ne | left | right
+      · exact False.elim (ne rfl)
+      · exact Or.inl (by omega)
+      · exact Or.inr (by omega)
+    · have dj := callee_disjoint geom marshal i j hi hj eq
+      unfold spansDisjoint at dj
+      rw [fullNat i hi, fullNat j hj] at dj
+      dsimp only [cv] at dj ⊢
+      rcases dj with left | right
+      · exact Or.inl (by omega)
+      · exact Or.inr (by omega)
+  refine ⟨len, hdr, header, infoLen, sizes, byte, ?_, ?_, ?_, bounds, fullNat, subDisjoint, ?_⟩
+  · intro i hi off fit
+    have eq := dataBytes i hi off 8 fit
+    rw [memReadBytes_8_eq_u64ToLeBytes, memReadBytes_8_eq_u64ToLeBytes] at eq
+    exact u64ToLeBytes_injective eq
+  · intro i hi off fit
+    have eq := dataBytes i hi off 4 fit
+    rw [memReadBytes_4_eq_u32ToLeBytes, memReadBytes_4_eq_u32ToLeBytes] at eq
+    exact u32ToLeBytes_injective eq
+  · intro i hi off fit
+    have eq := dataBytes i hi off 32 fit
+    rw [memReadBytes_32_eq_pubkeyToBytes, memReadBytes_32_eq_pubkeyToBytes] at eq
+    exact pubkeyToBytes_injective eq
+  · intro i j hi hj n q fi fj ne
+    simpa only [UInt64.ofNat_toNat, show UInt64.ofNat 0 = 0 from rfl, UInt64.add_zero] using
+      subDisjoint i j hi hj 0 n.toNat 0 q.toNat (by simpa using fi) (by simpa using fj) (Or.inl ne)
+
 /-- Caller freshness survives the vault prefix and positional callee serialization. -/
 theorem callee_fresh_of_general {s P u cs : SvmState} {a : Accs}
     {mkts : List AccountView} {amount : UInt64} {call : CpiCallArgs}
@@ -940,31 +1153,19 @@ theorem callee_fresh_of_general {s P u cs : SvmState} {a : Accs}
       (calleeMarkets u inv) { cs with slot := P.slot } := by
   let inv := call.inv u
   let t := { cs with slot := P.slot }
+  have rel := calleeReloc_of_general h frame step wire geom marshal
   change TrailCpiTransport u inv (WViews a mkts) (accKey P a.percProg) at geom
   change marshalCpiCalleeState (accKey P a.percProg) u.mem inv = some cs at marshal
+  change CalleeReloc h geom marshal at rel
   change OpenPortfolioFresh (calleeView u inv 1).dataPtr (calleeProgram u inv) (calleeView u inv 7)
     (UInt64.ofNat (inv.infos.length - 7)) t.slot (calleeMarkets u inv) t
-  have viewsLen := geom.lengthEq
-  have len : inv.infos.length = 7 + mkts.length := by
-    rw [geom.lengthEq]
-    simp only [WViews, vtViewsTrail, List.length_append, List.length_cons, List.length_nil]
+  have len := rel.len
   have bounded : mkts.length < 2 ^ 64 := by
     have := h.eight
     omega
-  have stack : P.stackSp.toNat ≤ STACK_MEM_HI.toNat := Nat.le_trans step.2 h.room.2
   have slot : P.slot = s.slot := by
     obtain ⟨m, stk, rfl⟩ := plain
     rfl
-  have hdr (v : AccountView) (hv : v ∈ a.percProg :: WViews a mkts) : HdrEq s P v :=
-    HdrEq.of_avoids frame (by
-      rcases List.mem_cons.mp hv with rfl | hv
-      · exact h.program
-      · exact h.serialized.headers v hv) (h.headerClear v hv)
-  have headers := h.serialized.headers
-  have pflMem : a.vaultPfl ∈ WViews a mkts := by simp [WViews, vtViewsTrail]
-  have mktMem (i : Nat) (hi : i < mkts.length) : mkts[i] ∈ WViews a mkts := by
-    simp only [WViews, vtViewsTrail, List.mem_append]
-    exact Or.inr (List.getElem_mem hi)
   have atMkt (i : Nat) (hi : i < mkts.length) :
       (WViews a mkts)[7 + i]'(by
         simp only [WViews, vtViewsTrail, List.length_append, List.length_cons, List.length_nil]
@@ -973,18 +1174,14 @@ theorem callee_fresh_of_general {s P u cs : SvmState} {a : Accs}
       Nat.add_comm 7 i, Nat.add_succ, Nat.add_zero, List.getElem_cons_succ]
   have dataSpan (v : AccountView) (hv : v ∈ WViews a mkts) :
       SpanValid v.dataPtr (s.readU64 (v + ABI.accDataLenOffset)) := by
-    have hd := headers v hv
+    have hd := h.serialized.headers v hv
     have bd := h.serialized.bounds v hv
     have upper := hd.2
     have dp := dataPtr_toNat_of_lt (a := v) (by omega)
-    constructor
-    · rw [dp]
-      have := hd.1
-      omega
-    · rw [dp]
-      omega
+    exact ⟨by have := hd.1
+              omega, by omega⟩
   have pflSpan : SpanValid a.vaultPfl.dataPtr PflOff.size := by
-    simpa only [h.portfolioLength] using dataSpan a.vaultPfl pflMem
+    simpa only [h.portfolioLength] using dataSpan a.vaultPfl (by simp [WViews, vtViewsTrail])
   have legOff (p j : Ptr) : Core.Kernels.legPtrAt p j = p + UInt64.ofNat (144 + j.toNat * 104) := by
     simp [Core.Kernels.legPtrAt, slotAddr, PortfolioHeader.size, Leg.size,
       UInt64.ofNat_add, UInt64.ofNat_mul, UInt64.ofNat_toNat, UInt64.add_assoc]
@@ -993,103 +1190,53 @@ theorem callee_fresh_of_general {s P u cs : SvmState} {a : Accs}
     rw [UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by omega)]
     change 144 + j.toNat * 104 + 104 ≤ 976
     omega
-  have legs (j : UInt64) (hj : j.toNat < 8) :
-      SpanValid (Core.Kernels.legPtrAt a.vaultPfl.dataPtr j) Leg.size := by
-    rw [legOff]
-    exact pflSpan.subspan (legFit j hj)
-  have marketSpan (m : AccountView) (hm : m ∈ mkts) : SpanValid m.dataPtr Market.size := by
-    have mem : m ∈ WViews a mkts := by simp [WViews, vtViewsTrail, hm]
-    simpa only [h.marketLengths m hm] using dataSpan m mem
-  have facts : OpenLegFacts a.vaultPfl.dataPtr (a.percProg + ABI.accKeyOffset) P.slot mkts P := by
-    rw [slot]
-    apply openLegFacts_mem_frame h.fresh frame legs
-    · intro j hj x hx
-      apply h.dataClear a.vaultPfl pflMem x
-      rw [h.portfolioLength]
-      rw [legOff] at hx
-      exact pflSpan.inSpan_sub (legFit j hj) hx
-    · intro m hm
-      exact headers m (by simp [WViews, vtViewsTrail, hm])
-    · intro m hm
-      exact h.headerClear m (by simp [WViews, vtViewsTrail, hm])
-    · exact marketSpan
-    · intro m hm
-      simpa only [h.marketLengths m hm] using
-        h.dataClear m (by simp [WViews, vtViewsTrail, hm])
-    · exact inAccMem_hdr_key h.program
-    · intro x hx
-      exact h.headerClear a.percProg (by simp) x
-        ((show SpanValid a.percProg 88 from h.program).inSpan_sub (by decide) hx)
-  have header (i : Nat) (hi : i < inv.infos.length) :
-      accKey t (calleeView u inv i) = accKey P ((WViews a mkts)[i]'(by omega)) ∧
-      accOwner t (calleeView u inv i) = accOwner P ((WViews a mkts)[i]'(by omega)) ∧
-      t.readU64 (calleeView u inv i + ABI.accDataLenOffset) =
-        P.readU64 ((WViews a mkts)[i]'(by omega) + ABI.accDataLenOffset) :=
-    callee_header_from_caller wire geom marshal headers stack i hi
-  have infoLen (i : Nat) (hi : i < inv.infos.length) :
-      (inv.infos[i]'hi).dataLen = s.readU64 ((WViews a mkts)[i]'(by omega) + ABI.accDataLenOffset) := by
-    rw [← (callee_header_of_transport geom marshal i hi).2.2.2]
-    change t.readU64 (calleeView u inv i + ABI.accDataLenOffset) = _
-    rw [(header i hi).2.2]
-    exact (hdr _ (List.mem_cons_of_mem _ (List.getElem_mem (by omega)))).dataLen
   have calleeSpan (i : Nat) (hi : i < inv.infos.length) :
       SpanValid (calleeView u inv i).dataPtr (inv.infos[i]'hi).dataLen := by
-    have span := calleeView_inAccMem geom marshal i hi
-    have dp := dataPtr_toNat_of_lt (a := calleeView u inv i) (by
-      have := span.2
-      omega)
-    constructor
-    · rw [dp]
-      have := span.1
-      omega
-    · rw [dp]
-      have upper := span.2
-      omega
-  have pflLen : (inv.infos[1]'(by omega)).dataLen = PflOff.size := by
-    simpa [WViews, vtViewsTrail] using (infoLen 1 (by omega)).trans (by
-      simpa [WViews, vtViewsTrail] using h.portfolioLength)
+    have span := rel.bounds i hi
+    have upper := span.2
+    have dp := dataPtr_toNat_of_lt (a := calleeView u inv i) (by omega)
+    exact ⟨by have := span.1
+              omega, by omega⟩
   have cpSpan : SpanValid (calleeView u inv 1).dataPtr PflOff.size := by
-    simpa only [pflLen] using calleeSpan 1 (by omega)
-  have byte (i : Nat) (hi : i < inv.infos.length) (off : Nat)
-      (fit : off < (inv.infos[i]'hi).dataLen.toNat) :
-      t.mem ((calleeView u inv i).dataPtr + UInt64.ofNat off) =
-        P.mem (((WViews a mkts)[i]'(by omega)).dataPtr + UInt64.ofNat off) := by
-    exact initial_byte_from_caller wire stack geom marshal i hi off fit
+    simpa only [rel.sizes.2.1] using calleeSpan 1 (by omega)
   have relocate {α : Type} (c : TypedStructCodec α) {p q : Ptr}
       (hp : SpanValid p c.size) (hq : SpanValid q c.size)
-      (eq : ∀ k, k < c.size.toNat → t.mem (p + UInt64.ofNat k) = P.mem (q + UInt64.ofNat k)) :
-      c.read t p = c.read P q := by
-    have left := c.readBytes_eq hp (ba := readByteArray P q c.size.toNat) (by
+      (eq : ∀ k, k < c.size.toNat → t.mem (p + UInt64.ofNat k) = s.mem (q + UInt64.ofNat k)) :
+      c.read t p = c.read s q := by
+    have left := c.readBytes_eq hp (ba := readByteArray s q c.size.toNat) (by
       intro k hk
-      rw [byteArrayRead_readByteArray P q c.size.toNat k hk, eq k hk])
-    have right := c.readBytes_eq hq (ba := readByteArray P q c.size.toNat) (by
+      rw [byteArrayRead_readByteArray s q c.size.toNat k hk, eq k hk])
+    have right := c.readBytes_eq hq (ba := readByteArray s q c.size.toNat) (by
       intro k hk
-      exact byteArrayRead_readByteArray P q c.size.toNat k hk)
+      exact byteArrayRead_readByteArray s q c.size.toNat k hk)
     exact left.symm.trans right
   have legRead (j : UInt64) (hj : j.toNat < 8) :
       Leg.read t (Core.Kernels.legPtrAt (calleeView u inv 1).dataPtr j) =
-        Leg.read P (Core.Kernels.legPtrAt a.vaultPfl.dataPtr j) := by
+        Leg.read s (Core.Kernels.legPtrAt a.vaultPfl.dataPtr j) := by
     apply relocate (svm_codec Leg) (by
       rw [legOff]
-      exact cpSpan.subspan (legFit j hj)) (legs j hj)
+      exact cpSpan.subspan (legFit j hj)) (by
+      rw [legOff]
+      exact pflSpan.subspan (legFit j hj))
     intro k hk
     rw [legOff, legOff, UInt64.add_assoc, UInt64.add_assoc, ← UInt64.ofNat_add]
-    simpa [WViews, vtViewsTrail] using byte 1 (by omega) (144 + j.toNat * 104 + k) (by
-      rw [pflLen]
+    simpa [WViews, vtViewsTrail] using rel.byte 1 (by omega) (144 + j.toNat * 104 + k) (by
+      rw [rel.sizes.2.1]
       change 144 + j.toNat * 104 + k < 976
       change k < 104 at hk
       omega)
   have mktLen (i : Nat) (hi : i < mkts.length) :
       (inv.infos[7 + i]'(by omega)).dataLen = Market.size := by
-    rw [infoLen, atMkt i hi]
+    rw [rel.infoLen, atMkt i hi]
     exact h.marketLengths _ (List.getElem_mem hi)
   have marketRead (i : Nat) (hi : i < mkts.length) :
-      Market.read t (calleeView u inv (7 + i)).dataPtr = Market.read P mkts[i].dataPtr := by
+      Market.read t (calleeView u inv (7 + i)).dataPtr = Market.read s mkts[i].dataPtr := by
     apply relocate (svm_codec Market) (by
-      simpa only [mktLen i hi] using calleeSpan (7 + i) (by omega))
-      (marketSpan _ (List.getElem_mem hi))
+      simpa only [mktLen i hi] using calleeSpan (7 + i) (by omega)) (by
+      have hm := List.getElem_mem hi
+      simpa only [h.marketLengths _ hm] using dataSpan mkts[i] (by simp [WViews, vtViewsTrail, hm]))
     intro k hk
-    simpa only [atMkt i hi] using byte (7 + i) (by omega) k (by rwa [mktLen i hi])
+    simpa only [atMkt i hi] using rel.byte (7 + i) (by omega) k (by rwa [mktLen i hi])
   have programSpan : inAccMem (calleeProgram u inv) 32 := by
     have valid := marshalCpiCalleeState_valid_input marshal
     have after := valid.accPtr_toNat (Nat.le_refl _)
@@ -1110,17 +1257,11 @@ theorem callee_fresh_of_general {s P u cs : SvmState} {a : Accs}
           omega), add8]
     change STACK_MEM_HI.toNat ≤ (calleeProgram u inv).toNat ∧ _
     rw [ptr]
-    constructor
-    · have lower : STACK_MEM_HI.toNat ≤ ACC_MEM_LO.toNat := by decide
-      omega
-    · omega
-  have programKey : readPubkey t (calleeProgram u inv) = readPubkey P (a.percProg + ABI.accKeyOffset) :=
-    by
-      change readPubkey cs (calleeProgram u inv) = accKey P a.percProg
-      exact marshalCpiCalleeState_progId (innerCpi := defaultCpiHandler) marshal
-  have cmem (i : Nat) (hi : i < mkts.length) : calleeView u inv (7 + i) ∈ calleeMarkets u inv := by
-    apply List.mem_map.mpr
-    exact ⟨i, List.mem_range.mpr (by omega), rfl⟩
+    have lower : STACK_MEM_HI.toNat ≤ ACC_MEM_LO.toNat := by decide
+    exact ⟨by omega, by omega⟩
+  have programKey : readPubkey t (calleeProgram u inv) = accKey s a.percProg :=
+    (marshalCpiCalleeState_progId (innerCpi := defaultCpiHandler) marshal).trans
+      (rel.hdr a.percProg (by simp)).key
   have members (m : AccountView) (hm : m ∈ calleeMarkets u inv) :
       ∃ i, ∃ hi : i < mkts.length, m = calleeView u inv (7 + i) := by
     obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hm
@@ -1158,7 +1299,7 @@ theorem callee_fresh_of_general {s P u cs : SvmState} {a : Accs}
     exact chain (inv.infos.length - 7) 7 (by omega)
   · intro m hm
     obtain ⟨i, hi, rfl⟩ := members m hm
-    have span := calleeView_inAccMem geom marshal (7 + i) (by omega)
+    have span := rel.bounds (7 + i) (by omega)
     have bound := span.2
     exact ⟨span.1, by omega⟩
   · intro m hm
@@ -1173,13 +1314,9 @@ theorem callee_fresh_of_general {s P u cs : SvmState} {a : Accs}
   · intro x hx y hy eq
     obtain ⟨i, hi, rfl⟩ := members x hx
     obtain ⟨j, hj, rfl⟩ := members y hy
-    have keys := h.serialized.unique
-    have key (k : Nat) (hk : k < mkts.length) :
-        accKey t (calleeView u inv (7 + k)) = accKey s mkts[k] := by
-      rw [(header (7 + k) (by omega)).1, atMkt k hk]
-      exact (hdr _ (List.mem_cons_of_mem _ (mktMem k hk))).key
-    rw [key i hi, key j hj] at eq
-    have same : 7 + i = 7 + j := keys.eq_of_getElem_eq
+    rw [(rel.header (7 + i) (by omega)).1, atMkt i hi, (rel.header (7 + j) (by omega)).1, atMkt j hj] at eq
+    have viewsLen := geom.lengthEq
+    have same : 7 + i = 7 + j := h.serialized.unique.eq_of_getElem_eq
       (by simp only [List.length_map]
           omega) (by simp only [List.length_map]
                      omega) (by
@@ -1188,22 +1325,34 @@ theorem callee_fresh_of_general {s P u cs : SvmState} {a : Accs}
   · intro j hj
     dsimp only [OpenLegFacts]
     rw [legRead j hj]
-    rcases facts j hj with inactive | flat | ⟨m, hm, ne, key, own, sz, mag, rest⟩
+    rcases h.fresh j hj with inactive | flat | ⟨m, hm, ne, key, own, sz, mag, rest⟩
     · exact Or.inl inactive
     · exact Or.inr (Or.inl flat)
     · obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hm
-      right
-      right
-      refine ⟨calleeView u inv (7 + i), cmem i hi, ?_, ?_, ?_, ?_, ?_⟩
-      · have span := calleeView_inAccMem geom marshal (7 + i) (by omega)
+      have hhi := rel.header (7 + i) (by omega)
+      refine Or.inr (Or.inr ⟨calleeView u inv (7 + i),
+        List.mem_map.mpr ⟨i, List.mem_range.mpr (by omega), rfl⟩, ?_, ?_, ?_, ?_, ?_⟩)
+      · have span := rel.bounds (7 + i) (by omega)
         intro zero
         rw [zero] at span
-        have := span.1
-        exact (by decide : ¬ STACK_MEM_HI.toNat ≤ (0 : UInt64).toNat) this
-      · simpa only [(header (7 + i) (by omega)).1, atMkt i hi] using key
-      · simpa only [(header (7 + i) (by omega)).2.1, atMkt i hi, programKey] using own
-      · simpa only [(header (7 + i) (by omega)).2.2, atMkt i hi] using sz
-      · simpa only [marketRead i hi] using And.intro mag rest
+        exact (by decide : ¬ STACK_MEM_HI.toNat ≤ (0 : UInt64).toNat) span.1
+      · exact hhi.1.trans (by simpa only [atMkt i hi] using key)
+      · rw [programKey]
+        exact hhi.2.1.trans (by simpa only [atMkt i hi, accKey, AccountView.keyPtr] using own)
+      · exact hhi.2.2.trans (by simpa only [atMkt i hi] using sz)
+      · simpa only [marketRead i hi, show t.slot = s.slot from slot] using And.intro mag rest
+
+private theorem parseStrict7Trail_with_slot {u raw : SvmState} {inv : CpiInvocation}
+    {views : List AccountView} {program : Pubkey} (slot : UInt64)
+    (geom : TrailCpiTransport u inv views program)
+    (marshal : marshalCpiCalleeState program u.mem inv = some raw)
+    (seven : 7 ≤ inv.infos.length) :
+    parseStrict7Trail ACC_MEM_LO PErr.aliasedAccounts { raw with slot := slot } =
+      .ok (calleeView u inv 0, calleeView u inv 1, calleeView u inv 2,
+        calleeView u inv 3, calleeView u inv 4, calleeView u inv 5,
+        calleeView u inv 6, calleeView u inv 7, UInt64.ofNat (inv.infos.length - 7),
+        calleeIx u inv, calleeProgram u inv) { raw with slot := slot } :=
+  parseStrict7Trail_of_mem_eq geom marshal seven rfl
 
 /-- Caller collateral facts relocate through the vault prefix and the resolved CPI image. -/
 theorem callee_collateral_of_general {s P u cs : SvmState} {a : Accs}
@@ -1238,132 +1387,34 @@ theorem callee_collateral_of_general {s P u cs : SvmState} {a : Accs}
   let cv := calleeView u inv
   let vs := WViews a mkts
   let specs := cpiCalleeAccSpecs u.mem inv
-  change CoreCollateralHyps t ACC_MEM_LO (cv 0) (cv 1) (cv 2) (cv 3) (cv 4) (cv 5) (cv 6)
-    (cv 7) (UInt64.ofNat (inv.infos.length - 7)) (calleeIx u inv) (calleeProgram u inv) amount
+  have rel : CalleeReloc h (inv := inv) geom marshal := calleeReloc_of_general h frame step wire geom marshal
   change TrailCpiTransport u inv vs (accKey P a.percProg) at geom
   change marshalCpiCalleeState (accKey P a.percProg) u.mem inv = some cs at marshal
   change cpiPrivilegesValid u.mem inv = true at priv
-  change memReadBytes u.mem inv.dataPtr 9 = _ at bytes
-  have len : inv.infos.length = 7 + mkts.length := by
-    rw [geom.lengthEq]
-    simp only [vs, vtViewsTrail, List.length_append, List.length_cons, List.length_nil]
-  have viewsLen := geom.lengthEq
-  have slen : specs.length = inv.infos.length := cpiCalleeAccSpecs_length geom.resolve
-  have realLen := cpiCalleeAccSpecs_length geom.resolve
-  have stack : P.stackSp.toNat ≤ STACK_MEM_HI.toNat := Nat.le_trans step.2 h.room.2
-  have hdr (v : AccountView) (hv : v ∈ a.percProg :: vs) : HdrEq s P v :=
-    HdrEq.of_avoids frame (by
-      rcases List.mem_cons.mp hv with rfl | hv
-      · exact h.program
-      · exact h.serialized.headers v hv) (h.headerClear v hv)
-  have mem (i : Nat) (hi : i < inv.infos.length) : vs[i]'(by omega) ∈ vs :=
-    List.getElem_mem (by omega)
-  have header (i : Nat) (hi : i < inv.infos.length) :
-      accKey t (cv i) = accKey s (vs[i]'(by omega)) ∧
-      accOwner t (cv i) = accOwner s (vs[i]'(by omega)) ∧
-      t.readU64 (cv i + ABI.accDataLenOffset) = s.readU64 (vs[i]'(by omega) + ABI.accDataLenOffset) := by
-    obtain ⟨key, own, sz⟩ := callee_header_from_caller wire geom marshal h.serialized.headers stack i hi
-    exact ⟨key.trans (hdr _ (List.mem_cons_of_mem _ (mem i hi))).key,
-      own.trans (hdr _ (List.mem_cons_of_mem _ (mem i hi))).owner,
-      sz.trans (hdr _ (List.mem_cons_of_mem _ (mem i hi))).dataLen⟩
-  have infoLen (i : Nat) (hi : i < inv.infos.length) :
-      (inv.infos[i]'hi).dataLen = s.readU64 (vs[i]'(by omega) + ABI.accDataLenOffset) := by
-    rw [← (callee_header_of_transport geom marshal i hi).2.2.2]
-    exact (header i hi).2.2
+  change memReadBytes u.mem inv.dataPtr 9 = [IxOp.withdrawCollateral] ++ u64ToLeBytes amount at bytes
+  have len : inv.infos.length = 7 + mkts.length := rel.len
   have sizes : (inv.infos[0]'(by omega)).dataLen = DexOff.size ∧
       (inv.infos[1]'(by omega)).dataLen = PflOff.size ∧
       (inv.infos[3]'(by omega)).dataLen = 165 ∧
       (inv.infos[4]'(by omega)).dataLen = 82 ∧
-      (inv.infos[5]'(by omega)).dataLen = 165 := by
-    simp only [infoLen, vs, vtViewsTrail, List.cons_append, List.nil_append,
-      List.getElem_cons_zero, List.getElem_cons_succ]
-    exact ⟨h.dexLength, h.portfolioLength, h.spl.destSz, h.spl.mintSz, h.spl.vaultSz⟩
-  have dataSpan (i : Nat) (hi : i < inv.infos.length) :
-      SpanValid (vs[i]'(by omega)).dataPtr (inv.infos[i]'hi).dataLen := by
-    have hd := h.serialized.headers _ (mem i hi)
-    have bd := h.serialized.bounds _ (mem i hi)
-    have upper := hd.2
-    have dp := dataPtr_toNat_of_lt (a := vs[i]'(by omega)) (by omega)
-    rw [infoLen]
-    constructor
-    · rw [dp]
-      have := hd.1
-      omega
-    · rw [dp]
-      omega
-  have byte (i : Nat) (hi : i < inv.infos.length) (off : Nat)
-      (fit : off < (inv.infos[i]'hi).dataLen.toNat) :
-      t.mem ((cv i).dataPtr + UInt64.ofNat off) =
-        s.mem ((vs[i]'(by omega)).dataPtr + UInt64.ofNat off) := by
-    refine (initial_byte_from_caller wire stack geom marshal i hi off fit).trans ?_
-    have span := dataSpan i hi
-    have offNat : (UInt64.ofNat off).toNat = off := UInt64.toNat_ofNat_of_lt (by
-      change off < 2 ^ 64
-      have := UInt64.toNat_lt (inv.infos[i]'hi).dataLen
-      omega)
-    have inside : inSpan (vs[i]'(by omega)).dataPtr (inv.infos[i]'hi).dataLen
-        ((vs[i]'(by omega)).dataPtr + UInt64.ofNat off) := by
-      unfold inSpan
-      rw [u64_add_toNat_noWrap (by
-        rw [offNat]
-        have := span.2
-        omega), offNat]
-      omega
-    exact ((frame.accMemUnchanged span (by
-      change Avoids (vs[i]'(by omega)).dataPtr (inv.infos[i]'hi).dataLen (Wall a)
-      rw [infoLen]
-      exact h.dataClear _ (mem i hi))) _ inside).symm
-  have dataBytes (i : Nat) (hi : i < inv.infos.length) (off : UInt64) (n : Nat)
-      (fit : off.toNat + n ≤ (inv.infos[i]'hi).dataLen.toNat) :
-      memReadBytes t.mem ((cv i).dataPtr + off) n =
-        memReadBytes s.mem ((vs[i]'(by omega)).dataPtr + off) n := by
-    apply bytes_eq_of_offsets
-    intro k hk
-    rw [← UInt64.ofNat_toNat (x := off), UInt64.add_assoc, UInt64.add_assoc, ← UInt64.ofNat_add]
-    exact byte i hi (off.toNat + k) (by omega)
-  have word (i : Nat) (hi : i < inv.infos.length) (off : UInt64)
-      (fit : off.toNat + 8 ≤ (inv.infos[i]'hi).dataLen.toNat) :
-      t.readU64 ((cv i).dataPtr + off) = s.readU64 ((vs[i]'(by omega)).dataPtr + off) := by
-    have eq := dataBytes i hi off 8 fit
-    rw [memReadBytes_8_eq_u64ToLeBytes, memReadBytes_8_eq_u64ToLeBytes] at eq
-    exact u64ToLeBytes_injective eq
-  have u32 (i : Nat) (hi : i < inv.infos.length) (off : UInt64)
-      (fit : off.toNat + 4 ≤ (inv.infos[i]'hi).dataLen.toNat) :
-      t.readU32 ((cv i).dataPtr + off) = s.readU32 ((vs[i]'(by omega)).dataPtr + off) := by
-    have eq := dataBytes i hi off 4 fit
-    rw [memReadBytes_4_eq_u32ToLeBytes, memReadBytes_4_eq_u32ToLeBytes] at eq
-    exact u32ToLeBytes_injective eq
-  have key (i : Nat) (hi : i < inv.infos.length) (off : UInt64)
-      (fit : off.toNat + 32 ≤ (inv.infos[i]'hi).dataLen.toNat) :
-      readPubkey t ((cv i).dataPtr + off) = readPubkey s ((vs[i]'(by omega)).dataPtr + off) := by
-    have eq := dataBytes i hi off 32 fit
-    rw [memReadBytes_32_eq_pubkeyToBytes, memReadBytes_32_eq_pubkeyToBytes] at eq
-    exact pubkeyToBytes_injective eq
+      (inv.infos[5]'(by omega)).dataLen = 165 := rel.sizes
+  have slen : specs.length = inv.infos.length := cpiCalleeAccSpecs_length geom.resolve
   have valid := marshalCpiCalleeState_valid_input marshal
   have fields := marshalCpiCalleeState_fields marshal
   have spec (i : Nat) (hi : i < inv.infos.length) :
       specs[i]'(by omega) = cpiCalleeAccSpec u.mem inv (inv.infos[i]'hi) := by
-    simp only [specs, callee_specs_of_transport geom, List.getElem_map]
+    have hsp : specs = inv.infos.map (cpiCalleeAccSpec u.mem inv) := callee_specs_of_transport geom
+    simp only [hsp, List.getElem_map]
   have nd (i : Nat) (hi : i < inv.infos.length) : (specs[i]'(by omega)).isDup = false := by
     rw [spec i hi]
     rfl
   have slotValid (i : Nat) (hi : i < inv.infos.length) := valid.slotsValid i (by omega : i < specs.length)
-  have bounds (i : Nat) (hi : i < inv.infos.length) :
-      inAccMem (cv i) (88 + (inv.infos[i]'hi).dataLen.toNat) :=
-    calleeView_inAccMem geom marshal i hi
-  have disjoint (i j : Nat) (hi : i < inv.infos.length) (hj : j < inv.infos.length) (ne : i ≠ j) :
-      spansDisjoint (cv i) (88 + (inv.infos[i]'hi).dataLen) (cv j) (88 + (inv.infos[j]'hj).dataLen) :=
-    callee_disjoint geom marshal i j hi hj ne
   have programKey : readPubkey t (calleeProgram u inv) = accKey s a.percProg := by
     change readPubkey cs (calleeProgram u inv) = _
     rw [marshalCpiCalleeState_progId (innerCpi := defaultCpiHandler) marshal]
-    exact (hdr _ (by simp)).key
-  have nine : inv.dataLen = 9 := geom.ixLen
-  have amountRead : t.readU64 ((calleeIx u inv).ptr + 1) = amount :=
-    (callee_ix_read nine bytes marshal).2
-  have room : StackRoom t 529 ∧ t.stackSp.toNat % 8 = 0 := by
-    change StackRoom cs 529 ∧ cs.stackSp.toNat % 8 = 0
-    exact ⟨(callee_stack_room marshal).1.mono (by omega), (callee_stack_room marshal).2⟩
+    exact (rel.hdr _ (by simp)).key
+  have room : StackRoom t 529 ∧ t.stackSp.toNat % 8 = 0 :=
+    ⟨(callee_stack_room marshal).1.mono (by omega), (callee_stack_room marshal).2⟩
   have metas : decodeCpiMetas u.mem inv.metasPtr inv.metasLen.toNat =
       expectedCpiMetasList (vtEntriesTrail a.dex a.vaultPfl a.vaultAuthPda a.destTok a.mint
         a.dexVault a.tokProg mkts) := wire.metas
@@ -1391,8 +1442,7 @@ theorem callee_collateral_of_general {s P u cs : SvmState} {a : Accs}
       rfl
     simp only [atMeta, expectedCpiMeta, show ((1 : UInt8) != 0) = true from rfl,
       Bool.not_true, Bool.false_or] at auth
-    have ml : inv.metasLen ≠ 0 := by
-      intro eq
+    have ml : inv.metasLen ≠ 0 := fun eq => by
       rw [eq] at metaLen
       change 7 ≤ 0 at metaLen
       omega
@@ -1400,8 +1450,7 @@ theorem callee_collateral_of_general {s P u cs : SvmState} {a : Accs}
     have any : (decodeCpiMetas u.mem inv.metasPtr inv.metasLen.toNat).any
         (fun m => m.isSigner && memEq32 u.mem (inv.infos[2]'(by omega)).keyPtr m.pubkeyPtr) = true := by
       apply List.any_eq_true.mpr
-      refine ⟨_, List.getElem_mem (by omega : 2 <
-        (decodeCpiMetas u.mem inv.metasPtr inv.metasLen.toNat).length), ?_⟩
+      refine ⟨(decodeCpiMetas u.mem inv.metasPtr inv.metasLen.toNat)[2]'(by omega), List.getElem_mem _, ?_⟩
       rw [atMeta, (geom.shape 2 (by omega)).keyEq]
       change true && memEq32 u.mem (a.vaultAuthPda + ABI.accKeyOffset)
         (a.vaultAuthPda + ABI.accKeyOffset) = true
@@ -1449,19 +1498,19 @@ theorem callee_collateral_of_general {s P u cs : SvmState} {a : Accs}
         rfl
       · cases hm
     change cs.callerSlotPrivileges = _
-    exact table marshal
+    exact table (iv := inv) marshal
+  have bounds (i : Nat) (hi : i < inv.infos.length) :
+      inAccMem (cv i) (88 + (inv.infos[i]'hi).dataLen.toNat) := rel.bounds i hi
   have slotLookup (i : Nat) (hi : i < inv.infos.length) :
       t.callerSlotPrivileges (cv i + ABI.accLamportsOffset) =
         some ((specs[i]'(by omega)).isSigner != 0, (specs[i]'(by omega)).isWritable != 0) := by
     have ptr (j : Nat) (hj : j < inv.infos.length) :
-        (cv j + ABI.accLamportsOffset).toNat = (cv j).toNat + 72 := by
-      have bd := bounds j hj
-      exact u64_add_toNat_noWrap (by
+        (cv j + ABI.accLamportsOffset).toNat = (cv j).toNat + 72 :=
+      u64_add_toNat_noWrap (by
+        have := (bounds j hj).2
         change (cv j).toNat + 72 < 2 ^ 64
-        have := bd.2
         omega)
-    have nz : cv i + ABI.accLamportsOffset ≠ 0 := by
-      intro eq
+    have nz : cv i + ABI.accLamportsOffset ≠ 0 := fun eq => by
       have lo := (bounds i hi).1
       have pos : 0 < STACK_MEM_HI.toNat := by decide
       have eqNat := congrArg UInt64.toNat eq
@@ -1469,24 +1518,15 @@ theorem callee_collateral_of_general {s P u cs : SvmState} {a : Accs}
       change (cv i).toNat + 72 = 0 at eqNat
       omega
     have neq (j : Nat) (hj : j < inv.infos.length) (ne : j ≠ i) :
-        cv i + ABI.accLamportsOffset ≠ cv j + ABI.accLamportsOffset := by
-      intro eq
+        cv i + ABI.accLamportsOffset ≠ cv j + ABI.accLamportsOffset := fun eq => by
       have eqNat := congrArg UInt64.toNat eq
       rw [ptr i hi, ptr j hj] at eqNat
-      have dj := disjoint i j hi hj (Ne.symm ne)
-      have bi := bounds i hi
-      have bj := bounds j hj
-      have lenNat (k : Nat) (hk : k < inv.infos.length) :
-          (88 + (inv.infos[k]'hk).dataLen).toNat = 88 + (inv.infos[k]'hk).dataLen.toNat := by
-        exact u64_add_toNat_noWrap (by
-          have := (bounds k hk).2
-          change 88 + _ < 2 ^ 64
-          omega)
+      have dj := callee_disjoint geom marshal i j hi hj (Ne.symm ne)
       unfold spansDisjoint at dj
-      rw [lenNat i hi, lenNat j hj] at dj
+      rw [rel.fullNat i hi, rel.fullNat j hj] at dj
+      dsimp only [cv] at eqNat ⊢
       rcases dj with left | right
-      · omega
-      · omega
+      all_goals omega
     have find : ∀ xs : List Nat, (∀ j ∈ xs, j < inv.infos.length) → i ∈ xs →
         xs.find? (fun j => cv i + ABI.accLamportsOffset == cv j + ABI.accLamportsOffset) = some i := by
       intro xs
@@ -1504,78 +1544,26 @@ theorem callee_collateral_of_general {s P u cs : SvmState} {a : Accs}
     unfold pinCpiCallerSlots
     rw [beq_false_of_ne nz]
     dsimp only
-    rw [find _ (by
-      intro j hj
-      have := List.mem_range.mp hj
-      omega) (List.mem_range.mpr (by omega))]
+    rw [find _ (fun j hj => by have := List.mem_range.mp hj
+                               omega) (List.mem_range.mpr (by omega))]
     simp only [Option.bind_some, List.getElem?_eq_getElem (by omega : i < specs.length),
       nd i hi, Bool.false_eq_true, ↓reduceIte]
   have caller (i : Nat) (hi : i < inv.infos.length) : CallerAccount t (cv i) := by
     have bd := bounds i hi
     have lo : ACC_MEM_LO.toNat ≤ (cv i).toNat := by
-      have loc := valid.accPtr_toNat (k := i) (by omega)
+      have loc := valid.accPtr_toNat (k := i) (by change i ≤ specs.length
+                                                  omega)
       change (cv i).toNat = _ at loc
       omega
-    refine ⟨lo, ?_, ?_⟩
-    · have := bd.2
-      omega
-    · rw [slotLookup i hi]
-      simp only [Option.isSome_some, Bool.or_true]
+    refine ⟨lo, by have := bd.2
+                   omega, ?_⟩
+    rw [slotLookup i hi]
+    simp only [Option.isSome_some, Bool.or_true]
   have callerWr (i : Nat) (sel : i = 0 ∨ i = 1 ∨ i = 3 ∨ i = 5) :
       SplTokenSpecs.accCallerWritable t (cv i) = true := by
     unfold SplTokenSpecs.accCallerWritable
     rw [slotLookup i (by omega), (wr i sel).2]
     rfl
-  have fullNat (i : Nat) (hi : i < inv.infos.length) :
-      (88 + (inv.infos[i]'hi).dataLen).toNat = 88 + (inv.infos[i]'hi).dataLen.toNat := by
-    exact u64_add_toNat_noWrap (by
-      have := (bounds i hi).2
-      change 88 + _ < 2 ^ 64
-      omega)
-  have addr (i : Nat) (hi : i < inv.infos.length) (off : Nat)
-      (fit : off ≤ 88 + (inv.infos[i]'hi).dataLen.toNat) :
-      (cv i + UInt64.ofNat off).toNat = (cv i).toNat + off := by
-    apply u64_add_ofNat_toNat_noWrap
-    have := (bounds i hi).2
-    omega
-  have subDisjoint (i j : Nat) (hi : i < inv.infos.length) (hj : j < inv.infos.length)
-      (o n p q : Nat) (fi : o + n ≤ 88 + (inv.infos[i]'hi).dataLen.toNat)
-      (fj : p + q ≤ 88 + (inv.infos[j]'hj).dataLen.toNat)
-      (sep : i ≠ j ∨ o + n ≤ p ∨ p + q ≤ o) :
-      spansDisjoint (cv i + UInt64.ofNat o) (UInt64.ofNat n)
-        (cv j + UInt64.ofNat p) (UInt64.ofNat q) := by
-    have bi := (bounds i hi).2
-    have bj := (bounds j hj).2
-    have nn : (UInt64.ofNat n).toNat = n := UInt64.toNat_ofNat_of_lt (by
-      change n < 2 ^ 64
-      omega)
-    have qn : (UInt64.ofNat q).toNat = q := UInt64.toNat_ofNat_of_lt (by
-      change q < 2 ^ 64
-      omega)
-    unfold spansDisjoint
-    rw [addr i hi o (by omega), addr j hj p (by omega), nn, qn]
-    by_cases eq : i = j
-    · subst j
-      rcases sep with ne | left | right
-      · exact False.elim (ne rfl)
-      · left
-        omega
-      · right
-        omega
-    · have dj := disjoint i j hi hj eq
-      unfold spansDisjoint at dj
-      rw [fullNat i hi, fullNat j hj] at dj
-      rcases dj with left | right
-      · left
-        omega
-      · right
-        omega
-  have windowDisjoint (i j : Nat) (hi : i < inv.infos.length) (hj : j < inv.infos.length)
-      (n q : UInt64) (fi : n.toNat ≤ 88 + (inv.infos[i]'hi).dataLen.toNat)
-      (fj : q.toNat ≤ 88 + (inv.infos[j]'hj).dataLen.toNat) (ne : i ≠ j) :
-      spansDisjoint (cv i) n (cv j) q := by
-    simpa only [UInt64.ofNat_toNat, show UInt64.ofNat 0 = 0 from rfl, UInt64.add_zero] using
-      subDisjoint i j hi hj 0 n.toNat 0 q.toNat (by omega) (by omega) (Or.inl ne)
   have baselineSlots (sl : UInt64 × Bool) (hs : sl ∈ t.cpiBaselineSlots) :
       ∃ i, ∃ hi : i < inv.infos.length, sl = (cv i, (specs[i]'(by omega)).isWritable != 0) := by
     have base := marshalCpiCalleeStateWith_baseline marshal
@@ -1583,8 +1571,7 @@ theorem callee_collateral_of_general {s P u cs : SvmState} {a : Accs}
     rw [base.2] at hs
     obtain ⟨⟨specEntry, i⟩, member, eq⟩ := List.mem_filterMap.mp hs
     have hi : i < specs.length := by
-      have := List.mem_zipIdx member
-      omega
+      simpa using (List.mem_zipIdx member).2.1
     have spEq : specEntry = specs[i]'hi := by
       simpa only [Nat.sub_zero] using (List.mem_zipIdx member).2.2
     have ii : i < inv.infos.length := by omega
@@ -1613,28 +1600,23 @@ theorem callee_collateral_of_general {s P u cs : SvmState} {a : Accs}
       dsimp only
       have bd := bounds i hi
       rw [lenRead i hi]
-      refine ⟨bd.1, (by
-        have := bd.2
-        omega), ?_⟩
+      refine ⟨bd.1, by have := bd.2
+                       omega, ?_⟩
       by_cases special : i = 0 ∨ i = 1
       · left
         have writableSlot : (specs[i]'(by omega)).isWritable = 1 :=
-          (wr i (by
-            rcases special with eq | eq
-            · exact Or.inl eq
-            · exact Or.inr (Or.inl eq))).2
-        refine ⟨(by
-          rw [writableSlot]
-          rfl), ?_, ?_⟩
+          (wr i (special.elim Or.inl (Or.inr ∘ Or.inl))).2
+        refine ⟨by rw [writableSlot]
+                   rfl, ?_, ?_⟩
         · rw [memReadBytes_32_eq_pubkeyToBytes]
-          change (pubkeyToBytes (accOwner t (cv i)) == t.callerProgramId) = true
           change (pubkeyToBytes (accOwner t (cv i)) == cs.callerProgramId) = true
-          rw [fields.2.2.2.1, (header i hi).2.1]
-          have own : accOwner s (vs[i]'(by omega)) = accKey P a.percProg := by
-            rw [(hdr _ (by simp)).key]
-            rcases special with rfl | rfl
-            · exact h.dexOwner
-            · exact h.portfolioOwner
+          rw [fields.2.2.2.1, (rel.header i hi).2.1]
+          have own : accOwner s (vs[i]'(geom.lengthEq ▸ hi)) = accKey P a.percProg := by
+            have ownS : accOwner s (vs[i]'(geom.lengthEq ▸ hi)) = accKey s a.percProg := by
+              rcases special with rfl | rfl
+              · exact h.dexOwner
+              · exact h.portfolioOwner
+            exact ownS.trans (rel.hdr a.percProg (by simp)).key.symm
           rw [own]
           exact beq_self_eq_true _
         · have avoid (j : Nat) (hj : j = 0 ∨ j = 1) (n : Nat)
@@ -1642,179 +1624,89 @@ theorem callee_collateral_of_general {s P u cs : SvmState} {a : Accs}
               spansDisjoint (cv i + 80) 8 ((cv j).dataPtr + 88) (UInt64.ofNat n) := by
             change spansDisjoint (cv i + 80) 8 (cv j + 88 + 88) (UInt64.ofNat n)
             rw [UInt64.add_assoc]
-            exact subDisjoint i j hi (by omega) 80 8 176 n (by omega) fit (by
+            exact rel.subDisjoint i j hi (by omega) 80 8 176 n (by omega) fit (by
               by_cases eq : i = j
               · exact Or.inr (Or.inl (by omega))
               · exact Or.inl eq)
           intro x hx writes
           rcases writes with dexWrite | pflWrite
-          · exact Avoids.span (avoid 0 (Or.inl rfl) 48 (by
-            rw [sizes.1]
-            decide)) x hx dexWrite
-          · exact Avoids.span (avoid 1 (Or.inr rfl) 320 (by
-            rw [sizes.2.1]
-            decide)) x hx pflWrite
+          · exact Avoids.span (avoid 0 (Or.inl rfl) 48 (by rw [sizes.1]
+                                                           decide)) x hx dexWrite
+          · exact Avoids.span (avoid 1 (Or.inr rfl) 320 (by rw [sizes.2.1]
+                                                            decide)) x hx pflWrite
       · right
         have ne0 : i ≠ 0 := fun eq => special (Or.inl eq)
         have ne1 : i ≠ 1 := fun eq => special (Or.inr eq)
-        constructor
-        · apply windowDisjoint i 0 hi (by omega) _ _ _ _ ne0
-          · rw [fullNat]
-            exact Nat.le_refl _
-          · rw [sizes.1]
-            decide
-        · apply windowDisjoint i 1 hi (by omega) _ _ _ _ ne1
-          · rw [fullNat]
-            exact Nat.le_refl _
-          · rw [sizes.2.1]
-            decide
-  have h0 := header 0 (by omega)
-  have h1 := header 1 (by omega)
-  have h2 := header 2 (by omega)
-  have h3 := header 3 (by omega)
-  have h4 := header 4 (by omega)
-  have h5 := header 5 (by omega)
-  have h6 := header 6 (by omega)
-  simp only [vs, vtViewsTrail, List.cons_append, List.nil_append,
+        exact ⟨rel.windowDisjoint i 0 hi (by omega) _ _ (by rw [rel.fullNat]
+                                                            exact Nat.le_refl _) (by rw [sizes.1]
+                                                                                     decide) ne0,
+          rel.windowDisjoint i 1 hi (by omega) _ _ (by rw [rel.fullNat]
+                                                       exact Nat.le_refl _) (by rw [sizes.2.1]
+                                                                                decide) ne1⟩
+  have h0 := rel.header 0 (by omega)
+  have h1 := rel.header 1 (by omega)
+  have h2 := rel.header 2 (by omega)
+  have h3 := rel.header 3 (by omega)
+  have h4 := rel.header 4 (by omega)
+  have h5 := rel.header 5 (by omega)
+  have h6 := rel.header 6 (by omega)
+  simp only [WViews, vtViewsTrail, List.cons_append, List.nil_append,
     List.getElem_cons_zero, List.getElem_cons_succ] at h0 h1 h2 h3 h4 h5 h6
-  have w0 (off : UInt64) (fit : off.toNat + 8 ≤ (DexOff.size : UInt64).toNat) :
-      t.readU64 ((cv 0).dataPtr + off) = s.readU64 (a.dex.dataPtr + off) := by
-    simpa only [vs, vtViewsTrail, List.cons_append, List.nil_append,
-      List.getElem_cons_zero, List.getElem_cons_succ] using
-      word 0 (by omega) off (by rwa [sizes.1])
-  have z0 (off : UInt64) (fit : off.toNat + 4 ≤ (DexOff.size : UInt64).toNat) :
-      t.readU32 ((cv 0).dataPtr + off) = s.readU32 (a.dex.dataPtr + off) := by
-    simpa only [vs, vtViewsTrail, List.cons_append, List.nil_append,
-      List.getElem_cons_zero, List.getElem_cons_succ] using
-      u32 0 (by omega) off (by rwa [sizes.1])
-  have k0 (off : UInt64) (fit : off.toNat + 32 ≤ (DexOff.size : UInt64).toNat) :
-      readPubkey t ((cv 0).dataPtr + off) = readPubkey s (a.dex.dataPtr + off) := by
-    simpa only [vs, vtViewsTrail, List.cons_append, List.nil_append,
-      List.getElem_cons_zero, List.getElem_cons_succ] using
-      key 0 (by omega) off (by rwa [sizes.1])
-  have b0 (off : UInt64) (fit : off.toNat < (DexOff.size : UInt64).toNat) :
-      t.mem ((cv 0).dataPtr + off) = s.mem (a.dex.dataPtr + off) := by
-    simpa only [UInt64.ofNat_toNat, vs, vtViewsTrail, List.cons_append, List.nil_append,
-      List.getElem_cons_zero, List.getElem_cons_succ] using
-      byte 0 (by omega) off.toNat (by rwa [sizes.1])
-  have w1 (off : UInt64) (fit : off.toNat + 8 ≤ (PflOff.size : UInt64).toNat) :
-      t.readU64 ((cv 1).dataPtr + off) = s.readU64 (a.vaultPfl.dataPtr + off) := by
-    simpa only [vs, vtViewsTrail, List.cons_append, List.nil_append,
-      List.getElem_cons_zero, List.getElem_cons_succ] using
-      word 1 (by omega) off (by rwa [sizes.2.1])
-  have z1 (off : UInt64) (fit : off.toNat + 4 ≤ (PflOff.size : UInt64).toNat) :
-      t.readU32 ((cv 1).dataPtr + off) = s.readU32 (a.vaultPfl.dataPtr + off) := by
-    simpa only [vs, vtViewsTrail, List.cons_append, List.nil_append,
-      List.getElem_cons_zero, List.getElem_cons_succ] using
-      u32 1 (by omega) off (by rwa [sizes.2.1])
-  have k1 (off : UInt64) (fit : off.toNat + 32 ≤ (PflOff.size : UInt64).toNat) :
-      readPubkey t ((cv 1).dataPtr + off) = readPubkey s (a.vaultPfl.dataPtr + off) := by
-    simpa only [vs, vtViewsTrail, List.cons_append, List.nil_append,
-      List.getElem_cons_zero, List.getElem_cons_succ] using
-      key 1 (by omega) off (by rwa [sizes.2.1])
-  have w3 (off : UInt64) (fit : off.toNat + 8 ≤ (165 : UInt64).toNat) :
-      t.readU64 ((cv 3).dataPtr + off) = s.readU64 (a.destTok.dataPtr + off) := by
-    simpa only [vs, vtViewsTrail, List.cons_append, List.nil_append,
-      List.getElem_cons_zero, List.getElem_cons_succ] using
-      word 3 (by omega) off (by rwa [sizes.2.2.1])
-  have z3 (off : UInt64) (fit : off.toNat + 4 ≤ (165 : UInt64).toNat) :
-      t.readU32 ((cv 3).dataPtr + off) = s.readU32 (a.destTok.dataPtr + off) := by
-    simpa only [vs, vtViewsTrail, List.cons_append, List.nil_append,
-      List.getElem_cons_zero, List.getElem_cons_succ] using
-      u32 3 (by omega) off (by rwa [sizes.2.2.1])
-  have k3 (off : UInt64) (fit : off.toNat + 32 ≤ (165 : UInt64).toNat) :
-      readPubkey t ((cv 3).dataPtr + off) = readPubkey s (a.destTok.dataPtr + off) := by
-    simpa only [vs, vtViewsTrail, List.cons_append, List.nil_append,
-      List.getElem_cons_zero, List.getElem_cons_succ] using
-      key 3 (by omega) off (by rwa [sizes.2.2.1])
-  have b3 (off : UInt64) (fit : off.toNat < (165 : UInt64).toNat) :
-      t.mem ((cv 3).dataPtr + off) = s.mem (a.destTok.dataPtr + off) := by
-    simpa only [UInt64.ofNat_toNat, vs, vtViewsTrail, List.cons_append, List.nil_append,
-      List.getElem_cons_zero, List.getElem_cons_succ] using
-      byte 3 (by omega) off.toNat (by rwa [sizes.2.2.1])
-  have b4 (off : UInt64) (fit : off.toNat < (82 : UInt64).toNat) :
-      t.mem ((cv 4).dataPtr + off) = s.mem (a.mint.dataPtr + off) := by
-    simpa only [UInt64.ofNat_toNat, vs, vtViewsTrail, List.cons_append, List.nil_append,
-      List.getElem_cons_zero, List.getElem_cons_succ] using
-      byte 4 (by omega) off.toNat (by rwa [sizes.2.2.2.1])
-  have w5 (off : UInt64) (fit : off.toNat + 8 ≤ (165 : UInt64).toNat) :
-      t.readU64 ((cv 5).dataPtr + off) = s.readU64 (a.dexVault.dataPtr + off) := by
-    simpa only [vs, vtViewsTrail, List.cons_append, List.nil_append,
-      List.getElem_cons_zero, List.getElem_cons_succ] using
-      word 5 (by omega) off (by rwa [sizes.2.2.2.2])
-  have z5 (off : UInt64) (fit : off.toNat + 4 ≤ (165 : UInt64).toNat) :
-      t.readU32 ((cv 5).dataPtr + off) = s.readU32 (a.dexVault.dataPtr + off) := by
-    simpa only [vs, vtViewsTrail, List.cons_append, List.nil_append,
-      List.getElem_cons_zero, List.getElem_cons_succ] using
-      u32 5 (by omega) off (by rwa [sizes.2.2.2.2])
-  have k5 (off : UInt64) (fit : off.toNat + 32 ≤ (165 : UInt64).toNat) :
-      readPubkey t ((cv 5).dataPtr + off) = readPubkey s (a.dexVault.dataPtr + off) := by
-    simpa only [vs, vtViewsTrail, List.cons_append, List.nil_append,
-      List.getElem_cons_zero, List.getElem_cons_succ] using
-      key 5 (by omega) off (by rwa [sizes.2.2.2.2])
-  have b5 (off : UInt64) (fit : off.toNat < (165 : UInt64).toNat) :
-      t.mem ((cv 5).dataPtr + off) = s.mem (a.dexVault.dataPtr + off) := by
-    simpa only [UInt64.ofNat_toNat, vs, vtViewsTrail, List.cons_append, List.nil_append,
-      List.getElem_cons_zero, List.getElem_cons_succ] using
-      byte 5 (by omega) off.toNat (by rwa [sizes.2.2.2.2])
-  have spl : CoreSplFacts t (cv 0) (cv 6) (cv 5) (cv 4) (cv 3) amount := by
-    refine {
-      handler := fields.2.2.2.2.2
-      budget := ?_
-      directMode := ?_
-      callerLen := ?_
-      dexSpan := ?_
-      tokSpan := ?_
-      vaultSpan := ?_
-      mintSpan := ?_
-      destSpan := ?_
-      disjDV := ?_
-      disjDM := ?_
-      disjDD := ?_
-      disjDT := ?_
-      disjVD := ?_
-      disjVM := ?_
-      disjDMt := ?_
-      disjBal := ?_
-      tokNonDup := (callee_header_of_transport geom marshal 6 (by omega)).1
-      mintNonDup := (callee_header_of_transport geom marshal 4 (by omega)).1
-      vaultNonDup := (callee_header_of_transport geom marshal 5 (by omega)).1
-      tokKey := h6.1.trans h.spl.tokKey
-      dexMint := ?_
-      dexVault := ?_
-      destNeVault := ?_
-      mintNeDest := ?_
-      vaultNeMint := ?_
-      vaultOwn := h5.2.1.trans h.spl.vaultOwn
-      mintOwn := h4.2.1.trans h.spl.mintOwn
-      destOwn := h3.2.1.trans h.spl.destOwn
-      vaultSz := h5.2.2.trans h.spl.vaultSz
-      mintSz := h4.2.2.trans h.spl.mintSz
-      destSz := h3.2.2.trans h.spl.destSz
-      vaultWritable := callerWr 5 (by simp)
-      destWritable := callerWr 3 (by simp)
-      mintInit := ?_
-      mintDec := ?_
-      vaultInit := ?_
-      destInit := ?_
-      vaultMint := ?_
-      destMint := ?_
-      vaultNN := ?_
-      destNN := ?_
-      vaultAuth := ?_
-      noDel := ?_
-      debit := ?_
-      credit := ?_
-      slots := ?_
-      pda := ?_
-      offCurve := ?_ }
-    · change cs.txDataAllocated ≤ MAX_TX_DATA_ALLOC
+  have wOf (i : Nat) (hi : i < inv.infos.length) (off : UInt64)
+      (fit : off.toNat + 8 ≤ (inv.infos[i]'hi).dataLen.toNat) := rel.word i hi off fit
+  have zOf (i : Nat) (hi : i < inv.infos.length) (off : UInt64)
+      (fit : off.toNat + 4 ≤ (inv.infos[i]'hi).dataLen.toNat) := rel.u32 i hi off fit
+  have kOf (i : Nat) (hi : i < inv.infos.length) (off : UInt64)
+      (fit : off.toNat + 32 ≤ (inv.infos[i]'hi).dataLen.toNat) := rel.key i hi off fit
+  have bOf (i : Nat) (hi : i < inv.infos.length) (off : UInt64)
+      (fit : off.toNat < (inv.infos[i]'hi).dataLen.toNat) :
+      t.mem ((cv i).dataPtr + off) = s.mem ((vs[i]'(geom.lengthEq ▸ hi)).dataPtr + off) := by
+    simpa only [UInt64.ofNat_toNat] using rel.byte i hi off.toNat fit
+  let minLen : Nat → Nat
+    | 0 => DexOff.size.toNat
+    | 1 => PflOff.size.toNat
+    | 3 => 165
+    | 4 => 82
+    | 5 => 165
+    | _ => 0
+  have slotSz (i : Nat) (hi : i < 7) : minLen i ≤ (inv.infos[i]'(by omega)).dataLen.toNat := by
+    rcases (by omega : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6) with
+      rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    · rw [sizes.1]
+      exact Nat.le_refl _
+    · rw [sizes.2.1]
+      exact Nat.le_refl _
+    · exact Nat.zero_le _
+    · rw [sizes.2.2.1]
+      decide
+    · rw [sizes.2.2.2.1]
+      decide
+    · rw [sizes.2.2.2.2]
+      decide
+    · exact Nat.zero_le _
+  have wD (i j : Nat) (n q : UInt64) (hi : i < 7) (hj : j < 7) (ne : i ≠ j)
+      (fi : n.toNat ≤ 88 + minLen i) (fj : q.toNat ≤ 88 + minLen j) :=
+    rel.windowDisjoint i j (by omega) (by omega) n q (Nat.le_trans fi (Nat.add_le_add_left (slotSz i hi) 88))
+      (Nat.le_trans fj (Nat.add_le_add_left (slotSz j hj) 88)) ne
+  have bFit {i : Nat} (hi : i < 7) (off : UInt64) (f : off.toNat < minLen i) :=
+    bOf i (by omega) off (Nat.lt_of_lt_of_le f (slotSz i hi))
+  have zFit {i : Nat} (hi : i < 7) (off : UInt64) (f : off.toNat + 4 ≤ minLen i) :=
+    zOf i (by omega) off (Nat.le_trans f (slotSz i hi))
+  have wFit {i : Nat} (hi : i < 7) (off : UInt64) (f : off.toNat + 8 ≤ minLen i) :=
+    wOf i (by omega) off (Nat.le_trans f (slotSz i hi))
+  have kFit {i : Nat} (hi : i < 7) (off : UInt64) (f : off.toNat + 32 ≤ minLen i) :=
+    kOf i (by omega) off (Nat.le_trans f (slotSz i hi))
+  have spl : CoreSplFacts t (cv 0) (cv 6) (cv 5) (cv 4) (cv 3) amount := {
+    handler := fields.2.2.2.2.2
+    budget := by
+      change cs.txDataAllocated ≤ MAX_TX_DATA_ALLOC
       rw [fields.2.2.2.2.1]
       change u.txDataAllocated ≤ MAX_TX_DATA_ALLOC
       rw [allocated]
       obtain ⟨m, stk, rfl⟩ := plain
       exact h.spl.budget
-    · have noLinked {pid : Pubkey} {m : Ptr → UInt8} {iv : CpiInvocation} {raw : SvmState}
+    directMode := by
+      have noLinked {pid : Pubkey} {m : Ptr → UInt8} {iv : CpiInvocation} {raw : SvmState}
           (hm : marshalCpiCalleeState pid m iv = some raw) : raw.linkedCalleeProgs = [] := by
         unfold marshalCpiCalleeState marshalCpiCalleeStateWith at hm
         split at hm
@@ -1824,213 +1716,121 @@ theorem callee_collateral_of_general {s P u cs : SvmState} {a : Accs}
       change ¬ cs.linkedCalleeProgs.contains _
       rw [noLinked marshal]
       decide
-    · change cs.callerProgramId.length = 32
+    callerLen := by
+      change cs.callerProgramId.length = 32
       rw [fields.2.2.2.1]
       simp only [pubkeyToBytes, u64ToLeBytes, List.length_append, List.length_cons, List.length_nil]
-    · have bd := bounds 0 (by omega)
-      refine ⟨bd.1, ?_⟩
-      rw [sizes.1] at bd
-      have size : 224 ≤ 88 + DexOff.size.toNat := by decide
-      have := bd.2
-      omega
-    · have bd := bounds 6 (by omega)
-      refine ⟨bd.1, ?_⟩
-      have := bd.2
-      omega
-    · simpa [sizes.2.2.2.2] using bounds 5 (by omega)
-    · simpa [sizes.2.2.2.1] using bounds 4 (by omega)
-    · simpa [sizes.2.2.1] using bounds 3 (by omega)
-    · apply windowDisjoint 0 5 (by omega) (by omega) 224 253
-      · rw [sizes.1]
-        decide
-      · rw [sizes.2.2.2.2]
-        decide
-      · decide
-    · apply windowDisjoint 0 4 (by omega) (by omega) 224 170
-      · rw [sizes.1]
-        decide
-      · rw [sizes.2.2.2.1]
-        decide
-      · decide
-    · apply windowDisjoint 0 3 (by omega) (by omega) 224 253
-      · rw [sizes.1]
-        decide
-      · rw [sizes.2.2.1]
-        decide
-      · decide
-    · apply windowDisjoint 0 6 (by omega) (by omega) 224 88
-      · rw [sizes.1]
-        decide
-      · change 88 ≤ 88 + _
-        omega
-      · decide
-    · apply windowDisjoint 5 3 (by omega) (by omega) 253 253
-      · rw [sizes.2.2.2.2]
-        decide
-      · rw [sizes.2.2.1]
-        decide
-      · decide
-    · apply windowDisjoint 5 4 (by omega) (by omega) 253 170
-      · rw [sizes.2.2.2.2]
-        decide
-      · rw [sizes.2.2.2.1]
-        decide
-      · decide
-    · apply windowDisjoint 3 4 (by omega) (by omega) 253 170
-      · rw [sizes.2.2.1]
-        decide
-      · rw [sizes.2.2.2.1]
-        decide
-      · decide
-    · change spansDisjoint (cv 5 + 88 + 64) 8 (cv 3 + 88 + 64) 8
+    dexSpan := ⟨(bounds 0 (by omega)).1, by
+      have := sizes.1 ▸ (bounds 0 (by omega)).2
+      have : 224 ≤ 88 + DexOff.size.toNat := by decide
+      omega⟩
+    tokSpan := ⟨(bounds 6 (by omega)).1, by have := (bounds 6 (by omega)).2
+                                            omega⟩
+    vaultSpan := by simpa [sizes.2.2.2.2] using rel.bounds 5 (by omega)
+    mintSpan := by simpa [sizes.2.2.2.1] using rel.bounds 4 (by omega)
+    destSpan := by simpa [sizes.2.2.1] using rel.bounds 3 (by omega)
+    disjDV := wD 0 5 224 253 (by decide) (by decide) (by decide) (by decide) (by decide)
+    disjDM := wD 0 4 224 170 (by decide) (by decide) (by decide) (by decide) (by decide)
+    disjDD := wD 0 3 224 253 (by decide) (by decide) (by decide) (by decide) (by decide)
+    disjDT := wD 0 6 224 88 (by decide) (by decide) (by decide) (by decide) (by decide)
+    disjVD := wD 5 3 253 253 (by decide) (by decide) (by decide) (by decide) (by decide)
+    disjVM := wD 5 4 253 170 (by decide) (by decide) (by decide) (by decide) (by decide)
+    disjDMt := wD 3 4 253 170 (by decide) (by decide) (by decide) (by decide) (by decide)
+    disjBal := by
+      change spansDisjoint (cv 5 + 88 + 64) 8 (cv 3 + 88 + 64) 8
       rw [UInt64.add_assoc, UInt64.add_assoc]
-      exact subDisjoint 5 3 (by omega) (by omega) 152 8 152 8
+      exact rel.subDisjoint 5 3 (by omega) (by omega) 152 8 152 8
         (by rw [sizes.2.2.2.2]
             decide) (by rw [sizes.2.2.1]
                         decide) (Or.inl (by decide))
-    · rw [h4.1, k0 DexOff.quoteMint (by decide)]
-      exact h.spl.dexMint
-    · rw [h5.1, k0 DexOff.vaultPda (by decide)]
-      exact h.spl.dexVault
-    · rw [h3.1, h5.1]
-      exact h.spl.destNeVault
-    · rw [h4.1, h3.1]
-      exact h.spl.mintNeDest
-    · rw [h5.1, h4.1]
-      exact h.spl.vaultNeMint
-    · rw [b4 45 (by decide)]
-      exact h.spl.mintInit
-    · rw [b4 44 (by decide), b0 DexOff.decimals (by decide)]
-      exact h.spl.mintDec
-    · rw [b5 108 (by decide)]
-      exact h.spl.vaultInit
-    · rw [b3 108 (by decide)]
-      exact h.spl.destInit
-    · have eq := k5 0 (by decide)
+    tokNonDup := (callee_header_of_transport geom marshal 6 (by omega)).1
+    mintNonDup := (callee_header_of_transport geom marshal 4 (by omega)).1
+    vaultNonDup := (callee_header_of_transport geom marshal 5 (by omega)).1
+    tokKey := h6.1.trans h.spl.tokKey
+    dexMint := (h4.1.trans h.spl.dexMint).trans (kFit (i := 0) (by decide) DexOff.quoteMint (by decide)).symm
+    dexVault := (h5.1.trans h.spl.dexVault).trans (kFit (i := 0) (by decide) DexOff.vaultPda (by decide)).symm
+    destNeVault := fun eq => h.spl.destNeVault (h3.1.symm.trans (eq.trans h5.1))
+    mintNeDest := fun eq => h.spl.mintNeDest (h4.1.symm.trans (eq.trans h3.1))
+    vaultNeMint := fun eq => h.spl.vaultNeMint (h5.1.symm.trans (eq.trans h4.1))
+    vaultOwn := h5.2.1.trans h.spl.vaultOwn
+    mintOwn := h4.2.1.trans h.spl.mintOwn
+    destOwn := h3.2.1.trans h.spl.destOwn
+    vaultSz := h5.2.2.trans h.spl.vaultSz
+    mintSz := h4.2.2.trans h.spl.mintSz
+    destSz := h3.2.2.trans h.spl.destSz
+    vaultWritable := callerWr 5 (by simp)
+    destWritable := callerWr 3 (by simp)
+    mintInit := (bFit (i := 4) (by decide) 45 (by decide)).trans h.spl.mintInit
+    mintDec := (bFit (i := 4) (by decide) 44 (by decide)).trans
+      (h.spl.mintDec.trans (bFit (i := 0) (by decide) DexOff.decimals (by decide)).symm)
+    vaultInit := (bFit (i := 5) (by decide) 108 (by decide)).trans h.spl.vaultInit
+    destInit := (bFit (i := 3) (by decide) 108 (by decide)).trans h.spl.destInit
+    vaultMint := by
+      have eq := kFit (i := 5) (by decide) 0 (by decide)
       simp only [UInt64.add_zero] at eq
       rw [eq, h4.1]
       exact h.spl.vaultMint
-    · have eq := k3 0 (by decide)
+    destMint := by
+      have eq := kFit (i := 3) (by decide) 0 (by decide)
       simp only [UInt64.add_zero] at eq
       rw [eq, h4.1]
       exact h.spl.destMint
-    · rw [z5 109 (by decide)]
-      exact h.spl.vaultNN
-    · rw [z3 109 (by decide)]
-      exact h.spl.destNN
-    · rw [k5 32 (by decide), h5.1]
-      exact h.spl.vaultAuth
-    · rw [z5 72 (by decide), k5 76 (by decide), h5.1]
+    vaultNN := (zFit (i := 5) (by decide) 109 (by decide)).trans h.spl.vaultNN
+    destNN := (zFit (i := 3) (by decide) 109 (by decide)).trans h.spl.destNN
+    vaultAuth := (kFit (i := 5) (by decide) 32 (by decide)).trans (h.spl.vaultAuth.trans h5.1.symm)
+    noDel := by
+      rw [zFit (i := 5) (by decide) 72 (by decide), kFit (i := 5) (by decide) 76 (by decide), h5.1]
       exact h.spl.noDel
-    · change amount.toNat ≤ (t.readU64 ((cv 5).dataPtr + 64)).toNat
-      rw [w5 64 (by decide)]
+    debit := by
+      change amount.toNat ≤ (t.readU64 ((cv 5).dataPtr + 64)).toNat
+      rw [wFit (i := 5) (by decide) 64 (by decide)]
       exact h.spl.debit
-    · change (t.readU64 ((cv 3).dataPtr + 64)).toNat + amount.toNat < 2 ^ 64
-      rw [w3 64 (by decide)]
+    credit := by
+      change (t.readU64 ((cv 3).dataPtr + 64)).toNat + amount.toNat < 2 ^ 64
+      rw [wFit (i := 3) (by decide) 64 (by decide)]
       exact h.spl.credit
-    · intro v member
-      rcases List.mem_cons.mp member with rfl | member
+    slots := fun v member => by
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at member
+      rcases member with rfl | rfl | rfl
       · exact caller 5 (by omega)
-      rcases List.mem_cons.mp member with rfl | member
       · exact caller 4 (by omega)
-      rcases List.mem_cons.mp member with rfl | member
       · exact caller 3 (by omega)
-      · exact False.elim (List.not_mem_nil member)
-    · change pdaDerive (pda3SeedsBytes TAG_DEX_VAULT (accKey t (cv 0))
-          (t.mem ((cv 0).dataPtr + DexOff.vaultBump))) cs.callerProgramId = _
-      rw [h0.1, h5.1, b0 DexOff.vaultBump (by decide), fields.2.2.2.1,
-        (hdr _ (by simp)).key]
+    pda := by
+      change pdaDerive (pda3SeedsBytes TAG_DEX_VAULT (accKey t (cv 0))
+            (t.mem ((cv 0).dataPtr + DexOff.vaultBump))) cs.callerProgramId = _
+      have pk := (rel.hdr a.percProg (by simp)).key
+      have hBump := bFit (i := 0) (by decide) DexOff.vaultBump (by decide)
+      simp only [vs, vtViewsTrail, List.cons_append, List.nil_append, List.getElem_cons_zero] at hBump
+      rw [h0.1, h5.1, hBump, fields.2.2.2.1, pk]
       exact h.spl.pda
-    · rw [h5.1]
-      exact h.spl.offCurve
-  have parsed : parseStrict7Trail ACC_MEM_LO PErr.aliasedAccounts t =
-      .ok (cv 0, cv 1, cv 2, cv 3, cv 4, cv 5, cv 6, cv 7,
-        UInt64.ofNat (inv.infos.length - 7), calleeIx u inv, calleeProgram u inv) t := by
-    have seven : 7 ≤ inv.infos.length := by omega
-    have valid := validSerializedInput_of_mem_eq (s1 := cs) (s2 := t) rfl valid
-    have len := cpiCalleeAccSpecs_length geom.resolve
-    have bounded : inv.infos.length < 2 ^ 64 := by
-      have := geom.count
-      omega
-    have number : UInt64.ofNat (cpiCalleeAccSpecs u.mem inv).length =
-        UInt64.ofNat inv.infos.length := by rw [len]
-    have ge : decide (UInt64.ofNat inv.infos.length ≥ 7) = true := by
-      apply decide_eq_true
-      apply UInt64.le_iff_toNat_le.mpr
-      rw [UInt64.toNat_ofNat', Nat.mod_eq_of_lt bounded]
-      exact seven
-    have sub : UInt64.ofNat inv.infos.length - 7 = UInt64.ofNat (inv.infos.length - 7) := by
-      apply UInt64.toNat_inj.mp
-      rw [u64_sub_toNat_noWrap (by
-        rw [UInt64.toNat_ofNat', Nat.mod_eq_of_lt bounded]
-        exact seven)]
-      rw [UInt64.toNat_ofNat', Nat.mod_eq_of_lt bounded,
-        UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by omega : inv.infos.length - 7 < 2 ^ 64)]
-      rfl
-    have first : Input.firstAccount ACC_MEM_LO = calleeView u inv 0 := by
-      unfold Input.firstAccount calleeView accPtr
-      cases cpiCalleeAccSpecs u.mem inv with
-      | nil => rfl
-      | cons a rest => rfl
-    have nd (i : Nat) (hi : i < 7) :
-        AccountView.requireNonDup (calleeView u inv i) PErr.aliasedAccounts t = .ok () t := by
-      exact (AccountView.requireNonDup_ok_iff ..).mpr
-        ⟨(callee_header_of_transport geom marshal i (by omega)).1, rfl⟩
-    unfold parseStrict7Trail Input.numAccounts
-    refine TypedInsWithdrawExists.bind_step ((rawLoadU64_ok_iff ..).mpr ⟨valid.numAccsEq.symm, rfl⟩) ?_
-    rw [number]
-    refine TypedInsWithdrawExists.bind_step (TypedInsWithdrawExists.guard ge) ?_
-    rw [first]
-    refine TypedInsWithdrawExists.bind_step
-      (valid.nextCursor_at (by omega : 0 < (cpiCalleeAccSpecs u.mem inv).length)) ?_
-    refine TypedInsWithdrawExists.bind_step
-      (valid.nextCursor_at (by omega : 1 < (cpiCalleeAccSpecs u.mem inv).length)) ?_
-    refine TypedInsWithdrawExists.bind_step
-      (valid.nextCursor_at (by omega : 2 < (cpiCalleeAccSpecs u.mem inv).length)) ?_
-    refine TypedInsWithdrawExists.bind_step
-      (valid.nextCursor_at (by omega : 3 < (cpiCalleeAccSpecs u.mem inv).length)) ?_
-    refine TypedInsWithdrawExists.bind_step
-      (valid.nextCursor_at (by omega : 4 < (cpiCalleeAccSpecs u.mem inv).length)) ?_
-    refine TypedInsWithdrawExists.bind_step
-      (valid.nextCursor_at (by omega : 5 < (cpiCalleeAccSpecs u.mem inv).length)) ?_
-    refine TypedInsWithdrawExists.bind_step
-      (valid.nextCursor_at (by omega : 6 < (cpiCalleeAccSpecs u.mem inv).length)) ?_
-    rw [sub]
-    have skip := valid.skipAccounts_valid 7 (by omega)
-    rw [len] at skip
-    refine TypedInsWithdrawExists.bind_step skip ?_
-    refine TypedInsWithdrawExists.bind_step ((rawLoadU64_ok_iff ..).mpr ⟨valid.ixLenEq.symm, rfl⟩) ?_
-    refine TypedInsWithdrawExists.bind_step (nd 0 (by decide)) ?_
-    refine TypedInsWithdrawExists.bind_step (nd 1 (by decide)) ?_
-    refine TypedInsWithdrawExists.bind_step (nd 2 (by decide)) ?_
-    refine TypedInsWithdrawExists.bind_step (nd 3 (by decide)) ?_
-    refine TypedInsWithdrawExists.bind_step (nd 4 (by decide)) ?_
-    refine TypedInsWithdrawExists.bind_step (nd 5 (by decide)) ?_
-    refine TypedInsWithdrawExists.bind_step (nd 6 (by decide)) ?_
-    rfl
+    offCurve := h5.1 ▸ h.spl.offCurve }
   refine {
     spl := spl
-    parse := parsed
-    pflSpan := ?_
-    disjDP := ?_
-    disjPV := ?_
-    disjPM := ?_
-    disjPD := ?_
-    disjPT := ?_
-    ixLen := ?_
-    amtLoad := amountRead
+    parse := parseStrict7Trail_with_slot P.slot geom marshal (by change 7 ≤ inv.infos.length
+                                                                 omega)
+    pflSpan := by simpa only [sizes.2.1] using rel.bounds 1 (by omega)
+    disjDP := wD 0 1 224 (88 + PflOff.size) (by decide) (by decide) (by decide) (by decide) (by decide)
+    disjPV := wD 1 5 (88 + PflOff.size) 253 (by decide) (by decide) (by decide) (by decide) (by decide)
+    disjPM := wD 1 4 (88 + PflOff.size) 170 (by decide) (by decide) (by decide) (by decide) (by decide)
+    disjPD := wD 1 3 (88 + PflOff.size) 253 (by decide) (by decide) (by decide) (by decide) (by decide)
+    disjPT := wD 1 6 (88 + PflOff.size) 88 (by decide) (by decide) (by decide) (by decide) (by decide)
+    ixLen := by
+      change inv.dataLen ≥ 9
+      rw [geom.ixLen]
+      exact UInt64.le_refl _
+    amtLoad := (callee_ix_read geom.ixLen bytes marshal).2
     amtPos := h.positive
     ownerSig := ownerSig
     dexWr := (wr 0 (by simp)).1
     pflWr := (wr 1 (by simp)).1
     dexOwn := h0.2.1.trans (h.dexOwner.trans programKey.symm)
     dexLen := h0.2.2.trans h.dexLength
-    dexMagic := ?_
+    dexMagic := (zFit (i := 0) (by decide) DexOff.magic (by decide)).trans h.dexMagic
     pflOwn := h1.2.1.trans (h.portfolioOwner.trans programKey.symm)
     pflLen := h1.2.2.trans h.portfolioLength
-    pflMagic := ?_
-    pflDex := ?_
-    pflOwner := ?_
+    pflMagic := (zFit (i := 1) (by decide) PflOff.magic (by decide)).trans h.portfolioMagic
+    pflDex := (h0.1.trans h.portfolioDex).trans (kFit (i := 1) (by decide) PflOff.dex (by decide)).symm
+    pflOwner := (h2.1.trans h.portfolioAuthority).trans (kFit (i := 1) (by decide) PflOff.owner (by decide)).symm
     tokND := spl.tokNonDup
     mintND := spl.mintNonDup
     vaultND := spl.vaultNonDup
@@ -2038,68 +1838,25 @@ theorem callee_collateral_of_general {s P u cs : SvmState} {a : Accs}
     dexMint := spl.dexMint
     dexVault := spl.dexVault
     destNeVault := spl.destNeVault
-    capGe := ?_
-    noOvTot := ?_
-    imOk := ?_
-    totCapGe := ?_
-    vBalGe := ?_
+    capGe := (wFit (i := 1) (by decide) PflOff.capital (by decide)).symm ▸ h.capital
+    noOvTot := by
+      rw [wFit (i := 1) (by decide) PflOff.capital (by decide),
+        wFit (i := 1) (by decide) PflOff.totalLockedMm (by decide)]
+      exact h.noOverflow
+    imOk := by
+      rw [wFit (i := 1) (by decide) PflOff.capital (by decide),
+        wFit (i := 1) (by decide) PflOff.totalLockedMm (by decide),
+        wFit (i := 1) (by decide) PflOff.totalIm (by decide)]
+      simp only [WViews, vtViewsTrail, List.cons_append, List.nil_append,
+        List.getElem_cons_zero, List.getElem_cons_succ]
+      have five := h.five
+      unfold FiveImGateWords at five
+      omega
+    totCapGe := (wFit (i := 0) (by decide) DexOff.totalCapital (by decide)).symm ▸ h.totalCapital
+    vBalGe := (wFit (i := 0) (by decide) DexOff.vaultBalance (by decide)).symm ▸ h.vaultBalance
     room := room.1
     align := room.2
     baseOk := baseOk }
-  · simpa only [sizes.2.1] using bounds 1 (by omega)
-  · apply windowDisjoint 0 1 (by omega) (by omega) (224) (88 + PflOff.size)
-    · rw [sizes.1]
-      decide
-    · rw [sizes.2.1]
-      decide
-    · decide
-  · apply windowDisjoint 1 5 (by omega) (by omega) (88 + PflOff.size) (253)
-    · rw [sizes.2.1]
-      decide
-    · rw [sizes.2.2.2.2]
-      decide
-    · decide
-  · apply windowDisjoint 1 4 (by omega) (by omega) (88 + PflOff.size) (170)
-    · rw [sizes.2.1]
-      decide
-    · rw [sizes.2.2.2.1]
-      decide
-    · decide
-  · apply windowDisjoint 1 3 (by omega) (by omega) (88 + PflOff.size) (253)
-    · rw [sizes.2.1]
-      decide
-    · rw [sizes.2.2.1]
-      decide
-    · decide
-  · apply windowDisjoint 1 6 (by omega) (by omega) (88 + PflOff.size) (88)
-    · rw [sizes.2.1]
-      decide
-    · change 88 ≤ 88 + _
-      omega
-    · decide
-  · change inv.dataLen ≥ 9
-    rw [nine]
-    exact UInt64.le_refl _
-  · rw [z0 DexOff.magic (by decide)]
-    exact h.dexMagic
-  · rw [z1 PflOff.magic (by decide)]
-    exact h.portfolioMagic
-  · rw [h0.1, k1 PflOff.dex (by decide)]
-    exact h.portfolioDex
-  · rw [h2.1, k1 PflOff.owner (by decide)]
-    exact h.portfolioAuthority
-  · rw [w1 PflOff.capital (by decide)]
-    exact h.capital
-  · rw [w1 PflOff.capital (by decide), w1 PflOff.totalLockedMm (by decide)]
-    exact h.noOverflow
-  · rw [w1 PflOff.capital (by decide), w1 PflOff.totalLockedMm (by decide),
-      w1 PflOff.totalIm (by decide)]
-    have five := h.five
-    omega
-  · rw [w0 DexOff.totalCapital (by decide)]
-    exact h.totalCapital
-  · rw [w0 DexOff.vaultBalance (by decide)]
-    exact h.vaultBalance
 
 theorem callee_open_of_general {s P u cs : SvmState} {a : Accs}
     {mkts : List AccountView} {amount : UInt64}
@@ -2128,141 +1885,15 @@ theorem callee_open_of_general {s P u cs : SvmState} {a : Accs}
     (VLTrail P a.dex a.vaultPfl a.vaultAuthPda a.destTok a.mint a.dexVault a.tokProg mkts).call.inv u
   let t := { cs with slot := P.slot }
   let cv := calleeView u inv
-  let vs := WViews a mkts
-  change OpenOp7CalleeFacts u inv amount t
-  change TrailCpiTransport u inv vs (accKey P a.percProg) at geom
+  have rel : CalleeReloc h (inv := inv) geom marshal := calleeReloc_of_general h frame step wire geom marshal
+  change TrailCpiTransport u inv (WViews a mkts) (accKey P a.percProg) at geom
   change marshalCpiCalleeState (accKey P a.percProg) u.mem inv = some cs at marshal
-  have len : inv.infos.length = 7 + mkts.length := by
-    rw [geom.lengthEq]
-    simp only [vs, vtViewsTrail, List.length_append, List.length_cons, List.length_nil]
-  have viewsLen := geom.lengthEq
-  have stack : P.stackSp.toNat ≤ STACK_MEM_HI.toNat := Nat.le_trans step.2 h.room.2
-  have hdr (v : AccountView) (hv : v ∈ a.percProg :: vs) : HdrEq s P v :=
-    HdrEq.of_avoids frame (by
-      rcases List.mem_cons.mp hv with rfl | hv
-      · exact h.program
-      · exact h.serialized.headers v hv) (h.headerClear v hv)
-  have mem (i : Nat) (hi : i < inv.infos.length) : vs[i]'(by omega) ∈ vs :=
-    List.getElem_mem (by omega)
-  have header (i : Nat) (hi : i < inv.infos.length) :
-      accKey t (cv i) = accKey s (vs[i]'(by omega)) ∧
-      accOwner t (cv i) = accOwner s (vs[i]'(by omega)) ∧
-      t.readU64 (cv i + ABI.accDataLenOffset) = s.readU64 (vs[i]'(by omega) + ABI.accDataLenOffset) := by
-    obtain ⟨key, own, sz⟩ := callee_header_from_caller wire geom marshal h.serialized.headers stack i hi
-    exact ⟨key.trans (hdr _ (List.mem_cons_of_mem _ (mem i hi))).key,
-      own.trans (hdr _ (List.mem_cons_of_mem _ (mem i hi))).owner,
-      sz.trans (hdr _ (List.mem_cons_of_mem _ (mem i hi))).dataLen⟩
-  have infoLen (i : Nat) (hi : i < inv.infos.length) :
-      (inv.infos[i]'hi).dataLen = s.readU64 (vs[i]'(by omega) + ABI.accDataLenOffset) := by
-    rw [← (callee_header_of_transport geom marshal i hi).2.2.2]
-    exact (header i hi).2.2
+  have len : inv.infos.length = 7 + mkts.length := rel.len
   have sizes : (inv.infos[0]'(by omega)).dataLen = DexOff.size ∧
       (inv.infos[1]'(by omega)).dataLen = PflOff.size ∧
       (inv.infos[3]'(by omega)).dataLen = 165 ∧
       (inv.infos[4]'(by omega)).dataLen = 82 ∧
-      (inv.infos[5]'(by omega)).dataLen = 165 := by
-    simp only [infoLen, vs, vtViewsTrail, List.cons_append, List.nil_append,
-      List.getElem_cons_zero, List.getElem_cons_succ]
-    exact ⟨h.dexLength, h.portfolioLength, h.spl.destSz, h.spl.mintSz, h.spl.vaultSz⟩
-  have dataSpan (i : Nat) (hi : i < inv.infos.length) :
-      SpanValid (vs[i]'(by omega)).dataPtr (inv.infos[i]'hi).dataLen := by
-    have hd := h.serialized.headers _ (mem i hi)
-    have bd := h.serialized.bounds _ (mem i hi)
-    have upper := hd.2
-    have dp := dataPtr_toNat_of_lt (a := vs[i]'(by omega)) (by omega)
-    rw [infoLen]
-    constructor
-    · rw [dp]
-      have := hd.1
-      omega
-    · rw [dp]
-      omega
-  have byte (i : Nat) (hi : i < inv.infos.length) (off : Nat)
-      (fit : off < (inv.infos[i]'hi).dataLen.toNat) :
-      t.mem ((cv i).dataPtr + UInt64.ofNat off) =
-        s.mem ((vs[i]'(by omega)).dataPtr + UInt64.ofNat off) := by
-    refine (initial_byte_from_caller wire stack geom marshal i hi off fit).trans ?_
-    have span := dataSpan i hi
-    have offNat : (UInt64.ofNat off).toNat = off := UInt64.toNat_ofNat_of_lt (by
-      change off < 2 ^ 64
-      have := UInt64.toNat_lt (inv.infos[i]'hi).dataLen
-      omega)
-    have inside : inSpan (vs[i]'(by omega)).dataPtr (inv.infos[i]'hi).dataLen
-        ((vs[i]'(by omega)).dataPtr + UInt64.ofNat off) := by
-      unfold inSpan
-      rw [u64_add_toNat_noWrap (by
-        rw [offNat]
-        have := span.2
-        omega), offNat]
-      omega
-    exact ((frame.accMemUnchanged span (by
-      change Avoids (vs[i]'(by omega)).dataPtr (inv.infos[i]'hi).dataLen (Wall a)
-      rw [infoLen]
-      exact h.dataClear _ (mem i hi))) _ inside).symm
-  have dataBytes (i : Nat) (hi : i < inv.infos.length) (off : UInt64) (n : Nat)
-      (fit : off.toNat + n ≤ (inv.infos[i]'hi).dataLen.toNat) :
-      memReadBytes t.mem ((cv i).dataPtr + off) n =
-        memReadBytes s.mem ((vs[i]'(by omega)).dataPtr + off) n := by
-    apply bytes_eq_of_offsets
-    intro k hk
-    rw [← UInt64.ofNat_toNat (x := off), UInt64.add_assoc, UInt64.add_assoc, ← UInt64.ofNat_add]
-    exact byte i hi (off.toNat + k) (by omega)
-  have word (i : Nat) (hi : i < inv.infos.length) (off : UInt64)
-      (fit : off.toNat + 8 ≤ (inv.infos[i]'hi).dataLen.toNat) :
-      t.readU64 ((cv i).dataPtr + off) = s.readU64 ((vs[i]'(by omega)).dataPtr + off) := by
-    have eq := dataBytes i hi off 8 fit
-    rw [memReadBytes_8_eq_u64ToLeBytes, memReadBytes_8_eq_u64ToLeBytes] at eq
-    exact u64ToLeBytes_injective eq
-  have bounds (i : Nat) (hi : i < inv.infos.length) :
-      inAccMem (cv i) (88 + (inv.infos[i]'hi).dataLen.toNat) :=
-    calleeView_inAccMem geom marshal i hi
-  have disjoint (i j : Nat) (hi : i < inv.infos.length) (hj : j < inv.infos.length) (ne : i ≠ j) :
-      spansDisjoint (cv i) (88 + (inv.infos[i]'hi).dataLen)
-        (cv j) (88 + (inv.infos[j]'hj).dataLen) := callee_disjoint geom marshal i j hi hj ne
-  have fullNat (i : Nat) (hi : i < inv.infos.length) :
-      (88 + (inv.infos[i]'hi).dataLen).toNat = 88 + (inv.infos[i]'hi).dataLen.toNat := by
-    exact u64_add_toNat_noWrap (by
-      have := (bounds i hi).2
-      change 88 + _ < 2 ^ 64
-      omega)
-  have addr (i : Nat) (hi : i < inv.infos.length) (off : Nat)
-      (fit : off ≤ 88 + (inv.infos[i]'hi).dataLen.toNat) :
-      (cv i + UInt64.ofNat off).toNat = (cv i).toNat + off := by
-    apply u64_add_ofNat_toNat_noWrap
-    have := (bounds i hi).2
-    omega
-  have subDisjoint (i j : Nat) (hi : i < inv.infos.length) (hj : j < inv.infos.length)
-      (o n p q : Nat) (fi : o + n ≤ 88 + (inv.infos[i]'hi).dataLen.toNat)
-      (fj : p + q ≤ 88 + (inv.infos[j]'hj).dataLen.toNat)
-      (sep : i ≠ j ∨ o + n ≤ p ∨ p + q ≤ o) :
-      spansDisjoint (cv i + UInt64.ofNat o) (UInt64.ofNat n)
-        (cv j + UInt64.ofNat p) (UInt64.ofNat q) := by
-    have bi := (bounds i hi).2
-    have bj := (bounds j hj).2
-    have nn : (UInt64.ofNat n).toNat = n := UInt64.toNat_ofNat_of_lt (by
-      change n < 2 ^ 64
-      omega)
-    have qn : (UInt64.ofNat q).toNat = q := UInt64.toNat_ofNat_of_lt (by
-      change q < 2 ^ 64
-      omega)
-    unfold spansDisjoint
-    rw [addr i hi o (by omega), addr j hj p (by omega), nn, qn]
-    by_cases eq : i = j
-    · subst j
-      rcases sep with ne | left | right
-      · exact False.elim (ne rfl)
-      · left
-        omega
-      · right
-        omega
-    · have dj := disjoint i j hi hj eq
-      unfold spansDisjoint at dj
-      rw [fullNat i hi, fullNat j hj] at dj
-      rcases dj with left | right
-      · left
-        omega
-      · right
-        omega
+      (inv.infos[5]'(by omega)).dataLen = 165 := rel.sizes
   have clear (i : Nat) (hi : i < inv.infos.length) (j : Nat) (hj : j < inv.infos.length)
       (off : Nat) (fit : off + 8 ≤ (inv.infos[j]'hj).dataLen.toNat) :
       Avoids (cv i) 88 (inSpan ((cv j).dataPtr + UInt64.ofNat off) 8) := by
@@ -2277,48 +1908,77 @@ theorem callee_open_of_general {s P u cs : SvmState} {a : Accs}
       · exact Or.inl eq
     simpa only [show UInt64.ofNat 0 = 0 from rfl, show UInt64.ofNat 88 = 88 from rfl,
       show UInt64.ofNat 8 = 8 from rfl, UInt64.add_zero] using
-      subDisjoint i j hi hj 0 88 (88 + off) 8 (by omega) (by omega) sep
+      rel.subDisjoint i j hi hj 0 88 (88 + off) 8 (Nat.le_add_right 88 _) (by omega) sep
   refine {
     collateral := callee_collateral_of_general h frame plain step allocated wire geom marshal priv bytes
-    parsed := ?_
+    parsed := by
+      have valid := validSerializedInput_of_mem_eq (s1 := cs) (s2 := t) rfl
+        (marshalCpiCalleeState_valid_input marshal)
+      simpa only [cpiCalleeAccSpecs_length geom.resolve] using valid.parseIxOnly_valid
     opcode := (callee_ix_read geom.ixLen bytes marshal).1
     fresh := callee_fresh_of_general h frame plain step wire geom marshal
     room := (callee_stack_room marshal).1
-    five := ?_
-    headerMem := ?_
-    headerClear := ?_ }
-  · have valid := validSerializedInput_of_mem_eq (s1 := cs) (s2 := t) rfl
-      (marshalCpiCalleeState_valid_input marshal)
-    simpa only [cpiCalleeAccSpecs_length geom.resolve] using valid.parseIxOnly_valid
-  · have w1 (off : UInt64) (fit : off.toNat + 8 ≤ PflOff.size.toNat) :=
-      word 1 (by omega) off (by rwa [sizes.2.1])
-    simp only [vs, vtViewsTrail, List.cons_append, List.nil_append,
-      List.getElem_cons_zero, List.getElem_cons_succ] at w1
-    rw [w1 PflOff.totalIm (by decide), w1 PflOff.capital (by decide),
-      w1 PflOff.totalLockedMm (by decide)]
-    exact h.five
-  · intro i hi
-    change inAccMem (cv i) 88
-    have bd := bounds i hi
-    exact ⟨bd.1, by have := bd.2
-                    omega⟩
-  · intro i hi x hx writes
-    rcases writes with cap | total | balance | vault | dest
-    · exact clear i hi 1 (by omega) PflOff.capital.toNat
-        (by rw [sizes.2.1]
-            decide) x hx cap
-    · exact clear i hi 0 (by omega) DexOff.totalCapital.toNat
-        (by rw [sizes.1]
-            decide) x hx total
-    · exact clear i hi 0 (by omega) DexOff.vaultBalance.toNat
-        (by rw [sizes.1]
-            decide) x hx balance
-    · exact clear i hi 5 (by omega) 64 (by
-      rw [sizes.2.2.2.2]
-      decide) x hx vault
-    · exact clear i hi 3 (by omega) 64 (by
-      rw [sizes.2.2.1]
-      decide) x hx dest
+    five := by
+      rw [rel.word 1 (by omega) PflOff.totalIm (by rw [sizes.2.1]
+                                                   decide),
+        rel.word 1 (by omega) PflOff.capital (by rw [sizes.2.1]
+                                                 decide),
+        rel.word 1 (by omega) PflOff.totalLockedMm (by rw [sizes.2.1]
+                                                       decide)]
+      exact h.five
+    headerMem := fun i hi => by
+      have bd := rel.bounds i hi
+      have h2 := bd.2
+      exact ⟨bd.1, by change (calleeView u inv i).toNat + 88 < 2 ^ 64
+                      omega⟩
+    headerClear := fun i hi x hx writes => by
+      rcases writes with cap | total | balance | vault | dest
+      · exact clear i hi 1 (by omega) PflOff.capital.toNat (by rw [sizes.2.1]
+                                                               decide) x hx cap
+      · exact clear i hi 0 (by omega) DexOff.totalCapital.toNat (by rw [sizes.1]
+                                                                    decide) x hx total
+      · exact clear i hi 0 (by omega) DexOff.vaultBalance.toNat (by rw [sizes.1]
+                                                                    decide) x hx balance
+      · exact clear i hi 5 (by omega) 64 (by rw [sizes.2.2.2.2]
+                                             decide) x hx vault
+      · exact clear i hi 3 (by omega) 64 (by rw [sizes.2.2.1]
+                                             decide) x hx dest }
+
+private theorem payment_access_of_sizes {s P u : SvmState} {a : Accs} {mkts : List AccountView}
+    {amount : UInt64} (h : GeneralOp7TrailHyps s a mkts amount)
+    (wire : CpiInvokeSpec P u
+      (VLTrail P a.dex a.vaultPfl a.vaultAuthPda a.destTok a.mint a.dexVault a.tokProg mkts).call
+      a.percProg ⟨P.stackSp - 1208 + 1120, 9⟩
+      (VLTrail P a.dex a.vaultPfl a.vaultAuthPda a.destTok a.mint a.dexVault a.tokProg mkts).entries
+      (WViews a mkts))
+    (geom : TrailCpiTransport u
+      ((VLTrail P a.dex a.vaultPfl a.vaultAuthPda a.destTok a.mint a.dexVault a.tokProg mkts).call.inv u)
+      (WViews a mkts) (accKey P a.percProg))
+    (priv : cpiPrivilegesValid u.mem
+      ((VLTrail P a.dex a.vaultPfl a.vaultAuthPda a.destTok a.mint a.dexVault a.tokProg mkts).call.inv u) = true)
+    (hPfl : P.readU64 (a.vaultPfl + ABI.accDataLenOffset) = s.readU64 (a.vaultPfl + ABI.accDataLenOffset))
+    (hDest : P.readU64 (a.destTok + ABI.accDataLenOffset) = s.readU64 (a.destTok + ABI.accDataLenOffset))
+    (hVault : P.readU64 (a.dexVault + ABI.accDataLenOffset) = s.readU64 (a.dexVault + ABI.accDataLenOffset)) :
+    TrailPaymentAccess u
+      ((VLTrail P a.dex a.vaultPfl a.vaultAuthPda a.destTok a.mint a.dexVault a.tokProg mkts).call.inv u) := by
+  have seven : 7 ≤
+      ((VLTrail P a.dex a.vaultPfl a.vaultAuthPda a.destTok a.mint
+        a.dexVault a.tokProg mkts).call.inv u).infos.length := by
+    rw [geom.lengthEq]
+    simp only [WViews, vtViewsTrail, List.length_append, List.length_cons, List.length_nil]
+    omega
+  refine ⟨seven, payment_writable_of_transport wire geom priv, ?_, ?_, ?_⟩
+  all_goals
+    simp only [wire.infos, expectedCpiInfosList, List.getElem_cons_succ, List.getElem_cons_zero,
+      expectedCpiInfo, WViews, vtViewsTrail, List.cons_append, List.nil_append]
+  · rw [hPfl, h.portfolioLength]
+    exact Nat.le_refl _
+  · have sz : s.readU64 (a.destTok + ABI.accDataLenOffset) = 165 := h.spl.destSz
+    rw [hDest, sz]
+    decide
+  · have sz : s.readU64 (a.dexVault + ABI.accDataLenOffset) = 165 := h.spl.vaultSz
+    rw [hVault, sz]
+    decide
 
 theorem payment_access_of_general {s u : SvmState} {a : Accs} {mkts : List AccountView}
     {amount : UInt64} (h : GeneralOp7TrailHyps s a mkts amount)
@@ -2333,24 +1993,8 @@ theorem payment_access_of_general {s u : SvmState} {a : Accs} {mkts : List Accou
     (priv : cpiPrivilegesValid u.mem
       ((VLTrail s a.dex a.vaultPfl a.vaultAuthPda a.destTok a.mint a.dexVault a.tokProg mkts).call.inv u) = true) :
     TrailPaymentAccess u
-      ((VLTrail s a.dex a.vaultPfl a.vaultAuthPda a.destTok a.mint a.dexVault a.tokProg mkts).call.inv u) := by
-  have seven : 7 ≤
-      ((VLTrail s a.dex a.vaultPfl a.vaultAuthPda a.destTok a.mint
-        a.dexVault a.tokProg mkts).call.inv u).infos.length := by
-    rw [geom.lengthEq]
-    simp only [WViews, vtViewsTrail, List.length_append, List.length_cons, List.length_nil]
-    omega
-  refine ⟨seven, payment_writable_of_transport wire geom priv, ?_, ?_, ?_⟩
-  all_goals
-    simp only [wire.infos, expectedCpiInfosList, List.getElem_cons_succ, List.getElem_cons_zero,
-      expectedCpiInfo, WViews, vtViewsTrail, List.cons_append, List.nil_append]
-  · exact h.portfolioLength ▸ Nat.le_refl _
-  · have sz : s.readU64 (a.destTok + ABI.accDataLenOffset) = 165 := h.spl.destSz
-    rw [sz]
-    decide
-  · have sz : s.readU64 (a.dexVault + ABI.accDataLenOffset) = 165 := h.spl.vaultSz
-    rw [sz]
-    decide
+      ((VLTrail s a.dex a.vaultPfl a.vaultAuthPda a.destTok a.mint a.dexVault a.tokProg mkts).call.inv u) :=
+  payment_access_of_sizes h wire geom priv rfl rfl rfl
 
 /-- General caller read facts survive the vault prefix for every nonempty trail up to eight markets. -/
 theorem stable_core_op7_of_general {s : SvmState} {a : Accs} {mkts : List AccountView}
@@ -2393,26 +2037,166 @@ theorem stable_core_op7_of_general {s : SvmState} {a : Accs} {mkts : List Accoun
       (Nat.le_trans step.2 h.room.2) serial order
       (by simp only [WViews, vtViewsTrail, List.length_append, List.length_cons, List.length_nil])
       h.eight rfl h.program
-    refine ⟨geom, ?_, fun cs hm =>
-      callee_open_of_general h frame plain step allocated wire geom hm priv bytes⟩
-    have seven : 7 ≤
-        ((VLTrail P a.dex a.vaultPfl a.vaultAuthPda a.destTok a.mint
-          a.dexVault a.tokProg mkts).call.inv u).infos.length := by
-      rw [geom.lengthEq]
-      simp only [WViews, vtViewsTrail, List.length_append, List.length_cons, List.length_nil]
-      omega
-    refine ⟨seven, payment_writable_of_transport wire geom priv, ?_, ?_, ?_⟩
-    all_goals
-      simp only [wire.infos, expectedCpiInfosList, List.getElem_cons_succ, List.getElem_cons_zero,
-        expectedCpiInfo, WViews, vtViewsTrail, List.cons_append, List.nil_append]
-    · rw [(hdr a.vaultPfl (by simp [WViews, vtViewsTrail])).dataLen, h.portfolioLength]
-      exact Nat.le_refl _
-    · have sz : s.readU64 (a.destTok + ABI.accDataLenOffset) = 165 := h.spl.destSz
-      rw [(hdr a.destTok (by simp [WViews, vtViewsTrail])).dataLen, sz]
+    exact ⟨geom, payment_access_of_sizes h wire geom priv
+        (hdr a.vaultPfl (by simp [WViews, vtViewsTrail])).dataLen
+        (hdr a.destTok (by simp [WViews, vtViewsTrail])).dataLen
+        (hdr a.dexVault (by simp [WViews, vtViewsTrail])).dataLen,
+      fun cs hm => callee_open_of_general h frame plain step allocated wire geom hm priv bytes⟩
+
+/-- Exact DEX bucket readback (totalCapital, totalInsurance, totalBuffer) after real linked Core Op 7. -/
+theorem dex_buckets_of_general {s P u v : SvmState} {a : Accs} {mkts : List AccountView}
+    {amount : UInt64} {fallback : VerifyCpiHandler} {reserve : Nat}
+    (h : GeneralOp7TrailHyps s a mkts amount)
+    (handler : s.cpiHandler =
+      calleeLinkedProgramCpiHandler (accKey s a.percProg) (coreDispatchAtSlot s.slot) fallback)
+    (budget : s.txDataAllocated ≤ MAX_TX_DATA_ALLOC)
+    (frame : MemStackOr s P (Wall a)) (plain : Plain s P) (step : StackStep s P 592)
+    (allocated : u.txDataAllocated = P.txDataAllocated)
+    (bytes : memReadBytes u.mem
+      ((VLTrail P a.dex a.vaultPfl a.vaultAuthPda a.destTok a.mint a.dexVault a.tokProg mkts).call.inv u).dataPtr
+      9 = [IxOp.withdrawCollateral] ++ u64ToLeBytes amount)
+    (dexPad : a.dex.dataPtr.toNat + DexOff.size.toNat + MAX_PERMITTED_DATA_INCREASE.toNat < 2 ^ 64)
+    (spec : CpiForwardSpec P u v
+      (VLTrail P a.dex a.vaultPfl a.vaultAuthPda a.destTok a.mint a.dexVault a.tokProg mkts).call
+      a.percProg ⟨P.stackSp - 1208 + 1120, 9⟩
+      (VLTrail P a.dex a.vaultPfl a.vaultAuthPda a.destTok a.mint a.dexVault a.tokProg mkts).entries
+      (WViews a mkts) reserve) :
+    v.readU64 (a.dex.dataPtr + DexOff.totalCapital) =
+      s.readU64 (a.dex.dataPtr + DexOff.totalCapital) - amount ∧
+    v.readU64 (a.dex.dataPtr + DexOff.totalInsurance) =
+      s.readU64 (a.dex.dataPtr + DexOff.totalInsurance) ∧
+    v.readU64 (a.dex.dataPtr + DexOff.totalBuffer) =
+      s.readU64 (a.dex.dataPtr + DexOff.totalBuffer) := by
+  obtain ⟨fb, hH, _, hOpen⟩ := stable_core_op7_of_general h fallback handler budget P frame plain step
+  obtain ⟨geom, _, hCallee⟩ := hOpen u allocated spec.wire bytes spec.ok.privileges
+  obtain ⟨raw, marshal⟩ := geom.marshal_exists
+  have facts := hCallee raw marshal
+  obtain ⟨t, dispatch, linked, _, _, _, _, _, _⟩ :=
+    linked_core_op7_trail_exists_at_slot fb geom marshal facts spec.ok.privileges
+  let inv := (VLTrail P a.dex a.vaultPfl a.vaultAuthPda a.destTok a.mint a.dexVault a.tokProg mkts).call.inv u
+  let cv := calleeView u inv
+  have rel : CalleeReloc h (inv := inv) geom marshal := calleeReloc_of_general h frame step spec.wire geom marshal
+  change TrailCpiTransport u inv (WViews a mkts) (accKey P a.percProg) at geom
+  change marshalCpiCalleeState (accKey P a.percProg) u.mem inv = some raw at marshal
+  have len : inv.infos.length = 7 + mkts.length := rel.len
+  have sizes := rel.sizes
+  obtain ⟨t', dispatch', _, cap, _, _, _, cFrame, _⟩ :=
+    core_withdraw_open_exists facts.collateral (calleeMarkets u inv) facts.fresh facts.room
+  have eqT : t' = t := by
+    have route : TypedChainComposition.route IxOp.withdrawCollateral ACC_MEM_LO =
+        Core.VaultOps.handleWithdrawCollateral ACC_MEM_LO := by
+      unfold TypedChainComposition.route
+      repeat (rw [ite_eq_right (by decide)])
+      simp only [beq_self_eq_true, ↓reduceIte]
+    have len1 : 1 ≤ (calleeIx u inv).len.toNat := by
+      change 1 ≤ inv.dataLen.toNat
+      rw [geom.ixLen]
       decide
-    · have sz : s.readU64 (a.dexVault + ABI.accDataLenOffset) = 165 := h.spl.vaultSz
-      rw [(hdr a.dexVault (by simp [WViews, vtViewsTrail])).dataLen, sz]
-      decide
+    rw [TypedChainComposition.dispatch_eq_route facts.parsed len1, facts.opcode, route, dispatch'] at dispatch
+    exact (SvmStep.ok.inj dispatch).2
+  subst t'
+  have proposalEq : proposal
+      (VLTrail P a.dex a.vaultPfl a.vaultAuthPda a.destTok a.mint a.dexVault a.tokProg mkts).call u =
+      commitCpiCalleeWritable u.mem inv t := by
+    have hCall := spec.ok.success
+    rw [spec.wire.handler, hH] at hCall
+    exact (Prod.mk.inj (hCall.symm.trans linked)).2
+  have serP : SerializedTrail P (WViews a mkts) :=
+    h.serialized.mem_frame frame (fun v hv => h.headerClear v (List.mem_cons_of_mem _ hv))
+  have hdrDex : HdrEq s P a.dex := rel.hdr a.dex (by simp [WViews, vtViewsTrail])
+  have dexLenP : P.readU64 (a.dex + ABI.accDataLenOffset) = DexOff.size := hdrDex.dataLen.trans h.dexLength
+  have dexWritable : cpiMetaAllowsWrite u.mem inv (inv.infos[0]'(by omega)) = true := by
+    have hMetas : decodeCpiMetas u.mem inv.metasPtr inv.metasLen.toNat =
+        expectedCpiMetasList (vtEntriesTrail a.dex a.vaultPfl a.vaultAuthPda a.destTok a.mint
+          a.dexVault a.tokProg mkts) := spec.wire.metas
+    exact meta_write_of_resolved geom spec.ok.privileges 0 (by omega)
+      (by rw [hMetas]
+          simp [vtEntriesTrail, vtEntries, expectedCpiMetasList])
+      (by simp only [hMetas]
+          rfl)
+      (by rw [(geom.shape 0 (by omega)).keyEq]
+          simp only [hMetas]
+          rfl)
+  have initDexWord (off : UInt64) (fit : off.toNat + 8 ≤ DexOff.size.toNat) :
+      ({ raw with slot := P.slot } : SvmState).readU64 ((cv 0).dataPtr + off) =
+        s.readU64 (a.dex.dataPtr + off) := by
+    simpa only [WViews, vtViewsTrail, List.cons_append, List.nil_append, List.getElem_cons_zero] using
+      rel.word 0 (by omega) off (by rw [sizes.1]
+                                    exact fit)
+  have bucketKept (off : UInt64) (hOff : off = DexOff.totalInsurance ∨ off = DexOff.totalBuffer) :
+      t.readU64 ((cv 0).dataPtr + off) = ({ raw with slot := P.slot } : SvmState).readU64 ((cv 0).dataPtr + off) := by
+    have bd0 : inAccMem (cv 0) (88 + DexOff.size.toNat) := by
+      simpa only [sizes.1] using rel.bounds 0 (by omega)
+    have fitOff : off.toNat + 8 ≤ DexOff.size.toNat := by
+      rcases hOff with rfl | rfl
+      all_goals decide
+    have dp := dataPtr_toNat_of_lt (a := cv 0) (by have := bd0.2
+                                                   omega)
+    have add := u64_add_toNat_noWrap (a := (cv 0).dataPtr) (b := off) (by have := bd0.2
+                                                                          omega)
+    have subDisj (j : Nat) (hj : j < inv.infos.length) (o : UInt64)
+        (fo : o.toNat + 8 ≤ (inv.infos[j]'hj).dataLen.toNat)
+        (sep : 0 ≠ j ∨ off.toNat + 8 ≤ o.toNat ∨ o.toNat + 8 ≤ off.toNat) :
+        spansDisjoint ((cv 0).dataPtr + off) 8 ((cv j).dataPtr + o) 8 := by
+      change spansDisjoint (cv 0 + 88 + off) 8 (cv j + 88 + o) 8
+      rw [UInt64.add_assoc, UInt64.add_assoc]
+      have hOf (k : UInt64) : (88 : UInt64) + k = UInt64.ofNat (88 + k.toNat) := by
+        rw [UInt64.ofNat_add, UInt64.ofNat_toNat]
+        rfl
+      rw [hOf off, hOf o]
+      exact rel.subDisjoint 0 j (by omega) hj (88 + off.toNat) 8 (88 + o.toNat) 8
+        (by rw [sizes.1]
+            omega) (by omega) (by rcases sep with hne | hl | hr
+                                  · exact Or.inl hne
+                                  · exact Or.inr (Or.inl (by omega))
+                                  · exact Or.inr (Or.inr (by omega)))
+    refine CpiBufAuto.readU64_outside_writes cFrame ⟨by have := bd0.1
+                                                        omega, by have := bd0.2
+                                                                  omega⟩ fun x hx writes => ?_
+    rcases writes with p | c | b | d | cr
+    · exact not_inSpan_of_spansDisjoint (subDisj 1 (by omega) PflOff.capital
+        (by rw [sizes.2.1]
+            decide) (Or.inl (by decide))) p hx
+    · exact not_inSpan_of_spansDisjoint (subDisj 0 (by omega) DexOff.totalCapital
+        (by rw [sizes.1]
+            decide) (Or.inr (by rcases hOff with rfl | rfl
+                                all_goals decide))) c hx
+    · exact not_inSpan_of_spansDisjoint (subDisj 0 (by omega) DexOff.vaultBalance
+        (by rw [sizes.1]
+            decide) (Or.inr (by rcases hOff with rfl | rfl
+                                all_goals decide))) b hx
+    · exact not_inSpan_of_spansDisjoint (subDisj 5 (by omega) 64
+        (by rw [sizes.2.2.2.2]
+            decide) (Or.inl (by decide))) d hx
+    · exact not_inSpan_of_spansDisjoint (subDisj 3 (by omega) 64
+        (by rw [sizes.2.2.1]
+            decide) (Or.inl (by decide))) cr hx
+  have readback (off : UInt64) (fit : off.toNat + 8 ≤ DexOff.size.toNat) :
+      v.readU64 (a.dex.dataPtr + off) = t.readU64 ((cv 0).dataPtr + off) := by
+    have committed := geom.committed_word (t := t) marshal 0 (by omega) dexWritable off (by
+      rw [sizes.1]
+      exact fit)
+    have wins : ∀ w ∈ WViews a mkts, AccWindow w := fun w hw =>
+      ⟨(serP.headers w hw).1, by have := (serP.headers w hw).2
+                                 omega⟩
+    obtain ⟨q, found⟩ := resolve_mem (WViews a mkts)
+      (VLTrail P a.dex a.vaultPfl a.vaultAuthPda a.destTok a.mint a.dexVault a.tokProg mkts).call.infosPtr
+      serP.unique (a := a.dex) (by simp [WViews, vtViewsTrail])
+    have result := spec.writeback_view_owned_u64 (Nat.le_trans step.2 h.room.2)
+      (wins _ (by simp [WViews, vtViewsTrail]))
+      ⟨h.program.1, by have := h.program.2
+                       omega⟩ wins
+      (i := 0) (w := 1) (sg := 0) (infoPtr := q) (off := off) rfl found (by decide)
+      (hdrDex.owner.trans (h.dexOwner.trans (rel.hdr a.percProg (by simp)).key.symm))
+      (dexLenP ▸ dexPad) (dexLenP ▸ fit)
+    rw [proposalEq] at result
+    exact result.trans (by simpa only [WViews, vtViewsTrail, List.cons_append, List.getElem_cons_zero] using committed)
+  exact ⟨(readback DexOff.totalCapital (by decide)).trans
+      (cap.trans (by rw [initDexWord DexOff.totalCapital (by decide)])),
+    (readback DexOff.totalInsurance (by decide)).trans
+      ((bucketKept DexOff.totalInsurance (Or.inl rfl)).trans (initDexWord DexOff.totalInsurance (by decide))),
+    (readback DexOff.totalBuffer (by decide)).trans
+      ((bucketKept DexOff.totalBuffer (Or.inr rfl)).trans (initDexWord DexOff.totalBuffer (by decide)))⟩
 
 open Percolator.PercolatorVault
 

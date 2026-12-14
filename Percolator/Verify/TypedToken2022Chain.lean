@@ -91,44 +91,45 @@ private theorem external_vault {w : TypedWorld} {c c' : AccountDb}
   · rw [scope.issuerExcluded] at permanent
     cases permanent.1
 
+private theorem token2022_ext_core {w : TypedWorld} {c c' : AccountDb} {ext : Pubkey}
+    (different : ext ≠ w.progId)
+    (runtime : AgaveExternalIxStep ext w.isOffCurve (fun k => k = w.vaultKey) w.allowedSigners c c')
+    (inv : TypedToken2022GlobalInvAt w.progId w.vaultKey c w.dexKey)
+    (vaultStep : ∀ vA, c.accts w.vaultKey = some vA → vA.isCollateralTokenFor splToken2022ProgId →
+      vA.splOwner = w.vaultKey → vA.splDelegateOpt = 0 →
+      ∃ vA', c'.accts w.vaultKey = some vA' ∧ vA'.isCollateralTokenFor splToken2022ProgId ∧
+        vA'.splMint = vA.splMint ∧ vA'.splOwner = vA.splOwner ∧
+        vA'.splDelegateOpt = vA.splDelegateOpt ∧ vA.splAmount.toNat ≤ vA'.splAmount.toNat) :
+    TypedToken2022GlobalInvAt w.progId w.vaultKey c' w.dexKey ∧ w.Frozen c c' := by
+  obtain ⟨dA, vA, hD, hDl, hVk, hBk, hV, hVi, hMint, hOwn, hDel, hBack, hMk, hPf⟩ := inv
+  obtain ⟨lamD, _, hD'⟩ := ProgramAgaveStep.externalTx_preserves_progOwned different runtime hD hDl.1
+  obtain ⟨vA', hV', hVi', hMint', hOwn', hDel', hAmt⟩ := vaultStep vA hV hVi hOwn hDel
+  have hmk : MAGIC_MARKET ≠ 0 := by decide
+  have hpf : MAGIC_PORTFOLIO ≠ 0 := by decide
+  refine ⟨⟨{ dA with lamports := lamD }, vA', hD', hDl, hVk, hBk, hV', hVi',
+    hMint'.trans hMint, hOwn'.trans hOwn, hDel'.trans hDel, Nat.le_trans hBack hAmt,
+    fun k a2 h2 hl hd => by
+      obtain ⟨a1, _, h1, _, rfl⟩ := ext_backtrack different runtime h2 hl.1 (fun h => hmk (hl.2.2.symm.trans h))
+      exact hMk k a1 h1 hl hd,
+    fun k a2 h2 hl hd => by
+      obtain ⟨a1, _, h1, _, rfl⟩ := ext_backtrack different runtime h2 hl.1 (fun h => hpf (hl.2.2.symm.trans h))
+      exact hPf k a1 h1 hl hd⟩,
+    ⟨fun _ h _ => Option.some.inj (hD.symm.trans h) ▸ ⟨_, hD', hDl, rfl, rfl⟩,
+     fun k a h hl hd => let ⟨_, _, h'⟩ := ProgramAgaveStep.externalTx_preserves_progOwned different runtime h hl.1
+       ⟨_, h', Or.inl ⟨hl, hd, rfl⟩⟩,
+     fun k a h hr => let ⟨_, _, h'⟩ := ProgramAgaveStep.externalTx_preserves_progOwned different runtime h hr.1
+       ⟨_, h', hr⟩⟩⟩
+
 /-- Scoped issuer steps preserve backing even when the token account changes frozen state.
     This theorem makes no withdrawal liveness claim. -/
 theorem token2022_external_preserves_globalInv {w : TypedWorld} {c c' : AccountDb}
     (scope : Token2022ExternalScope w c c')
     (inv : TypedToken2022GlobalInvAt w.progId w.vaultKey c w.dexKey) :
-    TypedToken2022GlobalInvAt w.progId w.vaultKey c' w.dexKey ∧ w.Frozen c c' := by
-  obtain ⟨dA, vA, hD, hDl, hVk, hBk, hV, hVi, hMint, hOwn, hDel, hBack, hMk, hPf⟩ := inv
-  have different : splToken2022ProgId ≠ w.progId := w.hProgNe2022.symm
-  obtain ⟨lamD, _, hD'⟩ :=
-    ProgramAgaveStep.externalTx_preserves_progOwned different scope.runtime hD hDl.1
-  obtain ⟨vA', hV', hVi', hMint', hOwn', hDel', _, hAmt⟩ :=
-    external_vault scope hV ((isCollateralTokenFor_2022_iff vA).mp hVi) hOwn hDel
-  have hmk : MAGIC_MARKET ≠ 0 := by decide
-  have hpf : MAGIC_PORTFOLIO ≠ 0 := by decide
-  refine ⟨⟨{ dA with lamports := lamD }, vA', hD', hDl, hVk, hBk, hV',
-    (isCollateralTokenFor_2022_iff vA').mpr hVi', hMint'.trans hMint,
-    hOwn'.trans hOwn, hDel'.trans hDel, Nat.le_trans hBack hAmt, ?_, ?_⟩, ?_⟩
-  · intro k a2 h2 hl hd
-    obtain ⟨a1, _, h1, _, rfl⟩ :=
-      ext_backtrack different scope.runtime h2 hl.1 (fun h => hmk (hl.2.2.symm.trans h))
-    exact hMk k a1 h1 hl hd
-  · intro k a2 h2 hl hd
-    obtain ⟨a1, _, h1, _, rfl⟩ :=
-      ext_backtrack different scope.runtime h2 hl.1 (fun h => hpf (hl.2.2.symm.trans h))
-    exact hPf k a1 h1 hl hd
-  · refine ⟨?_, ?_, ?_⟩
-    · intro dA2 h hl
-      rw [hD] at h
-      cases h
-      exact ⟨_, hD', hDl, rfl, rfl⟩
-    · intro k a h hl hd
-      obtain ⟨_, _, h'⟩ :=
-        ProgramAgaveStep.externalTx_preserves_progOwned different scope.runtime h hl.1
-      exact ⟨_, h', Or.inl ⟨hl, hd, rfl⟩⟩
-    · intro k a h hr
-      obtain ⟨_, _, h'⟩ :=
-        ProgramAgaveStep.externalTx_preserves_progOwned different scope.runtime h hr.1
-      exact ⟨_, h', hr⟩
+    TypedToken2022GlobalInvAt w.progId w.vaultKey c' w.dexKey ∧ w.Frozen c c' :=
+  token2022_ext_core w.hProgNe2022.symm scope.runtime inv fun vA hV hVi hOwn hDel =>
+    let ⟨vA', hV', hVi', hMint', hOwn', hDel', _, hAmt⟩ :=
+      external_vault scope hV ((isCollateralTokenFor_2022_iff vA).mp hVi) hOwn hDel
+    ⟨vA', hV', (isCollateralTokenFor_2022_iff vA').mpr hVi', hMint', hOwn', hDel', hAmt⟩
 
 /-- Other external programs keep Token-2022 custody through the Agave owner rule. -/
 theorem token2022_foreign_preserves_globalInv {w : TypedWorld} {c c' : AccountDb} {ext : Pubkey}
@@ -136,38 +137,11 @@ theorem token2022_foreign_preserves_globalInv {w : TypedWorld} {c c' : AccountDb
     (runtime : AgaveExternalIxStep ext w.isOffCurve
       (fun k => k = w.vaultKey) w.allowedSigners c c')
     (inv : TypedToken2022GlobalInvAt w.progId w.vaultKey c w.dexKey) :
-    TypedToken2022GlobalInvAt w.progId w.vaultKey c' w.dexKey ∧ w.Frozen c c' := by
-  obtain ⟨dA, vA, hD, hDl, hVk, hBk, hV, hVi, hMint, hOwn, hDel, hBack, hMk, hPf⟩ := inv
-  obtain ⟨lamD, _, hD'⟩ :=
-    ProgramAgaveStep.externalTx_preserves_progOwned different runtime hD hDl.1
-  have tokenOwner := ((isCollateralTokenFor_2022_iff vA).mp hVi).1
-  obtain ⟨lamV, _, hV'⟩ := runtime.ownerRule w.vaultKey vA hV
-    (fun own => notToken2022 (own.symm.trans tokenOwner))
-  have hmk : MAGIC_MARKET ≠ 0 := by decide
-  have hpf : MAGIC_PORTFOLIO ≠ 0 := by decide
-  refine ⟨⟨{dA with lamports := lamD}, {vA with lamports := lamV},
-    hD', hDl, hVk, hBk, hV', hVi, hMint, hOwn, hDel, hBack, ?_, ?_⟩, ?_⟩
-  · intro k a2 h2 hl hd
-    obtain ⟨a1, _, h1, _, rfl⟩ :=
-      ext_backtrack different runtime h2 hl.1 (fun h => hmk (hl.2.2.symm.trans h))
-    exact hMk k a1 h1 hl hd
-  · intro k a2 h2 hl hd
-    obtain ⟨a1, _, h1, _, rfl⟩ :=
-      ext_backtrack different runtime h2 hl.1 (fun h => hpf (hl.2.2.symm.trans h))
-    exact hPf k a1 h1 hl hd
-  · refine ⟨?_, ?_, ?_⟩
-    · intro dA2 h hl
-      rw [hD] at h
-      cases h
-      exact ⟨_, hD', hDl, rfl, rfl⟩
-    · intro k a h hl hd
-      obtain ⟨_, _, h'⟩ :=
-        ProgramAgaveStep.externalTx_preserves_progOwned different runtime h hl.1
-      exact ⟨_, h', Or.inl ⟨hl, hd, rfl⟩⟩
-    · intro k a h hr
-      obtain ⟨_, _, h'⟩ :=
-        ProgramAgaveStep.externalTx_preserves_progOwned different runtime h hr.1
-      exact ⟨_, h', hr⟩
+    TypedToken2022GlobalInvAt w.progId w.vaultKey c' w.dexKey ∧ w.Frozen c c' :=
+  token2022_ext_core different runtime inv fun vA hV hVi _ _ =>
+    let ⟨lamV, _, hV'⟩ := runtime.ownerRule w.vaultKey vA hV
+      (fun own => notToken2022 (own.symm.trans ((isCollateralTokenFor_2022_iff vA).mp hVi).1))
+    ⟨{ vA with lamports := lamV }, hV', hVi, rfl, rfl, rfl, Nat.le_refl _⟩
 
 /-- Account-preserving steps may advance the slot without changing custody or program records. -/
 theorem token2022_accts_eq_preserves_globalInv {w : TypedWorld} {c c' : AccountDb}
@@ -232,6 +206,22 @@ private theorem zero_legs_sum (a : ChainAcct)
   have inactive : (legOf a j).active = 0 := (congrArg Leg.active eq).trans zeroLeg_active
   simp only [inactive, ↓reduceIte]
 
+/-- Different record sizes separate a local update from the tracked DEX and Token-2022 vault. -/
+private theorem token2022_sized_local_preserves_globalInv {w : TypedWorld} {c c' : AccountDb}
+    {key : Pubkey} {old : ChainAcct} (found : c.accts key = some old)
+    (notDex : old.data.size ≠ Dex.size.toNat) (notVault : old.data.size ≠ 165)
+    (keep : ∀ k, k ≠ key → c'.accts k = c.accts k)
+    (dirty : TypedVaultWire.DirtyOK w c c' key)
+    (inv : TypedToken2022GlobalInvAt w.progId w.vaultKey c w.dexKey) :
+    TypedToken2022GlobalInvAt w.progId w.vaultKey c' w.dexKey ∧ w.Frozen c c' := by
+  obtain ⟨d, v, hd, typed, _, _, hv, token, _⟩ := id inv
+  have separate (k : Pubkey) (a : ChainAcct) (ha : c.accts k = some a)
+      (different : old.data.size ≠ a.data.size) : key ≠ k := fun eq =>
+    different (congrArg (fun a : ChainAcct => a.data.size) (Option.some.inj ((eq ▸ found).symm.trans ha)))
+  exact token2022_local_preserves_globalInv
+    (separate _ _ hd (typed.2.1 ▸ notDex))
+    (separate _ _ hv (((isCollateralTokenFor_2022_iff v).mp token).2.1 ▸ notVault)) keep dirty inv
+
 private theorem initPortfolio_default_preserves_globalInv {w : TypedWorld} {c : AccountDb}
     {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {post : SvmState}
     (bounds : AgaveTxBounds c metas signers ix)
@@ -243,24 +233,14 @@ private theorem initPortfolio_default_preserves_globalInv {w : TypedWorld} {c : 
       w.Frozen c (commitTx c metas signers post) := by
   obtain ⟨b, _, ⟨a, found, _, size, header, legs⟩, keep⟩ := (TypedSimpleSpecs.initPortfolio_effect bounds run).1
   obtain ⟨old, oldFound, oldSize, oldMagic, _⟩ := (TypedSimpleSpecs.initPortfolio_effect bounds run).2 b
-  have separate (k : Pubkey) (record : ChainAcct) (lookup : c.accts k = some record)
-      (different : old.data.size ≠ record.data.size) : b.pflKey ≠ k := by
-    intro eq
-    have same := Option.some.inj ((eq ▸ oldFound).symm.trans lookup)
-    exact different (congrArg (fun a : ChainAcct => a.data.size) same)
-  obtain ⟨d, v, hd, typed, _, _, hv, token, _⟩ := id inv
-  have differentDex := separate w.dexKey d hd (oldSize ▸ typed.2.1 ▸ by decide)
-  have tokenSize := ((isCollateralTokenFor_2022_iff v).mp token).2.1
-  have differentVault := separate w.vaultKey v hv (oldSize ▸ tokenSize ▸ by decide)
-  apply token2022_local_preserves_globalInv differentDex differentVault
+  apply token2022_sized_local_preserves_globalInv oldFound (oldSize ▸ by decide) (oldSize ▸ by decide)
     (fun k different => keep k different (present k)) ?_ inv
   refine TypedVaultWire.DirtyOK.of_lookups oldFound found
     (fun hm => (TypedVaultWire.not_mkt size (by decide) hm).elim) (fun _ _ => ?_)
     (fun hm => (TypedVaultWire.not_mkt oldSize (by decide) hm).elim)
     (fun hr => (TypedVaultWire.not_retired oldMagic (by decide) hr).elim)
-  unfold PflMmExact pflOf
-  refine Eq.trans ?_ (zero_legs_sum a legs).symm
-  exact congrArg UInt64.toNat ((congrArg PortfolioHeader.totalLockedMm header).trans (by rfl))
+  exact (congrArg UInt64.toNat ((congrArg PortfolioHeader.totalLockedMm header).trans rfl)).trans
+    (zero_legs_sum a legs).symm
 
 /-- Successful Core portfolio initialization, including its committed zero-leg invariant. -/
 theorem token2022_initPortfolio_preserves_globalInv {w : TypedWorld} {c : AccountDb}
@@ -276,24 +256,6 @@ theorem token2022_initPortfolio_preserves_globalInv {w : TypedWorld} {c : Accoun
   obtain ⟨t, run, committed⟩ := TypedSimpleWire.simple_default_run (by simp) run
   rw [← committed]
   exact initPortfolio_default_preserves_globalInv bounds present run inv
-
-/-- Different record sizes separate a local update from the tracked DEX and Token-2022 vault. -/
-private theorem token2022_sized_local_preserves_globalInv {w : TypedWorld} {c c' : AccountDb}
-    {key : Pubkey} {old : ChainAcct} (found : c.accts key = some old)
-    (notDex : old.data.size ≠ Dex.size.toNat) (notVault : old.data.size ≠ 165)
-    (keep : ∀ k, k ≠ key → c'.accts k = c.accts k)
-    (dirty : TypedVaultWire.DirtyOK w c c' key)
-    (inv : TypedToken2022GlobalInvAt w.progId w.vaultKey c w.dexKey) :
-    TypedToken2022GlobalInvAt w.progId w.vaultKey c' w.dexKey ∧ w.Frozen c c' := by
-  obtain ⟨d, v, hd, typed, _, _, hv, token, _⟩ := id inv
-  have separate (k : Pubkey) (a : ChainAcct) (ha : c.accts k = some a)
-      (different : old.data.size ≠ a.data.size) : key ≠ k := by
-    intro eq
-    have same := Option.some.inj ((eq ▸ found).symm.trans ha)
-    exact different (congrArg (fun a : ChainAcct => a.data.size) same)
-  exact token2022_local_preserves_globalInv
-    (separate _ _ hd (typed.2.1 ▸ notDex))
-    (separate _ _ hv (((isCollateralTokenFor_2022_iff v).mp token).2.1 ▸ notVault)) keep dirty inv
 
 /-- Permissionless wind-down preserves Token-2022 custody and every tracked record invariant. -/
 theorem token2022_startWindDown_preserves_globalInv {w : TypedWorld} {c : AccountDb}
@@ -900,25 +862,23 @@ private theorem transfer_tracked {α : Type} {codec : TypedStructCodec α}
     refine stepFacts_core inv (fun k => k = b.key 0 ∨ k = b.key 1 ∨ k = b.key src ∨ k = b.key dst)
       (fun k a nk ha => records.others k a (by simp_all) (by simp_all) (by simp_all) (by simp_all) ha)
       (fun k nk hn => records.othersNone k (by simp_all) (by simp_all) (by simp_all) (by simp_all) hn) ?_ ?_
-    · have tokenSlot (i : Fin 7) (hi : i = src ∨ i = dst) :
-          DirtyOK w c (commitTx c metas signers post) (b.key i) := by
-        rcases hi with rfl | rfl
-        · obtain ⟨a, found, owner, size, _, _, _, _, _, _, magic⟩ := tokens.srcCommit
-          exact DirtyOK.sized (token_slot_present tokens.srcSize) found
-            (tokens.srcSize ▸ by decide) (size ▸ by decide) (size ▸ by decide)
-            (fun retired => ⟨owner.trans retired.1, size ▸ by decide, magic.trans retired.2.2⟩)
-        · obtain ⟨a, found, owner, size, _, _, _, _, _, _, magic⟩ := tokens.dstCommit
-          exact DirtyOK.sized (token_slot_present tokens.dstSize) found
-            (tokens.dstSize ▸ by decide) (size ▸ by decide) (size ▸ by decide)
-            (fun retired => ⟨owner.trans retired.1, size ▸ by decide, magic.trans retired.2.2⟩)
+    · have tokenSlot (i : Fin 7) (sz : (bExact.acct i).data.size = 165)
+          {a : ChainAcct} (found : (commitTx c metas signers post).accts (bExact.key i) = some a)
+          (owner : a.owner = (bExact.acct i).owner) (size : a.data.size = 165)
+          (magic : byteArrayReadU32 a.data 0 = byteArrayReadU32 (bExact.acct i).data 0) :
+          DirtyOK w c (commitTx c metas signers post) (b.key i) :=
+        DirtyOK.sized (token_slot_present sz) found (sz ▸ by decide) (size ▸ by decide) (size ▸ by decide)
+          (fun retired => ⟨owner.trans retired.1, size ▸ by decide, magic.trans retired.2.2⟩)
       rintro k (rfl | rfl | rfl | rfl)
       · obtain ⟨a, found, _, size, _⟩ := records.dexCommit
         exact DirtyOK.sized pre.dexPresent found (pre.dexSize ▸ by decide)
           (size.trans pre.dexSize ▸ by decide) (size.trans pre.dexSize ▸ by decide)
           (fun retired => (not_retired pre.dexMagic (by decide) retired).elim)
       · exact state
-      · exact tokenSlot src (Or.inl rfl)
-      · exact tokenSlot dst (Or.inr rfl)
+      · obtain ⟨_, found, owner, size, _, _, _, _, _, _, magic⟩ := tokens.srcCommit
+        exact tokenSlot src tokens.srcSize found owner size magic
+      · obtain ⟨_, found, owner, size, _, _, _, _, _, _, magic⟩ := tokens.dstCommit
+        exact tokenSlot dst tokens.dstSize found owner size magic
     · intro d v hd hv typed vault buckets token mintKey owner delegate backing
       have dEq : b.acct 0 = d := TypedSimpleWire.acct_eq b (tracked.symm ▸ hd)
       obtain ⟨d', foundD, ownerD, sizeD, readD⟩ := records.dexCommit
@@ -974,6 +934,61 @@ private theorem transfer_tracked {α : Type} {codec : TypedStructCodec α}
         simp only [outflow, Bool.true_eq_false] at noOutflow
   exact ⟨facts.1, facts.2.1⟩
 
+private theorem vault_pfl_dirty {w : TypedWorld} {c : AccountDb} {metas : List TxAccMeta}
+    {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler} {post : SvmState}
+    {b : Slots c metas signers ix w.progId}
+    {src dst mint : Fin 7} {amount : UInt64} {du : Dex → Dex} {au : PortfolioHeader → PortfolioHeader}
+    (inv : Inv w c)
+    (pre : PreGen (svm_codec PortfolioHeader) b portfolioLayout.totalSize MAGIC_PORTFOLIO)
+    (records : PostGen (svm_codec PortfolioHeader) b src dst mint amount du au hCpi post)
+    (hDex : ∀ p, (au p).dex = p.dex)
+    (hMm : ∀ p, (au p).totalLockedMm = p.totalLockedMm)
+    (hLegs : ∃ a, (commitTx c metas signers post).accts (b.key 1) = some a ∧
+      ∀ j, j < 8 → legOf a j = legOf (b.acct 1) j) :
+    DirtyOK w c (commitTx c metas signers post) (b.key 1) := by
+  obtain ⟨a, lookup, legs⟩ := hLegs
+  obtain ⟨_, lookup', _, size, read⟩ := records.stateCommit
+  cases lookup.symm.trans lookup'
+  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, portfolios⟩ := id inv
+  refine DirtyOK.of_lookups pre.stPresent lookup (fun hm => (not_mkt (size.trans pre.stSize) (by decide) hm).elim)
+    (fun _ link => ?_) (fun hm => (not_mkt pre.stSize (by decide) hm).elim)
+    (fun hr => (not_retired pre.stMagic (by decide) hr).elim)
+  have hRead : pflOf a = au (pflOf (b.acct 1)) := read
+  have exactPre := portfolios (b.key 1) (b.acct 1) pre.stPresent
+    ⟨pre.stOwner, pre.stSize, pre.stMagic⟩ ((hDex _).symm.trans ((congrArg PortfolioHeader.dex hRead).symm.trans link))
+  unfold PflMmExact TypedChainComposition.legSum at exactPre ⊢
+  rw [hRead, hMm, exactPre]
+  exact congrArg List.sum (List.map_congr_left fun j hj =>
+    by rw [show legOf a j = legOf (b.acct 1) j from legs j (List.mem_range.mp hj)])
+
+private theorem vault_mkt_dirty {w : TypedWorld} {c : AccountDb} {metas : List TxAccMeta}
+    {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler} {post : SvmState}
+    {b : Slots c metas signers ix w.progId}
+    {src dst mint : Fin 7} {amount : UInt64} {du : Dex → Dex} {au : Market → Market}
+    (inv : Inv w c)
+    (pre : PreGen (svm_codec Market) b Market.size MAGIC_MARKET)
+    (records : PostGen (svm_codec Market) b src dst mint amount du au hCpi post)
+    (hInvU : ∀ m, MktGlobalInv m → MktGlobalInv (au m))
+    (hMagU : ∀ m, (au m).magic = m.magic)
+    (hDexU : ∀ m, (au m).dex = m.dex)
+    (hFrzU : ∀ m, mktFrozenFields (au m) = mktFrozenFields m) :
+    DirtyOK w c (commitTx c metas signers post) (b.key 1) := by
+  obtain ⟨a, lookup, owner, size, read⟩ := records.stateCommit
+  have old : IsMktAcct w.progId (b.acct 1) := ⟨pre.stOwner, pre.stSize, pre.stMagic⟩
+  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, markets, _⟩ := id inv
+  have hRead : mktOf a = au (mktOf (b.acct 1)) := read
+  refine DirtyOK.of_lookups pre.stPresent lookup (fun _ key => ?_)
+    (fun hp => (not_pfl (size.trans pre.stSize) (by decide) hp).elim)
+    (fun _ key => Or.inl ⟨⟨owner.trans pre.stOwner, size.trans pre.stSize, ?_⟩, ?_, ?_⟩)
+    (fun hr => (not_retired pre.stMagic (by decide) hr).elim)
+  · rw [hRead] at key ⊢
+    exact hInvU _ (markets _ _ pre.stPresent old ((hDexU _).symm.trans key))
+  · rw [hRead, hMagU]
+    exact pre.stMagic
+  · rw [hRead, hDexU]
+    exact key
+  · rw [hRead, hFrzU]
+
 /-- Seven executed vault handlers lift audited exact Token-2022 transfers to the chain invariant. -/
 theorem vault {w : TypedWorld} {c : AccountDb} {o : LiveOp}
     {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
@@ -993,160 +1008,59 @@ theorem vault {w : TypedWorld} {c : AccountDb} {o : LiveOp}
   case depositCollateral =>
     obtain ⟨exactBundle, _, exactPost⟩ :=
       TypedToken2022Ops.handleDepositCollateral_token2022_exact bounds policy w.hProgNe2022 run
-    have tokens := exactPost (scope.inputs exactBundle)
-    obtain ⟨b, auth, _, _, source, pre, ⟨records, _⟩, ⟨a, lookup, legs⟩⟩ :=
+    obtain ⟨b, auth, _, _, _, pre, ⟨records, _⟩, legs⟩ :=
       TypedVaultSpecs.handleDepositCollateral_complete bounds policy.toAgave w.hProgNe2022 run
-    let update (p : PortfolioHeader) := {p with capital := p.capital + byteArrayReadU64 ix 1}
-    apply transfer_tracked (o := .depositCollateral) inv (scope.tracked b) pre records tokens
-      (.deposit auth (fun _ => rfl))
-    obtain ⟨_, lookup', _, size, read⟩ := records.stateCommit
-    cases lookup.symm.trans lookup'
-    obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, portfolios⟩ := id inv
-    refine DirtyOK.of_lookups pre.stPresent lookup (fun hm => (not_mkt (size.trans pre.stSize) (by decide) hm).elim)
-      (fun _ link => ?_) (fun hm => (not_mkt pre.stSize (by decide) hm).elim)
-      (fun hr => (not_retired pre.stMagic (by decide) hr).elim)
-    have exactPre := portfolios (b.key 1) (b.acct 1) pre.stPresent
-      ⟨pre.stOwner, pre.stSize, pre.stMagic⟩ ((congrArg PortfolioHeader.dex read).symm.trans link)
-    unfold PflMmExact TypedChainComposition.legSum at exactPre ⊢
-    rw [show pflOf a = update (pflOf (b.acct 1)) from read, exactPre]
-    exact congrArg List.sum (List.map_congr_left fun j hj =>
-      by rw [show legOf a j = legOf (b.acct 1) j from legs j (List.mem_range.mp hj)])
+    exact transfer_tracked (o := .depositCollateral) inv (scope.tracked b) pre records
+      (exactPost (scope.inputs exactBundle)) (.deposit auth (fun _ => rfl))
+      (vault_pfl_dirty inv pre records (fun _ => rfl) (fun _ => rfl) legs)
   case withdrawCollateral =>
     obtain ⟨exactBundle, _, exactPost⟩ :=
       TypedToken2022Ops.handleWithdrawCollateral_token2022_exact bounds policy w.hProgNe2022 run
-    have tokens := exactPost (scope.inputs exactBundle)
-    obtain ⟨b, auth, _, _, seed, funded, pre, ⟨records, _⟩, ⟨a, lookup, legs⟩, _⟩ :=
+    obtain ⟨b, auth, _, _, _, funded, pre, ⟨records, _⟩, legs, _⟩ :=
       TypedVaultSpecs.handleWithdrawCollateral_complete bounds policy.toAgave w.hProgNe2022 run
-    let update (p : PortfolioHeader) := {p with capital := p.capital - byteArrayReadU64 ix 1}
-    apply transfer_tracked (o := .withdrawCollateral) inv (scope.tracked b) pre records tokens
-      (.withdraw auth funded rfl (fun _ => rfl))
-    obtain ⟨_, lookup', _, size, read⟩ := records.stateCommit
-    cases lookup.symm.trans lookup'
-    obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, portfolios⟩ := id inv
-    refine DirtyOK.of_lookups pre.stPresent lookup (fun hm => (not_mkt (size.trans pre.stSize) (by decide) hm).elim)
-      (fun _ link => ?_) (fun hm => (not_mkt pre.stSize (by decide) hm).elim)
-      (fun hr => (not_retired pre.stMagic (by decide) hr).elim)
-    have exactPre := portfolios (b.key 1) (b.acct 1) pre.stPresent
-      ⟨pre.stOwner, pre.stSize, pre.stMagic⟩ ((congrArg PortfolioHeader.dex read).symm.trans link)
-    unfold PflMmExact TypedChainComposition.legSum at exactPre ⊢
-    rw [show pflOf a = update (pflOf (b.acct 1)) from read, exactPre]
-    exact congrArg List.sum (List.map_congr_left fun j hj =>
-      by rw [show legOf a j = legOf (b.acct 1) j from legs j (List.mem_range.mp hj)])
+    exact transfer_tracked (o := .withdrawCollateral) inv (scope.tracked b) pre records
+      (exactPost (scope.inputs exactBundle)) (.withdraw auth funded rfl (fun _ => rfl))
+      (vault_pfl_dirty inv pre records (fun _ => rfl) (fun _ => rfl) legs)
   case depositInsurance =>
     obtain ⟨exactBundle, _, exactPost⟩ :=
       TypedToken2022Ops.handleDepositInsurance_token2022_exact bounds policy w.hProgNe2022 run
-    have tokens := exactPost (scope.inputs exactBundle)
-    obtain ⟨b, auth, _, _, _, source, pre, records, _⟩ :=
+    obtain ⟨b, auth, _, _, _, _, pre, records, _⟩ :=
       TypedVaultSpecs.handleDepositInsurance_gen_noWrap bounds policy.toAgave w.hProgNe2022 run
-    apply transfer_tracked (o := .depositInsurance) inv (scope.tracked b) pre records tokens
-      (.deposit auth (fun _ => rfl))
-    obtain ⟨a, lookup, owner, size, read⟩ := records.stateCommit
-    have old : IsMktAcct w.progId (b.acct 1) := ⟨pre.stOwner, pre.stSize, pre.stMagic⟩
-    obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, markets, _⟩ := id inv
-    refine DirtyOK.of_lookups pre.stPresent lookup (fun _ key => ?_)
-      (fun hp => (not_pfl (size.trans pre.stSize) (by decide) hp).elim)
-      (fun _ key => Or.inl ⟨⟨owner.trans pre.stOwner, size.trans pre.stSize, ?_⟩, ?_, ?_⟩)
-      (fun hr => (not_retired pre.stMagic (by decide) hr).elim)
-    · rw [show mktOf a = _ from read] at key ⊢
-      exact markets _ _ pre.stPresent old key
-    · rw [show mktOf a = _ from read]
-      exact pre.stMagic
-    · rw [show mktOf a = _ from read]
-      exact key
-    · rw [show mktOf a = _ from read]
-      rfl
+    exact transfer_tracked (o := .depositInsurance) inv (scope.tracked b) pre records
+      (exactPost (scope.inputs exactBundle)) (.deposit auth (fun _ => rfl))
+      (vault_mkt_dirty inv pre records (fun _ h => h) (fun _ => rfl) (fun _ => rfl) (fun _ => rfl))
   case withdrawInsurance =>
     obtain ⟨exactBundle, _, exactPost⟩ :=
       TypedToken2022Ops.handleWithdrawInsurance_token2022_exact bounds policy w.hProgNe2022 run
-    have tokens := exactPost (scope.inputs exactBundle)
-    obtain ⟨b, auth, _, _, _, _, _, seed, funded, pre, records⟩ :=
+    obtain ⟨b, auth, _, _, _, _, _, _, funded, pre, records⟩ :=
       TypedVaultSpecs.handleWithdrawInsurance_gen bounds policy.toAgave w.hProgNe2022 run
-    apply transfer_tracked (o := .withdrawInsurance) inv (scope.tracked b) pre records tokens
-      (.withdraw auth funded rfl (fun _ => rfl))
-    obtain ⟨a, lookup, owner, size, read⟩ := records.stateCommit
-    have old : IsMktAcct w.progId (b.acct 1) := ⟨pre.stOwner, pre.stSize, pre.stMagic⟩
-    obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, markets, _⟩ := id inv
-    refine DirtyOK.of_lookups pre.stPresent lookup (fun _ key => ?_)
-      (fun hp => (not_pfl (size.trans pre.stSize) (by decide) hp).elim)
-      (fun _ key => Or.inl ⟨⟨owner.trans pre.stOwner, size.trans pre.stSize, ?_⟩, ?_, ?_⟩)
-      (fun hr => (not_retired pre.stMagic (by decide) hr).elim)
-    · rw [show mktOf a = _ from read] at key ⊢
-      exact markets _ _ pre.stPresent old key
-    · rw [show mktOf a = _ from read]
-      exact pre.stMagic
-    · rw [show mktOf a = _ from read]
-      exact key
-    · rw [show mktOf a = _ from read]
-      rfl
+    exact transfer_tracked (o := .withdrawInsurance) inv (scope.tracked b) pre records
+      (exactPost (scope.inputs exactBundle)) (.withdraw auth funded rfl (fun _ => rfl))
+      (vault_mkt_dirty inv pre records (fun _ h => h) (fun _ => rfl) (fun _ => rfl) (fun _ => rfl))
   case depositBuffer =>
     obtain ⟨exactBundle, _, exactPost⟩ :=
       TypedToken2022Ops.handleDepositBuffer_token2022_exact bounds policy w.hProgNe2022 run
-    have tokens := exactPost (scope.inputs exactBundle)
-    obtain ⟨b, auth, _, _, _, source, pre, records⟩ :=
+    obtain ⟨b, auth, _, _, _, _, pre, records⟩ :=
       TypedVaultSpecs.handleDepositBuffer_gen bounds policy.toAgave w.hProgNe2022 run
-    apply transfer_tracked (o := .depositBuffer) inv (scope.tracked b) pre records tokens
-      (.deposit auth (fun _ => rfl))
-    obtain ⟨a, lookup, owner, size, read⟩ := records.stateCommit
-    have old : IsMktAcct w.progId (b.acct 1) := ⟨pre.stOwner, pre.stSize, pre.stMagic⟩
-    obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, markets, _⟩ := id inv
-    refine DirtyOK.of_lookups pre.stPresent lookup (fun _ key => ?_)
-      (fun hp => (not_pfl (size.trans pre.stSize) (by decide) hp).elim)
-      (fun _ key => Or.inl ⟨⟨owner.trans pre.stOwner, size.trans pre.stSize, ?_⟩, ?_, ?_⟩)
-      (fun hr => (not_retired pre.stMagic (by decide) hr).elim)
-    · rw [show mktOf a = _ from read] at key ⊢
-      exact markets _ _ pre.stPresent old key
-    · rw [show mktOf a = _ from read]
-      exact pre.stMagic
-    · rw [show mktOf a = _ from read]
-      exact key
-    · rw [show mktOf a = _ from read]
-      rfl
+    exact transfer_tracked (o := .depositBuffer) inv (scope.tracked b) pre records
+      (exactPost (scope.inputs exactBundle)) (.deposit auth (fun _ => rfl))
+      (vault_mkt_dirty inv pre records (fun _ h => h) (fun _ => rfl) (fun _ => rfl) (fun _ => rfl))
   case withdrawBuffer =>
     obtain ⟨exactBundle, _, exactPost⟩ :=
       TypedToken2022Ops.handleWithdrawBuffer_token2022_exact bounds policy w.hProgNe2022 run
-    have tokens := exactPost (scope.inputs exactBundle)
-    obtain ⟨b, auth, _, _, _, _, _, seed, funded, pre, records⟩ :=
+    obtain ⟨b, auth, _, _, _, _, _, _, funded, pre, records⟩ :=
       TypedVaultSpecs.handleWithdrawBuffer_gen bounds policy.toAgave w.hProgNe2022 run
-    apply transfer_tracked (o := .withdrawBuffer) inv (scope.tracked b) pre records tokens
-      (.withdraw auth funded rfl (fun _ => rfl))
-    obtain ⟨a, lookup, owner, size, read⟩ := records.stateCommit
-    have old : IsMktAcct w.progId (b.acct 1) := ⟨pre.stOwner, pre.stSize, pre.stMagic⟩
-    obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, markets, _⟩ := id inv
-    refine DirtyOK.of_lookups pre.stPresent lookup (fun _ key => ?_)
-      (fun hp => (not_pfl (size.trans pre.stSize) (by decide) hp).elim)
-      (fun _ key => Or.inl ⟨⟨owner.trans pre.stOwner, size.trans pre.stSize, ?_⟩, ?_, ?_⟩)
-      (fun hr => (not_retired pre.stMagic (by decide) hr).elim)
-    · rw [show mktOf a = _ from read] at key ⊢
-      exact markets _ _ pre.stPresent old key
-    · rw [show mktOf a = _ from read]
-      exact pre.stMagic
-    · rw [show mktOf a = _ from read]
-      exact key
-    · rw [show mktOf a = _ from read]
-      rfl
+    exact transfer_tracked (o := .withdrawBuffer) inv (scope.tracked b) pre records
+      (exactPost (scope.inputs exactBundle)) (.withdraw auth funded rfl (fun _ => rfl))
+      (vault_mkt_dirty inv pre records (fun _ h => h) (fun _ => rfl) (fun _ => rfl) (fun _ => rfl))
   case claimReward =>
     obtain ⟨exactBundle, _, exactPost⟩ :=
       TypedToken2022Ops.handleClaimReward_token2022_exact bounds policy w.hProgNe2022 run
-    have tokens := exactPost (scope.inputs exactBundle)
-    obtain ⟨b, auth, _, _, _, _, _, seed, funded, pre, ⟨records, _⟩⟩ :=
+    obtain ⟨b, auth, _, _, _, _, _, _, funded, pre, ⟨records, _⟩⟩ :=
       TypedVaultSpecs.handleClaimReward_complete bounds policy.toAgave w.hProgNe2022 run
-    apply transfer_tracked (o := .claimReward) inv (scope.tracked b) pre records tokens
-      (.withdraw auth funded rfl (fun _ => rfl))
-    obtain ⟨a, lookup, owner, size, read⟩ := records.stateCommit
-    have old : IsMktAcct w.progId (b.acct 1) := ⟨pre.stOwner, pre.stSize, pre.stMagic⟩
-    obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, markets, _⟩ := id inv
-    refine DirtyOK.of_lookups pre.stPresent lookup (fun _ key => ?_)
-      (fun hp => (not_pfl (size.trans pre.stSize) (by decide) hp).elim)
-      (fun _ key => Or.inl ⟨⟨owner.trans pre.stOwner, size.trans pre.stSize, ?_⟩, ?_, ?_⟩)
-      (fun hr => (not_retired pre.stMagic (by decide) hr).elim)
-    · rw [show mktOf a = _ from read] at key ⊢
-      exact markets _ _ pre.stPresent old key
-    · rw [show mktOf a = _ from read]
-      exact pre.stMagic
-    · rw [show mktOf a = _ from read]
-      exact key
-    · rw [show mktOf a = _ from read]
-      rfl
+    exact transfer_tracked (o := .claimReward) inv (scope.tracked b) pre records
+      (exactPost (scope.inputs exactBundle)) (.withdraw auth funded rfl (fun _ => rfl))
+      (vault_mkt_dirty inv pre records (fun _ h => h) (fun _ => rfl) (fun _ => rfl) (fun _ => rfl))
 
 end RecordLift
 
@@ -1596,15 +1510,8 @@ theorem op23_tail {α : Type} {s t : SvmState} {r : α} {mc seq a0 mktArr k a3 a
     (MatcherRetHeader.read s mc).seq = seq ∧
     ∃ argsBuf u, f argsBuf u = .ok r t ∧ u.stackSp.toNat = argsBuf.toNat ∧ argsBuf.toNat + 336 = ctxBuf.toNat ∧
       TypedTradeWire3.MemBelowBoundOr (ctxBuf.toNat + 40) s u (fun _ => False) ∧ u.readU64 (ctxBuf + 8) = mktArr ∧
-      u.readU64 (ctxBuf + 24) = k ∧ u.readU64 (ctxBuf + 32) = argsBuf := by
-  svm_symexec h using [validateMatcherHeader]
-  have hSp : s₁₃.stackSp = argsBuf ∧ s₆.stackSp.toNat = freshCtx.toNat := by
-    subst_vars
-    exact ⟨rfl, rfl⟩
-  refine ⟨hreq.1.1, hreq.1.2, hreq.2, argsBuf, s₁₃, h, by rw [hSp.1], by omega, ?_, ?_, ?_, ?_⟩
-  · change SymExec.MemBelowBoundOr _ _ _ _
-    svm_frame_close
-  all_goals svm_frame_close
+      u.readU64 (ctxBuf + 24) = k ∧ u.readU64 (ctxBuf + 32) = argsBuf :=
+  TypedTradeWire3.op23_tail hRoom hCtx hHi h
 theorem handleTradeWithMatcher_core_spec
     {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
     {progId : Pubkey} {hCpi : VerifyCpiHandler} {sPost : SvmState}
@@ -2024,7 +1931,7 @@ theorem fee_stage {w : TypedWorld} {b : TxSlotBundle c metas signers ix w.progId
       omega
     have frame := prefixFrame.trans_same ((ctxD.w.weaken fun _ h => wall_pflFoot pf hi h).weaken
       fun _ => pflFoot_inDirty b hnd accounts)
-    obtain ⟨hTok, hOwn5, hVltOff⟩ := TypedVaultWire.checkDexVaultAndMint_tok_vault b hnd hVM
+    obtain ⟨hTok, _, hVltOff⟩ := TypedVaultWire.checkDexVaultAndMint_tok_vault b hnd hVM
     have vaultKey : b.key 0 = w.dexKey → b.key 5 = w.vaultKey := fun sameDex => by
       obtain ⟨dA, _, hdA, _, hVk, -⟩ := id hInv
       obtain rfl : dA = accounts.oD := Option.some.inj (hdA.symm.trans (sameDex ▸ accounts.hD))
@@ -2036,26 +1943,27 @@ theorem fee_stage {w : TypedWorld} {b : TxSlotBundle c metas signers ix w.progId
     have hb := (room.of_sp_eq hspD).mono (by decide : 449 ≤ 448 + 456)
     have hCallerD : sD.callerProgramId = pubkeyToBytes w.progId :=
       runtime.2.trans (hMP.2.trans (serializeTx_resets_runtime c metas signers ix w.progId).2.2.2.2)
-    have policy : CpiPolicyAgave (bytesToPubkey sD.callerProgramId) sD.cpiHandler := by
-      rwa [hCallerD, bytesToPubkey_pubkeyToBytes, runtime.1.trans hMP.1]
-    have hdrU (i : Fin 7) := b.hdr_unchanged_of_inDirtyDataSlots frame (hnd i)
-    have hdr (i : Fin 7) := b.slot_hdr_info_of_unchanged (hnd i) (hdrU i)
-    have hdrEq (i : Fin 7) := WireAuto.CpiBufAuto.HdrEq.of_unchanged
-      ((WireAuto.CpiBufAuto.inAccMem_slot (b := b) (hnd i)).spanValid (sz := 88)
-        (Nat.le_trans (Nat.le_add_right 88 _) (Nat.le_add_right _ _))) (hdrU i)
+    have hdr (i : Fin 7) := b.slot_hdr_info_of_unchanged (hnd i) (b.hdr_unchanged_of_inDirtyDataSlots frame (hnd i))
     have hPrivD : sD.callerSlotPrivileges = b.sPre.callerSlotPrivileges := runtime.3.trans hMP.3
     have clr {i : Fin 7} := data_clear (b := b) (i := i) (ds := [5, 3]) (hnd i)
-    have mkKeeps {sPost : SvmState}
-        (cpiMem : MemStackOr sD sPost (fun x => b.inDirtySlots [5, 3] x ∨ x.toNat < ACC_MEM_LO.toNat)) :
+    have inputs := scope.inputs b
+    obtain ⟨hstk, _, _, hFr, _, _, _⟩ := TypedToken2022Vault.tokenTransferCheckedSigned_tok22_frame
+      b hnd (src := 5) (dst := 3) (mint := 4) (auth := 5) (by decide) (by decide) (by decide) (Or.inl rfl)
+      hPol w.hProgNe2022 frameD (runtime.1.trans hMP.1) hCallerD hPrivD hb.1 hb.2
+      (Nat.le_trans (b.slot_info (hnd 0)).1 seed.1) (FrameAuto.slot_spanValid seed (hnd 0)).2
+      ((hdr 6).1.trans inputs.program) hCPI
+    have cpiMem : MemStackOr sD sFee (fun x => b.inDirtySlots [5, 3] x ∨ x.toNat < ACC_MEM_LO.toNat) :=
+      fun x hx => hFr x (Nat.le_of_not_lt fun h => hx (.inr (.inr h))) fun h => hx (.inr (.inl h))
+    have eD := Dex.read_eq_of_memStackOr pf.vd cpiMem (clr (i := 0) (by decide) (size_le accounts.hD accounts.szD))
+    have eM := Market.read_eq_of_memStackOr pf.vm cpiMem (clr (i := 1) (by decide) (size_le accounts.hM accounts.szM))
+    obtain ⟨eH, eL⟩ := pfl_read_frame pf cpiMem (clr (i := 2) (by decide) (size_le accounts.hP accounts.szP))
+    have mkKeeps :
         MktGlobalInv (Market.read (b.sPreCpi hCpi) (b.dataPtr 1)) →
         DexBucketsConserved (Dex.read (b.sPreCpi hCpi) (b.dataPtr 0)) →
         GSum (b.sPreCpi hCpi) (b.dataPtr 2) →
-        TrackedPost (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 2) (b.sPreCpi hCpi) sPost liqFee.toNat := by
+        TrackedPost (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 2) (b.sPreCpi hCpi) sFee liqFee.toNat := by
       intro market dex gs
       have keep := hK market dex
-      have eD := Dex.read_eq_of_memStackOr pf.vd cpiMem (clr (i := 0) (by decide) (size_le accounts.hD accounts.szD))
-      have eM := Market.read_eq_of_memStackOr pf.vm cpiMem (clr (i := 1) (by decide) (size_le accounts.hM accounts.szM))
-      obtain ⟨eH, -⟩ := pfl_read_frame pf cpiMem (clr (i := 2) (by decide) (size_le accounts.hP accounts.szP))
       have bck {D : Dex} (C : liqFee.toNat ≤ D.totalCapital.toNat) (V : liqFee.toNat ≤ D.vaultBalance.toNat) :
           (feeDex D liqFee).vaultBalance.toNat + liqFee.toNat = D.vaultBalance.toNat ∧
             (DexBucketsConserved D → DexBucketsConserved (feeDex D liqFee)) := by
@@ -2067,18 +1975,6 @@ theorem fee_stage {w : TypedWorld} {b : TxSlotBundle c metas signers ix w.progId
         (eM.trans ctxD.rm) ▸ keep.2.1, eDf ▸ keep.2.2.1, eDf ▸ keep.2.2.2.1,
         (congrArg (·.vaultBalance.toNat + liqFee.toNat) eDf).trans
           ((bck C V).1.trans (congrArg UInt64.toNat keep.2.2.2.2.1))⟩
-    have inputs := scope.inputs b
-    have hTok22 := inputs.program
-    obtain ⟨hstk, _, _, hFr, _, _, _⟩ := TypedToken2022Vault.tokenTransferCheckedSigned_tok22_frame
-      b hnd (src := 5) (dst := 3) (mint := 4) (auth := 5) (by decide) (by decide) (by decide) (Or.inl rfl)
-      hPol w.hProgNe2022 frameD (runtime.1.trans hMP.1) hCallerD hPrivD hb.1 hb.2
-      (Nat.le_trans (b.slot_info (hnd 0)).1 seed.1) (FrameAuto.slot_spanValid seed (hnd 0)).2
-      ((hdr 6).1.trans hTok22) hCPI
-    have cpiMem : MemStackOr sD sFee (fun x => b.inDirtySlots [5, 3] x ∨ x.toNat < ACC_MEM_LO.toNat) :=
-      fun x hx => hFr x (Nat.le_of_not_lt fun h => hx (.inr (.inr h))) fun h => hx (.inr (.inl h))
-    have eD := Dex.read_eq_of_memStackOr pf.vd cpiMem (clr (i := 0) (by decide) (size_le accounts.hD accounts.szD))
-    have eM := Market.read_eq_of_memStackOr pf.vm cpiMem (clr (i := 1) (by decide) (size_le accounts.hM accounts.szM))
-    obtain ⟨eH, eL⟩ := pfl_read_frame pf cpiMem (clr (i := 2) (by decide) (size_le accounts.hP accounts.szP))
     have accounting := liquidationTransfer_commit policy22 b 5 3 4 liqFee sFee
       (liquidationTransferRun_of_signed policy22 b hnd (src := 5) (dst := 3) (mint := 4) (auth := 5)
         (by decide) (by decide) inputs.program w.hProgNe2022
@@ -2088,7 +1984,7 @@ theorem fee_stage {w : TypedWorld} {b : TxSlotBundle c metas signers ix w.progId
       (fun notTracked => False.elim (notTracked (scope.tracked b))), ?_,
       (frame.trans cpiMem).weaken fun _ h => h.elim (Or.inl ∘ Or.inl ∘ dirty_lift) (Or.imp_left Or.inr),
       hI.trans (DMId.trans ⟨ctxD.rd ▸ rfl, ctxD.rm ▸ rfl, ctxD.rm ▸ rfl, ctxD.rh ▸ magic, ctxD.rh ▸ dexKey⟩
-        (dmid_of_reads eD eM eH)), mkKeeps cpiMem,
+        (dmid_of_reads eD eM eH)), mkKeeps,
       by rwa [eL slotIdx hi, congrArg Leg.active ctxD.rl, active],
       StackStep.room_after (need := 456) (k := 448) ((room.of_sp_eq hspD).mono (by omega))
         ⟨Nat.le_of_eq ((congrArg UInt64.toNat hstk).trans
@@ -2100,28 +1996,26 @@ theorem fee_stage {w : TypedWorld} {b : TxSlotBundle c metas signers ix w.progId
         AccMemUnchanged sPost sFee (b.slotPtr i.val) 253 := fun _ hx =>
       mem_clean (ds1 := []) (tail.weaken fun _ => Or.inl ∘ Or.inl) (Nat.lt_of_lt_of_le i.isLt b.hLen)
         (b.hNonDup i (hnd i)) nofun (Or.inl no) (hz ▸ (by decide : 253 ≤ 88 + 165)) hx
-    have no5 : 5 ∉ ds := fun h => (by omega : ¬ (5 < 3 ∨ 5 = 7)) (ds37 5 h)
-    have no3 : 3 ∉ ds := fun h => (by omega : ¬ (3 < 3 ∨ 3 = 7)) (ds37 3 h)
+    have mkDok {i : Fin 7} {a a' : ChainAcct} (sz0 : (b.acct i).data.size = 165) (sz : a.data.size = 165)
+        (ow : a.owner = (b.acct i).owner) (mg : byteArrayReadU32 a.data 0 = byteArrayReadU32 (b.acct i).data 0)
+        (f' : (commitTx c metas signers sPost).accts (b.key i) = some a') (ow' : a'.owner = a.owner)
+        (da' : a'.data = a.data) : DirtyOK w c (commitTx c metas signers sPost) (b.key i) :=
+      have sz' : a'.data.size = 165 := (congrArg ByteArray.size da').trans sz
+      DirtyOK.sized (token_slot_present sz0) f' (sz0 ▸ by decide) (sz' ▸ by decide) (sz' ▸ by decide)
+        (fun retired => ⟨ow'.trans (ow.trans retired.1), sz' ▸ by decide,
+          (congrArg (byteArrayReadU32 · 0) da').trans (mg.trans retired.2.2)⟩)
     obtain ⟨source, srcFound, srcOwner, srcSize, srcMint, srcWallet, srcState, srcDelegate,
       funded, debit, srcMagic⟩ := accounting.srcCommit
     obtain ⟨dest, dstFound, dstOwner, dstSize, _, _, _, _, _, _, dstMagic⟩ := accounting.dstCommit
     obtain ⟨source', srcFound', srcOwner', srcData⟩ := token_commit_transport b (hnd 5)
-      inputs.srcWrite srcFound srcSize (clean inputs.srcSize no5)
+      inputs.srcWrite srcFound srcSize (clean inputs.srcSize (fun h => (by omega : ¬ (5 < 3 ∨ 5 = 7)) (ds37 5 h)))
     obtain ⟨dest', dstFound', dstOwner', dstData⟩ := token_commit_transport b (hnd 3)
-      inputs.dstWrite dstFound dstSize (clean inputs.dstSize no3)
-    have srcSize' : source'.data.size = 165 := (congrArg ByteArray.size srcData).trans srcSize
-    have dstSize' : dest'.data.size = 165 := (congrArg ByteArray.size dstData).trans dstSize
+      inputs.dstWrite dstFound dstSize (clean inputs.dstSize (fun h => (by omega : ¬ (3 < 3 ∨ 3 = 7)) (ds37 3 h)))
     refine ⟨?_, fun vA hvA keepV init delegate => ?_⟩
     · intro j hj mem
       rcases (by simpa using mem : j = 5 ∨ j = 3) with rfl | rfl
-      · exact DirtyOK.sized (token_slot_present inputs.srcSize) srcFound' (inputs.srcSize ▸ by decide)
-          (srcSize' ▸ by decide) (srcSize' ▸ by decide)
-          (fun retired => ⟨srcOwner'.trans (srcOwner.trans retired.1), srcSize' ▸ by decide,
-            (congrArg (byteArrayReadU32 · 0) srcData).trans (srcMagic.trans retired.2.2)⟩)
-      · exact DirtyOK.sized (token_slot_present inputs.dstSize) dstFound' (inputs.dstSize ▸ by decide)
-          (dstSize' ▸ by decide) (dstSize' ▸ by decide)
-          (fun retired => ⟨dstOwner'.trans (dstOwner.trans retired.1), dstSize' ▸ by decide,
-            (congrArg (byteArrayReadU32 · 0) dstData).trans (dstMagic.trans retired.2.2)⟩)
+      · exact mkDok inputs.srcSize srcSize srcOwner srcMagic srcFound' srcOwner' srcData
+      · exact mkDok inputs.dstSize dstSize dstOwner dstMagic dstFound' dstOwner' dstData
     · have same := scope.tracked b
       have k5 := vaultKey same
       have vEq : b.acct 5 = vA := (congrArg c.acctOrEmpty k5).trans (acctOrEmpty_eq_of_lookup hvA)
@@ -2388,35 +2282,19 @@ theorem token2022_core_preserves_globalInv {w : TypedWorld} {c : AccountDb} (o :
     (inv : TypedToken2022GlobalInvAt w.progId w.vaultKey c w.dexKey) :
     TypedToken2022GlobalInvAt w.progId w.vaultKey (commitTx c metas signers post) w.dexKey ∧
       w.Frozen c (commitTx c metas signers post) := by
-  cases o
-  case initDex => exact RecordLift.lifecycle (by simp) bounds policy run inv
-  case createMarket => exact RecordLift.lifecycle (by simp) bounds policy run inv
-  case updateOracle => exact RecordLift.lifecycle (by simp) bounds policy run inv
-  case resolveMarket => exact RecordLift.lifecycle (by simp) bounds policy run inv
-  case closeAccount => exact RecordLift.lifecycle (by simp) bounds policy run inv
-  case initPortfolio => exact token2022_initPortfolio_preserves_globalInv bounds scope.present run inv
-  case startWindDown => exact token2022_startWindDown_preserves_globalInv bounds scope.present run inv
-  case setPortfolioMatcher => exact token2022_setPortfolioMatcher_preserves_globalInv bounds scope.present run inv
-  case depositCollateral =>
+  cases o with
+  | initDex | createMarket | updateOracle | resolveMarket | closeAccount =>
+    exact RecordLift.lifecycle (by simp) bounds policy run inv
+  | initPortfolio => exact token2022_initPortfolio_preserves_globalInv bounds scope.present run inv
+  | startWindDown => exact token2022_startWindDown_preserves_globalInv bounds scope.present run inv
+  | setPortfolioMatcher => exact token2022_setPortfolioMatcher_preserves_globalInv bounds scope.present run inv
+  | depositCollateral | withdrawCollateral | depositInsurance | withdrawInsurance
+  | depositBuffer | withdrawBuffer | claimReward =>
     exact RecordLift.vault (by simp) bounds policy (scope.transfer (by simp)) run inv
-  case withdrawCollateral =>
-    exact RecordLift.vault (by simp) bounds policy (scope.transfer (by simp)) run inv
-  case depositInsurance =>
-    exact RecordLift.vault (by simp) bounds policy (scope.transfer (by simp)) run inv
-  case withdrawInsurance =>
-    exact RecordLift.vault (by simp) bounds policy (scope.transfer (by simp)) run inv
-  case depositBuffer =>
-    exact RecordLift.vault (by simp) bounds policy (scope.transfer (by simp)) run inv
-  case withdrawBuffer =>
-    exact RecordLift.vault (by simp) bounds policy (scope.transfer (by simp)) run inv
-  case claimReward =>
-    exact RecordLift.vault (by simp) bounds policy (scope.transfer (by simp)) run inv
-  case refreshLeg => exact DmpLift.core (by simp) bounds run inv
-  case clearDeadLeg => exact DmpLift.core (by simp) bounds run inv
-  case claimResolved => exact DmpLift.core (by simp) bounds run inv
-  case trade => exact RecordLift.trade bounds run inv
-  case tradeWithMatcher => exact RecordLift.tradeWithMatcher bounds policy (scope.matcher rfl) run inv
-  case liquidate =>
+  | refreshLeg | clearDeadLeg | claimResolved => exact DmpLift.core (by simp) bounds run inv
+  | trade => exact RecordLift.trade bounds run inv
+  | tradeWithMatcher => exact RecordLift.tradeWithMatcher bounds policy (scope.matcher rfl) run inv
+  | liquidate =>
     exact LiquidationLift.core bounds inv policy (scope.transfer (by simp)) scope.signers scope.vaultSeed run
 
 /-- Executed steps cover all Core LiveOps under the mixed-token CPI policy. -/
@@ -2503,13 +2381,13 @@ theorem token2022_step_preserves_globalInv {w : TypedWorld} {c c' : AccountDb}
     · exact token2022_initPortfolio_preserves_globalInv bounds present run inv
     · exact token2022_startWindDown_preserves_globalInv bounds present run inv
     · exact token2022_setPortfolioMatcher_preserves_globalInv bounds present run inv
-    · rcases covered with covered | covered | covered | covered | covered | covered
-      · exact RecordLift.lifecycle (by simp [covered]) bounds policy run inv
-      · exact RecordLift.lifecycle (by simp [covered]) bounds policy run inv
-      · exact RecordLift.lifecycle (by simp [covered]) bounds policy run inv
-      · exact RecordLift.lifecycle (by simp [covered]) bounds policy run inv
-      · exact RecordLift.lifecycle (by simp [covered]) bounds policy run inv
-      · exact DmpLift.core (by simpa using covered) bounds run inv
+    · rcases covered with c | c | c | c | c | c
+      · exact RecordLift.lifecycle (by simp [c]) bounds policy run inv
+      · exact RecordLift.lifecycle (by simp [c]) bounds policy run inv
+      · exact RecordLift.lifecycle (by simp [c]) bounds policy run inv
+      · exact RecordLift.lifecycle (by simp [c]) bounds policy run inv
+      · exact RecordLift.lifecycle (by simp [c]) bounds policy run inv
+      · exact DmpLift.core (by simpa using c) bounds run inv
   | trading o covered metas signers ix hCpi post bounds policy matcher dispatchRun run =>
     rcases covered with rfl | rfl
     · exact RecordLift.trade bounds run inv
@@ -2687,10 +2565,10 @@ private theorem genesis_run :
     Core.SimpleOps.handleInitDex ACC_MEM_LO initial = .ok () genesisPost :=
   @result_state_run (Core.SimpleOps.handleInitDex ACC_MEM_LO initial) initial test92_handleInitDex_exists
 
-private theorem dispatch_initDex {c metas signers ix p hCpi} (bounds : AgaveTxBounds c metas signers ix)
-    (nonempty : 0 < ix.size) (opcode : byteArrayRead ix 0 = IxOp.initDex) :
+private theorem dispatch_op {c metas signers ix p hCpi} (op : UInt8) (bounds : AgaveTxBounds c metas signers ix)
+    (nonempty : 0 < ix.size) (opcode : byteArrayRead ix 0 = op) :
     Core.dispatch ACC_MEM_LO (serializeTxWithCpi c metas signers ix p hCpi) =
-      Core.SimpleOps.handleInitDex ACC_MEM_LO (serializeTxWithCpi c metas signers ix p hCpi) := by
+      route op ACC_MEM_LO (serializeTxWithCpi c metas signers ix p hCpi) := by
   have hByte := serializeTx_ix_byte c metas signers ix p bounds.2.2 (i := 0) nonempty
   rw [show UInt64.ofNat 0 = 0 from rfl, u64_add_0, opcode] at hByte
   rw [dispatch_eq_route (serializeTxWithCpi_valid_input_of_bounds c metas signers ix p hCpi bounds).parseIxOnly_valid
@@ -2703,7 +2581,7 @@ theorem genesis_step :
   .committed ⟨rfl, rfl, rfl, rfl⟩ Token2022FixtureGenesis.bounds Token2022FixtureGenesis.signerPolicy
     (List.mem_singleton_self _) (token2022CpiHandler_satisfies_cpiPolicyAgaveToken2022 _)
     (by decide) (by decide)
-    ((dispatch_initDex test92_bounds (by decide) (by decide)).trans genesis_run)
+    ((dispatch_op IxOp.initDex test92_bounds (by decide) (by decide)).trans genesis_run)
 
 /-- The fixed Test-92 result establishes the initial global invariant. -/
 theorem genesis_inv :
@@ -2952,51 +2830,17 @@ private theorem initPortfolio_exists {c metas signers ix pid hCpi}
   obtain ⟨value, t0, zero, _⟩ := (ExecAuto.exec_zeroWords (b.dataPtr 1) 0 (PflOff.size >>> 3) s
     (by simpa only [UInt64.toNat_zero, Nat.add_zero] using endBound)).toExecOk
   cases value
-  have setTotal (t : SvmState) : ∃ t', PortfolioHeader.set_magic (b.dataPtr 1) MAGIC_PORTFOLIO t = .ok () t' :=
-    ⟨_, rfl⟩
-  have load (p : Ptr) (t : SvmState) : ExecAuto.ExecOk (rawLoadU64 p) t (fun _ _ => True) :=
-    ⟨_, _, rfl, True.intro⟩
-  have store (p v : UInt64) (t : SvmState) : ExecAuto.ExecOk (rawStoreU64 p v) t (fun _ _ => True) :=
-    ⟨_, _, rfl, True.intro⟩
   have copyTotal (dst src : Ptr) (t : SvmState) : ∃ t', pubkeyCopy dst src t = .ok () t' := by
-    have execution : ExecAuto.ExecOk (pubkeyCopy dst src) t (fun _ _ => True) := by
-      unfold pubkeyCopy
-      apply ExecAuto.ExecOk.bind (load src t)
-      intro w0 u0 _
-      apply ExecAuto.ExecOk.bind (store dst w0 u0)
-      intro _ u1 _
-      apply ExecAuto.ExecOk.bind (load (src + 8) u1)
-      intro w1 u2 _
-      apply ExecAuto.ExecOk.bind (store (dst + 8) w1 u2)
-      intro _ u3 _
-      apply ExecAuto.ExecOk.bind (load (src + 16) u3)
-      intro w2 u4 _
-      apply ExecAuto.ExecOk.bind (store (dst + 16) w2 u4)
-      intro _ u5 _
-      apply ExecAuto.ExecOk.bind (load (src + 24) u5)
-      intro w3 u6 _
-      exact store (dst + 24) w3 u6
-    obtain ⟨value, t', run, _⟩ := execution
-    cases value
-    exact ⟨t', run⟩
-  obtain ⟨t1, set⟩ := setTotal t0
+    unfold pubkeyCopy
+    exact ⟨_, rfl⟩
+  let t1 := t0.writeU32 (b.dataPtr 1 + PortfolioHeader.magicOff) MAGIC_PORTFOLIO
   obtain ⟨t2, copyDex⟩ := copyTotal (b.dataPtr 1 + PortfolioHeader.dexOff) (AccountView.keyPtr (b.slotPtr 0)) t1
   obtain ⟨t3, copyOwner⟩ := copyTotal (b.dataPtr 1 + PortfolioHeader.ownerOff) (AccountView.keyPtr (b.slotPtr 2)) t2
   refine ⟨t3, ?_⟩
-  change Core.SimpleOps.handleInitPortfolio ACC_MEM_LO s = .ok () t3
   unfold Core.SimpleOps.handleInitPortfolio
-  apply (bind_ok_iff ..).mpr
-  refine ⟨_, s, unpack, ?_⟩
-  apply (bind_ok_iff ..).mpr
-  refine ⟨(), s, checkD, ?_⟩
-  apply (bind_ok_iff ..).mpr
-  refine ⟨(), s, fresh, ?_⟩
-  apply (bind_ok_iff ..).mpr
-  refine ⟨(), t0, zero, ?_⟩
-  apply (bind_ok_iff ..).mpr
-  refine ⟨(), t1, set, ?_⟩
-  apply (bind_ok_iff ..).mpr
-  exact ⟨(), t2, copyDex, copyOwner⟩
+  refine (bind_ok_iff ..).mpr ⟨_, s, unpack, (bind_ok_iff ..).mpr ⟨(), s, checkD,
+    (bind_ok_iff ..).mpr ⟨(), s, fresh, (bind_ok_iff ..).mpr ⟨(), t0, zero,
+      (bind_ok_iff ..).mpr ⟨(), t1, rfl, (bind_ok_iff ..).mpr ⟨(), t2, copyDex, copyOwner⟩⟩⟩⟩⟩⟩
 
 /-- This is the executed dispatcher, including the real committed genesis and the thaw. -/
 def portfolioResult : SvmStep Unit :=
@@ -3005,17 +2849,6 @@ def portfolioResult : SvmStep Unit :=
       concreteTypedWorld.progId token2022CpiHandler)
 
 def portfolioPost : SvmState := resultState portfolioResult initial
-
-private theorem dispatch_initPortfolio {c metas signers ix p hCpi} (bounds : AgaveTxBounds c metas signers ix)
-    (nonempty : 0 < ix.size) (opcode : byteArrayRead ix 0 = IxOp.initPortfolio) :
-    Core.dispatch ACC_MEM_LO (serializeTxWithCpi c metas signers ix p hCpi) =
-      Core.SimpleOps.handleInitPortfolio ACC_MEM_LO (serializeTxWithCpi c metas signers ix p hCpi) := by
-  have hByte := serializeTx_ix_byte c metas signers ix p bounds.2.2 (i := 0) nonempty
-  rw [show UInt64.ofNat 0 = 0 from rfl, u64_add_0, opcode] at hByte
-  rw [dispatch_eq_route (serializeTxWithCpi_valid_input_of_bounds c metas signers ix p hCpi bounds).parseIxOnly_valid
-    ((congrArg (1 ≤ ·) (Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (by omega) bounds.2.2))).mpr nonempty)]
-  exact congrArg (route · ACC_MEM_LO _) hByte
-
 
 private theorem zero_bytes_read (n j : Nat) (bound : j < n) :
     byteArrayRead ⟨Array.replicate n (0 : UInt8)⟩ j = 0 := by
@@ -3062,7 +2895,7 @@ private theorem portfolio_handler_exists :
 private theorem portfolio_executes : portfolioResult = .ok () portfolioPost := by
   have success : ∃ t, portfolioResult = .ok () t := by
     obtain ⟨t, run⟩ := portfolio_handler_exists
-    exact ⟨t, (dispatch_initPortfolio portfolio_bounds (by decide) (by decide)).trans run⟩
+    exact ⟨t, (dispatch_op IxOp.initPortfolio portfolio_bounds (by decide) (by decide)).trans run⟩
   exact @result_state_run portfolioResult initial success
 
 private theorem portfolio_present :
@@ -3096,7 +2929,8 @@ theorem test92_genesis_thaw_core_witness :
     .foreign systemProgId (by decide) (by decide) preparation_runtime
   have thawStep : Token2022ScopedStep concreteTypedWorld prepared thawed :=
     .external thaw_scope
-  have handlerRun := (dispatch_initPortfolio portfolio_bounds (by decide) (by decide)).symm.trans portfolio_executes
+  have handlerRun := (dispatch_op IxOp.initPortfolio portfolio_bounds (by decide) (by decide)).symm.trans
+    portfolio_executes
   have coreStep : Token2022ScopedStep concreteTypedWorld thawed
       (commitTx thawed portfolioMetas [freezeKey] portfolioPost) :=
     .core .initPortfolio (by simp) portfolioMetas [freezeKey] portfolioInstruction token2022CpiHandler portfolioPost

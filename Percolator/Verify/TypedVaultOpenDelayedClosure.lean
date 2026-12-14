@@ -50,85 +50,13 @@ private def LegFreshAt (j : Fin 8) : Prop :=
       LegMarketFresh m (a.vaultPfl.dataPtr + PflOff.headerSize + UInt64.ofNat j.val * PflOff.legStride)
         a.percProg.keyPtr s0.slot 0 s0)
 
-private abbrev m : AccountView := mkts.head (by decide)
-
-private abbrev lp : Ptr := a.vaultPfl.dataPtr + PflOff.headerSize
-
-private theorem fresh_nd : s0.readU8 m = ABI.nonDupMarker := by decide +kernel
-
-private theorem fresh_key : readPubkey s0 (AccountView.keyPtr m) = readPubkey s0 (lp +
-    LegOff.market) := by decide +kernel
-
-private theorem fresh_own : readPubkey s0 (AccountView.ownerPtr m) = readPubkey s0
-    a.percProg.keyPtr := by decide +kernel
-
-private theorem fresh_dlen : s0.readU64 (m + ABI.accDataLenOffset) = MktOff.size := by
-  decide +kernel
-
-private theorem fresh_magic : s0.readU32 (AccountView.dataPtr m + MktOff.magic) = MAGIC_MARKET
-    := by decide +kernel
-
-private theorem fresh_entryK : s0.readU64 (lp + LegOff.entryK) = s0.readU64 (AccountView.dataPtr m +
-    (if s0.readU8 (lp + LegOff.side) == SIDE_LONG then MktOff.kLong else MktOff.kShort)) := by decide +kernel
-
-private theorem fresh_fStrict :
-    ((0 : UInt8) == 1 || ((0 : UInt8) == 2 &&
-      s0.readU8 (AccountView.dataPtr m + MktOff.status) == STATUS_ACTIVE)) = true →
-    s0.readU64 (AccountView.dataPtr m + MktOff.lastOracleSlot) = s0.slot ∧ s0.readU8 (lp +
-    LegOff.postOracle) = 1 := by decide +kernel
-
-private theorem fresh_fLax :
-    ((0 : UInt8) == 1 || ((0 : UInt8) == 2 &&
-      s0.readU8 (AccountView.dataPtr m + MktOff.status) == STATUS_ACTIVE)) = false →
-    s0.readU64 (AccountView.dataPtr m + MktOff.lastOracleSlot) ≠ s0.slot ∨ s0.readU8 (lp +
-    LegOff.postOracle) = 1 := by decide +kernel
-
-private theorem fresh_fit1 : let side := s0.readU8 (lp + LegOff.side)
-    let rawB := s0.readU64 (lp + LegOff.rawBasis)
-    let oiSide := s0.readU64 (AccountView.dataPtr m + (if side == SIDE_LONG then MktOff.oiLong
-    else MktOff.oiShort))
-    let rawSide := s0.readU64 (AccountView.dataPtr m +
-      (if side == SIDE_LONG then MktOff.rawBasisLong else MktOff.rawBasisShort))
-    let effRaw := expectedEffRaw rawB oiSide rawSide
-    effRaw ≠ 0 → ceilMulDiv effRaw.toNat (s0.readU64 (AccountView.dataPtr m +
-    MktOff.markPrice)).toNat
-      POS_SCALE.toNat < 2 ^ 64 := by decide +kernel
-
-private theorem fresh_fit2 : let side := s0.readU8 (lp + LegOff.side)
-    let rawB := s0.readU64 (lp + LegOff.rawBasis)
-    let oiSide := s0.readU64 (AccountView.dataPtr m + (if side == SIDE_LONG then MktOff.oiLong
-    else MktOff.oiShort))
-    let rawSide := s0.readU64 (AccountView.dataPtr m +
-      (if side == SIDE_LONG then MktOff.rawBasisLong else MktOff.rawBasisShort))
-    let effRaw := expectedEffRaw rawB oiSide rawSide
-    let markP := s0.readU64 (AccountView.dataPtr m + MktOff.markPrice)
-    let mmBps := s0.readU64 (AccountView.dataPtr m + MktOff.mmBps)
-    let r1 := ceilMulDiv effRaw.toNat markP.toNat POS_SCALE.toNat
-    effRaw ≠ 0 → ceilMulDiv r1 mmBps.toNat BPS_DEN.toNat + (pvAdlDustMargin effRaw oiSide rawSide).toNat < 2 ^ 64 :=
-    by decide +kernel
-
-private theorem fresh_cachedMm : let side := s0.readU8 (lp + LegOff.side)
-    let rawB := s0.readU64 (lp + LegOff.rawBasis)
-    let oiSide := s0.readU64 (AccountView.dataPtr m + (if side == SIDE_LONG then MktOff.oiLong
-    else MktOff.oiShort))
-    let rawSide := s0.readU64 (AccountView.dataPtr m +
-      (if side == SIDE_LONG then MktOff.rawBasisLong else MktOff.rawBasisShort))
-    let effRaw := expectedEffRaw rawB oiSide rawSide
-    let markP := s0.readU64 (AccountView.dataPtr m + MktOff.markPrice)
-    let mmBps := s0.readU64 (AccountView.dataPtr m + MktOff.mmBps)
-    let minMm := s0.readU64 (AccountView.dataPtr m + MktOff.minMm)
-    let expMm0 := expectedMarginWithAdlFloor effRaw oiSide rawSide markP mmBps minMm
-    let expMm := if rawB > 0 && expMm0 < minMm then minMm else expMm0
-    s0.readU64 (lp + LegOff.cachedMm) = expMm := by decide +kernel
-
 private theorem leg_fresh_zero : LegFreshAt ⟨0, by decide⟩ := by
   intro _ _
-  refine ⟨by decide +kernel, by decide +kernel, ?_, ?_⟩
-  · exact ⟨mkts.head (by decide), by simp [mkts], by decide +kernel⟩
-  · simp only [mkts, List.mem_singleton, forall_eq]
-    intro _
-    exact ⟨fresh_nd, fresh_key, fresh_own, fresh_dlen, fresh_magic, fresh_entryK, fresh_fStrict,
-      fresh_fLax, fresh_fit1, fresh_fit2, fresh_cachedMm⟩
+  refine ⟨by decide +kernel, by decide +kernel, ⟨mkts.head (by decide), by simp [mkts], by decide +kernel⟩, ?_⟩
+  simp only [mkts, List.mem_singleton, forall_eq]
+  intro _
+  constructor
+  all_goals decide +kernel
 
 private theorem leg_inactive : ∀ k : Fin 7,
     s0.readU8 (a.vaultPfl.dataPtr + PflOff.headerSize + UInt64.ofNat (k.val + 1) *
@@ -230,37 +158,6 @@ theorem open_delayed_fixture_payment : PayHypsTrail a mkts s0 := by
     · intro h
       have upper : x.toNat < a.vault.dataPtr.toNat + PvOff.size.toNat := h.2
       omega
-
-private theorem prefix_high {P : SvmState} (frame : MemStackOr s0 P (Wall a))
-    (x : Ptr) (high : 17179900656 ≤ x.toNat) : P.mem x = s0.mem x := by
-  apply frame x
-  intro writes
-  rcases writes with stack | ((receipt | owner) | shares) | pending
-  · have hi : STACK_MEM_HI.toNat < 17179900656 := by decide +kernel
-    have upper := stack
-    omega
-  · have upper : x.toNat < 17179879832 + 240 := receipt.2
-    omega
-  · have upper : x.toNat < 17179890320 + 88 := owner.2
-    omega
-  · have upper : x.toNat < 17179869432 + 8 := shares.2
-    omega
-  · have upper : x.toNat < 17179869576 + 8 := pending.2
-    omega
-
-private theorem prefix_word {P : SvmState} (frame : MemStackOr s0 P (Wall a))
-    (p : Ptr) (high : 17179900656 ≤ p.toNat) (nw : p.toNat + 8 ≤ 2 ^ 64) :
-    P.readU64 p = s0.readU64 p := by
-  apply readU64_eq_of_memEqRange nw
-  intro x hx
-  exact prefix_high frame x (Nat.le_trans high hx.1)
-
-private theorem prefix_key {P : SvmState} (frame : MemStackOr s0 P (Wall a))
-    (p : Ptr) (high : 17179900656 ≤ p.toNat) (nw : p.toNat + 32 ≤ 2 ^ 64) :
-    readPubkey P p = readPubkey s0 p := by
-  apply readPubkey_eq_of_memEqRange nw
-  intro x hx
-  exact prefix_high frame x (Nat.le_trans high hx.1)
 
 end Percolator.Verify.TypedVaultOpenDelayedClosure
 
