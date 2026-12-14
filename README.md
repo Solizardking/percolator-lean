@@ -111,7 +111,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Worst case:** A bug could misallocate incentives or damage its own issuance/state. It cannot spend Core collateral, vault shares, insurance capital or voting escrow. The implemented handlers enforce issuance caps; those caps are not a theorem about arbitrary replacement mint-authority code. Loss of incentive-token value can affect holders economically.
 
-**Proof boundary:** [Token CPI restricted to capped minting](Percolator/Verify/TypedIncentivesSpecs.lean#L1404) · [Receipt authorization](Percolator/Verify/TypedIncentivesSpecs.lean#L1067) · [CPI-free governance application](Percolator/Verify/TypedIncentivesSpecs.lean#L784) · [Global epoch cap](Percolator/Verify/TypedIncentivesSpecs.lean#L2620). Authority over funds remains strictly isolated to its own state and designated mint.
+**Proof boundary:** [Token CPI restricted to capped minting](Percolator/Verify/TypedIncentivesSpecs.lean#L1381) · [Receipt authorization](Percolator/Verify/TypedIncentivesSpecs.lean#L1054) · [CPI-free governance application](Percolator/Verify/TypedIncentivesSpecs.lean#L803) · [Global epoch cap](Percolator/Verify/TypedIncentivesSpecs.lean#L2564). Authority over funds remains strictly isolated to its own state and designated mint.
 
 ### 11. Voting escrow — `governance_module.so`
 
@@ -119,7 +119,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Worst case:** A program bug can lose or lock its voting escrow or corrupt votes. A hostile majority can redirect future incentives within the implemented schedule. Governance cannot withdraw Core collateral, vault capital or insurance, and holds no incentive mint authority. Its custody is strictly isolated to its own pool/state.
 
-**Proof boundary:** [All external-call classes](Percolator/Verify/TypedGovCpiDisjoint.lean#L42) · [No mint/treasury authority](Percolator/Verify/TypedGovernanceSpecs.lean#L1408) · [Owner-signed unlock](Percolator/Verify/TypedGovernanceSpecs.lean#L887) · [Open epochs protected](Percolator/Verify/TypedIncentivesSpecs.lean#L853). The escrow redemption arithmetic is separate from a complete compiled payment witness.
+**Proof boundary:** [All external-call classes](Percolator/Verify/TypedGovCpiDisjoint.lean#L42) · [No mint/treasury authority](Percolator/Verify/TypedGovernanceSpecs.lean#L1408) · [Owner-signed unlock](Percolator/Verify/TypedGovernanceSpecs.lean#L887) · [Open epochs protected](Percolator/Verify/TypedIncentivesSpecs.lean#L864). The escrow redemption arithmetic is separate from a complete compiled payment witness.
 
 ### 12. Adversarial test fixture — `evil_matcher.so`
 
@@ -235,7 +235,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Limits:** The first 1,000 shares remain locked; pre-existing value can add unallocated shares. Deposits stop during wind-down or excessive fronting. Set minimum shares to limit rounding loss. Exiting with advances outstanding forfeits your portion of those advances. Deposit cooldowns remain even with zero queue delay; delayed exits cap upside while retaining downside. Resolution can write off outstanding fronting.
 
-**Proofs:** [Deposit floor](Percolator/Verify/TypedInsuranceSpecs.lean#L992) · [Slippage bound](Percolator/Verify/TypedInsSlippageAndNoSat.lean#L76) · [Payment formula](Percolator/Verify/TypedInsuranceSpecs.lean#L1412) · [Linked Core execution (#101)](Percolator/Verify/TypedCoreCpiDischarge.lean#L3929) · [Full payment witness](Percolator/Verify/TypedVaultCpiDischarge.lean#L1606) · [Loss-aware interleavings (#107)](Percolator/Verify/TypedCorePoolNavComplete.lean#L1489).
+**Proofs:** [Deposit floor](Percolator/Verify/TypedInsuranceSpecs.lean#L992) · [Slippage bound](Percolator/Verify/TypedInsSlippageAndNoSat.lean#L76) · [Payment formula](Percolator/Verify/TypedInsuranceSpecs.lean#L1412) · [Linked Core execution (#101)](Percolator/Verify/TypedCoreCpiDischarge.lean#L3929) · [Full payment witness](Percolator/Verify/TypedVaultCpiDischarge.lean#L1454) · [Loss-aware interleavings (#107)](Percolator/Verify/TypedCorePoolNavComplete.lean#L1489).
 
 ### 13. Can I share collateral across markets?
 
@@ -293,7 +293,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Limits:** Existing supply is determined before initialization. Receipt submissions require owner signatures. The combined issuance theorem assumes valid registration and claim histories; it is not a universal Solana mint-supply trace theorem.
 
-**Proofs:** [Schedule](Percolator/Verify/TypedIncentivesSpecs.lean#L2147) · [Receipt signature](Percolator/Verify/TypedIncentivesSpecs.lean#L1067) · [Individual claim](Percolator/Verify/TypedIncentivesSpecs.lean#L216) · [Combined issuance](Percolator/Verify/TypedIncentivesSpecs.lean#L2620) · [Cumulative bound](Percolator/Verify/TypedIncentivesSpecs.lean#L176).
+**Proofs:** [Schedule](Percolator/Verify/TypedIncentivesSpecs.lean#L2093) · [Receipt signature](Percolator/Verify/TypedIncentivesSpecs.lean#L1054) · [Individual claim](Percolator/Verify/TypedIncentivesSpecs.lean#L216) · [Combined issuance](Percolator/Verify/TypedIncentivesSpecs.lean#L2564) · [Cumulative bound](Percolator/Verify/TypedIncentivesSpecs.lean#L176).
 
 ### 17. Can governance redirect future incentives?
 
@@ -301,7 +301,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Limits:** A veto requires more than half the larger of snapshot/live supply and more than original support capped at supply minus one. Veto marking and pending cancellation have separate deadlines. A one-epoch delay can leave just one slot of notice; it does not guarantee time to unwind and withdraw.
 
-**Proofs:** [Activation delay](Percolator/Verify/TypedIncentivesSpecs.lean#L784) · [Open epochs](Percolator/Verify/TypedIncentivesSpecs.lean#L853) · [Minimum notice](Percolator/Verify/TypedIncentivesNotice.lean#L77) · [Veto threshold](Percolator/Verify/TypedVetoComposition.lean#L13) · [Cancellation](Percolator/Verify/TypedVetoComposition.lean#L35) · [New target account frame](Percolator/Verify/TypedIncentivesSpecs.lean#L2176).
+**Proofs:** [Activation delay](Percolator/Verify/TypedIncentivesSpecs.lean#L803) · [Open epochs](Percolator/Verify/TypedIncentivesSpecs.lean#L864) · [Minimum notice](Percolator/Verify/TypedIncentivesNotice.lean#L77) · [Veto threshold](Percolator/Verify/TypedVetoComposition.lean#L13) · [Cancellation](Percolator/Verify/TypedVetoComposition.lean#L35) · [New target account frame](Percolator/Verify/TypedIncentivesSpecs.lean#L2122).
 
 ### 18. What happens to my voting tokens?
 
@@ -332,7 +332,7 @@ The newly closed user-story obligations #100–#104, #106, #108, #112 and #114/#
 | Work item | Verified result and practical boundary |
 |---|---|
 | #100 | [Genesis accounting sums](Percolator/Verify/TypedMarketSumsTrace.lean#L136) and [full flat exit](Percolator/Verify/TypedGenesisFlatExit.lean#L95) remove the old endpoint-sums gap for covered histories. |
-| #101 | [Insurance Core discharge](Percolator/Verify/TypedCoreCpiDischarge.lean#L3929), [vault/Core composition](Percolator/Verify/TypedVaultCpiDischarge.lean#L937) and [payment witness](Percolator/Verify/TypedVaultCpiDischarge.lean#L1624) retain concrete wire, balance and deployment conditions. |
+| #101 | [Insurance Core discharge](Percolator/Verify/TypedCoreCpiDischarge.lean#L3929), [vault/Core composition](Percolator/Verify/TypedVaultCpiDischarge.lean#L937) and [payment witness](Percolator/Verify/TypedVaultCpiDischarge.lean#L1472) retain concrete wire, balance and deployment conditions. |
 | #102 | [Mixed wind-down exit](Percolator/Verify/TypedWindDownLosingComplete.lean#L413) and [all-claimant sequence](Percolator/Verify/TypedWindDownMulti.lean#L452) cover their specified settlement/claim states. |
 | #103 | [Multi-leg liquidation completeness](Percolator/Verify/TypedLiqMultiLegComplete.lean#L643) requires synced coherent portfolios and supplied per-leg resources. |
 | #104 | [Off-mark matcher/Core reducing execution](Percolator/Verify/TypedReduceOnlyOffMark.lean#L2856) retains explicit price, inventory and paying-side admission conditions. |
