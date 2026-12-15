@@ -239,7 +239,7 @@ theorem gov_safety_and_prop_auth_witness :
   have hWit5 := compiled_gov_trace_proposal_passed_authorized witnessCfg_wf witness_govGenesis
     witness_propGenesis hTr5 hP5Live hP5NV hP5Pass
   rcases unlock_cpi_bundle hR4 hB5 hHand5 with
-    ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, hOwn5E, hSz5E, _, _⟩
+    ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, hOwn5E, hSz5E, _, _⟩
   have hOwn5E' : (c5.acctOrEmpty witnessEscrow).owner = witnessCfg.govProg := hOwn5E
   have hSz5E' : (c5.acctOrEmpty witnessEscrow).data.size = VoteEscrow.size.toNat := hSz5E
   have hMag5E : (VoteEscrow.readBytes (c5.acctOrEmpty witnessEscrow).data).magic = GOV_ESCROW_MAGIC := by

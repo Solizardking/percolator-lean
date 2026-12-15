@@ -227,7 +227,7 @@ theorem compiled_op17_refines_op (hR : AbsRel progId c w) (hB : AgaveTxBounds c 
     ∃ w' kD kM kP idx pay, AbsRel progId (commitTx c metas signers post) w' ∧
       ClaimStep kD kM kP idx pay w w' := by
   obtain ⟨kD, kM, kP, idx, pay, d, m, p, d', m', p', hR', hD, hM, hP, hMD, hPD, hSt, hSide, hRaw,
-    hPay, hLeR, hLeRes, hCapNW, hTotNW, hPnlLe, hDust, hHdr', hPnl0, hOthLegs⟩ :=
+    hPay, hLeR, hLeRes, hCapNW, hTotNW, hPnlLe, hDust, hHdr', hPnl0, hOthLegs, _⟩ :=
     claim_resolved_commit_effect hR hB hRun
   exact ⟨_, kD, kM, kP, idx, pay, hR', d, m, p, d', m', p', hD, hM, hP, hMD, hPD, hSt, hSide,
     hRaw, hPay, hLeR, hLeRes, hCapNW, hTotNW, hPnlLe, hDust, hHdr', hPnl0, hOthLegs, rfl⟩

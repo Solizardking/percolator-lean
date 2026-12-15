@@ -207,7 +207,7 @@ theorem op2_prop_auth_step {cfg : GovRealmCfg} {c0 c : Chain} {metas : List TxAc
     (hR : GovRealmLive cfg c) (hInv : PropAuthInv cfg c0 c) (hB : AgaveTxBounds c metas sg ix)
     (hOk : handleUnlockVoteCoins ACC_MEM_LO (serializeTx c metas sg ix cfg.govProg) = .ok () sPost) :
     PropAuthInv cfg c0 (commitTx c metas sg sPost) ∧ VetoTerminalStep cfg c (commitTx c metas sg sPost) := by
-  obtain ⟨hLen8, _, _, _, hSz1, hSz3, _, hSz3P, hSz5, _, hSz5P, _, _, _, _, _, _, _, _, _, _,
+  obtain ⟨hLen8, _, _, _, _, hSz1, _, hSz3, _, hSz3P, _, hSz5, _, hSz5P, _, _, _, _, _, _, _, _, _, _, _,
     _, hSz1P, _, hSameOf⟩ := unlock_cpi_bundle hR hB hOk
   refine propAuth_of_non144_only hInv fun k _ => ?_
   by_cases h1 : (metas[1]'(by omega)).key = k

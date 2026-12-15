@@ -25,6 +25,96 @@ def ConcreteForeignVaultFrame (progId dexKey : Pubkey) (c c' : AccountDb) : Prop
     (∃ dA', c'.accts dexKey = some dA' ∧ IsDexAcct progId dA' ∧ dexOf dA' = dexOf dA) →
     AcctUntouched c c' (dexOf dA).vaultPda
 
+/-- Exact account equality in `AccountDb` immediately gives `AcctUntouched`. -/
+theorem acctUntouched_of_eq {c c' : AccountDb} {k : Pubkey} (hEq : c'.accts k = c.accts k) :
+    AcctUntouched c c' k :=
+  ⟨fun a ha => ⟨a, hEq.trans ha, rfl, rfl⟩,
+   fun hN a' ha' => absurd (hEq.trans hN) (by simp [ha'])⟩
+
+/-- Discharges `ConcreteForeignVaultFrame` from any frame predicate `dirty` avoiding `dexKey`'s vault PDA. -/
+theorem concreteForeignVaultFrame_of_frame {progId dexKey : Pubkey} {c c' : AccountDb}
+    {dirty : Pubkey → Prop} (hFrame : ∀ k, ¬ dirty k → AcctUntouched c c' k)
+    (hClean : ∀ dA, c.accts dexKey = some dA → IsDexAcct progId dA →
+      (∃ dA', c'.accts dexKey = some dA' ∧ IsDexAcct progId dA' ∧ dexOf dA' = dexOf dA) →
+      ¬ dirty (dexOf dA).vaultPda) :
+    ConcreteForeignVaultFrame progId dexKey c c' := fun dA hCA hIsA hPres =>
+  hFrame (dexOf dA).vaultPda (hClean dA hCA hIsA hPres)
+
+/-- Discharges `ConcreteForeignVaultFrame` via `commitTx_not_writable_eq` when `dexKey`'s vault PDA
+    is read-only in `metas`. -/
+theorem concreteForeignVaultFrame_of_not_writable {progId dexKey : Pubkey}
+    {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey} {post : SvmState}
+    (hRO : ∀ dA, c.accts dexKey = some dA → IsDexAcct progId dA →
+      (∃ dA', (commitTx c metas signers post).accts dexKey = some dA' ∧
+        IsDexAcct progId dA' ∧ dexOf dA' = dexOf dA) →
+      metaIsWritable metas (dexOf dA).vaultPda = false) :
+    ConcreteForeignVaultFrame progId dexKey c (commitTx c metas signers post) := fun dA hCA hIsA hPres =>
+  acctUntouched_of_eq (commitTx_not_writable_eq c metas signers post (hRO dA hCA hIsA hPres))
+
+/-- Discharges `ConcreteForeignVaultFrame` from `AgaveAuto.AccountFrame`. -/
+theorem concreteForeignVaultFrame_of_accountFrame {progId dexKey : Pubkey} {c c' : AccountDb}
+    {dirty : Pubkey → Prop} (hAg : AgaveAuto.AccountFrame c c' dirty)
+    (hClean : ∀ dA, c.accts dexKey = some dA → IsDexAcct progId dA →
+      (∃ dA', c'.accts dexKey = some dA' ∧ IsDexAcct progId dA' ∧ dexOf dA' = dexOf dA) →
+      ¬ dirty (dexOf dA).vaultPda) :
+    ConcreteForeignVaultFrame progId dexKey c c' :=
+  concreteForeignVaultFrame_of_frame (fun k hk =>
+    ⟨fun a ha =>
+      let ⟨a', ha', hO, hD, _⟩ := hAg.present k a hk ha
+      ⟨a', ha', hO, hD⟩,
+     fun hN a' ha' => (hAg.absent k hk hN a' ha').2⟩) hClean
+
+/-- Discharges `ConcreteForeignVaultFrame` from `MultiAccountFrameAuto.WritesOnlyRanges` and `SlotsAvoid`. -/
+theorem concreteForeignVaultFrame_of_writesOnlyRanges {progId dexKey : Pubkey}
+    {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
+    {post : SvmState} {ranges : List (Ptr × Nat)} {dirty : Pubkey → Prop}
+    (hB : AgaveTxBounds c metas signers ix)
+    (hW : MultiAccountFrameAuto.WritesOnlyRanges (serializeTx c metas signers ix progId) post ranges)
+    (hAvoid : AgaveAuto.SlotsAvoid c metas signers dirty (MultiAccountFrameAuto.InAnyRange ranges))
+    (hClean : ∀ dA, c.accts dexKey = some dA → IsDexAcct progId dA →
+      (∃ dA', (commitTx c metas signers post).accts dexKey = some dA' ∧
+        IsDexAcct progId dA' ∧ dexOf dA' = dexOf dA) →
+      ¬ dirty (dexOf dA).vaultPda) :
+    ConcreteForeignVaultFrame progId dexKey c (commitTx c metas signers post) :=
+  concreteForeignVaultFrame_of_accountFrame
+    (AgaveAuto.accountFrame_of_avoid hB rfl hW.toMemStackOr hAvoid) hClean
+
+/-- Discharges `ConcreteForeignVaultFrame` when `dexKey`'s vault is initialized SPL Token v1 and every
+    `dirty` key is either in `splKeys` (all distinct from `(dexOf dA).vaultPda`) or non-SPL. -/
+theorem concreteForeignVaultFrame_of_distinct_vaults {progId dexKey : Pubkey} {c c' : AccountDb}
+    {dirty : Pubkey → Prop} {splKeys : List Pubkey}
+    (hVSpl : SingleDexHasVaultSpl progId c dexKey)
+    (hFrame : ∀ k, ¬ dirty k → AcctUntouched c c' k)
+    (hSplit : ∀ k, dirty k → k ∈ splKeys ∨ ∀ v, c.accts k = some v → ¬ v.isInitSplTokenV1)
+    (hDisj : ∀ dA, c.accts dexKey = some dA → IsDexAcct progId dA →
+      (∃ dA', c'.accts dexKey = some dA' ∧ IsDexAcct progId dA' ∧ dexOf dA' = dexOf dA) →
+      ∀ k ∈ splKeys, k ≠ (dexOf dA).vaultPda) :
+    ConcreteForeignVaultFrame progId dexKey c c' :=
+  concreteForeignVaultFrame_of_frame hFrame fun dA hCA hIsA hPres hDirty =>
+    let ⟨vA, hvLk, hvSpl⟩ := hVSpl dA hCA hIsA
+    (hSplit (dexOf dA).vaultPda hDirty).elim
+      (fun hMem => hDisj dA hCA hIsA hPres _ hMem rfl)
+      (fun hNoSpl => hNoSpl vA hvLk hvSpl)
+
+/-- Specialization of `concreteForeignVaultFrame_of_distinct_vaults` for non-SPL steps (`splKeys = []`). -/
+theorem concreteForeignVaultFrame_of_splSize_frame {progId dexKey : Pubkey} {c c' : AccountDb}
+    {dirty : Pubkey → Prop} (hVSpl : SingleDexHasVaultSpl progId c dexKey)
+    (hFrame : ∀ k, ¬ dirty k → AcctUntouched c c' k)
+    (hNoSpl : ∀ k, dirty k → ∀ v, c.accts k = some v → ¬ v.isInitSplTokenV1) :
+    ConcreteForeignVaultFrame progId dexKey c c' :=
+  concreteForeignVaultFrame_of_distinct_vaults (splKeys := []) hVSpl hFrame
+    (fun k hk => Or.inr (hNoSpl k hk)) (fun _ _ _ _ _ h => nomatch h)
+
+/-- Extracts `SingleDexHasVaultSpl progId c dexKey` from `AbsRel` and `TierAInv`. -/
+theorem singleDexHasVaultSpl_of_tierA {progId dexKey qMint vPda : Pubkey} {c : AccountDb}
+    {w : AbstractWorld} (hR : AbsRel progId c w) (hI : TierAInv dexKey qMint vPda w) :
+    SingleDexHasVaultSpl progId c dexKey := fun dA hCA hIsA => by
+  obtain ⟨d0, vBal0, hD0, _, hV0, _⟩ := hI.dexBacked
+  obtain ⟨a0, hCA0, _, rfl⟩ := (hR.dexRel dexKey d0).mp hD0
+  obtain rfl := Option.some.inj (hCA.symm.trans hCA0)
+  obtain ⟨vA, hvLk, hvSpl, _⟩ := (hR.splRel (dexOf dA).vaultPda vBal0).mp hV0
+  exact ⟨vA, hvLk, hvSpl⟩
+
 private theorem spl_eq_of_foreignFrame {progId dexKey : Pubkey} {c c' : AccountDb}
     {w w' : AbstractWorld} {d0 : Dex} {vBal0 : Nat}
     (hR : AbsRel progId c w) (hR' : AbsRel progId c' w')

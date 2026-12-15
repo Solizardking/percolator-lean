@@ -101,7 +101,7 @@ private theorem initPortfolio_dex_ok {progId : Pubkey} {c : AccountDb} {metas : 
   obtain ⟨_, aD, hD, hO, hS, hM, _⟩ := b.tx.lift_checkOwnedMagic (b.allNonDup 0) (by decide) hCD
   exact ⟨aD, hD, hO, hS, hM⟩
 
-private theorem createMarket_frame {progId : Pubkey} {c : AccountDb} {metas : List TxAccMeta}
+theorem createMarket_frame {progId : Pubkey} {c : AccountDb} {metas : List TxAccMeta}
     {signers : List Pubkey} {ix : ByteArray} {post : SvmState} (hB : AgaveTxBounds c metas signers ix)
     (b : Lifecycle.CreateMarketAccs.Bundle c metas signers ix progId) {aD aM : ChainAcct}
     (hD : c.accts b.dexKey = some aD) (hDSz : aD.data.size = Dex.size.toNat)

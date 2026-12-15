@@ -89,7 +89,10 @@ theorem liq_commit_effect {progId : Pubkey} {c : AccountDb} {w : AbstractWorld}
         (decide (liqIxMode ix = 1) = true → sf = 0) ∧
         (pV.legs legIdx).marketId = m.marketId ∧
         SettlementExact m pV.hdr (pV.legs legIdx) sf ∧ ChargeEffect m m' sf) ∧
-      mktKey = metaKeyOrZero metas 1 ∧ vicKey = metaKeyOrZero metas 2 := by
+      mktKey = metaKeyOrZero metas 1 ∧ vicKey = metaKeyOrZero metas 2 ∧ dexKey = metaKeyOrZero metas 0 ∧
+      (∀ k vA, c.accts k = some vA → vA.isInitSplTokenV1 → k ≠ vaultKey →
+        (0 < fee.toNat → k ≠ metaKeyOrZero metas 3) →
+        AcctUntouched c (commitTx c metas signers post) k) := by
   have hSp0 := TypedCommitAndSplBridge.serializeTxWithCpi_stackRoom c metas signers ix progId hCpi
     (k := 2048) (by omega)
   obtain ⟨dex, mkt, victim, liqTok, mint, vault, tokProg, slice, pid, mode, side, n, reqQty, rawB, slotIdx,
@@ -393,8 +396,37 @@ theorem liq_commit_effect {progId : Pubkey} {c : AccountDb} {w : AbstractWorld}
       rw [hMIn] at hMidEq
       exact hLM.trans hMidEq
     obtain ⟨hTk, hEx, hEff⟩ := liq_settle_bd pf hi hSpIn hIn.1 hSettle hMem FI.mktEq hTailBD hM0 hP0 hLeg0
+    have hSplClean : ∀ k vA, c.accts k = some vA → vA.isInitSplTokenV1 → k ≠ b.key 5 →
+        (0 < liqFee.toNat → k ≠ metaKeyOrZero metas 3) → AcctUntouched c postDb k := by
+      intro k vA hk hSpl hv5 hv3
+      refine hCleanOf k fun ⟨j, hj, hm, eq⟩ => ?_
+      rcases List.mem_append.mp hm with hLeft | hDsM
+      · rcases List.mem_append.mp hLeft with h012M | hExM
+        · exact h012 hj
+            (fun h => absurd (hSpl.2.1.symm.trans ((congrArg (fun a : ChainAcct => a.data.size)
+              (Option.some.inj ((h ▸ hk).symm.trans accounts.hD))).trans accounts.szD)) (by decide))
+            (fun h => absurd (hSpl.2.1.symm.trans ((congrArg (fun a : ChainAcct => a.data.size)
+              (Option.some.inj ((h ▸ hk).symm.trans accounts.hM))).trans accounts.szM)) (by decide))
+            (fun h => absurd (hSpl.2.1.symm.trans ((congrArg (fun a : ChainAcct => a.data.size)
+              (Option.some.inj ((h ▸ hk).symm.trans accounts.hP))).trans (portfolioLayout_totalSize ▸ accounts.szP)))
+              (by decide)) h012M eq
+        · obtain rfl := hEx7 j hExM
+          cases kLiqPfl with
+          | none => exact nomatch (hPflPost.1 ▸ hExM)
+          | some kQ =>
+            obtain ⟨b8, aQ, _, _, rfl, _, _, _, eQ, tQ, _⟩ := hPflPost
+            exact absurd (hSpl.2.1.symm.trans ((congrArg (fun a : ChainAcct => a.data.size)
+              (Option.some.inj ((eq ▸ hk).symm.trans eQ))).trans tQ.2.1)) (by decide)
+      · rcases FI.splEff with ⟨rfl, hDsE, _⟩ | ⟨hPos, hDsE, _⟩
+        · simp [hDsE] at hDsM
+        · rw [hDsE] at hDsM
+          simp only [List.mem_cons, List.not_mem_nil, or_false] at hDsM
+          rcases hDsM with rfl | rfl
+          · exact hv5 eq.symm
+          · exact hv3 hPos (eq.symm.trans (metaKeyOrZero_eq_bundle_key b 3).symm)
     exact ⟨⟨⟨slotIdx.toNat, hi⟩, shortfall, fun h => hTk (hModeEq.trans (of_decide_eq_true h)),
-      hLegMid, hEx, hEff⟩, (metaKeyOrZero_eq_bundle_key b 1).symm, (metaKeyOrZero_eq_bundle_key b 2).symm⟩
+      hLegMid, hEx, hEff⟩, (metaKeyOrZero_eq_bundle_key b 1).symm,
+      (metaKeyOrZero_eq_bundle_key b 2).symm, (metaKeyOrZero_eq_bundle_key b 0).symm, hSplClean⟩
 end Percolator.Verify.AbstractCoreLiqBridge
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do

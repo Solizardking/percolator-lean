@@ -50,7 +50,7 @@ theorem winner_open_close_realise_withdraw_concrete_exact_witness :
         concreteTypedWorld.allowedInboundPdas (fun _ => True)
         1000 POS_SCALE 1000 1020 1010 wChain cClose cRealized cFinal ∧
       WinnerPayoutPost cClose cRealized cFinal m4 fW4 m6 fW6 dFinal fWFinal tokWFinal vltFinal :=
-  ⟨wMkt_creation_valid, winner_concrete_full⟩
+  ⟨wMkt_creation_valid.1, winner_concrete_full⟩
 
 /-- `AT` corollary of `winner_open_close_realise_withdraw_concrete_exact_witness`. -/
 theorem winner_open_close_realise_withdraw_concrete_witness :

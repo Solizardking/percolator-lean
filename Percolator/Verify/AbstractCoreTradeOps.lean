@@ -157,7 +157,7 @@ variable {progId : Pubkey} {c : AccountDb} {w : AbstractWorld}
 theorem compiled_op10_refines_abstract (hR : AbsRel progId c w) (hB : AgaveTxBounds c metas signers ix)
     (hRun : handleRefreshLeg ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId hCpi) = .ok () post) :
     ∃ w', AbsRel progId (commitTx c metas signers post) w' ∧ AbstractTradeTaggedStep none w w' := by
-  obtain ⟨kD, kM, kP, d, d', m, m', p, p', hR', hD, hM, hP, hMD, hPD, hK, hMD', hPD', hBuf, hBd, hCr⟩ :=
+  obtain ⟨kD, kM, kP, d, d', m, m', p, p', hR', hD, hM, hP, hMD, hPD, hK, hMD', hPD', hBuf, hBd, hCr, _⟩ :=
     refresh_commit_effect hR hB hRun
   exact ⟨_, hR', .mk (op := .refreshLeg kD kM kP) rfl
     ⟨d, d', m, m', p, p', hD, hM, hP, hMD, hPD, hK, hMD', hPD', hBuf, hBd, hCr, rfl⟩⟩
@@ -168,7 +168,7 @@ theorem compiled_op11_refines_abstract (hR : AbsRel progId c w) (hB : AgaveTxBou
     (hRun : handleTrade ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId hCpi) = .ok () post) :
     ∃ w', AbsRel progId (commitTx c metas signers post) w' ∧ AbstractTradeTaggedStep none w w' := by
   obtain ⟨kD, kM, kL, kS, d, d', m, m', pL, pL', pS, pS', hR', hD, hM, hL, hS, hNe, hLD, hSD, hDP, hMP,
-    hLD', hSD', hBuf, hBd, hCr⟩ := trade_commit_effect hR hB hRun
+    hLD', hSD', hBuf, hBd, hCr, _⟩ := trade_commit_effect hR hB hRun
   exact ⟨_, hR', .mk (op := .trade kD kM kL kS) rfl
     ⟨d, d', m, m', pL, pL', pS, pS', hD, hM, hL, hS, hNe, hLD, hSD, hDP, hMP, hLD', hSD', hBuf, hBd, hCr, rfl⟩⟩
 
@@ -186,7 +186,7 @@ theorem compiled_op12_refines_at (hR : AbsRel progId c w)
     ∃ w', AbsRel progId (commitTx c metas signers post) w' ∧
       AbstractLiqStep (metaKeyOrZero metas 1) (metaKeyOrZero metas 2) (decide (liqIxMode ix = 1)) w w' := by
   obtain ⟨kD, kM, kV, kVa, fee, d, d', m, m', pV, pV', pfls', spl', hR',
-    hD, hM, hV, hMD, hVD, hDV, hK, hMD', hVD', hP2, hSpl, hBD, rfl, rfl⟩ :=
+    hD, hM, hV, hMD, hVD, hDV, hK, hMD', hVD', hP2, hSpl, hBD, rfl, rfl, _, _⟩ :=
     liq_commit_effect hR hVaultSpl hB hPol hRun
   exact ⟨_, hR', .mk ⟨d, d', m, m', pV, pV', pfls', spl', hD, hM, hV, hMD, hVD, hDV, hK, hMD', hVD',
     hP2, hSpl, hBD, rfl⟩⟩
@@ -210,7 +210,7 @@ theorem compiled_op23_refines_abstract (hR : AbsRel progId c w)
     (hRun : handleTradeWithMatcher ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId hCpi) = .ok () post) :
     ∃ w', AbsRel progId (commitTx c metas signers post) w' ∧ AbstractTradeTaggedStep none w w' := by
   obtain ⟨kD, kT, kL, kC, mktUpds, d, d', pT, pT', pL, pL', spl', hR',
-    hD, hT, hL, hNe, hTD, hLD, hCNone, hSplNe, hDP, hTD', hLD', hCr, hNd, hMkts⟩ :=
+    hD, hT, hL, hNe, hTD, hLD, hCNone, hSplNe, hDP, hTD', hLD', hCr, hNd, hMkts, _⟩ :=
     matcher_commit_effect hR hB hPol hRun
   exact ⟨_, hR', .mk (op := .tradeWithMatcher kD kT kL kC (mktUpds.map Prod.fst)) rfl
     ⟨d, d', pT, pT', pL, pL', mktUpds, spl', hD, hT, hL, hNe, hTD, hLD, hCNone, hSplNe, hDP, hTD', hLD', hCr,

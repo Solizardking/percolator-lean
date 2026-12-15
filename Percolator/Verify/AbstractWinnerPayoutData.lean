@@ -202,7 +202,16 @@ theorem wCdb0 : ChainDataBounded wChain := by
   all_goals cases ha
   all_goals exact (wSparse_size _ _).symm ▸ (by decide)
 
-theorem wMkt_creation_valid : CreateMarketBounds (Market.readBytes wMktAcct.data) := by
+theorem wMkt_creation_valid :
+    let M := Market.readBytes wMktAcct.data
+    CreateMarketBounds M ∧
+    0 < M.minMm.toNat ∧ M.maxFrontBps.toNat ≤ BPS_DEN.toNat ∧
+    (0 < M.tradeFeeBps.toNat → M.rewardRecipient ≠ Pubkey.zero) ∧
+    0 < M.markPrice.toNat ∧ M.markPrice.toNat ≤ MAX_PRICE.toNat ∧
+    M.tradeFeeBps.toNat ≤ 1000 ∧ 0 < M.maxOi.toNat ∧ M.maxOi.toNat ≤ MAX_OI.toNat ∧
+    M.fundingCfg = 0 ∧
+    (M.maxOi.toNat * M.markPrice.toNat + POS_SCALE.toNat - 1) / POS_SCALE.toNat ≤
+      MAX_MKT_NOTIONAL.toNat := by
   dsimp only [CreateMarketBounds, k5MoveBps, liqAtP5]
   rw [wMkt_read]
   decide

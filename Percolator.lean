@@ -488,6 +488,8 @@ import Percolator.Verify.TypedVaultLpPosPnlWitness
 import Percolator.Verify.TypedVaultLpOracleAmmWitness
 import Percolator.Verify.AbstractWinnerPayoutWitness
 import Percolator.Verify.AbstractWinnerPayoutGeneral
+import Percolator.Verify.AbstractWinnerPayoutStage1
+import Percolator.Verify.AbstractWinnerPayoutWithdraw
 import Percolator.Verify.TypedRewardOpenWitness
 import Percolator.Verify.AbstractClearDeadLegWitness
 import Percolator.Verify.AbstractLiqSameMktWitness
@@ -509,6 +511,8 @@ import Percolator.Verify.TypedRewardOpenWitnessFull
 import Percolator.Verify.TypedIncSafetyTrace
 
 import Percolator.Verify.AbstractIncSafetyWitness
+import Percolator.Verify.AbstractIncInitPoolExists
+import Percolator.Verify.AbstractIncSubmitExists
 
 import Percolator.Verify.AbstractPoolDelayedExitGenesis
 import Percolator.Verify.TypedBufDelayedExitWitness
@@ -546,6 +550,7 @@ import Percolator.Verify.AbstractCorePoolDemo
 import Percolator.Verify.AbstractCore14Demo
 import Percolator.Verify.AbstractCoreMaintDemo
 import Percolator.Verify.AbstractCoreTradeDemo
+import Percolator.Verify.AbstractCore21ForeignFrame
 import Percolator.Verify.AbstractCore21TierA
 import Percolator.Verify.AbstractCompLpDemo
 import Percolator.Verify.AbstractComp6Demo

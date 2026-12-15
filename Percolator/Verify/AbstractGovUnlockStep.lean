@@ -37,8 +37,8 @@ theorem op2_unlock_vault_step {cfg : GovRealmCfg} {c : Chain} {metas : List TxAc
         (splTokenAmount c' cfg.vaultKey).toNat = (splTokenAmount c cfg.vaultKey).toNat - d ∧
         liveEscrowAmt cfg c' eKey = liveEscrowAmt cfg c eKey - d ∧
         ∀ k, k ≠ eKey → liveEscrowAmt cfg c' k = liveEscrowAmt cfg c k)) := by
-  obtain ⟨hLen8, amt, hAmtPos, hOwn1, hSz1, hSz3, hOwn3P, hSz3P, hSz5, hOwn5P, hSz5P,
-    hSig2, hRlmV, hAuth5, hPdaOut, hLe5, hNoOv3, hAmt5, hAmt3, h5NonAmt, h3NonAmt,
+  obtain ⟨hLen8, amt, hAmtPos, _, hOwn1, hSz1, _, hSz3, hOwn3P, hSz3P, _, hSz5, hOwn5P, hSz5P,
+    hSig2, _, hRlmV, hAuth5, hPdaOut, hLe5, hNoOv3, hAmt5, hAmt3, h5NonAmt, h3NonAmt,
     hOwn1P, hSz1P, hEsc, hSameOf⟩ := unlock_cpi_bundle hR hB hOk
   rcases hEsc with ⟨hPreM, hPreR, hPreO, hAmtLe, hEscPost⟩
   have h1NeR : (metas[1]'(by omega)).key ≠ cfg.realmKey := fun e => by

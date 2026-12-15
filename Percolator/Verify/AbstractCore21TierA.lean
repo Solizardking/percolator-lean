@@ -8,19 +8,19 @@
   (3) Outflow Characterization: `splVault` decreases ONLY on `dexKey`'s `{Op 7, 9, 12, 21, 25}`.
 -/
 import Percolator.Verify.AbstractCore21TierASlices
+import Percolator.Verify.AbstractCore21ForeignFrame
 import Percolator.Verify.AbstractCoreWitness
 import LeanSVM.Verify.Hygiene
 
 namespace Percolator.Verify.AbstractCore21TierA
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.Core.SimpleOps Percolator.Verify.TypedSimpleSpecs
-open Percolator.Verify.TypedChainComposition
-open Percolator.Verify.AbstractWorld Percolator.Verify.AbstractCoreAdminOps
-open Percolator.Verify.AbstractCoreAdminBridge Percolator.Verify.AbstractCore14Demo
-open Percolator.Verify.AbstractCoreMaintOps Percolator.Verify.AbstractCoreTradeOps
-open Percolator.Verify.AbstractCoreWitness Percolator.Verify.AbstractCore21CapHelpers
-open Percolator.Verify.AbstractCore21Helpers Percolator.Verify.AbstractCore21MultiDex
-open Percolator.Verify.AbstractCore21Slices Percolator.Verify.AbstractCore21TierASlices
+open TypedChainComposition AbstractWorld AbstractCoreHelpers AbstractCoreAdminOps AbstractCoreAdminBridge
+open AbstractCore14Demo AbstractCoreMaintOps AbstractCoreTradeOps AbstractCoreWitness AbstractCore21CapHelpers
+open AbstractCore21Helpers AbstractCore21MultiDex AbstractCore21ForeignNonSpl AbstractCore21ForeignFrame
+open AbstractCore21Slices AbstractCore21TierASlices
+-- Keep PROOFS.md section 5.5 line anchors intact (`L77`, `L86`, `L140`).
+
 
 /-! ## 1. Unified 21-Opcode Step Relations & Forward Simulation -/
 
@@ -120,21 +120,21 @@ theorem initDex_other_dex_preserves_tierA (progId dexKey qMint vPda : Pubkey)
       exact absurd ((hV0 a ha).symm.trans hIs.2.1) (by decide)
   have hR' := absRel_initDex_step (c' := commitTx c metas signers post) hR rfl
     hOld hSz hV0 hD' hIsD' hRdD' hV' hIsV' hAmtV' hOth
-  obtain ⟨d0, vBal0, hD0, _, hVBal, _, _, _, _⟩ := hI.dexBacked
-  have hCF : ConcreteForeignVaultFrame progId dexKey c (commitTx c metas signers post) := fun dA hCA _ _ => by
-    obtain ⟨a0, hCA0, _, rfl⟩ := (hR.dexRel dexKey d0).mp hD0
-    obtain rfl := Option.some.inj (hCA.symm.trans hCA0)
-    obtain ⟨vA, hvLk, hvSpl, _⟩ := (hR.splRel (dexOf dA).vaultPda vBal0).mp hVBal
-    exact hOth (dexOf dA).vaultPda
-      (fun h => absurd ((Option.some.inj ((h ▸ hvLk).symm.trans hOld) ▸ hvSpl.2.1).symm.trans hSz) (by decide))
-      (fun h => absurd ((hV0 vA (h ▸ hvLk)).symm.trans hvSpl.2.1) (by decide))
+  obtain ⟨d0, _, hD0, _⟩ := hI.dexBacked
   have hStep : CompiledCore21Step progId dexKey hCpi c (commitTx c metas signers post) :=
-    .core14 (.admin (.op0 hB hRun)) hCF
+    .core14 (.admin (.op0 hB hRun)) (initDex_foreignVaultFrame (singleDexHasVaultSpl_of_tierA hR hI) hB hRun)
   obtain ⟨w'', hR'', hA⟩ := compiled_core21_refines progId dexKey hCpi c _ w hR hStep
   have hPost := abstractCore21Step_tierA dexKey qMint vPda w w'' hI hA
   obtain rfl := AbsRel.unique hR' hR''
   have hNeD : kD ≠ dexKey := fun h => nomatch ((h ▸ hNoD).symm.trans hD0)
   exact ⟨hStep, kD, kV, kM, _, _, hNeD, mapUpdate_self .., rfl, rfl, hR', hPost.1, hPost⟩
+
+theorem compiledCore21_of_initDex {progId dexKey : Pubkey} {hCpi : VerifyCpiHandler} {c : AccountDb}
+    {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {post : SvmState}
+    (hVSpl : SingleDexHasVaultSpl progId c dexKey) (hB : AgaveTxBounds c metas signers ix)
+    (hRun : handleInitDex ACC_MEM_LO (serializeTx c metas signers ix progId) = .ok () post) :
+    CompiledCore21Step progId dexKey hCpi c (commitTx c metas signers post) :=
+  .core14 (.admin (.op0 hB hRun)) (initDex_foreignVaultFrame hVSpl hB hRun)
 
 /-- Concrete non-vacuity witness: `TierAInv` holds on `witnessWorld`. -/
 theorem core21_tierA_witness_inv :
@@ -261,6 +261,32 @@ theorem witnessWorld_no_unbacked_step (w' : AbstractWorld)
   obtain ⟨d', _, hD', _, _, _, _, _, _⟩ := hI'.dexBacked
   have hB := tierA_credit_le_vault hI' hD' (witness_dex_ok.2.2.1 ▸ hV) hP hPD
   omega
+
+/-- Constructs `CompiledCore21Step` on foreign-DEX `Op 6 DepositCollateral` from `ForeignVaultDistinct`. -/
+theorem compiledCore21_of_foreignDep {progId dexKey : Pubkey} {hCpi : VerifyCpiHandler}
+    {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {post : SvmState}
+    (hVSpl : SingleDexHasVaultSpl progId c dexKey)
+    (hV0 : SingleDexHasVaultSpl progId c (metaKeyOrZero metas 0))
+    (hB : AgaveTxBounds c metas signers ix) (hPol : CpiPolicyAgave progId hCpi)
+    (hNe22 : progId ≠ splToken2022ProgId)
+    (hRun : Core.VaultOps.handleDepositCollateral ACC_MEM_LO
+      (serializeTxWithCpi c metas signers ix progId hCpi) = .ok () post)
+    (hDisj : ForeignVaultDistinct progId dexKey c (metaKeyOrZero metas 0) (metaKeyOrZero metas 3)) :
+    CompiledCore21Step progId dexKey hCpi c (commitTx c metas signers post) :=
+  .core14 (.core9 (.core (.op6 hV0 hB hPol hNe22 hRun)))
+    (depositCollateral_foreignVaultFrame hVSpl hB hPol hNe22 hRun hDisj)
+
+/-- Constructs `CompiledCore21Step` on foreign-DEX `Op 12 Liquidate` from `ForeignVaultDistinct`. -/
+theorem compiledCore21_of_foreignLiq {progId dexKey : Pubkey} {hCpi : VerifyCpiHandler}
+    {c : AccountDb} {w : AbstractWorld} {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
+    {post : SvmState} (hR : AbsRel progId c w) (hVSpl : SingleDexHasVaultSpl progId c dexKey)
+    (hV0 : SingleDexHasVaultSpl progId c (metaKeyOrZero metas 0))
+    (hB : AgaveTxBounds c metas signers ix) (hPol : CpiPolicyAgave progId hCpi)
+    (hRun : Core.TradeAndLiqOps.handleLiquidate ACC_MEM_LO
+      (serializeTxWithCpi c metas signers ix progId hCpi) = .ok () post)
+    (hDisj : ForeignVaultDistinct progId dexKey c (metaKeyOrZero metas 0) (metaKeyOrZero metas 3)) :
+    CompiledCore21Step progId dexKey hCpi c (commitTx c metas signers post) :=
+  .trade (.op12 hV0 hB hPol hRun) (liquidate_foreignVaultFrame hR hVSpl hV0 hB hPol hRun hDisj)
 
 #eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractCore21TierA."
 

@@ -47,7 +47,9 @@ theorem claim_resolved_commit_effect {progId : Pubkey} {c : AccountDb} {w : Abst
         { m with realizedPool := m.realizedPool - pay, totalPosPnl := m.totalPosPnl - (p.legs slotIdx).posPnl } m' ∧
       p'.hdr = { p.hdr with capital := p.hdr.capital + pay } ∧
       (p'.legs slotIdx).posPnl = 0 ∧
-      (∀ j : Fin 8, j ≠ slotIdx → p'.legs j = p.legs j) := by
+      (∀ j : Fin 8, j ≠ slotIdx → p'.legs j = p.legs j) ∧
+      (∀ k, k ≠ dexKey → k ≠ mktKey → k ≠ pflKey →
+        AcctUntouched c (commitTx c metas signers post) k) := by
   unfold handleClaimResolved at hRun
   obtain ⟨⟨dex, mkt, pfl, slice, pid⟩, sP, hParse, h⟩ := (bind_ok_iff ..).mp hRun
   dsimp only at h
@@ -231,7 +233,14 @@ theorem claim_resolved_commit_effect {progId : Pubkey} {c : AccountDb} {w : Abst
         rwa [u64_ofNat_lt_toNat j.isLt] at this))
       exact (hTail.2.2.2.2.2.2.2.2 (UInt64.ofNat j.val) (by
         rw [u64_ofNat_lt_toNat j.isLt]
-        exact j.isLt) hNeU).trans (hEqLeg j.val j.isLt)⟩
+        exact j.isLt) hNeU).trans (hEqLeg j.val j.isLt),
+    fun k h0 h1 h2 => ⟨fun a ha => by
+        have hNot : ¬ (k = u.b.key 0 ∨ k = u.b.key 1 ∨ k = u.b.key 2) :=
+          fun hOr => hOr.elim h0 (fun hOr' => hOr'.elim h1 h2)
+        obtain ⟨a', ha', hO, hD, _⟩ := hAg.present k a hNot ha
+        exact ⟨a', ha', hO, hD⟩,
+      fun hN a' ha' =>
+        (hAg.absent k (fun hOr => hOr.elim h0 (fun hOr' => hOr'.elim h1 h2)) hN a' ha').2⟩⟩
 
 end Percolator.Verify.AbstractCoreOp17
 

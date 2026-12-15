@@ -35,15 +35,19 @@ theorem unlock_cpi_bundle {cfg : GovRealmCfg} {c : Chain} {metas : List TxAccMet
     (hOk : handleUnlockVoteCoins ACC_MEM_LO (serializeTx c metas sg ix cfg.govProg) = .ok () sPost) :
     ∃ (hLen8 : 8 ≤ metas.length) (amt : UInt64),
       0 < amt.toNat ∧
+      (c.acctOrEmpty (metas[0]'(by omega)).key).owner = cfg.govProg ∧
       (c.acctOrEmpty (metas[1]'(by omega)).key).owner = cfg.govProg ∧
       (c.acctOrEmpty (metas[1]'(by omega)).key).data.size = 88 ∧
+      (c.acctOrEmpty (metas[3]'(by omega)).key).owner = splTokenProgId ∧
       (c.acctOrEmpty (metas[3]'(by omega)).key).data.size = 165 ∧
       ((commitTx c metas sg sPost).acctOrEmpty (metas[3]'(by omega)).key).owner = splTokenProgId ∧
       ((commitTx c metas sg sPost).acctOrEmpty (metas[3]'(by omega)).key).data.size = 165 ∧
+      (c.acctOrEmpty (metas[5]'(by omega)).key).owner = splTokenProgId ∧
       (c.acctOrEmpty (metas[5]'(by omega)).key).data.size = 165 ∧
       ((commitTx c metas sg sPost).acctOrEmpty (metas[5]'(by omega)).key).owner = splTokenProgId ∧
       ((commitTx c metas sg sPost).acctOrEmpty (metas[5]'(by omega)).key).data.size = 165 ∧
       (metas[2]'(by omega)).key ∈ sg ∧
+      (metas[5]'(by omega)).key ≠ (metas[3]'(by omega)).key ∧
       ((metas[0]'(by omega)).key = cfg.realmKey → (metas[5]'(by omega)).key = cfg.vaultKey) ∧
       (byteArrayReadPubkey (c.acctOrEmpty (metas[5]'(by omega)).key).data 32 = (metas[6]'(by omega)).key ∨
         byteArrayReadU32 (c.acctOrEmpty (metas[5]'(by omega)).key).data 72 = 1) ∧
@@ -78,7 +82,7 @@ theorem unlock_cpi_bundle {cfg : GovRealmCfg} {c : Chain} {metas : List TxAccMet
   obtain ⟨args, mid, hPre, hCpi⟩ := (bind_ok_iff ..).mp hOk
   have hMidPriv := (unlockPrefix_meta hPre).2
   obtain ⟨hLen8, amt, dec, bump, hnd0, hnd1, _, hnd3, hnd4, hnd5, hnd6, hnd7, hArgs, hAmtPos,
-    hMidHand, hMidPid, hSpLoMid, hSpHiMid, _, hOwn1, hSz1, hW1, hSig2, h5Ne3, hKey7, hRlmV,
+    hMidHand, hMidPid, hSpLoMid, hSpHiMid, hOwn0, hOwn1, hSz1, hW1, hSig2, h5Ne3, hKey7, hRlmV,
     hMidOut, hEscMid⟩ := unlockPrefix_facts hR hB hPre
   subst hArgs
   have ⟨h0lt, h1lt, h3lt, h4lt, h5lt, h6lt, h7lt⟩ :
@@ -163,7 +167,7 @@ theorem unlock_cpi_bundle {cfg : GovRealmCfg} {c : Chain} {metas : List TxAccMet
     (by omega) (by omega) h5Ne3Mid hDisj53 hCpi
   rcases hCpiOk with ⟨_, _, _, _, hLe5, hNoOv3, hBal5, hBal3, hOwn5P, hOwn3P, hLen5P, hLen3P, _, _,
     hAuth5, _, _, _, _, _, _, _, _, _, hW5Mid, hW3Mid, hPdaCpi, hFrGen, hFrTight,
-    _, _, hLen5Pre, hLen3Pre, _, _⟩
+    hOwn5Pre, hOwn3Pre, hLen5Pre, hLen3Pre, _, _⟩
   have hSz3 := size_165_of_read hB h3lt ((hHdrOf 3 h3lt hnd3 (by decide)).2.2.symm.trans hLen3Pre)
   have hSz5 := size_165_of_read hB h5lt ((hHdrOf 5 h5lt hnd5 (by decide)).2.2.symm.trans hLen5Pre)
   have hWOf : ∀ k (hk : k < metas.length)
@@ -273,8 +277,10 @@ theorem unlock_cpi_bundle {cfg : GovRealmCfg} {c : Chain} {metas : List TxAccMet
   have hCS3 := commit_slot_owner_size h3lt hCommit3 hOwn3P hLen3P
   have hCS5 := commit_slot_owner_size h5lt hCommit5 hOwn5P hLen5P
   have hCS1 := commit_slot_owner_size h1lt hCommit1 h1OwnPost h1LenPost
-  refine ⟨hLen8, amt, hAmtPos, hOwn1, hSz1, hSz3, hCS3.1, hCS3.2, hSz5, hCS5.1, hCS5.2,
-    hSig2, hRlmV,
+  refine ⟨hLen8, amt, hAmtPos, hOwn0, hOwn1, hSz1,
+    (hHdrOf 3 h3lt hnd3 (by decide)).2.1.symm.trans hOwn3Pre, hSz3, hCS3.1, hCS3.2,
+    (hHdrOf 5 h5lt hnd5 (by decide)).2.1.symm.trans hOwn5Pre, hSz5, hCS5.1, hCS5.2,
+    hSig2, h5Ne3, hRlmV,
     hAuth5.imp (fun h => hRd5.2.1.symm.trans (h.trans (hHdrOf 6 h6lt hnd6 (by decide)).1))
       (fun h => hRd5.2.2.symm.trans h),
     fun hNs => ⟨bump, hPdaOut hNs⟩, hRd5.1 ▸ hLe5, hRd3.1 ▸ hNoOv3,

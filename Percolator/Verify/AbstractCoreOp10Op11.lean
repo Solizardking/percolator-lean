@@ -43,7 +43,9 @@ theorem refresh_commit_effect {progId : Pubkey} {c : AccountDb} {w : AbstractWor
       m'.dex = m.dex ∧ p'.hdr.dex = p.hdr.dex ∧
       m'.buffer = m.buffer ∧ m'.cumBadDebtPaid = m.cumBadDebtPaid ∧
       p'.hdr.capital.toNat + p'.hdr.totalLockedMm.toNat + d.totalCapital.toNat =
-        p.hdr.capital.toNat + p.hdr.totalLockedMm.toNat + d'.totalCapital.toNat := by
+        p.hdr.capital.toNat + p.hdr.totalLockedMm.toNat + d'.totalCapital.toNat ∧
+      (∀ k, k ≠ dexKey → k ≠ mktKey → k ≠ pflKey →
+        AcctUntouched c (commitTx c metas signers post) k) := by
   unfold handleRefreshLeg at hRun
   obtain ⟨⟨dex, mkt, pfl, slice, pid⟩, sP, hParse, h⟩ := (bind_ok_iff ..).mp hRun
   dsimp only at h
@@ -175,7 +177,8 @@ theorem refresh_commit_effect {progId : Pubkey} {c : AccountDb} {w : AbstractWor
     hCertAll.2.2.1.trans (congrArg Market.cumBadDebtPaid hM0), by
       have hc := hCertAll.2.2.2
       unfold CreditDelta at hc
-      rwa [hD0, hP0] at hc⟩
+      rwa [hD0, hP0] at hc,
+    fun k h0 h1 h2 => acct_untouched_of_frame hAg fun h => h.elim h0 fun h' => h'.elim h1 h2⟩
 
 /-! ## 2. Op 11 (`handleTrade`) Commit Readback -/
 
@@ -197,7 +200,9 @@ theorem trade_commit_effect {progId : Pubkey} {c : AccountDb} {w : AbstractWorld
       pL'.hdr.capital.toNat + pL'.hdr.totalLockedMm.toNat +
         pS'.hdr.capital.toNat + pS'.hdr.totalLockedMm.toNat + d.totalCapital.toNat =
         pL.hdr.capital.toNat + pL.hdr.totalLockedMm.toNat +
-        pS.hdr.capital.toNat + pS.hdr.totalLockedMm.toNat + d'.totalCapital.toNat := by
+        pS.hdr.capital.toNat + pS.hdr.totalLockedMm.toNat + d'.totalCapital.toNat ∧
+      (∀ k, k ≠ dexKey → k ≠ mktKey → k ≠ pflLKey → k ≠ pflSKey →
+        AcctUntouched c (commitTx c metas signers post) k) := by
   let b := fullBundle hB progId
   obtain ⟨len, sMid, args, dex, market, left, right, linkL, linkR, hMemPre, hSt, hSl, hBody⟩ :=
     handleTrade_unpacked progId hB hRun
@@ -294,7 +299,9 @@ theorem trade_commit_effect {progId : Pubkey} {c : AccountDb} {w : AbstractWorld
       unfold TradeCreditFlow at hCr
       rw [hD0, hL0, hR0] at hCr
       dsimp only
-      omega⟩
+      omega,
+    fun k h0 h1 h2 h4 => acct_untouched_of_frame hAg fun h =>
+      h.elim h0 fun h' => h'.elim h1 fun h'' => h''.elim h2 h4⟩
 
 end Percolator.Verify.AbstractCoreOp10Op11
 
