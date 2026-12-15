@@ -1,15 +1,14 @@
-import Percolator.Verify.TypedGovPdaExec
-import Percolator.Verify.TypedIncApplyGovPre
+import Percolator.Verify.AbstractGovToIncDefs
 
 /-!
-# Constructive `ApplyGovProposal` (Op 4, Rate Action `actionKind = 2`) & `IncentivesModule.dispatch`
+# Constructive `ApplyGovProposal` (Op 4, Rate Action `actionKind = 2`) Execution
 
 Proves constructive execution of compiled `IncentivesModule.handleApplyGovProposal` and
 `IncentivesModule.dispatch` (op 4, `ix = #[4]`) on the 4-account bundle
 `(cfg, prop, applied, target)` for a passed rate-change proposal (`actionKind = 2`).
 -/
 
-namespace Percolator.Verify.TypedIncApplyGovExists
+namespace Percolator.Verify.AbstractGovToIncExec
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.TxBuilderAuto
 open LeanSVM.Verify.ConstructiveAuto LeanSVM.Verify.FrameAuto LeanSVM.Verify.PeelFrameAuto
@@ -18,7 +17,7 @@ open Percolator Percolator.IncentivesModule Percolator.GovernanceModule
 open Percolator.Verify.TypedGovUnlockLayout Percolator.Verify.TypedGovUnlockPrims
 open Percolator.Verify.TypedGovPdaBuf Percolator.Verify.TypedGovPdaExec
 open Percolator.Verify.TypedGovExecHelp Percolator.Verify.TypedIncSafetyDefs
-open Percolator.Verify.TypedIncApplyGovPre
+open Percolator.Verify.AbstractGovToIncDefs
 
 /-- Constructive execution of compiled `IncentivesModule.dispatch` Op 4 (`ApplyGovProposal`,
     `actionKind = 2`) on `(cfg, prop, applied, target)`. -/
@@ -120,7 +119,7 @@ theorem inc_dispatch_applyGov_rate_exists {cfg : IncCfg} {propKey appliedKey tar
       true := by
     rw [decide_eq_true_iff, UInt64.lt_iff_toNat_lt, hDdlNat]
     exact h.beforeDeadline
-  have hActOk := TypedIncApplyGovPre.checkedAdd64_ok (s := sClk)
+  have hActOk := checkedAdd64_ok (s := sClk)
     (a := (c.slot - cfg.genesisSlot) / cfg.epochLenSlots)
     (b := cfg.activationDelayEpochs) h.actEpochFit
   obtain ⟨sC1, hC1⟩ := pubkeyCopy_ok (b.dataPtr 2 + AppliedProposal.cfgOff)
@@ -242,8 +241,8 @@ theorem inc_dispatch_applyGov_rate_exists {cfg : IncCfg} {propKey appliedKey tar
     simpa [incRoute] using hH
   exact ⟨sPost, hH, hDisp⟩
 
-end Percolator.Verify.TypedIncApplyGovExists
+end Percolator.Verify.AbstractGovToIncExec
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedIncApplyGovExists."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractGovToIncExec."

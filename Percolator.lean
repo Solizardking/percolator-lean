@@ -512,13 +512,7 @@ import Percolator.Verify.TypedIncClaimWitness
 
 import Percolator.Verify.TypedRewardOpenWitnessFull
 
-import Percolator.Verify.TypedGovSafetyTrace
-
-import Percolator.Verify.TypedGovPropAuthTrace
-
 import Percolator.Verify.TypedIncSafetyTrace
-
-import Percolator.Verify.TypedGovSafetyWitness
 
 import Percolator.Verify.AbstractIncSafetyWitness
 
