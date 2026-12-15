@@ -268,6 +268,11 @@ import Percolator.Verify.AbstractGovIncApplyAuth
 import Percolator.Verify.AbstractGovSafetyWitness
 import Percolator.Verify.AbstractVaultLpWdFlatRun
 import Percolator.Verify.AbstractSameSlotPool
+import Percolator.Verify.AbstractInsPostResolveExit
+import Percolator.Verify.AbstractInsPostResolveWitnessHyps
+import Percolator.Verify.AbstractInsPostResolveWitnessPre
+import Percolator.Verify.AbstractInsPostResolveWitnessSteps
+import Percolator.Verify.AbstractInsPostResolveWitness
 
 /-!
 # Typed Core proof hygiene
