@@ -17,7 +17,7 @@ open LeanSVM LeanSVM.Verify Percolator Percolator.PercolatorVault Percolator.Ver
 
 section LpHistoryWitnesses
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedCoreOwnerScopedNi
-open Percolator.Verify.TypedOpenOwnerScopedNi Percolator.Verify.TypedVaultLpNavMath
+open Percolator.Verify.TypedVaultLpNavMath Percolator.Verify.AbstractOpenOwnerBase
 open Percolator.Verify.TypedVaultLpReceiptNi Percolator.Verify.TypedVaultLpDelta
 open Percolator.Verify.TypedVaultLpStep Percolator.Verify.TypedVaultLpHistory
 open Percolator.Verify.TypedVaultLpWitnessFixture Percolator.Verify.TypedVaultLpDepositWitness

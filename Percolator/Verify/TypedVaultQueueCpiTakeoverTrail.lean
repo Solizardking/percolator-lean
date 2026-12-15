@@ -13,7 +13,7 @@ namespace Percolator.Verify.TypedVaultQueueCpiTakeoverTrail
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.TxCommitFrame LeanSVM.Verify.CpiInvokeAuto
 open Percolator.PercolatorVault
 open Percolator.Verify.TypedShareLedgerTrace Percolator.Verify.TypedShareLedgerVaultOps
-open Percolator.Verify.TypedVaultLpDelta Percolator.Verify.TypedOpenOwnerScopedNi
+open Percolator.Verify.TypedVaultLpDelta Percolator.Verify.AbstractOpenOwnerBase
 open Percolator.Verify.TypedVaultQueueNiSteps Percolator.Verify.TypedVaultQueueNiReadback
 open Percolator.Verify.TypedVaultQueueCpiDepKeys
 open Percolator.Verify.TypedVaultQueueCpiTakeoverGeomHelpers
@@ -202,7 +202,7 @@ theorem takeover_finish_pfl_readback {cfg : VaultLpConfig} {c : Chain} {metas : 
     {sg : List Pubkey} {ix : ByteArray}
     (b : TxSlotBundle c metas sg ix cfg.vaultProgId 13) (nd : ∀ i : Fin 13, b.nonDup i = true)
     (hK9 : b.key 9 = cfg.lpPflKey)
-    (hOpen : Percolator.Verify.TypedOpenOwnerScopedNi.OpenPortfolioAt cfg.w.progId cfg.w.dexKey
+    (hOpen : Percolator.Verify.AbstractOpenOwnerBase.OpenPortfolioAt cfg.w.progId cfg.w.dexKey
       cfg.vaultAuthPda c cfg.lpPflKey)
     (hPflLen : (originalSlotLayoutOfValid b.validInput).origLen
       ⟨⟨9, by rw [TxSlotBundle.specs, txAccSpecs_length]

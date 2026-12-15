@@ -1,12 +1,24 @@
-import Percolator.Verify.TypedOpenOwnerScopedNi
+/-
+  Percolator.Verify.AbstractOpenOwnerHistory — Exhaustive `Core.dispatch` classification,
+  `OwnerScopedStep` and `OwnerScopedHistory` preservation, flat recovery, and LP matcher rules.
+-/
+import Percolator.Verify.AbstractOpenOwnerSimpleVault
+import Percolator.Verify.AbstractOpenOwnerMatcherStep
+import LeanSVM.Verify.Hygiene
 
-namespace Percolator.Verify.TypedOpenOwnerScopedHistory
+namespace Percolator.Verify.AbstractOpenOwnerHistory
+
 open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedCoreNoninterference
-open TypedCoreOwnerScopedNi TypedOpenOwnerScopedNi
+open TypedCoreOwnerScopedNi Core.Kernels Core.Kernels.Specs Core.TradeAndLiqOps
+open TypedTradeWire1 TypedKernelInvPfl TypedLiqMode1
+open AbstractOpenOwnerBase AbstractOpenOwnerMatcherDefs AbstractOpenOwnerDelta
+open AbstractOpenOwnerSimpleVault AbstractOpenOwnerSettle
+open AbstractOpenOwnerTrade AbstractOpenOwnerLiq AbstractOpenOwnerMatcherStep
 
 variable {w : TypedWorld} {c c' : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey}
 variable {ix : ByteArray} {ownerKey pKey pid : Pubkey} {pre : ChainAcct} {post : SvmState}
 variable {cpi : VerifyCpiHandler}
+
 theorem open_core_dispatch_delta (portfolio : OpenPortfolioAt w.progId w.dexKey ownerKey c pKey)
     (lookup : c.accts pKey = some pre) (absent : ownerKey ∉ signers)
     (bounds : AgaveTxBounds c metas signers ix) (policy : CpiPolicyAgave w.progId cpi)
@@ -42,6 +54,7 @@ theorem open_core_dispatch_delta (portfolio : OpenPortfolioAt w.progId w.dexKey 
   obtain ⟨after, committed, delta⟩ := classified
   exact ⟨after, committed, delta,
     (openPortfolioRuleDelta_preserves_owner delta).2.2 portfolio lookup committed⟩
+
 private theorem execution_delta (portfolio : OpenPortfolioAt w.progId w.dexKey ownerKey c pKey)
     (lookup : c.accts pKey = some pre) (bounds : AgaveTxBounds c metas signers ix)
     (policy : CpiPolicyAgave w.progId cpi)
@@ -61,6 +74,7 @@ private theorem execution_delta (portfolio : OpenPortfolioAt w.progId w.dexKey o
     exact ⟨after, committed, .stutter same,
       (openPortfolioRuleDelta_preserves_owner
         (.stutter same : OpenPortfolioRuleDelta pre after)).2.2 portfolio lookup committed⟩
+
 theorem open_owner_scoped_step_delta (step : OwnerScopedStep w ownerKey pKey c c' signers)
     (portfolio : OpenPortfolioAt w.progId w.dexKey ownerKey c pKey)
     (lookup : c.accts pKey = some pre) : ∃ after, c'.accts pKey = some after ∧ OpenPortfolioRuleDelta pre after ∧
@@ -84,10 +98,12 @@ theorem open_owner_scoped_step_delta (step : OwnerScopedStep w ownerKey pKey c c
   | matcherTx _ _ _ _ policy token _ bounds _ eq scope =>
     subst eq
     exact execution_delta portfolio lookup bounds policy token scope
+
 inductive OpenPortfolioRuleTrace : ChainAcct → ChainAcct → Prop where
   | refl (account : ChainAcct) : OpenPortfolioRuleTrace account account
   | step {a b c : ChainAcct} (history : OpenPortfolioRuleTrace a b)
       (delta : OpenPortfolioRuleDelta b c) : OpenPortfolioRuleTrace a c
+
 /-- Applies to user cross portfolios and Vault LP portfolios alike: `ownerKey` may be the Vault
  authority PDA. The step scope already enforces unsigned or read-only Core access to that key. -/
 theorem open_owner_scoped_history_delta (history : OwnerScopedHistory w ownerKey pKey c c')
@@ -107,8 +123,19 @@ theorem open_owner_scoped_history_delta (history : OwnerScopedHistory w ownerKey
     exact ⟨after, committed, .step trace delta, live',
       (openPortfolioRuleDelta_preserves_owner delta).1.trans owner,
       (openPortfolioRuleDelta_preserves_owner delta).2.1.trans authority⟩
-open Core.Kernels Core.Kernels.Specs Core.TradeAndLiqOps
-open TypedTradeWire1 TypedKernelInvPfl TypedLiqMode1
+
+private theorem inactive_found_leg_absurd
+    (u : DMPCtx c metas signers ix pid) (inactive : allLegsInactive u.oP) {mid idx : UInt64}
+    {s t : SvmState} (frame : MemStackOr (serializeTxWithCpi c metas signers ix pid cpi) s (fun _ => False))
+    (found : findLegLoop (u.b.dataPtr 2) mid 0 s = .ok idx t) (hi : idx.toNat < 8) : False := by
+  have active := o10_first (findLegLoop_spec (h := found)).2 hi
+  have read := chain_leg_eq_read u.pf.vp u.agP hi
+  rw [UInt64.ofNat_toNat] at read
+  have same := Leg.read_eq_of_memStackOr (u.pf.leg hi).vl frame (fun _ _ bad => bad)
+  apply active
+  rw [same]
+  exact (congrArg Leg.active read).symm.trans (inactive ⟨idx.toNat, hi⟩)
+
 private theorem inactive_dmp_no_run {op : LiveOp}
     (b : TxSlotBundle c metas signers ix pid 3) (inactive : allLegsInactive (b.acct 2))
     (scope : op ∈ [.refreshLeg, .clearDeadLeg, .claimResolved])
@@ -126,57 +153,40 @@ private theorem inactive_dmp_no_run {op : LiveOp}
     obtain ⟨_, s1, check, h⟩ := (bind_ok_iff ..).mp h
     obtain ⟨_, s2, md, h⟩ := (bind_ok_iff ..).mp h
     obtain ⟨_, s3, pd, h⟩ := (bind_ok_iff ..).mp h
-    obtain ⟨u, e1, e2, e3, e4, e5, e6, e7, e8⟩ := dmp_prefix cpi b.hB parse check md pd
+    obtain ⟨u, _, _, _, _, _, _, _, _⟩ := dmp_prefix cpi b.hB parse check md pd
     subst dex mkt pfl prog parsed s1 s2 s3
-    have pf := u.pf
-    have finish {s t : SvmState} {mid idx : UInt64}
-        (frame : MemStackOr (b.sPreCpi cpi) s (fun _ => False))
-        (found : findLegLoop (u.b.dataPtr 2) mid 0 s = .ok idx t) (hi : idx.toNat < 8) : False := by
-      have active := o10_first (findLegLoop_spec (h := found)).2 hi
-      have read := chain_leg_eq_read pf.vp u.agP hi
-      rw [UInt64.ofNat_toNat] at read
-      have original : u.oP = b.acct 2 := (AgaveAuto.acctOrEmpty_eq_of_lookup u.hP).symm
-      have same := Leg.read_eq_of_memStackOr (pf.leg hi).vl frame (fun _ _ bad => bad)
-      apply active
-      rw [same]
-      exact (congrArg Leg.active read).symm.trans (original ▸ inactive ⟨idx.toNat, hi⟩)
+    have inact : allLegsInactive u.oP :=
+      (AgaveAuto.acctOrEmpty_eq_of_lookup u.hP).symm ▸ inactive
     obtain ⟨status, _, afterStatus⟩ := SvmPeel.bind_pureM_ok h
     have select := (SvmPeel.bind_require_ok afterStatus).2
     first
     | obtain ⟨slot, clockPost, clock, clockTail⟩ := (bind_ok_iff ..).mp select
-      have room := TypedCommitAndSplBridge.serializeTxWithCpi_stackRoom c metas signers ix pid cpi
-        (k := 41) (by decide)
+      have room := TypedCommitAndSplBridge.serializeTxWithCpi_stackRoom c metas signers ix pid cpi (k := 41) (by decide)
       have frame := (o13_clock room clock).1
       obtain ⟨mid, _, findBody⟩ := SvmPeel.bind_pureM_ok clockTail
       obtain ⟨idx, foundPost, found, findTail⟩ := (bind_ok_iff ..).mp findBody
       rw [(findLegLoop_spec (h := found)).1] at findTail
       have bound : idx < MAX_LEGS := of_decide_eq_true (SvmPeel.bind_require_ok findTail).1
-      exact finish frame found (UInt64.lt_iff_toNat_lt.mp bound)
+      exact inactive_found_leg_absurd u inact frame found (UInt64.lt_iff_toNat_lt.mp bound)
     | obtain ⟨mid, _, findBody⟩ := SvmPeel.bind_pureM_ok select
       obtain ⟨idx, foundPost, found, findTail⟩ := (bind_ok_iff ..).mp findBody
       rw [(findLegLoop_spec (h := found)).1] at findTail
       have bound : idx < MAX_LEGS := of_decide_eq_true (SvmPeel.bind_require_ok findTail).1
-      exact finish (MemStackOr.refl _ _) found (UInt64.lt_iff_toNat_lt.mp bound)
+      exact inactive_found_leg_absurd u inact (MemStackOr.refl _ _) found (UInt64.lt_iff_toNat_lt.mp bound)
+
 private theorem inactive_liquidation_no_run
     (b : TxSlotBundle c metas signers ix pid 7) (inactive : allLegsInactive (b.acct 2))
     (run : handleLiquidate ACC_MEM_LO (serializeTxWithCpi c metas signers ix pid cpi) = .ok () post) : False := by
-  have room := TypedCommitAndSplBridge.serializeTxWithCpi_stackRoom c metas signers ix pid cpi
-    (k := 2048) (by decide)
+  have room := TypedCommitAndSplBridge.serializeTxWithCpi_stackRoom c metas signers ix pid cpi (k := 2048) (by decide)
   obtain ⟨dex, mkt, victim, tok, mint, vault, spl, slice, prog, mode, side, n, qty, raw, idx,
     slot, mid, sf, fresh, sIn, sSettle, sFresh, parsedFacts⟩ := liq_prefix_state room
       (fun _ _ _ _ _ _ _ _ _ hu hc hm hp =>
         (liquidation_accounts b.hB cpi hu hc hm hp).choose_spec.choose_spec.1) run
   obtain ⟨unpack, _, checks, md, pd, _, _, _, hi, _, _, _, input, found, _⟩ := parsedFacts
-  obtain ⟨bundle, u, pf, _, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, _⟩ :=
+  obtain ⟨bundle, u, _, _, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, _⟩ :=
     liquidation_accounts b.hB cpi unpack checks md pd
-  have active := o10_first (findLegLoop_spec (h := found)).2 hi
-  have read := chain_leg_eq_read pf.vp u.agP hi
-  rw [UInt64.ofNat_toNat] at read
-  have original : u.oP = b.acct 2 := (AgaveAuto.acctOrEmpty_eq_of_lookup u.hP).symm
-  have same := Leg.read_eq_of_memStackOr (pf.leg hi).vl input.1 (fun _ _ bad => bad)
-  apply active
-  rw [same]
-  exact (congrArg Leg.active read).symm.trans (original ▸ inactive ⟨idx.toNat, hi⟩)
+  exact inactive_found_leg_absurd u ((AgaveAuto.acctOrEmpty_eq_of_lookup u.hP).symm ▸ inactive) input.1 found hi
+
 /-- Inactive nondelegated portfolios permit only lamport credits or positive collateral deposits. -/
 private theorem inactive_delta_recovery {pre after : ChainAcct}
     (delta : OpenPortfolioRuleDelta pre after) (inactive : allLegsInactive pre)
@@ -194,6 +204,7 @@ private theorem inactive_delta_recovery {pre after : ChainAcct}
   | resolvedClaim b victim run _ _ _ =>
     exact (inactive_dmp_no_run b (victim ▸ inactive) (op := .claimResolved) (by simp) run).elim
   | matcherFill _ _ _ _ delegated _ _ => exact (delegated nondelegated).elim
+
 /-- An inactive nondelegated portfolio receives only lamport credits or a positive collateral deposit. -/
 theorem open_owner_scoped_step_flat_recovery (step : OwnerScopedStep w ownerKey pKey c c' signers)
     (portfolio : OpenPortfolioAt w.progId w.dexKey ownerKey c pKey)
@@ -204,6 +215,7 @@ theorem open_owner_scoped_step_flat_recovery (step : OwnerScopedStep w ownerKey 
         ∃ amount, PositiveCollateralDelta pre after amount) := by
   obtain ⟨after, committed, delta, live⟩ := open_owner_scoped_step_delta step portfolio lookup
   exact ⟨after, committed, delta, live, inactive_delta_recovery delta inactive nondelegated⟩
+
 theorem open_owner_scoped_step_nondelegated_no_matcherFill (step : OwnerScopedStep w ownerKey pKey c c' signers)
     (portfolio : OpenPortfolioAt w.progId w.dexKey ownerKey c pKey)
     (lookup : c.accts pKey = some pre) (nondelegated : (pflOf pre).matcherCtx = Pubkey.zero) :
@@ -211,6 +223,7 @@ theorem open_owner_scoped_step_nondelegated_no_matcherFill (step : OwnerScopedSt
       OpenPortfolioAt w.progId w.dexKey ownerKey c' pKey := by
   obtain ⟨after, committed, delta, live⟩ := open_owner_scoped_step_delta step portfolio lookup
   exact ⟨after, committed, delta.withoutMatcher nondelegated, live⟩
+
 /-- A successful LP-slot matcher transaction exposes its own concrete settlement rules. -/
 theorem open_owner_scoped_step_matcher_rules
     (_portfolio : OpenPortfolioAt w.progId w.dexKey ownerKey c pKey)
@@ -229,14 +242,6 @@ theorem open_owner_scoped_step_matcher_rules
   cases Option.some.inj old
   obtain ⟨_, _, concrete⟩ := openMatcherStoredOwner bounds policy run
   exact ⟨enabled, concrete⟩
-#print axioms open_core_dispatch_delta
-#print axioms open_owner_scoped_step_delta
-#print axioms open_owner_scoped_history_delta
-#print axioms open_owner_scoped_step_nondelegated_no_matcherFill
-#print axioms open_owner_scoped_step_matcher_rules
-#print axioms open_owner_scoped_step_flat_recovery
-end Percolator.Verify.TypedOpenOwnerScopedHistory
 
-open Lean Elab Command in
-#eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedOpenOwnerScopedHistory."
+#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractOpenOwnerHistory."
+end Percolator.Verify.AbstractOpenOwnerHistory

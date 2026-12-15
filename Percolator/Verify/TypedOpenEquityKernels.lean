@@ -1,5 +1,6 @@
 import Percolator.Verify.TypedPortfolioSumsT2
-import Percolator.Verify.TypedOpenOwnerScopedNi
+import Percolator.Verify.AbstractOpenOwnerBase
+import Percolator.Verify.AbstractOpenOwnerTxRulesB
 
 namespace Percolator.Verify.TypedOpenEquityKernels
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Math

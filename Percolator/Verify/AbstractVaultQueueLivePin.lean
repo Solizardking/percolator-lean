@@ -11,7 +11,7 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractVaultQueueLivePin
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.TxCommitFrame Percolator Percolator.PercolatorVault
-open TypedChainComposition TypedOpenOwnerScopedNi TypedShareLedgerTrace TypedShareLedgerVault TypedVaultLpDelta
+open TypedChainComposition TypedShareLedgerTrace TypedShareLedgerVault TypedVaultLpDelta
 open TypedVaultLpCoreFrame TypedVaultQueueNiSteps TypedVaultQueueLiveMath TypedVaultQueueCpiCommitAux
 
 theorem vaultConfigPinned_of_acct_data_eq {cfg : VaultLpConfig} {c c' : Chain} {a a' : ChainAcct}

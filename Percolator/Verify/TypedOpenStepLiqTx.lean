@@ -8,7 +8,7 @@ open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs Percolator
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedKernelInvPfl
 open Percolator.Verify.TypedTradeWire1 Percolator.Verify.TypedTradeWire2 Percolator.Verify.TypedTradeWire3
 open Percolator.Verify.TypedLiqPhases Percolator.Verify.TypedLiqMode1 Percolator.Verify.TypedLiqId
-open Percolator.Verify.TypedCoreExactRules Percolator.Verify.TypedOpenOwnerScopedNi
+open Percolator.Verify.TypedCoreExactRules Percolator.Verify.AbstractOpenOwnerBase
 open Percolator.Verify.TypedOpenEquityKernels Percolator.Verify.TypedOpenSettleEquity
 open Percolator.Verify.TypedLiqMode1Helpers2 Percolator.Verify.TypedLiqMode1Headline
 open Percolator.Verify.TypedOpenStepTradeM01 Percolator.Verify.TypedOpenStepReadback

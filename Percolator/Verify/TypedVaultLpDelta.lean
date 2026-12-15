@@ -7,6 +7,7 @@ import Percolator.Verify.TypedVaultLpCoreCpi
 import Percolator.Verify.TypedVaultLpOracleAmmBound
 import Percolator.Verify.TypedVaultLpTakeoverCore
 import LeanSVM.Verify.LinkedCpiAuto
+import Percolator.Verify.AbstractOpenOwnerDelta
 
 /-! Vault-LP configuration, compiled gate certificates, delta algebra, and derived NAV non-dilution. -/
 set_option autoImplicit false
@@ -14,7 +15,8 @@ namespace Percolator.Verify.TypedVaultLpDelta
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.LinkedCpiAuto
 open Percolator Percolator.PercolatorVault Percolator.OracleAmmMatcher
 open Percolator.Core.TradeAndLiqOps
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedOpenOwnerScopedNi
+open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractOpenOwnerBase
+open Percolator.Verify.AbstractOpenOwnerDelta Percolator.Verify.AbstractOpenOwnerMatcherDefs
 open Percolator.Verify.TypedReduceOnlyMultiLegDispatch
 open Percolator.Verify.TypedShareLedgerTrace Percolator.Verify.TypedVaultLpNavMath
 open Percolator.Verify.TypedVaultLpCoreFrame Percolator.Verify.TypedVaultLpOracleAmmBound

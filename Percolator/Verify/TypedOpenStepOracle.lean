@@ -1,10 +1,11 @@
 import Percolator.Verify.TypedOpenStepSimpleOracle
+import Percolator.Verify.AbstractOpenOwnerKernelRules
 
 namespace Percolator.Verify.TypedOpenStepOracle
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator TypedChainComposition TypedCoreNoninterference
 open TypedSimpleSpecs AgaveAuto TxCommitFrame TypedSimpleWire
-open TypedCoreExactRules TypedOpenOwnerScopedNi
+open TypedCoreExactRules AbstractOpenOwnerBase AbstractOpenOwnerKernelRules
 
 /-- Real-step oracle funding, mark-snap, and ADL k-accumulator rule on the REAL
 `(c, metas, signers, ix, cpi)`: a successful `handleUpdateOracle` updates the market at

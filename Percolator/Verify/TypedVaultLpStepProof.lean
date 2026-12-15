@@ -5,7 +5,7 @@ set_option autoImplicit false
 namespace Percolator.Verify.TypedVaultLpStepProof
 open LeanSVM LeanSVM.Verify Percolator Percolator.PercolatorVault Percolator.OracleAmmMatcher
 open Percolator.Core.VaultOps Percolator.Core.SimpleOps Percolator.Core.TradeAndLiqOps
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedOpenOwnerScopedNi
+open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractOpenOwnerBase
 open Percolator.Verify.TypedShareLedgerTrace Percolator.Verify.TypedWithdrawQueueNiAgave
 open Percolator.Verify.TypedVaultLpNavMath Percolator.Verify.TypedVaultLpVaultGates
 open Percolator.Verify.TypedVaultLpVaultLink Percolator.Verify.TypedVaultLpDepositLink

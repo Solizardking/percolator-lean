@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedVaultDepositNoDilution
-import Percolator.Verify.TypedOpenOwnerScopedHistory
+import Percolator.Verify.AbstractOpenOwnerBase
 
 /-!
 Vault LP realized-equity NAV-per-share non-dilution arithmetic and small compiled

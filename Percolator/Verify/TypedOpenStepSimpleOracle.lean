@@ -1,12 +1,12 @@
 import Percolator.Verify.TypedOpenEquityKernels
-import Percolator.Verify.TypedOpenOwnerScopedNi
+import Percolator.Verify.AbstractOpenOwnerSimpleVault
 import Percolator.Verify.TypedSimpleSpecs
 import Percolator.Verify.TypedVaultSpecs
 
 namespace Percolator.Verify.TypedOpenStepSimpleOracle
 open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedCoreNoninterference
 open TypedSimpleSpecs TypedVaultSpecs AgaveAuto TxCommitFrame TypedSimpleWire
-open TypedCoreExactRules TypedOpenOwnerScopedNi TypedOpenEquityKernels
+open TypedCoreExactRules TypedOpenEquityKernels AbstractOpenOwnerBase AbstractOpenOwnerSimpleVault
 
 /-- Direct non-existential delta for all 15 simple and vault Core operations when the portfolio
 owner did not sign: either every portfolio byte and runtime owner is unchanged (preserving

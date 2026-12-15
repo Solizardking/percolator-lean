@@ -20,7 +20,7 @@ set_option autoImplicit false
 namespace Percolator.Verify.TypedVaultLpWdNonZeroImWitness
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.Core Percolator.Core.VaultOps Percolator.PercolatorVault
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedOpenOwnerScopedNi
+open Percolator.Verify.TypedChainComposition
 open Percolator.Verify.TypedShareLedgerTrace
 open Percolator.Verify.TypedVaultLpNavMath Percolator.Verify.TypedVaultLpWithdrawPre
 open Percolator.Verify.TypedVaultLpStep Percolator.Verify.TypedVaultLpWitnessFixture

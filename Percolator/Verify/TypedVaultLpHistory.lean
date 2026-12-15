@@ -4,7 +4,7 @@ set_option autoImplicit false
 namespace Percolator.Verify.TypedVaultLpHistory
 open LeanSVM LeanSVM.Verify Percolator Percolator.PercolatorVault Percolator.OracleAmmMatcher
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedCoreOwnerScopedNi
-open Percolator.Verify.TypedOpenOwnerScopedNi Percolator.Verify.TypedOpenOwnerScopedHistory
+open Percolator.Verify.AbstractOpenOwnerBase Percolator.Verify.AbstractOpenOwnerDelta
 open Percolator.Verify.TypedShareLedgerTrace Percolator.Verify.TypedWithdrawQueueNiAgave
 open Percolator.Verify.TypedVaultLpNavMath Percolator.Verify.TypedVaultLpVaultGates
 open Percolator.Verify.TypedVaultLpVaultLink Percolator.Verify.TypedVaultLpRequestLink

@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedVaultLpNavMath
-import Percolator.Verify.TypedOpenOwnerScopedNi
+import Percolator.Verify.AbstractOpenOwnerBase
 
 /-!
 Core commit-frame helpers and Insurance/Reward/Deposit Core CPI deltas supporting BOTH classic SPL
@@ -20,7 +20,7 @@ namespace Percolator.Verify.TypedVaultLpCoreFrame
 open LeanSVM LeanSVM.Verify Percolator
 open Percolator.Core.VaultOps
 open Percolator.Verify.TypedChainComposition
-open Percolator.Verify.TypedVaultSpecs Percolator.Verify.TypedOpenOwnerScopedNi
+open Percolator.Verify.TypedVaultSpecs Percolator.Verify.AbstractOpenOwnerBase
 open Percolator.Verify.TypedVaultLpNavMath
 
 /-- Exact collateral-debit rule on an open portfolio (dual to `PositiveCollateralDelta`). -/

@@ -1,4 +1,5 @@
 import Percolator.Verify.TypedVaultLpTakeoverCert
+import Percolator.Verify.AbstractOpenOwnerKernelRules
 
 /-! Compiled Core Op 12 (`handleLiquidate`) takeover-keeper delta and foreign-account frame (Issue #131). -/
 
@@ -12,7 +13,8 @@ open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedCoreExactRul
 open Percolator.Verify.TypedKernelInvPfl Percolator.Verify.TypedTradeWire1
 open Percolator.Verify.TypedTradeWire2 Percolator.Verify.TypedLiqPhases
 open Percolator.Verify.TypedLiqMode1 Percolator.Verify.TypedLiqId Percolator.Verify.TypedLiqEnv4
-open Percolator.Verify.TypedOpenOwnerScopedNi Percolator.Verify.TypedVaultLpMode1Pres
+open Percolator.Verify.TypedVaultLpMode1Pres Percolator.Verify.AbstractOpenOwnerBase
+open Percolator.Verify.AbstractOpenOwnerKernelRules
 open Percolator.Verify.TypedVaultLpTakeoverCert
 open LeanSVM.Verify.AgaveAuto (acctOrEmpty_eq_of_lookup)
 open LeanSVM.Verify.TxCommitFrame (readback_of_header)

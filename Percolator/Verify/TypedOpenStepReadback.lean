@@ -1,10 +1,12 @@
 import Percolator.Verify.TypedOpenStepMatcherLoop
+import Percolator.Verify.AbstractOpenOwnerMatcherPrefix
 
 namespace Percolator.Verify.TypedOpenStepReadback
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Math
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedKernelInvPfl
-open Percolator.Verify.TypedTradeWire3 Percolator.Verify.TypedOpenOwnerScopedNi
+open Percolator.Verify.TypedTradeWire3 Percolator.Verify.AbstractOpenOwnerBase
+open Percolator.Verify.AbstractOpenOwnerMatcherPrefix
 open Percolator.Verify.TypedOpenEquityKernels Percolator.Verify.TypedOpenStepTradeDefs
 open Percolator.Verify.TypedOpenStepTradeM01 Percolator.Verify.TypedOpenStepMatcherLoop
 

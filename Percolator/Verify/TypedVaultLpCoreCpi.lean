@@ -7,7 +7,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec LeanSVM.Verify.MathSpecs Perc
 open Percolator.Core.SimpleOps Percolator.Core.VaultOps Percolator.PercolatorVault
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedSimpleSpecs
 open Percolator.Verify.TypedVaultSpecs Percolator.Verify.TypedToken2022Vault
-open Percolator.Verify.TypedOpenOwnerScopedNi
+open Percolator.Verify.AbstractOpenOwnerBase
 open Percolator.Verify.TypedVaultLpNavMath Percolator.Verify.TypedVaultLpCoreFrame
 
 /-- `handleWithdrawCollateral` (classic SPL OR Token-2022, INCLUDING `ownerKey ∈ signers` with

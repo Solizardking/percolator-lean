@@ -1,4 +1,8 @@
-import Percolator.Verify.TypedOpenOwnerScopedHistory
+import Percolator.Verify.AbstractOpenOwnerSimpleVault
+import Percolator.Verify.AbstractOpenOwnerSettle
+import Percolator.Verify.AbstractOpenOwnerTrade
+import Percolator.Verify.AbstractOpenOwnerLiq
+import Percolator.Verify.AbstractOpenOwnerMatcherPrefix
 
 /-!
 Non-LP-matcher Core dispatch classification (`OpenPortfolioRuleDeltaWith false`), fixing Astra 6.3
@@ -12,7 +16,10 @@ namespace Percolator.Verify.TypedVaultLpCoreNoMatcher
 
 open LeanSVM LeanSVM.Verify Percolator
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedCoreOwnerScopedNi
-open Percolator.Verify.TypedOpenOwnerScopedNi
+open Percolator.Verify.AbstractOpenOwnerBase Percolator.Verify.AbstractOpenOwnerDelta
+open Percolator.Verify.AbstractOpenOwnerLiq Percolator.Verify.AbstractOpenOwnerMatcherPrefix
+open Percolator.Verify.AbstractOpenOwnerSettle Percolator.Verify.AbstractOpenOwnerSimpleVault
+open Percolator.Verify.AbstractOpenOwnerTrade
 
 /-- Under `hNoLpMatcherFill`, any non-owner `Core.dispatch` produces `OpenPortfolioRuleDeltaWith false`
 (syntactically excluding `.matcherFill`!). -/

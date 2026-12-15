@@ -30,7 +30,7 @@ namespace Percolator.Verify.TypedVaultLpAtomicRefinement
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec LeanSVM.Verify.MathSpecs
 open Percolator Percolator.Core Percolator.PercolatorVault
 open Percolator.Core.VaultOps Percolator.Core.TradeAndLiqOps
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedOpenOwnerScopedNi
+open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractOpenOwnerBase
 open Percolator.Verify.TypedShareLedgerTrace Percolator.Verify.TypedVaultSpecs
 open Percolator.Verify.TypedVaultLpNavMath Percolator.Verify.TypedVaultLpVaultGates
 open Percolator.Verify.TypedVaultLpReceiptNi Percolator.Verify.TypedVaultLpCoreCpi

@@ -4,12 +4,13 @@
 -/
 import Percolator.Verify.AbstractOpenStepDelta
 import LeanSVM.Verify.Hygiene
+import Percolator.Verify.AbstractOpenOwnerHistory
 namespace Percolator.Verify.AbstractOpenStepIndexedDelta
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedCoreNoninterference
 open Percolator.Verify.TypedCoreOwnerScopedNi Percolator.Verify.TypedCoreExactRules
-open Percolator.Verify.TypedOpenOwnerScopedNi Percolator.Verify.TypedOpenOwnerScopedHistory
+open Percolator.Verify.AbstractOpenOwnerBase Percolator.Verify.AbstractOpenOwnerHistory
 open Percolator.Verify.TypedOpenEquityKernels Percolator.Verify.TypedLiqPhases
 open Percolator.Verify.TypedLiqMode1Headline Percolator.Verify.TypedOpenStepSimpleOracle
 open Percolator.Verify.TypedOpenStepOracle Percolator.Verify.TypedOpenStepTradeDefs

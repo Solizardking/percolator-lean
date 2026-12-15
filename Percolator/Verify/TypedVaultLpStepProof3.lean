@@ -1,5 +1,6 @@
 import Percolator.Verify.TypedVaultLpStepProof2
 import Percolator.Verify.TypedVaultLpCoreNoMatcher
+import Percolator.Verify.AbstractOpenOwnerMatcherStep
 
 /-!
 Per-step proofs for `coreOracleAmmFill` (pinned to `cfg.allowedMatcherProg` and chain clock
@@ -14,7 +15,8 @@ namespace Percolator.Verify.TypedVaultLpStepProof3
 open LeanSVM LeanSVM.Verify Percolator Percolator.PercolatorVault Percolator.OracleAmmMatcher
 open Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedCoreOwnerScopedNi
-open Percolator.Verify.TypedOpenOwnerScopedNi Percolator.Verify.TypedOpenOwnerScopedHistory
+open Percolator.Verify.AbstractOpenOwnerBase Percolator.Verify.AbstractOpenOwnerDelta
+open Percolator.Verify.AbstractOpenOwnerMatcherStep
 open Percolator.Verify.TypedShareLedgerTrace Percolator.Verify.TypedWithdrawQueueNiAgave
 open Percolator.Verify.TypedVaultLpCoreNoMatcher
 open Percolator.Verify.TypedVaultLpOracleAmmBound Percolator.Verify.TypedVaultLpOracleAmmHandler

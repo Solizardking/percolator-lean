@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedOpenOwnerScopedHistory
+import Percolator.Verify.AbstractOpenOwnerHistory
 import Percolator.Verify.TypedOracleAmmSpecs
 import Percolator.Verify.TypedReduceOnlyOffMark
 import Percolator.Verify.TypedOp23OracleAmmDispatch
@@ -16,8 +16,9 @@ namespace Percolator.Verify.TypedVaultLpOracleAmmBound
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.OracleAmmMatcher
 open Percolator.OracleAdapter Percolator.Core.TradeAndLiqOps
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedOpenOwnerScopedNi
-open Percolator.Verify.TypedOpenOwnerScopedHistory Percolator.Verify.TypedOracleAmmSpecs
+open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractOpenOwnerBase
+open Percolator.Verify.AbstractOpenOwnerHistory Percolator.Verify.AbstractOpenOwnerMatcherDefs
+open Percolator.Verify.TypedOracleAmmSpecs
 open Percolator.Verify.TypedReduceOnlyOffMark Percolator.Verify.TypedOp23OracleAmmDispatch
 open Percolator.Verify.TypedOp23OracleAmmQuote Percolator.Verify.TypedCompanionSuite
 open Percolator.Verify.TypedReduceOnlyAdmission Percolator.Verify.TypedReduceOnlyForward
@@ -25,7 +26,7 @@ open Percolator.Verify.TypedReduceOnlyForwardPrefix Percolator.Verify.TypedReduc
 open Percolator.Verify.TypedReduceOnlyMultiLegDispatch Percolator.Verify.TypedVaultLpOracleAmmHandler
 open Percolator.Verify.TypedVaultLpOracleAmmWriteback
 
-/-- Exact unification of `TypedOpenOwnerScopedNi.priceDistance` and
+/-- Exact unification of `AbstractOpenOwnerMatcherDefs.priceDistance` and
 `TypedReduceOnlyOffMark.absDiffNat`. -/
 theorem priceDistance_eq_absDiffNat (a b : UInt64) :
     priceDistance a b = absDiffNat a.toNat b.toNat := by

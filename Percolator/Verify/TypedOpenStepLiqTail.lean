@@ -6,7 +6,7 @@ open Percolator.Core.TradeAndLiqOps Percolator.Verify.TypedChainComposition
 open Percolator.Verify.TypedKernelInvPfl Percolator.Verify.TypedTradeWire1
 open Percolator.Verify.TypedTradeWire2 Percolator.Verify.TypedTradeWire3
 open Percolator.Verify.TypedLiqPhases Percolator.Verify.TypedLiqMode1 Percolator.Verify.TypedLiqId
-open Percolator.Verify.TypedLiqEnv4 Percolator.Verify.TypedOpenOwnerScopedNi
+open Percolator.Verify.TypedLiqEnv4 Percolator.Verify.AbstractOpenOwnerBase
 open Percolator.Verify.TypedOpenEquityKernels Percolator.Verify.TypedLiqMode1Helpers2
 open Percolator.Verify.TypedOpenStepTradeM01 Percolator.Verify.TypedOpenStepDmpHelpers
 open Percolator.Verify.TypedOpenStepLiqHelpers

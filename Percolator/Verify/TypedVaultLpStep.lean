@@ -23,7 +23,7 @@ namespace Percolator.Verify.TypedVaultLpStep
 open LeanSVM LeanSVM.Verify Percolator Percolator.PercolatorVault Percolator.OracleAmmMatcher
 open Percolator.Core.VaultOps Percolator.Core.SimpleOps Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedCoreOwnerScopedNi
-open Percolator.Verify.TypedOpenOwnerScopedNi Percolator.Verify.TypedReduceOnlyMultiLegDispatch
+open Percolator.Verify.TypedReduceOnlyMultiLegDispatch
 open Percolator.Verify.TypedShareLedgerTrace Percolator.Verify.TypedShareLedgerVaultTakeoverCommit
 open Percolator.Verify.TypedVaultLpNavMath Percolator.Verify.TypedVaultLpDelta
 open Percolator.Verify.TypedVaultLpDeferredCpi Percolator.Verify.TypedVaultLpWithdrawPre

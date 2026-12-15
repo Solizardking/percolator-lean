@@ -20,7 +20,7 @@ namespace Percolator.Verify.AbstractVaultQueueLiveStep
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.TxCommitFrame Percolator Percolator.PercolatorVault
 open Percolator.OracleAmmMatcher Percolator.Core.VaultOps Percolator.Core.SimpleOps Percolator.Core.TradeAndLiqOps
-open TypedChainComposition TypedCoreOwnerScopedNi TypedOpenOwnerScopedNi TypedShareLedgerTrace
+open TypedChainComposition TypedCoreOwnerScopedNi TypedShareLedgerTrace
 open TypedShareLedgerVaultTakeoverCommit TypedVaultLpDelta TypedVaultLpStep TypedVaultQueueNiSteps
 open TypedVaultQueueNiReadback TypedVaultQueueLiveMath
 

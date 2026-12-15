@@ -2,7 +2,7 @@
   Percolator.Verify.AbstractOpenStepDelta — Opcode-tagged step-indexed `CoreStepDelta`,
   `OwnerScopedStepDelta`, `OwnerScopedValueTrace`, and data-equality equity/cleanliness lemmas.
 -/
-import Percolator.Verify.TypedOpenOwnerScopedHistory
+import Percolator.Verify.AbstractOpenOwnerBase
 import Percolator.Verify.TypedOpenStepOracle
 import Percolator.Verify.TypedOpenStepMatcherTx
 import Percolator.Verify.TypedOpenStepRefreshClaim
@@ -15,7 +15,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedCoreNoninterference
 open Percolator.Verify.TypedCoreOwnerScopedNi Percolator.Verify.TypedCoreExactRules
-open Percolator.Verify.TypedOpenOwnerScopedNi Percolator.Verify.TypedOpenOwnerScopedHistory
+open Percolator.Verify.AbstractOpenOwnerBase
 open Percolator.Verify.TypedOpenEquityKernels Percolator.Verify.TypedLiqPhases
 open Percolator.Verify.TypedLiqMode1Headline Percolator.Verify.TypedOpenStepSimpleOracle
 open Percolator.Verify.TypedOpenStepOracle Percolator.Verify.TypedOpenStepTradeDefs

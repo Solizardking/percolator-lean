@@ -12,7 +12,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.CpiInvokeAut
 open LeanSVM.Verify.LinkedCpiAuto Percolator Percolator.Core Percolator.PercolatorVault
 open Percolator.Verify.TypedShareLedgerVaultOps Percolator.Verify.TypedShareLedgerVaultTakeover
 open Percolator.Verify.TypedShareLedgerVaultTakeoverCommit
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedOpenOwnerScopedNi
+open Percolator.Verify.TypedChainComposition
 open Percolator.Verify.TypedVaultLpNavMath Percolator.Verify.TypedVaultLpDelta
 open Percolator.Verify.TypedVaultLpTakeoverAuthSetup Percolator.Verify.TypedVaultLpTakeoverSweep
 open Percolator.Verify.TypedVaultAmmRewards

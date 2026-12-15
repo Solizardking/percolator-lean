@@ -1,6 +1,6 @@
 import Percolator.Verify.TypedShareLedgerVaultTrace
 import Percolator.Verify.TypedWithdrawQueueNiAgave
-import Percolator.Verify.TypedOpenOwnerScopedNi
+import Percolator.Verify.AbstractOpenOwnerBase
 
 /-! Other-LP receipt non-interference and share-ledger preservation across Vault, Core, and external steps. -/
 
@@ -13,7 +13,7 @@ open Percolator.Verify.TypedShareLedgerTrace Percolator.Verify.TypedShareLedgerV
 open Percolator.Verify.TypedShareLedgerVaultTakeoverCommit
 open Percolator.Verify.TypedShareLedgerVaultWithdrawFinal
 open Percolator.Verify.TypedShareLedgerVaultTrace
-open Percolator.Verify.TypedWithdrawQueueNiAgave Percolator.Verify.TypedOpenOwnerScopedNi
+open Percolator.Verify.TypedWithdrawQueueNiAgave Percolator.Verify.AbstractOpenOwnerBase
 open LeanSVM.Verify.AgaveAuto (acctOrEmpty_eq_of_lookup)
 
 /-- A live receipt account bound to `vaultKey` under `vaultProgId` and owned by `lpOwner`. -/

@@ -20,7 +20,7 @@ Yields an EXACT (zero `+1` rounding slop) lower bound on LP A's `proratedClaimPa
 namespace Percolator.Verify.TypedVaultQueueLiveMath
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.PercolatorVault
-open Percolator.Verify.TypedOpenOwnerScopedNi Percolator.Verify.TypedShareLedgerTrace
+open Percolator.Verify.TypedShareLedgerTrace Percolator.Verify.AbstractOpenOwnerBase
 open Percolator.Verify.TypedQueueNiMath Percolator.Verify.TypedVaultQueueNiSteps
 open Percolator.Verify.TypedVaultLpReceiptNi Percolator.Verify.TypedVaultLpDelta
 

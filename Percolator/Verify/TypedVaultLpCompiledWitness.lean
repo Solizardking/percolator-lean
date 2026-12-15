@@ -8,7 +8,7 @@ namespace Percolator.Verify.TypedVaultLpCompiledWitness
 open LeanSVM LeanSVM.Verify Percolator Percolator.PercolatorVault Percolator.OracleAmmMatcher
 open Percolator.Core.SimpleOps
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedCoreOwnerScopedNi
-open Percolator.Verify.TypedOpenOwnerScopedNi Percolator.Verify.TypedShareLedgerTrace
+open Percolator.Verify.TypedShareLedgerTrace Percolator.Verify.AbstractOpenOwnerBase
 open Percolator.Verify.TypedVaultLpNavMath Percolator.Verify.TypedVaultLpDeferredCpi
 open Percolator.Verify.TypedVaultLpVaultLink Percolator.Verify.TypedVaultLpReceiptNi
 open Percolator.Verify.TypedVaultLpDelta Percolator.Verify.TypedVaultLpStep

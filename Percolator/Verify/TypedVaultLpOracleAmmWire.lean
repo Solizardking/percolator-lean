@@ -1,4 +1,3 @@
-import Percolator.Verify.TypedOpenOwnerScopedNi
 import Percolator.Verify.TypedReduceOnlyMultiLegDispatch
 import Percolator.Verify.TypedTradeWire3
 import Percolator.Verify.TypedVaultLpDeferredCpi
@@ -14,7 +13,7 @@ namespace Percolator.Verify.TypedVaultLpOracleAmmWire
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec LeanSVM.Verify.MathSpecs
 open Percolator Percolator.Core.TradeAndLiqOps
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedOpenOwnerScopedNi
+open Percolator.Verify.TypedChainComposition
 open Percolator.Verify.TypedReduceOnlyMultiLegDispatch Percolator.Verify.TypedTradeWire3
 open Percolator.Verify.TypedVaultLpDeferredCpi
 

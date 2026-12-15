@@ -12,7 +12,7 @@ namespace Percolator.Verify.TypedVaultLpOracleAmmMarshal
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec LeanSVM.Verify.MathSpecs
 open Percolator Percolator.Core.TradeAndLiqOps Percolator.OracleAmmMatcher
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedOpenOwnerScopedNi
+open Percolator.Verify.TypedChainComposition
 open Percolator.Verify.TypedReduceOnlyMultiLegDispatch
 open Percolator.Verify.TypedVaultLpOracleAmmWire Percolator.Verify.TypedVaultLpOracleAmmFront
 open Percolator.Verify.TypedVaultLpOracleAmmHandler

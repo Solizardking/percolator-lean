@@ -11,7 +11,7 @@ set_option autoImplicit false
 namespace Percolator.Verify.TypedVaultLpWdNegDelta
 
 open LeanSVM LeanSVM.Verify Percolator
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedOpenOwnerScopedNi
+open Percolator.Verify.TypedChainComposition
 open Percolator.Verify.TypedVaultLpCoreFrame
 
 private theorem byteArrayRead_eq_of_off {a b : ByteArray} {off : Nat}
