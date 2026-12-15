@@ -146,7 +146,6 @@ import Percolator.Verify.TypedLiqSelected
 import Percolator.Verify.TypedLiqPositiveFixture
 import Percolator.Verify.TypedLiqLiveSelected
 import Percolator.Verify.AbstractLiqLiveWitness
-import Percolator.Verify.TypedVaultDelayedFlat
 import Percolator.Verify.TypedInsCancelExists
 import Percolator.Verify.TypedVaultCancelExists
 import Percolator.Verify.TypedCancelRequeue
@@ -226,7 +225,6 @@ import Percolator.Verify.TypedRewardSinkReachable
 import Percolator.Verify.TypedRewardSinkSbuf
 import Percolator.Verify.TypedRewardSinkStage
 import Percolator.Verify.TypedRewardSinkWire
-import Percolator.Verify.TypedRewardSinkWitness
 import Percolator.Verify.TypedRewardSinkWitnessPre
 import Percolator.Verify.TypedRewardSinkWitnessSetup
 import Percolator.Verify.TypedAdlReduceMath
@@ -503,7 +501,6 @@ import Percolator.Verify.TypedVaultLpRequestWitness
 import Percolator.Verify.TypedVaultLpPosPnlWitness
 import Percolator.Verify.TypedVaultLpOracleAmmWitness
 import Percolator.Verify.TypedLiveWinnerHaircut
-import Percolator.Verify.TypedLiveWinnerOpenSeq
 import Percolator.Verify.AbstractWinnerPayoutWitness
 import Percolator.Verify.TypedRewardOpenWitness
 import Percolator.Verify.AbstractClearDeadLegWitness
@@ -557,14 +554,12 @@ import Percolator.Verify.TypedCertifiedRewardModule
 import Percolator.Verify.TypedCertifiedIndex
 import Percolator.Verify.TypedGovToIncApplyWitness
 import Percolator.Verify.TypedInsDelayedExitAuthExec
-import Percolator.Verify.TypedInsResolvedExitGenesis
 import Percolator.Verify.AbstractInsResolvedExitWitness
 import Percolator.Verify.TypedVaultLpWdFlatRun
 import Percolator.Verify.AbstractWinnerFrontedWitness
 import Percolator.Verify.AbstractWinnerFrontedMultiLegWitness
 import Percolator.Verify.AbstractWinnerFrontedShortWitness
 import Percolator.Verify.TypedResolveWinnerClaim
-import Percolator.Verify.TypedResolveWinnerWitness
 import Percolator.Verify.TypedResolveWinnerGenesisWitness
 import Percolator.Verify.AbstractCoreProofDemo
 import Percolator.Verify.AbstractCoreExecWitness
@@ -581,3 +576,7 @@ import Percolator.Verify.AbstractCompanionLimitRetrace
 import Percolator.Verify.AbstractCompanionEwmaCrank
 import Percolator.Verify.AbstractCompanionEwmaState
 import Percolator.Verify.AbstractCompanionMatchers
+import Percolator.Verify.AbstractInsSlippageAndNoSat
+import Percolator.Verify.AbstractLiveWinnerOpenSeq
+import Percolator.Verify.AbstractResolveAndRewardWitnesses
+import Percolator.Verify.AbstractInsAndVaultDelayedExit

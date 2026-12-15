@@ -235,7 +235,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Limits:** The first 1,000 shares remain locked; pre-existing value can add unallocated shares. Deposits stop during wind-down or excessive fronting. Set minimum shares to limit rounding loss. Exiting with advances outstanding forfeits your portion of those advances. Deposit cooldowns remain even with zero queue delay; delayed exits cap upside while retaining downside. Resolution can write off outstanding fronting.
 
-**Proofs:** [Deposit floor](Percolator/Verify/TypedInsuranceSpecs.lean#L1069) · [Slippage bound](Percolator/Verify/TypedInsSlippageAndNoSat.lean#L76) · [Payment formula](Percolator/Verify/TypedInsuranceSpecs.lean#L1412) · [Linked Core execution (#101)](Percolator/Verify/TypedCoreCpiDischarge.lean#L3599) · [Full payment witness](Percolator/Verify/TypedVaultCpiDischarge.lean#L1454) · [Loss-aware interleavings (#107)](Percolator/Verify/TypedCorePoolNavComplete.lean#L1396).
+**Proofs:** [Deposit floor](Percolator/Verify/TypedInsuranceSpecs.lean#L1069) · [Slippage bound](Percolator/Verify/AbstractInsSlippageAndNoSat.lean#L78) · [Payment formula](Percolator/Verify/TypedInsuranceSpecs.lean#L1412) · [Linked Core execution (#101)](Percolator/Verify/TypedCoreCpiDischarge.lean#L3599) · [Full payment witness](Percolator/Verify/TypedVaultCpiDischarge.lean#L1454) · [Loss-aware interleavings (#107)](Percolator/Verify/TypedCorePoolNavComplete.lean#L1396).
 
 ### 13. Can I share collateral across markets?
 
