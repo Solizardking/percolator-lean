@@ -1,8 +1,7 @@
-import Percolator.Verify.TypedInsResolvedExitWitnessStepsA
-import Percolator.Verify.TypedInsResolvedExitWitnessSteps3a
-import Percolator.Verify.TypedInsResolvedExitWitnessSteps3b
-import Percolator.Verify.TypedInsResolvedExitWitnessStepsB
-import Percolator.Verify.TypedInsResolvedExitWitnessWd
+import Percolator.Verify.AbstractInsResolvedExitFixture
+import Percolator.Verify.AbstractInsResolvedExitSteps
+import Percolator.Verify.AbstractInsResolvedExitDep
+import Percolator.Verify.AbstractInsResolvedExitWd
 import Percolator.Verify.TypedInsResolvedExitEndToEnd
 import LeanSVM.Verify.Hygiene
 
@@ -22,10 +21,9 @@ namespace Percolator.Verify.AbstractInsResolvedExitWitness
 open LeanSVM LeanSVM.Verify Percolator Percolator.Core Percolator.InsuranceModule
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedShareLedgerTrace
 open Percolator.Verify.TypedInsDelayedExitFixture Percolator.Verify.TypedInsDelayedExitBridge
-open Percolator.Verify.TypedInsResolvedExitMath Percolator.Verify.TypedInsResolvedExitWitnessFixture
-open Percolator.Verify.TypedInsResolvedExitWitnessStepsA Percolator.Verify.TypedInsResolvedExitWitnessSteps3a
-open Percolator.Verify.TypedInsResolvedExitWitnessSteps3b Percolator.Verify.TypedInsResolvedExitWitnessStepsB
-open Percolator.Verify.TypedInsResolvedExitWitnessWd Percolator.Verify.TypedAdlSafety
+open Percolator.Verify.TypedInsResolvedExitMath Percolator.Verify.AbstractInsResolvedExitFixture
+open Percolator.Verify.AbstractInsResolvedExitSteps Percolator.Verify.AbstractInsResolvedExitDep
+open Percolator.Verify.AbstractInsResolvedExitWd Percolator.Verify.TypedAdlSafety
 
 /-- **Closed Compiled 5-Stage Non-Vacuity Witness (`ins_resolved_delayed_exit_5stage_witness`):**
     Executes all 5 stages end-to-end via compiled `InsuranceModule.dispatch`, `Core.dispatch`, and
