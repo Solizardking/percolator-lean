@@ -17,7 +17,7 @@ open Percolator.Verify.TypedLiqPartialBase Percolator.Verify.TypedLiqSettleSpec
 open Percolator.Verify.TypedLiqMode1Post Percolator.Verify.TypedLiqTailPost
 open Percolator.Verify.TypedLiqFeeCpi Percolator.Verify.TypedLiqPrefix
 
-namespace Percolator.Verify.TypedLiqCrossHelpers
+namespace Percolator.Verify.AbstractLiqSameMktOther
 
 /-- `findOrAllocLegSlot` returns a slot that was either empty or already matching `mid`, sets its
     `marketId` to `mid`, and leaves all other leg slots untouched. -/
@@ -238,10 +238,6 @@ theorem mode1Rest_victim_and_taker_legs {dex mkt pfl lq : AccountView}
   · rw [hQOther (UInt64.ofNat j) hju hJSlot]
     exact hPreJ
 
-end Percolator.Verify.TypedLiqCrossHelpers
+end Percolator.Verify.AbstractLiqSameMktOther
 
-#print axioms Percolator.Verify.TypedLiqCrossHelpers.findOrAllocLegSlot_other_and_mid
-#print axioms Percolator.Verify.TypedLiqCrossHelpers.debitFreeK_other_and_self
-#print axioms Percolator.Verify.TypedLiqCrossHelpers.mode0Phase_other_and_self
-#print axioms Percolator.Verify.TypedLiqCrossHelpers.mode1Rest_victim_and_taker_legs
-#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedLiqCrossHelpers."
+#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractLiqSameMktOther."

@@ -3,16 +3,16 @@
   Extracts `Mode0MktDelta` directly from compiled `mode0Phase` and derives exact `newMarginNat`
   monotonicity / slack bounds for opposite-side and same-side mode-0 liquidations.
 -/
-import Percolator.Verify.TypedLiqSameMktWd
+import Percolator.Verify.AbstractLiqSameMktWd
 import LeanSVM.Verify.Hygiene
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.TypedAccounts
 open Percolator.Core Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify Percolator.Verify.TypedCoreExactRules Percolator.Verify.TypedLiqPhases
 open Percolator.Verify.TypedLiqPartialBase Percolator.Verify.TypedKernelInvPfl
-open Percolator.Verify.TypedLiqSameMktMath Percolator.Verify.TypedLiqSameMktWd
+open Percolator.Verify.AbstractLiqSameMktMath Percolator.Verify.AbstractLiqSameMktWd
 
-namespace Percolator.Verify.TypedLiqSameMktMode0
+namespace Percolator.Verify.AbstractLiqSameMktMode0
 
 private theorem wd_delta_pack {M M' : Market} {side : UInt8} {rawClose : UInt64}
     (hC : MarginCoreEq M M') (hStat : M'.status = STATUS_WINDDOWN)
@@ -198,7 +198,6 @@ theorem mode0Phase_mkt_delta {d m p : Ptr} (pf : PFrame d m p) {slotIdx : UInt64
     obtain ⟨hD, hk⟩ := adlActive_delta pf.vm side rawClose (hSp.mono (by decide)) hNW run
     exact hDF (hk.room_after (hSp.mono (by decide))) h hD
 
-end Percolator.Verify.TypedLiqSameMktMode0
+end Percolator.Verify.AbstractLiqSameMktMode0
 
-#print axioms Percolator.Verify.TypedLiqSameMktMode0.mode0Phase_mkt_delta
-#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedLiqSameMktMode0."
+#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractLiqSameMktMode0."

@@ -6,7 +6,7 @@
 -/
 import Percolator.Verify.TypedLiqCrossState
 import Percolator.Verify.TypedLiqFeeStep
-import Percolator.Verify.TypedLiqCrossHelpers
+import Percolator.Verify.AbstractLiqSameMktOther
 import LeanSVM.Verify.Hygiene
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.TypedAccounts
@@ -19,10 +19,10 @@ open Percolator.Verify.TypedChainComposition
 open Percolator.Verify.TypedLiqPartialBase Percolator.Verify.TypedLiqSettleSpec
 open Percolator.Verify.TypedLiqFeeCpi Percolator.Verify.TypedLiqPrefix
 open Percolator.Verify.TypedLiqNoLoop Percolator.Verify.TypedLiqFeeStep
-open Percolator.Verify.TypedLiqCommitFrame Percolator.Verify.TypedLiqCrossHelpers
+open Percolator.Verify.TypedLiqCommitFrame Percolator.Verify.AbstractLiqSameMktOther
 open Percolator.Verify.TypedLiqCrossState
 
-namespace Percolator.Verify.TypedLiqCrossStep
+namespace Percolator.Verify.AbstractLiqSameMktOtherStep
 
 private theorem liq_commit_and_other_mkt_core {c : Chain} {metas : List TxAccMeta}
     {sg : List Pubkey} {ix : ByteArray} {pid : Pubkey} {hCpi : VerifyCpiHandler}
@@ -223,8 +223,40 @@ theorem other_market_liq_preserves_target {c : Chain} {metas : List TxAccMeta}
     TargetLegState pid mktKey pflKey tIdx M0 L0 (commitTx c metas sg sPost) :=
   (liq_commit_and_other_mkt_core hB hPol hNeSpl hNe22 hRun).2 hOther hT
 
-end Percolator.Verify.TypedLiqCrossStep
+/-- A single compiled `handleLiquidate` transaction on another market `(key ≠ mktKey, mid ≠ targetMid)`. -/
+structure OtherMktLiqStep (pid mktKey : Pubkey) (targetMid : UInt64) (c c' : Chain) : Type where
+  metas   : List TxAccMeta
+  sg      : List Pubkey
+  ix      : ByteArray
+  hCpi    : VerifyCpiHandler
+  sPost   : SvmState
+  hB      : AgaveTxBounds c metas sg ix
+  hPol    : CpiPolicyAgave pid hCpi
+  hRun    : handleLiquidate ACC_MEM_LO (serializeTxWithCpi c metas sg ix pid hCpi) = .ok () sPost
+  hOther  : ∀ (h1 : 1 < metas.length), (metas[1]'h1).key ≠ mktKey ∧
+    (mktOf (c.acctOrEmpty (metas[1]'h1).key)).marketId ≠ targetMid
+  hCommit : c' = commitTx c metas sg sPost
 
-#print axioms Percolator.Verify.TypedLiqCrossStep.handleLiquidate_commit_isMkt_isPfl
-#print axioms Percolator.Verify.TypedLiqCrossStep.other_market_liq_preserves_target
-#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedLiqCrossStep."
+/-- Arbitrary finite sequence (`0, 1, 2, ...` calls) of compiled `handleLiquidate` transactions
+    on other markets. -/
+inductive OtherMktLiqSeq (pid mktKey : Pubkey) (targetMid : UInt64) : Chain → Chain → Type where
+  | nil (c : Chain) : OtherMktLiqSeq pid mktKey targetMid c c
+  | cons {c0 c1 c2 : Chain} :
+      OtherMktLiqStep pid mktKey targetMid c0 c1 →
+      OtherMktLiqSeq pid mktKey targetMid c1 c2 →
+      OtherMktLiqSeq pid mktKey targetMid c0 c2
+
+theorem otherMktLiqSeq_preserves_target {pid mktKey pflKey : Pubkey} {tIdx : Nat} {M0 : Market}
+    {L0 : Leg} {c0 c2 : Chain} (hNeSpl : pid ≠ splTokenProgId) (hNe22 : pid ≠ splToken2022ProgId)
+    (seq : OtherMktLiqSeq pid mktKey M0.marketId c0 c2)
+    (hT : TargetLegState pid mktKey pflKey tIdx M0 L0 c0) :
+    TargetLegState pid mktKey pflKey tIdx M0 L0 c2 := by
+  induction seq with
+  | nil _ => exact hT
+  | cons st _ ih =>
+    exact ih (st.hCommit ▸ other_market_liq_preserves_target st.hB st.hPol hNeSpl hNe22 st.hRun
+      st.hOther hT)
+
+end Percolator.Verify.AbstractLiqSameMktOtherStep
+
+#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractLiqSameMktOtherStep."

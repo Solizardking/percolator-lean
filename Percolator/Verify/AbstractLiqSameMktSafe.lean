@@ -9,7 +9,7 @@
   2. `mode1Rest_mfe`: unconditional `MarginFieldsEq` preservation across any `mode1Rest`
      (partial OR full takeover).
 -/
-import Percolator.Verify.TypedLiqSameMktMode0
+import Percolator.Verify.AbstractLiqSameMktMode0
 import Percolator.Verify.TypedLiqTailPost
 import LeanSVM.Verify.Hygiene
 
@@ -19,10 +19,10 @@ open Percolator.Verify Percolator.Verify.TypedCoreExactRules Percolator.Verify.T
 open Percolator.Verify.TypedLiqMode1 Percolator.Verify.TypedLiqId Percolator.Verify.TypedKernelInvPfl
 open Percolator.Verify.TypedLiqPartialBase Percolator.Verify.TypedLiqSettleSpec
 open Percolator.Verify.TypedLiqTailPost
-open Percolator.Verify.TypedLiqSameMktMath Percolator.Verify.TypedLiqSameMktWd
-open Percolator.Verify.TypedLiqSameMktMode0
+open Percolator.Verify.AbstractLiqSameMktMath Percolator.Verify.AbstractLiqSameMktWd
+open Percolator.Verify.AbstractLiqSameMktMode0
 
-namespace Percolator.Verify.TypedLiqSameMktSafe
+namespace Percolator.Verify.AbstractLiqSameMktSafe
 
 /-- Exact mode-0 safety condition under which a same-market mode-0 liquidation on victim side
     `vSide` either keeps target leg `L0`'s firewall self-sufficient (`newMarginNat L0 M' ≤ lockedMm + posPnl`)
@@ -264,8 +264,6 @@ theorem mode1Rest_mfe {dex mkt pfl lq : AccountView}
     exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
   exact ((hMfe4.trans hMfe6).trans (hMfe7.trans hMfe8)).trans hMfeP
 
-end Percolator.Verify.TypedLiqSameMktSafe
+end Percolator.Verify.AbstractLiqSameMktSafe
 
-#print axioms Percolator.Verify.TypedLiqSameMktSafe.mode0Delta_preserves_firewall
-#print axioms Percolator.Verify.TypedLiqSameMktSafe.mode1Rest_mfe
-#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedLiqSameMktSafe."
+#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractLiqSameMktSafe."

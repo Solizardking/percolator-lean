@@ -3,16 +3,16 @@
   Defines `Mode0MktDelta` and proves `closeSingleLegSide_wd_delta` (wind-down arm) and
   `act_ratio_step` (active ADL ratio monotonicity for same-side liquidation).
 -/
-import Percolator.Verify.TypedLiqSameMktMath
+import Percolator.Verify.AbstractLiqSameMktMath
 import LeanSVM.Verify.Hygiene
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.TypedAccounts
 open Percolator.Core Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify Percolator.Verify.TypedCoreExactRules Percolator.Verify.TypedLiqPhases
 open Percolator.Verify.TypedLiqPartialBase Percolator.Verify.TypedKernelInvPfl
-open Percolator.Verify.TypedLiqSameMktMath
+open Percolator.Verify.AbstractLiqSameMktMath
 
-namespace Percolator.Verify.TypedLiqSameMktWd
+namespace Percolator.Verify.AbstractLiqSameMktWd
 
 /-- Exact market-side transition of compiled `mode0Phase` (wind-down arm or active ADL arm). -/
 def Mode0MktDelta (side : UInt8) (rawClose : UInt64) (M M' : Market) : Prop :=
@@ -235,8 +235,6 @@ theorem act_ratio_step {rawClose oi raw eff : Nat}
         rw [hEoi, Nat.sub_self, Nat.zero_mul]
         exact Nat.zero_le _
 
-end Percolator.Verify.TypedLiqSameMktWd
+end Percolator.Verify.AbstractLiqSameMktWd
 
-#print axioms Percolator.Verify.TypedLiqSameMktWd.closeSingleLegSide_wd_delta
-#print axioms Percolator.Verify.TypedLiqSameMktWd.act_ratio_step
-#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedLiqSameMktWd."
+#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractLiqSameMktWd."

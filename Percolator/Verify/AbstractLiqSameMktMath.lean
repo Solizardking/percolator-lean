@@ -14,7 +14,7 @@ open Percolator.Core Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify Percolator.Verify.TypedCoreExactRules Percolator.Verify.TypedLiqPhases
 open Percolator.Verify.TypedLiqPartialBase Percolator.Verify.TypedKernelInvPfl
 
-namespace Percolator.Verify.TypedLiqSameMktMath
+namespace Percolator.Verify.AbstractLiqSameMktMath
 
 /-- Market fields invariant across every `handleLiquidate` step (both mode 0 and mode 1). -/
 structure MarginCoreEq (M1 M2 : Market) : Prop where
@@ -280,9 +280,6 @@ theorem adlDust_jump_boundary :
       newMarginNat boundaryL boundaryM1 boundaryM1.mmBps := by
   decide +kernel
 
-end Percolator.Verify.TypedLiqSameMktMath
+end Percolator.Verify.AbstractLiqSameMktMath
 
-#print axioms Percolator.Verify.TypedLiqSameMktMath.newMarginNat_mono_of_eff_le
-#print axioms Percolator.Verify.TypedLiqSameMktMath.newMarginNat_slack_of_eff_le
-#print axioms Percolator.Verify.TypedLiqSameMktMath.adlDust_jump_boundary
-#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedLiqSameMktMath."
+#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractLiqSameMktMath."

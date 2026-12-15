@@ -1,18 +1,20 @@
-/-
-  Issue #161 (Concrete 3-Tx Same-Market Same-Slot Witness Data, `defaultCpiHandler`):
-  Shared concrete accounts, chains, instruction payloads, and execution steps for
-  `Percolator.Verify.TypedLiqSameMktWitness`.
--/
-import Percolator.Verify.TypedLiqSameMktNoLoop
-import Percolator.Core.Dispatch
+import Percolator.Verify.AbstractLiqSameMktNoLoop
+import Percolator.Verify.AbstractLiqSameMktKernel
 import LeanSVM.Verify.CryptoPda
 import LeanSVM.Verify.Hygiene
+/-! # Concrete 3-Tx Same-Market Same-Slot Witness: Data and Kernel-Checked Transactions (Issue #161)
 
-open LeanSVM LeanSVM.Verify Percolator Percolator.TypedAccounts
+Accounts, chains, instruction payloads and execution steps of the witness, plus `tx1` and `tx2`: the real compiled
+`Core.dispatch` runs on `serializeTxWithCpi` and commits (`commitTx`) to the closed chains `chainOf wAccts1` and
+`chainOf wAccts2`.  The three liquidations make no CPI (`liqFeeBps = 0`), so each transaction is one
+`AbstractLiqSameMktKernel.tx_commit`: a `stepOkVal` run and a `slotsOk` readback, all by `decide +kernel`. -/
+
+open LeanSVM LeanSVM.Verify LeanSVM.Verify.WitnessAuto Percolator Percolator.TypedAccounts
 open Percolator.Core Percolator.Core.Kernels Percolator.Core.TradeAndLiqOps
 open Percolator.Verify Percolator.Verify.TypedChainComposition
+open Percolator.Verify.AbstractCpiWitnessKit Percolator.Verify.AbstractLiqSameMktKernel
 
-namespace Percolator.Verify.TypedLiqSameMktWitnessData
+namespace Percolator.Verify.AbstractLiqSameMktTxs
 
 def wProgId : Pubkey := ⟨0x504552435f434f52, 0x4500000000000001, 0, 1⟩
 def wDexKey : Pubkey := ⟨0x504552435f444558, 0x0000000000000002, 0, 2⟩
@@ -23,8 +25,7 @@ def wTakerKey : Pubkey := ⟨0x504552435f544b52, 0x50464c0000000006, 0, 6⟩
 def wTakerOwn : Pubkey :=
   ⟨13189549630638545623, 4181421597044657109, 2676166062905680142, 1896305677284541103⟩
 
-theorem wTakerOwn_onCurve : ed25519IsOffCurve wTakerOwn = false := by
-  decide +kernel
+theorem wTakerOwn_onCurve : ed25519IsOffCurve wTakerOwn = false := by decide +kernel
 def wBobKey : Pubkey := ⟨0x504552435f424f42, 0x50464c0000000008, 0, 8⟩
 def wBobOwn : Pubkey := ⟨0x504552435f424f42, 0x4f574e0000000009, 0, 9⟩
 def wMintKey : Pubkey := ⟨0x504552435f4d4e54, 0x000000000000000a, 0, 10⟩
@@ -41,25 +42,25 @@ def wZerosL (n : Nat) : List UInt8 := List.replicate n 0
 def wZeros (n : Nat) : ByteArray := ByteArray.mk (Array.mk (wZerosL n))
 def wPubL (k : Pubkey) : List UInt8 := wWordL k.w0 ++ wWordL k.w1 ++ wWordL k.w2 ++ wWordL k.w3
 
-def wDexData : ByteArray :=
+def dexD (res buf : UInt64) : ByteArray :=
   ByteArray.mk (Array.mk (
     wWordL (MAGIC_DEX.toUInt64 ||| ((6 : UInt64) <<< 48)) ++
       wPubL wMintKey ++ wPubL wVaultKey ++
       wWordL 1 ++ wWordL 3 ++ wWordL 6060 ++ wWordL 5060 ++
-      wWordL 0 ++ wWordL 0 ++ wWordL 0 ++ wWordL 1000))
+      wWordL 0 ++ wWordL res ++ wWordL 0 ++ wWordL buf))
 
-def wMktData : ByteArray :=
+def mktD (pool oi rawS adlL legs buf badPaid : UInt64) : ByteArray :=
   ByteArray.mk (Array.mk (
     wWordL (MAGIC_MARKET.toUInt64 ||| (STATUS_ACTIVE.toUInt64 <<< 32)) ++
       wWordL 1 ++ wPubL wDexKey ++ wPubL wOracleKey ++
       wWordL 1000 ++ wWordL 100 ++ wWordL 0 ++ wWordL 100 ++ wWordL 1000 ++ wWordL 0 ++
       wWordL 2000 ++ wWordL 1000 ++ wWordL 0 ++ wWordL 0 ++ wWordL 1000 ++ wWordL 10000000 ++
-      wWordL 0 ++ wWordL 0 ++ wWordL 0 ++ wWordL 0 ++
-      wWordL 800000 ++ wWordL 800000 ++ wWordL 1000000 ++ wWordL 800000 ++
-      wWordL 800000000 ++ wWordL ADL_ONE ++
+      wWordL pool ++ wWordL 0 ++ wWordL 0 ++ wWordL 0 ++
+      wWordL oi ++ wWordL oi ++ wWordL 1000000 ++ wWordL rawS ++
+      wWordL adlL ++ wWordL ADL_ONE ++
       wWordL K_ZERO ++ wWordL K_ZERO ++
-      wWordL 0 ++ wWordL 0 ++ wWordL 3 ++ wWordL 10 ++
-      wZerosL 96 ++ wWordL 1000 ++ wZerosL 56))
+      wWordL 0 ++ wWordL 0 ++ wWordL legs ++ wWordL 10 ++
+      wZerosL 96 ++ wWordL buf ++ wZerosL 48 ++ wWordL badPaid))
 
 def wLegBytesL (side : UInt8) (rawB entryK cMm cIm lMm : UInt64) : List UInt8 :=
   wWordL ((1 : UInt64) ||| (side.toUInt64 <<< 8) ||| ((1 : UInt64) <<< 24)) ++
@@ -67,44 +68,44 @@ def wLegBytesL (side : UInt8) (rawB entryK cMm cIm lMm : UInt64) : List UInt8 :=
     wWordL rawB ++ wWordL entryK ++ wWordL 0 ++
     wWordL cMm ++ wWordL cIm ++ wWordL 100 ++ wWordL lMm
 
-def wAliceData : ByteArray :=
+def pflD (legCount id lockTot : UInt64) (own : Pubkey) (cap mm im : UInt64) (leg : List UInt8) : ByteArray :=
   ByteArray.mk (Array.mk (
-    wWordL (MAGIC_PORTFOLIO.toUInt64 ||| ((1 : UInt64) <<< 32)) ++
-      wWordL 1 ++ wWordL 60 ++ wPubL wDexKey ++ wPubL wAliceOwn ++
-      wWordL 0 ++ wWordL 81 ++ wWordL 161 ++ wZerosL 32 ++
-      wLegBytesL SIDE_LONG 1000000 K_ZERO 81 161 60 ++ wZerosL (7 * 104)))
+    wWordL (MAGIC_PORTFOLIO.toUInt64 ||| (legCount <<< 32)) ++
+      wWordL id ++ wWordL lockTot ++ wPubL wDexKey ++ wPubL own ++
+      wWordL cap ++ wWordL mm ++ wWordL im ++ wZerosL 32 ++ leg ++ wZerosL (7 * 104)))
 
-def wTakerData : ByteArray :=
-  ByteArray.mk (Array.mk (
-    wWordL MAGIC_PORTFOLIO.toUInt64 ++
-      wWordL 2 ++ wWordL 0 ++ wPubL wDexKey ++ wPubL wTakerOwn ++
-      wWordL 5000 ++ wWordL 0 ++ wWordL 0 ++ wZerosL 32 ++
-      wZerosL (8 * 104)))
-
+def wDexData : ByteArray := dexD 0 1000
+def wMktData : ByteArray := mktD 0 800000 800000 800000000 3 1000 0
+def wAliceData : ByteArray := pflD 1 1 60 wAliceOwn 0 81 161 (wLegBytesL SIDE_LONG 1000000 K_ZERO 81 161 60)
+def wTakerData : ByteArray := pflD 0 2 0 wTakerOwn 5000 0 0 (wZerosL 104)
 def wBobData : ByteArray :=
-  ByteArray.mk (Array.mk (
-    wWordL (MAGIC_PORTFOLIO.toUInt64 ||| ((1 : UInt64) <<< 32)) ++
-      wWordL 3 ++ wWordL 0 ++ wPubL wDexKey ++ wPubL wBobOwn ++
-      wWordL 0 ++ wWordL 20 ++ wWordL 40 ++ wZerosL 32 ++
-      wLegBytesL SIDE_SHORT 200000 (K_ZERO + 500 * K_SCALE) 20 40 0 ++ wZerosL (7 * 104)))
+  pflD 1 3 0 wBobOwn 0 20 40 (wLegBytesL SIDE_SHORT 200000 (K_ZERO + 500 * K_SCALE) 20 40 0)
+/-- Alice and the taker after Tx 1 (mode-1 takeover of `400000` of Alice's `1000000` long). -/
+def wAlice1 : ByteArray := pflD 1 1 49 wAliceOwn 11 49 97 (wLegBytesL SIDE_LONG 600000 K_ZERO 49 97 49)
+def wTaker1 : ByteArray := pflD 0 2 33 wTakerOwn 4967 33 65 (wLegBytesL SIDE_LONG 400000 K_ZERO 33 65 33)
 
-def wAccts0 : List ChainAcct :=
-  [⟨wDexKey, wProgId, 1000000, wDexData, false⟩,
-   ⟨wMktKey, wProgId, 1000000, wMktData, false⟩,
-   ⟨wAliceKey, wProgId, 1000000, wAliceData, false⟩,
-   ⟨wTakerKey, wProgId, 1000000, wTakerData, false⟩,
+def acctsOf (dex mkt alice taker bob : ByteArray) : List ChainAcct :=
+  [⟨wDexKey, wProgId, 1000000, dex, false⟩,
+   ⟨wMktKey, wProgId, 1000000, mkt, false⟩,
+   ⟨wAliceKey, wProgId, 1000000, alice, false⟩,
+   ⟨wTakerKey, wProgId, 1000000, taker, false⟩,
    ⟨wTakerOwn, systemProgId, 1000000, .empty, false⟩,
-   ⟨wBobKey, wProgId, 1000000, wBobData, false⟩,
+   ⟨wBobKey, wProgId, 1000000, bob, false⟩,
    ⟨wLiqTokKey, splTokenProgId, 1000000, wZeros 165, false⟩,
    ⟨wMintKey, splTokenProgId, 1000000, wZeros 82, false⟩,
    ⟨wVaultKey, splTokenProgId, 1000000, wZeros 165, false⟩,
    ⟨splTokenProgId, systemProgId, 1000000, .empty, true⟩]
 
-def wChain0 : Chain :=
-  { slot := 100
-    accts := fun k => wAccts0.find? (fun a => a.key == k)
-    keysConsistent := fun k _ h =>
-      beq_iff_eq.mp (List.find?_some (p := fun x : ChainAcct => x.key == k) h) }
+def wAccts0 : List ChainAcct := acctsOf wDexData wMktData wAliceData wTakerData wBobData
+/-- Accounts after Tx 1: the market gains the taker's leg (`activeLegs = 4`). -/
+def wAccts1 : List ChainAcct :=
+  acctsOf wDexData (mktD 0 800000 800000 800000000 4 1000 0) wAlice1 wTaker1 wBobData
+/-- Accounts after Tx 2: Bob's short is closed by mode-0 bankruptcy, `100` of bad debt paid from the buffer. -/
+def wAccts2 : List ChainAcct :=
+  acctsOf (dexD 100 900) (mktD 100 600000 600000 600000000 3 900 100) wAlice1 wTaker1
+    (pflD 1 3 0 wBobOwn 0 0 0 (wZerosL 104))
+
+def wChain0 : Chain := chainOf wAccts0
 
 def wMetas1 : List TxAccMeta :=
   [⟨wDexKey, true⟩, ⟨wMktKey, true⟩, ⟨wAliceKey, true⟩, ⟨wLiqTokKey, true⟩,
@@ -127,15 +128,6 @@ def wMetas3 : List TxAccMeta :=
    ⟨wTakerKey, true⟩, ⟨wTakerOwn, false⟩]
 
 def wIx3 : ByteArray := ByteArray.mk #[12, 1] ++ wWord 100000
-
-def stepState (r : SvmStep Unit) : SvmState :=
-  match r with
-  | .ok () s => s
-  | .err _ s => s
-
-theorem stepState_ok {r : SvmStep Unit} {s : SvmState} (h : r = .ok () s) : stepState r = s := by
-  subst h
-  rfl
 
 theorem dispatch_eq_handleLiquidate {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey}
     {ix : ByteArray} {progId : Pubkey} {hCpi : VerifyCpiHandler}
@@ -211,64 +203,47 @@ def isOkUnit : SvmStep Unit → Bool
   | .ok () _ => true
   | .err _ _ => false
 
-def isOkU64 : SvmStep UInt64 → Bool
-  | .ok _ _ => true
-  | .err _ _ => false
-
 def errCodeOf : SvmStep Unit → Option UInt64
   | .ok () _ => none
   | .err c _ => some c
 
-theorem wBounds0 :
-    AgaveTxBounds wChain0 wMetas1 wSg1 wIx1 ∧
-    AgaveTxBounds wChain0 wMetas2 wSg2 wIx2 ∧
-    AgaveTxBounds wChain0 wMetas3 wSg1 wIx3 := by
+theorem wB1 : AgaveTxBounds wChain0 wMetas1 wSg1 wIx1 := by
   unfold AgaveTxBounds
   decide +kernel
 
-def wD1Val : Dex :=
-  { magic := MAGIC_DEX, version := 0, vaultBump := 0, decimals := 6, allowFreeze := 0
-    quoteMint := wMintKey, vaultPda := wVaultKey, nextMarketId := 1, nextPortfolioId := 3
-    vaultBalance := 6060, totalCapital := 5060, totalInsurance := 0, totalResidual := 0
-    totalRewards := 0, totalBuffer := 1000 }
+/-! ### Kernel-checked transactions -/
 
-def wM1Val : Market :=
-  { magic := MAGIC_MARKET, status := STATUS_ACTIVE, maxFrontBps := 0, marketId := 1
-    dex := wDexKey, oracleAuth := wOracleKey, markPrice := 1000, lastOracleSlot := 100
-    windDownSlot := 0, exitWindow := 100, maxStaleness := 1000, imBps := 2000, mmBps := 1000
-    liqFeeBps := 0, tradeFeeBps := 0, maxMoveBps := 1000, maxOi := 10000000, realizedPool := 0
-    insurance := 0, totalPosPnl := 0, totalInsShares := 0, oiLong := 800000, oiShort := 800000
-    rawBasisLong := 1000000, rawBasisShort := 800000, adlLong := 800000000, adlShort := ADL_ONE
-    kLong := K_ZERO, kShort := K_ZERO, resolvedNum := 0, resolvedDen := 0, activeLegs := 3
-    minMm := 10, rewardAccrued := 0, rewardRecipient := default, fundingCfg := 0
-    premiumEwma := 0, insFronted := 0, insuranceAuth := default, buffer := 1000
-    bufferAuth := default, cumFronted := 0, cumRepaid := 0, cumBadDebtPaid := 0 }
+/-- Compiled `Core.dispatch` on the fast image of a closed chain. -/
+abbrev wRun (A : List ChainAcct) (metas : List TxAccMeta) (sg : List Pubkey) (ix : ByteArray) : SvmStep Unit :=
+  Core.dispatch ACC_MEM_LO (fastTx (chainOf A) metas sg ix wProgId defaultCpiHandler)
 
-def wA1Val : PortfolioHeader :=
-  { magic := MAGIC_PORTFOLIO, legCount := 1, portfolioId := 1, totalLockedMm := 60
-    dex := wDexKey, owner := wAliceOwn, capital := 0, totalMm := 81, totalIm := 161
-    matcherCtx := default }
+private theorem run1 : stepOkVal (wRun wAccts0 wMetas1 wSg1 wIx1) () = true := by decide +kernel
+private theorem chk1a : slotsOk (chainOf wAccts0) wMetas1 wSg1 (stepPost (wRun wAccts0 wMetas1 wSg1 wIx1))
+    (chainOf wAccts1) [0, 3, 4, 5, 6, 8] = true := by decide +kernel
+private theorem chk1b : slotsOk (chainOf wAccts0) wMetas1 wSg1 (stepPost (wRun wAccts0 wMetas1 wSg1 wIx1))
+    (chainOf wAccts1) [1] = true := by decide +kernel
+private theorem chk1c : slotsOk (chainOf wAccts0) wMetas1 wSg1 (stepPost (wRun wAccts0 wMetas1 wSg1 wIx1))
+    (chainOf wAccts1) [2] = true := by decide +kernel
+private theorem chk1d : slotsOk (chainOf wAccts0) wMetas1 wSg1 (stepPost (wRun wAccts0 wMetas1 wSg1 wIx1))
+    (chainOf wAccts1) [7] = true := by decide +kernel
 
-def wAL1Val : Leg :=
-  { active := 1, side := SIDE_LONG, bankruptMark := 0, postOracle := 1, marketId := 1
-    market := wMktKey, rawBasis := 1000000, entryK := K_ZERO, posPnl := 0
-    cachedMm := 81, cachedIm := 161, lastRefreshSlot := 100, lockedMm := 60 }
+/-- **Tx 1 (Alice, mode 1, `reqQty = 400000`)** succeeds and commits to the closed chain `chainOf wAccts1`. -/
+theorem tx1 : wStep1 = .ok () wPost1 ∧ wChain1 = chainOf wAccts1 :=
+  tx_commit rfl run1 (slotsOk_append chk1a (slotsOk_append chk1b (slotsOk_append chk1c chk1d))) (by decide)
+    (by decide +kernel)
 
-def wT1Val : PortfolioHeader :=
-  { magic := MAGIC_PORTFOLIO, legCount := 0, portfolioId := 2, totalLockedMm := 0
-    dex := wDexKey, owner := wTakerOwn, capital := 5000, totalMm := 0, totalIm := 0
-    matcherCtx := default }
+private theorem run2 : stepOkVal (wRun wAccts1 wMetas2 wSg2 wIx2) () = true := by decide +kernel
+private theorem chk2a : slotsOk (chainOf wAccts1) wMetas2 wSg2 (stepPost (wRun wAccts1 wMetas2 wSg2 wIx2))
+    (chainOf wAccts2) [0, 3, 4, 5, 6] = true := by decide +kernel
+private theorem chk2b : slotsOk (chainOf wAccts1) wMetas2 wSg2 (stepPost (wRun wAccts1 wMetas2 wSg2 wIx2))
+    (chainOf wAccts2) [1] = true := by decide +kernel
+private theorem chk2c : slotsOk (chainOf wAccts1) wMetas2 wSg2 (stepPost (wRun wAccts1 wMetas2 wSg2 wIx2))
+    (chainOf wAccts2) [2] = true := by decide +kernel
 
-def wB1Val : PortfolioHeader :=
-  { magic := MAGIC_PORTFOLIO, legCount := 1, portfolioId := 3, totalLockedMm := 0
-    dex := wDexKey, owner := wBobOwn, capital := 0, totalMm := 20, totalIm := 40
-    matcherCtx := default }
+/-- **Tx 2 (Bob, mode 0, same market)** succeeds on `wChain1` and commits to the closed chain `chainOf wAccts2`. -/
+theorem tx2 : wStep2 = .ok () wPost2 ∧ wChain2 = chainOf wAccts2 :=
+  tx_commit tx1.2 run2 (slotsOk_append chk2a (slotsOk_append chk2b chk2c)) (by decide) (by decide +kernel)
 
-def wBL1Val : Leg :=
-  { active := 1, side := SIDE_SHORT, bankruptMark := 0, postOracle := 1, marketId := 1
-    market := wMktKey, rawBasis := 200000, entryK := K_ZERO + 500 * K_SCALE, posPnl := 0
-    cachedMm := 20, cachedIm := 40, lastRefreshSlot := 100, lockedMm := 0 }
+end Percolator.Verify.AbstractLiqSameMktTxs
 
-end Percolator.Verify.TypedLiqSameMktWitnessData
-
-#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedLiqSameMktWitnessData."
+#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractLiqSameMktTxs."

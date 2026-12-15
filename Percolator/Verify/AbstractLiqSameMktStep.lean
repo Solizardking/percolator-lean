@@ -11,26 +11,24 @@
     wind-down, opposite-side already-reduced `oi < raw`, opposite-side cushion-slack, same-side
     active ADL, and ALL same-side wind-down cases including `0 < oi < raw`).
 -/
-import Percolator.Verify.TypedLiqSameMktSafe
-import Percolator.Verify.TypedLiqCrossStep
+import Percolator.Verify.AbstractLiqSameMktSafe
+import Percolator.Verify.AbstractLiqSameMktOtherStep
 import LeanSVM.Verify.Hygiene
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.TypedAccounts
-open Percolator.Core Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open Percolator.Core.TradeAndLiqOps
+open Percolator.Core Percolator.Core.Kernels Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
 open Percolator.Verify Percolator.Verify.TypedCoreExactRules Percolator.Verify.TypedLiqPhases
 open Percolator.Verify.TypedLiqMode1 Percolator.Verify.TypedLiqId Percolator.Verify.TypedKernelInvPfl
-open Percolator.Verify.TypedTradeWire1 Percolator.Verify.TypedTradeWire2
-open Percolator.Verify.TypedChainComposition
+open Percolator.Verify.TypedTradeWire1 Percolator.Verify.TypedTradeWire2 Percolator.Verify.TypedChainComposition
 open Percolator.Verify.TypedLiqPartialBase Percolator.Verify.TypedLiqSettleSpec
 open Percolator.Verify.TypedLiqFeeCpi Percolator.Verify.TypedLiqPrefix
 open Percolator.Verify.TypedLiqNoLoop Percolator.Verify.TypedLiqFeeStep
-open Percolator.Verify.TypedLiqCommitFrame Percolator.Verify.TypedLiqCrossHelpers
+open Percolator.Verify.TypedLiqCommitFrame Percolator.Verify.AbstractLiqSameMktOther
 open Percolator.Verify.TypedLiqCrossState Percolator.Verify.TypedLiqTailPost
-open Percolator.Verify.TypedLiqSameMktMath Percolator.Verify.TypedLiqSameMktWd
-open Percolator.Verify.TypedLiqSameMktMode0 Percolator.Verify.TypedLiqSameMktSafe
+open Percolator.Verify.AbstractLiqSameMktMath Percolator.Verify.AbstractLiqSameMktWd
+open Percolator.Verify.AbstractLiqSameMktMode0 Percolator.Verify.AbstractLiqSameMktSafe
 
-namespace Percolator.Verify.TypedLiqSameMktStep
+namespace Percolator.Verify.AbstractLiqSameMktStep
 
 private theorem same_mkt_tail_preserve {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey}
     {ix : ByteArray} {pid mktKey pflKey : Pubkey} {hCpi : VerifyCpiHandler}
@@ -290,7 +288,6 @@ theorem same_market_liq_preserves_target {c : Chain} {metas : List TxAccMeta}
       (fun _ _ h => absurd h (List.not_mem_nil))
       (hId0.2.1.trans hMktMagFee) (hId0.2.2.2.1.trans hPflMagFee) hT hCoreFire.1 hCoreFire.2
 
-end Percolator.Verify.TypedLiqSameMktStep
+end Percolator.Verify.AbstractLiqSameMktStep
 
-#print axioms Percolator.Verify.TypedLiqSameMktStep.same_market_liq_preserves_target
-#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedLiqSameMktStep."
+#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractLiqSameMktStep."

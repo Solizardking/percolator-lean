@@ -291,10 +291,7 @@ import Percolator.Verify.TypedLiqCallFee
 import Percolator.Verify.AbstractLiqSlotFeeBound
 import Percolator.Verify.TypedLiqFeePrefix
 import Percolator.Verify.TypedLiqCommitFrame
-import Percolator.Verify.TypedLiqCrossHelpers
 import Percolator.Verify.TypedLiqCrossState
-import Percolator.Verify.TypedLiqCrossStep
-import Percolator.Verify.TypedLiqCrossNoLoop
 import Percolator.Verify.TypedOiLeRawBase
 import Percolator.Verify.TypedOiLeRawIdK
 import Percolator.Verify.TypedOiLeRawClose

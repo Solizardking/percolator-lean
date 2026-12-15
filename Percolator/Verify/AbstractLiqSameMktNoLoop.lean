@@ -1,12 +1,12 @@
 /-
   Issue #161 (Zero-Assumed-Frame Same-Market & Mixed-Market Same-Slot No-Loop Theorem):
-  Extends Issue #137 (`TypedLiqCrossNoLoop`) to arbitrary finite sequences interleaving BOTH
+  Extends Issue #137 (`AbstractLiqSameMktOtherStep`) to arbitrary finite sequences interleaving BOTH
   other-market AND same-market compiled `handleLiquidate` transactions (mode 1 takeovers and
   mode 0 bankruptcies under `Mode0LegSafe`, classic SPL or Token-2022, zero assumed frames).
   Also proves exact `PErr.positionHealthy` (`116`) error attribution on `liqPostFresh`.
 -/
-import Percolator.Verify.TypedLiqSameMktStep
-import Percolator.Verify.TypedLiqCrossNoLoop
+import Percolator.Verify.AbstractLiqSameMktStep
+import Percolator.Verify.AbstractLiqSameMktOtherStep
 import LeanSVM.Verify.Hygiene
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.TypedAccounts
@@ -15,11 +15,11 @@ open Percolator.Core.TradeAndLiqOps
 open Percolator.Verify Percolator.Verify.TypedLiqPhases Percolator.Verify.TypedChainComposition
 open Percolator.Verify.TypedLiqPartialBase Percolator.Verify.TypedLiqPrefix
 open Percolator.Verify.TypedLiqPartialRem Percolator.Verify.TypedLiqCrossState
-open Percolator.Verify.TypedLiqCrossStep Percolator.Verify.TypedLiqCrossNoLoop
-open Percolator.Verify.TypedLiqSameMktMath Percolator.Verify.TypedLiqSameMktSafe
-open Percolator.Verify.TypedLiqSameMktStep
+open Percolator.Verify.AbstractLiqSameMktOtherStep
+open Percolator.Verify.AbstractLiqSameMktMath Percolator.Verify.AbstractLiqSameMktSafe
+open Percolator.Verify.AbstractLiqSameMktStep
 
-namespace Percolator.Verify.TypedLiqSameMktNoLoop
+namespace Percolator.Verify.AbstractLiqSameMktNoLoop
 
 /-- Exact error-code theorem on compiled `liqPostFresh`: when `shortfall = 0` and
     `legMm ≤ freeCap + legLock + posPnl` (without u64 wrap), `liqPostFresh` fails with
@@ -158,6 +158,52 @@ theorem mixedMktLiqSeq_preserves_target {pid mktKey pflKey : Pubkey} {tIdx : Nat
     rw [← st.hCommit, ← st.hM1] at hNext
     exact ih hNext
 
+/-- After ANY successful compiled partial `handleLiquidate` (`rawClose < rawB`) on leg `slotIdx`, the committed
+    chain holds `TargetLegState` for that leg.  Shared core of both no-loop headline theorems below. -/
+theorem handleLiquidate_partial_targetLegState {c : Chain} {metas : List TxAccMeta}
+    {sg : List Pubkey} {ix : ByteArray} {pid : Pubkey} {hCpi : VerifyCpiHandler}
+    {sPost : SvmState} (hB : AgaveTxBounds c metas sg ix) (hPol : CpiPolicyAgave pid hCpi)
+    (hNeSpl : pid ≠ splTokenProgId) (hNe22 : pid ≠ splToken2022ProgId)
+    (hRun : handleLiquidate ACC_MEM_LO (serializeTxWithCpi c metas sg ix pid hCpi) = .ok () sPost) :
+    ∃ (b : TxSlotBundle c metas sg ix pid 7) (slice : LeanSVM.ByteSlice) (mode side : UInt8)
+      (reqQty rawB slotIdx curSlot mid shortfall : UInt64) (sIn sSettle : SvmState),
+      LiqCallBound hCpi b slice mode side reqQty rawB slotIdx curSlot mid shortfall sIn sSettle ∧
+      slotIdx.toNat < 8 ∧
+      let rc := liqRawClose shortfall (PortfolioHeader.read sSettle (b.dataPtr 2)).capital
+          (Leg.read sSettle (legPtrAt (b.dataPtr 2) slotIdx)).lockedMm reqQty rawB
+      (rc.toNat < rawB.toNat →
+        let c1 := commitTx c metas sg sPost
+        TargetLegState pid (b.key 1) (b.key 2) slotIdx.toNat (mktOf (c1.acctOrEmpty (b.key 1)))
+          (legOf (c1.acctOrEmpty (b.key 2)) slotIdx.toNat) c1) := by
+  obtain ⟨b, slice, mode, side, reqQty, rawB, slotIdx, curSlot, mid, shortfall, sIn, sSettle,
+      hBind, hi, hPart⟩ := handleLiquidate_partial_post_healthy hB hPol hNe22 hRun
+  have hLen := b.hLen
+  obtain ⟨hIsM1, hIsP2⟩ := handleLiquidate_commit_isMkt_isPfl hB hPol hNeSpl hNe22 hRun
+    (by omega) (by omega)
+  refine ⟨b, slice, mode, side, reqQty, rawB, slotIdx, curSlot, mid, shortfall, sIn, sSettle,
+    hBind, hi, fun hPartial => ?_⟩
+  obtain ⟨_, _, post⟩ := hPart hPartial
+  have hRawPos : 0 < (legOf ((commitTx c metas sg sPost).acctOrEmpty (b.key 2))
+      slotIdx.toNat).rawBasis.toNat := by
+    rw [post.legEq, post.legRaw, MathAuto.toNat_sub_eq (Nat.le_of_lt post.partialLt)]
+    omega
+  exact ⟨post.hi, hIsM1, hIsP2, rfl, rfl,
+    fun j hj => by
+      rw [post.mktEq]
+      exact post.firstLeg j hj,
+    by
+      rw [post.legEq, post.mktEq]
+      exact post.legActive,
+    by
+      rw [post.legEq, post.legSide]
+      exact post.openSide,
+    hRawPos,
+    by
+      rw [post.legEq, post.legEntryK, post.legSide, post.mktEq],
+    by
+      rw [post.legEq, post.mktEq, ← post.mmSynced]
+      exact Or.inl post.firewallGe⟩
+
 /-- **Issue #161 Headline (Zero-Assumed-Frame Mixed Cross-Market & Same-Market No-Loop Theorem):**
     After ANY successful compiled partial `handleLiquidate` (`rawClose < rawB`) on leg `slotIdx`,
     followed by ANY finite interleaved sequence of compiled other-market AND same-market
@@ -191,42 +237,45 @@ theorem handleLiquidate_partial_after_mixed_mkts_errors {c : Chain} {metas : Lis
             handleLiquidate ACC_MEM_LO
               (serializeTxWithCpi c2 metas2 sg2 ix2 pid2 hCpi2) = .err code st) := by
   obtain ⟨b, slice, mode, side, reqQty, rawB, slotIdx, curSlot, mid, shortfall, sIn, sSettle,
-      hBind, hi, hPart⟩ := handleLiquidate_partial_post_healthy hB hPol hNe22 hRun
-  have hLen := b.hLen
-  obtain ⟨hIsM1, hIsP2⟩ := handleLiquidate_commit_isMkt_isPfl hB hPol hNeSpl hNe22 hRun
-    (by omega) (by omega)
-  refine ⟨b, slice, mode, side, reqQty, rawB, slotIdx, curSlot, mid, shortfall, sIn, sSettle,
-    hBind, hi, fun hPartial {M2 c2} seq {_ _ _ _ _} hB2 hKeys2 => ?_⟩
-  obtain ⟨_, _, post⟩ := hPart hPartial
-  have hRawPos : 0 < (legOf ((commitTx c metas sg sPost).acctOrEmpty (b.key 2))
-      slotIdx.toNat).rawBasis.toNat := by
-    rw [post.legEq, post.legRaw, MathAuto.toNat_sub_eq (Nat.le_of_lt post.partialLt)]
-    omega
-  have hT1 : TargetLegState pid (b.key 1) (b.key 2) slotIdx.toNat
-      (mktOf ((commitTx c metas sg sPost).acctOrEmpty (b.key 1)))
-      (legOf ((commitTx c metas sg sPost).acctOrEmpty (b.key 2)) slotIdx.toNat)
-      (commitTx c metas sg sPost) :=
-    ⟨post.hi, hIsM1, hIsP2, rfl, rfl,
-      fun j hj => by
-        rw [post.mktEq]
-        exact post.firstLeg j hj,
-      by
-        rw [post.legEq, post.mktEq]
-        exact post.legActive,
-      by
-        rw [post.legEq, post.legSide]
-        exact post.openSide,
-      hRawPos,
-      by
-        rw [post.legEq, post.legEntryK, post.legSide, post.mktEq],
-      by
-        rw [post.legEq, post.mktEq, ← post.mmSynced]
-        exact Or.inl post.firewallGe⟩
-  exact targetLegState_errors_retry (mixedMktLiqSeq_preserves_target hNeSpl hNe22 seq hT1) hB2 hKeys2
+      hBind, hi, hT⟩ := handleLiquidate_partial_targetLegState hB hPol hNeSpl hNe22 hRun
+  exact ⟨b, slice, mode, side, reqQty, rawB, slotIdx, curSlot, mid, shortfall, sIn, sSettle,
+    hBind, hi, fun hPartial {_ _} seq {_ _ _ _ _} hB2 hKeys2 =>
+      targetLegState_errors_retry (mixedMktLiqSeq_preserves_target hNeSpl hNe22 seq (hT hPartial)) hB2 hKeys2⟩
 
-end Percolator.Verify.TypedLiqSameMktNoLoop
+/-- **Issue #137 P2 (Zero-Assumed-Frame Cross-Market No-Loop Theorem):**
+    After any successful compiled partial `handleLiquidate` (`rawClose < rawB`) on leg `slotIdx`,
+    followed by ANY finite sequence of compiled `handleLiquidate` transactions on other markets
+    (same or different portfolio, victim or mode-1 taker, mode 0 or mode 1, SPL or Token-2022),
+    any retry of `handleLiquidate` on `(b.key 1, b.key 2)` MUST return an error. -/
+theorem handleLiquidate_partial_after_other_markets_errors {c : Chain} {metas : List TxAccMeta}
+    {sg : List Pubkey} {ix : ByteArray} {pid : Pubkey} {hCpi : VerifyCpiHandler}
+    {sPost : SvmState} (hB : AgaveTxBounds c metas sg ix) (hPol : CpiPolicyAgave pid hCpi)
+    (hNeSpl : pid ≠ splTokenProgId) (hNe22 : pid ≠ splToken2022ProgId)
+    (hRun : handleLiquidate ACC_MEM_LO (serializeTxWithCpi c metas sg ix pid hCpi) = .ok () sPost) :
+    ∃ (b : TxSlotBundle c metas sg ix pid 7) (slice : LeanSVM.ByteSlice) (mode side : UInt8)
+      (reqQty rawB slotIdx curSlot mid shortfall : UInt64) (sIn sSettle : SvmState),
+      LiqCallBound hCpi b slice mode side reqQty rawB slotIdx curSlot mid shortfall sIn sSettle ∧
+      slotIdx.toNat < 8 ∧
+      let rc := liqRawClose shortfall (PortfolioHeader.read sSettle (b.dataPtr 2)).capital
+          (Leg.read sSettle (legPtrAt (b.dataPtr 2) slotIdx)).lockedMm reqQty rawB
+      (rc.toNat < rawB.toNat →
+        let c1 := commitTx c metas sg sPost
+        ∀ {c2 : Chain},
+          OtherMktLiqSeq pid (b.key 1) (mktOf (c1.acctOrEmpty (b.key 1))).marketId c1 c2 →
+        ∀ {metas2 : List TxAccMeta} {sg2 : List Pubkey} {ix2 : ByteArray} {pid2 : Pubkey}
+          {hCpi2 : VerifyCpiHandler},
+          AgaveTxBounds c2 metas2 sg2 ix2 →
+          (∀ (h1 : 1 < metas2.length) (h2 : 2 < metas2.length),
+            (metas2[1]'h1).key = b.key 1 ∧ (metas2[2]'h2).key = b.key 2) →
+          ∃ (code : UInt64) (st : SvmState),
+            handleLiquidate ACC_MEM_LO
+              (serializeTxWithCpi c2 metas2 sg2 ix2 pid2 hCpi2) = .err code st) := by
+  obtain ⟨b, slice, mode, side, reqQty, rawB, slotIdx, curSlot, mid, shortfall, sIn, sSettle,
+      hBind, hi, hT⟩ := handleLiquidate_partial_targetLegState hB hPol hNeSpl hNe22 hRun
+  exact ⟨b, slice, mode, side, reqQty, rawB, slotIdx, curSlot, mid, shortfall, sIn, sSettle,
+    hBind, hi, fun hPartial {_} seq {_ _ _ _ _} hB2 hKeys2 =>
+      targetLegState_errors_retry (otherMktLiqSeq_preserves_target hNeSpl hNe22 seq (hT hPartial)) hB2 hKeys2⟩
 
-#print axioms Percolator.Verify.TypedLiqSameMktNoLoop.liqPostFresh_err_positionHealthy
-#print axioms Percolator.Verify.TypedLiqSameMktNoLoop.mixedMktLiqSeq_preserves_target
-#print axioms Percolator.Verify.TypedLiqSameMktNoLoop.handleLiquidate_partial_after_mixed_mkts_errors
-#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedLiqSameMktNoLoop."
+end Percolator.Verify.AbstractLiqSameMktNoLoop
+
+#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractLiqSameMktNoLoop."
