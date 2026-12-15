@@ -2,7 +2,9 @@ import Percolator.Verify.AbstractInsPostResolveExit
 import Percolator.Verify.TypedInsDelayedExitDirectWd
 import Percolator.Verify.TypedInsDelayedExitCommonSlots
 import Percolator.Verify.TypedInsDelayedExitWitnessCancel
-import Percolator.Verify.TypedInsResolvedExitWitnessHelper
+import Percolator.Verify.AbstractInsResolvedExitFixture
+import Percolator.Verify.AbstractInsResolvedExitDep
+import Percolator.Verify.AbstractInsResolvedExitSteps
 import Percolator.Verify.TypedInsDelayedExitCommonBytes
 import LeanSVM.Verify.Hygiene
 
@@ -204,6 +206,23 @@ theorem e2e_of_direct {s : SvmState} {n : UInt64} {pool rec owner dex mkt dest m
     ⟨H.percOut.1.imp (fun hl => by omega) (fun hr => by omega),
       H.percOut.2.imp (fun hl => by omega) (fun hr => by omega)⟩,
     fun p hp _ => (UInt64.eq_of_toBitVec_eq (BitVec.eq_of_toNat_eq (hp.trans H.payEq))) ▸ H.coreCpi⟩
+
+def checkedResult (result : SvmStep Unit) (post : SvmState → Prop)
+    [∀ t, Decidable (post t)] : Bool :=
+  match result with
+  | .ok _ t => decide (post t)
+  | .err _ _ => false
+
+theorem checkedResult_ok {result : SvmStep Unit} {post : SvmState → Prop}
+    [∀ t, Decidable (post t)] (h : checkedResult result post = true) :
+    ∃ sPost, result = .ok () sPost ∧ post sPost := by
+  unfold checkedResult at h
+  cases hR : result with
+  | err _ _ => simp [hR] at h
+  | ok u t =>
+    cases u
+    simp only [hR, decide_eq_true_eq] at h
+    exact ⟨t, rfl, h⟩
 
 end Percolator.Verify.AbstractInsPostResolveWitnessHyps
 

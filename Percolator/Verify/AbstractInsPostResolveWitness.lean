@@ -21,7 +21,7 @@ open Percolator.Core Percolator.InsuranceModule Percolator.Verify.TypedChainComp
   Percolator.Verify.TypedCorePoolHistoryProjection Percolator.Verify.TypedInsQueueNiTrace
   Percolator.Verify.TypedInsDelayedExitBridge
   Percolator.Verify.TypedInsDelayedExitFixture Percolator.Verify.TypedInsDelayedExitCommonBytes
-  Percolator.Verify.TypedInsResolvedExitWitnessFixture Percolator.Verify.TypedInsResolvedExitWitnessHelper
+  Percolator.Verify.AbstractInsResolvedExitFixture Percolator.Verify.AbstractInsResolvedExitDep Percolator.Verify.AbstractInsResolvedExitSteps Percolator.Verify.AbstractInsPostResolveWitnessHyps
   Percolator.Verify.AbstractInsPostResolveExit Percolator.Verify.AbstractInsPostResolveWitnessHyps
   Percolator.Verify.AbstractInsPostResolveWitnessPre Percolator.Verify.AbstractInsPostResolveWitnessSteps
 

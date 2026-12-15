@@ -21,7 +21,7 @@ open LeanSVM.Input Percolator Percolator.Core Percolator.InsuranceModule Percola
   Percolator.Verify.TypedInsWithdrawExists Percolator.Verify.TypedInsDelayedExitBridge
   Percolator.Verify.TypedInsDelayedExitFixture Percolator.Verify.TypedInsDelayedExitCommonBytes
   Percolator.Verify.TypedInsDelayedExitDirectWd Percolator.Verify.TypedInsDelayedExitStepsBBytes
-  Percolator.Verify.TypedInsResolvedExitWitnessFixture Percolator.Verify.TypedInsResolvedExitWitnessHelper
+  Percolator.Verify.AbstractInsResolvedExitFixture Percolator.Verify.AbstractInsResolvedExitDep Percolator.Verify.AbstractInsResolvedExitSteps Percolator.Verify.AbstractInsPostResolveWitnessHyps
   Percolator.Verify.AbstractInsPostResolveWitnessHyps Percolator.Verify.AbstractInsPostResolveWitnessPre
 
 local notation "dPtr" => AccountView.dataPtr
