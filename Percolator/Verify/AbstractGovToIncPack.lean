@@ -18,7 +18,7 @@ open Percolator.Verify.TypedGovEscrowCpiFrame Percolator.Verify.TypedGovSplTailH
 open Percolator.Verify.TypedGovSlotFrame Percolator.Verify.TypedIncSafetyDefs
 open Percolator.Verify.AbstractGovToIncDefs
 
-private theorem applyGov_geometry {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey}
+theorem applyGov_geometry {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey}
     {ix : ByteArray} {pid : Pubkey} (hB : AgaveTxBounds c metas sg ix)
     (h0lt : 0 < metas.length) (h2lt : 2 < metas.length) (h3lt : 3 < metas.length)
     (hnd0 : ((txAccSpecs c metas sg)[0]'((txAccSpecs_length c metas sg).symm ▸ h0lt)).isDup = false)
@@ -100,7 +100,7 @@ private theorem applyGov_slot_dataLen_preserved_ne3 {c : Chain} {metas : List Tx
         (Nat.le_trans (by decide : IncentiveTarget.size.toNat ≤ ABI.maxPermittedDataIncrease.toNat)
           (Nat.le_add_left _ _)) ⟨hx1, hx2⟩
 
-private theorem read_slot_struct_pre {T : Type} (codec : TypedStructCodec T)
+theorem read_slot_struct_pre {T : Type} (codec : TypedStructCodec T)
     {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray} {pid : Pubkey}
     (hB : AgaveTxBounds c metas sg ix) {j : Nat} (hj : j < metas.length)
     (hndj : ((txAccSpecs c metas sg)[j]'((txAccSpecs_length c metas sg).symm ▸ hj)).isDup = false)
@@ -114,7 +114,7 @@ private theorem read_slot_struct_pre {T : Type} (codec : TypedStructCodec T)
   exact (codec.readBytes_eq (ba := (c.acctOrEmpty (metas[j]'hj).key).data) hSp
     fun idx hidx => (hInfo.2.2.2.2.2.2.2.2.2 idx (by omega)).symm).symm
 
-private theorem applyGov_commit_slot {T : Type} (codec : TypedStructCodec T) {c : Chain}
+theorem applyGov_commit_slot {T : Type} (codec : TypedStructCodec T) {c : Chain}
     {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray} {pid : Pubkey} {sPost : SvmState}
     (hB : AgaveTxBounds c metas sg ix) (h0lt : 0 < metas.length) (h2lt : 2 < metas.length)
     (h3lt : 3 < metas.length)
