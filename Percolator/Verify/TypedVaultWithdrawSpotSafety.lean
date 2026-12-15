@@ -1,4 +1,7 @@
-import Percolator.Verify.TypedVaultWithdrawFull
+import Percolator.Verify.AbstractVaultWithdrawFlat
+import Percolator.Verify.AbstractCpiWitnessKit
+import Percolator.Verify.AbstractVaultWithdrawWitness
+import Percolator.Verify.TypedVaultDepositNoDilution
 import Percolator.Verify.TypedVaultAmmRewards
 import LeanSVM.Verify.WitnessAuto
 import LeanSVM.Verify.SlotFrameAuto
@@ -11,6 +14,13 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec LeanSVM.Verify.DoStep Percola
 open LeanSVM.Verify.WireAuto
 open LeanSVM.AccountView (dataPtr keyPtr ownerPtr nextCursor)
 open Percolator.PercolatorVault Percolator.Verify.TypedVaultAmmRewards
+
+open Percolator.Verify.TypedVaultDepositNoDilution (nav_frame)
+open Percolator.Verify.AbstractCpiWitnessKit (checkedResult checkedResult_ok stepPost)
+export Percolator.Verify.AbstractVaultWithdrawPricing
+  (SpotLeg spotEquity spot_equity_eq_mark_nav withdrawal_pool_bounds
+    compiled_pricing_le_spot_equity queued_payout_le_live)
+export Percolator.Verify.AbstractVaultWithdrawMarket (flat_spot_check)
 
 /-!
 Issue #113: withdrawal spot authentication, rejection, conservative payout, and exit availability.
@@ -57,7 +67,6 @@ theorem pair_active_spec {vData ammData : Ptr} {percProg mkt feed : AccountView}
   obtain ⟨maxC, s3, hMul, h⟩ := step_bind h
   svm_symexec h
   exact ⟨mSlot, maxC, feedP, feedC, s1, s2, s3, hLoop, hreq_8, hreq_9, hParse, hMul, hreq_10, hreq_11⟩
-
 
 /-- Terminal markets keep their recorded valuation. Active markets authenticate a live, exact spot. -/
 def PairSpotSpec (ammData : Ptr) (mkt feed : AccountView) (slot ts : UInt64) (s : SvmState) : Prop :=
@@ -152,72 +161,6 @@ private theorem mbind_ok {α β : Type} {m : SolanaM α} {f : α → SolanaM β}
   change SolanaM.bind m f s = f a t
   unfold SolanaM.bind
   rw [h]
-
-private theorem margin_frame {eff oi raw mark bps floor result : UInt64} {s t : SvmState}
-    (room : 16 ≤ s.stackSp.toNat)
-    (h : pvComputeMarginWithAdlFloor eff oi raw mark bps floor s = .ok result t) :
-    SymFrame (fun _ => False) s t ∧ MathSpecs.StackStep s t 16 := by
-  unfold pvComputeMarginWithAdlFloor at h
-  svm_symexec +split h
-  all_goals
-    refine ⟨by svm_frame_close, ?_⟩
-    first
-      | exact hstack.mono (by omega)
-      | simpa only [hpost] using MathSpecs.StackStep.refl s 16
-
-private theorem verify_leg_frame {m lp key slot rem : UInt64} {mode : UInt8} {s t : SvmState}
-    (room : 24 ≤ s.stackSp.toNat)
-    (h : verifyLegMarketEntryKLoop m lp key slot rem mode s = .ok () t) :
-    SymFrame (fun _ => False) s t ∧ MathSpecs.StackStep s t 24 := by
-  generalize hn : rem.toNat = n at *
-  induction n using Nat.strongRecOn generalizing rem m s t with
-  | ind n ih =>
-    rw [verifyLegMarketEntryKLoop] at h
-    svm_symexec +split h using [PercolatorVault.requireNonDup, margin_frame]
-    all_goals first
-      | exact ⟨by svm_frame_close, hstack.mono (by omega)⟩
-      | unfold SolanaM.fail at h
-        cases h
-      | have hp : 0 < rem.toNat := UInt64.lt_iff_toNat_lt.mp ‹rem > 0›
-        have dec : (rem - 1).toNat < n := by
-          rw [u64_sub_toNat_noWrap (by simpa only [UInt64.toNat_one] using (show 1 ≤ rem.toNat by omega))]
-          change rem.toNat - 1 < n
-          omega
-        exact ih (rem - 1).toNat dec room h rfl
-
-private theorem scan_frame {fData mCtx slot idx acc result : UInt64} {mode : UInt8} {s t : SvmState}
-    (room : 24 * (8 - idx.toNat) ≤ s.stackSp.toNat)
-    (h : scanPvPflPosPnlLoop fData mCtx slot idx acc mode s = .ok result t) :
-    SymFrame (fun _ => False) s t ∧ MathSpecs.StackStep s t (24 * (8 - idx.toNat)) := by
-  generalize hn : 8 - idx.toNat = n at *
-  induction n using Nat.strongRecOn generalizing idx acc s t with
-  | ind n ih =>
-    rw [scanPvPflPosPnlLoop] at h
-    svm_symexec +split h using [verify_leg_frame]
-    all_goals first
-      | exact ⟨by svm_frame_close, hstack.mono (by omega)⟩
-      | exact ⟨by svm_frame_close, by simpa only [hpost] using MathSpecs.StackStep.refl s _⟩
-      | have hi : idx.toNat < 8 := UInt64.lt_iff_toNat_lt.mp ‹idx < MAX_LEGS›
-        have next : (idx + 1).toNat = idx.toNat + 1 :=
-          u64_add_toNat_noWrap (by simpa only [UInt64.reduceToNat] using (show idx.toNat + 1 < 2 ^ 64 by omega))
-        obtain ⟨hRF, hRS⟩ := ih _ (by omega) h rfl (by
-          first
-            | have hs := hstack.1
-              omega
-            | omega)
-        refine ⟨by svm_frame_close, ?_⟩
-        first
-          | exact (hstack.trans hRS).mono (by omega)
-          | exact hRS.mono (by omega)
-
-private theorem nav_frame {vData mCtx slot : UInt64} {pfl perc : AccountView}
-    {mode : UInt8} {result : UInt64 × UInt64} {s t : SvmState}
-    (room : 192 ≤ s.stackSp.toNat)
-    (h : loadFreshPvNav vData pfl perc mCtx slot mode s = .ok result t) :
-    SymFrame (fun _ => False) s t ∧ MathSpecs.StackStep s t 192 := by
-  unfold loadFreshPvNav at h
-  svm_symexec h using [scan_frame]
-  exact ⟨by svm_frame_close, hstack⟩
 
 private theorem context_start_read (s : SvmState) (p mc key k : UInt64)
     (bound : p.toNat + 24 < 2 ^ 64) :
@@ -356,61 +299,6 @@ theorem dispatch_op3_is_handleWithdrawVault {input : Ptr} {s t : SvmState}
     show ((3 : UInt8) == 3) = true by decide, Bool.false_eq_true, ↓reduceIte] at h
   exact h
 
-/-- Recorded terminal valuation and conservative active adverse exposure, excluding uncredited gains. -/
-structure SpotLeg where
-  status : UInt8
-  mark : Nat
-  feed : Nat
-  quantity : Nat
-  long : Bool
-
-def SpotLeg.adverse (l : SpotLeg) : Nat :=
-  if l.status = STATUS_WINDDOWN ∨ l.status = STATUS_RESOLVED then 0
-  else (if l.long then l.mark - l.feed else l.feed - l.mark) * l.quantity / POS_SCALE.toNat
-
-def SpotLeg.aligned (l : SpotLeg) : Prop :=
-  l.status = STATUS_WINDDOWN ∨ l.status = STATUS_RESOLVED ∨
-    l.status = STATUS_ACTIVE ∧ l.mark = l.feed
-
-def spotEquity (credited : Nat) (legs : List SpotLeg) : Nat :=
-  credited - (legs.map SpotLeg.adverse).sum
-
-theorem spot_equity_eq_mark_nav (credited : Nat) (legs : List SpotLeg)
-    (ha : ∀ l ∈ legs, l.aligned) : spotEquity credited legs = credited := by
-  have hz : (legs.map SpotLeg.adverse).sum = 0 := by
-    induction legs with
-    | nil => rfl
-    | cons l ls ih =>
-      have hl := ha l (by simp)
-      have ht : ∀ x ∈ ls, x.aligned := fun x hx => ha x (by simp [hx])
-      have hzero : l.adverse = 0 := by
-        rcases hl with hw | hr | ⟨_, he⟩
-        · simp [SpotLeg.adverse, hw]
-        · simp [SpotLeg.adverse, hr]
-        · simp [SpotLeg.adverse, he]
-      simp only [List.map_cons, List.sum_cons, hzero, ih ht, Nat.zero_add]
-  simp only [spotEquity, hz, Nat.sub_zero]
-
-/-- Floor rounding and the queue ceiling both preserve incumbent share NAV. -/
-theorem withdrawal_pool_bounds (burn total equity payout : Nat)
-    (ht : 0 < total) (hb : burn ≤ total) (hp : payout ≤ burn * equity / total) :
-    payout * total ≤ burn * equity ∧
-    (total - burn) * equity ≤ total * (equity - payout) := by
-  have hm : payout * total ≤ burn * equity :=
-    Nat.le_trans (Nat.mul_le_mul_right total hp) (Nat.div_mul_le_self _ _)
-  have he : payout ≤ equity := by
-    have hd : burn * equity / total ≤ equity := by
-      apply (Nat.div_le_iff_le_mul ht).mpr
-      have hmul := Nat.mul_le_mul_right equity hb
-      rw [Nat.mul_comm equity total]
-      omega
-    exact Nat.le_trans hp hd
-  refine ⟨hm, ?_⟩
-  rw [Nat.mul_sub_left_distrib, Nat.sub_mul]
-  have hm' : total * payout ≤ burn * equity := by simpa only [Nat.mul_comm] using hm
-  exact Nat.sub_le_sub_left hm' _
-
-/-- No over-withdrawal at the credited spot equity. Queued withdrawals may only lower the floor payout. -/
 theorem payoutOfFull_le_spot_equity
     (a : Percolator.Verify.TypedVaultWithdrawExists.Accs) (ix : LeanSVM.ByteSlice) (s : SvmState)
     (h : Percolator.Verify.TypedVaultWithdrawFull.B1HypFull a ix s)
@@ -424,13 +312,10 @@ theorem payoutOfFull_le_spot_equity
     payout * total ≤ burn * equity ∧ (total - burn) * equity ≤ total * (equity - payout) := by
   dsimp only
   rw [spot_equity_eq_mark_nav _ _ ha]
-  refine ⟨rfl, withdrawal_pool_bounds _ _ _ _ ht ?_ ?_⟩
-  · have hb := h.hb
-    simp only [Bool.and_eq_true, decide_eq_true_eq] at hb
-    exact UInt64.le_iff_toNat_le.mp (UInt64.le_trans hb.1.1.2 hb.1.2)
-  · have hp := Percolator.Verify.TypedVaultWithdrawFull.payoutOfFull_le_live a ix s
-    rw [Percolator.Verify.TypedVaultWithdrawFull.payoutOf_toNat_full a ix s h] at hp
-    exact hp
+  have hb := h.hb
+  simp only [Bool.and_eq_true, decide_eq_true_eq] at hb
+  rw [Percolator.Verify.TypedVaultWithdrawFull.quote_eq]
+  exact ⟨rfl, AbstractVaultWithdrawPricing.Quote.bounds _ ht (UInt64.le_trans hb.1.1.2 hb.1.2)⟩
 
 /-- The compiled pair validation prefix, stopping before the final mark comparison. -/
 def pairQuote (vData ammData : Ptr) (percProg mkt feed : AccountView)
@@ -468,7 +353,6 @@ def pairQuote (vData ammData : Ptr) (percProg mkt feed : AccountView)
   let maxC ← Math.mulDiv64 feedP maxConfBps BPS_DEN
   SolanaM.require (feedC <= maxC) OracleAdapter.OErr.feedWideConf
   return some feedP
-
 
 private theorem bind_congr {α β : Type} {m : SolanaM α} {f g : α → SolanaM β}
     (h : ∀ x, f x = g x) : (m >>= f) = (m >>= g) := by
@@ -511,22 +395,8 @@ theorem terminal_pair_without_live_feed
     (status : s.readU8 (mkt.dataPtr + MktOff.status) = STATUS_WINDDOWN ∨
       s.readU8 (mkt.dataPtr + MktOff.status) = STATUS_RESOLVED) :
     ∀ feed, pvDepositPairAligned vData ammData perc mkt feed slot ts true s = .ok () s := by
-  intro feed
-  unfold pvDepositPairAligned
-  simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte]
-  simp only [bind_ok_iff, require_ok_iff, loadU8_ok_iff, loadU32_ok_iff, rawLoadU8_ok_iff,
-    pubkeyEq_ok_iff, AccountView.dataLen, rawLoadU64_ok_iff, PercolatorVault.requireNonDup]
-  simp only [UInt64.add_zero] at magic
-  simp [and_assoc, nd, owner, size, magic, dex, status, pure_ok_iff]
-
-/-- Flat vaults do not inspect a matcher or any live feed. -/
-theorem flat_spot_check {vData ctx : Ptr} {pfl perc : AccountView} {s : SvmState}
-    (flat : s.readU64 (pfl.dataPtr + PflOff.totalIm) = 0) :
-    pvCheckDepositSpotAligned vData pfl perc ctx true s = .ok () s := by
-  unfold pvCheckDepositSpotAligned
-  apply (bind_ok_iff ..).mpr
-  refine ⟨0, s, (loadU64_ok_iff ..).mpr ⟨flat.symm, rfl⟩, ?_⟩
-  simp only [bne_self_eq_false, Bool.false_eq_true, ↓reduceIte, pure_ok_iff, and_self]
+  exact fun _ => TypedVaultSpotAlignedSufficiency.pvDepositPairAligned_exists_of_terminal
+    ⟨⟨nd, owner, size, magic, dex⟩, status⟩
 
 /-- Full constructive flat execution, including payment and share accounting. -/
 theorem handleWithdrawVault_flat_legacy_exists :
@@ -552,6 +422,137 @@ private def KVTree.get {α : Type} (d : α) (p : UInt64) : KVTree α → α
   | .e => d
   | .l k v => if p == k then v else d
   | .n k v lo hi => if p < k then lo.get d p else if p == k then v else hi.get d p
+
+private def taTree : KVTree UInt64 :=
+  (.n 17179932816 7 (.n 17179900664 4 (.n 17179879832 65791 (.n 17179869280 1414288976 (.n 17179869200 1 (.n
+  17179869192 65791 (.l 17179869184 14) .e) (.l 17179869272 304)) (.n 17179869352 6 (.n 17179869320 5 (.l
+  17179869288 11) .e) (.l 17179869432 1001))) (.n 17179879960 3 (.n 17179879920 1380734544 (.n 17179879912 152 (.l
+  17179879840 2) .e) (.l 17179879928 1)) (.n 17179890328 3 (.n 17179890320 66047 (.l 17179879992 2) .e) (.l
+  17179900656 255)))) (.n 17179921584 5625366096 (.n 17179911168 5 (.n 17179911000 5 (.n 17179910992 255 (.l
+  17179900736 165) .e) (.l 17179911160 255)) (.n 17179921536 11 (.n 17179921504 6 (.l 17179921496 255) .e) (.l
+  17179921576 976))) (.n 17179921744 12 (.n 17179921696 13 (.n 17179921688 1 (.l 17179921672 1001) .e) (.l
+  17179921728 513)) (.n 17179921816 1 (.n 17179921808 1 (.l 17179921776 1) .e) (.l 17179932808 255))))) (.n
+  17179974408 255 (.n 17179963904 255 (.n 17179953488 9 (.n 17179943224 82 (.n 17179943152 8 (.l 17179943144 255)
+  .e) (.l 17179953480 255)) (.n 17179953648 165 (.n 17179953576 9 (.l 17179953568 255) .e) (.l 17179953720 1000)))
+  (.n 17179964072 255 (.n 17179963928 10463932726783620124 (.n 17179963920 12428223917890587609 (.l 17179963912
+  10637895772709248262) .e) (.l 17179963936 12178014311288245306)) (.n 17179964096 10463932726783620124 (.n
+  17179964088 12428223917890587609 (.l 17179964080 10637895772709248262) .e) (.l 17179964104
+  12178014311288245306)))) (.n 17179995624 1856 (.n 17179984824 464 (.n 17179984752 12 (.n 17179984744 255 (.l
+  17179974416 11) .e) (.l 17179984784 11)) (.n 17179995544 255 (.n 17179984912 900000 (.l 17179984848 5) .e) (.l
+  17179995552 13))) (.n 17180007736 255 (.n 17179996016 1 (.n 17179995800 256 (.l 17179995632 1413829197) .e) (.l
+  17179996056 14)) (.n 17180018208 9 (.n 17180007816 133 (.l 17180007744 14) .e) (.l 17180018216 259))))))
+
+/-- Serialized terminal fixture with allocated SPL token accounts and a zeroed oracle payload. -/
+private def terminalAccountWord (status : UInt8) (p : Ptr) : UInt64 :=
+  if p == 17179984832 then ((1347701581 : UInt64) ||| (status.toUInt64 <<< 32))
+  else taTree.get 0 p
+
+private def terminalAccountMem (status : UInt8) (p : Ptr) : UInt8 :=
+  (terminalAccountWord status (p &&& 18446744073709551608) >>> ((p &&& 7) * 8)).toUInt8
+
+/-- Core payment semantics with committed nested SPL writeback and explicit caller privileges. -/
+private def terminalWithdrawalFixture (status : UInt8) : SvmState :=
+  { mem := terminalAccountMem status, stackSp := 4096, slot := 1
+    linkedCalleeProgs := [memReadBytes (terminalAccountMem status) (keyPtr 17179974408) 32]
+    callerSlotPrivileges := fun _ => some (true, true)
+    cpiHandler := fun mem inv =>
+      let amount := memReadU64 mem (inv.dataPtr + 1)
+      let dest := 17179900656 + 152
+      let source := 17179953568 + 152
+      (0, memWriteU64 (memWriteU64 mem dest (memReadU64 mem dest + amount))
+        source (memReadU64 mem source - amount)) }
+
+private def terminalWithdrawalAccs : Percolator.Verify.TypedVaultWithdrawExists.Accs :=
+  ⟨17179869192, 17179879832, 17179890320, 17179900656, 17179911160, 17179921496,
+    17179932808, 17179943144, 17179953568, 17179964072, 17179974408⟩
+
+private def terminalWithdrawalPost (status : UInt8) : SvmState :=
+  stepPost (PercolatorVault.dispatch 17179869184 (terminalWithdrawalFixture status))
+
+private abbrev terminalInitial := terminalWithdrawalFixture STATUS_WINDDOWN
+
+section
+open Percolator.Verify.AbstractVaultWithdrawWitness
+open Percolator.Verify.TypedVaultSpotAlignedSufficiency
+
+private abbrev TerminalFrame := Pending 17179869576 terminalInitial
+
+private theorem winddownHeader {w : SvmState} (f : TerminalFrame w) :
+    OpenHeader 17179869280 17179921496 17179995544 w := by
+  have hi : w.readU64 17179921688 ≠ 0 := by
+    rw [r64 f 17179921688 1]
+    decide
+  exact ⟨hi, r8 f 17179995544 255, key f 17179995552 17179921696, key f 17179995584 17179869448,
+    r64 f 17179995624 1856, r32 f 17179995632 MAGIC_MRET⟩
+
+private theorem winddownPair {w : SvmState} (f : TerminalFrame w) :
+    Terminal 17179869280 17179974408 17179984744 w :=
+  ⟨⟨r8 f 17179984744 255, key f 17179984784 17179974416, r64 f 17179984824 464,
+    r32 f 17179984832 MAGIC_MARKET, key f 17179984848 17179869320⟩, Or.inl (r8 f 17179984836 STATUS_WINDDOWN)⟩
+
+/-- A terminal account needs a valid cursor, regardless of the contents of its feed. -/
+theorem withdrawSafety_winddown_dead_feed :
+    Percolator.Verify.TypedVaultWithdrawFull.WithdrawSafety terminalWithdrawalAccs [17179984744] 14
+      terminalInitial := by
+  refine oneMarket 17179995544 17180007736 17180018208 (by decide) (by decide) ?_
+    fun _ f => Or.inr ⟨rfl, winddownPair f⟩
+  intro w f
+  change TerminalFrame w at f
+  exact ⟨winddownHeader f, key f 17179921504 17179869352, r64 f 17179921576 976,
+    cursor f 17179984744 464 17179995544, cursor f 17179995544 1856 17180007736,
+    cursor f 17180007736 133 17180018208⟩
+
+end
+
+private def terminalLedgerCheck (t : SvmState) : Bool :=
+  t.readU64 17179869432 == 1000 && t.readU64 17179869576 == 0 &&
+  t.readU64 17179879992 == 1 && t.readU64 17179900808 == 1 &&
+  t.readU64 17179953720 == 999 && t.readU64 17179921688 == 1 &&
+  t.readU64 17179921672 == 1001 && t.readU64 17179921600 == 0
+
+private def terminalExecutionCheck (status : UInt8) : Bool :=
+  checkedResult (PercolatorVault.dispatch 17179869184 (terminalWithdrawalFixture status))
+    fun t => terminalLedgerCheck t = true
+
+private theorem terminal_winddown_ok : terminalExecutionCheck STATUS_WINDDOWN = true := by
+  decide +kernel
+
+private theorem terminal_resolved_ok : terminalExecutionCheck STATUS_RESOLVED = true := by
+  decide +kernel
+
+private theorem terminal_checked (status : UInt8)
+    (terminal : status = STATUS_WINDDOWN ∨ status = STATUS_RESOLVED) :
+    PercolatorVault.dispatch 17179869184 (terminalWithdrawalFixture status) =
+      .ok () (terminalWithdrawalPost status) ∧ terminalLedgerCheck (terminalWithdrawalPost status) = true := by
+  have h : terminalExecutionCheck status = true := by
+    rcases terminal with rfl | rfl
+    · exact terminal_winddown_ok
+    · exact terminal_resolved_ok
+  obtain ⟨u, hd, hl⟩ := checkedResult_ok h
+  have eq : terminalWithdrawalPost status = u := by
+    unfold terminalWithdrawalPost stepPost
+    rw [hd]
+  exact ⟨eq ▸ hd, eq ▸ hl⟩
+
+private theorem terminal_ledger (status : UInt8)
+    (terminal : status = STATUS_WINDDOWN ∨ status = STATUS_RESOLVED) :
+    let t := terminalWithdrawalPost status
+    t.readU64 17179869432 = 1000 ∧ t.readU64 17179869576 = 0 ∧
+    t.readU64 17179879992 = 1 ∧ t.readU64 17179900808 = 1 ∧
+    t.readU64 17179953720 = 999 ∧ t.readU64 17179921688 = 1 ∧
+    t.readU64 17179921672 = 1001 ∧ t.readU64 17179921600 = 0 := by
+  simpa only [terminalLedgerCheck, Bool.and_eq_true, beq_iff_eq, and_assoc] using
+    (terminal_checked status terminal).2
+
+private theorem parse_result_eq {input : Ptr} {s : SvmState} {n vault ixPtr ixLen prog : UInt64}
+    (good : WitnessAuto.stepOkPred (Input.parseIxOnly input s) (fun v _ =>
+      decide (v.1 = n ∧ v.2.1 = vault ∧ v.2.2.1.ptr = ixPtr ∧ v.2.2.1.len = ixLen ∧ v.2.2.2 = prog)) = true) :
+    Input.parseIxOnly input s = .ok (n, vault, ⟨ixPtr, ixLen⟩, prog) s := by
+  obtain ⟨⟨n', vault', ⟨ptr, len⟩, prog'⟩, t, hp, he⟩ := WitnessAuto.of_stepOkPred good
+  have kept := (parseIxOnly_ok_elim input s t _ hp).1
+  subst t
+  obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := of_decide_eq_true he
+  exact hp
 
 private def wfTree : KVTree UInt8 :=
   (.n 17179963660 215 (.n 17179910992 255 (.n 17179879834 1 (.n 17179869282 76 (.n 17179869272 48 (.n 17179869194 1
@@ -607,268 +608,6 @@ theorem mid_ramp_withdrawal_rejection_witness :
     (SolanaM.runEntry (handleWithdrawVault 17179869184)
       (withdrawalFixture STATUS_ACTIVE 900000 false)).1 = VErr.spotDiverged := by
   decide +kernel
-
-private def taTree : KVTree UInt64 :=
-  (.n 17179932816 7 (.n 17179900664 4 (.n 17179879832 65791 (.n 17179869280 1414288976 (.n 17179869200 1 (.n
-  17179869192 65791 (.l 17179869184 14) .e) (.l 17179869272 304)) (.n 17179869352 6 (.n 17179869320 5 (.l
-  17179869288 11) .e) (.l 17179869432 1001))) (.n 17179879960 3 (.n 17179879920 1380734544 (.n 17179879912 152 (.l
-  17179879840 2) .e) (.l 17179879928 1)) (.n 17179890328 3 (.n 17179890320 66047 (.l 17179879992 2) .e) (.l
-  17179900656 255)))) (.n 17179921584 5625366096 (.n 17179911168 5 (.n 17179911000 5 (.n 17179910992 255 (.l
-  17179900736 165) .e) (.l 17179911160 255)) (.n 17179921536 11 (.n 17179921504 6 (.l 17179921496 255) .e) (.l
-  17179921576 976))) (.n 17179921744 12 (.n 17179921696 13 (.n 17179921688 1 (.l 17179921672 1001) .e) (.l
-  17179921728 513)) (.n 17179921816 1 (.n 17179921808 1 (.l 17179921776 1) .e) (.l 17179932808 255))))) (.n
-  17179974408 255 (.n 17179963904 255 (.n 17179953488 9 (.n 17179943224 82 (.n 17179943152 8 (.l 17179943144 255)
-  .e) (.l 17179953480 255)) (.n 17179953648 165 (.n 17179953576 9 (.l 17179953568 255) .e) (.l 17179953720 1000)))
-  (.n 17179964072 255 (.n 17179963928 10463932726783620124 (.n 17179963920 12428223917890587609 (.l 17179963912
-  10637895772709248262) .e) (.l 17179963936 12178014311288245306)) (.n 17179964096 10463932726783620124 (.n
-  17179964088 12428223917890587609 (.l 17179964080 10637895772709248262) .e) (.l 17179964104
-  12178014311288245306)))) (.n 17179995624 1856 (.n 17179984824 464 (.n 17179984752 12 (.n 17179984744 255 (.l
-  17179974416 11) .e) (.l 17179984784 11)) (.n 17179995544 255 (.n 17179984912 900000 (.l 17179984848 5) .e) (.l
-  17179995552 13))) (.n 17180007736 255 (.n 17179996016 1 (.n 17179995800 256 (.l 17179995632 1413829197) .e) (.l
-  17179996056 14)) (.n 17180018208 9 (.n 17180007816 133 (.l 17180007744 14) .e) (.l 17180018216 259))))))
-
-/-- Serialized terminal fixture with allocated SPL token accounts and a zeroed oracle payload. -/
-private def terminalAccountWord (status : UInt8) (p : Ptr) : UInt64 :=
-  if p == 17179984832 then ((1347701581 : UInt64) ||| (status.toUInt64 <<< 32))
-  else taTree.get 0 p
-
-private def terminalAccountMem (status : UInt8) (p : Ptr) : UInt8 :=
-  (terminalAccountWord status (p &&& 18446744073709551608) >>> ((p &&& 7) * 8)).toUInt8
-
-/-- Core payment semantics with committed nested SPL writeback and explicit caller privileges. -/
-private def terminalWithdrawalFixture (status : UInt8) : SvmState :=
-  { mem := terminalAccountMem status, stackSp := 4096, slot := 1
-    linkedCalleeProgs := [memReadBytes (terminalAccountMem status) (keyPtr 17179974408) 32]
-    callerSlotPrivileges := fun _ => some (true, true)
-    cpiHandler := fun mem inv =>
-      let amount := memReadU64 mem (inv.dataPtr + 1)
-      let dest := 17179900656 + 152
-      let source := 17179953568 + 152
-      (0, memWriteU64 (memWriteU64 mem dest (memReadU64 mem dest + amount))
-        source (memReadU64 mem source - amount)) }
-
-private def terminalWithdrawalAccs : Percolator.Verify.TypedVaultWithdrawExists.Accs :=
-  ⟨17179869192, 17179879832, 17179890320, 17179900656, 17179911160, 17179921496,
-    17179932808, 17179943144, 17179953568, 17179964072, 17179974408⟩
-
-private def terminalWithdrawalPost (status : UInt8) : SvmState :=
-  match PercolatorVault.dispatch 17179869184 (terminalWithdrawalFixture status) with
-  | .ok () t => t
-  | .err _ t => t
-
-private abbrev terminalInitial := terminalWithdrawalFixture STATUS_WINDDOWN
-
-private abbrev TerminalPtr (p : Ptr) (sz : Nat) : Prop :=
-  17179869192 ≤ p.toNat ∧ p.toNat + sz ≤ 0x500000000 ∧
-    (p.toNat + sz ≤ 17179869576 ∨ 17179869584 ≤ p.toNat)
-
-private abbrev TermFrame (w : SvmState) :=
-  MemStackOr terminalInitial w (fun x => inSpan 17179869576 8 x)
-
-private theorem terminal_outside_frame {p : Ptr} {sz : Nat} (hp : TerminalPtr p sz) :
-    (STACK_MEM_HI.toNat ≤ p.toNat ∧ p.toNat + sz < 2 ^ 64) ∧
-    (∀ x : Ptr, inSpanNat p sz x → ¬ inSpan 17179869576 8 x) := by
-  have hl : STACK_MEM_HI.toNat ≤ 17179869192 := by decide
-  refine ⟨⟨by omega, by omega⟩, fun x hx hw => ?_⟩
-  obtain ⟨_, _, h | h⟩ := hp
-  all_goals
-    simp only [inSpanNat, inSpan] at hx hw
-    change 17179869576 ≤ x.toNat ∧ x.toNat < 17179869576 + 8 at hw
-    omega
-
-private theorem t64 {w : SvmState} (f : TermFrame w) (p v : UInt64)
-    (hp : TerminalPtr p 8 := by decide) (hv : terminalInitial.readU64 p = v := by decide +kernel) :
-    w.readU64 p = v :=
-  (CpiBufAuto.readU64_outside_writes f (terminal_outside_frame hp).1 (terminal_outside_frame hp).2).trans hv
-
-private theorem t32 {w : SvmState} (f : TermFrame w) (p : Ptr) (v : UInt32)
-    (hp : TerminalPtr p 4 := by decide) (hv : terminalInitial.readU32 p = v := by decide +kernel) :
-    w.readU32 p = v :=
-  (CpiBufAuto.readU32_outside_writes f (terminal_outside_frame hp).1 (terminal_outside_frame hp).2).trans hv
-
-private theorem t8 {w : SvmState} (f : TermFrame w) (p : Ptr) (v : UInt8)
-    (hp : TerminalPtr p 1 := by decide) (hv : terminalInitial.readU8 p = v := by decide +kernel) :
-    w.readU8 p = v :=
-  (CpiBufAuto.readU8_outside_writes f (terminal_outside_frame hp).1 (terminal_outside_frame hp).2).trans hv
-
-private theorem tPk {w : SvmState} (f : TermFrame w) (p q : Ptr)
-    (hp : TerminalPtr p 32 := by decide) (hq : TerminalPtr q 32 := by decide)
-    (he : readPubkey terminalInitial p = readPubkey terminalInitial q := by decide +kernel) :
-    readPubkey w p = readPubkey w q := by
-  rw [CpiBufAuto.readPubkey_outside_writes f (terminal_outside_frame hp).1 (terminal_outside_frame hp).2,
-    CpiBufAuto.readPubkey_outside_writes f (terminal_outside_frame hq).1 (terminal_outside_frame hq).2, he]
-
-private theorem tPkEq {w : SvmState} (f : TermFrame w) (p q : Ptr)
-    (hp : TerminalPtr p 32 := by decide) (hq : TerminalPtr q 32 := by decide)
-    (he : readPubkey terminalInitial p = readPubkey terminalInitial q := by decide +kernel) :
-    pubkeyEq p q w = .ok true w := by
-  rw [(pubkeyEq_ok_iff ..).mpr ⟨rfl, rfl⟩, tPk f p q hp hq he, decide_eq_true rfl]
-
-private theorem term_cursor {w : SvmState} (f : TermFrame w) (a len nxt : UInt64)
-    (hp : TerminalPtr a 1 := by decide) (hl : TerminalPtr (a + ABI.accDataLenOffset) 8 := by decide)
-    (hnd : terminalInitial.readU8 a = 255 := by decide +kernel)
-    (hlen : terminalInitial.readU64 (a + ABI.accDataLenOffset) = len := by decide +kernel)
-    (hnxt : a + ((len + ABI.accStrideRoundAdd) &&& ABI.align8Mask) = nxt := by decide) :
-    nextCursor a w = .ok nxt w := by
-  have h1 := t8 f a 255 hp hnd
-  have h2 := t64 f (a + ABI.accDataLenOffset) len hl hlen
-  simp [AccountView.nextCursor, rawLoadU8, rawLoadU64, Bind.bind, Pure.pure, SolanaM.bind,
-    SolanaM.pure, ABI.nonDupMarker, h1, h2, hnxt]
-
-private theorem terminal_count {w : SvmState} (f : TermFrame w) :
-    pvDepositMktCount 17179869280 17179921496 13 w = .ok 1 w := by
-  have hk := tPkEq f 17179921504 17179869352
-  have hd := t64 f 17179921576 976
-  have hi := t64 f 17179921688 1
-  simp [pvDepositMktCount, AccountView.keyPtr, AccountView.dataPtr, ABI.accKeyOffset,
-    PvOff.vaultPortfolio, ABI.accDataOffset, ABI.accDataLenOffset, hk, hd, hi,
-    PflOff.totalIm, PortfolioHeader.totalImOff, PflOff.size, AccountView.dataLen, loadU64, rawLoadU64,
-    Bind.bind, Pure.pure, SolanaM.bind, SolanaM.require, SolanaM.pure]
-
-private theorem terminal_clock_above {s t : SvmState} {r : UInt64 × UInt64}
-    (room : MathSpecs.StackRoom s 41) (run : OracleAdapter.getClockSlotAndTs s = .ok r t) :
-    t.stackSp = s.stackSp - 40 ∧
-      ∀ x : Ptr, s.stackSp.toNat ≤ x.toNat → t.mem x = s.mem x := by
-  unfold OracleAdapter.getClockSlotAndTs at run
-  svm_symexec run
-  refine ⟨?_, fun x hx => hframe.mem x (by
-    have hb := buf.toNat_lt
-    have hxlt := x.toNat_lt
-    unfold SymExec.WSpan
-    omega)⟩
-  subst hs₁
-  unfold sysGetClock at hclock
-  split at hclock
-  · cases hclock
-    exact hbuf
-  · split at hclock
-    · cases hclock
-    · cases hclock
-      exact hbuf
-
-private theorem terminal_prefix {w : SvmState} (f : TermFrame w)
-    (ctx : Ptr) (hc0 : w.readU64 (ctx + 0) = 17179984744) (hc16 : w.readU64 (ctx + 16) = 1) :
-    pvCheckDepositSpotAligned 17179869280 17179921496 17179974408 ctx true w =
-      (OracleAdapter.getClockSlotAndTs >>= fun r =>
-        pvDepositPairsLoop 17179869280 17179995632 17179974408
-          17179984744 17180007736 1 r.1 r.2 true) w := by
-  have h0 := t64 f 17179921688 1
-  have h3 := t8 f 17179995544 255
-  have h4 := t64 f 17179995624 1856
-  have h5 := t32 f 17179995632 1413829197
-  have hk0 := tPkEq f 17179995552 17179921696
-  have hk1 := tPkEq f 17179995584 17179869448
-  have hn := term_cursor f 17179984744 464 17179995544
-  have hs : pvSkipAccounts 17179984744 1 w = .ok 17179995544 w := by
-    rw [pvSkipAccounts]
-    simp only [show (1 : UInt64) > 0 by decide, ↓reduceDIte]
-    rw [mbind_ok hn, pvSkipAccounts]
-    rfl
-  simp only [UInt64.add_zero] at hc0
-  rw [pvCheckDepositSpotAligned]
-  simp [hs, AccountView.nextCursor,
-    PercolatorVault.requireNonDup, AccountView.keyPtr, AccountView.ownerPtr, AccountView.dataPtr,
-    AccountView.dataLen, ABI.accKeyOffset, ABI.accOwnerOffset, ABI.accDataOffset,
-    ABI.accDataLenOffset, ABI.accStrideRoundAdd, ABI.align8Mask, ABI.nonDupMarker,
-    PflOff.totalIm, PortfolioHeader.totalImOff, PflOff.matcherCtx, PortfolioHeader.matcherCtxOff,
-    PvOff.allowedMatcherProg, OracleAmmMatcher.AmmOff.size, MAGIC_MRET,
-    loadU64, rawLoadU64, loadU32, rawLoadU32, rawLoadU8,
-    Bind.bind, Pure.pure, SolanaM.bind, SolanaM.require, SolanaM.pure,
-    hc0, hc16, hk0, hk1, h0, h3, h4, h5]
-
-private theorem terminal_pair {w : SvmState} (f : TermFrame w) (slot ts : UInt64) :
-    pvDepositPairsLoop 17179869280 17179995632 17179974408
-      17179984744 17180007736 1 slot ts true w = .ok () w := by
-  have pair := terminal_pair_without_live_feed (vData := 17179869280) (ammData := 17179995632)
-    (perc := 17179974408) (mkt := 17179984744) (slot := slot) (ts := ts)
-    (t8 f 17179984744 255) (tPk f 17179984784 17179974416) (t64 f 17179984824 464)
-    (t32 f 17179984832 MAGIC_MARKET) (tPk f 17179984848 17179869320)
-    (Or.inl (t8 f 17179984836 STATUS_WINDDOWN)) 17180007736
-  have market := term_cursor f 17179984744 464 17179995544
-  have feed := term_cursor f 17180007736 133 17180018208
-  rw [pvDepositPairsLoop]
-  simp only [show (1 : UInt64) > 0 by decide, ↓reduceDIte]
-  rw [mbind_ok pair, mbind_ok market, mbind_ok feed, pvDepositPairsLoop]
-  rfl
-
-/-- Concrete terminal account bytes construct the framed safety contract, with no feed parser premise. -/
-theorem withdrawSafety_winddown_dead_feed :
-    Percolator.Verify.TypedVaultWithdrawFull.WithdrawSafety terminalWithdrawalAccs [17179984744] 14
-      terminalInitial := by
-  refine ⟨fun _ f => terminal_count f, by decide, by decide, fun w f => ?_, ?_⟩
-  · have hi := t64 f 17179921688 1
-    change (if w.readU64 17179921688 == 0 then 3 else 1) = 1
-    rw [hi]
-    rfl
-  · intro w ctx f _ hc0 _ hc16 room align
-    change w.readU64 ctx = 17179984744 at hc0
-    obtain ⟨t, run, step, frame⟩ :=
-      Percolator.Verify.TypedReduceOnlyForwardPrefix.getClockSlotAndTs_exists w (room.mono (by decide)) align
-    obtain ⟨sp, above⟩ := terminal_clock_above (room.mono (by decide)) run
-    have room40 : 40 ≤ w.stackSp.toNat := by
-      have hr := room.1
-      omega
-    have ps := (Percolator.Verify.TypedVaultWithdrawExists.clk_pl w _ t room40 run).1
-    have ls : Percolator.Verify.TypedVaultWithdrawFull.LocalStackRun 40 w t := by
-      refine ⟨frame, ps, step, above, fun ha => ?_⟩
-      rw [sp, u64_sub_toNat_noWrap (a := w.stackSp) (b := 40) room40]
-      change (w.stackSp.toNat - 40) % 8 = 0
-      omega
-    have ft := f.trans_same (frame.weaken fun _ h => False.elim h)
-    refine ⟨t, ?_, ls.mono (by decide)⟩
-    change pvCheckDepositSpotAligned 17179869280 17179921496 17179974408 ctx true w = .ok () t
-    rw [terminal_prefix f ctx (by simpa only [UInt64.add_zero] using hc0) hc16, mbind_ok run]
-    exact terminal_pair ft _ _
-
-private def terminalLedgerCheck (t : SvmState) : Bool :=
-  t.readU64 17179869432 == 1000 && t.readU64 17179869576 == 0 &&
-  t.readU64 17179879992 == 1 && t.readU64 17179900808 == 1 &&
-  t.readU64 17179953720 == 999 && t.readU64 17179921688 == 1 &&
-  t.readU64 17179921672 == 1001 && t.readU64 17179921600 == 0
-
-private def terminalExecutionCheck (status : UInt8) : Bool :=
-  WitnessAuto.stepOkPred (PercolatorVault.dispatch 17179869184 (terminalWithdrawalFixture status))
-    fun _ t => terminalLedgerCheck t
-
-private theorem terminal_winddown_ok : terminalExecutionCheck STATUS_WINDDOWN = true := by
-  decide +kernel
-
-private theorem terminal_resolved_ok : terminalExecutionCheck STATUS_RESOLVED = true := by
-  decide +kernel
-
-private theorem terminal_checked (status : UInt8)
-    (terminal : status = STATUS_WINDDOWN ∨ status = STATUS_RESOLVED) :
-    PercolatorVault.dispatch 17179869184 (terminalWithdrawalFixture status) =
-      .ok () (terminalWithdrawalPost status) ∧ terminalLedgerCheck (terminalWithdrawalPost status) = true := by
-  have h : terminalExecutionCheck status = true := by
-    rcases terminal with rfl | rfl
-    · exact terminal_winddown_ok
-    · exact terminal_resolved_ok
-  obtain ⟨_, u, hd, hl⟩ := WitnessAuto.of_stepOkPred h
-  have eq : terminalWithdrawalPost status = u := by
-    unfold terminalWithdrawalPost
-    rw [hd]
-  exact ⟨eq ▸ hd, eq ▸ hl⟩
-
-private theorem terminal_ledger (status : UInt8)
-    (terminal : status = STATUS_WINDDOWN ∨ status = STATUS_RESOLVED) :
-    let t := terminalWithdrawalPost status
-    t.readU64 17179869432 = 1000 ∧ t.readU64 17179869576 = 0 ∧
-    t.readU64 17179879992 = 1 ∧ t.readU64 17179900808 = 1 ∧
-    t.readU64 17179953720 = 999 ∧ t.readU64 17179921688 = 1 ∧
-    t.readU64 17179921672 = 1001 ∧ t.readU64 17179921600 = 0 := by
-  simpa only [terminalLedgerCheck, Bool.and_eq_true, beq_iff_eq, and_assoc] using
-    (terminal_checked status terminal).2
-
-private theorem parse_result_eq {input : Ptr} {s : SvmState} {n vault ixPtr ixLen prog : UInt64}
-    (good : WitnessAuto.stepOkPred (Input.parseIxOnly input s) (fun v _ =>
-      decide (v.1 = n ∧ v.2.1 = vault ∧ v.2.2.1.ptr = ixPtr ∧ v.2.2.1.len = ixLen ∧ v.2.2.2 = prog)) = true) :
-    Input.parseIxOnly input s = .ok (n, vault, ⟨ixPtr, ixLen⟩, prog) s := by
-  obtain ⟨⟨n', vault', ⟨ptr, len⟩, prog'⟩, t, hp, he⟩ := WitnessAuto.of_stepOkPred good
-  have kept := (parseIxOnly_ok_elim input s t _ hp).1
-  subst t
-  obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := of_decide_eq_true he
-  exact hp
 
 private theorem terminal_handler_run (status : UInt8)
     (terminal : status = STATUS_WINDDOWN ∨ status = STATUS_RESOLVED) :
@@ -1114,38 +853,9 @@ def withdrawSpotFront (input : Ptr) : SolanaM (Ptr × AccountView × AccountView
   let nMkts := if preIm == 0 then n - 11 else loadedCount
   SolanaM.require (n >= 11 + nMkts) Err.notEnoughAccountKeys
   let (cap, _) ← loadFreshPvNav vData vaultPfl percProg mCtx curSlot
-  return (vData, vaultPfl, percProg, mCtx, do
-    let burnSh ← loadU64 ix.ptr 1
-    let curSh  ← loadU64 rData PvRecOff.shares
-    let totSh  ← loadU64 vData PvOff.totalShares
-    SolanaM.require (burnSh > 0 && burnSh <= curSh && curSh <= totSh &&
-                     totSh - burnSh >= DEAD_PV_SHARES) PErr.insufficientFunds
-
-    let livePayout ← if cap == 0 then pure 0 else Math.mulDiv64 burnSh cap totSh
-    -- Pre-set queued-withdrawal cooldown (`withdrawDelaySlots > 0`):
-    -- requires a matured `RequestWithdrawVault`, caps payout at snapshot.
-    let delay ← loadU64 vData PvOff.withdrawDelaySlots
-    let payout ← pvQueuedPayout rData delay burnSh livePayout curSlot
-    accruePvReceipt rData curSlot
-
-    -- Checks-Effects-Interactions: burn shares & auto-close empty receipt BEFORE CPI!
-    storeU64 vData PvOff.totalShares (totSh - burnSh)
-    pvApplyWithdrawReceipt receipt owner (curSh - burnSh) burnSh
-
-    if payout > 0 then
-      let accs7 ← stackAlloc 56
-      storeU64 accs7 0  dex
-      storeU64 accs7 8  vaultPfl
-      storeU64 accs7 16 vaultAuthPda
-      storeU64 accs7 24 destTok
-      storeU64 accs7 32 mint
-      storeU64 accs7 40 dexVault
-      storeU64 accs7 48 tokProg
-      let bump ← loadU8 vData PvOff.pdaBump
-      cpiVaultTransfer7 percProg accs7 IxOp.withdrawCollateral payout (AccountView.keyPtr vault) bump 1 mktStart nMkts
-
-    pvRequireExitGate (AccountView.dataPtr vaultPfl) payout
-)
+  return (vData, vaultPfl, percProg, mCtx, TypedVaultWithdrawExists.hwB1
+    ⟨vault, receipt, owner, destTok, dex, vaultPfl, vaultAuthPda, mint, dexVault, tokProg, percProg⟩
+    ix curSlot cap mktStart nMkts)
 
 private theorem bind_if {α β : Type} (c : Prop) [Decidable c]
     (m n : SolanaM α) (k : α → SolanaM β) :
@@ -1157,7 +867,8 @@ private theorem withdraw_front_factor (input : Ptr) : handleWithdrawVault input 
     let (vData, pfl, perc, ctx, tail) ← withdrawSpotFront input
     pvCheckDepositSpotAligned vData pfl perc ctx true
     tail) := by
-  unfold handleWithdrawVault withdrawSpotFront
+  rw [TypedVaultWithdrawExists.handle_split]
+  unfold TypedVaultWithdrawExists.hwPre TypedVaultWithdrawExists.hwNav TypedVaultWithdrawExists.hwN2 withdrawSpotFront
   simp only [bind_assoc, pure_bind, bind_if]
 
 /-- Guard authentication and clock prefix, returning the market walk to be executed. -/
@@ -1255,45 +966,6 @@ theorem dispatch_diverged_active_leg_rejects {input : Ptr} {s failed : SvmState}
     PercolatorVault.dispatch input s = .err VErr.spotDiverged failed := by
   rw [dispatch_op3_eq hp ho hi]
   exact bad
-
-/-- The queue can only reduce the live floor payout. No timer or snapshot assumption is needed. -/
-theorem queued_payout_le_live {rData delay burn live slot payout : UInt64} {s t : SvmState}
-    (h : pvQueuedPayout rData delay burn live slot s = .ok payout t) : payout ≤ live := by
-  unfold pvQueuedPayout at h
-  split at h
-  · unfold pvExitCapLimit at h
-    svm_symexec h 6
-    obtain ⟨limit, u, hLimit, h⟩ := step_bind h
-    obtain ⟨he, _⟩ := (pure_ok_iff ..).mp h
-    split at he
-    · exact he ▸ UInt64.le_refl _
-    · exact he ▸ UInt64.le_of_lt (UInt64.not_le.mp ‹_›)
-  · obtain ⟨rfl, _⟩ := (pure_ok_iff ..).mp h
-    exact UInt64.le_refl _
-
-/-- Bound for an actual compiled live-price/queue execution, including zero capital and dust burns. -/
-theorem compiled_pricing_le_spot_equity
-    {cap burn total live delay payout rData slot : UInt64} {sA sB : SvmState}
-    (ht : 0 < total.toNat) (hb : burn.toNat ≤ total.toNat)
-    (hzero : cap = 0 → live = 0)
-    (hprice : cap ≠ 0 → live.toNat = burn.toNat * cap.toNat / total.toNat)
-    (queue : pvQueuedPayout rData delay burn live slot sA = .ok payout sB)
-    (legs : List SpotLeg) (ha : ∀ l ∈ legs, l.aligned) :
-    let equity := spotEquity cap.toNat legs
-    equity = cap.toNat ∧ payout.toNat * total.toNat ≤ burn.toNat * equity ∧
-    (total.toNat - burn.toNat) * equity ≤ total.toNat * (equity - payout.toNat) := by
-  dsimp only
-  rw [spot_equity_eq_mark_nav _ _ ha]
-  have hq := UInt64.le_iff_toNat_le.mp (queued_payout_le_live queue)
-  have hl : payout.toNat ≤ burn.toNat * cap.toNat / total.toNat := by
-    by_cases hz : cap = 0
-    · have hzLive : live.toNat = 0 := by rw [hzero hz, UInt64.toNat_zero]
-      rw [hzLive] at hq
-      exact Nat.le_trans hq (Nat.zero_le _)
-    · rw [hprice hz] at hq
-      exact hq
-  exact ⟨rfl, withdrawal_pool_bounds _ _ _ _ ht hb hl⟩
-
 
 /-- Every trailing index is covered by the walk, with the exact visited account cursors and states. -/
 def PairAt (vData ammData : Ptr) (perc : AccountView) (slot ts : UInt64) :

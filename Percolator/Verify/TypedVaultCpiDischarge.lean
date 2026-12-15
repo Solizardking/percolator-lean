@@ -1,7 +1,7 @@
 import Percolator.Verify.TypedCoreCpiDischarge
 import Percolator.Core.Dispatch
 import Percolator.Verify.TypedInsWithdrawPayment
-import Percolator.Verify.TypedVaultWithdrawFinal
+import Percolator.Verify.AbstractVaultWithdrawFlat
 import Percolator.Verify.TypedVaultSpecs
 import Percolator.Verify.TypedChainComposition
 import LeanSVM.Verify.CpiCommitted

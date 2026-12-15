@@ -119,6 +119,10 @@ import Percolator.Verify.TypedCoreCpiDischarge
 import Percolator.Verify.TypedVaultCpiDischarge
 import Percolator.Verify.TypedInsCoreLiveOpsLaw
 import Percolator.Verify.TypedBufferNavAndBounty
+import Percolator.Verify.AbstractVaultWithdrawPricing
+import Percolator.Verify.AbstractVaultWithdrawMarket
+import Percolator.Verify.AbstractVaultWithdrawFlat
+import Percolator.Verify.AbstractVaultWithdrawWitness
 import Percolator.Verify.TypedVaultWithdrawExists
 import Percolator.Verify.TypedVaultWithdrawCpi
 import Percolator.Verify.TypedVaultWithdrawFinal

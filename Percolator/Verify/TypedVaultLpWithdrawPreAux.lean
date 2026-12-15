@@ -129,7 +129,7 @@ theorem pvWB1Pre_bounds {a a' : TypedVaultWithdrawExists.Accs} {ix : LeanSVM.Byt
   have hPayLe : p0.toNat ≤ (s.readU64 (ix.ptr + 1)).toNat * cap.toNat /
       (s.readU64 (a.vault.dataPtr + PvOff.totalShares)).toNat :=
     Nat.le_trans (UInt64.le_iff_toNat_le.mp
-      (Percolator.Verify.TypedVaultWithdrawSpotSafety.queued_payout_le_live hQ)) hLiveLe
+      (Percolator.Verify.AbstractVaultWithdrawPricing.queued_payout_le_live hQ)) hLiveLe
   have hRmL : MathSpecs.StackRoom sL 16 := by
     have := hLSt.1
     exact ⟨by omega, Nat.le_trans hLSt.2 hi⟩

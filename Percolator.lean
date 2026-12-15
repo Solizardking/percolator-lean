@@ -73,6 +73,10 @@ import Percolator.Verify.TypedInsWithdrawPayment
 import Percolator.Verify.AbstractInsWithdrawMinPayout
 import Percolator.Verify.AbstractCensorshipBounds
 import Percolator.Verify.TypedInsCoreLiveOpsLaw
+import Percolator.Verify.AbstractVaultWithdrawPricing
+import Percolator.Verify.AbstractVaultWithdrawMarket
+import Percolator.Verify.AbstractVaultWithdrawFlat
+import Percolator.Verify.AbstractVaultWithdrawWitness
 import Percolator.Verify.TypedVaultWithdrawExists
 import Percolator.Verify.TypedVaultWithdrawCpi
 import Percolator.Verify.TypedVaultWithdrawFinal

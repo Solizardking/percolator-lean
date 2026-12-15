@@ -2,7 +2,7 @@ import Percolator.Verify.TypedQueueNiMath
 import Percolator.Verify.TypedShareLedgerVault
 import Percolator.Verify.TypedShareLedgerVaultWithdrawCommit
 import Percolator.Verify.TypedVaultDepositNavPost
-import Percolator.Verify.TypedVaultWithdrawSpotSafety
+import Percolator.Verify.AbstractVaultWithdrawPricing
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -15,7 +15,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec Percolator PercolatorVault
 open Percolator.Verify.TypedShareLedgerTrace Percolator.Verify.TypedShareLedgerVault
 open Percolator.Verify.TypedShareLedgerVaultWithdraw Percolator.Verify.TypedShareLedgerVaultWithdrawCommit
 open Percolator.Verify.TypedVaultDepositNoDilution Percolator.Verify.TypedVaultDepositNavPost
-open Percolator.Verify.TypedVaultWithdrawSpotSafety Percolator.Verify.TypedQueueNiMath
+open Percolator.Verify.AbstractVaultWithdrawPricing Percolator.Verify.TypedQueueNiMath
 
 /-- On-chain serialized vault realized NAV `capital + totalLockedMm` read from
 `vaultPfl` on `c : Chain`. Matches `loadFreshPvNav`'s first return value. -/

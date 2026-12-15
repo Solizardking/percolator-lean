@@ -1,6 +1,6 @@
 import Percolator.Verify.TypedVaultLpPosPnlCore
 import Percolator.Verify.TypedVaultLpWithdrawPreProof
-import Percolator.Verify.TypedVaultWithdrawFinal
+import Percolator.Verify.AbstractVaultWithdrawFlat
 import LeanSVM.Verify.Hygiene
 
 /-!

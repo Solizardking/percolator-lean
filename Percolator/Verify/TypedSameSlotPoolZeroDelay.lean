@@ -1,7 +1,6 @@
 import Percolator.Verify.TypedSameSlotPoolTypes
 import Percolator.Verify.TypedInsWithdrawExists
-import Percolator.Verify.TypedVaultWithdrawFinal
-import Percolator.Verify.TypedVaultWithdrawFull
+import Percolator.Verify.AbstractVaultWithdrawFlat
 
 /-!
 Explicit zero-delay theorems for Issue #138 (138I):

@@ -147,7 +147,7 @@ private theorem scan_frame {fData mCtx slot idx acc result : UInt64} {mode : UIn
         refine ⟨by svm_frame_close, ?_⟩
         first | exact (hstack.trans hRS).mono (by omega) | exact hRS.mono (by omega)
 
-private theorem nav_frame {vData mCtx slot : UInt64} {pfl perc : AccountView}
+theorem nav_frame {vData mCtx slot : UInt64} {pfl perc : AccountView}
     {mode : UInt8} {result : UInt64 × UInt64} {s t : SvmState}
     (room : 192 ≤ s.stackSp.toNat)
     (h : loadFreshPvNav vData pfl perc mCtx slot mode s = .ok result t) :
