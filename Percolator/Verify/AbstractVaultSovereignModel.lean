@@ -17,11 +17,8 @@ Abstract PercolatorVault Sovereign-Exit Model (Issue #191):
 
 namespace Percolator.Verify.AbstractVaultSovereignModel
 
-open Percolator.PercolatorVault
-open Percolator.Verify.AbstractSealevelLts
-open Percolator.Verify.AbstractJustMustExit
-open Percolator.Verify.AbstractReadySim
-open Percolator.Verify.AbstractEconPotential
+open Percolator.PercolatorVault Percolator.Verify.AbstractSealevelLts Percolator.Verify.AbstractJustMustExit
+open Percolator.Verify.AbstractReadySim Percolator.Verify.AbstractEconPotential
 
 -- Account lock indices: 0 = ammCtx, 1 = vault, 2 = receipt, 3 = clock
 inductive VaultIx where
@@ -29,6 +26,7 @@ inductive VaultIx where
   | withdrawPending
   | deposit (amount : Nat)
   | cancelAmmExit
+  | idle
   deriving DecidableEq
 
 def vaultReads : VaultIx → List Nat
@@ -36,12 +34,14 @@ def vaultReads : VaultIx → List Nat
   | .withdrawPending => [0, 1, 2]
   | .deposit _ => [1]
   | .cancelAmmExit => [1]
+  | .idle => []
 
 def vaultWrites : VaultIx → List Nat
   | .advanceSlot => [3]
   | .withdrawPending => [1, 2]
   | .deposit _ => [1]
   | .cancelAmmExit => [0]
+  | .idle => []
 
 structure VaultAbsState where
   slot : Nat
@@ -95,6 +95,8 @@ inductive VaultAbsStep (u : Nat) :
   | cancel {s : VaultAbsState} {actor : Nat} :
       actor ≠ u → s.pendingShares = 0 → s.slot + 1 < UInt64.size →
       VaultAbsStep u s (mkVaultAct actor .cancelAmmExit) { s with unlockSlot := s.slot + 1 }
+  | idle {s : VaultAbsState} {actor : Nat} :
+      actor ≠ u → VaultAbsStep u s (mkVaultAct actor .idle) s
 
 def VaultAbsLts (u : Nat) : SealevelLts VaultAbsState Nat Nat VaultIx := ⟨VaultAbsStep u⟩
 
@@ -130,6 +132,7 @@ theorem vaultAbsInv_pres {u K : Nat} (s : VaultAbsState) (a : SealevelAction Nat
     dsimp only at hPos
     have h1 := (hPend hPos).1
     omega
+  | idle _ => exact ⟨hPosCap, hK, hEqCap, hUnl, hPend⟩
 
 def vaultMu (s : VaultAbsState) : Nat := if s.userPending = 0 then 0 else (s.unlockSlot - s.slot) + 1
 def vaultKappa (s : VaultAbsState) : Nat := s.depositCap - s.vaultNav
@@ -150,8 +153,6 @@ theorem vault_advance_withdraw_diamond {u actor : Nat} {s s₁ s₂ : VaultAbsSt
     (hWd : (VaultAbsLts u).step s (mkVaultAct u .withdrawPending) s₂) :
     ∃ t, LtsStep (VaultAbsLts u).step s₁ (mkVaultAct u .withdrawPending) t ∧
       LtsStep (VaultAbsLts u).step s₂ (mkVaultAct actor .advanceSlot) t := by
-  have hInd : Independent (mkVaultAct actor .advanceSlot) (mkVaultAct u .withdrawPending) := by
-    simp [Independent, Interferes, mkVaultAct, vaultReads, vaultWrites, DisjointLocks]
   cases hAdv with
   | adv hCap =>
     cases hWd with
@@ -179,6 +180,9 @@ theorem deposit_preserves_withdraw_enabled {u actor amt : Nat} {s s' : VaultAbsS
       dsimp only [vaultKappa, depNext]
       omega
 
+private theorem noInt_idle {a u : Nat} {ix : VaultIx} : ¬ Interferes (mkVaultAct a .idle) (mkVaultAct u ix) := by
+  simp [Interferes, mkVaultAct, vaultReads, vaultWrites, DisjointLocks]
+
 theorem vault_pending_mustExit (u K : Nat) (s : VaultAbsState) (hInv : VaultAbsInv K s) :
     MustExit (VaultAbsLts u) u vaultMu vaultKappa (vaultHonestAct u) (fun st => st.userPending = 0) s := by
   by_cases hEx : s.userPending = 0
@@ -203,18 +207,22 @@ theorem vault_pending_mustExit (u K : Nat) (s : VaultAbsState) (hInv : VaultAbsI
           fun _ => Or.inl (by simp [vaultMu, hEx, show s.unlockSlot - (s.slot + 1) < s.unlockSlot - s.slot by omega])⟩
       | wd _ _ _ hGe => exact absurd hGe (by omega)
       | dep _ amt _ hAmt hCapLe =>
+        have hk : vaultKappa (depNext amt s) ≤ vaultKappa s := by
+          dsimp only [vaultKappa, depNext]
+          omega
         exact ⟨fun _ => ⟨⟨{ depNext amt s with slot := s.slot + 1 }, VaultAbsStep.adv hNxt⟩,
-          by simp [vaultMu, depNext, hEx],
-          by dsimp only [vaultKappa, depNext]
-             omega,
-          by simp [vaultHonestAct, depNext, hLt]⟩,
+          by simp [vaultMu, depNext, hEx], hk, by simp [vaultHonestAct, depNext, hLt]⟩,
           fun hI => absurd hI (by simp [Interferes, mkVaultAct, vaultReads, vaultWrites, DisjointLocks])⟩
       | cancel _ hZ => exact absurd hZ (by omega)
+      | idle _ =>
+        exact ⟨fun _ => ⟨⟨_, VaultAbsStep.adv hNxt⟩, Nat.le_refl _, Nat.le_refl _, hAct⟩,
+          fun hI => absurd hI noInt_idle⟩
     · have hAct : vaultHonestAct u s = mkVaultAct u .withdrawPending := by simp [vaultHonestAct, hLt]
       have hGe : s.unlockSlot ≤ s.slot := by omega
+      have hWdS : VaultAbsStep u s (mkVaultAct u .withdrawPending) (wdNext 0 (s.userShares - s.userPending) s) :=
+        VaultAbsStep.wd 0 (s.userShares - s.userPending) hPos hGe hP hUs hTot (Nat.zero_le _) (fun _ => rfl)
       refine .step hEx (by simp [hAct, mkVaultAct])
-        ⟨wdNext 0 (s.userShares - s.userPending) s,
-          hAct ▸ VaultAbsStep.wd 0 (s.userShares - s.userPending) hPos hGe hP hUs hTot (Nat.zero_le _) (fun _ => rfl)⟩
+        ⟨_, hAct ▸ hWdS⟩
         (fun s_u hSu => by
           rw [hAct] at hSu
           cases hSu
@@ -236,11 +244,13 @@ theorem vault_pending_mustExit (u K : Nat) (s : VaultAbsState) (hInv : VaultAbsI
         exact ⟨fun hN => absurd (by simp [Interferes, mkVaultAct, vaultReads, vaultWrites, DisjointLocks]) hN,
           fun _ => Or.inl (by simp [vaultMu, wdNext, hEx])⟩
       | dep _ amt _ hAmt hCapLe =>
+        have hk : vaultKappa (depNext amt s) < vaultKappa s := by
+          dsimp only [vaultKappa, depNext]
+          omega
         exact ⟨fun hN => absurd (by simp [Interferes, mkVaultAct, vaultReads, vaultWrites, DisjointLocks]) hN,
-          fun _ => Or.inr ⟨by simp [vaultMu, depNext, hEx],
-            by dsimp only [vaultKappa, depNext]
-               omega⟩⟩
+          fun _ => Or.inr ⟨by simp [vaultMu, depNext, hEx], hk⟩⟩
       | cancel _ hZ => exact absurd hZ (by omega)
+      | idle _ => exact ⟨fun _ => ⟨⟨_, hWdS⟩, Nat.le_refl _, Nat.le_refl _, hAct⟩, fun hI => absurd hI noInt_idle⟩
 
 theorem vault_bounded_sovereign_exit {u K J : Nat}
     (tr : Nat → VaultAbsState) (act : Nat → SealevelAction Nat Nat VaultIx)
@@ -248,27 +258,20 @@ theorem vault_bounded_sovereign_exit {u K J : Nat}
     (hInv0 : VaultAbsInv K (tr 0)) :
     ∃ k, k ≤ exitBound J K (vaultMu (tr 0)) (vaultKappa (tr 0)) ∧ (tr k).userPending = 0 :=
   mustExit_implies_just_liveness vaultAbsInv_pres
-    (fun s hInv => by
-      dsimp only [vaultKappa]
-      rw [hInv.2.1]
-      exact Nat.sub_le _ _)
-    (vault_pending_mustExit u K) tr act hJust hInv0
+    (fun s hInv => hInv.2.1 ▸ Nat.sub_le s.depositCap s.vaultNav) (vault_pending_mustExit u K) tr act hJust hInv0
 
 theorem vault_econ_no_arbitrage {u : Nat} (s : VaultAbsState)
     (a : SealevelAction Nat Nat VaultIx) (s' : VaultAbsState)
     (hStep : (VaultAbsLts u).step s a s') :
     NoArbitrageStep (fun st => st.coalitionWealth) (fun st => (st.vaultNav : Int)) s s' := by
   cases hStep with
-  | adv => simp [NoArbitrageStep]
+  | adv | cancel | idle => simp [NoArbitrageStep]
   | wd payout _ _ _ _ _ _ hLe _ =>
-    unfold NoArbitrageStep wdNext
-    dsimp only
+    dsimp only [NoArbitrageStep, wdNext]
     omega
   | dep =>
-    unfold NoArbitrageStep depNext
-    dsimp only
+    dsimp only [NoArbitrageStep, depNext]
     omega
-  | cancel => simp [NoArbitrageStep]
 
 theorem vault_n_step_no_arbitrage {u n : Nat}
     (tr : Nat → VaultAbsState) (act : Nat → SealevelAction Nat Nat VaultIx)

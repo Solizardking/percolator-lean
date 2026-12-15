@@ -66,6 +66,18 @@ def vaultInitConc : VaultConcState 2000 :=
         exact ⟨by decide, rfl, by decide, by decide, fun _ => ⟨by decide, by decide, by decide⟩⟩,
      fun _ => ⟨s8_concOp8Valid, s3Cap_concOp3Base⟩⟩⟩
 
+private theorem vaultInitConc_wd_step :
+    ∃ c', VaultConcStep 2000 1 vaultInitConc (mkVaultAct 1 .withdrawPending) c' := by
+  have hStep : (VaultAbsLts 1).step (absOfConc vaultInitConc.raw) (mkVaultAct 1 .withdrawPending)
+      (wdNext 249 0 (absOfConc vaultInitConc.raw)) := by
+    change VaultAbsStep 1 (absOfConc vaultInitRaw) (mkVaultAct 1 .withdrawPending)
+      (wdNext 249 0 (absOfConc vaultInitRaw))
+    rw [absInit_eq]
+    exact VaultAbsStep.wd 249 0 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (fun _ => rfl)
+  obtain ⟨c', hc'⟩ := (vault_readySim 2000 1).bwd_enabled vaultInitConc (absOfConc vaultInitConc.raw)
+    (mkVaultAct 1 .withdrawPending) rfl rfl ⟨_, hStep⟩
+  exact ⟨c', hc'⟩
+
 /-- **Concrete Non-Vacuity Theorem**: exhibits an inhabited synchronized `VaultConcState 2000`
     with `userPending = 500 > 0` (`vaultInitConc`) that executes a real compiled `PercolatorVault.dispatch`
     Op 3 `withdrawPending` step via `vault_readySim` (closing Astra P1-1 without vacuity). -/
@@ -76,15 +88,54 @@ theorem vault_concrete_nonvacuous_exit :
     change 0 < (absOfConc vaultInitRaw).userPending
     rw [absInit_eq]
     decide
-  have hStep : (VaultAbsLts 1).step (absOfConc vaultInitConc.raw) (mkVaultAct 1 .withdrawPending)
-      (wdNext 249 0 (absOfConc vaultInitConc.raw)) := by
-    change VaultAbsStep 1 (absOfConc vaultInitRaw) (mkVaultAct 1 .withdrawPending)
-      (wdNext 249 0 (absOfConc vaultInitRaw))
-    rw [absInit_eq]
-    exact VaultAbsStep.wd 249 0 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (fun _ => rfl)
-  obtain ⟨c', hc'⟩ := (vault_readySim 2000 1).bwd_enabled vaultInitConc (absOfConc vaultInitConc.raw)
-    (mkVaultAct 1 .withdrawPending) rfl rfl ⟨_, hStep⟩
+  obtain ⟨c', hc'⟩ := vaultInitConc_wd_step
   exact ⟨vaultInitConc, hPos, c', hc'⟩
+
+/-- **Concrete `VanGlabbeekJust` + `ValidTrace` Non-Vacuity Theorem**: constructs an infinite `0`-just
+    (hence `ValidTrace`) execution from `vaultInitConc` (real compiled Op 3 withdrawal at `t = 0`,
+    followed by infinite non-interfering `idle` steps), ensuring `vault_concrete_bounded_exit` is
+    non-vacuous on `vaultInitConc`. -/
+theorem vault_concrete_just_trace_exists :
+    ∃ tr act, VanGlabbeekJust (VaultConcLts 2000 1) 1
+      (fun st => vaultMu (absOfConc st.raw))
+      (fun st => (st.raw.svmOp3.readU64 (dataPtr st.raw.wdAccs.receipt + PvRecOff.pendingWithdrawShares)).toNat = 0)
+      0 tr act ∧ tr 0 = vaultInitConc ∧ act 0 = mkVaultAct 1 .withdrawPending := by
+  obtain ⟨c', hc'⟩ := vaultInitConc_wd_step
+  have hMu0 : vaultMu (absOfConc vaultInitConc.raw) = 1 := by
+    change vaultMu (absOfConc vaultInitRaw) = 1
+    rw [absInit_eq]
+    decide
+  have hGoal' : (c'.raw.svmOp3.readU64 (dataPtr c'.raw.wdAccs.receipt + PvRecOff.pendingWithdrawShares)).toNat = 0 := by
+    cases hc' with
+    | wd _ _ _ _ _ _ hAbsEq => exact (congrArg VaultAbsState.userPending hAbsEq : _)
+  have hMu1 : vaultMu (absOfConc c'.raw) = 0 := by
+    simp only [vaultMu]
+    change (if (c'.raw.svmOp3.readU64 (dataPtr c'.raw.wdAccs.receipt +
+        PvRecOff.pendingWithdrawShares)).toNat = 0 then 0 else _) = 0
+    simp only [hGoal', ↓reduceIte]
+  let tr : Nat → VaultConcState 2000 := fun t => match t with | 0 => vaultInitConc | _ + 1 => c'
+  let act : Nat → SealevelAction Nat Nat VaultIx :=
+    fun t => match t with | 0 => mkVaultAct 1 .withdrawPending | _ + 1 => mkVaultAct 2 .idle
+  have hValid : ValidTrace (VaultConcLts 2000 1) tr act := fun t => by
+    cases t with
+    | zero => exact hc'
+    | succ _ => exact VaultConcStep.idle (by decide : (2 : Nat) ≠ 1)
+  refine ⟨tr, act, ⟨hValid, fun t a_u _ _ => ⟨0, Nat.le_refl 0, ?_⟩⟩, rfl, rfl⟩
+  cases t with
+  | zero =>
+    refine .honest rfl ?_
+    change vaultMu (absOfConc c'.raw) < vaultMu (absOfConc vaultInitConc.raw)
+    rw [hMu1, hMu0]
+    decide
+  | succ _ => exact .goal hGoal'
+
+/-- **Concrete Valid-Trace Non-Vacuity Theorem**: proves an infinite `ValidTrace (VaultConcLts 2000 1)`
+    exists starting from `vaultInitConc` with compiled `withdrawPending` at step 0. -/
+theorem vault_concrete_valid_trace_exists :
+    ∃ tr act, ValidTrace (VaultConcLts 2000 1) tr act ∧ tr 0 = vaultInitConc ∧
+      act 0 = mkVaultAct 1 .withdrawPending :=
+  let ⟨tr, act, hJ, h0, hA0⟩ := vault_concrete_just_trace_exists
+  ⟨tr, act, hJ.1, h0, hA0⟩
 
 /-- Kernel-decidable non-vacuity witness for the #191 Sovereign Exit framework. -/
 theorem vault_sovereign_exit_witness :

@@ -38,6 +38,8 @@ inductive VaultConcStep (K u : Nat) :
       c.raw.svmOp3.slot.toNat + 1 < UInt64.size →
       absOfConc c'.raw = { absOfConc c.raw with unlockSlot := c.raw.svmOp3.slot.toNat + 1 } →
       VaultConcStep K u c (mkVaultAct actor .cancelAmmExit) c'
+  | idle {c : VaultConcState K} {actor : Nat} :
+      actor ≠ u → VaultConcStep K u c (mkVaultAct actor .idle) c
 
 def VaultConcLts (K u : Nat) : SealevelLts (VaultConcState K) Nat Nat VaultIx := ⟨VaultConcStep K u⟩
 
@@ -103,6 +105,7 @@ theorem vault_readySim (K u : Nat) :
     | dep hNe hAmt hCapLe _ _ hAbsEq => exact ⟨_, .mk (VaultAbsStep.dep _ _ hNe hAmt hCapLe), hAbsEq.symm⟩
     | cancel hNe hVal hDisp hCap hAbsEq =>
       exact ⟨_, .mk (VaultAbsStep.cancel hNe (op8_ok_implies_zero_pending c.inv.1 hVal hDisp) hCap), hAbsEq.symm⟩
+    | idle hNe => exact ⟨_, .mk (VaultAbsStep.idle hNe), rfl⟩
   bwd_enabled := fun c _ _ hEq hAct ⟨_, hStep⟩ => by
     subst hEq
     cases hStep with
@@ -140,6 +143,7 @@ theorem vault_readySim (K u : Nat) :
       exact ⟨⟨raw', hInv'⟩, VaultConcStep.wd hPos hGe hDisp hSlot rfl rfl hAbsEq⟩
     | dep _ _ hNe => exact absurd hAct hNe
     | cancel hNe => exact absurd hAct hNe
+    | idle hNe => exact absurd hAct hNe
 
 theorem vault_refinesRS (K u : Nat) :
     RefinesRS (VaultConcLts K u) (VaultAbsLts u) (fun a => a.actor = u) (fun _ => True) (VaultAbsInv K) :=
