@@ -100,6 +100,37 @@ theorem over_eq {s : SvmState} {rs : List MemRegion} (h : regionsOk s.mem rs = t
 theorem of_over {P : SvmState → Prop} {s : SvmState} {rs : List MemRegion} (h : regionsOk s.mem rs = true)
     (hp : P (over s rs)) : P s := over_eq h ▸ hp
 
+/-! ### Caller entry state with a linked callee -/
+
+/-- Caller entry state for `callerId` with `calleeProg` linked for committed CPI writeback. -/
+def serializeLinkedTx (c : Chain) (metas : List TxAccMeta) (sg : List Pubkey) (ix : ByteArray)
+    (callerId calleeId : Pubkey) (calleeProg : SvmProgram) (fallback : VerifyCpiHandler) : SvmState :=
+  { serializeTxWithCpi c metas sg ix callerId (calleeLinkedProgramCpiHandler calleeId calleeProg fallback) with
+    linkedCalleeProgs := [pubkeyToBytes calleeId] }
+
+/-- Piece-backed form of `serializeLinkedTx`. -/
+def fastSerializeLinkedTx (c : Chain) (specs : List SerializedAccSpec)
+    (dpairs : List (List BufPiece × Nat × SerializedAccSpec)) (specsLen totalAccs : Nat) (ix : ByteArray)
+    (callerId calleeId : Pubkey) (calleeProg : SvmProgram) (fallback : VerifyCpiHandler) : SvmState :=
+  { fastSerializeTxWithCpi c specs dpairs specsLen totalAccs ix callerId
+      (calleeLinkedProgramCpiHandler calleeId calleeProg fallback) with
+    linkedCalleeProgs := [pubkeyToBytes calleeId] }
+
+theorem serializeLinkedTx_eq_fast (c : Chain) (metas : List TxAccMeta) (sg : List Pubkey) (ix : ByteArray)
+    (callerId calleeId : Pubkey) (calleeProg : SvmProgram) (fallback : VerifyCpiHandler)
+    (specs : List SerializedAccSpec) (dpairs : List (List BufPiece × Nat × SerializedAccSpec))
+    (specsLen totalAccs : Nat) (hSp : txAccSpecs c metas sg = specs)
+    (hPLen : (metas.zip specs).length = dpairs.length)
+    (hAll : ∀ j (h1 : j < (metas.zip specs).length) (h2 : j < dpairs.length),
+      (c.acctOrEmpty ((metas.zip specs)[j]'h1).1.key).data = baOfPieces (dpairs[j]'h2).1 ∧
+      piecesLen (dpairs[j]'h2).1 = (dpairs[j]'h2).2.1 ∧ ((metas.zip specs)[j]'h1).2 = (dpairs[j]'h2).2.2)
+    (hLen : specs.length = specsLen) (hTot : totalAccsBytes specs = totalAccs) :
+    serializeLinkedTx c metas sg ix callerId calleeId calleeProg fallback =
+      fastSerializeLinkedTx c specs dpairs specsLen totalAccs ix callerId calleeId calleeProg fallback := by
+  unfold serializeLinkedTx fastSerializeLinkedTx
+  rw [fastSerializeMem_eq_serializeTxWithCpi c metas sg ix callerId _ specs dpairs specsLen totalAccs hSp hPLen
+    hAll hLen hTot]
+
 /-! ### Linked dispatch and writeback -/
 
 /-- The invocation `sysInvokeSignedC` decodes from caller state `s`. -/

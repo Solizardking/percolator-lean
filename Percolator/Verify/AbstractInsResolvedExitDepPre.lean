@@ -65,12 +65,12 @@ def s2Dpairs : List (List BufPiece × Nat × SerializedAccSpec) :=
 def s2PostPreDpairs : List (List BufPiece × Nat × SerializedAccSpec) :=
   (rPoolPieces 0 1 4000, 168, mkSpec fInsPool fModProg false true false 168) ::
   (rRecBDepPieces, 136, mkSpec fRecB fModProg false true false 136) :: s2TailDpairs
-def s2Fast : SvmState :=
-  fastSerializeLinkedInsTx rChain1 s2Specs s2Dpairs 10 (totalAccsBytes s2Specs) rIxDep fModProg fCoreProg
+def s2Fast : SvmState := fastSerializeLinkedTx rChain1 s2Specs s2Dpairs 10 (totalAccsBytes s2Specs) rIxDep
+  fModProg fCoreProg Core.dispatch defaultCpiHandler
 theorem s2_fast_eq :
     serializeLinkedInsTx rChain1 rMetasDep rSgDep rIxDep fModProg fCoreProg = s2Fast := by
-  apply fastSerializeMem_eq_serializeLinkedInsTx rChain1 rMetasDep rSgDep rIxDep fModProg fCoreProg
-    s2Specs s2Dpairs 10 (totalAccsBytes s2Specs) (by decide +kernel) (by decide) ?_ (by decide) rfl
+  apply serializeLinkedTx_eq_fast rChain1 rMetasDep rSgDep rIxDep fModProg fCoreProg Core.dispatch
+    defaultCpiHandler s2Specs s2Dpairs 10 (totalAccsBytes s2Specs) (by decide +kernel) (by decide) ?_ (by decide) rfl
   intro j _ _
   match j with | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 => exact ⟨rfl, rfl, rfl⟩
 abbrev s2A (k : Nat) : AccountView := accPtr ACC_MEM_LO s2Specs k
