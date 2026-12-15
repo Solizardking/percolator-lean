@@ -34,7 +34,7 @@ def IsOutflowStep (w w' : AbstractWorld) : Prop :=
   (∃ kD kM kT kV amt, AbstractPoolOpStep (.withdrawInsurance kD kM kT kV amt) w w') ∨
   (∃ kD kM kT kV amt, AbstractPoolOpStep (.withdrawBuffer kD kM kT kV amt) w w') ∨
   (∃ kD kM kT kV amt, AbstractAdminOpStep (.claimReward kD kM kT kV amt) w w') ∨
-  (∃ kD kM kV kVa fee, LiquidateStep kD kM kV kVa fee w w')
+  (∃ kD kM kV kVa isTk fee, LiquidateStep kD kM kV kVa isTk fee w w')
 
 /-- Single-step frozen-rules predicate across surviving markets & DEX authorities. -/
 def StepRulesFrozen (w w' : AbstractWorld) : Prop :=

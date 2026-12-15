@@ -101,6 +101,12 @@ def AbstractPoolOpStep : AbstractPoolOp → AbstractWorld → AbstractWorld → 
 inductive AbstractPoolStep : AbstractWorld → AbstractWorld → Prop where
   | mk {op : AbstractPoolOp} {w w' : AbstractWorld} : AbstractPoolOpStep op w w' → AbstractPoolStep w w'
 
+/-- Buffer-admin-tagged pool step relation (`isBuf = true` iff Op 24/25 `depositBuffer`/`withdrawBuffer`). -/
+inductive AbstractPoolTaggedStep (isBuf : Bool) (w w' : AbstractWorld) : Prop where
+  | mk {op : AbstractPoolOp}
+      (hTag : (match op with | .depositBuffer .. | .withdrawBuffer .. => true | _ => false) = isBuf)
+      (step : AbstractPoolOpStep op w w') : AbstractPoolTaggedStep isBuf w w'
+
 /-! ## 2. Layer-1 Refinement Theorems (Compiled Handlers ⊑ AbstractPoolStep) -/
 
 /-- **Op 8 Refinement (`DepositInsurance`)**: compiled `handleDepositInsurance` refines
@@ -111,12 +117,12 @@ theorem compiled_op8_refines_abstract {progId : Pubkey} {c : AccountDb} {w : Abs
     (hVaultSpl : ∀ k d, w.dex k = some d → ∃ vBal, w.splBalances d.vaultPda = some vBal)
     (hB : AgaveTxBounds c metas signers ix) (hPol : CpiPolicyAgave progId hCpi) (hNe22 : progId ≠ splToken2022ProgId)
     (hRun : handleDepositInsurance ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId hCpi) = .ok () post) :
-    ∃ w', AbsRel progId (commitTx c metas signers post) w' ∧ AbstractPoolStep w w' := by
+    ∃ w', AbsRel progId (commitTx c metas signers post) w' ∧ AbstractPoolTaggedStep false w w' := by
   obtain ⟨b, auth, hPos, hLink, hSt, _, hPre, hPost, hInsNW⟩ :=
     handleDepositInsurance_gen_noWrap hB hPol hNe22 hRun
   obtain ⟨vBal, sBal', hR', hD, hM, hV, hDV, hNe, hVNW, hSrc, hCon⟩ :=
     market_deposit_commit hR b hVaultSpl auth hPre hPost rfl rfl
-  exact ⟨_, hR', .mk (op := .depositInsurance (b.key 0) (b.key 1) (b.key 3) (b.key 5) (byteArrayReadU64 ix 1))
+  exact ⟨_, hR', .mk (op := .depositInsurance (b.key 0) (b.key 1) (b.key 3) (b.key 5) (byteArrayReadU64 ix 1)) rfl
     ⟨dexOf (b.acct 0), mktOf (b.acct 1), vBal, sBal', hD, hM, hV,
       (congrArg Market.dex hPre.stRead).trans hLink, hDV, hNe,
       hSt.imp (fun h => (congrArg Market.status hPre.stRead).trans h)
@@ -131,12 +137,12 @@ theorem compiled_op9_refines_abstract {progId : Pubkey} {c : AccountDb} {w : Abs
     (hVaultSpl : ∀ k d, w.dex k = some d → ∃ vBal, w.splBalances d.vaultPda = some vBal)
     (hB : AgaveTxBounds c metas signers ix) (hPol : CpiPolicyAgave progId hCpi) (hNe22 : progId ≠ splToken2022ProgId)
     (hRun : handleWithdrawInsurance ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId hCpi) = .ok () post) :
-    ∃ w', AbsRel progId (commitTx c metas signers post) w' ∧ AbstractPoolStep w w' := by
+    ∃ w', AbsRel progId (commitTx c metas signers post) w' ∧ AbstractPoolTaggedStep false w w' := by
   obtain ⟨b, auth, hLink, _, _, hPos, hInsLe, _, hVLe, hPre, hPost⟩ :=
     handleWithdrawInsurance_gen hB hPol hNe22 hRun
   obtain ⟨vBal, dBal', hR', hD, hM, hV, hDV, hNe, hSLe, hDst, hCon⟩ :=
     market_withdraw_commit hR b hVaultSpl auth hPre hPost rfl rfl
-  exact ⟨_, hR', .mk (op := .withdrawInsurance (b.key 0) (b.key 1) (b.key 3) (b.key 5) (byteArrayReadU64 ix 1))
+  exact ⟨_, hR', .mk (op := .withdrawInsurance (b.key 0) (b.key 1) (b.key 3) (b.key 5) (byteArrayReadU64 ix 1)) rfl
     ⟨dexOf (b.acct 0), mktOf (b.acct 1), vBal, dBal', hD, hM, hV,
       (congrArg Market.dex hPre.stRead).trans hLink, hDV, hNe, UInt64.lt_iff_toNat_lt.mp hPos,
       UInt64.le_iff_toNat_le.mp (by
@@ -152,12 +158,12 @@ theorem compiled_op24_refines_abstract {progId : Pubkey} {c : AccountDb} {w : Ab
     (hVaultSpl : ∀ k d, w.dex k = some d → ∃ vBal, w.splBalances d.vaultPda = some vBal)
     (hB : AgaveTxBounds c metas signers ix) (hPol : CpiPolicyAgave progId hCpi) (hNe22 : progId ≠ splToken2022ProgId)
     (hRun : handleDepositBuffer ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId hCpi) = .ok () post) :
-    ∃ w', AbsRel progId (commitTx c metas signers post) w' ∧ AbstractPoolStep w w' := by
+    ∃ w', AbsRel progId (commitTx c metas signers post) w' ∧ AbstractPoolTaggedStep true w w' := by
   obtain ⟨b, auth, hPos, hLink, hSt, _, hPre, hPost, hBufNW⟩ :=
     handleDepositBuffer_gen_noWrap hB hPol hNe22 hRun
   obtain ⟨vBal, sBal', hR', hD, hM, hV, hDV, hNe, hVNW, hSrc, hCon⟩ :=
     market_deposit_commit hR b hVaultSpl auth hPre hPost rfl rfl
-  exact ⟨_, hR', .mk (op := .depositBuffer (b.key 0) (b.key 1) (b.key 3) (b.key 5) (byteArrayReadU64 ix 1))
+  exact ⟨_, hR', .mk (op := .depositBuffer (b.key 0) (b.key 1) (b.key 3) (b.key 5) (byteArrayReadU64 ix 1)) rfl
     ⟨dexOf (b.acct 0), mktOf (b.acct 1), vBal, sBal', hD, hM, hV,
       (congrArg Market.dex hPre.stRead).trans hLink, hDV, hNe,
       hSt.imp (fun h => (congrArg Market.status hPre.stRead).trans h)
@@ -172,12 +178,12 @@ theorem compiled_op25_refines_abstract {progId : Pubkey} {c : AccountDb} {w : Ab
     (hVaultSpl : ∀ k d, w.dex k = some d → ∃ vBal, w.splBalances d.vaultPda = some vBal)
     (hB : AgaveTxBounds c metas signers ix) (hPol : CpiPolicyAgave progId hCpi) (hNe22 : progId ≠ splToken2022ProgId)
     (hRun : handleWithdrawBuffer ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId hCpi) = .ok () post) :
-    ∃ w', AbsRel progId (commitTx c metas signers post) w' ∧ AbstractPoolStep w w' := by
+    ∃ w', AbsRel progId (commitTx c metas signers post) w' ∧ AbstractPoolTaggedStep true w w' := by
   obtain ⟨b, auth, hLink, _, _, hPos, hBufLe, _, hVLe, hPre, hPost⟩ :=
     handleWithdrawBuffer_gen hB hPol hNe22 hRun
   obtain ⟨vBal, dBal', hR', hD, hM, hV, hDV, hNe, hSLe, hDst, hCon⟩ :=
     market_withdraw_commit hR b hVaultSpl auth hPre hPost rfl rfl
-  exact ⟨_, hR', .mk (op := .withdrawBuffer (b.key 0) (b.key 1) (b.key 3) (b.key 5) (byteArrayReadU64 ix 1))
+  exact ⟨_, hR', .mk (op := .withdrawBuffer (b.key 0) (b.key 1) (b.key 3) (b.key 5) (byteArrayReadU64 ix 1)) rfl
     ⟨dexOf (b.acct 0), mktOf (b.acct 1), vBal, dBal', hD, hM, hV,
       (congrArg Market.dex hPre.stRead).trans hLink, hDV, hNe, UInt64.lt_iff_toNat_lt.mp hPos,
       UInt64.le_iff_toNat_le.mp (by
@@ -191,7 +197,7 @@ theorem compiled_op14_refines_abstract {progId : Pubkey} {c : AccountDb} {w : Ab
     {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {post : SvmState}
     (hR : AbsRel progId c w) (hB : AgaveTxBounds c metas signers ix)
     (hRun : handleStartWindDown ACC_MEM_LO (serializeTx c metas signers ix progId) = .ok () post) :
-    ∃ w', AbsRel progId (commitTx c metas signers post) w' ∧ AbstractPoolStep w w' := by
+    ∃ w', AbsRel progId (commitTx c metas signers post) w' ∧ AbstractPoolTaggedStep false w w' := by
   obtain ⟨⟨b, hAct, hStale, ⟨aM', hM'Lk, hM'Own, hM'Sz, hM'Rd⟩, _⟩, hMemAll⟩ :=
     startWindDown_effect hB hRun
   have hSz0 : (b.tx.acct 0).data.size = Market.size.toNat :=
@@ -236,7 +242,7 @@ theorem compiled_op14_refines_abstract {progId : Pubkey} {c : AccountDb} {w : Ab
       rw [ite_eq_right hGe] at hStale
       rw [ite_eq_right hNotGe]
       exact UInt64.lt_iff_toNat_lt.mp hStale
-  exact ⟨_, hR', .mk (op := .startWindDown b.mktKey) ⟨mktOf b.mktAcct,
+  exact ⟨_, hR', .mk (op := .startWindDown b.mktKey) rfl ⟨mktOf b.mktAcct,
     (hR.mktRel _ _).mpr ⟨b.mktAcct, b.mkt_some, hIsM, rfl⟩, hAct, hStaleNat, rfl⟩⟩
 
 /-! ## 3. Combined Concrete Pool Slice Step & Forward Simulation -/
@@ -279,11 +285,21 @@ theorem compiled_pool_slice_refines (progId : Pubkey) (hCpi : VerifyCpiHandler) 
     obtain ⟨vA, hvLk, hvSpl⟩ := hV k a ha hIs
     exact ⟨vA.splAmount.toNat, (hR.splRel _ _).mpr ⟨vA, hvLk, hvSpl, rfl⟩⟩
   cases hStep with
-  | op8 hV hB hPol hNe22 hRun => exact compiled_op8_refines_abstract hR (liftV hV) hB hPol hNe22 hRun
-  | op9 hV hB hPol hNe22 hRun => exact compiled_op9_refines_abstract hR (liftV hV) hB hPol hNe22 hRun
-  | op24 hV hB hPol hNe22 hRun => exact compiled_op24_refines_abstract hR (liftV hV) hB hPol hNe22 hRun
-  | op25 hV hB hPol hNe22 hRun => exact compiled_op25_refines_abstract hR (liftV hV) hB hPol hNe22 hRun
-  | op14 hB hRun => exact compiled_op14_refines_abstract hR hB hRun
+  | op8 hV hB hPol hNe22 hRun =>
+    obtain ⟨w', hR', ⟨_, hOp⟩⟩ := compiled_op8_refines_abstract hR (liftV hV) hB hPol hNe22 hRun
+    exact ⟨w', hR', .mk hOp⟩
+  | op9 hV hB hPol hNe22 hRun =>
+    obtain ⟨w', hR', ⟨_, hOp⟩⟩ := compiled_op9_refines_abstract hR (liftV hV) hB hPol hNe22 hRun
+    exact ⟨w', hR', .mk hOp⟩
+  | op24 hV hB hPol hNe22 hRun =>
+    obtain ⟨w', hR', ⟨_, hOp⟩⟩ := compiled_op24_refines_abstract hR (liftV hV) hB hPol hNe22 hRun
+    exact ⟨w', hR', .mk hOp⟩
+  | op25 hV hB hPol hNe22 hRun =>
+    obtain ⟨w', hR', ⟨_, hOp⟩⟩ := compiled_op25_refines_abstract hR (liftV hV) hB hPol hNe22 hRun
+    exact ⟨w', hR', .mk hOp⟩
+  | op14 hB hRun =>
+    obtain ⟨w', hR', ⟨_, hOp⟩⟩ := compiled_op14_refines_abstract hR hB hRun
+    exact ⟨w', hR', .mk hOp⟩
 
 #eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractCorePoolOps."
 

@@ -7,6 +7,9 @@ import Percolator.Verify.AbstractWorld
 import Percolator.Verify.AbstractCoreHelpers
 import Percolator.Verify.AbstractCoreTradeBridge
 import Percolator.Verify.AbstractCoreLiqFee
+import Percolator.Verify.AbstractBufferShortfallKernels
+import Percolator.Verify.TypedResolveDebtT2C
+import Percolator.Verify.TypedLiqCrossState
 import LeanSVM.Verify.Hygiene
 namespace Percolator.Verify.AbstractCoreLiqBridge
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.AgaveAuto Percolator
@@ -16,28 +19,33 @@ open Percolator.Verify.TypedTradeWire2 Percolator.Verify.TypedLiqPhases
 open Percolator.Verify.TypedLiqMode1 Percolator.Verify.TypedLiqId Percolator.Verify.TypedLiqEnv4
 open Percolator.Verify.AbstractWorld Percolator.Verify.AbstractCoreHelpers
 open Percolator.Verify.AbstractCoreTradeBridge Percolator.Verify.AbstractCoreLiqFee
+open Percolator.Verify.AbstractBufferShortfallKernels Percolator.Verify.TypedResolveDebtT2C
+open Percolator.Verify.TypedLiqCrossState
 private theorem mem_012_lt3 {j : Nat} (h : j ∈ ([0, 1, 2] : List Nat)) : j < 3 := by
   simp only [List.mem_cons, List.not_mem_nil, or_false] at h
   omega
 private theorem liq_settle_bd {d m p : Ptr} (pf : PFrame d m p) {i : UInt64} (hi : i.toNat < 8)
-    {cur sf : UInt64} {ab : Bool} {s0 sIn sSettle sFeeIn sFee post : SvmState} {M : Market}
+    {cur sf : UInt64} {mode : UInt8} {s0 sIn sSettle sFeeIn sFee post : SvmState}
+    {M : Market} {H : PortfolioHeader} {L : Leg}
     (hSpIn : StackRoom sIn 56) (hIn : MemStackOr s0 sIn (fun _ => False))
-    (hSettle : settleAndRefreshLeg d m p i cur ab sIn = .ok sf sSettle)
+    (hSettle : settleAndRefreshLeg d m p i cur (mode == 0) sIn = .ok sf sSettle)
     (hMem : MemStackOr sSettle sFeeIn (fun _ => False))
     (hFeeEq : Market.read sFee m = Market.read sFeeIn m)
     (hTail : (Market.read post m).buffer = (Market.read sFee m).buffer ∧
       (Market.read post m).cumBadDebtPaid = (Market.read sFee m).cumBadDebtPaid)
-    (hM0 : Market.read s0 m = M) :
-    ∃ sf0 : UInt64, (Market.read post m).buffer = M.buffer - minU sf0 M.buffer ∧
-      (Market.read post m).cumBadDebtPaid = M.cumBadDebtPaid + minU sf0 M.buffer := by
-  obtain ⟨loss, winner⟩ := TypedCommitAndSplBridge.settleAndRefreshLeg_hSF_hRW_discharge d m p i ab
-  obtain ⟨⟨_, _, _, _, _, _, _, _, _, ctxS, _, _, _, _, _, _, mktS⟩, _⟩ :=
-    settleAndRefreshLeg_core pf hi cur ab sIn sSettle sf rfl rfl rfl rfl hSpIn loss winner hSettle
-  obtain ⟨sf0, -, hbS, hcS⟩ := mktS.badDebt
-  have hMIn := Market.read_eq_of_memStackOr pf.vm hIn (fun _ _ h => h)
+    (hM0 : Market.read s0 m = M) (hH0 : PortfolioHeader.read s0 p = H)
+    (hL0 : Leg.read s0 (legPtrAt p i) = L) :
+    (mode = 1 → sf = 0) ∧ SettlementExact M H L sf ∧ ChargeEffect M (Market.read post m) sf := by
+  obtain ⟨hEff, hExact⟩ := compiled_settle_charge_effect pf hi cur (mode == 0) rfl rfl rfl rfl hSpIn hSettle
+  have hMIn := (Market.read_eq_of_memStackOr pf.vm hIn (fun _ _ h => h)).trans hM0
+  have hHIn := (PortfolioHeader.read_eq_of_memStackOr (pf.leg hi).vp hIn (fun _ _ h => h)).trans hH0
+  have hLIn := (Leg.read_eq_of_memStackOr (pf.leg hi).vl hIn (fun _ _ h => h)).trans hL0
   have hMFeeIn := Market.read_eq_of_memStackOr pf.vm hMem (fun _ _ h => h)
-  exact ⟨sf0, by rw [hTail.1, hFeeEq, hMFeeIn, ctxS.rm, hbS, hMIn, hM0],
-    by rw [hTail.2, hFeeEq, hMFeeIn, ctxS.rm, hcS, hMIn, hM0]⟩
+  refine ⟨fun hm1 => ?_, by rwa [hMIn, hHIn, hLIn] at hExact,
+    by rw [hTail.1, hFeeEq, hMFeeIn, hEff.1, hMIn],
+    by rw [hTail.2, hFeeEq, hMFeeIn, hEff.2, hMIn]⟩
+  subst hm1
+  exact (nonbankrupt_settle_never_charges_buffer pf hi cur rfl rfl rfl rfl hSpIn hSettle).1
 /-- Commit-level effect of `handleLiquidate` (Op 12) connecting compiled execution to `AbsRel`
     with both-sides SPL transfer constraints (`vaultBal' = vaultBal - fee`, `liqBal' = liqBal + fee`). -/
 theorem liq_commit_effect {progId : Pubkey} {c : AccountDb} {w : AbstractWorld}
@@ -70,15 +78,17 @@ theorem liq_commit_effect {progId : Pubkey} {c : AccountDb} {w : AbstractWorld}
             fee.toNat ≤ vBal ∧ lBal + fee.toNat < 2 ^ 64 ∧
             spl' = mapUpdate (mapUpdate w.splBalances vaultKey (vBal - fee.toNat))
               liqTokKey (lBal + fee.toNat))) ∧
-      ∃ sf : UInt64, m'.buffer = m.buffer - minU sf m.buffer ∧
-        m'.cumBadDebtPaid = m.cumBadDebtPaid + minU sf m.buffer := by
+      ∃ (legIdx : Fin 8) (sf : UInt64),
+        (decide (liqIxMode ix = 1) = true → sf = 0) ∧
+        SettlementExact m pV.hdr (pV.legs legIdx) sf ∧ ChargeEffect m m' sf := by
   have hSp0 := TypedCommitAndSplBridge.serializeTxWithCpi_stackRoom c metas signers ix progId hCpi
     (k := 2048) (by omega)
   obtain ⟨dex, mkt, victim, liqTok, mint, vault, tokProg, slice, pid, mode, side, n, reqQty, rawB, slotIdx,
-      curSlot, mid, shortfall, freshCtx, sIn, sSettle, sFresh, hP⟩ := liq_prefix_state hSp0
+      curSlot, mid, shortfall, freshCtx, sIn, sSettle, sFresh, hP, hModeLd, -, -, -, -⟩ := liq_prefix_debt hSp0
     (fun _ _ _ _ _ _ _ _ _ hu hc hm hp => (liquidation_accounts hB hCpi hu hc hm hp).choose_spec.choose_spec.1) hRun
   obtain ⟨hU, hN, hDMP, hMD, hPD, hVM, _, _, hi, _, _, _, hIn, hLoc, hSettle, hFr, hStAll, -,
     liqFee, sFeeIn, sFee, hSt, hMP, hLe, _, hFeeBlk, hTail⟩ := hP
+  have hModeEq : mode = liqIxMode ix := liq_mode_eq_ix hB hU hModeLd
   obtain ⟨b, accounts, pf, hnd, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, _⟩ :=
     liquidation_accounts hB hCpi hU hDMP hMD hPD
   have hSpIn : StackRoom sIn 56 := StackStep.room_after (need := 56) (k := 40) (hSp0.mono (by omega)) hIn.2
@@ -317,7 +327,13 @@ theorem liq_commit_effect {progId : Pubkey} {c : AccountDb} {w : AbstractWorld}
         (hR.pflRel _ _).mpr ⟨aQ, eQ, tQ, rfl, fun _ => rfl⟩, hQDex, hQDex', hPflE⟩
   · exact FI.splEff.imp (fun ⟨hZ, _, hS⟩ => ⟨hZ, hS⟩)
       (fun ⟨hPos, _, hNe, vB, lB, hV, hL, hLe, hNoOv, hS, _⟩ => ⟨hPos, b.key 3, vB, lB, hNe, hV, hL, hLe, hNoOv, hS⟩)
-  · exact liq_settle_bd pf hi hSpIn hIn.1 hSettle hMem FI.mktEq hTailBD hM0
+  · have hLeg0 : Leg.read (b.sPreCpi hCpi) (legPtrAt (b.dataPtr 2) slotIdx) = legOf accounts.oP slotIdx.toNat := by
+      have h1 := Leg.read_eq_of_mem_agree (pf.leg hi).vl (fun x _ => (congrFun hMem0 x).symm)
+      have h2 := TypedKernelInvPfl.chain_leg_eq_read accounts.pf.vp accounts.agP hi
+      rw [UInt64.ofNat_toNat] at h2
+      exact h1.trans h2.symm
+    obtain ⟨hTk, hEx, hEff⟩ := liq_settle_bd pf hi hSpIn hIn.1 hSettle hMem FI.mktEq hTailBD hM0 hP0 hLeg0
+    exact ⟨⟨slotIdx.toNat, hi⟩, shortfall, fun h => hTk (hModeEq.trans (of_decide_eq_true h)), hEx, hEff⟩
 end Percolator.Verify.AbstractCoreLiqBridge
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do

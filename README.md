@@ -251,7 +251,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Limits:** Bad debt consumes buffer cash; an empty buffer can trigger wind-down. Pool shares do not prevent loss. Timing and Core transfer checks still apply.
 
-**Proofs:** [Bad-debt charge](Percolator/Verify/TypedKernelSpecs.lean#L1038) · [Exact bankruptcy charge](Percolator/Verify/AbstractBufferShortfallKernels.lean#L255) · [21-opcode shortfall conservation](Percolator/Verify/AbstractBufferShortfall.lean#L265) · [Direct withdrawal](Percolator/Verify/TypedVaultSpecs.lean#L1109) · [Payment existence](Percolator/Verify/TypedInsWithdrawPayment.lean#L353) · [Share burn](Percolator/Verify/TypedCorePoolNavComplete.lean#L1455) · [Buffer loss accounting](Percolator/Verify/TypedCorePoolNavComplete.lean#L1396).
+**Proofs:** [Bad-debt charge](Percolator/Verify/TypedKernelSpecs.lean#L1038) · [Exact bankruptcy charge](Percolator/Verify/AbstractBufferShortfallKernels.lean#L255) · [21-opcode shortfall conservation](Percolator/Verify/AbstractBufferShortfall.lean#L227) · [Direct withdrawal](Percolator/Verify/TypedVaultSpecs.lean#L1109) · [Payment existence](Percolator/Verify/TypedInsWithdrawPayment.lean#L353) · [Share burn](Percolator/Verify/TypedCorePoolNavComplete.lean#L1455) · [Buffer loss accounting](Percolator/Verify/TypedCorePoolNavComplete.lean#L1396).
 
 ### 14b. Can I collect auction proceeds?
 

@@ -107,7 +107,7 @@ theorem abstractTradeStep_preserves_inv (dexKey : Pubkey) (frozenRules : FrozenR
         ⟨d', vBal0, mapUpdate_self .., hDP.2.2.2.2 hCon0,
           hDP.2.2.1 ▸ hV0, hDP.2.2.2.1 ▸ hVLe0⟩,
         mktInv_upd hI.mktInv hM (hMP.2.2.2.2.2.2.2 (hI.mktInv kM m hM).1) hMP.2.2.2.2.2.2.1⟩
-    | liquidate kD kM _ kVa fee =>
+    | liquidate kD kM _ kVa _ fee =>
       obtain ⟨d, d', m, m', _, _, _, spl', hD, hM, _, _, _, hDV, hK, _, _, _, hSpl, _, rfl⟩ := hOp
       obtain rfl := hI.singleDex kD d hD
       obtain rfl := Option.some.inj (hD.symm.trans hD0)

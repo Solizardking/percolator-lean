@@ -205,8 +205,8 @@ theorem abstractCore21Step_tierA (dexKey qMint vPda : Pubkey) (w w' : AbstractWo
       obtain rfl := Option.some.inj (hD.symm.trans hD0)
       exact stepPost_dexMkt hI hD hM (hDP.2.2.2.2 hCon0) hDP.2.1 hDP.2.2.1 hDP.2.2.2.1
         (hMP.2.2.2.2.2.2.2 (hI.mktGlobal kM m hM)) hMP.2.2.2.2.2.2.1 rfl rfl rfl
-    | liquidate kD kM kV kVa fee =>
-      have hOut : IsOutflowStep w w' := Or.inr (Or.inr (Or.inr (Or.inr ⟨kD, kM, kV, kVa, fee, hOp⟩)))
+    | liquidate kD kM kV kVa isTk fee =>
+      have hOut : IsOutflowStep w w' := Or.inr (Or.inr (Or.inr (Or.inr ⟨kD, kM, kV, kVa, isTk, fee, hOp⟩)))
       obtain ⟨d, d', m, m', _, _, _, spl', hD, hM, _, _, _, hDV, hK, _, _, _, hSpl, _, rfl⟩ := hOp
       obtain rfl := hI.singleDex kD d hD
       obtain rfl := Option.some.inj (hD.symm.trans hD0)

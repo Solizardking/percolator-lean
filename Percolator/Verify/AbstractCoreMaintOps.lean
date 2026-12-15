@@ -9,6 +9,7 @@ import Percolator.Verify.AbstractWorld
 import Percolator.Verify.AbstractCoreHelpers
 import Percolator.Verify.AbstractCoreMaintBridge
 import Percolator.Verify.AbstractCoreOp13
+import Percolator.Verify.AbstractBufferShortfallKernels
 import Percolator.Verify.TypedSimpleSpecs
 import Percolator.Verify.TypedCloseAccountExists
 import LeanSVM.Verify.Hygiene
@@ -22,6 +23,7 @@ open Percolator.Core.Kernels.Specs.InvMkt Percolator.Verify.TypedChainCompositio
 open Percolator.Verify.TypedSimpleSpecs Percolator.Verify.TypedCloseAccountExists
 open Percolator.Verify.AbstractWorld Percolator.Verify.AbstractCoreHelpers
 open Percolator.Verify.AbstractCoreMaintBridge Percolator.Verify.AbstractCoreOp13
+open Percolator.Verify.AbstractBufferShortfallKernels
 
 /-! ## 1. Abstract Maintenance Operations & Step Relation -/
 
@@ -53,8 +55,8 @@ def AbstractMaintOpStep : AbstractMaintOp → AbstractWorld → AbstractWorld �
       (m.status = STATUS_ACTIVE ∨ m.status = STATUS_WINDDOWN) ∧
       HasActiveNonFlatLeg p ∧
       (MktGlobalInv m → DexBucketsConserved d → KeepsInv d m d' m') ∧
-      (∃ sf : UInt64, m'.buffer = m.buffer - minU sf m.buffer ∧
-        m'.cumBadDebtPaid = m.cumBadDebtPaid + minU sf m.buffer) ∧
+      (∃ (legIdx : Fin 8) (sf : UInt64),
+        SettlementExact m p.hdr (p.legs legIdx) sf ∧ ChargeEffect m m' sf) ∧
       w' = { w with
         dex := mapUpdate w.dex dexKey d'
         markets := mapUpdate w.markets mktKey m'
@@ -64,6 +66,12 @@ def AbstractMaintOpStep : AbstractMaintOp → AbstractWorld → AbstractWorld �
 inductive AbstractMaintStep (w w' : AbstractWorld) : Prop where
   | mk (op : AbstractMaintOp) (step : AbstractMaintOpStep op w w')
 
+/-- Bankruptcy-tagged maintenance step (`isClear = true` iff Op 13 `clearDeadLeg`). -/
+inductive AbstractMaintTaggedStep (isClear : Bool) (w w' : AbstractWorld) : Prop where
+  | mk {op : AbstractMaintOp}
+      (hTag : (match op with | .clearDeadLeg .. => true | _ => false) = isClear)
+      (step : AbstractMaintOpStep op w w') : AbstractMaintTaggedStep isClear w w'
+
 /-! ## 2. Layer-1 Refinement Theorems (Compiled Handlers ⊑ AbstractMaintStep) -/
 
 /-- **Op 22 Refinement (`SetPortfolioMatcher`)**: compiled `handleSetPortfolioMatcher`
@@ -72,7 +80,7 @@ theorem compiled_op22_refines_abstract {progId : Pubkey} {c : AccountDb} {w : Ab
     {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {post : SvmState}
     (hR : AbsRel progId c w) (hB : AgaveTxBounds c metas signers ix)
     (hRun : handleSetPortfolioMatcher ACC_MEM_LO (serializeTx c metas signers ix progId) = .ok () post) :
-    ∃ w', AbsRel progId (commitTx c metas signers post) w' ∧ AbstractMaintStep w w' := by
+    ∃ w', AbsRel progId (commitTx c metas signers post) w' ∧ AbstractMaintTaggedStep false w w' := by
   obtain ⟨⟨b, old, hold, hOwnEq, _, a', ha', hA'Own, hA'Sz, hHdr', hSlots', _⟩, hExtra⟩ :=
     setPortfolioMatcher_effect hB hRun
   obtain ⟨old2, hold2, hOldOwn, hOldSz, hOldMag, hMem⟩ := hExtra b
@@ -111,7 +119,7 @@ theorem compiled_op22_refines_abstract {progId : Pubkey} {c : AccountDb} {w : Ab
         obtain ⟨a1, ha1, hO, hD, _⟩ := hAg.present k a hk ha
         exact ⟨a1, ha1, hO, hD⟩,
       fun hN a1 ha1 => (hAg.absent k hk hN a1 ha1).2⟩)
-  exact ⟨_, hR', .mk (.setPortfolioMatcher b.pflKey b.ownerKey newM)
+  exact ⟨_, hR', .mk (op := .setPortfolioMatcher b.pflKey b.ownerKey newM) rfl
     ⟨pPre, (hR.pflRel _ _).mpr ⟨old, hold, hIsP, rfl, fun _ => rfl⟩, hOwnEq, rfl⟩⟩
 
 /-- **Op 15 Refinement (`CloseAccount`)**: compiled `handleCloseAccount` refines either
@@ -120,7 +128,7 @@ theorem compiled_op15_refines_abstract {progId : Pubkey} {c : AccountDb} {w : Ab
     {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {post : SvmState}
     (hR : AbsRel progId c w) (hB : AgaveTxBounds c metas signers ix)
     (hRun : handleCloseAccount ACC_MEM_LO (serializeTx c metas signers ix progId) = .ok () post) :
-    ∃ w', AbsRel progId (commitTx c metas signers post) w' ∧ AbstractMaintStep w w' := by
+    ∃ w', AbsRel progId (commitTx c metas signers post) w' ∧ AbstractMaintTaggedStep false w w' := by
   obtain ⟨b, _, _, _, hKind, size, hSzDisj, hLen, hFits, hWrtAcc, _, hOwn, _, hMem, hMagClosed, _⟩ :=
     handleCloseAccount_guard_spec hB hRun
   have hBr := close_account_branch_guards b hB hRun
@@ -199,7 +207,7 @@ theorem compiled_op15_refines_abstract {progId : Pubkey} {c : AccountDb} {w : Ab
     have hNotP' : ¬ IsPflAcct progId aPost := fun h => absurd (h.2.2.symm.trans hPostMag) (by decide)
     have hR' := absRel_closePfl_step (c' := commitTx c metas signers post) hR rfl
       hOld hSz976 haPost (hPostSz.trans hSz976) hNotP' hOth
-    exact ⟨_, hR', .mk (.closePortfolio b.accKey b.authorityKey)
+    exact ⟨_, hR', .mk (op := .closePortfolio b.accKey b.authorityKey) rfl
       ⟨⟨pflOf (b.tx.acct 0), fun j => legOf (b.tx.acct 0) j.val⟩,
         (hR.pflRel _ _).mpr ⟨b.tx.acct 0, hOld, hIsP, rfl, fun _ => rfl⟩,
         hPOwn, hPCap, hPLmm, hPMm, hPIm, rfl⟩⟩
@@ -211,7 +219,7 @@ theorem compiled_op15_refines_abstract {progId : Pubkey} {c : AccountDb} {w : Ab
     have hPreRd := Market.readBytes_eq_read_pre b.tx ni (Nat.le_of_eq (hSzEq.trans (congrArg UInt64.toNat hSzMkt)).symm)
     have hR' := absRel_closeMkt_step (c' := commitTx c metas signers post) hR rfl
       hOld hSz464 haPost (hPostSz.trans hSz464) hNotM' hOth
-    exact ⟨_, hR', .mk (.closeMarket b.accKey)
+    exact ⟨_, hR', .mk (op := .closeMarket b.accKey) rfl
       ⟨mktOf (b.tx.acct 0), (hR.mktRel _ _).mpr ⟨b.tx.acct 0, hOld, hIsM, rfl⟩, hMSt,
         (congrArg Market.insurance hPreRd).trans hIns0,
         (congrArg Market.buffer hPreRd).trans hBuf0,
@@ -225,10 +233,10 @@ theorem compiled_op13_refines_abstract {progId : Pubkey} {c : AccountDb} {w : Ab
     (hR : AbsRel progId c w) (hB : AgaveTxBounds c metas signers ix)
     (hRun : handleClearDeadLeg ACC_MEM_LO
       (serializeTxWithCpi c metas signers ix progId hCpi) = .ok () post) :
-    ∃ w', AbsRel progId (commitTx c metas signers post) w' ∧ AbstractMaintStep w w' := by
+    ∃ w', AbsRel progId (commitTx c metas signers post) w' ∧ AbstractMaintTaggedStep true w w' := by
   obtain ⟨kD, kM, kP, d, m, p, d', m', p', hR', hD, hM, hP, hMD, hPD, hMD', hPD',
     hSt, hLeg, hKeep, hBD⟩ := clearDeadLeg_commit_effect hR hB hRun
-  exact ⟨_, hR', .mk (.clearDeadLeg kD kM kP)
+  exact ⟨_, hR', .mk (op := .clearDeadLeg kD kM kP) rfl
     ⟨d, m, p, d', m', p', hD, hM, hP, hMD, hPD, hMD', hPD', hSt, hLeg, hKeep, hBD, rfl⟩⟩
 
 /-! ## 3. Combined Concrete Maintenance Slice Step & Forward Simulation -/
@@ -252,9 +260,15 @@ theorem compiled_maint_slice_refines (progId : Pubkey) (hCpi : VerifyCpiHandler)
     RefinesStep (AbsRel progId) (CompiledMaintSliceStep progId hCpi) AbstractMaintStep := by
   intro c c' w hR hStep
   cases hStep with
-  | op22 hB hRun => exact compiled_op22_refines_abstract hR hB hRun
-  | op15 hB hRun => exact compiled_op15_refines_abstract hR hB hRun
-  | op13 hB hRun => exact compiled_op13_refines_abstract hR hB hRun
+  | op22 hB hRun =>
+    obtain ⟨w', hR', ⟨_, hOp⟩⟩ := compiled_op22_refines_abstract hR hB hRun
+    exact ⟨w', hR', .mk _ hOp⟩
+  | op15 hB hRun =>
+    obtain ⟨w', hR', ⟨_, hOp⟩⟩ := compiled_op15_refines_abstract hR hB hRun
+    exact ⟨w', hR', .mk _ hOp⟩
+  | op13 hB hRun =>
+    obtain ⟨w', hR', ⟨_, hOp⟩⟩ := compiled_op13_refines_abstract hR hB hRun
+    exact ⟨w', hR', .mk _ hOp⟩
 
 #eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractCoreMaintOps."
 

@@ -10,6 +10,8 @@ import Percolator.Verify.AbstractCoreTradeBridge
 import Percolator.Verify.AbstractCoreLiqBridge
 import Percolator.Verify.AbstractCoreOp10Op11
 import Percolator.Verify.AbstractCoreOp23
+import Percolator.Verify.AbstractBufferShortfallKernels
+import Percolator.Verify.TypedLiqCrossState
 import LeanSVM.Verify.Hygiene
 
 namespace Percolator.Verify.AbstractCoreTradeOps
@@ -20,7 +22,8 @@ open Percolator.Core.Kernels.Specs.InvMkt Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedTradeWire3
 open Percolator.Verify.AbstractWorld Percolator.Verify.AbstractCoreTradeBridge
 open Percolator.Verify.AbstractCoreLiqBridge Percolator.Verify.AbstractCoreOp10Op11
-open Percolator.Verify.AbstractCoreOp23
+open Percolator.Verify.AbstractCoreOp23 Percolator.Verify.AbstractBufferShortfallKernels
+open Percolator.Verify.TypedLiqCrossState
 
 /-! ## 1. Abstract Trading & Liquidation Operations -/
 
@@ -28,7 +31,7 @@ open Percolator.Verify.AbstractCoreOp23
 inductive AbstractTradeOp where
   | refreshLeg (dexKey mktKey pflKey : Pubkey)
   | trade (dexKey mktKey pflLKey pflSKey : Pubkey)
-  | liquidate (dexKey mktKey vicKey vaultKey : Pubkey) (fee : UInt64)
+  | liquidate (dexKey mktKey vicKey vaultKey : Pubkey) (isTakeover : Bool) (fee : UInt64)
   | tradeWithMatcher (dexKey takerKey lpKey ctxKey : Pubkey) (mktKeys : List Pubkey)
 
 /-- Exact typed state transition for Op 10 (`RefreshLeg`). -/
@@ -60,7 +63,7 @@ def TradeOpStep (dexKey mktKey pflLKey pflSKey : Pubkey) (w w' : AbstractWorld) 
 
 /-- Exact typed state transition for Op 12 (`Liquidate`), constraining BOTH sides of the
     SPL fee transfer (`vaultBal' = vaultBal - fee`, `liqBal' = liqBal + fee`) when `fee > 0`. -/
-def LiquidateStep (dexKey mktKey vicKey vaultKey : Pubkey) (fee : UInt64)
+def LiquidateStep (dexKey mktKey vicKey vaultKey : Pubkey) (isTakeover : Bool) (fee : UInt64)
     (w w' : AbstractWorld) : Prop :=
   ∃ d d' m m' pV pV' pfls' spl',
     w.dex dexKey = some d ∧ w.markets mktKey = some m ∧ w.portfolios vicKey = some pV ∧
@@ -80,8 +83,9 @@ def LiquidateStep (dexKey mktKey vicKey vaultKey : Pubkey) (fee : UInt64)
           fee.toNat ≤ vBal ∧ lBal + fee.toNat < 2 ^ 64 ∧
           spl' = mapUpdate (mapUpdate w.splBalances vaultKey (vBal - fee.toNat))
             liqTokKey (lBal + fee.toNat))) ∧
-    (∃ sf : UInt64, m'.buffer = m.buffer - minU sf m.buffer ∧
-      m'.cumBadDebtPaid = m.cumBadDebtPaid + minU sf m.buffer) ∧
+    (∃ (legIdx : Fin 8) (sf : UInt64),
+      (isTakeover = true → sf = 0) ∧
+      SettlementExact m pV.hdr (pV.legs legIdx) sf ∧ ChargeEffect m m' sf) ∧
     w' = { w with
       dex := mapUpdate w.dex dexKey d'
       markets := mapUpdate w.markets mktKey m'
@@ -109,12 +113,18 @@ def TradeWithMatcherStep (dexKey takerKey lpKey ctxKey : Pubkey) (mktKeys : List
 def AbstractTradeOpStep : AbstractTradeOp → AbstractWorld → AbstractWorld → Prop
   | .refreshLeg kD kM kP, w, w' => RefreshLegStep kD kM kP w w'
   | .trade kD kM kL kS, w, w' => TradeOpStep kD kM kL kS w w'
-  | .liquidate kD kM kV kVa fee, w, w' => LiquidateStep kD kM kV kVa fee w w'
+  | .liquidate kD kM kV kVa isTk fee, w, w' => LiquidateStep kD kM kV kVa isTk fee w w'
   | .tradeWithMatcher kD kT kL kC mks, w, w' => TradeWithMatcherStep kD kT kL kC mks w w'
 
 /-- Inductive step relation over the 4-opcode trading & liquidation Core slice. -/
 inductive AbstractTradeStep (w w' : AbstractWorld) : Prop where
   | mk (op : AbstractTradeOp) (step : AbstractTradeOpStep op w w')
+
+/-- Liquidation-mode-tagged trading step (`some isTk` iff Op 12 `liquidate`, `none` otherwise). -/
+inductive AbstractTradeTaggedStep (liqMode : Option Bool) (w w' : AbstractWorld) : Prop where
+  | mk {op : AbstractTradeOp}
+      (hTag : (match op with | .liquidate _ _ _ _ isTk _ => some isTk | _ => none) = liqMode)
+      (step : AbstractTradeOpStep op w w') : AbstractTradeTaggedStep liqMode w w'
 
 /-! ## 2. Layer-1 Refinement Theorems (Compiled Handlers ⊑ AbstractTradeStep) -/
 
@@ -127,20 +137,20 @@ variable {progId : Pubkey} {c : AccountDb} {w : AbstractWorld}
     `AbstractTradeOp.refreshLeg` under `AbsRel`. -/
 theorem compiled_op10_refines_abstract (hR : AbsRel progId c w) (hB : AgaveTxBounds c metas signers ix)
     (hRun : handleRefreshLeg ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId hCpi) = .ok () post) :
-    ∃ w', AbsRel progId (commitTx c metas signers post) w' ∧ AbstractTradeStep w w' := by
+    ∃ w', AbsRel progId (commitTx c metas signers post) w' ∧ AbstractTradeTaggedStep none w w' := by
   obtain ⟨kD, kM, kP, d, d', m, m', p, p', hR', hD, hM, hP, hMD, hPD, hK, hMD', hPD', hBuf, hBd⟩ :=
     refresh_commit_effect hR hB hRun
-  exact ⟨_, hR', .mk (.refreshLeg kD kM kP)
+  exact ⟨_, hR', .mk (op := .refreshLeg kD kM kP) rfl
     ⟨d, d', m, m', p, p', hD, hM, hP, hMD, hPD, hK, hMD', hPD', hBuf, hBd, rfl⟩⟩
 
 /-- **Op 11 Refinement (`Trade`)**: compiled `handleTrade` refines
     `AbstractTradeOp.trade` under `AbsRel`. -/
 theorem compiled_op11_refines_abstract (hR : AbsRel progId c w) (hB : AgaveTxBounds c metas signers ix)
     (hRun : handleTrade ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId hCpi) = .ok () post) :
-    ∃ w', AbsRel progId (commitTx c metas signers post) w' ∧ AbstractTradeStep w w' := by
+    ∃ w', AbsRel progId (commitTx c metas signers post) w' ∧ AbstractTradeTaggedStep none w w' := by
   obtain ⟨kD, kM, kL, kS, d, d', m, m', pL, pL', pS, pS', hR', hD, hM, hL, hS, hLD, hSD, hDP, hMP,
     hLD', hSD', hBuf, hBd⟩ := trade_commit_effect hR hB hRun
-  exact ⟨_, hR', .mk (.trade kD kM kL kS)
+  exact ⟨_, hR', .mk (op := .trade kD kM kL kS) rfl
     ⟨d, d', m, m', pL, pL', pS, pS', hD, hM, hL, hS, hLD, hSD, hDP, hMP, hLD', hSD', hBuf, hBd, rfl⟩⟩
 
 /-- **Op 12 Refinement (`Liquidate`)**: compiled `handleLiquidate` refines
@@ -149,10 +159,11 @@ theorem compiled_op12_refines_abstract (hR : AbsRel progId c w)
     (hVaultSpl : ∀ k d, w.dex k = some d → ∃ vBal, w.splBalances d.vaultPda = some vBal)
     (hB : AgaveTxBounds c metas signers ix) (hPol : CpiPolicyAgave progId hCpi)
     (hRun : handleLiquidate ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId hCpi) = .ok () post) :
-    ∃ w', AbsRel progId (commitTx c metas signers post) w' ∧ AbstractTradeStep w w' := by
+    ∃ w', AbsRel progId (commitTx c metas signers post) w' ∧
+      AbstractTradeTaggedStep (some (decide (liqIxMode ix = 1))) w w' := by
   obtain ⟨kD, kM, kV, kVa, fee, d, d', m, m', pV, pV', pfls', spl', hR',
     hD, hM, hV, hMD, hVD, hDV, hK, hMD', hVD', hP2, hSpl, hBD⟩ := liq_commit_effect hR hVaultSpl hB hPol hRun
-  exact ⟨_, hR', .mk (.liquidate kD kM kV kVa fee)
+  exact ⟨_, hR', .mk (op := .liquidate kD kM kV kVa (decide (liqIxMode ix = 1)) fee) rfl
     ⟨d, d', m, m', pV, pV', pfls', spl', hD, hM, hV, hMD, hVD, hDV, hK, hMD', hVD', hP2, hSpl, hBD, rfl⟩⟩
 
 /-- **Op 23 Refinement (`TradeWithMatcher`)**: compiled `handleTradeWithMatcher` refines
@@ -160,11 +171,11 @@ theorem compiled_op12_refines_abstract (hR : AbsRel progId c w)
 theorem compiled_op23_refines_abstract (hR : AbsRel progId c w)
     (hB : AgaveTxBounds c metas signers ix) (hPol : CpiPolicyAgave progId hCpi)
     (hRun : handleTradeWithMatcher ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId hCpi) = .ok () post) :
-    ∃ w', AbsRel progId (commitTx c metas signers post) w' ∧ AbstractTradeStep w w' := by
+    ∃ w', AbsRel progId (commitTx c metas signers post) w' ∧ AbstractTradeTaggedStep none w w' := by
   obtain ⟨kD, kT, kL, kC, mktUpds, d, d', pT, pT', pL, pL', spl', hR',
     hD, hT, hL, hTD, hLD, hCNone, hSplNe, hDP, hTD', hLD', hNd, hMkts⟩ :=
     matcher_commit_effect hR hB hPol hRun
-  exact ⟨_, hR', .mk (.tradeWithMatcher kD kT kL kC (mktUpds.map Prod.fst))
+  exact ⟨_, hR', .mk (op := .tradeWithMatcher kD kT kL kC (mktUpds.map Prod.fst)) rfl
     ⟨d, d', pT, pT', pL, pL', mktUpds, spl', hD, hT, hL, hTD, hLD, hCNone, hSplNe, hDP, hTD', hLD',
       rfl, hNd, hMkts, rfl⟩⟩
 
@@ -205,10 +216,18 @@ theorem compiled_trade_slice_refines (progId : Pubkey) (hCpi : VerifyCpiHandler)
     obtain ⟨vA, hvLk, hvSpl⟩ := hV k a ha hIs
     exact ⟨vA.splAmount.toNat, (hR.splRel _ _).mpr ⟨vA, hvLk, hvSpl, rfl⟩⟩
   cases hStep with
-  | op10 hB hRun => exact compiled_op10_refines_abstract hR hB hRun
-  | op11 hB hRun => exact compiled_op11_refines_abstract hR hB hRun
-  | op12 hV hB hPol hRun => exact compiled_op12_refines_abstract hR (liftV hV) hB hPol hRun
-  | op23 hB hPol hRun => exact compiled_op23_refines_abstract hR hB hPol hRun
+  | op10 hB hRun =>
+    obtain ⟨w', hR', ⟨_, hOp⟩⟩ := compiled_op10_refines_abstract hR hB hRun
+    exact ⟨w', hR', .mk _ hOp⟩
+  | op11 hB hRun =>
+    obtain ⟨w', hR', ⟨_, hOp⟩⟩ := compiled_op11_refines_abstract hR hB hRun
+    exact ⟨w', hR', .mk _ hOp⟩
+  | op12 hV hB hPol hRun =>
+    obtain ⟨w', hR', ⟨_, hOp⟩⟩ := compiled_op12_refines_abstract hR (liftV hV) hB hPol hRun
+    exact ⟨w', hR', .mk _ hOp⟩
+  | op23 hB hPol hRun =>
+    obtain ⟨w', hR', ⟨_, hOp⟩⟩ := compiled_op23_refines_abstract hR hB hPol hRun
+    exact ⟨w', hR', .mk _ hOp⟩
 
 end Percolator.Verify.AbstractCoreTradeOps
 
