@@ -561,9 +561,9 @@ import Percolator.Verify.TypedInsDelayedExitAuthExec
 import Percolator.Verify.TypedInsResolvedExitGenesis
 import Percolator.Verify.TypedInsResolvedExitWitness
 import Percolator.Verify.TypedVaultLpWdFlatRun
-import Percolator.Verify.TypedWinnerFrontedWitness
-import Percolator.Verify.TypedWinnerFrontedMultiLegWitness
-import Percolator.Verify.TypedWinnerFrontedMultiLegShortWitness
+import Percolator.Verify.AbstractWinnerFrontedWitness
+import Percolator.Verify.AbstractWinnerFrontedMultiLegWitness
+import Percolator.Verify.AbstractWinnerFrontedShortWitness
 import Percolator.Verify.TypedResolveWinnerClaim
 import Percolator.Verify.TypedResolveWinnerWitness
 import Percolator.Verify.TypedResolveWinnerGenesisWitness

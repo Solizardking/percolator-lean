@@ -223,9 +223,9 @@ import Percolator.Verify.TypedVaultQueueLiveWitness
 import Percolator.Verify.TypedVaultQueueNiWitness
 import Percolator.Verify.TypedWindDownFlatClaimantWitness
 import Percolator.Verify.TypedWindDownReachablePlan
-import Percolator.Verify.TypedWinnerFrontedWitness
-import Percolator.Verify.TypedWinnerFrontedMultiLegWitness
-import Percolator.Verify.TypedWinnerFrontedMultiLegShortWitness
+import Percolator.Verify.AbstractWinnerFrontedWitness
+import Percolator.Verify.AbstractWinnerFrontedMultiLegWitness
+import Percolator.Verify.AbstractWinnerFrontedShortWitness
 import Percolator.Verify.TypedWinnerPayoutWitness
 import Percolator.Verify.TypedResolveWinnerClaim
 import Percolator.Verify.TypedResolveWinnerWitness

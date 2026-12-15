@@ -1,27 +1,29 @@
-import Percolator.Verify.TypedWinnerFrontedMultiLegFixture
-import Percolator.Verify.TypedVaultLpOracleAmmHandler
+import Percolator.Verify.AbstractWinnerFrontedFixture
+import Percolator.Verify.TypedTradeCloseStep
 import LeanSVM.Verify.Hygiene
 
 /-!
 Shared single-pass post-CPI kernel checker (`op23PostCpiChecks` + `op23PostCpiChecks_elim`),
-CPI writeback frame (`cpiFrame_of_allowed_gen`), and `QuadFrame` helpers for Issue #168
-multi-leg witnesses (both long-taker and short-taker).
+CPI writeback frame (`cpiFrame_of_allowed_gen`), `QuadFrame` helpers, and parametric
+`SettledMatcherTailReady` + `sCore` readback builder for all 3 fronting-enabled witnesses
+(Issues #162 and #168).
 -/
 
 set_option autoImplicit false
 
-namespace Percolator.Verify.TypedWinnerFrontedMultiLegStepAux
+namespace Percolator.Verify.AbstractWinnerFrontedHarness
 
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.DoStep
-open LeanSVM.Verify.TxCommitFrame LeanSVM.Verify.WitnessAuto
+open LeanSVM.Verify.TxCommitFrame LeanSVM.Verify.WitnessAuto LeanSVM.Verify.HandlerAuto
 open Percolator Percolator.OracleAmmMatcher Percolator.Core Percolator.Core.Kernels
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedReduceOnlyMultiLegDispatch Percolator.Verify.TypedMatcherBatchLoop
 open Percolator.Verify.TypedTradeWire3 (QuadFrame)
-open Percolator.Verify.TypedWinnerFrontedOp23Helpers Percolator.Verify.TypedWinnerFrontedOp23
+open Percolator.Verify.TypedOp23SettledOracleAmmHyps
+open Percolator.Verify.AbstractWinnerFrontedOp23Core Percolator.Verify.AbstractWinnerFrontedSetup
+open Percolator.Verify.AbstractWinnerFrontedFixture
 
-/-- Single-pass boolean check for all post-CPI obligations (`mMcRet`, `mSetup_ok`, `mRead_ok`,
-    `mWrite_ok`, `mPtrs_eq`, `mTailVals`) so `OracleAmmMatcher.dispatch` is evaluated once. -/
+/-- Single-pass boolean check for all post-CPI obligations so `OracleAmmMatcher.dispatch` runs once. -/
 def op23PostCpiChecks (f : MatcherFront) (sC : SvmState) (px fq : UInt64) (side : UInt8)
     (longPtr shortPtr : Ptr) : Bool :=
   (sC.readU32 (f.mcData + AmmOff.magic) == MAGIC_MRET) &&
@@ -31,27 +33,22 @@ def op23PostCpiChecks (f : MatcherFront) (sC : SvmState) (px fq : UInt64) (side 
   (sC.readU64 (f.mcData + (AmmOff.quotesBase + 8)) == fq) &&
   decide (80 ≤ sC.stackSp.toNat) && decide (sC.stackSp.toNat ≤ STACK_MEM_HI.toNat) &&
   decide (f.ctxBuf.toNat + 40 ≤ STACK_MEM_HI.toNat) &&
-  decide (sC.stackSp.toNat ≤ f.ctxBuf.toNat) &&
-  (sC.slot == 100) &&
+  decide (sC.stackSp.toNat ≤ f.ctxBuf.toNat) && (sC.slot == 100) &&
   match matcherBackSetup f sC with
   | .err _ _ => false
   | .ok () sL =>
-    (sL.slot == sC.slot) &&
-    decide (sL.stackSp.toNat ≤ sC.stackSp.toNat) &&
+    (sL.slot == sC.slot) && decide (sL.stackSp.toNat ≤ sC.stackSp.toNat) &&
     decide (752 ≤ sL.stackSp.toNat) && decide (sL.stackSp.toNat ≤ STACK_MEM_HI.toNat) &&
     (sL.stackSp.toNat % 8 == 0) &&
     match matcherOfferRead f.ctxBuf 0 sL with
     | .err _ _ => false
     | .ok o _ =>
-      (o.mcData == f.mcData) && (o.k == 1) &&
-      (o.mode == 1) && (o.takerIsLong == side) &&
+      (o.mcData == f.mcData) && (o.k == 1) && (o.mode == 1) && (o.takerIsLong == side) &&
       (o.maxQty == fq) && (o.limitPrice == 0) &&
       decide (o.argsBuf.toNat + 40 ≤ sC.stackSp.toNat) &&
       (o.argsBuf == sC.stackSp - 40 - 40) &&
-      (f.dData == ACC_MEM_LO + 96) &&
-      (f.takerData == ACC_MEM_LO + 10568) &&
-      (f.lpData == ACC_MEM_LO + 32216) &&
-      (f.mcData == ACC_MEM_LO + 53864) &&
+      (f.dData == ACC_MEM_LO + 96) && (f.takerData == ACC_MEM_LO + 10568) &&
+      (f.lpData == ACC_MEM_LO + 32216) && (f.mcData == ACC_MEM_LO + 53864) &&
       (AccountView.dataPtr o.mkt == ACC_MEM_LO + 66056) &&
       (AccountView.keyPtr o.mkt == ACC_MEM_LO + 65976) &&
       (offerLongPfl f.takerData f.lpData o.mode o.takerIsLong == longPtr) &&
@@ -89,8 +86,7 @@ theorem cpiFrame_of_allowed_gen {c0 : Chain} {metas : List TxAccMeta} {sg : List
   have hPropEq : proposal = fun x =>
       if TypedVaultLpOracleAmmHandler.oracleAmmWriteAllowed sM.mem inv x then
         commitCpiCalleeWritable sM.mem inv cs' x
-      else sM.mem x :=
-    (Prod.mk.inj (hCall.symm.trans hCallEq)).2
+      else sM.mem x := (Prod.mk.inj (hCall.symm.trans hCallEq)).2
   intro x hx
   have hNotDirty : ¬ dirtyData b [⟨5, by decide⟩] x := (not_or.mp hx).2
   have hNotAllow : TypedVaultLpOracleAmmHandler.oracleAmmWriteAllowed sM.mem inv x = false := by
@@ -98,7 +94,6 @@ theorem cpiFrame_of_allowed_gen {c0 : Chain} {metas : List TxAccMeta} {sg : List
     rw [List.any_eq_false]
     intro info hMem hT
     simp only [Bool.and_eq_true, decide_eq_true_eq] at hT
-    dsimp only at hWrBounds
     have hAll := List.all_eq_true.mp hWrBounds info hMem
     change (!cpiMetaAllowsWrite sM.mem inv info ||
       (info.dataPtr == ACC_MEM_LO + 53864 && info.dataLen == 1856)) = true at hAll
@@ -149,13 +144,11 @@ theorem matcherOfferRead_state_eq {ctx i : UInt64} {s s' : SvmState} {o : Matche
   injection hr with _ hs'
   exact hs'.symm
 
-/-- Unpacks `op23PostCpiChecks` into all post-CPI proof obligations in O(1) without re-evaluating CPI. -/
+/-- Unpacks `op23PostCpiChecks` into all post-CPI proof obligations in O(1). -/
 theorem op23PostCpiChecks_elim {f : MatcherFront} {sC : SvmState} {px fq : UInt64} {side : UInt8}
     {longPtr shortPtr : Ptr}
     (h : op23PostCpiChecks f sC px fq side longPtr shortPtr = true) :
-    let sL := match matcherBackSetup f sC with | .ok _ s => s | .err _ s => s
-    let o := match matcherOfferRead f.ctxBuf 0 sL with | .ok o _ => o | .err _ _ => ⟨0,0,0,0,0,0,0,0,0,0⟩
-    let sK := match matcherOfferWrite o px fq sL with | .ok _ s => s | .err _ s => s
+    ∃ (sL : SvmState) (o : MatcherOffer) (sK : SvmState),
     (sC.readU32 (f.mcData + AmmOff.magic) = MAGIC_MRET ∧
      sC.readU32 (f.mcData + AmmOff.status) = 0 ∧
      sC.readU64 (f.mcData + AmmOff.seq) = f.reqSeq ∧
@@ -173,10 +166,8 @@ theorem op23PostCpiChecks_elim {f : MatcherFront} {sC : SvmState} {px fq : UInt6
      sL.slot = sC.slot ∧ o.mcData = f.mcData ∧ o.k = 1 ∧
      sL.stackSp.toNat ≤ sC.stackSp.toNat ∧
      752 ≤ sL.stackSp.toNat ∧ sL.stackSp.toNat ≤ STACK_MEM_HI.toNat ∧
-     sL.stackSp.toNat % 8 = 0 ∧
-     sC.stackSp.toNat ≤ f.ctxBuf.toNat ∧
-     o.argsBuf.toNat + 40 ≤ sC.stackSp.toNat ∧
-     o.argsBuf = sC.stackSp - 40 - 40 ∧
+     sL.stackSp.toNat % 8 = 0 ∧ sC.stackSp.toNat ≤ f.ctxBuf.toNat ∧
+     o.argsBuf.toNat + 40 ≤ sC.stackSp.toNat ∧ o.argsBuf = sC.stackSp - 40 - 40 ∧
      f.dData = ACC_MEM_LO + 96 ∧ AccountView.dataPtr o.mkt = ACC_MEM_LO + 66056 ∧
      offerLongPfl f.takerData f.lpData o.mode o.takerIsLong = longPtr ∧
      offerShortPfl f.takerData f.lpData o.mode o.takerIsLong = shortPtr ∧
@@ -210,13 +201,55 @@ theorem op23PostCpiChecks_elim {f : MatcherFront} {sC : SvmState} {px fq : UInt6
         exact Bool.noConfusion hRest3
       | ok u sK =>
         cases u
-        simp only [hR, hW]
-        exact ⟨⟨h1, h2, h3, h4, h5⟩, trivial, trivial, trivial,
+        exact ⟨sL, o, sK, ⟨h1, h2, h3, h4, h5⟩, rfl, hR, hW,
           ⟨h24, h25, h26, h27, h28, h18, h19, h20, h21⟩,
           ⟨h6, h7, h8, h11, h16, h17, h12, h13, h14, h15, h9, h22, h23, h24, h28, h30, h31, h10, h29⟩⟩
 
+/-- Generic `sCore` memory agreement with `sFast0` on any account span disjoint from matcherCtx slot 5. -/
+theorem coreMemEq_of_span {c0 : Chain} {ix : ByteArray} {sFast0 sM sC sL sK : SvmState}
+    {f : MatcherFront} (b : TxSlotBundle c0 fMetas23 [fOwnerWKey] ix fProgId 8)
+    (hSer : serializeTxWithCpi c0 fMetas23 [fOwnerWKey] ix fProgId fRealOracleAmmCpi = sFast0)
+    (hFront : matcherFront ACC_MEM_LO sFast0 = .ok f sM)
+    (hCpiFrame : MemStackOr sM sC (dirtyData b [⟨5, by decide⟩]))
+    (hSetupFrame : MemStackOr sC sL (fun _ => False))
+    (hWrFrame : MemBelowBoundOr STACK_MEM_HI.toNat sL sK (fun _ => False))
+    (hB5 : b.dataPtr 5 = ACC_MEM_LO + 53864)
+    (hSz5 : (b.acct ⟨5, by decide⟩).data.size = 1856)
+    {p : Ptr} {sz : UInt64} {x : Ptr}
+    (hHi : STACK_MEM_HI.toNat ≤ p.toNat)
+    (hOut : p.toNat + sz.toNat ≤ (ACC_MEM_LO + 53864).toNat ∨
+      (ACC_MEM_LO + 53864).toNat + 1856 + ABI.maxPermittedDataIncrease.toNat ≤ p.toNat)
+    (hx : inSpan p sz x) : sK.mem x = sFast0.mem x := by
+  have hFrontMem : MemStackOr sFast0 sM (fun _ => False) := by
+    have hW :=
+      (TypedVaultLpOracleAmmFront.matcherFront_wire b.hB (by decide) (hSer.symm ▸ hFront)).2.2.2.2.2.2.2.2.2.2.2.1
+    rw [hSer] at hW
+    exact fun y hy => hW y (Nat.le_of_not_lt fun hlt => hy (Or.inl hlt))
+  have hWrMem : MemStackOr sL sK (fun _ => False) := fun y hy =>
+    hWrFrame y (fun h => h.elim (fun hlt => hy (Or.inl hlt)) False.elim)
+  have hAll := (hFrontMem.weaken (fun _ h => False.elim h)).trans_same
+    (hCpiFrame.trans_same ((hSetupFrame.trans_same hWrMem).weaken (fun _ h => False.elim h)))
+  unfold inSpan at hx
+  refine hAll x ?_
+  intro h
+  rcases h with hlt | ⟨j, hj, _, hIn⟩
+  · omega
+  · have hj5 : j = ⟨5, by decide⟩ := Fin.ext (List.mem_singleton.mp hj)
+    subst hj5
+    unfold inSpanNat at hIn
+    rw [hB5, hSz5] at hIn
+    omega
+
+/-- Generic `ChainDataBounded` for a `mkChain 100 accts` given per-account data size bounds. -/
+theorem cdb_of_forall_mem {accts : List ChainAcct}
+    (h : ∀ a ∈ accts, a.data.size ≤ MAX_PERMITTED_DATA_LENGTH) :
+    ChainDataBounded (mkChain 100 accts) := by
+  intro k a ha
+  exact h a (List.mem_of_find?_eq_some ha)
+
 #print axioms op23PostCpiChecks_elim
 #print axioms cpiFrame_of_allowed_gen
-#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedWinnerFrontedMultiLegStepAux."
+#print axioms coreMemEq_of_span
+#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractWinnerFrontedHarness."
 
-end Percolator.Verify.TypedWinnerFrontedMultiLegStepAux
+end Percolator.Verify.AbstractWinnerFrontedHarness
