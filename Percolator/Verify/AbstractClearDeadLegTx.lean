@@ -289,7 +289,9 @@ theorem core_dispatch_clearDeadLeg_abstract_and_fresh {c : Chain} {w : AbstractW
        settleAndRefreshLeg (u.b.dataPtr 0) (u.b.dataPtr 1) (u.b.dataPtr 2) slotIdx curSlot true sClk = .ok sf sSettle ∧
        (sf > 0 → Op13ShortfallSiblingsFresh ACC_MEM_LO (u.b.slotPtr 1) (u.b.slotPtr 2)
          u.b.progIdPtr curSlot sSettle)) :=
-  ⟨compiled_op13_refines_abstract hR hB (core_dispatch_eq_clearDeadLeg hB hLen hOp hDisp),
+  ⟨let ⟨w', hR', .mk _ hS⟩ :=
+     compiled_op13_refines_abstract hR hB (core_dispatch_eq_clearDeadLeg hB hLen hOp hDisp)
+   ⟨w', hR', _, hS⟩,
    let ⟨u, sClk, sSettle, curSlot, slotIdx, sf, hClk, hi, _, hSettle, hFresh⟩ :=
      core_dispatch_clearDeadLeg_shortfall_siblings_fresh hB hLen hOp hDisp
    ⟨u, sClk, sSettle, curSlot, slotIdx, sf, hClk, hi, hSettle, fun h => (hFresh h).1⟩⟩
