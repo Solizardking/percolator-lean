@@ -494,6 +494,7 @@ import Percolator.Verify.TypedVaultLpRequestWitness
 import Percolator.Verify.TypedVaultLpPosPnlWitness
 import Percolator.Verify.TypedVaultLpOracleAmmWitness
 import Percolator.Verify.AbstractWinnerPayoutWitness
+import Percolator.Verify.AbstractWinnerPayoutGeneral
 import Percolator.Verify.TypedRewardOpenWitness
 import Percolator.Verify.AbstractClearDeadLegWitness
 import Percolator.Verify.AbstractLiqSameMktWitness

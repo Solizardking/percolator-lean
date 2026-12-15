@@ -208,6 +208,7 @@ import Percolator.Verify.AbstractWinnerFrontedWitness
 import Percolator.Verify.AbstractWinnerFrontedMultiLegWitness
 import Percolator.Verify.AbstractWinnerFrontedShortWitness
 import Percolator.Verify.AbstractWinnerPayoutWitness
+import Percolator.Verify.AbstractWinnerPayoutGeneral
 import Percolator.Verify.TypedResolveWinnerClaim
 import Percolator.Verify.TypedResolveWinnerGenesisWitness
 import Percolator.Verify.AbstractCoreProofDemo
