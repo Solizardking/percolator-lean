@@ -4,7 +4,7 @@ import Percolator.Verify.TypedGenesisReachable
 import LeanSVM.Verify.Hygiene
 namespace Percolator.Verify.AbstractToken2022Witness
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.AgaveAuto LeanSVM.Verify.FrameAuto Percolator TypedGenesisReachable
-open TypedChainComposition AbstractWorld AbstractCore21Helpers AbstractToken2022Chain Token2022InitFixture
+open TypedChainComposition AbstractToken2022Chain Token2022InitFixture
 def replaceAccount (c : Chain) (a : ChainAcct) : Chain :=
   { c with accts := fun k => if k = a.key then some a else c.accts k
            keysConsistent := fun k a' f => by
@@ -78,71 +78,6 @@ private theorem genesis_fixture : FixturePost genesisPost :=
   let ⟨_, r, p⟩ := test92_handleInitDex_committed_exists
   by unfold genesisPost resultState
      exact r ▸ p
-private theorem cpiFree_pre {α} {m : SolanaM α} (hf : CpiHandlerFree m) {c metas sg ix p hCpi} {a : α}
-    (h : m (serializeTxWithCpi c metas sg ix p hCpi) = .ok a (serializeTxWithCpi c metas sg ix p hCpi)) :
-    m (serializeTx c metas sg ix p) = .ok a (serializeTx c metas sg ix p) := hf defaultCpiHandler _ _ _ h
-private theorem initDex_slot1_owner {c metas signers ix pid hCpi post} (hB : AgaveTxBounds c metas signers ix)
-    (hPolA : CpiPolicyAgave pid hCpi) (hPolT : CpiPolicyAgaveToken2022 pid hCpi) (hNe : pid ≠ splToken2022ProgId)
-    (hRun : Core.SimpleOps.handleInitDex ACC_MEM_LO (serializeTxWithCpi c metas signers ix pid hCpi) = .ok () post)
-    {k : Pubkey} {a : ChainAcct} (hLt : 1 < metas.length) (hk : metas[1].key = k)
-    (hW : metaIsWritable metas k = true) (ha : (commitTx c metas signers post).accts k = some a) :
-    a.owner = (c.acctOrEmpty k).owner := by
-  obtain ⟨b, _, _, _, _, _, _, _, _, _, _, _, _, hM4, _, hMt⟩ := TypedSimpleSpecs.initDex_effect hB hPolA
-    (Or.inr ⟨hNe, TypedToken2022Guard.token2022NoOwnerEscalation_of_policy hPolT⟩)
-    (cpiFree_pre (TypedSimpleWire.cpiFree_unpack_initDex _)) hRun
-  have hOwn := commitTx_slot_owner c metas signers post (j := 1) hLt hk (b.tx.hNonDup 1 (b.allNonDup 1)) hW ha
-  have hO1 : WithinSlot b.tx 1 (AccountView.ownerPtr (b.tx.slotPtr 1)) 32 :=
-    slot_subspan (b.allNonDup 1) (by simp [slotSize, ABI.accOwnerOffset, ABI.maxPermittedDataIncrease])
-  have hV3 : WithinSlot b.tx 3 (AccountView.ownerPtr (b.tx.slotPtr 3)) 213 :=
-    slot_subspan (b.allNonDup 3) (by simp [slotSize, ABI.accOwnerOffset, ABI.maxPermittedDataIncrease])
-  have hD0 : WithinSlot b.tx 0 b.dexData Dex.size :=
-    slot_subspan (b.allNonDup 0) (by simp [slotSize, ABI.accDataOffset, ABI.maxPermittedDataIncrease, Dex.size])
-  have hEq := (hM4.trans hMt).readPubkey_disjoint (slot_spanValid hO1 (b.allNonDup 1)) fun x hx hW' => by
-    rcases hW' with (hL | hV) | hD
-    · have hS1 := (slot_spanValid (slot_subspan (b.allNonDup 1) (off := 0) (w := 88)
-        (by simp [slotSize, ABI.maxPermittedDataIncrease])) (b.allNonDup 1)).2
-      simp only [inSpan, AccountView.ownerPtr, ABI.accOwnerOffset, ABI.accLamportsOffset,
-        UInt64.add_zero, UInt64.toNat_add, UInt64.reduceToNat] at hx hL hS1
-      omega
-    · exact not_inSpan_of_spansDisjoint (slots_disjoint hO1 hV3 (by decide) (b.allNonDup 1) (b.allNonDup 3)) hV hx
-    · exact not_inSpan_of_spansDisjoint (slots_disjoint hO1 hD0 (by decide) (b.allNonDup 1) (b.allNonDup 0)) hD hx
-  have hKey : b.tx.key ⟨1, by decide⟩ = k := by
-    simpa [TxSlotBundle.key, TxSlotBundle.accMeta, List.getD_eq_getElem?_getD, hLt] using hk
-  exact hOwn.trans (hEq.trans ((ConstructiveChainAuto.slotFacts b.tx (k := 1) (by decide) (b.allNonDup 1)).owner.trans
-    (by rw [TxSlotBundle.acct, hKey])))
-theorem genesis_tierA_inv : Token2022TierAInv concreteTypedWorld.progId concreteTypedWorld.dexKey
-    mintKey concreteTypedWorld.vaultKey genesis := by
-  obtain ⟨dA, vA, hD, hDl, hVk, hBk, hV, hVi, hMint, hOwn, hDel, hBack, _, _⟩ := genesis_inv
-  have hQ : (dexOf dA).quoteMint = mintKey :=
-    hMint.symm.trans (acctOrEmpty_eq_of_lookup hV ▸ genesis_fixture.2.2.2.2.2.2.2.2.1)
-  have r0 := absRel2022_abstractOf2022 concreteTypedWorld.progId genesis
-  have hNoOther : ∀ k a, genesis.accts k = some a → a.owner = concreteTypedWorld.progId →
-      k = concreteTypedWorld.dexKey := fun k a ha hOwnA => by
-    by_cases hk : k = concreteTypedWorld.dexKey
-    · exact hk
-    · by_cases hv : k = concreteTypedWorld.vaultKey
-      · exact absurd ((Option.some.inj (hV.symm.trans (hv ▸ ha)) ▸ hOwnA).symm.trans
-          ((isCollateralTokenFor_2022_iff vA).mp hVi).1) (by decide)
-      · by_cases hp : k = payerKey
-        · exact absurd ((initDex_slot1_owner test92_bounds (token2022CpiHandler_satisfies_cpiPolicyAgave _)
-            (token2022CpiHandler_satisfies_cpiPolicyAgaveToken2022 _) (by decide)
-            (@result_state_run _ initial test92_handleInitDex_exists) (by decide) rfl (by decide)
-            (hp ▸ ha)).symm.trans hOwnA) (by decide)
-        · rw [genesis, commitTx_readOnly_eq _ _ _ _
-            (by simp [metaIsWritable, metas, Ne.symm hk, Ne.symm hv, Ne.symm hp])] at ha
-          obtain rfl := Option.some.inj ha
-          change (if k == concreteTypedWorld.dexKey then concreteTypedWorld.progId
-            else if k == mintKey then splToken2022ProgId else systemProgId) = concreteTypedWorld.progId at hOwnA
-          simp only [beq_iff_eq, hk, ↓reduceIte] at hOwnA
-          split at hOwnA
-          all_goals exact absurd hOwnA (by decide)
-  exact ⟨⟨fun k d hd => hNoOther k _ (r0.dexRel k d |>.mp hd).choose_spec.1 (r0.dexRel k d |>.mp hd).choose_spec.2.1.1,
-    ⟨dexOf dA, vA.splAmount.toNat, (r0.dexRel _ _).mpr ⟨dA, hD, hDl, rfl⟩, hBk,
-      hVk.symm ▸ (r0.t22Rel _ _).mpr ⟨vA, hV, hVi, rfl⟩, hBack, hQ, hVk⟩, fun k m hm => by
-      obtain ⟨a, ha, hIs, _⟩ := (r0.mktRel k m).mp hm
-      obtain rfl := hNoOther k a ha hIs.1
-      exact absurd ((Option.some.inj (ha.symm.trans hD) ▸ hIs.2.1).symm.trans hDl.2.1) (by decide)⟩,
-    ⟨vA, hV, hVi, hMint.trans hQ, hOwn, hDel⟩⟩
 private theorem replace_other (c : Chain) (a : ChainAcct) (k : Pubkey) (diff : k ≠ a.key) :
     (replaceAccount c a).acctOrEmpty k = c.acctOrEmpty k := by simp [replaceAccount, Chain.acctOrEmpty, diff]
 private theorem prepared_vault : prepared.acctOrEmpty concreteTypedWorld.vaultKey =
@@ -264,36 +199,47 @@ private theorem portfolio_executes : portfolioResult = .ok () portfolioPost := b
     (pf ▸ by decide +kernel) (by decide) (by decide)
   exact @result_state_run portfolioResult initial
     ⟨t, (dispatch_op IxOp.initPortfolio portfolio_bounds (by decide) (by decide)).trans run⟩
+private theorem portfolio_present :
+    ∀ k, thawed.accts k = none → metaIsWritable portfolioMetas k = false := fun k missing => by
+  by_cases same : k = portfolioKey
+  · subst k
+    cases missing.symm.trans (by
+      simp [thawed, prepared, replaceAccount, portfolioAccount,
+        show portfolioKey ≠ concreteTypedWorld.vaultKey by decide] : thawed.accts portfolioKey = some portfolioAccount)
+  · simp [metaIsWritable, portfolioMetas, Ne.symm same]
 /-- Concrete non-vacuity: real Test-92 genesis, System allocation, authorized thaw, and executed Core. -/
 theorem test92_genesis_thaw_core_witness :
     ∃ cN, cN = commitTx thawed portfolioMetas [freezeKey] portfolioPost ∧
       Token2022InitDexStep concreteTypedWorld chain [payerKey] mintKey payerKey genesis ∧
-      CompiledToken2022Step concreteTypedWorld genesis prepared ∧
-      CompiledToken2022Step concreteTypedWorld prepared thawed ∧
-      CompiledToken2022Step concreteTypedWorld thawed cN ∧
-      AbstractTrace (CompiledToken2022Step concreteTypedWorld) genesis cN ∧
+      Token2022ScopedStep concreteTypedWorld genesis prepared ∧
+      Token2022ScopedStep concreteTypedWorld prepared thawed ∧
+      Token2022ScopedStep concreteTypedWorld thawed cN ∧
+      Token2022ScopedTrace concreteTypedWorld genesis cN ∧
       (prepared.acctOrEmpty concreteTypedWorld.vaultKey).splState = 2 ∧
       (thawed.acctOrEmpty concreteTypedWorld.vaultKey).splState = 1 ∧
       Core.dispatch ACC_MEM_LO (serializeTxWithCpi thawed portfolioMetas [freezeKey] portfolioInstruction
         concreteTypedWorld.progId token2022CpiHandler) = .ok () portfolioPost ∧
-      Token2022TierAInv concreteTypedWorld.progId concreteTypedWorld.dexKey mintKey concreteTypedWorld.vaultKey cN := by
-  have allocStep : CompiledToken2022Step concreteTypedWorld genesis prepared :=
+      TypedToken2022GlobalInvAt concreteTypedWorld.progId concreteTypedWorld.vaultKey cN
+        concreteTypedWorld.dexKey ∧ concreteTypedWorld.Frozen genesis cN := by
+  have allocStep : Token2022ScopedStep concreteTypedWorld genesis prepared :=
     .foreign systemProgId (by decide) (by decide) preparation_runtime
-  have thawStep : CompiledToken2022Step concreteTypedWorld prepared thawed := .external thaw_scope
-  have coreStep : CompiledToken2022Step concreteTypedWorld thawed
+  have thawStep : Token2022ScopedStep concreteTypedWorld prepared thawed := .external thaw_scope
+  have handlerRun := (dispatch_op IxOp.initPortfolio portfolio_bounds (by decide) (by decide)).symm.trans
+    portfolio_executes
+  have pol := token2022CpiHandler_satisfies_cpiPolicyAgaveToken2022 concreteTypedWorld.progId
+  have coreStep : Token2022ScopedStep concreteTypedWorld thawed
       (commitTx thawed portfolioMetas [freezeKey] portfolioPost) :=
-    .corePfl .initPortfolio (Or.inl rfl) portfolioMetas [freezeKey] portfolioInstruction token2022CpiHandler
-      portfolioPost portfolio_bounds (token2022CpiHandler_satisfies_cpiPolicyAgaveToken2022 _) (fun k mis => by
-        by_cases same : k = portfolioKey
-        · cases (same ▸ mis).symm.trans (by simp [thawed, prepared, replaceAccount, portfolioAccount,
-            show portfolioKey ≠ concreteTypedWorld.vaultKey by decide] : thawed.accts _ = some portfolioAccount)
-        · simp [metaIsWritable, portfolioMetas, Ne.symm same]) portfolio_executes
-      ((dispatch_op IxOp.initPortfolio portfolio_bounds (by decide) (by decide)).symm.trans portfolio_executes)
-  have tr := AbstractTrace.step (.step (.step (.refl _) allocStep) thawStep) coreStep
+    .core .initPortfolio (by simp) portfolioMetas [freezeKey] portfolioInstruction token2022CpiHandler portfolioPost
+      portfolio_bounds pol portfolio_present portfolio_executes handlerRun
+  have tr : Token2022ScopedTrace concreteTypedWorld genesis
+      (commitTx thawed portfolioMetas [freezeKey] portfolioPost) :=
+    .initPortfolio ((Token2022ScopedTrace.step (.refl _) allocStep).external thaw_scope) portfolioMetas [freezeKey]
+      portfolioInstruction token2022CpiHandler portfolioPost portfolio_bounds pol portfolio_present
+      portfolio_executes handlerRun
   exact ⟨_, rfl, genesis_step, allocStep, thawStep, coreStep, tr,
     prepared_vault ▸ genesis_fixture.2.2.2.2.2.2.2.2.2.2.2.2.2,
     by simpa only [thawed, replaceAccount, Chain.acctOrEmpty, ↓reduceIte, ChainAcct.splState] using
       (thaw_fields (prepared.acctOrEmpty concreteTypedWorld.vaultKey)).2.1,
-    portfolio_executes, compiled_token2022_trace_tierA concreteTypedWorld mintKey genesis_tierA_inv tr⟩
+    portfolio_executes, token2022_trace_preserves_globalInv concreteTypedWorld tr genesis_inv⟩
 #eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractToken2022Witness."
 end Percolator.Verify.AbstractToken2022Witness
