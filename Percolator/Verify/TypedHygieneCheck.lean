@@ -119,7 +119,9 @@ import Percolator.Verify.TypedVaultWithdrawSpotSafety
 import Percolator.Verify.TypedVaultSpotAlignedSufficiency
 import Percolator.Verify.TypedVaultOpenDelayedFinal
 import Percolator.Verify.TypedToken2022Guard
-import Percolator.Verify.TypedToken2022Ops
+import Percolator.Verify.AbstractToken2022VaultBase
+import Percolator.Verify.AbstractToken2022VaultOps
+import Percolator.Verify.AbstractToken2022OpLiqFee
 import Percolator.Verify.TypedToken2022Vault
 import Percolator.Verify.AbstractToken2022Scope
 import Percolator.Verify.AbstractToken2022Simple
@@ -209,7 +211,8 @@ import Percolator.Verify.TypedOp23LpGrowWitness
 import Percolator.Verify.TypedOp23SettledCloseLongCor
 import Percolator.Verify.TypedOp23SettledCloseShortCor
 import Percolator.Verify.TypedOp23SettledWitness
-import Percolator.Verify.TypedOpenStepIndexedDelta
+import Percolator.Verify.AbstractOpenStepDelta
+import Percolator.Verify.AbstractOpenStepIndexedDelta
 import Percolator.Verify.TypedOracleFieldFrameFinal
 import Percolator.Verify.TypedResolveDebtWitness
 import Percolator.Verify.TypedRewardOpenWitnessFull

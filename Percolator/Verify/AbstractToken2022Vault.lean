@@ -1,10 +1,11 @@
 /-
   Percolator.Verify.AbstractToken2022Vault — Compiled Token-2022 preservation for all 7 vault
   transfer handlers (`depositCollateral`, `withdrawCollateral`, `depositInsurance`,
-  `withdrawInsurance`, `depositBuffer`, `withdrawBuffer`, `claimReward`) via `TypedToken2022Ops`.
+  `withdrawInsurance`, `depositBuffer`, `withdrawBuffer`, `claimReward`) via `AbstractToken2022VaultOps`.
 -/
 import Percolator.Verify.AbstractToken2022Simple
-import Percolator.Verify.TypedToken2022Ops
+import Percolator.Verify.AbstractToken2022VaultOps
+import Percolator.Verify.AbstractToken2022OpLiqFee
 import LeanSVM.Verify.Hygiene
 
 namespace Percolator.Verify.AbstractToken2022Vault
@@ -12,7 +13,7 @@ namespace Percolator.Verify.AbstractToken2022Vault
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.AgaveAuto
 open Percolator Percolator.Verify.TypedChainComposition
 open Percolator.Verify.TypedVaultSpecs Percolator.Verify.TypedToken2022Vault
-open Percolator.Verify.TypedToken2022Ops
+open Percolator.Verify.AbstractToken2022VaultBase Percolator.Verify.AbstractToken2022VaultOps Percolator.Verify.AbstractToken2022OpLiqFee
 open Percolator.Verify.TypedVaultWire (DirtyOK not_retired)
 open Percolator.Verify.AbstractToken2022Scope Percolator.Verify.AbstractToken2022Simple
 

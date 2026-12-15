@@ -123,7 +123,9 @@ import Percolator.Verify.TypedShareLedgerVaultWithdrawCommit
 import Percolator.Verify.TypedShareLedgerVaultWithdrawFinal
 import Percolator.Verify.TypedShareLedgerVaultTrace
 import Percolator.Verify.TypedToken2022Guard
-import Percolator.Verify.TypedToken2022Ops
+import Percolator.Verify.AbstractToken2022VaultBase
+import Percolator.Verify.AbstractToken2022VaultOps
+import Percolator.Verify.AbstractToken2022OpLiqFee
 import Percolator.Verify.TypedToken2022Vault
 import Percolator.Verify.AbstractToken2022Scope
 import Percolator.Verify.AbstractToken2022Simple
@@ -422,7 +424,8 @@ import Percolator.Verify.TypedOpenSettleHelpers
 import Percolator.Verify.TypedOpenStepClaimTx
 import Percolator.Verify.TypedOpenStepClearClaim
 import Percolator.Verify.TypedOpenStepDmpHelpers
-import Percolator.Verify.TypedOpenStepIndexedDelta
+import Percolator.Verify.AbstractOpenStepDelta
+import Percolator.Verify.AbstractOpenStepIndexedDelta
 import Percolator.Verify.TypedOpenStepLiqHelpers
 import Percolator.Verify.TypedOpenStepLiqPrefix
 import Percolator.Verify.TypedOpenStepLiqTail

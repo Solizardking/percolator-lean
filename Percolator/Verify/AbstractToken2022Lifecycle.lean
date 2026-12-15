@@ -4,7 +4,7 @@
 -/
 import Percolator.Verify.AbstractToken2022Simple
 import Percolator.Verify.TypedTradeWire1
-import Percolator.Verify.TypedToken2022Ops
+import Percolator.Verify.AbstractToken2022VaultOps
 import LeanSVM.Verify.Hygiene
 
 namespace Percolator.Verify.AbstractToken2022Lifecycle
