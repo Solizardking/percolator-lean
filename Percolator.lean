@@ -564,3 +564,8 @@ import Percolator.Verify.AbstractCore21TierA
 import Percolator.Verify.AbstractCompLpDemo
 import Percolator.Verify.AbstractComp6Demo
 import Percolator.Verify.AbstractBufferShortfall
+import Percolator.Verify.AbstractCompanionOco
+import Percolator.Verify.AbstractCompanionLimitRetrace
+import Percolator.Verify.AbstractCompanionEwmaCrank
+import Percolator.Verify.AbstractCompanionEwmaState
+import Percolator.Verify.AbstractCompanionMatchers

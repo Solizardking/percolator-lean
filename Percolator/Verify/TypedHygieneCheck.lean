@@ -33,7 +33,11 @@ import Percolator.Verify.TypedCensorshipBounds
 import Percolator.Verify.TypedFrozenAndGenesis
 import Percolator.Verify.TypedGeneralLiveness
 import Percolator.Verify.TypedGenesisReachable
-import Percolator.Verify.TypedCompanionStrengthened
+import Percolator.Verify.AbstractCompanionOco
+import Percolator.Verify.AbstractCompanionLimitRetrace
+import Percolator.Verify.AbstractCompanionEwmaCrank
+import Percolator.Verify.AbstractCompanionEwmaState
+import Percolator.Verify.AbstractCompanionMatchers
 import Percolator.Verify.TypedMultiMarketOutageExit
 import Percolator.Verify.TypedCoreExactRules
 import Percolator.Verify.TypedVaultAmmRewards
