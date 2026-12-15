@@ -205,11 +205,6 @@ import Percolator.Verify.AbstractOpenStepIndexedDelta
 import Percolator.Verify.AbstractOracleFieldFrameFinal
 import Percolator.Verify.AbstractRewardOpenWitnessFull
 import Percolator.Verify.AbstractResolveDebtWitness
-import Percolator.Verify.TypedRewardOpenWitnessFull
-import Percolator.Verify.TypedRewardSinkWitness
-import Percolator.Verify.TypedSameSlotPool
-import Percolator.Verify.TypedVaultLpNonVacuity
-import Percolator.Verify.TypedVaultLpWdFlatRun
 import Percolator.Verify.AbstractVaultQueueLiveWitness
 import Percolator.Verify.AbstractWindDownFlatWitness
 import Percolator.Verify.AbstractWinnerFrontedWitness
