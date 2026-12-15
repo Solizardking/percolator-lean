@@ -188,16 +188,15 @@ import Percolator.Verify.AbstractClearDeadLegWitness
 import Percolator.Verify.AbstractGenesisNonFlatExits
 import Percolator.Verify.TypedGovToIncApplyWitness
 import Percolator.Verify.TypedIncClaimWitness
-import Percolator.Verify.TypedIncSafetyWitness
+import Percolator.Verify.AbstractIncSafetyWitness
 import Percolator.Verify.TypedInsDelayedExitAuthExec
-import Percolator.Verify.TypedInsDelayedExitGenesis
-import Percolator.Verify.TypedBufDelayedExitGenesis
+import Percolator.Verify.AbstractPoolDelayedExitGenesis
 import Percolator.Verify.TypedBufDelayedExitWitness
 import Percolator.Verify.AbstractInsDelayedExitWitness
 import Percolator.Verify.TypedInsNoDilutionWitness
 import Percolator.Verify.TypedInsQueueNiWitness
 import Percolator.Verify.TypedInsResolvedExitGenesis
-import Percolator.Verify.TypedInsResolvedExitWitness
+import Percolator.Verify.AbstractInsResolvedExitWitness
 import Percolator.Verify.TypedLiqMode1Dispatch
 import Percolator.Verify.AbstractLiqSameMktWitness
 import Percolator.Verify.AbstractLiqSlotFeeBound
@@ -205,7 +204,7 @@ import Percolator.Verify.TypedLiveWinnerHaircut
 import Percolator.Verify.TypedLiveWinnerOpenSeq
 import Percolator.Verify.TypedMode4BothImDispatch
 import Percolator.Verify.TypedOp23CloseLongCor
-import Percolator.Verify.TypedOp23CloseShortCor
+import Percolator.Verify.AbstractOp23CloseShortCor
 import Percolator.Verify.TypedOp23LpGrowWitness
 import Percolator.Verify.TypedOp23SettledCloseLongCor
 import Percolator.Verify.TypedOp23SettledCloseShortCor
@@ -226,7 +225,7 @@ import Percolator.Verify.TypedWindDownReachablePlan
 import Percolator.Verify.AbstractWinnerFrontedWitness
 import Percolator.Verify.AbstractWinnerFrontedMultiLegWitness
 import Percolator.Verify.AbstractWinnerFrontedShortWitness
-import Percolator.Verify.TypedWinnerPayoutWitness
+import Percolator.Verify.AbstractWinnerPayoutWitness
 import Percolator.Verify.TypedResolveWinnerClaim
 import Percolator.Verify.TypedResolveWinnerWitness
 import Percolator.Verify.TypedResolveWinnerGenesisWitness

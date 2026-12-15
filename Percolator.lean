@@ -244,7 +244,7 @@ import Percolator.Verify.TypedOp23OracleAmmHyps
 import Percolator.Verify.TypedOp23OracleAmmBridge
 import Percolator.Verify.TypedOp23OracleAmmDispatch
 import Percolator.Verify.TypedOp23CloseLongCor
-import Percolator.Verify.TypedOp23CloseShortCor
+import Percolator.Verify.AbstractOp23CloseShortCor
 import Percolator.Verify.TypedSameSlotPool
 import Percolator.Verify.TypedSameSlotPoolInsCancel
 import Percolator.Verify.TypedSameSlotPoolInsCpi
@@ -504,7 +504,7 @@ import Percolator.Verify.TypedVaultLpPosPnlWitness
 import Percolator.Verify.TypedVaultLpOracleAmmWitness
 import Percolator.Verify.TypedLiveWinnerHaircut
 import Percolator.Verify.TypedLiveWinnerOpenSeq
-import Percolator.Verify.TypedWinnerPayoutWitness
+import Percolator.Verify.AbstractWinnerPayoutWitness
 import Percolator.Verify.TypedRewardOpenWitness
 import Percolator.Verify.AbstractClearDeadLegWitness
 import Percolator.Verify.TypedMode4BothImDispatch
@@ -534,10 +534,9 @@ import Percolator.Verify.TypedIncSafetyTrace
 
 import Percolator.Verify.TypedGovSafetyWitness
 
-import Percolator.Verify.TypedIncSafetyWitness
+import Percolator.Verify.AbstractIncSafetyWitness
 
-import Percolator.Verify.TypedInsDelayedExitGenesis
-import Percolator.Verify.TypedBufDelayedExitGenesis
+import Percolator.Verify.AbstractPoolDelayedExitGenesis
 import Percolator.Verify.TypedBufDelayedExitWitness
 
 import Percolator.Verify.AbstractInsDelayedExitWitness
@@ -559,7 +558,7 @@ import Percolator.Verify.TypedCertifiedIndex
 import Percolator.Verify.TypedGovToIncApplyWitness
 import Percolator.Verify.TypedInsDelayedExitAuthExec
 import Percolator.Verify.TypedInsResolvedExitGenesis
-import Percolator.Verify.TypedInsResolvedExitWitness
+import Percolator.Verify.AbstractInsResolvedExitWitness
 import Percolator.Verify.TypedVaultLpWdFlatRun
 import Percolator.Verify.AbstractWinnerFrontedWitness
 import Percolator.Verify.AbstractWinnerFrontedMultiLegWitness
