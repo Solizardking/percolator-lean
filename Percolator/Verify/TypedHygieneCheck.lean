@@ -439,6 +439,7 @@ private def parsePassedCounts (stdout : String) : Except String (Nat × Nat) := 
   let mut thmSum := 0
   for line in stdout.splitOn "\n" do
     let trimmed := line.trimAscii.toString
+    if trimmed.isEmpty then
       continue
     if !trimmed.startsWith passedPfx then
       throw s!"Unexpected hygiene audit output line: {trimmed}"
@@ -513,6 +514,7 @@ private def spawnAuditTask (prefixes : List String)
             countErr := countErr.orElse fun _ =>
               some s!"Shard line count mismatch: expected {pfxCount}, got {lineCount}"
           else if thmSum != expectedLoad then
+            countErr := countErr.orElse fun _ =>
               some s!"Shard theorem count mismatch: audited {thmSum} != expected {expectedLoad}"
           auditedTotal := auditedTotal + thmSum
         | .error msg =>
@@ -521,6 +523,7 @@ private def spawnAuditTask (prefixes : List String)
         firstErr := firstErr.orElse fun _ => some err
     if let some err := firstErr then
       let ok ← runSequentialAudit "Percolator.Verify."
+      if ok then
         logError m!"Sharded verify hygiene audit task failed: {err.toString}"
     else if let some msg := countErr then
       logError m!"Sharded verify hygiene audit verification failed: {msg}"
