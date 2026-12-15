@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedWindDownFlatWitnessFixture
+import Percolator.Verify.AbstractWindDownFlatFixture
 
 /-!
 # Concrete Non-Vacuity Witness: Open Leg + Flat `posPnl > 0` Claimant (Issue #146)
@@ -12,16 +12,16 @@ exact payout `+100` (`capital = 300`) and `GenesisBookInv` preservation.
 namespace Percolator.Verify.AbstractWindDownFlatWitness
 
 open LeanSVM.Verify LeanSVM.Verify.ChainLegSum Percolator Percolator.Core.Kernels.Specs
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedChainSums
-open Percolator.Verify.TypedGenesisNonFlatBacking Percolator.Verify.TypedPoolBucketBase
-open Percolator.Verify.TypedWindDownAndLiveness Percolator.Verify.TypedWindDownTrace Percolator.Verify.TypedOutageExit
-open Percolator.Verify.TypedWindDownComplete Percolator.Verify.TypedWindDownMulti Percolator.Verify.TypedGeneralLiveness
-open Percolator.Verify.TypedWindDownLosingLeg Percolator.Verify.TypedWindDownLosingComplete
-open Percolator.Verify.TypedWindDownClearClaim Percolator.Verify.TypedOiLeRawBase Percolator.Verify.TypedWindDownPlan
-open Percolator.Verify.TypedWindDownReachableAux Percolator.Verify.TypedWindDownBookBase
-open Percolator.Verify.TypedWindDownBookEntry Percolator.Verify.TypedMarketBookBase
-open Percolator.Verify.TypedMarketBookTrace Percolator.Verify.TypedWindDownGenesisBookAux
-open Percolator.Verify.TypedWindDownGenesisBook Percolator.Verify.TypedWindDownFlatWitnessFixture
+  Percolator.Verify.TypedChainComposition Percolator.Verify.TypedChainSums
+  Percolator.Verify.TypedGenesisNonFlatBacking Percolator.Verify.TypedPoolBucketBase
+  Percolator.Verify.TypedWindDownAndLiveness Percolator.Verify.TypedWindDownTrace Percolator.Verify.TypedOutageExit
+  Percolator.Verify.TypedWindDownComplete Percolator.Verify.TypedWindDownMulti Percolator.Verify.TypedGeneralLiveness
+  Percolator.Verify.TypedWindDownLosingLeg Percolator.Verify.TypedWindDownLosingComplete
+  Percolator.Verify.TypedWindDownClearClaim Percolator.Verify.TypedOiLeRawBase Percolator.Verify.TypedWindDownPlan
+  Percolator.Verify.TypedWindDownReachableAux Percolator.Verify.TypedWindDownBookBase
+  Percolator.Verify.TypedWindDownBookEntry Percolator.Verify.AbstractWindDownBookBase
+  Percolator.Verify.AbstractWindDownBookTrace Percolator.Verify.AbstractWindDownGenesisBookAux
+  Percolator.Verify.AbstractWindDownGenesisBook Percolator.Verify.AbstractWindDownFlatFixture
 
 private theorem wf_z0 {f : ChainAcct} (hE : ∀ j, j < 8 → j ≠ 0 → (legOf f j).active = 0) {j : Nat}
     (hj : j < 8) (ha : (legOf f j).active ≠ 0) : j = 0 := by

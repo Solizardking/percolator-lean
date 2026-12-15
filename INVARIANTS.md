@@ -76,7 +76,7 @@ in a state satisfying it. Matched deltas across all successful Core opcodes rema
   - Per-input `CursorScratchRuntimeObligations` (for the 11 cursor-scratch targets) and direct-ABI `AbiRuntimeObligations` (for `EvilMatcher`).
   - Canonical stack relocation (`StackSpAccAgreement` bridging `STACK_MEM_HI` `serializeTxWithCpi` to relocated `initSp` `serializeTxWithCpiSp`).
   - `VaultScopedTrace` seed-domain coverage on outflow opcodes `7, 9, 12, 21, 25`.
-  - Initial wind-down [`BookMarginFits`](Percolator/Verify/TypedWindDownDynProbe.lean#L51) premise on [`winddown_composed_exit_from_genesis_book`](Percolator/Verify/TypedWindDownGenesisFull.lean#L61).
+  - Initial wind-down [`BookMarginFits`](Percolator/Verify/AbstractWindDownDynProbe.lean#L49) premise on [`winddown_composed_exit_from_genesis_book`](Percolator/Verify/AbstractWindDownGenesisFull.lean#L47).
   - Agave loader / interpreter / JIT external execution TCB outside `ProgramMachine` and `TypedWorld`.
   - Operational deployment facts (on-chain ELF byte matching, loader upgrade-authority freeze/burn, quote-mint freeze / Token-2022 policy).
   - Arbitrary compositional 6-program security across Core, Vault, Insurance, Reward, Oracle, and Matcher (tracked by `#171`).
@@ -152,7 +152,7 @@ The `Op 14/10/13/16/17` steps take no signer. The exit witnesses assume block in
   [Two-market exit (`multiMarket_withdraw_stale_sibling_ok`)](Percolator/Verify/TypedMultiMarketOutageExit.lean#L850)
 - The separate wind-down reachability theorem starts with a Dex and reaches `Op 14` on an empty market.
   [Wind-down reachability (`dex_to_windDown_reachable`)](Percolator/Verify/TypedWindDownTrace.lean#L1339)
-- The composed genesis-to-exit wind-down theorem [`winddown_composed_exit_from_genesis_book`](Percolator/Verify/TypedWindDownGenesisFull.lean#L61) drains open legs across non-losing, solvent-losing, and bankrupt classes and resolves/claims flat claimants, conditioned on `CleanGenesis`, `InitDexStep`, `VaultScopedTrace`, `ChainDataBounded`, `STATUS_WINDDOWN`, and an initial single-state [`BookMarginFits`](Percolator/Verify/TypedWindDownDynProbe.lean#L51) premise (ensuring `u64` margin sums fit on portfolios with open legs on that market, rather than claiming unconditional exit across arbitrary margin overflows).
+- The composed genesis-to-exit wind-down theorem [`winddown_composed_exit_from_genesis_book`](Percolator/Verify/AbstractWindDownGenesisFull.lean#L47) drains open legs across non-losing, solvent-losing, and bankrupt classes and resolves/claims flat claimants, conditioned on `CleanGenesis`, `InitDexStep`, `VaultScopedTrace`, `ChainDataBounded`, `STATUS_WINDDOWN`, and an initial single-state [`BookMarginFits`](Percolator/Verify/AbstractWindDownDynProbe.lean#L49) premise (ensuring `u64` margin sums fit on portfolios with open legs on that market, rather than claiming unconditional exit across arbitrary margin overflows).
 
 LiteSVM covers exit cases in `boring_45`–`boring_49`, `boring_55`, and `boring_57`.
 
