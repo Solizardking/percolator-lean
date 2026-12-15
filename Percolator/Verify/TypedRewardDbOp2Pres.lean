@@ -8,8 +8,9 @@ namespace Percolator.Verify.TypedRewardDbOp2Pres
 
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator Percolator.RewardModule
-open Percolator.Verify.TypedRewardAccountDbTrace
-open Percolator.Verify.TypedRewardAccountDbComplete
+open Percolator.Verify.AbstractRewardAccountDb Percolator.Verify.AbstractRewardAccountReadback
+open Percolator.Verify.AbstractRewardAccountTrace
+open Percolator.Verify.AbstractRewardAccountComplete
 open Percolator.Verify.TypedRewardDbFrame
 open Percolator.Verify.TypedRewardDbOp2Obs
 open Percolator.Verify.TypedRewardDbOp2Frame
@@ -259,7 +260,7 @@ theorem op2 {a e r : Pubkey} {L : RewardDbLayout} {c d : AccountDb} {t : RewardD
       simpa only [RewardDbLayout.bid, dbWord, dbPubkey, dbByte, (hSetSame p hp).1, fr.owner]
         using inv.epochs.settled p hp
   exact ⟨hAcc, hRec, hEps,
-    TypedRewardAccountDbOpPres.custody_rebuild inv.custody L.activeEpoch?
+    AbstractRewardAccountOpStart.custody_rebuild inv.custody L.activeEpoch?
       (if r ∈ L.activeReceipts then L.activeReceipts else r :: L.activeReceipts)
       L.settledEpochs (fr.owner _) (fun off _ => by rw [hCfg]) (fun off _ => by rw [hQ])
       (op2_target_frozen inv fr obs act)⟩

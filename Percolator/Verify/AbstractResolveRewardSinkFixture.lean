@@ -12,7 +12,8 @@ namespace Percolator.Verify.AbstractResolveRewardSinkFixture
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open LeanSVM.Verify.WitnessAuto LeanSVM.Verify.CpiInvokeAuto
 open Percolator Percolator.RewardModule
-open Percolator.Verify.TypedRewardAccountDbTrace Percolator.Verify.TypedRewardAccountDbComplete
+open Percolator.Verify.AbstractRewardAccountDb Percolator.Verify.AbstractRewardAccountReadback
+open Percolator.Verify.AbstractRewardAccountTrace Percolator.Verify.AbstractRewardAccountComplete
 open Percolator.Verify.TypedRewardSinkPre Percolator.Verify.AbstractCpiWitnessKit
 open Percolator.Verify.TypedRewardSettleAndTrace (GeoS)
 

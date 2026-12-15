@@ -10,7 +10,8 @@ namespace Percolator.Verify.AbstractRewardOpenWitnessStart
 
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator Percolator.Core Percolator.RewardModule
-open Percolator.Verify.TypedRewardAccountDbTrace Percolator.Verify.TypedRewardAccountDbComplete
+open Percolator.Verify.AbstractRewardAccountDb Percolator.Verify.AbstractRewardAccountReadback
+open Percolator.Verify.AbstractRewardAccountTrace Percolator.Verify.AbstractRewardAccountComplete
 open Percolator.Verify.TypedRewardDbFrame
 open Percolator.Verify.AbstractRewardOpenDefs Percolator.Verify.AbstractRewardOpenForeign
 open Percolator.Verify.AbstractRewardOpenOp1Slots Percolator.Verify.AbstractRewardOpenOp1Mask

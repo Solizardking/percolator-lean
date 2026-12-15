@@ -9,9 +9,12 @@ namespace Percolator.Verify.TypedRewardDbOp1Pres
 
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator Percolator.RewardModule
-open Percolator.Verify.TypedRewardAccountDbTrace
-open Percolator.Verify.TypedRewardAccountDbComplete
-open Percolator.Verify.TypedRewardAccountDbOpPres
+open Percolator.Verify.AbstractRewardAccountDb Percolator.Verify.AbstractRewardAccountReadback
+open Percolator.Verify.AbstractRewardAccountTrace
+open Percolator.Verify.AbstractRewardAccountComplete
+open Percolator.Verify.AbstractRewardAccountOpStart Percolator.Verify.AbstractRewardAccountOpBid
+open Percolator.Verify.AbstractRewardAccountOpSettle Percolator.Verify.AbstractRewardAccountOpClaim
+open Percolator.Verify.AbstractRewardAccountVerifiedTrace Percolator.Verify.AbstractRewardAccountLiveness
 open Percolator.Verify.TypedRewardDbFrame
 open Percolator.Verify.TypedRewardDbOp1Exec
 
@@ -199,7 +202,7 @@ theorem op1_preserves_of_pull {a e : Pubkey} {L : RewardDbLayout} {c d : Account
           using inv.epochs.settled p hp,
       inv.epochs.settledDistinct⟩
   exact ⟨hAcc, hRec, hEpBind,
-    TypedRewardAccountDbOpPres.custody_rebuild inv.custody (some e) [] L.settledEpochs (hOwnAll L.targetEscrowKey)
+    AbstractRewardAccountOpStart.custody_rebuild inv.custody (some e) [] L.settledEpochs (hOwnAll L.targetEscrowKey)
       (fun off ho => hCfg off (Or.inl ho)) (hVault _ (Or.inl rfl)) (hVault _ (Or.inr rfl))⟩
 
 private theorem op1_cfg_frozen {a e : Pubkey} {L : RewardDbLayout} {c d : AccountDb}

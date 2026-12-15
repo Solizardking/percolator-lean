@@ -9,9 +9,12 @@ open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.CPI
 open LeanSVM.Verify.DoStep LeanSVM.Verify.TxForward LeanSVM.Verify.SvmPeel
 open LeanSVM.Verify.CpiInvokeAuto
 open Percolator Percolator.RewardModule
-open Percolator.Verify.TypedRewardAccountDbTrace
-open Percolator.Verify.TypedRewardAccountDbComplete
-open Percolator.Verify.TypedRewardAccountDbOpPres
+open Percolator.Verify.AbstractRewardAccountDb Percolator.Verify.AbstractRewardAccountReadback
+open Percolator.Verify.AbstractRewardAccountTrace
+open Percolator.Verify.AbstractRewardAccountComplete
+open Percolator.Verify.AbstractRewardAccountOpStart Percolator.Verify.AbstractRewardAccountOpBid
+open Percolator.Verify.AbstractRewardAccountOpSettle Percolator.Verify.AbstractRewardAccountOpClaim
+open Percolator.Verify.AbstractRewardAccountVerifiedTrace Percolator.Verify.AbstractRewardAccountLiveness
 open Percolator.Verify.TypedRewardTraceInv
 open Percolator.Verify.TypedRewardCompiledTrace
 open Percolator.Verify.TypedRewardFullTrace

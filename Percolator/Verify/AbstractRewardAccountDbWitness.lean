@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedRewardAccountDbComplete
+import Percolator.Verify.AbstractRewardAccountComplete
 import LeanSVM.Verify.WitnessAuto
 
 /-!
@@ -12,8 +12,9 @@ preserving `CompleteRewardDbInv`.
 namespace Percolator.Verify.AbstractRewardAccountDbWitness
 
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.WitnessAuto
-open Percolator Percolator.RewardModule Percolator.Verify.TypedRewardAccountDbTrace
-open Percolator.Verify.TypedRewardAccountDbComplete
+open Percolator Percolator.RewardModule
+open Percolator.Verify.AbstractRewardAccountDb Percolator.Verify.AbstractRewardAccountReadback
+open Percolator.Verify.AbstractRewardAccountTrace Percolator.Verify.AbstractRewardAccountComplete
 
 deriving instance DecidableEq for ChainAcct
 

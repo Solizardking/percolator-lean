@@ -12,7 +12,8 @@ namespace Percolator.Verify.AbstractRewardOpenStrip
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.CPI
 open LeanSVM.Verify.LinkedCpiAuto
 open Percolator Percolator.RewardModule
-open Percolator.Verify.TypedRewardAccountDbTrace
+open Percolator.Verify.AbstractRewardAccountDb Percolator.Verify.AbstractRewardAccountReadback
+open Percolator.Verify.AbstractRewardAccountTrace
 open Percolator.Verify.AbstractRewardOpenDefs
 
 /-- Rewrite `cpiHandler` and `linkedCalleeProgs` on a `SvmState`. -/

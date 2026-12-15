@@ -33,8 +33,9 @@ namespace Percolator.Verify.AbstractRewardOpenWitnessFull
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator Percolator.Core Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.RewardModule Percolator.Verify.TypedChainComposition
-open Percolator.Verify.TypedRewardAccountDbTrace
-open Percolator.Verify.TypedRewardAccountDbComplete
+open Percolator.Verify.AbstractRewardAccountDb Percolator.Verify.AbstractRewardAccountReadback
+open Percolator.Verify.AbstractRewardAccountTrace
+open Percolator.Verify.AbstractRewardAccountComplete
 open Percolator.Verify.AbstractRewardOpenDefs
 open Percolator.Verify.AbstractRewardOpenTrace
 open Percolator.Verify.AbstractRewardOpenWitnessData

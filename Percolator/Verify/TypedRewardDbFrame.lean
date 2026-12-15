@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedRewardAccountDbOpPres
+import Percolator.Verify.AbstractRewardAccountLiveness
 
 /-!
 Persistent account-database write masks, `Frame` lifting from `commitTx`, opcode effect predicates
@@ -8,13 +8,15 @@ namespace Percolator.Verify.TypedRewardDbFrame
 
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator Percolator.RewardModule
-open Percolator.Verify.TypedRewardAccountDbTrace
-open Percolator.Verify.TypedRewardAccountDbComplete
-open Percolator.Verify.TypedRewardAccountDbOpPres
+open Percolator.Verify.AbstractRewardAccountDb Percolator.Verify.AbstractRewardAccountReadback
+open Percolator.Verify.AbstractRewardAccountTrace Percolator.Verify.AbstractRewardAccountComplete
+open Percolator.Verify.AbstractRewardAccountOpStart Percolator.Verify.AbstractRewardAccountOpBid
+open Percolator.Verify.AbstractRewardAccountOpSettle Percolator.Verify.AbstractRewardAccountOpClaim
+open Percolator.Verify.AbstractRewardAccountVerifiedTrace Percolator.Verify.AbstractRewardAccountLiveness
 open Percolator.Verify.TypedRewardTraceInv
 open Percolator.Verify.TypedRewardCompiledTrace
 open Percolator.Verify.TypedRewardFullTrace
-open Percolator.Verify.TypedRewardAccountDbLiveness (settlementBurnMem)
+open Percolator.Verify.AbstractRewardAccountCpiInputs (settlementBurnMem)
 
 abbrev V (t : RewardDbTxn) (c : AccountDb) (j : Nat) : AccountView :=
   accPtr ACC_MEM_LO (txAccSpecs c t.metas t.signers) j

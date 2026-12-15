@@ -10,7 +10,8 @@ namespace Percolator.Verify.AbstractRewardOpenCpiEq2
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.SplTokenSpecs
 open LeanSVM.Verify.LinkedCpiAuto LeanSVM.Verify.CpiStaging LeanSVM.Verify.SymExec
 open Percolator Percolator.RewardModule
-open Percolator.Verify.TypedRewardAccountDbTrace Percolator.Verify.TypedRewardCompiledTrace
+open Percolator.Verify.AbstractRewardAccountDb Percolator.Verify.AbstractRewardAccountReadback
+open Percolator.Verify.AbstractRewardAccountTrace Percolator.Verify.TypedRewardCompiledTrace
 open Percolator.Verify.TypedRewardTraceInv Percolator.Verify.TypedRewardDbFrame
 open Percolator.Verify.TypedRewardDbSlotHelpers Percolator.Verify.TypedRewardDbEntry
 open Percolator.Verify.TypedRewardFullTrace

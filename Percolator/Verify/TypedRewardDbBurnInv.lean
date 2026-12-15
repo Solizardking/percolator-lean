@@ -11,8 +11,9 @@ open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.CPI
 open LeanSVM.Verify.DoStep LeanSVM.Verify.TxForward LeanSVM.Verify.SvmPeel
 open LeanSVM.Verify.CpiInvokeAuto
 open Percolator Percolator.RewardModule
-open Percolator.Verify.TypedRewardAccountDbClosureFinal
-open Percolator.Verify.TypedRewardAccountDbLiveness (settlementBurnMem)
+open Percolator.Verify.AbstractRewardAccountNativePost Percolator.Verify.AbstractRewardAccountBurnSettle
+open Percolator.Verify.AbstractRewardAccountNativeStage Percolator.Verify.AbstractRewardAccountNativeSettle
+open Percolator.Verify.AbstractRewardAccountCpiInputs (settlementBurnMem)
 open Percolator.Verify.TypedRewardDbFrame
 
 private theorem settlementBurnMem_outside {mem : UInt64 → UInt8} {src mint : CpiAccountInfo}

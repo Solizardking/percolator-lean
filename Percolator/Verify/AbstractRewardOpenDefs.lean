@@ -1,5 +1,5 @@
 import Percolator.Core.Dispatch
-import Percolator.Verify.TypedRewardAccountDbComplete
+import Percolator.Verify.AbstractRewardAccountComplete
 import Percolator.Verify.TypedRewardDbFrame
 
 /-!
@@ -16,8 +16,8 @@ namespace Percolator.Verify.AbstractRewardOpenDefs
 
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator Percolator.RewardModule
-open Percolator.Verify.TypedRewardAccountDbTrace
-open Percolator.Verify.TypedRewardAccountDbComplete
+open Percolator.Verify.AbstractRewardAccountDb Percolator.Verify.AbstractRewardAccountReadback
+open Percolator.Verify.AbstractRewardAccountTrace Percolator.Verify.AbstractRewardAccountComplete
 open Percolator.Verify.TypedRewardDbFrame
 
 /-- Linked CPI handler routing `coreProgId` invocations to compiled `Percolator.Core.dispatch`

@@ -16,7 +16,8 @@ open Percolator Percolator.Core Percolator.Core.Kernels Percolator.Core.Kernels.
 open Percolator.RewardModule Percolator.Verify.TypedChainComposition
 open Percolator.Verify.TypedTradeChainHelpers Percolator.Verify.TypedTradeOpenCore
 open Percolator.Verify.TypedTradeOpenChain Percolator.Verify.TypedWinnerPayoutBytes
-open Percolator.Verify.TypedRewardAccountDbTrace Percolator.Verify.TypedRewardAccountDbComplete
+open Percolator.Verify.AbstractRewardAccountDb Percolator.Verify.AbstractRewardAccountReadback
+open Percolator.Verify.AbstractRewardAccountTrace Percolator.Verify.AbstractRewardAccountComplete
 open Percolator.Verify.AbstractRewardOpenDefs
 open Percolator.Verify.AbstractRewardOpenForeign
 open Percolator.Verify.AbstractRewardOpenWitnessData

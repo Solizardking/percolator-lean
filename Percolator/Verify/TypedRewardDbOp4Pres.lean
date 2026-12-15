@@ -8,8 +8,9 @@ namespace Percolator.Verify.TypedRewardDbOp4Pres
 
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator Percolator.RewardModule
-open Percolator.Verify.TypedRewardAccountDbTrace
-open Percolator.Verify.TypedRewardAccountDbComplete
+open Percolator.Verify.AbstractRewardAccountDb Percolator.Verify.AbstractRewardAccountReadback
+open Percolator.Verify.AbstractRewardAccountTrace
+open Percolator.Verify.AbstractRewardAccountComplete
 open Percolator.Verify.TypedRewardDbFrame
 open Percolator.Verify.TypedRewardDbOp4Exec
 open Percolator.Verify.TypedRewardDbOp4Frame
@@ -145,7 +146,7 @@ theorem op4 {a e r : Pubkey} {L : RewardDbLayout} {c d : AccountDb} {t : RewardD
             exact hSp.2.2.2
         · exact hRowEp row (List.mem_append_right b h3)
   exact ⟨hAcc, hRec, hEps,
-    TypedRewardAccountDbOpPres.custody_rebuild inv.custody L.activeEpoch? L.activeReceipts
+    AbstractRewardAccountOpStart.custody_rebuild inv.custody L.activeEpoch? L.activeReceipts
       (b ++ (e, p ++ q) :: f) (fr.owner _)
       (fun off ho => op4_cfg_frozen inv fr sp off (Or.inl (by omega)))
       (op4_vault_frozen inv fr sp (Or.inl rfl))

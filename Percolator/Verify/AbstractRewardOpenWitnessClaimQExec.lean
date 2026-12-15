@@ -12,7 +12,8 @@ namespace Percolator.Verify.AbstractRewardOpenWitnessClaimQExec
 
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator Percolator.RewardModule
-open Percolator.Verify.TypedRewardAccountDbTrace Percolator.Verify.TypedRewardAccountDbComplete
+open Percolator.Verify.AbstractRewardAccountDb Percolator.Verify.AbstractRewardAccountReadback
+open Percolator.Verify.AbstractRewardAccountTrace Percolator.Verify.AbstractRewardAccountComplete
 open Percolator.Verify.TypedRewardDbFrame
 open Percolator.Verify.TypedRewardTraceInv Percolator.Verify.TypedRewardClaimTail
 open Percolator.Verify.TypedRewardClaimExists Percolator.Verify.TypedRewardCompiledTrace

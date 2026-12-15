@@ -198,11 +198,12 @@ end ResolveWinnerWitness
 section RewardSinkWitness
 
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.WitnessAuto Percolator Percolator.RewardModule
-open Percolator.Verify.TypedRewardAccountDbTrace Percolator.Verify.TypedRewardAccountDbComplete
-open Percolator.Verify.TypedRewardAccountDbClosureFinal Percolator.Verify.TypedRewardTraceInv
-open Percolator.Verify.TypedRewardClaimExists Percolator.Verify.TypedRewardAccountDbOpPres
-open Percolator.Verify.TypedRewardSettleAndTrace Percolator.Verify.AbstractResolveRewardReachable
-open Percolator.Verify.AbstractResolveRewardSinkFixture Percolator.Verify.AbstractCpiWitnessKit
+open Percolator.Verify.AbstractRewardAccountTrace Percolator.Verify.AbstractRewardAccountComplete
+open Percolator.Verify.AbstractRewardAccountVerifiedTrace Percolator.Verify.TypedRewardTraceInv
+open Percolator.Verify.AbstractRewardAccountLiveness Percolator.Verify.AbstractRewardAccountNativePost
+open Percolator.Verify.AbstractRewardAccountBurnSettle Percolator.Verify.TypedRewardSettleAndTrace
+open Percolator.Verify.AbstractResolveRewardReachable Percolator.Verify.AbstractResolveRewardSinkFixture
+open Percolator.Verify.AbstractCpiWitnessKit
 
 local notation "vCfg" => AccountView.dataPtr (wView wCfgKey)
 local notation "vEp" => AccountView.dataPtr (wView wEpKey)
