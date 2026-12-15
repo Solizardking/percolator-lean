@@ -167,7 +167,6 @@ import Percolator.Verify.TypedLiqPositiveFixture
 import Percolator.Verify.TypedLiqLiveSelected
 import Percolator.Verify.AbstractLiqLiveWitness
 import Percolator.Verify.TypedAuthenticPoolWitness
-import Percolator.Verify.TypedBalancedHaircutWitness
 import Percolator.Verify.TypedCertifiedCore
 import Percolator.Verify.TypedCertifiedElfNonVacuity
 import Percolator.Verify.TypedCertifiedEvilMatcher
@@ -191,14 +190,10 @@ import Percolator.Verify.TypedInsDelayedExitAuthExec
 import Percolator.Verify.AbstractPoolDelayedExitGenesis
 import Percolator.Verify.TypedBufDelayedExitWitness
 import Percolator.Verify.AbstractInsDelayedExitWitness
-import Percolator.Verify.TypedInsNoDilutionWitness
-import Percolator.Verify.TypedInsQueueNiWitness
 import Percolator.Verify.AbstractInsResolvedExitWitness
 import Percolator.Verify.TypedLiqMode1Dispatch
 import Percolator.Verify.AbstractLiqSameMktWitness
 import Percolator.Verify.AbstractLiqSlotFeeBound
-import Percolator.Verify.TypedLiveWinnerHaircut
-import Percolator.Verify.TypedMode4BothImDispatch
 import Percolator.Verify.TypedOp23CloseLongCor
 import Percolator.Verify.AbstractOp23CloseShortCor
 import Percolator.Verify.TypedOp23LpGrowWitness
@@ -216,7 +211,6 @@ import Percolator.Verify.TypedVaultLpWdFlatRun
 import Percolator.Verify.AbstractVaultQueueLiveWitness
 import Percolator.Verify.TypedVaultQueueNiWitness
 import Percolator.Verify.AbstractWindDownFlatWitness
-import Percolator.Verify.TypedWindDownReachablePlan
 import Percolator.Verify.AbstractWinnerFrontedWitness
 import Percolator.Verify.AbstractWinnerFrontedMultiLegWitness
 import Percolator.Verify.AbstractWinnerFrontedShortWitness
@@ -237,6 +231,10 @@ import Percolator.Verify.AbstractInsSlippageAndNoSat
 import Percolator.Verify.AbstractLiveWinnerOpenSeq
 import Percolator.Verify.AbstractResolveAndRewardWitnesses
 import Percolator.Verify.AbstractInsAndVaultDelayedExit
+import Percolator.Verify.AbstractLiveWinnerHaircut
+import Percolator.Verify.AbstractInsPoolWitnesses
+import Percolator.Verify.AbstractMode4BothImDispatch
+import Percolator.Verify.AbstractWindDownReachablePlan
 
 /-!
 # Typed Core proof hygiene

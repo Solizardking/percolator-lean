@@ -3,16 +3,12 @@ import Percolator.Verify.TypedMode4FlipWitness
 
 /-!
 Top-level Issue #159 verification leaf:
-- `TypedMode4BothIm`: `tradeNettedCore_bothIm` and `tradeNettedCore_flip_or_grow_im`
-- `TypedMode4BothImOp11`: `tradeDispatch_bothIm`, `handleTrade_bothIm`, `dispatch_op11_bothIm`
-- `TypedMode4BothImOp23`: `writeOfferArgs`, `MatcherSettlementBothIm`, `settleMatcherOffersLoop_bothIm`
-- `TypedMode4FlipWitness`: concrete kernel-verified mode-4 flip witness
 - `handleTradeWithMatcher_bothIm` / `dispatch_op23_bothIm` / `entrypoint_op11_bothIm` / `entrypoint_op23_bothIm`
 -/
 
 set_option autoImplicit false
 
-namespace Percolator.Verify.TypedMode4BothImDispatch
+namespace Percolator.Verify.AbstractMode4BothImDispatch
 
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Math
 open LeanSVM.Verify.TxCommitAuto LeanSVM.Verify.AgaveAuto LeanSVM.Verify.CpiInvokeAuto
@@ -41,17 +37,15 @@ private theorem op23_tail_linked {α : Type} {s t : SvmState} {r : α} {mc seq a
       storeU64 ctxBuf 32 argsBuf
       f argsBuf) s = .ok r t) :
     (MatcherRetHeader.read s mc).magic = MAGIC_MRET ∧ (MatcherRetHeader.read s mc).status = 0 ∧
-    (MatcherRetHeader.read s mc).seq = seq ∧
-    ∃ argsBuf u, f argsBuf u = .ok r t ∧ u.stackSp.toNat = argsBuf.toNat ∧ argsBuf.toNat + 336 = ctxBuf.toNat ∧
-      u.slot = s.slot ∧ MemBelowBoundOr (ctxBuf.toNat + 40) s u (fun _ => False) ∧
-      u.readU64 (ctxBuf + 0) = b0 ∧ u.readU64 (ctxBuf + 8) = mktArr ∧
-      u.readU64 (ctxBuf + 16) = mc ∧ u.readU64 (ctxBuf + 24) = k ∧ u.readU64 (ctxBuf + 32) = argsBuf := by
+    (MatcherRetHeader.read s mc).seq = seq ∧ ∃ argsBuf u, f argsBuf u = .ok r t ∧ u.stackSp.toNat = argsBuf.toNat ∧
+      argsBuf.toNat + 336 = ctxBuf.toNat ∧ u.slot = s.slot ∧ MemBelowBoundOr (ctxBuf.toNat + 40) s u (fun _ => False) ∧
+      u.readU64 (ctxBuf + 0) = b0 ∧ u.readU64 (ctxBuf + 8) = mktArr ∧ u.readU64 (ctxBuf + 16) = mc ∧
+      u.readU64 (ctxBuf + 24) = k ∧ u.readU64 (ctxBuf + 32) = argsBuf := by
   svm_symexec h using [validateMatcherHeader]
   have hSp : s₁₃.stackSp = argsBuf ∧ s₆.stackSp.toNat = freshCtx.toNat := by
     subst_vars
     exact ⟨rfl, rfl⟩
-  refine ⟨hreq.1.1, hreq.1.2, hreq.2, argsBuf, s₁₃, h, by rw [hSp.1], by omega,
-    hframe.slotEq, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨hreq.1.1, hreq.1.2, hreq.2, argsBuf, s₁₃, h, by rw [hSp.1], by omega, hframe.slotEq, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · change SymExec.MemBelowBoundOr _ _ _ _
     svm_frame_close
   all_goals svm_frame_close
@@ -61,37 +55,31 @@ private theorem op23_tail_linked {α : Type} {s t : SvmState} {r : α} {mc seq a
     (account memory agreement, `slot`, `ctx` bindings, market array, and `settleMatcherOffersLoop`),
     and provides the full `MatcherSettlementBothIm` trace. -/
 def Op23BothImPost {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
-    (hB : AgaveTxBounds c metas signers ix) (progId : Pubkey) (hCpi : VerifyCpiHandler)
-    (sPost : SvmState) : Prop :=
+    (hB : AgaveTxBounds c metas signers ix) (progId : Pubkey) (hCpi : VerifyCpiHandler) (sPost : SvmState) : Prop :=
   let b := fullBundle hB progId
   let ixPtr := afterAccsPtr ACC_MEM_LO b.specs + 8
   ∃ (k reqSeq : UInt64) (request ctx : Ptr) (beforeCpi afterCpi settlePre : SvmState),
     k = ((serializeTxWithCpi c metas signers ix progId hCpi).readU8 (ixPtr + 1)).toUInt64 ∧
     1 ≤ k ∧ k ≤ MAX_LEGS ∧
-    ((∃ extra : AccountView, cpiCallMatcher (b.slotPtr 4) (b.slotPtr 5)
-        extra (b.slotPtr 3) request (((32 + k * 48) <<< 8) ||| 3) beforeCpi = .ok () afterCpi) ∨
-      cpiCallMatcher (b.slotPtr 4) (b.slotPtr 5)
+    ((∃ extra : AccountView, cpiCallMatcher (b.slotPtr 4) (b.slotPtr 5) extra (b.slotPtr 3) request
+        (((32 + k * 48) <<< 8) ||| 3) beforeCpi = .ok () afterCpi) ∨ cpiCallMatcher (b.slotPtr 4) (b.slotPtr 5)
         0 0 request (((32 + k * 48) <<< 8) ||| 1) beforeCpi = .ok () afterCpi) ∧
     (MatcherRetHeader.read afterCpi (b.dataPtr 5)).magic = MAGIC_MRET ∧
     (MatcherRetHeader.read afterCpi (b.dataPtr 5)).status = 0 ∧
     (MatcherRetHeader.read afterCpi (b.dataPtr 5)).seq = reqSeq ∧
     (∀ x : Ptr, ACC_MEM_LO.toNat ≤ x.toNat → settlePre.mem x = afterCpi.mem x) ∧
-    settlePre.slot = afterCpi.slot ∧
-    settlePre.readU64 (ctx + 0) = ixPtr ∧
-    settlePre.readU64 (ctx + 16) = b.dataPtr 5 ∧
-    settlePre.readU64 (ctx + 24) = k ∧
+    settlePre.slot = afterCpi.slot ∧ settlePre.readU64 (ctx + 0) = ixPtr ∧
+    settlePre.readU64 (ctx + 16) = b.dataPtr 5 ∧ settlePre.readU64 (ctx + 24) = k ∧
     (∀ j : Nat, j < k.toNat →
       settlePre.readU64 (settlePre.readU64 (ctx + 8) + UInt64.ofNat (j * 8)) = b.slotPtr (6 + j)) ∧
     settleMatcherOffersLoop (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 3) ctx 0 settlePre = .ok () sPost ∧
     MatcherSettlementBothIm (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 3) ctx k 0 settlePre sPost
 
 /-- **Op 23 (`handleTradeWithMatcher`) strengthened per-leg IM theorem** (Issue #159). -/
-theorem handleTradeWithMatcher_bothIm
-    {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
+theorem handleTradeWithMatcher_bothIm {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
     {progId : Pubkey} {hCpi : VerifyCpiHandler} {sPost : SvmState}
     (hB : AgaveTxBounds c metas signers ix) (hPol : CpiPolicyAgave progId hCpi)
-    (hRun : handleTradeWithMatcher ACC_MEM_LO
-      (serializeTxWithCpi c metas signers ix progId hCpi) = .ok () sPost) :
+    (hRun : handleTradeWithMatcher ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId hCpi) = .ok () sPost) :
     Op23BothImPost hB progId hCpi sPost := by
   have valid : ValidSerializedInput (serializeTxWithCpi c metas signers ix progId hCpi) ACC_MEM_LO
       (fullBundle hB progId).specs (UInt64.ofNat ix.size) := (fullBundle hB progId).validInputWithCpi hCpi
@@ -136,8 +124,8 @@ theorem handleTradeWithMatcher_bothIm
     prepMatcherOffersLoop_spec hB progId (i := 0) (k := k8.toUInt64) (Nat.zero_le _) hk8Nat hMLen
       hCtxReq hReqMkt hMktHi (fun x hx => hBefMem x (not_or_intro (by omega) id)) hBefC1 hBefC3 hBefC4 hBefC5 hPrep
   have hPSp := congrArg UInt64.toNat (hPrepSp.trans hBefSp)
-  have hPrepMem : MemStackOr b.sPre sPrepCpi (b.inDirtySlots []) :=
-    fun x hx => (hPrepOut x (.inr (.inl (Nat.le_trans hMktHi (Nat.le_of_not_lt fun h => hx (Or.inl h)))))).trans
+  have hPrepMem : MemStackOr b.sPre sPrepCpi (b.inDirtySlots []) := fun x hx =>
+    (hPrepOut x (.inr (.inl (Nat.le_trans hMktHi (Nat.le_of_not_lt fun h => hx (Or.inl h)))))).trans
       (hBefMem x fun h => hx (h.imp_right False.elim))
   have hPrepReq : sPrepCpi.mem reqBuf = 2 :=
     (hPrepOut _ (Or.inl (by omega))).trans (by simpa only [SvmState.readU8, UInt64.add_zero] using hReq)
@@ -145,8 +133,8 @@ theorem handleTradeWithMatcher_bothIm
       (_ : SolanaM Unit) sAfter = .ok () sPost ∧
       ((∃ extra : AccountView, cpiCallMatcher (b.slotPtr 4) (b.slotPtr 5) extra (b.slotPtr 3) reqBuf
           (((32 + k8.toUInt64 * 48) <<< 8) ||| 3) sPrepCpi = .ok () sAfter) ∨
-        cpiCallMatcher (b.slotPtr 4) (b.slotPtr 5) 0 0 reqBuf (((32 + k8.toUInt64 * 48) <<< 8) ||| 1) sPrepCpi =
-          .ok () sAfter) ∧
+        cpiCallMatcher (b.slotPtr 4) (b.slotPtr 5) 0 0 reqBuf
+          (((32 + k8.toUInt64 * 48) <<< 8) ||| 1) sPrepCpi = .ok () sAfter) ∧
       sAfter.stackSp = sPrepCpi.stackSp - 256 ∧ MemStackOr b.sPre sAfter (b.inDirtySlots [5]) ∧
       (∀ p len, CallerStackWindow sPrepCpi p len → AccMemUnchanged sPrepCpi sAfter p len) ∧
       b.key programSlot ≠ splTokenProgId := by
@@ -163,8 +151,8 @@ theorem handleTradeWithMatcher_bothIm
           · omega
           · cases hjM)) (by assumption)
       exact matcherCall_spec programSlot contextSlot ⟨6 + k8.toUInt64.toNat, by omega⟩ ⟨3, by omega⟩
-        (Or.inr ⟨rfl, ⟨hNdExtra, rfl⟩, lp.nd, rfl⟩) hNd4 hNd5 hPol (hPrepHdl.trans hBefHdl) (by omega) (by omega)
-        (by omega) hPrepReq (packedLen_pos hk8Nat (by decide)) hPrepMem hBr
+        (Or.inr ⟨rfl, ⟨hNdExtra, rfl⟩, lp.nd, rfl⟩) hNd4 hNd5 hPol (hPrepHdl.trans hBefHdl) (by omega)
+        (by omega) (by omega) hPrepReq (packedLen_pos hk8Nat (by decide)) hPrepMem hBr
     · obtain ⟨⟨⟩, sAfter, hBr, hJp⟩ := (bind_ok_iff ..).mp hBody
       refine ⟨sAfter, hJp, Or.inr hBr, ?_⟩
       rw [Percolator.Verify.TypedTradeAndLiqSpecs.matcherCpi_single] at hBr
@@ -185,18 +173,15 @@ theorem handleTradeWithMatcher_bothIm
     unfold inSpanNat at hx
     exact (hSettleStack x (not_or_intro (by omega) id)).trans
       (hAfterStack mktArr 64 ⟨by omega, hMktHi⟩ x (show inSpanNat mktArr 64 x from ⟨by omega, by omega⟩)).symm
-  have hImTrace := settleMatcherOffersLoop_bothIm b (i := 0) (k := k8.toUInt64) (s := settlePre)
-    (Nat.zero_le _) hk8Nat hMLen (by omega) (by omega) hMktHi (show (8 - 0) * 3368 ≤ _ by omega) (by omega)
-    hSettleC1 hSettleC3 hSettleC4 dex taker lp
-    (fun j hj => (hPrepMkts j (Nat.zero_le _) hj).2.2) (fun j _ => hSettleMktArr j) hTail
-  exact ⟨k8.toUInt64, _, reqBuf, ctxBuf, sPrepCpi, afterCpi, settlePre,
-    by rw [serializeTxWithCpi_readU8, hk8Def], hreq_1.1, hreq_1.2, hCpiWit, hMag, hStat, hSeq,
-    fun x hx => hSettleStack x (not_or_intro (by omega) id), hSettleSlot,
-    hSettleC0, hSettleC2, hSettleC3, fun j hj => hSettleC1.symm ▸ hSettleMktArr j hj, hTail, hImTrace⟩
+  have hImTrace := settleMatcherOffersLoop_bothIm b (i := 0) (k := k8.toUInt64) (s := settlePre) (Nat.zero_le _) hk8Nat
+    hMLen (by omega) (by omega) hMktHi (show (8 - 0) * 3368 ≤ _ by omega) (by omega) hSettleC1 hSettleC3 hSettleC4
+    dex taker lp (fun j hj => (hPrepMkts j (Nat.zero_le _) hj).2.2) (fun j _ => hSettleMktArr j) hTail
+  exact ⟨k8.toUInt64, _, reqBuf, ctxBuf, sPrepCpi, afterCpi, settlePre, by rw [serializeTxWithCpi_readU8, hk8Def],
+    hreq_1.1, hreq_1.2, hCpiWit, hMag, hStat, hSeq, fun x hx => hSettleStack x (not_or_intro (by omega) id),
+    hSettleSlot, hSettleC0, hSettleC2, hSettleC3, fun j hj => hSettleC1.symm ▸ hSettleMktArr j hj, hTail, hImTrace⟩
 
 private theorem dispatch_of_entrypoint {s sPost : SvmState}
-    (hEntry : Core.entrypoint ACC_MEM_LO s = (0, sPost)) :
-    Core.dispatch ACC_MEM_LO s = .ok () sPost := by
+    (hEntry : Core.entrypoint ACC_MEM_LO s = (0, sPost)) : Core.dispatch ACC_MEM_LO s = .ok () sPost := by
   unfold Core.entrypoint SolanaM.runEntry at hEntry
   cases hD : Core.dispatch ACC_MEM_LO s with
   | ok u s' =>
@@ -208,28 +193,20 @@ private theorem dispatch_of_entrypoint {s sPost : SvmState}
     rw [hD] at hEntry
     have hCode : (if code == 0 then Err.customBase else code) = 0 := congrArg Prod.fst hEntry
     by_cases h0 : code = 0
-    · subst h0
-      simp only [beq_self_eq_true, ↓reduceIte] at hCode
-      exact absurd hCode (by decide)
-    · have hNe : (code == 0) = false := beq_false_of_ne h0
-      simp only [hNe, Bool.false_eq_true, ↓reduceIte] at hCode
-      exact absurd hCode h0
+    · exact absurd (h0 ▸ hCode) (by decide)
+    · exact absurd (by simpa only [beq_false_of_ne h0, Bool.false_eq_true, ↓reduceIte] using hCode) h0
 
 /-- **Compiled `Core.entrypoint` Op 11 (`IxOp.trade`) lift** (Issue #159). -/
-theorem entrypoint_op11_bothIm {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey}
-    {ix : ByteArray} {progId : Pubkey} {hCpi : VerifyCpiHandler} {sPost : SvmState}
-    (hB : AgaveTxBounds c metas signers ix)
+theorem entrypoint_op11_bothIm {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
+    {progId : Pubkey} {hCpi : VerifyCpiHandler} {sPost : SvmState} (hB : AgaveTxBounds c metas signers ix)
     (hOp : (serializeTxWithCpi c metas signers ix progId hCpi).readU8
       (afterAccsPtr ACC_MEM_LO (fullBundle hB progId).specs + 8) = IxOp.trade)
-    (hEntry : Core.entrypoint ACC_MEM_LO
-      (serializeTxWithCpi c metas signers ix progId hCpi) = (0, sPost)) :
-    Op11BothImPost (fullBundle hB progId) sPost :=
-  dispatch_op11_bothIm hB hOp (dispatch_of_entrypoint hEntry)
+    (hEntry : Core.entrypoint ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId hCpi) = (0, sPost)) :
+    Op11BothImPost (fullBundle hB progId) sPost := dispatch_op11_bothIm hB hOp (dispatch_of_entrypoint hEntry)
 
 /-- **Compiled `Core.dispatch` Op 23 (`IxOp.tradeWithMatcher`) lift** (Issue #159). -/
-theorem dispatch_op23_bothIm
-    {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
-    {progId : Pubkey} {hCpi : VerifyCpiHandler} {sPost : SvmState}
+theorem dispatch_op23_bothIm {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey}
+    {ix : ByteArray} {progId : Pubkey} {hCpi : VerifyCpiHandler} {sPost : SvmState}
     (hB : AgaveTxBounds c metas signers ix) (hPol : CpiPolicyAgave progId hCpi)
     (hOp : (serializeTxWithCpi c metas signers ix progId hCpi).readU8
       (afterAccsPtr ACC_MEM_LO (fullBundle hB progId).specs + 8) = IxOp.tradeWithMatcher)
@@ -250,11 +227,9 @@ theorem entrypoint_op23_bothIm {c : AccountDb} {metas : List TxAccMeta} {signers
     (hB : AgaveTxBounds c metas signers ix) (hPol : CpiPolicyAgave progId hCpi)
     (hOp : (serializeTxWithCpi c metas signers ix progId hCpi).readU8
       (afterAccsPtr ACC_MEM_LO (fullBundle hB progId).specs + 8) = IxOp.tradeWithMatcher)
-    (hEntry : Core.entrypoint ACC_MEM_LO
-      (serializeTxWithCpi c metas signers ix progId hCpi) = (0, sPost)) :
-    Op23BothImPost hB progId hCpi sPost :=
-  dispatch_op23_bothIm hB hPol hOp (dispatch_of_entrypoint hEntry)
+    (hEntry : Core.entrypoint ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId hCpi) = (0, sPost)) :
+    Op23BothImPost hB progId hCpi sPost := dispatch_op23_bothIm hB hPol hOp (dispatch_of_entrypoint hEntry)
 
-end Percolator.Verify.TypedMode4BothImDispatch
+end Percolator.Verify.AbstractMode4BothImDispatch
 
-#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedMode4BothImDispatch."
+#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractMode4BothImDispatch."

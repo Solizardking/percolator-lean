@@ -328,11 +328,9 @@ import Percolator.Verify.TypedWindDownReachableAux
 import Percolator.Verify.TypedWindDownBookBase
 import Percolator.Verify.TypedWindDownBookStep
 import Percolator.Verify.TypedWindDownBookEntry
-import Percolator.Verify.TypedWindDownReachablePlan
 import Percolator.Verify.TypedQueueNiMath
 import Percolator.Verify.TypedInsQueueNiSteps
 import Percolator.Verify.TypedInsQueueNiTrace
-import Percolator.Verify.TypedInsQueueNiWitness
 import Percolator.Verify.TypedVaultQueueNiSteps
 import Percolator.Verify.TypedVaultQueueNiDeposit
 import Percolator.Verify.TypedVaultQueueNiWithdrawAux
@@ -500,17 +498,13 @@ import Percolator.Verify.TypedOp23SettledWitness
 import Percolator.Verify.TypedVaultLpRequestWitness
 import Percolator.Verify.TypedVaultLpPosPnlWitness
 import Percolator.Verify.TypedVaultLpOracleAmmWitness
-import Percolator.Verify.TypedLiveWinnerHaircut
 import Percolator.Verify.AbstractWinnerPayoutWitness
 import Percolator.Verify.TypedRewardOpenWitness
 import Percolator.Verify.AbstractClearDeadLegWitness
-import Percolator.Verify.TypedMode4BothImDispatch
 import Percolator.Verify.AbstractLiqSameMktWitness
 import Percolator.Verify.TypedAuthenticPoolWitness
 import Percolator.Verify.TypedVaultLpAtomicRefinement
-import Percolator.Verify.TypedBalancedHaircutWitness
 import Percolator.Verify.AbstractVaultQueueLiveWitness
-import Percolator.Verify.TypedInsNoDilutionWitness
 import Percolator.Verify.TypedOp23LpGrowDispatch
 import Percolator.Verify.TypedOp23LpGrowFlipDispatch
 import Percolator.Verify.TypedOp23LpGrowWitness
@@ -580,3 +574,7 @@ import Percolator.Verify.AbstractInsSlippageAndNoSat
 import Percolator.Verify.AbstractLiveWinnerOpenSeq
 import Percolator.Verify.AbstractResolveAndRewardWitnesses
 import Percolator.Verify.AbstractInsAndVaultDelayedExit
+import Percolator.Verify.AbstractLiveWinnerHaircut
+import Percolator.Verify.AbstractInsPoolWitnesses
+import Percolator.Verify.AbstractMode4BothImDispatch
+import Percolator.Verify.AbstractWindDownReachablePlan
