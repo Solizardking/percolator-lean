@@ -26,7 +26,8 @@ def DustSwept (d d' : Dex) (m m' : Market) : Prop :=
   (m.totalPosPnl ≠ 0 → d' = d ∧ m' = m) ∧
   m'.insurance.toNat + d.totalInsurance.toNat = m.insurance.toNat + d'.totalInsurance.toNat ∧
   m'.buffer.toNat + d.totalBuffer.toNat = m.buffer.toNat + d'.totalBuffer.toNat ∧
-  mktFrozenFields m' = mktFrozenFields m ∧ (MktGlobalInv m → MktGlobalInv m')
+  mktFrozenFields m' = mktFrozenFields m ∧ (MktGlobalInv m → MktGlobalInv m') ∧
+  m'.cumBadDebtPaid = m.cumBadDebtPaid
 
 /-- `sweepResolvedDust` satisfies `DustSwept` on any valid `(Dex, Market)` frame. -/
 theorem sweepResolvedDust_dustSwept {d m p : Ptr} (pf : PFrame d m p) {s t : SvmState}
@@ -55,9 +56,9 @@ theorem sweepResolvedDust_dustSwept {d m p : Ptr} (pf : PFrame d m p) {s t : Svm
         fin
         rw [c.rd, c.rm]
         unfold DustSwept DexBucketsConserved at hMid ⊢
-        obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, _, h15, h16, h17, h18⟩ := hMid
+        obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, _, h15, h16, h17, h18, h19⟩ := hMid
         refine ⟨h1, h2, h3, h4, h5, ?_, h7, h8, h9, h10, h11, h12, h13, h14,
-          fun hne => absurd hPnl0 hne, ?_, ?_, h17, ?_⟩
+          fun hne => absurd hPnl0 hne, ?_, ?_, h17, ?_, h19⟩
         · intro hCon
           have hC := h6 hCon
           first
@@ -83,7 +84,7 @@ theorem sweepResolvedDust_dustSwept {d m p : Ptr} (pf : PFrame d m p) {s t : Svm
       refine finish c ?_ h
       unfold DustSwept DexBucketsConserved
       refine ⟨rfl, rfl, rfl, rfl, rfl, ?_, rfl, rfl, rfl, rfl, rfl, rfl, rfl, ?_,
-        fun hne => absurd hPnl0 hne, ?_, ?_, rfl, ?_⟩
+        fun hne => absurd hPnl0 hne, ?_, ?_, rfl, ?_, rfl⟩
       · intro hCon
         first | exact hCon | (try dsimp only at hCon ⊢
                               grind)
@@ -97,7 +98,7 @@ theorem sweepResolvedDust_dustSwept {d m p : Ptr} (pf : PFrame d m p) {s t : Svm
   · fin
     rw [c.rd, c.rm]
     exact ⟨rfl, rfl, rfl, rfl, rfl, id, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
-      Nat.le_refl _, fun _ => ⟨rfl, rfl⟩, rfl, rfl, rfl, id⟩
+      Nat.le_refl _, fun _ => ⟨rfl, rfl⟩, rfl, rfl, rfl, id, rfl⟩
 
 /-! ## 2. Exact `handleClaimResolved` Tail Extraction -/
 

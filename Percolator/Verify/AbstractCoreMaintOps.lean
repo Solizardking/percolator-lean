@@ -17,6 +17,7 @@ namespace Percolator.Verify.AbstractCoreMaintOps
 
 open LeanSVM LeanSVM.Verify Percolator
 open Percolator.Core.SimpleOps Percolator.Core.TradeAndLiqOps
+open Percolator.Core.Kernels.Specs (minU)
 open Percolator.Core.Kernels.Specs.InvMkt Percolator.Verify.TypedChainComposition
 open Percolator.Verify.TypedSimpleSpecs Percolator.Verify.TypedCloseAccountExists
 open Percolator.Verify.AbstractWorld Percolator.Verify.AbstractCoreHelpers
@@ -52,6 +53,8 @@ def AbstractMaintOpStep : AbstractMaintOp → AbstractWorld → AbstractWorld �
       (m.status = STATUS_ACTIVE ∨ m.status = STATUS_WINDDOWN) ∧
       HasActiveNonFlatLeg p ∧
       (MktGlobalInv m → DexBucketsConserved d → KeepsInv d m d' m') ∧
+      (∃ sf : UInt64, m'.buffer = m.buffer - minU sf m.buffer ∧
+        m'.cumBadDebtPaid = m.cumBadDebtPaid + minU sf m.buffer) ∧
       w' = { w with
         dex := mapUpdate w.dex dexKey d'
         markets := mapUpdate w.markets mktKey m'
@@ -224,9 +227,9 @@ theorem compiled_op13_refines_abstract {progId : Pubkey} {c : AccountDb} {w : Ab
       (serializeTxWithCpi c metas signers ix progId hCpi) = .ok () post) :
     ∃ w', AbsRel progId (commitTx c metas signers post) w' ∧ AbstractMaintStep w w' := by
   obtain ⟨kD, kM, kP, d, m, p, d', m', p', hR', hD, hM, hP, hMD, hPD, hMD', hPD',
-    hSt, hLeg, hKeep⟩ := clearDeadLeg_commit_effect hR hB hRun
+    hSt, hLeg, hKeep, hBD⟩ := clearDeadLeg_commit_effect hR hB hRun
   exact ⟨_, hR', .mk (.clearDeadLeg kD kM kP)
-    ⟨d, m, p, d', m', p', hD, hM, hP, hMD, hPD, hMD', hPD', hSt, hLeg, hKeep, rfl⟩⟩
+    ⟨d, m, p, d', m', p', hD, hM, hP, hMD, hPD, hMD', hPD', hSt, hLeg, hKeep, hBD, rfl⟩⟩
 
 /-! ## 3. Combined Concrete Maintenance Slice Step & Forward Simulation -/
 

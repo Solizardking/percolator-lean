@@ -85,7 +85,7 @@ theorem abstractCore21Step_tierA (dexKey qMint vPda : Pubkey) (w w' : AbstractWo
           obtain ⟨d, m, _, _, hD, hM, _, _, _, _, _, _, _, hDust, rfl⟩ := hOp
           obtain rfl := hI.singleDex kD d hD
           obtain rfl := Option.some.inj (hD.symm.trans hD0)
-          obtain ⟨_, hQ, hVP, hVB, _, hConD, _, _, _, _, _, _, _, _, _, _, _, hFrz, hMInv⟩ := hDust
+          obtain ⟨_, hQ, hVP, hVB, _, hConD, _, _, _, _, _, _, _, _, _, _, _, hFrz, hMInv, _⟩ := hDust
           have hG0 := hI.mktGlobal kM m hM
           exact stepPost_dexMkt hI hD hM (hConD hCon0) hQ hVP hVB (hMInv
             ⟨hG0.1, hG0.2.1, hG0.2.2.1, Or.inr rfl, fun _ => rfl, fun _ => by
@@ -95,7 +95,7 @@ theorem abstractCore21Step_tierA (dexKey qMint vPda : Pubkey) (w w' : AbstractWo
           obtain ⟨d, m, p, _, _, _, hD, hM, _, _, _, _, _, _, _, hLeR, hLeRes, _, hTotNW, _, hDust, _, _, _, rfl⟩ := hOp
           obtain rfl := hI.singleDex kD d hD
           obtain rfl := Option.some.inj (hD.symm.trans hD0)
-          obtain ⟨_, hQ, hVP, hVB, _, hConD, _, _, _, _, _, _, _, _, _, _, _, hFrz, hMInv⟩ := hDust
+          obtain ⟨_, hQ, hVP, hVB, _, hConD, _, _, _, _, _, _, _, _, _, _, _, hFrz, hMInv, _⟩ := hDust
           have hG0 := hI.mktGlobal kM m hM
           exact stepPost_dexMkt hI hD hM (hConD (by
               unfold DexBucketsConserved at hCon0 ⊢
@@ -161,7 +161,7 @@ theorem abstractCore21Step_tierA (dexKey qMint vPda : Pubkey) (w w' : AbstractWo
           obtain ⟨_, _, _, rfl⟩ := hOp
           exact stepPost_pflOnly hI
         | updateOracle kM _ =>
-          obtain ⟨m, hM, _, _, _, _, _, _, _, _, _, hFrz, hMInv, rfl⟩ := hOp
+          obtain ⟨m, hM, _, _, _, _, _, _, _, _, _, hFrz, hMInv, _, rfl⟩ := hOp
           exact stepPost_nonOut hD0 hV0 hD0 hV0 (Nat.le_refl _)
             ⟨hI.singleDex, hI.dexBacked, mktGlobal_upd hI.mktGlobal (hMInv (hI.mktGlobal kM m hM))⟩
             ⟨dexFrz_refl w, mktFrz_upd hM hFrz⟩
@@ -185,7 +185,7 @@ theorem abstractCore21Step_tierA (dexKey qMint vPda : Pubkey) (w w' : AbstractWo
       exact stepPost_nonOut hD0 hV0 hD0 hV0 (Nat.le_refl _)
         ⟨hI.singleDex, hI.dexBacked, mktGlobal_remove hI.mktGlobal⟩ ⟨dexFrz_refl w, mktFrz_remove⟩
     | clearDeadLeg kD kM _ =>
-      obtain ⟨d, m, _, _, _, _, hD, hM, _, _, _, _, _, _, _, hKeep, rfl⟩ := hOp
+      obtain ⟨d, m, _, _, _, _, hD, hM, _, _, _, _, _, _, _, hKeep, _, rfl⟩ := hOp
       obtain rfl := hI.singleDex kD d hD
       obtain rfl := Option.some.inj (hD.symm.trans hD0)
       obtain ⟨hMI', hFrz, hQ, hVP, hVB, hCon'⟩ := hKeep (hI.mktGlobal kM m hM) hCon0
@@ -194,20 +194,20 @@ theorem abstractCore21Step_tierA (dexKey qMint vPda : Pubkey) (w w' : AbstractWo
     obtain ⟨op, hOp⟩ := hT
     cases op with
     | refreshLeg kD kM _ =>
-      obtain ⟨d, _, m, _, _, _, hD, hM, _, _, _, hK, _, _, rfl⟩ := hOp
+      obtain ⟨d, _, m, _, _, _, hD, hM, _, _, _, hK, _, _, _, _, rfl⟩ := hOp
       obtain rfl := hI.singleDex kD d hD
       obtain rfl := Option.some.inj (hD.symm.trans hD0)
       obtain ⟨hMI', hFrz, hQ, hVP, hVB, hCon'⟩ := hK (hI.mktGlobal kM m hM) hCon0
       exact stepPost_dexMkt hI hD hM hCon' hQ hVP hVB hMI' hFrz rfl rfl rfl
     | trade kD kM _ _ =>
-      obtain ⟨d, _, m, _, _, _, _, _, hD, hM, _, _, _, _, hDP, hMP, _, _, rfl⟩ := hOp
+      obtain ⟨d, _, m, _, _, _, _, _, hD, hM, _, _, _, _, hDP, hMP, _, _, _, _, rfl⟩ := hOp
       obtain rfl := hI.singleDex kD d hD
       obtain rfl := Option.some.inj (hD.symm.trans hD0)
       exact stepPost_dexMkt hI hD hM (hDP.2.2.2.2 hCon0) hDP.2.1 hDP.2.2.1 hDP.2.2.2.1
         (hMP.2.2.2.2.2.2.2 (hI.mktGlobal kM m hM)) hMP.2.2.2.2.2.2.1 rfl rfl rfl
     | liquidate kD kM kV kVa fee =>
       have hOut : IsOutflowStep w w' := Or.inr (Or.inr (Or.inr (Or.inr ⟨kD, kM, kV, kVa, fee, hOp⟩)))
-      obtain ⟨d, d', m, m', _, _, _, spl', hD, hM, _, _, _, hDV, hK, _, _, _, hSpl, rfl⟩ := hOp
+      obtain ⟨d, d', m, m', _, _, _, spl', hD, hM, _, _, _, hDV, hK, _, _, _, hSpl, _, rfl⟩ := hOp
       obtain rfl := hI.singleDex kD d hD
       obtain rfl := Option.some.inj (hD.symm.trans hD0)
       obtain ⟨hMI', hCon', hFrz, hQ, hVP, hVB⟩ := hK (hI.mktGlobal kM m hM) hCon0
@@ -226,18 +226,22 @@ theorem abstractCore21Step_tierA (dexKey qMint vPda : Pubkey) (w w' : AbstractWo
         dsimp only
         rw [hSEq, hVP, hDV, mapUpdate_ne _ _ (Ne.symm hNe), mapUpdate_self]
     | tradeWithMatcher kD _ _ kC _ =>
-      obtain ⟨d, d', _, _, _, _, _, spl', hD, _, _, _, _, hCNone, hSplNe, hDP, _, _,
+      obtain ⟨d, d', _, _, _, _, mktUpds, spl', hD, _, _, _, _, hCNone, hSplNe, hDP, _, _,
         rfl, hNd, hMkts, rfl⟩ := hOp
       obtain rfl := hI.singleDex kD d hD
       obtain rfl := Option.some.inj (hD.symm.trans hD0)
       have hV' : spl' d'.vaultPda = some vBal0 := by
         rw [hDP.2.2.1, hSplNe d.vaultPda (fun eq => nomatch ((eq ▸ hV0).symm.trans hCNone))]
         exact hV0
+      have hMkts' : ∀ kv ∈ mktUpds, ∃ m, w.markets kv.1 = some m ∧ TypedTradeWire3.MktPres m kv.2 :=
+        fun kv hkv => by
+          obtain ⟨m, hm, hMP, _, _⟩ := hMkts kv hkv
+          exact ⟨m, hm, hMP⟩
       exact stepPost_nonOut hD0 hV0 (mapUpdate_self ..) hV' (Nat.le_refl _)
         ⟨singleDex_upd hI.singleDex, ⟨d', vBal0, mapUpdate_self .., hDP.2.2.2.2 hCon0,
           hV', hDP.2.2.2.1 ▸ hVLe0, hDP.2.1.trans hQ0, hDP.2.2.1.trans hVP0⟩,
-          mktGlobal_updList hI.mktGlobal hNd hMkts⟩
-        ⟨dexFrz_upd hD hDP.2.1 hDP.2.2.1, mktFrz_updList hNd hMkts⟩
+          mktGlobal_updList hI.mktGlobal hNd hMkts'⟩
+        ⟨dexFrz_upd hD hDP.2.1 hDP.2.2.1, mktFrz_updList hNd hMkts'⟩
 
 /-! ## 3. Three-Line Lift to Arbitrary Compiled 21-Opcode `AccountDb` Traces & Non-Vacuity -/
 

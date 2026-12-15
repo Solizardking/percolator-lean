@@ -89,7 +89,6 @@ import Percolator.Verify.TypedLiveRefresh
 import Percolator.Verify.TypedResolveFrontedDebt
 import Percolator.Verify.TypedReduceOnlyMultiLegDispatch
 import Percolator.Verify.TypedCorePoolHistoryProjection
-import Percolator.Verify.TypedBufferShortfallAccounting
 import Percolator.Verify.TypedVaultOpenTrailGeneral
 import Percolator.Verify.TypedCoreInsBufLink
 import Percolator.Verify.TypedCoreLiveOpsDischarge
@@ -564,3 +563,4 @@ import Percolator.Verify.AbstractCoreTradeDemo
 import Percolator.Verify.AbstractCore21TierA
 import Percolator.Verify.AbstractCompLpDemo
 import Percolator.Verify.AbstractComp6Demo
+import Percolator.Verify.AbstractBufferShortfall

@@ -92,7 +92,7 @@ theorem abstractTradeStep_preserves_inv (dexKey : Pubkey) (frozenRules : FrozenR
   | mk op hOp =>
     cases op with
     | refreshLeg kD kM _ =>
-      obtain ⟨d, d', m, m', _, _, hD, hM, _, _, _, hK, _, _, rfl⟩ := hOp
+      obtain ⟨d, d', m, m', _, _, hD, hM, _, _, _, hK, _, _, _, _, rfl⟩ := hOp
       obtain rfl := hI.singleDex kD d hD
       obtain rfl := Option.some.inj (hD.symm.trans hD0)
       obtain ⟨hMInv', hFrz', _, hVP, hVB, hCon'⟩ := hK (hI.mktInv kM m hM).1 hCon0
@@ -100,7 +100,7 @@ theorem abstractTradeStep_preserves_inv (dexKey : Pubkey) (frozenRules : FrozenR
         ⟨d', vBal0, mapUpdate_self .., hCon', hVP ▸ hV0, hVB ▸ hVLe0⟩,
         mktInv_upd hI.mktInv hM hMInv' hFrz'⟩
     | trade kD kM _ _ =>
-      obtain ⟨d, d', m, m', _, _, _, _, hD, hM, _, _, _, _, hDP, hMP, _, _, rfl⟩ := hOp
+      obtain ⟨d, d', m, m', _, _, _, _, hD, hM, _, _, _, _, hDP, hMP, _, _, _, _, rfl⟩ := hOp
       obtain rfl := hI.singleDex kD d hD
       obtain rfl := Option.some.inj (hD.symm.trans hD0)
       exact ⟨singleDex_upd hI.singleDex,
@@ -108,7 +108,7 @@ theorem abstractTradeStep_preserves_inv (dexKey : Pubkey) (frozenRules : FrozenR
           hDP.2.2.1 ▸ hV0, hDP.2.2.2.1 ▸ hVLe0⟩,
         mktInv_upd hI.mktInv hM (hMP.2.2.2.2.2.2.2 (hI.mktInv kM m hM).1) hMP.2.2.2.2.2.2.1⟩
     | liquidate kD kM _ kVa fee =>
-      obtain ⟨d, d', m, m', _, _, _, spl', hD, hM, _, _, _, hDV, hK, _, _, _, hSpl, rfl⟩ := hOp
+      obtain ⟨d, d', m, m', _, _, _, spl', hD, hM, _, _, _, hDV, hK, _, _, _, hSpl, _, rfl⟩ := hOp
       obtain rfl := hI.singleDex kD d hD
       obtain rfl := Option.some.inj (hD.symm.trans hD0)
       obtain ⟨hMInv', hCon', hFrz', _, hVP, hVB⟩ := hK (hI.mktInv kM m hM).1 hCon0
@@ -138,7 +138,7 @@ theorem abstractTradeStep_preserves_inv (dexKey : Pubkey) (frozenRules : FrozenR
       · dsimp only
         rw [hDP.2.2.1, hSplNe d.vaultPda hNeCtx]
         exact hV0
-      · obtain ⟨m, hOld, hMP⟩ := hMkts kv hkv
+      · obtain ⟨m, hOld, hMP, _, _⟩ := hMkts kv hkv
         exact ⟨m, hOld, hMP.2.2.2.2.2.2.2 (hI.mktInv kv.1 m hOld).1, hMP.2.2.2.2.2.2.1⟩
 
 /-! ## 3. Three-Line Lift to Arbitrary Compiled `AccountDb` Traces -/

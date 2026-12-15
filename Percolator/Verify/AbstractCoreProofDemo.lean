@@ -169,7 +169,7 @@ theorem abstractCoreStep_preserves_solventInv (dexKey : Pubkey) (pflKeys : List 
     obtain ⟨d, m, d', m', hD, hM, _, _, _, _, _, _, _, hDust, rfl⟩ := hOp
     obtain rfl := hI.singleDex kD d hD
     obtain rfl := Option.some.inj (hD.symm.trans hD0)
-    obtain ⟨_, _, hVP, hVB, hTC, hConD, _, _, _, _, hPnl, hRN, hRD, _, hNoSweep, _, _, _, _⟩ := hDust
+    obtain ⟨_, _, hVP, hVB, hTC, hConD, _, _, _, _, hPnl, hRN, hRD, _, hNoSweep, _, _, _, _, _⟩ := hDust
     refine ⟨singleDex_upd hI.singleDex, hI.nodupKeys, hI.trackedPfls,
       ⟨d', vBal0, mapUpdate_self .., hConD hCon0, hVP ▸ hV0, hVB ▸ hVLe0, hTC ▸ hSum0⟩, ?_⟩
     intro k mk hmk hmkD hmkSt
@@ -195,7 +195,7 @@ theorem abstractCoreStep_preserves_solventInv (dexKey : Pubkey) (pflKeys : List 
       hCapNW, hTotNW, hPnlLe, hDust, hHdr', _, _, rfl⟩ := hOp
     obtain rfl := hI.singleDex kD d hD
     obtain rfl := Option.some.inj (hD.symm.trans hD0)
-    obtain ⟨_, _, hVP, hVB, hTC, hConD, _, _, _, _, hPnl', hRN', hRD', _, hNoSweep, _, _, _, _⟩ := hDust
+    obtain ⟨_, _, hVP, hVB, hTC, hConD, _, _, _, _, hPnl', hRN', hRD', _, hNoSweep, _, _, _, _, _⟩ := hDust
     have hConMid : DexBucketsConserved
         { d with totalResidual := d.totalResidual - pay, totalCapital := d.totalCapital + pay } := by
       unfold DexBucketsConserved at hCon0 ⊢

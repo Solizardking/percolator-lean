@@ -703,6 +703,8 @@ private structure QR (Q : Quad) (s s' : SvmState) : Prop where
   pl : PflPres s s' (Q.p true)
   ps : PflPres s s' (Q.p false)
   descends : s'.stackSp.toNat ≤ s.stackSp.toNat
+  badDebt : (Market.read s' Q.m).buffer = (Market.read s Q.m).buffer ∧
+    (Market.read s' Q.m).cumBadDebtPaid = (Market.read s Q.m).cumBadDebtPaid
 /-- Every active leg of both portfolios stays active. -/
 private def AK (Q : Quad) (s s' : SvmState) : Prop := ∀ b, LegsActKeep (Q.p b) s s'
 section QuadRel
@@ -712,9 +714,10 @@ private theorem QuadFrame.pfb (qf : Q.QF) :
   | true => qf.pfL
   | false => qf.pfS
 private theorem QR.refl (Q : Quad) (s : SvmState) : QR Q s s :=
-  ⟨DexPres.refl _, MktPres.refl _, PflPres.refl _ _, PflPres.refl _ _, Nat.le_refl _⟩
+  ⟨DexPres.refl _, MktPres.refl _, PflPres.refl _ _, PflPres.refl _ _, Nat.le_refl _, rfl, rfl⟩
 private theorem QR.trans (q1 : QR Q s t) (q2 : QR Q t s') : QR Q s s' :=
-  ⟨q1.dex.trans q2.dex, q1.mkt.trans q2.mkt, q1.pl.trans q2.pl, q1.ps.trans q2.ps, Nat.le_trans q2.descends q1.descends⟩
+  ⟨q1.dex.trans q2.dex, q1.mkt.trans q2.mkt, q1.pl.trans q2.pl, q1.ps.trans q2.ps,
+    Nat.le_trans q2.descends q1.descends, q2.badDebt.1.trans q1.badDebt.1, q2.badDebt.2.trans q1.badDebt.2⟩
 private theorem AK.refl (Q : Quad) (s : SvmState) : AK Q s s := fun _ _ _ h => h
 private theorem AK.trans (q1 : AK Q s t) (q2 : AK Q t s') : AK Q s s' :=
   fun b j hj h => q2 b j hj (q1 b j hj h)
@@ -723,7 +726,7 @@ private theorem QR.glue (qf : Q.QF) {e s0 : SvmState} (hHi : e.stackSp.toNat ≤
     (q : QR Q s0 s) (hF : SymExec.SymFrame (fun _ => False) s s') : QR Q s0 s' :=
   have ⟨hD, hM, _, _, _, _, hPL, hPS⟩ :=
     MemBelowBoundOr.quad_unchanged qf (Nat.le_trans q.descends (Nat.le_trans qe.descends hHi)) hF.mem
-  q.trans ⟨hD ▸ DexPres.refl _, hM ▸ MktPres.refl _, hPL, hPS, hF.spLe⟩
+  q.trans ⟨hD ▸ DexPres.refl _, hM ▸ MktPres.refl _, hPL, hPS, hF.spLe, hM ▸ ⟨rfl, rfl⟩⟩
 private theorem AK.glue (qf : Q.QF) {e s0 : SvmState} (hHi : e.stackSp.toNat ≤ STACK_MEM_HI.toNat) (qe : QR Q e s0)
     (q : QR Q s0 s) (a : AK Q s0 s) (hF : SymExec.SymFrame (fun _ => False) s s') : AK Q s0 s' :=
   have ⟨_, _, _, _, hLL, hLS, _, _⟩ :=
@@ -736,6 +739,8 @@ private theorem AK.act {b : Bool} {i : UInt64} (h : (Leg.read s (legPtrAt (Q.p b
 private theorem QR.lift (qf : Q.QF) (b : Bool)
     (hHi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat) (hD : DexPres (Dex.read s Q.d) (Dex.read s' Q.d))
     (hM : MktPres (Market.read s Q.m) (Market.read s' Q.m)) (hP : PflPres s s' (Q.p b))
+    (hBD : (Market.read s' Q.m).buffer = (Market.read s Q.m).buffer ∧
+      (Market.read s' Q.m).cumBadDebtPaid = (Market.read s Q.m).cumBadDebtPaid)
     (hMem : MemBelowSpOr s s' (TriWall Q.d Q.m (Q.p b))) (hSt : StackStep s s' k) (hSl : s'.slot = s.slot) :
     SymExec.SymFrame Q.W s s' ∧ StackStep s s' k ∧ QR Q s s' ∧
       (LegsActKeep (Q.p b) s s' → AK Q s s') ∧
@@ -743,10 +748,10 @@ private theorem QR.lift (qf : Q.QF) (b : Bool)
   cases b
   · have ⟨_, hL, hPL, hIm⟩ := pfl_unchanged_of_memBelowSpOr qf.swap hHi hMem
     exact ⟨⟨hMem.weaken (Nat.le_refl _) fun _ h => QuadWall_symm (QuadWall.inSpan_to_quadL h), hSt.2, hSl⟩,
-      hSt, ⟨hD, hM, hPL, hP, hSt.2⟩, fun hA c => c.casesOn hA (.of_eq hL), hIm⟩
+      hSt, ⟨hD, hM, hPL, hP, hSt.2, hBD⟩, fun hA c => c.casesOn hA (.of_eq hL), hIm⟩
   · have ⟨_, hS, hPS, hIm⟩ := pfl_unchanged_of_memBelowSpOr qf hHi hMem
     exact ⟨⟨hMem.weaken (Nat.le_refl _) fun _ => QuadWall.inSpan_to_quadL, hSt.2, hSl⟩,
-      hSt, ⟨hD, hM, hP, hPS, hSt.2⟩, fun hA c => c.casesOn (.of_eq hS) hA, hIm⟩
+      hSt, ⟨hD, hM, hP, hPS, hSt.2, hBD⟩, fun hA c => c.casesOn (.of_eq hS) hA, hIm⟩
 /-- Lift a step writing only portfolio `b`'s account. -/
 private theorem QR.liftP (qf : Q.QF) (b : Bool)
     (hHi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat) (hP : PflPres s s' (Q.p b))
@@ -760,7 +765,7 @@ private theorem QR.liftP (qf : Q.QF) (b : Bool)
     fun _ hx hm => not_inSpan_of_spansDisjoint (spansDisjoint_symm pf.dp) hx hm)
   have hM := Market.read_eq_of_mem_agree pf.vm (hMem.read_eq_of_disj pf.vm pf.vm.1 hHi
     fun _ hx hm => not_inSpan_of_spansDisjoint (spansDisjoint_symm pf.mp) hx hm)
-  QR.lift qf b hHi (hD ▸ DexPres.refl _) (hM ▸ MktPres.refl _) hP
+  QR.lift qf b hHi (hD ▸ DexPres.refl _) (hM ▸ MktPres.refl _) hP (hM ▸ ⟨rfl, rfl⟩)
     (hMem.weaken (Nat.le_refl _) fun _ h => Or.inr (Or.inr h)) stack hSl
 private theorem flow_lift (qf : Q.QF) (b : Bool)
     (hHi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
@@ -839,8 +844,17 @@ private theorem settle_flow {rr : UInt64} (qf : Q.QF) (hi : i.toNat < 8)
     (run : settleAndRefreshLeg Q.d Q.m (Q.p b) i cur false s = .ok rr s') :
     (SymExec.SymFrame Q.W s s' ∧ StackStep s s' 56 ∧ QR Q s s' ∧ AK Q s s') ∧
       TradeCreditFlow Q.d (Q.p true) (Q.p false) s s' 0 :=
+  have hBD : (Market.read s' Q.m).buffer = (Market.read s Q.m).buffer ∧
+      (Market.read s' Q.m).cumBadDebtPaid = (Market.read s Q.m).cumBadDebtPaid := by
+    obtain ⟨loss, winner⟩ := TypedCommitAndSplBridge.settleAndRefreshLeg_hSF_hRW_discharge Q.d Q.m (Q.p b) i false
+    obtain ⟨⟨_, _, _, _, _, _, _, _, _, ctx, _, _, _, _, _, _, market⟩, noLoss⟩ :=
+      settleAndRefreshLeg_core (qf.pfb b) hi cur false s s' rr rfl rfl rfl rfl ⟨lo, high⟩ loss winner run
+    obtain ⟨sf, hsf, hb, hc⟩ := market.badDebt
+    have hz : sf = 0 := hsf (Classical.byContradiction fun bad => Bool.false_ne_true (noLoss bad))
+    rw [ctx.rm, hb, hc, hz, minU_zero_left, UInt64.sub_zero, UInt64.add_zero]
+    exact ⟨rfl, rfl⟩
   have ⟨hD, hM, hP, hA, hO, hMem, hSt, hSl⟩ := settleAndRefreshLeg_pres (qf.pfb b) hi cur active ⟨lo, high⟩ run
-  have ⟨f, st, q, ak, _⟩ := QR.lift qf b high hD hM hP hMem hSt hSl
+  have ⟨f, st, q, ak, _⟩ := QR.lift qf b high hD hM hP hBD hMem hSt hSl
   ⟨⟨f, st, q, ak (.of_slot (.inr hA) hO)⟩,
     flow_lift qf b high (settleAndRefreshLeg_credit (qf.pfb b) hi ⟨lo, high⟩ run)
       (settleAndRefreshLeg_frame (qf.pfb b) hi ⟨lo, high⟩ run).mem⟩
@@ -851,8 +865,13 @@ private theorem rawLeg_flow {side : Option UInt8} {raw : UInt64} (qf : Q.QF) (hi
     (run : TypedKernelInvPfl.rawLegOp Q.m (Q.p b) i raw cur side s = .ok () s') :
     (SymExec.SymFrame Q.W s s' ∧ StackStep s s' 40 ∧ QR Q s s' ∧ AK Q s s') ∧
       TradeCreditFlow Q.d (Q.p true) (Q.p false) s s' 0 :=
+  have hBD : (Market.read s' Q.m).buffer = (Market.read s Q.m).buffer ∧
+      (Market.read s' Q.m).cumBadDebtPaid = (Market.read s Q.m).cumBadDebtPaid := by
+    obtain ⟨_, _, _, c, _⟩ := TypedKernelInvPfl.rawLeg_effect (qf.pfb b) hi ⟨lo, high⟩ run
+    rw [c.rm]
+    exact ⟨rfl, rfl⟩
   have ⟨hD, hM, hP, hA, hO, hMem, hSt, hSl⟩ := rawLeg_pres (qf.pfb b) hi active ⟨lo, high⟩ run
-  have ⟨f, st, q, ak, _⟩ := QR.lift qf b high (hD ▸ DexPres.refl _) hM hP
+  have ⟨f, st, q, ak, _⟩ := QR.lift qf b high (hD ▸ DexPres.refl _) hM hP hBD
     (hMem.weaken (Nat.le_refl _) fun _ => Or.inr) hSt hSl
   ⟨⟨f, st, q, ak (.of_slot (.inr hA) hO)⟩, flow_lift qf b high (rawLeg_credit (qf.pfb b) hi ⟨lo, high⟩ run)
     (hMem.weaken (Nat.le_refl _) fun _ => Or.inr)⟩
@@ -948,12 +967,14 @@ variable {Q : Quad} {s s' t x : SvmState} {b : Bool} {c : UInt64}
 /-- Lift a step writing only `Dex` and `Market`. -/
 private theorem QR.liftDM {k : Nat} (qf : Q.QF) (hHi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
     (hD : DexPres (Dex.read s Q.d) (Dex.read s' Q.d)) (hM : MktPres (Market.read s Q.m) (Market.read s' Q.m))
+    (hBD : (Market.read s' Q.m).buffer = (Market.read s Q.m).buffer ∧
+      (Market.read s' Q.m).cumBadDebtPaid = (Market.read s Q.m).cumBadDebtPaid)
     (writes : AccountFrameAuto.StepFrame (DexMktWall Q.d Q.m) k s s') :
     SymExec.SymFrame Q.W s s' ∧ StackStep s s' k ∧ QR Q s s' ∧ AK Q s s' :=
   have tri (c : Bool) : MemBelowSpOr s s' (TriWall Q.d Q.m (Q.p c)) :=
     MemBelowBoundOr.weaken (Nat.le_refl _) (fun _ h => h.elim Or.inl fun h => Or.inr (Or.inl h)) writes.mem
   have ⟨_, hL, hP, _⟩ := pfl_unchanged_of_memBelowSpOr qf.swap hHi (tri false)
-  have ⟨f, st, q, ak, _⟩ := QR.lift qf true hHi hD hM hP (tri true) writes.stack writes.slotEq
+  have ⟨f, st, q, ak, _⟩ := QR.lift qf true hHi hD hM hP hBD (tri true) writes.stack writes.slotEq
   ⟨f, st, q, ak (.of_eq hL)⟩
 private theorem QR.capital (qf : Q.QF)
     (read : PortfolioHeader.read s' (Q.p b) = { PortfolioHeader.read s (Q.p b) with capital := c })
@@ -1151,7 +1172,7 @@ private theorem premium_flow {qty px mark oi : UInt64} (qf : Q.QF)
     (SymExec.SymFrame Q.W s s' ∧ StackStep s s' 0 ∧ QR Q s s' ∧ AK Q s s') ∧
       TradeCreditFlow Q.d (Q.p true) (Q.p false) s s' 0 := by
   rcases premium_write_cases run with rfl | ⟨v, store, _⟩
-  · refine ⟨QR.liftDM qf high (DexPres.refl _) (MktPres.refl _) (.of_eq rfl _ _), ?_⟩
+  · refine ⟨QR.liftDM qf high (DexPres.refl _) (MktPres.refl _) ⟨rfl, rfl⟩ (.of_eq rfl _ _), ?_⟩
     unfold TradeCreditFlow
     omega
   have vm := qf.pfL.vm
@@ -1159,7 +1180,7 @@ private theorem premium_flow {qty px mark oi : UInt64} (qf : Q.QF)
   have dex := Dex.read_eq_of_structMemWrites qf.pfL.vd vm (fit1 (by decide)) qf.pfL.dm writes
   have frame := (AccountFrameAuto.StepFrame.of_storeU64 store).to_region vm (by decide)
   exact ⟨QR.liftDM qf high (dex ▸ DexPres.refl _) (read ▸ ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, id⟩)
-      (frame.weaken fun _ h => Or.inr (h.elim id False.elim)),
+      (read ▸ ⟨rfl, rfl⟩) (frame.weaken fun _ h => Or.inr (h.elim id False.elim)),
     market_flow qf high (MemBelowBoundOr.weaken (Nat.le_refl _) (fun _ h => h.elim id False.elim) frame.mem)⟩
 
 private theorem fee_flow (qf : Q.QF) (high : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
@@ -1193,9 +1214,13 @@ private theorem fee_flow (qf : Q.QF) (high : s.stackSp.toNat ≤ STACK_MEM_HI.to
   have hm : MktPres (Market.read s Q.m) (Market.read s' Q.m) := by
     rw [show Market.read s' Q.m = _ from by svm_struct_update]
     exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, id⟩
+  have hBD : (Market.read s' Q.m).buffer = (Market.read s Q.m).buffer ∧
+      (Market.read s' Q.m).cumBadDebtPaid = (Market.read s Q.m).cumBadDebtPaid := by
+    rw [show Market.read s' Q.m = _ from by svm_struct_update]
+    exact ⟨rfl, rfl⟩
   have left : PortfolioHeader.read s' (Q.p true) = PortfolioHeader.read s (Q.p true) := by svm_struct_update
   have right : PortfolioHeader.read s' (Q.p false) = PortfolioHeader.read s (Q.p false) := by svm_struct_update
-  refine ⟨QR.liftDM qf high hd hm frame, ?_⟩
+  refine ⟨QR.liftDM qf high hd hm hBD frame, ?_⟩
   unfold TradeCreditFlow
   rw [read, left, right]
   dsimp only
@@ -1242,7 +1267,11 @@ private theorem mktWrite_qrule {β : Type} {oiL oiS rL rS adlL adlS : UInt64} {k
   have hMP : MktPres (Market.read s Q.m) (Market.read s₆ Q.m) := by
     rw [show Market.read s₆ Q.m = _ from by svm_struct_update]
     exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, fun inv => ⟨hL, hS, inv.2.2⟩⟩
-  have ⟨f, st, q, ak⟩ := QR.liftDM qf hHi (hDex ▸ DexPres.refl _) hMP frame
+  have hBD : (Market.read s₆ Q.m).buffer = (Market.read s Q.m).buffer ∧
+      (Market.read s₆ Q.m).cumBadDebtPaid = (Market.read s Q.m).cumBadDebtPaid := by
+    rw [show Market.read s₆ Q.m = _ from by svm_struct_update]
+    exact ⟨rfl, rfl⟩
+  have ⟨f, st, q, ak⟩ := QR.liftDM qf hHi (hDex ▸ DexPres.refl _) hMP hBD frame
   have credit := market_flow qf hHi (MemBelowBoundOr.weaken (Nat.le_refl _)
     (by svm_wall_sub) writes.mem)
   exact ⟨s₆, f, st, q, ak, credit, h⟩
@@ -1406,16 +1435,20 @@ private theorem TradeStep.trans (a : TradeStep d m l r s t k) (b : TradeStep d m
 private theorem TradeStep.relax (a : TradeStep d m l r s t k) (h : k ≤ n) : TradeStep d m l r s t n :=
   { a with frame := a.frame.relax h }
 private theorem TradeStep.swap (a : TradeStep d m l r s t k) : TradeStep d m r l s t k :=
-  ⟨⟨a.effect.dex, a.effect.mkt, a.effect.ps, a.effect.pl, a.effect.descends⟩,
+  ⟨⟨a.effect.dex, a.effect.mkt, a.effect.ps, a.effect.pl, a.effect.descends, a.effect.badDebt⟩,
     a.frame.weaken fun _ => QuadWall_symm, by
       have credit := a.credit
       unfold TradeCreditFlow at credit ⊢
       omega⟩
+theorem TradeStep.badDebt (a : TradeStep d m l r s t k) :
+    (Market.read t m).buffer = (Market.read s m).buffer ∧
+    (Market.read t m).cumBadDebtPaid = (Market.read s m).cumBadDebtPaid :=
+  a.effect.badDebt
 private theorem TradeStep.ofStack (qf : QuadFrame d m l r) (hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
     (mem : MemBelowSpOr s t (fun _ => False)) (stack : StackStep s t k) (slot : t.slot = s.slot) :
     TradeStep d m l r s t k :=
   have ⟨hd, hm, hHdrL, hHdrR, _, _, hl, hr⟩ := MemBelowBoundOr.quad_unchanged qf hi mem
-  ⟨⟨hd ▸ .refl _, hm ▸ .refl _, hl, hr, stack.2⟩,
+  ⟨⟨hd ▸ .refl _, hm ▸ .refl _, hl, hr, stack.2, hm ▸ ⟨rfl, rfl⟩⟩,
     ⟨mem.weaken (Nat.le_refl _) fun _ => False.elim, stack, slot⟩, by
       unfold TradeCreditFlow
       rw [hd, hHdrL, hHdrR]
@@ -1465,7 +1498,7 @@ private theorem netted_sub {d m pL pS : Ptr} (qf : QuadFrame d m pL pS) {sub : P
     svm_frame_close
   have ⟨hd, hm, hHdrL, hHdrR, _, _, hl, hr⟩ := MemBelowBoundOr.quad_unchanged qf hHi mem
   have qB : TradeStep d m pL pS s0 s₂ K :=
-    ⟨q0.effect.trans ⟨hd ▸ .refl _, hm ▸ .refl _, hl, hr, hstack.2⟩,
+    ⟨q0.effect.trans ⟨hd ▸ .refl _, hm ▸ .refl _, hl, hr, hstack.2, hm ▸ ⟨rfl, rfl⟩⟩,
       ⟨fun x hx => (mem x (fun h => hx (h.imp_right False.elim))).trans (q0.frame.mem x hx),
         q0.frame.stack.trans hstack, hframe.slotEq.trans q0.frame.slotEq⟩, by
         have credit := q0.credit
@@ -2243,7 +2276,11 @@ theorem settleMatcherOffersLoop_spec_full
       (b.inDirtyDataSlots (0 :: 1 :: 3 :: (List.range k.toNat).map (6 + ·))) ∧
     TradeCreditFlow (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 3) s sEnd 0 ∧
     MatcherSettlementIm (b.dataPtr 0) (b.dataPtr 1)
-      (b.dataPtr 3) ctxBuf i s sEnd := by
+      (b.dataPtr 3) ctxBuf i s sEnd ∧
+    (∀ j : Nat, j < k.toNat →
+      (Market.read sEnd (b.dataPtr (6 + j))).buffer = (Market.read s (b.dataPtr (6 + j))).buffer ∧
+      (Market.read sEnd (b.dataPtr (6 + j))).cumBadDebtPaid =
+        (Market.read s (b.dataPtr (6 + j))).cumBadDebtPaid) := by
   have hStackLt : STACK_MEM_HI.toNat < ACC_MEM_LO.toNat := by decide
   have hHi64 : STACK_MEM_HI.toNat < 2 ^ 64 := by decide
   have mkDone {i : UInt64} {s : SvmState} (hDone : i.toNat ≥ 8 ∨ s.readU64 (ctxBuf + 24) ≤ i) :
@@ -2252,8 +2289,13 @@ theorem settleMatcherOffersLoop_spec_full
       (∀ j : Nat, j < k.toNat → MktPres (Market.read s (b.dataPtr (6 + j))) (Market.read s (b.dataPtr (6 + j)))) ∧
       MemBelowBoundOr (argsBuf.toNat + 32) s s (b.inDirtyDataSlots (0 :: 1 :: 3 :: (List.range k.toNat).map (6 + ·))) ∧
       TradeCreditFlow (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 3) s s 0 ∧
-      MatcherSettlementIm (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 3) ctxBuf i s s :=
-    ⟨.refl _, .refl _ _, .refl _ _, fun _ _ => .refl _, .refl _ _ _, (Int.add_zero _).symm, .done hDone⟩
+      MatcherSettlementIm (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 3) ctxBuf i s s ∧
+      (∀ j : Nat, j < k.toNat →
+        (Market.read s (b.dataPtr (6 + j))).buffer = (Market.read s (b.dataPtr (6 + j))).buffer ∧
+        (Market.read s (b.dataPtr (6 + j))).cumBadDebtPaid =
+          (Market.read s (b.dataPtr (6 + j))).cumBadDebtPaid) :=
+    ⟨.refl _, .refl _ _, .refl _ _, fun _ _ => .refl _, .refl _ _ _, (Int.add_zero _).symm, .done hDone,
+      fun _ _ => ⟨rfl, rfl⟩⟩
   induction i using settleMatcherOffersLoop.induct generalizing s with
   | case1 i hi8 ih =>
     have hiNat : i.toNat < 8 := UInt64.lt_iff_toNat_lt.mp hi8
@@ -2304,7 +2346,7 @@ theorem settleMatcherOffersLoop_spec_full
         simp only [inSpan, UInt64.reduceToNat] at hx
         unfold inSlotFull inSpanNat at hj
         omega
-      obtain ⟨hDRec, hP1Rec, hP3Rec, hMRec, hMemRec, hCreditRec, hImRec⟩ :=
+      obtain ⟨hDRec, hP1Rec, hP3Rec, hMRec, hMemRec, hCreditRec, hImRec, hBdRec⟩ :=
         ih (s := corePost) (by omega) (Nat.le_trans hSpNext q.frame.stack.1) (Nat.le_trans q.frame.stack.2 (by omega))
           ((hStackRd ctxBuf 8 (by omega) (by omega)).trans hCtx1)
           ((hStackRd ctxBuf 24 (by omega) (by omega)).trans hCtx3)
@@ -2323,14 +2365,23 @@ theorem settleMatcherOffersLoop_spec_full
         (hTotMem.weaken (Nat.le_refl _) fun _ ⟨idx, hm, hn, hin⟩ => ⟨idx, hStepSub hm, hn, hin⟩).trans_same hMemRec,
         by simpa only [Int.add_zero] using credit,
         .leg hiNat hik hVal hP1 hP2 hQ1 hQ2 hL1 hL2
-          (coreCase.imp id fun ⟨hm, hr, hi⟩ => ⟨hm, hr, fun e => hi (hMode16.trans e)⟩) hImRec⟩
-      by_cases hji : j = i.toNat
-      · subst hji
-        exact (hQuad16.2.1 ▸ q.effect.mkt).trans (hMRec _ hj1)
-      · have other := hMkt j hj1
-        exact (Market.read_eq_of_mem_agree other.valid fun x hx =>
-          cleanSlotData b ((hTotMem.to_memStackOr hArgs32Lt).weaken fun _ => b.inDirtyDataSlots_sub_inDirtySlots)
-            other.nd (by simp +arith [hji]) other.fits hx) ▸ hMRec j hj1
+          (coreCase.imp id fun ⟨hm, hr, hi⟩ => ⟨hm, hr, fun e => hi (hMode16.trans e)⟩) hImRec, fun j hj1 => ?_⟩
+      · by_cases hji : j = i.toNat
+        · subst hji
+          exact (hQuad16.2.1 ▸ q.effect.mkt).trans (hMRec _ hj1)
+        · have other := hMkt j hj1
+          exact (Market.read_eq_of_mem_agree other.valid fun x hx =>
+            cleanSlotData b ((hTotMem.to_memStackOr hArgs32Lt).weaken fun _ => b.inDirtyDataSlots_sub_inDirtySlots)
+              other.nd (by simp +arith [hji]) other.fits hx) ▸ hMRec j hj1
+      · by_cases hji : j = i.toNat
+        · subst hji
+          have h1 := hQuad16.2.1 ▸ q.effect.badDebt
+          have h2 := hBdRec _ hj1
+          exact ⟨h2.1.trans h1.1, h2.2.trans h1.2⟩
+        · have other := hMkt j hj1
+          exact (Market.read_eq_of_mem_agree other.valid fun x hx =>
+            cleanSlotData b ((hTotMem.to_memStackOr hArgs32Lt).weaken fun _ => b.inDirtyDataSlots_sub_inDirtySlots)
+              other.nd (by simp +arith [hji]) other.fits hx) ▸ hBdRec j hj1
     · obtain ⟨_, rfl⟩ := (pure_ok_iff _ _ _ _).mp hOk
       exact mkDone (Or.inr (UInt64.not_lt.mp hik))
   | case2 i hi8 =>
@@ -2529,6 +2580,11 @@ structure Op23Post {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubk
       cpi.settlePre.readU64 (mktArr + UInt64.ofNat (j * 8)) = (fullBundle hB progId).slotPtr (6 + j)) ∧
     settleMatcherOffersLoop ((fullBundle hB progId).dataPtr 0) ((fullBundle hB progId).dataPtr 1)
       ((fullBundle hB progId).dataPtr 3) cpi.ctxBuf 0 cpi.settlePre = .ok () sPost
+  hMktsBadDebt : ∀ j : Nat, j < cpi.k8.toUInt64.toNat →
+    (Market.read sPost ((fullBundle hB progId).dataPtr (6 + j))).buffer =
+      (Market.read cpi.settlePre ((fullBundle hB progId).dataPtr (6 + j))).buffer ∧
+    (Market.read sPost ((fullBundle hB progId).dataPtr (6 + j))).cumBadDebtPaid =
+      (Market.read cpi.settlePre ((fullBundle hB progId).dataPtr (6 + j))).cumBadDebtPaid
 
 private theorem op23_cpi_spec
     {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
@@ -2749,7 +2805,7 @@ theorem op23_run_spec
     hSettleC1, hSettleC3, hSettleC4, hSettleMktArr, hSettleStack, hTail⟩ := lp.hLoopPre
   have hk8Nat : r.k8.toUInt64.toNat ≤ 8 := UInt64.le_iff_toNat_le.mp r.hk8
   have hStackLt : STACK_MEM_HI.toNat < ACC_MEM_LO.toNat := by decide
-  obtain ⟨hDOut, hP1Out, hP3Out, hMktsOut, hLoopMem, hLoopCredit, hImTrace⟩ :=
+  obtain ⟨hDOut, hP1Out, hP3Out, hMktsOut, hLoopMem, hLoopCredit, hImTrace, hBdOut⟩ :=
     settleMatcherOffersLoop_spec_full (fullBundle hB progId) (i := 0) (k := r.k8.toUInt64) (s := r.settlePre)
       (Nat.zero_le _) hk8Nat r.hMLen hArgsFit hCtxMkt hMktHi hSpLo hSpHi
       hSettleC1 hSettleC3 hSettleC4 r.dex r.taker r.lp r.mkts (fun j _ => hSettleMktArr j) hTail
@@ -2760,7 +2816,7 @@ theorem op23_run_spec
   exact ⟨r, ⟨hDOut, hP1Out, hP3Out, hMktsOut, hLoopStack, hLoopCredit, hImTrace, hSlot5Magic,
     hDPreEq, hLPreEq, hRPreEq, hP1Pre, hP3Pre, hMktPreEq, frame,
     ⟨mktArr, argsBuf, hArgsFit, hCtxMkt, hMktHi, hSpLo, hSpHi,
-      hSettleC1, hSettleC3, hSettleC4, hSettleMktArr, hTail⟩⟩⟩
+      hSettleC1, hSettleC3, hSettleC4, hSettleMktArr, hTail⟩, hBdOut⟩⟩
 
 /-- Shared decomposition of compiled `handleTradeWithMatcher` under `AgaveTxBounds` + `CpiPolicyAgave`:
     drives both `handleTradeWithMatcher_pres` (`StepFacts`) and `handleTradeWithMatcher_h2b_im_enforced`! -/

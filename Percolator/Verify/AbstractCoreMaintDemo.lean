@@ -65,7 +65,7 @@ theorem abstractMaintStep_preserves_maintInv (dexKey : Pubkey) (w w' : AbstractW
     · rw [mapRemove_ne _ hEq] at hm
       exact hI.mktGlobal k m hm
   | clearDeadLeg kD kM _ =>
-    obtain ⟨d, m, _, d', m', _, hD, hM, _, _, _, _, _, _, _, hKeep, rfl⟩ := hOp
+    obtain ⟨d, m, _, d', m', _, hD, hM, _, _, _, _, _, _, _, hKeep, _, rfl⟩ := hOp
     obtain rfl := hI.singleDex kD d hD
     obtain rfl := Option.some.inj (hD.symm.trans hD0)
     obtain ⟨hMI', _, _, hVP', hVB', hCon'⟩ := hKeep (hI.mktGlobal kM m hM) hCon0
@@ -106,7 +106,7 @@ theorem abstractMaintStep_preserves_frozen (dexKey : Pubkey) (w₀ w w' : Abstra
     · rw [mapRemove_ne _ hEq] at hm
       exact hI.2 k m₀ m hm₀ hm
   | clearDeadLeg kD kM _ =>
-    obtain ⟨d, m, _, d', m', _, hD, hM, _, _, _, _, _, _, _, hKeep, rfl⟩ := hOp
+    obtain ⟨d, m, _, d', m', _, hD, hM, _, _, _, _, _, _, _, hKeep, _, rfl⟩ := hOp
     obtain rfl := hI.1.singleDex kD d hD
     obtain rfl := Option.some.inj (hD.symm.trans hD0)
     obtain ⟨_, hFrz, _, _, _, _⟩ := hKeep (hI.1.mktGlobal kM m hM) hCon0

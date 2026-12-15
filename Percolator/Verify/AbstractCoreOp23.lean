@@ -44,7 +44,8 @@ theorem matcher_commit_effect {progId : Pubkey} {c : AccountDb} {w : AbstractWor
       w.splBalances ctxKey = none ∧ (∀ k, k ≠ ctxKey → spl' k = w.splBalances k) ∧
       DexPres d d' ∧ pT'.hdr.dex = pT.hdr.dex ∧ pL'.hdr.dex = pL.hdr.dex ∧
       (mktUpds.map Prod.fst).Nodup ∧
-      ∀ kv ∈ mktUpds, ∃ m, w.markets kv.1 = some m ∧ MktPres m kv.2 := by
+      ∀ kv ∈ mktUpds, ∃ m, w.markets kv.1 = some m ∧ MktPres m kv.2 ∧
+        kv.2.buffer = m.buffer ∧ kv.2.cumBadDebtPaid = m.cumBadDebtPaid := by
   let b := fullBundle hB progId
   obtain ⟨r, p⟩ := op23_run_spec hB hPol hRun
   have hMLen := r.hMLen
@@ -88,7 +89,8 @@ theorem matcher_commit_effect {progId : Pubkey} {c : AccountDb} {w : AbstractWor
   have hMktOk (kv : Pubkey × Market) (hkv : kv ∈ mktUpds) :
       (∃ aM aM', c.accts kv.1 = some aM ∧ aM.data.size = 464 ∧
         (commitTx c metas signers post).accts kv.1 = some aM' ∧ IsMktAcct progId aM' ∧ mktOf aM' = kv.2) ∧
-      (∃ m, w.markets kv.1 = some m ∧ MktPres m kv.2) := by
+      (∃ m, w.markets kv.1 = some m ∧ MktPres m kv.2 ∧
+        kv.2.buffer = m.buffer ∧ kv.2.cumBadDebtPaid = m.cumBadDebtPaid) := by
     obtain ⟨j, _, rfl⟩ := List.mem_map.mp hkv
     have om := r.mkts j.val j.isLt
     have rm := (TxCommitFrame.readback_of_header (b := b) (i := ⟨6 + j.val, by omega⟩) ⟨om.nd, om.wr⟩ (hHdr om)).1
@@ -97,10 +99,16 @@ theorem matcher_commit_effect {progId : Pubkey} {c : AccountDb} {w : AbstractWor
     have hMP : MktPres (mktOf (b.acct ⟨6 + j.val, by omega⟩)) (Market.read post (b.dataPtr (6 + j.val))) := by
       have := p.hMktPreEq j.val j.isLt ▸ p.hMktsOut j.val j.isLt
       rwa [(Market.readBytes_eq_read_pre b om.nd (Nat.le_of_eq om.is.2.1.symm)).symm] at this
+    have hBD : (Market.read post (b.dataPtr (6 + j.val))).buffer = (mktOf (b.acct ⟨6 + j.val, by omega⟩)).buffer ∧
+        (Market.read post (b.dataPtr (6 + j.val))).cumBadDebtPaid =
+          (mktOf (b.acct ⟨6 + j.val, by omega⟩)).cumBadDebtPaid := by
+      have := p.hMktPreEq j.val j.isLt ▸ p.hMktsBadDebt j.val j.isLt
+      rwa [(Market.readBytes_eq_read_pre b om.nd (Nat.le_of_eq om.is.2.1.symm)).symm] at this
     exact ⟨⟨_, _, om.old, mkt_size_val ▸ om.is.2.1, rm.lookup,
       ⟨rm.owner_eq.trans om.is.1, rm.data_size_eq.trans om.is.2.1,
         (congrArg Market.magic rM').trans (hMP.1.trans om.is.2.2)⟩,
-      rM'⟩, ⟨mktOf (b.acct ⟨6 + j.val, by omega⟩), (hR.mktRel _ _).mpr ⟨_, om.old, om.is, rfl⟩, hMP⟩⟩
+      rM'⟩, ⟨mktOf (b.acct ⟨6 + j.val, by omega⟩), (hR.mktRel _ _).mpr ⟨_, om.old, om.is, rfl⟩,
+        hMP, hBD.1, hBD.2⟩⟩
   have hAvoid : SlotsAvoid c metas signers
       (fun k => k = b.key ⟨0, by omega⟩ ∨ k = b.key ⟨1, by omega⟩ ∨ k = b.key ⟨3, by omega⟩ ∨
         k = b.key ⟨5, by omega⟩ ∨ ∃ kv ∈ mktUpds, kv.1 = k)

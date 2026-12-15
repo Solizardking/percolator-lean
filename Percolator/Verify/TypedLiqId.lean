@@ -135,4 +135,157 @@ theorem mode1_rest {dex mkt pfl lq : AccountView}
     fun hAv hg => g9 (by rwa [(pfl_read_frame pf hq48 hpq).2 slotIdx hi]) (gsum_frame pf hq48 hpq hg),
     fun _ _ hg => gsum_frame tf.pf hW9 (pflFoot_disj tf.pf (spansDisjoint_symm tf.disj))
       (gsum_frame tf.pf hm8 (fun _ _ h => h) (P7.2.2 (P6.2.2 (hG4 hg))))⟩
+
+theorem closeSide_badDebt {m raw : Ptr} {long w : Bool} {s t : SvmState}
+    (vm : SpanValid m Market.size) (room : StackRoom s 16)
+    (h : (if long then closeSingleLegSide m Market.oiLongOff Market.rawBasisLongOff Market.adlLongOff raw w
+          else closeSingleLegSide m Market.oiShortOff Market.rawBasisShortOff Market.adlShortOff raw w) s = .ok () t) :
+    (Market.read t m).buffer = (Market.read s m).buffer ∧
+    (Market.read t m).cumBadDebtPaid = (Market.read s m).cumBadDebtPaid := by
+  have run : closeSingleLegSide m (InvMkt.sOi long) (InvMkt.sRaw long) (InvMkt.sAdl long) raw w s = .ok () t := by
+    cases long
+    · exact h
+    · exact h
+  obtain ⟨_, _, _, read, _, _⟩ := InvMkt.closeSide_effect long vm room run
+  cases long
+  · rw [read]
+    exact ⟨rfl, rfl⟩
+  · rw [read]
+    exact ⟨rfl, rfl⟩
+
+theorem debitFree_badDebt {d m p : Ptr} (pf : PFrame d m p) {slotIdx : UInt64} (hi : slotIdx.toNat < 8)
+    (rawClose curSlot : UInt64) {s s' : SvmState} (hSp : StackRoom s 40)
+    (h : debitFreeK m p slotIdx rawClose curSlot s = .ok () s') :
+    (Market.read s' m).buffer = (Market.read s m).buffer ∧
+    (Market.read s' m).cumBadDebtPaid = (Market.read s m).cumBadDebtPaid := by
+  obtain ⟨_, s1, hk1, h2⟩ := (bind_ok_iff _ _ _ _ _).mp h
+  obtain ⟨_, _, _, c1, _⟩ := rawLeg_effect (side := none) pf hi hSp hk1
+  have hM2 := (TypedTradeWire3.freeLegIfEmpty_pres pf hi h2).2.1
+  rw [hM2, c1.rm]
+  exact ⟨rfl, rfl⟩
+
+private theorem poi_r {a b cc r : UInt64} {sa sb : SvmState} (hr : StackRoom sa 8)
+    (hp : proportionalOiForRawU64 a b cc sa = .ok r sb) :
+    StackStep sa sb 8 ∧ MemStackOr sa sb (fun _ => False) :=
+  ⟨(proportionalOiForRawU64_spec hr hp).2.1, (proportionalOiForRawU64_spec hr hp).2.2.1⟩
+
+private theorem adl_r {oi raw r : UInt64} {sa sb : SvmState} (hr : StackRoom sa 8)
+    (hp : deriveAdlU64 oi raw sa = .ok r sb) :
+    StackStep sa sb 8 ∧ MemStackOr sa sb (fun _ => False) :=
+  ⟨(deriveAdlU64_spec hr hp).2.2.1, (deriveAdlU64_spec hr hp).2.2.2.1⟩
+
+private theorem adlActive_badDebt {d m p : Ptr} (pf : PFrame d m p) {slotIdx : UInt64} (hi : slotIdx.toNat < 8)
+    {s s' : SvmState} (hSp : StackRoom s 48) (side : UInt8) (rawClose : UInt64)
+    (h : adlActive m side rawClose s = .ok () s') :
+    (Market.read s' m).buffer = (Market.read s m).buffer ∧
+    (Market.read s' m).cumBadDebtPaid = (Market.read s m).cumBadDebtPaid ∧
+    StackStep s s' 40 := by
+  have f := pf.leg hi
+  have c : Ctx s s d m p (legPtrAt p slotIdx) (Dex.read s d) (Market.read s m)
+      (PortfolioHeader.read s p) (Leg.read s (legPtrAt p slotIdx)) := .init
+  unfold adlActive at h
+  svm_symexec h using [poi_r, adl_r]
+  have c := ((c.stackOnly f hproportionalOiForRawU64_1).stackOnly f hderiveAdlU64_1).stackOnly f hderiveAdlU64_1_1
+  have hSp16 : StackRoom _ 16 := hstack.room_after (hSp.mono (by omega))
+  rcases TypedTradeAndLiqSpecs.ifRun h with ⟨-, h⟩ | ⟨-, h⟩
+  · obtain ⟨_, sM, hk, h⟩ := (bind_ok_iff ..).mp h
+    obtain ⟨r, w⟩ := Market.read_after_set_status _ _ _ _ f.vm hk
+    have c := c.wM f (by decide) (by decide) (c.rm ▸ r) w
+    have hsp := storeU8_sp hk
+    have hSp16 := hSp16.of_sp_eq hsp
+    have hBD := closeSide_badDebt pf.vm hSp16 h
+    refine ⟨by rw [hBD.1, c.rm], by rw [hBD.2, c.rm],
+      (StackStep.of_sp hstack hsp).trans (k2 := 16) ?_⟩
+    split at h
+    · exact closeSingleLegSide_stack _ _ _ _ _ _ hSp16 h
+    · exact closeSingleLegSide_stack _ _ _ _ _ _ hSp16 h
+  · obtain ⟨-, h⟩ := LeanSVM.Verify.bind_require_ok h
+    obtain ⟨_, _, hk, h⟩ := (bind_ok_iff ..).mp h
+    obtain ⟨r, w⟩ := Market.read_after_set_oiLong _ _ _ _ f.vm hk
+    have c := c.wM f (by decide) (by decide) (c.rm ▸ r) w
+    have hstack := StackStep.of_sp hstack (storeU64_sp hk)
+    obtain ⟨_, _, hk, h⟩ := (bind_ok_iff ..).mp h
+    obtain ⟨r, w⟩ := Market.read_after_set_oiShort _ _ _ _ f.vm hk
+    have c := c.wM f (by decide) (by decide) (c.rm ▸ r) w
+    have hstack := StackStep.of_sp hstack (storeU64_sp hk)
+    obtain ⟨_, _, hk, h⟩ := (bind_ok_iff ..).mp h
+    obtain ⟨r, w⟩ := Market.read_after_set_rawBasisLong _ _ _ _ f.vm hk
+    have c := c.wM f (by decide) (by decide) (c.rm ▸ r) w
+    have hstack := StackStep.of_sp hstack (storeU64_sp hk)
+    obtain ⟨_, _, hk, h⟩ := (bind_ok_iff ..).mp h
+    obtain ⟨r, w⟩ := Market.read_after_set_rawBasisShort _ _ _ _ f.vm hk
+    have c := c.wM f (by decide) (by decide) (c.rm ▸ r) w
+    have hstack := StackStep.of_sp hstack (storeU64_sp hk)
+    obtain ⟨_, _, hk, h⟩ := (bind_ok_iff ..).mp h
+    obtain ⟨-, -, hst1, hm1, _⟩ := deriveAdlU64_spec (StackStep.room_after (need := 8) (hSp.mono (by omega)) hstack) hk
+    have c := c.stackOnly f hm1
+    obtain ⟨_, _, hk, h⟩ := (bind_ok_iff ..).mp h
+    obtain ⟨r, w⟩ := Market.read_after_set_adlLong _ _ _ _ f.vm hk
+    have c := c.wM f (by decide) (by decide) (c.rm ▸ r) w
+    have hstack := StackStep.of_sp (StackStep.trans hstack hst1) (storeU64_sp hk)
+    obtain ⟨_, _, hk, h⟩ := (bind_ok_iff ..).mp h
+    obtain ⟨-, -, hst2, hm2, _⟩ := deriveAdlU64_spec (StackStep.room_after (need := 8) (hSp.mono (by omega)) hstack) hk
+    have c := c.stackOnly f hm2
+    obtain ⟨r, w⟩ := Market.read_after_set_adlShort _ _ _ _ f.vm h
+    rw [c.rm] at r
+    exact ⟨by rw [r], by rw [r],
+      (StackStep.of_sp (hstack.trans hst2) (storeU64_sp h)).mono (by omega)⟩
+
+theorem mode0_badDebt {d m p : Ptr} (pf : PFrame d m p) {slotIdx : UInt64} (hi : slotIdx.toNat < 8)
+    (side : UInt8) (rawClose curSlot : UInt64) {s sP : SvmState} (hSp : StackRoom s 128)
+    (h : mode0Phase m p slotIdx side rawClose curSlot s = .ok () sP) :
+    (Market.read sP m).buffer = (Market.read s m).buffer ∧
+    (Market.read sP m).cumBadDebtPaid = (Market.read s m).cumBadDebtPaid := by
+  unfold mode0Phase Market.get_status at h
+  replace h := bind_loadU8_ok h
+  rw [← ite_bind_solana, ← ite_bind_solana] at h
+  obtain ⟨_, mid, close, tail⟩ := (bind_ok_iff ..).mp h
+  have hDF (st : StackStep s mid 40) :
+      (Market.read sP m).buffer = (Market.read mid m).buffer ∧
+      (Market.read sP m).cumBadDebtPaid = (Market.read mid m).cumBadDebtPaid :=
+    debitFree_badDebt pf hi rawClose curSlot (st.room_after (need := 40) (hSp.mono (by omega))) tail
+  split at close
+  · have h1 := closeSide_badDebt pf.vm (hSp.mono (by omega)) close
+    have st : StackStep s mid 40 :=
+      (closeSingleLegSide_frame pf (side == SIDE_LONG) rawClose true (hSp.mono (by omega)) close).2.mono (by decide)
+    have h2 := hDF st
+    exact ⟨h2.1.trans h1.1, h2.2.trans h1.2⟩
+  · obtain ⟨hb, hc, st⟩ := adlActive_badDebt pf hi (hSp.mono (by omega)) side rawClose close
+    have h2 := hDF st
+    exact ⟨h2.1.trans hb, h2.2.trans hc⟩
+
+theorem mode1_badDebt {dex mkt pfl lq : AccountView}
+    (pf : PFrame dex.dataPtr mkt.dataPtr pfl.dataPtr) {slotIdx : UInt64} (hi : slotIdx.toNat < 8)
+    (tf : TakerFrameU dex.dataPtr mkt.dataPtr pfl.dataPtr lq.dataPtr mkt.keyPtr)
+    {sFee sPost : SvmState} (hSp : StackRoom sFee (56 + 40 + 320 + 40))
+    {side : UInt8} {rawClose curSlot mid freshCtx oi : UInt64}
+    (h : mode1Rest dex mkt pfl lq side rawClose curSlot mid freshCtx slotIdx oi sFee = .ok () sPost) :
+    (Market.read sPost mkt.dataPtr).buffer = (Market.read sFee mkt.dataPtr).buffer ∧
+    (Market.read sPost mkt.dataPtr).cumBadDebtPaid = (Market.read sFee mkt.dataPtr).cumBadDebtPaid := by
+  obtain ⟨_, s4, hfind, h⟩ := (bind_ok_iff _ _ _ _ _).mp (bind_require_ok h).2
+  obtain ⟨hs8, _, _, hMk, _⟩ := findOrAllocLegSlot_preserves_lockedMm tf.pf tf.keyDisj tf.keyNW sFee s4 hfind
+  obtain ⟨_, hA4, _, _, _, _, hsp4, _⟩ := TypedTradeWire3.findOrAllocLegSlot_pres tf.pf _ _ hfind
+  have hR4 := hSp.of_sp_eq hsp4
+  obtain ⟨_, s6, hset, h⟩ := (bind_ok_iff _ _ _ _ _).mp (bind_require_ok (bind_loadU8_ok h)).2
+  obtain ⟨loss, winner⟩ :=
+    TypedCommitAndSplBridge.settleAndRefreshLeg_hSF_hRW_discharge dex.dataPtr mkt.dataPtr lq.dataPtr _ false
+  obtain ⟨⟨_, _, _, _, _, _, _, _, _, ctx6, _, _, _, _, _, _, mkt6⟩, noLoss⟩ :=
+    settleAndRefreshLeg_core tf.pf hs8 curSlot false s4 s6 _ rfl rfl rfl rfl (hR4.mono (by omega)) loss winner hset
+  obtain ⟨sf6, hsf6, hb6, hc6⟩ := mkt6.badDebt
+  have hz6 : sf6 = 0 := hsf6 (Classical.byContradiction fun bad => Bool.false_ne_true (noLoss bad))
+  have st6 := (TypedTradeWire3.settleAndRefreshLeg_pres tf.pf hs8 curSlot hA4 (hR4.mono (by omega)) hset).2.2.2.2.2.2.1
+  have hR6 := st6.room_after (need := 40 + 320 + 40) hR4
+  obtain ⟨_, s7, hcr, h⟩ := (bind_ok_iff _ _ _ _ _).mp h
+  obtain ⟨_, _, _, c7, _⟩ := rawLeg_effect (side := some side) tf.pf hs8 (hR6.mono (by omega)) hcr
+  have st7 := (TypedTradeWire3.creditLegRaw_pres tf.pf hs8 side rawClose curSlot
+    ((TypedTradeWire3.settleAndRefreshLeg_pres tf.pf hs8 curSlot hA4 (hR4.mono (by omega)) hset).2.2.2.1 ▸ hA4)
+    (hR6.mono (by omega)) hcr).2.2.2.2.2.2.1
+  have hR7 := st7.room_after (need := 320 + 40) hR6
+  obtain ⟨_, s8, hIm, h⟩ := (bind_ok_iff _ _ _ _ _).mp h
+  obtain ⟨hm8, st8⟩ := requirePortfolioIm_stack _ _ _ (hR7.mono (by omega)) hIm
+  have hM8 := Market.read_eq_of_memStackOr tf.pf.vm hm8 (fun _ _ h => h)
+  have hDF := debitFree_badDebt pf hi rawClose curSlot (st8.room_after (need := 40) hR7) h
+  refine ⟨?_, ?_⟩
+  · rw [hDF.1, hM8, c7.rm, ctx6.rm, hb6, hz6, minU_zero_left, UInt64.sub_zero, hMk]
+  · rw [hDF.2, hM8, c7.rm, ctx6.rm, hc6, hz6, minU_zero_left, UInt64.add_zero, hMk]
 end Percolator.Verify.TypedLiqId

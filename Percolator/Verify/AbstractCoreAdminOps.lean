@@ -57,7 +57,7 @@ def AbstractAdminOpStep : AbstractAdminOp → AbstractWorld → AbstractWorld �
       mNew.magic = MAGIC_MARKET ∧ mNew.dex = m.dex ∧ mNew.status = m.status ∧
       mNew.insurance = m.insurance ∧ mNew.buffer = m.buffer ∧ mNew.rewardAccrued = m.rewardAccrued ∧
       mNew.lastOracleSlot.toNat = w.slot ∧ mktFrozenFields mNew = mktFrozenFields m ∧
-      (MktGlobalInv m → MktGlobalInv mNew) ∧
+      (MktGlobalInv m → MktGlobalInv mNew) ∧ mNew.cumBadDebtPaid = m.cumBadDebtPaid ∧
       w' = { w with markets := mapUpdate w.markets mktKey mNew }
   | .claimReward dexKey mktKey destKey vaultKey amount, w, w' =>
     ∃ d m vaultBal destBal',
@@ -133,10 +133,10 @@ theorem compiled_op3_refines_abstract {progId : Pubkey} {c : AccountDb} {w : Abs
     (hR : AbsRel progId c w) (hB : AgaveTxBounds c metas signers ix)
     (hRun : handleUpdateOracle ACC_MEM_LO (serializeTx c metas signers ix progId) = .ok () post) :
     ∃ w', AbsRel progId (commitTx c metas signers post) w' ∧ AbstractAdminStep w w' := by
-  obtain ⟨kM, m, mNew, hR', hM, hAct, hLt, hMag, hDex, hSt, hIns, hBuf, hRew, hSlot, hFrz, hInv⟩ :=
+  obtain ⟨kM, m, mNew, hR', hM, hAct, hLt, hMag, hDex, hSt, hIns, hBuf, hRew, hSlot, hFrz, hInv, hBd⟩ :=
     updateOracle_commit hR hB hRun
   exact ⟨_, hR', .mk (op := .updateOracle kM mNew)
-    ⟨m, hM, hAct, hLt, hMag, hDex, hSt, hIns, hBuf, hRew, hSlot, hFrz, hInv, rfl⟩⟩
+    ⟨m, hM, hAct, hLt, hMag, hDex, hSt, hIns, hBuf, hRew, hSlot, hFrz, hInv, hBd, rfl⟩⟩
 
 /-- **Op 21 Refinement (`ClaimReward`)**: compiled `handleClaimReward` refines
     `AbstractAdminOp.claimReward` under `AbsRel`. -/

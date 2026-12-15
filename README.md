@@ -201,7 +201,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Limits:** Refreshing does not guarantee payment. Extreme gains can reach integer limits. After wind-down, a shortage can reduce unpaid claims using one fixed ratio with downward rounding. Whole-trace `MarketPnlSolvent` is not proved; the repository contains counterexamples to its unconditional form.
 
-**Proofs:** [Live payout](Percolator/Verify/TypedKernelSpecs.lean#L963) · [Repayment order](Percolator/Verify/TypedKernelSpecs.lean#L325) · [Gain limits](Percolator/Verify/TypedKernelSpecs.lean#L1424) · [Resolution](Percolator/Verify/TypedSimpleSpecs.lean#L360) · [Claim rounding](Percolator/Verify/TypedSequentialShortfall.lean#L130).
+**Proofs:** [Live payout](Percolator/Verify/TypedKernelSpecs.lean#L977) · [Repayment order](Percolator/Verify/TypedKernelSpecs.lean#L325) · [Gain limits](Percolator/Verify/TypedKernelSpecs.lean#L1439) · [Resolution](Percolator/Verify/TypedSimpleSpecs.lean#L360) · [Claim rounding](Percolator/Verify/TypedSequentialShortfall.lean#L130).
 
 ### 9. Can my position be automatically reduced?
 
@@ -251,7 +251,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Limits:** Bad debt consumes buffer cash; an empty buffer can trigger wind-down. Pool shares do not prevent loss. Timing and Core transfer checks still apply.
 
-**Proofs:** [Bad-debt charge](Percolator/Verify/TypedKernelSpecs.lean#L1024) · [Direct withdrawal](Percolator/Verify/TypedVaultSpecs.lean#L1109) · [Payment existence](Percolator/Verify/TypedInsWithdrawPayment.lean#L353) · [Share burn](Percolator/Verify/TypedCorePoolNavComplete.lean#L1455) · [Buffer loss accounting](Percolator/Verify/TypedCorePoolNavComplete.lean#L1396).
+**Proofs:** [Bad-debt charge](Percolator/Verify/TypedKernelSpecs.lean#L1038) · [Exact bankruptcy charge](Percolator/Verify/AbstractBufferShortfallKernels.lean#L255) · [21-opcode shortfall conservation](Percolator/Verify/AbstractBufferShortfall.lean#L265) · [Direct withdrawal](Percolator/Verify/TypedVaultSpecs.lean#L1109) · [Payment existence](Percolator/Verify/TypedInsWithdrawPayment.lean#L353) · [Share burn](Percolator/Verify/TypedCorePoolNavComplete.lean#L1455) · [Buffer loss accounting](Percolator/Verify/TypedCorePoolNavComplete.lean#L1396).
 
 ### 14b. Can I collect auction proceeds?
 

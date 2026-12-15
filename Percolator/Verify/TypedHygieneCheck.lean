@@ -131,7 +131,6 @@ import Percolator.Verify.TypedLiveRefresh
 import Percolator.Verify.TypedResolveFrontedDebt
 import Percolator.Verify.TypedReduceOnlyMultiLegDispatch
 import Percolator.Verify.TypedCorePoolHistoryProjection
-import Percolator.Verify.TypedBufferShortfallAccounting
 import Percolator.Verify.TypedLiqBankruptcyFee
 import Percolator.Verify.TypedOpenOwnerScopedNi
 import Percolator.Verify.TypedOpenOwnerScopedHistory
@@ -225,6 +224,7 @@ import Percolator.Verify.AbstractCoreTradeDemo
 import Percolator.Verify.AbstractCore21TierA
 import Percolator.Verify.AbstractCompLpDemo
 import Percolator.Verify.AbstractComp6Demo
+import Percolator.Verify.AbstractBufferShortfall
 
 /-!
 # Typed Core proof hygiene

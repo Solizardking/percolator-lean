@@ -236,7 +236,7 @@ theorem updateOracle_commit {progId : Pubkey} {c : AccountDb} {w : AbstractWorld
       mNew.magic = MAGIC_MARKET ∧ mNew.dex = m.dex ∧ mNew.status = m.status ∧
       mNew.insurance = m.insurance ∧ mNew.buffer = m.buffer ∧ mNew.rewardAccrued = m.rewardAccrued ∧
       mNew.lastOracleSlot.toNat = w.slot ∧ mktFrozenFields mNew = mktFrozenFields m ∧
-      (MktGlobalInv m → MktGlobalInv mNew) := by
+      (MktGlobalInv m → MktGlobalInv mNew) ∧ mNew.cumBadDebtPaid = m.cumBadDebtPaid := by
   have hEff := oracle_effect hB hRun
   obtain ⟨b, aM, hM, _, _, hAct, hSlotLt, _⟩ := hEff.1
   obtain ⟨hOwn, hSz, hMag, hWrt, hVM, hFr⟩ := hEff.2 b aM hM
@@ -298,10 +298,14 @@ theorem updateOracle_commit {progId : Pubkey} {c : AccountDb} {w : AbstractWorld
     dsimp only [MktGlobalInv] at h hI ⊢
     rw [← hM'Rd, ← hPreEq] at h
     exact h.mpr hI
+  have hBd' : (mktOf aM').cumBadDebtPaid = (mktOf aM).cumBadDebtPaid := by
+    have h := congrArg Market.cumBadDebtPaid hF
+    dsimp only at h
+    rwa [← hM'Rd, ← hPreEq] at h
   exact ⟨b.mktKey, mktOf aM, mktOf aM', hR', (hR.mktRel _ _).mpr ⟨aM, hM, hIsM, rfl⟩, hAct,
     hR.slotEq ▸ UInt64.lt_iff_toNat_lt.mp hSlotLt, hIsM'.2.2, hDex', hSt', hIns', hBuf', hRew',
     by rw [hM'Rd, hRules.2.2.2.2.1, hR.slotEq]
-       rfl, hFrz', hInv'⟩
+       rfl, hFrz', hInv', hBd'⟩
 
 #eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractCoreAdminCommit."
 

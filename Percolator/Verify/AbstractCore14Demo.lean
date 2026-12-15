@@ -238,7 +238,7 @@ theorem abstractCore14Step_preserves_vaultBackingInv (dexKey : Pubkey) (w w' : A
                 rfl
               · exact isSome_mapUpdate (hPSome k hTl), hMSome⟩
         | updateOracle kM mNew =>
-          obtain ⟨m, hM, _, _, _, hDexEq, _, hInsEq, hBufEq, _, _, _, _, rfl⟩ := hOp
+          obtain ⟨m, hM, _, _, _, hDexEq, _, hInsEq, hBufEq, _, _, _, _, _, rfl⟩ := hOp
           have hEq {g : Market → Nat} (hg : g mNew = g m) :
               sumMap (mapUpdate w.markets kM mNew) g mktKeys = sumMap w.markets g mktKeys := by
             by_cases hMem : kM ∈ mktKeys

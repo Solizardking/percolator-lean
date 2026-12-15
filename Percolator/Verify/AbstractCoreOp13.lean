@@ -19,6 +19,63 @@ open Percolator.Verify.AbstractCoreHelpers
 local instance (base other err : Ptr) : SvmPeel.PureOp (Leg.require_market base other err) :=
   ⟨PureM.requireKeyEq _ _ _⟩
 
+private theorem o13_tail_badDebt {d m p : Ptr} (pf : PFrame d m p) {i : UInt64} (hi : i.toNat < 8)
+    (curSlot : UInt64) {s post : SvmState} (hSp : MathSpecs.StackRoom s 40)
+    (h : (do
+      Leg.set_side (legPtrAt p i) SIDE_FLAT
+      Leg.set_rawBasis (legPtrAt p i) 0
+      let _ ← Market.sub_activeLegs m 1
+      syncLegMargins m p i curSlot
+      freeLegIfEmpty p i : SolanaM Unit) s = .ok () post) :
+    (Market.read post m).buffer = (Market.read s m).buffer ∧
+    (Market.read post m).cumBadDebtPaid = (Market.read s m).cumBadDebtPaid := by
+  have f := pf.leg hi
+  have c : Ctx s s d m p (legPtrAt p i) (Dex.read s d) (Market.read s m)
+      (PortfolioHeader.read s p) (Leg.read s (legPtrAt p i)) := .init
+  obtain ⟨_, s1, h1, h⟩ := (bind_ok_iff ..).mp h
+  obtain ⟨r1, w1⟩ := Leg.read_after_set_side _ _ _ _ f.vl h1
+  have c := c.wL f (by decide) (by decide) (c.rl ▸ r1) w1
+  have hSp := hSp.of_sp_eq (storeU8_sp h1)
+  obtain ⟨_, s2, h2, h⟩ := (bind_ok_iff ..).mp h
+  obtain ⟨r2, w2⟩ := Leg.read_after_set_rawBasis _ _ _ _ f.vl h2
+  have c := c.wL f (by decide) (by decide) (c.rl ▸ r2) w2
+  have hSp := hSp.of_sp_eq (storeU64_sp h2)
+  obtain ⟨_, s3, h3, h⟩ := (bind_ok_iff ..).mp h
+  obtain ⟨r3, -, -, -, w3⟩ := Market.read_after_sub_activeLegs m 1 _ _ _ _ f.vm h3
+  have c := c.wM f (by decide) (by decide) (c.rm ▸ r3) w3
+  have hSp := hSp.of_sp_eq (TypedKernelInvPfl.subU64At_sp h3)
+  obtain ⟨_, s4, h4, h5⟩ := (bind_ok_iff ..).mp h
+  obtain ⟨_, _, _, _, c4, _⟩ := syncLegMargins_spec pf hi curSlot s3 s4 c.rd c.rm c.rh c.rl hSp h4
+  have hFM := (TypedTradeWire3.freeLegIfEmpty_pres pf hi h5).2.1
+  exact ⟨by rw [hFM, c4.rm], by rw [hFM, c4.rm]⟩
+
+private theorem o13_rest_badDebt {d m p : Ptr} (pf : PFrame d m p) {i : UInt64} (hi : i.toNat < 8)
+    (curSlot rawB : UInt64) (side : UInt8) (wd : Bool) {s post : SvmState} (hSp : MathSpecs.StackRoom s 56)
+    (h : o13Rest m p i curSlot rawB side wd s = .ok () post) :
+    (Market.read post m).buffer = (Market.read s m).buffer ∧
+    (Market.read post m).cumBadDebtPaid = (Market.read s m).cumBadDebtPaid := by
+  unfold o13Rest at h
+  generalize hL : (side == SIDE_LONG) = isLong at h
+  cases isLong
+  · simp only [Bool.false_eq_true, ↓reduceIte] at h
+    obtain ⟨⟨⟩, mid, close, tail⟩ := (bind_ok_iff ..).mp h
+    obtain ⟨_, _, _, readC, _, stC⟩ := closeSide_effect false pf.vm (hSp.mono (by omega)) close
+    have hT := o13_tail_badDebt pf hi curSlot (stC.room_after (need := 40) (hSp.mono (by omega))) tail
+    refine ⟨?_, ?_⟩
+    · rw [hT.1, readC]
+      rfl
+    · rw [hT.2, readC]
+      rfl
+  · simp only [↓reduceIte] at h
+    obtain ⟨⟨⟩, mid, close, tail⟩ := (bind_ok_iff ..).mp h
+    obtain ⟨_, _, _, readC, _, stC⟩ := closeSide_effect true pf.vm (hSp.mono (by omega)) close
+    have hT := o13_tail_badDebt pf hi curSlot (stC.room_after (need := 40) (hSp.mono (by omega))) tail
+    refine ⟨?_, ?_⟩
+    · rw [hT.1, readC]
+      rfl
+    · rw [hT.2, readC]
+      rfl
+
 private theorem clearDeadLeg_core_poly {progId : Pubkey} {c : AccountDb}
     {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
     {hCpi : VerifyCpiHandler} {post : SvmState} (hB : AgaveTxBounds c metas signers ix)
@@ -27,7 +84,14 @@ private theorem clearDeadLeg_core_poly {progId : Pubkey} {c : AccountDb}
     ∃ (u : DMPCtx c metas signers ix progId) (idx : UInt64), idx.toNat < 8 ∧
       (Leg.read u.b.sPre (legPtrAt (u.b.dataPtr 2) idx)).active ≠ 0 ∧
       (Leg.read u.b.sPre (legPtrAt (u.b.dataPtr 2) idx)).side ≠ SIDE_FLAT ∧
-      TxCert (u.b.sPreCpi hCpi) post (u.b.dataPtr 0) (u.b.dataPtr 1) (u.b.dataPtr 2) := by
+      TxCert (u.b.sPreCpi hCpi) post (u.b.dataPtr 0) (u.b.dataPtr 1) (u.b.dataPtr 2) ∧
+      ∃ sf : UInt64,
+        (Market.read post (u.b.dataPtr 1)).buffer =
+          (Market.read (u.b.sPreCpi hCpi) (u.b.dataPtr 1)).buffer -
+            minU sf (Market.read (u.b.sPreCpi hCpi) (u.b.dataPtr 1)).buffer ∧
+        (Market.read post (u.b.dataPtr 1)).cumBadDebtPaid =
+          (Market.read (u.b.sPreCpi hCpi) (u.b.dataPtr 1)).cumBadDebtPaid +
+            minU sf (Market.read (u.b.sPreCpi hCpi) (u.b.dataPtr 1)).buffer := by
   unfold handleClearDeadLeg at hRun
   obtain ⟨⟨dex, mkt, pfl, slice, pid⟩, sP, hParse, h⟩ := (bind_ok_iff ..).mp hRun
   dsimp only at h
@@ -67,15 +131,31 @@ private theorem clearDeadLeg_core_poly {progId : Pubkey} {c : AccountDb}
     rw [same]
     exact (congrArg Leg.side hLeg0).trans flat
   bdn sf s2 hSettle
+  obtain ⟨loss, winner⟩ :=
+    TypedCommitAndSplBridge.settleAndRefreshLeg_hSF_hRW_discharge (u.b.dataPtr 0) (u.b.dataPtr 1)
+      (u.b.dataPtr 2) slotIdx true
+  obtain ⟨⟨_, _, _, _, _, _, _, _, _, ctxS, _, _, _, _, _, _, mktS⟩, _⟩ :=
+    settleAndRefreshLeg_core pf hi curSlot true sF s2 sf rfl rfl rfl rfl (o13_room hSp0 hClkS (by omega))
+      loss winner hSettle
+  obtain ⟨sf0, -, hbS, hcS⟩ := mktS.badDebt
   obtain ⟨c2, hS2, hAct2⟩ := o13_settle_cert pf hi (o13_room hSp0 hClkS (by omega)) hAct hSettle
   obtain ⟨s3, hm3, hst3, hRest⟩ := o13_fresh_branch pf (input := ACC_MEM_LO)
     (mkt := u.b.slotPtr 1) (pfl := u.b.slotPtr 2) (progId := u.b.progIdPtr)
     (fData := AccountView.dataPtr (u.b.slotPtr 2)) (curSlot := curSlot)
     (o13_room hSp0 (hClkS.trans hS2) (by omega)) h
+  have hRestBD := o13_rest_badDebt pf hi curSlot _ _ _ (o13_room hSp0 ((hClkS.trans hS2).trans hst3) (by omega)) hRest
+  have hMClk := Market.read_eq_of_memStackOr pf.vm hClkM (fun _ _ h => h)
+  have hMFresh := Market.read_eq_of_memStackOr pf.vm hm3 (fun _ _ h => h)
   exact ⟨u, slotIdx, hi, active, side,
     (o13_stack_cert pf hClkM).trans (c2.trans ((o13_stack_cert pf hm3).trans
       (o13_rest_cert pf hi curSlot _ _ _ (o13_room hSp0 ((hClkS.trans hS2).trans hst3) (by omega))
-        (by rwa [Leg.read_eq_of_memStackOr (pf.leg hi).vl hm3 (fun _ _ h => h), hAct2]) hRest)))⟩
+        (by rwa [Leg.read_eq_of_memStackOr (pf.leg hi).vl hm3 (fun _ _ h => h), hAct2]) hRest))),
+    sf0, by change (Market.read post (AccountView.dataPtr (u.b.slotPtr 1))).buffer = _
+            rw [hRestBD.1, hMFresh, ctxS.rm, hbS, hMClk]
+            rfl,
+    by change (Market.read post (AccountView.dataPtr (u.b.slotPtr 1))).cumBadDebtPaid = _
+       rw [hRestBD.2, hMFresh, ctxS.rm, hcS, hMClk]
+       rfl⟩
 
 private theorem clearDeadLeg_status_poly {progId : Pubkey} {c : AccountDb}
     {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
@@ -212,8 +292,10 @@ theorem clearDeadLeg_commit_effect {progId : Pubkey} {c : AccountDb} {w : Abstra
       m.dex = dexKey ∧ p.hdr.dex = dexKey ∧ m'.dex = dexKey ∧ p'.hdr.dex = dexKey ∧
       (m.status = STATUS_ACTIVE ∨ m.status = STATUS_WINDDOWN) ∧
       HasActiveNonFlatLeg p ∧
-      (MktGlobalInv m → DexBucketsConserved d → KeepsInv d m d' m') := by
-  obtain ⟨u, idx, hi, hAct, hSide, hCert⟩ := clearDeadLeg_core_poly hB hRun
+      (MktGlobalInv m → DexBucketsConserved d → KeepsInv d m d' m') ∧
+      ∃ sf : UInt64, m'.buffer = m.buffer - minU sf m.buffer ∧
+        m'.cumBadDebtPaid = m.cumBadDebtPaid + minU sf m.buffer := by
+  obtain ⟨u, idx, hi, hAct, hSide, hCert, hBD⟩ := clearDeadLeg_core_poly hB hRun
   obtain ⟨uS, hStS⟩ := clearDeadLeg_status_poly hB hRun
   have hSt : (mktOf u.oM).status = STATUS_ACTIVE ∨ (mktOf u.oM).status = STATUS_WINDDOWN :=
     dmp_oM_eq uS u ▸ hStS
@@ -247,7 +329,8 @@ theorem clearDeadLeg_commit_effect {progId : Pubkey} {c : AccountDb} {w : Abstra
           rwa [hLegEq]),
     fun hMI hDC => by
       have hK := hCert.2.2.1 (hM0.symm ▸ hMI) (hD0.symm ▸ hDC)
-      rwa [hD0, hM0] at hK⟩
+      rwa [hD0, hM0] at hK,
+    by rwa [hM0] at hBD⟩
 
 #eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractCoreOp13."
 

@@ -39,7 +39,8 @@ theorem refresh_commit_effect {progId : Pubkey} {c : AccountDb} {w : AbstractWor
       w.dex dexKey = some d ∧ w.markets mktKey = some m ∧ w.portfolios pflKey = some p ∧
       m.dex = dexKey ∧ p.hdr.dex = dexKey ∧
       (MktGlobalInv m → DexBucketsConserved d → KeepsInv d m d' m') ∧
-      m'.dex = m.dex ∧ p'.hdr.dex = p.hdr.dex := by
+      m'.dex = m.dex ∧ p'.hdr.dex = p.hdr.dex ∧
+      m'.buffer = m.buffer ∧ m'.cumBadDebtPaid = m.cumBadDebtPaid := by
   unfold handleRefreshLeg at hRun
   obtain ⟨⟨dex, mkt, pfl, slice, pid⟩, sP, hParse, h⟩ := (bind_ok_iff ..).mp hRun
   dsimp only at h
@@ -52,8 +53,16 @@ theorem refresh_commit_effect {progId : Pubkey} {c : AccountDb} {w : AbstractWor
   have hR0 := TypedCommitAndSplBridge.serializeTxWithCpi_stackRoom c metas signers ix progId hCpi (k := 96) (by omega)
   have hSt := o13_clock (hR0.mono (by omega)) hClk
   have hSp : StackRoom sC (40 + 8 + 8) := StackStep.room_after (need := 40 + 8 + 8) (k := 40) hR0 hSt.2
-  have hCert : TxCert (u.b.sPreCpi hCpi) post (u.b.dataPtr 0) (u.b.dataPtr 1) (u.b.dataPtr 2) := by
-    refine txcert_stack u.pf hSt.1 ?_
+  have hCertAll : TxCert (u.b.sPreCpi hCpi) post (u.b.dataPtr 0) (u.b.dataPtr 1) (u.b.dataPtr 2) ∧
+      (Market.read post (u.b.dataPtr 1)).buffer = (Market.read (u.b.sPreCpi hCpi) (u.b.dataPtr 1)).buffer ∧
+      (Market.read post (u.b.dataPtr 1)).cumBadDebtPaid =
+        (Market.read (u.b.sPreCpi hCpi) (u.b.dataPtr 1)).cumBadDebtPaid := by
+    have hClkM := Market.read_eq_of_memStackOr u.pf.vm hSt.1 (fun _ _ h => h)
+    suffices hC : TxCert sC post (u.b.dataPtr 0) (u.b.dataPtr 1) (u.b.dataPtr 2) ∧
+        (Market.read post (u.b.dataPtr 1)).buffer = (Market.read sC (u.b.dataPtr 1)).buffer ∧
+        (Market.read post (u.b.dataPtr 1)).cumBadDebtPaid = (Market.read sC (u.b.dataPtr 1)).cumBadDebtPaid by
+      exact ⟨txcert_stack u.pf hSt.1 hC.1, hC.2.1.trans (congrArg Market.buffer hClkM),
+        hC.2.2.trans (congrArg Market.cumBadDebtPaid hClkM)⟩
     svm_peel_all h
     obtain ⟨slotIdx, sF, hFind, h⟩ := (bind_ok_iff ..).mp h
     obtain ⟨hs, hFR⟩ := findLegLoop_spec (h := hFind)
@@ -74,10 +83,29 @@ theorem refresh_commit_effect {progId : Pubkey} {c : AccountDb} {w : AbstractWor
           obtain ⟨_, _, hk, h⟩ := (bind_ok_iff ..).mp h
           obtain ⟨-, hstep⟩ := mulDiv64CeilSat_spec (by decide) (hSp.mono (by omega)) hk
           svm_peel_all h
-          exact o10_probe_cert u.pf hi _ hstep.2.1 ((storeU8_ok_iff ..).mpr rfl) h
+          have f := u.pf.leg hi
+          have c1 := (Ctx.init : Ctx sC sC (u.b.dataPtr 0) (u.b.dataPtr 1) (u.b.dataPtr 2)
+            (legPtrAt (u.b.dataPtr 2) slotIdx) _ _ _ _).stackOnly f hstep.2.1
+          obtain ⟨r1, w1⟩ := Leg.read_after_set_bankruptMark _ _ _ _ f.vl ((storeU8_ok_iff ..).mpr rfl)
+          have c2 := c1.wL f (by decide) (by decide) (c1.rl ▸ r1) w1
+          obtain ⟨r2, w2⟩ := Leg.read_after_set_lastRefreshSlot _ _ _ _ f.vl h
+          have c3 := c2.wL f (by decide) (by decide) (c2.rl ▸ r2) w2
+          exact ⟨o10_probe_cert u.pf hi _ hstep.2.1 ((storeU8_ok_iff ..).mpr rfl) h,
+            congrArg Market.buffer c3.rm, congrArg Market.cumBadDebtPaid c3.rm⟩
       · svm_peel_step h
         obtain ⟨_, _, hSet, hFree⟩ := (bind_ok_iff ..).mp h
-        exact (o13_settle_cert u.pf hi hSp (o10_first hFR hi) hSet).1.trans (o13_free_cert u.pf hi hFree)
+        obtain ⟨loss, winner⟩ :=
+          TypedCommitAndSplBridge.settleAndRefreshLeg_hSF_hRW_discharge (u.b.dataPtr 0) (u.b.dataPtr 1)
+            (u.b.dataPtr 2) slotIdx false
+        obtain ⟨⟨_, _, _, _, _, _, _, _, _, ctx, _, _, _, _, _, _, market⟩, noLoss⟩ :=
+          settleAndRefreshLeg_core u.pf hi _ false _ _ _ rfl rfl rfl rfl hSp loss winner hSet
+        obtain ⟨sf, hsf, hb, hc⟩ := market.badDebt
+        have hz : sf = 0 := hsf (Classical.byContradiction fun bad => Bool.false_ne_true (noLoss bad))
+        have hFM := (TypedTradeWire3.freeLegIfEmpty_pres u.pf hi hFree).2.1
+        refine ⟨(o13_settle_cert u.pf hi hSp (o10_first hFR hi) hSet).1.trans (o13_free_cert u.pf hi hFree), ?_, ?_⟩
+        · rw [hFM, ctx.rm, hb, hz, minU_zero_left, UInt64.sub_zero]
+        · rw [hFM, ctx.rm, hc, hz, minU_zero_left, UInt64.add_zero]
+  have hCert := hCertAll.1
   have hMem0 := serializeTxWithCpi_mem c metas signers ix progId hCpi
   have hFrame : MemStackOr u.b.sPre post (u.b.inDirtyDataSlots [0, 1, 2]) :=
     fun x hx => ((hCert.1.weaken (fun _ hf => dmp_foot_dirty u hf)) x hx).trans (congrFun hMem0 x)
@@ -135,7 +163,8 @@ theorem refresh_commit_effect {progId : Pubkey} {c : AccountDb} {w : AbstractWor
     (hR.mktRel _ _).mpr ⟨u.oM, u.hM, ⟨u.ownM, u.szM, u.magM⟩, rfl⟩,
     (hR.pflRel _ _).mpr ⟨u.oP, u.hP, ⟨u.ownP, portfolioLayout_totalSize ▸ u.szP, u.magP⟩, rfl, fun _ => rfl⟩,
     (congrArg Market.dex u.rdM).trans u.mktDex, (congrArg PortfolioHeader.dex u.rdP).trans u.pflDex,
-    hK, hId.2.2.1, hId.2.2.2.2⟩
+    hK, hId.2.2.1, hId.2.2.2.2, hCertAll.2.1.trans (congrArg Market.buffer hM0),
+    hCertAll.2.2.trans (congrArg Market.cumBadDebtPaid hM0)⟩
 
 /-! ## 2. Op 11 (`handleTrade`) Commit Readback -/
 
@@ -152,7 +181,8 @@ theorem trade_commit_effect {progId : Pubkey} {c : AccountDb} {w : AbstractWorld
       w.dex dexKey = some d ∧ w.markets mktKey = some m ∧
       w.portfolios pflLKey = some pL ∧ w.portfolios pflSKey = some pS ∧
       pL.hdr.dex = dexKey ∧ pS.hdr.dex = dexKey ∧
-      DexPres d d' ∧ MktPres m m' ∧ pL'.hdr.dex = pL.hdr.dex ∧ pS'.hdr.dex = pS.hdr.dex := by
+      DexPres d d' ∧ MktPres m m' ∧ pL'.hdr.dex = pL.hdr.dex ∧ pS'.hdr.dex = pS.hdr.dex ∧
+      m'.buffer = m.buffer ∧ m'.cumBadDebtPaid = m.cumBadDebtPaid := by
   let b := fullBundle hB progId
   obtain ⟨len, sMid, args, dex, market, left, right, linkL, linkR, hMemPre, hSt, hSl, hBody⟩ :=
     handleTrade_unpacked progId hB hRun
@@ -241,7 +271,9 @@ theorem trade_commit_effect {progId : Pubkey} {c : AccountDb} {w : AbstractWorld
     (hR.dexRel _ _).mpr ⟨_, dex.old, dex.is, rfl⟩, (hR.mktRel _ _).mpr ⟨_, market.old, market.is, rfl⟩,
     (hR.pflRel _ _).mpr ⟨_, left.old, left.is, rfl, fun _ => rfl⟩,
     (hR.pflRel _ _).mpr ⟨_, right.old, right.is, rfl, fun _ => rfl⟩,
-    hLPre.symm ▸ linkL, hRPre.symm ▸ linkR, hDP, hMP, hLD, hRD⟩
+    hLPre.symm ▸ linkL, hRPre.symm ▸ linkR, hDP, hMP, hLD, hRD,
+    hStep.badDebt.1.trans (congrArg Market.buffer hM0),
+    hStep.badDebt.2.trans (congrArg Market.cumBadDebtPaid hM0)⟩
 
 end Percolator.Verify.AbstractCoreOp10Op11
 

@@ -128,8 +128,9 @@ private theorem spl_slot_readback {c : Chain} {metas : List TxAccMeta} {signers 
 /-- Post-fee-stage summary for Op 12 (`handleLiquidate`), independent of `TypedWorld`. -/
 structure LiqFeeInfo {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey}
     {ix : ByteArray} {progId : Pubkey} (b : TxSlotBundle c metas signers ix progId 7)
-    (hCpi : VerifyCpiHandler) (w : AbstractWorld) (sFee : SvmState) (liqFee : UInt64)
+    (hCpi : VerifyCpiHandler) (w : AbstractWorld) (sFeeIn sFee : SvmState) (liqFee : UInt64)
     (dsS : List Nat) (spl' : Pubkey → Option Nat) : Prop where
+  mktEq : Market.read sFee (b.dataPtr 1) = Market.read sFeeIn (b.dataPtr 1)
   hdsS : ∀ j ∈ dsS, j = 3 ∨ j = 5
   foot : MemStackOr (b.sPreCpi hCpi) sFee (fun x =>
     (DirtyData b [0, 1, 2] x ∨ b.inDirtySlots dsS x) ∨ x.toNat < ACC_MEM_LO.toNat)
@@ -161,9 +162,9 @@ structure LiqFeeInfo {c : AccountDb} {metas : List TxAccMeta} {signers : List Pu
 
 theorem liq_fee_agree6 {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey}
     {ix : ByteArray} {progId : Pubkey} {b : TxSlotBundle c metas signers ix progId 7}
-    {hCpi : VerifyCpiHandler} {w : AbstractWorld} {sFee : SvmState} {liqFee : UInt64}
+    {hCpi : VerifyCpiHandler} {w : AbstractWorld} {sFeeIn sFee : SvmState} {liqFee : UInt64}
     {dsS : List Nat} {spl' : Pubkey → Option Nat}
-    (FI : LiqFeeInfo b hCpi w sFee liqFee dsS spl') (hnd : ∀ i, b.nonDup i = true)
+    (FI : LiqFeeInfo b hCpi w sFeeIn sFee liqFee dsS spl') (hnd : ∀ i, b.nonDup i = true)
     (x : Ptr) (hx : (b.slotPtr 6).toNat ≤ x.toNat) : sFee.mem x = (b.sPreCpi hCpi).mem x := by
   have above := Nat.le_trans (b.slot_info (hnd 6)).1 hx
   have below {ds' : List Nat} (earlier : ∀ j ∈ ds', j < 6) (hit : b.inDirtySlots ds' x) :
@@ -198,13 +199,13 @@ theorem liq_fee_extract {progId : Pubkey} {c : AccountDb} {w : AbstractWorld}
     (hvAmt : (b.acct 5).splAmount.toNat = vBal)
     (hFeeBlk : liqFeeBlock (b.dataPtr 0) (b.dataPtr 2) (legPtrAt (b.dataPtr 2) slotIdx) cap lock liqFee
       (b.slotPtr 6) (b.slotPtr 5) (b.slotPtr 4) (b.slotPtr 3) (AccountView.keyPtr (b.slotPtr 0)) sFeeIn = .ok () sFee) :
-    ∃ dsS spl', LiqFeeInfo b hCpi w sFee liqFee dsS spl' := by
+    ∃ dsS spl', LiqFeeInfo b hCpi w sFeeIn sFee liqFee dsS spl' := by
   obtain ⟨hF, hI, hK, _⟩ := cert
   have prefixFrame : MemStackOr b.sPre sFeeIn (b.inDirtyDataSlots [0, 1, 2]) :=
     hF.weaken fun _ => pflFoot_inDirty b hnd accounts
   rcases liqFeeBlock_readback pf hi _ _ liqFee _ _ _ _ _ hCap hLock hLe hFeeBlk with
     ⟨hZ, rfl⟩ | ⟨hPos, sD, H, L, ctxD, magic, dexKey, _, _, _, _, C, V, runtime, hspD, hCPI⟩
-  · refine ⟨[], w.splBalances, nofun, prefixFrame.weaken (fun _ => Or.inl ∘ Or.inl ∘ dirty_lift), hI,
+  · refine ⟨[], w.splBalances, rfl, nofun, prefixFrame.weaken (fun _ => Or.inl ∘ Or.inl ∘ dirty_lift), hI,
       fun mk dx => ⟨(hK mk dx).1, (hK mk dx).2.2.2.2.2, (hK mk dx).2.1, (hK mk dx).2.2.1,
         (hK mk dx).2.2.2.1, by simp [hZ, (hK mk dx).2.2.2.2.1]⟩,
       room.mono (by omega), Or.inl ⟨hZ, rfl, rfl⟩⟩
@@ -252,7 +253,7 @@ theorem liq_fee_extract {progId : Pubkey} {c : AccountDb} {w : AbstractWorld}
     rw [rdPre (i := 5) (by decide) z5] at funded debit
     rw [rdPre (i := 3) (by decide) z3] at noOv credit
     refine ⟨[5, 3], mapUpdate (mapUpdate w.splBalances (b.key 5) (vBal - liqFee.toNat))
-        (b.key 3) ((b.acct 3).splAmount.toNat + liqFee.toNat),
+        (b.key 3) ((b.acct 3).splAmount.toNat + liqFee.toNat), eM.trans ctxD.rm,
       fun j h => (by simpa using h : j = 5 ∨ j = 3).symm,
       (frame.trans cpiMem).weaken fun _ h => h.elim (Or.inl ∘ Or.inl ∘ dirty_lift) (Or.imp_left Or.inr),
       hI.trans (DMId.trans ⟨ctxD.rd ▸ rfl, ctxD.rm ▸ rfl, ctxD.rm ▸ rfl, ctxD.rh ▸ magic, ctxD.rh ▸ dexKey⟩
