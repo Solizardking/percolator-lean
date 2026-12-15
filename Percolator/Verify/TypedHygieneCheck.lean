@@ -116,7 +116,6 @@ import Percolator.Verify.TypedDustRouting
 import Percolator.Verify.TypedVaultWithdrawFull
 import Percolator.Verify.TypedVaultWithdrawSpotSafety
 import Percolator.Verify.TypedVaultSpotAlignedSufficiency
-import Percolator.Verify.TypedVaultOpenDelayedFinal
 import Percolator.Verify.TypedToken2022Guard
 import Percolator.Verify.AbstractToken2022VaultBase
 import Percolator.Verify.AbstractToken2022VaultOps
@@ -183,7 +182,6 @@ import Percolator.Verify.TypedCertifiedRewardModule
 import Percolator.Verify.TypedCertifiedIndex
 import Percolator.Verify.AbstractClearDeadLegWitness
 import Percolator.Verify.AbstractGenesisNonFlatExits
-import Percolator.Verify.TypedGovToIncApplyWitness
 import Percolator.Verify.TypedIncClaimWitness
 import Percolator.Verify.AbstractIncSafetyWitness
 import Percolator.Verify.TypedInsDelayedExitAuthExec
@@ -203,8 +201,6 @@ import Percolator.Verify.AbstractOpenStepIndexedDelta
 import Percolator.Verify.AbstractOracleFieldFrameFinal
 import Percolator.Verify.TypedResolveDebtWitness
 import Percolator.Verify.TypedRewardOpenWitnessFull
-import Percolator.Verify.TypedSameSlotPool
-import Percolator.Verify.TypedVaultLpWdFlatRun
 import Percolator.Verify.AbstractVaultQueueLiveWitness
 import Percolator.Verify.AbstractWindDownFlatWitness
 import Percolator.Verify.AbstractWinnerFrontedWitness
@@ -235,6 +231,10 @@ import Percolator.Verify.AbstractVaultWitnessPack
 import Percolator.Verify.AbstractTradeLiqDispatch
 import Percolator.Verify.TypedVaultLpPosPnlWitness
 import Percolator.Verify.TypedVaultLpRequestWitness
+import Percolator.Verify.AbstractVaultOpenDelayedFinal
+import Percolator.Verify.AbstractGovToIncApplyWitness
+import Percolator.Verify.AbstractVaultLpWdFlatRun
+import Percolator.Verify.AbstractSameSlotPool
 
 /-!
 # Typed Core proof hygiene
