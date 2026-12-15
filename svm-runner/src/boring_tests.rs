@@ -8005,7 +8005,8 @@ pub fn run_all_boring_tests(elf: &[u8], matcher_elf: &[u8], limit_matcher_elf: &
     test_51_change4_keeper_refresh_window_4_5_vs_6_7_moves(elf);
     test_52_change3_k_scale_eliminates_reduced_side_bleed(elf);
     test_53_issue20_k200_spread_decoupling(elf);
-    println!("[PASS] Suite 12: 53 Boring Exchange, Security, S10 Wind-Down, Change 2/3/4 & Issue #20 LiteSVM Tests!");
+    test_96_issue192_cap0_dust_clear_at_max_oi(elf);
+    println!("[PASS] Suite 12: 54 Boring Exchange, Security, S10 Wind-Down, Change 2/3/4, Issue #20 & Issue #192 LiteSVM Tests!");
 }
 
 /// 42. Issue #14 Finding 1 Regression: Non-reducing `OracleAmmMatcher` quotes MUST fail closed
@@ -19364,6 +19365,103 @@ pub fn test_93_token2022_kyc_stable_collateral(
     println!("  [t92] Token-2022 KYC stablecoin end-to-end (Core + Vault + Insurance + Reward) PASSED!");
 }
 
+/// 96. Issue #192 Regression: Post-ADL cap-0 dust leg on an ACTIVE market returned to `maxOi`.
+///   Verifies that when partial ADL leaves a healthy short leg (`s_dust`) with `legCloseCap = 0`
+///   (`rawB = 2, oi = 1_000, raw = 3_000`) while `status == STATUS_ACTIVE`, and subsequent opens
+///   push `oiShort` back up to `maxOi = 3_000` (`raw = 9_000`), `Trade` cannot close or add to
+///   `s_dust`, while permissionless `ClearDeadLeg` (Op 13) succeeds: clearing `s_dust`'s leg,
+///   preserving `oiShort == maxOi`, subtracting `2` from `rawBasisShort`, and releasing `minMm`.
+pub fn test_96_issue192_cap0_dust_clear_at_max_oi(elf: &[u8]) {
+    let mut e = BoringEnv::new(elf);
+    let mkt = create_prog_acc(&mut e.svm, &e.prog_id, MKT_SIZE);
+    let min_mm = 500u64;
+    let max_oi = 3_000u64;
+    send_ok(
+        &mut e.svm,
+        ix_create_market_full_ins(
+            e.prog_id, e.dex, mkt, e.mint, e.oracle.pubkey(), e.admin.pubkey(),
+            100 * POS_SCALE, 1000, 500, 100, 0, 75, max_oi, 10, 50, min_mm,
+            None, 0, None, None,
+        ),
+        &e.payer,
+        &[&e.payer, &e.admin],
+    );
+    e.markets.push(mkt);
+    e.deposit_buffer(mkt, 10 * POS_SCALE);
+
+    let bk_l = e.create_trader(100 * POS_SCALE, 25_000);
+    let ok_l = e.create_trader(100 * POS_SCALE, 10 * POS_SCALE);
+    let s_main = e.create_trader(100 * POS_SCALE, 10 * POS_SCALE);
+    let s_dust = e.create_trader(100 * POS_SCALE, 10 * POS_SCALE);
+
+    e.trade(mkt, &bk_l, &s_main, 0, 2_000);
+    e.trade(mkt, &ok_l, &s_main, 0, 998);
+    e.trade(mkt, &ok_l, &s_dust, 0, 2);
+    assert_eq!(read_u64(&e.svm, &mkt, MKT_OI_SHORT), max_oi);
+    assert_eq!(read_u64(&e.svm, &s_dust.pfl, 16), min_mm, "s_dust holds minMm locked before clear");
+
+    // Trigger partial 3:1 ADL on short side while keeping market STATUS_ACTIVE (status == 0).
+    let keeper = Keypair::new();
+    e.svm.airdrop(&keeper.pubkey(), 1_000_000_000).unwrap();
+    let keeper_tok = create_tok_acc(&mut e.svm, &e.mint, &keeper.pubkey(), 0);
+    e.update_oracle(mkt, 85 * POS_SCALE, 0, 0);
+    send_ok(
+        &mut e.svm,
+        ix_liquidate(e.prog_id, e.dex, mkt, bk_l.pfl, keeper_tok, e.mint, e.dex_vault, TOKEN_PROGRAM_ID),
+        &e.payer,
+        &[&e.payer],
+    );
+    assert_eq!(read_u8(&e.svm, &mkt, MKT_STATUS), 0, "Market stays STATUS_ACTIVE");
+    assert_eq!(read_u64(&e.svm, &mkt, MKT_OI_SHORT), 1_000);
+    assert_eq!(read_u64(&e.svm, &mkt, MKT_RAW_BASIS_SHORT), 3_000);
+
+    // Push OI back to maxOi = 3_000: rawAdd = ceil(2_000 * 3_000 / 1_000) = 6_000 -> raw = 9_000.
+    // s_dust now has rawB = 2, floor(2 * 3_000 / 9_000) == 0 (cap-0 dust leg at maxOi!).
+    e.trade(mkt, &ok_l, &s_main, 0, 2_000);
+    assert_eq!(read_u8(&e.svm, &mkt, MKT_STATUS), 0);
+    assert_eq!(read_u64(&e.svm, &mkt, MKT_OI_SHORT), max_oi);
+    assert_eq!(read_u64(&e.svm, &mkt, MKT_RAW_BASIS_SHORT), 9_000);
+    assert_eq!(find_leg(&e, s_dust.pfl, mkt), (2, 2));
+
+    // Neither mode=1 reduce-close nor mode=0 add/trade can rescue `s_dust` at `maxOi`.
+    send_err(
+        &mut e.svm,
+        ix_trade(e.prog_id, e.dex, mkt, s_dust.pfl, s_dust.kp.pubkey(), ok_l.pfl, ok_l.kp.pubkey(), 1, 1),
+        &e.payer,
+        &[&e.payer, &s_dust.kp, &ok_l.kp],
+        "mode=1 reduce rejects cap-0 dust leg",
+    );
+    send_err(
+        &mut e.svm,
+        ix_trade(e.prog_id, e.dex, mkt, ok_l.pfl, ok_l.kp.pubkey(), s_dust.pfl, s_dust.kp.pubkey(), 0, 1),
+        &e.payer,
+        &[&e.payer, &ok_l.kp, &s_dust.kp],
+        "mode=0 open rejected at maxOi",
+    );
+
+    // Fix #192: Permissionless Op 13 ClearDeadLeg clears the cap-0 dust leg on ACTIVE market at maxOi!
+    let cap_before = read_u64(&e.svm, &s_dust.pfl, 88);
+    let active_before = read_u64(&e.svm, &mkt, MKT_ACTIVE_LEGS);
+    send_ok(
+        &mut e.svm,
+        ix_clear_dead_leg(e.prog_id, e.dex, mkt, s_dust.pfl),
+        &e.payer,
+        &[&e.payer],
+    );
+    assert_eq!(find_leg(&e, s_dust.pfl, mkt), (0, 0), "s_dust leg deactivated & cleared");
+    assert_eq!(read_u64(&e.svm, &mkt, MKT_OI_SHORT), max_oi, "sideOi preserved at maxOi");
+    assert_eq!(read_u64(&e.svm, &mkt, MKT_RAW_BASIS_SHORT), 8_998, "rawBasisShort reduced by 2");
+    assert_eq!(read_u64(&e.svm, &mkt, MKT_ACTIVE_LEGS), active_before - 1);
+    assert_eq!(read_u64(&e.svm, &s_dust.pfl, 16), 0, "totalLockedMm released to 0");
+    // Price fell $100 -> $85 on s_dust's 2-atom short (+30 PnL realized at ClearDeadLeg) + minMm (500) unlocked.
+    assert_eq!(read_u64(&e.svm, &s_dust.pfl, 88), cap_before + min_mm + 30, "minMm unlocked + realized PnL");
+
+    e.withdraw_all(&s_dust);
+    assert_eq!(e.capital(&s_dust), 0);
+    e.check("t96-issue192-cap0-dust-clear-at-max-oi");
+    println!("       [t96] Issue #192 cap-0 dust ClearDeadLeg on ACTIVE market at maxOi PASSED!");
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -19914,5 +20012,11 @@ mod tests {
             assert_eq!(pfl_free_capital(&e.svm, &alice.pfl), cap_after_first);
             assert_eq!(pfl_total_capital(&e.svm, &alice.pfl), cap_after_first);
         }
+    }
+
+    #[test]
+    fn boring_96_issue192_cap0_dust_clear_at_max_oi() {
+        let e = load_elf("percolator.so");
+        test_96_issue192_cap0_dust_clear_at_max_oi(&e);
     }
 }

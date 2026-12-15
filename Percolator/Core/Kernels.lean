@@ -487,8 +487,8 @@ def deriveAdlU64 (oi rawBasis : UInt64) : SolanaM UInt64 := do
   mulDiv64 ADL_ONE oi rawBasis
 
 /-- Single-leg side update for `handleClearDeadLeg` (`Op 13`) and wind-down `handleLiquidate` (`Op 12`):
-    - `isWindDown == false` (`STATUS_ACTIVE`): requires `oiSide == 0` (dead post-ADL leg),
-      subtracts `rawB` from `rawSide`, and stores `deriveAdlU64 oi r'`.
+    - `isWindDown == false` (`STATUS_ACTIVE`): requires `oiSide == 0 || legCloseCap rawB oiSide r == 0`,
+      keeps `oiSide` unchanged, subtracts `rawB` from `rawSide`, and stores `deriveAdlU64 oi r'`.
     - `isWindDown == true` (`STATUS_WINDDOWN`): reduces `oiSide` by `⌊rawB * oiSide / r⌋`
       (snapping to `oiSide` when `rawB == r`), subtracts `rawB` from `rawSide`, and
       stores `deriveAdlU64 oi' r'`. -/
@@ -496,7 +496,8 @@ def closeSingleLegSide (mData : Ptr) (oiOff rawOff adlOff rawB : UInt64) (isWind
   let oi ← loadU64 mData oiOff
   let r  ← loadU64 mData rawOff
   if !isWindDown then
-    SolanaM.require (oi == 0) PErr.nonzeroOi
+    let cap ← legCloseCap rawB oi r
+    SolanaM.require (oi == 0 || cap == 0) PErr.nonzeroOi
     let r' ← checkedSub64 r rawB
     storeU64 mData rawOff r'
     storeU64 mData adlOff (← deriveAdlU64 oi r')

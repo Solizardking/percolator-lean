@@ -944,6 +944,11 @@ theorem sync_run {d m p : Ptr} (pf : PFrame d m p) {i : UInt64} (hi : i.toNat < 
   have h2 := newMargin_le M.imBps (effNat_zero h0)
   exact ⟨s', nM, nI, run, spr, by omega, by omega, fun hf => ⟨UInt64.toNat_inj.mp (hnM.trans (h1.2 hf)),
     UInt64.toNat_inj.mp (hnI.trans (h2.2 hf))⟩, c.trans cs, hLF⟩
+private theorem legCloseCap_zeroOi (rawB raw : UInt64) (s : SvmState) :
+    Core.Kernels.legCloseCap rawB 0 raw s = .ok 0 s := by
+  by_cases h : raw = 0
+  all_goals simp [Core.Kernels.legCloseCap, LeanSVM.Math.mulDiv64, h, UInt64.le_zero_iff]
+  exact bind_step (guard (bne_iff_ne.mpr h)) rfl
 private theorem deriveAdl_zeroOi (raw : UInt64) (s : SvmState) :
     Core.Kernels.deriveAdlU64 0 raw s = .ok (if raw = 0 then ADL_ONE else 0) s := by
   by_cases h : raw = 0
@@ -967,7 +972,8 @@ local macro "close_side " oi:ident raw:ident wOi:ident wRaw:ident wAdl:ident : t
   refine bind_totP _ ((loadU64_ok_iff ..).mpr ⟨congrArg (·.$raw:ident) c.rm.symm, rfl⟩) ?_
   cases isWD
   · simp only [Bool.not_false, ↓reduceIte]
-    refine bind_totP () (guard (beq_iff_eq.mpr hoi)) (bind_totP _ (checkedSub64_succeeds _ _ _ s hr) ?_)
+    refine bind_totP 0 (by simpa only [hoi] using legCloseCap_zeroOi rawB (M.$raw:ident) s) ?_
+    refine bind_totP () (guard (by simp [hoi])) (bind_totP _ (checkedSub64_succeeds _ _ _ s hr) ?_)
     obtain ⟨s1, h1, sp1, c1⟩ := $wRaw f c (M.$raw:ident - rawB)
     refine bind_totP () h1 (bind_totP _ (by simpa only [hoi] using deriveAdl_zeroOi (M.$raw:ident - rawB) s1) ?_)
     obtain ⟨s2, h2, sp2, c2⟩ := $wAdl f c1 (if M.$raw:ident - rawB = 0 then ADL_ONE else 0)

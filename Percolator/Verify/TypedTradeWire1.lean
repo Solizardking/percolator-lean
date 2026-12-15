@@ -268,10 +268,10 @@ theorem syncLegMargins_id {d m p : Ptr} (pf : PFrame d m p) {i : UInt64} (hi : i
   ⟨⟨by rw [c.rd], by rw [c.rm], by rw [c.rm], by rw [c.rh], by rw [c.rh]⟩, by rw [c.rl]⟩
 theorem close_idk_long {d m p : Ptr} (pf : PFrame d m p) (rawB : UInt64) (w : Bool) : IdK (Q2 d m p) 16
     (closeSingleLegSide m Market.oiLongOff Market.rawBasisLongOff Market.adlLongOff rawB w) := by
-  idk (cl2 pf) closeSingleLegSide deriveAdlU64 => ik2
+  idk (cl2 pf) closeSingleLegSide deriveAdlU64 legCloseCap => ik2
 theorem close_idk_short {d m p : Ptr} (pf : PFrame d m p) (rawB : UInt64) (w : Bool) : IdK (Q2 d m p) 16
     (closeSingleLegSide m Market.oiShortOff Market.rawBasisShortOff Market.adlShortOff rawB w) := by
-  idk (cl2 pf) closeSingleLegSide deriveAdlU64 => ik2
+  idk (cl2 pf) closeSingleLegSide deriveAdlU64 legCloseCap => ik2
 /-- **2.** `closeSingleLegSide` (either side) only writes `Market` size/ADL fields. -/
 theorem closeSingleLegSide_id {d m p : Ptr} (pf : PFrame d m p) (sideLong : Bool) (rawB : UInt64) (w : Bool) {s s' :
     SvmState} (hSp : StackRoom s 16) (h : (if sideLong then closeSingleLegSide m Market.oiLongOff
@@ -440,10 +440,10 @@ theorem sweep_idk3 {d m p : Ptr} (pf : PFrame d m p) : IdK (Q3 true d m) 0 (swee
   idk (cl3 true d m) sweepResolvedDust => ik3
 theorem close_idk3_long {d m p : Ptr} (pf : PFrame d m p) (rawB : UInt64) (w : Bool) : IdK (Q3 false d m) 16
     (closeSingleLegSide m Market.oiLongOff Market.rawBasisLongOff Market.adlLongOff rawB w) := by
-  idk (cl3 false d m) closeSingleLegSide deriveAdlU64 => ik3
+  idk (cl3 false d m) closeSingleLegSide deriveAdlU64 legCloseCap => ik3
 theorem close_idk3_short {d m p : Ptr} (pf : PFrame d m p) (rawB : UInt64) (w : Bool) : IdK (Q3 false d m) 16
     (closeSingleLegSide m Market.oiShortOff Market.rawBasisShortOff Market.adlShortOff rawB w) := by
-  idk (cl3 false d m) closeSingleLegSide deriveAdlU64 => ik3
+  idk (cl3 false d m) closeSingleLegSide deriveAdlU64 legCloseCap => ik3
 theorem sweepResolvedDust_frame {d m p : Ptr} (pf : PFrame d m p) {s s' : SvmState} (h : sweepResolvedDust d m s = .ok
     () s') : MemStackOr s s' (fun x => inFieldSpans d Dex.fieldSpans x ∨ inFieldSpans m Market.fieldSpans x) :=
   MemStackOr.weaken (fun _ hx => hx.elim (fun h => Or.inl h.2) Or.inr)

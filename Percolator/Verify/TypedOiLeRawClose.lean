@@ -20,6 +20,56 @@ private theorem same_mkt {m : Ptr} (vm : SpanValid m Market.size) {u v : SvmStat
     Market.read v m = Market.read u m :=
   Market.read_eq_of_memStackOr vm (fr.to_memStackOr hi) fun _ _ => id
 
+private theorem cap_read {rawB oi raw a : UInt64} {s t : SvmState}
+    (lo : 8 ≤ s.stackSp.toNat) (hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
+    (run : legCloseCap rawB oi raw s = .ok a t) :
+    SymExec.SymFrame (fun _ => False) s t ∧ StackStep s t 8 ∧
+      a.toNat = (if raw = 0 then 0 else if oi ≥ raw then rawB.toNat else rawB.toNat * oi.toNat / raw.toNat) ∧
+      ∀ m, SpanValid m Market.size → Market.read t m = Market.read s m := by
+  have room : StackRoom s 8 := ⟨lo, hi⟩
+  have hSp := legCloseCap_spec room run
+  have hFr : SymExec.SymFrame (fun _ => False) s t ∧ StackStep s t 8 := by
+    svm_symexec +split run using [legCloseCap]
+    all_goals exact AccountFrameAuto.StepFrame.iff_symFrame.mp (by first | exact .of_eq hpost _ _ | svm_step_compose)
+  exact ⟨hFr.1, hFr.2, hSp.1, fun _ vm => Market.read_eq_of_memStackOr vm (hFr.1.to_memStackOr hi) fun _ _ => id⟩
+
+private theorem active_dust_oi_le_raw {rawB oi r cap : UInt64}
+    (hle : oi.toNat ≤ r.toNat) (hfit : rawB.toNat ≤ r.toNat)
+    (hcap : cap.toNat = if r = 0 then 0 else if oi ≥ r then rawB.toNat else rawB.toNat * oi.toNat / r.toNat)
+    (hor : oi = 0 ∨ cap = 0) :
+    oi.toNat ≤ (r - rawB).toNat := by
+  rw [u64_sub_toNat hfit]
+  rcases hor with h0 | hC
+  · rw [h0, UInt64.toNat_zero]
+    exact Nat.zero_le _
+  · rw [hC, UInt64.toNat_zero] at hcap
+    by_cases hzOi : oi.toNat = 0
+    · omega
+    · have hOiPos : 0 < oi.toNat := Nat.pos_of_ne_zero hzOi
+      have hRawPos : 0 < r.toNat := Nat.lt_of_lt_of_le hOiPos hle
+      have hRawNe : r ≠ 0 := fun e => by simp [e] at hRawPos
+      simp only [hRawNe, ↓reduceIte] at hcap
+      by_cases hGe : oi ≥ r
+      · simp only [hGe, ↓reduceIte] at hcap
+        rw [← hcap]
+        omega
+      · simp only [hGe, ↓reduceIte] at hcap
+        have hMulLt : rawB.toNat * oi.toNat < r.toNat := by
+          by_cases hLt : rawB.toNat * oi.toNat < r.toNat
+          · exact hLt
+          · have := Nat.div_pos (Nat.le_of_not_lt hLt) hRawPos
+            omega
+        by_cases hRb : rawB.toNat = 0
+        · omega
+        · have hRbPos : 0 < rawB.toNat := Nat.pos_of_ne_zero hRb
+          obtain ⟨a', ha'⟩ := Nat.exists_eq_succ_of_ne_zero (Nat.ne_of_gt hRbPos)
+          obtain ⟨b', hb'⟩ := Nat.exists_eq_succ_of_ne_zero (Nat.ne_of_gt hOiPos)
+          have hProd : rawB.toNat + oi.toNat ≤ rawB.toNat * oi.toNat + 1 := by
+            rw [ha', hb']
+            simp only [Nat.succ_mul, Nat.mul_succ]
+            omega
+          omega
+
 private theorem adl_read {oi raw a : UInt64} {s t : SvmState}
     (lo : 8 ≤ s.stackSp.toNat) (hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat) (run : deriveAdlU64 oi raw s = .ok a t) :
     SymExec.SymFrame (fun _ => False) s t ∧ StackStep s t 8 ∧ a ≤ ADL_ONE ∧
@@ -40,7 +90,7 @@ theorem closeSingleLegSide_preserves_oiLeRaw {d m p : Ptr} (pf : PFrame d m p) {
   cases long
   all_goals simp only [Bool.false_eq_true, ↓reduceIte] at h
   all_goals
-    svm_symexec +split h using [closeSingleLegSide, adl_read]
+    svm_symexec +split h using [closeSingleLegSide, cap_read, adl_read]
     all_goals
       try have mulRead := same_mkt vm (SymExec.SymFrame.of_mulDiv64 (by omega) hmulDiv) hi
       simp only [*, Market.set_adlShort_read m _ vm rfl, Market.set_rawBasisShort_read m _ vm rfl,
@@ -48,10 +98,7 @@ theorem closeSingleLegSide_preserves_oiLeRaw {d m p : Ptr} (pf : PFrame d m p) {
         Market.set_rawBasisLong_read m _ vm rfl, Market.set_oiLong_read m _ vm rfl]
       unfold OiLeRawMkt at pre ⊢
       dsimp only [Market.read] at pre ⊢
-  · refine ⟨pre.1, ?_⟩
-    have h0 : s.readU64 (m + Market.oiShortOff) = 0 := by assumption
-    rw [h0, UInt64.toNat_zero]
-    exact Nat.zero_le _
+  · exact ⟨pre.1, active_dust_oi_le_raw pre.2 (by omega) (by assumption) (by assumption)⟩
   · refine ⟨pre.1, ?_⟩
     have hfit : raw.toNat ≤ (s.readU64 (m + Market.rawBasisShortOff)).toNat := by omega
     have hz : s.readU64 (m + Market.oiShortOff) = 0 ∨ s.readU64 (m + Market.rawBasisShortOff) = 0 := by
@@ -78,10 +125,7 @@ theorem closeSingleLegSide_preserves_oiLeRaw {d m p : Ptr} (pf : PFrame d m p) {
             (s.readU64 (m + Market.rawBasisShortOff)).toNat = 0) := by omega
         simp only [hnz, h2, ↓reduceIte] at hw
         exact hw
-  · refine ⟨?_, pre.2⟩
-    have h0 : s.readU64 (m + Market.oiLongOff) = 0 := by assumption
-    rw [h0, UInt64.toNat_zero]
-    exact Nat.zero_le _
+  · exact ⟨active_dust_oi_le_raw pre.1 (by omega) (by assumption) (by assumption), pre.2⟩
   · refine ⟨?_, pre.2⟩
     have hfit : raw.toNat ≤ (s.readU64 (m + Market.rawBasisLongOff)).toNat := by omega
     have hz : s.readU64 (m + Market.oiLongOff) = 0 ∨ s.readU64 (m + Market.rawBasisLongOff) = 0 := by

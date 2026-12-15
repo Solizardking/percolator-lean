@@ -51,13 +51,19 @@ theorem mode0_id_frame_gsum {d m p : Ptr} (pf : PFrame d m p) {slotIdx : UInt64}
     apply IdK.mono
     unfold adlActive proportionalOiForRawU64 deriveAdlU64
     ikunf
-    repeat' first | exact close_idk_long pf _ _ | exact close_idk_short pf _ _ | ik2s | omega)
+    repeat' first
+      | with_reducible exact close_idk_long pf _ _
+      | with_reducible exact close_idk_short pf _ _
+      | ik2s | omega)
   have q3 : StackStep s s1 64 ∧ Q3 false d m s s1 := IdK.run (hr := fun _ => hSp.mono (by omega)) (hok := hk) (by
     have c := cl3 false d m
     apply IdK.mono
     unfold adlActive proportionalOiForRawU64 deriveAdlU64
     ikunf
-    repeat' first | exact close_idk3_long pf _ _ | exact close_idk3_short pf _ _ | ik3s | omega)
+    repeat' first
+      | with_reducible exact close_idk3_long pf _ _
+      | with_reducible exact close_idk3_short pf _ _
+      | ik3s | omega)
   have hW1 := q3.2.weaken fun _ hx => hx.elim (fun h => absurd h.1 (by decide)) id
   obtain ⟨d2, hD2, hW2, st2, -, -, g2⟩ :=
     debitFree_id_frame_gsum pf hi rawClose curSlot (st1.room_after (need := 40) hSp) h

@@ -132,6 +132,7 @@ theorem closeSingleLegSide_book {d m p : Ptr} (pf : PFrame d m p) (isLong : Bool
     obtain ⟨rfl, rfl⟩ := (loadU64_ok_iff ..).mp hl2
     cases isWd
     · simp only [Bool.not_false, ↓reduceIte] at h0
+      obtain ⟨_, _, _, h0⟩ := (bind_ok_iff ..).mp h0
       obtain ⟨_, h0⟩ := SvmPeel.bind_require_ok h0
       obtain ⟨_, _, hsub, _⟩ := (bind_ok_iff ..).mp h0
       exact ((checkedSub64_ok_iff ..).mp hsub).1

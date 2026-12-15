@@ -61,6 +61,17 @@ def closedSide (long : Bool) (m : Market) (raw oi adl : UInt64) : Market :=
   if long then { m with oiLong := oi, rawBasisLong := m.rawBasisLong - raw, adlLong := adl }
   else { m with oiShort := oi, rawBasisShort := m.rawBasisShort - raw, adlShort := adl }
 
+private theorem cap_read {rawB oi raw a : UInt64} {s t : SvmState}
+    (lo : 8 ≤ s.stackSp.toNat) (hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
+    (run : legCloseCap rawB oi raw s = .ok a t) :
+    SymExec.SymFrame (fun _ => False) s t ∧ StackStep s t 8 ∧
+      ∀ m, SpanValid m Market.size → Market.read t m = Market.read s m := by
+  have room : StackRoom s 8 := ⟨lo, hi⟩
+  have hFr : SymExec.SymFrame (fun _ => False) s t ∧ StackStep s t 8 := by
+    svm_symexec +split run using [legCloseCap]
+    all_goals exact AccountFrameAuto.StepFrame.iff_symFrame.mp (by first | exact .of_eq hpost _ _ | svm_step_compose)
+  exact ⟨hFr.1, hFr.2, fun _ vm => Market.read_eq_of_memStackOr vm (hFr.1.to_memStackOr hi) fun _ _ => id⟩
+
 private theorem adl_read {oi raw a : UInt64} {s t : SvmState}
     (lo : 8 ≤ s.stackSp.toNat) (hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat) (run : deriveAdlU64 oi raw s = .ok a t) :
     SymExec.SymFrame (fun _ => False) s t ∧ StackStep s t 8 ∧ a ≤ ADL_ONE ∧
@@ -81,9 +92,10 @@ theorem closeSide_effect (long : Bool) {m raw : Ptr} {w : Bool} {s t : SvmState}
   have same {u v : SvmState} (fr : SymExec.SymFrame (fun _ => False) u v) (hi : u.stackSp.toNat ≤ STACK_MEM_HI.toNat) :
       Market.read v m = Market.read u m := Market.read_eq_of_memStackOr vm (fr.to_memStackOr hi) fun _ _ => id
   let oiValue {oi raw a : UInt64} {s t : SvmState} (_ : deriveAdlU64 oi raw s = .ok a t) := oi
-  cases long <;> simp only [sOi, sRaw, sAdl, closedSide, Bool.false_eq_true, ↓reduceIte] at run ⊢
+  cases long
+  all_goals simp only [sOi, sRaw, sAdl, closedSide, Bool.false_eq_true, ↓reduceIte] at run ⊢
   all_goals
-    svm_symexec +split run using [closeSingleLegSide, adl_read]
+    svm_symexec +split run using [closeSingleLegSide, cap_read, adl_read]
     all_goals
       refine ⟨oiValue hderiveAdlU64, _, by assumption, ?_, ?_, hstack.mono (by omega)⟩
       · dsimp only [oiValue]

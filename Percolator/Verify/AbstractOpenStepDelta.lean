@@ -60,7 +60,12 @@ inductive CoreStepDelta (w : TypedWorld) (c c' : AccountDb) (metas : List TxAccM
       (hTgt : pKey = (metas.get ⟨2, by omega⟩).key)
       (hSfLe : sf.toNat ≤ markLossNat (mktAt c metas hM3) (legOf before i))
       (hGate : let mkt := mktAt c metas hM3
-        mkt.status = STATUS_WINDDOWN ∨ (if (legOf before i).side = SIDE_LONG then mkt.oiLong else mkt.oiShort) = 0)
+        let leg := legOf before i
+        let oi := if leg.side = SIDE_LONG then mkt.oiLong else mkt.oiShort
+        let raw := if leg.side = SIDE_LONG then mkt.rawBasisLong else mkt.rawBasisShort
+        mkt.status = STATUS_WINDDOWN ∨ oi = 0 ∨
+          (if raw = 0 then 0 else if oi ≥ raw then leg.rawBasis.toNat
+            else leg.rawBasis.toNat * oi.toNat / raw.toNat) = 0)
       (hEqP : MarkSettleEquityRule (mktAt c metas hM3) (legOf before i) sf
         (portfolioEquity before) (portfolioEquity after))
       (hEqL : MarkSettleEquityRule (mktAt c metas hM3) (legOf before i) sf

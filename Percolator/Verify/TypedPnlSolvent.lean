@@ -484,34 +484,81 @@ theorem settleAndRefreshLeg_preserves_of_covered_posting {d m p : Ptr} {idx slot
   exact ⟨kernel_settle_preserves_pnlSolvent h fields side raw entry posting coverage, ctx.rd ▸ buckets, other⟩
 
 theorem active_closeLong_readback {p rawClose : UInt64} {s t : SvmState} (hp : SpanValid p Market.size)
-    (sp : StackRoom s 8)
+    (sp : StackRoom s 16)
     (run : closeSingleLegSide p Market.oiLongOff Market.rawBasisLongOff Market.adlLongOff rawClose false s = .ok () t) :
     let m := Market.read s p
-    m.oiLong = 0 ∧ rawClose.toNat ≤ m.rawBasisLong.toNat ∧
+    (m.oiLong = 0 ∨ (if m.rawBasisLong = 0 then 0 else if m.oiLong ≥ m.rawBasisLong then rawClose.toNat
+      else rawClose.toNat * m.oiLong.toNat / m.rawBasisLong.toNat) = 0) ∧
+    rawClose.toNat ≤ m.rawBasisLong.toNat ∧
     ∃ adl, Market.read t p = { m with rawBasisLong := m.rawBasisLong - rawClose, adlLong := adl } ∧
-      (m.rawBasisLong - rawClose).toNat * adl.toNat = 0 := by
+      (m.oiLong.toNat ≤ m.rawBasisLong.toNat →
+        (m.rawBasisLong - rawClose).toNat * adl.toNat ≤ m.oiLong.toNat * ADL_ONE.toNat) := by
   unfold closeSingleLegSide at run
   svm_peel_fast run
+  obtain ⟨cap, sCap, hCap, run⟩ := (bind_ok_iff _ _ _ _ _).mp run
+  obtain ⟨hCapVal, hCapOk⟩ := legCloseCap_spec (sp.mono (by decide)) hCap
+  have hMcap : Market.read sCap p = Market.read s p :=
+    Market.read_eq_of_memStackOr hp hCapOk.2.1 (fun _ _ h => h)
   obtain ⟨_, s2, req, run⟩ := (bind_ok_iff _ _ _ _ _).mp run
   obtain ⟨hz, hs2⟩ := (require_ok_iff _ _ _ _ _).mp req
   rw [hs2] at run
-  have hoi : (Market.read s p).oiLong = 0 := beq_iff_eq.mp hz
+  have hCond : (Market.read s p).oiLong = 0 ∨
+      (if (Market.read s p).rawBasisLong = 0 then 0
+        else if (Market.read s p).oiLong ≥ (Market.read s p).rawBasisLong then rawClose.toNat
+        else rawClose.toNat * (Market.read s p).oiLong.toNat / (Market.read s p).rawBasisLong.toNat) = 0 := by
+    rcases (Bool.or_eq_true _ _).mp hz with h0 | hC
+    · exact Or.inl (beq_iff_eq.mp h0)
+    · rw [beq_iff_eq.mp hC, UInt64.toNat_zero] at hCapVal
+      exact Or.inr hCapVal.symm
   obtain ⟨r', s1sub, sub, run⟩ := (bind_ok_iff _ _ _ _ _).mp run
   obtain ⟨hle, rfl, _, hs1⟩ := (checkedSub64_ok_iff _ _ _ _ _ _).mp sub
   rw [hs1] at run
   obtain ⟨_, middle, setRaw, run⟩ := (bind_ok_iff _ _ _ _ _).mp run
   obtain ⟨adl, s1, derive, hAdl⟩ := (bind_ok_iff _ _ _ _ _).mp run
   obtain ⟨hraw, _⟩ := Market.read_after_set_rawBasisLong _ _ _ _ hp setRaw
-  have hsp : StackRoom middle 8 := by rwa [StackRoom, storeU64_sp setRaw]
+  have hsp : StackRoom middle 8 := StackRoom.of_sp_eq (hCapOk.1.room_after (need := 8) sp) (storeU64_sp setRaw)
   have frame := (deriveAdlU64_spec hsp derive).2.2.2.1
   obtain ⟨hAdl', _⟩ := Market.read_after_set_adlLong _ _ _ _ hp hAdl
-  have hbound := deriveAdl_respects_raw hsp (show (Market.read s p).oiLong.toNat ≤ _ by simp [hoi]) derive
-  refine ⟨hoi, hle, adl, ?_, ?_⟩
-  · rw [hAdl', show Market.read s1 p = Market.read middle p by svm_frame_close, hraw]
+  refine ⟨hCond, hle, adl, ?_, fun hOiLe => ?_⟩
+  · rw [hAdl', show Market.read s1 p = Market.read middle p by svm_frame_close, hraw, hMcap]
     rfl
-  · change ((Market.read s p).rawBasisLong - rawClose).toNat * adl.toNat ≤
-        (Market.read s p).oiLong.toNat * ADL_ONE.toNat at hbound
-    simpa [hoi] using hbound
+  · have hle' : rawClose.toNat ≤ (Market.read s p).rawBasisLong.toNat := hle
+    have hOiLe' : (Market.read s p).oiLong.toNat ≤ ((Market.read s p).rawBasisLong - rawClose).toNat := by
+      rcases hCond with h0 | hC
+      · rw [h0, UInt64.toNat_zero]
+        exact Nat.zero_le _
+      · rw [MathAuto.toNat_sub_eq hle']
+        by_cases hzOi : (Market.read s p).oiLong.toNat = 0
+        · rw [hzOi]
+          exact Nat.zero_le _
+        · have hOiPos : 0 < (Market.read s p).oiLong.toNat := Nat.pos_of_ne_zero hzOi
+          have hRawPos : 0 < (Market.read s p).rawBasisLong.toNat := Nat.lt_of_lt_of_le hOiPos hOiLe
+          have hRawNe : (Market.read s p).rawBasisLong ≠ 0 := fun e => by simp [e] at hRawPos
+          simp only [hRawNe, ↓reduceIte] at hC
+          by_cases hGe : (Market.read s p).oiLong ≥ (Market.read s p).rawBasisLong
+          · simp only [hGe, ↓reduceIte] at hC
+            rw [hC]
+            exact hOiLe
+          · simp only [hGe, ↓reduceIte] at hC
+            have hMulLt : rawClose.toNat * (Market.read s p).oiLong.toNat <
+                (Market.read s p).rawBasisLong.toNat := by
+              by_cases hLt : rawClose.toNat * (Market.read s p).oiLong.toNat < (Market.read s p).rawBasisLong.toNat
+              · exact hLt
+              · have := Nat.div_pos (Nat.le_of_not_lt hLt) hRawPos
+                omega
+            by_cases hRc : rawClose.toNat = 0
+            · rw [hRc]
+              exact hOiLe
+            · have hRcPos : 0 < rawClose.toNat := Nat.pos_of_ne_zero hRc
+              obtain ⟨a', ha'⟩ := Nat.exists_eq_succ_of_ne_zero (Nat.ne_of_gt hRcPos)
+              obtain ⟨b', hb'⟩ := Nat.exists_eq_succ_of_ne_zero (Nat.ne_of_gt hOiPos)
+              have hProd : rawClose.toNat + (Market.read s p).oiLong.toNat ≤
+                  rawClose.toNat * (Market.read s p).oiLong.toNat + 1 := by
+                rw [ha', hb']
+                simp only [Nat.succ_mul, Nat.mul_succ]
+                omega
+              omega
+    exact deriveAdl_respects_raw hsp hOiLe' derive
 
 theorem bilateralReduceCore_checked_sides {m p q : Ptr} {i j qty redL redS slot : UInt64}
     {s t : SvmState} {requirePosRemEff : Bool} (sp : StackRoom s 16)

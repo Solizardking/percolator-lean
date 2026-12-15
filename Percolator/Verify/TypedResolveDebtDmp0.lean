@@ -110,6 +110,17 @@ theorem same_mkt_dmp {m : Ptr} (vm : SpanValid m Market.size) {u v : SvmState}
     Market.read v m = Market.read u m :=
   Market.read_eq_of_memStackOr vm (fr.to_memStackOr hi) fun _ _ => id
 
+private theorem capR_spec {rawB oi raw a : UInt64} {u v : SvmState}
+    (hLo : 8 ≤ u.stackSp.toNat) (hHi : u.stackSp.toNat ≤ STACK_MEM_HI.toNat)
+    (hC : legCloseCap rawB oi raw u = .ok a v) :
+    SymExec.SymFrame (fun _ => False) u v ∧ StackStep u v 8 ∧
+      ∀ m', SpanValid m' Market.size → Market.read v m' = Market.read u m' := by
+  have room : StackRoom u 8 := ⟨hLo, hHi⟩
+  have hFr : SymExec.SymFrame (fun _ => False) u v ∧ StackStep u v 8 := by
+    svm_symexec +split hC using [legCloseCap]
+    all_goals exact AccountFrameAuto.StepFrame.iff_symFrame.mp (by first | exact .of_eq hpost _ _ | svm_step_compose)
+  exact ⟨hFr.1, hFr.2, fun m' vm' => Market.read_eq_of_memStackOr vm' (hFr.1.to_memStackOr hHi) fun _ _ => id⟩
+
 theorem adlR_spec {oi r a : UInt64} {u v : SvmState} (hLo : 8 ≤ u.stackSp.toNat)
     (hHi : u.stackSp.toNat ≤ STACK_MEM_HI.toNat) (hD : deriveAdlU64 oi r u = .ok a v) :
     SymExec.SymFrame (fun _ => False) u v ∧ StackStep u v 8 ∧ a ≤ ADL_ONE ∧
@@ -152,10 +163,11 @@ theorem closeSingleLegSide_debt {d m p : Ptr} (pf : PFrame d m p) {s t : SvmStat
   cases long
   all_goals simp only [Bool.false_eq_true, ↓reduceIte] at h ⊢
   all_goals
-    svm_symexec +split h using [closeSingleLegSide, adlR_spec]
+    svm_symexec +split h using [closeSingleLegSide, capR_spec, adlR_spec]
     all_goals
       try have mulRead := same_mkt_dmp vm (SymExec.SymFrame.of_mulDiv64 (by omega) hmulDiv) hi
       try have adlRead := hderiveAdlU64_2 m vm
+      try have capRead := hlegCloseCap_2 m vm
       refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hLegs⟩
       all_goals
         simp only [*, Market.set_adlShort_read m _ vm rfl, Market.set_rawBasisShort_read m _ vm rfl,

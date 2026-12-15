@@ -199,13 +199,13 @@ theorem closeSingleLegSide_idk_long {d m p : Ptr} (pf : PFrame d m p) (rawB : UI
     IdK (KeepsMid m) 16
       (closeSingleLegSide m Market.oiLongOff Market.rawBasisLongOff Market.adlLongOff rawB w) := by
   have hi : (0 : UInt64).toNat < 8 := by decide
-  mid_idk closeSingleLegSide deriveAdlU64 => ik_mid
+  mid_idk closeSingleLegSide deriveAdlU64 legCloseCap => ik_mid
 
 theorem closeSingleLegSide_idk_short {d m p : Ptr} (pf : PFrame d m p) (rawB : UInt64) (w : Bool) :
     IdK (KeepsMid m) 16
       (closeSingleLegSide m Market.oiShortOff Market.rawBasisShortOff Market.adlShortOff rawB w) := by
   have hi : (0 : UInt64).toNat < 8 := by decide
-  mid_idk closeSingleLegSide deriveAdlU64 => ik_mid
+  mid_idk closeSingleLegSide deriveAdlU64 legCloseCap => ik_mid
 
 private theorem cml_mid_idk {d m p : Ptr} (pf : PFrame d m p) (c : UInt64) :
     IdK (KeepsMid m) 0 (creditMarketFromLoser d m c) := by

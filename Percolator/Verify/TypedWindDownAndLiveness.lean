@@ -564,15 +564,20 @@ theorem op10_probeBankrupt_constructive (c : Chain) (pid dexKey mktKey pflKey : 
   refine ⟨sStamp, f', (route_serialized bounds (by decide)).trans hrun, hf', slot.trans ?_⟩
   rw [readStamp, readMark]
   exact congrArg (fun l => { l with bankruptMark := 1, lastRefreshSlot := c.slot }) cL.rl
-/-- The active-market leg-close kernel requires zero side OI. Op 13 passes the
-market's entry status to this kernel, independently of the bankruptcy mark. -/
+/-- The active-market leg-close kernel requires zero side OI or a cap-0 dust leg. Op 13 passes
+the market's entry status to this kernel, independently of the bankruptcy mark. -/
 theorem clearDeadLeg_active_side_requires_zero_oi (s t : SvmState) (m oiOff rawOff adlOff raw : UInt64)
     (run : Core.Kernels.closeSingleLegSide m oiOff rawOff adlOff raw false s = .ok () t) :
-    s.readU64 (m + oiOff) = 0 := by
+    s.readU64 (m + oiOff) = 0 ∨
+      ∃ sCap, Core.Kernels.legCloseCap raw (s.readU64 (m + oiOff)) (s.readU64 (m + rawOff)) s = .ok 0 sCap := by
   unfold Core.Kernels.closeSingleLegSide at run
   change (loadU64 m oiOff >>= _) s = .ok () t at run
-  svm_symexec run 4
-  first | assumption | exact beq_iff_eq.mp (by assumption)
+  svm_symexec run 3
+  obtain ⟨cap, sCap, hCap, rest⟩ := (bind_ok_iff ..).mp run
+  obtain ⟨hOr, _⟩ := SvmPeel.bind_require_ok rest
+  rcases (Bool.or_eq_true ..).mp hOr with h0 | hC
+  · exact Or.inl (beq_iff_eq.mp h0)
+  · exact Or.inr ⟨sCap, beq_iff_eq.mp hC ▸ hCap⟩
 /-- A successful Op 0 requires a preallocated DEX account. In particular an
 account database with every account absent cannot take a successful first
 InitDex step in an Op 0 → Op 2 → tick → Op 14 trace. -/

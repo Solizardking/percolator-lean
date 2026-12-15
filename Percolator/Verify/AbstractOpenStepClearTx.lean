@@ -26,13 +26,24 @@ theorem mkt_eq_equity {d m p j : Ptr} {fs : List FieldSpan} {s t : SvmState} (pf
     not_inSpan_of_spansDisjoint pf.mp hx (inFieldSpans_inSpan pf.vm hFit hIn)
 
 private theorem closeSide_cond {m oiOff rawOff adlOff rawB : Ptr} {w : Bool} {s t : SvmState}
-    (h : closeSingleLegSide m oiOff rawOff adlOff rawB w s = .ok () t) : w = true ∨ s.readU64 (m + oiOff) = 0 := by
+    (hRm : StackRoom s 16) (h : closeSingleLegSide m oiOff rawOff adlOff rawB w s = .ok () t) :
+    w = true ∨ s.readU64 (m + oiOff) = 0 ∨
+      (if s.readU64 (m + rawOff) = 0 then 0
+        else if s.readU64 (m + oiOff) ≥ s.readU64 (m + rawOff) then rawB.toNat
+        else rawB.toNat * (s.readU64 (m + oiOff)).toNat / (s.readU64 (m + rawOff)).toNat) = 0 := by
   unfold closeSingleLegSide at h
   cases w
   · simp only [Bool.not_false, ↓reduceIte] at h
-    obtain ⟨_, _, hLd, h⟩ := (bind_ok_iff ..).mp h
-    obtain ⟨rfl, rfl⟩ := (loadU64_ok_iff ..).mp hLd
-    exact Or.inr (beq_iff_eq.mp (SvmPeel.bind_require_ok h).1)
+    obtain ⟨_, _, hLd1, h⟩ := (bind_ok_iff ..).mp h
+    obtain ⟨rfl, rfl⟩ := (loadU64_ok_iff ..).mp hLd1
+    obtain ⟨_, _, hLd2, h⟩ := (bind_ok_iff ..).mp h
+    obtain ⟨rfl, rfl⟩ := (loadU64_ok_iff ..).mp hLd2
+    obtain ⟨cap, sCap, hCap, h⟩ := (bind_ok_iff ..).mp h
+    obtain ⟨hCapVal, _⟩ := legCloseCap_spec (hRm.mono (by decide)) hCap
+    rcases (Bool.or_eq_true _ _).mp (SvmPeel.bind_require_ok h).1 with h0 | hC
+    · exact Or.inr (Or.inl (beq_iff_eq.mp h0))
+    · rw [beq_iff_eq.mp hC, UInt64.toNat_zero] at hCapVal
+      exact Or.inr (Or.inr hCapVal.symm)
   · exact Or.inl rfl
 
 private def clearTail (m p slotIdx rawB slot : Ptr) (side st : UInt8) : SolanaM Unit := do
@@ -50,7 +61,10 @@ private theorem clear_tail_equity {d m p slotIdx rawB slot : Ptr} {side st : UIn
     (pf : PFrame d m p) (hi : slotIdx.toNat < 8) (hRmClose : StackRoom beforeClose 1600)
     (hTail : clearTail m p slotIdx rawB slot side st beforeClose = .ok () post) :
     (st = STATUS_WINDDOWN ∨
-      (if side = SIDE_LONG then (Market.read beforeClose m).oiLong else (Market.read beforeClose m).oiShort) = 0) ∧
+      (let oi := if side = SIDE_LONG then (Market.read beforeClose m).oiLong else (Market.read beforeClose m).oiShort
+       let raw := if side = SIDE_LONG then (Market.read beforeClose m).rawBasisLong
+                  else (Market.read beforeClose m).rawBasisShort
+       oi = 0 ∨ (if raw = 0 then 0 else if oi ≥ raw then rawB.toNat else rawB.toNat * oi.toNat / raw.toNat) = 0)) ∧
     portfolioEquityState post p = portfolioEquityState beforeClose p ∧
     legEquityState post p slotIdx = legEquityState beforeClose p slotIdx ∧
     (InactiveLegsZeroPnl beforeClose p → InactiveLegsZeroPnl post p) := by
@@ -73,12 +87,15 @@ private theorem clear_tail_equity {d m p slotIdx rawB slot : Ptr} {side st : UIn
   have hESync := syncLegMargins_equity pf hi (hRmSync.mono (by omega)) hSync
   have hEFree := freeLegIfEmpty_equity pf hi hFree
   have hGate : st = STATUS_WINDDOWN ∨
-      (if side = SIDE_LONG then (Market.read beforeClose m).oiLong else (Market.read beforeClose m).oiShort) = 0 := by
+      (let oi := if side = SIDE_LONG then (Market.read beforeClose m).oiLong else (Market.read beforeClose m).oiShort
+       let raw := if side = SIDE_LONG then (Market.read beforeClose m).rawBasisLong
+                  else (Market.read beforeClose m).rawBasisShort
+       oi = 0 ∨ (if raw = 0 then 0 else if oi ≥ raw then rawB.toNat else rawB.toNat * oi.toNat / raw.toNat) = 0) := by
     by_cases hL : side = SIDE_LONG
     · simp only [hL, beq_self_eq_true, ↓reduceIte] at hClose ⊢
-      exact (closeSide_cond hClose).imp beq_iff_eq.mp id
+      exact (closeSide_cond (hRmClose.mono (by omega)) hClose).imp beq_iff_eq.mp id
     · simp only [hL, beq_false_of_ne hL, ↓reduceIte, Bool.false_eq_true] at hClose ⊢
-      exact (closeSide_cond hClose).imp beq_iff_eq.mp id
+      exact (closeSide_cond (hRmClose.mono (by omega)) hClose).imp beq_iff_eq.mp id
   refine ⟨hGate, by rw [hEFree.1, hESync.1, hECnt.2.2.1, hEFl.1, hECl.2.2.1],
     by rw [hEFree.2.1, hESync.2.1, hECnt.2.2.2, hEFl.2.1 slotIdx hi, hECl.2.2.2], fun hc => ?_⟩
   have hC2 : InactiveLegsZeroPnl afterCnt p := (hEFl.2.2 (hc.of_legs_eq hECl.2.1)).of_legs_eq hECnt.2.1
@@ -109,8 +126,11 @@ private theorem clear_fresh_tail {d m p mktView pfl progId sf slotIdx rawB slot 
       clearTail m p slotIdx rawB slot side st) settled = .ok () post) :
     ∃ beforeClose, MemStackOr settled beforeClose (fun _ => False) ∧
       ((st = STATUS_WINDDOWN ∨
-        (if side = SIDE_LONG then (Market.read beforeClose m).oiLong
-         else (Market.read beforeClose m).oiShort) = 0) ∧
+        (let oi := if side = SIDE_LONG then (Market.read beforeClose m).oiLong
+                   else (Market.read beforeClose m).oiShort
+         let raw := if side = SIDE_LONG then (Market.read beforeClose m).rawBasisLong
+                    else (Market.read beforeClose m).rawBasisShort
+         oi = 0 ∨ (if raw = 0 then 0 else if oi ≥ raw then rawB.toNat else rawB.toNat * oi.toNat / raw.toNat) = 0)) ∧
       portfolioEquityState post p = portfolioEquityState beforeClose p ∧
       legEquityState post p slotIdx = legEquityState beforeClose p slotIdx ∧
       (InactiveLegsZeroPnl beforeClose p → InactiveLegsZeroPnl post p)) := by
@@ -156,7 +176,10 @@ theorem handleClearDeadLeg_step_equity
           let mkt := mktOf (c.acctOrEmpty (metas.get ⟨1, by omega⟩).key)
           sf.toNat ≤ markLossNat mkt (legOf pre i) ∧
           (mkt.status = STATUS_WINDDOWN ∨
-            (if (legOf pre i).side = SIDE_LONG then mkt.oiLong else mkt.oiShort) = 0) ∧
+            (let oi := if (legOf pre i).side = SIDE_LONG then mkt.oiLong else mkt.oiShort
+             let raw := if (legOf pre i).side = SIDE_LONG then mkt.rawBasisLong else mkt.rawBasisShort
+             oi = 0 ∨ (if raw = 0 then 0 else if oi ≥ raw then (legOf pre i).rawBasis.toNat
+               else (legOf pre i).rawBasis.toNat * oi.toNat / raw.toNat) = 0)) ∧
           MarkSettleEquityRule mkt (legOf pre i) sf (portfolioEquity pre) (portfolioEquity after) ∧
           MarkSettleEquityRule mkt (legOf pre i) sf (legEquity pre i) (legEquity after i) ∧
           (PortfolioInactiveZeroPnl pre → PortfolioInactiveZeroPnl after)) := by
@@ -216,8 +239,11 @@ theorem handleClearDeadLeg_step_equity
     have hLegEq : Leg.read clockPost (legPtrAt (u'.b.dataPtr 2) slotIdx) = legOf pre slotIdx.toNat := by
       rw [hLegsPre slotIdx.toNat hi, hIdxOf, ← hU2, hClockP.2.1 slotIdx hi]
     have hGate : (mktOf (u.b.acct 1)).status = STATUS_WINDDOWN ∨
-        (if (legOf pre slotIdx.toNat).side = SIDE_LONG then (mktOf (u.b.acct 1)).oiLong
-         else (mktOf (u.b.acct 1)).oiShort) = 0 := by
+        (let mkt := mktOf (u.b.acct 1)
+         let oi := if (legOf pre slotIdx.toNat).side = SIDE_LONG then mkt.oiLong else mkt.oiShort
+         let raw := if (legOf pre slotIdx.toNat).side = SIDE_LONG then mkt.rawBasisLong else mkt.rawBasisShort
+         oi = 0 ∨ (if raw = 0 then 0 else if oi ≥ raw then (legOf pre slotIdx.toNat).rawBasis.toNat
+           else (legOf pre slotIdx.toNat).rawBasis.toNat * oi.toNat / raw.toNat) = 0) := by
       rw [← hMktEq, ← hLegEq]
       rcases hGateRaw with hWd | hOi
       · refine Or.inl ?_
@@ -227,7 +253,7 @@ theorem handleClearDeadLeg_step_equity
         rw [hClockM, hU1, hStPre]
         exact hWd
       · rw [Market.read_eq_of_memStackOr pf.vm hMemFr (fun _ _ b => b), hSEq.2.2.2.2.1.1,
-          hSEq.2.2.2.2.1.2.1] at hOi
+          hSEq.2.2.2.2.1.2.1, hSEq.2.2.2.2.1.2.2.1, hSEq.2.2.2.2.1.2.2.2.1] at hOi
         exact Or.inr hOi
     obtain ⟨sf', hSfLe, hF1, hF2⟩ := markSettle_clamp_sf
       (markSettle_rw hMktEq hLegEq (hClockP.2.2.1.trans (hU2 ▸ hEqPre.symm))

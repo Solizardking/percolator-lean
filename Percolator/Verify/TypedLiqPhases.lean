@@ -52,10 +52,13 @@ private theorem adl_rule {oi raw r : UInt64} {s s' : SvmState} (hSp : StackRoom 
 private theorem poi_rule {a b c r : UInt64} {s s' : SvmState} (hSp : StackRoom s 8)
     (h : proportionalOiForRawU64 a b c s = .ok r s') : StackStep s s' 8 ∧ MemStackOr s s' (fun _ => False) :=
   ⟨(proportionalOiForRawU64_spec hSp h).2.1, (proportionalOiForRawU64_spec hSp h).2.2.1⟩
+private theorem cap_rule {rawB oi raw a : UInt64} {s s' : SvmState} (hSp : StackRoom s 8)
+    (h : legCloseCap rawB oi raw s = .ok a s') : StackStep s s' 8 ∧ MemStackOr s s' (fun _ => False) :=
+  ⟨(legCloseCap_spec hSp h).2.1, (legCloseCap_spec hSp h).2.2.1⟩
 theorem closeSingleLegSide_stack (m oiOff rawOff adlOff rawB : UInt64) (w : Bool) {s s' : SvmState}
     (hSp : StackRoom s 16) (h : closeSingleLegSide m oiOff rawOff adlOff rawB w s = .ok () s') :
     StackStep s s' 16 := by
-  svm_symexec +split h using [closeSingleLegSide, adl_rule]
+  svm_symexec +split h using [closeSingleLegSide, cap_rule, adl_rule]
   all_goals exact hstack.mono (by omega)
 theorem adlActive_inv {d m p : Ptr} (pf : PFrame d m p) {slotIdx : UInt64} (hi : slotIdx.toNat < 8)
     {s0 s1 s' : SvmState} {D : Dex} {M : Market} {H : PortfolioHeader} {L : Leg}

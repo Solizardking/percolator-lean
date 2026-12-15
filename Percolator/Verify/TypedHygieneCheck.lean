@@ -358,6 +358,7 @@ import Percolator.Verify.AbstractResolvedExitGame
 import Percolator.Verify.AbstractResolvedExitFixture
 import Percolator.Verify.AbstractResolvedExitFixtureInv
 import Percolator.Verify.AbstractResolvedExitCases
+import Percolator.Verify.AbstractCoreDustClear
 
 /-!
 # Typed Core proof hygiene
