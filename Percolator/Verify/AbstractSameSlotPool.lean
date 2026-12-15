@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedSameSlotPoolInsWithdraw
-import Percolator.Verify.TypedSameSlotPoolVaultWithdraw
+import Percolator.Verify.AbstractSameSlotPoolVaultWithdraw
 import Percolator.Verify.TypedSameSlotPoolZeroDelay
 
 /-!
@@ -10,7 +10,7 @@ namespace Percolator.Verify.AbstractSameSlotPool
 open LeanSVM LeanSVM.Verify Percolator Percolator.InsuranceModule Percolator.PercolatorVault
 open Percolator.Verify.TypedShareLedgerTrace TypedShareLedgerOps TypedShareLedgerVault TypedShareLedgerVaultTrace
 open Percolator.Verify.TypedSameSlotPoolTypes TypedSameSlotPoolTrace TypedSameSlotPoolInsWithdraw
-open Percolator.Verify.TypedSameSlotPoolVaultWithdraw
+open Percolator.Verify.AbstractSameSlotPoolVaultWithdraw
 
 private theorem external_pool_data {p : Pool} {ext : Pubkey} {c d : Chain}
     {isOffCurve : IsOffCurvePda} {isProgPda allowedSigners : Pubkey → Prop} (inv : PoolLedger p c)

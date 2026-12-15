@@ -2,28 +2,21 @@ import Percolator.Verify.TypedSameSlotPoolVaultPres
 
 /-!
 Same-slot timing and withdrawal-rights preservation for `PercolatorVault`
-Op 4 (`VaultTakeoverLiquidate`) for Issue #138.
+Op 4 (`VaultTakeoverLiquidate`).
 -/
 
-namespace Percolator.Verify.TypedSameSlotPoolVaultTakeover
+namespace Percolator.Verify.AbstractSameSlotPoolVaultTakeover
 
-open LeanSVM LeanSVM.Verify Percolator
-open LeanSVM.CPI LeanSVM.Verify.CpiInvokeAuto
-open Percolator.PercolatorVault
-open Percolator.Verify.TypedShareLedgerTrace
-open Percolator.Verify.TypedShareLedgerOps
-open Percolator.Verify.TypedShareLedgerVault
-open Percolator.Verify.TypedShareLedgerVaultOps
-open Percolator.Verify.TypedShareLedgerVaultTakeover
-open Percolator.Verify.TypedShareLedgerVaultTakeoverCommit
-open Percolator.Verify.TypedSameSlotPoolTypes
-open Percolator.Verify.TypedSameSlotPoolTrace
+open LeanSVM LeanSVM.Verify LeanSVM.CPI LeanSVM.Verify.CpiInvokeAuto Percolator Percolator.PercolatorVault
+open Percolator.Verify.TypedShareLedgerTrace Percolator.Verify.TypedShareLedgerOps
+open Percolator.Verify.TypedShareLedgerVault Percolator.Verify.TypedShareLedgerVaultOps
+open Percolator.Verify.TypedShareLedgerVaultTakeover Percolator.Verify.TypedShareLedgerVaultTakeoverCommit
+open Percolator.Verify.TypedSameSlotPoolTypes Percolator.Verify.TypedSameSlotPoolTrace
 open Percolator.Verify.TypedSameSlotPoolVaultPres
 
-private theorem takeover_calls_same_slot {p : Pool} {c : Chain}
-    {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
-    {u t : SvmState} (hk : p.kind = .vault) (bounds : AgaveTxBounds c metas signers ix)
-    (inv : PoolLedger p c)
+private theorem takeover_calls_same_slot {p : Pool} {c : Chain} {metas : List TxAccMeta}
+    {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler} {u t : SvmState}
+    (hk : p.kind = .vault) (bounds : AgaveTxBounds c metas signers ix) (inv : PoolLedger p c)
     (counterSlot : OriginalSlotIndex (txAccSpecs c metas signers))
     (calls : TakeoverCalls (txSlotLayout c metas signers ix p.program hCpi bounds) p.program
       (serializeTxWithCpi c metas signers ix p.program hCpi) u)
@@ -52,11 +45,10 @@ private theorem takeover_calls_same_slot {p : Pool} {c : Chain}
   have hentry := vault_same_slot_of_entry_commit (p := p) (hCpi := hCpi) bounds
   exact ⟨hbridge.1.trans hentry.1, fun r => Nat.le_trans (hbridge.2 r) (Nat.le_of_eq (hentry.2 r))⟩
 
-theorem vault_takeover_step {p : Pool} {c : Chain}
-    {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
-    {t : SvmState} (hk : p.kind = .vault) (bounds : AgaveTxBounds c metas signers ix)
-    (env : CpiAgaveTxStrict p.program
-      (txSlotLayout c metas signers ix p.program hCpi bounds) hCpi)
+theorem vault_takeover_step {p : Pool} {c : Chain} {metas : List TxAccMeta}
+    {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler} {t : SvmState}
+    (hk : p.kind = .vault) (bounds : AgaveTxBounds c metas signers ix)
+    (env : CpiAgaveTxStrict p.program (txSlotLayout c metas signers ix p.program hCpi bounds) hCpi)
     (inv : PoolLedger p c)
     (run : handleVaultTakeoverLiquidate ACC_MEM_LO
       (serializeTxWithCpi c metas signers ix p.program hCpi) = .ok () t) :
@@ -69,50 +61,39 @@ theorem vault_takeover_step {p : Pool} {c : Chain}
   obtain ⟨v, pfl, perc, fee, victim, trail, accs, qty, vk, count, mid, gap, preFee, preRaw,
     bump, postFee, s0, s1, s2, s3, entry, countEq, prefixStack, trailing, pointers, prep,
     handler0, linked0, marketSize, liquidate, feeRun, sweep, finish⟩ :=
-    takeover_handler_commit_phases (by change 256 ≤ pre.stackSp.toNat
-                                       omega) (Nat.le_of_eq initSp) run
+    takeover_handler_commit_phases (by omega) (Nat.le_of_eq initSp) run
   obtain ⟨b, nd, fixed, countLength⟩ := takeover_entry_bundle bounds entry
   change [v, entry.amm, entry.dex, entry.market, victim, fee, entry.mint, entry.dexVault,
       entry.token, pfl, entry.auth, perc, entry.feed] =
-    [b.slotPtr 0, b.slotPtr 1, b.slotPtr 2, b.slotPtr 3, b.slotPtr 4, b.slotPtr 5,
-      b.slotPtr 6, b.slotPtr 7, b.slotPtr 8, b.slotPtr 9, b.slotPtr 10, b.slotPtr 11,
-      b.slotPtr 12] at fixed
+    [b.slotPtr 0, b.slotPtr 1, b.slotPtr 2, b.slotPtr 3, b.slotPtr 4, b.slotPtr 5, b.slotPtr 6,
+      b.slotPtr 7, b.slotPtr 8, b.slotPtr 9, b.slotPtr 10, b.slotPtr 11, b.slotPtr 12] at fixed
   simp only [List.cons.injEq, and_true] at fixed
-  obtain ⟨vEq, ammEq, dexEq, marketEq, victimEq, feeEq, mintEq, dvEq, tokenEq, pflEq, authEq,
-    percEq, feedEq⟩ := fixed
+  obtain ⟨vEq, _, dexEq, marketEq, victimEq, feeEq, mintEq, dvEq, tokenEq, pflEq, authEq, _, feedEq⟩ := fixed
   let idx (j : Fin 13) : OriginalSlotIndex (txAccSpecs c metas signers) :=
-    ⟨⟨j.val, by rw [txAccSpecs_length]
-                exact Nat.lt_of_lt_of_le j.isLt b.hLen⟩, b.hNonDup j (nd j)⟩
+    ⟨⟨j.val, (txAccSpecs_length c metas signers) ▸ Nat.lt_of_lt_of_le j.isLt b.hLen⟩, b.hNonDup j (nd j)⟩
   have slot (j : Fin 13) : b.slotPtr j.val = L.slotPtr (idx j) := rfl
   have window (j : Fin 13) : AccWindow (b.slotPtr j.val) := by
     rw [slot]
-    refine ⟨L.above _, ?_⟩
-    have := L.fits (idx j)
-    omega
+    have hf := L.fits (idx j)
+    exact ⟨L.above (idx j), by omega⟩
   have cap : L.Capacity pre := txSlotLayout_capacity c metas signers ix p.program hCpi bounds
-  have low0 : pre.stackSp.toNat - 200 ≤ s0.stackSp.toNat := prefixStack.1
-  have high0 : s0.stackSp.toNat ≤ pre.stackSp.toNat := prefixStack.2
+  have low0 := prefixStack.1
+  have high0 := prefixStack.2
   have minimum := b.hLen
   have room0 : 1929 ≤ s0.stackSp.toNat := by omega
   have hi0 : s0.stackSp.toNat ≤ STACK_MEM_HI.toNat := by omega
   have slots : ∀ k ∈ ([0, 8, 16, 24, 32, 40, 48, 56, 64] : List UInt64),
-      ∃ i, s0.readU64 (accs + k) = L.slotPtr i := by
-    intro k member
+      ∃ i, s0.readU64 (accs + k) = L.slotPtr i := fun k member => by
     have hit : s0.readU64 (accs + k) ∈
         ([0, 8, 16, 24, 32, 40, 48, 56, 64] : List UInt64).map (fun off => s0.readU64 (accs + off)) :=
       List.mem_map.mpr ⟨k, member, rfl⟩
     rw [pointers] at hit
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hit
     rcases hit with h | h | h | h | h | h | h | h | h
-    · exact ⟨idx 2, h.trans dexEq⟩
-    · exact ⟨idx 3, h.trans marketEq⟩
-    · exact ⟨idx 4, h.trans victimEq⟩
-    · exact ⟨idx 5, h.trans feeEq⟩
-    · exact ⟨idx 6, h.trans mintEq⟩
-    · exact ⟨idx 7, h.trans dvEq⟩
-    · exact ⟨idx 8, h.trans tokenEq⟩
-    · exact ⟨idx 9, h.trans pflEq⟩
-    · exact ⟨idx 10, h.trans authEq⟩
+    all_goals first | exact ⟨idx 2, h.trans dexEq⟩ | exact ⟨idx 3, h.trans marketEq⟩ |
+      exact ⟨idx 4, h.trans victimEq⟩ | exact ⟨idx 5, h.trans feeEq⟩ | exact ⟨idx 6, h.trans mintEq⟩ |
+      exact ⟨idx 7, h.trans dvEq⟩ | exact ⟨idx 8, h.trans tokenEq⟩ | exact ⟨idx 9, h.trans pflEq⟩ |
+      exact ⟨idx 10, h.trans authEq⟩
   have windows : ∀ k ∈ ([0, 8, 16, 24, 32, 40, 48, 56, 64] : List UInt64),
       AccWindow (s0.readU64 (accs + k)) := fun k member => by
     obtain ⟨i, eq⟩ := slots k member
@@ -124,11 +105,9 @@ theorem vault_takeover_step {p : Pool} {c : Chain}
   have countFit : 13 + count.toNat ≤ (txAccSpecs c metas signers).length := by
     rw [countNat, txAccSpecs_length]
     omega
-  have trailEq : 0 < count → trail = accPtr ACC_MEM_LO (txAccSpecs c metas signers) 13 := by
-    intro positive
+  have trailEq : 0 < count → trail = accPtr ACC_MEM_LO (txAccSpecs c metas signers) 13 := fun positive => by
     rcases trailing with ⟨_, cursor⟩ | ⟨zero, _⟩
-    · have original := b.nextCursor_at_cpi hCpi (i := 12) (by omega)
-      have current := takeover_cursor_stack prep (window 12) original
+    · have current := takeover_cursor_stack prep (window 12) (b.nextCursor_at_cpi hCpi (i := 12) (by omega))
       change AccountView.nextCursor (b.slotPtr 12) s0 = .ok (b.slotPtr 13) s0 at current
       rw [feedEq, current] at cursor
       exact (SvmStep.ok.inj cursor).1.symm
@@ -139,12 +118,10 @@ theorem vault_takeover_step {p : Pool} {c : Chain}
   let full := mkCanonBundle (progId := p.program) bounds (Nat.le_refl metas.length)
   have trailNd (j : Fin metas.length) (low : 13 ≤ j.val) (high : j.val < 13 + count.toNat) :
       full.nonDup j = true := by
-    have nondup := checked.2 j.val low high
     simp only [full, mkCanonBundle, Bool.not_eq_true']
-    exact nondup
+    exact checked.2 j.val low high
   let trails := (List.range' 13 count.toNat).map full.slotPtr
-  have trailLength : trails.length = count.toNat := by
-    simp only [trails, List.length_map, List.length_range']
+  have trailLength : trails.length = count.toNat := by simp only [trails, List.length_map, List.length_range']
   have trailSlots : ∀ a ∈ trails, ∃ i, a = L.slotPtr i :=
     takeover_bundle_trail_slots full hCpi 13 count.toNat
       (by simpa only [txAccSpecs_length] using countFit) trailNd
@@ -153,52 +130,44 @@ theorem vault_takeover_step {p : Pool} {c : Chain}
     · rw [trailEq positive]
       exact takeover_trail_path_stack prep (takeover_bundle_trail_path full hCpi 13 count.toNat
         (by simpa only [txAccSpecs_length] using countFit) trailNd)
-    · have zero : count.toNat = 0 := by
-        have le := UInt64.le_iff_toNat_le.mp (UInt64.not_lt.mp positive)
-        change count.toNat ≤ 0 at le
-        omega
+    · have zero : count.toNat = 0 := Nat.le_zero.mp (UInt64.le_iff_toNat_le.mp (UInt64.not_lt.mp positive))
       simp only [trails, zero, List.range'_zero, List.map_nil]
       exact .nil _
   have fields := pointers
   simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true] at fields
-  have marketPtr := fields.2.1
-  have readback := takeover_stack_readback (idx 3) Pubkey.zero false cap prep
-  have lengthEq := congrArg ByteArray.size readback.2
+  have lengthEq := congrArg ByteArray.size (takeover_stack_readback (idx 3) Pubkey.zero false cap prep).2
   simp only [readChainAcctFromSlot_size] at lengthEq
   have lengthWord := UInt64.toNat_inj.mp lengthEq
   change s0.readU64 (b.slotPtr 3 + ABI.accDataLenOffset) =
     pre.readU64 (b.slotPtr 3 + ABI.accDataLenOffset) at lengthWord
   have marketLen : s0.readU64 (s0.readU64 (accs + 8) + ABI.accDataLenOffset) = MktOff.size := by
-    rw [marketPtr, marketEq, lengthWord]
+    rw [fields.2.1, marketEq, lengthWord]
     simpa only [marketEq] using marketSize
   have hKeySlot (j : Fin 13) : accKey s0 (b.slotPtr j.val) = b.key j := by
     have fit := L.fits (idx j)
     have abv := L.above (idx j)
-    have h8 : ABI.accKeyOffset.toNat = 8 := rfl
-    have kOff : (AccountView.keyPtr (b.slotPtr j.val)).toNat = (b.slotPtr j.val).toNat + 8 := by
+    have kOff : (AccountView.keyPtr (b.slotPtr j.val)).toNat = (L.slotPtr (idx j)).toNat + 8 := by
       rw [slot, AccountView.keyPtr, u64_add_toNat_noWrap (by
-        rw [h8]
         change (L.slotPtr (idx j)).toNat + 8 < 2 ^ 64
-        omega), h8]
+        omega)]
+      rfl
     have rd := readPubkey_eq_of_memEqRange (a := AccountView.keyPtr (b.slotPtr j.val))
       (s1 := s0) (s2 := pre) (by
-        rw [kOff, slot]
-        omega) fun x hx =>
-      prep x (by
-        unfold inSpan at hx
-        simp only [stackOrRegion, or_false]
-        change x.toNat < STACK_MEM_HI.toNat → False
-        rw [kOff, slot] at hx
-        omega)
+        rw [kOff]
+        omega) (fun x hx => prep x (by
+      unfold inSpan at hx
+      simp only [stackOrRegion, or_false]
+      change x.toNat < STACK_MEM_HI.toNat → False
+      rw [kOff] at hx
+      omega))
     exact rd.trans ((b.sPreCpi_readPubkey hCpi _).trans (b.slot_info (nd j)).2.2.2.1)
   have dexNeMarket : accKey s0 (s0.readU64 (accs + 0)) ≠ accKey s0 (s0.readU64 (accs + 8)) := by
-    rw [fields.1, marketPtr, dexEq, marketEq]
+    rw [fields.1, fields.2.1, dexEq, marketEq]
     change accKey s0 (b.slotPtr (2 : Fin 13).val) ≠ accKey s0 (b.slotPtr (3 : Fin 13).val)
     rw [hKeySlot 2, hKeySlot 3]
     exact b.key_ne (by decide : (2 : Fin 13) ≠ 3) (nd 2) (nd 3)
   have env0 : CpiAgaveTxStrict p.program L s0.cpiHandler := handler0 ▸ env
-  have unlinked0 : s0.linkedCalleeProgs = [] := linked0.trans rfl
-  obtain ⟨calls1, stack1, handler1, linked1⟩ := takeover_liquidate_calls env0 unlinked0 room0 hi0
+  obtain ⟨calls1, stack1, handler1, linked1⟩ := takeover_liquidate_calls env0 linked0 room0 hi0
     slots checked.1 trailLength path trailSlots marketLen dexNeMarket liquidate
   have low1 := stack1.1
   have high1 := stack1.2
@@ -215,55 +184,44 @@ theorem vault_takeover_step {p : Pool} {c : Chain}
   have vaultData : v.dataPtr = L.dataPtr (idx 0) := by
     rw [vEq]
     simpa only [OriginalSlotLayout.dataPtr, Fin.val_zero] using congrArg AccountView.dataPtr (slot 0)
-  rcases sweep with ⟨gained, accs7, u, sweepPrep, deposit⟩ | ⟨noGain, same⟩
-  · obtain ⟨sweepFrame, sweepStack, sweepPointers⟩ :=
-      takeover_sweep_accounts_stack (by omega) (by omega) sweepPrep
-    have sweepCfg := takeover_sweep_config entry.dex pfl entry.auth fee entry.mint entry.dexVault
-      entry.token s2 accs7 u sweepPrep
-    have lowU := sweepStack.1
-    have highU := sweepStack.2
-    have envU : CpiAgaveTxStrict p.program L u.cpiHandler := by
-      rw [sweepCfg.1, feeCfg.1, handler1]
-      exact env0
-    have unlinkedU : u.linkedCalleeProgs = [] := by
-      rw [sweepCfg.2, feeCfg.2, linked1]
-      exact unlinked0
-    have sweepSlots : ∀ k ∈ ([0, 8, 16, 24, 32, 40, 48] : List UInt64),
-        ∃ i, u.readU64 (accs7 + k) = L.slotPtr i := by
-      intro k member
-      have hit : u.readU64 (accs7 + k) ∈
-          ([0, 8, 16, 24, 32, 40, 48] : List UInt64).map (fun off => u.readU64 (accs7 + off)) :=
-        List.mem_map.mpr ⟨k, member, rfl⟩
-      rw [sweepPointers] at hit
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hit
-      rcases hit with eq | eq | eq | eq | eq | eq | eq
-      · exact ⟨idx 2, eq.trans dexEq⟩
-      · exact ⟨idx 9, eq.trans pflEq⟩
-      · exact ⟨idx 10, eq.trans authEq⟩
-      · exact ⟨idx 5, eq.trans feeEq⟩
-      · exact ⟨idx 6, eq.trans mintEq⟩
-      · exact ⟨idx 7, eq.trans dvEq⟩
-      · exact ⟨idx 8, eq.trans tokenEq⟩
-    obtain ⟨calls2, stack2, _, _⟩ := takeover_deposit_calls envU unlinkedU (by omega) (by omega)
-      sweepSlots deposit
-    have high3 := stack2.2
-    have counter := takeover_finish_frame vaultSpan (by omega) finish
-    have counterFrame : MemStackOr s3 t (inSpan (L.dataPtr (idx 0) + PvOff.totalTakeoverFees) 16) := by
-      simpa only [vaultData] using counter
-    exact takeover_calls_same_slot hk bounds inv (idx 0)
-      (.seq (.stack prep) (.seq calls1 (.seq (.stack feeFrame) (.seq (.stack sweepFrame) calls2))))
-      counterFrame
-  · subst s3
-    have counter := takeover_finish_frame vaultSpan (by omega) finish
-    have counterFrame : MemStackOr s2 t (inSpan (L.dataPtr (idx 0) + PvOff.totalTakeoverFees) 16) := by
-      simpa only [vaultData] using counter
-    exact takeover_calls_same_slot hk bounds inv (idx 0)
-      (.seq (.stack prep) (.seq calls1 (.stack feeFrame))) counterFrame
+  have hPostCalls : TakeoverCalls L p.program pre s3 ∧ s3.stackSp.toNat ≤ STACK_MEM_HI.toNat := by
+    rcases sweep with ⟨gained, accs7, u, sweepPrep, deposit⟩ | ⟨_, same⟩
+    · obtain ⟨sweepFrame, sweepStack, sweepPointers⟩ :=
+        takeover_sweep_accounts_stack (by omega) (by omega) sweepPrep
+      have sweepCfg := takeover_sweep_config entry.dex pfl entry.auth fee entry.mint entry.dexVault
+        entry.token s2 accs7 u sweepPrep
+      have lowU := sweepStack.1
+      have highU := sweepStack.2
+      have envU : CpiAgaveTxStrict p.program L u.cpiHandler := by
+        rw [sweepCfg.1, feeCfg.1, handler1]
+        exact env0
+      have unlinkedU : u.linkedCalleeProgs = [] := by
+        rw [sweepCfg.2, feeCfg.2, linked1]
+        exact linked0
+      have sweepSlots : ∀ k ∈ ([0, 8, 16, 24, 32, 40, 48] : List UInt64),
+          ∃ i, u.readU64 (accs7 + k) = L.slotPtr i := fun k member => by
+        have hit : u.readU64 (accs7 + k) ∈
+            ([0, 8, 16, 24, 32, 40, 48] : List UInt64).map (fun off => u.readU64 (accs7 + off)) :=
+          List.mem_map.mpr ⟨k, member, rfl⟩
+        rw [sweepPointers] at hit
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at hit
+        rcases hit with eq | eq | eq | eq | eq | eq | eq
+        all_goals first | exact ⟨idx 2, eq.trans dexEq⟩ | exact ⟨idx 9, eq.trans pflEq⟩ |
+          exact ⟨idx 10, eq.trans authEq⟩ | exact ⟨idx 5, eq.trans feeEq⟩ | exact ⟨idx 6, eq.trans mintEq⟩ |
+          exact ⟨idx 7, eq.trans dvEq⟩ | exact ⟨idx 8, eq.trans tokenEq⟩
+      obtain ⟨calls2, stack2, _, _⟩ := takeover_deposit_calls envU unlinkedU (by omega) (by omega)
+        sweepSlots deposit
+      have high3 := stack2.2
+      exact ⟨.seq (.stack prep) (.seq calls1 (.seq (.stack feeFrame) (.seq (.stack sweepFrame) calls2))),
+        by omega⟩
+    · subst s3
+      exact ⟨.seq (.stack prep) (.seq calls1 (.stack feeFrame)), by omega⟩
+  have counterFrame : MemStackOr s3 t (inSpan (L.dataPtr (idx 0) + PvOff.totalTakeoverFees) 16) := by
+    simpa only [vaultData] using takeover_finish_frame vaultSpan hPostCalls.2 finish
+  exact takeover_calls_same_slot hk bounds inv (idx 0) hPostCalls.1 counterFrame
 
-end Percolator.Verify.TypedSameSlotPoolVaultTakeover
+end Percolator.Verify.AbstractSameSlotPoolVaultTakeover
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedSameSlotPoolVaultTakeover."
-
-#print axioms Percolator.Verify.TypedSameSlotPoolVaultTakeover.vault_takeover_step
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractSameSlotPoolVaultTakeover."
