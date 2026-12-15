@@ -491,7 +491,7 @@ import Percolator.Verify.AbstractWinnerPayoutWitness
 import Percolator.Verify.AbstractWinnerPayoutGeneral
 import Percolator.Verify.AbstractWinnerPayoutStage1
 import Percolator.Verify.AbstractWinnerPayoutWithdraw
-import Percolator.Verify.TypedRewardOpenWitness
+import Percolator.Verify.AbstractRewardOpenWitnessStart
 import Percolator.Verify.AbstractClearDeadLegWitness
 import Percolator.Verify.AbstractLiqSameMktWitness
 import Percolator.Verify.TypedAuthenticPoolWitness
@@ -507,7 +507,7 @@ import Percolator.Verify.TypedIncClaimStory
 
 import Percolator.Verify.TypedIncClaimWitness
 
-import Percolator.Verify.TypedRewardOpenWitnessFull
+import Percolator.Verify.AbstractRewardOpenWitnessFull
 
 import Percolator.Verify.TypedIncSafetyTrace
 
