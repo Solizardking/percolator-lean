@@ -1,8 +1,9 @@
 import Percolator.Verify.TypedIncCfgPrefix
+import Percolator.Verify.AbstractIncStepBase
 
 /-! # Frame Helpers for Incentives Ops `4` (`ApplyGovProposal`) and `8` (`VetoPendingActivation`) -/
 
-namespace Percolator.Verify.TypedIncStepA3H
+namespace Percolator.Verify.AbstractIncStepCfgTail
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.FrameAuto
 open Percolator Percolator.IncentivesModule Percolator.GovernanceModule
@@ -10,7 +11,7 @@ open Percolator.Verify.TypedIncentivesSpecs Percolator.Verify.TypedGovernanceSpe
 open Percolator.Verify.TypedGovSafetyDefs Percolator.Verify.TypedGovOpTailA
 open Percolator.Verify.TypedGovEscrowCpiFrame Percolator.Verify.TypedGovSlotFrame
 open Percolator.Verify.TypedIncSafetyDefs Percolator.Verify.TypedIncDrainFrame
-open Percolator.Verify.TypedIncCfgPrefix
+open Percolator.Verify.TypedIncCfgPrefix Percolator.Verify.AbstractIncStepBase
 
 theorem finish_cfg_tail_frame {cfg : IncCfg} {c : Chain} {metas : List TxAccMeta}
     {sg : List Pubkey} {ix : ByteArray} {sPost : SvmState} {W : Ptr → Prop}
@@ -173,9 +174,7 @@ theorem target_nonDup_size_after_applied {c : Chain} {metas : List TxAccMeta} {s
   have hSt : STACK_MEM_HI.toNat ≤ ACC_MEM_LO.toNat := by decide
   have hSp0 : (serializeTx c metas sg ix pid).stackSp = STACK_MEM_HI := rfl
   have hv := serializeTx_valid_input_of_bounds c metas sg ix pid hB
-  have h3le : 3 ≤ (txAccSpecs c metas sg).length := by
-    rw [txAccSpecs_length]
-    omega
+  have h3le : 3 ≤ (txAccSpecs c metas sg).length := (txAccSpecs_length c metas sg).symm ▸ (by omega)
   have hLo3 : ACC_MEM_LO.toNat ≤ (slotOf c metas sg 3).toNat := by
     rw [hv.accPtr_toNat h3le]
     omega
@@ -202,8 +201,8 @@ theorem target_nonDup_size_after_applied {c : Chain} {metas : List TxAccMeta} {s
       exact dataSpan_disj_slotHdr (pid := pid) (sz := 80) hB h2lt h3lt hnd2 hnd3 hSz2 (by omega) (by omega) (hW x hw)
   exact ⟨hnd3, slot_size_of_read hB h3lt hnd3 (hLenEq.symm.trans hLen)⟩
 
-end Percolator.Verify.TypedIncStepA3H
+end Percolator.Verify.AbstractIncStepCfgTail
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedIncStepA3H."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractIncStepCfgTail."

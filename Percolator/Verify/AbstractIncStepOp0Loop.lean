@@ -1,8 +1,8 @@
-import Percolator.Verify.TypedIncDrainFrame
+import Percolator.Verify.AbstractIncStepBase
 
 /-! # Helpers for Incentives Op `0` (`InitWithGenesisTargets`) Bound-15 Loop Preservation -/
 
-namespace Percolator.Verify.TypedIncStepA0H
+namespace Percolator.Verify.AbstractIncStepOp0Loop
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.FrameAuto
 open Percolator Percolator.IncentivesModule Percolator.GovernanceModule
@@ -11,6 +11,7 @@ open Percolator.Verify.TypedGovSafetyDefs Percolator.Verify.TypedGovOpTailA
 open Percolator.Verify.TypedGovEscrowCpiFrame Percolator.Verify.TypedGovSlotFrame
 open Percolator.Verify.TypedGovDrainFrame
 open Percolator.Verify.TypedIncSafetyDefs Percolator.Verify.TypedIncDrainFrame
+open Percolator.Verify.AbstractIncStepBase
 
 def Non144Preserved (c : Chain) (metas : List TxAccMeta) (sg : List Pubkey)
     (ix : ByteArray) (pid : Pubkey) (s : SvmState) : Prop :=
@@ -80,16 +81,13 @@ theorem non144_step_data {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey}
     rw [UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by omega)]
   have hv := serializeTx_valid_input_of_bounds c metas sg ix pid hB
   refine ⟨hSp, fun d hd => ?_, fun d hd hndd x hx1 hx2 => ?_, fun j hj hndj h0j hNe144 x hx => ?_⟩
-  · have hd' : d < (txAccSpecs c metas sg).length := by
-      rw [txAccSpecs_length]
-      exact hd
+  · have hd' : d < (txAccSpecs c metas sg).length := (txAccSpecs_length c metas sg).symm ▸ hd
     have hLoD : ACC_MEM_LO.toNat ≤ (slotOf c metas sg d).toNat := by
       rw [hv.accPtr_toNat (Nat.le_of_lt hd')]
       omega
-    exact (hMem _ (by omega) (slot_marker_outside_data (pid := pid) hB hk hd hndk hSzK)).trans
-      (hPre.2.1 d hd)
-  · have hInfoD := serializeTx_slot_info c metas sg ix pid hB hd hndd
-    have hLoD : ACC_MEM_LO.toNat ≤ (slotOf c metas sg d).toNat := hInfoD.1
+    exact (hMem _ (by omega) (slot_marker_outside_data (pid := pid) hB hk hd hndk hSzK)).trans (hPre.2.1 d hd)
+  · have hLoD : ACC_MEM_LO.toNat ≤ (slotOf c metas sg d).toNat :=
+      (serializeTx_slot_info c metas sg ix pid hB hd hndd).1
     exact (hMem x (by omega) (dataSpan_disj_slotHdr (pid := pid) hB hk hd hndk hndd hSzK hx1 hx2)).trans
       (hPre.2.2.1 d hd hndd x hx1 hx2)
   · have hInfoJ := serializeTx_slot_info c metas sg ix pid hB hj hndj
@@ -119,10 +117,7 @@ private theorem initGenesisDone_pres {c : Chain} {metas : List TxAccMeta} {sg : 
       ABI.maxPermittedDataIncrease.toNat < 2 ^ 64 := by
     have : IncentiveConfig.size.toNat = 208 := rfl
     omega
-  have hSp : sPost.stackSp.toNat ≤ STACK_MEM_HI.toNat := by
-    have := hstack.2
-    have := hPre.1
-    omega
+  have hSp : sPost.stackSp.toNat ≤ STACK_MEM_HI.toNat := Nat.le_trans hstack.2 hPre.1
   refine non144_step_data hB h0 hnd0 (Or.inl rfl) hPre hSp fun x hx hOut => by
     have h208 : UInt64.ofNat (c.acctOrEmpty (metas[0]'h0).key).data.size = IncentiveConfig.size := by
       rw [hSz0]
@@ -168,12 +163,8 @@ private theorem initGenesisTarget_pres {c : Chain} {metas : List TxAccMeta} {sg 
         ABI.maxPermittedDataIncrease.toNat < 2 ^ 64 := by
       have : IncentiveTarget.size.toNat = 144 := rfl
       omega
-    have hSpGe : s.stackSp.toNat - 112 ≤ sPost.stackSp.toNat := hstack.1
-    have hSp : sPost.stackSp.toNat ≤ STACK_MEM_HI.toNat := by
-      have := hstack.2
-      have := hPre.1
-      omega
-    refine ⟨hndk, hSpGe, non144_step_data hB hk hndk (Or.inr hSzK) hPre hSp fun x hx hOut => by
+    have hSp : sPost.stackSp.toNat ≤ STACK_MEM_HI.toNat := Nat.le_trans hstack.2 hPre.1
+    refine ⟨hndk, hstack.1, non144_step_data hB hk hndk (Or.inr hSzK) hPre hSp fun x hx hOut => by
       have h144 : UInt64.ofNat (c.acctOrEmpty (metas[k]'hk).key).data.size = IncentiveTarget.size := by
         rw [hSzK]
         rfl
@@ -209,8 +200,7 @@ private theorem initGenesisStep_pres {c : Chain} {metas : List TxAccMeta} {sg : 
     split at hReq
     · rename_i hCond
       cases hReq
-      have hGe : UInt64.ofNat metas.length ≥ idx + 4 := by
-        simpa using hCond
+      have hGe : UInt64.ofNat metas.length ≥ idx + 4 := by simpa using hCond
       have h4 : (4 : UInt64).toNat = 4 := rfl
       have hIdx4 : (idx + 4).toNat = idx.toNat + 4 := u64_add_toNat_noWrap (by omega)
       have hKlt : 3 + idx.toNat < metas.length := by
@@ -220,12 +210,10 @@ private theorem initGenesisStep_pres {c : Chain} {metas : List TxAccMeta} {sg : 
       obtain ⟨hndk, hSpMid, hMid⟩ := initGenesisTarget_pres hB hKlt (by omega) hPre hT
       split at hOk2
       · obtain ⟨nxt, sN, hNC, hOk3⟩ := (bind_ok_iff ..).mp hOk2
-        have hEqN := (nextCursor_of_nonDup_hdr hB hKlt hndk (hMid.2.2.1 _ hKlt hndk)).symm.trans hNC
-        cases hEqN
+        cases (nextCursor_of_nonDup_hdr hB hKlt hndk (hMid.2.2.1 _ hKlt hndk)).symm.trans hNC
         have h1 : (1 : UInt64).toNat = 1 := rfl
         have hIdxN : (idx + 1).toNat = idx.toNat + 1 := u64_add_toNat_noWrap (by omega)
-        have hIdx1 : 3 + (idx + 1).toNat = 3 + idx.toNat + 1 := by omega
-        rw [← hIdx1] at hOk3
+        rw [← show 3 + (idx + 1).toNat = 3 + idx.toNat + 1 from by omega] at hOk3
         exact hNext (by omega) hMid hOk3
       · exact initGenesisDone_pres hB h0 hnd0 hSz0 hMid hOk2
     · cases hReq
@@ -266,8 +254,8 @@ theorem initGenesisBound15_pres {c : Chain} {metas : List TxAccMeta} {sg : List 
     hS8 h8 hOk8) hS7 h7 hOk7) hS6 h6 hOk6) hS5 h5 hOk5) hS4 h4 hOk4) hS3 h3 hOk3)
     hS2 h2 hOk2) hS1 h1 hOk1) hSpLo hPre hOk
 
-end Percolator.Verify.TypedIncStepA0H
+end Percolator.Verify.AbstractIncStepOp0Loop
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedIncStepA0H."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractIncStepOp0Loop."

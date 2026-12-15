@@ -1,8 +1,8 @@
-import Percolator.Verify.TypedIncStepA1H
+import Percolator.Verify.AbstractIncStepOp1Frame
 
 /-! # Incentives Safety Step for Op `1` (`InitEpochPool`) -/
 
-namespace Percolator.Verify.TypedIncStepA1
+namespace Percolator.Verify.AbstractIncStepOp1
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.FrameAuto
 open Percolator Percolator.IncentivesModule Percolator.GovernanceModule
@@ -10,7 +10,7 @@ open Percolator.Verify.TypedIncentivesSpecs Percolator.Verify.TypedGovernanceSpe
 open Percolator.Verify.TypedGovSafetyDefs Percolator.Verify.TypedGovOpTailA
 open Percolator.Verify.TypedGovEscrowCpiFrame Percolator.Verify.TypedGovSlotFrame
 open Percolator.Verify.TypedIncSafetyDefs Percolator.Verify.TypedIncDrainFrame
-open Percolator.Verify.TypedIncStepA1H
+open Percolator.Verify.AbstractIncStepOp1Frame
 
 theorem op1_initEpochPool_safety_step {cfg : IncCfg} {c : Chain} {metas : List TxAccMeta}
     {sg : List Pubkey} {ix : ByteArray} {sPost : SvmState}
@@ -138,8 +138,8 @@ theorem op1_initEpochPool_safety_step {cfg : IncCfg} {c : Chain} {metas : List T
     have hEq := hSameOf k h2k
     exact incPoolFrozen_at_of_owner_data hL hEq.1 hEq.2
 
-end Percolator.Verify.TypedIncStepA1
+end Percolator.Verify.AbstractIncStepOp1
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedIncStepA1."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractIncStepOp1."

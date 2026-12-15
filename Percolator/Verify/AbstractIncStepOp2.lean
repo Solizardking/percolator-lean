@@ -1,15 +1,16 @@
-import Percolator.Verify.TypedIncStepC1H
+import Percolator.Verify.TypedGovVaultStepA1
+import Percolator.Verify.AbstractIncStepBase
 
 /-! # Incentives Safety Step for Op `2` (`SubmitReceipt`) -/
 
-namespace Percolator.Verify.TypedIncStepC1
+namespace Percolator.Verify.AbstractIncStepOp2
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.FrameAuto
 open Percolator Percolator.IncentivesModule Percolator.GovernanceModule
 open Percolator.Verify.TypedGovSafetyDefs Percolator.Verify.TypedGovOpTailA
 open Percolator.Verify.TypedGovEscrowCpiFrame Percolator.Verify.TypedGovSlotFrame
 open Percolator.Verify.TypedGovVaultStepA1 Percolator.Verify.TypedIncSafetyDefs
-open Percolator.Verify.TypedIncDrainFrame Percolator.Verify.TypedIncStepC1H
+open Percolator.Verify.TypedIncDrainFrame Percolator.Verify.AbstractIncStepBase
 
 theorem op2_submitReceipt_safety_step {cfg : IncCfg} {c : Chain} {metas : List TxAccMeta}
     {sg : List Pubkey} {ix : ByteArray} {sPost : SvmState}
@@ -93,20 +94,14 @@ theorem op2_submitReceipt_safety_step {cfg : IncCfg} {c : Chain} {metas : List T
       (fun e => absurd ((e ▸ hSz2).symm.trans hC.mintSize) (by decide))
       (fun e => absurd ((e ▸ hSz3).symm.trans hC.mintSize) (by decide))
     have hSz3Post : ((commitTx c metas sg sPost).acctOrEmpty (metas[3]'h3lt).key).data.size = 160 := by
-      rcases commitTx_accts_cases c metas sg sPost (metas[3]'h3lt).key with hEq | ⟨j, hj, hkj, -, hndj, hSlot⟩
-      · unfold Chain.acctOrEmpty
-        rw [hEq]
-        exact hSz3
-      · have hj3 : j = 3 := txAccSpecs_nonDup_unique c metas sg hj h3lt hndj hnd3 hkj
-        subst hj3
-        have hHdr := read_slot_owner_len_of_data_frame hB h3lt hnd3 hFr fun x hx1 hx2 hW => by
-          rcases hW with hW3 | hW2
-          · exact dataSpan_disj_slotHdr (pid := cfg.incProg) hB h3lt h3lt hnd3 hnd3 hSz3 hx1 hx2 hW3
-          · exact dataSpan_disj_slotHdr (pid := cfg.incProg) hB h2lt h3lt hnd2 hnd3 hSz2 hx1 hx2
-              (field_wspan_in_data (sz := EpochPool.size) hHi2 (by decide) hW2)
-        unfold Chain.acctOrEmpty
-        rw [hSlot, readChainAcctFromSlot_size, hHdr.2, hSz3]
-        rfl
+      refine slot_size_post_of_hdr h3lt hnd3 hSz3 ?_
+      have hHdr := read_slot_owner_len_of_data_frame hB h3lt hnd3 hFr fun x hx1 hx2 hW => by
+        rcases hW with hW3 | hW2
+        · exact dataSpan_disj_slotHdr (pid := cfg.incProg) hB h3lt h3lt hnd3 hnd3 hSz3 hx1 hx2 hW3
+        · exact dataSpan_disj_slotHdr (pid := cfg.incProg) hB h2lt h3lt hnd2 hnd3 hSz2 hx1 hx2
+            (field_wspan_in_data (sz := EpochPool.size) hHi2 (by decide) hW2)
+      rw [hHdr.2, hSz3]
+      rfl
     have hPool2Eq :
         ((commitTx c metas sg sPost).acctOrEmpty (metas[2]'h2lt).key).owner =
           (c.acctOrEmpty (metas[2]'h2lt).key).owner ∧
@@ -158,11 +153,9 @@ theorem op2_submitReceipt_safety_step {cfg : IncCfg} {c : Chain} {metas : List T
           rw [hSlot, readChainAcctFromSlot_byte sPost (metas[2]'h2lt).key (slotOf c metas sg 2) _ i (by
             rw [hHdr.2, hSz2]
             exact hi)]
-          have hI : (UInt64.ofNat i).toNat = i := by
-            rw [UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by omega)]
+          have hI : (UInt64.ofNat i).toNat = i := by rw [UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by omega)]
           have hP : (AccountView.dataPtr (slotOf c metas sg 2) + UInt64.ofNat i).toNat =
-              (slotOf c metas sg 2).toNat + 88 + i := by
-            rw [u64_add_toNat_noWrap (by omega), hPD2, hI]
+              (slotOf c metas sg 2).toNat + 88 + i := by rw [u64_add_toNat_noWrap (by omega), hPD2, hI]
           have hEqM : sPost.mem (AccountView.dataPtr (slotOf c metas sg 2) + UInt64.ofNat i) =
               (serializeTx c metas sg ix cfg.incProg).mem
                 (AccountView.dataPtr (slotOf c metas sg 2) + UInt64.ofNat i) := by
@@ -289,8 +282,8 @@ theorem op2_submitReceipt_safety_step {cfg : IncCfg} {c : Chain} {metas : List T
     · exact Or.inl (field_wspan_in_data (sz := ReceiptCheckpoint.size) hHi3 (by decide) w)
     · exact Or.inr w
 
-end Percolator.Verify.TypedIncStepC1
+end Percolator.Verify.AbstractIncStepOp2
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedIncStepC1."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractIncStepOp2."

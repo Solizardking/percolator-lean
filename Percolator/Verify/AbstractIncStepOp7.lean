@@ -1,8 +1,8 @@
-import Percolator.Verify.TypedIncDrainFrame
+import Percolator.Verify.AbstractIncStepBase
 
 /-! # Incentives Safety Step for Op `7` (`CloseAppliedProposal`) -/
 
-namespace Percolator.Verify.TypedIncStepA2
+namespace Percolator.Verify.AbstractIncStepOp7
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.FrameAuto
 open Percolator Percolator.IncentivesModule Percolator.GovernanceModule
@@ -10,16 +10,7 @@ open Percolator.Verify.TypedIncentivesSpecs Percolator.Verify.TypedGovernanceSpe
 open Percolator.Verify.TypedGovSafetyDefs Percolator.Verify.TypedGovOpTailA
 open Percolator.Verify.TypedGovEscrowCpiFrame Percolator.Verify.TypedGovSlotFrame
 open Percolator.Verify.TypedIncSafetyDefs Percolator.Verify.TypedIncDrainFrame
-
-private theorem wspan_to_inSpan {a x : Ptr} {w : Nat} (hNW : a.toNat + w < 2 ^ 64)
-    (hW : SymExec.WSpan a w x) : inSpan a (UInt64.ofNat w) x := by
-  have hwN : (UInt64.ofNat w).toNat = w := by
-    rw [UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by omega)]
-  have hXlt := x.toNat_lt
-  unfold SymExec.WSpan at hW
-  have hSub := UInt64.toNat_sub x a
-  unfold inSpan
-  omega
+open Percolator.Verify.AbstractIncStepBase
 
 theorem op7_closeApplied_safety_step {cfg : IncCfg} {c : Chain} {metas : List TxAccMeta}
     {sg : List Pubkey} {ix : ByteArray} {sPost : SvmState}
@@ -52,10 +43,8 @@ theorem op7_closeApplied_safety_step {cfg : IncCfg} {c : Chain} {metas : List Tx
         (serializeTx c metas sg ix cfg.incProg) sPre →
       IncentivesModule.drainClosedAccount applied dest sPre = .ok () sPost →
       let c' := commitTx c metas sg sPost
-      IncCfgLive cfg c' ∧
-      splMintSupply c' cfg.mintKey = splMintSupply c cfg.mintKey ∧
-      IncPoolsSafe cfg c' ∧
-      (∀ k, livePoolMinted cfg c' k = livePoolMinted cfg c k) ∧
+      IncCfgLive cfg c' ∧ splMintSupply c' cfg.mintKey = splMintSupply c cfg.mintKey ∧
+      IncPoolsSafe cfg c' ∧ (∀ k, livePoolMinted cfg c' k = livePoolMinted cfg c k) ∧
       (∀ k, (c.acctOrEmpty k).data.size = 160 ∨ (c'.acctOrEmpty k).data.size = 160 →
         (c'.acctOrEmpty k).owner = (c.acctOrEmpty k).owner ∧
         (c'.acctOrEmpty k).data = (c.acctOrEmpty k).data) ∧
@@ -87,9 +76,7 @@ theorem op7_closeApplied_safety_step {cfg : IncCfg} {c : Chain} {metas : List Tx
         (serializeTx c metas sg ix cfg.incProg).mem (slotOf c metas sg 3) := by
       have hSt : STACK_MEM_HI.toNat ≤ ACC_MEM_LO.toNat := by decide
       have hv := serializeTx_valid_input_of_bounds c metas sg ix cfg.incProg hB
-      have h3le : 3 ≤ (txAccSpecs c metas sg).length := by
-        rw [txAccSpecs_length]
-        omega
+      have h3le : 3 ≤ (txAccSpecs c metas sg).length := (txAccSpecs_length c metas sg).symm ▸ (by omega)
       have hLo3 : ACC_MEM_LO.toNat ≤ (slotOf c metas sg 3).toNat := by
         rw [hv.accPtr_toNat h3le]
         omega
@@ -103,21 +90,15 @@ theorem op7_closeApplied_safety_step {cfg : IncCfg} {c : Chain} {metas : List Tx
     have hSameOf : ∀ k, (metas[2]'h2lt).key ≠ k →
         ((commitTx c metas sg sPost).acctOrEmpty k).owner = (c.acctOrEmpty k).owner ∧
         ((commitTx c metas sg sPost).acctOrEmpty k).data = (c.acctOrEmpty k).data := fun k h2k =>
-      commitTx_owner_data_of_slotBody (pid := cfg.incProg) hB fun j hj hkj hndj => fun x hx => by
+      commitTx_owner_data_of_slotBody (pid := cfg.incProg) hB fun j hj hkj hndj x hx => by
         have hne : 2 ≠ j := fun e => h2k (by simp only [e, hkj])
         have hMid := slotBody_eq_of_frame hB hj hndj hFrP
           (fun y hy hW => field_wspan_disj_slotBody (pid := cfg.incProg) hB h2lt hj hne hnd2 hndj hSz2
             (by decide) hy hW) x (hkj ▸ hx)
         exact (incDrainClosed_preserves_slotBody (pid := cfg.incProg) hB h2lt h3lt hj hnd2 hnd3 hndj hne
           hSpP hDr x (hkj ▸ hx)).trans hMid
-    have hC' := hSameOf cfg.cfgKey fun e => by
-      have := e ▸ hSz2
-      rw [hC.cfgSize] at this
-      cases this
-    have hM' := hSameOf cfg.mintKey fun e => by
-      have := e ▸ hSz2
-      rw [hC.mintSize] at this
-      cases this
+    have hC' := hSameOf cfg.cfgKey fun e => absurd ((e ▸ hSz2).symm.trans hC.cfgSize) (by decide)
+    have hM' := hSameOf cfg.mintKey fun e => absurd ((e ▸ hSz2).symm.trans hC.mintSize) (by decide)
     have hLen2P : sPost.readU64 (slotOf c metas sg 2 + ABI.accDataLenOffset) = 80 := by
       have h80 : ABI.accDataLenOffset.toNat = 80 := rfl
       have h8 : (8 : UInt64).toNat = 8 := rfl
@@ -181,68 +162,18 @@ theorem op7_closeApplied_safety_step {cfg : IncCfg} {c : Chain} {metas : List Tx
               omega
           exact hM1.trans hM2
       exact hAg.trans hlen2
-    have hSz2Post : ((commitTx c metas sg sPost).acctOrEmpty (metas[2]'h2lt).key).data.size = 80 := by
-      rcases commitTx_accts_cases c metas sg sPost (metas[2]'h2lt).key with hEq | ⟨j, hj, hkj, -, hndj, hSlot⟩
-      · have h80 : AppliedProposal.size.toNat = 80 := rfl
-        simpa [Chain.acctOrEmpty, hEq, h80] using hSz2
-      · have hj2 : j = 2 := txAccSpecs_nonDup_unique c metas sg hj h2lt hndj hnd2 hkj
-        subst hj2
-        unfold Chain.acctOrEmpty
-        rw [hSlot]
-        dsimp only
-        dsimp only [slotOf] at hLen2P
-        rw [readChainAcctFromSlot_size, hLen2P]
-        rfl
-    refine ⟨incCfgLive_of_same_accts hC (commitTx_isSome_of_isSome _ _ _ _ _ hC.cfgExists) hC'.1 hC'.2
-        (commitTx_isSome_of_isSome _ _ _ _ _ hC.mintExists) hM'.1 hM'.2, by
-        unfold splMintSupply
-        rw [hM'.2], fun k hL => ?_, fun k => ?_, fun k hk => ?_, fun k hL => ?_⟩
-    · have h2k : (metas[2]'h2lt).key ≠ k := fun e => by
-        subst e
-        have h104 := hL.size
-        omega
-      have hEq := hSameOf k h2k
-      have hL0 := incPoolLive_of_owner_data hL hEq.1.symm hEq.2.symm
-      have hR : incPoolRecord (commitTx c metas sg sPost) k = incPoolRecord c k := by
-        unfold incPoolRecord
-        rw [hEq.2]
-      rw [hR]
-      exact hPS k hL0
-    · by_cases h2k : (metas[2]'h2lt).key = k
-      · subst h2k
-        have h80 : AppliedProposal.size.toNat = 80 := rfl
-        have hPre0 : livePoolMinted cfg c (metas[2]'h2lt).key = 0 := by
-          simp only [livePoolMinted]
-          split
-          · rename_i hBad
-            have h104 := hBad.2.1
-            omega
-          · rfl
-        have hPost0 : livePoolMinted cfg (commitTx c metas sg sPost) (metas[2]'h2lt).key = 0 := by
-          simp only [livePoolMinted]
-          split
-          · rename_i hBad
-            have h104 := hBad.2.1
-            omega
-          · rfl
-        rw [hPre0, hPost0]
-      · have hEq := hSameOf k h2k
-        have hR : incPoolRecord (commitTx c metas sg sPost) k = incPoolRecord c k := by
-          unfold incPoolRecord
-          rw [hEq.2]
-        simp only [livePoolMinted, hEq.1, hEq.2, hR]
-    · have h2k : (metas[2]'h2lt).key ≠ k := fun e => by
-        subst e
-        have h80 : AppliedProposal.size.toNat = 80 := rfl
-        omega
-      exact hSameOf k h2k
-    · have h2k : (metas[2]'h2lt).key ≠ k := fun e => by
-        subst e
-        have h80 : AppliedProposal.size.toNat = 80 := rfl
-        have h104 := hL.size
-        omega
-      have hEq := hSameOf k h2k
-      exact incPoolFrozen_at_of_owner_data hL hEq.1 hEq.2
+    have hSz2Post : ((commitTx c metas sg sPost).acctOrEmpty (metas[2]'h2lt).key).data.size = 80 :=
+      slot_size_post_of_hdr h2lt hnd2 hSz2 hLen2P
+    have hS := inc_safety_of_no_pool_change hC hPS hC' hM' fun k hk => hSameOf k fun e => by
+      subst e
+      rcases hk with hL | hL
+      · exact absurd (hSz2.symm.trans hL.size) (by decide)
+      · exact absurd (hSz2Post.symm.trans hL.size) (by decide)
+    refine ⟨hS.1, hS.2.1, hS.2.2.1, hS.2.2.2.1, fun k hk => hSameOf k fun e => by
+      subst e
+      rcases hk with h | h
+      · exact absurd (hSz2.symm.trans h) (by decide)
+      · exact absurd (hSz2Post.symm.trans h) (by decide), hS.2.2.2.2⟩
   have hLo : 200 ≤ (serializeTx c metas sg ix cfg.incProg).stackSp.toNat :=
     show 200 ≤ STACK_MEM_HI.toNat by decide
   have hHi : (serializeTx c metas sg ix cfg.incProg).stackSp.toNat ≤ STACK_MEM_HI.toNat := Nat.le_refl _
@@ -257,8 +188,8 @@ theorem op7_closeApplied_safety_step {cfg : IncCfg} {c : Chain} {metas : List Tx
       rw [hSp0] at h2
       exact h2) hframe hOk
 
-end Percolator.Verify.TypedIncStepA2
+end Percolator.Verify.AbstractIncStepOp7
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedIncStepA2."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractIncStepOp7."

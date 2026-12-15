@@ -1,8 +1,8 @@
-import Percolator.Verify.TypedIncStepA3H
+import Percolator.Verify.AbstractIncStepCfgTail
 
 /-! # Incentives Safety Step for Op `8` (`VetoPendingActivation`) -/
 
-namespace Percolator.Verify.TypedIncStepA4
+namespace Percolator.Verify.AbstractIncStepOp8
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.FrameAuto
 open Percolator Percolator.IncentivesModule Percolator.GovernanceModule
@@ -10,7 +10,7 @@ open Percolator.Verify.TypedIncentivesSpecs Percolator.Verify.TypedGovernanceSpe
 open Percolator.Verify.TypedGovSafetyDefs Percolator.Verify.TypedGovOpTailA
 open Percolator.Verify.TypedGovEscrowCpiFrame Percolator.Verify.TypedGovSlotFrame
 open Percolator.Verify.TypedIncSafetyDefs Percolator.Verify.TypedIncDrainFrame
-open Percolator.Verify.TypedIncCfgPrefix Percolator.Verify.TypedIncStepA3H
+open Percolator.Verify.TypedIncCfgPrefix Percolator.Verify.AbstractIncStepCfgTail
 
 private theorem slot_nonDup_size_of_false_frame {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey}
     {ix : ByteArray} {pid : Pubkey} {s1 : SvmState} {k : Nat}
@@ -150,8 +150,8 @@ theorem op8_vetoPending_safety_step {cfg : IncCfg} {c : Chain} {metas : List TxA
     · exact Or.inl (cfg_wspan_tail hHi0 (by decide) (by decide) w)
   · cases hOk
 
-end Percolator.Verify.TypedIncStepA4
+end Percolator.Verify.AbstractIncStepOp8
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedIncStepA4."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractIncStepOp8."

@@ -1,8 +1,8 @@
-import Percolator.Verify.TypedIncDrainFrame
+import Percolator.Verify.AbstractIncStepBase
 
 /-! # Frame Helper for Incentives Op `1` (`InitEpochPool`) -/
 
-namespace Percolator.Verify.TypedIncStepA1H
+namespace Percolator.Verify.AbstractIncStepOp1Frame
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.FrameAuto
 open Percolator Percolator.IncentivesModule Percolator.GovernanceModule
@@ -10,46 +10,7 @@ open Percolator.Verify.TypedIncentivesSpecs Percolator.Verify.TypedGovernanceSpe
 open Percolator.Verify.TypedGovSafetyDefs Percolator.Verify.TypedGovOpTailA
 open Percolator.Verify.TypedGovEscrowCpiFrame Percolator.Verify.TypedGovSlotFrame
 open Percolator.Verify.TypedIncSafetyDefs Percolator.Verify.TypedIncDrainFrame
-
-theorem out_u64 {s : SvmState} {p x : Ptr} {v : UInt64}
-    (hp : p.toNat + 8 ≤ 2 ^ 64) (hOut : x.toNat < p.toNat ∨ p.toNat + 8 ≤ x.toNat) :
-    (s.writeU64 p v).mem x = s.mem x :=
-  mem_writeU64_outside_span s p x v hp fun hIn => by
-    have h8 : (8 : UInt64).toNat = 8 := rfl
-    unfold inSpan at hIn
-    omega
-
-theorem out_u32 {s : SvmState} {p x : Ptr} {v : UInt32}
-    (hp : p.toNat + 4 ≤ 2 ^ 64) (hOut : x.toNat < p.toNat ∨ p.toNat + 4 ≤ x.toNat) :
-    (s.writeU32 p v).mem x = s.mem x := by
-  have h1 : (1 : UInt64).toNat = 1 := rfl
-  have h2 : (2 : UInt64).toNat = 2 := rfl
-  have h3 : (3 : UInt64).toNat = 3 := rfl
-  have hp1 : (p + 1).toNat = p.toNat + 1 := u64_add_toNat_noWrap (by omega)
-  have hp2 : (p + 2).toNat = p.toNat + 2 := u64_add_toNat_noWrap (by omega)
-  have hp21 : (p + 2 + 1).toNat = p.toNat + 3 := by
-    rw [u64_add_toNat_noWrap (by omega), hp2, h1]
-  have hne0 : x ≠ p := fun e => by
-    subst e
-    omega
-  have hne1 : x ≠ p + 1 := fun e => by
-    have := congrArg UInt64.toNat e
-    omega
-  have hne2 : x ≠ p + 2 := fun e => by
-    have := congrArg UInt64.toNat e
-    omega
-  have hne3 : x ≠ p + 2 + 1 := fun e => by
-    have := congrArg UInt64.toNat e
-    omega
-  unfold SvmState.writeU32 SvmState.writeU16 SvmState.writeU8
-  simp [hne0, hne1, hne2, hne3]
-
-theorem off_toNat {p off : Ptr} {sz : Nat}
-    (hHi : p.toNat + 88 + sz + ABI.maxPermittedDataIncrease.toNat < 2 ^ 64)
-    (hOff : off.toNat ≤ sz) :
-    (AccountView.dataPtr p + off).toNat = p.toNat + 88 + off.toNat := by
-  have hPD := dataPtr_toNat_of_lt (a := p) (by omega)
-  rw [u64_add_toNat_noWrap (by omega), hPD]
+open Percolator.Verify.AbstractIncStepBase
 
 theorem op1_frame {cfg : IncCfg} {c : Chain} {metas : List TxAccMeta}
     {sg : List Pubkey} {ix : ByteArray} {sPost : SvmState}
@@ -110,8 +71,6 @@ theorem op1_frame {cfg : IncCfg} {c : Chain} {metas : List TxAccMeta}
     have h8 : (8 : UInt64).toNat = 8 := rfl
     have hL2 : (slotOf c metas sg 2 + ABI.accDataLenOffset).toNat = (slotOf c metas sg 2).toNat + 80 := by
       rw [u64_add_toNat_noWrap (by omega), h80]
-    have hR2 : (serializeTx c metas sg ix cfg.incProg).readU64 (slotOf c metas sg 2 + ABI.accDataLenOffset) = 104 :=
-      hreq_12
     exact (readU64_eq_of_memEqRange (s1 := sPost) (s2 := serializeTx c metas sg ix cfg.incProg)
       (a := slotOf c metas sg 2 + ABI.accDataLenOffset) (by omega) fun x hx =>
         hframe.mem x fun hBad => hBad.elim (by
@@ -123,21 +82,15 @@ theorem op1_frame {cfg : IncCfg} {c : Chain} {metas : List TxAccMeta}
             rw [hPD2] at hIn
             omega
           rcases hW with (((((w | w) | w) | w) | w) | w) | w
-          all_goals exact hNotIn (field_wspan_in_data hHi2 (by decide) w)).trans hR2
-  have hSp1 : s₁.stackSp.toNat ≤ STACK_MEM_HI.toNat := by
-    have h := hF₁.spLe
-    rw [hSp0] at h
-    exact h
+          all_goals exact hNotIn (field_wspan_in_data hHi2 (by decide) w)).trans hreq_12
+  have hSp1 : s₁.stackSp.toNat ≤ STACK_MEM_HI.toNat := hSp0 ▸ hF₁.spLe
   have hSp2 : s₂.stackSp.toNat ≤ STACK_MEM_HI.toNat := Nat.le_trans hF₂.spLe hSp1
   have hSp3 : s₃.stackSp.toNat ≤ STACK_MEM_HI.toNat := Nat.le_trans hF₃.spLe hSp2
   have hSp4 : s₄.stackSp.toNat ≤ STACK_MEM_HI.toNat := Nat.le_trans hF₄.spLe hSp3
   have hSp5 : s₅.stackSp = s₄.stackSp := by
     rw [hs₅]
     rfl
-  have hSp6 : s₆.stackSp.toNat ≤ STACK_MEM_HI.toNat := by
-    have h := hF₆.spLe
-    rw [hSp5] at h
-    exact Nat.le_trans h hSp4
+  have hSp6 : s₆.stackSp.toNat ≤ STACK_MEM_HI.toNat := Nat.le_trans (hSp5 ▸ hF₆.spLe) hSp4
   have hEP : EpochPool.size.toNat = 104 := rfl
   have hTailMem : ∀ x, (slotOf c metas sg 2).toNat + 96 ≤ x.toNat →
       x.toNat < (slotOf c metas sg 2).toNat + 136 → sPost.mem x = s₇.mem x := fun x hx1 hx2 => by
@@ -191,10 +144,9 @@ theorem op1_frame {cfg : IncCfg} {c : Chain} {metas : List TxAccMeta}
         omega
       · left
         omega
-    have hS6Eq := (pubkeyCopy_ok_iff _ _ _ _ hDisj02 (by omega) (by omega)).mp hcopy
     have hS65 : readPubkey s₆ (AccountView.dataPtr (slotOf c metas sg 2) + EpochPool.cfgOff) =
         readPubkey s₅ (AccountView.keyPtr (slotOf c metas sg 0)) := by
-      rw [hS6Eq]
+      rw [(pubkeyCopy_ok_iff _ _ _ _ hDisj02 (by omega) (by omega)).mp hcopy]
       exact readPubkey_writePubkey_same s₅ _ _ (by omega)
     have hS50 : readPubkey s₅ (AccountView.keyPtr (slotOf c metas sg 0)) =
         readPubkey (serializeTx c metas sg ix cfg.incProg) (AccountView.keyPtr (slotOf c metas sg 0)) :=
@@ -236,8 +188,8 @@ theorem op1_frame {cfg : IncCfg} {c : Chain} {metas : List TxAccMeta}
         rcases hW with (((((w | w) | w) | w) | w) | w) | w
         all_goals exact field_wspan_disj_slotBody (pid := cfg.incProg) hB h2lt hj hne hnd2 hndj hSz2 (by decide) hx w⟩
 
-end Percolator.Verify.TypedIncStepA1H
+end Percolator.Verify.AbstractIncStepOp1Frame
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedIncStepA1H."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractIncStepOp1Frame."

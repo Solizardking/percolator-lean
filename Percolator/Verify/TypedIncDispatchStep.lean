@@ -1,12 +1,11 @@
-import Percolator.Verify.TypedIncStepA0
-import Percolator.Verify.TypedIncStepA1
-import Percolator.Verify.TypedIncStepA2
-import Percolator.Verify.TypedIncStepA3
-import Percolator.Verify.TypedIncStepA4
-import Percolator.Verify.TypedIncStepB
-import Percolator.Verify.TypedIncStepB2
-import Percolator.Verify.TypedIncStepC1
-import Percolator.Verify.TypedIncStepC3
+import Percolator.Verify.AbstractIncStepOp0
+import Percolator.Verify.AbstractIncStepOp1
+import Percolator.Verify.AbstractIncStepOp2
+import Percolator.Verify.AbstractIncStepOp3
+import Percolator.Verify.AbstractIncStepOp4
+import Percolator.Verify.AbstractIncStepOp56
+import Percolator.Verify.AbstractIncStepOp7
+import Percolator.Verify.AbstractIncStepOp8
 
 /-!
 # Compiled 9-Opcode Incentives Dispatch Safety Step, Supply Accounting & Cross-User Isolation
@@ -24,11 +23,10 @@ open Percolator Percolator.IncentivesModule
 open Percolator.Verify.TypedIncentivesSpecs
 open Percolator.Verify.TypedGovSafetyDefs
 open Percolator.Verify.TypedIncSafetyDefs
-open Percolator.Verify.TypedIncStepA0 Percolator.Verify.TypedIncStepA1
-open Percolator.Verify.TypedIncStepA2 Percolator.Verify.TypedIncStepA3
-open Percolator.Verify.TypedIncStepA4 Percolator.Verify.TypedIncStepB
-open Percolator.Verify.TypedIncStepB2 Percolator.Verify.TypedIncStepC1
-open Percolator.Verify.TypedIncStepC3
+open Percolator.Verify.AbstractIncStepOp0 Percolator.Verify.AbstractIncStepOp1
+open Percolator.Verify.AbstractIncStepOp2 Percolator.Verify.AbstractIncStepOp3
+open Percolator.Verify.AbstractIncStepOp4 Percolator.Verify.AbstractIncStepOp56
+open Percolator.Verify.AbstractIncStepOp7 Percolator.Verify.AbstractIncStepOp8
 
 /-- **Master 9-Opcode Compiled `IncentivesModule.dispatch` Mint-Cap, Supply, Frozen-Pool & Non-Interference Law**. -/
 theorem inc_dispatch_safety_step {cfg : IncCfg} {c : Chain} {metas : List TxAccMeta}

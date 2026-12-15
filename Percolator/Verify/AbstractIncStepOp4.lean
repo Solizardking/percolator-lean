@@ -1,8 +1,8 @@
-import Percolator.Verify.TypedIncStepA3H
+import Percolator.Verify.AbstractIncStepCfgTail
 
 /-! # Incentives Safety Step for Op `4` (`ApplyGovProposal`) -/
 
-namespace Percolator.Verify.TypedIncStepA3
+namespace Percolator.Verify.AbstractIncStepOp4
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.FrameAuto
 open Percolator Percolator.IncentivesModule Percolator.GovernanceModule
@@ -10,7 +10,7 @@ open Percolator.Verify.TypedIncentivesSpecs Percolator.Verify.TypedGovernanceSpe
 open Percolator.Verify.TypedGovSafetyDefs Percolator.Verify.TypedGovOpTailA
 open Percolator.Verify.TypedGovEscrowCpiFrame Percolator.Verify.TypedGovSlotFrame
 open Percolator.Verify.TypedIncSafetyDefs Percolator.Verify.TypedIncDrainFrame
-open Percolator.Verify.TypedIncCfgPrefix Percolator.Verify.TypedIncStepA3H
+open Percolator.Verify.TypedIncCfgPrefix Percolator.Verify.AbstractIncStepCfgTail
 
 private def applyPre (input : Ptr) :
     SolanaM (AccountView × AccountView × AccountView × Ptr × UInt8 × UInt8 ×
@@ -208,7 +208,8 @@ theorem op4_applyGov_safety_step {cfg : IncCfg} {c : Chain} {metas : List TxAccM
       unfold applySetWeight checkRec AccountView.requireNonDup at hTail
       simp only [bind_assoc] at hTail
       svm_symexec hTail
-      obtain ⟨hnd3, hSz3⟩ := target_nonDup_size_after_applied hB h2lt h3lt hnd2 hSz2 hFrMid (fun _ h => h) hreq hreq_2
+      obtain ⟨hnd3, hSz3⟩ :=
+        target_nonDup_size_after_applied hB h2lt h3lt hnd2 hSz2 hFrMid (fun _ h => h) hreq hreq_2
       have hInfo3 := serializeTx_slot_info c metas sg ix cfg.incProg hB h3lt hnd3
       have hHi3 : (slotOf c metas sg 3).toNat + 88 + IncentiveTarget.size.toNat +
           ABI.maxPermittedDataIncrease.toNat < 2 ^ 64 := by
@@ -242,8 +243,8 @@ theorem op4_applyGov_safety_step {cfg : IncCfg} {c : Chain} {metas : List TxAccM
       · simp only [hk2, Bool.false_eq_true, ↓reduceIte] at hTail
         cases hTail
 
-end Percolator.Verify.TypedIncStepA3
+end Percolator.Verify.AbstractIncStepOp4
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedIncStepA3."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractIncStepOp4."

@@ -1,8 +1,8 @@
-import Percolator.Verify.TypedIncStepA0H
+import Percolator.Verify.AbstractIncStepOp0Loop
 
 /-! # Incentives Safety Step for Op `0` (`InitWithGenesisTargets`) -/
 
-namespace Percolator.Verify.TypedIncStepA0
+namespace Percolator.Verify.AbstractIncStepOp0
 
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.FrameAuto
 open Percolator Percolator.IncentivesModule Percolator.GovernanceModule
@@ -10,24 +10,7 @@ open Percolator.Verify.TypedIncentivesSpecs Percolator.Verify.TypedGovernanceSpe
 open Percolator.Verify.TypedGovSafetyDefs Percolator.Verify.TypedGovOpTailA
 open Percolator.Verify.TypedGovEscrowCpiFrame Percolator.Verify.TypedGovSlotFrame
 open Percolator.Verify.TypedIncSafetyDefs Percolator.Verify.TypedIncDrainFrame
-open Percolator.Verify.TypedIncStepA0H
-
-private theorem parseIxOnly_n_a0 {input : Ptr} {s s' : SvmState} {n : UInt64}
-    {a0 : AccountView} {ix' : LeanSVM.ByteSlice} {pid' : Ptr}
-    (h : parseIxOnly input s = .ok (n, a0, ix', pid') s') :
-    n = s.readU64 input ∧ a0 = input + 8 ∧ s' = s := by
-  unfold parseIxOnly numAccounts firstAccount at h
-  obtain ⟨n', s1, hN, h1⟩ := (bind_ok_iff ..).mp h
-  unfold rawLoadU64 at hN
-  cases hN
-  obtain ⟨aft, s2, hSk, h2⟩ := (bind_ok_iff ..).mp h1
-  have hSq := PureM.skipAccounts _ _ s aft s2 hSk
-  subst hSq
-  obtain ⟨len, s3, hL, h3⟩ := (bind_ok_iff ..).mp h2
-  unfold rawLoadU64 at hL
-  cases hL
-  cases h3
-  exact ⟨rfl, rfl, rfl⟩
+open Percolator.Verify.AbstractIncStepBase Percolator.Verify.AbstractIncStepOp0Loop
 
 theorem op0_initWithGenesisTargets_safety_step {cfg : IncCfg} {c : Chain} {metas : List TxAccMeta}
     {sg : List Pubkey} {ix : ByteArray} {sPost : SvmState}
@@ -186,61 +169,22 @@ theorem op0_initWithGenesisTargets_safety_step {cfg : IncCfg} {c : Chain} {metas
     cases this) (by
     rw [hC.mintSize]
     decide)
-  refine ⟨incCfgLive_of_same_accts hC (commitTx_isSome_of_isSome _ _ _ _ _ hC.cfgExists) hC'.1 hC'.2
-      (commitTx_isSome_of_isSome _ _ _ _ _ hC.mintExists) hM'.1 hM'.2, by
-      unfold splMintSupply
-      rw [hM'.2], fun k hL => ?_, fun k => ?_, fun k hk => ?_, fun k hL => ?_⟩
-  · have h104 : (c.acctOrEmpty k).data.size = 104 := (hPostSz k).symm.trans hL.size
-    have h0k : (metas[0]'h0lt).key ≠ k := fun e => by
-      rw [← e, hSz0] at h104
-      cases h104
-    have hEq := hSameOf k h0k (by omega)
-    have hL0 := incPoolLive_of_owner_data hL hEq.1.symm hEq.2.symm
-    have hR : incPoolRecord (commitTx c metas sg sPost) k = incPoolRecord c k := by
-      unfold incPoolRecord
-      rw [hEq.2]
-    rw [hR]
-    exact hPS k hL0
-  · by_cases h104 : (c.acctOrEmpty k).data.size = 104
-    · have h0k : (metas[0]'h0lt).key ≠ k := fun e => by
-        rw [← e, hSz0] at h104
-        cases h104
-      have hEq := hSameOf k h0k (by omega)
-      have hR : incPoolRecord (commitTx c metas sg sPost) k = incPoolRecord c k := by
-        unfold incPoolRecord
-        rw [hEq.2]
-      simp only [livePoolMinted, hEq.1, hEq.2, hR]
-    · have hPre0 : livePoolMinted cfg c k = 0 := by
-        simp only [livePoolMinted]
-        split
-        · rename_i hBad
-          exact absurd hBad.2.1 h104
-        · rfl
-      rw [hPre0]
-      simp only [livePoolMinted, hPostSz k]
-      split
-      · rename_i hBad
-        exact absurd hBad.2.1 h104
-      · rfl
-  · have h160 : (c.acctOrEmpty k).data.size = 160 := by
-      rcases hk with h | h
-      · exact h
-      · exact (hPostSz k).symm.trans h
-    have h0k : (metas[0]'h0lt).key ≠ k := fun e => by
-      rw [← e, hSz0] at h160
-      cases h160
-    exact hSameOf k h0k (by omega)
-  · have h0k : (metas[0]'h0lt).key ≠ k := fun e => by
-      have h104 := hL.size
-      rw [← e, hSz0] at h104
-      cases h104
-    have hEq := hSameOf k h0k (by
-      have := hL.size
+  have hS := inc_safety_of_no_pool_change hC hPS hC' hM' fun k hL =>
+    hSameOf k (fun e => by
+      have hSz : (c.acctOrEmpty k).data.size = 104 := hL.elim IncPoolLive.size fun h => (hPostSz k).symm.trans h.size
+      rw [← e, hSz0] at hSz
+      cases hSz) (fun h144 => by
+      have hSz : (c.acctOrEmpty k).data.size = 104 := hL.elim IncPoolLive.size fun h => (hPostSz k).symm.trans h.size
       omega)
-    exact incPoolFrozen_at_of_owner_data hL hEq.1 hEq.2
+  refine ⟨hS.1, hS.2.1, hS.2.2.1, hS.2.2.2.1, fun k hk => ?_, hS.2.2.2.2⟩
+  have h160 : (c.acctOrEmpty k).data.size = 160 := hk.elim id fun h => (hPostSz k).symm.trans h
+  have h0k : (metas[0]'h0lt).key ≠ k := fun e => by
+    rw [← e, hSz0] at h160
+    cases h160
+  exact hSameOf k h0k (by omega)
 
-end Percolator.Verify.TypedIncStepA0
+end Percolator.Verify.AbstractIncStepOp0
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedIncStepA0."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractIncStepOp0."

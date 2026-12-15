@@ -1,17 +1,18 @@
-import Percolator.Verify.TypedIncStepC3P
+import Percolator.Verify.AbstractIncStepOp3Mint
 
 /-! # Incentives Safety Step for Op `3` (`ClaimEpoch`) Over Authentic SPL `MintTo` CPI -/
 
-namespace Percolator.Verify.TypedIncStepC3
+namespace Percolator.Verify.AbstractIncStepOp3
 
 open LeanSVM LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.FrameAuto
 open Percolator Percolator.IncentivesModule Percolator.GovernanceModule
 open Percolator.Verify.TypedGovSafetyDefs Percolator.Verify.TypedGovOpTailA
 open Percolator.Verify.TypedGovEscrowCpiFrame Percolator.Verify.TypedGovSlotFrame
 open Percolator.Verify.TypedGovVaultStepA1 Percolator.Verify.TypedIncSafetyDefs
-open Percolator.Verify.TypedIncDrainFrame Percolator.Verify.TypedIncStepC1H
-open Percolator.Verify.TypedIncMintCpiH Percolator.Verify.TypedIncStepC3A
-open Percolator.Verify.TypedIncStepC3H Percolator.Verify.TypedIncStepC3P
+open Percolator.Verify.TypedIncDrainFrame Percolator.Verify.TypedIncMintCpiH
+open Percolator.Verify.AbstractIncStepBase Percolator.Verify.AbstractIncStepOp3Pre
+open Percolator.Verify.AbstractIncStepOp3Cpi Percolator.Verify.AbstractIncStepOp3Post
+open Percolator.Verify.AbstractIncStepOp3Mint
 
 theorem op3_claimEpoch_safety_step {cfg : IncCfg} {c : Chain} {metas : List TxAccMeta}
     {sg : List Pubkey} {ix : ByteArray} {sPost : SvmState}
@@ -93,61 +94,43 @@ theorem op3_claimEpoch_safety_step {cfg : IncCfg} {c : Chain} {metas : List TxAc
     (fun e => absurd ((e ▸ hSz4).symm.trans hC.cfgSize) (by decide))
     (fun e => absurd ((e ▸ hSz5).symm.trans hC.cfgSize) (by decide))
   have hSz2Post : ((commitTx c metas sg sPost).acctOrEmpty (metas[2]'h2lt).key).data.size = 160 := by
-    rcases commitTx_accts_cases c metas sg sPost (metas[2]'h2lt).key with hEq | ⟨j, hj, hkj, -, hndj, hSlot⟩
-    · unfold Chain.acctOrEmpty
-      rw [hEq]
-      exact hSz2
-    · have hj2 : j = 2 := txAccSpecs_nonDup_unique c metas sg hj h2lt hndj hnd2 hkj
-      subst hj2
-      have hHdr := read_slot_owner_len_of_data_frame hB h2lt hnd2 hFrMid fun x hx1 hx2 hW => by
-        rcases hW with hW2 | hW1
-        · exact dataSpan_disj_slotHdr (pid := cfg.incProg) (sz := ReceiptCheckpoint.size) hB h2lt
-            h2lt hnd2 hnd2 hSz2 hx1 hx2
-            (field_wspan_in_data (sz := ReceiptCheckpoint.size) hHi2 (by decide) hW2)
-        · exact dataSpan_disj_slotHdr (pid := cfg.incProg) (sz := EpochPool.size) hB h1lt h2lt hnd1 hnd2 hSz1 hx1 hx2
-            (field_wspan_in_data (sz := EpochPool.size) hHi1 (by decide) hW1)
-      have hLo2 := hInfo2.1
-      have hHi2' := hInfo2.2.1
-      have h80 : ABI.accDataLenOffset.toNat = 80 := rfl
-      have h8 : (8 : UInt64).toNat = 8 := rfl
-      have hLenEq : sPost.readU64 (slotOf c metas sg 2 + ABI.accDataLenOffset) =
-          mid.readU64 (slotOf c metas sg 2 + ABI.accDataLenOffset) :=
-        readU64_eq_of_memEqRange (by
-          unfold slotOf
-          rw [u64_add_toNat_noWrap (by omega), h80]
-          omega) fun x hx =>
-          hFrCpi x (by
-            unfold inSpan slotOf at hx
-            rw [u64_add_toNat_noWrap (by omega), h80] at hx
-            omega) (splMintToFootprint_disj_slot (pid := cfg.incProg) (h4lt := h4lt) (h5lt := h5lt)
-              hB h2lt hnd4 hnd5 hnd2 (by decide) (by decide)
-              ⟨by
-                unfold inSpan at hx
-                unfold slotOf at hx ⊢
-                rw [u64_add_toNat_noWrap (by omega), h80] at hx
-                omega, by
-                unfold inSpan at hx
-                unfold slotOf at hx ⊢
-                rw [u64_add_toNat_noWrap (by omega), h80, h8] at hx
-                omega⟩)
-      unfold Chain.acctOrEmpty
-      rw [hSlot, readChainAcctFromSlot_size, hLenEq, hHdr.2, hSz2]
-      rfl
-  have hSz4Post : ((commitTx c metas sg sPost).acctOrEmpty (metas[4]'h4lt).key).data.size = 82 := by
-    have hSlot := commitTx_writable_at_slot c metas sg sPost hW4 h4lt rfl hnd4
-    unfold Chain.acctOrEmpty
-    rw [hSlot, readChainAcctFromSlot_size, hLenMP]
-    rfl
-  have hSz5Post : ((commitTx c metas sg sPost).acctOrEmpty (metas[5]'h5lt).key).data.size = 165 := by
-    rcases commitTx_accts_cases c metas sg sPost (metas[5]'h5lt).key with hEq | ⟨j, hj, hkj, -, hndj, hSlot⟩
-    · unfold Chain.acctOrEmpty
-      rw [hEq]
-      exact hSz5
-    · have hj5 : j = 5 := txAccSpecs_nonDup_unique c metas sg hj h5lt hndj hnd5 hkj
-      subst hj5
-      unfold Chain.acctOrEmpty
-      rw [hSlot, readChainAcctFromSlot_size, hLenDP]
-      rfl
+    have hHdr := read_slot_owner_len_of_data_frame hB h2lt hnd2 hFrMid fun x hx1 hx2 hW => by
+      rcases hW with hW2 | hW1
+      · exact dataSpan_disj_slotHdr (pid := cfg.incProg) (sz := ReceiptCheckpoint.size) hB h2lt
+          h2lt hnd2 hnd2 hSz2 hx1 hx2
+          (field_wspan_in_data (sz := ReceiptCheckpoint.size) hHi2 (by decide) hW2)
+      · exact dataSpan_disj_slotHdr (pid := cfg.incProg) (sz := EpochPool.size) hB h1lt h2lt hnd1 hnd2 hSz1 hx1 hx2
+          (field_wspan_in_data (sz := EpochPool.size) hHi1 (by decide) hW1)
+    have hLo2 := hInfo2.1
+    have hHi2' := hInfo2.2.1
+    have h80 : ABI.accDataLenOffset.toNat = 80 := rfl
+    have h8 : (8 : UInt64).toNat = 8 := rfl
+    have hLenEq : sPost.readU64 (slotOf c metas sg 2 + ABI.accDataLenOffset) =
+        mid.readU64 (slotOf c metas sg 2 + ABI.accDataLenOffset) :=
+      readU64_eq_of_memEqRange (by
+        unfold slotOf
+        rw [u64_add_toNat_noWrap (by omega), h80]
+        omega) fun x hx =>
+        hFrCpi x (by
+          unfold inSpan slotOf at hx
+          rw [u64_add_toNat_noWrap (by omega), h80] at hx
+          omega) (splMintToFootprint_disj_slot (pid := cfg.incProg) (h4lt := h4lt) (h5lt := h5lt)
+            hB h2lt hnd4 hnd5 hnd2 (by decide) (by decide)
+            ⟨by
+              unfold inSpan at hx
+              unfold slotOf at hx ⊢
+              rw [u64_add_toNat_noWrap (by omega), h80] at hx
+              omega, by
+              unfold inSpan at hx
+              unfold slotOf at hx ⊢
+              rw [u64_add_toNat_noWrap (by omega), h80, h8] at hx
+              omega⟩)
+    exact slot_size_post_of_hdr h2lt hnd2 (sz := 160) hSz2
+      (hLenEq.trans (hHdr.2.trans (hSz2 ▸ rfl)))
+  have hSz4Post : ((commitTx c metas sg sPost).acctOrEmpty (metas[4]'h4lt).key).data.size = 82 :=
+    slot_size_post_of_hdr h4lt hnd4 (sz := 82) hSz4 hLenMP
+  have hSz5Post : ((commitTx c metas sg sPost).acctOrEmpty (metas[5]'h5lt).key).data.size = 165 :=
+    slot_size_post_of_hdr h5lt hnd5 (sz := 165) hSz5 hLenDP
   have hChkPres : ∀ chkKey ownerKey, IncChkLive cfg chkKey ownerKey c → ownerKey ∉ sg →
       ((commitTx c metas sg sPost).acctOrEmpty chkKey).owner = (c.acctOrEmpty chkKey).owner ∧
       ((commitTx c metas sg sPost).acctOrEmpty chkKey).data = (c.acctOrEmpty chkKey).data :=
@@ -259,8 +242,8 @@ theorem op3_claimEpoch_safety_step {cfg : IncCfg} {c : Chain} {metas : List TxAc
         ite_eq_right (fun h => h0NeC (hPoolCfg.symm.trans h.2.2.2))]
     · exact hOtherPool k h1k
 
-end Percolator.Verify.TypedIncStepC3
+end Percolator.Verify.AbstractIncStepOp3
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedIncStepC3."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractIncStepOp3."
