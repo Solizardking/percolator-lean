@@ -535,6 +535,9 @@ import Percolator.Verify.TypedCertifiedPercolatorVault
 import Percolator.Verify.TypedCertifiedRewardModule
 import Percolator.Verify.TypedCertifiedIndex
 import Percolator.Verify.TypedInsDelayedExitAuthExec
+import Percolator.Verify.AbstractCpiWitnessMarshal
+import Percolator.Verify.AbstractCpiWitnessFrame
+import Percolator.Verify.AbstractCpiWitnessKit
 import Percolator.Verify.AbstractInsResolvedExitWitness
 import Percolator.Verify.AbstractWinnerFrontedWitness
 import Percolator.Verify.AbstractWinnerFrontedMultiLegWitness

@@ -1,6 +1,7 @@
 import Percolator.Verify.AbstractInsResolvedExitFixture
 import LeanSVM.Verify.WitnessAuto
 import LeanSVM.Verify.WitnessExecTactic
+import Percolator.Verify.AbstractCpiWitnessKit
 import LeanSVM.Verify.Hygiene
 /-! # Concrete 5-Stage Steps: Helpers + Stages 1, 3a, 3b, 3c, 4 (Issue #163) -/
 set_option autoImplicit false
@@ -8,22 +9,7 @@ namespace Percolator.Verify.AbstractInsResolvedExitSteps
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.WitnessAuto LeanSVM.Verify.WitnessExecTactic
 open Percolator Percolator.Core Percolator.InsuranceModule
 open Percolator.Verify.TypedInsDelayedExitFixture Percolator.Verify.AbstractInsResolvedExitFixture
-def acctEqb (a b : ChainAcct) : Bool :=
-  a.key == b.key && a.owner == b.owner && a.lamports == b.lamports &&
-    a.data.data == b.data.data && a.executable == b.executable
-theorem acctEqb_eq {a b : ChainAcct} (h : acctEqb a b = true) : a = b := by
-  rcases a with ⟨k1, o1, l1, ⟨d1⟩, e1⟩
-  rcases b with ⟨k2, o2, l2, ⟨d2⟩, e2⟩
-  simp only [acctEqb, Bool.and_eq_true, beq_iff_eq] at h
-  rcases h with ⟨⟨⟨⟨rfl, rfl⟩, rfl⟩, rfl⟩, rfl⟩
-  rfl
-def optAcctEqb : Option ChainAcct → Option ChainAcct → Bool
-  | none, none => true | some a, some b => acctEqb a b | _, _ => false
-theorem optAcctEqb_eq {a b : Option ChainAcct} (h : optAcctEqb a b = true) : a = b := by
-  match a, b with
-  | none, none => rfl
-  | some _, some _ => exact congrArg some (acctEqb_eq h)
-  | none, some _ | some _, none => exact Bool.noConfusion h
+export Percolator.Verify.AbstractCpiWitnessKit (acctEqb acctEqb_eq optAcctEqb optAcctEqb_eq)
 theorem commitTx_eq_target {c target : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {sPost : SvmState}
     (hSl : (commitTx c metas sg sPost).slot = target.slot)
     (hWrt : ∀ k, metaIsWritable metas k = true → (commitTx c metas sg sPost).accts k = target.accts k)

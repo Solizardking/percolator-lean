@@ -192,6 +192,9 @@ import Percolator.Verify.TypedInsDelayedExitAuthExec
 import Percolator.Verify.AbstractPoolDelayedExitGenesis
 import Percolator.Verify.TypedBufDelayedExitWitness
 import Percolator.Verify.AbstractInsDelayedExitWitness
+import Percolator.Verify.AbstractCpiWitnessMarshal
+import Percolator.Verify.AbstractCpiWitnessFrame
+import Percolator.Verify.AbstractCpiWitnessKit
 import Percolator.Verify.AbstractInsResolvedExitWitness
 import Percolator.Verify.AbstractLiqSameMktWitness
 import Percolator.Verify.AbstractLiqSlotFeeBound
