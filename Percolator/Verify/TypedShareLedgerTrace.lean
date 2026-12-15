@@ -975,23 +975,40 @@ private theorem vault_deposit_readbacks :
       vaultTotalPendingShares vaultAfter (wk 301) = 0 ∧ vaultPendingOf vaultAfter (wk 302) = 0 := by
   decide +kernel
 
-/-- Exact clean-first-deposit supply and pending readbacks, computed from the compiled insurance execution. -/
-theorem ins_share_ledger_witness :
-    insTotalShares insuranceAfter (wk 201) = insSharesSum insuranceAfter [wk 202] + DEAD_INS_SHARES.toNat ∧
-      insPendingSum insuranceAfter [wk 202] = 0 := by
-  obtain ⟨ht, hs, hp⟩ := insurance_deposit_readbacks
+private theorem ins_share_ledger_of_readbacks (c : Chain) (pool rec : Pubkey)
+    (ht : insTotalShares c pool = 100000)
+    (hs : insSharesOf c rec = 99000)
+    (hp : insPendingOf c rec = 0) :
+    insTotalShares c pool = insSharesSum c [rec] + DEAD_INS_SHARES.toNat ∧
+      insPendingSum c [rec] = 0 := by
   simp only [insSharesSum, insPendingSum, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil]
   rw [ht, hs, hp]
   decide
 
-/-- Exact clean-first-deposit supply and stored pending sum from the compiled vault execution. -/
-theorem vault_share_ledger_witness :
-    vaultTotalShares vaultAfter (wk 301) = vaultSharesSum vaultAfter [wk 302] + DEAD_PV_SHARES.toNat ∧
-      vaultTotalPendingShares vaultAfter (wk 301) = vaultPendingSum vaultAfter [wk 302] := by
-  obtain ⟨ht, hs, htp, hp⟩ := vault_deposit_readbacks
+private theorem vault_share_ledger_of_readbacks (c : Chain) (vault rec : Pubkey)
+    (ht : vaultTotalShares c vault = 1000000)
+    (hs : vaultSharesOf c rec = 999000)
+    (htp : vaultTotalPendingShares c vault = 0)
+    (hp : vaultPendingOf c rec = 0) :
+    vaultTotalShares c vault = vaultSharesSum c [rec] + DEAD_PV_SHARES.toNat ∧
+      vaultTotalPendingShares c vault = vaultPendingSum c [rec] := by
   simp only [vaultSharesSum, vaultPendingSum, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil]
   rw [ht, hs, htp, hp]
   decide
+
+/-- Exact clean-first-deposit supply and pending readbacks, computed from the compiled insurance execution. -/
+theorem ins_share_ledger_witness :
+    insTotalShares insuranceAfter (wk 201) = insSharesSum insuranceAfter [wk 202] + DEAD_INS_SHARES.toNat ∧
+      insPendingSum insuranceAfter [wk 202] = 0 :=
+  let ⟨ht, hs, hp⟩ := insurance_deposit_readbacks
+  ins_share_ledger_of_readbacks insuranceAfter (wk 201) (wk 202) ht hs hp
+
+/-- Exact clean-first-deposit supply and stored pending sum from the compiled vault execution. -/
+theorem vault_share_ledger_witness :
+    vaultTotalShares vaultAfter (wk 301) = vaultSharesSum vaultAfter [wk 302] + DEAD_PV_SHARES.toNat ∧
+      vaultTotalPendingShares vaultAfter (wk 301) = vaultPendingSum vaultAfter [wk 302] :=
+  let ⟨ht, hs, htp, hp⟩ := vault_deposit_readbacks
+  vault_share_ledger_of_readbacks vaultAfter (wk 301) (wk 302) ht hs htp hp
 
 end Percolator.Verify.TypedShareLedgerTrace
 

@@ -1334,18 +1334,25 @@ private theorem insurance_strict_trace : InsCompiledTraceNoSelf (wk 203) insuran
     (rejectSelfCpi (wk 203) externalIdentityCpi) insurance_bounds
     (externalIdentityCpi_cpiAgaveStrict (by decide +kernel) (by decide +kernel)) (by decide +kernel))
 
+private theorem insurance_strict_readbacks :
+    liveReceiptB insReceiptLayout (wk 203) (wk 201) insuranceStrictAfter (wk 202) = true ∧
+      insTotalShares insuranceStrictAfter (wk 201) = 100000 ∧
+      insSharesOf insuranceStrictAfter (wk 202) = 99000 ∧
+      insPendingOf insuranceStrictAfter (wk 202) = 0 := by
+  decide +kernel
+
 private theorem insurance_strict_live :
-    liveReceiptB insReceiptLayout (wk 203) (wk 201) insuranceStrictAfter (wk 202) = true := by
-  decide +kernel
+    liveReceiptB insReceiptLayout (wk 203) (wk 201) insuranceStrictAfter (wk 202) = true :=
+  insurance_strict_readbacks.1
 
-private theorem insurance_strict_total : insTotalShares insuranceStrictAfter (wk 201) = 100000 := by
-  decide +kernel
+private theorem insurance_strict_total : insTotalShares insuranceStrictAfter (wk 201) = 100000 :=
+  insurance_strict_readbacks.2.1
 
-private theorem insurance_strict_shares : insSharesOf insuranceStrictAfter (wk 202) = 99000 := by
-  decide +kernel
+private theorem insurance_strict_shares : insSharesOf insuranceStrictAfter (wk 202) = 99000 :=
+  insurance_strict_readbacks.2.2.1
 
-private theorem insurance_strict_pending : insPendingOf insuranceStrictAfter (wk 202) = 0 := by
-  decide +kernel
+private theorem insurance_strict_pending : insPendingOf insuranceStrictAfter (wk 202) = 0 :=
+  insurance_strict_readbacks.2.2.2
 
 /-- A strict compiled trace starts from a valid virgin ledger and changes supply.
 The post-ledger is obtained by applying the full trace preservation theorem to that initial ledger. -/
