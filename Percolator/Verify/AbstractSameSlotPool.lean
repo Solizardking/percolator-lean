@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedSameSlotPoolInsWithdraw
+import Percolator.Verify.AbstractSameSlotPoolInsWithdraw
 import Percolator.Verify.AbstractSameSlotPoolVaultWithdraw
 import Percolator.Verify.TypedSameSlotPoolZeroDelay
 
@@ -9,7 +9,7 @@ Top-level compiled same-slot atomic extraction theorems (Issue #138):
 namespace Percolator.Verify.AbstractSameSlotPool
 open LeanSVM LeanSVM.Verify Percolator Percolator.InsuranceModule Percolator.PercolatorVault
 open Percolator.Verify.TypedShareLedgerTrace TypedShareLedgerOps TypedShareLedgerVault TypedShareLedgerVaultTrace
-open Percolator.Verify.TypedSameSlotPoolTypes TypedSameSlotPoolTrace TypedSameSlotPoolInsWithdraw
+open Percolator.Verify.TypedSameSlotPoolTypes TypedSameSlotPoolTrace AbstractSameSlotPoolInsWithdraw
 open Percolator.Verify.AbstractSameSlotPoolVaultWithdraw
 
 private theorem external_pool_data {p : Pool} {ext : Pubkey} {c d : Chain}
