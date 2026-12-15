@@ -8,7 +8,7 @@
 
 **Can I get my cash out?** On a classic SPL Token v1 exchange, if your Core portfolio has positive cash, no open positions, no required or locked margin, and no delegated matcher, other users cannot reduce your starting cash balance. You can withdraw all current cash with one signed transaction, including during an oracle outage. The genesis-based proof derives the backing sums rather than assuming them at withdrawal time. The destination must accept the collateral and have room for the payment. (Token-2022 KYC collateral with issuer freeze/delegate authority has separate freeze-aware coverage below.)
 
-[Full cash withdrawal](Percolator/Verify/TypedGenesisFlatExit.lean#L95) · [Other-user histories](Percolator/Verify/TypedCoreOwnerScopedNi.lean#L135) · [Multiple exchanges](Percolator/Verify/TypedMultiDexUnscopedExit.lean#L167)
+[Full cash withdrawal](Percolator/Verify/TypedGenesisFlatExit.lean#L95) · [Other-user histories](Percolator/Verify/TypedCoreOwnerScopedNi.lean#L135) · [Multiple exchanges](Percolator/Verify/AbstractMultiDexIsolation.lean#L255)
 
 ## Shared assumptions and deployment checks
 
@@ -23,7 +23,7 @@ The following four economic and availability assumptions are factored out of the
 
 **Common proof conditions.** Accounts must be valid, signatures authentic, and addresses and PDA seeds covered by the theorem's scope. In Core chain traces (`ProgramAgaveTrace`), [`VaultScopedTrace`](Percolator/Verify/TypedChainComposition.lean#L614) requires `VaultSeedScope` at every step: whenever `Core.dispatch` succeeds on an outflow opcode (`7, 9, 12, 21, 25`: `WithdrawCollateral`, `WithdrawInsurance`, `Liquidate`, `ClaimReward`, `WithdrawBuffer`), the slot-0 DEX key must lie in `w.vaultSeedDomain` for all PDA bumps. The runtime and token program must obey their modeled ownership, signing and transfer rules. Histories start at successful initialization or the stated valid balances. Transactions must reach a block; code does not control ordering or inclusion. An unrelated transaction must not also carry your authorization to spend unrelated funds.
 
-[Account and signer model](Percolator/Verify/TypedChainComposition.lean#L312) · [Initialization](Percolator/Verify/TypedGenesisReachable.lean#L386) · [Address coverage](Percolator/Verify/TypedMultiDexUnscopedExit.lean#L13)
+[Account and signer model](Percolator/Verify/TypedChainComposition.lean#L312) · [Initialization](Percolator/Verify/TypedGenesisReachable.lean#L386) · [Address coverage](Percolator/Verify/AbstractMultiDexIsolation.lean#L113)
 
 ## Blast Radius: What Each Program Can (and Cannot) Break
 
@@ -177,7 +177,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Limits:** Consecutive slots halve movement limits above one basis point; a gap permits the full limit. An empty market with no remaining position basis can reset price with zero funding. Reduced positions can incur bounded rounding costs.
 
-**Proofs:** [Oracle authority](Percolator/Verify/TypedOracleAdapterSpecs.lean#L36) · [Combined clamp and reset](Percolator/Verify/TypedCoreExactRules.lean#L490) · [Conditional rounding bound](Percolator/Verify/TypedCensorshipBounds.lean#L308).
+**Proofs:** [Oracle authority](Percolator/Verify/TypedOracleAdapterSpecs.lean#L36) · [Combined clamp and reset](Percolator/Verify/TypedCoreExactRules.lean#L490) · [Conditional rounding bound](Percolator/Verify/AbstractCensorshipBounds.lean#L275).
 
 ### 6. When can I be liquidated?
 
@@ -225,7 +225,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Limits:** Open positions require the relevant cash, margin and same-slot freshness checks. The open multi-leg witness covers its stated live-market conditions. The genesis-based flat theorem uses SPL Token v1; Token-2022 has separate coverage below.
 
-**Proofs:** [Capital protection](Percolator/Verify/TypedCoreOwnerScopedNi.lean#L135) · [Full genesis-based exit (#100)](Percolator/Verify/TypedGenesisFlatExit.lean#L95) · [Covered multiple exchanges (#109)](Percolator/Verify/TypedMultiDexUnscopedExit.lean#L167) · [Stale-price withdrawal](Percolator/Verify/TypedGeneralLiveness.lean#L808) · [Open multi-leg withdrawal (#110)](Percolator/Verify/TypedWithdrawOpenMultiLeg.lean#L1132).
+**Proofs:** [Capital protection](Percolator/Verify/TypedCoreOwnerScopedNi.lean#L135) · [Full genesis-based exit (#100)](Percolator/Verify/TypedGenesisFlatExit.lean#L95) · [Covered multiple exchanges (#109)](Percolator/Verify/AbstractMultiDexIsolation.lean#L255) · [Stale-price withdrawal](Percolator/Verify/TypedGeneralLiveness.lean#L808) · [Open multi-leg withdrawal (#110)](Percolator/Verify/TypedWithdrawOpenMultiLeg.lean#L1132).
 
 ## Liquidity providers and rewards
 
@@ -267,7 +267,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Limits:** Half-equity headroom from a 10% state is shared among all LPs and assumes unchanged margin. Cash, losses, minimum locked shares, cooldowns, feed alignment and delayed caps still matter. A delayed witness paying one token from a particular open-leg fixture does not prove every vault can exit in every state.
 
-**Proofs:** [Post-deposit NAV](Percolator/Verify/TypedVaultDepositNavPost.lean#L1482) · [Open deposit witness (#108)](Percolator/Verify/TypedVaultDepositWitnessFinal.lean#L874) · [Entry cap](Percolator/Verify/TypedOracleAmmSpecs.lean#L97) · [Exit cap](Percolator/Verify/TypedCompanionSuite.lean#L948) · [Flat payment (#101)](Percolator/Verify/TypedVaultCpiDischarge.lean#L937) · [Withdrawal prices (#113)](Percolator/Verify/TypedVaultWithdrawSpotSafety.lean#L246) · [Delayed open-leg dispatcher payment (#114/#115)](Percolator/Verify/TypedVaultOpenDelayedFinal.lean#L415).
+**Proofs:** [Post-deposit NAV](Percolator/Verify/TypedVaultDepositNavPost.lean#L1482) · [Open deposit witness (#108)](Percolator/Verify/AbstractVaultDepositWitness.lean#L175) · [Entry cap](Percolator/Verify/TypedOracleAmmSpecs.lean#L97) · [Exit cap](Percolator/Verify/TypedCompanionSuite.lean#L948) · [Flat payment (#101)](Percolator/Verify/TypedVaultCpiDischarge.lean#L937) · [Withdrawal prices (#113)](Percolator/Verify/TypedVaultWithdrawSpotSafety.lean#L246) · [Delayed open-leg dispatcher payment (#114/#115)](Percolator/Verify/TypedVaultOpenDelayedFinal.lean#L415).
 
 ### 15b. Can a market maker reduce inventory during an exit?
 
@@ -378,8 +378,8 @@ The newly closed user-story obligations #100–#104, #106, #108, #112 and #114/#
 | #105 | **Wired (conditional):** [`TypedCertifiedElfBridge`](Percolator/Verify/TypedCertifiedElfBridge.lean), 12 conditional `TypedCertified*` `ProgramMachine` refinement leaves, and [`TypedCertifiedElfNonVacuity`](Percolator/Verify/TypedCertifiedElfNonVacuity.lean). Discharging concrete `StrictElfArtifact` (`art`) and per-input `CursorScratchRuntimeObligations` / `AbiRuntimeObligations` (`obs`) is tracked by **#169** and **`lean-svm#73`**. |
 | #106 | [Reward account-database trace](Percolator/Verify/TypedRewardAccountDbOpPres.lean#L980), [SPL-burn settlement liveness](Percolator/Verify/TypedRewardAccountDbOpPres.lean#L1023), [wSOL-sink settlement liveness](Percolator/Verify/TypedRewardAccountDbOpPres.lean#L1058), [claim liveness](Percolator/Verify/TypedRewardAccountDbOpPres.lean#L1097) and [multi-transaction witness](Percolator/Verify/TypedRewardAccountDbFinal.lean#L291) cover the modeled auction environment. |
 | #107 | [All-live-op insurance/buffer laws](Percolator/Verify/TypedCoreLiveOpsDischarge.lean#L2842) and [pool interleavings](Percolator/Verify/TypedCorePoolNavComplete.lean#L1396) account for real buffer losses and fronting write-offs. |
-| #108 | [Final deposit NAV](Percolator/Verify/TypedVaultDepositNavPost.lean#L1482) and [open-position witness](Percolator/Verify/TypedVaultDepositWitnessFinal.lean#L874) connect Core credit to share-price bounds. |
-| #109 | [Multi-DEX flat exit](Percolator/Verify/TypedMultiDexUnscopedExit.lean#L167) retains the covered DEX set and seed-domain assumptions. |
+| #108 | [Final deposit NAV](Percolator/Verify/TypedVaultDepositNavPost.lean#L1482) and [open-position witness](Percolator/Verify/AbstractVaultDepositWitness.lean#L175) connect Core credit to share-price bounds. |
+| #109 | [Multi-DEX flat exit](Percolator/Verify/AbstractMultiDexIsolation.lean#L255) retains the covered DEX set and seed-domain assumptions. |
 | #110 | [Live multi-leg cash withdrawal](Percolator/Verify/TypedWithdrawOpenMultiLeg.lean#L1132) requires freshness, solvency and token-account conditions. |
 | #111 | [Matured queue protection](Percolator/Verify/TypedWithdrawQueueNiAgave.lean#L235) requires receipt non-writability and permitted other-activity premises. |
 | #112 | [Insurance ledger](Percolator/Verify/TypedShareLedgerInsWithdraw.lean#L1214) and [vault ledger](Percolator/Verify/TypedShareLedgerVaultTrace.lean#L1379) cover compiled traces in their strict CPI/deployment environment. |

@@ -55,12 +55,13 @@ import Percolator.Verify.TypedWindDownComplete
 import Percolator.Verify.TypedWindDownMulti
 import Percolator.Verify.TypedCoreOwnerScopedNi
 import Percolator.Verify.TypedPortfolioSumsT3
-import Percolator.Verify.TypedMultiDexIsolation
+import Percolator.Verify.AbstractMultiDexIsolation
 import Percolator.Verify.TypedBufferExitLiveness
 import Percolator.Verify.TypedInsCpiForward
 import Percolator.Verify.TypedInsWithdrawExists
 import Percolator.Verify.TypedInsWithdrawPayment
-import Percolator.Verify.TypedInsWithdrawMinPayout
+import Percolator.Verify.AbstractInsWithdrawMinPayout
+import Percolator.Verify.AbstractCensorshipBounds
 import Percolator.Verify.TypedInsCoreLiveOpsLaw
 import Percolator.Verify.TypedVaultWithdrawExists
 import Percolator.Verify.TypedVaultWithdrawCpi
@@ -95,7 +96,8 @@ import Percolator.Verify.TypedCoreLiveOpsDischarge
 import Percolator.Verify.TypedVaultDepositNoDilution
 import Percolator.Verify.TypedVaultDepositNavPost
 import Percolator.Verify.TypedVaultDepositWitness
-import Percolator.Verify.TypedVaultDepositWitnessFinal
+import Percolator.Verify.AbstractVaultDepositCpi
+import Percolator.Verify.AbstractVaultDepositWitness
 import Percolator.Verify.TypedLiqMultiLegComplete
 import Percolator.Verify.TypedRewardSettleAndTrace
 import Percolator.Verify.TypedCorePoolNavComplete
@@ -126,7 +128,7 @@ import Percolator.Verify.TypedToken2022Vault
 import Percolator.Verify.AbstractToken2022Chain
 import Percolator.Verify.AbstractToken2022Witness
 import Percolator.Verify.TypedToken2022InitFixture
-import Percolator.Verify.TypedLiqBankruptcyFee
+import Percolator.Verify.AbstractLiqBankruptcyFee
 import Percolator.Verify.TypedOpenOwnerScopedNi
 import Percolator.Verify.TypedOpenOwnerScopedHistory
 import Percolator.Verify.TypedLiqSolventPnl

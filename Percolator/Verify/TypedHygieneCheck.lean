@@ -29,7 +29,7 @@ import Percolator.Verify.TypedTradeWire3
 import Percolator.Verify.TypedComposition
 import Percolator.Verify.TypedInsSlippageAndNoSat
 import Percolator.Verify.TypedInsCpiNonVacuity
-import Percolator.Verify.TypedCensorshipBounds
+import Percolator.Verify.AbstractCensorshipBounds
 import Percolator.Verify.TypedFrozenAndGenesis
 import Percolator.Verify.TypedGeneralLiveness
 import Percolator.Verify.TypedGenesisReachable
@@ -83,8 +83,7 @@ import Percolator.Verify.TypedWindDownComplete
 import Percolator.Verify.TypedWindDownMulti
 import Percolator.Verify.TypedCoreOwnerScopedNi
 import Percolator.Verify.TypedPortfolioSumsT3
-import Percolator.Verify.TypedMultiDexIsolation
-import Percolator.Verify.TypedMultiDexUnscopedExit
+import Percolator.Verify.AbstractMultiDexIsolation
 import Percolator.Verify.TypedBufferExitLiveness
 import Percolator.Verify.TypedVetoComposition
 import Percolator.Verify.TypedLiqAdlExports
@@ -106,7 +105,7 @@ import Percolator.Verify.TypedInsCpiForward
 import Percolator.Verify.TypedInsWithdrawExists
 import Percolator.Verify.TypedInsRequestCloseExists
 import Percolator.Verify.TypedInsWithdrawPayment
-import Percolator.Verify.TypedInsWithdrawMinPayout
+import Percolator.Verify.AbstractInsWithdrawMinPayout
 import Percolator.Verify.TypedCoreCpiDischarge
 import Percolator.Verify.TypedVaultCpiDischarge
 import Percolator.Verify.TypedInsCoreLiveOpsLaw
@@ -136,7 +135,7 @@ import Percolator.Verify.TypedLiveRefresh
 import Percolator.Verify.TypedResolveFrontedDebt
 import Percolator.Verify.TypedReduceOnlyMultiLegDispatch
 import Percolator.Verify.TypedCorePoolHistoryProjection
-import Percolator.Verify.TypedLiqBankruptcyFee
+import Percolator.Verify.AbstractLiqBankruptcyFee
 import Percolator.Verify.TypedOpenOwnerScopedNi
 import Percolator.Verify.TypedOpenOwnerScopedHistory
 import Percolator.Verify.TypedVaultOpenTrailGeneral
@@ -146,7 +145,8 @@ import Percolator.Verify.TypedRewardSettleAndTrace
 import Percolator.Verify.TypedCorePoolNavComplete
 import Percolator.Verify.TypedLiqMultiLegComplete
 import Percolator.Verify.TypedCoreLiveOpsDischarge
-import Percolator.Verify.TypedVaultDepositWitnessFinal
+import Percolator.Verify.AbstractVaultDepositCpi
+import Percolator.Verify.AbstractVaultDepositWitness
 import Percolator.Verify.TypedShareLedgerInsWithdraw
 import Percolator.Verify.TypedShareLedgerVaultDeposit
 import Percolator.Verify.TypedShareLedgerVaultTakeoverCommit
