@@ -1,9 +1,20 @@
 import Percolator.Layout
 import Percolator.Core.SimpleOps
-import Percolator.Verify.PureKernels
 import LeanSVM.Verify.StructFrameAuto
 namespace Percolator.Verify.TypedAdlSafety
 open LeanSVM Percolator LeanSVM.Verify
+private def mulDiv64 (a b denom : UInt64) : Option UInt64 :=
+  if denom == 0 then none else let q := (a.toNat * b.toNat) / denom.toNat
+    if q < 2 ^ 64 then some (UInt64.ofNat q) else none
+private def mulDiv64Ceil (a b denom : UInt64) : Option UInt64 :=
+  if denom == 0 then none else if a == 0 || b == 0 then some 0
+  else let q := (a.toNat * b.toNat + denom.toNat - 1) / denom.toNat
+    if q < 2 ^ 64 then some (UInt64.ofNat q) else none
+private theorem mulDiv64_some {a b d r : UInt64} (h : mulDiv64 a b d = some r) :
+    0 < d.toNat ∧ r.toNat = (a.toNat * b.toNat) / d.toNat ∧ r.toNat * d.toNat ≤ a.toNat * b.toNat := by
+  unfold mulDiv64 at h
+  have := Nat.div_mul_le_self (a.toNat * b.toNat) d.toNat
+  grind [UInt64.toNat_ofNat', Nat.mod_eq_of_lt]
 def ceilDivN (x d : Nat) : Nat := (x + d - 1) / d
 theorem le_ceilDivN_mul {x d : Nat} (hd : 0 < d) : x ≤ ceilDivN x d * d := MathAuto.le_ceilDiv_mul x d hd
 theorem ceilDivN_le_of_le_mul {x d M : Nat} (hd : 0 < d) (h : x ≤ M * d) : ceilDivN x d ≤ M :=
@@ -11,20 +22,24 @@ theorem ceilDivN_le_of_le_mul {x d M : Nat} (hd : 0 < d) (h : x ≤ M * d) : cei
 def effQtyCeilNat (rawB oi raw : Nat) : Nat :=
   if raw = 0 then 0 else if raw ≤ oi then rawB else ceilDivN (rawB * oi) raw
 def effQtyCeil (rawB oi raw : UInt64) : Option UInt64 :=
-  if raw == 0 then some 0 else if oi >= raw then some rawB else PureKernels.mulDiv64Ceil rawB oi raw
+  if raw == 0 then some 0 else if oi >= raw then some rawB else mulDiv64Ceil rawB oi raw
 private theorem quot64_some {q : Nat} {r : UInt64} :
     (q < 18446744073709551616 ∧ UInt64.ofNat q = r) ↔ q < 18446744073709551616 ∧ r.toNat = q :=
   and_congr_right fun h => by simp [← UInt64.toNat_inj, Nat.mod_eq_of_lt h, eq_comm]
 private theorem pure_mulDiv64Ceil_some_iff (a b d r : UInt64) :
-    PureKernels.mulDiv64Ceil a b d = some r ↔
+    mulDiv64Ceil a b d = some r ↔
       d ≠ 0 ∧ (a.toNat * b.toNat + d.toNat - 1) / d.toNat < 2 ^ 64 ∧
       r.toNat = (a.toNat * b.toNat + d.toNat - 1) / d.toNat := by
   by_cases hd : d = 0
-  · simp [PureKernels.mulDiv64Ceil, hd]
+  · simp [mulDiv64Ceil, hd]
   have hq : (d.toNat - 1) / d.toNat = 0 := Nat.div_eq_of_lt (by grind [UInt64.toNat_inj])
   by_cases hz : a = 0 ∨ b = 0
-  · rcases hz with rfl | rfl <;> simp [PureKernels.mulDiv64Ceil, hd, hq, ← UInt64.toNat_inj] <;> omega
-  · simp [PureKernels.mulDiv64Ceil, hd, hz, quot64_some]
+  · rcases hz with rfl | rfl
+    · simp [mulDiv64Ceil, hd, hq, ← UInt64.toNat_inj]
+      omega
+    · simp [mulDiv64Ceil, hd, hq, ← UInt64.toNat_inj]
+      omega
+  · simp [mulDiv64Ceil, hd, hz, quot64_some]
 private theorem eff_as_ceil {rawB oi raw : Nat} (hr : 0 < raw) (ho : oi ≤ raw) :
     effQtyCeilNat rawB oi raw = ceilDivN (rawB * oi) raw := by
   grind [effQtyCeilNat, ceilDivN, MathSpecs.ceilDiv, MathAuto.ceilDiv_mul_self rawB raw hr]
@@ -57,10 +72,10 @@ theorem rawB_le_thousand_eff (rawB oi raw : Nat) (hraw : 0 < raw) (hr : raw ≤ 
 def winnerGainKNat (oiW rW dK : Nat) : Nat := if rW = 0 ∨ rW ≤ oiW then dK else oiW * dK / rW
 def loserLossKNat (oiL rL dK : Nat) : Nat := if rL = 0 then dK else ceilDivN (oiL * dK) rL
 def winnerGainK (oiW rW dK : UInt64) : Option UInt64 :=
-  if rW == 0 || oiW >= rW then some dK else PureKernels.mulDiv64 oiW dK rW
+  if rW == 0 || oiW >= rW then some dK else mulDiv64 oiW dK rW
 theorem winnerGainK_toNat (oiW rW dK r : UInt64) (h : winnerGainK oiW rW dK = some r) :
     r.toNat = winnerGainKNat oiW.toNat rW.toNat dK.toNat := by
-  grind [winnerGainK, winnerGainKNat, UInt64.le_iff_toNat_le, UInt64.toNat_inj, PureKernels.mulDiv64_some]
+  grind [winnerGainK, winnerGainKNat, UInt64.le_iff_toNat_le, UInt64.toNat_inj, mulDiv64_some]
 theorem gain_le_loss_le_gain_add_one (oi r dK : Nat) (hr : 0 < r) (hoi : oi ≤ r) :
     winnerGainKNat oi r dK ≤ loserLossKNat oi r dK ∧ loserLossKNat oi r dK ≤ winnerGainKNat oi r dK + 1 := by
   grind [winnerGainKNat, loserLossKNat, ceilDivN, MathSpecs.ceilDiv, MathAuto.floorDiv_le_ceilDiv (oi * dK) r hr,
@@ -190,13 +205,17 @@ theorem effQtyCeil_core_refines (rawB oi raw r : UInt64) (s : SvmState) (hsp : 8
     (∃ s', Core.Kernels.effQtyCeil rawB oi raw s = .ok r s') ↔ effQtyCeil rawB oi raw = some r := by
   unfold Core.Kernels.effQtyCeil effQtyCeil
   have := (Verify.mulDiv64Ceil_exists_ok_iff rawB oi raw r s hsp).trans (pure_mulDiv64Ceil_some_iff rawB oi raw r).symm
-  by_cases hz : raw == 0 <;> by_cases hge : oi >= raw <;> simp [hz, hge, this, eq_comm, SolanaM.pure, Pure.pure]
+  by_cases hz : raw == 0
+  · simp [hz, eq_comm, SolanaM.pure, Pure.pure]
+  · by_cases hge : oi >= raw
+    · simp [hz, hge, SolanaM.pure, Pure.pure]
+    · simp [hz, hge, this]
 theorem winnerGainK_core_refines (oiW rW dK r : UInt64) (s : SvmState) (hsp : 8 ≤ s.stackSp.toNat) :
     (∃ s', Core.SimpleOps.winnerGainK oiW rW dK s = .ok r s') ↔ winnerGainK oiW rW dK = some r := by
   unfold Core.SimpleOps.winnerGainK winnerGainK
   by_cases hg : rW == 0 || oiW >= rW
   · simp [hg, SolanaM.pure, Pure.pure]
-  · simpa [hg, PureKernels.mulDiv64, show rW ≠ 0 by grind, quot64_some] using
+  · simpa [hg, mulDiv64, show rW ≠ 0 by grind, quot64_some] using
       Verify.mulDiv64_exists_ok_iff oiW dK rW r s hsp
 theorem effQtyCeil_core_covers_true_notional (rawB oi raw r : UInt64) (s s' : SvmState)
     (hsp : 8 ≤ s.stackSp.toNat) (hraw : 0 < raw.toNat) (hoi : oi.toNat ≤ raw.toNat)

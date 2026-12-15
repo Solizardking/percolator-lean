@@ -193,7 +193,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Limits:** All shared cash can be lost, leaving another position without a cushion. Separate portfolios separate cash budgets. The five-move bound is conditional arithmetic tied to compiled kernels, not a whole-chain “honest keeper implies zero bad debt” theorem.
 
-**Proofs:** [Loss order](Percolator/Verify/TypedKernelSpecs.lean#L1406) · [Other positions](Percolator/Verify/TypedKernelSpecs.lean#L1223) · [Creation limits](Percolator/Verify/TypedMarketCreateRules.lean#L61) · [Five-move bound](Percolator/Verify/TypedAdlSafety.lean#L170).
+**Proofs:** [Loss order](Percolator/Verify/TypedKernelSpecs.lean#L1406) · [Other positions](Percolator/Verify/TypedKernelSpecs.lean#L1223) · [Creation limits](Percolator/Verify/TypedMarketCreateRules.lean#L61) · [Five-move bound](Percolator/Verify/TypedAdlSafety.lean#L185).
 
 ### 8. When do I receive trading profits?
 
