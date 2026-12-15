@@ -224,6 +224,7 @@ import Percolator.Verify.AbstractCore14Demo
 import Percolator.Verify.AbstractCoreMaintDemo
 import Percolator.Verify.AbstractCoreTradeDemo
 import Percolator.Verify.AbstractRelyDemo
+import Percolator.Verify.AbstractCore21TierA
 
 /-!
 # Typed Core proof hygiene

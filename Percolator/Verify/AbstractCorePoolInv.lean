@@ -180,7 +180,7 @@ theorem inv_of_claim_step {dexKey kM kP : Pubkey} {pflKeys mktKeys : List Pubkey
         portfolios := mapUpdate w.portfolios kP p' } := by
   obtain ⟨d0, vBal0, hD0, hCon0, hV0, hVLe0, hCap0, hIns0, hBuf0⟩ := hI.dexBacked
   obtain rfl := Option.some.inj (hD.symm.trans hD0)
-  obtain ⟨_, _, hVP, hVB, hTC, hConD, _, hMD', _, _, _, _, _, _, _, hInsE, hBufE⟩ := hDust
+  obtain ⟨_, _, hVP, hVB, hTC, hConD, _, hMD', _, _, _, _, _, _, _, hInsE, hBufE, _, _⟩ := hDust
   have h1 := u64_add_nat hCapNW
   have h2 := u64_add_nat hTotNW
   have h3 := u64_sub_nat hLeR

@@ -116,13 +116,13 @@ private theorem core14_preserves_dexCore {dexKey : Pubkey} {w w' : AbstractWorld
     | initDex kD _ _ _ _ _ => obtain ⟨hNoD, _, _, rfl⟩ := hOp
                               exact nomatch (hSingle kD _ (mapUpdate_self ..) ▸ hNoD).symm.trans hD0
     | createMarket kD _ _ =>
-      obtain ⟨d, hD, _, _, _, _, _, _, rfl⟩ := hOp
+      obtain ⟨d, hD, _, _, _, _, _, _, _, rfl⟩ := hOp
       obtain rfl := hS kD d hD
       obtain rfl := Option.some.inj (hD.symm.trans hD0)
       exact ⟨hSingle, _, v0, mapUpdate_self .., hCon0, hV0, hLe0⟩
     | createPortfolio _ _ _ => exact let ⟨_, _, _, hEq⟩ := hOp
                                      hEq ▸ hC
-    | updateOracle _ _ => exact let ⟨_, _, _, _, _, _, _, _, _, _, _, hEq⟩ := hOp
+    | updateOracle _ _ => exact let ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, hEq⟩ := hOp
                                 hEq ▸ hC
     | claimReward _ _ _ _ _ =>
       obtain ⟨_, _, _, _, hD, _, hV, _, hDV, hNe, _, _, hVLe, _, _, hCon, rfl⟩ := hOp

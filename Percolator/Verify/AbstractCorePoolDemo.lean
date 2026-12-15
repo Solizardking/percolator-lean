@@ -100,7 +100,7 @@ theorem abstractCore9Step_preserves_vaultBackingInv (dexKey : Pubkey)
       obtain ⟨d, m, _, _, hD, hM, hMD, _, _, _, _, _, _, hDust, rfl⟩ := hOp
       obtain rfl := hI.singleDex kD d hD
       obtain rfl := Option.some.inj (hD.symm.trans hD0)
-      obtain ⟨_, _, hVP, hVB, hTC, hConD, _, hMD', _, _, _, _, _, _, _, hInsE, hBufE⟩ := hDust
+      obtain ⟨_, _, hVP, hVB, hTC, hConD, _, hMD', _, _, _, _, _, _, _, hInsE, hBufE, _, _⟩ := hDust
       exact inv_of_mkt_step hI hD hM hMD hMD' (hConD hCon0) (hVP ▸ hV0) (hVB ▸ hVLe0) (hTC ▸ hCap0) hInsE hBufE
     | claimResolved kD kM kP _ pay =>
       obtain ⟨d, _, _, _, _, _, hD, hM, hP, hMD, hPD, _, _, _, _, _, hLeR, hNW, hTNW, _, hDust, hH', _, _, rfl⟩ := hOp

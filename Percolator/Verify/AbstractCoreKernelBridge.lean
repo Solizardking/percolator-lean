@@ -25,7 +25,8 @@ def DustSwept (d d' : Dex) (m m' : Market) : Prop :=
   m'.realizedPool.toNat ≤ m.realizedPool.toNat ∧
   (m.totalPosPnl ≠ 0 → d' = d ∧ m' = m) ∧
   m'.insurance.toNat + d.totalInsurance.toNat = m.insurance.toNat + d'.totalInsurance.toNat ∧
-  m'.buffer.toNat + d.totalBuffer.toNat = m.buffer.toNat + d'.totalBuffer.toNat
+  m'.buffer.toNat + d.totalBuffer.toNat = m.buffer.toNat + d'.totalBuffer.toNat ∧
+  mktFrozenFields m' = mktFrozenFields m ∧ (MktGlobalInv m → MktGlobalInv m')
 
 /-- `sweepResolvedDust` satisfies `DustSwept` on any valid `(Dex, Market)` frame. -/
 theorem sweepResolvedDust_dustSwept {d m p : Ptr} (pf : PFrame d m p) {s t : SvmState}
@@ -54,9 +55,9 @@ theorem sweepResolvedDust_dustSwept {d m p : Ptr} (pf : PFrame d m p) {s t : Svm
         fin
         rw [c.rd, c.rm]
         unfold DustSwept DexBucketsConserved at hMid ⊢
-        obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, _, h15, h16⟩ := hMid
+        obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, _, h15, h16, h17, h18⟩ := hMid
         refine ⟨h1, h2, h3, h4, h5, ?_, h7, h8, h9, h10, h11, h12, h13, h14,
-          fun hne => absurd hPnl0 hne, ?_, ?_⟩
+          fun hne => absurd hPnl0 hne, ?_, ?_, h17, ?_⟩
         · intro hCon
           have hC := h6 hCon
           first
@@ -71,12 +72,18 @@ theorem sweepResolvedDust_dustSwept {d m p : Ptr} (pf : PFrame d m p) {s t : Svm
           | exact h16
           | (try dsimp only at h16 ⊢
              grind)
+        · intro hInv
+          have hX := h18 hInv
+          dsimp only [MktGlobalInv] at hX ⊢
+          first
+          | exact hX
+          | exact ⟨hX.1, hX.2.1, hX.2.2.1, Or.inr rfl, fun _ => rfl, hX.2.2.2.2.2⟩
     repeat' (first | ctx_peel_step h | split at h)
     all_goals
       refine finish c ?_ h
       unfold DustSwept DexBucketsConserved
       refine ⟨rfl, rfl, rfl, rfl, rfl, ?_, rfl, rfl, rfl, rfl, rfl, rfl, rfl, ?_,
-        fun hne => absurd hPnl0 hne, ?_, ?_⟩
+        fun hne => absurd hPnl0 hne, ?_, ?_, rfl, ?_⟩
       · intro hCon
         first | exact hCon | (try dsimp only at hCon ⊢
                               grind)
@@ -85,10 +92,12 @@ theorem sweepResolvedDust_dustSwept {d m p : Ptr} (pf : PFrame d m p) {s t : Svm
         all_goals first | rfl | grind
       · try dsimp only
         all_goals first | rfl | grind
+      · intro hInv
+        first | exact hInv | exact ⟨hInv.1, hInv.2.1, hInv.2.2.1, Or.inl rfl, hInv.2.2.2.2.1, hInv.2.2.2.2.2⟩
   · fin
     rw [c.rd, c.rm]
     exact ⟨rfl, rfl, rfl, rfl, rfl, id, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
-      Nat.le_refl _, fun _ => ⟨rfl, rfl⟩, rfl, rfl⟩
+      Nat.le_refl _, fun _ => ⟨rfl, rfl⟩, rfl, rfl, rfl, id⟩
 
 /-! ## 2. Exact `handleClaimResolved` Tail Extraction -/
 

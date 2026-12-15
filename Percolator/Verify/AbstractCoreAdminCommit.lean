@@ -77,13 +77,16 @@ private theorem createMarket_birth_zeros {progId : Pubkey} {c : AccountDb} {meta
     (hRun : handleCreateMarket ACC_MEM_LO (serializeTx c metas signers ix progId) = .ok () post)
     (b : Lifecycle.CreateMarketAccs.Bundle c metas signers ix progId) (hVM : SpanValid b.mktData Market.size) :
     let m := Market.read post b.mktData
-    m.magic = MAGIC_MARKET ∧ m.status = STATUS_ACTIVE ∧ m.insurance = 0 ∧ m.buffer = 0 ∧ m.totalPosPnl = 0 := by
+    m.magic = MAGIC_MARKET ∧ m.status = STATUS_ACTIVE ∧ m.insurance = 0 ∧ m.buffer = 0 ∧
+      m.totalPosPnl = 0 ∧ MktGlobalInv m := by
   obtain ⟨_, _, _, _, _, _, hParse, hBirth⟩ := TypedCoreExactRules.handleCreateMarket_birth_rules _ _ _
     (show 400 ≤ STACK_MEM_HI.toNat by decide) (Nat.le_refl _) hRun
   obtain ⟨_, _, rfl, rfl, rfl, rfl, rfl, rfl⟩ := Lifecycle.CreateMarketAccs.unpack_sound hB hParse
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
-    hMag, hSt, -, -, -, -, -, -, -, -, hPnl, hIns, -, hBuf, -⟩ := hBirth hVM
-  exact ⟨hMag, hSt, hIns, hBuf, hPnl⟩
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, hMaxF, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
+    hMag, hSt, hAdlL, hAdlS, -, -, -, -, -, -, hPnl, hIns, hInsF, hBuf, -⟩ := hBirth hVM
+  exact ⟨hMag, hSt, hIns, hBuf, hPnl,
+    hAdlL ▸ Nat.le_refl _, hAdlS ▸ Nat.le_refl _, hMaxF, Or.inr hInsF, fun _ => hInsF,
+    fun h => absurd (hSt.symm.trans h) (by decide)⟩
 
 private theorem initPortfolio_dex_ok {progId : Pubkey} {c : AccountDb} {metas : List TxAccMeta}
     {signers : List Pubkey} {ix : ByteArray} {post : SvmState}
@@ -137,7 +140,7 @@ theorem createMarket_commit {progId : Pubkey} {c : AccountDb} {w : AbstractWorld
         markets := mapUpdate w.markets kM mNew } ∧
       w.dex kD = some d ∧ w.markets kM = none ∧
       mNew.magic = MAGIC_MARKET ∧ mNew.status = STATUS_ACTIVE ∧
-      mNew.insurance = 0 ∧ mNew.buffer = 0 ∧ mNew.totalPosPnl = 0 := by
+      mNew.insurance = 0 ∧ mNew.buffer = 0 ∧ mNew.totalPosPnl = 0 ∧ MktGlobalInv mNew := by
   obtain ⟨b, aD, aM, hD, hM, hIsD, hMSz, hMag0, hWD, hWM, hFr, hDexRd, _, hVM, _⟩ := createMarket_effect hB hRun
   obtain ⟨hDirty, hOth⟩ := createMarket_frame hB b hD hIsD.2.1 hM hMSz hFr
   obtain ⟨aD', hD'Lk, hD'Own, hD'Sz, _, hD'Rd⟩ := Dex.readBytes_commitTx b.tx rfl hDirty
@@ -149,7 +152,7 @@ theorem createMarket_commit {progId : Pubkey} {c : AccountDb} {w : AbstractWorld
     change (dexOf aD').magic = MAGIC_DEX
     rw [hD'RdEq]
     exact hIsD.2.2⟩
-  obtain ⟨hMMag, hMSt, hMIns, hMBuf, hMPnl⟩ := createMarket_birth_zeros hB hRun b hVM
+  obtain ⟨hMMag, hMSt, hMIns, hMBuf, hMPnl, hMInv⟩ := createMarket_birth_zeros hB hRun b hVM
   have hMOwn := createMarket_mkt_owner hB hRun b hM
   change mktOf aM' = Market.read post b.mktData at hM'Rd
   have hIsM' : IsMktAcct progId aM' := ⟨hM'Own.trans hMOwn, hM'Sz.trans hMSz, by
@@ -175,7 +178,9 @@ theorem createMarket_commit {progId : Pubkey} {c : AccountDb} {w : AbstractWorld
     by rw [hM'Rd]
        exact hMBuf,
     by rw [hM'Rd]
-       exact hMPnl⟩
+       exact hMPnl,
+    by rw [hM'Rd]
+       exact hMInv⟩
 
 /-- Commit-level bridge for Op 2 (`CreatePortfolio`). -/
 theorem createPortfolio_commit {progId : Pubkey} {c : AccountDb} {w : AbstractWorld}
@@ -230,7 +235,8 @@ theorem updateOracle_commit {progId : Pubkey} {c : AccountDb} {w : AbstractWorld
       w.markets kM = some m ∧ m.status = STATUS_ACTIVE ∧ m.lastOracleSlot.toNat < w.slot ∧
       mNew.magic = MAGIC_MARKET ∧ mNew.dex = m.dex ∧ mNew.status = m.status ∧
       mNew.insurance = m.insurance ∧ mNew.buffer = m.buffer ∧ mNew.rewardAccrued = m.rewardAccrued ∧
-      mNew.lastOracleSlot.toNat = w.slot := by
+      mNew.lastOracleSlot.toNat = w.slot ∧ mktFrozenFields mNew = mktFrozenFields m ∧
+      (MktGlobalInv m → MktGlobalInv mNew) := by
   have hEff := oracle_effect hB hRun
   obtain ⟨b, aM, hM, _, _, hAct, hSlotLt, _⟩ := hEff.1
   obtain ⟨hOwn, hSz, hMag, hWrt, hVM, hFr⟩ := hEff.2 b aM hM
@@ -283,10 +289,19 @@ theorem updateOracle_commit {progId : Pubkey} {c : AccountDb} {w : AbstractWorld
       let ⟨a', ha', hO, hD, _⟩ := hAg.present k a hk ha
       ⟨a', ha', hO, hD⟩,
       fun hN a' ha' => (hAg.absent k hk hN a' ha').2⟩)
+  have hFrz' : mktFrozenFields (mktOf aM') = mktFrozenFields (mktOf aM) := by
+    have h := congrArg mktFrozenFields hF
+    dsimp only [mktFrozenFields, mktAuthKeys, marketRules] at h ⊢
+    rwa [← hM'Rd, ← hPreEq] at h
+  have hInv' : MktGlobalInv (mktOf aM) → MktGlobalInv (mktOf aM') := fun hI => by
+    have h := congrArg MktGlobalInv hF
+    dsimp only [MktGlobalInv] at h hI ⊢
+    rw [← hM'Rd, ← hPreEq] at h
+    exact h.mpr hI
   exact ⟨b.mktKey, mktOf aM, mktOf aM', hR', (hR.mktRel _ _).mpr ⟨aM, hM, hIsM, rfl⟩, hAct,
     hR.slotEq ▸ UInt64.lt_iff_toNat_lt.mp hSlotLt, hIsM'.2.2, hDex', hSt', hIns', hBuf', hRew',
     by rw [hM'Rd, hRules.2.2.2.2.1, hR.slotEq]
-       rfl⟩
+       rfl, hFrz', hInv'⟩
 
 #eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractCoreAdminCommit."
 

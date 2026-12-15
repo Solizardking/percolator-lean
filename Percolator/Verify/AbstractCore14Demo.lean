@@ -195,7 +195,7 @@ theorem abstractCore14Step_preserves_vaultBackingInv (dexKey : Pubkey) (w w' : A
           obtain rfl : kD = dexKey := hSingle kD _ (mapUpdate_self ..)
           exact nomatch hNoD.symm.trans hD0
         | createMarket kD kM mNew =>
-          obtain ⟨d, hD, hNoM, _, _, hInsZ, hBufZ, _, rfl⟩ := hOp
+          obtain ⟨d, hD, hNoM, _, _, hInsZ, hBufZ, _, _, rfl⟩ := hOp
           obtain rfl := hI.singleDex kD d hD
           obtain rfl := Option.some.inj (hD.symm.trans hD0)
           have hNotM := not_mem_of_none hMSome hNoM
@@ -238,7 +238,7 @@ theorem abstractCore14Step_preserves_vaultBackingInv (dexKey : Pubkey) (w w' : A
                 rfl
               · exact isSome_mapUpdate (hPSome k hTl), hMSome⟩
         | updateOracle kM mNew =>
-          obtain ⟨m, hM, _, _, _, hDexEq, _, hInsEq, hBufEq, _, _, rfl⟩ := hOp
+          obtain ⟨m, hM, _, _, _, hDexEq, _, hInsEq, hBufEq, _, _, _, _, rfl⟩ := hOp
           have hEq {g : Market → Nat} (hg : g mNew = g m) :
               sumMap (mapUpdate w.markets kM mNew) g mktKeys = sumMap w.markets g mktKeys := by
             by_cases hMem : kM ∈ mktKeys
