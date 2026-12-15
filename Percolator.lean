@@ -649,5 +649,12 @@ import Percolator.Verify.AbstractJustMustExit
 import Percolator.Verify.AbstractReadySim
 import Percolator.Verify.AbstractEconPotential
 import Percolator.Verify.AbstractVaultSovereignModel
+import Percolator.Verify.AbstractVaultSovereignNav
 import Percolator.Verify.AbstractVaultSovereignDispatch
+import Percolator.Verify.AbstractVaultSovereignConcState
 import Percolator.Verify.AbstractVaultSovereignExit
+import Percolator.Verify.AbstractVaultSovereignWitnessHdr
+import Percolator.Verify.AbstractVaultSovereignWitnessCore
+import Percolator.Verify.AbstractVaultSovereignWitnessCpi
+import Percolator.Verify.AbstractVaultSovereignWitnessBase
+import Percolator.Verify.AbstractVaultSovereignWitness

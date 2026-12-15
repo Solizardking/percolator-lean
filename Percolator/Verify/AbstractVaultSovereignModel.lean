@@ -9,9 +9,9 @@ Abstract PercolatorVault Sovereign-Exit Model (Issue #191):
    `cancelAmmExit` writes `0 = ammCtx` while `withdrawPending` reads `0` (`Interferes` is `True`),
    and `advanceSlot` touches only `3 = clock` (`¬ Interferes`, genuine Sealevel commutation).
 2. `VaultAbsState` derives `exited := (userPending == 0)` with zero ghost boolean, and proves
-   `MustExit` + `mustExit_implies_just_liveness` using `κ := depositCap - vaultEquity` so
-   bounded `depositCap` prevents infinite deposit lock-contention and Op 8 is blocked whenever
-   `0 < pendingShares`.
+   `MustExit` + `mustExit_implies_just_liveness` using `κ := depositCap - vaultNav` over real
+   portfolio NAV (`PflOff.capital + PflOff.totalLockedMm`) with `0 < depositCap` (per
+   `PercolatorVault.lean:1307-1309`, where `depositCap = 0` disables the cap).
 3. `EconPotential` (`NoArbitrageStep` + `econ_no_arbitrage_trace`) on deposit/withdraw conservation.
 -/
 
@@ -51,7 +51,7 @@ structure VaultAbsState where
   userPending : Nat
   unlockSlot : Nat
   depositCap : Nat
-  vaultEquity : Nat
+  vaultNav : Nat
   coalitionWealth : Int
 
 def VaultAbsState.exited (s : VaultAbsState) : Bool := s.userPending == 0
@@ -70,12 +70,12 @@ def wdNext (payout postUserShares : Nat) (s : VaultAbsState) : VaultAbsState :=
     userShares := postUserShares,
     userPending := 0,
     unlockSlot := 0,
-    vaultEquity := s.vaultEquity - payout }
+    vaultNav := s.vaultNav - payout }
 
 def depNext (amt : Nat) (s : VaultAbsState) : VaultAbsState :=
   { s with
-    totalShares := (pvMintSharesNat amt s.totalShares s.vaultEquity).2,
-    vaultEquity := s.vaultEquity + amt,
+    totalShares := (pvMintSharesNat amt s.totalShares s.vaultNav).2,
+    vaultNav := s.vaultNav + amt,
     coalitionWealth := s.coalitionWealth - (amt : Int) }
 
 inductive VaultAbsStep (u : Nat) :
@@ -86,11 +86,11 @@ inductive VaultAbsStep (u : Nat) :
   | wd {s : VaultAbsState} (payout postUserShares : Nat) :
       0 < s.userPending → s.unlockSlot ≤ s.slot →
       s.userPending ≤ s.pendingShares → s.userPending ≤ s.userShares → s.userShares ≤ s.totalShares →
-      payout ≤ s.vaultEquity →
+      payout ≤ s.vaultNav →
       (s.userShares - s.userPending ≠ 0 → postUserShares = s.userShares - s.userPending) →
       VaultAbsStep u s (mkVaultAct u .withdrawPending) (wdNext payout postUserShares s)
   | dep {s : VaultAbsState} (actor amt : Nat) :
-      actor ≠ u → 0 < amt → s.vaultEquity + amt ≤ s.depositCap →
+      actor ≠ u → 0 < amt → s.vaultNav + amt ≤ s.depositCap →
       VaultAbsStep u s (mkVaultAct actor (.deposit amt)) (depNext amt s)
   | cancel {s : VaultAbsState} {actor : Nat} :
       actor ≠ u → s.pendingShares = 0 → s.slot + 1 < UInt64.size →
@@ -98,8 +98,9 @@ inductive VaultAbsStep (u : Nat) :
 
 def VaultAbsLts (u : Nat) : SealevelLts VaultAbsState Nat Nat VaultIx := ⟨VaultAbsStep u⟩
 
+/-- Deposit-cap invariant (`0 < depositCap` since `depositCap = 0` means unlimited in `PercolatorVault.lean:1309`). -/
 def VaultAbsInv (K : Nat) (s : VaultAbsState) : Prop :=
-  s.depositCap = K ∧ s.vaultEquity ≤ s.depositCap ∧ s.unlockSlot < UInt64.size ∧
+  0 < s.depositCap ∧ s.depositCap = K ∧ s.vaultNav ≤ s.depositCap ∧ s.unlockSlot < UInt64.size ∧
   (0 < s.userPending →
     s.userPending ≤ s.pendingShares ∧ s.userPending ≤ s.userShares ∧ s.userShares ≤ s.totalShares)
 
@@ -115,23 +116,23 @@ private theorem depNext_shares_ge {amt : Nat} {s : VaultAbsState}
 theorem vaultAbsInv_pres {u K : Nat} (s : VaultAbsState) (a : SealevelAction Nat Nat VaultIx)
     (s' : VaultAbsState) (hInv : VaultAbsInv K s) (hStep : (VaultAbsLts u).step s a s') :
     VaultAbsInv K s' := by
-  obtain ⟨hK, hEqCap, hUnl, hPend⟩ := hInv
+  obtain ⟨hPosCap, hK, hEqCap, hUnl, hPend⟩ := hInv
   cases hStep with
-  | adv => exact ⟨hK, hEqCap, hUnl, hPend⟩
+  | adv => exact ⟨hPosCap, hK, hEqCap, hUnl, hPend⟩
   | wd _ _ _ _ _ _ _ _ _ =>
-    exact ⟨hK, Nat.le_trans (Nat.sub_le _ _) hEqCap, by simp [wdNext], fun h => absurd h (by simp [wdNext])⟩
+    exact ⟨hPosCap, hK, Nat.le_trans (Nat.sub_le _ _) hEqCap, by simp [wdNext], fun h => absurd h (by simp [wdNext])⟩
   | dep _ _ _ _ hLe =>
-    exact ⟨hK, hLe, hUnl, fun hPos =>
+    exact ⟨hPosCap, hK, hLe, hUnl, fun hPos =>
       let ⟨h1, h2, h3⟩ := hPend hPos
       ⟨h1, h2, depNext_shares_ge h3⟩⟩
   | cancel _ hZ hC =>
-    refine ⟨hK, hEqCap, hC, fun hPos => ?_⟩
+    refine ⟨hPosCap, hK, hEqCap, hC, fun hPos => ?_⟩
     dsimp only at hPos
     have h1 := (hPend hPos).1
     omega
 
 def vaultMu (s : VaultAbsState) : Nat := if s.userPending = 0 then 0 else (s.unlockSlot - s.slot) + 1
-def vaultKappa (s : VaultAbsState) : Nat := s.depositCap - s.vaultEquity
+def vaultKappa (s : VaultAbsState) : Nat := s.depositCap - s.vaultNav
 
 def vaultHonestAct (u : Nat) (s : VaultAbsState) : SealevelAction Nat Nat VaultIx :=
   if s.slot < s.unlockSlot then mkVaultAct u .advanceSlot else mkVaultAct u .withdrawPending
@@ -182,7 +183,7 @@ theorem vault_pending_mustExit (u K : Nat) (s : VaultAbsState) (hInv : VaultAbsI
     MustExit (VaultAbsLts u) u vaultMu vaultKappa (vaultHonestAct u) (fun st => st.userPending = 0) s := by
   by_cases hEx : s.userPending = 0
   · exact .reached hEx
-  · obtain ⟨_, hEqCap, hUnl, hPend⟩ := hInv
+  · obtain ⟨_, _, hEqCap, hUnl, hPend⟩ := hInv
     have hPos : 0 < s.userPending := Nat.pos_of_ne_zero hEx
     obtain ⟨hP, hUs, hTot⟩ := hPend hPos
     by_cases hLt : s.slot < s.unlockSlot
@@ -249,14 +250,14 @@ theorem vault_bounded_sovereign_exit {u K J : Nat}
   mustExit_implies_just_liveness vaultAbsInv_pres
     (fun s hInv => by
       dsimp only [vaultKappa]
-      rw [hInv.1]
+      rw [hInv.2.1]
       exact Nat.sub_le _ _)
     (vault_pending_mustExit u K) tr act hJust hInv0
 
 theorem vault_econ_no_arbitrage {u : Nat} (s : VaultAbsState)
     (a : SealevelAction Nat Nat VaultIx) (s' : VaultAbsState)
     (hStep : (VaultAbsLts u).step s a s') :
-    NoArbitrageStep (fun st => st.coalitionWealth) (fun st => (st.vaultEquity : Int)) s s' := by
+    NoArbitrageStep (fun st => st.coalitionWealth) (fun st => (st.vaultNav : Int)) s s' := by
   cases hStep with
   | adv => simp [NoArbitrageStep]
   | wd payout _ _ _ _ _ _ hLe _ =>
@@ -273,7 +274,7 @@ theorem vault_n_step_no_arbitrage {u n : Nat}
     (tr : Nat → VaultAbsState) (act : Nat → SealevelAction Nat Nat VaultIx)
     (hTr : ValidTracePrefix (VaultAbsLts u) tr act n) :
     ((tr n).coalitionWealth - (tr 0).coalitionWealth) +
-      (((tr n).vaultEquity : Int) - ((tr 0).vaultEquity : Int)) ≤ 0 :=
+      (((tr n).vaultNav : Int) - ((tr 0).vaultNav : Int)) ≤ 0 :=
   econ_no_arbitrage_trace (Inv := fun _ => True) (fun _ _ _ _ _ => trivial)
     (fun s a s' _ h => vault_econ_no_arbitrage s a s' h) hTr trivial
 
