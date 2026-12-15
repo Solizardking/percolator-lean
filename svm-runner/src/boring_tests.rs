@@ -19424,12 +19424,13 @@ pub fn test_96_issue192_cap0_dust_clear_at_max_oi(elf: &[u8]) {
     assert_eq!(find_leg(&e, s_dust.pfl, mkt), (2, 2));
 
     // Neither mode=1 reduce-close nor mode=0 add/trade can rescue `s_dust` at `maxOi`.
-    send_err(
+    send_err_custom(
         &mut e.svm,
-        ix_trade(e.prog_id, e.dex, mkt, s_dust.pfl, s_dust.kp.pubkey(), ok_l.pfl, ok_l.kp.pubkey(), 1, 1),
+        ix_trade(e.prog_id, e.dex, mkt, ok_l.pfl, ok_l.kp.pubkey(), s_dust.pfl, s_dust.kp.pubkey(), 1, 1),
         &e.payer,
-        &[&e.payer, &s_dust.kp, &ok_l.kp],
-        "mode=1 reduce rejects cap-0 dust leg",
+        &[&e.payer, &ok_l.kp, &s_dust.kp],
+        103,
+        "mode=1 reduce rejects cap-0 dust leg with invalidParams(103)",
     );
     send_err(
         &mut e.svm,
