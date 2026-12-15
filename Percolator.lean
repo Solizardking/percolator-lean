@@ -648,4 +648,6 @@ import Percolator.Verify.AbstractSealevelLts
 import Percolator.Verify.AbstractJustMustExit
 import Percolator.Verify.AbstractReadySim
 import Percolator.Verify.AbstractEconPotential
+import Percolator.Verify.AbstractVaultSovereignModel
+import Percolator.Verify.AbstractVaultSovereignDispatch
 import Percolator.Verify.AbstractVaultSovereignExit

@@ -26,12 +26,22 @@ structure ReadySim {S_c S_a ActorId AccountId IxPayload : Type}
     ∃ sa', LtsStep Q.step sa a sa' ∧ R sc' sa'
   bwd_enabled : ∀ sc sa a, R sc sa → Honest a → Enabled Q sa a → Enabled P sc a
 
-/-- Existential Ready-Simulation refinement relation `P ⊑_RS Q`. -/
+/-- Non-vacuous Ready-Simulation refinement `P ⊑_RS[Honest] Q` with initial-state coverage:
+    every `InitP` state has a related `InitQ` state in `R` (ruling out `R := fun _ _ => False`). -/
 def RefinesRS {S_c S_a ActorId AccountId IxPayload : Type}
     (P : SealevelLts S_c ActorId AccountId IxPayload)
     (Q : SealevelLts S_a ActorId AccountId IxPayload)
-    (Honest : SealevelAction ActorId AccountId IxPayload → Prop) : Prop :=
-  ∃ R, ReadySim P Q Honest R
+    (Honest : SealevelAction ActorId AccountId IxPayload → Prop)
+    (InitP : S_c → Prop) (InitQ : S_a → Prop) : Prop :=
+  ∃ R, ReadySim P Q Honest R ∧ ∀ s, InitP s → ∃ t, InitQ t ∧ R s t
+
+/-- Pointed Ready-Simulation refinement from explicit initial states `(s₀, t₀)`. -/
+def RefinesRSAt {S_c S_a ActorId AccountId IxPayload : Type}
+    (P : SealevelLts S_c ActorId AccountId IxPayload)
+    (Q : SealevelLts S_a ActorId AccountId IxPayload)
+    (Honest : SealevelAction ActorId AccountId IxPayload → Prop)
+    (s₀ : S_c) (t₀ : S_a) : Prop :=
+  RefinesRS P Q Honest (fun s => s = s₀) (fun t => t = t₀)
 
 /-- Ready-Simulation is reflexive. -/
 theorem readySim_refl {S ActorId AccountId IxPayload : Type}
@@ -44,6 +54,13 @@ theorem readySim_refl {S ActorId AccountId IxPayload : Type}
   bwd_enabled := fun sc sa a hEq _ hEn => by
     subst hEq
     exact hEn
+
+/-- Pointed/covered `RefinesRS` is reflexive. -/
+theorem refinesRS_refl {S ActorId AccountId IxPayload : Type}
+    (P : SealevelLts S ActorId AccountId IxPayload)
+    (Honest : SealevelAction ActorId AccountId IxPayload → Prop) (Init : S → Prop) :
+    RefinesRS P P Honest Init Init :=
+  ⟨fun s₁ s₂ => s₁ = s₂, readySim_refl P Honest, fun s hs => ⟨s, hs, rfl⟩⟩
 
 /-- Ready-Simulation composes transitively (`P ⊑_RS Q → Q ⊑_RS T → P ⊑_RS T`). -/
 theorem readySim_trans {S₁ S₂ S₃ ActorId AccountId IxPayload : Type}
@@ -62,6 +79,22 @@ theorem readySim_trans {S₁ S₂ S₃ ActorId AccountId IxPayload : Type}
       exact ⟨s₃', hs₃', ⟨s₂', hr₁', hr₂'⟩⟩
   bwd_enabled := fun s₁ s₃ a ⟨s₂, hr₁, hr₂⟩ hHon hEnT =>
     h₁.bwd_enabled s₁ s₂ a hr₁ hHon (h₂.bwd_enabled s₂ s₃ a hr₂ hHon hEnT)
+
+/-- Covered `RefinesRS` composes transitively. -/
+theorem refinesRS_trans {S₁ S₂ S₃ ActorId AccountId IxPayload : Type}
+    {P : SealevelLts S₁ ActorId AccountId IxPayload}
+    {Q : SealevelLts S₂ ActorId AccountId IxPayload}
+    {T : SealevelLts S₃ ActorId AccountId IxPayload}
+    {Honest : SealevelAction ActorId AccountId IxPayload → Prop}
+    {InitP : S₁ → Prop} {InitQ : S₂ → Prop} {InitT : S₃ → Prop}
+    (h₁ : RefinesRS P Q Honest InitP InitQ) (h₂ : RefinesRS Q T Honest InitQ InitT) :
+    RefinesRS P T Honest InitP InitT := by
+  obtain ⟨R₁, hR₁, hCov₁⟩ := h₁
+  obtain ⟨R₂, hR₂, hCov₂⟩ := h₂
+  refine ⟨fun s₁ s₃ => ∃ s₂, R₁ s₁ s₂ ∧ R₂ s₂ s₃, readySim_trans hR₁ hR₂, fun s₁ hs₁ => ?_⟩
+  obtain ⟨s₂, hs₂, hr₁⟩ := hCov₁ s₁ hs₁
+  obtain ⟨s₃, hs₃, hr₂⟩ := hCov₂ s₂ hs₂
+  exact ⟨s₃, hs₃, ⟨s₂, hr₁, hr₂⟩⟩
 
 /-! ## 2. Parallel Composition & Congruence (`readySim_par_congr`) -/
 
@@ -111,18 +144,24 @@ theorem readySim_par_congr {S₁ S₂ T₁ T₂ ActorId AccountId IxPayload : Ty
     · obtain ⟨c₂', hC₂⟩ := h₂.bwd_enabled c₂ a₂ act hr₂ hHon ⟨a₂', hR⟩
       exact ⟨(c₁, c₂'), Or.inr ⟨hC₂, rfl⟩⟩
 
-/-- Existential wrapper for parallel composition congruence (`P₁ ⊑_RS Q₁ → P₂ ⊑_RS Q₂ → P₁ ∥ P₂ ⊑_RS Q₁ ∥ Q₂`). -/
+/-- Covered existential wrapper for parallel composition congruence. -/
 theorem refinesRS_par_congr {S₁ S₂ T₁ T₂ ActorId AccountId IxPayload : Type}
     {P₁ : SealevelLts S₁ ActorId AccountId IxPayload}
     {P₂ : SealevelLts S₂ ActorId AccountId IxPayload}
     {Q₁ : SealevelLts T₁ ActorId AccountId IxPayload}
     {Q₂ : SealevelLts T₂ ActorId AccountId IxPayload}
     {Honest : SealevelAction ActorId AccountId IxPayload → Prop}
-    (h₁ : RefinesRS P₁ Q₁ Honest) (h₂ : RefinesRS P₂ Q₂ Honest) :
-    RefinesRS (parLts P₁ P₂) (parLts Q₁ Q₂) Honest := by
-  obtain ⟨R₁, hR₁⟩ := h₁
-  obtain ⟨R₂, hR₂⟩ := h₂
-  exact ⟨parRel R₁ R₂, readySim_par_congr hR₁ hR₂⟩
+    {InitP₁ : S₁ → Prop} {InitQ₁ : T₁ → Prop}
+    {InitP₂ : S₂ → Prop} {InitQ₂ : T₂ → Prop}
+    (h₁ : RefinesRS P₁ Q₁ Honest InitP₁ InitQ₁) (h₂ : RefinesRS P₂ Q₂ Honest InitP₂ InitQ₂) :
+    RefinesRS (parLts P₁ P₂) (parLts Q₁ Q₂) Honest
+      (fun s => InitP₁ s.1 ∧ InitP₂ s.2) (fun t => InitQ₁ t.1 ∧ InitQ₂ t.2) := by
+  obtain ⟨R₁, hR₁, hCov₁⟩ := h₁
+  obtain ⟨R₂, hR₂, hCov₂⟩ := h₂
+  refine ⟨parRel R₁ R₂, readySim_par_congr hR₁ hR₂, fun ⟨s₁, s₂⟩ ⟨hs₁, hs₂⟩ => ?_⟩
+  obtain ⟨t₁, ht₁, hr₁⟩ := hCov₁ s₁ hs₁
+  obtain ⟨t₂, ht₂, hr₂⟩ := hCov₂ s₂ hs₂
+  exact ⟨(t₁, t₂), ⟨ht₁, ht₂⟩, hr₁, hr₂⟩
 
 /-! ## 3. Reflection of `MustExit` & Bounded Sovereign Exit -/
 
@@ -211,12 +250,34 @@ private def simLts : SealevelLts Bool Nat Nat Nat where
 private def witnessAct : SealevelAction Nat Nat Nat :=
   { actor := 1, reads := [], writes := [0], cost := 0, deltaVal := fun _ => 0, payload := 1 }
 
-/-- Concrete `decide +kernel` non-vacuity witness for `Enabled` under `parLts`. -/
+/-- Concrete non-vacuity witness for `Enabled` under `parLts` and pointed `RefinesRSAt`. -/
 theorem parLts_enabled_witness :
     simLts.step false witnessAct true ∧
     (parLts simLts simLts).step (false, false) witnessAct (true, false) := by
   dsimp only [simLts, parLts, witnessAct]
   decide +kernel
+
+/-- Pointed parallel composition congruence. -/
+theorem refinesRS_par_congr_at {S₁ S₂ T₁ T₂ ActorId AccountId IxPayload : Type}
+    {P₁ : SealevelLts S₁ ActorId AccountId IxPayload}
+    {P₂ : SealevelLts S₂ ActorId AccountId IxPayload}
+    {Q₁ : SealevelLts T₁ ActorId AccountId IxPayload}
+    {Q₂ : SealevelLts T₂ ActorId AccountId IxPayload}
+    {Honest : SealevelAction ActorId AccountId IxPayload → Prop}
+    {s₁ : S₁} {t₁ : T₁} {s₂ : S₂} {t₂ : T₂}
+    (h₁ : RefinesRSAt P₁ Q₁ Honest s₁ t₁) (h₂ : RefinesRSAt P₂ Q₂ Honest s₂ t₂) :
+    RefinesRSAt (parLts P₁ P₂) (parLts Q₁ Q₂) Honest (s₁, s₂) (t₁, t₂) := by
+  obtain ⟨R₁, hR₁, hCov₁⟩ := h₁
+  obtain ⟨R₂, hR₂, hCov₂⟩ := h₂
+  refine ⟨parRel R₁ R₂, readySim_par_congr hR₁ hR₂, fun ⟨x₁, x₂⟩ hx => ?_⟩
+  obtain ⟨y₁, hy₁, hr₁⟩ := hCov₁ x₁ (congrArg Prod.fst hx)
+  obtain ⟨y₂, hy₂, hr₂⟩ := hCov₂ x₂ (congrArg Prod.snd hx)
+  exact ⟨(y₁, y₂), Prod.ext hy₁ hy₂, hr₁, hr₂⟩
+
+theorem simLts_refinesRS_witness :
+    RefinesRSAt (parLts simLts simLts) (parLts simLts simLts)
+      (fun a => a.actor = 1) (false, false) (false, false) :=
+  refinesRS_par_congr_at (refinesRS_refl simLts _ _) (refinesRS_refl simLts _ _)
 
 end Percolator.Verify.AbstractReadySim
 

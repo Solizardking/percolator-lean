@@ -1,292 +1,293 @@
-import Percolator.Verify.AbstractReadySim
-import Percolator.Verify.AbstractEconPotential
+import Percolator.Verify.AbstractVaultSovereignDispatch
 import Percolator.Verify.AbstractVaultCancelPendingGuard
-
 /-!
 Concrete `PercolatorVault` instantiation of the #191 framework:
-1. `MustExit` + `mustExit_implies_just_liveness` for a pending vault LP withdrawer, with Op 8
-   (`CancelVaultAmmExit`) blocked by `totalPendingShares > 0` (`VErr.withdrawAlreadyPending`).
-2. `ReadySim` between `VaultConcLts` (wrapping `PercolatorVault.dispatch` Op 8) and `VaultAbsLts`,
-   reflecting `MustExit` down to concrete `SvmState` states via `readySim_reflects_mustExit`.
-3. `EconPotential` (`NoArbitrageStep` + `econ_no_arbitrage_trace`) on deposit/withdraw conservation.
-4. Concrete `decide +kernel` non-vacuity witness using `op8State`.
+- Zero ghost booleans (`absOfConc` reads all vault/receipt state directly from `SvmState` memory)
+- Backs BOTH Op 8 (`CancelVaultAmmExit`) and Op 3 (`WithdrawVault`) by real `PercolatorVault.dispatch`
+- Non-vacuous `RefinesRS`/`RefinesRSAt` + bounded sovereign exit reflected to `SvmState` + `decide +kernel`
 -/
-
 namespace Percolator.Verify.AbstractVaultSovereignExit
-
-open LeanSVM LeanSVM.AccountView LeanSVM.Verify Percolator Percolator.PercolatorVault
-open Percolator.OracleAmmMatcher Percolator.Verify.AbstractSealevelLts
-open Percolator.Verify.AbstractJustMustExit Percolator.Verify.AbstractReadySim
-open Percolator.Verify.AbstractEconPotential
-open Percolator.Verify.AbstractVaultCancelUnlockedGuard
-open Percolator.Verify.AbstractVaultCancelPendingGuard
-
--- Account lock indices: 0 = ammCtx, 1 = receipt, 2 = pool, 3 = clock
-inductive VaultIx where | advanceSlot | withdrawPending | deposit (amount : Nat) | cancelAmmExit
-  deriving DecidableEq
-def vaultReads : VaultIx → List Nat
-  | .advanceSlot => [3] | .withdrawPending => [0, 1] | .deposit _ => [2] | .cancelAmmExit => [2]
-def vaultWrites : VaultIx → List Nat
-  | .advanceSlot => [3] | .withdrawPending => [1] | .deposit _ => [2] | .cancelAmmExit => [0]
-
-structure VaultAbsState where
-  slot : Nat
-  totalShares : Nat
-  pendingShares : Nat
-  userShares : Nat
-  userPending : Nat
-  unlockSlot : Nat
-  vaultEquity : Nat
-  coalitionWealth : Int
-  exited : Bool
-
-def mkVaultAct (actor : Nat) (ix : VaultIx) : SealevelAction Nat Nat VaultIx :=
-  { actor := actor, reads := vaultReads ix, writes := vaultWrites ix,
-    cost := 0, deltaVal := fun _ => 0, payload := ix }
-def wdNext (s : VaultAbsState) : VaultAbsState :=
-  { s with
-    totalShares := s.totalShares - s.userPending, pendingShares := s.pendingShares - s.userPending,
-    userShares := s.userShares - s.userPending, userPending := 0,
-    vaultEquity := s.vaultEquity - pvWithdrawPayoutNat s.userPending s.totalShares s.vaultEquity,
-    exited := true }
-def depNext (amt : Nat) (s : VaultAbsState) : VaultAbsState :=
-  { s with
-    totalShares := (pvMintSharesNat amt s.totalShares s.vaultEquity).2,
-    vaultEquity := s.vaultEquity + amt, coalitionWealth := s.coalitionWealth - (amt : Int) }
-
-inductive VaultAbsStep (u : Nat) :
-    VaultAbsState → SealevelAction Nat Nat VaultIx → VaultAbsState → Prop where
-  | adv {s : VaultAbsState} {actor : Nat} : s.slot + 1 < UInt64.size →
-      VaultAbsStep u s (mkVaultAct actor .advanceSlot) { s with slot := s.slot + 1 }
-  | wd {s : VaultAbsState} : ¬ s.exited → s.unlockSlot ≤ s.slot → 0 < s.userPending →
-      s.userPending ≤ s.pendingShares → s.userPending ≤ s.userShares → s.userShares ≤ s.totalShares →
-      VaultAbsStep u s (mkVaultAct u .withdrawPending) (wdNext s)
-  | dep {s : VaultAbsState} (actor amt : Nat) : actor ≠ u →
-      VaultAbsStep u s (mkVaultAct actor (.deposit amt)) (depNext amt s)
-  | cancel {s : VaultAbsState} {actor : Nat} : actor ≠ u → s.pendingShares = 0 →
-      s.slot + 1 < UInt64.size →
-      VaultAbsStep u s (mkVaultAct actor .cancelAmmExit) { s with unlockSlot := s.slot + 1 }
-
-def VaultAbsLts (u : Nat) : SealevelLts VaultAbsState Nat Nat VaultIx := ⟨VaultAbsStep u⟩
-def VaultAbsInv (s : VaultAbsState) : Prop :=
-  s.unlockSlot < UInt64.size ∧ (¬ s.exited → 0 < s.userPending ∧
-    s.userPending ≤ s.pendingShares ∧ s.userPending ≤ s.userShares ∧ s.userShares ≤ s.totalShares)
-
-private theorem depNext_shares_ge {amt : Nat} {s : VaultAbsState}
-    (h : s.userShares ≤ s.totalShares) : s.userShares ≤ (depNext amt s).totalShares := by
-  dsimp only [depNext, pvMintSharesNat]
-  split
-  · omega
-  · split
-    · exact h
-    · exact Nat.le_trans h (Nat.le_add_right _ _)
-
-theorem vaultAbsInv_pres {u : Nat} (s : VaultAbsState) (a : SealevelAction Nat Nat VaultIx)
-    (s' : VaultAbsState) (hInv : VaultAbsInv s) (hStep : (VaultAbsLts u).step s a s') :
-    VaultAbsInv s' := by
-  cases hStep with
-  | adv => exact hInv
-  | wd => exact ⟨hInv.1, fun h => by simp [wdNext] at h⟩
-  | dep => exact ⟨hInv.1, fun hN => let ⟨h1, h2, h3, h4⟩ := hInv.2 hN
-      ⟨h1, h2, h3, depNext_shares_ge h4⟩⟩
-  | cancel _ hZ hC =>
-    refine ⟨hC, fun hN => absurd hZ ?_⟩
-    have h1 := (hInv.2 hN).1
-    have h2 := (hInv.2 hN).2.1
-    omega
-
-def vaultMu (s : VaultAbsState) : Nat := if s.exited then 0 else (s.unlockSlot - s.slot) + 1
-def vaultKappa (_ : VaultAbsState) : Nat := 0
-def vaultHonestAct (u : Nat) (s : VaultAbsState) : SealevelAction Nat Nat VaultIx :=
-  if s.slot < s.unlockSlot then mkVaultAct u .advanceSlot else mkVaultAct u .withdrawPending
-
-theorem vault_pending_mustExit (u : Nat) (s : VaultAbsState) (hInv : VaultAbsInv s) :
-    MustExit (VaultAbsLts u) u vaultMu vaultKappa (vaultHonestAct u) (fun st => st.exited = true) s := by
-  by_cases hEx : s.exited = true
-  · exact .reached hEx
-  · obtain ⟨hPos, hPend, hUs, hTot⟩ := hInv.2 hEx
-    have hCap := hInv.1
-    by_cases hLt : s.slot < s.unlockSlot
-    · have hAct : vaultHonestAct u s = mkVaultAct u .advanceSlot := by simp [vaultHonestAct, hLt]
-      have hNxt : s.slot + 1 < UInt64.size := by omega
-      refine .step hEx (by simp [hAct, mkVaultAct])
-        ⟨{ s with slot := s.slot + 1 }, hAct ▸ VaultAbsStep.adv hNxt⟩
-        (fun s_u hSu => by rw [hAct] at hSu
-                           cases hSu
-                           simp [vaultMu, hEx, show s.unlockSlot - (s.slot + 1) < s.unlockSlot - s.slot by omega]) ?_
-      intro a_E s_E hStepE
-      rw [hAct]
-      cases hStepE with
-      | adv =>
-        exact ⟨fun hN => absurd (by simp [Interferes, mkVaultAct, vaultReads, vaultWrites, DisjointLocks]) hN,
-          fun _ => Or.inl (by simp [vaultMu, hEx, show s.unlockSlot - (s.slot + 1) < s.unlockSlot - s.slot by omega])⟩
-      | wd _ hGe => exact absurd hGe (by omega)
-      | dep _ amt _ =>
-        exact ⟨fun _ => ⟨⟨{ depNext amt s with slot := s.slot + 1 }, VaultAbsStep.adv hNxt⟩,
-          Nat.le_refl _, Nat.le_refl _, by simp [vaultHonestAct, depNext, hLt]⟩,
-          fun hI => absurd hI (by simp [Interferes, mkVaultAct, vaultReads, vaultWrites, DisjointLocks])⟩
-      | cancel _ hZ => exact absurd hZ (by omega)
-    · have hAct : vaultHonestAct u s = mkVaultAct u .withdrawPending := by simp [vaultHonestAct, hLt]
-      have hGe : s.unlockSlot ≤ s.slot := by omega
-      refine .step hEx (by simp [hAct, mkVaultAct])
-        ⟨wdNext s, hAct ▸ VaultAbsStep.wd hEx hGe hPos hPend hUs hTot⟩
-        (fun s_u hSu => by rw [hAct] at hSu
-                           cases hSu
-                           simp [vaultMu, wdNext, hEx]) ?_
-      intro a_E s_E hStepE
-      rw [hAct]
-      cases hStepE with
-      | adv =>
-        have hLt' : ¬ (s.slot + 1 < s.unlockSlot) := by omega
-        exact ⟨fun _ => ⟨⟨wdNext { s with slot := s.slot + 1 },
-            VaultAbsStep.wd hEx (show s.unlockSlot ≤ s.slot + 1 by omega) hPos hPend hUs hTot⟩,
-          by simp only [vaultMu, hEx, Bool.false_eq_true, ↓reduceIte]
-             change s.unlockSlot - (s.slot + 1) + 1 ≤ s.unlockSlot - s.slot + 1
-             omega,
-          Nat.le_refl _, by rw [vaultHonestAct, ite_eq_right hLt']⟩,
-          fun hI => absurd hI (by simp [Interferes, mkVaultAct, vaultReads, vaultWrites, DisjointLocks])⟩
-      | wd =>
-        exact ⟨fun hN => absurd (by simp [Interferes, mkVaultAct, vaultReads, vaultWrites, DisjointLocks]) hN,
-          fun _ => Or.inl (by simp [vaultMu, wdNext, hEx])⟩
-      | dep _ amt _ =>
-        exact ⟨fun _ => ⟨⟨wdNext (depNext amt s),
-            VaultAbsStep.wd hEx hGe hPos hPend hUs (depNext_shares_ge hTot)⟩,
-          Nat.le_refl _, Nat.le_refl _, by simp [vaultHonestAct, depNext, hLt]⟩,
-          fun hI => absurd hI (by simp [Interferes, mkVaultAct, vaultReads, vaultWrites, DisjointLocks])⟩
-      | cancel _ hZ => exact absurd hZ (by omega)
-
-theorem vault_bounded_sovereign_exit {u J : Nat}
-    (tr : Nat → VaultAbsState) (act : Nat → SealevelAction Nat Nat VaultIx)
-    (hJust : VanGlabbeekJust (VaultAbsLts u) u vaultMu (fun st => st.exited = true) J tr act)
-    (hInv0 : VaultAbsInv (tr 0)) :
-    ∃ k, k ≤ exitBound J 0 (vaultMu (tr 0)) 0 ∧ (tr k).exited = true :=
-  mustExit_implies_just_liveness vaultAbsInv_pres (fun _ _ => Nat.le_refl 0)
-    (vault_pending_mustExit u) tr act hJust hInv0
-structure VaultConcState where
+open LeanSVM LeanSVM.AccountView LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.PercolatorVault
+open Percolator.OracleAmmMatcher Percolator.Verify.AbstractSealevelLts Percolator.Verify.AbstractJustMustExit
+open Percolator.Verify.AbstractReadySim Percolator.Verify.AbstractEconPotential
+open Percolator.Verify.AbstractVaultCancelUnlockedGuard Percolator.Verify.AbstractVaultCancelPendingGuard
+open Percolator.Verify.TypedVaultWithdrawExists Percolator.Verify.TypedVaultWithdrawCpi
+open Percolator.Verify.TypedVaultWithdrawFinal Percolator.Verify.TypedVaultWithdrawFull
+open Percolator.Verify.AbstractInsAndVaultDelayedExit Percolator.Verify.AbstractVaultSovereignModel
+open Percolator.Verify.AbstractVaultSovereignDispatch
+structure VaultConcRaw where
   svm : SvmState
-  input : Ptr
-  n : UInt64
-  ix : LeanSVM.ByteSlice
-  progId : Ptr
-  vault : AccountView
-  vaultPfl : AccountView
-  vaultAuthPda : AccountView
-  matcherProg : AccountView
-  ammCtx : AccountView
-  abs : VaultAbsState
-def ConcOp8Valid (c : VaultConcState) : Prop :=
-  Input.parseIxOnly c.input c.svm = .ok (c.n, c.vault, c.ix, c.progId) c.svm ∧
-  1 ≤ c.ix.len.toNat ∧ c.svm.readU8 c.ix.ptr = 8 ∧
-  AccountView.nextCursor c.vault c.svm = .ok c.vaultPfl c.svm ∧
-  AccountView.nextCursor c.vaultPfl c.svm = .ok c.vaultAuthPda c.svm ∧
-  AccountView.nextCursor c.vaultAuthPda c.svm = .ok c.matcherProg c.svm ∧
-  AccountView.nextCursor c.matcherProg c.svm = .ok c.ammCtx c.svm ∧
-  Op8ValidAccounts c.n c.svm c.vault c.vaultPfl c.vaultAuthPda c.matcherProg c.ammCtx c.progId ∧
-  (c.svm.readU64 (dataPtr c.vault + PvOff.totalPendingShares)).toNat = c.abs.pendingShares
-def absOfConc (c : VaultConcState) : VaultAbsState := { c.abs with slot := c.svm.slot.toNat }
-def withAbsConc (c : VaultConcState) (s : VaultAbsState) : VaultConcState :=
-  { c with svm := { c.svm with slot := UInt64.ofNat s.slot }, abs := s }
-inductive VaultConcStep (u : Nat) :
-    VaultConcState → SealevelAction Nat Nat VaultIx → VaultConcState → Prop where
-  | adv {c : VaultConcState} {actor : Nat} : c.svm.slot.toNat + 1 < UInt64.size →
-      VaultConcStep u c (mkVaultAct actor .advanceSlot)
-        (withAbsConc c { absOfConc c with slot := c.svm.slot.toNat + 1 })
-  | wd {c : VaultConcState} :
-      VaultAbsStep u (absOfConc c) (mkVaultAct u .withdrawPending) (wdNext (absOfConc c)) →
-      VaultConcStep u c (mkVaultAct u .withdrawPending) (withAbsConc c (wdNext (absOfConc c)))
-  | dep {c : VaultConcState} {actor amt : Nat} : actor ≠ u →
-      VaultConcStep u c (mkVaultAct actor (.deposit amt)) (withAbsConc c (depNext amt (absOfConc c)))
-  | cancel {c c' : VaultConcState} {actor : Nat} : actor ≠ u → ConcOp8Valid c →
-      PercolatorVault.dispatch c.input c.svm = .ok () c'.svm → c.svm.slot.toNat + 1 < UInt64.size →
-      absOfConc c' = { absOfConc c with unlockSlot := c.svm.slot.toNat + 1 } →
-      VaultConcStep u c (mkVaultAct actor .cancelAmmExit) c'
-def VaultConcLts (u : Nat) : SealevelLts VaultConcState Nat Nat VaultIx := ⟨VaultConcStep u⟩
-private theorem op8_ok_implies_zero_pending {c : VaultConcState} {s' : SvmState}
-    (hVal : ConcOp8Valid c) (hDisp : PercolatorVault.dispatch c.input c.svm = .ok () s') :
-    c.abs.pendingShares = 0 := by
-  by_cases hZ : c.abs.pendingShares = 0
+  coalitionWealth : Int
+  op8Input : Ptr
+  op8N : UInt64
+  op8Ix : LeanSVM.ByteSlice
+  op8ProgId : Ptr
+  op8Vault : AccountView
+  op8VaultPfl : AccountView
+  op8VaultAuthPda : AccountView
+  op8MatcherProg : AccountView
+  op8AmmCtx : AccountView
+  wdInput : Ptr
+  wdAccs : Accs
+  wdIx : LeanSVM.ByteSlice
+  wdProgId : Ptr
+def ConcOp8Valid (c : VaultConcRaw) : Prop :=
+  Input.parseIxOnly c.op8Input c.svm = .ok (c.op8N, c.op8Vault, c.op8Ix, c.op8ProgId) c.svm ∧
+  1 ≤ c.op8Ix.len.toNat ∧ c.svm.readU8 c.op8Ix.ptr = 8 ∧
+  AccountView.nextCursor c.op8Vault c.svm = .ok c.op8VaultPfl c.svm ∧
+  AccountView.nextCursor c.op8VaultPfl c.svm = .ok c.op8VaultAuthPda c.svm ∧
+  AccountView.nextCursor c.op8VaultAuthPda c.svm = .ok c.op8MatcherProg c.svm ∧
+  AccountView.nextCursor c.op8MatcherProg c.svm = .ok c.op8AmmCtx c.svm ∧
+  Op8ValidAccounts c.op8N c.svm c.op8Vault c.op8VaultPfl c.op8VaultAuthPda c.op8MatcherProg c.op8AmmCtx
+    c.op8ProgId ∧ c.op8Vault = c.wdAccs.vault
+structure ConcOp3Base (c : VaultConcRaw) : Prop where
+  delay : c.svm.readU64 (dataPtr c.wdAccs.vault + PvOff.withdrawDelaySlots) > 0
+  pending : c.svm.readU64 (dataPtr c.wdAccs.receipt + PvRecOff.pendingWithdrawShares) > 0
+  burnEq : c.svm.readU64 (c.wdIx.ptr + 1) = c.svm.readU64 (dataPtr c.wdAccs.receipt + PvRecOff.pendingWithdrawShares)
+  opcode : c.svm.readU8 c.wdIx.ptr = 3
+  hdr : Hdr c.wdInput c.wdAccs c.wdIx c.wdProgId c.svm
+  room : StackRoom c.svm 2000
+  align : c.svm.stackSp.toNat % 8 = 0
+  lay : Lay c.wdAccs c.wdIx
+  fitU : (c.svm.readU64 (dataPtr c.wdAccs.receipt + PvRecOff.lastDepositSlot)).toNat +
+    (c.svm.readU64 (dataPtr c.wdAccs.vault + PvOff.lockupSlots)).toNat < 2 ^ 64
+  lockAtUnl : c.svm.readU64 (dataPtr c.wdAccs.receipt + PvRecOff.lastDepositSlot) +
+    c.svm.readU64 (dataPtr c.wdAccs.vault + PvOff.lockupSlots) ≤
+    c.svm.readU64 (dataPtr c.wdAccs.receipt + PvRecOff.withdrawUnlockSlot)
+  preAtUnl : c.svm.readU64 (dataPtr c.wdAccs.vaultPfl + PflOff.totalIm) = 0 ∨
+    c.svm.readU64 (dataPtr c.wdAccs.receipt + PvRecOff.lastDepositSlot) <
+      c.svm.readU64 (dataPtr c.wdAccs.receipt + PvRecOff.withdrawUnlockSlot)
+  pend : (c.svm.readU64 (dataPtr c.wdAccs.receipt + PvRecOff.pendingWithdrawShares)).toNat ≤
+    (c.svm.readU64 (dataPtr c.wdAccs.vault + PvOff.totalPendingShares)).toNat
+  fresh : FreshHyp c.wdAccs c.svm
+  burn : B1HypFull c.wdAccs c.wdIx c.svm
+  balances : BalHyps c.wdAccs
+  payment : 0 < (payoutOfFull c.wdAccs c.wdIx c.svm).toNat → PayHypsTrail c.wdAccs [] c.svm
+  core : 0 < (payoutOfFull c.wdAccs c.wdIx c.svm).toNat →
+    FlatPaymentHyps c.wdAccs (payoutOfFull c.wdAccs c.wdIx c.svm) c.svm
+def absOfConc (c : VaultConcRaw) : VaultAbsState where
+  slot := c.svm.slot.toNat
+  totalShares := (c.svm.readU64 (dataPtr c.wdAccs.vault + PvOff.totalShares)).toNat
+  pendingShares := (c.svm.readU64 (dataPtr c.wdAccs.vault + PvOff.totalPendingShares)).toNat
+  userShares := (c.svm.readU64 (dataPtr c.wdAccs.receipt + PvRecOff.shares)).toNat
+  userPending := (c.svm.readU64 (dataPtr c.wdAccs.receipt + PvRecOff.pendingWithdrawShares)).toNat
+  unlockSlot := (c.svm.readU64 (dataPtr c.wdAccs.receipt + PvRecOff.withdrawUnlockSlot)).toNat
+  depositCap := (c.svm.readU64 (dataPtr c.wdAccs.vault + PvOff.depositCap)).toNat
+  vaultEquity := (splBalance c.svm c.wdAccs.dexVault).toNat
+  coalitionWealth := c.coalitionWealth
+def VaultConcInv (K : Nat) (c : VaultConcRaw) : Prop :=
+  VaultAbsInv K (absOfConc c) ∧ (0 < (absOfConc c).userPending → ConcOp8Valid c ∧ ConcOp3Base c)
+structure VaultConcState (K : Nat) where
+  raw : VaultConcRaw
+  inv : VaultConcInv K raw
+private theorem op8_withSlot {c : VaultConcRaw} (sl : UInt64) (h : ConcOp8Valid c) :
+    ConcOp8Valid { c with svm := { c.svm with slot := sl } } :=
+  ⟨parseIxOnly_withSlot sl h.1, h.2.1, h.2.2.1, nextCursor_withSlot _ _ _ sl h.2.2.2.1,
+    nextCursor_withSlot _ _ _ sl h.2.2.2.2.1, nextCursor_withSlot _ _ _ sl h.2.2.2.2.2.1,
+    nextCursor_withSlot _ _ _ sl h.2.2.2.2.2.2.1, h.2.2.2.2.2.2.2⟩
+private theorem op3_withSlot {c : VaultConcRaw} (sl : UInt64) (h : ConcOp3Base c) :
+    ConcOp3Base { c with svm := { c.svm with slot := sl } } :=
+  let hd := h.hdr
+  let hdr' : Hdr c.wdInput c.wdAccs c.wdIx c.wdProgId { c.svm with slot := sl } :=
+    ⟨parseIxOnly_withSlot sl hd.hp, nextCursor_withSlot _ _ _ sl hd.c1, nextCursor_withSlot _ _ _ sl hd.c2,
+      nextCursor_withSlot _ _ _ sl hd.c3, nextCursor_withSlot _ _ _ sl hd.c4, nextCursor_withSlot _ _ _ sl hd.c5,
+      nextCursor_withSlot _ _ _ sl hd.c6, nextCursor_withSlot _ _ _ sl hd.c7, nextCursor_withSlot _ _ _ sl hd.c8,
+      nextCursor_withSlot _ _ _ sl hd.c9, nextCursor_withSlot _ _ _ sl hd.c10, hd.g0, hd.g1, hd.g2, hd.g3, hd.g4,
+      hd.g5, hd.g6, hd.g7, hd.g8, hd.g9, hd.g10, hd.g11, hd.g12, hd.g13, hd.g14, hd.g15, hd.g16, hd.g17, hd.g18,
+      hd.g19, hd.g20, hd.g21, hd.g22, hd.g23, hd.g24, hd.g25, hd.g26, hd.g27⟩
+  let pay' : 0 < (payoutOfFull c.wdAccs c.wdIx c.svm).toNat →
+      PayHypsTrail c.wdAccs [] { c.svm with slot := sl } := fun hP =>
+    let p := h.payment hP
+    ⟨p.hlen, p.mem, fun x hx => p.slots x hx, ⟨p.mems.nodup, p.mems.wDex, p.mems.wPfl, p.mems.wDest, p.mems.wDexV,
+      p.mems.hnd, p.mems.hc, p.mems.pdaEq, p.mems.offCurve, p.mems.link, ⟨p.mems.geom.span, p.mems.geom.lenMax,
+      p.mems.geom.pFit, p.mems.geom.dFit, p.mems.geom.vFit⟩⟩, p.callerLen, p.noBase, p.avW, p.avF⟩
+  let core' : 0 < (payoutOfFull c.wdAccs c.wdIx c.svm).toNat →
+      FlatPaymentHyps c.wdAccs (payoutOfFull c.wdAccs c.wdIx c.svm) { c.svm with slot := sl } := fun hP =>
+    let fp := h.core hP
+    let cp := fp.core
+    ⟨fp.clear, fp.percMem, fp.room, fp.handler, ⟨cp.txAlloc, cp.mems, cp.nodup, cp.lens, cp.slotsDisj,
+      cp.dexOwn, cp.dexLen, cp.dexMagic, cp.dexMint, cp.dexVault, cp.mktOwn, cp.mktLen, cp.mktMagic, cp.mktDex,
+      cp.authEq, cp.amtPos, cp.capGe, cp.totGe, cp.flat, cp.imZero, cp.lockedZero, cp.vBalGe, cp.tokId, cp.vaultSz,
+      cp.mintSz, cp.destSz, cp.vaultOwn, cp.mintOwn, cp.destOwn, cp.mintInit, cp.mintDec, cp.vaultInit, cp.destInit,
+      cp.vaultMint, cp.destMint, cp.vaultNN, cp.destNN, cp.vaultAuth, cp.noDel, cp.debit, cp.credit, cp.pda,
+      cp.offCurve⟩⟩
+  ⟨h.delay, h.pending, h.burnEq, h.opcode, hdr', h.room, h.align, h.lay, h.fitU, h.lockAtUnl, h.preAtUnl, h.pend,
+    ⟨h.fresh.k1, h.fresh.k2, h.fresh.k3, h.fresh.k4, h.fresh.flat, h.fresh.inact⟩,
+    ⟨h.burn.hb, h.burn.fitL, h.burn.fit⟩, h.balances, pay', core'⟩
+private def advRaw (c : VaultConcRaw) : VaultConcRaw := { c with svm := { c.svm with slot := c.svm.slot + 1 } }
+private theorem adv_preserves_inv {K : Nat} {c : VaultConcRaw} (hInv : VaultConcInv K c)
+    (hCap : c.svm.slot.toNat + 1 < UInt64.size) : VaultConcInv K (advRaw c) := by
+  have hSlot : (c.svm.slot + 1).toNat = c.svm.slot.toNat + 1 := by
+    rw [UInt64.toNat_add, show (1 : UInt64).toNat = 1 from rfl, Nat.mod_eq_of_lt hCap]
+  have hAbs : absOfConc (advRaw c) = { absOfConc c with slot := (absOfConc c).slot + 1 } :=
+    congrArg (fun x => { absOfConc c with slot := x }) hSlot
+  refine ⟨hAbs ▸ vaultAbsInv_pres (u := 0) (absOfConc c) (mkVaultAct 0 .advanceSlot) _ hInv.1
+    (VaultAbsStep.adv (u := 0) hCap), fun hPos =>
+      ⟨op8_withSlot _ (hInv.2 (by simpa [hAbs] using hPos)).1,
+        op3_withSlot _ (hInv.2 (by simpa [hAbs] using hPos)).2⟩⟩
+private theorem delayedHypsOfBase {c : VaultConcRaw} (h : ConcOp3Base c)
+    (hMat : (absOfConc c).unlockSlot ≤ (absOfConc c).slot) :
+    DelayedFlatHyps c.wdInput c.wdAccs c.wdIx c.wdProgId c.svm :=
+  have hM : c.svm.readU64 (dataPtr c.wdAccs.receipt + PvRecOff.withdrawUnlockSlot) ≤ c.svm.slot :=
+    UInt64.le_iff_toNat_le.mpr hMat
+  have hL : c.svm.readU64 (dataPtr c.wdAccs.receipt + PvRecOff.lastDepositSlot) +
+      c.svm.readU64 (dataPtr c.wdAccs.vault + PvOff.lockupSlots) ≤ c.svm.slot := UInt64.le_trans h.lockAtUnl hM
+  have hNav : NavHyp c.wdAccs c.wdIx c.svm.slot c.svm :=
+    ⟨h.fitU, decide_eq_true hL, h.preAtUnl.elim (fun hZ => by simp [hZ]) (fun hLt => by
+      simp [UInt64.lt_of_lt_of_le hLt hM]), by simp [h.burnEq, h.pend]⟩
+  ⟨h.delay, h.pending, h.burnEq ▸ UInt64.le_refl _, hM, h.hdr, h.room, h.align, h.lay, hNav,
+    h.fresh, h.burn, h.balances, h.payment, h.core⟩
+inductive VaultConcStep (K u : Nat) :
+    VaultConcState K → SealevelAction Nat Nat VaultIx → VaultConcState K → Prop where
+  | adv {c : VaultConcState K} {actor : Nat} (hCap : c.raw.svm.slot.toNat + 1 < UInt64.size) :
+      VaultConcStep K u c (mkVaultAct actor .advanceSlot) ⟨advRaw c.raw, adv_preserves_inv c.inv hCap⟩
+  | wd {c c' : VaultConcState K} :
+      0 < (absOfConc c.raw).userPending → (absOfConc c.raw).unlockSlot ≤ (absOfConc c.raw).slot →
+      PercolatorVault.dispatch c.raw.wdInput c.raw.svm = .ok () c'.raw.svm →
+      c'.raw.svm.slot = c.raw.svm.slot → c'.raw.coalitionWealth = c.raw.coalitionWealth →
+      c'.raw.wdAccs = c.raw.wdAccs →
+      absOfConc c'.raw = wdNext (payoutOfFull c.raw.wdAccs c.raw.wdIx c.raw.svm).toNat
+        (absOfConc c'.raw).userShares (absOfConc c.raw) →
+      VaultConcStep K u c (mkVaultAct u .withdrawPending) c'
+  | dep {c c' : VaultConcState K} {actor amt : Nat} :
+      actor ≠ u → 0 < amt → (absOfConc c.raw).vaultEquity + amt ≤ (absOfConc c.raw).depositCap →
+      c'.raw.svm.slot = c.raw.svm.slot → c'.raw.coalitionWealth = c.raw.coalitionWealth - (amt : Int) →
+      absOfConc c'.raw = depNext amt (absOfConc c.raw) → VaultConcStep K u c (mkVaultAct actor (.deposit amt)) c'
+  | cancel {c c' : VaultConcState K} {actor : Nat} :
+      actor ≠ u → ConcOp8Valid c.raw → PercolatorVault.dispatch c.raw.op8Input c.raw.svm = .ok () c'.raw.svm →
+      c.raw.svm.slot.toNat + 1 < UInt64.size →
+      absOfConc c'.raw = { absOfConc c.raw with unlockSlot := c.raw.svm.slot.toNat + 1 } →
+      VaultConcStep K u c (mkVaultAct actor .cancelAmmExit) c'
+def VaultConcLts (K u : Nat) : SealevelLts (VaultConcState K) Nat Nat VaultIx := ⟨VaultConcStep K u⟩
+private theorem op8_ok_implies_zero_pending {c : VaultConcRaw} {s' : SvmState}
+    (hVal : ConcOp8Valid c) (hDisp : PercolatorVault.dispatch c.op8Input c.svm = .ok () s') :
+    (absOfConc c).pendingShares = 0 := by
+  by_cases hZ : (absOfConc c).pendingShares = 0
   · exact hZ
-  · obtain ⟨hp, hLen, hOp, hc1, hc2, hc3, hc4, hAcc, hMatch⟩ := hVal
-    have hErr := compiled_cancelVaultAmmExit_rejects_while_pending
-      hp hLen hOp ⟨hc1, hc2, hc3, hc4⟩ hAcc (hMatch ▸ Nat.pos_of_ne_zero hZ)
-    rw [hErr] at hDisp
+  · obtain ⟨hp, hLen, hOp, hc1, hc2, hc3, hc4, hAcc, hEqV⟩ := hVal
+    have hPos : 0 < (c.svm.readU64 (dataPtr c.op8Vault + PvOff.totalPendingShares)).toNat := by
+      simpa [absOfConc, hEqV] using Nat.pos_of_ne_zero hZ
+    rw [compiled_cancelVaultAmmExit_rejects_while_pending hp hLen hOp ⟨hc1, hc2, hc3, hc4⟩ hAcc hPos] at hDisp
     cases hDisp
 /-- Whenever `totalPendingShares > 0`, concrete Op 8 dispatch rejects with `515` and cannot step. -/
-theorem vault_conc_op8_blocked {u : Nat} {c c' : VaultConcState} {actor : Nat}
-    (hValid : ConcOp8Valid c) (hPend : 0 < c.abs.pendingShares) :
-    ¬ (VaultConcLts u).step c (mkVaultAct actor .cancelAmmExit) c' := by
+theorem vault_conc_op8_blocked {K u : Nat} {c c' : VaultConcState K} {actor : Nat}
+    (hValid : ConcOp8Valid c.raw) (hPend : 0 < (absOfConc c.raw).pendingShares) :
+    ¬ (VaultConcLts K u).step c (mkVaultAct actor .cancelAmmExit) c' := by
   intro hStep
-  cases hStep with
-  | cancel _ _ hDisp _ _ => exact absurd (op8_ok_implies_zero_pending hValid hDisp) (by omega)
-theorem vault_readySim (u : Nat) :
-    ReadySim (VaultConcLts u) (VaultAbsLts u) (fun a => a.actor = u) (fun c s => s = absOfConc c) where
-  fwd := fun c c' s a hEq hStep => by
+  cases hStep with | cancel _ _ hDisp _ _ => exact absurd (op8_ok_implies_zero_pending hValid hDisp) (by omega)
+private theorem wd_rem_shares_eq {c : VaultConcRaw} {v : SvmState} (hBase : ConcOp3Base c)
+    (hUs : (absOfConc c).userPending ≤ (absOfConc c).userShares)
+    (hPost : DelayedFlatPost c.wdAccs c.wdIx c.svm v)
+    (hNe : (absOfConc c).userShares - (absOfConc c).userPending ≠ 0) :
+    (v.readU64 (dataPtr c.wdAccs.receipt + PvRecOff.shares)).toNat =
+      (absOfConc c).userShares - (absOfConc c).userPending := by
+  have hLe : c.svm.readU64 (c.wdIx.ptr + 1) ≤ c.svm.readU64 (dataPtr c.wdAccs.receipt + PvRecOff.shares) :=
+    UInt64.le_iff_toNat_le.mpr (hBase.burnEq ▸ hUs)
+  have hNe64 : c.svm.readU64 (dataPtr c.wdAccs.receipt + PvRecOff.shares) - c.svm.readU64 (c.wdIx.ptr + 1) ≠ 0 :=
+    fun hZ => hNe (by
+      have hZNat := congrArg UInt64.toNat hZ
+      rw [UInt64.toNat_sub_of_le _ _ hLe, hBase.burnEq, UInt64.toNat_zero] at hZNat
+      exact hZNat)
+  rw [hPost.1.2.2.2.1.1.1 hNe64, UInt64.toNat_sub_of_le _ _ hLe, hBase.burnEq]
+  rfl
+
+theorem vault_readySim (K u : Nat) :
+    ReadySim (VaultConcLts K u) (VaultAbsLts u) (fun a => a.actor = u) (fun c s => s = absOfConc c.raw) where
+  fwd := fun c _ _ a hEq hStep => by
     subst hEq
     cases hStep with
-    | adv hCap => exact ⟨_, .mk (VaultAbsStep.adv hCap), by simp [absOfConc, withAbsConc, Nat.mod_eq_of_lt hCap]⟩
-    | wd hW => exact ⟨_, .mk hW, by simp [absOfConc, withAbsConc, wdNext, UInt64.ofNat_toNat]⟩
-    | dep hNe =>
-      exact ⟨_, .mk (VaultAbsStep.dep _ _ hNe), by simp [absOfConc, withAbsConc, depNext, UInt64.ofNat_toNat]⟩
+    | adv hCap =>
+      have hSlot : (c.raw.svm.slot + 1).toNat = c.raw.svm.slot.toNat + 1 := by
+        rw [UInt64.toNat_add, show (1 : UInt64).toNat = 1 from rfl, Nat.mod_eq_of_lt hCap]
+      refine ⟨_, .mk (VaultAbsStep.adv hCap), ?_⟩
+      dsimp only [absOfConc, advRaw]
+      congr 1
+      exact hSlot.symm
+    | wd hPos hGe hDisp _ _ hAccsEq hAbsEq =>
+      obtain ⟨hP, hUs, hTot⟩ := c.inv.1.2.2.2 hPos
+      have hBase := (c.inv.2 hPos).2
+      obtain ⟨v, hDispV, _, hPost, _⟩ := vault_wd_flat_dispatch_slot (delayedHypsOfBase hBase hGe) hBase.opcode
+      rw [hDisp] at hDispV
+      cases hDispV
+      have hBal := hPost.1.2.2.2.2.2.2.2.1
+      have hPayLe : (payoutOfFull c.raw.wdAccs c.raw.wdIx c.raw.svm).toNat ≤ (absOfConc c.raw).vaultEquity := by
+        dsimp only [absOfConc]
+        omega
+      refine ⟨_, .mk (VaultAbsStep.wd _ _ hPos hGe hP hUs hTot hPayLe fun hNe => ?_), hAbsEq.symm⟩
+      dsimp only [absOfConc]
+      rw [hAccsEq]
+      exact wd_rem_shares_eq hBase hUs hPost hNe
+    | dep hNe hAmt hCapLe _ _ hAbsEq => exact ⟨_, .mk (VaultAbsStep.dep _ _ hNe hAmt hCapLe), hAbsEq.symm⟩
     | cancel hNe hVal hDisp hCap hAbsEq =>
       exact ⟨_, .mk (VaultAbsStep.cancel hNe (op8_ok_implies_zero_pending hVal hDisp) hCap), hAbsEq.symm⟩
-  bwd_enabled := fun c s a hEq hAct ⟨s', hStep⟩ => by
+  bwd_enabled := fun c _ _ hEq hAct ⟨_, hStep⟩ => by
     subst hEq
     cases hStep with
     | adv hCap => exact ⟨_, VaultConcStep.adv hCap⟩
-    | wd h1 h2 h3 h4 h5 h6 => exact ⟨_, VaultConcStep.wd (VaultAbsStep.wd h1 h2 h3 h4 h5 h6)⟩
+    | wd _ _ hPos hGe hP hUs hTot _ _ =>
+      have hBase := (c.inv.2 hPos).2
+      obtain ⟨v, hDisp, hSlot, hPost, hDepCap⟩ := vault_wd_flat_dispatch_slot (delayedHypsOfBase hBase hGe) hBase.opcode
+      have hDrain := hPost.2.2 hBase.burnEq
+      have hPendSub : (v.readU64 (dataPtr c.raw.wdAccs.vault + PvOff.totalPendingShares)).toNat =
+          (absOfConc c.raw).pendingShares - (absOfConc c.raw).userPending := by
+        rw [hPost.1.2.2.1]
+        simp only [show c.raw.svm.readU64 (c.raw.wdIx.ptr + 1) ≥
+          c.raw.svm.readU64 (dataPtr c.raw.wdAccs.receipt + PvRecOff.pendingWithdrawShares) from
+          hBase.burnEq ▸ UInt64.le_refl _, ↓reduceIte]
+        rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr hBase.pend)]
+        rfl
+      have hTotSub : (v.readU64 (dataPtr c.raw.wdAccs.vault + PvOff.totalShares)).toNat =
+          (absOfConc c.raw).totalShares - (absOfConc c.raw).userPending := by
+        rw [hPost.1.2.1, UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr (hBase.burnEq ▸ Nat.le_trans hUs hTot)),
+          hBase.burnEq]
+        rfl
+      have hBal := hPost.1.2.2.2.2.2.2.2.1
+      have hPayLe : (payoutOfFull c.raw.wdAccs c.raw.wdIx c.raw.svm).toNat ≤ (absOfConc c.raw).vaultEquity :=
+        Nat.le_trans (Nat.le_add_left _ _) (Nat.le_of_eq hBal)
+      have hEqSub : (splBalance v c.raw.wdAccs.dexVault).toNat =
+          (absOfConc c.raw).vaultEquity - (payoutOfFull c.raw.wdAccs c.raw.wdIx c.raw.svm).toNat :=
+        Nat.eq_sub_of_add_eq hBal
+      have hAbsEq : absOfConc { c.raw with svm := v } = wdNext (payoutOfFull c.raw.wdAccs c.raw.wdIx c.raw.svm).toNat
+          (absOfConc { c.raw with svm := v }).userShares (absOfConc c.raw) := by
+        simp [absOfConc, wdNext, hSlot, hTotSub, hPendSub, hDrain.2.1, hDrain.2.2.2.1, hDepCap, hEqSub]
+      have hInv' : VaultConcInv K { c.raw with svm := v } :=
+        ⟨hAbsEq ▸ vaultAbsInv_pres (absOfConc c.raw) (mkVaultAct u .withdrawPending) _ c.inv.1
+          (VaultAbsStep.wd _ _ hPos hGe hP hUs hTot hPayLe fun hNe => wd_rem_shares_eq hBase hUs hPost hNe),
+         fun hP' => absurd (Eq.mp (congrArg (fun x => 0 < x.userPending) hAbsEq) hP') (Nat.lt_irrefl 0)⟩
+      exact ⟨⟨{ c.raw with svm := v }, hInv'⟩, VaultConcStep.wd hPos hGe hDisp hSlot rfl rfl hAbsEq⟩
     | dep _ _ hNe => exact absurd hAct hNe
     | cancel hNe => exact absurd hAct hNe
-theorem vault_concrete_mustExit (u : Nat) (c : VaultConcState) (hInv : VaultAbsInv (absOfConc c)) :
-    MustExit (VaultConcLts u) u (fun st => vaultMu (absOfConc st)) (fun st => vaultKappa (absOfConc st))
-      (fun st => vaultHonestAct u (absOfConc st)) (fun st => (absOfConc st).exited = true) c :=
-  readySim_reflects_mustExit (vault_readySim u) (fun _ => rfl) (fun _ _ _ h₁ h₂ => h₁.trans h₂.symm)
-    (vault_pending_mustExit u (absOfConc c) hInv)
-
-private theorem payout_le_equity (burn equity supply : Nat) (hLe : burn ≤ supply) :
-    pvWithdrawPayoutNat burn supply equity ≤ equity := by
-  unfold pvWithdrawPayoutNat
-  split
-  · exact Nat.zero_le _
-  · rename_i hz
-    exact (Nat.div_le_iff_le_mul (Nat.pos_of_ne_zero hz)).mpr
-      (by have hMul := Nat.mul_le_mul_right equity hLe
-          rw [Nat.mul_comm supply equity] at hMul
-          omega)
-
-theorem vault_econ_no_arbitrage {u : Nat} (s : VaultAbsState)
-    (a : SealevelAction Nat Nat VaultIx) (s' : VaultAbsState)
-    (hStep : (VaultAbsLts u).step s a s') :
-    NoArbitrageStep (fun st => st.coalitionWealth) (fun st => (st.vaultEquity : Int)) s s' := by
-  cases hStep with
-  | adv => simp [NoArbitrageStep]
-  | wd _ _ _ _ hUs hTot =>
-    have hLe := payout_le_equity s.userPending s.vaultEquity s.totalShares (Nat.le_trans hUs hTot)
-    unfold NoArbitrageStep wdNext
-    dsimp only
-    omega
-  | dep =>
-    unfold NoArbitrageStep depNext
-    dsimp only
-    omega
-  | cancel => simp [NoArbitrageStep]
-
-theorem vault_n_step_no_arbitrage {u n : Nat}
-    (tr : Nat → VaultAbsState) (act : Nat → SealevelAction Nat Nat VaultIx)
-    (hTr : ValidTracePrefix (VaultAbsLts u) tr act n) :
-    ((tr n).coalitionWealth - (tr 0).coalitionWealth) +
-      (((tr n).vaultEquity : Int) - ((tr 0).vaultEquity : Int)) ≤ 0 :=
-  econ_no_arbitrage_trace (Inv := fun _ => True) (fun _ _ _ _ _ => trivial)
-    (fun s a s' _ h => vault_econ_no_arbitrage s a s' h) hTr trivial
+theorem vault_refinesRS (K u : Nat) :
+    RefinesRS (VaultConcLts K u) (VaultAbsLts u) (fun a => a.actor = u) (fun _ => True) (VaultAbsInv K) :=
+  ⟨fun c s => s = absOfConc c.raw, vault_readySim K u, fun c _ => ⟨absOfConc c.raw, c.inv.1, rfl⟩⟩
+theorem vault_refinesRSAt {K u : Nat} (c₀ : VaultConcState K) :
+    RefinesRSAt (VaultConcLts K u) (VaultAbsLts u) (fun a => a.actor = u) c₀ (absOfConc c₀.raw) :=
+  ⟨fun c s => s = absOfConc c.raw, vault_readySim K u, fun _ hc => ⟨absOfConc c₀.raw, rfl, hc ▸ rfl⟩⟩
+theorem vault_concrete_mustExit (K u : Nat) (c : VaultConcState K) :
+    MustExit (VaultConcLts K u) u (fun st => vaultMu (absOfConc st.raw))
+      (fun st => vaultKappa (absOfConc st.raw)) (fun st => vaultHonestAct u (absOfConc st.raw))
+      (fun st => (st.raw.svm.readU64 (dataPtr st.raw.wdAccs.receipt + PvRecOff.pendingWithdrawShares)).toNat = 0) c :=
+  readySim_reflects_mustExit (vault_readySim K u) (fun _ => rfl) (fun _ _ _ h1 h2 => h1.trans h2.symm)
+    (vault_pending_mustExit u K (absOfConc c.raw) c.inv.1)
+theorem vault_concrete_bounded_exit {K u J : Nat} (tr : Nat → VaultConcState K)
+    (act : Nat → SealevelAction Nat Nat VaultIx) (hJust : VanGlabbeekJust (VaultConcLts K u) u
+      (fun st => vaultMu (absOfConc st.raw))
+      (fun st => (st.raw.svm.readU64 (dataPtr st.raw.wdAccs.receipt + PvRecOff.pendingWithdrawShares)).toNat = 0)
+      J tr act) :
+    ∃ k, k ≤ exitBound J K (vaultMu (absOfConc (tr 0).raw)) (vaultKappa (absOfConc (tr 0).raw)) ∧
+      ((tr k).raw.svm.readU64 (dataPtr (tr k).raw.wdAccs.receipt + PvRecOff.pendingWithdrawShares)).toNat = 0 :=
+  readySim_reflects_just_liveness (vault_readySim K u) (fun _ => rfl) (fun _ _ _ h1 h2 => h1.trans h2.symm)
+    (fun _ _ _ hI hS => vaultAbsInv_pres _ _ _ hI hS) (fun s hI => hI.1 ▸ Nat.sub_le s.depositCap s.vaultEquity)
+    (vault_pending_mustExit u K) tr act hJust (tr 0).inv.1
 theorem vault_sovereign_exit_witness :
     (match PercolatorVault.dispatch ACC_MEM_LO (op8State 1500 600 2000 1000 9) with
      | .err c _ => c == VErr.withdrawAlreadyPending | .ok _ _ => false) = true ∧
     (match PercolatorVault.dispatch ACC_MEM_LO (op8State 1500 0 2000 1000 9) with
-     | .ok () p => p.readU64 (op8Accs[4]! + 88 + AmmOff.exitUnlockSlot) == 0
-     | .err _ _ => false) = true ∧
+     | .ok () p => p.readU64 (op8Accs[4]! + 88 + AmmOff.exitUnlockSlot) == 0 | .err _ _ => false) = true ∧
+    Interferes (mkVaultAct 2 (.deposit 100)) (mkVaultAct 1 .withdrawPending) ∧
     Interferes (mkVaultAct 2 .cancelAmmExit) (mkVaultAct 1 .withdrawPending) ∧
-    ¬ Interferes (mkVaultAct 2 (.deposit 100)) (mkVaultAct 1 .withdrawPending) ∧
-    exitBound 1 0 3 0 = 6 := by
-  decide +kernel
+    ¬ Interferes (mkVaultAct 2 .advanceSlot) (mkVaultAct 1 .withdrawPending) ∧
+    exitBound 1 1000 3 500 = 7006 := by decide +kernel
 end Percolator.Verify.AbstractVaultSovereignExit
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
