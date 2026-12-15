@@ -14231,9 +14231,9 @@ pub fn test_69_vault_amm_cooldown_and_reward_counters(
         ix_cancel_vault_amm_exit(pv_prog, pv_vault, pv_pfl, pv_pda, amm_prog, pv_amm),
         &e.payer, &[&e.payer], 515,
         "Op 8 FAILS while real liquidity shortfall persists -> 515");
-    // Shrink pending to 1 dust share while the exit is still pending: free cash
-    // comfortably covers it and there is no IM shortfall, so Op 8 SUCCEEDS
-    // (symmetric un-griefability — dust cannot block the cancel).
+    // #189: Op 8 rejects unconditionally while totalPendingShares > 0 (even 1 share
+    // covered by free cash) so a same-tx deposit + Op 8 before exitUnlockSlot cannot
+    // clear an armed AMM exit while an LP withdrawal is queued.
     send_ok(&mut e.svm, cancel_ix(), &e.payer, &[&e.payer, &lp1]);
     assert_eq!(read_u64(&e.svm, &pv_vault, PV_TOTAL_PENDING_SHARES), 0);
     assert!(read_u64(&e.svm, &pv_amm, AMM_EXIT_REQUEST_SLOT) > 0,
@@ -14241,15 +14241,21 @@ pub fn test_69_vault_amm_cooldown_and_reward_counters(
     let ix_dust8 = req_ix(&e, 1, &[m]);
     send_ok(&mut e.svm, ix_dust8, &e.payer, &[&e.payer, &lp1]);
     assert_eq!(read_u64(&e.svm, &pv_vault, PV_TOTAL_PENDING_SHARES), 1);
-    send_ok(&mut e.svm,
+    send_err_custom(&mut e.svm,
         ix_cancel_vault_amm_exit(pv_prog, pv_vault, pv_pfl, pv_pda, amm_prog, pv_amm),
-        &e.payer, &[&e.payer]);
-    assert_eq!(read_u64(&e.svm, &pv_amm, AMM_EXIT_REQUEST_SLOT), 0,
-        "Op 8 SUCCEEDS with 1 dust pending share covered by free cash");
+        &e.payer, &[&e.payer], 515,
+        "Op 8 FAILS while totalPendingShares > 0 (#189) -> 515");
+    assert!(read_u64(&e.svm, &pv_amm, AMM_EXIT_REQUEST_SLOT) > 0,
+        "Op 8 rejection preserves exitRequestSlot");
     assert_eq!(read_u64(&e.svm, &pv_vault, PV_TOTAL_PENDING_SHARES), 1,
         "Op 8 does not touch totalPendingShares");
     send_ok(&mut e.svm, cancel_ix(), &e.payer, &[&e.payer, &lp1]);
     assert_eq!(read_u64(&e.svm, &pv_vault, PV_TOTAL_PENDING_SHARES), 0);
+    send_ok(&mut e.svm,
+        ix_cancel_vault_amm_exit(pv_prog, pv_vault, pv_pfl, pv_pda, amm_prog, pv_amm),
+        &e.payer, &[&e.payer]);
+    assert_eq!(read_u64(&e.svm, &pv_amm, AMM_EXIT_REQUEST_SLOT), 0,
+        "Op 8 SUCCEEDS once totalPendingShares == 0");
     // Re-arm a pending exit, drain pending to 0, then Op 8 SUCCEEDS via the
     // totalPendingShares == 0 fast path.
     let big_req2 = r(&e, PVR_SHARES) - 1_001;

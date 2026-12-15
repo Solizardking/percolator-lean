@@ -430,7 +430,7 @@ theorem op7_full_preconditions_and_ungriefability {input : Ptr} {s t : SvmState}
     hreq_12, hreq_13, hreq_14, hreq_15, hreq_16⟩
 
 theorem op8_full_preconditions_and_symmetric_ungriefability {input : Ptr} {s t : SvmState}
-    (hSp : 8 ≤ s.stackSp.toNat)
+    (_hSp : 8 ≤ s.stackSp.toNat)
     (h : handleCancelVaultAmmExit input s = .ok () t) :
     ∃ (vault vaultPfl vaultAuthPda matcherProg ammCtx : AccountView) (n : UInt64)
       (ix : LeanSVM.ByteSlice) (progId : Ptr),
@@ -474,38 +474,10 @@ theorem op8_full_preconditions_and_symmetric_ungriefability {input : Ptr} {s t :
         readPubkey s (dataPtr vault + PvOff.allowedMatcherProg) ∧
       s.readU8 (ammCtx + ABI.accIsWritableOffset) ≠ 0 := by
   unfold handleCancelVaultAmmExit at h
-  svm_symexec +split h using [checkPvVault, PercolatorVault.requireNonDup]
-  · exact ⟨vault, vaultPfl, vaultAuthPda, matcherProg, ammCtx, n, _, progId, hparse,
-      hcursor, Or.inl hc, hreq_9, hreq_10,
-      hreq_11, hreq_12, hreq_13, hreq_14, hreq_15, hreq_16⟩
-  · have h18 := hreq_18
-    simp only [Bool.or_eq_false_iff, Bool.and_eq_false_iff, decide_eq_false_iff_not] at h18
-    obtain ⟨hcap0, him0⟩ := h18
-    have hcap : pendVal ≤ s.readU64 (dataPtr vaultPfl + PflOff.capital) :=
-      UInt64.le_iff_toNat_le.mpr (Nat.le_of_not_gt fun hgt =>
-        hcap0 (UInt64.lt_iff_toNat_lt.mpr hgt))
-    have htot : (s.readU64 (dataPtr vaultPfl + PflOff.capital) +
-        s.readU64 (dataPtr vaultPfl + PflOff.totalLockedMm)).toNat =
-        (s.readU64 (dataPtr vaultPfl + PflOff.capital)).toNat +
-          (s.readU64 (dataPtr vaultPfl + PflOff.totalLockedMm)).toNat := by
-      rw [UInt64.toNat_add]
-      exact Nat.mod_eq_of_lt hadd
-    have hval : pendVal.toNat =
-        (s.readU64 (dataPtr vault + PvOff.totalPendingShares)).toNat *
-          ((s.readU64 (dataPtr vaultPfl + PflOff.capital)).toNat +
-            (s.readU64 (dataPtr vaultPfl + PflOff.totalLockedMm)).toNat) /
-          (s.readU64 (dataPtr vault + PvOff.totalShares)).toNat := by
-      rw [← htot]
-      exact hmulDiv_2
-    refine ⟨vault, vaultPfl, vaultAuthPda, matcherProg, ammCtx, n, _, progId, hparse,
-      hcursor, Or.inr ⟨hreq_17.1, hreq_17.2,
-      ⟨pendVal, s₁, hmulDiv, hval, hadd, hcap, ?_⟩⟩, hreq_9, hreq_10, hreq_11, hreq_12,
-      hreq_13, hreq_14, hreq_15, hreq_16⟩
-    rcases him0 with hnz | hle
-    · exact Or.inl (UInt64.toNat_inj.mp (Nat.eq_zero_of_not_pos fun hpos =>
-        hnz (UInt64.lt_iff_toNat_lt.mpr hpos)))
-    · exact Or.inr (UInt64.le_iff_toNat_le.mpr (Nat.le_of_not_gt fun hgt =>
-        hle (UInt64.lt_iff_toNat_lt.mpr hgt)))
+  svm_symexec h using [checkPvVault, PercolatorVault.requireNonDup]
+  exact ⟨vault, vaultPfl, vaultAuthPda, matcherProg, ammCtx, n, _, progId, hparse,
+    hcursor, Or.inl hreq_17, hreq_9, hreq_10,
+    hreq_11, hreq_12, hreq_13, hreq_14, hreq_15, hreq_16⟩
 
 theorem op7_op8_mutually_exclusive {pendVal freeCap totIm remEq : UInt64} :
     ¬ ((pendVal > freeCap ∨ (totIm > 0 ∧ totIm > remEq / 5)) ∧

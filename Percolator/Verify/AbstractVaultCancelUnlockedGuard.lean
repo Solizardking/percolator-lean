@@ -2,9 +2,9 @@ import Percolator.Verify.TypedVaultAmmExit
 
 /-!
 Universal and concrete regression proofs for Issue #181 (`handleCancelVaultAmmExit`, Op 8):
-once an AMM exit cooldown has unlocked (`exitUnlockSlot > 0 ∧ curSlot ≥ exitUnlockSlot`) while
-`totalPendingShares > 0`, Op 8 ALWAYS rejects even if a 1-slot deposit pushes `remEq ≥ 5 * totalIm`
-and clears the instantaneous cash shortfall. When `totalPendingShares == 0`, Op 8 still succeeds.
+preserved unlocked-exit guards (subsumed by #189, which rejects Op 8 whenever
+`totalPendingShares > 0`), plus the concrete post-deposit witness at `slot = 10 ≥ 10`.
+When `totalPendingShares == 0`, Op 8 still succeeds and clears `exitRequestSlot`/`exitUnlockSlot`.
 -/
 
 open LeanSVM LeanSVM.AccountView LeanSVM.Verify LeanSVM.Verify.SymExec
@@ -22,65 +22,34 @@ def Op8Accounts (input : Ptr) (s : SvmState)
     AccountView.nextCursor vaultAuthPda s = .ok matcherProg s ∧
     AccountView.nextCursor matcherProg s = .ok ammCtx s
 
-private theorem step_pvClock {β : Type} {f : UInt64 → SolanaM β} {r : β} {s t : SvmState}
-    (room : 41 ≤ s.stackSp.toNat) (run : (PercolatorVault.getClockSlot >>= f) s = .ok r t) :
-    ∃ u, PercolatorVault.getClockSlot s = .ok s.slot u ∧ f s.slot u = .ok r t := by
-  obtain ⟨slotOut, u, hPv, next⟩ := (LeanSVM.Verify.bind_ok_iff ..).mp run
-  have hL : LeanSVM.getClockSlot s = .ok slotOut u := by
-    simpa only [PercolatorVault.getClockSlot, LeanSVM.getClockSlot, LeanSVM.getClock,
-      LeanSVM.Verify.bind_ok_iff, LeanSVM.Verify.require_ok_iff,
-      LeanSVM.Verify.loadU64_ok_iff, LeanSVM.Verify.rawLoadU64_ok_iff, u64_add_0] using hPv
-  have hBind : (LeanSVM.getClockSlot >>= f) s = .ok r t :=
-    (LeanSVM.Verify.bind_ok_iff ..).mpr ⟨slotOut, u, hL, next⟩
-  obtain ⟨u', hL', _, _, hNext⟩ := AgaveAuto.step_getClockSlot room hBind
-  cases hL.symm.trans hL'
-  exact ⟨u, hPv, hNext⟩
+/-- Whenever `totalPendingShares > 0`, compiled `handleCancelVaultAmmExit` never succeeds. -/
+theorem compiled_cancelVaultAmmExit_never_ok_while_pending {input : Ptr} {s t : SvmState}
+    {vault vaultPfl vaultAuthPda matcherProg ammCtx : AccountView}
+    (hAcc : Op8Accounts input s vault vaultPfl vaultAuthPda matcherProg ammCtx)
+    (hPend : 0 < (s.readU64 (dataPtr vault + PvOff.totalPendingShares)).toNat) :
+    handleCancelVaultAmmExit input s ≠ .ok () t := by
+  intro hOk
+  obtain ⟨_, _, _, hp₀, _, _, _, _⟩ := hAcc
+  unfold handleCancelVaultAmmExit at hOk
+  svm_symexec hOk using [checkPvVault, PercolatorVault.requireNonDup]
+  cases hp₀.symm.trans hparse
+  have hZ := congrArg UInt64.toNat hreq_17
+  rw [UInt64.toNat_zero] at hZ
+  omega
 
 /-- **Universal Op 8 Unlocked-Exit Guard (Issue #181)**:
     Over compiled `handleCancelVaultAmmExit`, whenever `exitUnlockSlot > 0`, `curSlot ≥ exitUnlockSlot`,
     and `totalPendingShares > 0`, Op 8 ALWAYS rejects (`≠ .ok () t`). -/
 theorem compiled_cancelVaultAmmExit_rejects_after_unlock {input : Ptr} {s t : SvmState}
     {vault vaultPfl vaultAuthPda matcherProg ammCtx : AccountView}
-    (hSp : 49 ≤ s.stackSp.toNat) (hSpHi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
+    (_hSp : 49 ≤ s.stackSp.toNat) (_hSpHi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
     (hAcc : Op8Accounts input s vault vaultPfl vaultAuthPda matcherProg ammCtx)
-    (hAmmSpan : SpanValid (dataPtr ammCtx) AmmOff.size)
+    (_hAmmSpan : SpanValid (dataPtr ammCtx) AmmOff.size)
     (hPend : 0 < (s.readU64 (dataPtr vault + PvOff.totalPendingShares)).toNat)
-    (hUnlPos : 0 < (s.readU64 (dataPtr ammCtx + AmmOff.exitUnlockSlot)).toNat)
-    (hUnlocked : (s.readU64 (dataPtr ammCtx + AmmOff.exitUnlockSlot)).toNat ≤ s.slot.toNat) :
-    handleCancelVaultAmmExit input s ≠ .ok () t := by
-  intro hOk
-  obtain ⟨_, _, _, hp₀, hc₀, hc₁, hc₂, hc₃⟩ := hAcc
-  have hSp8 : 8 ≤ s.stackSp.toNat := by omega
-  unfold handleCancelVaultAmmExit at hOk
-  svm_symexec +split hOk using [checkPvVault, PercolatorVault.requireNonDup]
-  · cases hp₀.symm.trans hparse
-    have hZ := congrArg UInt64.toNat hc
-    rw [UInt64.toNat_zero] at hZ
-    omega
-  · cases hp₀.symm.trans hparse
-    cases hc₀.symm.trans hcursor
-    cases hc₁.symm.trans hcursor_1
-    cases hc₂.symm.trans hcursor_2
-    cases hc₃.symm.trans hcursor_3
-    have hSp1 : 41 ≤ s₁.stackSp.toNat := by
-      have h1 := hstack.1
-      omega
-    obtain ⟨uClk, _, hOk⟩ := step_pvClock hSp1 hOk
-    svm_symexec hOk
-    have hf := hAmmSpan.field_noWrap (off := AmmOff.exitUnlockSlot) (w := 8) (by decide)
-    have hUnlEq : s₁.readU64 (dataPtr ammCtx + AmmOff.exitUnlockSlot) =
-        s.readU64 (dataPtr ammCtx + AmmOff.exitUnlockSlot) :=
-      readU64_eq_of_memEqRange hf.2.1 fun x hx => hframe.mem x fun h =>
-        h.elim (fun hs => absurd hx.1 (Nat.not_le_of_gt (Nat.lt_of_lt_of_le hs (Nat.le_trans hSpHi hf.2.2))))
-          False.elim
-    have hSlotEq : s₁.slot = s.slot := (MathSpecs.mulDiv64_preservesMeta _ _ _ _ _ _ hmulDiv).1
-    simp only [hUnlEq, hSlotEq] at hreq_21
-    rcases hreq_21 with hZ | hLt
-    · have h0 := congrArg UInt64.toNat hZ
-      rw [UInt64.toNat_zero] at h0
-      omega
-    · have hLtNat := UInt64.lt_iff_toNat_lt.mp hLt
-      omega
+    (_hUnlPos : 0 < (s.readU64 (dataPtr ammCtx + AmmOff.exitUnlockSlot)).toNat)
+    (_hUnlocked : (s.readU64 (dataPtr ammCtx + AmmOff.exitUnlockSlot)).toNat ≤ s.slot.toNat) :
+    handleCancelVaultAmmExit input s ≠ .ok () t :=
+  compiled_cancelVaultAmmExit_never_ok_while_pending hAcc hPend
 
 /-- Even when a 1-slot deposit clears the instantaneous shortfall (`¬ TriggerAt s vault vaultPfl`),
     compiled `handleCancelVaultAmmExit` still rejects once `exitUnlockSlot > 0` and unlocked. -/
@@ -160,7 +129,7 @@ private def accPtrs (p : Ptr) : List UInt64 → List Ptr
   | [] => [] | d :: ds => p :: accPtrs (p + slotStride d) ds
 private def ds : List Ptr :=
   accPtrs (ACC_MEM_LO + 8) [PvOff.size, PvRecOff.size, 0, 165, 160, PflOff.size, 82, 165, 0, 0]
-private def os : List Ptr := accPtrs (ACC_MEM_LO + 8) [PvOff.size, PflOff.size, 0, 0, AmmOff.size]
+def op8Accs : List Ptr := accPtrs (ACC_MEM_LO + 8) [PvOff.size, PflOff.size, 0, 0, AmmOff.size]
 private def putVaultAndPfl (t : WordTree) (sV sP : Ptr) (wr : UInt8)
     (totSh pend cap lockMm : UInt64) : WordTree :=
   let dV := sV + 88
@@ -189,11 +158,11 @@ private def depTree : WordTree :=
     (d1 + PvRecOff.shares, 400), (ds[3]! + 152, 5000), (dix, 24),
     (dix + 8, (2 : UInt64) ||| ((1000 : UInt64) <<< 8)), (dix + 16, (1000 : UInt64) >>> 56)]
 private def op8Tree (totSh pend cap lockMm : UInt64) : WordTree :=
-  let ix := os[4]! + slotStride AmmOff.size
-  let t := putVaultAndPfl (tPut64 .empty ACC_MEM_LO 5) os[0]! os[1]! 0 totSh pend cap lockMm
-  let t := tPutHdr (tPutHdr (tPutHdr t os[2]! 0 0 kAuth (pk 404) 0) os[3]! 0 0 (pk 420) (pk 404) 0)
-    os[4]! 1 0 (pk 421) (pk 420) AmmOff.size
-  let d4 := os[4]! + 88
+  let ix := op8Accs[4]! + slotStride AmmOff.size
+  let t := putVaultAndPfl (tPut64 .empty ACC_MEM_LO 5) op8Accs[0]! op8Accs[1]! 0 totSh pend cap lockMm
+  let t := tPutHdr (tPutHdr (tPutHdr t op8Accs[2]! 0 0 kAuth (pk 404) 0) op8Accs[3]! 0 0 (pk 420) (pk 404) 0)
+    op8Accs[4]! 1 0 (pk 421) (pk 420) AmmOff.size
+  let d4 := op8Accs[4]! + 88
   let t := tPutPub (tPutPub (tPutPub t (d4 + AmmOff.lpPfl) (pk 405)) (d4 + AmmOff.dex) (pk 411))
     (d4 + AmmOff.percolatorProg) (pk 409)
   tPutList (tPutPub t (ix + 16) (pk 404)) [(d4 + AmmOff.magic, MAGIC_MRET.toUInt64),
@@ -219,11 +188,11 @@ def depPreState : SvmState :=
       (false, true), (false, true), (false, false), (false, true), (false, false), (false, false)],
     cpiHandler := creditPflCpi }
 
-/-- Op 8 state constructed from post-deposit `vault` and `vaultPfl` (`slot = 10`, `exitUnlockSlot = 10`). -/
-def op8State (totSh pend cap lockMm : UInt64) : SvmState :=
-  { mem := treeMem (op8Tree totSh pend cap lockMm), slot := 10,
+/-- Op 8 state constructed from post-deposit `vault` and `vaultPfl` (`exitUnlockSlot = 10`). -/
+def op8State (totSh pend cap lockMm : UInt64) (slot : UInt64 := 10) : SvmState :=
+  { mem := treeMem (op8Tree totSh pend cap lockMm), slot := slot,
     callerProgramId := LeanSVM.Verify.pubkeyToBytes (pk 404),
-    callerSlotPrivileges := privMap os [(false, false), (false, false), (false, false),
+    callerSlotPrivileges := privMap op8Accs [(false, false), (false, false), (false, false),
       (false, false), (false, true)],
     cpiHandler := ammClearCpi }
 
@@ -239,8 +208,8 @@ private theorem step2_op8_unlocked_rejects :
      | .err c _ => c == VErr.withdrawAlreadyPending | .ok _ _ => false) = true := by decide +kernel
 private theorem step3_op8_zero_pending_ok :
     (match PercolatorVault.dispatch ACC_MEM_LO (op8State 1500 0 2000 1000) with
-     | .ok () p => p.readU64 (os[4]! + 88 + AmmOff.exitRequestSlot) == 0 &&
-       p.readU64 (os[4]! + 88 + AmmOff.exitUnlockSlot) == 0
+     | .ok () p => p.readU64 (op8Accs[4]! + 88 + AmmOff.exitRequestSlot) == 0 &&
+       p.readU64 (op8Accs[4]! + 88 + AmmOff.exitUnlockSlot) == 0
      | .err _ _ => false) = true := by decide +kernel
 
 /-- **Concrete Regression Witness (Issue #181)**:
@@ -259,8 +228,8 @@ theorem concrete_deposit_clears_shortfall_op8_still_rejects_after_unlock :
       ∃ errSt, PercolatorVault.dispatch ACC_MEM_LO (op8State totSh pend cap lockMm) =
         .err VErr.withdrawAlreadyPending errSt) ∧
     (∃ postZero, PercolatorVault.dispatch ACC_MEM_LO (op8State 1500 0 2000 1000) = .ok () postZero ∧
-      postZero.readU64 (os[4]! + 88 + AmmOff.exitRequestSlot) = 0 ∧
-      postZero.readU64 (os[4]! + 88 + AmmOff.exitUnlockSlot) = 0) := by
+      postZero.readU64 (op8Accs[4]! + 88 + AmmOff.exitRequestSlot) = 0 ∧
+      postZero.readU64 (op8Accs[4]! + 88 + AmmOff.exitUnlockSlot) = 0) := by
   refine ⟨by
     unfold Trigger
     decide, ?_, ?_⟩

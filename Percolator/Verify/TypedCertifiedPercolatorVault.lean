@@ -18,9 +18,9 @@ open Percolator Percolator.PercolatorVault Percolator.Verify.TypedCertifiedElfBr
 open Percolator.Verify.TypedVaultWithdrawFull Percolator.Verify.TypedVaultWithdrawFinal
 open Percolator.Verify.TypedVaultWithdrawExists Percolator.Verify.TypedVaultWithdrawCpi
 open Percolator.Verify.TypedReduceOnlyForward Percolator.Verify.TypedReduceOnlyForwardStep
-def expectedElfSize : Nat := 63920
+def expectedElfSize : Nat := 63288
 def expectedSha256Hex : String :=
-  "f765733cd1290d339fff0b3b677bbacd0e4551e88d26263b66bc19b417120cff"
+  "593c60c71659f3d562efa83f6765a81bb02de784a616705c823cc99bdb4d1066"
 theorem entry_ok_iff {input : Ptr} {s post : SvmState} :
     PercolatorVault.entrypoint input s = (0, post) ↔
       PercolatorVault.dispatch input s = .ok () post :=

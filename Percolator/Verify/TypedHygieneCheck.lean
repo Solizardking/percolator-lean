@@ -156,6 +156,7 @@ import Percolator.Verify.TypedCoreLiveOpsDischarge
 import Percolator.Verify.AbstractVaultDepositCpi
 import Percolator.Verify.AbstractVaultDepositWitness
 import Percolator.Verify.AbstractVaultCancelUnlockedGuard
+import Percolator.Verify.AbstractVaultCancelPendingGuard
 import Percolator.Verify.TypedShareLedgerInsWithdraw
 import Percolator.Verify.TypedShareLedgerVaultDeposit
 import Percolator.Verify.TypedShareLedgerVaultTakeoverCommit

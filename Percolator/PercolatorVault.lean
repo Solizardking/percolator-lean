@@ -1720,11 +1720,9 @@ def handleRequestVaultAmmExit (input : Ptr) : SolanaM Unit := do
     (AccountView.keyPtr vault) bump 3
 
 /-- Op 8 (`CancelVaultAmmExit`): permissionless cancel of vault-owned LP AMM exit,
-    symmetric to Op 7: allowed when `totalPendingShares == 0`, or when the pending
-    withdrawal value is covered by free cash with no IM shortfall (exact complement
-    of Op 7's shortfall gate) AND the AMM exit has not yet unlocked (`exitUnlockSlot == 0`
-    or `curSlot < exitUnlockSlot`), so a 1-slot deposit cannot cancel an unlocked reduce-only
-    unwind while `totalPendingShares > 0` (Issue #181).
+    allowed ONLY when `totalPendingShares == 0` (pending withdrawal owners clear their
+    own request with Op 6 first before anyone can cancel the AMM exit, preventing
+    same-tx deposit + cancel + trade starvation across the exit window; Issue #189).
     Validates accounts identically to Op 7 (matcher isolation, `vaultPfl` ownership).
     Vault PDA signed CPI to `matcherProg` Op 4 (`CancelAmmExit`).
     Accounts (5): `0. vault (R)`, `1. vaultPfl (R)`, `2. vaultAuthPda`,
@@ -1760,27 +1758,7 @@ def handleCancelVaultAmmExit (input : Ptr) : SolanaM Unit := do
     (vData + PvOff.allowedMatcherProg)) VErr.matcherNotAllowed
   SolanaM.require (← AccountView.isWritable ammCtx) Err.invalidAccountData
   let pendSh ← loadU64 vData PvOff.totalPendingShares
-  if pendSh == 0 then
-    pure ()
-  else do
-    let totSh ← loadU64 vData PvOff.totalShares
-    SolanaM.require (totSh > 0 && pendSh <= totSh) VErr.withdrawAlreadyPending
-    let freeCap  ← loadU64 pflData PflOff.capital
-    let lockedMm ← loadU64 pflData PflOff.totalLockedMm
-    let totIm    ← loadU64 pflData PflOff.totalIm
-    let totCap   ← checkedAdd64 freeCap lockedMm
-    let pendVal  ← mulDiv64 pendSh totCap totSh
-    let remEq    := if totCap >= pendVal then totCap - pendVal else 0
-    SolanaM.require (!(pendVal > freeCap || (totIm > 0 && totIm > remEq / 5)))
-      VErr.withdrawAlreadyPending
-    SolanaM.require ((← AccountView.dataLen ammCtx) == OracleAmmMatcher.AmmOff.size)
-      VErr.matcherNotAllowed
-    let ammData := AccountView.dataPtr ammCtx
-    SolanaM.require ((← loadU32 ammData OracleAmmMatcher.AmmOff.magic) == MAGIC_MRET)
-      PErr.invalidMagic
-    let exitUnl ← loadU64 ammData OracleAmmMatcher.AmmOff.exitUnlockSlot
-    let curSlot ← getClockSlot
-    SolanaM.require (exitUnl == 0 || curSlot < exitUnl) VErr.withdrawAlreadyPending
+  SolanaM.require (pendSh == 0) VErr.withdrawAlreadyPending
   let bump ← loadU8 vData PvOff.pdaBump
   cpiVaultAmmExit matcherProg ammCtx vaultPfl vaultAuthPda
     (AccountView.keyPtr vault) bump 4

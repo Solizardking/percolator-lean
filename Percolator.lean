@@ -99,6 +99,7 @@ import Percolator.Verify.TypedVaultDepositWitness
 import Percolator.Verify.AbstractVaultDepositCpi
 import Percolator.Verify.AbstractVaultDepositWitness
 import Percolator.Verify.AbstractVaultCancelUnlockedGuard
+import Percolator.Verify.AbstractVaultCancelPendingGuard
 import Percolator.Verify.TypedLiqMultiLegComplete
 import Percolator.Verify.TypedRewardSettleAndTrace
 import Percolator.Verify.TypedCorePoolNavComplete

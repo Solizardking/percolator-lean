@@ -184,30 +184,6 @@ theorem amm_exit_split_req {input : Ptr} {s t : SvmState}
                    rcases ha with rfl | rfl | rfl | rfl | rfl
                    all_goals assumption, hreq_15.trans hreq_9.symm, hframe, hstack, mdMeta.2.2.2.2.2.2.2, run⟩
 
-private theorem step_pvClock {β : Type} {f : UInt64 → SolanaM β} {r : β} {s t : SvmState}
-    (room : 41 ≤ s.stackSp.toNat) (run : (PercolatorVault.getClockSlot >>= f) s = .ok r t) :
-    ∃ u, PercolatorVault.getClockSlot s = .ok s.slot u ∧ SymExec.SymFrame (fun _ => False) s u ∧
-      MathSpecs.StackStep s u 40 ∧ u.cpiHandler = s.cpiHandler ∧ f s.slot u = .ok r t := by
-  obtain ⟨slotOut, u, hPv, next⟩ := (bind_ok_iff ..).mp run
-  have hL : LeanSVM.getClockSlot s = .ok slotOut u := by
-    simpa only [PercolatorVault.getClockSlot, LeanSVM.getClockSlot, LeanSVM.getClock,
-      bind_ok_iff, require_ok_iff, loadU64_ok_iff, rawLoadU64_ok_iff, u64_add_0] using hPv
-  obtain ⟨u', hL', hFr, hSt, hNext⟩ := AgaveAuto.step_getClockSlot room ((bind_ok_iff ..).mpr ⟨slotOut, u, hL, next⟩)
-  cases hL.symm.trans hL'
-  have hHdl : u.cpiHandler = s.cpiHandler := by
-    unfold PercolatorVault.getClockSlot at hPv
-    simp only [bind_ok_iff, stackAlloc_ok_iff, require_ok_iff, loadU64_ok_iff] at hPv
-    rcases hPv with ⟨_, _, ⟨_, rfl⟩, _, _, hclk, _, _, ⟨_, rfl⟩, _, rfl⟩
-    unfold sysGetClock at hclk
-    split at hclk
-    · cases hclk
-      rfl
-    · split at hclk
-      · cases hclk
-      · cases hclk
-        rfl
-  exact ⟨u, hPv, hFr, hSt, hHdl, hNext⟩
-
 theorem amm_exit_split_can {input : Ptr} {s t : SvmState}
     (room : 49 ≤ s.stackSp.toNat) (run : handleCancelVaultAmmExit input s = .ok () t) :
     ∃ (n : UInt64) (v pfl auth mp amm : AccountView) (ix : LeanSVM.ByteSlice) (pid : Ptr)
@@ -221,25 +197,12 @@ theorem amm_exit_split_can {input : Ptr} {s t : SvmState}
       cpiVaultAmmExit mp amm pfl auth v.keyPtr bump 4 u = .ok () t := by
   have room8 : 8 ≤ s.stackSp.toNat := by omega
   unfold handleCancelVaultAmmExit at run
-  svm_symexec +split run using [checkPvVault, PercolatorVault.requireNonDup]
-  · refine ⟨n, vault, vaultPfl, vaultAuthPda, matcherProg, ammCtx, _, progId, _, s, hparse,
-      hcursor, hcursor_1, hcursor_2, hcursor_3, UInt64.le_iff_toNat_le.mp hreq,
-      fun a ha => by simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
-                     rcases ha with rfl | rfl | rfl | rfl | rfl
-                     all_goals assumption, hreq_15.trans hreq_9.symm, .refl _ _, .refl _ _, rfl, run⟩
-  · have mdMeta := MathSpecs.mulDiv64_preservesMeta _ _ _ _ _ _ hmulDiv
-    have hsp1 : 41 ≤ s₁.stackSp.toNat := by
-      have h1 := hstack.1
-      omega
-    obtain ⟨uClk, _, hFrameClk, hStepClk, hHdlClk, run⟩ := step_pvClock hsp1 run
-    svm_symexec run
-    refine ⟨n, vault, vaultPfl, vaultAuthPda, matcherProg, ammCtx, _, progId, _, uClk, hparse,
-      hcursor, hcursor_1, hcursor_2, hcursor_3, UInt64.le_iff_toNat_le.mp hreq,
-      fun a ha => by simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
-                     rcases ha with rfl | rfl | rfl | rfl | rfl
-                     all_goals assumption,
-      hreq_15.trans hreq_9.symm, (hframe.trans hFrameClk).weaken (fun _ h => h.elim id id),
-      hstack.trans hStepClk, hHdlClk.trans mdMeta.2.2.2.2.2.2.2, run⟩
+  svm_symexec run using [checkPvVault, PercolatorVault.requireNonDup]
+  refine ⟨n, vault, vaultPfl, vaultAuthPda, matcherProg, ammCtx, _, progId, _, s, hparse,
+    hcursor, hcursor_1, hcursor_2, hcursor_3, UInt64.le_iff_toNat_le.mp hreq,
+    fun a ha => by simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
+                   rcases ha with rfl | rfl | rfl | rfl | rfl
+                   all_goals assumption, hreq_15.trans hreq_9.symm, .refl _ _, .refl _ _, rfl, run⟩
 
 end Percolator.Verify.AbstractSameSlotPoolVaultCpi
 
