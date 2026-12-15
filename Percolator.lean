@@ -144,9 +144,8 @@ import Percolator.Verify.TypedOpenOwnerScopedHistory
 import Percolator.Verify.TypedLiqSolventPnl
 import Percolator.Verify.TypedLiqSelected
 import Percolator.Verify.TypedLiqPositiveFixture
-import Percolator.Verify.TypedLiqPositiveWitness
 import Percolator.Verify.TypedLiqLiveSelected
-import Percolator.Verify.TypedLiqLiveWitness
+import Percolator.Verify.AbstractLiqLiveWitness
 import Percolator.Verify.TypedVaultDelayedFlat
 import Percolator.Verify.TypedInsCancelExists
 import Percolator.Verify.TypedVaultCancelExists
@@ -302,7 +301,7 @@ import Percolator.Verify.TypedLiqPartialRem
 import Percolator.Verify.TypedLiqNoLoop
 import Percolator.Verify.TypedLiqFeeStep
 import Percolator.Verify.TypedLiqCallFee
-import Percolator.Verify.TypedLiqSlotFeeBound
+import Percolator.Verify.AbstractLiqSlotFeeBound
 import Percolator.Verify.TypedLiqFeePrefix
 import Percolator.Verify.TypedLiqCommitFrame
 import Percolator.Verify.TypedLiqCrossHelpers
@@ -509,7 +508,7 @@ import Percolator.Verify.TypedWinnerPayoutWitness
 import Percolator.Verify.TypedRewardOpenWitness
 import Percolator.Verify.AbstractClearDeadLegWitness
 import Percolator.Verify.TypedMode4BothImDispatch
-import Percolator.Verify.TypedLiqSameMktWitness
+import Percolator.Verify.AbstractLiqSameMktWitness
 import Percolator.Verify.TypedAuthenticPoolWitness
 import Percolator.Verify.TypedVaultLpAtomicRefinement
 import Percolator.Verify.TypedBalancedHaircutWitness

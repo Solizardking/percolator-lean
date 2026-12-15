@@ -165,9 +165,8 @@ import LeanSVM.Verify.Hygiene
 import Percolator.Verify.TypedLiqSolventPnl
 import Percolator.Verify.TypedLiqSelected
 import Percolator.Verify.TypedLiqPositiveFixture
-import Percolator.Verify.TypedLiqPositiveWitness
 import Percolator.Verify.TypedLiqLiveSelected
-import Percolator.Verify.TypedLiqLiveWitness
+import Percolator.Verify.AbstractLiqLiveWitness
 import Percolator.Verify.TypedVaultDelayedFlat
 import Percolator.Verify.TypedAuthenticPoolWitness
 import Percolator.Verify.TypedBalancedHaircutWitness
@@ -200,8 +199,8 @@ import Percolator.Verify.TypedInsQueueNiWitness
 import Percolator.Verify.TypedInsResolvedExitGenesis
 import Percolator.Verify.TypedInsResolvedExitWitness
 import Percolator.Verify.TypedLiqMode1Dispatch
-import Percolator.Verify.TypedLiqSameMktWitness
-import Percolator.Verify.TypedLiqSlotFeeBound
+import Percolator.Verify.AbstractLiqSameMktWitness
+import Percolator.Verify.AbstractLiqSlotFeeBound
 import Percolator.Verify.TypedLiveWinnerHaircut
 import Percolator.Verify.TypedLiveWinnerOpenSeq
 import Percolator.Verify.TypedMode4BothImDispatch
