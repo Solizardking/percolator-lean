@@ -1,20 +1,18 @@
-import Percolator.Verify.TypedVaultQueueLiveQueueOp
+import Percolator.Verify.AbstractVaultQueueLiveQueueOp
 import Percolator.Verify.TypedVaultAmmRewards
 import LeanSVM.Verify.Hygiene
 
 /-!
-Helper lemmas and slot-1 receipt commit readback for Phase 1 `RequestWithdrawVault` (Issue #152).
+# `RequestWithdrawVault` (Op 5) Frame and Receipt Readback Helpers
 -/
 
 set_option autoImplicit false
 
-namespace Percolator.Verify.TypedVaultQueueReqAux
+namespace Percolator.Verify.AbstractVaultQueueLiveReqAux
 
-open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec LeanSVM.Verify.TxCommitFrame
-open Percolator Percolator.PercolatorVault
-open Percolator.Verify.TypedShareLedgerTrace Percolator.Verify.TypedShareLedgerVault
-open Percolator.Verify.TypedVaultAmmRewards Percolator.Verify.TypedVaultLpDelta
-open Percolator.Verify.TypedVaultLpReceiptNi Percolator.Verify.TypedVaultQueueLiveMath
+open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec LeanSVM.Verify.TxCommitFrame Percolator Percolator.PercolatorVault
+open TypedShareLedgerTrace TypedShareLedgerVault TypedVaultAmmRewards TypedVaultLpDelta TypedVaultLpReceiptNi
+open TypedVaultQueueLiveMath
 
 theorem pvNavCtx_frame {n perc ctx : Ptr} {s u : SvmState}
     (hRm : 24 ≤ s.stackSp.toNat) (hHi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
@@ -26,9 +24,8 @@ theorem pvNavCtx_frame {n perc ctx : Ptr} {s u : SvmState}
     svm_symexec hCtx
     exact ⟨by svm_frame_close, hstack.mono (by decide)⟩
 
-theorem req_ix_len_ge_9 {input : Ptr} {s t : SvmState}
-    {n : UInt64} {vault : AccountView} {ix : LeanSVM.ByteSlice} {pid : Ptr}
-    (hParse : Input.parseIxOnly input s = .ok (n, vault, ix, pid) s)
+theorem req_ix_len_ge_9 {input : Ptr} {s t : SvmState} {n : UInt64} {vault : AccountView} {ix : LeanSVM.ByteSlice}
+    {pid : Ptr} (hParse : Input.parseIxOnly input s = .ok (n, vault, ix, pid) s)
     (hRun : handleRequestWithdrawVault input s = .ok () t) : 9 ≤ ix.len.toNat := by
   unfold handleRequestWithdrawVault at hRun
   obtain ⟨_, u1, h1, hTail⟩ := (bind_ok_iff ..).mp hRun
@@ -39,32 +36,30 @@ theorem req_ix_len_ge_9 {input : Ptr} {s t : SvmState}
   simp only [Bool.and_eq_true, decide_eq_true_eq] at hReq
   exact UInt64.le_iff_toNat_le.mp hReq.2
 
-theorem readU64_eq_of_accMem {s1 s2 : SvmState} {p : Ptr}
-    (hLo : ACC_MEM_LO.toNat ≤ p.toNat) (hHi : p.toNat + 8 ≤ UInt64.size)
-    (hEq : ∀ x : Ptr, ACC_MEM_LO.toNat ≤ x.toNat → s2.mem x = s1.mem x) :
-    s2.readU64 p = s1.readU64 p :=
+theorem readU64_eq_of_accMem {s1 s2 : SvmState} {p : Ptr} (hLo : ACC_MEM_LO.toNat ≤ p.toNat)
+    (hHi : p.toNat + 8 ≤ UInt64.size) (hEq : ∀ x : Ptr, ACC_MEM_LO.toNat ≤ x.toNat → s2.mem x = s1.mem x) : s2.readU64 p
+    = s1.readU64 p :=
   readU64_eq_of_memEqRange hHi (fun x hx => hEq x (by
     unfold inSpan at hx
     omega))
 
-theorem readPubkey_eq_of_accMem {s1 s2 : SvmState} {p : Ptr}
-    (hLo : ACC_MEM_LO.toNat ≤ p.toNat) (hHi : p.toNat + 32 ≤ UInt64.size)
-    (hEq : ∀ x : Ptr, ACC_MEM_LO.toNat ≤ x.toNat → s2.mem x = s1.mem x) :
-    readPubkey s2 p = readPubkey s1 p :=
+theorem readPubkey_eq_of_accMem {s1 s2 : SvmState} {p : Ptr} (hLo : ACC_MEM_LO.toNat ≤ p.toNat)
+    (hHi : p.toNat + 32 ≤ UInt64.size) (hEq : ∀ x : Ptr, ACC_MEM_LO.toNat ≤ x.toNat → s2.mem x = s1.mem x) : readPubkey
+    s2 p = readPubkey s1 p :=
   readPubkey_eq_of_memEqRange hHi (fun x hx => hEq x (by
     unfold inSpan at hx
     omega))
 
-theorem bundle_key_of_meta {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey}
-    {ix : ByteArray} {pid k : Pubkey} {n : Nat}
-    (b : TxSlotBundle c metas sg ix pid n) (i : Fin n)
-    (hM : (metas[i.val]?).map TxAccMeta.key = some k) : b.key i = k := by
+theorem bundle_key_of_meta {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray} {pid k : Pubkey}
+    {n : Nat} (b : TxSlotBundle c metas sg ix pid n) (i : Fin n) (hM : (metas[i.val]?).map TxAccMeta.key = some k) :
+    b.key i = k := by
   have hLt : i.val < metas.length := Nat.lt_of_lt_of_le i.isLt b.hLen
   rw [List.getElem?_eq_getElem hLt, Option.map_some, Option.some.injEq] at hM
   exact hM
 
 /-- Read back slot 1 (`rKey`) after `handleRequestWithdrawVault`: proves `rKey` remains a
 `ProtectedVaultReceipt` and provides `byteArrayReadU64` readback for all receipt fields. -/
+
 theorem req_slot1_readback {cfg : VaultLpConfig} {rKey lpOwner : Pubkey}
     {c0 : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray}
     {hCpi : VerifyCpiHandler} {post : SvmState}
@@ -73,8 +68,7 @@ theorem req_slot1_readback {cfg : VaultLpConfig} {rKey lpOwner : Pubkey}
     (hBK0 : b.key 0 = cfg.vaultKey) (hBK1 : b.key 1 = rKey)
     (hLive0 : VaultLiveBound cfg c0)
     (hRec0 : ProtectedVaultReceipt cfg.vaultProgId cfg.vaultKey rKey lpOwner c0)
-    (hRWr : (serializeTxWithCpi c0 metas sg ix cfg.vaultProgId hCpi).readU8
-      (b.slotPtr 1 + ABI.accIsWritableOffset) ≠ 0)
+    (hRWr : (serializeTxWithCpi c0 metas sg ix cfg.vaultProgId hCpi).readU8 (b.slotPtr 1 + ABI.accIsWritableOffset) ≠ 0)
     (hRMag : (serializeTxWithCpi c0 metas sg ix cfg.vaultProgId hCpi).readU32
       (b.dataPtr 1 + PvRecOff.magic) = MAGIC_PVREC)
     (hFr : MemStackOr (serializeTxWithCpi c0 metas sg ix cfg.vaultProgId hCpi) post
@@ -83,8 +77,7 @@ theorem req_slot1_readback {cfg : VaultLpConfig} {rKey lpOwner : Pubkey}
     let c1 := commitTx c0 metas sg post
     c1.accts rKey = some (c1.acctOrEmpty rKey) ∧
     ProtectedVaultReceipt cfg.vaultProgId cfg.vaultKey rKey lpOwner c1 ∧
-    (∀ (off : UInt64), off.toNat + 8 ≤ PvRecOff.size.toNat →
-      byteArrayReadU64 (c1.acctOrEmpty rKey).data off.toNat =
+    (∀ (off : UInt64), off.toNat + 8 ≤ PvRecOff.size.toNat → byteArrayReadU64 (c1.acctOrEmpty rKey).data off.toNat =
         post.readU64 (b.dataPtr 1 + off)) := by
   let s0 := serializeTxWithCpi c0 metas sg ix cfg.vaultProgId hCpi
   obtain ⟨va, hva, _, hVSz, _⟩ := hLive0.1.1
@@ -229,11 +222,8 @@ theorem req_slot1_readback {cfg : VaultLpConfig} {rKey lpOwner : Pubkey}
                                                                omega)]
   simp only [Fin.val_one, UInt64.ofNat_toNat]
 
-#print axioms pvNavCtx_frame
-#print axioms req_slot1_readback
-
-end Percolator.Verify.TypedVaultQueueReqAux
+end Percolator.Verify.AbstractVaultQueueLiveReqAux
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedVaultQueueReqAux."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractVaultQueueLiveReqAux."

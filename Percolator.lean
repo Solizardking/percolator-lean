@@ -485,7 +485,7 @@ import Percolator.Verify.TypedOp23SettledBatch
 import Percolator.Verify.TypedOp23SettledWitness
 import Percolator.Verify.TypedVaultLpRequestWitness
 import Percolator.Verify.TypedVaultLpPosPnlWitness
-import Percolator.Verify.TypedVaultLpOracleAmmWitness
+import Percolator.Verify.AbstractVaultQueueLiveAmmRun
 import Percolator.Verify.AbstractWinnerPayoutWitness
 import Percolator.Verify.AbstractWinnerPayoutGeneral
 import Percolator.Verify.AbstractWinnerPayoutStage1

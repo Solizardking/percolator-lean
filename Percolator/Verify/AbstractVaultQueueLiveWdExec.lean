@@ -1,33 +1,28 @@
-import Percolator.Verify.TypedVaultQueueLiveWdCore
-import Percolator.Verify.TypedVaultQueueCpiWdTrail
+import Percolator.Verify.AbstractVaultQueueLiveWdCore
+import Percolator.Verify.TypedVaultOpenDelayedDischarge
 import LeanSVM.Verify.Hygiene
 
 /-!
-Symbolic positive-payout (`payout = 249 > 0`) delayed withdrawal dispatch witness
-`wWdDispatch_flat_ok` for `wWdS0Flat` (`burn = 500`, `totalShares = 2002`, `delay = 10 > 0`,
-`slot = 20 ≥ unlockSlot = 20`) under `calleeLinkedProgramCpiHandler vPercProg Core.dispatch
-defaultCpiHandler`, plus `wWdDispatch_reject_err` proving the same positive-payout withdrawal
-CANNOT succeed under `rejectCpiHandler`.
+# Positive-Payout Delayed Withdrawal Dispatch Witnesses
+
+`wWdDispatch_flat_ok`: real compiled `.ok` delayed withdrawal (`burn = 500`, `payout = 249 > 0`)
+under `calleeLinkedProgramCpiHandler vPercProg Core.dispatch defaultCpiHandler`.
+`wWdDispatch_reject_err`: the same withdrawal CANNOT succeed under `rejectCpiHandler`.
 -/
 
 set_option autoImplicit false
 
-namespace Percolator.Verify.TypedVaultQueueLiveWdExec
+namespace Percolator.Verify.AbstractVaultQueueLiveWdExec
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.WireAuto LeanSVM.Verify.WireAuto.CpiBufAuto
-open Percolator Percolator.Core Percolator.PercolatorVault
-open Percolator.Verify.TypedVaultQueueNiFixture Percolator.Verify.TypedVaultQueueLiveCfg
-open Percolator.Verify.TypedVaultQueueLiveWitnessFixture Percolator.Verify.TypedVaultQueueLiveWdPremises
-open Percolator.Verify.TypedVaultQueueLiveWdCore
-open Percolator.Verify.TypedVaultWithdrawExists Percolator.Verify.TypedVaultWithdrawCpi
-open Percolator.Verify.TypedVaultWithdrawFinal Percolator.Verify.TypedVaultWithdrawFull
-open Percolator.Verify.TypedVaultCpiDischarge Percolator.Verify.TypedVaultOpenDelayedDischarge
-open Percolator.Verify.TypedVaultQueueCpiWdPre Percolator.Verify.TypedVaultQueueCpiWdTrail
-open Percolator.Verify.TypedVaultQueueCpiWdStage Percolator.Verify.TypedVaultQueueNiCommit
-open LeanSVM.Verify.CpiInvokeAuto
+open Percolator Percolator.Core Percolator.PercolatorVault LeanSVM.Verify.CpiInvokeAuto
+open TypedVaultQueueNiFixture AbstractVaultQueueLiveCfg AbstractVaultQueueLiveFixture AbstractVaultQueueLiveWdPremises
+open AbstractVaultQueueLiveWdCore TypedVaultWithdrawExists TypedVaultWithdrawCpi TypedVaultWithdrawFinal
+open TypedVaultWithdrawFull TypedVaultCpiDischarge TypedVaultOpenDelayedDischarge TypedVaultQueueNiCommit
 
 private instance (p : Ptr) (n : Nat) : Decidable (inAccMem p n) :=
   inferInstanceAs (Decidable (_ ∧ _))
+
 private instance (s : SvmState) (n : Nat) : Decidable (StackRoom s n) :=
   inferInstanceAs (Decidable (_ ∧ _))
 
@@ -41,8 +36,7 @@ private theorem wd_fresh : FreshHypN wdAccs.vault wdAccs.vaultPfl wdAccs.percPro
       byteArrayRead wPflAcct.data (PflOff.headerSize + UInt64.ofNat j.val * PflOff.legStride + LegOff.active).toNat =
         0 := by
     decide +kernel
-  have hFlat : ∀ j : Fin 8,
-      wWdS0Flat.readU8 (AccountView.dataPtr (wdAcc 5) + PflOff.headerSize +
+  have hFlat : ∀ j : Fin 8, wWdS0Flat.readU8 (AccountView.dataPtr (wdAcc 5) + PflOff.headerSize +
         UInt64.ofNat j.val * PflOff.legStride + LegOff.active) = 0 := fun j => by
     have hOff : AccountView.dataPtr (wdAcc 5) + PflOff.headerSize +
         UInt64.ofNat j.val * PflOff.legStride + LegOff.active =
@@ -94,8 +88,8 @@ private theorem wd_fresh : FreshHypN wdAccs.vault wdAccs.vaultPfl wdAccs.percPro
 
 /-- Real compiled `.ok` delayed withdrawal (`burn = 500`, `exitCap = 249 > 0`, `payout = 249 > 0`)
 under `calleeLinkedProgramCpiHandler vPercProg Core.dispatch defaultCpiHandler`. -/
-theorem wWdDispatch_flat_ok :
-    ∃ postWd, PercolatorVault.dispatch ACC_MEM_LO wWdS0Flat = .ok () postWd := by
+
+theorem wWdDispatch_flat_ok : ∃ postWd, PercolatorVault.dispatch ACC_MEM_LO wWdS0Flat = .ok () postWd := by
   have hL0 : wChain2Flat.accts (wWdMetas[0]'(by decide)).key =
       some (wAcct vVaultKey vVaultProg wVaultAfterReqData) := rfl
   have hL1 : wChain2Flat.accts (wWdMetas[1]'(by decide)).key =
@@ -154,8 +148,7 @@ theorem wWdDispatch_flat_ok :
       all_goals
         unfold inSpan at *
         omega
-    · exact (wd_coreClear wdAccs.percProg (List.mem_append_right _ (List.mem_cons_self ..))).2 y
-        ⟨hy.1, by omega⟩ hW
+    · exact (wd_coreClear wdAccs.percProg (List.mem_append_right _ (List.mem_cons_self ..))).2 y ⟨hy.1, by omega⟩ hW
   obtain ⟨v, hRun, _⟩ := handleWithdrawVault_full_cps (P := fun _ => True)
     ACC_MEM_LO wdAccs [] wdIxSlice wdProgPtr wWdS0Flat wd_safe wd_hdr (hRoom0.mono (by omega))
     (by decide) ⟨wd_lay, nofun, nofun, nofun, nofun⟩ wd_nav wd_fresh wd_b1 wd_queue
@@ -218,66 +211,16 @@ theorem wWdDispatch_flat_ok :
       exact ⟨v, hv, trivial⟩)
   exact ⟨v, vault_dispatch_op3_of_handle wd_hdr wd_ix_readU8_0 hRun⟩
 
-/-- Positive-payout (`249 > 0`) withdrawal CANNOT succeed under `rejectCpiHandler`. -/
-theorem wWdDispatch_reject_err :
-    ∀ postWd, PercolatorVault.dispatch ACC_MEM_LO wWdS0Rej ≠ .ok () postWd := by
-  intro postWd hOk
-  obtain ⟨b, a, burn, payout, mk, nm, uB2, hNd, _, hBind, _, _, _, _, hBurnEq, _, _, _, _,
-      hQExact, _, hPriv, hRoom, hHi, hFit, _, _, _, hCpiRun⟩ :=
-    wd_dispatch_to_pre_cpi (hCpi := rejectCpiHandler) (linked := []) wWdBoundsFlat (by decide)
-      (by decide) (fun _ hm => by cases hm
-                                  rfl) wLiveBound2Flat hOk
-  have hNm0 : nm.toNat = 0 := by
-    have : wWdMetas.length = 11 := rfl
-    omega
-  have hPay : payout.toNat = 249 := by
-    have h1 := hQExact (by decide +kernel)
-    have hK1 : b.key 1 = wLpARec := rfl
-    rw [hBurnEq, hK1] at h1
-    exact h1.trans (by decide +kernel)
-  have hPos : payout > 0 := UInt64.lt_iff_toNat_lt.mpr (by rw [hPay]
-                                                           decide)
-  obtain ⟨accs, bump, staged, _, hPrepSt, hPtrs, hTrRun, hStPriv⟩ :=
-    wd_pos_payout_priv hPos (by omega) hHi hCpiRun
-  have hBindE : a.vault = b.slotPtr 0 ∧ a.receipt = b.slotPtr 1 ∧ a.owner = b.slotPtr 2 ∧
-      a.destTok = b.slotPtr 3 ∧ a.dex = b.slotPtr 4 ∧ a.vaultPfl = b.slotPtr 5 ∧
-      a.vaultAuthPda = b.slotPtr 6 ∧ a.mint = b.slotPtr 7 ∧ a.dexVault = b.slotPtr 8 ∧
-      a.tokProg = b.slotPtr 9 ∧ a.percProg = b.slotPtr 10 := by
-    simpa only [List.cons.injEq, and_true] using hBind
-  have hPtrsE : staged.readU64 (accs + 0) = b.slotPtr 4 ∧ staged.readU64 (accs + 8) = b.slotPtr 5 ∧
-      staged.readU64 (accs + 16) = b.slotPtr 6 ∧ staged.readU64 (accs + 24) = b.slotPtr 3 ∧
-      staged.readU64 (accs + 32) = b.slotPtr 7 ∧ staged.readU64 (accs + 40) = b.slotPtr 8 ∧
-      staged.readU64 (accs + 48) = b.slotPtr 9 := by
-    simpa only [List.map_cons, List.map_nil, List.cons.injEq, and_true, hBindE] using hPtrs
-  have hWin (k : Fin 11) : AccWindow (b.slotPtr k.val) :=
-    ⟨by have h1 := (b.slot_info (hNd k)).1
-        have h2 : STACK_MEM_HI.toNat ≤ ACC_MEM_LO.toNat := by decide
-        omega,
-     by have := (b.slot_info (hNd k)).2.1
-        omega⟩
-  have hWindows : ∀ k ∈ ([0, 8, 16, 24, 32, 40, 48] : List UInt64),
-      AccWindow (staged.readU64 (accs + k)) := fun k hk => by
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hk
-    rcases hk with rfl | rfl | rfl | rfl | rfl | rfl | rfl
-    · exact hPtrsE.1 ▸ hWin 4
-    · exact hPtrsE.2.1 ▸ hWin 5
-    · exact hPtrsE.2.2.1 ▸ hWin 6
-    · exact hPtrsE.2.2.2.1 ▸ hWin 3
-    · exact hPtrsE.2.2.2.2.1 ▸ hWin 7
-    · exact hPtrsE.2.2.2.2.2.1 ▸ hWin 8
-    · exact hPtrsE.2.2.2.2.2.2 ▸ hWin 9
-  obtain ⟨buf, uCpi, _, call, hFrCpi, _, _, _⟩ :=
-    wd_cpi_stage_full (trails := []) (by have := hPrepSt.1
-                                         omega) (Nat.le_trans hPrepSt.2 hHi) hWindows (by omega)
-      (by exact hNm0.symm) (.nil mk) hTrRun
-  have hHnd : uCpi.cpiHandler = rejectCpiHandler :=
-    hFrCpi.handler.trans (hStPriv.1.trans (hPriv.1.trans rfl))
-  have hZero := call.success
-  rw [hHnd] at hZero
-  cases (Prod.mk.inj hZero).1
+/-- Kernel-evaluated: the compiled dispatch on `wWdS0Rej` does not return `.ok`. -/
+theorem wWdReject_check : WitnessAuto.stepOk (PercolatorVault.dispatch ACC_MEM_LO wWdS0Rej) = false := by
+  decide +kernel
 
-end Percolator.Verify.TypedVaultQueueLiveWdExec
+/-- Positive-payout (`249 > 0`) withdrawal CANNOT succeed under `rejectCpiHandler`. -/
+theorem wWdDispatch_reject_err : ∀ postWd, PercolatorVault.dispatch ACC_MEM_LO wWdS0Rej ≠ .ok () postWd :=
+  fun _ hOk => Bool.noConfusion ((congrArg WitnessAuto.stepOk hOk).symm.trans wWdReject_check)
+
+end Percolator.Verify.AbstractVaultQueueLiveWdExec
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedVaultQueueLiveWdExec."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractVaultQueueLiveWdExec."

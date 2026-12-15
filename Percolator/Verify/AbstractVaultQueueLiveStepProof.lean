@@ -1,28 +1,22 @@
-import Percolator.Verify.TypedVaultQueueLiveStep
+import Percolator.Verify.AbstractVaultQueueLiveStep
 import Percolator.Verify.TypedVaultLpStepProof3
 import LeanSVM.Verify.Hygiene
 
 /-!
-Single-step invariant preservation proof for `CompiledVaultLiveQueueStep` (Issue #152).
+# Single-Step Invariant Preservation for `CompiledVaultLiveQueueStep` (Issue #152)
 -/
 
 set_option autoImplicit false
 
-namespace Percolator.Verify.TypedVaultQueueLiveStepProof
+namespace Percolator.Verify.AbstractVaultQueueLiveStepProof
 
-open LeanSVM LeanSVM.Verify LeanSVM.Verify.TxCommitFrame
-open Percolator Percolator.PercolatorVault
-open Percolator.Verify.TypedShareLedgerTrace Percolator.Verify.TypedQueueNiMath
-open Percolator.Verify.TypedOpenOwnerScopedNi Percolator.Verify.TypedWithdrawQueueNiAgave
-open Percolator.Verify.TypedVaultLpDelta Percolator.Verify.TypedVaultLpCoreCpi
-open Percolator.Verify.TypedVaultLpTakeoverCore Percolator.Verify.TypedVaultLpStep
-open Percolator.Verify.TypedVaultLpStepProof Percolator.Verify.TypedVaultLpReceiptNi
-open Percolator.Verify.TypedVaultLpHistory Percolator.Verify.TypedVaultQueueNiSteps
-open Percolator.Verify.TypedVaultQueueNiReadback Percolator.Verify.TypedVaultQueueLiveMath
-open Percolator.Verify.TypedVaultQueueLivePin Percolator.Verify.TypedVaultQueueLiveQueueOp
-open Percolator.Verify.TypedVaultQueueCpiDeposit Percolator.Verify.TypedVaultQueueCpiWithdraw
-open Percolator.Verify.TypedVaultQueueCpiTakeover Percolator.Verify.TypedVaultQueueCpiTakeoverCert
-open Percolator.Verify.TypedVaultLpStepProof3 Percolator.Verify.TypedVaultQueueLiveStep
+open LeanSVM LeanSVM.Verify LeanSVM.Verify.TxCommitFrame Percolator Percolator.PercolatorVault
+open TypedShareLedgerTrace TypedQueueNiMath TypedOpenOwnerScopedNi TypedWithdrawQueueNiAgave TypedVaultLpDelta
+open TypedVaultLpCoreCpi TypedVaultLpTakeoverCore TypedVaultLpStep TypedVaultLpStepProof TypedVaultLpReceiptNi
+open TypedVaultLpHistory TypedVaultQueueNiSteps TypedVaultQueueNiReadback TypedVaultQueueLiveMath
+open AbstractVaultQueueLivePin AbstractVaultQueueLiveQueueOp AbstractVaultQueueLiveDeposit
+open AbstractVaultQueueLiveWithdraw TypedVaultQueueCpiTakeover TypedVaultQueueCpiTakeoverCert TypedVaultLpStepProof3
+open AbstractVaultQueueLiveStep
 
 /-- Trading-loss attribution certificate: every NAV decrease charged to `LossBudget` comes either
 from a rule-bounded Core/OracleAmm LP portfolio transition (`VaultLpPortfolioDelta`, retaining
@@ -32,6 +26,7 @@ authentic compiled Vault Op 4 (`VaultTakeoverLiquidate`) transition carrying bot
 `AuthenticTakeoverKeeperDelta` (keeper `matcherCtx` preservation, 10% IM cap, and `CoreOp12TakeoverCert`
 whenever NAV decreases) and `VaultTakeoverGateCert` (`ammCtx.paused = 1`, `pvTakeoverSpotGap`,
 `pvCheckTakeoverFee`, committed 10% IM cap). -/
+
 def LegitimateTradingLoss (cfg : VaultLpConfig) (c c' : Chain) : Prop :=
   (∃ prePfl postPfl, c.accts cfg.lpPflKey = some prePfl ∧ c'.accts cfg.lpPflKey = some postPfl ∧
     VaultLpPortfolioDelta cfg .marketOrTakeover c c' prePfl postPfl) ∨
@@ -39,20 +34,13 @@ def LegitimateTradingLoss (cfg : VaultLpConfig) (c c' : Chain) : Prop :=
     AuthenticTakeoverKeeperDelta cfg c c' prePfl postPfl ∧
     TypedVaultQueueCpiTakeoverGate.VaultTakeoverFeeGateCert postPfl)
 
-private theorem step_of_vaultLp_sameShares {cfg : VaultLpConfig} {rKey lpOwner : Pubkey}
-    {k : VaultStepKind} {c c' : Chain} {preRec : ChainAcct}
-    (step : VaultLpStep cfg rKey lpOwner k c c')
-    (hLive : VaultLiveBound cfg c)
-    (hRec : ProtectedVaultReceipt cfg.vaultProgId cfg.vaultKey rKey lpOwner c)
-    (hRecLk : c.accts rKey = some preRec)
-    (hPin' : VaultConfigPinned cfg c')
-    (hSlot : c.slot.toNat ≤ c'.slot.toNat)
-    (hTotEq : vaultTotalShares c' cfg.vaultKey = vaultTotalShares c cfg.vaultKey) :
-    VaultLiveBound cfg c' ∧
-    (∃ postRec, c'.accts rKey = some postRec ∧
-      postRec.owner = preRec.owner ∧ postRec.data = preRec.data ∧
-      ProtectedVaultReceipt cfg.vaultProgId cfg.vaultKey rKey lpOwner c') ∧
-    c.slot.toNat ≤ c'.slot.toNat ∧
+private theorem step_of_vaultLp_sameShares {cfg : VaultLpConfig} {rKey lpOwner : Pubkey} {k : VaultStepKind}
+    {c c' : Chain} {preRec : ChainAcct} (step : VaultLpStep cfg rKey lpOwner k c c') (hLive : VaultLiveBound cfg c)
+    (hRec : ProtectedVaultReceipt cfg.vaultProgId cfg.vaultKey rKey lpOwner c) (hRecLk : c.accts rKey = some preRec)
+    (hPin' : VaultConfigPinned cfg c') (hSlot : c.slot.toNat ≤ c'.slot.toNat)
+    (hTotEq : vaultTotalShares c' cfg.vaultKey = vaultTotalShares c cfg.vaultKey) : VaultLiveBound cfg c' ∧
+    (∃ postRec, c'.accts rKey = some postRec ∧ postRec.owner = preRec.owner ∧ postRec.data = preRec.data ∧
+    ProtectedVaultReceipt cfg.vaultProgId cfg.vaultKey rKey lpOwner c') ∧ c.slot.toNat ≤ c'.slot.toNat ∧
     vaultTotalShares c' cfg.vaultKey = vaultTotalShares c cfg.vaultKey := by
   obtain ⟨prePfl, hPflLk, _, _, _⟩ := hLive.1.2.1
   obtain ⟨⟨_, _, hOpen', _, _⟩, hLiveAt', ⟨postRec, hR', hROwn, hRData, hRec', _, _⟩⟩ :=
@@ -60,31 +48,21 @@ private theorem step_of_vaultLp_sameShares {cfg : VaultLpConfig} {rKey lpOwner :
   exact ⟨⟨vaultLive_of_open_and_liveAt hLiveAt' hOpen', hOpen', hPin'⟩,
     ⟨postRec, hR', hROwn, hRData, hRec'⟩, hSlot, hTotEq⟩
 
-private theorem step_of_nonDilutive {cfg : VaultLpConfig} {rKey lpOwner : Pubkey}
-    {c c' : Chain} {preRec : ChainAcct}
+private theorem step_of_nonDilutive {cfg : VaultLpConfig} {rKey lpOwner : Pubkey} {c c' : Chain} {preRec : ChainAcct}
     (hLive' : VaultLiveBound cfg c') (hRecEq : c'.accts rKey = c.accts rKey)
-    (hRec : ProtectedVaultReceipt cfg.vaultProgId cfg.vaultKey rKey lpOwner c)
-    (hRecLk : c.accts rKey = some preRec)
-    (hSlot : c.slot.toNat ≤ c'.slot.toNat)
-    (hRat : vaultCapNav c cfg.lpPflKey * vaultTotalShares c' cfg.vaultKey ≤
-      vaultCapNav c' cfg.lpPflKey * vaultTotalShares c cfg.vaultKey) :
-    VaultLiveBound cfg c' ∧
-    (∃ postRec, c'.accts rKey = some postRec ∧
-      postRec.owner = preRec.owner ∧ postRec.data = preRec.data ∧
-      ProtectedVaultReceipt cfg.vaultProgId cfg.vaultKey rKey lpOwner c') ∧
-    c.slot.toNat ≤ c'.slot.toNat ∧
-    ((0 = 0 ∧ vaultCapNav c cfg.lpPflKey * vaultTotalShares c' cfg.vaultKey ≤
-      vaultCapNav c' cfg.lpPflKey * vaultTotalShares c cfg.vaultKey) ∨
-      (0 = vaultCapNav c cfg.lpPflKey - vaultCapNav c' cfg.lpPflKey ∧
-        vaultTotalShares c' cfg.vaultKey = vaultTotalShares c cfg.vaultKey ∧
-        LegitimateTradingLoss cfg c c')) :=
-  ⟨hLive', ⟨preRec, hRecEq.trans hRecLk, rfl, rfl,
-    (hRec.of_owner_data_eq hRecLk (hRecEq.trans hRecLk) rfl rfl).1⟩,
+    (hRec : ProtectedVaultReceipt cfg.vaultProgId cfg.vaultKey rKey lpOwner c) (hRecLk : c.accts rKey = some preRec)
+    (hSlot : c.slot.toNat ≤ c'.slot.toNat) (hRat : vaultCapNav c cfg.lpPflKey * vaultTotalShares c' cfg.vaultKey ≤
+    vaultCapNav c' cfg.lpPflKey * vaultTotalShares c cfg.vaultKey) : VaultLiveBound cfg c' ∧
+    (∃ postRec, c'.accts rKey = some postRec ∧ postRec.owner = preRec.owner ∧ postRec.data = preRec.data ∧
+    ProtectedVaultReceipt cfg.vaultProgId cfg.vaultKey rKey lpOwner c') ∧ c.slot.toNat ≤ c'.slot.toNat ∧
+    ((0 = 0 ∧ vaultCapNav c cfg.lpPflKey * vaultTotalShares c' cfg.vaultKey ≤ vaultCapNav c' cfg.lpPflKey *
+    vaultTotalShares c cfg.vaultKey) ∨ (0 = vaultCapNav c cfg.lpPflKey - vaultCapNav c' cfg.lpPflKey ∧ vaultTotalShares
+    c' cfg.vaultKey = vaultTotalShares c cfg.vaultKey ∧ LegitimateTradingLoss cfg c c')) :=
+  ⟨hLive', ⟨preRec, hRecEq.trans hRecLk, rfl, rfl, (hRec.of_owner_data_eq hRecLk (hRecEq.trans hRecLk) rfl rfl).1⟩,
     hSlot, Or.inl ⟨rfl, hRat⟩⟩
 
-private theorem vaultTotalShares_eq_of_data {k : Pubkey} {c c' : Chain} {a a' : ChainAcct}
-    (hPre : c.accts k = some a) (hPost : c'.accts k = some a') (hData : a'.data = a.data) :
-    vaultTotalShares c' k = vaultTotalShares c k := by
+private theorem vaultTotalShares_eq_of_data {k : Pubkey} {c c' : Chain} {a a' : ChainAcct} (hPre : c.accts k = some a)
+    (hPost : c'.accts k = some a') (hData : a'.data = a.data) : vaultTotalShares c' k = vaultTotalShares c k := by
   unfold vaultTotalShares
   rw [AgaveAuto.acctOrEmpty_eq_of_lookup hPre, AgaveAuto.acctOrEmpty_eq_of_lookup hPost, hData]
 
@@ -100,22 +78,16 @@ private theorem vaultCapNav_eq_of_accts {k : Pubkey} {c c' : Chain}
 
 /-- Single-step invariant preservation and ratio/loss-delta dichotomy for
 `CompiledVaultLiveQueueStep`. -/
-theorem compiledVaultLiveQueueStep_preserves {cfg : VaultLpConfig} {rKey lpOwner : Pubkey}
-    {c c' : Chain} {lossDelta : Nat} {preRec : ChainAcct}
-    (hLive : VaultLiveBound cfg c)
-    (hRec : ProtectedVaultReceipt cfg.vaultProgId cfg.vaultKey rKey lpOwner c)
-    (hRecLk : c.accts rKey = some preRec)
-    (step : CompiledVaultLiveQueueStep cfg rKey lpOwner c c' lossDelta) :
-    VaultLiveBound cfg c' ∧
-    (∃ postRec, c'.accts rKey = some postRec ∧
-      postRec.owner = preRec.owner ∧ postRec.data = preRec.data ∧
-      ProtectedVaultReceipt cfg.vaultProgId cfg.vaultKey rKey lpOwner c') ∧
-    c.slot.toNat ≤ c'.slot.toNat ∧
-    ((lossDelta = 0 ∧ vaultCapNav c cfg.lpPflKey * vaultTotalShares c' cfg.vaultKey ≤
-        vaultCapNav c' cfg.lpPflKey * vaultTotalShares c cfg.vaultKey) ∨
-      (lossDelta = vaultCapNav c cfg.lpPflKey - vaultCapNav c' cfg.lpPflKey ∧
-        vaultTotalShares c' cfg.vaultKey = vaultTotalShares c cfg.vaultKey ∧
-        LegitimateTradingLoss cfg c c')) := by
+
+theorem compiledVaultLiveQueueStep_preserves {cfg : VaultLpConfig} {rKey lpOwner : Pubkey} {c c' : Chain}
+    {lossDelta : Nat} {preRec : ChainAcct} (hLive : VaultLiveBound cfg c)
+    (hRec : ProtectedVaultReceipt cfg.vaultProgId cfg.vaultKey rKey lpOwner c) (hRecLk : c.accts rKey = some preRec)
+    (step : CompiledVaultLiveQueueStep cfg rKey lpOwner c c' lossDelta) : VaultLiveBound cfg c' ∧
+    (∃ postRec, c'.accts rKey = some postRec ∧ postRec.owner = preRec.owner ∧ postRec.data = preRec.data ∧
+    ProtectedVaultReceipt cfg.vaultProgId cfg.vaultKey rKey lpOwner c') ∧ c.slot.toNat ≤ c'.slot.toNat ∧
+    ((lossDelta = 0 ∧ vaultCapNav c cfg.lpPflKey * vaultTotalShares c' cfg.vaultKey ≤ vaultCapNav c' cfg.lpPflKey *
+    vaultTotalShares c cfg.vaultKey) ∨ (lossDelta = vaultCapNav c cfg.lpPflKey - vaultCapNav c' cfg.lpPflKey ∧
+    vaultTotalShares c' cfg.vaultKey = vaultTotalShares c cfg.vaultKey ∧ LegitimateTradingLoss cfg c c')) := by
   cases step with
   | vaultDepositAuth metas sg ix linked bounds hIx hOp hVaultMeta hRecRO =>
     obtain ⟨hL', hREq, hSl, hRat⟩ :=
@@ -130,8 +102,7 @@ theorem compiledVaultLiveQueueStep_preserves {cfg : VaultLpConfig} {rKey lpOwner
     have hREq := TypedQueueNiMath.executeChainTxnWithCpi_readOnly_eq c cfg.vaultProgId
       PercolatorVault.dispatch metas sg ix hCpi hRecRO
     exact step_of_nonDilutive hL' hREq hRec hRecLk
-      (executeChainTxnWithCpi_slot_eq c cfg.vaultProgId PercolatorVault.dispatch metas sg ix hCpi ▸
-        Nat.le_refl _)
+      (executeChainTxnWithCpi_slot_eq c cfg.vaultProgId PercolatorVault.dispatch metas sg ix hCpi ▸ Nat.le_refl _)
       (hSh ▸ hNav ▸ Nat.le_refl _)
   | vaultCancelQueue metas sg ix post bounds hNoSign hPflRO run =>
     have hPin' := vault_cancel_preserves_pin (hCpi := defaultCpiHandler) bounds hLive run
@@ -179,8 +150,7 @@ theorem compiledVaultLiveQueueStep_preserves {cfg : VaultLpConfig} {rKey lpOwner
   | vaultTakeover metas sg ix linked bounds hIx hOp hVaultMeta hRecRO =>
     obtain ⟨hL', hREq, hSl, hTotEq, hEcon⟩ :=
       vault_takeover_dispatch_authentic (linked := linked) bounds hIx hOp hVaultMeta hRecRO hLive
-    refine ⟨hL', ⟨preRec, hREq.trans hRecLk, rfl, rfl,
-      (hRec.of_owner_data_eq hRecLk (hREq.trans hRecLk) rfl rfl).1⟩,
+    refine ⟨hL', ⟨preRec, hREq.trans hRecLk, rfl, rfl, (hRec.of_owner_data_eq hRecLk (hREq.trans hRecLk) rfl rfl).1⟩,
       hSl ▸ Nat.le_refl _, ?_⟩
     rcases hEcon with hSame | hCert
     · have hNavEq := vaultCapNav_eq_of_accts hSame
@@ -195,8 +165,7 @@ theorem compiledVaultLiveQueueStep_preserves {cfg : VaultLpConfig} {rKey lpOwner
       step_coreOracleAmmFill_ni absent bounds b target hMatcherProg hVaultMatcher hLen5Max coreRun
         hVaultRO hRecRO hLive.2.1 hPflLk (vaultLiveBound_to_vaultLiveAt hLive) hRec hRecLk
     have hVEq := receipt_readOnly_frame c metas sg post hVaultRO
-    exact ⟨⟨vaultLive_of_open_and_liveAt hLiveAt' hOpen', hOpen',
-      vaultConfigPinned_of_accts_eq hLive.2.2 hVEq⟩,
+    exact ⟨⟨vaultLive_of_open_and_liveAt hLiveAt' hOpen', hOpen', vaultConfigPinned_of_accts_eq hLive.2.2 hVEq⟩,
       ⟨postRec, hR', hROwn, hRData, hRec'⟩, Nat.le_refl _,
       Or.inr ⟨rfl, vaultTotalShares_eq_of_accts hVEq, Or.inl ⟨prePfl, postPfl, hPflLk, hP', hDelta⟩⟩⟩
   | coreDispatchNonOwner metas sg ix cpi bounds policy h22 scope hNoLpFill hVaultRO hRecRO =>
@@ -206,8 +175,7 @@ theorem compiledVaultLiveQueueStep_preserves {cfg : VaultLpConfig} {rKey lpOwner
         hPflLk (vaultLiveBound_to_vaultLiveAt hLive) hRec hRecLk
     have hVEq := TypedQueueNiMath.executeChainTxnWithCpi_readOnly_eq c cfg.w.progId
       Core.dispatch metas sg ix cpi hVaultRO
-    exact ⟨⟨vaultLive_of_open_and_liveAt hLiveAt' hOpen', hOpen',
-      vaultConfigPinned_of_accts_eq hLive.2.2 hVEq⟩,
+    exact ⟨⟨vaultLive_of_open_and_liveAt hLiveAt' hOpen', hOpen', vaultConfigPinned_of_accts_eq hLive.2.2 hVEq⟩,
       ⟨postRec, hR', hROwn, hRData, hRec'⟩,
       executeChainTxnWithCpi_slot_eq c cfg.w.progId Core.dispatch metas sg ix cpi ▸ Nat.le_refl _,
       Or.inr ⟨rfl, vaultTotalShares_eq_of_accts hVEq, Or.inl ⟨prePfl, postPfl, hPflLk, hP', hDelta⟩⟩⟩
@@ -232,8 +200,7 @@ theorem compiledVaultLiveQueueStep_preserves {cfg : VaultLpConfig} {rKey lpOwner
     obtain ⟨hL', hR', hSl', _⟩ := step_of_vaultLp_sameShares
       (.vaultInitPflCpi metas sg ix post bounds coreRun) hLive hRec hRecLk
       (vaultConfigPinned_of_acct_data_eq hLive.2.2 hva hV' rfl) (Nat.le_refl _) hTotEq
-    exact ⟨hL', hR', hSl', Or.inl ⟨rfl,
-      hTotEq ▸ vaultCapNav_eq_of_acct_data_eq hPflLk hP' rfl ▸ Nat.le_refl _⟩⟩
+    exact ⟨hL', hR', hSl', Or.inl ⟨rfl, hTotEq ▸ vaultCapNav_eq_of_acct_data_eq hPflLk hP' rfl ▸ Nat.le_refl _⟩⟩
   | insRewCoreCpi op hOp metas sg ix post bounds _ coreRun =>
     obtain ⟨prePfl, hPflLk, _, _, _⟩ := hLive.1.2.1
     obtain ⟨⟨afterP, hP', _, hPData'⟩, _, hFor⟩ :=
@@ -244,8 +211,7 @@ theorem compiledVaultLiveQueueStep_preserves {cfg : VaultLpConfig} {rKey lpOwner
     have hPin' := vaultConfigPinned_of_acct_data_eq hLive.2.2 hva hV' hVData'
     have hTotEq := vaultTotalShares_eq_of_data hva hV' hVData'
     have hNavEq := vaultCapNav_eq_of_acct_data_eq hPflLk hP' hPData'
-    obtain ⟨hL', hR', hSl', _⟩ := step_of_vaultLp_sameShares
-      (.insRewCoreCpi op hOp metas sg ix post bounds coreRun)
+    obtain ⟨hL', hR', hSl', _⟩ := step_of_vaultLp_sameShares (.insRewCoreCpi op hOp metas sg ix post bounds coreRun)
       hLive hRec hRecLk hPin' (Nat.le_refl _) hTotEq
     exact ⟨hL', hR', hSl', Or.inl ⟨rfl, hTotEq ▸ hNavEq ▸ Nat.le_refl _⟩⟩
   | externalTx extProg neCore neVault isOffCurve isProgPda allowedSigners run =>
@@ -257,20 +223,16 @@ theorem compiledVaultLiveQueueStep_preserves {cfg : VaultLpConfig} {rKey lpOwner
     obtain ⟨hL', hR', hSl', _⟩ := step_of_vaultLp_sameShares
       (.externalTx extProg neCore neVault isOffCurve isProgPda allowedSigners run) hLive hRec hRecLk
       (vaultConfigPinned_of_acct_data_eq hLive.2.2 hva hV' rfl) run.slotMono hTotEq
-    exact ⟨hL', hR', hSl', Or.inl ⟨rfl,
-      hTotEq ▸ vaultCapNav_eq_of_acct_data_eq hPflLk hP' rfl ▸ Nat.le_refl _⟩⟩
+    exact ⟨hL', hR', hSl', Or.inl ⟨rfl, hTotEq ▸ vaultCapNav_eq_of_acct_data_eq hPflLk hP' rfl ▸ Nat.le_refl _⟩⟩
   | slotTick hSlot hAccts =>
     have hTotEq := vaultTotalShares_eq_of_accts (congrFun hAccts cfg.vaultKey)
-    obtain ⟨hL', hR', hSl', _⟩ := step_of_vaultLp_sameShares
-      (.tick hSlot hAccts) hLive hRec hRecLk
+    obtain ⟨hL', hR', hSl', _⟩ := step_of_vaultLp_sameShares (.tick hSlot hAccts) hLive hRec hRecLk
       (vaultConfigPinned_of_accts_eq hLive.2.2 (congrFun hAccts cfg.vaultKey)) hSlot hTotEq
     exact ⟨hL', hR', hSl', Or.inl ⟨rfl,
       hTotEq ▸ vaultCapNav_eq_of_accts (congrFun hAccts cfg.lpPflKey) ▸ Nat.le_refl _⟩⟩
 
-#print axioms compiledVaultLiveQueueStep_preserves
-
-end Percolator.Verify.TypedVaultQueueLiveStepProof
+end Percolator.Verify.AbstractVaultQueueLiveStepProof
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedVaultQueueLiveStepProof."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractVaultQueueLiveStepProof."

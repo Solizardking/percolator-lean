@@ -6,27 +6,26 @@ import Percolator.Verify.TypedSameSlotPoolVaultWdCpi
 import LeanSVM.Verify.Hygiene
 
 /-!
-Authentic-CPI theorem for compiled `PercolatorVault` Op 3 (`WithdrawVault`) `hwCpi`
-with `0 ≤ nm ≤ 8` trailing read-only markets, in BOTH `.direct` and `.committed` modes
-— ZERO `VaultWithdrawCpiContract` assumption!
+# Authentic Withdraw-Payment CPI (linked compiled `Core.dispatch`)
+
+`withdraw_cpi_authentic_trail`: the positive-payout CPI stage under
+`calleeLinkedProgramCpiHandler` debits the LP portfolio `capital` by exactly `payout` and frames
+every other LP portfolio byte and the vault slot.
 -/
 
-namespace Percolator.Verify.TypedVaultQueueCpiWdAuth
+namespace Percolator.Verify.AbstractVaultQueueLiveWdAuth
 
-open LeanSVM LeanSVM.Verify LeanSVM.CPI LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.TxCommitFrame
-open Percolator Percolator.Core Percolator.PercolatorVault
-open Percolator.Verify.TypedShareLedgerVaultOps Percolator.Verify.TypedShareLedgerVaultTakeover
-open Percolator.Verify.TypedShareLedgerVaultWithdraw
-open Percolator.Verify.TypedShareLedgerVaultWithdrawCommit
-open Percolator.Verify.TypedShareLedgerVaultTakeoverCommit Percolator.Verify.TypedShareLedgerVaultTrace
-open Percolator.Verify.TypedSameSlotPoolVaultWdCpi
-open Percolator.Verify.TypedVaultQueueCpiTransfer Percolator.Verify.TypedVaultQueueCpiWdStage
-open Percolator.Verify.TypedVaultQueueCpiDepFrame Percolator.Verify.TypedVaultQueueCpiWdTrail
-open Percolator.Verify.TypedVaultQueueCpiCommitAux
+open LeanSVM LeanSVM.Verify LeanSVM.CPI LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.TxCommitFrame Percolator
+open Percolator.Core Percolator.PercolatorVault
+open TypedShareLedgerVaultOps TypedShareLedgerVaultTakeover TypedShareLedgerVaultWithdraw
+open TypedShareLedgerVaultWithdrawCommit TypedShareLedgerVaultTakeoverCommit TypedShareLedgerVaultTrace
+open TypedSameSlotPoolVaultWdCpi TypedVaultQueueCpiTransfer TypedVaultQueueCpiWdStage TypedVaultQueueCpiDepFrame
+open TypedVaultQueueCpiWdTrail TypedVaultQueueCpiCommitAux
 
 /-- Authentic-CPI postcondition for Op 3 (`WithdrawVault`) `hwCpi` with `payout > 0`
 and `0 ≤ nm ≤ 8` trailing read-only markets, in BOTH `.direct` and `.committed` modes
 — ZERO `VaultWithdrawCpiContract` assumption! -/
+
 theorem withdraw_cpi_authentic_trail {progId percProgId : Pubkey} {c : Chain}
     {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray} {u post : SvmState}
     {a : Percolator.Verify.TypedVaultWithdrawExists.Accs} {payout mk nm : UInt64}
@@ -238,13 +237,10 @@ theorem withdraw_cpi_authentic_trail {progId percProgId : Pubkey} {c : Chain}
       rfl
     rw [← hAddr]
     exact hRes.2.2.2.2.2.1
-  · exact (hRes.2.2.2.2.2.2 (idx 0) h0Out x hLo hHi0).trans
-      (hStAbove x (Nat.le_trans (L.above (idx 0)) hLo))
+  · exact (hRes.2.2.2.2.2.2 (idx 0) h0Out x hLo hHi0).trans (hStAbove x (Nat.le_trans (L.above (idx 0)) hLo))
 
-#print axioms withdraw_cpi_authentic_trail
-
-end Percolator.Verify.TypedVaultQueueCpiWdAuth
+end Percolator.Verify.AbstractVaultQueueLiveWdAuth
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedVaultQueueCpiWdAuth."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractVaultQueueLiveWdAuth."

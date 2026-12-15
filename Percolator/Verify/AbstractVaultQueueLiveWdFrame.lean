@@ -3,23 +3,18 @@ import Percolator.Verify.TypedVaultQueueNiWithdrawAux
 import LeanSVM.Verify.Hygiene
 
 /-!
-Pre-CPI frame & cursor lemmas for `PercolatorVault.dispatch` Op 3 (`WithdrawVault`):
-slot-0 `[0..240)` & `totalShares` frame preservation, trailing market cursor binding,
-instruction-data position above slot 3, and slot-5 capital+lockedMm no-wrap helper.
+# Withdraw Pre-CPI Frame Facts (slot-0 prefix, cursor, instruction length, NAV no-wrap)
 -/
 
-namespace Percolator.Verify.TypedVaultQueueCpiWdFrame
+namespace Percolator.Verify.AbstractVaultQueueLiveWdFrame
 
-open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec LeanSVM.Verify.TxCommitFrame
-open Percolator Percolator.PercolatorVault
-open Percolator.Verify.TypedShareLedgerTrace Percolator.Verify.TypedShareLedgerVaultWithdraw
-open Percolator.Verify.TypedShareLedgerVaultWithdrawCommit
-open Percolator.Verify.TypedSameSlotPoolVaultWdPre
-open Percolator.Verify.TypedVaultDepositNoDilution
-open Percolator.Verify.TypedVaultQueueNiWithdrawAux
+open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec LeanSVM.Verify.TxCommitFrame Percolator Percolator.PercolatorVault
+open TypedShareLedgerTrace TypedShareLedgerVaultWithdraw TypedShareLedgerVaultWithdrawCommit TypedSameSlotPoolVaultWdPre
+open TypedVaultDepositNoDilution TypedVaultQueueNiWithdrawAux
 
 /-- Slot-0 preservation on `[0..240)` (`header + magic + percProg + vaultPortfolio`),
 `withdrawFootprint` containment, and `totalShares` readback across `hwNav → hwB1 → hwB2`. -/
+
 theorem wd_slot0_240_and_tot {progId : Pubkey} {c : Chain} {metas : List TxAccMeta}
     {sg : List Pubkey} {ix : ByteArray} {a : Percolator.Verify.TypedVaultWithdrawExists.Accs}
     {cnt : UInt64} {slice : LeanSVM.ByteSlice} {b : TxSlotBundle c metas sg ix progId 11}
@@ -53,8 +48,7 @@ theorem wd_slot0_240_and_tot {progId : Pubkey} {c : Chain} {metas : List TxAccMe
                           exact hD)
       · exact Or.inr (Or.inl (pb.er ▸ hR))
       · exact Or.inr (Or.inr (pb.eo ▸ hO)))
-    exact ((h0.trans_union h1).weaken (fun _ h => h.elim id id) |>.trans_union h2).weaken
-      (fun _ h => h.elim id id)
+    exact ((h0.trans_union h1).weaken (fun _ h => h.elim id id) |>.trans_union h2).weaken (fun _ h => h.elim id id)
   have hLo0 : ACC_MEM_LO.toNat ≤ (b.slotPtr 0).toNat := (b.slot_info (pb.nd 0)).1
   have hHi0 : (b.slotPtr 0).toNat + 88 + (b.acct 0).data.size + 10240 < 2 ^ 64 := (b.slot_info (pb.nd 0)).2.1
   have hHi1 : (b.slotPtr 1).toNat + 88 + (b.acct 1).data.size + 10240 < 2 ^ 64 := (b.slot_info (pb.nd 1)).2.1
@@ -86,8 +80,7 @@ theorem wd_slot0_240_and_tot {progId : Pubkey} {c : Chain} {metas : List TxAccMe
     ((pb.ev ▸ pb.vspan).field_noWrap (by decide : PvOff.totalShares.toNat + 8 ≤ PvOff.size.toNat)).1
   have hF296 : (b.dataPtr 0 + PvOff.totalPendingShares).toNat = (b.dataPtr 0).toNat + 296 :=
     ((pb.ev ▸ pb.vspan).field_noWrap (by decide : PvOff.totalPendingShares.toNat + 8 ≤ PvOff.size.toNat)).1
-  have hFC : (b.dataPtr 1 + PvRecOff.cumShareSlots).toNat =
-      (b.dataPtr 1).toNat + PvRecOff.cumShareSlots.toNat :=
+  have hFC : (b.dataPtr 1 + PvRecOff.cumShareSlots).toNat = (b.dataPtr 1).toNat + PvRecOff.cumShareSlots.toNat :=
     ((pb.er ▸ pb.rspan).field_noWrap (by decide : PvRecOff.cumShareSlots.toNat + 16 ≤ PvRecOff.size.toNat)).1
   have hFCLt : PvRecOff.cumShareSlots.toNat + 16 ≤ 152 := by decide
   have h240 : (240 : UInt64).toNat = 240 := rfl
@@ -128,8 +121,7 @@ theorem wd_slot0_240_and_tot {progId : Pubkey} {c : Chain} {metas : List TxAccMe
       · unfold inSpan at hp
         omega)
     exact (hE1.trans (hE2.trans hE3)).symm
-  have hTotRd : uB2.readU64 (b.dataPtr 0 + PvOff.totalShares) =
-      uB1.readU64 (b.dataPtr 0 + PvOff.totalShares) :=
+  have hTotRd : uB2.readU64 (b.dataPtr 0 + PvOff.totalShares) = uB1.readU64 (b.dataPtr 0 + PvOff.totalShares) :=
     hAppFr.readU64_outside (pb.ev ▸ pb.vspan) (by decide) (fun x hx hw => by
       unfold inSpan at hx
       rcases hw with hD | hr | ho
@@ -145,8 +137,7 @@ theorem wd_slot0_240_and_tot {progId : Pubkey} {c : Chain} {metas : List TxAccMe
         omega)
   exact ⟨hFrB2, hS0240, hTotRd⟩
 
-private theorem nextCursor_of_hdr_eq {v next : AccountView} {s1 s2 : SvmState}
-    (hM0 : s2.readU8 v = s1.readU8 v)
+private theorem nextCursor_of_hdr_eq {v next : AccountView} {s1 s2 : SvmState} (hM0 : s2.readU8 v = s1.readU8 v)
     (hDL : s2.readU64 (v + ABI.accDataLenOffset) = s1.readU64 (v + ABI.accDataLenOffset))
     (h : AccountView.nextCursor v s1 = .ok next s1) : AccountView.nextCursor v s2 = .ok next s2 := by
   unfold AccountView.nextCursor rawLoadU8 rawLoadU64 at h ⊢
@@ -166,12 +157,10 @@ private theorem nextCursor_of_hdr_eq {v next : AccountView} {s1 s2 : SvmState}
     rfl
 
 /-- Resolves `mkt = b.slotPtr 11` from `nextCursor` on a `BelowSlot3` frame when `0 < nm`. -/
-theorem wd_nextCursor_11 {progId : Pubkey} {c : Chain} {metas : List TxAccMeta}
-    {sg : List Pubkey} {ix : ByteArray} {b : TxSlotBundle c metas sg ix progId 11}
-    {w : SvmState} {mkt nm : UInt64} (hNd : ∀ i, b.nonDup i = true)
-    (hB3 : MemStackOr b.sPre w (BelowSlot3 b)) (hFit : 11 + nm.toNat ≤ metas.length)
-    (hPos : 0 < nm) (hCurW : AccountView.nextCursor (b.slotPtr 10) w = .ok mkt w) :
-    mkt = b.slotPtr 11 := by
+theorem wd_nextCursor_11 {progId : Pubkey} {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray}
+    {b : TxSlotBundle c metas sg ix progId 11} {w : SvmState} {mkt nm : UInt64} (hNd : ∀ i, b.nonDup i = true)
+    (hB3 : MemStackOr b.sPre w (BelowSlot3 b)) (hFit : 11 + nm.toNat ≤ metas.length) (hPos : 0 < nm)
+    (hCurW : AccountView.nextCursor (b.slotPtr 10) w = .ok mkt w) : mkt = b.slotPtr 11 := by
   have h10 : 10 < metas.length := by
     have : 0 < nm.toNat := hPos
     omega
@@ -191,11 +180,10 @@ theorem wd_nextCursor_11 {progId : Pubkey} {c : Chain} {metas : List TxAccMeta}
   exact (SvmStep.ok.inj (hCurW.symm.trans hSame)).1
 
 /-- Instruction-data offset `+ 1` lies at or above `b.slotPtr 3` with 8 bytes in bounds. -/
-theorem wd_ix_ge_3 {progId : Pubkey} {c : Chain} {metas : List TxAccMeta}
-    {sg : List Pubkey} {ix : ByteArray} {slice : LeanSVM.ByteSlice}
-    (b : TxSlotBundle c metas sg ix progId 11)
-    (hIxEq : slice = ⟨afterAccsPtr ACC_MEM_LO b.specs + 8, UInt64.ofNat ix.size⟩) :
-    (b.slotPtr 3).toNat ≤ (slice.ptr + 1).toNat ∧ (slice.ptr + 1).toNat + 8 ≤ 2 ^ 64 := by
+theorem wd_ix_ge_3 {progId : Pubkey} {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray}
+    {slice : LeanSVM.ByteSlice} (b : TxSlotBundle c metas sg ix progId 11)
+    (hIxEq : slice = ⟨afterAccsPtr ACC_MEM_LO b.specs + 8, UInt64.ofNat ix.size⟩) : (b.slotPtr 3).toNat ≤
+    (slice.ptr + 1).toNat ∧ (slice.ptr + 1).toNat + 8 ≤ 2 ^ 64 := by
   have hNW : ACC_MEM_LO.toNat + 8 + totalAccsBytes b.specs + 8 + ix.size + 32 < 2 ^ 64 := b.hB.2.2
   have hEnd : (afterAccsPtr ACC_MEM_LO b.specs).toNat = ACC_MEM_LO.toNat + 8 + totalAccsBytes b.specs :=
     b.validInput.accPtr_toNat (Nat.le_refl b.specs.length)
@@ -238,15 +226,13 @@ theorem wd_cap_noWrap {progId : Pubkey} {c : Chain} {metas : List TxAccMeta}
                                                                   decide) (pb.ev ▸ hW))
       (fun hW => data_belowSlot3 b pb.nd (j := 1) (by decide) (by rw [pb.recSz]
                                                                   decide) (pb.er ▸ hW)))
-    have h2 := (applyWithdraw_frame pb.rFull pb.oSpan pb.disjRO hRoom hHi hAppU).weaken
-      (fun _ h => h.elim
+    have h2 := (applyWithdraw_frame pb.rFull pb.oSpan pb.disjRO hRoom hHi hAppU).weaken (fun _ h => h.elim
         (fun hR => slot_prefix_belowSlot3 b pb.nd (j := 1) (by decide) (by rw [pb.recSz]
                                                                            decide) (pb.er ▸ hR))
         (fun hO => slot_prefix_belowSlot3 b pb.nd (j := 2) (by decide)
           (by change 88 ≤ 88 + (b.acct 2).data.size
               omega) (pb.eo ▸ hO)))
-    exact ((hAlB3.trans_union h1).weaken (fun _ h => h.elim id id) |>.trans_union h2).weaken
-      (fun _ h => h.elim id id)
+    exact ((hAlB3.trans_union h1).weaken (fun _ h => h.elim id id) |>.trans_union h2).weaken (fun _ h => h.elim id id)
   have hGe35 : (b.slotPtr 3).toNat ≤ (b.slotPtr 5).toNat := slot_ge_three b (j := 5) (by decide)
   have hHi5 : (b.slotPtr 5).toNat + 88 + (b.acct 5).data.size + 10240 < 2 ^ 64 := (b.slot_info (pb.nd 5)).2.1
   have hDP5 : (b.dataPtr 5).toNat = (b.slotPtr 5).toNat + 88 := dataPtr_toNat_of_lt (a := b.slotPtr 5) (by omega)
@@ -263,13 +249,8 @@ theorem wd_cap_noWrap {progId : Pubkey} {c : Chain} {metas : List TxAccMeta}
   have hLt : cap.toNat < 2 ^ 64 := cap.toNat_lt
   omega
 
-#print axioms wd_slot0_240_and_tot
-#print axioms wd_nextCursor_11
-#print axioms wd_ix_ge_3
-#print axioms wd_cap_noWrap
-
-end Percolator.Verify.TypedVaultQueueCpiWdFrame
+end Percolator.Verify.AbstractVaultQueueLiveWdFrame
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedVaultQueueCpiWdFrame."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractVaultQueueLiveWdFrame."

@@ -1,49 +1,51 @@
-import Percolator.Verify.TypedVaultQueueLiveWitnessFixture
+import Percolator.Verify.AbstractVaultQueueLiveFixture
 import Percolator.Verify.TypedVaultCpiDischarge
 import Percolator.Verify.TypedVaultQueueCpiDepKeys
 import LeanSVM.Verify.Hygiene
 
 /-!
-Fast symbolic readback premises (`wd_hdr`, `wd_lay`, `wd_nav`, `wd_b1`, `wd_queue`, `wd_fresh`)
-for the positive-payout (`249 > 0`) delayed withdrawal state `wWdS0Flat`. Uses
-`ChainLiveness.serializeTx_slot_*` readback lemmas so `wWdS0Flat.mem` is never linearly evaluated
-per byte in the kernel.
+# Serialized-Input Premises for the Positive-Payout Withdrawal Witness (`wWdS0Flat`)
 -/
 
 set_option autoImplicit false
 
-namespace Percolator.Verify.TypedVaultQueueLiveWdPremises
+namespace Percolator.Verify.AbstractVaultQueueLiveWdPremises
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.WireAuto LeanSVM.Verify.WireAuto.CpiBufAuto
 open Percolator Percolator.Core Percolator.PercolatorVault
-open Percolator.Verify.TypedVaultQueueNiFixture Percolator.Verify.TypedVaultQueueLiveCfg
-open Percolator.Verify.TypedVaultQueueLiveWitnessFixture Percolator.Verify.TypedVaultQueueCpiDepKeys
-open Percolator.Verify.TypedVaultWithdrawExists Percolator.Verify.TypedVaultWithdrawCpi
-open Percolator.Verify.TypedVaultWithdrawFinal Percolator.Verify.TypedVaultWithdrawFull
-open Percolator.Verify.TypedVaultCpiDischarge Percolator.Verify.TypedVaultOpenDelayedDischarge
+open TypedVaultQueueNiFixture AbstractVaultQueueLiveCfg AbstractVaultQueueLiveFixture TypedVaultQueueCpiDepKeys
+open TypedVaultWithdrawExists TypedVaultWithdrawCpi TypedVaultWithdrawFinal TypedVaultWithdrawFull
+open TypedVaultCpiDischarge
 
 private instance (p : Ptr) (n : Nat) : Decidable (inAccMem p n) :=
   inferInstanceAs (Decidable (_ ∧ _))
+
 private instance (p n q m : UInt64) : Decidable (spansDisjoint p n q m) :=
   inferInstanceAs (Decidable (_ ∨ _))
 
 def wdSpecs : List SerializedAccSpec := txAccSpecs wChain2Flat wWdMetas [wLpAOwn]
+
 def wdAcc (i : Nat) : AccountView := accPtr ACC_MEM_LO wdSpecs i
+
 def wdAccs : Accs :=
   ⟨wdAcc 0, wdAcc 1, wdAcc 2, wdAcc 3, wdAcc 4, wdAcc 5, wdAcc 6, wdAcc 7, wdAcc 8, wdAcc 9, wdAcc 10⟩
+
 def wdIxSlice : LeanSVM.ByteSlice := ⟨afterAccsPtr ACC_MEM_LO wdSpecs + 8, UInt64.ofNat wWdIx.size⟩
+
 def wdProgPtr : Ptr := afterAccsPtr ACC_MEM_LO wdSpecs + 8 + UInt64.ofNat wWdIx.size
 
-private theorem wd_mem_eq :
-    wWdS0Flat.mem = (serializeTx wChain2Flat wWdMetas [wLpAOwn] wWdIx vVaultProg).mem :=
+private theorem wd_mem_eq : wWdS0Flat.mem = (serializeTx wChain2Flat wWdMetas [wLpAOwn] wWdIx vVaultProg).mem :=
   serializeTxWithCpi_mem wChain2Flat wWdMetas [wLpAOwn] wWdIx vVaultProg vDepCpi
 
 private theorem mem_readU8 {s1 s2 : SvmState} (h : s1.mem = s2.mem) (p : Ptr) :
     s1.readU8 p = s2.readU8 p := congrFun h p
+
 private theorem mem_readU32 {s1 s2 : SvmState} (h : s1.mem = s2.mem) (p : Ptr) :
     s1.readU32 p = s2.readU32 p := by simp only [SvmState.readU32, h]
+
 private theorem mem_readU64 {s1 s2 : SvmState} (h : s1.mem = s2.mem) (p : Ptr) :
     s1.readU64 p = s2.readU64 p := by simp only [SvmState.readU64, mem_readU32 h]
+
 private theorem mem_readPk {s1 s2 : SvmState} (h : s1.mem = s2.mem) (p : Ptr) :
     readPubkey s1 p = readPubkey s2 p := by simp only [readPubkey, mem_readU64 h]
 
@@ -57,16 +59,12 @@ theorem wd_isDup_false (j : Nat) (hj : j < wWdMetas.length) :
     decide +kernel
   exact hAll ⟨j, hj⟩
 
-theorem wd_nonDup (j : Nat) (hj : j < wWdMetas.length) :
-    wWdS0Flat.readU8 (wdAcc j) = ABI.nonDupMarker :=
-  (mem_readU8 wd_mem_eq _).trans
-    (ChainLiveness.serializeTx_slot_nonDup wChain2Flat wWdMetas [wLpAOwn] wWdIx vVaultProg
+theorem wd_nonDup (j : Nat) (hj : j < wWdMetas.length) : wWdS0Flat.readU8 (wdAcc j) = ABI.nonDupMarker :=
+  (mem_readU8 wd_mem_eq _).trans (ChainLiveness.serializeTx_slot_nonDup wChain2Flat wWdMetas [wLpAOwn] wWdIx vVaultProg
       wWdBoundsFlat hj (wd_isDup_false j hj))
 
-theorem wd_key (j : Nat) (hj : j < wWdMetas.length) :
-    accKey wWdS0Flat (wdAcc j) = (wWdMetas[j]'hj).key :=
-  (mem_readPk wd_mem_eq _).trans
-    (ChainLiveness.serializeTx_slot_accKey wChain2Flat wWdMetas [wLpAOwn] wWdIx vVaultProg
+theorem wd_key (j : Nat) (hj : j < wWdMetas.length) : accKey wWdS0Flat (wdAcc j) = (wWdMetas[j]'hj).key :=
+  (mem_readPk wd_mem_eq _).trans (ChainLiveness.serializeTx_slot_accKey wChain2Flat wWdMetas [wLpAOwn] wWdIx vVaultProg
       wWdBoundsFlat hj (wd_isDup_false j hj))
 
 theorem wd_owner (j : Nat) (hj : j < wWdMetas.length) :
@@ -75,9 +73,8 @@ theorem wd_owner (j : Nat) (hj : j < wWdMetas.length) :
     (ChainLiveness.serializeTx_slot_accOwner wChain2Flat wWdMetas [wLpAOwn] wWdIx vVaultProg
       wWdBoundsFlat hj (wd_isDup_false j hj))
 
-theorem wd_dataLen (j : Nat) (hj : j < wWdMetas.length) :
-    wWdS0Flat.readU64 (wdAcc j + ABI.accDataLenOffset) =
-      UInt64.ofNat (wChain2Flat.acctOrEmpty (wWdMetas[j]'hj).key).data.size :=
+theorem wd_dataLen (j : Nat) (hj : j < wWdMetas.length) : wWdS0Flat.readU64 (wdAcc j + ABI.accDataLenOffset) =
+    UInt64.ofNat (wChain2Flat.acctOrEmpty (wWdMetas[j]'hj).key).data.size :=
   (mem_readU64 wd_mem_eq _).trans
     (ChainLiveness.serializeTx_slot_accDataLen wChain2Flat wWdMetas [wLpAOwn] wWdIx vVaultProg
       wWdBoundsFlat hj (wd_isDup_false j hj))
@@ -86,32 +83,28 @@ theorem wd_progId_eq : readPubkey wWdS0Flat wdProgPtr = vVaultProg :=
   (mem_readPk wd_mem_eq _).trans (serializeTx_progId_eq wChain2Flat wWdMetas [wLpAOwn] wWdIx vVaultProg wWdBoundsFlat)
 
 theorem wd_readU8 (j : Nat) (hj : j < wWdMetas.length) {acct : ChainAcct}
-    (hA : wChain2Flat.accts (wWdMetas[j]'hj).key = some acct) (off : UInt64)
-    (hFit : off.toNat < acct.data.size) :
+    (hA : wChain2Flat.accts (wWdMetas[j]'hj).key = some acct) (off : UInt64) (hFit : off.toNat < acct.data.size) :
     wWdS0Flat.readU8 (AccountView.dataPtr (wdAcc j) + off) = byteArrayRead acct.data off.toNat :=
   (mem_readU8 wd_mem_eq _).trans
     (ChainLiveness.serializeTx_slot_readU8_at wChain2Flat wWdMetas [wLpAOwn] wWdIx vVaultProg
       wWdBoundsFlat hj (wd_isDup_false j hj) hA off hFit)
 
 theorem wd_readU32 (j : Nat) (hj : j < wWdMetas.length) {acct : ChainAcct}
-    (hA : wChain2Flat.accts (wWdMetas[j]'hj).key = some acct) (off : UInt64)
-    (hFit : off.toNat + 4 ≤ acct.data.size) :
+    (hA : wChain2Flat.accts (wWdMetas[j]'hj).key = some acct) (off : UInt64) (hFit : off.toNat + 4 ≤ acct.data.size) :
     wWdS0Flat.readU32 (AccountView.dataPtr (wdAcc j) + off) = byteArrayReadU32 acct.data off.toNat :=
   (mem_readU32 wd_mem_eq _).trans
     (ChainLiveness.serializeTx_slot_readU32_at wChain2Flat wWdMetas [wLpAOwn] wWdIx vVaultProg
       wWdBoundsFlat hj (wd_isDup_false j hj) hA off hFit)
 
 theorem wd_readU64 (j : Nat) (hj : j < wWdMetas.length) {acct : ChainAcct}
-    (hA : wChain2Flat.accts (wWdMetas[j]'hj).key = some acct) (off : UInt64)
-    (hFit : off.toNat + 8 ≤ acct.data.size) :
+    (hA : wChain2Flat.accts (wWdMetas[j]'hj).key = some acct) (off : UInt64) (hFit : off.toNat + 8 ≤ acct.data.size) :
     wWdS0Flat.readU64 (AccountView.dataPtr (wdAcc j) + off) = byteArrayReadU64 acct.data off.toNat :=
   (mem_readU64 wd_mem_eq _).trans
     (ChainLiveness.serializeTx_slot_readU64_at wChain2Flat wWdMetas [wLpAOwn] wWdIx vVaultProg
       wWdBoundsFlat hj (wd_isDup_false j hj) hA off hFit)
 
 theorem wd_readPk (j : Nat) (hj : j < wWdMetas.length) {acct : ChainAcct}
-    (hA : wChain2Flat.accts (wWdMetas[j]'hj).key = some acct) (off : UInt64)
-    (hFit : off.toNat + 32 ≤ acct.data.size) :
+    (hA : wChain2Flat.accts (wWdMetas[j]'hj).key = some acct) (off : UInt64) (hFit : off.toNat + 32 ≤ acct.data.size) :
     readPubkey wWdS0Flat (AccountView.dataPtr (wdAcc j) + off) = byteArrayReadPubkey acct.data off.toNat :=
   (mem_readPk wd_mem_eq _).trans
     (ChainLiveness.serializeTx_slot_readPubkey_at wChain2Flat wWdMetas [wLpAOwn] wWdIx vVaultProg
@@ -151,8 +144,7 @@ private theorem wd_isWritable (j : Nat) (hj : j < wWdMetas.length)
     wWdBoundsFlat hj (wd_isDup_false j hj)).mpr hW
 
 theorem wd_valid : ValidSerializedInput wWdS0Flat ACC_MEM_LO wdSpecs (UInt64.ofNat wWdIx.size) :=
-  validInput_linkedCpi (hCpi := vDepCpi) (linked := [pubkeyToBytes vPercProg])
-    (progId := vVaultProg) wWdBoundsFlat
+  validInput_linkedCpi (hCpi := vDepCpi) (linked := [pubkeyToBytes vPercProg]) (progId := vVaultProg) wWdBoundsFlat
 
 theorem wd_hdr : HdrN 11 ACC_MEM_LO wdAccs wdIxSlice wdProgPtr wWdS0Flat := by
   have hv := wd_valid
@@ -286,8 +278,8 @@ theorem wd_queue : QueueHyp wdAccs wdIxSlice wWdS0Flat.slot wWdS0Flat := by
     fun _ => by rw [wd_readU64 1 (by decide) hL1 PvRecOff.withdrawUnlockSlot (by decide +kernel)]
                 decide +kernel⟩
 
-end Percolator.Verify.TypedVaultQueueLiveWdPremises
+end Percolator.Verify.AbstractVaultQueueLiveWdPremises
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedVaultQueueLiveWdPremises."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractVaultQueueLiveWdPremises."

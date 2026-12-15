@@ -3,17 +3,16 @@ import Percolator.Verify.TypedSameSlotPoolVaultWdSteps
 import LeanSVM.Verify.Hygiene
 
 /-!
-`PrivCfg` (`cpiHandler`, `callerSlotPrivileges`, `linkedCalleeProgs`) preservation
-across the top-level pre-CPI stages of `DepositVault` (Op 2) and `WithdrawVault` (Op 3).
+# Handler / Privilege Frames for the Vault Deposit and Withdraw Stages
+
+Every pre-CPI stage of compiled `handleDepositVault` / `handleWithdrawVault` preserves the caller's
+`cpiHandler`, `callerSlotPrivileges`, and `linkedProgramIds` (the rely condition of the CPI stage).
 -/
 
-namespace Percolator.Verify.TypedVaultQueueCpiStagePriv
+namespace Percolator.Verify.AbstractVaultQueueLiveStagePriv
 
-open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec
-open Percolator Percolator.PercolatorVault
-open Percolator.Verify.TypedShareLedgerVaultDeposit
-open Percolator.Verify.TypedSameSlotPoolVaultDepCfg Percolator.Verify.TypedSameSlotPoolVaultWdSteps
-open Percolator.Verify.TypedVaultQueueCpiPriv
+open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec Percolator Percolator.PercolatorVault
+open TypedShareLedgerVaultDeposit TypedSameSlotPoolVaultDepCfg TypedSameSlotPoolVaultWdSteps TypedVaultQueueCpiPriv
 
 theorem depInit_priv {a : DepositAccounts} {magic : UInt32} {s t : SvmState}
     (run : depositInit a magic s = .ok () t) : PrivCfg s t := by
@@ -26,22 +25,18 @@ theorem depInit_priv {a : DepositAccounts} {magic : UInt32} {s t : SvmState}
   · svm_symexec run
     exact hpost ▸ PrivCfg.rfl
 
-private theorem nav_priv_step {β : Type} {f : (UInt64 × UInt64) → SolanaM β} {r : β}
-    {data ctx slot : UInt64} {pfl perc : AccountView} {mode : UInt8} {s t : SvmState}
-    (room : 192 ≤ s.stackSp.toNat) (hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
-    (run : (loadFreshPvNav data pfl perc ctx slot mode >>= f) s = .ok r t) :
-    ∃ q u, loadFreshPvNav data pfl perc ctx slot mode s = .ok q u ∧
-      MathSpecs.StackStep s u 192 ∧ PrivCfg s u ∧ f q u = .ok r t := by
+private theorem nav_priv_step {β : Type} {f : (UInt64 × UInt64) → SolanaM β} {r : β} {data ctx slot : UInt64}
+    {pfl perc : AccountView} {mode : UInt8} {s t : SvmState} (room : 192 ≤ s.stackSp.toNat)
+    (hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat) (run : (loadFreshPvNav data pfl perc ctx slot mode >>= f) s = .ok r t) :
+    ∃ q u, loadFreshPvNav data pfl perc ctx slot mode s = .ok q u ∧ MathSpecs.StackStep s u 192 ∧ PrivCfg s u ∧ f q u =
+    .ok r t := by
   obtain ⟨q, u, head, tail⟩ := (bind_ok_iff ..).mp run
-  exact ⟨q, u, head, (TypedShareLedgerVault.vault_nav_stack room hi head).2,
-    loadFreshPvNav_priv head, tail⟩
+  exact ⟨q, u, head, (TypedShareLedgerVault.vault_nav_stack room hi head).2, loadFreshPvNav_priv head, tail⟩
 
-private theorem spot_priv_step {β : Type} {f : Unit → SolanaM β} {r : β}
-    {vData ctx : Ptr} {isW : Bool} {pfl perc : AccountView} {s t : SvmState}
-    (room : 40 ≤ s.stackSp.toNat)
-    (run : (pvCheckDepositSpotAligned vData pfl perc ctx isW >>= f) s = .ok r t) :
-    ∃ u, pvCheckDepositSpotAligned vData pfl perc ctx isW s = .ok () u ∧
-      PrivCfg s u ∧ f () u = .ok r t := by
+private theorem spot_priv_step {β : Type} {f : Unit → SolanaM β} {r : β} {vData ctx : Ptr} {isW : Bool}
+    {pfl perc : AccountView} {s t : SvmState} (room : 40 ≤ s.stackSp.toNat)
+    (run : (pvCheckDepositSpotAligned vData pfl perc ctx isW >>= f) s = .ok r t) : ∃ u, pvCheckDepositSpotAligned vData
+    pfl perc ctx isW s = .ok () u ∧ PrivCfg s u ∧ f () u = .ok r t := by
   obtain ⟨⟨⟩, u, head, tail⟩ := (bind_ok_iff ..).mp run
   exact ⟨u, head, spotAligned_priv room head, tail⟩
 
@@ -89,13 +84,10 @@ theorem depPrefix_priv {a : DepositAccounts} {amount minOut slot nav : UInt64} {
          have h2 := hloadFreshPvNav.1
          omega)
   all_goals
-    simp_all only [PrivCfg, SymExec.withStackSp, writeU64_cpiHandler, writeU64_priv,
-      dep_write64_linked, and_self]
+    simp_all only [PrivCfg, SymExec.withStackSp, writeU64_cpiHandler, writeU64_priv, dep_write64_linked, and_self]
 
-theorem depApply_priv {rData vData : Ptr} {existing : Bool}
-    {curSlot amount minted total : UInt64} {s t : SvmState}
-    (run : pvApplyDepositReceipt rData vData existing curSlot amount minted total s = .ok () t) :
-    PrivCfg s t := by
+theorem depApply_priv {rData vData : Ptr} {existing : Bool} {curSlot amount minted total : UInt64} {s t : SvmState}
+    (run : pvApplyDepositReceipt rData vData existing curSlot amount minted total s = .ok () t) : PrivCfg s t := by
   unfold pvApplyDepositReceipt at run
   svm_symexec +split run using [accruePvReceipt]
   all_goals
@@ -105,8 +97,7 @@ theorem depTable_priv {a : DepositAccounts} {accs : Ptr} {s t : SvmState}
     (room : 56 ≤ s.stackSp.toNat) (run : depTable a s = .ok accs t) : PrivCfg s t := by
   unfold depTable at run
   svm_symexec run
-  simp_all only [PrivCfg, SymExec.withStackSp, writeU64_cpiHandler, writeU64_priv,
-    dep_write64_linked, and_self]
+  simp_all only [PrivCfg, SymExec.withStackSp, writeU64_cpiHandler, writeU64_priv, dep_write64_linked, and_self]
 
 theorem depPricing_priv {vData amount total nav minted newTotal : UInt64} {s t : SvmState}
     (run : depositPricing vData amount total nav s = .ok (minted, newTotal) t) : PrivCfg s t := by
@@ -165,8 +156,7 @@ theorem wd_b2_priv_frame {a : Percolator.Verify.TypedVaultWithdrawExists.Accs}
       (u.readU64 (a.vaultPfl.dataPtr + PflOff.capital)).toNat +
         (u.readU64 (a.vaultPfl.dataPtr + PflOff.totalLockedMm)).toNat < 2 ^ 64)
     (run : Percolator.Verify.TypedVaultWithdrawExists.hwB2 a burn cur payout mk nm s = .ok () t) :
-    ∃ u : SvmState,
-      MemStackOr s u (fun x => inSpan a.receipt.dataPtr PvRecOff.size x ∨
+    ∃ u : SvmState, MemStackOr s u (fun x => inSpan a.receipt.dataPtr PvRecOff.size x ∨
         inSpan (a.receipt + ABI.accLamportsOffset) 8 x ∨ inSpan (a.owner + ABI.accLamportsOffset) 8 x) ∧
       MathSpecs.StackStep s u 8 ∧ PrivCfg s u ∧
       Percolator.Verify.TypedVaultWithdrawExists.hwCpi a payout mk nm u = .ok () t := by
@@ -179,8 +169,7 @@ theorem wd_b2_priv_frame {a : Percolator.Verify.TypedVaultWithdrawExists.Accs}
     unfold Percolator.Verify.TypedVaultWithdrawExists.hwCpi
       Percolator.Verify.TypedVaultWithdrawExists.hwGate pvRequireExitGate
     have hLt := hNW u hApp
-    have hGe : u.readU64 (a.vaultPfl.dataPtr + PflOff.capital) +
-        u.readU64 (a.vaultPfl.dataPtr + PflOff.totalLockedMm) ≥
+    have hGe : u.readU64 (a.vaultPfl.dataPtr + PflOff.capital) + u.readU64 (a.vaultPfl.dataPtr + PflOff.totalLockedMm) ≥
         u.readU64 (a.vaultPfl.dataPtr + PflOff.capital) :=
       UInt64.le_iff_toNat_le.mpr (by rw [u64_add_toNat_noWrap hLt]
                                      omega)
@@ -196,17 +185,8 @@ theorem wd_b2_priv_frame {a : Percolator.Verify.TypedVaultWithdrawExists.Accs}
   subst hEq
   exact ⟨u', hFr, hSt, applyWithdraw_priv hApp, hCpi⟩
 
-#print axioms depInit_priv
-#print axioms depPrefix_priv
-#print axioms depApply_priv
-#print axioms depTable_priv
-#print axioms depPricing_priv
-#print axioms applyWithdraw_priv
-#print axioms hwNav_to_cpi_priv
-#print axioms wd_b2_priv_frame
-
-end Percolator.Verify.TypedVaultQueueCpiStagePriv
+end Percolator.Verify.AbstractVaultQueueLiveStagePriv
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedVaultQueueCpiStagePriv."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractVaultQueueLiveStagePriv."

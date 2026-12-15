@@ -1,27 +1,26 @@
-import Percolator.Verify.TypedVaultQueueLiveWdPremises
+import Percolator.Verify.AbstractVaultQueueLiveWdPremises
 import LeanSVM.Verify.Hygiene
 
 /-!
-Core CPI premises (`wd_safe`, `wd_cpiMemH`, `wd_corePremises`, `wd_coreClear`) for the
-positive-payout (`249 > 0`) delayed withdrawal state `wWdS0Flat`.
+# Core-Side CPI Premises for the Positive-Payout Withdrawal Witness (`wWdS0Flat`)
 -/
 
 set_option autoImplicit false
 
-namespace Percolator.Verify.TypedVaultQueueLiveWdCore
+namespace Percolator.Verify.AbstractVaultQueueLiveWdCore
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.WireAuto LeanSVM.Verify.WireAuto.CpiBufAuto
 open Percolator Percolator.Core Percolator.PercolatorVault
-open Percolator.Verify.TypedVaultQueueNiFixture Percolator.Verify.TypedVaultQueueLiveCfg
-open Percolator.Verify.TypedVaultQueueLiveWitnessFixture Percolator.Verify.TypedVaultQueueLiveWdPremises
-open Percolator.Verify.TypedVaultWithdrawExists Percolator.Verify.TypedVaultWithdrawCpi
-open Percolator.Verify.TypedVaultWithdrawFinal Percolator.Verify.TypedVaultWithdrawFull
-open Percolator.Verify.TypedVaultCpiDischarge
+open TypedVaultQueueNiFixture AbstractVaultQueueLiveCfg AbstractVaultQueueLiveFixture AbstractVaultQueueLiveWdPremises
+open TypedVaultWithdrawExists TypedVaultWithdrawCpi TypedVaultWithdrawFinal TypedVaultWithdrawFull
+open TypedVaultCpiDischarge
 
 private instance (p : Ptr) (n : Nat) : Decidable (inAccMem p n) :=
   inferInstanceAs (Decidable (_ ∧ _))
+
 private instance (p n q m : UInt64) : Decidable (spansDisjoint p n q m) :=
   inferInstanceAs (Decidable (_ ∨ _))
+
 private instance (pk : Pubkey) : Decidable (ConcreteIsOffCurvePda pk) :=
   inferInstanceAs (Decidable (ed25519IsOffCurve pk = true))
 
@@ -72,8 +71,7 @@ theorem wd_safe : WithdrawSafety wdAccs [] 11 wWdS0Flat := by
       simp only [Bind.bind, SolanaM.bind, Pure.pure, SolanaM.pure,
         hW.1, hW.2.1, hW.2.2.1, hW.2.2.2, bne_self_eq_false, beq_self_eq_true, Bool.false_eq_true, ↓reduceIte]
     unfold pvDepositMktCount SolanaM.require AccountView.dataLen loadU64 rawLoadU64
-    simp only [Bind.bind, SolanaM.bind, hPeq, ↓reduceIte, Pure.pure, SolanaM.pure, hL,
-      hImEq f, beq_self_eq_true]
+    simp only [Bind.bind, SolanaM.bind, hPeq, ↓reduceIte, Pure.pure, SolanaM.pure, hL, hImEq f, beq_self_eq_true]
     rfl
   · refine ⟨w, ?_, LocalStackRun.refl _ _⟩
     unfold pvCheckDepositSpotAligned loadU64 rawLoadU64
@@ -123,16 +121,13 @@ theorem wd_cpiMemH :
       rw [hL 8 (by decide)]
       decide +kernel
 
-theorem wd_corePremises :
-    CoreVaultCpiPremises wWdS0Flat wdAccs.percProg wdAccs.dex wdAccs.vaultPfl wdAccs.vaultAuthPda
-      wdAccs.destTok wdAccs.mint wdAccs.dexVault wdAccs.tokProg 249 := by
+theorem wd_corePremises : CoreVaultCpiPremises wWdS0Flat wdAccs.percProg wdAccs.dex wdAccs.vaultPfl wdAccs.vaultAuthPda
+    wdAccs.destTok wdAccs.mint wdAccs.dexVault wdAccs.tokProg 249 := by
   have hL3 : wChain2Flat.accts (wWdMetas[3]'(by decide)).key =
       some (wAcct wLpATok splTokenProgId (vTokData wLpAOwn 0)) := rfl
-  have hL4 : wChain2Flat.accts (wWdMetas[4]'(by decide)).key =
-      some (wAcct vDexKey vPercProg wDexData) := rfl
+  have hL4 : wChain2Flat.accts (wWdMetas[4]'(by decide)).key = some (wAcct vDexKey vPercProg wDexData) := rfl
   have hL5 : wChain2Flat.accts (wWdMetas[5]'(by decide)).key = some wPflAcct := rfl
-  have hL7 : wChain2Flat.accts (wWdMetas[7]'(by decide)).key =
-      some (wAcct vMintKey splTokenProgId vMintData) := rfl
+  have hL7 : wChain2Flat.accts (wWdMetas[7]'(by decide)).key = some (wAcct vMintKey splTokenProgId vMintData) := rfl
   have hL8 : wChain2Flat.accts (wWdMetas[8]'(by decide)).key =
       some (wAcct vPdaVault splTokenProgId (vTokData vPdaVault 1000)) := rfl
   have hK := wd_key
@@ -250,8 +245,7 @@ theorem wd_coreClear : CoreClear wdAccs := by
       wdAcc 9 = 17179964208 ∧ wdAcc 10 = 17179974544 := by decide +kernel
   have hWallLt : ∀ y : Ptr, Wall wdAccs y → y.toNat < (wdAcc 3).toNat := by
     intro y hW
-    have hB : wdAccs.receipt.toNat + 240 ≤ (wdAcc 3).toNat ∧
-        wdAccs.owner.toNat + 88 ≤ (wdAcc 3).toNat ∧
+    have hB : wdAccs.receipt.toNat + 240 ≤ (wdAcc 3).toNat ∧ wdAccs.owner.toNat + 88 ≤ (wdAcc 3).toNat ∧
         (AccountView.dataPtr wdAccs.vault + PvOff.totalShares).toNat + 8 ≤ (wdAcc 3).toNat ∧
         (AccountView.dataPtr wdAccs.vault + PvOff.totalPendingShares).toNat + 8 ≤ (wdAcc 3).toNat := by
       simp only [wdAccs, hA.1, hA.2.1, hA.2.2.1, hA.2.2.2.1]
@@ -277,8 +271,8 @@ theorem wd_coreClear : CoreClear wdAccs := by
     unfold inSpanNat at hy
     omega⟩
 
-end Percolator.Verify.TypedVaultQueueLiveWdCore
+end Percolator.Verify.AbstractVaultQueueLiveWdCore
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedVaultQueueLiveWdCore."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractVaultQueueLiveWdCore."

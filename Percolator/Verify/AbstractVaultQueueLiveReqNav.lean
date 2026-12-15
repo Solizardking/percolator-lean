@@ -1,36 +1,30 @@
-import Percolator.Verify.TypedVaultQueueReqAux
-import Percolator.Verify.TypedVaultQueueCpiWdKeys
+import Percolator.Verify.AbstractVaultQueueLiveReqAux
+import Percolator.Verify.AbstractVaultQueueLiveWdKeys
 import LeanSVM.Verify.Hygiene
 
 /-!
-NAV readback (`totCap.toNat = vaultCapNav c0 cfg.lpPflKey`) for Phase 1 `RequestWithdrawVault`
-(Issue #152, Deliverable 3A).
+# `RequestWithdrawVault` (Op 5) Fresh-NAV Snapshot Equals `vaultCapNav`
 -/
 
 set_option autoImplicit false
 
-namespace Percolator.Verify.TypedVaultQueueReqNav
+namespace Percolator.Verify.AbstractVaultQueueLiveReqNav
 
-open LeanSVM LeanSVM.Verify LeanSVM.Verify.TxCommitFrame
-open Percolator Percolator.PercolatorVault
-open Percolator.Verify.TypedVaultDepositNoDilution Percolator.Verify.TypedVaultLpDelta
-open Percolator.Verify.TypedVaultQueueNiSteps Percolator.Verify.TypedVaultQueueLiveMath
-open Percolator.Verify.TypedVaultQueueCpiWdKeys Percolator.Verify.TypedVaultQueueReqAux
+open LeanSVM LeanSVM.Verify LeanSVM.Verify.TxCommitFrame Percolator Percolator.PercolatorVault
+open TypedVaultDepositNoDilution TypedVaultLpDelta TypedVaultQueueNiSteps TypedVaultQueueLiveMath
+open AbstractVaultQueueLiveWdKeys AbstractVaultQueueLiveReqAux
 
 /-- Derives `totCap.toNat = vaultCapNav c0 cfg.lpPflKey` from `loadFreshPvNav` in Phase 1
 `RequestWithdrawVault`. -/
-theorem req_totCap_eq {cfg : VaultLpConfig} {c0 : Chain} {metas : List TxAccMeta}
-    {sg : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
-    {pre navOut : SvmState} {mCtx totCap navDep : UInt64}
-    (b : TxSlotBundle c0 metas sg ix cfg.vaultProgId 5)
-    (nd0 : b.nonDup 0 = true) (nd3 : b.nonDup 3 = true)
+
+theorem req_totCap_eq {cfg : VaultLpConfig} {c0 : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray}
+    {hCpi : VerifyCpiHandler} {pre navOut : SvmState} {mCtx totCap navDep : UInt64}
+    (b : TxSlotBundle c0 metas sg ix cfg.vaultProgId 5) (nd0 : b.nonDup 0 = true) (nd3 : b.nonDup 3 = true)
     (hBK0 : b.key 0 = cfg.vaultKey) (hLive0 : VaultLiveBound cfg c0)
     (hPreRoom : 192 ≤ pre.stackSp.toNat ∧ pre.stackSp.toNat ≤ STACK_MEM_HI.toNat)
-    (hAccEq : ∀ x : Ptr, ACC_MEM_LO.toNat ≤ x.toNat →
-      pre.mem x = (serializeTxWithCpi c0 metas sg ix cfg.vaultProgId hCpi).mem x)
-    (hNav : loadFreshPvNav (b.dataPtr 0) (b.slotPtr 3) (b.slotPtr 4) mCtx c0.slot 2 pre =
-      .ok (totCap, navDep) navOut) :
-    totCap.toNat = vaultCapNav c0 cfg.lpPflKey := by
+    (hAccEq : ∀ x : Ptr, ACC_MEM_LO.toNat ≤ x.toNat → pre.mem x = (serializeTxWithCpi c0 metas sg ix cfg.vaultProgId
+    hCpi).mem x) (hNav : loadFreshPvNav (b.dataPtr 0) (b.slotPtr 3) (b.slotPtr 4) mCtx c0.slot 2 pre = .ok (totCap,
+    navDep) navOut) : totCap.toNat = vaultCapNav c0 cfg.lpPflKey := by
   let s0 := serializeTxWithCpi c0 metas sg ix cfg.vaultProgId hCpi
   obtain ⟨va, hva, _, hVSz, _⟩ := hLive0.1.1
   have hI0 := b.slot_info nd0
@@ -78,8 +72,7 @@ theorem req_totCap_eq {cfg : VaultLpConfig} {c0 : Chain} {metas : List TxAccMeta
     have hPinS0 : readPubkey s0 (b.dataPtr 0 + PvOff.vaultPortfolio) = cfg.lpPflKey := by
       have hRd : readPubkey s0 (b.dataPtr 0 + PvOff.vaultPortfolio) =
           byteArrayReadPubkey va.data PvOff.vaultPortfolio.toNat := by
-        rw [serializeTxWithCpi_readPubkey c0 metas sg ix cfg.vaultProgId hCpi
-          (b.dataPtr 0 + PvOff.vaultPortfolio)]
+        rw [serializeTxWithCpi_readPubkey c0 metas sg ix cfg.vaultProgId hCpi (b.dataPtr 0 + PvOff.vaultPortfolio)]
         exact ChainLiveness.serializeTx_slot_readPubkey_at c0 metas sg ix cfg.vaultProgId b.hB
           hLt0 (b.hNonDup 0 nd0) hva0 PvOff.vaultPortfolio hVPFit
       rw [hRd, ← AgaveAuto.acctOrEmpty_eq_of_lookup hva]
@@ -117,12 +110,10 @@ theorem req_totCap_eq {cfg : VaultLpConfig} {c0 : Chain} {metas : List TxAccMeta
     (by omega) (by rw [hA3, hPSz] at hI3'
                    omega) hAccEq
   rw [hTC, hCapPre, hLockPre]
-  have hC : b.sPre.readU64 (b.dataPtr 3 + PflOff.capital) =
-      byteArrayReadU64 pa.data PflOff.capital.toNat :=
+  have hC : b.sPre.readU64 (b.dataPtr 3 + PflOff.capital) = byteArrayReadU64 pa.data PflOff.capital.toNat :=
     ChainLiveness.serializeTx_slot_readU64_at c0 metas sg ix cfg.vaultProgId b.hB
       hLt3 (b.hNonDup 3 nd3) hpa3 PflOff.capital (hPSz ▸ hCapFit)
-  have hL : b.sPre.readU64 (b.dataPtr 3 + PflOff.totalLockedMm) =
-      byteArrayReadU64 pa.data PflOff.totalLockedMm.toNat :=
+  have hL : b.sPre.readU64 (b.dataPtr 3 + PflOff.totalLockedMm) = byteArrayReadU64 pa.data PflOff.totalLockedMm.toNat :=
     ChainLiveness.serializeTx_slot_readU64_at c0 metas sg ix cfg.vaultProgId b.hB
       hLt3 (b.hNonDup 3 nd3) hpa3 PflOff.totalLockedMm (hPSz ▸ hLockFit)
   unfold vaultCapNav
@@ -133,10 +124,8 @@ theorem req_totCap_eq {cfg : VaultLpConfig} {c0 : Chain} {metas : List TxAccMeta
     (b.sPre.readU64 (b.dataPtr 3 + PflOff.totalLockedMm)).toNat = _
   rw [hC, hL]
 
-#print axioms req_totCap_eq
-
-end Percolator.Verify.TypedVaultQueueReqNav
+end Percolator.Verify.AbstractVaultQueueLiveReqNav
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedVaultQueueReqNav."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractVaultQueueLiveReqNav."

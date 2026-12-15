@@ -1,27 +1,24 @@
-import Percolator.Verify.TypedVaultQueueCpiDepPre
-import Percolator.Verify.TypedVaultQueueCpiDepAuth
+import Percolator.Verify.AbstractVaultQueueLiveDepPre
+import Percolator.Verify.AbstractVaultQueueLiveDepAuth
 import Percolator.Verify.TypedVaultQueueCpiDepFrame
 import Percolator.Verify.TypedVaultQueueCpiCommitAux
 import LeanSVM.Verify.Hygiene
 
 /-!
-Deliverable 1A: Authentic-CPI theorem for compiled `PercolatorVault.dispatch` Op 2
-(`DepositVault`) under `executeChainTxnWithLinkedCpi` (BOTH `.direct` and `.committed`
-modes, ZERO `VaultDepositCommitSpec`, ZERO `DepositNavGeometry`/`NavScanInputs`).
+# Authentic-CPI Theorem for Compiled Vault Op 2 (`DepositVault`)
+
+`vault_deposit_dispatch_authentic`: LP B's deposit under the derived `AuthenticCpi` handler
+(arbitrary `linked`, ZERO `VaultDepositCommitSpec`) preserves `VaultLiveBound cfg`, any read-only
+receipt, the slot, and is non-dilutive.
 -/
 
-namespace Percolator.Verify.TypedVaultQueueCpiDeposit
+namespace Percolator.Verify.AbstractVaultQueueLiveDeposit
 
-open LeanSVM LeanSVM.Verify LeanSVM.Verify.TxCommitFrame
-open Percolator Percolator.Core Percolator.PercolatorVault
-open Percolator.Verify.TypedShareLedgerTrace Percolator.Verify.TypedShareLedgerVaultOps
-open Percolator.Verify.TypedSameSlotPoolVaultDepBundle
-open Percolator.Verify.TypedVaultLpDelta Percolator.Verify.TypedVaultDepositNoDilution
-open Percolator.Verify.TypedVaultQueueNiSteps
-open Percolator.Verify.TypedVaultQueueNiReadback Percolator.Verify.TypedVaultQueueLiveMath
-open Percolator.Verify.TypedVaultQueueCpiDepPre Percolator.Verify.TypedVaultQueueCpiDepAuth
-open Percolator.Verify.TypedVaultQueueCpiDepFrame Percolator.Verify.TypedVaultQueueCpiCommitAux
-open Percolator.Verify.TypedVaultQueueCpiDepKeys
+open LeanSVM LeanSVM.Verify LeanSVM.Verify.TxCommitFrame Percolator Percolator.Core Percolator.PercolatorVault
+open TypedShareLedgerTrace TypedShareLedgerVaultOps TypedSameSlotPoolVaultDepBundle TypedVaultLpDelta
+open TypedVaultDepositNoDilution TypedVaultQueueNiSteps TypedVaultQueueNiReadback TypedVaultQueueLiveMath
+open AbstractVaultQueueLiveDepPre AbstractVaultQueueLiveDepAuth TypedVaultQueueCpiDepFrame TypedVaultQueueCpiCommitAux
+open TypedVaultQueueCpiDepKeys
 
 private theorem linked_readU64 (c : Chain) (metas : List TxAccMeta) (sg : List Pubkey)
     (ix : ByteArray) (pid : Pubkey) (hCpi : VerifyCpiHandler) (linked : List (List UInt8)) (p : Ptr) :
@@ -33,6 +30,7 @@ private theorem linked_readU64 (c : Chain) (metas : List TxAccMeta) (sg : List P
 arbitrary `linked` — covering BOTH `.direct` and `.committed` modes — ZERO `VaultDepositCommitSpec`)
 preserves `VaultLiveBound cfg`, preserves any read-only receipt `rKey`, keeps `c'.slot = c.slot`,
 and is non-dilutive (`vaultCapNav c * totalShares c' ≤ vaultCapNav c' * totalShares c`). -/
+
 theorem vault_deposit_dispatch_authentic {cfg : VaultLpConfig} {c : Chain}
     {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray}
     {linked : List (List UInt8)} {rKey : Pubkey}
@@ -41,8 +39,7 @@ theorem vault_deposit_dispatch_authentic {cfg : VaultLpConfig} {c : Chain}
     (hRecRO : ∀ m ∈ metas, m.key = rKey → m.isWritable = false)
     (hLive : VaultLiveBound cfg c) :
     let hCpi := calleeLinkedProgramCpiHandler cfg.w.progId Core.dispatch defaultCpiHandler
-    let c' := executeChainTxnWithLinkedCpi c cfg.vaultProgId PercolatorVault.dispatch
-      metas sg ix hCpi linked
+    let c' := executeChainTxnWithLinkedCpi c cfg.vaultProgId PercolatorVault.dispatch metas sg ix hCpi linked
     VaultLiveBound cfg c' ∧ c'.accts rKey = c.accts rKey ∧ c'.slot = c.slot ∧
     vaultCapNav c cfg.lpPflKey * vaultTotalShares c' cfg.vaultKey ≤
       vaultCapNav c' cfg.lpPflKey * vaultTotalShares c cfg.vaultKey := by
@@ -50,8 +47,7 @@ theorem vault_deposit_dispatch_authentic {cfg : VaultLpConfig} {c : Chain}
   have hRO := executeChainTxnWithLinkedCpi_readOnly_eq c cfg.vaultProgId PercolatorVault.dispatch
     metas sg ix hCpi linked (rKey := rKey) (fun m hm hWr hEq =>
       Bool.false_ne_true ((hRecRO m hm hEq).symm.trans hWr))
-  have hSlot := executeChainTxnWithLinkedCpi_slot_eq c cfg.vaultProgId PercolatorVault.dispatch
-    metas sg ix hCpi linked
+  have hSlot := executeChainTxnWithLinkedCpi_slot_eq c cfg.vaultProgId PercolatorVault.dispatch metas sg ix hCpi linked
   unfold executeChainTxnWithLinkedCpi at hRO hSlot ⊢
   dsimp only at hRO hSlot ⊢
   cases hRun : PercolatorVault.dispatch ACC_MEM_LO
@@ -60,8 +56,7 @@ theorem vault_deposit_dispatch_authentic {cfg : VaultLpConfig} {c : Chain}
       exact ⟨hLive, rfl, rfl, Nat.le_refl _⟩
   | ok _ post =>
       simp only [hRun] at hRO hSlot
-      obtain ⟨b, a, amount, nav, minted, total, accs, staged,
-        pb, hK0, hK5, hK9, hNavEq, hNavPos, hMintEq, hTotEq,
+      obtain ⟨b, a, amount, nav, minted, total, accs, staged, pb, hK0, hK5, hK9, hNavEq, hNavPos, hMintEq, hTotEq,
         hFr, hRoomS, hPriv, hStMag, hStPerc, hStPfl, hStTot, hTab, hCpiRun⟩ :=
         dep_dispatch_to_staged bounds hIx hOp hVaultMeta hLive hRun
       have hStCpi : staged.cpiHandler = hCpi :=
@@ -160,8 +155,7 @@ theorem vault_deposit_dispatch_authentic {cfg : VaultLpConfig} {c : Chain}
               omega) (Or.inl ⟨by change 5 ≠ 0
                                  decide, by change 5 ≠ 1
                                             decide⟩)
-      have hPflPost := openPortfolio_of_slot_cap_delta b 5 hWr5 hK5 hLive.2.1
-        hAuthCpi.2.2.2.1
+      have hPflPost := openPortfolio_of_slot_cap_delta b 5 hWr5 hK5 hLive.2.1 hAuthCpi.2.2.2.1
         (by have hAddr : L.lamportsPtr (idx 5) + 8 = b.slotPtr (5 : Fin 10).val + ABI.accDataLenOffset := by
               unfold OriginalSlotLayout.lamportsPtr
               rw [u64_add_assoc]
@@ -182,8 +176,7 @@ theorem vault_deposit_dispatch_authentic {cfg : VaultLpConfig} {c : Chain}
       have h88 : (88 : UInt64).toNat = 88 := rfl
       have hHdr0 : AccMemUnchanged b.sPre post (b.slotPtr 0) 88 := fun x hx => by
         unfold inSpan at hx
-        exact ((hSlot0Eq x hx.1 (by omega)).trans
-          (mem_eq_of_outside_01 b pb.nd pb.poolSize pb.recSize hFr (idx 0) x
+        exact ((hSlot0Eq x hx.1 (by omega)).trans (mem_eq_of_outside_01 b pb.nd pb.poolSize pb.recSize hFr (idx 0) x
             hx.1 (by change x.toNat < (b.slotPtr 0).toNat + 88 + L.origLen (idx 0) + 10240
                      omega) (Or.inr (by change x.toNat < (b.slotPtr 0).toNat + 88
                                         omega)))).symm
@@ -255,8 +248,7 @@ theorem vault_deposit_dispatch_authentic {cfg : VaultLpConfig} {c : Chain}
         have hCapC := (bundle_pre_vaultCapNav_linked (hCpi := hCpi) (linked := linked) b 5
           (pb.nd 5) hK5 hLive.1.2.1).symm
         unfold vaultNavNat at hCapC
-        have hNavPre : vaultCapNav c cfg.lpPflKey =
-            (b.sPre.readU64 (b.dataPtr 5 + PflOff.capital)).toNat +
+        have hNavPre : vaultCapNav c cfg.lpPflKey = (b.sPre.readU64 (b.dataPtr 5 + PflOff.capital)).toNat +
               (b.sPre.readU64 (b.dataPtr 5 + PflOff.totalLockedMm)).toNat := by
           rw [hCapC, linked_readU64, linked_readU64]
           rfl
@@ -284,10 +276,8 @@ theorem vault_deposit_dispatch_authentic {cfg : VaultLpConfig} {c : Chain}
               amount.toNat * vaultTotalShares c cfg.vaultKey := Nat.add_le_add_left hDiv _
         _ = (nav.toNat + amount.toNat) * vaultTotalShares c cfg.vaultKey := (Nat.add_mul ..).symm
 
-#print axioms vault_deposit_dispatch_authentic
-
-end Percolator.Verify.TypedVaultQueueCpiDeposit
+end Percolator.Verify.AbstractVaultQueueLiveDeposit
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedVaultQueueCpiDeposit."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractVaultQueueLiveDeposit."

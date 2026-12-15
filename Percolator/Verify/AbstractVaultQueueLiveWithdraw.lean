@@ -1,36 +1,28 @@
-import Percolator.Verify.TypedVaultQueueCpiWdPre
-import Percolator.Verify.TypedVaultQueueCpiWdAuth
+import Percolator.Verify.AbstractVaultQueueLiveWdPre
+import Percolator.Verify.AbstractVaultQueueLiveWdAuth
 import Percolator.Verify.TypedVaultQueueCpiCommitAux
 import LeanSVM.Verify.Hygiene
 
 /-!
-Deliverable 1B: Authentic-CPI theorems for compiled `PercolatorVault.dispatch` Op 3
-(`WithdrawVault`) under `executeChainTxnWithLinkedCpi` (BOTH `.direct` and `.committed` modes,
-ZERO `VaultWithdrawCpiContract` assumption):
-1. `vault_withdraw_dispatch_authentic`: LP B's withdrawal preserves `VaultLiveBound cfg`,
-   preserves any read-only receipt `rKey`, keeps `c'.slot = c.slot`, and is non-dilutive.
-2. `vault_withdraw_lp_a_claim_authentic`: LP A's delayed withdrawal under `AuthenticCpi`
-   realizes the exact `proratedClaimPayout` debit from `vaultCapNav`.
+# Authentic-CPI Theorems for Compiled Vault Op 3 (`WithdrawVault`)
+
+1. `vault_withdraw_dispatch_authentic`: LP B's withdrawal preserves `VaultLiveBound cfg`, any
+   read-only receipt `rKey`, the slot, and is non-dilutive (ZERO `VaultWithdrawCpiContract`).
+2. `vault_withdraw_lp_a_claim_authentic`: LP A's delayed withdrawal debits `vaultCapNav` by the
+   exact `proratedClaimPayout`.
 -/
 
-namespace Percolator.Verify.TypedVaultQueueCpiWithdraw
+namespace Percolator.Verify.AbstractVaultQueueLiveWithdraw
 
-open LeanSVM LeanSVM.Verify LeanSVM.Verify.TxCommitFrame
-open Percolator Percolator.Core Percolator.PercolatorVault
-open Percolator.Verify.TypedShareLedgerTrace Percolator.Verify.TypedShareLedgerVaultWithdraw
-open Percolator.Verify.TypedShareLedgerVaultWithdrawCommit Percolator.Verify.TypedShareLedgerVaultTrace
-open Percolator.Verify.TypedShareLedgerVaultTakeoverCommit Percolator.Verify.TypedOpenOwnerScopedNi
-open Percolator.Verify.TypedVaultLpDelta Percolator.Verify.TypedVaultDepositNoDilution
-open Percolator.Verify.TypedVaultQueueNiSteps Percolator.Verify.TypedQueueNiMath
-open Percolator.Verify.TypedVaultQueueNiReadback Percolator.Verify.TypedVaultQueueNiWithdrawAux
-open Percolator.Verify.TypedVaultQueueLiveMath Percolator.Verify.TypedVaultQueueCpiDepKeys
-open Percolator.Verify.TypedVaultQueueCpiDepFrame Percolator.Verify.TypedVaultQueueCpiCommitAux
-open Percolator.Verify.TypedVaultQueueCpiWdKeys Percolator.Verify.TypedVaultQueueCpiWdPre
-open Percolator.Verify.TypedVaultQueueCpiWdAuth
+open LeanSVM LeanSVM.Verify LeanSVM.Verify.TxCommitFrame Percolator Percolator.Core Percolator.PercolatorVault
+open TypedShareLedgerTrace TypedShareLedgerVaultWithdraw TypedShareLedgerVaultWithdrawCommit TypedShareLedgerVaultTrace
+open TypedShareLedgerVaultTakeoverCommit TypedOpenOwnerScopedNi TypedVaultLpDelta TypedVaultDepositNoDilution
+open TypedVaultQueueNiSteps TypedQueueNiMath TypedVaultQueueNiReadback TypedVaultQueueNiWithdrawAux
+open TypedVaultQueueLiveMath TypedVaultQueueCpiDepKeys TypedVaultQueueCpiDepFrame TypedVaultQueueCpiCommitAux
+open AbstractVaultQueueLiveWdKeys AbstractVaultQueueLiveWdPre AbstractVaultQueueLiveWdAuth
 
-private theorem wd_ratio_mono {nav tot burn payout : Nat}
-    (hPayLe : payout ≤ burn * nav / tot) :
-    nav * (tot - burn) ≤ (nav - payout) * tot := by
+private theorem wd_ratio_mono {nav tot burn payout : Nat} (hPayLe : payout ≤ burn * nav / tot) : nav * (tot - burn) ≤
+    (nav - payout) * tot := by
   have hMul : payout * tot ≤ burn * nav := by
     calc payout * tot ≤ (burn * nav / tot) * tot := Nat.mul_le_mul_right tot hPayLe
       _ ≤ burn * nav := Nat.div_mul_le_self (burn * nav) tot
@@ -41,14 +33,14 @@ private theorem wd_ratio_mono {nav tot burn payout : Nat}
 /-- Core authentic-CPI theorem for compiled `PercolatorVault.dispatch` Op 3 (`WithdrawVault`)
 on a successful run (`.ok () post`), covering BOTH `.direct` and `.committed` modes and
 BOTH `payout = 0` and `payout > 0`, ZERO `VaultWithdrawCpiContract` assumption. -/
+
 theorem vault_withdraw_dispatch_authentic_core {cfg : VaultLpConfig} {c : Chain}
     {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray} {linked : List (List UInt8)}
     {post : SvmState}
     (bounds : AgaveTxBounds c metas sg ix) (hIx : 0 < ix.size) (hOp : byteArrayRead ix 0 = 3)
     (hVaultMeta : ∀ m0, metas.head? = some m0 → m0.key = cfg.vaultKey)
     (hLive : VaultLiveBound cfg c)
-    (hRun : PercolatorVault.dispatch ACC_MEM_LO
-      (serializeTxWithLinkedCpi c metas sg ix cfg.vaultProgId
+    (hRun : PercolatorVault.dispatch ACC_MEM_LO (serializeTxWithLinkedCpi c metas sg ix cfg.vaultProgId
         (calleeLinkedProgramCpiHandler cfg.w.progId Core.dispatch defaultCpiHandler) linked) =
       .ok () post) :
     let c' := commitTx c metas sg post
@@ -56,11 +48,9 @@ theorem vault_withdraw_dispatch_authentic_core {cfg : VaultLpConfig} {c : Chain}
     vaultTotalShares c' cfg.vaultKey = vaultTotalShares c cfg.vaultKey - (byteArrayReadU64 ix 1).toNat ∧
     vaultCapNav c cfg.lpPflKey * vaultTotalShares c' cfg.vaultKey ≤
       vaultCapNav c' cfg.lpPflKey * vaultTotalShares c cfg.vaultKey ∧
-    ∃ payout : UInt64,
-      vaultCapNav c cfg.lpPflKey - vaultCapNav c' cfg.lpPflKey = payout.toNat ∧
+    ∃ payout : UInt64, vaultCapNav c cfg.lpPflKey - vaultCapNav c' cfg.lpPflKey = payout.toNat ∧
       (0 < (byteArrayReadU64 (c.acctOrEmpty cfg.vaultKey).data PvOff.withdrawDelaySlots.toNat).toNat →
-        ∀ m1, metas[1]? = some m1 →
-          payout.toNat = proratedClaimPayout (byteArrayReadU64 ix 1).toNat
+        ∀ m1, metas[1]? = some m1 → payout.toNat = proratedClaimPayout (byteArrayReadU64 ix 1).toNat
             (vaultCapNav c cfg.lpPflKey) (vaultTotalShares c cfg.vaultKey)
             (byteArrayReadU64 (c.acctOrEmpty m1.key).data PvRecOff.exitCapPayout.toNat).toNat
             (byteArrayReadU64 (c.acctOrEmpty m1.key).data PvRecOff.pendingWithdrawShares.toNat).toNat) := by
@@ -74,8 +64,7 @@ theorem vault_withdraw_dispatch_authentic_core {cfg : VaultLpConfig} {c : Chain}
     rw [List.getElem?_eq_getElem h1] at hm1
     exact congrArg TxAccMeta.key (Option.some.inj hm1).symm
   have hQOut : 0 < (byteArrayReadU64 (c.acctOrEmpty cfg.vaultKey).data PvOff.withdrawDelaySlots.toNat).toNat →
-      ∀ m1, metas[1]? = some m1 →
-        payout.toNat = proratedClaimPayout (byteArrayReadU64 ix 1).toNat
+      ∀ m1, metas[1]? = some m1 → payout.toNat = proratedClaimPayout (byteArrayReadU64 ix 1).toNat
           (vaultCapNav c cfg.lpPflKey) (vaultTotalShares c cfg.vaultKey)
           (byteArrayReadU64 (c.acctOrEmpty m1.key).data PvRecOff.exitCapPayout.toNat).toNat
           (byteArrayReadU64 (c.acctOrEmpty m1.key).data PvRecOff.pendingWithdrawShares.toNat).toNat := by
@@ -121,8 +110,7 @@ theorem vault_withdraw_dispatch_authentic_core {cfg : VaultLpConfig} {c : Chain}
         unfold inSpan at hx
         rw [hAdd] at hx
         exact hSuf x (by omega))
-    have hNavPre : vaultCapNav c cfg.lpPflKey =
-        (b.sPre.readU64 (b.dataPtr 5 + PflOff.capital)).toNat +
+    have hNavPre : vaultCapNav c cfg.lpPflKey = (b.sPre.readU64 (b.dataPtr 5 + PflOff.capital)).toNat +
           (b.sPre.readU64 (b.dataPtr 5 + PflOff.totalLockedMm)).toNat := by
       have h := (bundle_pre_vaultCapNav_linked (hCpi := hCpi) (linked := linked) b 5 (hNd 5) hK5 hLive.1.2.1).symm
       unfold vaultNavNat at h
@@ -137,8 +125,7 @@ theorem vault_withdraw_dispatch_authentic_core {cfg : VaultLpConfig} {c : Chain}
             (b.sPre.readU64 (b.dataPtr 5 + PflOff.totalLockedMm)).toNat := hPflPost.2.2
       rw [hEqPost, hCapDelta.2, hCapPre, u64_sub_toNat_noWrap hPayCap, hNavPre]
       omega
-    refine ⟨⟨⟨hVLive', hPflPost.1, hTotPos'⟩, hPflPost.2.1, hPin'⟩, hBurnEq ▸ hTot', ?_,
-      payout, by omega, hQOut⟩
+    refine ⟨⟨⟨hVLive', hPflPost.1, hTotPos'⟩, hPflPost.2.1, hPin'⟩, hBurnEq ▸ hTot', ?_, payout, by omega, hQOut⟩
     rw [hTot', hNavPost]
     exact wd_ratio_mono hPayLe
   · have hP0 : payout = 0 := UInt64.toNat_inj.mp (by
@@ -171,6 +158,7 @@ theorem vault_withdraw_dispatch_authentic_core {cfg : VaultLpConfig} {c : Chain}
 under `AuthenticCpi` (arbitrary `linked`, BOTH `.direct` and `.committed` modes, ZERO
 `VaultWithdrawCpiContract`) preserves `VaultLiveBound cfg`, preserves any read-only receipt `rKey`,
 keeps `c'.slot = c.slot`, and is non-dilutive. -/
+
 theorem vault_withdraw_dispatch_authentic {cfg : VaultLpConfig} {c : Chain}
     {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray}
     {linked : List (List UInt8)} {rKey : Pubkey}
@@ -179,8 +167,7 @@ theorem vault_withdraw_dispatch_authentic {cfg : VaultLpConfig} {c : Chain}
     (hRecRO : ∀ m ∈ metas, m.key = rKey → m.isWritable = false)
     (hLive : VaultLiveBound cfg c) :
     let hCpi := calleeLinkedProgramCpiHandler cfg.w.progId Core.dispatch defaultCpiHandler
-    let c' := executeChainTxnWithLinkedCpi c cfg.vaultProgId PercolatorVault.dispatch
-      metas sg ix hCpi linked
+    let c' := executeChainTxnWithLinkedCpi c cfg.vaultProgId PercolatorVault.dispatch metas sg ix hCpi linked
     VaultLiveBound cfg c' ∧ c'.accts rKey = c.accts rKey ∧ c'.slot = c.slot ∧
     vaultCapNav c cfg.lpPflKey * vaultTotalShares c' cfg.vaultKey ≤
       vaultCapNav c' cfg.lpPflKey * vaultTotalShares c cfg.vaultKey := by
@@ -188,8 +175,7 @@ theorem vault_withdraw_dispatch_authentic {cfg : VaultLpConfig} {c : Chain}
   have hRO := executeChainTxnWithLinkedCpi_readOnly_eq c cfg.vaultProgId PercolatorVault.dispatch
     metas sg ix hCpi linked (rKey := rKey) (fun m hm hWr hEq =>
       Bool.false_ne_true ((hRecRO m hm hEq).symm.trans hWr))
-  have hSlot := executeChainTxnWithLinkedCpi_slot_eq c cfg.vaultProgId PercolatorVault.dispatch
-    metas sg ix hCpi linked
+  have hSlot := executeChainTxnWithLinkedCpi_slot_eq c cfg.vaultProgId PercolatorVault.dispatch metas sg ix hCpi linked
   unfold executeChainTxnWithLinkedCpi at hRO hSlot ⊢
   dsimp only at hRO hSlot ⊢
   cases hRun : PercolatorVault.dispatch ACC_MEM_LO
@@ -204,6 +190,7 @@ theorem vault_withdraw_dispatch_authentic {cfg : VaultLpConfig} {c : Chain}
 /-- Deliverable 1B (LP A queued claim): Compiled `PercolatorVault.dispatch` Op 3 (`WithdrawVault`)
 by LP A in delayed mode (`delay > 0`) under `AuthenticCpi` debits `vaultCapNav` by LP A's exact
 `proratedClaimPayout`. -/
+
 theorem vault_withdraw_lp_a_claim_authentic {cfg : VaultLpConfig} {c : Chain}
     {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray}
     {linked : List (List UInt8)} {rKey : Pubkey} {post : SvmState}
@@ -212,14 +199,12 @@ theorem vault_withdraw_lp_a_claim_authentic {cfg : VaultLpConfig} {c : Chain}
     (hRecMeta : ∃ m1, metas[1]? = some m1 ∧ m1.key = rKey)
     (hDelay : 0 < (byteArrayReadU64 (c.acctOrEmpty cfg.vaultKey).data PvOff.withdrawDelaySlots.toNat).toNat)
     (hLive : VaultLiveBound cfg c)
-    (hRun : PercolatorVault.dispatch ACC_MEM_LO
-      (serializeTxWithLinkedCpi c metas sg ix cfg.vaultProgId
+    (hRun : PercolatorVault.dispatch ACC_MEM_LO (serializeTxWithLinkedCpi c metas sg ix cfg.vaultProgId
         (calleeLinkedProgramCpiHandler cfg.w.progId Core.dispatch defaultCpiHandler) linked) =
       .ok () post) :
     let c' := commitTx c metas sg post
     VaultLiveBound cfg c' ∧
-    vaultCapNav c cfg.lpPflKey - vaultCapNav c' cfg.lpPflKey =
-      proratedClaimPayout (byteArrayReadU64 ix 1).toNat
+    vaultCapNav c cfg.lpPflKey - vaultCapNav c' cfg.lpPflKey = proratedClaimPayout (byteArrayReadU64 ix 1).toNat
         (vaultCapNav c cfg.lpPflKey) (vaultTotalShares c cfg.vaultKey)
         (byteArrayReadU64 (c.acctOrEmpty rKey).data PvRecOff.exitCapPayout.toNat).toNat
         (byteArrayReadU64 (c.acctOrEmpty rKey).data PvRecOff.pendingWithdrawShares.toNat).toNat := by
@@ -228,11 +213,8 @@ theorem vault_withdraw_lp_a_claim_authentic {cfg : VaultLpConfig} {c : Chain}
   obtain ⟨m1, hm1, hK1⟩ := hRecMeta
   refine ⟨hLive', hDebit.trans (hK1 ▸ hQ hDelay m1 hm1)⟩
 
-#print axioms vault_withdraw_dispatch_authentic
-#print axioms vault_withdraw_lp_a_claim_authentic
-
-end Percolator.Verify.TypedVaultQueueCpiWithdraw
+end Percolator.Verify.AbstractVaultQueueLiveWithdraw
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedVaultQueueCpiWithdraw."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractVaultQueueLiveWithdraw."

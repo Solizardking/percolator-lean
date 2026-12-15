@@ -7,39 +7,35 @@ import Percolator.Verify.TypedVaultQueueNiWithdrawAux
 import LeanSVM.Verify.Hygiene
 
 /-!
-Dispatch routing, pinned `percProg`/`vaultPfl` key checks, and `WithdrawEntry` memory transfer
-for `PercolatorVault.dispatch` Op 3 (`WithdrawVault`).
+# Withdraw Entry Keys, Linked-Serializer Readback, and Slot-0 Commit
+
+Key / memory facts for compiled `PercolatorVault.dispatch` Op 3 under `serializeTxWithLinkedCpi`:
+dispatch-to-handler routing, entry key binding, zero-payout portfolio frame, and the slot-0
+(`vault`) commit readback establishing `VaultConfigPinned` and the new `totalShares`.
 -/
 
-namespace Percolator.Verify.TypedVaultQueueCpiWdKeys
+namespace Percolator.Verify.AbstractVaultQueueLiveWdKeys
 
-open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec LeanSVM.Verify.TxCommitFrame
-open Percolator Percolator.PercolatorVault
-open Percolator.Verify.TypedShareLedgerTrace Percolator.Verify.TypedShareLedgerVaultWithdraw
-open Percolator.Verify.TypedVaultQueueNiReadback Percolator.Verify.TypedVaultQueueNiWithdrawAux
-open Percolator.Verify.TypedVaultQueueNiSteps Percolator.Verify.TypedVaultQueueLiveMath
-open Percolator.Verify.TypedVaultLpDelta Percolator.Verify.TypedShareLedgerVaultWithdrawCommit
-open Percolator.Verify.TypedShareLedgerVaultTrace Percolator.Verify.TypedSameSlotPoolVaultWdCpi
-open Percolator.Verify.TypedVaultQueueCpiDepFrame Percolator.Verify.TypedVaultQueueCpiDepKeys
-open Percolator.Verify.TypedVaultQueueCpiCommitAux
+open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec LeanSVM.Verify.TxCommitFrame Percolator Percolator.PercolatorVault
+open TypedShareLedgerTrace TypedShareLedgerVaultWithdraw TypedVaultQueueNiReadback TypedVaultQueueNiWithdrawAux
+open TypedVaultQueueNiSteps TypedVaultQueueLiveMath TypedVaultLpDelta TypedShareLedgerVaultWithdrawCommit
+open TypedShareLedgerVaultTrace TypedSameSlotPoolVaultWdCpi TypedVaultQueueCpiDepFrame TypedVaultQueueCpiDepKeys
+open TypedVaultQueueCpiCommitAux
 
-theorem wd_dispatch_to_handler {progId : Pubkey} {c : Chain} {metas : List TxAccMeta}
-    {sg : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler} {linked : List (List UInt8)}
-    {post : SvmState} (bounds : AgaveTxBounds c metas sg ix) (hIx : 0 < ix.size)
-    (hOp : byteArrayRead ix 0 = 3)
-    (run : PercolatorVault.dispatch ACC_MEM_LO
-      (serializeTxWithLinkedCpi c metas sg ix progId hCpi linked) = .ok () post) :
-    handleWithdrawVault ACC_MEM_LO
-      (serializeTxWithLinkedCpi c metas sg ix progId hCpi linked) = .ok () post := by
+theorem wd_dispatch_to_handler {progId : Pubkey} {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey}
+    {ix : ByteArray} {hCpi : VerifyCpiHandler} {linked : List (List UInt8)} {post : SvmState}
+    (bounds : AgaveTxBounds c metas sg ix) (hIx : 0 < ix.size) (hOp : byteArrayRead ix 0 = 3)
+    (run : PercolatorVault.dispatch ACC_MEM_LO (serializeTxWithLinkedCpi c metas sg ix progId hCpi linked) = .ok ()
+    post) : handleWithdrawVault ACC_MEM_LO (serializeTxWithLinkedCpi c metas sg ix progId hCpi linked) = .ok () post :=
+    by
   have hV := validInput_linkedCpi (hCpi := hCpi) (linked := linked) (progId := progId) bounds
   have hRd := ChainLiveness.serializeTx_ix_readU8 c metas sg ix progId bounds 0 hIx
   simp only [show UInt64.ofNat 0 = 0 from rfl, u64_add_0, hOp] at hRd
   exact vault_dispatch_withdraw_run hV.parseIxOnly_valid hRd run
 
-theorem wd_entry_perc_eq {input : Ptr} {s t : SvmState}
-    {a : Percolator.Verify.TypedVaultWithdrawExists.Accs}
-    (entry : WithdrawEntry input s a) (run : handleWithdrawVault input s = .ok () t) :
-    accKey s a.percProg = readPubkey s (a.vault.dataPtr + PvOff.percProg) := by
+theorem wd_entry_perc_eq {input : Ptr} {s t : SvmState} {a : Percolator.Verify.TypedVaultWithdrawExists.Accs}
+    (entry : WithdrawEntry input s a) (run : handleWithdrawVault input s = .ok () t) : accKey s a.percProg = readPubkey
+    s (a.vault.dataPtr + PvOff.percProg) := by
   rw [Percolator.Verify.TypedVaultWithdrawExists.handle_split] at run
   unfold Percolator.Verify.TypedVaultWithdrawExists.hwPre at run
   svm_symexec run using [checkPvVault, PercolatorVault.requireNonDup, checkSplTokenProg]
@@ -57,11 +53,9 @@ theorem wd_entry_perc_eq {input : Ptr} {s t : SvmState}
   cases (SvmStep.ok.inj (hcursor_9.symm.trans entry.cursor9)).1
   assumption
 
-theorem loadFreshPvNav_pfl_key {vData mCtx slot totCap navDep : UInt64}
-    {pfl perc : AccountView} {mode : UInt8} {s t : SvmState}
-    (run : loadFreshPvNav vData pfl perc mCtx slot mode s = .ok (totCap, navDep) t) :
-    accKey s pfl = readPubkey s (vData + PvOff.vaultPortfolio) ∧
-      s.readU64 (pfl + ABI.accDataLenOffset) = PflOff.size := by
+theorem loadFreshPvNav_pfl_key {vData mCtx slot totCap navDep : UInt64} {pfl perc : AccountView} {mode : UInt8}
+    {s t : SvmState} (run : loadFreshPvNav vData pfl perc mCtx slot mode s = .ok (totCap, navDep) t) : accKey s pfl =
+    readPubkey s (vData + PvOff.vaultPortfolio) ∧ s.readU64 (pfl + ABI.accDataLenOffset) = PflOff.size := by
   unfold loadFreshPvNav at run
   svm_symexec run 10
   exact ⟨hreq, hreq_2⟩
@@ -120,17 +114,14 @@ theorem wdEntry_of_mem_count {input : Ptr} {s1 s2 : SvmState}
     (wdEntry_of_mem hMem e hParse).count = e.count ∧
     (wdEntry_of_mem hMem e hParse).slice = e.slice := ⟨rfl, rfl⟩
 
-theorem wd_al_v0_r1_read {progId : Pubkey} {c : Chain} {metas : List TxAccMeta}
-    {sg : List Pubkey} {ix : ByteArray} {b : TxSlotBundle c metas sg ix progId 11}
-    {aligned : SvmState}
-    (hV0Span : SpanValid (b.dataPtr 0) PvOff.size)
+theorem wd_al_v0_r1_read {progId : Pubkey} {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray}
+    {b : TxSlotBundle c metas sg ix progId 11} {aligned : SvmState} (hV0Span : SpanValid (b.dataPtr 0) PvOff.size)
     (hR1Span : SpanValid (b.dataPtr 1) PvRecOff.size)
     (hDisj : spansDisjoint (b.dataPtr 0) PvOff.size (b.dataPtr 1) PvRecOff.size)
     (hAlFr0 : MemStackOr b.sPre aligned (inSpan (b.dataPtr 0 + PvOff.totalPendingShares) 8)) :
-    (∀ off : UInt64, off.toNat + 8 ≤ 296 →
-      aligned.readU64 (b.dataPtr 0 + off) = b.sPre.readU64 (b.dataPtr 0 + off)) ∧
-    (∀ off : UInt64, off.toNat + 8 ≤ PvRecOff.size.toNat →
-      aligned.readU64 (b.dataPtr 1 + off) = b.sPre.readU64 (b.dataPtr 1 + off)) := by
+    (∀ off : UInt64, off.toNat + 8 ≤ 296 → aligned.readU64 (b.dataPtr 0 + off) = b.sPre.readU64 (b.dataPtr 0 + off)) ∧
+    (∀ off : UInt64, off.toNat + 8 ≤ PvRecOff.size.toNat → aligned.readU64 (b.dataPtr 1 + off) = b.sPre.readU64
+    (b.dataPtr 1 + off)) := by
   have h2 := hV0Span.field_noWrap (by decide : PvOff.totalPendingShares.toNat + 8 ≤ PvOff.size.toNat)
   have hRecSz : PvRecOff.size.toNat = 152 := rfl
   refine ⟨fun off hFit => hAlFr0.readU64_outside hV0Span (by change off.toNat + 8 ≤ 304
@@ -154,20 +145,18 @@ theorem wd_al_v0_r1_read {progId : Pubkey} {c : Chain} {metas : List TxAccMeta}
       change _ + 304 ≤ _ ∨ _ + 152 ≤ _ at hDisj
       omega)⟩
 
-theorem wd_zero_pfl_unchanged {vaultProgId percProgId vaultPfl : Pubkey} {c : Chain}
-    {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray} {uB2 : SvmState}
-    (b : TxSlotBundle c metas sg ix vaultProgId 11) (hNd : ∀ i : Fin 11, b.nonDup i = true)
-    (hK5 : b.key 5 = vaultPfl) (hLive : isLiveVaultPfl percProgId c vaultPfl)
-    (hFr : MemStackOr b.sPre uB2 (withdrawFootprint b)) :
-    (commitTx c metas sg uB2).accts vaultPfl = c.accts vaultPfl := by
+theorem wd_zero_pfl_unchanged {vaultProgId percProgId vaultPfl : Pubkey} {c : Chain} {metas : List TxAccMeta}
+    {sg : List Pubkey} {ix : ByteArray} {uB2 : SvmState} (b : TxSlotBundle c metas sg ix vaultProgId 11)
+    (hNd : ∀ i : Fin 11, b.nonDup i = true) (hK5 : b.key 5 = vaultPfl) (hLive : isLiveVaultPfl percProgId c vaultPfl)
+    (hFr : MemStackOr b.sPre uB2 (withdrawFootprint b)) : (commitTx c metas sg uB2).accts vaultPfl = c.accts vaultPfl :=
+    by
   obtain ⟨a, ha, _, _, _⟩ := hLive
   have hSuf := withdraw_suffix_frame b hNd hFr
   rw [commitTx_acct_unchanged_of_mem_agree c metas sg ix vaultProgId uB2 vaultPfl a b.hB ha]
   · exact ha.symm
   · intro j hj hKeyJ hNdJ p x hx
     have h5Lt : 5 < metas.length := Nat.lt_of_lt_of_le (5 : Fin 11).isLt b.hLen
-    have hEq5 : j = 5 := txAccSpecs_nonDup_unique c metas sg hj h5Lt hNdJ
-      (b.hNonDup 5 (hNd 5)) (hKeyJ.trans hK5.symm)
+    have hEq5 : j = 5 := txAccSpecs_nonDup_unique c metas sg hj h5Lt hNdJ (b.hNonDup 5 (hNd 5)) (hKeyJ.trans hK5.symm)
     subst hEq5
     have hGe35 : (b.slotPtr 3).toNat ≤ (b.slotPtr 5).toNat := slot_ge_three b (j := 5) (by decide)
     have hHi5 : (b.slotPtr 5).toNat + 88 + (b.acct 5).data.size + 10240 < 2 ^ 64 :=
@@ -187,8 +176,7 @@ theorem wd_slot0_commit {cfg : VaultLpConfig} {c : Chain} {metas : List TxAccMet
     (hBurnLe : burn.toNat ≤ vaultTotalShares c cfg.vaultKey)
     (hDead : DEAD_PV_SHARES.toNat ≤ vaultTotalShares c cfg.vaultKey - burn.toNat)
     (hS0240 : AccMemUnchanged b.sPre uB2 (b.slotPtr 0) 240)
-    (hTot2 : uB2.readU64 (b.dataPtr 0 + PvOff.totalShares) =
-      b.sPre.readU64 (b.dataPtr 0 + PvOff.totalShares) - burn)
+    (hTot2 : uB2.readU64 (b.dataPtr 0 + PvOff.totalShares) = b.sPre.readU64 (b.dataPtr 0 + PvOff.totalShares) - burn)
     (hSlot0Post : ∀ x : Ptr, (b.slotPtr 0).toNat ≤ x.toNat →
       x.toNat < (b.slotPtr 0).toNat + 88 + PvOff.size.toNat + 10240 → post.mem x = uB2.mem x) :
     let c' := commitTx c metas sg post
@@ -266,12 +254,8 @@ theorem wd_slot0_commit {cfg : VaultLpConfig} {c : Chain} {metas : List TxAccMet
   have hDeadPos : 0 < DEAD_PV_SHARES.toNat := by decide
   exact ⟨hV.1, hPin, hTotEq, by omega⟩
 
-#print axioms wd_dispatch_to_handler
-#print axioms wd_entry_perc_eq
-#print axioms loadFreshPvNav_pfl_key
-
-end Percolator.Verify.TypedVaultQueueCpiWdKeys
+end Percolator.Verify.AbstractVaultQueueLiveWdKeys
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedVaultQueueCpiWdKeys."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractVaultQueueLiveWdKeys."

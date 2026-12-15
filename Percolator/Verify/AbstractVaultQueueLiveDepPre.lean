@@ -1,31 +1,24 @@
 import Percolator.Verify.TypedVaultQueueCpiDepKeys
 import Percolator.Verify.TypedVaultQueueCpiDepFrame
-import Percolator.Verify.TypedVaultQueueCpiStagePriv
+import Percolator.Verify.AbstractVaultQueueLiveStagePriv
 import Percolator.Verify.TypedVaultQueueLiveMath
 import LeanSVM.Verify.Hygiene
 
 /-!
-Pre-CPI extraction for compiled `PercolatorVault.dispatch` Op 2 (`DepositVault`) on
-`serializeTxWithLinkedCpi`: derives the 10-slot bundle, pinned `percProg`/`vaultPfl` keys,
-NAV = `vaultCapNav`, share minting arithmetic, `PrivCfg`, and `cpiVaultTransfer7` continuation.
+# Deposit Dispatch Refinement to the Staged Pre-CPI State
 -/
 
-namespace Percolator.Verify.TypedVaultQueueCpiDepPre
+namespace Percolator.Verify.AbstractVaultQueueLiveDepPre
 
-open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec LeanSVM.Verify.TxCommitFrame
-open Percolator Percolator.PercolatorVault
-open Percolator.Verify.TypedShareLedgerTrace Percolator.Verify.TypedShareLedgerVaultDeposit
-open Percolator.Verify.TypedSameSlotPoolVaultDepCfg Percolator.Verify.TypedSameSlotPoolVaultDepHelper
-open Percolator.Verify.TypedSameSlotPoolVaultDepBundle
-open Percolator.Verify.TypedVaultLpDelta Percolator.Verify.TypedVaultDepositNoDilution
-open Percolator.Verify.TypedVaultQueueNiSteps
-open Percolator.Verify.TypedVaultQueueNiReadback Percolator.Verify.TypedVaultQueueLiveMath
-open Percolator.Verify.TypedVaultQueueCpiDepNav Percolator.Verify.TypedVaultQueueCpiPriv
-open Percolator.Verify.TypedVaultQueueCpiStagePriv Percolator.Verify.TypedVaultQueueCpiDepKeys
-open Percolator.Verify.TypedVaultQueueCpiDepFrame
+open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec LeanSVM.Verify.TxCommitFrame Percolator Percolator.PercolatorVault
+open TypedShareLedgerTrace TypedShareLedgerVaultDeposit TypedSameSlotPoolVaultDepCfg TypedSameSlotPoolVaultDepHelper
+open TypedSameSlotPoolVaultDepBundle TypedVaultLpDelta TypedVaultDepositNoDilution TypedVaultQueueNiSteps
+open TypedVaultQueueNiReadback TypedVaultQueueLiveMath TypedVaultQueueCpiDepNav TypedVaultQueueCpiPriv
+open AbstractVaultQueueLiveStagePriv TypedVaultQueueCpiDepKeys TypedVaultQueueCpiDepFrame
 
 /-- Extracts the full pre-CPI deposit bundle, arithmetic, `PrivCfg`, and `cpiVaultTransfer7`
 continuation directly from compiled `PercolatorVault.dispatch` Op 2 (`DepositVault`). -/
+
 theorem dep_dispatch_to_staged {cfg : VaultLpConfig} {c : Chain} {metas : List TxAccMeta}
     {sg : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler} {linked : List (List UInt8)}
     {post : SvmState} (bounds : AgaveTxBounds c metas sg ix) (hIx : 0 < ix.size)
@@ -42,8 +35,7 @@ theorem dep_dispatch_to_staged {cfg : VaultLpConfig} {c : Chain} {metas : List T
       nav.toNat = vaultCapNav c cfg.lpPflKey ∧ 0 < nav.toNat ∧
       minted.toNat = amount.toNat * vaultTotalShares c cfg.vaultKey / nav.toNat ∧
       total.toNat = vaultTotalShares c cfg.vaultKey + minted.toNat ∧
-      MemStackOr b.sPre staged
-        (fun x => inSpan (b.dataPtr 0) PvOff.size x ∨ inSpan (b.dataPtr 1) PvRecOff.size x) ∧
+      MemStackOr b.sPre staged (fun x => inSpan (b.dataPtr 0) PvOff.size x ∨ inSpan (b.dataPtr 1) PvRecOff.size x) ∧
       MathSpecs.StackRoom staged 1209 ∧ PrivCfg s0 staged ∧
       staged.readU32 (b.dataPtr 0) = MAGIC_PVAULT ∧
       readPubkey staged (b.dataPtr 0 + PvOff.percProg) = cfg.w.progId ∧
@@ -75,12 +67,10 @@ theorem dep_dispatch_to_staged {cfg : VaultLpConfig} {c : Chain} {metas : List T
     head_key_eq (Nat.lt_of_lt_of_le (by decide) b.hLen) hVaultMeta
   have hPerc0' : readPubkey (serializeTxWithLinkedCpi c metas sg ix cfg.vaultProgId hCpi linked)
       (b.dataPtr 0 + PvOff.percProg) = cfg.w.progId :=
-    (slot0_readPubkey_pre b (by decide) (pb.nd 0) hK0 pb.poolSize PvOff.percProg (by decide)).trans
-      hLive.2.2.1
+    (slot0_readPubkey_pre b (by decide) (pb.nd 0) hK0 pb.poolSize PvOff.percProg (by decide)).trans hLive.2.2.1
   have hPfl0' : readPubkey (serializeTxWithLinkedCpi c metas sg ix cfg.vaultProgId hCpi linked)
       (b.dataPtr 0 + PvOff.vaultPortfolio) = cfg.lpPflKey :=
-    (slot0_readPubkey_pre b (by decide) (pb.nd 0) hK0 pb.poolSize PvOff.vaultPortfolio (by decide)).trans
-      hLive.2.2.2
+    (slot0_readPubkey_pre b (by decide) (pb.nd 0) hK0 pb.poolSize PvOff.vaultPortfolio (by decide)).trans hLive.2.2.2
   have hPreCapNav := bundle_pre_vaultCapNav_linked (percProgId := cfg.w.progId)
     (vaultPfl := cfg.lpPflKey) (hCpi := hCpi) (linked := linked) b 5 (pb.nd 5)
   have hPreTotSh := bundle_pre_vaultTotalShares_linked (hCpi := hCpi) (linked := linked) b 0 (pb.nd 0) hK0 hLive.1.1
@@ -123,10 +113,8 @@ theorem dep_dispatch_to_staged {cfg : VaultLpConfig} {c : Chain} {metas : List T
       decide
     exact ⟨by omega, Nat.le_trans hTabX.2.1.2 hRoomW.2⟩
   have hPriv : PrivCfg s0 staged :=
-    (depInit_priv hInit).trans
-      ((depPrefix_priv hRoomI.1 hRoomI.2 hPre).trans
-        ((depPricing_priv hPrice).trans
-          ((depApply_priv hWrite).trans (depTable_priv hRoomW.1 hTab))))
+    (depInit_priv hInit).trans ((depPrefix_priv hRoomI.1 hRoomI.2 hPre).trans
+        ((depPricing_priv hPrice).trans ((depApply_priv hWrite).trans (depTable_priv hRoomW.1 hTab))))
   have hFrInit : MemStackOr s0 staged
       (fun x => inSpan (b.dataPtr 0) PvOff.size x ∨ inSpan (b.dataPtr 1) PvRecOff.size x) := by
     have f1 : MemStackOr s0 initialized
@@ -140,8 +128,7 @@ theorem dep_dispatch_to_staged {cfg : VaultLpConfig} {c : Chain} {metas : List T
         rw [pb.epool, pb.erec] at hx
         exact hx.symm)
     have f5 : MemStackOr written staged (fun _ => False) := hTabX.1.to_memStackOr hRoomW.2
-    exact ((((f1.then_stack f2).then_stack f3).trans f4).then_stack f5).weaken
-      (fun _ h => h.elim id id)
+    exact ((((f1.then_stack f2).then_stack f3).trans f4).then_stack f5).weaken (fun _ h => h.elim id id)
   have hMem0 : s0.mem = b.sPre.mem := hMem0'
   have hPk0 (p : Ptr) : readPubkey s0 p = readPubkey b.sPre p := by
     simp only [readPubkey, SvmState.readU64, SvmState.readU32, hMem0]
@@ -207,8 +194,7 @@ theorem dep_dispatch_to_staged {cfg : VaultLpConfig} {c : Chain} {metas : List T
     rw [pb.erec, pb.epfl]
     exact FrameAuto.slots_disjoint hSp1D hSp5D (by decide) (pb.nd 1) (pb.nd 5)
   have hNavPre : vaultNavNat initialized a.vaultPfl = vaultCapNav c cfg.lpPflKey := by
-    have hUn5D := hInitX.1.accMemUnchanged hPflSpan
-      (fun _ hx => not_inSpan_of_spansDisjoint hSep5D hx)
+    have hUn5D := hInitX.1.accMemUnchanged hPflSpan (fun _ hx => not_inSpan_of_spansDisjoint hSep5D hx)
     have hCap := hUn5D.readU64 hPflSpan (off := PflOff.capital) (by decide)
     have hLock := hUn5D.readU64 hPflSpan (off := PflOff.totalLockedMm) (by decide)
     unfold vaultNavNat
@@ -216,8 +202,7 @@ theorem dep_dispatch_to_staged {cfg : VaultLpConfig} {c : Chain} {metas : List T
     exact hPreCapNav hK5 hLive.1.2.1
   have hNavEq : nav.toNat = vaultCapNav c cfg.lpPflKey := hNavInit.trans hNavPre
   have hClPoolI : AccMemUnchanged s0 initialized a.vault.dataPtr PvOff.size :=
-    hInitX.1.accMemUnchanged pb.poolSpan
-      (fun _ hx => not_inSpan_of_spansDisjoint (spansDisjoint_symm pb.sep) hx)
+    hInitX.1.accMemUnchanged pb.poolSpan (fun _ hx => not_inSpan_of_spansDisjoint (spansDisjoint_symm pb.sep) hx)
   have hClPre : AccMemUnchanged initialized preState a.vault.dataPtr PvOff.size :=
     hPreX.2.1.accMemUnchanged (Nat.le_trans hRoomI.2 pb.poolSpan.1) (fun _ _ h => h)
   have hClPrice : AccMemUnchanged preState priced a.vault.dataPtr PvOff.size :=
@@ -249,8 +234,7 @@ theorem dep_dispatch_to_staged {cfg : VaultLpConfig} {c : Chain} {metas : List T
     rw [pb.epool, u64_add_0] at h0
     exact h0
   have hStPerc : readPubkey staged (b.dataPtr 0 + PvOff.percProg) = cfg.w.progId := by
-    have h0 := (hClTab.readPubkey pb.poolSpan (off := PvOff.percProg) (by decide)).symm.trans
-      (hApplyCfg.2.1.trans
+    have h0 := (hClTab.readPubkey pb.poolSpan (off := PvOff.percProg) (by decide)).symm.trans (hApplyCfg.2.1.trans
       ((hClPrice.readPubkey pb.poolSpan (off := PvOff.percProg) (by decide)).symm.trans
       ((hClPre.readPubkey pb.poolSpan (off := PvOff.percProg) (by decide)).symm.trans
       ((hClPoolI.readPubkey pb.poolSpan (off := PvOff.percProg) (by decide)).symm))))
@@ -265,18 +249,15 @@ theorem dep_dispatch_to_staged {cfg : VaultLpConfig} {c : Chain} {metas : List T
     rw [pb.epool] at h0
     exact h0.trans hPfl0
   have hStTot : staged.readU64 (b.dataPtr 0 + PvOff.totalShares) = total := by
-    have h0 := (hClTab.readU64 pb.poolSpan (off := PvOff.totalShares) (by decide)).symm.trans
-      hApplyCfg.2.2.2
+    have h0 := (hClTab.readU64 pb.poolSpan (off := PvOff.totalShares) (by decide)).symm.trans hApplyCfg.2.2.2
     rw [pb.epool] at h0
     exact h0
   exact ⟨b, a, s0.readU64 (a.ix.ptr + 1), nav, minted, total, accs, staged,
     pb, hK0, hK5, hK9, hNavEq, hArith.1, hArith.2.1, hArith.2.2,
     hFr, hRoomS, hPriv, hStMag, hStPerc, hStPfl, hStTot, hTabX.2.2.2, hCpiRun⟩
 
-#print axioms dep_dispatch_to_staged
-
-end Percolator.Verify.TypedVaultQueueCpiDepPre
+end Percolator.Verify.AbstractVaultQueueLiveDepPre
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedVaultQueueCpiDepPre."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractVaultQueueLiveDepPre."

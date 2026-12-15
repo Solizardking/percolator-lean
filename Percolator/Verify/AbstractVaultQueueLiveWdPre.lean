@@ -1,38 +1,32 @@
-import Percolator.Verify.TypedVaultQueueCpiWdKeys
-import Percolator.Verify.TypedVaultQueueCpiWdFrame
-import Percolator.Verify.TypedVaultQueueCpiWdMid
-import Percolator.Verify.TypedVaultQueueCpiStagePriv
+import Percolator.Verify.AbstractVaultQueueLiveWdKeys
+import Percolator.Verify.AbstractVaultQueueLiveWdFrame
+import Percolator.Verify.AbstractVaultQueueLiveWdMid
+import Percolator.Verify.AbstractVaultQueueLiveStagePriv
 import Percolator.Verify.TypedVaultQueueLiveMath
 import Percolator.Verify.TypedVaultQueueNiFixture
 import LeanSVM.Verify.Hygiene
 
 /-!
-Pre-CPI extraction for compiled `PercolatorVault.dispatch` Op 3 (`WithdrawVault`) on
-`serializeTxWithLinkedCpi`: derives the 11-slot bundle, pinned `percProg`/`vaultPfl` keys,
-exact share burn & payout bounds (plus exact queued payout formula when `delay > 0`),
-`PrivCfg`, `withdrawFootprint`, slot-0 `[0..240)` preservation, and `hwCpi` continuation.
+# Withdraw Dispatch Refinement to the Pre-CPI State
+
+`wd_dispatch_to_pre_cpi`: any successful compiled `PercolatorVault.dispatch` Op 3 run refines to a
+typed pre-CPI state (bundle, account binding, burn, payout bound, exact queued payout, frame).
 -/
 
-namespace Percolator.Verify.TypedVaultQueueCpiWdPre
+namespace Percolator.Verify.AbstractVaultQueueLiveWdPre
 
-open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec LeanSVM.Verify.TxCommitFrame
-open Percolator Percolator.PercolatorVault
-open Percolator.Verify.TypedShareLedgerTrace Percolator.Verify.TypedShareLedgerVaultWithdraw
-open Percolator.Verify.TypedShareLedgerVaultWithdrawCommit
-open Percolator.Verify.TypedSameSlotPoolVaultWdHelper Percolator.Verify.TypedSameSlotPoolVaultWdSteps
-open Percolator.Verify.TypedSameSlotPoolVaultWdPre
-open Percolator.Verify.TypedVaultLpDelta Percolator.Verify.TypedVaultDepositNoDilution
-open Percolator.Verify.TypedVaultQueueNiSteps Percolator.Verify.TypedQueueNiMath
-open Percolator.Verify.TypedVaultQueueNiReadback Percolator.Verify.TypedVaultQueueNiWithdrawAux
-open Percolator.Verify.TypedVaultQueueNiFixture
-open Percolator.Verify.TypedVaultQueueLiveMath Percolator.Verify.TypedVaultQueueCpiPriv
-open Percolator.Verify.TypedVaultQueueCpiStagePriv Percolator.Verify.TypedVaultQueueCpiDepKeys
-open Percolator.Verify.TypedVaultQueueCpiDepFrame Percolator.Verify.TypedVaultQueueCpiWdMid
-open Percolator.Verify.TypedVaultQueueCpiWdKeys Percolator.Verify.TypedVaultQueueCpiWdFrame
+open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec LeanSVM.Verify.TxCommitFrame Percolator Percolator.PercolatorVault
+open TypedShareLedgerTrace TypedShareLedgerVaultWithdraw TypedShareLedgerVaultWithdrawCommit
+open TypedSameSlotPoolVaultWdHelper TypedSameSlotPoolVaultWdSteps TypedSameSlotPoolVaultWdPre TypedVaultLpDelta
+open TypedVaultDepositNoDilution TypedVaultQueueNiSteps TypedQueueNiMath TypedVaultQueueNiReadback
+open TypedVaultQueueNiWithdrawAux TypedVaultQueueNiFixture TypedVaultQueueLiveMath TypedVaultQueueCpiPriv
+open AbstractVaultQueueLiveStagePriv TypedVaultQueueCpiDepKeys TypedVaultQueueCpiDepFrame AbstractVaultQueueLiveWdMid
+open AbstractVaultQueueLiveWdKeys AbstractVaultQueueLiveWdFrame
 
 /-- Extracts the full pre-CPI Op 3 (`WithdrawVault`) bundle, pinned keys, share/payout bounds,
 exact queued payout formula (when `delay > 0`), `PrivCfg`, `withdrawFootprint`, slot-0 preservation
 on `[0..240)`, and `hwCpi` continuation directly from `PercolatorVault.dispatch`. -/
+
 theorem wd_dispatch_to_pre_cpi {cfg : VaultLpConfig} {c : Chain} {metas : List TxAccMeta}
     {sg : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler} {linked : List (List UInt8)}
     {post : SvmState} (bounds : AgaveTxBounds c metas sg ix) (hIx : 0 < ix.size)
@@ -42,8 +36,7 @@ theorem wd_dispatch_to_pre_cpi {cfg : VaultLpConfig} {c : Chain} {metas : List T
     (run : PercolatorVault.dispatch ACC_MEM_LO
       (serializeTxWithLinkedCpi c metas sg ix cfg.vaultProgId hCpi linked) = .ok () post) :
     let s0 := serializeTxWithLinkedCpi c metas sg ix cfg.vaultProgId hCpi linked
-    ∃ (b : TxSlotBundle c metas sg ix cfg.vaultProgId 11)
-      (a : Percolator.Verify.TypedVaultWithdrawExists.Accs)
+    ∃ (b : TxSlotBundle c metas sg ix cfg.vaultProgId 11) (a : Percolator.Verify.TypedVaultWithdrawExists.Accs)
       (burn payout mk nm : UInt64) (uB2 : SvmState),
       (∀ i, b.nonDup i = true) ∧ WritableSlot b 0 ∧
       [a.vault, a.receipt, a.owner, a.destTok, a.dex, a.vaultPfl, a.vaultAuthPda,
@@ -57,16 +50,14 @@ theorem wd_dispatch_to_pre_cpi {cfg : VaultLpConfig} {c : Chain} {metas : List T
       DEAD_PV_SHARES.toNat ≤ vaultTotalShares c cfg.vaultKey - burn.toNat ∧
       payout.toNat ≤ burn.toNat * vaultCapNav c cfg.lpPflKey / vaultTotalShares c cfg.vaultKey ∧
       (0 < (byteArrayReadU64 (c.acctOrEmpty cfg.vaultKey).data PvOff.withdrawDelaySlots.toNat).toNat →
-        payout.toNat = proratedClaimPayout burn.toNat (vaultCapNav c cfg.lpPflKey)
-          (vaultTotalShares c cfg.vaultKey)
+        payout.toNat = proratedClaimPayout burn.toNat (vaultCapNav c cfg.lpPflKey) (vaultTotalShares c cfg.vaultKey)
           (byteArrayReadU64 (c.acctOrEmpty (b.key 1)).data PvRecOff.exitCapPayout.toNat).toNat
           (byteArrayReadU64 (c.acctOrEmpty (b.key 1)).data PvRecOff.pendingWithdrawShares.toNat).toNat) ∧
       MemStackOr b.sPre uB2 (withdrawFootprint b) ∧
       PrivCfg s0 uB2 ∧ 1265 ≤ uB2.stackSp.toNat ∧ uB2.stackSp.toNat ≤ STACK_MEM_HI.toNat ∧
       11 + nm.toNat ≤ metas.length ∧ (0 < nm → mk = b.slotPtr 11) ∧
       AccMemUnchanged b.sPre uB2 (b.slotPtr 0) 240 ∧
-      uB2.readU64 (b.dataPtr 0 + PvOff.totalShares) =
-        b.sPre.readU64 (b.dataPtr 0 + PvOff.totalShares) - burn ∧
+      uB2.readU64 (b.dataPtr 0 + PvOff.totalShares) = b.sPre.readU64 (b.dataPtr 0 + PvOff.totalShares) - burn ∧
       Percolator.Verify.TypedVaultWithdrawExists.hwCpi a payout mk nm uB2 = .ok () post := by
   have hHand := wd_dispatch_to_handler bounds hIx hOp run
   obtain ⟨a, entry0, slot, uClk, hRecOwn0, hClk, hNavRun⟩ := wd_entry_extra hHand
@@ -78,8 +69,7 @@ theorem wd_dispatch_to_pre_cpi {cfg : VaultLpConfig} {c : Chain} {metas : List T
   have hMem0 : (serializeTxWithLinkedCpi c metas sg ix cfg.vaultProgId hCpi linked).mem =
       (serializeTx c metas sg ix cfg.vaultProgId).mem :=
     serializeTxWithCpi_mem c metas sg ix cfg.vaultProgId hCpi
-  have hSp0 : (serializeTxWithLinkedCpi c metas sg ix cfg.vaultProgId hCpi linked).stackSp =
-      STACK_MEM_HI := rfl
+  have hSp0 : (serializeTxWithLinkedCpi c metas sg ix cfg.vaultProgId hCpi linked).stackSp = STACK_MEM_HI := rfl
   let entry : WithdrawEntry ACC_MEM_LO sCpi a :=
     wdEntry_of_mem (linked_mem_eq c metas sg ix cfg.vaultProgId hCpi linked) entry0
       (by rw [← hP0]
@@ -105,8 +95,7 @@ theorem wd_dispatch_to_pre_cpi {cfg : VaultLpConfig} {c : Chain} {metas : List T
     rw [linked_readU64_eq] at h
     exact h
   have hPreSlotU64 (k : Fin 11) (off : Nat) (hFit : off + 8 ≤ (b.acct k).data.size) :
-      b.sPre.readU64 (b.dataPtr k.val + UInt64.ofNat off) =
-        byteArrayReadU64 (c.acctOrEmpty (b.key k)).data off :=
+      b.sPre.readU64 (b.dataPtr k.val + UInt64.ofNat off) = byteArrayReadU64 (c.acctOrEmpty (b.key k)).data off :=
     tx_data_u64 rfl bounds (Nat.lt_of_lt_of_le k.isLt b.hLen) (b.hNonDup k (pb.nd k)) hFit
   have hPreDel : b.sPre.readU64 (b.dataPtr 0 + PvOff.withdrawDelaySlots) =
       byteArrayReadU64 (c.acctOrEmpty cfg.vaultKey).data PvOff.withdrawDelaySlots.toNat := by
@@ -235,8 +224,7 @@ theorem wd_dispatch_to_pre_cpi {cfg : VaultLpConfig} {c : Chain} {metas : List T
     have := hB1St.2
     omega
   obtain ⟨uB2, hAppFr, hAppSt, hAppPriv, hCpiRun⟩ :=
-    wd_b2_priv_frame pb.rFull pb.oSpan pb.disjRO hB1Sp.1 hB1Sp.2
-      (UInt64.le_iff_toNat_le.mpr hBurnCur)
+    wd_b2_priv_frame pb.rFull pb.oSpan pb.disjRO hB1Sp.1 hB1Sp.2 (UInt64.le_iff_toNat_le.mpr hBurnCur)
       (fun u hAppU => wd_cap_noWrap pb hAlB3 hB1Fr hPflSpan
         ((hNavPreC hK5).trans hCapEq.symm) hB1Sp.1 hB1Sp.2 hAppU) hB2Run
   have hU2Sp : 1265 ≤ uB2.stackSp.toNat ∧ uB2.stackSp.toNat ≤ STACK_MEM_HI.toNat := by
@@ -253,8 +241,7 @@ theorem wd_dispatch_to_pre_cpi {cfg : VaultLpConfig} {c : Chain} {metas : List T
     rw [hTotRd, ← evD, hTot1, evD, hV0Al PvOff.totalShares (by decide), hBurnAl]
   have hMk11 : 0 < nm → mkt = b.slotPtr 11 := fun hPos => by
     obtain ⟨w, hFrW, hCurW⟩ := hMktCur hPos
-    exact wd_nextCursor_11 pb.nd
-      (((hClkFr0.trans_union (evD ▸ hFrW)).weaken (fun _ h => h.elim False.elim id)).weaken
+    exact wd_nextCursor_11 pb.nd (((hClkFr0.trans_union (evD ▸ hFrW)).weaken (fun _ h => h.elim False.elim id)).weaken
         (fun _ h => data_belowSlot3 b pb.nd (j := 0) (by decide) (by rw [pb.poolSz]
                                                                      decide) h))
       (hCnt0 ▸ hFitN) hPos (pb.epr ▸ hCurW)
@@ -277,10 +264,8 @@ theorem wd_dispatch_to_pre_cpi {cfg : VaultLpConfig} {c : Chain} {metas : List T
     hR1Al PvRecOff.pendingWithdrawShares (by decide), hPreCap, hPrePend] at hQ
   exact hQ
 
-#print axioms wd_dispatch_to_pre_cpi
-
-end Percolator.Verify.TypedVaultQueueCpiWdPre
+end Percolator.Verify.AbstractVaultQueueLiveWdPre
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedVaultQueueCpiWdPre."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractVaultQueueLiveWdPre."

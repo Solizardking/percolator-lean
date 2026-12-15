@@ -3,40 +3,33 @@ import Percolator.Verify.TypedVaultQueueCpiCommitAux
 import LeanSVM.Verify.Hygiene
 
 /-!
-Vault config-pinning and NAV readback helpers for `CompiledVaultLiveQueueStep` (Issue #152).
+# `VaultConfigPinned` / `vaultCapNav` Frame Lemmas and the Queue-Op Slot-0 Pin
 -/
 
 set_option autoImplicit false
 
-namespace Percolator.Verify.TypedVaultQueueLivePin
+namespace Percolator.Verify.AbstractVaultQueueLivePin
 
-open LeanSVM LeanSVM.Verify LeanSVM.Verify.TxCommitFrame
-open Percolator Percolator.PercolatorVault
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedOpenOwnerScopedNi
-open Percolator.Verify.TypedShareLedgerTrace Percolator.Verify.TypedShareLedgerVault
-open Percolator.Verify.TypedVaultLpDelta Percolator.Verify.TypedVaultLpCoreFrame
-open Percolator.Verify.TypedVaultQueueNiSteps Percolator.Verify.TypedVaultQueueLiveMath
-open Percolator.Verify.TypedVaultQueueCpiCommitAux
+open LeanSVM LeanSVM.Verify LeanSVM.Verify.TxCommitFrame Percolator Percolator.PercolatorVault
+open TypedChainComposition TypedOpenOwnerScopedNi TypedShareLedgerTrace TypedShareLedgerVault TypedVaultLpDelta
+open TypedVaultLpCoreFrame TypedVaultQueueNiSteps TypedVaultQueueLiveMath TypedVaultQueueCpiCommitAux
 
-theorem vaultConfigPinned_of_acct_data_eq {cfg : VaultLpConfig} {c c' : Chain}
-    {a a' : ChainAcct} (hPin : VaultConfigPinned cfg c)
-    (hPre : c.accts cfg.vaultKey = some a) (hPost : c'.accts cfg.vaultKey = some a')
+theorem vaultConfigPinned_of_acct_data_eq {cfg : VaultLpConfig} {c c' : Chain} {a a' : ChainAcct}
+    (hPin : VaultConfigPinned cfg c) (hPre : c.accts cfg.vaultKey = some a) (hPost : c'.accts cfg.vaultKey = some a')
     (hData : a'.data = a.data) : VaultConfigPinned cfg c' := by
   have hDEq : (c'.acctOrEmpty cfg.vaultKey).data = (c.acctOrEmpty cfg.vaultKey).data := by
     rw [AgaveAuto.acctOrEmpty_eq_of_lookup hPre, AgaveAuto.acctOrEmpty_eq_of_lookup hPost, hData]
   exact ⟨hDEq ▸ hPin.1, hDEq ▸ hPin.2⟩
 
-theorem vaultConfigPinned_of_accts_eq {cfg : VaultLpConfig} {c c' : Chain}
-    (hPin : VaultConfigPinned cfg c) (hEq : c'.accts cfg.vaultKey = c.accts cfg.vaultKey) :
-    VaultConfigPinned cfg c' := by
+theorem vaultConfigPinned_of_accts_eq {cfg : VaultLpConfig} {c c' : Chain} (hPin : VaultConfigPinned cfg c)
+    (hEq : c'.accts cfg.vaultKey = c.accts cfg.vaultKey) : VaultConfigPinned cfg c' := by
   have hDEq : (c'.acctOrEmpty cfg.vaultKey).data = (c.acctOrEmpty cfg.vaultKey).data := by
     unfold Chain.acctOrEmpty
     rw [hEq]
   exact ⟨hDEq ▸ hPin.1, hDEq ▸ hPin.2⟩
 
-theorem vaultCapNav_eq_of_acct_data_eq {k : Pubkey} {c c' : Chain} {a a' : ChainAcct}
-    (hPre : c.accts k = some a) (hPost : c'.accts k = some a') (hData : a'.data = a.data) :
-    vaultCapNav c' k = vaultCapNav c k := by
+theorem vaultCapNav_eq_of_acct_data_eq {k : Pubkey} {c c' : Chain} {a a' : ChainAcct} (hPre : c.accts k = some a)
+    (hPost : c'.accts k = some a') (hData : a'.data = a.data) : vaultCapNav c' k = vaultCapNav c k := by
   unfold vaultCapNav
   rw [AgaveAuto.acctOrEmpty_eq_of_lookup hPre, AgaveAuto.acctOrEmpty_eq_of_lookup hPost, hData]
 
@@ -53,14 +46,11 @@ theorem vaultCapNav_eq_of_matcherBind {k : Pubkey} {c c' : Chain} {pre after : C
     (pflOf pre).capital.toNat + (pflOf pre).totalLockedMm.toNat
   rw [hCap, hLock]
 
-theorem vaultConfigPinned_of_slot0_unchanged {cfg : VaultLpConfig} {c : Chain}
-    {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray} {n : Nat} {t : SvmState}
-    (b : TxSlotBundle c metas sg ix cfg.vaultProgId n) (hn : 0 < n)
-    (hK0 : b.key ⟨0, hn⟩ = cfg.vaultKey) (hw0 : WritableSlot b ⟨0, hn⟩)
-    (hHdr : AccMemUnchanged b.sPre t (b.slotPtr 0) 88)
-    (hData104 : AccMemUnchanged b.sPre t (b.dataPtr 0) 104)
-    (hLive : VaultLiveBound cfg c) :
-    VaultConfigPinned cfg (commitTx c metas sg t) := by
+theorem vaultConfigPinned_of_slot0_unchanged {cfg : VaultLpConfig} {c : Chain} {metas : List TxAccMeta}
+    {sg : List Pubkey} {ix : ByteArray} {n : Nat} {t : SvmState} (b : TxSlotBundle c metas sg ix cfg.vaultProgId n)
+    (hn : 0 < n) (hK0 : b.key ⟨0, hn⟩ = cfg.vaultKey) (hw0 : WritableSlot b ⟨0, hn⟩)
+    (hHdr : AccMemUnchanged b.sPre t (b.slotPtr 0) 88) (hData104 : AccMemUnchanged b.sPre t (b.dataPtr 0) 104)
+    (hLive : VaultLiveBound cfg c) : VaultConfigPinned cfg (commitTx c metas sg t) := by
   obtain ⟨va, hva, _, hSz, _⟩ := hLive.1.1
   have hAcct0 : b.acct ⟨0, hn⟩ = va := by
     simp only [TxSlotBundle.acct, hK0, AgaveAuto.acctOrEmpty_eq_of_lookup hva]
@@ -165,8 +155,7 @@ theorem queue_pin_of_slots {cfg : VaultLpConfig} {c : Chain} {n : Nat}
     (hEffect : SpanValid (b.dataPtr 0) PvOff.size → SpanValid (b.dataPtr 1) PvRecOff.size →
       spansDisjoint (b.dataPtr 0) PvOff.size (b.dataPtr 1) PvRecOff.size →
       STACK_MEM_HI.toNat ≤ (b.slotPtr 0 + ABI.accIsWritableOffset).toNat →
-      (serializeTxWithCpi c metas sg ix cfg.vaultProgId hCpi).readU8
-        (b.slotPtr 0 + ABI.accIsWritableOffset) ≠ 0 ∧
+      (serializeTxWithCpi c metas sg ix cfg.vaultProgId hCpi).readU8 (b.slotPtr 0 + ABI.accIsWritableOffset) ≠ 0 ∧
       MemStackOr (serializeTxWithCpi c metas sg ix cfg.vaultProgId hCpi) t
         (fun x => inSpan (b.dataPtr 0 + PvOff.totalPendingShares) 8 x ∨
           inSpan (b.dataPtr 1 + PvRecOff.pendingWithdrawShares) 64 x)) :
@@ -198,8 +187,7 @@ theorem queue_pin_of_slots {cfg : VaultLpConfig} {c : Chain} {n : Nat}
     rw [Fin.val_zero, h1] at hVal
     exact Nat.zero_ne_one hVal
   have hDisj : spansDisjoint (b.dataPtr 0) PvOff.size (b.dataPtr 1) PvRecOff.size :=
-    b.lift_disj_data h0Ne1 (nd 0) (nd 1)
-      (by simp only [vacct, vs, Nat.le_refl]) (by simp only [racct, rs, Nat.le_refl])
+    b.lift_disj_data h0Ne1 (nd 0) (nd 1) (by simp only [vacct, vs, Nat.le_refl]) (by simp only [racct, rs, Nat.le_refl])
   have hHdrHi : STACK_MEM_HI.toNat ≤ (b.slotPtr 0 + ABI.accIsWritableOffset).toNat := by
     have hI := b.slot_info (nd 0)
     simp only [Fin.val_zero] at hI
@@ -258,11 +246,8 @@ theorem queue_pin_of_slots {cfg : VaultLpConfig} {c : Chain} {n : Nat}
     obtain ⟨va', hva', _, hData', _⟩ := hAFr.present cfg.vaultKey va hNe hva
     exact vaultConfigPinned_of_acct_data_eq hLive.2.2 hva hva' hData'
 
-#print axioms vaultConfigPinned_of_slot0_unchanged
-#print axioms queue_pin_of_slots
-
-end Percolator.Verify.TypedVaultQueueLivePin
+end Percolator.Verify.AbstractVaultQueueLivePin
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedVaultQueueLivePin."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractVaultQueueLivePin."

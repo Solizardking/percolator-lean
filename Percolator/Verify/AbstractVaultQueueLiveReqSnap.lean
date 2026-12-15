@@ -1,29 +1,24 @@
-import Percolator.Verify.TypedVaultQueueReqNav
+import Percolator.Verify.AbstractVaultQueueLiveReqNav
 import LeanSVM.Verify.Hygiene
 
 /-!
-Phase 1 (`RequestWithdrawVault`, Op 5) compiled snapshot theorem (Issue #152, Deliverable 3A).
-Proves `VaultLiveBound`, `vaultTotalShares`, `vaultCapNav`, `slot`, `ProtectedVaultReceipt`,
-`pendingWithdrawShares`, `withdrawRequestSlot`, `withdrawUnlockSlot`, and `exitCapPayout`.
+# `RequestWithdrawVault` (Op 5) Committed Exit-Cap Snapshot
 -/
 
 set_option autoImplicit false
 
-namespace Percolator.Verify.TypedVaultQueueReqSnap
+namespace Percolator.Verify.AbstractVaultQueueLiveReqSnap
 
-open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec LeanSVM.Verify.TxCommitFrame
-open Percolator Percolator.PercolatorVault
-open Percolator.Verify.TypedShareLedgerTrace Percolator.Verify.TypedShareLedgerVault
-open Percolator.Verify.TypedVaultAmmRewards Percolator.Verify.TypedVaultDepositNoDilution
-open Percolator.Verify.TypedVaultLpDelta Percolator.Verify.TypedVaultLpReceiptNi
-open Percolator.Verify.TypedVaultQueueNiSteps Percolator.Verify.TypedVaultQueueLiveMath
-open Percolator.Verify.TypedVaultQueueLiveQueueOp Percolator.Verify.TypedVaultQueueCpiWdKeys
-open Percolator.Verify.TypedVaultQueueReqAux Percolator.Verify.TypedVaultQueueReqNav
+open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec LeanSVM.Verify.TxCommitFrame Percolator Percolator.PercolatorVault
+open TypedShareLedgerTrace TypedShareLedgerVault TypedVaultAmmRewards TypedVaultDepositNoDilution TypedVaultLpDelta
+open TypedVaultLpReceiptNi TypedVaultQueueNiSteps TypedVaultQueueLiveMath AbstractVaultQueueLiveQueueOp
+open AbstractVaultQueueLiveWdKeys AbstractVaultQueueLiveReqAux AbstractVaultQueueLiveReqNav
 
 /-- **Phase 1 Snapshot Theorem (`vault_request_withdraw_snapshot`):**
 Compiled `PercolatorVault.dispatch` Op 5 (`RequestWithdrawVault`) by LP A preserves
 `VaultLiveBound`, `vaultTotalShares`, `vaultCapNav`, and `slot`, and commits LP A's exact
 `pendingWithdrawShares`, `withdrawRequestSlot`, `withdrawUnlockSlot`, and `exitCapPayout`. -/
+
 theorem vault_request_withdraw_snapshot {cfg : VaultLpConfig} {rKey lpOwner : Pubkey}
     {c0 : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray}
     {hCpi : VerifyCpiHandler} {post : SvmState}
@@ -41,18 +36,15 @@ theorem vault_request_withdraw_snapshot {cfg : VaultLpConfig} {rKey lpOwner : Pu
     vaultCapNav c1 cfg.lpPflKey = vaultCapNav c0 cfg.lpPflKey ∧
     c1.slot = c0.slot ∧
     0 < req.toNat ∧
-    ∃ rec1, c1.accts rKey = some rec1 ∧
-      ProtectedVaultReceipt cfg.vaultProgId cfg.vaultKey rKey lpOwner c1 ∧
+    ∃ rec1, c1.accts rKey = some rec1 ∧ ProtectedVaultReceipt cfg.vaultProgId cfg.vaultKey rKey lpOwner c1 ∧
       byteArrayReadU64 rec1.data PvRecOff.pendingWithdrawShares.toNat = req ∧
       byteArrayReadU64 rec1.data PvRecOff.withdrawRequestSlot.toNat = c0.slot ∧
-      (byteArrayReadU64 rec1.data PvRecOff.withdrawUnlockSlot.toNat).toNat =
-        c0.slot.toNat +
+      (byteArrayReadU64 rec1.data PvRecOff.withdrawUnlockSlot.toNat).toNat = c0.slot.toNat +
           (byteArrayReadU64 (c0.acctOrEmpty cfg.vaultKey).data PvOff.withdrawDelaySlots.toNat).toNat ∧
       (byteArrayReadU64 rec1.data PvRecOff.exitCapPayout.toNat).toNat =
         req.toNat * vaultCapNav c0 cfg.lpPflKey / vaultTotalShares c0 cfg.vaultKey := by
   let s0 := serializeTxWithCpi c0 metas sg ix cfg.vaultProgId hCpi
-  have hQBound := vault_queue_dispatch_preserves_bound (hCpi := hCpi) bounds
-    (Or.inr (Or.inl hOp)) hLive0
+  have hQBound := vault_queue_dispatch_preserves_bound (hCpi := hCpi) bounds (Or.inr (Or.inl hOp)) hLive0
   have hExecEq : executeChainTxnWithCpi c0 cfg.vaultProgId PercolatorVault.dispatch metas sg ix hCpi =
       commitTx c0 metas sg post := by
     unfold executeChainTxnWithCpi
@@ -133,8 +125,7 @@ theorem vault_request_withdraw_snapshot {cfg : VaultLpConfig} {rKey lpOwner : Pu
     omega
   have hAccEq : ∀ x : Ptr, ACC_MEM_LO.toNat ≤ x.toNat → pre.mem x = s0.mem x := fun x hx => by
     have hStHi : STACK_MEM_HI.toNat ≤ ACC_MEM_LO.toNat := by decide
-    exact (hCtxFr.1 x (Or.elim · (by omega) False.elim)).trans
-      (hSpClk.2.2 x (Or.elim · (by omega) False.elim))
+    exact (hCtxFr.1 x (Or.elim · (by omega) False.elim)).trans (hSpClk.2.2 x (Or.elim · (by omega) False.elim))
   obtain ⟨va, hva, _, hVSz, _⟩ := hLive0.1.1
   obtain ⟨ra, hra, _, hRSz, _, _⟩ := hRec0.1
   have hRSz' : ra.data.size = PvRecOff.size.toNat := hRSz
@@ -182,8 +173,7 @@ theorem vault_request_withdraw_snapshot {cfg : VaultLpConfig} {rKey lpOwner : Pu
   obtain ⟨hPendW, hReqSlW, hUnlW, hCap0W, hCapPosW⟩ := hSnap hRSpan hVSpan
   have hDelS0 : s0.readU64 (b.dataPtr 0 + PvOff.withdrawDelaySlots) =
       byteArrayReadU64 (c0.acctOrEmpty cfg.vaultKey).data PvOff.withdrawDelaySlots.toNat := by
-    rw [AgaveAuto.acctOrEmpty_eq_of_lookup hva,
-      serializeTxWithCpi_readU64 c0 metas sg ix cfg.vaultProgId hCpi
+    rw [AgaveAuto.acctOrEmpty_eq_of_lookup hva, serializeTxWithCpi_readU64 c0 metas sg ix cfg.vaultProgId hCpi
         (b.dataPtr 0 + PvOff.withdrawDelaySlots)]
     exact ChainLiveness.serializeTx_slot_readU64_at c0 metas sg ix cfg.vaultProgId bounds
       hLt0 (b.hNonDup 0 rfl) hva0 PvOff.withdrawDelaySlots (by rw [hVSz]
@@ -191,8 +181,7 @@ theorem vault_request_withdraw_snapshot {cfg : VaultLpConfig} {rKey lpOwner : Pu
   have hTotS0 : (s0.readU64 (b.dataPtr 0 + PvOff.totalShares)).toNat =
       vaultTotalShares c0 cfg.vaultKey := by
     unfold vaultTotalShares
-    rw [AgaveAuto.acctOrEmpty_eq_of_lookup hva,
-      serializeTxWithCpi_readU64 c0 metas sg ix cfg.vaultProgId hCpi
+    rw [AgaveAuto.acctOrEmpty_eq_of_lookup hva, serializeTxWithCpi_readU64 c0 metas sg ix cfg.vaultProgId hCpi
         (b.dataPtr 0 + PvOff.totalShares)]
     exact congrArg UInt64.toNat (ChainLiveness.serializeTx_slot_readU64_at c0 metas sg ix
       cfg.vaultProgId bounds hLt0 (b.hNonDup 0 rfl) hva0 PvOff.totalShares
@@ -217,10 +206,8 @@ theorem vault_request_withdraw_snapshot {cfg : VaultLpConfig} {rKey lpOwner : Pu
             (s0.readU64 (b.dataPtr 0 + PvOff.totalShares)).toNat := hCapPosW hTC0 hNavSp8
       rw [hP, hReqEq, hTotCapEq, hTotS0]
 
-#print axioms vault_request_withdraw_snapshot
-
-end Percolator.Verify.TypedVaultQueueReqSnap
+end Percolator.Verify.AbstractVaultQueueLiveReqSnap
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedVaultQueueReqSnap."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractVaultQueueLiveReqSnap."

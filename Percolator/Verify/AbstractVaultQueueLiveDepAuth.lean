@@ -3,20 +3,18 @@ import Percolator.Verify.TypedShareLedgerVaultDeposit
 import LeanSVM.Verify.Hygiene
 
 /-!
-Specializes `authentic_cpi_of_wire` to Op 2 (`DepositVault`) 7-account `cpiVaultTransfer7`
-(Core Op 6 `DepositCollateral`, `nTrail = 0, usePdaSigner = 0`) in BOTH `.direct` and
-`.committed` modes — ZERO `VaultDepositCommitSpec`.
+# Authentic Deposit CPI (linked compiled `Core.dispatch` Op 8)
 -/
 
-namespace Percolator.Verify.TypedVaultQueueCpiDepAuth
+namespace Percolator.Verify.AbstractVaultQueueLiveDepAuth
 
-open LeanSVM LeanSVM.Verify LeanSVM.CPI LeanSVM.Verify.CpiInvokeAuto
-open Percolator Percolator.Core Percolator.PercolatorVault
-open Percolator.Verify.TypedShareLedgerVaultOps Percolator.Verify.TypedShareLedgerVaultDeposit
-open Percolator.Verify.TypedVaultQueueCpiBind Percolator.Verify.TypedVaultQueueCpiTransfer
+open LeanSVM LeanSVM.Verify LeanSVM.CPI LeanSVM.Verify.CpiInvokeAuto Percolator Percolator.Core
+open Percolator.PercolatorVault
+open TypedShareLedgerVaultOps TypedShareLedgerVaultDeposit TypedVaultQueueCpiBind TypedVaultQueueCpiTransfer
 
 /-- Authentic-CPI postcondition for Op 2 (`DepositVault`) 7-account `cpiVaultTransfer7`
 (works in BOTH `.direct` and `.committed` modes, ZERO `VaultDepositCommitSpec`). -/
+
 theorem deposit_cpi_authentic {ι : Type} [DecidableEq ι] {L : OriginalSlotLayout ι}
     {percProgId : Pubkey} {s t : SvmState}
     {program dex pfl owner token mint dexVault tokenProgram : AccountView}
@@ -71,10 +69,8 @@ theorem deposit_cpi_authentic {ι : Type} [DecidableEq ι] {L : OriginalSlotLayo
   have hreq : ∀ (f : Unit → SolanaM Unit) (e : UInt64) (w : SvmState),
       (SolanaM.require ((0 : UInt64) ≤ MAX_LEGS) e >>= f) w = f () w := fun _ _ _ => rfl
   rw [hreq] at run
-  iterate 7
-    rw [Percolator.Verify.TypedVaultWithdrawCpi.bind_loadU64_eq] at run
-  rw [table.1, table.2.1, table.2.2.1, table.2.2.2.1, table.2.2.2.2.1,
-    table.2.2.2.2.2.1, table.2.2.2.2.2.2] at run
+  iterate 7 rw [Percolator.Verify.TypedVaultWithdrawCpi.bind_loadU64_eq] at run
+  rw [table.1, table.2.1, table.2.2.1, table.2.2.2.1, table.2.2.2.2.1, table.2.2.2.2.2.1, table.2.2.2.2.2.2] at run
   simp only [show ¬ ((0 : UInt64) > 0) from by decide, show (7 : UInt64) + 0 = 7 from rfl,
     show ((0 : UInt8) != 0) = false from rfl, Bool.false_eq_true, ↓reduceIte] at run
   obtain ⟨_, _, allocRun, run⟩ := (bind_ok_iff ..).mp run
@@ -85,8 +81,7 @@ theorem deposit_cpi_authentic {ι : Type} [DecidableEq ι] {L : OriginalSlotLayo
       (storeU8 (buf + 1120) 0 IxOp.depositCollateral >>= fun _ => storeU64 (buf + 1120) 1 amount)
       writeMetasList layout.metasPtr layout.entries
       writeInfosList layout.infosPtr layout.views
-      CPI.writeInstruction buf program.keyPtr layout.metasPtr (UInt64.ofNat layout.entries.length)
-        (buf + 1120) 9
+      CPI.writeInstruction buf program.keyPtr layout.metasPtr (UInt64.ofNat layout.entries.length) (buf + 1120) 9
       let rc ← sysInvokeSignedC buf (buf + 280) 7 0 0
       SolanaM.require (rc == 0) rc) { s with stackSp := buf } = .ok () t := by
     simpa only [layout, entries, views, Percolator.Verify.TypedVaultWithdrawCpi.vtEntries,
@@ -170,10 +165,8 @@ theorem deposit_cpi_authentic {ι : Type} [DecidableEq ι] {L : OriginalSlotLayo
     · rfl
   exact ⟨hWr5, hRes.2.2.1, hRes.2.2.2.1, hRes.2.2.2.2.1, hRes.2.2.2.2.2.1, hRes.2.2.2.2.2.2⟩
 
-#print axioms deposit_cpi_authentic
-
-end Percolator.Verify.TypedVaultQueueCpiDepAuth
+end Percolator.Verify.AbstractVaultQueueLiveDepAuth
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedVaultQueueCpiDepAuth."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractVaultQueueLiveDepAuth."

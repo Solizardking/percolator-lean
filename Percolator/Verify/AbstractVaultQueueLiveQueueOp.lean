@@ -1,29 +1,23 @@
-import Percolator.Verify.TypedVaultQueueLivePin
+import Percolator.Verify.AbstractVaultQueueLivePin
 import Percolator.Verify.TypedVaultQueueNiSteps
 import LeanSVM.Verify.Hygiene
 
 /-!
-`VaultLiveBound` preservation across Vault queue ops (Op 5 `RequestWithdrawVault`,
-Op 6 `CancelWithdrawVault`, empty/invalid ops) for `CompiledVaultLiveQueueStep` (Issue #152).
+# Vault Queue Ops (Op 5 / Op 6 / invalid) Preserve `VaultLiveBound`
 -/
 
 set_option autoImplicit false
 
-namespace Percolator.Verify.TypedVaultQueueLiveQueueOp
+namespace Percolator.Verify.AbstractVaultQueueLiveQueueOp
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.PercolatorVault
-open Percolator.Verify.TypedOpenOwnerScopedNi Percolator.Verify.TypedShareLedgerTrace
-open Percolator.Verify.TypedShareLedgerVault Percolator.Verify.TypedQueueNiMath
-open Percolator.Verify.TypedVaultLpDelta Percolator.Verify.TypedVaultLpStepProof
-open Percolator.Verify.TypedVaultQueueNiSteps Percolator.Verify.TypedVaultQueueLiveMath
-open Percolator.Verify.TypedVaultQueueLivePin
+open TypedOpenOwnerScopedNi TypedShareLedgerTrace TypedShareLedgerVault TypedQueueNiMath TypedVaultLpDelta
+open TypedVaultLpStepProof TypedVaultQueueNiSteps TypedVaultQueueLiveMath AbstractVaultQueueLivePin
 
-theorem vault_cancel_preserves_pin {cfg : VaultLpConfig} {c : Chain}
-    {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
-    {t : SvmState} (bounds : AgaveTxBounds c metas sg ix) (hLive : VaultLiveBound cfg c)
-    (run : handleCancelWithdrawVault ACC_MEM_LO
-      (serializeTxWithCpi c metas sg ix cfg.vaultProgId hCpi) = .ok () t) :
-    VaultConfigPinned cfg (commitTx c metas sg t) := by
+theorem vault_cancel_preserves_pin {cfg : VaultLpConfig} {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey}
+    {ix : ByteArray} {hCpi : VerifyCpiHandler} {t : SvmState} (bounds : AgaveTxBounds c metas sg ix)
+    (hLive : VaultLiveBound cfg c) (run : handleCancelWithdrawVault ACC_MEM_LO (serializeTxWithCpi c metas sg ix
+    cfg.vaultProgId hCpi) = .ok () t) : VaultConfigPinned cfg (commitTx c metas sg t) := by
   have room : 41 ≤ (serializeTxWithCpi c metas sg ix cfg.vaultProgId hCpi).stackSp.toNat := by
     change 41 ≤ STACK_MEM_HI.toNat
     decide
@@ -43,12 +37,10 @@ theorem vault_cancel_preserves_pin {cfg : VaultLpConfig} {c : Chain}
   exact queue_pin_of_slots b (fun _ => rfl) hLive vowned vlen vmagic rowned rlen rmagic
     (fun hv hr hd hh => ⟨(effect hv hr hd hh).1, (effect hv hr hd hh).2.1⟩)
 
-theorem vault_request_preserves_pin {cfg : VaultLpConfig} {c : Chain}
-    {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
-    {t : SvmState} (bounds : AgaveTxBounds c metas sg ix) (hLive : VaultLiveBound cfg c)
-    (run : handleRequestWithdrawVault ACC_MEM_LO
-      (serializeTxWithCpi c metas sg ix cfg.vaultProgId hCpi) = .ok () t) :
-    VaultConfigPinned cfg (commitTx c metas sg t) := by
+theorem vault_request_preserves_pin {cfg : VaultLpConfig} {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey}
+    {ix : ByteArray} {hCpi : VerifyCpiHandler} {t : SvmState} (bounds : AgaveTxBounds c metas sg ix)
+    (hLive : VaultLiveBound cfg c) (run : handleRequestWithdrawVault ACC_MEM_LO (serializeTxWithCpi c metas sg ix
+    cfg.vaultProgId hCpi) = .ok () t) : VaultConfigPinned cfg (commitTx c metas sg t) := by
   have room : 272 ≤ (serializeTxWithCpi c metas sg ix cfg.vaultProgId hCpi).stackSp.toNat := by
     change 272 ≤ STACK_MEM_HI.toNat
     decide
@@ -84,8 +76,7 @@ theorem vault_request_preserves_pin {cfg : VaultLpConfig} {c : Chain}
 theorem vault_queue_dispatch_preserves_bound {cfg : VaultLpConfig} {c : Chain}
     {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
     (bounds : AgaveTxBounds c metas sg ix)
-    (opKind : ix.size = 0 ∨ byteArrayRead ix 0 = 5 ∨ byteArrayRead ix 0 = 6 ∨
-      9 ≤ byteArrayRead ix 0)
+    (opKind : ix.size = 0 ∨ byteArrayRead ix 0 = 5 ∨ byteArrayRead ix 0 = 6 ∨ 9 ≤ byteArrayRead ix 0)
     (hLive : VaultLiveBound cfg c) :
     let c' := executeChainTxnWithCpi c cfg.vaultProgId PercolatorVault.dispatch metas sg ix hCpi
     VaultLiveBound cfg c' ∧ vaultTotalShares c' cfg.vaultKey = vaultTotalShares c cfg.vaultKey ∧
@@ -99,8 +90,7 @@ theorem vault_queue_dispatch_preserves_bound {cfg : VaultLpConfig} {c : Chain}
       rintro (hEq | hEq)
       · exact cfg.hVaultNeCore.symm
           (pOwn.symm.trans ((Option.some.inj ((hEq ▸ hpa).symm.trans e.oldVault)) ▸ e.vaultOwner))
-      · exact cfg.hVaultNeCore.symm
-          (pOwn.symm.trans ((Option.some.inj ((hEq ▸ hpa).symm.trans e.oldRec)) ▸ e.recOwner))
+      · exact cfg.hVaultNeCore.symm (pOwn.symm.trans ((Option.some.inj ((hEq ▸ hpa).symm.trans e.oldRec)) ▸ e.recOwner))
     obtain ⟨pa', hpa', hOwn', hData', _⟩ := e.frame.present cfg.lpPflKey pa hNe hpa
     exact openPortfolio_of_owner_data hLive.2.1 hpa hpa' hOwn' hData'
   dsimp only
@@ -116,8 +106,7 @@ theorem vault_queue_dispatch_preserves_bound {cfg : VaultLpConfig} {c : Chain}
       simp only [show UInt64.ofNat 0 = 0 from rfl, u64_add_0, h5] at read
       unfold executeChainTxnWithCpi at hBasic ⊢
       dsimp only at hBasic ⊢
-      cases run : PercolatorVault.dispatch ACC_MEM_LO
-          (serializeTxWithCpi c metas sg ix cfg.vaultProgId hCpi) with
+      cases run : PercolatorVault.dispatch ACC_MEM_LO (serializeTxWithCpi c metas sg ix cfg.vaultProgId hCpi) with
       | err _ _ => exact ⟨hLive, rfl, rfl⟩
       | ok res post =>
         cases res
@@ -134,8 +123,7 @@ theorem vault_queue_dispatch_preserves_bound {cfg : VaultLpConfig} {c : Chain}
       simp only [show UInt64.ofNat 0 = 0 from rfl, u64_add_0, h6] at read
       unfold executeChainTxnWithCpi at hBasic ⊢
       dsimp only at hBasic ⊢
-      cases run : PercolatorVault.dispatch ACC_MEM_LO
-          (serializeTxWithCpi c metas sg ix cfg.vaultProgId hCpi) with
+      cases run : PercolatorVault.dispatch ACC_MEM_LO (serializeTxWithCpi c metas sg ix cfg.vaultProgId hCpi) with
       | err _ _ => exact ⟨hLive, rfl, rfl⟩
       | ok res post =>
         cases res
@@ -146,12 +134,8 @@ theorem vault_queue_dispatch_preserves_bound {cfg : VaultLpConfig} {c : Chain}
   · rw [vault_compiled_invalid_eq bounds (Or.inr h9)]
     exact ⟨hLive, rfl, rfl⟩
 
-#print axioms vault_cancel_preserves_pin
-#print axioms vault_request_preserves_pin
-#print axioms vault_queue_dispatch_preserves_bound
-
-end Percolator.Verify.TypedVaultQueueLiveQueueOp
+end Percolator.Verify.AbstractVaultQueueLiveQueueOp
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedVaultQueueLiveQueueOp."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractVaultQueueLiveQueueOp."

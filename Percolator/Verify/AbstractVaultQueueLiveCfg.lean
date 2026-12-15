@@ -1,26 +1,24 @@
-import Percolator.Verify.TypedVaultQueueStory
+import Percolator.Verify.TypedVaultQueueLiveMath
 import Percolator.Verify.TypedVaultQueueNiFixture
 import LeanSVM.Verify.Hygiene
 
 /-!
-Concrete `TypedWorld` and `VaultLpConfig` matching `TypedVaultQueueNiFixture` (Issue #152).
+# Concrete `TypedWorld` / `VaultLpConfig` and Serializer Congruence
 -/
 
 set_option autoImplicit false
 
-namespace Percolator.Verify.TypedVaultQueueLiveCfg
+namespace Percolator.Verify.AbstractVaultQueueLiveCfg
 
 open LeanSVM LeanSVM.Verify Percolator
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedVaultLpDelta
-open Percolator.Verify.TypedVaultQueueNiFixture
+open TypedChainComposition TypedVaultLpDelta TypedVaultQueueNiFixture
 
 def vPdaVault : Pubkey :=
   ⟨11703486192864892242, 8509357049681600472, 3493541733018856545, 17410152851765046804⟩
 
 private def vPdaSeeds : List UInt8 := pda3SeedsBytes TAG_DEX_VAULT vDexKey 255
 
-private theorem vPdaVault_valid :
-    pdaDerive vPdaSeeds (pubkeyToBytes vPercProg) = pubkeyToBytes vPdaVault ∧
+private theorem vPdaVault_valid : pdaDerive vPdaSeeds (pubkeyToBytes vPercProg) = pubkeyToBytes vPdaVault ∧
     ConcreteIsOffCurvePda vPdaVault :=
   createProgramAddress_isValidPda _ _ _ (by decide) (by decide)
 
@@ -28,12 +26,10 @@ private theorem vPdaVault_valid :
 def wVaultAuthPda : Pubkey :=
   ⟨13172416110784217661, 17147057411228562355, 16368728175085738031, 4405839489221343403⟩
 
-theorem wVaultAuthPda_valid :
-    wVaultAuthPda = createProgramAddress
-      ([u64Byte PercolatorVault.TAG_PV_AUTH.toUInt64 0, u64Byte PercolatorVault.TAG_PV_AUTH.toUInt64 1,
-        u64Byte PercolatorVault.TAG_PV_AUTH.toUInt64 2, u64Byte PercolatorVault.TAG_PV_AUTH.toUInt64 3] ++
-        pubkeyToBytes vVaultKey ++ [254]) vVaultProg ∧
-    ed25519IsOffCurve wVaultAuthPda = true := by
+theorem wVaultAuthPda_valid : wVaultAuthPda = createProgramAddress
+    ([u64Byte PercolatorVault.TAG_PV_AUTH.toUInt64 0, u64Byte PercolatorVault.TAG_PV_AUTH.toUInt64 1, u64Byte
+    PercolatorVault.TAG_PV_AUTH.toUInt64 2, u64Byte PercolatorVault.TAG_PV_AUTH.toUInt64 3] ++ pubkeyToBytes vVaultKey
+    ++ [254]) vVaultProg ∧ ed25519IsOffCurve wVaultAuthPda = true := by
   decide +kernel
 
 /-- Concrete `TypedWorld` matching `TypedVaultQueueNiFixture`'s `vPercProg` and `vDexKey`. -/
@@ -69,10 +65,9 @@ def vVaultLpCfg : VaultLpConfig where
   hMatcherNeSpl := by decide +kernel
   hMatcherNeSys := by decide +kernel
 
-private theorem txAccSpecsAux_congr {c1 c2 : Chain} {allMetas : List TxAccMeta}
-    {sg : List Pubkey} {sRev : List Pubkey} {ms : List TxAccMeta}
-    (hEq : ∀ m ∈ ms, c1.accts m.key = c2.accts m.key) :
-    txAccSpecsAux c1 allMetas sg sRev ms = txAccSpecsAux c2 allMetas sg sRev ms := by
+private theorem txAccSpecsAux_congr {c1 c2 : Chain} {allMetas : List TxAccMeta} {sg : List Pubkey} {sRev : List Pubkey}
+    {ms : List TxAccMeta} (hEq : ∀ m ∈ ms, c1.accts m.key = c2.accts m.key) : txAccSpecsAux c1 allMetas sg sRev ms =
+    txAccSpecsAux c2 allMetas sg sRev ms := by
   induction ms generalizing sRev with
   | nil => rfl
   | cons m rest ih =>
@@ -82,10 +77,8 @@ private theorem txAccSpecsAux_congr {c1 c2 : Chain} {allMetas : List TxAccMeta}
       rw [hEq m (List.Mem.head _)]
     rw [hm, ih (fun x hx => hEq x (List.Mem.tail _ hx))]
 
-private theorem readAccsMem_congr {c1 c2 : Chain} {rel : Nat}
-    {pairs : List (TxAccMeta × SerializedAccSpec)}
-    (hEq : ∀ p ∈ pairs, c1.accts p.1.key = c2.accts p.1.key) :
-    readAccsMem c1 rel pairs = readAccsMem c2 rel pairs := by
+private theorem readAccsMem_congr {c1 c2 : Chain} {rel : Nat} {pairs : List (TxAccMeta × SerializedAccSpec)}
+    (hEq : ∀ p ∈ pairs, c1.accts p.1.key = c2.accts p.1.key) : readAccsMem c1 rel pairs = readAccsMem c2 rel pairs := by
   induction pairs generalizing rel with
   | nil => rfl
   | cons p rest ih =>
@@ -95,14 +88,12 @@ private theorem readAccsMem_congr {c1 c2 : Chain} {rel : Nat}
       rw [hEq p (List.Mem.head _)]
     rw [hp, ih (fun x hx => hEq x (List.Mem.tail _ hx))]
 
-theorem serializeTx_congr_eq {c1 c2 : Chain} {metas : List TxAccMeta}
-    {sg : List Pubkey} {ix : ByteArray} {progId : Pubkey}
-    (hSl : c1.slot = c2.slot) (hTs : c1.unixTimestamp = c2.unixTimestamp)
+theorem serializeTx_congr_eq {c1 c2 : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray}
+    {progId : Pubkey} (hSl : c1.slot = c2.slot) (hTs : c1.unixTimestamp = c2.unixTimestamp)
     (hEs : c1.epochStartTimestamp = c2.epochStartTimestamp) (hEp : c1.epoch = c2.epoch)
     (hLs : c1.leaderScheduleEpoch = c2.leaderScheduleEpoch) (hRt : c1.rent = c2.rent)
-    (hEq : ∀ m ∈ metas, c1.accts m.key = c2.accts m.key) :
-    serializeTx c1 metas sg ix progId = serializeTx c2 metas sg ix progId ∧
-    (AgaveTxBounds c1 metas sg ix → AgaveTxBounds c2 metas sg ix) := by
+    (hEq : ∀ m ∈ metas, c1.accts m.key = c2.accts m.key) : serializeTx c1 metas sg ix progId = serializeTx c2 metas sg
+    ix progId ∧ (AgaveTxBounds c1 metas sg ix → AgaveTxBounds c2 metas sg ix) := by
   have hSp : txAccSpecs c1 metas sg = txAccSpecs c2 metas sg := txAccSpecsAux_congr hEq
   have hMem : serializeMem c1 metas sg ix progId = serializeMem c2 metas sg ix progId := by
     funext addr
@@ -124,8 +115,8 @@ theorem serializeTx_congr_eq {c1 c2 : Chain} {metas : List TxAccMeta}
     rw [← hEq m hm]
     exact h1
 
-end Percolator.Verify.TypedVaultQueueLiveCfg
+end Percolator.Verify.AbstractVaultQueueLiveCfg
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedVaultQueueLiveCfg."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractVaultQueueLiveCfg."
