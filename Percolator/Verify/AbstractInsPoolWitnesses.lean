@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedInsQueueNiTrace
-import Percolator.Verify.TypedInsNoDilutionWitnessStepsB
+import Percolator.Verify.AbstractInsNoDilutionWitness
 import Percolator.Verify.TypedAuthenticPoolWitnessMarshal
 import LeanSVM.Verify.Hygiene
 
@@ -15,8 +15,7 @@ open Percolator.InsuranceModule AccountView TypedChainComposition TypedInsurance
 open TypedBufferExitLiveness TypedQueueNiMath TypedCoreLiveOpsDischarge TypedCorePoolNavComplete TypedInsQueueNiTrace
 open TypedCorePoolHistoryProjection TypedAgavePoolTrace TypedAuthenticCoreReplayPrims TypedAuthenticPoolWitnessSetup
 open TypedAuthenticPoolWitnessCore TypedAuthenticPoolWitnessMod TypedAuthenticPoolWitnessMarshal
-open TypedWithdrawQueueNiAgave TypedInsNoDilutionStep TypedInsNoDilutionTrace TypedInsNoDilutionWitnessSetup
-open TypedInsNoDilutionWitnessSteps TypedInsNoDilutionWitnessStepsB
+open TypedWithdrawQueueNiAgave AbstractInsNoDilutionSwap AbstractInsNoDilutionStep AbstractInsNoDilutionWitness
 open TypedWithdrawQueueNi (Matured)
 
 private def wWord (v : UInt64) : ByteArray :=
@@ -195,31 +194,36 @@ theorem concrete_lp_no_dilution_multi_step_witness :
   have hRet5 : ∀ p, ndChain4.accts witTracking.bufPool = some p →
       (byteArrayReadU64 ndIxBufWd 1).toNat < (byteArrayReadU64 p.data InsPoolOff.totalShares.toNat).toNat :=
     fun p hp => by
-      have hp' : ndChainQ0.accts witBufPool = some p := by
-        rw [← ndChain3_accts_eq witBufPool]
-        exact hp
-      obtain rfl : p = ndBufPoolAcct0 := Option.some.inj hp'.symm
-      simp only [ndBufPoolAcct0, byteArrayReadU64_mkBytes]
-      decide
+      have hp0 : ndChain4.accts witBufPool = some ndBufPoolAcct0 := rfl
+      obtain rfl : p = ndBufPoolAcct0 := Option.some.inj (hp.symm.trans hp0)
+      decide +kernel
   let S := FullInterleavedPoolStep concreteTypedWorld witTracking
   let u := witUserKey
+  obtain ⟨p1, d1, b1, e1⟩ := ndStep1_ok
+  obtain ⟨p2, d2, b2, e2⟩ := ndStep2_ok
+  obtain ⟨p3, d3, b3, e3⟩ := ndStep3_ok
+  obtain ⟨p5, d5, b5, e5⟩ := ndStep5_ok
+  obtain ⟨p6, d6, b6, e6⟩ := ndStep6_ok
   let st1 : S ndChain0 ndChain1 :=
-    .requestWithdraw ndMetasReq [u] ndIxReq witCpi ndPost1 ndStep1_bounds rfl (by decide) (by decide) ndStep1_disp
+    e1 ▸ .queueOp ndMetasReq [u] ndIxReq witCpi p1 4 b1 (by decide) rfl (Or.inr (Or.inl rfl)) d1
   let st2 : S ndChain1 ndChain2 :=
-    .cancelWithdraw ndMetasCan [u] ndIxCan witCpi ndPost2 ndStep2_bounds rfl (by decide) (by decide) ndStep2_disp
+    e2 ▸ .queueOp ndMetasCan [u] ndIxCan witCpi p2 5 b2 (by decide) rfl (Or.inr (Or.inr rfl)) d2
   let st3 : S ndChain2 ndChain3 :=
-    .requestWithdraw ndMetasReq [u] ndIxReq witCpi ndPost1 ndStep3_bounds rfl (by decide) (by decide) ndStep3_disp
-  let st4 : S ndChain3 ndChain4 := .agave (.tick (by decide) rfl)
-  let st5 : S ndChain4 ndChain5 := .bufWithdraw ndMetasBufWd [u] ndIxBufWd witCpi ndPost5 ndStep5_bounds rfl
-    (by decide) (by decide) rfl hRet5 ndStep5_disp
+    e3 ▸ .queueOp ndMetasReq [u] ndIxReq witCpi p3 4 b3 (by decide) rfl (Or.inr (Or.inl rfl)) d3
+  let st4 : S ndChain3 ndChain4 := .base (.agave (.tick (by decide) rfl))
+  let st5 : S ndChain4 ndChain5 :=
+    e5 ▸ .base (.bufWithdraw ndMetasBufWd [u] ndIxBufWd witCpi p5 b5 rfl (by decide) (by decide) rfl hRet5 d5)
   let st6 : S ndChain5 ndChain6 :=
-    .closeReceipt ndMetasClose [ndOwnerC] ndIxClose witCpi ndPost6 ndStep6_bounds rfl (by decide) (by decide)
-      ndStep6_disp
-  let st7 : S ndChain6 (commitTx ndChain6 witMetas [u] post7) := .insDeposit witMetas [u] witIx witCpi post7
-    (agaveTxBounds_of_accts_eq ndChain6_accts_witMetas witBounds) rfl (by decide) (by decide) rfl hSign7 hDisp7
+    e6 ▸ .queueOp ndMetasClose [ndOwnerC] ndIxClose witCpi p6 3 b6 (by decide) rfl (Or.inl rfl) d6
+  let st7 : S ndChain6 (commitTx ndChain6 witMetas [u] post7) := .base (.insDeposit witMetas [u] witIx witCpi post7
+    (agaveTxBounds_of_accts_eq ndChain6_accts_witMetas witBounds) rfl (by decide) (by decide) rfl hSign7 hDisp7)
   let tr : FullInterleavedPoolTrace concreteTypedWorld witTracking ndChain0
       (commitTx ndChain6 witMetas [witUserKey] post7) :=
     .snoc (.snoc (.snoc (.snoc (.snoc (.snoc (.snoc (.refl ndChain0) st1) st2) st3) st4) st5) st6) st7
+  have castProt {k : Pubkey} {c1 c2 c2' : AccountDb} (h : c2 = c2') {st : S c1 c2}
+      (hp : StepProtectsLpRec k st) : StepProtectsLpRec k (h ▸ st) := by
+    cases h
+    exact hp
   have p0 {k c} : TraceProtectsLpRec (w := concreteTypedWorld) (t := witTracking) k (.refl c) := by
     unfold TraceProtectsLpRec
     exact trivial
@@ -230,7 +234,8 @@ theorem concrete_lp_no_dilution_multi_step_witness :
   have hProt (k : Pubkey) (h1 : metaIsWritable ndMetasReq k = false) (h2 : metaIsWritable ndMetasCan k = false)
       (h5 : metaIsWritable ndMetasBufWd k = false) (h6 : metaIsWritable ndMetasClose k = false)
       (h7 : metaIsWritable witMetas k = false) : TraceProtectsLpRec k tr :=
-    ps (ps (ps (ps (ps (ps (ps p0 h1) h2) h1) trivial) h5) h6) h7
+    ps (ps (ps (ps (ps (ps (ps p0 (castProt e1 h1)) (castProt e2 h2)) (castProt e3 h1)) trivial)
+      (castProt e5 h5)) (castProt e6 h6)) h7
   have hDex0 : (mktOf ndSnap0.nav.market).dex = concreteTypedWorld.dexKey := by
     unfold ndSnap0 mktOf Market.readBytes
     simp only [witMktAcct, byteArrayReadPubkey_mkBytes]
@@ -268,10 +273,8 @@ theorem concrete_lp_no_dilution_multi_step_witness :
     rw [← hSh, hEq, hV]
     rfl
   exact ⟨post7, ⟨witEnv⟩, ndChain0_inv, hInv7, ndLpIns0, hLpIns7, ndLpBuf0, hLpBuf7, hB3, hB7, hB5, hB4, hB0,
-    ⟨ndBufPoolAcct1, by rw [commitTx_readOnly_eq ndChain6 witMetas [witUserKey] post7 (by decide), ndChain6,
-      commitTx_readOnly_eq ndChain5 ndMetasClose [ndOwnerC] ndPost6 (by decide), ndChain5_accts_eq witBufPool]
-                        rfl, by simp only [ndBufPoolAcct1, byteArrayReadU64_mkBytes]
-                                decide⟩,
+    ⟨ndBufPoolAcct1, (commitTx_readOnly_eq ndChain6 witMetas [witUserKey] post7 (by decide)).trans rfl,
+      by decide +kernel⟩,
     ⟨ndChain6_recC_closed.choose, (commitTx_readOnly_eq ndChain6 witMetas [witUserKey] post7 (by decide)).trans
       ndChain6_recC_closed.choose_spec.1, ndChain6_recC_closed.choose_spec.2⟩,
     log, sN, hChN, hLen, hChs, hInsTr, hBufTr, hGoodN,
