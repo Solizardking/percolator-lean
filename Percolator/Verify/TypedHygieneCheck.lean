@@ -203,6 +203,7 @@ import Percolator.Verify.TypedRewardSettleAndTrace
 import Percolator.Verify.TypedCorePoolNavComplete
 import Percolator.Verify.TypedLiqMultiLegComplete
 import Percolator.Verify.TypedCoreLiveOpsDischarge
+import Percolator.Verify.AbstractVaultDepositPre
 import Percolator.Verify.AbstractVaultDepositCpi
 import Percolator.Verify.AbstractVaultDepositWitness
 import Percolator.Verify.AbstractVaultCancelUnlockedGuard

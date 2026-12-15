@@ -124,7 +124,7 @@ import Percolator.Verify.TypedCoreInsBufLink
 import Percolator.Verify.TypedCoreLiveOpsDischarge
 import Percolator.Verify.TypedVaultDepositNoDilution
 import Percolator.Verify.TypedVaultDepositNavPost
-import Percolator.Verify.TypedVaultDepositWitness
+import Percolator.Verify.AbstractVaultDepositPre
 import Percolator.Verify.AbstractVaultDepositCpi
 import Percolator.Verify.AbstractVaultDepositWitness
 import Percolator.Verify.AbstractVaultCancelUnlockedGuard
