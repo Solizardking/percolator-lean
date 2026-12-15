@@ -207,6 +207,10 @@ import Percolator.Verify.AbstractWindDownFlatWitness
 import Percolator.Verify.AbstractWinnerFrontedWitness
 import Percolator.Verify.AbstractWinnerFrontedMultiLegWitness
 import Percolator.Verify.AbstractWinnerFrontedShortWitness
+import Percolator.Verify.AbstractWinnerDeferredChain
+import Percolator.Verify.AbstractWinnerDeferredWitness
+import Percolator.Verify.AbstractWinnerMode4Chain
+import Percolator.Verify.AbstractWinnerMode4Witness
 import Percolator.Verify.AbstractWinnerPayoutWitness
 import Percolator.Verify.AbstractWinnerPayoutGeneral
 import Percolator.Verify.TypedResolveWinnerClaim

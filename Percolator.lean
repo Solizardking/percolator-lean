@@ -541,6 +541,10 @@ import Percolator.Verify.AbstractInsResolvedExitWitness
 import Percolator.Verify.AbstractWinnerFrontedWitness
 import Percolator.Verify.AbstractWinnerFrontedMultiLegWitness
 import Percolator.Verify.AbstractWinnerFrontedShortWitness
+import Percolator.Verify.AbstractWinnerDeferredChain
+import Percolator.Verify.AbstractWinnerDeferredWitness
+import Percolator.Verify.AbstractWinnerMode4Chain
+import Percolator.Verify.AbstractWinnerMode4Witness
 import Percolator.Verify.TypedResolveWinnerClaim
 import Percolator.Verify.TypedResolveWinnerGenesisWitness
 import Percolator.Verify.AbstractCoreProofDemo
