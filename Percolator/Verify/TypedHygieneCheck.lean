@@ -122,7 +122,8 @@ import Percolator.Verify.TypedVaultOpenDelayedFinal
 import Percolator.Verify.TypedToken2022Guard
 import Percolator.Verify.TypedToken2022Ops
 import Percolator.Verify.TypedToken2022Vault
-import Percolator.Verify.TypedToken2022Chain
+import Percolator.Verify.AbstractToken2022Chain
+import Percolator.Verify.AbstractToken2022Witness
 import Percolator.Verify.TypedToken2022InitFixture
 import Percolator.Verify.TypedEntrypointDispatch
 import Percolator.Verify.TypedLiqMultiLegExists

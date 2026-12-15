@@ -123,7 +123,8 @@ import Percolator.Verify.TypedShareLedgerVaultTrace
 import Percolator.Verify.TypedToken2022Guard
 import Percolator.Verify.TypedToken2022Ops
 import Percolator.Verify.TypedToken2022Vault
-import Percolator.Verify.TypedToken2022Chain
+import Percolator.Verify.AbstractToken2022Chain
+import Percolator.Verify.AbstractToken2022Witness
 import Percolator.Verify.TypedToken2022InitFixture
 import Percolator.Verify.TypedLiqBankruptcyFee
 import Percolator.Verify.TypedOpenOwnerScopedNi
