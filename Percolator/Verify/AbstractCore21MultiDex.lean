@@ -18,12 +18,33 @@ open Percolator.Verify.AbstractCore21CapHelpers Percolator.Verify.AbstractCore21
 
 /-! ## 1. Concrete Foreign-Vault Frame & Layer-2 Isolation Lift -/
 
+/-- Either exact account preservation (`AcctUntouched`) or SPL Token v1 balance inflow preserving
+    `isInitSplTokenV1`, `splMint`, `splOwner`, and `splDelegateOpt` with `vBal ≤ vBal'`. -/
+def AcctUntouchedOrSplCredited (c c' : AccountDb) (k : Pubkey) : Prop :=
+  AcctUntouched c c' k ∨
+  (∀ vA, c.accts k = some vA → vA.isInitSplTokenV1 →
+    ∃ vA', c'.accts k = some vA' ∧ vA'.isInitSplTokenV1 ∧
+      vA'.splMint = vA.splMint ∧ vA'.splOwner = vA.splOwner ∧
+      vA'.splDelegateOpt = vA.splDelegateOpt ∧ vA.splAmount.toNat ≤ vA'.splAmount.toNat)
+
+/-- Every live DEX record at `dexKey` has an initialized SPL Token v1 vault PDA whose SPL owner is
+    that DEX's own vault PDA and whose delegate option is `0` (so user signers cannot debit it). -/
+def DexVaultPdaOwned (progId : Pubkey) (c : AccountDb) (dexKey : Pubkey) : Prop :=
+  ∀ dA, c.accts dexKey = some dA → IsDexAcct progId dA →
+    ∃ vA, c.accts (dexOf dA).vaultPda = some vA ∧ vA.isInitSplTokenV1 ∧
+      vA.splOwner = (dexOf dA).vaultPda ∧ vA.splDelegateOpt = 0
+
+theorem DexVaultPdaOwned.toSingleDexHasVaultSpl {progId dexKey : Pubkey} {c : AccountDb}
+    (h : DexVaultPdaOwned progId c dexKey) : SingleDexHasVaultSpl progId c dexKey :=
+  fun dA hCA hIsA => let ⟨vA, hV, hSpl, _⟩ := h dA hCA hIsA
+    ⟨vA, hV, hSpl⟩
+
 /-- Concrete multi-DEX vault isolation: whenever a step leaves `dexKey`'s DEX record unchanged,
-    `dexKey`'s SPL vault PDA account is untouched (`AcctUntouched`). -/
+    `dexKey`'s SPL vault PDA account is untouched or only receives an SPL balance inflow. -/
 def ConcreteForeignVaultFrame (progId dexKey : Pubkey) (c c' : AccountDb) : Prop :=
   ∀ dA, c.accts dexKey = some dA → IsDexAcct progId dA →
     (∃ dA', c'.accts dexKey = some dA' ∧ IsDexAcct progId dA' ∧ dexOf dA' = dexOf dA) →
-    AcctUntouched c c' (dexOf dA).vaultPda
+    AcctUntouchedOrSplCredited c c' (dexOf dA).vaultPda
 
 /-- Exact account equality in `AccountDb` immediately gives `AcctUntouched`. -/
 theorem acctUntouched_of_eq {c c' : AccountDb} {k : Pubkey} (hEq : c'.accts k = c.accts k) :
@@ -38,7 +59,7 @@ theorem concreteForeignVaultFrame_of_frame {progId dexKey : Pubkey} {c c' : Acco
       (∃ dA', c'.accts dexKey = some dA' ∧ IsDexAcct progId dA' ∧ dexOf dA' = dexOf dA) →
       ¬ dirty (dexOf dA).vaultPda) :
     ConcreteForeignVaultFrame progId dexKey c c' := fun dA hCA hIsA hPres =>
-  hFrame (dexOf dA).vaultPda (hClean dA hCA hIsA hPres)
+  Or.inl (hFrame (dexOf dA).vaultPda (hClean dA hCA hIsA hPres))
 
 /-- Discharges `ConcreteForeignVaultFrame` via `commitTx_not_writable_eq` when `dexKey`'s vault PDA
     is read-only in `metas`. -/
@@ -49,7 +70,7 @@ theorem concreteForeignVaultFrame_of_not_writable {progId dexKey : Pubkey}
         IsDexAcct progId dA' ∧ dexOf dA' = dexOf dA) →
       metaIsWritable metas (dexOf dA).vaultPda = false) :
     ConcreteForeignVaultFrame progId dexKey c (commitTx c metas signers post) := fun dA hCA hIsA hPres =>
-  acctUntouched_of_eq (commitTx_not_writable_eq c metas signers post (hRO dA hCA hIsA hPres))
+  Or.inl (acctUntouched_of_eq (commitTx_not_writable_eq c metas signers post (hRO dA hCA hIsA hPres)))
 
 /-- Discharges `ConcreteForeignVaultFrame` from `AgaveAuto.AccountFrame`. -/
 theorem concreteForeignVaultFrame_of_accountFrame {progId dexKey : Pubkey} {c c' : AccountDb}
@@ -115,16 +136,24 @@ theorem singleDexHasVaultSpl_of_tierA {progId dexKey qMint vPda : Pubkey} {c : A
   obtain ⟨vA, hvLk, hvSpl, _⟩ := (hR.splRel (dexOf dA).vaultPda vBal0).mp hV0
   exact ⟨vA, hvLk, hvSpl⟩
 
-private theorem spl_eq_of_foreignFrame {progId dexKey : Pubkey} {c c' : AccountDb}
+/-- Across `AbsRel` and generalized `ConcreteForeignVaultFrame`, `dexKey`'s SPL vault balance
+    never decreases (`vBal0 ≤ vBal'`). -/
+theorem spl_le_of_foreignFrame {progId dexKey : Pubkey} {c c' : AccountDb}
     {w w' : AbstractWorld} {d0 : Dex} {vBal0 : Nat}
     (hR : AbsRel progId c w) (hR' : AbsRel progId c' w')
     (hCF : ConcreteForeignVaultFrame progId dexKey c c')
     (hD0 : w.dex dexKey = some d0) (hV0 : w.splBalances d0.vaultPda = some vBal0)
-    (hD' : w'.dex dexKey = some d0) : w'.splBalances d0.vaultPda = some vBal0 := by
+    (hD' : w'.dex dexKey = some d0) :
+    ∃ vBal', w'.splBalances d0.vaultPda = some vBal' ∧ vBal0 ≤ vBal' := by
   obtain ⟨dA, hCA, hIsA, rfl⟩ := (hR.dexRel dexKey d0).mp hD0
   obtain ⟨dA', hCA', hIsA', hEq⟩ := (hR'.dexRel dexKey (dexOf dA)).mp hD'
-  obtain ⟨hP, hN⟩ := hCF dA hCA hIsA ⟨dA', hCA', hIsA', hEq⟩
-  exact (hR'.splRel (dexOf dA).vaultPda vBal0).mpr ((spl_unchanged_at hR hP hN vBal0).mp hV0)
+  rcases hCF dA hCA hIsA ⟨dA', hCA', hIsA', hEq⟩ with ⟨hP, hN⟩ | hCred
+  · exact ⟨vBal0, (hR'.splRel (dexOf dA).vaultPda vBal0).mpr ((spl_unchanged_at hR hP hN vBal0).mp hV0),
+      Nat.le_refl _⟩
+  · obtain ⟨vA, hvLk, hvSpl, hvAmt⟩ := (hR.splRel (dexOf dA).vaultPda vBal0).mp hV0
+    obtain ⟨vA', hvLk', hvSpl', _, _, _, hLe⟩ := hCred vA hvLk hvSpl
+    exact ⟨vA'.splAmount.toNat, (hR'.splRel (dexOf dA).vaultPda vA'.splAmount.toNat).mpr
+      ⟨vA', hvLk', hvSpl', rfl⟩, hvAmt ▸ hLe⟩
 
 /-- Lifts `ConcreteForeignVaultFrame` across `AbsRel` to pure Layer-2 `ForeignVaultIsolated`. -/
 theorem foreignVaultIsolated_of_concrete {progId dexKey : Pubkey} {c c' : AccountDb}
@@ -132,29 +161,18 @@ theorem foreignVaultIsolated_of_concrete {progId dexKey : Pubkey} {c c' : Accoun
     (hCF : ConcreteForeignVaultFrame progId dexKey c c') :
     ForeignVaultIsolated dexKey w w' := fun d0 vBal0 hD0 hV0 => by
   have splStay {kD : Pubkey} {d' : Dex} (hNe : kD ≠ dexKey)
-      (hDex' : w'.dex = mapUpdate w.dex kD d') : w'.splBalances d0.vaultPda = some vBal0 :=
-    spl_eq_of_foreignFrame hR hR' hCF hD0 hV0 (by rw [hDex', mapUpdate_ne _ _ (Ne.symm hNe), hD0])
-  have depNe {kD kS kV : Pubkey} {srcBal vB' : Nat} {amt : UInt64} {d' : Dex}
-      (hNeD : kD ≠ dexKey) (hNe : kS ≠ kV) (hPos : 0 < amt.toNat)
-      (hLe : amt.toNat ≤ srcBal) (hSrc : ∀ s, w.splBalances kS = some s → s = srcBal)
+      (hDex' : w'.dex = mapUpdate w.dex kD d') :
+      ∃ vBal', w'.splBalances d0.vaultPda = some vBal' ∧ vBal0 ≤ vBal' :=
+    spl_le_of_foreignFrame hR hR' hCF hD0 hV0 (by rw [hDex', mapUpdate_ne _ _ (Ne.symm hNe), hD0])
+  have neVault {kD kSrc kOther : Pubkey} {newSrc : Nat} {d' : Dex} {oBal : Nat}
+      (hNeD : kD ≠ dexKey) (hNe : kSrc ≠ kOther) (hLt : kSrc = d0.vaultPda → newSrc < vBal0)
       (hDex' : w'.dex = mapUpdate w.dex kD d')
-      (hSpl' : w'.splBalances = mapUpdate (mapUpdate w.splBalances kS (srcBal - amt.toNat)) kV vB') :
-      kS ≠ d0.vaultPda := fun hEq => by
+      (hSpl' : w'.splBalances = mapUpdate (mapUpdate w.splBalances kSrc newSrc) kOther oBal) :
+      kSrc ≠ d0.vaultPda := fun hEq => by
+    have hSub := hLt hEq
     subst hEq
-    have hV' := splStay hNeD hDex'
+    obtain ⟨vBal', hV', hGe⟩ := splStay hNeD hDex'
     rw [hSpl', mapUpdate_ne _ _ hNe, mapUpdate_self] at hV'
-    have := hSrc vBal0 hV0
-    cases hV'
-    omega
-  have wdNe {kD kT kV : Pubkey} {vB dB' : Nat} {amt : UInt64} {d' : Dex}
-      (hNeD : kD ≠ dexKey) (hNe : kT ≠ kV) (hPos : 0 < amt.toNat) (hV : w.splBalances kV = some vB)
-      (hLe : amt.toNat ≤ vB) (hDex' : w'.dex = mapUpdate w.dex kD d')
-      (hSpl' : w'.splBalances = mapUpdate (mapUpdate w.splBalances kV (vB - amt.toNat)) kT dB') :
-      kV ≠ d0.vaultPda := fun hEq => by
-    subst hEq
-    have hV' := splStay hNeD hDex'
-    rw [hSpl', mapUpdate_ne _ _ (Ne.symm hNe), mapUpdate_self] at hV'
-    have := Option.some.inj (hV.symm.trans hV0)
     cases hV'
     omega
   refine ⟨fun kD kP kS kV amt hNeD hOp => ?_, fun kD kP kT kV amt hNeD hOp => ?_,
@@ -162,44 +180,39 @@ theorem foreignVaultIsolated_of_concrete {progId dexKey : Pubkey} {c c' : Accoun
     fun kD kM kT kV amt hNeD hOp => ?_, fun kD kM kT kV amt hNeD hOp => ?_,
     fun kD kM kT kV amt hNeD hOp => ?_, fun kD kM kV kVa isTk fee hNeD hPos hOp => ?_⟩
   · obtain ⟨_, _, _, srcBal, _, _, _, hSrc, _, _, hNe, hPos, hLe, _, _, _, rfl⟩ := hOp
-    exact depNe hNeD hNe hPos hLe hSrc rfl rfl
+    exact neVault hNeD hNe (fun hEq => by
+      have := hSrc vBal0 (hEq ▸ hV0)
+      omega) rfl rfl
   · obtain ⟨_, _, vB, dB, _, _, hV, _, _, _, hNe, hPos, _, _, hLe, _, _, rfl⟩ := hOp
-    exact wdNe hNeD hNe hPos hV hLe rfl rfl
+    exact neVault hNeD (Ne.symm hNe) (fun hEq => by
+      have := Option.some.inj (hV.symm.trans (hEq ▸ hV0))
+      omega) rfl rfl
   · obtain ⟨_, _, _, srcBal', _, _, _, _, _, hNe, _, hPos, _, _, hSrc, _, rfl⟩ := hOp
-    exact fun hEq => by
-      subst hEq
-      have hSub := hSrc vBal0 hV0
-      have hV' := splStay hNeD rfl
-      dsimp only at hV'
-      rw [mapUpdate_ne _ _ hNe, mapUpdate_self] at hV'
-      cases hV'
-      omega
+    exact neVault hNeD hNe (fun hEq => by
+      have := hSrc vBal0 (hEq ▸ hV0)
+      omega) rfl rfl
   · obtain ⟨_, _, _, srcBal', _, _, _, _, _, hNe, _, hPos, _, _, hSrc, _, rfl⟩ := hOp
-    exact fun hEq => by
-      subst hEq
-      have hSub := hSrc vBal0 hV0
-      have hV' := splStay hNeD rfl
-      dsimp only at hV'
-      rw [mapUpdate_ne _ _ hNe, mapUpdate_self] at hV'
-      cases hV'
-      omega
+    exact neVault hNeD hNe (fun hEq => by
+      have := hSrc vBal0 (hEq ▸ hV0)
+      omega) rfl rfl
   · obtain ⟨_, _, vB, dB', _, _, hV, _, _, hNe, hPos, _, _, hLe, _, _, rfl⟩ := hOp
-    exact wdNe hNeD hNe hPos hV hLe rfl rfl
+    exact neVault hNeD (Ne.symm hNe) (fun hEq => by
+      have := Option.some.inj (hV.symm.trans (hEq ▸ hV0))
+      omega) rfl rfl
   · obtain ⟨_, _, vB, dB', _, _, hV, _, _, hNe, hPos, _, _, hLe, _, _, rfl⟩ := hOp
-    exact wdNe hNeD hNe hPos hV hLe rfl rfl
+    exact neVault hNeD (Ne.symm hNe) (fun hEq => by
+      have := Option.some.inj (hV.symm.trans (hEq ▸ hV0))
+      omega) rfl rfl
   · obtain ⟨_, _, vB, dB', _, _, hV, _, _, hNe, hPos, _, _, hLe, _, _, rfl⟩ := hOp
-    exact wdNe hNeD hNe hPos hV hLe rfl rfl
+    exact neVault hNeD (Ne.symm hNe) (fun hEq => by
+      have := Option.some.inj (hV.symm.trans (hEq ▸ hV0))
+      omega) rfl rfl
   · obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, hSpl, _, rfl⟩ := hOp
     rcases hSpl with ⟨rfl, _⟩ | ⟨_, kT, vB, _, hNe, hV, _, hLe, _, hSEq⟩
     · exact absurd hPos (by decide)
-    · exact fun hEq => by
-        subst hEq
-        have hV' := splStay hNeD rfl
-        dsimp only at hV'
-        rw [hSEq, mapUpdate_ne _ _ (Ne.symm hNe), mapUpdate_self] at hV'
-        have := Option.some.inj (hV.symm.trans hV0)
-        cases hV'
-        omega
+    · exact neVault hNeD (Ne.symm hNe) (fun hEq => by
+        have := Option.some.inj (hV.symm.trans (hEq ▸ hV0))
+        omega) rfl hSEq
 
 /-! ## 2. Layer-2 Foreign-DEX `TierAStepPost` Helpers -/
 

@@ -553,6 +553,8 @@ import Percolator.Verify.AbstractCoreMaintDemo
 import Percolator.Verify.AbstractCoreTradeDemo
 import Percolator.Verify.AbstractCore21ForeignFrame
 import Percolator.Verify.AbstractCore21TierA
+import Percolator.Verify.AbstractCore21ForeignInflowData
+import Percolator.Verify.AbstractCore21ForeignInflowWitness
 import Percolator.Verify.AbstractCompLpDemo
 import Percolator.Verify.AbstractComp6Demo
 import Percolator.Verify.AbstractBufferShortfall

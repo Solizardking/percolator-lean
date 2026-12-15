@@ -262,21 +262,39 @@ theorem witnessWorld_no_unbacked_step (w' : AbstractWorld)
   have hB := tierA_credit_le_vault hI' hD' (witness_dex_ok.2.2.1 ▸ hV) hP hPD
   omega
 
-/-- Constructs `CompiledCore21Step` on foreign-DEX `Op 6 DepositCollateral` from `ForeignVaultDistinct`. -/
+/-- Constructs `CompiledCore21Step` on foreign-DEX `Op 6 DepositCollateral` from `DexVaultPdaOwned`,
+    vault PDA non-signer status, and `ForeignVaultDistinct` (no premise on counterparty `metas[3]`). -/
 theorem compiledCore21_of_foreignDep {progId dexKey : Pubkey} {hCpi : VerifyCpiHandler}
     {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {post : SvmState}
-    (hVSpl : SingleDexHasVaultSpl progId c dexKey)
+    (hOwnA : DexVaultPdaOwned progId c dexKey)
+    (hNoSig : ∀ dA, c.accts dexKey = some dA → IsDexAcct progId dA → (dexOf dA).vaultPda ∉ signers)
     (hV0 : SingleDexHasVaultSpl progId c (metaKeyOrZero metas 0))
     (hB : AgaveTxBounds c metas signers ix) (hPol : CpiPolicyAgave progId hCpi)
     (hNe22 : progId ≠ splToken2022ProgId)
     (hRun : Core.VaultOps.handleDepositCollateral ACC_MEM_LO
       (serializeTxWithCpi c metas signers ix progId hCpi) = .ok () post)
-    (hDisj : ForeignVaultDistinct progId dexKey c (metaKeyOrZero metas 0) (metaKeyOrZero metas 3)) :
+    (hDisj : ForeignVaultDistinct progId dexKey c (metaKeyOrZero metas 0)) :
     CompiledCore21Step progId dexKey hCpi c (commitTx c metas signers post) :=
   .core14 (.core9 (.core (.op6 hV0 hB hPol hNe22 hRun)))
-    (depositCollateral_foreignVaultFrame hVSpl hB hPol hNe22 hRun hDisj)
+    (depositCollateral_foreignVaultFrame hOwnA hNoSig hB hPol hNe22 hRun hDisj)
 
-/-- Constructs `CompiledCore21Step` on foreign-DEX `Op 12 Liquidate` from `ForeignVaultDistinct`. -/
+/-- Constructs `CompiledCore21Step` on foreign-DEX `Op 7 WithdrawCollateral` from `ForeignVaultDistinct`,
+    covering permissionless withdrawals whose `destTok` (`metas[3]`) equals `dexKey`'s vault PDA. -/
+theorem compiledCore21_of_foreignWd {progId dexKey : Pubkey} {hCpi : VerifyCpiHandler}
+    {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {post : SvmState}
+    (hVSpl : SingleDexHasVaultSpl progId c dexKey)
+    (hV0 : SingleDexHasVaultSpl progId c (metaKeyOrZero metas 0))
+    (hB : AgaveTxBounds c metas signers ix) (hPol : CpiPolicyAgave progId hCpi)
+    (hNe22 : progId ≠ splToken2022ProgId)
+    (hRun : Core.VaultOps.handleWithdrawCollateral ACC_MEM_LO
+      (serializeTxWithCpi c metas signers ix progId hCpi) = .ok () post)
+    (hDisj : ForeignVaultDistinct progId dexKey c (metaKeyOrZero metas 0)) :
+    CompiledCore21Step progId dexKey hCpi c (commitTx c metas signers post) :=
+  .core14 (.core9 (.core (.op7 hV0 hB hPol hNe22 hRun)))
+    (withdrawCollateral_foreignVaultFrame hVSpl hB hPol hNe22 hRun hDisj)
+
+/-- Constructs `CompiledCore21Step` on foreign-DEX `Op 12 Liquidate` from `ForeignVaultDistinct`
+    (no premise on liquidator fee token account `metas[3]`). -/
 theorem compiledCore21_of_foreignLiq {progId dexKey : Pubkey} {hCpi : VerifyCpiHandler}
     {c : AccountDb} {w : AbstractWorld} {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
     {post : SvmState} (hR : AbsRel progId c w) (hVSpl : SingleDexHasVaultSpl progId c dexKey)
@@ -284,7 +302,7 @@ theorem compiledCore21_of_foreignLiq {progId dexKey : Pubkey} {hCpi : VerifyCpiH
     (hB : AgaveTxBounds c metas signers ix) (hPol : CpiPolicyAgave progId hCpi)
     (hRun : Core.TradeAndLiqOps.handleLiquidate ACC_MEM_LO
       (serializeTxWithCpi c metas signers ix progId hCpi) = .ok () post)
-    (hDisj : ForeignVaultDistinct progId dexKey c (metaKeyOrZero metas 0) (metaKeyOrZero metas 3)) :
+    (hDisj : ForeignVaultDistinct progId dexKey c (metaKeyOrZero metas 0)) :
     CompiledCore21Step progId dexKey hCpi c (commitTx c metas signers post) :=
   .trade (.op12 hV0 hB hPol hRun) (liquidate_foreignVaultFrame hR hVSpl hV0 hB hPol hRun hDisj)
 

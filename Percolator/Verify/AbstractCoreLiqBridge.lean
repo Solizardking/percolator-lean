@@ -91,8 +91,10 @@ theorem liq_commit_effect {progId : Pubkey} {c : AccountDb} {w : AbstractWorld}
         SettlementExact m pV.hdr (pV.legs legIdx) sf ∧ ChargeEffect m m' sf) ∧
       mktKey = metaKeyOrZero metas 1 ∧ vicKey = metaKeyOrZero metas 2 ∧ dexKey = metaKeyOrZero metas 0 ∧
       (∀ k vA, c.accts k = some vA → vA.isInitSplTokenV1 → k ≠ vaultKey →
-        (0 < fee.toNat → k ≠ metaKeyOrZero metas 3) →
-        AcctUntouched c (commitTx c metas signers post) k) := by
+        AcctUntouched c (commitTx c metas signers post) k ∨
+        (∃ vA', (commitTx c metas signers post).accts k = some vA' ∧ vA'.isInitSplTokenV1 ∧
+          vA'.splMint = vA.splMint ∧ vA'.splOwner = vA.splOwner ∧
+          vA'.splDelegateOpt = vA.splDelegateOpt ∧ vA.splAmount.toNat ≤ vA'.splAmount.toNat)) := by
   have hSp0 := TypedCommitAndSplBridge.serializeTxWithCpi_stackRoom c metas signers ix progId hCpi
     (k := 2048) (by omega)
   obtain ⟨dex, mkt, victim, liqTok, mint, vault, tokProg, slice, pid, mode, side, n, reqQty, rawB, slotIdx,
@@ -323,7 +325,7 @@ theorem liq_commit_effect {progId : Pubkey} {c : AccountDb} {w : AbstractWorld}
               · obtain rfl := List.mem_singleton.mp hRight
                 exact hQ eq.symm
     · rw [hSplE]
-      obtain ⟨h5Pre, h5Sz, h3Pre, h3Sz, ⟨a5', h5Lk', h5Is', h5Am'⟩, ⟨a3', h3Lk', h3Is', h3Am'⟩⟩ :=
+      obtain ⟨h5Pre, h5Sz, h3Pre, h3Sz, ⟨a5', h5Lk', h5Is', h5Am'⟩, ⟨a3', h3Lk', h3Is', _, _, _, h3Am'⟩⟩ :=
         hSplPost hTailMem fun j hj =>
           (List.mem_append.mp hj).elim (fun h => Or.inl (mem_012_lt3 h)) (fun h => Or.inr (hEx7 j h))
       exact absRel_liq_spl_step (kLiqPfl := kLiqPfl) (pV' := pVPost) hR rfl
@@ -397,33 +399,49 @@ theorem liq_commit_effect {progId : Pubkey} {c : AccountDb} {w : AbstractWorld}
       exact hLM.trans hMidEq
     obtain ⟨hTk, hEx, hEff⟩ := liq_settle_bd pf hi hSpIn hIn.1 hSettle hMem FI.mktEq hTailBD hM0 hP0 hLeg0
     have hSplClean : ∀ k vA, c.accts k = some vA → vA.isInitSplTokenV1 → k ≠ b.key 5 →
-        (0 < liqFee.toNat → k ≠ metaKeyOrZero metas 3) → AcctUntouched c postDb k := by
-      intro k vA hk hSpl hv5 hv3
-      refine hCleanOf k fun ⟨j, hj, hm, eq⟩ => ?_
-      rcases List.mem_append.mp hm with hLeft | hDsM
-      · rcases List.mem_append.mp hLeft with h012M | hExM
-        · exact h012 hj
-            (fun h => absurd (hSpl.2.1.symm.trans ((congrArg (fun a : ChainAcct => a.data.size)
-              (Option.some.inj ((h ▸ hk).symm.trans accounts.hD))).trans accounts.szD)) (by decide))
-            (fun h => absurd (hSpl.2.1.symm.trans ((congrArg (fun a : ChainAcct => a.data.size)
-              (Option.some.inj ((h ▸ hk).symm.trans accounts.hM))).trans accounts.szM)) (by decide))
-            (fun h => absurd (hSpl.2.1.symm.trans ((congrArg (fun a : ChainAcct => a.data.size)
-              (Option.some.inj ((h ▸ hk).symm.trans accounts.hP))).trans (portfolioLayout_totalSize ▸ accounts.szP)))
-              (by decide)) h012M eq
-        · obtain rfl := hEx7 j hExM
-          cases kLiqPfl with
-          | none => exact nomatch (hPflPost.1 ▸ hExM)
-          | some kQ =>
-            obtain ⟨b8, aQ, _, _, rfl, _, _, _, eQ, tQ, _⟩ := hPflPost
-            exact absurd (hSpl.2.1.symm.trans ((congrArg (fun a : ChainAcct => a.data.size)
-              (Option.some.inj ((eq ▸ hk).symm.trans eQ))).trans tQ.2.1)) (by decide)
-      · rcases FI.splEff with ⟨rfl, hDsE, _⟩ | ⟨hPos, hDsE, _⟩
-        · simp [hDsE] at hDsM
-        · rw [hDsE] at hDsM
-          simp only [List.mem_cons, List.not_mem_nil, or_false] at hDsM
-          rcases hDsM with rfl | rfl
-          · exact hv5 eq.symm
-          · exact hv3 hPos (eq.symm.trans (metaKeyOrZero_eq_bundle_key b 3).symm)
+        AcctUntouched c postDb k ∨
+        (∃ vA', postDb.accts k = some vA' ∧ vA'.isInitSplTokenV1 ∧ vA'.splMint = vA.splMint ∧
+          vA'.splOwner = vA.splOwner ∧ vA'.splDelegateOpt = vA.splDelegateOpt ∧
+          vA.splAmount.toNat ≤ vA'.splAmount.toNat) := by
+      intro k vA hk hSpl hv5
+      by_cases hk3 : 0 < liqFee.toNat ∧ k = metaKeyOrZero metas 3
+      · obtain ⟨hPos, hEq3⟩ := hk3
+        have hEq3' := hEq3.trans (metaKeyOrZero_eq_bundle_key b 3)
+        subst hEq3'
+        rcases FI.splEff with ⟨rfl, _⟩ | ⟨_, _, _, _, lBal, _, hlBal, _, _, _, hSplPost⟩
+        · exact absurd hPos (by decide)
+        · obtain ⟨_, _, h3Pre, _, _, ⟨a3', h3Lk', h3Is', h3Mint', h3Own', h3Del', h3Am'⟩⟩ :=
+            hSplPost hTailMem fun j hj =>
+              (List.mem_append.mp hj).elim (fun h => Or.inl (mem_012_lt3 h)) (fun h => Or.inr (hEx7 j h))
+          have hLBal : vA.splAmount.toNat = lBal :=
+            hlBal vA.splAmount.toNat ((hR.splRel (b.key 3) vA.splAmount.toNat).mpr ⟨vA, hk, hSpl, rfl⟩)
+          obtain rfl := Option.some.inj (hk.symm.trans h3Pre)
+          exact Or.inr ⟨a3', h3Lk', h3Is', h3Mint', h3Own', h3Del', by omega⟩
+      · refine Or.inl (hCleanOf k fun ⟨j, hj, hm, eq⟩ => ?_)
+        rcases List.mem_append.mp hm with hLeft | hDsM
+        · rcases List.mem_append.mp hLeft with h012M | hExM
+          · exact h012 hj
+              (fun h => absurd (hSpl.2.1.symm.trans ((congrArg (fun a : ChainAcct => a.data.size)
+                (Option.some.inj ((h ▸ hk).symm.trans accounts.hD))).trans accounts.szD)) (by decide))
+              (fun h => absurd (hSpl.2.1.symm.trans ((congrArg (fun a : ChainAcct => a.data.size)
+                (Option.some.inj ((h ▸ hk).symm.trans accounts.hM))).trans accounts.szM)) (by decide))
+              (fun h => absurd (hSpl.2.1.symm.trans ((congrArg (fun a : ChainAcct => a.data.size)
+                (Option.some.inj ((h ▸ hk).symm.trans accounts.hP))).trans (portfolioLayout_totalSize ▸ accounts.szP)))
+                (by decide)) h012M eq
+          · obtain rfl := hEx7 j hExM
+            cases kLiqPfl with
+            | none => exact nomatch (hPflPost.1 ▸ hExM)
+            | some kQ =>
+              obtain ⟨b8, aQ, _, _, rfl, _, _, _, eQ, tQ, _⟩ := hPflPost
+              exact absurd (hSpl.2.1.symm.trans ((congrArg (fun a : ChainAcct => a.data.size)
+                (Option.some.inj ((eq ▸ hk).symm.trans eQ))).trans tQ.2.1)) (by decide)
+        · rcases FI.splEff with ⟨rfl, hDsE, _⟩ | ⟨hPos, hDsE, _⟩
+          · simp [hDsE] at hDsM
+          · rw [hDsE] at hDsM
+            simp only [List.mem_cons, List.not_mem_nil, or_false] at hDsM
+            rcases hDsM with rfl | rfl
+            · exact hv5 eq.symm
+            · exact hk3 ⟨hPos, eq.symm.trans (metaKeyOrZero_eq_bundle_key b 3).symm⟩
     exact ⟨⟨⟨slotIdx.toNat, hi⟩, shortfall, fun h => hTk (hModeEq.trans (of_decide_eq_true h)),
       hLegMid, hEx, hEff⟩, (metaKeyOrZero_eq_bundle_key b 1).symm,
       (metaKeyOrZero_eq_bundle_key b 2).symm, (metaKeyOrZero_eq_bundle_key b 0).symm, hSplClean⟩

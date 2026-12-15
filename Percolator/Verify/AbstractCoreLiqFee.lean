@@ -106,7 +106,8 @@ private theorem spl_slot_readback {c : Chain} {metas : List TxAccMeta} {signers 
     (owner : accOwner t (b.slotPtr i.val) = splTokenProgId) (state : splState t (b.slotPtr i.val) = 1) :
     VaultTokenFields.read sD (b.dataPtr i.val) = VaultTokenFields.readBytes (b.acct i).data ∧
       ∃ a', (commitTx c metas signers post).accts (b.key i) = some a' ∧ a'.isInitSplTokenV1 ∧
-        a'.splAmount = splBalance t (b.slotPtr i.val) := by
+        a'.splMint = splMint t (b.slotPtr i.val) ∧ a'.splOwner = splOwner t (b.slotPtr i.val) ∧
+        a'.splDelegateOpt = t.readU32 (b.dataPtr i.val + 72) ∧ a'.splAmount = splBalance t (b.slotPtr i.val) := by
   have old := (b.slot_hdr_info_of_unchanged nd (b.hdr_unchanged_of_inDirtyDataSlots pre nd)).2.1.symm.trans ownD
   have fit : VaultTokenFields.size.toNat ≤ (b.acct i).data.size := hz ▸ by decide
   have inside := FrameAuto.slot_data_span nd (Nat.le_add_right_of_le fit)
@@ -123,7 +124,9 @@ private theorem spl_slot_readback {c : Chain} {metas : List TxAccMeta} {signers 
     (VaultTokenFields.read_eq_of_mem_agree (FrameAuto.slot_spanValid inside nd)
       (header.subspan (off := ABI.accDataOffset) valid (by decide)).symm)
   exact ⟨rI, _, rd.lookup, ⟨rd.owner_eq.trans old, rd.data_size_eq.trans hz,
-    (congrArg VaultTokenFields.state fields).trans state⟩, congrArg VaultTokenFields.amount fields⟩
+    (congrArg VaultTokenFields.state fields).trans state⟩, congrArg VaultTokenFields.mint fields,
+    congrArg VaultTokenFields.wallet fields, congrArg VaultTokenFields.delegateOpt fields,
+    congrArg VaultTokenFields.amount fields⟩
 
 /-- Post-fee-stage summary for Op 12 (`handleLiquidate`), independent of `TypedWorld`. -/
 structure LiqFeeInfo {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey}
@@ -164,7 +167,9 @@ structure LiqFeeInfo {c : AccountDb} {metas : List TxAccMeta} {signers : List Pu
           (∃ a5', (commitTx c metas signers sPost).accts (b.key 5) = some a5' ∧
             a5'.isInitSplTokenV1 ∧ a5'.splAmount.toNat = vBal - liqFee.toNat) ∧
           (∃ a3', (commitTx c metas signers sPost).accts (b.key 3) = some a3' ∧
-            a3'.isInitSplTokenV1 ∧ a3'.splAmount.toNat = lBal + liqFee.toNat))
+            a3'.isInitSplTokenV1 ∧ a3'.splMint = (b.acct 3).splMint ∧
+            a3'.splOwner = (b.acct 3).splOwner ∧ a3'.splDelegateOpt = (b.acct 3).splDelegateOpt ∧
+            a3'.splAmount.toNat = lBal + liqFee.toNat))
 
 theorem liq_fee_agree6 {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey}
     {ix : ByteArray} {progId : Pubkey} {b : TxSlotBundle c metas signers ix progId 7}
@@ -231,7 +236,7 @@ theorem liq_fee_extract {progId : Pubkey} {c : AccountDb} {w : AbstractWorld}
     obtain ⟨tpost, cpiFrame, _, hstk, _⟩ := SplTransferAuto.spl_transfer_checked_signed_postgen_spec policy hb
       (SplTransferAuto.TransferGeometry.of_context ctx).1 (Nat.le_trans (b.slot_info (hnd 0)).1 seed.1)
       (FrameAuto.slot_spanValid seed (hnd 0)).2 (fun _ => ctx.disjoint) hCPI
-    obtain ⟨hSW, hDW, ownsSrc, ownsDst, lenSrc, lenDst, -, -, -, -⟩ := tpost.pre
+    obtain ⟨hSW, hDW, ownsSrc, ownsDst, lenSrc, lenDst, -, -, -, md⟩ := tpost.pre
     have z5 := (readAccDataLen_of_dataFrame frameD (hnd 5)).symm.trans (congrArg UInt64.toNat lenSrc)
     have z3 := (readAccDataLen_of_dataFrame frameD (hnd 3)).symm.trans (congrArg UInt64.toNat lenDst)
     have wr {i : Fin 7} (hiw : accCallerWritable sD (b.slotPtr i.val) = true) : metaIsWritable metas (b.key i) = true :=
@@ -300,15 +305,37 @@ theorem liq_fee_extract {progId : Pubkey} {c : AccountDb} {w : AbstractWorld}
               AccMemUnchanged sPost sFee (b.slotPtr i.val) 253 := fun _ hx =>
             mem_clean (ds1 := []) (tail.weaken fun _ => Or.inl ∘ Or.inl) (Nat.lt_of_lt_of_le i.isLt b.hLen)
               (b.hNonDup i (hnd i)) nofun (Or.inl cT) (hz ▸ (by decide : 253 ≤ 88 + 165)) hx
-          obtain ⟨_, a5', h5Lk, h5Init, h5Am⟩ := spl_slot_readback (hnd 5) frameD
+          obtain ⟨_, a5', h5Lk, h5Init, _, _, _, h5Am⟩ := spl_slot_readback (hnd 5) frameD
             (hdr253 z5 fun h => absurd (ds37 5 h) (by omega)) (by decide) z5 (wr hSW) ownsSrc
             tpost.srcLen tpost.srcOwner tpost.srcState
-          obtain ⟨_, a3', h3Lk, h3Init, h3Am⟩ := spl_slot_readback (hnd 3) frameD
+          obtain ⟨rI3, a3', h3Lk, h3Init, h3Mint, h3Own, h3Del, h3Am⟩ := spl_slot_readback (hnd 3) frameD
             (hdr253 z3 fun h => absurd (ds37 3 h) (by omega)) (by decide) z3 (wr hDW) ownsDst
             tpost.dstLen tpost.dstOwner tpost.dstState
+          have h3PreM : readPubkey sD (b.dataPtr 3) = (b.acct 3).splMint := by
+            have h := congrArg VaultTokenFields.mint rI3
+            change readPubkey sD (b.dataPtr 3 + VaultTokenFields.mintOff) =
+              byteArrayReadPubkey (b.acct 3).data VaultTokenFields.mintOff.toNat at h
+            rw [show VaultTokenFields.mintOff = 0 from rfl, u64_add_0] at h
+            exact h
+          have h3PreW : splOwner sD (b.slotPtr 3) = (b.acct 3).splOwner := by
+            have h := congrArg VaultTokenFields.wallet rI3
+            change readPubkey sD (b.dataPtr 3 + VaultTokenFields.walletOff) =
+              byteArrayReadPubkey (b.acct 3).data VaultTokenFields.walletOff.toNat at h
+            rw [show VaultTokenFields.walletOff = 32 from rfl, show VaultTokenFields.walletOff.toNat = 32 from rfl] at h
+            exact h
+          have h3PreD : sD.readU32 (b.dataPtr 3 + 72) = (b.acct 3).splDelegateOpt := by
+            have h := congrArg VaultTokenFields.delegateOpt rI3
+            change sD.readU32 (b.dataPtr 3 + VaultTokenFields.delegateOptOff) =
+              byteArrayReadU32 (b.acct 3).data VaultTokenFields.delegateOptOff.toNat at h
+            rw [show VaultTokenFields.delegateOptOff = 72 from rfl,
+              show VaultTokenFields.delegateOptOff.toNat = 72 from rfl] at h
+            exact h
           exact ⟨token_slot_present z5, z5, token_slot_present z3, z3,
             ⟨a5', h5Lk, h5Init, by rw [h5Am, debit, MathAuto.toNat_sub_eq funded, hvAmt]⟩,
-            ⟨a3', h3Lk, h3Init, by rw [h3Am, credit, MathAuto.toNat_add_eq noOv]⟩⟩⟩⟩
+            ⟨a3', h3Lk, h3Init, h3Mint.trans (tpost.dstMint.trans (md.symm.trans h3PreM)),
+              h3Own.trans (tpost.dstOwnerKept.trans h3PreW),
+              h3Del.trans (tpost.dstDelegate.trans h3PreD),
+              by rw [h3Am, credit, MathAuto.toNat_add_eq noOv]⟩⟩⟩⟩
 
 end Percolator.Verify.AbstractCoreLiqFee
 open Lean Elab Command in
