@@ -22,34 +22,39 @@ if [ ! -x "${LEAN_SVM_BIN}" ]; then
 fi
 
 echo "=== 2. Compile and certify the typed core, 10 companion modules, and 2 LiteSVM fixtures ==="
-mkdir -p build
-LEAN_PATH="${LEAN_SVM_LIB}:.lake/build/lib/lean" \
-  "${LEAN_SVM_BIN}" build Percolator.Core.Dispatch Percolator.Core.entrypoint -o build/percolator.so --certify
-LEAN_PATH="${LEAN_SVM_LIB}:.lake/build/lib/lean" \
-  "${LEAN_SVM_BIN}" build Percolator.Matcher Percolator.Matcher.entrypoint -o build/matcher.so --certify
-LEAN_PATH="${LEAN_SVM_LIB}:.lake/build/lib/lean" \
-  "${LEAN_SVM_BIN}" build Percolator.OracleAdapter Percolator.OracleAdapter.entrypoint -o build/oracle_adapter.so --certify
-LEAN_PATH="${LEAN_SVM_LIB}:.lake/build/lib/lean" \
-  "${LEAN_SVM_BIN}" build Percolator.RewardModule Percolator.RewardModule.entrypoint -o build/reward_module.so --certify
-LEAN_PATH="${LEAN_SVM_LIB}:.lake/build/lib/lean" \
-  "${LEAN_SVM_BIN}" build Percolator.InsuranceModule Percolator.InsuranceModule.entrypoint -o build/insurance_module.so --certify
-LEAN_PATH="${LEAN_SVM_LIB}:.lake/build/lib/lean" \
-  "${LEAN_SVM_BIN}" build Percolator.PercolatorVault Percolator.PercolatorVault.entrypoint -o build/percolator_vault.so --certify
-LEAN_PATH="${LEAN_SVM_LIB}:.lake/build/lib/lean" \
-  "${LEAN_SVM_BIN}" build Percolator.EvilMatcher Percolator.EvilMatcher.entrypoint -o build/evil_matcher.so --certify
-LEAN_PATH="${LEAN_SVM_LIB}:.lake/build/lib/lean" \
-  "${LEAN_SVM_BIN}" build Percolator.LimitMatcher Percolator.LimitMatcher.entrypoint -o build/limit_matcher.so --certify
-LEAN_PATH="${LEAN_SVM_LIB}:.lake/build/lib/lean" \
-  "${LEAN_SVM_BIN}" build Percolator.OracleAmmMatcher Percolator.OracleAmmMatcher.entrypoint -o build/oracle_amm_matcher.so --certify
-LEAN_PATH="${LEAN_SVM_LIB}:.lake/build/lib/lean" \
-  "${LEAN_SVM_BIN}" build Percolator.EwmaOracle Percolator.EwmaOracle.entrypoint -o build/ewma_oracle.so --certify
-LEAN_PATH="${LEAN_SVM_LIB}:.lake/build/lib/lean" \
-  "${LEAN_SVM_BIN}" build Percolator.GovernanceModule Percolator.GovernanceModule.entrypoint -o build/governance_module.so --certify
-LEAN_PATH="${LEAN_SVM_LIB}:.lake/build/lib/lean" \
-  "${LEAN_SVM_BIN}" build Percolator.IncentivesModule Percolator.IncentivesModule.entrypoint -o build/incentives_module.so --certify
+CERTIFY_JOBS="${CERTIFY_JOBS:-4}"
+CERTIFY_LOG_DIR="build/certify-logs"
+rm -rf "${CERTIFY_LOG_DIR}"
+mkdir -p build "${CERTIFY_LOG_DIR}"
 
 LEAN_PATH="${LEAN_SVM_LIB}:.lake/build/lib/lean" \
-  "${LEAN_SVM_BIN}" build Examples.Noop Examples.Noop.entrypoint -o build/noop.so --certify
+  LEAN_SVM_BIN="${LEAN_SVM_BIN}" \
+  CERTIFY_LOG_DIR="${CERTIFY_LOG_DIR}" \
+  xargs -P "${CERTIFY_JOBS}" -L 1 bash -euo pipefail -c '
+    out="$5"
+    log="${CERTIFY_LOG_DIR}/$(basename "${out}" .so).log"
+    if ! "${LEAN_SVM_BIN}" "$@" >"${log}" 2>&1; then
+      echo "ERROR: --certify failed for $2 (${out}); log follows:" >&2
+      cat "${log}" >&2
+      exit 1
+    fi
+    echo "[certify] OK ${out}"
+    cat "${log}"
+  ' _ <<'EOF'
+build Percolator.Core.Dispatch Percolator.Core.entrypoint -o build/percolator.so --certify
+build Percolator.Matcher Percolator.Matcher.entrypoint -o build/matcher.so --certify
+build Percolator.OracleAdapter Percolator.OracleAdapter.entrypoint -o build/oracle_adapter.so --certify
+build Percolator.RewardModule Percolator.RewardModule.entrypoint -o build/reward_module.so --certify
+build Percolator.InsuranceModule Percolator.InsuranceModule.entrypoint -o build/insurance_module.so --certify
+build Percolator.PercolatorVault Percolator.PercolatorVault.entrypoint -o build/percolator_vault.so --certify
+build Percolator.EvilMatcher Percolator.EvilMatcher.entrypoint -o build/evil_matcher.so --certify
+build Percolator.LimitMatcher Percolator.LimitMatcher.entrypoint -o build/limit_matcher.so --certify
+build Percolator.OracleAmmMatcher Percolator.OracleAmmMatcher.entrypoint -o build/oracle_amm_matcher.so --certify
+build Percolator.EwmaOracle Percolator.EwmaOracle.entrypoint -o build/ewma_oracle.so --certify
+build Percolator.GovernanceModule Percolator.GovernanceModule.entrypoint -o build/governance_module.so --certify
+build Percolator.IncentivesModule Percolator.IncentivesModule.entrypoint -o build/incentives_module.so --certify
+build Examples.Noop Examples.Noop.entrypoint -o build/noop.so --certify
+EOF
 
 echo "=== 2b. Verify compiled ELF sizes and SHA-256 digests against TypedCertifiedIndex ==="
 python3 -B scripts/check_certified_artifacts.py --check-build-dir build

@@ -305,17 +305,159 @@ private def locateFindings (nsPrefix report : String) : MetaM String := do
     lines := lines.push diagnostic
   return String.intercalate "\n" lines.toList
 
+private def parseHygieneShards : IO Nat := do
+  match ← IO.getEnv "PERCOLATOR_HYGIENE_SHARDS" with
+  | none => return 8
+  | some raw =>
+    let trimmed := raw.trimAscii.toString
+    if trimmed.isEmpty then
+      return 8
+    match trimmed.toNat? with
+    | some n => return n
+    | none => throw (IO.userError s!"invalid PERCOLATOR_HYGIENE_SHARDS value '{raw}'")
+
+private def verifySubPrefix (userString : String) : Option String :=
+  match userString.splitOn "." with
+  | "Percolator" :: "Verify" :: seg :: _ :: _ =>
+    some ("Percolator.Verify." ++ seg ++ ".")
+  | "Percolator" :: "Verify" :: seg :: [] =>
+    some ("Percolator.Verify." ++ seg)
+  | _ => none
+
+private def collectVerifyBins (env : Environment) (numShards : Nat) :
+    Except String (Nat × Array (Nat × Array String)) := do
+  let verifyPfx := "Percolator.Verify."
+  let mut counts : Std.HashMap String Nat := {}
+  let mut expectedTotal := 0
+  for (n, info) in env.constants do
+    if let .thmInfo _ := info then
+      let userName := (Lean.privateToUserName? n).getD n
+      let userString := userName.toString
+      if userString.startsWith verifyPfx then
+        expectedTotal := expectedTotal + 1
+        let some sub := verifySubPrefix userString
+          | throw s!"Unable to derive sub-prefix for `{userString}`"
+        counts := counts.insert sub (counts.getD sub 0 + 1)
+  if expectedTotal == 0 then
+    throw s!"Statement hygiene audit: 0 theorems matched prefix `{verifyPfx}`."
+  let sorted := counts.toArray.qsort fun a b =>
+    if a.2 != b.2 then a.2 > b.2 else a.1 < b.1
+  let mut partitionSum := 0
+  for (_, cnt) in sorted do
+    partitionSum := partitionSum + cnt
+  if partitionSum != expectedTotal then
+    throw s!"Partition theorem count mismatch: {partitionSum} != {expectedTotal}"
+  let binCount := Nat.min numShards sorted.size
+  let mut bins : Array (Nat × Array String) := Array.replicate binCount (0, #[])
+  for (sub, cnt) in sorted do
+    let mut bestIdx := 0
+    let mut bestLoad := (bins[0]!).1
+    for i in [1:binCount] do
+      let load := (bins[i]!).1
+      if load < bestLoad then
+        bestIdx := i
+        bestLoad := load
+    bins := bins.modify bestIdx fun (load, pfxs) => (load + cnt, pfxs.push sub)
+  return (expectedTotal, bins)
+
+private def parsePassedCounts (stdout : String) : Except String (Nat × Nat) := do
+  let passedPfx := "[Hygiene & Axiom Audit PASSED] "
+  let mut lineCount := 0
+  let mut thmSum := 0
+  for line in stdout.splitOn "\n" do
+    let trimmed := line.trimAscii.toString
+    if trimmed.isEmpty then
+      continue
+    if !trimmed.startsWith passedPfx then
+      throw s!"Unexpected hygiene audit output line: {trimmed}"
+    let rest := (trimmed.drop passedPfx.length).toString
+    let countTok := (rest.splitOn " ").head!
+    let some cnt := countTok.toNat?
+      | throw s!"Failed to parse audited theorem count from: {trimmed}"
+    lineCount := lineCount + 1
+    thmSum := thmSum + cnt
+  return (lineCount, thmSum)
+
+private def runSequentialAudit (nsPrefix : String) : TermElabM Bool := do
+  try
+    LeanSVM.Verify.Hygiene.auditNamespace nsPrefix
+    return true
+  catch ex =>
+    let report ← ex.toMessageData.toString
+    let located ← locateFindings nsPrefix report
+    logError m!"{nsPrefix}\n{located}"
+    return false
+
+private def spawnAuditTask (prefixes : List String)
+    (coreCtx : Core.Context) (coreState : Core.State) (metaCtx : Meta.Context) :
+    IO (Task (Except IO.Error (String × Unit))) :=
+  IO.asTask do
+    IO.FS.withIsolatedStreams (isolateStderr := false) do
+      let ((), _, _) ← (LeanSVM.Verify.Hygiene.auditNamespaces prefixes).toIO
+        coreCtx coreState metaCtx {}
+      pure ()
+
 -- Log each failed audit as a build error and continue so all namespaces are checked.
 #eval show CommandElabM Unit from liftTermElabM do
-  for nsPrefix in [
-    "Percolator.Core.Kernels.Specs.",
-    "Percolator.Verify."
-  ] do
-    try
-      LeanSVM.Verify.Hygiene.auditNamespace nsPrefix
-    catch ex =>
-      let report ← ex.toMessageData.toString
-      let located ← locateFindings nsPrefix report
-      logError m!"{nsPrefix}\n{located}"
+  let shards ← parseHygieneShards
+  if shards ≤ 1 then
+    for nsPrefix in [
+      "Percolator.Core.Kernels.Specs.",
+      "Percolator.Verify."
+    ] do
+      let _ ← runSequentialAudit nsPrefix
+  else
+    let env := (← getEnv).setExporting false
+    let (expectedTotal, bins) ← IO.ofExcept <| (collectVerifyBins env shards).mapError IO.userError
+    let coreCtx ← readThe Core.Context
+    let coreState ← getThe Core.State
+    let cleanCoreState : Core.State :=
+      { coreState with messages := {}, traceState := {}, cache := {}, infoState := {} }
+    let metaCtx ← readThe Meta.Context
+    let coreTask ← spawnAuditTask ["Percolator.Core.Kernels.Specs."] coreCtx cleanCoreState metaCtx
+    let mut shardTasks := #[]
+    for (expectedLoad, pfxs) in bins do
+      let t ← spawnAuditTask pfxs.toList coreCtx cleanCoreState metaCtx
+      shardTasks := shardTasks.push (expectedLoad, pfxs.size, t)
+    let coreRes ← IO.wait coreTask
+    match coreRes with
+    | .ok (coreOut, ()) =>
+      let trimmed := coreOut.trimAscii.toString
+      if !trimmed.isEmpty then
+        IO.println trimmed
+    | .error err =>
+      let ok ← runSequentialAudit "Percolator.Core.Kernels.Specs."
+      if ok then
+        logError m!"Sharded core hygiene audit task failed: {err.toString}"
+    let mut firstErr : Option IO.Error := none
+    let mut auditedTotal := 0
+    let mut countErr : Option String := none
+    for (expectedLoad, pfxCount, t) in shardTasks do
+      match ← IO.wait t with
+      | .ok (shardOut, ()) =>
+        match parsePassedCounts shardOut with
+        | .ok (lineCount, thmSum) =>
+          if lineCount != pfxCount then
+            countErr := countErr.orElse fun _ =>
+              some s!"Shard line count mismatch: expected {pfxCount}, got {lineCount}"
+          else if thmSum != expectedLoad then
+            countErr := countErr.orElse fun _ =>
+              some s!"Shard theorem count mismatch: audited {thmSum} != expected {expectedLoad}"
+          auditedTotal := auditedTotal + thmSum
+        | .error msg =>
+          countErr := countErr.orElse fun _ => some msg
+      | .error err =>
+        firstErr := firstErr.orElse fun _ => some err
+    if let some err := firstErr then
+      let ok ← runSequentialAudit "Percolator.Verify."
+      if ok then
+        logError m!"Sharded verify hygiene audit task failed: {err.toString}"
+    else if let some msg := countErr then
+      logError m!"Sharded verify hygiene audit verification failed: {msg}"
+    else if auditedTotal != expectedTotal then
+      logError m!"Sharded verify theorem count mismatch: audited {auditedTotal} != total {expectedTotal}"
+    else
+      IO.println (s!"[Hygiene & Axiom Audit PASSED] {auditedTotal} theorems under `Percolator.Verify.` " ++
+        s!"({bins.size} shards): 0 unconstrained existentials, strictly [propext, Classical.choice, Quot.sound].")
 
 end Percolator.Verify.TypedHygieneCheck
