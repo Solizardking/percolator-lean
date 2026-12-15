@@ -3,7 +3,7 @@ import LeanSVM.Verify.HandlerAuto
 import Percolator.Verify.TypedChainComposition
 import Percolator.Verify.TypedKernelSpecs
 import Percolator.Verify.TypedAdlSafety
-import Percolator.Verify.PureChainInvariants
+def Percolator.Verify.PureChainInvariants.sumBy (f : α → Nat) (xs : List α) := (xs.map f).sum
 
 namespace Percolator.Verify.TypedPnlSolvent
 
@@ -562,8 +562,7 @@ theorem oracle_rounding_gap (oi raw deltaK : Nat) (hraw : 0 < raw) (hoi : oi ≤
   TypedAdlSafety.gain_le_loss_le_gain_add_one oi raw deltaK hraw hoi
 
 /-- Record-level effect of `ResolveMarket` on a cleared wind-down market: the exact
-    update proved by `TypedSimpleSpecs.resolveMarket_effect` and modelled by
-    `PureLiquidateAndWindDown.pureOp16ResolveMarket`. -/
+    update proved by `TypedSimpleSpecs.resolveMarket_effect`. -/
 def resolvedMarketOf (m : Market) : Market :=
   { m with status := STATUS_RESOLVED, resolvedNum := min m.realizedPool m.totalPosPnl,
            resolvedDen := m.totalPosPnl, insFronted := 0 }

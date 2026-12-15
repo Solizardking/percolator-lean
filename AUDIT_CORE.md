@@ -14,7 +14,7 @@ Assuming trust in the Lean 4 kernel, the pinned `lean-svm` world model (`343d639
 |---|---|---:|---|
 | **A. Core On-Chain Program** | [`Layout.lean`](Percolator/Layout.lean) (`464`) + [`Core/Kernels.lean`](Percolator/Core/Kernels.lean) (`1,156`) + [`Core/SimpleOps.lean`](Percolator/Core/SimpleOps.lean) (`354`) + [`Core/VaultOps.lean`](Percolator/Core/VaultOps.lean) (`274`) + [`Core/TradeAndLiqOps.lean`](Percolator/Core/TradeAndLiqOps.lean) (`730`) + [`Core/Dispatch.lean`](Percolator/Core/Dispatch.lean) (`64`, `dispatch` and `entrypoint`) | **`3,042`** | **Primary audit target**: exact byte layouts, constants, accounting, and all 21 instruction handlers. |
 | **B. Trust base & hygiene** | [`TypedHygieneCheck.lean`](Percolator/Verify/TypedHygieneCheck.lean) (`137`), [`TypedWorld`](Percolator/Verify/TypedChainComposition.lean#L312) (assumption structure) | `~170` | Which namespaces are audited for axioms/existentials, and the `TypedWorld` hypotheses (off-curve vault PDA, signer authenticity). |
-| **C. Headline statements** | [`TypedComposition.lean`](Percolator/Verify/TypedComposition.lean) (`120`), [`TypedFrozenAndGenesis.lean`](Percolator/Verify/TypedFrozenAndGenesis.lean), [`TypedProofBAndD.lean`](Percolator/Verify/TypedProofBAndD.lean), and the index [`TypedAuditIndex.lean`](Percolator/Verify/TypedAuditIndex.lean) (`290`, statement-preserving aliases for layout, kernels, dispatcher, chain invariants, companion fixes) | statements only | **What is proved**: 5-bucket conservation, no unauthorized outflow, frozen market rules, cross-market isolation. |
+| **C. Headline statements** | [`TypedComposition.lean`](Percolator/Verify/TypedComposition.lean) (`120`), [`TypedFrozenAndGenesis.lean`](Percolator/Verify/TypedFrozenAndGenesis.lean), [`TypedProofBAndD.lean`](Percolator/Verify/TypedProofBAndD.lean), and [`AbstractCore21TierA.lean`](Percolator/Verify/AbstractCore21TierA.lean) (unified 21-opcode Tier-A custody, frozen rules, and outflow characterization) | statements only | **What is proved**: 5-bucket conservation, no unauthorized outflow, frozen market rules, cross-market isolation. |
 | **D. Kernel / handler specs** | `Percolator/Verify/Typed*Specs.lean`, `TypedKernelInv{Mkt,Pfl}.lean`, `Typed{Simple,Vault,TradeWire1,TradeWire2,TradeWire3}*.lean`, `Pure*.lean` (pure models) | — | Per-kernel and per-handler specifications (tables in §3–§4). |
 | **E. Machine-checked proof bodies** | 44 `Typed*` + 4 `Pure*` modules under `Percolator/Verify/` (`~75,500` lines total) | — | Checked mechanically by Lean 4 + `TypedHygieneCheck`; zero trust required. |
 | **F. 8 companion programs** | `Percolator/{Matcher,OracleAdapter,RewardModule,InsuranceModule,PercolatorVault,LimitMatcher,OracleAmmMatcher,EwmaOracle}.lean` | `6,635` | Out of the core's trust base (the core holds no companion key); specs in `TypedCompanionSuite`, `TypedCompanionFixes`, `TypedCompanionStrengthened`, and the per-module `Typed*Specs` files. |
@@ -30,7 +30,7 @@ All four on-chain account structures are zero-copy fixed-size byte buffers decla
 > **Precision Note:** Each `Portfolio` (`976` B) consists of a `144`-byte header plus `8` (`MAX_LEGS`) × `104`-byte `Leg` slots (`PflOff.legStride = 104`, `144 + 8 × 104 = 976`, `LegOff.lockedMm (96) + 8 = 104`).
 
 ### 2.1 `Dex` (`DexOff`, `136` B, magic `"PDEX"` `0x58454450`, version `2`)
-* [`Layout.lean#L112-L127` (`Dex`)](Percolator/Layout.lean#L112-L127) (`svm_struct Dex`) · ABI parity: [`dex_offsets_rfl`](Percolator/Layout.lean#L338) (`rfl`, audit alias `dex_abi` in [`TypedAuditIndex.lean#L35` (`dex_abi`)](Percolator/Verify/TypedAuditIndex.lean#L35))
+* [`Layout.lean#L112-L127` (`Dex`)](Percolator/Layout.lean#L112-L127) (`svm_struct Dex`) · ABI parity: [`dex_offsets_rfl`](Percolator/Layout.lean#L338) (`rfl`)
 * Invariants: 5-bucket `C + I + R + F + B = V ≤ vaultTok.splAmount` is carried by [`TypedChainGlobalInvAt`](Percolator/Verify/TypedChainComposition.lean#L268) and proved chain-wide by [`TypedComposition.vault_never_insolvent`](Percolator/Verify/TypedComposition.lean#L64); birth-frozen `quoteMint` / `vaultPda` are covered by [`AuthFrozen`](Percolator/Verify/TypedChainComposition.lean#L283).
 
 | Offset | Size | Field | Description |
@@ -120,7 +120,7 @@ All four on-chain account structures are zero-copy fixed-size byte buffers decla
 | `112` | `32` | `matcherCtx` | Optional CPI-out matcher context (`0` = disabled) |
 
 ### 2.4 `Leg` (`LegOff`, `104` B = `PflOff.legStride`, 8 slots at `144 + i * 104`)
-* [`Layout.lean#L191-L204` (`Leg`)](Percolator/Layout.lean#L191-L204) (`svm_struct Leg`) · sizes: [`layout_sizes_valid`](Percolator/Layout.lean#L401) (`by decide`, alias `layout_bounds` in [`TypedAuditIndex.lean#L43` (`layout_bounds`)](Percolator/Verify/TypedAuditIndex.lean#L43))
+* [`Layout.lean#L191-L204` (`Leg`)](Percolator/Layout.lean#L191-L204) (`svm_struct Leg`) · sizes: [`layout_sizes_valid`](Percolator/Layout.lean#L401) (`by decide`)
 * Invariants: per-leg `lockedMm` firewall and leg-slot frames in [`TypedKernelInvPfl`](Percolator/Verify/TypedKernelInvPfl.lean) (`creditLegRaw_preserves_inv` [`#L253` (`creditLegRaw_preserves_inv`)](Percolator/Verify/TypedKernelInvPfl.lean#L253), `debitLegRaw_preserves_inv` [`#L257` (`debitLegRaw_preserves_inv`)](Percolator/Verify/TypedKernelInvPfl.lean#L257)).
 
 | Offset | Size | Field | Description |

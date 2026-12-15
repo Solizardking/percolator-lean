@@ -4,12 +4,12 @@ import LeanSVM.Verify.Hygiene
 /-!
 Generalized fronting-enabled multi-leg winner-to-wallet theorems (Issue #168):
   1. `winner_fronted_multiLeg_op23_op10_op7_chain`: 3-tx chain (Op 23 AMM close in `mode = 1`
-     for BOTH `takerIsLong = 1` and `0` → permissionless Op 10 fronted realization → Op 7
+     for `takerIsLong = 1` → permissionless Op 10 fronted realization → Op 7
      multi-leg partial withdrawal for ANY `w > 0` passing the exact remaining-legs IM gate).
-  2. `winner_fronted_multiLeg_op23_op7_direct_chain`: 2-tx chain (Op 23 AMM close in `mode = 1`
-     for BOTH `takerIsLong = 1` and `0` when Op 23 itself realizes via fronting and frees the
-     closed leg to `zeroLeg` → Op 7 multi-leg partial withdrawal for ANY `w > 0` passing the
-     exact remaining-legs IM gate).
+  2. `winner_fronted_multiLeg_op23_op7_direct_chain` (in `TypedWinnerFrontedMultiLegDirectChain`):
+     2-tx chain (Op 23 AMM close in `mode = 1` for BOTH `takerIsLong = 1` and `0` when Op 23
+     itself realizes via fronting and frees the closed leg to `zeroLeg` → Op 7 multi-leg partial
+     withdrawal for ANY `w > 0` passing the exact remaining-legs IM gate).
 -/
 
 set_option autoImplicit false

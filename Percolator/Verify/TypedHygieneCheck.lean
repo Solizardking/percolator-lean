@@ -1,4 +1,3 @@
-import Percolator.Verify.TypedAuditIndex
 import Percolator.Verify.TypedAdlSafety
 import Percolator.Verify.TypedProofBAndD
 import Percolator.Verify.TypedModuleMathAndIns
