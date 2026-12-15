@@ -4,7 +4,6 @@
   Backed by actual compiled handlers via `serializeTxWithCpi`/`commitTx`.
 -/
 import Percolator.Verify.AbstractWorld
-import Percolator.Verify.AbstractCore21TierA
 import Percolator.Verify.AbstractCompLpOps
 import Percolator.Verify.TypedShareLedgerVault
 import Percolator.OracleAdapter
@@ -14,7 +13,7 @@ namespace Percolator.Verify.AbstractComp6Ops
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec Percolator
 open Percolator.PercolatorVault Percolator.OracleAdapter Percolator.OracleAmmMatcher
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedShareLedgerVault
-open Percolator.Verify.AbstractWorld Percolator.Verify.AbstractCore21TierA Percolator.Verify.AbstractCompLpOps
+open Percolator.Verify.AbstractWorld Percolator.Verify.AbstractCompLpOps
 
 /-! ## 1. Companion Account-Isolation Frame Helpers -/
 private theorem two_frame_rel {α : Type} {c c' : AccountDb} {compProg targetProg k1 k2 : Pubkey}
@@ -93,27 +92,24 @@ private theorem comp_slot0_absRel {coreProgId compProgId : Pubkey} {c : AccountD
       (AgaveAuto.SlotsAvoid.of_dirtyDataSlots fun i hi => congrArg b.key (Fin.ext (List.mem_singleton.mp hi))))
 
 /-! ## 2. Program 4: `PercolatorVault` Compiled Refinement -/
-/-- Layer-2 abstract step relation for `PercolatorVault` (queue ops + Core CPIs). -/
-inductive AbstractVaultStep (dexKey : Pubkey) : AbstractWorld → AbstractWorld → Prop where
+/-- Layer-2 abstract step relation for `PercolatorVault` (non-CPI queue ops). -/
+inductive AbstractVaultStep : AbstractWorld → AbstractWorld → Prop where
   | requestWithdraw {w : AbstractWorld} (vaultKey recKey : Pubkey) (reqShares curShares : Nat)
-      (hLe : reqShares ≤ curShares) : AbstractVaultStep dexKey w w
-  | cancelWithdraw {w : AbstractWorld} (vaultKey recKey : Pubkey) : AbstractVaultStep dexKey w w
-  | coreCpi {w w' : AbstractWorld} : AbstractCore21Step dexKey w w' → AbstractVaultStep dexKey w w'
+      (hLe : reqShares ≤ curShares) : AbstractVaultStep w w
+  | cancelWithdraw {w : AbstractWorld} (vaultKey recKey : Pubkey) : AbstractVaultStep w w
 /-- Compiled concrete step relation for `PercolatorVault` over `AccountDb`. -/
-inductive CompiledVaultStep (coreProgId vaultProgId dexKey : Pubkey) (hCpi : VerifyCpiHandler) :
+inductive CompiledVaultStep (coreProgId vaultProgId : Pubkey) (hCpi : VerifyCpiHandler) :
     AccountDb → AccountDb → Prop where
   | queueOp {c metas signers ix post} (isCancel : Bool) (hNeCore : vaultProgId ≠ coreProgId)
       (hNeSpl : vaultProgId ≠ splTokenProgId) (hB : AgaveTxBounds c metas signers ix)
       (hRun : (if isCancel then PercolatorVault.handleCancelWithdrawVault ACC_MEM_LO
                else PercolatorVault.handleRequestWithdrawVault ACC_MEM_LO)
         (serializeTxWithCpi c metas signers ix vaultProgId hCpi) = .ok () post) :
-      CompiledVaultStep coreProgId vaultProgId dexKey hCpi c (commitTx c metas signers post)
-  | coreCpi {c c' : AccountDb} : CompiledCore21Step coreProgId dexKey hCpi c c' →
-      CompiledVaultStep coreProgId vaultProgId dexKey hCpi c c'
+      CompiledVaultStep coreProgId vaultProgId hCpi c (commitTx c metas signers post)
 /-- Layer-1 forward simulation: `CompiledVaultStep ⊑ AbstractVaultStep`. -/
-theorem compiled_vault_refines (coreProgId vaultProgId dexKey : Pubkey) (hCpi : VerifyCpiHandler) :
-    RefinesStep (AbsRel coreProgId) (CompiledVaultStep coreProgId vaultProgId dexKey hCpi)
-      (AbstractVaultStep dexKey) := by
+theorem compiled_vault_refines (coreProgId vaultProgId : Pubkey) (hCpi : VerifyCpiHandler) :
+    RefinesStep (AbsRel coreProgId) (CompiledVaultStep coreProgId vaultProgId hCpi)
+      AbstractVaultStep := by
   intro c c' w hR hStep
   cases hStep with
   | @queueOp metas signers ix post isCancel hNeC hNeS hB hRun =>
@@ -128,9 +124,6 @@ theorem compiled_vault_refines (coreProgId vaultProgId dexKey : Pubkey) (hCpi : 
         eff.oldVault eff.newVault eff.vaultOwner (eff.vaultOwnerEq.trans eff.vaultOwner)
         eff.oldRec eff.newRec eff.recOwner (eff.recOwnerEq.trans eff.recOwner) eff.frame,
         .cancelWithdraw eff.vault eff.receipt⟩
-  | coreCpi hC =>
-    exact let ⟨w', hR', hA⟩ := compiled_core21_refines coreProgId dexKey hCpi c c' w hR hC
-          ⟨w', hR', .coreCpi hA⟩
 
 /-! ## 3. Program 5: `OracleAdapter` Compiled Refinement -/
 private theorem memStackOr_chain {s u t : SvmState} {R : Ptr → Prop}
@@ -186,24 +179,21 @@ private theorem oracleAdapter_init_effect {input : Ptr} {s t : SvmState}
   split at h
   all_goals try svm_peel_ext_all h
   all_goals exact hZeroPin h
-/-- Layer-2 abstract step relation for `OracleAdapter` (`InitAdapter` + Core `UpdateOracle` CPI). -/
-inductive AbstractOracleAdapterStep (dexKey : Pubkey) : AbstractWorld → AbstractWorld → Prop where
-  | initAdapter {w : AbstractWorld} (adpKey : Pubkey) : AbstractOracleAdapterStep dexKey w w
-  | coreCpi {w w' : AbstractWorld} : AbstractCore21Step dexKey w w' → AbstractOracleAdapterStep dexKey w w'
+/-- Layer-2 abstract step relation for `OracleAdapter` (non-CPI `InitAdapter`). -/
+inductive AbstractOracleAdapterStep : AbstractWorld → AbstractWorld → Prop where
+  | initAdapter {w : AbstractWorld} (adpKey : Pubkey) : AbstractOracleAdapterStep w w
 /-- Compiled concrete step relation for `OracleAdapter` over `AccountDb`. -/
-inductive CompiledOracleAdapterStep (coreProgId adpProgId dexKey : Pubkey) (hCpi : VerifyCpiHandler) :
+inductive CompiledOracleAdapterStep (coreProgId adpProgId : Pubkey) (hCpi : VerifyCpiHandler) :
     AccountDb → AccountDb → Prop where
   | initAdapter {c metas signers ix post} (hNeCore : adpProgId ≠ coreProgId)
       (hNeSpl : adpProgId ≠ splTokenProgId) (hB : AgaveTxBounds c metas signers ix)
       (hRun : OracleAdapter.handleInitAdapter ACC_MEM_LO
         (serializeTxWithCpi c metas signers ix adpProgId hCpi) = .ok () post) :
-      CompiledOracleAdapterStep coreProgId adpProgId dexKey hCpi c (commitTx c metas signers post)
-  | coreCpi {c c' : AccountDb} : CompiledCore21Step coreProgId dexKey hCpi c c' →
-      CompiledOracleAdapterStep coreProgId adpProgId dexKey hCpi c c'
+      CompiledOracleAdapterStep coreProgId adpProgId hCpi c (commitTx c metas signers post)
 /-- Layer-1 forward simulation: `CompiledOracleAdapterStep ⊑ AbstractOracleAdapterStep`. -/
-theorem compiled_oracleAdapter_refines (coreProgId adpProgId dexKey : Pubkey) (hCpi : VerifyCpiHandler) :
-    RefinesStep (AbsRel coreProgId) (CompiledOracleAdapterStep coreProgId adpProgId dexKey hCpi)
-      (AbstractOracleAdapterStep dexKey) := by
+theorem compiled_oracleAdapter_refines (coreProgId adpProgId : Pubkey) (hCpi : VerifyCpiHandler) :
+    RefinesStep (AbsRel coreProgId) (CompiledOracleAdapterStep coreProgId adpProgId hCpi)
+      AbstractOracleAdapterStep := by
   intro c c' w hR hStep
   cases hStep with
   | @initAdapter metas signers ix _ hNeC hNeS hB hRun =>
@@ -222,31 +212,25 @@ theorem compiled_oracleAdapter_refines (coreProgId adpProgId dexKey : Pubkey) (h
     exact ⟨w, comp_slot0_absRel (hn := by decide) b hR hNeC hNeS rfl
       (hSzOr.elim (fun h => h ▸ by decide) (fun h => h ▸ by decide)) hWr hOwn hLen hMag hFr,
       .initAdapter (b.key ⟨0, by decide⟩)⟩
-  | coreCpi hC =>
-    exact let ⟨w', hR', hA⟩ := compiled_core21_refines coreProgId dexKey hCpi c c' w hR hC
-          ⟨w', hR', .coreCpi hA⟩
 
 /-! ## 4. Program 6: `OracleAmmMatcher` Compiled Refinement -/
-/-- Layer-2 abstract step relation for `OracleAmmMatcher` (exit queue ops + Core Op 23 CPI). -/
-inductive AbstractMatcherStep (dexKey : Pubkey) : AbstractWorld → AbstractWorld → Prop where
-  | requestAmmExit {w : AbstractWorld} : AbstractMatcherStep dexKey w w
-  | cancelAmmExit {w : AbstractWorld} : AbstractMatcherStep dexKey w w
-  | coreCpi {w w' : AbstractWorld} : AbstractCore21Step dexKey w w' → AbstractMatcherStep dexKey w w'
+/-- Layer-2 abstract step relation for `OracleAmmMatcher` (non-CPI exit queue ops). -/
+inductive AbstractMatcherStep : AbstractWorld → AbstractWorld → Prop where
+  | requestAmmExit {w : AbstractWorld} : AbstractMatcherStep w w
+  | cancelAmmExit {w : AbstractWorld} : AbstractMatcherStep w w
 /-- Compiled concrete step relation for `OracleAmmMatcher` over `AccountDb`. -/
-inductive CompiledMatcherStep (coreProgId matcherProgId dexKey : Pubkey) (hCpi : VerifyCpiHandler) :
+inductive CompiledMatcherStep (coreProgId matcherProgId : Pubkey) (hCpi : VerifyCpiHandler) :
     AccountDb → AccountDb → Prop where
   | exitOp {c metas signers ix post} (isCancel : Bool) (hNeCore : matcherProgId ≠ coreProgId)
       (hNeSpl : matcherProgId ≠ splTokenProgId) (hB : AgaveTxBounds c metas signers ix)
       (hRun : (if isCancel then OracleAmmMatcher.handleCancelAmmExit ACC_MEM_LO
                else OracleAmmMatcher.handleRequestAmmExit ACC_MEM_LO)
         (serializeTxWithCpi c metas signers ix matcherProgId hCpi) = .ok () post) :
-      CompiledMatcherStep coreProgId matcherProgId dexKey hCpi c (commitTx c metas signers post)
-  | coreCpi {c c' : AccountDb} : CompiledCore21Step coreProgId dexKey hCpi c c' →
-      CompiledMatcherStep coreProgId matcherProgId dexKey hCpi c c'
+      CompiledMatcherStep coreProgId matcherProgId hCpi c (commitTx c metas signers post)
 /-- Layer-1 forward simulation: `CompiledMatcherStep ⊑ AbstractMatcherStep`. -/
-theorem compiled_matcher_refines (coreProgId matcherProgId dexKey : Pubkey) (hCpi : VerifyCpiHandler) :
-    RefinesStep (AbsRel coreProgId) (CompiledMatcherStep coreProgId matcherProgId dexKey hCpi)
-      (AbstractMatcherStep dexKey) := by
+theorem compiled_matcher_refines (coreProgId matcherProgId : Pubkey) (hCpi : VerifyCpiHandler) :
+    RefinesStep (AbsRel coreProgId) (CompiledMatcherStep coreProgId matcherProgId hCpi)
+      AbstractMatcherStep := by
   intro c c' w hR hStep
   cases hStep with
   | @exitOp metas signers ix post isCancel hNeC hNeS hB hRun =>
@@ -280,8 +264,5 @@ theorem compiled_matcher_refines (coreProgId matcherProgId dexKey : Pubkey) (hCp
     rw [show pid = b.progIdPtr from hPid] at hOwn
     have hR' := comp_slot0_absRel (hn := by decide) b hR hNeC hNeS rfl (by decide) hWr hOwn hLen hMag hFr
     exact ⟨w, hR', match isCancel with | false => .requestAmmExit | true => .cancelAmmExit⟩
-  | coreCpi hC =>
-    exact let ⟨w', hR', hA⟩ := compiled_core21_refines coreProgId dexKey hCpi c c' w hR hC
-          ⟨w', hR', .coreCpi hA⟩
 #eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractComp6Ops."
 end Percolator.Verify.AbstractComp6Ops
