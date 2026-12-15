@@ -18,7 +18,8 @@ open AbstractExitGame AbstractResolvedExitStep AbstractResolvedExitGameBase
 export AbstractResolvedExitGameBase (ResolvedState ResolvedObs ResolvedCmd hasActiveMarketLeg
   observeAlice chooseAlice aliceCredited ResolvedInv ResolvedEnvStep ResolvedResult
   ConcreteDispatchOutcome resolvedGame alice_false_of_live activeLeg_obs_of_mem
-  resolvedStep_preserves_inv resolvedEnvStep_preserves_inv resolvedEnvStar_preserves)
+  resolvedStep_preserves_inv resolvedEnvStep_preserves_inv resolvedEnvStar_preserves
+  stale_rejects_of_paid raw_dispatch_ok_implies_resolvedResult)
 
 private theorem alice_cmd_of_live {w : TypedWorld} {mk : Pubkey} {M₀ : Market} {alice : Jb}
     {s : ResolvedState w mk M₀ alice} (hInv : ResolvedInv w mk M₀ alice s) (hLive : ¬ s.alicePaid = true) :
@@ -29,20 +30,6 @@ private theorem alice_cmd_of_live {w : TypedWorld} {mk : Pubkey} {M₀ : Market}
   dsimp only [chooseAlice]
   rw [hObs]
   rfl
-
-/-- Any discharged `ResolvedInv` state refuses replayed `Core.dispatch` Op 17 packets. -/
-theorem stale_rejects_of_paid {w : TypedWorld} {mk : Pubkey} {M₀ : Market} {alice : Jb}
-    {t : ResolvedState w mk M₀ alice} (hInvT : ResolvedInv w mk M₀ alice t) (htPaid : t.alicePaid = true) :
-    ∀ svmPost, Core.dispatch ACC_MEM_LO
-      (serializeTx t.c (op17Metas w.dexKey mk alice.key) [] op17Ix w.progId) ≠ .ok () svmPost := by
-  obtain ⟨fa, _, hpf, _, hNoLeg, _⟩ := hInvT.paid htPaid
-  have hB : AgaveTxBounds t.c (op17Metas w.dexKey mk alice.key) [] op17Ix :=
-    bounds_of_cdb _ _ _ hInvT.cdb (by simp [op17Metas]) (by decide)
-  obtain ⟨_, _, _, _, _, hMkt⟩ := hInvT.gb.book.2.2
-  obtain ⟨_, _, hBi, _, _, _, _⟩ := hMkt mk t.m hInvT.hm
-  have hNoMid : ∀ i < 8, (legOf fa i).active ≠ 0 → (legOf fa i).marketId ≠ (mktOf t.m).marketId :=
-    fun i hi hAct hMid => hNoLeg i hi hAct ((hBi alice.key fa hpf i hi hAct).mpr hMid)
-  exact fun _ => op17_stale_rejects_dispatch hInvT.hm hpf hNoMid hB
 
 /-- **Outcome completeness**: every concrete runtime outcome from `Core.dispatch` (`.ok` with
     `ResolvedStepWitness` or `.err` with unchanged state) or `noop` embeds into `ResolvedResult`,

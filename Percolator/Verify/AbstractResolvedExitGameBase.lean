@@ -201,6 +201,41 @@ theorem resolvedEnvStar_preserves {w : TypedWorld} {mk : Pubkey} {M₀ : Market}
   envStar_preserves (fun a b hI (hSt : ResolvedEnvStep w mk M₀ alice a b) =>
     resolvedEnvStep_preserves_inv hI hSt) hInv hEnv
 
+/-- Any discharged `ResolvedInv` state refuses replayed `Core.dispatch` Op 17 packets. -/
+theorem stale_rejects_of_paid {w : TypedWorld} {mk : Pubkey} {M₀ : Market} {alice : Jb}
+    {t : ResolvedState w mk M₀ alice} (hInvT : ResolvedInv w mk M₀ alice t) (htPaid : t.alicePaid = true) :
+    ∀ svmPost, Core.dispatch ACC_MEM_LO
+      (serializeTx t.c (op17Metas w.dexKey mk alice.key) [] op17Ix w.progId) ≠ .ok () svmPost := by
+  obtain ⟨fa, _, hpf, _, hNoLeg, _⟩ := hInvT.paid htPaid
+  have hB : AgaveTxBounds t.c (op17Metas w.dexKey mk alice.key) [] op17Ix :=
+    bounds_of_cdb _ _ _ hInvT.cdb (by simp [op17Metas]) (by decide)
+  obtain ⟨_, _, _, _, _, hMkt⟩ := hInvT.gb.book.2.2
+  obtain ⟨_, _, hBi, _, _, _, _⟩ := hMkt mk t.m hInvT.hm
+  have hNoMid : ∀ i < 8, (legOf fa i).active ≠ 0 → (legOf fa i).marketId ≠ (mktOf t.m).marketId :=
+    fun i hi hAct hMid => hNoLeg i hi hAct ((hBi alice.key fa hpf i hi hAct).mpr hMid)
+  exact fun _ => op17_stale_rejects_dispatch hInvT.hm hpf hNoMid hB
+
+/-- Direct raw-dispatch embedding: ANY successful `Core.dispatch` Op 17 run from a `ResolvedInv`
+    state embeds into `ResolvedResult` with post-chain committed from `post` (deriving
+    `t.alicePaid = false`, `ResolvedStepWitness`, and `t.unpaid.Perm` rather than assuming them). -/
+theorem raw_dispatch_ok_implies_resolvedResult {w : TypedWorld} {mk : Pubkey} {M₀ : Market}
+    {alice : Jb} {txFee fee : Nat} {t : ResolvedState w mk M₀ alice} {post : SvmState}
+    (hi : ResolvedInv w mk M₀ alice t) (hf : fee ≤ txFee)
+    (ho : Core.dispatch ACC_MEM_LO
+      (serializeTx t.c (op17Metas w.dexKey mk alice.key) [] op17Ix w.progId) = .ok () post) :
+    ∃ u, u.c = commitTx t.c (op17Metas w.dexKey mk alice.key) [] post ∧
+      ResolvedResult w mk M₀ alice txFee t (.claim w.dexKey mk alice.key op17Ix) u fee := by
+  have htF : t.alicePaid = false := by
+    cases hP : t.alicePaid
+    · rfl
+    · exact absurd ho (stale_rejects_of_paid hi hP post)
+  obtain ⟨rest, c', d', m', f', svmPost, hPerm, hw⟩ :=
+    resolved_claim_step_of_mem hi.gb hi.cdb hi.hd hi.hm hi.res hi.nodup hi.ok hi.sumPnl (hi.unpaid htF)
+  have hDisp := hw.dispatch
+  rw [hDisp] at ho
+  cases ho
+  exact ⟨⟨c', d', m', rest, true⟩, hw.commit, Or.inl ⟨htF, rfl, f', post, hPerm, hw, rfl, hf⟩⟩
+
 end Percolator.Verify.AbstractResolvedExitGameBase
 
 open Lean Elab Command in
