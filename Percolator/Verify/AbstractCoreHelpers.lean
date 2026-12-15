@@ -13,16 +13,34 @@ open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractWorld
 
 /-! ## Generic `AbsRel` Pointwise Update Helpers -/
 
+/-- Key of the `i`-th transaction account meta (or `Pubkey.zero` if out of bounds). -/
+def metaKeyOrZero (metas : List TxAccMeta) (i : Nat) : Pubkey :=
+  (metas[i]?).map TxAccMeta.key |>.getD Pubkey.zero
+theorem metaKeyOrZero_eq_bundle_key {c : Chain} {metas : List TxAccMeta} {signers : List Pubkey}
+    {ix : ByteArray} {pid : Pubkey} {k : Nat} (b : TxSlotBundle c metas signers ix pid k)
+    (i : Fin k) : metaKeyOrZero metas i.val = b.key i := by
+  unfold metaKeyOrZero TxSlotBundle.key TxSlotBundle.accMeta
+  rw [List.getElem?_eq_getElem (Nat.lt_of_lt_of_le i.isLt b.hLen)]
+  rfl
+/-- Per-DEX classic-SPL vault precondition: if `kD` is a `progId` DEX in `c`, its vault is SPL Token v1. -/
+def SingleDexHasVaultSpl (progId : Pubkey) (c : AccountDb) (kD : Pubkey) : Prop :=
+  ∀ a, c.accts kD = some a → IsDexAcct progId a →
+    ∃ vA, c.accts (dexOf a).vaultPda = some vA ∧ vA.isInitSplTokenV1
+/-- Lift `SingleDexHasVaultSpl` at `kD` from `AccountDb` to `AbstractWorld` under `AbsRel`. -/
+theorem lift_single_vault_spl {progId : Pubkey} {c : AccountDb} {w : AbstractWorld} {kD : Pubkey}
+    (hR : AbsRel progId c w) (hV : SingleDexHasVaultSpl progId c kD) :
+    ∀ d, w.dex kD = some d → ∃ vBal, w.splBalances d.vaultPda = some vBal := fun d hd =>
+  let ⟨a, ha, hIs, he⟩ := (hR.dexRel kD d).mp hd
+  let ⟨vA, hvLk, hvSpl⟩ := hV a ha hIs
+  ⟨vA.splAmount.toNat, (hR.splRel _ _).mpr (he ▸ ⟨vA, hvLk, hvSpl, rfl⟩)⟩
 /-- A key `k` has constant account data size `n` in both `c` and `c'`. -/
 def AcctHasSize (c c' : AccountDb) (k : Pubkey) (n : Nat) : Prop :=
   ∃ a a', c.accts k = some a ∧ c'.accts k = some a' ∧ a.data.size = n ∧ a'.data.size = n
-
 /-- A key `k` is untouched between `c` and `c'` for `AbsRel` purposes. -/
 def AcctUntouched (c c' : AccountDb) (k : Pubkey) : Prop :=
   (∀ a, c.accts k = some a →
     ∃ a', c'.accts k = some a' ∧ a'.owner = a.owner ∧ a'.data = a.data) ∧
   (c.accts k = none → ∀ a', c'.accts k = some a' → a'.data.size = 0)
-
 theorem dex_rel_of_other {progId : Pubkey} {c c' : AccountDb} {w : AbstractWorld} {k : Pubkey}
     (hR : AbsRel progId c w)
     (hCase : AcctUntouched c c' k ∨ ∃ n, n ≠ 136 ∧ AcctHasSize c c' k n) (d : Dex) :
@@ -33,7 +51,6 @@ theorem dex_rel_of_other {progId : Pubkey} {c c' : AccountDb} {w : AbstractWorld
     exact acct_disjoint_at ha ha'
       (fun h => hne (h1.symm.trans (dex_size_val ▸ h.1.2.1)))
       (fun h => hne (h2.symm.trans (dex_size_val ▸ h.1.2.1)))
-
 theorem mkt_rel_of_other {progId : Pubkey} {c c' : AccountDb} {w : AbstractWorld} {k : Pubkey}
     (hR : AbsRel progId c w)
     (hCase : AcctUntouched c c' k ∨ ∃ n, n ≠ 464 ∧ AcctHasSize c c' k n) (m : Market) :
@@ -123,7 +140,6 @@ private theorem pfl_upd_map {progId : Pubkey} {c c' : AccountDb} {w : AbstractWo
         exact (hL j).symm.trans (hL' j)
   · rw [mapUpdate_ne _ _ h0]
     exact pfl_rel_of_other hR (hOther h0) p
-
 /-- `AbsRel` update bridge for vault ops (Op 6 / Op 7): updates `Dex`, `Portfolio`, and two
     SPL Token v1 accounts `(kSrc, kDst)`. -/
 theorem absRel_vault_step {progId : Pubkey} {c c' : AccountDb} {w : AbstractWorld}
@@ -230,7 +246,6 @@ theorem absRel_dexMkt_step {progId : Pubkey} {c c' : AccountDb} {w : AbstractWor
     · by_cases h1 : k = kMkt
       · exact Or.inr ⟨464, by decide, h1 ▸ szM⟩
       · exact Or.inl (hOth k h0 h1)
-
 /-- `AbsRel` update bridge for `ClaimResolved` (Op 17): updates `Dex`, `Market`, and `Portfolio`. -/
 theorem absRel_dmp_step {progId : Pubkey} {c c' : AccountDb} {w : AbstractWorld}
     {kDex kMkt kPfl : Pubkey} {aD aM aP aD' aM' aP' : ChainAcct}
@@ -278,9 +293,7 @@ theorem absRel_dmp_step {progId : Pubkey} {c c' : AccountDb} {w : AbstractWorld}
       · by_cases h2 : k = kPfl
         · exact Or.inr ⟨976, by decide, h2 ▸ szP⟩
         · exact Or.inl (hOth k h0 h1 h2)
-
 end Percolator.Verify.AbstractCoreHelpers
-
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
   LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractCoreHelpers."

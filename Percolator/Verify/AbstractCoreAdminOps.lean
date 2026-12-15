@@ -143,7 +143,7 @@ theorem compiled_op3_refines_abstract {progId : Pubkey} {c : AccountDb} {w : Abs
 theorem compiled_op21_refines_abstract {progId : Pubkey} {c : AccountDb} {w : AbstractWorld}
     {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler} {post : SvmState}
     (hR : AbsRel progId c w)
-    (hVaultSpl : ∀ k d, w.dex k = some d → ∃ vBal, w.splBalances d.vaultPda = some vBal)
+    (hVaultSpl : ∀ d, w.dex (metaKeyOrZero metas 0) = some d → ∃ vBal, w.splBalances d.vaultPda = some vBal)
     (hB : AgaveTxBounds c metas signers ix) (hPol : CpiPolicyAgave progId hCpi) (hNe22 : progId ≠ splToken2022ProgId)
     (hRun : handleClaimReward ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId hCpi) = .ok () post) :
     ∃ w', AbsRel progId (commitTx c metas signers post) w' ∧ AbstractAdminStep w w' := by
@@ -154,7 +154,7 @@ theorem compiled_op21_refines_abstract {progId : Pubkey} {c : AccountDb} {w : Ab
   have hPost := hRes.1
   have hDexW : w.dex (b.key 0) = some (dexOf (b.acct 0)) :=
     (hR.dexRel _ _).mpr ⟨b.acct 0, hPre.dexPresent, ⟨hPre.dexOwner, hPre.dexSize, hPre.dexMagic⟩, rfl⟩
-  obtain ⟨vBal, hvBal⟩ := hVaultSpl _ _ hDexW
+  obtain ⟨vBal, hvBal⟩ := hVaultSpl _ ((metaKeyOrZero_eq_bundle_key b 0).symm ▸ hDexW)
   have hvKey : b.key 4 = (dexOf (b.acct 0)).vaultPda :=
     auth.vault.trans (congrArg Dex.vaultPda hPre.dexRead.symm)
   rw [← hvKey] at hvBal
@@ -223,7 +223,8 @@ inductive CompiledAdminSliceStep (progId : Pubkey) (hCpi : VerifyCpiHandler) :
   | op3 {c metas signers ix post} (hB : AgaveTxBounds c metas signers ix)
       (hRun : handleUpdateOracle ACC_MEM_LO (serializeTx c metas signers ix progId) = .ok () post) :
       CompiledAdminSliceStep progId hCpi c (commitTx c metas signers post)
-  | op21 {c metas signers ix post} (hV : DexHasVaultSpl progId c) (hB : AgaveTxBounds c metas signers ix)
+  | op21 {c metas signers ix post} (hV : SingleDexHasVaultSpl progId c (metaKeyOrZero metas 0))
+      (hB : AgaveTxBounds c metas signers ix)
       (hPol : CpiPolicyAgave progId hCpi) (hNe22 : progId ≠ splToken2022ProgId)
       (hRun : handleClaimReward ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId hCpi) = .ok () post) :
       CompiledAdminSliceStep progId hCpi c (commitTx c metas signers post)
@@ -238,11 +239,7 @@ theorem compiled_admin_slice_refines (progId : Pubkey) (hCpi : VerifyCpiHandler)
   | op2 hB hRun => exact compiled_op2_refines_abstract hR hB hRun
   | op3 hB hRun => exact compiled_op3_refines_abstract hR hB hRun
   | op21 hV hB hPol hNe22 hRun =>
-    have liftV : ∀ k d, w.dex k = some d → ∃ vBal, w.splBalances d.vaultPda = some vBal := fun k d hd => by
-      obtain ⟨a, ha, hIs, rfl⟩ := (hR.dexRel k d).mp hd
-      obtain ⟨vA, hvLk, hvSpl⟩ := hV k a ha hIs
-      exact ⟨vA.splAmount.toNat, (hR.splRel _ _).mpr ⟨vA, hvLk, hvSpl, rfl⟩⟩
-    exact compiled_op21_refines_abstract hR liftV hB hPol hNe22 hRun
+    exact compiled_op21_refines_abstract hR (lift_single_vault_spl hR hV) hB hPol hNe22 hRun
 
 #eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractCoreAdminOps."
 

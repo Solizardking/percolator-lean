@@ -15,7 +15,7 @@ namespace Percolator.Verify.AbstractBufferShortfallSteps
 open LeanSVM LeanSVM.Verify Percolator
 open Percolator.Core.Kernels.Specs Percolator.Core.SimpleOps Percolator.Core.VaultOps Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedLiqCrossState
-open Percolator.Verify.AbstractWorld Percolator.Verify.AbstractCoreStep
+open Percolator.Verify.AbstractWorld Percolator.Verify.AbstractCoreHelpers Percolator.Verify.AbstractCoreStep
 open Percolator.Verify.AbstractCorePoolOps Percolator.Verify.AbstractCorePoolDemo
 open Percolator.Verify.AbstractCoreAdminOps Percolator.Verify.AbstractCore14Demo
 open Percolator.Verify.AbstractCoreMaintOps Percolator.Verify.AbstractCoreTradeOps
@@ -23,18 +23,24 @@ open Percolator.Verify.AbstractCore21TierA Percolator.Verify.AbstractBufferShort
 
 /-! ## 1. Opcode/Mode Classification (Replaces State-Pair `hNB`) -/
 
-/-- Opcode/mode classification of an executed 21-opcode Core step. -/
+/-- Opcode/mode classification of an executed 21-opcode Core step.
+    Bankruptcy-capable tags carry the step's exact `(targetMkt, vicKey)` pair. -/
 inductive Core21OpKind where
   | nonBankruptOther
   | bufferAdmin
   | liquidateMode1
-  | liquidateMode0
-  | clearDeadLeg
+  | liquidateMode0 (targetMkt vicKey : Pubkey)
+  | clearDeadLeg (targetMkt pflKey : Pubkey)
   deriving DecidableEq
+
+/-- Target `(mktKey, vicKey)` pair for bankruptcy-capable ops (Op 12 Mode-0 / Op 13). -/
+def opBankruptTarget : Core21OpKind → Option (Pubkey × Pubkey)
+  | .liquidateMode0 kM kP | .clearDeadLeg kM kP => some (kM, kP)
+  | _ => none
 
 /-- Bankruptcy-capable opcode/mode tag: ONLY Op 12 mode 0 (`liquidate`) or Op 13 (`clearDeadLeg`). -/
 def IsBankruptcyOp : Core21OpKind → Prop
-  | .liquidateMode0 | .clearDeadLeg => True
+  | .liquidateMode0 _ _ | .clearDeadLeg _ _ => True
   | _ => False
 
 /-- Buffer-admin / resolved-dust-sweep opcode tag (Op 24/25 `depositBuffer`/`withdrawBuffer`,
@@ -55,18 +61,19 @@ def poolOpKind : AbstractPoolOp → Core21OpKind
 
 /-- Opcode/mode tag for `AbstractMaintOp`. -/
 def maintOpKind : AbstractMaintOp → Core21OpKind
-  | .clearDeadLeg .. => .clearDeadLeg
+  | .clearDeadLeg _ kM kP => .clearDeadLeg kM kP
   | _ => .nonBankruptOther
 
 /-- Opcode/mode tag for `AbstractTradeOp`. -/
 def tradeOpKind : AbstractTradeOp → Core21OpKind
   | .liquidate _ _ _ _ true _ => .liquidateMode1
-  | .liquidate _ _ _ _ false _ => .liquidateMode0
+  | .liquidate _ kM kV _ false _ => .liquidateMode0 kM kV
   | _ => .nonBankruptOther
 
-/-- Opcode/mode tag for a compiled Op 12 (`handleLiquidate`) instruction byte. -/
-def liqIxKind (ix : ByteArray) : Core21OpKind :=
-  if liqIxMode ix = 1 then .liquidateMode1 else .liquidateMode0
+/-- Opcode/mode tag for a compiled Op 12 (`handleLiquidate`) transaction. -/
+def liqIxKind (metas : List TxAccMeta) (ix : ByteArray) : Core21OpKind :=
+  if liqIxMode ix = 1 then .liquidateMode1
+  else .liquidateMode0 (metaKeyOrZero metas 1) (metaKeyOrZero metas 2)
 
 /-! ## 2. Opcode/Mode-Tagged Abstract & Compiled 21-Opcode Steps -/
 
@@ -82,11 +89,13 @@ inductive AbstractCore21TaggedStep (dexKey : Pubkey) :
 /-- Opcode/mode-tagged compiled 21-opcode step relation over `AccountDb`. -/
 inductive CompiledCore21TaggedStep (progId dexKey : Pubkey) (hCpi : VerifyCpiHandler) :
     Core21OpKind → AccountDb → AccountDb → Prop where
-  | op6 {c metas signers ix post} (hV : DexHasVaultSpl progId c) (hB : AgaveTxBounds c metas signers ix)
+  | op6 {c metas signers ix post} (hV : SingleDexHasVaultSpl progId c (metaKeyOrZero metas 0))
+      (hB : AgaveTxBounds c metas signers ix)
       (hPol : CpiPolicyAgave progId hCpi) (hNe22 : progId ≠ splToken2022ProgId)
       (hRun : handleDepositCollateral ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId hCpi) = .ok () post) :
       CompiledCore21TaggedStep progId dexKey hCpi .nonBankruptOther c (commitTx c metas signers post)
-  | op7 {c metas signers ix post} (hV : DexHasVaultSpl progId c) (hB : AgaveTxBounds c metas signers ix)
+  | op7 {c metas signers ix post} (hV : SingleDexHasVaultSpl progId c (metaKeyOrZero metas 0))
+      (hB : AgaveTxBounds c metas signers ix)
       (hPol : CpiPolicyAgave progId hCpi) (hNe22 : progId ≠ splToken2022ProgId)
       (hRun : handleWithdrawCollateral ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId hCpi) = .ok () post) :
       CompiledCore21TaggedStep progId dexKey hCpi .nonBankruptOther c (commitTx c metas signers post)
@@ -96,19 +105,23 @@ inductive CompiledCore21TaggedStep (progId dexKey : Pubkey) (hCpi : VerifyCpiHan
   | op17 {c metas signers ix post} (hB : AgaveTxBounds c metas signers ix)
       (hRun : handleClaimResolved ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId hCpi) = .ok () post) :
       CompiledCore21TaggedStep progId dexKey hCpi .bufferAdmin c (commitTx c metas signers post)
-  | op8 {c metas signers ix post} (hV : DexHasVaultSpl progId c) (hB : AgaveTxBounds c metas signers ix)
+  | op8 {c metas signers ix post} (hV : SingleDexHasVaultSpl progId c (metaKeyOrZero metas 0))
+      (hB : AgaveTxBounds c metas signers ix)
       (hPol : CpiPolicyAgave progId hCpi) (hNe22 : progId ≠ splToken2022ProgId)
       (hRun : handleDepositInsurance ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId hCpi) = .ok () post) :
       CompiledCore21TaggedStep progId dexKey hCpi .nonBankruptOther c (commitTx c metas signers post)
-  | op9 {c metas signers ix post} (hV : DexHasVaultSpl progId c) (hB : AgaveTxBounds c metas signers ix)
+  | op9 {c metas signers ix post} (hV : SingleDexHasVaultSpl progId c (metaKeyOrZero metas 0))
+      (hB : AgaveTxBounds c metas signers ix)
       (hPol : CpiPolicyAgave progId hCpi) (hNe22 : progId ≠ splToken2022ProgId)
       (hRun : handleWithdrawInsurance ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId hCpi) = .ok () post) :
       CompiledCore21TaggedStep progId dexKey hCpi .nonBankruptOther c (commitTx c metas signers post)
-  | op24 {c metas signers ix post} (hV : DexHasVaultSpl progId c) (hB : AgaveTxBounds c metas signers ix)
+  | op24 {c metas signers ix post} (hV : SingleDexHasVaultSpl progId c (metaKeyOrZero metas 0))
+      (hB : AgaveTxBounds c metas signers ix)
       (hPol : CpiPolicyAgave progId hCpi) (hNe22 : progId ≠ splToken2022ProgId)
       (hRun : handleDepositBuffer ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId hCpi) = .ok () post) :
       CompiledCore21TaggedStep progId dexKey hCpi .bufferAdmin c (commitTx c metas signers post)
-  | op25 {c metas signers ix post} (hV : DexHasVaultSpl progId c) (hB : AgaveTxBounds c metas signers ix)
+  | op25 {c metas signers ix post} (hV : SingleDexHasVaultSpl progId c (metaKeyOrZero metas 0))
+      (hB : AgaveTxBounds c metas signers ix)
       (hPol : CpiPolicyAgave progId hCpi) (hNe22 : progId ≠ splToken2022ProgId)
       (hRun : handleWithdrawBuffer ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId hCpi) = .ok () post) :
       CompiledCore21TaggedStep progId dexKey hCpi .bufferAdmin c (commitTx c metas signers post)
@@ -125,17 +138,18 @@ inductive CompiledCore21TaggedStep (progId dexKey : Pubkey) (hCpi : VerifyCpiHan
       CompiledCore21TaggedStep progId dexKey hCpi .nonBankruptOther c (commitTx c metas signers post)
   | op13 {c metas signers ix post} (hB : AgaveTxBounds c metas signers ix)
       (hRun : handleClearDeadLeg ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId hCpi) = .ok () post) :
-      CompiledCore21TaggedStep progId dexKey hCpi .clearDeadLeg c (commitTx c metas signers post)
+      CompiledCore21TaggedStep progId dexKey hCpi
+        (.clearDeadLeg (metaKeyOrZero metas 1) (metaKeyOrZero metas 2)) c (commitTx c metas signers post)
   | op10 {c metas signers ix post} (hB : AgaveTxBounds c metas signers ix)
       (hRun : handleRefreshLeg ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId hCpi) = .ok () post) :
       CompiledCore21TaggedStep progId dexKey hCpi .nonBankruptOther c (commitTx c metas signers post)
   | op11 {c metas signers ix post} (hB : AgaveTxBounds c metas signers ix)
       (hRun : handleTrade ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId hCpi) = .ok () post) :
       CompiledCore21TaggedStep progId dexKey hCpi .nonBankruptOther c (commitTx c metas signers post)
-  | op12 {c metas signers ix post} (hV : TradeDexHasVaultSpl progId c)
+  | op12 {c metas signers ix post} (hV : SingleDexHasVaultSpl progId c (metaKeyOrZero metas 0))
       (hB : AgaveTxBounds c metas signers ix) (hPol : CpiPolicyAgave progId hCpi)
       (hRun : handleLiquidate ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId hCpi) = .ok () post) :
-      CompiledCore21TaggedStep progId dexKey hCpi (liqIxKind ix) c (commitTx c metas signers post)
+      CompiledCore21TaggedStep progId dexKey hCpi (liqIxKind metas ix) c (commitTx c metas signers post)
   | op23 {c metas signers ix post} (hB : AgaveTxBounds c metas signers ix)
       (hPol : CpiPolicyAgave progId hCpi)
       (hRun : handleTradeWithMatcher ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId hCpi) = .ok () post) :
@@ -168,7 +182,7 @@ theorem compiledCore21Step_toTagged {progId dexKey : Pubkey} {hCpi : VerifyCpiHa
     cases hM with
     | op22 hB hRun => exact ⟨.nonBankruptOther, .op22 hB hRun⟩
     | op15 hB hRun => exact ⟨.nonBankruptOther, .op15 hB hRun⟩
-    | op13 hB hRun => exact ⟨.clearDeadLeg, .op13 hB hRun⟩
+    | op13 hB hRun => exact ⟨_, .op13 hB hRun⟩
   | trade hT _ =>
     cases hT with
     | op10 hB hRun => exact ⟨.nonBankruptOther, .op10 hB hRun⟩
@@ -188,17 +202,13 @@ private theorem poolStep_of_tag {dexKey : Pubkey} {b : Bool} {w w' : AbstractWor
     cases hT
     exact .pool hOp
 
-private theorem maintStep_of_tag {dexKey : Pubkey} {b : Bool} {w w' : AbstractWorld}
-    (h : AbstractMaintTaggedStep b w w') :
-    AbstractCore21TaggedStep dexKey (cond b .clearDeadLeg .nonBankruptOther) w w' := by
+private theorem maintStep_of_false {dexKey : Pubkey} {w w' : AbstractWorld}
+    (h : AbstractMaintTaggedStep false w w') :
+    AbstractCore21TaggedStep dexKey .nonBankruptOther w w' := by
   rcases h with ⟨hT, hOp⟩
   cases ‹AbstractMaintOp› with
-  | clearDeadLeg _ _ _ =>
-    cases hT
-    exact .maint hOp
-  | setPortfolioMatcher _ _ _ | closePortfolio _ _ | closeMarket _ =>
-    cases hT
-    exact .maint hOp
+  | clearDeadLeg _ _ _ => cases hT
+  | setPortfolioMatcher _ _ _ | closePortfolio _ _ | closeMarket _ => exact .maint hOp
 
 private theorem tradeStep_of_none {dexKey : Pubkey} {w w' : AbstractWorld}
     (h : AbstractTradeTaggedStep none w w') :
@@ -213,17 +223,14 @@ theorem compiled_core21_tagged_refines (progId dexKey : Pubkey) (hCpi : VerifyCp
     (kind : Core21OpKind) {c c' : AccountDb} {w : AbstractWorld}
     (hR : AbsRel progId c w) (hStep : CompiledCore21TaggedStep progId dexKey hCpi kind c c') :
     ∃ w', AbsRel progId c' w' ∧ AbstractCore21TaggedStep dexKey kind w w' := by
-  have liftV (hV : DexHasVaultSpl progId c) :
-      ∀ k d, w.dex k = some d → ∃ vBal, w.splBalances d.vaultPda = some vBal := fun k d hd => by
-    obtain ⟨a, ha, hIs, rfl⟩ := (hR.dexRel k d).mp hd
-    obtain ⟨vA, hvLk, hvSpl⟩ := hV k a ha hIs
-    exact ⟨vA.splAmount.toNat, (hR.splRel _ _).mpr ⟨vA, hvLk, hvSpl, rfl⟩⟩
   cases hStep with
   | op6 hV hB hPol hNe hRun =>
-    obtain ⟨w', _, _, _, _, _, hR', hOp⟩ := compiled_op6_refines_op hR (liftV hV) hB hPol hNe hRun
+    obtain ⟨w', _, _, _, _, _, hR', hOp⟩ :=
+      compiled_op6_refines_op hR (lift_single_vault_spl hR hV) hB hPol hNe hRun
     exact ⟨w', hR', .core4 (op := .depositCollateral _ _ _ _ _) hOp⟩
   | op7 hV hB hPol hNe hRun =>
-    obtain ⟨w', _, _, _, _, _, hR', hOp⟩ := compiled_op7_refines_op hR (liftV hV) hB hPol hNe hRun
+    obtain ⟨w', _, _, _, _, _, hR', hOp⟩ :=
+      compiled_op7_refines_op hR (lift_single_vault_spl hR hV) hB hPol hNe hRun
     exact ⟨w', hR', .core4 (op := .withdrawCollateral _ _ _ _ _) hOp⟩
   | op16 hB hRun =>
     obtain ⟨w', _, _, hR', hOp⟩ := compiled_op16_refines_op hR hB hRun
@@ -232,16 +239,20 @@ theorem compiled_core21_tagged_refines (progId dexKey : Pubkey) (hCpi : VerifyCp
     obtain ⟨w', _, _, _, _, _, hR', hOp⟩ := compiled_op17_refines_op hR hB hRun
     exact ⟨w', hR', .core4 (op := .claimResolved _ _ _ _ _) hOp⟩
   | op8 hV hB hPol hNe hRun =>
-    obtain ⟨w', hR', hT⟩ := compiled_op8_refines_abstract hR (liftV hV) hB hPol hNe hRun
+    obtain ⟨w', hR', hT⟩ :=
+      compiled_op8_refines_abstract hR (lift_single_vault_spl hR hV) hB hPol hNe hRun
     exact ⟨w', hR', poolStep_of_tag hT⟩
   | op9 hV hB hPol hNe hRun =>
-    obtain ⟨w', hR', hT⟩ := compiled_op9_refines_abstract hR (liftV hV) hB hPol hNe hRun
+    obtain ⟨w', hR', hT⟩ :=
+      compiled_op9_refines_abstract hR (lift_single_vault_spl hR hV) hB hPol hNe hRun
     exact ⟨w', hR', poolStep_of_tag hT⟩
   | op24 hV hB hPol hNe hRun =>
-    obtain ⟨w', hR', hT⟩ := compiled_op24_refines_abstract hR (liftV hV) hB hPol hNe hRun
+    obtain ⟨w', hR', hT⟩ :=
+      compiled_op24_refines_abstract hR (lift_single_vault_spl hR hV) hB hPol hNe hRun
     exact ⟨w', hR', poolStep_of_tag hT⟩
   | op25 hV hB hPol hNe hRun =>
-    obtain ⟨w', hR', hT⟩ := compiled_op25_refines_abstract hR (liftV hV) hB hPol hNe hRun
+    obtain ⟨w', hR', hT⟩ :=
+      compiled_op25_refines_abstract hR (lift_single_vault_spl hR hV) hB hPol hNe hRun
     exact ⟨w', hR', poolStep_of_tag hT⟩
   | op14 hB hRun =>
     obtain ⟨w', hR', hT⟩ := compiled_op14_refines_abstract hR hB hRun
@@ -251,37 +262,31 @@ theorem compiled_core21_tagged_refines (progId dexKey : Pubkey) (hCpi : VerifyCp
     exact ⟨w', hR', .admin hA⟩
   | op22 hB hRun =>
     obtain ⟨w', hR', hT⟩ := compiled_op22_refines_abstract hR hB hRun
-    exact ⟨w', hR', maintStep_of_tag hT⟩
+    exact ⟨w', hR', maintStep_of_false hT⟩
   | op15 hB hRun =>
     obtain ⟨w', hR', hT⟩ := compiled_op15_refines_abstract hR hB hRun
-    exact ⟨w', hR', maintStep_of_tag hT⟩
-  | op13 hB hRun =>
-    obtain ⟨w', hR', hT⟩ := compiled_op13_refines_abstract hR hB hRun
-    exact ⟨w', hR', maintStep_of_tag hT⟩
+    exact ⟨w', hR', maintStep_of_false hT⟩
+  | @op13 _ metas _ _ _ hB hRun =>
+    obtain ⟨w', hR', ⟨hOp⟩⟩ := compiled_op13_refines_at hR hB hRun
+    exact ⟨w', hR', .maint (op := .clearDeadLeg _ (metaKeyOrZero metas 1) (metaKeyOrZero metas 2)) hOp⟩
   | op10 hB hRun =>
     obtain ⟨w', hR', hT⟩ := compiled_op10_refines_abstract hR hB hRun
     exact ⟨w', hR', tradeStep_of_none hT⟩
   | op11 hB hRun =>
     obtain ⟨w', hR', hT⟩ := compiled_op11_refines_abstract hR hB hRun
     exact ⟨w', hR', tradeStep_of_none hT⟩
-  | @op12 _ _ _ ix _ hV hB hPol hRun =>
-    obtain ⟨w', hR', ⟨hT, hOp⟩⟩ := compiled_op12_refines_abstract hR (liftV hV) hB hPol hRun
+  | @op12 _ metas _ ix _ hV hB hPol hRun =>
+    obtain ⟨w', hR', ⟨hOp⟩⟩ :=
+      compiled_op12_refines_at hR (lift_single_vault_spl hR hV) hB hPol hRun
     refine ⟨w', hR', ?_⟩
-    cases ‹AbstractTradeOp› with
-    | liquidate kD kM kV kVa isTk fee =>
-      have hEq := Option.some.inj hT
-      subst hEq
-      unfold liqIxKind
-      by_cases h1 : liqIxMode ix = 1
-      · simp only [h1, ↓reduceIte]
-        have hOp' : AbstractTradeOpStep (.liquidate kD kM kV kVa true fee) w w' := by
-          simpa [h1] using hOp
-        exact .trade hOp'
-      · simp only [h1, ↓reduceIte]
-        have hOp' : AbstractTradeOpStep (.liquidate kD kM kV kVa false fee) w w' := by
-          simpa [h1] using hOp
-        exact .trade hOp'
-    | refreshLeg _ _ _ | trade _ _ _ _ | tradeWithMatcher _ _ _ _ _ => cases hT
+    unfold liqIxKind
+    by_cases h1 : liqIxMode ix = 1
+    · simp only [h1, ↓reduceIte]
+      exact .trade (op := .liquidate _ (metaKeyOrZero metas 1) (metaKeyOrZero metas 2) _ true _)
+        (by simpa [h1] using hOp)
+    · simp only [h1, ↓reduceIte]
+      exact .trade (op := .liquidate _ (metaKeyOrZero metas 1) (metaKeyOrZero metas 2) _ false _)
+        (by simpa [h1] using hOp)
   | op23 hB hPol hRun =>
     obtain ⟨w', hR', hT⟩ := compiled_op23_refines_abstract hR hB hPol hRun
     exact ⟨w', hR', tradeStep_of_none hT⟩

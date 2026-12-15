@@ -9,6 +9,7 @@
   and proves `compiled_compLp_refines : RefinesStep (AbsRel coreProgId) CompiledCompLpStep AbstractLpStep`.
 -/
 import Percolator.Verify.AbstractWorld
+import Percolator.Verify.AbstractCoreHelpers
 import Percolator.Verify.AbstractCorePoolOps
 import Percolator.Verify.TypedShareLedgerOps
 import LeanSVM.Verify.Hygiene
@@ -18,7 +19,8 @@ namespace Percolator.Verify.AbstractCompLpOps
 open LeanSVM LeanSVM.Verify Percolator Percolator.InsuranceModule Percolator.Core.VaultOps
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedVaultSpecs
 open Percolator.Verify.TypedShareLedgerTrace Percolator.Verify.TypedShareLedgerOps
-open Percolator.Verify.AbstractWorld Percolator.Verify.AbstractCorePoolBridge Percolator.Verify.AbstractCorePoolOps
+open Percolator.Verify.AbstractWorld Percolator.Verify.AbstractCoreHelpers
+open Percolator.Verify.AbstractCorePoolBridge Percolator.Verify.AbstractCorePoolOps
 
 /-! ## 1. Abstract Companion LP Operations & Step Relation -/
 
@@ -134,17 +136,11 @@ theorem compiled_lp_cancelWithdraw_refines {coreProgId compProgId : Pubkey}
     hR hNeCore hNeSpl rfl hOld hNew hOwn (hOwnEq.trans hOwn) hFrame
   exact ⟨w, hR', .mk (.cancelWithdraw rec) rfl⟩
 
-private theorem liftVaultSpl {progId : Pubkey} {c : AccountDb} {w : AbstractWorld}
-    (hR : AbsRel progId c w) (hV : DexHasVaultSpl progId c) :
-    ∀ k d, w.dex k = some d → ∃ vBal, w.splBalances d.vaultPda = some vBal := fun k d hd => by
-  obtain ⟨a, ha, hIs, rfl⟩ := (hR.dexRel k d).mp hd
-  obtain ⟨vA, hvLk, hvSpl⟩ := hV k a ha hIs
-  exact ⟨vA.splAmount.toNat, (hR.splRel _ _).mpr ⟨vA, hvLk, hvSpl, rfl⟩⟩
-
 /-- Compiled `DepositInsurance` (Core Op 8 CPI) refines `AbstractLpOp.corePoolDeposit .insurance`. -/
 theorem compiled_lp_coreDepositIns_refines {coreProgId : Pubkey} {c : AccountDb} {w : AbstractWorld}
     {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
-    {post : SvmState} (hR : AbsRel coreProgId c w) (hV : DexHasVaultSpl coreProgId c)
+    {post : SvmState} (hR : AbsRel coreProgId c w)
+    (hV : SingleDexHasVaultSpl coreProgId c (metaKeyOrZero metas 0))
     (hB : AgaveTxBounds c metas signers ix) (hPol : CpiPolicyAgave coreProgId hCpi)
     (hNe22 : coreProgId ≠ splToken2022ProgId)
     (hRun : handleDepositInsurance ACC_MEM_LO
@@ -153,7 +149,8 @@ theorem compiled_lp_coreDepositIns_refines {coreProgId : Pubkey} {c : AccountDb}
   obtain ⟨b, auth, hPos, hLink, hSt, _, hPre, hPost, hInsNW⟩ :=
     handleDepositInsurance_gen_noWrap hB hPol hNe22 hRun
   obtain ⟨vBal, sBal', hR', hD, hM, hV', hDV, hNe, hVNW, hSrc, hCon⟩ :=
-    market_deposit_commit hR b (liftVaultSpl hR hV) auth hPre hPost rfl rfl
+    market_deposit_commit hR b (metaKeyOrZero_eq_bundle_key b 0 ▸ lift_single_vault_spl hR hV)
+      auth hPre hPost rfl rfl
   exact ⟨_, hR', .mk (.corePoolDeposit .insurance (b.key 0) (b.key 1) (b.key 3) (b.key 5)
       (byteArrayReadU64 ix 1))
     ⟨dexOf (b.acct 0), mktOf (b.acct 1), vBal, sBal', hD, hM, hV',
@@ -165,7 +162,8 @@ theorem compiled_lp_coreDepositIns_refines {coreProgId : Pubkey} {c : AccountDb}
 /-- Compiled `DepositBuffer` (Core Op 24 CPI) refines `AbstractLpOp.corePoolDeposit .buffer`. -/
 theorem compiled_lp_coreDepositBuf_refines {coreProgId : Pubkey} {c : AccountDb} {w : AbstractWorld}
     {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
-    {post : SvmState} (hR : AbsRel coreProgId c w) (hV : DexHasVaultSpl coreProgId c)
+    {post : SvmState} (hR : AbsRel coreProgId c w)
+    (hV : SingleDexHasVaultSpl coreProgId c (metaKeyOrZero metas 0))
     (hB : AgaveTxBounds c metas signers ix) (hPol : CpiPolicyAgave coreProgId hCpi)
     (hNe22 : coreProgId ≠ splToken2022ProgId)
     (hRun : handleDepositBuffer ACC_MEM_LO
@@ -174,7 +172,8 @@ theorem compiled_lp_coreDepositBuf_refines {coreProgId : Pubkey} {c : AccountDb}
   obtain ⟨b, auth, hPos, hLink, hSt, _, hPre, hPost, hBufNW⟩ :=
     handleDepositBuffer_gen_noWrap hB hPol hNe22 hRun
   obtain ⟨vBal, sBal', hR', hD, hM, hV', hDV, hNe, hVNW, hSrc, hCon⟩ :=
-    market_deposit_commit hR b (liftVaultSpl hR hV) auth hPre hPost rfl rfl
+    market_deposit_commit hR b (metaKeyOrZero_eq_bundle_key b 0 ▸ lift_single_vault_spl hR hV)
+      auth hPre hPost rfl rfl
   exact ⟨_, hR', .mk (.corePoolDeposit .buffer (b.key 0) (b.key 1) (b.key 3) (b.key 5)
       (byteArrayReadU64 ix 1))
     ⟨dexOf (b.acct 0), mktOf (b.acct 1), vBal, sBal', hD, hM, hV',
@@ -186,7 +185,8 @@ theorem compiled_lp_coreDepositBuf_refines {coreProgId : Pubkey} {c : AccountDb}
 /-- Compiled `WithdrawInsurance` (Core Op 9 CPI) refines `AbstractLpOp.corePoolWithdraw .insurance`. -/
 theorem compiled_lp_coreWithdrawIns_refines {coreProgId : Pubkey} {c : AccountDb} {w : AbstractWorld}
     {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
-    {post : SvmState} (hR : AbsRel coreProgId c w) (hV : DexHasVaultSpl coreProgId c)
+    {post : SvmState} (hR : AbsRel coreProgId c w)
+    (hV : SingleDexHasVaultSpl coreProgId c (metaKeyOrZero metas 0))
     (hB : AgaveTxBounds c metas signers ix) (hPol : CpiPolicyAgave coreProgId hCpi)
     (hNe22 : coreProgId ≠ splToken2022ProgId)
     (hRun : handleWithdrawInsurance ACC_MEM_LO
@@ -195,7 +195,8 @@ theorem compiled_lp_coreWithdrawIns_refines {coreProgId : Pubkey} {c : AccountDb
   obtain ⟨b, auth, hLink, _, _, hPos, hInsLe, _, hVLe, hPre, hPost⟩ :=
     handleWithdrawInsurance_gen hB hPol hNe22 hRun
   obtain ⟨vBal, dBal', hR', hD, hM, hV', hDV, hNe, hSLe, hDst, hCon⟩ :=
-    market_withdraw_commit hR b (liftVaultSpl hR hV) auth hPre hPost rfl rfl
+    market_withdraw_commit hR b (metaKeyOrZero_eq_bundle_key b 0 ▸ lift_single_vault_spl hR hV)
+      auth hPre hPost rfl rfl
   have hMeq : mktOf (b.acct 1) = Market.read b.sPre (b.dataPtr 1) := hPre.stRead
   exact ⟨_, hR', .mk (.corePoolWithdraw .insurance (b.key 0) (b.key 1) (b.key 3) (b.key 5)
       (byteArrayReadU64 ix 1))
@@ -206,7 +207,8 @@ theorem compiled_lp_coreWithdrawIns_refines {coreProgId : Pubkey} {c : AccountDb
 /-- Compiled `WithdrawBuffer` (Core Op 25 CPI) refines `AbstractLpOp.corePoolWithdraw .buffer`. -/
 theorem compiled_lp_coreWithdrawBuf_refines {coreProgId : Pubkey} {c : AccountDb} {w : AbstractWorld}
     {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
-    {post : SvmState} (hR : AbsRel coreProgId c w) (hV : DexHasVaultSpl coreProgId c)
+    {post : SvmState} (hR : AbsRel coreProgId c w)
+    (hV : SingleDexHasVaultSpl coreProgId c (metaKeyOrZero metas 0))
     (hB : AgaveTxBounds c metas signers ix) (hPol : CpiPolicyAgave coreProgId hCpi)
     (hNe22 : coreProgId ≠ splToken2022ProgId)
     (hRun : handleWithdrawBuffer ACC_MEM_LO
@@ -215,7 +217,8 @@ theorem compiled_lp_coreWithdrawBuf_refines {coreProgId : Pubkey} {c : AccountDb
   obtain ⟨b, auth, hLink, _, _, hPos, hBufLe, _, hVLe, hPre, hPost⟩ :=
     handleWithdrawBuffer_gen hB hPol hNe22 hRun
   obtain ⟨vBal, dBal', hR', hD, hM, hV', hDV, hNe, hSLe, hDst, hCon⟩ :=
-    market_withdraw_commit hR b (liftVaultSpl hR hV) auth hPre hPost rfl rfl
+    market_withdraw_commit hR b (metaKeyOrZero_eq_bundle_key b 0 ▸ lift_single_vault_spl hR hV)
+      auth hPre hPost rfl rfl
   have hMeq : mktOf (b.acct 1) = Market.read b.sPre (b.dataPtr 1) := hPre.stRead
   exact ⟨_, hR', .mk (.corePoolWithdraw .buffer (b.key 0) (b.key 1) (b.key 3) (b.key 5)
       (byteArrayReadU64 ix 1))
@@ -242,23 +245,23 @@ inductive CompiledCompLpStep (coreProgId compProgId : Pubkey) (hCpi : VerifyCpiH
       (hRun : InsuranceModule.handleCancelWithdraw ACC_MEM_LO
         (serializeTxWithCpi c metas signers ix compProgId hCpi) = .ok () post) :
       CompiledCompLpStep coreProgId compProgId hCpi c (commitTx c metas signers post)
-  | coreDepositIns {c metas signers ix post} (hV : DexHasVaultSpl coreProgId c)
+  | coreDepositIns {c metas signers ix post} (hV : SingleDexHasVaultSpl coreProgId c (metaKeyOrZero metas 0))
       (hB : AgaveTxBounds c metas signers ix) (hPol : CpiPolicyAgave coreProgId hCpi)
       (hNe22 : coreProgId ≠ splToken2022ProgId)
       (hRun : handleDepositInsurance ACC_MEM_LO (serializeTxWithCpi c metas signers ix coreProgId hCpi) = .ok () post) :
       CompiledCompLpStep coreProgId compProgId hCpi c (commitTx c metas signers post)
-  | coreDepositBuf {c metas signers ix post} (hV : DexHasVaultSpl coreProgId c)
+  | coreDepositBuf {c metas signers ix post} (hV : SingleDexHasVaultSpl coreProgId c (metaKeyOrZero metas 0))
       (hB : AgaveTxBounds c metas signers ix) (hPol : CpiPolicyAgave coreProgId hCpi)
       (hNe22 : coreProgId ≠ splToken2022ProgId)
       (hRun : handleDepositBuffer ACC_MEM_LO (serializeTxWithCpi c metas signers ix coreProgId hCpi) = .ok () post) :
       CompiledCompLpStep coreProgId compProgId hCpi c (commitTx c metas signers post)
-  | coreWithdrawIns {c metas signers ix post} (hV : DexHasVaultSpl coreProgId c)
+  | coreWithdrawIns {c metas signers ix post} (hV : SingleDexHasVaultSpl coreProgId c (metaKeyOrZero metas 0))
       (hB : AgaveTxBounds c metas signers ix) (hPol : CpiPolicyAgave coreProgId hCpi)
       (hNe22 : coreProgId ≠ splToken2022ProgId)
       (hRun : handleWithdrawInsurance ACC_MEM_LO
         (serializeTxWithCpi c metas signers ix coreProgId hCpi) = .ok () post) :
       CompiledCompLpStep coreProgId compProgId hCpi c (commitTx c metas signers post)
-  | coreWithdrawBuf {c metas signers ix post} (hV : DexHasVaultSpl coreProgId c)
+  | coreWithdrawBuf {c metas signers ix post} (hV : SingleDexHasVaultSpl coreProgId c (metaKeyOrZero metas 0))
       (hB : AgaveTxBounds c metas signers ix) (hPol : CpiPolicyAgave coreProgId hCpi)
       (hNe22 : coreProgId ≠ splToken2022ProgId)
       (hRun : handleWithdrawBuffer ACC_MEM_LO (serializeTxWithCpi c metas signers ix coreProgId hCpi) = .ok () post) :

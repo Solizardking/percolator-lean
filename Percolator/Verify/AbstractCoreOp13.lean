@@ -314,7 +314,8 @@ theorem clearDeadLeg_commit_effect {progId : Pubkey} {c : AccountDb} {w : Abstra
         (p.legs legIdx).marketId = m.marketId ∧
         SettlementExact m p.hdr (p.legs legIdx) sf ∧ ChargeEffect m m' sf) ∧
       p'.hdr.capital.toNat + p'.hdr.totalLockedMm.toNat + d.totalCapital.toNat =
-        p.hdr.capital.toNat + p.hdr.totalLockedMm.toNat + d'.totalCapital.toNat := by
+        p.hdr.capital.toNat + p.hdr.totalLockedMm.toNat + d'.totalCapital.toNat ∧
+      mktKey = metaKeyOrZero metas 1 ∧ pflKey = metaKeyOrZero metas 2 := by
   obtain ⟨u, idx, hi, hAct, hSide, hCert, hBD, hCred⟩ := clearDeadLeg_core_poly hB hRun
   obtain ⟨uS, hStS⟩ := clearDeadLeg_status_poly hB hRun
   have hSt : (mktOf u.oM).status = STATUS_ACTIVE ∨ (mktOf u.oM).status = STATUS_WINDDOWN :=
@@ -358,7 +359,8 @@ theorem clearDeadLeg_commit_effect {progId : Pubkey} {c : AccountDb} {w : Abstra
       · change SettlementExact _ _ (legOf u.oP idx.toNat) sf
         rwa [hM0, hH0, ← hLegEq] at hEx⟩, by
       unfold CreditDelta at hCred
-      rwa [hD0, hH0] at hCred⟩
+      rwa [hD0, hH0] at hCred,
+    (metaKeyOrZero_eq_bundle_key u.b 1).symm, (metaKeyOrZero_eq_bundle_key u.b 2).symm⟩
 
 #eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractCoreOp13."
 

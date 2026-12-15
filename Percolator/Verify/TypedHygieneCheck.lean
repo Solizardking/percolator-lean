@@ -219,6 +219,7 @@ import Percolator.Verify.AbstractCore21TierA
 import Percolator.Verify.AbstractCompLpDemo
 import Percolator.Verify.AbstractComp6Demo
 import Percolator.Verify.AbstractBufferShortfall
+import Percolator.Verify.AbstractBufferShortfallCoexist
 import Percolator.Verify.AbstractInsSlippageAndNoSat
 import Percolator.Verify.AbstractLiveWinnerOpenSeq
 import Percolator.Verify.AbstractResolveAndRewardWitnesses

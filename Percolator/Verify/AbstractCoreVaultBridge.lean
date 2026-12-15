@@ -20,12 +20,12 @@ private theorem tokProg_spl_of_vault {progId : Pubkey} {c : AccountDb} {w : Abst
     (hR : AbsRel progId c w) (b : Slots c metas signers ix progId)
     (hPre : PreGen (svm_codec PortfolioHeader) b portfolioLayout.totalSize MAGIC_PORTFOLIO)
     (hAuth : Authorization b vaultSlots)
-    (hVaultSpl : ∀ k d, w.dex k = some d → ∃ vBal, w.splBalances d.vaultPda = some vBal) :
+    (hVaultSpl : ∀ d, w.dex (b.key 0) = some d → ∃ vBal, w.splBalances d.vaultPda = some vBal) :
     b.key 6 = splTokenProgId ∧
       ∃ vBal, w.splBalances (b.key 5) = some vBal ∧ (b.acct 5).splAmount.toNat = vBal := by
   have hDexW : w.dex (b.key 0) = some (dexOf (b.acct 0)) :=
     (hR.dexRel _ _).mpr ⟨b.acct 0, hPre.dexPresent, ⟨hPre.dexOwner, hPre.dexSize, hPre.dexMagic⟩, rfl⟩
-  obtain ⟨vBal, hvBal⟩ := hVaultSpl _ _ hDexW
+  obtain ⟨vBal, hvBal⟩ := hVaultSpl _ hDexW
   have hvKey : b.key 5 = (dexOf (b.acct 0)).vaultPda :=
     hAuth.vault.trans (congrArg Dex.vaultPda hPre.dexRead.symm)
   rw [← hvKey] at hvBal
@@ -38,7 +38,7 @@ theorem deposit_commit_effect {progId : Pubkey} {c : AccountDb} {w : AbstractWor
     {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
     {hCpi : VerifyCpiHandler} {post : SvmState}
     (hR : AbsRel progId c w)
-    (hVaultSpl : ∀ k d, w.dex k = some d → ∃ vBal, w.splBalances d.vaultPda = some vBal)
+    (hVaultSpl : ∀ d, w.dex (metaKeyOrZero metas 0) = some d → ∃ vBal, w.splBalances d.vaultPda = some vBal)
     (hB : AgaveTxBounds c metas signers ix) (hPol : CpiPolicyAgave progId hCpi)
     (hNe22 : progId ≠ splToken2022ProgId)
     (hRun : handleDepositCollateral ACC_MEM_LO
@@ -63,7 +63,8 @@ theorem deposit_commit_effect {progId : Pubkey} {c : AccountDb} {w : AbstractWor
       (DexBucketsConserved d → DexBucketsConserved d') := by
   obtain ⟨b, auth, hPos, hLink, _, hPre, ⟨hPost, _⟩, ⟨aP', hP'Lk, hLegsEq⟩, hCapNW⟩ :=
     handleDepositCollateral_complete_noWrap hB hPol hNe22 hRun
-  obtain ⟨hTok, vBal, hvBal, hvAmt⟩ := tokProg_spl_of_vault hR b hPre auth hVaultSpl
+  obtain ⟨hTok, vBal, hvBal, hvAmt⟩ :=
+    tokProg_spl_of_vault hR b hPre auth (metaKeyOrZero_eq_bundle_key b 0 ▸ hVaultSpl)
   have hSpl := hPost.spl hTok
   obtain ⟨aD', hD'Lk, hD'Own, hD'Sz, hD'Rd⟩ := hPost.dexCommit
   obtain ⟨aP2, hP2Lk, hP'Own, hP'Sz, hP'Rd⟩ := hPost.stateCommit
@@ -122,7 +123,7 @@ theorem withdraw_commit_effect {progId : Pubkey} {c : AccountDb} {w : AbstractWo
     {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
     {hCpi : VerifyCpiHandler} {post : SvmState}
     (hR : AbsRel progId c w)
-    (hVaultSpl : ∀ k d, w.dex k = some d → ∃ vBal, w.splBalances d.vaultPda = some vBal)
+    (hVaultSpl : ∀ d, w.dex (metaKeyOrZero metas 0) = some d → ∃ vBal, w.splBalances d.vaultPda = some vBal)
     (hB : AgaveTxBounds c metas signers ix) (hPol : CpiPolicyAgave progId hCpi)
     (hNe22 : progId ≠ splToken2022ProgId)
     (hRun : handleWithdrawCollateral ACC_MEM_LO
@@ -148,7 +149,8 @@ theorem withdraw_commit_effect {progId : Pubkey} {c : AccountDb} {w : AbstractWo
       (DexBucketsConserved d → DexBucketsConserved d') := by
   obtain ⟨b, auth, hPos, hCapLe, _, hVLe, hPre, ⟨hPost, _⟩, ⟨aP', hP'Lk, hLegsEq⟩, hLink, _, _, _⟩ :=
     handleWithdrawCollateral_complete hB hPol hNe22 hRun
-  obtain ⟨hTok, vBal, hvBal, hvAmt⟩ := tokProg_spl_of_vault hR b hPre auth hVaultSpl
+  obtain ⟨hTok, vBal, hvBal, hvAmt⟩ :=
+    tokProg_spl_of_vault hR b hPre auth (metaKeyOrZero_eq_bundle_key b 0 ▸ hVaultSpl)
   have hSpl := hPost.spl hTok
   obtain ⟨aD', hD'Lk, hD'Own, hD'Sz, hD'Rd⟩ := hPost.dexCommit
   obtain ⟨aP2, hP2Lk, hP'Own, hP'Sz, hP'Rd⟩ := hPost.stateCommit

@@ -135,12 +135,12 @@ private theorem tokProg_spl_of_mktVault {progId : Pubkey} {c : AccountDb} {w : A
     (hR : AbsRel progId c w) (b : Slots c metas signers ix progId)
     (hPre : PreGen (svm_codec Market) b Market.size MAGIC_MARKET)
     (hAuth : Authorization b vaultSlots)
-    (hVaultSpl : ∀ k d, w.dex k = some d → ∃ vBal, w.splBalances d.vaultPda = some vBal) :
+    (hVaultSpl : ∀ d, w.dex (b.key 0) = some d → ∃ vBal, w.splBalances d.vaultPda = some vBal) :
     b.key 6 = splTokenProgId ∧
       ∃ vBal, w.splBalances (b.key 5) = some vBal ∧ (b.acct 5).splAmount.toNat = vBal := by
   have hDexW : w.dex (b.key 0) = some (dexOf (b.acct 0)) :=
     (hR.dexRel _ _).mpr ⟨b.acct 0, hPre.dexPresent, ⟨hPre.dexOwner, hPre.dexSize, hPre.dexMagic⟩, rfl⟩
-  obtain ⟨vBal, hvBal⟩ := hVaultSpl _ _ hDexW
+  obtain ⟨vBal, hvBal⟩ := hVaultSpl _ hDexW
   have hvKey : b.key 5 = (dexOf (b.acct 0)).vaultPda :=
     hAuth.vault.trans (congrArg Dex.vaultPda hPre.dexRead.symm)
   rw [← hvKey] at hvBal
@@ -155,7 +155,7 @@ theorem market_deposit_commit {progId : Pubkey} {c : AccountDb} {w : AbstractWor
     {hCpi : VerifyCpiHandler} {post : SvmState} {amt : UInt64}
     {dNew : Dex → Dex} {mNew : Market → Market}
     (hR : AbsRel progId c w) (b : Slots c metas signers ix progId)
-    (hVaultSpl : ∀ k d, w.dex k = some d → ∃ vBal, w.splBalances d.vaultPda = some vBal)
+    (hVaultSpl : ∀ d, w.dex (b.key 0) = some d → ∃ vBal, w.splBalances d.vaultPda = some vBal)
     (hAuth : Authorization b vaultSlots)
     (hPre : PreGen (svm_codec Market) b Market.size MAGIC_MARKET)
     (hPost : PostGen (svm_codec Market) b 3 5 4 amt dNew mNew hCpi post)
@@ -227,7 +227,7 @@ theorem market_withdraw_commit {progId : Pubkey} {c : AccountDb} {w : AbstractWo
     {hCpi : VerifyCpiHandler} {post : SvmState} {amt : UInt64}
     {dNew : Dex → Dex} {mNew : Market → Market}
     (hR : AbsRel progId c w) (b : Slots c metas signers ix progId)
-    (hVaultSpl : ∀ k d, w.dex k = some d → ∃ vBal, w.splBalances d.vaultPda = some vBal)
+    (hVaultSpl : ∀ d, w.dex (b.key 0) = some d → ∃ vBal, w.splBalances d.vaultPda = some vBal)
     (hAuth : Authorization b vaultSlots)
     (hPre : PreGen (svm_codec Market) b Market.size MAGIC_MARKET)
     (hPost : PostGen (svm_codec Market) b 5 3 4 amt dNew mNew hCpi post)

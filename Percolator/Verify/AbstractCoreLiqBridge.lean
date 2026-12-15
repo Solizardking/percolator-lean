@@ -53,7 +53,7 @@ theorem liq_commit_effect {progId : Pubkey} {c : AccountDb} {w : AbstractWorld}
     {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
     {hCpi : VerifyCpiHandler} {post : SvmState}
     (hR : AbsRel progId c w)
-    (hVaultSpl : ∀ k d, w.dex k = some d → ∃ vBal, w.splBalances d.vaultPda = some vBal)
+    (hVaultSpl : ∀ d, w.dex (metaKeyOrZero metas 0) = some d → ∃ vBal, w.splBalances d.vaultPda = some vBal)
     (hB : AgaveTxBounds c metas signers ix) (hPol : CpiPolicyAgave progId hCpi)
     (hRun : handleLiquidate ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId hCpi) = .ok () post) :
     ∃ (dexKey mktKey vicKey vaultKey : Pubkey) (fee : UInt64)
@@ -85,10 +85,11 @@ theorem liq_commit_effect {progId : Pubkey} {c : AccountDb} {w : AbstractWorld}
             fee.toNat ≤ vBal ∧ lBal + fee.toNat < 2 ^ 64 ∧
             spl' = mapUpdate (mapUpdate w.splBalances vaultKey (vBal - fee.toNat))
               liqTokKey (lBal + fee.toNat))) ∧
-      ∃ (legIdx : Fin 8) (sf : UInt64),
+      (∃ (legIdx : Fin 8) (sf : UInt64),
         (decide (liqIxMode ix = 1) = true → sf = 0) ∧
         (pV.legs legIdx).marketId = m.marketId ∧
-        SettlementExact m pV.hdr (pV.legs legIdx) sf ∧ ChargeEffect m m' sf := by
+        SettlementExact m pV.hdr (pV.legs legIdx) sf ∧ ChargeEffect m m' sf) ∧
+      mktKey = metaKeyOrZero metas 1 ∧ vicKey = metaKeyOrZero metas 2 := by
   have hSp0 := TypedCommitAndSplBridge.serializeTxWithCpi_stackRoom c metas signers ix progId hCpi
     (k := 2048) (by omega)
   obtain ⟨dex, mkt, victim, liqTok, mint, vault, tokProg, slice, pid, mode, side, n, reqQty, rawB, slotIdx,
@@ -113,7 +114,7 @@ theorem liq_commit_effect {progId : Pubkey} {c : AccountDb} {w : AbstractWorld}
   have hVKey : b.key 5 = (dexOf accounts.oD).vaultPda :=
     hVltOff.symm.trans (congrArg Dex.vaultPda ((dmp_dex_mem (serializeTxWithCpi_mem c metas signers ix
       progId hCpi) (b.dataPtr 0)).trans accounts.rdD.symm))
-  obtain ⟨vBal, hvBal⟩ := hVaultSpl _ _ hDexW
+  obtain ⟨vBal, hvBal⟩ := hVaultSpl _ ((metaKeyOrZero_eq_bundle_key b 0).symm ▸ hDexW)
   rw [← hVKey] at hvBal
   obtain ⟨vA, hvLk, hvSpl, hvAmt⟩ := (hR.splRel _ _).mp hvBal
   have hEqV : b.acct 5 = vA := acctOrEmpty_eq_of_lookup hvLk
@@ -392,7 +393,8 @@ theorem liq_commit_effect {progId : Pubkey} {c : AccountDb} {w : AbstractWorld}
       rw [hMIn] at hMidEq
       exact hLM.trans hMidEq
     obtain ⟨hTk, hEx, hEff⟩ := liq_settle_bd pf hi hSpIn hIn.1 hSettle hMem FI.mktEq hTailBD hM0 hP0 hLeg0
-    exact ⟨⟨slotIdx.toNat, hi⟩, shortfall, fun h => hTk (hModeEq.trans (of_decide_eq_true h)), hLegMid, hEx, hEff⟩
+    exact ⟨⟨⟨slotIdx.toNat, hi⟩, shortfall, fun h => hTk (hModeEq.trans (of_decide_eq_true h)),
+      hLegMid, hEx, hEff⟩, (metaKeyOrZero_eq_bundle_key b 1).symm, (metaKeyOrZero_eq_bundle_key b 2).symm⟩
 end Percolator.Verify.AbstractCoreLiqBridge
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do

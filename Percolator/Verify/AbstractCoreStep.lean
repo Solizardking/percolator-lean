@@ -116,7 +116,7 @@ variable {progId : Pubkey} {c : AccountDb} {w : AbstractWorld}
 
 /-- **Op 6 Opcode Refinement (`DepositCollateral`)**. -/
 theorem compiled_op6_refines_op (hR : AbsRel progId c w)
-    (hVaultSpl : ∀ k d, w.dex k = some d → ∃ vBal, w.splBalances d.vaultPda = some vBal)
+    (hVaultSpl : ∀ d, w.dex (metaKeyOrZero metas 0) = some d → ∃ vBal, w.splBalances d.vaultPda = some vBal)
     (hB : AgaveTxBounds c metas signers ix) (hPol : CpiPolicyAgave progId hCpi)
     (hNe22 : progId ≠ splToken2022ProgId)
     (hRun : handleDepositCollateral ACC_MEM_LO
@@ -130,7 +130,7 @@ theorem compiled_op6_refines_op (hR : AbsRel progId c w)
 
 /-- **Op 6 Refinement (`DepositCollateral`)** lifted to `AbstractCoreStep`. -/
 theorem compiled_op6_refines_abstract (hR : AbsRel progId c w)
-    (hVaultSpl : ∀ k d, w.dex k = some d → ∃ vBal, w.splBalances d.vaultPda = some vBal)
+    (hVaultSpl : ∀ d, w.dex (metaKeyOrZero metas 0) = some d → ∃ vBal, w.splBalances d.vaultPda = some vBal)
     (hB : AgaveTxBounds c metas signers ix) (hPol : CpiPolicyAgave progId hCpi)
     (hNe22 : progId ≠ splToken2022ProgId)
     (hRun : handleDepositCollateral ACC_MEM_LO
@@ -141,7 +141,7 @@ theorem compiled_op6_refines_abstract (hR : AbsRel progId c w)
 
 /-- **Op 7 Opcode Refinement (`WithdrawCollateral`)**. -/
 theorem compiled_op7_refines_op (hR : AbsRel progId c w)
-    (hVaultSpl : ∀ k d, w.dex k = some d → ∃ vBal, w.splBalances d.vaultPda = some vBal)
+    (hVaultSpl : ∀ d, w.dex (metaKeyOrZero metas 0) = some d → ∃ vBal, w.splBalances d.vaultPda = some vBal)
     (hB : AgaveTxBounds c metas signers ix) (hPol : CpiPolicyAgave progId hCpi)
     (hNe22 : progId ≠ splToken2022ProgId)
     (hRun : handleWithdrawCollateral ACC_MEM_LO
@@ -155,7 +155,7 @@ theorem compiled_op7_refines_op (hR : AbsRel progId c w)
 
 /-- **Op 7 Refinement (`WithdrawCollateral`)** lifted to `AbstractCoreStep`. -/
 theorem compiled_op7_refines_abstract (hR : AbsRel progId c w)
-    (hVaultSpl : ∀ k d, w.dex k = some d → ∃ vBal, w.splBalances d.vaultPda = some vBal)
+    (hVaultSpl : ∀ d, w.dex (metaKeyOrZero metas 0) = some d → ∃ vBal, w.splBalances d.vaultPda = some vBal)
     (hB : AgaveTxBounds c metas signers ix) (hPol : CpiPolicyAgave progId hCpi)
     (hNe22 : progId ≠ splToken2022ProgId)
     (hRun : handleWithdrawCollateral ACC_MEM_LO
@@ -248,16 +248,14 @@ end Refinements
 inductive CompiledCoreSliceStep (progId : Pubkey) (hCpi : VerifyCpiHandler) :
     AccountDb → AccountDb → Prop where
   | op6 {c metas signers ix post}
-      (hVaultSpl : ∀ k a, c.accts k = some a → IsDexAcct progId a →
-        ∃ vA, c.accts (dexOf a).vaultPda = some vA ∧ vA.isInitSplTokenV1)
+      (hVaultSpl : SingleDexHasVaultSpl progId c (metaKeyOrZero metas 0))
       (hB : AgaveTxBounds c metas signers ix) (hPol : CpiPolicyAgave progId hCpi)
       (hNe22 : progId ≠ splToken2022ProgId)
       (hRun : handleDepositCollateral ACC_MEM_LO
         (serializeTxWithCpi c metas signers ix progId hCpi) = .ok () post) :
       CompiledCoreSliceStep progId hCpi c (commitTx c metas signers post)
   | op7 {c metas signers ix post}
-      (hVaultSpl : ∀ k a, c.accts k = some a → IsDexAcct progId a →
-        ∃ vA, c.accts (dexOf a).vaultPda = some vA ∧ vA.isInitSplTokenV1)
+      (hVaultSpl : SingleDexHasVaultSpl progId c (metaKeyOrZero metas 0))
       (hB : AgaveTxBounds c metas signers ix) (hPol : CpiPolicyAgave progId hCpi)
       (hNe22 : progId ≠ splToken2022ProgId)
       (hRun : handleWithdrawCollateral ACC_MEM_LO
@@ -271,23 +269,15 @@ inductive CompiledCoreSliceStep (progId : Pubkey) (hCpi : VerifyCpiHandler) :
         (serializeTxWithCpi c metas signers ix progId hCpi) = .ok () post) :
       CompiledCoreSliceStep progId hCpi c (commitTx c metas signers post)
 
-private theorem lift_vault_spl {progId : Pubkey} {c : AccountDb} {w : AbstractWorld}
-    (hR : AbsRel progId c w)
-    (hV : ∀ k a, c.accts k = some a → IsDexAcct progId a →
-      ∃ vA, c.accts (dexOf a).vaultPda = some vA ∧ vA.isInitSplTokenV1) :
-    ∀ k d, w.dex k = some d → ∃ vBal, w.splBalances d.vaultPda = some vBal := by
-  intro k d hd
-  obtain ⟨a, ha, hIs, rfl⟩ := (hR.dexRel k d).mp hd
-  obtain ⟨vA, hvLk, hvSpl⟩ := hV k a ha hIs
-  exact ⟨vA.splAmount.toNat, (hR.splRel _ _).mpr ⟨vA, hvLk, hvSpl, rfl⟩⟩
-
 /-- Master Layer-1 forward simulation: `CompiledCoreSliceStep ⊑ AbstractCoreStep`. -/
 theorem compiled_core_slice_refines (progId : Pubkey) (hCpi : VerifyCpiHandler) :
     RefinesStep (AbsRel progId) (CompiledCoreSliceStep progId hCpi) AbstractCoreStep := by
   intro c c' w hR hStep
   cases hStep with
-  | op6 hV hB hPol hNe22 hRun => exact compiled_op6_refines_abstract hR (lift_vault_spl hR hV) hB hPol hNe22 hRun
-  | op7 hV hB hPol hNe22 hRun => exact compiled_op7_refines_abstract hR (lift_vault_spl hR hV) hB hPol hNe22 hRun
+  | op6 hV hB hPol hNe22 hRun =>
+    exact compiled_op6_refines_abstract hR (lift_single_vault_spl hR hV) hB hPol hNe22 hRun
+  | op7 hV hB hPol hNe22 hRun =>
+    exact compiled_op7_refines_abstract hR (lift_single_vault_spl hR hV) hB hPol hNe22 hRun
   | op16 hB hRun => exact compiled_op16_refines_abstract hR hB hRun
   | op17 hB hRun => exact compiled_op17_refines_abstract hR hB hRun
 

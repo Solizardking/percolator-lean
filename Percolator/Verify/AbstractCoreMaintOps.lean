@@ -228,6 +228,24 @@ theorem compiled_op15_refines_abstract {progId : Pubkey} {c : AccountDb} {w : Ab
         (congrArg Market.buffer hPreRd).trans hBuf0,
         (congrArg Market.rewardAccrued hPreRd).trans hRew0, rfl⟩⟩
 
+/-- Targeted Op 13 (`clearDeadLeg`) step pinned to market `kM` and portfolio `kP`. -/
+inductive AbstractClearDeadLegStep (kM kP : Pubkey) (w w' : AbstractWorld) : Prop where
+  | mk {kD : Pubkey} (step : AbstractMaintOpStep (.clearDeadLeg kD kM kP) w w') :
+      AbstractClearDeadLegStep kM kP w w'
+
+/-- **Op 13 Refinement (`ClearDeadLeg`)** at the transaction's `metas[1]`/`metas[2]` keys. -/
+theorem compiled_op13_refines_at {progId : Pubkey} {c : AccountDb} {w : AbstractWorld}
+    {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
+    {hCpi : VerifyCpiHandler} {post : SvmState}
+    (hR : AbsRel progId c w) (hB : AgaveTxBounds c metas signers ix)
+    (hRun : handleClearDeadLeg ACC_MEM_LO
+      (serializeTxWithCpi c metas signers ix progId hCpi) = .ok () post) :
+    ∃ w', AbsRel progId (commitTx c metas signers post) w' ∧
+      AbstractClearDeadLegStep (metaKeyOrZero metas 1) (metaKeyOrZero metas 2) w w' := by
+  obtain ⟨kD, kM, kP, d, m, p, d', m', p', hR', hD, hM, hP, hMD, hPD, hMD', hPD',
+    hSt, hLeg, hKeep, hBD, hCred, rfl, rfl⟩ := clearDeadLeg_commit_effect hR hB hRun
+  exact ⟨_, hR', .mk ⟨d, m, p, d', m', p', hD, hM, hP, hMD, hPD, hMD', hPD', hSt, hLeg, hKeep, hBD, hCred, rfl⟩⟩
+
 /-- **Op 13 Refinement (`ClearDeadLeg`)**: compiled `handleClearDeadLeg` refines
     `AbstractMaintOp.clearDeadLeg` under `AbsRel`. -/
 theorem compiled_op13_refines_abstract {progId : Pubkey} {c : AccountDb} {w : AbstractWorld}
@@ -237,10 +255,8 @@ theorem compiled_op13_refines_abstract {progId : Pubkey} {c : AccountDb} {w : Ab
     (hRun : handleClearDeadLeg ACC_MEM_LO
       (serializeTxWithCpi c metas signers ix progId hCpi) = .ok () post) :
     ∃ w', AbsRel progId (commitTx c metas signers post) w' ∧ AbstractMaintTaggedStep true w w' := by
-  obtain ⟨kD, kM, kP, d, m, p, d', m', p', hR', hD, hM, hP, hMD, hPD, hMD', hPD',
-    hSt, hLeg, hKeep, hBD, hCred⟩ := clearDeadLeg_commit_effect hR hB hRun
-  exact ⟨_, hR', .mk (op := .clearDeadLeg kD kM kP) rfl
-    ⟨d, m, p, d', m', p', hD, hM, hP, hMD, hPD, hMD', hPD', hSt, hLeg, hKeep, hBD, hCred, rfl⟩⟩
+  obtain ⟨w', hR', ⟨hOp⟩⟩ := compiled_op13_refines_at hR hB hRun
+  exact ⟨w', hR', .mk (op := .clearDeadLeg _ (metaKeyOrZero metas 1) (metaKeyOrZero metas 2)) rfl hOp⟩
 
 /-! ## 3. Combined Concrete Maintenance Slice Step & Forward Simulation -/
 
