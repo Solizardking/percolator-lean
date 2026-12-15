@@ -162,10 +162,8 @@ theorem vault_concrete_mustExit (K u : Nat) (c : VaultConcState K) :
     (vault_pending_mustExit u K (absOfConc c.raw) c.inv.2.1)
 
 theorem vault_concrete_bounded_exit {K u J : Nat} (tr : Nat → VaultConcState K)
-    (act : Nat → SealevelAction Nat Nat VaultIx) (hJust : VanGlabbeekJust (VaultConcLts K u) u
-      (fun st => vaultMu (absOfConc st.raw))
-      (fun st => (st.raw.svmOp3.readU64 (dataPtr st.raw.wdAccs.receipt + PvRecOff.pendingWithdrawShares)).toNat = 0)
-      J tr act) :
+    (act : Nat → SealevelAction Nat Nat VaultIx)
+    (hJust : VanGlabbeekJust (VaultConcLts K u) (fun a => a.actor = u) J tr act) :
     ∃ k, k ≤ exitBound J K (vaultMu (absOfConc (tr 0).raw)) (vaultKappa (absOfConc (tr 0).raw)) ∧
       ((tr k).raw.svmOp3.readU64 (dataPtr (tr k).raw.wdAccs.receipt + PvRecOff.pendingWithdrawShares)).toNat = 0 :=
   readySim_reflects_just_liveness (vault_readySim K u) (fun _ => rfl) (fun _ _ _ h1 h2 => h1.trans h2.symm)

@@ -350,6 +350,11 @@ import Percolator.Verify.AbstractVaultSovereignWitnessCore
 import Percolator.Verify.AbstractVaultSovereignWitnessCpi
 import Percolator.Verify.AbstractVaultSovereignWitnessBase
 import Percolator.Verify.AbstractVaultSovereignWitness
+import Percolator.Verify.AbstractExitTactics
+import Percolator.Verify.AbstractExitGame
+import Percolator.Verify.AbstractResolvedExitStep
+import Percolator.Verify.AbstractResolvedExitGame
+import Percolator.Verify.AbstractResolvedExitCases
 
 /-!
 # Typed Core proof hygiene

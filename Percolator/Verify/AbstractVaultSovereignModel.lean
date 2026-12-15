@@ -254,7 +254,7 @@ theorem vault_pending_mustExit (u K : Nat) (s : VaultAbsState) (hInv : VaultAbsI
 
 theorem vault_bounded_sovereign_exit {u K J : Nat}
     (tr : Nat → VaultAbsState) (act : Nat → SealevelAction Nat Nat VaultIx)
-    (hJust : VanGlabbeekJust (VaultAbsLts u) u vaultMu (fun st => st.userPending = 0) J tr act)
+    (hJust : VanGlabbeekJust (VaultAbsLts u) (fun a => a.actor = u) J tr act)
     (hInv0 : VaultAbsInv K (tr 0)) :
     ∃ k, k ≤ exitBound J K (vaultMu (tr 0)) (vaultKappa (tr 0)) ∧ (tr k).userPending = 0 :=
   mustExit_implies_just_liveness vaultAbsInv_pres

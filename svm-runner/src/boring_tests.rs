@@ -19779,4 +19779,140 @@ mod tests {
         let amm = load_elf("oracle_amm_matcher.so");
         test_93_token2022_kyc_stable_collateral(&e, &pv, &ins, &rew, &amm);
     }
+
+    #[test]
+    fn boring_95_op17_resolved_exit_game_contention() {
+        let elf = load_elf("percolator.so");
+        let setup = || {
+            let mut e = BoringEnv::new(&elf);
+            let keep_tok = create_tok_acc(&mut e.svm, &e.mint, &e.payer.pubkey(), 0);
+            let m = e.create_market(100 * POS_SCALE, 10, 1000, 500, 0, 0, 1000);
+            let alice = e.create_trader(500 * POS_SCALE, 200 * POS_SCALE);
+            let bob = e.create_trader(500 * POS_SCALE, 200 * POS_SCALE);
+            let charlie = e.create_trader(500 * POS_SCALE, 100 * POS_SCALE + 5);
+            let carol = e.create_trader(500 * POS_SCALE, 50 * POS_SCALE);
+            e.trade(m, &alice, &charlie, 0, 3 * POS_SCALE);
+            e.trade(m, &bob, &charlie, 0, 5 * POS_SCALE);
+            e.update_oracle(m, 110 * POS_SCALE, 0, 0);
+            e.update_oracle(m, 120 * POS_SCALE, 0, 0);
+            send_ok(
+                &mut e.svm,
+                ix_liquidate(e.prog_id, e.dex, m, charlie.pfl, keep_tok, e.mint, e.dex_vault, TOKEN_PROGRAM_ID),
+                &e.payer, &[&e.payer],
+            );
+            assert_eq!(read_u8(&e.svm, &m, MKT_STATUS), 1);
+            assert_eq!(read_u64(&e.svm, &m, MKT_REALIZED_POOL), 100 * POS_SCALE + 5);
+            e.advance_slot(12);
+            send_ok(&mut e.svm, ix_clear_dead_leg(e.prog_id, e.dex, m, alice.pfl), &e.payer, &[&e.payer]);
+            send_ok(&mut e.svm, ix_clear_dead_leg(e.prog_id, e.dex, m, bob.pfl), &e.payer, &[&e.payer]);
+            send_ok(&mut e.svm, ix_resolve_market(e.prog_id, e.dex, m), &e.payer, &[&e.payer]);
+            assert_eq!(read_u8(&e.svm, &m, MKT_STATUS), 2);
+            assert_eq!(read_u64(&e.svm, &m, MKT_TOTAL_POS_PNL), 160 * POS_SCALE);
+            assert_eq!(read_u64(&e.svm, &m, MKT_REALIZED_POOL), 100 * POS_SCALE + 5);
+            let payer_a = Keypair::new();
+            let payer_b = Keypair::new();
+            e.svm.airdrop(&payer_a.pubkey(), 10_000_000_000).unwrap();
+            e.svm.airdrop(&payer_b.pubkey(), 10_000_000_000).unwrap();
+            (e, m, alice, bob, carol, payer_a, payer_b)
+        };
+        let pay_a = 60 * POS_SCALE * (100 * POS_SCALE + 5) / (160 * POS_SCALE);
+        let pay_b = 100 * POS_SCALE * (100 * POS_SCALE + 5) / (160 * POS_SCALE);
+        assert_eq!(pay_a, 37_500_001);
+        assert_eq!(pay_b, 62_500_003);
+        assert_eq!(pay_a + pay_b + 1, 100 * POS_SCALE + 5);
+
+        // 1. Run A -> B with distinct fee payers; check free/total capital, sweep, and Carol frame.
+        {
+            let (mut e, m, alice, bob, carol, payer_a, payer_b) = setup();
+            let carol_pre = e.svm.get_account(&carol.pfl).unwrap().data.clone();
+            let pa_bal0 = e.svm.get_balance(&payer_a.pubkey()).unwrap();
+            let pb_bal0 = e.svm.get_balance(&payer_b.pubkey()).unwrap();
+            let cu_a = send_ixs_try(&mut e.svm, &[ix_claim_resolved(e.prog_id, e.dex, m, alice.pfl)],
+                &payer_a, &[&payer_a]).expect("A claim succeeds");
+            let cu_b = send_ixs_try(&mut e.svm, &[ix_claim_resolved(e.prog_id, e.dex, m, bob.pfl)],
+                &payer_b, &[&payer_b]).expect("B final claim succeeds");
+            assert!(cu_a > 0 && cu_b > 0);
+            assert_eq!(pfl_free_capital(&e.svm, &alice.pfl), 200 * POS_SCALE + pay_a);
+            assert_eq!(pfl_total_capital(&e.svm, &alice.pfl), 200 * POS_SCALE + pay_a);
+            assert_eq!(pfl_free_capital(&e.svm, &bob.pfl), 200 * POS_SCALE + pay_b);
+            assert_eq!(pfl_total_capital(&e.svm, &bob.pfl), 200 * POS_SCALE + pay_b);
+            assert_eq!(read_u64(&e.svm, &m, MKT_TOTAL_POS_PNL), 0);
+            assert_eq!(read_u64(&e.svm, &m, MKT_REALIZED_POOL), 0);
+            assert_eq!(e.svm.get_account(&carol.pfl).unwrap().data, carol_pre);
+            assert!(e.svm.get_balance(&payer_a.pubkey()).unwrap() < pa_bal0);
+            assert!(e.svm.get_balance(&payer_b.pubkey()).unwrap() < pb_bal0);
+        }
+
+        // 2. Run B -> A; identical individual credits and sweep, Carol framed.
+        {
+            let (mut e, m, alice, bob, carol, payer_a, payer_b) = setup();
+            let carol_pre = e.svm.get_account(&carol.pfl).unwrap().data.clone();
+            send_ixs_try(&mut e.svm, &[ix_claim_resolved(e.prog_id, e.dex, m, bob.pfl)],
+                &payer_b, &[&payer_b]).expect("B claim succeeds");
+            send_ixs_try(&mut e.svm, &[ix_claim_resolved(e.prog_id, e.dex, m, alice.pfl)],
+                &payer_a, &[&payer_a]).expect("A final claim succeeds");
+            assert_eq!(pfl_free_capital(&e.svm, &alice.pfl), 200 * POS_SCALE + pay_a);
+            assert_eq!(pfl_total_capital(&e.svm, &alice.pfl), 200 * POS_SCALE + pay_a);
+            assert_eq!(pfl_free_capital(&e.svm, &bob.pfl), 200 * POS_SCALE + pay_b);
+            assert_eq!(pfl_total_capital(&e.svm, &bob.pfl), 200 * POS_SCALE + pay_b);
+            assert_eq!(read_u64(&e.svm, &m, MKT_TOTAL_POS_PNL), 0);
+            assert_eq!(read_u64(&e.svm, &m, MKT_REALIZED_POOL), 0);
+            assert_eq!(e.svm.get_account(&carol.pfl).unwrap().data, carol_pre);
+        }
+
+        // 3. Alice signs her Op 17 packet BEFORE B acts (keeping original blockhash):
+        //    (3a) B claims first -> Alice's pre-signed packet STILL succeeds as final sweep!
+        //    (3b) Another payer submits Alice's claim first -> Alice's pre-signed distinct tx reaches
+        //         dispatch and is rejected (0 double credit), while duplicate sig is filtered pre-dispatch.
+        {
+            let (mut e, m, alice, bob, _carol, payer_a, payer_b) = setup();
+            let bh_pre = e.svm.latest_blockhash();
+            let ix_a = ix_claim_resolved(e.prog_id, e.dex, m, alice.pfl);
+            let tx_a_presigned = Transaction::new(
+                &[&payer_a], Message::new(&[ix_a.clone()], Some(&payer_a.pubkey())), bh_pre,
+            );
+            // Bob runs using a separate signed tx with current blockhash (without expiring bh_pre).
+            let tx_b = Transaction::new(
+                &[&payer_b],
+                Message::new(&[ix_claim_resolved(e.prog_id, e.dex, m, bob.pfl)], Some(&payer_b.pubkey())),
+                e.svm.latest_blockhash(),
+            );
+            let res_b = e.svm.send_transaction(tx_b).expect("B succeeds");
+            assert!(res_b.compute_units_consumed > 0);
+            // Submit Alice's pre-signed packet verbatim (original blockhash preserved):
+            let res_a = e.svm.send_transaction(tx_a_presigned).expect("Alice pre-signed survives B");
+            assert!(res_a.compute_units_consumed > 0);
+            assert_eq!(pfl_free_capital(&e.svm, &alice.pfl), 200 * POS_SCALE + pay_a);
+            assert_eq!(read_u64(&e.svm, &m, MKT_TOTAL_POS_PNL), 0);
+            assert_eq!(read_u64(&e.svm, &m, MKT_REALIZED_POOL), 0);
+        }
+        {
+            let (mut e, m, alice, _bob, _carol, payer_a, payer_b) = setup();
+            let bh_pre = e.svm.latest_blockhash();
+            let ix_a = ix_claim_resolved(e.prog_id, e.dex, m, alice.pfl);
+            let tx_a_presigned = Transaction::new(
+                &[&payer_a], Message::new(&[ix_a.clone()], Some(&payer_a.pubkey())), bh_pre,
+            );
+            // Another payer (payer_b) submits Alice's claim first:
+            let tx_other = Transaction::new(
+                &[&payer_b], Message::new(&[ix_a], Some(&payer_b.pubkey())), e.svm.latest_blockhash(),
+            );
+            e.svm.send_transaction(tx_other.clone()).expect("third-party claim for Alice succeeds");
+            let cap_after_first = pfl_free_capital(&e.svm, &alice.pfl);
+            assert_eq!(cap_after_first, 200 * POS_SCALE + pay_a);
+
+            // Duplicate signature filtered by runtime (payer_b balance unchanged):
+            let pb_before_dup = e.svm.get_balance(&payer_b.pubkey()).unwrap();
+            let dup_err = e.svm.send_transaction(tx_other).expect_err("duplicate sig rejected");
+            assert_eq!(e.svm.get_balance(&payer_b.pubkey()).unwrap(), pb_before_dup, "{:?}", dup_err);
+
+            // Distinct pre-signed packet by payer_a reaches dispatch against discharged claim & rejects:
+            let pa_before_stale = e.svm.get_balance(&payer_a.pubkey()).unwrap();
+            let stale_err = e.svm.send_transaction(tx_a_presigned).expect_err("stale Op 17 must fail");
+            assert!(format!("{:?}", stale_err.err).contains("Custom("), "expected dispatch error: {:?}", stale_err.err);
+            assert!(e.svm.get_balance(&payer_a.pubkey()).unwrap() < pa_before_stale);
+            assert_eq!(pfl_free_capital(&e.svm, &alice.pfl), cap_after_first);
+            assert_eq!(pfl_total_capital(&e.svm, &alice.pfl), cap_after_first);
+        }
+    }
 }

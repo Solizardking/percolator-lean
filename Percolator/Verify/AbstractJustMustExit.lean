@@ -74,71 +74,57 @@ inductive MustExit {State ActorId AccountId IxPayload : Type}
 
 /-! ## 2. van Glabbeek Justness (`VanGlabbeekJust`) & Liveness Lifting -/
 
-/-- Valid justness response at offset `δ` from `t`: goal reached, honest `u`-progress, or an
-    interfering transition against `a_u`. -/
-inductive JustResponse {State ActorId AccountId IxPayload : Type}
-    (u : ActorId) (μ : State → Nat) (Goal : State → Prop)
-    (tr : Nat → State) (act : Nat → SealevelAction ActorId AccountId IxPayload)
+/-- Valid protocol-level justness response at offset `δ` from `t`: action `a_u` itself fires,
+    or an interfering transition against `a_u` fires. -/
+inductive JustResponse {ActorId AccountId IxPayload : Type}
+    (act : Nat → SealevelAction ActorId AccountId IxPayload)
     (a_u : SealevelAction ActorId AccountId IxPayload) (t : Nat) : Nat → Prop where
-  | goal {δ : Nat} : Goal (tr (t + δ)) → JustResponse u μ Goal tr act a_u t δ
-  | honest {δ : Nat} : (act (t + δ)).actor = u →
-      μ (tr (t + δ + 1)) < μ (tr (t + δ)) → JustResponse u μ Goal tr act a_u t δ
-  | interfere {δ : Nat} : Interferes (act (t + δ)) a_u →
-      JustResponse u μ Goal tr act a_u t δ
+  | fired {δ : Nat} : act (t + δ) = a_u → JustResponse act a_u t δ
+  | interfere {δ : Nat} : Interferes (act (t + δ)) a_u → JustResponse act a_u t δ
 
-/-- Bounded-horizon van Glabbeek Justness (`J`-justness): `tr` is a valid trace, and any
-    enabled honest action `a_u` at `tr t` is resolved within `J` steps by reaching `Goal`,
-    by an honest `μ`-decreasing step, or by an interfering action. -/
+/-- Bounded-horizon van Glabbeek Justness (`J`-justness) over an action class `Honest`: pure
+    protocol-level property of the trace alone, independent of `μ`, `Goal`, or `u`. Every
+    enabled `Honest` action `a_u` at `tr t` either fires itself or is interfered with within `J`. -/
 def VanGlabbeekJust {State ActorId AccountId IxPayload : Type}
     (lts : SealevelLts State ActorId AccountId IxPayload)
-    (u : ActorId) (μ : State → Nat) (Goal : State → Prop) (J : Nat)
+    (Honest : SealevelAction ActorId AccountId IxPayload → Prop) (J : Nat)
     (tr : Nat → State) (act : Nat → SealevelAction ActorId AccountId IxPayload) : Prop :=
   ValidTrace lts tr act ∧
-  ∀ t a_u, a_u.actor = u → Enabled lts (tr t) a_u →
-    ∃ δ, δ ≤ J ∧ JustResponse u μ Goal tr act a_u t δ
+  ∀ t a_u, Honest a_u → Enabled lts (tr t) a_u → ∃ δ, δ ≤ J ∧ JustResponse act a_u t δ
 
-private theorem first_just_response {State ActorId AccountId IxPayload : Type}
-    {u : ActorId} {μ : State → Nat} {Goal : State → Prop}
-    {tr : Nat → State} {act : Nat → SealevelAction ActorId AccountId IxPayload}
+private theorem first_just_response {ActorId AccountId IxPayload : Type}
+    {act : Nat → SealevelAction ActorId AccountId IxPayload}
     {a_u : SealevelAction ActorId AccountId IxPayload} {t : Nat} :
-    ∀ d, JustResponse u μ Goal tr act a_u t d →
-      ∃ δ₀, δ₀ ≤ d ∧ JustResponse u μ Goal tr act a_u t δ₀ ∧
-        ∀ i, i < δ₀ → ¬ Goal (tr (t + i)) ∧ ¬ Interferes (act (t + i)) a_u
+    ∀ d, JustResponse act a_u t d →
+      ∃ δ₀, δ₀ ≤ d ∧ JustResponse act a_u t δ₀ ∧
+        ∀ i, i < δ₀ → ¬ Interferes (act (t + i)) a_u
   | 0, h => ⟨0, Nat.le_refl 0, h, fun _ hi => absurd hi (Nat.not_lt_zero _)⟩
   | d + 1, h => by
-    by_cases hG : Goal (tr (t + 0))
-    · exact ⟨0, Nat.zero_le _, .goal hG, fun _ hi => absurd hi (Nat.not_lt_zero _)⟩
-    · by_cases hInt : Interferes (act (t + 0)) a_u
-      · exact ⟨0, Nat.zero_le _, .interfere hInt, fun _ hi => absurd hi (Nat.not_lt_zero _)⟩
-      · have hShift : JustResponse u μ Goal tr act a_u (t + 1) d := by
-          cases h with
-          | goal hg =>
-            rw [show t + (d + 1) = (t + 1) + d from by omega] at hg
-            exact .goal hg
-          | honest ha hm =>
-            rw [show t + (d + 1) = (t + 1) + d from by omega] at ha hm
-            exact .honest ha hm
-          | interfere hi =>
-            rw [show t + (d + 1) = (t + 1) + d from by omega] at hi
-            exact .interfere hi
-        obtain ⟨δ₁, hLe, hResp₁, hMin₁⟩ := first_just_response d hShift
-        refine ⟨δ₁ + 1, Nat.succ_le_succ hLe, ?_, ?_⟩
-        · cases hResp₁ with
-          | goal hg =>
-            rw [show (t + 1) + δ₁ = t + (δ₁ + 1) from by omega] at hg
-            exact .goal hg
-          | honest ha hm =>
-            rw [show (t + 1) + δ₁ = t + (δ₁ + 1) from by omega] at ha hm
-            exact .honest ha hm
-          | interfere hi =>
-            rw [show (t + 1) + δ₁ = t + (δ₁ + 1) from by omega] at hi
-            exact .interfere hi
-        · intro i hi
-          cases i with
-          | zero => exact ⟨hG, hInt⟩
-          | succ j =>
-            have hSub := hMin₁ j (Nat.lt_of_succ_lt_succ hi)
-            rwa [show (t + 1) + j = t + (j + 1) from by omega] at hSub
+    by_cases hInt : Interferes (act (t + 0)) a_u
+    · exact ⟨0, Nat.zero_le _, .interfere hInt, fun _ hi => absurd hi (Nat.not_lt_zero _)⟩
+    · have hShift : JustResponse act a_u (t + 1) d := by
+        cases h with
+        | fired hf =>
+          rw [show t + (d + 1) = (t + 1) + d from by omega] at hf
+          exact .fired hf
+        | interfere hi =>
+          rw [show t + (d + 1) = (t + 1) + d from by omega] at hi
+          exact .interfere hi
+      obtain ⟨δ₁, hLe, hResp₁, hMin₁⟩ := first_just_response d hShift
+      refine ⟨δ₁ + 1, Nat.succ_le_succ hLe, ?_, ?_⟩
+      · cases hResp₁ with
+        | fired hf =>
+          rw [show (t + 1) + δ₁ = t + (δ₁ + 1) from by omega] at hf
+          exact .fired hf
+        | interfere hi =>
+          rw [show (t + 1) + δ₁ = t + (δ₁ + 1) from by omega] at hi
+          exact .interfere hi
+      · intro i hi
+        cases i with
+        | zero => exact hInt
+        | succ j =>
+          have hSub := hMin₁ j (Nat.lt_of_succ_lt_succ hi)
+          rwa [show (t + 1) + j = t + (j + 1) from by omega] at hSub
 
 private theorem noninterfering_prefix_pres {State ActorId AccountId IxPayload : Type}
     {lts : SealevelLts State ActorId AccountId IxPayload}
@@ -176,7 +162,7 @@ private theorem liveness_by_rank {State ActorId AccountId IxPayload : Type}
     (hInvTrace : ∀ k, Inv (tr k))
     (hCap : ∀ s, Inv s → κ s ≤ K)
     (hMust : ∀ s, Inv s → MustExit lts u μ κ honestAct Goal s)
-    (hJust : VanGlabbeekJust lts u μ Goal J tr act) :
+    (hJust : VanGlabbeekJust lts (fun a => a.actor = u) J tr act) :
     ∀ r t, rank K μ κ (tr t) ≤ r → ∃ k, k ≤ (J + 1) * r ∧ Goal (tr (t + k))
   | 0, t, hr => by
     cases hMust (tr t) (hInvTrace t) with
@@ -192,37 +178,34 @@ private theorem liveness_by_rank {State ActorId AccountId IxPayload : Type}
   | r + 1, t, hr => by
     cases hMust (tr t) (hInvTrace t) with
     | reached hG => exact ⟨0, Nat.zero_le _, hG⟩
-    | step _ hActU hEn _ hAdv =>
+    | step _ hActU hEn _ _ =>
       obtain ⟨δ, hδLe, hResp⟩ := hJust.2 t (honestAct (tr t)) hActU hEn
       obtain ⟨δ₀, hδ₀Le, hResp₀, hMin⟩ := first_just_response δ hResp
-      have hPref := noninterfering_prefix_pres hInvTrace hJust.1 hMust t hMin δ₀ (Nat.le_refl _)
-      have hRankδ₀ : rank K μ κ (tr (t + δ₀)) ≤ r + 1 :=
-        Nat.le_trans (rank_le_of_le hPref.2.1 hPref.2.2) hr
-      cases hResp₀ with
-      | goal hG =>
+      by_cases hEarly : ∃ i, i ≤ δ₀ ∧ Goal (tr (t + i))
+      · obtain ⟨i, hiLe, hG⟩ := hEarly
         have h1 : 1 ≤ r + 1 := Nat.succ_le_succ (Nat.zero_le r)
         have := Nat.mul_le_mul_left (J + 1) h1
-        exact ⟨δ₀, Nat.le_trans hδ₀Le (Nat.le_trans hδLe (by omega)), hG⟩
-      | honest _ hμLt =>
-        have hRank' : rank K μ κ (tr (t + δ₀ + 1)) ≤ r :=
-          Nat.lt_succ_iff.mp (Nat.lt_of_lt_of_le
-            (rank_lt_of_lexDec (Or.inl hμLt) (hCap _ (hInvTrace _))) hRankδ₀)
-        obtain ⟨k', hk'Le, hG'⟩ := liveness_by_rank hInvTrace hCap hMust hJust r (t + δ₀ + 1) hRank'
-        refine ⟨δ₀ + 1 + k', ?_, ?_⟩
-        · rw [Nat.mul_succ]
-          omega
-        · rwa [show t + (δ₀ + 1 + k') = (t + δ₀ + 1) + k' from by omega]
-      | interfere hInt =>
+        exact ⟨i, Nat.le_trans hiLe (Nat.le_trans hδ₀Le (Nat.le_trans hδLe (by omega))), hG⟩
+      · have hNoInt : ∀ i, i < δ₀ → ¬ Goal (tr (t + i)) ∧ ¬ Interferes (act (t + i)) (honestAct (tr t)) :=
+          fun i hi => ⟨fun hg => hEarly ⟨i, Nat.le_of_lt hi, hg⟩, hMin i hi⟩
+        have hPref := noninterfering_prefix_pres hInvTrace hJust.1 hMust t hNoInt δ₀ (Nat.le_refl _)
+        have hRankδ₀ : rank K μ κ (tr (t + δ₀)) ≤ r + 1 :=
+          Nat.le_trans (rank_le_of_le hPref.2.1 hPref.2.2) hr
         cases hMust _ (hInvTrace (t + δ₀)) with
-        | reached hG =>
-          have h1 : 1 ≤ r + 1 := Nat.succ_le_succ (Nat.zero_le r)
-          have := Nat.mul_le_mul_left (J + 1) h1
-          exact ⟨δ₀, Nat.le_trans hδ₀Le (Nat.le_trans hδLe (by omega)), hG⟩
-        | step _ _ _ _ hAdvδ₀ =>
-          have hIntδ₀ : Interferes (act (t + δ₀)) (honestAct (tr (t + δ₀))) := by
-            rw [hPref.1]
-            exact hInt
-          have hLex := (hAdvδ₀ (act (t + δ₀)) (tr (t + δ₀ + 1)) (hJust.1 (t + δ₀))).2 hIntδ₀
+        | reached hG => exact absurd hG fun hg => hEarly ⟨δ₀, Nat.le_refl _, hg⟩
+        | step _ _ _ hDropδ₀ hAdvδ₀ =>
+          have hLex : LexDec μ κ (tr (t + δ₀ + 1)) (tr (t + δ₀)) := by
+            cases hResp₀ with
+            | fired hFired =>
+              have hStepU : lts.step (tr (t + δ₀)) (honestAct (tr (t + δ₀))) (tr (t + δ₀ + 1)) := by
+                rw [hPref.1, ← hFired]
+                exact hJust.1 (t + δ₀)
+              exact Or.inl (hDropδ₀ _ hStepU)
+            | interfere hInt =>
+              have hIntδ₀ : Interferes (act (t + δ₀)) (honestAct (tr (t + δ₀))) := by
+                rw [hPref.1]
+                exact hInt
+              exact (hAdvδ₀ (act (t + δ₀)) (tr (t + δ₀ + 1)) (hJust.1 (t + δ₀))).2 hIntδ₀
           have hRank' : rank K μ κ (tr (t + δ₀ + 1)) ≤ r :=
             Nat.lt_succ_iff.mp (Nat.lt_of_lt_of_le
               (rank_lt_of_lexDec hLex (hCap _ (hInvTrace _))) hRankδ₀)
@@ -245,7 +228,7 @@ theorem mustExit_implies_just_liveness {State ActorId AccountId IxPayload : Type
     (hCap : ∀ s, Inv s → κ s ≤ K)
     (hMust : ∀ s, Inv s → MustExit lts u μ κ honestAct Goal s)
     (tr : Nat → State) (act : Nat → SealevelAction ActorId AccountId IxPayload)
-    (hJust : VanGlabbeekJust lts u μ Goal J tr act)
+    (hJust : VanGlabbeekJust lts (fun a => a.actor = u) J tr act)
     (hInv0 : Inv (tr 0)) :
     ∃ k, k ≤ exitBound J K (μ (tr 0)) (κ (tr 0)) ∧ Goal (tr k) := by
   have hInvTrace : ∀ t, Inv (tr t) := by

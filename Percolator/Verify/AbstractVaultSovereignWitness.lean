@@ -91,43 +91,87 @@ theorem vault_concrete_nonvacuous_exit :
   obtain ⟨c', hc'⟩ := vaultInitConc_wd_step
   exact ⟨vaultInitConc, hPos, c', hc'⟩
 
-/-- **Concrete `VanGlabbeekJust` + `ValidTrace` Non-Vacuity Theorem**: constructs an infinite `0`-just
+private def advOrIdle (n : Nat) (c : VaultConcState 2000) : VaultConcState 2000 :=
+  match n with
+  | 0 => c
+  | k + 1 =>
+    let cur := advOrIdle k c
+    if hCap : cur.raw.svmOp3.slot.toNat + 1 < UInt64.size then
+      ⟨advRaw cur.raw, adv_preserves_inv cur.inv hCap⟩
+    else cur
+
+private theorem advOrIdle_userPending (n : Nat) (c : VaultConcState 2000) :
+    (absOfConc (advOrIdle n c).raw).userPending = (absOfConc c.raw).userPending := by
+  induction n with
+  | zero => rfl
+  | succ k ih =>
+    dsimp only [advOrIdle]
+    split
+    · exact ih
+    · exact ih
+
+/-- **Concrete `VanGlabbeekJust` + `ValidTrace` Non-Vacuity Theorem**: constructs an infinite `1`-just
     (hence `ValidTrace`) execution from `vaultInitConc` (real compiled Op 3 withdrawal at `t = 0`,
-    followed by infinite non-interfering `idle` steps), ensuring `vault_concrete_bounded_exit` is
-    non-vacuous on `vaultInitConc`. -/
+    followed by slot advances via `advRaw` and `idle` once `slot` reaches `UInt64.size - 1`), ensuring
+    `vault_concrete_bounded_exit` is non-vacuous under protocol-level `VanGlabbeekJust`. -/
 theorem vault_concrete_just_trace_exists :
-    ∃ tr act, VanGlabbeekJust (VaultConcLts 2000 1) 1
-      (fun st => vaultMu (absOfConc st.raw))
-      (fun st => (st.raw.svmOp3.readU64 (dataPtr st.raw.wdAccs.receipt + PvRecOff.pendingWithdrawShares)).toNat = 0)
-      0 tr act ∧ tr 0 = vaultInitConc ∧ act 0 = mkVaultAct 1 .withdrawPending := by
+    ∃ tr act, VanGlabbeekJust (VaultConcLts 2000 1) (fun a => a.actor = 1) 1 tr act ∧
+      tr 0 = vaultInitConc ∧ act 0 = mkVaultAct 1 .withdrawPending := by
   obtain ⟨c', hc'⟩ := vaultInitConc_wd_step
-  have hMu0 : vaultMu (absOfConc vaultInitConc.raw) = 1 := by
-    change vaultMu (absOfConc vaultInitRaw) = 1
-    rw [absInit_eq]
-    decide
-  have hGoal' : (c'.raw.svmOp3.readU64 (dataPtr c'.raw.wdAccs.receipt + PvRecOff.pendingWithdrawShares)).toNat = 0 := by
+  have hZero : (absOfConc c'.raw).userPending = 0 := by
     cases hc' with
     | wd _ _ _ _ _ _ hAbsEq => exact (congrArg VaultAbsState.userPending hAbsEq : _)
-  have hMu1 : vaultMu (absOfConc c'.raw) = 0 := by
-    simp only [vaultMu]
-    change (if (c'.raw.svmOp3.readU64 (dataPtr c'.raw.wdAccs.receipt +
-        PvRecOff.pendingWithdrawShares)).toNat = 0 then 0 else _) = 0
-    simp only [hGoal', ↓reduceIte]
-  let tr : Nat → VaultConcState 2000 := fun t => match t with | 0 => vaultInitConc | _ + 1 => c'
-  let act : Nat → SealevelAction Nat Nat VaultIx :=
-    fun t => match t with | 0 => mkVaultAct 1 .withdrawPending | _ + 1 => mkVaultAct 2 .idle
+  have hSlotC' : c'.raw.svmOp3.slot.toNat + 1 < UInt64.size := by
+    have hSlotEq : c'.raw.svmOp3.slot = vaultInitConc.raw.svmOp3.slot := by
+      cases hc' with | wd _ _ _ hS _ _ _ => exact hS
+    have hSlot0 : vaultInitConc.raw.svmOp3.slot.toNat = 20 := by
+      change (absOfConc vaultInitRaw).slot = 20
+      rw [absInit_eq]
+    rw [hSlotEq, hSlot0]
+    decide
+  let tr : Nat → VaultConcState 2000 := fun t => match t with | 0 => vaultInitConc | k + 1 => advOrIdle k c'
+  let act : Nat → SealevelAction Nat Nat VaultIx := fun t =>
+    match t with
+    | 0 => mkVaultAct 1 .withdrawPending
+    | k + 1 => if (advOrIdle k c').raw.svmOp3.slot.toNat + 1 < UInt64.size then
+        mkVaultAct 1 .advanceSlot
+      else mkVaultAct 2 .idle
   have hValid : ValidTrace (VaultConcLts 2000 1) tr act := fun t => by
     cases t with
     | zero => exact hc'
-    | succ _ => exact VaultConcStep.idle (by decide : (2 : Nat) ≠ 1)
-  refine ⟨tr, act, ⟨hValid, fun t a_u _ _ => ⟨0, Nat.le_refl 0, ?_⟩⟩, rfl, rfl⟩
+    | succ k =>
+      dsimp only [tr, act, advOrIdle]
+      by_cases hCap : (advOrIdle k c').raw.svmOp3.slot.toNat + 1 < UInt64.size
+      · simp only [hCap, ↓reduceIte, ↓reduceDIte]
+        exact VaultConcStep.adv hCap
+      · simp only [hCap, ↓reduceIte, ↓reduceDIte]
+        exact VaultConcStep.idle (by decide : (2 : Nat) ≠ 1)
+  refine ⟨tr, act, ⟨hValid, fun t a_u hActU ⟨st', hEn⟩ => ?_⟩, rfl, rfl⟩
   cases t with
   | zero =>
-    refine .honest rfl ?_
-    change vaultMu (absOfConc c'.raw) < vaultMu (absOfConc vaultInitConc.raw)
-    rw [hMu1, hMu0]
-    decide
-  | succ _ => exact .goal hGoal'
+    cases hEn with
+    | adv =>
+      dsimp only [mkVaultAct] at hActU
+      subst hActU
+      exact ⟨1, Nat.le_refl 1, .fired (by simp [act, advOrIdle, hSlotC'])⟩
+    | wd => exact ⟨0, Nat.zero_le 1, .fired rfl⟩
+    | dep hNe | cancel hNe | idle hNe => exact absurd hActU hNe
+  | succ k =>
+    cases hEn with
+    | adv hCap =>
+      dsimp only [mkVaultAct] at hActU
+      subst hActU
+      dsimp only [tr] at hCap
+      have hFired : act ((k + 1) + 0) = mkVaultAct 1 .advanceSlot := by
+        dsimp only [act]
+        simp only [hCap, ↓reduceIte]
+      exact ⟨0, Nat.zero_le 1, .fired hFired⟩
+    | wd hPos =>
+      have hPend0 : (absOfConc (tr (k + 1)).raw).userPending = 0 := by
+        dsimp only [tr]
+        rw [advOrIdle_userPending, hZero]
+      exact absurd hPos (by omega)
+    | dep hNe | cancel hNe | idle hNe => exact absurd hActU hNe
 
 /-- **Concrete Valid-Trace Non-Vacuity Theorem**: proves an infinite `ValidTrace (VaultConcLts 2000 1)`
     exists starting from `vaultInitConc` with compiled `withdrawPending` at step 0. -/
