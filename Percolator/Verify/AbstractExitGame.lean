@@ -113,6 +113,13 @@ theorem bound {S O A : Type} (g : Game S O A) (h : Contract g) {s z : S} {n cost
     · obtain ⟨goal, paid⟩ := ih next (by omega)
       exact ⟨goal, by omega⟩
 
+theorem play_preserves_inv {S O A : Type} (g : Game S O A) (h : Contract g) {s z : S}
+    {n cost : Nat} (p : Play g s n z cost) (ok : g.inv s) : g.inv z := by
+  induction p with
+  | stop => exact ok
+  | empty => exact ok
+  | turn live _ env step _ ih => exact ih (h.decrease _ _ _ _ ok live env step).1
+
 theorem bound_at_rank {S O A : Type} (g : Game S O A) (h : Contract g) {s z : S} {cost : Nat}
     (p : Play g s (g.rank s) z cost) (ok : g.inv s) :
     g.goal z ∧ cost ≤ g.rank s * g.cap :=

@@ -353,7 +353,10 @@ import Percolator.Verify.AbstractVaultSovereignWitness
 import Percolator.Verify.AbstractExitTactics
 import Percolator.Verify.AbstractExitGame
 import Percolator.Verify.AbstractResolvedExitStep
+import Percolator.Verify.AbstractResolvedExitGameBase
 import Percolator.Verify.AbstractResolvedExitGame
+import Percolator.Verify.AbstractResolvedExitFixture
+import Percolator.Verify.AbstractResolvedExitFixtureInv
 import Percolator.Verify.AbstractResolvedExitCases
 
 /-!
