@@ -11,16 +11,12 @@ Defines `WitnessAuto.BufPiece`-backed accounts for the full 5-stage compiled wit
 genesis-compatible market creation params, permanently locked dead shares (`DEAD_INS_SHARES = 1000`,
 `totalShares = 3000`), and shared `mkSpec` / `fastSerializeLinkedInsTx` / `rChainOf` helpers.
 -/
-
 set_option autoImplicit false
-
 namespace Percolator.Verify.AbstractInsResolvedExitFixture
-
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.WitnessAuto
 open Percolator Percolator.InsuranceModule
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedShareLedgerTrace
 open Percolator.Verify.TypedInsDelayedExitFixture Percolator.Verify.TypedInsDelayedExitBridge
-
 def rPflW : Pubkey := wKey 520
 def rPflL : Pubkey := wKey 521
 def rOwnerW : Pubkey := wKey 522
@@ -161,6 +157,25 @@ def rIxWd : ByteArray := ByteArray.mk #[2] ++ WitnessAuto.wWord 1000
 
 theorem rChain0_slot : rChain0.slot = 2900 := rfl
 
+/-- `rChain0` market risk parameters satisfy every `handleCreateMarket` creation guard
+    (`SimpleOps.lean:89-109`): `minMm > 0`, `1 ≤ maxStaleness ≤ MAX_STALENESS`, `k5 + liq5 ≤ mmBps`,
+    `mmBps + maxMoveBps ≤ imBps`, `initNot ≤ MAX_MKT_NOTIONAL`, and `fundingCfg = 0`. -/
+theorem rChain0_market_create_params_ok :
+    let m := Market.readBytes (rChain0.acctOrEmpty fMktKey).data
+    let k5 := 5 * m.maxMoveBps + (m.maxMoveBps * m.maxMoveBps * 12 + 9999) / 10000
+    let liq5 := m.liqFeeBps + (m.liqFeeBps * k5 + 9999) / 10000
+    0 < m.minMm ∧ m.maxFrontBps.toUInt64 ≤ BPS_DEN ∧
+    0 < m.markPrice ∧ m.markPrice ≤ MAX_PRICE ∧
+    1 ≤ m.maxStaleness ∧ m.maxStaleness ≤ MAX_STALENESS ∧
+    0 < m.mmBps ∧ m.mmBps < m.imBps ∧ m.imBps ≤ BPS_DEN ∧
+    m.liqFeeBps ≤ m.mmBps ∧ m.maxMoveBps ≤ 1500 ∧
+    k5 + liq5 ≤ m.mmBps ∧ m.mmBps + m.maxMoveBps ≤ m.imBps ∧
+    m.tradeFeeBps ≤ 1000 ∧ 0 < m.maxOi ∧ m.maxOi ≤ MAX_OI ∧
+    m.fundingCfg = 0 ∧
+    (m.maxOi.toNat * m.markPrice.toNat + POS_SCALE.toNat - 1) / POS_SCALE.toNat ≤
+      MAX_MKT_NOTIONAL.toNat := by
+  decide +kernel
+
 /-- Frozen `marketRules` remain identical from `rChain0` through `rChain6` and `rChain7`. -/
 theorem rChain_marketRules_frozen :
     marketRules (Market.readBytes (rChain6.acctOrEmpty fMktKey).data) =
@@ -274,7 +289,6 @@ theorem rChainOf_accts_eq_of_ne (sl1 sl2 : UInt64)
     (step rfl (fun hk => congrArg (mkAcct _ _ _ ∘ baOfPieces) (e hl hk.symm)) rfl)))))))))))))))
 
 end Percolator.Verify.AbstractInsResolvedExitFixture
-
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
   LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractInsResolvedExitFixture."

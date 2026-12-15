@@ -117,6 +117,114 @@ theorem stage2_lpB_deposit : ∃ s2, InsuranceModule.dispatch ACC_MEM_LO
   · exact (hCommitEq fMktKey).trans ((hCal 1 fCoreProg hCs.2.1).trans s2_rChain2_accts.2.2.2.1)
   · exact (hCommitEq fSrcB).trans ((hCal 3 splTokenProgId hCs.2.2.1).trans s2_rChain2_accts.2.2.2.2.1)
   · exact (hCommitEq fVaultKey).trans ((hCal 5 splTokenProgId hCs.2.2.2).trans s2_rChain2_accts.2.2.2.2.2)
+
+theorem list_any_congr {α : Type} {l : List α} {p q : α → Bool}
+    (h : ∀ x ∈ l, p x = q x) : l.any p = l.any q := by
+  induction l with
+  | nil => rfl
+  | cons a rest ih =>
+    simp only [List.any_cons, h a List.mem_cons_self,
+      ih (fun x hx => h x (List.mem_cons_of_mem a hx))]
+
+theorem list_all_congr {α : Type} {l : List α} {p q : α → Bool}
+    (h : ∀ x ∈ l, p x = q x) : l.all p = l.all q := by
+  induction l with
+  | nil => rfl
+  | cons a rest ih =>
+    simp only [List.all_cons, h a List.mem_cons_self,
+      ih (fun x hx => h x (List.mem_cons_of_mem a hx))]
+
+theorem list_find?_congr {α : Type} {l : List α} {p q : α → Bool}
+    (h : ∀ x ∈ l, p x = q x) : l.find? p = l.find? q := by
+  induction l with
+  | nil => rfl
+  | cons a rest ih =>
+    simp only [List.find?_cons, h a List.mem_cons_self,
+      ih (fun x hx => h x (List.mem_cons_of_mem a hx))]
+
+theorem list_filterMap_congr {α β : Type} {l : List α} {f g : α → Option β}
+    (h : ∀ x ∈ l, f x = g x) : l.filterMap f = l.filterMap g := by
+  induction l with
+  | nil => rfl
+  | cons a rest ih =>
+    simp only [List.filterMap_cons, h a List.mem_cons_self,
+      ih (fun x hx => h x (List.mem_cons_of_mem a hx))]
+
+theorem memReadU64_eq_of_span {m1 m2 : Ptr → UInt8} {p : Ptr}
+    (h : ∀ k < 8, m1 (p + UInt64.ofNat k) = m2 (p + UInt64.ofNat k)) :
+    memReadU64 m1 p = memReadU64 m2 p := by
+  have h0 : m1 p = m2 p := by simpa [u64_add_0] using h 0 (by decide)
+  have h1 : m1 (p + 1) = m2 (p + 1) := h 1 (by decide)
+  have h2 : m1 (p + 2) = m2 (p + 2) := h 2 (by decide)
+  have h3 : m1 (p + 3) = m2 (p + 3) := h 3 (by decide)
+  have h4 : m1 (p + 4) = m2 (p + 4) := h 4 (by decide)
+  have h5 : m1 (p + 4 + 1) = m2 (p + 4 + 1) := by
+    rw [show p + 4 + 1 = p + UInt64.ofNat 5 from by
+      rw [u64_add_assoc]
+      rfl]
+    exact h 5 (by decide)
+  have h6 : m1 (p + 4 + 2) = m2 (p + 4 + 2) := by
+    rw [show p + 4 + 2 = p + UInt64.ofNat 6 from by
+      rw [u64_add_assoc]
+      rfl]
+    exact h 6 (by decide)
+  have h7 : m1 (p + 4 + 3) = m2 (p + 4 + 3) := by
+    rw [show p + 4 + 3 = p + UInt64.ofNat 7 from by
+      rw [u64_add_assoc]
+      rfl]
+    exact h 7 (by decide)
+  unfold memReadU64 memReadU32
+  rw [h0, h1, h2, h3, h4, h5, h6, h7]
+
+theorem memWriteU8_preserves {f1 f2 : Ptr → UInt8} {a p : Ptr} {v : UInt8}
+    (h : f1 a = f2 a) : memWriteU8 f1 p v a = memWriteU8 f2 p v a := by
+  unfold memWriteU8
+  split
+  · rfl
+  · exact h
+
+theorem memWriteU64_preserves {f1 f2 : Ptr → UInt8} {a p : Ptr} {v : UInt64}
+    (h : f1 a = f2 a) : memWriteU64 f1 p v a = memWriteU64 f2 p v a := by
+  unfold memWriteU64
+  exact memWriteU8_preserves (memWriteU8_preserves (memWriteU8_preserves (memWriteU8_preserves
+    (memWriteU8_preserves (memWriteU8_preserves (memWriteU8_preserves (memWriteU8_preserves h)))))))
+
+theorem memPatchRange_eq_inside {f1 f2 srcM : Ptr → UInt8} {dst src a : Ptr} {n : Nat}
+    (h : inSpanNat dst n a) :
+    memPatchRange f1 srcM dst src n a = memPatchRange f2 srcM dst src n a := by
+  unfold memPatchRange
+  simp only [h.1, h.2, and_self, ↓reduceIte]
+
+theorem memPatchRange_preserves {f1 f2 srcM : Ptr → UInt8} {a dst src : Ptr} {n : Nat}
+    (h : f1 a = f2 a) : memPatchRange f1 srcM dst src n a = memPatchRange f2 srcM dst src n a := by
+  unfold memPatchRange
+  split
+  · rfl
+  · exact h
+
+theorem chain_eq_of_accts_eq {c1 c2 : Chain}
+    (hSl : c1.slot = c2.slot) (hEst : c1.epochStartTimestamp = c2.epochStartTimestamp)
+    (hEp : c1.epoch = c2.epoch) (hLse : c1.leaderScheduleEpoch = c2.leaderScheduleEpoch)
+    (hUt : c1.unixTimestamp = c2.unixTimestamp) (hRent : c1.rent = c2.rent)
+    (hAccts : ∀ k, c1.accts k = c2.accts k) : c1 = c2 := by
+  cases c1 with
+  | mk a1 sl1 est1 ep1 lse1 ut1 r1 kc1 =>
+    cases c2 with
+    | mk a2 sl2 est2 ep2 lse2 ut2 r2 kc2 =>
+      dsimp only at hSl hEst hEp hLse hUt hRent hAccts
+      subst hSl hEst hEp hLse hUt hRent
+      have hFun : a1 = a2 := funext hAccts
+      subst hFun
+      rfl
+
+theorem commitTx_accts_eq_go {c : Chain} {metas : List TxAccMeta} {signers : List Pubkey}
+    {s : SvmState} {specs : List SerializedAccSpec}
+    (hSp : txAccSpecs c metas signers = specs) (k : Pubkey) :
+    (commitTx c metas signers s).accts k =
+      commitAcctsGo metas specs s 0 metas specs c.accts k := by
+  unfold commitTx
+  dsimp only
+  rw [hSp]
 end Percolator.Verify.AbstractInsResolvedExitDep
 open Lean Elab Command in #eval show CommandElabM Unit from liftTermElabM do
   LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractInsResolvedExitDep."
