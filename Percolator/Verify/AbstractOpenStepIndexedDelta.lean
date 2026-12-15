@@ -3,6 +3,9 @@
   finite-history value-trace closure for Issue #132 on `AbstractOpenStepDelta`.
 -/
 import Percolator.Verify.AbstractOpenStepDelta
+import Percolator.Verify.AbstractOpenStepOracleMatcher
+import Percolator.Verify.AbstractOpenStepClearTx
+import Percolator.Verify.AbstractOpenStepClaimTx
 import LeanSVM.Verify.Hygiene
 import Percolator.Verify.AbstractOpenOwnerHistory
 namespace Percolator.Verify.AbstractOpenStepIndexedDelta
@@ -12,12 +15,11 @@ open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedCoreNoninter
 open Percolator.Verify.TypedCoreOwnerScopedNi Percolator.Verify.TypedCoreExactRules
 open Percolator.Verify.AbstractOpenOwnerBase Percolator.Verify.AbstractOpenOwnerHistory
 open Percolator.Verify.TypedOpenEquityKernels Percolator.Verify.TypedLiqPhases
-open Percolator.Verify.TypedLiqMode1Headline Percolator.Verify.TypedOpenStepSimpleOracle
-open Percolator.Verify.TypedOpenStepOracle Percolator.Verify.TypedOpenStepTradeDefs
+open Percolator.Verify.TypedLiqMode1Headline Percolator.Verify.TypedOpenStepTradeDefs
 open Percolator.Verify.TypedOpenStepMatcherLoop Percolator.Verify.TypedOpenStepReadback
-open Percolator.Verify.TypedOpenStepMatcherTx Percolator.Verify.TypedOpenStepRefreshClaim
-open Percolator.Verify.TypedOpenStepClearClaim Percolator.Verify.TypedOpenStepClaimTx
-open Percolator.Verify.TypedOpenStepLiqTx Percolator.Verify.AbstractOpenStepDelta
+open Percolator.Verify.TypedOpenStepRefreshClaim Percolator.Verify.TypedOpenStepLiqTx
+open Percolator.Verify.AbstractOpenStepDelta Percolator.Verify.AbstractOpenStepOracleMatcher
+open Percolator.Verify.AbstractOpenStepClearTx Percolator.Verify.AbstractOpenStepClaimTx
 section
 attribute [local irreducible] MarkSettleEquityRule
 

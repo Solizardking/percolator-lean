@@ -3,11 +3,7 @@
   `OwnerScopedStepDelta`, `OwnerScopedValueTrace`, and data-equality equity/cleanliness lemmas.
 -/
 import Percolator.Verify.AbstractOpenOwnerBase
-import Percolator.Verify.TypedOpenStepOracle
-import Percolator.Verify.TypedOpenStepMatcherTx
 import Percolator.Verify.TypedOpenStepRefreshClaim
-import Percolator.Verify.TypedOpenStepClearClaim
-import Percolator.Verify.TypedOpenStepClaimTx
 import Percolator.Verify.TypedOpenStepLiqTx
 import LeanSVM.Verify.Hygiene
 namespace Percolator.Verify.AbstractOpenStepDelta
@@ -17,12 +13,9 @@ open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedCoreNoninter
 open Percolator.Verify.TypedCoreOwnerScopedNi Percolator.Verify.TypedCoreExactRules
 open Percolator.Verify.AbstractOpenOwnerBase
 open Percolator.Verify.TypedOpenEquityKernels Percolator.Verify.TypedLiqPhases
-open Percolator.Verify.TypedLiqMode1Headline Percolator.Verify.TypedOpenStepSimpleOracle
-open Percolator.Verify.TypedOpenStepOracle Percolator.Verify.TypedOpenStepTradeDefs
+open Percolator.Verify.TypedLiqMode1Headline Percolator.Verify.TypedOpenStepTradeDefs
 open Percolator.Verify.TypedOpenStepMatcherLoop Percolator.Verify.TypedOpenStepReadback
-open Percolator.Verify.TypedOpenStepMatcherTx Percolator.Verify.TypedOpenStepRefreshClaim
-open Percolator.Verify.TypedOpenStepClearClaim Percolator.Verify.TypedOpenStepClaimTx
-open Percolator.Verify.TypedOpenStepLiqTx
+open Percolator.Verify.TypedOpenStepRefreshClaim Percolator.Verify.TypedOpenStepLiqTx
 section
 attribute [local irreducible] MarkSettleEquityRule
 

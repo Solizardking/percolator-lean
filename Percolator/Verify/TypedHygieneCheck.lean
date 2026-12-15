@@ -203,7 +203,7 @@ import Percolator.Verify.TypedCertifiedRewardModule
 import Percolator.Verify.TypedCertifiedIndex
 import Percolator.Verify.AbstractClearDeadLegWitness
 import Percolator.Verify.AbstractGenesisNonFlatExits
-import Percolator.Verify.TypedIncClaimWitness
+import Percolator.Verify.AbstractIncClaimWitness
 import Percolator.Verify.AbstractIncSafetyWitness
 import Percolator.Verify.AbstractIncInitPoolExists
 import Percolator.Verify.AbstractIncSubmitExists
@@ -222,6 +222,9 @@ import Percolator.Verify.TypedOp23LpGrowWitness
 import Percolator.Verify.TypedOp23SettledCloseLongCor
 import Percolator.Verify.TypedOp23SettledCloseShortCor
 import Percolator.Verify.TypedOp23SettledWitness
+import Percolator.Verify.AbstractOpenStepOracleMatcher
+import Percolator.Verify.AbstractOpenStepClearTx
+import Percolator.Verify.AbstractOpenStepClaimTx
 import Percolator.Verify.AbstractOpenStepDelta
 import Percolator.Verify.AbstractOpenStepIndexedDelta
 import Percolator.Verify.AbstractOracleFieldFrameFinal

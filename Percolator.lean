@@ -417,8 +417,8 @@ import Percolator.Verify.TypedLiqMode1AgaveHyps
 import Percolator.Verify.TypedOpenEquityKernels
 import Percolator.Verify.TypedOpenSettleEquity
 import Percolator.Verify.TypedOpenSettleHelpers
-import Percolator.Verify.TypedOpenStepClaimTx
-import Percolator.Verify.TypedOpenStepClearClaim
+import Percolator.Verify.AbstractOpenStepClaimTx
+import Percolator.Verify.AbstractOpenStepClearTx
 import Percolator.Verify.TypedOpenStepDmpHelpers
 import Percolator.Verify.AbstractOpenStepDelta
 import Percolator.Verify.AbstractOpenStepIndexedDelta
@@ -427,12 +427,10 @@ import Percolator.Verify.TypedOpenStepLiqPrefix
 import Percolator.Verify.TypedOpenStepLiqTail
 import Percolator.Verify.TypedOpenStepLiqTx
 import Percolator.Verify.TypedOpenStepMatcherLoop
-import Percolator.Verify.TypedOpenStepMatcherTx
-import Percolator.Verify.TypedOpenStepOracle
+import Percolator.Verify.AbstractOpenStepOracleMatcher
 import Percolator.Verify.TypedOpenStepReadback
 import Percolator.Verify.TypedOpenStepRefreshClaim
 import Percolator.Verify.TypedOpenStepSettleMm
-import Percolator.Verify.TypedOpenStepSimpleOracle
 import Percolator.Verify.TypedOpenStepSpread
 import Percolator.Verify.TypedOpenStepTradeAll
 import Percolator.Verify.TypedOpenStepTradeCore
@@ -517,7 +515,7 @@ import Percolator.Verify.AbstractWindDownFlatWitness
 
 import Percolator.Verify.TypedIncClaimStory
 
-import Percolator.Verify.TypedIncClaimWitness
+import Percolator.Verify.AbstractIncClaimWitness
 
 import Percolator.Verify.AbstractRewardOpenWitnessFull
 
