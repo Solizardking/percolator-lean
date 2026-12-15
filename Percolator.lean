@@ -496,7 +496,7 @@ import Percolator.Verify.TypedLiveWinnerHaircut
 import Percolator.Verify.TypedLiveWinnerOpenSeq
 import Percolator.Verify.TypedWinnerPayoutWitness
 import Percolator.Verify.TypedRewardOpenWitness
-import Percolator.Verify.TypedClearDeadLegFreshWitness
+import Percolator.Verify.AbstractClearDeadLegWitness
 import Percolator.Verify.TypedMode4BothImDispatch
 import Percolator.Verify.TypedLiqSameMktWitness
 import Percolator.Verify.TypedAuthenticPoolWitness
