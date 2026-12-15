@@ -564,3 +564,4 @@ import Percolator.Verify.AbstractCoreTradeDemo
 import Percolator.Verify.AbstractRelyDemo
 import Percolator.Verify.AbstractCore21TierA
 import Percolator.Verify.AbstractCompLpDemo
+import Percolator.Verify.AbstractComp6Demo
