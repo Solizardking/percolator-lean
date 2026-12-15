@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedWinnerPayoutFixture
+import Percolator.Verify.AbstractWinnerPayoutSteps
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -12,15 +12,8 @@ namespace Percolator.Verify.AbstractWinnerPayoutWitness
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLiveness Percolator Percolator.Core.Kernels
 open Percolator.Core.Kernels.Specs Percolator.Verify.TypedChainComposition Percolator.Verify.TypedOutageExit
-open Percolator.Verify.TypedTradeOpenCore Percolator.Verify.TypedWinnerPayoutChain
-open Percolator.Verify.TypedWinnerPayoutTrace Percolator.Verify.TypedWinnerPayoutFixture
 open Percolator.Verify.TypedMarketCreateRules
-
-private theorem wSigOf {k : Pubkey} (hNe : k ≠ concreteTypedWorld.vaultKey := by decide +kernel)
-    (hOn : ¬ ConcreteIsOffCurvePda k := by
-      unfold ConcreteIsOffCurvePda
-      decide +kernel) :
-    concreteTypedWorld.allowedSigners k ∧ ¬ concreteTypedWorld.isOffCurve k := ⟨hNe, hOn⟩
+open Percolator.Verify.AbstractWinnerPayoutData Percolator.Verify.AbstractWinnerPayoutSteps
 
 /-- Concrete `AT` step predicate for `concreteTypedWorld` with vault PDA and unrestricted matcher guard. -/
 abbrev ConcreteWinnerAT (cA cB : Chain) : Prop :=
@@ -56,38 +49,8 @@ theorem winner_open_close_realise_withdraw_concrete_exact_witness :
         (fun k => k = concreteTypedWorld.vaultKey) concreteTypedWorld.allowedSigners
         concreteTypedWorld.allowedInboundPdas (fun _ => True)
         1000 POS_SCALE 1000 1020 1010 wChain cClose cRealized cFinal ∧
-      WinnerPayoutPost cClose cRealized cFinal m4 fW4 m6 fW6 dFinal fWFinal tokWFinal vltFinal := by
-  obtain ⟨c4, c6, c7, m4, fW4, m6, fW6, d7, fW7, tokW7, vlt7,
-      hTr, hm4, hfW4, hM4Act, hM4R, hM4F, hM4Tot, hHW4, hLW4S, hLW4P,
-      hm6, hfW6, hM6Act, hM6R, hM6Tot, hHW6, hLW6, hd7, hfW7, htok7, hvlt7,
-      _, _, hCap7, hTok7, _, hVlt7⟩ :=
-    winner_open_close_realise_withdraw_exact_trace
-      (isOffCurve := concreteTypedWorld.isOffCurve)
-      (isProgPda := fun k => k = concreteTypedWorld.vaultKey)
-      (allowedSigners := concreteTypedWorld.allowedSigners)
-      (allowedInboundPdas := concreteTypedWorld.allowedInboundPdas) (matcherIxGuard := fun _ => True)
-      wKeys wStoryPre wSigOf wSigOf wSigOf wSigOf
-  have hP0 : (Market.readBytes wMktAcct.data).markPrice = 1000 := by
-    rw [wMkt_read]
-    rfl
-  have hFee : UInt64.ofNat (tradeFeeNat POS_SCALE
-      (Market.readBytes wMktAcct.data).markPrice (Market.readBytes wMktAcct.data).tradeFeeBps) = 10 := by
-    rw [wMkt_read]
-    decide
-  have hPnl : UInt64.ofNat (POS_SCALE.toNat *
-      ((1020 - (Market.readBytes wMktAcct.data).markPrice) * K_SCALE).toNat /
-        (POS_SCALE * K_SCALE).toNat) = 20 := by
-    rw [wMkt_read]
-    decide
-  rw [hFee, hPnl, hP0] at hTr
-  rw [hPnl] at hM4Tot hLW4P
-  rw [hFee] at hHW4
-  rw [hFee, hPnl] at hHW6 hTok7 hVlt7
-  rw [wTokW_spl] at hTok7
-  rw [wVlt_spl] at hVlt7
-  exact ⟨wMkt_creation_valid.1, c4, c6, c7, m4, fW4, m6, fW6, d7, fW7, tokW7, vlt7,
-    hTr, hm4, hfW4, hM4Act, hM4R, hM4F, hM4Tot, hHW4, hLW4S, hLW4P,
-    hm6, hfW6, hM6Act, hM6R, hM6Tot, hHW6, hLW6, hd7, hfW7, htok7, hvlt7, hCap7, hTok7, hVlt7⟩
+      WinnerPayoutPost cClose cRealized cFinal m4 fW4 m6 fW6 dFinal fWFinal tokWFinal vltFinal :=
+  ⟨wMkt_creation_valid, winner_concrete_full⟩
 
 /-- `AT` corollary of `winner_open_close_realise_withdraw_concrete_exact_witness`. -/
 theorem winner_open_close_realise_withdraw_concrete_witness :
@@ -97,8 +60,10 @@ theorem winner_open_close_realise_withdraw_concrete_witness :
       WinnerPayoutPost cClose cRealized cFinal m4 fW4 m6 fW6 dFinal fWFinal tokWFinal vltFinal := by
   obtain ⟨_, c4, c6, c7, m4, fW4, m6, fW6, d7, fW7, tokW7, vlt7, hTr, rest⟩ :=
     winner_open_close_realise_withdraw_concrete_exact_witness
+  obtain ⟨hTrA, _, h5, h6, h7⟩ := hTr
+  have hB := h5.toAT.trans h6.toAT
   exact ⟨c4, c6, c7, m4, fW4, m6, fW6, d7, fW7, tokW7, vlt7,
-    hTr.toAT_stageA, hTr.toAT_stageB, hTr.toAT_stageC, hTr.toAT_all, rest⟩
+    hTrA.toAT, hB, h7.toAT, hTrA.toAT.trans (hB.trans h7.toAT), rest⟩
 
 #print axioms winner_open_close_realise_withdraw_concrete_exact_witness
 #print axioms winner_open_close_realise_withdraw_concrete_witness
