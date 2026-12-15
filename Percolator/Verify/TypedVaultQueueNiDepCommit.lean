@@ -25,18 +25,6 @@ open Percolator.Verify.TypedVaultQueueNiDepTab
 open Percolator.Verify.TypedVaultQueueNiDepExec
 open Percolator.Verify.TypedVaultQueueNiDepSpec
 
-private def depB : TxSlotBundle vChain0 vDepMetas [vOtherOwn] vDepIx vVaultProg 10 where
-  hB := vBoundsDep
-  hLen := by decide
-  hNonDup := fun i _ => by
-    have hAll : (txAccSpecs vChain0 vDepMetas [vOtherOwn]).all (fun s => !s.isDup) = true := by
-      decide +kernel
-    have hi : i.val < (txAccSpecs vChain0 vDepMetas [vOtherOwn]).length := by
-      rw [txAccSpecs_length]
-      exact i.isLt
-    have hM := List.all_eq_true.mp hAll _ (List.getElem_mem hi)
-    simpa only [Bool.not_eq_true'] using hM
-
 private theorem dep_not_cpiFoot_of_lt {sPost : SvmState}
     {x : Ptr} (hx : x.toNat < (depPtr 2).toNat) :
     ¬ CpiCommitted.CpiFoot sPost depViews x := by

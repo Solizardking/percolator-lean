@@ -17,7 +17,7 @@ open Percolator.Verify.TypedAuthenticCorePoolVm
 open Percolator.Verify.TypedVaultQueueCpiDepVm Percolator.Verify.TypedVaultQueueCpiWdVm
 open Percolator.Verify.TypedVaultQueueCpiGeom
 
-private theorem commitOne_at_owner {mem cur : UInt64 → UInt8} {inv : CpiInvocation}
+theorem commitOne_at_owner {mem cur : UInt64 → UInt8} {inv : CpiInvocation}
     {cs' : SvmState} {slotPtr : Ptr} {mi : CpiAccountInfo} {k : Nat}
     (hAllow : cpiMetaAllowsWrite mem inv mi = true) (hk : k < 32)
     (hOwnNW : mi.ownerPtr.toNat + 32 ≤ 2 ^ 64)
@@ -55,7 +55,7 @@ private theorem commitOne_at_owner {mem cur : UInt64 → UInt8} {inv : CpiInvoca
     omega
   simp only [hND, hNL, hNI, hInO.1, hInO.2, and_self, ↓reduceIte, hSub]
 
-private theorem commitOne_at_len {mem cur : UInt64 → UInt8} {inv : CpiInvocation}
+theorem commitOne_at_len {mem cur : UInt64 → UInt8} {inv : CpiInvocation}
     {cs' : SvmState} {slotPtr : Ptr} {mi : CpiAccountInfo} {k : Nat}
     (hAllow : cpiMetaAllowsWrite mem inv mi = true) (hk : k < 8)
     (hLenNW : (mi.lamportsPtr + 8).toNat + 8 ≤ 2 ^ 64)

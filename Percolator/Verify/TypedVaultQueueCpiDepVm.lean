@@ -12,7 +12,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.DoStep LeanS
 open Percolator Percolator.Core Percolator.Core.VaultOps
 open Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.TypedAuthenticCorePoolHelpers
 
-private theorem checkDexVaultAndMint_pure {d : Ptr} {m v t : AccountView} {s s' : SvmState}
+theorem checkDexVaultAndMint_pure {d : Ptr} {m v t : AccountView} {s s' : SvmState}
     (h : Kernels.checkDexVaultAndMint d m v t s = .ok () s') : s' = s := by
   unfold Kernels.checkDexVaultAndMint Kernels.checkTokenProg at h
   svm_symexec h

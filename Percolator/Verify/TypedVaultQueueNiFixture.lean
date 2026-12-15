@@ -179,20 +179,10 @@ theorem tx_data_u32 {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix 
     {off : Nat} (hOff : off + 4 ≤ (c.acctOrEmpty (metas[k]'hk).key).data.size) :
     s.readU32 (AccountView.dataPtr (accPtr ACC_MEM_LO (txAccSpecs c metas sg) k) + UInt64.ofNat off) =
       byteArrayReadU32 (c.acctOrEmpty (metas[k]'hk).key).data off := by
-  have hb (j : Nat) (hj : j < 4) :
-      s.mem (AccountView.dataPtr (accPtr ACC_MEM_LO (txAccSpecs c metas sg) k) +
-        UInt64.ofNat off + UInt64.ofNat j) =
-      byteArrayRead (c.acctOrEmpty (metas[k]'hk).key).data (off + j) := by
-    rw [u64_add_assoc, ← UInt64.ofNat_add]
-    exact tx_data_u8 hMem hB hk hNd (by omega)
-  unfold SvmState.readU32 byteArrayReadU32
-  have h0 : s.mem (AccountView.dataPtr (accPtr ACC_MEM_LO (txAccSpecs c metas sg) k) + UInt64.ofNat off) =
-      byteArrayRead (c.acctOrEmpty (metas[k]'hk).key).data off := by
-    simpa only [show UInt64.ofNat 0 = 0 from rfl, u64_add_0, Nat.add_zero] using hb 0 (by decide)
-  have h1 : s.mem (_ + 1) = _ := hb 1 (by decide)
-  have h2 : s.mem (_ + 2) = _ := hb 2 (by decide)
-  have h3 : s.mem (_ + 3) = _ := hb 3 (by decide)
-  rw [h0, h1, h2, h3]
+  have h := serializeTx_slot_readU32 c metas sg ix pid hB hk hNd off hOff
+  unfold SvmState.readU32 at h ⊢
+  rw [hMem]
+  exact h
 
 theorem tx_data_u64 {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray}
     {pid : Pubkey} {s : SvmState} (hMem : s.mem = (serializeTx c metas sg ix pid).mem)
@@ -202,15 +192,10 @@ theorem tx_data_u64 {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix 
     {off : Nat} (hOff : off + 8 ≤ (c.acctOrEmpty (metas[k]'hk).key).data.size) :
     s.readU64 (AccountView.dataPtr (accPtr ACC_MEM_LO (txAccSpecs c metas sg) k) + UInt64.ofNat off) =
       byteArrayReadU64 (c.acctOrEmpty (metas[k]'hk).key).data off := by
-  have hlo := tx_data_u32 hMem hB hk hNd (off := off) (by omega)
-  have hhi : s.readU32 (AccountView.dataPtr (accPtr ACC_MEM_LO (txAccSpecs c metas sg) k) +
-      UInt64.ofNat off + 4) = byteArrayReadU32 (c.acctOrEmpty (metas[k]'hk).key).data (off + 4) := by
-    rw [u64_add_assoc, show UInt64.ofNat off + (4 : UInt64) = UInt64.ofNat (off + 4) from by
-      change UInt64.ofNat off + UInt64.ofNat 4 = _
-      rw [← UInt64.ofNat_add]]
-    exact tx_data_u32 hMem hB hk hNd (by omega)
-  unfold SvmState.readU64 byteArrayReadU64
-  rw [hlo, hhi]
+  have h := serializeTx_slot_readU64 c metas sg ix pid hB hk hNd off hOff
+  unfold SvmState.readU64 SvmState.readU32 at h ⊢
+  rw [hMem]
+  exact h
 
 theorem tx_data_pubkey {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray}
     {pid : Pubkey} {s : SvmState} (hMem : s.mem = (serializeTx c metas sg ix pid).mem)
@@ -220,20 +205,10 @@ theorem tx_data_pubkey {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {
     {off : Nat} (hOff : off + 32 ≤ (c.acctOrEmpty (metas[k]'hk).key).data.size) :
     readPubkey s (AccountView.dataPtr (accPtr ACC_MEM_LO (txAccSpecs c metas sg) k) + UInt64.ofNat off) =
       byteArrayReadPubkey (c.acctOrEmpty (metas[k]'hk).key).data off := by
-  have hw (j : Nat) (hj : j + 8 ≤ 32) :
-      s.readU64 (AccountView.dataPtr (accPtr ACC_MEM_LO (txAccSpecs c metas sg) k) +
-        UInt64.ofNat off + UInt64.ofNat j) =
-      byteArrayReadU64 (c.acctOrEmpty (metas[k]'hk).key).data (off + j) := by
-    rw [u64_add_assoc, ← UInt64.ofNat_add]
-    exact tx_data_u64 hMem hB hk hNd (by omega)
-  unfold readPubkey byteArrayReadPubkey
-  have h0 : s.readU64 (AccountView.dataPtr (accPtr ACC_MEM_LO (txAccSpecs c metas sg) k) + UInt64.ofNat off) =
-      byteArrayReadU64 (c.acctOrEmpty (metas[k]'hk).key).data off := by
-    simpa only [show UInt64.ofNat 0 = 0 from rfl, u64_add_0, Nat.add_zero] using hw 0 (by decide)
-  have h8 : s.readU64 (_ + 8) = _ := hw 8 (by decide)
-  have h16 : s.readU64 (_ + 16) = _ := hw 16 (by decide)
-  have h24 : s.readU64 (_ + 24) = _ := hw 24 (by decide)
-  rw [h0, h8, h16, h24]
+  have h := serializeTx_slot_readPubkey c metas sg ix pid hB hk hNd off hOff
+  unfold readPubkey SvmState.readU64 SvmState.readU32 at h ⊢
+  rw [hMem]
+  exact h
 
 theorem tx_ix_u8 {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray}
     {pid : Pubkey} {s : SvmState} (hMem : s.mem = (serializeTx c metas sg ix pid).mem)
@@ -244,39 +219,15 @@ theorem tx_ix_u8 {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : B
   rw [hMem]
   exact serializeTx_ix_byte c metas sg ix pid hB.2.2 hOff
 
-theorem tx_ix_u32 {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray}
-    {pid : Pubkey} {s : SvmState} (hMem : s.mem = (serializeTx c metas sg ix pid).mem)
-    (hB : AgaveTxBounds c metas sg ix) {off : Nat} (hOff : off + 4 ≤ ix.size) :
-    s.readU32 (afterAccsPtr ACC_MEM_LO (txAccSpecs c metas sg) + 8 + UInt64.ofNat off) =
-      byteArrayReadU32 ix off := by
-  have hb (j : Nat) (hj : j < 4) :
-      s.mem (afterAccsPtr ACC_MEM_LO (txAccSpecs c metas sg) + 8 +
-        UInt64.ofNat off + UInt64.ofNat j) = byteArrayRead ix (off + j) := by
-    rw [u64_add_assoc, ← UInt64.ofNat_add]
-    exact tx_ix_u8 hMem hB (by omega)
-  unfold SvmState.readU32 byteArrayReadU32
-  have h0 : s.mem (afterAccsPtr ACC_MEM_LO (txAccSpecs c metas sg) + 8 + UInt64.ofNat off) =
-      byteArrayRead ix off := by
-    simpa only [show UInt64.ofNat 0 = 0 from rfl, u64_add_0, Nat.add_zero] using hb 0 (by decide)
-  have h1 : s.mem (_ + 1) = _ := hb 1 (by decide)
-  have h2 : s.mem (_ + 2) = _ := hb 2 (by decide)
-  have h3 : s.mem (_ + 3) = _ := hb 3 (by decide)
-  rw [h0, h1, h2, h3]
-
 theorem tx_ix_u64 {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray}
     {pid : Pubkey} {s : SvmState} (hMem : s.mem = (serializeTx c metas sg ix pid).mem)
     (hB : AgaveTxBounds c metas sg ix) {off : Nat} (hOff : off + 8 ≤ ix.size) :
     s.readU64 (afterAccsPtr ACC_MEM_LO (txAccSpecs c metas sg) + 8 + UInt64.ofNat off) =
       byteArrayReadU64 ix off := by
-  have hlo := tx_ix_u32 hMem hB (off := off) (by omega)
-  have hhi : s.readU32 (afterAccsPtr ACC_MEM_LO (txAccSpecs c metas sg) + 8 +
-      UInt64.ofNat off + 4) = byteArrayReadU32 ix (off + 4) := by
-    rw [u64_add_assoc, show UInt64.ofNat off + (4 : UInt64) = UInt64.ofNat (off + 4) from by
-      change UInt64.ofNat off + UInt64.ofNat 4 = _
-      rw [← UInt64.ofNat_add]]
-    exact tx_ix_u32 hMem hB (by omega)
-  unfold SvmState.readU64 byteArrayReadU64
-  rw [hlo, hhi]
+  have h := serializeTx_ix_readU64 (progId := pid) hB (fun _ _ => rfl) hOff
+  unfold SvmState.readU64 SvmState.readU32 at h ⊢
+  rw [hMem]
+  exact h
 
 end Percolator.Verify.TypedVaultQueueNiFixture
 

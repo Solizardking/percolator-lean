@@ -15,6 +15,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.Core
 open Percolator.Verify.TypedInsuranceSpecs Percolator.Verify.TypedInsCpiNonVacuity
 open Percolator.Verify.TypedAuthenticCorePoolCpi
 open Percolator.Verify.TypedVaultQueueCpiGeom Percolator.Verify.TypedVaultQueueCpiSys
+open Percolator.Verify.TypedVaultQueueCpiAuth
 
 theorem sysInvokeSignedC_ok0 {ixPtr infosPtr infosLen seedsPtr seedsLen : UInt64}
     {s t : SvmState} (hCall : sysInvokeSignedC ixPtr infosPtr infosLen seedsPtr seedsLen s = .ok 0 t) :
@@ -69,74 +70,6 @@ theorem resolved_at_k {mem : UInt64 → UInt8} {inv : CpiInvocation}
   unfold cpiMetaInfo at hMi
   rw [List.getElem?_eq_getElem hm, Option.bind_some] at hMi
   exact Option.some.inj (hGe.symm.trans hMi)
-
-theorem commitOne_at_owner {mem cur : UInt64 → UInt8} {inv : CpiInvocation}
-    {cs' : SvmState} {slotPtr : Ptr} {mi : CpiAccountInfo} {k : Nat}
-    (hAllow : cpiMetaAllowsWrite mem inv mi = true) (hk : k < 32)
-    (hOwnNW : mi.ownerPtr.toNat + 32 ≤ 2 ^ 64)
-    (hOL : spansDisjoint mi.ownerPtr 32 mi.lamportsPtr 8)
-    (hOL8 : spansDisjoint mi.ownerPtr 32 (mi.lamportsPtr + 8) 8)
-    (hOI : spansDisjoint mi.ownerPtr 32 (mi.infoPtr + 16) 8)
-    (hOD : spansDisjoint mi.ownerPtr 32 mi.dataPtr mi.dataLen) :
-    commitOneCpiAccount mem inv cs' slotPtr mi cur (mi.ownerPtr + UInt64.ofNat k) =
-      cs'.mem (slotPtr + ABI.accOwnerOffset + UInt64.ofNat k) := by
-  unfold commitOneCpiAccount
-  simp only [hAllow, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
-  have hS0 : ∀ f : UInt64 → UInt8, (if decide (mi.lamportsPtr.toNat + 8 ≤ 2 ^ 64) then
-      memWriteU64 f mi.lamportsPtr (cs'.readU64 (slotPtr + ABI.accLamportsOffset)) else f)
-      (mi.ownerPtr + UInt64.ofNat k) = f (mi.ownerPtr + UInt64.ofNat k) := by
-    intro f
-    split
-    · rename_i hNW
-      exact memWriteU64_outside f mi.lamportsPtr _ _ (of_decide_eq_true hNW)
-        (span_not_in8 (spansDisjoint_symm hOL) hk hOwnNW)
-    · rfl
-  rw [hS0]
-  unfold memPatchRange
-  have hND := span_not_nat (spansDisjoint_symm hOD) hk hOwnNW
-  have hNL := span_not_nat (spansDisjoint_symm hOL8) hk hOwnNW
-  have hNI := span_not_nat (spansDisjoint_symm hOI) hk hOwnNW
-  simp only [inSpanNat, show (8 : UInt64).toNat = 8 from rfl] at hND hNL hNI
-  have hSub : (mi.ownerPtr + UInt64.ofNat k).toNat - mi.ownerPtr.toNat = k := by
-    rw [u64_add_ofNat_toNat_noWrap (by omega)]
-    omega
-  have hInO : mi.ownerPtr.toNat ≤ (mi.ownerPtr + UInt64.ofNat k).toNat ∧
-      (mi.ownerPtr + UInt64.ofNat k).toNat < mi.ownerPtr.toNat + 32 := by
-    rw [u64_add_ofNat_toNat_noWrap (by omega)]
-    omega
-  simp only [hND, hNL, hNI, hInO.1, hInO.2, and_self, ↓reduceIte, hSub]
-
-theorem commitOne_at_len {mem cur : UInt64 → UInt8} {inv : CpiInvocation}
-    {cs' : SvmState} {slotPtr : Ptr} {mi : CpiAccountInfo} {k : Nat}
-    (hAllow : cpiMetaAllowsWrite mem inv mi = true) (hk : k < 8)
-    (hLenNW : (mi.lamportsPtr + 8).toNat + 8 ≤ 2 ^ 64)
-    (hL8L : spansDisjoint (mi.lamportsPtr + 8) 8 mi.lamportsPtr 8)
-    (hL8D : spansDisjoint (mi.lamportsPtr + 8) 8 mi.dataPtr mi.dataLen) :
-    commitOneCpiAccount mem inv cs' slotPtr mi cur (mi.lamportsPtr + 8 + UInt64.ofNat k) =
-      cs'.mem (slotPtr + ABI.accDataLenOffset + UInt64.ofNat k) := by
-  unfold commitOneCpiAccount
-  simp only [hAllow, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
-  have hS0 : ∀ f : UInt64 → UInt8, (if decide (mi.lamportsPtr.toNat + 8 ≤ 2 ^ 64) then
-      memWriteU64 f mi.lamportsPtr (cs'.readU64 (slotPtr + ABI.accLamportsOffset)) else f)
-      (mi.lamportsPtr + 8 + UInt64.ofNat k) = f (mi.lamportsPtr + 8 + UInt64.ofNat k) := by
-    intro f
-    split
-    · rename_i hNW
-      exact memWriteU64_outside f mi.lamportsPtr _ _ (of_decide_eq_true hNW)
-        (span_not_in8 (spansDisjoint_symm hL8L) hk hLenNW)
-    · rfl
-  rw [hS0]
-  unfold memPatchRange
-  have hND := span_not_nat (spansDisjoint_symm hL8D) hk hLenNW
-  simp only [inSpanNat] at hND
-  have hSub : (mi.lamportsPtr + 8 + UInt64.ofNat k).toNat - (mi.lamportsPtr + 8).toNat = k := by
-    rw [u64_add_ofNat_toNat_noWrap (by omega)]
-    omega
-  have hInL : (mi.lamportsPtr + 8).toNat ≤ (mi.lamportsPtr + 8 + UInt64.ofNat k).toNat ∧
-      (mi.lamportsPtr + 8 + UInt64.ofNat k).toNat < (mi.lamportsPtr + 8).toNat + 8 := by
-    rw [u64_add_ofNat_toNat_noWrap (by omega)]
-    omega
-  simp only [hND, hInL.1, hInL.2, and_self, ↓reduceIte, hSub]
 
 private theorem commitGo_after_clean {mem : UInt64 → UInt8} {inv : CpiInvocation}
     {allSpecs : List SerializedAccSpec} {cs' : SvmState} {x : Ptr} :
@@ -241,33 +174,6 @@ structure TakeoverSlot7Geom (mem : UInt64 → UInt8) (inv : CpiInvocation) (mi :
     spansDisjoint info.lamportsPtr 8 (mi.lamportsPtr + 8) 8 ∧
     spansDisjoint (info.lamportsPtr + 8) 8 (mi.lamportsPtr + 8) 8 ∧
     spansDisjoint (info.infoPtr + 16) 8 (mi.lamportsPtr + 8) 8
-
-theorem sub_lt_of_add {p : Ptr} {k : Nat} {w : UInt64} (hk : k < w.toNat) :
-    (p + UInt64.ofNat k) - p < w := by
-  have hSub : (p + UInt64.ofNat k) - p = UInt64.ofNat k := by
-    rw [UInt64.add_comm, UInt64.add_sub_cancel]
-  rw [hSub, UInt64.lt_iff_toNat_lt, UInt64.toNat_ofNat_of_lt' (Nat.lt_trans hk w.toNat_lt)]
-  exact hk
-
-theorem cpiWritebackDataLen_le_add_max (old newLen : UInt64)
-    (hOld : old.toNat + MAX_PERMITTED_DATA_INCREASE.toNat < 2 ^ 64) :
-    (cpiWritebackDataLen old newLen).toNat ≤ old.toNat + MAX_PERMITTED_DATA_INCREASE.toNat := by
-  have hCap : (cpiCappedDataLen old newLen).toNat ≤ old.toNat + MAX_PERMITTED_DATA_INCREASE.toNat := by
-    unfold cpiCappedDataLen
-    split
-    · split
-      · rename_i hLe
-        have h1 := UInt64.le_iff_toNat_le.mp hLe
-        rwa [u64_add_toNat_noWrap hOld] at h1
-      · rw [u64_add_toNat_noWrap hOld]
-        exact Nat.le_refl _
-    · exact Nat.le_add_right _ _
-  unfold cpiWritebackDataLen
-  split
-  · exact hCap
-  · rename_i hGt
-    have h1 := UInt64.lt_iff_toNat_lt.mp (UInt64.not_le.mp hGt)
-    omega
 
 end Percolator.Verify.TypedVaultQueueCpiTakeoverAuthHelpers
 

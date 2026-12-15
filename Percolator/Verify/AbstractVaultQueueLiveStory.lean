@@ -170,7 +170,7 @@ theorem compiled_lp_a_end_to_end_queued_payout {cfg : VaultLpConfig} {rKey lpOwn
       exitCap ≤ vaultCapNav c2 cfg.lpPflKey - vaultCapNav (commitTx c2 wdMetas wdSg postWd) cfg.lpPflKey := by
     intro hZ hEq
     have hB := hFullBound hEq
-    rw [hZ, Nat.mul_zero, ceilDiv_zero L.den L.denPos, Nat.sub_zero] at hB
+    rw [hZ, Nat.mul_zero, ceilDiv_zero L.den, Nat.sub_zero] at hB
     exact hB
   exact ⟨hLive3, hSl1 ▸ hSl12, hGenBound, hFullBound, hZeroBound⟩
 

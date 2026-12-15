@@ -21,6 +21,7 @@ open Percolator.Verify.TypedInsuranceSpecs Percolator.Verify.TypedAuthenticCoreP
 open Percolator.Verify.TypedVaultQueueCpiGeom Percolator.Verify.TypedVaultQueueCpiBind
 open Percolator.Verify.TypedVaultQueueCpiTakeoverAuthHelpers
 open Percolator.Verify.TypedVaultQueueCpiTakeoverWire
+open Percolator.Verify.TypedVaultQueueCpiTransfer Percolator.Verify.TypedVaultQueueCpiSys
 
 def tkBaseViews (s : SvmState) (accs : Ptr) : List AccountView :=
   [0, 8, 16, 24, 32, 40, 48, 56, 64].map (fun k => s.readU64 (accs + k))

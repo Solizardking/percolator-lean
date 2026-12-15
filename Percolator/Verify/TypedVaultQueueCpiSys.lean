@@ -13,7 +13,7 @@ open Percolator.Verify.TypedInsuranceSpecs
 open Percolator.Verify.TypedAuthenticCorePoolCpi
 open Percolator.Verify.TypedVaultQueueCpiGeom Percolator.Verify.TypedVaultQueueCpiAuth
 
-private theorem cpiWritebackDataLen_le_add_max (old newLen : UInt64)
+theorem cpiWritebackDataLen_le_add_max (old newLen : UInt64)
     (hOld : old.toNat + MAX_PERMITTED_DATA_INCREASE.toNat < 2 ^ 64) :
     (cpiWritebackDataLen old newLen).toNat ≤ old.toNat + MAX_PERMITTED_DATA_INCREASE.toNat := by
   have hCap : (cpiCappedDataLen old newLen).toNat ≤ old.toNat + MAX_PERMITTED_DATA_INCREASE.toNat := by
@@ -60,7 +60,7 @@ private theorem sub_not_lt_of_not_inSpanNat {x p : UInt64} {w : UInt64} {cap : N
       omega
     omega
 
-private theorem sub_lt_of_add {p : Ptr} {k : Nat} {w : UInt64} (hk : k < w.toNat) :
+theorem sub_lt_of_add {p : Ptr} {k : Nat} {w : UInt64} (hk : k < w.toNat) :
     (p + UInt64.ofNat k) - p < w := by
   have hSub : (p + UInt64.ofNat k) - p = UInt64.ofNat k := by
     rw [UInt64.add_comm, UInt64.add_sub_cancel]

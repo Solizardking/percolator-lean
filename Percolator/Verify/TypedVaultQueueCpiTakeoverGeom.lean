@@ -1,10 +1,10 @@
 import Percolator.Verify.TypedVaultQueueCpiTakeoverGeomHelpers
+import Percolator.Verify.TypedVaultLpTakeoverLiqCpi
 import LeanSVM.Verify.Hygiene
 
 /-! Authentic-CPI bridge for Op 4's Core Op 12 takeover CPI (`cpiTakeoverLiquidateSigned`). -/
 
 set_option autoImplicit false
-
 namespace Percolator.Verify.TypedVaultQueueCpiTakeoverGeom
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.CpiInvokeAuto
@@ -14,8 +14,9 @@ open Percolator.Verify.TypedShareLedgerVaultTakeoverCommit
 open Percolator.Verify.TypedInsuranceSpecs Percolator.Verify.TypedAuthenticCorePoolCpi
 open Percolator.Verify.TypedVaultQueueCpiGeom Percolator.Verify.TypedVaultQueueCpiBind
 open Percolator.Verify.TypedVaultQueueCpiTakeoverAuthHelpers Percolator.Verify.TypedVaultQueueCpiTakeoverAuth
-open Percolator.Verify.TypedVaultQueueCpiTakeoverLens Percolator.Verify.TypedVaultQueueCpiTakeoverWire
+open Percolator.Verify.TypedVaultLpTakeoverLiqCpi Percolator.Verify.TypedVaultQueueCpiTakeoverWire
 open Percolator.Verify.TypedVaultQueueCpiTakeoverGeomHelpers
+open Percolator.Verify.TypedVaultQueueCpiTransfer
 
 /-- Authentic-CPI discharge of Op 4's Core Op 12 takeover CPI (`cpiTakeoverLiquidateSigned`). -/
 theorem takeover_liq_cpi_authentic {ι : Type} [DecidableEq ι] {L : OriginalSlotLayout ι}
@@ -115,26 +116,42 @@ theorem takeover_liq_cpi_authentic {ι : Type} [DecidableEq ι] {L : OriginalSlo
     simpa only [mi, expectedCpiInfo, OriginalSlotLayout.lamportsPtr, u64_add_assoc,
       show ABI.accLamportsOffset + 8 = ABI.accDataLenOffset from rfl, hPflLen] using hLens i9)
   have hGeom := takeover_slot7_geom (mem := u.mem) hBindAll hInj hMiMem hMiBind hMiLen
-  have hNeBasePk (k : Nat) (hk : k < 7) :
-      readPubkey u (AccountView.keyPtr ((tkBaseViews s accs)[k]'(by simp [tkBaseViews]
-                                                                    omega))) ≠
-        readPubkey u (AccountView.keyPtr (L.slotPtr i9)) := by
+  have hNeBaseIdx (k : Nat) (hk : k < 7) :
+      ∃ ik, (tkBaseViews s accs)[k]'(by simp [tkBaseViews]
+                                        omega) = L.slotPtr ik ∧ ik ≠ i9 := by
     have hMemK : (tkBaseViews s accs)[k]'(by simp [tkBaseViews]
                                              omega) ∈ tkBaseViews s accs ++ trails :=
       List.mem_append_left _ (List.getElem_mem _)
     obtain ⟨ik, hik⟩ := hMap _ hMemK
-    have hNe : ik ≠ i9 := by
-      intro hEq
-      have hNd9 := (List.nodup_append.mp hNd).1
-      have h7 : (tkBaseViews s accs)[7]'(by simp [tkBaseViews]) = L.slotPtr i9 := by
-        simp [tkBaseViews, hPfl]
-      have hk9 : k < (tkBaseViews s accs).length := by
-        simp [tkBaseViews]
-        omega
-      have hNeG := List.pairwise_iff_getElem.mp hNd9 k 7 hk9 (by simp [tkBaseViews]) hk
-      exact hNeG ((hik.trans (hEq ▸ rfl)).trans h7.symm)
+    refine ⟨ik, hik, fun hEq => ?_⟩
+    have hNd9 := (List.nodup_append.mp hNd).1
+    have h7 : (tkBaseViews s accs)[7]'(by simp [tkBaseViews]) = L.slotPtr i9 := by
+      simp [tkBaseViews, hPfl]
+    have hk9 : k < (tkBaseViews s accs).length := by
+      simp [tkBaseViews]
+      omega
+    have hNeG := List.pairwise_iff_getElem.mp hNd9 k 7 hk9 (by simp [tkBaseViews]) hk
+    exact hNeG ((hik.trans (hEq ▸ rfl)).trans h7.symm)
+  have hNeBasePk (k : Nat) (hk : k < 7) :
+      readPubkey u (AccountView.keyPtr ((tkBaseViews s accs)[k]'(by simp [tkBaseViews]
+                                                                    omega))) ≠
+        readPubkey u (AccountView.keyPtr (L.slotPtr i9)) := by
+    obtain ⟨ik, hik, hNe⟩ := hNeBaseIdx k hk
     rw [hik, hKeyU ik, hKeyU i9]
     exact hDistinctKeys ik i9 hNe
+  have hKeyNe7 : ∀ k ∈ ([0, 8, 16, 24, 32, 40, 48] : List UInt64),
+      readPubkey s (AccountView.keyPtr (s.readU64 (accs + k))) ≠
+        readPubkey s (AccountView.keyPtr (s.readU64 (accs + 56))) := by
+    have hAt (k : Nat) (hk : k < 7) :
+        readPubkey s (AccountView.keyPtr ((tkBaseViews s accs)[k]'(by simp [tkBaseViews]
+                                                                      omega))) ≠
+          readPubkey s (AccountView.keyPtr (s.readU64 (accs + 56))) := by
+      obtain ⟨ik, hik, hNe⟩ := hNeBaseIdx k hk
+      rw [hik, hPfl]
+      exact hDistinctKeys ik i9 hNe
+    simp only [List.forall_mem_cons, List.not_mem_nil, false_imp_iff, implies_true, and_true]
+    exact ⟨hAt 0 (by decide), hAt 1 (by decide), hAt 2 (by decide), hAt 3 (by decide),
+      hAt 4 (by decide), hAt 5 (by decide), hAt 6 (by decide)⟩
   have hMi7 : TypedInsuranceSpecs.cpiMetaInfo u.mem inv 7 = some mi := by
     unfold TypedInsuranceSpecs.cpiMetaInfo
     rw [hWireMetas]
@@ -242,24 +259,11 @@ theorem takeover_liq_cpi_authentic {ι : Type} [DecidableEq ι] {L : OriginalSlo
           hLen9 hNd7 hGeom hV0Out
       exact ⟨hV0, hOwnT, hLenT, hMagT, hDexT, hOwnPT, hCtxT, Or.inr ⟨cs, cs', _, hCert⟩⟩
   obtain ⟨hV0, hOwnT, hLenT, hMagT, hDexT, hOwnPT, hCtxT, hLiqCert⟩ := hCore
-  have hLensPre : ∀ info ∈ inv.infos, memReadU64 u.mem (info.lamportsPtr + 8) = info.dataLen := by
-    rw [hWireInfos]
-    intro info hIn
-    obtain ⟨k, hb, he⟩ := expectedCpiInfos_bind hLens wire.infosEnd hMap info hIn
-    rw [hb.2.2.1, memReadU64_eq_readU64]
-    have hFk := L.fits k
-    have hLk := L.lamportsPtr_toNat k
-    have hL8 : (L.lamportsPtr k + 8).toNat = (L.lamportsPtr k).toNat + 8 :=
-      u64_add_ofNat_toNat_noWrap (k := 8) (by omega)
-    have hEqU : u.readU64 (L.lamportsPtr k + 8) = s.readU64 (L.lamportsPtr k + 8) :=
-      readU64_eq_of_memEqRange (by omega) fun x hx => wire.above x (by unfold inSpan at hx
-                                                                       have := L.above k
-                                                                       omega)
-    rw [hEqU]
-    exact UInt64.toNat_inj.mp ((hLens k).trans he.symm)
-  obtain ⟨hAllLens, hAllKeys⟩ :=
-    authenticCpi_sysInvoke_takeover_lens_keys hAuthU call.run hProgU wire.dataLen hOpU hLen9
-      hNd7 hSz7 hBindAll hLensPre
+  obtain ⟨_, _, hLensT, hKeysT, _⟩ := takeover_liq_cpi_headers (L := L) hAuth room hi hPercAb hProg
+    (fun k hk => hMap _ (List.mem_append_left _ (by
+      unfold tkBaseViews
+      exact List.mem_map_of_mem hk)))
+    trailing trailLength trailPath (fun a ha => hMap a (List.mem_append_right _ ha)) hLens hKeyNe7 run
   have hSp := call.frame.stack
   unfold StackStep at hSp
   rw [scratch.sp] at hSp
@@ -280,15 +284,7 @@ theorem takeover_liq_cpi_authentic {ι : Type} [DecidableEq ι] {L : OriginalSlo
     hCtxT.trans (hPkU PflOff.matcherCtx (by decide)),
     hLiqCert.imp (fun h x hx => (h x hx).trans (wire.above x (by unfold inSpanNat at hx
                                                                  omega))) id,
-    fun i => (hAllLens i).trans (by
-      have hFi := L.fits i
-      have hLi := L.lamportsPtr_toNat i
-      have hL8 : (L.lamportsPtr i + 8).toNat = (L.lamportsPtr i).toNat + 8 :=
-        u64_add_ofNat_toNat_noWrap (k := 8) (by omega)
-      exact readU64_eq_of_memEqRange (by omega) fun x hx => wire.above x (by unfold inSpan at hx
-                                                                             have := L.above i
-                                                                             omega)),
-    fun i => (hAllKeys i).trans (hKeyU i), ⟨by omega, by omega⟩,
+    fun i => UInt64.toNat_inj.mp ((hLensT i).trans (hLens i).symm), hKeysT, ⟨by omega, by omega⟩,
     hMetaC.1.trans scratch.handler, hMetaC.2.trans scratch.privileges⟩
 
 end Percolator.Verify.TypedVaultQueueCpiTakeoverGeom

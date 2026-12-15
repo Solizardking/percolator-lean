@@ -517,9 +517,7 @@ import Percolator.Verify.TypedVaultQueueNiDepTab
 import Percolator.Verify.TypedVaultQueueNiDepTail
 import Percolator.Verify.TypedVaultQueueNiDepTransfer
 import Percolator.Verify.TypedVaultQueueNiFixture
-import Percolator.Verify.TypedVaultQueueNiWdBody
-import Percolator.Verify.TypedVaultQueueNiWdCommit
-import Percolator.Verify.TypedVaultQueueNiWdPre
+import Percolator.Verify.AbstractVaultQueueKernelWitness
 import Percolator.Verify.TypedOp23SettledOracleAmmDispatch
 import Percolator.Verify.TypedOp23SettledCloseLongCor
 import Percolator.Verify.TypedOp23SettledCloseShortCor

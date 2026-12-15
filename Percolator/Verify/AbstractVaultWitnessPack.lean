@@ -3,7 +3,7 @@ import Percolator.Verify.TypedVaultLpWithdrawWitness
 import Percolator.Verify.TypedVaultLpCompiledWitness
 import Percolator.Verify.TypedVaultLpWdNonZeroImWitness
 import Percolator.Verify.TypedVaultQueueNiTrace
-import Percolator.Verify.TypedVaultQueueNiWdCommit
+import Percolator.Verify.AbstractVaultQueueKernelWitness
 import Percolator.Verify.TypedVaultQueueNiDepCommit
 import LeanSVM.Verify.Hygiene
 
@@ -132,7 +132,7 @@ open Percolator.Verify.TypedWithdrawQueueNi (Matured)
 open Percolator.Verify.TypedQueueNiMath Percolator.Verify.TypedVaultQueueNiSteps
 open Percolator.Verify.TypedVaultQueueNiReadback Percolator.Verify.TypedVaultQueueNiCommit
 open Percolator.Verify.TypedVaultQueueNiTrace Percolator.Verify.TypedVaultQueueNiFixture
-open Percolator.Verify.TypedVaultQueueNiWdBody Percolator.Verify.TypedVaultQueueNiWdCommit
+open Percolator.Verify.AbstractVaultQueueKernelWitness
 open Percolator.Verify.TypedVaultQueueNiDepExec Percolator.Verify.TypedVaultQueueNiDepSpec
 open Percolator.Verify.TypedVaultQueueNiDepCommit
 
@@ -175,7 +175,7 @@ theorem compiled_vault_queue_ni_witness :
       vaultTotalShares c0 vVaultKey = 1502 ∧ vaultTotalShares c1 vVaultKey = 1501 ∧
       vaultTotalPendingShares c0 vVaultKey = 502 ∧ vaultTotalPendingShares c1 vVaultKey = 501 ∧
       QueueNiTail c0 c1 := by
-  obtain ⟨postWd, hWdOk, _, _, _⟩ := vWdDispatch_ok
+  obtain ⟨postWd, hWdOk, _, _⟩ := vWdDispatch_ok
   obtain ⟨hSh1, hPend1, hNe⟩ := vChainWd_facts
   obtain ⟨hTr, hTail⟩ := queue_ni_step_tail (.vaultWithdraw vWdMetas [vWdOwn] vWdIx rejectCpiHandler vBoundsWd
     (by decide +kernel) (by decide +kernel) (meta_rw_ok vWdMetas (by decide +kernel))

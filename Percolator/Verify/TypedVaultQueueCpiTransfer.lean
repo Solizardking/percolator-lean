@@ -15,7 +15,7 @@ open Percolator Percolator.Core Percolator.PercolatorVault
 open Percolator.Verify.TypedShareLedgerVaultOps Percolator.Verify.TypedAuthenticCorePoolCpi
 open Percolator.Verify.TypedVaultQueueCpiSys Percolator.Verify.TypedVaultQueueCpiBind
 
-private theorem expectedCpiInfos_bind {ι : Type} [DecidableEq ι] {L : OriginalSlotLayout ι}
+theorem expectedCpiInfos_bind {ι : Type} [DecidableEq ι] {L : OriginalSlotLayout ι}
     {s : SvmState} {p : Ptr} {views : List AccountView}
     (lengths : ∀ i, (s.readU64 (L.lamportsPtr i + 8)).toNat = L.origLen i)
     (room : p.toNat + 56 * views.length ≤ STACK_MEM_HI.toNat)
@@ -41,7 +41,7 @@ private theorem expectedCpiInfos_bind {ι : Type} [DecidableEq ι] {L : Original
     · have addr : (p + 56).toNat = p.toNat + 56 := u64_add_ofNat_toNat_noWrap (k := 56) (by omega)
       exact ih (by omega) (fun b hb => slots b (List.mem_cons_of_mem a hb)) info tail
 
-private theorem expectedCpiInfos_mem_dataPtr {s : SvmState} {p : Ptr} {views : List AccountView}
+theorem expectedCpiInfos_mem_dataPtr {s : SvmState} {p : Ptr} {views : List AccountView}
     {info : CpiAccountInfo} (h : info ∈ expectedCpiInfosList s p views) :
     ∃ v ∈ views, info.dataPtr = v.dataPtr := by
   induction views generalizing p with
@@ -52,7 +52,7 @@ private theorem expectedCpiInfos_mem_dataPtr {s : SvmState} {p : Ptr} {views : L
     · obtain ⟨v, hv, he⟩ := ih ht
       exact ⟨v, List.mem_cons_of_mem a hv, he⟩
 
-private theorem layout_dataPtr_inj {ι : Type} [DecidableEq ι] {L : OriginalSlotLayout ι} {i j : ι}
+theorem layout_dataPtr_inj {ι : Type} [DecidableEq ι] {L : OriginalSlotLayout ι} {i j : ι}
     (h : L.dataPtr i = L.dataPtr j) : i = j := by
   by_cases hEq : i = j
   · exact hEq
@@ -63,7 +63,7 @@ private theorem layout_dataPtr_inj {ι : Type} [DecidableEq ι] {L : OriginalSlo
     have hFi := L.fits i
     omega
 
-private theorem expectedCpiInfos_inj_of_nodup {ι : Type} [DecidableEq ι] {L : OriginalSlotLayout ι}
+theorem expectedCpiInfos_inj_of_nodup {ι : Type} [DecidableEq ι] {L : OriginalSlotLayout ι}
     {s : SvmState} {p : Ptr} {views : List AccountView} (hNd : views.Nodup)
     (slots : ∀ a ∈ views, ∃ i, a = L.slotPtr i) :
     ∀ a ∈ expectedCpiInfosList s p views, ∀ b ∈ expectedCpiInfosList s p views,

@@ -171,7 +171,7 @@ private theorem dep_navGeom {T : DepositPricingTrace ACC_MEM_LO vDepS0} {sPost :
           exact Or.inr (by decide +kernel)
     · exact absurd hm (List.not_mem_nil)
 
-private def depB : TxSlotBundle vChain0 vDepMetas [vOtherOwn] vDepIx vVaultProg 10 where
+def depB : TxSlotBundle vChain0 vDepMetas [vOtherOwn] vDepIx vVaultProg 10 where
   hB := vBoundsDep
   hLen := by decide
   hNonDup := fun i _ => by
