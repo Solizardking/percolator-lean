@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedAuthenticPoolWitnessWrites
-import Percolator.Verify.TypedAuthenticLinkedCommitWriteback
+import Percolator.Verify.AbstractAuthenticLinkedCommitWriteback
 
 /-!
 CPI invocation identity, privilege validation, account-info resolution, and `cpiMetaAllowsWrite`/
@@ -12,7 +12,7 @@ open LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.CpiStaging
 open Percolator Percolator.Core Percolator.InsuranceModule AccountView
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedInsuranceSpecs
 open Percolator.Verify.TypedAuthenticCoreReplayPrims Percolator.Verify.TypedAuthenticCorePoolFrame
-open Percolator.Verify.TypedAuthenticLinkedCommitWriteback
+open Percolator.Verify.AbstractAuthenticLinkedCommitWriteback
 open Percolator.Verify.TypedAuthenticPoolWitnessSetup Percolator.Verify.TypedAuthenticPoolWitnessCore
 open Percolator.Verify.TypedAuthenticPoolWitnessCoreRun Percolator.Verify.TypedAuthenticPoolWitnessMod
 open Percolator.Verify.TypedAuthenticPoolWitnessPre Percolator.Verify.TypedAuthenticPoolWitnessWrites

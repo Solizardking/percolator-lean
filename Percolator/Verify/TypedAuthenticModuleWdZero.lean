@@ -13,7 +13,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Input LeanSVM.Verif
 open Percolator Percolator.InsuranceModule Percolator.Verify.TypedChainComposition
 open Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.TypedAuthenticCoreReplayPrims
 open Percolator.Verify.TypedAuthenticModuleLayout Percolator.Verify.TypedAuthenticModuleWithdrawStage
-open Percolator.Verify.TypedAuthenticLinkedMidInv Percolator.Verify.TypedAuthenticModulePoolHelpers
+open Percolator.Verify.AbstractAuthenticLinkedMidInv Percolator.Verify.TypedAuthenticModulePoolHelpers
 open Percolator.Verify.TypedAuthenticModuleWdPost Percolator.Verify.TypedCorePoolHistoryProjection
 open Percolator.Verify.TypedAgavePoolTrace Percolator.Verify.TypedInsuranceSpecs
 open Percolator.Verify.TypedBufferNavAndBounty Percolator.Verify.TypedCorePoolNavComplete

@@ -1,13 +1,13 @@
-import Percolator.Verify.TypedAuthenticLinkedCommit7
+import Percolator.Verify.AbstractAuthenticLinkedCommit7
 
 /-!
 Lifts 5-field `.committed` writeback readback (`commitCpiCalleeWritable`) to exact
 `readChainAcctFromSlot` equality between `cpiEnd` and the replayed Core state `cs2'`.
 -/
-namespace Percolator.Verify.TypedAuthenticLinkedCommitSlot
+namespace Percolator.Verify.AbstractAuthenticLinkedCommitSlot
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.MathSpecs
-open Percolator.Verify.TypedAuthenticLinkedCommitPrims Percolator.Verify.TypedAuthenticLinkedCommit7
+open Percolator.Verify.AbstractAuthenticLinkedCommitPrims Percolator.Verify.AbstractAuthenticLinkedCommit7
 
 theorem readU64_eq_of_bytes_ptrs {m1 m2 : UInt64 → UInt8} {p1 p2 : Ptr}
     (h1 : p1.toNat + 8 ≤ 2 ^ 64) (h2 : p2.toNat + 8 ≤ 2 ^ 64)
@@ -173,10 +173,10 @@ theorem readChainAcct_committed_slot {origMem propMem : UInt64 → UInt8} {inv :
   · exact (readU64_eq_of_bytes_ptrs (m1 := cpiEnd.mem) (m2 := propMem) (by omega) (by omega) fun d hd => by
         have hSub := sub_lt_of_add (p := accV + ABI.accLamportsOffset) (len := 8) (by omega) hd
         simp only [show UInt64.ofNat 8 = 8 from rfl] at hSub
-        exact hWinSub _ (by
+        exact (hWinSub _ (by
           dsimp only [info]
           rw [hSub]
-          simp)).trans
+          simp))).trans
       (hPL.trans (by
         unfold SvmState.readU64 SvmState.readU32
         rw [hMem2]))
@@ -236,7 +236,7 @@ theorem list_eq_of_len7 {α : Type} {xs : List α} (hL : xs.length = 7) :
   match xs, hL with
   | [_, _, _, _, _, _, _], _ => rfl
 
-#print axioms readChainAcct_committed_slot
-#print axioms readChainAcct_eq_of_mem_slot
-end Percolator.Verify.TypedAuthenticLinkedCommitSlot
-#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedAuthenticLinkedCommitSlot."
+end Percolator.Verify.AbstractAuthenticLinkedCommitSlot
+open Lean Elab Command in
+#eval show CommandElabM Unit from liftTermElabM do
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractAuthenticLinkedCommitSlot."

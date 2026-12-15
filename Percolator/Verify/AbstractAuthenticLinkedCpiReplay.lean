@@ -1,19 +1,19 @@
-import Percolator.Verify.TypedAuthenticLinkedCpiBridge
+import Percolator.Verify.AbstractAuthenticLinkedCpiBridge
 
 /-!
 Exact `.committed`-mode 7-account Core CPI marshaling and top-level `Core.VaultOps` replay:
 extracts an identical `Core.VaultOps` execution on `serializeTx cMid cpiMetas [kAuth] cpiIx coreId`
 with `cs2'.mem = cs'.mem` and `.committed` writeback semantics on `cpiEnd.mem`.
 -/
-namespace Percolator.Verify.TypedAuthenticLinkedCpiReplay
+namespace Percolator.Verify.AbstractAuthenticLinkedCpiReplay
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.MathSpecs
 open Percolator Percolator.Core Percolator.Core.VaultOps
 open Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.TypedAuthenticCorePoolHelpers
 open Percolator.Verify.TypedAuthenticCorePoolVm Percolator.Verify.TypedAuthenticCoreReplayPrims
-open Percolator.Verify.TypedAuthenticCoreReplay Percolator.Verify.TypedAuthenticLinkedMarshal
-open Percolator.Verify.TypedAuthenticLinkedMemEq Percolator.Verify.TypedAuthenticLinkedCpiSpecs
-open Percolator.Verify.TypedAuthenticLinkedCpiBridge
+open Percolator.Verify.TypedAuthenticCoreReplay Percolator.Verify.AbstractAuthenticLinkedMarshal
+open Percolator.Verify.AbstractAuthenticLinkedMemEq Percolator.Verify.AbstractAuthenticLinkedCpiSpecs
+open Percolator.Verify.AbstractAuthenticLinkedCpiBridge
 
 /-- Exact `.committed`-mode 7-account Core CPI marshaling & replay theorem:
 extracts the inner `Core.VaultOps` execution on `serializeTx cMid cpiMetas [kAuth] cpiIx coreId`
@@ -253,6 +253,7 @@ theorem committed_cpi7_replay {c : Chain} {metas : List TxAccMeta} {sg : List Pu
   rw [hPropEq, hMode] at hMa
   exact hMa
 
-#print axioms committed_cpi7_replay
-end Percolator.Verify.TypedAuthenticLinkedCpiReplay
-#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedAuthenticLinkedCpiReplay."
+end Percolator.Verify.AbstractAuthenticLinkedCpiReplay
+open Lean Elab Command in
+#eval show CommandElabM Unit from liftTermElabM do
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractAuthenticLinkedCpiReplay."

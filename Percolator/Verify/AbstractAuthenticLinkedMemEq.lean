@@ -1,21 +1,23 @@
-import Percolator.Verify.TypedAuthenticLinkedMarshal
+import Percolator.Verify.AbstractAuthenticLinkedMarshal
 
 /-!
 Pure byte-level and list-level marshaling equivalence lemmas comparing `marshalCpiCalleeMem`
 against `serializeMem` and `txAccSpecsAux` for non-duplicate 7-account Core CPIs.
 -/
-namespace Percolator.Verify.TypedAuthenticLinkedMemEq
+namespace Percolator.Verify.AbstractAuthenticLinkedMemEq
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs
-open Percolator.Verify.TypedAuthenticLinkedMarshal
+open Percolator.Verify.AbstractAuthenticLinkedMarshal
 
 theorem findKeyIdx_none_of_not_mem {k : Pubkey} :
-    ∀ {xs : List Pubkey}, k ∉ xs → findKeyIdx k xs = none
-  | [], _ => rfl
-  | x :: xs, h => by
+    ∀ {xs : List Pubkey}, k ∉ xs → findKeyIdx k xs = none := by
+  intro xs h
+  induction xs with
+  | nil => rfl
+  | cons x xs ih =>
     have hbx : (x == k) = false := beq_false_of_ne fun heq => h (heq ▸ List.mem_cons_self)
     simp only [findKeyIdx, hbx, Bool.false_eq_true, ↓reduceIte]
-    rw [findKeyIdx_none_of_not_mem fun hm => h (List.mem_cons_of_mem x hm)]
+    rw [ih fun hm => h (List.mem_cons_of_mem x hm)]
     rfl
 
 theorem txAccSpecs_of_nodup (c : Chain) (allMetas : List TxAccMeta) (sg : List Pubkey) :
@@ -28,15 +30,17 @@ theorem txAccSpecs_of_nodup (c : Chain) (allMetas : List TxAccMeta) (sg : List P
           isWritable := if metaIsWritable allMetas m.key then 1 else 0,
           isExecutable := if a.executable then 1 else 0,
           key := m.key, owner := a.owner, lamports := a.lamports,
-          dataLen := UInt64.ofNat a.data.size }
-  | _, [], _ => rfl
-  | seen, m :: rest, hNd => by
+          dataLen := UInt64.ofNat a.data.size } := by
+  intro seen ms hNd
+  induction ms generalizing seen with
+  | nil => rfl
+  | cons m rest ih =>
     have hNot : m.key ∉ seen.reverse := fun hm =>
       (List.nodup_append.mp hNd).2.2 m.key hm m.key List.mem_cons_self rfl
     unfold txAccSpecsAux
     simp only [findKeyIdx_none_of_not_mem hNot]
     congr 1
-    apply txAccSpecs_of_nodup c allMetas sg (m.key :: seen) rest
+    apply ih (m.key :: seen)
     have hEq : (m.key :: seen).reverse ++ rest.map TxAccMeta.key =
         seen.reverse ++ (m.key :: rest.map TxAccMeta.key) := by
       simp only [List.reverse_cons, List.append_assoc, List.singleton_append]
@@ -83,21 +87,36 @@ theorem readCpiAccsMem_eq_readAccsMem {mem : UInt64 → UInt8} {c : Chain} :
         spec.isDup = false ∧ info.dataLen.toNat = (c.acctOrEmpty m.key).data.size ∧
         ∀ d, d < info.dataLen.toNat →
           mem (info.dataPtr + UInt64.ofNat d) = byteArrayRead (c.acctOrEmpty m.key).data d) →
-      readCpiAccsMem mem rel (infos.zip specs) = readAccsMem c rel (ms.zip specs)
-  | [], [], [], _, _, _, _ => rfl
-  | info :: infos, m :: ms, spec :: specs, rel, hl1, hl2, hAll => by
-    change (if rel < spec.stride.toNat then cpiSlotByte mem spec info rel
-        else readCpiAccsMem mem (rel - spec.stride.toNat) (infos.zip specs)) =
-      (if rel < spec.stride.toNat then slotByte spec (c.acctOrEmpty m.key).data rel
-        else readAccsMem c (rel - spec.stride.toNat) (ms.zip specs))
-    by_cases hlt : rel < spec.stride.toNat
-    · simp only [hlt, ↓reduceIte]
-      obtain ⟨hNd, hSz, hBytes⟩ := hAll 0 (Nat.zero_lt_succ _)
-      exact cpiSlotByte_eq_slotByte hNd hSz hBytes
-    · simp only [hlt, ↓reduceIte]
-      exact readCpiAccsMem_eq_readAccsMem infos ms specs (rel - spec.stride.toNat)
-        (by simpa using hl1) (by simpa using hl2)
-        (fun i hi => hAll (i + 1) (Nat.succ_lt_succ hi))
+      readCpiAccsMem mem rel (infos.zip specs) = readAccsMem c rel (ms.zip specs) := by
+  intro infos
+  induction infos with
+  | nil =>
+    intro ms specs rel hl1 hl2 h
+    cases ms with
+    | nil => rfl
+    | cons m ms' => simp at hl1
+  | cons info rest ih =>
+    intro ms specs rel hl1 hl2 h
+    cases ms with
+    | nil => simp at hl1
+    | cons m ms' =>
+      cases specs with
+      | nil => simp at hl2
+      | cons spec specs' =>
+        have h0 := h 0 (by simp)
+        simp only [List.getElem_cons_zero] at h0
+        obtain ⟨hNd, hSz, hBytes⟩ := h0
+        rw [List.zip_cons_cons, List.zip_cons_cons]
+        rw [readCpiAccsMem, readAccsMem]
+        rw [cpiSlotByte_eq_slotByte (spec := spec) (info := info) hNd hSz hBytes]
+        by_cases hlt : rel < spec.stride.toNat
+        · simp only [hlt, ↓reduceIte]
+        · simp only [hlt, ↓reduceIte]
+          exact ih ms' specs' (rel - spec.stride.toNat)
+            (by simpa using hl1) (by simpa using hl2) (by
+              intro i hi
+              have := h (i + 1) (by simpa using hi)
+              simpa using this)
 
 theorem byteArrayRead_ix9 (op : UInt8) (amt : UInt64) (i : Nat) (hi : i < 9) :
     byteArrayRead (ByteArray.mk (#[op] ++ (u64ToLeBytes amt).toArray)) i =
@@ -209,6 +228,7 @@ theorem marshalCpiCalleeMem_eq_serializeMem {mem : UInt64 → UInt8} {inv : CpiI
               (by omega)
           · simp [hIx]
 
-#print axioms marshalCpiCalleeMem_eq_serializeMem
-end Percolator.Verify.TypedAuthenticLinkedMemEq
-#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedAuthenticLinkedMemEq."
+end Percolator.Verify.AbstractAuthenticLinkedMemEq
+open Lean Elab Command in
+#eval show CommandElabM Unit from liftTermElabM do
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractAuthenticLinkedMemEq."

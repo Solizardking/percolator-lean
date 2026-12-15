@@ -1,16 +1,16 @@
-import Percolator.Verify.TypedAuthenticLinkedCommitSlot
+import Percolator.Verify.AbstractAuthenticLinkedCommitSlot
 import LeanSVM.Verify.LinkedCpiAuto
 
 /-!
 Abstract 7-slot `.committed`-mode writeback readback and outside-window exclusion theorem
 for `commitCpiCalleeWritable` (parameterized by plain pointers/lengths for fast kernel checking).
 -/
-namespace Percolator.Verify.TypedAuthenticLinkedCommitWriteback
+namespace Percolator.Verify.AbstractAuthenticLinkedCommitWriteback
 
 open LeanSVM LeanSVM.Verify LeanSVM.ABI LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.MathSpecs
 open AccountView Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.TypedAuthenticCoreReplayPrims
-open Percolator.Verify.TypedAuthenticLinkedCommitPrims Percolator.Verify.TypedAuthenticLinkedCommit7
-open Percolator.Verify.TypedAuthenticLinkedCommitSlot
+open Percolator.Verify.AbstractAuthenticLinkedCommitPrims Percolator.Verify.AbstractAuthenticLinkedCommit7
+open Percolator.Verify.AbstractAuthenticLinkedCommitSlot
 
 private theorem commitGo_len7 {origMem : UInt64 → UInt8} {inv : CpiInvocation}
     {allSpecs : List SerializedAccSpec} {cs' : SvmState}
@@ -25,9 +25,7 @@ private theorem commitGo_len7 {origMem : UInt64 → UInt8} {inv : CpiInvocation}
         (commitOneCpiAccount origMem inv cs' (accPtr ACC_MEM_LO allSpecs 3) i3
           (commitOneCpiAccount origMem inv cs' (accPtr ACC_MEM_LO allSpecs 1) i1
             (commitOneCpiAccount origMem inv cs' (accPtr ACC_MEM_LO allSpecs 0) i0 origMem))) := by
-  simp only [commitCpiCalleeWritableGo, hNd.1, hNd.2.1, hNd.2.2.1, hNd.2.2.2.1, hNd.2.2.2.2.1,
-    hNd.2.2.2.2.2.1, hNd.2.2.2.2.2.2, Bool.false_eq_true, ↓reduceIte,
-    commitOneCpiAccount_ro hRO.1, commitOneCpiAccount_ro hRO.2.1, commitOneCpiAccount_ro hRO.2.2]
+  simp [commitCpiCalleeWritableGo, hNd, commitOneCpiAccount, hRO.1, hRO.2.1, hRO.2.2]
 
 def mkInfo (pI accV : Ptr) (len : UInt64) (bS bW : Bool) : CpiAccountInfo :=
   CpiAccountInfo.mk pI (accV + ABI.accKeyOffset) (accV + ABI.accLamportsOffset)
@@ -142,13 +140,7 @@ theorem cpi7_writeback_summary {origMem : UInt64 → UInt8} {inv : CpiInvocation
       (s3 := cSpecs[3]'(by omega)) (s4 := cSpecs[4]'(by omega)) (s5 := cSpecs[5]'(by omega))
       (s6 := cSpecs[6]'(by omega))
       ⟨hNd 0, hNd 1, hNd 2, hNd 3, hNd 4, hNd 5, hNd 6⟩ ⟨hWr.2.2.1, hWr.2.2.2.2.1, hWr.2.2.2.2.2.2⟩
-    have hGo2 : commitCpiCalleeWritableGo origMem inv cSpecs cs' 0
-        [mkInfo p0 a0 l0 bs0 bw0, mkInfo (p0 + 56) a1 l1 bs1 bw1, mkInfo (p0 + 56 + 56) a2 l2 bs2 bw2,
-         mkInfo (p0 + 56 + 56 + 56) a3 l3 bs3 bw3, mkInfo (p0 + 56 + 56 + 56 + 56) a4 l4 bs4 bw4,
-         mkInfo (p0 + 56 + 56 + 56 + 56 + 56) a5 l5 bs5 bw5,
-         mkInfo (p0 + 56 + 56 + 56 + 56 + 56 + 56) a6 l6 bs6 bw6] cSpecs origMem = _ :=
-      (congrArg (commitCpiCalleeWritableGo origMem inv cSpecs cs' 0 _ · origMem) hEqL).trans hGo
-    exact hGo2
+    exact (congrArg (commitCpiCalleeWritableGo origMem inv cSpecs cs' 0 _ · origMem) hEqL).trans hGo
   let ReadOk (pI a sl : Ptr) (l : UInt64) : Prop :=
     (∀ d < 32, m (ownerPtr a + UInt64.ofNat d) = cs'.mem (sl + accOwnerOffset + UInt64.ofNat d)) ∧
     memReadU64 m (a + accLamportsOffset) = cs'.readU64 (sl + accLamportsOffset) ∧
@@ -268,7 +260,7 @@ theorem cpiStart_slot_dataLen {c : Chain} {metas : List TxAccMeta} {sg : List Pu
   rw [hAdd]
   exact hWf.1 j (by omega) (80 + k) (by omega) (by omega)
 
-#print axioms cpi7_writeback_summary
-#print axioms cpiStart_slot_dataLen
-end Percolator.Verify.TypedAuthenticLinkedCommitWriteback
-#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedAuthenticLinkedCommitWriteback."
+end Percolator.Verify.AbstractAuthenticLinkedCommitWriteback
+open Lean Elab Command in
+#eval show CommandElabM Unit from liftTermElabM do
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractAuthenticLinkedCommitWriteback."

@@ -1,31 +1,24 @@
-import Percolator.Verify.TypedAuthenticLinkedCpiReplay
+import Percolator.Verify.AbstractAuthenticLinkedCpiReplay
 
 /-!
 Primitive lemmas for `.committed`-mode 7-account Core CPI commit equivalence:
 - `cpiWritebackDataLen_self`: `cpiWritebackDataLen origLen origLen = origLen` when `origLen ≤ MAX_ACCOUNT_DATA_LEN`
 - `metaIsWritable_of_cpiMetaAllowsWrite`: derives outer `metaIsWritable` from `cpiMetaAllowsWrite`
-- `commitTx_accts_eq_of_slot_readEq`: `commitTx` key-wise extensionality
 - `commitOneCpiAccount_read`: exact 5-field readback (`owner`, `lamports`, `dataLen`, `infoLen`, `data`)
 -/
-namespace Percolator.Verify.TypedAuthenticLinkedCommitPrims
+namespace Percolator.Verify.AbstractAuthenticLinkedCommitPrims
 
 open LeanSVM LeanSVM.Verify LeanSVM.ABI LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.MathSpecs
 open AccountView Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.TypedAuthenticCoreReplayPrims
-open Percolator.Verify.TypedAuthenticLinkedMarshal
+open Percolator.Verify.AbstractAuthenticLinkedMarshal
 
 theorem cpiWritebackDataLen_self {origLen : UInt64} (hLe : origLen ≤ MAX_ACCOUNT_DATA_LEN) :
     cpiWritebackDataLen origLen origLen = origLen := by
-  have hCap : cpiCappedDataLen origLen origLen = origLen := by
-    unfold cpiCappedDataLen
-    have hM : MAX_PERMITTED_DATA_INCREASE.toNat = 10240 := rfl
-    have hMax : MAX_ACCOUNT_DATA_LEN.toNat = 10485760 := rfl
-    have hOrig : origLen.toNat ≤ 10485760 := UInt64.le_iff_toNat_le.mp hLe
-    have hAdd : (origLen + MAX_PERMITTED_DATA_INCREASE).toNat = origLen.toNat + 10240 :=
-      u64_add_toNat_noWrap (by omega)
-    have hNoW : origLen ≤ origLen + MAX_PERMITTED_DATA_INCREASE := UInt64.le_iff_toNat_le.mpr (by omega)
-    simp only [hNoW, ite_self, ↓reduceIte]
   unfold cpiWritebackDataLen
-  rw [hCap]
+  have h : cpiCappedDataLen origLen origLen = origLen := by
+    unfold cpiCappedDataLen
+    simp
+  rw [h]
   simp only [hLe, ↓reduceIte]
 
 private theorem find_range_eq_of_unique {n j : Nat} {p : Nat → Bool}
@@ -129,85 +122,6 @@ theorem metaIsWritable_of_cpiMetaAllowsWrite {c : Chain} {metas : List TxAccMeta
   · simp [hMW] at hCallerW
   · rfl
 
-private theorem commitAcctsGo_eq_of_key_slot (allMetas : List TxAccMeta) (allSpecs : List SerializedAccSpec)
-    (s1 s2 : SvmState) (k : Pubkey)
-    (hSlot : ∀ (j : Nat) (hj : j < allMetas.length) (hs : j < allSpecs.length),
-      (allMetas[j]'hj).key = k → metaIsWritable allMetas k = true → (allSpecs[j]'hs).isDup = false →
-      readChainAcctFromSlot s1 k (accPtr ACC_MEM_LO allSpecs j) ((allSpecs[j]'hs).isExecutable != 0) =
-      readChainAcctFromSlot s2 k (accPtr ACC_MEM_LO allSpecs j) ((allSpecs[j]'hs).isExecutable != 0)) :
-    ∀ (idx : Nat) (ms : List TxAccMeta) (ss : List SerializedAccSpec) (acc1 acc2 : Pubkey → Option ChainAcct),
-      (∀ (i : Nat) (hm : i < ms.length), idx + i < allMetas.length ∧ allMetas[idx + i]? = some (ms[i]'hm)) →
-      (∀ (i : Nat) (hs : i < ss.length), idx + i < allSpecs.length ∧ allSpecs[idx + i]? = some (ss[i]'hs)) →
-      acc1 k = acc2 k →
-      commitAcctsGo allMetas allSpecs s1 idx ms ss acc1 k =
-      commitAcctsGo allMetas allSpecs s2 idx ms ss acc2 k
-  | _, [], _, _, _, _, _, hAcc => hAcc
-  | _, _ :: _, [], _, _, _, _, hAcc => hAcc
-  | idx, m :: ms, spec0 :: ss, acc1, acc2, hM, hS, hAcc => by
-    unfold commitAcctsGo
-    apply commitAcctsGo_eq_of_key_slot allMetas allSpecs s1 s2 k hSlot (idx + 1) ms ss
-    · intro i hi
-      have h := hM (i + 1) (Nat.succ_lt_succ hi)
-      rw [show idx + (i + 1) = idx + 1 + i by omega] at h
-      exact h
-    · intro i hi
-      have h := hS (i + 1) (Nat.succ_lt_succ hi)
-      rw [show idx + (i + 1) = idx + 1 + i by omega] at h
-      exact h
-    · dsimp only
-      by_cases hUpd : (metaIsWritable allMetas m.key && !spec0.isDup) = true
-      · simp only [hUpd, ↓reduceIte]
-        by_cases hMk : (k == m.key) = true
-        · simp only [hMk, ↓reduceIte]
-          have hEqK : m.key = k := (beq_iff_eq.mp hMk).symm
-          obtain ⟨hjM, hGetM⟩ := hM 0 (Nat.zero_lt_succ _)
-          obtain ⟨hjS, hGetS⟩ := hS 0 (Nat.zero_lt_succ _)
-          rw [Nat.add_zero] at hjM hjS hGetM hGetS
-          rw [List.getElem?_eq_getElem hjM] at hGetM
-          rw [List.getElem?_eq_getElem hjS] at hGetS
-          have hMEq : allMetas[idx]'hjM = m := Option.some.inj hGetM
-          have hSEq : allSpecs[idx]'hjS = spec0 := Option.some.inj hGetS
-          have hNd : (allSpecs[idx]'hjS).isDup = false := by
-            rw [hSEq]
-            exact (Bool.not_eq_true' _).mp ((Bool.and_eq_true ..).mp hUpd).2
-          have hW : metaIsWritable allMetas k = true := by
-            rw [← hEqK]
-            exact ((Bool.and_eq_true ..).mp hUpd).1
-          have hEqR := hSlot idx hjM hjS (by rw [hMEq, hEqK]) hW hNd
-          rw [hSEq] at hEqR
-          exact congrArg some (hEqK ▸ hEqR)
-        · simp only [hMk, Bool.false_eq_true, ↓reduceIte]
-          exact hAcc
-      · simp only [hUpd, Bool.false_eq_true, ↓reduceIte]
-        exact hAcc
-
-theorem commitTx_accts_eq_of_slot_readEq (c : Chain) (metas : List TxAccMeta) (sg : List Pubkey)
-    (s1 s2 : SvmState) (k : Pubkey)
-    (hSlot : ∀ (j : Nat) (hj : j < metas.length),
-      (metas[j]'hj).key = k → metaIsWritable metas k = true →
-      ((txAccSpecs c metas sg)[j]'(by
-        rw [txAccSpecs_length]
-        exact hj)).isDup = false →
-      readChainAcctFromSlot s1 k (accPtr ACC_MEM_LO (txAccSpecs c metas sg) j)
-        (((txAccSpecs c metas sg)[j]'(by
-          rw [txAccSpecs_length]
-          exact hj)).isExecutable != 0) =
-      readChainAcctFromSlot s2 k (accPtr ACC_MEM_LO (txAccSpecs c metas sg) j)
-        (((txAccSpecs c metas sg)[j]'(by
-          rw [txAccSpecs_length]
-          exact hj)).isExecutable != 0)) :
-    (commitTx c metas sg s1).accts k = (commitTx c metas sg s2).accts k := by
-  unfold commitTx
-  dsimp only
-  apply commitAcctsGo_eq_of_key_slot metas (txAccSpecs c metas sg) s1 s2 k
-    (fun j hj _ hK hW hNd => hSlot j hj hK hW hNd)
-    0 metas (txAccSpecs c metas sg) c.accts c.accts
-  · intro i hi
-    simp [hi]
-  · intro i hi
-    simp [hi]
-  · rfl
-
 theorem commitOneCpiAccount_read {origMem curMem : UInt64 → UInt8} {inv : CpiInvocation}
     {cs' : SvmState} {slotPtr pI accPtrV : Ptr} {origLen : UInt64} {bS bW : Bool}
     (hW : cpiMetaAllowsWrite origMem inv
@@ -293,7 +207,7 @@ theorem commitOneCpiAccount_read {origMem curMem : UInt64 → UInt8} {inv : CpiI
     rw [hmDef, memWriteU64_outside _ _ _ _ hLamNW (hOutS _ _ _ (by omega))]
     exact memPatchRange_inside_of_lt _ _ _ _ origLen.toNat d (by omega) hd
 
-#print axioms metaIsWritable_of_cpiMetaAllowsWrite
-#print axioms commitOneCpiAccount_read
-end Percolator.Verify.TypedAuthenticLinkedCommitPrims
-#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedAuthenticLinkedCommitPrims."
+end Percolator.Verify.AbstractAuthenticLinkedCommitPrims
+open Lean Elab Command in
+#eval show CommandElabM Unit from liftTermElabM do
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractAuthenticLinkedCommitPrims."

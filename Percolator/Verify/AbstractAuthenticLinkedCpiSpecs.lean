@@ -1,17 +1,17 @@
-import Percolator.Verify.TypedAuthenticLinkedMemEq
+import Percolator.Verify.AbstractAuthenticLinkedMemEq
 import Percolator.Verify.TypedCoreCpiDischarge
 
 /-!
 Privilege-check (`cpiMetaAllowsWrite` / `cpiMetaAllowsSign`) and per-slot `cpiCalleeAccSpec`
 equivalence lemmas for 7-account `.committed`-mode Core pool CPIs.
 -/
-namespace Percolator.Verify.TypedAuthenticLinkedCpiSpecs
+namespace Percolator.Verify.AbstractAuthenticLinkedCpiSpecs
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.MathSpecs
 open Percolator Percolator.Core Percolator.Core.VaultOps
 open Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.TypedAuthenticCorePoolHelpers
-open Percolator.Verify.TypedAuthenticCoreReplayPrims Percolator.Verify.TypedAuthenticLinkedMarshal
-open Percolator.Verify.TypedAuthenticLinkedMemEq Percolator.Verify.TypedCoreCpiDischarge
+open Percolator.Verify.TypedAuthenticCoreReplayPrims Percolator.Verify.AbstractAuthenticLinkedMarshal
+open Percolator.Verify.AbstractAuthenticLinkedMemEq Percolator.Verify.TypedCoreCpiDischarge
 
 theorem cpi7_slot_allows_sign2 {s u : SvmState} {call : CpiCallArgs} {program : AccountView}
     {ix : LeanSVM.ByteSlice} {a0 a1 a2 a3 a4 a5 a6 : AccountView}
@@ -65,9 +65,18 @@ theorem cpi7_slot_allows_sign2 {s u : SvmState} {call : CpiCallArgs} {program : 
 
 private theorem memEq32_false_of_ne {m : Ptr → UInt8} {p q : Ptr}
     (hne : memReadPubkey m p ≠ memReadPubkey m q) : memEq32 m p q = false := by
-  cases h : memEq32 m p q
-  · rfl
-  · exact absurd ((memEq32_iff_memReadPubkey m p q).mp h) hne
+  by_cases h : memReadU64 m p = memReadU64 m q
+  · by_cases h8 : memReadU64 m (p + 8) = memReadU64 m (q + 8)
+    · by_cases h16 : memReadU64 m (p + 16) = memReadU64 m (q + 16)
+      · by_cases h24 : memReadU64 m (p + 24) = memReadU64 m (q + 24)
+        · exfalso
+          apply hne
+          simp only [memReadPubkey]
+          rw [h, h8, h16, h24]
+        · simp [memEq32, h, h8, h16, h24]
+      · simp [memEq32, h, h8, h16]
+    · simp [memEq32, h, h8]
+  · simp [memEq32, h]
 
 theorem cpi7_meta_disallows_write {s u : SvmState} {call : CpiCallArgs} {program : AccountView}
     {ix : LeanSVM.ByteSlice} {a0 a1 a2 a3 a4 a5 a6 : AccountView} {info : CpiAccountInfo}
@@ -248,7 +257,7 @@ theorem dispatch_pool_handler {cs cs' : SvmState} {specs : List SerializedAccSpe
         IxOp.startWindDown, IxOp.resolveMarket, IxOp.claimResolved, IxOp.closeAccount,
         IxOp.claimReward, IxOp.setPortfolioMatcher, IxOp.tradeWithMatcher, IxOp.depositBuffer] using hRest3
 
-#print axioms cpi7_one_spec_eq
-#print axioms dispatch_pool_handler
-end Percolator.Verify.TypedAuthenticLinkedCpiSpecs
-#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedAuthenticLinkedCpiSpecs."
+end Percolator.Verify.AbstractAuthenticLinkedCpiSpecs
+open Lean Elab Command in
+#eval show CommandElabM Unit from liftTermElabM do
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractAuthenticLinkedCpiSpecs."

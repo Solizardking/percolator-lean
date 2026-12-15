@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedAuthenticLinkedCpiCommon
+import Percolator.Verify.AbstractAuthenticLinkedCpiCommon
 import Percolator.Verify.TypedAuthenticVaultNn
 
 /-!
@@ -7,15 +7,15 @@ bridges `committed_cpi7_replay` + `committed_cpi7_commit_eq` + `cMid_preserves_i
 `TypedVaultWire.vaultOpsPres` + `cpi7_common_facts` to derive `w.Inv c'`, `w.Frozen c c'`,
 exact post-`Market`, no-wrap / balance bounds, and untouched-key equality on `commitTx c metas sg cpiEnd`.
 -/
-namespace Percolator.Verify.TypedAuthenticLinkedCpiPost
+namespace Percolator.Verify.AbstractAuthenticLinkedCpiPost
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.AgaveAuto LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.MathSpecs
 open Percolator Percolator.Core Percolator.Core.VaultOps
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedVaultSpecs Percolator.Verify.TypedVaultWire
 open Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.TypedAuthenticCoreReplayPrims
-open Percolator.Verify.TypedAuthenticLinkedCpiReplay Percolator.Verify.TypedAuthenticLinkedCommitOther
-open Percolator.Verify.TypedAuthenticLinkedCommit Percolator.Verify.TypedAuthenticLinkedMidInv
-open Percolator.Verify.TypedAuthenticLinkedCpiCommon
+open Percolator.Verify.AbstractAuthenticLinkedCpiReplay Percolator.Verify.AbstractAuthenticLinkedCommitOther
+open Percolator.Verify.AbstractAuthenticLinkedCommit Percolator.Verify.AbstractAuthenticLinkedMidInv
+open Percolator.Verify.AbstractAuthenticLinkedCpiCommon
 
 theorem core_pool_cpi7_commit {w : TypedWorld} {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey}
     {ix : ByteArray} {modId : Pubkey} {hCpi : VerifyCpiHandler}
@@ -253,7 +253,7 @@ theorem core_pool_cpi7_commit {w : TypedWorld} {c : Chain} {metas : List TxAccMe
               have hCNd : ∀ j : Fin 7, ((txAccSpecs cMid cpiMetas [k j2])[j.val]'(by
                 rw [txAccSpecs_length]
                 omega)).isDup = false := fun j => by
-                have hEq := TypedAuthenticLinkedMemEq.txAccSpecs_of_nodup cMid cpiMetas [k j2] []
+                have hEq := AbstractAuthenticLinkedMemEq.txAccSpecs_of_nodup cMid cpiMetas [k j2] []
                   cpiMetas hNodup
                 change ((txAccSpecsAux cMid cpiMetas [k j2] [] cpiMetas)[j.val]'_).isDup = false
                 simp only [hEq, List.getElem_map]
@@ -271,6 +271,7 @@ theorem core_pool_cpi7_commit {w : TypedWorld} {c : Chain} {metas : List TxAccMe
               rw [hVMidEq, hvMidD] at hNn
               exact hNn⟩⟩, hOth⟩
 
-#print axioms core_pool_cpi7_commit
-end Percolator.Verify.TypedAuthenticLinkedCpiPost
-#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedAuthenticLinkedCpiPost."
+end Percolator.Verify.AbstractAuthenticLinkedCpiPost
+open Lean Elab Command in
+#eval show CommandElabM Unit from liftTermElabM do
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractAuthenticLinkedCpiPost."

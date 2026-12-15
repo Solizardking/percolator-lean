@@ -1,18 +1,18 @@
-import Percolator.Verify.TypedAuthenticLinkedMidInv
+import Percolator.Verify.AbstractAuthenticLinkedMidInv
 
 /-!
 Common 7-account Core CPI post-state extraction (`cpi7_common_facts`): derives `k 3 = w.dexKey`,
 `k 7 = w.vaultKey`, `(c.acctOrEmpty (k 5)).owner = splTokenProgId`, `Cpi7LensPreserved`, and exact
 post-`Market` update on `commitTx cMid cpiMetas [k j2] cs2'`.
 -/
-namespace Percolator.Verify.TypedAuthenticLinkedCpiCommon
+namespace Percolator.Verify.AbstractAuthenticLinkedCpiCommon
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.AgaveAuto LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.MathSpecs
 open Percolator Percolator.Core Percolator.Core.VaultOps
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedVaultSpecs Percolator.Verify.TypedVaultWire
 open Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.TypedAuthenticCoreReplayPrims
-open Percolator.Verify.TypedAuthenticLinkedCommitPrims Percolator.Verify.TypedAuthenticLinkedCommitOther
-open Percolator.Verify.TypedAuthenticLinkedCommitWriteback Percolator.Verify.TypedAuthenticLinkedMidInv
+open Percolator.Verify.AbstractAuthenticLinkedCommitPrims Percolator.Verify.AbstractAuthenticLinkedCommitOther
+open Percolator.Verify.AbstractAuthenticLinkedCommitWriteback Percolator.Verify.AbstractAuthenticLinkedMidInv
 
 private theorem cpi7_slot_len_eq {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey}
     {ix : ByteArray} {modId coreId : Pubkey} {hCpi : VerifyCpiHandler} {cpiStart cs2' : SvmState}
@@ -67,7 +67,7 @@ private theorem cpi7_slot_len_eq {c : Chain} {metas : List TxAccMeta} {sg : List
     (oSpecs[oj.val]'(txAccSpecs_length c metas sg ▸ Nat.lt_of_lt_of_le oj.isLt hLen)).dataLen ≤
       MAX_ACCOUNT_DATA_LEN := by
   intro cMid k cpiMetas cSpecs oSpecs
-  have hAg := TypedAuthenticLinkedMarshal.cMid_slot_agree bounds hLen hNd hW0 hW1 hFr oj
+  have hAg := AbstractAuthenticLinkedMarshal.cMid_slot_agree bounds hLen hNd hW0 hW1 hFr oj
   have hOSz : (oSpecs[oj.val]'(txAccSpecs_length c metas sg ▸ Nat.lt_of_lt_of_le oj.isLt hLen)).dataLen.toNat = sz :=
     hAg.2.2.2.1.symm.trans hMidSz
   have hCom := commitTx_writable_at_slot cMid cpiMetas [k j2] cs2' hMW ci.isLt hKm hCNd
@@ -134,7 +134,7 @@ theorem cpi7_common_facts {w : TypedWorld} {c : Chain} {metas : List TxAccMeta} 
   have hCNd (ci : Fin 7) :
       ((txAccSpecs cMid cpiMetas [k j2])[ci.val]'(txAccSpecs_length cMid cpiMetas [k j2] ▸ ci.isLt)).isDup =
         false := by
-    have hEq := TypedAuthenticLinkedMemEq.txAccSpecs_of_nodup cMid cpiMetas [k j2] [] cpiMetas hNodup
+    have hEq := AbstractAuthenticLinkedMemEq.txAccSpecs_of_nodup cMid cpiMetas [k j2] [] cpiMetas hNodup
     change ((txAccSpecsAux cMid cpiMetas [k j2] [] cpiMetas)[ci.val]'_).isDup = false
     simp only [hEq, List.getElem_map]
   obtain ⟨mMid, hmMid, hmOwn, hmDat, _⟩ :=
@@ -213,6 +213,7 @@ theorem cpi7_common_facts {w : TypedWorld} {c : Chain} {metas : List TxAccMeta} 
     change Dex.readBytes dPost.data = du (Dex.readBytes dPre.data)
     rw [hdEq, hdR', hB0Eq, hdMidEq, hdMidDat]
 
-#print axioms cpi7_common_facts
-end Percolator.Verify.TypedAuthenticLinkedCpiCommon
-#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedAuthenticLinkedCpiCommon."
+end Percolator.Verify.AbstractAuthenticLinkedCpiCommon
+open Lean Elab Command in
+#eval show CommandElabM Unit from liftTermElabM do
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractAuthenticLinkedCpiCommon."

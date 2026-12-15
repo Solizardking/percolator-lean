@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedAuthenticModulePoolHelpers
-import Percolator.Verify.TypedAuthenticLinkedMetaPres
+import Percolator.Verify.AbstractAuthenticLinkedMetaPres
 import LeanSVM.Verify.LinkedCpiAuto
 
 /-!

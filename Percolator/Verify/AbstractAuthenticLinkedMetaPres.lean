@@ -1,12 +1,12 @@
-import Percolator.Verify.TypedAuthenticLinkedCpiPost
-import Percolator.Verify.TypedAuthenticLinkedStageWd
+import Percolator.Verify.AbstractAuthenticLinkedCpiPost
+import Percolator.Verify.AbstractAuthenticLinkedStage
 import Percolator.Verify.TypedAuthenticModuleWithdrawStage
 
 /-!
 `LinkedMetaPres` (`cpiHandler`, `linkedCalleeProgs`, `txDataAllocated`, `callerSlotPrivileges`
 preservation across CPI-free `InsuranceModule` stages) and `dispatch_linked_op_run`.
 -/
-namespace Percolator.Verify.TypedAuthenticLinkedMetaPres
+namespace Percolator.Verify.AbstractAuthenticLinkedMetaPres
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Input
 open Percolator Percolator.InsuranceModule
@@ -17,11 +17,14 @@ def LinkedMetaEq (s t : SvmState) : Prop :=
   t.cpiHandler = s.cpiHandler ∧ t.linkedCalleeProgs = s.linkedCalleeProgs ∧
     t.txDataAllocated = s.txDataAllocated ∧ t.callerSlotPrivileges = s.callerSlotPrivileges
 
-theorem LinkedMetaEq.refl (s : SvmState) : LinkedMetaEq s s := ⟨rfl, rfl, rfl, rfl⟩
+theorem LinkedMetaEq.refl (s : SvmState) : LinkedMetaEq s s := by
+  exact ⟨rfl, rfl, rfl, rfl⟩
 
 theorem LinkedMetaEq.trans {s t u : SvmState} (h1 : LinkedMetaEq s t) (h2 : LinkedMetaEq t u) :
-    LinkedMetaEq s u :=
-  ⟨h2.1.trans h1.1, h2.2.1.trans h1.2.1, h2.2.2.1.trans h1.2.2.1, h2.2.2.2.trans h1.2.2.2⟩
+    LinkedMetaEq s u := by
+  obtain ⟨h1a, h1b, h1c, h1d⟩ := h1
+  obtain ⟨h2a, h2b, h2c, h2d⟩ := h2
+  exact ⟨h2a.trans h1a, h2b.trans h1b, h2c.trans h1c, h2d.trans h1d⟩
 
 def LinkedMetaPres {α : Type} (m : SolanaM α) : Prop :=
   ∀ s r t, m s = .ok r t → LinkedMetaEq s t
@@ -34,41 +37,49 @@ theorem LinkedMetaPres.bind {α β : Type} {m : SolanaM α} {f : α → SolanaM 
 
 theorem LinkedMetaPres.of_pureM {α : Type} {m : SolanaM α} (hp : PureM m) : LinkedMetaPres m := by
   intro s r t h
-  have hEq : t = s := hp s r t h
-  subst hEq
-  exact .refl t
+  have h1 : t = s := hp s r t h
+  subst h1
+  exact ⟨rfl, rfl, rfl, rfl⟩
 
 theorem LinkedMetaPres.ite {α : Type} (c : Prop) [Decidable c] {a b : SolanaM α}
     (ha : LinkedMetaPres a) (hb : LinkedMetaPres b) : LinkedMetaPres (if c then a else b) := by
-  split
-  · exact ha
-  · exact hb
+  intro s r t h
+  split at h
+  · exact ha s r t h
+  · exact hb s r t h
 
 theorem LinkedMetaPres.cond {α : Type} (b : Bool) {t f : SolanaM α}
     (ht : LinkedMetaPres t) (hf : LinkedMetaPres f) : LinkedMetaPres (cond b t f) := by
-  cases b
-  · exact hf
-  · exact ht
+  intro s r t' h
+  cases b with
+  | true =>
+    simp only [Bool.cond_true] at h
+    exact ht s r t' h
+  | false =>
+    simp only [Bool.cond_false] at h
+    exact hf s r t' h
 
-theorem LinkedMetaPres.storeU64 (p off v : UInt64) : LinkedMetaPres (storeU64 p off v) := fun s _ t h => by
+theorem LinkedMetaPres.storeU64 (p off v : UInt64) : LinkedMetaPres (storeU64 p off v) := by
+  intro s _ t h
   cases h
   exact .refl s
 
-theorem LinkedMetaPres.storeU32 (p off : UInt64) (v : UInt32) : LinkedMetaPres (storeU32 p off v) :=
-  fun s _ t h => by
-    cases h
-    exact .refl s
-
-theorem LinkedMetaPres.stackAlloc (n : UInt64) : LinkedMetaPres (stackAlloc n) := fun s _ t h => by
+theorem LinkedMetaPres.storeU32 (p off : UInt64) (v : UInt32) : LinkedMetaPres (storeU32 p off v) := by
+  intro s _ t h
   cases h
   exact .refl s
 
-theorem LinkedMetaPres.pubkeyCopy (d src : Ptr) : LinkedMetaPres (LeanSVM.pubkeyCopy d src) :=
-  fun st _ t h => by
-    unfold LeanSVM.pubkeyCopy at h
-    simp only [Bind.bind, SolanaM.bind, rawLoadU64, rawStoreU64] at h
-    cases h
-    exact .refl st
+theorem LinkedMetaPres.stackAlloc (n : UInt64) : LinkedMetaPres (stackAlloc n) := by
+  intro s _ t h
+  cases h
+  exact .refl s
+
+theorem LinkedMetaPres.pubkeyCopy (d src : Ptr) : LinkedMetaPres (LeanSVM.pubkeyCopy d src) := by
+  intro st _ t h
+  unfold LeanSVM.pubkeyCopy at h
+  simp only [Bind.bind, SolanaM.bind, rawLoadU64, rawStoreU64] at h
+  cases h
+  exact .refl st
 
 theorem LinkedMetaPres.zeroWords (base off count : Ptr) : LinkedMetaPres (CPI.zeroWords base off count) := by
   induction off, count using CPI.zeroWords.induct with
@@ -210,13 +221,7 @@ theorem log64_mem_eq {a b c d e : UInt64} {s t : SvmState} (h : log64 a b c d e 
   cases h
   rfl
 
-#print axioms linkedMeta_depPreInit
-#print axioms linkedMeta_depInitReceipt
-#print axioms linkedMeta_depWrites
-#print axioms linkedMeta_wdPreWrites
-#print axioms linkedMeta_wdBurnWrites
-#print axioms linkedMeta_wdCpiPrep
-#print axioms dispatch_linked_op_run
-#print axioms log64_mem_eq
-end Percolator.Verify.TypedAuthenticLinkedMetaPres
-#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedAuthenticLinkedMetaPres."
+end Percolator.Verify.AbstractAuthenticLinkedMetaPres
+open Lean Elab Command in
+#eval show CommandElabM Unit from liftTermElabM do
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractAuthenticLinkedMetaPres."

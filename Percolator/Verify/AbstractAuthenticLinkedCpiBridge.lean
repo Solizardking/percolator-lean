@@ -1,16 +1,16 @@
-import Percolator.Verify.TypedAuthenticLinkedCpiSpecs
+import Percolator.Verify.AbstractAuthenticLinkedCpiSpecs
 
 /-!
 7-account Core CPI `cpiCalleeAccSpecs` and `cpiMetaAllowsWrite` bridge against
 `txAccSpecs cMid cpiMetas [k j2]`.
 -/
-namespace Percolator.Verify.TypedAuthenticLinkedCpiBridge
+namespace Percolator.Verify.AbstractAuthenticLinkedCpiBridge
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.MathSpecs
 open Percolator Percolator.Core Percolator.Core.VaultOps
 open Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.TypedAuthenticCorePoolHelpers
-open Percolator.Verify.TypedAuthenticCoreReplayPrims Percolator.Verify.TypedAuthenticLinkedMarshal
-open Percolator.Verify.TypedAuthenticLinkedMemEq Percolator.Verify.TypedAuthenticLinkedCpiSpecs
+open Percolator.Verify.TypedAuthenticCoreReplayPrims Percolator.Verify.AbstractAuthenticLinkedMarshal
+open Percolator.Verify.AbstractAuthenticLinkedMemEq Percolator.Verify.AbstractAuthenticLinkedCpiSpecs
 open Percolator.Verify.TypedCoreCpiDischarge
 
 theorem cpi7_specs_bridge {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey}
@@ -248,6 +248,7 @@ theorem cpi7_specs_bridge {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey
         (hCSg 8 (by omega)), rfl⟩⟩⟩⟩⟩⟩⟩
   exact ⟨hNodupK, hRes, hLenI, hInfosEq, hSpecsEq, hWrIdx⟩
 
-#print axioms cpi7_specs_bridge
-end Percolator.Verify.TypedAuthenticLinkedCpiBridge
-#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedAuthenticLinkedCpiBridge."
+end Percolator.Verify.AbstractAuthenticLinkedCpiBridge
+open Lean Elab Command in
+#eval show CommandElabM Unit from liftTermElabM do
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractAuthenticLinkedCpiBridge."

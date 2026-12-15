@@ -3,14 +3,10 @@ import Percolator.Verify.TypedAuthenticModuleCpiStage
 import LeanSVM.Verify.LinkedCpiAuto
 
 /-!
-Exact marshaling equivalence for 7-account `.committed`-mode Core pool CPIs:
-given a 10-slot module transaction `s := serializeLinkedCoreTx coreId c metas sg ix modId hCpi`,
-a pre-CPI state `cpiStart` writing only stack and slots 0..1 data, `cMid := commitTx c metas sg cpiStart`,
-and a staged 7-account Core CPI `wire` succeeding under `AuthenticCpi`, proves that the marshaled
-Core callee state `cs` matches `serializeTx cMid cpiMetas [kAuth] cpiIx coreId` byte-for-byte
-and replays via `replay_core_pool_handler` to an exact top-level Core execution `cs2'`.
+Slot readback agreement `cMid_slot_agree` in `cMid := commitTx c metas sg cpiStart`
+for 10-slot module transactions whose prefix writes only stack and slots 0..1 data.
 -/
-namespace Percolator.Verify.TypedAuthenticLinkedMarshal
+namespace Percolator.Verify.AbstractAuthenticLinkedMarshal
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.MathSpecs
 open Percolator Percolator.Core Percolator.Core.VaultOps
@@ -210,6 +206,7 @@ theorem cMid_slot_agree {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey}
       exact (serializeTx_data_byte c metas sg ix modId bounds.2.1 bounds.2.2
         (Nat.lt_of_lt_of_le k.isLt hLen) (hNd k) (hSzEq.symm ▸ hd)).symm
 
-#print axioms cMid_slot_agree
-end Percolator.Verify.TypedAuthenticLinkedMarshal
-#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedAuthenticLinkedMarshal."
+end Percolator.Verify.AbstractAuthenticLinkedMarshal
+open Lean Elab Command in
+#eval show CommandElabM Unit from liftTermElabM do
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractAuthenticLinkedMarshal."

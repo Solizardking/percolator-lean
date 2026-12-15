@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedAuthenticLinkedMetaPres
+import Percolator.Verify.AbstractAuthenticLinkedMetaPres
 import Percolator.Verify.TypedAgavePoolTrace
 
 /-!
@@ -13,7 +13,7 @@ open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedCorePoolHist
 open Percolator.Verify.TypedCoreLiveOpsDischarge Percolator.Verify.TypedInsuranceSpecs
 open Percolator.Verify.TypedBufferNavAndBounty
 open Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.TypedAuthenticCoreReplayPrims
-open Percolator.Verify.TypedAuthenticLinkedCommitWriteback Percolator.Verify.TypedAuthenticLinkedMidInv
+open Percolator.Verify.AbstractAuthenticLinkedCommitWriteback Percolator.Verify.AbstractAuthenticLinkedMidInv
 open Percolator.Verify.TypedAgavePoolTrace
 
 theorem pool_slot0_bound_and_frame {w : TypedWorld} {t : Tracking w} {c c' : Chain}
@@ -48,7 +48,7 @@ theorem pool_slot0_bound_and_frame {w : TypedWorld} {t : Tracking w} {c c' : Cha
   obtain ⟨p, hp, hPOwn, hPSz, hPMag, hPKind, hPMkt, hPMId, _⟩ := hPb
   have hCom0 := commitTx_writable_at_slot c metas sg cpiStart (hK0 ▸ hW0) (by omega) hK0 (hNd 0)
   rw [hCom0] at hEq0
-  have hAg := TypedAuthenticLinkedMarshal.cMid_slot_agree bounds hLen hNd hW0 hW1 hFr 0
+  have hAg := AbstractAuthenticLinkedMarshal.cMid_slot_agree bounds hLen hNd hW0 hW1 hFr 0
   dsimp only [Fin.val_zero] at hAg
   have hI0 := serializeTx_slot_info c metas sg ix t.moduleId bounds (by omega) (hNd 0)
   dsimp only [Fin.val_zero] at hI0

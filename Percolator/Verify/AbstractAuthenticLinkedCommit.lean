@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedAuthenticLinkedCommitOther
+import Percolator.Verify.AbstractAuthenticLinkedCommitOther
 
 /-!
 Master `.committed`-mode 7-account Core CPI commit equivalence theorem:
@@ -6,14 +6,14 @@ for EVERY account `key : Pubkey`, committing the outer module post-state `cpiEnd
 produces the EXACT same `Option ChainAcct` as committing the replayed inner `Core.VaultOps`
 post-state `cs2'` on `(cMid, cpiMetas, [k j2])`!
 -/
-namespace Percolator.Verify.TypedAuthenticLinkedCommit
+namespace Percolator.Verify.AbstractAuthenticLinkedCommit
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.MathSpecs
 open Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.TypedAuthenticCoreReplayPrims
-open Percolator.Verify.TypedAuthenticLinkedMarshal Percolator.Verify.TypedAuthenticLinkedMemEq
-open Percolator.Verify.TypedAuthenticLinkedCommitPrims Percolator.Verify.TypedAuthenticLinkedCommit7
-open Percolator.Verify.TypedAuthenticLinkedCommitSlot Percolator.Verify.TypedAuthenticLinkedCommitWriteback
-open Percolator.Verify.TypedAuthenticLinkedCommitOther
+open Percolator.Verify.AbstractAuthenticLinkedMarshal Percolator.Verify.AbstractAuthenticLinkedMemEq
+open Percolator.Verify.AbstractAuthenticLinkedCommitPrims Percolator.Verify.AbstractAuthenticLinkedCommit7
+open Percolator.Verify.AbstractAuthenticLinkedCommitSlot Percolator.Verify.AbstractAuthenticLinkedCommitWriteback
+open Percolator.Verify.AbstractAuthenticLinkedCommitOther
 
 /-- Master `.committed`-mode 7-account Core CPI commit equivalence theorem:
 for EVERY `key : Pubkey`, `(commitTx c metas sg cpiEnd).accts key = (commitTx cMid cpiMetas [k j2] cs2').accts key`. -/
@@ -233,6 +233,7 @@ theorem committed_cpi7_commit_eq {c : Chain} {metas : List TxAccMeta} {sg : List
             (by simp [hInfosMk]) (hWrM 5 true rfl) hLens.2.2.2 hSum.2.2.2.1 (by omega)
         · exact committed_cpi7_other_key bounds hLen hNd hFr hHi hWire.above hEndMem hSum.2.2.2.2 hk3 hk4 hk5 hk7
 
-#print axioms committed_cpi7_commit_eq
-end Percolator.Verify.TypedAuthenticLinkedCommit
-#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedAuthenticLinkedCommit."
+end Percolator.Verify.AbstractAuthenticLinkedCommit
+open Lean Elab Command in
+#eval show CommandElabM Unit from liftTermElabM do
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractAuthenticLinkedCommit."

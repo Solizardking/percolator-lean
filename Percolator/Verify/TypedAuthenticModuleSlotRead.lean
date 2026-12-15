@@ -9,7 +9,7 @@ namespace Percolator.Verify.TypedAuthenticModuleSlotRead
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Input LeanSVM.Verify.AgaveAuto
 open Percolator Percolator.InsuranceModule Percolator.Verify.TypedChainComposition
 open Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.TypedAuthenticCoreReplayPrims
-open Percolator.Verify.TypedAuthenticLinkedMidInv Percolator.Verify.TypedAuthenticModulePoolHelpers
+open Percolator.Verify.AbstractAuthenticLinkedMidInv Percolator.Verify.TypedAuthenticModulePoolHelpers
 open Percolator.Verify.TypedCorePoolHistoryProjection Percolator.Verify.TypedAgavePoolTrace
 open Percolator.Verify.TypedInsuranceSpecs
 

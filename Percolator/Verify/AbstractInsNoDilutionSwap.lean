@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedSameSlotPoolInsSys
-import Percolator.Verify.TypedAuthenticLinkedMetaPres
+import Percolator.Verify.AbstractAuthenticLinkedMetaPres
 import LeanSVM.Verify.LinkedCpiAuto
 
 /-! CPI swap lemmas, non-liq `SwapCpiFree`, dispatch replay, and tx-eq helpers. -/

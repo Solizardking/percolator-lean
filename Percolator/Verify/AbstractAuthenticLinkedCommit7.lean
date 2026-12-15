@@ -1,21 +1,23 @@
-import Percolator.Verify.TypedAuthenticLinkedCommitPrims
+import Percolator.Verify.AbstractAuthenticLinkedCommitPrims
 
 /-!
 7-account `.committed`-mode `commitCpiCalleeWritable` readback preservation and
 `cpiAccountWritable` window disjointness lemmas.
 -/
-namespace Percolator.Verify.TypedAuthenticLinkedCommit7
+namespace Percolator.Verify.AbstractAuthenticLinkedCommit7
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.MathSpecs
 open Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.TypedAuthenticCoreReplayPrims
-open Percolator.Verify.TypedAuthenticLinkedMarshal Percolator.Verify.TypedAuthenticLinkedCommitPrims
+open Percolator.Verify.AbstractAuthenticLinkedMarshal Percolator.Verify.AbstractAuthenticLinkedCommitPrims
 
 theorem commitOneCpiAccount_ro {origMem curMem : UInt64 → UInt8} {inv : CpiInvocation}
     {cs' : SvmState} {slotPtr : Ptr} {info : CpiAccountInfo}
     (hRO : cpiMetaAllowsWrite origMem inv info = false) :
     commitOneCpiAccount origMem inv cs' slotPtr info curMem = curMem := by
   unfold commitOneCpiAccount
-  simp [hRO]
+  split
+  · simp_all
+  · simp_all
 
 private theorem slotFieldPtrs {pI accV : Ptr} {origLen : UInt64}
     (hStack : pI.toNat + 56 ≤ STACK_MEM_HI.toNat) (hHi : accV.toNat + 88 + origLen.toNat < 2 ^ 64) :
@@ -227,7 +229,7 @@ theorem commitOne_read_preserve {origMem curMem : UInt64 → UInt8} {inv : CpiIn
       rw [u64_add_ofNat_toNat_noWrap (by omega), hDat1]
     exact (commitOne_outside_of_bounds hS2 hLo2 hHi2 (by omega) (by omega)).trans (hPD d hd)
 
-#print axioms commitOne_read_preserve
-#print axioms cpiAccWritable_outside_of_bounds
-end Percolator.Verify.TypedAuthenticLinkedCommit7
-#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedAuthenticLinkedCommit7."
+end Percolator.Verify.AbstractAuthenticLinkedCommit7
+open Lean Elab Command in
+#eval show CommandElabM Unit from liftTermElabM do
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractAuthenticLinkedCommit7."

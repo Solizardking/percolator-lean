@@ -1,20 +1,20 @@
-import Percolator.Verify.TypedAuthenticLinkedCommit
+import Percolator.Verify.AbstractAuthenticLinkedCommit
 import Percolator.Verify.TypedVaultWire
 
 /-!
 Intermediate-chain invariant preservation (`cMid := commitTx c metas sg cpiStart` preserves `w.Inv`,
 `w.Frozen`, and every account outside `{k 0, k 1}`) plus `byteArrayReadU64_ix9`.
 -/
-namespace Percolator.Verify.TypedAuthenticLinkedMidInv
+namespace Percolator.Verify.AbstractAuthenticLinkedMidInv
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.AgaveAuto LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.MathSpecs
 open Percolator Percolator.Core Percolator.Core.VaultOps
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedVaultSpecs
-open Percolator.Verify.TypedVaultWire
+open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedVaultSpecs Percolator.Verify.TypedVaultWire
 open Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.TypedAuthenticCoreReplayPrims
-open Percolator.Verify.TypedAuthenticLinkedCommitPrims Percolator.Verify.TypedAuthenticLinkedCommitSlot
-open Percolator.Verify.TypedAuthenticLinkedCommitWriteback Percolator.Verify.TypedAuthenticLinkedCommitOther
-open Percolator.Verify.TypedAuthenticLinkedCommit Percolator.Verify.TypedAuthenticLinkedMemEq
+open Percolator.Verify.AbstractAuthenticLinkedCommitPrims Percolator.Verify.AbstractAuthenticLinkedCommitSlot
+open Percolator.Verify.AbstractAuthenticLinkedCommitWriteback
+open Percolator.Verify.AbstractAuthenticLinkedCommitOther
+open Percolator.Verify.AbstractAuthenticLinkedCommit Percolator.Verify.AbstractAuthenticLinkedMemEq
 
 theorem byteArrayReadU64_ix9 (op : UInt8) (amt : UInt64) :
     byteArrayReadU64 (ByteArray.mk (#[op] ++ (u64ToLeBytes amt).toArray)) 1 = amt := by
@@ -283,9 +283,7 @@ theorem cMid_preserves_inv {w : TypedWorld} {c : Chain} {metas : List TxAccMeta}
           fun _ => Nat.le_of_eq (congrArg UInt64.toNat hA.symm)⟩)
   exact ⟨hStep.1, hStep.2.1⟩
 
-#print axioms byteArrayReadU64_ix9
-#print axioms cMid_accts_other
-#print axioms cMid_slot_owner_preserved
-#print axioms cMid_preserves_inv
-end Percolator.Verify.TypedAuthenticLinkedMidInv
-#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedAuthenticLinkedMidInv."
+end Percolator.Verify.AbstractAuthenticLinkedMidInv
+open Lean Elab Command in
+#eval show CommandElabM Unit from liftTermElabM do
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractAuthenticLinkedMidInv."
