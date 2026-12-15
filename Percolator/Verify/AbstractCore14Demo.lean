@@ -30,16 +30,13 @@ open Percolator.Verify.AbstractCoreWitness
 /-- Combined 14-opcode Layer-2 abstract step relation (Ops 0, 1, 2, 3, 6, 7, 8, 9, 14, 16, 17, 21, 24, 25). -/
 inductive AbstractCore14Step (dexKey : Pubkey) : AbstractWorld → AbstractWorld → Prop where
   | core9 {w w' : AbstractWorld} : AbstractCore9Step w w' → AbstractCore14Step dexKey w w'
-  | admin {w w' : AbstractWorld} : AbstractAdminStep w w' →
-      (∀ k d, w'.dex k = some d → k = dexKey) → AbstractCore14Step dexKey w w'
+  | admin {w w' : AbstractWorld} : AbstractAdminStep w w' → AbstractCore14Step dexKey w w'
 
 /-- Combined 14-opcode compiled concrete step relation over `AccountDb`. -/
 inductive CompiledCore14Step (progId dexKey : Pubkey) (hCpi : VerifyCpiHandler) :
     AccountDb → AccountDb → Prop where
   | core9 {c c' : AccountDb} : CompiledCore9Step progId hCpi c c' → CompiledCore14Step progId dexKey hCpi c c'
-  | admin {c c' : AccountDb} : CompiledAdminSliceStep progId hCpi c c' →
-      (∀ k a, c'.accts k = some a → IsDexAcct progId a → k = dexKey) →
-      CompiledCore14Step progId dexKey hCpi c c'
+  | admin {c c' : AccountDb} : CompiledAdminSliceStep progId hCpi c c' → CompiledCore14Step progId dexKey hCpi c c'
 
 /-- Master Layer-1 forward simulation across all 14 refined Core opcodes. -/
 theorem compiled_core14_refines (progId dexKey : Pubkey) (hCpi : VerifyCpiHandler) :
@@ -49,11 +46,9 @@ theorem compiled_core14_refines (progId dexKey : Pubkey) (hCpi : VerifyCpiHandle
   | core9 hC9 =>
     obtain ⟨w', hR', hA⟩ := compiled_core9_refines progId hCpi c c' w hR hC9
     exact ⟨w', hR', .core9 hA⟩
-  | admin hAdm hSingle =>
+  | admin hAdm =>
     obtain ⟨w', hR', hA⟩ := compiled_admin_slice_refines progId hCpi c c' w hR hAdm
-    exact ⟨w', hR', .admin hA fun k d hd => by
-      obtain ⟨a, ha, hIs, _⟩ := (hR'.dexRel k d).mp hd
-      exact hSingle k a ha hIs⟩
+    exact ⟨w', hR', .admin hA⟩
 
 /-! ## 2. Dynamic-Registry Vault Backing Invariant & Pure Layer-2 Helpers -/
 
@@ -155,12 +150,13 @@ private theorem core9_impossible_preGenesis {w w' : AbstractWorld}
 
 /-- All 14 refined Core opcodes preserve `AbstractVaultBackingInv14` (pure Layer-2 math). -/
 theorem abstractCore14Step_preserves_vaultBackingInv (dexKey : Pubkey) (w w' : AbstractWorld)
-    (hI : AbstractVaultBackingInv14 dexKey w) (hStep : AbstractCore14Step dexKey w w') :
+    (hI : AbstractVaultBackingInv14 dexKey w) (hStep : AbstractCore14Step dexKey w w')
+    (hSingle : ∀ k d, w'.dex k = some d → k = dexKey) :
     AbstractVaultBackingInv14 dexKey w' := by
   rcases hI with ⟨hNoD, hNoM, hNoP⟩ | ⟨pflKeys, mktKeys, hI, hPSome, hMSome⟩
   · cases hStep with
     | core9 hC9 => exact absurd (core9_impossible_preGenesis hNoD hNoM hC9) id
-    | admin hAdm hSingle =>
+    | admin hAdm =>
       cases hAdm with
       | mk hOp =>
         cases ‹AbstractAdminOp› with
@@ -185,7 +181,7 @@ theorem abstractCore14Step_preserves_vaultBackingInv (dexKey : Pubkey) (w w' : A
       obtain ⟨hPS', hMS'⟩ := core9_preserves_isSome hPSome hMSome hC9
       exact Or.inr ⟨pflKeys, mktKeys, abstractCore9Step_preserves_vaultBackingInv dexKey pflKeys mktKeys w w' hI hC9,
         hPS', hMS'⟩
-    | admin hAdm hSingle =>
+    | admin hAdm =>
       obtain ⟨d0, vBal0, hD0, hCon0, hV0, hVLe0, hCap0, hIns0, hBuf0⟩ := hI.dexBacked
       cases hAdm with
       | mk hOp =>
@@ -271,14 +267,20 @@ theorem abstractCore14Step_preserves_vaultBackingInv (dexKey : Pubkey) (w w' : A
 /-! ## 4. Three-Line Lift to Arbitrary Compiled `AccountDb` Traces -/
 
 /-- **Compiled 14-Op Trace Vault Backing Theorem**: `AbstractVaultBackingInv14` holds across
-    arbitrary compiled `AccountDb` traces of all 14 Core opcodes — lifted in 3 lines! -/
+    arbitrary single-DEX compiled `AccountDb` traces of all 14 Core opcodes — lifted via `sim_lifts_inv`. -/
 theorem compiled_core14_trace_vaultBackingInv (progId dexKey : Pubkey) (hCpi : VerifyCpiHandler)
     {c₀ cₙ : AccountDb} {w₀ : AbstractWorld}
     (hR₀ : AbsRel progId c₀ w₀) (hI₀ : AbstractVaultBackingInv14 dexKey w₀)
-    (hTr : AbstractTrace (CompiledCore14Step progId dexKey hCpi) c₀ cₙ) :
+    (hTr : AbstractTrace (fun c₁ c₂ => CompiledCore14Step progId dexKey hCpi c₁ c₂ ∧
+      ∀ k a, c₂.accts k = some a → IsDexAcct progId a → k = dexKey) c₀ cₙ) :
     ∃ wₙ, AbsRel progId cₙ wₙ ∧ AbstractVaultBackingInv14 dexKey wₙ :=
-  sim_lifts_inv (compiled_core14_refines progId dexKey hCpi)
-    (abstractCore14Step_preserves_vaultBackingInv dexKey) hR₀ hI₀ hTr
+  sim_lifts_inv (AStep := fun w₁ w₂ => AbstractCore14Step dexKey w₁ w₂ ∧ ∀ k d, w₂.dex k = some d → k = dexKey)
+    (CStep := fun c₁ c₂ => CompiledCore14Step progId dexKey hCpi c₁ c₂ ∧
+      ∀ k a, c₂.accts k = some a → IsDexAcct progId a → k = dexKey)
+    (fun _ _ _ hR hS => let ⟨w', hR', hA⟩ := compiled_core14_refines progId dexKey hCpi _ _ _ hR hS.1
+      ⟨w', hR', hA, fun k d hd => hS.2 k _ ((hR'.dexRel k d).mp hd).choose_spec.1
+        ((hR'.dexRel k d).mp hd).choose_spec.2.1⟩)
+    (fun w w' hI hS => abstractCore14Step_preserves_vaultBackingInv dexKey w w' hI hS.1 hS.2) hR₀ hI₀ hTr
 
 /-! ## 5. Concrete Non-Vacuity Witnesses (Pre-Genesis & Post-Genesis) -/
 

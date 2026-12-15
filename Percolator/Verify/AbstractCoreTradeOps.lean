@@ -42,6 +42,8 @@ def RefreshLegStep (dexKey mktKey pflKey : Pubkey) (w w' : AbstractWorld) : Prop
     (MktGlobalInv m → DexBucketsConserved d → KeepsInv d m d' m') ∧
     m'.dex = m.dex ∧ p'.hdr.dex = p.hdr.dex ∧
     m'.buffer = m.buffer ∧ m'.cumBadDebtPaid = m.cumBadDebtPaid ∧
+    p'.hdr.capital.toNat + p'.hdr.totalLockedMm.toNat + d.totalCapital.toNat =
+      p.hdr.capital.toNat + p.hdr.totalLockedMm.toNat + d'.totalCapital.toNat ∧
     w' = { w with
       dex := mapUpdate w.dex dexKey d'
       markets := mapUpdate w.markets mktKey m'
@@ -52,10 +54,14 @@ def TradeOpStep (dexKey mktKey pflLKey pflSKey : Pubkey) (w w' : AbstractWorld) 
   ∃ d d' m m' pL pL' pS pS',
     w.dex dexKey = some d ∧ w.markets mktKey = some m ∧
     w.portfolios pflLKey = some pL ∧ w.portfolios pflSKey = some pS ∧
-    pL.hdr.dex = dexKey ∧ pS.hdr.dex = dexKey ∧
+    pflLKey ≠ pflSKey ∧ pL.hdr.dex = dexKey ∧ pS.hdr.dex = dexKey ∧
     DexPres d d' ∧ MktPres m m' ∧
     pL'.hdr.dex = pL.hdr.dex ∧ pS'.hdr.dex = pS.hdr.dex ∧
     m'.buffer = m.buffer ∧ m'.cumBadDebtPaid = m.cumBadDebtPaid ∧
+    pL'.hdr.capital.toNat + pL'.hdr.totalLockedMm.toNat +
+      pS'.hdr.capital.toNat + pS'.hdr.totalLockedMm.toNat + d.totalCapital.toNat =
+      pL.hdr.capital.toNat + pL.hdr.totalLockedMm.toNat +
+      pS.hdr.capital.toNat + pS.hdr.totalLockedMm.toNat + d'.totalCapital.toNat ∧
     w' = { w with
       dex := mapUpdate w.dex dexKey d'
       markets := mapUpdate w.markets mktKey m'
@@ -73,9 +79,15 @@ def LiquidateStep (dexKey mktKey vicKey vaultKey : Pubkey) (isTakeover : Bool) (
       d'.quoteMint = d.quoteMint ∧ d'.vaultPda = d.vaultPda ∧
       d'.vaultBalance.toNat + fee.toNat = d.vaultBalance.toNat) ∧
     m'.dex = m.dex ∧ pV'.hdr.dex = pV.hdr.dex ∧
-    (pfls' = mapUpdate w.portfolios vicKey pV' ∨
-      ∃ kQ pQ pQ', w.portfolios kQ = some pQ ∧ pQ.hdr.dex = dexKey ∧
-        pQ'.hdr.dex = pQ.hdr.dex ∧ pfls' = mapUpdate (mapUpdate w.portfolios vicKey pV') kQ pQ') ∧
+    ((pfls' = mapUpdate w.portfolios vicKey pV' ∧
+        pV'.hdr.capital.toNat + pV'.hdr.totalLockedMm.toNat + d.totalCapital.toNat =
+          pV.hdr.capital.toNat + pV.hdr.totalLockedMm.toNat + d'.totalCapital.toNat) ∨
+      ∃ kQ pQ pQ', kQ ≠ vicKey ∧ w.portfolios kQ = some pQ ∧ pQ.hdr.dex = dexKey ∧
+        pQ'.hdr.dex = pQ.hdr.dex ∧ pfls' = mapUpdate (mapUpdate w.portfolios vicKey pV') kQ pQ' ∧
+        pV'.hdr.capital.toNat + pV'.hdr.totalLockedMm.toNat +
+          pQ'.hdr.capital.toNat + pQ'.hdr.totalLockedMm.toNat + d.totalCapital.toNat =
+          pV.hdr.capital.toNat + pV.hdr.totalLockedMm.toNat +
+          pQ.hdr.capital.toNat + pQ.hdr.totalLockedMm.toNat + d'.totalCapital.toNat) ∧
     ((fee = 0 ∧ spl' = w.splBalances) ∨
       (0 < fee.toNat ∧
         ∃ liqTokKey vBal lBal, liqTokKey ≠ vaultKey ∧ w.splBalances vaultKey = some vBal ∧
@@ -85,6 +97,7 @@ def LiquidateStep (dexKey mktKey vicKey vaultKey : Pubkey) (isTakeover : Bool) (
             liqTokKey (lBal + fee.toNat))) ∧
     (∃ (legIdx : Fin 8) (sf : UInt64),
       (isTakeover = true → sf = 0) ∧
+      (pV.legs legIdx).marketId = m.marketId ∧
       SettlementExact m pV.hdr (pV.legs legIdx) sf ∧ ChargeEffect m m' sf) ∧
     w' = { w with
       dex := mapUpdate w.dex dexKey d'
@@ -97,9 +110,13 @@ def TradeWithMatcherStep (dexKey takerKey lpKey ctxKey : Pubkey) (mktKeys : List
     (w w' : AbstractWorld) : Prop :=
   ∃ d d' pT pT' pL pL' mktUpds spl',
     w.dex dexKey = some d ∧ w.portfolios takerKey = some pT ∧ w.portfolios lpKey = some pL ∧
-    pT.hdr.dex = dexKey ∧ pL.hdr.dex = dexKey ∧
+    takerKey ≠ lpKey ∧ pT.hdr.dex = dexKey ∧ pL.hdr.dex = dexKey ∧
     w.splBalances ctxKey = none ∧ (∀ k, k ≠ ctxKey → spl' k = w.splBalances k) ∧
     DexPres d d' ∧ pT'.hdr.dex = pT.hdr.dex ∧ pL'.hdr.dex = pL.hdr.dex ∧
+    pT'.hdr.capital.toNat + pT'.hdr.totalLockedMm.toNat +
+      pL'.hdr.capital.toNat + pL'.hdr.totalLockedMm.toNat + d.totalCapital.toNat =
+      pT.hdr.capital.toNat + pT.hdr.totalLockedMm.toNat +
+      pL.hdr.capital.toNat + pL.hdr.totalLockedMm.toNat + d'.totalCapital.toNat ∧
     mktUpds.map Prod.fst = mktKeys ∧ mktKeys.Nodup ∧
     (∀ kv ∈ mktUpds, ∃ m, w.markets kv.1 = some m ∧ MktPres m kv.2 ∧
       kv.2.buffer = m.buffer ∧ kv.2.cumBadDebtPaid = m.cumBadDebtPaid) ∧
@@ -138,20 +155,20 @@ variable {progId : Pubkey} {c : AccountDb} {w : AbstractWorld}
 theorem compiled_op10_refines_abstract (hR : AbsRel progId c w) (hB : AgaveTxBounds c metas signers ix)
     (hRun : handleRefreshLeg ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId hCpi) = .ok () post) :
     ∃ w', AbsRel progId (commitTx c metas signers post) w' ∧ AbstractTradeTaggedStep none w w' := by
-  obtain ⟨kD, kM, kP, d, d', m, m', p, p', hR', hD, hM, hP, hMD, hPD, hK, hMD', hPD', hBuf, hBd⟩ :=
+  obtain ⟨kD, kM, kP, d, d', m, m', p, p', hR', hD, hM, hP, hMD, hPD, hK, hMD', hPD', hBuf, hBd, hCr⟩ :=
     refresh_commit_effect hR hB hRun
   exact ⟨_, hR', .mk (op := .refreshLeg kD kM kP) rfl
-    ⟨d, d', m, m', p, p', hD, hM, hP, hMD, hPD, hK, hMD', hPD', hBuf, hBd, rfl⟩⟩
+    ⟨d, d', m, m', p, p', hD, hM, hP, hMD, hPD, hK, hMD', hPD', hBuf, hBd, hCr, rfl⟩⟩
 
 /-- **Op 11 Refinement (`Trade`)**: compiled `handleTrade` refines
     `AbstractTradeOp.trade` under `AbsRel`. -/
 theorem compiled_op11_refines_abstract (hR : AbsRel progId c w) (hB : AgaveTxBounds c metas signers ix)
     (hRun : handleTrade ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId hCpi) = .ok () post) :
     ∃ w', AbsRel progId (commitTx c metas signers post) w' ∧ AbstractTradeTaggedStep none w w' := by
-  obtain ⟨kD, kM, kL, kS, d, d', m, m', pL, pL', pS, pS', hR', hD, hM, hL, hS, hLD, hSD, hDP, hMP,
-    hLD', hSD', hBuf, hBd⟩ := trade_commit_effect hR hB hRun
+  obtain ⟨kD, kM, kL, kS, d, d', m, m', pL, pL', pS, pS', hR', hD, hM, hL, hS, hNe, hLD, hSD, hDP, hMP,
+    hLD', hSD', hBuf, hBd, hCr⟩ := trade_commit_effect hR hB hRun
   exact ⟨_, hR', .mk (op := .trade kD kM kL kS) rfl
-    ⟨d, d', m, m', pL, pL', pS, pS', hD, hM, hL, hS, hLD, hSD, hDP, hMP, hLD', hSD', hBuf, hBd, rfl⟩⟩
+    ⟨d, d', m, m', pL, pL', pS, pS', hD, hM, hL, hS, hNe, hLD, hSD, hDP, hMP, hLD', hSD', hBuf, hBd, hCr, rfl⟩⟩
 
 /-- **Op 12 Refinement (`Liquidate`)**: compiled `handleLiquidate` refines
     `AbstractTradeOp.liquidate` under `AbsRel`. -/
@@ -173,10 +190,10 @@ theorem compiled_op23_refines_abstract (hR : AbsRel progId c w)
     (hRun : handleTradeWithMatcher ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId hCpi) = .ok () post) :
     ∃ w', AbsRel progId (commitTx c metas signers post) w' ∧ AbstractTradeTaggedStep none w w' := by
   obtain ⟨kD, kT, kL, kC, mktUpds, d, d', pT, pT', pL, pL', spl', hR',
-    hD, hT, hL, hTD, hLD, hCNone, hSplNe, hDP, hTD', hLD', hNd, hMkts⟩ :=
+    hD, hT, hL, hNe, hTD, hLD, hCNone, hSplNe, hDP, hTD', hLD', hCr, hNd, hMkts⟩ :=
     matcher_commit_effect hR hB hPol hRun
   exact ⟨_, hR', .mk (op := .tradeWithMatcher kD kT kL kC (mktUpds.map Prod.fst)) rfl
-    ⟨d, d', pT, pT', pL, pL', mktUpds, spl', hD, hT, hL, hTD, hLD, hCNone, hSplNe, hDP, hTD', hLD',
+    ⟨d, d', pT, pT', pL, pL', mktUpds, spl', hD, hT, hL, hNe, hTD, hLD, hCNone, hSplNe, hDP, hTD', hLD', hCr,
       rfl, hNd, hMkts, rfl⟩⟩
 
 end Refinements

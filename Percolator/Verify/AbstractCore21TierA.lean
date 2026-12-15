@@ -3,247 +3,74 @@
   Unifies `AbstractCore14Step`, `AbstractMaintStep`, and `AbstractTradeStep` into
   `AbstractCore21Step`, proves `CompiledCore21Step ⊑ AbstractCore21Step`, and proves all 3
   Tier-A promises in pure Layer-2 math (ZERO `SvmState`, ZERO `ByteArray`, ZERO pointers):
-  (1) Custody & 5-Bucket Conservation (`DexBucketsConserved d ∧ splVault ≥ d.vaultBalance`),
+  (1) Multi-DEX Custody, 5-Bucket Conservation & `PortfolioCapConserved` (`#175`, `#177`),
   (2) Frozen DEX (`quoteMint`, `vaultPda`) & Market Rules/Authorities (`mktFrozenFields`),
-  (3) Outflow Characterization: `splVault` decreases ONLY on `{Op 7, 9, 12, 21, 25}`.
+  (3) Outflow Characterization: `splVault` decreases ONLY on `dexKey`'s `{Op 7, 9, 12, 21, 25}`.
 -/
-import Percolator.Verify.AbstractCore21Helpers
+import Percolator.Verify.AbstractCore21TierASlices
 import Percolator.Verify.AbstractCoreWitness
 import LeanSVM.Verify.Hygiene
 
 namespace Percolator.Verify.AbstractCore21TierA
 
-open LeanSVM LeanSVM.Verify Percolator
+open LeanSVM LeanSVM.Verify Percolator Percolator.Core.SimpleOps Percolator.Verify.TypedSimpleSpecs
 open Percolator.Verify.TypedChainComposition
-open Percolator.Verify.AbstractWorld Percolator.Verify.AbstractCoreStep
-open Percolator.Verify.AbstractCorePoolOps Percolator.Verify.AbstractCorePoolInv
-open Percolator.Verify.AbstractCorePoolDemo Percolator.Verify.AbstractCoreAdminOps
-open Percolator.Verify.AbstractCore14Demo Percolator.Verify.AbstractCoreMaintOps
-open Percolator.Verify.AbstractCoreTradeOps Percolator.Verify.AbstractCoreWitness
-open Percolator.Verify.AbstractCore21Helpers
+open Percolator.Verify.AbstractWorld Percolator.Verify.AbstractCoreAdminOps
+open Percolator.Verify.AbstractCoreAdminBridge Percolator.Verify.AbstractCore14Demo
+open Percolator.Verify.AbstractCoreMaintOps Percolator.Verify.AbstractCoreTradeOps
+open Percolator.Verify.AbstractCoreWitness Percolator.Verify.AbstractCore21CapHelpers
+open Percolator.Verify.AbstractCore21Helpers Percolator.Verify.AbstractCore21MultiDex
+open Percolator.Verify.AbstractCore21Slices Percolator.Verify.AbstractCore21TierASlices
 
 /-! ## 1. Unified 21-Opcode Step Relations & Forward Simulation -/
 
 /-- Unified Layer-2 abstract step relation covering ALL 21 Core opcodes. -/
 inductive AbstractCore21Step (dexKey : Pubkey) : AbstractWorld → AbstractWorld → Prop where
-  | core14 {w w' : AbstractWorld} : AbstractCore14Step dexKey w w' → AbstractCore21Step dexKey w w'
+  | core14 {w w' : AbstractWorld} : AbstractCore14Step dexKey w w' →
+      ForeignVaultIsolated dexKey w w' → AbstractCore21Step dexKey w w'
   | maint {w w' : AbstractWorld} : AbstractMaintStep w w' → AbstractCore21Step dexKey w w'
-  | trade {w w' : AbstractWorld} : AbstractTradeStep w w' → AbstractCore21Step dexKey w w'
+  | trade {w w' : AbstractWorld} : AbstractTradeStep w w' →
+      ForeignVaultIsolated dexKey w w' → AbstractCore21Step dexKey w w'
 
 /-- Unified compiled concrete step relation covering ALL 21 Core opcodes over `AccountDb`. -/
 inductive CompiledCore21Step (progId dexKey : Pubkey) (hCpi : VerifyCpiHandler) :
     AccountDb → AccountDb → Prop where
   | core14 {c c' : AccountDb} : CompiledCore14Step progId dexKey hCpi c c' →
-      CompiledCore21Step progId dexKey hCpi c c'
+      ConcreteForeignVaultFrame progId dexKey c c' → CompiledCore21Step progId dexKey hCpi c c'
   | maint {c c' : AccountDb} : CompiledMaintSliceStep progId hCpi c c' →
       CompiledCore21Step progId dexKey hCpi c c'
   | trade {c c' : AccountDb} : CompiledTradeSliceStep progId hCpi c c' →
-      CompiledCore21Step progId dexKey hCpi c c'
+      ConcreteForeignVaultFrame progId dexKey c c' → CompiledCore21Step progId dexKey hCpi c c'
 
 /-- Master Layer-1 forward simulation across ALL 21 Core opcodes. -/
 theorem compiled_core21_refines (progId dexKey : Pubkey) (hCpi : VerifyCpiHandler) :
     RefinesStep (AbsRel progId) (CompiledCore21Step progId dexKey hCpi) (AbstractCore21Step dexKey) := by
   intro c c' w hR hStep
   cases hStep with
-  | core14 h =>
+  | core14 h hCF =>
     obtain ⟨w', hR', hA⟩ := compiled_core14_refines progId dexKey hCpi c c' w hR h
-    exact ⟨w', hR', .core14 hA⟩
+    exact ⟨w', hR', .core14 hA (foreignVaultIsolated_of_concrete hR hR' hCF)⟩
   | maint h =>
     obtain ⟨w', hR', hA⟩ := compiled_maint_slice_refines progId hCpi c c' w hR h
     exact ⟨w', hR', .maint hA⟩
-  | trade h =>
+  | trade h hCF =>
     obtain ⟨w', hR', hA⟩ := compiled_trade_slice_refines progId hCpi c c' w hR h
-    exact ⟨w', hR', .trade hA⟩
+    exact ⟨w', hR', .trade hA (foreignVaultIsolated_of_concrete hR hR' hCF)⟩
 
 /-! ## 2. Pure Layer-2 Proofs of All 3 Tier-A Promises Across All 21 Core Opcodes -/
 
 /-- **Combined Tier-A Step Theorem (ALL 21/21 Core Opcodes)**: in pure Layer-2 math,
     every step preserves `TierAInv` (Promise 1), satisfies `StepRulesFrozen` (Promise 2),
-    and satisfies `¬ IsOutflowStep w w' → vBal ≤ vBal'` (Promise 3). -/
+    and satisfies `¬ IsOutflowStep dexKey w w' → vBal ≤ vBal'` (Promise 3). -/
 theorem abstractCore21Step_tierA (dexKey qMint vPda : Pubkey) (w w' : AbstractWorld)
     (hI : TierAInv dexKey qMint vPda w) (hStep : AbstractCore21Step dexKey w w') :
     TierAStepPost dexKey qMint vPda w w' := by
-  obtain ⟨d0, vBal0, hD0, hCon0, hV0, hVLe0, hQ0, hVP0⟩ := hI.dexBacked
   cases hStep with
-  | core14 h14 =>
-    cases h14 with
-    | core9 h9 =>
-      cases h9 with
-      | core hC =>
-        obtain ⟨op, hOp⟩ := hC
-        cases op with
-        | depositCollateral kD _ _ _ _ =>
-          obtain ⟨d, _, _, _, hD, _, hV, _, _, hDV, _, _, _, _, hVNW, hConS, rfl⟩ := hOp
-          obtain rfl := hI.singleDex kD d hD
-          exact stepPost_dep hI hD hV hDV hVNW rfl rfl rfl rfl rfl hConS hI.mktGlobal (mktFrz_refl w)
-        | withdrawCollateral kD kP kT kV amt =>
-          have hOut : IsOutflowStep w w' := Or.inl ⟨kD, kP, kT, kV, amt, hOp⟩
-          obtain ⟨d, _, _, _, hD, _, hV, _, _, hDV, hNe, _, _, hVLe, _, _, hConS, rfl⟩ := hOp
-          obtain rfl := hI.singleDex kD d hD
-          exact stepPost_wd hI hD hV hDV hNe hVLe rfl rfl rfl rfl rfl hConS hI.mktGlobal (mktFrz_refl w) hOut
-        | resolveMarket kD kM =>
-          obtain ⟨d, m, _, _, hD, hM, _, _, _, _, _, _, _, hDust, rfl⟩ := hOp
-          obtain rfl := hI.singleDex kD d hD
-          obtain rfl := Option.some.inj (hD.symm.trans hD0)
-          obtain ⟨_, hQ, hVP, hVB, _, hConD, _, _, _, _, _, _, _, _, _, _, _, hFrz, hMInv, _⟩ := hDust
-          have hG0 := hI.mktGlobal kM m hM
-          exact stepPost_dexMkt hI hD hM (hConD hCon0) hQ hVP hVB (hMInv
-            ⟨hG0.1, hG0.2.1, hG0.2.2.1, Or.inr rfl, fun _ => rfl, fun _ => by
-              rw [UInt64ArithAuto.toNat_min]
-              exact Nat.min_le_right _ _⟩) hFrz rfl rfl rfl
-        | claimResolved kD kM _ idx pay =>
-          obtain ⟨d, m, p, _, _, _, hD, hM, _, _, _, _, _, _, _, hLeR, hLeRes, _, hTotNW, _, hDust, _, _, _, rfl⟩ := hOp
-          obtain rfl := hI.singleDex kD d hD
-          obtain rfl := Option.some.inj (hD.symm.trans hD0)
-          obtain ⟨_, hQ, hVP, hVB, _, hConD, _, _, _, _, _, _, _, _, _, _, _, hFrz, hMInv, _⟩ := hDust
-          have hG0 := hI.mktGlobal kM m hM
-          exact stepPost_dexMkt hI hD hM (hConD (by
-              unfold DexBucketsConserved at hCon0 ⊢
-              dsimp only
-              have := u64_sub_nat hLeRes
-              have := u64_add_nat hTotNW
-              omega)) hQ hVP hVB (hMInv
-            ⟨hG0.1, hG0.2.1, hG0.2.2.1, hG0.2.2.2.1.elim (fun hZ => Or.inl (by
-              have hP0 : pay = 0 := UInt64.toNat_inj.mp (by
-                rw [hZ] at hLeR
-                exact Nat.eq_zero_of_le_zero hLeR)
-              rw [hZ, hP0]
-              rfl)) Or.inr, hG0.2.2.2.2.1, hG0.2.2.2.2.2⟩) hFrz rfl rfl rfl
-      | pool hP =>
-        cases hP with
-        | mk hOp =>
-          cases ‹AbstractPoolOp› with
-          | depositInsurance kD kM _ _ _ =>
-            obtain ⟨d, m, _, _, hD, hM, hV, _, hDV, _, _, _, _, hVNW, _, hConS, rfl⟩ := hOp
-            obtain rfl := hI.singleDex kD d hD
-            exact stepPost_dep hI hD hV hDV hVNW rfl rfl rfl rfl rfl hConS
-              (mktGlobal_upd hI.mktGlobal (hI.mktGlobal kM m hM)) (mktFrz_upd hM rfl)
-          | withdrawInsurance kD kM kT kV amt =>
-            have hOut : IsOutflowStep w w' := Or.inr (Or.inl ⟨kD, kM, kT, kV, amt, hOp⟩)
-            obtain ⟨d, m, _, _, hD, hM, hV, _, hDV, hNe, _, _, hVLe, _, _, hConS, rfl⟩ := hOp
-            obtain rfl := hI.singleDex kD d hD
-            exact stepPost_wd hI hD hV hDV hNe hVLe rfl rfl rfl rfl rfl hConS
-              (mktGlobal_upd hI.mktGlobal (hI.mktGlobal kM m hM)) (mktFrz_upd hM rfl) hOut
-          | depositBuffer kD kM _ _ _ =>
-            obtain ⟨d, m, _, _, hD, hM, hV, _, hDV, _, _, _, _, hVNW, _, hConS, rfl⟩ := hOp
-            obtain rfl := hI.singleDex kD d hD
-            exact stepPost_dep hI hD hV hDV hVNW rfl rfl rfl rfl rfl hConS
-              (mktGlobal_upd hI.mktGlobal (hI.mktGlobal kM m hM)) (mktFrz_upd hM rfl)
-          | withdrawBuffer kD kM kT kV amt =>
-            have hOut : IsOutflowStep w w' := Or.inr (Or.inr (Or.inl ⟨kD, kM, kT, kV, amt, hOp⟩))
-            obtain ⟨d, m, _, _, hD, hM, hV, _, hDV, hNe, _, _, hVLe, _, _, hConS, rfl⟩ := hOp
-            obtain rfl := hI.singleDex kD d hD
-            exact stepPost_wd hI hD hV hDV hNe hVLe rfl rfl rfl rfl rfl hConS
-              (mktGlobal_upd hI.mktGlobal (hI.mktGlobal kM m hM)) (mktFrz_upd hM rfl) hOut
-          | startWindDown kM =>
-            obtain ⟨m, hM, _, _, rfl⟩ := hOp
-            have hG0 := hI.mktGlobal kM m hM
-            exact stepPost_nonOut hD0 hV0 hD0 hV0 (Nat.le_refl _)
-              ⟨hI.singleDex, hI.dexBacked, mktGlobal_upd hI.mktGlobal ⟨hG0.1, hG0.2.1, hG0.2.2.1,
-                hG0.2.2.2.1, hG0.2.2.2.2.1, fun h => nomatch (show STATUS_WINDDOWN = STATUS_RESOLVED from h)⟩⟩
-              ⟨dexFrz_refl w, mktFrz_upd hM rfl⟩
-    | admin hAdm hSingle =>
-      cases hAdm with
-      | mk hOp =>
-        cases ‹AbstractAdminOp› with
-        | initDex kD _ _ _ _ _ =>
-          obtain ⟨hNoD, _, _, rfl⟩ := hOp
-          obtain rfl : kD = dexKey := hSingle kD _ (mapUpdate_self ..)
-          exact nomatch hNoD.symm.trans hD0
-        | createMarket kD _ _ =>
-          obtain ⟨d, hD, hNoM, _, _, _, _, _, hMInv, rfl⟩ := hOp
-          obtain rfl := hI.singleDex kD d hD
-          obtain rfl := Option.some.inj (hD.symm.trans hD0)
-          exact stepPost_nonOut hD0 hV0 (mapUpdate_self ..) hV0 (Nat.le_refl _)
-            ⟨hSingle, ⟨_, vBal0, mapUpdate_self .., hCon0, hV0, hVLe0, hQ0, hVP0⟩,
-              mktGlobal_upd hI.mktGlobal hMInv⟩ ⟨dexFrz_upd hD rfl rfl, mktFrz_insert hNoM⟩
-        | createPortfolio _ _ _ =>
-          obtain ⟨_, _, _, rfl⟩ := hOp
-          exact stepPost_pflOnly hI
-        | updateOracle kM _ =>
-          obtain ⟨m, hM, _, _, _, _, _, _, _, _, _, hFrz, hMInv, _, rfl⟩ := hOp
-          exact stepPost_nonOut hD0 hV0 hD0 hV0 (Nat.le_refl _)
-            ⟨hI.singleDex, hI.dexBacked, mktGlobal_upd hI.mktGlobal (hMInv (hI.mktGlobal kM m hM))⟩
-            ⟨dexFrz_refl w, mktFrz_upd hM hFrz⟩
-        | claimReward kD kM kT kV amt =>
-          have hOut : IsOutflowStep w w' := Or.inr (Or.inr (Or.inr (Or.inl ⟨kD, kM, kT, kV, amt, hOp⟩)))
-          obtain ⟨d, m, _, _, hD, hM, hV, _, hDV, hNe, _, _, hVLe, _, _, hConS, rfl⟩ := hOp
-          obtain rfl := hI.singleDex kD d hD
-          exact stepPost_wd hI hD hV hDV hNe hVLe rfl rfl rfl rfl rfl hConS
-            (mktGlobal_upd hI.mktGlobal (hI.mktGlobal kM m hM)) (mktFrz_upd hM rfl) hOut
-  | maint hM =>
-    obtain ⟨op, hOp⟩ := hM
-    cases op with
-    | setPortfolioMatcher _ _ _ =>
-      obtain ⟨_, _, _, rfl⟩ := hOp
-      exact stepPost_pflOnly hI
-    | closePortfolio _ _ =>
-      obtain ⟨_, _, _, _, _, _, _, rfl⟩ := hOp
-      exact stepPost_pflOnly hI
-    | closeMarket _ =>
-      obtain ⟨_, _, _, _, _, _, rfl⟩ := hOp
-      exact stepPost_nonOut hD0 hV0 hD0 hV0 (Nat.le_refl _)
-        ⟨hI.singleDex, hI.dexBacked, mktGlobal_remove hI.mktGlobal⟩ ⟨dexFrz_refl w, mktFrz_remove⟩
-    | clearDeadLeg kD kM _ =>
-      obtain ⟨d, m, _, _, _, _, hD, hM, _, _, _, _, _, _, _, hKeep, _, rfl⟩ := hOp
-      obtain rfl := hI.singleDex kD d hD
-      obtain rfl := Option.some.inj (hD.symm.trans hD0)
-      obtain ⟨hMI', hFrz, hQ, hVP, hVB, hCon'⟩ := hKeep (hI.mktGlobal kM m hM) hCon0
-      exact stepPost_dexMkt hI hD hM hCon' hQ hVP hVB hMI' hFrz rfl rfl rfl
-  | trade hT =>
-    obtain ⟨op, hOp⟩ := hT
-    cases op with
-    | refreshLeg kD kM _ =>
-      obtain ⟨d, _, m, _, _, _, hD, hM, _, _, _, hK, _, _, _, _, rfl⟩ := hOp
-      obtain rfl := hI.singleDex kD d hD
-      obtain rfl := Option.some.inj (hD.symm.trans hD0)
-      obtain ⟨hMI', hFrz, hQ, hVP, hVB, hCon'⟩ := hK (hI.mktGlobal kM m hM) hCon0
-      exact stepPost_dexMkt hI hD hM hCon' hQ hVP hVB hMI' hFrz rfl rfl rfl
-    | trade kD kM _ _ =>
-      obtain ⟨d, _, m, _, _, _, _, _, hD, hM, _, _, _, _, hDP, hMP, _, _, _, _, rfl⟩ := hOp
-      obtain rfl := hI.singleDex kD d hD
-      obtain rfl := Option.some.inj (hD.symm.trans hD0)
-      exact stepPost_dexMkt hI hD hM (hDP.2.2.2.2 hCon0) hDP.2.1 hDP.2.2.1 hDP.2.2.2.1
-        (hMP.2.2.2.2.2.2.2 (hI.mktGlobal kM m hM)) hMP.2.2.2.2.2.2.1 rfl rfl rfl
-    | liquidate kD kM kV kVa isTk fee =>
-      have hOut : IsOutflowStep w w' := Or.inr (Or.inr (Or.inr (Or.inr ⟨kD, kM, kV, kVa, isTk, fee, hOp⟩)))
-      obtain ⟨d, d', m, m', _, _, _, spl', hD, hM, _, _, _, hDV, hK, _, _, _, hSpl, _, rfl⟩ := hOp
-      obtain rfl := hI.singleDex kD d hD
-      obtain rfl := Option.some.inj (hD.symm.trans hD0)
-      obtain ⟨hMI', hCon', hFrz, hQ, hVP, hVB⟩ := hK (hI.mktGlobal kM m hM) hCon0
-      refine ⟨⟨singleDex_upd hI.singleDex, ?_, mktGlobal_upd hI.mktGlobal hMI'⟩,
-        ⟨dexFrz_upd hD hQ hVP, mktFrz_upd hM hFrz⟩, fun hNot => absurd hOut hNot⟩
-      rcases hSpl with ⟨hZ, hSEq⟩ | ⟨_, _, vB, _, hNe, hV, _, _, _, hSEq⟩
-      · refine ⟨d', vBal0, mapUpdate_self .., hCon', ?_, ?_, hQ.trans hQ0, hVP.trans hVP0⟩
-        · dsimp only
-          rw [hSEq, hVP]
-          exact hV0
-        · rw [hZ] at hVB
-          have hZero : (0 : UInt64).toNat = 0 := rfl
-          omega
-      · obtain rfl := Option.some.inj ((hDV ▸ hV).symm.trans hV0)
-        refine ⟨d', vB - fee.toNat, mapUpdate_self .., hCon', ?_, by omega, hQ.trans hQ0, hVP.trans hVP0⟩
-        dsimp only
-        rw [hSEq, hVP, hDV, mapUpdate_ne _ _ (Ne.symm hNe), mapUpdate_self]
-    | tradeWithMatcher kD _ _ kC _ =>
-      obtain ⟨d, d', _, _, _, _, mktUpds, spl', hD, _, _, _, _, hCNone, hSplNe, hDP, _, _,
-        rfl, hNd, hMkts, rfl⟩ := hOp
-      obtain rfl := hI.singleDex kD d hD
-      obtain rfl := Option.some.inj (hD.symm.trans hD0)
-      have hV' : spl' d'.vaultPda = some vBal0 := by
-        rw [hDP.2.2.1, hSplNe d.vaultPda (fun eq => nomatch ((eq ▸ hV0).symm.trans hCNone))]
-        exact hV0
-      have hMkts' : ∀ kv ∈ mktUpds, ∃ m, w.markets kv.1 = some m ∧ TypedTradeWire3.MktPres m kv.2 :=
-        fun kv hkv => by
-          obtain ⟨m, hm, hMP, _, _⟩ := hMkts kv hkv
-          exact ⟨m, hm, hMP⟩
-      exact stepPost_nonOut hD0 hV0 (mapUpdate_self ..) hV' (Nat.le_refl _)
-        ⟨singleDex_upd hI.singleDex, ⟨d', vBal0, mapUpdate_self .., hDP.2.2.2.2 hCon0,
-          hV', hDP.2.2.2.1 ▸ hVLe0, hDP.2.1.trans hQ0, hDP.2.2.1.trans hVP0⟩,
-          mktGlobal_updList hI.mktGlobal hNd hMkts'⟩
-        ⟨dexFrz_upd hD hDP.2.1 hDP.2.2.1, mktFrz_updList hNd hMkts'⟩
+  | core14 h14 hIso => exact core14Step_tierA dexKey qMint vPda hI h14 hIso
+  | maint hM => exact maintStep_tierA dexKey qMint vPda hI hM
+  | trade hT hIso => exact tradeStep_tierA dexKey qMint vPda hI hT hIso
 
-/-! ## 3. Three-Line Lift to Arbitrary Compiled 21-Opcode `AccountDb` Traces & Non-Vacuity -/
+/-! ## 3. Compiled 21-Op Trace Lift, Multi-DEX `InitDex` Preservation & Non-Vacuity -/
 
 /-- **Compiled 21-Op Trace Tier-A Theorem**: lifts `TierAInv` across arbitrary compiled
     `AccountDb` traces of ALL 21 Core opcodes in 3 lines via `sim_lifts_inv`. -/
@@ -264,19 +91,176 @@ theorem compiled_core21_step_frozen_and_outflow (progId dexKey qMint vPda : Pubk
   obtain ⟨w', hR', hA⟩ := compiled_core21_refines progId dexKey hCpi c c' w hR hStep
   exact ⟨w', hR', abstractCore21Step_tierA dexKey qMint vPda w w' hI hA⟩
 
+/-- **Compiled Multi-DEX `InitDex` Preservation**: a compiled `handleInitDex` (Op 0) creating
+    any `otherDex ≠ dexKey` with any mint preserves `TierAInv` and inhabits `CompiledCore21Step`. -/
+theorem initDex_other_dex_preserves_tierA (progId dexKey qMint vPda : Pubkey)
+    (hCpi : VerifyCpiHandler) {c : AccountDb} {w : AbstractWorld}
+    {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {post : SvmState}
+    (hR : AbsRel progId c w) (hI : TierAInv dexKey qMint vPda w) (hB : AgaveTxBounds c metas signers ix)
+    (hRun : handleInitDex ACC_MEM_LO (serializeTx c metas signers ix progId) = .ok () post) :
+    let c' := commitTx c metas signers post
+    CompiledCore21Step progId dexKey hCpi c c' ∧
+    ∃ (otherDex kVault kMint : Pubkey) (dOther : Dex) (w' : AbstractWorld),
+      otherDex ≠ dexKey ∧ w'.dex otherDex = some dOther ∧ dOther.quoteMint = kMint ∧
+      dOther.vaultPda = kVault ∧ AbsRel progId c' w' ∧ TierAInv dexKey qMint vPda w' ∧
+      TierAStepPost dexKey qMint vPda w w' := by
+  obtain ⟨kD, kV, kM, old, aD', aV', bump, dec, freeze, hNe, hOld, hSz, hMag0, hV0, hD', hIsD', hRdD',
+    hV', hIsV', hAmtV', hOth⟩ := initDex_commit_spl hB hRun
+  have hNoD : w.dex kD = none := by
+    cases h : w.dex kD with
+    | none => rfl
+    | some d =>
+      obtain ⟨a, ha, hIs, _⟩ := (hR.dexRel kD d).mp h
+      exact absurd (hIs.2.2.symm.trans (Option.some.inj (ha.symm.trans hOld) ▸ hMag0)) (by decide)
+  have hNoV : w.splBalances kV = none := by
+    cases h : w.splBalances kV with
+    | none => rfl
+    | some b =>
+      obtain ⟨a, ha, hIs, _⟩ := (hR.splRel kV b).mp h
+      exact absurd ((hV0 a ha).symm.trans hIs.2.1) (by decide)
+  have hR' := absRel_initDex_step (c' := commitTx c metas signers post) hR rfl
+    hOld hSz hV0 hD' hIsD' hRdD' hV' hIsV' hAmtV' hOth
+  obtain ⟨d0, vBal0, hD0, _, hVBal, _, _, _, _⟩ := hI.dexBacked
+  have hCF : ConcreteForeignVaultFrame progId dexKey c (commitTx c metas signers post) := fun dA hCA _ _ => by
+    obtain ⟨a0, hCA0, _, rfl⟩ := (hR.dexRel dexKey d0).mp hD0
+    obtain rfl := Option.some.inj (hCA.symm.trans hCA0)
+    obtain ⟨vA, hvLk, hvSpl, _⟩ := (hR.splRel (dexOf dA).vaultPda vBal0).mp hVBal
+    exact hOth (dexOf dA).vaultPda
+      (fun h => absurd ((Option.some.inj ((h ▸ hvLk).symm.trans hOld) ▸ hvSpl.2.1).symm.trans hSz) (by decide))
+      (fun h => absurd ((hV0 vA (h ▸ hvLk)).symm.trans hvSpl.2.1) (by decide))
+  have hStep : CompiledCore21Step progId dexKey hCpi c (commitTx c metas signers post) :=
+    .core14 (.admin (.op0 hB hRun)) hCF
+  obtain ⟨w'', hR'', hA⟩ := compiled_core21_refines progId dexKey hCpi c _ w hR hStep
+  have hPost := abstractCore21Step_tierA dexKey qMint vPda w w'' hI hA
+  obtain rfl := AbsRel.unique hR' hR''
+  have hNeD : kD ≠ dexKey := fun h => nomatch ((h ▸ hNoD).symm.trans hD0)
+  exact ⟨hStep, kD, kV, kM, _, _, hNeD, mapUpdate_self .., rfl, rfl, hR', hPost.1, hPost⟩
+
 /-- Concrete non-vacuity witness: `TierAInv` holds on `witnessWorld`. -/
 theorem core21_tierA_witness_inv :
     TierAInv witnessDexKey (dexOf witnessDexAcct).quoteMint (dexOf witnessDexAcct).vaultPda witnessWorld where
-  singleDex := fun k d hd => by
-    dsimp only [witnessWorld] at hd
-    by_cases h : k = witnessDexKey
-    · exact h
-    · simp [h] at hd
   dexBacked := ⟨dexOf witnessDexAcct, 0, by simp [witnessWorld], witness_dex_ok.2.1,
     by simp [witnessWorld, witness_dex_ok.2.2.1],
     by rw [witness_dex_ok.2.2.2.1]
-       exact Nat.zero_le _, rfl, rfl⟩
-  mktGlobal := fun _ _ hm => nomatch hm
+       exact Nat.zero_le _, rfl, rfl,
+    pflCap_empty (fun _ _ hp => nomatch hp) witness_dex_ok.2.2.2.2⟩
+  mktGlobal := fun _ _ hm _ => nomatch hm
+
+def otherWitnessDexKey : Pubkey := ⟨2, 0, 0, 0⟩
+def otherWitnessDex : Dex :=
+  { zeroDex with magic := MAGIC_DEX, nextMarketId := 1, quoteMint := ⟨3, 0, 0, 0⟩, vaultPda := ⟨4, 0, 0, 0⟩ }
+def multiDexWitnessWorld : AbstractWorld :=
+  { witnessWorld with dex := mapUpdate witnessWorld.dex otherWitnessDexKey otherWitnessDex }
+
+/-- Concrete multi-DEX non-vacuity witness: `TierAInv` holds even with a second DEX `otherDex ≠ witnessDexKey`. -/
+theorem core21_tierA_multiDex_witness :
+    otherWitnessDexKey ≠ witnessDexKey ∧
+    multiDexWitnessWorld.dex otherWitnessDexKey = some otherWitnessDex ∧
+    TierAInv witnessDexKey (dexOf witnessDexAcct).quoteMint
+      (dexOf witnessDexAcct).vaultPda multiDexWitnessWorld :=
+  ⟨by decide, mapUpdate_self witnessWorld.dex otherWitnessDexKey otherWitnessDex,
+    { dexBacked := ⟨dexOf witnessDexAcct, 0,
+        by simp [multiDexWitnessWorld, mapUpdate_ne _ _ (by decide : witnessDexKey ≠ otherWitnessDexKey),
+          witnessWorld],
+        witness_dex_ok.2.1, by simp [multiDexWitnessWorld, witnessWorld, witness_dex_ok.2.2.1],
+        by rw [witness_dex_ok.2.2.2.1]
+           exact Nat.zero_le _, rfl, rfl,
+        pflCap_empty (fun _ _ hp => nomatch hp) witness_dex_ok.2.2.2.2⟩
+      mktGlobal := fun _ _ hm _ => nomatch hm }⟩
+
+/-! ## 4. Positive & Negative Checks: Unbacked Portfolio Capital Inflation Impossible (#177) -/
+
+/-- Under `TierAInv`, every live portfolio's credit (`capital + totalLockedMm`) is bounded by
+    `d.totalCapital`, `d.vaultBalance`, and the SPL vault balance `vBal`. -/
+theorem tierA_credit_le_vault {dexKey qMint vPda kP : Pubkey} {w : AbstractWorld}
+    {d : Dex} {p : PortfolioState} {vBal : Nat}
+    (hI : TierAInv dexKey qMint vPda w) (hD : w.dex dexKey = some d)
+    (hV : w.splBalances vPda = some vBal) (hP : w.portfolios kP = some p) (hPD : p.hdr.dex = dexKey) :
+    p.hdr.capital.toNat + p.hdr.totalLockedMm.toNat ≤ d.totalCapital.toNat ∧
+    d.totalCapital.toNat ≤ d.vaultBalance.toNat ∧ d.vaultBalance.toNat ≤ vBal := by
+  obtain ⟨d0, vBal0, hD0, hCon0, hV0, hVLe0, _, hVP0, hCap0⟩ := hI.dexBacked
+  obtain rfl := Option.some.inj (hD.symm.trans hD0)
+  obtain rfl := Option.some.inj ((hVP0 ▸ hV).symm.trans hV0)
+  have hLe := pflCap_credit_le hCap0 hP hPD
+  unfold DexBucketsConserved at hCon0
+  exact ⟨hLe, by omega, hVLe0⟩
+
+/-- **Positive Check**: across any 21-opcode `AbstractCore21Step` trace starting from `TierAInv`,
+    every live DEX portfolio's credit remains bounded by `dₙ.totalCapital` and `vBalₙ`. -/
+theorem no_unbacked_capital_inflation_trace {dexKey qMint vPda kP : Pubkey}
+    {w₀ wₙ : AbstractWorld} {dₙ : Dex} {pₙ : PortfolioState} {vBalₙ : Nat}
+    (hI₀ : TierAInv dexKey qMint vPda w₀)
+    (hTr : AbstractTrace (AbstractCore21Step dexKey) w₀ wₙ)
+    (hDₙ : wₙ.dex dexKey = some dₙ) (hVₙ : wₙ.splBalances vPda = some vBalₙ)
+    (hPₙ : wₙ.portfolios kP = some pₙ) (hPDₙ : pₙ.hdr.dex = dexKey) :
+    pₙ.hdr.capital.toNat + pₙ.hdr.totalLockedMm.toNat ≤ dₙ.totalCapital.toNat ∧
+    dₙ.totalCapital.toNat ≤ vBalₙ := by
+  have hIₙ := hTr.preserves_inv (fun w w' hI hS => (abstractCore21Step_tierA dexKey qMint vPda w w' hI hS).1) hI₀
+  have hB := tierA_credit_le_vault hIₙ hDₙ hVₙ hPₙ hPDₙ
+  exact ⟨hB.1, Nat.le_trans hB.2.1 hB.2.2⟩
+
+/-- **Negative Check (General)**: unbacked portfolio capital inflation (`vBalₙ < capital + totalLockedMm`)
+    is impossible along any `AbstractCore21Step` trace from `TierAInv`. -/
+theorem unbacked_capital_inflation_impossible {dexKey qMint vPda kP : Pubkey}
+    {w₀ wₙ : AbstractWorld} {pₙ : PortfolioState} {vBalₙ : Nat}
+    (hI₀ : TierAInv dexKey qMint vPda w₀)
+    (hTr : AbstractTrace (AbstractCore21Step dexKey) w₀ wₙ)
+    (hVₙ : wₙ.splBalances vPda = some vBalₙ)
+    (hPₙ : wₙ.portfolios kP = some pₙ) (hPDₙ : pₙ.hdr.dex = dexKey)
+    (hInf : vBalₙ < pₙ.hdr.capital.toNat + pₙ.hdr.totalLockedMm.toNat) : False := by
+  have hIₙ := hTr.preserves_inv (fun w w' hI hS => (abstractCore21Step_tierA dexKey qMint vPda w w' hI hS).1) hI₀
+  obtain ⟨dₙ, _, hDₙ, _, _, _, _, _, _⟩ := hIₙ.dexBacked
+  have hB := no_unbacked_capital_inflation_trace hI₀ hTr hDₙ hVₙ hPₙ hPDₙ
+  omega
+
+/-- Concrete unbacked-capital-inflation counterexample portfolio (`capital = 1`, `totalLockedMm = 0`). -/
+def inflatedWitnessPfl : PortfolioState :=
+  { hdr := { TypedSimpleSpecs.zeroHeader with
+      magic := MAGIC_PORTFOLIO, dex := witnessDexKey, capital := 1, totalLockedMm := 0 },
+    legs := fun _ => Core.Kernels.Specs.zeroLeg }
+
+/-- Concrete unbacked-capital-inflation counterexample world (`capital = 1`, `totalCapital = 0`, `vBal = 0`). -/
+def inflatedWitnessWorld (pflKey : Pubkey) : AbstractWorld :=
+  { witnessWorld with
+    portfolios := mapUpdate witnessWorld.portfolios pflKey inflatedWitnessPfl }
+
+/-- **Negative Check (Concrete Witness)**: `inflatedWitnessWorld` violates `TierAInv`. -/
+theorem inflatedWitnessWorld_not_tierA (pflKey : Pubkey) :
+    ¬ TierAInv witnessDexKey (dexOf witnessDexAcct).quoteMint
+        (dexOf witnessDexAcct).vaultPda (inflatedWitnessWorld pflKey) := fun hI => by
+  obtain ⟨d, _, hD, _, _, _, _, _, hCap⟩ := hI.dexBacked
+  have hD0 : (inflatedWitnessWorld pflKey).dex witnessDexKey = some (dexOf witnessDexAcct) := by
+    simp [inflatedWitnessWorld, witnessWorld]
+  obtain rfl := Option.some.inj (hD.symm.trans hD0)
+  have hP : (inflatedWitnessWorld pflKey).portfolios pflKey = some inflatedWitnessPfl := by
+    simp [inflatedWitnessWorld]
+  have hLe := pflCap_credit_le hCap hP rfl
+  rw [witness_dex_ok.2.2.2.2] at hLe
+  dsimp only [inflatedWitnessPfl] at hLe
+  have h1 : (1 : UInt64).toNat = 1 := rfl
+  have h0 : (0 : UInt64).toNat = 0 := rfl
+  omega
+
+/-- **Negative Check (Concrete Step)**: `inflatedWitnessWorld` cannot be reached from `witnessWorld`
+    in one `AbstractCore21Step`. -/
+theorem inflatedWitnessWorld_unreachable (pflKey : Pubkey) :
+    ¬ AbstractCore21Step witnessDexKey witnessWorld (inflatedWitnessWorld pflKey) := fun hStep =>
+  inflatedWitnessWorld_not_tierA pflKey (abstractCore21Step_tierA witnessDexKey
+    (dexOf witnessDexAcct).quoteMint (dexOf witnessDexAcct).vaultPda
+    witnessWorld (inflatedWitnessWorld pflKey) core21_tierA_witness_inv hStep).1
+
+/-- **Negative Check (Single Step from `witnessWorld`)**: no `AbstractCore21Step` from `witnessWorld`
+    with zero SPL vault balance can produce non-zero portfolio credit. -/
+theorem witnessWorld_no_unbacked_step (w' : AbstractWorld)
+    (hStep : AbstractCore21Step witnessDexKey witnessWorld w')
+    (hV : w'.splBalances witnessVaultKey = some 0) (k : Pubkey) (p : PortfolioState)
+    (hP : w'.portfolios k = some p) (hPD : p.hdr.dex = witnessDexKey) :
+    p.hdr.capital.toNat + p.hdr.totalLockedMm.toNat = 0 := by
+  have hI' := (abstractCore21Step_tierA witnessDexKey (dexOf witnessDexAcct).quoteMint
+    (dexOf witnessDexAcct).vaultPda witnessWorld w' core21_tierA_witness_inv hStep).1
+  obtain ⟨d', _, hD', _, _, _, _, _, _⟩ := hI'.dexBacked
+  have hB := tierA_credit_le_vault hI' hD' (witness_dex_ok.2.2.1 ▸ hV) hP hPD
+  omega
 
 #eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractCore21TierA."
 

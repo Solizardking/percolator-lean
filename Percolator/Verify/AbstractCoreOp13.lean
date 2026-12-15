@@ -7,6 +7,7 @@ import Percolator.Verify.AbstractWorld
 import Percolator.Verify.AbstractCoreHelpers
 import Percolator.Verify.TypedTradeWire1
 import Percolator.Verify.AbstractBufferShortfallKernels
+import Percolator.Verify.TypedPortfolioSumsT2
 import LeanSVM.Verify.Hygiene
 
 namespace Percolator.Verify.AbstractCoreOp13
@@ -86,12 +87,15 @@ private theorem clearDeadLeg_core_poly {progId : Pubkey} {c : AccountDb}
       (Leg.read u.b.sPre (legPtrAt (u.b.dataPtr 2) idx)).active ≠ 0 ∧
       (Leg.read u.b.sPre (legPtrAt (u.b.dataPtr 2) idx)).side ≠ SIDE_FLAT ∧
       TxCert (u.b.sPreCpi hCpi) post (u.b.dataPtr 0) (u.b.dataPtr 1) (u.b.dataPtr 2) ∧
-      ∃ sf : UInt64,
+      (∃ sf : UInt64,
+        (Leg.read u.b.sPre (legPtrAt (u.b.dataPtr 2) idx)).marketId =
+          (Market.read (u.b.sPreCpi hCpi) (u.b.dataPtr 1)).marketId ∧
         SettlementExact (Market.read (u.b.sPreCpi hCpi) (u.b.dataPtr 1))
           (PortfolioHeader.read (u.b.sPreCpi hCpi) (u.b.dataPtr 2))
           (Leg.read u.b.sPre (legPtrAt (u.b.dataPtr 2) idx)) sf ∧
         ChargeEffect (Market.read (u.b.sPreCpi hCpi) (u.b.dataPtr 1))
-          (Market.read post (u.b.dataPtr 1)) sf := by
+          (Market.read post (u.b.dataPtr 1)) sf) ∧
+      CreditDelta (u.b.sPreCpi hCpi) post (u.b.dataPtr 0) (u.b.dataPtr 2) := by
   unfold handleClearDeadLeg at hRun
   obtain ⟨⟨dex, mkt, pfl, slice, pid⟩, sP, hParse, h⟩ := (bind_ok_iff ..).mp hRun
   dsimp only at h
@@ -142,22 +146,33 @@ private theorem clearDeadLeg_core_poly {progId : Pubkey} {c : AccountDb}
   have hMClk := Market.read_eq_of_memStackOr pf.vm hClkM (fun _ _ h => h)
   have hHClk := PortfolioHeader.read_eq_of_memStackOr (pf.leg hi).vp hClkM (fun _ _ h => h)
   have hMFresh := Market.read_eq_of_memStackOr pf.vm hm3 (fun _ _ h => h)
+  have hSCred : CreditDelta sF s2 (u.b.dataPtr 0) (u.b.dataPtr 2) :=
+    TypedPortfolioSumsT2.settleAndRefreshLeg_credit pf hi (o13_room hSp0 hClkS (by omega)) hSettle
   exact ⟨u, slotIdx, hi, active, side,
     (o13_stack_cert pf hClkM).trans (c2.trans ((o13_stack_cert pf hm3).trans
       (o13_rest_cert pf hi curSlot _ _ _ (o13_room hSp0 ((hClkS.trans hS2).trans hst3) (by omega))
         (by rwa [Leg.read_eq_of_memStackOr (pf.leg hi).vl hm3 (fun _ _ h => h), hAct2]) hRest))),
-    sf,
-    by rw [hMClk, hHClk, same] at hExact
-       change SettlementExact (Market.read (u.b.sPreCpi hCpi) (u.b.dataPtr 1))
-         (PortfolioHeader.read (u.b.sPreCpi hCpi) (u.b.dataPtr 2))
-         (Leg.read (u.b.sPreCpi hCpi) (legPtrAt (u.b.dataPtr 2) slotIdx)) sf at hExact
-       rwa [hLeg0] at hExact,
-    ⟨by change (Market.read post (AccountView.dataPtr (u.b.slotPtr 1))).buffer = _
-        rw [hRestBD.1, hMFresh, hEff.1, hMClk]
-        rfl,
-     by change (Market.read post (AccountView.dataPtr (u.b.slotPtr 1))).cumBadDebtPaid = _
-        rw [hRestBD.2, hMFresh, hEff.2, hMClk]
-        rfl⟩⟩
+    ⟨sf,
+      by have hMId := hFR.elim (fun ⟨_, _, hPm, _⟩ => hPm.2) fun ⟨hM, _⟩ => absurd (hM ▸ hi) (by decide)
+         change _ = (Market.read sF (AccountView.dataPtr (u.b.slotPtr 1))).marketId at hMId
+         rw [same, hMClk] at hMId
+         change (Leg.read (u.b.sPreCpi hCpi) (legPtrAt (u.b.dataPtr 2) slotIdx)).marketId =
+           (Market.read (u.b.sPreCpi hCpi) (u.b.dataPtr 1)).marketId at hMId
+         rwa [hLeg0] at hMId,
+      by rw [hMClk, hHClk, same] at hExact
+         change SettlementExact (Market.read (u.b.sPreCpi hCpi) (u.b.dataPtr 1))
+           (PortfolioHeader.read (u.b.sPreCpi hCpi) (u.b.dataPtr 2))
+           (Leg.read (u.b.sPreCpi hCpi) (legPtrAt (u.b.dataPtr 2) slotIdx)) sf at hExact
+         rwa [hLeg0] at hExact,
+      ⟨by change (Market.read post (AccountView.dataPtr (u.b.slotPtr 1))).buffer = _
+          rw [hRestBD.1, hMFresh, hEff.1, hMClk]
+          rfl,
+       by change (Market.read post (AccountView.dataPtr (u.b.slotPtr 1))).cumBadDebtPaid = _
+          rw [hRestBD.2, hMFresh, hEff.2, hMClk]
+          rfl⟩⟩,
+    (stack_credit pf hClkM).trans (hSCred.trans ((stack_credit pf hm3).trans
+      (clear_rest_credit pf hi curSlot _ _ _
+        (o13_room hSp0 ((hClkS.trans hS2).trans hst3) (by omega)) hRest)))⟩
 
 private theorem clearDeadLeg_status_poly {progId : Pubkey} {c : AccountDb}
     {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
@@ -295,9 +310,12 @@ theorem clearDeadLeg_commit_effect {progId : Pubkey} {c : AccountDb} {w : Abstra
       (m.status = STATUS_ACTIVE ∨ m.status = STATUS_WINDDOWN) ∧
       HasActiveNonFlatLeg p ∧
       (MktGlobalInv m → DexBucketsConserved d → KeepsInv d m d' m') ∧
-      ∃ (legIdx : Fin 8) (sf : UInt64),
-        SettlementExact m p.hdr (p.legs legIdx) sf ∧ ChargeEffect m m' sf := by
-  obtain ⟨u, idx, hi, hAct, hSide, hCert, hBD⟩ := clearDeadLeg_core_poly hB hRun
+      (∃ (legIdx : Fin 8) (sf : UInt64),
+        (p.legs legIdx).marketId = m.marketId ∧
+        SettlementExact m p.hdr (p.legs legIdx) sf ∧ ChargeEffect m m' sf) ∧
+      p'.hdr.capital.toNat + p'.hdr.totalLockedMm.toNat + d.totalCapital.toNat =
+        p.hdr.capital.toNat + p.hdr.totalLockedMm.toNat + d'.totalCapital.toNat := by
+  obtain ⟨u, idx, hi, hAct, hSide, hCert, hBD, hCred⟩ := clearDeadLeg_core_poly hB hRun
   obtain ⟨uS, hStS⟩ := clearDeadLeg_status_poly hB hRun
   have hSt : (mktOf u.oM).status = STATUS_ACTIVE ∨ (mktOf u.oM).status = STATUS_WINDDOWN :=
     dmp_oM_eq uS u ▸ hStS
@@ -333,10 +351,14 @@ theorem clearDeadLeg_commit_effect {progId : Pubkey} {c : AccountDb} {w : Abstra
       have hK := hCert.2.2.1 (hM0.symm ▸ hMI) (hD0.symm ▸ hDC)
       rwa [hD0, hM0] at hK,
     ⟨⟨idx.toNat, hi⟩, by
-      obtain ⟨sf, hEx, hEff⟩ := hBD
-      refine ⟨sf, ?_, by rwa [hM0] at hEff⟩
-      change SettlementExact _ _ (legOf u.oP idx.toNat) sf
-      rwa [hM0, hH0, ← hLegEq] at hEx⟩⟩
+      obtain ⟨sf, hMid, hEx, hEff⟩ := hBD
+      refine ⟨sf, ?_, ?_, by rwa [hM0] at hEff⟩
+      · change (legOf u.oP idx.toNat).marketId = (mktOf u.oM).marketId
+        rwa [hM0, ← hLegEq] at hMid
+      · change SettlementExact _ _ (legOf u.oP idx.toNat) sf
+        rwa [hM0, hH0, ← hLegEq] at hEx⟩, by
+      unfold CreditDelta at hCred
+      rwa [hD0, hH0] at hCred⟩
 
 #eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractCoreOp13."
 

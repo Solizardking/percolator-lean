@@ -92,7 +92,7 @@ theorem abstractTradeStep_preserves_inv (dexKey : Pubkey) (frozenRules : FrozenR
   | mk op hOp =>
     cases op with
     | refreshLeg kD kM _ =>
-      obtain ⟨d, d', m, m', _, _, hD, hM, _, _, _, hK, _, _, _, _, rfl⟩ := hOp
+      obtain ⟨d, d', m, m', _, _, hD, hM, _, _, _, hK, _, _, _, _, _, rfl⟩ := hOp
       obtain rfl := hI.singleDex kD d hD
       obtain rfl := Option.some.inj (hD.symm.trans hD0)
       obtain ⟨hMInv', hFrz', _, hVP, hVB, hCon'⟩ := hK (hI.mktInv kM m hM).1 hCon0
@@ -100,7 +100,7 @@ theorem abstractTradeStep_preserves_inv (dexKey : Pubkey) (frozenRules : FrozenR
         ⟨d', vBal0, mapUpdate_self .., hCon', hVP ▸ hV0, hVB ▸ hVLe0⟩,
         mktInv_upd hI.mktInv hM hMInv' hFrz'⟩
     | trade kD kM _ _ =>
-      obtain ⟨d, d', m, m', _, _, _, _, hD, hM, _, _, _, _, hDP, hMP, _, _, _, _, rfl⟩ := hOp
+      obtain ⟨d, d', m, m', _, _, _, _, hD, hM, _, _, _, _, _, hDP, hMP, _, _, _, _, _, rfl⟩ := hOp
       obtain rfl := hI.singleDex kD d hD
       obtain rfl := Option.some.inj (hD.symm.trans hD0)
       exact ⟨singleDex_upd hI.singleDex,
@@ -127,7 +127,7 @@ theorem abstractTradeStep_preserves_inv (dexKey : Pubkey) (frozenRules : FrozenR
           rw [hSEq, hVP, hDV, mapUpdate_ne _ _ (Ne.symm hNe), mapUpdate_self]
         · omega
     | tradeWithMatcher kD _ _ kC _ =>
-      obtain ⟨d, d', _, _, _, _, mktUpds, spl', hD, _, _, _, _, hCNone, hSplNe, hDP, _, _,
+      obtain ⟨d, d', _, _, _, _, mktUpds, spl', hD, _, _, _, _, _, hCNone, hSplNe, hDP, _, _, _,
         rfl, hNd, hMkts, rfl⟩ := hOp
       obtain rfl := hI.singleDex kD d hD
       obtain rfl := Option.some.inj (hD.symm.trans hD0)

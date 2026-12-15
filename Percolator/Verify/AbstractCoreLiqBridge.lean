@@ -10,6 +10,7 @@ import Percolator.Verify.AbstractCoreLiqFee
 import Percolator.Verify.AbstractBufferShortfallKernels
 import Percolator.Verify.TypedResolveDebtT2C
 import Percolator.Verify.TypedLiqCrossState
+import Percolator.Verify.TypedPortfolioSumsT2
 import LeanSVM.Verify.Hygiene
 namespace Percolator.Verify.AbstractCoreLiqBridge
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.AgaveAuto Percolator
@@ -68,9 +69,15 @@ theorem liq_commit_effect {progId : Pubkey} {c : AccountDb} {w : AbstractWorld}
         d'.quoteMint = d.quoteMint ∧ d'.vaultPda = d.vaultPda ∧
         d'.vaultBalance.toNat + fee.toNat = d.vaultBalance.toNat) ∧
       m'.dex = m.dex ∧ pV'.hdr.dex = pV.hdr.dex ∧
-      (pfls' = mapUpdate w.portfolios vicKey pV' ∨
-        ∃ kQ pQ pQ', w.portfolios kQ = some pQ ∧ pQ.hdr.dex = dexKey ∧
-          pQ'.hdr.dex = pQ.hdr.dex ∧ pfls' = mapUpdate (mapUpdate w.portfolios vicKey pV') kQ pQ') ∧
+      ((pfls' = mapUpdate w.portfolios vicKey pV' ∧
+          pV'.hdr.capital.toNat + pV'.hdr.totalLockedMm.toNat + d.totalCapital.toNat =
+            pV.hdr.capital.toNat + pV.hdr.totalLockedMm.toNat + d'.totalCapital.toNat) ∨
+        ∃ kQ pQ pQ', kQ ≠ vicKey ∧ w.portfolios kQ = some pQ ∧ pQ.hdr.dex = dexKey ∧
+          pQ'.hdr.dex = pQ.hdr.dex ∧ pfls' = mapUpdate (mapUpdate w.portfolios vicKey pV') kQ pQ' ∧
+          pV'.hdr.capital.toNat + pV'.hdr.totalLockedMm.toNat +
+            pQ'.hdr.capital.toNat + pQ'.hdr.totalLockedMm.toNat + d.totalCapital.toNat =
+            pV.hdr.capital.toNat + pV.hdr.totalLockedMm.toNat +
+            pQ.hdr.capital.toNat + pQ.hdr.totalLockedMm.toNat + d'.totalCapital.toNat) ∧
       ((fee = 0 ∧ spl' = w.splBalances) ∨
         (0 < fee.toNat ∧
           ∃ liqTokKey vBal lBal, liqTokKey ≠ vaultKey ∧ w.splBalances vaultKey = some vBal ∧
@@ -80,11 +87,12 @@ theorem liq_commit_effect {progId : Pubkey} {c : AccountDb} {w : AbstractWorld}
               liqTokKey (lBal + fee.toNat))) ∧
       ∃ (legIdx : Fin 8) (sf : UInt64),
         (decide (liqIxMode ix = 1) = true → sf = 0) ∧
+        (pV.legs legIdx).marketId = m.marketId ∧
         SettlementExact m pV.hdr (pV.legs legIdx) sf ∧ ChargeEffect m m' sf := by
   have hSp0 := TypedCommitAndSplBridge.serializeTxWithCpi_stackRoom c metas signers ix progId hCpi
     (k := 2048) (by omega)
   obtain ⟨dex, mkt, victim, liqTok, mint, vault, tokProg, slice, pid, mode, side, n, reqQty, rawB, slotIdx,
-      curSlot, mid, shortfall, freshCtx, sIn, sSettle, sFresh, hP, hModeLd, -, -, -, -⟩ := liq_prefix_debt hSp0
+      curSlot, mid, shortfall, freshCtx, sIn, sSettle, sFresh, hP, hModeLd, hMidEq, -, -, -⟩ := liq_prefix_debt hSp0
     (fun _ _ _ _ _ _ _ _ _ hu hc hm hp => (liquidation_accounts hB hCpi hu hc hm hp).choose_spec.choose_spec.1) hRun
   obtain ⟨hU, hN, hDMP, hMD, hPD, hVM, _, _, hi, _, _, _, hIn, hLoc, hSettle, hFr, hStAll, -,
     liqFee, sFeeIn, sFee, hSt, hMP, hLe, _, hFeeBlk, hTail⟩ := hP
@@ -112,6 +120,16 @@ theorem liq_commit_effect {progId : Pubkey} {c : AccountDb} {w : AbstractWorld}
   obtain ⟨dsS, spl', FI⟩ := liq_fee_extract hR accounts pf hnd hPol hi room cert
     (congrArg PortfolioHeader.capital hHdr) (congrArg Leg.lockedMm (hLeg slotIdx hi)) hMP hLe
     (hOwn5.symm.trans (hEqV ▸ hvSpl.1)) hvBal (hEqV ▸ hvAmt) hFeeBlk
+  have hCredPre : CreditDelta (b.sPreCpi hCpi) sFee (b.dataPtr 0) (b.dataPtr 2) := by
+    have h1 := (pfl_read_frame pf hIn.1 (fun _ _ bad => bad)).1
+    have h2 := Dex.read_eq_of_memStackOr pf.vd hIn.1 (fun _ _ bad => bad)
+    have h3 := TypedPortfolioSumsT2.settleAndRefreshLeg_credit pf hi hSpIn hSettle
+    have h4 := Dex.read_eq_of_memStackOr pf.vd hMem (fun _ _ bad => bad)
+    have h5 := FI.credit
+    dsimp only [TxSlotBundle.dataPtr, TxSlotBundle.sPreCpi] at h1 h2 h3 h4 h5 hHdr ⊢
+    unfold CreditDelta
+    rw [h1, h2, ← hHdr, ← h4] at h3
+    omega
   let pVPost : PortfolioState :=
     ⟨PortfolioHeader.read post (b.dataPtr 2), fun j => Leg.read post (legPtrAt (b.dataPtr 2) (UInt64.ofNat j.val))⟩
   let postDb := commitTx c metas signers post
@@ -130,12 +148,22 @@ theorem liq_commit_effect {progId : Pubkey} {c : AccountDb} {w : AbstractWorld}
         (Dex.read post (b.dataPtr 0)).vaultBalance.toNat + liqFee.toNat =
           (Dex.read (b.sPreCpi hCpi) (b.dataPtr 0)).vaultBalance.toNat) ∧
       (match kLiqPfl with
-       | none => ex = [] ∧ pfls' = mapUpdate w.portfolios (b.key 2) pVPost
+       | none => ex = [] ∧ pfls' = mapUpdate w.portfolios (b.key 2) pVPost ∧
+           CreditDelta sFee post (b.dataPtr 0) (b.dataPtr 2)
        | some kQ => ∃ (b8 : TxSlotBundle c metas signers ix progId 8) (aQ aQ' : ChainAcct),
            ex = [7] ∧ kQ = b8.key 7 ∧ b8.nonDup 7 = true ∧ metaIsWritable metas (b8.key 7) = true ∧
+           kQ ≠ b.key 2 ∧
            c.accts kQ = some aQ ∧ IsPflAcct progId aQ ∧ (pflOf aQ).dex = b.key 0 ∧
            postDb.accts kQ = some aQ' ∧ IsPflAcct progId aQ' ∧ (pflOf aQ').dex = (pflOf aQ).dex ∧
-           pfls' = mapUpdate (mapUpdate w.portfolios (b.key 2) pVPost) kQ ⟨pflOf aQ', fun j => legOf aQ' j.val⟩) := by
+           pfls' = mapUpdate (mapUpdate w.portfolios (b.key 2) pVPost) kQ ⟨pflOf aQ', fun j => legOf aQ' j.val⟩ ∧
+           (PortfolioHeader.read post (b.dataPtr 2)).capital.toNat +
+             (PortfolioHeader.read post (b.dataPtr 2)).totalLockedMm.toNat +
+             (pflOf aQ').capital.toNat + (pflOf aQ').totalLockedMm.toNat +
+             (Dex.read sFee (b.dataPtr 0)).totalCapital.toNat =
+             (PortfolioHeader.read sFee (b.dataPtr 2)).capital.toNat +
+             (PortfolioHeader.read sFee (b.dataPtr 2)).totalLockedMm.toNat +
+             (pflOf aQ).capital.toNat + (pflOf aQ).totalLockedMm.toNat +
+             (Dex.read post (b.dataPtr 0)).totalCapital.toNat) := by
     by_cases hm1 : mode = 1
     · subst hm1
       obtain ⟨hn9, lq, lo, hlq, _, hG, oi, rest⟩ := liqTail_mode1_split _ _ _ _ _ _ _ _ _ _ _ _ _ hTail
@@ -172,6 +200,10 @@ theorem liq_commit_effect {progId : Pubkey} {c : AccountDb} {w : AbstractWorld}
          rQ.data_size_eq.trans ((congrArg (·.data.size) hEqQ).trans typedQ.2.1),
          (congrArg PortfolioHeader.magic rQH).trans (hU2.2.1.2.2.2.1.trans
            ((congrArg PortfolioHeader.magic hdrQ.symm).trans typedQ.2.2))⟩
+      have hNeQ : b8.key 7 ≠ b.key 2 := txAccSpecs_nonDup_key_ne c metas signers
+        (Nat.lt_of_lt_of_le (by decide) b8.hLen) (Nat.lt_of_lt_of_le (by decide) b.hLen)
+        (by decide : (7 : Nat) ≠ 2) (b8.hNonDup 7 ts.canonical) (b.hNonDup 2 (hnd 2))
+      have hCred1 := TypedPortfolioSumsT2.liq_mode1_phase_credit pf hi ts.frame FI.room rest
       refine ⟨[7], some (b8.key 7), _, hTailMem, fun _ h => List.mem_singleton.mp h, FI.id.trans hU2.1,
         mode1_badDebt pf hi ts.frame FI.room rest,
         fun mk dx => by
@@ -179,19 +211,28 @@ theorem liq_commit_effect {progId : Pubkey} {c : AccountDb} {w : AbstractWorld}
           obtain ⟨m2, c2, k2, q2, p2⟩ := hK2 m1 c1
           exact ⟨m2, c2, k2.trans k1, q2.trans q1, p2.trans p1,
             (congrArg (·.toNat + liqFee.toNat) hU2.2.2.1).trans vb1⟩,
-        ⟨b8, oQ, _, rfl, rfl, ts.canonical, ts.writable, eQ, typedQ,
+        ⟨b8, oQ, _, rfl, rfl, ts.canonical, ts.writable, hNeQ, eQ, typedQ,
           (congrArg PortfolioHeader.dex hdrQ).trans ts.dex, rQ.lookup, hIsQ',
           (congrArg PortfolioHeader.dex rQH).trans
-            (hU2.2.1.2.2.2.2.trans (congrArg PortfolioHeader.dex hdrQ.symm)), rfl⟩⟩
+            (hU2.2.1.2.2.2.2.trans (congrArg PortfolioHeader.dex hdrQ.symm)), rfl, by
+              dsimp only [TxSlotBundle.dataPtr] at hCred1 hdrQ rQH ⊢
+              rw [hdrQ, rQH]
+              omega⟩⟩
     · rw [liqTail_mode0 _ _ _ _ _ _ _ mode _ _ _ _ _ slotIdx hm1] at hTail
       obtain ⟨tId, tDex, tMem, _, _⟩ := mode0_id_frame_gsum pf hi side _ curSlot (FI.room.mono (by omega)) hTail
+      have hCred0 := TypedPortfolioSumsT2.liq_mode0_phase_credit pf hi side _ curSlot (FI.room.mono (by omega)) hTail
       refine ⟨[], none, _, tMem.weaken fun x h => dirty_lift (pflFoot_inDirty b hnd accounts h),
         nofun, FI.id.trans tId, mode0_badDebt pf hi side _ curSlot (FI.room.mono (by omega)) hTail,
         fun mk dx => by
           obtain ⟨m1, c1, k1, q1, p1, vb1⟩ := FI.keeps mk dx
           obtain ⟨m2, k2, _⟩ := mode0_conditional pf hi side _ curSlot (FI.room.mono (by omega)) hTail m1 c1
           exact ⟨m2, tDex ▸ c1, k2.trans k1, tDex ▸ q1, tDex ▸ p1,
-            (congrArg (·.vaultBalance.toNat + liqFee.toNat) tDex).trans vb1⟩, rfl, rfl⟩
+            (congrArg (·.vaultBalance.toNat + liqFee.toNat) tDex).trans vb1⟩,
+        rfl, rfl, by
+          dsimp only [TxSlotBundle.dataPtr] at tDex hCred0 ⊢
+          unfold CreditDelta
+          rw [tDex]
+          omega⟩
   obtain ⟨ex, kLiqPfl, pfls', hTailMem, hEx7, hIdAll, hTailBD, hKAll, hPflPost⟩ := hPost
   have hAllMem : MemStackOr (b.sPreCpi hCpi) post (fun x =>
       (DirtyData b ([0, 1, 2] ++ ex) x ∨ b.inDirtySlots dsS x) ∨ x.toNat < ACC_MEM_LO.toNat) :=
@@ -259,13 +300,13 @@ theorem liq_commit_effect {progId : Pubkey} {c : AccountDb} {w : AbstractWorld}
     · rw [hSplE]
       cases kLiqPfl with
       | none =>
-        rw [hPflPost.2]
+        rw [hPflPost.2.1]
         exact absRel_dmp_step hR rfl accounts.hD (dex_size_val ▸ accounts.szD) accounts.hM (mkt_size_val ▸ accounts.szM)
           accounts.hP (pfl_size_val ▸ accounts.szP) r0.lookup hIsD' rD' r1.lookup hIsM' rM' r2.lookup hIsP' rP'
           (fun j => rL' j.val j.isLt) fun k h0 h1 h2 => hCleanOf k fun ⟨j, hj, hm, eq⟩ =>
             h012 hj h0 h1 h2 (by simpa [hPflPost.1, hDsE] using hm) eq
       | some kQ =>
-        obtain ⟨b8, aQ, aQ', hExE, rfl, _, _, eQ, tQ, _, hQLk, hIsQ', _, hPflE⟩ := hPflPost
+        obtain ⟨b8, aQ, aQ', hExE, rfl, _, _, _, eQ, tQ, _, hQLk, hIsQ', _, hPflE, _⟩ := hPflPost
         rw [hPflE]
         exact absRel_trade1_step hR rfl accounts.hD (dex_size_val ▸ accounts.szD)
           accounts.hM (mkt_size_val ▸ accounts.szM) accounts.hP (pfl_size_val ▸ accounts.szP)
@@ -287,9 +328,9 @@ theorem liq_commit_effect {progId : Pubkey} {c : AccountDb} {w : AbstractWorld}
         r2.lookup hIsP' rP' (fun j => rL' j.val j.isLt) h5Lk' h5Is' h5Am' h3Lk' h3Is' h3Am'
         (by
           cases kLiqPfl with
-          | none => exact hPflPost.2
+          | none => exact hPflPost.2.1
           | some kQ =>
-            obtain ⟨b8, aQ, aQ', _, rfl, _, _, eQ, tQ, _, hQLk, hIsQ', _, hPflE⟩ := hPflPost
+            obtain ⟨b8, aQ, aQ', _, rfl, _, _, _, eQ, tQ, _, hQLk, hIsQ', _, hPflE, _⟩ := hPflPost
             exact ⟨aQ, aQ', ⟨pflOf aQ', fun j => legOf aQ' j.val⟩, eQ, pfl_size_val ▸ tQ.2.1, hQLk, hIsQ', rfl,
               fun _ => rfl, hPflE⟩)
         fun k h0 h1 h2 h5 h3 hQ => hCleanOf k fun ⟨j, hj, hm, eq⟩ => by
@@ -320,11 +361,21 @@ theorem liq_commit_effect {progId : Pubkey} {c : AccountDb} {w : AbstractWorld}
     (congrArg PortfolioHeader.dex accounts.rdP).trans accounts.pflDex,
     hVKey.symm, hKAll, hIdAll.2.2.1, hIdAll.2.2.2.2, ?_, ?_, ?_⟩
   · cases kLiqPfl with
-    | none => exact Or.inl hPflPost.2
+    | none =>
+      refine Or.inl ⟨hPflPost.2.1, ?_⟩
+      have hCr0 := hCredPre.trans hPflPost.2.2
+      unfold CreditDelta at hCr0
+      dsimp only [pVPost]
+      rw [hD0, hP0] at hCr0
+      exact hCr0
     | some kQ =>
-      obtain ⟨b8, aQ, aQ', _, rfl, _, _, eQ, tQ, hQDex, _, _, hQDex', hPflE⟩ := hPflPost
-      exact Or.inr ⟨b8.key 7, ⟨pflOf aQ, fun j => legOf aQ j.val⟩, ⟨pflOf aQ', fun j => legOf aQ' j.val⟩,
-        (hR.pflRel _ _).mpr ⟨aQ, eQ, tQ, rfl, fun _ => rfl⟩, hQDex, hQDex', hPflE⟩
+      obtain ⟨b8, aQ, aQ', _, rfl, _, _, hNeQ, eQ, tQ, hQDex, _, _, hQDex', hPflE, hCr1⟩ := hPflPost
+      refine Or.inr ⟨b8.key 7, ⟨pflOf aQ, fun j => legOf aQ j.val⟩, ⟨pflOf aQ', fun j => legOf aQ' j.val⟩,
+        hNeQ, (hR.pflRel _ _).mpr ⟨aQ, eQ, tQ, rfl, fun _ => rfl⟩, hQDex, hQDex', hPflE, ?_⟩
+      unfold CreditDelta at hCredPre
+      dsimp only [pVPost]
+      rw [hD0, hP0] at hCredPre
+      omega
   · exact FI.splEff.imp (fun ⟨hZ, _, hS⟩ => ⟨hZ, hS⟩)
       (fun ⟨hPos, _, hNe, vB, lB, hV, hL, hLe, hNoOv, hS, _⟩ => ⟨hPos, b.key 3, vB, lB, hNe, hV, hL, hLe, hNoOv, hS⟩)
   · have hLeg0 : Leg.read (b.sPreCpi hCpi) (legPtrAt (b.dataPtr 2) slotIdx) = legOf accounts.oP slotIdx.toNat := by
@@ -332,8 +383,16 @@ theorem liq_commit_effect {progId : Pubkey} {c : AccountDb} {w : AbstractWorld}
       have h2 := TypedKernelInvPfl.chain_leg_eq_read accounts.pf.vp accounts.agP hi
       rw [UInt64.ofNat_toNat] at h2
       exact h1.trans h2.symm
+    have hLegMid : (legOf accounts.oP slotIdx.toNat).marketId = (mktOf accounts.oM).marketId := by
+      have hLM := (findLegLoop_spec (h := hLoc)).2.elim
+        (fun ⟨_, _, hPm, _⟩ => hPm.2) fun ⟨hM, _⟩ => absurd (hM ▸ hi) (by decide)
+      have hLIn := (Leg.read_eq_of_memStackOr (pf.leg hi).vl hIn.1 (fun _ _ h => h)).trans hLeg0
+      have hMIn := (Market.read_eq_of_memStackOr pf.vm hIn.1 (fun _ _ h => h)).trans hM0
+      rw [hLIn] at hLM
+      rw [hMIn] at hMidEq
+      exact hLM.trans hMidEq
     obtain ⟨hTk, hEx, hEff⟩ := liq_settle_bd pf hi hSpIn hIn.1 hSettle hMem FI.mktEq hTailBD hM0 hP0 hLeg0
-    exact ⟨⟨slotIdx.toNat, hi⟩, shortfall, fun h => hTk (hModeEq.trans (of_decide_eq_true h)), hEx, hEff⟩
+    exact ⟨⟨slotIdx.toNat, hi⟩, shortfall, fun h => hTk (hModeEq.trans (of_decide_eq_true h)), hLegMid, hEx, hEff⟩
 end Percolator.Verify.AbstractCoreLiqBridge
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do

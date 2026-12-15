@@ -19,7 +19,8 @@ namespace Percolator.Verify.AbstractCompLpDemo
 
 open LeanSVM LeanSVM.Verify Percolator
 open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractWorld
-open Percolator.Verify.AbstractRelyGuarantee Percolator.Verify.AbstractCore21Helpers
+open Percolator.Verify.AbstractRelyGuarantee Percolator.Verify.AbstractCore21CapHelpers
+open Percolator.Verify.AbstractCore21Helpers Percolator.Verify.AbstractCore21MultiDex
 open Percolator.Verify.AbstractCore21TierA Percolator.Verify.AbstractCorePoolOps
 open Percolator.Verify.AbstractCompLpOps Percolator.Verify.AbstractCoreWitness
 
@@ -29,43 +30,24 @@ open Percolator.Verify.AbstractCompLpOps Percolator.Verify.AbstractCoreWitness
     request/cancel queue ops and Core pool deposit/withdraw CPIs) preserves Core's `TierAInv`. -/
 theorem abstractLpStep_preserves_inv (dexKey qMint vPda : Pubkey)
     (w w' : AbstractWorld) (hI : TierAInv dexKey qMint vPda w)
-    (hStep : AbstractLpStep w w') : TierAInv dexKey qMint vPda w' := by
+    (hStep : AbstractLpStep w w') (hIso : ForeignVaultIsolated dexKey w w') :
+    TierAInv dexKey qMint vPda w' := by
   rcases hStep with ⟨op, hOp⟩
   cases op with
   | requestWithdraw _ _ _ _ _ _ =>
     obtain ⟨_, _, rfl⟩ := hOp
     exact hI
   | cancelWithdraw _ => exact hOp ▸ hI
-  | corePoolDeposit kind kD kM _ _ _ =>
+  | corePoolDeposit kind _ _ _ _ _ =>
     cases kind with
     | insurance | buffer =>
-      obtain ⟨d, m, _, _, hD, hM, hV, _, hDV, _, _, _, _, hVNW, _, hConS, hEq⟩ := hOp
-      obtain rfl := hI.singleDex kD d hD
-      have hPost : TierAStepPost kD qMint vPda w w' := by
-        subst hEq
-        exact stepPost_dep hI hD hV hDV hVNW rfl rfl rfl rfl rfl hConS
-          (mktGlobal_upd hI.mktGlobal (hI.mktGlobal kM m hM)) (mktFrz_upd hM rfl)
-      exact hPost.1
-  | corePoolWithdraw kind kD kM kT kV amt =>
+      dsimp only [AbstractLpOpStep] at hOp
+      exact (abstractCore21Step_tierA dexKey qMint vPda w w' hI (.core14 (.core9 (.pool (.mk hOp))) hIso)).1
+  | corePoolWithdraw kind _ _ _ _ _ =>
     cases kind with
-    | insurance =>
-      have hOut : IsOutflowStep w w' := Or.inr (Or.inl ⟨kD, kM, kT, kV, amt, hOp⟩)
-      obtain ⟨d, m, _, _, hD, hM, hV, _, hDV, hNe, _, _, hVLe, _, _, hConS, hEq⟩ := hOp
-      obtain rfl := hI.singleDex kD d hD
-      have hPost : TierAStepPost kD qMint vPda w w' := by
-        subst hEq
-        exact stepPost_wd hI hD hV hDV hNe hVLe rfl rfl rfl rfl rfl hConS
-          (mktGlobal_upd hI.mktGlobal (hI.mktGlobal kM m hM)) (mktFrz_upd hM rfl) hOut
-      exact hPost.1
-    | buffer =>
-      have hOut : IsOutflowStep w w' := Or.inr (Or.inr (Or.inl ⟨kD, kM, kT, kV, amt, hOp⟩))
-      obtain ⟨d, m, _, _, hD, hM, hV, _, hDV, hNe, _, _, hVLe, _, _, hConS, hEq⟩ := hOp
-      obtain rfl := hI.singleDex kD d hD
-      have hPost : TierAStepPost kD qMint vPda w w' := by
-        subst hEq
-        exact stepPost_wd hI hD hV hDV hNe hVLe rfl rfl rfl rfl rfl hConS
-          (mktGlobal_upd hI.mktGlobal (hI.mktGlobal kM m hM)) (mktFrz_upd hM rfl) hOut
-      exact hPost.1
+    | insurance | buffer =>
+      dsimp only [AbstractLpOpStep] at hOp
+      exact (abstractCore21Step_tierA dexKey qMint vPda w w' hI (.core14 (.core9 (.pool (.mk hOp))) hIso)).1
 
 /-- Pure Layer-2 LP share-cap bound: pro-rata redemption of `burnShares ≤ totalShares`
     never exceeds available pool `cash`. -/
@@ -80,14 +62,14 @@ theorem lp_share_cap_le_cash {burnShares totalShares cash : Nat}
 /-- Combined Tier-A Core backing + LP post-resolve delayed exit safety invariant (`#174`). -/
 structure LpExitSafeInv (dexKey qMint vPda : Pubkey) (w : AbstractWorld) : Prop where
   core : TierAInv dexKey qMint vPda w
-  resolvedExitCap : ∀ k m, w.markets k = some m → m.status = STATUS_RESOLVED →
+  resolvedExitCap : ∀ k m, w.markets k = some m → m.dex = dexKey → m.status = STATUS_RESOLVED →
     m.resolvedNum.toNat ≤ m.resolvedDen.toNat ∧
     ∀ (_ : LpPoolKind) (_ _ : Pubkey) (reqShares curShares delaySlots : Nat),
       reqShares ≤ curShares → 0 < delaySlots → AbstractLpStep w w
 
 theorem lpExitSafe_of_tierAInv {dexKey qMint vPda : Pubkey} {w : AbstractWorld}
     (hI : TierAInv dexKey qMint vPda w) : LpExitSafeInv dexKey qMint vPda w :=
-  ⟨hI, fun k m hm hRes => ⟨(hI.mktGlobal k m hm).2.2.2.2.2 hRes,
+  ⟨hI, fun k m hm hMD hRes => ⟨(hI.mktGlobal k m hm hMD).2.2.2.2.2 hRes,
     fun kind poolKey recKey reqShares curShares delaySlots hLe hPos =>
       .mk (.requestWithdraw kind poolKey recKey reqShares curShares delaySlots) ⟨hLe, hPos, rfl⟩⟩⟩
 
@@ -99,9 +81,10 @@ theorem post_resolve_delayed_exit_safe {dexKey qMint vPda mktKey poolKey recKey 
     {w w' : AbstractWorld} {m : Market}
     {kind : LpPoolKind} {reqShares curShares delaySlots : Nat}
     (hI : TierAInv dexKey qMint vPda w)
-    (hM : w.markets mktKey = some m) (hRes : m.status = STATUS_RESOLVED)
+    (hM : w.markets mktKey = some m) (hMD : m.dex = dexKey) (hRes : m.status = STATUS_RESOLVED)
     (hReq : reqShares ≤ curShares) (hDelay : 0 < delaySlots)
-    (hWd : AbstractLpStep w w') (hStillRes : ∃ m', w'.markets mktKey = some m' ∧ m'.status = STATUS_RESOLVED) :
+    (hWd : AbstractLpStep w w') (hIso : ForeignVaultIsolated dexKey w w')
+    (hStillRes : ∃ m', w'.markets mktKey = some m' ∧ m'.dex = dexKey ∧ m'.status = STATUS_RESOLVED) :
     m.resolvedNum.toNat ≤ m.resolvedDen.toNat ∧
     AbstractTrace AbstractLpStep w w' ∧
     TierAInv dexKey qMint vPda w' ∧
@@ -109,10 +92,10 @@ theorem post_resolve_delayed_exit_safe {dexKey qMint vPda mktKey poolKey recKey 
       m'.resolvedNum.toNat ≤ m'.resolvedDen.toNat := by
   have hReqStep : AbstractLpStep w w :=
     .mk (.requestWithdraw kind poolKey recKey reqShares curShares delaySlots) ⟨hReq, hDelay, rfl⟩
-  have hI' := abstractLpStep_preserves_inv dexKey qMint vPda w w' hI hWd
-  obtain ⟨m', hm', hRes'⟩ := hStillRes
-  exact ⟨(hI.mktGlobal mktKey m hM).2.2.2.2.2 hRes, .step (.step (.refl w) hReqStep) hWd, hI',
-    m', hm', hRes', (hI'.mktGlobal mktKey m' hm').2.2.2.2.2 hRes'⟩
+  have hI' := abstractLpStep_preserves_inv dexKey qMint vPda w w' hI hWd hIso
+  obtain ⟨m', hm', hMD', hRes'⟩ := hStillRes
+  exact ⟨(hI.mktGlobal mktKey m hM hMD).2.2.2.2.2 hRes, .step (.step (.refl w) hReqStep) hWd, hI',
+    m', hm', hRes', (hI'.mktGlobal mktKey m' hm' hMD').2.2.2.2.2 hRes'⟩
 
 /-! ## 2. Genuine Relational Rely-Guarantee Instantiation (Core 21-Op + Compiled LP + External) -/
 
@@ -135,12 +118,11 @@ inductive ExternalStep (dexKey : Pubkey) : AbstractWorld → AbstractWorld → P
 private theorem tierAInv_of_noCoreMut {dexKey qMint vPda : Pubkey} {w w' : AbstractWorld}
     (hI : TierAInv dexKey qMint vPda w) (hNC : NoCoreMutNoVaultDebit dexKey w w') :
     TierAInv dexKey qMint vPda w' := by
-  obtain ⟨hD, hM, _, hV⟩ := hNC
-  obtain ⟨hS, ⟨d, v, hDk, hCon, hSpl, hLe, hQ, hVP⟩, hMk⟩ := hI
+  obtain ⟨hD, hM, hP, hV⟩ := hNC
+  obtain ⟨⟨d, v, hDk, hCon, hSpl, hLe, hQ, hVP, hCap⟩, hMk⟩ := hI
   obtain ⟨v', hSpl', hMon⟩ := hV d v hDk hSpl
-  exact ⟨fun k x hx => hS k x (hD ▸ hx),
-    ⟨d, v', hD.symm ▸ hDk, hCon, hSpl', Nat.le_trans hLe hMon, hQ, hVP⟩,
-    fun k x hx => hMk k x (hM ▸ hx)⟩
+  exact ⟨⟨d, v', hD.symm ▸ hDk, hCon, hSpl', Nat.le_trans hLe hMon, hQ, hVP, pflCap_of_eq hCap hP rfl⟩,
+    fun k x hx hDex => hMk k x (hM ▸ hx) hDex⟩
 
 private theorem externalStep_noCoreMut {dexKey : Pubkey} {w w' : AbstractWorld}
     (hStep : ExternalStep dexKey w w') : NoCoreMutNoVaultDebit dexKey w w' := by
@@ -156,23 +138,24 @@ private theorem externalStep_noCoreMut {dexKey : Pubkey} {w w' : AbstractWorld}
 /-- Core 21-opcode `RGModule AbstractWorld` with genuine relational Rely/Guarantee predicates. -/
 def core21RGModule (dexKey qMint vPda : Pubkey) : RGModule AbstractWorld where
   step := AbstractCore21Step dexKey
-  rely := fun w w' => AbstractLpStep w w' ∨ NoCoreMutNoVaultDebit dexKey w w'
+  rely := fun w w' => (AbstractLpStep w w' ∧ ForeignVaultIsolated dexKey w w') ∨ NoCoreMutNoVaultDebit dexKey w w'
   guar := AbstractCore21Step dexKey
   inv := TierAInv dexKey qMint vPda
   guar_sound := fun _ _ _ h => h
   inv_step := fun w w' hI hS => (abstractCore21Step_tierA dexKey qMint vPda w w' hI hS).1
   inv_rely := fun w w' hI hR =>
-    hR.elim (abstractLpStep_preserves_inv dexKey qMint vPda w w' hI) (tierAInv_of_noCoreMut hI)
+    hR.elim (fun h => abstractLpStep_preserves_inv dexKey qMint vPda w w' hI h.1 h.2)
+      (tierAInv_of_noCoreMut hI)
 
 /-- Compiled `InsuranceLp` & `BufferLp` companion `RGModule AbstractWorld`. -/
 def compLpRGModule (dexKey qMint vPda : Pubkey) : RGModule AbstractWorld where
-  step := AbstractLpStep
+  step := fun w w' => AbstractLpStep w w' ∧ ForeignVaultIsolated dexKey w w'
   rely := fun w w' => AbstractCore21Step dexKey w w' ∨ NoCoreMutNoVaultDebit dexKey w w'
-  guar := AbstractLpStep
+  guar := fun w w' => AbstractLpStep w w' ∧ ForeignVaultIsolated dexKey w w'
   inv := LpExitSafeInv dexKey qMint vPda
   guar_sound := fun _ _ _ h => h
   inv_step := fun w w' hI hS =>
-    lpExitSafe_of_tierAInv (abstractLpStep_preserves_inv dexKey qMint vPda w w' hI.core hS)
+    lpExitSafe_of_tierAInv (abstractLpStep_preserves_inv dexKey qMint vPda w w' hI.core hS.1 hS.2)
   inv_rely := fun w w' hI hR => lpExitSafe_of_tierAInv <|
     hR.elim (fun hS => (abstractCore21Step_tierA dexKey qMint vPda w w' hI.core hS).1)
       (tierAInv_of_noCoreMut hI.core)
@@ -180,14 +163,14 @@ def compLpRGModule (dexKey qMint vPda : Pubkey) : RGModule AbstractWorld where
 /-- External SPL & Clock runtime `RGModule AbstractWorld` with `NoCoreMutNoVaultDebit` guarantee. -/
 def externalRGModule (dexKey qMint vPda : Pubkey) : RGModule AbstractWorld where
   step := ExternalStep dexKey
-  rely := fun w w' => AbstractCore21Step dexKey w w' ∨ AbstractLpStep w w'
+  rely := fun w w' => AbstractCore21Step dexKey w w' ∨ (AbstractLpStep w w' ∧ ForeignVaultIsolated dexKey w w')
   guar := NoCoreMutNoVaultDebit dexKey
   inv := TierAInv dexKey qMint vPda
   guar_sound := fun _ _ _ => externalStep_noCoreMut
   inv_step := fun _ _ hI hS => tierAInv_of_noCoreMut hI (externalStep_noCoreMut hS)
   inv_rely := fun w w' hI hR =>
     hR.elim (fun hS => (abstractCore21Step_tierA dexKey qMint vPda w w' hI hS).1)
-      (abstractLpStep_preserves_inv dexKey qMint vPda w w' hI)
+      (fun h => abstractLpStep_preserves_inv dexKey qMint vPda w w' hI h.1 h.2)
 
 /-- Full 3-program Rely-Guarantee roster: Core 21-op (0), Compiled LP Companion (1), External (2). -/
 def fullModules (dexKey qMint vPda : Pubkey) (i : Fin 3) : RGModule AbstractWorld :=
@@ -240,6 +223,7 @@ inductive CompiledFullStep (coreProgId compProgId dexKey : Pubkey)
   | core {c c' : AccountDb} : CompiledCore21Step coreProgId dexKey hCpi c c' →
       CompiledFullStep coreProgId compProgId dexKey hCpi c c'
   | compLp {c c' : AccountDb} : CompiledCompLpStep coreProgId compProgId hCpi c c' →
+      ConcreteForeignVaultFrame coreProgId dexKey c c' →
       CompiledFullStep coreProgId compProgId dexKey hCpi c c'
   | external {c c' : AccountDb} : CompiledExternalStep c c' →
       CompiledFullStep coreProgId compProgId dexKey hCpi c c'
@@ -250,11 +234,11 @@ theorem compiled_full_refines (coreProgId compProgId dexKey qMint vPda : Pubkey)
     RefinesStep (AbsRel coreProgId)
       (CompiledFullStep coreProgId compProgId dexKey hCpi)
       (MultiModuleStep (fullModules dexKey qMint vPda)) := by
-  rintro c c' w hR (hC | hLp | hExt)
+  rintro c c' w hR (hC | ⟨hLp, hCF⟩ | hExt)
   · exact let ⟨w', hR', hA⟩ := compiled_core21_refines coreProgId dexKey hCpi c c' w hR hC
           ⟨w', hR', .step (0 : Fin 3) hA⟩
   · exact let ⟨w', hR', hA⟩ := compiled_compLp_refines coreProgId compProgId hCpi c c' w hR hLp
-          ⟨w', hR', .step (1 : Fin 3) hA⟩
+          ⟨w', hR', .step (1 : Fin 3) ⟨hA, foreignVaultIsolated_of_concrete hR hR' hCF⟩⟩
   · cases hExt with
     | slotAdvance s' hLe =>
       exact ⟨{ w with slot := s'.toNat }, ⟨rfl, hR.dexRel, hR.mktRel, hR.pflRel, hR.splRel⟩,

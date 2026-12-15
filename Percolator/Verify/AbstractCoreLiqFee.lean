@@ -144,6 +144,12 @@ structure LiqFeeInfo {c : AccountDb} {metas : List TxAccMeta} {signers : List Pu
     (Dex.read sFee (b.dataPtr 0)).vaultBalance.toNat + liqFee.toNat =
       (Dex.read (b.sPreCpi hCpi) (b.dataPtr 0)).vaultBalance.toNat
   room : StackRoom sFee 456
+  credit : (PortfolioHeader.read sFee (b.dataPtr 2)).capital.toNat +
+      (PortfolioHeader.read sFee (b.dataPtr 2)).totalLockedMm.toNat +
+      (Dex.read sFeeIn (b.dataPtr 0)).totalCapital.toNat =
+    (PortfolioHeader.read sFeeIn (b.dataPtr 2)).capital.toNat +
+      (PortfolioHeader.read sFeeIn (b.dataPtr 2)).totalLockedMm.toNat +
+      (Dex.read sFee (b.dataPtr 0)).totalCapital.toNat
   splEff : (liqFee = 0 ∧ dsS = [] ∧ spl' = w.splBalances) ∨
     (0 < liqFee.toNat ∧ dsS = [5, 3] ∧ b.key 3 ≠ b.key 5 ∧
       ∃ vBal lBal, w.splBalances (b.key 5) = some vBal ∧
@@ -204,11 +210,11 @@ theorem liq_fee_extract {progId : Pubkey} {c : AccountDb} {w : AbstractWorld}
   have prefixFrame : MemStackOr b.sPre sFeeIn (b.inDirtyDataSlots [0, 1, 2]) :=
     hF.weaken fun _ => pflFoot_inDirty b hnd accounts
   rcases liqFeeBlock_readback pf hi _ _ liqFee _ _ _ _ _ hCap hLock hLe hFeeBlk with
-    ⟨hZ, rfl⟩ | ⟨hPos, sD, H, L, ctxD, magic, dexKey, _, _, _, _, C, V, runtime, hspD, hCPI⟩
+    ⟨hZ, rfl⟩ | ⟨hPos, sD, H, L, ctxD, magic, dexKey, _, hc, hl, _, C, V, runtime, hspD, hCPI⟩
   · refine ⟨[], w.splBalances, rfl, nofun, prefixFrame.weaken (fun _ => Or.inl ∘ Or.inl ∘ dirty_lift), hI,
       fun mk dx => ⟨(hK mk dx).1, (hK mk dx).2.2.2.2.2, (hK mk dx).2.1, (hK mk dx).2.2.1,
         (hK mk dx).2.2.2.1, by simp [hZ, (hK mk dx).2.2.2.2.1]⟩,
-      room.mono (by omega), Or.inl ⟨hZ, rfl, rfl⟩⟩
+      room.mono (by omega), rfl, Or.inl ⟨hZ, rfl, rfl⟩⟩
   · have frame := prefixFrame.trans_same ((ctxD.w.weaken fun _ h => TypedKernelInvPfl.wall_pflFoot pf hi h).weaken
       fun _ => pflFoot_inDirty b hnd accounts)
     have frameD : MemStackOr b.sPre sD (TxCommitFrame.dirtyData b ([0, 1, 2] : List (Fin 7))) := frame
@@ -274,6 +280,17 @@ theorem liq_fee_extract {progId : Pubkey} {c : AccountDb} {w : AbstractWorld}
       StackStep.room_after (need := 456) (k := 448) ((room.of_sp_eq hspD).mono (by omega))
         ⟨Nat.le_of_eq ((congrArg UInt64.toNat hstk).trans
           (MathAuto.toNat_sub_eq (Nat.le_trans (by decide) hb.1))).symm, cpiFrame.spLe⟩,
+      by
+        rw [eD, eH, ctxD.rd, ctxD.rh, hCap]
+        have hff : (feeFreeOf liqFee cap).toNat ≤ liqFee.toNat := by
+          change (minU liqFee cap).toNat ≤ liqFee.toNat
+          rw [minU_toNat]
+          exact Nat.min_le_left _ _
+        have hSubFee := u64_sub_toNat hff
+        have hSubCap := u64_sub_toNat C
+        change _ + _ + _ = _ + _ + ((Dex.read sFeeIn (b.dataPtr 0)).totalCapital - liqFee).toNat
+        rw [hSubCap]
+        omega,
       Or.inr ⟨hPos, rfl, b.key_ne (by decide) (hnd 3) (hnd 5), vBal, (b.acct 3).splAmount.toNat, hvBal,
         fun s hs => by
           obtain ⟨a, ha, -, hAmt⟩ := (hR.splRel _ _).mp hs

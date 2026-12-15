@@ -28,6 +28,7 @@ def StepShortfallProvenance (kind : Core21OpKind) (w : AbstractWorld) (m m' : Ma
   (¬ IsBankruptcyOp kind → ¬ IsBufferAdminOp kind → m'.buffer = m.buffer) ∧
   (IsBankruptcyOp kind → ChargeEffect m m' sf ∧
     (sf = 0 ∨ ∃ (kP : Pubkey) (p : PortfolioState) (legIdx : Fin 8), w.portfolios kP = some p ∧
+      (p.legs legIdx).marketId = m.marketId ∧
       SettlementExact m p.hdr (p.legs legIdx) sf))
 
 private theorem prov_nonBk {kind : Core21OpKind} {w : AbstractWorld} {m m' : Market}
@@ -61,8 +62,8 @@ private theorem prov_bankrupt {kind : Core21OpKind} {w : AbstractWorld} {kM kP m
     {m m' m0 m0' : Market} {p : PortfolioState} {legIdx : Fin 8} {sf : UInt64}
     (hBk : IsBankruptcyOp kind) (hM : w.markets mktKey = some m)
     (hM' : mapUpdate w.markets kM m0' mktKey = some m') (hM0 : w.markets kM = some m0)
-    (hP : w.portfolios kP = some p) (hEx : SettlementExact m0 p.hdr (p.legs legIdx) sf)
-    (hEff : ChargeEffect m0 m0' sf) :
+    (hP : w.portfolios kP = some p) (hMId : (p.legs legIdx).marketId = m0.marketId)
+    (hEx : SettlementExact m0 p.hdr (p.legs legIdx) sf) (hEff : ChargeEffect m0 m0' sf) :
     ∃ sf' : UInt64, StepShortfallProvenance kind w m m' sf' := by
   by_cases hk : mktKey = kM
   · subst hk
@@ -70,7 +71,7 @@ private theorem prov_bankrupt {kind : Core21OpKind} {w : AbstractWorld} {kM kP m
     cases hM'
     cases Option.some.inj (hM.symm.trans hM0)
     exact ⟨sf, hEff.2, fun hNot => absurd hBk hNot, fun hNot => absurd hBk hNot,
-      fun _ => ⟨hEff, Or.inr ⟨kP, p, legIdx, hP, hEx⟩⟩⟩
+      fun _ => ⟨hEff, Or.inr ⟨kP, p, legIdx, hP, hMId, hEx⟩⟩⟩
   · rw [mapUpdate_ne _ _ hk] at hM'
     cases Option.some.inj (hM'.symm.trans hM)
     exact ⟨0, by simp [minU_zero_left], fun _ => rfl, fun _ _ => rfl,
@@ -109,7 +110,7 @@ theorem abstractCore21TaggedStep_shortfall (dexKey mktKey : Pubkey) {kind : Core
     | startWindDown kM =>
       obtain ⟨_, hM0, _, _, rfl⟩ := hOp
       exact prov_upd id hM hM' hM0 rfl (fun _ => rfl)
-  | admin hAdm _ =>
+  | admin hAdm =>
     cases hAdm with
     | mk hOp =>
       cases ‹AbstractAdminOp› with
@@ -145,27 +146,27 @@ theorem abstractCore21TaggedStep_shortfall (dexKey mktKey : Pubkey) {kind : Core
       · rw [mapRemove_ne _ hk] at hM'
         exact prov_same id (hM'.symm.trans hM)
     | clearDeadLeg _ kM kP =>
-      obtain ⟨_, _, _, _, _, _, _, hM0, hP0, _, _, _, _, _, _, _, ⟨legIdx, sf, hEx, hEff⟩, rfl⟩ := hOp
-      exact prov_bankrupt trivial hM hM' hM0 hP0 hEx hEff
+      obtain ⟨_, _, _, _, _, _, _, hM0, hP0, _, _, _, _, _, _, _, ⟨legIdx, sf, hMId, hEx, hEff⟩, _, rfl⟩ := hOp
+      exact prov_bankrupt trivial hM hM' hM0 hP0 hMId hEx hEff
   | trade hOp =>
     cases ‹AbstractTradeOp› with
     | refreshLeg _ kM _ =>
-      obtain ⟨_, _, _, _, _, _, _, hM0, _, _, _, _, _, _, hBuf, hBd, rfl⟩ := hOp
+      obtain ⟨_, _, _, _, _, _, _, hM0, _, _, _, _, _, _, hBuf, hBd, _, rfl⟩ := hOp
       exact prov_upd id hM hM' hM0 hBd (fun _ => hBuf)
     | trade _ kM _ _ =>
-      obtain ⟨_, _, _, _, _, _, _, _, _, hM0, _, _, _, _, _, _, _, _, hBuf, hBd, rfl⟩ := hOp
+      obtain ⟨_, _, _, _, _, _, _, _, _, hM0, _, _, _, _, _, _, _, _, _, hBuf, hBd, _, rfl⟩ := hOp
       exact prov_upd id hM hM' hM0 hBd (fun _ => hBuf)
     | liquidate _ kM kV _ isTk _ =>
-      obtain ⟨_, _, _, _, _, _, _, _, _, hM0, hV0, _, _, _, _, _, _, _, _, ⟨legIdx, sf, hTk, hEx, hEff⟩, rfl⟩ := hOp
+      obtain ⟨_, _, _, _, _, _, _, _, _, hM0, hV0, _, _, _, _, _, _, _, _, ⟨legIdx, sf, hTk, hMId, hEx, hEff⟩, rfl⟩ := hOp
       cases isTk with
       | true =>
         have hz : sf = 0 := hTk rfl
         exact prov_upd id hM hM' hM0 (by simpa [hz, minU_zero_left] using hEff.2)
           (fun _ => by simpa [hz, minU_zero_left] using hEff.1)
       | false =>
-        exact prov_bankrupt trivial hM hM' hM0 hV0 hEx hEff
+        exact prov_bankrupt trivial hM hM' hM0 hV0 hMId hEx hEff
     | tradeWithMatcher _ _ _ _ _ =>
-      obtain ⟨_, _, _, _, _, _, mktUpds, _, _, _, _, _, _, _, _, _, _, _, rfl, hNd, hMkts, rfl⟩ := hOp
+      obtain ⟨_, _, _, _, _, _, mktUpds, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl, hNd, hMkts, rfl⟩ := hOp
       dsimp only at hM'
       by_cases hIn : ∃ kv ∈ mktUpds, kv.1 = mktKey
       · obtain ⟨⟨km, mv⟩, hMem, rfl⟩ := hIn

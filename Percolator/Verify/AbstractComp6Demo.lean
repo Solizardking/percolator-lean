@@ -27,7 +27,8 @@ namespace Percolator.Verify.AbstractComp6Demo
 open LeanSVM LeanSVM.Verify Percolator
 open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractWorld
 open Percolator.Verify.AbstractRelyGuarantee Percolator.Verify.AbstractCorePoolOps
-open Percolator.Verify.AbstractCore21Helpers Percolator.Verify.AbstractCore21TierA
+open Percolator.Verify.AbstractCore21Helpers Percolator.Verify.AbstractCore21MultiDex
+open Percolator.Verify.AbstractCore21TierA
 open Percolator.Verify.AbstractCompLpOps Percolator.Verify.AbstractComp6Ops
 open Percolator.Verify.AbstractCoreWitness
 
@@ -35,14 +36,15 @@ open Percolator.Verify.AbstractCoreWitness
 
 private theorem tierA_refl {dexKey qMint vPda : Pubkey} {w : AbstractWorld}
     (hI : TierAInv dexKey qMint vPda w) : TierAStepPost dexKey qMint vPda w w :=
-  ⟨hI, ⟨dexFrz_refl w, mktFrz_refl w⟩, fun _ d d' v v' hD hD' hV hV' => by
+  ⟨hI, ⟨dexFrz_refl dexKey w, mktFrz_refl dexKey w⟩, fun _ d d' v v' hD hD' hV hV' => by
     obtain rfl := Option.some.inj (hD.symm.trans hD')
     obtain rfl := Option.some.inj (hV.symm.trans hV')
     exact Nat.le_refl _⟩
 
 /-- Every `AbstractLpStep` (`InsuranceLp` / `BufferLp`) satisfies all 3 Tier-A promises. -/
 theorem abstractLpStep_tierA (dexKey qMint vPda : Pubkey) {w w' : AbstractWorld}
-    (hI : TierAInv dexKey qMint vPda w) (hStep : AbstractLpStep w w') :
+    (hI : TierAInv dexKey qMint vPda w) (hStep : AbstractLpStep w w')
+    (hIso : ForeignVaultIsolated dexKey w w') :
     TierAStepPost dexKey qMint vPda w w' := by
   rcases hStep with ⟨op, hOp⟩
   cases op with
@@ -56,12 +58,12 @@ theorem abstractLpStep_tierA (dexKey qMint vPda : Pubkey) {w w' : AbstractWorld}
     cases kind with
     | insurance | buffer =>
       dsimp only [AbstractLpOpStep] at hOp
-      exact abstractCore21Step_tierA dexKey qMint vPda w w' hI (.core14 (.core9 (.pool (.mk hOp))))
+      exact abstractCore21Step_tierA dexKey qMint vPda w w' hI (.core14 (.core9 (.pool (.mk hOp))) hIso)
   | corePoolWithdraw kind _ _ _ _ _ =>
     cases kind with
     | insurance | buffer =>
       dsimp only [AbstractLpOpStep] at hOp
-      exact abstractCore21Step_tierA dexKey qMint vPda w w' hI (.core14 (.core9 (.pool (.mk hOp))))
+      exact abstractCore21Step_tierA dexKey qMint vPda w w' hI (.core14 (.core9 (.pool (.mk hOp))) hIso)
 
 /-- Every `AbstractVaultStep` (`PercolatorVault`) satisfies all 3 Tier-A promises. -/
 theorem abstractVaultStep_tierA (dexKey qMint vPda : Pubkey) {w w' : AbstractWorld}
@@ -87,8 +89,8 @@ theorem abstractMatcherStep_tierA (dexKey qMint vPda : Pubkey) {w w' : AbstractW
 /-- Genuine relational environment transition predicate over all 6 Percolator programs:
     never mentions any invariant — characterizes exact operational steps of the 6 programs. -/
 def Percolator6Rel (dexKey : Pubkey) (w w' : AbstractWorld) : Prop :=
-  AbstractCore21Step dexKey w w' ∨ AbstractLpStep w w' ∨ AbstractVaultStep w w' ∨
-  AbstractOracleAdapterStep w w' ∨ AbstractMatcherStep w w'
+  AbstractCore21Step dexKey w w' ∨ (AbstractLpStep w w' ∧ ForeignVaultIsolated dexKey w w') ∨
+  AbstractVaultStep w w' ∨ AbstractOracleAdapterStep w w' ∨ AbstractMatcherStep w w'
 
 /-- Every transition in `Percolator6Rel` preserves `TierAInv` and satisfies all 3 Tier-A promises. -/
 theorem percolator6Rel_tierA (dexKey qMint vPda : Pubkey) {w w' : AbstractWorld}
@@ -96,7 +98,7 @@ theorem percolator6Rel_tierA (dexKey qMint vPda : Pubkey) {w w' : AbstractWorld}
     TierAStepPost dexKey qMint vPda w w' := by
   rcases hRel with hC | hLp | hV | hO | hM
   · exact abstractCore21Step_tierA dexKey qMint vPda w w' hI hC
-  · exact abstractLpStep_tierA dexKey qMint vPda hI hLp
+  · exact abstractLpStep_tierA dexKey qMint vPda hI hLp.1 hLp.2
   · exact abstractVaultStep_tierA dexKey qMint vPda hI hV
   · exact abstractOracleAdapterStep_tierA dexKey qMint vPda hI hO
   · exact abstractMatcherStep_tierA dexKey qMint vPda hI hM
@@ -114,12 +116,12 @@ def core6Module (dexKey qMint vPda : Pubkey) : RGModule AbstractWorld where
   inv_rely := fun _ _ hI hR => (percolator6Rel_tierA dexKey qMint vPda hI hR).1
 /-- Programs 1 & 2: `InsuranceLp` and `BufferLp` (compiled `AbstractCompLpOps`). -/
 def lp6Module (dexKey qMint vPda : Pubkey) : RGModule AbstractWorld where
-  step := AbstractLpStep
+  step := fun w w' => AbstractLpStep w w' ∧ ForeignVaultIsolated dexKey w w'
   rely := Percolator6Rel dexKey
-  guar := AbstractLpStep
+  guar := fun w w' => AbstractLpStep w w' ∧ ForeignVaultIsolated dexKey w w'
   inv := TierAInv dexKey qMint vPda
   guar_sound := fun _ _ _ h => h
-  inv_step := fun _ _ hI hS => (abstractLpStep_tierA dexKey qMint vPda hI hS).1
+  inv_step := fun _ _ hI hS => (abstractLpStep_tierA dexKey qMint vPda hI hS.1 hS.2).1
   inv_rely := fun _ _ hI hR => (percolator6Rel_tierA dexKey qMint vPda hI hR).1
 /-- Program 3: `PercolatorVault` (compiled `AbstractComp6Ops`). -/
 def vault6Module (dexKey qMint vPda : Pubkey) : RGModule AbstractWorld where
@@ -200,8 +202,10 @@ inductive Compiled6ProgStep (coreProgId insProgId bufProgId vaultProgId adpProgI
   | core {c c' : AccountDb} : CompiledCore21Step coreProgId dexKey hCpi c c' →
       Compiled6ProgStep coreProgId insProgId bufProgId vaultProgId adpProgId matcherProgId dexKey hCpi c c'
   | insLp {c c' : AccountDb} : CompiledCompLpStep coreProgId insProgId hCpi c c' →
+      ConcreteForeignVaultFrame coreProgId dexKey c c' →
       Compiled6ProgStep coreProgId insProgId bufProgId vaultProgId adpProgId matcherProgId dexKey hCpi c c'
   | bufLp {c c' : AccountDb} : CompiledCompLpStep coreProgId bufProgId hCpi c c' →
+      ConcreteForeignVaultFrame coreProgId dexKey c c' →
       Compiled6ProgStep coreProgId insProgId bufProgId vaultProgId adpProgId matcherProgId dexKey hCpi c c'
   | vault {c c' : AccountDb} : CompiledVaultStep coreProgId vaultProgId hCpi c c' →
       Compiled6ProgStep coreProgId insProgId bufProgId vaultProgId adpProgId matcherProgId dexKey hCpi c c'
@@ -216,13 +220,13 @@ theorem compiled_6prog_refines (coreProgId insProgId bufProgId vaultProgId adpPr
     RefinesStep (AbsRel coreProgId)
       (Compiled6ProgStep coreProgId insProgId bufProgId vaultProgId adpProgId matcherProgId dexKey hCpi)
       (MultiModuleStep (percolator6Modules dexKey qMint vPda)) := by
-  rintro c c' w hR (hC | hIns | hBuf | hV | hO | hM)
+  rintro c c' w hR (hC | ⟨hIns, hCF⟩ | ⟨hBuf, hCF⟩ | hV | hO | hM)
   · exact let ⟨w', hR', hA⟩ := compiled_core21_refines coreProgId dexKey hCpi c c' w hR hC
           ⟨w', hR', .step (0 : Fin 6) hA⟩
   · exact let ⟨w', hR', hA⟩ := compiled_compLp_refines coreProgId insProgId hCpi c c' w hR hIns
-          ⟨w', hR', .step (1 : Fin 6) hA⟩
+          ⟨w', hR', .step (1 : Fin 6) ⟨hA, foreignVaultIsolated_of_concrete hR hR' hCF⟩⟩
   · exact let ⟨w', hR', hA⟩ := compiled_compLp_refines coreProgId bufProgId hCpi c c' w hR hBuf
-          ⟨w', hR', .step (2 : Fin 6) hA⟩
+          ⟨w', hR', .step (2 : Fin 6) ⟨hA, foreignVaultIsolated_of_concrete hR hR' hCF⟩⟩
   · exact let ⟨w', hR', hA⟩ := compiled_vault_refines coreProgId vaultProgId hCpi c c' w hR hV
           ⟨w', hR', .step (3 : Fin 6) hA⟩
   · exact let ⟨w', hR', hA⟩ := compiled_oracleAdapter_refines coreProgId adpProgId hCpi c c' w hR hO
@@ -234,20 +238,20 @@ theorem compiled_6prog_refines (coreProgId insProgId bufProgId vaultProgId adpPr
     `AccountDb` traces across ALL 6 Percolator programs (`Core` 21 ops + `InsuranceLp` + `BufferLp` +
     `PercolatorVault` + `OracleAdapter` + `OracleAmmMatcher`) preserve Core's `TierAInv` (custody /
     5-bucket conservation, frozen DEX authorities, `MktGlobalInv`, and `resolvedNum ≤ resolvedDen`
-    on every resolved market), with every step satisfying `TierAStepPost` (frozen rules/authorities
-    and outflow characterization via `percolator6Rel_tierA`). -/
+    on every resolved market of `dexKey`), with every step satisfying `TierAStepPost` (frozen
+    rules/authorities and outflow characterization via `percolator6Rel_tierA`). -/
 theorem compiled_6prog_rg_trace (coreProgId insProgId bufProgId vaultProgId adpProgId matcherProgId dexKey
     qMint vPda : Pubkey) (hCpi : VerifyCpiHandler) {c₀ cₙ : AccountDb} {w₀ : AbstractWorld}
     (hR₀ : AbsRel coreProgId c₀ w₀) (hInv₀ : ∀ i, (percolator6Modules dexKey qMint vPda i).inv w₀)
     (hTr : AbstractRelyGuarantee.Star
       (Compiled6ProgStep coreProgId insProgId bufProgId vaultProgId adpProgId matcherProgId dexKey hCpi) c₀ cₙ) :
     ∃ wₙ, AbsRel coreProgId cₙ wₙ ∧ TierAInv dexKey qMint vPda wₙ ∧
-      (∀ k m, wₙ.markets k = some m → m.status = STATUS_RESOLVED →
+      (∀ k m, wₙ.markets k = some m → m.dex = dexKey → m.status = STATUS_RESOLVED →
         m.resolvedNum.toNat ≤ m.resolvedDen.toNat) := by
   obtain ⟨wₙ, hRₙ, hInvₙ⟩ := rg_lifts_compiled (percolator6Modules dexKey qMint vPda)
     (compiled_6prog_refines coreProgId insProgId bufProgId vaultProgId adpProgId matcherProgId dexKey qMint vPda hCpi)
     (percolator6Modules_compat dexKey qMint vPda) hR₀ hInv₀ hTr
-  exact ⟨wₙ, hRₙ, hInvₙ (0 : Fin 6), fun k m hm hRes => ((hInvₙ (0 : Fin 6)).mktGlobal k m hm).2.2.2.2.2 hRes⟩
+  exact ⟨wₙ, hRₙ, hInvₙ (0 : Fin 6), fun k m hm hMD hRes => ((hInvₙ (0 : Fin 6)).mktGlobal k m hm hMD).2.2.2.2.2 hRes⟩
 
 /-- Concrete non-vacuity witness on `AbstractCoreWitness.witnessWorld` (paired with `witness_absRel`). -/
 theorem comp6_demo_witness_inv :

@@ -56,7 +56,10 @@ def AbstractMaintOpStep : AbstractMaintOp → AbstractWorld → AbstractWorld �
       HasActiveNonFlatLeg p ∧
       (MktGlobalInv m → DexBucketsConserved d → KeepsInv d m d' m') ∧
       (∃ (legIdx : Fin 8) (sf : UInt64),
+        (p.legs legIdx).marketId = m.marketId ∧
         SettlementExact m p.hdr (p.legs legIdx) sf ∧ ChargeEffect m m' sf) ∧
+      p'.hdr.capital.toNat + p'.hdr.totalLockedMm.toNat + d.totalCapital.toNat =
+        p.hdr.capital.toNat + p.hdr.totalLockedMm.toNat + d'.totalCapital.toNat ∧
       w' = { w with
         dex := mapUpdate w.dex dexKey d'
         markets := mapUpdate w.markets mktKey m'
@@ -235,9 +238,9 @@ theorem compiled_op13_refines_abstract {progId : Pubkey} {c : AccountDb} {w : Ab
       (serializeTxWithCpi c metas signers ix progId hCpi) = .ok () post) :
     ∃ w', AbsRel progId (commitTx c metas signers post) w' ∧ AbstractMaintTaggedStep true w w' := by
   obtain ⟨kD, kM, kP, d, m, p, d', m', p', hR', hD, hM, hP, hMD, hPD, hMD', hPD',
-    hSt, hLeg, hKeep, hBD⟩ := clearDeadLeg_commit_effect hR hB hRun
+    hSt, hLeg, hKeep, hBD, hCred⟩ := clearDeadLeg_commit_effect hR hB hRun
   exact ⟨_, hR', .mk (op := .clearDeadLeg kD kM kP) rfl
-    ⟨d, m, p, d', m', p', hD, hM, hP, hMD, hPD, hMD', hPD', hSt, hLeg, hKeep, hBD, rfl⟩⟩
+    ⟨d, m, p, d', m', p', hD, hM, hP, hMD, hPD, hMD', hPD', hSt, hLeg, hKeep, hBD, hCred, rfl⟩⟩
 
 /-! ## 3. Combined Concrete Maintenance Slice Step & Forward Simulation -/
 

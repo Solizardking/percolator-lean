@@ -75,8 +75,7 @@ inductive AbstractCore21TaggedStep (dexKey : Pubkey) :
     Core21OpKind → AbstractWorld → AbstractWorld → Prop where
   | core4 {op w w'} : AbstractCoreOpStep op w w' → AbstractCore21TaggedStep dexKey (coreOpKind op) w w'
   | pool {op w w'} : AbstractPoolOpStep op w w' → AbstractCore21TaggedStep dexKey (poolOpKind op) w w'
-  | admin {w w'} : AbstractAdminStep w w' → (∀ k d, w'.dex k = some d → k = dexKey) →
-      AbstractCore21TaggedStep dexKey .nonBankruptOther w w'
+  | admin {w w'} : AbstractAdminStep w w' → AbstractCore21TaggedStep dexKey .nonBankruptOther w w'
   | maint {op w w'} : AbstractMaintOpStep op w w' → AbstractCore21TaggedStep dexKey (maintOpKind op) w w'
   | trade {op w w'} : AbstractTradeOpStep op w w' → AbstractCore21TaggedStep dexKey (tradeOpKind op) w w'
 
@@ -117,7 +116,6 @@ inductive CompiledCore21TaggedStep (progId dexKey : Pubkey) (hCpi : VerifyCpiHan
       (hRun : handleStartWindDown ACC_MEM_LO (serializeTx c metas signers ix progId) = .ok () post) :
       CompiledCore21TaggedStep progId dexKey hCpi .nonBankruptOther c (commitTx c metas signers post)
   | admin {c c'} : CompiledAdminSliceStep progId hCpi c c' →
-      (∀ k a, c'.accts k = some a → IsDexAcct progId a → k = dexKey) →
       CompiledCore21TaggedStep progId dexKey hCpi .nonBankruptOther c c'
   | op22 {c metas signers ix post} (hB : AgaveTxBounds c metas signers ix)
       (hRun : handleSetPortfolioMatcher ACC_MEM_LO (serializeTx c metas signers ix progId) = .ok () post) :
@@ -148,7 +146,7 @@ theorem compiledCore21Step_toTagged {progId dexKey : Pubkey} {hCpi : VerifyCpiHa
     (h : CompiledCore21Step progId dexKey hCpi c c') :
     ∃ kind, CompiledCore21TaggedStep progId dexKey hCpi kind c c' := by
   cases h with
-  | core14 h14 =>
+  | core14 h14 _ =>
     cases h14 with
     | core9 h9 =>
       cases h9 with
@@ -165,13 +163,13 @@ theorem compiledCore21Step_toTagged {progId dexKey : Pubkey} {hCpi : VerifyCpiHa
         | op24 hV hB hPol hNe hRun => exact ⟨.bufferAdmin, .op24 hV hB hPol hNe hRun⟩
         | op25 hV hB hPol hNe hRun => exact ⟨.bufferAdmin, .op25 hV hB hPol hNe hRun⟩
         | op14 hB hRun => exact ⟨.nonBankruptOther, .op14 hB hRun⟩
-    | admin hAdm hS => exact ⟨.nonBankruptOther, .admin hAdm hS⟩
+    | admin hAdm => exact ⟨.nonBankruptOther, .admin hAdm⟩
   | maint hM =>
     cases hM with
     | op22 hB hRun => exact ⟨.nonBankruptOther, .op22 hB hRun⟩
     | op15 hB hRun => exact ⟨.nonBankruptOther, .op15 hB hRun⟩
     | op13 hB hRun => exact ⟨.clearDeadLeg, .op13 hB hRun⟩
-  | trade hT =>
+  | trade hT _ =>
     cases hT with
     | op10 hB hRun => exact ⟨.nonBankruptOther, .op10 hB hRun⟩
     | op11 hB hRun => exact ⟨.nonBankruptOther, .op11 hB hRun⟩
@@ -248,11 +246,9 @@ theorem compiled_core21_tagged_refines (progId dexKey : Pubkey) (hCpi : VerifyCp
   | op14 hB hRun =>
     obtain ⟨w', hR', hT⟩ := compiled_op14_refines_abstract hR hB hRun
     exact ⟨w', hR', poolStep_of_tag hT⟩
-  | admin hAdm hS =>
+  | admin hAdm =>
     obtain ⟨w', hR', hA⟩ := compiled_admin_slice_refines progId hCpi c c' w hR hAdm
-    exact ⟨w', hR', .admin hA fun k d hd => by
-      obtain ⟨a, ha, hIs, _⟩ := (hR'.dexRel k d).mp hd
-      exact hS k a ha hIs⟩
+    exact ⟨w', hR', .admin hA⟩
   | op22 hB hRun =>
     obtain ⟨w', hR', hT⟩ := compiled_op22_refines_abstract hR hB hRun
     exact ⟨w', hR', maintStep_of_tag hT⟩

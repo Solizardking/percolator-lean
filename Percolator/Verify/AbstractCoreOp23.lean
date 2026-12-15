@@ -40,9 +40,13 @@ theorem matcher_commit_effect {progId : Pubkey} {c : AccountDb} {w : AbstractWor
         dex := mapUpdate w.dex dexKey d', markets := mapUpdateList w.markets mktUpds
         portfolios := mapUpdate (mapUpdate w.portfolios takerKey pT') lpKey pL', splBalances := spl' } ∧
       w.dex dexKey = some d ∧ w.portfolios takerKey = some pT ∧ w.portfolios lpKey = some pL ∧
-      pT.hdr.dex = dexKey ∧ pL.hdr.dex = dexKey ∧
+      takerKey ≠ lpKey ∧ pT.hdr.dex = dexKey ∧ pL.hdr.dex = dexKey ∧
       w.splBalances ctxKey = none ∧ (∀ k, k ≠ ctxKey → spl' k = w.splBalances k) ∧
       DexPres d d' ∧ pT'.hdr.dex = pT.hdr.dex ∧ pL'.hdr.dex = pL.hdr.dex ∧
+      pT'.hdr.capital.toNat + pT'.hdr.totalLockedMm.toNat +
+        pL'.hdr.capital.toNat + pL'.hdr.totalLockedMm.toNat + d.totalCapital.toNat =
+        pT.hdr.capital.toNat + pT.hdr.totalLockedMm.toNat +
+        pL.hdr.capital.toNat + pL.hdr.totalLockedMm.toNat + d'.totalCapital.toNat ∧
       (mktUpds.map Prod.fst).Nodup ∧
       ∀ kv ∈ mktUpds, ∃ m, w.markets kv.1 = some m ∧ MktPres m kv.2 ∧
         kv.2.buffer = m.buffer ∧ kv.2.cumBadDebtPaid = m.cumBadDebtPaid := by
@@ -156,6 +160,7 @@ theorem matcher_commit_effect {progId : Pubkey} {c : AccountDb} {w : AbstractWor
     (hR.dexRel _ _).mpr ⟨_, r.dex.old, r.dex.is, rfl⟩,
     (hR.pflRel _ _).mpr ⟨_, r.taker.old, r.taker.is, rfl, fun _ => rfl⟩,
     (hR.pflRel _ _).mpr ⟨_, r.lp.old, r.lp.is, rfl, fun _ => rfl⟩,
+    b.key_ne (by simp [Fin.ext_iff]) r.taker.nd r.lp.nd,
     hTPre.symm ▸ r.linkL, hLPre.symm ▸ r.linkR,
     by cases hLk : w.splBalances (b.key ⟨5, by omega⟩) with
        | none => rfl
@@ -164,7 +169,15 @@ theorem matcher_commit_effect {progId : Pubkey} {c : AccountDb} {w : AbstractWor
          exact absurd (r.hMcOwnEq.symm.trans (Option.some.inj (r.hMcSome.symm.trans ha) ▸ hSpl.1)) r.hNotSpl,
     fun k hk => by simp [hk], hDP,
     hP1.2.1.trans (congrArg PortfolioHeader.dex hTPre.symm),
-    hP3.2.1.trans (congrArg PortfolioHeader.dex hLPre.symm), hNdM, fun kv hkv => (hMktOk kv hkv).2⟩
+    hP3.2.1.trans (congrArg PortfolioHeader.dex hLPre.symm), by
+      have hCr := p.hLoopCredit
+      unfold TradeCreditFlow at hCr
+      rw [p.hDPreEq, p.hLPreEq, p.hRPreEq,
+        ← Dex.readBytes_eq_read_pre b r.dex.nd (Nat.le_of_eq r.dex.is.2.1.symm),
+        ← hTPre, ← hLPre] at hCr
+      dsimp only [b, pTPost, pLPost, dexOf, pflOf] at hCr ⊢
+      omega,
+    hNdM, fun kv hkv => (hMktOk kv hkv).2⟩
 
 end Percolator.Verify.AbstractCoreOp23
 
