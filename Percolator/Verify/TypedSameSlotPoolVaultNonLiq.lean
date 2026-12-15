@@ -73,7 +73,7 @@ private theorem vault_set_matcher_step {p : Pool} {c : Chain}
 private theorem amm_exit_from_split {p : Pool} {c : Chain}
     {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
     {bump op : UInt8} {n : UInt64} {v pfl auth mp amm : AccountView} {slice : LeanSVM.ByteSlice}
-    {pid : Ptr} {u t : SvmState} (hk : p.kind = .vault)
+    {pid : Ptr} {u t : SvmState} {k : Nat} (hk : p.kind = .vault)
     (bounds : AgaveTxBounds c metas signers ix) (env : CpiAgaveStrict p.program hCpi)
     (inv : PoolLedger p c)
     (parsed : Input.parseIxOnly ACC_MEM_LO (serializeTxWithCpi c metas signers ix p.program hCpi) =
@@ -93,7 +93,8 @@ private theorem amm_exit_from_split {p : Pool} {c : Chain}
       accKey (serializeTxWithCpi c metas signers ix p.program hCpi) mp)
     (hframe : SymExec.SymFrame (fun _ => False)
       (serializeTxWithCpi c metas signers ix p.program hCpi) u)
-    (hstack : MathSpecs.StackStep (serializeTxWithCpi c metas signers ix p.program hCpi) u 8)
+    (hkStack : k ≤ 48)
+    (hstack : MathSpecs.StackStep (serializeTxWithCpi c metas signers ix p.program hCpi) u k)
     (hhdl : u.cpiHandler = (serializeTxWithCpi c metas signers ix p.program hCpi).cpiHandler)
     (cpi : cpiVaultAmmExit mp amm pfl auth v.keyPtr bump op u = .ok () t) :
     timing p (commitTx c metas signers t) = timing p c ∧
@@ -137,13 +138,14 @@ private theorem amm_exit_from_split {p : Pool} {c : Chain}
         TxSlotBundle.slotPtr, TxSlotBundle.specs] using owned
     exact h4.symm.trans (hown0.trans h3)
   have hsp : (serializeTxWithCpi c metas signers ix p.program hCpi).stackSp = STACK_MEM_HI := rfl
-  have hlo : STACK_MEM_HI.toNat - 8 ≤ u.stackSp.toNat := by
+  have hlo : STACK_MEM_HI.toNat - 48 ≤ u.stackSp.toNat := by
     have h1 := hstack.1
-    rwa [hsp] at h1
+    rw [hsp] at h1
+    omega
   have hhi : u.stackSp.toNat ≤ STACK_MEM_HI.toNat := by
     have h2 := hstack.2
     rwa [hsp] at h2
-  have h345 : 345 ≤ STACK_MEM_HI.toNat := by decide
+  have h385 : 337 + 48 ≤ STACK_MEM_HI.toNat := by decide
   have henv : CpiAgaveStrict p.program u.cpiHandler := by
     rw [hhdl]
     exact env
@@ -218,12 +220,17 @@ theorem vault_nonliq_step {p : Pool} {c : Chain}
       · obtain ⟨n, v, pfl, auth, mp, amm, sl, pid, bump, u, hp, hc1, hc2, hc3, hc4, cnt, mk, own,
           hfr, hst, hhd, cpi⟩ := amm_exit_split_req room8
             (vault_dispatch_request_amm_exit_run parsed (h7 ▸ read0) run)
-        exact amm_exit_from_split hk bounds env.1 inv hp hc1 hc2 hc3 hc4 cnt mk own hfr hst hhd cpi
+        exact amm_exit_from_split hk bounds env.1 inv hp hc1 hc2 hc3 hc4 cnt mk own hfr
+          (by decide) hst hhd cpi
       by_cases h8 : byteArrayRead ix 0 = 8
-      · obtain ⟨n, v, pfl, auth, mp, amm, sl, pid, bump, u, hp, hc1, hc2, hc3, hc4, cnt, mk, own,
-          hfr, hst, hhd, cpi⟩ := amm_exit_split_can room8
+      · have room49 : 49 ≤ (serializeTxWithCpi c metas signers ix p.program hCpi).stackSp.toNat := by
+          change 49 ≤ STACK_MEM_HI.toNat
+          decide
+        obtain ⟨n, v, pfl, auth, mp, amm, sl, pid, bump, u, hp, hc1, hc2, hc3, hc4, cnt, mk, own,
+          hfr, hst, hhd, cpi⟩ := amm_exit_split_can room49
             (vault_dispatch_cancel_amm_exit_run parsed (h8 ▸ read0) run)
-        exact amm_exit_from_split hk bounds env.1 inv hp hc1 hc2 hc3 hc4 cnt mk own hfr hst hhd cpi
+        exact amm_exit_from_split hk bounds env.1 inv hp hc1 hc2 hc3 hc4 cnt mk own hfr
+          (by decide) hst hhd cpi
       have unsupported : 9 ≤ (byteArrayRead ix 0).toNat := by
         have ne (v : UInt8) (eq : (byteArrayRead ix 0).toNat = v.toNat) : byteArrayRead ix 0 = v :=
           UInt8.toNat_inj.mp eq

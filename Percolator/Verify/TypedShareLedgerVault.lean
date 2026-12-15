@@ -1797,6 +1797,34 @@ theorem vault_amm_exit_request_commit_preserves {progId vault : Pubkey} {c : Cha
     VaultShareLedgerInv progId vault keys dead (commitTx c metas signers t) :=
   vault_amm_exit_request_impl bounds env run inv
 
+private theorem step_pvClock {β : Type} {f : UInt64 → SolanaM β} {r : β} {s t : SvmState}
+    (room : 41 ≤ s.stackSp.toNat) (run : (PercolatorVault.getClockSlot >>= f) s = .ok r t) :
+    ∃ u, PercolatorVault.getClockSlot s = .ok s.slot u ∧ SymExec.SymFrame (fun _ => False) s u ∧
+      MathSpecs.StackStep s u 40 ∧ u.cpiHandler = s.cpiHandler ∧ f s.slot u = .ok r t := by
+  obtain ⟨slotOut, u, hPv, next⟩ := (LeanSVM.Verify.bind_ok_iff ..).mp run
+  have hL : LeanSVM.getClockSlot s = .ok slotOut u := by
+    simpa only [PercolatorVault.getClockSlot, LeanSVM.getClockSlot, LeanSVM.getClock,
+      LeanSVM.Verify.bind_ok_iff, LeanSVM.Verify.require_ok_iff,
+      LeanSVM.Verify.loadU64_ok_iff, LeanSVM.Verify.rawLoadU64_ok_iff, u64_add_0] using hPv
+  have hBind : (LeanSVM.getClockSlot >>= f) s = .ok r t :=
+    (LeanSVM.Verify.bind_ok_iff ..).mpr ⟨slotOut, u, hL, next⟩
+  obtain ⟨u', hL', hFr, hSt, hNext⟩ := AgaveAuto.step_getClockSlot room hBind
+  cases hL.symm.trans hL'
+  have hHdl : u.cpiHandler = s.cpiHandler := by
+    unfold PercolatorVault.getClockSlot at hPv
+    simp only [LeanSVM.Verify.bind_ok_iff, LeanSVM.Verify.stackAlloc_ok_iff,
+      LeanSVM.Verify.require_ok_iff, LeanSVM.Verify.loadU64_ok_iff] at hPv
+    rcases hPv with ⟨_, _, ⟨_, rfl⟩, _, _, hclk, _, _, ⟨_, rfl⟩, _, rfl⟩
+    unfold sysGetClock at hclk
+    split at hclk
+    · cases hclk
+      rfl
+    · split at hclk
+      · cases hclk
+      · cases hclk
+        rfl
+  exact ⟨u, hPv, hFr, hSt, hHdl, hNext⟩
+
 private theorem vault_amm_exit_cancel_impl {caller vault : Pubkey} {c : Chain}
     {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
     {t : SvmState} {keys : List Pubkey} {dead : Nat}
@@ -1815,9 +1843,30 @@ private theorem vault_amm_exit_cancel_impl {caller vault : Pubkey} {c : Chain}
       hreq (mem5 P hreq_1 hreq_2 hreq_3 hreq_4 hreq_5) (hreq_15.trans hreq_9.symm) (fun _ _ => rfl)
       (by decide : 337 ≤ STACK_MEM_HI.toNat) (Nat.le_refl _) run inv
   · let P := fun a => (serializeTxWithCpi c metas signers ix caller hCpi).readU8 a = ABI.nonDupMarker
-    exact vault_amm_exit_5slots_mulDiv bounds env hparse ⟨hcursor, hcursor_1, hcursor_2, hcursor_3, trivial⟩
+    have hsp1 : 41 ≤ s₁.stackSp.toNat := by
+      have h1 := hstack.1
+      change STACK_MEM_HI.toNat - 8 ≤ s₁.stackSp.toNat at h1
+      have h49 : 49 ≤ STACK_MEM_HI.toNat := by decide
+      omega
+    obtain ⟨uClk, _, hFrameClk, hStepClk, hHdlClk, run⟩ := step_pvClock hsp1 run
+    svm_symexec run
+    have hFrAll : SymExec.SymFrame (fun _ => False)
+        (serializeTxWithCpi c metas signers ix caller hCpi) uClk :=
+      (hframe.trans hFrameClk).weaken (fun _ h => h.elim id id)
+    have hStAll : MathSpecs.StackStep (serializeTxWithCpi c metas signers ix caller hCpi) uClk (8 + 40) :=
+      hstack.trans hStepClk
+    have hHi : uClk.stackSp.toNat ≤ STACK_MEM_HI.toNat := hStAll.2
+    have hLo : 337 ≤ uClk.stackSp.toNat := by
+      have h1 := hStAll.1
+      change STACK_MEM_HI.toNat - (8 + 40) ≤ uClk.stackSp.toNat at h1
+      have h385 : 337 + (8 + 40) ≤ STACK_MEM_HI.toNat := by decide
+      omega
+    have hHdl : uClk.cpiHandler = hCpi :=
+      hHdlClk.trans (MathSpecs.mulDiv64_preservesMeta _ _ _ _ _ _ hmulDiv).2.2.2.2.2.2.2
+    exact vault_amm_exit_5slots bounds (hHdl ▸ env) hparse
+      ⟨hcursor, hcursor_1, hcursor_2, hcursor_3, trivial⟩
       hreq (mem5 P hreq_1 hreq_2 hreq_3 hreq_4 hreq_5) (hreq_15.trans hreq_9.symm)
-      hmulDiv hframe hstack rfl run inv
+      (hFrAll.to_memStackOr (Nat.le_refl _)) hLo hHi run inv
 
 /-- Successful opcode 8 reaches the shared external CPI commit bridge. -/
 theorem vault_amm_exit_cancel_commit_preserves {progId vault : Pubkey} {c : Chain}
