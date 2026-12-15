@@ -23,8 +23,8 @@ open Percolator.Verify.TypedInsRequestCloseExists Percolator.Verify.TypedInsDela
 open Percolator.Verify.TypedWithdrawOpenMultiLeg Percolator.Verify.TypedGenesisNonFlatBacking
 open Percolator.Verify.TypedGenesisViewBacking Percolator.Verify.TypedVaultWithdrawExists
 open Percolator.Verify.TypedVaultWithdrawCpi Percolator.Verify.TypedVaultWithdrawFinal
-open Percolator.Verify.TypedVaultWithdrawFull Percolator.Verify.TypedVaultOpenDelayedDischarge
-open Percolator.Verify.TypedVaultOpenTrailGeneral
+open Percolator.Verify.TypedVaultWithdrawFull Percolator.Verify.AbstractVaultOpenTrailBase
+open Percolator.Verify.AbstractVaultOpenTrailAccess Percolator.Verify.AbstractVaultOpenTrailFinal
 
 /-- Shared compiled postcondition for `handleWithdraw` on insurance/buffer pools. -/
 abbrev InsWdPost (kind : UInt8) (input : Ptr) (pool rec mkt dest vault : AccountView)

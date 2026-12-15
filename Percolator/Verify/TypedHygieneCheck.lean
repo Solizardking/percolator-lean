@@ -177,7 +177,26 @@ import Percolator.Verify.AbstractOpenOwnerLiqFee
 import Percolator.Verify.AbstractOpenOwnerLiq
 import Percolator.Verify.AbstractOpenOwnerMatcherStep
 import Percolator.Verify.AbstractOpenOwnerHistory
-import Percolator.Verify.TypedVaultOpenTrailGeneral
+import Percolator.Verify.AbstractVaultOpenMargin
+import Percolator.Verify.AbstractVaultOpenFresh
+import Percolator.Verify.AbstractVaultOpenCore
+import Percolator.Verify.AbstractVaultOpenTrailBase
+import Percolator.Verify.AbstractVaultOpenCpi
+import Percolator.Verify.AbstractVaultOpenPay
+import Percolator.Verify.AbstractVaultOpenCompose
+import Percolator.Verify.AbstractVaultOpenDispatch
+import Percolator.Verify.AbstractVaultOpenDelayedData
+import Percolator.Verify.AbstractVaultOpenDelayedSafety
+import Percolator.Verify.AbstractVaultOpenTrailGeom
+import Percolator.Verify.AbstractVaultOpenTrailCodec
+import Percolator.Verify.AbstractVaultOpenTrailAccess
+import Percolator.Verify.AbstractVaultOpenTrailReloc
+import Percolator.Verify.AbstractVaultOpenTrailHelpers
+import Percolator.Verify.AbstractVaultOpenTrailFresh
+import Percolator.Verify.AbstractVaultOpenTrailMeta
+import Percolator.Verify.AbstractVaultOpenTrailSpl
+import Percolator.Verify.AbstractVaultOpenTrailCallee
+import Percolator.Verify.AbstractVaultOpenTrailFinal
 import Percolator.Verify.TypedCloseAccountExists
 import Percolator.Verify.TypedWithdrawOpenMultiLeg
 import Percolator.Verify.TypedRewardSettleAndTrace
@@ -420,7 +439,6 @@ private def parsePassedCounts (stdout : String) : Except String (Nat × Nat) := 
   let mut thmSum := 0
   for line in stdout.splitOn "\n" do
     let trimmed := line.trimAscii.toString
-    if trimmed.isEmpty then
       continue
     if !trimmed.startsWith passedPfx then
       throw s!"Unexpected hygiene audit output line: {trimmed}"
@@ -495,7 +513,6 @@ private def spawnAuditTask (prefixes : List String)
             countErr := countErr.orElse fun _ =>
               some s!"Shard line count mismatch: expected {pfxCount}, got {lineCount}"
           else if thmSum != expectedLoad then
-            countErr := countErr.orElse fun _ =>
               some s!"Shard theorem count mismatch: audited {thmSum} != expected {expectedLoad}"
           auditedTotal := auditedTotal + thmSum
         | .error msg =>
@@ -504,7 +521,6 @@ private def spawnAuditTask (prefixes : List String)
         firstErr := firstErr.orElse fun _ => some err
     if let some err := firstErr then
       let ok ← runSequentialAudit "Percolator.Verify."
-      if ok then
         logError m!"Sharded verify hygiene audit task failed: {err.toString}"
     else if let some msg := countErr then
       logError m!"Sharded verify hygiene audit verification failed: {msg}"

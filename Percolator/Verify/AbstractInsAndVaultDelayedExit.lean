@@ -1,7 +1,7 @@
 import Percolator.Verify.TypedVaultCpiDischarge
 import Percolator.Verify.TypedVaultWithdrawFull
 import Percolator.Verify.TypedVaultWithdrawSpotSafety
-import Percolator.Verify.TypedVaultOpenDelayedDischarge
+import Percolator.Verify.AbstractVaultOpenPay
 import Percolator.Verify.TypedInsResolvedExitEndToEnd
 import Percolator.Verify.TypedGenesisViewBacking
 import LeanSVM.Verify.Hygiene
@@ -103,7 +103,7 @@ theorem vault_withdraw_delayed_flat_dispatch {input : Ptr} {a : Accs} {ix : Lean
     {progId : Ptr} {s : SvmState} (H : DelayedFlatHyps input a ix progId s) (opcode : s.readU8 ix.ptr = 3) :
     ∃ v, PercolatorVault.dispatch input s = .ok () v ∧ DelayedFlatPost a ix s v := by
   obtain ⟨v, hrun, hpost⟩ := vault_withdraw_delayed_flat_exists H
-  exact ⟨v, TypedVaultOpenDelayedDischarge.vault_dispatch_op3_of_handle (HdrN.ofHdr H.hdr) opcode hrun, hpost⟩
+  exact ⟨v, AbstractVaultOpenPay.vault_dispatch_op3_of_handle (HdrN.ofHdr H.hdr) opcode hrun, hpost⟩
 end VaultDelayedFlat
 section InsResolvedExitGenesis
 open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritable requireKeyEq requireKeyNe getClockSlot

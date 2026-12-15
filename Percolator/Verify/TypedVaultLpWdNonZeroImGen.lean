@@ -10,8 +10,8 @@ open LeanSVM LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.WireAuto.CpiBufAuto
 open LeanSVM.Verify.MathSpecs LeanSVM.Verify.CpiInvokeAuto
 open Percolator Percolator.PercolatorVault
 open Percolator.Verify.TypedVaultWithdrawExists Percolator.Verify.TypedVaultWithdrawCpi
-open Percolator.Verify.TypedVaultWithdrawFull Percolator.Verify.TypedVaultOpenDelayedDischarge
-open Percolator.Verify.TypedVaultOpenTrailGeneral
+open Percolator.Verify.TypedVaultWithdrawFull Percolator.Verify.AbstractVaultOpenTrailBase
+open Percolator.Verify.AbstractVaultOpenTrailGeom Percolator.Verify.AbstractVaultOpenTrailAccess
 open Percolator.Verify.TypedVaultLpFlatWdBridge Percolator.Verify.TypedVaultLpOpenWdBridge
 open Percolator.Verify.TypedVaultLpWitnessFixture Percolator.Verify.TypedVaultLpWdNonZeroImFixture
 

@@ -12,7 +12,7 @@ open LeanSVM.Verify.MathSpecs LeanSVM.Verify.CpiInvokeAuto
 open Percolator Percolator.PercolatorVault
 open Percolator.Verify.TypedVaultWithdrawExists Percolator.Verify.TypedVaultWithdrawCpi
 open Percolator.Verify.TypedVaultWithdrawFinal Percolator.Verify.TypedVaultWithdrawFull
-open Percolator.Verify.TypedVaultSpotAlignedSufficiency Percolator.Verify.TypedVaultOpenDelayedWitness
+open Percolator.Verify.TypedVaultSpotAlignedSufficiency Percolator.Verify.AbstractVaultOpenDispatch
 open Percolator.Verify.TypedVaultLpDelta Percolator.Verify.TypedVaultLpWithdrawPre
 open Percolator.Verify.TypedVaultLpFlatWdBridge Percolator.Verify.TypedVaultLpOpenWdBridge
 open Percolator.Verify.TypedVaultLpOpenWdPre Percolator.Verify.TypedVaultLpWitnessFixture

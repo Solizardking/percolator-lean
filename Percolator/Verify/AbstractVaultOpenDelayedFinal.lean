@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractVaultOpenDelayedFixture
-import Percolator.Verify.TypedVaultOpenTrailGeneral
+import Percolator.Verify.AbstractVaultOpenTrailFinal
 import LeanSVM.Verify.Hygiene
 
 /-! # Delayed Open-Leg Core Read Facts & Production Dispatch Witness (Issues #114, #115, #120, #171)
@@ -15,8 +15,12 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.WireAuto LeanSVM.Verify.WireAuto.CpiB
 open LeanSVM.Verify.MathSpecs LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.DoStep
 open Percolator Percolator.TypedAccounts Percolator.PercolatorVault Percolator.Verify.TypedCoreCpiDischarge
 open Percolator.Verify.TypedVaultWithdrawExists Percolator.Verify.TypedVaultWithdrawCpi TypedVaultWithdrawFinal
-open Percolator.Verify.TypedVaultWithdrawFull TypedVaultOpenDelayedDischarge TypedVaultOpenDelayedWitness
-open Percolator.Verify.TypedVaultOpenTrailGeneral Percolator.Verify.AbstractVaultOpenDelayedFixture
+open Percolator.Verify.TypedVaultWithdrawFull
+open Percolator.Verify.AbstractVaultOpenFresh Percolator.Verify.AbstractVaultOpenTrailBase
+open Percolator.Verify.AbstractVaultOpenPay Percolator.Verify.AbstractVaultOpenCompose
+open Percolator.Verify.AbstractVaultOpenDelayedData Percolator.Verify.AbstractVaultOpenTrailGeom
+open Percolator.Verify.AbstractVaultOpenTrailAccess Percolator.Verify.AbstractVaultOpenTrailCallee
+open Percolator.Verify.AbstractVaultOpenTrailFinal Percolator.Verify.AbstractVaultOpenDelayedFixture
 
 private abbrev layout (P : SvmState) :=
   VLTrail P a.dex a.vaultPfl a.vaultAuthPda a.destTok a.mint a.dexVault a.tokProg mkts

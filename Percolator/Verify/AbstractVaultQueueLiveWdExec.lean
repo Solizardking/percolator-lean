@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractVaultQueueLiveWdCore
-import Percolator.Verify.TypedVaultOpenDelayedDischarge
+import Percolator.Verify.AbstractVaultOpenPay
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -18,7 +18,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.WireAuto Lea
 open Percolator Percolator.Core Percolator.PercolatorVault LeanSVM.Verify.CpiInvokeAuto
 open TypedVaultQueueNiFixture AbstractVaultQueueLiveCfg AbstractVaultQueueLiveFixture AbstractVaultQueueLiveWdPremises
 open AbstractVaultQueueLiveWdCore TypedVaultWithdrawExists TypedVaultWithdrawCpi TypedVaultWithdrawFinal
-open TypedVaultWithdrawFull TypedVaultCpiDischarge TypedVaultOpenDelayedDischarge TypedVaultQueueNiCommit
+open TypedVaultWithdrawFull TypedVaultCpiDischarge AbstractVaultOpenPay TypedVaultQueueNiCommit
 
 private instance (p : Ptr) (n : Nat) : Decidable (inAccMem p n) :=
   inferInstanceAs (Decidable (_ ∧ _))

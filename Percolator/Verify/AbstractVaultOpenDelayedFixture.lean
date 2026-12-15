@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedVaultOpenDelayedWitness
+import Percolator.Verify.AbstractVaultOpenDelayedSafety
 import LeanSVM.Verify.Hygiene
 
 /-! # Delayed Open-Leg Concrete Fixture & Closure Facts (Issues #114, #115, #171)
@@ -16,13 +16,17 @@ open LeanSVM.Verify.WireAuto.CpiBufAuto LeanSVM.Verify.MathSpecs
 open Percolator Percolator.TypedAccounts Percolator.PercolatorVault
 open Percolator.Verify.TypedVaultWithdrawExists Percolator.Verify.TypedVaultWithdrawCpi
 open Percolator.Verify.TypedVaultWithdrawFinal Percolator.Verify.TypedVaultWithdrawFull
-open Percolator.Verify.TypedVaultOpenDelayedDischarge
-open Percolator.Verify.TypedVaultOpenDelayedWitness
+open Percolator.Verify.AbstractVaultOpenPay
+open Percolator.Verify.AbstractVaultOpenDelayedData
+open Percolator.Verify.AbstractVaultOpenDelayedSafety
 
-/-- Resolve the imported private fixture without copying its state or changing its source. -/
+/-- Resolve the imported fixture without copying its state. -/
 elab "fixture%" n:ident : term => do
-  let wanted := `Percolator.Verify.TypedVaultOpenDelayedWitness ++ n.getId
-  for (name, _) in (← Lean.getEnv).constants.toList do
+  let wanted := `Percolator.Verify.AbstractVaultOpenDelayedData ++ n.getId
+  let env ← Lean.getEnv
+  if env.contains wanted then
+    return Lean.mkConst wanted
+  for (name, _) in env.constants.toList do
     if Lean.privateToUserName? name == some wanted then
       return Lean.mkConst name
   throwError "Missing imported fixture declaration {wanted}"

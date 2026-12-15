@@ -1,5 +1,5 @@
-import Percolator.Verify.TypedVaultOpenTrailGeneral
-import Percolator.Verify.TypedVaultOpenDelayedWitness
+import Percolator.Verify.AbstractVaultOpenDispatch
+import Percolator.Verify.AbstractVaultOpenTrailFinal
 import Percolator.Verify.TypedVaultLpFlatWdBridge
 import LeanSVM.Verify.Hygiene
 /-!
@@ -14,8 +14,11 @@ open Percolator Percolator.PercolatorVault
 open Percolator.Verify.TypedVaultWithdrawExists Percolator.Verify.TypedVaultWithdrawCpi
 open Percolator.Verify.TypedVaultWithdrawFinal Percolator.Verify.TypedVaultWithdrawFull
 open Percolator.Verify.TypedVaultCpiDischarge
-open Percolator.Verify.TypedVaultOpenDelayedDischarge Percolator.Verify.TypedVaultOpenTrailGeneral
-open Percolator.Verify.TypedVaultOpenDelayedWitness
+open Percolator.Verify.AbstractVaultOpenFresh Percolator.Verify.AbstractVaultOpenTrailBase
+open Percolator.Verify.AbstractVaultOpenCpi Percolator.Verify.AbstractVaultOpenPay
+open Percolator.Verify.AbstractVaultOpenDispatch Percolator.Verify.AbstractVaultOpenTrailGeom
+open Percolator.Verify.AbstractVaultOpenTrailAccess Percolator.Verify.AbstractVaultOpenTrailCallee
+open Percolator.Verify.AbstractVaultOpenTrailFinal
 open Percolator.Verify.TypedVaultLpWithdrawPre Percolator.Verify.TypedVaultLpDelta
 open Percolator.Verify.TypedVaultLpFlatWdBridge
 

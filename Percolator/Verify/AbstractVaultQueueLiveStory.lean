@@ -1,6 +1,6 @@
 import Percolator.Verify.AbstractVaultQueueLiveStepProof
 import Percolator.Verify.AbstractVaultQueueLiveReqSnap
-import Percolator.Verify.TypedVaultOpenDelayedDischarge
+import Percolator.Verify.AbstractVaultOpenCompose
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -21,7 +21,7 @@ namespace Percolator.Verify.AbstractVaultQueueLiveStory
 open LeanSVM LeanSVM.Verify Percolator Percolator.PercolatorVault
 open TypedShareLedgerTrace TypedQueueNiMath TypedVaultLpDelta TypedVaultLpReceiptNi TypedVaultQueueNiSteps
 open TypedVaultQueueLiveMath AbstractVaultQueueLiveStep AbstractVaultQueueLiveStepProof TypedVaultQueueNiReadback
-open AbstractVaultQueueLiveReqSnap AbstractVaultQueueLiveWithdraw TypedVaultOpenDelayedDischarge
+open AbstractVaultQueueLiveReqSnap AbstractVaultQueueLiveWithdraw AbstractVaultOpenPay AbstractVaultOpenCompose
 open TypedVaultWithdrawExists TypedVaultWithdrawCpi TypedVaultWithdrawFinal TypedVaultWithdrawFull
 
 /-- Multi-step invariant preservation and `LossBoundedRatio` across any
@@ -180,7 +180,7 @@ Directly from the post-delay chain state `c2` (following Phase 1 Op 5 request `c
 matured unlock slot (`unlockSlot ≤ c2.slot`), constructively executes compiled `PercolatorVault.dispatch`
 Op 3 on `s := serializeTxWithLinkedCpi c2 wdMetas wdSg wdIx cfg.vaultProgId
 (calleeLinkedProgramCpiHandler cfg.w.progId Core.dispatch defaultCpiHandler) wdLinked` (supporting
-both flat and open portfolios via `TypedVaultOpenDelayedDischarge.vault_withdraw_delayed_of_core_op7`),
+both flat and open portfolios via `AbstractVaultOpenCompose.vault_withdraw_delayed_of_core_op7`),
 and composes the resulting `.ok () postWd` with `compiled_lp_a_end_to_end_queued_payout` to prove
 `VaultLiveBound cfg c3` and the queued payout lower bounds on `c3 := commitTx c2 wdMetas wdSg postWd`. -/
 
