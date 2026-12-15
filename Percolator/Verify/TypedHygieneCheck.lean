@@ -191,10 +191,8 @@ import Percolator.Verify.AbstractPoolDelayedExitGenesis
 import Percolator.Verify.TypedBufDelayedExitWitness
 import Percolator.Verify.AbstractInsDelayedExitWitness
 import Percolator.Verify.AbstractInsResolvedExitWitness
-import Percolator.Verify.TypedLiqMode1Dispatch
 import Percolator.Verify.AbstractLiqSameMktWitness
 import Percolator.Verify.AbstractLiqSlotFeeBound
-import Percolator.Verify.TypedOp23CloseLongCor
 import Percolator.Verify.AbstractOp23CloseShortCor
 import Percolator.Verify.TypedOp23LpGrowWitness
 import Percolator.Verify.TypedOp23SettledCloseLongCor
@@ -206,10 +204,8 @@ import Percolator.Verify.AbstractOracleFieldFrameFinal
 import Percolator.Verify.TypedResolveDebtWitness
 import Percolator.Verify.TypedRewardOpenWitnessFull
 import Percolator.Verify.TypedSameSlotPool
-import Percolator.Verify.TypedVaultLpNonVacuity
 import Percolator.Verify.TypedVaultLpWdFlatRun
 import Percolator.Verify.AbstractVaultQueueLiveWitness
-import Percolator.Verify.TypedVaultQueueNiWitness
 import Percolator.Verify.AbstractWindDownFlatWitness
 import Percolator.Verify.AbstractWinnerFrontedWitness
 import Percolator.Verify.AbstractWinnerFrontedMultiLegWitness
@@ -235,6 +231,10 @@ import Percolator.Verify.AbstractLiveWinnerHaircut
 import Percolator.Verify.AbstractInsPoolWitnesses
 import Percolator.Verify.AbstractMode4BothImDispatch
 import Percolator.Verify.AbstractWindDownReachablePlan
+import Percolator.Verify.AbstractVaultWitnessPack
+import Percolator.Verify.AbstractTradeLiqDispatch
+import Percolator.Verify.TypedVaultLpPosPnlWitness
+import Percolator.Verify.TypedVaultLpRequestWitness
 
 /-!
 # Typed Core proof hygiene
