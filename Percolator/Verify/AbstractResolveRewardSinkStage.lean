@@ -1,11 +1,13 @@
 import Percolator.Verify.TypedRewardSinkCover
+import LeanSVM.Verify.Hygiene
 
 /-!
 Privilege checks, `SinkCpiInput`, `SettlementCpiRuntimeInput`, and `NativeSyscallStage` assembly
 for constructive native wSOL sink settlement (`burnMode ≠ 0`), deriving every escrow-backing and
 lamport-debit obligation directly from `CompleteRewardDbInv`.
 -/
-namespace Percolator.Verify.TypedRewardSinkStage
+set_option autoImplicit false
+namespace Percolator.Verify.AbstractResolveRewardSinkStage
 
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open LeanSVM.Verify.CpiInvokeAuto Percolator.RewardModule
@@ -45,17 +47,11 @@ theorem privSink {a e : Pubkey} {L : RewardDbLayout} {c : AccountDb} {t : Reward
       sinkBuf z + 40 := hw.ixHdr.2.2.1
   have hMetasLen : ((sinkLayout z (v L.targetEscrowKey) m y au).call.inv u).metasLen = 4 :=
     hw.ixHdr.2.2.2.1
-  have hMetasNz : sinkBuf z + 40 ≠ 0 := bg.off_ne_zero (by decide)
-  have hSeedsPtr : ((sinkLayout z (v L.targetEscrowKey) m y au).call.inv u).seedsPtr =
-      sinkSbuf z + 88 := rfl
-  have hSeedsLen : ((sinkLayout z (v L.targetEscrowKey) m y au).call.inv u).seedsLen = 1 := rfl
   have hSeedsNz : sinkSbuf z + 88 ≠ 0 := by
     have h88k : (88 : UInt64).toNat = 88 := rfl
-    have h0k : (0 : UInt64).toNat = 0 := rfl
-    have ha : (sinkSbuf z + 88).toNat = (sinkSbuf z).toNat + 88 := by
-      rw [u64_add_toNat_noWrap (by omega), h88k]
     intro h
-    have := congrArg UInt64.toNat h
+    have this := congrArg UInt64.toNat h
+    rw [u64_add_toNat_noWrap (by omega), h88k, show (0 : UInt64).toNat = 0 from rfl] at this
     omega
   have hMetas : decodeCpiMetas u.mem
       ((sinkLayout z (v L.targetEscrowKey) m y au).call.inv u).metasPtr
@@ -66,115 +62,83 @@ theorem privSink {a e : Pubkey} {L : RewardDbLayout} {c : AccountDb} {t : Reward
   have hPrivMap : ((sinkLayout z (v L.targetEscrowKey) m y au).call.inv u).callerSlotPrivileges =
       (t.serialize L c).callerSlotPrivileges :=
     hw.frame.privileges.trans hz.tailMeta.2.2.2.1
-  obtain ⟨bEsc, hPrivEsc⟩ := pre.privs (v L.targetEscrowKey) (by simp)
-  obtain ⟨bY, hPrivY⟩ := pre.privs y (by simp)
-  have hEscW : (cpiCallerPrivileges
-      ((sinkLayout z (v L.targetEscrowKey) m y au).call.inv u).callerSlotPrivileges u.mem
-      (sinkF0 z (v L.targetEscrowKey))).2 = true := by
+  have privW {q : AccountView} (hq : q ∈ [v L.targetEscrowKey, y]) (info : CpiAccountInfo)
+      (hl : info.lamportsPtr = q + 72) :
+      (cpiCallerPrivileges ((sinkLayout z (v L.targetEscrowKey) m y au).call.inv u).callerSlotPrivileges
+        u.mem info).2 = true := by
+    obtain ⟨b, hp⟩ := pre.privs q hq
     unfold cpiCallerPrivileges
-    rw [hPrivMap]
-    change (match (t.serialize L c).callerSlotPrivileges (v L.targetEscrowKey + 72) with
+    rw [hPrivMap, hl]
+    change (match (t.serialize L c).callerSlotPrivileges (q + 72) with
       | some p => p | none => _).2 = true
-    rw [hPrivEsc]
-  have hYW : (cpiCallerPrivileges
-      ((sinkLayout z (v L.targetEscrowKey) m y au).call.inv u).callerSlotPrivileges u.mem
-      (sinkD0 z y)).2 = true := by
-    unfold cpiCallerPrivileges
-    rw [hPrivMap]
-    change (match (t.serialize L c).callerSlotPrivileges (y + 72) with
-      | some p => p | none => _).2 = true
-    rw [hPrivY]
-  have hSig := signedSink inv pre hz hw
+    rw [hp]
+  have hEscW := privW (q := v L.targetEscrowKey) (by simp) (sinkF0 z (v L.targetEscrowKey)) rfl
+  have hYW := privW (q := y) (by simp) (sinkD0 z y) rfl
+  have hSig' : cpiSignedBySeeds u.mem
+      ((sinkLayout z (v L.targetEscrowKey) m y au).call.inv u).callerProgramId
+      (sinkA0 z au).keyPtr ((sinkLayout z (v L.targetEscrowKey) m y au).call.inv u).seedsPtr
+      ((sinkLayout z (v L.targetEscrowKey) m y au).call.inv u).seedsLen = true :=
+    signedSink inv pre hz hw
   obtain ⟨o0, o1, o2, o3, o4, o5, hcfg, hnws⟩ := pre.geo
   have hYnw := pre.sinkNW
-  have hsEsc := accSpanOfBounds (acc := v L.targetEscrowKey) (off := 8) (w := 32)
-    (by omega) (by svm_frame_arith)
-  have hsM := accSpanOfBounds (acc := m) (off := 8) (w := 32) (by omega) (by svm_frame_arith)
-  have hsY := accSpanOfBounds (acc := y) (off := 8) (w := 32) (by omega) (by svm_frame_arith)
-  have hsA := accSpanOfBounds (acc := au) (off := 8) (w := 32) (by omega) (by svm_frame_arith)
-  have hkEsc : readPubkey u (v L.targetEscrowKey).keyPtr =
-      accKey (t.serialize L c) (v L.targetEscrowKey) := sinkReadPubkey_acc hz hw _ hsEsc.1 hsEsc.2
-  have hkM : readPubkey u m.keyPtr = accKey (t.serialize L c) m :=
-    sinkReadPubkey_acc hz hw _ hsM.1 hsM.2
-  have hkY : readPubkey u y.keyPtr = accKey (t.serialize L c) y :=
-    sinkReadPubkey_acc hz hw _ hsY.1 hsY.2
-  have hkA : readPubkey u au.keyPtr = a :=
-    (sinkReadPubkey_acc hz hw _ hsA.1 hsA.2).trans pre.auKey
+  have readKey {q : AccountView} (hl : STACK_MEM_HI.toNat ≤ q.toNat) (hn : q.toNat + 88 ≤ 2 ^ 64) :
+      readPubkey u q.keyPtr = accKey (t.serialize L c) q := by
+    have hs := accSpanOfBounds (acc := q) (off := 8) (w := 32) (by omega) (by svm_frame_arith)
+    exact sinkReadPubkey_acc hz hw _ hs.1 hs.2
+  have hkEsc := readKey (by omega) (by omega) (q := v L.targetEscrowKey)
+  have hkM := readKey (by omega) (by omega) (q := m)
+  have hkY := readKey (by omega) (by omega) (q := y)
+  have hkA : readPubkey u au.keyPtr = a := (readKey (by omega) (by omega) (q := au)).trans pre.auKey
   have hNodup := pre.keysNodup
   simp only [List.nodup_cons, List.mem_cons, List.not_mem_nil, or_false, not_or] at hNodup
   have ne32 (p1 p2 : Ptr) (k1 k2 : Pubkey) (h1 : readPubkey u p1 = k1) (h2 : readPubkey u p2 = k2)
-      (hne : k1 ≠ k2) : memEq32 u.mem p1 p2 = false := by
-    apply Bool.eq_false_iff.mpr
-    intro h
-    exact hne (h1.symm.trans (((memEq32_iff_readPubkey u _ _).mp h).trans h2))
-  have hNeEM : memEq32 u.mem (sinkF0 z (v L.targetEscrowKey)).keyPtr m.keyPtr = false :=
-    ne32 _ _ _ _ hkEsc hkM hNodup.1.1
-  have hNeEY : memEq32 u.mem (sinkF0 z (v L.targetEscrowKey)).keyPtr y.keyPtr = false :=
-    ne32 _ _ _ _ hkEsc hkY hNodup.1.2.1
-  have hNeEA : memEq32 u.mem (sinkF0 z (v L.targetEscrowKey)).keyPtr au.keyPtr = false :=
-    ne32 _ _ _ _ hkEsc hkA hNodup.1.2.2
-  have hNeMY : memEq32 u.mem (sinkM0 z m).keyPtr y.keyPtr = false :=
-    ne32 _ _ _ _ hkM hkY hNodup.2.1.1
-  have hNeMA : memEq32 u.mem (sinkM0 z m).keyPtr au.keyPtr = false :=
-    ne32 _ _ _ _ hkM hkA hNodup.2.1.2
-  have hNeYA : memEq32 u.mem (sinkD0 z y).keyPtr au.keyPtr = false :=
-    ne32 _ _ _ _ hkY hkA hNodup.2.2.1
+      (hne : k1 ≠ k2) : memEq32 u.mem p1 p2 = false :=
+    Bool.eq_false_iff.mpr fun h => hne (h1.symm.trans (((memEq32_iff_readPubkey u _ _).mp h).trans h2))
+  have hNeEM := ne32 (sinkF0 z (v L.targetEscrowKey)).keyPtr m.keyPtr _ _ hkEsc hkM hNodup.1.1
+  have hNeEY := ne32 (sinkF0 z (v L.targetEscrowKey)).keyPtr y.keyPtr _ _ hkEsc hkY hNodup.1.2.1
+  have hNeEA := ne32 (sinkF0 z (v L.targetEscrowKey)).keyPtr au.keyPtr _ _ hkEsc hkA hNodup.1.2.2
+  have hNeMY := ne32 (sinkM0 z m).keyPtr y.keyPtr _ _ hkM hkY hNodup.2.1.1
+  have hNeMA := ne32 (sinkM0 z m).keyPtr au.keyPtr _ _ hkM hkA hNodup.2.1.2
+  have hNeYA := ne32 (sinkD0 z y).keyPtr au.keyPtr _ _ hkY hkA hNodup.2.2.1
   have hEqE : memEq32 u.mem (sinkF0 z (v L.targetEscrowKey)).keyPtr (v L.targetEscrowKey).keyPtr =
       true := memEq32_self _ _
   have hEqM : memEq32 u.mem (sinkM0 z m).keyPtr m.keyPtr = true := memEq32_self _ _
   have hEqY : memEq32 u.mem (sinkD0 z y).keyPtr y.keyPtr = true := memEq32_self _ _
   have hEqA : memEq32 u.mem (sinkA0 z au).keyPtr au.keyPtr = true := memEq32_self _ _
-  have hMetasLen0 : (((sinkLayout z (v L.targetEscrowKey) m y au).call.inv u).metasLen == 0) =
-      false := by
+  have hML0 : (((sinkLayout z (v L.targetEscrowKey) m y au).call.inv u).metasLen == 0) = false := by
     rw [hMetasLen]
     rfl
-  have hMetasPtr0 : (((sinkLayout z (v L.targetEscrowKey) m y au).call.inv u).metasPtr == 0) =
-      false := beq_false_of_ne (hMetasPtr ▸ hMetasNz)
+  have hMP0 : (((sinkLayout z (v L.targetEscrowKey) m y au).call.inv u).metasPtr == 0) = false :=
+    beq_false_of_ne (hMetasPtr ▸ bg.off_ne_zero (by decide))
+  have hM1 : decide (((sinkLayout z (v L.targetEscrowKey) m y au).call.inv u).metasLen > 255) =
+      false := by
+    rw [hMetasLen]
+    decide
+  have hS1 : decide (((sinkLayout z (v L.targetEscrowKey) m y au).call.inv u).seedsLen >
+      MAX_CPI_SIGNERS) = false := by
+    change decide ((1 : UInt64) > MAX_CPI_SIGNERS) = false
+    decide
+  have hS2 : (((sinkLayout z (v L.targetEscrowKey) m y au).call.inv u).seedsPtr == 0) = false :=
+    beq_false_of_ne hSeedsNz
   refine ⟨?_, ?_, ?_, ?_, ?_⟩
   · unfold cpiPrivilegesValid
-    have hS1 : decide (((sinkLayout z (v L.targetEscrowKey) m y au).call.inv u).seedsLen >
-        MAX_CPI_SIGNERS) = false := by
-      rw [hSeedsLen]
-      decide
-    have hS2 : (((sinkLayout z (v L.targetEscrowKey) m y au).call.inv u).seedsPtr == 0) = false :=
-      beq_false_of_ne (hSeedsPtr ▸ hSeedsNz)
-    have hM1 : decide (((sinkLayout z (v L.targetEscrowKey) m y au).call.inv u).metasLen > 255) =
-        false := by
-      rw [hMetasLen]
-      decide
-    have hSig' : cpiSignedBySeeds u.mem
-        ((sinkLayout z (v L.targetEscrowKey) m y au).call.inv u).callerProgramId
-        (sinkA0 z au).keyPtr
-        ((sinkLayout z (v L.targetEscrowKey) m y au).call.inv u).seedsPtr
-        ((sinkLayout z (v L.targetEscrowKey) m y au).call.inv u).seedsLen = true := hSig
-    simp only [hS1, hS2, hM1, hMetasLen0, hMetasPtr0, hMetas, hInfos, Bool.and_false,
-      Bool.or_false, Bool.false_eq_true, ↓reduceIte, List.all_cons, List.all_nil, List.find?,
-      hEqE, hEqM, hEqY, hEqA, hNeEM, hNeEY, hNeEA, hNeMY, hNeMA, hNeYA, Bool.not_true,
-      Bool.not_false, Bool.false_or, Bool.true_or, Bool.or_true, Bool.and_true, hEscW, hYW, hSig']
+    simp only [hS1, hS2, hM1, hML0, hMP0, hMetas, hInfos, Bool.and_false, Bool.or_false,
+      Bool.false_eq_true, ↓reduceIte, List.all_cons, List.all_nil, List.find?, hEqE, hEqM, hEqY,
+      hEqA, hNeEM, hNeEY, hNeEA, hNeMY, hNeMA, hNeYA, Bool.not_true, Bool.not_false, Bool.false_or,
+      Bool.true_or, Bool.or_true, Bool.and_true, hEscW, hYW, hSig']
   · unfold cpiCalleeIsWritable
-    simp only [hEscW, hMetasLen0, hMetasPtr0, hMetas, hEqE, Bool.not_true, Bool.false_or,
+    simp only [hEscW, hML0, hMP0, hMetas, hEqE, Bool.not_true, Bool.false_or,
       Bool.false_eq_true, ↓reduceIte, List.getElem?_cons_zero, Bool.true_and]
   · unfold cpiCalleeIsWritable
-    simp only [hYW, hMetasLen0, hMetasPtr0, hMetas, hEqY, Bool.not_true, Bool.false_or,
-      Bool.false_eq_true, ↓reduceIte, List.getElem?_cons_succ, List.getElem?_cons_zero,
-      Bool.true_and]
+    simp only [hYW, hML0, hMP0, hMetas, hEqY, Bool.not_true, Bool.false_or,
+      Bool.false_eq_true, ↓reduceIte, List.getElem?_cons_succ, List.getElem?_cons_zero, Bool.true_and]
   · unfold cpiCalleeIsSigner
-    have hSig' : cpiSignedBySeeds u.mem
-        ((sinkLayout z (v L.targetEscrowKey) m y au).call.inv u).callerProgramId
-        (sinkA0 z au).keyPtr
-        ((sinkLayout z (v L.targetEscrowKey) m y au).call.inv u).seedsPtr
-        ((sinkLayout z (v L.targetEscrowKey) m y au).call.inv u).seedsLen = true := hSig
-    simp only [hMetasLen0, hMetasPtr0, hMetas, hEqA, hSig', Bool.false_or,
-      Bool.false_eq_true, ↓reduceIte, List.getElem?_cons_succ, List.getElem?_cons_zero,
-      Bool.or_true, Bool.true_and]
+    simp only [hML0, hMP0, hMetas, hEqA, hSig', Bool.false_or, Bool.false_eq_true, ↓reduceIte,
+      List.getElem?_cons_succ, List.getElem?_cons_zero, Bool.or_true, Bool.true_and]
   · unfold resolveDefaultCpiInfos
-    have hM1 : decide (((sinkLayout z (v L.targetEscrowKey) m y au).call.inv u).metasLen > 255) =
-        false := by
-      rw [hMetasLen]
-      decide
-    simp only [hMetasPtr0, hM1, hMetas, hInfos, resolveCpiMetaInfos, List.find?,
-      hEqE, hEqM, hEqY, hEqA, hNeEM, hNeEY, hNeEA, hNeMY, hNeMA, hNeYA, Bool.and_false,
-      Bool.or_false, Bool.false_eq_true, ↓reduceIte]
+    simp only [hMP0, hM1, hMetas, hInfos, resolveCpiMetaInfos, List.find?, hEqE, hEqM, hEqY,
+      hEqA, hNeEM, hNeEY, hNeEA, hNeMY, hNeMA, hNeYA, Bool.and_false, Bool.or_false,
+      Bool.false_eq_true, ↓reduceIte]
 
 theorem inputSink {a e : Pubkey} {L : RewardDbLayout} {c : AccountDb} {t : RewardDbTxn}
     {v : Pubkey → AccountView} {au m p y : AccountView} {z u : SvmState}
@@ -268,10 +232,8 @@ theorem stageSink {a e : Pubkey} {L : RewardDbLayout} {c : AccountDb} {t : Rewar
       (by omega) (by svm_frame_arith)
     exact sinkReadU32_acc hz hw _ hs.1 hs.2
 
-end Percolator.Verify.TypedRewardSinkStage
+end Percolator.Verify.AbstractResolveRewardSinkStage
 
-#print axioms Percolator.Verify.TypedRewardSinkStage.privSink
-#print axioms Percolator.Verify.TypedRewardSinkStage.inputSink
-#print axioms Percolator.Verify.TypedRewardSinkStage.runtimeSink
-#print axioms Percolator.Verify.TypedRewardSinkStage.stageSink
-#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedRewardSinkStage."
+open Lean Elab Command in
+#eval show CommandElabM Unit from liftTermElabM do
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractResolveRewardSinkStage."
