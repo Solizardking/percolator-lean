@@ -174,11 +174,39 @@ theorem allocWithSeeds_preserves_others {c : Chain} {metas : List TxAccMeta} {sg
     rw [hLam, u64_add_toNat_noWrap (by
       rw [u64_add_toNat_noWrap (by omega), h72]
       omega), u64_add_toNat_noWrap (by omega), h72, h8]
+  have hMLen : inv.metasLen = 1 := (memReadU64_eq_readU64 ..).trans hIx.2.2.2.2.2.2.1
+  have hMPtr : inv.metasPtr = buf + 40 := (memReadU64_eq_readU64 ..).trans hIx.2.2.2.2.2.1
+  have hMPtrNe : inv.metasPtr ≠ 0 := by
+    intro h0
+    have := congrArg UInt64.toNat (hMPtr.symm.trans h0)
+    have : (0 : UInt64).toNat = 0 := rfl
+    omega
+  have hMetaKey : memReadU64 s₈.mem inv.metasPtr = info.keyPtr := by
+    have hInfoKey : info.keyPtr = memReadU64 s₈.mem (buf + 56) := by
+      simp only [decodeCpiInfos, List.cons.injEq, and_true] at hInfos
+      rw [← hInfos]
+    rw [hMPtr, hInfoKey, memReadU64_eq_readU64, memReadU64_eq_readU64]
+    have hEqM : s₈.readU64 (buf + 40) = s₆.readU64 (buf + 40) :=
+      readU64_eq_of_memEqRange (by omega) fun x ⟨h1, h2⟩ =>
+        (hIx.2.2.2.2.2.2.2.2.2 x (by
+          unfold inSpanNat
+          omega)).trans (hAi.2.2.2.2.2.2.2.2.2.2.2 x (by
+            unfold inSpanNat
+            omega))
+    have hEqA : s₈.readU64 (buf + 56) = s₇.readU64 (buf + 56) :=
+      readU64_eq_of_memEqRange (by omega) fun x ⟨h1, h2⟩ =>
+        hIx.2.2.2.2.2.2.2.2.2 x (by
+          unfold inSpanNat
+          omega)
+    rw [hEqM, hEqA, hMt.2.2.2.2.1, hAi.2.2.2.2.1]
+  have hResolved : resolveDefaultCpiInfos s₈.mem inv = some [info] :=
+    resolveDefaultCpiInfos_metas1 s₈.mem inv info [] hInfos hMLen hMPtrNe
+      (hMetaKey.symm ▸ memEq32_self s₈.mem info.keyPtr)
   obtain ⟨-, -, -, hOwn0, -, -, -, hFr⟩ :=
     defaultCpiHandler_systemAllocate_frame_ok s₈.mem (defaultCpiHandler s₈.mem inv).2 inv info []
       hSysInv (by
         rw [hDataLen]
-        decide) hOp8 hInfos (by omega) (by omega) (by
+        decide) hOp8 hResolved (by omega) (by omega) (by
           rw [hDP, hSpace, hPD1]
           omega) (Prod.ext hZero rfl)
   have hO40 : (AccountView.ownerPtr (incSlotOf c metas sg 1)).toNat = (incSlotOf c metas sg 1).toNat + 40 := by

@@ -203,7 +203,7 @@ theorem mintStaged_handler_ok {s st pre : SvmState} {token mint dst auth : Accou
     have hc : (108 : UInt64).toNat = 108 := rfl
     change pre.mem (AccountView.dataPtr dst + 108) = 1
     exact (hSt.abv _ (by omega)).trans inp.destInitialized
-  have hDef := defaultCpiHandler_splMintTo_ok hProgKey hDataLen hOp7 hAmtEq hInfos
+  have hDef := defaultCpiHandler_splMintTo_ok hProgKey hDataLen hOp7 hAmtEq hSt.resolved
     hSt.w0 hSt.w1 hSt.s2 hMOwn hDOwn hMLen hDLen hMInit hMOpt hMAuth hDInit hDMint
     (hSupPre.symm ▸ inp.supplyFit) (hDstPre.symm ▸ inp.destFit)
   rw [hSupPre, hDstPre] at hDef

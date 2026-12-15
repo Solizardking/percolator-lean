@@ -35,7 +35,8 @@ theorem privSink {a e : Pubkey} {L : RewardDbLayout} {c : AccountDb} {t : Reward
     cpiPrivilegesValid u.mem I0 = true ∧
       cpiCalleeIsWritable u.mem I0 0 F0 = true ∧
       cpiCalleeIsWritable u.mem I0 2 D0 = true ∧
-      cpiCalleeIsSigner u.mem I0 3 A0 = true := by
+      cpiCalleeIsSigner u.mem I0 3 A0 = true ∧
+      resolveDefaultCpiInfos u.mem I0 = some [F0, sinkM0 z m, D0, A0] := by
   dsimp only
   have bg := sinkScratchBudget hz
   obtain ⟨hS, hB, _, hHi, hLo⟩ := sinkBuf_arith hz
@@ -129,7 +130,7 @@ theorem privSink {a e : Pubkey} {L : RewardDbLayout} {c : AccountDb} {t : Reward
     rfl
   have hMetasPtr0 : (((sinkLayout z (v L.targetEscrowKey) m y au).call.inv u).metasPtr == 0) =
       false := beq_false_of_ne (hMetasPtr ▸ hMetasNz)
-  refine ⟨?_, ?_, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩
   · unfold cpiPrivilegesValid
     have hS1 : decide (((sinkLayout z (v L.targetEscrowKey) m y au).call.inv u).seedsLen >
         MAX_CPI_SIGNERS) = false := by
@@ -166,6 +167,14 @@ theorem privSink {a e : Pubkey} {L : RewardDbLayout} {c : AccountDb} {t : Reward
     simp only [hMetasLen0, hMetasPtr0, hMetas, hEqA, hSig', Bool.false_or,
       Bool.false_eq_true, ↓reduceIte, List.getElem?_cons_succ, List.getElem?_cons_zero,
       Bool.or_true, Bool.true_and]
+  · unfold resolveDefaultCpiInfos
+    have hM1 : decide (((sinkLayout z (v L.targetEscrowKey) m y au).call.inv u).metasLen > 255) =
+        false := by
+      rw [hMetasLen]
+      decide
+    simp only [hMetasPtr0, hM1, hMetas, hInfos, resolveCpiMetaInfos, List.find?,
+      hEqE, hEqM, hEqY, hEqA, hNeEM, hNeEY, hNeEA, hNeMY, hNeMA, hNeYA, Bool.and_false,
+      Bool.or_false, Bool.false_eq_true, ↓reduceIte]
 
 theorem inputSink {a e : Pubkey} {L : RewardDbLayout} {c : AccountDb} {t : RewardDbTxn}
     {v : Pubkey → AccountView} {au m p y : AccountView} {z u : SvmState}
@@ -180,7 +189,7 @@ theorem inputSink {a e : Pubkey} {L : RewardDbLayout} {c : AccountDb} {t : Rewar
       (sinkF0 z (v L.targetEscrowKey)) (sinkM0 z m) (sinkD0 z y) (sinkA0 z au)
       ((t.serialize L c).readU64 ((v e).dataPtr + EpochOff.totalBids)) := by
   obtain ⟨hLen, hOp, hAmt, _⟩ := sinkOpcodeAmtDec hw
-  obtain ⟨_, hW0, hW2, hS3⟩ := privSink inv pre hz hw
+  obtain ⟨_, hW0, hW2, hS3, hRes⟩ := privSink inv pre hz hw
   obtain ⟨hMi, hDec, hEi, hDi, _⟩ := sink_inits inv pre hz hw
   obtain ⟨o0, o1, o2, o3, o4, o5, hi, nw⟩ := pre.geo
   have hYnw := pre.sinkNW
@@ -196,7 +205,7 @@ theorem inputSink {a e : Pubkey} {L : RewardDbLayout} {c : AccountDb} {t : Rewar
     sink_noDelegate inv pre hz hw, sink_distinct pre hz hw,
     sink_esc_debit inv pre hz hw, sink_dst_credit inv pre hz hw,
     fun _ => sink_native_debit inv pre hz hw,
-    fun _ => sink_native_credit inv pre hz hw⟩
+    fun _ => sink_native_credit inv pre hz hw, hRes⟩
 
 theorem runtimeSink {a e : Pubkey} {L : RewardDbLayout} {c : AccountDb} {t : RewardDbTxn}
     {v : Pubkey → AccountView} {au m p y : AccountView} {z u : SvmState}

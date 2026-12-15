@@ -622,9 +622,14 @@ private theorem initVaultCpis (b : Lifecycle.InitDexAccs.Bundle c metas signers 
       inSpan (b.tx.slotPtr 1 + ABI.accLamportsOffset) 8 x ∨ inSpan (b.tx.slotPtr 3 + ABI.accLamportsOffset) 8 x) ∧
       top.cpiHandler = hCpi ∧ 1024 ≤ top.stackSp.toNat ∧ top.stackSp.toNat ≤ STACK_MEM_HI.toNat := by
     split at topup
-    · obtain ⟨sp, h, _, _, _, _, _, _, _, _, _, mem⟩ := systemTransfer_ok hPol rfl
+    · have hKey13 : accKey (b.tx.sPreCpi hCpi) (b.tx.slotPtr 1) ≠ accKey (b.tx.sPreCpi hCpi) (b.tx.slotPtr 3) := by
+        rw [TxSlotBundle.sPreCpi, serializeTxWithCpi_accKey, serializeTxWithCpi_accKey]
+        intro he
+        exact b.tx.key_ne (by decide : (⟨1, by decide⟩ : Fin 6) ≠ ⟨3, by decide⟩)
+          (nd ⟨1, by decide⟩) (nd ⟨3, by decide⟩) (i1.2.2.2.1.symm.trans (he.trans i3.2.2.2.1))
+      obtain ⟨sp, h, _, _, _, _, _, _, _, _, _, mem⟩ := systemTransfer_ok hPol rfl
         (by decide : 200 ≤ STACK_MEM_HI.toNat) (Nat.le_refl _) i5.1 (by omega) sysId i1.1 (by omega) i3.1 (by omega)
-        (slots_disjoint (fits 1) (fits 3) (by decide) (nd 1) (nd 3)) topup
+        (slots_disjoint (fits 1) (fits 3) (by decide) (nd 1) (nd 3)) hKey13 topup
       have hTop : top.stackSp.toNat = (STACK_MEM_HI - 200).toNat := congrArg UInt64.toNat sp
       exact ⟨mem, h, hTop ▸ by decide, hTop ▸ by decide⟩
     · obtain ⟨_, rfl⟩ := (pure_ok_iff ..).mp topup

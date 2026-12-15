@@ -103,6 +103,17 @@ private theorem accKey_swap (s : SvmState) (p : AccountView) (h2 : VerifyCpiHand
 private theorem stackSp_swap (s : SvmState) (h2 : VerifyCpiHandler) (lp2 : List (List UInt8)) :
     ({ s with cpiHandler := h2, linkedCalleeProgs := lp2 }).stackSp = s.stackSp := rfl
 
+private theorem ins_nodil_slot1_ne_slot0 {c : Chain} {metas : List TxAccMeta}
+    {sg : List Pubkey} {ix : ByteArray} {progId : Pubkey} {u : SvmState}
+    (b : TxSlotBundle c metas sg ix progId 7)
+    (hs : u.mem = b.sPre.mem) (nd : ∀ i, b.nonDup i = true) :
+    accKey u (b.slotPtr (1 : Fin 7).val) ≠ accKey u (b.slotPtr (0 : Fin 7).val) := by
+  have hS : ∀ p, accKey u p = accKey b.sPre p := fun p => by
+    simp only [accKey, readPubkey, SvmState.readU64, SvmState.readU32, hs]
+  rw [hS, hS]
+  exact fun h => b.key_ne (by decide : (1 : Fin 7) ≠ 0) (nd 1) (nd 0)
+    ((b.slot_info (nd 1)).2.2.2.1.symm.trans (h.trans (b.slot_info (nd 0)).2.2.2.1))
+
 /-- Op 0 (`handleInitPool`) on `serializeLinkedCoreTx` under `AuthenticCpi` (`w.progId ≠ systemProgId`)
 only touches one fresh 0-byte slot, stamps it `MAGIC_INS_POOL`, and frames all other accounts. -/
 theorem ins_init_linked_commit_effect {w : TypedWorld} {t : Tracking w} {c : Chain}
@@ -174,7 +185,7 @@ theorem ins_init_linked_commit_effect {w : TypedWorld} {t : Tracking w} {c : Cha
           (FrameAuto.slot_subspan (nd 0) (by
             change 72 + 8 ≤ 88 + (b.acct 0).data.size + 10240
             omega))
-          (by decide) (nd 1) (nd 0)) hSw
+          (by decide) (nd 1) (nd 0)) (ins_nodil_slot1_ne_slot0 b rfl nd) hSw
       have sub := u64_sub_toNat_noWrap (a := s.stackSp) (b := 200) (Nat.le_trans (by decide) room.1)
       have hTopSp : top.stackSp = s.stackSp - 200 := stackEq
       refine ⟨fun x hx => fr x hx, ⟨?_, ?_⟩, hH1, hLk1⟩

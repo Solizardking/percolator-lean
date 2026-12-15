@@ -47,7 +47,7 @@ whole-trace `MarketPnlSolvent` preservation for all 21 opcodes; "full payout at 
 ## 3. Build-time hygiene
 
 The Lean 4 kernel (`leanprover/lean4:v4.36.0`) checks every proof on top of `LeanSVM.Verify` from the pinned
-`lean-svm` revision `343d639503dc4ddac2e5b73c9622db7891d3615e`.
+`lean-svm` revision `24dcb4613872e17d7a796bc093d31999d5f03157`.
 [Lake configuration](lakefile.toml), [resolved manifest](lake-manifest.json)
 
 - `auditNamespace` over the 47 non-empty namespaces fails `lake build` on any transitive axiom outside `[propext, Classical.choice, Quot.sound]` (private theorems included) and runs a syntactic unused-existential check. That check is a **heuristic, not a semantic proof of non-vacuity**: it has demonstrated false negatives (e.g. `∃ x : Nat, x != 0`).
@@ -121,7 +121,7 @@ The Lean 4 kernel (`leanprover/lean4:v4.36.0`) checks every proof on top of `Lea
   [`op17_claimResolved_final_sweep`](Percolator/Verify/TypedGeneralLiveness.lean#L490),
   [`op7_withdraw_open_leg_stale_oracle`](Percolator/Verify/TypedGeneralLiveness.lean#L808)
 - The two-market exit witness is described in §6.4.
-  [Two-market exit (`multiMarket_withdraw_stale_sibling_ok`)](Percolator/Verify/TypedMultiMarketOutageExit.lean#L846)
+  [Two-market exit (`multiMarket_withdraw_stale_sibling_ok`)](Percolator/Verify/TypedMultiMarketOutageExit.lean#L850)
 - The composed genesis-to-exit wind-down theorem [`winddown_composed_exit_from_genesis_book`](Percolator/Verify/TypedWindDownGenesisFull.lean#L61) drains all open legs (non-losing, solvent-losing, bankrupt) and resolves/claims flat claimants from `CleanGenesis + InitDexStep + VaultScopedTrace`, conditioned on `ChainDataBounded`, `STATUS_WINDDOWN`, and an initial single-state [`BookMarginFits`](Percolator/Verify/TypedWindDownDynProbe.lean#L51) premise (ensuring `u64` margin sums fit on open portfolios holding legs on that market, rather than claiming unconditional exit across arbitrary margin overflows).
 - The building blocks include `Op 16` resolution with `totalPosPnl ≠ 0`, which leaves the Dex bytes
   unchanged, and `Op 17` claiming with `posPnl.toNat < totalPosPnl.toNat`.
@@ -129,8 +129,8 @@ The Lean 4 kernel (`leanprover/lean4:v4.36.0`) checks every proof on top of `Lea
   [`Op 16` resolve (`op16_resolveMarket_constructive`)](Percolator/Verify/TypedWindDownAndLiveness.lean#L146),
   [`Op 10` probe bankrupt (`op10_probeBankrupt_constructive`)](Percolator/Verify/TypedWindDownAndLiveness.lean#L474),
   [`Op 17` claim (`op17_claimResolved_constructive`)](Percolator/Verify/TypedWindDownAndLiveness.lean#L686),
-  [`Op 13` clear dead leg (`op13_clearDeadLeg_constructive`)](Percolator/Verify/TypedWindDownTrace.lean#L1015),
-  [wind-down reachability (`dex_to_windDown_reachable`)](Percolator/Verify/TypedWindDownTrace.lean#L1323)
+  [`Op 13` clear dead leg (`op13_clearDeadLeg_constructive`)](Percolator/Verify/TypedWindDownTrace.lean#L1031),
+  [wind-down reachability (`dex_to_windDown_reachable`)](Percolator/Verify/TypedWindDownTrace.lean#L1339)
 
 ### 5.3 Tier C — conditional theorems and explicit bounds
 
@@ -235,11 +235,11 @@ The generic statement is [`AbstractCensorshipBounds.window_survival`](Percolator
   market has zero OI on both sides, one active leg, the user's raw basis equal to the whole side,
   zero opposite-side raw basis, and `totalPosPnl ≠ 0`. The freed lock covers `minMm` (`lockOk`), all other
   legs are flat (`otherFlat`), the withdrawal fits capital and initial margin, and the owner signs.
-  [Two-market exit (`multiMarket_withdraw_stale_sibling_ok`)](Percolator/Verify/TypedMultiMarketOutageExit.lean#L846)
+  [Two-market exit (`multiMarket_withdraw_stale_sibling_ok`)](Percolator/Verify/TypedMultiMarketOutageExit.lean#L850)
 - The handler-level stale-oracle withdrawal spec takes the sibling market as a trailing account. The
   separate wind-down reachability theorem starts with a Dex and reaches `Op 14` on an empty market.
   [Stale-oracle withdrawal (`op7_withdraw_open_leg_stale_oracle`)](Percolator/Verify/TypedGeneralLiveness.lean#L808),
-  [wind-down reachability (`dex_to_windDown_reachable`)](Percolator/Verify/TypedWindDownTrace.lean#L1323)
+  [wind-down reachability (`dex_to_windDown_reachable`)](Percolator/Verify/TypedWindDownTrace.lean#L1339)
 - **Not proven:** a general theorem that every wind-down state admits an exit in `≤ activeLegs₀ + 4` transactions without margin-fit bounds. What exists is the witness family above and the composed genesis-to-exit theorem [`winddown_composed_exit_from_genesis_book`](Percolator/Verify/TypedWindDownGenesisFull.lean#L61) (which takes an initial single-state [`BookMarginFits`](Percolator/Verify/TypedWindDownDynProbe.lean#L51) premise). Exit assumes block inclusion.
 
 ### 6.5 Genesis and frozen rules
@@ -260,8 +260,8 @@ fields for its DEX. The trace preservation theorem also requires coverage of the
 | Component | Status | Boundary |
 |---|---|---|
 | Lean 4 kernel + build hygiene | `[propext, Classical.choice, Quot.sound]` | Enforced by `TypedHygieneCheck` over 47 non-empty namespaces (§2–3); the unused-existential check is a syntactic heuristic. |
-| `lean-svm` `343d639` | Pinned in Lake | Agave runtime/syscalls, SPL Token v1, and PDA derivation. |
-| `lean-svm build … --certify` | **12** `TypedCertified*` targets (11 production programs + `EvilMatcher`), plus `noop.so` (`13` ELFs total in [`scripts/build-and-test.sh`](scripts/build-and-test.sh)) | As implemented by the pinned `lean-svm`, checks lowering, optimization and refinement of each compiled program, and verifies the emitted ELF layout/bytes against the assembler's own output. `#105` wired [`TypedCertifiedElfBridge`](Percolator/Verify/TypedCertifiedElfBridge.lean), the 12 conditional `TypedCertified*` `ProgramMachine` refinement leaves, and [`TypedCertifiedElfNonVacuity`](Percolator/Verify/TypedCertifiedElfNonVacuity.lean); concrete `StrictElfArtifact`, `SourceCorrespondence`, `CursorScratchRuntimeObligations` / `AbiRuntimeObligations`, and canonical stack relocation remain parameterized and are tracked by `#169` and `lean-svm#73`. |
+| `lean-svm` `24dcb46` | Pinned in Lake | Agave runtime/syscalls, SPL Token v1, and PDA derivation. |
+| `lean-svm build … --certify` | **12** `TypedCertified*` targets (11 production programs + `EvilMatcher`), plus `noop.so` (`13` ELFs total in [`scripts/build-and-test.sh`](scripts/build-and-test.sh)) | As implemented by the pinned `lean-svm`, checks lowering, optimization and refinement of each compiled program, and verifies the emitted ELF layout/bytes against the assembler's own output. `#169` upgraded [`TypedCertifiedElfBridge`](Percolator/Verify/TypedCertifiedElfBridge.lean) and all 12 `TypedCertified*` `ProgramMachine` refinement leaves to environment-independent `CheckedArtifact` + `CheckedCursorRuntimeObligations` / `DirectRuntimeObligations` and `FullCursorReplayCertificate` / `FullReplayCertificate` (0 `Lean.Environment`, 0 `StrictElfArtifact`), plus zero-premise `.direct` and `.cursorScratch` (`stackAllocBytes = 16`) end-to-end ELF witnesses in [`TypedCertifiedElfNonVacuity`](Percolator/Verify/TypedCertifiedElfNonVacuity.lean). |
 | `TypedWorld` assumptions | Fields of the structure | Vault PDA is off-curve, derived from `[TAG_DEX_VAULT, dex, bump]`, seed-unique, and not an allowed inbound-CPI signer. Signature authenticity is modeled by the `allowedSigners` predicate (a field of `TypedWorld`), not derived. |
 | Companion CPI contracts | Hypotheses of Tier-C/D theorems | e.g. `CoreInsDepositCpiContract`, `LpTrace` are hypotheses. `CalleeHardening` is a **proven conclusion** (`calleeLinkFacts`), not a hypothesis. [`TypedProofBAndD.typed_proofD_calleeLinked_cash_floor`](Percolator/Verify/TypedProofBAndD.lean#L274) is a pure `LpPool`/`LpTrace` model result conjoined with `CalleeHardening`. `CalleeLink` notes: **b1–b3** — the legacy `calleeLinkedCpiHandler` passes `id` for the clock/rent/`isExecutable` sysvars; only the `Full` handler (`mkCalleeState`) copies them, and the policy/contract theorems are stated for the legacy handler; **b5** — `commitOneCpiAccount` copies owner, lamports, both length fields, and `info.dataLen.toNat` data bytes, not newly grown realloc bytes beyond the original `dataLen`. |
 | SPL quote mint | Deployment fact | Classic SPL Token v1. See the freeze-authority boundary below. |
@@ -337,19 +337,19 @@ Counts below are **definitions in the source tree**; this documentation pass did
 lake build Percolator.Verify.TypedHygieneCheck   # proofs and namespace audit only
 ```
 
-[t22-1]: Percolator/Verify/TypedSimpleSpecs.lean#L771
+[t22-1]: Percolator/Verify/TypedSimpleSpecs.lean#L776
   "TypedSimpleSpecs.handleInitDex_spec"
 
-[t22-2]: Percolator/Verify/TypedSimpleSpecs.lean#L881
+[t22-2]: Percolator/Verify/TypedSimpleSpecs.lean#L886
   "TypedSimpleSpecs.handleCreateMarket_spec"
 
 [t22-3]: Percolator/Verify/TypedSimpleSpecs.lean#L438
   "TypedSimpleSpecs.handleUpdateOracle_spec"
 
-[t22-4]: Percolator/Verify/TypedVaultSpecs.lean#L1199
+[t22-4]: Percolator/Verify/TypedVaultSpecs.lean#L1214
   "TypedVaultSpecs.handleDepositCollateral_spec"
 
-[t22-5]: Percolator/Verify/TypedVaultSpecs.lean#L1304
+[t22-5]: Percolator/Verify/TypedVaultSpecs.lean#L1319
   "TypedVaultSpecs.handleWithdrawCollateral_spec"
 
 [t22-6]: Percolator/Verify/TypedTradeAndLiqSpecs.lean#L183

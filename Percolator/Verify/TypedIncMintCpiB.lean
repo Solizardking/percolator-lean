@@ -39,7 +39,7 @@ theorem mirrorExecMintTo_ok {tokProg accs3Ptr mint dest auth amount signersPtr :
     (s0.readU64 (AccountView.dataPtr dest + 64)).toNat + amount.toNat < 2 ^ 64 ∧
     sPost.readU64 (AccountView.dataPtr mint + 36) = s0.readU64 (AccountView.dataPtr mint + 36) + amount ∧
     sPost.readU64 (AccountView.dataPtr dest + 64) = s0.readU64 (AccountView.dataPtr dest + 64) + amount ∧
-    (accCallerSigner s0 auth = false →
+    ((∀ a ∈ [mint, dest, auth], accKey s0 a = accKey s0 auth → accCallerSigner s0 a = false) →
       ∃ sPrep : SvmState,
         (∀ x, ¬ inSpanNat (sA.stackSp - 272) 272 x → sPrep.mem x = sA.mem x) ∧
         (∀ x, ACC_MEM_LO.toNat ≤ x.toNat → sPrep.mem x = s0.mem x) ∧
@@ -52,13 +52,34 @@ theorem mirrorExecMintTo_ok {tokProg accs3Ptr mint dest auth amount signersPtr :
   have hTokKeyA : accKey sA tokProg = splTokenProgId :=
     (pk_eq_abv (AccountView.keyPtr tokProg) (by omega) (by omega) hAbvA).trans hTokId
   obtain ⟨sPrep, proposedMem, hPrepOut, hPrepAbvA, _, _, hPrepCid, _, hPrepPriv, _, _, _, _,
-    hInvProg, hInvDP, hInvDL, hOp7, hAmt, hInvInfos, hProgSpl, hDefCall, hMemPost⟩ :=
+    hInvProg, hInvDP, hInvDL, hOp7, hAmt, hInvInfos,
+    ⟨_, hInvMLen, hMPtrNe0, hMetaRead0, hMetaRead1, hMetaRead2⟩, hProgSpl, hDefCall, hMemPost⟩ :=
     mirrorExecMintTo_prelude hHand hSpLo hSpHi hAcc0 hAcc1 hAcc2 hTokLo hTokNW hTokKeyA
       hMintLo (by omega) hDstLo (by omega) hAuthLo hAuthNW hOk
   have hPrepAbv : ∀ x, ACC_MEM_LO.toNat ≤ x.toNat → sPrep.mem x = s0.mem x :=
     fun x hx => (hPrepAbvA x hx).trans (hAbvA x hx)
-  obtain ⟨hW0, hW1, hS2, hOm, hOd, hSm, hSd, hMi, hMa, hAu, hDi, hDm, hSupNo, hDstNo, hPropEq⟩ :=
-    defaultCpi_mintTo_elim hProgSpl hInvDL (hInvDP ▸ hOp7) (hInvDP ▸ hAmt) hInvInfos hDefCall
+  obtain ⟨iDst', iAuth', hDstOr, hAuthOr, _, hAuthKey, hResolved⟩ :=
+    resolveDefaultCpiInfos_metas3_any sPrep.mem _ _ _ _ hInvInfos hInvMLen hMPtrNe0
+      (by
+        rw [hMetaRead0]
+        exact memEq32_self sPrep.mem _)
+      (by
+        rw [hMetaRead1]
+        exact memEq32_self sPrep.mem _)
+      (by
+        rw [hMetaRead2]
+        exact memEq32_self sPrep.mem _)
+  obtain ⟨hW0, hW1, hS2, hOm, hOd, hSm, hSd, hMi, hMa, hAu', hDi, hDm, hSupNo, hDstNo, hPropEq⟩ :=
+    defaultCpi_mintTo_elim hProgSpl hInvDL (hInvDP ▸ hOp7) (hInvDP ▸ hAmt) hResolved hDefCall
+  have hDstEqInfo : iDst' = tcInfo sA (sA.stackSp - 272 + 144) dest := by
+    rcases hDstOr with hEq | hEq
+    · rw [hEq] at hSd
+      rw [hSm] at hSd
+      cases hSd
+    · exact hEq
+  subst hDstEqInfo
+  have hAu : memEq32 sPrep.mem (AccountView.dataPtr mint + 4) (AccountView.keyPtr auth) = true :=
+    memEq32_trans sPrep.mem _ iAuth'.keyPtr _ hAu' hAuthKey
   have hPDm := dataPtr_toNat_of_lt (a := mint) (by omega)
   have hPDd := dataPtr_toNat_of_lt (a := dest) (by omega)
   have h8 : (8 : UInt64).toNat = 8 := rfl
@@ -237,14 +258,36 @@ theorem mirrorExecMintTo_ok {tokProg accs3Ptr mint dest auth amount signersPtr :
     exact (pk_eq_abv _ (by omega) (by omega) hPrepAbv).symm.trans
       (hDm'.trans (pk_eq_abv _ (by omega) (by omega) hPrepAbv))
   · intro hNS
-    have hNS' : (cpiCallerPrivileges sPrep.callerSlotPrivileges sPrep.mem
-        (tcInfo sA (sA.stackSp - 272 + 200) auth)).1 = false := by
-      rw [hPrepPriv, hPriv, cpiCallerPrivileges_eq_accCaller (s0 := s0) (sPrep := sPrep) (acc := auth)
-        (info := tcInfo sA (sA.stackSp - 272 + 200) auth) rfl rfl hAuthLo (by omega) hPrepAbv]
-      exact hNS
-    have hSigned := signedBySeeds_of_cpi_nonSigner hNS' hS2
-    rw [hPrepCid, hCid] at hSigned
-    exact ⟨sPrep, hPrepOut, hPrepAbv, hSigned⟩
+    have checkAuth : ∀ (acc : AccountView) (p : Ptr),
+        acc ∈ [mint, dest, auth] → ACC_MEM_LO.toNat ≤ acc.toNat → acc.toNat + 88 < 2 ^ 64 →
+        iAuth' = tcInfo sA p acc →
+        ∃ sPrep : SvmState,
+          (∀ x, ¬ inSpanNat (sA.stackSp - 272) 272 x → sPrep.mem x = sA.mem x) ∧
+          (∀ x, ACC_MEM_LO.toNat ≤ x.toNat → sPrep.mem x = s0.mem x) ∧
+          cpiSignedBySeeds sPrep.mem s0.callerProgramId (AccountView.keyPtr auth) signersPtr 1 = true := by
+      intro acc p hAccMem hAccLo hAccNW hEqInfo
+      subst hEqInfo
+      obtain ⟨hKAcc, -, -⟩ := acc_hdr_ptrs hAccNW
+      have hKeyEq : accKey s0 acc = accKey s0 auth := by
+        have hEqPub := (memEq32_iff_readPubkey sPrep _ _).mp hAuthKey
+        change readPubkey sPrep (AccountView.keyPtr acc) = readPubkey sPrep (AccountView.keyPtr auth) at hEqPub
+        exact (pk_eq_abv _ (by omega) (by omega) hPrepAbv).symm.trans
+          (hEqPub.trans (pk_eq_abv _ (by omega) (by omega) hPrepAbv))
+      have hNS' : (cpiCallerPrivileges sPrep.callerSlotPrivileges sPrep.mem
+          (tcInfo sA p acc)).1 = false := by
+        rw [hPrepPriv, hPriv, cpiCallerPrivileges_eq_accCaller (s0 := s0) (sPrep := sPrep) (acc := acc)
+          (info := tcInfo sA p acc) rfl rfl hAccLo (by omega) hPrepAbv]
+        exact hNS acc hAccMem hKeyEq
+      have hSigned := signedBySeeds_of_cpi_nonSigner hNS' hS2
+      change cpiSignedBySeeds sPrep.mem sPrep.callerProgramId (AccountView.keyPtr acc) _ _ = true at hSigned
+      rw [hPrepCid, hCid,
+        cpiSignedBySeeds_congr_keyPtr sPrep.mem s0.callerProgramId
+          (AccountView.keyPtr acc) (AccountView.keyPtr auth) _ _ hAuthKey] at hSigned
+      exact ⟨sPrep, hPrepOut, hPrepAbv, hSigned⟩
+    rcases hAuthOr with hEq | hEq | hEq
+    · exact checkAuth mint (sA.stackSp - 272 + 88) (by simp) hMintLo (by omega) hEq
+    · exact checkAuth dest (sA.stackSp - 272 + 144) (by simp) hDstLo (by omega) hEq
+    · exact checkAuth auth (sA.stackSp - 272 + 200) (by simp) hAuthLo (by omega) hEq
 
 end Percolator.Verify.TypedIncMintCpiB
 

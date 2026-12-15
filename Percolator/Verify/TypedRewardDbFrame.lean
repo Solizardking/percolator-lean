@@ -182,14 +182,14 @@ abbrev Split (L : RewardDbLayout) (e r : Pubkey) (b f : Rows) (p q : List Pubkey
 
 theorem burnInv {m v : UInt64 → UInt8} {i : CpiInvocation} {x y z : CpiAccountInfo}
     (spl : isSplTokenV1Inv m i) (len : i.dataLen = 9) (op : m i.dataPtr = 8)
-    (infos : i.infos = [x, y, z]) (nd : memReadU32 m (x.dataPtr + 72) = 0)
+    (resolved : resolveDefaultCpiInfos m i = some [x, y, z]) (nd : memReadU32 m (x.dataPtr + 72) = 0)
     (ok : defaultCpiHandler m i = (0, v)) :
     memEq32 m y.ownerPtr i.progKeyPtr = true ∧ y.dataLen = 82 ∧ x.dataLen = 165 ∧
     v = settlementBurnMem m x y (memReadU64 m (i.dataPtr + 1)) := by
   obtain ⟨h0, h1, h2, h3⟩ := spl
   unfold defaultCpiHandler at ok
   simp [h0, h1, h2, h3, CPI.TOKEN_PROG_W0, CPI.TOKEN_PROG_W1, CPI.TOKEN_PROG_W2,
-    CPI.TOKEN_PROG_W3, op, len, infos, nd] at ok
+    CPI.TOKEN_PROG_W3, op, len, resolved, nd] at ok
   split at ok
   · cases ok
   rename_i good
@@ -209,8 +209,13 @@ theorem no2022 {s : SvmState} {i : CpiInvocation} {v : UInt64 → UInt8}
   have h2 : memReadU64 s.mem (i.progKeyPtr + 16) = CPI.TOKEN_2022_W2 := congrArg Pubkey.w2 id
   have h3 : memReadU64 s.mem (i.progKeyPtr + 24) = CPI.TOKEN_2022_W3 := congrArg Pubkey.w3 id
   unfold defaultCpiHandler at ok
-  simp [h0, h1, h2, h3, CPI.TOKEN_2022_W0, CPI.TOKEN_2022_W1, CPI.TOKEN_2022_W2,
-    CPI.TOKEN_2022_W3] at ok
+  cases hRes : resolveDefaultCpiInfos s.mem i with
+  | none =>
+    rw [hRes] at ok
+    cases ok
+  | some resolved =>
+    simp [hRes, h0, h1, h2, h3, CPI.TOKEN_2022_W0, CPI.TOKEN_2022_W1, CPI.TOKEN_2022_W2,
+      CPI.TOKEN_2022_W3] at ok
 
 theorem srcNeQuote {a k bidder : Pubkey} {L : RewardDbLayout} {c : AccountDb} {t : RewardDbTxn}
     (h : CompleteRewardDbInv a L c) (us : a ∉ t.signers) (sig : bidder ∈ t.signers)

@@ -50,10 +50,10 @@ theorem alloc_frame {progId : Pubkey} {system pool : AccountView}
   obtain ⟨⟨⟩, s6, h6, run⟩ := (bind_ok_iff ..).mp run
   obtain ⟨⟨⟩, s7, h7, run⟩ := (bind_ok_iff ..).mp run
   obtain ⟨⟨⟩, s8, h8, run⟩ := (bind_ok_iff ..).mp run
-  obtain ⟨sp5, hc5, _, _, _, _, _, fr5⟩ := writeMeta_ok_spec _ _ _ _ _ _ (by svm_frame_arith) h5
+  obtain ⟨sp5, hc5, _, _, mk5, _, _, fr5⟩ := writeMeta_ok_spec _ _ _ _ _ _ (by svm_frame_arith) h5
   obtain ⟨sp6, hc6, _, _, _, _, _, _, _, _, _, fr6⟩ :=
     writeAccountInfo_ok_spec _ _ _ _ (by svm_frame_arith) h6
-  obtain ⟨sp7, hc7, _, _, pk7, _, _, dp7, dl7, fr7⟩ :=
+  obtain ⟨sp7, hc7, _, _, pk7, mt7, ml7, dp7, dl7, fr7⟩ :=
     writeInstruction_ok_spec _ _ _ _ _ _ _ _ (by svm_frame_arith) h7
   have fr5' : memEqOutside s5.mem s₄.mem (inSpanNat (buf + 40) 10) := fr5
   have fr6' : memEqOutside s6.mem s5.mem (inSpanNat (buf + 56) 51) := fr6
@@ -78,6 +78,24 @@ theorem alloc_frame {progId : Pubkey} {system pool : AccountView}
     s8.callerProgramId s8.txDataAllocated s8.callerSlotPrivileges
   have prog : inv.progKeyPtr = system.keyPtr :=
     (show s8.readU64 buf = s7.readU64 buf by svm_frame_close).trans pk7
+  have metasPtrEq : inv.metasPtr = buf + 40 :=
+    (show s8.readU64 (buf + 8) = s7.readU64 (buf + 8) by svm_frame_close).trans mt7
+  have metasLenEq : inv.metasLen = 1 :=
+    (show s8.readU64 (buf + 16) = s7.readU64 (buf + 16) by svm_frame_close).trans ml7
+  have metasPtrNz : inv.metasPtr ≠ 0 := by
+    rw [metasPtrEq]
+    intro h0
+    have h40 : (buf + 40).toNat = buf.toNat + 40 := by svm_frame_arith
+    have h0n := congrArg UInt64.toNat h0
+    have hz : (0 : UInt64).toNat = 0 := rfl
+    omega
+  have metaKey0 : memReadU64 s8.mem inv.metasPtr = (expectedCpiInfo s (buf + 56) pool).keyPtr := by
+    rw [metasPtrEq, memReadU64_eq_readU64]
+    exact (show s8.readU64 (buf + 40) = s5.readU64 (buf + 40) by svm_frame_close).trans mk5
+  have resolved1 : resolveDefaultCpiInfos s8.mem inv = some [expectedCpiInfo s (buf + 56) pool] :=
+    resolveDefaultCpiInfos_metas1 s8.mem inv _ [] infos metasLenEq metasPtrNz
+      (by rw [metaKey0]
+          exact memEq32_self _ _)
   have dataPtr : inv.dataPtr = buf + 112 :=
     (show s8.readU64 (buf + 24) = s7.readU64 (buf + 24) by svm_frame_close).trans dp7
   have dataLen : inv.dataLen = 12 :=
@@ -106,7 +124,7 @@ theorem alloc_frame {progId : Pubkey} {system pool : AccountView}
     (by
       rw [dataLen]
       decide)
-    op infos
+    op resolved1
     (by
       change (buf + 56 + 16).toNat + 8 ≤ 2 ^ 64
       svm_frame_arith)
@@ -168,10 +186,10 @@ theorem assign_frame {progId : Pubkey} {system pool : AccountView}
   obtain ⟨⟨⟩, s6, h6, run⟩ := (bind_ok_iff ..).mp run
   obtain ⟨⟨⟩, s7, h7, run⟩ := (bind_ok_iff ..).mp run
   obtain ⟨⟨⟩, s8, h8, run⟩ := (bind_ok_iff ..).mp run
-  obtain ⟨sp5, hc5, _, _, _, _, _, fr5⟩ := writeMeta_ok_spec _ _ _ _ _ _ (by svm_frame_arith) h5
+  obtain ⟨sp5, hc5, _, _, mk5, _, _, fr5⟩ := writeMeta_ok_spec _ _ _ _ _ _ (by svm_frame_arith) h5
   obtain ⟨sp6, hc6, _, _, _, _, _, _, _, _, _, fr6⟩ :=
     writeAccountInfo_ok_spec _ _ _ _ (by svm_frame_arith) h6
-  obtain ⟨sp7, hc7, _, _, pk7, _, _, dp7, dl7, fr7⟩ :=
+  obtain ⟨sp7, hc7, _, _, pk7, mt7, ml7, dp7, dl7, fr7⟩ :=
     writeInstruction_ok_spec _ _ _ _ _ _ _ _ (by svm_frame_arith) h7
   have fr5' : memEqOutside s5.mem s₄.mem (inSpanNat (buf + 40) 10) := fr5
   have fr6' : memEqOutside s6.mem s5.mem (inSpanNat (buf + 56) 51) := fr6
@@ -196,6 +214,24 @@ theorem assign_frame {progId : Pubkey} {system pool : AccountView}
     s8.callerProgramId s8.txDataAllocated s8.callerSlotPrivileges
   have prog : inv.progKeyPtr = system.keyPtr :=
     (show s8.readU64 buf = s7.readU64 buf by svm_frame_close).trans pk7
+  have metasPtrEq : inv.metasPtr = buf + 40 :=
+    (show s8.readU64 (buf + 8) = s7.readU64 (buf + 8) by svm_frame_close).trans mt7
+  have metasLenEq : inv.metasLen = 1 :=
+    (show s8.readU64 (buf + 16) = s7.readU64 (buf + 16) by svm_frame_close).trans ml7
+  have metasPtrNz : inv.metasPtr ≠ 0 := by
+    rw [metasPtrEq]
+    intro h0
+    have h40 : (buf + 40).toNat = buf.toNat + 40 := by svm_frame_arith
+    have h0n := congrArg UInt64.toNat h0
+    have hz : (0 : UInt64).toNat = 0 := rfl
+    omega
+  have metaKey0 : memReadU64 s8.mem inv.metasPtr = (expectedCpiInfo s (buf + 56) pool).keyPtr := by
+    rw [metasPtrEq, memReadU64_eq_readU64]
+    exact (show s8.readU64 (buf + 40) = s5.readU64 (buf + 40) by svm_frame_close).trans mk5
+  have resolved1 : resolveDefaultCpiInfos s8.mem inv = some [expectedCpiInfo s (buf + 56) pool] :=
+    resolveDefaultCpiInfos_metas1 s8.mem inv _ [] infos metasLenEq metasPtrNz
+      (by rw [metaKey0]
+          exact memEq32_self _ _)
   have dataPtr : inv.dataPtr = buf + 112 :=
     (show s8.readU64 (buf + 24) = s7.readU64 (buf + 24) by svm_frame_close).trans dp7
   have dataLen : inv.dataLen = 36 :=
@@ -220,7 +256,7 @@ theorem assign_frame {progId : Pubkey} {system pool : AccountView}
     (by
       rw [dataLen]
       decide)
-    op infos canonical
+    op resolved1 canonical
   have proposalFrame : memEqOutside proposed s8.mem (inSpanNat pool.ownerPtr 32) := by
     rcases assigned with same | changed
     · rw [same.2]

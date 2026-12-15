@@ -14,7 +14,8 @@ def SplMintToFootprint (mint dest : AccountView) (x : UInt64) : Prop :=
 theorem defaultCpi_mintTo_elim {mem : UInt64 → UInt8} {inv : CpiInvocation}
     {iMint iDst iAuth : CpiAccountInfo} {amt : UInt64} {proposedMem : UInt64 → UInt8}
     (hSpl : isSplTokenV1Inv mem inv) (hLen : inv.dataLen = 9) (hOp : mem inv.dataPtr = 7)
-    (hAmt : memReadU64 mem (inv.dataPtr + 1) = amt) (hInfos : inv.infos = [iMint, iDst, iAuth])
+    (hAmt : memReadU64 mem (inv.dataPtr + 1) = amt)
+    (hResolved : resolveDefaultCpiInfos mem inv = some [iMint, iDst, iAuth])
     (hOk : defaultCpiHandler mem inv = (0, proposedMem)) :
     cpiCalleeIsWritable mem inv 0 iMint = true ∧ cpiCalleeIsWritable mem inv 1 iDst = true ∧
     cpiCalleeIsSigner mem inv 2 iAuth = true ∧ memEq32 mem iMint.ownerPtr inv.progKeyPtr = true ∧
@@ -39,10 +40,10 @@ theorem defaultCpi_mintTo_elim {mem : UInt64 → UInt8} {inv : CpiInvocation}
     rw [hw0, hw1, hw2, hw3]
     decide
   unfold defaultCpiHandler at hOk
-  simp only [hNotSys, hIsTok, Bool.false_eq_true, ↓reduceIte, hLen,
+  simp only [hResolved, hNotSys, hIsTok, Bool.false_eq_true, ↓reduceIte, hLen,
     show ¬ ((9 : UInt64) < 1) by decide, hOp,
     show ((7 : UInt8) == 3) = false by decide, show ((7 : UInt8) == 12) = false by decide,
-    show ((7 : UInt8) == 7) = true by decide, show ¬ ((9 : UInt64) < 9) by decide, hInfos, hAmt] at hOk
+    show ((7 : UInt8) == 7) = true by decide, show ¬ ((9 : UInt64) < 9) by decide, hAmt] at hOk
   split at hOk
   · cases hOk
   · rename_i hChk
@@ -63,6 +64,77 @@ theorem defaultCpi_mintTo_elim {mem : UInt64 → UInt8} {inv : CpiInvocation}
           omega
       exact ⟨hW0, hW1, hS2, hOm, hOd, hSm, hSd, hMi, hMa, hAu, hDi, hDm,
         hNoOv _ _ hOv.1, hNoOv _ _ hOv.2, rfl⟩
+
+theorem cpiSignedBySeeds_congr_keyPtr (mem : UInt64 → UInt8) (progId : List UInt8)
+    (k1 k2 seedsPtr seedsLen : UInt64) (hEq : memEq32 mem k1 k2 = true) :
+    cpiSignedBySeeds mem progId k1 seedsPtr seedsLen =
+      cpiSignedBySeeds mem progId k2 seedsPtr seedsLen := by
+  have hBytes : memReadBytes mem k1 32 = memReadBytes mem k2 32 := by
+    have hPub : readPubkey { SvmState.empty with mem := mem } k1 =
+        readPubkey { SvmState.empty with mem := mem } k2 :=
+      (memEq32_iff_readPubkey { SvmState.empty with mem := mem } k1 k2).mp hEq
+    rw [memReadBytes_32_eq_pubkeyToBytes_mem, memReadBytes_32_eq_pubkeyToBytes_mem]
+    exact congrArg pubkeyToBytes hPub
+  unfold cpiSignedBySeeds
+  split
+  · rfl
+  · generalize seedsLen.toNat = n
+    generalize seedsPtr = p
+    induction n generalizing p with
+    | zero => rfl
+    | succ k ih =>
+      unfold cpiSignedBySeedsLoop
+      simp only [hBytes, ih]
+
+theorem resolveDefaultCpiInfos_metas3_any (mem : UInt64 → UInt8) (inv : CpiInvocation)
+    (a b c : CpiAccountInfo)
+    (hInfos : inv.infos = [a, b, c]) (hMLen : inv.metasLen = 3) (hMPtr : inv.metasPtr ≠ 0)
+    (hM0 : memEq32 mem a.keyPtr (memReadU64 mem inv.metasPtr) = true)
+    (hM1 : memEq32 mem b.keyPtr (memReadU64 mem (inv.metasPtr + 16)) = true)
+    (hM2 : memEq32 mem c.keyPtr (memReadU64 mem (inv.metasPtr + 16 + 16)) = true) :
+    ∃ b' c', (b' = a ∨ b' = b) ∧ (c' = a ∨ c' = b ∨ c' = c) ∧
+      memEq32 mem b'.keyPtr b.keyPtr = true ∧
+      memEq32 mem c'.keyPtr c.keyPtr = true ∧
+      resolveDefaultCpiInfos mem inv = some [a, b', c'] := by
+  unfold resolveDefaultCpiInfos
+  have hCond : ((inv.metasLen != 0 && inv.metasPtr == 0) || inv.metasLen > 255) = false := by
+    simp [hMLen, hMPtr]
+  have h3 : (3 : UInt64).toNat = 3 := rfl
+  rw [hCond, hMLen, h3, hInfos]
+  simp only [Bool.false_eq_true, ↓reduceIte, decodeCpiMetas, resolveCpiMetaInfos, List.find?_cons, hM0]
+  cases ha1 : memEq32 mem a.keyPtr (memReadU64 mem (inv.metasPtr + 16)) with
+  | true =>
+    have hbEq : memEq32 mem a.keyPtr b.keyPtr = true :=
+      memEq32_trans mem a.keyPtr _ b.keyPtr ha1 (memEq32_symm mem b.keyPtr _ hM1)
+    cases ha2 : memEq32 mem a.keyPtr (memReadU64 mem (inv.metasPtr + 16 + 16)) with
+    | true =>
+      refine ⟨a, a, Or.inl rfl, Or.inl rfl, hbEq,
+        memEq32_trans mem a.keyPtr _ c.keyPtr ha2 (memEq32_symm mem c.keyPtr _ hM2), ?_⟩
+      simp
+    | false =>
+      cases hb2 : memEq32 mem b.keyPtr (memReadU64 mem (inv.metasPtr + 16 + 16)) with
+      | true =>
+        refine ⟨a, b, Or.inl rfl, Or.inr (Or.inl rfl), hbEq,
+          memEq32_trans mem b.keyPtr _ c.keyPtr hb2 (memEq32_symm mem c.keyPtr _ hM2), ?_⟩
+        simp
+      | false =>
+        refine ⟨a, c, Or.inl rfl, Or.inr (Or.inr rfl), hbEq, memEq32_self mem c.keyPtr, ?_⟩
+        simp [hM2]
+  | false =>
+    cases ha2 : memEq32 mem a.keyPtr (memReadU64 mem (inv.metasPtr + 16 + 16)) with
+    | true =>
+      refine ⟨b, a, Or.inr rfl, Or.inl rfl, memEq32_self mem b.keyPtr,
+        memEq32_trans mem a.keyPtr _ c.keyPtr ha2 (memEq32_symm mem c.keyPtr _ hM2), ?_⟩
+      simp [hM1]
+    | false =>
+      cases hb2 : memEq32 mem b.keyPtr (memReadU64 mem (inv.metasPtr + 16 + 16)) with
+      | true =>
+        refine ⟨b, b, Or.inr rfl, Or.inr (Or.inl rfl), memEq32_self mem b.keyPtr,
+          memEq32_trans mem b.keyPtr _ c.keyPtr hb2 (memEq32_symm mem c.keyPtr _ hM2), ?_⟩
+        simp [hM1]
+      | false =>
+        refine ⟨b, c, Or.inr rfl, Or.inr (Or.inr rfl), memEq32_self mem b.keyPtr, memEq32_self mem c.keyPtr, ?_⟩
+        simp [hM1, hM2]
 
 theorem acc_hdr_ptrs {a : AccountView} (hNW : a.toNat + 88 < 2 ^ 64) :
     (AccountView.keyPtr a).toNat = a.toNat + 8 ∧

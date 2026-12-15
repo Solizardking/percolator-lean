@@ -162,9 +162,21 @@ theorem ins_dep_cpi_bundle {p : Pool} {c : Chain}
   have uEnv : CpiAgaveStrict p.program u.cpiHandler := by
     rw [wire.handler]
     exact P.wrEnv
+  have mintNot82 := resolveDefaultCpiInfos_ins_market_size P.b (iDex := 3) (iMkt := 4)
+    (by decide) (P.nd 3) (P.nd 4) wire P.wrRoom.2 (headers 3 (P.nd 3)) (headers 4 (P.nd 4))
+    (e0 := (1, 0)) (e1 := (1, 0))
+    (eTail := [(P.a.owner, 0, 1), (P.a.token, 1, 0), (P.a.mint, 0, 0),
+      (P.a.vault, 1, 0), (P.a.tokenProgram, 0, 0)])
+    (vTail := [P.a.owner, P.a.token, P.a.mint, P.a.vault, P.a.tokenProgram])
+    (by
+      simp only [withdrawEntries, P.edex, P.emarket]
+      rfl)
+    (by
+      simp only [P.edex, P.emarket]
+      rfl) (P.emarket ▸ mktSize)
   obtain ⟨poolRb, poolUnch, recRb, recUnch, otherRec, otherPool⟩ :=
     ins_liq_cpi_same_slot_frame (p := p) P.b P.nd wire signed cpiFrame P.wrRoom.2 headers mapped
-      progWin direct uEnv wire.dataLen opOr wire.infos mktSize
+      progWin direct uEnv wire.dataLen opOr mintNot82
       (ins_deposit_pre_commit_frame (P.nd 0) (P.nd 1) P.poolSize recFits P.initialMem P.totalFrame)
       outside (writable 0 P.poolWritable) (writable 1 P.recWritable) P.poolOwner P.recOwner hk
   exact ⟨⟨P.b, P.nd, P.initial, P.priced, P.initialized, P.written, P.final, P.initialMem,

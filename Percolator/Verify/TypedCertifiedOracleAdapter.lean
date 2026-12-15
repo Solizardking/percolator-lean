@@ -2,9 +2,11 @@ import Percolator.Verify.TypedCertifiedElfBridge
 import Percolator.Verify.TypedOracleAdapterSpecs
 
 /-!
-Certified-ELF composition leaf for `Percolator.OracleAdapter` (Issue #105).
-Composes `TypedCertifiedElfBridge` with `OracleAdapter.entrypoint` / `OracleAdapter.dispatch`
-security theorems, unknown-opcode rejection, and `Chain` commit lifting.
+Certified-ELF composition leaf for `Percolator.OracleAdapter` (Issues #105, #169).
+Composes environment-independent `CheckedArtifact` + `CheckedCursorRuntimeObligations` and
+`FullCursorReplayCertificate` (`TypedCertifiedElfBridge`) with `OracleAdapter.entrypoint` /
+`OracleAdapter.dispatch` security theorems, unknown-opcode rejection, and `Chain` commit lifting.
+Zero `Lean.Environment`, zero `StrictElfArtifact`.
 -/
 set_option autoImplicit false
 namespace Percolator.Verify.TypedCertifiedOracleAdapter
@@ -30,13 +32,13 @@ theorem dispatch_eq_of_opcode {op : UInt8} {input : Ptr} {s : SvmState}
   simp only [bind_ok hP, bind_ok hR, bind_ok hL]
 
 /-- Headline certified-ELF crank security theorem for `OracleAdapter.entrypoint` (Op 1). -/
-theorem certified_oracleAdapter_crank_sound {env opts}
-    (art : StrictElfArtifact env ``OracleAdapter.entrypoint opts expectedElfSize expectedSha256Hex)
+theorem certified_oracleAdapter_crank_sound
+    (art : CheckedArtifact expectedElfSize expectedSha256Hex)
     {lowerPriv : Input → Ptr → Prop} {x : Input} {s post : SvmState}
-    (obs : CursorScratchRuntimeObligations art OracleAdapter.dispatch lowerPriv x s)
+    (obs : CheckedCursorRuntimeObligations art OracleAdapter.dispatch lowerPriv x s)
     (hOp : OpcodeInput 1 x.ptr s)
     (hEntry : OracleAdapter.entrypoint x.ptr s = (0, post)) :
-    CertifiedMachineOutcome art x 0 post ∧
+    CheckedCursorMachineOutcome art x 0 post ∧
       ∃ n adp ix progId mkt feed orac perc aData curSlot curTs s1 feedType flags,
         Input.parseIxOnly x.ptr s = .ok (n, adp, ix, progId) s ∧ nextCursor adp s = .ok mkt s ∧
         nextCursor mkt s = .ok feed s ∧ nextCursor feed s = .ok orac s ∧
@@ -51,17 +53,17 @@ theorem certified_oracleAdapter_crank_sound {env opts}
   have hDisp := entry_ok_iff.mp hEntry
   have hRun : handleCrank x.ptr s = .ok () post := by
     simpa [dispatch_eq_of_opcode hOp] using hDisp
-  exact ⟨certified_elf_refines_dispatch_ok art obs hDisp,
+  exact ⟨checked_cursor_refines_dispatch_ok art obs hDisp,
     oracleAdapter_crank_respects_pin_and_auth x.ptr s post hRun⟩
 
 /-- Headline certified-ELF init security theorem for `OracleAdapter.entrypoint` (Op 0). -/
-theorem certified_oracleAdapter_init_sound {env opts}
-    (art : StrictElfArtifact env ``OracleAdapter.entrypoint opts expectedElfSize expectedSha256Hex)
+theorem certified_oracleAdapter_init_sound
+    (art : CheckedArtifact expectedElfSize expectedSha256Hex)
     {lowerPriv : Input → Ptr → Prop} {x : Input} {s post : SvmState}
-    (obs : CursorScratchRuntimeObligations art OracleAdapter.dispatch lowerPriv x s)
+    (obs : CheckedCursorRuntimeObligations art OracleAdapter.dispatch lowerPriv x s)
     (hOp : OpcodeInput 0 x.ptr s)
     (hEntry : OracleAdapter.entrypoint x.ptr s = (0, post)) :
-    CertifiedMachineOutcome art x 0 post ∧
+    CheckedCursorMachineOutcome art x 0 post ∧
       ∃ (n : UInt64) (adp : AccountView) (ix : LeanSVM.ByteSlice) (progId : Ptr)
         (admin perc mkt : AccountView) (aData : Ptr) (feedType : UInt8),
         Input.parseIxOnly x.ptr s = .ok (n, adp, ix, progId) s ∧ nextCursor adp s = .ok admin s ∧
@@ -82,34 +84,62 @@ theorem certified_oracleAdapter_init_sound {env opts}
   have hDisp := entry_ok_iff.mp hEntry
   have hRun : handleInitAdapter x.ptr s = .ok () post := by
     simpa [dispatch_eq_of_opcode hOp] using hDisp
-  exact ⟨certified_elf_refines_dispatch_ok art obs hDisp,
+  exact ⟨checked_cursor_refines_dispatch_ok art obs hDisp,
     oracleAdapter_init_pins_feed_and_market x.ptr s post hRun⟩
 
 /-- Unknown opcodes (`op ∉ {0, 1}`) halt with `PErr.invalidInstruction` (`≠ 0`) on the ELF. -/
-theorem certified_oracleAdapter_unknown_opcode_rejects {env opts}
-    (art : StrictElfArtifact env ``OracleAdapter.entrypoint opts expectedElfSize expectedSha256Hex)
+theorem certified_oracleAdapter_unknown_opcode_rejects
+    (art : CheckedArtifact expectedElfSize expectedSha256Hex)
     {lowerPriv : Input → Ptr → Prop} {op : UInt8} {x : Input} {s : SvmState}
-    (obs : CursorScratchRuntimeObligations art OracleAdapter.dispatch lowerPriv x s)
+    (obs : CheckedCursorRuntimeObligations art OracleAdapter.dispatch lowerPriv x s)
     (hOp : OpcodeInput op x.ptr s) (hNe0 : op ≠ 0) (hNe1 : op ≠ 1) :
-    CertifiedMachineOutcome art x PErr.invalidInstruction s ∧ PErr.invalidInstruction ≠ 0 := by
+    CheckedCursorMachineOutcome art x PErr.invalidInstruction s ∧ PErr.invalidInstruction ≠ 0 := by
   have hErr : OracleAdapter.dispatch x.ptr s = .err PErr.invalidInstruction s := by
     rw [dispatch_eq_of_opcode hOp]
     simp [hNe0, hNe1, SolanaM.fail]
-  exact certified_elf_refines_err_nonzero art obs hErr (by decide)
+  exact checked_cursor_refines_err_nonzero art obs hErr (by decide)
 
 /-- Persistent `Chain` commit lift for any succeeding `OracleAdapter.dispatch` transaction. -/
-theorem certified_oracleAdapter_chain_txn_commit {env opts}
-    (art : StrictElfArtifact env ``OracleAdapter.entrypoint opts expectedElfSize expectedSha256Hex)
+theorem certified_oracleAdapter_chain_txn_commit
+    (art : CheckedArtifact expectedElfSize expectedSha256Hex)
     {lowerPriv : Input → Ptr → Prop} {c : Chain} {progId : Pubkey} {metas : List TxAccMeta}
     {signers : List Pubkey} {ix : ByteArray} {cpi : VerifyCpiHandler} {initSp : UInt64}
     {x : Input} {post : SvmState} (hPtr : x.ptr = ACC_MEM_LO)
-    (obs : CursorScratchRuntimeObligations art OracleAdapter.dispatch lowerPriv x
+    (obs : CheckedCursorRuntimeObligations art OracleAdapter.dispatch lowerPriv x
       (serializeTxWithCpiSp c metas signers ix progId cpi initSp))
     (hOk : OracleAdapter.dispatch ACC_MEM_LO
       (serializeTxWithCpiSp c metas signers ix progId cpi initSp) = .ok () post)
     (hFit : CommitSlotsInAccMem c metas signers post) :
-    CertifiedChainCommitOutcome art c progId OracleAdapter.dispatch metas signers ix cpi initSp x :=
-  lift_chain_txn_to_certified_elf art hPtr obs hOk hFit
+    CheckedChainCommitOutcome art c progId OracleAdapter.dispatch metas signers ix cpi initSp x :=
+  lift_chain_txn_cursor_to_checked_elf art hPtr obs hOk hFit
+
+/-- Full replay-certificate `Chain` commit lift for `OracleAdapter.dispatch` directly from
+    `FullCursorReplayCertificate` + `SourceCorrespondenceOn RuntimeInputContract`
+    (zero `Lean.Environment`, zero `StrictElfArtifact`, zero manual `RuntimeAdmissibility`). -/
+theorem certified_oracleAdapter_full_cursor_replay_chain_commit
+    (cert : FullCursorReplayCertificate)
+    (hSz : cert.expectedSize = expectedElfSize) (hHex : cert.expectedSha256Hex = expectedSha256Hex)
+    (hSource : SourceCorrespondenceOn RuntimeInputContract
+      OracleAdapter.dispatch cert.lowerReplay.monoProg cert.lowerReplay.rodata)
+    {c : Chain} {progId : Pubkey} {metas : List TxAccMeta} {signers : List Pubkey}
+    {ix : ByteArray} {cpi : VerifyCpiHandler} {x : Input} {post : SvmState}
+    (hIn : CursorRuntimeInput cert x
+      (serializeTxWithCpiSp c metas signers ix progId cpi sbpfInitStackSp))
+    (hSrc : CursorSourceObligations cert.cursorBundle cert.lowerReplay.ctx (abiObservationInput x))
+    (hOk : OracleAdapter.dispatch ACC_MEM_LO
+      (serializeTxWithCpiSp c metas signers ix progId cpi sbpfInitStackSp) = .ok () post)
+    (hFit : CommitSlotsInAccMem c metas signers post) :
+    ∃ (a : LoadedArtifact) (z : Output),
+      CheckedElfExec cert.toCheckedArtifact x a z ∧
+      a.elfBytes.size = expectedElfSize ∧ a.sha256Hex = expectedSha256Hex ∧
+      commitTx c metas signers (machineSvmState z) =
+        executeChainTxnWithCpiSp c progId OracleAdapter.dispatch metas signers ix cpi
+          sbpfInitStackSp := by
+  obtain ⟨a, z, hBytes, hSzE, hSha, hBind, hHalts, hRc, hCommit, hNoTrap, hDet⟩ :=
+    fullCursorReplay_chain_step cert c progId OracleAdapter.dispatch hSource hIn hSrc hOk hFit
+  exact ⟨a, z, ⟨hBytes, hSzE, hSha, hBind, hHalts, hRc, hNoTrap, hDet⟩,
+    hSzE.trans hSz, hSha.trans hHex, hCommit⟩
+
 end Percolator.Verify.TypedCertifiedOracleAdapter
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do

@@ -313,34 +313,46 @@ def check_leaves(targets: dict[str, dict[str, object]], errors: list[str]) -> No
                 f"{leaf.name}: expectedSha256Hex {sha_m.group(1)} != index {info['digest']}"
             )
 
-        entries = set(
-            re.findall(
-                r"StrictElfArtifact\s+\S+\s+``([A-Za-z0-9_.]+)\s+\S+\s+expectedElfSize\s+expectedSha256Hex",
-                stripped,
+        if "StrictElfArtifact" in stripped:
+            errors.append(f"{leaf.name}: legacy `StrictElfArtifact` reference found in code")
+        if not re.search(r"\bCheckedArtifact\s+expectedElfSize\s+expectedSha256Hex\b", stripped):
+            errors.append(
+                f"{leaf.name}: missing `CheckedArtifact expectedElfSize expectedSha256Hex`"
             )
-        )
+
+        entries = set(re.findall(r"\b([A-Za-z0-9_.]+\.entrypoint)\b", stripped))
         if not entries:
-            errors.append(f"{leaf.name}: missing `StrictElfArtifact ... expectedElfSize expectedSha256Hex`")
+            errors.append(f"{leaf.name}: missing `<Module>.entrypoint` reference")
         else:
             expected_entry = str(info["entry"])
             for raw_entry in sorted(entries):
                 resolved = raw_entry if raw_entry.startswith("Percolator.") else f"Percolator.{raw_entry}"
                 if resolved != expected_entry:
                     errors.append(
-                        f"{leaf.name}: StrictElfArtifact entry `{raw_entry}` (resolved `{resolved}`) "
+                        f"{leaf.name}: entrypoint `{raw_entry}` (resolved `{resolved}`) "
                         f"!= index `{expected_entry}`"
                     )
 
-        has_cursor = "CursorScratchRuntimeObligations" in stripped
-        has_abi = "AbiRuntimeObligations" in stripped
+        has_cursor = "CheckedCursorRuntimeObligations" in stripped
+        has_cursor_replay = "FullCursorReplayCertificate" in stripped
+        has_direct = "DirectRuntimeObligations" in stripped
+        has_direct_replay = "FullReplayCertificate" in stripped
         abi_mode = info["abiMode"]
-        if abi_mode == "cursorScratch" and (not has_cursor or has_abi):
+        if abi_mode == "cursorScratch" and (
+            not has_cursor or not has_cursor_replay or has_direct or has_direct_replay
+        ):
             errors.append(
-                f"{leaf.name}: abiMode mismatch (index=cursorScratch, cursor={has_cursor}, abi={has_abi})"
+                f"{leaf.name}: abiMode mismatch (index=cursorScratch, "
+                f"cursor={has_cursor}, cursorReplay={has_cursor_replay}, "
+                f"direct={has_direct}, directReplay={has_direct_replay})"
             )
-        elif abi_mode == "directAbi" and (not has_abi or has_cursor):
+        elif abi_mode == "directAbi" and (
+            not has_direct or not has_direct_replay or has_cursor or has_cursor_replay
+        ):
             errors.append(
-                f"{leaf.name}: abiMode mismatch (index=directAbi, cursor={has_cursor}, abi={has_abi})"
+                f"{leaf.name}: abiMode mismatch (index=directAbi, "
+                f"cursor={has_cursor}, cursorReplay={has_cursor_replay}, "
+                f"direct={has_direct}, directReplay={has_direct_replay})"
             )
 
 

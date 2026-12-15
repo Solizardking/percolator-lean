@@ -32,6 +32,7 @@ private theorem bidXfer_ownerPin {s t : SvmState} {tok src mint dst auth : Accou
     (policy : CpiPolicyAgaveToken2022 (bytesToPubkey s.callerProgramId) s.cpiHandler)
     (room : StackRoom s 377) (mems : ∀ a ∈ [tok, src, mint, dst, auth], WireAuto.CpiBufAuto.inAccMem a 88)
     (canonical : accKey s tok = splTokenProgId ∨ accKey s tok = splToken2022ProgId)
+    (distinct : accKey s src ≠ accKey s dst)
     (run : tokenTransferChecked tok src mint dst auth amount decimals s = .ok () t) :
     OwnerPin s mint dst tok := by
   unfold tokenTransferChecked at run
@@ -61,7 +62,7 @@ private theorem bidXfer_ownerPin {s t : SvmState} {tok src mint dst auth : Accou
   have sc3 := sc2.step_storeU8 ((UInt64.add_assoc buf 328 9).symm ▸ bg.fit (k := 337) (w := 1) (by decide)) dec
   obtain ⟨_, sM, metas, marshal⟩ := (bind_ok_iff ..).mp marshal
   obtain ⟨_, sI, infos, instruction⟩ := (bind_ok_iff ..).mp marshal
-  obtain ⟨wire, _, scratch, outside⟩ := bg.marshal_metasFirst_within (L := L) (wAll := 328) (kM := 40) (kI := 104)
+  obtain ⟨wire, mPtrEq, scratch, outside⟩ := bg.marshal_metasFirst_within (L := L) (wAll := 328) (kM := 40) (kI := 104)
     (wM := 64) (wI := 224) tok ⟨buf + 328, 10⟩ fits sc3
     (fun a ha => AccWindow.of_inAccMem88 (mems a (List.mem_cons_of_mem tok ha)))
     rfl rfl rfl rfl rfl (by decide) (by decide) (by decide) (by decide) metas infos instruction
@@ -109,8 +110,64 @@ private theorem bidXfer_ownerPin {s t : SvmState} {tok src mint dst auth : Accou
     rw [scratch.handler, scratch.caller, show s₅.cpiHandler = s.cpiHandler by svm_pres_close,
       show s₅.callerProgramId = s.callerProgramId by svm_pres_close]
     exact policy
+  have hInfos : (L.call.inv u).infos =
+      [expectedCpiInfo s₅ (buf + 104) src, expectedCpiInfo s₅ (buf + 104 + 56) mint,
+        expectedCpiInfo s₅ (buf + 104 + 56 + 56) dst,
+        expectedCpiInfo s₅ (buf + 104 + 56 + 56 + 56) auth] := by
+    have hWI := wire.infos
+    dsimp only [L, metasFirstLayout, CpiBufLayout.call, bidTransferEntries, List.length_cons,
+      List.length_nil] at hWI
+    simp only [Nat.reduceAdd, Nat.reduceMul, UInt64.reduceOfNat, expectedCpiInfosList] at hWI
+    exact hWI
+  have hMPtr : (L.call.inv u).metasPtr = buf + 40 := mPtrEq
+  have hMLen : (L.call.inv u).metasLen = 4 := UInt64.toNat_inj.mp (by
+    have hL := congrArg List.length wire.metas
+    rw [decodeCpiMetas_length] at hL
+    exact hL)
+  have hMetas := congrArg (List.map CpiAccountMeta.pubkeyPtr) wire.metas
+  have hM4 : (4 : UInt64).toNat = 4 := rfl
+  rw [hMPtr, hMLen, hM4] at hMetas
+  dsimp only [L, metasFirstLayout] at hMetas
+  unfold decodeCpiMetas bidTransferEntries at hMetas
+  unfold decodeCpiMetas at hMetas
+  unfold decodeCpiMetas at hMetas
+  unfold decodeCpiMetas at hMetas
+  unfold decodeCpiMetas at hMetas
+  dsimp only at hMetas
+  simp only [expectedCpiMetasList, expectedCpiMeta, List.map_cons, List.map_nil, List.cons.injEq] at hMetas
+  obtain ⟨hm0, hm1, hm2, hm3⟩ := hMetas
+  rw [← hMPtr] at hm0 hm1 hm2 hm3
+  have hMPtrNe : (L.call.inv u).metasPtr ≠ 0 := by
+    rw [hMPtr]
+    intro hZ
+    have := congrArg UInt64.toNat hZ
+    have b40 := bg.off_toNat (k := 40) (by decide)
+    change (buf + 40).toNat = buf.toNat + 40 at b40
+    change (buf + 40).toNat = 0 at this
+    omega
+  have hResolved : isSplTokenV1Inv u.mem (L.call.inv u) →
+      ∃ auth', resolveDefaultCpiInfos u.mem (L.call.inv u) =
+        some [expectedCpiInfo s₅ (buf + 104) src, expectedCpiInfo s₅ (buf + 104 + 56) mint,
+          expectedCpiInfo s₅ (buf + 104 + 56 + 56) dst, auth'] := by
+    intro classic
+    have defRun : defaultCpiHandler u.mem (L.call.inv u) = (0, proposal L.call u) :=
+      (pol.1.1 u.mem (L.call.inv u) (Or.inl classic)).symm.trans (signedCall_of_checked run).success
+    obtain ⟨dst', auth', _, hNeFn, _, _, _, hRes⟩ :=
+      SplTokenSpecs.resolveDefaultCpiInfos_splTransferChecked_of_metas4 u.mem (proposal L.call u)
+        (L.call.inv u) (expectedCpiInfo s₅ (buf + 104) src) (expectedCpiInfo s₅ (buf + 104 + 56) mint)
+        (expectedCpiInfo s₅ (buf + 104 + 56 + 56) dst)
+        (expectedCpiInfo s₅ (buf + 104 + 56 + 56 + 56) auth)
+        classic (wire.dataLen ▸ UInt64.le_refl _) (wire.dataPtr ▸ op12) hInfos hMLen hMPtrNe
+        hm0 hm1 hm2 hm3.1 defRun
+    have hNe : memEq32 u.mem (expectedCpiInfo s₅ (buf + 104) src).keyPtr
+        (expectedCpiInfo s₅ (buf + 104 + 56 + 56) dst).keyPtr = false := by
+      rw [Bool.eq_false_iff]
+      intro hEq
+      have hPub := (memEq32_iff_readPubkey u _ _).mp hEq
+      exact distinct ((hdr src (by simp)).1.symm.trans (hPub.trans (hdr dst (by simp)).1))
+    exact ⟨auth', hNeFn hNe ▸ hRes⟩
   have pin := (percolatorVault_insurance_reward_transfer_ownerPin pol canon (wire.dataLen ▸ UInt64.le_refl _)
-    (wire.dataPtr ▸ op12) wire.infos (signedCall_of_checked run).success).2
+    (wire.dataPtr ▸ op12) hInfos hResolved (signedCall_of_checked run).success).2
   change readPubkey u (L.call.inv u).progKeyPtr = accOwner u mint ∧ accOwner u mint = accOwner u dst at pin
   rwa [prog, (hdr mint (by simp)).2, (hdr dst (by simp)).2] at pin
 
@@ -158,6 +215,7 @@ theorem reward_submitBid_ownerPin {input : Ptr} {s t : SvmState}
   have finish {pre post : SvmState} {amt : UInt64} {dec : UInt8}
       (fr : MemStackOr s pre (inSpan rc.dataPtr 120)) (pr : StackRoom pre 377)
       (hh : pre.cpiHandler = s.cpiHandler) (hc : pre.callerProgramId = s.callerProgramId)
+      (distinct : accKey s src ≠ accKey s escrow)
       (tr : tokenTransferChecked tok src mint escrow bidder amt dec pre = .ok () post) :
       OwnerPin s mint escrow tok ∧ (accOwner s escrow = splTokenProgId → accKey s tok = splTokenProgId) := by
     have hd (a : AccountView) (ha : a ∈ [tok, src, mint, escrow, bidder]) :
@@ -172,15 +230,30 @@ theorem reward_submitBid_ownerPin {input : Ptr} {s t : SvmState}
             unfold inSpanNat at ins
             omega)
       exact ⟨kp ABI.accKeyOffset (by decide), kp ABI.accOwnerOffset (by decide)⟩
-    have pin := bidXfer_ownerPin (by rwa [hh, hc]) pr windows (by rwa [(hd tok (by simp)).1]) tr
+    have pin := bidXfer_ownerPin (by rwa [hh, hc]) pr windows (by rwa [(hd tok (by simp)).1])
+      (by rwa [(hd src (by simp)).1, (hd escrow (by simp)).1]) tr
     unfold OwnerPin at pin
     rw [(hd tok (by simp)).1, (hd mint (by simp)).2, (hd escrow (by simp)).2] at pin
     exact ⟨pin, OwnerPin.classic pin⟩
+  have distinct : accKey s src ≠ accKey s escrow := by
+    have clkKey (a : AccountView) (ha : a ∈ [tok, src, mint, escrow, bidder]) :
+        readPubkey clock a.keyPtr = accKey s a := by
+      have valid : SpanValid a 88 := windows a ha
+      have f := valid.field_noWrap (off := ABI.accKeyOffset) (w := 32) (by decide)
+      exact readPubkey_eq_of_memEqRange f.2.1 fun x hx => clockFrame.mem x fun bad =>
+        bad.elim (fun lt => by
+          have hLo : STACK_MEM_HI.toNat ≤ a.toNat := (windows a ha).1
+          have hIn : a.toNat ≤ x.toNat := (valid.inSpan_sub (by decide) hx).1
+          have hHi := room.2
+          omega) id
+    rw [clkKey src (by simp), clkKey escrow (by simp)] at hreq_18
+    exact hreq_18
   rcases (do_ite_ok_iff ..).mp run with ⟨_, fresh⟩ | ⟨_, topup⟩
   · svm_symexec fresh 8
     svm_symexec fresh 2
     obtain ⟨_, _, tr, _⟩ := (bind_ok_iff ..).mp fresh
-    apply finish (by svm_pres_close) ((by svm_pres_close : StackStep clock clock₆ 0).room_after afterRoom) _ _ tr
+    apply finish (by svm_pres_close)
+      ((by svm_pres_close : StackStep clock clock₆ 0).room_after afterRoom) _ _ distinct tr
     · subst clock₆ clock₂
       exact (copyMeta _ _).cpiHandler hcopy_2 |>.trans ((copyMeta _ _).cpiHandler hcopy_1 |>.trans
         ((copyMeta _ _).cpiHandler hcopy |>.trans ((zeroWords_metaPres _ _ _).cpiHandler hzero |>.trans
@@ -192,7 +265,8 @@ theorem reward_submitBid_ownerPin {input : Ptr} {s t : SvmState}
   · svm_symexec topup 9
     svm_symexec topup 2
     obtain ⟨_, _, tr, _⟩ := (bind_ok_iff ..).mp topup
-    exact finish (by svm_pres_close) afterRoom (clockMeta.cpiHandler clockRun) (clockMeta.callerProgramId clockRun) tr
+    exact finish (by svm_pres_close) afterRoom (clockMeta.cpiHandler clockRun)
+      (clockMeta.callerProgramId clockRun) distinct tr
 
 end Percolator.Verify.AbstractTokenOwnerPin
 

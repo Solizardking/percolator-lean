@@ -251,13 +251,15 @@ theorem core_and_companion_spl_transfer_ownerPin
     {mem mem' : UInt64 → UInt8} {inv : CpiInvocation} {src mint dst auth : CpiAccountInfo}
     (canonical : isSplTokenV1Inv mem inv ∨ isToken2022Inv mem inv)
     (len : inv.dataLen ≥ 10) (opcode : mem inv.dataPtr = 12) (infos : inv.infos = [src, mint, dst, auth])
+    (resolved : isSplTokenV1Inv mem inv → ∃ auth', resolveDefaultCpiInfos mem inv = some [src, mint, dst, auth'])
     (run : token2022CpiHandler mem inv = (0, mem')) :
     InvocationOwnerPin mem inv mint src ∧ InvocationOwnerPin mem inv mint dst := by
   have owners : memEq32 mem src.ownerPtr inv.progKeyPtr = true ∧
       memEq32 mem mint.ownerPtr inv.progKeyPtr = true ∧ memEq32 mem dst.ownerPtr inv.progKeyPtr = true := by
     rcases canonical with classic | token2022
     · rw [token2022CpiHandler_agree_default mem inv (fun h => (Token2022Cpi.distinctPrograms h).1 classic)] at run
-      have c := defaultCpiHandler_splTransferChecked_ok mem mem' inv src mint dst auth [] classic len opcode infos run
+      obtain ⟨auth', hRes⟩ := resolved classic
+      have c := defaultCpiHandler_splTransferChecked_ok mem mem' inv src mint dst auth' [] classic len opcode hRes run
       exact ⟨c.2.2.2.1, c.2.2.2.2.1, c.2.2.2.2.2.1⟩
     · simp only [token2022CpiHandler, (isToken2022InvB_iff ..).mpr token2022, ↓reduceIte,
         Token2022Cpi.execToken2022, opcode, show ((12 : UInt8) == 18) = false from rfl,
@@ -276,6 +278,7 @@ theorem percolatorVault_insurance_reward_transfer_ownerPin
     {src mint dst auth : CpiAccountInfo} (policy : CpiPolicyAgaveToken2022 pid handler)
     (canonical : isSplTokenV1Inv mem inv ∨ isToken2022Inv mem inv)
     (len : inv.dataLen ≥ 10) (opcode : mem inv.dataPtr = 12) (infos : inv.infos = [src, mint, dst, auth])
+    (resolved : isSplTokenV1Inv mem inv → ∃ auth', resolveDefaultCpiInfos mem inv = some [src, mint, dst, auth'])
     (run : handler mem inv = (0, mem')) :
     InvocationOwnerPin mem inv mint src ∧ InvocationOwnerPin mem inv mint dst := by
   have agree : handler mem inv = token2022CpiHandler mem inv := by
@@ -283,7 +286,7 @@ theorem percolatorVault_insurance_reward_transfer_ownerPin
     · exact (policy.1.1 mem inv (Or.inl classic)).trans
         (token2022CpiHandler_agree_default mem inv (fun h => (Token2022Cpi.distinctPrograms h).1 classic)).symm
     · exact policy.2 mem inv token2022
-  exact core_and_companion_spl_transfer_ownerPin canonical len opcode infos (agree ▸ run)
+  exact core_and_companion_spl_transfer_ownerPin canonical len opcode infos resolved (agree ▸ run)
 
 end Percolator.Verify.AbstractTokenOwnerPinCore
 

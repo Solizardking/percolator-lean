@@ -214,8 +214,74 @@ theorem tokenBurnSigned_default_ok {tp esc tm au : AccountView}
       intro x hx
       unfold inSpanNat at hx
       exact hWMem x (by omega)
+    let x0 := expectedCpiInfo s (buf + 88) esc
+    let y0 := expectedCpiInfo s (buf + 88 + 56) tm
+    let z0 := expectedCpiInfo s (buf + 88 + 56 + 56) au
+    have hMLen : (L.call.inv w).metasLen = 3 :=
+      (memReadU64_eq_readU64 w (buf + 16)).trans hdW.2.2.2.1
+    have hMPtr : (L.call.inv w).metasPtr = buf + 40 :=
+      (memReadU64_eq_readU64 w (buf + 8)).trans hdW.2.2.1
+    have hMPtrNz : (L.call.inv w).metasPtr ≠ 0 := by
+      rw [hMPtr]
+      intro h0
+      have h0n := congrArg UInt64.toNat h0
+      have hz : (0 : UInt64).toNat = 0 := rfl
+      omega
+    have hMetas : decodeCpiMetas w.mem (L.call.inv w).metasPtr (L.call.inv w).metasLen.toNat =
+        [⟨esc.keyPtr, true, false⟩, ⟨tm.keyPtr, true, false⟩, ⟨au.keyPtr, false, true⟩] := by
+      have hm := specW.metas
+      simp only [L, metasFirstLayout, CpiBufLayout.call, expectedCpiMetasList,
+        expectedCpiMeta] at hm ⊢
+      exact hm
+    have hResEx : ∃ y' z', (y' = x0 ∨ y' = y0) ∧
+        resolveDefaultCpiInfos w.mem (L.call.inv w) = some [x0, y', z'] := by
+      unfold resolveDefaultCpiInfos
+      have hCond : (((L.call.inv w).metasLen != 0 && (L.call.inv w).metasPtr == 0) ||
+          (L.call.inv w).metasLen > 255) = false := by
+        simp [hMLen, hMPtrNz]
+      rw [hCond, hInfos, hMetas]
+      simp only [Bool.false_eq_true, ↓reduceIte]
+      have hxK : x0.keyPtr = esc.keyPtr := rfl
+      have hyK : y0.keyPtr = tm.keyPtr := rfl
+      have hzK : z0.keyPtr = au.keyPtr := rfl
+      rw [resolveCpiMetaInfos, List.find?_cons, hxK, memEq32_self]
+      dsimp only
+      rw [resolveCpiMetaInfos, List.find?_cons, hxK]
+      cases hXY : memEq32 w.mem esc.keyPtr tm.keyPtr with
+      | true =>
+        dsimp only
+        rw [resolveCpiMetaInfos, List.find?_cons, hxK]
+        cases hXZ : memEq32 w.mem esc.keyPtr au.keyPtr with
+        | true => exact ⟨x0, x0, Or.inl rfl, rfl⟩
+        | false =>
+          rw [List.find?_cons, hyK]
+          cases hYZ : memEq32 w.mem tm.keyPtr au.keyPtr with
+          | true => exact ⟨x0, y0, Or.inl rfl, rfl⟩
+          | false =>
+            rw [List.find?_cons, hzK, memEq32_self]
+            exact ⟨x0, z0, Or.inl rfl, rfl⟩
+      | false =>
+        rw [List.find?_cons, hyK, memEq32_self]
+        dsimp only
+        rw [resolveCpiMetaInfos, List.find?_cons, hxK]
+        cases hXZ : memEq32 w.mem esc.keyPtr au.keyPtr with
+        | true => exact ⟨y0, x0, Or.inr rfl, rfl⟩
+        | false =>
+          rw [List.find?_cons, hyK]
+          cases hYZ : memEq32 w.mem tm.keyPtr au.keyPtr with
+          | true => exact ⟨y0, y0, Or.inr rfl, rfl⟩
+          | false =>
+            rw [List.find?_cons, hzK, memEq32_self]
+            exact ⟨y0, z0, Or.inr rfl, rfl⟩
+    obtain ⟨y', z', hYOr, hRes⟩ := hResEx
     obtain ⟨hTmOwnW, hTmLen, hEscLen, hProp⟩ :=
-      burnInv hSplInv specW.dataLen hOpByte hInfos hNdW hOk
+      burnInv hSplInv specW.dataLen hOpByte hRes hNdW hOk
+    have hYEq : y' = y0 := by
+      rcases hYOr with rfl | rfl
+      · rw [hTmLen] at hEscLen
+        cases hEscLen
+      · rfl
+    subst hYEq
     have hTmOwn : accOwner s tm = splTokenProgId := by
       have hEq := (memEq32_iff_readPubkey w _ _).mp hTmOwnW
       have h40 : (tm + 40).toNat = tm.toNat + 40 := by

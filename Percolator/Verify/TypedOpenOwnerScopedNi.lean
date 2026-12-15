@@ -1828,10 +1828,55 @@ private theorem open_system_source_empty {c metas signers ix pid hCpi t amount}
         unfold inSpan at hx
         have := info.1
         omega))).trans sys)
+  have h1Ne3 : memEq32 prep.mem (AccountView.keyPtr (b.tx.slotPtr 1))
+      (AccountView.keyPtr (b.tx.slotPtr 3)) = false := by
+    apply Bool.eq_false_iff.mpr
+    intro hEq
+    have hpk := (memEq32_iff_readPubkey prep _ _).mp hEq
+    have hK (j : Fin 6) : readPubkey prep (AccountView.keyPtr (b.tx.slotPtr j.val)) = b.tx.key j := by
+      have hj := b.tx.slot_info (nd j)
+      have hkj := keyPtr_toNat_of_lt (a := b.tx.slotPtr j.val) (Nat.lt_trans (by omega) hj.2.1)
+      have hAbove : memEqRange prep.mem (b.tx.sPreCpi hCpi).mem
+          (AccountView.keyPtr (b.tx.slotPtr j.val)) 32 := fun x hx =>
+        wire.above x (Nat.le_trans room.2 (by
+          have accAbove : STACK_MEM_HI.toNat ≤ ACC_MEM_LO.toNat := by decide
+          unfold inSpan at hx
+          have := hj.1
+          omega))
+      exact (readPubkey_eq_of_memEqRange (by omega) hAbove).trans
+        ((b.tx.sPreCpi_readPubkey hCpi _).symm ▸ hj.2.2.2.1)
+    exact b.tx.key_ne (by decide : (1 : Fin 6) ≠ 3) (nd 1) (nd 3)
+      ((hK 1).symm.trans (hpk.trans (hK 3)))
+  obtain ⟨_, _, hLe255, hPtrNe, _⟩ := (cpiMetasResolveOk_eq_true_iff prep.mem inv).mp call.privileges
+  have hInfos : inv.infos = [expectedCpiInfo (b.tx.sPreCpi hCpi)
+        ((openSystemLayout buf (b.tx.slotPtr 1) (b.tx.slotPtr 3)).call.infosPtr) (b.tx.slotPtr 1),
+      expectedCpiInfo (b.tx.sPreCpi hCpi)
+        ((openSystemLayout buf (b.tx.slotPtr 1) (b.tx.slotPtr 3)).call.infosPtr + 56) (b.tx.slotPtr 3)] := by
+    rw [wire.infos]
+    simp only [expectedCpiInfosList]
+    rfl
+  have hMetas : decodeCpiMetas prep.mem inv.metasPtr inv.metasLen.toNat =
+      expectedCpiMetasList (openSystemEntries (b.tx.slotPtr 1) (b.tx.slotPtr 3)) := wire.metas
+  have hResolved : resolveDefaultCpiInfos prep.mem inv = some inv.infos := by
+    refine resolveDefaultCpiInfos_aligned prep.mem inv hPtrNe hLe255 ?_ ?_ ?_
+    · rw [hInfos]
+      simp [expectedCpiInfo, h1Ne3]
+    · rw [hMetas, hInfos]
+      rfl
+    · intro i hi hm
+      rcases i with _ | _ | i
+      · simp only [hInfos, hMetas, expectedCpiInfo, expectedCpiMetasList, openSystemEntries,
+          List.getElem_cons_zero]
+        exact memEq32_self prep.mem _
+      · simp only [hInfos, hMetas, expectedCpiInfo, expectedCpiMetasList, openSystemEntries,
+          List.getElem_cons_succ, List.getElem_cons_zero]
+        exact memEq32_self prep.mem _
+      · exact absurd hi (by simp [hInfos])
+  rw [hInfos] at hResolved
   have facts := defaultCpiHandler_systemTransfer_ok prep.mem _ inv
     (expectedCpiInfo (b.tx.sPreCpi hCpi) _ (b.tx.slotPtr 1))
     (expectedCpiInfo (b.tx.sPreCpi hCpi) _ (b.tx.slotPtr 3)) [] program
-    (wire.dataLen ▸ UInt64.le_refl 12) (wire.dataPtr ▸ opcode) wire.infos
+    (wire.dataLen ▸ UInt64.le_refl 12) (wire.dataPtr ▸ opcode) hResolved
     ((policy.1 prep.mem inv (.inr program)).symm.trans (wire.handler ▸ call.success))
   have empty : (b.tx.sPreCpi hCpi).readU64 (b.tx.slotPtr 1 + ABI.accDataLenOffset) = 0 := facts.2.2.2.1
   have length := (b.tx.slot_info (nd 1)).2.2.2.2.2.2.1

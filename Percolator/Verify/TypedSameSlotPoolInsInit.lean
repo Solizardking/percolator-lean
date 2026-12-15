@@ -93,6 +93,17 @@ private theorem ins_init_split {input : Ptr} {s t : SvmState}
     obtain ⟨⟨⟩, assigned, assign, fill⟩ := (bind_ok_iff ..).mp run
     exact ⟨s, allocated, assigned, by simp only [hc, ite_false], allocate, assign, fill⟩
 
+private theorem ins_init_slot1_ne_slot0 {c : Chain} {metas : List TxAccMeta}
+    {signers : List Pubkey} {ix : ByteArray} {progId : Pubkey} {s : SvmState}
+    (b : TxSlotBundle c metas signers ix progId 7)
+    (hs : s.mem = b.sPre.mem) (nd : ∀ i, b.nonDup i = true) :
+    accKey s (b.slotPtr (1 : Fin 7).val) ≠ accKey s (b.slotPtr (0 : Fin 7).val) := by
+  have hS : ∀ p, accKey s p = accKey b.sPre p := fun p => by
+    simp only [accKey, readPubkey, SvmState.readU64, SvmState.readU32, hs]
+  rw [hS, hS]
+  exact fun h => b.key_ne (by decide : (1 : Fin 7) ≠ 0) (nd 1) (nd 0)
+    ((b.slot_info (nd 1)).2.2.2.1.symm.trans (h.trans (b.slot_info (nd 0)).2.2.2.1))
+
 /-- `handleInitPool` only touches one fresh 0-byte slot (stamping it `MAGIC_INS_POOL`) and frames all others. -/
 theorem ins_init_commit_frame {progId : Pubkey} {c : Chain}
     {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
@@ -144,7 +155,7 @@ theorem ins_init_commit_frame {progId : Pubkey} {c : Chain}
           (FrameAuto.slot_subspan (nd 0) (by
             change 72 + 8 ≤ 88 + (b.acct 0).data.size + 10240
             omega))
-          (by decide) (nd 1) (nd 0)) topup
+          (by decide) (nd 1) (nd 0)) (ins_init_slot1_ne_slot0 b rfl nd) topup
       have sub := u64_sub_toNat_noWrap (a := s.stackSp) (b := 200) (by
         change 200 ≤ s.stackSp.toNat
         exact Nat.le_trans (by decide) room.1)

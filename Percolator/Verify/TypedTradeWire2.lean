@@ -280,11 +280,22 @@ theorem fee_stage {w : TypedWorld} {b : TxSlotBundle c metas signers ix w.progId
           rw [hsAm.trans debit, MathAuto.toNat_sub_eq funded]
           exact Nat.sub_add_cancel funded
         have srcNe : b.key 5 ≠ w.vaultKey := fun k5 => by
-          have nsig : accCallerSigner sD (b.slotPtr slots.authority.val) = false :=
-            Bool.eq_false_iff.mpr fun h => (k5 ▸ w.vaultKey_not_mem_signers hSig)
-              ((SplTokenSpecs.accCallerSigner_iff_mem_signers c metas signers ix w.progId b.hB hPrivD
-                (Nat.lt_of_lt_of_le slots.authority.isLt b.hLen)
-                (b.hNonDup slots.authority (hnd slots.authority))).mp h)
+          have nsig : ∀ a ∈ [b.slotPtr slots.source.val, b.slotPtr slots.mint.val,
+              b.slotPtr slots.destination.val, b.slotPtr slots.authority.val],
+              accKey sD a = accKey sD (b.slotPtr slots.authority.val) → accCallerSigner sD a = false := by
+            intro a ha hk
+            have go (j : Fin 7) (heq : accKey sD (b.slotPtr j.val) = accKey sD (b.slotPtr slots.authority.val)) :
+                accCallerSigner sD (b.slotPtr j.val) = false := by
+              have hkj : b.key j = w.vaultKey := ((hdr j).1.symm.trans (heq.trans (hdr 5).1)).trans k5
+              exact Bool.eq_false_iff.mpr fun h => (hkj ▸ w.vaultKey_not_mem_signers hSig)
+                ((SplTokenSpecs.accCallerSigner_iff_mem_signers c metas signers ix w.progId b.hB hPrivD
+                  (Nat.lt_of_lt_of_le j.isLt b.hLen) (b.hNonDup j (hnd j))).mp h)
+            simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
+            rcases ha with rfl | rfl | rfl | rfl
+            · exact go slots.source hk
+            · exact go slots.mint hk
+            · exact go slots.destination hk
+            · exact go slots.authority hk
           obtain ⟨der, -⟩ := priv.2.2 nsig
           have dom := hScope rfl (Nat.lt_of_lt_of_le (by decide) b.hLen) (Dex.read sFeeIn (b.dataPtr 0)).vaultBump
           change w.vaultSeedDomain _ at dom

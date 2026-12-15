@@ -56,9 +56,9 @@ private theorem closeAuth_zero {progId hCpi tokProg acc mint s0 s1} (hPol : CpiP
   have hsD0 := storeU8_ok_elim hD0
   rw [u64_add_0] at hsD0
   have hsD1 := (pubkeyCopy_ok_iff (b + 184 + 1) _ sD0 sD1 (Or.inl (by omega)) (by omega) (by omega)).mp hD1
-  obtain ⟨sPre, pm, -, -, -, -, -, -, preOut, hProg, -, -, hDataP, hDataL, -, -, -, hInfos, -, hCall, -, -, -, -,
-    postMem⟩ := cpi_setup_and_invoke2_require_spec b (b + 40) (b + 72) tokProg.keyPtr (b + 184) 33 0 0 acc mint 1
-    0 0 0 (fun r => r) sD1 s1 (by omega) (by omega) (by omega) (Or.inl (by omega)) (Or.inl (by omega))
+  obtain ⟨sPre, pm, -, -, -, -, -, -, preOut, hProg, hMPtr, hMLen, hDataP, hDataL, -, -, hMetas, hInfos, -, hCall,
+    -, -, -, -, postMem⟩ := cpi_setup_and_invoke2_require_spec b (b + 40) (b + 72) tokProg.keyPtr (b + 184) 33 0 0
+    acc mint 1 0 0 0 (fun r => r) sD1 s1 (by omega) (by omega) (by omega) (Or.inl (by omega)) (Or.inl (by omega))
     (Or.inl (by omega)) ⟨hAccLo, by omega⟩ ⟨hMintLo, hMintNW⟩ (by simpa only [bind_assoc] using rest)
   let inv := decodeCpiInvocation sPre.mem b (b + 72) 2 0 0 sD1.callerProgramId sD1.txDataAllocated
     sD1.callerSlotPrivileges
@@ -81,8 +81,41 @@ private theorem closeAuth_zero {progId hCpi tokProg acc mint s0 s1} (hPol : CpiP
   have hPol0 := (hPol.1 sPre.mem inv (Or.inl spl)).symm.trans (by
     rw [← ((congrArg SvmState.cpiHandler hsD1).trans ((congrArg SvmState.cpiHandler hsD0).trans
       ((congrArg SvmState.cpiHandler hsA).trans hHand))), hCall])
+  have hMPtrNe : inv.metasPtr ≠ 0 := by
+    rw [hMPtr]
+    intro h0
+    have := congrArg UInt64.toNat h0
+    have h0n : (0 : UInt64).toNat = 0 := rfl
+    omega
+  have hGuard : ((inv.metasLen != 0 && inv.metasPtr == 0) || inv.metasLen > 255) = false := by
+    rw [hMLen]
+    simp [hMPtrNe]
+  have hResCases : (memEq32 sPre.mem (AccountView.keyPtr acc) (AccountView.keyPtr mint) = true ∧
+      resolveDefaultCpiInfos sPre.mem inv =
+        some [expectedCpiInfo sD1 (b + 72) acc, expectedCpiInfo sD1 (b + 72) acc]) ∨
+      resolveDefaultCpiInfos sPre.mem inv =
+        some [expectedCpiInfo sD1 (b + 72) acc, expectedCpiInfo sD1 (b + 72 + 56) mint] := by
+    cases hEq : memEq32 sPre.mem (AccountView.keyPtr acc) (AccountView.keyPtr mint)
+    · right
+      unfold resolveDefaultCpiInfos
+      rw [hGuard, show inv.metasLen.toNat = 2 from congrArg UInt64.toNat hMLen, hMetas, hInfos]
+      simp [expectedCpiMeta, expectedCpiInfo, resolveCpiMetaInfos, memEq32_self, hEq]
+    · left
+      refine ⟨rfl, ?_⟩
+      unfold resolveDefaultCpiInfos
+      rw [hGuard, show inv.metasLen.toNat = 2 from congrArg UInt64.toNat hMLen, hMetas, hInfos]
+      simp [expectedCpiMeta, expectedCpiInfo, resolveCpiMetaInfos, memEq32_self, hEq]
+  have hResolved : resolveDefaultCpiInfos sPre.mem inv =
+      some [expectedCpiInfo sD1 (b + 72) acc, expectedCpiInfo sD1 (b + 72 + 56) mint] := by
+    rcases hResCases with ⟨_, hSame⟩ | hDiff
+    · obtain ⟨_, _, _, szA, szM, _⟩ := defaultCpiHandler_splInitializeAccount3_ok sPre.mem pm inv _ _ []
+        spl (hDataL ▸ (by decide : (33 : UInt64) ≥ 33)) (hDataP ▸ op18) hSame hPol0
+      dsimp only [expectedCpiInfo] at szA szM
+      rw [szA] at szM
+      cases szM
+    · exact hDiff
   obtain ⟨wr, own, _, sz, _, _, _, _, fields⟩ := defaultCpiHandler_splInitializeAccount3_ok sPre.mem pm inv _ _ []
-    spl (hDataL ▸ (by decide : (33 : UInt64) ≥ 33)) (hDataP ▸ op18) hInfos hPol0
+    spl (hDataL ▸ (by decide : (33 : UInt64) ≥ 33)) (hDataP ▸ op18) hResolved hPol0
   obtain ⟨_, _, _, zero, _, _, _⟩ := fields (by
     dsimp only [expectedCpiInfo]
     omega)
@@ -242,10 +275,16 @@ theorem genesis_initDex_establishes_globalInv (w : TypedWorld) {c0 c1 : Chain}
       top.cpiHandler = hCpi ∧ 1024 ≤ top.stackSp.toNat ∧ top.stackSp.toNat ≤ STACK_MEM_HI.toNat := by
     let hSp : b.tx.sPre.stackSp = STACK_MEM_HI := rfl
     split at transfer
-    · obtain ⟨stack, handler, _, _, _, _, _, _, _, _, _, mem⟩ := systemTransfer_ok hPol rfl
+    · have hKey13 : accKey (serializeTxWithCpi c0 metas signers ix w.progId hCpi) (b.tx.slotPtr 1) ≠
+          accKey (serializeTxWithCpi c0 metas signers ix w.progId hCpi) (b.tx.slotPtr 3) := by
+        rw [serializeTxWithCpi_accKey, serializeTxWithCpi_accKey]
+        intro he
+        exact b.tx.key_ne (by decide : (⟨1, by decide⟩ : Fin 6) ≠ ⟨3, by decide⟩)
+          (nd ⟨1, by decide⟩) (nd ⟨3, by decide⟩) (i1.2.2.2.1.symm.trans (he.trans i3.2.2.2.1))
+      obtain ⟨stack, handler, _, _, _, _, _, _, _, _, _, mem⟩ := systemTransfer_ok hPol rfl
         (show 200 ≤ STACK_MEM_HI.toNat by decide) (show STACK_MEM_HI.toNat ≤ STACK_MEM_HI.toNat by decide)
         i5.1 (by omega) sysId i1.1 (by omega) i3.1 (by omega)
-        (slots_disjoint (fits 1) (fits 3) (by decide) (nd 1) (nd 3)) transfer
+        (slots_disjoint (fits 1) (fits 3) (by decide) (nd 1) (nd 3)) hKey13 transfer
       let h200 : top.stackSp = STACK_MEM_HI - 200 := stack.trans (congrArg (· - 200) hSp)
       exact ⟨mem, handler, h200 ▸ by decide, h200 ▸ by decide⟩
     · obtain ⟨_, rfl⟩ := (pure_ok_iff ..).mp transfer
@@ -520,9 +559,9 @@ private theorem init22_readback {progId hCpi tokProg acc mint s0 s1}
   have hsD0 := storeU8_ok_elim hD0
   rw [u64_add_0] at hsD0
   have hsD1 := (pubkeyCopy_ok_iff (b + 184 + 1) _ sD0 sD1 (Or.inl (by omega)) (by omega) (by omega)).mp hD1
-  obtain ⟨sPre, pm, -, -, -, -, -, -, preOut, hProg, -, -, hDataP, hDataL, -, -, -, hInfos, -, hCall, -, -, -, -,
-    postMem⟩ := cpi_setup_and_invoke2_require_spec b (b + 40) (b + 72) tokProg.keyPtr (b + 184) 33 0 0 acc mint 1
-    0 0 0 (fun r => r) sD1 s1 (by omega) (by omega) (by omega) (Or.inl (by omega)) (Or.inl (by omega))
+  obtain ⟨sPre, pm, -, -, -, -, -, -, preOut, hProg, hMPtr, hMLen, hDataP, hDataL, -, -, hMetas, hInfos, -, hCall,
+    -, -, -, -, postMem⟩ := cpi_setup_and_invoke2_require_spec b (b + 40) (b + 72) tokProg.keyPtr (b + 184) 33 0 0
+    acc mint 1 0 0 0 (fun r => r) sD1 s1 (by omega) (by omega) (by omega) (Or.inl (by omega)) (Or.inl (by omega))
     (Or.inl (by omega)) ⟨hAccLo, by omega⟩ ⟨hMintLo, hMintNW⟩ (by simpa only [bind_assoc] using rest)
   let inv := decodeCpiInvocation sPre.mem b (b + 72) 2 0 0 sD1.callerProgramId sD1.txDataAllocated
     sD1.callerSlotPrivileges
@@ -781,10 +820,16 @@ theorem genesis_initDex_token2022_establishes_globalInv (w : TypedWorld) {c0 c1 
       top.cpiHandler = hCpi ∧ 1024 ≤ top.stackSp.toNat ∧ top.stackSp.toNat ≤ STACK_MEM_HI.toNat := by
     let hSp : b.tx.sPre.stackSp = STACK_MEM_HI := rfl
     split at transfer
-    · obtain ⟨stack, handler, _, _, _, _, _, _, _, _, _, mem⟩ := systemTransfer_ok hPol rfl
+    · have hKey13 : accKey (serializeTxWithCpi c0 metas signers ix w.progId hCpi) (b.tx.slotPtr 1) ≠
+          accKey (serializeTxWithCpi c0 metas signers ix w.progId hCpi) (b.tx.slotPtr 3) := by
+        rw [serializeTxWithCpi_accKey, serializeTxWithCpi_accKey]
+        intro he
+        exact b.tx.key_ne (by decide : (⟨1, by decide⟩ : Fin 6) ≠ ⟨3, by decide⟩)
+          (nd ⟨1, by decide⟩) (nd ⟨3, by decide⟩) (i1.2.2.2.1.symm.trans (he.trans i3.2.2.2.1))
+      obtain ⟨stack, handler, _, _, _, _, _, _, _, _, _, mem⟩ := systemTransfer_ok hPol rfl
         (show 200 ≤ STACK_MEM_HI.toNat by decide) (show STACK_MEM_HI.toNat ≤ STACK_MEM_HI.toNat by decide)
         i5.1 (by omega) sysId i1.1 (by omega) i3.1 (by omega)
-        (slots_disjoint (fits 1) (fits 3) (by decide) (nd 1) (nd 3)) transfer
+        (slots_disjoint (fits 1) (fits 3) (by decide) (nd 1) (nd 3)) hKey13 transfer
       let h200 : top.stackSp = STACK_MEM_HI - 200 := stack.trans (congrArg (· - 200) hSp)
       exact ⟨mem, handler, h200 ▸ by decide, h200 ▸ by decide⟩
     · obtain ⟨_, rfl⟩ := (pure_ok_iff ..).mp transfer

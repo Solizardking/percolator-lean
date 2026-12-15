@@ -2,10 +2,12 @@ import Percolator.Verify.TypedCertifiedElfBridge
 import Percolator.Verify.TypedVaultWithdrawFull
 
 /-!
-Certified-ELF composition leaf for `Percolator.PercolatorVault` (Issue #105).
-Composes `TypedCertifiedElfBridge` with `PercolatorVault.entrypoint` / `PercolatorVault.dispatch`
-delayed-exit request (Op 5) and withdrawal (Op 3) theorems, unknown-opcode rejection, and `Chain`
-commit lifting.
+Certified-ELF composition leaf for `Percolator.PercolatorVault` (Issues #105, #169).
+Composes environment-independent `CheckedArtifact` + `CheckedCursorRuntimeObligations` and
+`FullCursorReplayCertificate` (`TypedCertifiedElfBridge`) with `PercolatorVault.entrypoint` /
+`PercolatorVault.dispatch` delayed-exit request (Op 5) and withdrawal (Op 3) theorems,
+unknown-opcode rejection, and `Chain` commit lifting.
+Zero `Lean.Environment`, zero `StrictElfArtifact`.
 -/
 set_option autoImplicit false
 namespace Percolator.Verify.TypedCertifiedPercolatorVault
@@ -41,11 +43,11 @@ theorem dispatch_eq_of_opcode {op : UInt8} {input : Ptr} {s : SvmState}
   simp only [bind_ok hP, bind_ok hR, bind_ok hL]
 
 /-- Headline certified-ELF constructive delayed-withdrawal request theorem (Op 5). -/
-theorem certified_percolatorVault_request_delayed_exists {env opts}
-    (art : StrictElfArtifact env ``PercolatorVault.entrypoint opts expectedElfSize expectedSha256Hex)
+theorem certified_percolatorVault_request_delayed_exists
+    (art : CheckedArtifact expectedElfSize expectedSha256Hex)
     {lowerPriv : Input → Ptr → Prop} {x : Input} (r : ReqAccs) (mkts : List AccountView)
     (ix : LeanSVM.ByteSlice) (progId : Ptr) (s : SvmState)
-    (obs : CursorScratchRuntimeObligations art PercolatorVault.dispatch lowerPriv x s)
+    (obs : CheckedCursorRuntimeObligations art PercolatorVault.dispatch lowerPriv x s)
     (hDelay : s.readU64 (AccountView.dataPtr r.vault + PvOff.withdrawDelaySlots) > 0)
     (hdr : ReqHdr (11 - 6 + UInt64.ofNat mkts.length) x.ptr r ix progId s)
     (room : StackRoom s 400) (align : s.stackSp.toNat % 8 = 0)
@@ -53,20 +55,20 @@ theorem certified_percolatorVault_request_delayed_exists {env opts}
     (fh : FreshHypN r.vault r.vaultPfl r.percProg r.percProg mkts s.slot 2 s)
     (hOp : OpcodeInput 5 x.ptr s) :
     ∃ post, PercolatorVault.entrypoint x.ptr s = (0, post) ∧
-      CertifiedMachineOutcome art x 0 post ∧ ReqPost r ix s post := by
+      CheckedCursorMachineOutcome art x 0 post ∧ ReqPost r ix s post := by
   obtain ⟨post, hRun, hPost⟩ := handleRequestWithdrawVault_delayed_exists
     x.ptr r mkts ix progId s hDelay hdr room align lay rh fh
   have hDisp : PercolatorVault.dispatch x.ptr s = .ok () post := by
     rw [dispatch_eq_of_opcode hOp]
     simpa using hRun
-  exact ⟨post, entry_ok_iff.mpr hDisp, certified_elf_refines_dispatch_ok art obs hDisp, hPost⟩
+  exact ⟨post, entry_ok_iff.mpr hDisp, checked_cursor_refines_dispatch_ok art obs hDisp, hPost⟩
 
 /-- Headline certified-ELF constructive delayed-withdrawal settlement theorem (Op 3). -/
-theorem certified_percolatorVault_withdraw_delayed_exists {env opts}
-    (art : StrictElfArtifact env ``PercolatorVault.entrypoint opts expectedElfSize expectedSha256Hex)
+theorem certified_percolatorVault_withdraw_delayed_exists
+    (art : CheckedArtifact expectedElfSize expectedSha256Hex)
     {lowerPriv : Input → Ptr → Prop} {nAccounts : UInt64} {x : Input}
     (a : Accs) (mkts : List AccountView) (ix : LeanSVM.ByteSlice) (progId : Ptr) (s : SvmState)
-    (obs : CursorScratchRuntimeObligations art PercolatorVault.dispatch lowerPriv x s)
+    (obs : CheckedCursorRuntimeObligations art PercolatorVault.dispatch lowerPriv x s)
     (hDelay : s.readU64 (AccountView.dataPtr a.vault + PvOff.withdrawDelaySlots) > 0)
     (hPendPos : s.readU64 (AccountView.dataPtr a.receipt + PvRecOff.pendingWithdrawShares) > 0)
     (hBurnLe : s.readU64 (ix.ptr + 1) ≤
@@ -82,7 +84,7 @@ theorem certified_percolatorVault_withdraw_delayed_exists {env opts}
     (C : 0 < (payoutOfFull a ix s).toNat → PayContractTrail a mkts (payoutOfFull a ix s) s)
     (hOp : OpcodeInput 3 x.ptr s) :
     ∃ post, PercolatorVault.entrypoint x.ptr s = (0, post) ∧
-      CertifiedMachineOutcome art x 0 post ∧
+      CheckedCursorMachineOutcome art x 0 post ∧
       WithdrawPostFull a ix s post (fun p => Wall a p ∨ CpiFoot s (WViews a mkts) p) ∧
       payoutOfFull a ix s =
         (let live := payoutOf a ix s
@@ -105,15 +107,15 @@ theorem certified_percolatorVault_withdraw_delayed_exists {env opts}
   have hDisp : PercolatorVault.dispatch x.ptr s = .ok () post := by
     rw [dispatch_eq_of_opcode hOp]
     simpa using hRun
-  exact ⟨post, entry_ok_iff.mpr hDisp, certified_elf_refines_dispatch_ok art obs hDisp, hPost⟩
+  exact ⟨post, entry_ok_iff.mpr hDisp, checked_cursor_refines_dispatch_ok art obs hDisp, hPost⟩
 
-/-- Unknown opcodes (`op ≥ 9`) halt with `PErr.invalidInstruction` (`≠ 0`) on the certified ELF. -/
-theorem certified_percolatorVault_unknown_opcode_rejects {env opts}
-    (art : StrictElfArtifact env ``PercolatorVault.entrypoint opts expectedElfSize expectedSha256Hex)
+/-- Unknown opcodes (`op ≥ 9`) halt with `PErr.invalidInstruction` (`≠ 0`) on the checked ELF. -/
+theorem certified_percolatorVault_unknown_opcode_rejects
+    (art : CheckedArtifact expectedElfSize expectedSha256Hex)
     {lowerPriv : Input → Ptr → Prop} {op : UInt8} {x : Input} {s : SvmState}
-    (obs : CursorScratchRuntimeObligations art PercolatorVault.dispatch lowerPriv x s)
+    (obs : CheckedCursorRuntimeObligations art PercolatorVault.dispatch lowerPriv x s)
     (hOp : OpcodeInput op x.ptr s) (hGe : 9 ≤ op.toNat) :
-    CertifiedMachineOutcome art x PErr.invalidInstruction s ∧ PErr.invalidInstruction ≠ 0 := by
+    CheckedCursorMachineOutcome art x PErr.invalidInstruction s ∧ PErr.invalidInstruction ≠ 0 := by
   have hErr : PercolatorVault.dispatch x.ptr s = .err PErr.invalidInstruction s := by
     rw [dispatch_eq_of_opcode hOp]
     simp [op_ne_of_lt_le hGe (k := 0) (by decide), op_ne_of_lt_le hGe (k := 1) (by decide),
@@ -121,21 +123,49 @@ theorem certified_percolatorVault_unknown_opcode_rejects {env opts}
       op_ne_of_lt_le hGe (k := 4) (by decide), op_ne_of_lt_le hGe (k := 5) (by decide),
       op_ne_of_lt_le hGe (k := 6) (by decide), op_ne_of_lt_le hGe (k := 7) (by decide),
       op_ne_of_lt_le hGe (k := 8) (by decide), SolanaM.fail]
-  exact certified_elf_refines_err_nonzero art obs hErr (by decide)
+  exact checked_cursor_refines_err_nonzero art obs hErr (by decide)
 
 /-- Persistent `Chain` commit lift for any succeeding `PercolatorVault.dispatch` transaction. -/
-theorem certified_percolatorVault_chain_txn_commit {env opts}
-    (art : StrictElfArtifact env ``PercolatorVault.entrypoint opts expectedElfSize expectedSha256Hex)
+theorem certified_percolatorVault_chain_txn_commit
+    (art : CheckedArtifact expectedElfSize expectedSha256Hex)
     {lowerPriv : Input → Ptr → Prop} {c : Chain} {progId : Pubkey} {metas : List TxAccMeta}
     {signers : List Pubkey} {ix : ByteArray} {cpi : VerifyCpiHandler} {initSp : UInt64}
     {x : Input} {post : SvmState} (hPtr : x.ptr = ACC_MEM_LO)
-    (obs : CursorScratchRuntimeObligations art PercolatorVault.dispatch lowerPriv x
+    (obs : CheckedCursorRuntimeObligations art PercolatorVault.dispatch lowerPriv x
       (serializeTxWithCpiSp c metas signers ix progId cpi initSp))
     (hOk : PercolatorVault.dispatch ACC_MEM_LO
       (serializeTxWithCpiSp c metas signers ix progId cpi initSp) = .ok () post)
     (hFit : CommitSlotsInAccMem c metas signers post) :
-    CertifiedChainCommitOutcome art c progId PercolatorVault.dispatch metas signers ix cpi initSp x :=
-  lift_chain_txn_to_certified_elf art hPtr obs hOk hFit
+    CheckedChainCommitOutcome art c progId PercolatorVault.dispatch metas signers ix cpi initSp x :=
+  lift_chain_txn_cursor_to_checked_elf art hPtr obs hOk hFit
+
+/-- Full replay-certificate `Chain` commit lift for `PercolatorVault.dispatch` directly from
+    `FullCursorReplayCertificate` + `SourceCorrespondenceOn RuntimeInputContract`
+    (zero `Lean.Environment`, zero `StrictElfArtifact`, zero manual `RuntimeAdmissibility`). -/
+theorem certified_percolatorVault_full_cursor_replay_chain_commit
+    (cert : FullCursorReplayCertificate)
+    (hSz : cert.expectedSize = expectedElfSize) (hHex : cert.expectedSha256Hex = expectedSha256Hex)
+    (hSource : SourceCorrespondenceOn RuntimeInputContract
+      PercolatorVault.dispatch cert.lowerReplay.monoProg cert.lowerReplay.rodata)
+    {c : Chain} {progId : Pubkey} {metas : List TxAccMeta} {signers : List Pubkey}
+    {ix : ByteArray} {cpi : VerifyCpiHandler} {x : Input} {post : SvmState}
+    (hIn : CursorRuntimeInput cert x
+      (serializeTxWithCpiSp c metas signers ix progId cpi sbpfInitStackSp))
+    (hSrc : CursorSourceObligations cert.cursorBundle cert.lowerReplay.ctx (abiObservationInput x))
+    (hOk : PercolatorVault.dispatch ACC_MEM_LO
+      (serializeTxWithCpiSp c metas signers ix progId cpi sbpfInitStackSp) = .ok () post)
+    (hFit : CommitSlotsInAccMem c metas signers post) :
+    ∃ (a : LoadedArtifact) (z : Output),
+      CheckedElfExec cert.toCheckedArtifact x a z ∧
+      a.elfBytes.size = expectedElfSize ∧ a.sha256Hex = expectedSha256Hex ∧
+      commitTx c metas signers (machineSvmState z) =
+        executeChainTxnWithCpiSp c progId PercolatorVault.dispatch metas signers ix cpi
+          sbpfInitStackSp := by
+  obtain ⟨a, z, hBytes, hSzE, hSha, hBind, hHalts, hRc, hCommit, hNoTrap, hDet⟩ :=
+    fullCursorReplay_chain_step cert c progId PercolatorVault.dispatch hSource hIn hSrc hOk hFit
+  exact ⟨a, z, ⟨hBytes, hSzE, hSha, hBind, hHalts, hRc, hNoTrap, hDet⟩,
+    hSzE.trans hSz, hSha.trans hHex, hCommit⟩
+
 end Percolator.Verify.TypedCertifiedPercolatorVault
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do

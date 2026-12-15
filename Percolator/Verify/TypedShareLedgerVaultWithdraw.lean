@@ -1256,35 +1256,41 @@ theorem withdraw_cpi_decode_trail {ι : Type} {L : OriginalSlotLayout ι}
     exact slots k hk
   · exact trailSlots a extra
 
-/-- The withdrawal opcode cannot be SPL MintTo when the first account is the Core dex. -/
+/-- The withdrawal opcode cannot be SPL MintTo when the first resolved account is the Core dex. -/
 theorem withdraw_cpi_default_rejects {mem : Ptr → UInt8} {inv : CpiInvocation}
-    {dex : CpiAccountInfo} {rest : List CpiAccountInfo}
     (length : inv.dataLen = 9) (opcode : mem inv.dataPtr = IxOp.withdrawCollateral)
-    (infos : inv.infos = dex :: rest) (dexSize : dex.dataLen ≠ 82) :
+    (dexNot82 : ∀ dex rest, resolveDefaultCpiInfos mem inv = some (dex :: rest) → dex.dataLen ≠ 82) :
     defaultCpiHandler mem inv = (1, mem) := by
   unfold defaultCpiHandler
-  extract_lets w0 w1 w2 w3 isSystem isSplTokenV1 validTokSize validMintSize execSplTransfer
-    opSys amtSys newTxAlloc opSpl amtSpl decSpl authType newOpt lenOk
-  cases isSystem
-  · simp -zeta only [Bool.false_eq_true, ite_false]
-    cases isSplTokenV1
-    · rfl
-    · simp -zeta [opSpl, opcode, IxOp.withdrawCollateral, length, infos]
-      cases rest with
-      | nil => rfl
-      | cons dst tail =>
-        cases tail with
+  cases hRes : resolveDefaultCpiInfos mem inv with
+  | none => rfl
+  | some resolved =>
+    extract_lets w0 w1 w2 w3 isSystem isSplTokenV1 validTokSize validMintSize execSplTransfer
+      opSys amtSys newTxAlloc opSpl amtSpl decSpl authType newOpt lenOk
+    cases isSystem
+    · simp -zeta only [Bool.false_eq_true, ite_false]
+      cases isSplTokenV1
+      · rfl
+      · simp -zeta [opSpl, opcode, IxOp.withdrawCollateral, length]
+        cases resolved with
         | nil => rfl
-        | cons auth tail => simp -zeta [validMintSize, dexSize]
-  · simp -zeta only [ite_true, length, UInt64.reduceLT, ite_false]
-    repeat' split
-    all_goals rfl
+        | cons dex rest =>
+          cases rest with
+          | nil => rfl
+          | cons dst tail =>
+            cases tail with
+            | nil => rfl
+            | cons auth tail => simp -zeta [validMintSize, dexNot82 dex _ hRes]
+    · simp -zeta only [ite_true, length, UInt64.reduceLT, ite_false]
+      repeat' split
+      all_goals rfl
 
 /-- A newly assigned account cannot become a live receipt through the withdrawal callback. -/
 theorem withdraw_cpi_assigned_not_receipt {progId : Pubkey} {call : CpiCallArgs}
-    {s t : SvmState} {info dex : CpiAccountInfo} {rest : List CpiAccountInfo}
+    {s t : SvmState} {info : CpiAccountInfo}
     (env : CpiAgaveStrict progId s.cpiHandler) (ok : SignedCpiCallSpec call s t)
-    (infos : (call.inv s).infos = dex :: rest) (dexSize : dex.dataLen ≠ 82)
+    (dexNot82 : ∀ dex rest,
+      resolveDefaultCpiInfos s.mem (call.inv s) = some (dex :: rest) → dex.dataLen ≠ 82)
     (length : (call.inv s).dataLen = 9)
     (opcode : s.mem (call.inv s).dataPtr = IxOp.withdrawCollateral)
     (member : info ∈ (call.inv s).infos)
@@ -1296,7 +1302,7 @@ theorem withdraw_cpi_assigned_not_receipt {progId : Pubkey} {call : CpiCallArgs}
     (before : readPubkey s info.ownerPtr ≠ progId) (after : readPubkey t info.ownerPtr = progId) :
     byteArrayReadU32
       (readByteArray t info.dataPtr (t.readU64 (info.lamportsPtr + 8)).toNat) 0 ≠ MAGIC_PVREC := by
-  have zero := vault_external_cpi_assigned_zero env ok (withdraw_cpi_default_rejects length opcode infos dexSize)
+  have zero := vault_external_cpi_assigned_zero env ok (withdraw_cpi_default_rejects length opcode dexNot82)
     member writable owned ownerFit lengthFit dataFit before after
   rw [zero]
   decide

@@ -191,16 +191,19 @@ theorem init_cpi_config (core dex pfl auth : AccountView) (vk : Ptr) (bump : UIn
 theorem default_one_byte_rejects {mem : Ptr → UInt8} {inv : CpiInvocation}
     (short : inv.dataLen = 1) : defaultCpiHandler mem inv = (1, mem) := by
   unfold defaultCpiHandler
-  extract_lets w0 w1 w2 w3 isSystem isSplTokenV1 validTokSize validMintSize execSplTransfer opSys _ _
-    opSpl
-  cases isSystem
-  · simp -zeta only [Bool.false_eq_true, ↓reduceIte]
-    cases isSplTokenV1
-    · rfl
+  cases resolveDefaultCpiInfos mem inv with
+  | none => rfl
+  | some resolved =>
+    extract_lets w0 w1 w2 w3 isSystem isSplTokenV1 validTokSize validMintSize execSplTransfer opSys _ _
+      opSpl
+    cases isSystem
+    · simp -zeta only [Bool.false_eq_true, ↓reduceIte]
+      cases isSplTokenV1
+      · rfl
+      · simp -zeta only [↓reduceIte, short, UInt64.reduceLT]
+        repeat' split
+        all_goals rfl
     · simp -zeta only [↓reduceIte, short, UInt64.reduceLT]
-      repeat' split
-      all_goals rfl
-  · simp -zeta only [↓reduceIte, short, UInt64.reduceLT]
 
 end Percolator.Verify.TypedSameSlotPoolVaultInitSplit
 

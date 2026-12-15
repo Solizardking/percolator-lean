@@ -239,12 +239,33 @@ theorem unlock_cpi_bundle {cfg : GovRealmCfg} {c : Chain} {metas : List TxAccMet
   have hPdaOut : (metas[6]'h6lt).key ∉ sg →
       pdaDerive (pda3SeedsBytes TAG_GOV_ESCROW (metas[0]'h0lt).key bump) (pubkeyToBytes cfg.govProg) =
         pubkeyToBytes (metas[6]'h6lt).key := fun hNotSg => by
-    have hSOff : (slotOf c metas sg 6 + ABI.accIsSignerOffset).toNat = (slotOf c metas sg 6).toNat + 1 := by
-      have : ABI.accIsSignerOffset.toNat = 1 := rfl
-      rw [u64_add_toNat_noWrap (by omega), this]
-    have hNotSig := callerNotSigner_of_priv_mem (pid := cfg.govProg) hB h6lt hnd6 hMidPriv
-      (hMidSlot 6 h6lt hnd6 (by decide) _ ⟨by omega, by omega⟩) hNotSg
-    have hD := (hPdaCpi hNotSig).1
+    have hNoSigK : ∀ k (hk : k < metas.length)
+        (hndk : ((txAccSpecs c metas sg)[k]'((txAccSpecs_length c metas sg).symm ▸ hk)).isDup = false),
+        1 ≠ k → (metas[k]'hk).key ∉ sg → accCallerSigner mid (slotOf c metas sg k) = false := by
+      intro k hk hndk h1k hNotSgK
+      have hInfoK := serializeTx_slot_info c metas sg ix cfg.govProg hB hk hndk
+      have hHiK : (slotOf c metas sg k).toNat + 88 + (c.acctOrEmpty (metas[k]'hk).key).data.size +
+          ABI.maxPermittedDataIncrease.toNat < 2 ^ 64 := hInfoK.2.1
+      have hSOffK : (slotOf c metas sg k + ABI.accIsSignerOffset).toNat = (slotOf c metas sg k).toNat + 1 := by
+        have : ABI.accIsSignerOffset.toNat = 1 := rfl
+        rw [u64_add_toNat_noWrap (by omega), this]
+      exact callerNotSigner_of_priv_mem (pid := cfg.govProg) hB hk hndk hMidPriv
+        (hMidSlot k hk hndk h1k _ ⟨by omega, by omega⟩) hNotSgK
+    have hKey6 := (hHdrOf 6 h6lt hnd6 (by decide)).1
+    have hNoSigAll : ∀ a ∈ [slotOf c metas sg 5, slotOf c metas sg 4, slotOf c metas sg 3,
+        slotOf c metas sg 6], accKey mid a = accKey mid (slotOf c metas sg 6) →
+        accCallerSigner mid a = false := by
+      intro a ha hEq
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
+      rcases ha with rfl | rfl | rfl | rfl
+      · exact hNoSigK 5 h5lt hnd5 (by decide)
+          (((hHdrOf 5 h5lt hnd5 (by decide)).1.symm.trans (hEq.trans hKey6)) ▸ hNotSg)
+      · exact hNoSigK 4 h4lt hnd4 (by decide)
+          (((hHdrOf 4 h4lt hnd4 (by decide)).1.symm.trans (hEq.trans hKey6)) ▸ hNotSg)
+      · exact hNoSigK 3 h3lt hnd3 (by decide)
+          (((hHdrOf 3 h3lt hnd3 (by decide)).1.symm.trans (hEq.trans hKey6)) ▸ hNotSg)
+      · exact hNoSigK 6 h6lt hnd6 (by decide) hNotSg
+    have hD := (hPdaCpi hNoSigAll).1
     rw [hMidPid, (hHdrOf 6 h6lt hnd6 (by decide)).1,
       show readPubkey mid (AccountView.keyPtr (slotOf c metas sg 0)) = (metas[0]'h0lt).key from
         (hHdrOf 0 h0lt hnd0 (by decide)).1] at hD

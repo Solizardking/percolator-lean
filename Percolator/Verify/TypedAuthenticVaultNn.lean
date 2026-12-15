@@ -72,7 +72,7 @@ theorem handleWithdrawBuffer_vault_nn {c : Chain} {metas : List TxAccMeta} {sg :
   obtain ⟨-, hRun⟩ := bind_requireKeyEq_ok hRun
   obtain ⟨_, _, hVm, hRun⟩ := (bind_ok_iff ..).mp hRun
   cases checkDexVaultAndMint_pure hVm
-  obtain ⟨-, hRun⟩ := bind_requireKeyNe_ok hRun
+  obtain ⟨hNe35, hRun⟩ := bind_requireKeyNe_ok hRun
   svm_symexec hRun 4
   obtain ⟨r1, _, h1, hRun⟩ := (bind_ok_iff ..).mp hRun
   obtain ⟨-, -, -, rfl⟩ := (subU64At_ok_iff ..).mp h1
@@ -216,7 +216,23 @@ theorem handleWithdrawBuffer_vault_nn {c : Chain} {metas : List TxAccMeta} {sg :
       (hb 5 (by decide)).2.1,
       by have := (hb 5 (by decide)).2.2.2.2.1
          have := (hb 5 (by decide)).2.2.2.2.2
-         omega⟩
+         omega,
+      fun hEq => by
+        have hAt (k : Nat) (hk : k < 7) (hk0 : k ≠ 0) (hk1 : k ≠ 1) :
+            accKey s3 (accPtr ACC_MEM_LO specs k) = accKey cs (accPtr ACC_MEM_LO specs k) := by
+          have hBk := hb k hk
+          have hK8 : (AccountView.keyPtr (accPtr ACC_MEM_LO specs k)).toNat =
+              (accPtr ACC_MEM_LO specs k).toNat + 8 := by
+            unfold AccountView.keyPtr
+            have h8 : ABI.accKeyOffset.toNat = 8 := rfl
+            rw [u64_add_toNat_noWrap (by omega), h8]
+          have h32 : (32 : UInt64).toNat = 32 := rfl
+          exact readPubkey_eq_of_memEqRange (a := AccountView.keyPtr (accPtr ACC_MEM_LO specs k))
+            (by omega) (hKp k hk hk0 hk1 (AccountView.keyPtr (accPtr ACC_MEM_LO specs k)) 32
+              (by omega) (by omega))
+        have hK5 := hAt 5 (by decide) (by decide) (by decide)
+        have hK3 := hAt 3 (by decide) (by decide) (by decide)
+        exact absurd (hK3.symm.trans (hEq.symm.trans hK5)) hNe35⟩
   have hSeedLo : ACC_MEM_LO.toNat ≤ (AccountView.keyPtr (accPtr ACC_MEM_LO specs 0)).toNat := by
     have hB0 := hb 0 (by decide)
     have h8 : ABI.accKeyOffset.toNat = 8 := rfl

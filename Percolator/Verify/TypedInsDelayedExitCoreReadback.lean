@@ -39,12 +39,13 @@ private theorem disj_buf {buf p q : Ptr} {a b n m : Nat}
   omega
 
 private theorem mirrorTransfer_delZero_frame
-    {tokProg source dest : AccountView} {accs4 amount signersPtr : UInt64} {dec : UInt8}
+    {tokProg source mint dest auth : AccountView} {accs4 amount signersPtr : UInt64} {dec : UInt8}
     {s0 sMid sPost : SvmState}
     (hHand : sMid.cpiHandler = defaultCpiHandler)
     (hFr0 : MemStackOr s0 sMid (fun _ => False))
     (hSp : 344 ≤ sMid.stackSp.toNat ∧ sMid.stackSp.toNat ≤ STACK_MEM_HI.toNat)
-    (hE0 : sMid.readU64 (accs4 + 0) = source) (hE2 : sMid.readU64 (accs4 + 16) = dest)
+    (hE0 : sMid.readU64 (accs4 + 0) = source) (hE1 : sMid.readU64 (accs4 + 8) = mint)
+    (hE2 : sMid.readU64 (accs4 + 16) = dest) (hE3 : sMid.readU64 (accs4 + 24) = auth)
     (hTok : inAccMem tokProg 88) (hTokId : accKey s0 tokProg = splTokenProgId)
     (hSrc : inAccMem source 253) (hDst : inAccMem dest 253)
     (hDel0 : s0.readU32 (AccountView.dataPtr source + 72) = 0)
@@ -97,13 +98,13 @@ private theorem mirrorTransfer_delZero_frame
     (congrArg UInt64.toNat (u64_add_assoc ..)).trans (hNoW 88 (by decide))
   have hW13 := writeInstruction_ok_spec _ _ _ _ _ _ _ _ (by omega) hwriteInstruction
   have hW0 := writeAccountInfo_ok_spec _ _ _ _ (by omega) (hE0 ▸ hwriteAccountInfo)
-  have hW1 := writeAccountInfo_ok_spec _ _ _ _ (by omega) hwriteAccountInfo_1
+  have hW1 := writeAccountInfo_ok_spec _ _ _ _ (by omega) (hE1 ▸ hwriteAccountInfo_1)
   have hW2 := writeAccountInfo_ok_spec _ _ _ _ (by omega) (hE2 ▸ hwriteAccountInfo_2)
-  have hW3 := writeAccountInfo_ok_spec _ _ _ _ (by omega) hwriteAccountInfo_3
-  have hWM0 := writeMeta_ok_spec _ _ _ _ _ _ (by omega) hwriteMeta
-  have hWM1 := writeMeta_ok_spec _ _ _ _ _ _ (by omega) hwriteMeta_1
-  have hWM2 := writeMeta_ok_spec _ _ _ _ _ _ (by omega) hwriteMeta_2
-  have hWM3 := writeMeta_ok_spec _ _ _ _ _ _ (by omega) hwriteMeta_3
+  have hW3 := writeAccountInfo_ok_spec _ _ _ _ (by omega) (hE3 ▸ hwriteAccountInfo_3)
+  have hWM0 := writeMeta_ok_spec _ _ _ _ _ _ (by omega) (hE0 ▸ hwriteMeta)
+  have hWM1 := writeMeta_ok_spec _ _ _ _ _ _ (by omega) (hE1 ▸ hwriteMeta_1)
+  have hWM2 := writeMeta_ok_spec _ _ _ _ _ _ (by omega) (hE2 ▸ hwriteMeta_2)
+  have hWM3 := writeMeta_ok_spec _ _ _ _ _ _ (by omega) (hE3 ▸ hwriteMeta_3)
   have hHand13 : sMid₁₃.cpiHandler = defaultCpiHandler := by
     rw [hW13.2.1, hW3.2.1, hW2.2.1, hW1.2.1, hW0.2.1, hWM3.2.1, hWM2.2.1, hWM1.2.1, hWM0.2.1,
       hsMid₄, hsMid₃, hsMid₂, hsMid₁]
@@ -114,8 +115,13 @@ private theorem mirrorTransfer_delZero_frame
     (if (signersPtr == 0) = true then 0 else 1)
     sMid₁₃.callerProgramId sMid₁₃.txDataAllocated sMid₁₃.callerSlotPrivileges
   have hInv : isSplTokenV1Inv sMid₁₃.mem inv ∧ inv.dataLen ≥ 10 ∧ sMid₁₃.mem inv.dataPtr = 12 ∧
+      inv.metasLen = 4 ∧ inv.metasPtr ≠ 0 ∧
       ∃ sI mI dI aI, inv.infos = [sI, mI, dI, aI] ∧
-        sI.dataPtr = AccountView.dataPtr source ∧ dI.dataPtr = AccountView.dataPtr dest := by
+        sI.dataPtr = AccountView.dataPtr source ∧ dI.dataPtr = AccountView.dataPtr dest ∧
+        memReadU64 sMid₁₃.mem inv.metasPtr = sI.keyPtr ∧
+        memReadU64 sMid₁₃.mem (inv.metasPtr + 16) = mI.keyPtr ∧
+        memReadU64 sMid₁₃.mem (inv.metasPtr + 16 + 16) = dI.keyPtr ∧
+        memReadU64 sMid₁₃.mem (inv.metasPtr + 16 + 16 + 16) = aI.keyPtr := by
     have hEq2 : buf + 104 + 56 + 56 = buf + 104 + 112 := by
       rw [u64_add_assoc, u64_add_assoc, u64_add_assoc]
       rfl
@@ -126,10 +132,120 @@ private theorem mirrorTransfer_delZero_frame
     have hS13 := hW13.2.2.2.2.2.2.2.2.2
     have hProgPtr : memReadU64 sMid₁₃.mem buf = AccountView.keyPtr tokProg :=
       (memReadU64_eq_readU64 sMid₁₃ buf).trans hW13.2.2.2.2.1
+    have hMetasPtr : memReadU64 sMid₁₃.mem (buf + 8) = buf + 40 :=
+      (memReadU64_eq_readU64 sMid₁₃ (buf + 8)).trans hW13.2.2.2.2.2.1
+    have hMetasLen : memReadU64 sMid₁₃.mem (buf + 16) = 4 :=
+      (memReadU64_eq_readU64 sMid₁₃ (buf + 16)).trans hW13.2.2.2.2.2.2.1
     have hDataPtr : memReadU64 sMid₁₃.mem (buf + 24) = buf + 328 :=
       (memReadU64_eq_readU64 sMid₁₃ (buf + 24)).trans hW13.2.2.2.2.2.2.2.1
     have hDataLen : memReadU64 sMid₁₃.mem (buf + 32) = 10 :=
       (memReadU64_eq_readU64 sMid₁₃ (buf + 32)).trans hW13.2.2.2.2.2.2.2.2.1
+    have h8 : (8 : UInt64).toNat = 8 := rfl
+    have h10 : (10 : UInt64).toNat = 10 := rfl
+    have h40 : (40 : UInt64).toNat = 40 := rfl
+    have hMPtrNe : buf + 40 ≠ 0 := fun h => by
+      have := congrArg UInt64.toNat h
+      rw [hQ0] at this
+      change buf.toNat + 40 = 0 at this
+      omega
+    have hK0 : memReadU64 sMid₁₃.mem (buf + 104) = AccountView.keyPtr source := by
+      refine (memReadU64_eq_readU64 sMid₁₃ (buf + 104)).trans
+        ((readU64_eq_of_memEqRange (by omega) fun y hy => ?_).trans
+        hW0.2.2.2.2.1)
+      have hy' : inSpanNat (buf + 104) 40 y := by
+        unfold inSpan at hy
+        exact ⟨by omega, by omega⟩
+      rw [hS13 y (disj_buf hP0 (Nat.add_zero _).symm (Or.inr (by decide)) hy'),
+        hS12 y (disj_buf hP0 hP3 (Or.inl (by decide)) hy'),
+        hS11 y (disj_buf hP0 hP2 (Or.inl (by decide)) hy'),
+        hS10 y (disj_buf hP0 hP1 (Or.inl (by decide)) hy')]
+    have hK1 : memReadU64 sMid₁₃.mem (buf + 104 + 56) = AccountView.keyPtr mint := by
+      refine (memReadU64_eq_readU64 sMid₁₃ (buf + 104 + 56)).trans
+        ((readU64_eq_of_memEqRange (by omega) fun y hy => ?_).trans hW1.2.2.2.2.1)
+      have hy' : inSpanNat (buf + 104 + 56) 40 y := by
+        unfold inSpan at hy
+        exact ⟨by omega, by omega⟩
+      rw [hS13 y (disj_buf hP1 (Nat.add_zero _).symm (Or.inr (by decide)) hy'),
+        hS12 y (disj_buf hP1 hP3 (Or.inl (by decide)) hy'),
+        hS11 y (disj_buf hP1 hP2 (Or.inl (by decide)) hy')]
+    have hK2 : memReadU64 sMid₁₃.mem (buf + 104 + 56 + 56) = AccountView.keyPtr dest := by
+      rw [hEq2]
+      refine (memReadU64_eq_readU64 sMid₁₃ (buf + 104 + 112)).trans
+        ((readU64_eq_of_memEqRange (by omega) fun y hy => ?_).trans hW2.2.2.2.2.1)
+      have hy' : inSpanNat (buf + 104 + 112) 40 y := by
+        unfold inSpan at hy
+        exact ⟨by omega, by omega⟩
+      rw [hS13 y (disj_buf hP2 (Nat.add_zero _).symm (Or.inr (by decide)) hy'),
+        hS12 y (disj_buf hP2 hP3 (Or.inl (by decide)) hy')]
+    have hK3 : memReadU64 sMid₁₃.mem (buf + 104 + 56 + 56 + 56) = AccountView.keyPtr auth := by
+      have hEq3 : buf + 104 + 56 + 56 + 56 = buf + 104 + 168 := by
+        simp only [u64_add_assoc]
+        rfl
+      rw [hEq3]
+      refine (memReadU64_eq_readU64 sMid₁₃ (buf + 104 + 168)).trans
+        ((readU64_eq_of_memEqRange (by omega) fun y hy => ?_).trans hW3.2.2.2.2.1)
+      have hy' : inSpanNat (buf + 104 + 168) 40 y := by
+        unfold inSpan at hy
+        exact ⟨by omega, by omega⟩
+      exact hS13 y (disj_buf hP3 (Nat.add_zero _).symm (Or.inr (by decide)) hy')
+    have hM0 : memReadU64 sMid₁₃.mem (buf + 40) = AccountView.keyPtr source := by
+      refine (memReadU64_eq_readU64 sMid₁₃ (buf + 40)).trans
+        ((readU64_eq_of_memEqRange (by omega) fun y hy => ?_).trans hWM0.2.2.2.2.1)
+      have hy' : inSpanNat (buf + 40) 10 y := by
+        unfold inSpan at hy
+        exact ⟨by omega, by omega⟩
+      rw [hS13 y (disj_buf hQ0 (Nat.add_zero _).symm (Or.inr (by decide)) hy'),
+        hS12 y (disj_buf hQ0 hP3 (Or.inl (by decide)) hy'),
+        hS11 y (disj_buf hQ0 hP2 (Or.inl (by decide)) hy'),
+        hS10 y (disj_buf hQ0 hP1 (Or.inl (by decide)) hy'),
+        hS9 y (disj_buf hQ0 hP0 (Or.inl (by decide)) hy'),
+        hWM3.2.2.2.2.2.2.2 y (disj_buf hQ0 hQ3 (Or.inl (by decide)) hy'),
+        hWM2.2.2.2.2.2.2.2 y (disj_buf hQ0 hQ2 (Or.inl (by decide)) hy'),
+        hWM1.2.2.2.2.2.2.2 y (disj_buf hQ0 hQ1 (Or.inl (by decide)) hy')]
+    have hM1 : memReadU64 sMid₁₃.mem (buf + 40 + 16) = AccountView.keyPtr mint := by
+      refine (memReadU64_eq_readU64 sMid₁₃ (buf + 40 + 16)).trans
+        ((readU64_eq_of_memEqRange (by omega) fun y hy => ?_).trans hWM1.2.2.2.2.1)
+      have hy' : inSpanNat (buf + 40 + 16) 10 y := by
+        unfold inSpan at hy
+        exact ⟨by omega, by omega⟩
+      rw [hS13 y (disj_buf hQ1 (Nat.add_zero _).symm (Or.inr (by decide)) hy'),
+        hS12 y (disj_buf hQ1 hP3 (Or.inl (by decide)) hy'),
+        hS11 y (disj_buf hQ1 hP2 (Or.inl (by decide)) hy'),
+        hS10 y (disj_buf hQ1 hP1 (Or.inl (by decide)) hy'),
+        hS9 y (disj_buf hQ1 hP0 (Or.inl (by decide)) hy'),
+        hWM3.2.2.2.2.2.2.2 y (disj_buf hQ1 hQ3 (Or.inl (by decide)) hy'),
+        hWM2.2.2.2.2.2.2.2 y (disj_buf hQ1 hQ2 (Or.inl (by decide)) hy')]
+    have hM2 : memReadU64 sMid₁₃.mem (buf + 40 + 16 + 16) = AccountView.keyPtr dest := by
+      have hEqM2 : buf + 40 + 16 + 16 = buf + 40 + 32 := by
+        simp only [u64_add_assoc]
+        rfl
+      rw [hEqM2]
+      refine (memReadU64_eq_readU64 sMid₁₃ (buf + 40 + 32)).trans
+        ((readU64_eq_of_memEqRange (by omega) fun y hy => ?_).trans hWM2.2.2.2.2.1)
+      have hy' : inSpanNat (buf + 40 + 32) 10 y := by
+        unfold inSpan at hy
+        exact ⟨by omega, by omega⟩
+      rw [hS13 y (disj_buf hQ2 (Nat.add_zero _).symm (Or.inr (by decide)) hy'),
+        hS12 y (disj_buf hQ2 hP3 (Or.inl (by decide)) hy'),
+        hS11 y (disj_buf hQ2 hP2 (Or.inl (by decide)) hy'),
+        hS10 y (disj_buf hQ2 hP1 (Or.inl (by decide)) hy'),
+        hS9 y (disj_buf hQ2 hP0 (Or.inl (by decide)) hy'),
+        hWM3.2.2.2.2.2.2.2 y (disj_buf hQ2 hQ3 (Or.inl (by decide)) hy')]
+    have hM3 : memReadU64 sMid₁₃.mem (buf + 40 + 16 + 16 + 16) = AccountView.keyPtr auth := by
+      have hEqM3 : buf + 40 + 16 + 16 + 16 = buf + 40 + 48 := by
+        simp only [u64_add_assoc]
+        rfl
+      rw [hEqM3]
+      refine (memReadU64_eq_readU64 sMid₁₃ (buf + 40 + 48)).trans
+        ((readU64_eq_of_memEqRange (by omega) fun y hy => ?_).trans hWM3.2.2.2.2.1)
+      have hy' : inSpanNat (buf + 40 + 48) 10 y := by
+        unfold inSpan at hy
+        exact ⟨by omega, by omega⟩
+      rw [hS13 y (disj_buf hQ3 (Nat.add_zero _).symm (Or.inr (by decide)) hy'),
+        hS12 y (disj_buf hQ3 hP3 (Or.inl (by decide)) hy'),
+        hS11 y (disj_buf hQ3 hP2 (Or.inl (by decide)) hy'),
+        hS10 y (disj_buf hQ3 hP1 (Or.inl (by decide)) hy'),
+        hS9 y (disj_buf hQ3 hP0 (Or.inl (by decide)) hy')]
     have hTokEq : memReadPubkey sMid₁₃.mem (AccountView.keyPtr tokProg) = splTokenProgId := by
       have hK8 : (AccountView.keyPtr tokProg).toNat = tokProg.toNat + 8 :=
         u64_add_ofNat_toNat_noWrap (k := 8) (by omega)
@@ -175,14 +291,15 @@ private theorem mirrorTransfer_delZero_frame
       rw [hS13 y (disj_buf hP2 (Nat.add_zero _).symm (Or.inr (by decide)) hy),
         hS12 y (disj_buf hP2 hP3 (Or.inl (by decide)) hy)]
     dsimp only [inv, decodeCpiInvocation]
-    rw [hProgPtr, hDataPtr, hDataLen, show (4 : UInt64).toNat = 4 from rfl]
+    rw [hProgPtr, hMetasPtr, hMetasLen, hDataPtr, hDataLen, show (4 : UInt64).toNat = 4 from rfl]
     dsimp only [decodeCpiInfos]
-    refine ⟨?_, UInt64.le_refl 10, hOp12, _, _, _, _, rfl, hD0, hD2⟩
+    refine ⟨?_, UInt64.le_refl 10, hOp12, rfl, hMPtrNe, _, _, _, _, rfl, hD0, hD2,
+      hM0.trans hK0.symm, hM1.trans hK1.symm, hM2.trans hK2.symm, hM3.trans hK3.symm⟩
     unfold isSplTokenV1Inv
     have hSpl := congrArg (fun k => (k.w0, k.w1, k.w2, k.w3)) hTokEq
     simp only [memReadPubkey, splTokenProgId, Prod.mk.injEq] at hSpl
     exact hSpl
-  obtain ⟨hSplInv, hDL10, hOp12, sI, mI, dI, aI, hInfos, hSD, hDD⟩ := hInv
+  obtain ⟨hSplInv, hDL10, hOp12, hMLen, hMPtr, sI, mI, dI, aI, hInfos, hSD, hDD, hM0, hM1, hM2, hM3⟩ := hInv
   have hDel13 : memReadU32 sMid₁₃.mem (sI.dataPtr + 72) = 0 := by
     rw [hSD]
     have h72 : (AccountView.dataPtr source + 72).toNat = source.toNat + 160 :=
@@ -222,13 +339,24 @@ private theorem mirrorTransfer_delZero_frame
       omega)
   have h14 := sysInvokeSignedC_mem_eq_of_proposed_eq hcpi (x := x) fun prop hCall => by
     rw [hHand13] at hCall
+    obtain ⟨dst', auth', hDstOr, _, _, _, _, hRes⟩ :=
+      SplTokenSpecs.resolveDefaultCpiInfos_splTransferChecked_of_metas4 sMid₁₃.mem prop inv
+        sI mI dI aI hSplInv hDL10 hOp12 hInfos hMLen hMPtr hM0 hM1 hM2 hM3 hCall
+    have hDstNW : (dst'.dataPtr + 64).toNat + 8 ≤ 2 ^ 64 := by
+      rcases hDstOr with rfl | rfl
+      · rw [hSD]
+        omega
+      · rw [hDD]
+        omega
+    have hNotDst : ¬ inSpan (dst'.dataPtr + 64) 8 x := by
+      rcases hDstOr with rfl | rfl
+      · exact hSD ▸ hNS
+      · exact hDD ▸ hND
     have hFrame := (defaultCpiHandler_splTransferChecked_delZero_frame sMid₁₃.mem prop _
-      sI mI dI aI [] hSplInv hDL10 hOp12 hInfos hCall hDel13 hNat13 (by
+      sI mI dst' auth' [] hSplInv hDL10 hOp12 hRes hCall hDel13 hNat13 (by
         rw [hSD]
-        omega) (by
-        rw [hDD]
-        omega)).2
-    exact hFrame x (hSD ▸ hNS) (hDD ▸ hND)
+        omega) hDstNW).2
+    exact hFrame x (hSD ▸ hNS) hNotDst
   exact h14.trans (hAbv x hx)
 
 /-- Under `defaultCpiHandler`, `CPI.tokenTransferCheckedSigned` preserves every byte `x ≥ STACK_MEM_HI`
@@ -256,7 +384,8 @@ theorem splSigned_delZero_frame
     rw [hs0₁₅, hs0₁₄, hs0₁₃, hs0₁₂, hs0₁₁, hs0₁₀, hs0₉, hs0₈, hs0₇, hs0₆, hs0₅, hs0₄, hs0₃, hs0₂, hs0₁]
     exact hHand
   exact mirrorTransfer_delZero_frame hHand15 (by svm_frame_close) ⟨by omega, by omega⟩
-    (by svm_frame_close) (by svm_frame_close) hTok hTokId hSrc hDst hDel0 hNonNat hOk
+    (by svm_frame_close) (by svm_frame_close) (by svm_frame_close) (by svm_frame_close)
+    hTok hTokId hSrc hDst hDel0 hNonNat hOk
 
 #print axioms splSigned_delZero_frame
 

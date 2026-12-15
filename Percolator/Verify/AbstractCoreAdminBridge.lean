@@ -120,10 +120,13 @@ private theorem initDex_vault_cpi {progId : Pubkey} {c : AccountDb} {metas : Lis
       top.cpiHandler = defaultCpiHandler ∧ 1024 ≤ top.stackSp.toNat ∧ top.stackSp.toNat ≤ STACK_MEM_HI.toNat := by
     let hSp : b.tx.sPre.stackSp = STACK_MEM_HI := rfl
     split at transfer
-    · obtain ⟨stack, handler, _, _, _, _, _, _, _, _, _, mem⟩ := systemTransfer_ok hPol rfl
+    · have hKey13 : accKey b.tx.sPre (b.tx.slotPtr 1) ≠ accKey b.tx.sPre (b.tx.slotPtr 3) :=
+        fun he => b.tx.key_ne (by decide : (⟨1, by decide⟩ : Fin 6) ≠ ⟨3, by decide⟩)
+          (nd ⟨1, by decide⟩) (nd ⟨3, by decide⟩) (i1.2.2.2.1.symm.trans (he.trans i3.2.2.2.1))
+      obtain ⟨stack, handler, _, _, _, _, _, _, _, _, _, mem⟩ := systemTransfer_ok hPol rfl
         (show 200 ≤ STACK_MEM_HI.toNat by decide) (show STACK_MEM_HI.toNat ≤ STACK_MEM_HI.toNat by decide)
         i5.1 (by omega) sysId i1.1 (by omega) i3.1 (by omega)
-        (slots_disjoint (fits 1) (fits 3) (by decide) (nd 1) (nd 3)) transfer
+        (slots_disjoint (fits 1) (fits 3) (by decide) (nd 1) (nd 3)) hKey13 transfer
       let h200 : top.stackSp = STACK_MEM_HI - 200 := stack.trans (congrArg (· - 200) hSp)
       exact ⟨mem, handler, h200 ▸ by decide, h200 ▸ by decide⟩
     · obtain ⟨_, rfl⟩ := (pure_ok_iff ..).mp transfer

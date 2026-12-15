@@ -20,11 +20,15 @@ open Percolator.Verify.TypedIncClaimMintWire
 
 theorem defaultCpiHandler_splMintTo_back
     (mem mem' : UInt64 → UInt8) (inv : CpiInvocation)
-    (mint dst auth : CpiAccountInfo) (rest : List CpiAccountInfo)
+    (mint dst auth : CpiAccountInfo)
     (hProg : isSplTokenV1Inv mem inv)
     (hLen : inv.dataLen ≥ 9)
     (hOp : mem inv.dataPtr = 7)
-    (hInfos : inv.infos = mint :: dst :: auth :: rest)
+    (hInfos : inv.infos = [mint, dst, auth])
+    (hMLen : inv.metasLen = 3) (hMPtr : inv.metasPtr ≠ 0)
+    (hM0 : memReadU64 mem inv.metasPtr = mint.keyPtr)
+    (hM1 : memReadU64 mem (inv.metasPtr + 16) = dst.keyPtr)
+    (hM2 : memReadU64 mem (inv.metasPtr + 16 + 16) = auth.keyPtr)
     (hOk : defaultCpiHandler mem inv = (0, mem')) :
     memEq32 mem mint.ownerPtr inv.progKeyPtr = true ∧
     memEq32 mem dst.ownerPtr inv.progKeyPtr = true ∧
@@ -55,8 +59,21 @@ theorem defaultCpiHandler_splMintTo_back
     have h1 := UInt64.lt_iff_toNat_lt.mp hlt
     have h2 := UInt64.le_iff_toNat_le.mp hLen
     omega
+  have hRes : ∃ d' a', (d' = mint ∨ d' = dst) ∧
+      resolveDefaultCpiInfos mem inv = some [mint, d', a'] := by
+    unfold resolveDefaultCpiInfos
+    have hCond : ((inv.metasLen != 0 && inv.metasPtr == 0) || inv.metasLen > 255) = false := by
+      simp [hMLen, hMPtr]
+    rw [hCond, hMLen, hInfos]
+    simp only [Bool.false_eq_true, ↓reduceIte, show (3 : UInt64).toNat = 3 from rfl,
+      decodeCpiMetas, hM0, hM1, hM2, resolveCpiMetaInfos, List.find?, memEq32_self]
+    cases h1 : memEq32 mem mint.keyPtr dst.keyPtr
+    all_goals cases h2 : memEq32 mem mint.keyPtr auth.keyPtr
+    all_goals cases h3 : memEq32 mem dst.keyPtr auth.keyPtr
+    all_goals simp
+  obtain ⟨d', a', hd', hResolved⟩ := hRes
   unfold defaultCpiHandler at hOk
-  simp only [hNotSys, hSpl, hLen1, hLen9, hOp, hInfos, Bool.false_eq_true, ↓reduceIte,
+  simp only [hResolved, hNotSys, hSpl, hLen1, hLen9, hOp, Bool.false_eq_true, ↓reduceIte,
     show ((7 : UInt8) == 3) = false by decide,
     show ((7 : UInt8) == 12) = false by decide,
     show ((7 : UInt8) == 7) = true by decide] at hOk
@@ -73,10 +90,14 @@ theorem defaultCpiHandler_splMintTo_back
         · exact (hb rfl).elim
         · rfl
       have hM82 : mint.dataLen = 82 := beq_iff_eq.mp (hBoolT _ hLenM)
-      have hD165 : dst.dataLen = 165 := beq_iff_eq.mp (hBoolT _ hLenD)
-      refine ⟨hBoolT _ hOwnM, hBoolT _ hOwnD, hM82, hD165, fun hMW hDW x hxM hxD => ?_⟩
-      rw [memWriteU64_outside _ (dst.dataPtr + 64) x _ hDW hxD,
-        memWriteU64_outside mem (mint.dataPtr + 36) x _ hMW hxM]
+      have hD165 : d'.dataLen = 165 := beq_iff_eq.mp (hBoolT _ hLenD)
+      rcases hd' with hEq | hEq
+      · rw [hEq, hM82] at hD165
+        cases hD165
+      · rw [hEq] at hOwnD hD165
+        refine ⟨hBoolT _ hOwnM, hBoolT _ hOwnD, hM82, hD165, fun hMW hDW x hxM hxD => ?_⟩
+        rw [hEq, memWriteU64_outside _ (dst.dataPtr + 64) x _ hDW hxD,
+          memWriteU64_outside mem (mint.dataPtr + 36) x _ hMW hxM]
 
 theorem isSplTokenV1Inv_of_key {s : SvmState} {p : Ptr}
     (hKey : readPubkey s p = splTokenProgId) :
@@ -179,7 +200,12 @@ theorem mintToBody_stage_elim {tokProg mint dst auth : AccountView} {s1 s2 : Svm
       memReadU64 sPrep.mem (buf + 88 + 24) = AccountView.dataPtr mint ∧
       memReadU64 sPrep.mem (buf + 88 + 32) = AccountView.ownerPtr mint ∧
       memReadU64 sPrep.mem (buf + 88 + 56 + 24) = AccountView.dataPtr dst ∧
-      memReadU64 sPrep.mem (buf + 88 + 56 + 32) = AccountView.ownerPtr dst := by
+      memReadU64 sPrep.mem (buf + 88 + 56 + 32) = AccountView.ownerPtr dst ∧
+      memReadU64 sPrep.mem (buf + 8) = buf + 40 ∧
+      memReadU64 sPrep.mem (buf + 16) = 3 ∧
+      memReadU64 sPrep.mem (buf + 40) = memReadU64 sPrep.mem (buf + 88) ∧
+      memReadU64 sPrep.mem (buf + 40 + 16) = memReadU64 sPrep.mem (buf + 88 + 56) ∧
+      memReadU64 sPrep.mem (buf + 40 + 16 + 16) = memReadU64 sPrep.mem (buf + 88 + 56 + 56) := by
   rw [tokenMintToSigned_eq_body] at hRun
   have hSt : STACK_MEM_HI.toNat ≤ ACC_MEM_LO.toNat := by decide
   have hSt64 : STACK_MEM_HI.toNat < 2 ^ 64 := by decide
@@ -248,10 +274,52 @@ theorem mintToBody_stage_elim {tokProg mint dst auth : AccountView} {s1 s2 : Svm
      (hAi2.2.2.2.2.2.2.2.2.2.2.2 x (hD _ _ 51 51 x (Or.inr (by omega)) hx))
   have h8 : (8 : UInt64).toNat = 8 := rfl
   have h1 : (1 : UInt64).toNat = 1 := rfl
+  have hRdKey : ∀ (p : Ptr) (sW : SvmState), p.toNat + 8 ≤ STACK_MEM_HI.toNat →
+      (∀ x, inSpanNat p 8 x → s₁₀.mem x = sW.mem x) →
+      memReadU64 s₁₀.mem p = sW.readU64 p := fun p sW hp hEq =>
+    (memReadU64_eq_readU64 ..).trans (readU64_eq_of_memEqRange (by omega) fun x ⟨h1, h2⟩ => hEq x ⟨h1, h2⟩)
+  have hM0K : memReadU64 s₁₀.mem (buf + 40) = s₄.readU64 (buf + 40) :=
+    hRdKey _ _ (by omega) fun x hx =>
+      (hIx.2.2.2.2.2.2.2.2.2 x (hD _ _ 40 8 x (Or.inl (by omega)) hx)).trans
+      ((hAi2.2.2.2.2.2.2.2.2.2.2.2 x (hD _ _ 51 8 x (Or.inr (by omega)) hx)).trans
+      ((hAi1.2.2.2.2.2.2.2.2.2.2.2 x (hD _ _ 51 8 x (Or.inr (by omega)) hx)).trans
+      ((hAi0.2.2.2.2.2.2.2.2.2.2.2 x (hD _ _ 51 8 x (Or.inr (by omega)) hx)).trans
+      ((hMt2.2.2.2.2.2.2.2 x (hD _ _ 10 8 x (Or.inr (by omega)) hx)).trans
+       (hMt1.2.2.2.2.2.2.2 x (hD _ _ 10 8 x (Or.inr (by omega)) hx))))))
+  have hM1K : memReadU64 s₁₀.mem (buf + 40 + 16) = s₅.readU64 (buf + 40 + 16) :=
+    hRdKey _ _ (by omega) fun x hx =>
+      (hIx.2.2.2.2.2.2.2.2.2 x (hD _ _ 40 8 x (Or.inl (by omega)) hx)).trans
+      ((hAi2.2.2.2.2.2.2.2.2.2.2.2 x (hD _ _ 51 8 x (Or.inr (by omega)) hx)).trans
+      ((hAi1.2.2.2.2.2.2.2.2.2.2.2 x (hD _ _ 51 8 x (Or.inr (by omega)) hx)).trans
+      ((hAi0.2.2.2.2.2.2.2.2.2.2.2 x (hD _ _ 51 8 x (Or.inr (by omega)) hx)).trans
+       (hMt2.2.2.2.2.2.2.2 x (hD _ _ 10 8 x (Or.inr (by omega)) hx)))))
+  have hM2K : memReadU64 s₁₀.mem (buf + 40 + 16 + 16) = s₆.readU64 (buf + 40 + 16 + 16) :=
+    hRdKey _ _ (by omega) fun x hx =>
+      (hIx.2.2.2.2.2.2.2.2.2 x (hD _ _ 40 8 x (Or.inl (by omega)) hx)).trans
+      ((hAi2.2.2.2.2.2.2.2.2.2.2.2 x (hD _ _ 51 8 x (Or.inr (by omega)) hx)).trans
+      ((hAi1.2.2.2.2.2.2.2.2.2.2.2 x (hD _ _ 51 8 x (Or.inr (by omega)) hx)).trans
+       (hAi0.2.2.2.2.2.2.2.2.2.2.2 x (hD _ _ 51 8 x (Or.inr (by omega)) hx))))
+  have hA0K : memReadU64 s₁₀.mem (buf + 88) = s₇.readU64 (buf + 88) :=
+    hRdKey _ _ (by omega) fun x hx =>
+      (hIx.2.2.2.2.2.2.2.2.2 x (hD _ _ 40 8 x (Or.inl (by omega)) hx)).trans
+      ((hAi2.2.2.2.2.2.2.2.2.2.2.2 x (hD _ _ 51 8 x (Or.inr (by omega)) hx)).trans
+       (hAi1.2.2.2.2.2.2.2.2.2.2.2 x (hD _ _ 51 8 x (Or.inr (by omega)) hx)))
+  have hA1K : memReadU64 s₁₀.mem (buf + 88 + 56) = s₈.readU64 (buf + 88 + 56) :=
+    hRdKey _ _ (by omega) fun x hx =>
+      (hIx.2.2.2.2.2.2.2.2.2 x (hD _ _ 40 8 x (Or.inl (by omega)) hx)).trans
+       (hAi2.2.2.2.2.2.2.2.2.2.2.2 x (hD _ _ 51 8 x (Or.inr (by omega)) hx))
+  have hA2K : memReadU64 s₁₀.mem (buf + 88 + 56 + 56) = s₉.readU64 (buf + 88 + 56 + 56) :=
+    hRdKey _ _ (by omega) fun x hx =>
+      hIx.2.2.2.2.2.2.2.2.2 x (hD _ _ 40 8 x (Or.inl (by omega)) hx)
   refine ⟨buf, s₁₀, rc, hBufHi, ?_, hcpi, ?_,
     (memReadU64_eq_readU64 ..).trans hIx.2.2.2.2.1,
     (memReadU64_eq_readU64 ..).trans hIx.2.2.2.2.2.2.2.1,
-    (memReadU64_eq_readU64 ..).trans hIx.2.2.2.2.2.2.2.2.1, ?_, ?_, ?_, ?_, ?_⟩
+    (memReadU64_eq_readU64 ..).trans hIx.2.2.2.2.2.2.2.2.1, ?_, ?_, ?_, ?_, ?_,
+    (memReadU64_eq_readU64 ..).trans hIx.2.2.2.2.2.1,
+    (memReadU64_eq_readU64 ..).trans hIx.2.2.2.2.2.2.1,
+    hM0K.trans (hMt0.2.2.2.2.1.trans (hAi0.2.2.2.2.1.symm.trans hA0K.symm)),
+    hM1K.trans (hMt1.2.2.2.2.1.trans (hAi1.2.2.2.2.1.symm.trans hA1K.symm)),
+    hM2K.trans (hMt2.2.2.2.2.1.trans (hAi2.2.2.2.2.1.symm.trans hA2K.symm))⟩
   · rw [hIx.2.1, hAi2.2.1, hAi1.2.1, hAi0.2.1, hMt2.2.1, hMt1.2.1, hMt0.2.1, hs₃, hs₂, hs₁]
     exact hHandSt.trans hHand
   · intro x hx

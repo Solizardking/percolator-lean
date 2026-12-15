@@ -245,7 +245,6 @@ private theorem deposit_post_cpi_commit {progId pool : Pubkey} {c : Chain}
     (b : TxSlotBundle c metas signers ix progId 10)
     {s u t : SvmState} {call : CpiCallArgs} {program : AccountView} {data : LeanSVM.ByteSlice}
     {entries : List CpiInvokeAuto.MetaEntry} {views : List AccountView} {k : Nat}
-    {dex market owner token mint vault tokenProgram : CpiAccountInfo}
     (wire : CpiInvokeAuto.CpiInvokeSpec s u call program data entries views)
     (frame : AccountFrameAuto.StepFrame (CpiInvokeAuto.writableByte call u) k s t)
     (hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
@@ -257,8 +256,8 @@ private theorem deposit_post_cpi_commit {progId pool : Pubkey} {c : Chain}
     (ok : CpiInvokeAuto.SignedCpiCallSpec call u t)
     (length : (call.inv u).dataLen = 9)
     (opcode : u.mem (call.inv u).dataPtr = 8 ∨ u.mem (call.inv u).dataPtr = 24)
-    (infos : (call.inv u).infos = [dex, market, owner, token, mint, vault, tokenProgram])
-    (marketSize : MktOff.size ≤ market.dataLen)
+    (mintNot82 : ∀ src mnt rest',
+      resolveDefaultCpiInfos u.mem (call.inv u) = some (src :: mnt :: rest') → mnt.dataLen ≠ 82)
     (poolWritable : TxCommitFrame.WritableSlot b 0) (recWritable : TxCommitFrame.WritableSlot b 1)
     (poolOwner : (b.acct 0).owner = progId) (recOwner : (b.acct 1).owner = progId)
     (poolSize : InsPoolOff.size.toNat ≤ (b.acct 0).data.size)
@@ -266,7 +265,7 @@ private theorem deposit_post_cpi_commit {progId pool : Pubkey} {c : Chain}
     DepositReadback b s t ∧ DepositCpiFrame b pool call s u t :=
   ins_liquidity_post_cpi_readback b
     (ins_deposit_cpi_commit_frame (pool := pool) b wire frame hi headers mapped
-      programWindow direct env ok length opcode infos marketSize)
+      programWindow direct env ok length opcode mintNot82)
     poolWritable recWritable poolOwner recOwner poolSize recSize
 
 open CpiInvokeAuto
@@ -764,9 +763,20 @@ private theorem deposit_success_preserves {progId pool : Pubkey} {c : Chain}
       simpa only [initialMem, TxSlotBundle.sPre] using flag)⟩
   have wp : TxCommitFrame.WritableSlot b 0 := writable 0 (epool ▸ admission.poolWritable)
   have wr : TxCommitFrame.WritableSlot b 1 := writable 1 (erec ▸ admission.receiptWritable)
+  have mintNot82 := resolveDefaultCpiInfos_ins_market_size b (iDex := 3) (iMkt := 4)
+    (by decide) (nd 3) (nd 4) wire writtenRoom.2 (headers 3 (nd 3)) (headers 4 (nd 4))
+    (e0 := (1, 0)) (e1 := (1, 0))
+    (eTail := [(a.owner, 0, 1), (a.token, 1, 0), (a.mint, 0, 0), (a.vault, 1, 0), (a.tokenProgram, 0, 0)])
+    (vTail := [a.owner, a.token, a.mint, a.vault, a.tokenProgram])
+    (by
+      simp only [withdrawEntries, edex, emarket]
+      rfl)
+    (by
+      simp only [edex, emarket]
+      rfl) (emarket ▸ marketSize)
   obtain ⟨readback, facts⟩ := deposit_post_cpi_commit (pool := pool) b wire frame writtenRoom.2
     headers mapped programWindow direct (wire.handler ▸ fields.handler ▸ initialEnv) signed wire.dataLen
-    opcode wire.infos marketSize wp wr poolOwner recOwner poolSize recFits
+    opcode mintNot82 wp wr poolOwner recOwner poolSize recFits
   have preFrame := ins_deposit_pre_commit_frame (nd 0) (nd 1) poolSize recFits initialMem
     (show MemStackOr initial written (fun x => inSpan (b.dataPtr 0) InsPoolOff.size x ∨
       inSpan (b.dataPtr 1) InsRecOff.size x) from by simpa only [epool, erec, TxSlotBundle.dataPtr] using fields.frame)

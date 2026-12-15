@@ -15,13 +15,15 @@ open Percolator.Core Percolator.Verify.AbstractTokenOwnerPinCore
 
 /-- The burn alternative in RewardModule settlement also pins escrow and mint owners. -/
 theorem reward_settleEpoch_burn_ownerPin
-    {mem mem' : UInt64 → UInt8} {inv : CpiInvocation} {src mint auth : CpiAccountInfo}
+    {mem mem' : UInt64 → UInt8} {inv : CpiInvocation} {src mint : CpiAccountInfo}
     (canonical : isSplTokenV1Inv mem inv ∨ isToken2022Inv mem inv)
-    (len : inv.dataLen ≥ 9) (opcode : mem inv.dataPtr = 8) (infos : inv.infos = [src, mint, auth])
+    (len : inv.dataLen ≥ 9) (opcode : mem inv.dataPtr = 8)
+    (resolved : isSplTokenV1Inv mem inv → ∃ auth', resolveDefaultCpiInfos mem inv = some [src, mint, auth'])
     (run : token2022CpiHandler mem inv = (0, mem')) :
     InvocationOwnerPin mem inv mint src := by
   rcases canonical with classic | token2022
-  · rw [token2022CpiHandler_agree_default mem inv (fun h => (Token2022Cpi.distinctPrograms h).1 classic)] at run
+  · obtain ⟨auth', hRes⟩ := resolved classic
+    rw [token2022CpiHandler_agree_default mem inv (fun h => (Token2022Cpi.distinctPrograms h).1 classic)] at run
     rcases classic with ⟨w0, w1, w2, w3⟩
     have len1 : ¬ inv.dataLen < 1 := by
       have hlen := UInt64.le_iff_toNat_le.mp len
@@ -31,7 +33,7 @@ theorem reward_settleEpoch_burn_ownerPin
       change inv.dataLen.toNat < 1 at this
       omega
     unfold defaultCpiHandler at run
-    simp only [w0, w1, w2, w3, len1, UInt64.not_lt.mpr len, opcode, infos, Bool.false_eq_true, ↓reduceIte,
+    simp only [hRes, w0, w1, w2, w3, len1, UInt64.not_lt.mpr len, opcode, Bool.false_eq_true, ↓reduceIte,
       show ((8 : UInt8) == 3) = false from rfl, show ((8 : UInt8) == 12) = false from rfl,
       show ((8 : UInt8) == 7) = false from rfl, beq_self_eq_true] at run
     rw [show ((0x93a165d7e1f6dd06 ||| 0xac79ebce46e1cbd9 ||| 0x91375b5fed85b41c ||| 0xa900ff7e85f58c3a : UInt64) == 0)

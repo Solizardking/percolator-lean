@@ -1180,6 +1180,7 @@ theorem takeover_liquidate_calls {ι : Type} {L : OriginalSlotLayout ι}
     (trailPath : TakeoverTrailPath s trail trails)
     (trailSlots : ∀ a ∈ trails, ∃ i, a = L.slotPtr i)
     (marketLen : s.readU64 (s.readU64 (accs + 8) + ABI.accDataLenOffset) = MktOff.size)
+    (dexNeMarket : accKey s (s.readU64 (accs + 0)) ≠ accKey s (s.readU64 (accs + 8)))
     (run : cpiTakeoverLiquidateSigned perc accs qty vk bump trail count s = .ok () t) :
     TakeoverCalls L progId s t ∧ MathSpecs.StackStep s t 1928 ∧
       t.cpiHandler = s.cpiHandler ∧ t.linkedCalleeProgs = s.linkedCalleeProgs := by
@@ -1203,12 +1204,60 @@ theorem takeover_liquidate_calls {ι : Type} {L : OriginalSlotLayout ι}
       expectedCpiInfosList, u64_add_assoc, UInt64.reduceAdd]
   have reject : defaultCpiHandler u.mem
       (CpiCallArgs.mk buf (buf + 440) (9 + count) (buf + 1856 + 56) 1 |>.inv u) = (1, u.mem) := by
-    apply vault_takeover_cpi_default_rejects wire.dataLen _ infos
-    · change s.readU64 (s.readU64 (accs + 8) + ABI.accDataLenOffset) ≠ 82
-      rw [marketLen]
-      decide
-    · rw [wire.dataPtr]
-      exact opcode
+    apply vault_takeover_cpi_default_rejects wire.dataLen (wire.dataPtr ▸ opcode)
+    intro dex market rest' hRes
+    have hA0 := accWindows_of_slots slots 0 (by simp)
+    have hA8 := accWindows_of_slots slots 8 (by simp)
+    have h8 : ABI.accKeyOffset.toNat = 8 := rfl
+    have h88 : (88 : UInt64).toNat = 88 := rfl
+    have hKOff0 : (AccountView.keyPtr (s.readU64 (accs + 0))).toNat = (s.readU64 (accs + 0)).toNat + 8 := by
+      rw [AccountView.keyPtr, u64_add_toNat_noWrap (by
+        rw [h8]
+        omega), h8]
+    have hKOff8 : (AccountView.keyPtr (s.readU64 (accs + 8))).toNat = (s.readU64 (accs + 8)).toNat + 8 := by
+      rw [AccountView.keyPtr, u64_add_toNat_noWrap (by
+        rw [h8]
+        omega), h8]
+    have hK0 : readPubkey u (AccountView.keyPtr (s.readU64 (accs + 0))) = accKey s (s.readU64 (accs + 0)) :=
+      readPubkey_eq_of_memEqRange (a := AccountView.keyPtr (s.readU64 (accs + 0))) (by omega) fun x hx =>
+        sc.agreeAccMem hi x (by
+          unfold inSpan at hx
+          omega)
+    have hK8 : readPubkey u (AccountView.keyPtr (s.readU64 (accs + 8))) = accKey s (s.readU64 (accs + 8)) :=
+      readPubkey_eq_of_memEqRange (a := AccountView.keyPtr (s.readU64 (accs + 8))) (by omega) fun x hx =>
+        sc.agreeAccMem hi x (by
+          unfold inSpan at hx
+          omega)
+    have hNe : memEq32 u.mem (AccountView.keyPtr (s.readU64 (accs + 0)))
+        (AccountView.keyPtr (s.readU64 (accs + 8))) = false := by
+      rw [Bool.eq_false_iff]
+      intro hEq
+      exact dexNeMarket (hK0.symm.trans (((memEq32_iff_readPubkey u _ _).mp hEq).trans hK8))
+    unfold resolveDefaultCpiInfos at hRes
+    split at hRes
+    · cases hRes
+    · rw [wire.metas, infos] at hRes
+      dsimp only [takeoverBaseEntries, List.cons_append] at hRes
+      rw [expectedCpiMetasList, expectedCpiMeta, resolveCpiMetaInfos] at hRes
+      rw [List.find?_cons, show (expectedCpiInfo s (buf + 440) (s.readU64 (accs + 0))).keyPtr =
+          AccountView.keyPtr (s.readU64 (accs + 0)) from rfl, memEq32_self] at hRes
+      dsimp only at hRes
+      rw [expectedCpiMetasList, expectedCpiMeta, resolveCpiMetaInfos] at hRes
+      rw [List.find?_cons, show (expectedCpiInfo s (buf + 440) (s.readU64 (accs + 0))).keyPtr =
+          AccountView.keyPtr (s.readU64 (accs + 0)) from rfl, hNe] at hRes
+      rw [List.find?_cons, show (expectedCpiInfo s (buf + 496) (s.readU64 (accs + 8))).keyPtr =
+          AccountView.keyPtr (s.readU64 (accs + 8)) from rfl, memEq32_self] at hRes
+      dsimp only at hRes
+      generalize resolveCpiMetaInfos _ _ _ = resTl at hRes
+      cases resTl with
+      | none => cases hRes
+      | some tl =>
+        have hm := (List.cons.inj (List.cons.inj (Option.some.inj hRes)).2).1
+        intro eq82
+        rw [← hm] at eq82
+        change s.readU64 (s.readU64 (accs + 8) + ABI.accDataLenOffset) = 82 at eq82
+        rw [marketLen] at eq82
+        cases eq82
   exact calls_of_wire env unlinked hi (takeover_liquidate_config perc trail accs qty vk count bump s () t run)
     wire ok sc binding reject bufEq
 
@@ -1322,7 +1371,7 @@ theorem takeover_handler_commit_preserves {progId vault : Pubkey} {c : Chain}
     [b.slotPtr 0, b.slotPtr 1, b.slotPtr 2, b.slotPtr 3, b.slotPtr 4, b.slotPtr 5,
       b.slotPtr 6, b.slotPtr 7, b.slotPtr 8, b.slotPtr 9, b.slotPtr 10, b.slotPtr 11, b.slotPtr 12] at fixed
   simp only [List.cons.injEq, and_true] at fixed
-  obtain ⟨vEq, _, _, marketEq, _, _, _, _, _, _, _, _, feedEq⟩ := fixed
+  obtain ⟨vEq, _, dexEq, marketEq, _, _, _, _, _, _, _, _, feedEq⟩ := fixed
   have slot (j : Fin 13) : b.slotPtr j.val = L.slotPtr (idx j) := rfl
   have cap : L.Capacity pre := txSlotLayout_capacity c metas signers ix progId hCpi bounds
   have low0 := prefixStack.1
@@ -1390,10 +1439,35 @@ theorem takeover_handler_commit_preserves {progId vault : Pubkey} {c : Chain}
   have marketLen : s0.readU64 (s0.readU64 (accs + 8) + ABI.accDataLenOffset) = MktOff.size := by
     rw [fields.2.1, marketEq, lengthWord]
     simpa only [marketEq] using marketSize
+  have hKeySlot (j : Fin 13) : accKey s0 (b.slotPtr j.val) = b.key j := by
+    have fit := L.fits (idx j)
+    have abv := L.above (idx j)
+    have h8 : ABI.accKeyOffset.toNat = 8 := rfl
+    have kOff : (AccountView.keyPtr (b.slotPtr j.val)).toNat = (b.slotPtr j.val).toNat + 8 := by
+      rw [slot, AccountView.keyPtr, u64_add_toNat_noWrap (by
+        rw [h8]
+        change (L.slotPtr (idx j)).toNat + 8 < 2 ^ 64
+        omega), h8]
+    have rd := readPubkey_eq_of_memEqRange (a := AccountView.keyPtr (b.slotPtr j.val))
+      (s1 := s0) (s2 := pre) (by
+        rw [kOff, slot]
+        omega) fun x hx =>
+      prep x (by
+        unfold inSpan at hx
+        simp only [stackOrRegion, or_false]
+        change x.toNat < STACK_MEM_HI.toNat → False
+        rw [kOff, slot] at hx
+        omega)
+    exact rd.trans ((b.sPreCpi_readPubkey hCpi _).trans (b.slot_info (nd j)).2.2.2.1)
+  have dexNeMarket : accKey s0 (s0.readU64 (accs + 0)) ≠ accKey s0 (s0.readU64 (accs + 8)) := by
+    rw [fields.1, fields.2.1, dexEq, marketEq]
+    change accKey s0 (b.slotPtr (2 : Fin 13).val) ≠ accKey s0 (b.slotPtr (3 : Fin 13).val)
+    rw [hKeySlot 2, hKeySlot 3]
+    exact b.key_ne (by decide : (2 : Fin 13) ≠ 3) (nd 2) (nd 3)
   have env0 : CpiAgaveTxStrict progId L s0.cpiHandler := handler0 ▸ env
   have unlinked0 : s0.linkedCalleeProgs = [] := linked0.trans rfl
   obtain ⟨calls1, stack1, handler1, linked1⟩ := takeover_liquidate_calls env0 unlinked0 room0 hi0
-    slots checked.1 trailLength path trailSlots marketLen liquidate
+    slots checked.1 trailLength path trailSlots marketLen dexNeMarket liquidate
   have low1 := stack1.1
   have high1 := stack1.2
   obtain ⟨feeFrame, feeStack⟩ := takeover_fee_check_stack (by omega) (by omega) feeRun

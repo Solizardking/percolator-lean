@@ -2,9 +2,12 @@ import Percolator.Verify.TypedCertifiedElfBridge
 import Percolator.Verify.TypedOracleAmmSpecs
 
 /-!
-Certified-ELF composition leaf for `Percolator.OracleAmmMatcher` (Issue #105).
-Composes `TypedCertifiedElfBridge` with `OracleAmmMatcher.entrypoint` / `OracleAmmMatcher.dispatch`
-quote and authority security theorems, unknown-opcode rejection, and `Chain` commit lifting.
+Certified-ELF composition leaf for `Percolator.OracleAmmMatcher` (Issues #105, #169).
+Composes environment-independent `CheckedArtifact` + `CheckedCursorRuntimeObligations` and
+`FullCursorReplayCertificate` (`TypedCertifiedElfBridge`) with `OracleAmmMatcher.entrypoint` /
+`OracleAmmMatcher.dispatch` quote and authority security theorems, unknown-opcode rejection,
+and `Chain` commit lifting.
+Zero `Lean.Environment`, zero `StrictElfArtifact`.
 -/
 set_option autoImplicit false
 namespace Percolator.Verify.TypedCertifiedOracleAmmMatcher
@@ -33,13 +36,13 @@ theorem dispatch_eq_of_opcode {op : UInt8} {input : Ptr} {s : SvmState}
   simp only [bind_ok hP, bind_ok hR, bind_ok hL]
 
 /-- Headline certified-ELF quote security theorem for `OracleAmmMatcher.entrypoint` (Op 2). -/
-theorem certified_oracleAmm_quote_sound {env opts}
-    (art : StrictElfArtifact env ``OracleAmmMatcher.entrypoint opts expectedElfSize expectedSha256Hex)
+theorem certified_oracleAmm_quote_sound
+    (art : CheckedArtifact expectedElfSize expectedSha256Hex)
     {lowerPriv : Input → Ptr → Prop} {x : Input} {s post : SvmState}
-    (obs : CursorScratchRuntimeObligations art OracleAmmMatcher.dispatch lowerPriv x s)
+    (obs : CheckedCursorRuntimeObligations art OracleAmmMatcher.dispatch lowerPriv x s)
     (hOp : OpcodeInput 2 x.ptr s)
     (hEntry : OracleAmmMatcher.entrypoint x.ptr s = (0, post)) :
-    CertifiedMachineOutcome art x 0 post ∧
+    CheckedCursorMachineOutcome art x 0 post ∧
       ∃ (ctx feedAcc lpPfl : AccountView) (ix : LeanSVM.ByteSlice) (progId d : Ptr)
         (reqSeq maxQty : UInt64),
         Input.parseStrict3 x.ptr PErr.aliasedAccounts s = .ok (ctx, feedAcc, lpPfl, ix, progId) s ∧
@@ -69,7 +72,7 @@ theorem certified_oracleAmm_quote_sound {env opts}
   have hDisp := entry_ok_iff.mp hEntry
   have hRun : handleOracleAmmQuote x.ptr s = .ok () post := by
     simpa [dispatch_eq_of_opcode hOp] using hDisp
-  exact ⟨certified_elf_refines_dispatch_ok art obs hDisp,
+  exact ⟨checked_cursor_refines_dispatch_ok art obs hDisp,
     oracleAmm_match_bounds_and_return_header hRun⟩
 private theorem init_parsed_authority {input : Ptr} {s post : SvmState}
     (h : handleInitOracleAmm input s = .ok () post) :
@@ -91,13 +94,13 @@ private theorem init_parsed_authority {input : Ptr} {s post : SvmState}
     by simp [AccountView.isExecutable, LoopAuto.map_ok_iff, rawLoadU8_ok_iff, hreq_8]⟩
 
 /-- Headline certified-ELF dispatcher authorization theorem for `OracleAmmMatcher.entrypoint`. -/
-theorem certified_oracleAmm_config_requires_authority {env opts}
-    (art : StrictElfArtifact env ``OracleAmmMatcher.entrypoint opts expectedElfSize expectedSha256Hex)
+theorem certified_oracleAmm_config_requires_authority
+    (art : CheckedArtifact expectedElfSize expectedSha256Hex)
     {lowerPriv : Input → Ptr → Prop} {op : UInt8} {x : Input} {s post : SvmState}
-    (obs : CursorScratchRuntimeObligations art OracleAmmMatcher.dispatch lowerPriv x s)
+    (obs : CheckedCursorRuntimeObligations art OracleAmmMatcher.dispatch lowerPriv x s)
     (hOp : OpcodeInput op x.ptr s)
     (hEntry : OracleAmmMatcher.entrypoint x.ptr s = (0, post)) :
-    CertifiedMachineOutcome art x 0 post ∧
+    CheckedCursorMachineOutcome art x 0 post ∧
       (op = 0 ∨ op = 2 ∨ op = 3 ∨ op = 4) ∧
       (op = 0 → ∃ (n : UInt64) (ctx lpPflAcc percProg : AccountView) (ix : LeanSVM.ByteSlice)
         (progId : Ptr),
@@ -120,7 +123,7 @@ theorem certified_oracleAmm_config_requires_authority {env opts}
           post.readU64 (d + AmmOff.quotesBase + 8) ≤ maxQty)) := by
   have hDisp := entry_ok_iff.mp hEntry
   have hEq := dispatch_eq_of_opcode hOp
-  refine ⟨certified_elf_refines_dispatch_ok art obs hDisp, ?_, ?_, ?_⟩
+  refine ⟨checked_cursor_refines_dispatch_ok art obs hDisp, ?_, ?_, ?_⟩
   · by_cases h0 : op = 0
     · exact Or.inl h0
     · by_cases h2 : op = 2
@@ -143,32 +146,60 @@ theorem certified_oracleAmm_config_requires_authority {env opts}
       ⟨m, st, sq, fl⟩⟩
 
 /-- Unknown/retired opcodes (`op ∉ {0, 2, 3, 4}`) halt with `PErr.invalidInstruction` (`≠ 0`). -/
-theorem certified_oracleAmm_unknown_opcode_rejects {env opts}
-    (art : StrictElfArtifact env ``OracleAmmMatcher.entrypoint opts expectedElfSize expectedSha256Hex)
+theorem certified_oracleAmm_unknown_opcode_rejects
+    (art : CheckedArtifact expectedElfSize expectedSha256Hex)
     {lowerPriv : Input → Ptr → Prop} {op : UInt8} {x : Input} {s : SvmState}
-    (obs : CursorScratchRuntimeObligations art OracleAmmMatcher.dispatch lowerPriv x s)
+    (obs : CheckedCursorRuntimeObligations art OracleAmmMatcher.dispatch lowerPriv x s)
     (hOp : OpcodeInput op x.ptr s)
     (hNe0 : op ≠ 0) (hNe2 : op ≠ 2) (hNe3 : op ≠ 3) (hNe4 : op ≠ 4) :
-    CertifiedMachineOutcome art x PErr.invalidInstruction s ∧ PErr.invalidInstruction ≠ 0 := by
+    CheckedCursorMachineOutcome art x PErr.invalidInstruction s ∧ PErr.invalidInstruction ≠ 0 := by
   have hErr : OracleAmmMatcher.dispatch x.ptr s = .err PErr.invalidInstruction s := by
     rw [dispatch_eq_of_opcode hOp]
     simp [hNe0, hNe2, hNe3, hNe4, SolanaM.fail]
-  exact certified_elf_refines_err_nonzero art obs hErr (by decide)
+  exact checked_cursor_refines_err_nonzero art obs hErr (by decide)
 
 /-- Persistent `Chain` commit lift for any succeeding `OracleAmmMatcher.dispatch` transaction. -/
-theorem certified_oracleAmm_chain_txn_commit {env opts}
-    (art : StrictElfArtifact env ``OracleAmmMatcher.entrypoint opts expectedElfSize expectedSha256Hex)
+theorem certified_oracleAmm_chain_txn_commit
+    (art : CheckedArtifact expectedElfSize expectedSha256Hex)
     {lowerPriv : Input → Ptr → Prop} {c : Chain} {progId : Pubkey} {metas : List TxAccMeta}
     {signers : List Pubkey} {ix : ByteArray} {cpi : VerifyCpiHandler} {initSp : UInt64}
     {x : Input} {post : SvmState} (hPtr : x.ptr = ACC_MEM_LO)
-    (obs : CursorScratchRuntimeObligations art OracleAmmMatcher.dispatch lowerPriv x
+    (obs : CheckedCursorRuntimeObligations art OracleAmmMatcher.dispatch lowerPriv x
       (serializeTxWithCpiSp c metas signers ix progId cpi initSp))
     (hOk : OracleAmmMatcher.dispatch ACC_MEM_LO
       (serializeTxWithCpiSp c metas signers ix progId cpi initSp) = .ok () post)
     (hFit : CommitSlotsInAccMem c metas signers post) :
-    CertifiedChainCommitOutcome art c progId OracleAmmMatcher.dispatch metas signers ix cpi
+    CheckedChainCommitOutcome art c progId OracleAmmMatcher.dispatch metas signers ix cpi
       initSp x :=
-  lift_chain_txn_to_certified_elf art hPtr obs hOk hFit
+  lift_chain_txn_cursor_to_checked_elf art hPtr obs hOk hFit
+
+/-- Full replay-certificate `Chain` commit lift for `OracleAmmMatcher.dispatch` directly from
+    `FullCursorReplayCertificate` + `SourceCorrespondenceOn RuntimeInputContract`
+    (zero `Lean.Environment`, zero `StrictElfArtifact`, zero manual `RuntimeAdmissibility`). -/
+theorem certified_oracleAmm_full_cursor_replay_chain_commit
+    (cert : FullCursorReplayCertificate)
+    (hSz : cert.expectedSize = expectedElfSize) (hHex : cert.expectedSha256Hex = expectedSha256Hex)
+    (hSource : SourceCorrespondenceOn RuntimeInputContract
+      OracleAmmMatcher.dispatch cert.lowerReplay.monoProg cert.lowerReplay.rodata)
+    {c : Chain} {progId : Pubkey} {metas : List TxAccMeta} {signers : List Pubkey}
+    {ix : ByteArray} {cpi : VerifyCpiHandler} {x : Input} {post : SvmState}
+    (hIn : CursorRuntimeInput cert x
+      (serializeTxWithCpiSp c metas signers ix progId cpi sbpfInitStackSp))
+    (hSrc : CursorSourceObligations cert.cursorBundle cert.lowerReplay.ctx (abiObservationInput x))
+    (hOk : OracleAmmMatcher.dispatch ACC_MEM_LO
+      (serializeTxWithCpiSp c metas signers ix progId cpi sbpfInitStackSp) = .ok () post)
+    (hFit : CommitSlotsInAccMem c metas signers post) :
+    ∃ (a : LoadedArtifact) (z : Output),
+      CheckedElfExec cert.toCheckedArtifact x a z ∧
+      a.elfBytes.size = expectedElfSize ∧ a.sha256Hex = expectedSha256Hex ∧
+      commitTx c metas signers (machineSvmState z) =
+        executeChainTxnWithCpiSp c progId OracleAmmMatcher.dispatch metas signers ix cpi
+          sbpfInitStackSp := by
+  obtain ⟨a, z, hBytes, hSzE, hSha, hBind, hHalts, hRc, hCommit, hNoTrap, hDet⟩ :=
+    fullCursorReplay_chain_step cert c progId OracleAmmMatcher.dispatch hSource hIn hSrc hOk hFit
+  exact ⟨a, z, ⟨hBytes, hSzE, hSha, hBind, hHalts, hRc, hNoTrap, hDet⟩,
+    hSzE.trans hSz, hSha.trans hHex, hCommit⟩
+
 end Percolator.Verify.TypedCertifiedOracleAmmMatcher
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do

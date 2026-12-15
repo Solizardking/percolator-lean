@@ -2203,8 +2203,10 @@ theorem matcherCall_spec {c metas signers ix progId k} {b : TxSlotBundle c metas
       Nat.not_lt.mpr hLen (UInt64.lt_iff_toNat_lt.mp ((show inv.dataLen = len from wire.dataLen) ▸ lt))
     have opcode : u.mem inv.dataPtr = 2 := wire.dataPtr ▸ (wire.above req hReqLo).trans hReq
     unfold defaultCpiHandler at policy
-    simp (config := { decide := true }) only [w0, w1, w2, w3, CPI.TOKEN_PROG_W0, CPI.TOKEN_PROG_W1,
-      CPI.TOKEN_PROG_W2, CPI.TOKEN_PROG_W3, positive, opcode, Prod.mk.injEq, false_and, ↓reduceIte] at policy
+    split at policy
+    · cases policy
+    · simp (config := { decide := true }) only [w0, w1, w2, w3, CPI.TOKEN_PROG_W0, CPI.TOKEN_PROG_W1,
+        CPI.TOKEN_PROG_W2, CPI.TOKEN_PROG_W3, positive, opcode, Prod.mk.injEq, false_and, ↓reduceIte] at policy
 /-- H2b per-opening-leg IM enforcement trace across `settleMatcherOffersLoop`:
     extends `TypedTradeAndLiqSpecs.MatcherSettlement` with BOTH mode 4 (`NettedOpenImEnforced`)
     and mode 0 (`PortImOk corePost long corePre.slot ∧ PortImOk corePost short corePre.slot`)

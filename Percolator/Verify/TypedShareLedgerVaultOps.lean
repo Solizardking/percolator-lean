@@ -800,58 +800,99 @@ private theorem builtin_transfer_capacity {ι : Type} {L : OriginalSlotLayout ι
   all_goals repeat' vault_capacity_step
   all_goals vault_capacity_step
 
+private theorem resolved_info_mem {mem : Ptr → UInt8} {inv : CpiInvocation}
+    {resolved : List CpiAccountInfo} (hRes : resolveDefaultCpiInfos mem inv = some resolved) :
+    ∀ info ∈ resolved, info ∈ inv.infos := by
+  have hAux : ∀ (ms : List CpiAccountMeta) (rs : List CpiAccountInfo),
+      resolveCpiMetaInfos mem inv.infos ms = some rs → ∀ info ∈ rs, info ∈ inv.infos := by
+    intro ms
+    induction ms with
+    | nil =>
+      intro rs h info hi
+      cases h
+      cases hi
+    | cons m ms ih =>
+      intro rs h info hi
+      unfold resolveCpiMetaInfos at h
+      cases hf : inv.infos.find? (fun a => memEq32 mem a.keyPtr m.pubkeyPtr) with
+      | none =>
+        rw [hf] at h
+        cases h
+      | some a =>
+        rw [hf] at h
+        cases ht : resolveCpiMetaInfos mem inv.infos ms with
+        | none =>
+          rw [ht] at h
+          cases h
+        | some rest =>
+          rw [ht] at h
+          cases h
+          rcases List.mem_cons.mp hi with rfl | hmem
+          · exact List.mem_of_find?_eq_some hf
+          · exact ih rest ht info hmem
+  unfold resolveDefaultCpiInfos at hRes
+  split at hRes
+  · cases hRes
+  · exact hAux _ resolved hRes
+
 set_option backward.split false in
 /-- Builtin callbacks preserve capacities under the original non-overlapping slot layout. -/
 theorem defaultCpiHandler_txReallocBounded {ι : Type} (L : OriginalSlotLayout ι) :
     CpiTxReallocBounded L defaultCpiHandler := by
   intro mem inv post run binding before
-  have safe := OriginalSlotLayout.builtin_header_safe binding
-  have dataSafe (info : CpiAccountInfo) (member : info ∈ inv.infos) (off : Ptr) (width : Nat)
-      (fit : off.toNat + width ≤ 10240) (positive : 0 < width) :
-      L.HeaderSafe (info.dataPtr + off) width := (safe info member).1.sub fit positive
-  have dataHead (info : CpiAccountInfo) (member : info ∈ inv.infos) (width : Nat)
-      (fit : width ≤ 10240) : L.HeaderSafe info.dataPtr width := by
-    obtain ⟨nowrap, apart⟩ := (safe info member).1
-    refine ⟨by omega, ?_⟩
-    intro i x hx
-    apply apart i x
-    unfold inSpanNat at hx ⊢
-    omega
-  have allocateSafe (info : CpiAccountInfo) (member : info ∈ inv.infos) (value : Ptr)
-      (fit : value.toNat ≤ 10240) (m : Ptr → UInt8) (cap : L.Capacity { mem := m }) :
-      L.Capacity { mem := memWriteU64 m (info.lamportsPtr + 8) value } := by
-    obtain ⟨i, binds⟩ := binding info member
-    rw [binds.2.2.1]
-    exact OriginalSlotLayout.capacity_length64 fit cap
-  have safeCopy (info : CpiAccountInfo) (member : info ∈ inv.infos) : L.HeaderSafe info.ownerPtr 32 :=
-    (safe info member).2.1
-  have safeLam (info : CpiAccountInfo) (member : info ∈ inv.infos) : L.HeaderSafe info.lamportsPtr 8 :=
-    (safe info member).2.2.1
-  have safeInfo (info : CpiAccountInfo) (member : info ∈ inv.infos) : L.HeaderSafe (info.infoPtr + 16) 8 :=
-    (safe info member).2.2.2
-  have cap : L.Capacity { mem := mem } := before
-  suffices all : L.Capacity { mem := post } by
-    intro info member i binds
-    exact all i
   unfold defaultCpiHandler at run
-  extract_lets w0 w1 w2 w3 isSystem isSplTokenV1 validTokSize validMintSize execSplTransfer
-    opSys amtSys newTxAlloc opSpl amtSpl decSpl authType newOpt lenOk at run
-  have transfer (src dst auth : CpiAccountInfo) (si di ai : Nat) (amt : UInt64) (out : Ptr → UInt8)
-      (srcMem : src ∈ inv.infos) (dstMem : dst ∈ inv.infos)
-      (success : execSplTransfer src dst auth si di ai amt = (0, out)) : L.Capacity { mem := out } :=
-    builtin_transfer_capacity safeLam dataSafe cap src dst auth si di ai amt out srcMem dstMem success
-  clear_value execSplTransfer
-  repeat' first
-  | dsimp only at run
-  | with_reducible split at run
-  all_goals
-    first
-    | exact transfer _ _ _ _ _ _ _ _ (by simp_all)
-        (by simp_all) run
-    | skip
-  all_goals try cases run
-  all_goals try with_reducible exact cap
-  all_goals repeat' vault_capacity_step
+  split at run
+  · cases run
+  · rename_i resolved hRes
+    have bindingR : ∀ info ∈ resolved, ∃ i, L.Binds info i := fun info m =>
+      binding info (resolved_info_mem hRes info m)
+    have safe := OriginalSlotLayout.builtin_header_safe (inv := { inv with infos := resolved }) bindingR
+    have dataSafe (info : CpiAccountInfo) (member : info ∈ resolved) (off : Ptr) (width : Nat)
+        (fit : off.toNat + width ≤ 10240) (positive : 0 < width) :
+        L.HeaderSafe (info.dataPtr + off) width := (safe info member).1.sub fit positive
+    have dataHead (info : CpiAccountInfo) (member : info ∈ resolved) (width : Nat)
+        (fit : width ≤ 10240) : L.HeaderSafe info.dataPtr width := by
+      obtain ⟨nowrap, apart⟩ := (safe info member).1
+      refine ⟨by omega, ?_⟩
+      intro i x hx
+      apply apart i x
+      unfold inSpanNat at hx ⊢
+      omega
+    have allocateSafe (info : CpiAccountInfo) (member : info ∈ resolved) (value : Ptr)
+        (fit : value.toNat ≤ 10240) (m : Ptr → UInt8) (cap : L.Capacity { mem := m }) :
+        L.Capacity { mem := memWriteU64 m (info.lamportsPtr + 8) value } := by
+      obtain ⟨i, binds⟩ := bindingR info member
+      rw [binds.2.2.1]
+      exact OriginalSlotLayout.capacity_length64 fit cap
+    have safeCopy (info : CpiAccountInfo) (member : info ∈ resolved) : L.HeaderSafe info.ownerPtr 32 :=
+      (safe info member).2.1
+    have safeLam (info : CpiAccountInfo) (member : info ∈ resolved) : L.HeaderSafe info.lamportsPtr 8 :=
+      (safe info member).2.2.1
+    have safeInfo (info : CpiAccountInfo) (member : info ∈ resolved) : L.HeaderSafe (info.infoPtr + 16) 8 :=
+      (safe info member).2.2.2
+    have cap : L.Capacity { mem := mem } := before
+    suffices all : L.Capacity { mem := post } by
+      intro info member i binds
+      exact all i
+    extract_lets w0 w1 w2 w3 isSystem isSplTokenV1 validTokSize validMintSize execSplTransfer
+      opSys amtSys newTxAlloc opSpl amtSpl decSpl authType newOpt lenOk at run
+    have transfer (src dst auth : CpiAccountInfo) (si di ai : Nat) (amt : UInt64) (out : Ptr → UInt8)
+        (srcMem : src ∈ resolved) (dstMem : dst ∈ resolved)
+        (success : execSplTransfer src dst auth si di ai amt = (0, out)) : L.Capacity { mem := out } :=
+      builtin_transfer_capacity (inv := { inv with infos := resolved })
+        safeLam dataSafe cap src dst auth si di ai amt out srcMem dstMem success
+    clear_value execSplTransfer
+    repeat' first
+    | dsimp only at run
+    | with_reducible split at run
+    all_goals
+      first
+      | exact transfer _ _ _ _ _ _ _ _ (by simp_all)
+          (by simp_all) run
+      | skip
+    all_goals try cases run
+    all_goals try with_reducible exact cap
+    all_goals repeat' vault_capacity_step
 
 /-- Rejecting self invocation retains a callback's capacity-preservation property. -/
 theorem rejectSelfCpi_txReallocBounded {ι : Type} {L : OriginalSlotLayout ι} {h : VerifyCpiHandler}
@@ -880,46 +921,58 @@ theorem vault_deposit_cpi_default_rejects {mem : Ptr → UInt8} {inv : CpiInvoca
     (length : inv.dataLen = 9) (opcode : mem inv.dataPtr = IxOp.depositCollateral) :
     defaultCpiHandler mem inv = (1, mem) := by
   unfold defaultCpiHandler
-  extract_lets w0 w1 w2 w3 isSystem isSplTokenV1 validTokSize validMintSize execSplTransfer
-    opSys amtSys newTxAlloc opSpl amtSpl decSpl authType newOpt lenOk
-  cases isSystem
-  · simp -zeta only [Bool.false_eq_true, ite_false]
-    cases isSplTokenV1
-    · rfl
-    · simp -zeta [opSpl, opcode, IxOp.depositCollateral, length]
-      cases inv.infos with
-      | nil => rfl
-      | cons tgt rest =>
-        cases rest with
+  cases hRes : resolveDefaultCpiInfos mem inv with
+  | none => rfl
+  | some resolved =>
+    extract_lets w0 w1 w2 w3 isSystem isSplTokenV1 validTokSize validMintSize execSplTransfer
+      opSys amtSys newTxAlloc opSpl amtSpl decSpl authType newOpt lenOk
+    cases isSystem
+    · simp -zeta only [Bool.false_eq_true, ite_false]
+      cases isSplTokenV1
+      · rfl
+      · simp -zeta [opSpl, opcode, IxOp.depositCollateral, length]
+        cases resolved with
         | nil => rfl
-        | cons auth tail => simp -zeta [lenOk, length]
-  · simp -zeta only [ite_true, length, UInt64.reduceLT, ite_false]
-    repeat' split
-    all_goals rfl
+        | cons tgt rest =>
+          cases rest with
+          | nil => rfl
+          | cons auth tail => simp -zeta [lenOk, length]
+    · simp -zeta only [ite_true, length, UInt64.reduceLT, ite_false]
+      repeat' split
+      all_goals rfl
 
-/-- Core liquidation cannot be SPL TransferChecked because its second account is a market. -/
+/-- Core liquidation cannot be SPL TransferChecked because its second resolved account is a market. -/
 theorem vault_takeover_cpi_default_rejects {mem : Ptr → UInt8} {inv : CpiInvocation}
-    {dex market : CpiAccountInfo} {rest : List CpiAccountInfo}
     (length : inv.dataLen = 10) (opcode : mem inv.dataPtr = IxOp.liquidate)
-    (infos : inv.infos = dex :: market :: rest) (marketSize : market.dataLen ≠ 82) :
+    (marketNot82 : ∀ dex market rest,
+      resolveDefaultCpiInfos mem inv = some (dex :: market :: rest) → market.dataLen ≠ 82) :
     defaultCpiHandler mem inv = (1, mem) := by
   unfold defaultCpiHandler
-  extract_lets w0 w1 w2 w3 isSystem isSplTokenV1 validTokSize validMintSize execSplTransfer
-    opSys amtSys newTxAlloc opSpl amtSpl decSpl authType newOpt lenOk
-  cases isSystem
-  · simp -zeta only [Bool.false_eq_true, ite_false]
-    cases isSplTokenV1
-    · rfl
-    · simp -zeta [opSpl, opcode, IxOp.liquidate, length, infos]
-      cases rest with
-      | nil => rfl
-      | cons dst tail =>
-        cases tail with
+  cases hRes : resolveDefaultCpiInfos mem inv with
+  | none => rfl
+  | some resolved =>
+    extract_lets w0 w1 w2 w3 isSystem isSplTokenV1 validTokSize validMintSize execSplTransfer
+      opSys amtSys newTxAlloc opSpl amtSpl decSpl authType newOpt lenOk
+    cases isSystem
+    · simp -zeta only [Bool.false_eq_true, ite_false]
+      cases isSplTokenV1
+      · rfl
+      · simp -zeta [opSpl, opcode, IxOp.liquidate, length]
+        cases resolved with
         | nil => rfl
-        | cons auth tail => simp -zeta [validMintSize, marketSize]
-  · simp -zeta only [ite_true, length, UInt64.reduceLT, ite_false]
-    repeat' split
-    all_goals rfl
+        | cons dex rest =>
+          cases rest with
+          | nil => rfl
+          | cons market tail =>
+            cases tail with
+            | nil => rfl
+            | cons dst tail =>
+              cases tail with
+              | nil => rfl
+              | cons auth tail => simp -zeta [validMintSize, marketNot82 dex market _ hRes]
+    · simp -zeta only [ite_true, length, UInt64.reduceLT, ite_false]
+      repeat' split
+      all_goals rfl
 
 /-- Successful callbacks whose payload the built-ins reject use the external policy. -/
 theorem vault_rejected_cpi_external {progId : Pubkey} {hCpi : VerifyCpiHandler}

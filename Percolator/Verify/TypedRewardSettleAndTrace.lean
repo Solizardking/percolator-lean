@@ -1970,6 +1970,14 @@ private theorem settlePositive_roomAfter (z w : SvmState) (room : StackRoom z 45
       | change _ + 88 + (z.readU64 (_ + 80)).toNat + 10240 < 2 ^ 64
         rw [readU64_eq_of_memEqRange (by decide +kernel) (fr_mem fr (by decide +kernel))]
         decide +kernel
+      | intro heq
+        have hK3 : accKey z (settleWitnessAccount 3) =
+            accKey settlePositiveState (settleWitnessAccount 3) :=
+          fr_keyPk fr (by decide +kernel) (by decide +kernel)
+        have hK6 : accKey z (settleWitnessAccount 6) =
+            accKey settlePositiveState (settleWitnessAccount 6) :=
+          fr_keyPk fr (by decide +kernel) (by decide +kernel)
+        exact absurd (hK3.symm.trans (heq.trans hK6)) (by decide +kernel)
   obtain ⟨-, -, -, sp, -⟩ := SplTransferAuto.spl_transfer_checked_signed_full_spec
     (mt.1 ▸ defaultCpiHandler_satisfies_cpiPolicyAgave _) (room.mono (by decide)) geo
     (by decide +kernel) (by decide +kernel) (fun _ => by

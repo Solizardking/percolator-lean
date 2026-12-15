@@ -57,6 +57,10 @@ theorem mirrorExecMintTo_prelude {tokProg accs3Ptr mint dest auth amount signers
       inv.dataPtr = b + 256 ∧ inv.dataLen = 9 ∧
       sPrep.mem (b + 256) = 7 ∧ memReadU64 sPrep.mem (b + 256 + 1) = amount ∧
       inv.infos = [tcInfo s0 (b + 88) mint, tcInfo s0 (b + 144) dest, tcInfo s0 (b + 200) auth] ∧
+      (inv.metasPtr = b + 40 ∧ inv.metasLen = 3 ∧ inv.metasPtr ≠ 0 ∧
+        memReadU64 sPrep.mem inv.metasPtr = AccountView.keyPtr mint ∧
+        memReadU64 sPrep.mem (inv.metasPtr + 16) = AccountView.keyPtr dest ∧
+        memReadU64 sPrep.mem (inv.metasPtr + 16 + 16) = AccountView.keyPtr auth) ∧
       isSplTokenV1Inv sPrep.mem inv ∧
       defaultCpiHandler sPrep.mem inv = (0, proposedMem) ∧
       (∀ a : UInt64, sPost.mem a =
@@ -244,6 +248,85 @@ theorem mirrorExecMintTo_prelude {tokProg accs3Ptr mint dest auth amount signers
   let inv := decodeCpiInvocation sPrep.mem b (b + 88) 3 signersPtr 1
     sPrep.callerProgramId sPrep.txDataAllocated sPrep.callerSlotPrivileges
   have hInvProg : inv.progKeyPtr = AccountView.keyPtr tokProg := hS_Ix.2.2.2.2.1
+  have hInvMPtr : inv.metasPtr = b + 40 := by
+    change memReadU64 sPrep.mem (b + 8) = b + 40
+    rw [memReadU64_eq_readU64]
+    exact hS_Ix.2.2.2.2.2.1
+  have hInvMLen : inv.metasLen = 3 := by
+    change memReadU64 sPrep.mem (b + 16) = 3
+    rw [memReadU64_eq_readU64]
+    exact hS_Ix.2.2.2.2.2.2.1
+  have hMPtrNe0 : inv.metasPtr ≠ 0 := by
+    rw [hInvMPtr]
+    intro h
+    have := congrArg UInt64.toNat h
+    have h40 : (40 : UInt64).toNat = 40 := rfl
+    rw [hP 40 (by decide), h40] at this
+    change b.toNat + 40 = 0 at this
+    omega
+  have hMetaSpan : ∀ (c : UInt64) (hc : 40 ≤ c.toNat ∧ c.toNat + 10 ≤ 272) (x : UInt64),
+      inSpan (b + c) 8 x → inSpanNat (b + c) 10 x := fun c hc x hx => by
+    unfold inSpan at hx
+    unfold inSpanNat
+    have h8 : (8 : UInt64).toNat = 8 := rfl
+    omega
+  have hMetaRead0 : memReadU64 sPrep.mem inv.metasPtr = AccountView.keyPtr mint := by
+    rw [hInvMPtr, memReadU64_eq_readU64]
+    have h40 : (40 : UInt64).toNat = 40 := rfl
+    refine (readU64_eq_of_memEqRange (s1 := sPrep) (s2 := sM0)
+      (by
+        rw [hP 40 (by decide)]
+        omega)
+      fun x hx => ?_).trans hS_M0.2.2.2.2.1
+    have hx10 := hMetaSpan 40 (by decide) x hx
+    rw [hS_Ix.2.2.2.2.2.2.2.2.2 x (fun hin => by
+          unfold inSpanNat at hx10 hin
+          rw [hP 40 (by decide)] at hx10
+          omega),
+        hS_I2.2.2.2.2.2.2.2.2.2.2.2 x (hRSub 40 10 200 51 (by decide) (by decide) (by decide) x hx10),
+        hS_I1.2.2.2.2.2.2.2.2.2.2.2 x (hRSub 40 10 144 51 (by decide) (by decide) (by decide) x hx10),
+        hS_I0.2.2.2.2.2.2.2.2.2.2.2 x (hRSub 40 10 88 51 (by decide) (by decide) (by decide) x hx10),
+        hS_M2.2.2.2.2.2.2.2 x (hRSub 40 10 72 10 (by decide) (by decide) (by decide) x hx10),
+        hS_M1.2.2.2.2.2.2.2 x (hRSub 40 10 56 10 (by decide) (by decide) (by decide) x hx10)]
+  have hMetaRead1 : memReadU64 sPrep.mem (inv.metasPtr + 16) = AccountView.keyPtr dest := by
+    have h56 : (56 : UInt64).toNat = 56 := rfl
+    rw [hInvMPtr, show b + 40 + 16 = b + 56 by
+        simp only [u64_add_assoc]
+        rfl,
+      memReadU64_eq_readU64]
+    refine (readU64_eq_of_memEqRange (s1 := sPrep) (s2 := sM1)
+      (by
+        rw [hP 56 (by decide)]
+        omega)
+      fun x hx => ?_).trans hS_M1.2.2.2.2.1
+    have hx10 := hMetaSpan 56 (by decide) x hx
+    rw [hS_Ix.2.2.2.2.2.2.2.2.2 x (fun hin => by
+          unfold inSpanNat at hx10 hin
+          rw [hP 56 (by decide)] at hx10
+          omega),
+        hS_I2.2.2.2.2.2.2.2.2.2.2.2 x (hRSub 56 10 200 51 (by decide) (by decide) (by decide) x hx10),
+        hS_I1.2.2.2.2.2.2.2.2.2.2.2 x (hRSub 56 10 144 51 (by decide) (by decide) (by decide) x hx10),
+        hS_I0.2.2.2.2.2.2.2.2.2.2.2 x (hRSub 56 10 88 51 (by decide) (by decide) (by decide) x hx10),
+        hS_M2.2.2.2.2.2.2.2 x (hRSub 56 10 72 10 (by decide) (by decide) (by decide) x hx10)]
+  have hMetaRead2 : memReadU64 sPrep.mem (inv.metasPtr + 16 + 16) = AccountView.keyPtr auth := by
+    have h72 : (72 : UInt64).toNat = 72 := rfl
+    rw [hInvMPtr, show b + 40 + 16 + 16 = b + 72 by
+        simp only [u64_add_assoc]
+        rfl,
+      memReadU64_eq_readU64]
+    refine (readU64_eq_of_memEqRange (s1 := sPrep) (s2 := sM2)
+      (by
+        rw [hP 72 (by decide)]
+        omega)
+      fun x hx => ?_).trans hS_M2.2.2.2.2.1
+    have hx10 := hMetaSpan 72 (by decide) x hx
+    rw [hS_Ix.2.2.2.2.2.2.2.2.2 x (fun hin => by
+          unfold inSpanNat at hx10 hin
+          rw [hP 72 (by decide)] at hx10
+          omega),
+        hS_I2.2.2.2.2.2.2.2.2.2.2.2 x (hRSub 72 10 200 51 (by decide) (by decide) (by decide) x hx10),
+        hS_I1.2.2.2.2.2.2.2.2.2.2.2 x (hRSub 72 10 144 51 (by decide) (by decide) (by decide) x hx10),
+        hS_I0.2.2.2.2.2.2.2.2.2.2.2 x (hRSub 72 10 88 51 (by decide) (by decide) (by decide) x hx10)]
   have hInvDP : inv.dataPtr = b + 256 := hS_Ix.2.2.2.2.2.2.2.1
   have hInvDL : inv.dataLen = 9 := hS_Ix.2.2.2.2.2.2.2.2.1
   have hInvInfos : inv.infos = [tcInfo s0 (b + 88) mint, tcInfo s0 (b + 144) dest, tcInfo s0 (b + 200) auth] := by
@@ -272,7 +355,8 @@ theorem mirrorExecMintTo_prelude {tokProg accs3Ptr mint dest auth amount signers
   subst hBufEq
   exact ⟨sPrep, proposedMem, hPrepOut, hAboveEq, hPrepSp, hPrepHand, hPrepCaller, hPrepSlot,
     hPrepPriv, hSpPost.trans hPrepSp, hHandPost.trans hPrepHand, hCallerPost.trans hPrepCaller,
-    hSlotPost.trans hPrepSlot, hInvProg, hInvDP, hInvDL, hOp7, hAmt, hInvInfos, hProgSpl,
+    hSlotPost.trans hPrepSlot, hInvProg, hInvDP, hInvDL, hOp7, hAmt, hInvInfos,
+    ⟨hInvMPtr, hInvMLen, hMPtrNe0, hMetaRead0, hMetaRead1, hMetaRead2⟩, hProgSpl,
     hHandCall, hMemPost⟩
 
 end Percolator.Verify.TypedIncMintCpiA

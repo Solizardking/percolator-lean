@@ -28,7 +28,6 @@ theorem ins_liq_cpi_same_slot_frame {p : Pool} {c : Chain}
     {written u final : SvmState} {call : CpiCallArgs} {program : AccountView}
     {data : LeanSVM.ByteSlice} {entries : List MetaEntry}
     {views : List AccountView} {k : Nat}
-    {dex market auth token mint vault tokenProgram : CpiAccountInfo}
     (wire : CpiInvokeSpec written u call program data entries views)
     (signed : SignedCpiCallSpec call u final)
     (frame : AccountFrameAuto.StepFrame (writableByte call u) k written final)
@@ -41,8 +40,8 @@ theorem ins_liq_cpi_same_slot_frame {p : Pool} {c : Chain}
     (length : (call.inv u).dataLen = 9)
     (opcode : u.mem (call.inv u).dataPtr = 8 ∨ u.mem (call.inv u).dataPtr = 9 ∨
       u.mem (call.inv u).dataPtr = 24 ∨ u.mem (call.inv u).dataPtr = 25)
-    (infos : (call.inv u).infos = [dex, market, auth, token, mint, vault, tokenProgram])
-    (marketSize : MktOff.size ≤ market.dataLen)
+    (mintNot82 : ∀ src mnt rest',
+      resolveDefaultCpiInfos u.mem (call.inv u) = some (src :: mnt :: rest') → mnt.dataLen ≠ 82)
     (preFrame : AgaveAuto.AccountFrame c (commitTx c metas signers written)
       (fun key => key = b.key 0 ∨ key = b.key 1))
     (outside : AgaveAuto.AccountFrame c (commitTx c metas signers final)
@@ -70,7 +69,7 @@ theorem ins_liq_cpi_same_slot_frame {p : Pool} {c : Chain}
     ins_cpi_caller_owned_readback b j wire frame hi wj headers mapped programWindow foreign direct oj
   have rb0 := ownedSlot 0 wp poolOwner
   have rb1 := ownedSlot 1 wr recOwner
-  have external := ins_liquidity_cpi_external env signed.success length opcode infos marketSize
+  have external := ins_liquidity_cpi_external env signed.success length opcode mintNot82
   have slotEffect (j : Fin 10) (wj : TxCommitFrame.WritableSlot b j) :
       (TxCommitFrame.SlotReadback b final j ∧
         AccMemUnchanged written final (b.dataPtr j.val) (UInt64.ofNat (b.acct j).data.size)) ∨

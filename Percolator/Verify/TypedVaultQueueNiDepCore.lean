@@ -130,6 +130,11 @@ theorem deposit_core_inputs {s u cs : SvmState} {call : CpiCallArgs} {ix : LeanS
       authorityLo := hLo 2 (by decide)
       authorityEnd := by have := hM2.2
                          omega
+      samePtr := fun hEq => by
+        have hnd := hNodup
+        simp only [List.map_cons, List.nodup_cons, List.mem_cons, not_or] at hnd
+        exact absurd (hMeta.2.1.2.2.2.1.symm.trans (hEq.trans hMeta.2.1.2.2.2.2.2.1))
+          hnd.2.2.2.1.2.1
     }
     tokenDisj := fun _ => hD35
     valid := ⟨by have := hM1.1

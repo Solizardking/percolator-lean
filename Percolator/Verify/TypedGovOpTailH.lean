@@ -140,9 +140,23 @@ theorem op6_allocVoteRecord_preserves_tail {cfg : GovRealmCfg} {escrowKey ownerK
           omega
         · right
           omega
+      have hKey01 : accKey mid (slotOf c metas sg 0) ≠ accKey mid (slotOf c metas sg 1) := by
+        have hLo0 : ACC_MEM_LO.toNat ≤ (slotOf c metas sg 0).toNat := hInfo0.1
+        have hLo1 : ACC_MEM_LO.toNat ≤ (slotOf c metas sg 1).toNat := hInfo1.1
+        have hK8 : ABI.accKeyOffset.toNat = 8 := rfl
+        have hK0 : (AccountView.keyPtr (slotOf c metas sg 0)).toNat = (slotOf c metas sg 0).toNat + 8 := by
+          rw [AccountView.keyPtr, u64_add_toNat_noWrap (by omega), hK8]
+        have hK1 : (AccountView.keyPtr (slotOf c metas sg 1)).toNat = (slotOf c metas sg 1).toNat + 8 := by
+          rw [AccountView.keyPtr, u64_add_toNat_noWrap (by omega), hK8]
+        have hEq0 : accKey mid (slotOf c metas sg 0) = (metas[0]'h0lt).key :=
+          (slot_pubkey_eq_of_mem_agree (by omega) fun x h1 h2 => hMidAbv x (by omega)).trans hInfo0.2.2.2.1
+        have hEq1 : accKey mid (slotOf c metas sg 1) = (metas[1]'h1lt).key :=
+          (slot_pubkey_eq_of_mem_agree (by omega) fun x h1 h2 => hMidAbv x (by omega)).trans hInfo1.2.2.2.1
+        rw [hEq0, hEq1]
+        exact txAccSpecs_nonDup_key_ne c metas sg h0lt h1lt (by decide) hnd0 hnd1
       have hTrOk := systemTransfer_ok (defaultCpiHandler_satisfies_cpiPolicyAgave cfg.govProg)
         hMidHand (by omega) hMidSpHi hInfo2.1 (by omega) hMidSys
-        hInfo0.1 (by omega) hInfo1.1 (by omega) hD01 hTr
+        hInfo0.1 (by omega) hInfo1.1 (by omega) hD01 hKey01 hTr
       have hFr1 := hTrOk.2.2.2.2.2.2.2.2.2.2.2
       have hTail1 : ∀ x, EscrowTail (slotOf c metas sg j) x → s1.mem x = mid.mem x := fun x hx =>
         hFr1 x fun hBad => hBad.elim (by

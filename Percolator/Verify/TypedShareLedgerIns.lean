@@ -1008,21 +1008,33 @@ theorem ins_deposit_commit_effect {progId : Pubkey} {c : Chain}
   exact ⟨readback.1, readback.2.1, readback.2.2.1, readback.2.2.2.1, readback.2.2.2.2.1,
     readback.2.2.2.2.2, AgaveAuto.accountFrame_of_avoid b.hB pre frame avoid⟩
 
-/-- Core liquidity opcodes cannot execute as SPL instructions against the admitted market account. -/
+/-- Core liquidity opcodes cannot execute as SPL instructions against a non-82B market account. -/
 theorem ins_liquidity_spl_rejects {mem : UInt64 → UInt8} {call : CpiInvocation}
-    {dex market owner : CpiAccountInfo} {rest : List CpiAccountInfo}
     (token : isSplTokenV1Inv mem call) (length : call.dataLen = 9)
     (opcode : mem call.dataPtr = 8 ∨ mem call.dataPtr = 9 ∨
       mem call.dataPtr = 24 ∨ mem call.dataPtr = 25)
-    (infos : call.infos = dex :: market :: owner :: rest)
-    (marketSize : MktOff.size ≤ market.dataLen) :
+    (mintNot82 : ∀ src mnt rest', resolveDefaultCpiInfos mem call = some (src :: mnt :: rest') →
+      mnt.dataLen ≠ 82) :
     defaultCpiHandler mem call = (1, mem) := by
   obtain ⟨w0, w1, w2, w3⟩ := token
-  have notMint : (market.dataLen == 82) = false := beq_false_of_ne fun eq =>
-    (by decide : ¬ MktOff.size ≤ (82 : UInt64)) (eq ▸ marketSize)
-  rcases opcode with opcode | opcode | opcode | opcode
-  all_goals simp [defaultCpiHandler, w0, w1, w2, w3, length, opcode, infos, notMint,
-    CPI.TOKEN_PROG_W0, CPI.TOKEN_PROG_W1, CPI.TOKEN_PROG_W2, CPI.TOKEN_PROG_W3]
+  unfold defaultCpiHandler
+  cases hRes : resolveDefaultCpiInfos mem call with
+  | none => rfl
+  | some resolved =>
+    rcases opcode with opcode | opcode | opcode | opcode
+    · simp [w0, w1, w2, w3, length, opcode, CPI.TOKEN_PROG_W0, CPI.TOKEN_PROG_W1,
+        CPI.TOKEN_PROG_W2, CPI.TOKEN_PROG_W3]
+      match resolved with
+      | [] | [_] | [_, _] => rfl
+      | src :: mnt :: _ :: _ =>
+        have hNe : mnt.dataLen ≠ 82 := mintNot82 src mnt _ hRes
+        simp [hNe]
+    · simp [w0, w1, w2, w3, length, opcode, CPI.TOKEN_PROG_W0, CPI.TOKEN_PROG_W1,
+        CPI.TOKEN_PROG_W2, CPI.TOKEN_PROG_W3]
+    · simp [w0, w1, w2, w3, length, opcode, CPI.TOKEN_PROG_W0, CPI.TOKEN_PROG_W1,
+        CPI.TOKEN_PROG_W2, CPI.TOKEN_PROG_W3]
+    · simp [w0, w1, w2, w3, length, opcode, CPI.TOKEN_PROG_W0, CPI.TOKEN_PROG_W1,
+        CPI.TOKEN_PROG_W2, CPI.TOKEN_PROG_W3]
 
 /-- A nine-byte Core liquidity call cannot be interpreted as System transfer, allocate, or assign. -/
 theorem ins_liquidity_system_rejects {mem : UInt64 → UInt8} {call : CpiInvocation}
@@ -1038,23 +1050,26 @@ theorem ins_liquidity_system_rejects {mem : UInt64 → UInt8} {call : CpiInvocat
     all_goals first | exact hv.1 small | exact hv.2.1 small | exact hv.2.2.1 small | exact hv.2.2.2 small
   change ((memReadU64 mem call.progKeyPtr ||| memReadU64 mem (call.progKeyPtr + 8) |||
     memReadU64 mem (call.progKeyPtr + 16) ||| memReadU64 mem (call.progKeyPtr + 24)) == 0) = true at system
-  simp [defaultCpiHandler, system, length, notByte 1 (by decide), notByte 2 (by decide)]
+  unfold defaultCpiHandler
+  cases resolveDefaultCpiInfos mem call with
+  | none => rfl
+  | some resolved =>
+    simp [system, length, notByte 1 (by decide), notByte 2 (by decide)]
 
 /-- Successful Core liquidity callbacks target neither canonical System nor SPL Token v1. -/
 theorem ins_liquidity_cpi_external {progId : Pubkey} {h : VerifyCpiHandler}
     {mem proposed : UInt64 → UInt8} {call : CpiInvocation}
-    {dex market owner : CpiAccountInfo} {rest : List CpiAccountInfo}
     (env : CpiAgaveStrict progId h) (run : h mem call = (0, proposed))
     (length : call.dataLen = 9)
     (opcode : mem call.dataPtr = 8 ∨ mem call.dataPtr = 9 ∨
       mem call.dataPtr = 24 ∨ mem call.dataPtr = 25)
-    (infos : call.infos = dex :: market :: owner :: rest)
-    (marketSize : MktOff.size ≤ market.dataLen) :
+    (mintNot82 : ∀ src mnt rest', resolveDefaultCpiInfos mem call = some (src :: mnt :: rest') →
+      mnt.dataLen ≠ 82) :
     ¬ isSplTokenV1Inv mem call ∧ ¬ isSystemProgInv mem call := by
   constructor
   · intro token
     rw [env.policy.1 mem call (Or.inl token),
-      ins_liquidity_spl_rejects token length opcode infos marketSize] at run
+      ins_liquidity_spl_rejects token length opcode mintNot82] at run
     exact (by decide : (1 : UInt64) ≠ 0) (Prod.mk.inj run).1
   · intro system
     rw [env.policy.1 mem call (Or.inr system), ins_liquidity_system_rejects system length opcode] at run
@@ -1065,7 +1080,6 @@ theorem ins_liquidity_external_cpi_readback {progId : Pubkey} {c : Chain}
     {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {n : Nat}
     {b : TxSlotBundle c metas signers ix progId n} {pi ri : Fin n} {s t : SvmState}
     {ip ap al seedPtr sl : UInt64} {call : CpiInvocation}
-    {dex market owner : CpiAccountInfo} {rest : List CpiAccountInfo}
     (env : CpiAgaveStrict progId s.cpiHandler)
     (decoded : call = decodeCpiInvocation s.mem ip ap al seedPtr sl
       s.callerProgramId s.txDataAllocated s.callerSlotPrivileges)
@@ -1073,8 +1087,8 @@ theorem ins_liquidity_external_cpi_readback {progId : Pubkey} {c : Chain}
     (length : call.dataLen = 9)
     (opcode : s.mem call.dataPtr = 8 ∨ s.mem call.dataPtr = 9 ∨
       s.mem call.dataPtr = 24 ∨ s.mem call.dataPtr = 25)
-    (infos : call.infos = dex :: market :: owner :: rest)
-    (marketSize : MktOff.size ≤ market.dataLen)
+    (mintNot82 : ∀ src mnt rest', resolveDefaultCpiInfos s.mem call = some (src :: mnt :: rest') →
+      mnt.dataLen ≠ 82)
     (lamports : ∀ x, (inSpan (b.dataPtr pi.val) InsPoolOff.size x ∨
         inSpan (b.dataPtr ri.val) InsRecOff.size x) → ∀ w ∈ call.infos,
       cpiMetaAllowsWrite s.mem call w = true → ¬ inSpan w.lamportsPtr 8 x)
@@ -1096,7 +1110,7 @@ theorem ins_liquidity_external_cpi_readback {progId : Pubkey} {c : Chain}
       insDelayOf post (b.key pi) = (s.readU64 (b.dataPtr pi.val + InsPoolOff.withdrawDelaySlots)).toNat := by
   obtain ⟨_, _, _, proposed, callback, _⟩ := sysInvokeSignedC_ok0_elim ip ap al seedPtr sl s t run
   rw [← decoded] at callback
-  obtain ⟨notToken, notSystem⟩ := ins_liquidity_cpi_external env callback length opcode infos marketSize
+  obtain ⟨notToken, notSystem⟩ := ins_liquidity_cpi_external env callback length opcode mintNot82
   exact ins_liquidity_cpi_commit_readback env decoded run notToken notSystem lamports others
     poolRead receiptRead poolSize receiptSize
 
@@ -1381,19 +1395,85 @@ theorem ins_external_cpi_commit_not_receipt {progId pool : Pubkey} {post : Chain
     ¬ InsRecBound progId pool post k := fun ⟨a, lookup, owner, _, magic, _⟩ =>
   absurd ((zero a lookup owner).symm.trans magic) (by decide)
 
+/-- Under a standard `CpiInvokeSpec` whose first two slots are distinct non-dup `dex` and `market`,
+    `resolveDefaultCpiInfos` resolves index 1 to a `CpiAccountInfo` with `dataLen ≠ 82`. -/
+theorem resolveDefaultCpiInfos_ins_market_size {c : Chain} {metas : List TxAccMeta}
+    {signers : List Pubkey} {ix : ByteArray} {progId : Pubkey} {n : Nat}
+    (b : TxSlotBundle c metas signers ix progId n) {iDex iMkt : Fin n}
+    (neIdx : iDex ≠ iMkt) (ndDex : b.nonDup iDex = true) (ndMkt : b.nonDup iMkt = true)
+    {s u : SvmState} {call : CpiCallArgs} {program : AccountView} {data : LeanSVM.ByteSlice}
+    {entries : List CpiInvokeAuto.MetaEntry} {views : List AccountView}
+    {e0 e1 : UInt8 × UInt8} {eTail : List CpiInvokeAuto.MetaEntry} {vTail : List AccountView}
+    (wire : CpiInvokeAuto.CpiInvokeSpec s u call program data entries views)
+    (hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
+    (hDex : AccMemUnchanged b.sPre s (b.slotPtr iDex.val) 88)
+    (hMkt : AccMemUnchanged b.sPre s (b.slotPtr iMkt.val) 88)
+    (hEntries : entries = (b.slotPtr iDex.val, e0) :: (b.slotPtr iMkt.val, e1) :: eTail)
+    (hViews : views = b.slotPtr iDex.val :: b.slotPtr iMkt.val :: vTail)
+    (marketSize : MktOff.size ≤ s.readU64 (b.slotPtr iMkt.val + ABI.accDataLenOffset)) :
+    ∀ src mnt rest', resolveDefaultCpiInfos u.mem (call.inv u) = some (src :: mnt :: rest') →
+      mnt.dataLen ≠ 82 := by
+  intro src mnt rest' hRes
+  unfold resolveDefaultCpiInfos at hRes
+  split at hRes
+  · cases hRes
+  · have hKeyAt (j : Fin n) (nd : b.nonDup j = true)
+        (hj : AccMemUnchanged b.sPre s (b.slotPtr j.val) 88) :
+        readPubkey u (AccountView.keyPtr (b.slotPtr j.val)) = b.key j := by
+      have info := b.slot_info nd
+      have hhi : STACK_MEM_HI.toNat ≤ ACC_MEM_LO.toNat := by decide
+      have hlo : (AccountView.keyPtr (b.slotPtr j.val)).toNat = (b.slotPtr j.val).toNat + 8 :=
+        keyPtr_toNat_of_lt (by omega)
+      have hnw : (AccountView.keyPtr (b.slotPtr j.val)).toNat + 32 ≤ 2 ^ 64 := by omega
+      have hEq : memEqRange u.mem s.mem (AccountView.keyPtr (b.slotPtr j.val)) 32 := fun x hx =>
+        have hx1 := UInt64.le_iff_toNat_le.mp hx.1
+        wire.above x (by omega)
+      exact (readPubkey_eq_of_memEqRange hnw hEq).trans
+        (b.slot_hdr_info_of_unchanged nd hj).1
+    have hNeDM : memEq32 u.mem (AccountView.keyPtr (b.slotPtr iDex.val))
+        (AccountView.keyPtr (b.slotPtr iMkt.val)) = false := by
+      apply Bool.eq_false_iff.mpr
+      intro hEq
+      have hpk := (memEq32_iff_readPubkey u _ _).mp hEq
+      exact b.key_ne neIdx ndDex ndMkt
+        ((hKeyAt iDex ndDex hDex).symm.trans (hpk.trans (hKeyAt iMkt ndMkt hMkt)))
+    rw [wire.metas, wire.infos, hEntries, hViews] at hRes
+    dsimp only [expectedCpiMetasList, expectedCpiInfosList, expectedCpiMeta, resolveCpiMetaInfos] at hRes
+    rw [List.find?_cons, show (expectedCpiInfo s call.infosPtr (b.slotPtr iDex.val)).keyPtr =
+        AccountView.keyPtr (b.slotPtr iDex.val) from rfl, memEq32_self] at hRes
+    dsimp only at hRes
+    rw [List.find?_cons, show (expectedCpiInfo s call.infosPtr (b.slotPtr iDex.val)).keyPtr =
+        AccountView.keyPtr (b.slotPtr iDex.val) from rfl, hNeDM] at hRes
+    rw [List.find?_cons, show (expectedCpiInfo s (call.infosPtr + 56) (b.slotPtr iMkt.val)).keyPtr =
+        AccountView.keyPtr (b.slotPtr iMkt.val) from rfl, memEq32_self] at hRes
+    dsimp only at hRes
+    cases hTail : resolveCpiMetaInfos u.mem
+        (expectedCpiInfo s call.infosPtr (b.slotPtr iDex.val) ::
+          expectedCpiInfo s (call.infosPtr + 56) (b.slotPtr iMkt.val) ::
+          expectedCpiInfosList s (call.infosPtr + 56 + 56) vTail)
+        (expectedCpiMetasList eTail) with
+    | none =>
+      rw [hTail] at hRes
+      cases hRes
+    | some tl =>
+      rw [hTail] at hRes
+      have hm := (List.cons.inj (List.cons.inj (Option.some.inj hRes)).2).1
+      intro eq82
+      rw [← hm] at eq82
+      exact (by decide : ¬ MktOff.size ≤ (82 : UInt64)) (eq82 ▸ marketSize)
+
 /-- The seven-info deposit wire excludes canonical callbacks before checking new receipt magic. -/
 theorem ins_deposit_cpi_commit_assigned_not_receipt {progId pool : Pubkey} {c : Chain}
     {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {n : Nat}
     (b : TxSlotBundle c metas signers ix progId n) (j : Fin n)
     {call : CpiCallArgs} {s t : SvmState} {info : CpiAccountInfo}
-    {dex market owner token mint vault tokenProgram : CpiAccountInfo}
     (nd : b.nonDup j = true)
     (header : AccMemUnchanged b.sPre s (b.slotPtr j.val) 88)
     (env : CpiAgaveStrict progId s.cpiHandler) (run : CpiStep call 0 s t)
     (length : (call.inv s).dataLen = 9)
     (opcode : s.mem (call.inv s).dataPtr = 8 ∨ s.mem (call.inv s).dataPtr = 24)
-    (infos : (call.inv s).infos = [dex, market, owner, token, mint, vault, tokenProgram])
-    (marketSize : MktOff.size ≤ market.dataLen)
+    (mintNot82 : ∀ src mnt rest',
+      resolveDefaultCpiInfos s.mem (call.inv s) = some (src :: mnt :: rest') → mnt.dataLen ≠ 82)
     (member : info ∈ (call.inv s).infos)
     (writable : cpiMetaAllowsWrite s.mem (call.inv s) info = true)
     (owned : memEq32 s.mem info.ownerPtr (call.inv s).progKeyPtr = true)
@@ -1405,7 +1485,7 @@ theorem ins_deposit_cpi_commit_assigned_not_receipt {progId pool : Pubkey} {c : 
     ¬ InsRecBound progId pool (commitTx c metas signers t) (b.key j) := by
   have ok := CpiInvokeAuto.signedCall_of_run run
   have external := ins_liquidity_cpi_external env ok.success length
-    (opcode.imp id (fun h => Or.inr (Or.inl h))) infos marketSize
+    (opcode.imp id (fun h => Or.inr (Or.inl h))) mintNot82
   apply ins_external_cpi_commit_not_receipt
   intro a lookup assigned
   exact ins_external_cpi_commit_zero b j nd header env run external.1 external.2
@@ -1538,7 +1618,6 @@ theorem ins_deposit_cpi_commit_frame {progId pool : Pubkey} {c : Chain}
     (b : TxSlotBundle c metas signers ix progId n)
     {s u t : SvmState} {call : CpiCallArgs} {program : AccountView} {data : LeanSVM.ByteSlice}
     {entries : List CpiInvokeAuto.MetaEntry} {views : List AccountView} {k : Nat}
-    {dex market owner token mint vault tokenProgram : CpiAccountInfo}
     (wire : CpiInvokeAuto.CpiInvokeSpec s u call program data entries views)
     (frame : AccountFrameAuto.StepFrame (CpiInvokeAuto.writableByte call u) k s t)
     (hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
@@ -1550,8 +1629,8 @@ theorem ins_deposit_cpi_commit_frame {progId pool : Pubkey} {c : Chain}
     (ok : CpiInvokeAuto.SignedCpiCallSpec call u t)
     (length : (call.inv u).dataLen = 9)
     (opcode : u.mem (call.inv u).dataPtr = 8 ∨ u.mem (call.inv u).dataPtr = 24)
-    (infos : (call.inv u).infos = [dex, market, owner, token, mint, vault, tokenProgram])
-    (marketSize : MktOff.size ≤ market.dataLen) :
+    (mintNot82 : ∀ src mnt rest', resolveDefaultCpiInfos u.mem (call.inv u) = some (src :: mnt :: rest') →
+      mnt.dataLen ≠ 82) :
     (∀ j, TxCommitFrame.WritableSlot b j → (b.acct j).owner = progId →
       TxCommitFrame.SlotReadback b t j ∧
         AccMemUnchanged s t (b.dataPtr j.val) (UInt64.ofNat (b.acct j).data.size)) ∧
@@ -1565,8 +1644,8 @@ theorem ins_deposit_cpi_commit_frame {progId pool : Pubkey} {c : Chain}
       ¬ InsRecBound progId pool (commitTx c metas signers t) (b.key j)) :=
   ins_cpi_commit_frame_shared b wire frame hi headers mapped programWindow direct env ok
     (fun j _ nd header member writable owned ownerPtr lamportsPtr dataPtr dataLen before =>
-      ins_deposit_cpi_commit_assigned_not_receipt b j nd header env ok.run length opcode infos
-        marketSize member writable owned ownerPtr lamportsPtr dataPtr dataLen before)
+      ins_deposit_cpi_commit_assigned_not_receipt b j nd header env ok.run length opcode mintNot82
+        member writable owned ownerPtr lamportsPtr dataPtr dataLen before)
 
 end Percolator.Verify.TypedShareLedgerIns
 

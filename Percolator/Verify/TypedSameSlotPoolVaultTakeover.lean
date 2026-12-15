@@ -171,10 +171,35 @@ theorem vault_takeover_step {p : Pool} {c : Chain}
   have marketLen : s0.readU64 (s0.readU64 (accs + 8) + ABI.accDataLenOffset) = MktOff.size := by
     rw [marketPtr, marketEq, lengthWord]
     simpa only [marketEq] using marketSize
+  have hKeySlot (j : Fin 13) : accKey s0 (b.slotPtr j.val) = b.key j := by
+    have fit := L.fits (idx j)
+    have abv := L.above (idx j)
+    have h8 : ABI.accKeyOffset.toNat = 8 := rfl
+    have kOff : (AccountView.keyPtr (b.slotPtr j.val)).toNat = (b.slotPtr j.val).toNat + 8 := by
+      rw [slot, AccountView.keyPtr, u64_add_toNat_noWrap (by
+        rw [h8]
+        change (L.slotPtr (idx j)).toNat + 8 < 2 ^ 64
+        omega), h8]
+    have rd := readPubkey_eq_of_memEqRange (a := AccountView.keyPtr (b.slotPtr j.val))
+      (s1 := s0) (s2 := pre) (by
+        rw [kOff, slot]
+        omega) fun x hx =>
+      prep x (by
+        unfold inSpan at hx
+        simp only [stackOrRegion, or_false]
+        change x.toNat < STACK_MEM_HI.toNat → False
+        rw [kOff, slot] at hx
+        omega)
+    exact rd.trans ((b.sPreCpi_readPubkey hCpi _).trans (b.slot_info (nd j)).2.2.2.1)
+  have dexNeMarket : accKey s0 (s0.readU64 (accs + 0)) ≠ accKey s0 (s0.readU64 (accs + 8)) := by
+    rw [fields.1, marketPtr, dexEq, marketEq]
+    change accKey s0 (b.slotPtr (2 : Fin 13).val) ≠ accKey s0 (b.slotPtr (3 : Fin 13).val)
+    rw [hKeySlot 2, hKeySlot 3]
+    exact b.key_ne (by decide : (2 : Fin 13) ≠ 3) (nd 2) (nd 3)
   have env0 : CpiAgaveTxStrict p.program L s0.cpiHandler := handler0 ▸ env
   have unlinked0 : s0.linkedCalleeProgs = [] := linked0.trans rfl
   obtain ⟨calls1, stack1, handler1, linked1⟩ := takeover_liquidate_calls env0 unlinked0 room0 hi0
-    slots checked.1 trailLength path trailSlots marketLen liquidate
+    slots checked.1 trailLength path trailSlots marketLen dexNeMarket liquidate
   have low1 := stack1.1
   have high1 := stack1.2
   obtain ⟨feeFrame, feeStack⟩ := takeover_fee_check_stack (by omega) (by omega) feeRun

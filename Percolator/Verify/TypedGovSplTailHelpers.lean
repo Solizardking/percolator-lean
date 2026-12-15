@@ -205,62 +205,58 @@ theorem tokenTransferChecked_preserves_tail {cfg : GovRealmCfg}
       ABI.maxPermittedDataIncrease.toNat < 2 ^ 64 := hInfo5.2.1
   have hHi6 : (slotOf c metas sg 6).toNat + 88 + (c.acctOrEmpty (metas[6]'h6lt).key).data.size +
       ABI.maxPermittedDataIncrease.toNat < 2 ^ 64 := hInfo6.2.1
-  by_cases hSame : accKey mid (slotOf c metas sg 3) = accKey mid (slotOf c metas sg 5)
-  · have hSelf := tokenTransferChecked_self_ok
-      (defaultCpiHandler_satisfies_cpiPolicyAgave cfg.govProg) hMidHand hSpLo hSpHi
-      hInfo6.1 (by omega) hTokKey hInfo3.1 (by omega) hInfo5.1 (by omega)
-      hInfo4.1 (by omega) hInfo2.1 (by omega) hSame hCpi
-    intro x hx
-    exact hSelf.2.2.2.2.1 x (escrowTail_ge_accLo hInfoJ.1 hx)
-  · have hD35 : spansDisjoint (slotOf c metas sg 3) 253 (slotOf c metas sg 5) 253 := by
-      have hD : (slotOf c metas sg 3).toNat + 88 + (c.acctOrEmpty (metas[3]'h3lt).key).data.size +
-          ABI.maxPermittedDataIncrease.toNat ≤ (slotOf c metas sg 5).toNat ∨
-        (slotOf c metas sg 5).toNat + 88 + (c.acctOrEmpty (metas[5]'h5lt).key).data.size +
-          ABI.maxPermittedDataIncrease.toNat ≤ (slotOf c metas sg 3).toNat :=
-        serializeTx_nonDup_disj_slots c metas sg ix cfg.govProg hB h3lt h5lt (by decide) hnd3 hnd5
-      have h253 : (253 : UInt64).toNat = 253 := rfl
-      unfold spansDisjoint
-      rcases hD with h | h
-      · left
-        omega
-      · right
-        omega
-    obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
-      hFr, -, hOwn3, hOwn5, hLen3, hLen5, -, -⟩ := tokenTransferChecked_general_ok
-      (defaultCpiHandler_satisfies_cpiPolicyAgave cfg.govProg) hMidHand hSpLo hSpHi
-      hInfo6.1 (by omega) hTokKey hInfo3.1 (by
-        rw [(hHdr 3 h3lt hnd3).2.2]
-        have hSm := hB.2.1 (metas[3]'h3lt) (List.getElem_mem h3lt)
-        have hR : ABI.accStrideRoundAdd.toNat = 10343 := rfl
-        rw [UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by omega)]
-        omega)
-      hInfo5.1 (by
-        rw [(hHdr 5 h5lt hnd5).2.2]
-        have hSm := hB.2.1 (metas[5]'h5lt) (List.getElem_mem h5lt)
-        have hR : ABI.accStrideRoundAdd.toNat = 10343 := rfl
-        rw [UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by omega)]
-        omega)
-      hInfo4.1 (by omega) hInfo2.1 (by omega) hSame hD35 hCpi
-    have h3ne : 3 ≠ j := by
-      intro hEq
-      subst hEq
-      exact hWf.govNeSpl ((hkj.symm ▸ hE.ownerProg).symm.trans ((hHdr 3 h3lt hnd3).2.1.symm.trans hOwn3))
-    have h5ne : 5 ≠ j := by
-      intro hEq
-      subst hEq
-      exact hWf.govNeSpl ((hkj.symm ▸ hE.ownerProg).symm.trans ((hHdr 5 h5lt hnd5).2.1.symm.trans hOwn5))
-    have hSz3 := size_165_of_read hB h3lt ((hHdr 3 h3lt hnd3).2.2.symm.trans hLen3)
-    have hSz5 := size_165_of_read hB h5lt ((hHdr 5 h5lt hnd5).2.2.symm.trans hLen5)
-    intro x hx
-    refine hFr x (escrowTail_ge_accLo hInfoJ.1 hx) fun hFp => ?_
-    have hD3 := spl_span_disj_tail hB hE h3lt hj h3ne hkj hnd3 hndj hSz3 hx
-    have hD5 := spl_span_disj_tail hB hE h5lt hj h5ne hkj hnd5 hndj hSz5 hx
-    unfold SplTransferFootprintGen at hFp
-    rcases hFp with h | h | h | h
-    · exact hD3.1 h
-    · exact hD5.2.1 h
-    · exact hD3.2.2 h
-    · exact hD5.2.2 h
+  have hSame : accKey mid (slotOf c metas sg 3) ≠ accKey mid (slotOf c metas sg 5) := by
+    rw [(hHdr 3 h3lt hnd3).1, (hHdr 5 h5lt hnd5).1]
+    exact txAccSpecs_nonDup_key_ne c metas sg h3lt h5lt (by decide) hnd3 hnd5
+  have hD35 : spansDisjoint (slotOf c metas sg 3) 253 (slotOf c metas sg 5) 253 := by
+    have hD : (slotOf c metas sg 3).toNat + 88 + (c.acctOrEmpty (metas[3]'h3lt).key).data.size +
+        ABI.maxPermittedDataIncrease.toNat ≤ (slotOf c metas sg 5).toNat ∨
+      (slotOf c metas sg 5).toNat + 88 + (c.acctOrEmpty (metas[5]'h5lt).key).data.size +
+        ABI.maxPermittedDataIncrease.toNat ≤ (slotOf c metas sg 3).toNat :=
+      serializeTx_nonDup_disj_slots c metas sg ix cfg.govProg hB h3lt h5lt (by decide) hnd3 hnd5
+    have h253 : (253 : UInt64).toNat = 253 := rfl
+    unfold spansDisjoint
+    rcases hD with h | h
+    · left
+      omega
+    · right
+      omega
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
+    hFr, -, hOwn3, hOwn5, hLen3, hLen5, -, -⟩ := tokenTransferChecked_general_ok
+    (defaultCpiHandler_satisfies_cpiPolicyAgave cfg.govProg) hMidHand hSpLo hSpHi
+    hInfo6.1 (by omega) hTokKey hInfo3.1 (by
+      rw [(hHdr 3 h3lt hnd3).2.2]
+      have hSm := hB.2.1 (metas[3]'h3lt) (List.getElem_mem h3lt)
+      have hR : ABI.accStrideRoundAdd.toNat = 10343 := rfl
+      rw [UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by omega)]
+      omega)
+    hInfo5.1 (by
+      rw [(hHdr 5 h5lt hnd5).2.2]
+      have hSm := hB.2.1 (metas[5]'h5lt) (List.getElem_mem h5lt)
+      have hR : ABI.accStrideRoundAdd.toNat = 10343 := rfl
+      rw [UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by omega)]
+      omega)
+    hInfo4.1 (by omega) hInfo2.1 (by omega) hSame hD35 hCpi
+  have h3ne : 3 ≠ j := by
+    intro hEq
+    subst hEq
+    exact hWf.govNeSpl ((hkj.symm ▸ hE.ownerProg).symm.trans ((hHdr 3 h3lt hnd3).2.1.symm.trans hOwn3))
+  have h5ne : 5 ≠ j := by
+    intro hEq
+    subst hEq
+    exact hWf.govNeSpl ((hkj.symm ▸ hE.ownerProg).symm.trans ((hHdr 5 h5lt hnd5).2.1.symm.trans hOwn5))
+  have hSz3 := size_165_of_read hB h3lt ((hHdr 3 h3lt hnd3).2.2.symm.trans hLen3)
+  have hSz5 := size_165_of_read hB h5lt ((hHdr 5 h5lt hnd5).2.2.symm.trans hLen5)
+  intro x hx
+  refine hFr x (escrowTail_ge_accLo hInfoJ.1 hx) fun hFp => ?_
+  have hD3 := spl_span_disj_tail hB hE h3lt hj h3ne hkj hnd3 hndj hSz3 hx
+  have hD5 := spl_span_disj_tail hB hE h5lt hj h5ne hkj hnd5 hndj hSz5 hx
+  unfold SplTransferFootprintGen at hFp
+  rcases hFp with h | h | h | h
+  · exact hD3.1 h
+  · exact hD5.2.1 h
+  · exact hD3.2.2 h
+  · exact hD5.2.2 h
 
 end Percolator.Verify.TypedGovSplTailHelpers
 

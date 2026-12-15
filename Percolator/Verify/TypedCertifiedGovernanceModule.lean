@@ -2,10 +2,12 @@ import Percolator.Verify.TypedCertifiedElfBridge
 import Percolator.Verify.TypedGovUnlockStory
 
 /-!
-Certified-ELF composition leaf for `Percolator.GovernanceModule` (Issue #105).
-Composes `TypedCertifiedElfBridge` with `GovernanceModule.entrypoint` / `GovernanceModule.dispatch`
-lock-vote-wait-unlock liveness (`gov_lock_vote_wait_unlock_liveness`), unknown-opcode rejection,
-and `Chain` commit lifting.
+Certified-ELF composition leaf for `Percolator.GovernanceModule` (Issues #105, #169).
+Composes environment-independent `CheckedArtifact` + `CheckedCursorRuntimeObligations` and
+`FullCursorReplayCertificate` (`TypedCertifiedElfBridge`) with `GovernanceModule.entrypoint` /
+`GovernanceModule.dispatch` lock-vote-wait-unlock liveness (`gov_lock_vote_wait_unlock_liveness`),
+unknown-opcode rejection, and `Chain` commit lifting.
+Zero `Lean.Environment`, zero `StrictElfArtifact`.
 -/
 set_option autoImplicit false
 namespace Percolator.Verify.TypedCertifiedGovernanceModule
@@ -42,12 +44,12 @@ theorem dispatch_eq_of_opcode {op : UInt8} {input : Ptr} {s : SvmState}
   simp only [bind_ok hP, bind_ok hR, bind_ok hL]
 
 /-- Headline certified-ELF lock-vote-wait-unlock liveness theorem. -/
-theorem certified_governanceModule_unlock_liveness {env opts}
-    (art : StrictElfArtifact env ``GovernanceModule.entrypoint opts expectedElfSize expectedSha256Hex)
+theorem certified_governanceModule_unlock_liveness
+    (art : CheckedArtifact expectedElfSize expectedSha256Hex)
     {lowerPriv : Input → Ptr → Prop} {cfg : GovRealmCfg}
     {escrowKey ownerKey ownerTokKey : Pubkey} {c0 c : Chain} {votedEnds : List Nat}
     {amount initSp : UInt64} {x : Input} (hPtr : x.ptr = ACC_MEM_LO)
-    (obs : CursorScratchRuntimeObligations art GovernanceModule.dispatch lowerPriv x
+    (obs : CheckedCursorRuntimeObligations art GovernanceModule.dispatch lowerPriv x
       (serializeTxSp c (unlockMetas cfg escrowKey ownerKey ownerTokKey) [ownerKey]
         (unlockIx amount) cfg.govProg initSp))
     (hSp : StackSpAccAgreement GovernanceModule.dispatch ACC_MEM_LO
@@ -75,7 +77,7 @@ theorem certified_governanceModule_unlock_liveness {env opts}
     (escrowUnlockSlot c escrowKey).toNat ≤ listMaxNat votedEnds ∧
     (escrowUnlockSlot c escrowKey).toNat ≤ c.slot.toNat ∧
     ∃ (a : LoadedArtifact) (z : Output),
-      CertifiedElfExec art x a z ∧
+      CheckedElfExec art x a z ∧
       let cZ := commitTx c metas [ownerKey] (machineSvmState z)
       executeChainTxn c cfg.govProg GovernanceModule.dispatch metas [ownerKey] ix = cZ ∧
       escrowRecord cZ escrowKey =
@@ -89,19 +91,85 @@ theorem certified_governanceModule_unlock_liveness {env opts}
       hDestFit
   obtain ⟨sPostSp, hDispSp, hAccSp⟩ := hSp sPost hDisp
   obtain ⟨a, z, hBytes, hSzE, hSha, hBind, hHalts, hRc, _, hMemZ, hFault, hDet⟩ :=
-    certified_elf_refines_dispatch_ok art obs (hPtr ▸ hDispSp)
+    checked_cursor_refines_dispatch_ok art obs (hPtr ▸ hDispSp)
   have hCommit := (hMemZ.trans hAccSp).commitTx_eq (hFit sPost hDisp)
   refine ⟨hBound, hSlot, a, z, ⟨hBytes, hSzE, hSha, hBind, hHalts, hRc, hFault, hDet⟩, ?_⟩
   rw [hCommit]
   exact ⟨hExec, hEsc, hAmt, hVault, hDest, hTr'⟩
 
-/-- Unknown opcodes (`op ≥ 11`) halt with `GErr.badOp` (`≠ 0`) on the certified ELF. -/
-theorem certified_governanceModule_unknown_opcode_rejects {env opts}
-    (art : StrictElfArtifact env ``GovernanceModule.entrypoint opts expectedElfSize expectedSha256Hex)
+/-- Full replay-certificate lock-vote-wait-unlock liveness theorem directly from
+    `FullCursorReplayCertificate` + `SourceCorrespondenceOn RuntimeInputContract`
+    (zero `Lean.Environment`, zero `StrictElfArtifact`, zero manual `RuntimeAdmissibility`). -/
+theorem certified_governanceModule_full_cursor_replay_unlock_liveness
+    (cert : FullCursorReplayCertificate)
+    (hSzC : cert.expectedSize = expectedElfSize) (hHex : cert.expectedSha256Hex = expectedSha256Hex)
+    (hSource : SourceCorrespondenceOn RuntimeInputContract
+      GovernanceModule.dispatch cert.lowerReplay.monoProg cert.lowerReplay.rodata)
+    {cfg : GovRealmCfg} {escrowKey ownerKey ownerTokKey : Pubkey} {c0 c : Chain}
+    {votedEnds : List Nat} {amount : UInt64} {x : Input}
+    (hIn : CursorRuntimeInput cert x
+      (serializeTxSp c (unlockMetas cfg escrowKey ownerKey ownerTokKey) [ownerKey]
+        (unlockIx amount) cfg.govProg sbpfInitStackSp))
+    (hSrc : CursorSourceObligations cert.cursorBundle cert.lowerReplay.ctx (abiObservationInput x))
+    (hSp : StackSpAccAgreement GovernanceModule.dispatch ACC_MEM_LO
+      (serializeTx c (unlockMetas cfg escrowKey ownerKey ownerTokKey) [ownerKey]
+        (unlockIx amount) cfg.govProg)
+      (serializeTxSp c (unlockMetas cfg escrowKey ownerKey ownerTokKey) [ownerKey]
+        (unlockIx amount) cfg.govProg sbpfInitStackSp))
+    (hFit : ∀ sPost,
+      GovernanceModule.dispatch ACC_MEM_LO
+        (serializeTx c (unlockMetas cfg escrowKey ownerKey ownerTokKey) [ownerKey]
+          (unlockIx amount) cfg.govProg) = .ok () sPost →
+      CommitSlotsInAccMem c (unlockMetas cfg escrowKey ownerKey ownerTokKey) [ownerKey] sPost)
+    (hWf : cfg.WellFormed) (hInit : escrowUnlockSlot c0 escrowKey = 0)
+    (hTr : GovEscrowTrace cfg escrowKey ownerKey c0 c votedEnds)
+    (hR : GovRealmLive cfg c) (hE : GovEscrowLive cfg escrowKey ownerKey c)
+    (hD : GovDestTokenLive cfg ownerTokKey c)
+    (hDist : UnlockKeysDistinct cfg escrowKey ownerKey ownerTokKey)
+    (hSz : UnlockSizeBounds cfg ownerKey c)
+    (hWait : listMaxNat votedEnds ≤ c.slot.toNat)
+    (hPos : 0 < amount.toNat) (hLe : amount.toNat ≤ (escrowAmount c escrowKey).toNat)
+    (hVaultBal : amount.toNat ≤ (splTokenAmount c cfg.vaultKey).toNat)
+    (hDestFit : (splTokenAmount c ownerTokKey).toNat + amount.toNat < 2 ^ 64) :
+    let metas := unlockMetas cfg escrowKey ownerKey ownerTokKey
+    let ix := unlockIx amount
+    (escrowUnlockSlot c escrowKey).toNat ≤ listMaxNat votedEnds ∧
+    (escrowUnlockSlot c escrowKey).toNat ≤ c.slot.toNat ∧
+    ∃ (a : LoadedArtifact) (z : Output),
+      CheckedElfExec cert.toCheckedArtifact x a z ∧
+      a.elfBytes.size = expectedElfSize ∧ a.sha256Hex = expectedSha256Hex ∧
+      let cZ := commitTx c metas [ownerKey] (machineSvmState z)
+      executeChainTxn c cfg.govProg GovernanceModule.dispatch metas [ownerKey] ix = cZ ∧
+      escrowRecord cZ escrowKey =
+        { escrowRecord c escrowKey with amount := escrowAmount c escrowKey - amount } ∧
+      (escrowAmount cZ escrowKey).toNat = (escrowAmount c escrowKey).toNat - amount.toNat ∧
+      (splTokenAmount cZ cfg.vaultKey).toNat = (splTokenAmount c cfg.vaultKey).toNat - amount.toNat ∧
+      (splTokenAmount cZ ownerTokKey).toNat = (splTokenAmount c ownerTokKey).toNat + amount.toNat ∧
+      GovEscrowTrace cfg escrowKey ownerKey c0 cZ votedEnds := by
+  obtain ⟨hBound, hSlot, sPost, _, hDisp, hExec, hEsc, hAmt, hVault, hDest, hTr'⟩ :=
+    gov_lock_vote_wait_unlock_liveness hWf hInit hTr hR hE hD hDist hSz hWait hPos hLe hVaultBal
+      hDestFit
+  obtain ⟨sPostSp, hDispSp, hAccSp⟩ := hSp sPost hDisp
+  have hRun : SolanaM.runEntry (GovernanceModule.dispatch x.ptr)
+      (serializeTxSp c (unlockMetas cfg escrowKey ownerKey ownerTokKey) [ownerKey]
+        (unlockIx amount) cfg.govProg sbpfInitStackSp) = (0, sPostSp) := by
+    rw [hIn.contract.ptrEq]
+    exact runEntry_ok_iff.mpr hDispSp
+  obtain ⟨a, z, hBytes, hSzE, hSha, hBind, hHalts, hRc, _, hMemZ, hFault, hDet⟩ :=
+    checkedCursor_halts_of_spec cert cfg.govProg GovernanceModule.dispatch hSource hIn hSrc hRun
+  have hCommit := (hMemZ.trans hAccSp).commitTx_eq (hFit sPost hDisp)
+  refine ⟨hBound, hSlot, a, z, ⟨hBytes, hSzE, hSha, hBind, hHalts, hRc, hFault, hDet⟩,
+    hSzE.trans hSzC, hSha.trans hHex, ?_⟩
+  rw [hCommit]
+  exact ⟨hExec, hEsc, hAmt, hVault, hDest, hTr'⟩
+
+/-- Unknown opcodes (`op ≥ 11`) halt with `GErr.badOp` (`≠ 0`) on the checked ELF. -/
+theorem certified_governanceModule_unknown_opcode_rejects
+    (art : CheckedArtifact expectedElfSize expectedSha256Hex)
     {lowerPriv : Input → Ptr → Prop} {op : UInt8} {x : Input} {s : SvmState}
-    (obs : CursorScratchRuntimeObligations art GovernanceModule.dispatch lowerPriv x s)
+    (obs : CheckedCursorRuntimeObligations art GovernanceModule.dispatch lowerPriv x s)
     (hOp : OpcodeInput op x.ptr s) (hGe : 11 ≤ op.toNat) :
-    CertifiedMachineOutcome art x GErr.badOp s ∧ GErr.badOp ≠ 0 := by
+    CheckedCursorMachineOutcome art x GErr.badOp s ∧ GErr.badOp ≠ 0 := by
   have hErr : GovernanceModule.dispatch x.ptr s = .err GErr.badOp s := by
     rw [dispatch_eq_of_opcode hOp]
     simp [op_ne_of_lt_le hGe (k := 0) (by decide), op_ne_of_lt_le hGe (k := 1) (by decide),
@@ -110,22 +178,23 @@ theorem certified_governanceModule_unknown_opcode_rejects {env opts}
       op_ne_of_lt_le hGe (k := 6) (by decide), op_ne_of_lt_le hGe (k := 7) (by decide),
       op_ne_of_lt_le hGe (k := 8) (by decide), op_ne_of_lt_le hGe (k := 9) (by decide),
       op_ne_of_lt_le hGe (k := 10) (by decide), SolanaM.fail]
-  exact certified_elf_refines_err_nonzero art obs hErr (by decide)
+  exact checked_cursor_refines_err_nonzero art obs hErr (by decide)
 
 /-- Persistent `Chain` commit lift for any succeeding `GovernanceModule.dispatch` transaction. -/
-theorem certified_governanceModule_chain_txn_commit {env opts}
-    (art : StrictElfArtifact env ``GovernanceModule.entrypoint opts expectedElfSize expectedSha256Hex)
+theorem certified_governanceModule_chain_txn_commit
+    (art : CheckedArtifact expectedElfSize expectedSha256Hex)
     {lowerPriv : Input → Ptr → Prop} {c : Chain} {progId : Pubkey} {metas : List TxAccMeta}
     {signers : List Pubkey} {ix : ByteArray} {cpi : VerifyCpiHandler} {initSp : UInt64}
     {x : Input} {post : SvmState} (hPtr : x.ptr = ACC_MEM_LO)
-    (obs : CursorScratchRuntimeObligations art GovernanceModule.dispatch lowerPriv x
+    (obs : CheckedCursorRuntimeObligations art GovernanceModule.dispatch lowerPriv x
       (serializeTxWithCpiSp c metas signers ix progId cpi initSp))
     (hOk : GovernanceModule.dispatch ACC_MEM_LO
       (serializeTxWithCpiSp c metas signers ix progId cpi initSp) = .ok () post)
     (hFit : CommitSlotsInAccMem c metas signers post) :
-    CertifiedChainCommitOutcome art c progId GovernanceModule.dispatch metas signers ix cpi
+    CheckedChainCommitOutcome art c progId GovernanceModule.dispatch metas signers ix cpi
       initSp x :=
-  lift_chain_txn_to_certified_elf art hPtr obs hOk hFit
+  lift_chain_txn_cursor_to_checked_elf art hPtr obs hOk hFit
+
 end Percolator.Verify.TypedCertifiedGovernanceModule
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do

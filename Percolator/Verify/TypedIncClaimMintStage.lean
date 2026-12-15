@@ -86,7 +86,7 @@ theorem defaultCpiHandler_splMintTo_ok {mem : Ptr → UInt8} {inv : CpiInvocatio
     (hProg : memReadPubkey mem inv.progKeyPtr = splTokenProgId)
     (hLen : inv.dataLen = 9) (hOp : mem inv.dataPtr = 7)
     (hAmt : memReadU64 mem (inv.dataPtr + 1) = amt)
-    (hInfos : inv.infos = [mi, di, ai])
+    (hInfos : resolveDefaultCpiInfos mem inv = some [mi, di, ai])
     (hW0 : cpiCalleeIsWritable mem inv 0 mi = true)
     (hW1 : cpiCalleeIsWritable mem inv 1 di = true)
     (hS2 : cpiCalleeIsSigner mem inv 2 ai = true)
@@ -151,6 +151,11 @@ structure MintStaged (s st pre : SvmState) (token mint dst auth : AccountView)
   s2 : cpiCalleeIsSigner pre.mem
     ((mintBufLayout (st.stackSp - 272) signers mint dst auth).call.inv pre) 2
     (expectedCpiInfo st (st.stackSp - 272 + 88 + 56 + 56) auth) = true
+  resolved : resolveDefaultCpiInfos pre.mem
+    ((mintBufLayout (st.stackSp - 272) signers mint dst auth).call.inv pre) =
+    some [expectedCpiInfo st (st.stackSp - 272 + 88) mint,
+      expectedCpiInfo st (st.stackSp - 272 + 88 + 56) dst,
+      expectedCpiInfo st (st.stackSp - 272 + 88 + 56 + 56) auth]
 
 private theorem inAccMem_shrink {a : AccountView} {m n : Nat} (h : inAccMem a m) (hle : n ≤ m) :
     inAccMem a n :=
@@ -260,7 +265,7 @@ theorem mintToStage {s st : SvmState} {token mint dst auth : AccountView}
       (bind_ok_iff ..).mpr ⟨(), s1, hS8, (bind_ok_iff ..).mpr ⟨(), s2, hS64,
         (bind_ok_iff ..).mpr ⟨(), sM, hM, (bind_ok_iff ..).mpr ⟨(), sI, hI,
           (bind_ok_iff ..).mpr ⟨(), pre, hX, hk⟩⟩⟩⟩⟩⟩
-  refine ⟨pre, hRunBuf, hSc, hCfg, hSpec, hHdr, hBr, hAbv, ?_, ?_, ?_, ?_⟩
+  refine ⟨pre, hRunBuf, hSc, hCfg, hSpec, hHdr, hBr, hAbv, ?_, ?_, ?_, ?_, ?_⟩
   · change cpiPrivilegesValid pre.mem inv = true
     unfold cpiPrivilegesValid
     have hCid : inv.callerProgramId = pre.callerProgramId := rfl
@@ -288,6 +293,13 @@ theorem mintToStage {s st : SvmState} {token mint dst auth : AccountView}
       show ((3 : UInt64) == 0) = false by decide, show inv.seedsPtr = signers from rfl,
       show inv.seedsLen = 1 from rfl, Bool.false_or, Bool.false_eq_true, ↓reduceIte,
       List.getElem?_cons_succ, List.getElem?_cons_zero, Bool.or_true, Bool.true_and]
+  · change resolveDefaultCpiInfos pre.mem inv = some [mi, di, ai]
+    unfold resolveDefaultCpiInfos
+    simp only [hMetasNz, hMetasL, hMetas3, hInfos, hKm, hKd, hKa, memEq32_self,
+      hNeMD, hNeMA, hNeDA, show ((3 : UInt64) != 0) = true by decide,
+      show decide ((3 : UInt64) > 255) = false by decide,
+      Bool.true_and, Bool.false_or, Bool.false_eq_true, ↓reduceIte,
+      resolveCpiMetaInfos, List.find?]
 
 end Percolator.Verify.TypedIncClaimMintStage
 

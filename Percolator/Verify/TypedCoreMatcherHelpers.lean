@@ -58,10 +58,12 @@ theorem matcherPreservesModule_default {modId : Pubkey}
     simp only [Bool.and_eq_true, beq_iff_eq] at hB
     exact hSpl (pubkey_eq_of_words hB.1.1.1 hB.1.1.2 hB.1.2 hB.2)
   unfold defaultCpiHandler
-  dsimp only
-  rw [h0, h1, h2, h3, ite_eq_right (Bool.eq_false_iff.mp hNSys),
-    ite_eq_right (Bool.eq_false_iff.mp hNSpl)]
-  exact (by decide : (1 : UInt64) ≠ 0)
+  split
+  · exact (by decide : (1 : UInt64) ≠ 0)
+  · dsimp only
+    rw [h0, h1, h2, h3, ite_eq_right (Bool.eq_false_iff.mp hNSys),
+      ite_eq_right (Bool.eq_false_iff.mp hNSpl)]
+    exact (by decide : (1 : UInt64) ≠ 0)
 
 /-- `AuthenticCpi w hCpi` satisfies `MatcherPreservesModule` for every non-Core, non-SPL, non-System
 `modId`. -/

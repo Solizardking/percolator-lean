@@ -527,8 +527,23 @@ private theorem transfer_effect_signed (b : Slots c metas signers ix pid)
     (TransferGeometry.of_context ctx).1 (key ▸ Nat.le_trans info.1 (Nat.le_add_right _ 8)) (b.keyPtr_spanValid (nd 0)).2
     (fun _ => ctx.disjoint) run
   refine ⟨xfer_core b nd pre hPriv hsrc hdst ctx.distinct post, fun hn => ?_⟩
-  have pda := (priv.2.2 ((Bool.not_eq_true _).mp (mt (callerFlags b nd auth hPriv).1.mp hn))).1
-  rwa [hCaller, (b.slot_hdr_info_of_unchanged (nd auth) (b.hdr_unchanged_of_inDirtyDataSlots pre (nd auth))).1] at pda
+  have hKey (j : Fin 7) : accKey s (b.slotPtr j.val) = b.key j :=
+    (b.slot_hdr_info_of_unchanged (nd j) (b.hdr_unchanged_of_inDirtyDataSlots pre (nd j))).1
+  have hNoSig : ∀ a ∈ [b.slotPtr src.val, b.slotPtr mint.val, b.slotPtr dst.val, b.slotPtr auth.val],
+      accKey s a = accKey s (b.slotPtr auth.val) → accCallerSigner s a = false := by
+    intro a ha hk
+    have go (j : Fin 7) (heq : accKey s (b.slotPtr j.val) = accKey s (b.slotPtr auth.val)) :
+        accCallerSigner s (b.slotPtr j.val) = false := by
+      have hkj : b.key j = b.key auth := (hKey j).symm.trans (heq.trans (hKey auth))
+      exact (Bool.not_eq_true _).mp (mt (callerFlags b nd j hPriv).1.mp (hkj ▸ hn))
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
+    rcases ha with rfl | rfl | rfl | rfl
+    · exact go src hk
+    · exact go mint hk
+    · exact go dst hk
+    · exact go auth hk
+  have pda := (priv.2.2 hNoSig).1
+  rwa [hCaller, hKey auth] at pda
 private abbrev FrameGen (b : Slots c metas signers ix pid) (src dst : Fin 7) (s t : SvmState) : Prop :=
   ∀ x, ACC_MEM_LO.toNat ≤ x.toNat →
     ¬ (b.inDirtyDataSlots [0, 1] x ∨ SplTransferFootprintGen (b.slotPtr src.val) (b.slotPtr dst.val) x) →

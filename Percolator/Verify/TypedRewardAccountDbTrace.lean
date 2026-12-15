@@ -821,6 +821,7 @@ structure BurnCpiInput (mem : UInt64 → UInt8) (inv : CpiInvocation)
     memEq32 mem (src.dataPtr + 76) auth.keyPtr) = false
   debit : amount.toNat ≤ (memReadU64 mem (src.dataPtr + 64)).toNat
   supply : amount.toNat ≤ (memReadU64 mem (mint.dataPtr + 36)).toNat
+  resolved : resolveDefaultCpiInfos mem inv = some [src, mint, auth]
 
 /-- Constructive non-native burn success under the actual default runtime handler. -/
 theorem burnCpi_succeeds {mem : UInt64 → UInt8} {inv : CpiInvocation}
@@ -850,7 +851,7 @@ theorem burnCpi_succeeds {mem : UInt64 → UInt8} {inv : CpiInvocation}
     have := input.supply
     omega
   unfold defaultCpiHandler
-  simp only [flags.1, flags.2, len1, input.opcode, input.infos, len9, input.amountEq,
+  simp only [flags.1, flags.2, len1, input.opcode, input.resolved, len9, input.amountEq,
     input.sourceWritable, input.mintWritable, input.authoritySigner, input.sourceOwner,
     input.mintOwner, input.sourceSize, input.mintSize, input.mintInitialized,
     input.sourceInitialized, input.sourceNonNative, input.sourceMint, input.authorityOwner,
@@ -901,6 +902,7 @@ structure SinkCpiInput (mem : UInt64 → UInt8) (inv : CpiInvocation)
     amount.toNat ≤ (memReadU64 (sinkTokenMem mem src dst amount) src.lamportsPtr).toNat
   nativeCredit : memReadU32 mem (src.dataPtr + 109) ≠ 0 →
     (memReadU64 (sinkTokenMem mem src dst amount) dst.lamportsPtr).toNat + amount.toNat < 2 ^ 64
+  resolved : resolveDefaultCpiInfos mem inv = some [src, mint, dst, auth]
 
 /-- Constructive sink success for both SPL tokens and native wSOL. The native branch moves
 lamports as well as token amounts, using the actual default handler. -/
@@ -938,7 +940,7 @@ theorem sinkCpi_succeeds {mem : UInt64 → UInt8} {inv : CpiInvocation}
   have nativeCredit (hn : memReadU32 mem (src.dataPtr + 109) ≠ 0) :=
     UInt64.not_lt.mpr ((u64_add_ge_self_iff _ _).mpr (input.nativeCredit hn))
   unfold defaultCpiHandler
-  simp only [flags.1, flags.2, len1, input.opcode, input.infos, len10, input.amountEq,
+  simp only [flags.1, flags.2, len1, input.opcode, input.resolved, len10, input.amountEq,
     input.sourceWritable, input.destWritable, input.authoritySigner, input.sourceOwner,
     input.mintOwner, input.destOwner, input.sourceSize, input.mintSize, input.destSize,
     input.mintInitialized, input.decimals, input.sourceInitialized, input.destInitialized,

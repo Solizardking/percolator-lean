@@ -36,7 +36,8 @@ theorem privBurn {a e : Pubkey} {L : RewardDbLayout} {c : AccountDb} {t : Reward
     cpiPrivilegesValid u.mem I0 = true ∧
       cpiCalleeIsWritable u.mem I0 0 F0 = true ∧
       cpiCalleeIsWritable u.mem I0 1 M0 = true ∧
-      cpiCalleeIsSigner u.mem I0 2 A0 = true := by
+      cpiCalleeIsSigner u.mem I0 2 A0 = true ∧
+      resolveDefaultCpiInfos u.mem I0 = some [F0, M0, A0] := by
   dsimp only
   have bg := burnScratchBudget hz
   have hMetasPtr : ((burnLayout z (v L.targetEscrowKey) m au).call.inv u).metasPtr =
@@ -130,7 +131,7 @@ theorem privBurn {a e : Pubkey} {L : RewardDbLayout} {c : AccountDb} {t : Reward
     rfl
   have hMetasPtr0 : (((burnLayout z (v L.targetEscrowKey) m au).call.inv u).metasPtr == 0) =
       false := beq_false_of_ne (hMetasPtr ▸ hMetasNz)
-  refine ⟨?_, ?_, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩
   · unfold cpiPrivilegesValid
     have hS1 : decide (((burnLayout z (v L.targetEscrowKey) m au).call.inv u).seedsLen >
         MAX_CPI_SIGNERS) = false := by
@@ -157,6 +158,14 @@ theorem privBurn {a e : Pubkey} {L : RewardDbLayout} {c : AccountDb} {t : Reward
     simp only [hMetasLen0, hMetasPtr0, hMetas, hEqA, hSig, Bool.false_or,
       Bool.false_eq_true, ↓reduceIte, List.getElem?_cons_succ, List.getElem?_cons_zero,
       Bool.or_true, Bool.true_and]
+  · unfold resolveDefaultCpiInfos
+    have hM1 : decide (((burnLayout z (v L.targetEscrowKey) m au).call.inv u).metasLen > 255) =
+        false := by
+      rw [hMetasLen]
+      decide
+    simp only [hMetasPtr0, hM1, hMetas, hInfos, resolveCpiMetaInfos, List.find?,
+      hEqE, hEqM, hEqA, hNeEM, hNeEA, hNeMA, Bool.and_false, Bool.or_false,
+      Bool.false_eq_true, ↓reduceIte]
 
 theorem inputBurn {a e : Pubkey} {L : RewardDbLayout} {c : AccountDb} {t : RewardDbTxn}
     {v : Pubkey → AccountView} {au m p y : AccountView} {z u : SvmState}
@@ -171,7 +180,7 @@ theorem inputBurn {a e : Pubkey} {L : RewardDbLayout} {c : AccountDb} {t : Rewar
       (expectedCpiInfo z (burnBuf z + 88 + 56 + 56) au)
       ((t.serialize L c).readU64 ((v e).dataPtr + EpochOff.totalBids)) := by
   obtain ⟨hLen, hOp, hAmt⟩ := burnOpcodeAndAmt hz.room hw
-  obtain ⟨_, hW0, hW1, hS2⟩ := privBurn inv pre hz hw
+  obtain ⟨_, hW0, hW1, hS2, hRes⟩ := privBurn inv pre hz hw
   exact ⟨burn_progId inv pre hz hw, hLen, hOp, burnInfosEq hw, hAmt, hW0, hW1, hS2,
     burn_esc_owner inv pre hz hw, burn_mint_owner inv pre hz hw,
     burn_esc_len inv pre hz hw, burn_mint_len inv pre hz hw,
@@ -179,7 +188,7 @@ theorem inputBurn {a e : Pubkey} {L : RewardDbLayout} {c : AccountDb} {t : Rewar
     burn_esc_nonNative inv pre hz hw, burn_esc_mint inv pre hz hw,
     burn_esc_auth inv pre hz hw, burn_noDelegate inv pre hz hw,
     UInt64.le_iff_toNat_le.mp (burn_esc_balanceGe inv pre hz hw),
-    UInt64.le_iff_toNat_le.mp (burn_mint_supplyGe inv pre hz hw)⟩
+    UInt64.le_iff_toNat_le.mp (burn_mint_supplyGe inv pre hz hw), hRes⟩
 
 theorem runtimeBurn {a e : Pubkey} {L : RewardDbLayout} {c : AccountDb} {t : RewardDbTxn}
     {v : Pubkey → AccountView} {au m p y : AccountView} {z u : SvmState}

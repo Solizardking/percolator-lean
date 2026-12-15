@@ -337,9 +337,12 @@ private theorem withdraw_cpi_external {progId : Pubkey} {h : VerifyCpiHandler}
   constructor
   · intro ⟨w0, w1, w2, w3⟩
     have rejects : defaultCpiHandler mem call = (1, mem) := by
-      rcases opcode with opcode | opcode
-      all_goals simp [defaultCpiHandler, w0, w1, w2, w3, length, opcode,
-        CPI.TOKEN_PROG_W0, CPI.TOKEN_PROG_W1, CPI.TOKEN_PROG_W2, CPI.TOKEN_PROG_W3]
+      cases hRes : resolveDefaultCpiInfos mem call with
+      | none => simp [defaultCpiHandler, hRes]
+      | some resolved =>
+        rcases opcode with opcode | opcode
+        all_goals simp [defaultCpiHandler, hRes, w0, w1, w2, w3, length, opcode,
+          CPI.TOKEN_PROG_W0, CPI.TOKEN_PROG_W1, CPI.TOKEN_PROG_W2, CPI.TOKEN_PROG_W3]
     rw [env.policy.1 mem call (Or.inl ⟨w0, w1, w2, w3⟩), rejects] at run
     exact (by decide : (1 : UInt64) ≠ 0) (Prod.mk.inj run).1
   · intro system

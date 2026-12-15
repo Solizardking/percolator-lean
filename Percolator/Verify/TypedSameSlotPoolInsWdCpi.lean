@@ -274,9 +274,21 @@ theorem ins_wd_suffix_frame {p : Pool} {c : Chain}
         (AgaveAuto.SlotsAvoid.union
           (AgaveAuto.SlotsAvoid.of_dirtyDataSlots (fun i _ => ⟨i, rfl⟩))
           (AgaveAuto.SlotsAvoid.of_dirtySlots (fun i _ => ⟨i, rfl⟩)))
+    have mintNot82 := resolveDefaultCpiInfos_ins_market_size b (iDex := 3) (iMkt := 4)
+      (by decide) (nd 3) (nd 4) wire wrRoom.2 (hdr8 3 (nd 3)) (hdr8 4 (nd 4))
+      (e0 := (1, 0)) (e1 := (1, 0))
+      (eTail := [(a.pool, 0, 1), (a.token, 1, 0), (a.mint, 0, 0),
+        (a.vault, 1, 0), (a.tokenProgram, 0, 0)])
+      (vTail := [a.pool, a.token, a.mint, a.vault, a.tokenProgram])
+      (by
+        simp only [withdrawEntries, edex, emarket]
+        rfl)
+      (by
+        simp only [edex, emarket]
+        rfl) (emarket ▸ hMkt8)
     obtain ⟨rb0, u0, rb1, u1, oRec, oPool⟩ :=
       ins_liq_cpi_same_slot_frame (p := p) b nd wire signed frame wrRoom.2 hdr8 mapped progWin
-        direct (wire.handler ▸ handler ▸ env) wire.dataLen opOr wire.infos hMkt8 pre8 outFrame
+        direct (wire.handler ▸ handler ▸ env) wire.dataLen opOr mintNot82 pre8 outFrame
         wp wr poolOwner recOwner hk
     exact ⟨rb0, (tblClean (b.slot_spanValid (nd 0)).1).trans u0,
       rb1, (tblClean (b.slot_spanValid (nd 1)).1).trans u1, oRec, oPool⟩

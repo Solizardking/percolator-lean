@@ -217,7 +217,7 @@ theorem op7_withdraw_constructive (c : Chain) (pid dexKey pflKey ownerKey destKe
   have hIx : (ixSlice b).len.toNat = ix.size := Nat.mod_eq_of_lt (by omega)
   have a5 := slot_splAmt b (nd 5) hvlt (splSz.1 ▸ by decide)
   have a3 := slot_splAmt b (nd 3) hdst (splSz.2.2 ▸ by decide)
-  have keys : destKey ≠ vaultKey ∧ mintKey ≠ destKey := by grind [List.nodup_cons]
+  have keys : destKey ≠ vaultKey ∧ mintKey ≠ destKey ∧ mintKey ≠ vaultKey := by grind [List.nodup_cons]
   obtain ⟨t, run, capOut, totalOut, vaultOut, srcOut, dstOut, frame⟩ :=
     op7_core_withdraw_flat
       (by simpa using! parse7_exists b nd) rfl rfl (by
@@ -245,7 +245,8 @@ theorem op7_withdraw_constructive (c : Chain) (pid dexKey pflKey ownerKey destKe
       (k0.trans linked.1.symm) ((sb 2).2.2.2.1.trans linked.2.symm) (sb 6).2.2.1 (sb 4).2.2.1 (sb 5).2.2.1
       ((sb 6).2.2.2.1.trans tokId) ((sb 4).2.2.2.1.trans dexMint.symm) (k5.trans dexVault.symm)
       (fun e => keys.1 ((sb 3).2.2.2.1.symm.trans (e.trans k5)))
-      (fun e => keys.2 ((sb 4).2.2.2.1.symm.trans (e.trans (sb 3).2.2.2.1))) (sp ▸ by decide)
+      (fun e => keys.2.1 ((sb 4).2.2.2.1.symm.trans (e.trans (sb 3).2.2.2.1)))
+      (fun e => keys.2.2 ((sb 4).2.2.2.1.symm.trans (e.trans k5))) (sp ▸ by decide)
       (fun j hj => by simpa only [legOf, preL j.toNat hj, UInt64.ofNat_toNat] using! flat j hj) capGe noOv imOk totCapGe
       vaultBalGe ((sb 5).2.2.2.2.1.trans splOwn.1) ((sb 4).2.2.2.2.1.trans splOwn.2.1)
       ((sb 3).2.2.2.2.1.trans splOwn.2.2) ((sb 5).2.2.2.2.2.1.trans (congrArg _ splSz.1))

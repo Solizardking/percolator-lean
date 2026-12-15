@@ -1276,15 +1276,18 @@ theorem vault_compiled_request_preserves {progId vault : Pubkey} {c : Chain}
 private theorem vault_default_one_byte_rejects {mem : Ptr → UInt8} {inv : CpiInvocation}
     (short : inv.dataLen = 1) : defaultCpiHandler mem inv = (1, mem) := by
   unfold defaultCpiHandler
-  extract_lets w0 w1 w2 w3 isSystem isSplTokenV1 validTokSize validMintSize execSplTransfer opSys _ _ opSpl
-  cases isSystem
-  · simp -zeta only [Bool.false_eq_true, ↓reduceIte]
-    cases isSplTokenV1
-    · rfl
+  cases resolveDefaultCpiInfos mem inv with
+  | none => rfl
+  | some resolved =>
+    extract_lets w0 w1 w2 w3 isSystem isSplTokenV1 validTokSize validMintSize execSplTransfer opSys _ _ opSpl
+    cases isSystem
+    · simp -zeta only [Bool.false_eq_true, ↓reduceIte]
+      cases isSplTokenV1
+      · rfl
+      · simp -zeta only [↓reduceIte, short, UInt64.reduceLT]
+        repeat' split
+        all_goals rfl
     · simp -zeta only [↓reduceIte, short, UInt64.reduceLT]
-      repeat' split
-      all_goals rfl
-  · simp -zeta only [↓reduceIte, short, UInt64.reduceLT]
 /-- A successful one-byte callback is external to both canonical built-in programs. -/
 theorem vault_one_byte_cpi_external {progId : Pubkey} {hCpi : VerifyCpiHandler}
     {mem proposed : Ptr → UInt8} {inv : CpiInvocation}

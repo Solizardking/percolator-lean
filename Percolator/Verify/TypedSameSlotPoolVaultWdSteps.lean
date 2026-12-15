@@ -190,26 +190,38 @@ theorem wd_b2_extra {a : Percolator.Verify.TypedVaultWithdrawExists.Accs}
       omega)
 
 theorem wd_default_rejects_pfl {mem : Ptr → UInt8} {inv : CpiInvocation}
-    {dex pfl : CpiAccountInfo} {rest : List CpiAccountInfo}
+    {pfl : CpiAccountInfo}
     (length : inv.dataLen = 9) (opcode : mem inv.dataPtr = IxOp.withdrawCollateral)
-    (infos : inv.infos = dex :: pfl :: rest) (pflSize : pfl.dataLen ≠ 165) :
+    (infos : ∀ dex pfl' rest, resolveDefaultCpiInfos mem inv = some (dex :: pfl' :: rest) → pfl' = pfl)
+    (pflSize : pfl.dataLen ≠ 165) :
     defaultCpiHandler mem inv = (1, mem) := by
   unfold defaultCpiHandler
-  extract_lets w0 w1 w2 w3 isSystem isSplTokenV1 validTokSize validMintSize execSplTransfer
-    opSys amtSys newTxAlloc opSpl amtSpl decSpl authType newOpt lenOk
-  cases isSystem
-  · simp -zeta only [Bool.false_eq_true, ite_false]
-    cases isSplTokenV1
-    · rfl
-    · simp -zeta [opSpl, opcode, IxOp.withdrawCollateral, length, infos]
-      split
-      · rename_i src dst auth tail heq
-        cases heq
-        simp [validTokSize, pflSize]
+  cases hRes : resolveDefaultCpiInfos mem inv with
+  | none => rfl
+  | some resolved =>
+    extract_lets w0 w1 w2 w3 isSystem isSplTokenV1 validTokSize validMintSize execSplTransfer
+      opSys amtSys newTxAlloc opSpl amtSpl decSpl authType newOpt lenOk
+    cases isSystem
+    · simp -zeta only [Bool.false_eq_true, ite_false]
+      cases isSplTokenV1
       · rfl
-  · simp -zeta only [ite_true, length, UInt64.reduceLT, ite_false]
-    repeat' split
-    all_goals rfl
+      · simp -zeta [opSpl, opcode, IxOp.withdrawCollateral, length]
+        cases resolved with
+        | nil => rfl
+        | cons src r1 =>
+          cases r1 with
+          | nil => rfl
+          | cons dst r2 =>
+            cases r2 with
+            | nil => rfl
+            | cons auth tail =>
+              dsimp only
+              have hEq := infos src dst (auth :: tail) hRes
+              rw [hEq]
+              simp [validTokSize, pflSize]
+    · simp -zeta only [ite_true, length, UInt64.reduceLT, ite_false]
+      repeat' split
+      all_goals rfl
 
 end Percolator.Verify.TypedSameSlotPoolVaultWdSteps
 

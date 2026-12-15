@@ -164,6 +164,72 @@ theorem helperCall_serializeTxWithCpi_unsatisfiable (x : Input)
   have hHi := hf.2.2.2.2.1
   rw [hf.1, hRep.2.1] at hHi
   exact absurd hHi (by decide)
+
+/-! ### Zero-Premise End-to-End ELF Discharge Witnesses (Issue #169) -/
+
+/-- Zero-premise, zero-`Lean.Environment` end-to-end `.direct` ELF discharge witness
+    via `StrictElfDischarge.witness_strict_discharge`. -/
+theorem direct_strict_discharge_nonvacuous (progId : Pubkey) :
+    StrictElfDischarge.StrictDischargeSpec
+      StrictElfDischarge.witnessFullCert progId EntrypointSemantics.constOkEntry :=
+  StrictElfDischarge.witness_strict_discharge progId
+
+/-- Concrete zero-premise `.direct` execution witness: the kernel-checked ELF halts on an
+    Agave-serialized transaction with `retCode = 0`, exact host state, exact account bytes,
+    and fault freedom. -/
+theorem direct_concrete_tx_halts_nonvacuous (progId : Pubkey) :
+    let emptyChain : Chain := { accts := fun _ => none }
+    let s := serializeTxWithCpiSp emptyChain [] [] ByteArray.empty progId defaultCpiHandler
+      sbpfInitStackSp
+    let x := Input.ofSvmState ACC_MEM_LO s s.stackSp 0 backendPrivate
+    ∃ (a : LoadedArtifact) (z : LowerObservation.Output),
+      a.elfBytes = StrictElfDischarge.witnessElf ∧
+      ArtifactBinding a StrictElfDischarge.witnessInsns ByteArray.empty ∧
+      ProgramMachine.MachineHalts StrictElfDischarge.witnessInsns ByteArray.empty x z ∧
+      z.retCode = 0 ∧ z.finalHost = s.toMeta ∧
+      AccMemEq (machineSvmState z) s ∧
+      (∀ n, (ProgramMachine.machineRun StrictElfDischarge.witnessInsns ByteArray.empty n
+        (ProgramMachine.initState x)).status ≠ .trapped) :=
+  StrictElfDischarge.witness_concrete_tx_halts progId
+
+/-- Zero-premise, zero-`Lean.Environment` end-to-end `.cursorScratch` ELF discharge witness
+    with positive stack frame allocation (`stackAllocBytes = 16 > 0`) via
+    `StrictElfDischargeCursor.witness_cursor_strict_discharge`. -/
+theorem cursor_strict_discharge_nonvacuous (progId : Pubkey) :
+    0 < StrictElfDischargeCursor.witnessFullCursorCert.optReplay.optProg.entry.stackAllocBytes ∧
+    StrictElfDischargeCursor.StrictCursorDischargeSpec
+      StrictElfDischargeCursor.witnessFullCursorCert progId
+      StrictElfDischargeCursor.allocOkEntry :=
+  ⟨by decide, StrictElfDischargeCursor.witness_cursor_strict_discharge progId⟩
+
+/-- Concrete zero-premise `.cursorScratch` execution witness (`stackAllocBytes = 16 > 0`):
+    discharges `CheckedCursorRuntimeObligations` and proves the emitted sBPF ELF halts on an
+    Agave-serialized transaction with `retCode = 0`, matching `observeHost`, exact account bytes,
+    and fault freedom. -/
+theorem cursor_concrete_tx_halts_nonvacuous (progId : Pubkey) :
+    let emptyChain : Chain := { accts := fun _ => none }
+    let s := serializeTxWithCpiSp emptyChain [] [] ByteArray.empty progId defaultCpiHandler
+      sbpfInitStackSp
+    let priv := StrictElfDischargeCursor.cursorSpillPriv
+      StrictElfDischargeCursor.cursorWitnessBundle.frame
+      StrictElfDischargeCursor.cursorWitnessMachReplay sbpfInitStackSp
+    let x := Input.ofSvmState ACC_MEM_LO s s.stackSp 0 priv
+    let post := { s with stackSp := s.stackSp - LowerStackAlloc.sourceAlign8 8 }
+    0 < StrictElfDischargeCursor.witnessFullCursorCert.optReplay.optProg.entry.stackAllocBytes ∧
+    ∃ (a : LoadedArtifact) (z : LowerObservation.Output),
+      CheckedCursorRuntimeObligations
+        StrictElfDischargeCursor.witnessFullCursorCert.toCheckedArtifact
+        StrictElfDischargeCursor.allocOkEntry
+        (LowerReachSafety.lowerPrivate StrictElfDischargeCursor.cursorWitnessBundle.frame) x s ∧
+      a.elfBytes = StrictElfDischargeCursor.cursorWitnessElf ∧
+      ArtifactBinding a StrictElfDischargeCursor.cursorWitnessInsns ByteArray.empty ∧
+      ProgramMachine.MachineHalts StrictElfDischargeCursor.cursorWitnessInsns ByteArray.empty x z ∧
+      z.retCode = 0 ∧ observeHost z.finalHost = observeHost post.toMeta ∧
+      AccMemEq (machineSvmState z) post ∧
+      (∀ n, (ProgramMachine.machineRun StrictElfDischargeCursor.cursorWitnessInsns ByteArray.empty n
+        (ProgramMachine.initState x)).status ≠ .trapped) :=
+  ⟨by decide, StrictElfDischargeCursor.witness_cursor_concrete_tx_halts progId⟩
+
 end Percolator.Verify.TypedCertifiedElfNonVacuity
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do

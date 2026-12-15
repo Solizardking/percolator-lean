@@ -71,7 +71,9 @@ theorem defaultCpiHandler_external_rejects {mem : UInt64 → UInt8} {inv : CpiIn
       simp only [Bool.and_eq_true, beq_iff_eq] at eq
       exact ⟨eq.1.1.1, eq.1.1.2, eq.1.2, eq.2⟩)
   simp only [defaultCpiHandler, memIsZero32] at systemFalse ⊢
-  simp only [systemFalse, tokenFalse, Bool.false_eq_true, ite_false]
+  split
+  · rfl
+  · simp only [systemFalse, tokenFalse, Bool.false_eq_true, ite_false]
 
 theorem defaultCpiHandler_noSelf {progId : Pubkey}
     (systemDistinct : progId ≠ systemProgId) (tokenDistinct : progId ≠ splTokenProgId) :
@@ -958,7 +960,7 @@ private theorem ins_sys_cpi_core {progId : Pubkey} {system pool : AccountView}
       memReadU32 s₈.mem inv.dataPtr = opCode ∧
       memReadU64 s₈.mem (inv.dataPtr + 4) = s₄.readU64 (buf + 112 + 4) ∧
       inv.dataLen = dLen ∧
-      inv.infos = [expectedCpiInfo s (buf + 56) pool] ∧
+      resolveDefaultCpiInfos s₈.mem inv = some [expectedCpiInfo s (buf + 56) pool] ∧
       defaultCpiHandler s₈.mem inv = (0, proposed) ∧
       (∀ x, t.mem x = if cpiAddrWritable s₈.mem proposed inv x (cpiModeOf s₈ inv) = true
         then proposed x else s₈.mem x) ∧
@@ -968,10 +970,10 @@ private theorem ins_sys_cpi_core {progId : Pubkey} {system pool : AccountView}
   obtain ⟨⟨⟩, s₆, h6, run⟩ := (bind_ok_iff ..).mp run
   obtain ⟨⟨⟩, s₇, h7, run⟩ := (bind_ok_iff ..).mp run
   obtain ⟨⟨⟩, s₈, h8, run⟩ := (bind_ok_iff ..).mp run
-  obtain ⟨sp5, hc5, _, _, _, _, _, fr5⟩ := writeMeta_ok_spec _ _ _ _ _ _ (by svm_frame_arith) h5
+  obtain ⟨sp5, hc5, _, _, mk5, _, _, fr5⟩ := writeMeta_ok_spec _ _ _ _ _ _ (by svm_frame_arith) h5
   obtain ⟨sp6, hc6, _, _, _, _, _, _, _, _, _, fr6⟩ :=
     writeAccountInfo_ok_spec _ _ _ _ (by svm_frame_arith) h6
-  obtain ⟨sp7, hc7, _, _, pk7, _, _, dp7, dl7, fr7⟩ :=
+  obtain ⟨sp7, hc7, _, _, pk7, mp7, ml7, dp7, dl7, fr7⟩ :=
     writeInstruction_ok_spec _ _ _ _ _ _ _ _ (by svm_frame_arith) h7
   have fr5' : memEqOutside s₅.mem s₄.mem (inSpanNat (buf + 40) 10) := fr5
   have fr6' : memEqOutside s₆.mem s₅.mem (inSpanNat (buf + 56) 51) := fr6
@@ -1006,9 +1008,25 @@ private theorem ins_sys_cpi_core {progId : Pubkey} {system pool : AccountView}
   obtain ⟨_, _, _, proposed, callback, _, _, _, _, writeback, _⟩ :=
     sysInvokeSignedC_ok0_elim _ _ _ _ _ _ _ invoke0
   have metadata := sysInvokeSignedC_preserves_caller_meta _ _ _ _ _ _ _ _ invoke0
+  have hMLen : inv.metasLen = 1 :=
+    (show s₈.readU64 (buf + 16) = s₇.readU64 (buf + 16) by svm_frame_close).trans ml7
+  have hMPtrEq : inv.metasPtr = buf + 40 :=
+    (show s₈.readU64 (buf + 8) = s₇.readU64 (buf + 8) by svm_frame_close).trans mp7
+  have hMPtrNe0 : inv.metasPtr ≠ 0 := by
+    have h40 : (buf + 40).toNat = buf.toNat + 40 := by svm_frame_arith
+    have hz : (0 : UInt64).toNat = 0 := rfl
+    intro h0
+    have := congrArg UInt64.toNat (hMPtrEq.symm.trans h0)
+    omega
+  have hMeta0Key : memReadU64 s₈.mem inv.metasPtr = pool.keyPtr := by
+    rw [hMPtrEq, memReadU64_eq_readU64]
+    exact (show s₈.readU64 (buf + 40) = s₅.readU64 (buf + 40) by svm_frame_close).trans mk5
+  have hResolved : resolveDefaultCpiInfos s₈.mem inv = some [expectedCpiInfo s (buf + 56) pool] :=
+    resolveDefaultCpiInfos_metas1 s₈.mem inv (expectedCpiInfo s (buf + 56) pool) [] infos
+      hMLen hMPtrNe0 (hMeta0Key.symm ▸ (memEq32_iff_readPubkey s₈ _ _).mpr rfl)
   refine ⟨s₈, proposed, prep, systemInv, ?_, ?_,
     (show s₈.readU64 (buf + 32) = s₇.readU64 (buf + 32) by svm_frame_close).trans dl7,
-    infos, (policy.1 _ _ (Or.inr systemInv)).symm.trans (handler ▸ callback), writeback, ?_,
+    hResolved, (policy.1 _ _ (Or.inr systemInv)).symm.trans (handler ▸ callback), writeback, ?_,
     metadata.2.2.2.2.2.2.2.2.trans handler⟩
   · rw [dataPtr, memReadU32_eq_readU32]
     exact (by svm_frame_close : s₈.readU32 (buf + 112) = s₄.readU32 (buf + 112)).trans op4
@@ -1299,12 +1317,18 @@ private theorem ins_init_commit_effect {progId trackedPool : Pubkey} {c : Chain}
   have topEffect : MemStackOr (serializeTxWithCpi c metas signers ix progId hCpi) top W ∧
       MathSpecs.StackRoom top 648 ∧ top.cpiHandler = hCpi := by
     split at topup
-    · obtain ⟨stackEq, hc, _, _, _, _, _, _, _, _, _, fr⟩ := systemTransfer_ok policy rfl
+    · have hKey10 : accKey (serializeTxWithCpi c metas signers ix progId hCpi) (b.slotPtr 1) ≠
+          accKey (serializeTxWithCpi c metas signers ix progId hCpi) (b.slotPtr 0) := by
+        rw [serializeTxWithCpi_accKey, serializeTxWithCpi_accKey]
+        intro he
+        exact b.key_ne (by decide : (1 : Fin 7) ≠ 0) (nd 1) (nd 0)
+          ((b.slot_info (nd 1)).2.2.2.1.symm.trans (he.trans (b.slot_info (nd 0)).2.2.2.1))
+      obtain ⟨stackEq, hc, _, _, _, _, _, _, _, _, _, fr⟩ := systemTransfer_ok policy rfl
         (Nat.le_trans (by decide) room.1) room.2 (b.slot_info (nd 6)).1 (Nat.le_of_lt (header 6).2)
         sysId (b.slot_info (nd 1)).1 (Nat.le_of_lt (header 1).2) (b.slot_info (nd 0)).1
         (Nat.le_of_lt (header 0).2)
         (FrameAuto.slots_disjoint (within_slot_hdr b (nd 1) ABI.accLamportsOffset 8 (by decide))
-          (within_slot_hdr b (nd 0) ABI.accLamportsOffset 8 (by decide)) (by decide) (nd 1) (nd 0)) topup
+          (within_slot_hdr b (nd 0) ABI.accLamportsOffset 8 (by decide)) (by decide) (nd 1) (nd 0)) hKey10 topup
       exact ⟨fr.weaken fun _ h =>
         h.elim Or.inr fun h0 => Or.inl
           (inSlot (b.slotPtr 0 + ABI.accLamportsOffset) 8

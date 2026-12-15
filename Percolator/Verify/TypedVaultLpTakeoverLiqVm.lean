@@ -43,8 +43,13 @@ private theorem defaultCpi_isSpl_of_w0_ne_zero {mem mem' : UInt64 → UInt8} {in
         simp only [Bool.and_eq_true, beq_iff_eq] at h
         exact hNotSpl ⟨h.1.1.1, h.1.1.2, h.1.2, h.2⟩
     unfold defaultCpiHandler at hOk
-    simp only [hSysF, hTokF, Bool.false_eq_true, ↓reduceIte] at hOk
-    cases hOk
+    cases hRes : resolveDefaultCpiInfos mem inv with
+    | none =>
+      simp only [hRes] at hOk
+      cases hOk
+    | some resolved =>
+      simp only [hRes, hSysF, hTokF, Bool.false_eq_true, ↓reduceIte] at hOk
+      cases hOk
 
 private def mkInfo (mem : UInt64 → UInt8) (p : Ptr) : CpiAccountInfo :=
   ⟨p, memReadU64 mem p, memReadU64 mem (p + 8), memReadU64 mem (p + 16), memReadU64 mem (p + 24),
@@ -71,6 +76,55 @@ private theorem writeInst_meta {p k m n d l : Ptr} {u v : SvmState}
   svm_symexec h
   subst_vars
   exact ⟨rfl, rfl⟩
+
+private theorem hdr_outside_spl12 {cs : SvmState} {mem mem' : UInt64 → UInt8} {inv : CpiInvocation}
+    {specs : List SerializedAccSpec} {ixLen : UInt64}
+    {i0 i1 i2 dst' auth' : CpiAccountInfo} {k : Nat} {x : Ptr}
+    (hv : ValidSerializedInput cs ACC_MEM_LO specs ixLen)
+    (hLen : 7 ≤ specs.length) (hNd5 : (specs[5]'(by omega)).isDup = false)
+    (hNd3 : (specs[3]'(by omega)).isDup = false) (hk : k < specs.length)
+    (hNdK : (specs[k]'hk).isDup = false) (hx : hdrSpan specs k x)
+    (hSpl : isSplTokenV1Inv mem inv) (hDataLen : inv.dataLen = 10)
+    (hOp12 : mem inv.dataPtr = 12)
+    (hRes : resolveDefaultCpiInfos mem inv = some [i0, i1, dst', auth'])
+    (hDef : defaultCpiHandler mem inv = (0, mem'))
+    (hDstOr : dst' = i0 ∨ dst' = i2)
+    (hSD : i0.dataPtr = AccountView.dataPtr (accPtr ACC_MEM_LO specs 5))
+    (hDD : i2.dataPtr = AccountView.dataPtr (accPtr ACC_MEM_LO specs 3))
+    (hSL : i0.lamportsPtr = accPtr ACC_MEM_LO specs 5 + ABI.accLamportsOffset)
+    (hDL : i2.lamportsPtr = accPtr ACC_MEM_LO specs 3 + ABI.accLamportsOffset)
+    (hSDB : (i0.dataPtr + 64).toNat + 65 ≤ 2 ^ 64)
+    (hDDB : (dst'.dataPtr + 64).toNat + 8 ≤ 2 ^ 64)
+    (hSLB : i0.lamportsPtr.toNat + 8 ≤ 2 ^ 64)
+    (hDLB : dst'.lamportsPtr.toNat + 8 ≤ 2 ^ 64) :
+    mem' x = mem x := by
+  have hFr := (defaultCpiHandler_splTransferChecked_general_frame mem mem' inv
+    i0 i1 dst' auth' [] hSpl (by
+      rw [hDataLen]
+      decide) hOp12 hRes hDef hSDB hDDB hSLB hDLB).2.2
+  have hM : MAX_PERMITTED_DATA_INCREASE.toNat = 10240 := rfl
+  have h64 : (64 : UInt64).toNat = 64 := rfl
+  have h8 : (8 : UInt64).toNat = 8 := rfl
+  have h65 : (65 : UInt64).toNat = 65 := rfl
+  have hDstData : ¬ inSpan (dst'.dataPtr + 64) 8 x := by
+    rcases hDstOr with hDstEq | hDstEq
+    · rw [hDstEq, hSD]
+      exact hdrSpan_not_in_data hv (by omega) hk hNd5 hNdK (off := 64) (sz := 8) (by omega) hx
+    · rw [hDstEq, hDD]
+      exact hdrSpan_not_in_data hv (by omega) hk hNd3 hNdK (off := 64) (sz := 8) (by omega) hx
+  have hDstLam : ¬ inSpan dst'.lamportsPtr 8 x := by
+    rcases hDstOr with hDstEq | hDstEq
+    · rw [hDstEq, hSL]
+      exact hdrSpan_not_in_lamports hv (by omega) hk hNd5 hNdK hx
+    · rw [hDstEq, hDL]
+      exact hdrSpan_not_in_lamports hv (by omega) hk hNd3 hNdK hx
+  have hSrcData : ¬ inSpan (i0.dataPtr + 64) 65 x := by
+    rw [hSD]
+    exact hdrSpan_not_in_data hv (by omega) hk hNd5 hNdK (off := 64) (sz := 65) (by omega) hx
+  have hSrcLam : ¬ inSpan i0.lamportsPtr 8 x := by
+    rw [hSL]
+    exact hdrSpan_not_in_lamports hv (by omega) hk hNd5 hNdK hx
+  exact hFr x hSrcData hDstData hSrcLam hDstLam
 
 private theorem mirrorTransfer_hdrs {cs s sMid s' : SvmState}
     {specs : List SerializedAccSpec} {ixLen : UInt64}
@@ -129,10 +183,12 @@ private theorem mirrorTransfer_hdrs {cs s sMid s' : SvmState}
   have hP2 : (buf + 104 + 112).toNat = buf.toNat + 216 := hNoW2 104 112 (by decide)
   have hP3 : (buf + 104 + 168).toNat = buf.toNat + 272 := hNoW2 104 168 (by decide)
   have hW0 := writeAccountInfo_ok_spec _ _ _ _ (by omega) (hE0 ▸ hwriteAccountInfo)
+  have hW1 := writeAccountInfo_ok_spec _ _ _ _ (by omega) hwriteAccountInfo_1
   have hW2 := writeAccountInfo_ok_spec _ _ _ _ (by omega) (hE2 ▸ hwriteAccountInfo_2)
-  have hS10 := (writeAccountInfo_ok_spec _ _ _ _ (by omega) hwriteAccountInfo_1).2.2.2.2.2.2.2.2.2.2.2
+  have hW3 := writeAccountInfo_ok_spec _ _ _ _ (by omega) hwriteAccountInfo_3
+  have hS10 := hW1.2.2.2.2.2.2.2.2.2.2.2
   have hS11 := hW2.2.2.2.2.2.2.2.2.2.2.2
-  have hS12 := (writeAccountInfo_ok_spec _ _ _ _ (by omega) hwriteAccountInfo_3).2.2.2.2.2.2.2.2.2.2.2
+  have hS12 := hW3.2.2.2.2.2.2.2.2.2.2.2
   have hS13 := (writeInstruction_ok_spec _ _ _ _ _ _ _ _ (by omega) hwriteInstruction).2.2.2.2.2.2.2.2.2
   have hD (a b n m : Nat) (p q : Ptr) (hp : p.toNat = buf.toNat + a) (hq : q.toNat = buf.toNat + b)
       (hsep : a + n ≤ b ∨ b + m ≤ a) {y : Ptr} (hy : inSpanNat p n y) : ¬ inSpanNat q m y := by
@@ -210,6 +266,137 @@ private theorem mirrorTransfer_hdrs {cs s sMid s' : SvmState}
   let i2 := mkInfo sMid₁₃.mem (buf + 104 + 56 + 56)
   let i3 := mkInfo sMid₁₃.mem (buf + 104 + 56 + 56 + 56)
   have hInfL : inv.infos = [i0, i1, i2, i3] := decodeCpiInfos_4 sMid₁₃.mem (buf + 104)
+  have hInvMPtr : inv.metasPtr = buf + 40 :=
+    (memReadU64_eq_readU64 sMid₁₃ (buf + 8)).trans hwriteInstruction_1.metas
+  have hInvMLen : inv.metasLen = 4 :=
+    (memReadU64_eq_readU64 sMid₁₃ (buf + 16)).trans hwriteInstruction_1.count
+  have hInvMPtrNz : inv.metasPtr ≠ 0 := by
+    rw [hInvMPtr]
+    intro h0
+    have h40 : (buf + 40).toNat = buf.toNat + 40 := hNoW 40 (by decide)
+    have h0n := congrArg UInt64.toNat h0
+    have hz : (0 : UInt64).toNat = 0 := rfl
+    omega
+  have hRd0 (p : Ptr) (uMid : SvmState) (hp : p.toNat + 8 ≤ STACK_MEM_HI.toNat)
+      (hAg : ∀ y, inSpanNat p 8 y → sMid₁₃.mem y = uMid.mem y) :
+      memReadU64 sMid₁₃.mem p = uMid.readU64 p := by
+    refine (memReadU64_eq_readU64 sMid₁₃ p).trans
+      (readU64_eq_of_memEqRange (by omega) fun y hy => ?_)
+    unfold inSpan at hy
+    change _ ≤ _ ∧ _ < _ + (8 : Nat) at hy
+    exact hAg y ⟨by omega, by omega⟩
+  have hS5 := writeMeta_ok_spec _ _ _ _ _ _ (by
+    have h40n : (40 : UInt64).toNat = 40 := rfl
+    rw [hNoW 40 (by decide), h40n]
+    omega) (hE0 ▸ hwriteMeta)
+  have hS6 := writeMeta_ok_spec _ _ _ _ _ _ (by
+    have h40n : (40 : UInt64).toNat = 40 := rfl
+    have h16n : (16 : UInt64).toNat = 16 := rfl
+    rw [hNoW2 40 16 (by decide), h40n, h16n]
+    omega) hwriteMeta_1
+  have hS7 := writeMeta_ok_spec _ _ _ _ _ _ (by
+    have h40n : (40 : UInt64).toNat = 40 := rfl
+    have h32n : (32 : UInt64).toNat = 32 := rfl
+    rw [hNoW2 40 32 (by decide), h40n, h32n]
+    omega) (hE2 ▸ hwriteMeta_2)
+  have hS8 := writeMeta_ok_spec _ _ _ _ _ _ (by
+    have h40n : (40 : UInt64).toNat = 40 := rfl
+    have h48n : (48 : UInt64).toNat = 48 := rfl
+    rw [hNoW2 40 48 (by decide), h40n, h48n]
+    omega) hwriteMeta_3
+  have hS9 := (writeAccountInfo_ok_spec _ _ _ _ (by omega) (hE0 ▸ hwriteAccountInfo)).2.2.2.2.2.2.2.2.2.2.2
+  have hAgM : ∀ y, inSpanNat (buf + 40) 64 y → sMid₁₃.mem y = sMid₈.mem y := fun y hy =>
+    (hS13 y (hD 40 0 64 40 _ _ (hNoW 40 (by decide)) (by omega) (Or.inr (by decide)) hy)).trans
+    ((hS12 y (hD 40 272 64 51 _ _ (hNoW 40 (by decide)) hP3 (Or.inl (by decide)) hy)).trans
+    ((hS11 y (hD 40 216 64 51 _ _ (hNoW 40 (by decide)) hP2 (Or.inl (by decide)) hy)).trans
+    ((hS10 y (hD 40 160 64 51 _ _ (hNoW 40 (by decide)) hP1 (Or.inl (by decide)) hy)).trans
+    (hS9 y (hD 40 104 64 51 _ _ (hNoW 40 (by decide)) hP0 (Or.inl (by decide)) hy)))))
+  have hMSub (a : Nat) (p : Ptr) (hp : p.toNat = buf.toNat + a) (ha : 40 ≤ a) (hle : a + 8 ≤ 104)
+      {y : Ptr} (hy : inSpanNat p 8 y) : inSpanNat (buf + 40) 64 y := by
+    have h40 := hNoW 40 (by decide)
+    have h40n : (40 : UInt64).toNat = 40 := rfl
+    unfold inSpanNat at hy ⊢
+    omega
+  have hM0K : memReadU64 sMid₁₃.mem inv.metasPtr = i0.keyPtr := by
+    have hK : i0.keyPtr = AccountView.keyPtr (accPtr ACC_MEM_LO specs 5) :=
+      (hRd0 (buf + 104) sMid₉ (by omega) fun y hy =>
+        hAg0 y ⟨hy.1, Nat.lt_of_lt_of_le hy.2 (Nat.add_le_add_left (by decide : 8 ≤ 40) _)⟩).trans
+        hW0.2.2.2.2.1
+    rw [hInvMPtr, hK, ← hS5.2.2.2.2.1]
+    have h40n : (40 : UInt64).toNat = 40 := rfl
+    exact hRd0 (buf + 40) sMid₅ (by
+      rw [hNoW 40 (by decide), h40n]
+      omega) fun y hy =>
+      (hAgM y (hMSub 40 _ (hNoW 40 (by decide)) (by decide) (by decide) hy)).trans
+      ((hS8.2.2.2.2.2.2.2 y (hD 40 88 8 10 _ _ (hNoW 40 (by decide)) (hNoW2 40 48 (by decide))
+        (Or.inl (by decide)) hy)).trans
+      ((hS7.2.2.2.2.2.2.2 y (hD 40 72 8 10 _ _ (hNoW 40 (by decide)) (hNoW2 40 32 (by decide))
+        (Or.inl (by decide)) hy)).trans
+      (hS6.2.2.2.2.2.2.2 y (hD 40 56 8 10 _ _ (hNoW 40 (by decide)) (hNoW2 40 16 (by decide))
+        (Or.inl (by decide)) hy))))
+  have hM1K : memReadU64 sMid₁₃.mem (inv.metasPtr + 16) = i1.keyPtr := by
+    have hAg1 : ∀ y, inSpanNat (buf + 104 + 56) 8 y → sMid₁₃.mem y = sMid₁₀.mem y := fun y hyP =>
+      (hS13 y (hD 160 0 8 40 _ _ hP1 (by omega) (Or.inr (by decide)) hyP)).trans
+        ((hS12 y (hD 160 272 8 51 _ _ hP1 hP3 (Or.inl (by decide)) hyP)).trans
+        (hS11 y (hD 160 216 8 51 _ _ hP1 hP2 (Or.inl (by decide)) hyP)))
+    have hK : i1.keyPtr = AccountView.keyPtr (sMid.readU64 (accs4 + 8)) := by
+      dsimp only [i1, mkInfo]
+      exact (hRd0 (buf + 104 + 56) sMid₁₀ (by omega) hAg1).trans hW1.2.2.2.2.1
+    rw [hInvMPtr, hK, ← hS6.2.2.2.2.1]
+    have h40n : (40 : UInt64).toNat = 40 := rfl
+    have h16n : (16 : UInt64).toNat = 16 := rfl
+    exact hRd0 (buf + 40 + 16) sMid₆ (by
+      rw [hNoW2 40 16 (by decide), h40n, h16n]
+      omega) fun y hy =>
+      (hAgM y (hMSub 56 _ (hNoW2 40 16 (by decide)) (by decide) (by decide) hy)).trans
+      ((hS8.2.2.2.2.2.2.2 y (hD 56 88 8 10 _ _ (hNoW2 40 16 (by decide)) (hNoW2 40 48 (by decide))
+        (Or.inl (by decide)) hy)).trans
+      (hS7.2.2.2.2.2.2.2 y (hD 56 72 8 10 _ _ (hNoW2 40 16 (by decide)) (hNoW2 40 32 (by decide))
+        (Or.inl (by decide)) hy)))
+  have hM2K : memReadU64 sMid₁₃.mem (inv.metasPtr + 16 + 16) = i2.keyPtr := by
+    have hK : i2.keyPtr = AccountView.keyPtr (accPtr ACC_MEM_LO specs 3) := by
+      dsimp only [i2, mkInfo]
+      rw [hEq2]
+      exact (hRd0 (buf + 104 + 112) sMid₁₁ (by omega) fun y hy =>
+        hAg2 y ⟨hy.1, Nat.lt_of_lt_of_le hy.2 (Nat.add_le_add_left (by decide : 8 ≤ 40) _)⟩).trans
+        hW2.2.2.2.2.1
+    rw [hInvMPtr, show buf + 40 + 16 + 16 = buf + 40 + 32 from by
+      rw [u64_add_assoc (buf + 40) 16 16]
+      rfl, hK, ← hS7.2.2.2.2.1]
+    have h40n : (40 : UInt64).toNat = 40 := rfl
+    have h32n : (32 : UInt64).toNat = 32 := rfl
+    exact hRd0 (buf + 40 + 32) sMid₇ (by
+      rw [hNoW2 40 32 (by decide), h40n, h32n]
+      omega) fun y hy =>
+      (hAgM y (hMSub 72 _ (hNoW2 40 32 (by decide)) (by decide) (by decide) hy)).trans
+      (hS8.2.2.2.2.2.2.2 y (hD 72 88 8 10 _ _ (hNoW2 40 32 (by decide)) (hNoW2 40 48 (by decide))
+        (Or.inl (by decide)) hy))
+  have hM3K : memReadU64 sMid₁₃.mem (inv.metasPtr + 16 + 16 + 16) = i3.keyPtr := by
+    have hEq3 : buf + 104 + 56 + 56 + 56 = buf + 104 + 168 := by
+      rw [u64_add_assoc (buf + 104) 56 56, show (56 : UInt64) + 56 = 112 from rfl,
+        u64_add_assoc (buf + 104) 112 56, show (112 : UInt64) + 56 = 168 from rfl]
+    have hK : i3.keyPtr = AccountView.keyPtr (sMid.readU64 (accs4 + 24)) := by
+      dsimp only [i3, mkInfo]
+      rw [hEq3]
+      exact (hRd0 (buf + 104 + 168) sMid₁₂ (by omega)
+        (fun y hyP => hS13 y (hD 272 0 8 40 _ _ hP3 (by omega) (Or.inr (by decide)) hyP))).trans
+        hW3.2.2.2.2.1
+    rw [hInvMPtr, show buf + 40 + 16 + 16 + 16 = buf + 40 + 48 from by
+      rw [u64_add_assoc (buf + 40) 16 16, show (16 : UInt64) + 16 = 32 from rfl,
+        u64_add_assoc (buf + 40) 32 16, show (32 : UInt64) + 16 = 48 from rfl],
+      hK, ← hS8.2.2.2.2.1]
+    have h40n : (40 : UInt64).toNat = 40 := rfl
+    have h48n : (48 : UInt64).toNat = 48 := rfl
+    exact hRd0 (buf + 40 + 48) sMid₈ (by
+      rw [hNoW2 40 48 (by decide), h40n, h48n]
+      omega) fun y hy =>
+      hAgM y (hMSub 88 _ (hNoW2 40 48 (by decide)) (by decide) (by decide) hy)
+  obtain ⟨dst', auth', hDstOr, _, _, _, _, hRes⟩ :=
+    SplTokenSpecs.resolveDefaultCpiInfos_splTransferChecked_of_metas4 sMid₁₃.mem mem' inv
+      i0 i1 i2 i3 hSpl (by
+        rw [hDataLen]
+        decide)
+      hOp12 hInfL hInvMLen hInvMPtrNz hM0K hM1K hM2K hM3K hDef
   have hSD : i0.dataPtr = AccountView.dataPtr (accPtr ACC_MEM_LO specs 5) :=
     (hRdInfo (buf + 104) sMid₉ 24 (by omega) (by decide) hAg0).trans hW0.2.2.2.2.2.2.2.1
   have hSL : i0.lamportsPtr = accPtr ACC_MEM_LO specs 5 + ABI.accLamportsOffset :=
@@ -234,23 +421,33 @@ private theorem mirrorTransfer_hdrs {cs s sMid s' : SvmState}
     u64_add_toNat_noWrap (by omega)
   have hD3 : (AccountView.dataPtr (accPtr ACC_MEM_LO specs 3)).toNat = (accPtr ACC_MEM_LO specs 3).toNat + 88 :=
     u64_add_toNat_noWrap (by omega)
-  have hFr := (defaultCpiHandler_splTransferChecked_general_frame sMid₁₃.mem mem' inv
-    i0 i1 i2 i3 [] hSpl (by rw [hDataLen]
-                            decide) hOp12 hInfL hDef
-    (by rw [hSD, u64_add_toNat_noWrap (by omega), hD5]
-        omega)
-    (by rw [hDD, u64_add_toNat_noWrap (by omega), hD3]
-        omega)
-    (by rw [hSL, u64_add_toNat_noWrap (by omega), hC.2.1]
-        omega)
-    (by rw [hDL, u64_add_toNat_noWrap (by omega), hC.2.1]
-        omega)).2.2
   refine ⟨fun k hk hNdK x hx => ?_, ?_⟩
-  · have hMemEq : mem' x = sMid₁₃.mem x := hFr x
-      (hSD ▸ hdrSpan_not_in_data hv (by omega) hk (hNd ⟨5, by decide⟩) hNdK (off := 64) (sz := 65) (by omega) hx)
-      (hDD ▸ hdrSpan_not_in_data hv (by omega) hk (hNd ⟨3, by decide⟩) hNdK (off := 64) (sz := 8) (by omega) hx)
-      (hSL ▸ hdrSpan_not_in_lamports hv (by omega) hk (hNd ⟨5, by decide⟩) hNdK hx)
-      (hDL ▸ hdrSpan_not_in_lamports hv (by omega) hk (hNd ⟨3, by decide⟩) hNdK hx)
+  · have hMemEq : mem' x = sMid₁₃.mem x := hdr_outside_spl12 hv hLen (hNd ⟨5, by decide⟩)
+      (hNd ⟨3, by decide⟩) hk hNdK hx hSpl hDataLen hOp12 hRes hDef hDstOr hSD hDD hSL hDL
+      (by
+        rw [hSD, u64_add_toNat_noWrap (by omega), hD5]
+        omega)
+      (by
+        rcases hDstOr with hDstEq | hDstEq
+        · rw [hDstEq, hSD, u64_add_toNat_noWrap (by omega), hD5]
+          omega
+        · rw [hDstEq, hDD, u64_add_toNat_noWrap (by omega), hD3]
+          omega)
+      (by
+        rw [hSL, u64_add_toNat_noWrap (by
+          rw [hC.2.1]
+          omega), hC.2.1]
+        omega)
+      (by
+        rcases hDstOr with hDstEq | hDstEq
+        · rw [hDstEq, hSL, u64_add_toNat_noWrap (by
+            rw [hC.2.1]
+            omega), hC.2.1]
+          omega
+        · rw [hDstEq, hDL, u64_add_toNat_noWrap (by
+            rw [hC.2.1]
+            omega), hC.2.1]
+          omega)
     rw [hOk.writeback x]
     change (if _ then mem' x else sMid₁₃.mem x) = _
     rw [hMemEq, ite_self]

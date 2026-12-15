@@ -119,6 +119,10 @@ theorem op2_unlockVoteCoins_step_tail {cfg : GovRealmCfg} {escrowKey ownerKey : 
       have := hInfo3.2.1
       omega⟩
     hCpi
+  have hNe53 : accKey mid (slotOf c metas sg 5) ≠ accKey mid (slotOf c metas sg 3) := by
+    rw [(hHdr 5 h5lt hnd5).1, (hHdr 3 h3lt hnd3).1]
+    exact txAccSpecs_nonDup_key_ne c metas sg h5lt h3lt (by decide) hnd5 hnd3
+  have hDst3 := hCpiF.2.2.2.2.2.1 hNe53
   have h5ne : 5 ≠ j := by
     intro hEq
     subst hEq
@@ -128,9 +132,9 @@ theorem op2_unlockVoteCoins_step_tail {cfg : GovRealmCfg} {escrowKey ownerKey : 
     intro hEq
     subst hEq
     exact hWf.govNeSpl ((hkj.symm ▸ hE.ownerProg).symm.trans
-      ((hHdr 3 h3lt hnd3).2.1.symm.trans hCpiF.2.2.2.2.2.1))
-  have hSz5 := size_165_of_read hB h5lt ((hHdr 5 h5lt hnd5).2.2.symm.trans hCpiF.2.2.2.2.2.2.1)
-  have hSz3 := size_165_of_read hB h3lt ((hHdr 3 h3lt hnd3).2.2.symm.trans hCpiF.2.2.2.2.2.2.2.1)
+      ((hHdr 3 h3lt hnd3).2.1.symm.trans hDst3.1))
+  have hSz5 := size_165_of_read hB h5lt ((hHdr 5 h5lt hnd5).2.2.symm.trans hCpiF.2.2.2.2.2.2.2.1)
+  have hSz3 := size_165_of_read hB h3lt ((hHdr 3 h3lt hnd3).2.2.symm.trans hDst3.2)
   have hCpiTail : ∀ x, EscrowTail (slotOf c metas sg j) x → sPost.mem x = mid.mem x := by
     intro x hx
     have hInfoJ := serializeTx_slot_info c metas sg ix cfg.govProg hB hj hndj

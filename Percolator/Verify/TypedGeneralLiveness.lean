@@ -847,6 +847,7 @@ theorem op7_withdraw_open_leg_stale_oracle
     (hDexMint : accKey s mint = readPubkey s (dataPtr dex + DexOff.quoteMint))
     (hDexVault : accKey s vaultPda = readPubkey s (dataPtr dex + DexOff.vaultPda))
     (hDestNeV : accKey s destTok ≠ accKey s vaultPda) (hMintNeD : accKey s mint ≠ accKey s destTok)
+    (hMintNeV : accKey s mint ≠ accKey s vaultPda)
     (hSpAlign : s.stackSp.toNat % 8 = 0) (jA : UInt64) (hjA : jA.toNat < 8)
     (hProgHi : STACK_MEM_HI.toNat ≤ progId.toNat) (hProgNW : progId.toNat + 32 ≤ 2 ^ 64)
     (hTrHi : STACK_MEM_HI.toNat ≤ trailStart.toNat) (hTrNW : trailStart.toNat + 88 + Market.size.toNat < 2 ^ 64)

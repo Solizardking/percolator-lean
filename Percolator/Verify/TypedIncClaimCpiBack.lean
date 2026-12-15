@@ -124,8 +124,8 @@ theorem tokenMintToSigned_preserves_inc {c : Chain} {metas : List TxAccMeta} {sg
   have hInfo4 := serializeTx_slot_info c metas sg ix pid hB h4lt hnd4
   have hInfo5 := serializeTx_slot_info c metas sg ix pid hB h5lt hnd5
   have hInfo7 := serializeTx_slot_info c metas sg ix pid hB h7lt hnd7
-  obtain ⟨buf, sPrep, rc, -, hPrepHand, hcpi, hAbove, hProgPtr, hDataPtr, hDataLen, hOp7,
-      hMDP, hMOP, hDDP, hDOP⟩ :=
+  obtain ⟨buf, sPrep, rc, hBufHi, hPrepHand, hcpi, hAbove, hProgPtr, hDataPtr, hDataLen, hOp7,
+      hMDP, hMOP, hDDP, hDOP, hMPtr, hMLen, hM0K, hM1K, hM2K⟩ :=
     mintToBody_stage_elim hHand hSpLo hSpHi hRun
   obtain ⟨hZero, hProp⟩ := sysInvokeSignedC_ok_elim hcpi
   rw [hPrepHand] at hZero hProp
@@ -180,8 +180,31 @@ theorem tokenMintToSigned_preserves_inc {c : Chain} {metas : List TxAccMeta} {sg
       have hDP : inv.dataPtr = buf + 256 := hDataPtr
       rw [hDP]
       exact hOp7
+    have hMPtrNe : inv.metasPtr ≠ 0 := by
+      have hSt64 : STACK_MEM_HI.toNat < 2 ^ 64 := by decide
+      have h40n : (40 : UInt64).toNat = 40 := rfl
+      have h40 : (buf + 40).toNat = buf.toNat + 40 := u64_add_toNat_noWrap (by omega)
+      have hMp : inv.metasPtr = buf + 40 := hMPtr
+      intro h0
+      have := congrArg UInt64.toNat (hMp.symm.trans h0)
+      have : (0 : UInt64).toNat = 0 := rfl
+      omega
+    have hM0' : memReadU64 sPrep.mem inv.metasPtr = memReadU64 sPrep.mem (buf + 88) := by
+      have hMp : inv.metasPtr = buf + 40 := hMPtr
+      rw [hMp]
+      exact hM0K
+    have hM1' : memReadU64 sPrep.mem (inv.metasPtr + 16) = memReadU64 sPrep.mem (buf + 88 + 56) := by
+      have hMp : inv.metasPtr = buf + 40 := hMPtr
+      rw [hMp]
+      exact hM1K
+    have hM2' : memReadU64 sPrep.mem (inv.metasPtr + 16 + 16) =
+        memReadU64 sPrep.mem (buf + 88 + 56 + 56) := by
+      have hMp : inv.metasPtr = buf + 40 := hMPtr
+      rw [hMp]
+      exact hM2K
     obtain ⟨hOwn4, hOwn5, -, -, hFrame⟩ :=
-      defaultCpiHandler_splMintTo_back sPrep.mem mem' inv _ _ _ [] hSplInv hDL hOp hInfosEq hRes
+      defaultCpiHandler_splMintTo_back sPrep.mem mem' inv _ _ _ hSplInv hDL hOp hInfosEq
+        hMLen hMPtrNe hM0' hM1' hM2' hRes
     dsimp only at hOwn4 hOwn5 hFrame
     rw [hMOP] at hOwn4
     rw [hDOP] at hOwn5

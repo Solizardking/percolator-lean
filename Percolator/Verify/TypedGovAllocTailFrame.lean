@@ -184,10 +184,38 @@ theorem assignWithSeeds_slotBody {c : Chain} {metas : List TxAccMeta} {sg : List
           ((hAiSpec.2.2.2.2.2.2.2.2.2.2.2 x hO2).trans ((hMtSpec.2.2.2.2.2.2.2 x hO3).trans hS5))
     rw [hEq, hs₄, u64_add_0]
     exact readU32_writeU32_same _ _ _
+  have hMLen : inv.metasLen = 1 := (memReadU64_eq_readU64 ..).trans hIxSpec.2.2.2.2.2.2.1
+  have hMPtr : inv.metasPtr = buf + 40 := (memReadU64_eq_readU64 ..).trans hIxSpec.2.2.2.2.2.1
+  have hMPtrNe : inv.metasPtr ≠ 0 := by
+    intro h0
+    have := congrArg UInt64.toNat (hMPtr.symm.trans h0)
+    have : (0 : UInt64).toNat = 0 := rfl
+    omega
+  have hMetaKey : memReadU64 s₈.mem inv.metasPtr = info.keyPtr := by
+    have hInfoKey : info.keyPtr = memReadU64 s₈.mem (buf + 56) := by
+      simp only [decodeCpiInfos, List.cons.injEq, and_true] at hInfos
+      rw [← hInfos]
+    rw [hMPtr, hInfoKey, memReadU64_eq_readU64, memReadU64_eq_readU64]
+    have hEqM : s₈.readU64 (buf + 40) = s₆.readU64 (buf + 40) :=
+      slot_u64_eq_of_mem_agree (by omega) fun x h1 h2 =>
+        (hIxSpec.2.2.2.2.2.2.2.2.2 x (by
+          unfold inSpanNat
+          omega)).trans (hAiSpec.2.2.2.2.2.2.2.2.2.2.2 x (by
+            unfold inSpanNat
+            omega))
+    have hEqA : s₈.readU64 (buf + 56) = s₇.readU64 (buf + 56) :=
+      slot_u64_eq_of_mem_agree (by omega) fun x h1 h2 =>
+        hIxSpec.2.2.2.2.2.2.2.2.2 x (by
+          unfold inSpanNat
+          omega)
+    rw [hEqM, hEqA, hMtSpec.2.2.2.2.1, hAiSpec.2.2.2.2.1]
+  have hResolved : resolveDefaultCpiInfos s₈.mem inv = some [info] :=
+    resolveDefaultCpiInfos_metas1 s₈.mem inv info [] hInfos hMLen hMPtrNe
+      (hMetaKey.symm ▸ memEq32_self s₈.mem info.keyPtr)
   have hAssignOk := defaultCpiHandler_systemAssign_exact_ok s₈.mem (defaultCpiHandler s₈.mem inv).2
     inv info [] hSysInv (by
       rw [hDataLen]
-      decide) hOp1 hInfos (Prod.ext hZero rfl)
+      decide) hOp1 hResolved (Prod.ext hZero rfl)
   have hO40 : (AccountView.ownerPtr (slotOf c metas sg 1)).toNat = (slotOf c metas sg 1).toNat + 40 := by
     have : ABI.accOwnerOffset.toNat = 40 := rfl
     rw [AccountView.ownerPtr, u64_add_toNat_noWrap (by omega), this]

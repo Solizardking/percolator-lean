@@ -578,6 +578,7 @@ private theorem op7_core_withdraw_open_multiLeg {input : Ptr} {dex pfl owner des
     (hDexMint : accKey s mint = readPubkey s (AccountView.dataPtr dex + DexOff.quoteMint))
     (hDexVault : accKey s vaultPda = readPubkey s (AccountView.dataPtr dex + DexOff.vaultPda))
     (hDestNeV : accKey s destTok ≠ accKey s vaultPda) (hMintNeD : accKey s mint ≠ accKey s destTok)
+    (hMintNeV : accKey s mint ≠ accKey s vaultPda)
     (hSpAlign : s.stackSp.toNat % 8 = 0) (hTrailCnt : trailCnt > 0)
     (hLoop : ∀ (fc : Ptr) (sF0 : SvmState), fc.toNat = s.stackSp.toNat - 80 →
       (∀ x : UInt64, STACK_MEM_HI.toNat ≤ x.toNat → sF0.mem x = s.mem x) →
@@ -800,7 +801,8 @@ private theorem op7_core_withdraw_open_multiLeg {input : Ptr} {dex pfl owner des
         ((dV.readPubkey vV (off := 76) (by decide)).trans (eq.trans hV.key)))
       ((dV.readPubkey vV (off := 32) (by decide)).symm.trans (hVaultAuth.trans hV.key.symm))
       (fun e => hDestNeV (hT.key.symm.trans (e.symm.trans hV.key)))
-      (fun e => hMintNeD (hM.key.symm.trans (e.trans hT.key))) hDisjVD hVD hVM hDM
+      (fun e => hMintNeD (hM.key.symm.trans (e.trans hT.key)))
+      (fun e => hMintNeV (hM.key.symm.trans (e.trans hV.key))) hDisjVD hVD hVM hDM
       (balV.symm ▸ hSplBal) (balT.symm ▸ hSplNoOv)
       (by
         rw [dexKey, hV.key, hW3Cid]
@@ -1031,11 +1033,12 @@ theorem op7_withdraw_open_multiLeg_live_constructive (c : Chain) (pid dexKey pfl
   rw [← k0, ← k5] at pda
   have hb := bounds.2.2
   have hIx : (ixSlice b).len.toNat = ix.size := Nat.mod_eq_of_lt (by omega)
-  have keys : destKey ≠ vaultKey ∧ mintKey ≠ destKey := by
+  have keys : destKey ≠ vaultKey ∧ mintKey ≠ destKey ∧ mintKey ≠ vaultKey := by
     have h := distinct
     simp only [List.nodup_cons] at h
     exact ⟨fun e => h.2.2.2.1 (e.symm ▸ (by simp : vaultKey ∈ mintKey :: vaultKey :: tokKey :: trailKeys)),
-      fun e => h.2.2.2.1 (e ▸ (by simp : mintKey ∈ mintKey :: vaultKey :: tokKey :: trailKeys))⟩
+      fun e => h.2.2.2.1 (e ▸ (by simp : mintKey ∈ mintKey :: vaultKey :: tokKey :: trailKeys)),
+      fun e => h.2.2.2.2.1 (e ▸ (by simp : vaultKey ∈ vaultKey :: tokKey :: trailKeys))⟩
   have trailNd : trailKeys.Nodup := by
     have h := distinct
     simp only [List.nodup_cons] at h
@@ -1127,7 +1130,8 @@ theorem op7_withdraw_open_multiLeg_live_constructive (c : Chain) (pid dexKey pfl
     (fF ⟨6, by omega⟩).marker (fF ⟨4, by omega⟩).marker (fF ⟨5, by omega⟩).marker
     ((fF ⟨6, by omega⟩).key.trans tokId) ((fF ⟨4, by omega⟩).key.trans dexMint.symm)
     (k5.trans dexVault.symm) (fun e => keys.1 ((fF ⟨3, by omega⟩).key.symm.trans (e.trans k5)))
-    (fun e => keys.2 ((fF ⟨4, by omega⟩).key.symm.trans (e.trans (fF ⟨3, by omega⟩).key)))
+    (fun e => keys.2.1 ((fF ⟨4, by omega⟩).key.symm.trans (e.trans (fF ⟨3, by omega⟩).key)))
+    (fun e => keys.2.2 ((fF ⟨4, by omega⟩).key.symm.trans (e.trans k5)))
     (hSp ▸ by decide) hTrailPos
     (fun fc sInit hfc hAgInit r0 _ r16 r24 r32 hsp _ => by
       have hfcNe : fc ≠ 0 := fun e => by

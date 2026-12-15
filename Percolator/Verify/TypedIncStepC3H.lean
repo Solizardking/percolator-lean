@@ -257,18 +257,39 @@ theorem claim_cpi_bundle {cfg : IncCfg} {c : Chain} {metas : List TxAccMeta}
     hOwn4Pre, hSz4, hSz5, hLenMP, hLenDP, hOwnMP, hAuth4Pre, hPreSup4 ▸ hNoOv4, hPreSup4 ▸ hSup4, ?_,
     hFrMid, hFrCpi⟩
   intro hNoSig6
-  have hHi6 := hInfo6.2.1
-  have h1 : ABI.accIsSignerOffset.toNat = 1 := rfl
-  have hCS6 : accCallerSigner mid (accPtr ACC_MEM_LO (txAccSpecs c metas sg) 6) = false :=
-    callerNotSigner_of_priv_mem (pid := cfg.incProg) hB h6lt hnd6 hPriv
-      (hMidSlot 6 h6lt hnd6 (by decide) (by decide) _ ⟨by
-        unfold slotOf
-        rw [u64_add_toNat_noWrap (by omega), h1]
-        omega, by
-        unfold slotOf
-        rw [u64_add_toNat_noWrap (by omega), h1]
-        omega⟩) hNoSig6
-  have hPda := (hPdaCond hCS6).1
+  have hCSK : ∀ k (hk : k < metas.length)
+      (hndk : ((txAccSpecs c metas sg)[k]'((txAccSpecs_length c metas sg).symm ▸ hk)).isDup = false),
+      1 ≠ k → 2 ≠ k → (metas[k]'hk).key ∉ sg →
+      accCallerSigner mid (accPtr ACC_MEM_LO (txAccSpecs c metas sg) k) = false :=
+    fun k hk hndk h1k h2k hNotK => by
+      have hHiK := (serializeTx_slot_info c metas sg ix cfg.incProg hB hk hndk).2.1
+      have h1 : ABI.accIsSignerOffset.toNat = 1 := rfl
+      exact callerNotSigner_of_priv_mem (pid := cfg.incProg) hB hk hndk hPriv
+        (hMidSlot k hk hndk h1k h2k _ ⟨by
+          unfold slotOf
+          rw [u64_add_toNat_noWrap (by omega), h1]
+          omega, by
+          unfold slotOf
+          rw [u64_add_toNat_noWrap (by omega), h1]
+          omega⟩) hNotK
+  have hNotSig : ∀ a ∈ [accPtr ACC_MEM_LO (txAccSpecs c metas sg) 4,
+        accPtr ACC_MEM_LO (txAccSpecs c metas sg) 5,
+        accPtr ACC_MEM_LO (txAccSpecs c metas sg) 6],
+      accKey mid a = accKey mid (accPtr ACC_MEM_LO (txAccSpecs c metas sg) 6) →
+      accCallerSigner mid a = false := by
+    intro a ha hEq
+    have hK6 : accKey mid (accPtr ACC_MEM_LO (txAccSpecs c metas sg) 6) = (metas[6]'h6lt).key :=
+      (hMidPk 6 h6lt hnd6 (by decide) (by decide) ABI.accKeyOffset (by decide)).trans hInfo6.2.2.2.1
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
+    rcases ha with rfl | rfl | rfl
+    · have hK4 : accKey mid (accPtr ACC_MEM_LO (txAccSpecs c metas sg) 4) = (metas[4]'h4lt).key :=
+        (hMidPk 4 h4lt hnd4 (by decide) (by decide) ABI.accKeyOffset (by decide)).trans hInfo4.2.2.2.1
+      exact hCSK 4 h4lt hnd4 (by decide) (by decide) ((hK4.symm.trans (hEq.trans hK6)) ▸ hNoSig6)
+    · have hK5 : accKey mid (accPtr ACC_MEM_LO (txAccSpecs c metas sg) 5) = (metas[5]'h5lt).key :=
+        (hMidPk 5 h5lt hnd5 (by decide) (by decide) ABI.accKeyOffset (by decide)).trans hInfo5.2.2.2.1
+      exact hCSK 5 h5lt hnd5 (by decide) (by decide) ((hK5.symm.trans (hEq.trans hK6)) ▸ hNoSig6)
+    · exact hCSK 6 h6lt hnd6 (by decide) (by decide) hNoSig6
+  have hPda := (hPdaCond hNotSig).1
   have hE0 : readPubkey mid (AccountView.keyPtr (slotOf c metas sg 0)) =
       readPubkey (serializeTx c metas sg ix cfg.incProg) (AccountView.keyPtr (slotOf c metas sg 0)) :=
     hMidPk 0 h0lt hnd0 (by decide) (by decide) ABI.accKeyOffset (by decide)

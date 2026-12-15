@@ -198,7 +198,8 @@ theorem op7_core_withdraw_open {input : Ptr} {dex pfl owner destTok mint vaultPd
     ABI.nonDupMarker) (hMintND : s.mem mint = ABI.nonDupMarker) (hVaultND : s.mem vaultPda = ABI.nonDupMarker) (hTokId :
     accKey s tokProg = splTokenProgId) (hDexMint : accKey s mint = readPubkey s (AccountView.dataPtr dex +
     DexOff.quoteMint)) (hDexVault : accKey s vaultPda = readPubkey s (AccountView.dataPtr dex + DexOff.vaultPda))
-    (hDestNeV : accKey s destTok ≠ accKey s vaultPda) (hMintNeD : accKey s mint ≠ accKey s destTok) (hSpAlign :
+    (hDestNeV : accKey s destTok ≠ accKey s vaultPda) (hMintNeD : accKey s mint ≠ accKey s destTok)
+    (hMintNeV : accKey s mint ≠ accKey s vaultPda) (hSpAlign :
     s.stackSp.toNat % 8 = 0) (hLoop : ∀ (fc : Ptr) (sF0 : SvmState), fc.toNat = s.stackSp.toNat - 80 → (∀ x : UInt64,
     STACK_MEM_HI.toNat ≤ x.toNat → sF0.mem x = s.mem x) → sF0.readU64 (fc + 0) = progId → sF0.readU64 (fc + 8) = 0 →
     sF0.readU64 (fc + 16) = 0 → sF0.readU64 (fc + 24) = trailStart → sF0.readU64 (fc + 32) = 1 → sF0.stackSp = fc →
@@ -403,7 +404,8 @@ theorem op7_core_withdraw_open {input : Ptr} {dex pfl owner destTok mint vaultPd
         ((dV.readPubkey vV (off := 76) (by decide)).trans (eq.trans hV.key)))
     ((dV.readPubkey vV (off := 32) (by decide)).symm.trans (hVaultAuth.trans hV.key.symm))
     (fun e => hDestNeV (hT.key.symm.trans (e.symm.trans hV.key)))
-    (fun e => hMintNeD (hM.key.symm.trans (e.trans hT.key))) hDisjVD hVD hVM hDM (balV.symm ▸ hSplBal) (balT.symm ▸
+    (fun e => hMintNeD (hM.key.symm.trans (e.trans hT.key)))
+    (fun e => hMintNeV (hM.key.symm.trans (e.trans hV.key))) hDisjVD hVD hVM hDM (balV.symm ▸ hSplBal) (balT.symm ▸
       hSplNoOv)
     (by
       rw [dexKey, hV.key, hW3Cid, hFCid, hF0Cid]
@@ -662,7 +664,7 @@ theorem op7_withdraw_open_constructive (c : Chain) (pid dexKey pflKey ownerKey d
   have hSp : b.sPre.stackSp = 0x300000000 := rfl
   have hb := bounds.2.2
   have hIx : (ixSlice b).len.toNat = ix.size := Nat.mod_eq_of_lt (by omega)
-  have keys : destKey ≠ vaultKey ∧ mintKey ≠ destKey := by grind [List.nodup_cons]
+  have keys : destKey ≠ vaultKey ∧ mintKey ≠ destKey ∧ mintKey ≠ vaultKey := by grind [List.nodup_cons]
   let b7 : TxSlotBundle c metas [ownerKey] ix pid 7 := ⟨bounds, Nat.le_succ 7,
     fun _ => true, fun i _ => b.hNonDup ⟨i.val, Nat.lt_succ_of_lt i.isLt⟩ rfl⟩
   have fitS (i : Fin 8) {w : Nat} (hw : w ≤ (b.acct ⟨i.val, i.isLt⟩).data.size) :
@@ -697,7 +699,8 @@ theorem op7_withdraw_open_constructive (c : Chain) (pid dexKey pflKey ownerKey d
     ((fF 1).owned owner.2) ((fF 1).dataLen.trans (congrArg _ size.2)) magic.2 (k0.trans linked.1.symm)
     ((fF 2).key.trans linked.2.symm) (fF 6).marker (fF 4).marker (fF 5).marker ((fF 6).key.trans tokId)
     ((fF 4).key.trans dexMint.symm) (k5.trans dexVault.symm) (fun e => keys.1 ((fF 3).key.symm.trans (e.trans k5)))
-    (fun e => keys.2 ((fF 4).key.symm.trans (e.trans (fF 3).key))) (hSp ▸ by decide) ?hLoop capGe noOv imOk totCapGe
+    (fun e => keys.2.1 ((fF 4).key.symm.trans (e.trans (fF 3).key)))
+    (fun e => keys.2.2 ((fF 4).key.symm.trans (e.trans k5))) (hSp ▸ by decide) ?hLoop capGe noOv imOk totCapGe
     vaultBalGe ((fF 5).owner.trans splOwn.1) ((fF 4).owner.trans splOwn.2.1) ((fF 3).owner.trans splOwn.2.2)
     ((fF 5).dataLen.trans (congrArg _ splSz.1)) ((fF 4).dataLen.trans (congrArg _ splSz.2.1))
     ((fF 3).dataLen.trans (congrArg _ splSz.2.2)) (((fF 4).readU8 45 (splSz.2.1 ▸ by decide)).trans mintInit)

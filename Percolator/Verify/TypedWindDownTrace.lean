@@ -136,6 +136,7 @@ theorem tokenTransferCheckedSigned_succeeds_agave {tokProg vaultPda mint destTok
       readPubkey s (vaultPda.dataPtr + 76) ≠ accKey s vaultPda)
     (hVaultAuth : readPubkey s (AccountView.dataPtr vaultPda + 32) = accKey s vaultPda)
     (hKeyNe : accKey s vaultPda ≠ accKey s destTok) (hMintNeDest : accKey s mint ≠ accKey s destTok)
+    (hMintNeVault : accKey s mint ≠ accKey s vaultPda)
     (hDisjBal : spansDisjoint (AccountView.dataPtr vaultPda + 64) 8 (AccountView.dataPtr destTok + 64) 8)
     (hVD : spansDisjoint vaultPda 253 destTok 253)
     (hVM : spansDisjoint vaultPda 253 mint 170) (hDM : spansDisjoint destTok 253 mint 170)
@@ -221,7 +222,7 @@ theorem tokenTransferCheckedSigned_succeeds_agave {tokProg vaultPda mint destTok
     (by decide : (4 : UInt64) ≠ 0) (ne 40 (by decide)) (by rw [callerV, hVaultW]) (congrArg (·[0]?) metasEq) (by decide)
   have hW2 := cpiCalleeIsWritable_of_expected (inv := inv) (infoPtr := B + 104 + 56 + 56) (idx := 2)
     (by decide : (4 : UInt64) ≠ 0) (ne 40 (by decide)) (by rw [callerD, hDestW]) (congrArg (·[2]?) metasEq) (by decide)
-  have hS3 := cpiCalleeIsSigner_of_expected (inv := inv) (s0 := s) (infoPtr := B + 104 + 56 + 56 + 56) (idx := 3)
+  have hS3 := cpiCalleeIsSigner_of_expected (inv := inv) (s0 := s) (infoPtr := B + 104) (idx := 3)
     (by decide : (4 : UInt64) ≠ 0) (ne 40 (by decide)) (Or.inr signed) (congrArg (·[3]?) metasEq) (by decide)
   have tokK : readPubkey sPre inv.progKeyPtr = splTokenProgId := kT.trans hTokId
   have amt : memReadU64 sPre.mem (inv.dataPtr + 1) = amount := d1
@@ -229,12 +230,24 @@ theorem tokenTransferCheckedSigned_succeeds_agave {tokProg vaultPda mint destTok
     Bool.eq_false_iff.mpr fun h => hKeyNe (kV.symm.trans (((memEq32_iff_readPubkey ..).mp h).trans kD))
   have nMD : memEq32 sPre.mem mint.keyPtr destTok.keyPtr = false :=
     Bool.eq_false_iff.mpr fun h => hMintNeDest (kM.symm.trans (((memEq32_iff_readPubkey ..).mp h).trans kD))
+  have nVM : memEq32 sPre.mem vaultPda.keyPtr mint.keyPtr = false :=
+    Bool.eq_false_iff.mpr fun h =>
+      hMintNeVault (kM.symm.trans (((memEq32_iff_readPubkey ..).mp h).symm.trans kV))
+  have hResolved : resolveDefaultCpiInfos sPre.mem inv =
+      some [expectedCpiInfo s (B + 104) vaultPda, expectedCpiInfo s (B + 104 + 56) mint,
+        expectedCpiInfo s (B + 104 + 56 + 56) destTok, expectedCpiInfo s (B + 104) vaultPda] := by
+    have hGuard : ((inv.metasLen != 0 && inv.metasPtr == 0) || inv.metasLen > 255) = false := by
+      simp [inv, beq_false_of_ne (ne 40 (by decide))]
+    simp only [resolveDefaultCpiInfos, hGuard, Bool.false_eq_true, ↓reduceIte,
+      show inv.metasLen.toNat = 4 from rfl, inv, metasEq, expectedCpiMetasList,
+      expectedCpiInfosList, expectedCpiMeta, expectedCpiInfo, resolveCpiMetaInfos,
+      List.find?_cons, memEq32_self, nVM, nVD, nMD]
   have hV72 := offsetNat vaultPda.dataPtr 72 72 rfl (by omega)
   have hV76 := offsetNat vaultPda.dataPtr 76 76 rfl (by omega)
   have hDelTag := hPreW.readU32_eq (p := vaultPda.dataPtr + 72) (by omega) (by omega) (by simp)
   have hDelPk := hPreW.readPubkey_eq (p := vaultPda.dataPtr + 76) (by omega) (by omega) (by simp)
   obtain ⟨hHand, hSrcB, hDstB⟩ := defaultCpiHandler_splTransferChecked_succeeds sPre.mem inv _ _ _ _ []
-    ((isSplTokenV1Inv_iff_readPubkey ..).mpr tokK) (UInt64.le_refl 10) d0 rfl hW0.1 hW2.1 hS3.1
+    ((isSplTokenV1Inv_iff_readPubkey ..).mpr tokK) (UInt64.le_refl 10) d0 hResolved hW0.1 hW2.1 hS3.1
     (meq (oV.trans hVaultOwn) tokK) (meq (oM.trans hMintOwn) tokK) (meq (oD.trans hDestOwn) tokK)
     hVaultSz hDestSz hMintSz (mI.trans hMintInit) (mDec.trans (hMintDec.trans d9.symm)) (vS.trans hVaultSt)
     (dS.trans hDestSt) (meq (vM.trans hVaultMint) kM) (meq (vM.trans hVaultMint) (dM.trans hDestMint))
@@ -528,6 +541,7 @@ theorem op7_core_withdraw_flat {input : Ptr} {dex pfl owner destTok mint vaultPd
     (hDexMint : accKey s mint = readPubkey s (AccountView.dataPtr dex + DexOff.quoteMint))
     (hDexVault : accKey s vaultPda = readPubkey s (AccountView.dataPtr dex + DexOff.vaultPda))
     (hDestNeV : accKey s destTok ≠ accKey s vaultPda) (hMintNeD : accKey s mint ≠ accKey s destTok)
+    (hMintNeV : accKey s mint ≠ accKey s vaultPda)
     (hSpAlign : s.stackSp.toNat % 8 = 0)
     (hFlat : ∀ j : UInt64, j.toNat < 8 → s.mem (Core.Kernels.legPtrAt (AccountView.dataPtr pfl) j + LegOff.active) = 0 ∨
       s.mem (Core.Kernels.legPtrAt (AccountView.dataPtr pfl) j + LegOff.side) = SIDE_FLAT)
@@ -646,7 +660,9 @@ theorem op7_core_withdraw_flat {input : Ptr} {dex pfl owner destTok mint vaultPd
     (dM.trans (hDestMint.trans kM.symm)) (vN.trans hVaultNN) (dN.trans hDestNN)
     (op7_delegate_of_unchanged (keep hVaultHi hDisjDV hDisjPV) ⟨hVaultHi, by omega⟩ kV hVaultDelegate)
     (vA.trans (hVaultAuth.trans kV.symm)) (fun h => hDestNeV (kD.symm.trans (h.symm.trans kV)))
-    (fun h => hMintNeD (kM.symm.trans (h.trans kD))) hDisjVD hVD hVM hDM (vB.symm ▸ hSplBal) (dB.symm ▸ hSplNoOv)
+    (fun h => hMintNeD (kM.symm.trans (h.trans kD)))
+    (fun h => hMintNeV (kM.symm.trans (h.trans kV)))
+    hDisjVD hVD hVM hDM (vB.symm ▸ hSplBal) (dB.symm ▸ hSplNoOv)
     (kX.symm ▸ kV.symm ▸ (hFCid.trans hClkCid).symm ▸ hPda) (kV.symm ▸ hPdaOffCurve)
   have hVD := dataPtr_toNat_of_lt (a := vaultPda) (by omega)
   have hTD := dataPtr_toNat_of_lt (a := destTok) (by omega)

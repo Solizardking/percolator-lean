@@ -40,7 +40,7 @@ theorem tokenMintToSigned_ok {tokProg mint dest pdaAuth : AccountView}
     (s0.readU64 (AccountView.dataPtr dest + 64)).toNat + amount.toNat < 2 ^ 64 ∧
     sPost.readU64 (AccountView.dataPtr mint + 36) = s0.readU64 (AccountView.dataPtr mint + 36) + amount ∧
     sPost.readU64 (AccountView.dataPtr dest + 64) = s0.readU64 (AccountView.dataPtr dest + 64) + amount ∧
-    (accCallerSigner s0 pdaAuth = false →
+    ((∀ a ∈ [mint, dest, pdaAuth], accKey s0 a = accKey s0 pdaAuth → accCallerSigner s0 a = false) →
       pdaDerive (pda3SeedsBytes tagU32 (readPubkey s0 keySeedPtr) bump) s0.callerProgramId =
         pubkeyToBytes (accKey s0 pdaAuth) ∧
       ConcreteIsOffCurvePda (accKey s0 pdaAuth)) ∧

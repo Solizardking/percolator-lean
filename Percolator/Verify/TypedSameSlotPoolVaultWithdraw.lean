@@ -119,7 +119,12 @@ private theorem wd_cpi_same_slot {p : Pool} {c : Chain} {metas : List TxAccMeta}
     have reject : defaultCpiHandler called.mem (call.inv called) = (1, called.mem) := by
       have table := pointers
       simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true] at table
+      have dexEqS := table.1
       have pfl := table.2.1
+      have dexBinding : a.dex = b.slotPtr 4 := by
+        have hb := st.bindings
+        simp only [List.cons.injEq, and_true] at hb
+        exact hb.2.2.2.2.1
       have pflBinding : a.vaultPfl = b.slotPtr 5 := by
         have hb := st.bindings
         simp only [List.cons.injEq, and_true] at hb
@@ -137,15 +142,134 @@ private theorem wd_cpi_same_slot {p : Pool} {c : Chain} {metas : List TxAccMeta}
         change (staged.readU64 (a.vaultPfl + ABI.accDataLenOffset)).toNat = 165 at nat
         rw [pflBinding, same] at nat
         exact hdr.2.symm.trans nat
-      apply wd_default_rejects_pfl wire.dataLen opcode
-      · rw [wire.infos]
-        change expectedCpiInfosList staged (buf + 280)
+      have scratchFrame' : MemStackOr staged called (fun _ => False) := by
+        intro x outside
+        apply scratch.agreeAccMem (by
+          have := st.hi
+          omega)
+        exact Nat.le_of_not_gt (fun low0 => outside (Or.inl low0))
+      have hKeySlot (i : Fin 11) (hne1 : i ≠ 1) (hne2 : i ≠ 2) :
+          accKey called (b.slotPtr i.val) = b.key i := by
+        have hiInfo := b.slot_info (st.nd i)
+        have h8 : ABI.accKeyOffset.toNat = 8 := rfl
+        have kOff : (AccountView.keyPtr (b.slotPtr i.val)).toNat = (b.slotPtr i.val).toNat + 8 := by
+          rw [AccountView.keyPtr, u64_add_toNat_noWrap (by
+            rw [h8]
+            omega), h8]
+        have allFrame := st.frame.trans (prep.trans_same scratchFrame')
+        have rd := readPubkey_eq_of_memEqRange (a := AccountView.keyPtr (b.slotPtr i.val))
+          (s1 := called) (s2 := b.sPre) (by omega) fun x hx => by
+            apply allFrame x
+            intro bad
+            rcases bad with hLo | (hFoot | hFalse)
+            · have hSt : STACK_MEM_HI.toNat ≤ ACC_MEM_LO.toNat := by decide
+              unfold inSpan at hx
+              omega
+            · have h32 : (32 : UInt64).toNat = 32 := rfl
+              have h88 : (88 : UInt64).toNat = 88 := rfl
+              have hIn88 : inSpan (b.slotPtr i.val) 88 x := by
+                unfold inSpan at hx ⊢
+                omega
+              unfold withdrawFootprint at hFoot
+              rcases hFoot with hDirty | hLam1 | hLam2
+              · rcases hDirty with ⟨j, _, nj, hData⟩
+                have hjInfo := b.slot_info nj
+                have dp : (b.dataPtr j.val).toNat = (b.slotPtr j.val).toNat + 88 :=
+                  dataPtr_toNat_of_lt (a := b.slotPtr j.val) (by omega)
+                change inSpanNat (b.dataPtr j.val) ((b.acct j).data.size + 10240) x at hData
+                unfold inSpanNat at hData
+                rw [dp] at hData
+                unfold inSpan at hIn88
+                change (b.slotPtr i.val).toNat ≤ x.toNat ∧
+                  x.toNat < (b.slotPtr i.val).toNat + 88 at hIn88
+                by_cases eqj : j = i
+                · subst j
+                  omega
+                · have disj := TxCommitFrame.slotDisjoint eqj nj (st.nd i)
+                  unfold TxCommitFrame.SlotDisjoint at disj
+                  change _ + 88 + _ + 10240 ≤ _ ∨ _ + 88 + _ + 10240 ≤ _ at disj
+                  omega
+              · have disj := TxCommitFrame.slotDisjoint hne1.symm (st.nd 1) (st.nd i)
+                unfold TxCommitFrame.SlotDisjoint at disj
+                have h1Info := b.slot_info (st.nd 1)
+                have h72 : ABI.accLamportsOffset.toNat = 72 := rfl
+                have h8' : (8 : UInt64).toNat = 8 := rfl
+                change inSpan (b.slotPtr (1 : Fin 11).val + ABI.accLamportsOffset) 8 x at hLam1
+                have lOff : (b.slotPtr (1 : Fin 11).val + ABI.accLamportsOffset).toNat =
+                    (b.slotPtr (1 : Fin 11).val).toNat + 72 := by
+                  rw [u64_add_toNat_noWrap (by
+                    rw [h72]
+                    omega), h72]
+                unfold inSpan at hLam1 hIn88
+                change (b.slotPtr i.val).toNat ≤ x.toNat ∧
+                  x.toNat < (b.slotPtr i.val).toNat + 88 at hIn88
+                change _ + 88 + _ + 10240 ≤ _ ∨ _ + 88 + _ + 10240 ≤ _ at disj
+                omega
+              · have disj := TxCommitFrame.slotDisjoint hne2.symm (st.nd 2) (st.nd i)
+                unfold TxCommitFrame.SlotDisjoint at disj
+                have h2Info := b.slot_info (st.nd 2)
+                have h72 : ABI.accLamportsOffset.toNat = 72 := rfl
+                have h8' : (8 : UInt64).toNat = 8 := rfl
+                change inSpan (b.slotPtr (2 : Fin 11).val + ABI.accLamportsOffset) 8 x at hLam2
+                have lOff : (b.slotPtr (2 : Fin 11).val + ABI.accLamportsOffset).toNat =
+                    (b.slotPtr (2 : Fin 11).val).toNat + 72 := by
+                  rw [u64_add_toNat_noWrap (by
+                    rw [h72]
+                    omega), h72]
+                unfold inSpan at hLam2 hIn88
+                change (b.slotPtr i.val).toNat ≤ x.toNat ∧
+                  x.toNat < (b.slotPtr i.val).toNat + 88 at hIn88
+                change _ + 88 + _ + 10240 ≤ _ ∨ _ + 88 + _ + 10240 ≤ _ at disj
+                omega
+            · cases hFalse
+        exact rd.trans hiInfo.2.2.2.1
+      have hNe45 : memEq32 called.mem (AccountView.keyPtr a.dex) (AccountView.keyPtr a.vaultPfl) =
+          false := by
+        rw [Bool.eq_false_iff]
+        intro hEq
+        have hpk := (memEq32_iff_readPubkey called _ _).mp hEq
+        change accKey called a.dex = accKey called a.vaultPfl at hpk
+        rw [dexBinding, pflBinding] at hpk
+        change accKey called (b.slotPtr (4 : Fin 11).val) =
+          accKey called (b.slotPtr (5 : Fin 11).val) at hpk
+        rw [hKeySlot 4 (by decide) (by decide), hKeySlot 5 (by decide) (by decide)] at hpk
+        exact b.key_ne (by decide : (4 : Fin 11) ≠ 5) (st.nd 4) (st.nd 5) hpk
+      apply wd_default_rejects_pfl wire.dataLen opcode _ infoLength
+      intro dex' pfl' rest' hRes
+      unfold resolveDefaultCpiInfos at hRes
+      split at hRes
+      · cases hRes
+      · have hInfos := wire.infos
+        change (call.inv called).infos = expectedCpiInfosList staged (buf + 280)
           ([staged.readU64 (accs + 0), staged.readU64 (accs + 8), staged.readU64 (accs + 16),
             staged.readU64 (accs + 24), staged.readU64 (accs + 32), staged.readU64 (accs + 40),
-            staged.readU64 (accs + 48)] ++ trails) = _
-        simp only [List.cons_append, List.nil_append, expectedCpiInfosList, pfl]
-        rfl
-      · exact infoLength
+            staged.readU64 (accs + 48)] ++ trails) at hInfos
+        have hMetas := wire.metas
+        change decodeCpiMetas called.mem (call.inv called).metasPtr
+            (call.inv called).metasLen.toNat =
+          expectedCpiMetasList
+            ([(staged.readU64 (accs + 0), 1, 0), (staged.readU64 (accs + 8), 1, 0),
+              (staged.readU64 (accs + 16), 0, 1), (staged.readU64 (accs + 24), 1, 0),
+              (staged.readU64 (accs + 32), 0, 0), (staged.readU64 (accs + 40), 1, 0),
+              (staged.readU64 (accs + 48), 0, 0)] ++ trails.map (fun a => (a, 0, 0))) at hMetas
+        rw [hMetas, hInfos, dexEqS, pfl] at hRes
+        dsimp only [List.cons_append] at hRes
+        rw [expectedCpiMetasList, expectedCpiMeta, expectedCpiInfosList,
+          resolveCpiMetaInfos] at hRes
+        rw [List.find?_cons, show (expectedCpiInfo staged (buf + 280) a.dex).keyPtr =
+            AccountView.keyPtr a.dex from rfl, memEq32_self] at hRes
+        dsimp only at hRes
+        rw [expectedCpiMetasList, expectedCpiMeta, expectedCpiInfosList,
+          resolveCpiMetaInfos] at hRes
+        rw [List.find?_cons, show (expectedCpiInfo staged (buf + 280) a.dex).keyPtr =
+            AccountView.keyPtr a.dex from rfl, hNe45] at hRes
+        rw [List.find?_cons, show (expectedCpiInfo staged (buf + 280 + 56) a.vaultPfl).keyPtr =
+            AccountView.keyPtr a.vaultPfl from rfl, memEq32_self] at hRes
+        dsimp only at hRes
+        generalize resolveCpiMetaInfos _ _ _ = resTl at hRes
+        cases resTl with
+        | none => cases hRes
+        | some tl => exact (List.cons.inj (List.cons.inj (Option.some.inj hRes)).2).1.symm
     have scratchFrame : MemStackOr staged called (fun _ => False) := by
       intro x outside
       apply scratch.agreeAccMem (by have := st.hi

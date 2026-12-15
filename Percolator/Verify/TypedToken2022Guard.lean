@@ -28,8 +28,10 @@ theorem defaultCpiHandler_token2022NoOwnerEscalation (progId : Pubkey) :
     Token2022NoOwnerEscalation progId defaultCpiHandler := by
   intro mem mem' inv ⟨h0, h1, h2, h3⟩ hOk
   unfold defaultCpiHandler at hOk
-  simp only [h0, h1, h2, h3] at hOk
-  cases hOk
+  split at hOk
+  · cases hOk
+  · simp only [h0, h1, h2, h3] at hOk
+    cases hOk
 
 /-- Derive the frame from successful policy-compliant execution, including synthetic aliases.
     Unlike the legacy global guard, this does not assume descriptor length words are consistent. -/
@@ -339,8 +341,10 @@ theorem defaultCpiHandler_tokenInitializeAccount3_not_2022
   obtain ⟨_, _, _, _, _, _, _, _, _, hW4, hCall, _⟩ :=
     initAcc3_prep hHand hSpLo hSpHi hTokLo hTokNW hTokId hAccLo hAccNW hMintLo hMintNW hOwnLo hOwnNW hOk
   unfold defaultCpiHandler at hCall
-  simp only [hW4.1, hW4.2.1, hW4.2.2.1, hW4.2.2.2] at hCall
-  cases hCall
+  split at hCall
+  · cases hCall
+  · simp only [hW4.1, hW4.2.1, hW4.2.2.1, hW4.2.2.2] at hCall
+    cases hCall
 
 /-- Unified `tokenInitializeAccount3` step for `initVaultCpis` covering SPL Token v1,
     `defaultCpiHandler`, and `splToken2022ProgId` under `Token2022NoOwnerEscalation`. -/

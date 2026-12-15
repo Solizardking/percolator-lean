@@ -27,15 +27,18 @@ theorem noPull (m : UInt64 → UInt8) (i : CpiInvocation)
       (memReadU32 m i.dataPtr == n) = false := beq_false_of_ne fun eq =>
     h ((congrArg UInt32.toUInt8 eq.symm).trans lo)
   unfold defaultCpiHandler
-  extract_lets w0 w1 w2 w3 sys spl validTok validMint transfer opSys _ _ opSpl
-  have h2 := no 2 (by decide)
-  have h8 := no 8 (by decide)
-  have h1 := no 1 (by decide)
-  change (opSys == 2) = false at h2
-  change (opSys == 8) = false at h8
-  change (opSys == 1) = false at h1
-  change opSpl = IxOp.claimReward at tag
-  simp -zeta [h2, h8, h1, tag, IxOp.claimReward]
+  cases resolveDefaultCpiInfos m i with
+  | none => rfl
+  | some resolved =>
+    extract_lets w0 w1 w2 w3 sys spl validTok validMint transfer opSys _ _ opSpl
+    have h2 := no 2 (by decide)
+    have h8 := no 8 (by decide)
+    have h1 := no 1 (by decide)
+    change (opSys == 2) = false at h2
+    change (opSys == 8) = false at h8
+    change (opSys == 1) = false at h1
+    change opSpl = IxOp.claimReward at tag
+    simp -zeta [h2, h8, h1, tag, IxOp.claimReward]
 
 theorem marshalTag {prog dex mkt auth mint vault dest tok : AccountView}
     {amount : UInt64} {s : SvmState}
