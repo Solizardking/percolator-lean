@@ -97,7 +97,7 @@ import Percolator.Verify.TypedRewardAccountDbTrace
 import Percolator.Verify.AbstractTokenOwnerPin
 import Percolator.Verify.TypedRewardAccountDbClosure
 import Percolator.Verify.TypedRewardAccountDbComplete
-import Percolator.Verify.TypedRewardAccountDbFinal
+import Percolator.Verify.AbstractRewardAccountDbWitness
 import Percolator.Verify.TypedRewardAccountDbLiveness
 import Percolator.Verify.TypedRewardAccountDbClosureFinal
 import Percolator.Verify.TypedRewardAccountDbOpPres
@@ -185,7 +185,7 @@ import Percolator.Verify.TypedCertifiedPercolatorVault
 import Percolator.Verify.TypedCertifiedRewardModule
 import Percolator.Verify.TypedCertifiedIndex
 import Percolator.Verify.AbstractClearDeadLegWitness
-import Percolator.Verify.TypedGenesisNonFlatExits
+import Percolator.Verify.AbstractGenesisNonFlatExits
 import Percolator.Verify.TypedGovToIncApplyWitness
 import Percolator.Verify.TypedIncClaimWitness
 import Percolator.Verify.TypedIncSafetyWitness
@@ -193,7 +193,7 @@ import Percolator.Verify.TypedInsDelayedExitAuthExec
 import Percolator.Verify.TypedInsDelayedExitGenesis
 import Percolator.Verify.TypedBufDelayedExitGenesis
 import Percolator.Verify.TypedBufDelayedExitWitness
-import Percolator.Verify.TypedInsDelayedExitWitness
+import Percolator.Verify.AbstractInsDelayedExitWitness
 import Percolator.Verify.TypedInsNoDilutionWitness
 import Percolator.Verify.TypedInsQueueNiWitness
 import Percolator.Verify.TypedInsResolvedExitGenesis
@@ -212,16 +212,16 @@ import Percolator.Verify.TypedOp23SettledCloseShortCor
 import Percolator.Verify.TypedOp23SettledWitness
 import Percolator.Verify.AbstractOpenStepDelta
 import Percolator.Verify.AbstractOpenStepIndexedDelta
-import Percolator.Verify.TypedOracleFieldFrameFinal
+import Percolator.Verify.AbstractOracleFieldFrameFinal
 import Percolator.Verify.TypedResolveDebtWitness
 import Percolator.Verify.TypedRewardOpenWitnessFull
 import Percolator.Verify.TypedRewardSinkWitness
 import Percolator.Verify.TypedSameSlotPool
 import Percolator.Verify.TypedVaultLpNonVacuity
 import Percolator.Verify.TypedVaultLpWdFlatRun
-import Percolator.Verify.TypedVaultQueueLiveWitness
+import Percolator.Verify.AbstractVaultQueueLiveWitness
 import Percolator.Verify.TypedVaultQueueNiWitness
-import Percolator.Verify.TypedWindDownFlatClaimantWitness
+import Percolator.Verify.AbstractWindDownFlatWitness
 import Percolator.Verify.TypedWindDownReachablePlan
 import Percolator.Verify.AbstractWinnerFrontedWitness
 import Percolator.Verify.AbstractWinnerFrontedMultiLegWitness

@@ -33,7 +33,7 @@ import Percolator.Verify.TypedRewardAccountDbTrace
 import Percolator.Verify.AbstractTokenOwnerPin
 import Percolator.Verify.TypedRewardAccountDbClosure
 import Percolator.Verify.TypedRewardAccountDbComplete
-import Percolator.Verify.TypedRewardAccountDbFinal
+import Percolator.Verify.AbstractRewardAccountDbWitness
 import Percolator.Verify.TypedRewardAccountDbLiveness
 import Percolator.Verify.TypedRewardAccountDbClosureFinal
 import Percolator.Verify.TypedRewardAccountDbOpPres
@@ -156,7 +156,7 @@ import Percolator.Verify.TypedOracleTradeIdK
 import Percolator.Verify.TypedLiqMarginTrigger
 import Percolator.Verify.TypedOracleFieldFrame
 import Percolator.Verify.TypedOracleFieldFrameTrade
-import Percolator.Verify.TypedOracleFieldFrameFinal
+import Percolator.Verify.AbstractOracleFieldFrameFinal
 import Percolator.Verify.TypedGenesisNonFlatBacking
 import Percolator.Verify.TypedPoolBucketBase
 import Percolator.Verify.TypedPoolBucketTransport
@@ -175,7 +175,7 @@ import Percolator.Verify.TypedPoolBucketT4
 import Percolator.Verify.TypedPoolBucketTrace
 import Percolator.Verify.TypedGenesisViewBacking
 import Percolator.Verify.TypedInsDelayedCompose
-import Percolator.Verify.TypedGenesisNonFlatExits
+import Percolator.Verify.AbstractGenesisNonFlatExits
 import Percolator.Verify.TypedRewardBurnPre
 import Percolator.Verify.TypedRewardBurnFields
 import Percolator.Verify.TypedRewardBurnWire
@@ -512,13 +512,13 @@ import Percolator.Verify.AbstractLiqSameMktWitness
 import Percolator.Verify.TypedAuthenticPoolWitness
 import Percolator.Verify.TypedVaultLpAtomicRefinement
 import Percolator.Verify.TypedBalancedHaircutWitness
-import Percolator.Verify.TypedVaultQueueLiveWitness
+import Percolator.Verify.AbstractVaultQueueLiveWitness
 import Percolator.Verify.TypedInsNoDilutionWitness
 import Percolator.Verify.TypedOp23LpGrowDispatch
 import Percolator.Verify.TypedOp23LpGrowFlipDispatch
 import Percolator.Verify.TypedOp23LpGrowWitness
 
-import Percolator.Verify.TypedWindDownFlatClaimantWitness
+import Percolator.Verify.AbstractWindDownFlatWitness
 
 import Percolator.Verify.TypedIncClaimStory
 
@@ -540,7 +540,7 @@ import Percolator.Verify.TypedInsDelayedExitGenesis
 import Percolator.Verify.TypedBufDelayedExitGenesis
 import Percolator.Verify.TypedBufDelayedExitWitness
 
-import Percolator.Verify.TypedInsDelayedExitWitness
+import Percolator.Verify.AbstractInsDelayedExitWitness
 import Percolator.Verify.TypedResolveDebtWitness
 import Percolator.Verify.TypedCertifiedCore
 import Percolator.Verify.TypedCertifiedElfNonVacuity

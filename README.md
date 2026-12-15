@@ -259,7 +259,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Limits:** Zero payout still closes the receipt. Claim execution requires the matching settled auction, enough recorded claims and available tokens. Burn and native-token sink paths have separate conditions.
 
-**Proofs:** [Claim execution](Percolator/Verify/TypedRewardClaimTail.lean#L1151) · [Account-database histories (#106)](Percolator/Verify/TypedRewardAccountDbOpPres.lean#L980) · [Claim liveness (#106)](Percolator/Verify/TypedRewardAccountDbOpPres.lean#L1097) · [Multiple-transaction witness](Percolator/Verify/TypedRewardAccountDbFinal.lean#L291).
+**Proofs:** [Claim execution](Percolator/Verify/TypedRewardClaimTail.lean#L1151) · [Account-database histories (#106)](Percolator/Verify/TypedRewardAccountDbOpPres.lean#L980) · [Claim liveness (#106)](Percolator/Verify/TypedRewardAccountDbOpPres.lean#L1097) · [Multiple-transaction witness](Percolator/Verify/AbstractRewardAccountDbWitness.lean#L137).
 
 ### 15a. Can I deposit into and withdraw from a trading vault?
 
@@ -376,7 +376,7 @@ The newly closed user-story obligations #100–#104, #106, #108, #112 and #114/#
 | #103 | [Multi-leg liquidation completeness](Percolator/Verify/TypedLiqMultiLegComplete.lean#L643) requires synced coherent portfolios and supplied per-leg resources. |
 | #104 | [Off-mark matcher/Core reducing execution](Percolator/Verify/TypedReduceOnlyOffMark.lean#L2655) retains explicit price, inventory and paying-side admission conditions. |
 | #105 | **Wired (conditional):** [`TypedCertifiedElfBridge`](Percolator/Verify/TypedCertifiedElfBridge.lean), 12 conditional `TypedCertified*` `ProgramMachine` refinement leaves, and [`TypedCertifiedElfNonVacuity`](Percolator/Verify/TypedCertifiedElfNonVacuity.lean). Discharging concrete `StrictElfArtifact` (`art`) and per-input `CursorScratchRuntimeObligations` / `AbiRuntimeObligations` (`obs`) is tracked by **#169** and **`lean-svm#73`**. |
-| #106 | [Reward account-database trace](Percolator/Verify/TypedRewardAccountDbOpPres.lean#L980), [SPL-burn settlement liveness](Percolator/Verify/TypedRewardAccountDbOpPres.lean#L1023), [wSOL-sink settlement liveness](Percolator/Verify/TypedRewardAccountDbOpPres.lean#L1058), [claim liveness](Percolator/Verify/TypedRewardAccountDbOpPres.lean#L1097) and [multi-transaction witness](Percolator/Verify/TypedRewardAccountDbFinal.lean#L291) cover the modeled auction environment. |
+| #106 | [Reward account-database trace](Percolator/Verify/TypedRewardAccountDbOpPres.lean#L980), [SPL-burn settlement liveness](Percolator/Verify/TypedRewardAccountDbOpPres.lean#L1023), [wSOL-sink settlement liveness](Percolator/Verify/TypedRewardAccountDbOpPres.lean#L1058), [claim liveness](Percolator/Verify/TypedRewardAccountDbOpPres.lean#L1097) and [multi-transaction witness](Percolator/Verify/AbstractRewardAccountDbWitness.lean#L137) cover the modeled auction environment. |
 | #107 | [All-live-op insurance/buffer laws](Percolator/Verify/TypedCoreLiveOpsDischarge.lean#L2842) and [pool interleavings](Percolator/Verify/TypedCorePoolNavComplete.lean#L1396) account for real buffer losses and fronting write-offs. |
 | #108 | [Final deposit NAV](Percolator/Verify/TypedVaultDepositNavPost.lean#L1482) and [open-position witness](Percolator/Verify/AbstractVaultDepositWitness.lean#L175) connect Core credit to share-price bounds. |
 | #109 | [Multi-DEX flat exit](Percolator/Verify/AbstractMultiDexIsolation.lean#L255) retains the covered DEX set and seed-domain assumptions. |
