@@ -52,15 +52,16 @@ theorem abstractLpStep_tierA (dexKey qMint vPda : Pubkey) {w w' : AbstractWorld}
   | cancelWithdraw _ =>
     rcases hOp with rfl
     exact tierA_refl hI
-  | deposit kind _ _ _ _ _ | donate kind _ _ _ _ _ =>
+  | corePoolDeposit kind _ _ _ _ _ =>
     cases kind with
     | insurance | buffer =>
       dsimp only [AbstractLpOpStep] at hOp
       exact abstractCore21Step_tierA dexKey qMint vPda w w' hI (.core14 (.core9 (.pool (.mk hOp))))
-  | withdraw kind _ _ _ _ _ _ _ =>
+  | corePoolWithdraw kind _ _ _ _ _ =>
     cases kind with
     | insurance | buffer =>
-      exact abstractCore21Step_tierA dexKey qMint vPda w w' hI (.core14 (.core9 (.pool (.mk hOp.2))))
+      dsimp only [AbstractLpOpStep] at hOp
+      exact abstractCore21Step_tierA dexKey qMint vPda w w' hI (.core14 (.core9 (.pool (.mk hOp))))
 
 /-- Every `AbstractVaultStep` (`PercolatorVault`) satisfies all 3 Tier-A promises. -/
 theorem abstractVaultStep_tierA (dexKey qMint vPda : Pubkey) {w w' : AbstractWorld}

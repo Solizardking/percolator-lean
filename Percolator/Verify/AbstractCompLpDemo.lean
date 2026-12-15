@@ -26,7 +26,7 @@ open Percolator.Verify.AbstractCompLpOps Percolator.Verify.AbstractCoreWitness
 /-! ## 1. Pure Layer-2 Preservation & Post-Resolve Delayed Exit Safety (#174) -/
 
 /-- Pure Layer-2 preservation: every `AbstractLpStep` (both `InsuranceLp` and `BufferLp`
-    request/cancel/deposit/withdraw/donate) preserves Core's `TierAInv`. -/
+    request/cancel queue ops and Core pool deposit/withdraw CPIs) preserves Core's `TierAInv`. -/
 theorem abstractLpStep_preserves_inv (dexKey qMint vPda : Pubkey)
     (w w' : AbstractWorld) (hI : TierAInv dexKey qMint vPda w)
     (hStep : AbstractLpStep w w') : TierAInv dexKey qMint vPda w' := by
@@ -36,7 +36,7 @@ theorem abstractLpStep_preserves_inv (dexKey qMint vPda : Pubkey)
     obtain ⟨_, _, rfl⟩ := hOp
     exact hI
   | cancelWithdraw _ => exact hOp ▸ hI
-  | deposit kind kD kM _ _ _ | donate kind kD kM _ _ _ =>
+  | corePoolDeposit kind kD kM _ _ _ =>
     cases kind with
     | insurance | buffer =>
       obtain ⟨d, m, _, _, hD, hM, hV, _, hDV, _, _, _, _, hVNW, _, hConS, hEq⟩ := hOp
@@ -46,12 +46,11 @@ theorem abstractLpStep_preserves_inv (dexKey qMint vPda : Pubkey)
         exact stepPost_dep hI hD hV hDV hVNW rfl rfl rfl rfl rfl hConS
           (mktGlobal_upd hI.mktGlobal (hI.mktGlobal kM m hM)) (mktFrz_upd hM rfl)
       exact hPost.1
-  | withdraw kind kD kM kT kV amt _ _ =>
+  | corePoolWithdraw kind kD kM kT kV amt =>
     cases kind with
     | insurance =>
-      obtain ⟨_, hPool⟩ := hOp
-      have hOut : IsOutflowStep w w' := Or.inr (Or.inl ⟨kD, kM, kT, kV, amt, hPool⟩)
-      obtain ⟨d, m, _, _, hD, hM, hV, _, hDV, hNe, _, _, hVLe, _, _, hConS, hEq⟩ := hPool
+      have hOut : IsOutflowStep w w' := Or.inr (Or.inl ⟨kD, kM, kT, kV, amt, hOp⟩)
+      obtain ⟨d, m, _, _, hD, hM, hV, _, hDV, hNe, _, _, hVLe, _, _, hConS, hEq⟩ := hOp
       obtain rfl := hI.singleDex kD d hD
       have hPost : TierAStepPost kD qMint vPda w w' := by
         subst hEq
@@ -59,9 +58,8 @@ theorem abstractLpStep_preserves_inv (dexKey qMint vPda : Pubkey)
           (mktGlobal_upd hI.mktGlobal (hI.mktGlobal kM m hM)) (mktFrz_upd hM rfl) hOut
       exact hPost.1
     | buffer =>
-      obtain ⟨_, hPool⟩ := hOp
-      have hOut : IsOutflowStep w w' := Or.inr (Or.inr (Or.inl ⟨kD, kM, kT, kV, amt, hPool⟩))
-      obtain ⟨d, m, _, _, hD, hM, hV, _, hDV, hNe, _, _, hVLe, _, _, hConS, hEq⟩ := hPool
+      have hOut : IsOutflowStep w w' := Or.inr (Or.inr (Or.inl ⟨kD, kM, kT, kV, amt, hOp⟩))
+      obtain ⟨d, m, _, _, hD, hM, hV, _, hDV, hNe, _, _, hVLe, _, _, hConS, hEq⟩ := hOp
       obtain rfl := hI.singleDex kD d hD
       have hPost : TierAStepPost kD qMint vPda w w' := by
         subst hEq
