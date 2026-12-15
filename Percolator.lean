@@ -519,7 +519,7 @@ import Percolator.Verify.AbstractPoolDelayedExitGenesis
 import Percolator.Verify.TypedBufDelayedExitWitness
 
 import Percolator.Verify.AbstractInsDelayedExitWitness
-import Percolator.Verify.TypedResolveDebtWitness
+import Percolator.Verify.AbstractResolveDebtWitness
 import Percolator.Verify.TypedCertifiedCore
 import Percolator.Verify.TypedCertifiedElfNonVacuity
 import Percolator.Verify.TypedCertifiedEvilMatcher

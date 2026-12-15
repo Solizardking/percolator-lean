@@ -6,7 +6,7 @@ import LeanSVM.Verify.Hygiene
 
 Constructs the concrete `CleanGenesis` chain `wC0` on `concreteTypedWorld` (real SHA-256 vault PDA
 at bump 255, real Ed25519 off-curve checks, real SPL Token CPIs) and `InitDex` fixture used by the
-closed 18-dispatch compiled `Core.dispatch` witness (`TypedResolveDebtWitness`):
+closed 18-dispatch compiled `Core.dispatch` witness (`AbstractResolveDebtWitness`):
   InitDex → CreateMarket (maxFrontBps = 5000, imBps = 7200, mmBps = 6200, maxMoveBps = 1000)
   → DepositInsurance (2000) → InitPortfolio (W, L) → DepositCollateral (800, 720)
   → Trade Open (qty = POS_SCALE @ 1000) → 6×(tick +2 + UpdateOracle: 1000 → 1771, +771)
