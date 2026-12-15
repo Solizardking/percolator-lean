@@ -107,8 +107,7 @@ import Percolator.Verify.TypedVaultWithdrawSpotSafety
 import Percolator.Verify.TypedVaultSpotAlignedSufficiency
 import Percolator.Verify.TypedVaultOpenDelayedDischarge
 import Percolator.Verify.TypedVaultOpenDelayedWitness
-import Percolator.Verify.TypedVaultOpenDelayedWitnessRun
-import Percolator.Verify.TypedVaultOpenDelayedClosure
+import Percolator.Verify.AbstractVaultOpenDelayedFixture
 import Percolator.Verify.TypedShareLedgerTrace
 import Percolator.Verify.TypedShareLedgerOps
 import Percolator.Verify.TypedShareLedgerIns
@@ -142,10 +141,8 @@ import Percolator.Verify.TypedToken2022InitFixture
 import Percolator.Verify.AbstractLiqBankruptcyFee
 import Percolator.Verify.TypedOpenOwnerScopedNi
 import Percolator.Verify.TypedOpenOwnerScopedHistory
-import Percolator.Verify.TypedLiqSolventPnl
-import Percolator.Verify.TypedLiqSelected
-import Percolator.Verify.TypedLiqPositiveFixture
-import Percolator.Verify.TypedLiqLiveSelected
+import Percolator.Verify.AbstractLiqLiveSelected
+import Percolator.Verify.AbstractLiqLiveFixture
 import Percolator.Verify.AbstractLiqLiveWitness
 import Percolator.Verify.TypedInsCancelExists
 import Percolator.Verify.TypedVaultCancelExists

@@ -1,17 +1,22 @@
-import Percolator.Verify.TypedVaultOpenDelayedClosure
+import Percolator.Verify.AbstractVaultOpenDelayedFixture
 import Percolator.Verify.TypedVaultOpenTrailGeneral
+import LeanSVM.Verify.Hygiene
 
-/-!
-Stable linked-Core read facts and production dispatcher success for the imported delayed open-leg
-fixture, discharged directly via `stable_core_op7_of_general`.
--/
+/-! # Delayed Open-Leg Core Read Facts & Production Dispatch Witness (Issues #114, #115, #120, #171)
+
+Stable linked-Core read facts (`open_delayed_fixture_core_facts`) and production opcode-3
+payout witness (`open_delayed_vault_dispatch_op3_witness`) via `stable_core_op7_of_general`. -/
+
+set_option autoImplicit false
+
 namespace Percolator.Verify.AbstractVaultOpenDelayedFinal
+
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.WireAuto LeanSVM.Verify.WireAuto.CpiBufAuto
 open LeanSVM.Verify.MathSpecs LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.DoStep
 open Percolator Percolator.TypedAccounts Percolator.PercolatorVault Percolator.Verify.TypedCoreCpiDischarge
 open Percolator.Verify.TypedVaultWithdrawExists Percolator.Verify.TypedVaultWithdrawCpi TypedVaultWithdrawFinal
-open Percolator.Verify.TypedVaultWithdrawFull TypedVaultOpenDelayedDischarge TypedVaultOpenDelayedWitnessRun
-open Percolator.Verify.TypedVaultOpenDelayedClosure Percolator.Verify.TypedVaultOpenTrailGeneral
+open Percolator.Verify.TypedVaultWithdrawFull TypedVaultOpenDelayedDischarge TypedVaultOpenDelayedWitness
+open Percolator.Verify.TypedVaultOpenTrailGeneral Percolator.Verify.AbstractVaultOpenDelayedFixture
 
 private abbrev layout (P : SvmState) :=
   VLTrail P a.dex a.vaultPfl a.vaultAuthPda a.destTok a.mint a.dexVault a.tokProg mkts
@@ -29,15 +34,7 @@ private abbrev tvKey : Pubkey :=
 private abbrev sSpl : SvmState := { s0 with
   callerProgramId := pubkeyToBytes (accKey s0 a.percProg), cpiHandler := defaultCpiHandler,
   linkedCalleeProgs := [] }
-private theorem avoids_wall {p len : UInt64} (r : spansDisjoint p len a.receipt 240)
-    (o : spansDisjoint p len a.owner 88) (t : spansDisjoint p len (a.vault.dataPtr + PvOff.totalShares) 8)
-    (q : spansDisjoint p len (a.vault.dataPtr + PvOff.totalPendingShares) 8) :
-    Avoids p len (Wall a) := fun _ hx hw => by
-  rcases hw with ((hr | ho) | ht) | hq
-  · exact not_inSpan_of_spansDisjoint r hr hx
-  · exact not_inSpan_of_spansDisjoint o ho hx
-  · exact not_inSpan_of_spansDisjoint t ht hx
-  · exact not_inSpan_of_spansDisjoint q hq hx
+
 private theorem spl_geom : sSpl.txDataAllocated ≤ MAX_TX_DATA_ALLOC ∧ inAccMem a.dex 224 ∧ inAccMem a.tokProg 88 ∧
     inAccMem a.dexVault 253 ∧ inAccMem a.mint 170 ∧ inAccMem a.destTok 253 ∧
     spansDisjoint a.dex 224 a.dexVault 253 ∧ spansDisjoint a.dex 224 a.mint 170 ∧
@@ -45,6 +42,7 @@ private theorem spl_geom : sSpl.txDataAllocated ≤ MAX_TX_DATA_ALLOC ∧ inAccM
     spansDisjoint a.dexVault 253 a.destTok 253 ∧ spansDisjoint a.dexVault 253 a.mint 170 ∧
     spansDisjoint a.destTok 253 a.mint 170 ∧
     spansDisjoint (a.dexVault.dataPtr + 64) 8 (a.destTok.dataPtr + 64) 8 := by decide +kernel
+
 private theorem spl_hdrs : sSpl.mem a.tokProg = ABI.nonDupMarker ∧ sSpl.mem a.mint = ABI.nonDupMarker ∧
     sSpl.mem a.dexVault = ABI.nonDupMarker ∧ accKey sSpl a.tokProg = splTokenProgId ∧
     accKey sSpl a.mint = readPubkey sSpl (a.dex.dataPtr + DexOff.quoteMint) ∧
@@ -63,6 +61,7 @@ private theorem spl_hdrs : sSpl.mem a.tokProg = ABI.nonDupMarker ∧ sSpl.mem a.
     (sSpl.readU32 (a.dexVault.dataPtr + 72) ≠ 1 ∨ readPubkey sSpl (a.dexVault.dataPtr + 76) ≠ accKey sSpl a.dexVault) ∧
     (1 : UInt64).toNat ≤ (sSpl.readU64 (a.dexVault.dataPtr + 64)).toNat ∧
     (sSpl.readU64 (a.destTok.dataPtr + 64)).toNat + (1 : UInt64).toNat < 2 ^ 64 := by decide +kernel
+
 private theorem fixture_spl : CoreSplFacts sSpl a.dex a.tokProg a.dexVault a.mint a.destTok 1 := by
   let pvS := TypedVaultCpiDischarge.pvState
   let pvA := TypedVaultCpiDischarge.pvAcc
@@ -71,12 +70,14 @@ private theorem fixture_spl : CoreSplFacts sSpl a.dex a.tokProg a.dexVault a.min
     have f := TypedVaultCpiDischarge.pv_coreFacts_pda
     change pdaDerive (pda3SeedsBytes _ (accKey pvS (pvA 4)) (pvS.mem ((pvA 4).dataPtr + DexOff.vaultBump)))
       (pubkeyToBytes (accKey pvS (pvA 10))) = pubkeyToBytes (accKey pvS (pvA 8)) at f
-    rw [show accKey pvS (pvA 4) = ⟨101, 0, 0, 0⟩ from by decide +kernel, show pvS.mem ((pvA 4).dataPtr +
-        DexOff.vaultBump) = 0 from by decide +kernel, show accKey pvS (pvA 10) = ⟨100, 0, 0, 0⟩ from by decide +kernel,
+    rw [show accKey pvS (pvA 4) = ⟨101, 0, 0, 0⟩ from by decide +kernel,
+      show pvS.mem ((pvA 4).dataPtr + DexOff.vaultBump) = 0 from by decide +kernel,
+      show accKey pvS (pvA 10) = ⟨100, 0, 0, 0⟩ from by decide +kernel,
       show accKey pvS (pvA 8) = tvKey from by decide +kernel] at f
-    rwa [show accKey sSpl a.dex = ⟨101, 0, 0, 0⟩ from by decide +kernel, show sSpl.mem (a.dex.dataPtr +
-        DexOff.vaultBump) = 0 from by decide +kernel, show sSpl.callerProgramId = pubkeyToBytes ⟨100, 0, 0, 0⟩ from by
-        decide +kernel, show accKey sSpl a.dexVault = tvKey from by decide +kernel]
+    rwa [show accKey sSpl a.dex = ⟨101, 0, 0, 0⟩ from by decide +kernel,
+      show sSpl.mem (a.dex.dataPtr + DexOff.vaultBump) = 0 from by decide +kernel,
+      show sSpl.callerProgramId = pubkeyToBytes ⟨100, 0, 0, 0⟩ from by decide +kernel,
+      show accKey sSpl a.dexVault = tvKey from by decide +kernel]
   have hOff : ConcreteIsOffCurvePda (accKey sSpl a.dexVault) := by
     have f := TypedVaultCpiDischarge.pv_coreFacts_offCurve
     change ConcreteIsOffCurvePda (accKey pvS (pvA 8)) at f
@@ -97,6 +98,7 @@ private theorem fixture_spl : CoreSplFacts sSpl a.dex a.tokProg a.dexVault a.min
     slots := by
       simp only [List.forall_mem_cons, List.mem_nil_iff, false_implies, implies_true, and_true]
       decide +kernel }
+
 private theorem trail_ser : SerializedTrail s0 (WViews a mkts) := by
   refine ⟨?_, by decide +kernel, ?_, ?_, ?_⟩
   all_goals try
@@ -110,20 +112,24 @@ private theorem trail_ser : SerializedTrail s0 (WViews a mkts) := by
         (s0.readU64 ((WViews a mkts)[j.val] + ABI.accDataLenOffset)).toNat ≤ (WViews a mkts)[i.val].toNat) := by
     decide +kernel
   exact all ⟨i, hi⟩ ⟨j, hj⟩ (fun h => ne (congrArg Fin.val h))
+
 private theorem trail_hdClr : ∀ v ∈ a.percProg :: WViews a mkts, spansDisjoint v 88 a.receipt 240 ∧
     spansDisjoint v 88 a.owner 88 ∧ spansDisjoint v 88 (a.vault.dataPtr + PvOff.totalShares) 8 ∧
     spansDisjoint v 88 (a.vault.dataPtr + PvOff.totalPendingShares) 8 := by
   simp only [WViews, vtViewsTrail, mkts, List.cons_append, List.nil_append, List.forall_mem_cons,
     List.mem_nil_iff, false_implies, implies_true, and_true]
   decide +kernel
+
 private theorem trail_dtClr : ∀ v ∈ WViews a mkts,
     spansDisjoint v.dataPtr (s0.readU64 (v + ABI.accDataLenOffset)) a.receipt 240 ∧
     spansDisjoint v.dataPtr (s0.readU64 (v + ABI.accDataLenOffset)) a.owner 88 ∧
     spansDisjoint v.dataPtr (s0.readU64 (v + ABI.accDataLenOffset)) (a.vault.dataPtr + PvOff.totalShares) 8 ∧
-    spansDisjoint v.dataPtr (s0.readU64 (v + ABI.accDataLenOffset)) (a.vault.dataPtr + PvOff.totalPendingShares) 8 := by
+    spansDisjoint v.dataPtr (s0.readU64 (v + ABI.accDataLenOffset))
+      (a.vault.dataPtr + PvOff.totalPendingShares) 8 := by
   simp only [WViews, vtViewsTrail, mkts, List.cons_append, List.nil_append, List.forall_mem_cons,
     List.mem_nil_iff, false_implies, implies_true, and_true]
   decide +kernel
+
 private theorem trail_fresh : OpenLegFacts a.vaultPfl.dataPtr (a.percProg + ABI.accKeyOffset) s0.slot mkts s0 :=
   fun j hj => by
     by_cases zero : j = 0
@@ -134,9 +140,9 @@ private theorem trail_fresh : OpenLegFacts a.vaultPfl.dataPtr (a.percProg + ABI.
           (Leg.read s0 (Core.Kernels.legPtrAt a.vaultPfl.dataPtr (UInt64.ofNat (k.val + 1)))).active = 0 := by
         decide +kernel
       have pos : 0 < j.toNat := Nat.pos_of_ne_zero fun eq => zero (UInt64.toNat_inj.mp eq)
-      have eq : j.toNat - 1 + 1 = j.toNat := by omega
       have fact := inact ⟨j.toNat - 1, by omega⟩
-      rwa [eq, UInt64.ofNat_toNat] at fact
+      rwa [show j.toNat - 1 + 1 = j.toNat from by omega, UInt64.ofNat_toNat] at fact
+
 private theorem trail_sc : StackRoom s0 2000 ∧ inAccMem a.percProg 88 ∧ accOwner s0 a.dex = accKey s0 a.percProg ∧
     s0.readU64 (a.dex + ABI.accDataLenOffset) = DexOff.size ∧ s0.readU32 (a.dex.dataPtr + DexOff.magic) = MAGIC_DEX ∧
     accOwner s0 a.vaultPfl = accKey s0 a.percProg ∧ s0.readU64 (a.vaultPfl + ABI.accDataLenOffset) = PflOff.size ∧
@@ -150,33 +156,37 @@ private theorem trail_sc : StackRoom s0 2000 ∧ inAccMem a.percProg 88 ∧ accO
       2 ^ 64 ∧ 5 * (s0.readU64 (a.vaultPfl.dataPtr + PflOff.totalIm)).toNat ≤ (s0.readU64 (a.vaultPfl.dataPtr +
       PflOff.capital)).toNat - (1 : UInt64).toNat + (s0.readU64 (a.vaultPfl.dataPtr + PflOff.totalLockedMm)).toNat ∧
     s0.readU64 (mkts.head (by decide) + ABI.accDataLenOffset) = Market.size := by decide +kernel
+
 private theorem fixture_general_hyps : GeneralOp7TrailHyps s0 a mkts 1 := by
   obtain ⟨r0, p0, k1, k2, k3, k4, k5, k6, k7, k8, k9, k10, k11, k12, k13, k14⟩ := trail_sc
   exact {
     nonempty := by decide
     eight := by decide
     room := r0, serialized := trail_ser, program := p0,
-    linked := ⟨defaultCpiHandler, TypedVaultOpenDelayedWitness.open_delayed_fixture_handler⟩,
+    linked := ⟨defaultCpiHandler, open_delayed_fixture_handler⟩,
     headerClear := fun v hv => avoids_wall (trail_hdClr v hv).1 (trail_hdClr v hv).2.1
-      (trail_hdClr v hv).2.2.1 (trail_hdClr v hv).2.2.2, dataClear := fun v hv => avoids_wall (trail_dtClr v hv).1
-      (trail_dtClr v hv).2.1 (trail_dtClr v hv).2.2.1 (trail_dtClr v hv).2.2.2, spl := fixture_spl,
-    positive := by decide, dexOwner := k1, dexLength := k2, dexMagic := k3, portfolioOwner := k4,
-    portfolioLength := k5, portfolioMagic := k6, portfolioDex := k7, portfolioAuthority := k8, capital := k9,
-    totalCapital := k10, vaultBalance := k11, noOverflow := k12, five := k13, fresh := trail_fresh,
+      (trail_hdClr v hv).2.2.1 (trail_hdClr v hv).2.2.2,
+    dataClear := fun v hv => avoids_wall (trail_dtClr v hv).1 (trail_dtClr v hv).2.1
+      (trail_dtClr v hv).2.2.1 (trail_dtClr v hv).2.2.2,
+    spl := fixture_spl, positive := by decide, dexOwner := k1, dexLength := k2, dexMagic := k3,
+    portfolioOwner := k4, portfolioLength := k5, portfolioMagic := k6, portfolioDex := k7,
+    portfolioAuthority := k8, capital := k9, totalCapital := k10, vaultBalance := k11, noOverflow := k12,
+    five := k13, fresh := trail_fresh,
     marketLengths := fun m hm => by
       simp only [mkts, List.mem_cons, List.not_mem_nil, or_false] at hm
       exact hm ▸ k14 }
+
 /-- The exact slot-100 fixture supplies every stable linked Core opcode-7 read fact. -/
 theorem open_delayed_fixture_core_facts : StableCoreOp7TrailReadFacts s0 a mkts 1 :=
-  stable_core_op7_of_general fixture_general_hyps defaultCpiHandler
-    TypedVaultOpenDelayedWitness.open_delayed_fixture_handler (by decide +kernel)
+  stable_core_op7_of_general fixture_general_hyps defaultCpiHandler open_delayed_fixture_handler (by decide +kernel)
+
 private abbrev PaymentTrace (v : SvmState) :=
   ∃ P u, MemStackOr s0 P (Wall a) ∧ Plain s0 P ∧ StackStep s0 P 592 ∧ u.txDataAllocated = P.txDataAllocated ∧
     memReadBytes u.mem ((layout P).call.inv u).dataPtr 9 = [IxOp.withdrawCollateral] ++ u64ToLeBytes 1 ∧
     CpiForwardSpec P u v (layout P).call a.percProg ⟨P.stackSp - 1208 + 1120, 9⟩
       (layout P).entries (layout P).views 1208
-private theorem dispatch_payment_trace :
-    ∃ v, PercolatorVault.dispatch ACC_MEM_LO s0 = .ok () v ∧ PaymentTrace v := by
+
+private theorem dispatch_payment_trace : ∃ v, PercolatorVault.dispatch ACC_MEM_LO s0 = .ok () v ∧ PaymentTrace v := by
   obtain ⟨hdr, layT, nh, h, safe, payout⟩ := open_delayed_fixture_dispatch_inputs
   have room : StackRoom s0 2000 := by decide +kernel
   have PH := open_delayed_fixture_payment
@@ -212,10 +222,11 @@ private theorem dispatch_payment_trace :
       refine ⟨v, hv, P, t, (pc.frame.trans frame).weaken fun _ hx => hx.elim id False.elim, pc.plain.trans plain,
         (pc.step.trans (sub56 P stack)).mono (by omega), allocated, by simpa only [payout] using bytes, spec⟩)
   exact ⟨v, vault_dispatch_op3_of_handle hdr (by decide +kernel) run, trace⟩
+
 /-- Production opcode 3 pays exactly one token and burns the matured open-leg withdrawal share. -/
 theorem open_delayed_vault_dispatch_op3_witness :
     ∃ v, PercolatorVault.dispatch ACC_MEM_LO s0 = .ok () v ∧
-      WithdrawPostFull a ix s0 v (fun x => Wall a x ∨ TypedVaultWithdrawCpi.CpiFoot s0 (WViews a mkts) x) ∧
+      WithdrawPostFull a ix s0 v (fun x => Wall a x ∨ CpiFoot s0 (WViews a mkts) x) ∧
       payoutOfFull a ix s0 = 1 ∧ s0.readU64 (a.dex.dataPtr + DexOff.totalCapital) +
         s0.readU64 (a.dex.dataPtr + DexOff.totalInsurance) + s0.readU64 (a.dex.dataPtr + DexOff.totalBuffer) =
         splBalance s0 a.dexVault ∧ v.readU64 (a.dex.dataPtr + DexOff.totalCapital) = 1999 ∧
@@ -237,22 +248,25 @@ theorem open_delayed_vault_dispatch_op3_witness :
     (by decide +kernel) lay nav open_delayed_fixture_fresh shares open_delayed_fixture_balances
     (fun _ => open_delayed_fixture_payment) (fun _ => core) (by decide +kernel)
   obtain ⟨v', run', P, u, frame, plain, step, allocated, bytes, spec⟩ := dispatch_payment_trace
-  have hBkt : v.readU64 (a.dex.dataPtr + DexOff.totalCapital) = 1999 ∧ v.readU64 (a.dex.dataPtr +
-      DexOff.totalInsurance) = 0 ∧ v.readU64 (a.dex.dataPtr + DexOff.totalBuffer) = 0 := by
+  have hBkt : v.readU64 (a.dex.dataPtr + DexOff.totalCapital) = 1999 ∧
+      v.readU64 (a.dex.dataPtr + DexOff.totalInsurance) = 0 ∧
+      v.readU64 (a.dex.dataPtr + DexOff.totalBuffer) = 0 := by
     cases (SvmStep.ok.inj (run'.symm.trans run)).2
-    obtain ⟨hC, hI, hB⟩ := dex_buckets_of_general fixture_general_hyps
-      TypedVaultOpenDelayedWitness.open_delayed_fixture_handler (by decide +kernel) frame plain step allocated bytes
-      (by decide +kernel) spec
+    obtain ⟨hC, hI, hB⟩ := dex_buckets_of_general fixture_general_hyps open_delayed_fixture_handler
+      (by decide +kernel) frame plain step allocated bytes (by decide +kernel) spec
     exact ⟨hC.trans (by decide +kernel), hI.trans (by decide +kernel), hB.trans (by decide +kernel)⟩
   have dexBalance : splBalance v a.dexVault = 1999 := post.2.2.2.2.2.1.trans (by decide +kernel)
   have conserved := (congrArg (· + _ + _) hBkt.1).trans ((congrArg (fun x => _ + x + _) hBkt.2.1).trans
     ((congrArg (_ + ·) hBkt.2.2).trans dexBalance.symm))
-  refine ⟨v, run, post, payout, by decide +kernel, hBkt.1, hBkt.2.1, hBkt.2.2, conserved, post.2.1.trans
-      (by decide +kernel), (post.2.2.2.1.1.1 (by decide +kernel)).trans (by decide +kernel), (cleared
-      (by decide +kernel)).2.1, post.2.2.1.trans (by decide +kernel), post.2.2.2.2.1.trans (by decide +kernel),
-    dexBalance, by decide +kernel, by decide +kernel, rfl, by decide +kernel, by decide +kernel, by decide +kernel,
+  refine ⟨v, run, post, payout, by decide +kernel, hBkt.1, hBkt.2.1, hBkt.2.2, conserved,
+    post.2.1.trans (by decide +kernel), (post.2.2.2.1.1.1 (by decide +kernel)).trans (by decide +kernel),
+    (cleared (by decide +kernel)).2.1, post.2.2.1.trans (by decide +kernel),
+    post.2.2.2.2.1.trans (by decide +kernel), dexBalance, by decide +kernel, by decide +kernel, rfl,
+    by decide +kernel, by decide +kernel, by decide +kernel,
     (post.2.2.2.2.2.2.2.2 (payout.symm ▸ by decide)).2⟩
+
 end Percolator.Verify.AbstractVaultOpenDelayedFinal
+
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
   LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractVaultOpenDelayedFinal."

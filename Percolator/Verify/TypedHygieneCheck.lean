@@ -162,10 +162,8 @@ import Percolator.Verify.TypedShareLedgerVaultDeposit
 import Percolator.Verify.TypedShareLedgerVaultTakeoverCommit
 import Percolator.Verify.TypedShareLedgerVaultTrace
 import LeanSVM.Verify.Hygiene
-import Percolator.Verify.TypedLiqSolventPnl
-import Percolator.Verify.TypedLiqSelected
-import Percolator.Verify.TypedLiqPositiveFixture
-import Percolator.Verify.TypedLiqLiveSelected
+import Percolator.Verify.AbstractLiqLiveSelected
+import Percolator.Verify.AbstractLiqLiveFixture
 import Percolator.Verify.AbstractLiqLiveWitness
 import Percolator.Verify.TypedAuthenticPoolWitness
 import Percolator.Verify.TypedCertifiedCore
@@ -249,6 +247,7 @@ import Percolator.Verify.AbstractVaultWitnessPack
 import Percolator.Verify.AbstractTradeLiqDispatch
 import Percolator.Verify.TypedVaultLpPosPnlWitness
 import Percolator.Verify.TypedVaultLpRequestWitness
+import Percolator.Verify.AbstractVaultOpenDelayedFixture
 import Percolator.Verify.AbstractVaultOpenDelayedFinal
 import Percolator.Verify.AbstractGovToIncApplyWitness
 import Percolator.Verify.AbstractGovUnlockCpiPre

@@ -1,14 +1,19 @@
 /- Percolator.Verify.AbstractClearDeadLegWitness (Issue #160 / #171 Swap #10):
    2-leg Agave witness (ETH dead leg + SOL sibling): stale 99 reverts, fresh 100 succeeds. -/
 import Percolator.Verify.AbstractClearDeadLegTx
-import Percolator.Verify.TypedVaultLpOracleAmmFastMem
+import Percolator.Verify.AbstractCpiWitnessKit
+import LeanSVM.Verify.WitnessAuto
+import LeanSVM.Verify.Hygiene
 set_option autoImplicit false
 namespace Percolator.Verify.AbstractClearDeadLegWitness
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.SymExec
 open Percolator Percolator.Core Percolator.Core.Kernels Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedTradeAndLiqSpecs Percolator.Verify.TypedTradeWire1
 open Percolator.Verify.AbstractClearDeadLegFresh Percolator.Verify.AbstractClearDeadLegTx
-open Percolator.Verify.TypedVaultLpOracleAmmFastMem Percolator.Verify.TypedVaultLpWitnessFixture
+open LeanSVM.Verify.WitnessAuto Percolator.Verify.AbstractCpiWitnessKit
+
+private def wAcct (key owner : Pubkey) (lam : UInt64) (data : ByteArray) : ChainAcct :=
+  ⟨key, owner, lam, data, false⟩
 
 def wProgId : Pubkey := ⟨0x504552435f434f52, 0x455f313630000001, 0, 1⟩
 def wDexKey : Pubkey := ⟨0x504552435f444558, 0x5f31363000000002, 0, 2⟩
@@ -139,15 +144,6 @@ private theorem of_stepErrCode {step : SvmStep Unit} {code : UInt64} (h : stepEr
   cases step with
   | ok _ _ => cases h
   | err e sErr => exact ⟨sErr, congrArg (SvmStep.err · sErr) (beq_iff_eq.mp h)⟩
-private def stepOk (step : SvmStep Unit) : Bool :=
-  match step with | .ok () _ => true | .err _ _ => false
-private theorem of_stepOk {step : SvmStep Unit} (h : stepOk step = true) : ∃ sPost, step = .ok () sPost := by
-  unfold stepOk at h
-  cases step with
-  | err _ _ => cases h
-  | ok u sPost =>
-    cases u
-    exact ⟨sPost, rfl⟩
 
 /-- **Issue #160 Concrete Witness:** stale SOL sibling (`99 < 100`) reverts with `PErr.stalePortfolioLeg`,
     while fresh SOL sibling (`100 = 100`, trailing live SOL market) succeeds with `sf > 0` and proves pre-exec &
@@ -173,8 +169,9 @@ theorem handleClearDeadLeg_shortfall_siblings_fresh_witness :
     decide +kernel
   have hStaleD : stepErrCode (Core.dispatch ACC_MEM_LO (wFastState 99)) PErr.stalePortfolioLeg = true := by
     decide +kernel
-  have hFreshD : stepOk (Core.dispatch ACC_MEM_LO (wFastState 100)) = true := by decide +kernel
-  obtain ⟨sPost, hRunDF⟩ := of_stepOk hFreshD
+  have hFreshD : stepOkVal (Core.dispatch ACC_MEM_LO (wFastState 100)) () = true := by decide +kernel
+  let sPost := stepPost (Core.dispatch ACC_MEM_LO (wFastState 100))
+  have hRunDF : Core.dispatch ACC_MEM_LO (wFastState 100) = .ok () sPost := of_stepOkVal hFreshD
   have hRunD : Core.dispatch ACC_MEM_LO (wState 100) = .ok () sPost := wState_eq_fast 100 ▸ hRunDF
   have hRunH := core_dispatch_eq_clearDeadLeg (wBounds 100) (by decide) (by decide) hRunD
   obtain ⟨u, sClk, sSettle, curSlot, slotIdx, sf, hClk, _, hFind, hSettle, hFresh⟩ :=
