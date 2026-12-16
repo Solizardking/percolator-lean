@@ -28,7 +28,7 @@ open Percolator.Verify.TypedSameSlotPoolVaultWdHelper Percolator.Verify.TypedSam
 open Percolator.Verify.TypedSameSlotPoolVaultWdBookHelper Percolator.Verify.TypedVaultQueueCpiPriv
 open Percolator.Verify.TypedVaultQueueNiSteps Percolator.Verify.TypedVaultQueueNiWithdrawAux
 open Percolator.Verify.AbstractVaultQueueLiveWdFrame Percolator.Verify.AbstractVaultSettleFrame
-open Percolator.Verify.TypedVaultWithdrawExists (Accs hwCpi Plain)
+open Percolator.Verify.AbstractVaultWithdrawExists (Accs hwCpi Plain)
 open Percolator.Verify.AbstractVaultSettleStage Percolator.Verify.AbstractVaultSettleNav
 open Percolator.Verify.AbstractVaultSettleBurn
 

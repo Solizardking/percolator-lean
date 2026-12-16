@@ -148,7 +148,7 @@ under `vaultLinkedPre` handling BOTH `payout = 0` and positive-payout Core Op 7 
 theorem step_vaultWithdrawCpi_ni {cfg : VaultLpConfig} {otherRecKey lpOwner : Pubkey}
     {c : AccountDb} {prePfl preRec : ChainAcct}
     {pvMetas : List TxAccMeta} {pvSigners : List Pubkey} {pvIx : ByteArray}
-    {a : TypedVaultWithdrawExists.Accs} {payout mk nm : UInt64} {uB2 tPv : SvmState}
+    {a : AbstractVaultWithdrawExists.Accs} {payout mk nm : UInt64} {uB2 tPv : SvmState}
     (bPv : TxSlotBundle c pvMetas pvSigners pvIx cfg.vaultProgId 11)
     (hPvK0 : bPv.key 0 = cfg.vaultKey) (hPvK5 : bPv.key 5 = cfg.lpPflKey)
     (hPvK10 : bPv.key 10 = cfg.w.progId)
@@ -163,7 +163,7 @@ theorem step_vaultWithdrawCpi_ni {cfg : VaultLpConfig} {otherRecKey lpOwner : Pu
     (hTrailMk : 0 < nm → mk = accPtr ACC_MEM_LO (txAccSpecs c pvMetas pvSigners) 11)
     (hPre : pvWithdrawPreCpi ACC_MEM_LO (vaultLinkedPre cfg c pvMetas pvSigners pvIx) =
       .ok (a, payout, mk, nm) uB2)
-    (hCpiRun : TypedVaultWithdrawExists.hwCpi a payout mk nm uB2 = .ok () tPv)
+    (hCpiRun : AbstractVaultWithdrawExists.hwCpi a payout mk nm uB2 = .ok () tPv)
     (hOpen : OpenPortfolioAt cfg.w.progId cfg.w.dexKey cfg.vaultAuthPda c cfg.lpPflKey)
     (hPflLk : c.accts cfg.lpPflKey = some prePfl)
     (hLive : VaultLiveAt cfg.vaultProgId cfg.vaultKey c)

@@ -1098,7 +1098,7 @@ theorem takeover_deposit_tail_payload_wire
     {s t : SvmState}
     (room : 1209 ≤ s.stackSp.toNat) (hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
     (windows : ∀ a ∈ [dex, pfl, auth, fee, mint, dv, tok], AccWindow a)
-    (run : Percolator.Verify.TypedVaultWithdrawCpi.vtTail
+    (run : Percolator.Verify.AbstractVaultWithdrawCpi.vtTail
       perc dex pfl auth fee mint dv tok IxOp.depositCollateral amount vk bump s = .ok () t) :
     ∃ buf u,
       CpiInvokeSpec s u ⟨buf, buf + 280, 7, buf + 1136 + 56, 1⟩ perc ⟨buf + 1120, 9⟩
@@ -1118,7 +1118,7 @@ theorem takeover_deposit_payload_wire {perc : AccountView} {accs vk : Ptr} {amou
     (run : cpiVaultTransfer7 perc accs IxOp.depositCollateral amount vk bump 1 0 0 s = .ok () t) :
     ∃ buf u,
       CpiInvokeSpec s u ⟨buf, buf + 280, 7, buf + 1136 + 56, 1⟩ perc ⟨buf + 1120, 9⟩
-        (Percolator.Verify.TypedVaultWithdrawCpi.vtEntries
+        (Percolator.Verify.AbstractVaultWithdrawCpi.vtEntries
           (s.readU64 (accs + 0)) (s.readU64 (accs + 8)) (s.readU64 (accs + 16))
           (s.readU64 (accs + 24)) (s.readU64 (accs + 32))
           (s.readU64 (accs + 40)) (s.readU64 (accs + 48)))
@@ -1126,7 +1126,7 @@ theorem takeover_deposit_payload_wire {perc : AccountView} {accs vk : Ptr} {amou
       SignedCpiCallSpec ⟨buf, buf + 280, 7, buf + 1136 + 56, 1⟩ u t ∧
       CpiScratchFrame buf s.stackSp s u ∧ u.mem (buf + 1120) = IxOp.depositCollateral ∧
       buf.toNat + 1208 = s.stackSp.toNat := by
-  rw [Percolator.Verify.TypedVaultWithdrawCpi.body_shape] at run
+  rw [Percolator.Verify.AbstractVaultWithdrawCpi.body_shape] at run
   refine takeover_deposit_tail_payload_wire room hi (fun a member => ?_) run
   have mapped : a ∈ ([0, 8, 16, 24, 32, 40, 48] : List UInt64).map
       (fun k => s.readU64 (accs + k)) := member
@@ -1286,9 +1286,9 @@ theorem takeover_sweep_config (dex pfl auth fee mint dv tok : AccountView) :
 /-- The seven-account sweep tail preserves callback and linked-program configuration. -/
 theorem takeover_deposit_tail_config (perc dex pfl auth fee mint dv tok : AccountView)
     (amount vk : Ptr) (bump : UInt8) :
-    TakeoverConfig (Percolator.Verify.TypedVaultWithdrawCpi.vtTail
+    TakeoverConfig (Percolator.Verify.AbstractVaultWithdrawCpi.vtTail
       perc dex pfl auth fee mint dv tok IxOp.depositCollateral amount vk bump) := by
-  unfold Percolator.Verify.TypedVaultWithdrawCpi.vtTail
+  unfold Percolator.Verify.AbstractVaultWithdrawCpi.vtTail
   refine TakeoverConfig.bind (TakeoverConfig.alloc _) (fun _ => ?_)
   refine TakeoverConfig.bind (TakeoverConfig.store8 _ _ _) (fun _ => ?_)
   refine TakeoverConfig.bind (TakeoverConfig.store64 _ _ _) (fun _ => ?_)
@@ -1314,7 +1314,7 @@ theorem takeover_deposit_calls {ι : Type} {L : OriginalSlotLayout ι}
   obtain ⟨buf, u, wire, ok, sc, opcode, bufEq⟩ :=
     takeover_deposit_payload_wire room hi (accWindows_of_slots slots) run
   have tail := run
-  rw [Percolator.Verify.TypedVaultWithdrawCpi.body_shape] at tail
+  rw [Percolator.Verify.AbstractVaultWithdrawCpi.body_shape] at tail
   have binding : ∀ a ∈ ([0, 8, 16, 24, 32, 40, 48] : List UInt64).map
       (fun k => s.readU64 (accs + k)), ∃ i, a = L.slotPtr i := by
     intro a member

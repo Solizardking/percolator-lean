@@ -11,7 +11,7 @@ open LeanSVM.Verify.ConstructiveAuto LeanSVM.Verify.TxForward LeanSVM.Verify.Mat
 
 namespace Percolator.Verify.AbstractVaultDeposit
 
-open Percolator.Verify.TypedVaultWithdrawFull in
+open Percolator.Verify.AbstractVaultWithdrawFull in
 /-- Allocate and initialize the same three context words used by the deposit pricing prefix. -/
 def freshNavContext (perc : AccountView) (mkts : List AccountView) : SolanaM Ptr := do
   let ctx ← stackAlloc 24
@@ -26,7 +26,7 @@ def evalFreshPvNav (vData : Ptr) (pfl perc : AccountView) (mkts : List AccountVi
   let ctx ← freshNavContext perc mkts
   loadFreshPvNav vData pfl perc ctx slot 1
 
-open Percolator.Verify.TypedVaultWithdrawFull in
+open Percolator.Verify.AbstractVaultWithdrawFull in
 private theorem freshNavContext_spec {s t : SvmState} {perc : AccountView} {mkts : List AccountView} {ctx : Ptr}
     (room : MathSpecs.StackRoom s 216) (cursors : TrailCursors (trailStartOf mkts) mkts s)
     (headers : ∀ m ∈ mkts, WireAuto.CpiBufAuto.inAccMem m 88) (run : freshNavContext perc mkts s = .ok ctx t) :
@@ -64,7 +64,7 @@ theorem loadFreshPvNav_post_deposit {s s1 : SvmState} {vData mCtx slot : Ptr} {p
     post.markets post.count C.bound C.above C.room C.start C.key C.count C.cursors post.nondup post.fresh post.pnl
     nav credit (readU64_eq_of_memEqRange (Nat.le_of_lt region.valid.2) region.bytes) fit
 
-open Percolator.Verify.TypedVaultWithdrawFull in
+open Percolator.Verify.AbstractVaultWithdrawFull in
 /-- Fresh context allocation preserves all validation and finite freshness inputs. -/
 theorem evalFreshPvNav_of_scan {s : SvmState} {vData slot : Ptr} {pfl perc : AccountView} {mkts : List AccountView}
     {nav : UInt64} (I : NavScanInputs s vData pfl perc mkts slot) (header : SpanValid pfl 88)
@@ -84,7 +84,7 @@ theorem evalFreshPvNav_of_scan {s : SvmState} {vData slot : Ptr} {pfl perc : Acc
     (congrArg UInt64.toNat ((region valid).readU64 (off := PflOff.capital) (by decide))) nav.toNat_lt
   exact ⟨t, by simpa only [evalFreshPvNav, bind_at run, UInt64.add_zero] using navRun⟩
 
-open Percolator.Verify.TypedVaultWithdrawFull in
+open Percolator.Verify.AbstractVaultWithdrawFull in
 theorem trailCursors_preserved {s t : SvmState} {cur : Ptr} {mkts : List AccountView}
     (headers : ∀ m ∈ mkts, RegionAgreement s t m 88) (cursors : TrailCursors cur mkts s) :
     TrailCursors cur mkts t := by
@@ -183,8 +183,8 @@ theorem dispatch_spot_no_dilution_final_nav {input : Ptr} {s s1 sPre sPost : Svm
         PortfolioHeaderGeometry u.mem (L.call.inv u) T.pfl (accKey table T.perc))
     (geometry : DepositNavGeometry T sPost mkts) (scan : NavScanInputs s T.vault.dataPtr T.pfl T.perc mkts T.slot)
     (beforeRoom : MathSpecs.StackRoom s 216) (afterRoom : MathSpecs.StackRoom s1 216)
-    (cursors : Percolator.Verify.TypedVaultWithdrawFull.TrailCursors
-      (Percolator.Verify.TypedVaultWithdrawFull.trailStartOf mkts) mkts s)
+    (cursors : Percolator.Verify.AbstractVaultWithdrawFull.TrailCursors
+      (Percolator.Verify.AbstractVaultWithdrawFull.trailStartOf mkts) mkts s)
     (nav : T.nav.toNat = (s.readU64 (T.pfl.dataPtr + PflOff.capital)).toNat +
       (s.readU64 (T.pfl.dataPtr + PflOff.totalLockedMm)).toNat)
     (fit : T.nav.toNat + (s.readU64 (T.ix.ptr + 1)).toNat < 2 ^ 64) :

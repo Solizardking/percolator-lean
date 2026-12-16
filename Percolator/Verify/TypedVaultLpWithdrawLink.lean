@@ -65,7 +65,7 @@ THAT EXACT `payout`, `NavPerShareNonDecreasing`, and preserves `lpPflKey` (even 
 plus every account outside slots `{0, 1, 2}`. -/
 theorem pv_withdraw_commit_supply_and_nav {vaultProgId vaultKey lpPflKey : Pubkey} {c : Chain}
     {pvMetas : List TxAccMeta} {pvSigners : List Pubkey} {pvIx : ByteArray}
-    {a : TypedVaultWithdrawExists.Accs} {payout mk nm : UInt64} {uB2 tPv : SvmState}
+    {a : AbstractVaultWithdrawExists.Accs} {payout mk nm : UInt64} {uB2 tPv : SvmState}
     {prePfl : ChainAcct}
     (bounds : AgaveTxBounds c pvMetas pvSigners pvIx)
     (hKey0 : (pvMetas[0]?).map TxAccMeta.key = some vaultKey)
@@ -75,7 +75,7 @@ theorem pv_withdraw_commit_supply_and_nav {vaultProgId vaultKey lpPflKey : Pubke
     (hPre : pvWithdrawPreCpi ACC_MEM_LO
       (serializeTxWithCpi c pvMetas pvSigners pvIx vaultProgId deferredCoreCpiHandler) =
         .ok (a, payout, mk, nm) uB2)
-    (hCpiRun : TypedVaultWithdrawExists.hwCpi a payout mk nm uB2 = .ok () tPv) :
+    (hCpiRun : AbstractVaultWithdrawExists.hwCpi a payout mk nm uB2 = .ok () tPv) :
     let cPv := commitTx c pvMetas pvSigners tPv
     let burn := byteArrayReadU64 pvIx 1
     0 < burn.toNat ∧ burn.toNat ≤ vaultTotalShares c vaultKey ∧

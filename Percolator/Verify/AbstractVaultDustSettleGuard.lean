@@ -106,8 +106,8 @@ private theorem ite_bind {α β : Type} (c : Prop) [Decidable c] (x y : SolanaM 
 /-- The handler tail is exactly `settleWrites` followed by Op 3's payment run `hwCpi` on the returned payout. -/
 theorem settleTail_eq (a : SettleAccs) (pend curSlot cap mk nm : UInt64) :
     settleTail a pend curSlot cap mk nm =
-      settleWrites a pend curSlot cap >>= fun payout => TypedVaultWithdrawExists.hwCpi a payout mk nm := by
-  unfold settleTail settleWrites settleBurn TypedVaultWithdrawExists.hwCpi TypedVaultWithdrawExists.hwGate
+      settleWrites a pend curSlot cap >>= fun payout => AbstractVaultWithdrawExists.hwCpi a payout mk nm := by
+  unfold settleTail settleWrites settleBurn AbstractVaultWithdrawExists.hwCpi AbstractVaultWithdrawExists.hwGate
   simp only [bind_assoc, pure_bind, ite_bind]
 
 /-- Live pro-rata payout of `pend` shares: `floor(pend * cap / totSh)` as a `u64`, `0` on a zero-capital vault. -/
@@ -178,7 +178,7 @@ theorem compiled_settle_burn {a : SettleAccs} {pend curSlot curSh totSh live pay
   have eff := TypedShareLedgerVaultWithdraw.vault_receipt_burn_effect G.rspan G.ospan G.ro roomB hiB cov
     (pendPre ▸ cov) hApp
   have appF := TypedVaultQueueNiWithdrawAux.applyWithdraw_frame G.rspan G.ospan G.ro roomB hiB hApp
-  have appS := (TypedVaultWithdrawExists.app_pl _ _ _ _ _ _ _ roomB hApp).2
+  have appS := (AbstractVaultWithdrawExists.app_pl _ _ _ _ _ _ _ roomB hApp).2
   have midF : MemStackOr sB sB₃ (fun x => inSpan (dataPtr a.vault + PvOff.totalShares) 8 x ∨
       inSpan (dataPtr a.receipt + PvRecOff.cumShareSlots) 16 x) := by svm_frame_close
   have vo := G.vo
@@ -230,7 +230,7 @@ def SettlePayout (a : SettleAccs) (curSlot cap pend mktStart nMkts : UInt64) (al
   let pay := settlePay cap pend totSh (aligned.readU64 (dataPtr a.receipt + PvRecOff.exitCapPayout))
   pend ≤ curSh ∧ curSh ≤ totSh ∧ DEAD_PV_SHARES ≤ totSh - pend ∧
   settleWrites a pend curSlot cap aligned = .ok pay sPost ∧
-  TypedVaultWithdrawExists.hwCpi a pay mktStart nMkts sPost = .ok () t ∧ SettleWrote a pend curSh totSh aligned sPost
+  AbstractVaultWithdrawExists.hwCpi a pay mktStart nMkts sPost = .ok () t ∧ SettleWrote a pend curSh totSh aligned sPost
 
 /-- **Op 9 payout (Issue #194)**: under `SettleGeom`, a successful settle tail started at `aligned` with the
     whole request `pend` queued satisfies `SettlePayout` for a pre-CPI state `sPost`: it burns exactly `pend`,

@@ -12,7 +12,7 @@ open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritabl
 open LeanSVM.Verify LeanSVM.Verify.TxCommitFrame LeanSVM.Verify.MathSpecs
 open LeanSVM.Verify.WireAuto.CpiBufAuto LeanSVM.Verify.TxForward LeanSVM.Verify.CpiInvokeAuto
 open Percolator PercolatorVault AbstractVaultDeposit AbstractVaultDeposit
-  TypedVaultWithdrawExists TypedVaultWithdrawFull TypedVaultQueueNiReadback
+  AbstractVaultWithdrawExists AbstractVaultWithdrawFull TypedVaultQueueNiReadback
   TypedVaultQueueNiDepositCommit TypedVaultQueueNiFixture TypedVaultQueueNiDepPre
   TypedVaultQueueNiDepApply TypedVaultQueueNiDepTab TypedVaultQueueNiDepLink
   TypedVaultQueueNiDepExec

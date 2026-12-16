@@ -16,7 +16,7 @@ open LeanSVM.Verify.WireAuto.CpiBufAuto
 open Percolator Percolator.InsuranceModule
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedChainSums
 open Percolator.Verify.TypedCoreCpiDischarge Percolator.Verify.TypedInsWithdrawExists
-open Percolator.Verify.TypedVaultWithdrawExists Percolator.Verify.AbstractVaultOpenTrailFinal
+open Percolator.Verify.AbstractVaultWithdrawExists Percolator.Verify.AbstractVaultOpenTrailFinal
 
 /-- Byte-exact agreement between `db.accts k = some acct` and a serialized `AccountView`. -/
 structure AcctViewSync (db : AccountDb) (s : SvmState) (v : AccountView)

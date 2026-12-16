@@ -18,7 +18,7 @@ open Percolator.Verify.TypedSameSlotPoolVaultDepCfg
 
 structure WdPreBundle {progId : Pubkey} {c : Chain} {metas : List TxAccMeta}
     {signers : List Pubkey} {ix : ByteArray}
-    (a : Percolator.Verify.TypedVaultWithdrawExists.Accs) (cnt : UInt64)
+    (a : Percolator.Verify.AbstractVaultWithdrawExists.Accs) (cnt : UInt64)
     (slice : LeanSVM.ByteSlice) (b : TxSlotBundle c metas signers ix progId 11) (ixMin : Nat := 9) : Prop where
   nd : ∀ i, b.nonDup i = true
   ev : a.vault = b.slotPtr 0
@@ -58,7 +58,7 @@ structure WdPreBundle {progId : Pubkey} {c : Chain} {metas : List TxAccMeta}
 /-- The eleven-slot bundle of a checked withdrawal-shaped prefix (Op 3 with `ixMin = 9`, Op 9 with `ixMin = 1`). -/
 theorem wd_pre_bundle_min {progId : Pubkey} {c : Chain} {metas : List TxAccMeta}
     {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
-    {a : Percolator.Verify.TypedVaultWithdrawExists.Accs} {ixMin : UInt64}
+    {a : Percolator.Verify.AbstractVaultWithdrawExists.Accs} {ixMin : UInt64}
     (bounds : AgaveTxBounds c metas signers ix)
     (entry : WithdrawEntry ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId hCpi) a ixMin)
     (hRecOwn : readPubkey (serializeTxWithCpi c metas signers ix progId hCpi)
@@ -159,7 +159,7 @@ theorem wd_pre_bundle_min {progId : Pubkey} {c : Chain} {metas : List TxAccMeta}
 
 theorem wd_pre_bundle {progId : Pubkey} {c : Chain} {metas : List TxAccMeta}
     {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
-    {a : Percolator.Verify.TypedVaultWithdrawExists.Accs}
+    {a : Percolator.Verify.AbstractVaultWithdrawExists.Accs}
     (bounds : AgaveTxBounds c metas signers ix)
     (entry : WithdrawEntry ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId hCpi) a)
     (hRecOwn : readPubkey (serializeTxWithCpi c metas signers ix progId hCpi)

@@ -93,7 +93,7 @@ def SettleExact (a : SettleAccs) (n : UInt64) (s t : SvmState) : Prop :=
     loadFreshPvNav (dataPtr a.vault) a.vaultPfl a.percProg m s.slot 0 (settleCtx a sC mk nm) = .ok (cap, nav) navOut ∧
     pvCheckDepositSpotAligned (dataPtr a.vault) a.vaultPfl a.percProg m true navOut = .ok () aligned ∧
     settleWrites a r.pendingWithdrawShares s.slot cap aligned = .ok pay sPost ∧
-    TypedVaultWithdrawExists.hwCpi a pay mk (if sC.readU64 (dataPtr a.vaultPfl + PflOff.totalIm) == 0 then n - 11
+    AbstractVaultWithdrawExists.hwCpi a pay mk (if sC.readU64 (dataPtr a.vaultPfl + PflOff.totalIm) == 0 then n - 11
       else (settleCtx a sC mk nm).readU64 (m + 16)) sPost = .ok () t ∧
     VaultRec.read sPost (dataPtr a.vault) = settleVault v r.pendingWithdrawShares ∧
     ReceiptRec.read sPost (dataPtr a.receipt) = settleReceipt r s.slot ∧ Reached a s sPost ∧

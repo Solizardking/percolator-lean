@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedVaultWithdrawExists
+import Percolator.Verify.AbstractVaultWithdrawExistsC
 import Percolator.Verify.TypedShareLedgerVault
 import Percolator.Verify.TypedVaultAmmRewards
 
@@ -152,7 +152,7 @@ theorem vault_cancel_accrue (rData curSlot : Ptr) (u : SvmState)
       storeU64 rData PvRecOff.withdrawUnlockSlot 0
       storeU64 rData PvRecOff.exitCapPayout 0
       storeU64 rData PvRecOff.startSlot curSlot) u = .ok () t := by
-  obtain ⟨u1, hAcc, _, _⟩ := TypedVaultWithdrawExists.accrue_ex rData curSlot u hRData
+  obtain ⟨u1, hAcc, _, _⟩ := AbstractVaultWithdrawExists.accrue_ex rData curSlot u hRData
   let u2 := u1.writeU64 (rData + PvRecOff.pendingWithdrawShares) 0
   let u3 := u2.writeU64 (rData + PvRecOff.withdrawRequestSlot) 0
   let u4 := u3.writeU64 (rData + PvRecOff.withdrawUnlockSlot) 0

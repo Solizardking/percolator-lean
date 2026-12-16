@@ -193,9 +193,9 @@ theorem amm_vault_cannot_takeover {input : Ptr} {s t : SvmState}
 /-- Compiled `hwB1` extracts exact burn bounds, pro-rata payout cap, and non-dilution of remaining
 LPs' realized NAV per share, together with the `hwCpi` tail containing `pvRequireExitGate`. -/
 theorem withdraw_b1_prorata_and_nondilution
-    {a : TypedVaultWithdrawExists.Accs} {ix : LeanSVM.ByteSlice} {curSlot cap mk nm : UInt64}
+    {a : AbstractVaultWithdrawExists.Accs} {ix : LeanSVM.ByteSlice} {curSlot cap mk nm : UInt64}
     {s t : SvmState} (room : 8 ≤ s.stackSp.toNat)
-    (run : TypedVaultWithdrawExists.hwB1 a ix curSlot cap mk nm s = .ok () t) :
+    (run : AbstractVaultWithdrawExists.hwB1 a ix curSlot cap mk nm s = .ok () t) :
     let burnSh := s.readU64 (ix.ptr + 1)
     let curSh := s.readU64 (a.receipt.dataPtr + PvRecOff.shares)
     let totSh := s.readU64 (a.vault.dataPtr + PvOff.totalShares)
@@ -206,8 +206,8 @@ theorem withdraw_b1_prorata_and_nondilution
       payout.toNat ≤ cap.toNat ∧
       NavPerShareNonDecreasing cap.toNat (cap.toNat - payout.toNat) totSh.toNat
         (totSh.toNat - burnSh.toNat) ∧
-      TypedVaultWithdrawExists.hwCpi a payout mk nm u = .ok () t := by
-  unfold TypedVaultWithdrawExists.hwB1 at run
+      AbstractVaultWithdrawExists.hwCpi a payout mk nm u = .ok () t := by
+  unfold AbstractVaultWithdrawExists.hwB1 at run
   svm_symexec run
   obtain ⟨⟨⟨hPos, hLeCur⟩, hLeTot⟩, hDead⟩ := hreq
   have hBurnLeTot : s.readU64 (ix.ptr + 1) ≤ s.readU64 (a.vault.dataPtr + PvOff.totalShares) :=
@@ -219,7 +219,7 @@ theorem withdraw_b1_prorata_and_nondilution
   have hLive : ∃ (livePayout : UInt64) (sLive : SvmState),
       livePayout.toNat * (s.readU64 (a.vault.dataPtr + PvOff.totalShares)).toNat ≤
         (s.readU64 (ix.ptr + 1)).toNat * cap.toNat ∧
-      TypedVaultWithdrawExists.hwB1b a curSlot (s.readU64 (ix.ptr + 1))
+      AbstractVaultWithdrawExists.hwB1b a curSlot (s.readU64 (ix.ptr + 1))
         (s.readU64 (a.receipt.dataPtr + PvRecOff.shares))
         (s.readU64 (a.vault.dataPtr + PvOff.totalShares)) livePayout mk nm sLive = .ok () t := by
     by_cases hC0 : cap = 0
@@ -233,7 +233,7 @@ theorem withdraw_b1_prorata_and_nondilution
       have hDiv := (MathAuto.mulDiv64_lift room hm).2.1
       exact ⟨lp, sL, hDiv ▸ Nat.div_mul_le_self _ _, tail⟩
   obtain ⟨livePayout, sLive, hLiveMul, run⟩ := hLive
-  unfold TypedVaultWithdrawExists.hwB1b TypedVaultWithdrawExists.hwB2 at run
+  unfold AbstractVaultWithdrawExists.hwB1b AbstractVaultWithdrawExists.hwB2 at run
   obtain ⟨delay, sDel, _, run⟩ := (bind_ok_iff ..).mp run
   obtain ⟨payout, sPay, hPayRun, run⟩ := (bind_ok_iff ..).mp run
   have hPayLeLive := queued_payout_le_live hPayRun

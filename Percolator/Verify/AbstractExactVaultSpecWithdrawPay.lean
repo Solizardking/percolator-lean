@@ -11,7 +11,7 @@ open Percolator.Verify.AbstractExactVaultSpecModel
 open Percolator.Verify.AbstractVaultDustSettleGeom
 open Percolator.Verify.AbstractExactVaultSpecWithdrawCommit Percolator.Verify.AbstractExactVaultSpecWithdrawTail
 open Percolator.Verify.AbstractVaultWithdrawPricing
-open Percolator.Verify.TypedVaultWithdrawExists (hwB1 hwB1b hwB2 hwCpi)
+open Percolator.Verify.AbstractVaultWithdrawExists (hwB1 hwB1b hwB2 hwCpi)
 
 theorem queued_exact {rd delay burn live slot payout tot cap : UInt64} {s t : SvmState}
     (room : 8 ≤ s.stackSp.toNat) (hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)

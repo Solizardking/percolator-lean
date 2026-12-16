@@ -14,8 +14,8 @@ namespace Percolator.Verify.AbstractVaultOpenDelayedFixture
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.WireAuto
 open LeanSVM.Verify.WireAuto.CpiBufAuto LeanSVM.Verify.MathSpecs
 open Percolator Percolator.TypedAccounts Percolator.PercolatorVault
-open Percolator.Verify.TypedVaultWithdrawExists Percolator.Verify.TypedVaultWithdrawCpi
-open Percolator.Verify.TypedVaultWithdrawFinal Percolator.Verify.TypedVaultWithdrawFull
+open Percolator.Verify.AbstractVaultWithdrawExists Percolator.Verify.AbstractVaultWithdrawCpi
+open Percolator.Verify.AbstractVaultWithdrawFinal Percolator.Verify.AbstractVaultWithdrawFull
 open Percolator.Verify.AbstractVaultOpenPay
 open Percolator.Verify.AbstractVaultOpenDelayedData
 open Percolator.Verify.AbstractVaultOpenDelayedSafety

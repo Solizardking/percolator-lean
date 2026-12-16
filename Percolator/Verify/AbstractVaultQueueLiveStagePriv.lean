@@ -117,15 +117,15 @@ theorem applyWithdraw_priv {receipt owner : AccountView} {rem burn : UInt64} {s 
   · simp_all only [PrivCfg, writeU64_cpiHandler, writeU64_priv, dep_write64_linked, and_self]
 
 /-- Full `PrivCfg` preservation across `hwNav` up to `hwCpi` for Op 3 (`WithdrawVault`). -/
-theorem hwNav_to_cpi_priv {a : Percolator.Verify.TypedVaultWithdrawExists.Accs}
+theorem hwNav_to_cpi_priv {a : Percolator.Verify.AbstractVaultWithdrawExists.Accs}
     {n slot : UInt64} {ix : LeanSVM.ByteSlice} {s t : SvmState}
     (room : 2296 ≤ s.stackSp.toNat) (hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
-    (run : Percolator.Verify.TypedVaultWithdrawExists.hwNav a n ix slot s = .ok () t) :
+    (run : Percolator.Verify.AbstractVaultWithdrawExists.hwNav a n ix slot s = .ok () t) :
     ∃ (payout mk nm : UInt64) (uB2 : SvmState),
       PrivCfg s uB2 ∧
-      Percolator.Verify.TypedVaultWithdrawExists.hwCpi a payout mk nm uB2 = .ok () t := by
-  unfold Percolator.Verify.TypedVaultWithdrawExists.hwNav
-    Percolator.Verify.TypedVaultWithdrawExists.hwN2 at run
+      Percolator.Verify.AbstractVaultWithdrawExists.hwCpi a payout mk nm uB2 = .ok () t := by
+  unfold Percolator.Verify.AbstractVaultWithdrawExists.hwNav
+    Percolator.Verify.AbstractVaultWithdrawExists.hwN2 at run
   svm_symexec +split run using [nav_priv_step, spot_priv_step]
   all_goals try (have h1 := hstack.1
                  have h2 := hstack.2
@@ -134,9 +134,9 @@ theorem hwNav_to_cpi_priv {a : Percolator.Verify.TypedVaultWithdrawExists.Accs}
                  have h2 := hloadFreshPvNav.1
                  omega)
   all_goals
-    unfold Percolator.Verify.TypedVaultWithdrawExists.hwB1
-      Percolator.Verify.TypedVaultWithdrawExists.hwB1b
-      Percolator.Verify.TypedVaultWithdrawExists.hwB2
+    unfold Percolator.Verify.AbstractVaultWithdrawExists.hwB1
+      Percolator.Verify.AbstractVaultWithdrawExists.hwB1b
+      Percolator.Verify.AbstractVaultWithdrawExists.hwB2
       pvQueuedPayout pvExitCapLimit accruePvReceipt at run
     svm_symexec +split run using [mul_priv_step]
     all_goals
@@ -147,7 +147,7 @@ theorem hwNav_to_cpi_priv {a : Percolator.Verify.TypedVaultWithdrawExists.Accs}
         dep_write64_linked, and_self]
 
 /-- `hwB2` yields `uB2` with receipt/owner lamports frame, `StackStep 8`, `PrivCfg`, and `hwCpi`. -/
-theorem wd_b2_priv_frame {a : Percolator.Verify.TypedVaultWithdrawExists.Accs}
+theorem wd_b2_priv_frame {a : Percolator.Verify.AbstractVaultWithdrawExists.Accs}
     {cur burn payout mk nm : UInt64} {s t : SvmState}
     (rspan : SpanValid a.receipt 240) (ospan : SpanValid a.owner 88)
     (disj : spansDisjoint a.receipt 240 a.owner 88)
@@ -155,19 +155,19 @@ theorem wd_b2_priv_frame {a : Percolator.Verify.TypedVaultWithdrawExists.Accs}
     (hNW : ∀ u, pvApplyWithdrawReceipt a.receipt a.owner (cur - burn) burn s = .ok () u →
       (u.readU64 (a.vaultPfl.dataPtr + PflOff.capital)).toNat +
         (u.readU64 (a.vaultPfl.dataPtr + PflOff.totalLockedMm)).toNat < 2 ^ 64)
-    (run : Percolator.Verify.TypedVaultWithdrawExists.hwB2 a burn cur payout mk nm s = .ok () t) :
+    (run : Percolator.Verify.AbstractVaultWithdrawExists.hwB2 a burn cur payout mk nm s = .ok () t) :
     ∃ u : SvmState, MemStackOr s u (fun x => inSpan a.receipt.dataPtr PvRecOff.size x ∨
         inSpan (a.receipt + ABI.accLamportsOffset) 8 x ∨ inSpan (a.owner + ABI.accLamportsOffset) 8 x) ∧
       MathSpecs.StackStep s u 8 ∧ PrivCfg s u ∧
-      Percolator.Verify.TypedVaultWithdrawExists.hwCpi a payout mk nm u = .ok () t := by
-  unfold Percolator.Verify.TypedVaultWithdrawExists.hwB2 at run
+      Percolator.Verify.AbstractVaultWithdrawExists.hwCpi a payout mk nm u = .ok () t := by
+  unfold Percolator.Verify.AbstractVaultWithdrawExists.hwB2 at run
   obtain ⟨_, u, hApp, hCpi⟩ := (bind_ok_iff ..).mp run
-  have hZ : Percolator.Verify.TypedVaultWithdrawExists.hwB2 a burn cur 0 0 0 s = .ok () u := by
-    unfold Percolator.Verify.TypedVaultWithdrawExists.hwB2
+  have hZ : Percolator.Verify.AbstractVaultWithdrawExists.hwB2 a burn cur 0 0 0 s = .ok () u := by
+    unfold Percolator.Verify.AbstractVaultWithdrawExists.hwB2
     rw [bind_ok_iff]
     refine ⟨(), u, hApp, ?_⟩
-    unfold Percolator.Verify.TypedVaultWithdrawExists.hwCpi
-      Percolator.Verify.TypedVaultWithdrawExists.hwGate pvRequireExitGate
+    unfold Percolator.Verify.AbstractVaultWithdrawExists.hwCpi
+      Percolator.Verify.AbstractVaultWithdrawExists.hwGate pvRequireExitGate
     have hLt := hNW u hApp
     have hGe : u.readU64 (a.vaultPfl.dataPtr + PflOff.capital) + u.readU64 (a.vaultPfl.dataPtr + PflOff.totalLockedMm) ≥
         u.readU64 (a.vaultPfl.dataPtr + PflOff.capital) :=
@@ -178,8 +178,8 @@ theorem wd_b2_priv_frame {a : Percolator.Verify.TypedVaultWithdrawExists.Accs}
       Pure.pure, SolanaM.pure]
   obtain ⟨u', hFr, hSt, _, _, _, hCpiZ⟩ := wd_b2_extra rspan ospan disj room hi cov hZ
   have hEq : u' = u := by
-    unfold Percolator.Verify.TypedVaultWithdrawExists.hwCpi
-      Percolator.Verify.TypedVaultWithdrawExists.hwGate pvRequireExitGate at hCpiZ
+    unfold Percolator.Verify.AbstractVaultWithdrawExists.hwCpi
+      Percolator.Verify.AbstractVaultWithdrawExists.hwGate pvRequireExitGate at hCpiZ
     svm_symexec hCpiZ
     exact hpost.symm
   subst hEq

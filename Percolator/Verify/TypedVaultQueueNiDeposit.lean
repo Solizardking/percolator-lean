@@ -58,8 +58,8 @@ theorem vault_deposit_dispatch_ratio_mono
     (scan : NavScanInputs s T.vault.dataPtr T.pfl T.perc mkts T.slot)
     (beforeRoom : MathSpecs.StackRoom s 216)
     (afterRoom : MathSpecs.StackRoom s1 216)
-    (cursors : Percolator.Verify.TypedVaultWithdrawFull.TrailCursors
-      (Percolator.Verify.TypedVaultWithdrawFull.trailStartOf mkts) mkts s)
+    (cursors : Percolator.Verify.AbstractVaultWithdrawFull.TrailCursors
+      (Percolator.Verify.AbstractVaultWithdrawFull.trailStartOf mkts) mkts s)
     (nav : T.nav.toNat = vaultNavNat s T.pfl)
     (fit : T.nav.toNat + (s.readU64 (T.ix.ptr + 1)).toNat < 2 ^ 64) :
     0 < (s.readU64 (T.vault.dataPtr + PvOff.totalShares)).toNat ∧

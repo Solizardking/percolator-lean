@@ -1,6 +1,6 @@
 import Percolator.Verify.TypedVaultCpiDischarge
-import Percolator.Verify.TypedVaultWithdrawFull
-import Percolator.Verify.TypedVaultWithdrawSpotSafety
+import Percolator.Verify.AbstractVaultWithdrawFullM
+import Percolator.Verify.AbstractVaultWithdrawSpotSafetyE
 import Percolator.Verify.AbstractVaultOpenPay
 import Percolator.Verify.TypedInsResolvedExitEndToEnd
 import Percolator.Verify.TypedGenesisViewBacking
@@ -14,8 +14,8 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractInsAndVaultDelayedExit
 section VaultDelayedFlat
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.WireAuto Percolator Percolator.PercolatorVault
-  Percolator.Verify.TypedVaultWithdrawExists Percolator.Verify.TypedVaultWithdrawCpi
-  Percolator.Verify.TypedVaultWithdrawFinal Percolator.Verify.TypedVaultWithdrawFull
+  Percolator.Verify.AbstractVaultWithdrawExists Percolator.Verify.AbstractVaultWithdrawCpi
+  Percolator.Verify.AbstractVaultWithdrawFinal Percolator.Verify.AbstractVaultWithdrawFull
   Percolator.Verify.TypedVaultCpiDischarge
 open LeanSVM.AccountView (dataPtr)
 structure FlatPaymentHyps (a : Accs) (pay : UInt64) (s : SvmState) : Prop where
@@ -66,7 +66,7 @@ theorem flat_layout_nil {a : Accs} {ix : LeanSVM.ByteSlice} (lay : Lay a ix) : L
   ⟨lay, by simp, by simp, by simp, by simp⟩
 theorem flat_safety_nil {a : Accs} {ix : LeanSVM.ByteSlice} {s : SvmState}
     (lay : Lay a ix) (fresh : FreshHyp a s) : WithdrawSafety a [] 11 s :=
-  TypedVaultWithdrawSpotSafety.flat_withdraw_safety
+  AbstractVaultWithdrawSpotSafety.flat_withdraw_safety
     (fun w hw => flat_count a 11 w (fresh.heap lay hw)) (fun w hw => (fresh.heap lay hw).flat)
     (by decide) (by decide) (by decide)
 structure DelayedFlatHyps (input : Ptr) (a : Accs) (ix : LeanSVM.ByteSlice) (progId : Ptr) (s : SvmState) : Prop where

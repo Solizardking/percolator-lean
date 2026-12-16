@@ -7,9 +7,9 @@ namespace Percolator.Verify.AbstractVaultOpenTrailFinal
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.WireAuto LeanSVM.Verify.WireAuto.CpiBufAuto LeanSVM.Verify.DoStep
 open LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.ConstructiveAuto LeanSVM.Verify.MathSpecs
 open LeanSVM.Verify.StructFrameAuto Percolator Percolator.TypedAccounts Percolator.PercolatorVault
-open Percolator.Verify.TypedCoreCpiDischarge Percolator.Verify.TypedVaultWithdrawExists
-open Percolator.Verify.TypedVaultWithdrawCpi Percolator.Verify.TypedVaultWithdrawFinal
-open Percolator.Verify.TypedVaultWithdrawFull Percolator.Verify.AbstractVaultOpenCore
+open Percolator.Verify.TypedCoreCpiDischarge Percolator.Verify.AbstractVaultWithdrawExists
+open Percolator.Verify.AbstractVaultWithdrawCpi Percolator.Verify.AbstractVaultWithdrawFinal
+open Percolator.Verify.AbstractVaultWithdrawFull Percolator.Verify.AbstractVaultOpenCore
 open Percolator.Verify.AbstractVaultOpenTrailBase Percolator.Verify.AbstractVaultOpenCpi
 open Percolator.Verify.AbstractVaultOpenCompose Percolator.Verify.AbstractVaultOpenTrailGeom
 open Percolator.Verify.AbstractVaultOpenTrailAccess Percolator.Verify.AbstractVaultOpenTrailReloc
@@ -170,7 +170,7 @@ theorem vault_withdraw_open_lp_dispatch_general {nAccounts : UInt64} (input : Pt
       calleeLinkedProgramCpiHandler (accKey s a.percProg) (coreDispatchAtSlot s.slot) fallback)
     (budget : s.txDataAllocated ≤ MAX_TX_DATA_ALLOC) (opcode : s.readU8 ix.ptr = 3) :
     ∃ v, PercolatorVault.dispatch input s = .ok () v ∧ 1 ≤ mkts.length ∧
-      WithdrawPostFull a ix s v (fun x => Wall a x ∨ TypedVaultWithdrawCpi.CpiFoot s (WViews a mkts) x) :=
+      WithdrawPostFull a ix s v (fun x => Wall a x ∨ AbstractVaultWithdrawCpi.CpiFoot s (WViews a mkts) x) :=
   vault_withdraw_open_lp_of_core_op7 input a mkts ix progId s hOpen safe hdr room align layT nh fh
     h qh BH PH (fun hp => stable_core_op7_of_general (general hp) fallback handler budget) opcode
 

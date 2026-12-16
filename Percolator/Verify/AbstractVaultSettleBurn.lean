@@ -18,7 +18,7 @@ namespace Percolator.Verify.AbstractVaultSettleBurn
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec Percolator Percolator.PercolatorVault
 open LeanSVM.AccountView (dataPtr keyPtr ownerPtr nextCursor)
 open Percolator.Verify.TypedShareLedgerVaultWithdraw Percolator.Verify.TypedShareLedgerVaultWithdrawCommit
-open Percolator.Verify.TypedVaultWithdrawExists (Accs hwB2 hwCpi Plain PlainM)
+open Percolator.Verify.AbstractVaultWithdrawExists (Accs hwB2 hwCpi Plain PlainM)
 open Percolator.Verify.AbstractVaultSettleStage
 
 /-- Live pro-rata value of `pend` shares: `floor(pend * cap / totSh)` as a `u64`, `0` on a zero-capital vault. -/
@@ -164,7 +164,7 @@ theorem settle_b2_extra {a : Accs} {current burn payout mk nm : UInt64} {s t : S
       Plain s u ∧ hwCpi a payout mk nm u = .ok () t := by
   unfold hwB2 at run
   obtain ⟨_, u, hApp, hcpi⟩ := (bind_ok_iff ..).mp run
-  have hpl := Percolator.Verify.TypedVaultWithdrawExists.app_pl a.receipt a.owner (current - burn) burn s () u
+  have hpl := Percolator.Verify.AbstractVaultWithdrawExists.app_pl a.receipt a.owner (current - burn) burn s () u
     room hApp
   have hfr := withdraw_receipt_frame_shared rspan ospan disjoint room hi hApp
   have eff := vault_receipt_burn_effect rspan ospan disjoint room hi covered queued hApp

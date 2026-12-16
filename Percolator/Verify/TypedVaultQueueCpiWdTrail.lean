@@ -175,17 +175,17 @@ theorem trailPath_of_mem_above {s t : SvmState} {mk : AccountView} {trails : Lis
       exact .step hw hCurT ih
 
 theorem wd_pos_payout_priv
-    {a : Percolator.Verify.TypedVaultWithdrawExists.Accs} {payout mk nm : UInt64}
+    {a : Percolator.Verify.AbstractVaultWithdrawExists.Accs} {payout mk nm : UInt64}
     {s t : SvmState} (positive : payout > 0)
     (room : 56 ≤ s.stackSp.toNat) (hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
-    (run : Percolator.Verify.TypedVaultWithdrawExists.hwCpi a payout mk nm s = .ok () t) :
+    (run : Percolator.Verify.AbstractVaultWithdrawExists.hwCpi a payout mk nm s = .ok () t) :
     ∃ (accs : Ptr) (bump : UInt8) (u : SvmState),
       MemStackOr s u (fun _ => False) ∧ MathSpecs.StackStep s u 56 ∧
       ([0, 8, 16, 24, 32, 40, 48] : List UInt64).map (fun k => u.readU64 (accs + k)) =
         [a.dex, a.vaultPfl, a.vaultAuthPda, a.destTok, a.mint, a.dexVault, a.tokProg] ∧
       cpiVaultTransfer7 a.percProg accs IxOp.withdrawCollateral payout a.vault.keyPtr bump 1 mk nm u =
         .ok () t ∧ PrivCfg s u := by
-  unfold Percolator.Verify.TypedVaultWithdrawExists.hwCpi at run
+  unfold Percolator.Verify.AbstractVaultWithdrawExists.hwCpi at run
   simp only [positive, ite_true] at run
   svm_symexec run
   obtain ⟨_, after, transfer, gate⟩ := (bind_ok_iff ..).mp run

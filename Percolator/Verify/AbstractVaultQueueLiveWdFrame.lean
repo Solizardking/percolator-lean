@@ -16,7 +16,7 @@ open AbstractVaultDeposit TypedVaultQueueNiWithdrawAux
 `withdrawFootprint` containment, and `totalShares` readback across `hwNav → hwB1 → hwB2`. -/
 
 theorem wd_slot0_240_and_tot {progId : Pubkey} {c : Chain} {metas : List TxAccMeta}
-    {sg : List Pubkey} {ix : ByteArray} {a : Percolator.Verify.TypedVaultWithdrawExists.Accs}
+    {sg : List Pubkey} {ix : ByteArray} {a : Percolator.Verify.AbstractVaultWithdrawExists.Accs}
     {cnt : UInt64} {slice : LeanSVM.ByteSlice} {b : TxSlotBundle c metas sg ix progId 11}
     {aligned uB1 uB2 : SvmState} {ixMin : Nat}
     (pb : WdPreBundle a cnt slice b ixMin)
@@ -208,7 +208,7 @@ theorem wd_ix_ge_3 {progId : Pubkey} {c : Chain} {metas : List TxAccMeta} {sg : 
 
 /-- Slot 5 `capital + totalLockedMm < 2^64` is preserved across `pvApplyWithdrawReceipt`. -/
 theorem wd_cap_noWrap {progId : Pubkey} {c : Chain} {metas : List TxAccMeta}
-    {sg : List Pubkey} {ix : ByteArray} {a : Percolator.Verify.TypedVaultWithdrawExists.Accs}
+    {sg : List Pubkey} {ix : ByteArray} {a : Percolator.Verify.AbstractVaultWithdrawExists.Accs}
     {cnt : UInt64} {slice : LeanSVM.ByteSlice} {b : TxSlotBundle c metas sg ix progId 11}
     {aligned uB1 u : SvmState} {rem burn cap : UInt64}
     (pb : WdPreBundle a cnt slice b) (hAlB3 : MemStackOr b.sPre aligned (BelowSlot3 b))

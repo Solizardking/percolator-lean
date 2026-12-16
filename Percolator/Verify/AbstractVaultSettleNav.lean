@@ -16,7 +16,7 @@ namespace Percolator.Verify.AbstractVaultSettleNav
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec Percolator Percolator.PercolatorVault
 open LeanSVM.AccountView (dataPtr keyPtr ownerPtr nextCursor)
 open Percolator.Verify.TypedShareLedgerVault Percolator.Verify.TypedShareLedgerVaultDeposit
-open Percolator.Verify.TypedVaultWithdrawExists (Accs Plain)
+open Percolator.Verify.AbstractVaultWithdrawExists (Accs Plain)
 open Percolator.Verify.AbstractVaultSettleStage
 
 private theorem count_pfl_len {data n count : Ptr} {pfl : AccountView} {s t : SvmState}

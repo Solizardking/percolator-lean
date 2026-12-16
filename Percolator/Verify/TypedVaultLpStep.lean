@@ -119,7 +119,7 @@ inductive VaultLpStep (cfg : VaultLpConfig) (otherRecKey lpOwner : Pubkey) :
         (commitTx (commitTx c pvMetas pvSigners tPv) coreMetas coreSigners postCore)
   | vaultWithdrawCpi {c : AccountDb}
       (pvMetas : List TxAccMeta) (pvSigners : List Pubkey) (pvIx : ByteArray)
-      (a : TypedVaultWithdrawExists.Accs) (payout mk nm : UInt64) (uB2 tPv : SvmState)
+      (a : AbstractVaultWithdrawExists.Accs) (payout mk nm : UInt64) (uB2 tPv : SvmState)
       (bPv : TxSlotBundle c pvMetas pvSigners pvIx cfg.vaultProgId 11)
       (hIx : 0 < pvIx.size) (hOp : byteArrayRead pvIx 0 = 3)
       (hPvK0 : bPv.key 0 = cfg.vaultKey) (hPvK5 : bPv.key 5 = cfg.lpPflKey)
@@ -135,7 +135,7 @@ inductive VaultLpStep (cfg : VaultLpConfig) (otherRecKey lpOwner : Pubkey) :
       (hTrailMk : 0 < nm → mk = accPtr ACC_MEM_LO (txAccSpecs c pvMetas pvSigners) 11)
       (hPre : pvWithdrawPreCpi ACC_MEM_LO (vaultLinkedPre cfg c pvMetas pvSigners pvIx) =
         .ok (a, payout, mk, nm) uB2)
-      (hCpiRun : TypedVaultWithdrawExists.hwCpi a payout mk nm uB2 = .ok () tPv) :
+      (hCpiRun : AbstractVaultWithdrawExists.hwCpi a payout mk nm uB2 = .ok () tPv) :
       VaultLpStep cfg otherRecKey lpOwner .capitalFlow c (commitTx c pvMetas pvSigners tPv)
   | vaultTakeoverCpi {c : AccountDb}
       (pvMetas : List TxAccMeta) (pvSigners : List Pubkey) (pvIx : ByteArray) (tPv : SvmState)

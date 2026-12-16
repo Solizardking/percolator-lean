@@ -147,7 +147,7 @@ theorem wd_cpi_stage_full
     rfl
   rw [hreq] at run
   iterate 7
-    rw [Percolator.Verify.TypedVaultWithdrawCpi.bind_loadU64_eq] at run
+    rw [Percolator.Verify.AbstractVaultWithdrawCpi.bind_loadU64_eq] at run
   obtain ⟨buf, s1, alloc, run⟩ := (bind_ok_iff ..).mp run
   obtain ⟨_, s2, w2, run⟩ := (bind_ok_iff ..).mp run
   obtain ⟨_, s3, w3, run⟩ := (bind_ok_iff ..).mp run

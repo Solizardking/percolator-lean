@@ -15,7 +15,7 @@ open Percolator.Verify.TypedVaultQueueNiSteps Percolator.Verify.TypedVaultQueueN
 
 private theorem withdrawBundle {vaultProgId : Pubkey} {c : Chain} {metas : List TxAccMeta}
     {sg : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
-    {a : Percolator.Verify.TypedVaultWithdrawExists.Accs}
+    {a : Percolator.Verify.AbstractVaultWithdrawExists.Accs}
     (bounds : AgaveTxBounds c metas sg ix)
     (entry : WithdrawEntry ACC_MEM_LO (serializeTxWithCpi c metas sg ix vaultProgId hCpi) a) :
     ∃ b : TxSlotBundle c metas sg ix vaultProgId 11, (∀ i, b.nonDup i = true) ∧
@@ -38,20 +38,20 @@ private theorem withdrawBundle {vaultProgId : Pubkey} {c : Chain} {metas : List 
         exact Nat.lt_of_lt_of_le hk b0.hLen) hMk
 
 private theorem withdraw_nav_stack_facts
-    {a : Percolator.Verify.TypedVaultWithdrawExists.Accs} {n slot : UInt64}
+    {a : Percolator.Verify.AbstractVaultWithdrawExists.Accs} {n slot : UInt64}
     {ix : LeanSVM.ByteSlice} {s t : SvmState}
     (enough : 11 ≤ n.toNat) (bound : n.toNat ≤ 255)
     (room : 2296 ≤ s.stackSp.toNat) (hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
-    (run : Percolator.Verify.TypedVaultWithdrawExists.hwNav a n ix slot s = .ok () t) :
+    (run : Percolator.Verify.AbstractVaultWithdrawExists.hwNav a n ix slot s = .ok () t) :
     ∃ (mkt ctx cap nav nm : UInt64) (u v aligned : SvmState),
       MemStackOr s u (inSpan (a.vault.dataPtr + PvOff.totalPendingShares) 8) ∧
       MemStackOr s aligned (inSpan (a.vault.dataPtr + PvOff.totalPendingShares) 8) ∧
       192 ≤ u.stackSp.toNat ∧ u.stackSp.toNat ≤ STACK_MEM_HI.toNat ∧
       loadFreshPvNav a.vault.dataPtr a.vaultPfl a.percProg ctx slot 0 u = .ok (cap, nav) v ∧
       MathSpecs.StackStep s aligned 2296 ∧ aligned.cpiHandler = s.cpiHandler ∧
-      Percolator.Verify.TypedVaultWithdrawExists.hwB1 a ix slot cap mkt nm aligned = .ok () t := by
-  unfold Percolator.Verify.TypedVaultWithdrawExists.hwNav
-    Percolator.Verify.TypedVaultWithdrawExists.hwN2 at run
+      Percolator.Verify.AbstractVaultWithdrawExists.hwB1 a ix slot cap mkt nm aligned = .ok () t := by
+  unfold Percolator.Verify.AbstractVaultWithdrawExists.hwNav
+    Percolator.Verify.AbstractVaultWithdrawExists.hwN2 at run
   svm_symexec +split run
   all_goals
     obtain ⟨⟨cap, nav⟩, v, navRun, tail⟩ := (bind_ok_iff ..).mp run
@@ -105,7 +105,7 @@ theorem vault_withdraw_dispatch_ratio_mono {vaultProgId : Pubkey} {c : Chain}
     (run : PercolatorVault.dispatch ACC_MEM_LO
       (serializeTxWithCpi c metas sg ix vaultProgId hCpi) = .ok () post) :
     ∃ (b : TxSlotBundle c metas sg ix vaultProgId 11)
-      (a : Percolator.Verify.TypedVaultWithdrawExists.Accs)
+      (a : Percolator.Verify.AbstractVaultWithdrawExists.Accs)
       (burn payout mk nm : UInt64) (uB2 : SvmState),
       let s0 := serializeTxWithCpi c metas sg ix vaultProgId hCpi
       (∀ i, b.nonDup i = true) ∧ WritableSlot b 0 ∧
@@ -115,7 +115,7 @@ theorem vault_withdraw_dispatch_ratio_mono {vaultProgId : Pubkey} {c : Chain}
       DEAD_PV_SHARES.toNat ≤ (s0.readU64 (b.dataPtr 0 + PvOff.totalShares)).toNat - burn.toNat ∧
       payout.toNat ≤ burn.toNat * vaultNavNat s0 (b.slotPtr 5) /
         (s0.readU64 (b.dataPtr 0 + PvOff.totalShares)).toNat ∧
-      Percolator.Verify.TypedVaultWithdrawExists.hwCpi a payout mk nm uB2 = .ok () post ∧
+      Percolator.Verify.AbstractVaultWithdrawExists.hwCpi a payout mk nm uB2 = .ok () post ∧
       uB2.readU64 (b.dataPtr 0 + PvOff.totalShares) =
         s0.readU64 (b.dataPtr 0 + PvOff.totalShares) - burn ∧
       vaultNavNat uB2 (b.slotPtr 5) = vaultNavNat s0 (b.slotPtr 5) ∧

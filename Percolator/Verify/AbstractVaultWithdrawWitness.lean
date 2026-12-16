@@ -7,7 +7,7 @@ import Percolator.Verify.AbstractVaultOpenDispatch
 namespace Percolator.Verify.AbstractVaultWithdrawWitness
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.WireAuto LeanSVM.Verify.WireAuto.CpiBufAuto
 open LeanSVM.Verify.MathSpecs Percolator Percolator.PercolatorVault
-open Percolator.Verify.TypedVaultWithdrawExists Percolator.Verify.TypedVaultWithdrawFull
+open Percolator.Verify.AbstractVaultWithdrawExists Percolator.Verify.AbstractVaultWithdrawFull
 open Percolator.Verify.TypedVaultSpotAlignedSufficiency Percolator.Verify.AbstractVaultOpenDispatch
 open Percolator.Verify.TypedVaultAmmRewards (pvAmmSlotPtr)
 
@@ -219,9 +219,9 @@ theorem withdrawSafety_open_one_market_witness :
 
 end Percolator.Verify.AbstractVaultWithdrawWitness
 
-namespace Percolator.Verify.TypedVaultWithdrawFull
+namespace Percolator.Verify.AbstractVaultWithdrawFull
 export Percolator.Verify.AbstractVaultWithdrawWitness (withdrawSafety_open_one_market_witness)
-end Percolator.Verify.TypedVaultWithdrawFull
+end Percolator.Verify.AbstractVaultWithdrawFull
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do

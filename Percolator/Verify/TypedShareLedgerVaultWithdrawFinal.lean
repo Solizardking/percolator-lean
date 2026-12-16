@@ -195,7 +195,7 @@ private theorem withdraw_default_rejects_portfolio {mem : Ptr → UInt8} {inv : 
 theorem withdraw_payment_effects {progId : Pubkey} {c : Chain}
     {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
     {u t : SvmState}
-    {a : Percolator.Verify.TypedVaultWithdrawExists.Accs} {payout mk nm : UInt64}
+    {a : Percolator.Verify.AbstractVaultWithdrawExists.Accs} {payout mk nm : UInt64}
     {trails : List AccountView}
     (b : TxSlotBundle c metas signers ix progId 11)
     (nd : ∀ i, b.nonDup i = true)
@@ -216,7 +216,7 @@ theorem withdraw_payment_effects {progId : Pubkey} {c : Chain}
     (env : CpiAgaveTxStrict progId (txSlotLayout c metas signers ix progId hCpi b.hB) hCpi)
     (frame : MemStackOr b.sPre u (withdrawFootprint b))
     (positive : payout > 0)
-    (run : Percolator.Verify.TypedVaultWithdrawExists.hwCpi a payout mk nm u = .ok () t) :
+    (run : Percolator.Verify.AbstractVaultWithdrawExists.hwCpi a payout mk nm u = .ok () t) :
     (∀ {vault : Pubkey} {keys : List Pubkey} {dead : Nat},
       VaultShareLedgerInv progId vault keys dead (commitTx c metas signers u) →
       VaultShareLedgerInv progId vault keys dead (commitTx c metas signers t)) ∧
@@ -445,7 +445,7 @@ theorem withdraw_payment_effects {progId : Pubkey} {c : Chain}
 theorem withdraw_payment_preserves_shared {progId vault : Pubkey} {c : Chain}
     {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
     {keys : List Pubkey} {dead : Nat} {u t : SvmState}
-    {a : Percolator.Verify.TypedVaultWithdrawExists.Accs} {payout mk nm : UInt64}
+    {a : Percolator.Verify.AbstractVaultWithdrawExists.Accs} {payout mk nm : UInt64}
     {trails : List AccountView}
     (b : TxSlotBundle c metas signers ix progId 11)
     (nd : ∀ i, b.nonDup i = true)
@@ -467,7 +467,7 @@ theorem withdraw_payment_preserves_shared {progId vault : Pubkey} {c : Chain}
     (ledger : VaultShareLedgerInv progId vault keys dead (commitTx c metas signers u))
     (frame : MemStackOr b.sPre u (withdrawFootprint b))
     (positive : payout > 0)
-    (run : Percolator.Verify.TypedVaultWithdrawExists.hwCpi a payout mk nm u = .ok () t) :
+    (run : Percolator.Verify.AbstractVaultWithdrawExists.hwCpi a payout mk nm u = .ok () t) :
     ∃ keys', VaultShareLedgerInv progId vault keys' dead (commitTx c metas signers t) :=
   ⟨keys, (withdraw_payment_effects b nd bindings handler unlinked room hi trailing trailLength trailPath
     trailSlots entryLengths pflSize env frame positive run).1 ledger⟩
@@ -476,7 +476,7 @@ theorem withdraw_payment_preserves_shared {progId vault : Pubkey} {c : Chain}
 theorem withdraw_pos_payout_preserves {progId vault : Pubkey} {c : Chain}
     {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
     {keys : List Pubkey} {dead burn : Nat} {u t : SvmState}
-    {a : Percolator.Verify.TypedVaultWithdrawExists.Accs} {payout mk nm : UInt64}
+    {a : Percolator.Verify.AbstractVaultWithdrawExists.Accs} {payout mk nm : UInt64}
     {trails : List AccountView}
     (b : TxSlotBundle c metas signers ix progId 11)
     (nd : ∀ i, b.nonDup i = true)
@@ -499,7 +499,7 @@ theorem withdraw_pos_payout_preserves {progId vault : Pubkey} {c : Chain}
     (fields : WithdrawLedgerFields b burn u)
     (frame : MemStackOr b.sPre u (withdrawFootprint b))
     (positive : payout > 0)
-    (run : Percolator.Verify.TypedVaultWithdrawExists.hwCpi a payout mk nm u = .ok () t) :
+    (run : Percolator.Verify.AbstractVaultWithdrawExists.hwCpi a payout mk nm u = .ok () t) :
     ∃ keys', VaultShareLedgerInv progId vault keys' dead (commitTx c metas signers t) := by
   obtain ⟨keys', ledger⟩ := withdraw_bookkeeping_preserves b nd inv fields frame
   exact withdraw_payment_preserves_shared b nd bindings handler unlinked room hi trailing

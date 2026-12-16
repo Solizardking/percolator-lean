@@ -45,10 +45,10 @@ theorem accPtr_le_of_le {s : SvmState} {input : Ptr} {accs : List SerializedAccS
   have := accOffsetNat_mono (accs := accs) hij (Nat.le_of_lt hj)
   omega
 
-theorem hwCpi_pos_split {a : TypedVaultWithdrawExists.Accs} {payout mk nm : UInt64}
+theorem hwCpi_pos_split {a : AbstractVaultWithdrawExists.Accs} {payout mk nm : UInt64}
     {s t : SvmState} (hPos : payout > 0)
     (hRoom : 56 ≤ s.stackSp.toNat) (hHi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
-    (hRun : TypedVaultWithdrawExists.hwCpi a payout mk nm s = .ok () t) :
+    (hRun : AbstractVaultWithdrawExists.hwCpi a payout mk nm s = .ok () t) :
     ∃ (accs : Ptr) (bump : UInt8) (u : SvmState),
       MemStackOr s u (fun _ => False) ∧ MathSpecs.StackStep s u 56 ∧
       ([0, 8, 16, 24, 32, 40, 48] : List UInt64).map (fun k => u.readU64 (accs + k)) =
@@ -57,12 +57,12 @@ theorem hwCpi_pos_split {a : TypedVaultWithdrawExists.Accs} {payout mk nm : UInt
       cpiVaultTransfer7 a.percProg accs IxOp.withdrawCollateral payout a.vault.keyPtr bump 1 mk nm u =
         .ok () t ∧
       pvRequireExitGate (AccountView.dataPtr a.vaultPfl) payout t = .ok () t := by
-  unfold TypedVaultWithdrawExists.hwCpi at hRun
+  unfold AbstractVaultWithdrawExists.hwCpi at hRun
   simp only [hPos, ite_true] at hRun
   svm_symexec hRun
   obtain ⟨_, after, transfer, gate⟩ := (bind_ok_iff ..).mp hRun
   obtain rfl := vault_withdraw_exit_gate_state gate
-  unfold TypedVaultWithdrawExists.hwGate at gate
+  unfold AbstractVaultWithdrawExists.hwGate at gate
   refine ⟨_, _, _, ?_, hstack, ?_, ?_, transfer, gate⟩
   · svm_frame_close
   · simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true]

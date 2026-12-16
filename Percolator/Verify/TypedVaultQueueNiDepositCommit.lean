@@ -155,8 +155,8 @@ def VaultDepositCommitSpec (vaultProgId percProgId vault vaultPfl : Pubkey) (c :
         PortfolioHeaderGeometry u.mem (L.call.inv u) T.pfl (accKey table T.perc)) ∧
     DepositNavGeometry T sPost mkts ∧ NavScanInputs s0 T.vault.dataPtr T.pfl T.perc mkts T.slot ∧
     MathSpecs.StackRoom s0 216 ∧ MathSpecs.StackRoom post 216 ∧
-    Percolator.Verify.TypedVaultWithdrawFull.TrailCursors
-      (Percolator.Verify.TypedVaultWithdrawFull.trailStartOf mkts) mkts s0 ∧
+    Percolator.Verify.AbstractVaultWithdrawFull.TrailCursors
+      (Percolator.Verify.AbstractVaultWithdrawFull.trailStartOf mkts) mkts s0 ∧
     T.nav.toNat = vaultNavNat s0 T.pfl ∧
     T.nav.toNat + (s0.readU64 (T.ix.ptr + 1)).toNat < 2 ^ 64
 

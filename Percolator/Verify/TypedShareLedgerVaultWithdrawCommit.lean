@@ -37,7 +37,7 @@ theorem vault_compiled_withdraw_preserves_of_success {progId vault : Pubkey} {c 
 /-- A successful checked prefix identifies eleven distinct serialized account slots. -/
 theorem withdraw_entry_bundle {progId : Pubkey} {c : Chain}
     {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
-    {a : Percolator.Verify.TypedVaultWithdrawExists.Accs} {ixMin : UInt64}
+    {a : Percolator.Verify.AbstractVaultWithdrawExists.Accs} {ixMin : UInt64}
     (bounds : AgaveTxBounds c metas signers ix)
     (entry : WithdrawEntry ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId hCpi) a ixMin) :
     ∃ b : TxSlotBundle c metas signers ix progId 11,
@@ -289,13 +289,13 @@ private theorem write64_linked (s : SvmState) (p value : UInt64) :
 
 /-- Shared arithmetic and queue validation including runtime CPI configuration. -/
 theorem withdraw_b1_execution_config_core
-    {a : Percolator.Verify.TypedVaultWithdrawExists.Accs} {ix : LeanSVM.ByteSlice}
+    {a : Percolator.Verify.AbstractVaultWithdrawExists.Accs} {ix : LeanSVM.ByteSlice}
     {slot cap mk nm : UInt64} {s t : SvmState}
     (vspan : SpanValid a.vault.dataPtr PvOff.size)
     (rspan : SpanValid a.receipt.dataPtr PvRecOff.size)
     (disjoint : spansDisjoint a.vault.dataPtr PvOff.size a.receipt.dataPtr PvRecOff.size)
     (room : 32 ≤ s.stackSp.toNat) (hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
-    (run : Percolator.Verify.TypedVaultWithdrawExists.hwB1 a ix slot cap mk nm s = .ok () t) :
+    (run : Percolator.Verify.AbstractVaultWithdrawExists.hwB1 a ix slot cap mk nm s = .ok () t) :
     ∃ (payout : UInt64) (u : SvmState),
       MemStackOr s u (fun x => inSpan (a.vault.dataPtr + PvOff.totalShares) 8 x ∨
         inSpan (a.receipt.dataPtr + PvRecOff.cumShareSlots) 16 x) ∧
@@ -304,7 +304,7 @@ theorem withdraw_b1_execution_config_core
       s.readU64 (ix.ptr + 1) ≤ s.readU64 (a.vault.dataPtr + PvOff.totalShares) ∧
       u.readU64 (a.vault.dataPtr + PvOff.totalShares) =
         s.readU64 (a.vault.dataPtr + PvOff.totalShares) - s.readU64 (ix.ptr + 1) ∧
-      Percolator.Verify.TypedVaultWithdrawExists.hwB2 a (s.readU64 (ix.ptr + 1))
+      Percolator.Verify.AbstractVaultWithdrawExists.hwB2 a (s.readU64 (ix.ptr + 1))
         (s.readU64 (a.receipt.dataPtr + PvRecOff.shares)) payout mk nm u = .ok () t ∧
       u.cpiHandler = s.cpiHandler ∧ u.linkedCalleeProgs = s.linkedCalleeProgs := by
   have mulCfg {x y d q : UInt64} {s1 s2 : SvmState} (r : Math.mulDiv64 x y d s1 = .ok q s2) :
@@ -312,8 +312,8 @@ theorem withdraw_b1_execution_config_core
     rcases MathSpecs.mulDiv64_state_eq x y d q s1 s2 r with rfl | rfl
     · exact ⟨rfl, rfl⟩
     · exact ⟨rfl, rfl⟩
-  unfold Percolator.Verify.TypedVaultWithdrawExists.hwB1
-    Percolator.Verify.TypedVaultWithdrawExists.hwB1b pvQueuedPayout pvExitCapLimit accruePvReceipt at run
+  unfold Percolator.Verify.AbstractVaultWithdrawExists.hwB1
+    Percolator.Verify.AbstractVaultWithdrawExists.hwB1b pvQueuedPayout pvExitCapLimit accruePvReceipt at run
   svm_symexec +split run
   all_goals
     refine ⟨_, _, ?_, ?_, ?_, ?_, ?_, run, ?_⟩
@@ -330,13 +330,13 @@ theorem withdraw_b1_execution_config_core
 
 /-- Successful arithmetic and queue validation expose the receipt mutation and payout continuation. -/
 theorem withdraw_b1_execution
-    {a : Percolator.Verify.TypedVaultWithdrawExists.Accs} {ix : LeanSVM.ByteSlice}
+    {a : Percolator.Verify.AbstractVaultWithdrawExists.Accs} {ix : LeanSVM.ByteSlice}
     {slot cap mk nm : UInt64} {s t : SvmState}
     (vspan : SpanValid a.vault.dataPtr PvOff.size)
     (rspan : SpanValid a.receipt.dataPtr PvRecOff.size)
     (disjoint : spansDisjoint a.vault.dataPtr PvOff.size a.receipt.dataPtr PvRecOff.size)
     (room : 32 ≤ s.stackSp.toNat) (hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
-    (run : Percolator.Verify.TypedVaultWithdrawExists.hwB1 a ix slot cap mk nm s = .ok () t) :
+    (run : Percolator.Verify.AbstractVaultWithdrawExists.hwB1 a ix slot cap mk nm s = .ok () t) :
     ∃ (payout : UInt64) (u : SvmState),
       MemStackOr s u (fun x => inSpan (a.vault.dataPtr + PvOff.totalShares) 8 x ∨
         inSpan (a.receipt.dataPtr + PvRecOff.cumShareSlots) 16 x) ∧
@@ -345,7 +345,7 @@ theorem withdraw_b1_execution
       s.readU64 (ix.ptr + 1) ≤ s.readU64 (a.vault.dataPtr + PvOff.totalShares) ∧
       u.readU64 (a.vault.dataPtr + PvOff.totalShares) =
         s.readU64 (a.vault.dataPtr + PvOff.totalShares) - s.readU64 (ix.ptr + 1) ∧
-      Percolator.Verify.TypedVaultWithdrawExists.hwB2 a (s.readU64 (ix.ptr + 1))
+      Percolator.Verify.AbstractVaultWithdrawExists.hwB2 a (s.readU64 (ix.ptr + 1))
         (s.readU64 (a.receipt.dataPtr + PvRecOff.shares)) payout mk nm u = .ok () t := by
   obtain ⟨payout, u, h1, h2, h3, h4, h5, h6, _, _⟩ :=
     withdraw_b1_execution_config_core vspan rspan disjoint room hi run
@@ -426,26 +426,26 @@ theorem withdraw_bookkeeping_preserves {progId vault : Pubkey} {c : Chain}
 theorem withdraw_zero_payout_preserves {progId vault : Pubkey} {c : Chain}
     {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
     {keys : List Pubkey} {dead burn : Nat} {s t : SvmState}
-    {a : Percolator.Verify.TypedVaultWithdrawExists.Accs} {mk nm : UInt64}
+    {a : Percolator.Verify.AbstractVaultWithdrawExists.Accs} {mk nm : UInt64}
     (b : TxSlotBundle c metas signers ix progId 11)
     (nd : ∀ i, b.nonDup i = true)
     (inv : VaultShareLedgerInv progId vault keys dead c)
     (fields : WithdrawLedgerFields b burn s)
     (frame : MemStackOr b.sPre s (withdrawFootprint b))
-    (run : Percolator.Verify.TypedVaultWithdrawExists.hwCpi a 0 mk nm s = .ok () t) :
+    (run : Percolator.Verify.AbstractVaultWithdrawExists.hwCpi a 0 mk nm s = .ok () t) :
     ∃ keys', VaultShareLedgerInv progId vault keys' dead (commitTx c metas signers t) := by
   obtain rfl := vault_withdraw_zero_cpi_state run
   exact withdraw_bookkeeping_preserves b nd inv fields frame
 
 /-- Shared receipt bookkeeping including runtime CPI configuration. -/
 theorem withdraw_b2_execution_config_core
-    {a : Percolator.Verify.TypedVaultWithdrawExists.Accs} {current burn payout mk nm : UInt64}
+    {a : Percolator.Verify.AbstractVaultWithdrawExists.Accs} {current burn payout mk nm : UInt64}
     {s t : SvmState} (rspan : SpanValid a.receipt 240) (ospan : SpanValid a.owner 88)
     (disjoint : spansDisjoint a.receipt 240 a.owner 88)
     (room : 8 ≤ s.stackSp.toNat) (hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
     (covered : burn ≤ current)
     (queued : s.readU64 (a.receipt.dataPtr + PvRecOff.pendingWithdrawShares) ≤ current)
-    (run : Percolator.Verify.TypedVaultWithdrawExists.hwB2 a burn current payout mk nm s = .ok () t) :
+    (run : Percolator.Verify.AbstractVaultWithdrawExists.hwB2 a burn current payout mk nm s = .ok () t) :
     ∃ u : SvmState,
       MemStackOr s u (fun x => inSpan a.receipt.dataPtr PvRecOff.size x ∨
         inSpan (a.receipt + ABI.accLamportsOffset) 8 x ∨
@@ -459,12 +459,12 @@ theorem withdraw_b2_execution_config_core
         s.readU32 (a.receipt.dataPtr + PvRecOff.magic) ∧
         readPubkey u (a.receipt.dataPtr + PvRecOff.vault) =
           readPubkey s (a.receipt.dataPtr + PvRecOff.vault)) ∧
-      Percolator.Verify.TypedVaultWithdrawExists.hwCpi a payout mk nm u = .ok () t ∧
+      Percolator.Verify.AbstractVaultWithdrawExists.hwCpi a payout mk nm u = .ok () t ∧
       u.cpiHandler = s.cpiHandler ∧ u.linkedCalleeProgs = s.linkedCalleeProgs := by
-  unfold Percolator.Verify.TypedVaultWithdrawExists.hwB2 at run
+  unfold Percolator.Verify.AbstractVaultWithdrawExists.hwB2 at run
   obtain ⟨_, u, applyRun, tail⟩ := (bind_ok_iff ..).mp run
   have frame := withdraw_receipt_frame_shared rspan ospan disjoint room hi applyRun
-  have step := (Percolator.Verify.TypedVaultWithdrawExists.app_pl
+  have step := (Percolator.Verify.AbstractVaultWithdrawExists.app_pl
     a.receipt a.owner (current - burn) burn s () u room applyRun).2
   obtain ⟨shares, pending, closed, retained⟩ :=
     vault_receipt_burn_effect rspan ospan disjoint room hi covered queued applyRun
@@ -495,20 +495,20 @@ theorem withdraw_b2_execution_config_core
       change _ + 8 ≤ _ ∧ _ < _ + 8 + 32 at hit
       change _ + 72 ≤ _ ∧ _ < _ + 72 + 64 at write
       omega)
-  · have plain := (Percolator.Verify.TypedVaultWithdrawExists.app_pl
+  · have plain := (Percolator.Verify.AbstractVaultWithdrawExists.app_pl
         a.receipt a.owner (current - burn) burn s () u room applyRun).1
     obtain ⟨_, _, rfl⟩ := plain
     exact ⟨rfl, rfl⟩
 
 /-- Receipt bookkeeping exposes the optional payout and its exact burn and pending deltas. -/
 theorem withdraw_b2_execution
-    {a : Percolator.Verify.TypedVaultWithdrawExists.Accs} {current burn payout mk nm : UInt64}
+    {a : Percolator.Verify.AbstractVaultWithdrawExists.Accs} {current burn payout mk nm : UInt64}
     {s t : SvmState} (rspan : SpanValid a.receipt 240) (ospan : SpanValid a.owner 88)
     (disjoint : spansDisjoint a.receipt 240 a.owner 88)
     (room : 8 ≤ s.stackSp.toNat) (hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
     (covered : burn ≤ current)
     (queued : s.readU64 (a.receipt.dataPtr + PvRecOff.pendingWithdrawShares) ≤ current)
-    (run : Percolator.Verify.TypedVaultWithdrawExists.hwB2 a burn current payout mk nm s = .ok () t) :
+    (run : Percolator.Verify.AbstractVaultWithdrawExists.hwB2 a burn current payout mk nm s = .ok () t) :
     ∃ u : SvmState,
       MemStackOr s u (fun x => inSpan a.receipt.dataPtr PvRecOff.size x ∨
         inSpan (a.receipt + ABI.accLamportsOffset) 8 x ∨
@@ -522,17 +522,17 @@ theorem withdraw_b2_execution
         s.readU32 (a.receipt.dataPtr + PvRecOff.magic) ∧
         readPubkey u (a.receipt.dataPtr + PvRecOff.vault) =
           readPubkey s (a.receipt.dataPtr + PvRecOff.vault)) ∧
-      Percolator.Verify.TypedVaultWithdrawExists.hwCpi a payout mk nm u = .ok () t := by
+      Percolator.Verify.AbstractVaultWithdrawExists.hwCpi a payout mk nm u = .ok () t := by
   obtain ⟨u, h1, h2, h3, h4, h5, h6, h7, _, _⟩ :=
     withdraw_b2_execution_config_core rspan ospan disjoint room hi covered queued run
   exact ⟨u, h1, h2, h3, h4, h5, h6, h7⟩
 
 /-- A positive payout prepares seven account pointers, executes its transfer, and checks the exit gate. -/
 theorem withdraw_pos_payout_execution
-    {a : Percolator.Verify.TypedVaultWithdrawExists.Accs} {payout mk nm : UInt64}
+    {a : Percolator.Verify.AbstractVaultWithdrawExists.Accs} {payout mk nm : UInt64}
     {s t : SvmState} (positive : payout > 0)
     (room : 56 ≤ s.stackSp.toNat) (hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
-    (run : Percolator.Verify.TypedVaultWithdrawExists.hwCpi a payout mk nm s = .ok () t) :
+    (run : Percolator.Verify.AbstractVaultWithdrawExists.hwCpi a payout mk nm s = .ok () t) :
     ∃ (accs : Ptr) (bump : UInt8) (u : SvmState),
       MemStackOr s u (fun _ => False) ∧ MathSpecs.StackStep s u 56 ∧
       ([0, 8, 16, 24, 32, 40, 48] : List UInt64).map (fun k => u.readU64 (accs + k)) =
@@ -542,7 +542,7 @@ theorem withdraw_pos_payout_execution
       u.linkedCalleeProgs = s.linkedCalleeProgs := by
   have writeLinked (q : SvmState) (p value : UInt64) :
       (q.writeU64 p value).linkedCalleeProgs = q.linkedCalleeProgs := rfl
-  unfold Percolator.Verify.TypedVaultWithdrawExists.hwCpi at run
+  unfold Percolator.Verify.AbstractVaultWithdrawExists.hwCpi at run
   simp only [positive, ite_true] at run
   svm_symexec run
   obtain ⟨_, after, transfer, gate⟩ := (bind_ok_iff ..).mp run

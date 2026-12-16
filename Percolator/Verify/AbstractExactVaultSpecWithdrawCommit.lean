@@ -203,7 +203,7 @@ theorem burnStage_exact {a : SettleAccs} {slot burn curSh totSh : UInt64} {s t :
   have b2 := hstack.2
   have fS : MemStackOr sA sA₁ (inSpan (dataPtr a.vault + PvOff.totalShares) 8) := by svm_frame_close
   have appF := TypedVaultQueueNiWithdrawAux.applyWithdraw_frame G.rspan G.ospan G.ro (by omega) (by omega) h
-  have appS := (TypedVaultWithdrawExists.app_pl _ _ _ _ _ _ _ (by omega) h).2
+  have appS := (AbstractVaultWithdrawExists.app_pl _ _ _ _ _ _ _ (by omega) h).2
   have c1 := appS.1
   have c2 := appS.2
   have foot : MemStackOr s t (SettleFoot a) :=

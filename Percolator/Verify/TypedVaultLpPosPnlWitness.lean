@@ -16,8 +16,8 @@ open Percolator.Verify.TypedShareLedgerTrace
 open Percolator.Verify.TypedVaultLpNavMath Percolator.Verify.TypedVaultLpReceiptNi
 open Percolator.Verify.TypedVaultLpWithdrawPre Percolator.Verify.TypedVaultLpWithdrawPreProof
 open Percolator.Verify.TypedVaultLpStep Percolator.Verify.TypedVaultLpWitnessFixture
-open Percolator.Verify.TypedVaultWithdrawExists Percolator.Verify.TypedVaultWithdrawCpi
-open Percolator.Verify.TypedVaultWithdrawFinal Percolator.Verify.TypedVaultLpFlatWdBridge
+open Percolator.Verify.AbstractVaultWithdrawExists Percolator.Verify.AbstractVaultWithdrawCpi
+open Percolator.Verify.AbstractVaultWithdrawFinal Percolator.Verify.TypedVaultLpFlatWdBridge
 open Percolator.Verify.TypedVaultLpPosPnlFixture Percolator.Verify.TypedVaultLpPosPnlBridge
 open Percolator.Verify.TypedVaultLpPosPnlContract
 private theorem wdrPosPv_nonDup_all :

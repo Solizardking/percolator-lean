@@ -1,18 +1,18 @@
 import Percolator.Verify.TypedVaultLpFlatCpiCheck
-import Percolator.Verify.TypedVaultWithdrawExists
+import Percolator.Verify.AbstractVaultWithdrawExistsC
 import Percolator.Verify.TypedVaultLpWithdrawPre
 import Percolator.Verify.TypedVaultLpWithdrawPreProof
 import Percolator.Verify.TypedVaultLpDelta
 import LeanSVM.Verify.Hygiene
 
 /-!
-Fast flat-callee runner for `TypedVaultWithdrawExists.hwCpi` (`cpiVaultTransfer7` + `pvRequireExitGate`)
+Fast flat-callee runner for `AbstractVaultWithdrawExists.hwCpi` (`cpiVaultTransfer7` + `pvRequireExitGate`)
 under `.committed`-mode `calleeLinkedProgramCpiHandler` (pass + over-cap rejection, Issue #150).
 -/
 set_option autoImplicit false
 namespace Percolator.Verify.AbstractVaultLpWdFlatRun
 open LeanSVM LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.CpiCommitAuto Percolator Percolator.PercolatorVault
-open Percolator.Verify.TypedVaultWithdrawExists Percolator.Verify.TypedVaultLpWithdrawPre
+open Percolator.Verify.AbstractVaultWithdrawExists Percolator.Verify.TypedVaultLpWithdrawPre
 open Percolator.Verify.TypedVaultLpFlatCpiBridge Percolator.Verify.TypedVaultLpFlatCpiCheck
 local notation:55 m " >>> " k => m >>= fun _ => k
 

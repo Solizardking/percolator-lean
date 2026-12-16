@@ -4,7 +4,7 @@ import LeanSVM.Verify.Hygiene
 /-!
 # Staged split of vault Op 9 `SettleMaturedWithdrawVault` (Issue #198)
 
-`handleSettleMaturedWithdrawVault` is cut at the same points as Op 3 (`TypedVaultWithdrawExists.hwPre`,
+`handleSettleMaturedWithdrawVault` is cut at the same points as Op 3 (`AbstractVaultWithdrawExists.hwPre`,
 `hwNav`, `hwB1`): the account-check prefix up to the clock read (`stPre`), the lockup, maturity and queue
 decrement up to the spot check (`stNav`), and the burn bounds, payout and share burn (`stB1`). After `stB1`
 the handler IS Op 3's `hwB2` (receipt update) followed by `hwCpi` (optional Core CPI and exit gate), so every
@@ -19,7 +19,7 @@ namespace Percolator.Verify.AbstractVaultSettleStage
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec Percolator Percolator.PercolatorVault
 open LeanSVM.AccountView (dataPtr keyPtr ownerPtr nextCursor)
 open Percolator.Verify.TypedShareLedgerVaultWithdraw
-open Percolator.Verify.TypedVaultWithdrawExists (Accs hwB2)
+open Percolator.Verify.AbstractVaultWithdrawExists (Accs hwB2)
 
 /-- Op 9 from the burn bounds to the receipt update: the whole queued request `pend` is burned, the payout
     is the queue-capped live value, then Op 3's `hwB2`. -/

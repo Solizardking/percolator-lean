@@ -21,18 +21,18 @@ open AbstractVaultQueueLiveStagePriv TypedSameSlotPoolVaultWdSteps
 /-- `hwNav` preserves `PrivCfg`, runs `loadFreshPvNav`, checks `11 + nm ≤ n`,
 and provides the `mkt` cursor when `0 < nm`. -/
 
-theorem wd_nav_priv_cap {a : Percolator.Verify.TypedVaultWithdrawExists.Accs} {n slot : UInt64} {ix : LeanSVM.ByteSlice}
+theorem wd_nav_priv_cap {a : AbstractVaultWithdrawExists.Accs} {n slot : UInt64} {ix : LeanSVM.ByteSlice}
     {s t : SvmState} (enough : 11 ≤ n.toNat) (bound : n.toNat ≤ 255) (room : 2296 ≤ s.stackSp.toNat)
     (hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
-    (run : Percolator.Verify.TypedVaultWithdrawExists.hwNav a n ix slot s = .ok () t) : ∃ (mkt ctx cap nav nm : UInt64)
+    (run : AbstractVaultWithdrawExists.hwNav a n ix slot s = .ok () t) : ∃ (mkt ctx cap nav nm : UInt64)
     (u v aligned : SvmState), MemStackOr s u (inSpan (a.vault.dataPtr + PvOff.totalPendingShares) 8) ∧ MemStackOr s
     aligned (inSpan (a.vault.dataPtr + PvOff.totalPendingShares) 8) ∧ 192 ≤ u.stackSp.toNat ∧ u.stackSp.toNat ≤
     STACK_MEM_HI.toNat ∧ loadFreshPvNav a.vault.dataPtr a.vaultPfl a.percProg ctx slot 0 u = .ok (cap, nav) v ∧
     MathSpecs.StackStep s aligned 2296 ∧ 11 + nm.toNat ≤ n.toNat ∧
     (0 < nm → ∃ w, MemStackOr s w (inSpan (a.vault.dataPtr + PvOff.totalPendingShares) 8) ∧ AccountView.nextCursor
-    a.percProg w = .ok mkt w) ∧ PrivCfg s aligned ∧ Percolator.Verify.TypedVaultWithdrawExists.hwB1 a ix slot cap mkt nm
+    a.percProg w = .ok mkt w) ∧ PrivCfg s aligned ∧ AbstractVaultWithdrawExists.hwB1 a ix slot cap mkt nm
     aligned = .ok () t := by
-  unfold Percolator.Verify.TypedVaultWithdrawExists.hwNav Percolator.Verify.TypedVaultWithdrawExists.hwN2 at run
+  unfold Percolator.Verify.AbstractVaultWithdrawExists.hwNav Percolator.Verify.AbstractVaultWithdrawExists.hwN2 at run
   svm_symexec +split run
   all_goals
     obtain ⟨⟨cap, nav⟩, v, navRun, tail⟩ := (bind_ok_iff ..).mp run
@@ -150,12 +150,12 @@ theorem pvQueuedPayout_exact {rData delay burn live slot payout : UInt64} {s t :
 bounds, generic payout bound `payout ≤ burn * cap / tot`, AND exact queued payout equality
 `payout = proratedClaimPayout burn cap tot exitCap pend` whenever `0 < delay.toNat`. -/
 
-theorem wd_b1_exact_queued {a : Percolator.Verify.TypedVaultWithdrawExists.Accs} {ix : LeanSVM.ByteSlice}
+theorem wd_b1_exact_queued {a : Percolator.Verify.AbstractVaultWithdrawExists.Accs} {ix : LeanSVM.ByteSlice}
     {slot cap mk nm : UInt64} {s t : SvmState}
     (vspan : SpanValid a.vault.dataPtr PvOff.size)
     (rspan : SpanValid a.receipt.dataPtr PvRecOff.size)
     (room : 32 ≤ s.stackSp.toNat) (hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
-    (run : Percolator.Verify.TypedVaultWithdrawExists.hwB1 a ix slot cap mk nm s = .ok () t) :
+    (run : Percolator.Verify.AbstractVaultWithdrawExists.hwB1 a ix slot cap mk nm s = .ok () t) :
     ∃ (payout : UInt64) (u : SvmState), let burn := s.readU64 (ix.ptr + 1)
       let cur := s.readU64 (a.receipt.dataPtr + PvRecOff.shares)
       let tot := s.readU64 (a.vault.dataPtr + PvOff.totalShares)
@@ -171,8 +171,8 @@ theorem wd_b1_exact_queued {a : Percolator.Verify.TypedVaultWithdrawExists.Accs}
         burn ≤ pend ∧ s.readU64 (a.receipt.dataPtr + PvRecOff.withdrawUnlockSlot) ≤ slot ∧
         payout.toNat = proratedClaimPayout burn.toNat cap.toNat tot.toNat exitCap.toNat pend.toNat) ∧
       u.readU64 (a.vault.dataPtr + PvOff.totalShares) = tot - burn ∧
-      Percolator.Verify.TypedVaultWithdrawExists.hwB2 a burn cur payout mk nm u = .ok () t := by
-  unfold Percolator.Verify.TypedVaultWithdrawExists.hwB1 at run
+      Percolator.Verify.AbstractVaultWithdrawExists.hwB2 a burn cur payout mk nm u = .ok () t := by
+  unfold Percolator.Verify.AbstractVaultWithdrawExists.hwB1 at run
   svm_symexec run 4
   have hBurnPos : 0 < (s.readU64 (ix.ptr + 1)).toNat := UInt64.lt_iff_toNat_lt.mp hreq.1.1.1
   have hBurnCur : (s.readU64 (ix.ptr + 1)).toNat ≤ (s.readU64 (a.receipt.dataPtr + PvRecOff.shares)).toNat :=
@@ -191,7 +191,7 @@ theorem wd_b1_exact_queued {a : Percolator.Verify.TypedVaultWithdrawExists.Accs}
       SymFrame (fun _ => False) s sL ∧ MathSpecs.StackStep s sL 8 ∧ PrivCfg s sL ∧
       live.toNat = (s.readU64 (ix.ptr + 1)).toNat * cap.toNat /
         (s.readU64 (a.vault.dataPtr + PvOff.totalShares)).toNat ∧
-      Percolator.Verify.TypedVaultWithdrawExists.hwB1b a slot (s.readU64 (ix.ptr + 1))
+      Percolator.Verify.AbstractVaultWithdrawExists.hwB1b a slot (s.readU64 (ix.ptr + 1))
         (s.readU64 (a.receipt.dataPtr + PvRecOff.shares))
         (s.readU64 (a.vault.dataPtr + PvOff.totalShares)) live mk nm sL = .ok () t := by
     by_cases hCap0 : cap = 0
@@ -205,7 +205,7 @@ theorem wd_b1_exact_queued {a : Percolator.Verify.TypedVaultWithdrawExists.Accs}
       have hRm : MathSpecs.StackRoom s 8 := ⟨by omega, hi⟩
       svm_symexec run
       exact ⟨_, _, hframe, hstack.mono (by decide), mulDiv64_priv hmulDiv, hmulDiv_2, run⟩
-  unfold Percolator.Verify.TypedVaultWithdrawExists.hwB1b at hB1b
+  unfold Percolator.Verify.AbstractVaultWithdrawExists.hwB1b at hB1b
   obtain ⟨delay, sD, hDel, hB1b⟩ := (bind_ok_iff ..).mp hB1b
   obtain ⟨hDelEq, hSDEq⟩ := (loadU64_ok_iff ..).mp hDel
   rw [hSDEq] at hB1b

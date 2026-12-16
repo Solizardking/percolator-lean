@@ -29,7 +29,7 @@ open Percolator.Verify.AbstractVaultDustSettleGeom
 open Percolator.Verify.AbstractExactVaultSpecWithdrawCommit Percolator.Verify.AbstractExactVaultSpecWithdrawTail
 open Percolator.Verify.AbstractExactVaultSpecWithdrawPay
 open Percolator.Verify.AbstractVaultWithdrawPricing
-open Percolator.Verify.TypedVaultWithdrawExists (hwB1 hwCpi hwNav)
+open Percolator.Verify.AbstractVaultWithdrawExists (hwB1 hwCpi hwNav)
 open Percolator.Verify.TypedShareLedgerVaultWithdraw (WithdrawEntry)
 
 /-- Vault record after Op 3: `totalShares` burned by `burn`, `totalPendingShares` reduced by the part of

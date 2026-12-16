@@ -35,7 +35,7 @@ private abbrev pre_pk {progId : Pubkey} {c : Chain} {metas : List TxAccMeta}
 
 theorem wd_staged_rights {p : Pool} {c : Chain} {metas : List TxAccMeta}
     {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
-    {a : Percolator.Verify.TypedVaultWithdrawExists.Accs} {burn payout mk nm : UInt64}
+    {a : Percolator.Verify.AbstractVaultWithdrawExists.Accs} {burn payout mk nm : UInt64}
     {u t : SvmState} {b : TxSlotBundle c metas signers ix p.program 11} {minLen : Nat}
     (hk : p.kind = .vault) (st : WdStaged p c metas signers ix hCpi a burn payout mk nm u t b minLen) :
     ∀ r, rights p (commitTx c metas signers u) r +

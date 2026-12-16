@@ -14,14 +14,14 @@ namespace Percolator.Verify.AbstractVaultOpenCompose
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.WireAuto
 open Percolator Percolator.PercolatorVault
-open Percolator.Verify.TypedVaultWithdrawExists Percolator.Verify.TypedVaultWithdrawCpi
-open Percolator.Verify.TypedVaultWithdrawFinal Percolator.Verify.TypedVaultWithdrawFull
+open Percolator.Verify.AbstractVaultWithdrawExists Percolator.Verify.AbstractVaultWithdrawCpi
+open Percolator.Verify.AbstractVaultWithdrawFinal Percolator.Verify.AbstractVaultWithdrawFull
 open Percolator.Verify.AbstractVaultOpenPay
 
 /-- Shared postcondition for delayed vault withdrawal under `StableCoreOp7TrailReadFacts`. -/
 abbrev DelayedWithdrawTrailPost (a : Accs) (mkts : List AccountView) (ix : LeanSVM.ByteSlice)
     (s v : SvmState) : Prop :=
-  WithdrawPostFull a ix s v (fun x => Wall a x ∨ TypedVaultWithdrawCpi.CpiFoot s (WViews a mkts) x) ∧
+  WithdrawPostFull a ix s v (fun x => Wall a x ∨ AbstractVaultWithdrawCpi.CpiFoot s (WViews a mkts) x) ∧
   payoutOfFull a ix s =
     (let live := payoutOf a ix s
      let capLim := UInt64.ofNat (floorMulDiv (s.readU64 (ix.ptr + 1)).toNat
@@ -41,7 +41,7 @@ abbrev DelayedWithdrawTrailPost (a : Accs) (mkts : List AccountView) (ix : LeanS
 /-- Shared postcondition for delayed request-then-withdraw composition. -/
 abbrev DelayedReqWithdrawTailPost (a : Accs) (mktsW : List AccountView) (r : ReqAccs)
     (ixR ixW : LeanSVM.ByteSlice) (s0 s1' v : SvmState) : Prop :=
-  WithdrawPostFull a ixW s1' v (fun x => Wall a x ∨ TypedVaultWithdrawCpi.CpiFoot s1' (WViews a mktsW) x) ∧
+  WithdrawPostFull a ixW s1' v (fun x => Wall a x ∨ AbstractVaultWithdrawCpi.CpiFoot s1' (WViews a mktsW) x) ∧
   payoutOfFull a ixW s1' =
     (let reqShares := s0.readU64 (ixR.ptr + 1)
      let capAtReq := UInt64.ofNat (floorMulDiv reqShares.toNat
@@ -86,7 +86,7 @@ theorem handleWithdrawVault_open_lp_of_core_op7 {nAccounts : UInt64} (input : Pt
     (PH : 0 < (payoutOfFull a ix s).toNat → PayHypsTrail a mkts s)
     (core : 0 < (payoutOfFull a ix s).toNat → StableCoreOp7TrailReadFacts s a mkts (payoutOfFull a ix s)) :
     ∃ v, handleWithdrawVault input s = .ok () v ∧ 1 ≤ mkts.length ∧
-      WithdrawPostFull a ix s v (fun x => Wall a x ∨ TypedVaultWithdrawCpi.CpiFoot s (WViews a mkts) x) :=
+      WithdrawPostFull a ix s v (fun x => Wall a x ∨ AbstractVaultWithdrawCpi.CpiFoot s (WViews a mkts) x) :=
   handleWithdrawVault_open_lp_exists input a mkts ix progId s hOpen safe hdr room align layT
     nh fh h qh BH PH (fun hp => payContractTrail5x_of_core_op7 (core hp))
 
@@ -147,7 +147,7 @@ theorem vault_withdraw_open_lp_of_core_op7 {nAccounts : UInt64} (input : Ptr) (a
     (core : 0 < (payoutOfFull a ix s).toNat → StableCoreOp7TrailReadFacts s a mkts (payoutOfFull a ix s))
     (opcode : s.readU8 ix.ptr = 3) :
     ∃ v, PercolatorVault.dispatch input s = .ok () v ∧ 1 ≤ mkts.length ∧
-      WithdrawPostFull a ix s v (fun x => Wall a x ∨ TypedVaultWithdrawCpi.CpiFoot s (WViews a mkts) x) := by
+      WithdrawPostFull a ix s v (fun x => Wall a x ∨ AbstractVaultWithdrawCpi.CpiFoot s (WViews a mkts) x) := by
   obtain ⟨v, run, post⟩ := handleWithdrawVault_open_lp_of_core_op7 input a mkts ix progId s hOpen safe hdr
     room align layT nh fh h qh BH PH core
   exact ⟨v, vault_dispatch_op3_of_handle hdr opcode run, post⟩

@@ -36,7 +36,7 @@ theorem wd_dispatch_to_pre_cpi {cfg : VaultLpConfig} {c : Chain} {metas : List T
     (run : PercolatorVault.dispatch ACC_MEM_LO
       (serializeTxWithLinkedCpi c metas sg ix cfg.vaultProgId hCpi linked) = .ok () post) :
     let s0 := serializeTxWithLinkedCpi c metas sg ix cfg.vaultProgId hCpi linked
-    ∃ (b : TxSlotBundle c metas sg ix cfg.vaultProgId 11) (a : Percolator.Verify.TypedVaultWithdrawExists.Accs)
+    ∃ (b : TxSlotBundle c metas sg ix cfg.vaultProgId 11) (a : Percolator.Verify.AbstractVaultWithdrawExists.Accs)
       (burn payout mk nm : UInt64) (uB2 : SvmState),
       (∀ i, b.nonDup i = true) ∧ WritableSlot b 0 ∧
       [a.vault, a.receipt, a.owner, a.destTok, a.dex, a.vaultPfl, a.vaultAuthPda,
@@ -58,7 +58,7 @@ theorem wd_dispatch_to_pre_cpi {cfg : VaultLpConfig} {c : Chain} {metas : List T
       11 + nm.toNat ≤ metas.length ∧ (0 < nm → mk = b.slotPtr 11) ∧
       AccMemUnchanged b.sPre uB2 (b.slotPtr 0) 240 ∧
       uB2.readU64 (b.dataPtr 0 + PvOff.totalShares) = b.sPre.readU64 (b.dataPtr 0 + PvOff.totalShares) - burn ∧
-      Percolator.Verify.TypedVaultWithdrawExists.hwCpi a payout mk nm uB2 = .ok () post := by
+      Percolator.Verify.AbstractVaultWithdrawExists.hwCpi a payout mk nm uB2 = .ok () post := by
   have hHand := wd_dispatch_to_handler bounds hIx hOp run
   obtain ⟨a, entry0, slot, uClk, hRecOwn0, hClk, hNavRun⟩ := wd_entry_extra hHand
   have hPercKeyEq := wd_entry_perc_eq entry0 hHand

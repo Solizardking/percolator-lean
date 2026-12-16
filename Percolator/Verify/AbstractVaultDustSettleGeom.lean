@@ -21,7 +21,7 @@ open Percolator Percolator.PercolatorVault Percolator.Verify.TypedVaultAmmReward
 namespace Percolator.Verify.AbstractVaultDustSettleGeom
 
 /-- The eleven fixed accounts of Op 9 (same order and record as Op 3). -/
-abbrev SettleAccs := TypedVaultWithdrawExists.Accs
+abbrev SettleAccs := AbstractVaultWithdrawExists.Accs
 
 /-- Serialized-input geometry assumed by the Op 9 readbacks: the vault data, the receipt account and the
     `owner` header lie in account memory (above the stack), do not wrap, and are pairwise disjoint. -/
@@ -175,10 +175,10 @@ def SettlePaid (a : SettleAccs) (payout : UInt64) (sPost t : SvmState) : Prop :=
 /-- **Op 9 payment run (Issue #194)**: the compiled tail after the receipt update, read off as `SettlePaid`. -/
 theorem compiled_settle_paid {a : SettleAccs} {payout mk nm : UInt64} {sPost t : SvmState}
     (room : 56 ≤ sPost.stackSp.toNat) (hi : sPost.stackSp.toNat ≤ STACK_MEM_HI.toNat)
-    (h : TypedVaultWithdrawExists.hwCpi a payout mk nm sPost = .ok () t) : SettlePaid a payout sPost t := by
+    (h : AbstractVaultWithdrawExists.hwCpi a payout mk nm sPost = .ok () t) : SettlePaid a payout sPost t := by
   have gate : ∃ sG, pvRequireExitGate (dataPtr a.vaultPfl) payout sG = .ok () t := by
     have h' := h
-    unfold TypedVaultWithdrawExists.hwCpi TypedVaultWithdrawExists.hwGate at h'
+    unfold AbstractVaultWithdrawExists.hwCpi AbstractVaultWithdrawExists.hwGate at h'
     split at h'
     · iterate 10 obtain ⟨_, _, _, h'⟩ := (bind_ok_iff ..).mp h'
       exact ⟨_, h'⟩
@@ -186,7 +186,7 @@ theorem compiled_settle_paid {a : SettleAccs} {payout mk nm : UInt64} {sPost t :
   obtain ⟨sG, hGate⟩ := gate
   refine ⟨(compiled_settle_exit_gate hGate).2, fun zero => ?_, fun pos => ?_⟩
   · subst zero
-    unfold TypedVaultWithdrawExists.hwCpi at h
+    unfold AbstractVaultWithdrawExists.hwCpi at h
     exact TypedShareLedgerVaultWithdraw.vault_withdraw_exit_gate_state h
   · obtain ⟨accs, bump, u, fr, st, table, run, cfg⟩ := TypedVaultQueueCpiWdTrail.wd_pos_payout_priv pos room hi h
     exact ⟨accs, mk, nm, bump, u, fr, st, cfg, table, run⟩

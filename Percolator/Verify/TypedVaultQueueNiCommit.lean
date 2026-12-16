@@ -22,7 +22,7 @@ def VaultWithdrawCpiContract (vaultProgId percProgId vault vaultPfl : Pubkey) (c
     (metas : List TxAccMeta) (sg : List Pubkey) (ix : ByteArray)
     (hCpi : VerifyCpiHandler) : Prop :=
   ∀ (b : TxSlotBundle c metas sg ix vaultProgId 11)
-    (a : Percolator.Verify.TypedVaultWithdrawExists.Accs)
+    (a : Percolator.Verify.AbstractVaultWithdrawExists.Accs)
     (payout mk nm : UInt64) (uB2 post : SvmState),
     (∀ i : Fin 11, b.nonDup i = true) →
     b.key 0 = vault → b.key 5 = vaultPfl →
@@ -32,7 +32,7 @@ def VaultWithdrawCpiContract (vaultProgId percProgId vault vaultPfl : Pubkey) (c
     MemStackOr b.sPre uB2 (BelowSlot3 b) →
     AccMemUnchanged b.sPre uB2 (b.slotPtr 0) 92 →
     payout ≠ 0 →
-    Percolator.Verify.TypedVaultWithdrawExists.hwCpi a payout mk nm uB2 = .ok () post →
+    Percolator.Verify.AbstractVaultWithdrawExists.hwCpi a payout mk nm uB2 = .ok () post →
     AccMemUnchanged uB2 post (b.slotPtr 0) 92 ∧
     post.readU64 (b.dataPtr 0 + PvOff.totalShares) =
       uB2.readU64 (b.dataPtr 0 + PvOff.totalShares) ∧
@@ -244,7 +244,7 @@ theorem rejectCpiHandler_withdraw_contract {vaultProgId percProgId vault vaultPf
     have hNe : payout.toNat ≠ 0 := fun h => hPos (UInt64.toNat_inj.mp h)
     change 0 < payout.toNat
     omega)
-  unfold Percolator.Verify.TypedVaultWithdrawExists.hwCpi at hRun
+  unfold Percolator.Verify.AbstractVaultWithdrawExists.hwCpi at hRun
   simp only [hGt, ite_true] at hRun
   obtain ⟨accs, s1, hAlloc, hRun⟩ := (bind_ok_iff ..).mp hRun
   have hC1 : s1.cpiHandler = rejectCpiHandler := by

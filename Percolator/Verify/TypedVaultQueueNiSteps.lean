@@ -72,12 +72,12 @@ theorem loadFreshPvNav_totCap {vData mCtx slot : UInt64} {pfl perc : AccountView
 and `payout ≤ floor(burn * cap / totSh)` (for BOTH `delay = 0` and queued
 `delay > 0` via `queued_payout_le_live`). -/
 theorem withdraw_b1_payout_bound
-    {a : Percolator.Verify.TypedVaultWithdrawExists.Accs} {ix : LeanSVM.ByteSlice}
+    {a : Percolator.Verify.AbstractVaultWithdrawExists.Accs} {ix : LeanSVM.ByteSlice}
     {slot cap mk nm : UInt64} {s t : SvmState}
     (vspan : SpanValid a.vault.dataPtr PvOff.size)
     (rspan : SpanValid a.receipt.dataPtr PvRecOff.size)
     (room : 32 ≤ s.stackSp.toNat) (hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
-    (run : Percolator.Verify.TypedVaultWithdrawExists.hwB1 a ix slot cap mk nm s = .ok () t) :
+    (run : Percolator.Verify.AbstractVaultWithdrawExists.hwB1 a ix slot cap mk nm s = .ok () t) :
     ∃ (payout : UInt64) (u : SvmState),
       let burn := s.readU64 (ix.ptr + 1)
       let cur := s.readU64 (a.receipt.dataPtr + PvRecOff.shares)
@@ -90,8 +90,8 @@ theorem withdraw_b1_payout_bound
       payout.toNat ≤ burn.toNat * cap.toNat / tot.toNat ∧
       u.readU64 (a.vault.dataPtr + PvOff.totalShares) = tot - burn ∧
       u.cpiHandler = s.cpiHandler ∧
-      Percolator.Verify.TypedVaultWithdrawExists.hwB2 a burn cur payout mk nm u = .ok () t := by
-  unfold Percolator.Verify.TypedVaultWithdrawExists.hwB1 at run
+      Percolator.Verify.AbstractVaultWithdrawExists.hwB2 a burn cur payout mk nm u = .ok () t := by
+  unfold Percolator.Verify.AbstractVaultWithdrawExists.hwB1 at run
   svm_symexec run 4
   have hBurnPos : 0 < (s.readU64 (ix.ptr + 1)).toNat := UInt64.lt_iff_toNat_lt.mp hreq.1.1.1
   have hBurnCur : (s.readU64 (ix.ptr + 1)).toNat ≤
@@ -113,7 +113,7 @@ theorem withdraw_b1_payout_bound
       sL.cpiHandler = s.cpiHandler ∧
       live.toNat ≤ (s.readU64 (ix.ptr + 1)).toNat * cap.toNat /
         (s.readU64 (a.vault.dataPtr + PvOff.totalShares)).toNat ∧
-      Percolator.Verify.TypedVaultWithdrawExists.hwB1b a slot (s.readU64 (ix.ptr + 1))
+      Percolator.Verify.AbstractVaultWithdrawExists.hwB1b a slot (s.readU64 (ix.ptr + 1))
         (s.readU64 (a.receipt.dataPtr + PvRecOff.shares))
         (s.readU64 (a.vault.dataPtr + PvOff.totalShares)) live mk nm sL = .ok () t := by
     by_cases hCap0 : cap = 0
@@ -131,7 +131,7 @@ theorem withdraw_b1_payout_bound
         · rw [hE]
         · rw [hE]
           rfl, Nat.le_of_eq hmulDiv_2, run⟩
-  unfold Percolator.Verify.TypedVaultWithdrawExists.hwB1b at hB1b
+  unfold Percolator.Verify.AbstractVaultWithdrawExists.hwB1b at hB1b
   obtain ⟨delay, sD, hDel, hB1b⟩ := (bind_ok_iff ..).mp hB1b
   obtain ⟨hDelEq, hSDEq⟩ := (loadU64_ok_iff ..).mp hDel
   rw [hSDEq] at hB1b

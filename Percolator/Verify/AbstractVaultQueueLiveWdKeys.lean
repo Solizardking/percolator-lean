@@ -33,11 +33,11 @@ theorem wd_dispatch_to_handler {progId : Pubkey} {c : Chain} {metas : List TxAcc
   simp only [show UInt64.ofNat 0 = 0 from rfl, u64_add_0, hOp] at hRd
   exact vault_dispatch_withdraw_run hV.parseIxOnly_valid hRd run
 
-theorem wd_entry_perc_eq {input : Ptr} {s t : SvmState} {a : Percolator.Verify.TypedVaultWithdrawExists.Accs}
+theorem wd_entry_perc_eq {input : Ptr} {s t : SvmState} {a : Percolator.Verify.AbstractVaultWithdrawExists.Accs}
     (entry : WithdrawEntry input s a) (run : handleWithdrawVault input s = .ok () t) : accKey s a.percProg = readPubkey
     s (a.vault.dataPtr + PvOff.percProg) := by
-  rw [Percolator.Verify.TypedVaultWithdrawExists.handle_split] at run
-  unfold Percolator.Verify.TypedVaultWithdrawExists.hwPre at run
+  rw [Percolator.Verify.AbstractVaultWithdrawExists.handle_split] at run
+  unfold Percolator.Verify.AbstractVaultWithdrawExists.hwPre at run
   svm_symexec run using [checkPvVault, PercolatorVault.requireNonDup, checkSplTokenProg]
   have hp := (SvmStep.ok.inj (hparse.symm.trans entry.parsed)).1
   cases (congrArg (fun x => x.2.1) hp : vault = a.vault)
@@ -61,7 +61,7 @@ theorem loadFreshPvNav_pfl_key {vData mCtx slot totCap navDep : UInt64} {pfl per
   exact ⟨hreq, hreq_2⟩
 
 def wdEntry_of_mem {input : Ptr} {s1 s2 : SvmState}
-    {a : Percolator.Verify.TypedVaultWithdrawExists.Accs} {ixMin : UInt64} (hMem : s1.mem = s2.mem)
+    {a : Percolator.Verify.AbstractVaultWithdrawExists.Accs} {ixMin : UInt64} (hMem : s1.mem = s2.mem)
     (e : WithdrawEntry input s1 a ixMin)
     (hParse : Input.parseIxOnly input s2 = .ok (e.count, a.vault, e.slice, e.program) s2) :
     WithdrawEntry input s2 a ixMin := by
@@ -108,7 +108,7 @@ theorem linked_mem_eq (c : Chain) (metas : List TxAccMeta) (sg : List Pubkey)
       (serializeTxWithCpi c metas sg ix pid hCpi).mem := rfl
 
 theorem wdEntry_of_mem_count {input : Ptr} {s1 s2 : SvmState}
-    {a : Percolator.Verify.TypedVaultWithdrawExists.Accs} (hMem : s1.mem = s2.mem)
+    {a : Percolator.Verify.AbstractVaultWithdrawExists.Accs} (hMem : s1.mem = s2.mem)
     (e : WithdrawEntry input s1 a)
     (hParse : Input.parseIxOnly input s2 = .ok (e.count, a.vault, e.slice, e.program) s2) :
     (wdEntry_of_mem hMem e hParse).count = e.count ∧

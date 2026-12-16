@@ -15,8 +15,8 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.WireAuto LeanSVM.Verify.WireAuto.CpiB
 open Percolator.Verify.TypedVaultAmmRewards (pvAmmSlotPtr)
 open LeanSVM.Verify.ConstructiveAuto LeanSVM.Verify.MathSpecs
 open Percolator Percolator.PercolatorVault Percolator.TypedAccounts
-open Percolator.Verify.TypedVaultWithdrawExists Percolator.Verify.TypedVaultWithdrawCpi
-open Percolator.Verify.TypedVaultWithdrawFinal Percolator.Verify.TypedVaultWithdrawFull
+open Percolator.Verify.AbstractVaultWithdrawExists Percolator.Verify.AbstractVaultWithdrawCpi
+open Percolator.Verify.AbstractVaultWithdrawFinal Percolator.Verify.AbstractVaultWithdrawFull
 open Percolator.Verify.TypedVaultSpotAlignedSufficiency
 open Percolator.Verify.AbstractVaultOpenDispatch Percolator.Verify.AbstractVaultOpenDelayedData
 

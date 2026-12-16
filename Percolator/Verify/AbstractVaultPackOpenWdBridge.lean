@@ -6,8 +6,8 @@ import LeanSVM.Verify.Hygiene
 set_option autoImplicit false
 namespace Percolator.Verify.AbstractVaultPackOpenWdBridge
 open LeanSVM LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.WireAuto.CpiBufAuto LeanSVM.Verify.MathSpecs
-open LeanSVM.Verify.CpiInvokeAuto Percolator Percolator.PercolatorVault TypedVaultWithdrawExists
-open TypedVaultWithdrawCpi TypedVaultWithdrawFinal TypedVaultWithdrawFull TypedVaultCpiDischarge
+open LeanSVM.Verify.CpiInvokeAuto Percolator Percolator.PercolatorVault AbstractVaultWithdrawExists
+open AbstractVaultWithdrawCpi AbstractVaultWithdrawFinal AbstractVaultWithdrawFull TypedVaultCpiDischarge
 open AbstractVaultOpenTrailBase AbstractVaultOpenCpi AbstractVaultOpenPay AbstractVaultOpenCompose
 open AbstractVaultOpenDispatch AbstractVaultOpenTrailGeom AbstractVaultOpenTrailAccess
 open AbstractVaultOpenTrailCallee AbstractVaultOpenTrailFinal
@@ -82,7 +82,7 @@ theorem vault_withdraw_open_lp_dispatch_core0 {nAccounts : UInt64} (input : Ptr)
     (handler : s.cpiHandler = calleeLinkedProgramCpiHandler (accKey s a.percProg) Core.dispatch fallback)
     (budget : s.txDataAllocated ≤ MAX_TX_DATA_ALLOC) (opcode : s.readU8 ix.ptr = 3) :
     ∃ v, PercolatorVault.dispatch input s = .ok () v ∧ 1 ≤ mkts.length ∧
-      WithdrawPostFull a ix s v (fun x => Wall a x ∨ TypedVaultWithdrawCpi.CpiFoot s (WViews a mkts) x) := by
+      WithdrawPostFull a ix s v (fun x => Wall a x ∨ AbstractVaultWithdrawCpi.CpiFoot s (WViews a mkts) x) := by
   have hPay : 0 < (payoutOfFull a ix s).toNat → PayContractTrail5x a mkts (payoutOfFull a ix s) s := by
     intro hp P frame plain step
     let sAt := withSlot0Handler s a.percProg fallback

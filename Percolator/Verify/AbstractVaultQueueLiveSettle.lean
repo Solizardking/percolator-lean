@@ -26,7 +26,7 @@ open TypedVaultQueueNiWithdrawAux TypedVaultQueueLiveMath TypedVaultQueueCpiDepK
 open TypedVaultQueueCpiCommitAux TypedVaultQueueCpiPriv TypedSameSlotPoolVaultWdPre
 open AbstractVaultQueueLiveWdKeys AbstractVaultQueueLiveWdAuth
 open AbstractVaultSettleStage AbstractVaultSettleBurn AbstractVaultSettleBook
-open Percolator.Verify.TypedVaultWithdrawExists (Accs hwCpi)
+open Percolator.Verify.AbstractVaultWithdrawExists (Accs hwCpi)
 
 /-- **Op 9 pre-CPI cut under the linked Core callee (Issue #198)**: see the module comment. -/
 theorem settle_dispatch_to_pre_cpi {cfg : VaultLpConfig} {c : Chain} {metas : List TxAccMeta}

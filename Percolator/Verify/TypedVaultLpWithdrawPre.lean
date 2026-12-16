@@ -26,9 +26,9 @@ open Percolator.Verify.TypedVaultQueueNiWithdrawAux
 /-- Pre-CPI tail starting from `hwB1`: validates burn, computes `payout`, accrues receipt, updates
 `vault.totalShares` and `pvApplyWithdrawReceipt`, and returns `(a, payout, mk, nm)` right before
 `hwCpi`. -/
-def pvWB1Pre (a : TypedVaultWithdrawExists.Accs) (ix : LeanSVM.ByteSlice)
+def pvWB1Pre (a : AbstractVaultWithdrawExists.Accs) (ix : LeanSVM.ByteSlice)
     (curSlot cap mk nm : UInt64) :
-    SolanaM (TypedVaultWithdrawExists.Accs × UInt64 × UInt64 × UInt64) := do
+    SolanaM (AbstractVaultWithdrawExists.Accs × UInt64 × UInt64 × UInt64) := do
   let vData := AccountView.dataPtr a.vault
   let rData := AccountView.dataPtr a.receipt
   let burnSh ← loadU64 ix.ptr 1
@@ -45,9 +45,9 @@ def pvWB1Pre (a : TypedVaultWithdrawExists.Accs) (ix : LeanSVM.ByteSlice)
   pure (a, payout, mk, nm)
 
 /-- Pre-CPI navigation stage (lockup, pending decrement, fresh NAV, spot alignment) into `pvWB1Pre`. -/
-def pvWNavPre (a : TypedVaultWithdrawExists.Accs) (n : UInt64) (ix : LeanSVM.ByteSlice)
+def pvWNavPre (a : AbstractVaultWithdrawExists.Accs) (n : UInt64) (ix : LeanSVM.ByteSlice)
     (curSlot : UInt64) :
-    SolanaM (TypedVaultWithdrawExists.Accs × UInt64 × UInt64 × UInt64) := do
+    SolanaM (AbstractVaultWithdrawExists.Accs × UInt64 × UInt64 × UInt64) := do
   let vData := AccountView.dataPtr a.vault
   let rData := AccountView.dataPtr a.receipt
   let unlockSlot ← checkedAdd64 (← loadU64 rData PvRecOff.lastDepositSlot)
@@ -79,7 +79,7 @@ def pvWNavPre (a : TypedVaultWithdrawExists.Accs) (n : UInt64) (ix : LeanSVM.Byt
 /-- Deterministic pre-CPI prefix of `handleWithdrawVault` up to right before `if payout > 0`.
 Returns `(accs, payout, mktStart, nMkts)` at the pre-CPI state `uB2`. -/
 def pvWithdrawPreCpi (input : Ptr) :
-    SolanaM (TypedVaultWithdrawExists.Accs × UInt64 × UInt64 × UInt64) := do
+    SolanaM (AbstractVaultWithdrawExists.Accs × UInt64 × UInt64 × UInt64) := do
   let (n, vault, ix, progId) ← Input.parseIxOnly input
   SolanaM.require (n >= 11 && ix.len >= 9) Err.invalidInstructionData
   let receipt      ← AccountView.nextCursor vault
@@ -128,32 +128,32 @@ def pvWithdrawPreCpi (input : Ptr) :
 theorem handleWithdrawVault_eq_preCpi_bind_hwCpi (input : Ptr) :
     handleWithdrawVault input = (do
       let (a, payout, mk, nm) ← pvWithdrawPreCpi input
-      TypedVaultWithdrawExists.hwCpi a payout mk nm) := by
+      AbstractVaultWithdrawExists.hwCpi a payout mk nm) := by
   unfold handleWithdrawVault pvWithdrawPreCpi pvWNavPre pvWB1Pre
-    TypedVaultWithdrawExists.hwCpi TypedVaultWithdrawExists.hwGate
+    AbstractVaultWithdrawExists.hwCpi AbstractVaultWithdrawExists.hwGate
   simp only [bind_assoc, pure_bind, TypedLiqPhases.ite_bind_solana]
 
 /-- Running `pvWithdrawPreCpi` followed by `hwCpi` executes compiled `handleWithdrawVault`. -/
 theorem handleWithdrawVault_of_preCpi {input : Ptr} {s uB2 t : SvmState}
-    {a : TypedVaultWithdrawExists.Accs} {payout mk nm : UInt64}
+    {a : AbstractVaultWithdrawExists.Accs} {payout mk nm : UInt64}
     (hPre : pvWithdrawPreCpi input s = .ok (a, payout, mk, nm) uB2)
-    (hCpi : TypedVaultWithdrawExists.hwCpi a payout mk nm uB2 = .ok () t) :
+    (hCpi : AbstractVaultWithdrawExists.hwCpi a payout mk nm uB2 = .ok () t) :
     handleWithdrawVault input s = .ok () t := by
   rw [handleWithdrawVault_eq_preCpi_bind_hwCpi]
   exact (bind_ok_iff ..).mpr ⟨(a, payout, mk, nm), uB2, hPre, hCpi⟩
 
 /-- Entry extraction from `pvWithdrawPreCpi`. -/
 theorem pvWithdrawPreCpi_entry {input : Ptr} {s uB2 : SvmState}
-    {res : TypedVaultWithdrawExists.Accs × UInt64 × UInt64 × UInt64}
+    {res : AbstractVaultWithdrawExists.Accs × UInt64 × UInt64 × UInt64}
     (run : pvWithdrawPreCpi input s = .ok res uB2) :
-    ∃ (a : TypedVaultWithdrawExists.Accs) (entry : WithdrawEntry input s a)
+    ∃ (a : AbstractVaultWithdrawExists.Accs) (entry : WithdrawEntry input s a)
       (slot : UInt64) (u : SvmState),
       PercolatorVault.getClockSlot s = .ok slot u ∧
       pvWNavPre a entry.count entry.slice slot u = .ok res uB2 := by
   unfold pvWithdrawPreCpi at run
   svm_symexec run using [checkPvVault, PercolatorVault.requireNonDup, checkSplTokenProg]
   obtain ⟨slot, u, clock, tail⟩ := (bind_ok_iff ..).mp run
-  let a : TypedVaultWithdrawExists.Accs :=
+  let a : AbstractVaultWithdrawExists.Accs :=
     ⟨vault, receipt, owner, destTok, dex, vaultPfl, vaultAuthPda, mint, dexVault, tokProg, percProg⟩
   refine ⟨a, {
     count := n, slice := ix, program := progId, parsed := hparse, enough := hreq,
@@ -170,9 +170,9 @@ theorem pvWithdrawPreCpi_entry {input : Ptr} {s uB2 : SvmState}
   all_goals assumption
 
 /-- Navigation + fresh-NAV + spot-alignment extraction from `pvWNavPre`. -/
-theorem pvWNavPre_facts {a : TypedVaultWithdrawExists.Accs} {n slot : UInt64}
+theorem pvWNavPre_facts {a : AbstractVaultWithdrawExists.Accs} {n slot : UInt64}
     {ix : LeanSVM.ByteSlice} {s uB2 : SvmState}
-    {res : TypedVaultWithdrawExists.Accs × UInt64 × UInt64 × UInt64}
+    {res : AbstractVaultWithdrawExists.Accs × UInt64 × UInt64 × UInt64}
     (enough : 11 ≤ n.toNat) (bound : n.toNat ≤ 255)
     (room : 2296 ≤ s.stackSp.toNat) (hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
     (run : pvWNavPre a n ix slot s = .ok res uB2) :

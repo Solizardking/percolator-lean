@@ -1,6 +1,6 @@
 import Percolator.Verify.TypedInsCancelExists
 import Percolator.Verify.TypedVaultCancelExists
-import Percolator.Verify.TypedVaultWithdrawFull
+import Percolator.Verify.AbstractVaultWithdrawFullM
 
 /-!
 Cross-transaction cancel-and-requeue composition for `InsuranceModule` (Op 5 → Op 4,
@@ -17,7 +17,7 @@ open LeanSVM.Input LeanSVM.Math LeanSVM.Verify LeanSVM.Verify.TxForward
 open Percolator Percolator.InsuranceModule Percolator.PercolatorVault
 open Percolator.Verify.TypedInsCancelExists Percolator.Verify.TypedVaultCancelExists
 open Percolator.Verify.TypedInsRequestCloseExists (ReqHyps reqLive reqNav reqCap)
-open Percolator.Verify.TypedVaultWithdrawFull (ReqAccs ReqHdr ReqLay ReqHyp FreshHypN)
+open Percolator.Verify.AbstractVaultWithdrawFull (ReqAccs ReqHdr ReqLay ReqHyp FreshHypN)
 open LeanSVM.Verify.WireAuto.CpiBufAuto (inAccMem)
 
 private theorem readU64_of_bytes {s s' : SvmState} {p1 p2 : Ptr} {sz off : UInt64}
@@ -177,8 +177,8 @@ theorem vault_request_dispatch_exists {s : SvmState} {input : Ptr} {r : ReqAccs}
     (fh : FreshHypN r.vault r.vaultPfl r.percProg r.percProg mkts s.slot 2 s)
     (hop : s.readU8 (ix.ptr + 0) = 5) :
     ∃ t, PercolatorVault.dispatch input s = .ok () t ∧
-      TypedVaultWithdrawFull.ReqPost r ix s t := by
-  obtain ⟨t, hrun, hpost⟩ := TypedVaultWithdrawFull.handleRequestWithdrawVault_exists
+      AbstractVaultWithdrawFull.ReqPost r ix s t := by
+  obtain ⟨t, hrun, hpost⟩ := AbstractVaultWithdrawFull.handleRequestWithdrawVault_exists
     input r mkts ix progId s hdr room align lay rh fh
   have hLen : decide (ix.len ≥ 1) = true := by
     have hg := hdr.g0
@@ -237,7 +237,7 @@ theorem vault_cancel_request_exists {s0 s2 : SvmState} {inputC inputR : Ptr}
       PercolatorVault.dispatch inputC s0 = .ok () s1 ∧ VaultCancelPost s0 s1 v1 rec1 ∧
       VaultRequeueSync v1 rec1 own1 r.vault r.receipt r.owner s1 s2 ∧
       PercolatorVault.dispatch inputR s2 = .ok () s3 ∧
-      TypedVaultWithdrawFull.ReqPost r ixR s2 s3 ∧
+      AbstractVaultWithdrawFull.ReqPost r ixR s2 s3 ∧
       s3.readU64 (r.vault.dataPtr + PvOff.totalPendingShares) =
         s0.readU64 (v1.dataPtr + PvOff.totalPendingShares) -
           s0.readU64 (rec1.dataPtr + PvRecOff.pendingWithdrawShares) +
@@ -261,7 +261,7 @@ theorem requeue_cap_exact {s2 s3 : SvmState} {kind : UInt8}
 
 /-- Project the fresh Vault requeue cap and unlock slot from `ReqPost`. -/
 theorem vault_requeue_cap_exact {s2 s3 : SvmState} {r : ReqAccs} {ix : LeanSVM.ByteSlice}
-    (rp : TypedVaultWithdrawFull.ReqPost r ix s2 s3) :
+    (rp : AbstractVaultWithdrawFull.ReqPost r ix s2 s3) :
     s3.readU64 (r.receipt.dataPtr + PvRecOff.exitCapPayout) =
       UInt64.ofNat (floorMulDiv (s2.readU64 (ix.ptr + 1)).toNat
         (s2.readU64 (r.vaultPfl.dataPtr + PflOff.capital) +

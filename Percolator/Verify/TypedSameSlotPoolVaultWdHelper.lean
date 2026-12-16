@@ -17,17 +17,17 @@ open Percolator.Verify.TypedSameSlotPoolVaultDepCfg
 
 theorem wd_entry_extra {input : Ptr} {s t : SvmState}
     (run : handleWithdrawVault input s = .ok () t) :
-    ∃ (a : Percolator.Verify.TypedVaultWithdrawExists.Accs)
+    ∃ (a : Percolator.Verify.AbstractVaultWithdrawExists.Accs)
       (entry : WithdrawEntry input s a) (slot : UInt64) (u : SvmState),
       readPubkey s (a.receipt.dataPtr + PvRecOff.owner) = accKey s a.owner ∧
       PercolatorVault.getClockSlot s = .ok slot u ∧
-      Percolator.Verify.TypedVaultWithdrawExists.hwNav a entry.count entry.slice slot u =
+      Percolator.Verify.AbstractVaultWithdrawExists.hwNav a entry.count entry.slice slot u =
         .ok () t := by
-  rw [Percolator.Verify.TypedVaultWithdrawExists.handle_split] at run
-  unfold Percolator.Verify.TypedVaultWithdrawExists.hwPre at run
+  rw [Percolator.Verify.AbstractVaultWithdrawExists.handle_split] at run
+  unfold Percolator.Verify.AbstractVaultWithdrawExists.hwPre at run
   svm_symexec run using [checkPvVault, PercolatorVault.requireNonDup, checkSplTokenProg]
   obtain ⟨slot, u, clock, tail⟩ := (bind_ok_iff ..).mp run
-  let a : Percolator.Verify.TypedVaultWithdrawExists.Accs :=
+  let a : Percolator.Verify.AbstractVaultWithdrawExists.Accs :=
     ⟨vault, receipt, owner, destTok, dex, vaultPfl, vaultAuthPda, mint, dexVault, tokProg, percProg⟩
   refine ⟨a, {
     count := n, slice := ix, program := progId, parsed := hparse, enough := hreq,
@@ -81,12 +81,12 @@ private theorem wd_count_pfl_len {data n count : Ptr} {pfl : AccountView} {s t :
   svm_symexec +split run
   all_goals assumption
 
-theorem wd_nav_extra {a : Percolator.Verify.TypedVaultWithdrawExists.Accs} {n slot : UInt64}
+theorem wd_nav_extra {a : Percolator.Verify.AbstractVaultWithdrawExists.Accs} {n slot : UInt64}
     {ix : LeanSVM.ByteSlice} {s t : SvmState}
     (valid : SpanValid a.vault.dataPtr PvOff.size)
     (enough : 11 ≤ n.toNat) (bound : n.toNat ≤ 255)
     (room : 2296 ≤ s.stackSp.toNat) (hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
-    (run : Percolator.Verify.TypedVaultWithdrawExists.hwNav a n ix slot s = .ok () t) :
+    (run : Percolator.Verify.AbstractVaultWithdrawExists.hwNav a n ix slot s = .ok () t) :
     ∃ (mkt cap nm : UInt64) (u v aligned : SvmState),
       (s.readU64 (a.receipt.dataPtr + PvRecOff.lastDepositSlot)).toNat +
         (s.readU64 (a.vault.dataPtr + PvOff.lockupSlots)).toNat ≤ slot.toNat ∧
@@ -98,7 +98,7 @@ theorem wd_nav_extra {a : Percolator.Verify.TypedVaultWithdrawExists.Accs} {n sl
       SymExec.SymFrame (fun _ => False) u v ∧
       SymExec.SymFrame (fun _ => False) v aligned ∧
       MathSpecs.StackStep s aligned 2296 ∧
-      Percolator.Verify.TypedVaultWithdrawExists.hwB1 a ix slot cap mkt nm aligned = .ok () t ∧
+      Percolator.Verify.AbstractVaultWithdrawExists.hwB1 a ix slot cap mkt nm aligned = .ok () t ∧
       11 + nm.toNat ≤ n.toNat ∧
       (0 < nm → ∃ w, MemStackOr s w (inSpan (a.vault.dataPtr + PvOff.totalPendingShares) 8) ∧
         AccountView.nextCursor a.percProg w = .ok mkt w) ∧
@@ -106,8 +106,8 @@ theorem wd_nav_extra {a : Percolator.Verify.TypedVaultWithdrawExists.Accs} {n sl
         w.readU64 (a.vaultPfl + ABI.accDataLenOffset) = PflOff.size) ∧
       DepCfg s aligned ∧ u.stackSp.toNat ≤ s.stackSp.toNat ∧
       v.stackSp.toNat ≤ s.stackSp.toNat := by
-  unfold Percolator.Verify.TypedVaultWithdrawExists.hwNav
-    Percolator.Verify.TypedVaultWithdrawExists.hwN2 at run
+  unfold Percolator.Verify.AbstractVaultWithdrawExists.hwNav
+    Percolator.Verify.AbstractVaultWithdrawExists.hwN2 at run
   svm_symexec +split run
   all_goals
     obtain ⟨⟨cap, nav⟩, v, navRun, tail⟩ := (bind_ok_iff ..).mp run

@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedChainComposition
-import Percolator.Verify.TypedVaultWithdrawFull
+import Percolator.Verify.AbstractVaultWithdrawFullM
 import Percolator.Verify.TypedInsWithdrawPayment
 import Percolator.Verify.TypedRewardClaimTail
 import Percolator.Verify.TypedOracleAdapterSpecs
@@ -288,8 +288,8 @@ theorem oracle_amm_quote_sound {input : Ptr} {s s' : SvmState} (opcode : OpcodeI
   have run := (entry_opcode_iff .oracle_amm_matcher opcode (by rfl)).mp h
   exact TypedOracleAmmSpecs.oracleAmm_match_bounds_and_return_header run
 
-open PercolatorVault TypedVaultWithdrawFull TypedVaultWithdrawFinal TypedVaultWithdrawExists
-  TypedVaultWithdrawCpi AbstractReduceOnlySeq LeanSVM.Verify.MathSpecs in
+open PercolatorVault AbstractVaultWithdrawFull AbstractVaultWithdrawFinal AbstractVaultWithdrawExists
+  AbstractVaultWithdrawCpi AbstractReduceOnlySeq LeanSVM.Verify.MathSpecs in
 theorem vault_request_delayed_exists (input : Ptr) (r : ReqAccs) (mkts : List AccountView)
     (ix : LeanSVM.ByteSlice) (progId : Ptr) (s : SvmState)
     (_hDelay : s.readU64 (AccountView.dataPtr r.vault + PvOff.withdrawDelaySlots) > 0)
@@ -299,12 +299,12 @@ theorem vault_request_delayed_exists (input : Ptr) (r : ReqAccs) (mkts : List Ac
     (fh : FreshHypN r.vault r.vaultPfl r.percProg r.percProg mkts s.slot 2 s)
     (opcode : OpcodeInput 5 input s) :
     ∃ s1, PercolatorVault.entrypoint input s = (0, s1) ∧ ReqPost r ix s s1 := by
-  obtain ⟨t, run, post⟩ := TypedVaultWithdrawFull.handleRequestWithdrawVault_delayed_exists
+  obtain ⟨t, run, post⟩ := AbstractVaultWithdrawFull.handleRequestWithdrawVault_delayed_exists
     input r mkts ix progId s _hDelay hdr room align lay rh fh
   exact ⟨t, (entry_opcode_iff .percolator_vault opcode (by rfl)).mpr run, post⟩
 
-open PercolatorVault TypedVaultWithdrawFull TypedVaultWithdrawFinal TypedVaultWithdrawExists
-  TypedVaultWithdrawCpi AbstractReduceOnlySeq LeanSVM.Verify.MathSpecs in
+open PercolatorVault AbstractVaultWithdrawFull AbstractVaultWithdrawFinal AbstractVaultWithdrawExists
+  AbstractVaultWithdrawCpi AbstractReduceOnlySeq LeanSVM.Verify.MathSpecs in
 theorem vault_withdraw_delayed_exists {nAccounts : UInt64} (input : Ptr) (a : Accs) (mkts : List AccountView)
     (ix : LeanSVM.ByteSlice) (progId : Ptr) (s : SvmState)
     (hDelay : s.readU64 (AccountView.dataPtr a.vault + PvOff.withdrawDelaySlots) > 0)
@@ -337,7 +337,7 @@ theorem vault_withdraw_delayed_exists {nAccounts : UInt64} (input : Ptr) (a : Ac
         v.readU64 (AccountView.dataPtr a.receipt + PvRecOff.withdrawRequestSlot) = 0 ∧
         v.readU64 (AccountView.dataPtr a.receipt + PvRecOff.withdrawUnlockSlot) = 0 ∧
         v.readU64 (AccountView.dataPtr a.receipt + PvRecOff.exitCapPayout) = 0) := by
-  obtain ⟨t, run, post⟩ := TypedVaultWithdrawFull.handleWithdrawVault_delayed_exists
+  obtain ⟨t, run, post⟩ := AbstractVaultWithdrawFull.handleWithdrawVault_delayed_exists
     input a mkts ix progId s hDelay hPendPos hBurnLe hMatured safe hdr room align layT nh fh h BH PH C
   exact ⟨t, (entry_opcode_iff .percolator_vault opcode (by rfl)).mpr run, post⟩
 

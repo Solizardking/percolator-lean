@@ -165,7 +165,7 @@ with `hwCpi a payout mk nm uB2 = .ok () post`, updated `vault.totalShares`,
 all writes strictly inside `BelowSlot3 b`, and slot 0 header + magic untouched. -/
 theorem withdraw_pre_cpi_post {vaultProgId : Pubkey} {c : Chain}
     {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
-    {a : Percolator.Verify.TypedVaultWithdrawExists.Accs}
+    {a : Percolator.Verify.AbstractVaultWithdrawExists.Accs}
     {b : TxSlotBundle c metas sg ix vaultProgId 11}
     {aligned uB1 post : SvmState} {burn cur payout mk nm : UInt64}
     (hNd : ∀ i, b.nonDup i = true) (ev : a.vault = b.slotPtr 0)
@@ -178,12 +178,12 @@ theorem withdraw_pre_cpi_post {vaultProgId : Pubkey} {c : Chain}
       inSpan (a.vault.dataPtr + PvOff.totalShares) 8 x ∨
       inSpan (a.receipt.dataPtr + PvRecOff.cumShareSlots) 16 x))
     (hRoom : 8 ≤ uB1.stackSp.toNat) (hHi : uB1.stackSp.toNat ≤ STACK_MEM_HI.toNat)
-    (hB2Run : Percolator.Verify.TypedVaultWithdrawExists.hwB2 a burn cur payout mk nm uB1 = .ok () post)
+    (hB2Run : Percolator.Verify.AbstractVaultWithdrawExists.hwB2 a burn cur payout mk nm uB1 = .ok () post)
     (hTot1 : uB1.readU64 (a.vault.dataPtr + PvOff.totalShares) =
       (serializeTxWithCpi c metas sg ix vaultProgId hCpi).readU64 (b.dataPtr 0 + PvOff.totalShares) -
         burn) :
     ∃ uB2 : SvmState,
-      Percolator.Verify.TypedVaultWithdrawExists.hwCpi a payout mk nm uB2 = .ok () post ∧
+      Percolator.Verify.AbstractVaultWithdrawExists.hwCpi a payout mk nm uB2 = .ok () post ∧
       uB2.readU64 (b.dataPtr 0 + PvOff.totalShares) =
         (serializeTxWithCpi c metas sg ix vaultProgId hCpi).readU64
           (b.dataPtr 0 + PvOff.totalShares) - burn ∧
@@ -210,7 +210,7 @@ theorem withdraw_pre_cpi_post {vaultProgId : Pubkey} {c : Chain}
   have hD01 := hDisj 0 1 (by decide)
   have hD02 := hDisj 0 2 (by decide)
   dsimp only [Fin.val_zero, Fin.val_one, Fin.val_two] at hLo0 hHi0 hLo1 hHi1 hLo2 hHi2 hD12 hD01 hD02
-  unfold Percolator.Verify.TypedVaultWithdrawExists.hwB2 at hB2Run
+  unfold Percolator.Verify.AbstractVaultWithdrawExists.hwB2 at hB2Run
   obtain ⟨_, uB2, hApply, hCpiRun⟩ := (bind_ok_iff ..).mp hB2Run
   have hAppFr := applyWithdraw_frame
     (by rw [er]

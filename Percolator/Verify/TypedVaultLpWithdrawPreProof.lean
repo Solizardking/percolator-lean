@@ -38,7 +38,7 @@ private theorem readU64_linked_cpi (c : Chain) (metas : List TxAccMeta) (sg : Li
       (serializeTxWithCpi c metas sg ix progId hCpi).readU64 p := rfl
 
 private def withdrawEntry_unlink {s : SvmState} {linked : List (List UInt8)}
-    {a : TypedVaultWithdrawExists.Accs}
+    {a : AbstractVaultWithdrawExists.Accs}
     (e : WithdrawEntry ACC_MEM_LO { s with linkedCalleeProgs := linked } a) :
     WithdrawEntry ACC_MEM_LO s a :=
   ⟨e.count, e.slice, e.program, unlink_ok (SwapCpiFree.parseIxOnly ACC_MEM_LO) e.parsed, e.enough,
@@ -60,7 +60,7 @@ canonical 11-slot bundle, burn bounds, pro-rata cap on THAT EXACT `payout`, `Bel
 memory frame, unchanged 92-byte slot-0 prefix, stack room for `hwCpi`, and `uB2.cpiHandler = hCpi`. -/
 theorem pvWithdrawPreCpi_bounds_linked {vaultProgId : Pubkey} {c : Chain}
     {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
-    {linked : List (List UInt8)} {a : TypedVaultWithdrawExists.Accs}
+    {linked : List (List UInt8)} {a : AbstractVaultWithdrawExists.Accs}
     {payout mk nm : UInt64} {uB2 : SvmState}
     (bounds : AgaveTxBounds c metas sg ix)
     (hPre : pvWithdrawPreCpi ACC_MEM_LO
@@ -266,7 +266,7 @@ theorem pvWithdrawPreCpi_bounds_linked {vaultProgId : Pubkey} {c : Chain}
 /-- Specialization of `pvWithdrawPreCpi_bounds_linked` to `linked = []` (`serializeTxWithCpi`). -/
 theorem pvWithdrawPreCpi_bounds {vaultProgId : Pubkey} {c : Chain}
     {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
-    {a : TypedVaultWithdrawExists.Accs} {payout mk nm : UInt64} {uB2 : SvmState}
+    {a : AbstractVaultWithdrawExists.Accs} {payout mk nm : UInt64} {uB2 : SvmState}
     (bounds : AgaveTxBounds c metas sg ix)
     (hPre : pvWithdrawPreCpi ACC_MEM_LO
       (serializeTxWithCpi c metas sg ix vaultProgId hCpi) = .ok (a, payout, mk, nm) uB2) :

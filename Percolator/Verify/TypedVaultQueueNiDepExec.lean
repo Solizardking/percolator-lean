@@ -13,7 +13,7 @@ open LeanSVM.Verify LeanSVM.Verify.TxCommitFrame LeanSVM.Verify.MathSpecs
 open LeanSVM.Verify.WireAuto.CpiBufAuto LeanSVM.Verify.TxForward LeanSVM.Verify.CpiInvokeAuto
 open Percolator PercolatorVault
 open Percolator.Verify.AbstractVaultDeposit
-open Percolator.Verify.TypedVaultWithdrawExists
+open Percolator.Verify.AbstractVaultWithdrawExists
 open Percolator.Verify.TypedCoreCpiDischarge
 open Percolator.Verify.TypedVaultQueueNiFixture
 open Percolator.Verify.TypedVaultQueueNiDepPre

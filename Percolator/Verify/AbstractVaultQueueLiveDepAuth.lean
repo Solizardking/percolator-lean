@@ -46,12 +46,12 @@ theorem deposit_cpi_authentic {ι : Type} [DecidableEq ι] {L : OriginalSlotLayo
       ∀ x : Ptr, (L.slotPtr k).toNat ≤ x.toNat →
       x.toNat < (L.slotPtr k).toNat + 88 + L.origLen k + 10240 → t.mem x = s.mem x) := by
   let buf := s.stackSp - 1208
-  let entries := Percolator.Verify.TypedVaultWithdrawCpi.vtEntries dex pfl owner token mint dexVault tokenProgram
+  let entries := Percolator.Verify.AbstractVaultWithdrawCpi.vtEntries dex pfl owner token mint dexVault tokenProgram
   let views := [dex, pfl, owner, token, mint, dexVault, tokenProgram]
   let layout : CpiBufLayout := ⟨buf, buf + 40, buf + 280, entries, views, 0, 0⟩
   have bg : CpiScratchBudget s 1208 buf := CpiScratchBudget.of_room room nz
   have fit : layout.Fits buf s.stackSp := by
-    have fits := Percolator.Verify.TypedVaultWithdrawCpi.vt_fits bg dex pfl owner token mint dexVault tokenProgram
+    have fits := Percolator.Verify.AbstractVaultWithdrawCpi.vt_fits bg dex pfl owner token mint dexVault tokenProgram
     exact ⟨fits.ixBounds, fits.metasBounds, fits.infosBounds, fits.stackLimit,
       fits.disjIxMetas, fits.disjIxInfos, fits.disjMetasInfos, fits.metasCount, fits.viewsCount⟩
   have mems : ∀ a ∈ views, WireAuto.CpiBufAuto.inAccMem a 88 := fun a ha => by
@@ -69,7 +69,7 @@ theorem deposit_cpi_authentic {ι : Type} [DecidableEq ι] {L : OriginalSlotLayo
   have hreq : ∀ (f : Unit → SolanaM Unit) (e : UInt64) (w : SvmState),
       (SolanaM.require ((0 : UInt64) ≤ MAX_LEGS) e >>= f) w = f () w := fun _ _ _ => rfl
   rw [hreq] at run
-  iterate 7 rw [Percolator.Verify.TypedVaultWithdrawCpi.bind_loadU64_eq] at run
+  iterate 7 rw [Percolator.Verify.AbstractVaultWithdrawCpi.bind_loadU64_eq] at run
   rw [table.1, table.2.1, table.2.2.1, table.2.2.2.1, table.2.2.2.2.1, table.2.2.2.2.2.1, table.2.2.2.2.2.2] at run
   simp only [show ¬ ((0 : UInt64) > 0) from by decide, show (7 : UInt64) + 0 = 7 from rfl,
     show ((0 : UInt8) != 0) = false from rfl, Bool.false_eq_true, ↓reduceIte] at run
@@ -84,7 +84,7 @@ theorem deposit_cpi_authentic {ι : Type} [DecidableEq ι] {L : OriginalSlotLayo
       CPI.writeInstruction buf program.keyPtr layout.metasPtr (UInt64.ofNat layout.entries.length) (buf + 1120) 9
       let rc ← sysInvokeSignedC buf (buf + 280) 7 0 0
       SolanaM.require (rc == 0) rc) { s with stackSp := buf } = .ok () t := by
-    simpa only [layout, entries, views, Percolator.Verify.TypedVaultWithdrawCpi.vtEntries,
+    simpa only [layout, entries, views, Percolator.Verify.AbstractVaultWithdrawCpi.vtEntries,
       writeMetasList, writeInfosList, bind_assoc, pure_bind, u64_add_assoc, List.length_cons,
       List.length_nil, Nat.reduceAdd, Nat.reduceMul, UInt64.reduceOfNat, UInt64.reduceAdd] using run
   obtain ⟨_, _, b1, grouped⟩ := (bind_ok_iff ..).mp grouped
@@ -110,7 +110,7 @@ theorem deposit_cpi_authentic {ι : Type} [DecidableEq ι] {L : OriginalSlotLayo
   obtain ⟨hOp, hAmt⟩ := op_and_u64_of_memReadBytes (wire.dataPtr ▸ hDPNW) hPay
   have hRes := authentic_cpi_of_wire (L := L) (isWithdraw := false) (amt := amount) (iPfl := iPfl)
     hAuth wire (signedCall_of_checked (err := id) checked) room.2 hPercAb hProg rfl hDPNW
-    hOp hAmt ⟨dex, 1, 0, 1, 0, _, _, by dsimp only [layout, entries, Percolator.Verify.TypedVaultWithdrawCpi.vtEntries]
+    hOp hAmt ⟨dex, 1, 0, 1, 0, _, _, by dsimp only [layout, entries, AbstractVaultWithdrawCpi.vtEntries]
                                         rw [hPfl],
       by dsimp only [layout, views]
          rw [hPfl], hNe01⟩ hMap hNd hLens

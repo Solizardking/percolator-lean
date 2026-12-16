@@ -23,7 +23,7 @@ namespace Percolator.Verify.AbstractVaultSovereignOpenWitness
 
 open LeanSVM LeanSVM.AccountView LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.PercolatorVault
 open Percolator.Verify.AbstractSealevelLts Percolator.Verify.AbstractJustMustExit
-open Percolator.Verify.TypedVaultWithdrawExists Percolator.Verify.TypedVaultWithdrawFull
+open Percolator.Verify.AbstractVaultWithdrawExists Percolator.Verify.AbstractVaultWithdrawFull
 open Percolator.Verify.AbstractVaultOpenDelayedFixture Percolator.Verify.AbstractVaultOpenDelayedFinal
 open Percolator.Verify.AbstractVaultSovereignModel Percolator.Verify.AbstractVaultSovereignOpenDispatch
 open Percolator.Verify.AbstractVaultSovereignConcState Percolator.Verify.AbstractVaultSovereignConcTx
@@ -89,7 +89,7 @@ theorem vaultOpen_frame : AmmSelf vaultOpenRaw.svm vaultOpenRaw.ammCtx ∧
   · simp only [wallSpans, vaultOpenRaw, openAmmCtx, List.forall_mem_cons, List.not_mem_nil, false_imp_iff, implies_true,
       and_true]
     decide +kernel
-  · simp only [Percolator.Verify.TypedVaultWithdrawFull.vtViewsTrail, vaultOpenRaw, openAmmCtx, List.cons_append,
+  · simp only [Percolator.Verify.AbstractVaultWithdrawFull.vtViewsTrail, vaultOpenRaw, openAmmCtx, List.cons_append,
       List.nil_append, List.forall_mem_cons, List.not_mem_nil, false_imp_iff, implies_true, and_true]
     decide +kernel
 

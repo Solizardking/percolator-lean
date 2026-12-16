@@ -278,7 +278,7 @@ theorem deposit_cpi_decode {s t : SvmState}
       s.readU64 (accs + 48) = tokenProgram)
     (run : cpiVaultTransfer7 program accs IxOp.depositCollateral amount 0 0 0 0 0 s = .ok () t) :
     let buf := s.stackSp - 1208
-    let entries := Percolator.Verify.TypedVaultWithdrawCpi.vtEntries dex pfl owner token mint dexVault tokenProgram
+    let entries := Percolator.Verify.AbstractVaultWithdrawCpi.vtEntries dex pfl owner token mint dexVault tokenProgram
     let views := [dex, pfl, owner, token, mint, dexVault, tokenProgram]
     let L : CpiBufLayout := ⟨buf, buf + 40, buf + 280, entries, views, 0, 0⟩
     ∃ u, CpiInvokeSpec s u L.call program ⟨buf + 1120, 9⟩ entries views ∧
@@ -287,7 +287,7 @@ theorem deposit_cpi_decode {s t : SvmState}
       AccountFrameAuto.StepFrame (writableByte L.call u) s.stackSp.toNat s t := by
   intro buf entries views L
   have bg : CpiScratchBudget s 1208 buf := CpiScratchBudget.of_room room nz
-  have fits := Percolator.Verify.TypedVaultWithdrawCpi.vt_fits bg dex pfl owner token mint dexVault tokenProgram
+  have fits := Percolator.Verify.AbstractVaultWithdrawCpi.vt_fits bg dex pfl owner token mint dexVault tokenProgram
   have fit : L.Fits buf s.stackSp := ⟨fits.ixBounds, fits.metasBounds, fits.infosBounds, fits.stackLimit,
     fits.disjIxMetas, fits.disjIxInfos, fits.disjMetasInfos, fits.metasCount, fits.viewsCount⟩
   obtain ⟨_, _, _, u, hOp, hM, hI, hX, wire, scratch, cfg, _, _, _, bytes, _⟩ :=
@@ -304,7 +304,7 @@ theorem deposit_cpi_decode {s t : SvmState}
   have hreq : ∀ (f : Unit → SolanaM Unit) (e : UInt64) (w : SvmState),
       (SolanaM.require ((0 : UInt64) ≤ MAX_LEGS) e >>= f) w = f () w := fun _ _ _ => rfl
   rw [hreq] at run
-  iterate 7 rw [Percolator.Verify.TypedVaultWithdrawCpi.bind_loadU64_eq] at run
+  iterate 7 rw [Percolator.Verify.AbstractVaultWithdrawCpi.bind_loadU64_eq] at run
   rw [table.1, table.2.1, table.2.2.1, table.2.2.2.1, table.2.2.2.2.1,
     table.2.2.2.2.2.1, table.2.2.2.2.2.2] at run
   simp only [show ¬ ((0 : UInt64) > 0) from by decide,
@@ -320,7 +320,7 @@ theorem deposit_cpi_decode {s t : SvmState}
       CPI.writeInstruction buf program.keyPtr L.metasPtr (UInt64.ofNat L.entries.length) (buf + 1120) 9
       let rc ← sysInvokeSignedC buf (buf + 280) 7 0 0
       SolanaM.require (rc == 0) rc) { s with stackSp := buf } = .ok () t := by
-    simpa only [L, entries, views, Percolator.Verify.TypedVaultWithdrawCpi.vtEntries, writeMetasList,
+    simpa only [L, entries, views, Percolator.Verify.AbstractVaultWithdrawCpi.vtEntries, writeMetasList,
       writeInfosList, bind_assoc, pure_bind, u64_add_assoc, List.length_cons, List.length_nil,
       Nat.reduceAdd, Nat.reduceMul, UInt64.reduceOfNat, UInt64.reduceAdd] using tail
   obtain ⟨_, _, before, grouped⟩ := (bind_ok_iff ..).mp grouped
@@ -1131,7 +1131,7 @@ private theorem deposit_body_split {a : DepositAccounts} {amount : UInt64} {magi
   obtain ⟨⟨⟩, initialized, init, run⟩ := (bind_ok_iff ..).mp grouped
   obtain ⟨⟨minOut, slot, nav⟩, preState, pre, run⟩ := (bind_ok_iff ..).mp run
   dsimp only at run
-  rw [Percolator.Verify.TypedVaultWithdrawCpi.bind_loadU64_eq] at run
+  rw [Percolator.Verify.AbstractVaultWithdrawCpi.bind_loadU64_eq] at run
   obtain ⟨⟨minted, total⟩, priced, price, run⟩ := (bind_ok_iff ..).mp run
   dsimp only at run
   svm_symexec run
@@ -1598,7 +1598,7 @@ private theorem deposit_cpi_bridge {progId pool : Pubkey} {c : Chain}
     have := stagedRoom.1
     change 1208 < staged.stackSp.toNat
     omega)
-  let entries := Percolator.Verify.TypedVaultWithdrawCpi.vtEntries
+  let entries := Percolator.Verify.AbstractVaultWithdrawCpi.vtEntries
     a.dex a.vaultPfl a.depositor a.depositorTok a.mint a.dexVault a.tokProg
   let L : CpiBufLayout := ⟨staged.stackSp - 1208, staged.stackSp - 1208 + 40,
     staged.stackSp - 1208 + 280, entries,

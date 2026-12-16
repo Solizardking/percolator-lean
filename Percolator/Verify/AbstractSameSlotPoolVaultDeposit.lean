@@ -145,7 +145,7 @@ private theorem dep_cpi_same_slot {p : Pool} {c : Chain} {metas : List TxAccMeta
   obtain ⟨u, wire, signed, scratch, wireCfg, op, _⟩ :=
     deposit_cpi_decode (st.room.mono (by decide)) hnz hmems st.table cpi
   let call := (⟨staged.stackSp - 1208, staged.stackSp - 1208 + 40, staged.stackSp - 1208 + 280,
-    Percolator.Verify.TypedVaultWithdrawCpi.vtEntries a.dex a.vaultPfl a.depositor a.depositorTok
+    Percolator.Verify.AbstractVaultWithdrawCpi.vtEntries a.dex a.vaultPfl a.depositor a.depositorTok
       a.mint a.dexVault a.tokProg,
     [a.dex, a.vaultPfl, a.depositor, a.depositorTok, a.mint, a.dexVault, a.tokProg], 0, 0⟩ :
       CpiInvokeAuto.CpiBufLayout).call

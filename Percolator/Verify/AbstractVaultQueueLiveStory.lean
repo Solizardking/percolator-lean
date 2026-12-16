@@ -22,7 +22,7 @@ open LeanSVM LeanSVM.Verify Percolator Percolator.PercolatorVault
 open TypedShareLedgerTrace TypedQueueNiMath TypedVaultLpDelta TypedVaultLpReceiptNi TypedVaultQueueNiSteps
 open TypedVaultQueueLiveMath AbstractVaultQueueLiveStep AbstractVaultQueueLiveStepProof TypedVaultQueueNiReadback
 open AbstractVaultQueueLiveReqSnap AbstractVaultQueueLiveWithdraw AbstractVaultOpenPay AbstractVaultOpenCompose
-open TypedVaultWithdrawExists TypedVaultWithdrawCpi TypedVaultWithdrawFinal TypedVaultWithdrawFull
+open AbstractVaultWithdrawExists AbstractVaultWithdrawCpi AbstractVaultWithdrawFinal AbstractVaultWithdrawFull
 
 /-- Multi-step invariant preservation and `LossBoundedRatio` across any
 `CompiledVaultLiveQueueTrace`. -/
@@ -189,7 +189,7 @@ theorem compiled_lp_a_exit_liveness {cfg : VaultLpConfig} {rKey lpOwner : Pubkey
     {reqCpi : VerifyCpiHandler} {postReq : SvmState}
     {wdMetas : List TxAccMeta} {wdSg : List Pubkey} {wdIx : ByteArray}
     {wdLinked : List (List UInt8)}
-    {nAccounts : UInt64} {a : TypedVaultWithdrawExists.Accs} {mkts : List AccountView}
+    {nAccounts : UInt64} {a : AbstractVaultWithdrawExists.Accs} {mkts : List AccountView}
     {ix : LeanSVM.ByteSlice} {progId : Ptr}
     (hLive0 : VaultLiveBound cfg c0)
     (hRec0 : ProtectedVaultReceipt cfg.vaultProgId cfg.vaultKey rKey lpOwner c0)

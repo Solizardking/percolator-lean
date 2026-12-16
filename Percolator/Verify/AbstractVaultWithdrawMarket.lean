@@ -1,5 +1,5 @@
 import LeanSVM.Verify.SlotFrameAuto
-import Percolator.Verify.TypedVaultWithdrawExists
+import Percolator.Verify.AbstractVaultWithdrawExistsC
 import Percolator.Verify.AbstractVaultWithdrawPricing
 
 /-! The valuation step is indexed by its scratch consumption. A flat book
@@ -8,7 +8,7 @@ import Percolator.Verify.AbstractVaultWithdrawPricing
 
 namespace Percolator.Verify.AbstractVaultWithdrawMarket
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.WireAuto LeanSVM.Verify.MathSpecs
-open Percolator Percolator.PercolatorVault Percolator.Verify.TypedVaultWithdrawExists
+open Percolator Percolator.PercolatorVault Percolator.Verify.AbstractVaultWithdrawExists
 
 abbrev pending (a : Accs) := inSpan (a.vault.dataPtr + PvOff.totalPendingShares) 8
 

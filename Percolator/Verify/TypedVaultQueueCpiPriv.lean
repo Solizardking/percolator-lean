@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedSameSlotPoolVaultDepBook
-import Percolator.Verify.TypedVaultWithdrawExists
+import Percolator.Verify.AbstractVaultWithdrawExistsC
 import LeanSVM.Verify.Hygiene
 
 /-!

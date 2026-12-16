@@ -11,8 +11,8 @@ namespace Percolator.Verify.TypedVaultLpFlatWdBridge
 open LeanSVM LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.WireAuto.CpiBufAuto
 open LeanSVM.Verify.MathSpecs LeanSVM.Verify.CpiInvokeAuto
 open Percolator Percolator.PercolatorVault
-open Percolator.Verify.TypedVaultWithdrawExists Percolator.Verify.TypedVaultWithdrawCpi
-open Percolator.Verify.TypedVaultWithdrawFinal Percolator.Verify.TypedVaultCpiDischarge
+open Percolator.Verify.AbstractVaultWithdrawExists Percolator.Verify.AbstractVaultWithdrawCpi
+open Percolator.Verify.AbstractVaultWithdrawFinal Percolator.Verify.TypedVaultCpiDischarge
 open Percolator.Verify.TypedVaultLpWithdrawPre Percolator.Verify.TypedVaultLpDelta
 
 instance instDecInAccMem (p : Ptr) (n : Nat) : Decidable (inAccMem p n) :=

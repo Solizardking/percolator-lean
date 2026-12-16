@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedVaultWithdrawFull
+import Percolator.Verify.AbstractVaultWithdrawFullM
 
 /-! Immediate withdrawals on a book with no active legs. Instantiating both
     scratch budgets at zero gives the 80 byte prefix and 136 byte call site. -/
@@ -6,9 +6,9 @@ namespace Percolator.Verify.AbstractVaultWithdrawFlat
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.WireAuto LeanSVM.Verify.TxForward LeanSVM.Verify.MathSpecs
 open Percolator Percolator.PercolatorVault LeanSVM.CPI LeanSVM.Verify.CpiInvokeAuto
 open LeanSVM.Verify.WireAuto.CpiBufAuto (inAccMem inAccMem_sub)
-open Percolator.Verify.TypedVaultWithdrawExists Percolator.Verify.TypedVaultWithdrawCpi
-open Percolator.Verify.TypedVaultWithdrawFinal
-open Percolator.Verify.TypedVaultWithdrawFull
+open Percolator.Verify.AbstractVaultWithdrawExists Percolator.Verify.AbstractVaultWithdrawCpi
+open Percolator.Verify.AbstractVaultWithdrawFinal
+open Percolator.Verify.AbstractVaultWithdrawFull
 
 theorem toTrail {a : Accs} {bump : UInt8} {s : SvmState} (h : CpiMemH a bump s) :
     CpiMemHTrail a [] bump s :=
@@ -166,21 +166,21 @@ theorem handleWithdrawVault_flat_pos_exists (input : Ptr) (a : Accs) (ix : LeanS
 
 end Percolator.Verify.AbstractVaultWithdrawFlat
 
-namespace Percolator.Verify.TypedVaultWithdrawFinal
+namespace Percolator.Verify.AbstractVaultWithdrawFinal
 export Percolator.Verify.AbstractVaultWithdrawFlat
   (hwCpi_run handleWithdrawVault_flat_exists handleWithdrawVault_flat_pos_exists)
 namespace CpiMemH
 export Percolator.Verify.AbstractVaultWithdrawFlat (frame)
 end CpiMemH
-end Percolator.Verify.TypedVaultWithdrawFinal
+end Percolator.Verify.AbstractVaultWithdrawFinal
 
-namespace Percolator.Verify.TypedVaultWithdrawCpi
+namespace Percolator.Verify.AbstractVaultWithdrawCpi
 export Percolator.Verify.AbstractVaultWithdrawFlat (cpiVaultTransfer7_committed_exists)
-end Percolator.Verify.TypedVaultWithdrawCpi
+end Percolator.Verify.AbstractVaultWithdrawCpi
 
-namespace Percolator.Verify.TypedVaultWithdrawExists
+namespace Percolator.Verify.AbstractVaultWithdrawExists
 export Percolator.Verify.AbstractVaultWithdrawFlat (handleWithdrawVault_flat_cps handleWithdrawVault_flat_zero_exists)
-end Percolator.Verify.TypedVaultWithdrawExists
+end Percolator.Verify.AbstractVaultWithdrawExists
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do

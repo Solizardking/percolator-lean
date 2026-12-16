@@ -36,7 +36,7 @@ burn, `NavPerShareNonDecreasing`, and `VaultLiveAt` with ZERO `deferredCoreCpiHa
 assumed `hPostExit`. -/
 theorem withdraw_authentic_pos_post_gate {cfg : VaultLpConfig} {c : Chain} {prePfl : ChainAcct}
     {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray}
-    {a : TypedVaultWithdrawExists.Accs} {payout mk nm : UInt64} {uB2 post : SvmState}
+    {a : AbstractVaultWithdrawExists.Accs} {payout mk nm : UInt64} {uB2 post : SvmState}
     (bounds : AgaveTxBounds c metas sg ix)
     (hK0 : (metas[0]?).map TxAccMeta.key = some cfg.vaultKey)
     (hK5 : (metas[5]?).map TxAccMeta.key = some cfg.lpPflKey)
@@ -58,7 +58,7 @@ theorem withdraw_authentic_pos_post_gate {cfg : VaultLpConfig} {c : Chain} {preP
         (calleeLinkedProgramCpiHandler cfg.w.progId Core.dispatch defaultCpiHandler)
         [pubkeyToBytes cfg.w.progId]) =
       .ok (a, payout, mk, nm) uB2)
-    (hCpiRun : TypedVaultWithdrawExists.hwCpi a payout mk nm uB2 = .ok () post) :
+    (hCpiRun : AbstractVaultWithdrawExists.hwCpi a payout mk nm uB2 = .ok () post) :
     let c' := commitTx c metas sg post
     let burn := byteArrayReadU64 ix 1
     ∃ postPfl,

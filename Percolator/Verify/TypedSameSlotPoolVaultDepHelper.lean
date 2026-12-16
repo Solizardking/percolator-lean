@@ -48,7 +48,7 @@ theorem dep_body_split {a : DepositAccounts} {amount : UInt64} {magic : UInt32}
   obtain ⟨⟨⟩, initialized, init, run1⟩ := (bind_ok_iff ..).mp grouped
   obtain ⟨⟨minOut, slot, nav⟩, preState, pre, run2⟩ := (bind_ok_iff ..).mp run1
   dsimp only at run2
-  rw [Percolator.Verify.TypedVaultWithdrawCpi.bind_loadU64_eq] at run2
+  rw [Percolator.Verify.AbstractVaultWithdrawCpi.bind_loadU64_eq] at run2
   obtain ⟨⟨minted, total⟩, priced, price, run3⟩ := (bind_ok_iff ..).mp run2
   dsimp only at run3
   svm_symexec run3

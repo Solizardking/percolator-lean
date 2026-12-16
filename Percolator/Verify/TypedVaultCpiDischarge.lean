@@ -24,8 +24,8 @@ open LeanSVM.Verify.WireAuto LeanSVM.Verify.WireAuto.CpiBufAuto LeanSVM.Verify.T
 open Percolator Percolator.Core Percolator.Core.VaultOps Percolator.InsuranceModule
 open Percolator.Verify.TypedInsCpiForward Percolator.Verify.TypedInsWithdrawExists
 open Percolator.Verify.TypedInsWithdrawPayment
-open Percolator.Verify.TypedVaultWithdrawExists Percolator.Verify.TypedVaultWithdrawCpi
-open Percolator.Verify.TypedVaultWithdrawFinal
+open Percolator.Verify.AbstractVaultWithdrawExists Percolator.Verify.AbstractVaultWithdrawCpi
+open Percolator.Verify.AbstractVaultWithdrawFinal
 
 open Percolator.Verify.TypedCoreCpiDischarge
 open Percolator.PercolatorVault
@@ -901,8 +901,8 @@ structure EndToEndVaultHyps (input : Ptr) (a : Accs) (ix : LeanSVM.ByteSlice) (p
 theorem handleWithdrawVault_end_to_end {input : Ptr} {a : Accs} {ix : LeanSVM.ByteSlice} {progId : Ptr}
     {s : SvmState} (H : EndToEndVaultHyps input a ix progId s) :
     ∃ v, PercolatorVault.handleWithdrawVault input s = .ok () v ∧
-      TypedVaultWithdrawFinal.WithdrawPost a ix s v
-        (fun x => Wall a x ∨ TypedVaultWithdrawCpi.CpiFoot s (Seven a) x) := by
+      AbstractVaultWithdrawFinal.WithdrawPost a ix s v
+        (fun x => Wall a x ∨ AbstractVaultWithdrawCpi.CpiFoot s (Seven a) x) := by
   apply handleWithdrawVault_flat_exists input a ix progId s (vaultInput_header H.wire H.checks)
     H.room H.align H.lay H.nav H.fresh H.burn H.balances (fun _ => H.payment)
   intro pos t fr pl step
@@ -924,8 +924,8 @@ theorem vault_withdraw_dispatch_end_to_end {input : Ptr} {a : Accs} {ix : LeanSV
     {s : SvmState} (H : EndToEndVaultHyps input a ix progId s)
     (op : s.readU8 ix.ptr = 3) :
     ∃ v, PercolatorVault.dispatch input s = .ok () v ∧
-      TypedVaultWithdrawFinal.WithdrawPost a ix s v
-        (fun x => Wall a x ∨ TypedVaultWithdrawCpi.CpiFoot s (Seven a) x) := by
+      AbstractVaultWithdrawFinal.WithdrawPost a ix s v
+        (fun x => Wall a x ∨ AbstractVaultWithdrawCpi.CpiFoot s (Seven a) x) := by
   obtain ⟨v, run, post⟩ := handleWithdrawVault_end_to_end H
   refine ⟨v, ?_, post⟩
   unfold PercolatorVault.dispatch

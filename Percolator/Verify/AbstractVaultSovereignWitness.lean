@@ -17,7 +17,7 @@ open LeanSVM LeanSVM.AccountView LeanSVM.Verify LeanSVM.Verify.WireAuto.CpiBufAu
 open Percolator.PercolatorVault Percolator.OracleAmmMatcher Percolator.Verify.TypedVaultQueueNiFixture
 open Percolator.Verify.AbstractSealevelLts Percolator.Verify.AbstractJustMustExit
 open Percolator.Verify.AbstractVaultCancelUnlockedGuard Percolator.Verify.AbstractVaultCancelPendingGuard
-open Percolator.Verify.TypedVaultWithdrawExists Percolator.Verify.AbstractVaultQueueLiveFixture
+open Percolator.Verify.AbstractVaultWithdrawExists Percolator.Verify.AbstractVaultQueueLiveFixture
 open Percolator.Verify.AbstractVaultQueueLiveWdPremises Percolator.Verify.AbstractVaultSovereignModel
 open Percolator.Verify.AbstractVaultSovereignConcState Percolator.Verify.AbstractVaultSovereignExit
 open Percolator.Verify.AbstractVaultSovereignConcTx Percolator.Verify.AbstractVaultSovereignTrace
@@ -107,7 +107,7 @@ theorem vaultInit_frame : AmmSelf vaultInitRaw.svm vaultInitRaw.ammCtx ∧
   · simp only [wallSpans, vaultInitRaw, List.forall_mem_cons, List.not_mem_nil, false_imp_iff, implies_true,
       and_true]
     decide +kernel
-  · simp only [Percolator.Verify.TypedVaultWithdrawFull.vtViewsTrail, vaultInitRaw, List.cons_append,
+  · simp only [Percolator.Verify.AbstractVaultWithdrawFull.vtViewsTrail, vaultInitRaw, List.cons_append,
       List.nil_append, List.forall_mem_cons, List.not_mem_nil, false_imp_iff, implies_true, and_true]
     decide +kernel
 

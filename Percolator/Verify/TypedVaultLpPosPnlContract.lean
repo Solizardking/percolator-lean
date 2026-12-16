@@ -9,8 +9,8 @@ set_option autoImplicit false
 namespace Percolator.Verify.TypedVaultLpPosPnlContract
 open LeanSVM LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.CpiCommitAuto LeanSVM.Verify.CpiInvokeAuto
 open LeanSVM.Verify.WireAuto.CpiBufAuto LeanSVM.Verify.MathSpecs Percolator Percolator.PercolatorVault
-open Percolator.Verify.TypedVaultWithdrawExists Percolator.Verify.TypedVaultWithdrawCpi
-open Percolator.Verify.TypedVaultWithdrawFinal Percolator.Verify.TypedVaultLpWithdrawPre
+open Percolator.Verify.AbstractVaultWithdrawExists Percolator.Verify.AbstractVaultWithdrawCpi
+open Percolator.Verify.AbstractVaultWithdrawFinal Percolator.Verify.TypedVaultLpWithdrawPre
 open Percolator.Verify.TypedVaultLpWitnessFixture Percolator.Verify.TypedVaultLpFlatWdBridge
 open Percolator.Verify.TypedVaultLpFlatCpiBridge Percolator.Verify.TypedVaultLpPosPnlFixture
 open Percolator.Verify.TypedVaultLpPosPnlCore Percolator.Verify.TypedVaultLpPosPnlBridge

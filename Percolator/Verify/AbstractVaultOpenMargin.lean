@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedVaultCpiDischarge
-import Percolator.Verify.TypedVaultWithdrawFull
+import Percolator.Verify.AbstractVaultWithdrawFullM
 import Percolator.Verify.TypedWithdrawOpenMultiLeg
 import LeanSVM.Verify.DispatchFrameTactic
 import LeanSVM.Verify.Hygiene
@@ -13,7 +13,7 @@ open LeanSVM.Verify.DoStep LeanSVM.Verify.MathSpecs LeanSVM.Verify.SplTokenSpecs
 open LeanSVM.Input Percolator.Verify.AbstractWindDownAndLiveness Percolator.Verify.AbstractWindDownTrace
 open Percolator.Verify.TypedOutageExit Percolator.TypedAccounts Percolator.Core.Kernels.Specs
 open LeanSVM.Verify.DispatchFrameTactic Percolator.Verify.TypedWithdrawOpenMultiLeg
-open Percolator.Verify.TypedCoreCpiDischarge Percolator.Verify.TypedVaultWithdrawFull Percolator
+open Percolator.Verify.TypedCoreCpiDischarge Percolator.Verify.AbstractVaultWithdrawFull Percolator
 open LeanSVM.Verify.WireAuto.CpiBufAuto LeanSVM.Verify.ConstructiveAuto
 
 /-- Non-memory execution environment tuple preserved by pure/read-only freshness kernels. -/

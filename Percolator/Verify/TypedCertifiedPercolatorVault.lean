@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedCertifiedElfBridge
-import Percolator.Verify.TypedVaultWithdrawFull
+import Percolator.Verify.AbstractVaultWithdrawFullM
 
 /-!
 Certified-ELF composition leaf for `Percolator.PercolatorVault` (Issues #105, #169).
@@ -15,8 +15,8 @@ open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open LeanSVM.Compiler LeanSVM.Compiler.LowerObservation LeanSVM.Compiler.ProgramMachine
 open LeanSVM.Compiler.CertifiedAdmissibility LeanSVM.Compiler.CertificateSHA256
 open Percolator Percolator.PercolatorVault Percolator.Verify.TypedCertifiedElfBridge
-open Percolator.Verify.TypedVaultWithdrawFull Percolator.Verify.TypedVaultWithdrawFinal
-open Percolator.Verify.TypedVaultWithdrawExists Percolator.Verify.TypedVaultWithdrawCpi
+open Percolator.Verify.AbstractVaultWithdrawFull Percolator.Verify.AbstractVaultWithdrawFinal
+open Percolator.Verify.AbstractVaultWithdrawExists Percolator.Verify.AbstractVaultWithdrawCpi
 def expectedElfSize : Nat := 69120
 def expectedSha256Hex : String :=
   "abffc0196a2bdc86a626a7eb5907c8e02cafad9fe3747482a328303d870ec4e2"

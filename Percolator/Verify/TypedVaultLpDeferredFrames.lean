@@ -222,13 +222,13 @@ theorem cpiTakeoverLiquidateSigned_deferred_frame {perc : AccountView} {accs9 : 
   · simp only [hTr, ↓reduceIte] at run
     exact hTail uA hCur run
 
-/-- `TypedVaultWithdrawExists.hwCpi` under `deferredCoreCpiHandler` modifies strictly stack memory. -/
-theorem hwCpi_deferred_frame {a : TypedVaultWithdrawExists.Accs} {payout mk nm : UInt64}
+/-- `AbstractVaultWithdrawExists.hwCpi` under `deferredCoreCpiHandler` modifies strictly stack memory. -/
+theorem hwCpi_deferred_frame {a : AbstractVaultWithdrawExists.Accs} {payout mk nm : UInt64}
     {u t : SvmState} (room : 1264 ≤ u.stackSp.toNat) (hi : u.stackSp.toNat ≤ STACK_MEM_HI.toNat)
     (hHdl : u.cpiHandler = deferredCoreCpiHandler)
-    (run : TypedVaultWithdrawExists.hwCpi a payout mk nm u = .ok () t) :
+    (run : AbstractVaultWithdrawExists.hwCpi a payout mk nm u = .ok () t) :
     MemStackOr u t (fun _ => False) := by
-  unfold TypedVaultWithdrawExists.hwCpi TypedVaultWithdrawExists.hwGate at run
+  unfold AbstractVaultWithdrawExists.hwCpi AbstractVaultWithdrawExists.hwGate at run
   by_cases hPos : payout > 0
   · simp only [hPos, ↓reduceIte] at run
     obtain ⟨accs7, sA, hAl, run⟩ := (bind_ok_iff ..).mp run

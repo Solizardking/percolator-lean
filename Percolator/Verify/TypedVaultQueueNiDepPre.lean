@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedVaultQueueNiFixture
-import Percolator.Verify.TypedVaultWithdrawExists
+import Percolator.Verify.AbstractVaultWithdrawExistsC
 import Percolator.Verify.AbstractVaultDepositNavPost
 import LeanSVM.Verify.Hygiene
 
@@ -11,7 +11,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.TxCommitFrame LeanSVM.Verify.MathSpec
 open LeanSVM.Verify.WireAuto.CpiBufAuto LeanSVM.Verify.TxForward
 open Percolator PercolatorVault
 open Percolator.Verify.AbstractVaultDeposit
-open Percolator.Verify.TypedVaultWithdrawExists
+open Percolator.Verify.AbstractVaultWithdrawExists
 open Percolator.Verify.TypedVaultQueueNiReadback
 open Percolator.Verify.TypedVaultQueueNiFixture
 

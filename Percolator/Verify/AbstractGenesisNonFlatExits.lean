@@ -21,9 +21,9 @@ open Percolator.PercolatorVault Percolator.Core.Kernels.Specs Percolator.Verify.
 open Percolator.Verify.TypedCoreCpiDischarge Percolator.Verify.TypedInsWithdrawExists
 open Percolator.Verify.TypedInsRequestCloseExists Percolator.Verify.TypedInsDelayedCompose
 open Percolator.Verify.TypedWithdrawOpenMultiLeg Percolator.Verify.TypedGenesisNonFlatBacking
-open Percolator.Verify.TypedGenesisViewBacking Percolator.Verify.TypedVaultWithdrawExists
-open Percolator.Verify.TypedVaultWithdrawCpi Percolator.Verify.TypedVaultWithdrawFinal
-open Percolator.Verify.TypedVaultWithdrawFull Percolator.Verify.AbstractVaultOpenTrailBase
+open Percolator.Verify.TypedGenesisViewBacking Percolator.Verify.AbstractVaultWithdrawExists
+open Percolator.Verify.AbstractVaultWithdrawCpi Percolator.Verify.AbstractVaultWithdrawFinal
+open Percolator.Verify.AbstractVaultWithdrawFull Percolator.Verify.AbstractVaultOpenTrailBase
 open Percolator.Verify.AbstractVaultOpenTrailAccess Percolator.Verify.AbstractVaultOpenTrailFinal
 
 /-- Shared compiled postcondition for `handleWithdraw` on insurance/buffer pools. -/
@@ -185,7 +185,7 @@ theorem vault_withdraw_delayed_dispatch_general_from_genesis {pflKey : Pubkey} {
     (handler : s.cpiHandler = calleeLinkedProgramCpiHandler (accKey s a.percProg) (coreDispatchAtSlot s.slot) fallback)
     (budget : s.txDataAllocated ≤ MAX_TX_DATA_ALLOC) (opcode : s.readU8 ix.ptr = 3) :
     ∃ v, PercolatorVault.dispatch input s = .ok () v ∧
-      WithdrawPostFull a ix s v (fun x => Wall a x ∨ TypedVaultWithdrawCpi.CpiFoot s (WViews a mkts) x) ∧
+      WithdrawPostFull a ix s v (fun x => Wall a x ∨ AbstractVaultWithdrawCpi.CpiFoot s (WViews a mkts) x) ∧
       payoutOfFull a ix s = (let live := payoutOf a ix s
         let capLim := UInt64.ofNat (floorMulDiv (s.readU64 (ix.ptr + 1)).toNat
           (s.readU64 (a.receipt.dataPtr + PvRecOff.exitCapPayout)).toNat

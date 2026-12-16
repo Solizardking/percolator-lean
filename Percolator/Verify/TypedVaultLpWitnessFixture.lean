@@ -204,12 +204,12 @@ concrete intermediate and post-states. -/
 theorem of_withdraw_pre_cpi {s0 : SvmState} {p : UInt64}
     (h : (match TypedVaultLpWithdrawPre.pvWithdrawPreCpi ACC_MEM_LO s0 with
       | .ok (a, pay, mk, nm) u =>
-        pay == p && match TypedVaultWithdrawExists.hwCpi a pay mk nm u with
+        pay == p && match AbstractVaultWithdrawExists.hwCpi a pay mk nm u with
           | .ok () _ => true | .err _ _ => false
       | .err _ _ => false) = true) :
     ∃ a mk nm u t,
       TypedVaultLpWithdrawPre.pvWithdrawPreCpi ACC_MEM_LO s0 = .ok (a, p, mk, nm) u ∧
-      TypedVaultWithdrawExists.hwCpi a p mk nm u = .ok () t := by
+      AbstractVaultWithdrawExists.hwCpi a p mk nm u = .ok () t := by
   cases hPre : TypedVaultLpWithdrawPre.pvWithdrawPreCpi ACC_MEM_LO s0 with
   | err _ _ =>
     rw [hPre] at h

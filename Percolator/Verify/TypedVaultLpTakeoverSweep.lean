@@ -66,10 +66,10 @@ theorem takeover_sweep_authentic_effects {ι : Type} [DecidableEq ι] {L : Origi
     have := hSwStk.1
     omega
   have hUSpHi : u.stackSp.toNat ≤ STACK_MEM_HI.toNat := Nat.le_trans hSwStk.2 hHi
-  rw [Percolator.Verify.TypedVaultWithdrawCpi.body_shape] at hCpiRun
+  rw [Percolator.Verify.AbstractVaultWithdrawCpi.body_shape] at hCpiRun
   rw [hPtrsE.1, hPtrsE.2.1, hPtrsE.2.2.1, hPtrsE.2.2.2.1, hPtrsE.2.2.2.2.1,
     hPtrsE.2.2.2.2.2.1, hPtrsE.2.2.2.2.2.2] at hCpiRun
-  unfold Percolator.Verify.TypedVaultWithdrawCpi.vtTail at hCpiRun
+  unfold Percolator.Verify.AbstractVaultWithdrawCpi.vtTail at hCpiRun
   obtain ⟨buf, u1, hAlloc, hCpiRun⟩ := (bind_ok_iff ..).mp hCpiRun
   have hAllocSpec := SplTokenSpecs.stackAlloc_ok (by decide) (by change 1208 ≤ u.stackSp.toNat
                                                                  omega) hAlloc
@@ -91,7 +91,7 @@ theorem takeover_sweep_authentic_effects {ι : Type} [DecidableEq ι] {L : Origi
     rcases ha with rfl | rfl | rfl | rfl | rfl | rfl | rfl
     all_goals exact hAccMem _
   obtain ⟨s2', sM, sI, sX, hStore, hMetas, hInfos, hInst, _, scX, _, metasR, infosR, hdrR, bytesR, _⟩ :=
-    Percolator.Verify.TypedVaultWithdrawCpi.marshal_stage (s := u) (percProg := perc)
+    Percolator.Verify.AbstractVaultWithdrawCpi.marshal_stage (s := u) (percProg := perc)
       (op := IxOp.depositCollateral) (amount := amt) bg hMems
   have hBn : buf.toNat + 1208 = u.stackSp.toNat := by
     have bNat := bg.bNat
@@ -100,7 +100,7 @@ theorem takeover_sweep_authentic_effects {ι : Type} [DecidableEq ι] {L : Origi
   have hStLt : STACK_MEM_HI.toNat < 2 ^ 64 := by decide
   have h1136 : (buf + 1136).toNat = buf.toNat + 1136 := bg.off_toNat (k := 1136) (by decide)
   obtain ⟨uCpi, hSeeds, _, trS, prS, spS, hdS, cpS, txS, slS, _, hSeedFr⟩ :=
-    Percolator.Verify.TypedVaultWithdrawCpi.seeds_run (buf + 1136) vk bump sX (by omega)
+    Percolator.Verify.AbstractVaultWithdrawCpi.seeds_run (buf + 1136) vk bump sX (by omega)
   have hTail : (do
       let rc ← sysInvokeSignedC buf (buf + 280) 7 (buf + 1136 + 56) 1
       SolanaM.require (rc == 0) rc) uCpi = .ok () s3 := by
@@ -113,16 +113,16 @@ theorem takeover_sweep_authentic_effects {ι : Type} [DecidableEq ι] {L : Origi
     have hS1 : (CPI.writeInstruction buf perc.keyPtr (buf + 40) 7 (buf + 1120) 9 >>= fun _ =>
         writePvPdaSeeds (buf + 1136) vk bump) sI = .ok (buf + 1136 + 56) uCpi :=
       (bind_ok_iff ..).mpr ⟨(), sX, hInst, hSeeds⟩
-    have hS2 := Percolator.Verify.TypedVaultWithdrawCpi.infos7_run (rest := fun _ => _) hInfos hS1
-    have hS3 := Percolator.Verify.TypedVaultWithdrawCpi.metas7_run (rest := fun _ => _) hMetas hS2
-    have hDet := Percolator.Verify.TypedVaultWithdrawCpi.op_run (rest := fun _ => _) hStore hS3
+    have hS2 := Percolator.Verify.AbstractVaultWithdrawCpi.infos7_run (rest := fun _ => _) hInfos hS1
+    have hS3 := Percolator.Verify.AbstractVaultWithdrawCpi.metas7_run (rest := fun _ => _) hMetas hS2
+    have hDet := Percolator.Verify.AbstractVaultWithdrawCpi.op_run (rest := fun _ => _) hStore hS3
     exact hPre (g := fun seedPtr => sysInvokeSignedC buf (buf + 280) 7 seedPtr 1 >>= fun rc =>
       SolanaM.require (rc == 0) rc) hDet (by simpa only [bind_assoc] using hCpiRun)
   obtain ⟨rc, s3', hSys, hReq⟩ := (bind_ok_iff ..).mp hTail
   obtain ⟨hRc0, rfl⟩ := (require_ok_iff ..).mp hReq
   have hRcEq : rc = 0 := beq_iff_eq.mp hRc0
   subst hRcEq
-  let call : CpiCallArgs := (Percolator.Verify.TypedVaultWithdrawCpi.vtLayout buf
+  let call : CpiCallArgs := (Percolator.Verify.AbstractVaultWithdrawCpi.vtLayout buf
     (L.slotPtr iDex) (L.slotPtr iPfl) (L.slotPtr iAuth) (L.slotPtr iFee)
     (L.slotPtr iMint) (L.slotPtr iDv) (L.slotPtr iTok)).call
   have hOk := signedCall_of_run (call := call) hSys
@@ -135,14 +135,14 @@ theorem takeover_sweep_authentic_effects {ι : Type} [DecidableEq ι] {L : Origi
   have h40 : (buf + 40).toNat = buf.toNat + 40 := bg.off_toNat (k := 40) (by decide)
   have h280 : (buf + 280).toNat = buf.toNat + 280 := bg.off_toNat (k := 280) (by decide)
   have metasS := metasR.preserve (W := inSpanNat (buf + 1136) 72) hFr' fun x hx => by
-    simp only [Percolator.Verify.TypedVaultWithdrawCpi.vtLayout,
-      Percolator.Verify.TypedVaultWithdrawCpi.vtEntries, List.length_cons, List.length_nil] at hx
+    simp only [Percolator.Verify.AbstractVaultWithdrawCpi.vtLayout,
+      Percolator.Verify.AbstractVaultWithdrawCpi.vtEntries, List.length_cons, List.length_nil] at hx
     unfold inSpanNat at hx ⊢
     rw [h40] at hx
     rw [h1136]
     omega
   have infosS := infosR.preserve (W := inSpanNat (buf + 1136) 72) hFr' fun x hx => by
-    simp only [Percolator.Verify.TypedVaultWithdrawCpi.vtLayout, List.length_cons, List.length_nil] at hx
+    simp only [Percolator.Verify.AbstractVaultWithdrawCpi.vtLayout, List.length_cons, List.length_nil] at hx
     unfold inSpanNat at hx ⊢
     rw [h280] at hx
     rw [h1136]
@@ -151,7 +151,7 @@ theorem takeover_sweep_authentic_effects {ι : Type} [DecidableEq ι] {L : Origi
     unfold inSpanNat at hx ⊢
     omega
   have hWire : CpiInvokeSpec u uCpi call perc ⟨buf + 1120, 9⟩
-      (Percolator.Verify.TypedVaultWithdrawCpi.vtEntries (L.slotPtr iDex) (L.slotPtr iPfl)
+      (Percolator.Verify.AbstractVaultWithdrawCpi.vtEntries (L.slotPtr iDex) (L.slotPtr iPfl)
         (L.slotPtr iAuth) (L.slotPtr iFee) (L.slotPtr iMint) (L.slotPtr iDv) (L.slotPtr iTok))
       [L.slotPtr iDex, L.slotPtr iPfl, L.slotPtr iAuth, L.slotPtr iFee,
        L.slotPtr iMint, L.slotPtr iDv, L.slotPtr iTok] :=

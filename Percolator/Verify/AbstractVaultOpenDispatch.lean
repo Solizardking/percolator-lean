@@ -6,8 +6,8 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractVaultOpenDispatch
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.WireAuto LeanSVM.Verify.WireAuto.CpiBufAuto
 open LeanSVM.Verify.ConstructiveAuto LeanSVM.Verify.MathSpecs Percolator Percolator.PercolatorVault
-open Percolator.TypedAccounts Percolator.Verify.TypedVaultWithdrawExists Percolator.Verify.TypedVaultWithdrawCpi
-open Percolator.Verify.TypedVaultWithdrawFinal Percolator.Verify.TypedVaultWithdrawFull
+open Percolator.TypedAccounts Percolator.Verify.AbstractVaultWithdrawExists Percolator.Verify.AbstractVaultWithdrawCpi
+open Percolator.Verify.AbstractVaultWithdrawFinal Percolator.Verify.AbstractVaultWithdrawFull
 open Percolator.Verify.TypedVaultSpotAlignedSufficiency Percolator.Verify.AbstractVaultOpenTrailBase
 open Percolator.Verify.AbstractVaultOpenPay Percolator.Verify.AbstractVaultOpenCompose
 
@@ -72,7 +72,7 @@ theorem vault_withdraw_delayed_of_spot_aligned_core_op7
     (opcode : s.readU8 ix.ptr = 3) :
     ∃ v, PercolatorVault.dispatch input s = .ok () v ∧
       WithdrawPostFull a ix s v
-        (fun x => Wall a x ∨ TypedVaultWithdrawCpi.CpiFoot s (WViews a mkts) x) ∧
+        (fun x => Wall a x ∨ AbstractVaultWithdrawCpi.CpiFoot s (WViews a mkts) x) ∧
       (s.readU64 (ix.ptr + 1) =
           s.readU64 (AccountView.dataPtr a.receipt + PvRecOff.pendingWithdrawShares) →
         v.readU64 (AccountView.dataPtr a.receipt + PvRecOff.pendingWithdrawShares) = 0 ∧
@@ -100,7 +100,7 @@ theorem vault_withdraw_open_lp_of_spot_aligned_core_op7
     (opcode : s.readU8 ix.ptr = 3) :
     ∃ v, PercolatorVault.dispatch input s = .ok () v ∧ 1 ≤ mkts.length ∧
       WithdrawPostFull a ix s v
-        (fun x => Wall a x ∨ TypedVaultWithdrawCpi.CpiFoot s (WViews a mkts) x) :=
+        (fun x => Wall a x ∨ AbstractVaultWithdrawCpi.CpiFoot s (WViews a mkts) x) :=
   vault_withdraw_open_lp_of_core_op7 input a mkts ix progId s ⟨spot.lower, spot.upper⟩
     spot.withdrawSafety hdr room align lay nav fresh shares queue balances paymentReads coreReads opcode
 

@@ -284,7 +284,7 @@ theorem vault_delayed_pending_delta {total pending burn : Nat}
 
 /-- The fixed account views and checks made before any account mutation. -/
 structure WithdrawEntry (input : Ptr) (s : SvmState)
-    (a : Percolator.Verify.TypedVaultWithdrawExists.Accs) (ixMin : UInt64 := 9) where
+    (a : Percolator.Verify.AbstractVaultWithdrawExists.Accs) (ixMin : UInt64 := 9) where
   count : UInt64
   slice : LeanSVM.ByteSlice
   program : Ptr
@@ -316,15 +316,15 @@ structure WithdrawEntry (input : Ptr) (s : SvmState)
 /-- Successful execution passes the exact account-check prefix and the clock syscall. -/
 theorem vault_withdraw_entry {input : Ptr} {s t : SvmState}
     (run : handleWithdrawVault input s = .ok () t) :
-    ∃ (a : Percolator.Verify.TypedVaultWithdrawExists.Accs)
+    ∃ (a : Percolator.Verify.AbstractVaultWithdrawExists.Accs)
       (entry : WithdrawEntry input s a) (slot : UInt64) (u : SvmState),
       PercolatorVault.getClockSlot s = .ok slot u ∧
-      Percolator.Verify.TypedVaultWithdrawExists.hwNav a entry.count entry.slice slot u = .ok () t := by
-  rw [Percolator.Verify.TypedVaultWithdrawExists.handle_split] at run
-  unfold Percolator.Verify.TypedVaultWithdrawExists.hwPre at run
+      Percolator.Verify.AbstractVaultWithdrawExists.hwNav a entry.count entry.slice slot u = .ok () t := by
+  rw [Percolator.Verify.AbstractVaultWithdrawExists.handle_split] at run
+  unfold Percolator.Verify.AbstractVaultWithdrawExists.hwPre at run
   svm_symexec run using [checkPvVault, PercolatorVault.requireNonDup, checkSplTokenProg]
   obtain ⟨slot, u, clock, tail⟩ := (bind_ok_iff ..).mp run
-  let a : Percolator.Verify.TypedVaultWithdrawExists.Accs :=
+  let a : Percolator.Verify.AbstractVaultWithdrawExists.Accs :=
     ⟨vault, receipt, owner, destTok, dex, vaultPfl, vaultAuthPda, mint, dexVault, tokProg, percProg⟩
   refine ⟨a, {
     count := n, slice := ix, program := progId, parsed := hparse, enough := hreq,
@@ -349,12 +349,12 @@ private theorem withdraw_count_pfl_length_core {data n count : Ptr} {pfl : Accou
 
 /-- Shared queue + fresh NAV + spot alignment decomposition with config and market-count witnesses. -/
 theorem withdraw_nav_execution_core
-    {a : Percolator.Verify.TypedVaultWithdrawExists.Accs} {n slot : UInt64}
+    {a : Percolator.Verify.AbstractVaultWithdrawExists.Accs} {n slot : UInt64}
     {ix : LeanSVM.ByteSlice} {s t : SvmState}
     (valid : SpanValid a.vault.dataPtr PvOff.size)
     (enough : 11 ≤ n.toNat) (bound : n.toNat ≤ 255)
     (room : 2296 ≤ s.stackSp.toNat) (hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
-    (run : Percolator.Verify.TypedVaultWithdrawExists.hwNav a n ix slot s = .ok () t) :
+    (run : Percolator.Verify.AbstractVaultWithdrawExists.hwNav a n ix slot s = .ok () t) :
     ∃ (mkt ctx cap nav nm : UInt64) (u v aligned : SvmState),
       MemStackOr s u (inSpan (a.vault.dataPtr + PvOff.totalPendingShares) 8) ∧
       (u.readU64 (a.vault.dataPtr + PvOff.totalPendingShares)).toNat =
@@ -367,7 +367,7 @@ theorem withdraw_nav_execution_core
       SymExec.SymFrame (fun _ => False) v aligned ∧
       MathSpecs.StackStep s aligned 2296 ∧
       pvCheckDepositSpotAligned a.vault.dataPtr a.vaultPfl a.percProg ctx true v = .ok () aligned ∧
-      Percolator.Verify.TypedVaultWithdrawExists.hwB1 a ix slot cap mkt nm aligned = .ok () t ∧
+      Percolator.Verify.AbstractVaultWithdrawExists.hwB1 a ix slot cap mkt nm aligned = .ok () t ∧
       11 + nm.toNat ≤ n.toNat ∧
       (0 < nm → ∃ w, MemStackOr s w (inSpan (a.vault.dataPtr + PvOff.totalPendingShares) 8) ∧
         AccountView.nextCursor a.percProg w = .ok mkt w) ∧
@@ -377,8 +377,8 @@ theorem withdraw_nav_execution_core
       u.stackSp.toNat ≤ s.stackSp.toNat ∧ 40 ≤ v.stackSp.toNat := by
   have writeLinked (q : SvmState) (p value : UInt64) :
       (q.writeU64 p value).linkedCalleeProgs = q.linkedCalleeProgs := rfl
-  unfold Percolator.Verify.TypedVaultWithdrawExists.hwNav
-    Percolator.Verify.TypedVaultWithdrawExists.hwN2 at run
+  unfold Percolator.Verify.AbstractVaultWithdrawExists.hwNav
+    Percolator.Verify.AbstractVaultWithdrawExists.hwN2 at run
   svm_symexec +split run
   all_goals
     obtain ⟨⟨cap, nav⟩, v, navRun, tail⟩ := (bind_ok_iff ..).mp run
@@ -467,12 +467,12 @@ theorem withdraw_nav_execution_core
 
 /-- The queue aggregate is updated before fresh NAV validation, which has only stack effects. -/
 theorem vault_withdraw_nav_execution
-    {a : Percolator.Verify.TypedVaultWithdrawExists.Accs} {n slot : UInt64}
+    {a : Percolator.Verify.AbstractVaultWithdrawExists.Accs} {n slot : UInt64}
     {ix : LeanSVM.ByteSlice} {s t : SvmState}
     (valid : SpanValid a.vault.dataPtr PvOff.size)
     (enough : 11 ≤ n.toNat) (bound : n.toNat ≤ 255)
     (room : 2296 ≤ s.stackSp.toNat) (hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
-    (run : Percolator.Verify.TypedVaultWithdrawExists.hwNav a n ix slot s = .ok () t) :
+    (run : Percolator.Verify.AbstractVaultWithdrawExists.hwNav a n ix slot s = .ok () t) :
     ∃ (mkt ctx cap nav nm : UInt64) (u v aligned : SvmState),
       MemStackOr s u (inSpan (a.vault.dataPtr + PvOff.totalPendingShares) 8) ∧
       (u.readU64 (a.vault.dataPtr + PvOff.totalPendingShares)).toNat =
@@ -485,7 +485,7 @@ theorem vault_withdraw_nav_execution
       SymExec.SymFrame (fun _ => False) v aligned ∧
       MathSpecs.StackStep s aligned 2296 ∧
       pvCheckDepositSpotAligned a.vault.dataPtr a.vaultPfl a.percProg ctx true v = .ok () aligned ∧
-      Percolator.Verify.TypedVaultWithdrawExists.hwB1 a ix slot cap mkt nm aligned = .ok () t := by
+      Percolator.Verify.AbstractVaultWithdrawExists.hwB1 a ix slot cap mkt nm aligned = .ok () t := by
   obtain ⟨mkt, ctx, cap, nav, nm, u, v, aligned, h1, h2, h3, h4, h5, h6, h7, h8, h9, _⟩ :=
     withdraw_nav_execution_core valid enough bound room hi run
   exact ⟨mkt, ctx, cap, nav, nm, u, v, aligned, h1, h2, h3, h4, h5, h6, h7, h8, h9⟩
@@ -840,17 +840,17 @@ theorem vault_withdraw_commit_preserves {progId vault : Pubkey} {c : Chain}
 
 /-- Exit-gate validation has no state effects, including when its checked addition succeeds. -/
 theorem vault_withdraw_exit_gate_state
-    {a : Percolator.Verify.TypedVaultWithdrawExists.Accs} {payout : UInt64} {s t : SvmState}
-    (run : Percolator.Verify.TypedVaultWithdrawExists.hwGate a payout s = .ok () t) : t = s := by
-  unfold Percolator.Verify.TypedVaultWithdrawExists.hwGate pvRequireExitGate at run
+    {a : Percolator.Verify.AbstractVaultWithdrawExists.Accs} {payout : UInt64} {s t : SvmState}
+    (run : Percolator.Verify.AbstractVaultWithdrawExists.hwGate a payout s = .ok () t) : t = s := by
+  unfold Percolator.Verify.AbstractVaultWithdrawExists.hwGate pvRequireExitGate at run
   svm_symexec run
   exact hpost
 
 /-- The zero-payout tail performs no CPI and leaves the state unchanged. -/
 theorem vault_withdraw_zero_cpi_state
-    {a : Percolator.Verify.TypedVaultWithdrawExists.Accs} {mk nm : UInt64} {s t : SvmState}
-    (run : Percolator.Verify.TypedVaultWithdrawExists.hwCpi a 0 mk nm s = .ok () t) : t = s := by
-  unfold Percolator.Verify.TypedVaultWithdrawExists.hwCpi at run
+    {a : Percolator.Verify.AbstractVaultWithdrawExists.Accs} {mk nm : UInt64} {s t : SvmState}
+    (run : Percolator.Verify.AbstractVaultWithdrawExists.hwCpi a 0 mk nm s = .ok () t) : t = s := by
+  unfold Percolator.Verify.AbstractVaultWithdrawExists.hwCpi at run
   simp only [show ¬ (0 : UInt64) > 0 from by decide, ite_false] at run
   exact vault_withdraw_exit_gate_state run
 
@@ -937,7 +937,7 @@ private theorem withdraw_transfer7_prefix_cfg
   have same : z = s := required.2
   subst z
   iterate 7
-    rw [Percolator.Verify.TypedVaultWithdrawCpi.bind_loadU64_eq] at run
+    rw [Percolator.Verify.AbstractVaultWithdrawCpi.bind_loadU64_eq] at run
   let buf := s.stackSp - 1208
   have h1208 : (1208 : UInt64).toNat = 1208 := rfl
   have h40 : (40 : UInt64).toNat = 40 := rfl
@@ -1088,10 +1088,10 @@ theorem withdraw_cpi_decode {s t : SvmState}
       s.readU64 (accs + 48) = tokenProgram)
     (run : cpiVaultTransfer7 program accs IxOp.withdrawCollateral amount vk bump 1 trail 0 s = .ok () t) :
     let buf := s.stackSp - 1208
-    let L := Percolator.Verify.TypedVaultWithdrawCpi.vtLayout buf dex pfl pda token mint dexVault tokenProgram
+    let L := Percolator.Verify.AbstractVaultWithdrawCpi.vtLayout buf dex pfl pda token mint dexVault tokenProgram
     ∃ u, CpiInvokeSpec s u L.call program ⟨buf + 1120, 9⟩ L.entries L.views ∧
       SignedCpiCallSpec L.call u t ∧ CpiScratchFrame buf s.stackSp s u ∧
-      Percolator.Verify.TypedVaultWithdrawCpi.CfgKept s u ∧
+      Percolator.Verify.AbstractVaultWithdrawCpi.CfgKept s u ∧
       u.mem (L.call.inv u).dataPtr = IxOp.withdrawCollateral ∧
       AccountFrameAuto.StepFrame (writableByte L.call u) s.stackSp.toNat s t := by
   intro buf L
@@ -1109,11 +1109,11 @@ theorem withdraw_cpi_decode {s t : SvmState}
   have t0 : s.readU64 accs = dex := by simpa only [u64_add_0] using table.1
   have eEq : withdrawBaseEntries s accs ++ ([] : List AccountView).map (fun a => (a, 0, 0)) =
       L.entries := by
-    simp [withdrawBaseEntries, L, Percolator.Verify.TypedVaultWithdrawCpi.vtLayout,
-      Percolator.Verify.TypedVaultWithdrawCpi.vtEntries, t0, table.2.1, table.2.2.1,
+    simp [withdrawBaseEntries, L, Percolator.Verify.AbstractVaultWithdrawCpi.vtLayout,
+      Percolator.Verify.AbstractVaultWithdrawCpi.vtEntries, t0, table.2.1, table.2.2.1,
       table.2.2.2.1, table.2.2.2.2.1, table.2.2.2.2.2.1, table.2.2.2.2.2.2]
   have vEq : withdrawBaseViews s accs ++ [] = L.views := by
-    simp [withdrawBaseViews, L, Percolator.Verify.TypedVaultWithdrawCpi.vtLayout,
+    simp [withdrawBaseViews, L, Percolator.Verify.AbstractVaultWithdrawCpi.vtLayout,
       t0, table.2.1, table.2.2.1, table.2.2.2.1, table.2.2.2.2.1,
       table.2.2.2.2.2.1, table.2.2.2.2.2.2]
   rw [eEq, vEq] at wire

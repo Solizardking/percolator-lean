@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedVaultWithdrawFull
+import Percolator.Verify.AbstractVaultWithdrawFullM
 
 /-!
 Ref #114, #115 (Part 1). Constructive spot alignment, including terminal markets with dead feeds.
@@ -12,7 +12,7 @@ open LeanSVM.Verify.WireAuto.CpiBufAuto (inAccMem)
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.WireAuto LeanSVM.Verify.MathSpecs
 open Percolator Percolator.PercolatorVault
 open Percolator.Verify.TypedVaultAmmRewards (pvAmmSlotPtr)
-open Percolator.Verify.TypedVaultWithdrawExists Percolator.Verify.TypedVaultWithdrawFull
+open Percolator.Verify.AbstractVaultWithdrawExists Percolator.Verify.AbstractVaultWithdrawFull
 
 private theorem bind_ok {α β : Type} {m : SolanaM α} {f : α → SolanaM β}
     {a : α} {s t : SvmState} (h : m s = .ok a t) : (m >>= f) s = f a t := by

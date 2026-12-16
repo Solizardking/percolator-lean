@@ -28,7 +28,7 @@ and `0 ≤ nm ≤ 8` trailing read-only markets, in BOTH `.direct` and `.committ
 
 theorem withdraw_cpi_authentic_trail {progId percProgId : Pubkey} {c : Chain}
     {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray} {u post : SvmState}
-    {a : Percolator.Verify.TypedVaultWithdrawExists.Accs} {payout mk nm : UInt64}
+    {a : Percolator.Verify.AbstractVaultWithdrawExists.Accs} {payout mk nm : UInt64}
     (b : TxSlotBundle c metas sg ix progId 11) (hNd : ∀ i, b.nonDup i = true)
     (hBind : [a.vault, a.receipt, a.owner, a.destTok, a.dex, a.vaultPfl, a.vaultAuthPda,
       a.mint, a.dexVault, a.tokProg, a.percProg] =
@@ -41,7 +41,7 @@ theorem withdraw_cpi_authentic_trail {progId percProgId : Pubkey} {c : Chain}
     (hFit : 11 + nm.toNat ≤ metas.length) (hTrailEq : 0 < nm → mk = b.slotPtr 11)
     (hRoom : 1265 ≤ u.stackSp.toNat) (hHi : u.stackSp.toNat ≤ STACK_MEM_HI.toNat)
     (hPos : payout > 0)
-    (hRun : Percolator.Verify.TypedVaultWithdrawExists.hwCpi a payout mk nm u = .ok () post) :
+    (hRun : Percolator.Verify.AbstractVaultWithdrawExists.hwCpi a payout mk nm u = .ok () post) :
     let hCpi := calleeLinkedProgramCpiHandler percProgId Core.dispatch defaultCpiHandler
     let L := txSlotLayout c metas sg ix progId hCpi b.hB
     let i0 : OriginalSlotIndex b.specs :=

@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractVaultDepositNoDilution
-import Percolator.Verify.TypedVaultWithdrawFull
+import Percolator.Verify.AbstractVaultWithdrawFullM
 import LeanSVM.Verify.ConstructiveAuto
 import LeanSVM.Verify.ConstructiveCpiFwd
 import LeanSVM.Verify.LinkedCpiAuto

@@ -19,7 +19,7 @@ open Percolator.Verify.TypedSameSlotPoolVaultWdBook
 
 theorem wd_mid_pool {p : Pool} {c : Chain} {metas : List TxAccMeta}
     {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
-    {a : Percolator.Verify.TypedVaultWithdrawExists.Accs} {burn payout mk nm : UInt64}
+    {a : Percolator.Verify.AbstractVaultWithdrawExists.Accs} {burn payout mk nm : UInt64}
     {u t : SvmState} {b : TxSlotBundle c metas signers ix p.program 11} {minLen : Nat}
     (hk : p.kind = .vault) (inv : PoolLedger p c)
     (st : WdStaged p c metas signers ix hCpi a burn payout mk nm u t b minLen) :

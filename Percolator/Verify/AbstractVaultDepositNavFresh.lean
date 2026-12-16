@@ -10,7 +10,7 @@ open LeanSVM.Verify.ConstructiveAuto LeanSVM.Verify.TxForward LeanSVM.Verify.Mat
 
 namespace Percolator.Verify.AbstractVaultDeposit
 
-open Percolator.Verify.TypedVaultWithdrawFull in
+open Percolator.Verify.AbstractVaultWithdrawFull in
 /-- The complete live-market freshness predicate transports across preserved leg and market bytes. -/
 theorem leg_market_fresh_preserved {s t : SvmState} {m : AccountView} {lp percKey curSlot : Ptr} {mode : UInt8}
     (header : RegionAgreement s t m 88) (market : RegionAgreement s t m.dataPtr MktOff.size)
@@ -42,7 +42,7 @@ theorem leg_market_fresh_preserved {s t : SvmState} {m : AccountView} {lp percKe
     leg.readU64 (off := LegOff.cachedMm) (by decide), market.readU64 (off := MktOff.minMm) (by decide)]
   all_goals first | exact f.fStrict | exact f.fLax | exact f.fit1 | exact f.fit2 | exact f.cachedMm
 
-open Percolator.Verify.TypedVaultWithdrawFull in
+open Percolator.Verify.AbstractVaultWithdrawFull in
 /-- Live freshness transports using precisely the non-capital portfolio and trailing-market bytes. -/
 theorem portfolio_fresh_preserved {s t : SvmState} {base percKey slot : Ptr} {mkts : List AccountView}
     (valid : SpanValid base PflOff.size)
@@ -63,7 +63,7 @@ theorem portfolio_fresh_preserved {s t : SvmState} {base percKey slot : Ptr} {mk
     ⟨m, hm, (key m hm).trans (matchKey.trans ek.symm)⟩, fun m hm matchKey => leg_market_fresh_preserved
       (headers m hm) (markets m hm) leg program (coherent m hm ((key m hm).symm.trans (matchKey.trans ek)))⟩
 
-open Percolator.Verify.TypedVaultWithdrawFull in
+open Percolator.Verify.AbstractVaultWithdrawFull in
 /-- Non-capital byte preservation also preserves the complete positive-PnL sum. -/
 theorem portfolio_pnl_preserved {s t : SvmState} {base : Ptr} (valid : SpanValid base PflOff.size)
     (kept : ∀ n : Nat, n < PflOff.size.toNat → n < 88 ∨ 96 ≤ n →
@@ -77,7 +77,7 @@ theorem portfolio_pnl_preserved {s t : SvmState} {base : Ptr} (valid : SpanValid
   · rw [posPnlFrom_ge8 base t (by omega), posPnlFrom_ge8 base s (by omega)]
 termination_by idx => 8 - idx
 
-open Percolator.Verify.TypedVaultWithdrawFull in
+open Percolator.Verify.AbstractVaultWithdrawFull in
 /-- Exact NAV reevaluation after a collateral credit. Freshness premises concern the finite
     leg and market reads, rather than assuming that the post-state NAV reader succeeds. -/
 theorem loadFreshPvNav_of_fresh_credit {s s1 : SvmState} {vData mCtx slot : Ptr} {pfl perc : AccountView}
@@ -114,7 +114,7 @@ theorem loadFreshPvNav_of_fresh_credit {s s1 : SvmState} {vData mCtx slot : Ptr}
       (s.readU64 (pfl.dataPtr + PflOff.totalLockedMm)).toNat < 2 ^ 64 := by omega
   exact ⟨t, UInt64.toNat_inj.mp ((toNat_add_eq bound).trans (.trans (by omega) (toNat_add_eq fit).symm)) ▸ res bound⟩
 
-open Percolator.Verify.TypedVaultWithdrawFull in
+open Percolator.Verify.AbstractVaultWithdrawFull in
 /-- Finite account and leg conditions consumed by the strict NAV scan. -/
 structure NavScanInputs (s : SvmState) (vData : Ptr) (pfl perc : AccountView)
     (mkts : List AccountView) (slot : Ptr) : Prop where
@@ -131,7 +131,7 @@ structure NavScanInputs (s : SvmState) (vData : Ptr) (pfl perc : AccountView)
   fresh : PflLegsFresh pfl.dataPtr perc.keyPtr slot 1 mkts s
   pnl : posPnlFrom pfl.dataPtr s 0 = 0
 
-open Percolator.Verify.TypedVaultWithdrawFull in
+open Percolator.Verify.AbstractVaultWithdrawFull in
 /-- The initialized market-context words and stack room for a strict NAV call. -/
 structure NavContextInputs (s : SvmState) (mCtx : Ptr) (perc : AccountView)
     (mkts : List AccountView) : Prop where

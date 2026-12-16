@@ -247,8 +247,8 @@ theorem takeover_deposit_signed_call {perc : AccountView} {accs : Ptr} {amount :
     (run : cpiVaultTransfer7 perc accs IxOp.depositCollateral amount vk bump 1 0 0 s = .ok () t) :
     ∃ (buf seed : Ptr) (u : SvmState),
       CpiInvokeAuto.SignedCpiCallSpec ⟨buf, buf + 280, 7, seed, 1⟩ u t := by
-  rw [Percolator.Verify.TypedVaultWithdrawCpi.body_shape] at run
-  unfold Percolator.Verify.TypedVaultWithdrawCpi.vtTail at run
+  rw [Percolator.Verify.AbstractVaultWithdrawCpi.body_shape] at run
+  unfold Percolator.Verify.AbstractVaultWithdrawCpi.vtTail at run
   obtain ⟨buf, u, _, run⟩ := (bind_ok_iff ..).mp run
   try dsimp only at run
   iterate 17
@@ -590,7 +590,7 @@ theorem takeover_deposit_tail_payload_wire_core
     {s t : SvmState}
     (room : 1209 ≤ s.stackSp.toNat) (hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
     (windows : ∀ a ∈ [dex, pfl, auth, fee, mint, dv, tok], AccWindow a)
-    (run : Percolator.Verify.TypedVaultWithdrawCpi.vtTail
+    (run : Percolator.Verify.AbstractVaultWithdrawCpi.vtTail
       perc dex pfl auth fee mint dv tok IxOp.depositCollateral amount vk bump s = .ok () t) :
     ∃ buf u,
       CpiInvokeSpec s u ⟨buf, buf + 280, 7, buf + 1136 + 56, 1⟩ perc ⟨buf + 1120, 9⟩
@@ -599,7 +599,7 @@ theorem takeover_deposit_tail_payload_wire_core
       SignedCpiCallSpec ⟨buf, buf + 280, 7, buf + 1136 + 56, 1⟩ u t ∧
       CpiScratchFrame buf s.stackSp s u ∧ u.mem (buf + 1120) = IxOp.depositCollateral ∧
       buf.toNat + 1208 = s.stackSp.toNat := by
-  unfold Percolator.Verify.TypedVaultWithdrawCpi.vtTail at run
+  unfold Percolator.Verify.AbstractVaultWithdrawCpi.vtTail at run
   obtain ⟨buf, s₁, alloc, run⟩ := (bind_ok_iff ..).mp run
   try dsimp only at run
   obtain ⟨_, s₂, opRun, run⟩ := (bind_ok_iff ..).mp run
@@ -632,7 +632,7 @@ theorem takeover_deposit_tail_wire
     {s t : SvmState}
     (room : 1209 ≤ s.stackSp.toNat) (hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
     (windows : ∀ a ∈ [dex, pfl, auth, fee, mint, dv, tok], AccWindow a)
-    (run : Percolator.Verify.TypedVaultWithdrawCpi.vtTail
+    (run : Percolator.Verify.AbstractVaultWithdrawCpi.vtTail
       perc dex pfl auth fee mint dv tok IxOp.depositCollateral amount vk bump s = .ok () t) :
     ∃ buf u,
       CpiInvokeSpec s u ⟨buf, buf + 280, 7, buf + 1136 + 56, 1⟩ perc ⟨buf + 1120, 9⟩
@@ -652,14 +652,14 @@ theorem takeover_deposit_wire {perc : AccountView} {accs vk : Ptr} {amount : UIn
     (run : cpiVaultTransfer7 perc accs IxOp.depositCollateral amount vk bump 1 0 0 s = .ok () t) :
     ∃ buf u,
       CpiInvokeSpec s u ⟨buf, buf + 280, 7, buf + 1136 + 56, 1⟩ perc ⟨buf + 1120, 9⟩
-        (Percolator.Verify.TypedVaultWithdrawCpi.vtEntries
+        (Percolator.Verify.AbstractVaultWithdrawCpi.vtEntries
           (s.readU64 (accs + 0)) (s.readU64 (accs + 8)) (s.readU64 (accs + 16))
           (s.readU64 (accs + 24)) (s.readU64 (accs + 32))
           (s.readU64 (accs + 40)) (s.readU64 (accs + 48)))
         ([0, 8, 16, 24, 32, 40, 48].map (fun k => s.readU64 (accs + k))) ∧
       SignedCpiCallSpec ⟨buf, buf + 280, 7, buf + 1136 + 56, 1⟩ u t ∧
       CpiScratchFrame buf s.stackSp s u := by
-  rw [Percolator.Verify.TypedVaultWithdrawCpi.body_shape] at run
+  rw [Percolator.Verify.AbstractVaultWithdrawCpi.body_shape] at run
   apply takeover_deposit_tail_wire room hi _ run
   intro a member
   have mapped : a ∈ ([0, 8, 16, 24, 32, 40, 48] : List UInt64).map
@@ -1236,7 +1236,7 @@ theorem takeover_liquidate_prefix
   have same : z = s := required.2
   subst z
   iterate 9
-    rw [Percolator.Verify.TypedVaultWithdrawCpi.bind_loadU64_eq] at run
+    rw [Percolator.Verify.AbstractVaultWithdrawCpi.bind_loadU64_eq] at run
   obtain ⟨buf, s1, alloc, run⟩ := (bind_ok_iff ..).mp run
   try dsimp only at run
   obtain ⟨_, s2, w2, run⟩ := (bind_ok_iff ..).mp run

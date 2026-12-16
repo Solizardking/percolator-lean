@@ -74,7 +74,7 @@ theorem takeover_sweep_cpi_authentic {ι : Type} [DecidableEq ι] {L : OriginalS
         (s.readU64 (accs + 40), 1, 0), (s.readU64 (accs + 48), 0, 0)],
       [s.readU64 (accs + 16), s.readU64 (accs + 24), s.readU64 (accs + 32),
         s.readU64 (accs + 40), s.readU64 (accs + 48)],
-      by simp [Percolator.Verify.TypedVaultWithdrawCpi.vtEntries, hPfl],
+      by simp [Percolator.Verify.AbstractVaultWithdrawCpi.vtEntries, hPfl],
       by simp [hPfl], hNe01⟩
     hMapV hNd hLens
   have hF9 := L.fits i9

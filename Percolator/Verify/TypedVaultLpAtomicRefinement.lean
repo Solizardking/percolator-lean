@@ -93,16 +93,16 @@ theorem withdrawCollateral_postExitGate_of_zero_im {w : TypedWorld} {c : Account
 
 /-- Zero-payout `hwCpi` executes zero CPIs: replacing `cpiHandler` and `linkedCalleeProgs` with
 ANY atomic linked-CPI configuration leaves both the post-state memory and `commitTx` identical. -/
-theorem withdraw_zero_payout_atomic_eq {a : TypedVaultWithdrawExists.Accs} {mk nm : UInt64}
+theorem withdraw_zero_payout_atomic_eq {a : AbstractVaultWithdrawExists.Accs} {mk nm : UInt64}
     {uB2 tPv : SvmState} (hLinked : VerifyCpiHandler) (linked : List (List UInt8))
-    (hRun : TypedVaultWithdrawExists.hwCpi a 0 mk nm uB2 = .ok () tPv) :
-    TypedVaultWithdrawExists.hwCpi a 0 mk nm
+    (hRun : AbstractVaultWithdrawExists.hwCpi a 0 mk nm uB2 = .ok () tPv) :
+    AbstractVaultWithdrawExists.hwCpi a 0 mk nm
       { uB2 with cpiHandler := hLinked, linkedCalleeProgs := linked } =
         .ok () { tPv with cpiHandler := hLinked, linkedCalleeProgs := linked } ∧
     ∀ c metas signers,
       commitTx c metas signers { tPv with cpiHandler := hLinked, linkedCalleeProgs := linked } =
         commitTx c metas signers tPv := by
-  unfold TypedVaultWithdrawExists.hwCpi TypedVaultWithdrawExists.hwGate pvRequireExitGate at hRun ⊢
+  unfold AbstractVaultWithdrawExists.hwCpi AbstractVaultWithdrawExists.hwGate pvRequireExitGate at hRun ⊢
   simp only [show ¬ ((0 : UInt64) > 0) from by decide, ↓reduceIte] at hRun ⊢
   svm_symexec hRun
   subst hpost
@@ -132,7 +132,7 @@ debit, exact share burn, `NavPerShareNonDecreasing`, and `VaultLiveAt` with ZERO
 theorem withdraw_positive_atomic_post_gate_refinement {cfg : VaultLpConfig}
     {c : AccountDb} {prePfl : ChainAcct}
     {pvMetas : List TxAccMeta} {pvSigners : List Pubkey} {pvIx : ByteArray}
-    {a : TypedVaultWithdrawExists.Accs} {payout mk nm : UInt64} {uB2 post : SvmState}
+    {a : AbstractVaultWithdrawExists.Accs} {payout mk nm : UInt64} {uB2 post : SvmState}
     (bounds : AgaveTxBounds c pvMetas pvSigners pvIx)
     (hK0 : (pvMetas[0]?).map TxAccMeta.key = some cfg.vaultKey)
     (hK5 : (pvMetas[5]?).map TxAccMeta.key = some cfg.lpPflKey)
@@ -153,7 +153,7 @@ theorem withdraw_positive_atomic_post_gate_refinement {cfg : VaultLpConfig}
         (calleeLinkedProgramCpiHandler cfg.w.progId Core.dispatch defaultCpiHandler)
         [pubkeyToBytes cfg.w.progId]) =
         .ok (a, payout, mk, nm) uB2)
-    (hCpiRun : TypedVaultWithdrawExists.hwCpi a payout mk nm uB2 = .ok () post)
+    (hCpiRun : AbstractVaultWithdrawExists.hwCpi a payout mk nm uB2 = .ok () post)
     (hPPos : 0 < payout.toNat) :
     let c' := commitTx c pvMetas pvSigners post
     ∃ postPfl, c'.accts cfg.lpPflKey = some postPfl ∧

@@ -11,8 +11,8 @@ namespace Percolator.Verify.AbstractVaultPackLpWithdraw
 open LeanSVM LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.WireAuto.CpiBufAuto Percolator Percolator.PercolatorVault
 open Percolator.Core.VaultOps TypedChainComposition TypedCoreOwnerScopedNi AbstractOpenOwnerBase
 open TypedShareLedgerTrace TypedVaultLpNavMath TypedVaultLpReceiptNi TypedVaultLpDelta TypedVaultLpStep
-open TypedVaultLpWithdrawPre TypedVaultLpWitnessFixture TypedVaultWithdrawExists TypedVaultWithdrawCpi
-open TypedVaultWithdrawFinal TypedVaultCpiDischarge TypedVaultLpFlatWdBridge AbstractVaultPackCompiled
+open TypedVaultLpWithdrawPre TypedVaultLpWitnessFixture AbstractVaultWithdrawExists AbstractVaultWithdrawCpi
+open AbstractVaultWithdrawFinal TypedVaultCpiDischarge TypedVaultLpFlatWdBridge AbstractVaultPackCompiled
 
 def wdrPvMetas : List TxAccMeta :=
   [⟨sampleVaultKey, true⟩, ⟨sampleUser2RecKey, true⟩, ⟨sampleUser2Key, true⟩, ⟨sampleUser2TokKey, true⟩,
@@ -111,7 +111,7 @@ private theorem wdr_end_to_end : EndToEndVaultHyps ACC_MEM_LO A sampleWdrIxS sam
 
 private theorem wdrPv_run_ok :
     ∃ a mk u t, pvWithdrawPreCpi ACC_MEM_LO wdrS0 = .ok (a, (200000 : UInt64), mk, 0) u ∧
-      1265 ≤ u.stackSp.toNat ∧ TypedVaultWithdrawExists.hwCpi a 200000 mk 0 u = .ok () t :=
+      1265 ≤ u.stackSp.toNat ∧ AbstractVaultWithdrawExists.hwCpi a 200000 mk 0 u = .ok () t :=
   flat_wd_linked_of_end_to_end wdr_end_to_end (by decide +kernel)
 
 /-- Shared `VaultLpStep.vaultWithdrawCpi` + authentic post-gate witness builder for 11- and 14-account paths. -/
@@ -128,7 +128,7 @@ theorem withdraw_cpi_auth_step {db : AccountDb} {metas : List TxAccMeta} {sg : L
     (hFit : 11 + nm.toNat ≤ metas.length) (hNmLe : nm.toNat ≤ 8)
     (hMk : 0 < nm → mk = accPtr ACC_MEM_LO (txAccSpecs db metas sg) 11)
     (hPre : pvWithdrawPreCpi ACC_MEM_LO (vaultLinkedPre sampleVaultLpConfig db metas sg ix) =
-      .ok (a, 200000, mk, nm) uB2) (hCpi : TypedVaultWithdrawExists.hwCpi a 200000 mk nm uB2 = .ok () tPv) :
+      .ok (a, 200000, mk, nm) uB2) (hCpi : AbstractVaultWithdrawExists.hwCpi a 200000 mk nm uB2 = .ok () tPv) :
     ∃ postPfl, VaultLpStep sampleVaultLpConfig sampleOtherRecKey sampleOtherLpOwner .capitalFlow db
         (commitTx db metas sg tPv) ∧ vaultTotalShares (commitTx db metas sg tPv) sampleVaultKey = 800000 ∧
       (commitTx db metas sg tPv).accts sampleLpPflKey = some postPfl ∧ VaultRealizedEquity postPfl = 800000 ∧

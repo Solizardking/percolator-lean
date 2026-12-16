@@ -1,11 +1,11 @@
-import Percolator.Verify.TypedVaultWithdrawFull
+import Percolator.Verify.AbstractVaultWithdrawFullM
 import Percolator.Verify.TypedVaultLpWithdrawPreAux
 import LeanSVM.Verify.Hygiene
 /-! Symbolic pre-CPI extraction for 14-account nonzero-IM immediate withdrawals (Issue #150). -/
 set_option autoImplicit false
 namespace Percolator.Verify.AbstractVaultPackOpenWdPre
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.WireAuto.CpiBufAuto LeanSVM.Verify.MathSpecs LeanSVM.Verify.SymExec
-open Percolator Percolator.PercolatorVault TypedVaultWithdrawExists TypedVaultWithdrawFull
+open Percolator Percolator.PercolatorVault AbstractVaultWithdrawExists AbstractVaultWithdrawFull
 open TypedVaultLpWithdrawPre TypedVaultLpWithdrawPreAux AbstractVaultDeposit TypedVaultQueueNiSteps
 
 theorem open_wd_pre_cpi_symbolic {s0 uB2 : SvmState} {a0 a : Accs} {ix : LeanSVM.ByteSlice} {pid mkt0 : Ptr}

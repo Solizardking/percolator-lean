@@ -19,7 +19,7 @@ namespace Percolator.Verify.AbstractVaultSovereignExit
 open LeanSVM LeanSVM.AccountView LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.PercolatorVault
 open Percolator.OracleAmmMatcher Percolator.Verify.AbstractSealevelLts Percolator.Verify.AbstractJustMustExit
 open Percolator.Verify.AbstractReadySim Percolator.Verify.AbstractEconPotential
-open Percolator.Verify.TypedVaultWithdrawExists Percolator.Verify.AbstractVaultSovereignModel
+open Percolator.Verify.AbstractVaultWithdrawExists Percolator.Verify.AbstractVaultSovereignModel
 open Percolator.Verify.AbstractVaultSovereignMustExit Percolator.Verify.AbstractVaultSovereignConcState
 open Percolator.Verify.AbstractVaultSovereignConcTx Percolator.Verify.AbstractVaultSovereignConcWd
 

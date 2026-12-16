@@ -22,7 +22,7 @@ open Percolator.Verify.TypedVaultLpWithdrawPre
 
 theorem withdrawBundleAll {vaultProgId : Pubkey} {c : Chain} {metas : List TxAccMeta}
     {sg : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
-    {a : TypedVaultWithdrawExists.Accs} (bounds : AgaveTxBounds c metas sg ix)
+    {a : AbstractVaultWithdrawExists.Accs} (bounds : AgaveTxBounds c metas sg ix)
     (entry : WithdrawEntry ACC_MEM_LO (serializeTxWithCpi c metas sg ix vaultProgId hCpi) a) :
     ∃ b : TxSlotBundle c metas sg ix vaultProgId 11, (∀ i, b.nonDup i = true) ∧
       a.vault = b.slotPtr 0 ∧ a.receipt = b.slotPtr 1 ∧ a.owner = b.slotPtr 2 ∧
@@ -55,7 +55,7 @@ theorem applyWithdraw_stackStep {receipt owner : AccountView} {rem burn : UInt64
   svm_symexec +split run
   all_goals exact hstack.mono (by decide)
 
-theorem pvWB1Pre_bounds {a a' : TypedVaultWithdrawExists.Accs} {ix : LeanSVM.ByteSlice}
+theorem pvWB1Pre_bounds {a a' : AbstractVaultWithdrawExists.Accs} {ix : LeanSVM.ByteSlice}
     {slot cap mk nm payout mk' nm' : UInt64} {s uB2 : SvmState}
     (vspan : SpanValid a.vault.dataPtr PvOff.size)
     (rspan : SpanValid a.receipt.dataPtr PvRecOff.size)
@@ -165,7 +165,7 @@ theorem pvWB1Pre_bounds {a a' : TypedVaultWithdrawExists.Accs} {ix : LeanSVM.Byt
 
 theorem apply_post_frame {vaultProgId : Pubkey} {c : Chain}
     {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
-    {a : TypedVaultWithdrawExists.Accs} {b : TxSlotBundle c metas sg ix vaultProgId 11}
+    {a : AbstractVaultWithdrawExists.Accs} {b : TxSlotBundle c metas sg ix vaultProgId 11}
     {aligned uB1 uB2 : SvmState} {burn cur : UInt64}
     (hNd : ∀ i, b.nonDup i = true) (ev : a.vault = b.slotPtr 0)
     (er : a.receipt = b.slotPtr 1) (eo : a.owner = b.slotPtr 2)

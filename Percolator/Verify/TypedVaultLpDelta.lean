@@ -56,10 +56,10 @@ abbrev vaultLinkedPre (cfg : VaultLpConfig) (c : AccountDb) (metas : List TxAccM
 inductive VaultWithdrawGateCert (cfg : VaultLpConfig) (c : AccountDb) (after : ChainAcct)
     (burnSh payout : UInt64) : Prop where
   | mk (pvMetas : List TxAccMeta) (pvSigners : List Pubkey) (pvIx : ByteArray)
-      (a : TypedVaultWithdrawExists.Accs) (mk nm : UInt64) (uB2 tPv : SvmState)
+      (a : AbstractVaultWithdrawExists.Accs) (mk nm : UInt64) (uB2 tPv : SvmState)
       (hPre : pvWithdrawPreCpi ACC_MEM_LO (vaultLinkedPre cfg c pvMetas pvSigners pvIx) =
           .ok (a, payout, mk, nm) uB2)
-      (hCpiTail : TypedVaultWithdrawExists.hwCpi a payout mk nm uB2 = .ok () tPv)
+      (hCpiTail : AbstractVaultWithdrawExists.hwCpi a payout mk nm uB2 = .ok () tPv)
       (hFullRun : handleWithdrawVault ACC_MEM_LO (vaultLinkedPre cfg c pvMetas pvSigners pvIx) =
           .ok () tPv)
       (hBurnEq : byteArrayReadU64 pvIx 1 = burnSh) (hBurnPos : 0 < burnSh.toNat)

@@ -14,7 +14,7 @@ namespace Percolator.Verify.AbstractVaultOpenDelayedData
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.WireAuto LeanSVM.Verify.WireAuto.CpiBufAuto
 open Percolator Percolator.PercolatorVault Percolator.TypedAccounts
-open Percolator.Verify.TypedVaultWithdrawExists Percolator.Verify.AbstractVaultOpenTrailBase
+open Percolator.Verify.AbstractVaultWithdrawExists Percolator.Verify.AbstractVaultOpenTrailBase
 
 private def pkCore : Pubkey := ⟨100, 0, 0, 0⟩
 private def pkDex : Pubkey := ⟨101, 0, 0, 0⟩

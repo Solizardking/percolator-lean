@@ -3,7 +3,7 @@ import Percolator.Verify.TypedInsuranceSpecs
 import Percolator.Verify.TypedVaultSpecs
 import Percolator.Verify.TypedCompanionSuite
 import Percolator.Verify.TypedVaultAuditSpecs
-import Percolator.Verify.TypedVaultWithdrawFull
+import Percolator.Verify.AbstractVaultWithdrawFullM
 import Percolator.Verify.TypedSimpleWire
 import LeanSVM.Verify.LinkedCpiAuto
 import LeanSVM.Verify.SlotFrameAuto

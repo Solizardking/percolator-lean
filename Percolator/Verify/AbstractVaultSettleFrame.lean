@@ -18,7 +18,7 @@ namespace Percolator.Verify.AbstractVaultSettleFrame
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.TxCommitFrame Percolator Percolator.PercolatorVault
 open Percolator.Verify.TypedShareLedgerVaultWithdrawCommit Percolator.Verify.TypedVaultQueueCpiPriv
 open Percolator.Verify.TypedVaultQueueNiWithdrawAux Percolator.Verify.TypedSameSlotPoolVaultWdBookHelper
-open Percolator.Verify.TypedVaultWithdrawExists (Plain)
+open Percolator.Verify.AbstractVaultWithdrawExists (Plain)
 
 /-- A memory-and-stack-only step keeps the CPI handler, the caller privileges and the linked callees. -/
 theorem priv_of_plain {s t : SvmState} (h : Plain s t) : PrivCfg s t := by

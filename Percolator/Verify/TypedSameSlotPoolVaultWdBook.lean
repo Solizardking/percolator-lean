@@ -20,7 +20,7 @@ open Percolator.Verify.TypedSameSlotPoolVaultWdBookHelper
 
 structure WdStaged (p : Pool) (c : Chain) (metas : List TxAccMeta) (signers : List Pubkey)
     (ix : ByteArray) (hCpi : VerifyCpiHandler)
-    (a : Percolator.Verify.TypedVaultWithdrawExists.Accs) (burn payout mk nm : UInt64)
+    (a : Percolator.Verify.AbstractVaultWithdrawExists.Accs) (burn payout mk nm : UInt64)
     (u t : SvmState) (b : TxSlotBundle c metas signers ix p.program 11) (minLen : Nat := 9) : Prop where
   nd : ∀ i, b.nonDup i = true
   bindings : [a.vault, a.receipt, a.owner, a.destTok, a.dex, a.vaultPfl, a.vaultAuthPda,
@@ -63,7 +63,7 @@ structure WdStaged (p : Pool) (c : Chain) (metas : List TxAccMeta) (signers : Li
     readPubkey u (b.dataPtr 1 + PvRecOff.vault) = b.key 0 ∧
     readPubkey u (b.dataPtr 1 + PvRecOff.owner) = b.key 2
   tim : timing p (commitTx c metas signers u) = timing p c
-  cpiRun : Percolator.Verify.TypedVaultWithdrawExists.hwCpi a payout mk nm u = .ok () t
+  cpiRun : Percolator.Verify.AbstractVaultWithdrawExists.hwCpi a payout mk nm u = .ok () t
 
 theorem wd_bookkeeping {p : Pool} {c : Chain} {metas : List TxAccMeta} {signers : List Pubkey}
     {ix : ByteArray} {hCpi : VerifyCpiHandler} {t : SvmState} (hk : p.kind = .vault)

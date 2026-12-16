@@ -27,7 +27,7 @@ exact capital debit on slot 5, preserved `totalLockedMm` and `dataLen = PflOff.s
 untouched slot 0, and compiled `pvRequireExitGate` on `post`. -/
 theorem withdraw_authentic_cpi_pos_effects {vaultProgId percProgId : Pubkey} {c : Chain}
     {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray}
-    {a : TypedVaultWithdrawExists.Accs} {payout mk nm : UInt64} {uB2 post : SvmState}
+    {a : AbstractVaultWithdrawExists.Accs} {payout mk nm : UInt64} {uB2 post : SvmState}
     (b : TxSlotBundle c metas sg ix vaultProgId 11) (hNd : ∀ i, b.nonDup i = true)
     (hBind : [a.vault, a.receipt, a.owner, a.destTok, a.dex, a.vaultPfl, a.vaultAuthPda,
       a.mint, a.dexVault, a.tokProg, a.percProg] =
@@ -44,7 +44,7 @@ theorem withdraw_authentic_cpi_pos_effects {vaultProgId percProgId : Pubkey} {c 
                                           exact j.isLt)).isDup = false)
     (hTrailMk : 0 < nm → mk = accPtr ACC_MEM_LO (txAccSpecs c metas sg) 11)
     (hPos : payout > 0)
-    (hCpiRun : TypedVaultWithdrawExists.hwCpi a payout mk nm uB2 = .ok () post) :
+    (hCpiRun : AbstractVaultWithdrawExists.hwCpi a payout mk nm uB2 = .ok () post) :
     payout.toNat ≤ (b.sPre.readU64 (b.dataPtr 5 + PflOff.capital)).toNat ∧
     post.readU64 (b.dataPtr 5 + PflOff.capital) =
       b.sPre.readU64 (b.dataPtr 5 + PflOff.capital) - payout ∧

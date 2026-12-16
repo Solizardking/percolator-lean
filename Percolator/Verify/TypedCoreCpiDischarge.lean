@@ -1,6 +1,6 @@
 import Percolator.Core.Dispatch
 import Percolator.Verify.TypedInsWithdrawPayment
-import Percolator.Verify.TypedVaultWithdrawFinal
+import Percolator.Verify.AbstractVaultWithdrawFinal
 import Percolator.Verify.TypedVaultSpecs
 import Percolator.Verify.TypedChainComposition
 import LeanSVM.Verify.CpiCommitted
@@ -33,8 +33,8 @@ open LeanSVM.Verify.WireAuto LeanSVM.Verify.WireAuto.CpiBufAuto LeanSVM.Verify.T
 open Percolator Percolator.Core Percolator.Core.VaultOps Percolator.InsuranceModule
 open Percolator.Verify.TypedInsCpiForward Percolator.Verify.TypedInsWithdrawExists
 open Percolator.Verify.TypedInsWithdrawPayment
-open Percolator.Verify.TypedVaultWithdrawExists Percolator.Verify.TypedVaultWithdrawCpi
-open Percolator.Verify.TypedVaultWithdrawFinal
+open Percolator.Verify.AbstractVaultWithdrawExists Percolator.Verify.AbstractVaultWithdrawCpi
+open Percolator.Verify.AbstractVaultWithdrawFinal
 
 /-! ### Section 1: Generic `commitCpiCalleeWritable` Readback & Agave CPI Validation -/
 
