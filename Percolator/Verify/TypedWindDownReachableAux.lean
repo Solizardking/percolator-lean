@@ -12,7 +12,7 @@ open LeanSVM.Verify LeanSVM.Verify.ChainLegSum Percolator Percolator.Core.Kernel
 open TypedChainComposition TypedChainSums TypedGenesisNonFlatBacking TypedPoolBucketBase
 open TypedWindDownAndLiveness TypedWindDownTrace TypedOutageExit TypedWindDownComplete
 open TypedGeneralLiveness TypedWindDownLosingLeg TypedWindDownLosingComplete TypedWindDownClearClaim
-open TypedOiLeRawBase TypedWindDownZeroOiMath TypedWindDownZeroOiDrain TypedWindDownPlan
+open AbstractOiLeRawBase TypedWindDownZeroOiMath TypedWindDownZeroOiDrain TypedWindDownPlan
 
 private theorem minU_le_right_nat (a b : UInt64) : (minU a b).toNat ≤ b.toNat := by
   unfold minU
@@ -33,7 +33,7 @@ theorem genesisInv_from_genesis (w : TypedWorld) {c0 c1 cN : AccountDb} {signers
     {trace : w.AgaveTrace c1 cN} (scope : VaultScopedTrace w trace) : GenesisInv w cN :=
   have ps := TypedPortfolioSumsTrace.programAgaveTrace_portfolioSums_from_genesis w genesis initStep scope
   ⟨ps.1, ps.2, TypedPoolBucketTrace.programAgaveTrace_poolBucketSum_from_genesis w 1 genesis initStep scope,
-    TypedOiLeRawTrace.programAgaveTrace_oiLeRaw_from_genesis w genesis initStep scope⟩
+    AbstractOiLeRawTrace.programAgaveTrace_oiLeRaw_from_genesis w genesis initStep scope⟩
 theorem genesisInv_step {w : TypedWorld} {mk : Pubkey} {s : FullDrainStep} {c1 c2 : AccountDb}
     {d1 m1 d2 m2 : ChainAcct} (gi : GenesisInv w c1)
     (step : FullStep (worldPr w) w.dexKey mk c1 d1 m1 s c2 d2 m2) : GenesisInv w c2 := by
@@ -41,7 +41,7 @@ theorem genesisInv_step {w : TypedWorld} {mk : Pubkey} {s : FullDrainStep} {c1 c
   exact ⟨(TypedComposition.programAgaveTrace_preserves_globalInv w sc gi.inv).1,
     TypedPortfolioSumsTrace.programAgaveTrace_preserves_portfolioSums sc gi.inv gi.psums,
     TypedPoolBucketTrace.programAgaveTrace_preserves_poolBucketSum sc gi.inv gi.bufSum,
-    TypedOiLeRawTrace.programAgaveTrace_preserves_oiLeRaw sc gi.inv gi.oiAll⟩
+    AbstractOiLeRawTrace.programAgaveTrace_preserves_oiLeRaw sc gi.inv gi.oiAll⟩
 theorem wdEnv_of_genesisInv {w : TypedWorld} {c : AccountDb} {mk : Pubkey} {m : ChainAcct}
     (gi : GenesisInv w c) (hcdb : ChainDataBounded c) (hm : MarketAt w.progId w.dexKey c mk m)
     (hwd : (mktOf m).status = STATUS_WINDDOWN) :

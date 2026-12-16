@@ -1,8 +1,8 @@
-import Percolator.Verify.TypedOiLeRawT4Loop
+import Percolator.Verify.AbstractOiLeRawT4Loop
 
 /-! Op 23 (`tradeWithMatcher`) preserves `AllMarketsOiLeRaw` (Issue #135). -/
 
-namespace Percolator.Verify.TypedOiLeRawT4
+namespace Percolator.Verify.AbstractOiLeRawT4
 
 open LeanSVM LeanSVM.Input LeanSVM.Math LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open LeanSVM.Verify.TxCommitAuto LeanSVM.Verify.FrameAuto LeanSVM.Verify.AgaveAuto
@@ -11,7 +11,7 @@ open Percolator.Core.Kernels hiding getClockSlot
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedChainComposition TypedTradeWire3 TypedMarketSumsT1 TypedMarketSumsT3
 open TypedMarketSumsT4 TypedChainSums TypedMarketSumsTransport TxCommitFrame CpiInvokeAuto Classical
-open TypedOiLeRawBase TypedOiLeRawT4Loop
+open AbstractOiLeRawBase AbstractOiLeRawT4Loop
 
 private structure Op23OiPre {w : TypedWorld} {c : AccountDb} {metas : List TxAccMeta}
     {signers : List Pubkey} {ix : ByteArray}
@@ -238,10 +238,9 @@ theorem tradeWithMatcher_preserves_oiLeRaw (w : TypedWorld)
     AllMarketsOiLeRaw w.progId w.dexKey (commitTx c metas signers sPost) :=
   (op23_prefix_to_settle w hB hPol run).elim (op23_settle_and_commit (fullBundle hB w.progId) h)
 
-#print axioms tradeWithMatcher_preserves_oiLeRaw
 
-end Percolator.Verify.TypedOiLeRawT4
+end Percolator.Verify.AbstractOiLeRawT4
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedOiLeRawT4."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractOiLeRawT4."

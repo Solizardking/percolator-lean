@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedOiLeRawBase
+import Percolator.Verify.AbstractOiLeRawBase
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -9,10 +9,10 @@ Proves via `TypedTradeWire1.IdK` that `sweepResolvedDust`, `syncLegMargins`, `de
 `Market`'s four OI / rawBasis fields `[m + 208, m + 240)`.
 -/
 
-namespace Percolator.Verify.TypedOiLeRawIdK
+namespace Percolator.Verify.AbstractOiLeRawIdK
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.Core.Kernels
-open Percolator.Core.Kernels.Specs TypedTradeWire1 TypedOiLeRawBase
+open Percolator.Core.Kernels.Specs TypedTradeWire1 AbstractOiLeRawBase
 
 def SfOR (d m p lp b o w : UInt64) : Prop :=
   (b = d ∧ o.toNat + w.toNat ≤ Dex.size.toNat) ∨
@@ -255,13 +255,9 @@ theorem settle_oiRaw {d m p : Ptr} (pf : PFrame d m p) {i : UInt64} (hi : i.toNa
     (h : settleAndRefreshLeg d m p i curSlot ab s = .ok rr t) : QOiRaw m s t :=
   ((settle_oiRaw_idk pf hi curSlot ab).run (fun _ => room) h).2
 
-#print axioms sweep_oiRaw
-#print axioms settle_oiRaw
-#print axioms debit_oiRaw_idk
-#print axioms credit_oiRaw_idk
 
-end Percolator.Verify.TypedOiLeRawIdK
+end Percolator.Verify.AbstractOiLeRawIdK
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedOiLeRawIdK."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractOiLeRawIdK."

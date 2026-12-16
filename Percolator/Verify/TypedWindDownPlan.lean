@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedWindDownZeroOiDrain
-import Percolator.Verify.TypedOiLeRawTrace
+import Percolator.Verify.AbstractOiLeRawTrace
 
 /-! Four-class wind-down drain plan (including zero-OI dead post-ADL legs) and
     `VaultScopedTrace` bridge for non-outflow permissionless ops (Issue #135). -/
@@ -14,7 +14,7 @@ open TypedChainComposition TypedChainSums
 open TypedWindDownAndLiveness TypedWindDownTrace TypedOutageExit TypedWindDownComplete TypedWindDownMulti
 open TypedGeneralLiveness TypedMultiMarketOutageExit TypedWindDownLosingLeg
 open TypedWindDownLosingComplete TypedWindDownClearClaim
-open TypedOiLeRawBase TypedWindDownZeroOiMath TypedWindDownZeroOiDrain
+open AbstractOiLeRawBase TypedWindDownZeroOiMath TypedWindDownZeroOiDrain
 
 /-- All four wind-down drain classes, including zero-OI dead post-ADL legs (`deadPostAdl`). -/
 inductive FullDrainStep where

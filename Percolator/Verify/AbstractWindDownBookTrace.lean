@@ -150,7 +150,7 @@ theorem genesisBookInv_of_trace {w : TypedWorld} {c1 c2 : AccountDb}
   ⟨⟨(TypedComposition.programAgaveTrace_preserves_globalInv w sc gb.gi.inv).1,
       TypedPortfolioSumsTrace.programAgaveTrace_preserves_portfolioSums sc gb.gi.inv gb.gi.psums,
       TypedPoolBucketTrace.programAgaveTrace_preserves_poolBucketSum sc gb.gi.inv gb.gi.bufSum,
-      TypedOiLeRawTrace.programAgaveTrace_preserves_oiLeRaw sc gb.gi.inv gb.gi.oiAll⟩,
+      AbstractOiLeRawTrace.programAgaveTrace_preserves_oiLeRaw sc gb.gi.inv gb.gi.oiAll⟩,
     TypedPoolBucketTrace.programAgaveTrace_preserves_poolBucketSum sc gb.gi.inv gb.insSum,
     TypedMarketSumsTrace.programAgaveTrace_preserves_marketSums sc gb.gi.inv gb.msums,
     AbstractWindDownStatusTrace.programAgaveTrace_preserves_validStatus sc gb.gi.inv gb.validStatus,

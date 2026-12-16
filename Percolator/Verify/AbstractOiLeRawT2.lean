@@ -1,18 +1,21 @@
-import Percolator.Verify.TypedOiLeRawT2Fee
+import Percolator.Verify.AbstractOiLeRawT2Fee
+import Percolator.Verify.AbstractExactCoreSpecLiqClear
 import LeanSVM.Verify.Hygiene
 
 /-!
 # Op 12 (`liquidate`) Preserves `AllMarketsOiLeRaw` (Issue #135)
 -/
 
-namespace Percolator.Verify.TypedOiLeRawT2
+namespace Percolator.Verify.AbstractOiLeRawT2
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Math Percolator
 open TypedChainComposition TypedChainSums TypedTradeWire1 TypedTradeWire2 TypedLiqPhases
 open TypedKernelInvPfl Percolator.Core.Kernels Percolator.Core.Kernels.Specs AbstractLiqMode1Base
 open TypedLiqId TypedLiqEnv4 LeanSVM.Verify.SplTokenSpecs LeanSVM.Verify.AgaveAuto
 open TypedMarketSumsTransport TypedMarketSumsT1 TypedMarketSumsT2
-open TypedOiLeRawBase TypedOiLeRawIdK TypedOiLeRawClose TypedOiLeRawT2Fee
+open AbstractOiLeRawBase AbstractOiLeRawIdK AbstractOiLeRawKernels AbstractOiLeRawT2Fee
+open AbstractExactCoreSpecLiqClear (mode0Phase_exact)
+open AbstractExactCoreSpecLiqInv (mode0_oiLeRawMkt)
 
 private theorem oi_commit_all {w : TypedWorld} {c : Chain} {metas : List TxAccMeta}
     {signers : List Pubkey} {ix : ByteArray} {b : TxSlotBundle c metas signers ix w.progId 7}
@@ -78,65 +81,13 @@ private theorem oi_commit_all {w : TypedWorld} {c : Chain} {metas : List TxAccMe
     · exact (key ▸ fee.tokens tail slots hAll j hj token) a ha
   · exact oiKey_of_framed hAll frame dirty a ha
 
-private theorem adl_oiLeRaw {d m p i : Ptr} (pf : PFrame d m p) (hi : i.toNat < 8)
-    {s t : SvmState} (side : UInt8) (raw : UInt64) (room : StackRoom s 48)
-    (h : adlActive m side raw s = .ok () t)
-    (pre : OiLeRawMkt (Market.read s m)) : OiLeRawMkt (Market.read t m) := by
-  have f := pf.leg hi
-  have c : Ctx s s d m p (legPtrAt p i) _ _ _ _ := Ctx.init
-  unfold adlActive at h
-  svm_symexec h using [prop_step, adl_step]
-  have c := ((c.stackOnly f hproportionalOiForRawU64_1).stackOnly f hderiveAdlU64_1).stackOnly f hderiveAdlU64_1_1
-  have sr : StackRoom _ 16 := hstack.room_after (room.mono (by omega))
-  rcases TypedTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
-  · setM Market.read_after_set_status
-    refine closeSingleLegSide_preserves_oiLeRaw pf (side == SIDE_LONG) raw true
-      (sr.of_sp_eq (storeU8_sp hk)) h ?_
-    rw [c.rm]
-    exact pre
-  · obtain ⟨hreq, h⟩ := SvmPeel.bind_require_ok h
-    setM Market.read_after_set_oiLong
-    have hstack := StackStep.of_sp hstack (storeU64_sp hk)
-    setM Market.read_after_set_oiShort
-    have hstack := StackStep.of_sp hstack (storeU64_sp hk)
-    setM Market.read_after_set_rawBasisLong
-    have hstack := StackStep.of_sp hstack (storeU64_sp hk)
-    setM Market.read_after_set_rawBasisShort
-    have hstack := StackStep.of_sp hstack (storeU64_sp hk)
-    bd
-    obtain ⟨_, _, st⟩ := deriveAdlU64_spec (hstack.room_after (need := 8) (room.mono (by omega))) hk
-    have c := c.stackOnly f st.2.1
-    setM Market.read_after_set_adlLong
-    have hstack := StackStep.of_sp (hstack.trans st.1) (storeU64_sp hk)
-    bd
-    obtain ⟨_, _, st⟩ := deriveAdlU64_spec (hstack.room_after (need := 8) (room.mono (by omega))) hk
-    have c := c.stackOnly f st.2.1
-    obtain ⟨read, writes⟩ := Market.read_after_set_adlShort _ _ _ _ f.vm h
-    have c := c.wM f (by decide) (by decide) (c.rm ▸ read) writes
-    rw [c.rm]
-    simp only [Bool.and_eq_true, decide_eq_true_eq] at hreq
-    exact ⟨UInt64.le_iff_toNat_le.mp hreq.1, UInt64.le_iff_toNat_le.mp hreq.2⟩
-
 private theorem mode0_oiLeRaw {d m p i : Ptr} (pf : PFrame d m p) (hi : i.toNat < 8)
     {s t : SvmState} (side : UInt8) (raw cur : UInt64) (room : StackRoom s 128)
     (h : mode0Phase m p i side raw cur s = .ok () t)
     (pre : OiLeRawMkt (Market.read s m)) : OiLeRawMkt (Market.read t m) := by
-  replace h := bind_loadU8_ok h
-  rw [← ite_bind_solana, ← ite_bind_solana] at h
-  obtain ⟨_, u, close, h⟩ := (bind_ok_iff ..).mp h
-  have hMid : OiLeRawMkt (Market.read u m) := by
-    split at close
-    · exact closeSingleLegSide_preserves_oiLeRaw pf (side == SIDE_LONG) raw true (room.mono (by omega)) close pre
-    · exact adl_oiLeRaw pf hi side raw (room.mono (by omega)) close pre
-  have step : StackStep s u 64 := (IdK.run (hr := fun _ => room.mono (by omega)) (hok := close) (by
-    have c := cl3 false d m
-    apply IdK.mono
-    unfold adlActive proportionalOiForRawU64 deriveAdlU64
-    ikunf
-    repeat' first | exact close_idk3_long pf _ _ | exact close_idk3_short pf _ _ | ik3s | omega)).1
-  bdn _ v debit
-  have qDeb := ((debit_oiRaw_idk pf hi).run (fun _ => step.room_after (room.mono (by omega))) debit).2.toEq pf.vm
-  exact (free_oiRaw pf hi h).toOiLeRaw (qDeb.toOiLeRaw hMid)
+  obtain ⟨post, ok, -⟩ := mode0Phase_exact pf hi side raw cur Ctx.init room h
+  rw [post.rm]
+  exact mode0_oiLeRawMkt side _ _ raw pre ok
 
 private theorem mode1_oiLeRaw {dex mkt victim takeover : AccountView}
     (pf : PFrame dex.dataPtr mkt.dataPtr victim.dataPtr) {i : UInt64} (hi : i.toNat < 8)
@@ -250,10 +201,9 @@ theorem liquidate_preserves_oiLeRaw {w : TypedWorld} {c : AccountDb}
       (frame.weaken fun _ hit => dirty_lift (pflFoot_inDirty b hnd P hit)) nofun nofun
       (FS.id.trans ident) (fun pre0 => mode0_oiLeRaw pf hi side _ cur (FS.room.mono (by omega)) tail (preToFee pre0))
 
-#print axioms liquidate_preserves_oiLeRaw
 
-end Percolator.Verify.TypedOiLeRawT2
+end Percolator.Verify.AbstractOiLeRawT2
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedOiLeRawT2."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractOiLeRawT2."

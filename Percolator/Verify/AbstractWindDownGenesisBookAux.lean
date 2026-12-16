@@ -15,7 +15,7 @@ open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritabl
   requireKeyNe getClockSlot
 open LeanSVM.Verify Percolator Percolator.Core.Kernels.Specs TypedChainComposition TypedChainSums
   TypedWindDownComplete TypedWindDownMulti TypedGeneralLiveness TypedWindDownLosingLeg TypedWindDownLosingComplete
-  TypedWindDownClearClaim TypedOiLeRawBase TypedWindDownZeroOiMath TypedWindDownZeroOiDrain TypedWindDownPlan
+  TypedWindDownClearClaim AbstractOiLeRawBase TypedWindDownZeroOiMath TypedWindDownZeroOiDrain TypedWindDownPlan
   TypedWindDownReachableAux TypedWindDownBookBase TypedWindDownBookEntry AbstractWindDownBookTrace
 
 /-- Flat claimant (`side = SIDE_FLAT`, `rawBasis = 0`, `lockedMm = 0`, `0 < posPnl`) on a wind-down market. -/

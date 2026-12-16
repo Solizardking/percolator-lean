@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedResolveDebtLegOps
-import Percolator.Verify.TypedOiLeRawClose
+import Percolator.Verify.AbstractOiLeRawKernels
 import Percolator.Verify.TypedKernelInvPfl
 import LeanSVM.Verify.Hygiene
 /-! Split helper for `TypedResolveDebtLegKernels` (Issue #158). -/
@@ -8,7 +8,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.Typed
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open TypedChainComposition TypedPnlSolvent TypedResolveFrontedDebt TypedResolveDebtBase
 open TypedResolveDebtKernelsA TypedResolveDebtKernels TypedResolveDebtLegOps
-open TypedOiLeRawBase TypedOiLeRawClose
+open AbstractOiLeRawBase AbstractOiLeRawKernels
 /-- `MktDebtOk` is invariant when `svmPflLegs` changes only in `sideRaw`- and `unreal`-neutral ways. -/
 theorem mktDebtOk_of_same_sums {m : Market} {l1 l2 : List Leg} {u : Nat}
     (hRL : sideRaw SIDE_LONG l2 = sideRaw SIDE_LONG l1)

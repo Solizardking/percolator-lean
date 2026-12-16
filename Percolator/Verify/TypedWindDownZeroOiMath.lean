@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedWindDownClearClaim
-import Percolator.Verify.TypedOiLeRawBase
+import Percolator.Verify.AbstractOiLeRawBase
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -18,7 +18,7 @@ open LeanSVM.Verify
 open Percolator.Core.Kernels.Specs
 open TypedWindDownAndLiveness TypedWindDownTrace TypedOutageExit TypedWindDownComplete
 open TypedGeneralLiveness TypedWindDownLosingLeg TypedWindDownLosingComplete TypedWindDownClearClaim
-open TypedOiLeRawBase
+open AbstractOiLeRawBase
 
 /-- Pure arithmetic: `effNat` vanishes whenever the leg's side OI is zero. -/
 theorem effNat_of_oi_zero {L : Leg} {M : Market}

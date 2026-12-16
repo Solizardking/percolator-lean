@@ -1,6 +1,6 @@
 import Percolator.Verify.TypedResolveDebtLegKernels0
 import Percolator.Verify.TypedResolveDebtLegOps
-import Percolator.Verify.TypedOiLeRawClose
+import Percolator.Verify.AbstractOiLeRawKernels
 import Percolator.Verify.TypedKernelInvPfl
 import LeanSVM.Verify.Hygiene
 /-! Main module `TypedResolveDebtLegKernels` (Issue #158). -/
@@ -9,7 +9,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.Typed
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open TypedChainComposition TypedPnlSolvent TypedResolveFrontedDebt TypedResolveDebtBase
 open TypedResolveDebtKernelsA TypedResolveDebtKernels TypedResolveDebtLegOps
-open TypedOiLeRawBase TypedOiLeRawClose
+open AbstractOiLeRawBase AbstractOiLeRawKernels
 open Percolator.Verify.TypedResolveDebtLegKernels0
 export Percolator.Verify.TypedResolveDebtLegKernels0 (mktDebtOk_of_same_sums freeLegIfEmpty_debt
   findOrAllocLegSlot_debt)

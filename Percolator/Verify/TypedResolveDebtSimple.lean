@@ -132,7 +132,7 @@ theorem debtResolveMarket_pres (inv : DebtChainInv w.progId c pKeys U)
       exact ⟨(dustSweep_fields _ _ _ _ _).2.1.trans hMidSt, (dustSweep_fields _ _ _ _ _).2.2⟩
     · rw [sweep_no_op_of_posPnl hTot0 tail]
       exact ⟨hMidSt, rfl⟩
-  have hOiRaw := TypedOiLeRawIdK.sweep_oiRaw pf tail
+  have hOiRaw := AbstractOiLeRawIdK.sweep_oiRaw pf tail
   refine debtChainInv_of_creditFrame inv fr inv.1 (fun _ h => h) ?_ ?_ ?_ ?_
   · intro k a' hD ha' hP
     rcases hD with rfl | rfl

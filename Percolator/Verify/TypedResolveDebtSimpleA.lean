@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedResolveDebtVault
-import Percolator.Verify.TypedOiLeRawSimple
+import Percolator.Verify.AbstractOiLeRawSimple
 import LeanSVM.Verify.Hygiene
 
 /-!

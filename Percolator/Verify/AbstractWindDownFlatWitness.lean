@@ -17,7 +17,7 @@ open LeanSVM.Verify LeanSVM.Verify.ChainLegSum Percolator Percolator.Core.Kernel
   Percolator.Verify.TypedWindDownAndLiveness Percolator.Verify.TypedWindDownTrace Percolator.Verify.TypedOutageExit
   Percolator.Verify.TypedWindDownComplete Percolator.Verify.TypedWindDownMulti Percolator.Verify.TypedGeneralLiveness
   Percolator.Verify.TypedWindDownLosingLeg Percolator.Verify.TypedWindDownLosingComplete
-  Percolator.Verify.TypedWindDownClearClaim Percolator.Verify.TypedOiLeRawBase Percolator.Verify.TypedWindDownPlan
+  Percolator.Verify.TypedWindDownClearClaim Percolator.Verify.AbstractOiLeRawBase Percolator.Verify.TypedWindDownPlan
   Percolator.Verify.TypedWindDownReachableAux Percolator.Verify.TypedWindDownBookBase
   Percolator.Verify.TypedWindDownBookEntry Percolator.Verify.AbstractWindDownBookBase
   Percolator.Verify.AbstractWindDownBookTrace Percolator.Verify.AbstractWindDownGenesisBookAux

@@ -11,7 +11,7 @@ and proves it implies `MarginFits` on every open slot and is preserved across `R
 
 namespace Percolator.Verify.AbstractWindDownMarginFits
 
-open LeanSVM.Verify Percolator Percolator.Core.Kernels.Specs TypedChainComposition TypedChainSums TypedOiLeRawBase
+open LeanSVM.Verify Percolator Percolator.Core.Kernels.Specs TypedChainComposition TypedChainSums AbstractOiLeRawBase
   TypedWindDownZeroOiMath TypedWindDownReachableAux AbstractWindDownBookTrace AbstractWindDownDynActive
   AbstractWindDownDynProbe
 

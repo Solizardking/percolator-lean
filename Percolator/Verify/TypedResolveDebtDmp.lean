@@ -1,7 +1,7 @@
 import Percolator.Verify.TypedResolveDebtDmp0
 import Percolator.Verify.TypedResolveDebtLegKernels
 import Percolator.Verify.TypedResolveDebtSimpleA
-import Percolator.Verify.TypedOiLeRawT1
+import Percolator.Verify.AbstractOiLeRawT1
 import LeanSVM.Verify.Hygiene
 /-! Main module `TypedResolveDebtDmp` (Issue #158). -/
 namespace Percolator.Verify.TypedResolveDebtDmp
@@ -10,7 +10,7 @@ open Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open TypedChainComposition TypedPnlSolvent TypedResolveFrontedDebt TypedResolveDebtBase
 open TypedResolveDebtKernelsA TypedResolveDebtKernels TypedResolveDebtLegOps
 open TypedResolveDebtLegKernels TypedResolveDebtSimpleA TypedTradeWire1 TypedMarketSumsT1
-open TypedOiLeRawBase TypedOiLeRawClose AgaveAuto TxCommitFrame Classical
+open AbstractOiLeRawBase AbstractOiLeRawKernels AgaveAuto TxCommitFrame Classical
 open Percolator.Verify.TypedResolveDebtDmp0
 export Percolator.Verify.TypedResolveDebtDmp0 (settle_svmPflLegs_step closeSingleLegSide_debt)
 /-- Shared 3-account (`dex`, `mkt`, `pfl`) commit transport for `DebtChainInv`. -/

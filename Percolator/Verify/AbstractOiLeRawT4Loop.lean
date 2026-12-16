@@ -1,9 +1,9 @@
-import Percolator.Verify.TypedOiLeRawTradeCore
+import Percolator.Verify.AbstractOiLeRawKernels
 import Percolator.Verify.TypedMarketSumsT4
 
 /-! Settlement loop `OiLeRawMkt` induction for Op 23 (`tradeWithMatcher`) (Issue #135). -/
 
-namespace Percolator.Verify.TypedOiLeRawT4Loop
+namespace Percolator.Verify.AbstractOiLeRawT4Loop
 
 open LeanSVM LeanSVM.Input LeanSVM.Math LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open LeanSVM.Verify.TxCommitAuto LeanSVM.Verify.FrameAuto LeanSVM.Verify.AgaveAuto
@@ -12,7 +12,7 @@ open Percolator.Core.Kernels hiding getClockSlot
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedChainComposition TypedTradeWire3 TypedMarketSumsT1 TypedMarketSumsT3
 open TypedMarketSumsT4 TypedChainSums TypedMarketSumsTransport TxCommitFrame Classical
-open TypedPoolBucketTradeRules TypedOiLeRawBase TypedOiLeRawTradeRules TypedOiLeRawTradeCore
+open TypedPoolBucketTradeRules AbstractOiLeRawBase AbstractOiLeRawKernels
 
 theorem settleOiLeRaw {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey}
     {ix : ByteArray} {progId : Pubkey} (b : TxSlotBundle c metas signers ix progId metas.length)
@@ -103,7 +103,6 @@ theorem settleOiLeRaw {c : AccountDb} {metas : List TxAccMeta} {signers : List P
     obtain ⟨_, rfl⟩ := (pure_ok_iff _ _ _ _).mp hOk
     exact hPre
 
-#print axioms settleOiLeRaw
 
 /-- Op 23 multi-market commit transport for `AllMarketsOiLeRaw`. -/
 theorem oi_commit_multi {w : TypedWorld} {c : AccountDb} {metas : List TxAccMeta}
@@ -195,10 +194,9 @@ theorem oi_commit_multi {w : TypedWorld} {c : AccountDb} {metas : List TxAccMeta
     · exact (by decide : MAGIC_MRET ≠ MAGIC_MARKET) (magic.symm.trans live.2.2)
   exact oiKey_of_framed h fr fun hD => hD.elim e5 fun hD => hD.elim e0 fun hD => hD.elim e1 fun hD => hD.elim e3 hM
 
-#print axioms oi_commit_multi
 
-end Percolator.Verify.TypedOiLeRawT4Loop
+end Percolator.Verify.AbstractOiLeRawT4Loop
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedOiLeRawT4Loop."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractOiLeRawT4Loop."

@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractWindDownStatusT13
-import Percolator.Verify.TypedOiLeRawT2
+import Percolator.Verify.AbstractOiLeRawT2
 import Percolator.Verify.AbstractWindDownBookT2Prefix
 import LeanSVM.Verify.Hygiene
 
@@ -14,7 +14,7 @@ namespace Percolator.Verify.AbstractWindDownStatusT2
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator TypedChainComposition TypedChainSums TypedTradeWire1
   TypedTradeWire2 TypedLiqPhases TypedKernelInvPfl Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-  AbstractLiqMode1Base TypedLiqId TypedLiqEnv4 LeanSVM.Verify.AgaveAuto TypedMarketSumsTransport TypedOiLeRawT2Fee
+  AbstractLiqMode1Base TypedLiqId TypedLiqEnv4 LeanSVM.Verify.AgaveAuto TypedMarketSumsTransport AbstractOiLeRawT2Fee
   AbstractWindDownBookT2FeeAux AbstractWindDownBookT2Fee TypedCoreInsBufLink TypedInsuranceSpecs
   TypedCoreLiveOpsDischarge AbstractWindDownStatusBase AbstractWindDownStatusT13
 

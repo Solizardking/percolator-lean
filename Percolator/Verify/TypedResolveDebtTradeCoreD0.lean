@@ -4,7 +4,7 @@ namespace Percolator.Verify.TypedResolveDebtTradeCoreD0
 open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedChainSums
 open LeanSVM.Verify.MathSpecs TypedTradeWire3 Percolator.Core.Kernels.Specs
 open Percolator.Core.Kernels hiding getClockSlot
-open TypedPoolBucketTradeRules TypedOiLeRawBase TypedOiLeRawTradeRules
+open TypedPoolBucketTradeRules AbstractOiLeRawBase AbstractOiLeRawKernels
 open TypedResolveFrontedDebt TypedPnlSolvent
 open TypedResolveDebtBase TypedResolveDebtKernelsA TypedResolveDebtKernels
 open TypedResolveDebtLegOps TypedResolveDebtLegKernels TypedResolveDebtDmp

@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedOiLeRawT1
+import Percolator.Verify.AbstractOiLeRawT1
 import Percolator.Verify.TypedPoolBucketT2Fee
 import LeanSVM.Verify.Hygiene
 
@@ -6,14 +6,14 @@ import LeanSVM.Verify.Hygiene
 # Fee-Stage Preservation for Op 12 (`liquidate`) `AllMarketsOiLeRaw` (Issue #135)
 -/
 
-namespace Percolator.Verify.TypedOiLeRawT2Fee
+namespace Percolator.Verify.AbstractOiLeRawT2Fee
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Math Percolator
 open TypedChainComposition TypedChainSums TypedTradeWire1 TypedTradeWire2 TypedLiqPhases
 open TypedKernelInvPfl Percolator.Core.Kernels Percolator.Core.Kernels.Specs AbstractLiqMode1Base
 open TypedLiqId TypedLiqEnv4 LeanSVM.Verify.SplTokenSpecs LeanSVM.Verify.AgaveAuto
 open TypedMarketSumsTransport TypedMarketSumsT1 TypedMarketSumsT2
-open TypedOiLeRawBase TypedPoolBucketT2Fee
+open AbstractOiLeRawBase TypedPoolBucketT2Fee
 
 structure OiFeeAccounting {c : Chain} {metas : List TxAccMeta} {signers : List Pubkey}
     {ix : ByteArray} {w : TypedWorld} (b : TxSlotBundle c metas signers ix w.progId 7)
@@ -222,10 +222,9 @@ theorem oi_commit_frames {w : TypedWorld} {c : Chain} {metas : List TxAccMeta}
       obtain ⟨a', ha', owner, bytes, _⟩ := frame.present k a clean ha
       exact ⟨a', ha', owner, bytes⟩, frame.absent⟩
 
-#print axioms oi_fee_stage
 
-end Percolator.Verify.TypedOiLeRawT2Fee
+end Percolator.Verify.AbstractOiLeRawT2Fee
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedOiLeRawT2Fee."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractOiLeRawT2Fee."

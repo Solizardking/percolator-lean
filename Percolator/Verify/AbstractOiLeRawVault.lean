@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedOiLeRawBase
+import Percolator.Verify.AbstractOiLeRawBase
 import Percolator.Verify.TypedPoolBucketTransport
 import LeanSVM.Verify.Hygiene
 
@@ -10,12 +10,12 @@ All 7 vault handlers (`depositCollateral`, `withdrawCollateral`, `depositInsuran
 preserve `AllMarketsOiLeRaw` (`oiLong <= rawBasisLong` and `oiShort <= rawBasisShort`).
 -/
 
-namespace Percolator.Verify.TypedOiLeRawVault
+namespace Percolator.Verify.AbstractOiLeRawVault
 
 open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedChainSums
 open TypedMarketSumsTransport Classical TypedSimpleSpecs TypedVaultSpecs AgaveAuto TxCommitFrame
 open TypedSimpleWire TypedGenesisNonFlatBacking TypedPoolBucketBase TypedPoolBucketTransport
-open TypedOiLeRawBase
+open AbstractOiLeRawBase
 
 variable {w : TypedWorld} {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey}
   {ix : ByteArray} {sPost : SvmState} {hCpi : VerifyCpiHandler}
@@ -189,11 +189,9 @@ theorem oiInitDex_pres (h : AllMarketsOiLeRaw w.progId w.dexKey c)
     omega
   exact oiKey_of_framed h fr (not_or.mpr ⟨eqD, eqV⟩) a ha
 
-#print axioms vault_preserves_oiLeRaw
-#print axioms oiInitDex_pres
 
-end Percolator.Verify.TypedOiLeRawVault
+end Percolator.Verify.AbstractOiLeRawVault
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedOiLeRawVault."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractOiLeRawVault."

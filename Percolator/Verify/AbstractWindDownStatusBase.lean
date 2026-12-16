@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedOiLeRawBase
+import Percolator.Verify.AbstractOiLeRawBase
 import Percolator.Verify.TypedGenesisReachable
 import LeanSVM.Verify.Hygiene
 import Percolator.Verify.TypedPoolBucketTransport

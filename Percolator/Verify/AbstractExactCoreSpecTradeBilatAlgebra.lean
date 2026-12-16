@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractExactCoreSpecTradeAlgebra
-import Percolator.Verify.TypedOiLeRawBase
+import Percolator.Verify.AbstractOiLeRawBase
 import Percolator.Verify.TypedResolveDebtBase
 import Percolator.Verify.TypedLiqPartialBase
 
@@ -20,7 +20,7 @@ open Percolator.Verify.TypedReduceOnlyOffMark Percolator.Verify.TypedAdlReduceMa
 open Percolator.Verify.TypedWindDownLosingLeg Percolator.Verify.AbstractLiqMode1HelpersA
 open Percolator.Verify.AbstractExactCoreSpecTradeLeg Percolator.Verify.AbstractExactCoreSpecTradeState
 open Percolator.Verify.AbstractExactCoreSpecTradeModel Percolator.Verify.AbstractExactCoreSpecTradeAlgebra
-open Percolator.Verify.TypedOiLeRawBase (OiLeRawMkt)
+open Percolator.Verify.AbstractOiLeRawBase (OiLeRawMkt)
 open Percolator.Verify.TypedResolveDebtBase (LegWellFormed)
 open Percolator.Verify.TypedResolveFrontedDebt (FrontedDebtInv)
 open Percolator.Verify.TypedPnlSolvent (legUnreal sideUnreal unrealLong unrealShort)

@@ -10,7 +10,7 @@ open LeanSVM.Verify Percolator Percolator.Core.Kernels.Specs
 open TypedChainComposition TypedChainSums
 open TypedWindDownAndLiveness TypedWindDownTrace TypedOutageExit TypedWindDownComplete TypedWindDownMulti
 open TypedGeneralLiveness TypedWindDownLosingLeg TypedWindDownLosingComplete TypedWindDownClearClaim
-open TypedOiLeRawBase TypedWindDownZeroOiMath TypedWindDownZeroOiDrain TypedWindDownPlan
+open AbstractOiLeRawBase TypedWindDownZeroOiMath TypedWindDownZeroOiDrain TypedWindDownPlan
 open TypedWindDownReachableAux
 
 /-- One open leg in an arbitrary wind-down market book, tagged with its static drain class. -/

@@ -1,78 +1,68 @@
-import Percolator.Verify.TypedOiLeRawTradeRules
+import Percolator.Verify.AbstractExactCoreSpecTradeUse
+import Percolator.Verify.AbstractExactCoreSpecLiqClose
+import Percolator.Verify.AbstractExactCoreSpecLiqInv
 import LeanSVM.Verify.Hygiene
 
-/-! `tradeCore` and `tradeNettedCore` preserve `OiStep` (Issue #135). -/
-namespace Percolator.Verify.TypedOiLeRawTradeCore
+/-!
+# `OiLeRawMkt` across the Core kernels, from the exact specs
+
+`closeSingleLegSide` and every `tradeCore` mode preserve `oi <= rawBasis` by the exact record-level
+specs (`AbstractExactCoreSpecLiq*`, `AbstractExactCoreSpecTrade*`) and their pure algebra. Only the
+`tradeNettedCore` composition of `tradeCore` calls is stepped here.
+-/
+
+namespace Percolator.Verify.AbstractOiLeRawKernels
 
 open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedChainSums
 open LeanSVM.Verify.MathSpecs TypedTradeWire3 TypedMarketSumsTransport
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
 open Percolator.Core.Kernels hiding getClockSlot
-open TypedKernelInvPfl (closeCap_frame)
-open TypedPoolBucketTradeRules TypedOiLeRawBase TypedOiLeRawTradeRules
+open TypedPoolBucketTradeRules AbstractOiLeRawBase AbstractExactCoreSpecTradeUse
+open AbstractExactCoreSpecTradeOpenCore AbstractExactCoreSpecTradeCloseCore
+open AbstractExactCoreSpecTradeHandoffCore AbstractExactCoreSpecLiqClose AbstractExactCoreSpecLiqInv
 
 variable {d m p q : Ptr} {s s' t : SvmState} {Q : PBQuad} {b : Bool}
 
-private theorem open_oi {args : Ptr} (qf : Q.QF) (room : StackRoom s 1056)
-    (hm : s.readU8 (args + TradeArgs.modeOff) = 0)
-    (h : tradeCore Q.d Q.m (Q.p true) (Q.p false) args s = .ok () s') :
-    StackStep s s' 1056 ∧ OiStep s s' Q.m := by
-  have pfL := qf.pfL
-  have pfS := qf.pfS
-  have hHi := room.2
-  unfold tradeCore at h
-  svm_symexec +split h using [step_clock, oracle_rule, alloc_oi_rule, settle_oi_rule, spread_oi_rule,
-    postAdl_rule, deriveAdl_frame, closeCap_frame, marginReq_rule, setCap_oi_rule, fee_oi_rule,
-    premium_oi_rule, mktWrite_oi_rule, credit_oi_rule, requireIm_oi_rule]
-  all_goals exact ⟨KernelSpecs.stackStep_mono hstack (by omega), by oi_close pfL⟩
+/-- Kernel preservation of `OiLeRawMkt` across `closeSingleLegSide` (both active and wind-down). -/
+theorem closeSingleLegSide_preserves_oiLeRaw (pf : PFrame d m p) (long : Bool) (raw : UInt64) (wd : Bool)
+    (room : StackRoom s 16)
+    (h : (if long then closeSingleLegSide m Market.oiLongOff Market.rawBasisLongOff Market.adlLongOff raw wd
+      else closeSingleLegSide m Market.oiShortOff Market.rawBasisShortOff Market.adlShortOff raw wd) s =
+      .ok () t)
+    (pre : OiLeRawMkt (Market.read s m)) : OiLeRawMkt (Market.read t m) := by
+  obtain ⟨c, hsub, hcap, hred, -⟩ :=
+    closeSingleLegSide_exact (pf.leg (i := 0) (by decide)) long wd raw Ctx.init room h
+  rw [c.rm]
+  exact closeM_oiLeRawMkt long wd _ raw pre ⟨hsub, hcap, hred⟩
 
-private theorem close_oi {args : Ptr} (qf : Q.QF) (room : StackRoom s 1056)
-    (hm : s.readU8 (args + TradeArgs.modeOff) = 1)
-    (h : tradeCore Q.d Q.m (Q.p true) (Q.p false) args s = .ok () s') :
-    StackStep s s' 1056 ∧ OiStep s s' Q.m := by
-  have pfL := qf.pfL
-  have pfS := qf.pfS
-  have hHi := room.2
-  unfold tradeCore at h
-  svm_symexec +split h using [step_clock, findLeg_rule, settle_oi_rule, sideCap_rule, bilat_oi_rule,
-    spread_oi_rule, requireIm_oi_rule, free_oi_rule]
-  all_goals exact ⟨KernelSpecs.stackStep_mono hstack (by omega), by oi_close pfL⟩
+/-- Preservation of `OiLeRawMkt` together with stack monotonicity across a kernel step. -/
+def OiStep (s t : SvmState) (m : Ptr) : Prop :=
+  (OiLeRawMkt (Market.read s m) → OiLeRawMkt (Market.read t m)) ∧ t.stackSp.toNat ≤ s.stackSp.toNat
 
-set_option hygiene false in
-local macro "m23_oi_body " pf:ident : tactic => `(tactic| (
-  have pfL := qf.pfL
-  have pfS := qf.pfS
-  have hHi := room.2
-  unfold tradeCore at h
-  svm_symexec h using [step_clock]
-  replace h := oracle_ite h
-  svm_symexec +split h using [findLeg_rule, alloc_oi_rule, settle_oi_rule, sideCap_rule, closeCap_frame,
-    debit_oi_rule, spread_oi_rule, marginReq_rule, setCap_oi_rule, fee_oi_rule, premium_oi_rule,
-    credit_oi_rule, requireIm_oi_rule, free_oi_rule]
-  all_goals exact ⟨KernelSpecs.stackStep_mono hstack (by omega), by oi_close $pf⟩))
+theorem OiStep.refl (s : SvmState) (m : Ptr) : OiStep s s m := ⟨id, Nat.le_refl _⟩
 
-private theorem m2_oi {args : Ptr} (qf : Q.QF) (room : StackRoom s 1056)
-    (hm : s.readU8 (args + TradeArgs.modeOff) = 2)
-    (h : tradeCore Q.d Q.m (Q.p true) (Q.p false) args s = .ok () s') :
-    StackStep s s' 1056 ∧ OiStep s s' Q.m := by m23_oi_body pfL
+theorem OiStep.trans {u : SvmState} (a : OiStep s t m) (b : OiStep t u m) : OiStep s u m :=
+  ⟨fun h => b.1 (a.1 h), Nat.le_trans b.2 a.2⟩
 
-private theorem m3_oi {args : Ptr} (qf : Q.QF) (room : StackRoom s 1056)
-    (hm : s.readU8 (args + TradeArgs.modeOff) = 3)
-    (h : tradeCore Q.d Q.m (Q.p true) (Q.p false) args s = .ok () s') :
-    StackStep s s' 1056 ∧ OiStep s s' Q.m := by m23_oi_body pfL
+theorem OiStep.of_eq (eq : OiRawEq (Market.read s m) (Market.read t m))
+    (hSp : t.stackSp.toNat ≤ s.stackSp.toNat) : OiStep s t m :=
+  ⟨fun h => eq.toOiLeRaw h, hSp⟩
 
 private theorem core_oi {args : Ptr} (qf : Q.QF) (room : StackRoom s 1056)
     (h : tradeCore Q.d Q.m (Q.p true) (Q.p false) args s = .ok () s') :
     StackStep s s' 1056 ∧ OiStep s s' Q.m := by
   by_cases m0 : s.readU8 (args + TradeArgs.modeOff) = 0
-  · exact open_oi qf room m0 h
+  · obtain ⟨_, _, _, _, _, _, _, -, -, -, -, -, -, -, st⟩ := tradeCore_open_exact qf room m0 h
+    exact ⟨st, fun _ => tradeCore_open_oiLeRaw qf room m0 h, st.2⟩
   by_cases m1 : s.readU8 (args + TradeArgs.modeOff) = 1
-  · exact close_oi qf room m1 h
-  by_cases m2 : s.readU8 (args + TradeArgs.modeOff) = 2
-  · exact m2_oi qf room m2 h
-  by_cases m3 : s.readU8 (args + TradeArgs.modeOff) = 3
-  · exact m3_oi qf room m3 h
+  · obtain ⟨_, _, _, _, _, _, _, _, _, -, -, -, -, -, -, -, -, -, -, -, st⟩ := tradeCore_close_exact qf room m1 h
+    exact ⟨st, fun _ => tradeCore_close_oiLeRaw qf room m1 h, st.2⟩
+  by_cases m23 : s.readU8 (args + TradeArgs.modeOff) = 2 ∨ s.readU8 (args + TradeArgs.modeOff) = 3
+  · obtain ⟨_, _, _, _, _, _, _, _, _, _, -, -, -, -, -, -, -, -, -, st⟩ := tradeCore_handoff_exact qf room m23 h
+    exact ⟨st, tradeCore_handoff_oiLeRaw qf room m23 h, st.2⟩
   have hHi := room.2
+  have m2 := fun e => m23 (.inl e)
+  have m3 := fun e => m23 (.inr e)
   unfold tradeCore at h
   svm_symexec h using [step_clock]
   cases h
@@ -233,11 +223,8 @@ theorem oi_dispatch {d m pL pS args : Ptr} {s s' : SvmState} {mode : UInt8} (tl 
   · exact (netted_oi_top qf' lo hHi run).2
   · exact (core_oi_top qf' lo hHi run).2
 
-#print axioms core_oi_top
-#print axioms netted_oi_top
-#print axioms oi_dispatch
+end Percolator.Verify.AbstractOiLeRawKernels
 
-end Percolator.Verify.TypedOiLeRawTradeCore
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedOiLeRawTradeCore."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractOiLeRawKernels."

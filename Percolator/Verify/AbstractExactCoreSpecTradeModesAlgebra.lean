@@ -23,7 +23,7 @@ open Percolator.Verify.AbstractExactCoreSpecTradeBilatAlgebra
 open Percolator.Verify.AbstractExactCoreSpecTradePrims Percolator.Verify.AbstractExactCoreSpecTradeFee
 open Percolator.Verify.AbstractExactCoreSpecTradeStack Percolator.Verify.AbstractExactCoreSpecTradeOpen
 open Percolator.Verify.AbstractExactCoreSpecTradeHandoff Percolator.Verify.AbstractExactCoreSpecTradeClose
-open Percolator.Verify.TypedOiLeRawBase (OiLeRawMkt)
+open Percolator.Verify.AbstractOiLeRawBase (OiLeRawMkt)
 
 /-- `updatePremiumEwma` only ever rewrites the `premiumEwma` field. -/
 theorem hoUpdateEwmaM_eq (M : Market) (qty px mark oiRef : UInt64) :

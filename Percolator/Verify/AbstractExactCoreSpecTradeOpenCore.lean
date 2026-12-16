@@ -1,5 +1,6 @@
 import Percolator.Verify.AbstractExactCoreSpecTradeOpenTail
-import Percolator.Verify.TypedOiLeRawTradeRules
+import Percolator.Verify.AbstractOiLeRawIdK
+import Percolator.Verify.TypedPoolBucketTradeRules
 
 /-!
 # Exact record-level spec for compiled `tradeCore` in open mode 0

@@ -22,7 +22,7 @@ open LeanSVM.Verify ChainLiveness TxBuilderAuto TxForward WireAuto TxCommitFrame
 open Percolator.Core.Kernels.Specs
 open TypedWindDownAndLiveness TypedWindDownTrace TypedOutageExit TypedWindDownComplete TypedWindDownMulti
 open TypedGeneralLiveness TypedMultiMarketOutageExit TypedWindDownLosingLeg
-open TypedWindDownLosingComplete TypedWindDownClearClaim TypedOiLeRawBase TypedWindDownZeroOiMath
+open TypedWindDownLosingComplete TypedWindDownClearClaim AbstractOiLeRawBase TypedWindDownZeroOiMath
 
 /-- Non-losing wind-down `ClearDeadLeg` preconditions with NO `stale` and NO `liveOi` requirement. -/
 structure NPreAny (E : Pr) (dexKey mktKey : Pubkey) (c : Chain) (d m : ChainAcct) (j : Jb) : Prop where

@@ -1,6 +1,6 @@
 import Percolator.Verify.TypedResolveDebtRawDelta
 import Percolator.Verify.TypedResolveDebtDmp
-import Percolator.Verify.TypedOiLeRawTradeRules
+import Percolator.Verify.AbstractOiLeRawKernels
 /-!
 # `TradeDebtStep` Rules for `tradeCore` & `tradeNettedCore` (Issue #158)
 -/
@@ -8,7 +8,7 @@ namespace Percolator.Verify.TypedResolveDebtTradeRules
 open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedChainSums
 open LeanSVM.Verify.MathSpecs TypedTradeWire3 Percolator.Core.Kernels.Specs
 open Percolator.Core.Kernels hiding getClockSlot
-open TypedPoolBucketTradeRules TypedOiLeRawBase TypedOiLeRawTradeRules
+open TypedPoolBucketTradeRules AbstractOiLeRawBase AbstractOiLeRawKernels
 open TypedResolveFrontedDebt TypedPnlSolvent
 open TypedResolveDebtBase TypedResolveDebtKernelsA TypedResolveDebtKernels
 open TypedResolveDebtLegOps TypedResolveDebtLegKernels TypedResolveDebtDmp

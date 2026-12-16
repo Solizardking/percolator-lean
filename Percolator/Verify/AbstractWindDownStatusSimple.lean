@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractWindDownStatusBase
-import Percolator.Verify.TypedOiLeRawClose
+import Percolator.Verify.AbstractOiLeRawKernels
 import Percolator.Verify.TypedCoreLiveOpsDischarge
 import LeanSVM.Verify.Hygiene
 
@@ -15,7 +15,7 @@ namespace Percolator.Verify.AbstractWindDownStatusSimple
 
 open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedChainSums TypedMarketSumsTransport Classical
   TypedSimpleSpecs TypedVaultSpecs AgaveAuto TxCommitFrame TypedSimpleWire TypedGenesisNonFlatBacking
-  TypedPoolBucketBase TypedPoolBucketTransport TypedOiLeRawClose AbstractWindDownStatusBase
+  TypedPoolBucketBase TypedPoolBucketTransport AbstractOiLeRawKernels AbstractWindDownStatusBase
 
 variable {w : TypedWorld} {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey}
   {ix : ByteArray} {t : SvmState}

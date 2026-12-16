@@ -1,6 +1,7 @@
 import Percolator.Verify.AbstractExactCoreSpecTradeHandoff
 import Percolator.Verify.AbstractExactCoreSpecTradeFree
-import Percolator.Verify.TypedOiLeRawTradeRules
+import Percolator.Verify.AbstractOiLeRawIdK
+import Percolator.Verify.TypedPoolBucketTradeRules
 
 /-!
 # Exact record-level spec for compiled `tradeCore` in hand-off modes 2 and 3

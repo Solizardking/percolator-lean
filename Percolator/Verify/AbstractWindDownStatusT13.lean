@@ -1,6 +1,6 @@
 import Percolator.Verify.AbstractWindDownStatusSimple
-import Percolator.Verify.TypedOiLeRawT1
-import Percolator.Verify.TypedOiLeRawT3
+import Percolator.Verify.AbstractOiLeRawT1
+import Percolator.Verify.AbstractOiLeRawT3
 import Percolator.Verify.AbstractWindDownBookT1Claim
 import LeanSVM.Verify.Hygiene
 

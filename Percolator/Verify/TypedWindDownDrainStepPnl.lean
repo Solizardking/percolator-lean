@@ -10,7 +10,7 @@ open LeanSVM.Verify Percolator Percolator.Core.Kernels.Specs
 open TypedChainComposition TypedChainSums
 open TypedWindDownAndLiveness TypedWindDownTrace TypedOutageExit TypedWindDownComplete TypedWindDownMulti
 open TypedGeneralLiveness TypedWindDownLosingLeg TypedWindDownLosingComplete TypedWindDownClearClaim
-open TypedOiLeRawBase TypedWindDownZeroOiMath TypedWindDownZeroOiDrain TypedWindDownPlan
+open AbstractOiLeRawBase TypedWindDownZeroOiMath TypedWindDownZeroOiDrain TypedWindDownPlan
 open TypedWindDownReachableAux TypedWindDownBookBase TypedWindDownBookStep TypedWindDownBookEntry
 open TypedWindDownDrainPnlMath
 
@@ -169,7 +169,7 @@ theorem fullStep_pnl_and_headroom {w : TypedWorld} {mk : Pubkey} {c c₂ : Accou
         ⟨(TypedComposition.programAgaveTrace_preserves_globalInv w sc₁ gi.inv).1,
           TypedPortfolioSumsTrace.programAgaveTrace_preserves_portfolioSums sc₁ gi.inv gi.psums,
           TypedPoolBucketTrace.programAgaveTrace_preserves_poolBucketSum sc₁ gi.inv gi.bufSum,
-          TypedOiLeRawTrace.programAgaveTrace_preserves_oiLeRaw sc₁ gi.inv gi.oiAll⟩
+          AbstractOiLeRawTrace.programAgaveTrace_preserves_oiLeRaw sc₁ gi.inv gi.oiAll⟩
       have hPat1 : PortfolioAt w.progId w.dexKey c₁ j.key f₁ :=
         ⟨np.hj, ⟨np.own, np.size, np.magic⟩, np.linked⟩
       have hCred1 : ({ j with acct := f₁ } : Jb).hdr.capital.toNat +

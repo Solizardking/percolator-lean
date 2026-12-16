@@ -17,7 +17,7 @@ namespace Percolator.Verify.AbstractWindDownFlatFixture
 open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritable requireKeyEq
   requireKeyNe getClockSlot
 open LeanSVM.Verify Percolator TypedChainComposition TypedChainSums TypedWindDownComplete TypedGeneralLiveness
-  TypedOiLeRawBase TypedWindDownZeroOiMath AbstractWindDownBookBase
+  AbstractOiLeRawBase TypedWindDownZeroOiMath AbstractWindDownBookBase
 
 abbrev wfW : TypedWorld := concreteTypedWorld
 def wfSlot : UInt64 := 100

@@ -15,7 +15,7 @@ namespace Percolator.Verify.AbstractResolvedExitFixture
 open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritable requireKeyEq
   requireKeyNe getClockSlot
 open LeanSVM.Verify Percolator TypedChainComposition TypedChainSums TypedWindDownComplete
-  TypedGeneralLiveness TypedOiLeRawBase AbstractWindDownBookBase
+  TypedGeneralLiveness AbstractOiLeRawBase AbstractWindDownBookBase
 
 abbrev rgW : TypedWorld := concreteTypedWorld
 def rgSlot : UInt64 := 100

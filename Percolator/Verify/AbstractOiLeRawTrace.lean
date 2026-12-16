@@ -1,9 +1,9 @@
-import Percolator.Verify.TypedOiLeRawVault
-import Percolator.Verify.TypedOiLeRawSimple
-import Percolator.Verify.TypedOiLeRawT1
-import Percolator.Verify.TypedOiLeRawT2
-import Percolator.Verify.TypedOiLeRawT3
-import Percolator.Verify.TypedOiLeRawT4
+import Percolator.Verify.AbstractOiLeRawVault
+import Percolator.Verify.AbstractOiLeRawSimple
+import Percolator.Verify.AbstractOiLeRawT1
+import Percolator.Verify.AbstractOiLeRawT2
+import Percolator.Verify.AbstractOiLeRawT3
+import Percolator.Verify.AbstractOiLeRawT4
 
 /-!
 # `oi ≤ rawBasis` and `RawOi` Trace Invariant from Genesis (Issue #135)
@@ -15,10 +15,10 @@ for every live market belonging to `w.dexKey`. In particular, this directly deri
 from clean `InitDex` genesis along any vault-scoped Agave trace.
 -/
 
-namespace Percolator.Verify.TypedOiLeRawTrace
+namespace Percolator.Verify.AbstractOiLeRawTrace
 
 open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedChainSums
-open TypedOiLeRawBase
+open AbstractOiLeRawBase
 
 /-- All 21 live opcodes preserve `AllMarketsOiLeRaw`. -/
 theorem live_op_preserves_oiLeRaw {w : TypedWorld} {o : LiveOp}
@@ -33,15 +33,15 @@ theorem live_op_preserves_oiLeRaw {w : TypedWorld} {o : LiveOp}
     AllMarketsOiLeRaw w.progId w.dexKey (commitTx c metas signers sPost) := by
   cases o
   all_goals first
-    | (refine TypedOiLeRawVault.vault_preserves_oiLeRaw ?_ h bounds policy h22 run
+    | (refine AbstractOiLeRawVault.vault_preserves_oiLeRaw ?_ h bounds policy h22 run
        decide)
-    | (refine TypedOiLeRawSimple.simple_preserves_oiLeRaw ?_ h bounds policy h22 run
+    | (refine AbstractOiLeRawSimple.simple_preserves_oiLeRaw ?_ h bounds policy h22 run
        decide)
-    | (refine TypedOiLeRawT1.trade1_preserves_oiLeRaw ?_ h bounds run
+    | (refine AbstractOiLeRawT1.trade1_preserves_oiLeRaw ?_ h bounds run
        decide)
-    | exact TypedOiLeRawT2.liquidate_preserves_oiLeRaw bounds inv h policy h22 signer scope run
-    | exact TypedOiLeRawT3.trade_preserves_oiLeRaw w bounds run h
-    | exact TypedOiLeRawT4.tradeWithMatcher_preserves_oiLeRaw w bounds policy h run
+    | exact AbstractOiLeRawT2.liquidate_preserves_oiLeRaw bounds inv h policy h22 signer scope run
+    | exact AbstractOiLeRawT3.trade_preserves_oiLeRaw w bounds run h
+    | exact AbstractOiLeRawT4.tradeWithMatcher_preserves_oiLeRaw w bounds policy h run
 
 theorem typedChainStep_preserves_oiLeRaw {w : TypedWorld} {k : StepKind}
     {c c' : AccountDb} (step : TypedChainStep w k c c') (inv : w.Inv c)
@@ -103,12 +103,9 @@ theorem programAgaveTrace_rawOi_from_genesis (w : TypedWorld)
     TypedWindDownLosingComplete.RawOi (mktOf a) :=
   (programAgaveTrace_oiLeRaw_from_genesis w genesis step scope k a hm).toRawOi
 
-#print axioms live_op_preserves_oiLeRaw
-#print axioms programAgaveTrace_oiLeRaw_from_genesis
-#print axioms programAgaveTrace_rawOi_from_genesis
 
-end Percolator.Verify.TypedOiLeRawTrace
+end Percolator.Verify.AbstractOiLeRawTrace
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedOiLeRawTrace."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractOiLeRawTrace."

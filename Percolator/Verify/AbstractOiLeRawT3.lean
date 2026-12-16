@@ -1,8 +1,8 @@
-import Percolator.Verify.TypedOiLeRawTradeCore
+import Percolator.Verify.AbstractOiLeRawKernels
 
 /-! Op 11 (`trade`) preserves `AllMarketsOiLeRaw` (Issue #135). -/
 
-namespace Percolator.Verify.TypedOiLeRawT3
+namespace Percolator.Verify.AbstractOiLeRawT3
 
 open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedChainSums
 open LeanSVM.Verify.MathSpecs LeanSVM.Verify.AgaveAuto LeanSVM.Verify.TxCommitAuto TypedTradeWire3
@@ -10,7 +10,7 @@ open TxCommitFrame Classical
 open TypedTradeWire1 (dmp_mkt_mem)
 open TypedMarketSumsTransport TypedMarketSumsT1 TypedMarketSumsT3
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
-open TypedPoolBucketTradeRules TypedOiLeRawBase TypedOiLeRawTradeRules TypedOiLeRawTradeCore
+open TypedPoolBucketTradeRules AbstractOiLeRawBase AbstractOiLeRawKernels
 
 private theorem pure_ite_bind' {α β : Type} {c : Prop} [Decidable c] {a b : SolanaM α} [SvmPeel.PureOp a]
     [SvmPeel.PureOp b] {f : α → SolanaM β} {r : β} {s s' : SvmState}
@@ -118,10 +118,9 @@ theorem trade_preserves_oiLeRaw (w : TypedWorld) {c : AccountDb} {metas : List T
     exact oiKey_of_sized rr.lookup (rr.data_size_eq.trans right.is.2.1) (by decide)
   exact oiKey_of_framed h fr (not_or.mpr ⟨eD, not_or.mpr ⟨eM, not_or.mpr ⟨eL, eR⟩⟩⟩)
 
-#print axioms trade_preserves_oiLeRaw
 
-end Percolator.Verify.TypedOiLeRawT3
+end Percolator.Verify.AbstractOiLeRawT3
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedOiLeRawT3."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractOiLeRawT3."

@@ -7,7 +7,7 @@ open Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open TypedChainComposition TypedPnlSolvent TypedResolveFrontedDebt TypedResolveDebtBase
 open TypedResolveDebtKernelsA TypedResolveDebtKernels TypedResolveDebtLegOps
 open TypedResolveDebtLegKernels TypedResolveDebtDmp TypedTradeWire1 TypedMarketSumsT1
-open TypedOiLeRawBase TypedOiLeRawIdK AgaveAuto TxCommitFrame Classical
+open AbstractOiLeRawBase AbstractOiLeRawIdK AgaveAuto TxCommitFrame Classical
 local instance (base other err : Ptr) : SvmPeel.PureOp (Leg.require_market base other err) :=
   ⟨PureM.requireKeyEq _ _ _⟩
 
@@ -215,7 +215,7 @@ theorem claim_step_all {d m p i : Ptr} {mk : Pubkey} {ext : List Leg} {u : Nat}
     · rw [hM1.2.2.2.2.2.1]
       exact hOk1.2.2.2.2.2.2.2
   have hSw := compiled_sweep_num_fronted pf (hMktF ▸ hM1.2.2.2.2.2.2.1) (hMktF ▸ hM1.2.2.2.2.2.2.2.2.2.1) hTail
-  have hOiR := TypedOiLeRawIdK.sweep_oiRaw pf hTail
+  have hOiR := AbstractOiLeRawIdK.sweep_oiRaw pf hTail
   have hOkT : MktDebtOk (Market.read t m) (svmPflLegs mk t p ++ ext) u := by
     rw [hSvmSw mk]
     by_cases hTot0 : (Market.read sF m).totalPosPnl = 0

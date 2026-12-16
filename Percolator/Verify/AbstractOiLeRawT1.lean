@@ -1,13 +1,18 @@
-import Percolator.Verify.TypedOiLeRawIdK
-import Percolator.Verify.TypedOiLeRawClose
+import Percolator.Verify.AbstractOiLeRawIdK
+import Percolator.Verify.AbstractOiLeRawKernels
+import Percolator.Verify.AbstractExactCoreSpecLiqClear
+import Percolator.Verify.AbstractExactCoreSpecLiqResolve
 import Percolator.Verify.TypedMarketSumsT1
 import LeanSVM.Verify.Hygiene
 
 /-! `refreshLeg`, `clearDeadLeg`, and `claimResolved` preserve `AllMarketsOiLeRaw` (Issue #135). -/
-namespace Percolator.Verify.TypedOiLeRawT1
+namespace Percolator.Verify.AbstractOiLeRawT1
 open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedChainSums
 open TypedTradeWire1 AgaveAuto TxCommitFrame TypedMarketSumsTransport TypedMarketSumsT1
-open TypedOiLeRawBase TypedOiLeRawIdK TypedOiLeRawClose
+open AbstractOiLeRawBase AbstractOiLeRawIdK AbstractOiLeRawKernels
+open AbstractExactCoreSpecLiqClear (clearTail_exact)
+open AbstractExactCoreSpecLiqInv (clearM_oiLeRawMkt claim_oiLeRawMkt)
+open AbstractExactCoreSpecLiqResolve (claimTail_exact)
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs LeanSVM.Verify.MathSpecs Classical
 local instance (base other err : Ptr) : SvmPeel.PureOp (Leg.require_market base other err) :=
   ⟨PureM.requireKeyEq _ _ _⟩
@@ -62,31 +67,6 @@ theorem dmp_oiLeRaw (u : DMPCtx c metas signers ix w.progId)
     exact oiKey_of_sized p.lookup (p.data_size_eq.trans (oldP ▸ u.szP)) (by decide) a ha
   exact oiKey_of_framed h fr (not_or.mpr ⟨eqD, not_or.mpr ⟨eqM, eqP⟩⟩) a ha
 
-private theorem claim_tail_oiRaw {d m p i : Ptr} (pf : PFrame d m p) (hi : i.toNat < 8)
-    {s t : SvmState} (pay pp : UInt64)
-    (h : (do
-      if pay > 0 then
-        let _ ← Market.sub_realizedPool m pay
-        let _ ← Dex.sub_totalResidual d pay
-        let _ ← PortfolioHeader.add_capital p pay
-        let _ ← Dex.add_totalCapital d pay
-      if pp > 0 then
-        let _ ← Market.sub_totalPosPnl m pp
-      Leg.set_posPnl (legPtrAt p i) 0
-      freeLegIfEmpty p i
-      sweepResolvedDust d m : SolanaM Unit) s = .ok () t) :
-    OiRawEq (Market.read s m) (Market.read t m) := by
-  have f := pf.leg hi
-  have c := (Ctx.init : Ctx s s d m p (legPtrAt p i) _ _ _ _)
-  repeat' (first | ctx_peel_step h | unlet_run h | split at h)
-  all_goals
-    bdn _ mid hf
-    obtain ⟨_, _, _, _, _, _, hm⟩ := freeLegIfEmpty_spec pf i hi _ _ hf
-    have sw := sweep_oiRaw pf h
-    unfold OiRawEq at sw ⊢
-    rw [hm, c.rm] at sw
-    exact sw
-
 private theorem probe_oiRaw {d m p i : Ptr} (pf : PFrame d m p) (hi : i.toNat < 8)
     {s sM s5 t : SvmState} (slot : UInt64) (mem : MemStackOr s sM (fun _ => False))
     (h1 : Leg.set_bankruptMark (legPtrAt p i) 1 sM = .ok () s5)
@@ -101,46 +81,13 @@ private theorem probe_oiRaw {d m p i : Ptr} (pf : PFrame d m p) (hi : i.toNat < 
   rw [c.rm]
   exact ⟨rfl, rfl, rfl, rfl⟩
 
-private theorem clear_tail_oiRaw {d m p i : Ptr} (pf : PFrame d m p) (hi : i.toNat < 8)
-    {s t : SvmState} (slot : UInt64) (room : StackRoom s 40)
-    (h : (do
-      Leg.set_side (legPtrAt p i) SIDE_FLAT
-      Leg.set_rawBasis (legPtrAt p i) 0
-      let _ ← Market.sub_activeLegs m 1
-      syncLegMargins m p i slot
-      freeLegIfEmpty p i : SolanaM Unit) s = .ok () t) :
-    OiRawEq (Market.read s m) (Market.read t m) := by
-  have f := pf.leg hi
-  have c := (Ctx.init : Ctx s s d m p (legPtrAt p i) _ _ _ _)
-  stL8 (Leg.read_after_set_side _ _ _ _ f.vl hk) as s1 from s sp sp1
-  stL (Leg.read_after_set_rawBasis _ _ _ _ f.vl hk) as s2 from s1 sp sp2
-  sM (Market.read_after_sub_activeLegs _ _ _ _ _ _ f.vm hk) as s3 from s2 sp sp3
-  bdn _ mid hs
-  have sr : StackRoom s3 40 := by
-    rwa [StackRoom, sp3, sp2, sp1]
-  have qSync := ((sync_oiRaw_idk pf hi slot).run (fun _ => sr) hs).2.toEq pf.vm
-  have qFree := free_oiRaw pf hi h
-  unfold OiRawEq at qSync qFree ⊢
-  rw [c.rm] at qSync
-  exact ⟨qFree.1.trans qSync.1, qFree.2.1.trans qSync.2.1,
-    qFree.2.2.1.trans qSync.2.2.1, qFree.2.2.2.trans qSync.2.2.2⟩
-
 private theorem clear_rest_oiLeRaw {d m p i : Ptr} (pf : PFrame d m p) (hi : i.toNat < 8)
     {s t : SvmState} (slot raw : UInt64) (side : UInt8) (wd : Bool) (room : StackRoom s 56)
     (h : o13Rest m p i slot raw side wd s = .ok () t)
     (pre : OiLeRawMkt (Market.read s m)) : OiLeRawMkt (Market.read t m) := by
-  unfold o13Rest at h
-  rcases dmp_ifRun h with ⟨long, h⟩ | ⟨long, h⟩
-  all_goals
-    obtain ⟨⟨⟩, mid, close, tail⟩ := (bind_ok_iff ..).mp h
-    have run := (by simpa only [long, Bool.false_eq_true, ↓reduceIte] using close :
-      (if side == SIDE_LONG then closeSingleLegSide m Market.oiLongOff Market.rawBasisLongOff
-        Market.adlLongOff raw wd else closeSingleLegSide m Market.oiShortOff Market.rawBasisShortOff
-        Market.adlShortOff raw wd) s = .ok () mid)
-    have hMid := closeSingleLegSide_preserves_oiLeRaw pf (side == SIDE_LONG) raw wd (room.mono (by decide)) run pre
-    have sr := StackStep.room_after room (closeSingleLegSide_frame pf (side == SIDE_LONG) raw wd
-      (room.mono (by decide)) run).2
-    exact (clear_tail_oiRaw pf hi slot sr tail).toOiLeRaw hMid
+  obtain ⟨post, ok, -⟩ := clearTail_exact pf hi side raw wd slot Ctx.init room h
+  rw [post.rm]
+  exact clearM_oiLeRawMkt _ wd _ raw pre ok
 
 set_option hygiene false in
 local macro "oi1_prefix " H:ident : tactic => `(tactic| (
@@ -169,16 +116,12 @@ private theorem claimResolved_oiStep {hCpi : VerifyCpiHandler} (bounds : AgaveTx
   subst sF
   svm_peel_step h
   have hi : idx.toNat < 8 := UInt64.lt_iff_toNat_lt.mp hg
-  svm_peel_all h
+  iterate 4 svm_peel_step h
   subst hs0
-  rcases dmp_ifRun h with ⟨_, h⟩ | ⟨_, h⟩
-  · svm_peel_step h
-    exact (claim_tail_oiRaw pf hi _ _ h).toOiLeRaw pre
-  · obtain ⟨pay, mid, hp, h⟩ := (bind_ok_iff ..).mp h
-    have room := TypedCommitAndSplBridge.serializeTxWithCpi_stackRoom c metas signers ix w.progId hCpi
-      (k := 8) (by decide)
-    have eq1 := (QOiRaw.of_stackOnly pf.vm (mulDiv64_step room hp).2.2.2.1).toEq pf.vm
-    exact (claim_tail_oiRaw pf hi _ _ h).toOiLeRaw (eq1.toOiLeRaw pre)
+  have room := TypedCommitAndSplBridge.serializeTxWithCpi_stackRoom c metas signers ix w.progId hCpi
+    (k := 8) (by decide)
+  obtain ⟨post, -⟩ := claimTail_exact pf hi Ctx.init room h
+  exact (congrArg OiLeRawMkt post.rm).mpr (claim_oiLeRawMkt _ _ _ pre)
 
 private theorem refreshLeg_oiStep {hCpi : VerifyCpiHandler} (bounds : AgaveTxBounds c metas signers ix)
     (run : LiveOp.refreshLeg.handler ACC_MEM_LO
@@ -285,10 +228,9 @@ theorem trade1_preserves_oiLeRaw {o : LiveOp} {hCpi : VerifyCpiHandler}
     case refreshLeg => exact refreshLeg_oiStep bounds run u0 preCpi
     case clearDeadLeg => exact clearDeadLeg_oiStep bounds run u0 preCpi
 
-#print axioms trade1_preserves_oiLeRaw
 
-end Percolator.Verify.TypedOiLeRawT1
+end Percolator.Verify.AbstractOiLeRawT1
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedOiLeRawT1."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractOiLeRawT1."

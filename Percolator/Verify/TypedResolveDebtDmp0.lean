@@ -1,6 +1,6 @@
 import Percolator.Verify.TypedResolveDebtLegKernels
 import Percolator.Verify.TypedResolveDebtSimpleA
-import Percolator.Verify.TypedOiLeRawT1
+import Percolator.Verify.AbstractOiLeRawT1
 import LeanSVM.Verify.Hygiene
 /-! Split helper for `TypedResolveDebtDmp` (Issue #158). -/
 namespace Percolator.Verify.TypedResolveDebtDmp0
@@ -9,7 +9,7 @@ open Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open TypedChainComposition TypedPnlSolvent TypedResolveFrontedDebt TypedResolveDebtBase
 open TypedResolveDebtKernelsA TypedResolveDebtKernels TypedResolveDebtLegOps
 open TypedResolveDebtLegKernels TypedResolveDebtSimpleA TypedTradeWire1 TypedMarketSumsT1
-open TypedOiLeRawBase TypedOiLeRawClose AgaveAuto TxCommitFrame Classical
+open AbstractOiLeRawBase AbstractOiLeRawKernels AgaveAuto TxCommitFrame Classical
 /-- Lift `settleAndRefreshLeg_debt_step` onto `svmPflLegs mk s p ++ ext`. -/
 theorem settle_svmPflLegs_step {d m p : Ptr} {idx slot ret : UInt64} {ab : Bool}
     {s t : SvmState} {mk : Pubkey} {ext : List Leg} {U : Nat}

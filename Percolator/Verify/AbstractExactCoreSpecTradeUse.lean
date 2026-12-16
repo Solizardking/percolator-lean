@@ -19,7 +19,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator Percolator.Core.Kernels.Specs
 open Percolator.Core.Kernels hiding getClockSlot
 open Percolator.Verify.TypedTradeWire3 (QuadFrame)
-open Percolator.Verify.TypedOiLeRawBase Percolator.Verify.TypedOiLeRawTradeRules
+open Percolator.Verify.AbstractOiLeRawBase Percolator.Verify.AbstractOiLeRawIdK
 open Percolator.Verify.AbstractExactCoreSpecTradeState Percolator.Verify.AbstractExactCoreSpecTradeModel
 open Percolator.Verify.AbstractExactCoreSpecTradeBilatAlgebra
 open Percolator.Verify.AbstractExactCoreSpecTradeModesAlgebra Percolator.Verify.AbstractExactCoreSpecTradeModesInv
@@ -52,18 +52,19 @@ theorem tradeCore_handoff_oiLeRaw (qf : QuadFrame d m pL pS) (room : StackRoom s
     OiLeRawMkt (Market.read s' m) := by
   obtain ⟨s1, s3, s4, s5, iL, iS, oiSide, rMktSide, x, sx, p, hiL, hiS, -, -, -, rd, -, -, -⟩ :=
     tradeCore_handoff_exact qf room hm h
-  have o1 := oi_stack qf.pfL room.2 p.clock
+  have e1 := (QOiRaw.of_stackOnly qf.pfL.vm (p.clock.to_memStackOr room.2)).toEq qf.pfL.vm
   obtain ⟨-, -, -, -, -, mem, sp3, -⟩ := TypedTradeWire3.findOrAllocLegSlot_pres qf.pfS _ _ p.alloc
   have room1 : StackRoom s1 1016 := StackStep.room_after (need := 1016) room p.clockStack
   have e3 := (QOiRaw.of_disj_span qf.pfS.vm qf.pfS.mp (mem.to_memStackOr room1.2)).toEq qf.pfS.vm
   obtain ⟨x4, set1⟩ := p.settleL
   obtain ⟨x5, set2⟩ := p.settleS
   have room3 : StackRoom s3 1016 := StackRoom.of_sp_eq room1 sp3
-  obtain ⟨st4, o4⟩ := settle_oi_rule qf.pfL hiL (Nat.le_trans (by decide) room3.1) room3.2 set1
+  obtain ⟨st4, q4⟩ := (settle_oiRaw_idk qf.pfL hiL _ false).run (fun _ => room3.mono (by decide)) set1
   have room4 : StackRoom s4 960 := StackStep.room_after (need := 960) room3 st4
-  obtain ⟨-, o5⟩ := settle_oi_rule qf.pfS hiS (Nat.le_trans (by decide) room4.1) room4.2 set2
+  have q5 := settle_oiRaw qf.pfS hiS (room4.mono (by decide)) set2
   rw [rd.mkt]
-  exact handoff_oiLeRaw _ _ _ _ _ _ _ (o5.1 (o4.1 (e3.toOiLeRaw (o1.1 pre))))
+  exact handoff_oiLeRaw _ _ _ _ _ _ _ ((q5.toEq qf.pfS.vm).toOiLeRaw
+    ((q4.toEq qf.pfL.vm).toOiLeRaw (e3.toOiLeRaw (e1.toOiLeRaw pre))))
 
 /-- A hand-off conserves `totalCapital + totalRewards` of the Dex since the settles (the buyer fee
     moves one for one), using only the exported `HandoffOk` guards. -/

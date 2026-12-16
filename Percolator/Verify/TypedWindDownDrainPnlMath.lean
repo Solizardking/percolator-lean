@@ -10,7 +10,7 @@ open LeanSVM.Verify Percolator Percolator.Core.Kernels.Specs
 open TypedChainComposition TypedChainSums
 open TypedWindDownAndLiveness TypedWindDownTrace TypedOutageExit TypedWindDownComplete TypedWindDownMulti
 open TypedGeneralLiveness TypedWindDownLosingLeg TypedWindDownLosingComplete TypedWindDownClearClaim
-open TypedOiLeRawBase TypedWindDownZeroOiMath TypedWindDownZeroOiDrain TypedWindDownPlan
+open AbstractOiLeRawBase TypedWindDownZeroOiMath TypedWindDownZeroOiDrain TypedWindDownPlan
 open TypedWindDownReachableAux TypedWindDownBookBase TypedWindDownBookStep TypedWindDownBookEntry
 
 /-- Pre-drain resolution headroom sufficient for both `totalPosPnl = 0` dust sweep and

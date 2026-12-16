@@ -9,7 +9,7 @@ open TypedTradeWire1 (dmp_mkt_mem)
 open TypedMarketSumsTransport TypedMarketSumsT1 TypedMarketSumsT3
 open Percolator.Core.Kernels hiding getClockSlot
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
-open TypedPoolBucketTradeRules TypedOiLeRawBase TypedOiLeRawTradeRules
+open TypedPoolBucketTradeRules AbstractOiLeRawBase AbstractOiLeRawKernels
 open TypedResolveFrontedDebt TypedPnlSolvent
 open TypedResolveDebtBase TypedResolveDebtKernelsA TypedResolveDebtKernels
 open TypedResolveDebtLegOps TypedResolveDebtLegKernels TypedResolveDebtDmp

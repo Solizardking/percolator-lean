@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedOiLeRawBase
+import Percolator.Verify.AbstractOiLeRawBase
 import Percolator.Verify.TypedPoolBucketTransport
 import LeanSVM.Verify.Hygiene
 
@@ -9,11 +9,11 @@ Proves that `Core.SimpleOps.handleCreateMarket` initializes a market with `oiLon
 `oiShort = 0`, `rawBasisLong = 0`, `rawBasisShort = 0`, hence `OiLeRawMkt`.
 -/
 
-namespace Percolator.Verify.TypedOiLeRawCreate
+namespace Percolator.Verify.AbstractOiLeRawCreate
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.Core.SimpleOps Percolator.TypedAccounts
 open TypedChainComposition TypedChainSums TypedMarketSumsTransport Classical TypedSimpleSpecs
-open AgaveAuto TxCommitFrame TypedSimpleWire TypedOiLeRawBase
+open AgaveAuto TxCommitFrame TypedSimpleWire AbstractOiLeRawBase
 
 private theorem specVia {α β : Type} {act : SolanaM α} {f : α → SolanaM β} {s t : SvmState} {r : β}
     {P : α → SvmState → Prop} (run : (act >>= f) s = .ok r t) (spec : ∀ {v u}, act s = .ok v u → P v u) :
@@ -125,10 +125,9 @@ theorem create_oi_zero {c metas signers ix p t} (bounds : AgaveTxBounds c metas 
         ((congrArg Market.rawBasisShort rp).trans ((congrArg Market.rawBasisShort rf).trans p1.2.2.2)))
   exact eqAll.toOiLeRaw z
 
-#print axioms create_oi_zero
 
-end Percolator.Verify.TypedOiLeRawCreate
+end Percolator.Verify.AbstractOiLeRawCreate
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedOiLeRawCreate."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractOiLeRawCreate."

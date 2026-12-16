@@ -1,6 +1,6 @@
-import Percolator.Verify.TypedOiLeRawIdK
-import Percolator.Verify.TypedOiLeRawVault
-import Percolator.Verify.TypedOiLeRawCreate
+import Percolator.Verify.AbstractOiLeRawIdK
+import Percolator.Verify.AbstractOiLeRawVault
+import Percolator.Verify.AbstractOiLeRawCreate
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -11,12 +11,12 @@ All 8 simple lifecycle handlers (`initDex`, `createMarket`, `updateOracle`, `ini
 `AllMarketsOiLeRaw`.
 -/
 
-namespace Percolator.Verify.TypedOiLeRawSimple
+namespace Percolator.Verify.AbstractOiLeRawSimple
 
 open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedChainSums
 open TypedMarketSumsTransport Classical TypedSimpleSpecs TypedVaultSpecs AgaveAuto TxCommitFrame
 open TypedSimpleWire TypedGenesisNonFlatBacking TypedPoolBucketBase TypedPoolBucketTransport
-open TypedOiLeRawBase TypedOiLeRawIdK TypedOiLeRawVault TypedOiLeRawCreate
+open AbstractOiLeRawBase AbstractOiLeRawIdK AbstractOiLeRawVault AbstractOiLeRawCreate
 
 variable {w : TypedWorld} {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey}
   {ix : ByteArray} {t : SvmState}
@@ -252,10 +252,9 @@ theorem simple_preserves_oiLeRaw {o : LiveOp} {hCpi : VerifyCpiHandler} {sPost :
       exact oiKey_of_sized ha (by assumption) (by decide) a' ha'
     · exact oiKey_of_framed h fr eq a' ha'
 
-#print axioms simple_preserves_oiLeRaw
 
-end Percolator.Verify.TypedOiLeRawSimple
+end Percolator.Verify.AbstractOiLeRawSimple
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedOiLeRawSimple."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractOiLeRawSimple."

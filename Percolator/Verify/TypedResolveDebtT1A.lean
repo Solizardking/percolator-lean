@@ -8,7 +8,7 @@ open Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open TypedChainComposition TypedPnlSolvent TypedResolveFrontedDebt TypedResolveDebtBase
 open TypedResolveDebtKernelsA TypedResolveDebtKernels TypedResolveDebtLegOps
 open TypedResolveDebtLegKernels TypedResolveDebtDmp TypedTradeWire1 TypedMarketSumsT1
-open TypedOiLeRawBase TypedOiLeRawIdK AgaveAuto TxCommitFrame Classical
+open AbstractOiLeRawBase AbstractOiLeRawIdK AgaveAuto TxCommitFrame Classical
 open Percolator.Verify.TypedResolveDebtT1A0
 export Percolator.Verify.TypedResolveDebtT1A0 (dmp_leg_mem claim_step_all)
 local instance (base other err : Ptr) : SvmPeel.PureOp (Leg.require_market base other err) :=

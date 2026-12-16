@@ -11,7 +11,7 @@ implication `RawOi`, the chain-level invariant `AllMarketsOiLeRaw`, transport co
 the `ROiRaw`/`QOiRaw` frame on `[m + 208, m + 240)`, and the wind-down arithmetic law.
 -/
 
-namespace Percolator.Verify.TypedOiLeRawBase
+namespace Percolator.Verify.AbstractOiLeRawBase
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.Core.Kernels
 open Percolator.Core.Kernels.Specs TypedChainComposition TypedChainSums TypedMarketSumsTransport
@@ -215,12 +215,9 @@ theorem wd_oi_sub_le_raw_sub {oi r rawB : Nat} (hle : oi ≤ r) (hfit : rawB ≤
           omega
         omega
 
-#print axioms OiLeRawMkt.toRawOi
-#print axioms AllMarketsOiLeRaw.of_initDex_genesis
-#print axioms wd_oi_sub_le_raw_sub
 
-end Percolator.Verify.TypedOiLeRawBase
+end Percolator.Verify.AbstractOiLeRawBase
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedOiLeRawBase."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractOiLeRawBase."
