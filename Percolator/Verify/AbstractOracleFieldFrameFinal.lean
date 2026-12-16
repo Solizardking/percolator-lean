@@ -1,4 +1,8 @@
-import Percolator.Verify.TypedOracleFieldFrameTrade
+import Percolator.Verify.AbstractOracleFieldIdK
+import Percolator.Verify.AbstractOracleFieldSimpleOps
+import Percolator.Verify.AbstractOracleFieldTrade
+import Percolator.Verify.AbstractOracleFieldDmp
+import Percolator.Verify.AbstractOracleFieldLiq
 
 /-!
 # Op 23 (`tradeWithMatcher`) & Complete 21-Op Dispatcher Oracle-Field Frame (Issue #139)
@@ -10,21 +14,14 @@ Across all 21 live operations of `Core.dispatch`, only op 2 (`createMarket`) and
 
 namespace Percolator.Verify.AbstractOracleFieldFrameFinal
 
+section
 open LeanSVM LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.TypedAccounts
 open Percolator.Core Percolator.Core.Kernels Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
 open Percolator.Verify Percolator.Verify.TypedChainComposition Percolator.Verify.TypedCoreExactRules
-open Percolator.Verify.TypedCoreLiveOpsDischarge Percolator.Verify.TypedOracleIdK Percolator.Verify.TypedOracleTradeIdK
-open Percolator.Verify.TypedOracleFieldFrame Percolator.Verify.TypedOracleFieldFrameTrade
+open Percolator.Verify.TypedCoreLiveOpsDischarge Percolator.Verify.AbstractOracleFieldIdK
+open Percolator.Verify.AbstractOracleFieldSimpleOps Percolator.Verify.AbstractOracleFieldTrade
+open Percolator.Verify.AbstractOracleFieldDmp Percolator.Verify.AbstractOracleFieldLiq
 open Percolator.Verify.TypedTradeWire3 LeanSVM.Verify.AgaveAuto LeanSVM.Verify.TxCommitAuto LeanSVM.Verify.CpiInvokeAuto
-
-private theorem rOracle_inSpan' {m : Ptr} (vm : SpanValid m Market.size) {x : Ptr} (hx : ROracle m x) :
-    inSpan m Market.size x := by
-  have h80 := (vm.field_noWrap (off := 80) (w := 16) (by decide)).1
-  have h256 := (vm.field_noWrap (off := 256) (w := 16) (by decide)).1
-  have hSz : 272 ≤ Market.size.toNat := by decide
-  rcases hx with ⟨h1, h2⟩ | ⟨h1, h2⟩
-  all_goals simp only [h80, h256, UInt64.reduceToNat] at h1 h2
-  all_goals exact ⟨by omega, by omega⟩
 
 private theorem tradeDispatch_qoracle {d m pL pS args : Ptr} {mode : UInt8} (tl : Bool) (qf : QuadFrame d m pL pS)
     {s s' : SvmState} (room : StackRoom s 3368)
@@ -109,14 +106,14 @@ private theorem settleMatcherOffersLoop_qoracle {c : AccountDb} {metas : List Tx
       · have other := hMkt j hj1
         exact TypedTradeWire3.cleanSlotData b ((hTotMem.to_memStackOr (by omega)).weaken fun _ =>
           b.inDirtyDataSlots_sub_inDirtySlots) other.nd (by simp +arith [hji]) other.fits
-            (rOracle_inSpan' other.valid hx)
+            (rOracle_in_market other.valid hx)
     · exact ((pure_ok_iff _ _ _ _).mp hOk).2 ▸ fun _ _ _ _ => rfl
   | case2 i hi8 =>
     rw [settleMatcherOffersLoop, dite_eq_right hi8] at hOk
     exact ((pure_ok_iff _ _ _ _).mp hOk).2 ▸ fun _ _ _ _ => rfl
 
 /-- Op 23 (`tradeWithMatcher`) preserves all market oracle fields across every settled leg and CPI. -/
-theorem keep_tradeWithMatcher (w : TypedWorld) : TypedOracleFieldFrame.Keeps w .tradeWithMatcher := by
+theorem keep_tradeWithMatcher (w : TypedWorld) : Keeps w .tradeWithMatcher := by
   intro c c' hStep
   cases hStep with
   | live _ _ metas sg ix hCpi sPost hB hPol _ _ hRun _ =>
@@ -152,7 +149,7 @@ theorem keep_tradeWithMatcher (w : TypedWorld) : TypedOracleFieldFrame.Keeps w .
         simp [Chain.acctOrEmpty, hb]
       rw [haEq, hRdPre, ← hPostEq, hRdPost]
       exact QOracle.toEq m.valid fun x hx => (hLoopQ j hj x hx).trans
-        (TypedTradeWire3.cleanSlotData b c0.hSettleMemPre m.nd (by simp +arith) m.fits (rOracle_inSpan' m.valid hx))
+        (TypedTradeWire3.cleanSlotData b c0.hSettleMemPre m.nd (by simp +arith) m.fits (rOracle_in_market m.valid hx))
     · have hClean : ¬ (k = b.key ⟨5, by omega⟩ ∨ ∃ i : Fin metas.length,
           i.val ∈ (0 :: 1 :: 3 :: (List.range c0.k8.toUInt64.toNat).map (6 + ·)) ∧ b.key i = k) := by
         rintro (rfl | ⟨i, hi, rfl⟩)
@@ -180,7 +177,7 @@ theorem dispatchFrame (w : TypedWorld) {c : Chain} {metas : List TxAccMeta} {sg 
     (hRun : Core.dispatch ACC_MEM_LO (serializeTxWithCpi c metas sg ix w.progId hCpi) = .ok () sPost)
     (hScope : ∀ op : LiveOp, byteArrayRead ix 0 = op.code → w.VaultSeedScope op metas) :
     ∃ op : LiveOp, byteArrayRead ix 0 = op.code ∧
-      ((op ≠ .createMarket ∧ op ≠ .updateOracle → TypedOracleFieldFrame.Frozen w c (commitTx c metas sg sPost)) ∧
+      ((op ≠ .createMarket ∧ op ≠ .updateOracle → Frozen w c (commitTx c metas sg sPost)) ∧
        (op = .updateOracle → ∃ (u : Lifecycle.UpdateOracleAccs.Bundle c metas sg ix w.progId) (a : ChainAcct),
          UpdateOK c sg u.mktKey a)) := by
   obtain ⟨op, hCode, hOp⟩ := routeOK hB hRun
@@ -203,6 +200,25 @@ theorem dispatchFrame (w : TypedWorld) {c : Chain} {metas : List TxAccMeta} {sg 
     | refreshLeg => exact keep_refreshLeg w c _ hStep | tradeWithMatcher => exact keep_tradeWithMatcher w c _ hStep
   · subst hUpd
     exact update hB hOp
+
+end
+
+export AbstractOracleFieldIdK (MarketOracleFieldsEq ROracle QOracle rOracle_in_market rOracle_disj_span clOracle
+  NonOracleOff safe_mkt_nonOracle OFrame SfO safeO sweep_oracle_idk sync_oracle_idk debit_oracle_idk credit_oracle_idk
+  realize_oracle_idk settle_oracle_idk close_oracle_idk mktEq_of_data_eq Frozen Keeps UpdateOK)
+export AbstractOracleFieldSimpleOps (not_mkt_of_pflSize keep_of_simple routeOK update keep_of_postGen
+  keep_of_mktPost keep_startWindDown keep_initPortfolio keep_setPortfolioMatcher keep_depositCollateral
+  keep_withdrawCollateral keep_depositInsurance keep_withdrawInsurance keep_depositBuffer keep_withdrawBuffer
+  keep_claimReward keep_resolveMarket keep_initDex)
+export AbstractOracleFieldTrade (findOrAllocLegSlot_oracle_idk freeLegIfEmpty_oracle_idk
+  requirePortfolioIm_oracle_idk updatePremiumEwma_oracle_idk creditTradeFee_oracle_idk applyExecSpread_oracle_idk
+  bilateralReduceCore_oracle_idk adlActive_oracle_idk mode0Phase_oracle_idk findLegLoop_oracle_idk
+  getClockSlot_oracle_idk legCloseCapU64_oracle_idk tradeCore_oracle_idk tradeCore_qoracle
+  tradeNettedCore_qoracle keep_trade)
+export AbstractOracleFieldDmp (dmp_frozen_of_oracleEq keep_closeAccount keep_claimResolved keep_clearDeadLeg
+  keep_refreshLeg)
+export AbstractOracleFieldLiq (leg mm equity ValidLiq synced tail settled plain trigger trigger_marginFloor
+  mode1Rest_qoracle keep_liquidate)
 
 end Percolator.Verify.AbstractOracleFieldFrameFinal
 
