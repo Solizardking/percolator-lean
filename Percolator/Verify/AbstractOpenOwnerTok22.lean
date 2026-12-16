@@ -241,7 +241,7 @@ theorem tok22_transferSigned_preserves_non22_slot
       (b.slotPtr dst.val) (b.slotPtr auth.val) amount dec tagU32 keySeedPtr bump s0 = .ok () t) :
     ∀ j : Fin 7, accOwner s0 (b.slotPtr j.val) ≠ splToken2022ProgId → ∀ x,
       inSpanNat (b.slotPtr j.val + 40) (48 + (b.acct j).data.size) x → t.mem x = s0.mem x := by
-  rw [TypedToken2022Vault.tcs_def] at run
+  rw [AbstractToken2022VaultCpi.tcs_def] at run
   have ⟨h104, hStackLt64⟩ : (104 : UInt64).toNat = 104 ∧ STACK_MEM_HI.toNat < 2 ^ 64 := ⟨rfl, by decide⟩
   obtain ⟨a, sA0, hAHi, hATop, hA0H, hA0Sp, r0, r1, r2, r3, hOut0, run⟩ :=
     tok22_alloc_store4 (n := 104) (by decide) (by omega) hSpHi (by omega) run

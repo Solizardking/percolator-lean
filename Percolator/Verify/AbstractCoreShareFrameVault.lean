@@ -15,7 +15,7 @@ namespace Percolator.Verify.AbstractCoreShareFrameVault
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.Core.VaultOps
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedVaultSpecs
-open Percolator.Verify.TypedToken2022Vault Percolator.Verify.AbstractWorld
+open Percolator.Verify.AbstractToken2022VaultCpi Percolator.Verify.AbstractWorld
 open Percolator.Verify.AbstractCoreHelpers Percolator.Verify.AbstractCompShares
 open Percolator.Verify.AbstractCoreShareFrame
 

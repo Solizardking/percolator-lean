@@ -185,7 +185,7 @@ private theorem openFeeCpi
     have size : (b.acct j).data.size = 165 := choice.elim (· ▸ z3) (· ▸ z5)
     exact False.elim ((by decide : (165 : Nat) ≠ portfolioLayout.totalSize.toNat)
       (size.symm.trans live.2.1))
-  · obtain ⟨stackEq, _, _, foot, keep, _, _⟩ := TypedToken2022Vault.tokenTransferCheckedSigned_tok22_frame
+  · obtain ⟨stackEq, _, _, foot, keep, _, _⟩ := AbstractToken2022VaultCpi.tokenTransferCheckedSigned_tok22_frame
       b hnd (src := 5) (dst := 3) (mint := 4) (auth := 5) (by decide) (by decide) (by decide) (Or.inl rfl)
       policy w.hProgNe2022 frame runtime.1 runtime.2.1 runtime.2.2 hb.1 hb.2
       (Nat.le_trans (b.slot_info (hnd 0)).1 seed.1) (FrameAuto.slot_spanValid seed (hnd 0)).2

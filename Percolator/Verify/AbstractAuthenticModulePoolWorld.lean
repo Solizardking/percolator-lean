@@ -10,10 +10,10 @@ open LeanSVM LeanSVM.Verify LeanSVM.ABI LeanSVM.Verify.MathSpecs LeanSVM.Input L
   Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.TypedAuthenticCoreReplayPrims
   Percolator.Verify.AbstractAuthenticModuleLayout Percolator.Verify.AbstractAuthenticModuleSlotRead
   Percolator.Verify.AbstractAuthenticModulePoolHelpers Percolator.Verify.AbstractAuthenticModulePoolNav
-  Percolator.Verify.AbstractAuthenticLinkedCpiPost Percolator.Verify.TypedCorePoolHistoryProjection
+  Percolator.Verify.AbstractAuthenticLinkedCpiPost Percolator.Verify.AbstractCorePoolHistory
   Percolator.Verify.TypedAgavePoolTrace Percolator.Verify.TypedInsuranceSpecs Percolator.Verify.AbstractShareLedgerIns
   Percolator.Verify.TypedModuleMathAndIns Percolator.Verify.TypedBufferNavAndBounty
-  Percolator.Verify.TypedCorePoolNavComplete
+  Percolator.Verify.AbstractCorePoolNav
 
 section
 variable {w : TypedWorld} {t : Tracking w} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray}

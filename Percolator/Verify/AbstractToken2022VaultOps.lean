@@ -7,7 +7,7 @@ import LeanSVM.Verify.Hygiene
 namespace Percolator.Verify.AbstractToken2022VaultOps
 open LeanSVM LeanSVM.Math LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.SplTokenSpecs
 open LeanSVM.Verify.SplTransferAuto LeanSVM.Verify.AgaveAuto TypedArrayAuto WireAuto.CpiBufAuto
-open Percolator.Core.VaultOps Percolator.Verify.TypedToken2022Vault
+open Percolator.Core.VaultOps Percolator.Verify.AbstractToken2022VaultCpi
 open Percolator.Verify.AbstractToken2022VaultBase
 
 variable {c : Chain} {metas : List TxAccMeta} {signers : List Pubkey}

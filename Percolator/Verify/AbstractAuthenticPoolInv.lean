@@ -10,7 +10,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Input LeanSVM.Verify.AgaveAuto
 open Percolator Percolator.Core Percolator.InsuranceModule
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedInsuranceSpecs
 open Percolator.Verify.TypedBufferNavAndBounty
-open Percolator.Verify.TypedCorePoolNavComplete Percolator.Verify.TypedCorePoolHistoryProjection
+open Percolator.Verify.AbstractCorePoolNav Percolator.Verify.AbstractCorePoolHistory
 open Percolator.Verify.AbstractAuthenticPoolSetup
 
 theorem witChain0_inv : concreteTypedWorld.Inv witChain0 := by

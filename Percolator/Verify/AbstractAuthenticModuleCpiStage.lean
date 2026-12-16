@@ -5,7 +5,7 @@ import LeanSVM.Verify.CpiStaging
 namespace Percolator.Verify.AbstractAuthenticModuleCpiStage
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.CpiStaging
   Percolator Percolator.InsuranceModule Percolator.Verify.TypedAuthenticCorePoolFrame WireAuto.CpiBufAuto
-  Percolator.Verify.TypedAuthenticCorePoolCpi Percolator.Verify.TypedCorePoolHistoryProjection
+  Percolator.Verify.TypedAuthenticCorePoolCpi Percolator.Verify.AbstractCorePoolHistory
   Percolator.Verify.TypedInsuranceSpecs Percolator.Verify.TypedGovernanceSpecs
 
 theorem cpiRunWithin_weaken {P Q : (UInt64 → UInt8) → CpiInvocation → Prop}

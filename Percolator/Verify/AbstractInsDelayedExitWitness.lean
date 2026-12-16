@@ -12,7 +12,7 @@ open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritabl
 open LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.Core Percolator.InsuranceModule
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedInsuranceSpecs
 open Percolator.Verify.TypedInsWithdrawExists Percolator.Verify.TypedCoreCpiDischarge
-open Percolator.Verify.TypedCorePoolNavComplete Percolator.Verify.TypedCorePoolHistoryProjection
+open Percolator.Verify.AbstractCorePoolNav Percolator.Verify.AbstractCorePoolHistory
 open Percolator.Verify.TypedWithdrawQueueNiAgave Percolator.Verify.TypedQueueNiMath
 open Percolator.Verify.AbstractInsQueueNiTrace Percolator.Verify.AbstractInsDelayedBridge
 open Percolator.Verify.AbstractInsDelayedEndToEnd Percolator.Verify.TypedInsCancelRequeueExit

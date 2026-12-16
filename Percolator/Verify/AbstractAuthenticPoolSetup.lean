@@ -14,7 +14,7 @@ open Percolator Percolator.Core Percolator.InsuranceModule
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedInsuranceSpecs
 open Percolator.Verify.TypedModuleMathAndIns Percolator.Verify.TypedBufferNavAndBounty
 open Percolator.Verify.TypedBufferExitLiveness
-open Percolator.Verify.TypedCorePoolNavComplete Percolator.Verify.TypedCorePoolHistoryProjection
+open Percolator.Verify.AbstractCorePoolNav Percolator.Verify.AbstractCorePoolHistory
 open Percolator.Verify.TypedAgavePoolTrace Percolator.Verify.TypedAuthenticCoreReplayPrims
 open Percolator.Verify.TypedAuthenticInterleavedPoolHistory
 

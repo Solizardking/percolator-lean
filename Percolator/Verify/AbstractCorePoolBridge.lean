@@ -11,7 +11,7 @@ namespace Percolator.Verify.AbstractCorePoolBridge
 
 open LeanSVM LeanSVM.Verify Percolator
 open Percolator.Core.VaultOps Percolator.Verify.TypedChainComposition
-open Percolator.Verify.TypedToken2022Vault Percolator.Verify.TypedVaultSpecs
+open Percolator.Verify.AbstractToken2022VaultCpi Percolator.Verify.TypedVaultSpecs
 open Percolator.Verify.AbstractWorld Percolator.Verify.AbstractCoreHelpers
 
 private abbrev Slots (c : Chain) (metas : List TxAccMeta) (signers : List Pubkey)

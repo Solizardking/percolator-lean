@@ -18,7 +18,7 @@ namespace Percolator.Verify.AbstractComp6CpiWitness
 open LeanSVM LeanSVM.Verify LeanSVM.Input Percolator Percolator.InsuranceModule
 open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractWorld
 open Percolator.Verify.TypedAuthenticCoreReplayPrims Percolator.Verify.AbstractShareLedgerTrace
-open Percolator.Verify.TypedCorePoolHistoryProjection Percolator.Verify.TypedAgavePoolTrace
+open Percolator.Verify.AbstractCorePoolHistory Percolator.Verify.TypedAgavePoolTrace
 open Percolator.Verify.AbstractAuthenticPoolSetup Percolator.Verify.AbstractAuthenticPoolInv
 open Percolator.Verify.AbstractAuthenticPoolDispatch Percolator.Verify.AbstractAuthenticPoolWitness
 open Percolator.Verify.AbstractAuthenticModuleSlotRead

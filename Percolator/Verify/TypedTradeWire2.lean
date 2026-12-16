@@ -322,7 +322,7 @@ theorem fee_stage {w : TypedWorld} {b : TxSlotBundle c metas signers ix w.progId
         have eq5 : b.acct 5 = vA := (congrArg c.acctOrEmpty (vaultKey sameDex)).trans (acctOrEmpty_eq_of_lookup hvA)
         exact (by decide : splToken2022ProgId ≠ splTokenProgId)
           (hTok22.symm.trans (hOwn5.symm.trans (eq5 ▸ hvI.1)))
-      obtain ⟨hstk, _, _, hFr, hKeep, hGuard, _⟩ := TypedToken2022Vault.tokenTransferCheckedSigned_tok22_frame
+      obtain ⟨hstk, _, _, hFr, hKeep, hGuard, _⟩ := AbstractToken2022VaultCpi.tokenTransferCheckedSigned_tok22_frame
         b hnd (src := 5) (dst := 3) (mint := 4) (auth := 5) (by decide) (by decide) (by decide) (Or.inl rfl)
         hPol w.hProgNe2022 frameD (runtime.1.trans hMP.1) hCallerD hPrivD hb.1 hb.2
         (Nat.le_trans (b.slot_info (hnd 0)).1 seed.1) (FrameAuto.slot_spanValid seed (hnd 0)).2

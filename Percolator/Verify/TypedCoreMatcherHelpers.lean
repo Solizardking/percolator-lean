@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractCoreLiveOps
-import Percolator.Verify.TypedCorePoolHistoryProjection
+import Percolator.Verify.AbstractCorePoolHistory
 
 /-!
 Matcher CPI isolation helpers for `handleTradeWithMatcher`:
@@ -12,7 +12,7 @@ namespace Percolator.Verify.TypedCoreMatcherHelpers
 
 open LeanSVM LeanSVM.Verify LeanSVM.Input LeanSVM.Verify.AgaveAuto LeanSVM.Verify.MathSpecs
 open LeanSVM.CPI CpiInvokeAuto Percolator Percolator.Core
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedCorePoolHistoryProjection
+open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractCorePoolHistory
 
 /-- A matcher CPI (`≤ 3` account metas, leading opcode byte `2`) targeting `modId` cannot succeed. -/
 def MatcherPreservesModule (modId : Pubkey) (hCpi : VerifyCpiHandler) : Prop :=

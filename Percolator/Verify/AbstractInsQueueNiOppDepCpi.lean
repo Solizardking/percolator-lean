@@ -6,7 +6,7 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractInsQueueNiOppDepCpi
 open LeanSVM Verify MathSpecs CpiInvokeAuto CpiStaging Percolator InsuranceModule TypedChainComposition
 open TypedInsuranceSpecs TypedAuthenticCorePoolFrame TypedAuthenticCorePoolCpi AbstractAuthenticModuleCpiStage
-open AbstractAuthenticModuleCpiCalls TypedCorePoolHistoryProjection AbstractInsQueueNiCoreOpp
+open AbstractAuthenticModuleCpiCalls AbstractCorePoolHistory AbstractInsQueueNiCoreOpp
 private theorem isProgInv_of_memReadPubkey {pid : Pubkey} {mem : UInt64 → UInt8} {inv : CpiInvocation}
     (h : memReadPubkey mem inv.progKeyPtr = pid) : isProgInv pid mem inv := by
   unfold memReadPubkey at h

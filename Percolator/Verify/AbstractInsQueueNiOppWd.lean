@@ -7,7 +7,7 @@ namespace Percolator.Verify.AbstractInsQueueNiOppWd
 open LeanSVM Verify MathSpecs Input Percolator InsuranceModule TypedChainComposition TypedInsuranceSpecs
 open TypedModuleMathAndIns TypedAuthenticCorePoolFrame AbstractAuthenticModuleCpiStage AbstractAuthenticModuleCpiCalls
 open AbstractAuthenticModuleLayout AbstractAuthenticModuleWithdrawStage AbstractAuthenticModuleWithdrawFrame
-open TypedCorePoolHistoryProjection AbstractShareLedgerIns AbstractInsQueueNiOppWdCpi AbstractInsQueueNiOppDep
+open AbstractCorePoolHistory AbstractShareLedgerIns AbstractInsQueueNiOppWdCpi AbstractInsQueueNiOppDep
 private theorem validInput_with_linked {s0 : SvmState} {input : Ptr} {specs : List SerializedAccSpec} {ixLen : UInt64}
     {linked : List (List UInt8)} (hv : ValidSerializedInput s0 input specs ixLen) : ValidSerializedInput { s0 with
     linkedCalleeProgs := linked } input specs ixLen :=

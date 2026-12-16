@@ -5,7 +5,7 @@
   `capital + lockedMm` and `capital + totalLockedMm`, preserves program-owned accounts in slots
   3 and 5 (`cpiOwnKeep`), and provides `agree6_of_feeFoot`.
 -/
-import Percolator.Verify.TypedToken2022Vault
+import Percolator.Verify.AbstractToken2022VaultCpi
 import Percolator.Verify.TypedLiqEnv4
 import Percolator.Verify.TypedVaultWire
 import Percolator.Verify.TypedTradeWire2
@@ -195,7 +195,7 @@ theorem liqFeeBlock_dmp_preserve {c : Chain} {metas : List TxAccMeta} {sg : List
         · exact absurd (hOwn.symm.trans ((hdr 3).2.1.symm.trans post.pre.2.2.2.1)) hNeSpl
         · exact absurd (hOwn.symm.trans ((hdr 5).2.1.symm.trans post.pre.2.2.1)) hNeSpl
       · obtain ⟨hstk, _, _, hFr22, hOwn22, _, _⟩ :=
-          TypedToken2022Vault.tokenTransferCheckedSigned_tok22_frame b hnd (src := 5) (dst := 3)
+          AbstractToken2022VaultCpi.tokenTransferCheckedSigned_tok22_frame b hnd (src := 5) (dst := 3)
             (mint := 4) (auth := 5) (by decide) (by decide) (by decide) (Or.inl rfl) hPol hNe22
             frameD (runtime.1.trans hMP.1) hCallerD hPrivD hb.1 hb.2
             (Nat.le_trans (b.slot_info (hnd 0)).1 seed.1) (FrameAuto.slot_spanValid seed (hnd 0)).2

@@ -9,7 +9,7 @@ fee-transfer branches: zero fee, SPL Token v1, and Token-2022).
 -/
 namespace Percolator.Verify.AbstractCoreLiveFrameLiq
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.AgaveAuto LeanSVM.Verify.MathSpecs Percolator.Core.Kernels.Specs
-open Percolator.Core.TradeAndLiqOps Percolator.Verify.TypedToken2022Vault Percolator.Verify.TypedTradeWire1
+open Percolator.Core.TradeAndLiqOps Percolator.Verify.AbstractToken2022VaultCpi Percolator.Verify.TypedTradeWire1
 open Percolator.Verify.TypedKernelInvPfl Percolator.Verify.TypedLiqPhases Percolator.Verify.AbstractLiqMode1Base
 open Percolator.Verify.TypedLiqId Percolator.Verify.TypedLiqEnv4 Percolator.Verify.TypedTradeWire2
 open Percolator.Verify.TypedCoreMarketIdKernels Percolator.Verify.TypedCoreMarketIdLiq

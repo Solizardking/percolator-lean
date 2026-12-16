@@ -7,9 +7,9 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractInsQueueNiSteps
 open LeanSVM Verify SymExec Percolator InsuranceModule TypedChainComposition TypedInsuranceSpecs
 open TypedBufferNavAndBounty TypedBufferExitLiveness AbstractCoreLiveInsBuf AbstractCoreLiveClaim
-open TypedCorePoolNavComplete
+open AbstractCorePoolNav
 open AbstractCoreLiveTradeCore
-open TypedCorePoolHistoryProjection AbstractShareLedgerOps TypedQueueNiMath
+open AbstractCorePoolHistory AbstractShareLedgerOps TypedQueueNiMath
 private theorem bufState_ext {x y : BufferState} (hc : x.cash = y.cash) (hs : x.totalShares = y.totalShares)
     (hi : x.cumIn = y.cumIn) (ho : x.cumOut = y.cumOut) (hl : x.cumCharged = y.cumCharged) : x = y := by
   cases x

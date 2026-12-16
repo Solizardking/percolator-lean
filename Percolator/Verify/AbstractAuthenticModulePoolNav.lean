@@ -9,12 +9,12 @@ operations (`deposit` / `withdraw` across insurance `isBuf = false` and buffer `
 namespace Percolator.Verify.AbstractAuthenticModulePoolNav
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Input LeanSVM.Verify.AgaveAuto Percolator
 open Percolator.InsuranceModule Percolator.Verify.TypedChainComposition Percolator.Verify.TypedBufferExitLiveness
-open Percolator.Verify.AbstractAuthenticModulePoolHelpers Percolator.Verify.TypedCorePoolHistoryProjection
+open Percolator.Verify.AbstractAuthenticModulePoolHelpers Percolator.Verify.AbstractCorePoolHistory
 open Percolator.Verify.TypedAgavePoolTrace Percolator.Verify.TypedInsuranceSpecs
 open Percolator.Verify.TypedInsCoreLiveOpsLaw Percolator.Verify.TypedModuleMathAndIns
 open Percolator.Verify.TypedBufferNavAndBounty Percolator.Verify.AbstractCoreLiveInsBuf
 open Percolator.Verify.AbstractCoreLiveClaim Percolator.Verify.AbstractCoreLiveTradeCore
-open Percolator.Verify.TypedCorePoolNavComplete
+open Percolator.Verify.AbstractCorePoolNav
 
 theorem commitTx_eq_of_mem_eq (c : Chain) (metas : List TxAccMeta) (sg : List Pubkey) {s1 s2 : SvmState}
     (hMem : s1.mem = s2.mem) : commitTx c metas sg s1 = commitTx c metas sg s2 :=

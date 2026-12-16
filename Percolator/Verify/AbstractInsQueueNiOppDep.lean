@@ -8,7 +8,7 @@ namespace Percolator.Verify.AbstractInsQueueNiOppDep
 open LeanSVM Verify MathSpecs Input Percolator InsuranceModule TypedChainComposition TypedInsuranceSpecs
 open TypedModuleMathAndIns TypedAuthenticCorePoolFrame AbstractAuthenticModuleCpiStage AbstractAuthenticModuleCpiCalls
 open AbstractAuthenticModuleLayout AbstractAuthenticModuleDepositStage AbstractAuthenticModuleWithdrawFrame
-open AbstractAuthenticModuleDepExtract AbstractAuthenticModuleSlotRead TypedCorePoolHistoryProjection
+open AbstractAuthenticModuleDepExtract AbstractAuthenticModuleSlotRead AbstractCorePoolHistory
 open AbstractShareLedgerIns AbstractInsQueueNiOppDepCpi AbstractInsQueueNiOppWdCpi
 /-- Initial-state facts of a non-dup account slot: data length, key, and layout bounds. -/
 theorem nonDupSlot_base_facts {s : SvmState} {specs : List SerializedAccSpec} {ixLen : UInt64} (hv :

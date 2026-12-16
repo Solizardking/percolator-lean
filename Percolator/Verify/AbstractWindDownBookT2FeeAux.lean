@@ -154,7 +154,7 @@ theorem book_token_frame {w : TypedWorld} {c : Chain} {metas : List TxAccMeta}
   have own := (header.readPubkey (off := ABI.accOwnerOffset) valid (by decide)).trans ownerT
   have rd := TxCommitFrame.readback_of_fields ⟨nd, wr⟩ (own.trans old.symm)
     ((congrArg UInt64.toNat len).trans sz.symm)
-  exact bookKey_of_sized (TypedToken2022Vault.token_slot_present sz) rd.lookup sz
+  exact bookKey_of_sized (AbstractToken2022VaultCpi.token_slot_present sz) rd.lookup sz
     (rd.data_size_eq.trans sz) (by decide) (by decide)
 
 structure BookFeeAccounting {c : Chain} {metas : List TxAccMeta} {signers : List Pubkey}

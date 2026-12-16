@@ -3,7 +3,7 @@
   vault-handler prefix/freshness peeling lemmas for `AbstractToken2022VaultOps` and
   `AbstractToken2022LiqFee`.
 -/
-import Percolator.Verify.TypedToken2022Vault
+import Percolator.Verify.AbstractToken2022VaultCpi
 import Percolator.Verify.TypedVaultWire
 import Percolator.Verify.AbstractLiqMode1Base
 import LeanSVM.Verify.Hygiene
@@ -11,7 +11,7 @@ namespace Percolator.Verify.AbstractToken2022VaultBase
 open LeanSVM LeanSVM.Math LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.SplTokenSpecs
 open LeanSVM.Verify.SplTransferAuto LeanSVM.Verify.AgaveAuto TypedArrayAuto WireAuto.CpiBufAuto
 open Percolator.Core.Kernels hiding getClockSlot
-open Percolator.Verify.TypedToken2022Vault Percolator.Verify.AbstractLiqMode1Base Percolator.Verify.TypedLiqMeta
+open Percolator.Verify.AbstractToken2022VaultCpi Percolator.Verify.AbstractLiqMode1Base Percolator.Verify.TypedLiqMeta
 open Percolator.Verify.TypedVaultSpecs (kernel_checkToken_iff)
 
 variable {c : Chain} {metas : List TxAccMeta} {signers : List Pubkey}

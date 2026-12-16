@@ -12,8 +12,9 @@ namespace Percolator.Verify.AbstractToken2022Vault
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.AgaveAuto
 open Percolator Percolator.Verify.TypedChainComposition
-open Percolator.Verify.TypedVaultSpecs Percolator.Verify.TypedToken2022Vault
-open Percolator.Verify.AbstractToken2022VaultBase Percolator.Verify.AbstractToken2022VaultOps Percolator.Verify.AbstractToken2022OpLiqFee
+open Percolator.Verify.TypedVaultSpecs Percolator.Verify.AbstractToken2022VaultCpi
+open Percolator.Verify.AbstractToken2022VaultBase Percolator.Verify.AbstractToken2022VaultOps
+  Percolator.Verify.AbstractToken2022OpLiqFee
 open Percolator.Verify.TypedVaultWire (DirtyOK not_retired)
 open Percolator.Verify.AbstractToken2022Scope Percolator.Verify.AbstractToken2022Simple
 

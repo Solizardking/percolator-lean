@@ -189,7 +189,7 @@ theorem open_deposit_add3_keep {c metas signers ix pid hCpi t amount}
   have room := TypedCommitAndSplBridge.serializeTxWithCpi_stackRoom c metas signers ix pid hCpi (k := 376) (by decide)
   have keep := tok22_transfer_preserves_non22_slot b nd (src := 3) (mint := 4) (dst := 5) (auth := 2)
     (s0 := b.sPreCpi hCpi) (dirty := []) (fun _ _ => rfl) guard rfl room.1 room.2
-    ((TypedToken2022Vault.keyAt b 6 (nd 6)).trans token) transfer
+    ((AbstractToken2022VaultCpi.keyAt b 6 (nd 6)).trans token) transfer
   svm_symexec run
   intro j j0 j1 owner x inside
   have own : accOwner (b.sPreCpi hCpi) (b.slotPtr j.val) ≠ splToken2022ProgId := by

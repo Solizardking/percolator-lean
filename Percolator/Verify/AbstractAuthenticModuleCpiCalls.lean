@@ -5,7 +5,7 @@ namespace Percolator.Verify.AbstractAuthenticModuleCpiCalls
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.CpiStaging
   Percolator Percolator.InsuranceModule Percolator.Verify.TypedAuthenticCorePoolFrame WireAuto.CpiBufAuto
   Percolator.Verify.TypedAuthenticCorePoolCpi Percolator.Verify.AbstractAuthenticModuleCpiStage
-  Percolator.Verify.TypedCorePoolHistoryProjection Percolator.Verify.TypedGovernanceSpecs
+  Percolator.Verify.AbstractCorePoolHistory Percolator.Verify.TypedGovernanceSpecs
 
 def cpiDepositStage (percProg : AccountView) (accs7Ptr : Ptr) (amount : UInt64) (op : UInt8) : SolanaM (Ptr × Ptr) := do
   let dex ← loadU64 accs7Ptr 0

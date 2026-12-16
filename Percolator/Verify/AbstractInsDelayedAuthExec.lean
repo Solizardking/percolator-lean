@@ -11,7 +11,7 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractInsDelayedAuthExec
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator Percolator.InsuranceModule Percolator.Verify.TypedChainComposition
-open Percolator.Verify.TypedCorePoolHistoryProjection Percolator.Verify.TypedCorePoolNavComplete
+open Percolator.Verify.AbstractCorePoolHistory Percolator.Verify.AbstractCorePoolNav
 open Percolator.Verify.TypedAuthenticCorePoolCpi Percolator.Verify.AbstractAuthenticModuleWithdraw
 open Percolator.Verify.AbstractAuthenticModuleCpiStage
 open Percolator.Verify.TypedInsuranceSpecs Percolator.Verify.TypedModuleMathAndIns

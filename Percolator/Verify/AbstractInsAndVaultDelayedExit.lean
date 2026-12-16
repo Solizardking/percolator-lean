@@ -110,7 +110,7 @@ open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritabl
 open LeanSVM.AccountView (dataPtr)
 open LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.TypedAccounts Percolator.InsuranceModule
   Percolator.Verify.TypedChainComposition Percolator.Verify.TypedInsuranceSpecs
-  Percolator.Verify.TypedCorePoolHistoryProjection Percolator.Verify.AbstractInsQueueNiTrace
+  Percolator.Verify.AbstractCorePoolHistory Percolator.Verify.AbstractInsQueueNiTrace
   Percolator.Verify.TypedInsRequestCloseExists Percolator.Verify.TypedInsWithdrawExists
   Percolator.Verify.TypedCoreCpiDischarge Percolator.Verify.TypedGenesisReachable
   Percolator.Verify.TypedGenesisViewBacking Percolator.Verify.TypedGenesisNonFlatBacking

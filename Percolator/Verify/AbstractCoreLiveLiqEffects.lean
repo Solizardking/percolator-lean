@@ -78,7 +78,7 @@ private theorem fee_cpi_facts :
           (Nat.le_of_not_lt fun h => hx (.inr (.inr h))) fun h => hx (.inr (.inl h)),
         fun j hj _ hsz => False.elim ((by decide : (165 : Nat) ≠ MktOff.size.toNat)
           ((hj.elim (· ▸ dst) (· ▸ src)).symm.trans hsz))⟩
-    · obtain ⟨-, -, -, transferFrame, keep, -, -⟩ := TypedToken2022Vault.tokenTransferCheckedSigned_tok22_frame
+    · obtain ⟨-, -, -, transferFrame, keep, -, -⟩ := AbstractToken2022VaultCpi.tokenTransferCheckedSigned_tok22_frame
         b hnd (src := 5) (dst := 3) (mint := 4) (auth := 5) (by decide) (by decide) (by decide) (Or.inl rfl)
         hPol w.hProgNe2022 frame (runtime.1.trans hMP.1) caller (runtime.3.trans hMP.3) hb.1 hb.2
         (Nat.le_trans (b.slot_info (hnd 0)).1 seed.1) (FrameAuto.slot_spanValid seed (hnd 0)).2

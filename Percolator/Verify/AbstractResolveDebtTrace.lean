@@ -17,7 +17,7 @@ open Percolator.Verify.TypedGenesisReachable Percolator.Verify.TypedResolveFront
 open Percolator.Verify.TypedPnlSolvent Percolator.Verify.TypedInsuranceSpecs
 open Percolator.Verify.AbstractResolveDebtBase Percolator.Verify.AbstractResolveDebtSteps
 open Percolator.Verify.AbstractResolveDebtTraceNoSat
-open Percolator.Verify.TypedBufferNavAndBounty Percolator.Verify.TypedCorePoolNavComplete
+open Percolator.Verify.TypedBufferNavAndBounty Percolator.Verify.AbstractCorePoolNav
 open Percolator.Verify.TypedQueueNiMath Percolator.Verify.TypedAdlSafety
 
 theorem traceUncoveredDebt_append (l1 l2 : List DebtStepRec) (mk : Pubkey) :

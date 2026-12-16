@@ -1,6 +1,6 @@
 import Percolator.Verify.TypedPnlSolvent
 import Percolator.Verify.TypedKernelInvMkt
-import Percolator.Verify.TypedCorePoolNavComplete
+import Percolator.Verify.AbstractCorePoolNav
 
 /-!
 Historical debt accounting at resolution. The cash ledger used here is `poolNet`,
@@ -1079,7 +1079,7 @@ theorem compiled_fronting_event_cap {pid : Pubkey} {signers : List Pubkey} {m n 
     (TypedInsuranceSpecs.acctMktInsFronted n).toNat * 10000 ≤
       ((TypedInsuranceSpecs.acctMktInsurance n).toNat + (TypedInsuranceSpecs.acctMktInsFronted n).toNat) *
         (TypedInsuranceSpecs.acctMktMaxFrontBps m).toNat :=
-  TypedCorePoolNavComplete.mktInsStepLaw_fronting_event_cap law before after zero fronting
+  AbstractCorePoolNav.mktInsStepLaw_fronting_event_cap law before after zero fronting
 
 /-- Raw-basis completeness, rather than balanced OI, suffices at wind-down exit. -/
 theorem zero_raw_unreal {m : Market} {legs : List Leg}

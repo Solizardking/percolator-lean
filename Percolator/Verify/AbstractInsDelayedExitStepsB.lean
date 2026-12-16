@@ -7,7 +7,7 @@ namespace Percolator.Verify.AbstractInsDelayedExitStepsB
 open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritable requireKeyEq requireKeyNe getClockSlot
 open LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.ChainLiveness Percolator Percolator.Core InsuranceModule
 open TypedChainComposition TypedInsuranceSpecs TypedModuleMathAndIns TypedWithdrawQueueNiAgave
-open TypedCorePoolNavComplete TypedCorePoolHistoryProjection TypedAgavePoolTrace AbstractInsQueueNiOpp
+open AbstractCorePoolNav AbstractCorePoolHistory TypedAgavePoolTrace AbstractInsQueueNiOpp
 open AbstractInsQueueNiTrace AbstractAuthenticModuleExec AbstractInsDelayedBridge AbstractInsDelayedFixture
 open AbstractInsDelayedStepsA AbstractInsDelayedBytes AbstractCpiWitnessKit AbstractInsDelayedExitStepB
 private theorem fChain1_agree_fMetasB (stSl : UInt64) : ∀ m ∈ fMetasB, (fChain1 stSl).accts m.key = (fChain1 0).accts

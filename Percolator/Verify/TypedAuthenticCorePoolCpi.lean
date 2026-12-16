@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedAuthenticCorePoolVm
-import Percolator.Verify.TypedCorePoolHistoryProjection
+import Percolator.Verify.AbstractCorePoolHistory
 /-!
 Universal derivation of Core's insurance and buffer deposit/withdraw CPI contracts
 (`DepositPost`, `WithdrawPost`, `CoreInsDepositAt`, `CoreBufDepositAt`, `CoreWithdrawAt`)
@@ -11,7 +11,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.Core
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedInsuranceSpecs
 open Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.TypedAuthenticCorePoolHelpers
 open Percolator.Verify.TypedAuthenticCorePoolVm Percolator.Verify.TypedInsCpiNonVacuity
-open Percolator.Verify.TypedCorePoolHistoryProjection
+open Percolator.Verify.AbstractCorePoolHistory
 /-- Non-aliasing and no-wrap geometry for a Core pool CPI invocation around market slot 1. -/
 def WellFormedCorePoolCpi (mem : UInt64 → UInt8) (inv : CpiInvocation) : Prop :=
   inv.dataPtr.toNat + 9 ≤ 2 ^ 64 ∧

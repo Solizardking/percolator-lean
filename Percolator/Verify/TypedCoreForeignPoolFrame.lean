@@ -16,7 +16,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Input LeanSVM.Verify.AgaveAuto
 open Percolator Percolator.Core Percolator.InsuranceModule
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedInsuranceSpecs
 open Percolator.Verify.TypedBufferNavAndBounty Percolator.Verify.TypedBufferExitLiveness
-open Percolator.Verify.TypedCorePoolNavComplete Percolator.Verify.TypedCorePoolHistoryProjection
+open Percolator.Verify.AbstractCorePoolNav Percolator.Verify.AbstractCorePoolHistory
 open Percolator.Verify.AbstractCoreLiveFrameVault Percolator.Verify.AbstractCoreLiveFrameSimple
 open Percolator.Verify.AbstractCoreLiveFrameTrade Percolator.Verify.AbstractCoreLiveFrameLiq
 open Percolator.Verify.TypedCoreMatcherHelpers Percolator.Verify.AbstractCoreLiveFrameMatcher

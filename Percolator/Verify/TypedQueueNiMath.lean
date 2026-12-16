@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedCorePoolHistoryProjection
+import Percolator.Verify.AbstractCorePoolHistory
 import Percolator.Verify.TypedWithdrawQueueNi
 import Percolator.Verify.TypedWithdrawQueueNiAgave
 import LeanSVM.Verify.Hygiene
@@ -138,7 +138,7 @@ theorem insPoolTrace_combined_payout_mono {cap b xCap : Nat}
     (trace : InsPoolTrace cap (I0, F0, S0, false) (I1, F1, S1, false)) :
     claimPayout b (I0 + F0) S0 xCap ≤ claimPayout b (I1 + F1) S1 xCap := by
   have hS1 : 0 < S1 :=
-    TypedCorePoolNavComplete.insPoolTrace_positive trace hS0
+    AbstractCorePoolNav.insPoolTrace_positive trace hS0
   have hRatio : (I0 + F0) * S1 ≤ (I1 + F1) * S0 :=
     (insPoolTrace_nav_nondecreasing hS0 trace).2 rfl
   exact claimPayout_mono_of_ratio hS0 hS1 hRatio
@@ -151,7 +151,7 @@ theorem insPoolTrace_repaid_cash_payout_mono {cap b xCap : Nat}
     (trace : InsPoolTrace cap (I0, F0, S0, false) (I1, 0, S1, false)) :
     claimPayout b I0 S0 xCap ≤ claimPayout b I1 S1 xCap := by
   have hS1 : 0 < S1 :=
-    TypedCorePoolNavComplete.insPoolTrace_positive trace hS0
+    AbstractCorePoolNav.insPoolTrace_positive trace hS0
   have hRatio : (I0 + F0) * S1 ≤ (I1 + 0) * S0 :=
     (insPoolTrace_nav_nondecreasing hS0 trace).2 rfl
   rw [Nat.add_zero] at hRatio
@@ -168,7 +168,7 @@ theorem insPoolTrace_fronting_floor_payout {cap b xCap : Nat}
     claimPayout b ((10000 - cap) * (I0 + F0)) (10000 * S0) xCap ≤
       claimPayout b I1 S1 xCap := by
   have hS1 : 0 < S1 :=
-    TypedCorePoolNavComplete.insPoolTrace_positive trace hS0
+    AbstractCorePoolNav.insPoolTrace_positive trace hS0
   have hRatio : (I0 + F0) * S1 ≤ (I1 + F1) * S0 :=
     (insPoolTrace_nav_nondecreasing hS0 trace).2 rfl
   have hFloor : (10000 - cap) * (I1 + F1) ≤ 10000 * I1 := by

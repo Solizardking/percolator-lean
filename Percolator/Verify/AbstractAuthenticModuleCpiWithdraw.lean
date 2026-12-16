@@ -5,7 +5,7 @@ namespace Percolator.Verify.AbstractAuthenticModuleCpiWithdraw
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.CpiStaging
   Percolator Percolator.InsuranceModule Percolator.Verify.TypedAuthenticCorePoolFrame
   Percolator.Verify.TypedAuthenticCorePoolCpi Percolator.Verify.AbstractAuthenticModuleCpiStage
-  Percolator.Verify.AbstractAuthenticModuleCpiCalls Percolator.Verify.TypedCorePoolHistoryProjection
+  Percolator.Verify.AbstractAuthenticModuleCpiCalls Percolator.Verify.AbstractCorePoolHistory
   Percolator.Verify.TypedGovernanceSpecs WireAuto.CpiBufAuto
 
 def cpiWithdrawStage (percProg : AccountView) (accs7Ptr : Ptr) (amount mk cd dl : UInt64) (bump op : UInt8)

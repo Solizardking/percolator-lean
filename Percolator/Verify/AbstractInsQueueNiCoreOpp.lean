@@ -5,7 +5,7 @@ import LeanSVM.Verify.Hygiene
 set_option autoImplicit false
 namespace Percolator.Verify.AbstractInsQueueNiCoreOpp
 open LeanSVM Verify MathSpecs Percolator Core TypedChainComposition TypedInsuranceSpecs TypedAuthenticCorePoolFrame
-open TypedAuthenticCorePoolHelpers TypedAuthenticCorePoolCpi TypedCorePoolHistoryProjection AbstractInsQueueNiCoreVm
+open TypedAuthenticCorePoolHelpers TypedAuthenticCorePoolCpi AbstractCorePoolHistory AbstractInsQueueNiCoreVm
 private theorem findKeyIdx_some_of_mem {k : Pubkey} : ∀ {ks : List Pubkey}, k ∈ ks → ∃ j, findKeyIdx k ks = some j
   | [], h => absurd h List.not_mem_nil
   | x :: xs, h => by

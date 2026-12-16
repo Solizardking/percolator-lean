@@ -6,8 +6,8 @@ insurance and buffer receipts across Core `LiveOp`s, module liquidity / queue op
 set_option autoImplicit false
 namespace Percolator.Verify.AbstractInsQueueNiTrace
 open LeanSVM Verify Percolator InsuranceModule TypedChainComposition TypedInsuranceSpecs TypedBufferNavAndBounty
-open TypedBufferExitLiveness AbstractCoreLiveInsBuf AbstractCoreLiveClaim TypedCorePoolNavComplete
-open TypedCorePoolHistoryProjection
+open TypedBufferExitLiveness AbstractCoreLiveInsBuf AbstractCoreLiveClaim AbstractCorePoolNav
+open AbstractCorePoolHistory
 open AbstractCoreLiveTradeCore
 open TypedWithdrawQueueNi TypedWithdrawQueueNiAgave TypedQueueNiMath AbstractInsQueueNiSteps AbstractInsQueueNiOpp
 /-- Ghost buffer counter equality shorthand (non-on-chain accounting fields). -/

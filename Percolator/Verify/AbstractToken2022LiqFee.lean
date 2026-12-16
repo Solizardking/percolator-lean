@@ -16,7 +16,8 @@ open Percolator.Verify.TypedKernelInvPfl Percolator.Verify.TypedLiqPhases Percol
 open Percolator.Verify.TypedLiqId Percolator.Verify.TypedLiqEnv4
 open Percolator.Verify.TypedLiqMeta (MPq)
 open Percolator.Verify.TypedVaultWire (DirtyOK)
-open Percolator.Verify.TypedToken2022Vault Percolator.Verify.AbstractToken2022VaultBase Percolator.Verify.AbstractToken2022VaultOps Percolator.Verify.AbstractToken2022OpLiqFee
+open Percolator.Verify.AbstractToken2022VaultCpi Percolator.Verify.AbstractToken2022VaultBase
+  Percolator.Verify.AbstractToken2022VaultOps Percolator.Verify.AbstractToken2022OpLiqFee
 open Percolator.Verify.AbstractToken2022Scope Percolator.Verify.AbstractToken2022Vault
 
 /-- A liquidation tail writing program records transports the complete committed token image. -/

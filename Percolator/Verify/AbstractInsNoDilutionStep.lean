@@ -6,7 +6,7 @@ namespace Percolator.Verify.AbstractInsNoDilutionStep
 open LeanSVM LeanSVM.Verify LeanSVM.Input LeanSVM.CPI LeanSVM.Verify.LinkedCpiAuto AgaveAuto Percolator Percolator.Core
 open Percolator.InsuranceModule TypedVaultWire TypedChainComposition TypedInsuranceSpecs AbstractShareLedgerOps
 open TypedBufferNavAndBounty AbstractCoreLiveInsBuf AbstractCoreLiveClaim AbstractCoreLiveTradeCore
-open TypedCorePoolNavComplete TypedCorePoolHistoryProjection TypedAgavePoolTrace TypedAuthenticCoreReplayPrims
+open AbstractCorePoolNav AbstractCorePoolHistory TypedAgavePoolTrace TypedAuthenticCoreReplayPrims
 open AbstractAuthenticModulePoolNav AbstractAuthenticModuleExec AbstractInsNoDilutionSwap
 private theorem optLoad {α β : Type} {c : Prop} [Decidable c] {m : SolanaM α} {z : α} {f : α → SolanaM β} {r : β}
     {u v : SvmState} (hm : ∀ {k : α → SolanaM β}, (m >>= k) u = .ok r v → ∃ x, k x u = .ok r v)

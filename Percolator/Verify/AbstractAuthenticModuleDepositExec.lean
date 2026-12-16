@@ -10,9 +10,9 @@ open LeanSVM LeanSVM.Verify LeanSVM.ABI LeanSVM.Verify.MathSpecs LeanSVM.Input L
   Percolator.Verify.AbstractAuthenticLinkedMetaPres Percolator.Verify.AbstractAuthenticModuleSlotRead
   Percolator.Verify.AbstractAuthenticModulePoolHelpers Percolator.Verify.AbstractAuthenticModuleDepExtract
   Percolator.Verify.AbstractAuthenticModulePoolNav Percolator.Verify.AbstractAuthenticModulePoolWorld
-  Percolator.Verify.AbstractShareLedgerIns Percolator.Verify.TypedCorePoolHistoryProjection
+  Percolator.Verify.AbstractShareLedgerIns Percolator.Verify.AbstractCorePoolHistory
   Percolator.Verify.TypedAgavePoolTrace Percolator.Verify.TypedInsuranceSpecs
-  Percolator.Verify.TypedBufferNavAndBounty Percolator.Verify.TypedCorePoolNavComplete
+  Percolator.Verify.TypedBufferNavAndBounty Percolator.Verify.AbstractCorePoolNav
 
 theorem linked_pool_only_mem {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {s pre st : SvmState}
     (hHi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)

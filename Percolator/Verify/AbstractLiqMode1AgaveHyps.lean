@@ -64,7 +64,7 @@ private theorem cpi_frame_agave {c metas signers ix progId} {cpi : VerifyCpiHand
         (SplTransferAuto.TransferGeometry.of_context ctx).1 (Nat.le_trans (b.slot_info (hnd 0)).1 seed.1)
         (FrameAuto.slot_spanValid seed (hnd 0)).2 (fun _ => ctx.disjoint) run
       exact ⟨stackEq, TxCommitFrame.transfer_slotFrame (hnd 5) (hnd 3) out.frame⟩
-    · obtain ⟨stackEq, _, _, foot, _⟩ := TypedToken2022Vault.tokenTransferCheckedSigned_tok22_frame
+    · obtain ⟨stackEq, _, _, foot, _⟩ := AbstractToken2022VaultCpi.tokenTransferCheckedSigned_tok22_frame
         b hnd (src := 5) (dst := 3) (mint := 4) (auth := 5) (by decide) (by decide) (by decide) (Or.inl rfl)
         policy hNe2022 frame runtime.1 runtime.2.1 runtime.2.2 hb.1 hb.2
         (Nat.le_trans (b.slot_info (hnd 0)).1 seed.1) (FrameAuto.slot_spanValid seed (hnd 0)).2

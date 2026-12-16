@@ -10,7 +10,7 @@ distinct traces with identical endpoints.
 namespace Percolator.Verify.TypedAgavePoolTrace
 open LeanSVM LeanSVM.Verify LeanSVM.Input LeanSVM.Verify.AgaveAuto
 open Percolator Percolator.Core Percolator.InsuranceModule
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedCorePoolHistoryProjection
+open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractCorePoolHistory
 open Percolator.Verify.TypedCoreMatcherHelpers
 
 /-- Static deployment separation for a tracked market and its distinct off-curve module PDAs.

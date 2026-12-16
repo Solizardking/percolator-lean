@@ -129,7 +129,7 @@ theorem fee_stage_keyOk {w : TypedWorld} {c : Chain} {metas : List TxAccMeta}
       · exact token_keyOk (hnd 3) frame tail
           (fun hit => (slots 3 hit).elim (by omega) (by omega)) z3 (wr wDst)
           ownDst transferPost.dstLen transferPost.dstOwner
-    · obtain ⟨_, _, _, hFr, hKeep, hGuard, _⟩ := TypedToken2022Vault.tokenTransferCheckedSigned_tok22_frame
+    · obtain ⟨_, _, _, hFr, hKeep, hGuard, _⟩ := AbstractToken2022VaultCpi.tokenTransferCheckedSigned_tok22_frame
         b hnd (src := 5) (dst := 3) (mint := 4) (auth := 5) (by decide) (by decide) (by decide) (Or.inl rfl)
         hPol w.hProgNe2022 frameD (runtime.1.trans hMP.1) caller hPrivD hb.1 hb.2
         (Nat.le_trans (b.slot_info (hnd 0)).1 seed.1) (FrameAuto.slot_spanValid seed (hnd 0)).2

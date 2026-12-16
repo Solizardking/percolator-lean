@@ -10,7 +10,7 @@ open LeanSVM LeanSVM.Math LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify
 open LeanSVM.Verify.SplTransferAuto LeanSVM.Verify.AgaveAuto TypedArrayAuto WireAuto.CpiBufAuto
 open Percolator.Core.TradeAndLiqOps Percolator.Core.Kernels.Specs
 open Percolator.Core.Kernels hiding getClockSlot
-open Percolator.Verify.TypedToken2022Vault Percolator.Verify.AbstractToken2022VaultBase
+open Percolator.Verify.AbstractToken2022VaultCpi Percolator.Verify.AbstractToken2022VaultBase
 open Percolator.Verify.AbstractLiqMode1Base Percolator.Verify.TypedLiqPhases
 open Percolator.Verify.TypedTradeWire1 Percolator.Verify.TypedTradeWire2
 open Percolator.Verify.TypedLiqId Percolator.Verify.TypedKernelInvPfl Percolator.Verify.TypedLiqEnv4
@@ -43,7 +43,7 @@ structure LiquidationTransferPost (dirty : List Nat) (tokenProg : Pubkey) (b : S
 /-- Alias of `Token2022TransferRunDirty [0, 1, 2]` for liquidation fee transfers. -/
 abbrev LiquidationTransferRun (b : Slots c metas signers ix pid) (src dst mint : Fin 7)
     (amount : UInt64) (h : VerifyCpiHandler) (post : SvmState) :=
-  TypedToken2022Vault.Token2022TransferRunDirty [0, 1, 2] b src dst mint amount h post
+  AbstractToken2022VaultCpi.Token2022TransferRunDirty [0, 1, 2] b src dst mint amount h post
 /-- Exact committed accounting follows from the Token-2022 policy and callee semantics. -/
 theorem liquidationTransfer_commit
     {hCpi : VerifyCpiHandler} (hp : CpiPolicyAgaveToken2022 pid hCpi)
@@ -120,7 +120,7 @@ noncomputable def liquidationTransferRun_of_signed (hp : CpiPolicyAgaveToken2022
     (run : CPI.tokenTransferCheckedSigned (b.slotPtr 6) (b.slotPtr src.val) (b.slotPtr mint.val)
       (b.slotPtr dst.val) (b.slotPtr auth.val) amount dec tagU32 keySeedPtr bump s0 = .ok () post) :
     LiquidationTransferRun b src dst mint amount hCpi post :=
-  TypedToken2022Vault.token2022TransferRunDirty_of_signed (dirty := [0, 1, 2])
+  AbstractToken2022VaultCpi.token2022TransferRunDirty_of_signed (dirty := [0, 1, 2])
     hp b nd hTok srcSize dstSize srcOwner dstOwner srcMint dstMint srcWrite dstWrite pre
     (fun _ hi x hx => liquidation_preserves_token b nd
       (hi.elim (fun h => h ▸ hsrcN) (fun h => h ▸ hdstN)) pre (fun _ h => h) x (Or.inr hx))

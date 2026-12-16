@@ -6,7 +6,7 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractInsQueueNiOppWdCpi
 open LeanSVM Verify MathSpecs CpiInvokeAuto CpiStaging Percolator InsuranceModule TypedChainComposition
 open TypedInsuranceSpecs TypedAuthenticCorePoolFrame TypedAuthenticCorePoolCpi AbstractAuthenticModuleCpiStage
-open AbstractAuthenticModuleCpiCalls AbstractAuthenticModuleCpiWithdraw TypedCorePoolHistoryProjection
+open AbstractAuthenticModuleCpiCalls AbstractAuthenticModuleCpiWithdraw AbstractCorePoolHistory
 open AbstractInsQueueNiOppDepCpi
 private theorem writeU8_outside (st : SvmState) (p : UInt64) (v : UInt8) (x : Ptr) (hNe : x ≠ p) :
     (st.writeU8 p v).mem x = st.mem x := by

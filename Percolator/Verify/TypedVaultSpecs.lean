@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedToken2022Vault
+import Percolator.Verify.AbstractToken2022VaultCpi
 import Percolator.Verify.TypedKernelSpecs
 import Percolator.Verify.TypedTradeAndLiqSpecs
 import Percolator.Layout
@@ -11,8 +11,8 @@ open LeanSVM.Verify.MathAuto (checkedAdd64_lift)
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.SplTokenSpecs LeanSVM.Verify.SplTransferAuto
 open TypedArrayAuto WireAuto.CpiBufAuto Percolator.Core.VaultOps
 open Percolator.Core.Kernels hiding getClockSlot
-open Percolator.Verify.TypedToken2022Vault
-export Percolator.Verify.TypedToken2022Vault (Conserves TransferSlots vaultSlots rewardSlots
+open Percolator.Verify.AbstractToken2022VaultCpi
+export Percolator.Verify.AbstractToken2022VaultCpi (Conserves TransferSlots vaultSlots rewardSlots
   StandardTransfer Authorization VaultPost PreGen SplPostGen PostGen Token2022RuntimeGuard
   tokenTransferChecked_tok22_frame tokenTransferCheckedSigned_tok22_frame
   present_of_data_size_pos token_slot_present)

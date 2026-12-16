@@ -342,7 +342,7 @@ private theorem fee_frame {w : TypedWorld} {c metas signers ix ownerKey pflKey m
         change (c.acctOrEmpty (metas[3]'_).key).data.size = 165 at e3
         rw [eq, AgaveAuto.acctOrEmpty_eq_of_lookup hold] at e3
         exact (by decide : 165 ≠ portfolioLayout.totalSize.toNat) (e3.symm.trans live.2.1)
-    · obtain ⟨hstk, _, _, hFr, hKeep, _, _⟩ := TypedToken2022Vault.tokenTransferCheckedSigned_tok22_frame
+    · obtain ⟨hstk, _, _, hFr, hKeep, _, _⟩ := AbstractToken2022VaultCpi.tokenTransferCheckedSigned_tok22_frame
         b hnd (src := 5) (dst := 3) (mint := 4) (auth := 5) (by decide) (by decide) (by decide) (Or.inl rfl)
         hPol w.hProgNe2022 frameD (runtime.1.trans hMP.1) caller (runtime.3.trans hMP.3) hb.1 hb.2
         (Nat.le_trans (b.slot_info (hnd 0)).1 seed.1) (FrameAuto.slot_spanValid seed (hnd 0)).2
