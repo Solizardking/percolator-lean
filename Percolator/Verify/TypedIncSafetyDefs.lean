@@ -8,7 +8,7 @@ namespace Percolator.Verify.TypedIncSafetyDefs
 
 open LeanSVM LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator Percolator.IncentivesModule Percolator.Verify.TypedIncentivesSpecs
-open Percolator.Verify.TypedGovSafetyDefs Percolator.Verify.TypedGovOpTailA
+open Percolator.Verify.TypedGovSafetyDefs Percolator.Verify.AbstractGovOpTailA
 open Percolator.Verify.TypedGovEscrowCpiFrame Percolator.Verify.TypedGovSlotFrame
 
 /-- Deployment identity of one `IncentivesModule` distributor and its canonical mint authority PDA. -/

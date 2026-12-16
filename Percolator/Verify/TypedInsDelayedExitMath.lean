@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedInsQueueNiTrace
+import Percolator.Verify.AbstractInsQueueNiTrace
 import Percolator.Verify.TypedInsWithdrawExists
 import LeanSVM.Verify.Hygiene
 
@@ -22,8 +22,8 @@ open Percolator.Verify.AbstractCoreLiveInsBuf Percolator.Verify.AbstractCoreLive
 open Percolator.Verify.AbstractCoreLiveTradeCore Percolator.Verify.TypedCorePoolNavComplete
 open Percolator.Verify.TypedCorePoolHistoryProjection Percolator.Verify.TypedQueueNiMath
 open Percolator.Verify.TypedWithdrawQueueNiAgave
-open Percolator.Verify.TypedInsQueueNiSteps Percolator.Verify.TypedInsQueueNiOpp
-open Percolator.Verify.TypedInsQueueNiTrace Percolator.Verify.TypedInsWithdrawExists
+open Percolator.Verify.AbstractInsQueueNiSteps Percolator.Verify.AbstractInsQueueNiOpp
+open Percolator.Verify.AbstractInsQueueNiTrace Percolator.Verify.TypedInsWithdrawExists
 
 /-! ### 1. Exact Prorated Cap & Live-Payout Inequalities -/
 

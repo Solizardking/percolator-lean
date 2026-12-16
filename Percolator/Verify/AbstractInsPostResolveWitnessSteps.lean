@@ -16,12 +16,13 @@ open LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.WitnessAuto LeanSVM.
 open LeanSVM.Input Percolator Percolator.Core Percolator.InsuranceModule Percolator.Verify.TypedChainComposition
   Percolator.Verify.TypedInsuranceSpecs Percolator.Verify.TypedCorePoolNavComplete
   Percolator.Verify.TypedCorePoolHistoryProjection Percolator.Verify.TypedAgavePoolTrace
-  Percolator.Verify.TypedWithdrawQueueNiAgave Percolator.Verify.TypedInsQueueNiSteps
-  Percolator.Verify.TypedInsQueueNiOpp Percolator.Verify.TypedInsQueueNiTrace
+  Percolator.Verify.TypedWithdrawQueueNiAgave Percolator.Verify.AbstractInsQueueNiSteps
+  Percolator.Verify.AbstractInsQueueNiOpp Percolator.Verify.AbstractInsQueueNiTrace
   Percolator.Verify.TypedInsWithdrawExists Percolator.Verify.TypedInsDelayedExitBridge
   Percolator.Verify.TypedInsDelayedExitFixture Percolator.Verify.TypedInsDelayedExitCommonBytes
   Percolator.Verify.TypedInsDelayedExitDirectWd Percolator.Verify.TypedInsDelayedExitStepsBBytes
-  Percolator.Verify.AbstractInsResolvedExitFixture Percolator.Verify.AbstractInsResolvedExitDep Percolator.Verify.AbstractInsResolvedExitSteps Percolator.Verify.AbstractInsPostResolveWitnessHyps
+  Percolator.Verify.AbstractInsResolvedExitFixture Percolator.Verify.AbstractInsResolvedExitDep
+  Percolator.Verify.AbstractInsResolvedExitSteps Percolator.Verify.AbstractInsPostResolveWitnessHyps
   Percolator.Verify.AbstractInsPostResolveWitnessHyps Percolator.Verify.AbstractInsPostResolveWitnessPre
 
 local notation "dPtr" => AccountView.dataPtr

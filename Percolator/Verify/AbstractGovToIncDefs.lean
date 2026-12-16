@@ -17,7 +17,7 @@ open LeanSVM.Verify.ConstructiveAuto
 open Percolator Percolator.IncentivesModule Percolator.GovernanceModule
 open Percolator.Verify.TypedGovUnlockLayout Percolator.Verify.TypedGovUnlockPrims
 open Percolator.Verify.TypedGovExecHelp Percolator.Verify.TypedGovSafetyDefs
-open Percolator.Verify.TypedGovOpTailA Percolator.Verify.TypedIncSafetyDefs
+open Percolator.Verify.AbstractGovOpTailA Percolator.Verify.TypedIncSafetyDefs
 
 /-- One step of a compiled Agave Governance trace:
     - `govDispatch`: real compiled `GovernanceModule.dispatch` committed via `commitTx`,

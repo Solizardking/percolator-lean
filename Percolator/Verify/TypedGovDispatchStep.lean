@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedGovOpTailH
+import Percolator.Verify.AbstractGovOpTailH
 
 /-!
 # Compiled `GovernanceModule.dispatch` 11-Opcode Escrow Step Law
@@ -18,10 +18,10 @@ namespace Percolator.Verify.TypedGovDispatchStep
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator Percolator.GovernanceModule
 open Percolator.Verify.TypedGovUnlockLayout Percolator.Verify.TypedGovEscrowCpiFrame
-open Percolator.Verify.TypedGovOpTailA Percolator.Verify.TypedGovDrainFrame
-open Percolator.Verify.TypedGovOpTailB Percolator.Verify.TypedGovOpTailC
-open Percolator.Verify.TypedGovOpTailD Percolator.Verify.TypedGovOpTailE
-open Percolator.Verify.TypedGovOpTailH
+open Percolator.Verify.AbstractGovOpTailA Percolator.Verify.TypedGovDrainFrame
+open Percolator.Verify.AbstractGovOpTailB Percolator.Verify.AbstractGovOpTailC
+open Percolator.Verify.AbstractGovOpTailD Percolator.Verify.AbstractGovOpTailE
+open Percolator.Verify.AbstractGovOpTailH
 
 theorem govOpPrefix_serializeTx {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey}
     {ix : ByteArray} {pid : Pubkey} {sPost : SvmState} (hB : AgaveTxBounds c metas sg ix)

@@ -1,34 +1,20 @@
-import Percolator.Verify.TypedInsQueueNiSteps
-import Percolator.Verify.TypedInsQueueNiOpp
+import Percolator.Verify.AbstractInsQueueNiSteps
+import Percolator.Verify.AbstractInsQueueNiOpp
 import LeanSVM.Verify.Hygiene
-
-/-!
-# Compiled `InsuranceModule.dispatch` + Core withdraw-queue NI trace
-
-Composes Core `LiveOp`s (`ownerRule` share preservation), `InsuranceModule.dispatch`
-liquidity & queue ops (`commitTx` opposite-pool preservation), and slot ticks,
-proving prorated matured payout NI for protected insurance AND buffer receipts.
--/
-
-namespace Percolator.Verify.TypedInsQueueNiTrace
-
-open LeanSVM LeanSVM.Verify Percolator InsuranceModule
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedInsuranceSpecs
-open Percolator.Verify.TypedBufferNavAndBounty Percolator.Verify.TypedBufferExitLiveness
-open Percolator.Verify.AbstractCoreLiveInsBuf Percolator.Verify.AbstractCoreLiveClaim
-open Percolator.Verify.AbstractCoreLiveTradeCore Percolator.Verify.TypedCorePoolNavComplete
-open Percolator.Verify.TypedCorePoolHistoryProjection Percolator.Verify.TypedWithdrawQueueNi
-open Percolator.Verify.TypedWithdrawQueueNiAgave Percolator.Verify.TypedQueueNiMath
-open Percolator.Verify.TypedInsQueueNiSteps Percolator.Verify.TypedInsQueueNiOpp
-
+/-! Compiled `InsuranceModule.dispatch` + Core withdraw-queue NI trace: prorated matured payout NI for protected
+insurance and buffer receipts across Core `LiveOp`s, module liquidity / queue ops and slot ticks. -/
+set_option autoImplicit false
+namespace Percolator.Verify.AbstractInsQueueNiTrace
+open LeanSVM Verify Percolator InsuranceModule TypedChainComposition TypedInsuranceSpecs TypedBufferNavAndBounty
+open TypedBufferExitLiveness AbstractCoreLiveInsBuf AbstractCoreLiveClaim TypedCorePoolNavComplete TypedCorePoolHistoryProjection
+open AbstractCoreLiveTradeCore
+open TypedWithdrawQueueNi TypedWithdrawQueueNiAgave TypedQueueNiMath AbstractInsQueueNiSteps AbstractInsQueueNiOpp
 /-- Ghost buffer counter equality shorthand (non-on-chain accounting fields). -/
 abbrev SameGhostCounters (a b : BufferState) : Prop :=
   b.cumIn = a.cumIn ∧ b.cumOut = a.cumOut ∧ b.cumCharged = a.cumCharged
-
 /-- Read-only meta guard protecting both `rInsKey` and `rBufKey`. -/
 abbrev BothProtRO (metas : List TxAccMeta) (rInsKey rBufKey : Pubkey) : Prop :=
   ∀ m ∈ metas, m.isWritable = true → m.key ≠ rInsKey ∧ m.key ≠ rBufKey
-
 /-- Compiled step over real `Chain` snapshots protecting `rInsKey` and `rBufKey`. -/
 inductive CompiledInsBufQueueStep {w : TypedWorld} (t : Tracking w) (rInsKey rBufKey : Pubkey) :
     Snapshot t → Snapshot t → Prop
@@ -89,7 +75,6 @@ inductive CompiledInsBufQueueStep {w : TypedWorld} (t : Tracking w) (rInsKey rBu
       (acctsEq : b.chain.accts = a.chain.accts)
       (counters : SameGhostCounters a.nav.buffer b.nav.buffer) :
       CompiledInsBufQueueStep t rInsKey rBufKey a b
-
 /-- Snoc trace retaining every intermediate edge. -/
 inductive CompiledInsBufQueueTrace {w : TypedWorld} (t : Tracking w) (rInsKey rBufKey : Pubkey) :
     Snapshot t → List (Snapshot t × Snapshot t) → Snapshot t → Prop
@@ -98,20 +83,32 @@ inductive CompiledInsBufQueueTrace {w : TypedWorld} (t : Tracking w) (rInsKey rB
       (trace : CompiledInsBufQueueTrace t rInsKey rBufKey a log b)
       (step : CompiledInsBufQueueStep t rInsKey rBufKey b c) :
       CompiledInsBufQueueTrace t rInsKey rBufKey a (log ++ [(b, c)]) c
-
-private theorem step_facts {w : TypedWorld} {t : Tracking w} {rInsKey rBufKey : Pubkey}
-    {a b : Snapshot t} (step : CompiledInsBufQueueStep t rInsKey rBufKey a b) (good : a.nav.Good) :
-    b.nav.Good ∧ b.chain.accts rInsKey = a.chain.accts rInsKey ∧
-      b.chain.accts rBufKey = a.chain.accts rBufKey ∧ a.chain.slot ≤ b.chain.slot ∧
-      InsPoolTrace t.cap a.nav.insurance b.nav.insurance ∧
-      (acctMktStatus a.nav.market ≠ STATUS_RESOLVED →
-        acctMktStatus b.nav.market ≠ STATUS_RESOLVED →
-        (acctMktInsFronted b.nav.market).toNat ≤ (acctMktInsFronted a.nav.market).toNat →
-        (acctMktInsurance a.nav.market).toNat * b.nav.insuranceShares ≤
-          (acctMktInsurance b.nav.market).toNat * a.nav.insuranceShares) ∧
-      (b.nav.buffer.cumCharged = a.nav.buffer.cumCharged →
-        a.nav.buffer.cash * b.nav.buffer.totalShares ≤
-          b.nav.buffer.cash * a.nav.buffer.totalShares) := by
+/-- A committed tx with both protected receipts read-only keeps both receipt accounts and the slot. -/
+private theorem commit_frame {c d : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {post : SvmState}
+    {rInsKey rBufKey : Pubkey} (commit : d = commitTx c metas sg post) (ro : BothProtRO metas rInsKey rBufKey) :
+    d.accts rInsKey = c.accts rInsKey ∧ d.accts rBufKey = c.accts rBufKey ∧ c.slot ≤ d.slot :=
+  ⟨commit ▸ receipt_readOnly_frame c metas sg post (fun m hm hw => (ro m hm hw).1),
+    commit ▸ receipt_readOnly_frame c metas sg post (fun m hm hw => (ro m hm hw).2), commit ▸ UInt64.le_refl _⟩
+/-- An unchanged insurance NAV view keeps the live cash-per-share ratio. -/
+private theorem ratio_of_ins_eq {a b : PoolNavState} (h : b.insurance = a.insurance) : (acctMktInsurance a.market).toNat
+    * b.insuranceShares ≤ (acctMktInsurance b.market).toNat * a.insuranceShares := by
+  have hI : (acctMktInsurance b.market).toNat = (acctMktInsurance a.market).toNat := congrArg Prod.fst h
+  have hS : b.insuranceShares = a.insuranceShares := congrArg (fun p : Nat × Nat × Nat × Bool => p.2.2.1) h
+  exact hI ▸ hS ▸ Nat.le_refl _
+/-- The insurance pool trace between two active-market NAV views, with the resolved flag spelled out. -/
+private theorem insTrace_active {cap : Nat} {a b : PoolNavState} (actA : acctMktStatus a.market ≠ STATUS_RESOLVED) (actB
+    : acctMktStatus b.market ≠ STATUS_RESOLVED) (h : InsPoolTrace cap a.insurance b.insurance) : InsPoolTrace cap
+    ((acctMktInsurance a.market).toNat, (acctMktInsFronted a.market).toNat, a.insuranceShares, false) ((acctMktInsurance
+    b.market).toNat, (acctMktInsFronted b.market).toNat, b.insuranceShares, false) := by
+  simpa only [PoolNavState.insurance, decide_eq_false actA, decide_eq_false actB] using h
+private theorem step_facts {w : TypedWorld} {t : Tracking w} {rInsKey rBufKey : Pubkey} {a b : Snapshot t} (step :
+    CompiledInsBufQueueStep t rInsKey rBufKey a b) (good : a.nav.Good) : (b.chain.accts rInsKey = a.chain.accts rInsKey
+    ∧ b.chain.accts rBufKey = a.chain.accts rBufKey ∧ a.chain.slot ≤ b.chain.slot) ∧ b.nav.Good ∧ InsPoolTrace t.cap
+    a.nav.insurance b.nav.insurance ∧ (acctMktStatus a.nav.market ≠ STATUS_RESOLVED → acctMktStatus b.nav.market ≠
+    STATUS_RESOLVED → (acctMktInsFronted b.nav.market).toNat ≤ (acctMktInsFronted a.nav.market).toNat →
+    (acctMktInsurance a.nav.market).toNat * b.nav.insuranceShares ≤ (acctMktInsurance b.nav.market).toNat *
+    a.nav.insuranceShares) ∧ (b.nav.buffer.cumCharged = a.nav.buffer.cumCharged → a.nav.buffer.cash *
+    b.nav.buffer.totalShares ≤ b.nav.buffer.cash * a.nav.buffer.totalShares) := by
   cases step with
   | coreLive commit hDisj hExt inv insUnsigned bufUnsigned ghostCounters ro =>
     rename_i op metas sg ix hCpi post bounds policy token2022 signer run scope
@@ -128,104 +125,68 @@ private theorem step_facts {w : TypedWorld} {t : Tracking w} {rInsKey rBufKey : 
         a.bound.insuranceAuthority t.insNonzero insUnsigned
         a.bound.bufferAuthority t.bufNonzero bufUnsigned a.bound.cap hShEq hBufEq
     obtain ⟨goodB, facts⟩ := compiledCorePoolStep_facts cs good
-    refine ⟨goodB,
-      commit ▸ receipt_readOnly_frame a.chain metas sg post (fun m hm hw => (ro m hm hw).1),
-      commit ▸ receipt_readOnly_frame a.chain metas sg post (fun m hm hw => (ro m hm hw).2),
-      commit ▸ UInt64.le_refl _, facts.1, ?_, facts.2.2.1⟩
-    intro actA actB hFLe
-    have insF : InsPoolTrace t.cap
-        ((acctMktInsurance a.nav.market).toNat, (acctMktInsFronted a.nav.market).toNat,
-          a.nav.insuranceShares, false)
-        ((acctMktInsurance b.nav.market).toNat, (acctMktInsFronted b.nav.market).toNat,
-          b.nav.insuranceShares, false) := by
-      simpa only [PoolNavState.insurance, decide_eq_false actA, decide_eq_false actB] using facts.1
-    have hComb := (insPoolTrace_nav_nondecreasing good.2.2.1 insF).2 rfl
+    refine ⟨commit_frame commit ro, goodB, facts.1, fun actA actB hFLe => ?_, facts.2.2.1⟩
+    have hComb := (insPoolTrace_nav_nondecreasing good.2.2.1 (insTrace_active actA actB facts.1)).2 rfl
     dsimp only at hComb
     rw [hShEq] at hComb ⊢
     exact Nat.mul_le_mul_right _ (by
       have := Nat.le_of_mul_le_mul_right hComb good.2.2.1
       omega)
   | insLiquidity bounds authentic commit execution bufRO counters ro =>
-    have mktBufEq := insLiquidity_derives_mktBufEq bounds authentic commit execution
-    have hBufEq := ins_commit_derives_buf_eq commit bufRO mktBufEq counters
+    have hBufEq := ins_commit_derives_buf_eq commit bufRO
+      (insLiquidity_derives_mktBufEq bounds authentic commit execution) counters
     obtain ⟨goodB, facts⟩ := compiledCorePoolStep_facts (bufPool := t.bufPool)
       (.insuranceModule (execution.compiled good.2.2.1) hBufEq b.bound.cash) good
-    exact ⟨goodB, commit ▸ receipt_readOnly_frame _ _ _ _ (fun m hm hw => (ro m hm hw).1),
-      commit ▸ receipt_readOnly_frame _ _ _ _ (fun m hm hw => (ro m hm hw).2),
-      commit ▸ UInt64.le_refl _, facts.1,
+    exact ⟨commit_frame commit ro, goodB, facts.1,
       fun _ _ _ => poolInsuranceStep_cash_ratio (execution.compiled good.2.2.1) good.2.2.1,
       fun _ => hBufEq ▸ Nat.le_refl _⟩
   | insLiquidityLinked exec counters ro =>
     obtain ⟨goodB, hBufEq, hTr, hRat⟩ := exec.insStep_and_ratio good counters
-    exact ⟨goodB, exec.commit ▸ receipt_readOnly_frame _ _ _ _ (fun m hm hw => (ro m hm hw).1),
-      exec.commit ▸ receipt_readOnly_frame _ _ _ _ (fun m hm hw => (ro m hm hw).2),
-      exec.commit ▸ UInt64.le_refl _, hTr, fun _ _ _ => hRat, fun _ => hBufEq ▸ Nat.le_refl _⟩
+    exact ⟨commit_frame exec.commit ro, goodB, hTr, fun _ _ _ => hRat, fun _ => hBufEq ▸ Nat.le_refl _⟩
   | bufLiquidity bounds authentic commit execution insRO ro =>
-    have mktInsEq := bufLiquidity_derives_mktInsEq bounds authentic commit execution
-    have hInsEq := buf_commit_derives_ins_eq commit insRO mktInsEq
+    have hInsEq := buf_commit_derives_ins_eq commit insRO
+      (bufLiquidity_derives_mktInsEq bounds authentic commit execution)
     obtain ⟨goodB, facts⟩ := compiledCorePoolStep_facts (insPool := t.insPool) (cap := t.cap)
       (.bufferModule execution.compiled hInsEq b.bound.cash) good
-    have hI : (acctMktInsurance b.nav.market).toNat = (acctMktInsurance a.nav.market).toNat :=
-      congrArg Prod.fst hInsEq
-    have hS : b.nav.insuranceShares = a.nav.insuranceShares :=
-      congrArg (fun p : Nat × Nat × Nat × Bool => p.2.2.1) hInsEq
-    exact ⟨goodB, commit ▸ receipt_readOnly_frame _ _ _ _ (fun m hm hw => (ro m hm hw).1),
-      commit ▸ receipt_readOnly_frame _ _ _ _ (fun m hm hw => (ro m hm hw).2),
-      commit ▸ UInt64.le_refl _, facts.1, fun _ _ _ => hI ▸ hS ▸ Nat.le_refl _, facts.2.2.1⟩
+    exact ⟨commit_frame commit ro, goodB, facts.1, fun _ _ _ => ratio_of_ins_eq hInsEq, facts.2.2.1⟩
   | bufLiquidityLinked exec ro =>
     obtain ⟨goodB, hInsEq, hBufR⟩ := exec.bufStep_and_ratio good
-    have hI : (acctMktInsurance b.nav.market).toNat = (acctMktInsurance a.nav.market).toNat :=
-      congrArg Prod.fst hInsEq
-    have hS : b.nav.insuranceShares = a.nav.insuranceShares :=
-      congrArg (fun p : Nat × Nat × Nat × Bool => p.2.2.1) hInsEq
-    exact ⟨goodB, exec.commit ▸ receipt_readOnly_frame _ _ _ _ (fun m hm hw => (ro m hm hw).1),
-      exec.commit ▸ receipt_readOnly_frame _ _ _ _ (fun m hm hw => (ro m hm hw).2),
-      exec.commit ▸ UInt64.le_refl _, hInsEq ▸ .refl _, fun _ _ _ => hI ▸ hS ▸ Nat.le_refl _,
-      fun _ => hBufR⟩
+    exact ⟨commit_frame exec.commit ro, goodB, hInsEq ▸ .refl _, fun _ _ _ => ratio_of_ins_eq hInsEq, fun _ => hBufR⟩
   | insQueueOp bounds opKind exec counters ro =>
     obtain ⟨hIns, hBuf, hZero⟩ := ins_queue_dispatch_preserves_nav bounds opKind exec counters
-    have hI : (acctMktInsurance b.nav.market).toNat = (acctMktInsurance a.nav.market).toNat :=
-      congrArg Prod.fst hIns
     have hS : b.nav.insuranceShares = a.nav.insuranceShares :=
       congrArg (fun p : Nat × Nat × Nat × Bool => p.2.2.1) hIns
-    exact ⟨⟨hZero good.1, b.bound.cash, hS ▸ good.2.2.1, hBuf ▸ good.2.2.2⟩,
-      exec ▸ executeChainTxnWithCpi_readOnly_eq a.chain t.moduleId InsuranceModule.dispatch
-        _ _ _ _ (fun m hm hw => (ro m hm hw).1),
-      exec ▸ executeChainTxnWithCpi_readOnly_eq a.chain t.moduleId InsuranceModule.dispatch
-        _ _ _ _ (fun m hm hw => (ro m hm hw).2),
-      exec ▸ UInt64.le_of_eq (executeChainTxnWithCpi_slot_eq ..).symm, hIns ▸ .refl _,
-      fun _ _ _ => hI ▸ hS ▸ Nat.le_refl _, fun _ => hBuf ▸ Nat.le_refl _⟩
+    exact ⟨⟨exec ▸ executeChainTxnWithCpi_readOnly_eq a.chain t.moduleId InsuranceModule.dispatch
+          _ _ _ _ (fun m hm hw => (ro m hm hw).1),
+        exec ▸ executeChainTxnWithCpi_readOnly_eq a.chain t.moduleId InsuranceModule.dispatch
+          _ _ _ _ (fun m hm hw => (ro m hm hw).2),
+        exec ▸ UInt64.le_of_eq (executeChainTxnWithCpi_slot_eq ..).symm⟩,
+      ⟨hZero good.1, b.bound.cash, hS ▸ good.2.2.1, hBuf ▸ good.2.2.2⟩, hIns ▸ .refl _,
+      fun _ _ _ => ratio_of_ins_eq hIns, fun _ => hBuf ▸ Nat.le_refl _⟩
   | slotTick slotLe acctsEq counters =>
     have hNav := bound_stutter (congrArg (fun f => f t.key) acctsEq)
       (congrArg (fun f => f t.insPool) acctsEq) (congrArg (fun f => f t.bufPool) acctsEq) counters
-    exact ⟨hNav ▸ good, congrArg (fun f => f rInsKey) acctsEq,
-      congrArg (fun f => f rBufKey) acctsEq, slotLe, hNav ▸ .refl _,
-      fun _ _ _ => hNav ▸ Nat.le_refl _, fun _ => hNav ▸ Nat.le_refl _⟩
-
+    exact ⟨⟨congrArg (fun f => f rInsKey) acctsEq, congrArg (fun f => f rBufKey) acctsEq, slotLe⟩, hNav ▸ good,
+      hNav ▸ .refl _, fun _ _ _ => hNav ▸ Nat.le_refl _, fun _ => hNav ▸ Nat.le_refl _⟩
 /-- No-new-fronting active-market edge condition for insurance live-cash NI. -/
 abbrev NonIncreasingFronting {w : TypedWorld} {t : Tracking w}
     (log : List (Snapshot t × Snapshot t)) : Prop :=
   ∀ e ∈ log, acctMktStatus e.1.nav.market ≠ STATUS_RESOLVED ∧
     acctMktStatus e.2.nav.market ≠ STATUS_RESOLVED ∧
     (acctMktInsFronted e.2.nav.market).toNat ≤ (acctMktInsFronted e.1.nav.market).toNat
-
-private theorem trace_summary {w : TypedWorld} {t : Tracking w} {rInsKey rBufKey : Pubkey}
-    {a b : Snapshot t} {log : List (Snapshot t × Snapshot t)}
-    (trace : CompiledInsBufQueueTrace t rInsKey rBufKey a log b) (good : a.nav.Good) :
-    b.nav.Good ∧ b.chain.accts rInsKey = a.chain.accts rInsKey ∧
-      b.chain.accts rBufKey = a.chain.accts rBufKey ∧ a.chain.slot ≤ b.chain.slot ∧
-      InsPoolTrace t.cap a.nav.insurance b.nav.insurance ∧
-      (NonIncreasingFronting log → (acctMktInsurance a.nav.market).toNat * b.nav.insuranceShares ≤
-        (acctMktInsurance b.nav.market).toNat * a.nav.insuranceShares) ∧
-      ((∀ e ∈ log, e.2.nav.buffer.cumCharged = e.1.nav.buffer.cumCharged) →
-        a.nav.buffer.cash * b.nav.buffer.totalShares ≤
-          b.nav.buffer.cash * a.nav.buffer.totalShares) := by
+private theorem trace_summary {w : TypedWorld} {t : Tracking w} {rInsKey rBufKey : Pubkey} {a b : Snapshot t} {log :
+    List (Snapshot t × Snapshot t)} (trace : CompiledInsBufQueueTrace t rInsKey rBufKey a log b) (good : a.nav.Good) :
+    b.nav.Good ∧ b.chain.accts rInsKey = a.chain.accts rInsKey ∧ b.chain.accts rBufKey = a.chain.accts rBufKey ∧
+    a.chain.slot ≤ b.chain.slot ∧ InsPoolTrace t.cap a.nav.insurance b.nav.insurance ∧ (NonIncreasingFronting log →
+    (acctMktInsurance a.nav.market).toNat * b.nav.insuranceShares ≤ (acctMktInsurance b.nav.market).toNat *
+    a.nav.insuranceShares) ∧ ((∀ e ∈ log, e.2.nav.buffer.cumCharged = e.1.nav.buffer.cumCharged) → a.nav.buffer.cash *
+    b.nav.buffer.totalShares ≤ b.nav.buffer.cash * a.nav.buffer.totalShares) := by
   induction trace with
   | refl => exact ⟨good, rfl, rfl, UInt64.le_refl _, .refl _,
       fun _ => Nat.le_refl _, fun _ => Nat.le_refl _⟩
   | @snoc mid last log tr step ih =>
     obtain ⟨goodM, rIEq, rBEq, sLe, insTr, hInsR, hBufR⟩ := ih
-    obtain ⟨goodN, rIEq', rBEq', sLe', insStep, hStepIns, hStepBuf⟩ := step_facts step goodM
+    obtain ⟨⟨rIEq', rBEq', sLe'⟩, goodN, insStep, hStepIns, hStepBuf⟩ := step_facts step goodM
     exact ⟨goodN, rIEq'.trans rIEq, rBEq'.trans rBEq, UInt64.le_trans sLe sLe',
       insTr.trans insStep, fun hNF =>
         have hL := hNF (mid, last) (List.mem_append_right _ List.mem_cons_self)
@@ -233,7 +194,6 @@ private theorem trace_summary {w : TypedWorld} {t : Tracking w} {rInsKey rBufKey
           (hStepIns hL.1 hL.2.1 hL.2.2),
       fun hNC => ratio_trans goodM.2.2.2 (hBufR fun e he => hNC e (List.mem_append_left _ he))
         (hStepBuf (hNC (mid, last) (List.mem_append_right _ List.mem_cons_self)))⟩
-
 /-- **Insurance queue NI (fronting allowed, exact prorated queued payout).** -/
 theorem compiled_ins_queue_ni_fronting_allowed {w : TypedWorld} {t : Tracking w}
     {rInsKey rBufKey pOwner : Pubkey} {a b : Snapshot t} {log : List (Snapshot t × Snapshot t)}
@@ -259,53 +219,34 @@ theorem compiled_ins_queue_ni_fronting_allowed {w : TypedWorld} {t : Tracking w}
             xCap p ≤
           proratedClaimPayout burn iB b.nav.insuranceShares xCap p) := by
   obtain ⟨_, rEq, _, sLe, insTr, _, _⟩ := trace_summary trace good
-  have insF : InsPoolTrace t.cap
-      ((acctMktInsurance a.nav.market).toNat, (acctMktInsFronted a.nav.market).toNat,
-        a.nav.insuranceShares, false)
-      ((acctMktInsurance b.nav.market).toNat, (acctMktInsFronted b.nav.market).toNat,
-        b.nav.insuranceShares, false) := by
-    simpa only [PoolNavState.insurance, decide_eq_false actA, decide_eq_false actB] using insTr
+  have insF := insTrace_active actA actB insTr
   exact ⟨rEq, protectedInsReceipt_of_acct_eq hRec rEq, matured_of_slot_le hMat sLe,
     insPoolTrace_combined_payout_mono good.2.2.1 insF,
     fun hF0 => insPoolTrace_repaid_cash_payout_mono good.2.2.1 (hF0 ▸ insF),
     fun hCap hFC => insPoolTrace_fronting_floor_payout good.2.2.1 hCap hFC insF⟩
-
-/-- **Insurance & Buffer exact live-cash queue NI (explicit protected matured
-insurance AND buffer receipts, exact prorated queued payouts).** -/
-theorem compiled_ins_buf_queue_ni_exact {w : TypedWorld} {t : Tracking w}
-    {rInsKey rBufKey insOwner bufOwner : Pubkey} {a b : Snapshot t}
-    {log : List (Snapshot t × Snapshot t)}
-    {shI pI burnI uI xCapI ldI cdI shB pB burnB uB xCapB ldB cdB : Nat}
-    (trace : CompiledInsBufQueueTrace t rInsKey rBufKey a log b) (good : a.nav.Good)
-    (hRecI : ProtectedInsReceipt a.chain t.moduleId t.insPool rInsKey insOwner shI pI uI xCapI ldI)
-    (hMatI : Matured uI ldI cdI a.chain.slot.toNat)
-    (hRecB : ProtectedInsReceipt a.chain t.moduleId t.bufPool rBufKey bufOwner shB pB uB xCapB ldB)
-    (hMatB : Matured uB ldB cdB a.chain.slot.toNat) :
-    b.chain.accts rInsKey = a.chain.accts rInsKey ∧
-      ProtectedInsReceipt b.chain t.moduleId t.insPool rInsKey insOwner shI pI uI xCapI ldI ∧
-      Matured uI ldI cdI b.chain.slot.toNat ∧
-      b.chain.accts rBufKey = a.chain.accts rBufKey ∧
-      ProtectedInsReceipt b.chain t.moduleId t.bufPool rBufKey bufOwner shB pB uB xCapB ldB ∧
-      Matured uB ldB cdB b.chain.slot.toNat ∧
-      (NonIncreasingFronting log →
-        proratedClaimPayout burnI (acctMktInsurance a.nav.market).toNat
-            a.nav.insuranceShares xCapI pI ≤
-          proratedClaimPayout burnI (acctMktInsurance b.nav.market).toNat
-            b.nav.insuranceShares xCapI pI) ∧
-      ((∀ e ∈ log, e.2.nav.buffer.cumCharged = e.1.nav.buffer.cumCharged) →
-        proratedClaimPayout burnB a.nav.buffer.cash a.nav.buffer.totalShares xCapB pB ≤
-          proratedClaimPayout burnB b.nav.buffer.cash b.nav.buffer.totalShares xCapB pB) := by
+/-- **Insurance & Buffer exact live-cash queue NI (protected matured receipts, exact prorated queued payouts).** -/
+theorem compiled_ins_buf_queue_ni_exact {w : TypedWorld} {t : Tracking w} {rInsKey rBufKey insOwner bufOwner : Pubkey}
+    {a b : Snapshot t} {log : List (Snapshot t × Snapshot t)} {shI pI burnI uI xCapI ldI cdI shB pB burnB uB xCapB ldB
+    cdB : Nat} (trace : CompiledInsBufQueueTrace t rInsKey rBufKey a log b) (good : a.nav.Good) (hRecI :
+    ProtectedInsReceipt a.chain t.moduleId t.insPool rInsKey insOwner shI pI uI xCapI ldI) (hMatI : Matured uI ldI cdI
+    a.chain.slot.toNat) (hRecB : ProtectedInsReceipt a.chain t.moduleId t.bufPool rBufKey bufOwner shB pB uB xCapB ldB)
+    (hMatB : Matured uB ldB cdB a.chain.slot.toNat) : b.chain.accts rInsKey = a.chain.accts rInsKey ∧
+    ProtectedInsReceipt b.chain t.moduleId t.insPool rInsKey insOwner shI pI uI xCapI ldI ∧ Matured uI ldI cdI
+    b.chain.slot.toNat ∧ b.chain.accts rBufKey = a.chain.accts rBufKey ∧ ProtectedInsReceipt b.chain t.moduleId
+    t.bufPool rBufKey bufOwner shB pB uB xCapB ldB ∧ Matured uB ldB cdB b.chain.slot.toNat ∧ (NonIncreasingFronting log
+    → proratedClaimPayout burnI (acctMktInsurance a.nav.market).toNat a.nav.insuranceShares xCapI pI ≤
+    proratedClaimPayout burnI (acctMktInsurance b.nav.market).toNat b.nav.insuranceShares xCapI pI) ∧ ((∀ e ∈ log,
+    e.2.nav.buffer.cumCharged = e.1.nav.buffer.cumCharged) → proratedClaimPayout burnB a.nav.buffer.cash
+    a.nav.buffer.totalShares xCapB pB ≤ proratedClaimPayout burnB b.nav.buffer.cash b.nav.buffer.totalShares xCapB pB)
+    := by
   obtain ⟨goodB, rIEq, rBEq, sLe, _, hInsR, hBufR⟩ := trace_summary trace good
   exact ⟨rIEq, protectedInsReceipt_of_acct_eq hRecI rIEq, matured_of_slot_le hMatI sLe,
     rBEq, protectedInsReceipt_of_acct_eq hRecB rBEq, matured_of_slot_le hMatB sLe,
     fun hNF => proratedClaimPayout_mono_of_ratio good.2.2.1 goodB.2.2.1 (hInsR hNF),
     fun hNC => proratedClaimPayout_mono_of_ratio good.2.2.2 goodB.2.2.2 (hBufR hNC)⟩
 
-#print axioms compiled_ins_queue_ni_fronting_allowed
-#print axioms compiled_ins_buf_queue_ni_exact
-
-end Percolator.Verify.TypedInsQueueNiTrace
+end Percolator.Verify.AbstractInsQueueNiTrace
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedInsQueueNiTrace."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractInsQueueNiTrace."

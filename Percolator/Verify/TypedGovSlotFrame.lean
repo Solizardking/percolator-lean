@@ -16,7 +16,7 @@ namespace Percolator.Verify.TypedGovSlotFrame
 open LeanSVM LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.FrameAuto
 open Percolator Percolator.GovernanceModule
 open Percolator.Verify.TypedGovUnlockLayout Percolator.Verify.TypedGovEscrowCpiFrame
-open Percolator.Verify.TypedGovOpTailA Percolator.Verify.TypedGovSplTailHelpers
+open Percolator.Verify.AbstractGovOpTailA Percolator.Verify.TypedGovSplTailHelpers
 open Percolator.Verify.TypedGovSafetyDefs
 
 theorem field_wspan_disj_slotBody {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey}

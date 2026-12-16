@@ -9,7 +9,7 @@ open LeanSVM LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.
 open LeanSVM.Verify.SplTokenSpecs
 open Percolator Percolator.GovernanceModule
 open Percolator.Verify.TypedGovUnlockLayout Percolator.Verify.TypedGovEscrowCpiFrame
-open Percolator.Verify.TypedGovOpTailA Percolator.Verify.TypedGovSplTailHelpers
+open Percolator.Verify.AbstractGovOpTailA Percolator.Verify.TypedGovSplTailHelpers
 open Percolator.Verify.TypedGovSafetyDefs Percolator.Verify.TypedGovSlotFrame
 open Percolator.Verify.TypedGovVaultStepA1 Percolator.Verify.TypedGovSplVaultHelp
 open Percolator.Verify.TypedGovVaultStepC Percolator.Verify.AbstractGovUnlockCpiPre

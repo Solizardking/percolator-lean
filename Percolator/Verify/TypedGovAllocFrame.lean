@@ -15,8 +15,8 @@ open LeanSVM LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.
 open LeanSVM.Verify.SplTokenSpecs
 open Percolator Percolator.GovernanceModule
 open Percolator.Verify.TypedGovUnlockLayout Percolator.Verify.TypedGovEscrowCpiFrame
-open Percolator.Verify.TypedGovOpTailA Percolator.Verify.TypedGovSplTailHelpers
-open Percolator.Verify.TypedGovOpTailF Percolator.Verify.TypedGovSafetyDefs
+open Percolator.Verify.AbstractGovOpTailA Percolator.Verify.TypedGovSplTailHelpers
+open Percolator.Verify.AbstractGovOpTailF Percolator.Verify.TypedGovSafetyDefs
 open Percolator.Verify.TypedGovSlotFrame
 
 private theorem u64_or_eq_zero {a b : UInt64} (h : a ||| b = 0) : a = 0 ∧ b = 0 := by

@@ -18,10 +18,11 @@ open LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.WitnessAuto LeanSVM.
 open Percolator.Core Percolator.InsuranceModule Percolator.Verify.TypedChainComposition
   Percolator.Verify.TypedInsuranceSpecs Percolator.Verify.TypedInsWithdrawExists
   Percolator.Verify.TypedCoreCpiDischarge Percolator.Verify.TypedCorePoolNavComplete
-  Percolator.Verify.TypedCorePoolHistoryProjection Percolator.Verify.TypedInsQueueNiTrace
+  Percolator.Verify.TypedCorePoolHistoryProjection Percolator.Verify.AbstractInsQueueNiTrace
   Percolator.Verify.TypedInsDelayedExitBridge
   Percolator.Verify.TypedInsDelayedExitFixture Percolator.Verify.TypedInsDelayedExitCommonBytes
-  Percolator.Verify.AbstractInsResolvedExitFixture Percolator.Verify.AbstractInsResolvedExitDep Percolator.Verify.AbstractInsResolvedExitSteps Percolator.Verify.AbstractInsPostResolveWitnessHyps
+  Percolator.Verify.AbstractInsResolvedExitFixture Percolator.Verify.AbstractInsResolvedExitDep
+  Percolator.Verify.AbstractInsResolvedExitSteps Percolator.Verify.AbstractInsPostResolveWitnessHyps
   Percolator.Verify.AbstractInsPostResolveExit Percolator.Verify.AbstractInsPostResolveWitnessHyps
   Percolator.Verify.AbstractInsPostResolveWitnessPre Percolator.Verify.AbstractInsPostResolveWitnessSteps
 

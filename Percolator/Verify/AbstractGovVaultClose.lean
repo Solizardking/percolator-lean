@@ -12,7 +12,7 @@ namespace Percolator.Verify.AbstractGovVaultClose
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.FrameAuto
 open Percolator Percolator.GovernanceModule
 open Percolator.Verify.TypedGovUnlockLayout Percolator.Verify.TypedGovEscrowCpiFrame
-open Percolator.Verify.TypedGovOpTailA Percolator.Verify.TypedGovDrainFrame
+open Percolator.Verify.AbstractGovOpTailA Percolator.Verify.TypedGovDrainFrame
 open Percolator.Verify.TypedGovSplTailHelpers Percolator.Verify.TypedGovSafetyDefs
 open Percolator.Verify.TypedGovSlotFrame
 open Percolator.Verify.TypedGovVaultStepA1 Percolator.Verify.AbstractGovVaultOpsA

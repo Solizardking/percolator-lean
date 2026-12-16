@@ -6,7 +6,7 @@ namespace Percolator.Verify.TypedGovSplNonAmt
 
 open LeanSVM LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.FrameAuto
 open LeanSVM.Verify.SplTokenSpecs
-open Percolator.Verify.TypedGovOpTailA Percolator.Verify.TypedGovSafetyDefs
+open Percolator.Verify.AbstractGovOpTailA Percolator.Verify.TypedGovSafetyDefs
 
 theorem nonAmt_outside_spl {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey}
     {ix : ByteArray} {pid : Pubkey} (hB : AgaveTxBounds c metas sg ix)

@@ -34,7 +34,7 @@ open Percolator Percolator.Core Percolator.InsuranceModule
   Percolator.Verify.TypedCorePoolNavComplete Percolator.Verify.TypedCorePoolHistoryProjection
   Percolator.Verify.TypedBufferNavAndBounty
   Percolator.Verify.TypedWithdrawQueueNiAgave Percolator.Verify.TypedQueueNiMath
-  Percolator.Verify.TypedInsQueueNiTrace Percolator.Verify.TypedInsDelayedExitBridge
+  Percolator.Verify.AbstractInsQueueNiTrace Percolator.Verify.TypedInsDelayedExitBridge
   Percolator.Verify.TypedInsDelayedExitFixture Percolator.Verify.TypedBufDelayedExitEndToEnd
   Percolator.Verify.TypedBufDelayedExitFixture Percolator.Verify.TypedBufDelayedExitWitnessReq
   Percolator.Verify.TypedBufDelayedExitWdSlots Percolator.Verify.TypedBufDelayedExitWdEnd

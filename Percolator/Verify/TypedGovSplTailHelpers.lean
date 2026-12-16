@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedGovOpTailC
+import Percolator.Verify.AbstractGovOpTailC
 
 /-!
 # Shared Header-Readback and SPL-CPI Footprint Disjointness Helpers
@@ -14,8 +14,8 @@ open LeanSVM LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.
 open LeanSVM.Verify.SplTokenSpecs LeanSVM.Verify.SplTransferAuto
 open Percolator Percolator.GovernanceModule
 open Percolator.Verify.TypedGovUnlockLayout Percolator.Verify.TypedGovEscrowCpiFrame
-open Percolator.Verify.TypedGovOpTailA Percolator.Verify.TypedGovDrainFrame
-open Percolator.Verify.TypedGovOpTailB Percolator.Verify.TypedGovOpTailC
+open Percolator.Verify.AbstractGovOpTailA Percolator.Verify.TypedGovDrainFrame
+open Percolator.Verify.AbstractGovOpTailB Percolator.Verify.AbstractGovOpTailC
 
 theorem slot_u64_eq_of_mem_agree {s1 s2 : SvmState} {p : Ptr}
     (hNW : p.toNat + 8 ≤ 2 ^ 64)

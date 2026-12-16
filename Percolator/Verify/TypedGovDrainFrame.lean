@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedGovOpTailA
+import Percolator.Verify.AbstractGovOpTailA
 
 /-!
 # Drain-Account Frame Helpers and `CloseProposal` (Op 9) Tail Preservation
@@ -13,7 +13,7 @@ namespace Percolator.Verify.TypedGovDrainFrame
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.FrameAuto
 open Percolator Percolator.GovernanceModule
 open Percolator.Verify.TypedGovUnlockLayout Percolator.Verify.TypedGovEscrowCpiFrame
-open Percolator.Verify.TypedGovOpTailA
+open Percolator.Verify.AbstractGovOpTailA
 
 theorem header_wspan_disj_tail {cfg : GovRealmCfg} {escrowKey ownerKey : Pubkey}
     {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray}

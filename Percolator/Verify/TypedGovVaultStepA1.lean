@@ -15,7 +15,7 @@ namespace Percolator.Verify.TypedGovVaultStepA1
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.FrameAuto
 open Percolator Percolator.GovernanceModule
 open Percolator.Verify.TypedGovUnlockLayout Percolator.Verify.TypedGovEscrowCpiFrame
-open Percolator.Verify.TypedGovOpTailA Percolator.Verify.TypedGovSplTailHelpers
+open Percolator.Verify.AbstractGovOpTailA Percolator.Verify.TypedGovSplTailHelpers
 open Percolator.Verify.TypedGovSafetyDefs Percolator.Verify.TypedGovSlotFrame
 
 theorem govRealmLive_of_accts {cfg : GovRealmCfg} {c c' : Chain} (hR : GovRealmLive cfg c)

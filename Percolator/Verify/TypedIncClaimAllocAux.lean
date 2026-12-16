@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedIncClaimFrame
-import Percolator.Verify.TypedGovOpTailF
+import Percolator.Verify.AbstractGovOpTailF
 
 /-!
 # Backward CPI Framing for `systemAllocateWithSeeds` and `systemAssignWithSeeds`
@@ -16,7 +16,7 @@ open LeanSVM.Verify.SplTokenSpecs
 open Percolator.Verify.TypedIncClaimLayout
 open Percolator.Verify.TypedIncClaimFrame
 open Percolator.Verify.TypedGovEscrowCpiFrame
-open Percolator.Verify.TypedGovOpTailF
+open Percolator.Verify.AbstractGovOpTailF
 
 theorem memIsZero32_to_pubkey {s : SvmState} {p : Ptr}
     (h : memIsZero32 s.mem p = true) : readPubkey s p = Pubkey.zero :=

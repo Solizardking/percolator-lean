@@ -8,8 +8,8 @@ namespace Percolator.Verify.AbstractInsDelayedExitStepsB
 open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritable requireKeyEq requireKeyNe getClockSlot
 open LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.ChainLiveness Percolator Percolator.Core InsuranceModule
 open TypedChainComposition TypedInsuranceSpecs TypedModuleMathAndIns TypedWithdrawQueueNiAgave
-open TypedCorePoolNavComplete TypedCorePoolHistoryProjection TypedAgavePoolTrace TypedInsQueueNiOpp
-open TypedInsQueueNiTrace AbstractAuthenticModuleExec TypedInsDelayedExitBridge TypedInsDelayedExitFixture
+open TypedCorePoolNavComplete TypedCorePoolHistoryProjection TypedAgavePoolTrace AbstractInsQueueNiOpp
+open AbstractInsQueueNiTrace AbstractAuthenticModuleExec TypedInsDelayedExitBridge TypedInsDelayedExitFixture
 open TypedInsDelayedExitStepsA TypedInsDelayedExitStepsBBytes AbstractCpiWitnessKit AbstractInsDelayedExitStepB
 private theorem fChain1_agree_fMetasB (stSl : UInt64) : ∀ m ∈ fMetasB, (fChain1 stSl).accts m.key = (fChain1 0).accts
     m.key := fun m hm => accts_eq_except_recA 2900 (fRecAReqData stSl) (fRecAReqData 0) m.key

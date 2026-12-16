@@ -17,7 +17,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.FrameAuto
 open Percolator Percolator.GovernanceModule
 open Percolator.Verify.TypedGovernanceSpecs
 open Percolator.Verify.TypedGovUnlockLayout Percolator.Verify.TypedGovEscrowCpiFrame
-open Percolator.Verify.TypedGovOpTailA Percolator.Verify.TypedGovSplTailHelpers
+open Percolator.Verify.AbstractGovOpTailA Percolator.Verify.TypedGovSplTailHelpers
 
 def pubkeyToNat (k : Pubkey) : Nat :=
   k.w0.toNat + 2 ^ 64 * (k.w1.toNat + 2 ^ 64 * (k.w2.toNat + 2 ^ 64 * k.w3.toNat))

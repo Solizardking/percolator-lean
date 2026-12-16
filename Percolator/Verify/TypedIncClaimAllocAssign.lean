@@ -16,7 +16,7 @@ open LeanSVM.Verify.SplTokenSpecs
 open Percolator.Verify.TypedIncClaimLayout
 open Percolator.Verify.TypedIncClaimFrame
 open Percolator.Verify.TypedGovEscrowCpiFrame
-open Percolator.Verify.TypedGovOpTailF
+open Percolator.Verify.AbstractGovOpTailF
 open Percolator.Verify.TypedIncClaimAllocAux
 
 theorem assignWithSeeds_preserves_others_and_zero {c : Chain} {metas : List TxAccMeta}
