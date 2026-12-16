@@ -11,7 +11,8 @@ including matured starts with active AMM inventory (`totalIm > 0`).
   window of a withdrawal queued against open inventory (`slot < unlockSlot`, see the Model header).
 - Not covered: clock ticks AFTER maturity while still queued against inventory, and
   inventory-increasing fills. With the open-leg gate closed, progress rests on the Op 7 and
-  reducing-fill obligations carried (assumed, not derived) by `VaultConcInv`.
+  reducing-fill obligations carried by `VaultConcInv` (assumed in general, and discharged by compiled
+  runs for the concrete fixture of `AbstractVaultInvExitWitness`).
 -/
 
 namespace Percolator.Verify.AbstractVaultSovereignExit

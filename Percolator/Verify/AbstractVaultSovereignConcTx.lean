@@ -25,7 +25,7 @@ invariant of the PercolatorVault #191 Sovereign Exit instantiation.
   or a reducing fill (if armed) is available. Both are ASSUMPTIONS packaged in the invariant (the
   "willing, live counterparty" of `README.md`, and that the compiled Op 7 trigger accepts). It is
   also closed under clock ticks inside the cooldown window (`InCooldown`), again an assumption.
-- No concrete inhabitant of `ArmW`, `UnwindW`, `CancelW` or `DepW` is exhibited in this development.
+- `ArmW` and `UnwindW` have compiled inhabitants in `AbstractVaultInvExitWitness`. `CancelW`, `DepW` do not.
 -/
 
 namespace Percolator.Verify.AbstractVaultSovereignConcTx

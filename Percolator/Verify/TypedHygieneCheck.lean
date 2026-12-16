@@ -595,6 +595,7 @@ import Percolator.Verify.AbstractVaultSovereignMustExit
 import Percolator.Verify.AbstractVaultSovereignNav
 import Percolator.Verify.AbstractVaultSovereignDispatch
 import Percolator.Verify.AbstractVaultSovereignOpenDispatch
+import Percolator.Verify.AbstractVaultSovereignOpenFive
 import Percolator.Verify.AbstractVaultSovereignConcState
 import Percolator.Verify.AbstractVaultSovereignConcTx
 import Percolator.Verify.AbstractVaultSovereignConcWd
@@ -606,6 +607,17 @@ import Percolator.Verify.AbstractVaultSovereignWitnessCpi
 import Percolator.Verify.AbstractVaultSovereignWitnessBase
 import Percolator.Verify.AbstractVaultSovereignWitness
 import Percolator.Verify.AbstractVaultSovereignOpenWitness
+import Percolator.Verify.AbstractVaultInvExitKit
+import Percolator.Verify.AbstractVaultInvExitData
+import Percolator.Verify.AbstractVaultInvExitRuns
+import Percolator.Verify.AbstractVaultInvExitStates
+import Percolator.Verify.AbstractVaultInvExitArm
+import Percolator.Verify.AbstractVaultInvExitFill
+import Percolator.Verify.AbstractVaultInvExitGate
+import Percolator.Verify.AbstractVaultInvExitOpenHdr
+import Percolator.Verify.AbstractVaultInvExitOpenSpot
+import Percolator.Verify.AbstractVaultInvExitOpenCore
+import Percolator.Verify.AbstractVaultInvExitWitness
 import Percolator.Verify.AbstractExitTactics
 import Percolator.Verify.AbstractExitGame
 import Percolator.Verify.AbstractResolvedExitStep

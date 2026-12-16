@@ -12,9 +12,9 @@ Concrete NON-FLAT witness for the PercolatorVault #191 Sovereign Exit framework 
 The AMM context is read from `svm` at `openAmmCtx` (`vaultOpen_amm`): account 12 of the Op 3 input,
 the serialized matcher-owned AMM context, whose `exitRequestSlot` word is `0`.
 Scope: in this state the 5x IM exit gate is open, so no AMM exit is needed (the compiled Op 7 trigger
-would reject). NOT exhibited here: a concrete gate-closed state with a compiled Op 7 arming step and a
-compiled reducing `TradeWithMatcher` fill. That route exists only as `vault_concrete_arm_step` and
-`vault_concrete_unwind_step`, which rest on the obligations assumed by `VaultConcInv`.
+would reject). The gate-closed route (compiled Op 7 arming step, compiled reducing `TradeWithMatcher`
+fill, then the compiled Op 3 with `totalIm > 0`) is exhibited on a separate fixture in
+`AbstractVaultInvExitWitness`, where the `VaultConcInv` obligations are discharged by compiled runs.
 -/
 
 set_option autoImplicit false
