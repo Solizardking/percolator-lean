@@ -1,11 +1,11 @@
 import Percolator.Verify.TypedGenesisNonFlatBacking
-import Percolator.Verify.TypedPoolBucketTrace
+import Percolator.Verify.AbstractPoolBucketTrace
 
 /-!
 # SvmState-Level Genesis Backing Bridges for Pool and Vault Exits (Issue #136)
 
 Lifts genesis/trace `AccountDb` backing bounds from `TypedGenesisNonFlatBacking` and
-`TypedPoolBucketTrace` through `AcctViewSync` to the exact `SvmState` inequalities consumed by
+`AbstractPoolBucketTrace` through `AcctViewSync` to the exact `SvmState` inequalities consumed by
 `CorePoolCpiPremises` and `GeneralOp7TrailHyps`.
 -/
 
@@ -17,7 +17,7 @@ open LeanSVM.Verify
 open Percolator Percolator.InsuranceModule
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedChainSums
 open Percolator.Verify.TypedInsWithdrawExists Percolator.Verify.AbstractVaultWithdrawExists
-open Percolator.Verify.TypedGenesisNonFlatBacking Percolator.Verify.TypedPoolBucketTrace
+open Percolator.Verify.TypedGenesisNonFlatBacking Percolator.Verify.AbstractPoolBucketTrace
 
 /-- The four Core/SPL backing inequalities of `CorePoolCpiPremises` at `s`. -/
 abbrev CorePoolBacking (kind : UInt8) (s : SvmState)

@@ -17,7 +17,7 @@ open Percolator.Core.Kernels hiding getClockSlot
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedChainComposition TypedTradeWire3 AbstractMarketSumsT1 AbstractMarketSumsT3
 open AbstractMarketSumsT4 TypedChainSums AbstractMarketSumsTransport TxCommitFrame Classical
-open TypedPoolBucketTradeRules AbstractCoreTxWireBase AbstractCoreTxWireLaw AbstractCoreTxWireKernels
+open AbstractPoolBucketTradeRules AbstractCoreTxWireBase AbstractCoreTxWireLaw AbstractCoreTxWireKernels
 
 variable {P : Market → Prop}
 

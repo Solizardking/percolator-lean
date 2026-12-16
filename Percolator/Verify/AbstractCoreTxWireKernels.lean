@@ -17,7 +17,7 @@ open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedChainSums
 open LeanSVM.Verify.MathSpecs TypedTradeWire3 AbstractMarketSumsTransport
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
 open Percolator.Core.Kernels hiding getClockSlot
-open TypedPoolBucketTradeRules AbstractCoreTxWireBase AbstractCoreTxWireLaw
+open AbstractPoolBucketTradeRules AbstractCoreTxWireBase AbstractCoreTxWireLaw
 open AbstractExactCoreSpecTradeOpenCore AbstractExactCoreSpecTradeCloseCore
 open AbstractExactCoreSpecTradeHandoffCore
 

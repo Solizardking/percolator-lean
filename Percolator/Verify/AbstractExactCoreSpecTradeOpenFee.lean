@@ -1,6 +1,6 @@
 import Percolator.Verify.AbstractExactCoreSpecTradeOpenCalc
 import Percolator.Verify.AbstractExactCoreSpecSpread
-import Percolator.Verify.TypedPoolBucketTradeRules
+import Percolator.Verify.AbstractPoolBucketTrace
 import Percolator.Verify.AbstractLiqMode1Base
 import LeanSVM.Verify.Hygiene
 /-!
@@ -18,7 +18,7 @@ open LeanSVM.Verify.SvmPeel LeanSVM.Math Percolator Percolator.Core.Kernels Perc
 open Percolator.Verify.AbstractExactCoreSpecSettleModel Percolator.Verify.TypedTradeWire3
 open Percolator.Verify.AbstractExactCoreSpecDuo Percolator.Verify.AbstractExactCoreSpecSpread
 open Percolator.Verify.AbstractExactCoreSpecTradeOpenCalc
-open Percolator.Verify.TypedPoolBucketTradeRules (setCap_sf fee_rule premium_rule)
+open Percolator.Verify.AbstractPoolBucketTradeRules (setCap_sf fee_rule premium_rule)
 
 /-- Compiled suffix of `tradeCore` mode 0 from the six market position writes on. -/
 def writeTail (m pL pS : Ptr) (slotL slotS fc cur oiL oiS rL rS adlL adlS rawAddL rawAddS : UInt64) :

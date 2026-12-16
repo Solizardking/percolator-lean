@@ -15,7 +15,7 @@ open TxCommitFrame Classical
 open TypedTradeWire1 (dmp_mkt_mem)
 open AbstractMarketSumsTransport AbstractMarketSumsT1 AbstractMarketSumsT3
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
-open TypedPoolBucketTradeRules AbstractCoreTxWireBase AbstractCoreTxWireLaw AbstractCoreTxWireKernels
+open AbstractPoolBucketTradeRules AbstractCoreTxWireBase AbstractCoreTxWireLaw AbstractCoreTxWireKernels
 
 variable {P : Market → Prop}
 

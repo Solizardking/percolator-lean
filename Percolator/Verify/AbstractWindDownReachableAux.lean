@@ -1,6 +1,6 @@
 import Percolator.Verify.AbstractWindDownPlan
-import Percolator.Verify.TypedPortfolioSumsTrace
-import Percolator.Verify.TypedPoolBucketTrace
+import Percolator.Verify.AbstractPortfolioSumsTrace
+import Percolator.Verify.AbstractPoolBucketTrace
 import LeanSVM.Verify.Hygiene
 
 /-! Genesis-derived preconditions and `ClearFitsAny` for wind-down plan synthesis (Issue #135). -/
@@ -9,7 +9,7 @@ namespace Percolator.Verify.AbstractWindDownReachableAux
 open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritable requireKeyEq
   requireKeyNe getClockSlot
 open LeanSVM.Verify LeanSVM.Verify.ChainLegSum Percolator Percolator.Core.Kernels.Specs TypedChainComposition
-open TypedChainSums TypedGenesisNonFlatBacking TypedPoolBucketBase AbstractWindDownAndLiveness AbstractWindDownTrace
+open TypedChainSums TypedGenesisNonFlatBacking AbstractPoolBucketBase AbstractWindDownAndLiveness AbstractWindDownTrace
 open TypedOutageExit AbstractWindDownComplete TypedGeneralLiveness AbstractWindDownLosingLeg
 open AbstractWindDownLosingComplete AbstractWindDownClearClaim AbstractOiLeRawBase AbstractWindDownZeroOiMath
 open AbstractWindDownZeroOiDrain AbstractWindDownPlan
@@ -24,16 +24,16 @@ theorem genesisInv_from_genesis (w : TypedWorld) {c0 c1 cN : AccountDb} {signers
     {mintKey payer : Pubkey} (genesis : TypedGenesisReachable.CleanGenesis w c0 mintKey payer)
     (initStep : TypedGenesisReachable.InitDexStep w c0 signers mintKey payer c1)
     {trace : w.AgaveTrace c1 cN} (scope : VaultScopedTrace w trace) : GenesisInv w cN :=
-  have ps := TypedPortfolioSumsTrace.programAgaveTrace_portfolioSums_from_genesis w genesis initStep scope
-  ⟨ps.1, ps.2, TypedPoolBucketTrace.programAgaveTrace_poolBucketSum_from_genesis w 1 genesis initStep scope,
+  have ps := AbstractPortfolioSumsTrace.programAgaveTrace_portfolioSums_from_genesis w genesis initStep scope
+  ⟨ps.1, ps.2, AbstractPoolBucketTrace.programAgaveTrace_poolBucketSum_from_genesis w 1 genesis initStep scope,
     AbstractOiLeRawTrace.programAgaveTrace_oiLeRaw_from_genesis w genesis initStep scope⟩
 theorem genesisInv_step {w : TypedWorld} {mk : Pubkey} {s : FullDrainStep} {c1 c2 : AccountDb}
     {d1 m1 d2 m2 : ChainAcct} (gi : GenesisInv w c1)
     (step : FullStep (worldPr w) w.dexKey mk c1 d1 m1 s c2 d2 m2) : GenesisInv w c2 := by
   obtain ⟨tr, sc⟩ := fullStep_extend_vaultScopedTrace w (VaultScopedTrace.refl c1) step
   exact ⟨(TypedComposition.programAgaveTrace_preserves_globalInv w sc gi.inv).1,
-    TypedPortfolioSumsTrace.programAgaveTrace_preserves_portfolioSums sc gi.inv gi.psums,
-    TypedPoolBucketTrace.programAgaveTrace_preserves_poolBucketSum sc gi.inv gi.bufSum,
+    AbstractPortfolioSumsTrace.programAgaveTrace_preserves_portfolioSums sc gi.inv gi.psums,
+    AbstractPoolBucketTrace.programAgaveTrace_preserves_poolBucketSum sc gi.inv gi.bufSum,
     AbstractOiLeRawTrace.programAgaveTrace_preserves_oiLeRaw sc gi.inv gi.oiAll⟩
 theorem wdEnv_of_genesisInv {w : TypedWorld} {c : AccountDb} {mk : Pubkey} {m : ChainAcct}
     (gi : GenesisInv w c) (hcdb : ChainDataBounded c) (hm : MarketAt w.progId w.dexKey c mk m)

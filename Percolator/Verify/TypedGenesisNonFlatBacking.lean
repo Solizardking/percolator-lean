@@ -157,7 +157,7 @@ theorem portfolio_backing_from_genesis (w : TypedWorld)
     IsDexAcct w.progId d ∧ (dexOf d).vaultPda = w.vaultKey ∧
     vlt.isInitSplTokenV1 ∧ vlt.splMint = (dexOf d).quoteMint ∧
     vlt.splOwner = w.vaultKey ∧ vlt.splDelegateOpt = 0 := by
-  obtain ⟨inv, sums⟩ := TypedPortfolioSumsTrace.programAgaveTrace_portfolioSums_from_genesis w genesis step scope
+  obtain ⟨inv, sums⟩ := AbstractPortfolioSumsTrace.programAgaveTrace_portfolioSums_from_genesis w genesis step scope
   exact portfolio_backing_of_sums inv sums hd hf hvlt hPfl capGe
 
 /-- Per-bucket market cash credit (`kind = 0` insurance, `kind ≠ 0` buffer). -/

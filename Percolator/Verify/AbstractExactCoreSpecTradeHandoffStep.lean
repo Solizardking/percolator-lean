@@ -10,7 +10,7 @@ at every link (`HandoffRooms`). Consumers apply per-kernel facts to the links wi
 `tradeCore` again.
 -/
 namespace Percolator.Verify.AbstractExactCoreSpecTradeHandoffStep
-open LeanSVM LeanSVM.Verify Percolator LeanSVM.Verify.MathSpecs TypedTradeWire3 TypedPoolBucketTradeRules
+open LeanSVM LeanSVM.Verify Percolator LeanSVM.Verify.MathSpecs TypedTradeWire3 AbstractPoolBucketTradeRules
 open Percolator.Core.Kernels hiding getClockSlot
 open Percolator.Core.Kernels.Specs AbstractExactCoreSpecSpread AbstractExactCoreSpecTradeHandoffSteps
 

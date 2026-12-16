@@ -7,7 +7,7 @@ import Percolator.Verify.AbstractWorld
 import Percolator.Verify.AbstractCoreHelpers
 import Percolator.Verify.AbstractCoreTradeBridge
 import Percolator.Verify.TypedTradeWire1
-import Percolator.Verify.TypedPortfolioSumsT2
+import Percolator.Verify.AbstractPortfolioSumsKernels
 import LeanSVM.Verify.Hygiene
 namespace Percolator.Verify.AbstractCoreOp10Op11
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.AgaveAuto Percolator
@@ -111,7 +111,7 @@ theorem refresh_commit_effect {progId : Pubkey} {c : AccountDb} {w : AbstractWor
         have hz : sf = 0 := hsf (Classical.byContradiction fun bad => Bool.false_ne_true (noLoss bad))
         have hFM := (TypedTradeWire3.freeLegIfEmpty_pres u.pf hi hFree).2.1
         refine ⟨(o13_settle_cert u.pf hi hSp (o10_first hFR hi) hSet).1.trans (o13_free_cert u.pf hi hFree),
-          ?_, ?_, (CreditDelta.trans (TypedPortfolioSumsT2.settleAndRefreshLeg_credit u.pf hi
+          ?_, ?_, (CreditDelta.trans (AbstractPortfolioSumsT2.settleAndRefreshLeg_credit u.pf hi
             (hSp.mono (by decide)) hSet) (free_credit u.pf hi hFree))⟩
         · rw [hFM, ctx.rm, hb, hz, minU_zero_left, UInt64.sub_zero]
         · rw [hFM, ctx.rm, hc, hz, minU_zero_left, UInt64.add_zero]

@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedPortfolioSumsT2
+import Percolator.Verify.AbstractPortfolioSumsKernels
 import Percolator.Verify.AbstractOpenOwnerBase
 import Percolator.Verify.AbstractOpenOwnerTxRulesB
 

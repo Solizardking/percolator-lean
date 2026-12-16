@@ -193,7 +193,7 @@ theorem multiDex_step_preserves_world_and_sums (w : TypedWorld) {dexSet : List P
       (PortfolioSums w.progId c w.dexKey → PortfolioSums w.progId c' w.dexKey) := by
   obtain ⟨_, t⟩ := (step.toVaultScopedStep hD).typed
   exact ⟨(t.facts (TypedComposition.waveHandlers w) hInv).1, (t.facts (TypedComposition.waveHandlers w) hInv).2.1,
-    market_rules_frozen_step t hInv, TypedPortfolioSumsTrace.typedChainStep_preserves_portfolioSums t hInv⟩
+    market_rules_frozen_step t hInv, AbstractPortfolioSumsTrace.typedChainStep_preserves_portfolioSums t hInv⟩
 theorem multiDex_agaveTrace_from_genesis_inv_and_sums (w : TypedWorld) {dexSet : List Pubkey}
     (hD : MultiDexSeedDomain w dexSet) {c0 c1 cN : AccountDb} {signers : List Pubkey} {mintKey payer : Pubkey}
     (genesis : TypedGenesisReachable.CleanGenesis w c0 mintKey payer)
@@ -203,7 +203,7 @@ theorem multiDex_agaveTrace_from_genesis_inv_and_sums (w : TypedWorld) {dexSet :
   have st := (TypedGenesisReachable.genesis_initDex_establishes_fullInv w genesis step).1
   have pr := TypedComposition.programAgaveTrace_preserves_globalInv w sc st
   exact ⟨pr.1, pr.2, market_rules_frozen_trace w sc st,
-    (TypedPortfolioSumsTrace.programAgaveTrace_portfolioSums_from_genesis w genesis step sc).2⟩
+    (AbstractPortfolioSumsTrace.programAgaveTrace_portfolioSums_from_genesis w genesis step sc).2⟩
 theorem multiDex_portfolio_le_vault_from_genesis (w : TypedWorld) {dexSet : List Pubkey}
     (hD : MultiDexSeedDomain w dexSet) {c0 c1 cN : AccountDb} {signers : List Pubkey} {mintKey payer : Pubkey}
     (genesis : TypedGenesisReachable.CleanGenesis w c0 mintKey payer)

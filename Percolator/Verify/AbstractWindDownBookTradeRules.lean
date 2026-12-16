@@ -1,6 +1,6 @@
 import Percolator.Verify.AbstractWindDownBookTwoPfl
 import Percolator.Verify.AbstractWindDownBookT2Aux
-import Percolator.Verify.TypedPoolBucketTradeRules
+import Percolator.Verify.AbstractPoolBucketTrace
 
 /-!
 # Book-Preservation Rules for `tradeCore` Building Blocks (Issue #146)
@@ -14,7 +14,7 @@ namespace Percolator.Verify.AbstractWindDownBookTradeRules
 
 open LeanSVM LeanSVM.Verify Percolator LeanSVM.Verify.MathSpecs TypedTradeWire3 Percolator.Core.Kernels.Specs
 open Percolator.Core.Kernels hiding getClockSlot
-open TypedPoolBucketTradeRules
+open AbstractPoolBucketTradeRules
 
 theorem setCap_hdr_sf {p c : Ptr} {s s' : SvmState} (vp : SpanValid p PflOff.size)
     (h : PortfolioHeader.set_capital p c s = .ok () s') :

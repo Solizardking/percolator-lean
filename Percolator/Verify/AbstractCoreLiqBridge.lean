@@ -10,7 +10,7 @@ import Percolator.Verify.AbstractCoreLiqFee
 import Percolator.Verify.AbstractBufferShortfallKernels
 import Percolator.Verify.AbstractResolveDebtLiqPrefix
 import Percolator.Verify.TypedLiqCrossState
-import Percolator.Verify.TypedPortfolioSumsT2
+import Percolator.Verify.AbstractPortfolioSumsKernels
 import LeanSVM.Verify.Hygiene
 namespace Percolator.Verify.AbstractCoreLiqBridge
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.AgaveAuto Percolator
@@ -133,7 +133,7 @@ theorem liq_commit_effect {progId : Pubkey} {c : AccountDb} {w : AbstractWorld}
   have hCredPre : CreditDelta (b.sPreCpi hCpi) sFee (b.dataPtr 0) (b.dataPtr 2) := by
     have h1 := (pfl_read_frame pf hIn.1 (fun _ _ bad => bad)).1
     have h2 := Dex.read_eq_of_memStackOr pf.vd hIn.1 (fun _ _ bad => bad)
-    have h3 := TypedPortfolioSumsT2.settleAndRefreshLeg_credit pf hi hSpIn hSettle
+    have h3 := AbstractPortfolioSumsT2.settleAndRefreshLeg_credit pf hi hSpIn hSettle
     have h4 := Dex.read_eq_of_memStackOr pf.vd hMem (fun _ _ bad => bad)
     have h5 := FI.credit
     dsimp only [TxSlotBundle.dataPtr, TxSlotBundle.sPreCpi] at h1 h2 h3 h4 h5 hHdr ⊢
@@ -213,7 +213,7 @@ theorem liq_commit_effect {progId : Pubkey} {c : AccountDb} {w : AbstractWorld}
       have hNeQ : b8.key 7 ≠ b.key 2 := txAccSpecs_nonDup_key_ne c metas signers
         (Nat.lt_of_lt_of_le (by decide) b8.hLen) (Nat.lt_of_lt_of_le (by decide) b.hLen)
         (by decide : (7 : Nat) ≠ 2) (b8.hNonDup 7 ts.canonical) (b.hNonDup 2 (hnd 2))
-      have hCred1 := TypedPortfolioSumsT2.liq_mode1_phase_credit pf hi ts.frame FI.room rest
+      have hCred1 := AbstractPortfolioSumsT2.liq_mode1_phase_credit pf hi ts.frame FI.room rest
       refine ⟨[7], some (b8.key 7), _, hTailMem, fun _ h => List.mem_singleton.mp h, FI.id.trans hU2.1,
         mode1_badDebt pf hi ts.frame FI.room rest,
         fun mk dx => by
@@ -230,7 +230,7 @@ theorem liq_commit_effect {progId : Pubkey} {c : AccountDb} {w : AbstractWorld}
               omega⟩⟩
     · rw [liqTail_mode0 _ _ _ _ _ _ _ mode _ _ _ _ _ slotIdx hm1] at hTail
       obtain ⟨tId, tDex, tMem, _, _⟩ := mode0_id_frame_gsum pf hi side _ curSlot (FI.room.mono (by omega)) hTail
-      have hCred0 := TypedPortfolioSumsT2.liq_mode0_phase_credit pf hi side _ curSlot (FI.room.mono (by omega)) hTail
+      have hCred0 := AbstractPortfolioSumsT2.liq_mode0_phase_credit pf hi side _ curSlot (FI.room.mono (by omega)) hTail
       refine ⟨[], none, _, tMem.weaken fun x h => dirty_lift (pflFoot_inDirty b hnd accounts h),
         nofun, FI.id.trans tId, mode0_badDebt pf hi side _ curSlot (FI.room.mono (by omega)) hTail,
         fun mk dx => by

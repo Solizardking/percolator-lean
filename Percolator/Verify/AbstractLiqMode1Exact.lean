@@ -123,7 +123,7 @@ theorem mode1Rest_exact {dex mkt victim keeper : AccountView} {side : UInt8}
     · subst hEqI
       have hS1 := TypedOpenSettleHelpers.sumPosPnl_of_other_eq hiV hDebOth
       have hS2 := TypedOpenSettleHelpers.sumPosPnl_of_other_eq hiV hFreeOth
-      have hCapEq := TypedPortfolioSumsT2.rawLeg_credit (side := none) fr.pfV hiV (hRmIm.mono (by omega)) hDeb
+      have hCapEq := AbstractPortfolioSumsT2.rawLeg_credit (side := none) fr.pfV hiV (hRmIm.mono (by omega)) hDeb
       unfold portfolioEquityState at hDebPort hFreePort
       rw [hFreeHdr] at hFreePort
       refine (UInt64.toNat_inj.mp ?_).trans (congrArg Leg.posPnl (hVic.2.1 i hi))

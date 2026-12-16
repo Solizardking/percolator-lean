@@ -10,7 +10,7 @@ namespace Percolator.Verify.AbstractWindDownBookTradeCore1M
 
 open LeanSVM LeanSVM.Verify Percolator LeanSVM.Verify.MathSpecs TypedTradeWire3 Percolator.Core.Kernels.Specs
 open Percolator.Core.Kernels hiding getClockSlot
-open TypedPoolBucketTradeRules TypedKernelInvPfl AbstractWindDownBookKernels3 AbstractWindDownBookTradeRules
+open AbstractPoolBucketTradeRules TypedKernelInvPfl AbstractWindDownBookKernels3 AbstractWindDownBookTradeRules
   AbstractWindDownBookTradeCore1
 
 theorem optCloseCap_cont {d m pL pS r oi rm : Ptr} {k : SolanaM Unit} {s t : SvmState}

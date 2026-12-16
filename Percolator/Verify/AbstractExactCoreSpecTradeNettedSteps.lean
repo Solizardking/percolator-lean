@@ -11,7 +11,7 @@ the exact contents of the stack-resident sub-args struct at call time, the fact 
 the once-written fields (`mktKey`, `execPrice`, `freshCtx`) across the call.
 -/
 namespace Percolator.Verify.AbstractExactCoreSpecTradeNettedSteps
-open LeanSVM LeanSVM.Verify Percolator LeanSVM.Verify.MathSpecs TypedTradeWire3 TypedPoolBucketTradeRules
+open LeanSVM LeanSVM.Verify Percolator LeanSVM.Verify.MathSpecs TypedTradeWire3 AbstractPoolBucketTradeRules
 open Percolator.Core.Kernels hiding getClockSlot
 open Percolator.Core.Kernels.Specs AbstractExactCoreSpecSpread AbstractExactCoreSpecTradeHandoffSteps
 

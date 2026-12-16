@@ -13,7 +13,7 @@ namespace Percolator.Verify.AbstractCoreTxWireSimple
 
 open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedChainSums
 open AbstractMarketSumsTransport Classical TypedSimpleSpecs TypedVaultSpecs AgaveAuto TxCommitFrame
-open TypedSimpleWire TypedGenesisNonFlatBacking TypedPoolBucketBase TypedPoolBucketTransport
+open TypedSimpleWire TypedGenesisNonFlatBacking AbstractPoolBucketBase
 open AbstractCoreTxWireBase AbstractCoreTxWireLaw AbstractCoreTxWireVault
 
 variable {w : TypedWorld} {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey}

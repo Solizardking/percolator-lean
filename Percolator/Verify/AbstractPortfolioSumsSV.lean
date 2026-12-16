@@ -1,12 +1,13 @@
 import Percolator.Verify.TypedChainSums
-namespace Percolator.Verify.TypedPortfolioSumsSV
+import LeanSVM.Verify.Hygiene
+/-! `PortfolioSums` over the seven vault handlers and the eight lifecycle handlers (percolator-lean#78). -/
+namespace Percolator.Verify.AbstractPortfolioSumsSV
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum Percolator TypedChainComposition TypedChainSums
 open TypedChainSums.Transport
 open Classical
 open TypedSimpleSpecs TypedVaultSpecs AgaveAuto TxCommitFrame TypedSimpleWire
 variable {w : TypedWorld} {c post : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey}
   {ix : ByteArray} {sPost : SvmState} {hCpi : VerifyCpiHandler}
-
 /-- All seven vault handlers preserve the portfolio sum for every tracked DEX. -/
 theorem vault_preserves_portfolioSums {o : LiveOp}
     (scope : o ∈ [.depositCollateral, .withdrawCollateral, .depositInsurance, .withdrawInsurance,
@@ -79,7 +80,6 @@ theorem vault_preserves_portfolioSums {o : LiveOp}
       omega
     simp only [portfolioCredit, MathAuto.toNat_sub_eq dexEnough, MathAuto.toNat_sub_eq enough]
     omega
-
 /-- All eight lifecycle handlers preserve the portfolio sum. -/
 theorem simple_preserves_portfolioSums {o : LiveOp}
     (scope : o ∈ [.initDex, .createMarket, .updateOracle, .initPortfolio, .startWindDown,
@@ -133,7 +133,6 @@ theorem simple_preserves_portfolioSums {o : LiveOp}
         simp only [portfolioCredit, pflOf, hdr]
         rfl
       simp only [credit_lookup ho, credit_lookup ha, notLive, false_and, ite_false, zero, ite_self]
-
     case closeAccount =>
       obtain ⟨b, _, ne, _, wi, wj, _, sz, sizes, len, fits, tail⟩ := closeAccount_effect bounds run
       have ni := b.acc_nonDup
@@ -187,7 +186,6 @@ theorem simple_preserves_portfolioSums {o : LiveOp}
       by_cases live : IsPflAcct w.progId (b.tx.acct 0) ∧ (pflOf (b.tx.acct 0)).dex = w.dexKey
       · simp only [close_zero b bounds run hold live.1, ite_self]
       · simp only [live, ite_false]
-
     case setPortfolioMatcher =>
       obtain ⟨b, old, ho, _, _, a, ha, own, sz, hdr, _, _⟩ := (setPortfolioMatcher_effect bounds run).1
       obtain ⟨old', ho', owner, size, magic, mem⟩ := (setPortfolioMatcher_effect bounds run).2 b
@@ -201,9 +199,7 @@ theorem simple_preserves_portfolioSums {o : LiveOp}
       · simp only [IsPflAcct, pflOf, hdr, own, owner, sz, size,
           show PflOff.size.toNat = portfolioLayout.totalSize.toNat from rfl]
       · simp only [portfolioCredit, pflOf, hdr]
-
-end Percolator.Verify.TypedPortfolioSumsSV
+end Percolator.Verify.AbstractPortfolioSumsSV
 open Lean Elab Command in
-local elab "#audit_namespace " ns:str : command => liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace ns.getString
-#audit_namespace "Percolator.Verify.TypedPortfolioSumsSV."
+#eval show CommandElabM Unit from liftTermElabM do
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractPortfolioSumsSV."

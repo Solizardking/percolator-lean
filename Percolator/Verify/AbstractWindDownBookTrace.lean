@@ -18,7 +18,7 @@ MarketLegBookInv`) and `0 < dex.nextMarketId`, and packages the full genesis-der
 namespace Percolator.Verify.AbstractWindDownBookTrace
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum Percolator TypedChainComposition TypedChainSums
-  TypedGenesisNonFlatBacking TypedPoolBucketBase AbstractWindDownComplete AbstractWindDownPlan
+  TypedGenesisNonFlatBacking AbstractPoolBucketBase AbstractWindDownComplete AbstractWindDownPlan
   AbstractWindDownReachableAux AbstractWindDownBookBase
 
 /-- All 21 live Core opcodes preserve `MarketBookInv` and `0 < dex.nextMarketId`. -/
@@ -138,7 +138,7 @@ theorem genesisBookInv_from_genesis (w : TypedWorld) {c0 c1 cN : AccountDb} {sig
     {trace : w.AgaveTrace c1 cN} (scope : VaultScopedTrace w trace) : GenesisBookInv w cN :=
   have mb := programAgaveTrace_marketBookInv_from_genesis w genesis initStep scope
   ⟨genesisInv_from_genesis w genesis initStep scope,
-    TypedPoolBucketTrace.programAgaveTrace_poolBucketSum_from_genesis w 0 genesis initStep scope,
+    AbstractPoolBucketTrace.programAgaveTrace_poolBucketSum_from_genesis w 0 genesis initStep scope,
     (AbstractMarketSumsTrace.programAgaveTrace_marketSums_from_genesis w genesis initStep scope).2,
     AbstractWindDownStatusTrace.programAgaveTrace_validStatus_from_genesis w genesis initStep scope,
     mb.1, mb.2⟩
@@ -148,10 +148,10 @@ theorem genesisBookInv_of_trace {w : TypedWorld} {c1 c2 : AccountDb}
     GenesisBookInv w c2 :=
   have mb := programAgaveTrace_preserves_marketBookInv sc gb.gi.inv gb.book gb.nextPos
   ⟨⟨(TypedComposition.programAgaveTrace_preserves_globalInv w sc gb.gi.inv).1,
-      TypedPortfolioSumsTrace.programAgaveTrace_preserves_portfolioSums sc gb.gi.inv gb.gi.psums,
-      TypedPoolBucketTrace.programAgaveTrace_preserves_poolBucketSum sc gb.gi.inv gb.gi.bufSum,
+      AbstractPortfolioSumsTrace.programAgaveTrace_preserves_portfolioSums sc gb.gi.inv gb.gi.psums,
+      AbstractPoolBucketTrace.programAgaveTrace_preserves_poolBucketSum sc gb.gi.inv gb.gi.bufSum,
       AbstractOiLeRawTrace.programAgaveTrace_preserves_oiLeRaw sc gb.gi.inv gb.gi.oiAll⟩,
-    TypedPoolBucketTrace.programAgaveTrace_preserves_poolBucketSum sc gb.gi.inv gb.insSum,
+    AbstractPoolBucketTrace.programAgaveTrace_preserves_poolBucketSum sc gb.gi.inv gb.insSum,
     AbstractMarketSumsTrace.programAgaveTrace_preserves_marketSums sc gb.gi.inv gb.msums,
     AbstractWindDownStatusTrace.programAgaveTrace_preserves_validStatus sc gb.gi.inv gb.validStatus,
     mb.1, mb.2⟩

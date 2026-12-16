@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractOiLeRawBase
-import Percolator.Verify.TypedPoolBucketTransport
+import Percolator.Verify.AbstractPoolBucketTrace
 import LeanSVM.Verify.Hygiene
 
 /-!

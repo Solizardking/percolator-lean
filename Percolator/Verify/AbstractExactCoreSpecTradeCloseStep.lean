@@ -1,7 +1,7 @@
 import Percolator.Verify.AbstractExactCoreSpecBilateral
 import Percolator.Verify.AbstractExactCoreSpecSpread
 import Percolator.Verify.AbstractExactCoreSpecLegSlot
-import Percolator.Verify.TypedPoolBucketTradeRules
+import Percolator.Verify.AbstractPoolBucketTrace
 import Percolator.Verify.AbstractLiqMode1Base
 import Percolator.Verify.AbstractCensorshipBounds
 import LeanSVM.Verify.Hygiene
@@ -17,7 +17,7 @@ namespace Percolator.Verify.AbstractExactCoreSpecTradeCloseStep
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator
 open TypedChainComposition TypedTradeWire3 Percolator.Core.Kernels.Specs
 open Percolator.Core.Kernels hiding getClockSlot
-open TypedPoolBucketTradeRules
+open AbstractPoolBucketTradeRules
 
 /-- Stack room left after a step that consumed at most `k` bytes. -/
 theorem room_step {s u : SvmState} {n k r : Nat} (room : StackRoom s n) (st : StackStep s u k)

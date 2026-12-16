@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractExactCoreSpecSpread
-import Percolator.Verify.TypedPoolBucketTradeRules
+import Percolator.Verify.AbstractPoolBucketTrace
 import LeanSVM.Verify.Hygiene
 /-!
 # Exact continuation steps of the `tradeCore` position hand-off (Issue #171, keystone)
@@ -10,7 +10,7 @@ arbitrary continuation: every lemma returns the exact kernel calls made by the b
 effect of the direct writes, the guard facts and the stack step, and hands back the continuation.
 -/
 namespace Percolator.Verify.AbstractExactCoreSpecTradeHandoffSteps
-open LeanSVM LeanSVM.Verify Percolator LeanSVM.Verify.MathSpecs TypedTradeWire3 TypedPoolBucketTradeRules
+open LeanSVM LeanSVM.Verify Percolator LeanSVM.Verify.MathSpecs TypedTradeWire3 AbstractPoolBucketTradeRules
 open Percolator.Core.Kernels hiding getClockSlot
 open Percolator.Core.Kernels.Specs AbstractExactCoreSpecSpread AbstractExactCoreSpecDuo
 

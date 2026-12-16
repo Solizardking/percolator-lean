@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractWindDownBookT4Loop
-import Percolator.Verify.TypedPoolBucketT4Commit
+import Percolator.Verify.AbstractPoolBucketTrace
 
 /-! Auxiliary lemmas for Op 23 multi-market `MarketBookInv` commit (`slot5_bookKey`, `mb_commit_multi_ne`). -/
 
@@ -9,7 +9,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum Percolator TypedChainComp
   LeanSVM.Verify.AgaveAuto LeanSVM.Verify.TxCommitAuto TxCommitFrame Classical AbstractMarketSumsTransport
   AbstractMarketSumsT3 AbstractMarketSumsT4 TypedTradeWire3
 open Percolator.Core.Kernels hiding getClockSlot
-open TypedPoolBucketT4Commit AbstractWindDownBookBase AbstractWindDownBookTransport AbstractWindDownBookTransport2
+open AbstractWindDownBookBase AbstractWindDownBookTransport AbstractWindDownBookTransport2
   AbstractWindDownBookTransport3 AbstractWindDownBookTwoPfl AbstractWindDownBookT2Fee AbstractWindDownBookT2Commit0
   AbstractWindDownBookT3Commit AbstractWindDownBookT3 AbstractWindDownBookT4Loop
 

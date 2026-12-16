@@ -1,7 +1,7 @@
 import Percolator.Verify.AbstractOiLeRawBase
 import Percolator.Verify.TypedGenesisReachable
 import LeanSVM.Verify.Hygiene
-import Percolator.Verify.TypedPoolBucketTransport
+import Percolator.Verify.AbstractPoolBucketTrace
 
 /-!
 # Valid Market Status Invariant (`STATUS_ACTIVE | STATUS_WINDDOWN | STATUS_RESOLVED`)

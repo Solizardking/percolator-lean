@@ -4,7 +4,7 @@ import Percolator.Verify.AbstractCoreTxWireTrace
 import Percolator.Verify.AbstractExactCoreSpecLiqClose
 import Percolator.Verify.AbstractExactCoreSpecLiqClear
 import Percolator.Verify.AbstractExactCoreSpecLiqInv
-import Percolator.Verify.TypedPoolBucketTradeRules
+import Percolator.Verify.AbstractPoolBucketTrace
 import Percolator.Verify.AbstractOiLeRawIdK
 import Percolator.Verify.AbstractResolveDebtBase
 import LeanSVM.Verify.Hygiene
@@ -23,7 +23,7 @@ open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedChainSums
 open LeanSVM.Verify.MathSpecs TypedTradeWire1 TypedTradeWire3 AbstractMarketSumsTransport
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
 open Percolator.Core.Kernels hiding getClockSlot
-open TypedPoolBucketTradeRules AbstractOiLeRawBase AbstractOiLeRawIdK AbstractExactCoreSpecTradeUse
+open AbstractPoolBucketTradeRules AbstractOiLeRawBase AbstractOiLeRawIdK AbstractExactCoreSpecTradeUse
 open AbstractExactCoreSpecLiqClose AbstractExactCoreSpecLiqInv AbstractCoreTxWireBase AbstractCoreTxWireLaw
 open AbstractExactCoreSpecLiqClear (clearTail_exact mode0Phase_exact)
 open AbstractExactCoreSpecLiqResolve (claimTail_exact)

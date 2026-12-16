@@ -1,25 +1,22 @@
-import Percolator.Verify.TypedPoolBucketVault
-import Percolator.Verify.TypedPoolBucketSimple
-import Percolator.Verify.TypedPoolBucketT1
-import Percolator.Verify.TypedPoolBucketT2
-import Percolator.Verify.TypedPoolBucketT3
-import Percolator.Verify.TypedPoolBucketT4
+import Percolator.Verify.AbstractPoolBucketRules
+import LeanSVM.Verify.Hygiene
 
 /-!
-# Per-Bucket (`insurance` / `buffer`) Sum Conservation Along Agave Traces (Issue #136)
+# Per-Bucket (`insurance` / `buffer`) Sum Conservation Along Agave Traces (Issues #136, #171)
 
 All 21 live Core ops unconditionally preserve `PoolBucketSum kind` for both insurance (`kind = 0`,
-`∑ m.insurance = d.totalInsurance`) and buffer (`kind ≠ 0`, `∑ m.buffer = d.totalBuffer`):
-* `live_op_preserves_poolBucketSum` dispatches every `LiveOp` to its handler theorem,
+`∑ m.insurance = d.totalInsurance`) and buffer (`kind ≠ 0`, `∑ m.buffer = d.totalBuffer`). Each
+theorem is the `AbstractCoreRelWire` keystone at the lawful per-bucket measure (`pbLaw kind`):
+* `live_op_preserves_poolBucketSum` is the keystone's dispatch over every `LiveOp`,
 * lifted through `TypedChainStep`, `Core.dispatch`, `ProgramAgaveStep`, and `VaultScopedTrace`,
 * `programAgaveTrace_poolBucketSum_from_genesis` establishes `PoolBucketSum kind` from a clean
   `InitDex` genesis along any vault-scoped Agave trace.
 -/
 
-namespace Percolator.Verify.TypedPoolBucketTrace
+namespace Percolator.Verify.AbstractPoolBucketTrace
 
 open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedChainSums
-open TypedGenesisNonFlatBacking TypedPoolBucketBase
+open TypedGenesisNonFlatBacking AbstractPoolBucketBase
 
 /-- All 21 live opcodes preserve `PoolBucketSum kind`. -/
 theorem live_op_preserves_poolBucketSum {kind : UInt8} {w : TypedWorld} {o : LiveOp}
@@ -31,28 +28,13 @@ theorem live_op_preserves_poolBucketSum {kind : UInt8} {w : TypedWorld} {o : Liv
     (signer : ExtendedSignerOk w.isOffCurve w.allowedSigners w.allowedInboundPdas signers)
     (scope : w.VaultSeedScope o metas)
     (run : o.handler ACC_MEM_LO (serializeTxWithCpi c metas signers ix w.progId hCpi) = .ok () sPost) :
-    PoolBucketSum kind w.progId (commitTx c metas signers sPost) w.dexKey := by
-  cases o
-  all_goals first
-    | (refine TypedPoolBucketVault.vault_preserves_poolBucketSum ?_ inv sums bounds policy h22 run
-       decide)
-    | (refine TypedPoolBucketSimple.simple_preserves_poolBucketSum ?_ inv sums bounds policy h22 run
-       decide)
-    | (refine TypedPoolBucketT1.trade1_preserves_poolBucketSum ?_ inv sums bounds policy run
-       decide)
-    | exact TypedPoolBucketT2.liquidate_preserves_poolBucketSum bounds inv sums policy h22 signer scope run
-    | exact TypedPoolBucketT3.trade_preserves_poolBucketSum w inv bounds run sums
-    | exact TypedPoolBucketT4.tradeWithMatcher_preserves_poolBucketSum w inv bounds policy sums run
+    PoolBucketSum kind w.progId (commitTx c metas signers sPost) w.dexKey :=
+  AbstractCoreRelWireTrace.live_op_preserves (pbLaw kind) inv sums bounds policy h22 signer scope run
 
 theorem typedChainStep_preserves_poolBucketSum {kind : UInt8} {w : TypedWorld} {k : StepKind}
     {c c' : AccountDb} (step : TypedChainStep w k c c') (inv : w.Inv c)
-    (sums : PoolBucketSum kind w.progId c w.dexKey) : PoolBucketSum kind w.progId c' w.dexKey := by
-  cases step with
-  | tick hAccts => exact PoolBucketSum.of_accts_eq sums hAccts
-  | external ext hNe hExt => exact PoolBucketSum.of_external sums inv hNe hExt
-  | failed => exact sums
-  | live o c metas signers ix hCpi sPost hB hPol h22 hSign hRun hScope =>
-    exact live_op_preserves_poolBucketSum inv sums hB hPol h22 hSign hScope hRun
+    (sums : PoolBucketSum kind w.progId c w.dexKey) : PoolBucketSum kind w.progId c' w.dexKey :=
+  AbstractCoreRelWireTrace.typedChainStep_preserves (pbLaw kind) step inv sums
 
 theorem core_dispatch_preserves_poolBucketSum {kind : UInt8} {w : TypedWorld}
     {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
@@ -64,24 +46,19 @@ theorem core_dispatch_preserves_poolBucketSum {kind : UInt8} {w : TypedWorld}
     (sums : PoolBucketSum kind w.progId c w.dexKey) :
     PoolBucketSum kind w.progId
       (executeChainTxnWithCpi c w.progId Percolator.Core.dispatch metas signers ix hCpi) w.dexKey :=
-  (typed_of_exec w bounds policy h22 signer scope).elim fun _ step =>
-    typedChainStep_preserves_poolBucketSum step inv sums
+  AbstractCoreRelWireTrace.core_dispatch_preserves (pbLaw kind) bounds policy h22 signer scope inv sums
 
 theorem agaveStep_preserves_poolBucketSum {kind : UInt8} {w : TypedWorld}
     {c c' : AccountDb} {sg : List Pubkey} {h : w.Step c c' sg} (scope : VaultScopedStep w h)
     (inv : w.Inv c) (sums : PoolBucketSum kind w.progId c w.dexKey) :
     PoolBucketSum kind w.progId c' w.dexKey :=
-  scope.typed.elim fun _ step => typedChainStep_preserves_poolBucketSum step inv sums
+  AbstractCoreRelWireTrace.agaveStep_preserves (pbLaw kind) scope inv sums
 
 theorem programAgaveTrace_preserves_poolBucketSum {kind : UInt8} {w : TypedWorld}
     {c0 cN : AccountDb} {tr : w.AgaveTrace c0 cN} (scope : VaultScopedTrace w tr) (h0 : w.Inv c0)
     (sums : PoolBucketSum kind w.progId c0 w.dexKey) :
-    PoolBucketSum kind w.progId cN w.dexKey := by
-  induction scope with
-  | refl => exact sums
-  | step pre sc ih =>
-    exact agaveStep_preserves_poolBucketSum sc
-      (TypedComposition.programAgaveTrace_preserves_globalInv w pre h0).1 ih
+    PoolBucketSum kind w.progId cN w.dexKey :=
+  AbstractCoreRelWireTrace.programAgaveTrace_preserves (pbLaw kind) scope h0 sums
 
 /-- Unconditional genesis-to-trace per-bucket sum (`kind = 0`: insurance, `kind ≠ 0`: buffer). -/
 theorem programAgaveTrace_poolBucketSum_from_genesis (w : TypedWorld)
@@ -94,11 +71,8 @@ theorem programAgaveTrace_poolBucketSum_from_genesis (w : TypedWorld)
   programAgaveTrace_preserves_poolBucketSum scope start.1
     (PoolBucketSum.of_initDex_genesis w kind genesis step)
 
-#print axioms live_op_preserves_poolBucketSum
-#print axioms programAgaveTrace_poolBucketSum_from_genesis
-
-end Percolator.Verify.TypedPoolBucketTrace
+end Percolator.Verify.AbstractPoolBucketTrace
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedPoolBucketTrace."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractPoolBucketTrace."

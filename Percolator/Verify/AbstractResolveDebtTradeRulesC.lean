@@ -10,7 +10,7 @@ namespace Percolator.Verify.AbstractResolveDebtTradeRulesC
 open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedChainSums
 open LeanSVM.Verify.MathSpecs TypedTradeWire3 Percolator.Core.Kernels.Specs
 open Percolator.Core.Kernels hiding getClockSlot
-open TypedPoolBucketTradeRules AbstractOiLeRawBase AbstractOiLeRawKernels
+open AbstractPoolBucketTradeRules AbstractOiLeRawBase AbstractOiLeRawKernels
 open TypedResolveFrontedDebt TypedPnlSolvent
 open AbstractResolveDebtBase AbstractResolveDebtSettle AbstractExactCoreSpecSettleFrame AbstractResolveDebtKernels
 open AbstractResolveDebtLegOps AbstractResolveDebtLegRaw AbstractResolveDebtDmp
@@ -56,7 +56,7 @@ theorem settle_debt_step {pid : Pubkey} {c : AccountDb} {mk : Pubkey} {d m pL pS
         (Leg.read t (legPtrAt pL idx)).entryK =
           Percolator.Core.Kernels.Specs.kSideOf (Market.read t m) (Leg.read t (legPtrAt pL idx)).side)) ∧
     (∀ j : UInt64, j.toNat < 8 → Leg.read t (legPtrAt pS j) = Leg.read s (legPtrAt pS j)) := by
-  obtain ⟨st, _⟩ := TypedPoolBucketTradeRules.settle_rule qf.pfL hi room.1 room.2 h
+  obtain ⟨st, _⟩ := AbstractPoolBucketTradeRules.settle_rule qf.pfL hi room.1 room.2 h
   have hPres := settleAndRefreshLeg_pres qf.pfL hi cur hAct room h
   have mem : MemStackOr s t (TriWall d m pL) := hPres.2.2.2.2.2.1.to_memStackOr room.2
   have hLS : ∀ j : UInt64, j.toNat < 8 → Leg.read t (legPtrAt pS j) = Leg.read s (legPtrAt pS j) :=
@@ -161,7 +161,7 @@ theorem free_debt_step {pid : Pubkey} {c : AccountDb} {mk : Pubkey} {d m pL pS :
     (hMk : (Leg.read s (legPtrAt pL idx)).active = 0 ∨ (Leg.read s (legPtrAt pL idx)).market = mk)
     (h : freeLegIfEmpty pL idx s = .ok () t) :
     StackStep s t 0 ∧ TradeDebtStep pid c mk m pL pS s t := by
-  obtain ⟨st, _⟩ := TypedPoolBucketTradeRules.free_rule (Q := ⟨d, m, fun b => cond b pL pS⟩) (b := true) qf hi h
+  obtain ⟨st, _⟩ := AbstractPoolBucketTradeRules.free_rule (Q := ⟨d, m, fun b => cond b pL pS⟩) (b := true) qf hi h
   obtain ⟨hMkt, hOth, hBr, hSums⟩ := freeLegIfEmpty_debt qf.pfL hi h
   have hSpec := freeLegIfEmpty_spec qf.pfL idx hi s t h
   have hLS : ∀ j : UInt64, j.toNat < 8 → Leg.read t (legPtrAt pS j) = Leg.read s (legPtrAt pS j) := fun j hj =>

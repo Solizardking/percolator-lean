@@ -1,6 +1,6 @@
 import Percolator.Verify.AbstractWindDownBookT2Fee
 import Percolator.Verify.AbstractWindDownBookTwoPfl
-import Percolator.Verify.TypedPoolBucketT2
+import Percolator.Verify.AbstractPoolBucketTrace
 
 /-!
 # In-Memory Book Preservation for Op 12 (`liquidate`) Mode 0 & Disjointness (Issue #146)

@@ -7,7 +7,7 @@ import Percolator.Verify.AbstractWorld
 import Percolator.Verify.AbstractCoreHelpers
 import Percolator.Verify.TypedTradeWire1
 import Percolator.Verify.AbstractBufferShortfallKernels
-import Percolator.Verify.TypedPortfolioSumsT2
+import Percolator.Verify.AbstractPortfolioSumsKernels
 import LeanSVM.Verify.Hygiene
 
 namespace Percolator.Verify.AbstractCoreOp13
@@ -147,7 +147,7 @@ theorem clearDeadLeg_core_poly {progId : Pubkey} {c : AccountDb}
   have hHClk := PortfolioHeader.read_eq_of_memStackOr (pf.leg hi).vp hClkM (fun _ _ h => h)
   have hMFresh := Market.read_eq_of_memStackOr pf.vm hm3 (fun _ _ h => h)
   have hSCred : CreditDelta sF s2 (u.b.dataPtr 0) (u.b.dataPtr 2) :=
-    TypedPortfolioSumsT2.settleAndRefreshLeg_credit pf hi (o13_room hSp0 hClkS (by omega)) hSettle
+    AbstractPortfolioSumsT2.settleAndRefreshLeg_credit pf hi (o13_room hSp0 hClkS (by omega)) hSettle
   exact ⟨u, slotIdx, hi, active, side,
     (o13_stack_cert pf hClkM).trans (c2.trans ((o13_stack_cert pf hm3).trans
       (o13_rest_cert pf hi curSlot _ _ _ (o13_room hSp0 ((hClkS.trans hS2).trans hst3) (by omega))

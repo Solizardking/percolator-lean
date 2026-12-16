@@ -8,7 +8,7 @@ open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
 open TypedKernelInvPfl TypedTradeWire3 TypedOpenEquityKernels TypedOpenSettleEquity
 open AbstractOpenStepFields AbstractOpenStepFrames
 open AbstractOpenStepHandoff AbstractOpenStepNet
-open Percolator.Verify.TypedPoolBucketTradeRules (step_clock oracle_ite)
+open Percolator.Verify.AbstractPoolBucketTradeRules (step_clock oracle_ite)
 open Percolator.Verify.AbstractMode4BothImCore
 
 private theorem m_findLeg {β : Type} {p md : Ptr} {f : UInt64 → SolanaM β} {rv : β} {s t : SvmState}

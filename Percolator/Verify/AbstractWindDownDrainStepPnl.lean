@@ -163,8 +163,8 @@ theorem fullStep_pnl_and_headroom {w : TypedWorld} {mk : Pubkey} {c c₂ : Accou
       obtain ⟨tr₁, sc₁⟩ := stpOp_extend_vaultScopedTrace w (by decide) (VaultScopedTrace.refl c) htx₁.1
       have giMid : GenesisInv w c₁ :=
         ⟨(TypedComposition.programAgaveTrace_preserves_globalInv w sc₁ gi.inv).1,
-          TypedPortfolioSumsTrace.programAgaveTrace_preserves_portfolioSums sc₁ gi.inv gi.psums,
-          TypedPoolBucketTrace.programAgaveTrace_preserves_poolBucketSum sc₁ gi.inv gi.bufSum,
+          AbstractPortfolioSumsTrace.programAgaveTrace_preserves_portfolioSums sc₁ gi.inv gi.psums,
+          AbstractPoolBucketTrace.programAgaveTrace_preserves_poolBucketSum sc₁ gi.inv gi.bufSum,
           AbstractOiLeRawTrace.programAgaveTrace_preserves_oiLeRaw sc₁ gi.inv gi.oiAll⟩
       have hPat1 : PortfolioAt w.progId w.dexKey c₁ j.key f₁ :=
         ⟨np.hj, ⟨np.own, np.size, np.magic⟩, np.linked⟩

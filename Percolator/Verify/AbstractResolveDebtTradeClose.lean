@@ -138,19 +138,19 @@ theorem mode1_debt {pid : Pubkey} {c : AccountDb} {mk : Pubkey} {d m pL pS args 
   have hMC : Market.read w.sC m = Market.read w.sB m :=
     mkt_eq_of_memStackOr_avoid qf.pfL capOK.2.1 fun _ hf => hf.elim
   have roomC : StackRoom w.sC 112 := r.roomC.mono (by decide)
-  have stB := (TypedPoolBucketTradeRules.bilat_rule (Q := ⟨d, m, fun b => cond b pL pS⟩) (b := true) qf hiL hiS
+  have stB := (AbstractPoolBucketTradeRules.bilat_rule (Q := ⟨d, m, fun b => cond b pL pS⟩) (b := true) qf hiL hiS
     roomC.1 roomC.2 r.bilat).1
   obtain ⟨hMkL_B0, hMkS_B0⟩ := bilat_market qf hiL hiS roomC r.bilat
-  have stSpr := (TypedPoolBucketTradeRules.spread_rule (Q := ⟨d, m, fun b => cond b pS pL⟩) (b := true) qf.swap
+  have stSpr := (AbstractPoolBucketTradeRules.spread_rule (Q := ⟨d, m, fun b => cond b pS pL⟩) (b := true) qf.swap
     (r.roomD.mono (by decide)).1 r.roomD.2 r.spread).1
   have hPresSpr := spread_pres qf.swap (r.roomD.mono (by decide)) r.spread
   have hPresSpr' := hPresSpr.swap
   have dSpr : TradeDebtStep pid c mk m pL pS w.sD w.sE :=
     TradeDebtStep.of_pres hPresSpr'.1 hPresSpr'.2.1 hPresSpr'.2.2 stSpr.2
   obtain ⟨stIm, dIm, hPresIm⟩ := im_debt (pid := pid) (c := c) (mk := mk) qf (r.roomE.mono (by decide)) r.im
-  have stFr1 := (TypedPoolBucketTradeRules.free_rule (Q := ⟨d, m, fun b => cond b pL pS⟩) (b := true) qf hiL
+  have stFr1 := (AbstractPoolBucketTradeRules.free_rule (Q := ⟨d, m, fun b => cond b pL pS⟩) (b := true) qf hiL
     r.freeL).1
-  have stFr2 := (TypedPoolBucketTradeRules.free_rule (Q := ⟨d, m, fun b => cond b pL pS⟩) (b := false) qf hiS
+  have stFr2 := (AbstractPoolBucketTradeRules.free_rule (Q := ⟨d, m, fun b => cond b pL pS⟩) (b := false) qf hiS
     r.freeS).1
   have dPre : TradeDebtStep pid c mk m pL pS s w.sC := ((dClk.trans dS1).trans dS2).trans dCap
   refine ⟨r.stack, tradeDebtStep_chain dPre ((((stB.trans stSpr).trans stIm).trans stFr1).trans stFr2).2

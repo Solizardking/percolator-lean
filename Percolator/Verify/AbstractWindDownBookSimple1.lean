@@ -1,6 +1,6 @@
 import Percolator.Verify.AbstractWindDownBookVault
 import Percolator.Verify.AbstractWindDownBookKernels1
-import Percolator.Verify.TypedPoolBucketSimple
+import Percolator.Verify.AbstractPoolBucketTrace
 
 /-!
 # Simple Lifecycle Ops Part 1 Preserve `MarketBookInv` (Issue #146)

@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractMarketSumsLaw
-import Percolator.Verify.TypedPortfolioSumsTrace
+import Percolator.Verify.AbstractPortfolioSumsTrace
 import Percolator.Verify.TypedGenesisReachable
 import LeanSVM.Verify.Hygiene
 /-!
@@ -104,7 +104,7 @@ theorem programAgaveTrace_bucketSums_from_genesis (w : TypedWorld)
     {trace : w.AgaveTrace c1 cN} (scope : VaultScopedTrace w trace) :
     w.Inv cN ∧ TypedChainBucketSumsConserved w.progId cN w.dexKey :=
   have market := programAgaveTrace_marketSums_from_genesis w genesis step scope
-  have portfolio := TypedPortfolioSumsTrace.programAgaveTrace_portfolioSums_from_genesis w genesis step scope
+  have portfolio := AbstractPortfolioSumsTrace.programAgaveTrace_portfolioSums_from_genesis w genesis step scope
   ⟨market.1, bucketSums_of_sums portfolio.2 market.2⟩
 /-- **P0.1.** `TypedChainFullInvAt` (global invariant and both bucket sums) is preserved along every
 vault-scoped Agave trace from an arbitrary valid initial full state. -/
@@ -114,7 +114,7 @@ theorem programAgaveTrace_preserves_fullInv (w : TypedWorld) {c0 cN : AccountDb}
     TypedChainFullInvAt w.progId w.vaultKey cN w.dexKey :=
   ⟨(TypedComposition.programAgaveTrace_preserves_globalInv w scope h0.1).1,
     bucketSums_of_sums
-      (TypedPortfolioSumsTrace.programAgaveTrace_preserves_portfolioSums scope h0.1
+      (AbstractPortfolioSumsTrace.programAgaveTrace_preserves_portfolioSums scope h0.1
         (PortfolioSums.of_typedChainBucketSumsConserved h0.2))
       (programAgaveTrace_preserves_marketSums scope h0.1
         (MarketSums.of_typedChainBucketSumsConserved h0.2))⟩

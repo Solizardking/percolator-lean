@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractWindDownBookT4Commit
-import Percolator.Verify.TypedPoolBucketT4
+import Percolator.Verify.AbstractPoolBucketTrace
 
 /-! Op 23 (`tradeWithMatcher`) preserves `MarketBookInv` and `nextMarketId` (Issue #146). -/
 

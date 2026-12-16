@@ -1,18 +1,19 @@
-import Percolator.Verify.TypedPoolBucketT1
-import Percolator.Verify.AbstractMarketSumsLaw
-
-/-! Fee-stage accounting for Op 12 (`liquidate`) `PoolBucketSum` preservation (Issue #136). -/
-
-namespace Percolator.Verify.TypedPoolBucketT2Fee
-
-open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum LeanSVM.Verify.MathSpecs LeanSVM.Math Percolator
-open TypedChainComposition TypedChainSums TypedTradeWire1 TypedTradeWire2 TypedLiqPhases TypedKernelInvPfl
-open Percolator.Core.Kernels Percolator.Core.Kernels.Specs AbstractLiqMode1Base TypedLiqId TypedLiqEnv4
-open LeanSVM.Verify.SplTokenSpecs LeanSVM.Verify.AgaveAuto AbstractMarketSumsTransport AbstractMarketSumsT1
-open AbstractMarketSumsT2 TypedChainSums.Transport
-open TypedGenesisNonFlatBacking TypedPoolBucketBase TypedPoolBucketKernels TypedPoolBucketT1
-
-theorem pb_token_credit_frame {kind : UInt8} {w : TypedWorld} {c : Chain} {metas : List TxAccMeta}
+import Percolator.Verify.AbstractPortfolioSumsKernels
+import LeanSVM.Verify.Hygiene
+/-!
+# `PortfolioSums` liquidation: the fee CPI stage (percolator-lean#78)
+Token-account credit frame and the `FeeAccounting` footprint of the liquidation fee transfer, with the
+credit balance of the fee block against `Dex.totalCapital`.
+-/
+namespace Percolator.Verify.AbstractPortfolioSumsT2
+open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum LeanSVM.Verify.MathSpecs Percolator
+open LeanSVM.Math
+open TypedChainComposition TypedChainSums TypedTradeWire1 TypedLiqPhases
+open Percolator.Core.Kernels Percolator.Core.Kernels.Specs TypedKernelInvPfl
+open TypedTradeWire2 AbstractLiqMode1Base TypedLiqId TypedLiqEnv4
+open LeanSVM.Verify.SplTokenSpecs LeanSVM.Verify.AgaveAuto
+open TypedChainSums.Transport
+theorem token_credit_frame {w : TypedWorld} {c : Chain} {metas : List TxAccMeta}
     {signers : List Pubkey} {ix : ByteArray} {b : TxSlotBundle c metas signers ix w.progId 7}
     {i : Fin 7} {ds : List Nat} {u t post : SvmState}
     (nd : b.nonDup i = true)
@@ -23,7 +24,7 @@ theorem pb_token_credit_frame {kind : UInt8} {w : TypedWorld} {c : Chain} {metas
     (ownerU : accOwner u (b.slotPtr i.val) = splTokenProgId)
     (lenT : t.readU64 (b.slotPtr i.val + ABI.accDataLenOffset) = 165)
     (ownerT : accOwner t (b.slotPtr i.val) = splTokenProgId) :
-    PBKeyPres kind w.progId w.dexKey c (commitTx c metas signers post) (b.key i) := by
+    KeyPres w.progId w.dexKey c (commitTx c metas signers post) (b.key i) := by
   have old := (b.slot_hdr_info_of_unchanged nd (b.hdr_unchanged_of_inDirtyDataSlots pre nd)).2.1.symm.trans ownerU
   have header : AccMemUnchanged post t (b.slotPtr i.val) 253 := fun _ hx =>
     mem_clean (ds1 := []) (tail.weaken fun _ => Or.inl ∘ Or.inl)
@@ -36,10 +37,8 @@ theorem pb_token_credit_frame {kind : UInt8} {w : TypedWorld} {c : Chain} {metas
   have own := (header.readPubkey (off := ABI.accOwnerOffset) valid (by decide)).trans ownerT
   have rd := TxCommitFrame.readback_of_fields ⟨nd, wr⟩ (own.trans old.symm)
     ((congrArg UInt64.toNat len).trans sz.symm)
-  exact pbSized (TypedToken2022Vault.token_slot_present sz) rd.lookup sz
-    (rd.data_size_eq.trans sz) (by decide)
-
-structure PBFeeAccounting (kind : UInt8) {c : Chain} {metas : List TxAccMeta} {signers : List Pubkey}
+  exact sized (TypedVaultSpecs.token_slot_present sz) rd.lookup sz (rd.data_size_eq.trans sz) (by decide)
+structure FeeAccounting {c : Chain} {metas : List TxAccMeta} {signers : List Pubkey}
     {ix : ByteArray} {w : TypedWorld} (b : TxSlotBundle c metas signers ix w.progId 7)
     (hCpi : VerifyCpiHandler) (t : SvmState) (ds : List Nat) : Prop where
   slots : ∀ j, j ∈ ds → j = 3 ∨ j = 5
@@ -52,9 +51,8 @@ structure PBFeeAccounting (kind : UInt8) {c : Chain} {metas : List TxAccMeta} {s
     (DirtyData b [0, 1, 2] x ∨ b.inDirtySlots ds x) ∨ x.toNat < ACC_MEM_LO.toNat)
   tokens : ∀ {post : SvmState} {ex : List Nat}, MemStackOr t post (DirtyData b ex) →
     (∀ j ∈ ex, j < 3 ∨ j = 7) → ∀ j (hj : j < metas.length), j ∈ ds →
-      PBKeyPres kind w.progId w.dexKey c (commitTx c metas signers post) (metas[j]'hj).key
-
-theorem pb_fee_credit {kind : UInt8} {w : TypedWorld} {c : Chain} {metas : List TxAccMeta}
+      KeyPres w.progId w.dexKey c (commitTx c metas signers post) (metas[j]'hj).key
+theorem fee_credit {w : TypedWorld} {c : Chain} {metas : List TxAccMeta}
     {signers : List Pubkey} {ix : ByteArray} {b : TxSlotBundle c metas signers ix w.progId 7}
     {hCpi : VerifyCpiHandler} {sFeeIn sFee : SvmState} {cap lock liqFee slotIdx : UInt64}
     (accounts : DMPCtx c metas signers ix w.progId)
@@ -70,8 +68,8 @@ theorem pb_fee_credit {kind : UInt8} {w : TypedWorld} {c : Chain} {metas : List 
       (b.sPreCpi hCpi) = .ok () (b.sPreCpi hCpi))
     (run : liqFeeBlock (b.dataPtr 0) (b.dataPtr 2) (legPtrAt (b.dataPtr 2) slotIdx) cap lock liqFee
       (b.slotPtr 6) (b.slotPtr 5) (b.slotPtr 4) (b.slotPtr 3) (AccountView.keyPtr (b.slotPtr 0))
-      sFeeIn = .ok () sFee) : BucketDelta kind sFeeIn sFee (b.dataPtr 0) (b.dataPtr 1) ∧
-      ∃ ds, PBFeeAccounting kind b hCpi sFee ds := by
+      sFeeIn = .ok () sFee) : CreditDelta (b.dataPtr 0) (b.dataPtr 2) sFeeIn sFee ∧
+      ∃ ds, FeeAccounting b hCpi sFee ds := by
   have prefixFrame : MemStackOr b.sPre sFeeIn (b.inDirtyDataSlots [0, 1, 2]) :=
     cert.1.weaken fun _ => pflFoot_inDirty b hnd accounts
   rcases liqFeeBlock_readback pf hi _ _ liqFee _ _ _ _ _ capital lockedMm hLe run with
@@ -97,11 +95,18 @@ theorem pb_fee_credit {kind : UInt8} {w : TypedWorld} {c : Chain} {metas : List 
       have r := FrameAuto.slot_data_span (hnd i) (Nat.le_add_right_of_le fit)
       exact slot_avoid b (ds0 := []) (Nat.lt_of_lt_of_le i.isLt b.hLen) (b.hNonDup i (hnd i)) clean
         ⟨Nat.le_trans r.1 hx.1, Nat.lt_of_lt_of_le hx.2 r.2⟩ (Or.inl nofun) ∘ Or.imp_left Or.inr
+    have splitFee : (feeFreeOf liqFee cap).toNat + (liqFee - feeFreeOf liqFee cap).toNat = liqFee.toNat := by
+      have le : (feeFreeOf liqFee cap).toNat ≤ liqFee.toNat := by
+        change (minU liqFee cap).toNat ≤ liqFee.toNat
+        rw [minU_toNat]
+        exact Nat.min_le_left _ _
+      rw [u64_sub_toNat le]
+      omega
     rcases tok with tok | hTok22
     · let slots : TxCommitFrame.TransferSlots b :=
         ⟨6, 5, 4, 3, 5, hnd 6, hnd 5, hnd 4, hnd 3, hnd 5, by decide, tok⟩
       have ctx := TransferContext.of_bundle slots frameD
-      obtain ⟨transferPost, _, _, _, _⟩ := SplTransferAuto.spl_transfer_checked_signed_postgen_spec policy hb
+      obtain ⟨transferPost, cpiFrame, _, hstk, _⟩ := SplTransferAuto.spl_transfer_checked_signed_postgen_spec policy hb
         (SplTransferAuto.TransferGeometry.of_context ctx).1 (Nat.le_trans (b.slot_info (hnd 0)).1 seed.1)
         (FrameAuto.slot_spanValid seed (hnd 0)).2 (fun _ => ctx.disjoint) hCPI
       obtain ⟨wSrc, wDst, ownSrc, ownDst, lenSrc, lenDst, _⟩ := transferPost.pre
@@ -112,13 +117,18 @@ theorem pb_fee_credit {kind : UInt8} {w : TypedWorld} {c : Chain} {metas : List 
           (Nat.le_of_not_lt fun h => hx (.inr (.inr h))) fun h => hx (.inr (.inl h))
       have eD := Dex.read_eq_of_memStackOr pf.vd mem
         (fun _ hx => clear (i := 0) (by decide) (size_le accounts.hD accounts.szD) hx)
-      have eM := Market.read_eq_of_memStackOr pf.vm mem
-        (fun _ hx => clear (i := 1) (by decide) (size_le accounts.hM accounts.szM) hx)
+      have eH := (pfl_read_frame pf mem
+        (fun _ hx => clear (i := 2) (by decide) (size_le accounts.hP accounts.szP) hx)).1
       have wr {i : Fin 7} (writable : SplTokenSpecs.accCallerWritable sD (b.slotPtr i.val) = true) :
           metaIsWritable metas (b.key i) = true :=
         (SplTokenSpecs.accCallerWritable_iff_metaIsWritable c metas signers ix w.progId b.hB hPrivD
           (Nat.lt_of_lt_of_le i.isLt b.hLen) (b.hNonDup i (hnd i))).mp writable
-      refine ⟨by simp only [BucketDelta, eD, eM, ctxD.rd, ctxD.rm, feeDex, dexPoolTotal],
+      refine ⟨by
+          unfold CreditDelta
+          rw [eD, eH, ctxD.rd, ctxD.rh, capital]
+          change _ + _ + _ = _ + _ + ((Dex.read sFeeIn (b.dataPtr 0)).totalCapital - liqFee).toNat
+          rw [u64_sub_toNat debit]
+          omega,
         [5, 3], fun j hj => (by simpa using hj : j = 5 ∨ j = 3).symm, ?_,
         (frame.trans mem).weaken (fun _ hit => hit.elim
           (Or.inl ∘ Or.inl ∘ dirty_lift) (Or.imp_left Or.inr)), ?_⟩
@@ -136,10 +146,10 @@ theorem pb_fee_credit {kind : UInt8} {w : TypedWorld} {c : Chain} {metas : List 
           exact (by decide : (136 : Nat) ≠ 165) (typed.2.1.symm.trans e3)
       · intro post ex tail slots j hj hit
         rcases (by simpa using hit : j = 5 ∨ j = 3) with rfl | rfl
-        · exact pb_token_credit_frame (hnd 5) frame tail (by decide)
+        · exact token_credit_frame (hnd 5) frame tail (by decide)
             (fun hit => (slots 5 hit).elim (by omega) (by omega)) z5 (wr wSrc)
             ownSrc transferPost.srcLen transferPost.srcOwner
-        · exact pb_token_credit_frame (hnd 3) frame tail (by decide)
+        · exact token_credit_frame (hnd 3) frame tail (by decide)
             (fun hit => (slots 3 hit).elim (by omega) (by omega)) z3 (wr wDst)
             ownDst transferPost.dstLen transferPost.dstOwner
     · obtain ⟨_, _, _, hFr, hKeep, hGuard, _⟩ := TypedToken2022Vault.tokenTransferCheckedSigned_tok22_frame
@@ -151,8 +161,8 @@ theorem pb_fee_credit {kind : UInt8} {w : TypedWorld} {c : Chain} {metas : List 
         fun x hx => hFr x (Nat.le_of_not_lt fun h => hx (.inr (.inr h))) fun h => hx (.inr (.inl h))
       have eD := Dex.read_eq_of_memStackOr pf.vd mem
         (fun _ hx => clear (i := 0) (by decide) (size_le accounts.hD accounts.szD) hx)
-      have eM := Market.read_eq_of_memStackOr pf.vm mem
-        (fun _ hx => clear (i := 1) (by decide) (size_le accounts.hM accounts.szM) hx)
+      have eH := (pfl_read_frame pf mem
+        (fun _ hx => clear (i := 2) (by decide) (size_le accounts.hP accounts.szP) hx)).1
       have slotKeep {post : SvmState} {ex : List Nat} (tail : MemStackOr sFee post (DirtyData b ex))
           (slots : ∀ j ∈ ex, j < 3 ∨ j = 7) (j : Fin 7) (hj : j = 5 ∨ j = 3)
           (hNot22 : (b.acct j).owner ≠ splToken2022ProgId) :=
@@ -171,7 +181,12 @@ theorem pb_fee_credit {kind : UInt8} {w : TypedWorld} {c : Chain} {metas : List 
           have hDPre := mem_clean (ds1 := []) (frameD.weaken fun _ => Or.inl ∘ Or.inl ∘ dirty_lift)
             (Nat.lt_of_lt_of_le j.isLt b.hLen) (b.hNonDup j (hnd j)) nofun (Or.inl cl012) (Nat.le_refl _) hSub
           hPostFee.trans ((hKeep j ((hdr j).2.1.symm ▸ hNot22) x hx).trans hDPre)
-      refine ⟨by simp only [BucketDelta, eD, eM, ctxD.rd, ctxD.rm, feeDex, dexPoolTotal],
+      refine ⟨by
+          unfold CreditDelta
+          rw [eD, eH, ctxD.rd, ctxD.rh, capital]
+          change _ + _ + _ = _ + _ + ((Dex.read sFeeIn (b.dataPtr 0)).totalCapital - liqFee).toNat
+          rw [u64_sub_toNat debit]
+          omega,
         [5, 3], fun j hj => (by simpa using hj : j = 5 ∨ j = 3).symm, ?_,
         (frame.trans mem).weaken (fun _ hit => hit.elim
           (Or.inl ∘ Or.inl ∘ dirty_lift) (Or.imp_left Or.inr)), ?_⟩
@@ -194,7 +209,7 @@ theorem pb_fee_credit {kind : UInt8} {w : TypedWorld} {c : Chain} {metas : List 
           · exact k3 eq
       · intro post ex tail slots j hj hit
         have tokPres (i : Fin 7) (hi : i = 5 ∨ i = 3) :
-            PBKeyPres kind w.progId w.dexKey c (commitTx c metas signers post) (b.key i) := by
+            KeyPres w.progId w.dexKey c (commitTx c metas signers post) (b.key i) := by
           by_cases hOwn22 : (b.acct i).owner = splToken2022ProgId
           · have clEx : i.val ∉ ex := fun h => by
               have := slots i.val h
@@ -211,10 +226,10 @@ theorem pb_fee_credit {kind : UInt8} {w : TypedWorld} {c : Chain} {metas : List 
                 (Nat.le_add_right 88 _) ⟨by omega, by omega⟩
             obtain ⟨hP, hQ⟩ := TypedVaultWire.commit_slot_not_progOwned b (hnd i)
               (hOwn22 ▸ w.hProgNe2022.symm) (hGuard h22 i hi ((hdr i).2.1.trans hOwn22)) ownerMem
-            exact pbNonlive_key (fun a ha hm => absurd hm.1 (hP a ha))
+            exact nonlive_key (fun a ha hm => absurd hm.1 (hP a ha))
               (fun a' ha' hm => absurd hm.1 (hQ a' ha'))
           · obtain ⟨hK1, hK2⟩ := slotKeep tail slots i hi hOwn22
-            exact pbFramed (D := fun x => x ≠ b.key i)
+            exact framed (D := fun x => x ≠ b.key i)
               ⟨fun _ a hn ha => by
                 simp only [ne_eq, Decidable.not_not] at hn
                 subst hn
@@ -227,46 +242,7 @@ theorem pb_fee_credit {kind : UInt8} {w : TypedWorld} {c : Chain} {metas : List 
         rcases hj53 with rfl | rfl
         · exact tokPres 5 (.inl rfl)
         · exact tokPres 3 (.inr rfl)
-
-theorem pb_commit_frames {kind : UInt8} {w : TypedWorld} {c : Chain} {metas : List TxAccMeta}
-    {signers : List Pubkey} {ix : ByteArray} {b : TxSlotBundle c metas signers ix w.progId 7}
-    {hCpi : VerifyCpiHandler} {u t : SvmState} {ds ex : List Nat}
-    (_hnd : ∀ i, b.nonDup i = true) (fee : PBFeeAccounting kind b hCpi u ds)
-    (tail : MemStackOr u t (DirtyData b ([0, 1, 2] ++ ex))) (_ex7 : ∀ j ∈ ex, j = 7) :
-    (∀ j (hj : j < metas.length), NdSlot c metas signers j hj → j < 3 ∨ j = 7 →
-      AccMemUnchanged b.sPre t (b.slotPtr j) 88) ∧
-    AbstractMarketSumsTransport.CreditFrame c (commitTx c metas signers t)
-      (fun k => ∃ j, ∃ hj : j < metas.length, j ∈ [0, 1, 2] ++ ex ++ ds ∧ (metas[j]'hj).key = k) := by
-  constructor
-  · intro j hj ndj small
-    have feeHdr : AccMemUnchanged b.sPre u (b.slotPtr j) 88 := fun _ hx =>
-      (mem_clean fee.foot hj ndj (fun hit => by
-        rcases fee.slots j hit with h | h
-        all_goals omega) (Or.inr rfl) (Nat.le_add_right _ _) hx).symm
-    exact feeHdr.trans fun _ hx =>
-      (mem_clean (ds1 := []) (tail.weaken fun _ => Or.inl ∘ Or.inl) hj ndj nofun
-        (Or.inr rfl) (Nat.le_add_right _ _) hx).symm
-  · have avoid : SlotsAvoid c metas signers
-        (fun k => ∃ j, ∃ hj : j < metas.length,
-          j ∈ [0, 1, 2] ++ ex ++ ds ∧ (metas[j]'hj).key = k)
-        (fun x => (DirtyData b ([0, 1, 2] ++ ex) x ∨ b.inDirtySlots ds x) ∨
-          x.toNat < ACC_MEM_LO.toNat) := by
-      intro j hj ndj clean x hx
-      exact slot_avoid b hj ndj
-        (fun hit => clean ⟨j, hj, List.mem_append_right _ hit, rfl⟩)
-        (inSlotHeaderOrData_sub_inSlotFull
-          (serializeTx_slot_info c metas signers ix w.progId b.hB hj ndj).2.1 hx)
-        (Or.inl fun hit => clean ⟨j, hj, List.mem_append_left _ hit, rfl⟩)
-    have frame := accountFrame_of_avoid (pid := w.progId) (s := b.sPreCpi hCpi) b.hB rfl
-      ((fee.foot.trans tail).weaken fun _ hit => hit.elim
-        (Or.imp_left (Or.imp_left fun ⟨j, hj, mem, ndj, span⟩ =>
-          ⟨j, hj, List.mem_append_left _ mem, ndj, span⟩)) (Or.inl ∘ Or.inl)) avoid
-    exact ⟨fun k a clean ha => by
-      obtain ⟨a', ha', owner, bytes, _⟩ := frame.present k a clean ha
-      exact ⟨a', ha', owner, bytes⟩, frame.absent⟩
-
-#print axioms pb_fee_credit
-end Percolator.Verify.TypedPoolBucketT2Fee
+end Percolator.Verify.AbstractPortfolioSumsT2
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedPoolBucketT2Fee."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractPortfolioSumsT2."

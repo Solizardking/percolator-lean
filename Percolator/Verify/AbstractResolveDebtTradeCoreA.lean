@@ -10,7 +10,7 @@ namespace Percolator.Verify.AbstractResolveDebtTradeCoreA
 open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedChainSums
 open LeanSVM.Verify.MathSpecs TypedTradeWire3 Percolator.Core.Kernels.Specs
 open Percolator.Core.Kernels hiding getClockSlot
-open TypedPoolBucketTradeRules AbstractOiLeRawBase AbstractOiLeRawKernels
+open AbstractPoolBucketTradeRules AbstractOiLeRawBase AbstractOiLeRawKernels
 open TypedResolveFrontedDebt TypedPnlSolvent
 open AbstractResolveDebtBase AbstractResolveDebtSettle AbstractExactCoreSpecSettleFrame AbstractResolveDebtKernels
 open AbstractResolveDebtLegOps AbstractResolveDebtLegRaw AbstractResolveDebtDmp
@@ -55,7 +55,7 @@ theorem postAdlRawAddU64_pos {qty oi r raw : UInt64} {s t : SvmState} (room : St
     0 < raw.toNat ∧ SymExec.SymFrame (fun _ => False) s t ∧ StackStep s t 8 := by
   have hHi := room.2
   have hLo := room.1
-  have hRule := TypedPoolBucketTradeRules.postAdl_rule hLo hHi h
+  have hRule := AbstractPoolBucketTradeRules.postAdl_rule hLo hHi h
   refine ⟨?_, hRule.1, hRule.2⟩
   unfold postAdlRawAddU64 at h
   svm_symexec +split h
@@ -76,7 +76,7 @@ theorem sideCapAndRedU64_bounds {oi rM rL qty red : UInt64} {s t : SvmState} (ro
     SymExec.SymFrame (fun _ => False) s t ∧ StackStep s t 16 := by
   have hHi := room.2
   have hLo := room.1
-  have hRule := TypedPoolBucketTradeRules.sideCap_rule hLo hHi h
+  have hRule := AbstractPoolBucketTradeRules.sideCap_rule hLo hHi h
   refine ⟨?_, ?_, ?_, hRule.1, hRule.2⟩
   all_goals
     unfold sideCapAndRedU64 at h

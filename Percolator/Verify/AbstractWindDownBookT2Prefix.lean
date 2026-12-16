@@ -13,7 +13,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum LeanSVM.Verify.MathSpecs 
   TypedChainComposition TypedChainSums TypedTradeWire1 TypedTradeWire2 TypedLiqPhases TypedKernelInvPfl
   Percolator.Core.Kernels Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps AbstractLiqMode1Base TypedLiqId
   TypedLiqEnv4 LeanSVM.Verify.AgaveAuto AbstractMarketSumsTransport AbstractMarketSumsT1 AbstractMarketSumsT2
-  TypedChainSums.Transport TypedPoolBucketT2Fee TypedPoolBucketT2 AbstractWindDownBookBase
+  TypedChainSums.Transport AbstractWindDownBookBase
   AbstractWindDownBookTransport AbstractWindDownBookKernels1 AbstractWindDownBookKernels2 AbstractWindDownBookKernels3
   AbstractWindDownBookT1Aux AbstractWindDownBookT2Fee AbstractWindDownBookTwoPfl
 

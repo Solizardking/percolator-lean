@@ -1,6 +1,6 @@
 import Percolator.Verify.AbstractWindDownBookTradeCore
 import Percolator.Verify.AbstractWindDownBookT2Commit0
-import Percolator.Verify.TypedPoolBucketT3
+import Percolator.Verify.AbstractPoolBucketTrace
 
 /-! Commit and helper lemmas for Op 11 (`trade`) preserving `MarketBookInv`. -/
 

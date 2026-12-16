@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractCoreTxWireT1
-import Percolator.Verify.TypedPoolBucketT2Fee
+import Percolator.Verify.AbstractPoolBucketTrace
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -16,7 +16,7 @@ open TypedChainComposition TypedChainSums TypedTradeWire1 TypedTradeWire2 TypedL
 open TypedKernelInvPfl Percolator.Core.Kernels Percolator.Core.Kernels.Specs AbstractLiqMode1Base
 open TypedLiqId TypedLiqEnv4 LeanSVM.Verify.SplTokenSpecs LeanSVM.Verify.AgaveAuto
 open AbstractMarketSumsTransport AbstractMarketSumsT1 AbstractMarketSumsT2
-open AbstractCoreTxWireBase TypedPoolBucketT2Fee
+open AbstractCoreTxWireBase
 
 variable {P : Market → Prop}
 

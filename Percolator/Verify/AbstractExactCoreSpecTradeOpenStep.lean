@@ -14,7 +14,7 @@ namespace Percolator.Verify.AbstractExactCoreSpecTradeOpenStep
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator
 open TypedChainComposition TypedTradeWire3 Percolator.Core.Kernels.Specs
 open Percolator.Core.Kernels hiding getClockSlot
-open TypedPoolBucketTradeRules AbstractExactCoreSpecTradeCloseStep
+open AbstractPoolBucketTradeRules AbstractExactCoreSpecTradeCloseStep
 open AbstractExactCoreSpecTradeOpenCalc AbstractExactCoreSpecTradeOpenFee
 
 /-- Witnesses of a mode-0 `tradeCore` run: the two leg slots, the ignored settle returns, and the

@@ -9,7 +9,7 @@ fixture `rgChain` (Issue #193).
 namespace Percolator.Verify.AbstractResolvedExitFixtureInv
 
 open LeanSVM.Verify LeanSVM.Verify.ChainLegSum Percolator Percolator.Core.Kernels.Specs
-open TypedChainComposition TypedChainSums TypedGenesisNonFlatBacking TypedPoolBucketBase
+open TypedChainComposition TypedChainSums TypedGenesisNonFlatBacking AbstractPoolBucketBase
 open AbstractWindDownComplete TypedOutageExit AbstractOiLeRawBase AbstractWindDownBookBase
 open AbstractWindDownBookTrace AbstractResolvedExitStep AbstractResolvedExitGame
 open AbstractResolvedExitFixture

@@ -3,7 +3,7 @@ import Percolator.Verify.AbstractWindDownBookT2FeeAux
 /-!
 # Fee-Stage Accounting for Op 12 (`liquidate`) `MarketBookInv` Preservation (Issue #146)
 
-Mirrors `TypedPoolBucketT2Fee` for `MarketBookInv`: proves `liqFeeBlock` preserves `nextMarketId`,
+Mirrors `AbstractCoreRelWireT2Fee` for `MarketBookInv`: proves `liqFeeBlock` preserves `nextMarketId`,
 `totalResidual`, `Market.read`, all leg book fields (and shrinks/preserves `lockedMm`), and
 keeps all token slots in `ds ⊆ {3, 5}` non-live / unchanged as markets or portfolios.
 -/

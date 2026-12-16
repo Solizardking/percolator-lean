@@ -145,7 +145,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Limits:** Direct token transfers can create surplus. The market-account sum excludes payout pots. Backing is an accounting guarantee, not a guarantee that every winner can be paid immediately.
 
-**Proofs:** [Vault backing](Percolator/Verify/TypedComposition.lean#L97) · [Portfolio sums](Percolator/Verify/TypedPortfolioSumsTrace.lean#L157) · [Combined sums (#100)](Percolator/Verify/AbstractMarketSumsTrace.lean#L100) · [Individual portfolio bound](Percolator/Verify/TypedChainSums.lean#L157).
+**Proofs:** [Vault backing](Percolator/Verify/TypedComposition.lean#L97) · [Portfolio sums](Percolator/Verify/AbstractPortfolioSumsTrace.lean#L142) · [Combined sums (#100)](Percolator/Verify/AbstractMarketSumsTrace.lean#L100) · [Individual portfolio bound](Percolator/Verify/TypedChainSums.lean#L157).
 
 ### 2. Who can trade or withdraw for me?
 

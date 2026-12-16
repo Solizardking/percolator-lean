@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractCoreRelWireT1
-import Percolator.Verify.TypedPortfolioSumsT2
+import Percolator.Verify.AbstractPortfolioSumsKernels
 import LeanSVM.Verify.Hygiene
 
 /-!

@@ -1,5 +1,7 @@
-import Percolator.Verify.TypedChainSums
-namespace Percolator.Verify.TypedPortfolioSumsT1
+import Percolator.Verify.AbstractPortfolioSumsKernels
+import LeanSVM.Verify.Hygiene
+/-! `PortfolioSums` over `claimResolved`, `refreshLeg` and `clearDeadLeg` (percolator-lean#78). -/
+namespace Percolator.Verify.AbstractPortfolioSumsT1
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum Percolator TypedChainComposition TypedChainSums
 open TypedChainSums.Transport TypedTradeWire1 AgaveAuto TxCommitFrame
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs LeanSVM.Verify.MathSpecs
@@ -251,8 +253,7 @@ theorem trade1_preserves_portfolioSums {o : LiveOp} {hCpi : VerifyCpiHandler}
     case claimResolved => exact claimResolved_credit bounds inv sums run u0 eq
     case refreshLeg => exact refreshLeg_credit bounds inv sums run u0 eq
     case clearDeadLeg => exact clearDeadLeg_credit bounds inv sums run u0 eq
-end Percolator.Verify.TypedPortfolioSumsT1
+end Percolator.Verify.AbstractPortfolioSumsT1
 open Lean Elab Command in
-local elab "#audit_namespace " ns:str : command => liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace ns.getString
-#audit_namespace "Percolator.Verify.TypedPortfolioSumsT1."
+#eval show CommandElabM Unit from liftTermElabM do
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractPortfolioSumsT1."

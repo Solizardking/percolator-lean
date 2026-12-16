@@ -45,7 +45,7 @@ theorem handoff_band (qf : QuadFrame d m pL pS) (hiL : iL.toNat < 8) (hiS : iS.t
   obtain ⟨_, _, hy, h⟩ := (bind_ok_iff ..).mp h
   injection hx.symm.trans hy with e1 e2
   subst e1 e2
-  obtain ⟨fx, st1⟩ := TypedPoolBucketTradeRules.sideCap_rule (Nat.le_trans (by decide) room.1) room.2 hx
+  obtain ⟨fx, st1⟩ := AbstractPoolBucketTradeRules.sideCap_rule (Nat.le_trans (by decide) room.1) room.2 hx
   have r1 := r.stackOnly qf hiL hiS (fx.to_memStackOr room.2)
   obtain ⟨s2, m2, st2, h⟩ := capCheck_skip (StackStep.room_after (need := 8) (room.mono (by omega)) st1) h
   have r2 := r1.stackOnly qf hiL hiS m2

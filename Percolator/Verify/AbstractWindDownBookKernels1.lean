@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractWindDownBookTransport3
-import Percolator.Verify.TypedPoolBucketKernels
+import Percolator.Verify.AbstractPoolBucketTrace
 import Percolator.Verify.AbstractWindDownDrainPnlMath
 
 /-!

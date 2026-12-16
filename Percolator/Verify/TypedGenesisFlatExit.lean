@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedPortfolioSumsTrace
+import Percolator.Verify.AbstractPortfolioSumsTrace
 import Percolator.Verify.TypedCoreOwnerScopedNi
 
 namespace Percolator.Verify.TypedGenesisFlatExit
@@ -133,7 +133,7 @@ theorem core_unconditional_flat_withdraw_from_genesis
         vlt'.splAmount = vlt.splAmount - amount ∧ dst'.splAmount = dst.splAmount + amount := by
   have scopeAll := vaultScoped_traceAppend scope1 scope
   have start := TypedGenesisReachable.genesis_initDex_establishes_fullInv w genesis step
-  have sums := (TypedPortfolioSumsTrace.programAgaveTrace_portfolioSums_from_genesis w genesis
+  have sums := (AbstractPortfolioSumsTrace.programAgaveTrace_portfolioSums_from_genesis w genesis
     step scopeAll).2
   obtain ⟨hcap, t, cOut, disp, commit, _, inv, frozen, rules, rest⟩ :=
     core_full_flat_withdraw_of_portfolioSums w scopeAll start.1 pflKey ownerKey destKey mintKey'

@@ -1,6 +1,5 @@
 import Percolator.Verify.AbstractCoreTxWireBase
-import Percolator.Verify.TypedPoolBucketTransport
-import Percolator.Verify.TypedPoolBucketTradeRules
+import Percolator.Verify.AbstractPoolBucketTrace
 import Percolator.Verify.TypedLiqPhases
 import Percolator.Verify.AbstractExactCoreSpecLiqResolve
 import LeanSVM.Verify.Hygiene

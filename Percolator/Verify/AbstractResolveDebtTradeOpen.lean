@@ -67,7 +67,7 @@ theorem mode0_debt {pid : Pubkey} {c : AccountDb} {mk : Pubkey} {d m pL pS args 
   have hSideS_h := settle_step_side_helper qf.swap hiS roomC (hS_S1 w.slotS hiS ▸ hActS2) r.settleS
   have hStS2 : (Market.read w.sD m).status = STATUS_ACTIVE :=
     hSideS_h.1.trans (hSideL_h.1.trans (hM_A2 ▸ hSt0))
-  have stSpr := (TypedPoolBucketTradeRules.spread_rule (Q := ⟨d, m, fun b => cond b pL pS⟩) (b := true) qf
+  have stSpr := (AbstractPoolBucketTradeRules.spread_rule (Q := ⟨d, m, fun b => cond b pL pS⟩) (b := true) qf
     (r.roomD.mono (by decide)).1 r.roomD.2 r.spread).1
   have hPresSpr := spread_pres qf (r.roomD.mono (by decide)) r.spread
   have dPre : TradeDebtStep pid c mk m pL pS s w.sE :=

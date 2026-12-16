@@ -15,7 +15,7 @@ namespace Percolator.Verify.AbstractWindDownStatusSimple
 
 open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedChainSums AbstractMarketSumsTransport Classical
   TypedSimpleSpecs TypedVaultSpecs AgaveAuto TxCommitFrame TypedSimpleWire TypedGenesisNonFlatBacking
-  TypedPoolBucketBase TypedPoolBucketTransport AbstractOiLeRawKernels AbstractWindDownStatusBase
+  AbstractPoolBucketBase AbstractOiLeRawKernels AbstractWindDownStatusBase
 
 variable {w : TypedWorld} {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey}
   {ix : ByteArray} {t : SvmState}

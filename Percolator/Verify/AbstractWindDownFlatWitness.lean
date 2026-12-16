@@ -13,7 +13,7 @@ namespace Percolator.Verify.AbstractWindDownFlatWitness
 
 open LeanSVM.Verify LeanSVM.Verify.ChainLegSum Percolator Percolator.Core.Kernels.Specs
   Percolator.Verify.TypedChainComposition Percolator.Verify.TypedChainSums Percolator.Verify.TypedGenesisNonFlatBacking
-  Percolator.Verify.TypedPoolBucketBase Percolator.Verify.AbstractWindDownAndLiveness
+  Percolator.Verify.AbstractPoolBucketBase Percolator.Verify.AbstractWindDownAndLiveness
   Percolator.Verify.AbstractWindDownTrace Percolator.Verify.TypedOutageExit Percolator.Verify.AbstractWindDownComplete
   Percolator.Verify.AbstractWindDownMulti Percolator.Verify.TypedGeneralLiveness
   Percolator.Verify.AbstractWindDownLosingLeg Percolator.Verify.AbstractWindDownLosingComplete

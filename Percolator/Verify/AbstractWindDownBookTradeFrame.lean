@@ -1,10 +1,10 @@
-import Percolator.Verify.TypedPoolBucketTradeRules
+import Percolator.Verify.AbstractPoolBucketTrace
 
 /-! `QuadWall` memory-frame proof for `tradeCore` across all modes 0-3 (for `tradeNettedCore` composition). -/
 
 namespace Percolator.Verify.AbstractWindDownBookTradeFrame
 
-open LeanSVM LeanSVM.Verify Percolator LeanSVM.Verify.MathSpecs TypedTradeWire3 TypedPoolBucketTradeRules
+open LeanSVM LeanSVM.Verify Percolator LeanSVM.Verify.MathSpecs TypedTradeWire3 AbstractPoolBucketTradeRules
   Percolator.Core.Kernels.Specs
 open Percolator.Core.Kernels hiding getClockSlot
 open TypedKernelInvPfl (closeCap_frame)

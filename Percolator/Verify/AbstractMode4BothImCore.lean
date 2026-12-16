@@ -1,7 +1,7 @@
 import Percolator.Verify.AbstractOpenStepHandoff
 import Percolator.Verify.AbstractOpenStepCapital
 import Percolator.Verify.AbstractOpenStepNet
-import Percolator.Verify.TypedPoolBucketTradeRules
+import Percolator.Verify.AbstractPoolBucketTrace
 
 /-! Core `tradeCore` IM, `LegNonIncreasing`, `CoreQ`/`NiQ` rules, and `tradeCore_mode0_im`. -/
 set_option autoImplicit false
@@ -10,7 +10,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Math Percolator Per
 open TypedKernelInvPfl TypedTradeWire3 TypedOpenEquityKernels TypedOpenSettleEquity AbstractOpenStepCapital
 open AbstractOpenStepFields AbstractOpenStepFrames
 open AbstractOpenStepHandoff AbstractOpenStepNet
-open Percolator.Verify.TypedPoolBucketTradeRules (postAdl_rule oracle_rule step_clock)
+open Percolator.Verify.AbstractPoolBucketTradeRules (postAdl_rule oracle_rule step_clock)
 
 /-- Every open (`active ≠ 0`, `side ≠ SIDE_FLAT`) leg in `post` on `p` was open on the same side
     in `pre` with `rawBasis` at most `pre`'s. -/

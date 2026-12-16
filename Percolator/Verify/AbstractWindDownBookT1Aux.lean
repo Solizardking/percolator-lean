@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractWindDownBookKernels3
-import Percolator.Verify.TypedPoolBucketT1
+import Percolator.Verify.AbstractPoolBucketTrace
 
 /-!
 # Shared `DMPCtx` Book-Preservation Lifter (`DmpBookStep`) (Issue #146)

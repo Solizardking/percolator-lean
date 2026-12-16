@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractWindDownBookTransport
-import Percolator.Verify.TypedPoolBucketTransport
+import Percolator.Verify.AbstractPoolBucketTrace
 
 /-! All 7 vault handlers and `initDex` preserve `MarketBookInv` and monotonic `nextMarketId`. -/
 
