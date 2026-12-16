@@ -15,7 +15,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.TypedTradeWire3 (QuadFrame)
 open Percolator.Verify.TypedKernelInvPfl (subU64At_sp)
-open Percolator.Verify.TypedOp23LpGrowModel (hoUpdateEwmaM)
+open Percolator.Verify.AbstractOp23LpGrowModel (hoUpdateEwmaM)
 open Percolator.Verify.AbstractExactCoreSpecTradeLeg Percolator.Verify.AbstractExactCoreSpecTradeState
 open Percolator.Verify.AbstractExactCoreSpecTradeModel Percolator.Verify.AbstractExactCoreSpecTradePrims
 
@@ -71,7 +71,7 @@ theorem creditTradeFee_ctx (f : Frame d m p lp) (c : Ctx s0 s d m p lp D M H L) 
 theorem premium_ctx (f : Frame d m p lp) (c : Ctx s0 s d m p lp D M H L) {qty px markP oiRef : UInt64}
     (h : updatePremiumEwma m qty px markP oiRef s = .ok () t) :
     Ctx s0 t d m p lp D (hoUpdateEwmaM M qty px markP oiRef) H L ∧ t.stackSp = s.stackSp := by
-  obtain ⟨t', run, hsp, c'⟩ := TypedOp23LpGrowPrims.updatePremiumEwma_exists f c qty px markP oiRef
+  obtain ⟨t', run, hsp, c'⟩ := AbstractOp23LpGrowPrims.updatePremiumEwma_exists f c qty px markP oiRef
   injection run.symm.trans h with _ e
   subst e
   exact ⟨c', hsp⟩

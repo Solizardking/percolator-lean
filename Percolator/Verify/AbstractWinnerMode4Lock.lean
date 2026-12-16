@@ -17,7 +17,7 @@ open Percolator.Verify.TypedGeneralLiveness (SyncFits)
 open Percolator.Verify.TypedLiqForwardHelpers (LiveMarketFacts SuppliedLiveLeg)
 open Percolator.Verify.AbstractLiqMode1ExistsB (Below)
 open Percolator.Verify.TypedTradeWire3 (QuadWall)
-open Percolator.Verify.TypedMatcherBatchLoop Percolator.Verify.TypedOp23LpGrowWitnessCommon
+open Percolator.Verify.TypedMatcherBatchLoop Percolator.Verify.AbstractOp23LpGrowWitnessCommon
 open Percolator.Verify.AbstractWinnerFrontedFixture Percolator.Verify.AbstractWinnerMode4Fixture
 
 /-- Static environment bytes outside `QuadWall` and above `gArgsBufV`, preserved across `mode = 4`. -/

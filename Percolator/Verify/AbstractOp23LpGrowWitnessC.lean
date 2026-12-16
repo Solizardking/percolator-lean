@@ -1,0 +1,218 @@
+import Percolator.Verify.AbstractOp23LpGrowWitnessC1
+
+/-!
+**Issue #157 Concrete Kernel-Verified Witness C (Case C — Genuinely Linked 2-Transaction
+Compiled LP Flip Short → Long, REAL `OracleAmmMatcher.entrypoint` on BOTH Tx 1 and Tx 2)**:
+Instantiates `dispatch_oracleAmm_twoStep_lpFlip_exists` on `gStateCaseC1 → sMid → gStateCaseC2Canon → s2`:
+- **Tx 1 (`mode = 1`, `takerIsLong = 1`, `maxQty = 200_000`)**: REAL `OracleAmmMatcher.entrypoint`
+  quotes `(px1 = 999_000, fq1 = 200_000)`, and `Core.dispatch` closes LP Short `250_000` to flat
+  (`active = 0`) on `sMid` and reduces Taker Long `500_000 → 250_000`.
+- **Inter-tx link (`SameAccounts sMid gStateCaseC2Canon`)**: all protocol accounts (`Dex`,
+  `Market 1`, `Taker`, `LP`, and all 16 leg slots) of `gStateCaseC2Canon` are proved equal to `sMid`.
+- **Tx 2 (`mode = 4`, `takerIsLong = 0`, `maxQty = 200_000`)**: REAL `OracleAmmMatcher.entrypoint`
+  quotes `(px2 = 996_900, fq2 = 200_000)` (`fq1 + fq2 = 400_000`), and `Core.dispatch` closes Taker's
+  remaining Long (`active = 0`) and opens LP's flipped Long (`active = 1`, `side = SIDE_LONG ≠ SIDE_SHORT`,
+  `rawBasis = 250_000`), preserving Taker's Market 2 sibling leg untouched across `s0 → sMid → s2`.
+-/
+
+set_option autoImplicit false
+
+namespace Percolator.Verify.AbstractOp23LpGrowWitnessC
+
+open LeanSVM LeanSVM.Verify Percolator.Core.Kernels Percolator.OracleAmmMatcher
+open Percolator.Verify.TypedMatcherBatchLoop Percolator.Verify.AbstractOp23SettledMath
+open Percolator.Verify.TypedAdlReduceMath Percolator.Verify.AbstractOp23SettledHyps
+open Percolator.Verify.AbstractOp23LpGrowDispatch Percolator.Verify.AbstractOp23LpGrowTwoTxLink
+open Percolator.Verify.AbstractOp23LpGrowTwoTxFlip
+open Percolator.Verify.AbstractOp23LpGrowWitnessFixture Percolator.Verify.AbstractOp23LpGrowWitnessCommon
+open Percolator.Verify.AbstractOp23LpGrowWitnessLock Percolator.Verify.AbstractOp23LpGrowWitnessStep
+open Percolator.Verify.AbstractOp23LpGrowWitnessAmm Percolator.Verify.AbstractOp23LpGrowWitnessCSteps
+open Percolator.Verify.AbstractOp23LpGrowWitnessC2 Percolator.Verify.AbstractOp23LpGrowWitnessC1
+
+/-- **Issue #157 Concrete Kernel-Verified Witness C (Case C — Genuinely Linked 2-Tx Compiled LP Flip
+    Short → Long, REAL `OracleAmmMatcher.entrypoint` on BOTH Tx 1 & Tx 2, `s0 → sMid → s2`)**. -/
+theorem witness_caseC_lpFlip_twoTx_oracleAmm :
+    ∃ sMid s2 : SvmState,
+      OracleAmmMatcher.entrypoint ACC_MEM_LO (gAmmState0Of gStateCaseC1) = (0, gAmmState1Of gStateCaseC1) ∧
+      Core.dispatch ACC_MEM_LO gStateCaseC1 = .ok () sMid ∧
+      Core.entrypoint ACC_MEM_LO gStateCaseC1 = (0, sMid) ∧
+      (PortfolioHeader.read sMid gTakerDataV).capital = 515799 ∧
+      (Leg.read sMid (legPtrAt gTakerDataV 0)).rawBasis = 250000 ∧
+      (PortfolioHeader.read sMid gLpDataV).capital = 10012700 ∧
+      (PortfolioHeader.read sMid gLpDataV).totalLockedMm = 0 ∧
+      (Leg.read sMid (legPtrAt gLpDataV 0)).active = 0 ∧
+      SameAccounts sMid gStateCaseC2Canon gDDataV gMkt1DataV gTakerDataV gLpDataV gMcDataV ∧
+      OracleAmmMatcher.entrypoint ACC_MEM_LO (gAmmState0Of gStateCaseC2Canon) = (0, gAmmState1Of gStateCaseC2Canon) ∧
+      Core.dispatch ACC_MEM_LO gStateCaseC2Canon = .ok () s2 ∧
+      Core.entrypoint ACC_MEM_LO gStateCaseC2Canon = (0, s2) ∧
+      (200000 : UInt64).toNat + (200000 : UInt64).toNat = (400000 : UInt64).toNat ∧
+      (PortfolioHeader.read s2 gTakerDataV).capital = 525180 ∧
+      (PortfolioHeader.read s2 gTakerDataV).totalLockedMm = 5000 ∧
+      (Leg.read s2 (legPtrAt gTakerDataV 0)).active = 0 ∧
+      Leg.read s2 (legPtrAt gTakerDataV 1) = Leg.read gStateCaseC1 (legPtrAt gTakerDataV 1) ∧
+      (PortfolioHeader.read s2 gLpDataV).capital = 10003319 ∧
+      (PortfolioHeader.read s2 gLpDataV).totalLockedMm = 10001 ∧
+      (Leg.read s2 (legPtrAt gLpDataV 0)).active = 1 ∧
+      (Leg.read s2 (legPtrAt gLpDataV 0)).side = SIDE_LONG ∧
+      (Leg.read s2 (legPtrAt gLpDataV 0)).rawBasis = 250000 := by
+  have B1 := gExtractPrefix gC1_prefix rfl (by decide) (by decide)
+    (by
+      unfold offerLimitOk
+      decide)
+  let sK1 := gStateCoreOf gStateCaseC1 gC1Offer 999000 200000
+  have hMk1 : readPubkey sK1 gMkt1KeyV = gMktKey := B1.env.2.2.2.2.2.2.2.1
+  have hSpLe1 : sK1.stackSp.toNat ≤ gArgsBufV.toNat := B1.spK.symm ▸ Nat.le_refl _
+  let H1 : SettledMultiHyps 752 1 gDDataV gMkt1DataV gTakerDataV gLpDataV gArgsBufV sK1 :=
+    { D := gD0Val, M := gC1M0, HL := gC1HT, HS := gC1HL, LL := gC1LT, LS := gC1LL
+      slotL := 0, slotS := 0, mktKey := gMkt1KeyV, qty := 200000, execPrice := 999000
+      freshCtx := gFreshCtxV, allowWide := 0, hiL := by decide, hiS := by decide
+      room := ⟨B1.spK.symm ▸ by decide, B1.spK.symm ▸ by decide⟩
+      align := B1.spK.symm ▸ by decide
+      modeRead := fun _ => gC1_modeRead
+      argsRead := B1.args
+      cL := ⟨B1.reads.1, B1.reads.2.1, B1.reads.2.2.1, B1.reads.2.2.2.2.1, MemStackOr.refl _ _⟩
+      cS := ⟨B1.reads.1, B1.reads.2.1, B1.reads.2.2.2.1, B1.reads.2.2.2.2.2.2.2, MemStackOr.refl _ _⟩
+      statusOk := Or.inl rfl
+      findL := gFindLeg0 B1.reads.2.2.2.2.1 rfl rfl
+      findS := gFindLeg0 B1.reads.2.2.2.2.2.2.2 rfl rfl
+      mktKeyL := hMk1.symm ▸ rfl, mktKeyS := hMk1.symm ▸ rfl
+      mktKeyValid := sv_of_lt (by decide)
+      mktKeyNotStack := fun x hx => Nat.le_trans (by decide) hx.1
+      actL := by decide, actS := by decide, sideL := rfl, sideS := rfl
+      oiLPos := by decide, oiSPos := by decide, adlL := by decide, adlS := by decide
+      mktL := by decide, mktS := by decide, qtyPos := by decide
+      leL := by decide, leS := by decide, remPosL := fun _ => by decide
+      remPosS := fun h => absurd h (by decide)
+      cntL := fun h => absurd h (by decide), cntS := fun _ => by decide
+      settleL := by decide, settleS := by decide
+      fullMmL := fun h => absurd h (by decide), fullImL := fun h => absurd h (by decide)
+      fullMmS := fun _ => B1.slotK.symm ▸ by decide, fullImS := fun _ => B1.slotK.symm ▸ by decide
+      fitsRedL := B1.slotK.symm ▸ by decide, fitsRedS := B1.slotK.symm ▸ by decide
+      clampOk := fun _ _ _ => by decide, sprBound := by decide
+      payS := fun _ h => absurd h (by decide), recvL := fun _ h => absurd h (by decide)
+      payL := fun _ _ => B1.slotK.symm ▸ by decide, recvS := fun _ _ => B1.slotK.symm ▸ by decide
+      freshNz := fun _ _ => by decide
+      multiGateL := fun _ _ t hBel hH hL hM hOth => by
+        rw [B1.slotK] at hH hL ⊢
+        refine ⟨by decide, by decide, gLocked_taker_01 (gStaticEnv_pres B1.env hSpLe1 (fun _ h => h) hBel)
+          (Nat.le_trans hBel.2 hSpLe1) hH hL
+          ((hOth 1 (by decide) (by decide)).trans B1.reads.2.2.2.2.2.1) hM
+          (fun j hj h0 h1 => (congrArg Leg.active (hOth j hj h0)).trans (B1.inTk j hj h0 h1))
+          (by
+            unfold gMkt1LiveProp
+            decide) (by decide)⟩
+      multiGateS := fun _ h => absurd h (by decide) }
+  let hTail1 := gBuildSettledTail B1 rfl rfl rfl rfl rfl rfl
+  have hSpan1 : SpanValid (gFrontOf gStateCaseC1).mcData AmmOff.size :=
+    B1.fEq.2.2.2.1.symm ▸ sv_of_lt (by decide)
+  obtain ⟨n1, acc1, ix1, pid1, hParse1, hLen1, hOp1⟩ := B1.parse
+  have hQ1 : 0 < (999000 : UInt64).toNat ∧ (999000 : UInt64).toNat ≤ MAX_PRICE.toNat ∧
+      0 < (200000 : UInt64).toNat ∧ (200000 : UInt64).toNat ≤ gC1Offer.maxQty.toNat ∧
+      offerLimitOk 999000 gC1Offer.limitPrice 1 1 := ⟨by decide, by decide, by decide, by decide, by
+    unfold offerLimitOk
+    decide⟩
+  have hSl1 : hTail1.sCore.slot = 100 := B1.slotK
+  obtain ⟨_, hr1, hr2, hr3, hr4, hr5, hHdr1⟩ := gC1_amm
+  obtain ⟨Hc, hDisj1, hFull, hPnl0, hcQ, hcP, hcD, hcM, hcHL, hcHS, hcLL, hcLS, hcSL, hcSS⟩ :
+      ∃ Hc : SettledMultiHyps 752 1 (gFrontOf gStateCaseC1).dData gMkt1DataV
+        (offerLongPfl (gFrontOf gStateCaseC1).takerData (gFrontOf gStateCaseC1).lpData 1 1)
+        (offerShortPfl (gFrontOf gStateCaseC1).takerData (gFrontOf gStateCaseC1).lpData 1 1) gArgsBufV sK1,
+        (∀ x, inSpan (gFrontOf gStateCaseC1).mcData AmmOff.size x →
+          ¬ TypedTradeWire3.QuadWall (gFrontOf gStateCaseC1).dData gMkt1DataV
+            (offerLongPfl (gFrontOf gStateCaseC1).takerData (gFrontOf gStateCaseC1).lpData 1 1)
+            (offerShortPfl (gFrontOf gStateCaseC1).takerData (gFrontOf gStateCaseC1).lpData 1 1) x) ∧
+        Hc.LS.rawBasis = sideRedVal Hc.M.oiShort Hc.M.rawBasisShort Hc.LS.rawBasis Hc.qty ∧
+        (settleFullL (settleFullM Hc.M Hc.HL Hc.LL) Hc.HS Hc.LS sK1.slot).posPnl = 0 ∧
+        Hc.qty = 200000 ∧ Hc.execPrice = 999000 ∧ Hc.D = gD0Val ∧ Hc.M = gC1M0 ∧ Hc.HL = gC1HT ∧
+        Hc.HS = gC1HL ∧ Hc.LL = gC1LT ∧ Hc.LS = gC1LL ∧ Hc.slotL = 0 ∧ Hc.slotS = 0 := by
+    rw [B1.fEq.1, B1.fEq.2.1, B1.fEq.2.2.1, B1.fEq.2.2.2.1]
+    exact ⟨H1, gC1_mcDisj,
+      show gC1LL.rawBasis = sideRedVal gC1M0.oiShort gC1M0.rawBasisShort gC1LL.rawBasis 200000 by decide,
+      B1.slotK.symm ▸ show (settleFullL (settleFullM gC1M0 gC1HT gC1LT) gC1HL gC1LL 100).posPnl = 0 by decide,
+      rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+  -- Prove `SameAccounts` from Tx 1's deterministic `Core.dispatch` post-state (including live `mcData`).
+  have hSameLink : ∀ sMid, Core.dispatch ACC_MEM_LO gStateCaseC1 = .ok () sMid →
+      SameAccounts sMid gStateCaseC2Canon (gFrontOf gStateCaseC1).dData gMkt1DataV
+        (gFrontOf gStateCaseC1).takerData (gFrontOf gStateCaseC1).lpData (gFrontOf gStateCaseC1).mcData := by
+    intro sMid hD1
+    obtain ⟨sMid', _, _, _, hDm, _, _, hOu, hTk, hLp, hMc⟩ :=
+      dispatch_oracleAmm_reducing_mode1_entry_exists B1.front (gAmmEntry_ok gC1_amm) B1.cpi
+        ⟨hr1, hr2, hr3, hr4, hr5⟩ hHdr1 hTail1 hSpan1 hDisj1 rfl rfl rfl hQ1 Hc hParse1 hLen1 hOp1
+    have hEq := hD1.symm.trans hDm
+    injection hEq with _ hSm
+    subst hSm
+    rw [hcQ, hcP, hcD, hcM, hcHL, hcHS, hcLL, hcLS, hcSL, hcSS, B1.fEq.1, B1.fEq.2.1, B1.fEq.2.2.1, hSl1] at hOu
+    rw [hcSL, B1.fEq.2.1, B1.fEq.2.2.1] at hTk
+    rw [hcSS, B1.fEq.2.1, B1.fEq.2.2.1] at hLp
+    rw [B1.fEq.2.2.2.1] at hMc
+    rw [B1.fEq.1, B1.fEq.2.1, B1.fEq.2.2.1, B1.fEq.2.2.2.1]
+    have hAc := gC2Canon_accounts
+    have hPt := gC2_eq_postTrade
+    refine ⟨(hAc.1.trans hPt.1).trans hOu.1.symm, (hAc.2.1.trans hPt.2.1).trans hOu.2.1.symm,
+      (hAc.2.2.1.trans hPt.2.2.1).trans hOu.2.2.1.symm,
+      (hAc.2.2.2.1.trans hPt.2.2.2.1).trans hOu.2.2.2.1.symm, fun j hj => ⟨?_, ?_⟩,
+      fun o ho => (gC2Canon_mcMem o ho).trans (hMc o ho).symm⟩
+    · by_cases h0 : j = 0
+      · subst h0
+        exact (hAc.2.2.2.2.1.trans hPt.2.2.2.2.1).trans hOu.2.2.2.2.1.symm
+      · by_cases h1 : j = 1
+        · subst h1
+          exact (hAc.2.2.2.2.2.1.trans B1.reads.2.2.2.2.2.1.symm).trans (hTk 1 hj h0).symm
+        · exact ((hAc.2.2.2.2.2.2.2.1 j hj h0 h1).trans
+            (tail_zero_c1 (f := fun j => Leg.read sK1 (legPtrAt gTakerDataV j)) gC1_zeroTk j hj h0 h1).symm).trans
+            (hTk j hj h0).symm
+    · by_cases h0 : j = 0
+      · subst h0
+        exact (hAc.2.2.2.2.2.2.1.trans hPt.2.2.2.2.2).trans hOu.2.2.2.2.2.1.symm
+      · have hZeroLp : Leg.read sK1 (legPtrAt gLpDataV j) = zeroLeg :=
+          if h1 : j = 1 then h1 ▸ gC1_zeroLp.1
+          else tail_zero_c1 (f := fun j => Leg.read sK1 (legPtrAt gLpDataV j)) gC1_zeroLp.2 j hj h0 h1
+        exact ((hAc.2.2.2.2.2.2.2.2 j hj h0).trans hZeroLp.symm).trans (hLp j hj h0).symm
+  obtain ⟨tail2, H2, hfD2, hfT2, hfL2, hfM2, hM2Id, hQ2Eq, hSlSell2, hSlBuy2, hH2D, hCore2Tk, _, hFr2, hMar2,
+    hAmm2, hCpi2, hRet2, hHdr2, hSpan2, hSide2, hMkt2, hQ2, hPar2⟩ := gC2_tx2_package
+  obtain ⟨sMid, s2, _, hE1, hD1, hEnt1, hOut1, hMidAct, _, hSame, hD2, hEnt2, _, _, _, hSib⟩ :=
+    dispatch_oracleAmm_twoStep_lpFlip_exists (ammCtx1 := gAmmCtxV) (ammLp1 := gAmmLpV)
+      (ammReq1 := gAmmReqV) (ammInput2 := ACC_MEM_LO) (ammCtx2 := gAmmCtxV) (ammLp2 := gAmmLpV)
+      (ammReq2 := gAmmReqV) (input2 := ACC_MEM_LO) B1.front
+      (gAmmState0Of_marshaled (by decide +kernel)) (gAmmEntry_ok gC1_amm) B1.cpi
+      ⟨hr1, hr2, hr3, hr4, hr5⟩ hHdr1 hTail1 hSpan1 hDisj1 rfl rfl rfl hQ1 Hc hFull hPnl0 hParse1 hLen1 hOp1
+      (fun _ => gStateCaseC2Canon) hSameLink
+      (fun _ _ _ _ _ _ => ⟨gStateMOf gStateCaseC2Canon, gStateCOf gStateCaseC2Canon,
+        gAmmState0Of gStateCaseC2Canon, gAmmState1Of gStateCaseC2Canon, gFrontOf gStateCaseC2Canon,
+        tail2, H2, hfD2.trans B1.fEq.1.symm, hfT2.trans B1.fEq.2.1.symm, hfL2.trans B1.fEq.2.2.1.symm,
+        hfM2.trans B1.fEq.2.2.2.1.symm, hM2Id.trans (congrArg Market.marketId hcM).symm, hSlSell2.trans hcSL.symm,
+        B1.fEq.2.1.symm ▸ hCore2Tk, hFr2, hMar2, hAmm2, hCpi2, hRet2, hHdr2, hSpan2, hSide2, hMkt2, hQ2, hPar2⟩)
+  -- Extract exact `s2` fields from Tx 2's deterministic `Core.dispatch` outcome.
+  obtain ⟨n2, acc2, ix2, pid2, hParse2, hLen2, hOp2⟩ := hPar2
+  obtain ⟨s2', _, _, _, hD2', _, _, hOut2, _, _⟩ :=
+    dispatch_oracleAmm_lpGrow_mode4_entry_exists hFr2 hAmm2 hCpi2 hRet2 hHdr2 tail2
+      hSpan2 hSide2 hMkt2 hQ2 H2 hParse2 hLen2 hOp2
+  have hS2Eq := hD2.symm.trans hD2'
+  injection hS2Eq with _ hS2
+  subst hS2
+  rw [hcQ, hcP, hcD, hcM, hcHL, hcHS, hcLL, hcLS, hcSL, hcSS, B1.fEq.1, B1.fEq.2.1, B1.fEq.2.2.1, hSl1]
+    at hOut1
+  rw [hcSS, B1.fEq.2.2.1] at hMidAct
+  rw [B1.fEq.1, B1.fEq.2.1, B1.fEq.2.2.1, B1.fEq.2.2.2.1] at hSame
+  rw [hcSL, B1.fEq.2.1] at hSib
+  obtain ⟨hM2, hHS2, hHB2, hLS2, hLB2, hK2, hPx2, hSlot2, hMk2⟩ := hH2D
+  obtain ⟨_, _, hHT2, hHL2, hLT2, hLL2, _⟩ := hOut2
+  rw [hK2, hMk2, hQ2Eq, hPx2, hSlot2, hM2, hHS2, hHB2, hLS2, hLB2, hfT2] at hHT2
+  rw [hK2, hMk2, hQ2Eq, hPx2, hSlot2, hM2, hHS2, hHB2, hLS2, hLB2, hfL2] at hHL2
+  rw [hK2, hMk2, hQ2Eq, hSlot2, hM2, hHS2, hHB2, hLS2, hLB2, hSlSell2, hfT2] at hLT2
+  rw [hK2, hMk2, hQ2Eq, hPx2, hSlot2, hM2, hHS2, hHB2, hLS2, hLB2, hSlBuy2, hfL2] at hLL2
+  exact ⟨sMid, s2, hE1, hD1, hEnt1, (congrArg PortfolioHeader.capital hOut1.2.2.1).trans (by decide),
+    (congrArg Leg.rawBasis hOut1.2.2.2.2.1).trans (by decide),
+    (congrArg PortfolioHeader.capital hOut1.2.2.2.1).trans (by decide),
+    (congrArg PortfolioHeader.totalLockedMm hOut1.2.2.2.1).trans (by decide), hMidAct, hSame, hAmm2, hD2, hEnt2,
+    by decide, (congrArg PortfolioHeader.capital hHT2).trans (by decide),
+    (congrArg PortfolioHeader.totalLockedMm hHT2).trans (by decide), (congrArg Leg.active hLT2).trans (by decide),
+    (hSib 1 (by decide) (by decide)).trans (B1.reads.2.2.2.2.2.1.trans B1.reads.2.2.2.2.2.2.1.symm),
+    (congrArg PortfolioHeader.capital hHL2).trans (by decide),
+    (congrArg PortfolioHeader.totalLockedMm hHL2).trans (by decide), (congrArg Leg.active hLL2).trans (by decide),
+    (congrArg Leg.side hLL2).trans (by decide), (congrArg Leg.rawBasis hLL2).trans (by decide)⟩
+
+end Percolator.Verify.AbstractOp23LpGrowWitnessC
+
+#print axioms Percolator.Verify.AbstractOp23LpGrowWitnessC.witness_caseC_lpFlip_twoTx_oracleAmm
+#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractOp23LpGrowWitnessC."

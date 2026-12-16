@@ -30,7 +30,7 @@ private theorem findLeg_rule {β : Type} {mid : UInt64} {f : UInt64 → SolanaM 
 theorem open_fields (T : TradeState) (qty px cur : UInt64) :
     MarketInsBufEq T.mkt (openModel T qty px cur).mkt := by
   grind [MarketInsBufEq, openModel, creditS, creditL, creditedMkt, openMkt, openPaid, feeBoth, feeCredited,
-    TypedOp23LpGrowModel.hoUpdateEwmaM, spreadModel_frame]
+    AbstractOp23LpGrowModel.hoUpdateEwmaM, spreadModel_frame]
 theorem close_fields (T : TradeState) (qty px cur redL redS : UInt64) :
     MarketInsBufEq T.mkt (freeS (freeL (closeModel T qty px cur redL redS))).mkt := by
   grind [MarketInsBufEq, freeS, freeL, closeModel, bilatModel, debitL, debitS, debitedMkt, baseRedMktAdl,
@@ -38,7 +38,7 @@ theorem close_fields (T : TradeState) (qty px cur redL redS : UInt64) :
 theorem handoff_fields (T : TradeState) (mode : UInt8) (qty px cur oi x : UInt64) :
     MarketInsBufEq T.mkt (freeL (handoffModel T mode qty px cur oi x)).mkt := by
   grind [MarketInsBufEq, freeL, handoffModel, creditS, creditedMkt, handoffFeed, feeBuyer, handoffPaid, feeCredited,
-    TypedOp23LpGrowModel.hoUpdateEwmaM, spreadModel_frame, debitL, debitedMkt, TradeState.swap]
+    AbstractOp23LpGrowModel.hoUpdateEwmaM, spreadModel_frame, debitL, debitedMkt, TradeState.swap]
 private theorem settle2_md (qf : QuadFrame d m pL pS) {iL iS cur : UInt64} {u v w : SvmState} (hiL : iL.toNat < 8)
     (hiS : iS.toNat < 8) (room : MathSpecs.StackRoom u 112)
     (a : ∃ x, settleAndRefreshLeg d m pL iL cur false u = .ok x v)

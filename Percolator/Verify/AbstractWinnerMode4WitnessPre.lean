@@ -1,7 +1,7 @@
 import Percolator.Verify.AbstractWinnerFastCpiData
 import Percolator.Verify.AbstractWinnerMode4Lock
 import Percolator.Verify.AbstractWinnerFrontedWitnessBase
-import Percolator.Verify.TypedOp23LpGrowWitnessStep
+import Percolator.Verify.AbstractOp23LpGrowWitnessStep
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -22,9 +22,9 @@ open Percolator.Verify.AbstractReduceOnlyMatcherFront Percolator.Verify.Abstract
 open Percolator.Verify.TypedMatcherBatchLoop (offerLimitOk)
 open Percolator.Verify.TypedTradeWire3 (QuadFrame)
 open Percolator.Verify.AbstractVaultLpOracleAmmFront
-open Percolator.Verify.TypedOp23LpGrowModel Percolator.Verify.TypedOp23LpGrowHyps
-open Percolator.Verify.TypedOp23LpGrowPreHyps Percolator.Verify.TypedOp23LpGrowMatcher
-open Percolator.Verify.TypedOp23LpGrowWitnessCommon Percolator.Verify.TypedOp23LpGrowWitnessStep
+open Percolator.Verify.AbstractOp23LpGrowModel Percolator.Verify.AbstractOp23LpGrowHyps
+open Percolator.Verify.AbstractOp23LpGrowPreHyps Percolator.Verify.AbstractOp23LpGrowMatcher
+open Percolator.Verify.AbstractOp23LpGrowWitnessCommon Percolator.Verify.AbstractOp23LpGrowWitnessStep
 open Percolator.Verify.AbstractWinnerFrontedSetup Percolator.Verify.AbstractWinnerFrontedFixture
 open Percolator.Verify.AbstractWinnerFrontedWitnessBase
 open Percolator.Verify.AbstractWinnerFastCpiBase Percolator.Verify.AbstractWinnerFastCpi

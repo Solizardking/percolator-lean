@@ -609,9 +609,9 @@ import Percolator.Verify.AbstractExactCompanionSpecGov
 import Percolator.Verify.AbstractExactCompanionSpecInc
 import Percolator.Verify.AbstractVaultLpAtomicRefinement
 import Percolator.Verify.AbstractVaultQueueLiveWitness
-import Percolator.Verify.TypedOp23LpGrowDispatch
-import Percolator.Verify.TypedOp23LpGrowFlipDispatch
-import Percolator.Verify.TypedOp23LpGrowWitness
+import Percolator.Verify.AbstractOp23LpGrowDispatch
+import Percolator.Verify.AbstractOp23LpGrowFlipDispatch
+import Percolator.Verify.AbstractOp23LpGrowWitness
 
 import Percolator.Verify.AbstractWindDownFlatWitness
 

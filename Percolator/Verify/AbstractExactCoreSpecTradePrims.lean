@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractExactCoreSpecTradeModel
-import Percolator.Verify.TypedOp23LpGrowPrims
+import Percolator.Verify.AbstractOp23LpGrowPrims
 
 /-!
 # Exact record-level specs for the shared `Trade` primitives

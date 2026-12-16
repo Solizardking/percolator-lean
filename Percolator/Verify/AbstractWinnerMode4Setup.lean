@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractWinnerDeferredSuffix
-import Percolator.Verify.TypedOp23LpGrowTwoTxLink
+import Percolator.Verify.AbstractOp23LpGrowTwoTxLink
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -18,9 +18,9 @@ open Percolator Percolator.OracleAmmMatcher Percolator.Core Percolator.Core.Kern
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedMatcherBatchLoop Percolator.Verify.AbstractReduceOnlyCoreHelpers
 open Percolator.Verify.AbstractReduceOnlyMatcherFront Percolator.Verify.AbstractReduceOnlySeq
-open Percolator.Verify.AbstractOp23SettledMath Percolator.Verify.TypedOp23LpGrowModel
-open Percolator.Verify.TypedOp23LpGrowHyps Percolator.Verify.TypedOp23LpGrowPreHyps
-open Percolator.Verify.TypedOp23LpGrowMatcher
+open Percolator.Verify.AbstractOp23SettledMath Percolator.Verify.AbstractOp23LpGrowModel
+open Percolator.Verify.AbstractOp23LpGrowHyps Percolator.Verify.AbstractOp23LpGrowPreHyps
+open Percolator.Verify.AbstractOp23LpGrowMatcher
 open Percolator.Verify.AbstractVaultLpOracleAmmFront
 open Percolator.Verify.AbstractWinnerFrontedOp23Core Percolator.Verify.AbstractWinnerFrontedSetup
 

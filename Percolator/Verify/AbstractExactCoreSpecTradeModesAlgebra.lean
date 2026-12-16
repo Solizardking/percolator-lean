@@ -17,7 +17,7 @@ open Percolator.Verify.AbstractReduceOnlyCoreHelpers
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.TypedAdlReduceMath
-open Percolator.Verify.TypedOp23LpGrowModel (hoUpdateEwmaM)
+open Percolator.Verify.AbstractOp23LpGrowModel (hoUpdateEwmaM)
 open Percolator.Verify.AbstractExactCoreSpecTradeLeg Percolator.Verify.AbstractExactCoreSpecTradeState
 open Percolator.Verify.AbstractExactCoreSpecTradeModel Percolator.Verify.AbstractExactCoreSpecTradeAlgebra
 open Percolator.Verify.AbstractExactCoreSpecTradeBilatAlgebra

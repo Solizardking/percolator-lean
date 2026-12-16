@@ -1,10 +1,10 @@
 import Percolator.Verify.AbstractWinnerMode4Setup
-import Percolator.Verify.TypedOp23LpGrowDispatch
+import Percolator.Verify.AbstractOp23LpGrowDispatch
 import LeanSVM.Verify.Hygiene
 
 /-!
 Chain-level (`AccountDb` / `commitTx`) lift of compiled Op 23 `mode = 4` LP-growing fills
-(`TypedOp23LpGrowDispatch.dispatch_oracleAmm_lpGrow_mode4_entry_exists`), covering `kind : LpStartKind`
+(`AbstractOp23LpGrowDispatch.dispatch_oracleAmm_lpGrow_mode4_entry_exists`), covering `kind : LpStartKind`
 and both taker directions (`takerIsLong = 0` close-Long, `takerIsLong ≠ 0` close-Short) (Issue #173).
 -/
 
@@ -18,9 +18,9 @@ open LeanSVM.Verify.TxCommitFrame LeanSVM.Verify.TypedArrayAuto
 open Percolator Percolator.OracleAmmMatcher Percolator.Core Percolator.Core.Kernels
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedMatcherBatchLoop
-open Percolator.Verify.AbstractOp23SettledMath Percolator.Verify.TypedOp23LpGrowModel
-open Percolator.Verify.TypedOp23LpGrowHyps Percolator.Verify.TypedOp23LpGrowPreHyps
-open Percolator.Verify.TypedOp23LpGrowMatcher Percolator.Verify.TypedOp23LpGrowDispatch
+open Percolator.Verify.AbstractOp23SettledMath Percolator.Verify.AbstractOp23LpGrowModel
+open Percolator.Verify.AbstractOp23LpGrowHyps Percolator.Verify.AbstractOp23LpGrowPreHyps
+open Percolator.Verify.AbstractOp23LpGrowMatcher Percolator.Verify.AbstractOp23LpGrowDispatch
 open Percolator.Verify.AbstractVaultLpOracleAmmFront
 open Percolator.Verify.AbstractWinnerFrontedOp23Core Percolator.Verify.AbstractWinnerFrontedSetup
 open Percolator.Verify.AbstractWinnerMode4Setup

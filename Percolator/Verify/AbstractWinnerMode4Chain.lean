@@ -5,7 +5,7 @@ import LeanSVM.Verify.Hygiene
 Issue #173 Headline Chains (`winner_mode4_lpGrow_op23_op7_direct_chain` and
 `winner_mode4_lpGrow_op23_losers_op10_op7_chain`):
 Composes `op23_oracleAmm_lpGrow_commit_step` (`mode = 4` LP-growing fills via
-`TypedOp23LpGrowDispatch.dispatch_oracleAmm_lpGrow_mode4_entry_exists`) with BOTH:
+`AbstractOp23LpGrowDispatch.dispatch_oracleAmm_lpGrow_mode4_entry_exists`) with BOTH:
 1. Direct chain: Op 23 directly realizes -> Op 7 partial withdraw `w` with sibling legs intact.
 2. Deferred chain: Op 23 defers `posPnl > 0` -> intervening loser refreshes (`CompiledTxSeq`) ->
    Op 10 -> Op 7 partial withdraw `w` with sibling legs intact.
@@ -20,7 +20,7 @@ open LeanSVM.Verify.ChainLiveness LeanSVM.Verify.TxCommitFrame
 open Percolator Percolator.OracleAmmMatcher Percolator.Core Percolator.Core.Kernels
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedExactTrace
-open Percolator.Verify.TypedOp23LpGrowModel Percolator.Verify.TypedOp23LpGrowPreHyps
+open Percolator.Verify.AbstractOp23LpGrowModel Percolator.Verify.AbstractOp23LpGrowPreHyps
 open Percolator.Verify.AbstractWinnerFrontedSetup Percolator.Verify.AbstractWinnerFrontedDirectChain
 open Percolator.Verify.AbstractWinnerDeferredSuffix
 open Percolator.Verify.AbstractWinnerMode4Setup Percolator.Verify.AbstractWinnerMode4Op23

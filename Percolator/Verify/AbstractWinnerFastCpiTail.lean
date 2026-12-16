@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractWinnerFastCpi
-import Percolator.Verify.TypedOp23LpGrowMatcher
+import Percolator.Verify.AbstractOp23LpGrowMatcher
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -19,7 +19,7 @@ open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedMatcherBatchLoop Percolator.Verify.AbstractReduceOnlyMatcherCpi
 open Percolator.Verify.AbstractReduceOnlyMatcherFront Percolator.Verify.AbstractReduceOnlySeq
 open Percolator.Verify.TypedTradeWire3 (QuadFrame)
-open Percolator.Verify.AbstractOp23SettledOracleAmmHyps Percolator.Verify.TypedOp23LpGrowMatcher
+open Percolator.Verify.AbstractOp23SettledOracleAmmHyps Percolator.Verify.AbstractOp23LpGrowMatcher
 open Percolator.Verify.AbstractWinnerFrontedHarness
 open Percolator.Verify.AbstractWinnerFastCpiBase Percolator.Verify.AbstractWinnerFastCpi
 

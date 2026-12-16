@@ -1,7 +1,7 @@
 import Percolator.Verify.AbstractWinnerMode4Chain
 import Percolator.Verify.AbstractWinnerFastCpiBase
 import Percolator.Verify.AbstractWinnerFrontedWitnessBase
-import Percolator.Verify.TypedOp23LpGrowWitnessCommon
+import Percolator.Verify.AbstractOp23LpGrowWitnessCommon
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -17,7 +17,7 @@ namespace Percolator.Verify.AbstractWinnerMode4Fixture
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.WitnessAuto LeanSVM.Verify.TxCommitFrame
 open Percolator Percolator.OracleAmmMatcher Percolator.Core Percolator.Core.Kernels
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
-open Percolator.Verify.TypedOp23LpGrowWitnessCommon
+open Percolator.Verify.AbstractOp23LpGrowWitnessCommon
 open Percolator.Verify.AbstractWinnerFrontedSetup Percolator.Verify.AbstractWinnerFrontedFixture
 open Percolator.Verify.AbstractWinnerFrontedHarness Percolator.Verify.AbstractWinnerFrontedWitnessBase
 open Percolator.Verify.AbstractWinnerFastCpiBase Percolator.Verify.AbstractWinnerMode4Setup

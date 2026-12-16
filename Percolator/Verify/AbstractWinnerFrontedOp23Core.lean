@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedOp23LpGrowTwoTxLink
+import Percolator.Verify.AbstractOp23LpGrowTwoTxLink
 import Percolator.Verify.AbstractVaultLpOracleAmmFront
 import Percolator.Verify.AbstractOp23SettledOracleAmmHyps
 import Percolator.Verify.AbstractOp23SettledDispatchOffer
@@ -27,7 +27,7 @@ open Percolator.Verify.TypedEntrypointDispatch
 open Percolator.Verify.TypedTradeWire3 (QuadFrame QuadWall)
 open Percolator.Verify.TypedMatcherBatchLoop Percolator.Verify.TypedOp23BatchDispatch
 open Percolator.Verify.TypedOp23OracleAmmQuote
-open Percolator.Verify.TypedOp23OracleAmmDispatch Percolator.Verify.TypedOp23LpGrowTwoTxLink
+open Percolator.Verify.TypedOp23OracleAmmDispatch Percolator.Verify.AbstractOp23LpGrowTwoTxLink
 open Percolator.Verify.AbstractVaultLpOracleAmmFront
 open Percolator.Verify.AbstractOp23SettledMath Percolator.Verify.AbstractOp23SettledHyps
 open Percolator.Verify.AbstractOp23SettledDispatchOffer Percolator.Verify.AbstractOp23SettledOracleAmmHyps
