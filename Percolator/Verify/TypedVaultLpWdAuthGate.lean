@@ -20,7 +20,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open LeanSVM.Verify.TxCommitFrame LeanSVM.Verify.LinkedCpiAuto
 open Percolator Percolator.Core Percolator.PercolatorVault
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedShareLedgerTrace
-open Percolator.Verify.TypedShareLedgerVaultWithdraw Percolator.Verify.TypedVaultDepositNoDilution
+open Percolator.Verify.TypedShareLedgerVaultWithdraw Percolator.Verify.AbstractVaultDeposit
 open Percolator.Verify.TypedVaultLpNavMath Percolator.Verify.TypedVaultLpReceiptNi
 open Percolator.Verify.TypedVaultLpCoreFrame Percolator.Verify.TypedVaultLpDelta
 open Percolator.Verify.TypedVaultLpWithdrawPre Percolator.Verify.TypedVaultLpWithdrawPreProof

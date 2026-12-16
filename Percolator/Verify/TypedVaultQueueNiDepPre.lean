@@ -1,6 +1,6 @@
 import Percolator.Verify.TypedVaultQueueNiFixture
 import Percolator.Verify.TypedVaultWithdrawExists
-import Percolator.Verify.TypedVaultDepositNavPost
+import Percolator.Verify.AbstractVaultDepositNavPost
 import LeanSVM.Verify.Hygiene
 
 /-! # Concrete Op 2 (`DepositVault`) Linked-CPI Prefix Execution Witness -/
@@ -10,7 +10,7 @@ namespace Percolator.Verify.TypedVaultQueueNiDepPre
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.TxCommitFrame LeanSVM.Verify.MathSpecs
 open LeanSVM.Verify.WireAuto.CpiBufAuto LeanSVM.Verify.TxForward
 open Percolator PercolatorVault
-open Percolator.Verify.TypedVaultDepositNoDilution Percolator.Verify.TypedVaultDepositNavPost
+open Percolator.Verify.AbstractVaultDeposit
 open Percolator.Verify.TypedVaultWithdrawExists
 open Percolator.Verify.TypedVaultQueueNiReadback
 open Percolator.Verify.TypedVaultQueueNiFixture

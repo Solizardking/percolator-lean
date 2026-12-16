@@ -23,7 +23,7 @@ the linked-callee serializations.
 namespace Percolator.Verify.AbstractVaultSettleBook
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.TxCommitFrame Percolator Percolator.PercolatorVault
-open Percolator.Verify.TypedShareLedgerVaultWithdrawCommit Percolator.Verify.TypedVaultDepositNoDilution
+open Percolator.Verify.TypedShareLedgerVaultWithdrawCommit Percolator.Verify.AbstractVaultDeposit
 open Percolator.Verify.TypedSameSlotPoolVaultWdHelper Percolator.Verify.TypedSameSlotPoolVaultWdPre
 open Percolator.Verify.TypedSameSlotPoolVaultWdBookHelper Percolator.Verify.TypedVaultQueueCpiPriv
 open Percolator.Verify.TypedVaultQueueNiSteps Percolator.Verify.TypedVaultQueueNiWithdrawAux

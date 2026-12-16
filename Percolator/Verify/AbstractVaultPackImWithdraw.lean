@@ -205,7 +205,7 @@ private theorem wdrIm_run_ok :
     (fun _ => hp ▸ wdrIm_general) hHdl (by decide : (0 : UInt64) ≤ MAX_TX_DATA_ALLOC) hOp
   obtain ⟨uB2, hPre, hSp, hCpi⟩ := open_wd_dispatch_to_pre_cpi hDisp wdrIm_hdr (by decide) hOp0 rfl
     ⟨by decide, by decide⟩ (fun _ h => (pr64 h (A.vaultPfl.dataPtr + PflOff.totalIm)).symm ▸ hIm0)
-    (fun _ h => by unfold TypedVaultDepositNoDilution.vaultNavNat
+    (fun _ h => by unfold AbstractVaultDeposit.vaultNavNat
                    rw [pr64 h (A.vaultPfl.dataPtr + PflOff.capital),
                      pr64 h (A.vaultPfl.dataPtr + PflOff.totalLockedMm)]
                    exact hNav0)

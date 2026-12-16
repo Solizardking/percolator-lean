@@ -13,7 +13,7 @@ namespace Percolator.Verify.TypedVaultLpWithdrawPreProof
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec LeanSVM.Verify.MathSpecs
 open LeanSVM.Verify.TxCommitFrame LeanSVM.Verify.LinkedCpiAuto
 open Percolator Percolator.PercolatorVault Percolator.Verify.TypedShareLedgerTrace
-open Percolator.Verify.TypedShareLedgerVaultWithdraw Percolator.Verify.TypedVaultDepositNoDilution
+open Percolator.Verify.TypedShareLedgerVaultWithdraw Percolator.Verify.AbstractVaultDeposit
 open Percolator.Verify.TypedVaultQueueNiSteps Percolator.Verify.TypedVaultQueueNiWithdrawAux
 open Percolator.Verify.TypedVaultLpWithdrawPre Percolator.Verify.TypedVaultLpWithdrawPreAux
 

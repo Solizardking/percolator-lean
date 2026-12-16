@@ -16,7 +16,7 @@ namespace Percolator.Verify.TypedVaultLpDepositLink
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.TxCommitFrame
 open Percolator Percolator.PercolatorVault
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedShareLedgerTrace
-open Percolator.Verify.TypedVaultDepositNoDilution Percolator.Verify.TypedVaultDepositNavPost
+open Percolator.Verify.AbstractVaultDeposit
 open Percolator.Verify.TypedVaultQueueNiSteps
 open Percolator.Verify.TypedVaultLpNavMath Percolator.Verify.TypedVaultLpReceiptNi
 open Percolator.Verify.TypedVaultLpDeferredCpi Percolator.Verify.TypedVaultLpVaultFrames

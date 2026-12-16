@@ -1,16 +1,16 @@
 import Percolator.Verify.AbstractVaultDepositCpi
-import Percolator.Verify.TypedVaultDepositNavPost
+import Percolator.Verify.AbstractVaultDepositNavPost
 import LeanSVM.Verify.Hygiene
 
 /-! # Open-Vault Deposit No-Dilution & Linked-CPI Commit Witness (Issue #171)
 
 End-to-end concrete witness for the serialized open-vault deposit fixture, built on
-`AbstractCpiWitnessKit` (`linked_cpi_commit`, `cpi_bundle`) and `TypedVaultDepositNavPost`. -/
+`AbstractCpiWitnessKit` (`linked_cpi_commit`, `cpi_bundle`) and `AbstractVaultDeposit`. -/
 set_option autoImplicit false
 namespace Percolator.Verify.AbstractVaultDepositWitness
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.WitnessAuto Percolator Percolator.PercolatorVault
-open Percolator.Verify.AbstractCpiWitnessKit Percolator.Verify.TypedVaultDepositNoDilution
-open Percolator.Verify.TypedVaultDepositNavPost Percolator.Verify.AbstractVaultDepositPre
+open Percolator.Verify.AbstractCpiWitnessKit Percolator.Verify.AbstractVaultDeposit
+open Percolator.Verify.AbstractVaultDepositPre
 open Percolator.Verify.AbstractVaultDepositCpi
 
 private theorem bind_at {α β : Type} {m : SolanaM α} {f : α → SolanaM β}

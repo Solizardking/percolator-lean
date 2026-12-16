@@ -1,7 +1,7 @@
 import Percolator.Verify.AbstractVaultWithdrawFlat
 import Percolator.Verify.AbstractCpiWitnessKit
 import Percolator.Verify.AbstractVaultWithdrawWitness
-import Percolator.Verify.TypedVaultDepositNoDilution
+import Percolator.Verify.AbstractExactVaultSpecFrame
 import Percolator.Verify.TypedVaultAmmRewards
 import LeanSVM.Verify.WitnessAuto
 import LeanSVM.Verify.SlotFrameAuto
@@ -15,7 +15,7 @@ open LeanSVM.Verify.WireAuto
 open LeanSVM.AccountView (dataPtr keyPtr ownerPtr nextCursor)
 open Percolator.PercolatorVault Percolator.Verify.TypedVaultAmmRewards
 
-open Percolator.Verify.TypedVaultDepositNoDilution (nav_frame)
+open Percolator.Verify.AbstractExactVaultSpecFrame (nav_frame)
 open Percolator.Verify.AbstractCpiWitnessKit (checkedResult checkedResult_ok stepPost)
 export Percolator.Verify.AbstractVaultWithdrawPricing
   (SpotLeg spotEquity spot_equity_eq_mark_nav withdrawal_pool_bounds

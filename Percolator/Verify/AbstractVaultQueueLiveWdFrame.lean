@@ -10,7 +10,7 @@ namespace Percolator.Verify.AbstractVaultQueueLiveWdFrame
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec LeanSVM.Verify.TxCommitFrame Percolator Percolator.PercolatorVault
 open TypedShareLedgerTrace TypedShareLedgerVaultWithdraw TypedShareLedgerVaultWithdrawCommit TypedSameSlotPoolVaultWdPre
-open TypedVaultDepositNoDilution TypedVaultQueueNiWithdrawAux
+open AbstractVaultDeposit TypedVaultQueueNiWithdrawAux
 
 /-- Slot-0 preservation on `[0..240)` (`header + magic + percProg + vaultPortfolio`),
 `withdrawFootprint` containment, and `totalShares` readback across `hwNav → hwB1 → hwB2`. -/

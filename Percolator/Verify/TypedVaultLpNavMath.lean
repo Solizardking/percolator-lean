@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedVaultDepositNoDilution
+import Percolator.Verify.AbstractVaultDepositNoDilution
 import Percolator.Verify.AbstractOpenOwnerBase
 
 /-!
@@ -44,7 +44,7 @@ theorem navPerShare_nonDecreasing_trans {e0 e1 e2 s0 s1 s2 : Nat}
 theorem navPerShare_nonDecreasing_of_deposit {amount shBefore eqBefore minted : Nat}
     (hS : 0 < shBefore) (hE : 0 < eqBefore) (hm : minted = amount * shBefore / eqBefore) :
     NavPerShareNonDecreasing eqBefore (eqBefore + amount) shBefore (shBefore + minted) :=
-  (TypedVaultDepositNoDilution.deposit_pool_bounds amount shBefore eqBefore minted hS hE hm).2.1
+  (AbstractExactVaultSpecAlgebra.deposit_pool_bounds amount shBefore eqBefore minted hS hE hm).2.1
 
 /-- Floor-minted vault deposit never dilutes incumbent realized NAV per share, including when
 `loadFreshPvNav` uses `navDep ≥ eqBefore` (higher mark-inclusive deposit NAV mints fewer shares). -/

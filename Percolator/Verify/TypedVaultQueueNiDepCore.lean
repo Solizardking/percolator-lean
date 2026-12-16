@@ -7,7 +7,7 @@ namespace Percolator.Verify.TypedVaultQueueNiDepCore
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.WireAuto.CpiBufAuto
 open Percolator PercolatorVault Percolator.Verify.TypedCoreCpiDischarge
-open Percolator.Verify.TypedVaultDepositNoDilution
+open Percolator.Verify.AbstractVaultDeposit
 open Percolator.Verify.TypedVaultQueueNiDepHdrGeom
 
 theorem deposit_core_inputs {s u cs : SvmState} {call : CpiCallArgs} {ix : LeanSVM.ByteSlice}

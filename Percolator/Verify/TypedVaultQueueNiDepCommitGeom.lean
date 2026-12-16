@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedCoreCpiDischarge
-import Percolator.Verify.TypedVaultDepositNavPost
+import Percolator.Verify.AbstractVaultDepositNavPost
 import LeanSVM.Verify.Hygiene
 
 /-! # Generic 7-Account Linked Core Deposit Portfolio Commit Geometry -/
@@ -8,7 +8,7 @@ namespace Percolator.Verify.TypedVaultQueueNiDepCommitGeom
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.WireAuto.CpiBufAuto
 open Percolator PercolatorVault Percolator.Verify.TypedCoreCpiDischarge
-open Percolator.Verify.TypedVaultDepositNoDilution Percolator.Verify.TypedVaultDepositNavPost
+open Percolator.Verify.AbstractVaultDeposit
 
 theorem get_memReadBytes (m : Ptr → UInt8) (p : Ptr) (n k : Nat) (hk : k < n) :
     (memReadBytes m p n)[k]? = some (m (p + UInt64.ofNat k)) := by

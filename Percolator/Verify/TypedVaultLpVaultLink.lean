@@ -16,7 +16,7 @@ set_option autoImplicit false
 namespace Percolator.Verify.TypedVaultLpVaultLink
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.PercolatorVault
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedVaultDepositNoDilution
+open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractVaultDeposit
 open Percolator.Verify.TypedShareLedgerTrace Percolator.Verify.TypedShareLedgerVault
 open Percolator.Verify.TypedVaultLpNavMath Percolator.Verify.TypedVaultLpVaultGates
 open Percolator.Verify.TypedVaultLpReceiptNi

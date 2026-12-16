@@ -12,7 +12,7 @@ namespace Percolator.Verify.TypedVaultQueueCpiDepNav
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec
 open Percolator Percolator.PercolatorVault
 open Percolator.Verify.TypedShareLedgerVaultDeposit
-open Percolator.Verify.TypedVaultDepositNoDilution Percolator.Verify.TypedVaultQueueNiSteps
+open Percolator.Verify.AbstractVaultDeposit Percolator.Verify.TypedVaultQueueNiSteps
 
 private theorem writeU64_mem_out (st : SvmState) (p v x : Ptr) (h : ¬ inSpan p 8 x)
     (hNW : p.toNat + 8 ≤ 2 ^ 64) : (st.writeU64 p v).mem x = st.mem x := by

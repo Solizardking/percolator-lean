@@ -177,7 +177,8 @@ The Lean 4 kernel (`leanprover/lean4:v4.36.0`) checks every proof on top of `Lea
   [`AbstractVaultDustSettleAccounting.SettleLedger.final`](Percolator/Verify/AbstractVaultDustSettleAccounting.lean#L144) lifts the four ledger words to `t` itself: with no
   further premise when the payout is `0`, and for a paying run under the PREMISE
   [`AbstractVaultDustSettleGeom.CoreCpiKeeps`](Percolator/Verify/AbstractVaultDustSettleGeom.lean#L198) (the Core CPI does not write vault or receipt data), which
-  is assumed, not derived. Stage lemmas: [`AbstractVaultDustSettleGeom.exitCap_exact`](Percolator/Verify/AbstractVaultDustSettleGeom.lean#L129), [`AbstractVaultDustSettleGuard.compiled_settle_burn`](Percolator/Verify/AbstractVaultDustSettleGuard.lean#L147) and
+  that leaf assumes. [`AbstractExactVaultSpecCpiWithdraw.settle_paid_keeps`](Percolator/Verify/AbstractExactVaultSpecCpiWithdraw.lean#L58) derives the same byte fact from the run and
+  address geometry (`SettleCpiGeom`) through the reusable CPI frame [`AbstractExactVaultSpecCpi.signed_cpi_keeps`](Percolator/Verify/AbstractExactVaultSpecCpi.lean#L60). Stage lemmas: [`AbstractVaultDustSettleGeom.exitCap_exact`](Percolator/Verify/AbstractVaultDustSettleGeom.lean#L129), [`AbstractVaultDustSettleGuard.compiled_settle_burn`](Percolator/Verify/AbstractVaultDustSettleGuard.lean#L147) and
   [`AbstractVaultDustSettleGuard.compiled_settle_payout`](Percolator/Verify/AbstractVaultDustSettleGuard.lean#L238).
   [`AbstractVaultDustSettleWitness.concrete_dust_blocks_op8_then_settle_reopens`](Percolator/Verify/AbstractVaultDustSettleWitness.lean#L163) (kernel-evaluated
   Op 8 `515`, then a PAYING Op 9 with final-state readbacks through the CPI, then Op 8 success),

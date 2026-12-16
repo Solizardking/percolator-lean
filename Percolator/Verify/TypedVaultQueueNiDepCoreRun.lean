@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedVaultDepositNavPost
+import Percolator.Verify.AbstractVaultDepositNavPost
 import Percolator.Verify.TypedVaultQueueNiDepCore
 import LeanSVM.Verify.Hygiene
 
@@ -9,7 +9,7 @@ namespace Percolator.Verify.TypedVaultQueueNiDepCoreRun
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.WireAuto.CpiBufAuto
 open LeanSVM.Verify.ConstructiveAuto LeanSVM.Verify.TxForward LeanSVM.Verify.SymExec
 open Percolator PercolatorVault Percolator.Verify.TypedCoreCpiDischarge
-open Percolator.Verify.TypedVaultDepositNoDilution Percolator.Verify.TypedVaultDepositNavPost
+open Percolator.Verify.AbstractVaultDeposit
 
 private theorem bind_at {α β : Type} {m : SolanaM α} {f : α → SolanaM β}
     {s t : SvmState} {a : α} (run : m s = .ok a t) : (m >>= f) s = f a t := by

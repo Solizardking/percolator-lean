@@ -7,7 +7,7 @@ namespace Percolator.Verify.TypedVaultQueueNiDepHdrGeom
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.WireAuto.CpiBufAuto
 open Percolator PercolatorVault Percolator.Verify.TypedCoreCpiDischarge
-open Percolator.Verify.TypedVaultDepositNoDilution Percolator.Verify.TypedVaultDepositNavPost
+open Percolator.Verify.AbstractVaultDeposit
 open Percolator.Verify.TypedVaultQueueNiDepCommitGeom
 
 private theorem header_prefix_outside {u : SvmState} {call : CpiCallArgs}

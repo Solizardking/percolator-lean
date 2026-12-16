@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedVaultLpVaultLink
-import Percolator.Verify.TypedVaultDepositNavPost
+import Percolator.Verify.AbstractVaultDepositNavPost
 
 /-!
 Pre-CPI stack, `cpiHandler`, layout, and frame helpers for compiled `handleDepositVault` under
@@ -13,7 +13,7 @@ namespace Percolator.Verify.TypedVaultLpDepositAux
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec LeanSVM.Verify.TxCommitFrame
 open Percolator Percolator.PercolatorVault
 open Percolator.Verify.TypedShareLedgerTrace Percolator.Verify.TypedShareLedgerVault
-open Percolator.Verify.TypedVaultDepositNoDilution Percolator.Verify.TypedVaultDepositNavPost
+open Percolator.Verify.AbstractVaultDeposit
 open Percolator.Verify.TypedVaultQueueNiSteps Percolator.Verify.TypedVaultQueueNiWithdrawCfg
 open Percolator.Verify.TypedVaultLpNavMath Percolator.Verify.TypedVaultLpReceiptNi
 

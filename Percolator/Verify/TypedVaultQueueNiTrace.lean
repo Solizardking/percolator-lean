@@ -22,7 +22,7 @@ namespace Percolator.Verify.TypedVaultQueueNiTrace
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.TxCommitFrame
 open Percolator PercolatorVault
 open Percolator.Verify.TypedShareLedgerTrace
-open Percolator.Verify.TypedVaultDepositNoDilution
+open Percolator.Verify.AbstractVaultDeposit
 open Percolator.Verify.TypedWithdrawQueueNi
 open Percolator.Verify.TypedQueueNiMath
 open Percolator.Verify.TypedVaultQueueNiSteps

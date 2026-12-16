@@ -6,7 +6,7 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractVaultPackOpenWdPre
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.WireAuto.CpiBufAuto LeanSVM.Verify.MathSpecs LeanSVM.Verify.SymExec
 open Percolator Percolator.PercolatorVault TypedVaultWithdrawExists TypedVaultWithdrawFull
-open TypedVaultLpWithdrawPre TypedVaultLpWithdrawPreAux TypedVaultDepositNoDilution TypedVaultQueueNiSteps
+open TypedVaultLpWithdrawPre TypedVaultLpWithdrawPreAux AbstractVaultDeposit TypedVaultQueueNiSteps
 
 theorem open_wd_pre_cpi_symbolic {s0 uB2 : SvmState} {a0 a : Accs} {ix : LeanSVM.ByteSlice} {pid mkt0 : Ptr}
     {p mk nm : UInt64} (hdr : HdrN 14 ACC_MEM_LO a0 ix pid s0) (hSp : s0.stackSp = STACK_MEM_HI)

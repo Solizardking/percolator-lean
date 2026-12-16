@@ -10,7 +10,7 @@ namespace Percolator.Verify.TypedVaultQueueNiWithdrawAux
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec LeanSVM.Verify.TxCommitFrame
 open Percolator PercolatorVault
 open Percolator.Verify.TypedShareLedgerVaultWithdraw
-open Percolator.Verify.TypedVaultDepositNoDilution
+open Percolator.Verify.AbstractVaultDeposit
 
 /-- Address strictly below slot 3 (covers stack and slots 0, 1, 2). -/
 def BelowSlot3 {progId : Pubkey} {c : Chain} {metas : List TxAccMeta}

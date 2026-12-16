@@ -8,7 +8,7 @@ namespace Percolator.Verify.TypedVaultQueueNiDepTail
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.TxCommitFrame LeanSVM.Verify.MathSpecs
 open LeanSVM.Verify.WireAuto.CpiBufAuto LeanSVM.Verify.TxForward
 open Percolator PercolatorVault
-open Percolator.Verify.TypedVaultDepositNoDilution
+open Percolator.Verify.AbstractVaultDeposit
 open Percolator.Verify.TypedVaultWithdrawExists
 open Percolator.Verify.TypedVaultQueueNiFixture
 open Percolator.Verify.TypedVaultQueueNiDepPre

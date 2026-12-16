@@ -10,7 +10,7 @@ namespace Percolator.Verify.TypedVaultQueueNiWithdraw
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec LeanSVM.Verify.TxCommitFrame
 open Percolator PercolatorVault Percolator.Verify.TypedShareLedgerTrace
 open Percolator.Verify.TypedShareLedgerVaultWithdraw Percolator.Verify.TypedShareLedgerVaultWithdrawCommit
-open Percolator.Verify.TypedVaultDepositNoDilution Percolator.Verify.TypedQueueNiMath
+open Percolator.Verify.AbstractVaultDeposit Percolator.Verify.TypedQueueNiMath
 open Percolator.Verify.TypedVaultQueueNiSteps Percolator.Verify.TypedVaultQueueNiWithdrawAux
 
 private theorem withdrawBundle {vaultProgId : Pubkey} {c : Chain} {metas : List TxAccMeta}

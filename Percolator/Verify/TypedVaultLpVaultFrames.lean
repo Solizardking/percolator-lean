@@ -16,7 +16,7 @@ namespace Percolator.Verify.TypedVaultLpVaultFrames
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec LeanSVM.Verify.MathSpecs
 open LeanSVM.Verify.DoStep
 open Percolator Percolator.PercolatorVault
-open Percolator.Verify.TypedVaultDepositNoDilution
+open Percolator.Verify.AbstractVaultDeposit
 open Percolator.Verify.TypedVaultLpDeferredCpi
 open Percolator.Verify.TypedVaultLpDeferredFrames
 

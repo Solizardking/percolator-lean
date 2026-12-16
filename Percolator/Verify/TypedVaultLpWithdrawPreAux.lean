@@ -15,7 +15,7 @@ open Percolator Percolator.PercolatorVault
 open Percolator.Verify.TypedShareLedgerTrace
 open Percolator.Verify.TypedShareLedgerVaultWithdraw
 open Percolator.Verify.TypedShareLedgerVaultWithdrawCommit
-open Percolator.Verify.TypedVaultDepositNoDilution
+open Percolator.Verify.AbstractVaultDeposit
 open Percolator.Verify.TypedVaultQueueNiSteps
 open Percolator.Verify.TypedVaultQueueNiWithdrawAux
 open Percolator.Verify.TypedVaultLpWithdrawPre

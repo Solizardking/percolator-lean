@@ -19,7 +19,7 @@ open LeanSVM.Verify.TxCommitFrame
 open Percolator Percolator.PercolatorVault
 open Percolator.Verify.TypedShareLedgerTrace
 open Percolator.Verify.TypedShareLedgerVaultWithdraw
-open Percolator.Verify.TypedVaultDepositNoDilution
+open Percolator.Verify.AbstractVaultDeposit
 open Percolator.Verify.TypedVaultQueueNiSteps
 open Percolator.Verify.TypedVaultQueueNiWithdrawAux
 

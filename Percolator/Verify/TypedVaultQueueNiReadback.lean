@@ -10,7 +10,7 @@ namespace Percolator.Verify.TypedVaultQueueNiReadback
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.TxCommitFrame
 open Percolator PercolatorVault
 open Percolator.Verify.TypedShareLedgerTrace
-open Percolator.Verify.TypedVaultDepositNoDilution
+open Percolator.Verify.AbstractVaultDeposit
 open Percolator.Verify.TypedVaultQueueNiSteps
 
 private theorem bundle_pre_readU64 {progId : Pubkey} {c : Chain} {metas : List TxAccMeta}
