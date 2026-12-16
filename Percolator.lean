@@ -203,11 +203,6 @@ import Percolator.Verify.TypedInsCancelExists
 import Percolator.Verify.TypedVaultCancelExists
 import Percolator.Verify.TypedCancelRequeue
 import Percolator.Verify.TypedBufferMintExact
-import Percolator.Verify.TypedOracleIdK
-import Percolator.Verify.TypedOracleTradeIdK
-import Percolator.Verify.TypedLiqMarginTrigger
-import Percolator.Verify.TypedOracleFieldFrame
-import Percolator.Verify.TypedOracleFieldFrameTrade
 import Percolator.Verify.AbstractOracleFieldFrameFinal
 import Percolator.Verify.TypedGenesisNonFlatBacking
 import Percolator.Verify.TypedPoolBucketBase
@@ -692,3 +687,8 @@ import Percolator.Verify.AbstractExactCoreSpecTradeOpenCore
 import Percolator.Verify.AbstractExactCoreSpecTradeCloseCore
 import Percolator.Verify.AbstractExactCoreSpecTradeHandoffCore
 import Percolator.Verify.AbstractExactCoreSpecTradeUse
+import Percolator.Verify.AbstractOracleFieldIdK
+import Percolator.Verify.AbstractOracleFieldSimpleOps
+import Percolator.Verify.AbstractOracleFieldTrade
+import Percolator.Verify.AbstractOracleFieldDmp
+import Percolator.Verify.AbstractOracleFieldLiq
