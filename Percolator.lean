@@ -133,6 +133,14 @@ import Percolator.Verify.AbstractVaultDustSettleGeom
 import Percolator.Verify.AbstractVaultDustSettleGuard
 import Percolator.Verify.AbstractVaultDustSettleAccounting
 import Percolator.Verify.AbstractVaultDustSettleWitness
+import Percolator.Verify.AbstractVaultSettleStage
+import Percolator.Verify.AbstractVaultSettleNav
+import Percolator.Verify.AbstractVaultSettleBurn
+import Percolator.Verify.AbstractVaultSettleFrame
+import Percolator.Verify.AbstractVaultSettleBook
+import Percolator.Verify.AbstractSameSlotPoolVaultSettle
+import Percolator.Verify.AbstractVaultQueueNiSettle
+import Percolator.Verify.AbstractVaultQueueLiveSettle
 import Percolator.Verify.TypedLiqMultiLegComplete
 import Percolator.Verify.TypedRewardSettleAndTrace
 import Percolator.Verify.TypedCorePoolNavComplete

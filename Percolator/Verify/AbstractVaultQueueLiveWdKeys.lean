@@ -61,10 +61,10 @@ theorem loadFreshPvNav_pfl_key {vData mCtx slot totCap navDep : UInt64} {pfl per
   exact ⟨hreq, hreq_2⟩
 
 def wdEntry_of_mem {input : Ptr} {s1 s2 : SvmState}
-    {a : Percolator.Verify.TypedVaultWithdrawExists.Accs} (hMem : s1.mem = s2.mem)
-    (e : WithdrawEntry input s1 a)
+    {a : Percolator.Verify.TypedVaultWithdrawExists.Accs} {ixMin : UInt64} (hMem : s1.mem = s2.mem)
+    (e : WithdrawEntry input s1 a ixMin)
     (hParse : Input.parseIxOnly input s2 = .ok (e.count, a.vault, e.slice, e.program) s2) :
-    WithdrawEntry input s2 a := by
+    WithdrawEntry input s2 a ixMin := by
   have hU8 (p : Ptr) : s1.readU8 p = s2.readU8 p := by simp only [SvmState.readU8, hMem]
   have hU32 (p : Ptr) : s1.readU32 p = s2.readU32 p := by simp only [SvmState.readU32, hMem]
   have hU64 (p : Ptr) : s1.readU64 p = s2.readU64 p := by simp only [SvmState.readU64, SvmState.readU32, hMem]

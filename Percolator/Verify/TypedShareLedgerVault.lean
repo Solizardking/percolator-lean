@@ -2373,7 +2373,8 @@ theorem vault_compiled_init_preserves {progId vault : Pubkey} {c : Chain}
   vault_compiled_handler_preserves bounds nonempty opcode inv vault_dispatch_init_run
     fun _ run => vault_init_handler_commit_preserves bounds env run inv
 
-/-- All vault opcodes except deposit, withdraw and takeover preserve the exact ledger. -/
+/-- All vault opcodes except deposit, withdraw, takeover and the Op 9 settle preserve the exact ledger with the
+    same keys. Op 9 burns shares like a withdrawal and is proved in `TypedShareLedgerVaultTrace` (Issue #198). -/
 theorem vault_compiled_nontrading_preserves {progId vault : Pubkey} {c : Chain}
     {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
     {keys : List Pubkey} {dead : Nat}

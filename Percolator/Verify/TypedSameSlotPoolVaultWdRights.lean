@@ -35,12 +35,12 @@ private abbrev pre_pk {progId : Pubkey} {c : Chain} {metas : List TxAccMeta}
 
 theorem wd_staged_rights {p : Pool} {c : Chain} {metas : List TxAccMeta}
     {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
-    {a : Percolator.Verify.TypedVaultWithdrawExists.Accs} {payout mk nm : UInt64}
+    {a : Percolator.Verify.TypedVaultWithdrawExists.Accs} {burn payout mk nm : UInt64}
     {u t : SvmState} {b : TxSlotBundle c metas signers ix p.program 11}
-    (hk : p.kind = .vault) (st : WdStaged p c metas signers ix hCpi a payout mk nm u t b) :
+    (hk : p.kind = .vault) (st : WdStaged p c metas signers ix hCpi a burn payout mk nm u t b) :
     ∀ r, rights p (commitTx c metas signers u) r +
       (if b.key 0 = p.key ∧ b.key 2 = p.owner ∧ b.key 1 = r then
-        (byteArrayReadU64 ix 1).toNat else 0) ≤ rights p c r := by
+        burn.toNat else 0) ≤ rights p c r := by
   let mid := commitTx c metas signers u
   have hFacts := withdraw_pre_cpi_facts b st.nd st.frame
   have hKeyNe : b.key 1 ≠ b.key 0 := by
@@ -173,11 +173,11 @@ theorem wd_staged_rights {p : Pool} {c : Chain} {metas : List TxAccMeta}
                                                              decide), Fin.val_zero]
         have hMidBounds : (receipt p mid (b.key 1)).shares ≤
               (b.sPre.readU64 (b.dataPtr 1 + PvRecOff.shares)).toNat -
-                (byteArrayReadU64 ix 1).toNat ∧
+                burn.toNat ∧
             (receipt p mid (b.key 1)).pending ≤
               (b.sPre.readU64 (b.dataPtr 1 + PvRecOff.pendingWithdrawShares)).toNat -
-                (byteArrayReadU64 ix 1).toNat := by
-          by_cases hEq : b.sPre.readU64 (b.dataPtr 1 + PvRecOff.shares) = byteArrayReadU64 ix 1
+                burn.toNat := by
+          by_cases hEq : b.sPre.readU64 (b.dataPtr 1 + PvRecOff.shares) = burn
           · rw [hRec0OfClosed (st.closed hEq)]
             exact ⟨Nat.zero_le _, Nat.zero_le _⟩
           · obtain ⟨hs, hp, _, _, _⟩ := st.partialEff hEq
@@ -192,7 +192,7 @@ theorem wd_staged_rights {p : Pool} {c : Chain} {metas : List TxAccMeta}
         unfold rights
         rw [st.tim]
         change eligible (timing p c) c.slot.toNat (receipt p mid (b.key 1)) +
-          (byteArrayReadU64 ix 1).toNat ≤
+          burn.toNat ≤
           eligible (timing p c) c.slot.toNat (receipt p c (b.key 1))
         apply eligible_after_withdraw
         · intro _
@@ -208,7 +208,7 @@ theorem wd_staged_rights {p : Pool} {c : Chain} {metas : List TxAccMeta}
           exact ⟨UInt64.le_iff_toNat_le.mp st.covered, hMidBounds.1⟩
       · rw [ite_eq_right_iff.mpr (fun h => absurd ⟨h.1, h.2.1⟩ hMatch), Nat.add_zero]
         have hRecZero : receipt p mid (b.key 1) = ⟨0, 0, 0, 0⟩ := by
-          by_cases hEq : b.sPre.readU64 (b.dataPtr 1 + PvRecOff.shares) = byteArrayReadU64 ix 1
+          by_cases hEq : b.sPre.readU64 (b.dataPtr 1 + PvRecOff.shares) = burn
           · exact hRec0OfClosed (st.closed hEq)
           · obtain ⟨_, _, _, hv, ho⟩ := st.partialEff hEq
             have hVM : byteArrayReadPubkey (mid.acctOrEmpty (b.key 1)).data PvRecOff.vault.toNat =

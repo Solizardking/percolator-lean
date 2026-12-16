@@ -19,7 +19,7 @@ open Percolator.Verify.TypedSameSlotPoolVaultDepCfg
 structure WdPreBundle {progId : Pubkey} {c : Chain} {metas : List TxAccMeta}
     {signers : List Pubkey} {ix : ByteArray}
     (a : Percolator.Verify.TypedVaultWithdrawExists.Accs) (cnt : UInt64)
-    (slice : LeanSVM.ByteSlice) (b : TxSlotBundle c metas signers ix progId 11) : Prop where
+    (slice : LeanSVM.ByteSlice) (b : TxSlotBundle c metas signers ix progId 11) (ixMin : Nat := 9) : Prop where
   nd : ∀ i, b.nonDup i = true
   ev : a.vault = b.slotPtr 0
   er : a.receipt = b.slotPtr 1
@@ -34,7 +34,7 @@ structure WdPreBundle {progId : Pubkey} {c : Chain} {metas : List TxAccMeta}
   epr : a.percProg = b.slotPtr 10
   cntNat : cnt.toNat = metas.length
   ixEq : slice = ⟨afterAccsPtr ACC_MEM_LO (txAccSpecs c metas signers) + 8, UInt64.ofNat ix.size⟩
-  ixLen : 9 ≤ ix.size
+  ixLen : ixMin ≤ ix.size
   poolWr : TxCommitFrame.WritableSlot b 0
   recWr : TxCommitFrame.WritableSlot b 1
   poolOwn : (b.acct 0).owner = progId
@@ -55,16 +55,17 @@ structure WdPreBundle {progId : Pubkey} {c : Chain} {metas : List TxAccMeta}
   disjVR : spansDisjoint a.vault.dataPtr PvOff.size a.receipt.dataPtr PvRecOff.size
   disjRO : spansDisjoint a.receipt 240 a.owner 88
 
-theorem wd_pre_bundle {progId : Pubkey} {c : Chain} {metas : List TxAccMeta}
+/-- The eleven-slot bundle of a checked withdrawal-shaped prefix (Op 3 with `ixMin = 9`, Op 9 with `ixMin = 1`). -/
+theorem wd_pre_bundle_min {progId : Pubkey} {c : Chain} {metas : List TxAccMeta}
     {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
-    {a : Percolator.Verify.TypedVaultWithdrawExists.Accs}
+    {a : Percolator.Verify.TypedVaultWithdrawExists.Accs} {ixMin : UInt64}
     (bounds : AgaveTxBounds c metas signers ix)
-    (entry : WithdrawEntry ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId hCpi) a)
+    (entry : WithdrawEntry ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId hCpi) a ixMin)
     (hRecOwn : readPubkey (serializeTxWithCpi c metas signers ix progId hCpi)
       (a.receipt.dataPtr + PvRecOff.owner) =
       accKey (serializeTxWithCpi c metas signers ix progId hCpi) a.owner) :
     ∃ b : TxSlotBundle c metas signers ix progId 11,
-      WdPreBundle a entry.count entry.slice b := by
+      WdPreBundle a entry.count entry.slice b ixMin.toNat := by
   obtain ⟨b0, ev, er, eo, ed, edx, epfl, eauth, emt, edv, etp, epr⟩ :=
     withdraw_entry_bundle bounds entry
   have hvalid := serializeTxWithCpi_valid_input_of_bounds c metas signers ix progId hCpi bounds
@@ -94,7 +95,7 @@ theorem wd_pre_bundle {progId : Pubkey} {c : Chain} {metas : List TxAccMeta}
       UInt64.ofNat ix.size⟩ := (congrArg (fun x => x.2.2.1) hpeq).symm
   have hpidEq : entry.program = afterAccsPtr ACC_MEM_LO (txAccSpecs c metas signers) + 8 +
       UInt64.ofNat ix.size := (congrArg (fun x => x.2.2.2) hpeq).symm
-  have hIxLen : 9 ≤ ix.size := by
+  have hIxLen : ixMin.toNat ≤ ix.size := by
     have h9 := UInt64.le_iff_toNat_le.mp entry.enough.2
     have hlt : ix.size < 2 ^ 64 := by
       have := bounds.2.2
@@ -155,6 +156,18 @@ theorem wd_pre_bundle {progId : Pubkey} {c : Chain} {metas : List TxAccMeta}
        exact FrameAuto.slots_disjoint sp0 sp1 (by decide) (nd 0) (nd 1),
     by rw [er, eo]
        exact FrameAuto.slots_disjoint sp1F sp2H (by decide) (nd 1) (nd 2)⟩
+
+theorem wd_pre_bundle {progId : Pubkey} {c : Chain} {metas : List TxAccMeta}
+    {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
+    {a : Percolator.Verify.TypedVaultWithdrawExists.Accs}
+    (bounds : AgaveTxBounds c metas signers ix)
+    (entry : WithdrawEntry ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId hCpi) a)
+    (hRecOwn : readPubkey (serializeTxWithCpi c metas signers ix progId hCpi)
+      (a.receipt.dataPtr + PvRecOff.owner) =
+      accKey (serializeTxWithCpi c metas signers ix progId hCpi) a.owner) :
+    ∃ b : TxSlotBundle c metas signers ix progId 11,
+      WdPreBundle a entry.count entry.slice b :=
+  wd_pre_bundle_min bounds entry hRecOwn
 
 theorem wd_dirty_mem {progId : Pubkey} {c : Chain} {metas : List TxAccMeta}
     {signers : List Pubkey} {ix : ByteArray} (b : TxSlotBundle c metas signers ix progId 11)

@@ -18,8 +18,8 @@ open TypedVaultDepositNoDilution TypedVaultQueueNiWithdrawAux
 theorem wd_slot0_240_and_tot {progId : Pubkey} {c : Chain} {metas : List TxAccMeta}
     {sg : List Pubkey} {ix : ByteArray} {a : Percolator.Verify.TypedVaultWithdrawExists.Accs}
     {cnt : UInt64} {slice : LeanSVM.ByteSlice} {b : TxSlotBundle c metas sg ix progId 11}
-    {aligned uB1 uB2 : SvmState}
-    (pb : WdPreBundle a cnt slice b)
+    {aligned uB1 uB2 : SvmState} {ixMin : Nat}
+    (pb : WdPreBundle a cnt slice b ixMin)
     (hAlFr0 : MemStackOr b.sPre aligned (inSpan (b.dataPtr 0 + PvOff.totalPendingShares) 8))
     (hB1Fr : MemStackOr aligned uB1 (fun x => inSpan (a.vault.dataPtr + PvOff.totalShares) 8 x ∨
       inSpan (a.receipt.dataPtr + PvRecOff.cumShareSlots) 16 x))

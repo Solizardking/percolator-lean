@@ -284,12 +284,12 @@ theorem vault_delayed_pending_delta {total pending burn : Nat}
 
 /-- The fixed account views and checks made before any account mutation. -/
 structure WithdrawEntry (input : Ptr) (s : SvmState)
-    (a : Percolator.Verify.TypedVaultWithdrawExists.Accs) where
+    (a : Percolator.Verify.TypedVaultWithdrawExists.Accs) (ixMin : UInt64 := 9) where
   count : UInt64
   slice : LeanSVM.ByteSlice
   program : Ptr
   parsed : Input.parseIxOnly input s = .ok (count, a.vault, slice, program) s
-  enough : 11 ≤ count ∧ 9 ≤ slice.len
+  enough : 11 ≤ count ∧ ixMin ≤ slice.len
   cursor0 : AccountView.nextCursor a.vault s = .ok a.receipt s
   cursor1 : AccountView.nextCursor a.receipt s = .ok a.owner s
   cursor2 : AccountView.nextCursor a.owner s = .ok a.destTok s

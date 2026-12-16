@@ -184,6 +184,33 @@ The Lean 4 kernel (`leanprover/lean4:v4.36.0`) checks every proof on top of `Lea
   [`AbstractVaultDustSettleWitness.witness_payout_is_one`](Percolator/Verify/AbstractVaultDustSettleWitness.lean#L240) (arithmetic only: `settlePay cap 1 1500 1 = 1` for every `cap >= 1500`, not instantiated on the witness NAV load),
   [`AbstractVaultDustSettleWitness.concrete_settle_rejects_early_and_foreign_payee`](Percolator/Verify/AbstractVaultDustSettleWitness.lean#L199) and
   [`AbstractVaultDustSettleWitness.op8_still_rejects_while_any_request_queued`](Percolator/Verify/AbstractVaultDustSettleWitness.lean#L209) (#189 guard).
+- Vault Op 9 in the compiled vault traces (#198). Op 9 is cut at the same stages as Op 3
+  ([`AbstractVaultSettleStage.settle_split`](Percolator/Verify/AbstractVaultSettleStage.lean#L115), [`AbstractVaultSettleStage.settle_entry`](Percolator/Verify/AbstractVaultSettleStage.lean#L122),
+  [`AbstractVaultSettleNav.settle_nav_extra`](Percolator/Verify/AbstractVaultSettleNav.lean#L41), [`AbstractVaultSettleBurn.settle_b1_extra`](Percolator/Verify/AbstractVaultSettleBurn.lean#L72)) and rejoins Op 3 at
+  the receipt update `hwB2` and the payment run `hwCpi` ([`AbstractVaultSettleBurn.settle_b2_extra`](Percolator/Verify/AbstractVaultSettleBurn.lean#L144)).
+  The burn is the receipt's whole queued request and the payout is exactly [`AbstractVaultSettleBurn.stPay`](Percolator/Verify/AbstractVaultSettleBurn.lean#L29).
+  [`AbstractVaultSettleBook.settle_staged`](Percolator/Verify/AbstractVaultSettleBook.lean#L81) collects the pre-CPI facts on a serialized transaction
+  ([`AbstractVaultSettleBook.SettleStaged`](Percolator/Verify/AbstractVaultSettleBook.lean#L37)).
+  Share ledger: [`TypedShareLedgerVaultTrace.settle_handler_preserves`](Percolator/Verify/TypedShareLedgerVaultTrace.lean#L1403) and [`TypedShareLedgerVaultTrace.vault_compiled_settle_preserves`](Percolator/Verify/TypedShareLedgerVaultTrace.lean#L1462) prove that Op 9
+  preserves `VaultShareLedgerInv` with the same dead shares, so [`TypedShareLedgerVaultTrace.vault_compiled_step_preserves`](Percolator/Verify/TypedShareLedgerVaultTrace.lean#L1530),
+  [`TypedShareLedgerVaultTrace.vault_compiled_trace_preserves_ledger`](Percolator/Verify/TypedShareLedgerVaultTrace.lean#L1561) and [`TypedShareLedgerVaultTrace.vault_compiled_trace_bootstrapped_dead_immutable`](Percolator/Verify/TypedShareLedgerVaultTrace.lean#L1576)
+  now range over every vault opcode (the step relation `VaultCompiledStepNoSelf.execute` no longer carries
+  `byteArrayRead ix 0 ≠ 9`), and
+  [`TypedVaultLpReceiptNi.vault_compiled_step_preserves_ledger_and_readonly_receipt`](Percolator/Verify/TypedVaultLpReceiptNi.lean#L249) covers a keeper Op 9
+  that leaves another LP's receipt read-only.
+  Queue non-interference: [`AbstractVaultQueueNiSettle.vault_settle_commit_preserves`](Percolator/Verify/AbstractVaultQueueNiSettle.lean#L87) (step
+  `CompiledVaultQueueStep.vaultSettle`, under the same Core CPI contract `VaultWithdrawCpiContract` as the Op 3
+  step) feeds [`TypedVaultQueueNiTrace.compiled_vault_queue_ni`](Percolator/Verify/TypedVaultQueueNiTrace.lean#L215), and
+  [`AbstractVaultQueueLiveSettle.vault_settle_dispatch_authentic`](Percolator/Verify/AbstractVaultQueueLiveSettle.lean#L233) (step
+  `CompiledVaultLiveQueueStep.vaultSettleAuth`, authentic linked Core CPI, no assumed contract) feeds
+  [`AbstractVaultQueueLiveStory.compiled_lp_a_end_to_end_queued_payout`](Percolator/Verify/AbstractVaultQueueLiveStory.lean#L101) and
+  [`AbstractVaultQueueLiveStory.compiled_lp_a_exit_liveness`](Percolator/Verify/AbstractVaultQueueLiveStory.lean#L187).
+  Same-slot pool: [`TypedSameSlotPoolTrace.vaultStepFlow`](Percolator/Verify/TypedSameSlotPoolTrace.lean#L121) records an Op 9 flow (burn
+  [`TypedSameSlotPoolTrace.vaultSettleBurn`](Percolator/Verify/TypedSameSlotPoolTrace.lean#L91), the queued request) against the participant whenever
+  account 2 is `p.owner`, [`AbstractSameSlotPoolVaultSettle.vault_settle_step`](Percolator/Verify/AbstractSameSlotPoolVaultSettle.lean#L64) proves that the settled
+  receipt loses at least that burn in withdrawal rights, and
+  [`AbstractSameSlotPool.fresh_slot_payout`](Percolator/Verify/AbstractSameSlotPool.lean#L166) and [`AbstractSameSlotPool.fresh_slot_net`](Percolator/Verify/AbstractSameSlotPool.lean#L176) hold with
+  `PoolFlowStep.vaultExecute` over every vault opcode.
 - Other companion specs cover matcher blackout and quote checks, LimitMatcher ownership, trigger price
   and OCO sync, and vault NAV bounds.
   [AMM blackout (`oracleAmm_blackout_fail_closed`)](Percolator/Verify/TypedCompanionSuite.lean#L697),
@@ -341,13 +368,19 @@ Freezing changes the vault's state from initialized to frozen and blocks SPL tra
 
 - **`MarketPnlSolvent` is not a whole-trace invariant.** [`TypedPnlSolvent`](Percolator/Verify/TypedPnlSolvent.lean) proves kernel preservation under premises and *refutes* the unconditional versions: [`TypedPnlSolvent.settled_positive_pnl_counterexample`](Percolator/Verify/TypedPnlSolvent.lean#L105) (a fully settled market can hold a claim backed only by the realized pool), [`TypedPnlSolvent.uncovered_settlement_counterexample`](Percolator/Verify/TypedPnlSolvent.lean#L383) (a successful bankrupt `settleAndRefreshLeg` can consume unrealized-loss backing and enter wind-down while leaving `MarketPnlSolvent` false) and [`TypedPnlSolvent.winddown_close_counterexample`](Percolator/Verify/TypedPnlSolvent.lean#L413) (a wind-down single-side close can unbalance `oiLong ≠ oiShort`). Consequently "full pot at any refreshed snapshot" is not claimed.
 - **Partial-ADL dust legs (fixed by `#192`).** A mode-0 liquidation that stays `STATUS_ACTIVE` subtracts `eff` from both OIs but `rawClose` from the liquidated side only; the opposite side's `oi/raw` falls, and any opposite leg with `rawLeg · oi < raw` gets `legCloseCap = 0` while `effQtyCeil ≥ 1`. While `mode = 1` (and modes 2–3) cannot close a sub-1-lot leg, permissionless `Op 13` (`ClearDeadLeg`) clears cap-0 dust legs on `STATUS_ACTIVE` markets even when `sideOi > 0` (including back at `maxOi`), preserving `sideOi`, subtracting `rawLeg` from `sideRaw`, releasing `lockedMm` (`minMm`) to `capital`, and raising any remaining bystander's ceiling effective qty by at most `1` atom ([`AbstractCoreDustClear.handleClearDeadLeg_active_dust_ok`](Percolator/Verify/AbstractCoreDustClear.lean#L137)).
-- **Vault Op 9 is outside the compiled vault trace theorems.** The share-ledger step relation
-  (`VaultCompiledStepNoSelf.execute`) and the same-slot pool step (`PoolFlowStep.vaultExecute`) carry
-  `noSettle : byteArrayRead ix 0 ≠ 9`, and the non-liquidity lemmas take `byteArrayRead ix 0 ≠ 9`. Op 9 is a
-  withdrawal, and its chain-level ledger and same-slot refinement is not proved. Its handler-level accounting
-  is in `AbstractVaultDustSettle*` (§5.4). Its accounting is stated under the premises `SettlePre` (input geometry, account count, stack room). For a paying Op 9 the final-state ledger words also rest on the premise
-  `CoreCpiKeeps` (Core CPI frame over vault and receipt data), which is not derived from the runtime model. Receipt non-interference statements that assume the owner's
-  signature for Op 3 do not cover Op 9, which by design changes a matured receipt without that signature.
+- **Vault Op 9 in the compiled vault traces (#198), remaining limits.** The share-ledger, same-slot and
+  queue step relations now include Op 9 (§5.4). What is still assumed or not claimed: (a) the queue
+  non-interference step `CompiledVaultQueueStep.vaultSettle` assumes the Core CPI contract
+  `VaultWithdrawCpiContract`, exactly like the Op 3 step of that trace (the live-queue step
+  `vaultSettleAuth` does not). (b) Both queue traces admit Op 9 only in transactions where the protected
+  receipt is not writable. A keeper settling the protected LP's OWN matured request is not a
+  non-interference step, since Op 9 by design changes a matured receipt without its owner's signature.
+  (c) The same-slot flow payout `vaultSettlePayout` is a model value read from the pre-state, like
+  `vaultWithdrawPayout` for Op 3. The theorems constrain the burn (a successful Op 9 burns a positive queued
+  request and consumes that much withdrawal rights), not that model value. (d) The handler-level statement
+  `SettleLedger.final` still takes the premises `SettlePre` and, for a paying run, `CoreCpiKeeps`. The
+  chain-level ledger theorem does not use them. It works in the strict modeled CPI environment
+  `CpiAgaveTxStrict` instead.
 - **`HandlerKRate` / `HandlerInsDeposit`** are never discharged (no theorem outside `TypedChainComposition` mentions them).
 - **Honest-keeper end-to-end** ("an honest keeper means zero bad debt and zero LP loss") is supported by the Tier-C pieces (§6.1 firewall, kernel specs) and by tests `boring_50`, `boring_51`, but there is no single chain theorem.
 - **Per-account idle-balance monotonicity** and the exact "six events without your signature" list are not whole-trace theorems; Tier A gives conservation and outflow authorization, Tier D gives per-handler signer checks.

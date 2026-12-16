@@ -42,7 +42,7 @@ def VaultWithdrawCpiContract (vaultProgId percProgId vault vaultPfl : Pubkey) (c
     post.readU32 (b.dataPtr 5) = MAGIC_PORTFOLIO ∧
     vaultNavNat post (b.slotPtr 5) = vaultNavNat uB2 (b.slotPtr 5) - payout.toNat
 
-private theorem bundle_key_of_getElem? {progId : Pubkey} {c : Chain} {metas : List TxAccMeta}
+theorem bundle_key_of_getElem? {progId : Pubkey} {c : Chain} {metas : List TxAccMeta}
     {sg : List Pubkey} {ix : ByteArray} {n : Nat}
     (b : TxSlotBundle c metas sg ix progId n) (i : Fin n) {k : Pubkey}
     (hk : (metas[i.val]?).map TxAccMeta.key = some k) : b.key i = k := by
@@ -50,7 +50,7 @@ private theorem bundle_key_of_getElem? {progId : Pubkey} {c : Chain} {metas : Li
   rw [List.getElem?_eq_getElem hLt] at hk
   exact Option.some.inj hk
 
-private theorem zero_payout_pfl_unchanged {vaultProgId percProgId vaultPfl : Pubkey} {c : Chain}
+theorem zero_payout_pfl_unchanged {vaultProgId percProgId vaultPfl : Pubkey} {c : Chain}
     {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray} {uB2 : SvmState}
     (b : TxSlotBundle c metas sg ix vaultProgId 11) (hNd : ∀ i : Fin 11, b.nonDup i = true)
     (hK5 : b.key 5 = vaultPfl) (hLive : isLiveVaultPfl percProgId c vaultPfl)

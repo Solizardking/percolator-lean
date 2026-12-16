@@ -37,9 +37,9 @@ theorem vault_compiled_withdraw_preserves_of_success {progId vault : Pubkey} {c 
 /-- A successful checked prefix identifies eleven distinct serialized account slots. -/
 theorem withdraw_entry_bundle {progId : Pubkey} {c : Chain}
     {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
-    {a : Percolator.Verify.TypedVaultWithdrawExists.Accs}
+    {a : Percolator.Verify.TypedVaultWithdrawExists.Accs} {ixMin : UInt64}
     (bounds : AgaveTxBounds c metas signers ix)
-    (entry : WithdrawEntry ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId hCpi) a) :
+    (entry : WithdrawEntry ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId hCpi) a ixMin) :
     ∃ b : TxSlotBundle c metas signers ix progId 11,
       a.vault = b.slotPtr 0 ∧
       a.receipt = b.slotPtr 1 ∧

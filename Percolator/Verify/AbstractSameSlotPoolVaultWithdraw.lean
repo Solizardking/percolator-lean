@@ -4,7 +4,8 @@ import Percolator.Verify.AbstractSameSlotPoolVaultNonLiq
 
 /-!
 Same-slot timing and withdrawal-rights accounting for `PercolatorVault`
-Op 3 (`WithdrawVault`) and the unified `vault_dispatch_step`.
+Op 3 (`WithdrawVault`). The Core payment stage `wd_cpi_same_slot` is shared with Op 9, and the unified
+`vault_dispatch_step` lives in `AbstractSameSlotPoolVaultSettle`.
 -/
 
 namespace Percolator.Verify.AbstractSameSlotPoolVaultWithdraw
@@ -18,13 +19,13 @@ open Percolator.Verify.AbstractSameSlotPoolVaultNonLiq AbstractSameSlotPoolVault
 open Percolator.Verify.TypedSameSlotPoolVaultWdSteps TypedSameSlotPoolVaultWdBook
 open Percolator.Verify.TypedSameSlotPoolVaultWdRights TypedSameSlotPoolVaultWdCpi
 
-private theorem wd_cpi_same_slot {p : Pool} {c : Chain} {metas : List TxAccMeta}
+theorem wd_cpi_same_slot {p : Pool} {c : Chain} {metas : List TxAccMeta}
     {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
-    {a : Percolator.Verify.TypedVaultWithdrawExists.Accs} {payout mk nm : UInt64}
+    {a : Percolator.Verify.TypedVaultWithdrawExists.Accs} {burn payout mk nm : UInt64}
     {u t : SvmState} {b : TxSlotBundle c metas signers ix p.program 11}
     (hk : p.kind = .vault) (bounds : AgaveTxBounds c metas signers ix)
     (env : CpiAgaveTxStrict p.program (txSlotLayout c metas signers ix p.program hCpi bounds) hCpi)
-    (inv : PoolLedger p c) (st : WdStaged p c metas signers ix hCpi a payout mk nm u t b) :
+    (inv : PoolLedger p c) (st : WdStaged p c metas signers ix hCpi a burn payout mk nm u t b) :
     timing p (commitTx c metas signers t) = timing p (commitTx c metas signers u) ∧
       ∀ r, rights p (commitTx c metas signers t) r ≤ rights p (commitTx c metas signers u) r := by
   by_cases hp0 : payout = 0
@@ -202,7 +203,11 @@ theorem vault_withdraw_step {p : Pool} {c : Chain} {metas : List TxAccMeta}
     let fl := vaultStepFlow p c metas signers ix hCpi
     timing p post = timing p c ∧
       (∀ r, rights p post r + (if fl.receipt = r then fl.burn else 0) ≤ rights p c r) := by
-  dsimp only [executeChainTxnWithCpi, vaultStepFlow, mkStepFlow]
+  dsimp only
+  rw [vaultStepFlow_eq_mk (Or.inr (by
+    rw [opcode]
+    decide))]
+  dsimp only [executeChainTxnWithCpi, mkStepFlow]
   cases hdisp : PercolatorVault.dispatch ACC_MEM_LO (serializeTxWithCpi c metas signers ix p.program hCpi) with
   | err _ _ => exact ⟨rfl, fun _ => by simp only [ite_self, Nat.add_zero, Nat.le_refl]⟩
   | ok r t =>
@@ -229,36 +234,6 @@ theorem vault_withdraw_step {p : Pool} {c : Chain} {metas : List TxAccMeta}
       by_cases hm : b.key 0 = p.key ∧ b.key 2 = p.owner
       all_goals simp only [hm, and_self, true_and, ↓reduceIte, ite_self, Nat.add_zero] at hst ⊢
       all_goals omega
-
-theorem vault_dispatch_step {p : Pool} {c : Chain} {metas : List TxAccMeta}
-    {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
-    (hk : p.kind = .vault) (bounds : AgaveTxBounds c metas signers ix)
-    (env : CpiAgaveTxStrict p.program (txSlotLayout c metas signers ix p.program hCpi bounds) hCpi)
-    (noSettle : byteArrayRead ix 0 ≠ 9)
-    (prot : (timing p c).protectedPool) (inv : PoolLedger p c) :
-    let post := executeChainTxnWithCpi c p.program PercolatorVault.dispatch metas signers ix hCpi
-    let fl := vaultStepFlow p c metas signers ix hCpi
-    timing p post = timing p c ∧
-      (∀ r, rights p post r + (if fl.receipt = r then fl.burn else 0) ≤ rights p c r) := by
-  by_cases hne : 0 < ix.size
-  · by_cases h2 : byteArrayRead ix 0 = 2
-    · have hdep := vault_deposit_step hk bounds env hne h2 prot inv
-      have hburn : (vaultStepFlow p c metas signers ix hCpi).burn = 0 := by
-        unfold vaultStepFlow mkStepFlow
-        cases PercolatorVault.dispatch ACC_MEM_LO (serializeTxWithCpi c metas signers ix p.program hCpi) with
-        | err _ _ => rfl
-        | ok _ _ =>
-            by_cases hcond : 0 < ix.size ∧ (metas[0]?).map TxAccMeta.key = some p.key ∧
-                (metas[2]?).map TxAccMeta.key = some p.owner
-            · simp only [hcond.1, hcond.2.1, hcond.2.2, and_self, h2, ↓reduceIte]
-            · simp only [hcond, ↓reduceIte]
-      exact ⟨hdep.1, fun r => by
-        simp only [hburn, ite_self, Nat.add_zero]
-        exact hdep.2 r⟩
-    · by_cases h3 : byteArrayRead ix 0 = 3
-      · exact vault_withdraw_step hk bounds env hne h3 inv
-      · exact vault_nonliq_step hk bounds env inv (Or.inr ⟨h2, h3, noSettle⟩)
-  · exact vault_nonliq_step hk bounds env inv (Or.inl (by omega))
 
 end Percolator.Verify.AbstractSameSlotPoolVaultWithdraw
 

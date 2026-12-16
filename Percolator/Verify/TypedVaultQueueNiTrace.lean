@@ -1,4 +1,5 @@
 import Percolator.Verify.TypedVaultQueueNiCommit
+import Percolator.Verify.AbstractVaultQueueNiSettle
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -10,8 +11,9 @@ payout non-interference
   `≤ proratedClaimPayout burn (vaultCapNav c1 vaultPfl) (vaultTotalShares c1 vault) exitCap p`
 for a matured withdraw receipt over compiled `PercolatorVault.dispatch` + compiled
 Core `handleDepositCollateral` traces (other LPs' 10-account Op 2 deposits,
-Op 3 instant/queued withdrawals, Op 5 requests, Op 6 cancels, invalid txs, read-only
-ops, compiled Core `DepositCollateral`, and slot ticks), while keeping the protected
+Op 3 instant/queued withdrawals, Op 5 requests, Op 6 cancels, third-party keeper Op 9
+`SettleMaturedWithdrawVault` settles of other LPs' matured requests (Issue #198), invalid txs,
+read-only ops, compiled Core `DepositCollateral`, and slot ticks), while keeping the protected
 receipt byte-for-byte untouched and matured.
 -/
 
@@ -28,9 +30,12 @@ open Percolator.Verify.TypedVaultQueueNiDeposit
 open Percolator.Verify.TypedVaultQueueNiReadback
 open Percolator.Verify.TypedVaultQueueNiDepositCommit
 open Percolator.Verify.TypedVaultQueueNiCommit
+open Percolator.Verify.AbstractVaultQueueNiSettle
 
 /-- Compiled step relation over real `Chain` states for `PercolatorVault`
-withdraw-queue non-interference. Every step is backed by a compiled handler proof. -/
+withdraw-queue non-interference. Every step is backed by a compiled handler proof.
+`vaultSettle` is the permissionless Op 9: a keeper settles another LP's matured request
+(the protected receipt `rKey` is not writable in that transaction). -/
 inductive CompiledVaultQueueStep (vaultProgId percProgId vault vaultPfl rKey : Pubkey) :
     Chain → Chain → Prop where
   | vaultDeposit {c : Chain} (metas : List TxAccMeta) (sg : List Pubkey) (ix : ByteArray)
@@ -47,6 +52,16 @@ inductive CompiledVaultQueueStep (vaultProgId percProgId vault vaultPfl rKey : P
       (hCpi : VerifyCpiHandler)
       (bounds : AgaveTxBounds c metas sg ix) (nonempty : 0 < ix.size)
       (opcode : byteArrayRead ix 0 = 3)
+      (hRecRO : ∀ m ∈ metas, m.isWritable = true → m.key ≠ rKey)
+      (hK0 : (metas[0]?).map TxAccMeta.key = some vault)
+      (hK5 : (metas[5]?).map TxAccMeta.key = some vaultPfl)
+      (hCpiOk : VaultWithdrawCpiContract vaultProgId percProgId vault vaultPfl c metas sg ix hCpi) :
+      CompiledVaultQueueStep vaultProgId percProgId vault vaultPfl rKey c
+        (executeChainTxnWithCpi c vaultProgId PercolatorVault.dispatch metas sg ix hCpi)
+  | vaultSettle {c : Chain} (metas : List TxAccMeta) (sg : List Pubkey) (ix : ByteArray)
+      (hCpi : VerifyCpiHandler)
+      (bounds : AgaveTxBounds c metas sg ix) (nonempty : 0 < ix.size)
+      (opcode : byteArrayRead ix 0 = 9)
       (hRecRO : ∀ m ∈ metas, m.isWritable = true → m.key ≠ rKey)
       (hK0 : (metas[0]?).map TxAccMeta.key = some vault)
       (hK5 : (metas[5]?).map TxAccMeta.key = some vaultPfl)
@@ -110,6 +125,13 @@ theorem compiledVaultQueueStep_preserves {vaultProgId percProgId vault vaultPfl 
         PercolatorVault.dispatch metas sg ix hCpi hRecRO,
       by rw [executeChainTxnWithCpi_slot_eq]
          exact Nat.le_refl _, hRat⟩
+  | vaultSettle metas sg ix hCpi bounds nonempty opcode hRecRO hK0 hK5 hCpiOk =>
+    obtain ⟨hL, hRat⟩ := vault_settle_commit_preserves live bounds nonempty opcode hK0 hK5 hCpiOk
+    exact ⟨hL, TypedQueueNiMath.executeChainTxnWithCpi_readOnly_eq c vaultProgId
+        PercolatorVault.dispatch metas sg ix hCpi hRecRO,
+      by
+        rw [executeChainTxnWithCpi_slot_eq]
+        exact Nat.le_refl _, hRat⟩
   | vaultQueueOp metas sg ix hCpi hDisj bounds kind hRecRO =>
     obtain ⟨hL, hSh, hNav⟩ := vault_queue_dispatch_preserves hDisj bounds kind live
     exact ⟨hL, TypedQueueNiMath.executeChainTxnWithCpi_readOnly_eq c vaultProgId

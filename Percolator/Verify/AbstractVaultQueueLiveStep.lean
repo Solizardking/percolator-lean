@@ -9,7 +9,8 @@ import LeanSVM.Verify.Hygiene
 
 Admits ALL realistic concurrent Vault + Core + OracleAmm activity during LP A's withdraw delay
 with ZERO assumed `VaultDepositCommitSpec` or `VaultWithdrawCpiContract`: LP B's compiled Op 2 / Op 3
-under derived `AuthenticCpi`, queue ops, `SetVaultMatcher`, `VaultTakeoverLiquidate`, Core
+under derived `AuthenticCpi`, third-party keeper Op 9 `SettleMaturedWithdrawVault` settles of other LPs' matured
+requests (`vaultSettleAuth`, Issue #198), queue ops, `SetVaultMatcher`, `VaultTakeoverLiquidate`, Core
 `OracleAmmMatcher` fills, all compiled `Core.dispatch` ops, read-only vault ops, `InitPortfolio`,
 Insurance / Reward Core CPIs, external Agave txs, and slot ticks.
 -/
@@ -37,6 +38,14 @@ inductive CompiledVaultLiveQueueStep (cfg : VaultLpConfig) (rKey lpOwner : Pubke
   | vaultWithdrawAuth {c : Chain} (metas : List TxAccMeta) (sg : List Pubkey) (ix : ByteArray)
       (linked : List (List UInt8))
       (bounds : AgaveTxBounds c metas sg ix) (hIx : 0 < ix.size) (hOp : byteArrayRead ix 0 = 3)
+      (hVaultMeta : ∀ m0, metas.head? = some m0 → m0.key = cfg.vaultKey)
+      (hRecRO : ∀ m ∈ metas, m.key = rKey → m.isWritable = false) :
+      CompiledVaultLiveQueueStep cfg rKey lpOwner c
+        (executeChainTxnWithLinkedCpi c cfg.vaultProgId PercolatorVault.dispatch metas sg ix
+          (calleeLinkedProgramCpiHandler cfg.w.progId Core.dispatch defaultCpiHandler) linked) 0
+  | vaultSettleAuth {c : Chain} (metas : List TxAccMeta) (sg : List Pubkey) (ix : ByteArray)
+      (linked : List (List UInt8))
+      (bounds : AgaveTxBounds c metas sg ix) (hIx : 0 < ix.size) (hOp : byteArrayRead ix 0 = 9)
       (hVaultMeta : ∀ m0, metas.head? = some m0 → m0.key = cfg.vaultKey)
       (hRecRO : ∀ m ∈ metas, m.key = rKey → m.isWritable = false) :
       CompiledVaultLiveQueueStep cfg rKey lpOwner c

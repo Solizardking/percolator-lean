@@ -20,7 +20,7 @@ open Percolator.Verify.TypedSameSlotPoolVaultWdBookHelper
 
 structure WdStaged (p : Pool) (c : Chain) (metas : List TxAccMeta) (signers : List Pubkey)
     (ix : ByteArray) (hCpi : VerifyCpiHandler)
-    (a : Percolator.Verify.TypedVaultWithdrawExists.Accs) (payout mk nm : UInt64)
+    (a : Percolator.Verify.TypedVaultWithdrawExists.Accs) (burn payout mk nm : UInt64)
     (u t : SvmState) (b : TxSlotBundle c metas signers ix p.program 11) : Prop where
   nd : ∀ i, b.nonDup i = true
   bindings : [a.vault, a.receipt, a.owner, a.destTok, a.dex, a.vaultPfl, a.vaultAuthPda,
@@ -41,24 +41,23 @@ structure WdStaged (p : Pool) (c : Chain) (metas : List TxAccMeta) (signers : Li
   recOwn : (b.acct 1).owner = p.program
   poolSz : (b.acct 0).data.size = PvOff.size.toNat
   recSz : (b.acct 1).data.size = PvRecOff.size.toNat
-  ixLen : 9 ≤ ix.size
   oldMag : b.sPre.readU32 (b.dataPtr 1 + PvRecOff.magic) = MAGIC_PVREC
   oldVault : readPubkey b.sPre (b.dataPtr 1 + PvRecOff.vault) = b.key 0
   oldOwner : readPubkey b.sPre (b.dataPtr 1 + PvRecOff.owner) = b.key 2
   lockOk : (b.sPre.readU64 (b.dataPtr 1 + PvRecOff.lastDepositSlot)).toNat +
     (b.sPre.readU64 (b.dataPtr 0 + PvOff.lockupSlots)).toNat ≤ c.slot.toNat
-  covered : byteArrayReadU64 ix 1 ≤ b.sPre.readU64 (b.dataPtr 1 + PvRecOff.shares)
+  covered : burn ≤ b.sPre.readU64 (b.dataPtr 1 + PvRecOff.shares)
   delayOk : 0 < (b.sPre.readU64 (b.dataPtr 0 + PvOff.withdrawDelaySlots)).toNat →
-    byteArrayReadU64 ix 1 ≤ b.sPre.readU64 (b.dataPtr 1 + PvRecOff.pendingWithdrawShares) ∧
+    burn ≤ b.sPre.readU64 (b.dataPtr 1 + PvRecOff.pendingWithdrawShares) ∧
     b.sPre.readU64 (b.dataPtr 1 + PvRecOff.withdrawUnlockSlot) ≤ c.slot
-  closed : b.sPre.readU64 (b.dataPtr 1 + PvRecOff.shares) = byteArrayReadU64 ix 1 →
+  closed : b.sPre.readU64 (b.dataPtr 1 + PvRecOff.shares) = burn →
     u.readU32 (b.dataPtr 1 + PvRecOff.magic) = MAGIC_CLOSED
-  partialEff : b.sPre.readU64 (b.dataPtr 1 + PvRecOff.shares) ≠ byteArrayReadU64 ix 1 →
+  partialEff : b.sPre.readU64 (b.dataPtr 1 + PvRecOff.shares) ≠ burn →
     (u.readU64 (b.dataPtr 1 + PvRecOff.shares)).toNat =
-      (b.sPre.readU64 (b.dataPtr 1 + PvRecOff.shares)).toNat - (byteArrayReadU64 ix 1).toNat ∧
+      (b.sPre.readU64 (b.dataPtr 1 + PvRecOff.shares)).toNat - burn.toNat ∧
     (u.readU64 (b.dataPtr 1 + PvRecOff.pendingWithdrawShares)).toNat =
       (b.sPre.readU64 (b.dataPtr 1 + PvRecOff.pendingWithdrawShares)).toNat -
-        (byteArrayReadU64 ix 1).toNat ∧
+        burn.toNat ∧
     u.readU32 (b.dataPtr 1 + PvRecOff.magic) = MAGIC_PVREC ∧
     readPubkey u (b.dataPtr 1 + PvRecOff.vault) = b.key 0 ∧
     readPubkey u (b.dataPtr 1 + PvRecOff.owner) = b.key 2
@@ -70,7 +69,7 @@ theorem wd_bookkeeping {p : Pool} {c : Chain} {metas : List TxAccMeta} {signers 
     (bounds : AgaveTxBounds c metas signers ix) (inv : PoolLedger p c)
     (run : handleWithdrawVault ACC_MEM_LO
       (serializeTxWithCpi c metas signers ix p.program hCpi) = .ok () t) :
-    ∃ a payout mk nm u b, WdStaged p c metas signers ix hCpi a payout mk nm u t b := by
+    ∃ a payout mk nm u b, WdStaged p c metas signers ix hCpi a (byteArrayReadU64 ix 1) payout mk nm u t b := by
   obtain ⟨a, entry, slot, clocked, hRecOwn, hClk, hNav⟩ := wd_entry_extra run
   obtain ⟨b, pb⟩ := wd_pre_bundle bounds entry hRecOwn
   obtain ⟨hsp0', hslot0', hhand0', hlink0'⟩ := stc_fields c metas signers ix p.program hCpi
@@ -191,7 +190,7 @@ theorem wd_bookkeeping {p : Pool} {c : Chain} {metas : List TxAccMeta} {signers 
        omega,
     Nat.le_trans hB2St.2 (Nat.le_trans hB1St.2 (Nat.le_trans hNavSt.2 (Nat.le_trans hClkSt.2 hHi0))),
     by rwa [pb.cntNat] at hFitCnt, hTrailEq, hPflSz, pb.poolWr, pb.recWr, pb.poolOwn, pb.recOwn,
-    pb.poolSz, pb.recSz, pb.ixLen, pb.oldMag, pb.oldVault, pb.oldOwner, ?_, ?_, ?_, ?_, ?_,
+    pb.poolSz, pb.recSz, pb.oldMag, pb.oldVault, pb.oldOwner, ?_, ?_, ?_, ?_, ?_,
     hTim, hCpiRun⟩
   · have hrl := wd_u64_out hPreClk pb.rspan (off := PvRecOff.lastDepositSlot) (by decide) (fun _ _ h => h)
     rw [hrl, pb.er, pb.ev] at hLockClk

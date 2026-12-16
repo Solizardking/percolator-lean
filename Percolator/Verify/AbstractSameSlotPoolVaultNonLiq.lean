@@ -137,7 +137,8 @@ theorem vault_nonliq_step {p : Pool} {c : Chain} {metas : List TxAccMeta} {signe
     timing p post = timing p c ∧
       (∀ r, rights p post r + (if f.receipt = r then f.burn else 0) ≤ rights p c r) := by
   have hburn0 : (vaultStepFlow p c metas signers ix hCpi).burn = 0 := by
-    unfold vaultStepFlow mkStepFlow
+    rw [vaultStepFlow_eq_mk (hnonliq.imp id (fun h => h.2.2))]
+    unfold mkStepFlow
     cases PercolatorVault.dispatch ACC_MEM_LO (serializeTxWithCpi c metas signers ix p.program hCpi) with
     | err _ _ => rfl
     | ok _ _ =>

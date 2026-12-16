@@ -1,4 +1,5 @@
 import Percolator.Verify.TypedShareLedgerVaultWithdrawFinal
+import Percolator.Verify.AbstractVaultSettleBurn
 
 namespace Percolator.Verify.TypedShareLedgerVaultTrace
 
@@ -346,9 +347,9 @@ private theorem withdraw_nav_execution
 
 private theorem withdraw_bundle {progId : Pubkey} {c : Chain}
     {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
-    {a : Percolator.Verify.TypedVaultWithdrawExists.Accs}
+    {a : Percolator.Verify.TypedVaultWithdrawExists.Accs} {ixMin : UInt64}
     (bounds : AgaveTxBounds c metas signers ix)
-    (entry : WithdrawEntry ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId hCpi) a) :
+    (entry : WithdrawEntry ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId hCpi) a ixMin) :
     ∃ b : TxSlotBundle c metas signers ix progId 11,
       (∀ i, b.nonDup i = true) ∧
       [a.vault, a.receipt, a.owner, a.destTok, a.dex, a.vaultPfl, a.vaultAuthPda,
@@ -660,10 +661,10 @@ private theorem readKey_of_mem_eq {s t : SvmState} (same : s.mem = t.mem) (p : P
 
 private theorem withdraw_context {progId : Pubkey} {c : Chain}
     {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
-    {initial : SvmState} {a : Percolator.Verify.TypedVaultWithdrawExists.Accs}
+    {initial : SvmState} {a : Percolator.Verify.TypedVaultWithdrawExists.Accs} {ixMin : UInt64}
     (b : TxSlotBundle c metas signers ix progId 11) (nd : ∀ i, b.nonDup i = true)
     (initialEq : serializeTxWithCpi c metas signers ix progId hCpi = initial)
-    (entry : WithdrawEntry ACC_MEM_LO initial a)
+    (entry : WithdrawEntry ACC_MEM_LO initial a ixMin)
     (bindings : [a.vault, a.receipt, a.owner, a.destTok, a.dex, a.vaultPfl, a.vaultAuthPda,
       a.mint, a.dexVault, a.tokProg, a.percProg] =
       [b.slotPtr 0, b.slotPtr 1, b.slotPtr 2, b.slotPtr 3, b.slotPtr 4, b.slotPtr 5, b.slotPtr 6,
@@ -678,7 +679,7 @@ private theorem withdraw_context {progId : Pubkey} {c : Chain}
       spansDisjoint a.vault 392 a.owner 88 ∧ MemStackOr b.sPre initial (fun _ => False) ∧
       b.sPre.readU32 (b.dataPtr 1 + PvRecOff.magic) = MAGIC_PVREC ∧
       readPubkey b.sPre (b.dataPtr 1 + PvRecOff.vault) = b.key 0 ∧
-      SpanValid entry.slice.ptr 9 ∧ (b.slotPtr 3).toNat ≤ entry.slice.ptr.toNat := by
+      SpanValid entry.slice.ptr ixMin ∧ (b.slotPtr 3).toNat ≤ entry.slice.ptr.toNat := by
   have fixed := bindings
   simp only [List.cons.injEq, and_true] at fixed
   obtain ⟨ev, er, eo, ed, ex, epfl, ea, em, edv, et, ep⟩ := fixed
@@ -827,18 +828,16 @@ private theorem withdraw_context {progId : Pubkey} {c : Chain}
       omega)]
     change (afterAccsPtr ACC_MEM_LO b.specs).toNat + 8 = _
     rw [endNat]
-  have ixEnough : 9 ≤ ix.size := by
+  have ixEnough : ixMin.toNat ≤ ix.size := by
     have enough := UInt64.le_iff_toNat_le.mp entry.enough.2
     rw [lenEq, UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by omega)] at enough
     exact enough
-  have ixSpan : SpanValid entry.slice.ptr 9 := by
+  have ixSpan : SpanValid entry.slice.ptr ixMin := by
     unfold SpanValid
     rw [ptrNat]
     exact ⟨by
       have : STACK_MEM_HI.toNat ≤ ACC_MEM_LO.toNat := by decide
-      omega, by
-      change _ + 9 < 2 ^ 64
-      omega⟩
+      omega, by omega⟩
   have ixAbove : (b.slotPtr 3).toNat ≤ entry.slice.ptr.toNat := by
     change (accPtr ACC_MEM_LO b.specs 3).toNat ≤ _
     rw [slotNat, ptrNat]
@@ -906,7 +905,7 @@ private theorem withdraw_partial_binding {receipt owner : AccountView} {remainin
 private theorem withdraw_bookkeeping_execution {progId vault : Pubkey} {c : Chain}
     {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
     {keys : List Pubkey} {dead : Nat} {a : Percolator.Verify.TypedVaultWithdrawExists.Accs}
-    {slice : LeanSVM.ByteSlice} {initial clocked queuedState valued aligned booked u : SvmState}
+    {burn : UInt64} {initial clocked queuedState valued aligned booked u : SvmState}
     (b : TxSlotBundle c metas signers ix progId 11) (nd : ∀ i, b.nonDup i = true)
     (ev : a.vault = b.slotPtr 0) (er : a.receipt = b.slotPtr 1) (_eo : a.owner = b.slotPtr 2)
     (inv : VaultShareLedgerInv progId vault keys dead c)
@@ -935,16 +934,14 @@ private theorem withdraw_bookkeeping_execution {progId vault : Pubkey} {c : Chai
     (frame : MemStackOr b.sPre u (withdrawFootprint b))
     (queueTotal : (queuedState.readU64 (a.vault.dataPtr + PvOff.totalPendingShares)).toNat =
       (clocked.readU64 (a.vault.dataPtr + PvOff.totalPendingShares)).toNat -
-        min (clocked.readU64 (slice.ptr + 1)).toNat
-          (clocked.readU64 (a.receipt.dataPtr + PvRecOff.pendingWithdrawShares)).toNat)
-    (covered : aligned.readU64 (slice.ptr + 1) ≤ aligned.readU64 (a.receipt.dataPtr + PvRecOff.shares))
-    (totalCovered : aligned.readU64 (slice.ptr + 1) ≤ aligned.readU64 (a.vault.dataPtr + PvOff.totalShares))
+        min burn.toNat (clocked.readU64 (a.receipt.dataPtr + PvRecOff.pendingWithdrawShares)).toNat)
+    (covered : burn ≤ aligned.readU64 (a.receipt.dataPtr + PvRecOff.shares))
+    (totalCovered : burn ≤ aligned.readU64 (a.vault.dataPtr + PvOff.totalShares))
     (totalWritten : booked.readU64 (a.vault.dataPtr + PvOff.totalShares) =
-      aligned.readU64 (a.vault.dataPtr + PvOff.totalShares) - aligned.readU64 (slice.ptr + 1))
+      aligned.readU64 (a.vault.dataPtr + PvOff.totalShares) - burn)
     (applyRun : pvApplyWithdrawReceipt a.receipt a.owner
-      (aligned.readU64 (a.receipt.dataPtr + PvRecOff.shares) - aligned.readU64 (slice.ptr + 1))
-      (aligned.readU64 (slice.ptr + 1)) booked = .ok () u)
-    (burnSame : clocked.readU64 (slice.ptr + 1) = aligned.readU64 (slice.ptr + 1))
+      (aligned.readU64 (a.receipt.dataPtr + PvRecOff.shares) - burn)
+      burn booked = .ok () u)
     (room : 8 ≤ booked.stackSp.toNat) (hi : booked.stackSp.toNat ≤ STACK_MEM_HI.toNat) :
     ∃ ks, VaultShareLedgerInv progId vault ks dead (commitTx c metas signers u) := by
   obtain ⟨readShares, readPending, readMagic, readTotal, initialTotal, readQueue, initialQueue,
@@ -976,7 +973,7 @@ private theorem withdraw_bookkeeping_execution {progId vault : Pubkey} {c : Chai
       exact inv.pending_le _ (inv.receipts.complete _ (tracked ▸ oldReceipt))
     obtain ⟨shares, pending, closed, retained⟩ := vault_receipt_burn_effect recFull ownSpan recOwnDisj
       room hi covered queued applyRun
-    have fields : WithdrawLedgerFields b (aligned.readU64 (slice.ptr + 1)).toNat u := by
+    have fields : WithdrawLedgerFields b burn.toNat u := by
       refine ⟨wp, wr, poolOwner, recOwner, poolSize, recSize, oldMagic, oldBinding, ?_, ?_, ?_,
         ?_, ?_, ?_, ?_, ?_⟩
       · rw [← beforeShares]
@@ -1014,19 +1011,19 @@ private theorem withdraw_bookkeeping_execution {progId vault : Pubkey} {c : Chai
         initial.readU64 (a.receipt.dataPtr + PvRecOff.pendingWithdrawShares) := initialPending
           rw [eq, er]
           exact initialRead64 _
-        rw [keep, queueTotal, poolBefore, pendingBefore, burnSame]
+        rw [keep, queueTotal, poolBefore, pendingBefore]
       · rw [beforeShares, er] at shares
         exact shares
       · rw [beforePending, er] at pending
         exact pending
       · intro nonzero
         have ne : aligned.readU64 (a.receipt.dataPtr + PvRecOff.shares) ≠
-            aligned.readU64 (slice.ptr + 1) := by
+            burn := by
           intro eq
           rw [← beforeShares, eq, Nat.sub_self] at nonzero
           exact nonzero rfl
         have remaining : aligned.readU64 (a.receipt.dataPtr + PvRecOff.shares) -
-            aligned.readU64 (slice.ptr + 1) ≠ 0 := by
+            burn ≠ 0 := by
           intro zero
           apply ne
           apply UInt64.toNat_inj.mp
@@ -1058,7 +1055,7 @@ private theorem withdraw_bookkeeping_execution {progId vault : Pubkey} {c : Chai
           exact before.trans oldBinding
       · intro empty
         have eq : aligned.readU64 (a.receipt.dataPtr + PvRecOff.shares) =
-            aligned.readU64 (slice.ptr + 1) := by
+            burn := by
           apply UInt64.toNat_inj.mp
           rw [← beforeShares] at empty
           have le := UInt64.le_iff_toNat_le.mp covered
@@ -1088,7 +1085,7 @@ private theorem withdraw_bookkeeping_execution {progId vault : Pubkey} {c : Chai
       rfl
     have postRec : ¬ VaultRecBound progId vault (commitTx c metas signers u) (b.key 1) := by
       by_cases empty : aligned.readU64 (a.receipt.dataPtr + PvRecOff.shares) -
-          aligned.readU64 (slice.ptr + 1) = 0
+          burn = 0
       · rw [empty] at applyRun
         have closed := (vault_apply_full_effect recFull ownSpan recOwnDisj applyRun).2.1
         apply vault_closed_not_receipt
@@ -1115,55 +1112,59 @@ private theorem withdraw_bookkeeping_execution {progId vault : Pubkey} {c : Chai
     rw [pool.data_size_eq, poolSize]
     exact Nat.le_refl _
 
-/-- A successful serialized withdrawal preserves the receipt ledger and exact dead shares. -/
-theorem withdraw_handler_preserves {progId vault : Pubkey} {c : Chain}
+/-- Shared tail of Op 3 and Op 9 from the receipt update `hwB2`: the burn of `burn` shares booked on the
+    vault and the receipt, then the optional Core payment, preserve the receipt ledger and exact dead shares. -/
+private theorem withdraw_tail_preserves {progId vault : Pubkey} {c : Chain}
     {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
-    {keys : List Pubkey} {dead : Nat} {t : SvmState}
+    {keys : List Pubkey} {dead : Nat} {a : Percolator.Verify.TypedVaultWithdrawExists.Accs}
+    {burn payout mk nm : UInt64} {initial clocked queuedState valued aligned booked t : SvmState}
     (bounds : AgaveTxBounds c metas signers ix)
     (env : CpiAgaveTxStrict progId (txSlotLayout c metas signers ix progId hCpi bounds) hCpi)
-    (run : handleWithdrawVault ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId hCpi) = .ok () t)
-    (inv : VaultShareLedgerInv progId vault keys dead c) :
+    (inv : VaultShareLedgerInv progId vault keys dead c)
+    (b : TxSlotBundle c metas signers ix progId 11) (nd : ∀ i, b.nonDup i = true)
+    (bindings : [a.vault, a.receipt, a.owner, a.destTok, a.dex, a.vaultPfl, a.vaultAuthPda,
+      a.mint, a.dexVault, a.tokProg, a.percProg] =
+      [b.slotPtr 0, b.slotPtr 1, b.slotPtr 2, b.slotPtr 3, b.slotPtr 4, b.slotPtr 5, b.slotPtr 6,
+        b.slotPtr 7, b.slotPtr 8, b.slotPtr 9, b.slotPtr 10])
+    (poolOwner : (b.acct 0).owner = progId) (recOwner : (b.acct 1).owner = progId)
+    (poolSize : (b.acct 0).data.size = PvOff.size.toNat)
+    (recSize : (b.acct 1).data.size = PvRecOff.size.toNat) (wp : WritableSlot b 0) (wr : WritableSlot b 1)
+    (vspan : SpanValid a.vault.dataPtr PvOff.size) (rspan : SpanValid a.receipt.dataPtr PvRecOff.size)
+    (recFull : SpanValid a.receipt 240) (ownSpan : SpanValid a.owner 88)
+    (dataDisj : spansDisjoint a.vault.dataPtr PvOff.size a.receipt.dataPtr PvRecOff.size)
+    (recOwnDisj : spansDisjoint a.receipt 240 a.owner 88)
+    (vaultRecGeom : spansDisjoint a.vault 392 a.receipt 240)
+    (vaultOwnGeom : spansDisjoint a.vault 392 a.owner 88)
+    (initialEq : serializeTxWithCpi c metas signers ix progId hCpi = initial)
+    (initialFrame : MemStackOr b.sPre initial (fun _ => False))
+    (oldMagic : b.sPre.readU32 (b.dataPtr 1 + PvRecOff.magic) = MAGIC_PVREC)
+    (oldBinding : readPubkey b.sPre (b.dataPtr 1 + PvRecOff.vault) = b.key 0)
+    (vaultMagic : initial.readU32 (a.vault.dataPtr + PvOff.magic) = MAGIC_PVAULT)
+    (clockFrame : MemStackOr initial clocked (fun _ => False)) (clockCfg : DepositCfg initial clocked)
+    (queueFrame : MemStackOr clocked queuedState (inSpan (a.vault.dataPtr + PvOff.totalPendingShares) 8))
+    (freshFrame' : MemStackOr queuedState valued (fun _ => False))
+    (alignFrame' : MemStackOr valued aligned (fun _ => False)) (alignCfg : DepositCfg clocked aligned)
+    (b1Frame : MemStackOr aligned booked (fun x => inSpan (a.vault.dataPtr + PvOff.totalShares) 8 x ∨
+      inSpan (a.receipt.dataPtr + PvRecOff.cumShareSlots) 16 x)) (b1Cfg : DepositCfg aligned booked)
+    (bookedLo : 1273 ≤ booked.stackSp.toNat) (bookedHi : booked.stackSp.toNat ≤ STACK_MEM_HI.toNat)
+    (queueTotal : (queuedState.readU64 (a.vault.dataPtr + PvOff.totalPendingShares)).toNat =
+      (clocked.readU64 (a.vault.dataPtr + PvOff.totalPendingShares)).toNat -
+        min burn.toNat (clocked.readU64 (a.receipt.dataPtr + PvRecOff.pendingWithdrawShares)).toNat)
+    (covered : burn ≤ aligned.readU64 (a.receipt.dataPtr + PvRecOff.shares))
+    (totalCovered : burn ≤ aligned.readU64 (a.vault.dataPtr + PvOff.totalShares))
+    (totalWritten : booked.readU64 (a.vault.dataPtr + PvOff.totalShares) =
+      aligned.readU64 (a.vault.dataPtr + PvOff.totalShares) - burn)
+    (fitCount : 11 + nm.toNat ≤ metas.length)
+    (cursor : 0 < nm → ∃ w, MemStackOr clocked w (inSpan (a.vault.dataPtr + PvOff.totalPendingShares) 8) ∧
+      AccountView.nextCursor a.percProg w = .ok mk w)
+    (pflLength : ∃ w, MemStackOr clocked w (inSpan (a.vault.dataPtr + PvOff.totalPendingShares) 8) ∧
+      w.readU64 (a.vaultPfl + ABI.accDataLenOffset) = PflOff.size)
+    (b2Run : Percolator.Verify.TypedVaultWithdrawExists.hwB2 a burn
+      (aligned.readU64 (a.receipt.dataPtr + PvRecOff.shares)) payout mk nm booked = .ok () t) :
     ∃ keys', VaultShareLedgerInv progId vault keys' dead (commitTx c metas signers t) := by
-  generalize initialEq : serializeTxWithCpi c metas signers ix progId hCpi = initial at run
-  obtain ⟨a, entry, slot, clocked, clockRun, navRun⟩ := vault_withdraw_entry run
-  have entryTx := entry
-  rw [← initialEq] at entryTx
-  obtain ⟨b, nd, bindings⟩ := withdraw_bundle bounds entryTx
   have fixed := bindings
   simp only [List.cons.injEq, and_true] at fixed
   obtain ⟨ev, er, eo, ed, ex, epfl, ea, em, edv, et, ep⟩ := fixed
-  obtain ⟨count, poolOwner, recOwner, poolSize, recSize, wp, wr, vspan, rspan, recFull, ownSpan,
-    dataDisj, recOwnDisj, vaultRecGeom, vaultOwnGeom, initialFrame, oldMagic, oldBinding, ixSpan, ixAbove⟩ :=
-    withdraw_context b nd initialEq entry bindings
-  obtain ⟨oldReceipt, oldShares, oldPending⟩ := withdraw_entry_receipt b nd recOwner recSize oldMagic oldBinding
-  have room0 : 10000 ≤ initial.stackSp.toNat := by
-    rw [← initialEq]
-    change 10000 ≤ STACK_MEM_HI.toNat
-    decide
-  have hi0 : initial.stackSp.toNat ≤ STACK_MEM_HI.toNat := by
-    rw [← initialEq]
-    exact Nat.le_refl _
-  obtain ⟨clockFrame, clockStack, clockCfg⟩ := withdraw_clock_execution (by omega) hi0 clockRun
-  change MemStackOr initial clocked (fun _ => False) at clockFrame
-  have clockLow := clockStack.1
-  have clockHi := clockStack.2
-  obtain ⟨mk, ctx, cap, nav, nm, queuedState, valued, aligned, queueFrame, queueTotal, fresh,
-    freshFrame, freshStack, alignFrame, alignStack, spot, b1Run, fitCount, cursor,
-    pflLength, alignCfg, queueHi⟩ := withdraw_nav_execution vspan
-      (by
-        rw [count]
-        exact b.hLen) (by
-        rw [count]
-        exact bounds.1) (by omega) (by omega) navRun
-  have alignLo := alignStack.1
-  have alignHi := alignStack.2
-  have freshHi := freshStack.2
-  have freshFrame' := freshFrame.to_memStackOr (Nat.le_trans queueHi (by omega))
-  have alignFrame' := alignFrame.to_memStackOr (by omega)
-  obtain ⟨payout, booked, b1Frame, b1Stack, covered, totalCovered, totalWritten, b2Run, b1Cfg⟩ :=
-    withdraw_b1_execution_config vspan rspan dataDisj (by omega) (by omega) b1Run
-  have b1Lo := b1Stack.1
-  have b1Hi := b1Stack.2
   rw [Percolator.Verify.TypedVaultWithdrawExists.hwB2] at b2Run
   obtain ⟨_, u, applyRun, cpiRun⟩ := (bind_ok_iff ..).mp b2Run
   have b2Frame := withdraw_receipt_frame_shared recFull ownSpan recOwnDisj (by omega) (by omega) applyRun
@@ -1216,21 +1217,13 @@ theorem withdraw_handler_preserves {progId vault : Pubkey} {c : Chain}
     (falseWide initialFrame).trans_same ((falseWide clockFrame).trans_same
       (queueWide.trans_same ((falseWide freshFrame').trans_same
         ((falseWide alignFrame').trans_same (b1Wide.trans_same b2Wide)))))
-  have prefixFrame : MemStackOr b.sPre aligned (withdrawFootprint b) :=
-    (falseWide initialFrame).trans_same ((falseWide clockFrame).trans_same
-      (queueWide.trans_same ((falseWide freshFrame').trans_same (falseWide alignFrame'))))
-  have clockWide : MemStackOr b.sPre clocked (withdrawFootprint b) :=
-    (falseWide initialFrame).trans_same (falseWide clockFrame)
-  have burnSame : clocked.readU64 (entry.slice.ptr + 1) = aligned.readU64 (entry.slice.ptr + 1) :=
-    (withdraw_suffix_word b nd clockWide ixSpan ixAbove).trans
-      (withdraw_suffix_word b nd prefixFrame ixSpan ixAbove).symm
   have initialMem : initial.mem = b.sPre.mem := by
     rw [← initialEq]
     rfl
   have bookkeeping := withdraw_bookkeeping_execution b nd ev er eo inv poolOwner recOwner poolSize recSize
     wp wr vspan rspan recFull ownSpan dataDisj recOwnDisj vaultRecGeom vaultOwnGeom initialMem initialFrame
-    oldMagic oldBinding entry.vaultMagic clockFrame queueFrame freshFrame' alignFrame' b1Frame b2Frame frame
-    queueTotal covered totalCovered totalWritten applyRun burnSame (by omega) (by omega)
+    oldMagic oldBinding vaultMagic clockFrame queueFrame freshFrame' alignFrame' b1Frame b2Frame frame
+    queueTotal covered totalCovered totalWritten applyRun (by omega) (by omega)
   obtain ⟨ks, ledger⟩ := bookkeeping
   by_cases positive : payout > 0
   · have room : 1265 ≤ u.stackSp.toNat := by omega
@@ -1256,9 +1249,7 @@ theorem withdraw_handler_preserves {progId vault : Pubkey} {c : Chain}
       rw [ep, current] at step
       exact (SvmStep.ok.inj step).1.symm
     obtain ⟨trailing, trails, trailLength, trailPath, trailSlots⟩ :=
-      withdraw_trail_checked (hCpi := hCpi) b nd bindings frame (by
-        rw [count] at fitCount
-        exact fitCount) trailEq room hi positive cpiRun
+      withdraw_trail_checked (hCpi := hCpi) b nd bindings frame fitCount trailEq room hi positive cpiRun
     have pflSize : (b.acct 5).data.size ≠ 165 := by
       obtain ⟨w, wFrame, size⟩ := pflLength
       have fields := ((withdraw_pre_cpi_facts b nd (pendingWide wFrame)).1 5).2
@@ -1290,6 +1281,83 @@ theorem withdraw_handler_preserves {progId vault : Pubkey} {c : Chain}
     obtain rfl := vault_withdraw_zero_cpi_state cpiRun
     exact ⟨ks, ledger⟩
 
+/-- A successful serialized withdrawal preserves the receipt ledger and exact dead shares. -/
+theorem withdraw_handler_preserves {progId vault : Pubkey} {c : Chain}
+    {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
+    {keys : List Pubkey} {dead : Nat} {t : SvmState}
+    (bounds : AgaveTxBounds c metas signers ix)
+    (env : CpiAgaveTxStrict progId (txSlotLayout c metas signers ix progId hCpi bounds) hCpi)
+    (run : handleWithdrawVault ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId hCpi) = .ok () t)
+    (inv : VaultShareLedgerInv progId vault keys dead c) :
+    ∃ keys', VaultShareLedgerInv progId vault keys' dead (commitTx c metas signers t) := by
+  generalize initialEq : serializeTxWithCpi c metas signers ix progId hCpi = initial at run
+  obtain ⟨a, entry, slot, clocked, clockRun, navRun⟩ := vault_withdraw_entry run
+  have entryTx := entry
+  rw [← initialEq] at entryTx
+  obtain ⟨b, nd, bindings⟩ := withdraw_bundle bounds entryTx
+  have fixed := bindings
+  simp only [List.cons.injEq, and_true] at fixed
+  obtain ⟨ev, er, eo, ed, ex, epfl, ea, em, edv, et, ep⟩ := fixed
+  obtain ⟨count, poolOwner, recOwner, poolSize, recSize, wp, wr, vspan, rspan, recFull, ownSpan,
+    dataDisj, recOwnDisj, vaultRecGeom, vaultOwnGeom, initialFrame, oldMagic, oldBinding, ixSpan, ixAbove⟩ :=
+    withdraw_context b nd initialEq entry bindings
+  obtain ⟨oldReceipt, oldShares, oldPending⟩ := withdraw_entry_receipt b nd recOwner recSize oldMagic oldBinding
+  have room0 : 10000 ≤ initial.stackSp.toNat := by
+    rw [← initialEq]
+    change 10000 ≤ STACK_MEM_HI.toNat
+    decide
+  have hi0 : initial.stackSp.toNat ≤ STACK_MEM_HI.toNat := by
+    rw [← initialEq]
+    exact Nat.le_refl _
+  obtain ⟨clockFrame, clockStack, clockCfg⟩ := withdraw_clock_execution (by omega) hi0 clockRun
+  change MemStackOr initial clocked (fun _ => False) at clockFrame
+  have clockLow := clockStack.1
+  have clockHi := clockStack.2
+  obtain ⟨mk, ctx, cap, nav, nm, queuedState, valued, aligned, queueFrame, queueTotal, fresh,
+    freshFrame, freshStack, alignFrame, alignStack, spot, b1Run, fitCount, cursor,
+    pflLength, alignCfg, queueHi⟩ := withdraw_nav_execution vspan
+      (by
+        rw [count]
+        exact b.hLen) (by
+        rw [count]
+        exact bounds.1) (by omega) (by omega) navRun
+  have alignLo := alignStack.1
+  have alignHi := alignStack.2
+  have freshHi := freshStack.2
+  have freshFrame' := freshFrame.to_memStackOr (Nat.le_trans queueHi (by omega))
+  have alignFrame' := alignFrame.to_memStackOr (by omega)
+  obtain ⟨payout, booked, b1Frame, b1Stack, covered, totalCovered, totalWritten, b2Run, b1Cfg⟩ :=
+    withdraw_b1_execution_config vspan rspan dataDisj (by omega) (by omega) b1Run
+  have b1Lo := b1Stack.1
+  have b1Hi := b1Stack.2
+  have dirty (i : Fin 11) (member : i ∈ ([0, 1] : List (Fin 11))) (off len : UInt64)
+      (fit : off.toNat + len.toNat ≤ (b.acct i).data.size) {x : Ptr}
+      (hit : inSpan (b.dataPtr i.val + off) len x) : withdrawFootprint b x :=
+    Or.inl (in_dirtyData member (nd i) fit hit)
+  have queueWide : MemStackOr clocked queuedState (withdrawFootprint b) := by
+    apply queueFrame.weaken
+    intro x hit
+    rw [ev] at hit
+    exact dirty 0 (by simp) PvOff.totalPendingShares 8 (by
+      rw [poolSize]
+      decide) hit
+  have falseWide {s v : SvmState} (f : MemStackOr s v (fun _ => False)) :
+      MemStackOr s v (withdrawFootprint b) := f.weaken (fun _ impossible => impossible.elim)
+  have prefixFrame : MemStackOr b.sPre aligned (withdrawFootprint b) :=
+    (falseWide initialFrame).trans_same ((falseWide clockFrame).trans_same
+      (queueWide.trans_same ((falseWide freshFrame').trans_same (falseWide alignFrame'))))
+  have clockWide : MemStackOr b.sPre clocked (withdrawFootprint b) :=
+    (falseWide initialFrame).trans_same (falseWide clockFrame)
+  have burnSame : clocked.readU64 (entry.slice.ptr + 1) = aligned.readU64 (entry.slice.ptr + 1) :=
+    (withdraw_suffix_word b nd clockWide ixSpan ixAbove).trans
+      (withdraw_suffix_word b nd prefixFrame ixSpan ixAbove).symm
+  exact withdraw_tail_preserves bounds env inv b nd bindings poolOwner recOwner poolSize recSize wp wr vspan rspan
+    recFull ownSpan dataDisj recOwnDisj vaultRecGeom vaultOwnGeom initialEq initialFrame oldMagic oldBinding
+    entry.vaultMagic clockFrame clockCfg queueFrame freshFrame' alignFrame' alignCfg b1Frame b1Cfg (by omega)
+    (by omega) (burnSame ▸ queueTotal) covered totalCovered totalWritten (by
+      rw [count] at fitCount
+      exact fitCount) cursor pflLength b2Run
+
 /-- Rollback and successful commit both preserve the exact withdrawal dead-share contribution. -/
 theorem vault_compiled_withdraw_preserves {progId vault : Pubkey} {c : Chain}
     {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
@@ -1303,6 +1371,114 @@ theorem vault_compiled_withdraw_preserves {progId vault : Pubkey} {c : Chain}
   apply vault_compiled_withdraw_preserves_of_success bounds nonempty opcode inv
   intro post run
   exact withdraw_handler_preserves bounds env run inv
+
+/-- A receipt data word survives the Op 9 prefix, which writes only `vault.totalPendingShares` and the stack. -/
+private theorem settle_receipt_word {a : Percolator.Verify.TypedVaultWithdrawExists.Accs}
+    {clocked queuedState valued aligned : SvmState} {off : UInt64}
+    (vspan : SpanValid a.vault.dataPtr PvOff.size) (rspan : SpanValid a.receipt.dataPtr PvRecOff.size)
+    (dataDisj : spansDisjoint a.vault.dataPtr PvOff.size a.receipt.dataPtr PvRecOff.size)
+    (queueFrame : MemStackOr clocked queuedState (inSpan (a.vault.dataPtr + PvOff.totalPendingShares) 8))
+    (freshFrame : MemStackOr queuedState valued (fun _ => False))
+    (alignFrame : MemStackOr valued aligned (fun _ => False))
+    (fit : off.toNat + 8 ≤ PvRecOff.size.toNat) :
+    aligned.readU64 (a.receipt.dataPtr + off) = clocked.readU64 (a.receipt.dataPtr + off) := by
+  refine (alignFrame.readU64_outside rspan fit (fun _ _ w => w)).trans
+    ((freshFrame.readU64_outside rspan fit (fun _ _ w => w)).trans
+      (queueFrame.readU64_outside rspan fit (fun x hx hw => ?_)))
+  have h1 := rspan.field_noWrap fit
+  have h2 := vspan.field_noWrap (by decide : PvOff.totalPendingShares.toNat + 8 ≤ PvOff.size.toNat)
+  unfold inSpan at hx hw
+  unfold spansDisjoint at dataDisj
+  rw [h1.1] at hx
+  rw [h2.1] at hw
+  change _ + off.toNat ≤ _ ∧ _ < _ + off.toNat + 8 at hx
+  change _ + 296 ≤ _ ∧ _ < _ + 296 + 8 at hw
+  change _ + 304 ≤ _ ∨ _ + 152 ≤ _ at dataDisj
+  change off.toNat + 8 ≤ 152 at fit
+  omega
+
+/-- **Op 9 ledger refinement (Issue #198)**: a successful serialized `SettleMaturedWithdrawVault` preserves
+    the receipt ledger and the exact dead shares. The burn is the whole queued request of the receipt, booked
+    on `totalShares`, `totalPendingShares` and the receipt, followed by Op 3's receipt update and payment. -/
+theorem settle_handler_preserves {progId vault : Pubkey} {c : Chain}
+    {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
+    {keys : List Pubkey} {dead : Nat} {t : SvmState}
+    (bounds : AgaveTxBounds c metas signers ix)
+    (env : CpiAgaveTxStrict progId (txSlotLayout c metas signers ix progId hCpi bounds) hCpi)
+    (run : handleSettleMaturedWithdrawVault ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId hCpi) = .ok () t)
+    (inv : VaultShareLedgerInv progId vault keys dead c) :
+    ∃ keys', VaultShareLedgerInv progId vault keys' dead (commitTx c metas signers t) := by
+  generalize initialEq : serializeTxWithCpi c metas signers ix progId hCpi = initial at run
+  obtain ⟨a, entry, slot, clocked, _, _, clockRun, navRun⟩ :=
+    Percolator.Verify.AbstractVaultSettleStage.settle_entry run
+  have entryTx := entry
+  rw [← initialEq] at entryTx
+  obtain ⟨b, nd, bindings⟩ := withdraw_bundle bounds entryTx
+  obtain ⟨count, poolOwner, recOwner, poolSize, recSize, wp, wr, vspan, rspan, recFull, ownSpan,
+    dataDisj, recOwnDisj, vaultRecGeom, vaultOwnGeom, initialFrame, oldMagic, oldBinding, _, _⟩ :=
+    withdraw_context b nd initialEq entry bindings
+  have room0 : 10000 ≤ initial.stackSp.toNat := by
+    rw [← initialEq]
+    change 10000 ≤ STACK_MEM_HI.toNat
+    decide
+  have hi0 : initial.stackSp.toNat ≤ STACK_MEM_HI.toNat := by
+    rw [← initialEq]
+    exact Nat.le_refl _
+  obtain ⟨clockFrame, clockStack, clockCfg⟩ := withdraw_clock_execution (by omega) hi0 clockRun
+  change MemStackOr initial clocked (fun _ => False) at clockFrame
+  have clockLow := clockStack.1
+  have clockHi := clockStack.2
+  obtain ⟨mk, ctx, cap, nav, nm, queuedState, valued, aligned, navPre, queueFrame, queueTotal, _, _, queueHi, _,
+    freshFrame, _, valuedHi, _, alignFrame, alignStack, b1Run, fitCount, cursor, pflLength, alignCfg⟩ :=
+    Percolator.Verify.AbstractVaultSettleNav.settle_nav_extra vspan
+      (by
+        rw [count]
+        exact b.hLen) (by
+        rw [count]
+        exact bounds.1) (by omega) (by omega) navRun
+  have alignLo := alignStack.1
+  have alignHi := alignStack.2
+  have freshFrame' := freshFrame.to_memStackOr (by omega)
+  have alignFrame' := alignFrame.to_memStackOr (by omega)
+  have pendAligned := settle_receipt_word vspan rspan dataDisj queueFrame freshFrame' alignFrame'
+    (off := PvRecOff.pendingWithdrawShares) (by decide)
+  obtain ⟨payout, booked, b1Frame, b1Stack, covered, sharesLe, _, totalWritten, _, b2Run, b1Plain⟩ :=
+    Percolator.Verify.AbstractVaultSettleBurn.settle_b1_extra vspan rspan (by omega) (by omega) pendAligned b1Run
+  have b1Lo := b1Stack.1
+  have b1Hi := b1Stack.2
+  have b1Cfg : DepositCfg aligned booked := by
+    obtain ⟨mem, stackPtr, rfl⟩ := b1Plain
+    exact ⟨rfl, rfl⟩
+  exact withdraw_tail_preserves bounds env inv b nd bindings poolOwner recOwner poolSize recSize wp wr vspan rspan
+    recFull ownSpan dataDisj recOwnDisj vaultRecGeom vaultOwnGeom initialEq initialFrame oldMagic oldBinding
+    entry.vaultMagic clockFrame clockCfg queueFrame freshFrame' alignFrame' alignCfg b1Frame b1Cfg (by omega)
+    (by omega) (by
+      rw [Nat.min_self]
+      exact queueTotal) covered (UInt64.le_trans covered sharesLe) totalWritten (by
+      rw [count] at fitCount
+      exact fitCount) cursor pflLength b2Run
+
+/-- Rollback and successful commit of Op 9 both preserve the exact dead-share contribution. -/
+theorem vault_compiled_settle_preserves {progId vault : Pubkey} {c : Chain}
+    {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
+    {keys : List Pubkey} {dead : Nat}
+    (bounds : AgaveTxBounds c metas signers ix)
+    (env : CpiAgaveTxStrict progId (txSlotLayout c metas signers ix progId hCpi bounds) hCpi)
+    (nonempty : 0 < ix.size) (opcode : byteArrayRead ix 0 = 9)
+    (inv : VaultShareLedgerInv progId vault keys dead c) :
+    ∃ keys', VaultShareLedgerInv progId vault keys' dead
+      (executeChainTxnWithCpi c progId PercolatorVault.dispatch metas signers ix hCpi) := by
+  have parsed :=
+    (serializeTxWithCpi_valid_input_of_bounds c metas signers ix progId hCpi bounds).parseIxOnly_valid
+  have read := ChainLiveness.serializeTx_ix_readU8 c metas signers ix progId bounds 0 nonempty
+  simp only [show UInt64.ofNat 0 = 0 from rfl, u64_add_0, opcode] at read
+  cases dispatched : PercolatorVault.dispatch ACC_MEM_LO
+      (serializeTxWithCpi c metas signers ix progId hCpi) with
+  | err _ _ => exact ⟨keys, by simpa only [executeChainTxnWithCpi, dispatched] using inv⟩
+  | ok result state =>
+    cases result
+    obtain ⟨ks, ledger⟩ := settle_handler_preserves bounds env (vault_dispatch_settle_run parsed read dispatched) inv
+    exact ⟨ks, by simpa only [executeChainTxnWithCpi, dispatched] using ledger⟩
 
 /-- A changed dead contribution is possible only at zero supply, and reserves at least 1000 shares. -/
 def VaultDeadEvolution (vault : Pubkey) (c : Chain) (dead dead' : Nat) : Prop :=
@@ -1348,8 +1524,9 @@ private theorem liquidity_ix_nonempty {ix : ByteArray} {op : UInt8}
     rw [bytes] at opcode
     exact False.elim (positive opcode.symm)
 
-/-- Every step of the relation (opcodes 0 to 8, external instruction, account frame) preserves the exact
-    ledger equations. Op 9 is excluded by the `noSettle` field of the step relation (Issue #194). -/
+/-- Every step of the relation (opcodes 0 to 9, external instruction, account frame) preserves the exact
+    ledger equations. Op 9 (`SettleMaturedWithdrawVault`) is a share-burning step like Op 3 and keeps the
+    dead shares fixed (Issue #198). -/
 theorem vault_compiled_step_preserves {progId vault : Pubkey} {c0 c1 : Chain}
     {keys : List Pubkey} {dead : Nat}
     (step : TypedShareLedgerVaultWithdrawFinal.VaultCompiledStepNoSelf progId c0 c1)
@@ -1358,7 +1535,7 @@ theorem vault_compiled_step_preserves {progId vault : Pubkey} {c0 c1 : Chain}
       vaultPendingSum c1 keys' = vaultTotalPendingShares c1 vault ∧
       VaultDeadEvolution vault c0 dead dead' := by
   cases step with
-  | execute metas signers ix hCpi bounds env noSettle =>
+  | execute metas signers ix hCpi bounds env =>
     by_cases deposit : byteArrayRead ix 0 = 2
     · obtain ⟨ks, d, ledger, stable, _, _⟩ := vault_compiled_deposit_preserves bounds env.1
         (liquidity_ix_nonempty (by decide) deposit) deposit inv
@@ -1367,8 +1544,12 @@ theorem vault_compiled_step_preserves {progId vault : Pubkey} {c0 c1 : Chain}
       · obtain ⟨ks, ledger⟩ := vault_compiled_withdraw_preserves bounds env
           (liquidity_ix_nonempty (by decide) withdraw) withdraw inv
         exact ⟨ks, dead, ledger, ledger.totalPendingShares_eq.symm, Or.inl rfl⟩
-      · have ledger := vault_compiled_nonliquidity_preserves bounds env ⟨deposit, withdraw, noSettle⟩ inv
-        exact ⟨keys, dead, ledger, ledger.totalPendingShares_eq.symm, Or.inl rfl⟩
+      · by_cases settle : byteArrayRead ix 0 = 9
+        · obtain ⟨ks, ledger⟩ := vault_compiled_settle_preserves bounds env
+            (liquidity_ix_nonempty (by decide) settle) settle inv
+          exact ⟨ks, dead, ledger, ledger.totalPendingShares_eq.symm, Or.inl rfl⟩
+        · have ledger := vault_compiled_nonliquidity_preserves bounds env ⟨deposit, withdraw, settle⟩ inv
+          exact ⟨keys, dead, ledger, ledger.totalPendingShares_eq.symm, Or.inl rfl⟩
   | external ext different isOffCurve isProgPda allowedSigners run =>
     have ledger := vault_external_preserves different run inv
     exact ⟨keys, dead, ledger, ledger.totalPendingShares_eq.symm, Or.inl rfl⟩

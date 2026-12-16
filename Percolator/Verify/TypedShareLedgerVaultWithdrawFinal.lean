@@ -433,14 +433,12 @@ theorem withdraw_pos_payout_preserves {progId vault : Pubkey} {c : Chain}
   exact withdraw_payment_preserves_shared b nd bindings handler unlinked room hi trailing
     trailLength trailPath trailSlots entryLengths pflSize env ledger frame positive run
 
-/-- Compiled vault steps carry the immutable transaction layout used by every accepted CPI.
-    `noSettle` keeps Op 9 (`SettleMaturedWithdrawVault`, Issue #194) outside this relation: its chain-level
-    share-ledger refinement is not proved here (its handler-level accounting is in `AbstractVaultDustSettle*`). -/
+/-- Compiled vault steps carry the immutable transaction layout used by every accepted CPI. Every vault
+    opcode is admitted, including the permissionless Op 9 (`SettleMaturedWithdrawVault`, Issues #194 and #198). -/
 inductive VaultCompiledStepNoSelf (progId : Pubkey) : Chain → Chain → Prop where
   | execute (c : Chain) (metas : List TxAccMeta) (signers : List Pubkey)
       (ix : ByteArray) (hCpi : VerifyCpiHandler) (bounds : AgaveTxBounds c metas signers ix)
-      (env : CpiAgaveTxStrict progId (txSlotLayout c metas signers ix progId hCpi bounds) hCpi)
-      (noSettle : byteArrayRead ix 0 ≠ 9) :
+      (env : CpiAgaveTxStrict progId (txSlotLayout c metas signers ix progId hCpi bounds) hCpi) :
       VaultCompiledStepNoSelf progId c
         (executeChainTxnWithCpi c progId PercolatorVault.dispatch metas signers ix hCpi)
   | external {c c' : Chain} (ext : Pubkey) (different : ext ≠ progId)
@@ -581,7 +579,7 @@ theorem vault_compiled_trace_witness :
     (by decide +kernel) witnessInitialLedger
   have trace : VaultCompiledTraceNoSelf (witnessKey 404) witnessBefore witnessAfter :=
     .snoc (.refl _) (.execute _ witnessMetas [witnessKey 403] witnessIx defaultCpiHandler
-      witnessBounds witnessEnvironment (by decide +kernel))
+      witnessBounds witnessEnvironment)
   refine ⟨witnessKey 404, witnessKey 401, witnessBefore, witnessAfter, [witnessKey 402],
     trace, Ne.symm witnessChanged, witnessInitialLedger, ledger, ?_, ?_⟩
   · decide +kernel

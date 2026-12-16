@@ -1,4 +1,5 @@
 import Percolator.Verify.AbstractVaultQueueLiveStep
+import Percolator.Verify.AbstractVaultQueueLiveSettle
 import Percolator.Verify.TypedVaultLpStepProof3
 import LeanSVM.Verify.Hygiene
 
@@ -96,6 +97,10 @@ theorem compiledVaultLiveQueueStep_preserves {cfg : VaultLpConfig} {rKey lpOwner
   | vaultWithdrawAuth metas sg ix linked bounds hIx hOp hVaultMeta hRecRO =>
     obtain ⟨hL', hREq, hSl, hRat⟩ :=
       vault_withdraw_dispatch_authentic (linked := linked) bounds hIx hOp hVaultMeta hRecRO hLive
+    exact step_of_nonDilutive hL' hREq hRec hRecLk (hSl ▸ Nat.le_refl _) hRat
+  | vaultSettleAuth metas sg ix linked bounds hIx hOp hVaultMeta hRecRO =>
+    obtain ⟨hL', hREq, hSl, hRat⟩ := AbstractVaultQueueLiveSettle.vault_settle_dispatch_authentic
+      (linked := linked) bounds hIx hOp hVaultMeta hRecRO hLive
     exact step_of_nonDilutive hL' hREq hRec hRecLk (hSl ▸ Nat.le_refl _) hRat
   | vaultQueueOp metas sg ix hCpi bounds kind hRecRO =>
     obtain ⟨hL', hSh, hNav⟩ := vault_queue_dispatch_preserves_bound (hCpi := hCpi) bounds kind hLive

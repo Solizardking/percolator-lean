@@ -4,6 +4,10 @@ import Percolator.Verify.TypedSameSlotPoolTypes
 Flow extraction, compiled same-slot step and trace relations (`PoolFlowStep`,
 `PoolSlotTrace`), slot equality, zero-burn payout lemma, and erasure to
 `InsCompiledTraceNoSelf` and `VaultCompiledTraceNoSelf` for Issue #138.
+
+Vault flows cover Op 2 (deposit), Op 3 (withdraw) and the permissionless Op 9 (`SettleMaturedWithdrawVault`,
+Issue #198). An Op 9 flow burns the receipt's whole queued request and is recorded against the pool
+participant whenever account 2 (the receipt owner wallet) is `p.owner`, whoever sent the transaction.
 -/
 
 namespace Percolator.Verify.TypedSameSlotPoolTrace
@@ -82,10 +86,68 @@ def insStepFlow (p : Pool) (c : Chain) (metas : List TxAccMeta) (signers : List 
   mkStepFlow (InsuranceModule.dispatch ACC_MEM_LO (serializeTxWithCpi c metas signers ix p.program hCpi))
     p metas ix 1 2 (insWithdrawPayout c p.kind metas ix)
 
+/-- Shares burned by vault Op 9 (`SettleMaturedWithdrawVault`): the whole queued request of the receipt
+    (account 1), read from the pre-state. The instruction carries no burn argument. -/
+def vaultSettleBurn (c : Chain) (metas : List TxAccMeta) : Nat :=
+  let recKey := ((metas[1]?).map TxAccMeta.key).getD Pubkey.zero
+  (byteArrayReadU64 (c.acctOrEmpty recKey).data PvRecOff.pendingWithdrawShares.toNat).toNat
+
+/-- Payout of vault Op 9: the live pro-rata value of the queued request capped by its request-time exit cap. -/
+def vaultSettlePayout (c : Chain) (metas : List TxAccMeta) : Nat :=
+  let vaultKey := ((metas[0]?).map TxAccMeta.key).getD Pubkey.zero
+  let recKey := ((metas[1]?).map TxAccMeta.key).getD Pubkey.zero
+  let pflKey := ((metas[5]?).map TxAccMeta.key).getD Pubkey.zero
+  let vData := (c.acctOrEmpty vaultKey).data
+  let rData := (c.acctOrEmpty recKey).data
+  let fData := (c.acctOrEmpty pflKey).data
+  let pend := vaultSettleBurn c metas
+  let totSh := (byteArrayReadU64 vData PvOff.totalShares.toNat).toNat
+  let cap := (byteArrayReadU64 fData PflOff.capital.toNat).toNat +
+    (byteArrayReadU64 fData PflOff.totalLockedMm.toNat).toNat
+  let ecap := (byteArrayReadU64 rData PvRecOff.exitCapPayout.toNat).toNat
+  if pend = 0 then 0 else min (if totSh = 0 then 0 else pend * cap / totSh) ecap
+
+/-- Flow of a successful vault Op 9 on the pool `p` whose receipt owner wallet (account 2) is `p.owner`:
+    it burns the whole queued request and pays the capped live value. No signature is involved, so any
+    keeper transaction that settles this participant's receipt is recorded as this participant's flow. -/
+abbrev mkSettleFlow {α : Type} (res : SvmStep α) (p : Pool) (metas : List TxAccMeta) (burn pay : Nat) : Flow :=
+  match res with
+  | .err _ _ => ⟨Pubkey.zero, 0, 0, 0⟩
+  | .ok _ _ =>
+      if (metas[0]?).map TxAccMeta.key = some p.key ∧ (metas[2]?).map TxAccMeta.key = some p.owner then
+        ⟨((metas[1]?).map TxAccMeta.key).getD Pubkey.zero, 0, burn, pay⟩
+      else ⟨Pubkey.zero, 0, 0, 0⟩
+
 def vaultStepFlow (p : Pool) (c : Chain) (metas : List TxAccMeta) (signers : List Pubkey)
     (ix : ByteArray) (hCpi : VerifyCpiHandler) : Flow :=
-  mkStepFlow (PercolatorVault.dispatch ACC_MEM_LO (serializeTxWithCpi c metas signers ix p.program hCpi))
-    p metas ix 2 3 (vaultWithdrawPayout c metas ix)
+  if 0 < ix.size ∧ byteArrayRead ix 0 = 9 then
+    mkSettleFlow (PercolatorVault.dispatch ACC_MEM_LO (serializeTxWithCpi c metas signers ix p.program hCpi))
+      p metas (vaultSettleBurn c metas) (vaultSettlePayout c metas)
+  else
+    mkStepFlow (PercolatorVault.dispatch ACC_MEM_LO (serializeTxWithCpi c metas signers ix p.program hCpi))
+      p metas ix 2 3 (vaultWithdrawPayout c metas ix)
+
+/-- Outside Op 9 the vault flow is the deposit and withdraw flow of Ops 2 and 3. -/
+theorem vaultStepFlow_eq_mk {p : Pool} {c : Chain} {metas : List TxAccMeta} {signers : List Pubkey}
+    {ix : ByteArray} {hCpi : VerifyCpiHandler} (h : ix.size = 0 ∨ byteArrayRead ix 0 ≠ 9) :
+    vaultStepFlow p c metas signers ix hCpi =
+      mkStepFlow (PercolatorVault.dispatch ACC_MEM_LO (serializeTxWithCpi c metas signers ix p.program hCpi))
+        p metas ix 2 3 (vaultWithdrawPayout c metas ix) :=
+  ite_eq_right (fun g => h.elim (fun z => by omega) (fun ne => ne g.2))
+
+/-- On Op 9 the vault flow is the settle flow. -/
+theorem vaultStepFlow_settle {p : Pool} {c : Chain} {metas : List TxAccMeta} {signers : List Pubkey}
+    {ix : ByteArray} {hCpi : VerifyCpiHandler} (nonempty : 0 < ix.size) (h : byteArrayRead ix 0 = 9) :
+    vaultStepFlow p c metas signers ix hCpi =
+      mkSettleFlow (PercolatorVault.dispatch ACC_MEM_LO (serializeTxWithCpi c metas signers ix p.program hCpi))
+        p metas (vaultSettleBurn c metas) (vaultSettlePayout c metas) :=
+  ite_eq_left ⟨nonempty, h⟩
+
+/-- A settle with nothing queued pays nothing. -/
+theorem vaultSettlePayout_burn_zero {c : Chain} {metas : List TxAccMeta}
+    (h : vaultSettleBurn c metas = 0) : vaultSettlePayout c metas = 0 := by
+  unfold vaultSettlePayout
+  simp [h]
 
 theorem insWithdrawPayout_burn_zero {c : Chain} {kind : PoolKind} {metas : List TxAccMeta}
     {ix : ByteArray} (h : (byteArrayReadU64 ix 1).toNat = 0) :
@@ -113,8 +175,7 @@ inductive PoolFlowStep (p : Pool) : Chain → Chain → Flow → Prop where
       (ix : ByteArray) (hCpi : VerifyCpiHandler)
       (bounds : AgaveTxBounds c metas signers ix)
       (env : CpiAgaveTxStrict p.program
-        (txSlotLayout c metas signers ix p.program hCpi bounds) hCpi)
-      (noSettle : byteArrayRead ix 0 ≠ 9) :
+        (txSlotLayout c metas signers ix p.program hCpi bounds) hCpi) :
       PoolFlowStep p c
         (executeChainTxnWithCpi c p.program PercolatorVault.dispatch metas signers ix hCpi)
         (vaultStepFlow p c metas signers ix hCpi)
@@ -140,7 +201,7 @@ theorem PoolFlowStep.slot_eq {p : Pool} {c d : Chain} {f : Flow}
       dsimp only
       cases InsuranceModule.dispatch ACC_MEM_LO (serializeTxWithCpi c metas signers ix p.program hCpi)
       all_goals rfl
-  | vaultExecute _ c metas signers ix hCpi _ _ _ =>
+  | vaultExecute _ c metas signers ix hCpi _ _ =>
       unfold executeChainTxnWithCpi
       dsimp only
       cases PercolatorVault.dispatch ACC_MEM_LO (serializeTxWithCpi c metas signers ix p.program hCpi)
@@ -173,8 +234,26 @@ theorem PoolFlowStep.burn_zero_payout_zero {p : Pool} {c d : Chain} {f : Flow}
   cases step with
   | insExecute _ c metas signers ix hCpi _ _ _ =>
       exact stepFlow_burn_zero (fun h => insWithdrawPayout_burn_zero h) hb
-  | vaultExecute _ c metas signers ix hCpi _ _ _ =>
-      exact stepFlow_burn_zero (fun h => vaultWithdrawPayout_burn_zero h) hb
+  | vaultExecute _ c metas signers ix hCpi _ _ =>
+      by_cases settle : 0 < ix.size ∧ byteArrayRead ix 0 = 9
+      · rw [vaultStepFlow_settle settle.1 settle.2] at hb ⊢
+        unfold mkSettleFlow at hb ⊢
+        revert hb
+        cases PercolatorVault.dispatch ACC_MEM_LO (serializeTxWithCpi c metas signers ix p.program hCpi) with
+        | err _ _ => exact fun _ => rfl
+        | ok _ _ =>
+            intro hb
+            by_cases cond : (metas[0]?).map TxAccMeta.key = some p.key ∧
+                (metas[2]?).map TxAccMeta.key = some p.owner
+            · simp only [cond, and_self, ↓reduceIte] at hb ⊢
+              exact vaultSettlePayout_burn_zero hb
+            · simp only [cond, ↓reduceIte]
+      · have other : ix.size = 0 ∨ byteArrayRead ix 0 ≠ 9 := by
+          by_cases z : ix.size = 0
+          · exact Or.inl z
+          · exact Or.inr (fun g => settle ⟨by omega, g⟩)
+        rw [vaultStepFlow_eq_mk other] at hb ⊢
+        exact stepFlow_burn_zero (fun h => vaultWithdrawPayout_burn_zero h) hb
   | external _ _ _ _ _ _ _ => rfl
   | frame _ _ => rfl
 
@@ -184,7 +263,7 @@ theorem PoolFlowStep.toInsStep {p : Pool} {c d : Chain} {f : Flow}
   cases step with
   | insExecute _ c metas signers ix hCpi bounds env td =>
       exact .execute c metas signers ix hCpi bounds env td
-  | vaultExecute hvk _ _ _ _ _ _ _ _ =>
+  | vaultExecute hvk _ _ _ _ _ _ _ =>
       rcases hk with h | h
       · rw [h] at hvk
         cases hvk
@@ -203,8 +282,8 @@ theorem PoolFlowStep.toVaultStep {p : Pool} {c d : Chain} {f : Flow}
         cases hk
       · rw [h] at hk
         cases hk
-  | vaultExecute _ c metas signers ix hCpi bounds env noSettle =>
-      exact .execute c metas signers ix hCpi bounds env noSettle
+  | vaultExecute _ c metas signers ix hCpi bounds env =>
+      exact .execute c metas signers ix hCpi bounds env
   | external ext diff io ip as' run _ => exact .external ext diff io ip as' run
   | frame accounts _ => exact .frame accounts
 
