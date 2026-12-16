@@ -244,7 +244,8 @@ theorem handleLiquidate_partial_second_errors_of_post {input : Ptr} {post : SvmS
 /-- **Promise (compiled Op 17).** Take the accounts this input parses to and the leg `i` its `findLegLoop`
     selects on the resolved market. Under the ASSUMED layout and 8 bytes of stack, the portfolio's capital at
     `post` is its capital at entry plus exactly `resolvedPayout` (`posPnl * resolvedNum / resolvedDen`, the
-    haircut ratio stored at resolution). The handler's final dust sweep is included: it keeps the portfolio. -/
+    haircut ratio stored at resolution), and the claimed leg's `posPnl` is zeroed at `post` (no double claim:
+    `resolvedPayout` at `post` is `0`). The handler's final dust sweep is included: it keeps the portfolio. -/
 theorem handleClaimResolved_exact_payout {input : Ptr} {s post : SvmState}
     (layout : ∀ (dex mkt pfl : AccountView) (slice : LeanSVM.ByteSlice) (pid : Ptr) (parsed : SvmState),
       DexMarketPortfolioAccs.unpack input s = .ok (dex, mkt, pfl, slice, pid) parsed →
@@ -256,7 +257,9 @@ theorem handleClaimResolved_exact_payout {input : Ptr} {s post : SvmState}
       (Market.read parsed mkt.dataPtr).status = STATUS_RESOLVED ∧
       (PortfolioHeader.read post pfl.dataPtr).capital.toNat =
         (PortfolioHeader.read parsed pfl.dataPtr).capital.toNat +
-          resolvedPayout (Market.read parsed mkt.dataPtr) (legAt parsed pfl.dataPtr i) := by
+          resolvedPayout (Market.read parsed mkt.dataPtr) (legAt parsed pfl.dataPtr i) ∧
+      (legAt post pfl.dataPtr i).posPnl = 0 ∧
+      resolvedPayout (Market.read post mkt.dataPtr) (legAt post pfl.dataPtr i) = 0 := by
   obtain ⟨dex, mkt, pfl, slice, pid, parsed, i, hParse, hFind, hi, hRes, -, -, hPay⟩ := handleClaimResolved_spec h
   obtain ⟨pf, room⟩ := layout _ _ _ _ _ _ hParse
   exact ⟨dex, mkt, pfl, slice, pid, parsed, i, hParse, hFind, hi, hRes, (hPay pf room).2⟩

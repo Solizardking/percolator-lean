@@ -98,8 +98,9 @@ def resolvedPayout (market : Market) (leg : Leg) : Nat :=
   leg.posPnl.toNat * market.resolvedNum.toNat / market.resolvedDen.toNat
 open Percolator.Core.Kernels.Specs (PFrame Ctx freeLegIfEmpty_spec u64_add_toNat u64_eq_zero_of_not_pos) in
 /-- A successful claim (Op 17), chained from `input` and `s`: the leg `i` its `findLegLoop` selects on the resolved
-market is flat. Under the account layout and 8 bytes of stack, `resolvedPayout` fits the market's realized pool
-and the portfolio's capital at `post` (after the dust sweep) is its capital at entry plus exactly that payout. -/
+market is flat. Under the account layout and 8 bytes of stack, `resolvedPayout` fits the market's realized pool,
+the portfolio's capital at `post` (after the dust sweep) is its entry capital plus that payout, and the claimed
+leg's `posPnl` and `resolvedPayout` at `post` are both `0` (post-state of this run only). -/
 theorem handleClaimResolved_spec {input : Ptr} {s post : SvmState} (h : handleClaimResolved input s = .ok () post) :
     ∃ (dex mkt pfl : AccountView) (slice : LeanSVM.ByteSlice) (pid : Ptr) (parsed : SvmState) (i : UInt64),
     DexMarketPortfolioAccs.unpack input s = .ok (dex, mkt, pfl, slice, pid) parsed ∧
@@ -109,7 +110,9 @@ theorem handleClaimResolved_spec {input : Ptr} {s post : SvmState} (h : handleCl
       resolvedPayout (Market.read parsed mkt.dataPtr) (legAt parsed pfl.dataPtr i) ≤
         (Market.read parsed mkt.dataPtr).realizedPool.toNat ∧
       (PortfolioHeader.read post pfl.dataPtr).capital.toNat = (PortfolioHeader.read parsed pfl.dataPtr).capital.toNat +
-        resolvedPayout (Market.read parsed mkt.dataPtr) (legAt parsed pfl.dataPtr i)) := by
+        resolvedPayout (Market.read parsed mkt.dataPtr) (legAt parsed pfl.dataPtr i) ∧
+      (legAt post pfl.dataPtr i).posPnl = 0 ∧
+      resolvedPayout (Market.read post mkt.dataPtr) (legAt post pfl.dataPtr i) = 0) := by
   unfold handleClaimResolved at h
   peel h with ⟨dex, mkt, pfl, slice, pid⟩ parsed hParse
   svm_symexec h using [ta_priv% checkDexMarketPortfolio, findLeg_readOnly]
@@ -135,9 +138,16 @@ theorem handleClaimResolved_spec {input : Ptr} {s post : SvmState} (h : handleCl
   all_goals ctx_peel h
   all_goals
     bdn _ _ hFree
-    rw [sweepResolvedDust_preserves_pfl pf h, (freeLegIfEmpty_spec pf _ hi _ _ hFree).2.2.2.2.1, c.rh, ← hp]
+    obtain ⟨hSwH, hSwL⟩ := sweepResolvedDust_preserves_pfl pf h
+    obtain ⟨-, hClr, hKeep, -, hFrH, -⟩ := freeLegIfEmpty_spec pf _ hi _ _ hFree
+    have hPos : (legAt post pfl.dataPtr slotIdx).posPnl = 0 := by
+      change (Leg.read post (legPtrAt pfl.dataPtr slotIdx)).posPnl = 0
+      rw [hSwL slotIdx hi]
+      exact if he : _ then (hClr he).symm ▸ rfl else (hKeep he).symm ▸ c.rl.symm ▸ rfl
+    rw [hSwH, hFrH, c.rh, ← hp]
     exact ⟨by first | assumption | exact u64_eq_zero_of_not_pos ‹¬pay > 0› ▸ Nat.zero_le _,
-      by first | exact u64_add_toNat (by assumption) | exact u64_eq_zero_of_not_pos ‹¬pay > 0› ▸ rfl⟩
+      by first | exact u64_add_toNat (by assumption) | exact u64_eq_zero_of_not_pos ‹¬pay > 0› ▸ rfl,
+      hPos, by simp [resolvedPayout, hPos]⟩
 /-- The selected slot and the clock sample are shared by both successful
 refresh branches. A normal refresh may subsequently free the slot. -/
 theorem handleRefreshLeg_spec {input : Ptr} {s post : SvmState} (h : handleRefreshLeg input s = .ok () post) :
@@ -170,9 +180,8 @@ theorem handleRefreshLeg_spec {input : Ptr} {s post : SvmState} (h : handleRefre
       exact ((bind_ok_iff _ _ _ _ _).mp h).elim fun _ ⟨m, h1, h2⟩ => ⟨_, m, h1, h2⟩
     · obtain ⟨zero, h⟩ := bind_require_ok h
       exact Or.inr ⟨beq_iff_eq.mp zero, (bind_ok_iff _ _ _ _ _).mp h⟩
-/-- Typed record readback and array frame for the two stores of a bankruptcy
-probe. The frame hypotheses describe the account layout, independently of the
-probe's arithmetic checks. -/
+/-- Typed record readback and array frame for the two stores of a bankruptcy probe. The frame hypotheses describe the
+account layout, independently of the probe's arithmetic checks. -/
 theorem bankruptProbe_readback {d f i slot : Ptr} {pre marked post : SvmState}
     (hf : SpanValid f portfolioLayout.totalSize) (hd : SpanValid d Dex.size)
     (hdf : spansDisjoint d Dex.size f portfolioLayout.totalSize) (hi : i.toNat < 8)
@@ -200,9 +209,8 @@ private theorem packedMask (size tag : UInt64) (ht : tag &&& 3 = tag) : (((size 
   apply UInt64.toNat_inj.mp
   rw [h3, UInt64.toNat_or, Nat.or_mod_two_pow, ← h3 tag, ht, UInt64.toNat_shiftLeft, Nat.shiftLeft_eq,
     show (8 : UInt64).toNat % 64 = 8 from rfl, show size.toNat * 2 ^ 8 % 2 ^ 64 % 2 ^ 2 = 0 by omega, Nat.zero_or]
-/-- The two account counts used by this handler have the same executable CPI
-body as the TypedCpiExt wrapper. The wrapper's additional count guard reduces
-to true in both cases. -/
+/-- The two account counts used by this handler have the same executable CPI body as the TypedCpiExt wrapper. The
+wrapper's additional count guard reduces to true in both cases. -/
 theorem matcherCpi_single {prog ctx req : Ptr} {size : UInt64} : cpiCallMatcher prog ctx 0 0 req ((size <<< 8) ||| 1) =
     callExternalSigned1 prog ⟨req, ((size <<< 8) ||| 1) >>> 8⟩ ctx 1 := by
   unfold cpiCallMatcher callExternalSigned1 callExternalSigned
@@ -215,12 +223,10 @@ theorem matcherCpi_three {prog ctx extra lp req : Ptr} {size : UInt64} :
   simp (config := { decide := true }) only [packedMask size 3 (by decide), ↓reduceIte, beq_self_eq_true, Bool.or_true,
     show SolanaM.require true Err.invalidInstructionData = pure () by rfl, pure_bind, bind_assoc]
 section MatcherCpiFrame
-variable {c : Chain} {metas : List TxAccMeta} {signers : List Pubkey}
-  {ix : ByteArray} {progId : Pubkey} {n : Nat}
+variable {c : Chain} {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {progId : Pubkey} {n : Nat}
   (b : TxSlotBundle c metas signers ix progId n)
-/-- Every canonical account other than the context keeps its account data
-across the one-account matcher call. The frame applies to any CPI handler,
-including one governed by `CpiPolicyAgave`. -/
+/-- Every canonical account other than the context keeps its account data across the one-account matcher call. The frame
+applies to any CPI handler, including one governed by `CpiPolicyAgave`. -/
 theorem matcherCpi_single_preserves {ctx : Fin n} {callee request size : Ptr} {pre post : SvmState} {dirty : List Nat}
     (hCtx : b.nonDup ctx = true) (hPre : MemStackOr b.sPre pre (b.inDirtySlots dirty))
     (hHeader : AccMemUnchanged b.sPre pre (b.slotPtr ctx.val) 88) (room : StackRoom pre 257)
@@ -243,9 +249,8 @@ theorem matcherCpi_three_preserves {ctx extra lp : Fin n} {callee request size :
   ((b.callExternalSigned3_bundle_preserves_other_slots hCtx hExtra hLp hPre hHeader hExtraHeader hLpHeader room.1
     room.2 (matcherCpi_three ▸ h)).2.2.2.2.2.2 j hNd (by simpa using fun he => hNe (Fin.ext he))).2
 end MatcherCpiFrame
-/-- Successful clearing flattens the target position and decreases the market's
-active-position count by one at the checked subtraction. In an active market,
-the close kernel additionally requires the selected side's OI to be zero. -/
+/-- Successful clearing flattens the target position and decreases the market's active-position count by one at the
+checked subtraction. In an active market, the close kernel additionally requires the selected side's OI to be zero. -/
 theorem handleClearDeadLeg_spec {input : Ptr} {s post : SvmState} (h : handleClearDeadLeg input s = .ok () post) :
     ∃ (dex mkt pfl : AccountView) (slice : LeanSVM.ByteSlice) (pid : Ptr)
     (parsed beforeClose beforeFlat afterSide beforeCount afterCount : SvmState)

@@ -74,6 +74,7 @@ import Percolator.Verify.PromiseGovIncRewardFwd
 import Percolator.Verify.PromiseGovIncRewardFwdKit
 import Percolator.Verify.PromiseGovernanceAndIncentives
 import Percolator.Verify.PromiseInsuranceLp
+import Percolator.Verify.PromiseInsuranceTxSpecs
 import Percolator.Verify.PromiseLinkedCoreCpi
 import Percolator.Verify.PromiseLpExitGame
 import Percolator.Verify.PromiseMasterIndex
@@ -120,7 +121,7 @@ The trailing dot on each prefix delimits the namespace.
 The `AbstractKernelSpecs*.lean` modules declare their theorems in `Percolator.Core.Kernels.Specs`
 (plus five helper theorems in `Percolator.Verify.KernelSpecs`). All other proof modules live under
 `Percolator.Verify.*`. Auditing `"Percolator.Core.Kernels.Specs."` and `"Percolator.Verify."` covers
-`6,014` namespace-audited theorems on this tree (`449` under the first prefix, `5,565` under the second).
+`6,052` namespace-audited theorems on this tree (`449` under the first prefix, `5,603` under the second).
 -/
 
 namespace Percolator.Verify.TypedHygieneCheck

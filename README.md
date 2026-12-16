@@ -13,22 +13,22 @@ Companion programs provide quoting, pooled liquidity, oracles, incentives and vo
 
 ## What is proved, in one page
 
-The implementation is `13,098` lines of Lean. The proof stack is **`112` files and `27,686` lines** in
-[`Percolator/Verify/`](Percolator/Verify/), down from `1,970` files and `417,123` lines (`15.1x` smaller). It
+The implementation is `13,098` lines of Lean. The proof stack is **`113` files and `27,951` lines** in
+[`Percolator/Verify/`](Percolator/Verify/), down from `1,970` files and `417,123` lines (`14.9x` smaller). It
 is organised so that a person can audit it top-down:
 
 | Layer | Files | LOC | What it contains |
 |---|---:|---:|---|
-| **0. Compiled handler & kernel specs** | `68` | `18,145` | For all 21 Core handlers and most companion handlers: *a successful run passed these guards and made these writes* |
+| **0. Compiled handler & kernel specs** | `68` | `18,156` | For all 21 Core handlers and most companion handlers: *a successful run passed these guards and made these writes* |
 | **1. Certified ELF bridges** | `15` | `2,665` | For each of the 12 `--certify` ELF targets: what a certified artifact would imply. Conditional |
-| **2. Core user promises** | `11` | `2,664` | A readable ledger model of Core with the user promises proved on it, compiled Core summaries, and three compiled `#200` leaves (backward safety, forward cranks) |
-| **3. Companion & 6-program promises** | `16` | `3,902` | LP exit games, companion promise bundles, a six-program composition model, and nine compiled `#200` / `#176` leaves |
+| **2. Core user promises** | `11` | `2,667` | A readable ledger model of Core with the user promises proved on it, compiled Core summaries, and three compiled `#200` leaves (backward safety, forward cranks) |
+| **3. Companion & 6-program promises** | `17` | `4,152` | LP exit games, companion promise bundles, a six-program composition model, nine compiled `#200` / `#176` leaves, and the `#201` serialized-transaction insurance leaf |
 
-The remaining two files are the hygiene driver (`310` lines). The build-time audit in
-[`TypedHygieneCheck`](Percolator/Verify/TypedHygieneCheck.lean) reported `6,014`
-theorems (`5,565` under `Percolator.Verify.` and `449` under `Percolator.Core.Kernels.Specs.`) depending only
+The remaining two files are the hygiene driver (`311` lines). The build-time audit in
+[`TypedHygieneCheck`](Percolator/Verify/TypedHygieneCheck.lean) reported `6,052`
+theorems (`5,603` under `Percolator.Verify.` and `449` under `Percolator.Core.Kernels.Specs.`) depending only
 on `[propext, Classical.choice, Quot.sound]` (measured on this tree by `lake build --wfail Percolator
-Percolator.Verify.TypedHygieneCheck`, 843/843 jobs). Start reading at
+Percolator.Verify.TypedHygieneCheck`, 845/845 jobs). Start reading at
 [`PromiseMasterIndex`](Percolator/Verify/PromiseMasterIndex.lean).
 
 **Read this before relying on any promise below.** The smaller stack is easier to audit, and it proves *less*
@@ -130,7 +130,7 @@ another portfolio's withdrawal authority or bypass the taker's signed limit and 
 
 **Proof boundary (Compiled):** [Pinned authorities](Percolator/Verify/TypedMatcherSpecs.lean#L63) ·
 [Delegation and taker authorization](Percolator/Verify/AbstractTradeAndLiqSpecs.lean#L158) ·
-[CPI cannot write other accounts](Percolator/Verify/AbstractTradeAndLiqSpecsB.lean#L224) ·
+[CPI cannot write other accounts](Percolator/Verify/AbstractTradeAndLiqSpecsB.lean#L230) ·
 [Quantity and signed-price checks](Percolator/Verify/AbstractTradeAndLiqSpecsA.lean#L30).
 
 ### 3. Oracle AMM — `oracle_amm_matcher.so`
@@ -143,7 +143,7 @@ against LVR.
 
 **Proof boundary (Compiled):** [Pinned portfolio](Percolator/Verify/TypedOracleAmmSpecs.lean#L174) ·
 [Quote risk checks](Percolator/Verify/TypedOracleAmmSpecs.lean#L97) ·
-[Only context writable during CPI](Percolator/Verify/AbstractTradeAndLiqSpecsB.lean#L234) ·
+[Only context writable during CPI](Percolator/Verify/AbstractTradeAndLiqSpecsB.lean#L240) ·
 [No quote without an accepted feed](Percolator/Verify/AbstractCompanionSuiteAmm.lean#L239).
 The program has no configuration opcode. The init statement's account witnesses carry no parser binding (no
 equation ties them to the instruction's account list), and it lists its copies (magic, LP key, program key) on
@@ -276,7 +276,7 @@ deploy it as a production matcher.**
 
 **Proof boundary (Compiled):** [Magic/status/sequence checks](Percolator/Verify/AbstractTradeAndLiqSpecsA.lean#L24) ·
 [Quantity/price checks](Percolator/Verify/AbstractTradeAndLiqSpecsA.lean#L30) ·
-[CPI account frame](Percolator/Verify/AbstractTradeAndLiqSpecsB.lean#L234). These are Core's defenses against
+[CPI account frame](Percolator/Verify/AbstractTradeAndLiqSpecsB.lean#L240). These are Core's defenses against
 any matcher, not a correctness proof of the malicious fixture.
 
 ### 13. No-operation test fixture — `noop.so`
@@ -355,7 +355,7 @@ processes or leaves it pending, and loser credits repay insurance advances befor
 resolution, claims are paid pro rata with downward rounding. Whole-trace PnL solvency is not proved.
 [Live payout](Percolator/Verify/AbstractKernelSpecsRealize.lean#L155) ·
 [Repayment order](Percolator/Verify/AbstractKernelSpecsMath.lean#L61) ·
-[Resolved claim](Percolator/Verify/AbstractTradeAndLiqSpecsB.lean#L103) ·
+[Resolved claim](Percolator/Verify/AbstractTradeAndLiqSpecsB.lean#L104) ·
 [Claims fit the pool (Arithmetic)](Percolator/Verify/PromiseCoreOutageWindDown.lean#L209)
 
 **9. Can my position be automatically reduced?** *(Arithmetic; Compiled kernel.)* The ADL scale only moves
@@ -498,15 +498,25 @@ oracle bounds. Every model step changes state, and a ten-step witness moves thro
 
 Twelve `Promise*` files (and one Layer 0 kit) hold statements about compiled handlers that were added for `#200` and
 `#176`. Each is partial. [`PROOFS.md` §6.3](PROOFS.md#63-compiled-backward-safety-and-forward-cranks-three-files-200)
-and [§7.4](PROOFS.md#74-compiled-200--176-leaves-nine-files) give the premises.
+and [§7.4](PROOFS.md#74-compiled-200--176-leaves-nine-files) give the premises. One more leaf,
+[`PromiseInsuranceTxSpecs`](Percolator/Verify/PromiseInsuranceTxSpecs.lean), was added for `#201`
+([`PROOFS.md` §7.1](PROOFS.md#71-lp-exit-games-vault-and-insurance)).
 
 - **Core backward safety** *(Compiled)*. A netted trade (opcode 11, mode 4) that opens a residual passes initial margin
   on both portfolios, under an assumed portfolio layout and stack room. A second liquidation on a leg carrying the
   summary `SettledHealthy` fails, where the summary is a hypothesis and is not derived from a first liquidation.
-  `ClaimResolved` credits exactly the resolved payout.
+  `ClaimResolved` credits exactly the resolved payout, and at `post` the claimed leg has `posPnl = 0` and
+  `resolvedPayout = 0` (`#202`: facts about `post` of this one run, no second claim run is modelled).
   [`handleTrade_bothIm`](Percolator/Verify/PromiseCoreBackwardSafety.lean#L143) ·
   [`handleLiquidate_partial_second_errors_of_post`](Percolator/Verify/PromiseCoreBackwardSafety.lean#L230) ·
-  [`handleClaimResolved_exact_payout`](Percolator/Verify/PromiseCoreBackwardSafety.lean#L248)
+  [`handleClaimResolved_exact_payout`](Percolator/Verify/PromiseCoreBackwardSafety.lean#L249)
+- **Insurance specs on a serialized transaction (`#201`)** *(Compiled)*. On `serializeTxWithCpi`, the insurance and
+  buffer pool `Deposit` and `Withdraw` specs take no `accCallerWritable` premise: the handler's own `isWritable mkt`
+  check gives it (for `Withdraw`, whenever the payout is positive). Layouts and Core CPI contracts stay hypotheses, and
+  the bare-`SvmState` specs keep the premise because of caller-slot aliasing.
+  [`tx_insDeposit_refines_gen`](Percolator/Verify/PromiseInsuranceTxSpecs.lean#L108) ·
+  [`tx_withdraw_mktCallerWritable`](Percolator/Verify/PromiseInsuranceTxSpecs.lean#L219) ·
+  [`tx_withdraw_exact_payout`](Percolator/Verify/PromiseInsuranceTxSpecs.lean#L232)
 - **Core forward cranks** *(Compiled, forward)*. `StartWindDown` on a stale active market, `ResolveMarket` on a drained
   wind-down market with `totalPosPnl ≠ 0`, and `CloseAccount` on a flat emptied portfolio succeed on compiled
   `Core.dispatch`, over any chain. The `totalPosPnl = 0` branch of `ResolveMarket`, `ClearDeadLeg`, `ClaimResolved` and

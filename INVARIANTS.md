@@ -14,11 +14,11 @@ gap list are in [`PROOFS.md`](PROOFS.md). The user-facing summary is [`README.md
 - **Arithmetic**: a closed fact about `Nat`/`UInt64` formulas.
 - **Witness**: one concrete inhabited case.
 
-The implementation is `13,098` lines in `18` files. The proof stack is `112` files and `27,686` lines in
-`Percolator/Verify/`: four layers of `18,145`, `2,665`, `2,664` and `3,902` lines plus a `310`-line hygiene
-driver. The build-time `TypedHygieneCheck` audit reported `6,014`
-theorems (`5,565` under `Percolator.Verify.`, `449` under `Percolator.Core.Kernels.Specs.`) using only
-`[propext, Classical.choice, Quot.sound]` (verified on this tree, 843/843 jobs). Lean `v4.36.0` checks the proofs
+The implementation is `13,098` lines in `18` files. The proof stack is `113` files and `27,951` lines in
+`Percolator/Verify/`: four layers of `18,156`, `2,665`, `2,667` and `4,152` lines plus a `311`-line hygiene
+driver. The build-time `TypedHygieneCheck` audit reported `6,052`
+theorems (`5,603` under `Percolator.Verify.`, `449` under `Percolator.Core.Kernels.Specs.`) using only
+`[propext, Classical.choice, Quot.sound]` (verified on this tree, 845/845 jobs). Lean `v4.36.0` checks the proofs
 against the program on the pinned `lean-svm` revision `135e3a8ee56daf605e4eae54788a68ef79359151`.
 
 **This stack replaced a much larger one and proves less on compiled code.** Whole-trace invariants of the
@@ -263,7 +263,8 @@ Proof gaps, with the same identifiers as [`PROOFS.md` §8](PROOFS.md#8-known-pro
 ([`handleTrade_bothIm`](Percolator/Verify/PromiseCoreBackwardSafety.lean#L143), layout assumed), refusal of a second
 liquidation on a leg that is assumed `SettledHealthy`
 ([`handleLiquidate_partial_second_errors_of_post`](Percolator/Verify/PromiseCoreBackwardSafety.lean#L230)), exact
-resolved payout ([`handleClaimResolved_exact_payout`](Percolator/Verify/PromiseCoreBackwardSafety.lean#L248)), insurance
+resolved payout with the claimed leg's `posPnl = 0` and `resolvedPayout = 0` at `post` (`#202`,
+[`handleClaimResolved_exact_payout`](Percolator/Verify/PromiseCoreBackwardSafety.lean#L249)), insurance
 and buffer `minPayout` ([`handleWithdrawK_minPayout_enforced`](Percolator/Verify/PromiseCompBackwardSafety.lean#L27)),
 the vault payout bound
 ([`handleWithdrawVault_payout_le_spot_equity`](Percolator/Verify/PromiseCompBackwardSafety.lean#L113)) and owner
@@ -273,6 +274,14 @@ signatures on vault deposit, withdraw and cancel
 [`pvCancel_requires_owner_signer`](Percolator/Verify/PromiseCompBackwardSafety.lean#L242)). The forward certified-ELF
 lifts ([`certified_handler_forward`](Percolator/Verify/PromiseCertifiedForward.lean#L140)) start from a handler success
 and are conditional on G6.
+
+**Insurance specs on a serialized transaction (`#201`).** On `serializeTxWithCpi`, the insurance and buffer pool
+`Deposit` and `Withdraw` specs take no `accCallerWritable` premise
+([`tx_insDeposit_refines_gen`](Percolator/Verify/PromiseInsuranceTxSpecs.lean#L108),
+[`tx_withdraw_mktCallerWritable`](Percolator/Verify/PromiseInsuranceTxSpecs.lean#L219), the latter whenever the
+payout is positive). The handler's own `isWritable mkt` checks
+([deposit](Percolator/InsuranceModule.lean#L524), [withdraw](Percolator/InsuranceModule.lean#L734)) give it. Layouts and
+Core CPI contracts stay hypotheses, and the bare-`SvmState` specs keep the premise because of caller-slot aliasing.
 
 **Companion handlers with no spec theorem:** `PercolatorVault.SetVaultMatcher`, `RequestWithdrawVault`,
 `SettleMaturedWithdrawVault`, `RequestVaultAmmExit`, `CancelVaultAmmExit`;

@@ -87,6 +87,7 @@ import Percolator.Verify.PromiseGovIncRewardFwd
 import Percolator.Verify.PromiseGovIncRewardFwdKit
 import Percolator.Verify.PromiseGovernanceAndIncentives
 import Percolator.Verify.PromiseInsuranceLp
+import Percolator.Verify.PromiseInsuranceTxSpecs
 import Percolator.Verify.PromiseLinkedCoreCpi
 import Percolator.Verify.PromiseLpExitGame
 import Percolator.Verify.PromiseMasterIndex

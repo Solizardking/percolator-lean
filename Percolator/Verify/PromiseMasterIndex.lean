@@ -29,6 +29,7 @@ import Percolator.Verify.PromiseGovIncRewardFwd
 import Percolator.Verify.PromiseGovIncRewardFwdKit
 import Percolator.Verify.PromiseCompanionFootprintsA
 import Percolator.Verify.PromiseCompanionFootprintsB
+import Percolator.Verify.PromiseInsuranceTxSpecs
 
 /-!
 # Executive Audit Index — High-Level User Promises (`percolator-lean`)
@@ -65,6 +66,7 @@ the Layer 0 compiled handler/kernel specs and Layer 1 certified-ELF bridges (`Ty
    lifts to a certified ELF (`PromiseCertifiedForward`), Token-2022 custody traces relative to
    `Token2022HandlerPres` (`PromiseToken2022Trace`), the linked Core CPI run (`PromiseLinkedCoreCpi`), and the
    `LimitMatcher` write footprint (`PromiseCompanionFootprintsA`, `PromiseCompanionFootprintsB`).
+8. **Serialized-transaction Insurance specs, `#201`** (`PromiseInsuranceTxSpecs`): no `accCallerWritable` premise.
 -/
 
 set_option autoImplicit false

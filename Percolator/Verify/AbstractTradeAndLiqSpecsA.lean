@@ -233,9 +233,11 @@ theorem requirePortfolioIm_keeps {p q context slot : Ptr} {s post : SvmState} (h
     PortfolioHeader.read post q = PortfolioHeader.read s q :=
   have ⟨frame, _⟩ := freshLoop_frame hp context slot 0 true (room.mono (by grind)) (requirePortfolioIm_header h).1
   PortfolioHeader.read_eq_of_mem_agree hq (frame.accMemUnchanged (Nat.le_trans room.2 hq.1) (fun _ _ => id))
-/-- The resolved-market dust sweep writes only the DEX and market records, so the portfolio header is kept. -/
+/-- The resolved dust sweep writes only the DEX and market records, so the portfolio header and all 8 legs are kept. -/
 theorem sweepResolvedDust_preserves_pfl {d m p : Ptr} (pf : Specs.PFrame d m p) {s post : SvmState}
-    (h : sweepResolvedDust d m s = .ok () post) : PortfolioHeader.read post p = PortfolioHeader.read s p := by
+    (h : sweepResolvedDust d m s = .ok () post) :
+    PortfolioHeader.read post p = PortfolioHeader.read s p ∧
+    ∀ i : UInt64, i.toNat < 8 → Leg.read post (legPtrAt p i) = Leg.read s (legPtrAt p i) := by
   have f := pf.leg (i := 0) (by decide)
   have vd := pf.vd
   have vm := pf.vm
@@ -245,9 +247,13 @@ theorem sweepResolvedDust_preserves_pfl {d m p : Ptr} (pf : Specs.PFrame d m p) 
     all_goals
       subst_vars
       svm_dirty_frame
-  exact PortfolioHeader.read_eq_of_memStackOr f.vp w fun x hx hw => hw.elim
+  refine ⟨PortfolioHeader.read_eq_of_memStackOr f.vp w fun x hx hw => hw.elim
     (fun h => not_inSpan_of_spansDisjoint f.dp hx h) fun hw => hw.elim
-    (fun h => not_inSpan_of_spansDisjoint f.mp hx h) id
+    (fun h => not_inSpan_of_spansDisjoint f.mp hx h) id, fun i hi => ?_⟩
+  have fi := pf.leg hi
+  exact Leg.read_eq_of_memStackOr fi.vl w fun x hx hw => hw.elim
+    (fun h => not_inSpan_of_spansDisjoint fi.dl hx h) fun hw => hw.elim
+    (fun h => not_inSpan_of_spansDisjoint fi.ml hx h) id
 /-- Winner realization lowers the stack pointer by at most the 8 bytes of its one `mulDiv64`. -/
 theorem realizeWinnerPnl_stack {d m p pos ret : UInt64} {s t : SvmState} (room : StackRoom s 8)
     (h : realizeWinnerPnl d m p pos s = .ok ret t) : StackStep s t 8 := by
