@@ -1,7 +1,7 @@
 import Percolator.Verify.AbstractVaultLpTakeoverAuthSetup
 import Percolator.Verify.AbstractVaultLpTakeoverSweep
 import Percolator.Verify.AbstractVaultLpDelta
-import Percolator.Verify.TypedVaultQueueCpiTakeoverGate
+import Percolator.Verify.AbstractVaultQueueCpiTakeoverGate
 import LeanSVM.Verify.Hygiene
 /-!
 End-to-end authentic linked-CPI takeover refinement (`handleVaultTakeoverLiquidate`, Op 4)
@@ -16,8 +16,8 @@ open Percolator.Verify.AbstractShareLedgerVaultTakeoverCommit
 open Percolator.Verify.TypedChainComposition
 open Percolator.Verify.AbstractVaultLpNavMath Percolator.Verify.AbstractVaultLpDelta
 open Percolator.Verify.AbstractVaultLpTakeoverAuthSetup Percolator.Verify.AbstractVaultLpTakeoverSweep
-open Percolator.Verify.TypedVaultAmmRewards Percolator.Verify.TypedVaultQueueCpiTakeoverPre
-open Percolator.Verify.TypedVaultQueueCpiTakeoverGate Percolator.Verify.TypedVaultQueueCpiTakeoverMid
+open Percolator.Verify.TypedVaultAmmRewards Percolator.Verify.AbstractVaultQueueCpiTakeoverPre
+open Percolator.Verify.AbstractVaultQueueCpiTakeoverGate Percolator.Verify.AbstractVaultQueueCpiTakeoverMid
 
 /-- Authentic full-handler refinement for `handleVaultTakeoverLiquidate` under
 `serializeTxWithLinkedCpi` registering Core (`cfg.w.progId` / `Core.dispatch`):

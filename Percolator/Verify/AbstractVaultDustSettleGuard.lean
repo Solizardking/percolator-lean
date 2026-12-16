@@ -177,7 +177,7 @@ theorem compiled_settle_burn {a : SettleAccs} {pend curSlot curSh totSh live pay
       ((keepWord capF rdata (by decide) (fun _ _ _ w => w)).trans hPend)
   have eff := AbstractShareLedgerVaultWithdraw.vault_receipt_burn_effect G.rspan G.ospan G.ro roomB hiB cov
     (pendPre ▸ cov) hApp
-  have appF := TypedVaultQueueNiWithdrawAux.applyWithdraw_frame G.rspan G.ospan G.ro roomB hiB hApp
+  have appF := AbstractVaultQueueNiWithdrawAux.applyWithdraw_frame G.rspan G.ospan G.ro roomB hiB hApp
   have appS := (AbstractVaultWithdrawExists.app_pl _ _ _ _ _ _ _ roomB hApp).2
   have midF : MemStackOr sB sB₃ (fun x => inSpan (dataPtr a.vault + PvOff.totalShares) 8 x ∨
       inSpan (dataPtr a.receipt + PvRecOff.cumShareSlots) 16 x) := by svm_frame_close

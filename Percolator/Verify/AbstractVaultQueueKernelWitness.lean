@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedVaultQueueNiFixture
+import Percolator.Verify.AbstractVaultQueueNiFixture
 import Percolator.Verify.AbstractCpiWitnessKit
 import LeanSVM.Verify.Hygiene
 
@@ -11,7 +11,7 @@ successful run and both supply readbacks and no longer states the `MemStackOr` w
 set_option autoImplicit false
 namespace Percolator.Verify.AbstractVaultQueueKernelWitness
 open LeanSVM LeanSVM.Verify Percolator Percolator.PercolatorVault
-open Percolator.Verify.AbstractShareLedgerTrace Percolator.Verify.TypedVaultQueueNiFixture
+open Percolator.Verify.AbstractShareLedgerTrace Percolator.Verify.AbstractVaultQueueNiFixture
 open Percolator.Verify.AbstractCpiWitnessKit
 
 /-- Serialized vault slot of the Op 3 fixture. -/

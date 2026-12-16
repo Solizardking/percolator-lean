@@ -1,6 +1,6 @@
 import Percolator.Verify.AbstractVaultLpTakeoverLiqCpi
 import Percolator.Verify.AbstractVaultLpTakeoverBind
-import Percolator.Verify.TypedVaultQueueCpiTakeoverTrail
+import Percolator.Verify.AbstractVaultQueueCpiTakeoverTrail
 import LeanSVM.Verify.Hygiene
 /-!
 Phase 0-2 authentic linked-CPI decomposition for `handleVaultTakeoverLiquidate` (Op 4) under
@@ -13,7 +13,7 @@ open LeanSVM.Verify.LinkedCpiAuto Percolator Percolator.Core Percolator.Percolat
 open Percolator.Verify.AbstractShareLedgerVaultOps Percolator.Verify.AbstractShareLedgerVaultTakeover
 open Percolator.Verify.AbstractShareLedgerVaultTakeoverCommit Percolator.Verify.AbstractVaultLpTakeoverLiqCpi
 open Percolator.Verify.TypedVaultAmmRewards Percolator.Verify.AbstractVaultLpTakeoverBind
-open Percolator.Verify.TypedVaultQueueCpiTakeoverPre Percolator.Verify.TypedVaultQueueCpiTakeoverTrail
+open Percolator.Verify.AbstractVaultQueueCpiTakeoverPre Percolator.Verify.AbstractVaultQueueCpiTakeoverTrail
 /-- Authentic Phase 0-2 decomposition of `handleVaultTakeoverLiquidate` under
 `serializeTxWithLinkedCpi` registering Core (`percProgId` / `Core.dispatch`). -/
 theorem takeover_auth_phases_0_2 {vaultProgId percProgId : Pubkey} {c : Chain}
@@ -95,7 +95,7 @@ theorem takeover_auth_phases_0_2 {vaultProgId percProgId : Pubkey} {c : Chain}
       change 256 ≤ pre.stackSp.toNat
       omega) (Nat.le_of_eq hPreSp) hRun
   obtain ⟨b', nd, fixed, countLength⟩ := takeover_entry_bundle_linked b.hB
-    (entry : TakeoverEntry ACC_MEM_LO (TypedVaultQueueNiReadback.serializeTxWithLinkedCpi
+    (entry : TakeoverEntry ACC_MEM_LO (AbstractVaultQueueNiReadback.serializeTxWithLinkedCpi
       c metas signers ix vaultProgId hCpi [pubkeyToBytes percProgId]) v pfl perc fee victim)
   change [v, entry.amm, entry.dex, entry.market, victim, fee, entry.mint, entry.dexVault,
       entry.token, pfl, entry.auth, perc, entry.feed] =

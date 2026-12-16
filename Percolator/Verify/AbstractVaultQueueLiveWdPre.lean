@@ -2,8 +2,8 @@ import Percolator.Verify.AbstractVaultQueueLiveWdKeys
 import Percolator.Verify.AbstractVaultQueueLiveWdFrame
 import Percolator.Verify.AbstractVaultQueueLiveWdMid
 import Percolator.Verify.AbstractVaultQueueLiveStagePriv
-import Percolator.Verify.TypedVaultQueueLiveMath
-import Percolator.Verify.TypedVaultQueueNiFixture
+import Percolator.Verify.AbstractVaultQueueLiveMath
+import Percolator.Verify.AbstractVaultQueueNiFixture
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -19,9 +19,10 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec LeanSVM.Verify.TxCommitFrame 
 open AbstractShareLedgerTrace AbstractShareLedgerVaultWithdraw AbstractShareLedgerVaultWithdrawCommit
 open AbstractSameSlotPoolVaultWdHelper AbstractSameSlotPoolVaultWdSteps AbstractSameSlotPoolVaultWdPre
 open AbstractVaultLpDelta
-open AbstractVaultDeposit TypedVaultQueueNiSteps TypedQueueNiMath TypedVaultQueueNiReadback
-open TypedVaultQueueNiWithdrawAux TypedVaultQueueNiFixture TypedVaultQueueLiveMath TypedVaultQueueCpiPriv
-open AbstractVaultQueueLiveStagePriv TypedVaultQueueCpiDepKeys TypedVaultQueueCpiDepFrame AbstractVaultQueueLiveWdMid
+open AbstractVaultDeposit AbstractVaultQueueNiSteps TypedQueueNiMath AbstractVaultQueueNiReadback
+open AbstractVaultQueueNiWithdrawAux AbstractVaultQueueNiFixture AbstractVaultQueueLiveMath AbstractVaultQueueCpiPriv
+open AbstractVaultQueueLiveStagePriv AbstractVaultQueueCpiDepKeys
+open AbstractVaultQueueCpiDepFrame AbstractVaultQueueLiveWdMid
 open AbstractVaultQueueLiveWdKeys AbstractVaultQueueLiveWdFrame
 
 /-- Extracts the full pre-CPI Op 3 (`WithdrawVault`) bundle, pinned keys, share/payout bounds,

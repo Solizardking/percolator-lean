@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractExactVaultSpecCpi
-import Percolator.Verify.TypedVaultQueueCpiWdStage
+import Percolator.Verify.AbstractVaultQueueCpiWdStage
 import Percolator.Verify.AbstractVaultDustSettleGeom
 
 /-! # Exact Vault Spec Keystone: Core Withdraw CPI Frame (Issue #171)
@@ -13,7 +13,7 @@ namespace Percolator.Verify.AbstractExactVaultSpecCpiWithdraw
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec LeanSVM.Verify.CpiInvokeAuto Percolator
 open LeanSVM.AccountView (dataPtr keyPtr)
 open Percolator.PercolatorVault Percolator.Verify.AbstractExactVaultSpecModel
-open Percolator.Verify.AbstractExactVaultSpecCpi Percolator.Verify.TypedVaultQueueCpiWdStage
+open Percolator.Verify.AbstractExactVaultSpecCpi Percolator.Verify.AbstractVaultQueueCpiWdStage
 open Percolator.Verify.AbstractShareLedgerVaultTakeover Percolator.Verify.AbstractVaultDustSettleGeom
 open LeanSVM.Verify.WireAuto.CpiBufAuto (inAccMem)
 
@@ -28,7 +28,7 @@ theorem withdraw_cpi_keeps {perc trail : AccountView} {accs qty vk count : Ptr} 
     (trailPath : TakeoverTrailPath s trail trails)
     (run : cpiVaultTransfer7 perc accs IxOp.withdrawCollateral qty vk bump 1 trail count s = .ok () t) :
     CpiKeeps s t (wdBaseViews s accs ++ trails) := by
-  obtain ⟨buf, u, wire, ok, _⟩ := TypedVaultQueueCpiWdStage.wd_cpi_stage_full room hi
+  obtain ⟨buf, u, wire, ok, _⟩ := AbstractVaultQueueCpiWdStage.wd_cpi_stage_full room hi
     (fun k hk => AccWindow.of_inAccMem88 (mems _ (List.mem_append_left _ (List.mem_map_of_mem hk))))
     trailing trailLength trailPath run
   exact signed_cpi_keeps wire ok hi mems nowrap
@@ -76,7 +76,7 @@ theorem settle_paid_keeps {a : SettleAccs} {payout : UInt64} {sPost t : SvmState
     have K : CpiKeeps u t (payoutViews a ++ trails) := views ▸ withdraw_cpi_keeps
       (Nat.le_trans (Nat.le_sub_of_add_le g.room) st.1) (Nat.le_trans st.2 g.hi) (views ▸ g.mems)
       (views ▸ fun y hy => CpiKeeps.len_eq same (g.mems y hy) ▸ g.nowrap y hy) g.count g.length
-      (TypedVaultQueueCpiWdTrail.trailPath_of_mem_above same g.path) run
+      (AbstractVaultQueueCpiWdTrail.trailPath_of_mem_above same g.path) run
     exact CpiKeeps.of_prefix same g.mems K x xHi (g.outside x hx)
 
 /-- The exact vault and receipt records survive the Op 9 payout CPI, from geometry alone. -/

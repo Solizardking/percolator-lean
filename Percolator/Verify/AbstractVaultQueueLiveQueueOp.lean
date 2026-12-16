@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractVaultQueueLivePin
-import Percolator.Verify.TypedVaultQueueNiSteps
+import Percolator.Verify.AbstractVaultQueueNiSteps
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -12,7 +12,7 @@ namespace Percolator.Verify.AbstractVaultQueueLiveQueueOp
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.PercolatorVault
 open AbstractShareLedgerTrace AbstractShareLedgerVault TypedQueueNiMath AbstractVaultLpDelta AbstractOpenOwnerBase
-open AbstractVaultLpStepProof TypedVaultQueueNiSteps TypedVaultQueueLiveMath AbstractVaultQueueLivePin
+open AbstractVaultLpStepProof AbstractVaultQueueNiSteps AbstractVaultQueueLiveMath AbstractVaultQueueLivePin
 
 theorem vault_cancel_preserves_pin {cfg : VaultLpConfig} {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey}
     {ix : ByteArray} {hCpi : VerifyCpiHandler} {t : SvmState} (bounds : AgaveTxBounds c metas sg ix)

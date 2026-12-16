@@ -24,7 +24,7 @@ open Percolator.Verify.AbstractShareLedgerVaultWithdraw Percolator.Verify.Abstra
 open Percolator.Verify.AbstractVaultLpNavMath Percolator.Verify.AbstractVaultLpReceiptNi
 open Percolator.Verify.AbstractVaultLpCoreFrame Percolator.Verify.AbstractVaultLpDelta
 open Percolator.Verify.AbstractVaultLpWithdrawPre Percolator.Verify.AbstractVaultLpWithdrawPreProof
-open Percolator.Verify.AbstractVaultLpVaultLink Percolator.Verify.TypedVaultQueueNiSteps
+open Percolator.Verify.AbstractVaultLpVaultLink Percolator.Verify.AbstractVaultQueueNiSteps
 open Percolator.Verify.AbstractVaultLpWdAuthAux Percolator.Verify.AbstractVaultLpWdAuthCpi
 open Percolator.Verify.AbstractVaultLpWdNegDelta
 
@@ -93,10 +93,10 @@ theorem withdraw_authentic_pos_post_gate {cfg : VaultLpConfig} {c : Chain} {preP
   have hTotPre : ((serializeTxWithLinkedCpi c metas sg ix cfg.vaultProgId hCpi
       [pubkeyToBytes cfg.w.progId]).readU64 (b.dataPtr 0 + PvOff.totalShares)).toNat =
       vaultTotalShares c cfg.vaultKey :=
-    TypedVaultQueueNiReadback.bundle_pre_vaultTotalShares_linked b 0 (hNd 0) hKey0 hLive.1
+    AbstractVaultQueueNiReadback.bundle_pre_vaultTotalShares_linked b 0 (hNd 0) hKey0 hLive.1
   have hNavPre : vaultNavNat (serializeTxWithLinkedCpi c metas sg ix cfg.vaultProgId hCpi
       [pubkeyToBytes cfg.w.progId]) (b.slotPtr 5) = VaultRealizedEquity prePfl := by
-    refine (TypedVaultQueueNiReadback.bundle_pre_vaultCapNav_linked b 5 (hNd 5) hKey5
+    refine (AbstractVaultQueueNiReadback.bundle_pre_vaultCapNav_linked b 5 (hNd 5) hKey5
       ⟨prePfl, hPflLk, hPflOwn, hPflSz, hPflMag⟩).trans ?_
     unfold vaultCapNav VaultRealizedEquity Chain.acctOrEmpty
     rw [hPflLk]
@@ -189,7 +189,7 @@ theorem withdraw_authentic_pos_post_gate {cfg : VaultLpConfig} {c : Chain} {preP
         obtain rfl : j = 5 := txAccSpecs_nonDup_unique c metas sg hj h5Lt hNdJ
           (b.hNonDup 5 (hNd 5)) (hKJ.trans hKey5.symm)
         have hGe35 : (b.slotPtr 3).toNat ≤ (b.slotPtr 5).toNat :=
-          TypedVaultQueueNiWithdrawAux.slot_ge_three b (j := 5) (by decide)
+          AbstractVaultQueueNiWithdrawAux.slot_ge_three b (j := 5) (by decide)
         have hHi5 : (b.slotPtr 5).toNat + 88 + (b.acct 5).data.size + 10240 < 2 ^ 64 :=
           (b.slot_info (hNd 5)).2.1
         have h1 : (b.slotPtr 5 + 40).toNat ≤ x.toNat := hx.1

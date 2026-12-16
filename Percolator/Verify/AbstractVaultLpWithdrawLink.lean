@@ -18,7 +18,7 @@ namespace Percolator.Verify.AbstractVaultLpWithdrawLink
 open LeanSVM LeanSVM.Verify Percolator.PercolatorVault
 open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractVaultDeposit
 open Percolator.Verify.AbstractShareLedgerTrace
-open Percolator.Verify.TypedVaultQueueNiWithdrawAux
+open Percolator.Verify.AbstractVaultQueueNiWithdrawAux
 open Percolator.Verify.AbstractVaultLpNavMath Percolator.Verify.AbstractVaultLpReceiptNi
 open Percolator.Verify.AbstractVaultLpDeferredCpi Percolator.Verify.AbstractVaultLpDeferredFrames
 open Percolator.Verify.AbstractVaultLpWithdrawPre Percolator.Verify.AbstractVaultLpWithdrawPreProof
@@ -65,12 +65,12 @@ theorem pv_withdraw_commit_supply_and_nav {vaultProgId vaultKey lpPflKey : Pubke
   have hTotFr : MemStackOr b.sPre tPv (BelowSlot3 b) :=
     (hB2B3.trans_union hCpiFr).weaken (fun _ h => h.elim id False.elim)
   have h5Lt : 5 < pvMetas.length := Nat.lt_of_lt_of_le (by decide) b.hLen
-  have key0 : b.key 0 = vaultKey := TypedVaultQueueNiCommit.bundle_key_of_getElem? b 0 hKey0
-  have key5 : b.key 5 = lpPflKey := TypedVaultQueueNiCommit.bundle_key_of_getElem? b 5 hKey5
+  have key0 : b.key 0 = vaultKey := AbstractVaultQueueNiCommit.bundle_key_of_getElem? b 0 hKey0
+  have key5 : b.key 5 = lpPflKey := AbstractVaultQueueNiCommit.bundle_key_of_getElem? b 5 hKey5
   have hPreTot : ((serializeTxWithCpi c pvMetas pvSigners pvIx vaultProgId
       deferredCoreCpiHandler).readU64 (b.dataPtr 0 + PvOff.totalShares)).toNat =
       vaultTotalShares c vaultKey :=
-    TypedVaultQueueNiReadback.bundle_pre_vaultTotalShares b 0 (hNd 0) key0 hLive.1
+    AbstractVaultQueueNiReadback.bundle_pre_vaultTotalShares b 0 (hNd 0) key0 hLive.1
   have hPreNav : vaultNavNat (serializeTxWithCpi c pvMetas pvSigners pvIx vaultProgId
       deferredCoreCpiHandler) (b.slotPtr 5) = VaultRealizedEquity prePfl := by
     unfold vaultNavNat VaultRealizedEquity pflOf
@@ -99,8 +99,8 @@ theorem pv_withdraw_commit_supply_and_nav {vaultProgId vaultKey lpPflKey : Pubke
         (b.dataPtr 0 + PvOff.totalShares) - burn :=
     (hCpiFr.readU64_outside hVSp (off := PvOff.totalShares) (by decide) (fun _ _ h => h)).trans hSh2
   obtain ⟨hRb0, hMag0⟩ :=
-    TypedVaultQueueNiReadback.slot_readback_and_magic_of_unchanged92 hw0 key0 hLive.1 hHdr0T
-  have hV := TypedVaultQueueNiReadback.slotReadback_isLiveVault hRb0 key0 hLive.1 hMag0
+    AbstractVaultQueueNiReadback.slot_readback_and_magic_of_unchanged92 hw0 key0 hLive.1 hHdr0T
+  have hV := AbstractVaultQueueNiReadback.slotReadback_isLiveVault hRb0 key0 hLive.1 hMag0
   have hSubNat : (tPv.readU64 (b.dataPtr 0 + PvOff.totalShares)).toNat =
       vaultTotalShares c vaultKey - burn.toNat := by
     rw [hShT, u64_sub_toNat_noWrap hBurnLe, hPreTot]

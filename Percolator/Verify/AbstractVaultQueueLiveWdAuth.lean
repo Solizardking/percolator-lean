@@ -1,7 +1,7 @@
-import Percolator.Verify.TypedVaultQueueCpiTransfer
-import Percolator.Verify.TypedVaultQueueCpiWdStage
-import Percolator.Verify.TypedVaultQueueCpiWdTrail
-import Percolator.Verify.TypedVaultQueueCpiCommitAux
+import Percolator.Verify.AbstractVaultQueueCpiTransfer
+import Percolator.Verify.AbstractVaultQueueCpiWdStage
+import Percolator.Verify.AbstractVaultQueueCpiWdTrail
+import Percolator.Verify.AbstractVaultQueueCpiCommitAux
 import Percolator.Verify.AbstractSameSlotPoolVaultWdCpi
 import LeanSVM.Verify.Hygiene
 
@@ -19,8 +19,9 @@ open LeanSVM LeanSVM.Verify LeanSVM.CPI LeanSVM.Verify.CpiInvokeAuto LeanSVM.Ver
 open Percolator.Core Percolator.PercolatorVault
 open AbstractShareLedgerVaultOps AbstractShareLedgerVaultTakeover AbstractShareLedgerVaultWithdraw
 open AbstractShareLedgerVaultWithdrawCommit AbstractShareLedgerVaultTakeoverCommit AbstractShareLedgerVaultTrace
-open AbstractSameSlotPoolVaultWdCpi TypedVaultQueueCpiTransfer TypedVaultQueueCpiWdStage TypedVaultQueueCpiDepFrame
-open TypedVaultQueueCpiWdTrail TypedVaultQueueCpiCommitAux
+open AbstractSameSlotPoolVaultWdCpi AbstractVaultQueueCpiTransfer
+open AbstractVaultQueueCpiWdStage AbstractVaultQueueCpiDepFrame
+open AbstractVaultQueueCpiWdTrail AbstractVaultQueueCpiCommitAux
 
 /-- Authentic-CPI postcondition for Op 3 (`WithdrawVault`) `hwCpi` with `payout > 0`
 and `0 ≤ nm ≤ 8` trailing read-only markets, in BOTH `.direct` and `.committed` modes

@@ -1,7 +1,7 @@
 import Percolator.Verify.AbstractVaultQueueLiveWdFrame
 import Percolator.Verify.AbstractSameSlotPoolVaultWdBookHelper
-import Percolator.Verify.TypedVaultQueueCpiPriv
-import Percolator.Verify.TypedVaultQueueNiSteps
+import Percolator.Verify.AbstractVaultQueueCpiPriv
+import Percolator.Verify.AbstractVaultQueueNiSteps
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -16,8 +16,8 @@ check of `loadFreshPvNav`, and `priv_of_plain` turns a memory-and-stack-only ste
 namespace Percolator.Verify.AbstractVaultSettleFrame
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.TxCommitFrame Percolator Percolator.PercolatorVault
-open Percolator.Verify.AbstractShareLedgerVaultWithdrawCommit Percolator.Verify.TypedVaultQueueCpiPriv
-open Percolator.Verify.TypedVaultQueueNiWithdrawAux Percolator.Verify.AbstractSameSlotPoolVaultWdBookHelper
+open Percolator.Verify.AbstractShareLedgerVaultWithdrawCommit Percolator.Verify.AbstractVaultQueueCpiPriv
+open Percolator.Verify.AbstractVaultQueueNiWithdrawAux Percolator.Verify.AbstractSameSlotPoolVaultWdBookHelper
 open Percolator.Verify.AbstractVaultWithdrawExists (Plain)
 
 /-- A memory-and-stack-only step keeps the CPI handler, the caller privileges and the linked callees. -/

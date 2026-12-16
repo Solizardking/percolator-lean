@@ -15,7 +15,7 @@ open LeanSVM LeanSVM.Verify
 open LeanSVM.Verify.TxCommitFrame LeanSVM.Verify.LinkedCpiAuto
 open Percolator.PercolatorVault
 open Percolator.Verify.AbstractShareLedgerVaultWithdraw Percolator.Verify.AbstractVaultDeposit
-open Percolator.Verify.TypedVaultQueueNiSteps Percolator.Verify.TypedVaultQueueNiWithdrawAux
+open Percolator.Verify.AbstractVaultQueueNiSteps Percolator.Verify.AbstractVaultQueueNiWithdrawAux
 open Percolator.Verify.AbstractVaultLpWithdrawPre Percolator.Verify.AbstractVaultLpWithdrawPreAux
 open Percolator.Verify.AbstractSameSlotPoolVaultWdPre Percolator.Verify.AbstractVaultQueueLiveWdFrame
 
@@ -182,7 +182,7 @@ theorem pvWithdrawPreCpi_bounds_linked {vaultProgId : Pubkey} {c : Chain}
     hDead, hPayLe, hSh2.trans (congrArg (fun v => v - _)
       ((serializeTxWithCpi_readU64 ..).trans (readU64_linked ..).symm)), hB2B3, hHdr0, by omega, by omega,
     hB2Cpi.trans (hB1Cpi.trans (hAlCpi.trans
-      (Percolator.Verify.TypedVaultQueueNiWithdrawCfg.getClockSlot_cpi
+      (Percolator.Verify.AbstractVaultQueueNiWithdrawCfg.getClockSlot_cpi
         (by change 40 ≤ STACK_MEM_HI.toNat
             decide) hClk)))⟩
 

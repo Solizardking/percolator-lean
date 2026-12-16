@@ -1,6 +1,6 @@
 import Percolator.Verify.AbstractVaultQueueLiveDeposit
 import Percolator.Verify.AbstractVaultQueueLiveWithdraw
-import Percolator.Verify.TypedVaultQueueCpiTakeover
+import Percolator.Verify.AbstractVaultQueueCpiTakeover
 import Percolator.Verify.AbstractVaultQueueLiveQueueOp
 import LeanSVM.Verify.Hygiene
 
@@ -22,8 +22,8 @@ namespace Percolator.Verify.AbstractVaultQueueLiveStep
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.TxCommitFrame Percolator Percolator.PercolatorVault
 open Percolator.OracleAmmMatcher Percolator.Core.VaultOps Percolator.Core.SimpleOps Percolator.Core.TradeAndLiqOps
 open TypedChainComposition TypedCoreOwnerScopedNi AbstractShareLedgerTrace
-open AbstractShareLedgerVaultTakeoverCommit AbstractVaultLpDelta AbstractVaultLpStep TypedVaultQueueNiSteps
-open TypedVaultQueueNiReadback TypedVaultQueueLiveMath
+open AbstractShareLedgerVaultTakeoverCommit AbstractVaultLpDelta AbstractVaultLpStep AbstractVaultQueueNiSteps
+open AbstractVaultQueueNiReadback AbstractVaultQueueLiveMath
 
 /-- Compiled live-AMM + multi-LP step relation tracking realised LP portfolio loss `lossDelta`. -/
 inductive CompiledVaultLiveQueueStep (cfg : VaultLpConfig) (rKey lpOwner : Pubkey) : Chain → Chain → Nat → Prop where

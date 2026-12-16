@@ -69,7 +69,7 @@ theorem vault_slot0_commit_readback {vaultProgId vaultKey : Pubkey} {c : Chain}
     (hPos : 0 < newTot.toNat) :
     VaultLiveAt vaultProgId vaultKey (commitTx c metas signers t) ∧
     vaultTotalShares (commitTx c metas signers t) vaultKey = newTot.toNat := by
-  obtain ⟨hV, hEq⟩ := TypedVaultQueueNiReadback.slotReadback_isLiveVault
+  obtain ⟨hV, hEq⟩ := AbstractVaultQueueNiReadback.slotReadback_isLiveVault
     (TxCommitFrame.readback_of_header hw hHdr).1 hKey hLive.1 ((congrArg t.readU32 (u64_add_0 _)).symm.trans hMag)
   have hTotEq : vaultTotalShares (commitTx c metas signers t) vaultKey = newTot.toNat :=
     hEq.trans (congrArg UInt64.toNat hTot)
@@ -83,7 +83,7 @@ theorem vault_slot0_pre_totalShares {vaultProgId vaultKey : Pubkey} {c : Chain}
     (hLive : VaultLiveAt vaultProgId vaultKey c) :
     (b.sPre.readU64 (b.dataPtr 0 + PvOff.totalShares)).toNat = vaultTotalShares c vaultKey :=
   (congrArg UInt64.toNat (serializeTxWithCpi_readU64 ..)).symm.trans
-    (TypedVaultQueueNiReadback.bundle_pre_vaultTotalShares (hCpi := defaultCpiHandler) b ⟨0, h0⟩ nd0
+    (AbstractVaultQueueNiReadback.bundle_pre_vaultTotalShares (hCpi := defaultCpiHandler) b ⟨0, h0⟩ nd0
       hKey hLive.1)
 
 /-- Any account whose serialized non-dup bytes lie outside `P` is preserved across `commitTx`

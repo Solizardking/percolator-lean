@@ -1,7 +1,7 @@
 import Percolator.Verify.AbstractVaultQueueLiveDepPre
 import Percolator.Verify.AbstractVaultQueueLiveDepAuth
-import Percolator.Verify.TypedVaultQueueCpiDepFrame
-import Percolator.Verify.TypedVaultQueueCpiCommitAux
+import Percolator.Verify.AbstractVaultQueueCpiDepFrame
+import Percolator.Verify.AbstractVaultQueueCpiCommitAux
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -16,9 +16,10 @@ namespace Percolator.Verify.AbstractVaultQueueLiveDeposit
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.TxCommitFrame Percolator Percolator.Core Percolator.PercolatorVault
 open AbstractShareLedgerTrace AbstractShareLedgerVaultOps AbstractSameSlotPoolVaultDepBundle AbstractVaultLpDelta
-open AbstractVaultDeposit TypedVaultQueueNiSteps TypedVaultQueueNiReadback TypedVaultQueueLiveMath
-open AbstractVaultQueueLiveDepPre AbstractVaultQueueLiveDepAuth TypedVaultQueueCpiDepFrame TypedVaultQueueCpiCommitAux
-open TypedVaultQueueCpiDepKeys
+open AbstractVaultDeposit AbstractVaultQueueNiSteps AbstractVaultQueueNiReadback AbstractVaultQueueLiveMath
+open AbstractVaultQueueLiveDepPre AbstractVaultQueueLiveDepAuth
+open AbstractVaultQueueCpiDepFrame AbstractVaultQueueCpiCommitAux
+open AbstractVaultQueueCpiDepKeys
 
 private theorem linked_readU64 (c : Chain) (metas : List TxAccMeta) (sg : List Pubkey)
     (ix : ByteArray) (pid : Pubkey) (hCpi : VerifyCpiHandler) (linked : List (List UInt8)) (p : Ptr) :

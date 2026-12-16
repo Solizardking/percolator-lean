@@ -1,9 +1,9 @@
 import Percolator.Verify.AbstractSameSlotPoolVaultWdPre
 import Percolator.Verify.AbstractSameSlotPoolVaultWdCpi
-import Percolator.Verify.TypedVaultQueueCpiDepFrame
-import Percolator.Verify.TypedVaultQueueCpiDepKeys
-import Percolator.Verify.TypedVaultQueueCpiCommitAux
-import Percolator.Verify.TypedVaultQueueNiWithdrawAux
+import Percolator.Verify.AbstractVaultQueueCpiDepFrame
+import Percolator.Verify.AbstractVaultQueueCpiDepKeys
+import Percolator.Verify.AbstractVaultQueueCpiCommitAux
+import Percolator.Verify.AbstractVaultQueueNiWithdrawAux
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -17,10 +17,12 @@ dispatch-to-handler routing, entry key binding, zero-payout portfolio frame, and
 namespace Percolator.Verify.AbstractVaultQueueLiveWdKeys
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec LeanSVM.Verify.TxCommitFrame Percolator Percolator.PercolatorVault
-open AbstractShareLedgerTrace AbstractShareLedgerVaultWithdraw TypedVaultQueueNiReadback TypedVaultQueueNiWithdrawAux
-open TypedVaultQueueNiSteps TypedVaultQueueLiveMath AbstractVaultLpDelta AbstractShareLedgerVaultWithdrawCommit
-open AbstractShareLedgerVaultTrace AbstractSameSlotPoolVaultWdCpi TypedVaultQueueCpiDepFrame TypedVaultQueueCpiDepKeys
-open TypedVaultQueueCpiCommitAux
+open AbstractShareLedgerTrace AbstractShareLedgerVaultWithdraw
+open AbstractVaultQueueNiReadback AbstractVaultQueueNiWithdrawAux
+open AbstractVaultQueueNiSteps AbstractVaultQueueLiveMath AbstractVaultLpDelta AbstractShareLedgerVaultWithdrawCommit
+open AbstractShareLedgerVaultTrace AbstractSameSlotPoolVaultWdCpi
+open AbstractVaultQueueCpiDepFrame AbstractVaultQueueCpiDepKeys
+open AbstractVaultQueueCpiCommitAux
 
 theorem wd_dispatch_to_handler {progId : Pubkey} {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey}
     {ix : ByteArray} {hCpi : VerifyCpiHandler} {linked : List (List UInt8)} {post : SvmState}

@@ -1,10 +1,10 @@
-import Percolator.Verify.TypedVaultQueueCpiPriv
+import Percolator.Verify.AbstractVaultQueueCpiPriv
 import LeanSVM.Verify.Hygiene
 
 /-!
 `txDataAllocated` preservation across the pre-CPI kernels of `PercolatorVault` Op 2 (Issue #176).
 
-`TypedVaultQueueCpiPriv.PrivCfg` covers the CPI handler, the caller privileges and the linked callees. The
+`AbstractVaultQueueCpiPriv.PrivCfg` covers the CPI handler, the caller privileges and the linked callees. The
 linked Core replay also needs the transaction allocation counter at the syscall, which `PrivCfg` does not
 carry. `TxKeep s t` is that one field, for the clock, the fresh NAV scan, the spot check and `zeroWords`:
 projections of the shared `AbstractSameSlotPoolVaultDepCfg.CfgKeep` kit.

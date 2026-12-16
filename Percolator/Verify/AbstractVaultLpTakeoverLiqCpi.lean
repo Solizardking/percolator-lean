@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractVaultLpTakeoverLiqCommit
-import Percolator.Verify.TypedVaultQueueCpiTransfer
+import Percolator.Verify.AbstractVaultQueueCpiTransfer
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -132,7 +132,7 @@ theorem takeover_liq_cpi_headers {ι : Type} [DecidableEq ι] {L : OriginalSlotL
   have hInfoBind : ∀ info ∈ resolved,
       ∃ i, L.Binds info i ∧ info.dataLen = s0.readU64 (L.lamportsPtr i + 8) ∧ info.dataLen.toNat = L.origLen i := by
     intro info hIn
-    obtain ⟨i, hb, hdl⟩ := TypedVaultQueueCpiTransfer.expectedCpiInfos_bind hLens wire.infosEnd hBinding info
+    obtain ⟨i, hb, hdl⟩ := AbstractVaultQueueCpiTransfer.expectedCpiInfos_bind hLens wire.infosEnd hBinding info
       (wire.infos ▸ resolveCpiInfos_mem_subset hRes info hIn)
     exact ⟨i, hb, UInt64.toNat_inj.mp (hdl.trans (hLens i).symm), hdl⟩
   have hBytePres (i0 : ι) (x : Ptr)

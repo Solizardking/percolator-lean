@@ -14,7 +14,7 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractVaultSovereignWitness
 
 open LeanSVM LeanSVM.AccountView LeanSVM.Verify LeanSVM.Verify.WireAuto.CpiBufAuto Percolator Percolator.Core
-open Percolator.PercolatorVault Percolator.OracleAmmMatcher Percolator.Verify.TypedVaultQueueNiFixture
+open Percolator.PercolatorVault Percolator.OracleAmmMatcher Percolator.Verify.AbstractVaultQueueNiFixture
 open Percolator.Verify.AbstractSealevelLts Percolator.Verify.AbstractJustMustExit
 open Percolator.Verify.AbstractVaultCancelUnlockedGuard Percolator.Verify.AbstractVaultCancelPendingGuard
 open Percolator.Verify.AbstractVaultWithdrawExists Percolator.Verify.AbstractVaultQueueLiveFixture

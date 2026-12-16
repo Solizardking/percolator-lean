@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractVaultLpVaultGates
-import Percolator.Verify.TypedVaultQueueNiCommit
+import Percolator.Verify.AbstractVaultQueueNiCommit
 
 /-!
 Deferred-CPI memory-frame core helpers for the outer `PercolatorVault` stage of linked atomic

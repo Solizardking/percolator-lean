@@ -87,7 +87,7 @@ theorem pv_takeover_commit_frame {vaultProgId vaultKey : Pubkey} {c : Chain}
   have hMag : tPv.readU32 (bPv.dataPtr 0 + 0) = MAGIC_PVAULT :=
     (hFr.readU32_outside hVSp (by decide) (hClean (by decide) (by decide))).trans
       ((congrArg bPv.sPre.readU32 (u64_add_0 _)).trans
-        (TypedVaultQueueNiReadback.bundle_pre_vaultMagic bPv 0 (hNd 0) hKey0 hLive.1))
+        (AbstractVaultQueueNiReadback.bundle_pre_vaultMagic bPv 0 (hNd 0) hKey0 hLive.1))
   have hPreTot := vault_slot0_pre_totalShares bPv (by decide) hKey0 (hNd 0) hLive
   have hHdr := bPv.hdr_unchanged_of_inDirtyDataSlots hFrD (hNd 0)
   obtain ⟨hLive', hTotEq⟩ := vault_slot0_commit_readback bPv (by decide) hKey0 hw0 hHdr hLive hMag

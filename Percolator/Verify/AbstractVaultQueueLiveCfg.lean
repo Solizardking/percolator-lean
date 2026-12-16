@@ -1,5 +1,5 @@
-import Percolator.Verify.TypedVaultQueueLiveMath
-import Percolator.Verify.TypedVaultQueueNiFixture
+import Percolator.Verify.AbstractVaultQueueLiveMath
+import Percolator.Verify.AbstractVaultQueueNiFixture
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -11,7 +11,7 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractVaultQueueLiveCfg
 
 open LeanSVM LeanSVM.Verify Percolator
-open TypedChainComposition AbstractVaultLpDelta TypedVaultQueueNiFixture
+open TypedChainComposition AbstractVaultLpDelta AbstractVaultQueueNiFixture
 
 def vPdaVault : Pubkey :=
   ⟨11703486192864892242, 8509357049681600472, 3493541733018856545, 17410152851765046804⟩
@@ -32,7 +32,7 @@ theorem wVaultAuthPda_valid : wVaultAuthPda = createProgramAddress
     ++ [254]) vVaultProg ∧ ed25519IsOffCurve wVaultAuthPda = true := by
   decide +kernel
 
-/-- Concrete `TypedWorld` matching `TypedVaultQueueNiFixture`'s `vPercProg` and `vDexKey`. -/
+/-- Concrete `TypedWorld` matching `AbstractVaultQueueNiFixture`'s `vPercProg` and `vDexKey`. -/
 def vTypedWorld : TypedWorld where
   progId := vPercProg
   dexKey := vDexKey

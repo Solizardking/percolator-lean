@@ -14,7 +14,7 @@ namespace Percolator.Verify.AbstractVaultLpDepositAux
 open LeanSVM LeanSVM.Verify
 open Percolator.PercolatorVault
 open Percolator.Verify.AbstractVaultDeposit Percolator.Verify.AbstractExactVaultSpecFrame
-open Percolator.Verify.TypedVaultQueueNiWithdrawCfg
+open Percolator.Verify.AbstractVaultQueueNiWithdrawCfg
 
 private theorem receiptBranch_cpi {vault receipt depositor : AccountView} {magic : UInt32}
     {s t : SvmState} (h : depositReceiptBranch vault receipt depositor magic s = .ok () t) :

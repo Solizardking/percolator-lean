@@ -1,6 +1,6 @@
 import Percolator.Verify.AbstractVaultSovereignModel
 import Percolator.Verify.AbstractInsAndVaultDelayedExit
-import Percolator.Verify.TypedVaultQueueCpiTransfer
+import Percolator.Verify.AbstractVaultQueueCpiTransfer
 
 /-!
 Portfolio NAV (`capOf a s = capital + totalLockedMm`) framing and authentic linked-CPI decrement
@@ -19,7 +19,7 @@ open Percolator.Verify.AbstractVaultWithdrawExists Percolator.Verify.AbstractVau
 open Percolator.Verify.AbstractVaultWithdrawFinal Percolator.Verify.AbstractVaultWithdrawFull
 open Percolator.Verify.TypedVaultCpiDischarge Percolator.Verify.AbstractInsAndVaultDelayedExit
 open Percolator.Verify.AbstractShareLedgerVaultOps
-open Percolator.Verify.TypedVaultQueueCpiBind Percolator.Verify.TypedVaultQueueCpiTransfer
+open Percolator.Verify.AbstractVaultQueueCpiBind Percolator.Verify.AbstractVaultQueueCpiTransfer
 
 private theorem vaultPfl_field_avoids_wall (a : Accs) (ix : LeanSVM.ByteSlice) (lay : Lay a ix)
     {off len : UInt64} (ho : off.toNat + len.toNat ≤ PflOff.size.toNat) :

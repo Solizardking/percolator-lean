@@ -1,7 +1,7 @@
-import Percolator.Verify.TypedVaultQueueCpiDepKeys
-import Percolator.Verify.TypedVaultQueueCpiDepFrame
+import Percolator.Verify.AbstractVaultQueueCpiDepKeys
+import Percolator.Verify.AbstractVaultQueueCpiDepFrame
 import Percolator.Verify.AbstractVaultQueueLiveStagePriv
-import Percolator.Verify.TypedVaultQueueLiveMath
+import Percolator.Verify.AbstractVaultQueueLiveMath
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -13,9 +13,9 @@ namespace Percolator.Verify.AbstractVaultQueueLiveDepPre
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec LeanSVM.Verify.TxCommitFrame Percolator Percolator.PercolatorVault
 open AbstractShareLedgerTrace AbstractShareLedgerVaultDeposit AbstractSameSlotPoolVaultDepCfg
 open AbstractSameSlotPoolVaultDepHelper
-open AbstractSameSlotPoolVaultDepBundle AbstractVaultLpDelta AbstractVaultDeposit TypedVaultQueueNiSteps
-open TypedVaultQueueNiReadback TypedVaultQueueLiveMath TypedVaultQueueCpiDepNav TypedVaultQueueCpiPriv
-open AbstractVaultQueueLiveStagePriv TypedVaultQueueCpiDepKeys TypedVaultQueueCpiDepFrame
+open AbstractSameSlotPoolVaultDepBundle AbstractVaultLpDelta AbstractVaultDeposit AbstractVaultQueueNiSteps
+open AbstractVaultQueueNiReadback AbstractVaultQueueLiveMath AbstractVaultQueueCpiDepNav AbstractVaultQueueCpiPriv
+open AbstractVaultQueueLiveStagePriv AbstractVaultQueueCpiDepKeys AbstractVaultQueueCpiDepFrame
 
 /-- Extracts the full pre-CPI deposit bundle, arithmetic, `PrivCfg`, and `cpiVaultTransfer7`
 continuation directly from compiled `PercolatorVault.dispatch` Op 2 (`DepositVault`). -/

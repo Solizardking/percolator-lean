@@ -1,9 +1,9 @@
 import Percolator.Verify.AbstractVaultLpWithdrawPreProof
 import Percolator.Verify.AbstractVaultLpVaultLink
-import Percolator.Verify.TypedVaultQueueCpiTransfer
-import Percolator.Verify.TypedVaultQueueCpiWdStage
-import Percolator.Verify.TypedVaultQueueCpiDepFrame
-import Percolator.Verify.TypedVaultQueueCpiCommitAux
+import Percolator.Verify.AbstractVaultQueueCpiTransfer
+import Percolator.Verify.AbstractVaultQueueCpiWdStage
+import Percolator.Verify.AbstractVaultQueueCpiDepFrame
+import Percolator.Verify.AbstractVaultQueueCpiCommitAux
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -18,7 +18,7 @@ namespace Percolator.Verify.AbstractVaultLpWdAuthAux
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.TxCommitFrame
 open Percolator.PercolatorVault Percolator.Verify.AbstractShareLedgerTrace
 open Percolator.Verify.AbstractShareLedgerVaultOps Percolator.Verify.AbstractShareLedgerVaultTakeover
-open Percolator.Verify.AbstractVaultLpReceiptNi Percolator.Verify.TypedVaultQueueNiReadback
+open Percolator.Verify.AbstractVaultLpReceiptNi Percolator.Verify.AbstractVaultQueueNiReadback
 
 def restrictLayout {ι : Type} (L : OriginalSlotLayout ι) (P : ι → Prop) :
     OriginalSlotLayout { i : ι // P i } where

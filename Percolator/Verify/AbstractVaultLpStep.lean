@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractVaultLpDelta
-import Percolator.Verify.TypedVaultQueueLiveMath
+import Percolator.Verify.AbstractVaultQueueLiveMath
 
 /-!
 Kind-indexed linked multi-program Vault-LP step relation (Issues #131, #150).
@@ -26,7 +26,7 @@ open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedCoreOwnerSco
 open Percolator.Verify.AbstractShareLedgerVaultTakeoverCommit Percolator.Verify.AbstractVaultLpNavMath
 open Percolator.Verify.AbstractVaultLpDelta Percolator.Verify.AbstractVaultLpDeferredCpi
 open Percolator.Verify.AbstractVaultLpWithdrawPre Percolator.Verify.AbstractVaultLpOracleAmmHandler
-open Percolator.Verify.TypedVaultQueueLiveMath
+open Percolator.Verify.AbstractVaultQueueLiveMath
 
 /-- Kind-indexed linked multi-program step relation combining Core, `OracleAmmMatcher`-pinned fills,
 atomic linked `PercolatorVault` + `Core` CPI transactions, Insurance/Reward Core CPIs, queue ops,

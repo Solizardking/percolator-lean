@@ -17,7 +17,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.TxCommitFrame
 open Percolator Percolator.PercolatorVault
 open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractShareLedgerTrace
 open Percolator.Verify.AbstractVaultDeposit
-open Percolator.Verify.TypedVaultQueueNiSteps
+open Percolator.Verify.AbstractVaultQueueNiSteps
 open Percolator.Verify.AbstractVaultLpNavMath Percolator.Verify.AbstractVaultLpReceiptNi
 open Percolator.Verify.AbstractVaultLpDeferredCpi Percolator.Verify.AbstractVaultLpVaultFrames
 open Percolator.Verify.AbstractVaultLpVaultLink Percolator.Verify.AbstractVaultLpDepositAux
@@ -120,7 +120,7 @@ theorem pv_deposit_commit_supply_and_nav {vaultProgId vaultKey lpPflKey : Pubkey
   have hInitReads := hInit hDepLay hNM
   have hTotNat : totSh.toNat = vaultTotalShares c vaultKey := by
     rw [hTotAl, hInitReads.2.1]
-    exact TypedVaultQueueNiReadback.bundle_pre_vaultTotalShares bPv 0 hw0.1 hKey0 hLive.1
+    exact AbstractVaultQueueNiReadback.bundle_pre_vaultTotalShares bPv 0 hw0.1 hKey0 hLive.1
   have hTotNz : totSh ≠ 0 := by
     intro hZ
     rw [hZ] at hTotNat
@@ -176,8 +176,8 @@ theorem pv_deposit_commit_supply_and_nav {vaultProgId vaultKey lpPflKey : Pubkey
         omega
       · omega))).symm
   obtain ⟨hRb0, hMag0⟩ :=
-    TypedVaultQueueNiReadback.slot_readback_and_magic_of_unchanged92 hw0 hKey0 hLive.1 hHdr0
-  have hV' := TypedVaultQueueNiReadback.slotReadback_isLiveVault hRb0 hKey0 hLive.1 hMag0
+    AbstractVaultQueueNiReadback.slot_readback_and_magic_of_unchanged92 hw0 hKey0 hLive.1 hHdr0
+  have hV' := AbstractVaultQueueNiReadback.slotReadback_isLiveVault hRb0 hKey0 hLive.1 hMag0
   have hTotAdd : vaultTotalShares (commitTx c pvMetas pvSigners tPv) vaultKey =
       vaultTotalShares c vaultKey + mintSh.toNat := by
     rw [hV'.2]

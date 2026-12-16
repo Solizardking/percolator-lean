@@ -16,9 +16,10 @@ namespace Percolator.Verify.AbstractVaultQueueLiveWdExec
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.WireAuto LeanSVM.Verify.WireAuto.CpiBufAuto
 open Percolator Percolator.Core Percolator.PercolatorVault LeanSVM.Verify.CpiInvokeAuto
-open TypedVaultQueueNiFixture AbstractVaultQueueLiveCfg AbstractVaultQueueLiveFixture AbstractVaultQueueLiveWdPremises
+open AbstractVaultQueueNiFixture AbstractVaultQueueLiveCfg
+open AbstractVaultQueueLiveFixture AbstractVaultQueueLiveWdPremises
 open AbstractVaultQueueLiveWdCore AbstractVaultWithdrawExists AbstractVaultWithdrawCpi AbstractVaultWithdrawFinal
-open AbstractVaultWithdrawFull TypedVaultCpiDischarge AbstractVaultOpenPay TypedVaultQueueNiCommit
+open AbstractVaultWithdrawFull TypedVaultCpiDischarge AbstractVaultOpenPay AbstractVaultQueueNiCommit
 
 private instance (p : Ptr) (n : Nat) : Decidable (inAccMem p n) :=
   inferInstanceAs (Decidable (_ ∧ _))

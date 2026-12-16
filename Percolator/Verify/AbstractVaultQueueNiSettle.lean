@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedVaultQueueNiCommit
+import Percolator.Verify.AbstractVaultQueueNiCommit
 import Percolator.Verify.AbstractVaultSettleBook
 import LeanSVM.Verify.Hygiene
 
@@ -21,8 +21,8 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.TxCommitFrame Percolator Percolator.P
 open Percolator.Verify.AbstractShareLedgerTrace Percolator.Verify.AbstractShareLedgerVault
 open Percolator.Verify.AbstractShareLedgerVaultWithdraw Percolator.Verify.AbstractShareLedgerVaultWithdrawCommit
 open Percolator.Verify.AbstractVaultDeposit Percolator.Verify.TypedQueueNiMath
-open Percolator.Verify.TypedVaultQueueNiSteps Percolator.Verify.TypedVaultQueueNiReadback
-open Percolator.Verify.TypedVaultQueueNiWithdrawAux Percolator.Verify.TypedVaultQueueNiCommit
+open Percolator.Verify.AbstractVaultQueueNiSteps Percolator.Verify.AbstractVaultQueueNiReadback
+open Percolator.Verify.AbstractVaultQueueNiWithdrawAux Percolator.Verify.AbstractVaultQueueNiCommit
 open Percolator.Verify.AbstractSameSlotPoolVaultWdPre Percolator.Verify.AbstractSameSlotPoolVaultWdBookHelper
 open Percolator.Verify.AbstractVaultWithdrawExists (Accs hwCpi)
 open Percolator.Verify.AbstractVaultSettleStage Percolator.Verify.AbstractVaultSettleBurn

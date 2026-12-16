@@ -1,6 +1,6 @@
 import Percolator.Verify.AbstractVaultQueueLiveWdPre
 import Percolator.Verify.AbstractVaultQueueLiveWdAuth
-import Percolator.Verify.TypedVaultQueueCpiCommitAux
+import Percolator.Verify.AbstractVaultQueueCpiCommitAux
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -18,8 +18,9 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.TxCommitFrame Percolator Percolator.C
 open AbstractShareLedgerTrace AbstractShareLedgerVaultWithdraw AbstractShareLedgerVaultWithdrawCommit
 open AbstractShareLedgerVaultTrace
 open AbstractShareLedgerVaultTakeoverCommit AbstractVaultLpDelta AbstractVaultDeposit AbstractOpenOwnerBase
-open TypedVaultQueueNiSteps TypedQueueNiMath TypedVaultQueueNiReadback TypedVaultQueueNiWithdrawAux
-open TypedVaultQueueLiveMath TypedVaultQueueCpiDepKeys TypedVaultQueueCpiDepFrame TypedVaultQueueCpiCommitAux
+open AbstractVaultQueueNiSteps TypedQueueNiMath AbstractVaultQueueNiReadback AbstractVaultQueueNiWithdrawAux
+open AbstractVaultQueueLiveMath AbstractVaultQueueCpiDepKeys
+open AbstractVaultQueueCpiDepFrame AbstractVaultQueueCpiCommitAux
 open AbstractVaultQueueLiveWdKeys AbstractVaultQueueLiveWdPre AbstractVaultQueueLiveWdAuth
 
 private theorem wd_ratio_mono {nav tot burn payout : Nat} (hPayLe : payout ≤ burn * nav / tot) : nav * (tot - burn) ≤

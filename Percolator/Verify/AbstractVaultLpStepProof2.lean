@@ -1,6 +1,6 @@
 import Percolator.Verify.AbstractVaultLpStepProof
 import Percolator.Verify.AbstractVaultLpTakeoverAuth
-import Percolator.Verify.TypedVaultQueueCpiTakeover
+import Percolator.Verify.AbstractVaultQueueCpiTakeover
 /-! Per-step proofs for linked `vaultTakeoverCpi` and `vaultSetMatcherCpi` (Issues #131, #150). -/
 set_option autoImplicit false
 namespace Percolator.Verify.AbstractVaultLpStepProof2
@@ -15,8 +15,8 @@ open Percolator.Verify.AbstractVaultLpCoreCpi
 open Percolator.Verify.AbstractVaultLpReceiptNi Percolator.Verify.AbstractVaultLpDelta
 open Percolator.Verify.AbstractVaultLpStepProof
 open Percolator.Verify.AbstractVaultLpDeferredCpi Percolator.Verify.AbstractVaultLpTakeoverAuth
-open Percolator.Verify.TypedVaultQueueLiveMath Percolator.Verify.TypedVaultQueueCpiTakeover
-open Percolator.Verify.TypedVaultQueueCpiTakeoverPre
+open Percolator.Verify.AbstractVaultQueueLiveMath Percolator.Verify.AbstractVaultQueueCpiTakeover
+open Percolator.Verify.AbstractVaultQueueCpiTakeoverPre
 
 /-- Authentic linked-CPI `vaultTakeoverCpi` step proof: single atomic `PercolatorVault.dispatch`
 Op 4 under `vaultLinkedPre` deriving `VaultTakeoverGateCert` (paused AMM, matched ctx, spot gap,
@@ -67,7 +67,7 @@ theorem step_vaultTakeoverCpi_ni {cfg : VaultLpConfig} {otherRecKey lpOwner : Pu
   have hAuth := vault_takeover_dispatch_authentic (cfg := cfg) (linked := [pubkeyToBytes cfg.w.progId])
     (rKey := otherRecKey) bPv.hB hIx hOp hVaultMeta hRecRO'
     ⟨vaultLive_of_open_and_liveAt hLive hOpen, hOpen, hPin⟩
-  unfold TypedVaultQueueNiReadback.executeChainTxnWithLinkedCpi at hAuth
+  unfold AbstractVaultQueueNiReadback.executeChainTxnWithLinkedCpi at hAuth
   dsimp only at hAuth
   erw [pvRun] at hAuth
   obtain ⟨hBound', hRecEq, _, hTotEq⟩ := hAuth

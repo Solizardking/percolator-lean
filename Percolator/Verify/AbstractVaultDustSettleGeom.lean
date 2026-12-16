@@ -1,5 +1,5 @@
-import Percolator.Verify.TypedVaultQueueCpiWdTrail
-import Percolator.Verify.TypedVaultQueueNiWithdrawAux
+import Percolator.Verify.AbstractVaultQueueCpiWdTrail
+import Percolator.Verify.AbstractVaultQueueNiWithdrawAux
 
 /-!
 Issue #194 (`handleSettleMaturedWithdrawVault`, Op 9): geometry premises, readback frames and the run from the
@@ -166,7 +166,7 @@ def SettlePaid (a : SettleAccs) (payout : UInt64) (sPost t : SvmState) : Prop :=
   SettleExitGate (dataPtr a.vaultPfl) payout t ∧ (payout = 0 → t = sPost) ∧
   (0 < payout → ∃ (accs mktStart nMkts : UInt64) (bump : UInt8) (u : SvmState),
     MemStackOr sPost u (fun _ => False) ∧ MathSpecs.StackStep sPost u 56 ∧
-    TypedVaultQueueCpiPriv.PrivCfg sPost u ∧
+    AbstractVaultQueueCpiPriv.PrivCfg sPost u ∧
     ([0, 8, 16, 24, 32, 40, 48] : List UInt64).map (fun k => u.readU64 (accs + k)) =
       [a.dex, a.vaultPfl, a.vaultAuthPda, a.destTok, a.mint, a.dexVault, a.tokProg] ∧
     cpiVaultTransfer7 a.percProg accs IxOp.withdrawCollateral payout (keyPtr a.vault) bump 1 mktStart nMkts u =
@@ -188,7 +188,7 @@ theorem compiled_settle_paid {a : SettleAccs} {payout mk nm : UInt64} {sPost t :
   · subst zero
     unfold AbstractVaultWithdrawExists.hwCpi at h
     exact AbstractShareLedgerVaultWithdraw.vault_withdraw_exit_gate_state h
-  · obtain ⟨accs, bump, u, fr, st, table, run, cfg⟩ := TypedVaultQueueCpiWdTrail.wd_pos_payout_priv pos room hi h
+  · obtain ⟨accs, bump, u, fr, st, table, run, cfg⟩ := AbstractVaultQueueCpiWdTrail.wd_pos_payout_priv pos room hi h
     exact ⟨accs, mk, nm, bump, u, fr, st, cfg, table, run⟩
 
 /-- PREMISE (not derived here): the Core `WithdrawCollateral` CPI of THIS run (started at a stack-only

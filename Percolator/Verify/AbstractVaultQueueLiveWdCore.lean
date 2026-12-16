@@ -11,7 +11,8 @@ namespace Percolator.Verify.AbstractVaultQueueLiveWdCore
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.WireAuto LeanSVM.Verify.WireAuto.CpiBufAuto
 open Percolator Percolator.Core Percolator.PercolatorVault
-open TypedVaultQueueNiFixture AbstractVaultQueueLiveCfg AbstractVaultQueueLiveFixture AbstractVaultQueueLiveWdPremises
+open AbstractVaultQueueNiFixture AbstractVaultQueueLiveCfg
+open AbstractVaultQueueLiveFixture AbstractVaultQueueLiveWdPremises
 open AbstractVaultWithdrawExists AbstractVaultWithdrawCpi AbstractVaultWithdrawFinal AbstractVaultWithdrawFull
 open TypedVaultCpiDischarge
 

@@ -11,7 +11,7 @@ namespace Percolator.Verify.AbstractVaultSovereignWitnessBase
 
 open LeanSVM LeanSVM.AccountView LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.WireAuto
 open LeanSVM.Verify.WireAuto.CpiBufAuto Percolator Percolator.Core Percolator.PercolatorVault
-open Percolator.OracleAmmMatcher Percolator.Verify.TypedVaultQueueNiFixture
+open Percolator.OracleAmmMatcher Percolator.Verify.AbstractVaultQueueNiFixture
 open Percolator.Verify.AbstractVaultCancelUnlockedGuard Percolator.Verify.AbstractVaultCancelPendingGuard
 open Percolator.Verify.AbstractVaultWithdrawExists Percolator.Verify.AbstractVaultWithdrawCpi
 open Percolator.Verify.AbstractVaultWithdrawFinal Percolator.Verify.AbstractVaultWithdrawFull

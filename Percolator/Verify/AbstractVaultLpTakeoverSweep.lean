@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedVaultQueueCpiTransfer
+import Percolator.Verify.AbstractVaultQueueCpiTransfer
 import Percolator.Verify.AbstractShareLedgerVaultTakeoverCommitE
 import LeanSVM.Verify.Hygiene
 
@@ -18,7 +18,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.CpiInvokeAut
 open Percolator Percolator.Core Percolator.PercolatorVault
 open Percolator.Verify.AbstractShareLedgerVaultOps Percolator.Verify.AbstractShareLedgerVaultTakeover
 open Percolator.Verify.AbstractShareLedgerVaultTakeoverCommit
-open Percolator.Verify.TypedVaultQueueCpiTransfer
+open Percolator.Verify.AbstractVaultQueueCpiTransfer
 
 /-- Compiled Phase 3 keeper-fee sweep under
 `calleeLinkedProgramCpiHandler percProgId Core.dispatch defaultCpiHandler` credits
@@ -162,7 +162,7 @@ theorem takeover_sweep_authentic_effects {ι : Type} [DecidableEq ι] {L : Origi
     simp only [List.cons_append, List.nil_append, List.length_cons, u64ToLeBytes, List.length_nil] at hx
     unfold inSpanNat at hx ⊢
     omega
-  obtain ⟨hOp, hAmt⟩ := Percolator.Verify.TypedVaultQueueCpiBind.op_and_u64_of_memReadBytes
+  obtain ⟨hOp, hAmt⟩ := Percolator.Verify.AbstractVaultQueueCpiBind.op_and_u64_of_memReadBytes
     (hWire.dataPtr ▸ hDataNW) (hWire.bytes_of_ready_len (n := 9) bytesS rfl)
   have hPercKP : (AccountView.keyPtr perc).toNat = perc.toNat + 8 :=
     u64_add_ofNat_toNat_noWrap (k := 8) (by omega)

@@ -6,8 +6,8 @@ import Percolator.Verify.AbstractVaultPackLpSteps
 import Percolator.Verify.AbstractVaultPackLpWithdraw
 import Percolator.Verify.AbstractVaultPackImFixture
 import Percolator.Verify.AbstractVaultPackImWithdraw
-import Percolator.Verify.TypedVaultQueueNiTrace
-import Percolator.Verify.TypedVaultQueueNiDepCommit
+import Percolator.Verify.AbstractVaultQueueNiTrace
+import Percolator.Verify.AbstractVaultQueueNiDepCommit
 import LeanSVM.Verify.Hygiene
 
 /-! Non-vacuity witnesses for `VaultLpHistory`, `VaultLpNonNegPnlHistory`, nonzero-IM exit gates,
@@ -166,11 +166,11 @@ end LpHistoryWitnesses
 
 section QueueNiWitnesses
 open Percolator.Verify.TypedWithdrawQueueNi (Matured)
-open Percolator.Verify.TypedQueueNiMath Percolator.Verify.TypedVaultQueueNiSteps
-open Percolator.Verify.TypedVaultQueueNiReadback Percolator.Verify.TypedVaultQueueNiCommit
-open Percolator.Verify.TypedVaultQueueNiTrace Percolator.Verify.TypedVaultQueueNiFixture
-open Percolator.Verify.TypedVaultQueueNiDepExec Percolator.Verify.TypedVaultQueueNiDepSpec
-open Percolator.Verify.TypedVaultQueueNiDepCommit Percolator.Verify.AbstractVaultQueueKernelWitness
+open Percolator.Verify.TypedQueueNiMath Percolator.Verify.AbstractVaultQueueNiSteps
+open Percolator.Verify.AbstractVaultQueueNiReadback Percolator.Verify.AbstractVaultQueueNiCommit
+open Percolator.Verify.AbstractVaultQueueNiTrace Percolator.Verify.AbstractVaultQueueNiFixture
+open Percolator.Verify.AbstractVaultQueueNiDepExec Percolator.Verify.AbstractVaultQueueNiDepSpec
+open Percolator.Verify.AbstractVaultQueueNiDepCommit Percolator.Verify.AbstractVaultQueueKernelWitness
 
 private theorem vDepS0_eq : serializeTxWithLinkedCpi vChain0 vDepMetas [vOtherOwn] vDepIx vVaultProg
     vDepCpi [pubkeyToBytes vPercProg] = vDepS0 := rfl

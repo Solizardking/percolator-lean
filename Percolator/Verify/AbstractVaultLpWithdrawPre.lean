@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractVaultLpTakeoverFrame
-import Percolator.Verify.TypedVaultQueueNiWithdraw
+import Percolator.Verify.AbstractVaultQueueNiWithdraw
 
 /-!
 Deterministic pre-CPI prefix `pvWithdrawPreCpi` for `PercolatorVault.handleWithdrawVault` (Op 3),
@@ -212,8 +212,8 @@ theorem pvWNavPre_facts {a : AbstractVaultWithdrawExists.Accs} {n slot : UInt64}
     have spotEff := Percolator.Verify.AbstractShareLedgerVaultDeposit.deposit_spot_stack
       (by omega) (by omega) count spotRun
     have hAlCpi : aligned.cpiHandler = s.cpiHandler :=
-      (Percolator.Verify.TypedVaultQueueNiWithdrawCfg.spotAligned_cpi (by omega) spotRun).trans
-        ((Percolator.Verify.TypedVaultQueueNiWithdrawCfg.loadFreshPvNav_cpi navRun).trans
+      (Percolator.Verify.AbstractVaultQueueNiWithdrawCfg.spotAligned_cpi (by omega) spotRun).trans
+        ((Percolator.Verify.AbstractVaultQueueNiWithdrawCfg.loadFreshPvNav_cpi navRun).trans
           (by simp_all only [SymExec.withStackSp, writeU64_cpiHandler]))
     refine ⟨_, _, cap, nav, _, _, v, aligned, ?_, ?_, by omega, by omega,
       navRun, ((hstack.trans ⟨hNvLo, hNvHi⟩).trans spotEff.2).mono (by decide), hAlCpi, tail⟩

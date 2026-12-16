@@ -15,9 +15,10 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.TxCommitFrame Percolator Percolator.P
 open AbstractShareLedgerTrace TypedQueueNiMath TypedWithdrawQueueNiAgave AbstractVaultLpDelta AbstractOpenOwnerDelta
 open AbstractVaultLpCoreCpi AbstractVaultLpTakeoverCore AbstractVaultLpStep AbstractVaultLpStepProof
 open AbstractVaultLpReceiptNi
-open AbstractVaultLpHistory TypedVaultQueueNiSteps TypedVaultQueueNiReadback TypedVaultQueueLiveMath
+open AbstractVaultLpHistory AbstractVaultQueueNiSteps AbstractVaultQueueNiReadback AbstractVaultQueueLiveMath
 open AbstractVaultQueueLivePin AbstractVaultQueueLiveQueueOp AbstractVaultQueueLiveDeposit
-open AbstractVaultQueueLiveWithdraw TypedVaultQueueCpiTakeover TypedVaultQueueCpiTakeoverCert AbstractVaultLpStepProof3
+open AbstractVaultQueueLiveWithdraw AbstractVaultQueueCpiTakeover
+open AbstractVaultQueueCpiTakeoverCert AbstractVaultLpStepProof3
 open AbstractVaultQueueLiveStep
 
 /-- Trading-loss attribution certificate: every NAV decrease charged to `LossBudget` comes either
@@ -34,7 +35,7 @@ def LegitimateTradingLoss (cfg : VaultLpConfig) (c c' : Chain) : Prop :=
     VaultLpPortfolioDelta cfg .marketOrTakeover c c' prePfl postPfl) ∨
   (∃ prePfl postPfl, c.accts cfg.lpPflKey = some prePfl ∧ c'.accts cfg.lpPflKey = some postPfl ∧
     AuthenticTakeoverKeeperDelta cfg c c' prePfl postPfl ∧
-    TypedVaultQueueCpiTakeoverGate.VaultTakeoverFeeGateCert postPfl)
+    AbstractVaultQueueCpiTakeoverGate.VaultTakeoverFeeGateCert postPfl)
 
 private theorem step_of_vaultLp_sameShares {cfg : VaultLpConfig} {rKey lpOwner : Pubkey} {k : VaultStepKind}
     {c c' : Chain} {preRec : ChainAcct} (step : VaultLpStep cfg rKey lpOwner k c c') (hLive : VaultLiveBound cfg c)

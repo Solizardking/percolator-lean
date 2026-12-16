@@ -11,7 +11,7 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractVaultQueueLiveReqNav
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.TxCommitFrame Percolator Percolator.PercolatorVault
-open AbstractVaultDeposit AbstractVaultLpDelta TypedVaultQueueNiSteps TypedVaultQueueLiveMath
+open AbstractVaultDeposit AbstractVaultLpDelta AbstractVaultQueueNiSteps AbstractVaultQueueLiveMath
 open AbstractVaultQueueLiveWdKeys AbstractVaultQueueLiveReqAux
 
 /-- Derives `totCap.toNat = vaultCapNav c0 cfg.lpPflKey` from `loadFreshPvNav` in Phase 1

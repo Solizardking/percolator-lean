@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractVaultQueueLiveCfg
-import Percolator.Verify.TypedVaultQueueNiDepCommit
+import Percolator.Verify.AbstractVaultQueueNiDepCommit
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -16,9 +16,9 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractVaultQueueLiveFixture
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.PercolatorVault
-open AbstractShareLedgerTrace AbstractVaultLpDelta AbstractVaultLpReceiptNi TypedVaultQueueNiSteps
-open TypedVaultQueueNiReadback
-open TypedVaultQueueNiFixture TypedVaultQueueNiCommit TypedVaultQueueLiveMath AbstractVaultQueueLiveCfg
+open AbstractShareLedgerTrace AbstractVaultLpDelta AbstractVaultLpReceiptNi AbstractVaultQueueNiSteps
+open AbstractVaultQueueNiReadback
+open AbstractVaultQueueNiFixture AbstractVaultQueueNiCommit AbstractVaultQueueLiveMath AbstractVaultQueueLiveCfg
 
 def wLpARec : Pubkey := wKey 420
 

@@ -1,6 +1,6 @@
 import Percolator.Verify.AbstractVaultQueueLiveFixture
 import Percolator.Verify.TypedVaultCpiDischarge
-import Percolator.Verify.TypedVaultQueueCpiDepKeys
+import Percolator.Verify.AbstractVaultQueueCpiDepKeys
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -13,7 +13,7 @@ namespace Percolator.Verify.AbstractVaultQueueLiveWdPremises
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.WireAuto LeanSVM.Verify.WireAuto.CpiBufAuto
 open Percolator Percolator.Core Percolator.PercolatorVault
-open TypedVaultQueueNiFixture AbstractVaultQueueLiveCfg AbstractVaultQueueLiveFixture TypedVaultQueueCpiDepKeys
+open AbstractVaultQueueNiFixture AbstractVaultQueueLiveCfg AbstractVaultQueueLiveFixture AbstractVaultQueueCpiDepKeys
 open AbstractVaultWithdrawExists AbstractVaultWithdrawCpi AbstractVaultWithdrawFinal AbstractVaultWithdrawFull
 open TypedVaultCpiDischarge
 
