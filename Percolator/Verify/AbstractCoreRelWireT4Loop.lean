@@ -22,7 +22,8 @@ open Percolator.Verify.TypedChainComposition TypedTradeWire3
 open TypedChainSums TxCommitFrame CpiInvokeAuto Classical
 open AbstractCoreRelWireBase AbstractCoreRelWireLaw AbstractCoreRelWireRules AbstractCoreRelWireCore
 open AbstractCoreRelWireT3
-open TypedCoreLiveOpsDischarge.FinancialTrade (qf_cond op23_setup' owned_valid owned_quad)
+open AbstractCoreLiveTradeSettle (qf_cond owned_valid owned_quad)
+open AbstractCoreLiveMatcherSetup (op23_setup')
 
 variable {L : Meas}
 
@@ -149,7 +150,7 @@ theorem settleDelta (law : SumLaw L) {c : AccountDb} {metas : List TxAccMeta} {s
     (hOk : settleMatcherOffersLoop (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 3) ctxBuf i s = .ok () sEnd) :
     L.dv (Dex.read sEnd (b.dataPtr 0)) + mSum L (fun j => b.dataPtr (6 + j)) k.toNat s =
       L.dv (Dex.read s (b.dataPtr 0)) + mSum L (fun j => b.dataPtr (6 + j)) k.toNat sEnd := by
-  refine TypedCoreLiveOpsDischarge.FinancialTrade.settleMatcherLoop_induct b (fun _ st st' =>
+  refine AbstractCoreLiveTradeSettle.settleMatcherLoop_induct b (fun _ st st' =>
     L.dv (Dex.read st' (b.dataPtr 0)) + mSum L (fun j => b.dataPtr (6 + j)) k.toNat st =
       L.dv (Dex.read st (b.dataPtr 0)) + mSum L (fun j => b.dataPtr (6 + j)) k.toNat st')
     hiLe hkLe hMLen hArgsFit hCtxMkt hMktHi hSpLo hSpHi hCtx1 hCtx3 hCtx4 dex left right hMkt hRd

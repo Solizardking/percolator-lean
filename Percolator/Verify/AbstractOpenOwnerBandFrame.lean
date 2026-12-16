@@ -3,7 +3,7 @@
   `BandFields`, `openSettlementSyncOwner`, `openSettlementSettleOwner`).
 -/
 import Percolator.Verify.AbstractOpenOwnerBase
-import Percolator.Verify.TypedCoreLiveOpsDischarge
+import Percolator.Verify.AbstractCoreLiveOps
 import LeanSVM.Verify.Hygiene
 
 namespace Percolator.Verify.AbstractOpenOwnerBandFrame

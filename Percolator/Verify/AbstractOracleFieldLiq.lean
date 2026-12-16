@@ -5,9 +5,9 @@ import Percolator.Verify.TypedLiqFeeCpi
 import Percolator.Verify.AbstractOracleFieldTrade
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator TypedAccounts Core Core.Kernels Core.Kernels.Specs
-  Percolator.Verify TypedChainComposition TypedCoreExactRules AbstractLiqMode1Base TypedLiqPhases TypedTradeWire1
-  TypedTradeWire2 AbstractOracleFieldIdK AbstractOracleFieldSimpleOps AbstractOracleFieldTrade
-  TypedCoreLiveOpsDischarge
+open Percolator.Verify TypedChainComposition TypedCoreExactRules AbstractLiqMode1Base TypedLiqPhases TypedTradeWire1
+open TypedTradeWire2 AbstractOracleFieldIdK AbstractOracleFieldSimpleOps AbstractOracleFieldTrade AbstractCoreLiveInsBuf
+open AbstractCoreLiveClaim AbstractCoreLiveTradeCore AbstractCoreLiveLiqEffects
 namespace Percolator.Verify.AbstractOracleFieldLiq
 
 abbrev leg (s : SvmState) (p i : Ptr) : Leg := Leg.read s (legPtrAt p i)
@@ -135,7 +135,7 @@ theorem keep_liquidate (w : TypedWorld) : Keeps w .liquidate := fun c _ (.live _
           · exact absurd ((Option.some.inj (ha.symm.trans accounts.hP) ▸ hma.2.1).symm.trans accounts.szP) (by decide))
         fun hex => exNotMkt j hj hex a ha hma) (fun j hj => (hds53 j hj).elim (fun h => h ▸ by decide) (fun h => h ▸
       by decide)) fun j hjDs a b' ha hma hb =>
-      let ⟨_, lookup, data⟩ := FinancialLiquidation.fee_token_slot_keep accounts pf hnd hPol hi hRoomIn hCertIn
+      let ⟨_, lookup, data⟩ := fee_token_slot_keep accounts pf hnd hPol hi hRoomIn hCertIn
         (congrArg PortfolioHeader.capital hHdr) (congrArg Leg.lockedMm (hLeg slotIdx hi)) hMP hLe hVM hFeeBlk j
         ((hds53 j.val hjDs).imp Fin.ext Fin.ext) a ha ⟨hma.1, hma.2.1, hma.2.2⟩ fun _ hx => mem_clean (ds1 := [])
           (tail.weaken fun _ => Or.inl ∘ Or.inl) (Nat.lt_of_lt_of_le j.isLt b.hLen) (b.hNonDup j (hnd j)) nofun

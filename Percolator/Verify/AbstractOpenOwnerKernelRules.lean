@@ -3,7 +3,7 @@
   settlement/probe/claim/oracle kernel rules, close destination credits, and leg-release rules.
 -/
 import Percolator.Verify.AbstractOpenOwnerBase
-import Percolator.Verify.TypedCoreLiveOpsDischarge
+import Percolator.Verify.AbstractCoreLiveOps
 import LeanSVM.Verify.Hygiene
 
 namespace Percolator.Verify.AbstractOpenOwnerKernelRules

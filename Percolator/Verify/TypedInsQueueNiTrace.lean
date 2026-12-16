@@ -15,7 +15,8 @@ namespace Percolator.Verify.TypedInsQueueNiTrace
 open LeanSVM LeanSVM.Verify Percolator InsuranceModule
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedInsuranceSpecs
 open Percolator.Verify.TypedBufferNavAndBounty Percolator.Verify.TypedBufferExitLiveness
-open Percolator.Verify.TypedCoreLiveOpsDischarge Percolator.Verify.TypedCorePoolNavComplete
+open Percolator.Verify.AbstractCoreLiveInsBuf Percolator.Verify.AbstractCoreLiveClaim
+open Percolator.Verify.AbstractCoreLiveTradeCore Percolator.Verify.TypedCorePoolNavComplete
 open Percolator.Verify.TypedCorePoolHistoryProjection Percolator.Verify.TypedWithdrawQueueNi
 open Percolator.Verify.TypedWithdrawQueueNiAgave Percolator.Verify.TypedQueueNiMath
 open Percolator.Verify.TypedInsQueueNiSteps Percolator.Verify.TypedInsQueueNiOpp

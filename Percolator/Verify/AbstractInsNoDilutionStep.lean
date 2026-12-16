@@ -4,10 +4,10 @@ import Percolator.Verify.AbstractAuthenticModuleExec
 /-! Init/queue commit steps and `single_dirty_frame_step` for linked core non-liquidation ops. -/
 namespace Percolator.Verify.AbstractInsNoDilutionStep
 open LeanSVM LeanSVM.Verify LeanSVM.Input LeanSVM.CPI LeanSVM.Verify.LinkedCpiAuto AgaveAuto Percolator Percolator.Core
-  Percolator.InsuranceModule TypedVaultWire TypedChainComposition TypedInsuranceSpecs TypedShareLedgerOps
-  TypedBufferNavAndBounty TypedCoreLiveOpsDischarge TypedCorePoolNavComplete TypedCorePoolHistoryProjection
-  TypedAgavePoolTrace TypedAuthenticCoreReplayPrims AbstractAuthenticModulePoolNav AbstractAuthenticModuleExec
-  TypedSameSlotPoolInsSys AbstractInsNoDilutionSwap
+open Percolator.InsuranceModule TypedVaultWire TypedChainComposition TypedInsuranceSpecs TypedShareLedgerOps
+open TypedBufferNavAndBounty AbstractCoreLiveInsBuf AbstractCoreLiveClaim AbstractCoreLiveTradeCore
+open TypedCorePoolNavComplete TypedCorePoolHistoryProjection TypedAgavePoolTrace TypedAuthenticCoreReplayPrims
+open AbstractAuthenticModulePoolNav AbstractAuthenticModuleExec TypedSameSlotPoolInsSys AbstractInsNoDilutionSwap
 private theorem optLoad {α β : Type} {c : Prop} [Decidable c] {m : SolanaM α} {z : α} {f : α → SolanaM β} {r : β}
     {u v : SvmState} (hm : ∀ {k : α → SolanaM β}, (m >>= k) u = .ok r v → ∃ x, k x u = .ok r v)
     (h : (if c then m >>= f else pure z >>= f) u = .ok r v) : ∃ x, f x u = .ok r v :=

@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedCoreLiveOpsDischarge
+import Percolator.Verify.AbstractCoreLiveOps
 
 /-!
 Kernel-level `Market.marketId` preservation across Core settlement, liquidation,

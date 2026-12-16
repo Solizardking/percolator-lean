@@ -21,7 +21,7 @@ open Percolator.Core.TradeAndLiqOps
 open TypedKernelInvPfl (closeCap_frame)
 open TypedChainSums.Transport (key_ne_dex span_dirty)
 open AbstractCoreRelWireBase AbstractCoreRelWireLaw AbstractCoreRelWireRules AbstractCoreRelWireCore
-open TypedCoreLiveOpsDischarge.FinancialTrade (owned_valid owned_quad)
+open AbstractCoreLiveTradeSettle (owned_valid owned_quad)
 
 variable {L : Meas} {d m p q : Ptr} {s s' t : SvmState}
 attribute [local svm_symexec_rule] step_clock

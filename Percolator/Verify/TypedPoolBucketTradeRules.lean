@@ -49,7 +49,7 @@ theorem _root_.Percolator.Verify.TypedTradeWire3.QuadFrame.pfb' {Q : PBQuad} (qf
 
 variable {Q : PBQuad} {b : Bool}
 export AbstractMarketSumsT3Rules (rule_of step_clock pfl_wall findLeg_rule)
-export TypedCoreLiveOpsDischarge.FinancialTrade (oracle_rule oracle_ite postAdl_rule marginReq_rule sideCap_rule)
+export AbstractCoreLiveRules (oracle_rule oracle_ite postAdl_rule marginReq_rule sideCap_rule)
 
 theorem bd_stack (pf : PFrame d m p) (hHi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
     (f : SymExec.SymFrame (fun _ => False) s s') : DualBucketDelta s s' d m :=

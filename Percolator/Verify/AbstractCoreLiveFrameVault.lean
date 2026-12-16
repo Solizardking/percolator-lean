@@ -6,12 +6,10 @@ non-empty, non-zero magic) and `Market.marketId` preservation on live markets ac
 7 Vault Core LiveOps (`depositCollateral`, `withdrawCollateral`, `depositInsurance`,
 `withdrawInsurance`, `claimReward`, `depositBuffer`, `withdrawBuffer`).
 -/
-namespace Percolator.Verify.TypedCoreLiveFrameVault
+namespace Percolator.Verify.AbstractCoreLiveFrameVault
 
-open LeanSVM LeanSVM.Verify LeanSVM.Input LeanSVM.Verify.AgaveAuto
-open Percolator Percolator.Core Percolator.Core.VaultOps
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedVaultSpecs
-open Percolator.Verify.TypedToken2022Vault Percolator.Verify.TypedInsuranceSpecs
+open LeanSVM LeanSVM.Verify LeanSVM.Verify.AgaveAuto Percolator.Verify.TypedChainComposition
+open Percolator.Verify.TypedVaultSpecs Percolator.Verify.TypedToken2022Vault Percolator.Verify.TypedInsuranceSpecs
 
 /-- Unified framing conclusion for a Core handler run: foreign initialized accounts retain
 their `owner` and `data`, and every live market retains its `marketId`. -/
@@ -45,11 +43,12 @@ theorem frames_of_dirty_owned {pid : Pubkey} {c c' : AccountDb} {D : Pubkey → 
     cases Option.some.inj (h2.symm.trans ha')
     exact mid_eq_of_data hdata
 
-private theorem postGen_frames {α : Type} {codec : TypedStructCodec α}
-    {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray} {pid : Pubkey}
-    {b : Slots c metas sg ix pid} {sz : UInt64} {mag : UInt32}
-    {src dst mint : Fin 7} {amt : UInt64} {du : Dex → Dex} {au : α → α}
-    {hCpi : VerifyCpiHandler} {post : SvmState} (hNe22 : pid ≠ splToken2022ProgId)
+variable {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray} {pid : Pubkey}
+  {b : Slots c metas sg ix pid} {src dst mint : Fin 7} {amt : UInt64} {du : Dex → Dex} {hCpi : VerifyCpiHandler}
+  {post : SvmState}
+
+private theorem postGen_frames {α : Type} {codec : TypedStructCodec α} {sz : UInt64} {mag : UInt32}
+    {au : α → α} (hNe22 : pid ≠ splToken2022ProgId)
     (pre : PreGen codec b sz mag) (pg : PostGen codec b src dst mint amt du au hCpi post)
     (hMid1 : ∀ m1 m2, c.accts (b.key 1) = some m1 →
       (commitTx c metas sg post).accts (b.key 1) = some m2 →
@@ -61,74 +60,50 @@ private theorem postGen_frames {α : Type} {codec : TypedStructCodec α}
       (h0 : k ≠ b.key 0) (h1 : k ≠ b.key 1) (hN22 : a.owner ≠ splToken2022ProgId)
       (hNSpl : a.owner ≠ splTokenProgId ∨ a.data.size ≠ 165) :
       ∃ a', (commitTx c metas sg post).accts k = some a' ∧ a'.owner = a.owner ∧ a'.data = a.data := by
-    by_cases hs : k = b.key src
-    · subst hs
+    have tok {i : Fin 7} (hi : i = src ∨ i = dst) (e : k = b.key i) (hS : b.key 6 = splTokenProgId →
+        (b.acct i).owner = splTokenProgId ∧ (b.acct i).data.size = 165) :
+        ∃ a', (commitTx c metas sg post).accts k = some a' ∧ a'.owner = a.owner ∧ a'.data = a.data := by
+      subst e
+      have hEq : b.acct i = a := acctOrEmpty_eq_of_lookup ha
       rcases pg.tokProg with hTok | h22
-      · have hEq : b.acct src = a := acctOrEmpty_eq_of_lookup ha
-        exact hNSpl.elim (fun h => absurd (hEq ▸ (pg.spl hTok).srcOwner) h)
-          (fun h => absurd (hEq ▸ (pg.spl hTok).srcSize) h)
-      · exact (pg.tok22Keep h22 src (Or.inl rfl)
-          (fun he => hN22 ((congrArg ChainAcct.owner (acctOrEmpty_eq_of_lookup ha)).symm.trans he))).1 a ha
+      · exact hNSpl.elim (absurd (hEq ▸ (hS hTok).1)) (absurd (hEq ▸ (hS hTok).2))
+      · exact (pg.tok22Keep h22 i hi fun he => hN22 ((congrArg ChainAcct.owner hEq).symm.trans he)).1 a ha
+    by_cases hs : k = b.key src
+    · exact tok (.inl rfl) hs fun h => ⟨(pg.spl h).srcOwner, (pg.spl h).srcSize⟩
     · by_cases hd : k = b.key dst
-      · subst hd
-        rcases pg.tokProg with hTok | h22
-        · have hEq : b.acct dst = a := acctOrEmpty_eq_of_lookup ha
-          exact hNSpl.elim (fun h => absurd (hEq ▸ (pg.spl hTok).dstOwner) h)
-            (fun h => absurd (hEq ▸ (pg.spl hTok).dstSize) h)
-        · exact (pg.tok22Keep h22 dst (Or.inr rfl)
-            (fun he => hN22 ((congrArg ChainAcct.owner (acctOrEmpty_eq_of_lookup ha)).symm.trans he))).1 a ha
+      · exact tok (.inr rfl) hd fun h => ⟨(pg.spl h).dstOwner, (pg.spl h).dstSize⟩
       · exact pg.others k a h0 h1 hs hd ha
   refine ⟨fun k a ha ho hNSpl hN22 _ _ => ?_, fun k m1 m2 h1 h2 l1 l2 => ?_⟩
-  · have h0 : k ≠ b.key 0 := fun e => ho ((congrArg ChainAcct.owner
-      (acctOrEmpty_eq_of_lookup (e ▸ ha))).symm.trans pre.dexOwner)
-    have h1 : k ≠ b.key 1 := fun e => ho ((congrArg ChainAcct.owner
-      (acctOrEmpty_eq_of_lookup (e ▸ ha))).symm.trans pre.stOwner)
-    exact keep k a ha h0 h1 hN22 (Or.inl hNSpl)
+  · exact keep k a ha (fun e => ho (acctOrEmpty_eq_of_lookup (e ▸ ha) ▸ pre.dexOwner))
+      (fun e => ho (acctOrEmpty_eq_of_lookup (e ▸ ha) ▸ pre.stOwner)) hN22 (Or.inl hNSpl)
   · by_cases e1 : k = b.key 1
-    · subst e1
-      exact hMid1 m1 m2 h1 h2 l1 l2
-    · have h0 : k ≠ b.key 0 := fun e => by
-        have hSz : m1.data.size = Dex.size.toNat :=
-          (congrArg (fun x : ChainAcct => x.data.size)
-            (acctOrEmpty_eq_of_lookup (e ▸ h1))).symm.trans pre.dexSize
-        exact (by decide : Market.size.toNat ≠ Dex.size.toNat) (l1.2.1.symm.trans hSz)
+    · exact hMid1 m1 m2 (e1 ▸ h1) (e1 ▸ h2) l1 l2
+    · have h0 : k ≠ b.key 0 := fun e => absurd (l1.2.1.symm.trans
+        ((show b.acct 0 = m1 from acctOrEmpty_eq_of_lookup (e ▸ h1)) ▸ pre.dexSize)) (by decide)
       obtain ⟨a', ha', -, hdata⟩ := keep k m1 h1 h0 e1 (l1.1 ▸ hNe22) (Or.inr (l1.2.1 ▸ by decide))
       cases Option.some.inj (h2.symm.trans ha')
       exact mid_eq_of_data hdata
 
-private theorem postGen_mkt_frames {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey}
-    {ix : ByteArray} {pid : Pubkey} {b : Slots c metas sg ix pid}
-    {src dst mint : Fin 7} {amt : UInt64} {du : Dex → Dex} {mu : Market → Market}
-    {hCpi : VerifyCpiHandler} {post : SvmState} (hNe22 : pid ≠ splToken2022ProgId)
+private theorem postGen_mkt_frames {mu : Market → Market} (hNe22 : pid ≠ splToken2022ProgId)
     (pre : PreGen (svm_codec Market) b Market.size MAGIC_MARKET)
     (pg : PostGen (svm_codec Market) b src dst mint amt du mu hCpi post)
     (hMu : ∀ m, (mu m).marketId = m.marketId) :
     CoreOpFrames pid c (commitTx c metas sg post) :=
   postGen_frames hNe22 pre pg fun m1 m2 h1 h2 _ _ => by
     obtain ⟨a', ha', -, -, hR⟩ := pg.stateCommit
-    have hEq2 : m2 = a' := Option.some.inj (h2.symm.trans ha')
-    subst hEq2
-    have hEq : b.acct 1 = m1 := acctOrEmpty_eq_of_lookup h1
-    change Market.readBytes m2.data = mu (Market.readBytes (b.acct 1).data) at hR
-    change (Market.readBytes m2.data).marketId = (Market.readBytes m1.data).marketId
-    rw [hR, hEq, hMu]
+    cases Option.some.inj (h2.symm.trans ha')
+    exact (congrArg Market.marketId hR).trans ((hMu _).trans (congrArg (fun a : ChainAcct =>
+      (Market.readBytes a.data).marketId) (acctOrEmpty_eq_of_lookup h1)))
 
-private theorem postGen_pfl_frames {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey}
-    {ix : ByteArray} {pid : Pubkey} {b : Slots c metas sg ix pid}
-    {src dst mint : Fin 7} {amt : UInt64} {du : Dex → Dex} {pu : PortfolioHeader → PortfolioHeader}
-    {hCpi : VerifyCpiHandler} {post : SvmState} (hNe22 : pid ≠ splToken2022ProgId)
+private theorem postGen_pfl_frames {pu : PortfolioHeader → PortfolioHeader} (hNe22 : pid ≠ splToken2022ProgId)
     (pre : PreGen (svm_codec PortfolioHeader) b portfolioLayout.totalSize MAGIC_PORTFOLIO)
     (pg : PostGen (svm_codec PortfolioHeader) b src dst mint amt du pu hCpi post) :
     CoreOpFrames pid c (commitTx c metas sg post) :=
   postGen_frames hNe22 pre pg fun m1 _ h1 _ l1 _ => by
-    have hSz : m1.data.size = portfolioLayout.totalSize.toNat :=
-      (congrArg (fun x : ChainAcct => x.data.size) (acctOrEmpty_eq_of_lookup h1)).symm.trans pre.stSize
-    exact absurd (l1.2.1.symm.trans hSz) (by decide)
+    exact absurd (l1.2.1.symm.trans ((show b.acct 1 = m1 from acctOrEmpty_eq_of_lookup h1) ▸ pre.stSize)) (by decide)
 
 /-- All 7 Vault Core LiveOps satisfy `CoreOpFrames`. -/
-theorem vaultOps_coreOpFrames {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey}
-    {ix : ByteArray} {pid : Pubkey} {hCpi : VerifyCpiHandler} {post : SvmState}
-    (op : LiveOp)
+theorem vaultOps_coreOpFrames (op : LiveOp)
     (hScope : op ∈ [.depositCollateral, .withdrawCollateral, .depositInsurance,
       .withdrawInsurance, .claimReward, .depositBuffer, .withdrawBuffer])
     (hB : AgaveTxBounds c metas sg ix) (hPol : CpiPolicyAgave pid hCpi)
@@ -152,8 +127,7 @@ theorem vaultOps_coreOpFrames {c : Chain} {metas : List TxAccMeta} {sg : List Pu
   · obtain ⟨b, -, -, -, -, -, -, -, -, pre, pg⟩ := handleWithdrawBuffer_gen hB hPol hNe22 hRun
     exact postGen_mkt_frames hNe22 pre pg fun _ => rfl
 
-#print axioms vaultOps_coreOpFrames
 
-end Percolator.Verify.TypedCoreLiveFrameVault
+end Percolator.Verify.AbstractCoreLiveFrameVault
 
-#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedCoreLiveFrameVault."
+#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractCoreLiveFrameVault."

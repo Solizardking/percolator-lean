@@ -6,17 +6,18 @@ import LeanSVM.Verify.Hygiene
 /-!
 # Op 12 (`liquidate`) Preserves `AllMarketsValidStatus`
 
-Combines `liq_prefix_state`, `book_fee_credit`, `TypedCoreLiveOpsDischarge`
+Combines `liq_prefix_state`, `book_fee_credit`, `AbstractCoreLive*`
 (`settle_effect`, `fee_token_slot_keep`, `mode0_effect`, `mode1_effect`), and `bfee_commit_frames`.
 -/
 
 namespace Percolator.Verify.AbstractWindDownStatusT2
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator TypedChainComposition TypedChainSums TypedTradeWire1
-  TypedTradeWire2 TypedLiqPhases TypedKernelInvPfl Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-  AbstractLiqMode1Base TypedLiqId TypedLiqEnv4 LeanSVM.Verify.AgaveAuto AbstractMarketSumsTransport
-  AbstractWindDownBookT2FeeAux AbstractWindDownBookT2Fee TypedCoreInsBufLink TypedInsuranceSpecs
-  TypedCoreLiveOpsDischarge AbstractWindDownStatusBase AbstractWindDownStatusT13
+open TypedTradeWire2 TypedLiqPhases TypedKernelInvPfl Percolator.Core.Kernels Percolator.Core.Kernels.Specs
+open AbstractLiqMode1Base TypedLiqId TypedLiqEnv4 LeanSVM.Verify.AgaveAuto AbstractMarketSumsTransport
+open AbstractWindDownBookT2FeeAux AbstractWindDownBookT2Fee TypedCoreInsBufLink TypedInsuranceSpecs
+open AbstractCoreLiveInsBuf AbstractCoreLiveClaim AbstractCoreLiveTradeCore AbstractCoreLiveLiqEffects
+open AbstractWindDownStatusBase AbstractWindDownStatusT13
 
 private theorem bfee_commit_frames {w : TypedWorld} {c : Chain} {metas : List TxAccMeta}
     {signers : List Pubkey} {ix : ByteArray} {b : TxSlotBundle c metas signers ix w.progId 7}
@@ -184,7 +185,7 @@ theorem liquidate_preserves_validStatus {w : TypedWorld} {c : AccountDb}
         isLiveMktAcct w.progId a →
         ∃ a', (commitTx c metas signers sPost).accts (b.key j) = some a' ∧ a'.data = a.data := by
     intro j hj a ha hLive
-    refine FinancialLiquidation.fee_token_slot_keep P pf hnd policy hi roomFee cert
+    refine fee_token_slot_keep P pf hnd policy hi roomFee cert
       (congrArg PortfolioHeader.capital header) (congrArg Leg.lockedMm (legs i hi)) metadata bound vm feeRun
       j hj a ha hLive fun x hx => ?_
     exact mem_clean (ds1 := []) (hTail.weaken fun _ => Or.inl ∘ Or.inl)
@@ -219,7 +220,7 @@ theorem liquidate_preserves_validStatus {w : TypedWorld} {c : AccountDb}
       out.2.2.2.weaken fun x hx => hx.elim victim fun h =>
         h.elim (victim ∘ .inl) fun h => h.elim (victim ∘ .inr ∘ .inl)
           (span7_dirty b8 ts.canonical (acctOrEmpty_eq_of_lookup oldQ ▸ zQ))
-    have hEff1 := FinancialLiquidation.mode1_effect pf hi ts.frame FS.room rest
+    have hEff1 := mode1_effect pf hi ts.frame FS.room rest
     apply status_commit_all P hnd hAll BFA tailMem (fun _ => List.mem_singleton.mp) ?_
       (tokKeepOf tailMem (fun _ => List.mem_singleton.mp))
       (FS.id.trans out.1) (fun pre0 => validStatus_of_settleEffect hEff1 (preToFee pre0))
@@ -236,7 +237,7 @@ theorem liquidate_preserves_validStatus {w : TypedWorld} {c : AccountDb}
       (FS.room.mono (by omega)) tail
     have hLive0 : (Market.read feeOut (b.dataPtr 1)).status = STATUS_ACTIVE ∨
         (Market.read feeOut (b.dataPtr 1)).status = STATUS_WINDDOWN := by
-      have hAct0 := FinancialLiquidation.liquidate_active unpack run
+      have hAct0 := liquidate_active unpack run
       have hSt1 : (Market.read sSettle (b.dataPtr 1)).status = (Market.read sIn (b.dataPtr 1)).status ∨
           ((Market.read sIn (b.dataPtr 1)).status = STATUS_ACTIVE ∧
             (Market.read sSettle (b.dataPtr 1)).status = STATUS_WINDDOWN) := hSettleEff.1.choose_spec.choose_spec.2.2.1
@@ -246,7 +247,7 @@ theorem liquidate_preserves_validStatus {w : TypedWorld} {c : AccountDb}
           rw [hPreEq]
           exact hAct0))
       · exact Or.inr hWd
-    have hEff0 := FinancialLiquidation.mode0_effect pf hi side _ cur (FS.room.mono (by omega)) hLive0 tail
+    have hEff0 := mode0_effect pf hi side _ cur (FS.room.mono (by omega)) hLive0 tail
     have hTail0 : MemStackOr feeOut sPost (DirtyData b ([0, 1, 2] ++ [])) :=
       frame.weaken fun _ hit => dirty_lift (pflFoot_inDirty b hnd P hit)
     exact status_commit_all P hnd hAll BFA hTail0 nofun nofun (tokKeepOf hTail0 nofun)

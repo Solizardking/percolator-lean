@@ -1,6 +1,6 @@
 import Percolator.Verify.AbstractExactCoreSpecTradeOpenTail
 import Percolator.Verify.AbstractCoreSpecIdK
-import Percolator.Verify.TypedCoreLiveOpsDischarge
+import Percolator.Verify.AbstractCoreLiveRules
 
 /-!
 # Exact record-level spec for compiled `tradeCore` in open mode 0
@@ -19,7 +19,7 @@ open Percolator Percolator.Core.Kernels.Specs
 open Percolator.Core.Kernels hiding getClockSlot
 open Percolator.Verify.TypedTradeWire3 (QuadFrame)
 open Percolator.Verify.AbstractCoreSpecDefs (step_clock settle_step)
-open Percolator.Verify.TypedCoreLiveOpsDischarge.FinancialTrade (oracle_rule oracle_ite)
+open Percolator.Verify.AbstractCoreLiveRules (oracle_rule oracle_ite)
 open Percolator.Verify.AbstractExactCoreSpecTradeState Percolator.Verify.AbstractExactCoreSpecTradeOpen
 open Percolator.Verify.AbstractExactCoreSpecTradeOpenTail
 

@@ -1,6 +1,6 @@
 import Percolator.Verify.AbstractExactCoreSpecTradeFee
 import Percolator.Verify.AbstractExactCoreSpecTradeBilat
-import Percolator.Verify.TypedCoreLiveOpsDischarge
+import Percolator.Verify.AbstractCoreLiveRules
 import Percolator.Verify.AbstractCensorshipBounds
 
 /-!
@@ -19,7 +19,7 @@ namespace Percolator.Verify.AbstractExactCoreSpecTradeHandoff
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.TypedTradeWire3 (QuadFrame)
-open Percolator.Verify.TypedCoreLiveOpsDischarge.FinancialTrade (sideCap_rule)
+open Percolator.Verify.AbstractCoreLiveRules (sideCap_rule)
 open Percolator.Verify.AbstractExactCoreSpecTradeLeg Percolator.Verify.AbstractExactCoreSpecTradeState
 open Percolator.Verify.AbstractExactCoreSpecTradeModel Percolator.Verify.AbstractExactCoreSpecTradePrims
 open Percolator.Verify.AbstractExactCoreSpecTradeFee

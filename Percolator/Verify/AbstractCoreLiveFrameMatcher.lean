@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedCoreLiveFrameVault
+import Percolator.Verify.AbstractCoreLiveFrameVault
 import Percolator.Verify.TypedCoreMatcherHelpers
 import Percolator.Verify.TypedCoreMatcherSettleMid
 
@@ -11,14 +11,12 @@ Proves BOTH:
    holds (zero post-state hypothesis) OR the post-commit account has `4 ≤ a'.data.size` and
    `byteArrayReadU32 a'.data 0 ≠ MAGIC_MRET` (zero `MatcherPreservesModule` hypothesis).
 -/
-namespace Percolator.Verify.TypedCoreLiveFrameMatcher
-open LeanSVM LeanSVM.Verify LeanSVM.Input LeanSVM.Verify.AgaveAuto LeanSVM.Verify.MathSpecs
-open LeanSVM.CPI CpiInvokeAuto Percolator Percolator.Core Percolator.Core.Kernels
-open Percolator.Core.TradeAndLiqOps Percolator.Verify.TypedChainComposition
+namespace Percolator.Verify.AbstractCoreLiveFrameMatcher
+open LeanSVM LeanSVM.Verify LeanSVM.Verify.AgaveAuto Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedInsuranceSpecs Percolator.Verify.TypedTradeWire3
-open Percolator.Verify.TypedCoreLiveOpsDischarge.FinancialTrade
-open Percolator.Verify.TypedCoreMarketIdKernels Percolator.Verify.TypedCoreLiveFrameVault
-open Percolator.Verify.TypedCoreMatcherHelpers Percolator.Verify.TypedCoreMatcherSettleMid
+open Percolator.Verify.AbstractCoreLiveTradeSettle Percolator.Verify.AbstractCoreLiveMatcherPrefix
+open Percolator.Verify.AbstractCoreLiveFrameVault Percolator.Verify.TypedCoreMatcherHelpers
+open Percolator.Verify.TypedCoreMatcherSettleMid
 private theorem slot5_magic_of_commit {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey}
     {ix : ByteArray} {pid : Pubkey} (b : TxSlotBundle c metas sg ix pid metas.length)
     {afterCpi sPost : SvmState} {idx : Fin metas.length} (hNd : b.nonDup idx = true)
@@ -37,8 +35,6 @@ private theorem slot5_magic_of_commit {c : Chain} {metas : List TxAccMeta} {sg :
         afterCpi.mem (b.dataPtr idx.val + UInt64.ofNat j) :=
     (readChainAcctFromSlot_byte sPost (b.key idx) (b.slotPtr idx.val) (b.acct idx).executable j
       (by omega)).trans (hAgree j hj)
-  have hM : afterCpi.readU32 (b.dataPtr idx.val) = MAGIC_MRET := by
-    simpa only [MatcherRetHeader.read, UInt64.add_zero] using hMag
   change byteArrayReadU32
     (readChainAcctFromSlot sPost (b.key idx) (b.slotPtr idx.val) (b.acct idx).executable).data 0 = MAGIC_MRET
   unfold byteArrayReadU32
@@ -47,16 +43,15 @@ private theorem slot5_magic_of_commit {c : Chain} {metas : List TxAccMeta} {sg :
     (afterCpi.mem (b.dataPtr idx.val + 1)).toUInt32 <<< 8 |||
     (afterCpi.mem (b.dataPtr idx.val + 2)).toUInt32 <<< 16 |||
     (afterCpi.mem (b.dataPtr idx.val + 3)).toUInt32 <<< 24 = MAGIC_MRET
-  rw [UInt64.add_zero]
-  exact hM
+  simpa only [MatcherRetHeader.read, SvmState.readU32, UInt64.add_zero] using hMag
+variable {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray} {pid : Pubkey}
+  {hCpi : VerifyCpiHandler} {post : SvmState} (hB : AgaveTxBounds c metas sg ix) (hPol : CpiPolicyAgave pid hCpi)
+  (hRun : handleTradeWithMatcher ACC_MEM_LO (serializeTxWithCpi c metas sg ix pid hCpi) = .ok () post)
+include hB hPol hRun
 /-- Unified framing theorem for `handleTradeWithMatcher`: preserves every live market's `marketId`
 unconditionally, and preserves every non-`pid` account whenever EITHER `MatcherPreservesModule`
 holds for its owner OR its post-commit magic differs from `MAGIC_MRET`. -/
-theorem tradeWithMatcher_frames_aux {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey}
-    {ix : ByteArray} {pid : Pubkey} {hCpi : VerifyCpiHandler} {post : SvmState}
-    (hB : AgaveTxBounds c metas sg ix) (hPol : CpiPolicyAgave pid hCpi)
-    (hRun : handleTradeWithMatcher ACC_MEM_LO
-      (serializeTxWithCpi c metas sg ix pid hCpi) = .ok () post) :
+theorem tradeWithMatcher_frames_aux :
     (∀ k a, c.accts k = some a → a.owner ≠ pid →
       (MatcherPreservesModule a.owner hCpi ∨
         ∃ a', (commitTx c metas sg post).accts k = some a' ∧
@@ -100,21 +95,16 @@ theorem tradeWithMatcher_frames_aux {c : Chain} {metas : List TxAccMeta} {sg : L
   let D (k : Pubkey) : Prop :=
     k = b.key contextSlot ∨ k = b.key ⟨0, by omega⟩ ∨ k = b.key ⟨1, by omega⟩ ∨
       k = b.key ⟨3, by omega⟩ ∨ ∃ j, ∃ hj : j < k8.toUInt64.toNat, k = b.key ⟨6 + j, by omega⟩
-  have ac : AccountFrame c (commitTx c metas sg post) D := by
-    apply accountFrame_of_avoid hB rfl memory
-    apply SlotsAvoid.union
-    · apply SlotsAvoid.of_dirtySlots
-      intro i hi
-      exact .inl (congrArg b.key (Fin.ext (List.mem_singleton.mp hi)))
-    · apply SlotsAvoid.of_dirtyDataSlots
-      intro i hi
+  have ac : AccountFrame c (commitTx c metas sg post) D := accountFrame_of_avoid hB rfl memory
+    (SlotsAvoid.union (SlotsAvoid.of_dirtySlots fun i hi =>
+      .inl (congrArg b.key (Fin.ext (List.mem_singleton.mp hi)))) (SlotsAvoid.of_dirtyDataSlots fun i hi => by
       simp only [List.mem_cons] at hi
       rcases hi with h | h | h | h
       · exact .inr (.inl (congrArg b.key (Fin.ext h)))
       · exact .inr (.inr (.inl (congrArg b.key (Fin.ext h))))
       · exact .inr (.inr (.inr (.inl (congrArg b.key (Fin.ext h)))))
       · obtain ⟨j, hj, eq⟩ := List.mem_map.mp h
-        exact .inr (.inr (.inr (.inr ⟨j, List.mem_range.mp hj, congrArg b.key (Fin.ext eq.symm)⟩)))
+        exact .inr (.inr (.inr (.inr ⟨j, List.mem_range.mp hj, congrArg b.key (Fin.ext eq.symm)⟩)))))
   have h5Agree (t : Nat) (ht : t < 4) :
       post.mem (b.dataPtr 5 + UInt64.ofNat t) = afterCpi.mem (b.dataPtr 5 + UInt64.ofNat t) := by
     have hStackLt : STACK_MEM_HI.toNat < ACC_MEM_LO.toNat := by decide
@@ -128,8 +118,7 @@ theorem tradeWithMatcher_frames_aux {c : Chain} {metas : List TxAccMeta} {sg : L
       u64_add_ofNat_toNat_noWrap (by omega)
     have hNot5 : (5 : Nat) ∉ (0 :: 1 :: 3 :: (List.range k8.toUInt64.toNat).map (6 + ·)) := by
       simp only [List.mem_cons, List.mem_map]
-      rintro (h | h | h | ⟨j, _, hj⟩)
-      all_goals omega
+      omega
     have hL5 := cleanSlotData b (i := ⟨5, by omega⟩)
       (hLoopStack.weaken fun _ => b.inDirtyDataSlots_sub_inDirtySlots) ctx.hNd5 hNot5
       (show 4 ≤ (b.acct ⟨5, by omega⟩).data.size by omega)
@@ -158,55 +147,36 @@ theorem tradeWithMatcher_frames_aux {c : Chain} {metas : List TxAccMeta} {sg : L
       · have market := ctx.mkts j hj
         have hdr := hdr_unchanged_of_memStackOr_dirtyDataSlots b memory market.nd (by simp +arith)
         have rb := (TxCommitFrame.readback_of_header (b := b) ⟨market.nd, market.wr⟩ hdr).1
-        have hEq2 : m2 = (commitTx c metas sg post).acctOrEmpty (b.key ⟨6 + j, by omega⟩) :=
-          (acctOrEmpty_eq_of_lookup h2).symm
-        have hEq1 : m1 = b.acct ⟨6 + j, by omega⟩ := Option.some.inj (h1.symm.trans market.old)
-        have after := rb.readStruct (svm_codec Market) market.fits
-        have before := TxBuilderAuto.readStruct b market.nd (svm_codec Market) market.fits
+        obtain rfl := acctOrEmpty_eq_of_lookup h2
+        obtain rfl := Option.some.inj (market.old.symm.trans h1)
         have ov := owned_valid market
         have hPreM : Market.read settlePre (b.dataPtr (6 + j)) = Market.read b.sPre (b.dataPtr (6 + j)) :=
           Market.read_eq_of_mem_agree (s1 := b.sPre) (s2 := settlePre) ov fun _ hx =>
             (cleanSlotData b ctx.hSettleMemPre market.nd (by simp +arith) market.fits hx).symm
-        have hMidJ : (Market.read post (b.dataPtr (6 + j))).marketId =
-            (Market.read settlePre (b.dataPtr (6 + j))).marketId := hMidLoop j hj
+        have after := rb.readStruct (svm_codec Market) market.fits
+        have before := TxBuilderAuto.readStruct b market.nd (svm_codec Market) market.fits
         change Market.readBytes _ = Market.read post (b.dataPtr (6 + j)) at after
         change Market.read b.sPre (b.dataPtr (6 + j)) = Market.readBytes _ at before
-        change (Market.readBytes m2.data).marketId = (Market.readBytes m1.data).marketId
-        exact (congrArg (fun x : ChainAcct => (Market.readBytes x.data).marketId) hEq2).trans
-          ((congrArg Market.marketId after).trans (hMidJ.trans
-            ((congrArg Market.marketId hPreM).trans ((congrArg Market.marketId before).trans
-              (congrArg (fun x : ChainAcct => (Market.readBytes x.data).marketId) hEq1.symm)))))
+        change (Market.readBytes _).marketId = (Market.readBytes _).marketId
+        rw [after, hMidLoop j hj, hPreM, before]
     · obtain ⟨a', ha', -, hda, -⟩ := ac.present k m1 hD h1
       cases Option.some.inj (h2.symm.trans ha')
       exact mid_eq_of_data hda
 /-- `handleTradeWithMatcher` preserves any foreign account whose owner satisfies
 `MatcherPreservesModule`. -/
-theorem tradeWithMatcher_preserves_module_acct {c : Chain} {metas : List TxAccMeta}
-    {sg : List Pubkey} {ix : ByteArray} {pid : Pubkey} {hCpi : VerifyCpiHandler} {post : SvmState}
-    (hB : AgaveTxBounds c metas sg ix) (hPol : CpiPolicyAgave pid hCpi)
-    (hRun : handleTradeWithMatcher ACC_MEM_LO
-      (serializeTxWithCpi c metas sg ix pid hCpi) = .ok () post)
+theorem tradeWithMatcher_preserves_module_acct
     {k : Pubkey} {a : ChainAcct} (ha : c.accts k = some a)
     (ho : a.owner ≠ pid) (hMod : MatcherPreservesModule a.owner hCpi) :
     ∃ a', (commitTx c metas sg post).accts k = some a' ∧ a'.owner = a.owner ∧ a'.data = a.data :=
   (tradeWithMatcher_frames_aux hB hPol hRun).1 k a ha ho (Or.inl hMod)
 /-- `handleTradeWithMatcher` preserves every non-`pid` account whose post-commit magic differs
 from `MAGIC_MRET`, with ZERO `MatcherPreservesModule` hypothesis. -/
-theorem tradeWithMatcher_preserves_foreign_of_magic {c : Chain} {metas : List TxAccMeta}
-    {sg : List Pubkey} {ix : ByteArray} {pid : Pubkey} {hCpi : VerifyCpiHandler} {post : SvmState}
-    (hB : AgaveTxBounds c metas sg ix) (hPol : CpiPolicyAgave pid hCpi)
-    (hRun : handleTradeWithMatcher ACC_MEM_LO
-      (serializeTxWithCpi c metas sg ix pid hCpi) = .ok () post)
+theorem tradeWithMatcher_preserves_foreign_of_magic
     {k : Pubkey} {a a' : ChainAcct} (ha : c.accts k = some a)
     (ha' : (commitTx c metas sg post).accts k = some a')
     (ho : a.owner ≠ pid) (hSz : 4 ≤ a'.data.size) (hMag : byteArrayReadU32 a'.data 0 ≠ MAGIC_MRET) :
-    a'.owner = a.owner ∧ a'.data = a.data := by
-  obtain ⟨a2, ha2, hEq⟩ := (tradeWithMatcher_frames_aux hB hPol hRun).1 k a ha ho
-    (Or.inr ⟨a', ha', hSz, hMag⟩)
-  cases Option.some.inj (ha'.symm.trans ha2)
-  exact hEq
-#print axioms tradeWithMatcher_frames_aux
-#print axioms tradeWithMatcher_preserves_module_acct
-#print axioms tradeWithMatcher_preserves_foreign_of_magic
-end Percolator.Verify.TypedCoreLiveFrameMatcher
-#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedCoreLiveFrameMatcher."
+    a'.owner = a.owner ∧ a'.data = a.data :=
+  let ⟨_, ha2, hEq⟩ := (tradeWithMatcher_frames_aux hB hPol hRun).1 k a ha ho (Or.inr ⟨a', ha', hSz, hMag⟩)
+  Option.some.inj (ha'.symm.trans ha2) ▸ hEq
+end Percolator.Verify.AbstractCoreLiveFrameMatcher
+#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractCoreLiveFrameMatcher."

@@ -1,6 +1,6 @@
 import Percolator.Verify.AbstractWindDownStatusBase
 import Percolator.Verify.AbstractOiLeRawKernels
-import Percolator.Verify.TypedCoreLiveOpsDischarge
+import Percolator.Verify.AbstractCoreLiveOps
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -124,7 +124,7 @@ private theorem statusResolveMarket (h : AllMarketsValidStatus w.progId w.dexKey
       cases Option.some.inj ((hKey ▸ hm').symm.trans hm)
       exact hSt'
     have hRes : (mktOf a).status = STATUS_RESOLVED :=
-      (TypedCoreLiveOpsDischarge.resolution_sweep_records pf hWd rm read tail).2.2.1
+      (AbstractCoreLiveSweep.resolution_sweep_records pf hWd rm read tail).2.2.1
     exact Or.inr (Or.inr hRes)
   by_cases eqD : k = b.dexKey
   · subst k

@@ -18,7 +18,8 @@ section
 open LeanSVM LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.TypedAccounts
 open Percolator.Core Percolator.Core.Kernels Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
 open Percolator.Verify Percolator.Verify.TypedChainComposition Percolator.Verify.TypedCoreExactRules
-open Percolator.Verify.TypedCoreLiveOpsDischarge Percolator.Verify.AbstractOracleFieldIdK
+open Percolator.Verify.AbstractCoreLiveInsBuf Percolator.Verify.AbstractCoreLiveClaim
+open Percolator.Verify.AbstractCoreLiveTradeCore Percolator.Verify.AbstractOracleFieldIdK
 open Percolator.Verify.AbstractOracleFieldSimpleOps Percolator.Verify.AbstractOracleFieldTrade
 open Percolator.Verify.AbstractOracleFieldDmp Percolator.Verify.AbstractOracleFieldLiq
 open Percolator.Verify.TypedTradeWire3 LeanSVM.Verify.AgaveAuto LeanSVM.Verify.TxCommitAuto LeanSVM.Verify.CpiInvokeAuto

@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedCoreLiveOpsDischarge
+import Percolator.Verify.AbstractCoreLiveOps
 import Percolator.Verify.TypedCoreMarketIdTrade
 
 /-!
@@ -9,7 +9,8 @@ namespace Percolator.Verify.TypedCoreMatcherSettleMid
 
 open LeanSVM LeanSVM.Verify LeanSVM.Input LeanSVM.Verify.AgaveAuto LeanSVM.Verify.MathSpecs
 open Percolator Percolator.Core Percolator.Core.Kernels Percolator.Core.TradeAndLiqOps
-open Percolator.Verify.TypedTradeWire3 Percolator.Verify.TypedCoreLiveOpsDischarge.FinancialTrade
+open Percolator.Verify.TypedTradeWire3 Percolator.Verify.AbstractCoreLiveInsBuf Percolator.Verify.AbstractCoreLiveClaim
+open Percolator.Verify.AbstractCoreLiveTradeCore Percolator.Verify.AbstractCoreLiveTradeSettle
 open Percolator.Verify.TypedCoreMarketIdKernels Percolator.Verify.TypedCoreMarketIdTrade
 
 /-- `settleMatcherOffersLoop` preserves `Market.marketId` on every settled market slot `6 + j`. -/

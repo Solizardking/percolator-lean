@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractCoreRelWireT2Fee
-import Percolator.Verify.TypedCoreLiveOpsDischarge
+import Percolator.Verify.AbstractCoreLiveOps
 import LeanSVM.Verify.Hygiene
 
 /-!

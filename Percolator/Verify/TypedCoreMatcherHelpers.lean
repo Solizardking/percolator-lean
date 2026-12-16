@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedCoreLiveOpsDischarge
+import Percolator.Verify.AbstractCoreLiveOps
 import Percolator.Verify.TypedCorePoolHistoryProjection
 
 /-!

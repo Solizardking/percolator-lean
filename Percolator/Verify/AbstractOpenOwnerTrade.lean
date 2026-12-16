@@ -12,7 +12,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator TypedChainComposition TypedCoreNoninterference TypedCoreOwnerScopedNi
 open Core.Kernels Core.Kernels.Specs Core.TradeAndLiqOps
 open TypedCoreExactRules TypedTradeWire1 TypedTradeWire3 TypedKernelInvPfl AgaveAuto TxCommitFrame
-open TypedCoreLiveOpsDischarge.FinancialTrade AbstractOpenOwnerBase AbstractOpenOwnerDelta
+open AbstractCoreLiveInsBuf AbstractCoreLiveClaim AbstractCoreLiveTradeCore AbstractOpenOwnerBase AbstractOpenOwnerDelta
 open AbstractOpenOwnerQuadFrame AbstractOpenOwnerTradeCore
 
 private theorem open_signed_slot_excludes

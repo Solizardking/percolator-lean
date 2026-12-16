@@ -15,7 +15,7 @@ import Percolator.Verify.AbstractCoreOp10Op11
 import Percolator.Verify.AbstractCoreOp17
 import Percolator.Verify.AbstractCoreOp23
 import Percolator.Verify.AbstractCoreLiqBridge
-import Percolator.Verify.TypedCoreLiveFrameMatcher
+import Percolator.Verify.AbstractCoreLiveFrameMatcher
 import LeanSVM.Verify.Hygiene
 
 namespace Percolator.Verify.AbstractCoreShareFrameTrade
@@ -26,7 +26,7 @@ open Percolator.Verify.AbstractCoreHelpers Percolator.Verify.AbstractCompShares
 open Percolator.Verify.AbstractCoreShareFrame Percolator.Verify.AbstractCoreOp10Op11
 open Percolator.Verify.AbstractCoreOp17 Percolator.Verify.AbstractCoreOp23
 open Percolator.Verify.AbstractCoreTradeBridge Percolator.Verify.TypedCoreMatcherHelpers
-open Percolator.Verify.TypedCoreLiveFrameMatcher Percolator.Verify.AbstractCoreLiqBridge
+open Percolator.Verify.AbstractCoreLiveFrameMatcher Percolator.Verify.AbstractCoreLiqBridge
 
 variable {progId : Pubkey} {c : AccountDb} {w : AbstractWorld} {metas : List TxAccMeta}
   {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler} {post : SvmState} {track : List Pubkey}

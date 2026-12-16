@@ -147,10 +147,10 @@ theorem close_band (qf : QuadFrame d m pL pS) (hiL : iL.toNat < 8) (hiS : iS.toN
   obtain ⟨_, _, hy2, h⟩ := (bind_ok_iff ..).mp h
   injection hx2.symm.trans hy2 with e1 e2
   subst e1 e2
-  obtain ⟨f1, st1⟩ := TypedCoreLiveOpsDischarge.FinancialTrade.sideCap_rule
+  obtain ⟨f1, st1⟩ := AbstractCoreLiveRules.sideCap_rule
     (Nat.le_trans (by decide) room.1) room.2 hx1
   have room1 : StackRoom s1 464 := StackStep.room_after (need := 464) room st1
-  obtain ⟨f2, st2⟩ := TypedCoreLiveOpsDischarge.FinancialTrade.sideCap_rule
+  obtain ⟨f2, st2⟩ := AbstractCoreLiveRules.sideCap_rule
     (Nat.le_trans (by decide) room1.1) room1.2 hx2
   have room2 : StackRoom s2 448 := StackStep.room_after (need := 448) room1 st2
   have r2 := (r.stackOnly qf hiL hiS (f1.to_memStackOr room.2)).stackOnly qf hiL hiS (f2.to_memStackOr room1.2)

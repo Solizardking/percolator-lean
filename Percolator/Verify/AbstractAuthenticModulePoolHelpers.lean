@@ -6,12 +6,13 @@ helpers for `.committed`-mode authentic `InsuranceModule.dispatch`.
 -/
 namespace Percolator.Verify.AbstractAuthenticModulePoolHelpers
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Input LeanSVM.Verify.AgaveAuto Percolator
-  Percolator.InsuranceModule Percolator.Verify.TypedChainComposition Percolator.Verify.TypedAuthenticCorePoolFrame
-  Percolator.Verify.TypedAuthenticCoreReplayPrims Percolator.Verify.AbstractAuthenticModuleSlotRead
-  Percolator.Verify.AbstractAuthenticLinkedCommitWriteback Percolator.Verify.AbstractAuthenticLinkedMidInv
-  Percolator.Verify.TypedCorePoolHistoryProjection Percolator.Verify.TypedAgavePoolTrace
-  Percolator.Verify.TypedInsuranceSpecs Percolator.Verify.TypedShareLedgerIns
-  Percolator.Verify.TypedBufferNavAndBounty Percolator.Verify.TypedCoreLiveOpsDischarge
+open Percolator.InsuranceModule Percolator.Verify.TypedChainComposition Percolator.Verify.TypedAuthenticCorePoolFrame
+open Percolator.Verify.TypedAuthenticCoreReplayPrims Percolator.Verify.AbstractAuthenticModuleSlotRead
+open Percolator.Verify.AbstractAuthenticLinkedCommitWriteback Percolator.Verify.AbstractAuthenticLinkedMidInv
+open Percolator.Verify.TypedCorePoolHistoryProjection Percolator.Verify.TypedAgavePoolTrace
+open Percolator.Verify.TypedInsuranceSpecs Percolator.Verify.TypedShareLedgerIns
+open Percolator.Verify.TypedBufferNavAndBounty Percolator.Verify.AbstractCoreLiveInsBuf
+open Percolator.Verify.AbstractCoreLiveClaim Percolator.Verify.AbstractCoreLiveTradeCore
 
 section
 variable {w : TypedWorld} {t : Tracking w}

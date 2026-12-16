@@ -22,7 +22,8 @@ open TypedChainSums TxCommitFrame CpiInvokeAuto Classical
 open AbstractCoreRelWireBase AbstractCoreRelWireLaw AbstractCoreRelWireRules AbstractCoreRelWireCore
 open AbstractCoreRelWireT3
 open AbstractCoreRelWireT4Loop AbstractCoreRelWireT4Commit
-open TypedCoreLiveOpsDischarge.FinancialTrade (qf_cond op23_setup' owned_valid owned_quad)
+open AbstractCoreLiveTradeSettle (qf_cond owned_valid owned_quad)
+open AbstractCoreLiveMatcherSetup (op23_setup')
 
 variable {w : TypedWorld} {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
   {sPost : SvmState}
@@ -87,7 +88,7 @@ theorem tradeWithMatcher_preserves (law : SumLaw L) (w : TypedWorld) {hCpi : Ver
   obtain ⟨k8, mcAcct, mktArr, _, ctxBuf, argsBuf, _, afterCpi, settlePre, hkByte, _, hk8Nat, hMLen, dex, taker, lp,
     _, hNd5, hWr5, hProg4Ne, h5Ge, h5NW, hMcSz, hMcSome, hMcOwnEq, _, _, _, _, _, _, _, hMag, hArgsFit, hCtxMkt,
     hMktHi, hSpLo, hSpHi, hSettleStack, hSettleMemPre, hSettleC1, hSettleC3, hSettleC4, mkts, hSettleMktArr,
-    hTail⟩ := TypedCoreLiveOpsDischarge.FinancialTrade.matcher_prefix hB hPol run
+    hTail⟩ := AbstractCoreLiveMatcherPrefix.matcher_prefix hB hPol run
   let contextSlot : Fin metas.length := ⟨5, by omega⟩
   let b := fullBundle hB w.progId
   have hStackLt : STACK_MEM_HI.toNat < ACC_MEM_LO.toNat := by decide

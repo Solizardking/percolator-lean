@@ -21,7 +21,7 @@ open Percolator.Core.Kernels hiding getClockSlot
 open Percolator.Core.TradeAndLiqOps
 open TypedKernelInvPfl (closeCap_frame)
 open AbstractCoreRelWireBase AbstractCoreRelWireLaw AbstractCoreRelWireRules
-open TypedCoreLiveOpsDischarge.FinancialTrade (legCap_rule)
+open AbstractCoreLiveTradeCore (legCap_rule)
 
 variable {d m p q : Ptr} {s s' t : SvmState}
 variable {Q : Quad} {b : Bool}

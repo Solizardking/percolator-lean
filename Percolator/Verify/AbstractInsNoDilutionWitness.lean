@@ -6,10 +6,11 @@ import Percolator.Verify.AbstractAuthenticPoolInv
 /-! Full trace, LP preservation, `lp_no_dilution`, and witness steps 1–6. -/
 namespace Percolator.Verify.AbstractInsNoDilutionWitness
 open LeanSVM LeanSVM.Verify LeanSVM.Input AgaveAuto WitnessAuto Percolator Percolator.Core InsuranceModule
-  TypedChainComposition TypedInsuranceSpecs TypedBufferNavAndBounty TypedBufferExitLiveness TypedCoreLiveOpsDischarge
-  TypedCorePoolNavComplete TypedCorePoolHistoryProjection TypedCoreMatcherHelpers TypedCoreForeignPoolFrame
-  TypedAgavePoolTrace TypedAuthenticCoreReplayPrims TypedQueueNiMath TypedAuthenticInterleavedPoolHistory
-  AbstractAuthenticPoolSetup AbstractAuthenticPoolInv AbstractInsNoDilutionSwap AbstractInsNoDilutionStep
+open TypedChainComposition TypedInsuranceSpecs TypedBufferNavAndBounty TypedBufferExitLiveness AbstractCoreLiveInsBuf
+open AbstractCoreLiveClaim AbstractCoreLiveTradeCore TypedCorePoolNavComplete TypedCorePoolHistoryProjection
+open TypedCoreMatcherHelpers TypedCoreForeignPoolFrame TypedAgavePoolTrace TypedAuthenticCoreReplayPrims
+open TypedQueueNiMath TypedAuthenticInterleavedPoolHistory AbstractAuthenticPoolSetup AbstractAuthenticPoolInv
+open AbstractInsNoDilutionSwap AbstractInsNoDilutionStep
 deriving instance DecidableEq for ChainAcct
 section
 variable {w : TypedWorld} {t : Tracking w}

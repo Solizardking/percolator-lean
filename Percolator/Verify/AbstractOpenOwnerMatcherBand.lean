@@ -12,7 +12,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator TypedChainComposition TypedCoreNoninterference TypedCoreOwnerScopedNi
 open Core.Kernels Core.Kernels.Specs Core.TradeAndLiqOps
 open TypedCoreExactRules TypedTradeWire1 TypedTradeWire3 TypedKernelInvPfl
-open TypedCoreLiveOpsDischarge.FinancialTrade
+open AbstractCoreLiveRules AbstractCoreLiveInsBuf AbstractCoreLiveClaim AbstractCoreLiveTradeCore
 open AbstractOpenOwnerMatcherDefs AbstractOpenOwnerBandFrame
 open AbstractOpenOwnerQuadFrame AbstractOpenOwnerTradeCore AbstractOpenOwnerTrade
 

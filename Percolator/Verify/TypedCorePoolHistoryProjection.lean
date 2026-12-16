@@ -14,7 +14,8 @@ namespace Percolator.Verify.TypedCorePoolHistoryProjection
 
 open LeanSVM LeanSVM.Verify LeanSVM.Input Percolator InsuranceModule
 open TypedChainComposition TypedInsuranceSpecs TypedModuleMathAndIns
-open TypedBufferNavAndBounty TypedBufferExitLiveness TypedCoreLiveOpsDischarge
+open TypedBufferNavAndBounty TypedBufferExitLiveness AbstractCoreLiveInsBuf AbstractCoreLiveClaim
+open AbstractCoreLiveTradeCore
 open TypedCorePoolNavComplete
 
 /-- Fixed market incarnation and its two distinct, nonzero module authorities. -/

@@ -72,7 +72,7 @@ theorem openMatcherSetup {α : Type} {s t : SvmState} {r : α} {k8 : UInt8} {lp 
       u.readU64 (ctxBuf + 8) = a1 ∧ u.readU64 (ctxBuf + 24) = mktArr ∧ u.readU64 (ctxBuf + 32) = reqBuf ∧
       u.readU64 (ctxBuf + 40) = k8.toUInt64 := by
   obtain ⟨mktArr, reqBuf, ctxBuf, u, h1, h2, h3, h4, h5, h6, h7, h8, h9, _, h10, h11, h12, h13⟩ :=
-    TypedCoreLiveOpsDischarge.FinancialTrade.op23_setup' hSp h
+    AbstractCoreLiveMatcherSetup.op23_setup' hSp h
   exact ⟨mktArr, reqBuf, ctxBuf, u, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13⟩
 
 theorem matcherTailBindings {α : Type} {s t : SvmState} {r : α} {mc seq a0 mktArr k a3 a4 b0 ctxBuf : Ptr}
@@ -100,7 +100,7 @@ theorem matcherTailBindings {α : Type} {s t : SvmState} {r : α} {mc seq a0 mkt
       TypedTradeWire3.MemBelowBoundOr (ctxBuf.toNat + 40) s u (fun _ => False) ∧
       u.readU64 (ctxBuf + 0) = b0 ∧ u.readU64 (ctxBuf + 16) = mc ∧ u.readU64 (ctxBuf + 8) = mktArr ∧
       u.readU64 (ctxBuf + 24) = k ∧ u.readU64 (ctxBuf + 32) = argsBuf :=
-  TypedCoreLiveOpsDischarge.FinancialTrade.op23_tail_ext hRoom hCtx hHi h
+  AbstractCoreLiveMatcherSetup.op23_tail_ext hRoom hCtx hHi h
 
 structure OpenMatcherCtx {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey}
     {ix : ByteArray} {progId : Pubkey} (hB : AgaveTxBounds c metas signers ix) (sPost : SvmState) where
@@ -150,7 +150,7 @@ theorem openMatcherPrefix
       (serializeTxWithCpi c metas signers ix progId hCpi) = .ok () sPost) :
     Nonempty (OpenMatcherCtx (progId := progId) hB sPost) := by
   obtain ⟨k8, mcAcct, mktArr, _, ctxBuf, argsBuf, _, _, settlePre, ctx, hIxFit, hSp5600, hC0, hC2⟩ :=
-    TypedCoreLiveOpsDischarge.FinancialTrade.matcher_prefix_ext hB hPol hRun
+    AbstractCoreLiveMatcherPrefix.matcher_prefix_ext hB hPol hRun
   have hkByte : k8 = TxBuilderAuto.byteArrayReadU8 ix 1 := by
     have h1 : 1 < ix.size := by omega
     exact ctx.hkByte.trans (ChainLiveness.serializeTx_ix_readU8 c metas signers ix progId hB 1 h1)

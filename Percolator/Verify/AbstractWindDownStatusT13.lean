@@ -6,16 +6,17 @@ import LeanSVM.Verify.Hygiene
 /-!
 # `refreshLeg`, `clearDeadLeg`, `claimResolved`, and `trade` Preserve `AllMarketsValidStatus`
 
-Uses `TypedCoreLiveOpsDischarge` (`refreshLeg_shapes`, `clearDeadLeg_effect`,
-`claimResolved_prefix`/`claimResolved_body_records`, `FinancialTrade.trade_md`) together with
+Uses `AbstractCoreLive*` (`refreshLeg_shapes`, `clearDeadLeg_effect`,
+`claimResolved_prefix`/`claimResolved_body_records`, `trade_md`) together with
 the `TxCert` / `handleTrade_core_spec` frames.
 -/
 
 namespace Percolator.Verify.AbstractWindDownStatusT13
 
 open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedChainSums AbstractMarketSumsTransport AgaveAuto
-  TxCommitFrame TypedTradeWire1 TypedTradeWire3 TypedCoreInsBufLink TypedCoreLiveOpsDischarge Core.Kernels
-  Core.Kernels.Specs AbstractWindDownStatusBase
+open TxCommitFrame TypedTradeWire1 TypedTradeWire3 TypedCoreInsBufLink AbstractCoreLiveInsBuf AbstractCoreLiveRefresh
+open AbstractCoreLiveSweep AbstractCoreLiveClaim AbstractCoreLiveTradeCore AbstractCoreLiveTradeSettle Core.Kernels
+open Core.Kernels.Specs AbstractWindDownStatusBase
 
 variable {w : TypedWorld} {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey}
   {ix : ByteArray} {sPost : SvmState}
@@ -229,9 +230,9 @@ theorem trade_preserves_validStatus (w : TypedWorld)
     AllMarketsValidStatus w.progId w.dexKey (commitTx c metas signers sPost) := by
   obtain ⟨hLen, _, dex, mkt, left, right, body⟩ := handleTrade_core_spec w hB hRun
   let b := fullBundle hB w.progId
-  have quad := FinancialTrade.owned_quad dex mkt left right
+  have quad := owned_quad dex mkt left right
     (by simp) (by simp) (by simp) (by simp) (by simp) (by simp)
-  obtain ⟨effect, -⟩ := FinancialTrade.trade_md w hB hRun quad
+  obtain ⟨effect, -⟩ := trade_md w hB hRun quad
   obtain ⟨_, mp, _⟩ := body.effect
   have mem : MemStackOr b.sPre sPost (b.inDirtyDataSlots [0, 1, 2, 4]) :=
     (body.frame.to_memStackOr (Nat.le_refl _)).weaken (dataSlots_wall dex mkt left right)

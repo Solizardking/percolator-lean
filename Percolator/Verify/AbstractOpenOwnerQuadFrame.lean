@@ -11,7 +11,8 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator TypedChainComposition TypedCoreNoninterference TypedCoreOwnerScopedNi
 open Core.Kernels Core.Kernels.Specs Core.TradeAndLiqOps
 open TypedCoreExactRules TypedTradeWire1 TypedTradeWire3 TypedKernelInvPfl
-open TypedCoreLiveOpsDischarge.FinancialTrade AbstractOpenOwnerBandFrame
+open AbstractCoreLiveRules AbstractCoreLiveInsBuf AbstractCoreLiveClaim AbstractCoreLiveTradeCore
+open AbstractOpenOwnerBandFrame
 
 def OwnersKept (l r : Ptr) (s t : SvmState) : Prop :=
   (PortfolioHeader.read t l).owner = (PortfolioHeader.read s l).owner ∧
@@ -57,7 +58,7 @@ theorem ownerFindLeg {s t : SvmState} {α : Type} {p mid : Ptr}
   obtain ⟨rfl, found⟩ := findLegLoop_spec p mid 0 i s u find
   exact ⟨i, found, rest⟩
 
-abbrev ownerOracleIte := @TypedCoreLiveOpsDischarge.FinancialTrade.oracle_ite
+abbrev ownerOracleIte := @AbstractCoreLiveRules.oracle_ite
 
 structure OwnerQuad where
   d : Ptr

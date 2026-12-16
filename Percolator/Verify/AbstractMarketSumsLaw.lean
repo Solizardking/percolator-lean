@@ -58,21 +58,22 @@ theorem msLaw : SumLaw ms where
   claim := fun pf hi pay pp h => claim_tail_mktDelta pf hi pay pp h
 end Percolator.Verify.AbstractMarketSumsT1
 namespace Percolator.Verify.AbstractMarketSumsT2
-export TypedCoreLiveOpsDischarge.FinancialLiquidation (adl_step prop_step)
+export AbstractCoreLiveLiqEffects (adl_step prop_step)
 end Percolator.Verify.AbstractMarketSumsT2
 namespace Percolator.Verify.AbstractMarketSumsT3Rules
-export TypedCoreLiveOpsDischarge.FinancialTrade (oracle_rule oracle_ite postAdl_rule marginReq_rule sideCap_rule)
+export AbstractCoreLiveRules (oracle_rule oracle_ite postAdl_rule marginReq_rule sideCap_rule)
 export AbstractCoreRelWireRules (rule_of pfl_wall findLeg_rule)
 export Percolator.Verify.AbstractCoreSpecDefs (step_clock)
 end Percolator.Verify.AbstractMarketSumsT3Rules
 namespace Percolator.Verify.AbstractMarketSumsT3Core
-export TypedCoreLiveOpsDischarge.FinancialTrade (legCap_rule)
+export AbstractCoreLiveTradeCore (legCap_rule)
 end Percolator.Verify.AbstractMarketSumsT3Core
 namespace Percolator.Verify.AbstractMarketSumsT3
-export TypedCoreLiveOpsDischarge.FinancialTrade (owned_valid owned_quad)
+export AbstractCoreLiveTradeSettle (owned_valid owned_quad)
 end Percolator.Verify.AbstractMarketSumsT3
 namespace Percolator.Verify.AbstractMarketSumsT4
-export TypedCoreLiveOpsDischarge.FinancialTrade (qf_cond op23_setup')
+export AbstractCoreLiveTradeSettle (qf_cond)
+export AbstractCoreLiveMatcherSetup (op23_setup')
 export AbstractCoreRelWireT4Loop (prepLink)
 export AbstractCoreRelWireT4Commit (mkt_post sumListMap_eq_of_zero_off sumListMap_map')
 end Percolator.Verify.AbstractMarketSumsT4

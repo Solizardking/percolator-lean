@@ -3,7 +3,7 @@
   non-2022 slot preservation (including account lamports).
 -/
 import Percolator.Verify.AbstractOpenOwnerBase
-import Percolator.Verify.TypedCoreLiveOpsDischarge
+import Percolator.Verify.AbstractCoreLiveOps
 import LeanSVM.Verify.Hygiene
 
 namespace Percolator.Verify.AbstractOpenOwnerTok22

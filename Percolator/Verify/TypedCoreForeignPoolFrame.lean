@@ -1,9 +1,9 @@
 import Percolator.Verify.TypedComposition
-import Percolator.Verify.TypedCoreLiveFrameVault
-import Percolator.Verify.TypedCoreLiveFrameSimple
-import Percolator.Verify.TypedCoreLiveFrameTradeA
-import Percolator.Verify.TypedCoreLiveFrameLiq
-import Percolator.Verify.TypedCoreLiveFrameMatcher
+import Percolator.Verify.AbstractCoreLiveFrameVault
+import Percolator.Verify.AbstractCoreLiveFrameSimple
+import Percolator.Verify.AbstractCoreLiveFrameTrade
+import Percolator.Verify.AbstractCoreLiveFrameLiq
+import Percolator.Verify.AbstractCoreLiveFrameMatcher
 
 /-!
 Unified foreign-account framing, `Market.marketId` preservation, `w.Inv`/`w.Frozen` derivation,
@@ -17,9 +17,9 @@ open Percolator Percolator.Core Percolator.InsuranceModule
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedInsuranceSpecs
 open Percolator.Verify.TypedBufferNavAndBounty Percolator.Verify.TypedBufferExitLiveness
 open Percolator.Verify.TypedCorePoolNavComplete Percolator.Verify.TypedCorePoolHistoryProjection
-open Percolator.Verify.TypedCoreLiveFrameVault Percolator.Verify.TypedCoreLiveFrameSimple
-open Percolator.Verify.TypedCoreLiveFrameTradeA Percolator.Verify.TypedCoreLiveFrameLiq
-open Percolator.Verify.TypedCoreMatcherHelpers Percolator.Verify.TypedCoreLiveFrameMatcher
+open Percolator.Verify.AbstractCoreLiveFrameVault Percolator.Verify.AbstractCoreLiveFrameSimple
+open Percolator.Verify.AbstractCoreLiveFrameTrade Percolator.Verify.AbstractCoreLiveFrameLiq
+open Percolator.Verify.TypedCoreMatcherHelpers Percolator.Verify.AbstractCoreLiveFrameMatcher
 
 /-- Every non-matcher Core `LiveOp` (20 of 21) satisfies `CoreOpFrames`. -/
 theorem core_nonMatcher_liveOp_frames (w : TypedWorld) {c : Chain} {metas : List TxAccMeta}

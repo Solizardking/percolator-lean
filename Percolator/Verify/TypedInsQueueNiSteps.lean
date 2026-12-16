@@ -19,7 +19,8 @@ open Percolator.Verify.TypedChainComposition
 open Percolator.Verify.TypedInsuranceSpecs
 open Percolator.Verify.TypedBufferNavAndBounty
 open Percolator.Verify.TypedBufferExitLiveness
-open Percolator.Verify.TypedCoreLiveOpsDischarge
+open Percolator.Verify.AbstractCoreLiveInsBuf Percolator.Verify.AbstractCoreLiveClaim
+open Percolator.Verify.AbstractCoreLiveTradeCore
 open Percolator.Verify.TypedCorePoolNavComplete
 open Percolator.Verify.TypedCorePoolHistoryProjection
 open Percolator.Verify.TypedShareLedgerOps

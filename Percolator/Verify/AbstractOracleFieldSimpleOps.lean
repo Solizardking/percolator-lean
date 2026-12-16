@@ -1,12 +1,13 @@
 /- Routing (`routeOK`), oracle update (`update`), dirty-slot bridge (`frozen_of_dirty`), and simple/vault ops. -/
 import Percolator.Verify.TypedCoreExactRules
-import Percolator.Verify.TypedCoreLiveOpsDischarge
+import Percolator.Verify.AbstractCoreLiveOps
 import Percolator.Verify.TypedTradeWire2
 import Percolator.Verify.AbstractOracleFieldIdK
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator TypedAccounts Core Core.Kernels Core.Kernels.Specs
-  Percolator.Verify TypedChainComposition TypedCoreExactRules TypedToken2022Vault TypedCoreLiveOpsDischarge
-  TypedVaultSpecs TypedVaultWire TypedTradeWire1 TypedTradeWire2 AbstractOracleFieldIdK AgaveAuto TxCommitAuto
+open Percolator.Verify TypedChainComposition TypedCoreExactRules TypedToken2022Vault AbstractCoreLiveInsBuf
+open AbstractCoreLiveClaim AbstractCoreLiveTradeCore TypedVaultSpecs TypedVaultWire TypedTradeWire1 TypedTradeWire2
+open AbstractOracleFieldIdK AgaveAuto TxCommitAuto
 namespace Percolator.Verify.AbstractOracleFieldSimpleOps
 
 theorem not_mkt_of_pflSize {p : Pubkey} {a : ChainAcct} (h : a.data.size = PflOff.size.toNat)

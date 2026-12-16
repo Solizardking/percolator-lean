@@ -15,12 +15,12 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator TypedChainComposition TypedCoreNoninterference TypedCoreOwnerScopedNi
 open Core.Kernels Core.Kernels.Specs Core.TradeAndLiqOps
 open TypedCoreExactRules TypedTradeWire3 TypedKernelInvPfl AgaveAuto TxCommitFrame
-open TypedCoreLiveOpsDischarge.FinancialTrade
+open AbstractCoreLiveInsBuf AbstractCoreLiveClaim AbstractCoreLiveTradeCore AbstractCoreLiveTradeSettle
 open AbstractOpenOwnerBase AbstractOpenOwnerMatcherDefs AbstractOpenOwnerDelta
 open AbstractOpenOwnerSettle AbstractOpenOwnerTrade AbstractOpenOwnerLiq AbstractOpenOwnerMatcherPrefix
 open AbstractOpenOwnerQuadFrame AbstractOpenOwnerMatcherBand
 
-private abbrev openOwnedValid := @TypedCoreLiveOpsDischarge.FinancialTrade.owned_valid
+private abbrev openOwnedValid := @AbstractCoreLiveTradeSettle.owned_valid
 
 private theorem settleMatcherOffersLoop_ownersKept
     {progId : Pubkey} (b : TxSlotBundle c metas signers ix progId metas.length)

@@ -1073,7 +1073,7 @@ theorem compiled_refresh_potMutex {d m p : Ptr} {idx slot ret : UInt64} {ab : Bo
 theorem compiled_fronting_event_cap {pid : Pubkey} {signers : List Pubkey} {m n : ChainAcct}
     (law : TypedInsuranceSpecs.MktInsStepLaw pid signers m n)
     (before : TypedInsuranceSpecs.isLiveMktAcct pid m) (after : TypedInsuranceSpecs.isLiveMktAcct pid n)
-    (zero : TypedCoreLiveOpsDischarge.ResolvedFrontedZero m)
+    (zero : AbstractCoreLiveInsBuf.ResolvedFrontedZero m)
     (fronting : (TypedInsuranceSpecs.acctMktInsFronted m).toNat <
       (TypedInsuranceSpecs.acctMktInsFronted n).toNat) :
     (TypedInsuranceSpecs.acctMktInsFronted n).toNat * 10000 ≤

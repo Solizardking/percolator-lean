@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedCoreLiveOpsDischarge
+import Percolator.Verify.AbstractCoreLiveOps
 import Percolator.Verify.TypedBufferMintExact
 import LeanSVM.Verify.SharePoolAuto
 
@@ -15,7 +15,9 @@ namespace Percolator.Verify.TypedCorePoolNavComplete
 
 open LeanSVM LeanSVM.Verify LeanSVM.Input Percolator
 open TypedChainComposition TypedInsuranceSpecs TypedInsCoreLiveOpsLaw
-open TypedBufferNavAndBounty TypedBufferExitLiveness TypedCoreLiveOpsDischarge
+open TypedBufferNavAndBounty TypedBufferExitLiveness AbstractCoreLiveInsBuf AbstractCoreLiveFields
+open AbstractCoreLiveRefresh AbstractCoreLiveSweep AbstractCoreLiveClaim AbstractCoreLiveTradeCore
+open AbstractCoreLiveTradeSettle AbstractCoreLiveMatcherPrefix AbstractCoreLiveLiqEffects
 open TypedModuleMathAndIns TypedCoreInsBufLink
 
 /-- Active markets satisfy the initial invariant independently of their other fields. -/
@@ -745,9 +747,9 @@ theorem compiled_trade_tracked_laws (w : TypedWorld)
       ResolvedFrontedZero tracked2 := by
   obtain ⟨len, k, dex, market, left, right, body⟩ := TypedTradeWire3.handleTrade_core_spec w bounds run
   let b := fullBundle bounds w.progId
-  have quad := FinancialTrade.owned_quad dex market left right
+  have quad := owned_quad dex market left right
     (by simp) (by simp) (by simp) (by simp) (by simp) (by simp)
-  obtain ⟨effect, -⟩ := FinancialTrade.trade_md w bounds run quad
+  obtain ⟨effect, -⟩ := trade_md w bounds run quad
   have memory : MemStackOr b.sPre post (b.inDirtyDataSlots [0, 1, 2, 4]) :=
     (body.frame.to_memStackOr (Nat.le_refl _)).weaken (TypedTradeWire3.dataSlots_wall dex market left right)
   obtain ⟨m2, hm2, -, -, -, read⟩ := Market.readBytes_commitTx b rfl memory
@@ -802,7 +804,7 @@ theorem compiled_resolveMarket_tracked_laws
       · exact Or.inr fun eq => other (eq.trans (congrArg b.tx.key (Fin.ext h))))
     live1 live2 zero
 
-open TypedCoreLiveOpsDischarge.FinancialTrade Core.TradeAndLiqOps
+open Core.TradeAndLiqOps
 open LeanSVM.Math LeanSVM.CPI CpiInvokeAuto Classical
 
 /-- Every matcher market and every other tracked live market obey both laws. -/
@@ -880,7 +882,6 @@ theorem compiled_tradeWithMatcher_tracked_laws (w : TypedWorld)
 
 open Percolator.Core.Kernels
 open TypedTradeWire2 AbstractLiqMode1Base TypedLiqPhases TypedLiqId TypedLiqEnv4 TypedKernelInvPfl
-open TypedCoreLiveOpsDischarge.FinancialLiquidation
 
 private theorem slotsAvoid_nat_data
     {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray} {pid : Pubkey}
@@ -924,7 +925,7 @@ theorem compiled_liquidate_tracked_laws (w : TypedWorld)
       (liquidation_accounts bounds hCpi hu hc hm hp).choose_spec.choose_spec.1) run
   obtain ⟨unpack, num, checks, md, pd, vm, -, -, hi, -, -, -, input, loc, settle, refresh, steps, -,
     liqFee, feeIn, feeOut, feeStep, metadata, bound, -, feeRun, tail⟩ := parsed
-  have active0 := FinancialLiquidation.liquidate_active unpack run
+  have active0 := liquidate_active unpack run
   obtain ⟨b, P, pf, hnd, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, -⟩ :=
     liquidation_accounts bounds hCpi unpack checks md pd
   have roomIn : MathSpecs.StackRoom sIn 56 := input.2.room_after (need := 56) (room0.mono (by omega))
@@ -940,20 +941,20 @@ theorem compiled_liquidate_tracked_laws (w : TypedWorld)
   have roomFee : MathSpecs.StackRoom feeIn 904 := (steps.trans feeStep.1).room_after (room0.mono (by omega))
   obtain ⟨feeDS, fee, FS⟩ := fee_stage P pf hnd inv policy h22 signer scope hi roomFee cert act
     (congrArg PortfolioHeader.capital header) (congrArg Leg.lockedMm (legs i hi)) metadata bound vm feeRun
-  have feeEq := FinancialLiquidation.fee_market_eq P pf hnd policy hi roomFee cert
+  have feeEq := fee_market_eq P pf hnd policy hi roomFee cert
     (congrArg PortfolioHeader.capital header) (congrArg Leg.lockedMm (legs i hi)) metadata bound vm feeRun
-  have feeEffect : FinancialTrade.FinancialEffect feeIn feeOut (b.dataPtr 0) (b.dataPtr 1) :=
-    FinancialTrade.FinancialEffect.of_fields (feeEq ▸ ⟨rfl, rfl, rfl, rfl, rfl⟩)
-  have balance := ((FinancialTrade.financial_stack pf input.1).trans
+  have feeEffect : FinancialEffect feeIn feeOut (b.dataPtr 0) (b.dataPtr 1) :=
+    FinancialEffect.of_fields (feeEq ▸ ⟨rfl, rfl, rfl, rfl, rfl⟩)
+  have balance := ((financial_stack pf input.1).trans
     (settle_effect pf hi cur (mode == 0) rfl rfl rfl rfl roomIn settle)).trans
-    ((FinancialTrade.financial_stack pf mem).trans feeEffect)
+    ((financial_stack pf mem).trans feeEffect)
   have feePreHdr (j : Fin 7) (hne : j.val ≠ 3 ∧ j.val ≠ 5) :
       AccMemUnchanged feeOut b.sPre (b.slotPtr j.val) 88 := fun _ hx =>
     mem_clean FS.foot (Nat.lt_of_lt_of_le j.isLt b.hLen) (b.hNonDup j (hnd j))
       (fun hit => (FS.hdsS j.val hit).elim hne.1 hne.2) (Or.inr rfl) (Nat.le_add_right _ _) hx
   have finish (ex : List Nat) (exSlots : ∀ j ∈ ex, j = 7)
       (tailMem : MemStackOr feeOut post (DirtyData b ([0, 1, 2] ++ ex)))
-      (effect : FinancialTrade.FinancialEffect feeOut post (b.dataPtr 0) (b.dataPtr 1))
+      (effect : FinancialEffect feeOut post (b.dataPtr 0) (b.dataPtr 1))
       (extra : ∀ j (hj : j < metas.length), j ∈ ex →
         (c.acctOrEmpty (metas[j]'hj).key).data.size = PflOff.size.toNat) :
       MktInsStepLaw w.progId sg tracked1 tracked2 ∧ MktBufStepLaw w.progId sg tracked1 tracked2 ∧
@@ -963,7 +964,7 @@ theorem compiled_liquidate_tracked_laws (w : TypedWorld)
         (Nat.lt_of_lt_of_le (by decide : 1 < 7) b.hLen) (b.hNonDup 1 (hnd 1))
         nofun (Or.inr rfl) (Nat.le_add_right _ _) hx).trans (feePreHdr 1 (by decide) x hx)).symm
     have rb := (TxCommitFrame.readback_of_header (b := b) ⟨hnd 1, P.wM⟩ hdr).1
-    have total := FinancialTrade.FinancialEffect.trans balance effect
+    have total := FinancialEffect.trans balance effect
     change SettleEffect (Market.read (b.sPreCpi hCpi) (b.dataPtr 1))
       (Market.read post (b.dataPtr 1)) at total
     rw [dmp_mkt_mem (b.sPreCpi_mem hCpi) (b.dataPtr 1)] at total
@@ -983,7 +984,7 @@ theorem compiled_liquidate_tracked_laws (w : TypedWorld)
             all_goals omega) (Nat.le_refl _) hx
     by_cases tokenSlot : key = b.key 3 ∨ key = b.key 5
     · have kept (j : Fin 7) (hj : j = 3 ∨ j = 5) (same : key = b.key j) : InsBufFieldsEq tracked1 tracked2 := by
-        obtain ⟨a, lookup, data⟩ := FinancialLiquidation.fee_token_slot_keep P pf hnd policy hi roomFee cert
+        obtain ⟨a, lookup, data⟩ := fee_token_slot_keep P pf hnd policy hi roomFee cert
           (congrArg PortfolioHeader.capital header) (congrArg Leg.lockedMm (legs i hi)) metadata bound vm feeRun
           j hj tracked1 (same ▸ old) live1 (tailSlot j hj)
         exact insBufFieldsEq_of_market_eq
@@ -1028,7 +1029,7 @@ theorem compiled_liquidate_tracked_laws (w : TypedWorld)
       (out.2.2.2.weaken fun x hx => hx.elim victim fun h =>
         h.elim (victim ∘ .inl) fun h => h.elim (victim ∘ .inr ∘ .inl)
           (span7_dirty b8 ts.canonical (acctOrEmpty_eq_of_lookup oldQ ▸ zQ)))
-      (FinancialLiquidation.mode1_effect pf hi ts.frame FS.room rest)
+      (mode1_effect pf hi ts.frame FS.room rest)
       fun _ _ member => (List.mem_singleton.mp member) ▸ (acctOrEmpty_eq_of_lookup oldQ ▸ zQ)
   · rw [liqTail_mode0 _ _ _ _ _ _ _ mode _ _ _ _ _ i mode1] at tail
     obtain ⟨ident, -, frame, -, -⟩ := mode0_id_frame_gsum pf hi side _ cur (FS.room.mono (by omega)) tail
@@ -1037,7 +1038,7 @@ theorem compiled_liquidate_tracked_laws (w : TypedWorld)
       obtain ⟨⟨_, _, -, -, status, -⟩, -⟩ := balance
       exact status.elim (fun same => Or.inl (same.trans active0)) (fun flip => Or.inr flip.2)
     exact finish [] nofun (frame.weaken fun _ hit => dirty_lift (pflFoot_inDirty b hnd P hit))
-      (FinancialLiquidation.mode0_effect pf hi side _ cur (FS.room.mono (by omega)) live tail)
+      (mode0_effect pf hi side _ cur (FS.room.mono (by omega)) live tail)
       fun _ _ member => nomatch member
 
 /-- All 21 compiled handlers satisfy both laws for every tracked live market.

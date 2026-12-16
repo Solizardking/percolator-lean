@@ -1,6 +1,6 @@
 import Percolator.Verify.AbstractCoreRelWireLaw
 import Percolator.Verify.TypedTradeWire3
-import Percolator.Verify.TypedCoreLiveOpsDischarge
+import Percolator.Verify.AbstractCoreLiveOps
 import Percolator.Verify.AbstractCoreSpecDefs
 import LeanSVM.Verify.Hygiene
 
@@ -38,7 +38,7 @@ theorem Quad.QF.pfb {Q : Quad} (qf : Q.QF) :
   | true => qf.pfL
   | false => qf.pfS
 variable {Q : Quad} {b : Bool}
-export TypedCoreLiveOpsDischarge.FinancialTrade (oracle_rule oracle_ite postAdl_rule marginReq_rule sideCap_rule)
+export AbstractCoreLiveRules (oracle_rule oracle_ite postAdl_rule marginReq_rule sideCap_rule)
 
 theorem rule_of {W : Ptr → Prop} {k : Nat} (f : AccountFrameAuto.StepFrame W k s s') :
     SymExec.SymFrame W s s' ∧ StackStep s s' k := AccountFrameAuto.StepFrame.iff_symFrame.mp f
