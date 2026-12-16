@@ -22,7 +22,7 @@ structure TakerSlots (b : TxSlotBundle c metas signers ix progId 8) (s : SvmStat
     ∀ j : Nat, j < 8 → legOf a j = Leg.read s (legPtrAt (b.dataPtr 7) (UInt64.ofNat j))
   frame : TypedLiqId.TakerFrameU (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 2) (b.dataPtr 7)
     (AccountView.keyPtr (b.slotPtr 1))
-open AbstractLiqMode1Base (TakerGuards legLayout) in
+open Percolator.Verify.AbstractLiqMode1Base (TakerGuards legLayout) in
 theorem takeover_accounts (hB : AgaveTxBounds c metas signers ix) (hCpi : VerifyCpiHandler)
     (b : TxSlotBundle c metas signers ix progId 7) (hnd : ∀ i, b.nonDup i = true)
     {sF : SvmState} (ag : ∀ x : Ptr, (b.slotPtr 6).toNat ≤ x.toNat → sF.mem x = (b.sPreCpi hCpi).mem x)
