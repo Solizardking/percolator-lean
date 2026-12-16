@@ -1,5 +1,5 @@
 /- Liquidation margin-trigger (`trigger`, `trigger_marginFloor`) and Op 12 (`keep_liquidate`). -/
-import Percolator.Verify.TypedOpenStepSettleMm
+import Percolator.Verify.AbstractOpenStepSettleMm
 import Percolator.Verify.TypedLiqSettleSpec
 import Percolator.Verify.TypedLiqFeeCpi
 import Percolator.Verify.AbstractOracleFieldTrade
@@ -38,7 +38,7 @@ theorem settled {s t : SvmState} {d m p i cur sf : Ptr} {ab : Bool} (pf : PFrame
     (room : StackRoom s 56) (run : settleAndRefreshLeg d m p i cur ab s = .ok sf t) :
     (leg t p i).cachedMm.toNat = mm t m p i :=
   let h2 := TypedLiqSettleSpec.settleAndRefreshLeg_margin_and_settled pf hi room run
-  (TypedOpenStepSettleMm.settleAndRefreshLeg_cachedMm pf hi room run).1.trans
+  (AbstractOpenStepSettleMm.settleAndRefreshLeg_cachedMm pf hi room run).1.trans
     (newMarginNat_congr' h2.2.1.symm h2.2.2.1.symm h2.1)
 theorem plain (M : Market) (L : Leg) (pos : 0 < effNat L M) (clean : adlDustNat (effNat L M) (if L.side = SIDE_LONG then
       M.oiLong else M.oiShort).toNat (if L.side = SIDE_LONG then M.rawBasisLong else M.rawBasisShort).toNat = 0) :

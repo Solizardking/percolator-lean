@@ -1,14 +1,15 @@
-import Percolator.Verify.TypedOpenStepTradeMode23Helpers
-import Percolator.Verify.TypedOpenStepTradeNetHelpers
+import Percolator.Verify.AbstractOpenStepHandoff
+import Percolator.Verify.AbstractOpenStepCapital
+import Percolator.Verify.AbstractOpenStepNet
 import Percolator.Verify.TypedPoolBucketTradeRules
 
 /-! Core `tradeCore` IM, `LegNonIncreasing`, `CoreQ`/`NiQ` rules, and `tradeCore_mode0_im`. -/
 set_option autoImplicit false
 namespace Percolator.Verify.AbstractMode4BothImCore
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Math Percolator Percolator.Core.Kernels Specs
-open TypedKernelInvPfl TypedTradeWire3 TypedOpenEquityKernels TypedOpenSettleEquity TypedOpenStepSpread
-open TypedOpenStepTradeFields TypedOpenStepTradeCore TypedOpenStepTradeM01 TypedOpenStepTradeCoreEq
-open TypedOpenStepTradeMode0Helpers TypedOpenStepTradeMode23Helpers TypedOpenStepTradeNetHelpers
+open TypedKernelInvPfl TypedTradeWire3 TypedOpenEquityKernels TypedOpenSettleEquity AbstractOpenStepCapital
+open AbstractOpenStepFields AbstractOpenStepFrames
+open AbstractOpenStepHandoff AbstractOpenStepNet
 open Percolator.Verify.TypedPoolBucketTradeRules (postAdl_rule oracle_rule step_clock)
 
 /-- Every open (`active ≠ 0`, `side ≠ SIDE_FLAT`) leg in `post` on `p` was open on the same side

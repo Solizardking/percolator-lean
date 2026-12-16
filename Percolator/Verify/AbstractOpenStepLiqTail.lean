@@ -1,5 +1,5 @@
-import Percolator.Verify.TypedOpenStepLiqHelpers
-namespace Percolator.Verify.TypedOpenStepLiqTail
+import Percolator.Verify.AbstractOpenStepLiqHelpers
+namespace Percolator.Verify.AbstractOpenStepLiqTail
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Math LeanSVM.Verify.TxCommitFrame
 open LeanSVM.Verify.AgaveAuto Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Core.TradeAndLiqOps Percolator.Verify.TypedChainComposition
@@ -8,8 +8,8 @@ open Percolator.Verify.TypedTradeWire2 Percolator.Verify.TypedTradeWire3
 open Percolator.Verify.TypedLiqPhases Percolator.Verify.AbstractLiqMode1Base Percolator.Verify.TypedLiqId
 open Percolator.Verify.TypedLiqEnv4 Percolator.Verify.AbstractOpenOwnerBase
 open Percolator.Verify.TypedOpenEquityKernels Percolator.Verify.AbstractLiqMode1Helpers2
-open Percolator.Verify.TypedOpenStepTradeM01 Percolator.Verify.TypedOpenStepDmpHelpers
-open Percolator.Verify.TypedOpenStepLiqHelpers
+open Percolator.Verify.AbstractOpenStepFrames Percolator.Verify.AbstractOpenStepDmpHelpers
+open Percolator.Verify.AbstractOpenStepLiqHelpers
 private theorem liq_lt3 {j : Nat} (h : j ∈ [0, 1, 2]) : j < 3 := by
   simp only [List.mem_cons, List.not_mem_nil, or_false] at h
   omega
@@ -97,45 +97,34 @@ private theorem mode1_victim_equity {dex mkt victim keeper : AccountView} {side 
       legEquityState sFee (AccountView.dataPtr victim) slotIdx ∧
     (InactiveLegsZeroPnl sFee (AccountView.dataPtr victim) →
       InactiveLegsZeroPnl post (AccountView.dataPtr victim)) := by
-  let d := AccountView.dataPtr dex
-  let m := AccountView.dataPtr mkt
-  let v := AccountView.dataPtr victim
-  let k := AccountView.dataPtr keeper
-  have hDisj : ∀ x, inSpan v PflOff.size x → ¬ PflFoot d m k x := fun x hx hf => by
-    rcases hf with hd | hm | hk
-    · exact not_inSpan_of_spansDisjoint pfV.dp hx (inFieldSpans_inSpan pfK.vd (by decide) hd)
-    · exact not_inSpan_of_spansDisjoint pfV.mp hx (inFieldSpans_inSpan pfK.vm (by decide) hm)
-    · exact not_inSpan_of_spansDisjoint disjVK hk hx
   unfold mode1Rest at hRun
   obtain ⟨_, hRun⟩ := bind_require_ok hRun
   obtain ⟨liqSlot, sAlloc, hAlloc, hRun⟩ := (bind_ok_iff ..).mp hRun
   obtain ⟨hiK, _, _, _, _, hKMemA, hKSpA, _, _, _⟩ := findOrAllocLegSlot_equity pfK hAlloc
-  have hVicA := equity_eq_of_memStackOr pfV.vp hiV (fun x hx => hKMemA x fun hw => hx (Or.inr hw))
-    (fun x hx hk => not_inSpan_of_spansDisjoint disjVK hk hx)
   replace hRun := SvmPeel.bind_loadU8_ok hRun
   obtain ⟨_, hRun⟩ := bind_require_ok hRun
   obtain ⟨kSf, sKSet, hKSet, hRun⟩ := (bind_ok_iff ..).mp hRun
   have hRmA : StackRoom sAlloc 600 := StackRoom.of_sp_eq hRm hKSpA
   have hKSetFr := settleAndRefreshLeg_frame pfK hiK (hRmA.mono (by omega)) hKSet
-  have hVicS := equity_eq_of_memStackOr pfV.vp hiV (hKSetFr.mem.to_memStackOr hRmA.2)
-    (fun x hx hw => hw.elim (not_inSpan_of_spansDisjoint pfV.dp hx)
-      (fun hw => hw.elim (not_inSpan_of_spansDisjoint pfV.mp hx) (fun hk => not_inSpan_of_spansDisjoint disjVK hk hx)))
   obtain ⟨_, sKCred, hKCred, hRun⟩ := (bind_ok_iff ..).mp hRun
   have hRmS : StackRoom sKSet 544 := hKSetFr.stack.room_after (hRmA.mono (by omega))
   have hCrM := (creditLegRaw_preserves_inv pfK hiK sKSet sKCred (hRmS.mono (by omega)) hKCred).2.2.2
-  have hCrSp := creditLegRaw_stack pfK hiK sKSet sKCred (hRmS.mono (by omega)) hKCred
-  have hVicC := equity_eq_of_memStackOr pfV.vp hiV hCrM hDisj
   obtain ⟨_, sIm, hIm, hDF⟩ := (bind_ok_iff ..).mp hRun
-  have hRmC : StackRoom sKCred 504 := hCrSp.room_after (hRmS.mono (by omega))
-  obtain ⟨hImM, hImSp⟩ := requirePortfolioIm_stack k freshCtx curSlot (hRmC.mono (by omega)) hIm
-  have hVicI := equity_eq_of_memStackOr pfV.vp hiV hImM (fun _ _ b => b)
-  have hActI : (Leg.read sIm (legPtrAt v slotIdx)).active ≠ 0 :=
-    (hVicI.2.1 slotIdx hiV).symm ▸ (hVicC.2.1 slotIdx hiV).symm ▸ (hVicS.2.1 slotIdx hiV).symm ▸
-      (hVicA.2.1 slotIdx hiV).symm ▸ hAct
-  obtain ⟨hDF1, hDF2, hDFCl⟩ := debitFreeK_equity pfV hiV hActI (hImSp.room_after (hRmC.mono (by omega))) hDF
-  exact ⟨hDF1.trans (hVicI.2.2.1.trans (hVicC.2.2.1.trans (hVicS.2.2.1.trans hVicA.2.2.1))),
-    hDF2.trans (hVicI.2.2.2.trans (hVicC.2.2.2.trans (hVicS.2.2.2.trans hVicA.2.2.2))),
-    fun hc => hDFCl ((((hc.of_legs_eq hVicA.2.1).of_legs_eq hVicS.2.1).of_legs_eq hVicC.2.1).of_legs_eq hVicI.2.1)⟩
+  have hRmC : StackRoom sKCred 504 :=
+    (creditLegRaw_stack pfK hiK sKSet sKCred (hRmS.mono (by omega)) hKCred).room_after (hRmS.mono (by omega))
+  obtain ⟨hImM, hImSp⟩ := requirePortfolioIm_stack (AccountView.dataPtr keeper) freshCtx curSlot
+    (hRmC.mono (by omega)) hIm
+  have hMemA : MemStackOr sFee sAlloc (TriWall (AccountView.dataPtr dex) (AccountView.dataPtr mkt)
+      (AccountView.dataPtr keeper)) := fun x hx => hKMemA x fun hw => hx (.inr (.inr (.inr hw)))
+  have hVic := equity_eq_of_memStackOr pfV.vp hiV
+    (((hMemA.trans_same (hKSetFr.mem.to_memStackOr hRmA.2)).trans_same (hCrM.weaken fun _ hf => hf.imp
+      (inFieldSpans_inSpan pfK.vd (by decide)) (Or.imp_left (inFieldSpans_inSpan pfK.vm (by decide))))).trans_same
+      (hImM.weaken nofun))
+    (fun x hx hw => hw.elim (not_inSpan_of_spansDisjoint pfV.dp hx)
+      (fun hw => hw.elim (not_inSpan_of_spansDisjoint pfV.mp hx) (fun hk => not_inSpan_of_spansDisjoint disjVK hk hx)))
+  obtain ⟨hDF1, hDF2, hDFCl⟩ := debitFreeK_equity pfV hiV ((hVic.2.1 slotIdx hiV).symm ▸ hAct)
+    (hImSp.room_after (hRmC.mono (by omega))) hDF
+  exact ⟨hDF1.trans hVic.2.2.1, hDF2.trans hVic.2.2.2, fun hc => hDFCl (hc.of_legs_eq hVic.2.1)⟩
 
 private theorem mode0_head_q3 {d m p : Ptr} (pf : PFrame d m p) {side : UInt8} {raw : UInt64}
     {s s' : SvmState} (room : StackRoom s 64)
@@ -177,21 +166,17 @@ theorem liq_tail_equity {w : TypedWorld} {c metas signers ix ownerKey pKey} {cpi
       (∀ j (hj : j < metas.length), j ∈ ex → (metas[j]'hj).key ≠ pKey) := by
   by_cases mode1 : mode = 1
   · subst mode
-    have hSf0 : sf = 0 := by
+    obtain rfl : sf = 0 := by
       unfold liqTail at tail
       simp only [beq_self_eq_true, ↓reduceIte] at tail
-      obtain ⟨hB, _⟩ := bind_require_ok tail
-      exact beq_iff_eq.mp hB
-    subst hSf0
+      exact beq_iff_eq.mp (bind_require_ok tail).1
     obtain ⟨nine, lq, lo, cursor, cursor7, guards, oi, rest⟩ := liqTail_mode1_split _ _ _ _ _ _ _ _ _ _ _ _ _ tail
     have feeHdr : AccMemUnchanged b.sPre sFee (b.slotPtr 0) 88 := fun _ hx =>
       (mem_clean foot (Nat.lt_of_lt_of_le (by decide) b.hLen) (b.hNonDup 0 (hnd 0))
         (by decide) (Or.inr rfl) (Nat.le_add_right _ _) hx).symm
     have szFit (i : Fin 7) {o : ChainAcct} {n : Nat} (hl : c.accts (b.key i) = some o) (hsz : o.data.size = n) :
-        n ≤ (b.acct i).data.size := by
-      have h : (b.acct i).data.size = o.data.size := congrArg (·.data.size) (acctOrEmpty_eq_of_lookup hl)
-      rw [h, hsz]
-      exact Nat.le_refl _
+        n ≤ (b.acct i).data.size :=
+      Nat.le_of_eq (hsz.symm.trans (congrArg (·.data.size) (acctOrEmpty_eq_of_lookup hl)).symm)
     obtain ⟨b8, rfl, ts⟩ := takeover_accounts b.hB cpi b hnd (fee_agree6 foot hnd)
       (b.slot_hdr_info_of_unchanged (hnd 0) feeHdr).1 num nine pf
       (szFit 0 P.hD P.szD) (szFit 1 P.hM P.szM) (szFit 2 P.hP P.szP) cursor guards
@@ -244,13 +229,21 @@ theorem liq_non_target_dataUnchanged {w : TypedWorld} {c metas signers ix ownerK
     have orig : c.acctOrEmpty (metas[j]'hj).key = pre := acctOrEmpty_eq_of_lookup (key ▸ lookup)
     have bound := info.2.1
     rw [orig] at bound
-    have hOff (off len : Nat) (h1 : off + len ≤ 88 + pre.data.size) (x : Ptr)
+    have hNW (off : Nat) (h1 : off ≤ 88) : (b.slotPtr j + UInt64.ofNat off).toNat = (b.slotPtr j).toNat + off := by
+      have hM : (UInt64.ofNat off).toNat = off := by rw [UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by omega)]
+      rw [u64_add_toNat_noWrap (by
+        change (b.slotPtr j).toNat + 88 + pre.data.size + _ < 2 ^ 64 at bound
+        omega), hM]
+    have hOff (off len : Nat) (h1 : off ≤ 88 ∧ off + len ≤ 88 + pre.data.size) (x : Ptr)
         (hx : inSpanNat (b.slotPtr j + UInt64.ofNat off) len x) : inSpanNat (b.slotPtr j) (88 + pre.data.size) x := by
-      have hNW : (b.slotPtr j + UInt64.ofNat off).toNat = (b.slotPtr j).toNat + off := by
-        have hM : (UInt64.ofNat off).toNat = off := by rw [UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by omega)]
-        rw [u64_add_toNat_noWrap (by
-          change (b.slotPtr j).toNat + 88 + pre.data.size + _ < 2 ^ 64 at bound
-          omega), hM]
+      have hN := hNW off h1.1
+      unfold inSpanNat at hx ⊢
+      omega
+    have hLen (off len : Nat) (h1 : 80 ≤ off ∧ off ≤ 88 ∧ off + len ≤ 88 + pre.data.size) (x : Ptr)
+        (hx : inSpanNat (b.slotPtr j + UInt64.ofNat off) len x) :
+        inSpanNat (b.slotPtr j + UInt64.ofNat 80) (8 + pre.data.size) x := by
+      have hN := hNW off h1.2.1
+      have h80 := hNW 80 (by omega)
       unfold inSpanNat at hx ⊢
       omega
     have hClean : j ∉ [0, 1, 2] ++ ex := fun hit => by
@@ -262,51 +255,31 @@ theorem liq_non_target_dataUnchanged {w : TypedWorld} {c metas signers ix ownerK
       · exact extra j hj hit key
     have hTail (x : Ptr) (hx : inSpanNat (b.slotPtr j) (88 + pre.data.size) x) : post.mem x = sFee.mem x :=
       mem_clean (ds1 := []) (tail.weaken fun _ => Or.inl ∘ Or.inl) hj nd nofun (Or.inl hClean) (orig ▸ Nat.le_refl _) hx
-    by_cases hTok : pKey = b.key 3 ∨ pKey = b.key 5
-    · obtain ⟨k, choice, same⟩ : ∃ k : Fin 7, (k = 3 ∨ k = 5) ∧ pKey = b.key k :=
-        hTok.elim (fun h => ⟨3, .inl rfl, h⟩) (fun h => ⟨5, .inr rfl, h⟩)
-      have eqK : j = k.val := txAccSpecs_nonDup_unique c metas signers hj (Nat.lt_of_lt_of_le k.isLt b.hLen)
-        nd (b.hNonDup k (hnd k)) (key.trans same)
-      subst eqK
-      have origK : b.acct k = pre := acctOrEmpty_eq_of_lookup (same ▸ lookup)
-      obtain ⟨old, oldLk, live, _⟩ := hOpen
-      cases Option.some.inj (oldLk.symm.trans lookup)
-      have hAdd (off : UInt64) (ho : off.toNat ≤ 88) :
-          (b.slotPtr k.val + off).toNat = (b.slotPtr k.val).toNat + off.toNat :=
-        u64_add_toNat_noWrap (by
-          change (b.slotPtr k.val).toNat + 88 + pre.data.size + _ < 2 ^ 64 at bound
-          omega)
-      refine ⟨fun x hx => (hTail x (hOff 40 32 (by omega) x hx)).trans (keep k choice (origK ▸ live) x (Or.inl hx)),
-        fun x hx => (hTail x (hOff 80 8 (by omega) x hx)).trans (keep k choice (origK ▸ live) x (Or.inr (by
-          rw [origK]
-          change inSpanNat (b.slotPtr k.val + 80) 8 x at hx
-          change inSpanNat (b.slotPtr k.val + 80) (8 + pre.data.size) x
-          unfold inSpanNat at hx ⊢
-          omega))),
-        fun x hx => (hTail x (hOff 88 pre.data.size (by omega) x hx)).trans (keep k choice (origK ▸ live) x (Or.inr (by
-          rw [origK]
-          have h88 := hAdd 88 (by decide)
-          have h80 := hAdd 80 (by decide)
-          change inSpanNat (b.slotPtr k.val + 88) pre.data.size x at hx
-          change inSpanNat (b.slotPtr k.val + 80) (8 + pre.data.size) x
-          unfold inSpanNat at hx ⊢
-          have : (88 : UInt64).toNat = 88 ∧ (80 : UInt64).toNat = 80 := ⟨rfl, rfl⟩
-          omega)))⟩
-    · have feeClean : j ∉ [5, 3] := fun hit => by
-        rcases (by simpa using hit : j = 5 ∨ j = 3) with rfl | rfl
-        · exact hTok (.inr key.symm)
-        · exact hTok (.inl key.symm)
-      have hFee (x : Ptr) (hx : inSpanNat (b.slotPtr j) (88 + pre.data.size) x) : sFee.mem x = b.sPre.mem x :=
-        (mem_clean foot hj nd feeClean (Or.inl fun hit => hClean (List.mem_append_left ex hit))
-          (orig ▸ Nat.le_refl _) hx).trans (congrFun (b.sPreCpi_mem cpi) x)
-      exact ⟨fun x hx => (hTail x (hOff 40 32 (by omega) x hx)).trans (hFee x (hOff 40 32 (by omega) x hx)),
-        fun x hx => (hTail x (hOff 80 8 (by omega) x hx)).trans (hFee x (hOff 80 8 (by omega) x hx)),
-        fun x hx => (hTail x (hOff 88 pre.data.size (by omega) x hx)).trans
-          (hFee x (hOff 88 pre.data.size (by omega) x hx))⟩)
+    have hFee (x : Ptr) (hx : inSpanNat (b.slotPtr j + UInt64.ofNat 40) 32 x ∨
+        inSpanNat (b.slotPtr j + UInt64.ofNat 80) (8 + pre.data.size) x) : sFee.mem x = b.sPre.mem x := by
+      by_cases hTok : pKey = b.key 3 ∨ pKey = b.key 5
+      · obtain ⟨k, choice, same⟩ : ∃ k : Fin 7, (k = 3 ∨ k = 5) ∧ pKey = b.key k :=
+          hTok.elim (fun h => ⟨3, .inl rfl, h⟩) (fun h => ⟨5, .inr rfl, h⟩)
+        have eqK : j = k.val := txAccSpecs_nonDup_unique c metas signers hj (Nat.lt_of_lt_of_le k.isLt b.hLen)
+          nd (b.hNonDup k (hnd k)) (key.trans same)
+        subst eqK
+        have origK : b.acct k = pre := acctOrEmpty_eq_of_lookup (same ▸ lookup)
+        obtain ⟨old, oldLk, live, _⟩ := hOpen
+        cases Option.some.inj (oldLk.symm.trans lookup)
+        exact keep k choice (origK ▸ live) x (origK ▸ hx)
+      · have feeClean : j ∉ [5, 3] := fun hit => by
+          rcases (by simpa using hit : j = 5 ∨ j = 3) with rfl | rfl
+          · exact hTok (.inr key.symm)
+          · exact hTok (.inl key.symm)
+        exact (mem_clean foot hj nd feeClean (Or.inl fun hit => hClean (List.mem_append_left ex hit))
+          (orig ▸ Nat.le_refl _) (hx.elim (hOff 40 32 (by omega) x) (hOff 80 _ (by omega) x))).trans
+          (congrFun (b.sPreCpi_mem cpi) x)
+    exact ⟨fun x hx => (hTail x (hOff 40 32 (by omega) x hx)).trans (hFee x (.inl hx)),
+      fun x hx => (hTail x (hOff 80 8 (by omega) x hx)).trans (hFee x (.inr (hLen 80 8 (by omega) x hx))),
+      fun x hx => (hTail x (hOff 88 pre.data.size (by omega) x hx)).trans
+        (hFee x (.inr (hLen 88 _ (by omega) x hx)))⟩)
   exact ⟨after, hLk, hO, hD⟩
-#print axioms liq_tail_equity
-#print axioms liq_non_target_dataUnchanged
-end Percolator.Verify.TypedOpenStepLiqTail
+end Percolator.Verify.AbstractOpenStepLiqTail
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedOpenStepLiqTail."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractOpenStepLiqTail."

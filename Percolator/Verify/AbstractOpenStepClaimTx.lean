@@ -1,4 +1,5 @@
 import Percolator.Verify.AbstractOpenStepClearTx
+import Percolator.Verify.AbstractOpenStepCapital
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -12,9 +13,9 @@ open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps Percolator.Ver
 open Percolator.Verify.TypedTradeWire1 Percolator.Verify.TypedTradeWire3 Percolator.Verify.AbstractOpenOwnerBase
 open Percolator.Verify.AbstractOpenOwnerTxRulesB Percolator.Verify.TypedOpenEquityKernels
 open Percolator.Verify.TypedOpenSettleHelpers Percolator.Verify.AbstractLiqMode1Helpers2
-open Percolator.Verify.TypedOpenStepTradeM01
-open Percolator.Verify.TypedOpenStepReadback Percolator.Verify.TypedOpenStepMatcherLoop
-open Percolator.Verify.TypedOpenStepDmpHelpers Percolator.Verify.AbstractOpenStepClearTx
+open Percolator.Verify.AbstractOpenStepFrames Percolator.Verify.AbstractOpenStepCapital
+open Percolator.Verify.AbstractOpenStepReadback Percolator.Verify.AbstractOpenStepMatcherLoop
+open Percolator.Verify.AbstractOpenStepDmpHelpers Percolator.Verify.AbstractOpenStepClearTx
 
 private theorem leg_set_posPnl_zero_equity {p i : Ptr} {s t : SvmState}
     (vp : SpanValid p PflOff.size) (hi : i.toNat < 8) (h : Leg.set_posPnl (legPtrAt p i) 0 s = .ok () t) :

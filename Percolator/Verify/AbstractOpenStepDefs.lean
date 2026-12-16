@@ -3,7 +3,7 @@ import Percolator.Verify.AbstractLiqMode1Helpers2
 import Percolator.Verify.TypedCoreExactRules
 import Percolator.Verify.AbstractOpenOwnerMatcherDefs
 
-namespace Percolator.Verify.TypedOpenStepTradeDefs
+namespace Percolator.Verify.AbstractOpenStepDefs
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Math
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedKernelInvPfl
@@ -286,10 +286,8 @@ theorem TradeFillEquityRule.settled_zero_delta {m : Market} {execPrice : UInt64}
     obtain ⟨hEq, hS1⟩ := hSt.settled_zero_delta hSett hPx hBps
     exact (ih hS1).trans hEq
 
-#print axioms TradeFillEquityRule.congr_mkt
-#print axioms TradeFillEquityRule.settled_zero_delta
-end Percolator.Verify.TypedOpenStepTradeDefs
+end Percolator.Verify.AbstractOpenStepDefs
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedOpenStepTradeDefs."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractOpenStepDefs."

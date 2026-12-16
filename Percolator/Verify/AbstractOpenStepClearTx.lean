@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedOpenStepRefreshClaim
+import Percolator.Verify.AbstractOpenStepRefreshClaim
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -12,9 +12,9 @@ open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps Percolator.Ver
 open Percolator.Verify.TypedKernelInvPfl Percolator.Verify.TypedTradeWire1 Percolator.Verify.TypedTradeWire3
 open Percolator.Verify.AbstractOpenOwnerBase Percolator.Verify.TypedOpenEquityKernels
 open Percolator.Verify.TypedOpenSettleEquity Percolator.Verify.AbstractLiqMode1Helpers2
-open Percolator.Verify.TypedOpenStepTradeM01 Percolator.Verify.TypedOpenStepReadback
-open Percolator.Verify.TypedOpenStepMatcherLoop Percolator.Verify.TypedOpenStepDmpHelpers
-open Percolator.Verify.TypedOpenStepRefreshClaim
+open Percolator.Verify.AbstractOpenStepFrames Percolator.Verify.AbstractOpenStepReadback
+open Percolator.Verify.AbstractOpenStepMatcherLoop Percolator.Verify.AbstractOpenStepDmpHelpers
+open Percolator.Verify.AbstractOpenStepRefreshClaim
 
 theorem mkt_eq_equity {d m p j : Ptr} {fs : List FieldSpan} {s t : SvmState} (pf : PFrame d m p)
     (hj : j.toNat < 8) (hFit : ∀ f ∈ fs, f.off.toNat + f.size.toNat ≤ Market.size.toNat)

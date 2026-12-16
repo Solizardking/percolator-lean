@@ -1,14 +1,14 @@
-import Percolator.Verify.TypedOpenStepDmpHelpers
+import Percolator.Verify.AbstractOpenStepDmpHelpers
 
-namespace Percolator.Verify.TypedOpenStepRefreshClaim
+namespace Percolator.Verify.AbstractOpenStepRefreshClaim
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Math
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedKernelInvPfl
 open Percolator.Verify.TypedTradeWire1 Percolator.Verify.TypedTradeWire3
 open Percolator.Verify.TypedOpenEquityKernels Percolator.Verify.AbstractOpenOwnerBase
 open Percolator.Verify.TypedOpenSettleEquity Percolator.Verify.AbstractLiqMode1Helpers2
-open Percolator.Verify.TypedOpenStepTradeM01 Percolator.Verify.TypedOpenStepReadback
-open Percolator.Verify.TypedOpenStepMatcherLoop Percolator.Verify.TypedOpenStepDmpHelpers
+open Percolator.Verify.AbstractOpenStepFrames Percolator.Verify.AbstractOpenStepReadback
+open Percolator.Verify.AbstractOpenStepMatcherLoop Percolator.Verify.AbstractOpenStepDmpHelpers
 
 private theorem refresh_probe_equity {d m p slotIdx slot : Ptr} {s post : SvmState}
     (pf : PFrame d m p) (hi : slotIdx.toNat < 8) (hRm : StackRoom s 2000)
@@ -28,10 +28,7 @@ private theorem refresh_probe_equity {d m p slotIdx slot : Ptr} {s post : SvmSta
     portfolioEquityState post p = portfolioEquityState s p ∧
     (∀ j : UInt64, j.toNat < 8 → legEquityState post p j = legEquityState s p j) ∧
     (InactiveLegsZeroPnl s p → InactiveLegsZeroPnl post p) := by
-  have afterLow := hRm.1
-  have afterHigh := hRm.2
   svm_symexec +split hP using [ceilSat_frame]
-  all_goals try omega
   all_goals
     have hM1 := leg_meta_write_pres pf.vp hi (by decide)
       (hs₂ ▸ leg_writeU8_memStackOr pf.vp hi (by decide : Leg.bankruptMarkOff.toNat + 1 ≤ Leg.size.toNat))
@@ -39,7 +36,7 @@ private theorem refresh_probe_equity {d m p slotIdx slot : Ptr} {s post : SvmSta
     have hM2 := leg_meta_write_pres pf.vp hi (by decide)
       (hs₃ ▸ leg_writeU64_memStackOr pf.vp hi (by decide : Leg.lastRefreshSlotOff.toNat + 8 ≤ Leg.size.toNat))
       (by decide) (by decide) (by decide) (by decide) (by decide)
-    have hPr := equity_eq_of_memStackOr pf.vp hi (hF₁.to_memStackOr afterHigh) (fun _ _ b => b)
+    have hPr := equity_eq_of_memStackOr pf.vp hi (hF₁.to_memStackOr hRm.2) (fun _ _ b => b)
     refine ⟨by rw [hM2.1, hM1.1, hPr.2.2.1], fun j hj => ?_, fun hc => hM2.2.2 (hM1.2.2 (hc.of_legs_eq hPr.2.1))⟩
     rw [hM2.2.1 j hj, hM1.2.1 j hj]
     unfold legEquityState
@@ -67,10 +64,8 @@ private theorem refresh_settle_equity {d m p slotIdx slot : Ptr} {s post : SvmSt
       (fun ha => absurd ha hSAct)
       (fun _ hr => hSEq.2.2.2.2.2.1 ▸ hc.2 slotIdx hi hAct (hSEq.2.2.2.2.2.2.1 ▸ hr)) hc
   refine ⟨?_, ?_, fun hc => freeLegIfEmpty_preserves_clean pf hi hFree (hSetClean hc)⟩
-  · have h1 := hSEq.1
-    rwa [hSf0, ← hFrEq.1] at h1
-  · have h2 := hSEq.2.1
-    rwa [hSf0, ← hFrEq.2.1] at h2
+  · exact hSf0 ▸ hFrEq.1 ▸ hSEq.1
+  · exact hSf0 ▸ hFrEq.2.1 ▸ hSEq.2.1
 
 theorem markSettle_rw {M1 M2 : Market} {L1 L2 : Leg} {sf : UInt64} {a1 a2 b1 b2 : Nat}
     (hM : M1 = M2) (hL : L1 = L2) (hA : a1 = a2) (hB : b1 = b2)
@@ -86,18 +81,12 @@ theorem markSettle_clamp_sf {M : Market} {L : Leg} {sf : UInt64} {a1 b1 a2 b2 : 
   unfold markLossNat
   dsimp only at h1 h2 ⊢
   by_cases hf : L.side = SIDE_FLAT ∨ L.rawBasis = 0
-  · simp only [hf, ↓reduceIte] at h1 h2 ⊢
-    exact ⟨0, Nat.zero_le _, h1, h2⟩
-  · simp only [hf, ↓reduceIte] at h1 h2 ⊢
-    by_cases hg : L.entryK < if L.side = SIDE_LONG then M.kLong else M.kShort
-    · simp only [hg, ↓reduceIte] at h1 h2 ⊢
-      exact ⟨0, Nat.zero_le _, h1, h2⟩
-    · simp only [hg, ↓reduceIte] at h1 h2 ⊢
-      by_cases hl : (if L.side = SIDE_LONG then M.kLong else M.kShort) < L.entryK
-      · simp only [hf, hl, not_true_eq_false, or_false, ↓reduceIte] at h1 h2 ⊢
-        exact ⟨sf, h1.1, h1, h2⟩
-      · simp only [hl, ↓reduceIte] at h1 h2 ⊢
-        exact ⟨0, Nat.zero_le _, h1, h2⟩
+  all_goals by_cases hg : L.entryK < if L.side = SIDE_LONG then M.kLong else M.kShort
+  all_goals by_cases hl : (if L.side = SIDE_LONG then M.kLong else M.kShort) < L.entryK
+  all_goals simp only [hf, hg, hl, not_true_eq_false, or_false, ↓reduceIte] at h1 h2 ⊢
+  all_goals first
+    | exact ⟨sf, h1.1, h1, h2⟩
+    | exact ⟨0, Nat.zero_le _, h1, h2⟩
 
 section
 attribute [local irreducible] MarkSettleEquityRule
@@ -122,9 +111,8 @@ theorem handleRefreshLeg_step_equity
   by_cases hTgt : pKey = u.b.key 2
   · obtain ⟨after, hLk, _, hMktPre, hEqPre, hLegsPre, hLegEqPre, hCleanPre,
       hEqPost, hLegEqPost, hCleanPost⟩ := dmp_target_readback u cert lookup hTgt
-    have hRun := run
-    unfold handleRefreshLeg at hRun
-    obtain ⟨⟨dex, mkt, pfl, slice, prog⟩, parsed, parse, h⟩ := (bind_ok_iff ..).mp hRun
+    unfold handleRefreshLeg at run
+    obtain ⟨⟨dex, mkt, pfl, slice, prog⟩, parsed, parse, h⟩ := (bind_ok_iff ..).mp run
     dsimp only at h
     obtain ⟨_, s1, check, h⟩ := (bind_ok_iff ..).mp h
     obtain ⟨_, s2, md, h⟩ := (bind_ok_iff ..).mp h
@@ -139,8 +127,7 @@ theorem handleRefreshLeg_step_equity
     have clockFrame := (o13_clock (room.mono (by omega)) clock).1
     obtain ⟨mid, _, h⟩ := SvmPeel.bind_pureM_ok h
     obtain ⟨slotIdx, afterFind, hFind, h⟩ := (bind_ok_iff ..).mp h
-    have hAfterEq : afterFind = clockPost := (findLegLoop_spec (h := hFind)).1
-    subst afterFind
+    obtain rfl : clockPost = afterFind := (findLegLoop_spec (h := hFind)).1.symm
     obtain ⟨hIdxLtB, h⟩ := SvmPeel.bind_require_ok h
     have hi : slotIdx.toNat < 8 := UInt64.lt_iff_toNat_lt.mp (of_decide_eq_true hIdxLtB)
     have hAct := (findLegLoop_spec (h := hFind)).2.active (of_decide_eq_true hIdxLtB)
@@ -155,13 +142,10 @@ theorem handleRefreshLeg_step_equity
     have hU2 : u'.b.dataPtr 2 = u.b.dataPtr 2 := rfl
     have hU1 : u'.b.dataPtr 1 = u.b.dataPtr 1 := rfl
     obtain ⟨flag, sFlag, hFlag, hF⟩ := KernelSpecs.do_if_val_jp_ok h
-    have hSFlag : sFlag = clockPost := by
-      by_cases hLen : slice.len ≥ 2
-      · rw [ite_eq_left hLen] at hFlag
-        exact ((loadU8_ok_iff ..).mp hFlag).2
-      · rw [ite_eq_right hLen] at hFlag
-        exact ((pure_ok_iff ..).mp hFlag).2
-    subst sFlag
+    obtain rfl : clockPost = sFlag := by
+      split at hFlag
+      · exact ((loadU8_ok_iff ..).mp hFlag).2.symm
+      · exact ((pure_ok_iff ..).mp hFlag).2.symm
     rcases TypedTradeAndLiqSpecs.ifRun hF with ⟨_, hP⟩ | ⟨_, hS⟩
     · obtain ⟨hPEq, hPLeg, hPCl⟩ := refresh_probe_equity pf hi hRm hP
       refine ⟨after, hLk, Or.inr ⟨u.b.hLen, slotIdx.toNat, hi, hTgt, Or.inl ⟨?_, fun j hj => ?_⟩, fun hc =>
@@ -180,25 +164,18 @@ theorem handleRefreshLeg_step_equity
           (congrArg TxAccMeta.key (congrArg metas.get (Fin.ext rfl)))).symm
       have hLegEq : Leg.read clockPost (legPtrAt (u'.b.dataPtr 2) slotIdx) = legOf pre slotIdx.toNat := by
         rw [hLegsPre slotIdx.toNat hi, hIdxOf, ← hU2, hClockP.2.1 slotIdx hi]
-      have hEq1 : portfolioEquityState clockPost (u'.b.dataPtr 2) = portfolioEquity pre := by
-        rw [hClockP.2.2.1, hU2, ← hEqPre]
-      have hEq2 : portfolioEquityState post (u'.b.dataPtr 2) = portfolioEquity after := by
-        rw [hU2, ← hEqPost]
-      have hLEq1 : legEquityState clockPost (u'.b.dataPtr 2) slotIdx = legEquity pre slotIdx.toNat := by
-        rw [hClockP.2.2.2, hU2, hLegEqPre slotIdx.toNat hi, hIdxOf]
-      have hLEq2 : legEquityState post (u'.b.dataPtr 2) slotIdx = legEquity after slotIdx.toNat := by
-        rw [hU2, hLegEqPost slotIdx.toNat hi, hIdxOf]
-      have hF1 := markSettle_rw hMktEq hLegEq hEq1 hEq2 hR1
-      have hF2 := markSettle_rw hMktEq hLegEq hLEq1 hLEq2 hR2
-      exact ⟨after, hLk, Or.inr ⟨u.b.hLen, slotIdx.toNat, hi, hTgt, Or.inr ⟨hF1, hF2⟩,
+      exact ⟨after, hLk, Or.inr ⟨u.b.hLen, slotIdx.toNat, hi, hTgt, Or.inr
+        ⟨markSettle_rw hMktEq hLegEq (by rw [hClockP.2.2.1, hU2, ← hEqPre])
+            (by rw [hU2, ← hEqPost]) hR1,
+          markSettle_rw hMktEq hLegEq (by rw [hClockP.2.2.2, hU2, hLegEqPre slotIdx.toNat hi, hIdxOf])
+            (by rw [hU2, hLegEqPost slotIdx.toNat hi, hIdxOf]) hR2⟩,
         fun hc => hCleanPost.mpr (hU2 ▸ hSCl ((hCleanPre.mp hc).of_legs_eq (hU2 ▸ hClockP.2.1)))⟩⟩
   · exact ⟨pre, dmp_non_target_stutter u cert hOpen lookup hTgt, Or.inl rfl⟩
 
 end
 
-#print axioms handleRefreshLeg_step_equity
-end Percolator.Verify.TypedOpenStepRefreshClaim
+end Percolator.Verify.AbstractOpenStepRefreshClaim
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedOpenStepRefreshClaim."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractOpenStepRefreshClaim."

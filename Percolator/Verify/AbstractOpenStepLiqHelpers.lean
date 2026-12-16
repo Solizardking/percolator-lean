@@ -1,9 +1,9 @@
-import Percolator.Verify.TypedOpenStepRefreshClaim
+import Percolator.Verify.AbstractOpenStepRefreshClaim
 import Percolator.Verify.TypedToken2022Vault
 import Percolator.Verify.TypedLiqId
 import Percolator.Verify.TypedLiqEnv4
 
-namespace Percolator.Verify.TypedOpenStepLiqHelpers
+namespace Percolator.Verify.AbstractOpenStepLiqHelpers
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Math LeanSVM.Verify.TxCommitFrame
 open LeanSVM.Verify.AgaveAuto
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
@@ -12,8 +12,8 @@ open Percolator.Verify.TypedTradeWire1 Percolator.Verify.TypedTradeWire2 Percola
 open Percolator.Verify.TypedLiqPhases Percolator.Verify.AbstractLiqMode1Base Percolator.Verify.TypedLiqId
 open Percolator.Verify.TypedLiqEnv4
 open Percolator.Verify.TypedOpenEquityKernels Percolator.Verify.AbstractLiqMode1Helpers2
-open Percolator.Verify.TypedOpenStepTradeFields Percolator.Verify.TypedOpenStepTradeM01
-open Percolator.Verify.TypedOpenStepDmpHelpers
+open Percolator.Verify.AbstractOpenStepFields Percolator.Verify.AbstractOpenStepFrames
+open Percolator.Verify.AbstractOpenStepDmpHelpers
 
 private theorem quiet_step {α : Type} {s t u : SvmState} {v : α} {m : SolanaM α}
     (h : TypedLiqMeta.MPq s t ∧ t.stackSp = s.stackSp)
@@ -43,77 +43,40 @@ private theorem liqFeeBlock_preCpi {d m p slotIdx freeCap legLock liqFee : Ptr}
   have f := pf.leg hi
   have c := Ctx.init (s := s) (d := d) (m := m) (p := p) (lp := legPtrAt p slotIdx)
   unfold liqFeeBlock at h
-  by_cases hp : liqFee > 0
-  · right
-    refine ⟨UInt64.lt_iff_toNat_lt.mp hp, ?_⟩
-    have hff := minU_toNat liqFee freeCap
-    unfold minU at hff
-    have hSplit : (feeFreeOf liqFee freeCap).toNat + (liqFee - feeFreeOf liqFee freeCap).toNat = liqFee.toNat := by
-      have hle : (feeFreeOf liqFee freeCap).toNat ≤ liqFee.toNat := by
-        change (minU liqFee freeCap).toNat ≤ liqFee.toNat
-        rw [minU_toNat]
-        exact Nat.min_le_left _ _
-      rw [u64_sub_toNat hle]
-      omega
-    have hCore : ∃ u : SvmState,
-        (PortfolioHeader.read u p).capital.toNat + (feeFreeOf liqFee freeCap).toNat = freeCap.toNat ∧
-        (PortfolioHeader.read u p).totalLockedMm.toNat + (liqFee - feeFreeOf liqFee freeCap).toNat =
-          (PortfolioHeader.read s p).totalLockedMm.toNat ∧
-        (Leg.read u (legPtrAt p slotIdx)).lockedMm.toNat + (liqFee - feeFreeOf liqFee freeCap).toNat = legLock.toNat ∧
-        (Leg.read u (legPtrAt p slotIdx)).active = (Leg.read s (legPtrAt p slotIdx)).active ∧
-        (Leg.read u (legPtrAt p slotIdx)).posPnl = (Leg.read s (legPtrAt p slotIdx)).posPnl ∧
-        (Leg.read u (legPtrAt p slotIdx)).side = (Leg.read s (legPtrAt p slotIdx)).side ∧
-        (Leg.read u (legPtrAt p slotIdx)).rawBasis = (Leg.read s (legPtrAt p slotIdx)).rawBasis ∧
-        (∀ j : UInt64, j.toNat < 8 → j ≠ slotIdx → Leg.read u (legPtrAt p j) = Leg.read s (legPtrAt p j)) ∧
-        MemStackOr s u (Wall d m p (legPtrAt p slotIdx)) ∧
-        TypedLiqMeta.MPq s u ∧ u.stackSp = s.stackSp ∧
-        LeanSVM.CPI.tokenTransferCheckedSigned t1 t2 t3 t4 t2 liqFee (Dex.read s d).decimals TAG_DEX_VAULT t5
-          (Dex.read s d).vaultBump u = .ok () sF := by
-      have md : TypedLiqMeta.MPq s s ∧ s.stackSp = s.stackSp := ⟨⟨rfl, rfl, rfl⟩, rfl⟩
-      by_cases hf : (if liqFee < freeCap then liqFee else freeCap) > 0
-      all_goals by_cases hl : liqFee - (if liqFee < freeCap then liqFee else freeCap) > 0
-      all_goals simp only [hp, hf, hl, ↓reduceIte] at h
-      iterate 2
-        setH PortfolioHeader.read_after_set_capital
-        have md := quiet_step md (SvmMetaPres.st64 _ _ _) (TypedLiqMeta.PrivPres.st64 _ _ _) hk (storeU64_sp hk)
-        rotate_left
-      iterate 2
-        setL Leg.read_after_set_lockedMm
-        have md := quiet_step md (SvmMetaPres.st64 _ _ _) (TypedLiqMeta.PrivPres.st64 _ _ _) hk (storeU64_sp hk)
-        sbH PortfolioHeader.read_after_sub_totalLockedMm
-        have md := quiet_step md (SvmMetaPres.sub64 _ _ _ _) (TypedLiqMeta.PrivPres.sub64 _ _ _ _) hk (subU64At_sp hk)
-        rotate_left 2
-      all_goals
-        sbD Dex.read_after_sub_totalCapital
-        have md := quiet_step md (SvmMetaPres.sub64 _ _ _ _) (TypedLiqMeta.PrivPres.sub64 _ _ _ _) hk (subU64At_sp hk)
-        sbD Dex.read_after_sub_vaultBalance
-        have md := quiet_step md (SvmMetaPres.sub64 _ _ _ _) (TypedLiqMeta.PrivPres.sub64 _ _ _ _) hk (subU64At_sp hk)
-        getD Dex.get_decimals_ok_iff
-        getD Dex.get_vaultBump_ok_iff
-        refine ⟨_, ?_, ?_, ?_, by rw [c.rl], by rw [c.rl], by rw [c.rl], by rw [c.rl],
-          fun j hj ne => Ctx.other_leg pf hi hj ne.symm c, c.w, md.1, md.2, h⟩
-        · rw [c.rh]
-          unfold feeFreeOf
-          u64_arith
-        · rw [c.rh]
-          unfold feeFreeOf
-          u64_arith
-        · rw [c.rl]
-          unfold feeFreeOf
-          u64_arith
-    obtain ⟨u, hUC, hUT, hUL, hUA, hUP, hUSd, hURw, hUO, hUW, hUM, hUS, hCpi⟩ := hCore
-    have hPnlAll : ∀ j : UInt64, j.toNat < 8 →
-        (Leg.read u (legPtrAt p j)).posPnl = (Leg.read s (legPtrAt p j)).posPnl :=
-      fun j hj => if hji : j = slotIdx then hji ▸ hUP else congrArg Leg.posPnl (hUO j hj hji)
-    refine ⟨u, ?_, ?_, hUA, hUP, hUSd, hURw, hUO, hUW, hUM, hUS, hCpi⟩
+  refine if hp : liqFee > 0 then Or.inr ⟨UInt64.lt_iff_toNat_lt.mp hp, ?_⟩ else
+    Or.inl ⟨u64_eq_zero_of_not_pos hp, ((pure_ok_iff ..).mp (by simpa only [hp, ↓reduceIte] using h)).2⟩
+  have hff := minU_toNat liqFee freeCap
+  unfold minU at hff
+  have md : TypedLiqMeta.MPq s s ∧ s.stackSp = s.stackSp := ⟨⟨rfl, rfl, rfl⟩, rfl⟩
+  by_cases hf : (if liqFee < freeCap then liqFee else freeCap) > 0
+  all_goals by_cases hl : liqFee - (if liqFee < freeCap then liqFee else freeCap) > 0
+  all_goals simp only [hp, hf, hl, ↓reduceIte] at h
+  iterate 2
+    setH PortfolioHeader.read_after_set_capital
+    have md := quiet_step md (SvmMetaPres.st64 _ _ _) (TypedLiqMeta.PrivPres.st64 _ _ _) hk (storeU64_sp hk)
+    rotate_left
+  iterate 2
+    setL Leg.read_after_set_lockedMm
+    have md := quiet_step md (SvmMetaPres.st64 _ _ _) (TypedLiqMeta.PrivPres.st64 _ _ _) hk (storeU64_sp hk)
+    sbH PortfolioHeader.read_after_sub_totalLockedMm
+    have md := quiet_step md (SvmMetaPres.sub64 _ _ _ _) (TypedLiqMeta.PrivPres.sub64 _ _ _ _) hk (subU64At_sp hk)
+    rotate_left 2
+  all_goals
+    sbD Dex.read_after_sub_totalCapital
+    have md := quiet_step md (SvmMetaPres.sub64 _ _ _ _) (TypedLiqMeta.PrivPres.sub64 _ _ _ _) hk (subU64At_sp hk)
+    sbD Dex.read_after_sub_vaultBalance
+    have md := quiet_step md (SvmMetaPres.sub64 _ _ _ _) (TypedLiqMeta.PrivPres.sub64 _ _ _ _) hk (subU64At_sp hk)
+    getD Dex.get_decimals_ok_iff
+    getD Dex.get_vaultBump_ok_iff
+    have other := fun j hj (ne : j ≠ slotIdx) => Ctx.other_leg pf hi hj ne.symm c
+    refine ⟨_, ?_, ?_, by rw [c.rl], by rw [c.rl], by rw [c.rl], by rw [c.rl], other, c.w, md.1, md.2, h⟩
     · unfold portfolioEquityState
-      rw [sumPosPnl_eq_of_legs hPnlAll, hCap]
-      omega
+      rw [sumPosPnl_eq_of_legs fun j hj => if hji : j = slotIdx then hji ▸ by rw [c.rl] else
+        congrArg Leg.posPnl (other j hj hji), c.rh]
+      u64_arith
     · unfold legEquityState
-      rw [hCap, hLock, hUP]
-      omega
-  · simp only [hp, ↓reduceIte] at h
-    exact Or.inl ⟨u64_eq_zero_of_not_pos hp, ((pure_ok_iff ..).mp h).2⟩
+      rw [c.rh, c.rl]
+      u64_arith
 
 theorem liq_fee_cpi_frame {w : TypedWorld} {c metas signers ix}
     {b : TxSlotBundle c metas signers ix w.progId 7} {cpi : VerifyCpiHandler} {sD sFee : SvmState}
@@ -135,18 +98,19 @@ theorem liq_fee_cpi_frame {w : TypedWorld} {c metas signers ix}
   have hb := room.mono (by decide : 449 ≤ 1200)
   have pol : CpiPolicyAgave (bytesToPubkey sD.callerProgramId) sD.cpiHandler := by
     rwa [runtime.1, runtime.2.1, bytesToPubkey_pubkeyToBytes]
+  have roomFee (stackEq : sFee.stackSp = sD.stackSp - 448) : StackRoom sFee 600 :=
+    have eq := (congrArg UInt64.toNat stackEq).trans (MathAuto.toNat_sub_eq (Nat.le_trans (by decide) hb.1))
+    StackStep.room_after (k := 448) (room.mono (by omega)) ⟨Nat.le_of_eq eq.symm, eq ▸ Nat.sub_le _ _⟩
   have hdr (i : Fin 7) := b.slot_hdr_info_of_unchanged (hnd i) (b.hdr_unchanged_of_inDirtyDataSlots frame (hnd i))
   rcases token with token | token
   · let slots : TransferSlots b := ⟨6, 5, 4, 3, 5, hnd 6, hnd 5, hnd 4, hnd 3, hnd 5, by decide, token⟩
     have ctx := TransferContext.of_bundle slots frame
-    obtain ⟨out, cpiFrame, _, stackEq, _⟩ := SplTransferAuto.spl_transfer_checked_signed_postgen_spec pol hb
+    obtain ⟨out, _, _, stackEq, _⟩ := SplTransferAuto.spl_transfer_checked_signed_postgen_spec pol hb
       (SplTransferAuto.TransferGeometry.of_context ctx).1 (Nat.le_trans (b.slot_info (hnd 0)).1 seed.1)
       (FrameAuto.slot_spanValid seed (hnd 0)).2 (fun _ => ctx.disjoint) run
     refine ⟨fun x hx => transfer_slotFrame (hnd 5) (hnd 3) out.frame x
         (Nat.le_of_not_lt fun h => hx (.inr (.inr h))) fun h => hx (.inr (.inl h)),
-      StackStep.room_after (need := 600) (k := 448) (room.mono (by omega))
-        ⟨Nat.le_of_eq ((congrArg UInt64.toNat stackEq).trans
-          (MathAuto.toNat_sub_eq (Nat.le_trans (by decide) hb.1))).symm, cpiFrame.spLe⟩, ?_⟩
+      roomFee stackEq, ?_⟩
     obtain ⟨_, _, _, _, src, dst, _⟩ := out.pre
     have z5 := (readAccDataLen_of_dataFrame frame (hnd 5)).symm.trans (congrArg UInt64.toNat src)
     have z3 := (readAccDataLen_of_dataFrame frame (hnd 3)).symm.trans (congrArg UInt64.toNat dst)
@@ -159,11 +123,7 @@ theorem liq_fee_cpi_frame {w : TypedWorld} {c metas signers ix}
       (Nat.le_trans (b.slot_info (hnd 0)).1 seed.1) (FrameAuto.slot_spanValid seed (hnd 0)).2
       ((hdr 6).1.trans token) run
     refine ⟨fun x hx => foot x (Nat.le_of_not_lt fun h => hx (.inr (.inr h))) fun h => hx (.inr (.inl h)),
-      StackStep.room_after (need := 600) (k := 448) (room.mono (by omega))
-        ⟨Nat.le_of_eq ((congrArg UInt64.toNat stackEq).trans
-          (MathAuto.toNat_sub_eq (Nat.le_trans (by decide) hb.1))).symm,
-        Nat.le_trans (Nat.le_of_eq ((congrArg UInt64.toNat stackEq).trans
-          (MathAuto.toNat_sub_eq (Nat.le_trans (by decide) hb.1)))) (Nat.sub_le _ _)⟩, ?_⟩
+      roomFee stackEq, ?_⟩
     intro j _ live
     apply keep j
     rw [(hdr j).2.1, live.1]
@@ -218,10 +178,8 @@ theorem liq_fee_stage_equity {w : TypedWorld} {c metas signers ix}
       ⟨hUM.1.trans metadata.1, hUM.2.trans (metadata.2.trans
         (serializeTx_resets_runtime c metas signers ix w.progId).2.2.2.2), hUM.3.trans metadata.3⟩
       (room.of_sp_eq hUSp) tok hCpi
-    have hFitP : PflOff.size.toNat ≤ (b.acct 2).data.size := by
-      have h : (b.acct 2).data.size = P.oP.data.size := congrArg (·.data.size) (acctOrEmpty_eq_of_lookup P.hP)
-      rw [h, P.szP]
-      exact Nat.le_refl _
+    have hFitP : PflOff.size.toNat ≤ (b.acct 2).data.size :=
+      Nat.le_of_eq (P.szP.symm.trans (congrArg (·.data.size) (acctOrEmpty_eq_of_lookup P.hP)).symm)
     have hClean2 : ∀ x, inSpan (b.dataPtr 2) PflOff.size x →
         ¬ (b.inDirtySlots [5, 3] x ∨ x.toNat < ACC_MEM_LO.toNat) := fun x hx =>
       have r := FrameAuto.slot_data_span (b := b) (i := 2) (hnd 2) (Nat.le_add_right_of_le hFitP)
@@ -250,10 +208,8 @@ theorem debitFreeK_equity {d m p slotIdx rawClose curSlot : Ptr} {s post : SvmSt
   exact ⟨hFP.trans hDP, hFL.trans hDL, fun hc => freeLegIfEmpty_preserves_clean pf hi hFree
     (inactiveZero_of_single_slot hDOth (fun ha => absurd ha (hAct1 ▸ hAct)) (fun _ hr => hFlL hr) hc)⟩
 
-#print axioms liq_fee_stage_equity
-#print axioms debitFreeK_equity
-end Percolator.Verify.TypedOpenStepLiqHelpers
+end Percolator.Verify.AbstractOpenStepLiqHelpers
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedOpenStepLiqHelpers."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractOpenStepLiqHelpers."

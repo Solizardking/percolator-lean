@@ -3,8 +3,8 @@
   `OwnerScopedStepDelta`, `OwnerScopedValueTrace`, and data-equality equity/cleanliness lemmas.
 -/
 import Percolator.Verify.AbstractOpenOwnerBase
-import Percolator.Verify.TypedOpenStepRefreshClaim
-import Percolator.Verify.TypedOpenStepLiqTx
+import Percolator.Verify.AbstractOpenStepRefreshClaim
+import Percolator.Verify.AbstractOpenStepLiqTx
 import LeanSVM.Verify.Hygiene
 namespace Percolator.Verify.AbstractOpenStepDelta
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator
@@ -13,9 +13,9 @@ open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedCoreNoninter
 open Percolator.Verify.TypedCoreOwnerScopedNi Percolator.Verify.TypedCoreExactRules
 open Percolator.Verify.AbstractOpenOwnerBase
 open Percolator.Verify.TypedOpenEquityKernels Percolator.Verify.TypedLiqPhases
-open Percolator.Verify.AbstractLiqMode1HeadlineA Percolator.Verify.TypedOpenStepTradeDefs
-open Percolator.Verify.TypedOpenStepMatcherLoop Percolator.Verify.TypedOpenStepReadback
-open Percolator.Verify.TypedOpenStepRefreshClaim Percolator.Verify.TypedOpenStepLiqTx
+open Percolator.Verify.AbstractLiqMode1HeadlineA Percolator.Verify.AbstractOpenStepDefs
+open Percolator.Verify.AbstractOpenStepMatcherLoop Percolator.Verify.AbstractOpenStepReadback
+open Percolator.Verify.AbstractOpenStepRefreshClaim Percolator.Verify.AbstractOpenStepLiqTx
 section
 attribute [local irreducible] MarkSettleEquityRule
 

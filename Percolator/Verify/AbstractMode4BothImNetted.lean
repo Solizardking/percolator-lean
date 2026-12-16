@@ -4,7 +4,7 @@ import Percolator.Verify.AbstractMode4BothImModes
 set_option autoImplicit false
 namespace Percolator.Verify.AbstractMode4BothImNetted
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Math Percolator Percolator.Core.Kernels Specs
-open TypedTradeWire3 TypedOpenStepTradeMode0Helpers TypedOpenStepTradeNetHelpers
+open TypedTradeWire3 AbstractOpenStepFrames AbstractOpenStepNet
 open Percolator.Verify.AbstractMode4BothImCore Percolator.Verify.AbstractMode4BothImModes
 
 /-- Exact residual quantity `rem2` reaching mode 0 in `tradeNettedCore`. -/

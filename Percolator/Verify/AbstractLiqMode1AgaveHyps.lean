@@ -1,6 +1,6 @@
 import Percolator.Verify.AbstractLiqMode1HeadlineC
 import Percolator.Verify.TypedLiqEnv4
-import Percolator.Verify.TypedOpenStepLiqTx
+import Percolator.Verify.AbstractOpenStepLiqTx
 /-! Agave-level discharge of all frame, mode, and CPI hypotheses for
 `handleLiquidate_mode1_exact` from `AgaveTxBounds` and `CpiPolicyAgave`. -/
 namespace Percolator.Verify.AbstractLiqMode1AgaveHyps
@@ -10,7 +10,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Math LeanSVM.Verify
   Percolator.Verify.TypedTradeWire1 Percolator.Verify.TypedLiqPhases Percolator.Verify.AbstractLiqMode1Base
   Percolator.Verify.TypedLiqMeta Percolator.Verify.TypedLiqEnv4 Percolator.Verify.AbstractLiqMode1Exact
   Percolator.Verify.AbstractLiqMode1HeadlineA Percolator.Verify.AbstractLiqMode1HeadlineB
-  Percolator.Verify.AbstractLiqMode1HeadlineC Percolator.Verify.TypedOpenStepLiqTx
+  Percolator.Verify.AbstractLiqMode1HeadlineC Percolator.Verify.AbstractOpenStepLiqTx
 private theorem szFit_slot {c metas signers ix progId n} (b : TxSlotBundle c metas signers ix progId n) (i : Fin n)
     {o : ChainAcct} {k : Nat} (hl : c.accts (b.key i) = some o) (hsz : o.data.size = k) : k ≤ (b.acct i).data.size :=
   Nat.le_of_eq (hsz.symm.trans (congrArg (·.data.size) (acctOrEmpty_eq_of_lookup hl)).symm)

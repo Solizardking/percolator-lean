@@ -1,18 +1,14 @@
-import Percolator.Verify.TypedOpenStepTradeAll
+import Percolator.Verify.AbstractOpenStepDispatch
 import LeanSVM.Verify.TypedIx
 
-namespace Percolator.Verify.TypedOpenStepMatcherLoop
+namespace Percolator.Verify.AbstractOpenStepMatcherLoop
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Math
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedKernelInvPfl
 open Percolator.Verify.TypedTradeWire3 Percolator.Verify.TypedCoreExactRules
 open Percolator.Verify.TypedOpenEquityKernels Percolator.Verify.TypedOpenSettleEquity
-open Percolator.Verify.TypedOpenStepTradeDefs
-open Percolator.Verify.TypedOpenStepSpread Percolator.Verify.TypedOpenStepTradeCore
-open Percolator.Verify.TypedOpenStepTradeM01 Percolator.Verify.TypedOpenStepTradeCoreEq
-open Percolator.Verify.TypedOpenStepTradeMode0Helpers Percolator.Verify.TypedOpenStepTradeMode01
-open Percolator.Verify.TypedOpenStepTradeMode23Helpers Percolator.Verify.TypedOpenStepTradeMode23
-open Percolator.Verify.TypedOpenStepTradeNetHelpers Percolator.Verify.TypedOpenStepTradeAll
+open Percolator.Verify.AbstractOpenStepDefs Percolator.Verify.AbstractOpenStepFrames
+open Percolator.Verify.AbstractOpenStepDispatch
 
 /-- Chain-account formulation of `InactiveLegsZeroPnl`: inactive leg slots hold zero `posPnl`,
 and active legs with zero `rawBasis` have `SIDE_FLAT`. -/
@@ -25,33 +21,22 @@ theorem PortfolioInactiveZeroPnl.iff_state {a : ChainAcct} {s : SvmState} {p : P
     PortfolioInactiveZeroPnl a ↔ InactiveLegsZeroPnl s p := by
   constructor
   · intro h
+    have hEq (j : UInt64) (hj : j.toNat < 8) : legOf a (⟨j.toNat, hj⟩ : Fin 8) = Leg.read s (legPtrAt p j) := by
+      rw [hLegs ⟨j.toNat, hj⟩, UInt64.ofNat_toNat]
     refine ⟨fun j hj ha => ?_, fun j hj ha hr => ?_⟩
-    · have hEq := hLegs ⟨j.toNat, hj⟩
-      have hjEq : UInt64.ofNat j.toNat = j := UInt64.toNat_inj.mp (by
-        rw [UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by omega)])
-      rw [hjEq] at hEq
-      rw [← hEq] at ha ⊢
+    · rw [← hEq j hj] at ha ⊢
       exact h.1 ⟨j.toNat, hj⟩ ha
-    · have hEq := hLegs ⟨j.toNat, hj⟩
-      have hjEq : UInt64.ofNat j.toNat = j := UInt64.toNat_inj.mp (by
-        rw [UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by omega)])
-      rw [hjEq] at hEq
-      rw [← hEq] at ha hr ⊢
+    · rw [← hEq j hj] at ha hr ⊢
       exact h.2 ⟨j.toNat, hj⟩ ha hr
   · intro h
+    have hjLt (j : Fin 8) : (UInt64.ofNat j.val).toNat < 8 := by
+      rw [UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by omega)]
+      exact j.isLt
     refine ⟨fun j ha => ?_, fun j ha hr => ?_⟩
-    · have hEq := hLegs j
-      have hjLt : (UInt64.ofNat j.val).toNat < 8 := by
-        rw [UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by omega)]
-        exact j.isLt
-      rw [hEq] at ha ⊢
-      exact h.1 (UInt64.ofNat j.val) hjLt ha
-    · have hEq := hLegs j
-      have hjLt : (UInt64.ofNat j.val).toNat < 8 := by
-        rw [UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by omega)]
-        exact j.isLt
-      rw [hEq] at ha hr ⊢
-      exact h.2 (UInt64.ofNat j.val) hjLt ha hr
+    · rw [hLegs j] at ha ⊢
+      exact h.1 (UInt64.ofNat j.val) (hjLt j) ha
+    · rw [hLegs j] at ha hr ⊢
+      exact h.2 (UInt64.ofNat j.val) (hjLt j) ha hr
 
 /-- Decoded `(mode, takerIsLong, maxQty, limitPrice)` for leg `j` of a `TradeWithMatcher` ix. -/
 def ixMatcherLeg (ix : ByteArray) (j : Nat) : UInt8 × UInt8 × UInt64 × UInt64 :=
@@ -143,7 +128,6 @@ theorem settleMatcherOffersLoop_equity
   have hHi64 : STACK_MEM_HI.toNat < 2 ^ 64 := by decide
   induction i using settleMatcherOffersLoop.induct generalizing s with
   | case1 i hi8 ih =>
-    have hiNat : i.toNat < 8 := UInt64.lt_iff_toNat_lt.mp hi8
     rw [settleMatcherOffersLoop, dite_eq_left hi8] at hOk
     svm_peel_body hOk
     rcases TypedTradeAndLiqSpecs.ifRun hOk with ⟨hik, hOk⟩ | ⟨hik, hOk⟩
@@ -162,19 +146,11 @@ theorem settleMatcherOffersLoop_equity
       have hOff1 : (2 + i * 18 + 1) = UInt64.ofNat (2 + i.toNat * 18 + 1) := by simp
       have hOff2 : (2 + i * 18 + 2) = UInt64.ofNat (2 + i.toNat * 18 + 2) := by simp
       have hOff10 : (2 + i * 18 + 10) = UInt64.ofNat (2 + i.toNat * 18 + 10) := by simp
-      have hModeIx : s.readU8 (afterAccsPtr ACC_MEM_LO (txAccSpecs c metas signers) + 8 + (2 + i * 18)) =
-          (ixMatcherLeg ix i.toNat).1 :=
-        hOff0 ▸ serializeTx_ix_readU8 hB hIxAg (off := 2 + i.toNat * 18) (by omega)
-      have hLongIx : s.readU8 (afterAccsPtr ACC_MEM_LO (txAccSpecs c metas signers) + 8 + (2 + i * 18 + 1)) =
-          (ixMatcherLeg ix i.toNat).2.1 :=
-        hOff1 ▸ serializeTx_ix_readU8 hB hIxAg (off := 2 + i.toNat * 18 + 1) (by omega)
-      have hQtyIx : s.readU64 (afterAccsPtr ACC_MEM_LO (txAccSpecs c metas signers) + 8 + (2 + i * 18 + 2)) =
-          (ixMatcherLeg ix i.toNat).2.2.1 :=
-        hOff2 ▸ serializeTx_ix_readU64 hB hIxAg (off := 2 + i.toNat * 18 + 2) (by omega)
-      have hLimIx : s.readU64 (afterAccsPtr ACC_MEM_LO (txAccSpecs c metas signers) + 8 + (2 + i * 18 + 10)) =
-          (ixMatcherLeg ix i.toNat).2.2.2 :=
-        hOff10 ▸ serializeTx_ix_readU64 hB hIxAg (off := 2 + i.toNat * 18 + 10) (by omega)
-      rw [hModeIx, hLongIx, hQtyIx, hLimIx] at hOk
+      rw [hOff10, hOff2, hOff1, hOff0,
+        serializeTx_ix_readU8 hB hIxAg (off := 2 + i.toNat * 18) (by omega),
+        serializeTx_ix_readU8 hB hIxAg (off := 2 + i.toNat * 18 + 1) (by omega),
+        serializeTx_ix_readU64 hB hIxAg (off := 2 + i.toNat * 18 + 2) (by omega),
+        serializeTx_ix_readU64 hB hIxAg (off := 2 + i.toNat * 18 + 10) (by omega)] at hOk
       let d := ixMatcherLeg ix i.toNat
       change (do
         let takerIsBuying : UInt8 := if (d.1 != 1 && d.2.1 != 0) || (d.1 == 1 && d.2.1 == 0) then 1 else 0
@@ -201,8 +177,8 @@ theorem settleMatcherOffersLoop_equity
       have hSp16 := Nat.le_antisymm hstack.2 hstack.1
       have qfBase := dataSlots_frame' dex market taker lp (by simp +arith) (by simp) (by simp) (by simp +arith)
         (by simp +arith) (by simp)
-      have hPreM : MemStackOr s s₅ (fun _ => False) := hPreMem16.to_memStackOr hArgs32Lt
-      obtain ⟨_, _, _, _, hMk0, hLT0, hLL0, hSnapT0, hSnapL0⟩ := pure_step_quad qfBase hPreM
+      obtain ⟨_, _, _, _, hMk0, hLT0, hLL0, hSnapT0, hSnapL0⟩ :=
+        pure_step_quad qfBase (hPreMem16.to_memStackOr hArgs32Lt)
       have hAw5 : (TradeArgs.read s₅ argsBuf).allowWideClose = (if d.2.2.2 != 0 then 1 else 0) := by
         change s₅.readU8 (argsBuf + TradeArgs.allowWideCloseOff) = _
         svm_frame_close
@@ -213,21 +189,15 @@ theorem settleMatcherOffersLoop_equity
         change s₅.readU64 (argsBuf + TradeArgs.execPriceOff) = price
         svm_frame_close
       have hClEq : ((if d.2.2.2 != 0 then (1 : UInt8) else 0) == 0) = (d.2.2.2 == 0) := by
-        by_cases hz : d.2.2.2 = 0
-        · rw [hz]
-          decide
-        · have hne : (d.2.2.2 != 0) = true := bne_iff_ne.mpr hz
-          have hbe : (d.2.2.2 == 0) = false := beq_false_of_ne hz
-          rw [hne, hbe]
-          decide
+        rw [bne]
+        cases d.2.2.2 == 0
+        all_goals rfl
       simp only [← Bool.cond_eq_ite (d.2.1 != 0)] at hOk
       replace hOk := apply_ite (fun m : SolanaM Unit => m >>= _) (d.1 == 4) .. ▸ hOk
       obtain ⟨⟨⟩, corePost, run, hOk⟩ := (bind_ok_iff ..).mp hOk
       have hRm5 : StackRoom s₅ 5600 := ⟨by omega, by omega⟩
       obtain ⟨hFT, hFL, _, _, hStkC⟩ := tradeDispatch_equity_both (d.2.1 != 0) qfBase hRm5 run
       have hTs := (tradeDispatch_spec (d.2.1 != 0) qfBase (hRm5.mono (by omega)) run).1
-      rw [hPx5, hAw5, hClEq, hQ5, hMk0, hMktPre i.toNat hikNat (Nat.le_refl _), hSnapT0] at hFT
-      rw [hPx5, hAw5, hClEq, hQ5, hMk0, hMktPre i.toNat hikNat (Nat.le_refl _), hSnapL0] at hFL
       have hSpNext : 5600 + (8 - (i + 1).toNat) * 3368 ≤ s₅.stackSp.toNat - 3368 := by
         rw [hI1, Nat.sub_add_eq, Nat.sub_one_mul, hSp16]
         omega
@@ -256,10 +226,9 @@ theorem settleMatcherOffersLoop_equity
         intro j hj hge
         have hne : j ≠ i.toNat := by omega
         have other := hMkt j hj
-        have hEqM := Market.read_eq_of_mem_agree (owned_valid' other) fun x hx =>
+        exact (Market.read_eq_of_mem_agree (owned_valid' other) fun x hx =>
           cleanSlotData b ((hTotMem.to_memStackOr hArgs32Lt).weaken fun _ => b.inDirtyDataSlots_sub_inDirtySlots)
-            other.nd (by simp +arith [hne]) other.fits hx
-        exact hEqM.symm.trans (hMktPre j hj (by omega))
+            other.nd (by simp +arith [hne]) other.fits hx).symm.trans (hMktPre j hj (by omega))
       obtain ⟨hTRec, hLRec, hMemRec⟩ :=
         ih (s := corePost) (by omega) (Nat.le_trans hSpNext hStkC.1) (Nat.le_trans hStkC.2 (by omega))
           ((hStackRd ctxBuf 0 (by omega) (by omega)).trans hCtx0)
@@ -271,64 +240,35 @@ theorem settleMatcherOffersLoop_equity
           (fun j hj1 hj2 => (hStackRd mktArr (j * 8) (by omega) (by omega)).trans (hRd j (by omega) hj2)) hOk
       have hAllMem :=
         (hTotMem.weaken (Nat.le_refl _) fun _ ⟨idx, hm, hn, hin⟩ => ⟨idx, hStepSub hm, hn, hin⟩).trans_same hMemRec
-      have hSzN : (UInt64.ofNat (16 + k.toNat * 16)).toNat = 16 + k.toNat * 16 := by
-        rw [UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by omega)]
-      have hSlot5Ag : ∀ x, inSpan (b.dataPtr 5) (UInt64.ofNat (16 + k.toNat * 16)) x → sEnd.mem x = s.mem x := by
-        intro x hx
-        have hM5 := hAllMem.to_memStackOr hArgs32Lt
-        exact cleanSlotData b (hM5.weaken fun _ => b.inDirtyDataSlots_sub_inDirtySlots) hNd5
-          (by simp +arith) (hSzN.symm ▸ hMcSz) hx
-      have hSp5 := FrameAuto.slot_spanValid
-        (FrameAuto.slot_data_span hNd5 (Nat.le_add_right_of_le (hSzN.symm ▸ hMcSz))) hNd5
-      have hSp5Hi : (b.dataPtr 5).toNat + (16 + k.toNat * 16) < 2 ^ 64 := hSzN ▸ hSp5.2
-      have h16Eq : (16 : UInt64) = UInt64.ofNat 16 := rfl
-      have h8Eq : (8 : UInt64) = UInt64.ofNat 8 := rfl
+      have hSp5Hi : (b.dataPtr 5).toNat + 144 < 2 ^ 64 := (FrameAuto.slot_spanValid
+        (FrameAuto.slot_data_span (w := 144) hNd5 (Nat.le_trans (by decide) (Nat.le_add_left _ _))) hNd5).2
       have hI16 : i * 16 = UInt64.ofNat (i.toNat * 16) := by simp
-      have hOff16 : (b.dataPtr 5 + 16).toNat = (b.dataPtr 5).toNat + 16 :=
-        h16Eq ▸ u64_add_ofNat_toNat_noWrap (a := b.dataPtr 5) (k := 16) (by omega)
       have hOffI : (b.dataPtr 5 + 16 + UInt64.ofNat (i.toNat * 16)).toNat =
-          (b.dataPtr 5).toNat + 16 + i.toNat * 16 := by
-        rw [u64_add_ofNat_toNat_noWrap (a := b.dataPtr 5 + 16) (k := i.toNat * 16) (by omega), hOff16]
-      have hOffI8 : (b.dataPtr 5 + 16 + UInt64.ofNat (i.toNat * 16) + 8).toNat =
+          (b.dataPtr 5).toNat + 16 + i.toNat * 16 ∧
+          (b.dataPtr 5 + 16 + UInt64.ofNat (i.toNat * 16) + 8).toNat =
           (b.dataPtr 5).toNat + 16 + i.toNat * 16 + 8 := by
-        rw [h8Eq, u64_add_ofNat_toNat_noWrap (a := b.dataPtr 5 + 16 + UInt64.ofNat (i.toNat * 16))
-          (k := 8) (by omega), hOffI]
+        simp only [UInt64.toNat_add, UInt64.toNat_ofNat', UInt64.reduceToNat]
+        omega
+      have hMcRd (q : UInt64) (hLo : (b.dataPtr 5).toNat ≤ q.toNat)
+          (hHi : q.toNat + 8 ≤ (b.dataPtr 5).toNat + (16 + k.toNat * 16)) : s.readU64 q = sEnd.readU64 q :=
+        (readU64_eq_of_mem_agree (by omega) fun x hx =>
+          cleanSlotData b ((hAllMem.to_memStackOr hArgs32Lt).weaken fun _ => b.inDirtyDataSlots_sub_inDirtySlots)
+            hNd5 (by simp +arith) hMcSz ⟨Nat.le_trans hLo hx.1, Nat.lt_of_lt_of_le hx.2 hHi⟩).symm
       have hPxEq : price = (matcherRespAt sEnd (b.dataPtr 5) i.toNat).1 := by
         rw [hPxS, hCtx2, hI16, UInt64.add_zero]
-        exact (readU64_eq_of_mem_agree (by omega) fun x hx =>
-          hSlot5Ag x ⟨by
-            unfold inSpanNat at hx
-            omega, by
-            unfold inSpanNat at hx
-            rw [hSzN]
-            omega⟩).symm
+        exact hMcRd _ (by omega) (by omega)
       have hQtyEq : qty = (matcherRespAt sEnd (b.dataPtr 5) i.toNat).2 := by
         rw [hQtyS, hCtx2, hI16]
-        exact (readU64_eq_of_mem_agree (by omega) fun x hx =>
-          hSlot5Ag x ⟨by
-            unfold inSpanNat at hx
-            omega, by
-            unfold inSpanNat at hx
-            rw [hSzN]
-            omega⟩).symm
+        exact hMcRd _ (by omega) (by omega)
       have hLim : MatcherLegLimitBound d.1 d.2.1 d.2.2.1 d.2.2.2
           (matcherRespAt sEnd (b.dataPtr 5) i.toNat).1 (matcherRespAt sEnd (b.dataPtr 5) i.toNat).2 := by
         rw [← hPxEq, ← hQtyEq]
         exact ⟨hQ1, hQ2, hP1, hP2, fun hPos => by
-          have hNe : d.2.2.2 ≠ 0 := fun e => by
-            rw [e] at hPos
-            exact absurd hPos (by decide)
-          refine ⟨fun hBuy => ?_, fun hSell => ?_⟩
-          · have h1 : (if ((d.1 != 1 && d.2.1 != 0) || (d.1 == 1 && d.2.1 == 0)) = true
-                then (1 : UInt8) else 0) ≠ 0 := by
-              rw [ite_eq_left hBuy]
-              decide
-            exact hL1 hNe h1
-          · have h0 : (if ((d.1 != 1 && d.2.1 != 0) || (d.1 == 1 && d.2.1 == 0)) = true
-                then (1 : UInt8) else 0) = 0 := by
-              rw [ite_eq_right (by simp [hSell])]
-            exact hL2 hNe h0⟩
-      rw [hPxEq, hQtyEq] at hFT hFL
+          have hNe : d.2.2.2 ≠ 0 := (UInt64.ne_of_lt hPos).symm
+          exact ⟨fun hBuy => hL1 hNe (ite_eq_left hBuy ▸ by decide),
+            fun hSell => hL2 hNe (ite_eq_right (by simp [hSell]))⟩⟩
+      rw [hPx5, hAw5, hClEq, hQ5, hMk0, hMktPre i.toNat hikNat (Nat.le_refl _), hSnapT0, hPxEq, hQtyEq] at hFT
+      rw [hPx5, hAw5, hClEq, hQ5, hMk0, hMktPre i.toNat hikNat (Nat.le_refl _), hSnapL0, hPxEq, hQtyEq] at hFL
       exact ⟨fun hCT => by
           obtain ⟨r1, c1⟩ := hFT (hCT.of_legs_eq hLT0)
           obtain ⟨r2, c2⟩ := hTRec c1
@@ -347,10 +287,8 @@ theorem settleMatcherOffersLoop_equity
     have hGe8 : 8 ≤ i.toNat := UInt64.le_iff_toNat_le.mp (UInt64.not_lt.mp hi8)
     exact ⟨fun hCT => ⟨.done (by omega), hCT⟩, fun hCL => ⟨.done (by omega), hCL⟩, .refl _ _ _⟩
 
-#print axioms settleMatcherOffersLoop_equity
-#print axioms PortfolioInactiveZeroPnl.iff_state
-end Percolator.Verify.TypedOpenStepMatcherLoop
+end Percolator.Verify.AbstractOpenStepMatcherLoop
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedOpenStepMatcherLoop."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractOpenStepMatcherLoop."

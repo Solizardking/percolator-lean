@@ -7,7 +7,7 @@ namespace Percolator.Verify.AbstractMode4BothImOps
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Math LeanSVM.Verify.TxCommitAuto
 open LeanSVM.Verify.AgaveAuto LeanSVM.Verify.CpiInvokeAuto Percolator Percolator.Core Percolator.Core.Kernels
 open Percolator.Core.TradeAndLiqOps TypedChainComposition TypedTradeWire3 TypedKernelInvPfl AbstractMarketSumsT3
-open AbstractMarketSumsT4 TypedOpenEquityKernels TypedOpenStepTradeMode0Helpers AbstractMode4BothImCore
+open AbstractMarketSumsT4 TypedOpenEquityKernels AbstractOpenStepFrames AbstractMode4BothImCore
 open AbstractMode4BothImModes AbstractMode4BothImNetted
 
 theorem tradeDispatch_bothIm {d m pL pS args : Ptr} {s s' : SvmState} {mode : UInt8}
