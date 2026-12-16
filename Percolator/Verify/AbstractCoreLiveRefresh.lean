@@ -2,7 +2,7 @@ import Percolator.Verify.AbstractCoreLiveFields
 
 namespace Percolator.Verify.AbstractCoreLiveRefresh
 
-open AbstractCoreLiveInsBuf AbstractCoreLiveFields LeanSVM LeanSVM.Verify TypedChainComposition TypedInsuranceSpecs
+open AbstractCoreLiveInsBuf AbstractCoreLiveFields LeanSVM LeanSVM.Verify TypedChainComposition AbstractInsuranceSpecs
 open TypedInsCoreLiveOpsLaw TypedBufferNavAndBounty LeanSVM.Verify.SvmPeel LeanSVM.Verify.PeelFrameAuto TypedVaultSpecs
 open LeanSVM.Verify.FrameAuto LeanSVM.Verify.AgaveAuto TypedSimpleSpecs TypedCoreInsBufLink TypedTradeWire1
 open Percolator.Core.Kernels.Specs

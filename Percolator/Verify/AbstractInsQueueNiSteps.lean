@@ -5,7 +5,7 @@ import LeanSVM.Verify.Hygiene
 /-! Compiled `InsuranceModule.dispatch` per-step NAV / share / receipt preservation lemmas for withdraw-queue NI. -/
 set_option autoImplicit false
 namespace Percolator.Verify.AbstractInsQueueNiSteps
-open LeanSVM Verify SymExec Percolator InsuranceModule TypedChainComposition TypedInsuranceSpecs
+open LeanSVM Verify SymExec Percolator InsuranceModule TypedChainComposition AbstractInsuranceSpecs
 open TypedBufferNavAndBounty TypedBufferExitLiveness AbstractCoreLiveInsBuf AbstractCoreLiveClaim
 open AbstractCorePoolNav
 open AbstractCoreLiveTradeCore

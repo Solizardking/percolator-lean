@@ -14,7 +14,7 @@ set_option autoImplicit false
 namespace Percolator.Verify.TypedInsResolvedExitMath
 
 open LeanSVM LeanSVM.Verify
-open Percolator.Verify.TypedInsuranceSpecs
+open Percolator.Verify.AbstractInsuranceSpecs
 open Percolator.Verify.TypedWithdrawQueueNiAgave
 open Percolator.Verify.TypedQueueNiMath
 open Percolator.Verify.AbstractInsDelayedMath

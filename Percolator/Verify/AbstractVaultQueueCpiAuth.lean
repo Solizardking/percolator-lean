@@ -11,7 +11,7 @@ defaultCpiHandler`) collateral CPI postcondition on `proposedMem` for BOTH Core 
 namespace Percolator.Verify.AbstractVaultQueueCpiAuth
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.Core
-open Percolator.Verify.TypedInsuranceSpecs Percolator.Verify.TypedInsCpiNonVacuity
+open Percolator.Verify.AbstractInsuranceSpecs Percolator.Verify.TypedInsCpiNonVacuity
 open Percolator.Verify.TypedAuthenticCorePoolFrame
 open Percolator.Verify.TypedAuthenticCorePoolVm
 open Percolator.Verify.AbstractVaultQueueCpiDepVm Percolator.Verify.AbstractVaultQueueCpiWdVm

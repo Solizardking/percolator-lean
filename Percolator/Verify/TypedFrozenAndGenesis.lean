@@ -214,7 +214,7 @@ private theorem initPool_run : ix.len ≥ 18 ∧ ixKind ≤ 1 ∧
   svm_symexec hRun
   rw [hParse] at hparse
   cases hparse
-  replace hRun := TypedInsuranceSpecs.peel_optLoadU8 (TypedInsuranceSpecs.peel_optLoad hRun)
+  replace hRun := AbstractInsuranceSpecs.peel_optLoadU8 (AbstractInsuranceSpecs.peel_optLoad hRun)
   svm_symexec hRun
   exact ⟨hreq, hreq_5, hreq_6, hreq_15, initPool_split hRun⟩
 include hParse hRun hPool hKeys hSystem in

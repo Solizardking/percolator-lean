@@ -14,7 +14,7 @@ namespace Percolator.Verify.AbstractIncClaimOp3Aux
 
 open LeanSVM LeanSVM.CPI LeanSVM.Verify
 open Percolator.IncentivesModule
-open Percolator.Verify.TypedIncentivesSpecs
+open Percolator.Verify.AbstractIncentivesSpecs
 open Percolator.Verify.AbstractIncClaimCfgFrame
 open Percolator.Verify.TypedGovSplTailHelpers
 

@@ -10,7 +10,7 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractInsDelayedExitWitness
 open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritable requireKeyEq requireKeyNe getClockSlot
 open LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.Core Percolator.InsuranceModule
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedInsuranceSpecs
+open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractInsuranceSpecs
 open Percolator.Verify.TypedInsWithdrawExists Percolator.Verify.AbstractCoreCpiDischarge
 open Percolator.Verify.AbstractCorePoolNav Percolator.Verify.AbstractCorePoolHistory
 open Percolator.Verify.TypedWithdrawQueueNiAgave Percolator.Verify.TypedQueueNiMath

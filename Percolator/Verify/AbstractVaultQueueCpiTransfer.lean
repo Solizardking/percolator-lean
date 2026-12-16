@@ -157,9 +157,9 @@ theorem authentic_cpi_of_wire {ι : Type} [DecidableEq ι] {L : OriginalSlotLayo
     exact readPubkey_eq_of_memEqRange (by omega) (fun x hx => by
       unfold inSpan at hx
       exact slot_above_agree (L := L) hSp wire.above i x (by omega))
-  have hMi1 : TypedInsuranceSpecs.cpiMetaInfo u.mem (call.inv u) 1 =
+  have hMi1 : AbstractInsuranceSpecs.cpiMetaInfo u.mem (call.inv u) 1 =
       some (expectedCpiInfo s (call.infosPtr + 56) (L.slotPtr iPfl)) := by
-    unfold TypedInsuranceSpecs.cpiMetaInfo
+    unfold AbstractInsuranceSpecs.cpiMetaInfo
     rw [wire.metas, hEnt]
     simp only [expectedCpiMetasList, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.bind_some]
     unfold resolveCpiInfo

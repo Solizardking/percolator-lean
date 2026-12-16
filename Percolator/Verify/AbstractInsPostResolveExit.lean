@@ -25,7 +25,7 @@ namespace Percolator.Verify.AbstractInsPostResolveExit
 open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritable requireKeyEq
   requireKeyNe getClockSlot
 open LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.TypedAccounts Percolator.InsuranceModule
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedInsuranceSpecs
+open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractInsuranceSpecs
   Percolator.Verify.AbstractCorePoolNav Percolator.Verify.AbstractCorePoolHistory
   Percolator.Verify.TypedWithdrawQueueNiAgave Percolator.Verify.TypedQueueNiMath
   Percolator.Verify.AbstractInsQueueNiTrace Percolator.Verify.TypedInsRequestCloseExists

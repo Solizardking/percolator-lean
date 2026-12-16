@@ -5,7 +5,8 @@ namespace Percolator.Verify.AbstractAuthenticModuleWithdrawStage
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Input Percolator Percolator.InsuranceModule
   Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.AbstractAuthenticModuleCpiCalls
   Percolator.Verify.AbstractAuthenticModuleLayout Percolator.Verify.TypedGovernanceSpecs
-  Percolator.Verify.TypedInsuranceSpecs Percolator.Verify.TypedModuleMathAndIns Percolator.Verify.AbstractShareLedgerIns
+  Percolator.Verify.AbstractInsuranceSpecs Percolator.Verify.TypedModuleMathAndIns
+  Percolator.Verify.AbstractShareLedgerIns
 def wdInsRead (kind : UInt8) (a0 : InsLiquidityAccounts) (pData : Ptr) : SolanaM UInt64 := do
   if (← pubkeyEq (AccountView.ownerPtr a0.market) (AccountView.keyPtr a0.core)) &&
      (← AccountView.dataLen a0.market) >= MktOff.size &&
@@ -191,7 +192,7 @@ theorem wdPreWrites_spec {kind : UInt8} {input : Ptr} {s pre : SvmState}
     WdPrePost kind input s pre a b t ins pay nt := by
   unfold wdPreWrites at hRun
   svm_symexec hRun using [InsuranceModule.requireNonDup, checkInsPool]
-  replace hRun := TypedInsuranceSpecs.withdrawMinRead hRun
+  replace hRun := AbstractInsuranceSpecs.withdrawMinRead hRun
   svm_symexec hRun
   let a0 : InsLiquidityAccounts :=
     ⟨n, pool, receipt, owner, dex, mkt, destTok, mint, vaultPda, tokProg, percProg, ix, progId⟩

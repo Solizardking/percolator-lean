@@ -1,11 +1,11 @@
 import Percolator.Core.Dispatch
-import Percolator.Verify.TypedInsuranceSpecs
+import Percolator.Verify.AbstractInsuranceSpecs
 import Percolator.Verify.TypedChainComposition
 import LeanSVM.Verify.ConstructiveAuto
 import LeanSVM.Verify.CalleeLink
 namespace Percolator.Verify.TypedInsCpiNonVacuity
 open LeanSVM LeanSVM.Verify LeanSVM.ABI Percolator Percolator.Core AccountView
-open Percolator.Verify.TypedInsuranceSpecs ConstructiveAuto TxForward SymExec MathSpecs FrameAuto
+open Percolator.Verify.AbstractInsuranceSpecs ConstructiveAuto TxForward SymExec MathSpecs FrameAuto
 def DepositPost (mem prop : UInt64 → UInt8) (inv : CpiInvocation) (mi : CpiAccountInfo) : Prop :=
   let amt := memReadU64 mem (inv.dataPtr + 1)
   let ins := memReadU64 mem (mi.dataPtr + MktOff.insurance)

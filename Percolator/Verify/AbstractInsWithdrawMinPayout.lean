@@ -61,7 +61,7 @@ theorem wdGuard_paid (run : wdGuard kind pool receipt owner dex mkt destTok mint
     ix progId s = .ok () t) : PaidAtLeast (if ix.len == 17 then s.readU64 (ix.ptr + 9) else 0) t := by
   unfold wdGuard at run
   svm_symexec run using [InsuranceModule.requireNonDup, checkInsPool, checkInsReceipt]
-  replace run := Percolator.Verify.TypedInsuranceSpecs.withdrawMinRead run
+  replace run := Percolator.Verify.AbstractInsuranceSpecs.withdrawMinRead run
   svm_symexec run
   exact wdGate_paid run
 theorem handleWithdrawK_minPayout_enforced (parsed : parseIxOnly input s = .ok (n, pool, ix, progId) s)
@@ -79,7 +79,7 @@ theorem handleWithdrawBuffer_minPayout_enforced (parsed : parseIxOnly input s = 
 theorem handleWithdraw_minPayout_enforced (parsed : parseIxOnly input s = .ok (n, pool, ix, progId) s)
     (length : ix.len = 17) (peek : peekPoolKind input s = .ok kind s) (run : handleWithdraw input s = .ok () t) :
     PaidAtLeast (s.readU64 (ix.ptr + 9)) t :=
-  handleWithdrawK_minPayout_enforced parsed length (Percolator.Verify.TypedInsuranceSpecs.runOfPoolKind peek run)
+  handleWithdrawK_minPayout_enforced parsed length (Percolator.Verify.AbstractInsuranceSpecs.runOfPoolKind peek run)
 structure WithdrawPreconditions (kind : UInt8) (s : SvmState) (input : Ptr) (n : UInt64)
     (pool receipt owner dex mkt destTok mint vault tokProg percProg : AccountView) (progId : Ptr)
     (ix : LeanSVM.ByteSlice) (ins : UInt64) : Prop where
@@ -258,7 +258,7 @@ theorem handleWithdraw_minPayout_priced (H : WithdrawPreconditions kind s input 
     destTok mint vault tokProg percProg progId ix ins) (length : ix.len = 17)
     (peek : peekPoolKind input s = .ok kind s) (run : handleWithdraw input s = .ok () t) :
     (s.readU64 (ix.ptr + 9)).toNat ≤ wdPayNat s ix pool.dataPtr receipt.dataPtr ins :=
-  handleWithdrawK_minPayout_priced H length (Percolator.Verify.TypedInsuranceSpecs.runOfPoolKind peek run)
+  handleWithdrawK_minPayout_priced H length (Percolator.Verify.AbstractInsuranceSpecs.runOfPoolKind peek run)
 theorem handleWithdraw_rejects_below_minPayout (H : WithdrawPreconditions kind s input n pool receipt owner dex mkt
     destTok mint vault tokProg percProg progId ix ins) (length : ix.len = 17)
     (peek : peekPoolKind input s = .ok kind s)

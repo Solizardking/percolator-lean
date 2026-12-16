@@ -15,7 +15,7 @@ Pure arithmetic and Agave commit-frame helpers shared across the compiled
 namespace Percolator.Verify.TypedQueueNiMath
 
 open LeanSVM LeanSVM.Verify Percolator InsuranceModule PercolatorVault
-open Percolator.Verify.TypedInsuranceSpecs
+open Percolator.Verify.AbstractInsuranceSpecs
 open Percolator.Verify.TypedBufferNavAndBounty
 open Percolator.Verify.TypedWithdrawQueueNi (Matured matured_mono)
 open Percolator.Verify.TypedWithdrawQueueNiAgave (fieldNat receipt_readOnly_frame)

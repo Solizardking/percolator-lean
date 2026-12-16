@@ -9,7 +9,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Input LeanSVM.Verif
   Percolator.InsuranceModule Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.AbstractShareLedgerIns
   Percolator.Verify.TypedAuthenticCoreReplayPrims Percolator.Verify.AbstractAuthenticModuleLayout
   Percolator.Verify.AbstractAuthenticModuleWithdrawFrame Percolator.Verify.AbstractCorePoolHistory
-  Percolator.Verify.TypedAgavePoolTrace Percolator.Verify.TypedInsuranceSpecs
+  Percolator.Verify.TypedAgavePoolTrace Percolator.Verify.AbstractInsuranceSpecs
   Percolator.Verify.TypedModuleMathAndIns Percolator.Verify.TypedChainComposition
 
 theorem readU64_eq_byteArrayReadU64 {s : SvmState} {p : Ptr} {ba : ByteArray} {off : Nat}

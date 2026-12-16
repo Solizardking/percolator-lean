@@ -2,7 +2,7 @@ import Percolator.Verify.AbstractCoreLiveInsBuf
 
 namespace Percolator.Verify.AbstractCoreLiveFields
 
-open AbstractCoreLiveInsBuf LeanSVM LeanSVM.Verify TypedInsuranceSpecs TypedInsCoreLiveOpsLaw TypedBufferNavAndBounty
+open AbstractCoreLiveInsBuf LeanSVM LeanSVM.Verify AbstractInsuranceSpecs TypedInsCoreLiveOpsLaw TypedBufferNavAndBounty
 open LeanSVM.Verify.FrameAuto LeanSVM.Verify.AgaveAuto TypedVaultSpecs
 
 variable {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray} {pid : Pubkey}

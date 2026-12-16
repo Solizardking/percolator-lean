@@ -130,7 +130,7 @@ theorem submit_pda_clk_mul {cfg : IncCfg} {targetKey poolKey chkKey rcptKey owne
   have hCOpenFit : eEnd.toNat + (submitGraceSlots cfg.epochLenSlots).toNat < 2 ^ 64 := by
     change (eStart + cfg.epochLenSlots).toNat + _ < 2 ^ 64
     rw [MathAuto.toNat_add_eq hEEndFit, MathAuto.toNat_add_eq hEStartFit,
-      MathAuto.toNat_mul_eq h.epochFit, TypedIncentivesSpecs.submitGraceSlots_toNat]
+      MathAuto.toNat_mul_eq h.epochFit, AbstractIncentivesSpecs.submitGraceSlots_toNat]
     exact h.cOpenFit
   have hMulEp : checkedMul64 (incPoolRecord c poolKey).epoch cfg.epochLenSlots sClk =
       .ok ((incPoolRecord c poolKey).epoch * cfg.epochLenSlots) sClk := by
@@ -155,7 +155,7 @@ theorem submit_pda_clk_mul {cfg : IncCfg} {targetKey poolKey chkKey rcptKey owne
     change c.slot.toNat < (eEnd + submitGraceSlots cfg.epochLenSlots).toNat
     rw [MathAuto.toNat_add_eq hCOpenFit, MathAuto.toNat_add_eq hEEndFit,
       MathAuto.toNat_add_eq hEStartFit, MathAuto.toNat_mul_eq h.epochFit,
-      TypedIncentivesSpecs.submitGraceSlots_toNat]
+      AbstractIncentivesSpecs.submitGraceSlots_toNat]
     exact h.beforeOpen))
   have hELNe : cfg.epochLenSlots ≠ 0 := fun e => by
     have := h.epochLenPos

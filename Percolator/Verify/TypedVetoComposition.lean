@@ -1,10 +1,10 @@
 import Percolator.Verify.TypedGovernanceSpecs
-import Percolator.Verify.TypedIncentivesSpecs
+import Percolator.Verify.AbstractIncentivesSpecs
 open LeanSVM.AccountView (dataPtr keyPtr ownerPtr nextCursor)
 open LeanSVM LeanSVM.Input LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.DoStep LeanSVM.Verify.SvmPeel
 open Percolator Percolator.GovernanceModule Percolator.IncentivesModule
 open Percolator.Verify.TypedGovernanceSpecs
-open Percolator.Verify.TypedIncentivesSpecs
+open Percolator.Verify.AbstractIncentivesSpecs
   (currentEpoch incentives_vetoPendingActivation_spec effValue_veto_pending)
 namespace Percolator.Verify.TypedVetoComposition
 /-! Astra W67: composition of the governance veto with the incentives pending-activation veto. -/

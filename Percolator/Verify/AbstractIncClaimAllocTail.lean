@@ -1,7 +1,7 @@
 import Percolator.Verify.AbstractIncClaimFrame
 import Percolator.Verify.AbstractGovOpTailF
 import Percolator.Verify.TypedGovAllocAllFrame
-import Percolator.Verify.TypedIncentivesSpecs
+import Percolator.Verify.AbstractIncentivesSpecs
 
 /-!
 # Slot-Level Frame and Zero-Data Effects for Op 5 (`AllocRecord`)

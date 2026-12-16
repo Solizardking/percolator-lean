@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedIncentivesSpecs
+import Percolator.Verify.AbstractIncentivesSpecs
 import Percolator.Verify.TypedGovSlotFrame
 import Percolator.Verify.TypedIncMintCpi
 
@@ -7,7 +7,7 @@ import Percolator.Verify.TypedIncMintCpi
 namespace Percolator.Verify.TypedIncSafetyDefs
 
 open LeanSVM LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.MathSpecs
-open Percolator Percolator.IncentivesModule Percolator.Verify.TypedIncentivesSpecs
+open Percolator Percolator.IncentivesModule Percolator.Verify.AbstractIncentivesSpecs
 open Percolator.Verify.TypedGovSafetyDefs Percolator.Verify.AbstractGovOpTailA
 open Percolator.Verify.TypedGovEscrowCpiFrame Percolator.Verify.TypedGovSlotFrame
 

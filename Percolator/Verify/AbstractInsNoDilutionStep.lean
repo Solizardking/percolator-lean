@@ -4,7 +4,7 @@ import Percolator.Verify.AbstractAuthenticModuleExec
 /-! Init/queue commit steps and `single_dirty_frame_step` for linked core non-liquidation ops. -/
 namespace Percolator.Verify.AbstractInsNoDilutionStep
 open LeanSVM LeanSVM.Verify LeanSVM.Input LeanSVM.CPI LeanSVM.Verify.LinkedCpiAuto AgaveAuto Percolator Percolator.Core
-open Percolator.InsuranceModule TypedVaultWire TypedChainComposition TypedInsuranceSpecs AbstractShareLedgerOps
+open Percolator.InsuranceModule TypedVaultWire TypedChainComposition AbstractInsuranceSpecs AbstractShareLedgerOps
 open TypedBufferNavAndBounty AbstractCoreLiveInsBuf AbstractCoreLiveClaim AbstractCoreLiveTradeCore
 open AbstractCorePoolNav AbstractCorePoolHistory TypedAgavePoolTrace TypedAuthenticCoreReplayPrims
 open AbstractAuthenticModulePoolNav AbstractAuthenticModuleExec AbstractInsNoDilutionSwap

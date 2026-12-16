@@ -4,7 +4,7 @@ import LeanSVM.Verify.Hygiene
 /-! Derived opposite-pool market preservation for `InsuranceExecution` / `BufferExecution` and linked withdrawals. -/
 set_option autoImplicit false
 namespace Percolator.Verify.AbstractInsQueueNiOpp
-open LeanSVM Verify TxCommitFrame Percolator InsuranceModule TypedChainComposition TypedInsuranceSpecs
+open LeanSVM Verify TxCommitFrame Percolator InsuranceModule TypedChainComposition AbstractInsuranceSpecs
 open TypedModuleMathAndIns TypedBufferNavAndBounty AbstractCorePoolNav AbstractCorePoolHistory
 open AbstractInsQueueNiOppDep AbstractInsQueueNiOppWd TypedAgavePoolTrace TypedAuthenticCoreReplayPrims
 open AbstractAuthenticModulePoolNav AbstractAuthenticModulePoolWorld AbstractAuthenticModuleDepositExec

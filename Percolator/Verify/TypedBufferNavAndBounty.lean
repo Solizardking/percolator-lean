@@ -24,7 +24,7 @@ namespace Percolator.Verify.TypedBufferNavAndBounty
 
 open LeanSVM.Verify.DoStep LeanSVM.Verify.WireAuto
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Input Percolator InsuranceModule
-open Percolator.Verify.TypedInsuranceSpecs Percolator.Verify.TypedModuleMathAndIns
+open Percolator.Verify.AbstractInsuranceSpecs Percolator.Verify.TypedModuleMathAndIns
 open Percolator.Verify.TypedInsCoreLiveOpsLaw Percolator.Verify.TypedBufferExitLiveness
 open Percolator.Verify.TypedChainComposition (LiveOp mktOf MktGlobalInv IsMktAcct)
 open Percolator.Verify.TypedPnlSolvent (D_PNL MarketPnlSolvent TypedMktPnlSolventInv

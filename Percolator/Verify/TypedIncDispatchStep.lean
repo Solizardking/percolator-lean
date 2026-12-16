@@ -20,7 +20,7 @@ namespace Percolator.Verify.TypedIncDispatchStep
 
 open LeanSVM LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator Percolator.IncentivesModule
-open Percolator.Verify.TypedIncentivesSpecs
+open Percolator.Verify.AbstractIncentivesSpecs
 open Percolator.Verify.TypedGovSafetyDefs
 open Percolator.Verify.TypedIncSafetyDefs
 open Percolator.Verify.AbstractIncStepOp0 Percolator.Verify.AbstractIncStepOp1

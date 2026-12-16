@@ -5,7 +5,7 @@ import LeanSVM.Verify.LinkedCpiAuto
 namespace Percolator.Verify.AbstractAuthenticModuleWithdrawFrame
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Input Percolator Percolator.InsuranceModule
   Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.AbstractAuthenticModuleLayout
-  Percolator.Verify.AbstractAuthenticModuleWithdrawStage Percolator.Verify.TypedInsuranceSpecs
+  Percolator.Verify.AbstractAuthenticModuleWithdrawStage Percolator.Verify.AbstractInsuranceSpecs
   Percolator.Verify.TypedModuleMathAndIns Percolator.Verify.AbstractShareLedgerIns
 
 private theorem wdBurnWrites_parts {a : InsLiquidityAccounts} {b c t d k : UInt64} {s u : SvmState}

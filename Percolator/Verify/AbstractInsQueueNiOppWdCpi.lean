@@ -5,7 +5,7 @@ import LeanSVM.Verify.Hygiene
 set_option autoImplicit false
 namespace Percolator.Verify.AbstractInsQueueNiOppWdCpi
 open LeanSVM Verify MathSpecs CpiInvokeAuto CpiStaging Percolator InsuranceModule TypedChainComposition
-open TypedInsuranceSpecs TypedAuthenticCorePoolFrame TypedAuthenticCorePoolCpi AbstractAuthenticModuleCpiStage
+open AbstractInsuranceSpecs TypedAuthenticCorePoolFrame TypedAuthenticCorePoolCpi AbstractAuthenticModuleCpiStage
 open AbstractAuthenticModuleCpiCalls AbstractAuthenticModuleCpiWithdraw AbstractCorePoolHistory
 open AbstractInsQueueNiOppDepCpi
 private theorem writeU8_outside (st : SvmState) (p : UInt64) (v : UInt8) (x : Ptr) (hNe : x ≠ p) :

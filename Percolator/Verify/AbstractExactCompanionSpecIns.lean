@@ -14,7 +14,7 @@ Covered exactly:
   (`deposit_exact`, from `TypedModuleMathAndIns.insModule_deposit_share_mint`).
 * Op 5 (`CancelWithdraw`): the exit-queue record of the receipt after the run is `insCancel` of the record before
   the run at the current slot (`cancel_exact`, from
-  `TypedInsuranceSpecs.compiled_cancelWithdraw_resets_start_slot`).
+  `AbstractInsuranceSpecs.compiled_cancelWithdraw_resets_start_slot`).
 
 Covered elsewhere: Op 0 (`InitPool`) already has the record-level
 `TypedModuleMathAndIns.insModule_init_pins_authorities`.
@@ -29,7 +29,7 @@ Not covered exactly, because the repo has no exact from-run record spec for them
 set_option autoImplicit false
 namespace Percolator.Verify.AbstractExactCompanionSpecIns
 open LeanSVM LeanSVM.Verify LeanSVM.Input Percolator Percolator.InsuranceModule
-open Percolator.Verify.TypedInsuranceSpecs Percolator.Verify.TypedModuleMathAndIns
+open Percolator.Verify.AbstractInsuranceSpecs Percolator.Verify.TypedModuleMathAndIns
 open Percolator.Verify.AbstractExactCompanionSpecModel
 
 /-! ### Op 1 (`Deposit`, pool kind 0) -/

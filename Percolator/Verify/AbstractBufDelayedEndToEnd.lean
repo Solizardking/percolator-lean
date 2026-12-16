@@ -25,7 +25,7 @@ open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritabl
   requireKeyNe getClockSlot
 open LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.WireAuto.CpiBufAuto
 open Percolator Percolator.InsuranceModule
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedInsuranceSpecs
+open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractInsuranceSpecs
 open Percolator.Verify.TypedBufferNavAndBounty Percolator.Verify.TypedBufferExitLiveness
 open Percolator.Verify.AbstractCorePoolNav Percolator.Verify.AbstractCorePoolHistory
 open Percolator.Verify.TypedWithdrawQueueNiAgave Percolator.Verify.TypedQueueNiMath

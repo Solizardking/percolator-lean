@@ -70,7 +70,7 @@ theorem claim_cpi_bundle {cfg : IncCfg} {c : Chain} {metas : List TxAccMeta}
         (serializeTx c metas sg ix cfg.incProg) mid ∧
       (∀ x : UInt64, ACC_MEM_LO.toNat ≤ x.toNat →
         ¬ SplMintToFootprint (slotOf c metas sg 4) (slotOf c metas sg 5) x → sPost.mem x = mid.mem x) := by
-  have hBnd := TypedIncentivesSpecs.incentives_claimEpoch_strictly_bounded ACC_MEM_LO
+  have hBnd := AbstractIncentivesSpecs.incentives_claimEpoch_strictly_bounded ACC_MEM_LO
     (serializeTx c metas sg ix cfg.incProg) sPost (show 49 ≤ STACK_MEM_HI.toNat by decide) (Nat.le_refl _) hOk
   unfold handleClaimEpoch at hOk
   obtain ⟨⟨tokProg, mint, destTok, incAuth, payout, cfgKeyPtr, bump⟩, mid, hPref, hCpi⟩ := (bind_ok_iff ..).mp hOk

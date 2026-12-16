@@ -9,7 +9,7 @@ for `commitCpiCalleeWritable`.
 namespace Percolator.Verify.AbstractVaultQueueCpiGeom
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator
-open Percolator.Verify.TypedInsuranceSpecs Percolator.Verify.TypedInsCpiNonVacuity
+open Percolator.Verify.AbstractInsuranceSpecs Percolator.Verify.TypedInsCpiNonVacuity
 open Percolator.Verify.TypedAuthenticCorePoolCpi
 
 /-- Non-aliasing and no-wrap geometry around slot-1 (`vaultPfl`) for a Core collateral CPI. -/

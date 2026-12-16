@@ -4,7 +4,7 @@ import LeanSVM.Verify.Hygiene
 /-! Opposite-pool market byte preservation for compiled `InsuranceModule.handleWithdraw`. -/
 set_option autoImplicit false
 namespace Percolator.Verify.AbstractInsQueueNiOppWd
-open LeanSVM Verify MathSpecs Input Percolator InsuranceModule TypedChainComposition TypedInsuranceSpecs
+open LeanSVM Verify MathSpecs Input Percolator InsuranceModule TypedChainComposition AbstractInsuranceSpecs
 open TypedModuleMathAndIns TypedAuthenticCorePoolFrame AbstractAuthenticModuleCpiStage AbstractAuthenticModuleCpiCalls
 open AbstractAuthenticModuleLayout AbstractAuthenticModuleWithdrawStage AbstractAuthenticModuleWithdrawFrame
 open AbstractCorePoolHistory AbstractShareLedgerIns AbstractInsQueueNiOppWdCpi AbstractInsQueueNiOppDep

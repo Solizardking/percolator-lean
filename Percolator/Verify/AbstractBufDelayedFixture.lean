@@ -20,7 +20,7 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractBufDelayedFixture
 
 open LeanSVM LeanSVM.Verify Percolator InsuranceModule
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedInsuranceSpecs
+open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractInsuranceSpecs
 open Percolator.Verify.AbstractCorePoolNav Percolator.Verify.AbstractCorePoolHistory
 open Percolator.Verify.TypedWithdrawQueueNiAgave Percolator.Verify.TypedQueueNiMath
 open Percolator.Verify.AbstractInsQueueNiTrace Percolator.Verify.AbstractAuthenticModuleExec

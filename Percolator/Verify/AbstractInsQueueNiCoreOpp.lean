@@ -4,7 +4,7 @@ import LeanSVM.Verify.Hygiene
 /-! # Opposite-pool market byte preservation through `AuthenticCpi` and `sysInvokeSignedC` -/
 set_option autoImplicit false
 namespace Percolator.Verify.AbstractInsQueueNiCoreOpp
-open LeanSVM Verify MathSpecs Percolator Core TypedChainComposition TypedInsuranceSpecs TypedAuthenticCorePoolFrame
+open LeanSVM Verify MathSpecs Percolator Core TypedChainComposition AbstractInsuranceSpecs TypedAuthenticCorePoolFrame
 open TypedAuthenticCorePoolHelpers TypedAuthenticCorePoolCpi AbstractCorePoolHistory AbstractInsQueueNiCoreVm
 private theorem findKeyIdx_some_of_mem {k : Pubkey} : ∀ {ks : List Pubkey}, k ∈ ks → ∃ j, findKeyIdx k ks = some j
   | [], h => absurd h List.not_mem_nil

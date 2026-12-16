@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedInsuranceSpecs
+import Percolator.Verify.AbstractInsuranceSpecs
 import LeanSVM.Verify.Hygiene
 
 /-!

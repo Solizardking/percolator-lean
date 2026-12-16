@@ -8,7 +8,7 @@ defaultCpiHandler`) for EVERY well-formed CPI invocation (`WellFormedCorePoolCpi
 -/
 namespace Percolator.Verify.TypedAuthenticCorePoolCpi
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.Core
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedInsuranceSpecs
+open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractInsuranceSpecs
 open Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.TypedAuthenticCorePoolHelpers
 open Percolator.Verify.TypedAuthenticCorePoolVm Percolator.Verify.TypedInsCpiNonVacuity
 open Percolator.Verify.AbstractCorePoolHistory

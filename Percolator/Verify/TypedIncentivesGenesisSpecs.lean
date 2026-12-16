@@ -1,9 +1,9 @@
-import Percolator.Verify.TypedIncentivesSpecs
+import Percolator.Verify.AbstractIncentivesSpecs
 open LeanSVM.AccountView (dataPtr keyPtr ownerPtr nextCursor)
 open LeanSVM LeanSVM.Input LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.DoStep
   LeanSVM.Verify.SvmPeel
 open Percolator Percolator.GovernanceModule Percolator.IncentivesModule
-open Percolator.Verify.TypedIncentivesSpecs
+open Percolator.Verify.AbstractIncentivesSpecs
 namespace Percolator.Verify.TypedIncentivesGenesisSpecs
 
 private theorem my_cpiFree_bind {α β : Type}

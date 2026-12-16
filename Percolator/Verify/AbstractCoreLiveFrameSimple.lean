@@ -10,7 +10,7 @@ namespace Percolator.Verify.AbstractCoreLiveFrameSimple
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.AgaveAuto LeanSVM.Verify.FrameAuto Percolator.Verify.TypedChainComposition
 open Percolator.Verify.TypedSimpleSpecs Percolator.Verify.TypedSimpleWire Percolator.Verify.TypedVaultSpecs
 open Percolator.Verify.TypedCoreMarketIdKernels Percolator.Verify.AbstractCoreLiveFrameVault
-open Percolator.Verify.TypedInsuranceSpecs
+open Percolator.Verify.AbstractInsuranceSpecs
 
 variable {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray} {pid : Pubkey} {n : Nat}
   {b : TxSlotBundle c metas sg ix pid n}

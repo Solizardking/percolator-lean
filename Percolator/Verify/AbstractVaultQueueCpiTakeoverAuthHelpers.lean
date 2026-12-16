@@ -12,7 +12,7 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractVaultQueueCpiTakeoverAuthHelpers
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.Core
-open Percolator.Verify.TypedInsuranceSpecs Percolator.Verify.TypedInsCpiNonVacuity
+open Percolator.Verify.AbstractInsuranceSpecs Percolator.Verify.TypedInsCpiNonVacuity
 open Percolator.Verify.TypedAuthenticCorePoolCpi
 open Percolator.Verify.AbstractVaultQueueCpiGeom Percolator.Verify.AbstractVaultQueueCpiSys
 open Percolator.Verify.AbstractVaultQueueCpiAuth

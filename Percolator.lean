@@ -12,7 +12,14 @@ import Percolator.EwmaOracle
 import Percolator.GovernanceModule
 import Percolator.IncentivesModule
 import Percolator.Verify.TypedGovernanceSpecs
-import Percolator.Verify.TypedIncentivesSpecs
+import Percolator.Verify.AbstractIncentivesSpecsSchedule
+import Percolator.Verify.AbstractIncentivesSpecsApplied
+import Percolator.Verify.AbstractIncentivesSpecsSubmit
+import Percolator.Verify.AbstractIncentivesSpecsMint
+import Percolator.Verify.AbstractIncentivesSpecsApply
+import Percolator.Verify.AbstractIncentivesSpecsClose
+import Percolator.Verify.AbstractIncentivesSpecsRegistry
+import Percolator.Verify.AbstractIncentivesSpecs
 import Percolator.Verify.TypedCompanionFixes
 import Percolator.Verify.TypedCoreUnconditionalExit
 import Percolator.Verify.TypedHygieneCheck

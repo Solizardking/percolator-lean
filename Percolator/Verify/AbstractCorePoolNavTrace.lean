@@ -1,7 +1,7 @@
 import Percolator.Verify.AbstractCorePoolNavLiquidate
 namespace Percolator.Verify.AbstractCorePoolNav
 open LeanSVM LeanSVM.Verify LeanSVM.Input Percolator
-open TypedChainComposition TypedInsuranceSpecs TypedInsCoreLiveOpsLaw
+open TypedChainComposition AbstractInsuranceSpecs TypedInsCoreLiveOpsLaw
 open TypedBufferNavAndBounty TypedBufferExitLiveness AbstractCoreLiveInsBuf AbstractCoreLiveFields
 open TypedModuleMathAndIns TypedCoreInsBufLink
 open InsuranceModule LeanSVM.Verify.MathSpecs

@@ -11,7 +11,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.ABI LeanSVM.Verify.MathSpecs LeanSVM.Input L
   Percolator.Verify.AbstractAuthenticModulePoolHelpers Percolator.Verify.AbstractAuthenticModuleDepExtract
   Percolator.Verify.AbstractAuthenticModulePoolNav Percolator.Verify.AbstractAuthenticModulePoolWorld
   Percolator.Verify.AbstractShareLedgerIns Percolator.Verify.AbstractCorePoolHistory
-  Percolator.Verify.TypedAgavePoolTrace Percolator.Verify.TypedInsuranceSpecs
+  Percolator.Verify.TypedAgavePoolTrace Percolator.Verify.AbstractInsuranceSpecs
   Percolator.Verify.TypedBufferNavAndBounty Percolator.Verify.AbstractCorePoolNav
 
 theorem linked_pool_only_mem {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {s pre st : SvmState}

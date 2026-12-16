@@ -6,7 +6,7 @@
   `ShareSafe` says every tracked receipt queues at most the shares it holds. It is a property of the share
   projection alone, so it is independent of Core's `TierAInv`. `exit_floor` is the Layer-2 payout bound of a
   delayed exit `min live ⌊burn · exitCap / pending⌋` (the compiled formula of
-  `TypedInsuranceSpecs.compiled_withdraw_exact_payout`) read off a `ShareSafe` receipt.
+  `AbstractInsuranceSpecs.compiled_withdraw_exact_payout`) read off a `ShareSafe` receipt.
 -/
 import Percolator.Verify.AbstractComp6Ops
 import LeanSVM.Verify.Hygiene

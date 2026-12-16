@@ -5,9 +5,9 @@ import Percolator.Verify.TypedIncDispatchStep
 
 Projects real compiled Agave traces of `IncentivesModule.dispatch` (all 9 opcodes, authentic
 `defaultCpiHandler` SPL `MintTo` CPI) directly by induction on the executed trace onto:
-- `TypedIncentivesSpecs.TargetClaimTrace` parameterized by the tracked pools' actual on-chain
+- `AbstractIncentivesSpecs.TargetClaimTrace` parameterized by the tracked pools' actual on-chain
   `epochMintCap` (no universal quantification over unrelated chains), and
-- `TypedIncentivesSpecs.ClaimTrace` parameterized by the tracked epoch pools on the final state
+- `AbstractIncentivesSpecs.ClaimTrace` parameterized by the tracked epoch pools on the final state
   (no contradictory universal `hEpochClaim` over unrelated chains/steps).
 -/
 
@@ -17,7 +17,7 @@ open LeanSVM LeanSVM.CPI LeanSVM.Verify.MathSpecs
 open LeanSVM.Verify (Chain Pubkey ChainAcct commitTx)
 open Percolator Percolator.IncentivesModule
 open Percolator.Verify.TypedGovernanceSpecs (sumTo)
-open Percolator.Verify.TypedIncentivesSpecs
+open Percolator.Verify.AbstractIncentivesSpecs
 open Percolator.Verify.TypedGovSafetyDefs
 open Percolator.Verify.TypedIncSafetyDefs
 open Percolator.Verify.TypedIncDispatchStep
@@ -132,7 +132,7 @@ private theorem proj_target_aux {cfg : IncCfg} {c0 c : Chain} (hWf : cfg.WellFor
     For ANY finite `Nodup` list of pool keys `poolKeys` and ANY cap function `cap` bounding each
     tracked pool's actual on-chain `epochMintCap` at the final state `c` (in particular,
     `poolCapMap cfg c poolKeys`), every reachable compiled trace projects directly onto
-    `TypedIncentivesSpecs.TargetClaimTrace (poolKeys.map pubkeyToNat) cap`, inheriting
+    `AbstractIncentivesSpecs.TargetClaimTrace (poolKeys.map pubkeyToNat) cap`, inheriting
     `incentives_target_claim_trace_bounded` and `incentives_target_claim_trace_exact`. -/
 theorem compiled_inc_trace_projects_to_targetClaimTrace {cfg : IncCfg} {c0 c : Chain}
     (hWf : cfg.WellFormed) (poolKeys : List Pubkey) (hNd : poolKeys.Nodup) (cap : Nat → Nat)
@@ -265,7 +265,7 @@ private theorem proj_claim_aux {cfg : IncCfg} {c0 c : Chain} (hWf : cfg.WellForm
 /-- **Headline Theorem 3 (Direct Trace Projection of Compiled `IncentivesModule.dispatch` onto `ClaimTrace`):**
     For ANY injective epoch-pool family `poolOf : Nat → Pubkey` on `e < E` whose live pools at the
     final state `c` have `epoch = e`, the compiled trace projects DIRECTLY onto
-    `TypedIncentivesSpecs.ClaimTrace` (with zero universal quantification over unrelated chains or
+    `AbstractIncentivesSpecs.ClaimTrace` (with zero universal quantification over unrelated chains or
     steps!) and inherits `incentives_cumulative_issuance_bounded`. -/
 theorem compiled_inc_trace_projects_to_claimTrace {cfg : IncCfg} {c0 c : Chain} {E : Nat}
     (hWf : cfg.WellFormed) (poolOf : Nat → Pubkey)

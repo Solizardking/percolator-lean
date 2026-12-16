@@ -10,7 +10,7 @@ injective `OriginalSlotLayout` binding, plus disjointness of an unreferenced slo
 namespace Percolator.Verify.AbstractVaultQueueCpiBind
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs
-open Percolator.Verify.TypedInsuranceSpecs Percolator.Verify.AbstractShareLedgerVaultOps
+open Percolator.Verify.AbstractInsuranceSpecs Percolator.Verify.AbstractShareLedgerVaultOps
 open Percolator.Verify.AbstractVaultQueueCpiGeom Percolator.Verify.AbstractVaultQueueCpiSys
 
 /-- Any `CpiInvocation` whose infos bind injectively to distinct non-dup slots of an

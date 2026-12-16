@@ -111,7 +111,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Worst case:** A bug could misallocate incentives or damage its own issuance/state. It cannot spend Core collateral, vault shares, insurance capital or voting escrow. The implemented handlers enforce issuance caps; those caps are not a theorem about arbitrary replacement mint-authority code. Loss of incentive-token value can affect holders economically.
 
-**Proof boundary:** [Token CPI restricted to capped minting](Percolator/Verify/TypedIncentivesSpecs.lean#L1347) · [Receipt authorization](Percolator/Verify/TypedIncentivesSpecs.lean#L1044) · [CPI-free governance application](Percolator/Verify/TypedIncentivesSpecs.lean#L797) · [Global epoch cap](Percolator/Verify/TypedIncentivesSpecs.lean#L2451). Authority over funds remains strictly isolated to its own state and designated mint.
+**Proof boundary:** [Token CPI restricted to capped minting](Percolator/Verify/AbstractIncentivesSpecsMint.lean#L86) · [Receipt authorization](Percolator/Verify/AbstractIncentivesSpecsSubmit.lean#L55) · [CPI-free governance application](Percolator/Verify/AbstractIncentivesSpecsApplied.lean#L37) · [Global epoch cap](Percolator/Verify/AbstractIncentivesSpecs.lean#L136). Authority over funds remains strictly isolated to its own state and designated mint.
 
 ### 11. Voting escrow — `governance_module.so`
 
@@ -119,7 +119,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Worst case:** A program bug can lose or lock its voting escrow or corrupt votes. A hostile majority can redirect future incentives within the implemented schedule. Governance cannot withdraw Core collateral, vault capital or insurance, and holds no incentive mint authority. Its custody is strictly isolated to its own pool/state.
 
-**Proof boundary:** [All external-call classes](Percolator/Verify/TypedGovCpiDisjoint.lean#L42) · [No mint/treasury authority](Percolator/Verify/TypedGovernanceSpecs.lean#L1408) · [Owner-signed unlock](Percolator/Verify/TypedGovernanceSpecs.lean#L887) · [Open epochs protected](Percolator/Verify/TypedIncentivesSpecs.lean#L858). The escrow redemption arithmetic is separate from a complete compiled payment witness.
+**Proof boundary:** [All external-call classes](Percolator/Verify/TypedGovCpiDisjoint.lean#L42) · [No mint/treasury authority](Percolator/Verify/TypedGovernanceSpecs.lean#L1408) · [Owner-signed unlock](Percolator/Verify/TypedGovernanceSpecs.lean#L887) · [Open epochs protected](Percolator/Verify/AbstractIncentivesSpecsApplied.lean#L91). The escrow redemption arithmetic is separate from a complete compiled payment witness.
 
 ### 12. Adversarial test fixture — `evil_matcher.so`
 
@@ -235,7 +235,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Limits:** The first 1,000 shares remain locked; pre-existing value can add unallocated shares. Deposits stop during wind-down or excessive fronting. Set minimum shares to limit rounding loss. Exiting with advances outstanding forfeits your portion of those advances. Deposit cooldowns remain even with zero queue delay; delayed exits cap upside while retaining downside. Resolution can write off outstanding fronting.
 
-**Proofs:** [Deposit floor](Percolator/Verify/TypedInsuranceSpecs.lean#L1069) · [Slippage bound](Percolator/Verify/AbstractInsSlippageAndNoSat.lean#L78) · [Payment formula](Percolator/Verify/TypedInsuranceSpecs.lean#L1412) · [Linked Core execution (#101)](Percolator/Verify/AbstractCoreCpiEndToEnd.lean#L190) · [Full payment witness](Percolator/Verify/AbstractVaultCpiWitnessIns.lean#L186) · [Loss-aware interleavings (#107)](Percolator/Verify/AbstractCorePoolNavTrace.lean#L199).
+**Proofs:** [Deposit floor](Percolator/Verify/AbstractInsuranceSpecsDeposit.lean#L82) · [Slippage bound](Percolator/Verify/AbstractInsSlippageAndNoSat.lean#L78) · [Payment formula](Percolator/Verify/AbstractInsuranceSpecsWithdraw.lean#L24) · [Linked Core execution (#101)](Percolator/Verify/AbstractCoreCpiEndToEnd.lean#L190) · [Full payment witness](Percolator/Verify/AbstractVaultCpiWitnessIns.lean#L186) · [Loss-aware interleavings (#107)](Percolator/Verify/AbstractCorePoolNavTrace.lean#L199).
 
 ### 13. Can I share collateral across markets?
 
@@ -293,7 +293,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Limits:** Existing supply is determined before initialization. Receipt submissions require owner signatures. The combined issuance theorem assumes valid registration and claim histories; it is not a universal Solana mint-supply trace theorem.
 
-**Proofs:** [Schedule](Percolator/Verify/TypedIncentivesSpecs.lean#L1991) · [Receipt signature](Percolator/Verify/TypedIncentivesSpecs.lean#L1044) · [Individual claim](Percolator/Verify/TypedIncentivesSpecs.lean#L318) · [Combined issuance](Percolator/Verify/TypedIncentivesSpecs.lean#L2451) · [Cumulative bound](Percolator/Verify/TypedIncentivesSpecs.lean#L270).
+**Proofs:** [Schedule](Percolator/Verify/AbstractIncentivesSpecsClose.lean#L258) · [Receipt signature](Percolator/Verify/AbstractIncentivesSpecsSubmit.lean#L55) · [Individual claim](Percolator/Verify/AbstractIncentivesSpecsSchedule.lean#L196) · [Combined issuance](Percolator/Verify/AbstractIncentivesSpecs.lean#L136) · [Cumulative bound](Percolator/Verify/AbstractIncentivesSpecsSchedule.lean#L151).
 
 ### 17. Can governance redirect future incentives?
 
@@ -301,7 +301,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Limits:** A veto requires more than half the larger of snapshot/live supply and more than original support capped at supply minus one. Veto marking and pending cancellation have separate deadlines. A one-epoch delay can leave just one slot of notice; it does not guarantee time to unwind and withdraw.
 
-**Proofs:** [Activation delay](Percolator/Verify/TypedIncentivesSpecs.lean#L797) · [Open epochs](Percolator/Verify/TypedIncentivesSpecs.lean#L858) · [Minimum notice](Percolator/Verify/TypedIncentivesNotice.lean#L77) · [Veto threshold](Percolator/Verify/TypedVetoComposition.lean#L13) · [Cancellation](Percolator/Verify/TypedVetoComposition.lean#L35) · [New target account frame](Percolator/Verify/TypedIncentivesSpecs.lean#L2020).
+**Proofs:** [Activation delay](Percolator/Verify/AbstractIncentivesSpecsApplied.lean#L37) · [Open epochs](Percolator/Verify/AbstractIncentivesSpecsApplied.lean#L91) · [Minimum notice](Percolator/Verify/TypedIncentivesNotice.lean#L77) · [Veto threshold](Percolator/Verify/TypedVetoComposition.lean#L13) · [Cancellation](Percolator/Verify/TypedVetoComposition.lean#L35) · [New target account frame](Percolator/Verify/AbstractIncentivesSpecsRegistry.lean#L93).
 
 ### 18. What happens to my voting tokens?
 

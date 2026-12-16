@@ -5,7 +5,7 @@ import LeanSVM.Verify.Hygiene
 set_option autoImplicit false
 namespace Percolator.Verify.AbstractInsQueueNiOppDepCpi
 open LeanSVM Verify MathSpecs CpiInvokeAuto CpiStaging Percolator InsuranceModule TypedChainComposition
-open TypedInsuranceSpecs TypedAuthenticCorePoolFrame TypedAuthenticCorePoolCpi AbstractAuthenticModuleCpiStage
+open AbstractInsuranceSpecs TypedAuthenticCorePoolFrame TypedAuthenticCorePoolCpi AbstractAuthenticModuleCpiStage
 open AbstractAuthenticModuleCpiCalls AbstractCorePoolHistory AbstractInsQueueNiCoreOpp
 private theorem isProgInv_of_memReadPubkey {pid : Pubkey} {mem : UInt64 → UInt8} {inv : CpiInvocation}
     (h : memReadPubkey mem inv.progKeyPtr = pid) : isProgInv pid mem inv := by
@@ -44,9 +44,9 @@ theorem seven_slots_opp_byte {w : TypedWorld} {s0 s u mid : SvmState}
       u.mem (AccountView.dataPtr (accPtr ACC_MEM_LO specs 4) + UInt64.ofNat bOff) := by
   have hWf := wf_of_seven_slots hv hLen hNd hKeyNe hDl hK3 hK4 hj2 hBuf hWire
   have hProg : isProgInv w.progId u.mem (call.inv u) := isProgInv_of_memReadPubkey (hWire.programPtr.symm ▸ hProgKey)
-  have hMi : TypedInsuranceSpecs.cpiMetaInfo u.mem (call.inv u) 1 =
+  have hMi : AbstractInsuranceSpecs.cpiMetaInfo u.mem (call.inv u) 1 =
       some (expectedCpiInfo s (call.infosPtr + 56) (accPtr ACC_MEM_LO specs 4)) := by
-    unfold TypedInsuranceSpecs.cpiMetaInfo
+    unfold AbstractInsuranceSpecs.cpiMetaInfo
     rw [hWire.metas]
     simp only [expectedCpiMetasList, expectedCpiMeta, List.getElem?_cons_succ, List.getElem?_cons_zero,
       Option.bind_some]

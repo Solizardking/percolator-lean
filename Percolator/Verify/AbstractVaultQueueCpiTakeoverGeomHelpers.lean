@@ -17,7 +17,7 @@ namespace Percolator.Verify.AbstractVaultQueueCpiTakeoverGeomHelpers
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.CpiInvokeAuto
 open Percolator Percolator.Core Percolator.PercolatorVault
 open Percolator.Verify.AbstractShareLedgerVaultOps Percolator.Verify.AbstractShareLedgerVaultTakeoverCommit
-open Percolator.Verify.TypedInsuranceSpecs Percolator.Verify.TypedAuthenticCorePoolCpi
+open Percolator.Verify.AbstractInsuranceSpecs Percolator.Verify.TypedAuthenticCorePoolCpi
 open Percolator.Verify.AbstractVaultQueueCpiGeom Percolator.Verify.AbstractVaultQueueCpiBind
 open Percolator.Verify.AbstractVaultQueueCpiTakeoverAuthHelpers
 open Percolator.Verify.AbstractVaultQueueCpiTakeoverWire
@@ -51,7 +51,7 @@ theorem takeover_liq_nd7_sz7 {ι : Type} [DecidableEq ι] {L : OriginalSlotLayou
     {mi : CpiAccountInfo}
     (hMetas : decodeCpiMetas u.mem inv.metasPtr inv.metasLen.toNat =
       expectedCpiMetasList (tkBaseEntries s accs ++ trails.map (fun a => (a, 0, 0))))
-    (hMi7 : TypedInsuranceSpecs.cpiMetaInfo u.mem inv 7 = some mi)
+    (hMi7 : AbstractInsuranceSpecs.cpiMetaInfo u.mem inv 7 = some mi)
     (hMiKey : mi.keyPtr = AccountView.keyPtr (L.slotPtr i9))
     (hMiLen : mi.dataLen = PflOff.size)
     (hNeBase : ∀ k (hk : k < 7),

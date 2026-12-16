@@ -15,7 +15,7 @@ and `CoreLiveOpRecord` assigns a record shape to every one of the 21 LiveOps.
 namespace Percolator.Verify.TypedInsCoreLiveOpsLaw
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Input Percolator InsuranceModule
-open Percolator.Verify.TypedInsuranceSpecs Percolator.Verify.TypedModuleMathAndIns
+open Percolator.Verify.AbstractInsuranceSpecs Percolator.Verify.TypedModuleMathAndIns
 open Percolator.Verify.TypedChainComposition (LiveOp)
 open Percolator.Core.Kernels.Specs (minU minU_toNat)
 

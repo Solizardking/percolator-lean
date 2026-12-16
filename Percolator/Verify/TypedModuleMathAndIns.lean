@@ -1,5 +1,5 @@
 /- Insurance share pricing, Core market transitions, compiled handler contracts, and directed rounding. -/
-import Percolator.Verify.TypedInsuranceSpecs
+import Percolator.Verify.AbstractInsuranceSpecs
 import Percolator.Verify.TypedKernelSpecs
 import Percolator.Verify.TypedTradeAndLiqSpecs
 import Percolator.Verify.TypedVaultSpecs
@@ -7,7 +7,7 @@ import Percolator.Verify.TypedSimpleSpecs
 
 namespace Percolator.Verify.TypedModuleMathAndIns
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.DoStep LeanSVM.Verify.MathSpecs
-open InsuranceModule TypedInsuranceSpecs SharePool SharePoolMath Percolator.Core.Kernels.Specs
+open InsuranceModule AbstractInsuranceSpecs SharePool SharePoolMath Percolator.Core.Kernels.Specs
 
 /-! ### Share pricing -/
 theorem virtual_offset_share_bounds (amount shares assets assetOffset shareOffset burn : Nat) (ha : 0 < assetOffset)

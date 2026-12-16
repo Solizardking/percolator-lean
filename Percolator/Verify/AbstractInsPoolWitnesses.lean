@@ -11,7 +11,7 @@ for Issue #134 and `concrete_lp_no_dilution_multi_step_witness` for Issue #149).
 namespace Percolator.Verify.AbstractInsPoolWitnesses
 
 open LeanSVM LeanSVM.Verify LeanSVM.ABI LeanSVM.Input LeanSVM.Verify.AgaveAuto Percolator Percolator.Core
-open Percolator.InsuranceModule AccountView TypedChainComposition TypedInsuranceSpecs TypedBufferNavAndBounty
+open Percolator.InsuranceModule AccountView TypedChainComposition AbstractInsuranceSpecs TypedBufferNavAndBounty
 open TypedBufferExitLiveness TypedQueueNiMath AbstractCoreLiveInsBuf AbstractCoreLiveClaim AbstractCoreLiveTradeCore
 open AbstractCorePoolNav AbstractInsQueueNiTrace
 open AbstractCorePoolHistory TypedAgavePoolTrace TypedAuthenticCoreReplayPrims AbstractAuthenticPoolSetup

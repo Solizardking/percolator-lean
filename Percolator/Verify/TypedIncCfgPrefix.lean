@@ -6,7 +6,7 @@ namespace Percolator.Verify.TypedIncCfgPrefix
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.FrameAuto
 open Percolator Percolator.IncentivesModule Percolator.GovernanceModule
-open Percolator.Verify.TypedIncentivesSpecs Percolator.Verify.TypedGovernanceSpecs
+open Percolator.Verify.AbstractIncentivesSpecs Percolator.Verify.TypedGovernanceSpecs
 open Percolator.Verify.TypedGovSafetyDefs Percolator.Verify.AbstractGovOpTailA
 open Percolator.Verify.TypedGovEscrowCpiFrame Percolator.Verify.TypedGovSlotFrame
 open Percolator.Verify.TypedIncSafetyDefs Percolator.Verify.TypedIncDrainFrame

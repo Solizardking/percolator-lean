@@ -1071,14 +1071,14 @@ theorem compiled_refresh_potMutex {d m p : Ptr} {idx slot ret : UInt64} {ab : Bo
 
 /-- Fronting caps are event bounds, independent of the historical bad-debt invariant. -/
 theorem compiled_fronting_event_cap {pid : Pubkey} {signers : List Pubkey} {m n : ChainAcct}
-    (law : TypedInsuranceSpecs.MktInsStepLaw pid signers m n)
-    (before : TypedInsuranceSpecs.isLiveMktAcct pid m) (after : TypedInsuranceSpecs.isLiveMktAcct pid n)
+    (law : AbstractInsuranceSpecs.MktInsStepLaw pid signers m n)
+    (before : AbstractInsuranceSpecs.isLiveMktAcct pid m) (after : AbstractInsuranceSpecs.isLiveMktAcct pid n)
     (zero : AbstractCoreLiveInsBuf.ResolvedFrontedZero m)
-    (fronting : (TypedInsuranceSpecs.acctMktInsFronted m).toNat <
-      (TypedInsuranceSpecs.acctMktInsFronted n).toNat) :
-    (TypedInsuranceSpecs.acctMktInsFronted n).toNat * 10000 ≤
-      ((TypedInsuranceSpecs.acctMktInsurance n).toNat + (TypedInsuranceSpecs.acctMktInsFronted n).toNat) *
-        (TypedInsuranceSpecs.acctMktMaxFrontBps m).toNat :=
+    (fronting : (AbstractInsuranceSpecs.acctMktInsFronted m).toNat <
+      (AbstractInsuranceSpecs.acctMktInsFronted n).toNat) :
+    (AbstractInsuranceSpecs.acctMktInsFronted n).toNat * 10000 ≤
+      ((AbstractInsuranceSpecs.acctMktInsurance n).toNat + (AbstractInsuranceSpecs.acctMktInsFronted n).toNat) *
+        (AbstractInsuranceSpecs.acctMktMaxFrontBps m).toNat :=
   AbstractCorePoolNav.mktInsStepLaw_fronting_event_cap law before after zero fronting
 
 /-- Raw-basis completeness, rather than balanced OI, suffices at wind-down exit. -/

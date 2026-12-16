@@ -9,7 +9,7 @@ and `.committed` writeback modes).
 namespace Percolator.Verify.AbstractVaultQueueCpiSys
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.Core
-open Percolator.Verify.TypedInsuranceSpecs
+open Percolator.Verify.AbstractInsuranceSpecs
 open Percolator.Verify.AbstractVaultQueueCpiGeom Percolator.Verify.AbstractVaultQueueCpiAuth
 
 theorem cpiWritebackDataLen_le_add_max (old newLen : UInt64)

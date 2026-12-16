@@ -6,7 +6,7 @@ namespace Percolator.Verify.AbstractAuthenticModuleCpiStage
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.CpiStaging
   Percolator Percolator.InsuranceModule Percolator.Verify.TypedAuthenticCorePoolFrame WireAuto.CpiBufAuto
   Percolator.Verify.TypedAuthenticCorePoolCpi Percolator.Verify.AbstractCorePoolHistory
-  Percolator.Verify.TypedInsuranceSpecs Percolator.Verify.TypedGovernanceSpecs
+  Percolator.Verify.AbstractInsuranceSpecs Percolator.Verify.TypedGovernanceSpecs
 
 theorem cpiRunWithin_weaken {P Q : (UInt64 → UInt8) → CpiInvocation → Prop}
     (hImp : ∀ mem inv, P mem inv → Q mem inv) {α : Type} {m : SolanaM α} {s post : SvmState} {v : α}
@@ -137,7 +137,7 @@ theorem wf_of_seven_slots {s0 s u : SvmState} {specs : List SerializedAccSpec} {
   dsimp only at h4
   rw [h4.2.2.1] at h4
   have hMiEq : mi = expectedCpiInfo s (call.infosPtr + 56) (accPtr ACC_MEM_LO specs 4) := by
-    unfold TypedInsuranceSpecs.cpiMetaInfo resolveCpiInfo resolveKey at hMi
+    unfold AbstractInsuranceSpecs.cpiMetaInfo resolveCpiInfo resolveKey at hMi
     rw [hWire.metas, hWire.infos] at hMi
     simp only [expectedCpiMetasList, expectedCpiMeta, List.getElem?_cons_succ, List.getElem?_cons_zero,
       Option.bind_some, expectedCpiInfosList, List.find?_cons, cpiInfoKey, expectedCpiInfo, beq_self_eq_true] at hMi

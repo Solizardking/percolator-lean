@@ -13,7 +13,7 @@ import Percolator.Verify.TypedChainSums
 import Percolator.Verify.TypedPnlSolvent
 import Percolator.Verify.TypedInsExitLiveness
 import Percolator.Verify.TypedMultiMarketOutageExit
-import Percolator.Verify.TypedIncentivesSpecs
+import Percolator.Verify.AbstractIncentivesSpecs
 
 namespace Percolator.Verify.TypedMigrationBounty
 
@@ -27,10 +27,10 @@ open Percolator.Verify.TypedOutageExit
 open Percolator.Verify.TypedGeneralLiveness
 open Percolator.Verify.TypedVaultAmmRewards
 open Percolator.Verify.TypedVaultAuditSpecs
-open Percolator.Verify.TypedInsuranceSpecs
+open Percolator.Verify.AbstractInsuranceSpecs
 open Percolator.Verify.TypedModuleMathAndIns
 open Percolator.Verify.TypedGovernanceSpecs
-open Percolator.Verify.TypedIncentivesSpecs
+open Percolator.Verify.AbstractIncentivesSpecs
 
 private theorem cpi_eq_default (c : AccountDb) (metas : List TxAccMeta) (sg : List Pubkey)
     (ix : ByteArray) (pid : Pubkey) :
@@ -542,7 +542,7 @@ theorem bounty_escrow_redeem_all {vault : Nat} {ledger : Nat → Nat}
 theorem bounty_gov_sched_timelocked {lo hi : Nat} {c c' : IncentivesModule.IncentiveConfig} {v : UInt64}
     (tr : GovTrace lo hi c c') (short : hi ≤ lo + c.activationDelayEpochs.toNat)
     (held : ∀ e : UInt64, e.toNat < lo + c.activationDelayEpochs.toNat → (rateOf c).inForce e = v) :
-    TypedIncentivesSpecs.Frozen c c' ∧
+    AbstractIncentivesSpecs.Frozen c c' ∧
     (c.targetCount.toNat ≤ c.maxTargets.toNat → c'.targetCount.toNat ≤ c'.maxTargets.toNat) ∧
     SchedTrace c.activationDelayEpochs lo hi (rateOf c) (rateOf c') ∧
     (∀ e : UInt64, e.toNat < lo + c.activationDelayEpochs.toNat → (rateOf c').inForce e = v) := by
@@ -554,14 +554,14 @@ export _root_.Percolator.PercolatorVault (pv_hysteresis_half_equity_withdrawal_h
 export TypedVaultAuditSpecs (op7_full_preconditions_and_ungriefability
   op8_full_preconditions_and_symmetric_ungriefability op7_op8_handlers_mutually_exclusive)
 export TypedVaultAmmRewards (vault_bounty_not_claimable)
-export TypedInsuranceSpecs (compiled_withdraw_exact_payout withdraw_exact_payout_nonzero)
+export AbstractInsuranceSpecs (compiled_withdraw_exact_payout withdraw_exact_payout_nonzero)
 export TypedModuleMathAndIns (insModule_withdraw_share_burn)
 export TypedFrozenAndGenesis (market_rules_frozen_trace_unconditional)
 export TypedGeneralLiveness (op7_withdraw_open_leg_stale_oracle)
 
 export TypedGovernanceSpecs (strictVetoMajority_iff strictVetoMajority_edge_cases
   gov_veto_requires_strict_veto_majority_and_window gov_no_mint_authority_or_treasury)
-export TypedIncentivesSpecs (incentives_no_open_epoch_rewrite effValue_veto_pending
+export AbstractIncentivesSpecs (incentives_no_open_epoch_rewrite effValue_veto_pending
   incentives_applyGov_rejects_vetoed incentives_vetoPendingActivation_spec
   incentives_addTarget_migrates_without_mutating_existing gov_51pct_bounded_to_future_emissions_and_locked_stake)
 

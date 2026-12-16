@@ -31,7 +31,7 @@ theorem ins_wd_post_readback {p : Pool} {c : Chain}
   cases wd_peek_readonly peek
   unfold InsuranceModule.handleWithdrawK at run
   svm_symexec run using [InsuranceModule.requireNonDup, checkInsPool]
-  replace run := TypedInsuranceSpecs.withdrawMinRead run
+  replace run := AbstractInsuranceSpecs.withdrawMinRead run
   svm_symexec run
   let a : InsLiquidityAccounts :=
     ⟨n, pool, receipt, owner, dex, mkt, destTok, mint, vaultPda, tokProg, percProg, ix, progId⟩

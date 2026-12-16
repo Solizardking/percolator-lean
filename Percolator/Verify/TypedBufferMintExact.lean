@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedInsuranceSpecs
+import Percolator.Verify.AbstractInsuranceSpecs
 import Percolator.Verify.AbstractShareLedgerInsE
 
 /-!
@@ -16,7 +16,7 @@ open LeanSVM hiding addU64At subU64At requireNonDup requireSigner
 open LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.DoStep
 open Percolator Percolator.InsuranceModule
 open Percolator.Verify.TypedModuleMathAndIns
-open Percolator.Verify.TypedInsuranceSpecs
+open Percolator.Verify.AbstractInsuranceSpecs
 open Percolator.Verify.AbstractShareLedgerIns
 
 /-- Exact share-minting and total-supply equations for a buffer-pool deposit. -/

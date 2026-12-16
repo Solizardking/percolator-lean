@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractShareLedgerTraceD
-import Percolator.Verify.TypedInsuranceSpecs
+import Percolator.Verify.AbstractInsuranceSpecs
 import Percolator.Verify.TypedVaultSpecs
 import Percolator.Verify.TypedCompanionSuite
 import Percolator.Verify.TypedVaultAuditSpecs

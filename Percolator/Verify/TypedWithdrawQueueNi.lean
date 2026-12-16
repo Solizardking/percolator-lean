@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedInsuranceSpecs
+import Percolator.Verify.AbstractInsuranceSpecs
 import Percolator.Verify.TypedVaultAmmRewards
 
 /-!
@@ -9,7 +9,7 @@ A protected receipt holds `b` shares (`p` pending) with a fixed payout cap `xCap
 partial burns prorate `xCap`). Every step is another user's operation using `insDepositMintNat` / `insWithdrawPayoutNat`.
 -/
 namespace Percolator.Verify.TypedWithdrawQueueNi
-open LeanSVM LeanSVM.Verify Percolator InsuranceModule TypedInsuranceSpecs
+open LeanSVM LeanSVM.Verify Percolator InsuranceModule AbstractInsuranceSpecs
 
 /-- One operation by another user, leaving the protected `b` shares and `p` pending shares untouched. -/
 inductive OtherStep (b p : Nat) : Nat × Nat × Nat → Nat × Nat × Nat → Prop

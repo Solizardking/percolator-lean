@@ -5,7 +5,7 @@ import LeanSVM.Verify.Hygiene
 insurance and buffer receipts across Core `LiveOp`s, module liquidity / queue ops and slot ticks. -/
 set_option autoImplicit false
 namespace Percolator.Verify.AbstractInsQueueNiTrace
-open LeanSVM Verify Percolator InsuranceModule TypedChainComposition TypedInsuranceSpecs TypedBufferNavAndBounty
+open LeanSVM Verify Percolator InsuranceModule TypedChainComposition AbstractInsuranceSpecs TypedBufferNavAndBounty
 open TypedBufferExitLiveness AbstractCoreLiveInsBuf AbstractCoreLiveClaim AbstractCorePoolNav
 open AbstractCorePoolHistory
 open AbstractCoreLiveTradeCore

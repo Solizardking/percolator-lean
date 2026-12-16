@@ -12,7 +12,7 @@ over authentic `defaultCpiHandler` SPL Token v1 `MintTo` CPI), inhabiting `Compi
 namespace Percolator.Verify.AbstractIncSafetyWitness
 
 open LeanSVM LeanSVM.Verify
-open Percolator Percolator.IncentivesModule Percolator.Verify.TypedIncentivesSpecs
+open Percolator Percolator.IncentivesModule Percolator.Verify.AbstractIncentivesSpecs
 open Percolator.Verify.TypedIncSafetyDefs Percolator.Verify.TypedIncDispatchStep
 open Percolator.Verify.TypedIncSafetyTrace Percolator.Verify.TypedIncWitnessFixture
 open Percolator.Verify.AbstractIncSafetyClaim

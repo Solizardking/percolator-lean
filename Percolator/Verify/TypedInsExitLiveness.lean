@@ -11,7 +11,7 @@ This module does not assert compiled withdrawal existence from a successful-run 
 -/
 namespace Percolator.Verify.TypedInsExitLiveness
 open LeanSVM Percolator InsuranceModule
-open TypedInsuranceSpecs TypedPnlSolvent TypedChainComposition
+open AbstractInsuranceSpecs TypedPnlSolvent TypedChainComposition
 
 /-- The fixed seed does not account for pre-existing NAV. -/
 theorem ins_first_deposit_conservation_counterexample :

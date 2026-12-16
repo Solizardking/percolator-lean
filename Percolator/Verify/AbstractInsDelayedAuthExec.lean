@@ -14,7 +14,7 @@ open Percolator Percolator.InsuranceModule Percolator.Verify.TypedChainCompositi
 open Percolator.Verify.AbstractCorePoolHistory Percolator.Verify.AbstractCorePoolNav
 open Percolator.Verify.TypedAuthenticCorePoolCpi Percolator.Verify.AbstractAuthenticModuleWithdraw
 open Percolator.Verify.AbstractAuthenticModuleCpiStage
-open Percolator.Verify.TypedInsuranceSpecs Percolator.Verify.TypedModuleMathAndIns
+open Percolator.Verify.AbstractInsuranceSpecs Percolator.Verify.TypedModuleMathAndIns
 private theorem dispatch_op_run {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray}
     {modId : Pubkey} {hCpi : VerifyCpiHandler} {t : SvmState} {op : UInt8} (bounds : AgaveTxBounds c metas sg ix)
     (hLen : 1 ≤ ix.size) (hOp : byteArrayRead ix 0 = op)

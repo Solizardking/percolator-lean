@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedInsuranceSpecs
+import Percolator.Verify.AbstractInsuranceSpecs
 import Percolator.Verify.TypedVaultAuditSpecs
 import Percolator.Verify.TypedChainComposition
 import LeanSVM.Verify.Hygiene

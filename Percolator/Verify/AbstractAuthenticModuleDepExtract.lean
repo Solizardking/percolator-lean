@@ -6,7 +6,8 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Input LeanSVM.Verif
   Percolator.InsuranceModule Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.AbstractShareLedgerIns
   Percolator.Verify.TypedAuthenticCoreReplayPrims Percolator.Verify.AbstractAuthenticModuleLayout
   Percolator.Verify.AbstractAuthenticModuleDepositStage Percolator.Verify.AbstractAuthenticModuleSlotRead
-  Percolator.Verify.TypedInsuranceSpecs Percolator.Verify.TypedModuleMathAndIns Percolator.Verify.TypedChainComposition
+  Percolator.Verify.AbstractInsuranceSpecs Percolator.Verify.TypedModuleMathAndIns
+  Percolator.Verify.TypedChainComposition
 
 theorem depPreInit_math_facts {kind : UInt8} {input : Ptr} {s priced : SvmState} {a : InsLiquidityAccounts}
     {amount minted newTot nav : UInt64} (hRoom : StackRoom s 16) (hKind : kind = 0 ∨ kind = 1)

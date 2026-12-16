@@ -1,7 +1,7 @@
 import Percolator.Verify.AbstractCorePoolHistoryExec
 namespace Percolator.Verify.AbstractCorePoolHistory
 open LeanSVM LeanSVM.Verify LeanSVM.Input Percolator InsuranceModule
-open TypedChainComposition TypedInsuranceSpecs TypedModuleMathAndIns
+open TypedChainComposition AbstractInsuranceSpecs TypedModuleMathAndIns
 open TypedBufferNavAndBounty TypedBufferExitLiveness AbstractCoreLiveInsBuf AbstractCoreLiveClaim
 open AbstractCoreLiveTradeCore
 open AbstractCorePoolNav

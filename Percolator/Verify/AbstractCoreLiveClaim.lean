@@ -3,7 +3,7 @@ import Percolator.Verify.AbstractCoreLiveSweep
 namespace Percolator.Verify.AbstractCoreLiveClaim
 
 open AbstractCoreLiveInsBuf AbstractCoreLiveRefresh AbstractCoreLiveSweep LeanSVM LeanSVM.Verify TypedChainComposition
-open TypedInsuranceSpecs TypedInsCoreLiveOpsLaw TypedBufferNavAndBounty LeanSVM.Verify.PeelFrameAuto
+open AbstractInsuranceSpecs TypedInsCoreLiveOpsLaw TypedBufferNavAndBounty LeanSVM.Verify.PeelFrameAuto
 open TypedCoreInsBufLink TypedTradeWire1 Percolator.Core.Kernels.Specs Percolator.Core.Kernels
 attribute [local instance] refresh_require_market
 

@@ -11,7 +11,7 @@ memory-frame and struct-readback lemma `claimPrefix_frame_and_reads`.
 namespace Percolator.Verify.AbstractIncClaimPrefixAux
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.FrameAuto
-open Percolator.IncentivesModule Percolator.Verify.TypedIncentivesSpecs
+open Percolator.IncentivesModule Percolator.Verify.AbstractIncentivesSpecs
 open Percolator.Verify.AbstractGovUnlockPrims Percolator.Verify.AbstractIncClaimLayout
 
 /-- Runtime fields preserved across `claimPrefix` (`getClockSlot` + `mulDiv64` + 2 writes). -/

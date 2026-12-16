@@ -22,7 +22,7 @@ exact endpoint buffer cash. This completes the compiled discharge for issue 107.
 namespace Percolator.Verify.AbstractCoreLiveInsBuf
 
 
-open LeanSVM LeanSVM.Verify TypedChainComposition TypedInsuranceSpecs TypedInsCoreLiveOpsLaw TypedBufferNavAndBounty
+open LeanSVM LeanSVM.Verify TypedChainComposition AbstractInsuranceSpecs TypedInsCoreLiveOpsLaw TypedBufferNavAndBounty
 
 /-- Resolved markets carry no outstanding insurance fronting. -/
 def ResolvedFrontedZero (m : ChainAcct) : Prop :=

@@ -65,7 +65,14 @@ import Percolator.Verify.TypedCoreExactRules
 import Percolator.Verify.TypedVaultAmmRewards
 import Percolator.Verify.TypedVaultAuditSpecs
 import Percolator.Verify.TypedGovernanceSpecs
-import Percolator.Verify.TypedIncentivesSpecs
+import Percolator.Verify.AbstractIncentivesSpecsSchedule
+import Percolator.Verify.AbstractIncentivesSpecsApplied
+import Percolator.Verify.AbstractIncentivesSpecsSubmit
+import Percolator.Verify.AbstractIncentivesSpecsMint
+import Percolator.Verify.AbstractIncentivesSpecsApply
+import Percolator.Verify.AbstractIncentivesSpecsClose
+import Percolator.Verify.AbstractIncentivesSpecsRegistry
+import Percolator.Verify.AbstractIncentivesSpecs
 import Percolator.Verify.TypedIncentivesGenesisSpecs
 import Percolator.Verify.TypedMigrationBounty
 import Percolator.Verify.TypedVaultExitLiveness

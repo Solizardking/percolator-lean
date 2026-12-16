@@ -3,7 +3,7 @@ import Percolator.Verify.AbstractAuthenticModuleCpiWithdraw
 /-! Layout, clock-step, and 7-slot table readback helpers on 10 non-dup `ValidSerializedInput` slots. -/
 namespace Percolator.Verify.AbstractAuthenticModuleLayout
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.InsuranceModule
-  Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.TypedInsuranceSpecs
+  Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.AbstractInsuranceSpecs
 
 theorem nonDup_keys_ne {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {i j : Nat}
     (hi : i < metas.length) (hj : j < metas.length) (hne : i ≠ j)

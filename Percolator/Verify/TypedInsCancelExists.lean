@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedInsRequestCloseExists
-import Percolator.Verify.TypedInsuranceSpecs
+import Percolator.Verify.AbstractInsuranceSpecs
 import Percolator.Verify.AbstractShareLedgerOpsH
 
 /-!
@@ -85,7 +85,7 @@ theorem ins_cancel_post {s t : SvmState} {input : Ptr} {receipt owner : AccountV
     omega
   have hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat := H.room.2
   obtain ⟨r1, o1, ix1, pid1, hp1, _, _, hres⟩ :=
-    TypedInsuranceSpecs.compiled_cancelWithdraw_resets_start_slot lo hi hrun
+    AbstractInsuranceSpecs.compiled_cancelWithdraw_resets_start_slot lo hi hrun
   rw [H.parsed] at hp1
   cases hp1
   obtain ⟨r2, o2, ix2, pid2, hp2, _, _, _, _, heff⟩ :=

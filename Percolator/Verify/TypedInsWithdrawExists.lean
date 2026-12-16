@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedInsCpiForward
-import Percolator.Verify.TypedInsuranceSpecs
+import Percolator.Verify.AbstractInsuranceSpecs
 import LeanSVM.Verify.TxForward
 import LeanSVM.Verify.Token2022Specs
 import LeanSVM.Verify.StructFrameAuto

@@ -3,7 +3,7 @@ import Percolator.Verify.AbstractCoreLiveMatcherPrefix
 namespace Percolator.Verify.AbstractCoreLiveLiqEffects
 
 open AbstractCoreLiveInsBuf AbstractCoreLiveRefresh AbstractCoreLiveSweep AbstractCoreLiveClaim LeanSVM LeanSVM.Verify
-open TypedChainComposition TypedInsuranceSpecs LeanSVM.Verify.AgaveAuto TypedCoreInsBufLink TypedTradeWire1
+open TypedChainComposition AbstractInsuranceSpecs LeanSVM.Verify.AgaveAuto TypedCoreInsBufLink TypedTradeWire1
 open Percolator.Core.Kernels.Specs Percolator.Core.Kernels TypedTradeWire2 AbstractLiqMode1Base TypedLiqPhases
 open TypedLiqId TypedKernelInvPfl Core.TradeAndLiqOps
 

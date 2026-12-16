@@ -25,7 +25,7 @@ open Percolator.Verify.AbstractAuthenticModuleSlotRead Percolator.Verify.Abstrac
 open Percolator.Verify.AbstractAuthenticModulePoolNav Percolator.Verify.AbstractAuthenticModuleCpiCalls
 open Percolator.Verify.AbstractAuthenticModuleDepositExec
 open Percolator.Verify.AbstractShareLedgerIns Percolator.Verify.AbstractCorePoolHistory
-open Percolator.Verify.TypedAgavePoolTrace Percolator.Verify.TypedInsuranceSpecs
+open Percolator.Verify.TypedAgavePoolTrace Percolator.Verify.AbstractInsuranceSpecs
 open Percolator.Verify.TypedModuleMathAndIns Percolator.Verify.TypedBufferNavAndBounty
 open Percolator.Verify.AbstractCorePoolNav
 open Percolator.Verify.AbstractWorld Percolator.Verify.AbstractCoreHelpers

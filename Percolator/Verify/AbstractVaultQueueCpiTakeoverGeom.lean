@@ -141,8 +141,8 @@ theorem takeover_liq_cpi_authentic {ι : Type} [DecidableEq ι] {L : OriginalSlo
     simp only [List.forall_mem_cons, List.not_mem_nil, false_imp_iff, implies_true, and_true]
     exact ⟨hAt 0 (by decide), hAt 1 (by decide), hAt 2 (by decide), hAt 3 (by decide),
       hAt 4 (by decide), hAt 5 (by decide), hAt 6 (by decide)⟩
-  have hMi7 : TypedInsuranceSpecs.cpiMetaInfo u.mem inv 7 = some mi := by
-    unfold TypedInsuranceSpecs.cpiMetaInfo
+  have hMi7 : AbstractInsuranceSpecs.cpiMetaInfo u.mem inv 7 = some mi := by
+    unfold AbstractInsuranceSpecs.cpiMetaInfo
     rw [hWireMetas]
     simp only [tkBaseEntries, List.cons_append, expectedCpiMetasList, List.getElem?_cons_succ,
       List.getElem?_cons_zero, Option.bind_some, hPfl]

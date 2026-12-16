@@ -11,7 +11,7 @@ fronting, and buffer charges reduce buffer NAV with shares unchanged. These
 losses must be accounted for rather than described as NAV-preserving steps.
 -/
 namespace Percolator.Verify.AbstractCorePoolNav
-open LeanSVM LeanSVM.Verify LeanSVM.Input TypedChainComposition TypedInsuranceSpecs
+open LeanSVM LeanSVM.Verify LeanSVM.Input TypedChainComposition AbstractInsuranceSpecs
 open TypedInsCoreLiveOpsLaw TypedBufferNavAndBounty TypedBufferExitLiveness AbstractCoreLiveInsBuf
 open AbstractCoreLiveRefresh
 /-- Active markets satisfy the initial invariant independently of their other fields. -/

@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedIncentivesSpecs
+import Percolator.Verify.AbstractIncentivesSpecs
 
 /-!
 # W62 & W68 - bounded, restorable governance and the exact activation notice
@@ -13,7 +13,7 @@ exactly `(effEpoch - curEpoch) * epochLenSlots - (curSlot - genesisSlot) % epoch
 than `(activationDelayEpochs - 1) * epochLenSlots`.
 -/
 namespace Percolator.Verify.TypedIncentivesNotice
-open Percolator Percolator.IncentivesModule Percolator.Verify.TypedIncentivesSpecs
+open Percolator Percolator.IncentivesModule Percolator.Verify.AbstractIncentivesSpecs
 
 /-! ## W62 - bounded and restorable -/
 

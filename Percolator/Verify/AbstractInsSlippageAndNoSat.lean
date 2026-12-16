@@ -1,7 +1,7 @@
 import Percolator.InsuranceModule
 import Percolator.Verify.TypedAdlSafety
 import Percolator.Verify.TypedKernelSpecs
-import Percolator.Verify.TypedInsuranceSpecs
+import Percolator.Verify.AbstractInsuranceSpecs
 import LeanSVM.Verify.Hygiene
 /-!
 Insurance deposit slippage/truncation floors, delayed-withdraw timer & cap invariants,
@@ -11,7 +11,7 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractInsSlippageAndNoSat
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Input LeanSVM.Verify.SharePoolMath
 open LeanSVM.AccountView (dataPtr nextCursor)
-open InsuranceModule Percolator.Core.Kernels Percolator.Core.Kernels.Specs Percolator.Verify.TypedInsuranceSpecs
+open InsuranceModule Percolator.Core.Kernels Percolator.Core.Kernels.Specs Percolator.Verify.AbstractInsuranceSpecs
 open TypedAdlSafety (ceilDivN ceilDivN_le_of_le_mul le_ceilDivN_mul)
 private theorem deposit_cash_floor {cash fronted total amount k retained scale : Nat}
     (hTotal : 0 < total) (hNav : 0 < cash + fronted) (hScale : 0 < scale)
@@ -103,13 +103,13 @@ theorem compiled_deposit_min_shares_floor {input : Ptr} {s s' : SvmState}
 theorem compiled_requestWithdraw_locks_timer {input : Ptr} {s s' : SvmState}
     (hSpLo : 48 < s.stackSp.toNat) (hSpHi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
     (hK : peekPoolKind input s = .ok 0 s) (h : handleRequestWithdraw input s = .ok () s') :
-    type_of% (TypedInsuranceSpecs.compiled_requestWithdraw_locks_timer hSpLo hSpHi hK h) :=
-  TypedInsuranceSpecs.compiled_requestWithdraw_locks_timer hSpLo hSpHi hK h
+    type_of% (AbstractInsuranceSpecs.compiled_requestWithdraw_locks_timer hSpLo hSpHi hK h) :=
+  AbstractInsuranceSpecs.compiled_requestWithdraw_locks_timer hSpLo hSpHi hK h
 theorem compiled_cancelWithdraw_resets_start_slot {input : Ptr} {s s' : SvmState}
     (hSpLo : 40 < s.stackSp.toNat) (hSpHi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
     (h : handleCancelWithdraw input s = .ok () s') :
-    type_of% (TypedInsuranceSpecs.compiled_cancelWithdraw_resets_start_slot hSpLo hSpHi h) :=
-  TypedInsuranceSpecs.compiled_cancelWithdraw_resets_start_slot hSpLo hSpHi h
+    type_of% (AbstractInsuranceSpecs.compiled_cancelWithdraw_resets_start_slot hSpLo hSpHi h) :=
+  AbstractInsuranceSpecs.compiled_cancelWithdraw_resets_start_slot hSpLo hSpHi h
 theorem compiled_withdraw_caps_reward_at_request {input : Ptr} {s s' : SvmState}
     (hSpLo : 888 < s.stackSp.toNat) (hSpHi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
     (hK : peekPoolKind input s = .ok 0 s) (h : handleWithdraw input s = .ok () s') :

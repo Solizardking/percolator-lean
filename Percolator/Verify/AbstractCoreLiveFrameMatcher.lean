@@ -13,7 +13,7 @@ Proves BOTH:
 -/
 namespace Percolator.Verify.AbstractCoreLiveFrameMatcher
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.AgaveAuto Percolator.Core.TradeAndLiqOps
-open Percolator.Verify.TypedInsuranceSpecs Percolator.Verify.TypedTradeWire3
+open Percolator.Verify.AbstractInsuranceSpecs Percolator.Verify.TypedTradeWire3
 open Percolator.Verify.AbstractCoreLiveTradeSettle Percolator.Verify.AbstractCoreLiveMatcherPrefix
 open Percolator.Verify.AbstractCoreLiveFrameVault Percolator.Verify.TypedCoreMatcherHelpers
 open Percolator.Verify.TypedCoreMatcherSettleMid

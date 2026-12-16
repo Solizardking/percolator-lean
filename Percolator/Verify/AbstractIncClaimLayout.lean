@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedIncentivesSpecs
+import Percolator.Verify.AbstractIncentivesSpecs
 import Percolator.Verify.AbstractGovUnlockLayout
 import Percolator.Verify.AbstractIncClaimMath
 
@@ -18,7 +18,7 @@ namespace Percolator.Verify.AbstractIncClaimLayout
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.TxBuilderAuto
 open LeanSVM.Verify.SplTokenSpecs LeanSVM.Verify.ConstructiveAuto LeanSVM.Verify.FrameAuto
 open Percolator Percolator.IncentivesModule
-open Percolator.Verify.TypedIncentivesSpecs Percolator.Verify.AbstractGovUnlockLayout
+open Percolator.Verify.AbstractIncentivesSpecs Percolator.Verify.AbstractGovUnlockLayout
 open Percolator.Verify.AbstractIncClaimMath
 
 /-- Deployment identity of one epoch pool `(cfgKey, targetKey, epoch)` and its canonical PDAs. -/
