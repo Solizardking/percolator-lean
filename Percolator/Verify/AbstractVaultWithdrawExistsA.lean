@@ -224,6 +224,8 @@ theorem PlainM.lamports (a : AccountView) : PlainM (AccountView.lamports a) 0 :=
   PlainM.ofPure (PureM.rawLoadU64 _)
 theorem PlainM.setLamports (a : AccountView) (v : UInt64) : PlainM (AccountView.setLamports a v) 0 :=
   PlainM.rawStore64 _ _
+theorem PlainM.fail {α : Type} (e : UInt64) : PlainM (SolanaM.fail (α := α) e) 0 :=
+  fun _ _ _ _ h => nomatch h
 macro "plain"  : tactic => `(tactic| repeat' (first
   | with_reducible exact PlainM.lamports _
   | with_reducible exact PlainM.setLamports _ _
