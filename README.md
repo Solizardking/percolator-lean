@@ -259,7 +259,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Limits:** Zero payout still closes the receipt. Claim execution requires the matching settled auction, enough recorded claims and available tokens. Burn and native-token sink paths have separate conditions.
 
-**Proofs:** [Claim execution](Percolator/Verify/TypedRewardClaimTail.lean#L1151) · [Account-database histories (#106)](Percolator/Verify/AbstractRewardAccountVerifiedTrace.lean#L169) · [Claim liveness (#106)](Percolator/Verify/AbstractRewardAccountLiveness.lean#L114) · [Multiple-transaction witness](Percolator/Verify/AbstractRewardAccountDbWitness.lean#L138).
+**Proofs:** [Claim execution](Percolator/Verify/AbstractRewardClaimTailE.lean#L12) · [Account-database histories (#106)](Percolator/Verify/AbstractRewardAccountVerifiedTrace.lean#L169) · [Claim liveness (#106)](Percolator/Verify/AbstractRewardAccountLiveness.lean#L114) · [Multiple-transaction witness](Percolator/Verify/AbstractRewardAccountDbWitness.lean#L138).
 
 ### 15a. Can I deposit into and withdraw from a trading vault?
 

@@ -2,7 +2,6 @@ import LeanSVM.Verify.ConstructiveCpiFwd
 import Percolator.Verify.TypedRewardModuleSpecs
 import Percolator.Verify.TypedRewardExitLiveness
 import Percolator.Verify.AbstractReduceOnlySeq
-
 /-!
 Necessary compiled claim guards, a guard-prefix reduction, and the model-level solvency bridge.
 
@@ -11,23 +10,20 @@ successful run forces the settlement and live-receipt guards, so a closed receip
 (2) `handleClaimQuote_reduces_to_tail`: a one-directional reduction of the guard prefix. When every guard
 passes (`ClaimGuards`) and the caller supplies the arithmetic side conditions and a successful `claimTail`
 at the exact floor payout (zero if `bidAmt = 0` or `totBids = 0`), the real handler succeeds with the same
-post-state property. The tail itself is a hypothesis of that theorem. `TypedRewardClaimTail` discharges it,
+post-state property. The tail itself is a hypothesis of that theorem. `AbstractRewardClaimTail` discharges it,
 (3) `reward_claim_model_enabled`: the model-level claim step and its payout, claimed and vault accounting.
 It asserts no compiled existence on its own.
 The actual slot order is cfg, epoch, receipt, owner, authority, vault, destination,
 mint, token program. The real handler writes `claimedQuote` and `pendingClaims`, not `quotePaid`.
 -/
-namespace Percolator.Verify.TypedRewardClaimExists
-
+namespace Percolator.Verify.AbstractRewardClaimExists
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.SvmPeel LeanSVM.Verify.TxForward LeanSVM.Verify.MathSpecs
 open Percolator Percolator.RewardModule Percolator.Verify.AbstractReduceOnlySeq
-
 /-- The non-memory state fields the SPL CPI transfer contract reads. -/
 def TailMeta (s t : SvmState) : Prop :=
   t.cpiHandler = s.cpiHandler ∧ t.callerProgramId = s.callerProgramId ∧
     t.txDataAllocated = s.txDataAllocated ∧ t.callerSlotPrivileges = s.callerSlotPrivileges ∧
     t.cpiBaselineMem = s.cpiBaselineMem ∧ t.linkedCalleeProgs = s.linkedCalleeProgs
-
 /-- `mulDiv64` keeps the CPI metadata (it only allocates and writes eight stack bytes). -/
 theorem seq_mul_meta {a b d : UInt64} {s : SvmState} {K : UInt64 → SolanaM Unit} {P : SvmState → Prop}
     (nz : d ≠ 0) (bound : floorMulDiv a.toNat b.toNat d.toNat < 2 ^ 64) (room : StackRoom s 8)
@@ -36,15 +32,11 @@ theorem seq_mul_meta {a b d : UInt64} {s : SvmState} {K : UInt64 → SolanaM Uni
     ∃ u, (LeanSVM.Math.mulDiv64 a b d >>= K) s = .ok () u ∧ P u := by
   obtain ⟨r, t, run, val, _, step, frame, _⟩ := mulDiv64_succeeds_full a b d s nz bound room
   have mt : TailMeta s t := by
-    rcases mulDiv64_state_eq a b d r s t run with e | e
-    · rw [e]
-      exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
-    · rw [e]
-      exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
+    rcases mulDiv64_state_eq a b d r s t run with rfl | rfl
+    all_goals exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
   exact seq (Q := fun r t' => r.toNat = floorMulDiv a.toNat b.toNat d.toNat ∧ Fr s t' 8 ∧ TailMeta s t')
     ⟨r, t, run, val, ⟨step, fun x hx => frame x fun h => hx (Or.inl h)⟩, mt⟩
     fun r t' q => h r t' q.2.1 q.2.2 q.1
-
 /-- The handler remainder after every guard: receipt close, rent refund, accounting, dust sweep, SPL CPI, log. -/
 def claimTail (cfg ep rc bd au qv dt qm tp : AccountView)
     (epId totBids bidAmt payout : UInt64) : SolanaM Unit := do
@@ -79,7 +71,6 @@ def claimTail (cfg ep rc bd au qv dt qm tp : AccountView)
     let bump ← loadU8 cfg.dataPtr RewOff.pdaBump
     CPI.tokenTransferCheckedSigned tp qv qm dt au payout qDec TAG_REW_AUTH cfg.keyPtr bump
   log64 EVT_CLAIM_QUOTE epId bidAmt payout (← loadU64 ep.dataPtr EpochOff.claimedQuote)
-
 /-- Every guard of `handleClaimQuote`, in the exact Boolean form the forward engine consumes. -/
 structure ClaimGuards (s : SvmState) (n : UInt64) (cfg ep rc bd au qv dt qm tp : AccountView) (pid : Ptr) :
     Prop where
@@ -121,7 +112,6 @@ structure ClaimGuards (s : SvmState) (n : UInt64) (cfg ep rc bd au qv dt qm tp :
   vaultOwner : decide (readPubkey s qv.ownerPtr = readPubkey s tp.keyPtr) = true
   tokProg : readPubkey s tp.keyPtr =
     { w0 := CPI.TOKEN_PROG_W0, w1 := CPI.TOKEN_PROG_W1, w2 := CPI.TOKEN_PROG_W2, w3 := CPI.TOKEN_PROG_W3 }
-
 /-- Guard-prefix reduction (one direction only): with all guards passing, if the arithmetic side conditions
 hold and `claimTail` succeeds at the exact floor payout (zero if `bidAmt = 0` or `totBids = 0`) with
 post-state property `P`, then `handleClaimQuote` succeeds with `P`. It does not say the handler fails when
@@ -154,10 +144,8 @@ theorem handleClaimQuote_reduces_to_tail {input : Ptr} {s : SvmState} {n : UInt6
     ∃ u, handleClaimQuote input s = .ok () u ∧ P u := by
   obtain ⟨n0, n1, n2, n3, n4, n5, n6, n7, n8, hn, sg, w0, w1, w2, w3, h0, h1, h2, h3, h4, h5, h6, h7, h8, h9,
     h10, i0, i1, i2, i3, i4, i5, i6, i7, mintOwner, vaultOwner, i8⟩ := G
-  have tokFwd : LeanSVM.Token2022.checkTokenOr2022ProgWithErr tp PErr.invalidTokenProg s = .ok () s := by
-    have hSpl : accKey s tp = splTokenProgId := i8
-    exact (Token2022Specs.checkTokenOr2022ProgWithErr_ok_iff tp PErr.invalidTokenProg s s).mpr
-      ⟨rfl, Or.inl hSpl⟩
+  have tokFwd : LeanSVM.Token2022.checkTokenOr2022ProgWithErr tp PErr.invalidTokenProg s = .ok () s :=
+    (Token2022Specs.checkTokenOr2022ProgWithErr_ok_iff tp PErr.invalidTokenProg s s).mpr ⟨rfl, Or.inl i8⟩
   have mintFwd : requireKeyEq qm.ownerPtr tp.keyPtr PErr.invalidTokenProg s = .ok () s :=
     (requireKeyEq_ok_iff ..).mpr ⟨of_decide_eq_true mintOwner, rfl⟩
   have vaultFwd : requireKeyEq qv.ownerPtr tp.keyPtr PErr.invalidTokenProg s = .ok () s :=
@@ -174,15 +162,12 @@ theorem handleClaimQuote_reduces_to_tail {input : Ptr} {s : SvmState} {n : UInt6
     obtain ⟨hadd, fits, room, k⟩ := pos (of_decide_eq_true a) (of_decide_eq_true b)
     rw [ite_eq_left hc]
     refine seq_add hadd (seq_mul_meta (fun h => ?_) fits room k)
-    have e := congrArg UInt64.toNat h
-    rw [u64_add_toNat_noWrap hadd] at e
+    have e := h ▸ u64_add_toNat_noWrap hadd
     have hb := UInt64.lt_iff_toNat_lt.mp (of_decide_eq_true b)
-    simp only [UInt64.toNat_zero] at hb e
     omega
   · simp only [eq_false hc, ↓reduceIte]
     subst hjp
     exact zero (fun h => hc (by simp [h.1, h.2]))
-
 /-- Success identifies the parsed epoch and requires both settlement and a live receipt. -/
 theorem handleClaimQuote_required_guards (input : Ptr) (s t : SvmState)
     (run : handleClaimQuote input s = .ok () t) :
@@ -192,12 +177,10 @@ theorem handleClaimQuote_required_guards (input : Ptr) (s t : SvmState)
       AccountView.nextCursor ep s = .ok receipt s ∧
       s.readU8 (AccountView.dataPtr ep + EpochOff.settled) = 1 ∧
       s.readU32 (AccountView.dataPtr receipt + BidOff.magic) = MAGIC_BID := by
-  unfold handleClaimQuote at run
-  unfold checkRewardCfg checkEpochAcc at run
+  unfold handleClaimQuote checkRewardCfg checkEpochAcc at run
   simp only [bind_assoc] at run
   svm_symexec run
   exact ⟨_, _, _, _, epochAcc, bidReceipt, hparse, hcursor, hcursor_1, by assumption, by assumption⟩
-
 /-- End-slot information cannot bypass the compiled handler's settlement guard. -/
 theorem handleClaimQuote_unsettled_no_post {s : SvmState}
     {accs : List SerializedAccSpec} {ixLen : UInt64}
@@ -207,14 +190,9 @@ theorem handleClaimQuote_unsettled_no_post {s : SvmState}
   rintro ⟨t, run⟩
   obtain ⟨n, cfg, ix, pid, ep, receipt, parse, cursor, _, settled, _⟩ :=
     handleClaimQuote_required_guards ACC_MEM_LO s t run
-  have parsed := valid.parseIxOnly_valid
-  rw [parsed] at parse
-  cases parse
-  have next := valid.nextCursor_at (show 0 < accs.length by omega)
-  rw [next] at cursor
-  cases cursor
+  cases valid.parseIxOnly_valid.symm.trans parse
+  cases (valid.nextCursor_at (show 0 < accs.length by omega)).symm.trans cursor
   exact unsettled settled
-
 /-- A closed receipt cannot satisfy the live-magic guard of a second successful claim. -/
 theorem handleClaimQuote_closed_no_post (input : Ptr) (s : SvmState)
     (closed : ∀ (n : UInt64) (cfg : AccountView) (ix : LeanSVM.ByteSlice) (pid : Ptr)
@@ -227,10 +205,7 @@ theorem handleClaimQuote_closed_no_post (input : Ptr) (s : SvmState)
   rintro ⟨t, run⟩
   obtain ⟨n, cfg, ix, pid, ep, receipt, parse, cursor, next, _, live⟩ :=
     handleClaimQuote_required_guards input s t run
-  have stamped := closed n cfg ix pid ep receipt parse cursor next
-  rw [stamped] at live
-  contradiction
-
+  exact absurd ((closed n cfg ix pid ep receipt parse cursor next).symm.trans live) (by decide)
 /-- Every receipt of a reachable model epoch is bounded by the epoch's total bids. -/
 theorem reach_recs_le_tot {m : TypedRewardExitLiveness.St} (h : TypedRewardExitLiveness.Reach m) :
     ∀ r ∈ m.recs, r.amt ≤ m.tot := by
@@ -252,26 +227,22 @@ theorem reach_recs_le_tot {m : TypedRewardExitLiveness.St} (h : TypedRewardExitL
       have hold := ih ⟨k, a, false⟩ (by simp [sp])
       simp only at hold ⊢
       rcases hr with hr | rfl | hr
-      · have := ih r (by simp [sp, hr])
-        omega
-      · simp only
-        omega
-      · have := ih r (by simp [sp, hr])
-        omega
+      all_goals first
+        | have := ih r (by simp [sp, hr])
+          omega
+        | simp only
+          omega
     | settle _ => exact ih
     | claim pre post k a _ _ sp =>
       intro r hr
       simp only [TypedRewardExitLiveness.St.close, List.mem_append, List.mem_cons] at hr ⊢
       rcases hr with hr | rfl | hr
-      · exact ih r (by simp [sp, hr])
-      · exact ih ⟨k, a, false⟩ (by simp [sp])
-      · exact ih r (by simp [sp, hr])
-
+      case inr.inl => exact ih ⟨k, a, false⟩ (by simp [sp])
+      all_goals exact ih r (by simp [sp, hr])
 theorem reach_receipt_le_tot {m : TypedRewardExitLiveness.St} (h : TypedRewardExitLiveness.Reach m)
     (pre post : List TypedRewardExitLiveness.Rec) (owner amount : Nat)
     (receipt : m.recs = pre ++ ⟨owner, amount, false⟩ :: post) : amount ≤ m.tot :=
   reach_recs_le_tot h ⟨owner, amount, false⟩ (by simp [receipt])
-
 /-- Reachability supplies the exact natural-number payout and both model accounting bounds.
 This is a model step, not a compiled execution certificate. -/
 theorem reward_claim_model_enabled {m : TypedRewardExitLiveness.St}
@@ -284,7 +255,6 @@ theorem reward_claim_model_enabled {m : TypedRewardExitLiveness.St}
     ∃ t, TypedRewardExitLiveness.Reach t ∧
       TypedRewardExitLiveness.Step [owner] m t ∧ t.claimed = m.claimed + payout ∧
         t.vault = m.vault - payout := by
-  have conservation := TypedRewardExitLiveness.reward_epoch_conserved reachable
   have enabled := TypedRewardExitLiveness.reward_claim_enabled reachable settled pre post owner amount receipt
   have exactPay : m.pay amount = m.pot * amount / (m.tot + m.virt) := by
     simp only [TypedRewardExitLiveness.St.pay, batchPayoutNat, show m.tot + m.virt ≠ 0 by omega,
@@ -292,16 +262,7 @@ theorem reward_claim_model_enabled {m : TypedRewardExitLiveness.St}
   rw [exactPay] at enabled
   have stp := TypedRewardExitLiveness.Step.claim m pre post owner amount (List.mem_singleton_self owner)
     settled receipt
-  exact ⟨conservation.1, enabled.1, enabled.2.1, _, reachable.step stp, stp,
-    by
-      show m.claimed + m.pay amount = _
-      rw [exactPay],
-    by
-      show m.vault - m.pay amount = _
-      rw [exactPay]⟩
-
-end Percolator.Verify.TypedRewardClaimExists
-
-open Lean Elab Command in
-#eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedRewardClaimExists."
+  exact ⟨(TypedRewardExitLiveness.reward_epoch_conserved reachable).1, enabled.1, enabled.2.1, _,
+    reachable.step stp, stp, congrArg (m.claimed + ·) exactPay, congrArg (m.vault - ·) exactPay⟩
+end Percolator.Verify.AbstractRewardClaimExists
+#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractRewardClaimExists."

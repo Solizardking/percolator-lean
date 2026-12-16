@@ -29,10 +29,10 @@ open Percolator.Verify.AbstractRewardAccountVerifiedTrace Percolator.Verify.Abst
 open Percolator.Verify.AbstractRewardAccountNativePost Percolator.Verify.AbstractRewardAccountBurnSettle
 open Percolator.Verify.AbstractRewardAccountNativeStage Percolator.Verify.AbstractRewardAccountNativeSettle
 open Percolator.Verify.TypedRewardCompiledTrace
-open Percolator.Verify.TypedRewardClaimTail
+open Percolator.Verify.AbstractRewardClaimTail
 open Percolator.Verify.TypedRewardTraceInv
-open Percolator.Verify.TypedRewardClaimExists
-open Percolator.Verify.TypedRewardSettleAndTrace
+open Percolator.Verify.AbstractRewardClaimExists
+open Percolator.Verify.AbstractRewardSettleAndTrace
 open Percolator.Verify.TypedRewardBurnPre
 open Percolator.Verify.TypedRewardBurnStage
 open Percolator.Verify.AbstractRewardDbWorld

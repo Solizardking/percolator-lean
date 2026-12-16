@@ -9,8 +9,8 @@ namespace Percolator.Verify.AbstractRewardAccountNativeStage
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open LeanSVM.CPI LeanSVM.Verify.SvmPeel LeanSVM.Verify.ConstructiveAuto LeanSVM.Verify.TxForward
 open Percolator Percolator.RewardModule
-open Percolator.Verify.TypedRewardClaimTail Percolator.Verify.TypedRewardSettleAndTrace
-open Percolator.Verify.TypedRewardClaimExists Percolator.Verify.AbstractReduceOnlySeq
+open Percolator.Verify.AbstractRewardClaimTail Percolator.Verify.AbstractRewardSettleAndTrace
+open Percolator.Verify.AbstractRewardClaimExists Percolator.Verify.AbstractReduceOnlySeq
 open Percolator.Verify.AbstractRewardAccountBurnSettle
 
 private theorem bind_assoc {α β γ : Type} (m : SolanaM α)

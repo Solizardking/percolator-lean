@@ -14,8 +14,8 @@ open LeanSVM.Verify.WitnessAuto LeanSVM.Verify.CpiInvokeAuto
 open Percolator Percolator.RewardModule
 open Percolator.Verify.AbstractRewardAccountDb Percolator.Verify.AbstractRewardAccountReadback
 open Percolator.Verify.AbstractRewardAccountTrace Percolator.Verify.AbstractRewardAccountComplete
-open Percolator.Verify.TypedRewardSinkPre Percolator.Verify.AbstractCpiWitnessKit
-open Percolator.Verify.TypedRewardSettleAndTrace (GeoS)
+open Percolator.Verify.AbstractRewardSinkPre Percolator.Verify.AbstractCpiWitnessKit
+open Percolator.Verify.AbstractRewardSettleAndTrace (GeoS)
 
 def wk (n : UInt64) : Pubkey := ⟨n, 0, 0, 0⟩
 def wProg : Pubkey := wk 10

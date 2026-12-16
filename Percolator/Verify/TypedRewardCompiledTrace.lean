@@ -12,12 +12,12 @@ namespace Percolator.Verify.TypedRewardCompiledTrace
 
 open LeanSVM LeanSVM.Input LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open LeanSVM.Verify.ConstructiveAuto LeanSVM.Verify.TxForward LeanSVM.Verify.SvmPeel
-open Percolator.Verify.TypedRewardClaimExists
+open Percolator.Verify.AbstractRewardClaimExists
 open Percolator Percolator.RewardModule
 open Percolator.Verify.TypedRewardModuleSpecs
 open Percolator.Verify.TypedRewardTraceInv
-open Percolator.Verify.TypedRewardSettleAndTrace
-open Percolator.Verify.TypedRewardClaimTail
+open Percolator.Verify.AbstractRewardSettleAndTrace
+open Percolator.Verify.AbstractRewardClaimTail
 
 /-- The actual handler selected by the compiled five-opcode dispatcher. -/
 def compiledHandler (op : UInt8) (input : Ptr) : SolanaM Unit :=

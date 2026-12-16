@@ -11,7 +11,7 @@ open LeanSVM.Verify.WireAuto.CpiBufAuto LeanSVM.Verify.MathSpecs LeanSVM.Verify.
 open Percolator Percolator.Core Percolator.RewardModule
 open Percolator.Verify.TypedRewardTraceInv
 open Percolator.Verify.TypedRewardFullTrace
-open Percolator.Verify.TypedRewardSettleAndTrace
+open Percolator.Verify.AbstractRewardSettleAndTrace
 open Percolator.Verify.AbstractRewardOpenDefs
 open Percolator.Verify.AbstractRewardOpenWitnessCpi
 

@@ -23,13 +23,13 @@ open Percolator.Verify.AbstractRewardAccountTrace Percolator.Verify.AbstractRewa
 open Percolator.Verify.AbstractRewardAccountCpiInputs Percolator.Verify.AbstractRewardAccountBurnSettle
 open Percolator.Verify.AbstractRewardAccountNativePost Percolator.Verify.AbstractRewardAccountNativeSettle
 open Percolator.Verify.AbstractRewardAccountVerifiedTrace Percolator.Verify.AbstractRewardAccountLiveness
-open Percolator.Verify.TypedRewardCompiledTrace Percolator.Verify.TypedRewardClaimTail
-open Percolator.Verify.TypedRewardTraceInv Percolator.Verify.TypedRewardClaimExists
-open Percolator.Verify.TypedRewardSettleAndTrace Percolator.Verify.TypedRewardBurnPre
+open Percolator.Verify.TypedRewardCompiledTrace Percolator.Verify.AbstractRewardClaimTail
+open Percolator.Verify.TypedRewardTraceInv Percolator.Verify.AbstractRewardClaimExists
+open Percolator.Verify.AbstractRewardSettleAndTrace Percolator.Verify.TypedRewardBurnPre
 open Percolator.Verify.TypedRewardBurnStage Percolator.Verify.AbstractRewardDbLocal
 open Percolator.Verify.AbstractRewardDbOp1 Percolator.Verify.AbstractRewardDbOp2
 open Percolator.Verify.AbstractRewardDbOp3 Percolator.Verify.AbstractRewardDbOp4
-open Percolator.Verify.TypedRewardSinkPre Percolator.Verify.AbstractResolveRewardSinkStage
+open Percolator.Verify.AbstractRewardSinkPre Percolator.Verify.AbstractResolveRewardSinkStage
 
 theorem completeRewardDbStep_preserves_inv {authPda : Pubkey}
     {L L' : RewardDbLayout} {c d : AccountDb}

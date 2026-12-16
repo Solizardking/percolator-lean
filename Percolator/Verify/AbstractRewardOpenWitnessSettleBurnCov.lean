@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedRewardBurnStage
-import Percolator.Verify.TypedRewardSinkCover
+import Percolator.Verify.AbstractRewardSinkCover
 import Percolator.Verify.AbstractRewardOpenWitnessPost5
 
 /-!
@@ -19,13 +19,13 @@ open Percolator.Verify.AbstractRewardAccountVerifiedTrace Percolator.Verify.Abst
 open Percolator.Verify.TypedRewardTraceInv
 open Percolator.Verify.AbstractRewardAccountNativePost Percolator.Verify.AbstractRewardAccountBurnSettle
 open Percolator.Verify.AbstractRewardAccountNativeStage Percolator.Verify.AbstractRewardAccountNativeSettle
-open Percolator.Verify.TypedRewardClaimExists
-open Percolator.Verify.TypedRewardClaimTail Percolator.Verify.TypedRewardSettleAndTrace
+open Percolator.Verify.AbstractRewardClaimExists
+open Percolator.Verify.AbstractRewardClaimTail Percolator.Verify.AbstractRewardSettleAndTrace
 open Percolator.Verify.AbstractRewardAccountCpiInputs (settlementBurnMem)
 open Percolator.Verify.TypedRewardBurnPre Percolator.Verify.TypedRewardBurnFields
 open Percolator.Verify.TypedRewardBurnWire Percolator.Verify.TypedRewardBurnLens
 open Percolator.Verify.TypedRewardBurnStage
-open Percolator.Verify.TypedRewardSinkCover (cpiMetaAllowsWrite_of_calleeWritable)
+open Percolator.Verify.AbstractRewardSinkCover (cpiMetaAllowsWrite_of_calleeWritable)
 open Percolator.Verify.AbstractRewardOpenWitnessData Percolator.Verify.AbstractRewardOpenWitnessFixture
 open Percolator.Verify.AbstractRewardOpenWitnessPost3 Percolator.Verify.AbstractRewardOpenWitnessPost3B
 open Percolator.Verify.AbstractRewardOpenWitnessSettleTx Percolator.Verify.AbstractRewardOpenWitnessSettlePre

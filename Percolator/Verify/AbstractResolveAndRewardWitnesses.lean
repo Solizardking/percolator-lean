@@ -201,7 +201,7 @@ open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.WitnessAuto Percolator 
 open Percolator.Verify.AbstractRewardAccountTrace Percolator.Verify.AbstractRewardAccountComplete
 open Percolator.Verify.AbstractRewardAccountVerifiedTrace Percolator.Verify.TypedRewardTraceInv
 open Percolator.Verify.AbstractRewardAccountLiveness Percolator.Verify.AbstractRewardAccountNativePost
-open Percolator.Verify.AbstractRewardAccountBurnSettle Percolator.Verify.TypedRewardSettleAndTrace
+open Percolator.Verify.AbstractRewardAccountBurnSettle Percolator.Verify.AbstractRewardSettleAndTrace
 open Percolator.Verify.AbstractResolveRewardReachable Percolator.Verify.AbstractResolveRewardSinkFixture
 open Percolator.Verify.AbstractCpiWitnessKit
 

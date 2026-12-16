@@ -7,7 +7,7 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractRewardDbOp3Cpi
 open LeanSVM Input Verify MathSpecs CPI DoStep TxForward SvmPeel Percolator RewardModule
 open AbstractRewardAccountDb AbstractRewardAccountReadback AbstractRewardAccountTrace AbstractRewardAccountComplete
-open TypedRewardSettleAndTrace AbstractRewardDbWorld AbstractRewardDbLocal AbstractRewardDbSlots
+open AbstractRewardSettleAndTrace AbstractRewardDbWorld AbstractRewardDbLocal AbstractRewardDbSlots
 open AbstractRewardDbCpiInv AbstractRewardDbBurnInv AbstractRewardDbOp2Tail AbstractRewardDbOp3Tail
 structure Op3Mid (L : RewardDbLayout) (c : AccountDb) (t : RewardDbTxn)
     (e : Pubkey) (u z1 : SvmState) (qp : UInt64) : Prop where

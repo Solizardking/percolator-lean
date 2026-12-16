@@ -9,8 +9,8 @@ namespace Percolator.Verify.AbstractRewardAccountBurnSettle
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open LeanSVM.CPI LeanSVM.Verify.SvmPeel LeanSVM.Verify.ConstructiveAuto LeanSVM.Verify.TxForward
 open Percolator Percolator.RewardModule
-open Percolator.Verify.TypedRewardClaimTail Percolator.Verify.TypedRewardSettleAndTrace
-open Percolator.Verify.TypedRewardClaimExists
+open Percolator.Verify.AbstractRewardClaimTail Percolator.Verify.AbstractRewardSettleAndTrace
+open Percolator.Verify.AbstractRewardClaimExists
 open Percolator.Verify.AbstractRewardAccountCpiInputs Percolator.Verify.AbstractRewardAccountNativePost
 
 /-- Arguments prepared by the compiled signed CPI marshalling prefix. -/

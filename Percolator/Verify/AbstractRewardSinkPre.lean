@@ -1,26 +1,14 @@
 import Percolator.Verify.TypedRewardBurnPre
-
 /-!
 Prerequisites, staging postcondition, and memory transport helpers for constructive native wSOL
 sink settlement (`burnMode ≠ 0`) without any assumed `NativeSyscallStage` or escrow-backing premise.
 -/
-namespace Percolator.Verify.TypedRewardSinkPre
-
-open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs
+namespace Percolator.Verify.AbstractRewardSinkPre
+open LeanSVM LeanSVM.Verify
 open LeanSVM.Verify.CpiInvokeAuto Percolator.RewardModule
 open Percolator.Verify.AbstractRewardAccountDb Percolator.Verify.AbstractRewardAccountReadback
-open Percolator.Verify.AbstractRewardAccountTrace
-open Percolator.Verify.AbstractRewardAccountComplete
-open Percolator.Verify.AbstractRewardAccountOpStart Percolator.Verify.AbstractRewardAccountOpBid
-open Percolator.Verify.AbstractRewardAccountOpSettle Percolator.Verify.AbstractRewardAccountOpClaim
-open Percolator.Verify.AbstractRewardAccountVerifiedTrace Percolator.Verify.AbstractRewardAccountLiveness
-open Percolator.Verify.TypedRewardTraceInv
-open Percolator.Verify.AbstractRewardAccountNativePost Percolator.Verify.AbstractRewardAccountBurnSettle
-open Percolator.Verify.AbstractRewardAccountNativeStage Percolator.Verify.AbstractRewardAccountNativeSettle
-open Percolator.Verify.TypedRewardClaimExists
-open Percolator.Verify.TypedRewardSettleAndTrace
+open Percolator.Verify.AbstractRewardSettleAndTrace
 open Percolator.Verify.TypedRewardBurnPre
-
 /-- Pre-execution account, readback, and native wSOL sink prerequisites on the serialized
 transaction. Contains zero escrow-backing or `totalBids`-dependent premises: `debit`, `credit`,
 `nativeDebit`, and `nativeCredit` are all derived from `CompleteRewardDbInv`. -/
@@ -74,16 +62,12 @@ structure SinkPre (a e : Pubkey) (L : RewardDbLayout) (c : AccountDb) (t : Rewar
   auSizeLe : (t.serialize L c).readU64 (au + 80) ≤ MAX_ACCOUNT_DATA_LEN
   privs : ∀ x ∈ [v L.targetEscrowKey, y],
     ∃ b, (t.serialize L c).callerSlotPrivileges (x + 72) = some (b, true)
-
 abbrev sinkSbuf (z : SvmState) : Ptr := z.stackSp - 104
-
 abbrev sinkBuf (z : SvmState) : Ptr := z.stackSp - 448
-
 abbrev sinkLayout (z : SvmState) (esc m y au : AccountView) : CpiBufLayout :=
   metasFirstLayout (sinkBuf z)
     [(esc, 1, 0), (m, 0, 0), (y, 1, 0), (au, 0, 1)] [esc, m, y, au]
     (sinkSbuf z + 88) 1
-
 /-- Marshalled stack buffers and metadata preserved by `settleNativeStage`. -/
 structure SinkStagePost (z w : SvmState) (cfg esc m p y au : AccountView)
     (amt : UInt64) (dec bump : UInt8) : Prop where
@@ -95,15 +79,12 @@ structure SinkStagePost (z w : SvmState) (cfg esc m p y au : AccountView)
   bytes : BytesReady w (sinkBuf z + 328) ([12] ++ u64ToLeBytes amt)
   decByte : w.mem (sinkBuf z + 328 + 9) = dec
   pdaBuf : SplTokenSpecs.Pda3BufAt w (sinkSbuf z + 32) TAG_REW_AUTH cfg.keyPtr bump
-
 theorem sinkAccMem {L : RewardDbLayout} {c : AccountDb} {t : RewardDbTxn}
     {cfg esc m p y au : AccountView} {z u : SvmState} {amt : UInt64} {dec bump : UInt8}
     (hz : BurnZone L c t z) (hw : SinkStagePost z u cfg esc m p y au amt dec bump)
     (x : Ptr) (hx : STACK_MEM_HI.toNat ≤ x.toNat) :
-    u.mem x = (t.serialize L c).mem x := by
-  have hbig : z.stackSp.toNat ≤ x.toNat := Nat.le_trans hz.room.2 hx
-  exact (hw.frame.outside x (Or.inr hbig)).trans (hz.accMem x hx)
-
+    u.mem x = (t.serialize L c).mem x :=
+  (hw.frame.outside x (Or.inr (Nat.le_trans hz.room.2 hx))).trans (hz.accMem x hx)
 theorem sinkInfosEq {cfg esc m p y au : AccountView} {z u : SvmState}
     {amt : UInt64} {dec bump : UInt8}
     (hw : SinkStagePost z u cfg esc m p y au amt dec bump) :
@@ -115,13 +96,11 @@ theorem sinkInfosEq {cfg esc m p y au : AccountView} {z u : SvmState}
   have h := hw.spec.infos
   simp only [sinkLayout, metasFirstLayout, CpiBufLayout.call, expectedCpiInfosList] at h ⊢
   exact h
-
 theorem sinkScratchBudget {L : RewardDbLayout} {c : AccountDb} {t : RewardDbTxn}
     {z : SvmState} (hz : BurnZone L c t z) :
     CpiScratchBudget z 448 (sinkBuf z) :=
   ⟨hz.room.mono (by decide),
    UInt64.lt_iff_toNat_lt.mpr (Nat.lt_of_lt_of_le (by decide) hz.room.1), rfl⟩
-
 theorem sinkOpcodeAmtDec {cfg esc m p y au : AccountView} {z u : SvmState}
     {amt : UInt64} {dec bump : UInt8}
     (hw : SinkStagePost z u cfg esc m p y au amt dec bump) :
@@ -129,67 +108,41 @@ theorem sinkOpcodeAmtDec {cfg esc m p y au : AccountView} {z u : SvmState}
     10 ≤ I.dataLen ∧ u.mem I.dataPtr = 12 ∧
       memReadU64 u.mem (I.dataPtr + 1) = amt ∧ u.mem (I.dataPtr + 9) = dec := by
   intro I
-  have hd : I.dataPtr = sinkBuf z + 328 := hw.spec.dataPtr
-  have hl : I.dataLen = 10 := hw.spec.dataLen
   have hlen8 : (u64ToLeBytes amt).length = 8 := by simp [u64ToLeBytes]
   have h9 : memReadBytes u.mem (sinkBuf z + 328) 9 = [12] ++ u64ToLeBytes amt := by
     have h := hw.bytes.2
     rw [List.length_append, hlen8] at h
     exact h
   have h1 : u.mem (sinkBuf z + 328) = 12 := by
-    have h := congrArg List.head? h9
-    simp [memReadBytes] at h
-    exact h
+    simpa [memReadBytes] using congrArg List.head? h9
   have h8 : memReadBytes u.mem (sinkBuf z + 328 + 1) 8 = u64ToLeBytes amt := by
-    have h := h9
-    rw [show (9 : Nat) = 1 + 8 from rfl, memReadBytes] at h
-    have hh := congrArg List.tail h
-    simp [memReadBytes] at hh
-    exact hh
+    rw [show (9 : Nat) = 1 + 8 from rfl, memReadBytes] at h9
+    simpa [memReadBytes] using congrArg List.tail h9
   have ha : u.readU64 (sinkBuf z + 328 + 1) = amt :=
     u64ToLeBytes_injective
       ((memReadBytes_8_eq_u64ToLeBytes u.mem (sinkBuf z + 328 + 1)).symm.trans h8)
-  refine ⟨?_, ?_, ?_, ?_⟩
-  · rw [hl]
-    exact Nat.le_refl 10
-  · rw [hd]
-    exact h1
-  · rw [hd]
-    exact ha
-  · rw [hd]
-    exact hw.decByte
-
+  have hd : I.dataPtr = sinkBuf z + 328 := hw.spec.dataPtr
+  have hl : I.dataLen = 10 := hw.spec.dataLen
+  exact ⟨Nat.le_of_eq (congrArg UInt64.toNat hl).symm, hd ▸ h1, hd ▸ ha, hd ▸ hw.decByte⟩
 theorem sinkReadU32_acc {L : RewardDbLayout} {c : AccountDb} {t : RewardDbTxn}
     {cfg esc m p y au : AccountView} {z u : SvmState} {amt : UInt64} {dec bump : UInt8}
     (hz : BurnZone L c t z) (hw : SinkStagePost z u cfg esc m p y au amt dec bump)
     (q : Ptr) (hq : STACK_MEM_HI.toNat ≤ q.toNat) (hnw : q.toNat + 4 ≤ 2 ^ 64) :
     memReadU32 u.mem q = (t.serialize L c).readU32 q := by
   rw [memReadU32_eq_readU32]
-  refine readU32_eq_of_mem_agree hnw ?_
-  intro x hx
-  exact sinkAccMem hz hw x (Nat.le_trans hq hx.1)
-
+  exact readU32_eq_of_mem_agree hnw fun x hx => sinkAccMem hz hw x (Nat.le_trans hq hx.1)
 theorem sinkReadPubkey_acc {L : RewardDbLayout} {c : AccountDb} {t : RewardDbTxn}
     {cfg esc m p y au : AccountView} {z u : SvmState} {amt : UInt64} {dec bump : UInt8}
     (hz : BurnZone L c t z) (hw : SinkStagePost z u cfg esc m p y au amt dec bump)
     (q : Ptr) (hq : STACK_MEM_HI.toNat ≤ q.toNat) (hnw : q.toNat + 32 ≤ 2 ^ 64) :
-    readPubkey u q = readPubkey (t.serialize L c) q := by
-  refine readPubkey_eq_of_mem_agree hnw ?_
-  intro x hx
-  exact sinkAccMem hz hw x (Nat.le_trans hq hx.1)
-
+    readPubkey u q = readPubkey (t.serialize L c) q :=
+  readPubkey_eq_of_mem_agree hnw fun x hx => sinkAccMem hz hw x (Nat.le_trans hq hx.1)
 theorem sinkReadU64_acc {L : RewardDbLayout} {c : AccountDb} {t : RewardDbTxn}
     {cfg esc m p y au : AccountView} {z u : SvmState} {amt : UInt64} {dec bump : UInt8}
     (hz : BurnZone L c t z) (hw : SinkStagePost z u cfg esc m p y au amt dec bump)
     (q : Ptr) (hq : STACK_MEM_HI.toNat ≤ q.toNat) (hnw : q.toNat + 8 ≤ 2 ^ 64) :
     memReadU64 u.mem q = (t.serialize L c).readU64 q := by
   rw [memReadU64_eq_readU64]
-  refine readU64_eq_of_mem_agree hnw ?_
-  intro x hx
-  exact sinkAccMem hz hw x (Nat.le_trans hq hx.1)
-
-end Percolator.Verify.TypedRewardSinkPre
-
-#print axioms Percolator.Verify.TypedRewardSinkPre.sinkOpcodeAmtDec
-#print axioms Percolator.Verify.TypedRewardSinkPre.sinkAccMem
-#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedRewardSinkPre."
+  exact readU64_eq_of_mem_agree hnw fun x hx => sinkAccMem hz hw x (Nat.le_trans hq hx.1)
+end Percolator.Verify.AbstractRewardSinkPre
+#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractRewardSinkPre."

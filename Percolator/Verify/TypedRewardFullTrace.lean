@@ -1066,8 +1066,8 @@ theorem compiled_bid_discharge {s t : SvmState} {l : Layout}
   · exact frame _ (inputs.stores.flag.disjoint _ ⟨Nat.le_refl _, by omega⟩)
 
 
-open Percolator.Verify.TypedRewardSettleAndTrace Percolator.Verify.TypedRewardClaimExists
-open Percolator.Verify.TypedRewardClaimTail
+open Percolator.Verify.AbstractRewardSettleAndTrace Percolator.Verify.AbstractRewardClaimExists
+open Percolator.Verify.AbstractRewardClaimTail
 
 /-- All five compiled reward opcodes, transaction rollback, slot ticks, and unsolicited SPL donations.
 Successful opcode constructors require runtime and address prerequisites, without accounting effects. -/

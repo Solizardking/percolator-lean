@@ -18,8 +18,8 @@ open Percolator.Verify.AbstractRewardAccountVerifiedTrace Percolator.Verify.Abst
 open Percolator.Verify.TypedRewardTraceInv
 open Percolator.Verify.AbstractRewardAccountNativePost Percolator.Verify.AbstractRewardAccountBurnSettle
 open Percolator.Verify.AbstractRewardAccountNativeStage Percolator.Verify.AbstractRewardAccountNativeSettle
-open Percolator.Verify.TypedRewardClaimExists
-open Percolator.Verify.TypedRewardClaimTail Percolator.Verify.TypedRewardSettleAndTrace
+open Percolator.Verify.AbstractRewardClaimExists
+open Percolator.Verify.AbstractRewardClaimTail Percolator.Verify.AbstractRewardSettleAndTrace
 open Percolator.Verify.AbstractRewardAccountCpiInputs (settlementBurnMem settlementCpiPost)
 open Percolator.Verify.TypedRewardBurnPre Percolator.Verify.TypedRewardBurnFields
 open Percolator.Verify.TypedRewardBurnWire Percolator.Verify.TypedRewardBurnLens

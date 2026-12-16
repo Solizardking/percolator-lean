@@ -4,7 +4,7 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractRewardDbOp3Tail
 open LeanSVM Input Verify MathSpecs CPI DoStep TxForward SvmPeel SlotFrameAuto Percolator RewardModule
 open AbstractRewardAccountDb AbstractRewardAccountReadback AbstractRewardAccountTrace AbstractRewardAccountComplete
-open TypedRewardCompiledTrace TypedRewardSettleAndTrace AbstractRewardDbWorld AbstractRewardDbLocal
+open TypedRewardCompiledTrace AbstractRewardSettleAndTrace AbstractRewardDbWorld AbstractRewardDbLocal
 open AbstractRewardDbSlots
 theorem nextReserveRateU64_acc_eq {prevRate Q B Bv v : UInt64} {s t : SvmState}
     (hSpLo : 8 ≤ s.stackSp.toNat) (hSpHi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)

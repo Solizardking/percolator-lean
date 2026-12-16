@@ -8,7 +8,7 @@ namespace Percolator.Verify.AbstractRewardAccountTrace
 
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator Percolator.RewardModule
-open Percolator.Verify.TypedRewardCompiledTrace Percolator.Verify.TypedRewardClaimTail
+open Percolator.Verify.TypedRewardCompiledTrace Percolator.Verify.AbstractRewardClaimTail
 open Percolator.Verify.TypedRewardTraceInv
 open Percolator.Verify.AbstractRewardAccountDb Percolator.Verify.AbstractRewardAccountReadback
 
@@ -168,7 +168,7 @@ theorem RewardDbTrace.append {L₀ L₁ L₂ : RewardDbLayout} {c d e : AccountD
 
 /-- The current sink certificate is inconsistent with a native SPL source account. -/
 theorem sinkIn_excludes_native {s : SvmState} {cfg esc tm tp au sink : AccountView} {tot : UInt64}
-    (input : Percolator.Verify.TypedRewardSettleAndTrace.SinkIn s cfg esc tm tp au sink tot)
+    (input : Percolator.Verify.AbstractRewardSettleAndTrace.SinkIn s cfg esc tm tp au sink tot)
     (native : s.readU32 (esc.dataPtr + 109) ≠ 0) : False :=
   native input.spl.sourceNonNative
 

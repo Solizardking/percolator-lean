@@ -8,7 +8,7 @@ namespace Percolator.Verify.AbstractRewardAccountNativePost
 
 open LeanSVM LeanSVM.Input LeanSVM.Verify
 open Percolator Percolator.RewardModule
-open Percolator.Verify.TypedRewardClaimTail Percolator.Verify.TypedRewardSettleAndTrace
+open Percolator.Verify.AbstractRewardClaimTail Percolator.Verify.AbstractRewardSettleAndTrace
 open Percolator.Verify.AbstractRewardAccountCpiInputs
 
 /-- Settlement data and stack writes, plus the two native lamport words. -/

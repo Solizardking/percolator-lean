@@ -10,9 +10,9 @@ namespace Percolator.Verify.AbstractRewardAccountLiveness
 
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator Percolator.RewardModule
-open Percolator.Verify.TypedRewardCompiledTrace Percolator.Verify.TypedRewardClaimTail
-open Percolator.Verify.TypedRewardSettleAndTrace Percolator.Verify.TypedRewardTraceInv
-open Percolator.Verify.TypedRewardClaimExists
+open Percolator.Verify.TypedRewardCompiledTrace Percolator.Verify.AbstractRewardClaimTail
+open Percolator.Verify.AbstractRewardSettleAndTrace Percolator.Verify.TypedRewardTraceInv
+open Percolator.Verify.AbstractRewardClaimExists
 open Percolator.Verify.AbstractRewardAccountDb Percolator.Verify.AbstractRewardAccountReadback
 open Percolator.Verify.AbstractRewardAccountComplete Percolator.Verify.AbstractRewardAccountNativePost
 open Percolator.Verify.AbstractRewardAccountBurnSettle Percolator.Verify.AbstractRewardAccountNativeSettle

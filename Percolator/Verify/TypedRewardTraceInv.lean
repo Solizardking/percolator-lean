@@ -1,6 +1,6 @@
 import Percolator.Verify.TypedRewardModuleSpecs
-import Percolator.Verify.TypedRewardSettleAndTrace
-import Percolator.Verify.TypedRewardClaimTail
+import Percolator.Verify.AbstractRewardSettleAndTraceF
+import Percolator.Verify.AbstractRewardClaimTailE
 
 /-!
 Receipt-sum accounting with the runtime payout and the final-receipt dust convention.
@@ -18,9 +18,9 @@ open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open LeanSVM.Verify.DispatchFrameTactic LeanSVM.Verify.StructFrameAuto
 open Percolator Percolator.RewardModule
 open Percolator.Verify.AbstractReduceOnlySeq
-open Percolator.Verify.TypedRewardClaimExists
-open Percolator.Verify.TypedRewardClaimTail
-open Percolator.Verify.TypedRewardSettleAndTrace
+open Percolator.Verify.AbstractRewardClaimExists
+open Percolator.Verify.AbstractRewardClaimTail
+open Percolator.Verify.AbstractRewardSettleAndTrace
 
 /-- The two-receipt floor inequality, including the zero-denominator convention. -/
 theorem floor_superadditive (Q a b D : Nat) :

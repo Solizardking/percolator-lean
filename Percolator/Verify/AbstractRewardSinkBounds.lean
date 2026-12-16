@@ -1,30 +1,33 @@
-import Percolator.Verify.TypedRewardSinkFields
-
+import Percolator.Verify.AbstractRewardSinkFields
 /-!
 Invariant-derived token and lamport bounds (`debit`, `credit`, `nativeDebit`, `nativeCredit`),
 initialization/decimal checks, and settlement footprint separation for native wSOL sink CPI.
 -/
-namespace Percolator.Verify.TypedRewardSinkBounds
-
-open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs
-open LeanSVM.Verify.CpiInvokeAuto Percolator.RewardModule
+namespace Percolator.Verify.AbstractRewardSinkBounds
+open LeanSVM LeanSVM.Verify
+open Percolator.RewardModule
 open Percolator.Verify.AbstractRewardAccountDb Percolator.Verify.AbstractRewardAccountReadback
-open Percolator.Verify.AbstractRewardAccountTrace
 open Percolator.Verify.AbstractRewardAccountComplete
-open Percolator.Verify.AbstractRewardAccountOpStart Percolator.Verify.AbstractRewardAccountOpBid
-open Percolator.Verify.AbstractRewardAccountOpSettle Percolator.Verify.AbstractRewardAccountOpClaim
-open Percolator.Verify.AbstractRewardAccountVerifiedTrace Percolator.Verify.AbstractRewardAccountLiveness
 open Percolator.Verify.TypedRewardTraceInv
-open Percolator.Verify.AbstractRewardAccountNativePost Percolator.Verify.AbstractRewardAccountBurnSettle
-open Percolator.Verify.AbstractRewardAccountNativeStage Percolator.Verify.AbstractRewardAccountNativeSettle
+open Percolator.Verify.AbstractRewardAccountNativeSettle
 open Percolator.Verify.AbstractRewardAccountCpiInputs (sinkTokenMem)
-open Percolator.Verify.TypedRewardClaimExists
-open Percolator.Verify.TypedRewardClaimTail
-open Percolator.Verify.TypedRewardSettleAndTrace
+open Percolator.Verify.AbstractRewardClaimTail
+open Percolator.Verify.AbstractRewardSettleAndTrace
 open Percolator.Verify.TypedRewardBurnPre
-open Percolator.Verify.TypedRewardSinkPre
-open Percolator.Verify.TypedRewardSinkFields
-
+open Percolator.Verify.AbstractRewardSinkPre
+open Percolator.Verify.AbstractRewardSinkFields
+private theorem escBacked {a e : Pubkey} {L : RewardDbLayout} {c : AccountDb} {t : RewardDbTxn}
+    {v : Pubkey → AccountView} {au m p y : AccountView}
+    (inv : CompleteRewardDbInv a L c) (pre : SinkPre a e L c t v au m p y) :
+    ((t.serialize L c).readU64 ((v e).dataPtr + EpochOff.totalBids)).toNat ≤
+      ((t.serialize L c).readU64 ((v L.targetEscrowKey).dataPtr + 64)).toNat := by
+  have htot : ((t.serialize L c).readU64 ((v e).dataPtr + EpochOff.totalBids)).toNat =
+      (dbWord c e EpochOff.totalBids).toNat :=
+    congrArg Epoch.totalBids (pre.reads.activeData e pre.active)
+  have htarget : (t.serialize L c).readU64 ((v L.targetEscrowKey).dataPtr + 64) =
+      dbWord c L.targetEscrowKey SPL_TOKEN_AMOUNT_OFF := pre.reads.target
+  rw [htot, htarget]
+  exact inv.accounting.targetBacking e pre.active
 theorem sink_esc_debit {a e : Pubkey} {L : RewardDbLayout} {c : AccountDb} {t : RewardDbTxn}
     {v : Pubkey → AccountView} {au m p y : AccountView} {z u : SvmState}
     (inv : CompleteRewardDbInv a L c) (pre : SinkPre a e L c t v au m p y)
@@ -39,14 +42,8 @@ theorem sink_esc_debit {a e : Pubkey} {L : RewardDbLayout} {c : AccountDb} {t : 
   have hs := accDataSpan (acc := v L.targetEscrowKey) (off := 64) (w := 8)
     (by omega) (by svm_frame_arith)
   change _ ≤ (memReadU64 u.mem ((v L.targetEscrowKey).dataPtr + 64)).toNat
-  have htot : ((t.serialize L c).readU64 ((v e).dataPtr + EpochOff.totalBids)).toNat =
-      (dbWord c e EpochOff.totalBids).toNat :=
-    congrArg Epoch.totalBids (pre.reads.activeData e pre.active)
-  have htarget : (t.serialize L c).readU64 ((v L.targetEscrowKey).dataPtr + 64) =
-      dbWord c L.targetEscrowKey SPL_TOKEN_AMOUNT_OFF := pre.reads.target
-  rw [sinkReadU64_acc hz hw _ hs.1 hs.2, htot, htarget]
-  exact inv.accounting.targetBacking e pre.active
-
+  rw [sinkReadU64_acc hz hw _ hs.1 hs.2]
+  exact escBacked inv pre
 theorem sink_dst_credit {a e : Pubkey} {L : RewardDbLayout} {c : AccountDb} {t : RewardDbTxn}
     {v : Pubkey → AccountView} {au m p y : AccountView} {z u : SvmState}
     (inv : CompleteRewardDbInv a L c) (pre : SinkPre a e L c t v au m p y)
@@ -64,24 +61,16 @@ theorem sink_dst_credit {a e : Pubkey} {L : RewardDbLayout} {c : AccountDb} {t :
   dsimp only
   have gw := sink_words (z := z) pre
   rw [memReadU64_writeU64_disjoint _ _ _ _ gw.sourceAmount gw.sinkAmount gw.amounts]
-  have hdeb := sink_esc_debit inv pre hz hw
+  have hdeb := escBacked inv pre
   obtain ⟨o0, o1, o2, o3, o4, o5, hi, nw⟩ := pre.geo
-  have hsE := accDataSpan (acc := v L.targetEscrowKey) (off := 64) (w := 8)
-    (by omega) (by svm_frame_arith)
-  have hsY := accDataSpan (acc := y) (off := 64) (w := 8) (by omega) (by
-    have := pre.sinkNW
-    svm_frame_arith)
-  have hE : memReadU64 u.mem ((sinkF0 z (v L.targetEscrowKey)).dataPtr + 64) =
-      (t.serialize L c).readU64 ((v L.targetEscrowKey).dataPtr + 64) :=
-    sinkReadU64_acc hz hw _ hsE.1 hsE.2
+  have hYnw := pre.sinkNW
+  have hsY := accDataSpan (acc := y) (off := 64) (w := 8) (by omega) (by svm_frame_arith)
   have hY : memReadU64 u.mem ((sinkD0 z y).dataPtr + 64) =
       (t.serialize L c).readU64 (y.dataPtr + 64) :=
     sinkReadU64_acc hz hw _ hsY.1 hsY.2
-  rw [hE] at hdeb
   rw [hY]
   have hroom := pre.sinkBalHeadroom
   omega
-
 theorem sink_native_debit {a e : Pubkey} {L : RewardDbLayout} {c : AccountDb} {t : RewardDbTxn}
     {v : Pubkey → AccountView} {au m p y : AccountView} {z u : SvmState}
     (inv : CompleteRewardDbInv a L c) (pre : SinkPre a e L c t v au m p y)
@@ -99,22 +88,14 @@ theorem sink_native_debit {a e : Pubkey} {L : RewardDbLayout} {c : AccountDb} {t
   unfold sinkTokenMem
   rw [memReadU64_writeU64_disjoint _ _ _ _ gw.sinkAmount gw.sourceLamports gw.sinkSource,
     memReadU64_writeU64_disjoint _ _ _ _ gw.sourceAmount gw.sourceLamports gw.sourceSource]
-  have hdeb := sink_esc_debit inv pre hz hw
   obtain ⟨o0, o1, o2, o3, o4, o5, hi, nw⟩ := pre.geo
-  have hsE := accDataSpan (acc := v L.targetEscrowKey) (off := 64) (w := 8)
-    (by omega) (by svm_frame_arith)
   have hsL := accSpanOfBounds (acc := v L.targetEscrowKey) (off := 72) (w := 8)
     (by omega) (by svm_frame_arith)
-  have hE : memReadU64 u.mem ((sinkF0 z (v L.targetEscrowKey)).dataPtr + 64) =
-      (t.serialize L c).readU64 ((v L.targetEscrowKey).dataPtr + 64) :=
-    sinkReadU64_acc hz hw _ hsE.1 hsE.2
   have hL : memReadU64 u.mem (sinkF0 z (v L.targetEscrowKey)).lamportsPtr =
       (t.serialize L c).readU64 (v L.targetEscrowKey + 72) :=
     sinkReadU64_acc hz hw _ hsL.1 hsL.2
-  rw [hE] at hdeb
   rw [hL]
-  exact Nat.le_trans hdeb pre.escNativeLamports
-
+  exact Nat.le_trans (escBacked inv pre) pre.escNativeLamports
 theorem sink_native_credit {a e : Pubkey} {L : RewardDbLayout} {c : AccountDb} {t : RewardDbTxn}
     {v : Pubkey → AccountView} {au m p y : AccountView} {z u : SvmState}
     (inv : CompleteRewardDbInv a L c) (pre : SinkPre a e L c t v au m p y)
@@ -132,24 +113,15 @@ theorem sink_native_credit {a e : Pubkey} {L : RewardDbLayout} {c : AccountDb} {
   unfold sinkTokenMem
   rw [memReadU64_writeU64_disjoint _ _ _ _ gw.sinkAmount gw.sinkLamports gw.sinkSink,
     memReadU64_writeU64_disjoint _ _ _ _ gw.sourceAmount gw.sinkLamports gw.sourceSink]
-  have hdeb := sink_esc_debit inv pre hz hw
+  have hdeb := escBacked inv pre
   obtain ⟨o0, o1, o2, o3, o4, o5, hi, nw⟩ := pre.geo
-  have hsE := accDataSpan (acc := v L.targetEscrowKey) (off := 64) (w := 8)
-    (by omega) (by svm_frame_arith)
-  have hsYL := accSpanOfBounds (acc := y) (off := 72) (w := 8) (by omega) (by
-    have := pre.sinkNW
-    svm_frame_arith)
-  have hE : memReadU64 u.mem ((sinkF0 z (v L.targetEscrowKey)).dataPtr + 64) =
-      (t.serialize L c).readU64 ((v L.targetEscrowKey).dataPtr + 64) :=
-    sinkReadU64_acc hz hw _ hsE.1 hsE.2
+  have hsYL := accSpanOfBounds (acc := y) (off := 72) (w := 8) (by omega) (by svm_frame_arith)
   have hYL : memReadU64 u.mem (sinkD0 z y).lamportsPtr = (t.serialize L c).readU64 (y + 72) :=
     sinkReadU64_acc hz hw _ hsYL.1 hsYL.2
-  rw [hE] at hdeb
   rw [hYL]
   have hnat := pre.escNativeLamports
   have hroom := pre.sinkLamHeadroom
   omega
-
 theorem sink_inits {a e : Pubkey} {L : RewardDbLayout} {c : AccountDb} {t : RewardDbTxn}
     {v : Pubkey → AccountView} {au m p y : AccountView} {z u : SvmState}
     (inv : CompleteRewardDbInv a L c) (pre : SinkPre a e L c t v au m p y)
@@ -172,23 +144,13 @@ theorem sink_inits {a e : Pubkey} {L : RewardDbLayout} {c : AccountDb} {t : Rewa
     (by omega) (by svm_frame_arith)
   have hy108 := accDataSpan (acc := y) (off := 108) (w := 1) (by omega) (by svm_frame_arith)
   have hau := accSpanOfBounds (acc := au) (off := 80) (w := 8) (by omega) (by svm_frame_arith)
-  obtain ⟨_, _, _, hdec⟩ := sinkOpcodeAmtDec hw
-  refine ⟨?_, ?_, ?_, ?_, ?_⟩
-  · show u.mem (m.dataPtr + 45) = 1
-    rw [sinkAccMem hz hw _ hm45.1]
-    exact pre.mintInit
-  · show u.mem (m.dataPtr + 44) = _
-    rw [sinkAccMem hz hw _ hm44.1, hdec]
-    exact pre.mintDecimals
-  · show u.mem ((v L.targetEscrowKey).dataPtr + 108) = 1
-    rw [sinkAccMem hz hw _ he108.1, pre.escInit, inv.custody.targetInitialized]
-  · show u.mem (y.dataPtr + 108) = 1
-    rw [sinkAccMem hz hw _ hy108.1]
-    exact pre.sinkInit
-  · change z.readU64 (au + 80) ≤ MAX_ACCOUNT_DATA_LEN
-    rw [burnReadU64_z hz _ hau.1 hau.2]
-    exact pre.auSizeLe
-
+  refine ⟨(sinkAccMem hz hw _ hm45.1).trans pre.mintInit,
+    (sinkAccMem hz hw _ hm44.1).trans (pre.mintDecimals.trans (sinkOpcodeAmtDec hw).2.2.2.symm),
+    (sinkAccMem hz hw _ he108.1).trans (pre.escInit.trans inv.custody.targetInitialized),
+    (sinkAccMem hz hw _ hy108.1).trans pre.sinkInit, ?_⟩
+  change z.readU64 (au + 80) ≤ MAX_ACCOUNT_DATA_LEN
+  rw [burnReadU64_z hz _ hau.1 hau.2]
+  exact pre.auSizeLe
 theorem sink_geometry {a e : Pubkey} {L : RewardDbLayout} {c : AccountDb} {t : RewardDbTxn}
     {v : Pubkey → AccountView} {au m p y : AccountView}
     (pre : SinkPre a e L c t v au m p y) :
@@ -199,22 +161,14 @@ theorem sink_geometry {a e : Pubkey} {L : RewardDbLayout} {c : AccountDb} {t : R
   have dp := settleDpFacts (v L.cfgKey) (v e) au (v L.targetEscrowKey) m p y pre.geo
   have dCfg := dp.dCfg
   have dEp := dp.dEp
-  have dEsc := dp.dEsc
-  have dSink := dp.dSink
+  have hE64 := dp.dEscB
+  have hY64 := dp.dSinkB
   obtain ⟨o0, o1, o2, o3, o4, o5, hi, nw⟩ := pre.geo
   have hYnw := pre.sinkNW
-  have hE64 : ((v L.targetEscrowKey).dataPtr + 64).toNat = (v L.targetEscrowKey).toNat + 152 := by
-    have : (64 : UInt64).toNat = 64 := rfl
-    rw [u64_add_toNat_noWrap (by omega), dEsc, this]
-  have hY64 : (y.dataPtr + 64).toNat = y.toNat + 152 := by
-    have : (64 : UInt64).toNat = 64 := rfl
-    rw [u64_add_toNat_noWrap (by omega), dSink, this]
-  have hE72 : (v L.targetEscrowKey + 72).toNat = (v L.targetEscrowKey).toNat + 72 := by
-    have : (72 : UInt64).toNat = 72 := rfl
-    rw [u64_add_toNat_noWrap (by omega), this]
-  have hY72 : (y + 72).toNat = y.toNat + 72 := by
-    have : (72 : UInt64).toNat = 72 := rfl
-    rw [u64_add_toNat_noWrap (by omega), this]
+  have h64 : (64 : UInt64).toNat = 64 := rfl
+  have h72 : (72 : UInt64).toNat = 72 := rfl
+  have hE72 := u64_add_toNat_noWrap (a := v L.targetEscrowKey) (b := 72) (by omega)
+  have hY72 := u64_add_toNat_noWrap (a := y) (b := 72) (by omega)
   constructor
   · intro q hq
     simp only [settleNativeWords, List.mem_cons, List.not_mem_nil, or_false] at hq
@@ -233,10 +187,5 @@ theorem sink_geometry {a e : Pubkey} {L : RewardDbLayout} {c : AccountDb} {t : R
       all_goals rcases hce with hcfg | hep
       all_goals unfold Sp at *
       all_goals omega
-
-end Percolator.Verify.TypedRewardSinkBounds
-
-#print axioms Percolator.Verify.TypedRewardSinkBounds.sink_esc_debit
-#print axioms Percolator.Verify.TypedRewardSinkBounds.sink_native_debit
-#print axioms Percolator.Verify.TypedRewardSinkBounds.sink_geometry
-#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedRewardSinkBounds."
+end Percolator.Verify.AbstractRewardSinkBounds
+#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractRewardSinkBounds."

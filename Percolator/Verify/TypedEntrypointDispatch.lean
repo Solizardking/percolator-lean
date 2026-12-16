@@ -1,7 +1,7 @@
 import Percolator.Verify.TypedChainComposition
 import Percolator.Verify.AbstractVaultWithdrawFullM
 import Percolator.Verify.TypedInsWithdrawPayment
-import Percolator.Verify.TypedRewardClaimTail
+import Percolator.Verify.AbstractRewardClaimTailE
 import Percolator.Verify.TypedOracleAdapterSpecs
 import Percolator.Verify.TypedOracleAmmSpecs
 import Percolator.Verify.TypedOutageExit
@@ -341,7 +341,8 @@ theorem vault_withdraw_delayed_exists {nAccounts : UInt64} (input : Ptr) (a : Ac
     input a mkts ix progId s hDelay hPendPos hBurnLe hMatured safe hdr room align layT nh fh h BH PH C
   exact ⟨t, (entry_opcode_iff .percolator_vault opcode (by rfl)).mpr run, post⟩
 
-open TypedRewardClaimTail TypedRewardClaimExists RewardModule LeanSVM.Verify.MathSpecs LeanSVM.Verify.SplTransport in
+open AbstractRewardClaimTail AbstractRewardClaimExists RewardModule LeanSVM.Verify.MathSpecs
+  LeanSVM.Verify.SplTransport in
 theorem reward_claim_payment_exists {s : SvmState} {accs : List SerializedAccSpec} {ixLen : UInt64}
     {cfg ep rc bd au qv dt qm tp : AccountView}
     (valid : ValidSerializedInput s ACC_MEM_LO accs ixLen) (len : 9 ≤ accs.length)
@@ -381,7 +382,7 @@ theorem reward_claim_payment_exists {s : SvmState} {accs : List SerializedAccSpe
       0 < r.toNat → PosIn s cfg ep au qv dt qm tp r)
     (opcode : OpcodeInput 4 ACC_MEM_LO s) :
     ∃ u, RewardModule.entrypoint ACC_MEM_LO s = (0, u) ∧ ClaimPost cfg ep rc bd qv dt s u := by
-  obtain ⟨u, run, post⟩ := TypedRewardClaimTail.handleClaimQuote_exists
+  obtain ⟨u, run, post⟩ := AbstractRewardClaimTail.handleClaimQuote_exists
     valid len h0 h1 h2 h3 h4 h5 h6 h7 h8 G room lam sw0 fit swPos pos
   exact ⟨u, (entry_opcode_iff .reward_module opcode (by rfl)).mpr run, post⟩
 

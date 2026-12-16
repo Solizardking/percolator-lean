@@ -1,27 +1,16 @@
-import Percolator.Verify.TypedRewardSinkLens
-
+import Percolator.Verify.AbstractRewardSinkLens
 /-!
 Writable-window coverage for all four words modified by the native wSOL sink CPI proposal
 `settlementNativeSinkMem`: source/sink token balances and source/sink lamports.
 -/
-namespace Percolator.Verify.TypedRewardSinkCover
-
-open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs
-open LeanSVM.Verify.CpiInvokeAuto Percolator.RewardModule
+namespace Percolator.Verify.AbstractRewardSinkCover
+open LeanSVM LeanSVM.Verify
+open Percolator.RewardModule
 open Percolator.Verify.AbstractRewardAccountDb Percolator.Verify.AbstractRewardAccountReadback
-open Percolator.Verify.AbstractRewardAccountTrace Percolator.Verify.AbstractRewardAccountComplete
-open Percolator.Verify.AbstractRewardAccountOpStart Percolator.Verify.AbstractRewardAccountOpBid
-open Percolator.Verify.AbstractRewardAccountOpSettle Percolator.Verify.AbstractRewardAccountOpClaim
-open Percolator.Verify.AbstractRewardAccountVerifiedTrace Percolator.Verify.AbstractRewardAccountLiveness
-open Percolator.Verify.TypedRewardTraceInv
-open Percolator.Verify.AbstractRewardAccountNativePost Percolator.Verify.AbstractRewardAccountBurnSettle
-open Percolator.Verify.AbstractRewardAccountNativeStage Percolator.Verify.AbstractRewardAccountNativeSettle
-open Percolator.Verify.TypedRewardClaimExists
-open Percolator.Verify.TypedRewardSettleAndTrace
+open Percolator.Verify.AbstractRewardAccountComplete
 open Percolator.Verify.AbstractRewardAccountCpiInputs (settlementNativeSinkMem)
-open Percolator.Verify.TypedRewardBurnPre Percolator.Verify.TypedRewardSinkPre
-open Percolator.Verify.TypedRewardSinkFields Percolator.Verify.TypedRewardSinkLens
-
+open Percolator.Verify.TypedRewardBurnPre Percolator.Verify.AbstractRewardSinkPre
+open Percolator.Verify.AbstractRewardSinkFields Percolator.Verify.AbstractRewardSinkLens
 theorem cpiMetaAllowsWrite_of_calleeWritable {mem : UInt64 → UInt8} {inv : CpiInvocation}
     {idx : Nat} {info : CpiAccountInfo}
     (h : cpiCalleeIsWritable mem inv idx info = true) :
@@ -39,18 +28,15 @@ theorem cpiMetaAllowsWrite_of_calleeWritable {mem : UInt64 → UInt8} {inv : Cpi
     | some mt =>
       rw [hget] at h
       exact List.any_eq_true.mpr ⟨mt, List.mem_of_getElem? hget, h⟩
-
 private theorem subLt (base off : Ptr) (k : Nat) (ho : off.toNat = k)
     (hk : k + 8 < 2 ^ 64) (hNo : base.toNat + k + 8 ≤ 2 ^ 64)
     {x : Ptr} (hx : inSpanNat (base + off) 8 x) :
     x - base < UInt64.ofNat (k + 8) := by
-  have hadd : (base + off).toNat = base.toNat + k := by
-    rw [u64_add_toNat_noWrap (by omega), ho]
+  have hadd := TokenCpiBridge.u64_add_val (a := base) ho (by omega)
   unfold inSpanNat at hx
   apply UInt64.lt_iff_toNat_lt.mpr
   rw [u64_sub_toNat_noWrap (by omega), UInt64.toNat_ofNat', Nat.mod_eq_of_lt hk]
   omega
-
 theorem sinkCovered {a e : Pubkey} {L : RewardDbLayout} {c : AccountDb} {t : RewardDbTxn}
     {v : Pubkey → AccountView} {au m p y : AccountView} {z u : SvmState}
     (inv : CompleteRewardDbInv a L c) (pre : SinkPre a e L c t v au m p y)
@@ -84,13 +70,9 @@ theorem sinkCovered {a e : Pubkey} {L : RewardDbLayout} {c : AccountDb} {t : Rew
   have hLenD : (sinkD0 z y).dataLen = 165 :=
     sink_len_eq pre hz (by omega) (by omega) pre.sinkSize
   have hMemF : sinkF0 z (v L.targetEscrowKey) ∈
-      ((sinkLayout z (v L.targetEscrowKey) m y au).call.inv u).infos := by
-    rw [hInfos]
-    simp
+      ((sinkLayout z (v L.targetEscrowKey) m y au).call.inv u).infos := by simp [hInfos]
   have hMemD : sinkD0 z y ∈
-      ((sinkLayout z (v L.targetEscrowKey) m y au).call.inv u).infos := by
-    rw [hInfos]
-    simp
+      ((sinkLayout z (v L.targetEscrowKey) m y au).call.inv u).infos := by simp [hInfos]
   have hPF := (hSizes _ hMemF).1
   have hPD := (hSizes _ hMemD).1
   let I0 := (sinkLayout z (v L.targetEscrowKey) m y au).call.inv u
@@ -117,40 +99,28 @@ theorem sinkCovered {a e : Pubkey} {L : RewardDbLayout} {c : AccountDb} {t : Rew
       unfold cpiWriteWindowOf
       simp only [w, hAl, hOwn, hProp, hLen, Bool.not_true, Bool.false_eq_true, Bool.or_true,
         Bool.true_or, ↓reduceIte]
-      have h165 : cpiWritebackDataLen 165 165 = 165 := by decide
-      rw [h165]
+      rw [show cpiWritebackDataLen 165 165 = 165 by decide]
     have hCont : w.contains x = true := by
       unfold CpiWriteWindow.contains
       dsimp only [w]
-      rcases hHit with hL | hD
-      · simp [decide_eq_true hL]
-      · simp [decide_eq_true hD]
+      rcases hHit with h | h
+      all_goals simp [decide_eq_true h]
     exact ⟨w, List.mem_filterMap.mpr ⟨info, hMem, hwSome⟩, hCont⟩
-  have hE88 : (v L.targetEscrowKey + 88).toNat = (v L.targetEscrowKey).toNat + 88 := by
-    have : (88 : UInt64).toNat = 88 := rfl
-    rw [u64_add_toNat_noWrap (by omega), this]
-  have hY88 : (y + 88).toNat = y.toNat + 88 := by
-    have : (88 : UInt64).toNat = 88 := rfl
-    rw [u64_add_toNat_noWrap (by omega), this]
-  have hE72 : (v L.targetEscrowKey + 72).toNat = (v L.targetEscrowKey).toNat + 72 := by
-    have : (72 : UInt64).toNat = 72 := rfl
-    rw [u64_add_toNat_noWrap (by omega), this]
-  have hY72 : (y + 72).toNat = y.toNat + 72 := by
-    have : (72 : UInt64).toNat = 72 := rfl
-    rw [u64_add_toNat_noWrap (by omega), this]
+  have hE88 := TokenCpiBridge.u64_add_val (a := v L.targetEscrowKey) (b := 88) (k := 88) rfl (by omega)
+  have hY88 := TokenCpiBridge.u64_add_val (a := y) (b := 88) (k := 88) rfl (by omega)
+  have hE72 := TokenCpiBridge.u64_add_val (a := v L.targetEscrowKey) (b := 72) (k := 72) rfl (by omega)
+  have hY72 := TokenCpiBridge.u64_add_val (a := y) (b := 72) (k := 72) rfl (by omega)
   intro q hq x hx
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl | rfl | rfl
   · refine coverOne _ hMemF (cpiMetaAllowsWrite_of_calleeWritable hW0) hOwnF hLenF hPF x (Or.inr ?_)
-    have h1 := subLt (sinkF0 z (v L.targetEscrowKey)).dataPtr 64 64 rfl (by decide) (by
+    exact UInt64.lt_trans (subLt (sinkF0 z (v L.targetEscrowKey)).dataPtr 64 64 rfl (by decide) (by
       change (v L.targetEscrowKey + 88).toNat + 64 + 8 ≤ 2 ^ 64
-      omega) hx
-    exact UInt64.lt_trans h1 (by decide)
+      omega) hx) (by decide)
   · refine coverOne _ hMemD (cpiMetaAllowsWrite_of_calleeWritable hW2) hOwnD hLenD hPD x (Or.inr ?_)
-    have h1 := subLt (sinkD0 z y).dataPtr 64 64 rfl (by decide) (by
+    exact UInt64.lt_trans (subLt (sinkD0 z y).dataPtr 64 64 rfl (by decide) (by
       change (y + 88).toNat + 64 + 8 ≤ 2 ^ 64
-      omega) hx
-    exact UInt64.lt_trans h1 (by decide)
+      omega) hx) (by decide)
   · refine coverOne _ hMemF (cpiMetaAllowsWrite_of_calleeWritable hW0) hOwnF hLenF hPF x (Or.inl ?_)
     exact subLt (sinkF0 z (v L.targetEscrowKey)).lamportsPtr 0 0 rfl (by decide) (by
       change (v L.targetEscrowKey + 72).toNat + 0 + 8 ≤ 2 ^ 64
@@ -159,8 +129,5 @@ theorem sinkCovered {a e : Pubkey} {L : RewardDbLayout} {c : AccountDb} {t : Rew
     exact subLt (sinkD0 z y).lamportsPtr 0 0 rfl (by decide) (by
       change (y + 72).toNat + 0 + 8 ≤ 2 ^ 64
       omega) (by simpa only [UInt64.add_zero] using hx)
-
-end Percolator.Verify.TypedRewardSinkCover
-
-#print axioms Percolator.Verify.TypedRewardSinkCover.sinkCovered
-#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedRewardSinkCover."
+end Percolator.Verify.AbstractRewardSinkCover
+#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractRewardSinkCover."

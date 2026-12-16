@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedRewardSinkCover
+import Percolator.Verify.AbstractRewardSinkCover
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -19,14 +19,14 @@ open Percolator.Verify.AbstractRewardAccountVerifiedTrace Percolator.Verify.Abst
 open Percolator.Verify.TypedRewardTraceInv
 open Percolator.Verify.AbstractRewardAccountNativePost Percolator.Verify.AbstractRewardAccountBurnSettle
 open Percolator.Verify.AbstractRewardAccountNativeStage Percolator.Verify.AbstractRewardAccountNativeSettle
-open Percolator.Verify.TypedRewardClaimExists
-open Percolator.Verify.TypedRewardSettleAndTrace
+open Percolator.Verify.AbstractRewardClaimExists
+open Percolator.Verify.AbstractRewardSettleAndTrace
 open Percolator.Verify.AbstractRewardAccountCpiInputs
   (SinkCpiInput SettlementCpiRuntimeInput settlementNativeSinkMem)
-open Percolator.Verify.TypedRewardBurnPre Percolator.Verify.TypedRewardSinkPre
-open Percolator.Verify.TypedRewardSinkFields Percolator.Verify.TypedRewardSinkBounds
-open Percolator.Verify.TypedRewardSinkSbuf Percolator.Verify.TypedRewardSinkWire
-open Percolator.Verify.TypedRewardSinkLens Percolator.Verify.TypedRewardSinkCover
+open Percolator.Verify.TypedRewardBurnPre Percolator.Verify.AbstractRewardSinkPre
+open Percolator.Verify.AbstractRewardSinkFields Percolator.Verify.AbstractRewardSinkBounds
+open Percolator.Verify.AbstractRewardSinkSbuf Percolator.Verify.AbstractRewardSinkWire
+open Percolator.Verify.AbstractRewardSinkLens Percolator.Verify.AbstractRewardSinkCover
 
 theorem privSink {a e : Pubkey} {L : RewardDbLayout} {c : AccountDb} {t : RewardDbTxn}
     {v : Pubkey → AccountView} {au m p y : AccountView} {z u : SvmState}

@@ -15,9 +15,9 @@ open Percolator Percolator.RewardModule
 open Percolator.Verify.AbstractRewardAccountDb Percolator.Verify.AbstractRewardAccountReadback
 open Percolator.Verify.AbstractRewardAccountTrace Percolator.Verify.AbstractRewardAccountComplete
 open Percolator.Verify.AbstractRewardDbWorld
-open Percolator.Verify.TypedRewardTraceInv Percolator.Verify.TypedRewardClaimTail
-open Percolator.Verify.TypedRewardClaimExists Percolator.Verify.TypedRewardCompiledTrace
-open Percolator.Verify.TypedRewardSettleAndTrace
+open Percolator.Verify.TypedRewardTraceInv Percolator.Verify.AbstractRewardClaimTail
+open Percolator.Verify.AbstractRewardClaimExists Percolator.Verify.TypedRewardCompiledTrace
+open Percolator.Verify.AbstractRewardSettleAndTrace
 open Percolator.Verify.AbstractRewardOpenDefs Percolator.Verify.AbstractRewardOpenOp4
 open Percolator.Verify.AbstractRewardOpenTrace
 open Percolator.Verify.AbstractRewardOpenWitnessData Percolator.Verify.AbstractRewardOpenWitnessFixture

@@ -16,8 +16,8 @@ open Percolator.Verify.AbstractRewardAccountOpStart Percolator.Verify.AbstractRe
 open Percolator.Verify.AbstractRewardAccountOpSettle Percolator.Verify.AbstractRewardAccountOpClaim
 open Percolator.Verify.AbstractRewardAccountVerifiedTrace Percolator.Verify.AbstractRewardAccountLiveness
 open Percolator.Verify.TypedRewardTraceInv
-open Percolator.Verify.TypedRewardClaimExists
-open Percolator.Verify.TypedRewardSettleAndTrace
+open Percolator.Verify.AbstractRewardClaimExists
+open Percolator.Verify.AbstractRewardSettleAndTrace
 open Percolator.Verify.AbstractRewardAccountCpiInputs
   (SettlementCpiRuntimeInput settlementBurnMem completeRewardDbTrace_preserves_inv_iff)
 
