@@ -184,4 +184,30 @@ def runFullDispatchAttack (initBuf : UInt64) : String :=
 #eval runFullDispatchAttack 1_000_000_000
 #eval runFullDispatchAttack 50_000_000
 
+/-- Regression contract, $1,000 buffer — trace observed on current code
+    (full build, Mac, 2026-12-16). The open is rejected
+    `insufficientMargin` (107): with `effQtyCeil` + `adlDustMargin` the
+    dust-reduced side's margin is no longer understated, so the position
+    that powered the drain cannot be opened. The four oracle steps land
+    on an empty book, the liquidation finds nothing, and the buffer is
+    byte-identical afterwards with the market still `STATUS_ACTIVE`.
+    Pre-fix witness (`be7e143b`): the same scenario drained the buffer
+    to $924.999998. -/
+theorem attack_trace_buf1000 :
+    runFullDispatchAttack 1_000_000_000 =
+      "steps=[ERR 107,OK,OK,OK,OK,ERR 120] " ++
+      "postOpen(adlS=1,freeCap=750000000,lockMm=0,im=0) " ++
+      "postLiq4(status=0,buf=1000000000,adlS=1,freeCap=750000000,lockMm=0)" := by
+  decide
+
+/-- Regression contract, $50 buffer — same rejection at the open, buffer
+    intact, no `STATUS_WINDDOWN`. Pre-fix witness: the buffer drained to
+    0 and the market was forced into wind-down in four max moves. -/
+theorem attack_trace_buf50 :
+    runFullDispatchAttack 50_000_000 =
+      "steps=[ERR 107,OK,OK,OK,OK,ERR 120] " ++
+      "postOpen(adlS=1,freeCap=750000000,lockMm=0,im=0) " ++
+      "postLiq4(status=0,buf=50000000,adlS=1,freeCap=750000000,lockMm=0)" := by
+  decide
+
 end Percolator.Verify.ConcreteAdlDrainWitness
