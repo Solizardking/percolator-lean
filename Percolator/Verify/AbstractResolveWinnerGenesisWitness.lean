@@ -19,7 +19,7 @@ namespace Percolator.Verify.AbstractResolveWinnerGenesisWitness
 
 open LeanSVM LeanSVM.Verify LeanSVM.Input LeanSVM.Math LeanSVM.Verify.ChainLiveness
 open Percolator Percolator.TypedAccounts Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedGenesisReachable
+open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractGenesisReachable
 open Percolator.Verify.AbstractResolveFrontedDebt Percolator.Verify.AbstractResolveDebtBase
 open Percolator.Verify.AbstractResolveDebtSteps Percolator.Verify.AbstractResolveDebtTrace
 open Percolator.Verify.AbstractResolveDebtTraceNoSat

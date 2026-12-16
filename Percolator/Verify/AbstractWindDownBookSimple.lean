@@ -10,7 +10,7 @@ Handles `initPortfolio`, `createMarket`, and `closeAccount`, then combines with
 namespace Percolator.Verify.AbstractWindDownBookSimple
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum Percolator TypedChainComposition TypedChainSums
-  AbstractMarketSumsTransport Classical TypedSimpleSpecs AgaveAuto TxCommitFrame AbstractWindDownBookBase
+  AbstractMarketSumsTransport Classical AbstractSimpleSpecs AgaveAuto TxCommitFrame AbstractWindDownBookBase
   AbstractWindDownBookTransport AbstractWindDownBookSimple1 AbstractWindDownBookCreate TypedChainSums.Transport
 
 export AbstractWindDownBookInitPfl (initPortfolio_preserves_marketBookInv)

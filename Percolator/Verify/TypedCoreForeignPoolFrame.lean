@@ -15,7 +15,7 @@ namespace Percolator.Verify.TypedCoreForeignPoolFrame
 open LeanSVM LeanSVM.Verify LeanSVM.Input LeanSVM.Verify.AgaveAuto
 open Percolator Percolator.Core Percolator.InsuranceModule
 open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractInsuranceSpecs
-open Percolator.Verify.TypedBufferNavAndBounty Percolator.Verify.TypedBufferExitLiveness
+open Percolator.Verify.AbstractBufferNavAndBounty Percolator.Verify.TypedBufferExitLiveness
 open Percolator.Verify.AbstractCorePoolNav Percolator.Verify.AbstractCorePoolHistory
 open Percolator.Verify.AbstractCoreLiveFrameVault Percolator.Verify.AbstractCoreLiveFrameSimple
 open Percolator.Verify.AbstractCoreLiveFrameTrade Percolator.Verify.AbstractCoreLiveFrameLiq

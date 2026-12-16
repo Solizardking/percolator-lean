@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractResolveFrontedDebt
-import Percolator.Verify.TypedGenesisReachable
+import Percolator.Verify.AbstractGenesisReachable
 import Percolator.Verify.AbstractMarketSumsTransport
 import LeanSVM.Verify.Hygiene
 /-! Split helper for `AbstractResolveDebtBase` (Issue #158). -/

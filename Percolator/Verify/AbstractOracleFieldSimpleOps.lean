@@ -93,7 +93,7 @@ theorem update {c ms sg ix pid hc t} (b : AgaveTxBounds c ms sg ix) (run : Simpl
       (serializeTxWithCpi c ms sg ix pid hc) = .ok () t) : ∃ (u : Lifecycle.UpdateOracleAccs.Bundle c ms sg ix pid)
       (a : ChainAcct), UpdateOK c sg u.mktKey a :=
   let ⟨_, hD, _⟩ := TypedSimpleWire.simple_default_run (o := .updateOracle) (by simp) run
-  let ⟨u, a, old, auth, mem, _, later, _⟩ := (TypedSimpleSpecs.oracle_effect b hD).1
+  let ⟨u, a, old, auth, mem, _, later, _⟩ := (AbstractSimpleSpecs.oracle_effect b hD).1
   ⟨u, a, old, auth ▸ mem, later⟩
 theorem keep_of_postGen {α : Type} {codec : TypedStructCodec α} {w : TypedWorld} {c ms sg ix hCpi sPost}
     {b : TxSlotBundle c ms sg ix w.progId 7} {stSz stMagic src dst mint amount du au}
@@ -139,7 +139,7 @@ private theorem frozen_of_one {w : TypedWorld} {c c' : Chain} (target : Pubkey)
     Option.some.inj (hb.symm.trans ((hUnt k hk (by simp [ha])).trans ha)) ▸ MarketOracleFieldsEq.refl _
 theorem keep_startWindDown (w : TypedWorld) : Keeps w .startWindDown := keep_of_simple (o := .startWindDown)
   (by decide) (fun _ _ _ _ _ _ hB hRun => let ⟨b, _, _, ⟨aPost, haPost, _, _, hR⟩, hUnt⟩ :=
-    (TypedSimpleSpecs.startWindDown_effect hB hRun).1
+    (AbstractSimpleSpecs.startWindDown_effect hB hRun).1
     frozen_of_one b.mktKey (fun k hk hne => hUnt k hk (fun h => absurd h hne)) fun a b' ha _ _ hb _ => by
       rw [Option.some.inj (ha.symm.trans b.mkt_some), Option.some.inj (hb.symm.trans haPost), mktOf, mktOf, hR]
       exact ⟨rfl, rfl, rfl, rfl⟩) w
@@ -150,11 +150,11 @@ private theorem keep_of_single_pfl {w : TypedWorld} {c c' : Chain} {pflKey : Pub
     (hSz.trans (congrArg UInt64.toNat portfolioLayout_totalSize)))
 theorem keep_initPortfolio (w : TypedWorld) : Keeps w .initPortfolio := keep_of_simple (o := .initPortfolio)
   (by decide) (fun _ _ _ _ _ _ hB hRun => let ⟨_, _, ⟨_, haPost, _, hSz, _, _⟩, hUnt⟩ :=
-    (TypedSimpleSpecs.initPortfolio_effect hB hRun).1
+    (AbstractSimpleSpecs.initPortfolio_effect hB hRun).1
     keep_of_single_pfl haPost hSz fun k hk hne => hUnt k hk (fun h => absurd h hne)) w
 theorem keep_setPortfolioMatcher (w : TypedWorld) : Keeps w .setPortfolioMatcher := keep_of_simple
   (o := .setPortfolioMatcher) (by decide) (fun _ _ _ _ _ _ hB hRun => let ⟨_, _, _, _, _, _, haPost, _, hSz, _, _, hUnt⟩
-    := (TypedSimpleSpecs.setPortfolioMatcher_effect hB hRun).1
+    := (AbstractSimpleSpecs.setPortfolioMatcher_effect hB hRun).1
     keep_of_single_pfl haPost hSz fun k hk hne => hUnt k hk (fun h => absurd h hne)) w
 local macro "pK" thm:ident op:ident fn:ident pat:term " => " p:ident q:ident : command => `(
   theorem $thm (w : TypedWorld) : Keeps w .$op := fun _ _ (.live _ _ _ _ _ _ _ hB hPol _ _ hRun _) =>
@@ -172,7 +172,7 @@ mK keep_withdrawBuffer withdrawBuffer handleWithdrawBuffer_gen ⟨_, _, _, _, _,
 mK keep_claimReward claimReward handleClaimReward_complete ⟨_, _, _, _, _, _, _, _, _, P, ⟨Q, _⟩⟩ => P Q
 theorem keep_resolveMarket (w : TypedWorld) : Keeps w .resolveMarket := keep_of_simple (o := .resolveMarket)
   (by decide) (fun w c ms sg ix sPost hB hRun => by
-    obtain ⟨b, _, m, mid, hd, hm, hDl, hMkt, _, pf, hFr, _, rf4, run⟩ := (TypedSimpleSpecs.resolveMarket_effect hB
+    obtain ⟨b, _, m, mid, hd, hm, hDl, hMkt, _, pf, hFr, _, rf4, run⟩ := (AbstractSimpleSpecs.resolveMarket_effect hB
       hRun).2
     have hFoot0 := (hFr.weaken fun _ hx => TypedSimpleWire.in_slot_dirty (dirty := [0, 1]) (i := 1) (b.allNonDup 1)
       (by decide) hm hMkt.2.1 hx).trans_same ((AbstractTradeWire1.sweepResolvedDust_frame pf run).weaken fun _ hx =>
@@ -193,7 +193,7 @@ theorem keep_resolveMarket (w : TypedWorld) : Keeps w .resolveMarket := keep_of_
         (fun h1 => absurd (List.mem_singleton.mp h1) ne)) nofun nofun) w
 theorem keep_initDex (w : TypedWorld) : Keeps w .initDex :=
   fun c _ (.live _ _ ms sg ix hCpi sPost hB hPol h22 _ hRun _) k a b' ha hma _ hb _ =>
-  let ⟨b, _, _, _, _, _, hd, sd, _, _, _, vaultSize, _, hW4, _, hTail⟩ := TypedSimpleSpecs.initDex_effect hB hPol
+  let ⟨b, _, _, _, _, _, hd, sd, _, _, _, vaultSize, _, hW4, _, hTail⟩ := AbstractSimpleSpecs.initDex_effect hB hPol
     (Or.inr ⟨w.hProgNe2022, h22⟩) (fun h => TypedSimpleWire.initDex_unpack_default h) hRun
   let hFrame := ((hW4.weaken fun _ => Or.imp_right fun hit => ⟨3, by decide, b.allNonDup 3,
     TypedSimpleWire.withinSlot_full (FrameAuto.slot_subspan (b.allNonDup 3) (by simp [FrameAuto.slotSize,

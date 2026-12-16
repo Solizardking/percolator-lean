@@ -1,6 +1,6 @@
 import Percolator.Verify.AbstractMarketSumsLaw
 import Percolator.Verify.AbstractPortfolioSumsTrace
-import Percolator.Verify.TypedGenesisReachable
+import Percolator.Verify.AbstractGenesisReachable
 import LeanSVM.Verify.Hygiene
 /-!
 # `MarketSums` along Agave traces (percolator-lean#78, market half)
@@ -88,19 +88,19 @@ theorem programAgaveTrace_preserves_marketSums {w : TypedWorld}
   AbstractCoreRelWireTrace.programAgaveTrace_preserves msLaw scope h0 sums
 theorem programAgaveTrace_marketSums_from_genesis (w : TypedWorld)
     {c0 c1 cN : AccountDb} {signers : List Pubkey} {mintKey payer : Pubkey}
-    (genesis : TypedGenesisReachable.CleanGenesis w c0 mintKey payer)
-    (step : TypedGenesisReachable.InitDexStep w c0 signers mintKey payer c1)
+    (genesis : AbstractGenesisReachable.CleanGenesis w c0 mintKey payer)
+    (step : AbstractGenesisReachable.InitDexStep w c0 signers mintKey payer c1)
     {trace : w.AgaveTrace c1 cN} (scope : VaultScopedTrace w trace) :
     w.Inv cN ∧ MarketSums w.progId cN w.dexKey :=
-  have start := TypedGenesisReachable.genesis_initDex_establishes_fullInv w genesis step
+  have start := AbstractGenesisReachable.genesis_initDex_establishes_fullInv w genesis step
   ⟨(TypedComposition.programAgaveTrace_preserves_globalInv w scope start.1).1,
     programAgaveTrace_preserves_marketSums scope start.1
       (MarketSums.of_typedChainBucketSumsConserved start.2)⟩
 /-- Combined: global invariant and both bucket sums from a clean InitDex genesis. -/
 theorem programAgaveTrace_bucketSums_from_genesis (w : TypedWorld)
     {c0 c1 cN : AccountDb} {signers : List Pubkey} {mintKey payer : Pubkey}
-    (genesis : TypedGenesisReachable.CleanGenesis w c0 mintKey payer)
-    (step : TypedGenesisReachable.InitDexStep w c0 signers mintKey payer c1)
+    (genesis : AbstractGenesisReachable.CleanGenesis w c0 mintKey payer)
+    (step : AbstractGenesisReachable.InitDexStep w c0 signers mintKey payer c1)
     {trace : w.AgaveTrace c1 cN} (scope : VaultScopedTrace w trace) :
     w.Inv cN ∧ TypedChainBucketSumsConserved w.progId cN w.dexKey :=
   have market := programAgaveTrace_marketSums_from_genesis w genesis step scope

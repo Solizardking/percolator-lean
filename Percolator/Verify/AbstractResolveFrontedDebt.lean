@@ -242,7 +242,7 @@ theorem resolveMarket_fronted_le_uncovered_debt
       Market.read mid b.mktData = resolvedMarketOf (mktOf m) ∧
       (Market.read t b.mktData).insFronted = 0 ∧
       sweepResolvedDust b.dexData b.mktData mid = .ok () t := by
-  have effect := TypedSimpleSpecs.resolveMarket_effect bounds run
+  have effect := AbstractSimpleSpecs.resolveMarket_effect bounds run
   obtain ⟨v, d0, m0, -, hm0, -, -, -, -, rawLong, rawShort, -⟩ := effect.1
   obtain ⟨b, d, m, mid, hd, hm, -, market, -, pf, -, -, read, sweep⟩ := effect.2
   have same : m0 = m := Option.some.inj (hm0.symm.trans hm)

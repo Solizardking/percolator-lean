@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractGovVaultStepC
-import Percolator.Verify.TypedIncMintCpi
+import Percolator.Verify.AbstractIncMintCpi
 import Percolator.Verify.AbstractIncStepBase
 
 /-! # `ClaimEpoch` (Op 3) Prefix State Spec & Disjointness Helpers -/
@@ -11,7 +11,7 @@ open Percolator Percolator.IncentivesModule Percolator.GovernanceModule
 open Percolator.Verify.TypedGovSafetyDefs Percolator.Verify.AbstractGovOpTailA
 open Percolator.Verify.TypedGovEscrowCpiFrame Percolator.Verify.TypedGovSlotFrame
 open Percolator.Verify.TypedGovSplTailHelpers Percolator.Verify.TypedIncSafetyDefs
-open Percolator.Verify.TypedIncDrainFrame Percolator.Verify.TypedIncMintCpiH
+open Percolator.Verify.TypedIncDrainFrame Percolator.Verify.AbstractIncMintCpiH
 open Percolator.Verify.AbstractIncStepBase
 
 private def KeepMeta {α : Type} (m : SolanaM α) : Prop :=

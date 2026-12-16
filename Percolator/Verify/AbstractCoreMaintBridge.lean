@@ -5,14 +5,14 @@
 -/
 import Percolator.Verify.AbstractWorld
 import Percolator.Verify.AbstractCoreHelpers
-import Percolator.Verify.TypedSimpleSpecs
+import Percolator.Verify.AbstractSimpleSpecs
 import LeanSVM.Verify.Hygiene
 
 namespace Percolator.Verify.AbstractCoreMaintBridge
 
 open LeanSVM LeanSVM.Verify Percolator
 open Percolator.Core.SimpleOps
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedSimpleSpecs
+open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractSimpleSpecs
 open Percolator.Verify.AbstractWorld Percolator.Verify.AbstractCoreHelpers
 
 /-! ## 1. Functional Map Removal & `AbsRel` Bridges -/

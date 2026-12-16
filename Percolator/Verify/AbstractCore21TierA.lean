@@ -14,7 +14,7 @@ import LeanSVM.Verify.Hygiene
 
 namespace Percolator.Verify.AbstractCore21TierA
 
-open LeanSVM LeanSVM.Verify Percolator Percolator.Core.SimpleOps Percolator.Verify.TypedSimpleSpecs
+open LeanSVM LeanSVM.Verify Percolator Percolator.Core.SimpleOps Percolator.Verify.AbstractSimpleSpecs
 open TypedChainComposition AbstractWorld AbstractCoreHelpers AbstractCoreAdminOps AbstractCoreAdminBridge
 open AbstractCore14Demo AbstractCoreMaintOps AbstractCoreTradeOps AbstractCoreWitness AbstractCore21CapHelpers
 open AbstractCore21Helpers AbstractCore21MultiDex AbstractCore21ForeignNonSpl AbstractCore21ForeignFrame
@@ -215,7 +215,7 @@ theorem unbacked_capital_inflation_impossible {dexKey qMint vPda kP : Pubkey}
 
 /-- Concrete unbacked-capital-inflation counterexample portfolio (`capital = 1`, `totalLockedMm = 0`). -/
 def inflatedWitnessPfl : PortfolioState :=
-  { hdr := { TypedSimpleSpecs.zeroHeader with
+  { hdr := { AbstractSimpleSpecs.zeroHeader with
       magic := MAGIC_PORTFOLIO, dex := witnessDexKey, capital := 1, totalLockedMm := 0 },
     legs := fun _ => Core.Kernels.Specs.zeroLeg }
 

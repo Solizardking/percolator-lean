@@ -3,7 +3,7 @@ import Percolator.Verify.AbstractInsuranceSpecs
 import Percolator.Verify.AbstractKernelSpecs
 import Percolator.Verify.TypedTradeAndLiqSpecs
 import Percolator.Verify.TypedVaultSpecs
-import Percolator.Verify.TypedSimpleSpecs
+import Percolator.Verify.AbstractSimpleSpecs
 
 namespace Percolator.Verify.TypedModuleMathAndIns
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.DoStep LeanSVM.Verify.MathSpecs
@@ -151,7 +151,7 @@ theorem insModule_late_depositor_ins5000_floor {cash fronted total finalCash fin
 /-! ### Committed market transitions for vault operations and open-PnL resolution -/
 section CoreMktInsLaw
 open Percolator.Verify.TypedVaultSpecs Percolator.Core.VaultOps Percolator.Core.SimpleOps
-open Percolator.Verify.TypedSimpleSpecs (handleResolveMarket_spec)
+open Percolator.Verify.AbstractSimpleSpecs (handleResolveMarket_spec)
 def CoreMktInsStep (progId : Pubkey) (signers : List Pubkey) (c c' : Chain) : Prop :=
   ∀ k m1 m2, c.accts k = some m1 → c'.accts k = some m2 → MktInsStepLaw progId signers m1 m2
 def CoreMktTouched (progId : Pubkey) (c c' : Chain) (P : ChainAcct → ChainAcct → Prop) : Prop :=

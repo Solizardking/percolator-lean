@@ -4,7 +4,7 @@ import Percolator.Verify.AbstractIncStepOp3Pre
 /-!
 # Backward CPI Frame for `CPI.tokenMintToSigned`
 
-Derives from `TypedIncMintCpiB.mirrorExecMintTo_ok` (exact `SplMintToFootprint` frame) that
+Derives from `AbstractIncMintCpiB.mirrorExecMintTo_ok` (exact `SplMintToFootprint` frame) that
 `CPI.tokenMintToSigned` (Op 3 `ClaimEpoch`) preserves `owner`/`dataLen` of every non-duplicate
 slot and preserves `SlotBody` of every non-duplicate slot owned by `prog ≠ splTokenProgId`.
 -/
@@ -17,7 +17,7 @@ open Percolator Percolator.IncentivesModule
 open Percolator.Verify.AbstractIncentivesSpecs
 open Percolator.Verify.AbstractIncClaimLayout
 open Percolator.Verify.AbstractIncClaimFrame
-open Percolator.Verify.TypedIncMintCpiA Percolator.Verify.TypedIncMintCpiB
+open Percolator.Verify.AbstractIncMintCpiA Percolator.Verify.AbstractIncMintCpiB
 open Percolator.Verify.AbstractIncStepOp3Pre (slot45_disj_170_253)
 
 theorem cfgFrozen_of_frozen {cfg : IncPoolCfg} {c c' : Chain}
@@ -93,7 +93,7 @@ theorem slot_dataSub_misses_body_or_hdr {c : Chain} {metas : List TxAccMeta} {sg
       exact inSlotFull_disjoint_of_ne c metas sg ix pid hB hk hj hEq hndk hndj hFullJ hFullK
 
 /-- Seed-free backward frame of `CPI.tokenMintToSigned` over `defaultCpiHandler`: the 96-byte signer
-    frame of `TypedIncMintCpi.tokenMintToSigned_ok` composed with `mirrorExecMintTo_ok`, keeping only the
+    frame of `AbstractIncMintCpi.tokenMintToSigned_ok` composed with `mirrorExecMintTo_ok`, keeping only the
     SPL ownership of `mint`/`dest` and the `SplMintToFootprint` memory frame (no bound on `keySeedPtr`). -/
 private theorem tokenMintToSigned_frame {tokProg mint dest pdaAuth : AccountView}
     {amount : UInt64} {tagU32 : UInt32} {keySeedPtr : Ptr} {bump : UInt8}

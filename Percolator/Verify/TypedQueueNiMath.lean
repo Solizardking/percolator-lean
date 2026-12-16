@@ -16,7 +16,7 @@ namespace Percolator.Verify.TypedQueueNiMath
 
 open LeanSVM LeanSVM.Verify Percolator InsuranceModule PercolatorVault
 open Percolator.Verify.AbstractInsuranceSpecs
-open Percolator.Verify.TypedBufferNavAndBounty
+open Percolator.Verify.AbstractBufferNavAndBounty
 open Percolator.Verify.TypedWithdrawQueueNi (Matured matured_mono)
 open Percolator.Verify.TypedWithdrawQueueNiAgave (fieldNat receipt_readOnly_frame)
 

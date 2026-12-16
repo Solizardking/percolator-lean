@@ -2,7 +2,7 @@ import Percolator.Verify.AbstractPortfolioSumsSV
 import Percolator.Verify.AbstractPortfolioSumsT1
 import Percolator.Verify.AbstractPortfolioSumsLiq
 import Percolator.Verify.AbstractPortfolioSumsT3
-import Percolator.Verify.TypedGenesisReachable
+import Percolator.Verify.AbstractGenesisReachable
 import LeanSVM.Verify.Hygiene
 /-!
 # `PortfolioSums` along Agave traces (percolator-lean#78, W17-W19)
@@ -141,11 +141,11 @@ theorem programAgaveTrace_preserves_portfolioSums {w : TypedWorld}
 /-- **W19.** From a clean `InitDex` genesis, the sum holds at every state reached by a scoped trace. -/
 theorem programAgaveTrace_portfolioSums_from_genesis (w : TypedWorld)
     {c0 c1 cN : AccountDb} {signers : List Pubkey} {mintKey payer : Pubkey}
-    (genesis : TypedGenesisReachable.CleanGenesis w c0 mintKey payer)
-    (step : TypedGenesisReachable.InitDexStep w c0 signers mintKey payer c1)
+    (genesis : AbstractGenesisReachable.CleanGenesis w c0 mintKey payer)
+    (step : AbstractGenesisReachable.InitDexStep w c0 signers mintKey payer c1)
     {trace : w.AgaveTrace c1 cN} (scope : VaultScopedTrace w trace) :
     w.Inv cN ∧ PortfolioSums w.progId cN w.dexKey :=
-  have start := TypedGenesisReachable.genesis_initDex_establishes_fullInv w genesis step
+  have start := AbstractGenesisReachable.genesis_initDex_establishes_fullInv w genesis step
   ⟨(TypedComposition.programAgaveTrace_preserves_globalInv w scope start.1).1,
     programAgaveTrace_preserves_portfolioSums scope start.1
       (PortfolioSums.of_typedChainBucketSumsConserved start.2)⟩

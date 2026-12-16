@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedBufferNavAndBounty
+import Percolator.Verify.AbstractBufferNavAndBounty
 
 /-!
 Pure insurance and buffer effect algebra for the compiled Core settlement bridges.
@@ -7,7 +7,7 @@ namespace Percolator.Verify.AbstractCoreInsBufLink
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Input Percolator InsuranceModule
 open Percolator.Verify.AbstractInsuranceSpecs Percolator.Verify.TypedModuleMathAndIns
-open Percolator.Verify.TypedInsCoreLiveOpsLaw Percolator.Verify.TypedBufferNavAndBounty
+open Percolator.Verify.TypedInsCoreLiveOpsLaw Percolator.Verify.AbstractBufferNavAndBounty
 open Percolator.Verify.TypedChainComposition (LiveOp mktOf HandlerPres TypedWorld)
 
 private theorem acctIns_eq (a : ChainAcct) : acctMktInsurance a = (mktOf a).insurance := rfl

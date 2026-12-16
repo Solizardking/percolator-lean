@@ -94,7 +94,7 @@ theorem m23_sell_wf {s s1 s4a s5 s7 s' : SvmState} {pL iL : Ptr} {rawXfer mid : 
     (hDLlock : (Leg.read s4a (legPtrAt pL iL)).rawBasis = rawXfer →
       (Leg.read s5 (legPtrAt pL iL)).lockedMm = 0)
     (hFLc : Leg.read s' (legPtrAt pL iL) = Leg.read s7 (legPtrAt pL iL) ∨
-      Leg.read s' (legPtrAt pL iL) = TypedSimpleSpecs.zeroLeg ∧
+      Leg.read s' (legPtrAt pL iL) = AbstractSimpleSpecs.zeroLeg ∧
         (Leg.read s7 (legPtrAt pL iL)).side = SIDE_FLAT ∧
         (Leg.read s7 (legPtrAt pL iL)).rawBasis = 0 ∧ (Leg.read s7 (legPtrAt pL iL)).posPnl = 0 ∧
         (Leg.read s7 (legPtrAt pL iL)).lockedMm = 0)
@@ -165,7 +165,7 @@ theorem m23_other_mkts {s s1 s5 s7 s' : SvmState} {pL iL : Ptr} {mk mk' : Pubkey
     (hL5Mkt : (Leg.read s5 (legPtrAt pL iL)).market = mk)
     (hMktL1 : (Leg.read s1 (legPtrAt pL iL)).market = mk)
     (hFLc : Leg.read s' (legPtrAt pL iL) = Leg.read s7 (legPtrAt pL iL) ∨
-      Leg.read s' (legPtrAt pL iL) = TypedSimpleSpecs.zeroLeg ∧
+      Leg.read s' (legPtrAt pL iL) = AbstractSimpleSpecs.zeroLeg ∧
         (Leg.read s7 (legPtrAt pL iL)).side = SIDE_FLAT ∧
         (Leg.read s7 (legPtrAt pL iL)).rawBasis = 0 ∧ (Leg.read s7 (legPtrAt pL iL)).posPnl = 0 ∧
         (Leg.read s7 (legPtrAt pL iL)).lockedMm = 0) :

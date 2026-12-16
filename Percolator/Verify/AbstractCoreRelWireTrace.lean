@@ -1,7 +1,7 @@
 import Percolator.Verify.AbstractCoreRelWireSimple
 import Percolator.Verify.AbstractCoreRelWireT2
 import Percolator.Verify.AbstractCoreRelWireT4
-import Percolator.Verify.TypedGenesisReachable
+import Percolator.Verify.AbstractGenesisReachable
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -92,12 +92,12 @@ theorem programAgaveTrace_preserves (law : SumLaw L) {w : TypedWorld}
 measure whose total vanishes on the freshly initialised DEX. -/
 theorem programAgaveTrace_from_genesis (law : SumLaw L) (w : TypedWorld)
     {c0 c1 cN : AccountDb} {signers : List Pubkey} {mintKey payer : Pubkey}
-    (genesis : TypedGenesisReachable.CleanGenesis w c0 mintKey payer)
-    (step : TypedGenesisReachable.InitDexStep w c0 signers mintKey payer c1)
+    (genesis : AbstractGenesisReachable.CleanGenesis w c0 mintKey payer)
+    (step : AbstractGenesisReachable.InitDexStep w c0 signers mintKey payer c1)
     (zero : L.dv (dexOf (c1.acctOrEmpty w.dexKey)) = 0)
     {trace : w.AgaveTrace c1 cN} (scope : VaultScopedTrace w trace) :
     w.Inv cN ∧ Sums L w.progId cN w.dexKey :=
-  have start := TypedGenesisReachable.genesis_initDex_establishes_globalInv w genesis step
+  have start := AbstractGenesisReachable.genesis_initDex_establishes_globalInv w genesis step
   ⟨(TypedComposition.programAgaveTrace_preserves_globalInv w scope start.1).1,
     programAgaveTrace_preserves law scope start.1
       (sums_of_no_market (fun k a h => start.2.noMarket k a h.1 h.2.1) zero)⟩

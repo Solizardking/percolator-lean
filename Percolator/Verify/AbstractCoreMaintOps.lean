@@ -10,7 +10,7 @@ import Percolator.Verify.AbstractCoreHelpers
 import Percolator.Verify.AbstractCoreMaintBridge
 import Percolator.Verify.AbstractCoreOp13
 import Percolator.Verify.AbstractBufferShortfallKernels
-import Percolator.Verify.TypedSimpleSpecs
+import Percolator.Verify.AbstractSimpleSpecs
 import Percolator.Verify.TypedCloseAccountExists
 import LeanSVM.Verify.Hygiene
 
@@ -20,7 +20,7 @@ open LeanSVM LeanSVM.Verify Percolator
 open Percolator.Core.SimpleOps Percolator.Core.TradeAndLiqOps
 open Percolator.Core.Kernels.Specs (minU)
 open Percolator.Core.Kernels.Specs.InvMkt Percolator.Verify.TypedChainComposition
-open Percolator.Verify.TypedSimpleSpecs Percolator.Verify.TypedCloseAccountExists
+open Percolator.Verify.AbstractSimpleSpecs Percolator.Verify.TypedCloseAccountExists
 open Percolator.Verify.AbstractWorld Percolator.Verify.AbstractCoreHelpers
 open Percolator.Verify.AbstractCoreMaintBridge Percolator.Verify.AbstractCoreOp13
 open Percolator.Verify.AbstractBufferShortfallKernels

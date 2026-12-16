@@ -15,7 +15,7 @@ open LeanSVM LeanSVM.Verify Percolator Percolator.TypedAccounts
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open TypedChainComposition TypedPnlSolvent AbstractResolveFrontedDebt AbstractResolveDebtBase
 open AbstractResolveDebtLegOps AbstractResolveDebtVault AbstractResolveDebtSimpleA AbstractResolveDebtSimpleB
-open AbstractMarketSumsTransport TypedSimpleSpecs AgaveAuto TxCommitFrame TypedSimpleWire Classical
+open AbstractMarketSumsTransport AbstractSimpleSpecs AgaveAuto TxCommitFrame TypedSimpleWire Classical
 
 variable {w : TypedWorld} {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey}
   {ix : ByteArray} {t : SvmState} {pKeys : List Pubkey} {U : Pubkey → Nat}

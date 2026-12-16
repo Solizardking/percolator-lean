@@ -12,7 +12,7 @@ open Percolator.InsuranceModule Percolator.Verify.TypedChainComposition Percolat
 open Percolator.Verify.AbstractAuthenticModulePoolHelpers Percolator.Verify.AbstractCorePoolHistory
 open Percolator.Verify.TypedAgavePoolTrace Percolator.Verify.AbstractInsuranceSpecs
 open Percolator.Verify.TypedInsCoreLiveOpsLaw Percolator.Verify.TypedModuleMathAndIns
-open Percolator.Verify.TypedBufferNavAndBounty Percolator.Verify.AbstractCoreLiveInsBuf
+open Percolator.Verify.AbstractBufferNavAndBounty Percolator.Verify.AbstractCoreLiveInsBuf
 open Percolator.Verify.AbstractCoreLiveClaim Percolator.Verify.AbstractCoreLiveTradeCore
 open Percolator.Verify.AbstractCorePoolNav
 

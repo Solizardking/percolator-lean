@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedGenesisReachable
+import Percolator.Verify.AbstractGenesisReachable
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -13,7 +13,7 @@ namespace Percolator.Verify.AbstractResolveDebtWitFix
 
 open LeanSVM LeanSVM.Verify LeanSVM.Input LeanSVM.Math
 open Percolator Percolator.TypedAccounts
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedGenesisReachable
+open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractGenesisReachable
 
 /-- Oracle authority key (also the authority of the liquidator token account). -/
 def wOracle : Pubkey := ⟨1, 0, 0, 0⟩

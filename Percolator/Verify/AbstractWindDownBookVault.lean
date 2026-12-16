@@ -6,7 +6,7 @@ import Percolator.Verify.AbstractPoolBucketTrace
 namespace Percolator.Verify.AbstractWindDownBookVault
 
 open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedChainSums AbstractMarketSumsTransport Classical
-  TypedSimpleSpecs TypedVaultSpecs AgaveAuto TxCommitFrame TypedSimpleWire AbstractWindDownBookBase
+  AbstractSimpleSpecs TypedVaultSpecs AgaveAuto TxCommitFrame TypedSimpleWire AbstractWindDownBookBase
   AbstractWindDownBookTransport
 
 variable {w : TypedWorld} {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey}

@@ -196,22 +196,23 @@ theorem multiDex_step_preserves_world_and_sums (w : TypedWorld) {dexSet : List P
     market_rules_frozen_step t hInv, AbstractPortfolioSumsTrace.typedChainStep_preserves_portfolioSums t hInv⟩
 theorem multiDex_agaveTrace_from_genesis_inv_and_sums (w : TypedWorld) {dexSet : List Pubkey}
     (hD : MultiDexSeedDomain w dexSet) {c0 c1 cN : AccountDb} {signers : List Pubkey} {mintKey payer : Pubkey}
-    (genesis : TypedGenesisReachable.CleanGenesis w c0 mintKey payer)
-    (step : TypedGenesisReachable.InitDexStep w c0 signers mintKey payer c1) (hist : MultiDexHistory w dexSet c1 cN) :
+    (genesis : AbstractGenesisReachable.CleanGenesis w c0 mintKey payer)
+    (step : AbstractGenesisReachable.InitDexStep w c0 signers mintKey payer c1)
+    (hist : MultiDexHistory w dexSet c1 cN) :
     w.Inv cN ∧ w.Frozen c1 cN ∧ RulesFrozen w.progId w.dexKey c1 cN ∧ PortfolioSums w.progId cN w.dexKey := by
   have sc := hist.toVaultScopedTrace hD
-  have st := (TypedGenesisReachable.genesis_initDex_establishes_fullInv w genesis step).1
+  have st := (AbstractGenesisReachable.genesis_initDex_establishes_fullInv w genesis step).1
   have pr := TypedComposition.programAgaveTrace_preserves_globalInv w sc st
   exact ⟨pr.1, pr.2, market_rules_frozen_trace w sc st,
     (AbstractPortfolioSumsTrace.programAgaveTrace_portfolioSums_from_genesis w genesis step sc).2⟩
 theorem multiDex_portfolio_le_vault_from_genesis (w : TypedWorld) {dexSet : List Pubkey}
     (hD : MultiDexSeedDomain w dexSet) {c0 c1 cN : AccountDb} {signers : List Pubkey} {mintKey payer : Pubkey}
-    (genesis : TypedGenesisReachable.CleanGenesis w c0 mintKey payer)
-    (step : TypedGenesisReachable.InitDexStep w c0 signers mintKey payer c1) (hist : MultiDexHistory w dexSet c1 cN)
+    (genesis : AbstractGenesisReachable.CleanGenesis w c0 mintKey payer)
+    (step : AbstractGenesisReachable.InitDexStep w c0 signers mintKey payer c1) (hist : MultiDexHistory w dexSet c1 cN)
     {key : Pubkey} {a : ChainAcct} (live : PortfolioAt w.progId w.dexKey cN key a) :
     (pflOf a).capital.toNat + (pflOf a).totalLockedMm.toNat ≤ (cN.acctOrEmpty w.vaultKey).splAmount.toNat :=
   (AbstractMarketSumsTrace.programAgaveTrace_preserves_fullInv w (hist.toVaultScopedTrace hD)
-    (TypedGenesisReachable.genesis_initDex_establishes_fullInv w genesis step)).portfolio_le_vault live
+    (AbstractGenesisReachable.genesis_initDex_establishes_fullInv w genesis step)).portfolio_le_vault live
 abbrev FlatWithdrawPost (w : TypedWorld) (cN : AccountDb) (pflKey ownerKey destKey mintKey tokKey : Pubkey)
     (vlt dst : ChainAcct) (t : SvmState) (cOut : AccountDb) : Prop :=
   let amount := (pflOf (cN.acctOrEmpty pflKey)).capital
@@ -254,8 +255,8 @@ theorem multiDexTrace_flat_exit (H : WaveHandlers w) {c0 : AccountDb} (tr : Mult
   exact ⟨hcap, t, cOut, hF.trans hF', hrun, hOut, hI', rest⟩
 theorem multiDex_core_flat_withdraw_from_genesis {dexSet : List Pubkey} (hD : MultiDexSeedDomain w dexSet)
     {c0 c1 cMid : AccountDb} {signers : List Pubkey} {mintKey payer : Pubkey}
-    (genesis : TypedGenesisReachable.CleanGenesis w c0 mintKey payer)
-    (step : TypedGenesisReachable.InitDexStep w c0 signers mintKey payer c1)
+    (genesis : AbstractGenesisReachable.CleanGenesis w c0 mintKey payer)
+    (step : AbstractGenesisReachable.InitDexStep w c0 signers mintKey payer c1)
     (hist1 : MultiDexHistory w dexSet c1 cMid) (cap0 : Nat)
     (history : OwnerScopedHistory w ownerKey pflKey cMid cN) (hU2 : OwnerScopedHistory.UsesDexSet dexSet history)
     (flat : FlatNonDelegatedPortfolioAt w.progId w.dexKey ownerKey cMid pflKey cap0) (positive : 0 < cap0) :

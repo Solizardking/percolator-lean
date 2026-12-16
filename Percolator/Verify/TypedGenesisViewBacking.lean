@@ -64,8 +64,8 @@ theorem sync_dex_poolTotal {db : AccountDb} {s : SvmState} {dex : AccountView}
     and `debit`) from clean `InitDex` genesis, `VaultScopedTrace`, `WdGuards`, and `AcctViewSync`. -/
 theorem corePoolBacking_from_genesis (w : TypedWorld)
     {c0 c1 cN : AccountDb} {signers : List Pubkey} {mintKey payer mktKey : Pubkey} {kind : UInt8}
-    (genesis : TypedGenesisReachable.CleanGenesis w c0 mintKey payer)
-    (step : TypedGenesisReachable.InitDexStep w c0 signers mintKey payer c1)
+    (genesis : AbstractGenesisReachable.CleanGenesis w c0 mintKey payer)
+    (step : AbstractGenesisReachable.InitDexStep w c0 signers mintKey payer c1)
     {trace : w.AgaveTrace c1 cN} (scope : VaultScopedTrace w trace)
     {s : SvmState} {pool receipt owner dex mkt destTok mint vault tokProg percProg : AccountView}
     {progId : Ptr} {ix : LeanSVM.ByteSlice} {ins payout : UInt64} {d m vlt : ChainAcct}
@@ -111,8 +111,8 @@ abbrev VaultOp7Backing (s : SvmState) (a : Accs) (amount : UInt64) : Prop :=
 /-- Discharge `GeneralOp7TrailHyps.totalCapital`, `vaultBalance`, and `spl.debit` from genesis. -/
 theorem vaultOp7Backing_from_genesis (w : TypedWorld)
     {c0 c1 cN : AccountDb} {signers : List Pubkey} {mintKey payer pflKey : Pubkey}
-    (genesis : TypedGenesisReachable.CleanGenesis w c0 mintKey payer)
-    (step : TypedGenesisReachable.InitDexStep w c0 signers mintKey payer c1)
+    (genesis : AbstractGenesisReachable.CleanGenesis w c0 mintKey payer)
+    (step : AbstractGenesisReachable.InitDexStep w c0 signers mintKey payer c1)
     {trace : w.AgaveTrace c1 cN} (scope : VaultScopedTrace w trace)
     {s : SvmState} {a : Accs} {d f vlt : ChainAcct} {amount : UInt64}
     (sDex : AcctViewSync cN s a.dex w.dexKey d)

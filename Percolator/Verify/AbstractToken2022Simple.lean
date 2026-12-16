@@ -4,7 +4,7 @@
   and `updateOracle` / `createMarket` preservation.
 -/
 import Percolator.Verify.AbstractToken2022Scope
-import Percolator.Verify.TypedSimpleSpecs
+import Percolator.Verify.AbstractSimpleSpecs
 import LeanSVM.Verify.Hygiene
 
 namespace Percolator.Verify.AbstractToken2022Simple
@@ -12,7 +12,7 @@ namespace Percolator.Verify.AbstractToken2022Simple
 open LeanSVM LeanSVM.Verify LeanSVM.Input LeanSVM.Math
 open LeanSVM.Verify.TxCommitFrame LeanSVM.Verify.FrameAuto LeanSVM.Verify.AgaveAuto
 open Percolator Percolator.TypedAccounts Percolator.Core.SimpleOps
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedSimpleSpecs
+open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractSimpleSpecs
 open Percolator.Verify.TypedVaultWire (DirtyOK dirtyOK_market not_mkt not_pfl not_retired)
 open Percolator.Verify.TypedSimpleWire (acct_eq acctOrEmpty_some_eq accountFrame_of_avoid
   in_slot_dirty lamports_avoid)

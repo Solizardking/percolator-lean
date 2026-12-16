@@ -21,8 +21,8 @@ structure GenesisInv (w : TypedWorld) (c : AccountDb) : Prop where
   oiAll : AllMarketsOiLeRaw w.progId w.dexKey c
 
 theorem genesisInv_from_genesis (w : TypedWorld) {c0 c1 cN : AccountDb} {signers : List Pubkey}
-    {mintKey payer : Pubkey} (genesis : TypedGenesisReachable.CleanGenesis w c0 mintKey payer)
-    (initStep : TypedGenesisReachable.InitDexStep w c0 signers mintKey payer c1)
+    {mintKey payer : Pubkey} (genesis : AbstractGenesisReachable.CleanGenesis w c0 mintKey payer)
+    (initStep : AbstractGenesisReachable.InitDexStep w c0 signers mintKey payer c1)
     {trace : w.AgaveTrace c1 cN} (scope : VaultScopedTrace w trace) : GenesisInv w cN :=
   have ps := AbstractPortfolioSumsTrace.programAgaveTrace_portfolioSums_from_genesis w genesis initStep scope
   ⟨ps.1, ps.2, AbstractPoolBucketTrace.programAgaveTrace_poolBucketSum_from_genesis w 1 genesis initStep scope,

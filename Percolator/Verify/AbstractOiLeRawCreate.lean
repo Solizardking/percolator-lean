@@ -12,7 +12,7 @@ Proves that `Core.SimpleOps.handleCreateMarket` initializes a market with `oiLon
 namespace Percolator.Verify.AbstractOiLeRawCreate
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.Core.SimpleOps Percolator.TypedAccounts
-open TypedChainComposition TypedChainSums AbstractMarketSumsTransport Classical TypedSimpleSpecs
+open TypedChainComposition TypedChainSums AbstractMarketSumsTransport Classical AbstractSimpleSpecs
 open AgaveAuto TxCommitFrame TypedSimpleWire AbstractOiLeRawBase AbstractCoreTxWireBase
 
 private theorem copy_oiRaw {mData off src : Ptr} {c : Prop} [Decidable c] {s t : SvmState}

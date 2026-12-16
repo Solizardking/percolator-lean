@@ -21,12 +21,12 @@ theorem keep_closeAccount (w : TypedWorld) : Keeps w .closeAccount :=
   fun c _ (.live _ _ metas signers ix _ sPost bounds _ _ _ run _) k a m2 ha _ _ hb hmb => by
   obtain ⟨t, defaultRun, committed⟩ := TypedSimpleWire.simple_default_run (o := .closeAccount) (by simp) run
   obtain ⟨b, -, ne, -, hWrt, wj, hOwnPre, closeSize, size, hSzVal, -, hRun⟩ :=
-    TypedSimpleSpecs.closeAccount_effect bounds defaultRun
+    AbstractSimpleSpecs.closeAccount_effect bounds defaultRun
   have fit4 : 4 ≤ closeSize.toNat := size.elim (· ▸ by decide) (· ▸ by decide)
   have hs : (b.tx.acct 0).data.size = closeSize.toNat := (hSzVal ▸ (show (b.tx.sPre.readU64 (b.tx.slotPtr 0 +
     ABI.accDataLenOffset)).toNat = (b.tx.acct 0).data.size from AgaveAuto.readAccDataLen_of_dataFrame (b := b.tx)
     (i := 0) (dirty := []) (s := b.tx.sPre) (MemStackOr.refl _ _) b.acc_nonDup)).symm
-  obtain ⟨_, mid, hFr0, hLam, magic⟩ := TypedSimpleSpecs.closeTail b.tx b.acc_nonDup b.dest_canon_nonDup
+  obtain ⟨_, mid, hFr0, hLam, magic⟩ := AbstractSimpleSpecs.closeTail b.tx b.acc_nonDup b.dest_canon_nonDup
     (fun eq => ne ((congrArg b.tx.key eq).trans b.dest_canon_key)) hWrt wj hSzVal (Nat.le_of_eq hs.symm) fit4
     b.dest_canon_key hRun
   let keep {x} (hx : inSlotHeaderOrData (b.tx.slotPtr 0) (b.tx.acct 0).data.size x) : t.mem x = mid.mem x :=

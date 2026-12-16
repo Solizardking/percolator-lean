@@ -1,6 +1,6 @@
 /- Account, invariant, and ledger preservation for the eight simple handlers. -/
 import Percolator.Verify.TypedChainComposition
-import Percolator.Verify.TypedSimpleSpecs
+import Percolator.Verify.AbstractSimpleSpecs
 import Percolator.Verify.AbstractCoreExactRules
 import LeanSVM.Verify.TxCommitAuto
 import LeanSVM.Verify.FrameAuto
@@ -12,7 +12,7 @@ namespace Percolator.Verify.TypedSimpleWire
 open LeanSVM LeanSVM.Verify LeanSVM.Input LeanSVM.Math
 open Percolator Percolator.TypedAccounts Percolator.Core.SimpleOps
 open Percolator.Verify.TypedChainComposition
-open Percolator.Verify.TypedSimpleSpecs
+open Percolator.Verify.AbstractSimpleSpecs
 open Percolator.Core.Kernels.Specs (PFrame)
 open Percolator.Core.Kernels.Specs.InvMkt (KeepsInv sweepResolvedDust_preserves_inv)
 open Percolator.Verify.TypedVaultWire
@@ -778,7 +778,7 @@ theorem initDex_unpack_default {c metas sg ix p hCpi v}
     Lifecycle.InitDexAccs.unpack ACC_MEM_LO (serializeTx c metas sg ix p) =
       .ok v (serializeTx c metas sg ix p) := pre_ok (cpiFree_unpack_initDex _) run
 
-/-! ## 8b. Private compatibility shims for `TypedGenesisReachable` (`wire%`) -/
+/-! ## 8b. Private compatibility shims for `AbstractGenesisReachable` (`wire%`) -/
 theorem disj_of_inDirtyDataSlots (b : TxSlotBundle c metas signers ix p k) (DirtyKeys
     : Pubkey → Prop) {dirty : List Nat} (hKey : ∀ i : Fin k, i.val ∈ dirty → DirtyKeys (b.key i)) : SlotsAvoid c metas
     signers DirtyKeys (b.inDirtyDataSlots dirty) :=

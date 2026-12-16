@@ -3,7 +3,7 @@ import Percolator.Verify.AbstractCoreLiveSweep
 namespace Percolator.Verify.AbstractCoreLiveClaim
 
 open AbstractCoreLiveInsBuf AbstractCoreLiveRefresh AbstractCoreLiveSweep LeanSVM LeanSVM.Verify TypedChainComposition
-open AbstractInsuranceSpecs TypedInsCoreLiveOpsLaw TypedBufferNavAndBounty LeanSVM.Verify.PeelFrameAuto
+open AbstractInsuranceSpecs TypedInsCoreLiveOpsLaw AbstractBufferNavAndBounty LeanSVM.Verify.PeelFrameAuto
 open AbstractCoreInsBufLink AbstractTradeWire1 Percolator.Core.Kernels.Specs Percolator.Core.Kernels
 attribute [local instance] refresh_require_market
 
@@ -20,7 +20,7 @@ theorem compiled_resolveMarket_ins_buf_laws
   obtain ⟨t, defaultRun, committed⟩ :=
     TypedSimpleWire.simple_default_run (o := .resolveMarket) (by simp) run
   obtain ⟨⟨v, d0, m0, -, hm0, -, status, -⟩, b, d, m, mid, hd, hm, dex, market, -, pf, writes, -, read, sweep⟩ :=
-    TypedSimpleSpecs.resolveMarket_effect bounds defaultRun
+    AbstractSimpleSpecs.resolveMarket_effect bounds defaultRun
   obtain rfl : m = m0 := Option.some.inj (hm.symm.trans hm0)
   have dirty : MemStackOr b.tx.sPre t (b.tx.inDirtyDataSlots [0, 1]) :=
     (writes.weaken fun _ => TypedSimpleWire.in_slot_dirty (b.allNonDup 1) (by simp) hm market.2.1).trans_same

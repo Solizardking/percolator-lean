@@ -8,7 +8,7 @@ import Percolator.Verify.AbstractCoreExactRules
 namespace Percolator.Verify.AbstractCoreAdminCommit
 open LeanSVM LeanSVM.Verify Percolator Percolator.TypedAccounts
 open Percolator.Core.SimpleOps Percolator.Core.VaultOps
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedSimpleSpecs
+open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractSimpleSpecs
 open Percolator.Verify.TypedSimpleWire Percolator.Verify.TypedVaultSpecs Percolator.Verify.AbstractToken2022VaultCpi
 open Percolator.Verify.AbstractWorld Percolator.Verify.AbstractCoreHelpers Percolator.Verify.AbstractCorePoolBridge
 

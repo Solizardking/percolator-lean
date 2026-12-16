@@ -23,7 +23,7 @@ The following four economic and availability assumptions are factored out of the
 
 **Common proof conditions.** Accounts must be valid, signatures authentic, and addresses and PDA seeds covered by the theorem's scope. In Core chain traces (`ProgramAgaveTrace`), [`VaultScopedTrace`](Percolator/Verify/TypedChainComposition.lean#L614) requires `VaultSeedScope` at every step: whenever `Core.dispatch` succeeds on an outflow opcode (`7, 9, 12, 21, 25`: `WithdrawCollateral`, `WithdrawInsurance`, `Liquidate`, `ClaimReward`, `WithdrawBuffer`), the slot-0 DEX key must lie in `w.vaultSeedDomain` for all PDA bumps. The runtime and token program must obey their modeled ownership, signing and transfer rules. Histories start at successful initialization or the stated valid balances. Transactions must reach a block; code does not control ordering or inclusion. An unrelated transaction must not also carry your authorization to spend unrelated funds.
 
-[Account and signer model](Percolator/Verify/TypedChainComposition.lean#L312) · [Initialization](Percolator/Verify/TypedGenesisReachable.lean#L386) · [Address coverage](Percolator/Verify/AbstractMultiDexIsolation.lean#L113)
+[Account and signer model](Percolator/Verify/TypedChainComposition.lean#L312) · [Initialization](Percolator/Verify/AbstractGenesisReachable.lean#L220) · [Address coverage](Percolator/Verify/AbstractMultiDexIsolation.lean#L113)
 
 ## Blast Radius: What Each Program Can (and Cannot) Break
 
@@ -153,7 +153,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Limits:** A delegated matcher can fill its authorized portfolio without another LP signature. Settlement, liquidation, ADL and wind-down have separate rules.
 
-**Proofs:** [Withdrawal](Percolator/Verify/TypedVaultSpecs.lean#L1304) · [Direct trade](Percolator/Verify/TypedTradeAndLiqSpecs.lean#L183) · [Matcher authorization](Percolator/Verify/TypedTradeAndLiqSpecs.lean#L625) · [Account closure](Percolator/Verify/TypedSimpleSpecs.lean#L541).
+**Proofs:** [Withdrawal](Percolator/Verify/TypedVaultSpecs.lean#L1304) · [Direct trade](Percolator/Verify/TypedTradeAndLiqSpecs.lean#L183) · [Matcher authorization](Percolator/Verify/TypedTradeAndLiqSpecs.lean#L625) · [Account closure](Percolator/Verify/AbstractSimpleSpecsB.lean#L253).
 
 ### 3. Can the market maker change my terms?
 
@@ -201,7 +201,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Limits:** Refreshing does not guarantee payment. Extreme gains can reach integer limits. After wind-down, a shortage can reduce unpaid claims using one fixed ratio with downward rounding. Whole-trace `MarketPnlSolvent` is not proved; the repository contains counterexamples to its unconditional form.
 
-**Proofs:** [Live payout](Percolator/Verify/AbstractKernelSpecsRealize.lean#L155) · [Repayment order](Percolator/Verify/AbstractKernelSpecsMath.lean#L61) · [Gain limits](Percolator/Verify/AbstractKernelSpecsFirewall.lean#L168) · [Resolution](Percolator/Verify/TypedSimpleSpecs.lean#L360) · [Claim rounding](Percolator/Verify/TypedSequentialShortfall.lean#L130).
+**Proofs:** [Live payout](Percolator/Verify/AbstractKernelSpecsRealize.lean#L155) · [Repayment order](Percolator/Verify/AbstractKernelSpecsMath.lean#L61) · [Gain limits](Percolator/Verify/AbstractKernelSpecsFirewall.lean#L168) · [Resolution](Percolator/Verify/AbstractSimpleSpecsB.lean#L74) · [Claim rounding](Percolator/Verify/TypedSequentialShortfall.lean#L130).
 
 ### 9. Can my position be automatically reduced?
 

@@ -46,8 +46,8 @@ private theorem dex_ne_mkt_of_gb {w : TypedWorld} {c : AccountDb} {d m : ChainAc
     claimant uniqueness, completeness, and explicit pre-state account linkage. -/
 theorem winddown_composed_exit_from_genesis_book (w : TypedWorld) {c0 c1 cN : AccountDb}
     {signers : List Pubkey} {mintKey payer mk : Pubkey} {m : ChainAcct}
-    (genesis : TypedGenesisReachable.CleanGenesis w c0 mintKey payer)
-    (initStep : TypedGenesisReachable.InitDexStep w c0 signers mintKey payer c1)
+    (genesis : AbstractGenesisReachable.CleanGenesis w c0 mintKey payer)
+    (initStep : AbstractGenesisReachable.InitDexStep w c0 signers mintKey payer c1)
     {trace : w.AgaveTrace c1 cN} (scope : VaultScopedTrace w trace)
     (hcdb : ChainDataBounded cN) (hm : MarketAt w.progId w.dexKey cN mk m)
     (hwd : (mktOf m).status = STATUS_WINDDOWN)

@@ -241,7 +241,7 @@ theorem slot_owner_len_of_writesOnly {c : Chain} {metas : List TxAccMeta} {sg : 
     have : ABI.accDataLenOffset.toNat = 80 := rfl
     rw [u64_add_toNat_noWrap (by omega), this]
   have h8 : (8 : UInt64).toNat = 8 := rfl
-  exact ⟨(TypedIncMintCpiH.readPk_eq_of_mem_agree (by omega) fun x hx1 hx2 =>
+  exact ⟨(AbstractIncMintCpiH.readPk_eq_of_mem_agree (by omega) fun x hx1 hx2 =>
       hWO x (by omega) (hOut x (by omega) (by omega))).trans hInfo.2.2.2.2.1,
     (readU64_eq_of_memEqRange (by omega) fun x hx =>
       hWO x (by

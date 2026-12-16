@@ -11,7 +11,7 @@ open Percolator.Verify.TypedAuthenticCoreReplayPrims Percolator.Verify.AbstractA
 open Percolator.Verify.AbstractAuthenticLinkedCommitWriteback Percolator.Verify.AbstractAuthenticLinkedMidInv
 open Percolator.Verify.AbstractCorePoolHistory Percolator.Verify.TypedAgavePoolTrace
 open Percolator.Verify.AbstractInsuranceSpecs Percolator.Verify.AbstractShareLedgerIns
-open Percolator.Verify.TypedBufferNavAndBounty Percolator.Verify.AbstractCoreLiveInsBuf
+open Percolator.Verify.AbstractBufferNavAndBounty Percolator.Verify.AbstractCoreLiveInsBuf
 open Percolator.Verify.AbstractCoreLiveClaim Percolator.Verify.AbstractCoreLiveTradeCore
 
 section

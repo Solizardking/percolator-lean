@@ -1,17 +1,9 @@
-import Percolator.Verify.TypedIncMintCpiB
-
-/-!
-# Compiled `CPI.tokenMintToSigned` Full State-Level Spec Over Authentic `defaultCpiHandler`
-
-Wraps `TypedIncMintCpiB.mirrorExecMintTo_ok` with the 96-byte PDA signer stack frame of
-`CPI.tokenMintToSigned` (`LeanSVM/CPI.lean:142`), giving `tokenMintToSigned_ok`.
--/
-
-namespace Percolator.Verify.TypedIncMintCpi
-
+import Percolator.Verify.AbstractIncMintCpiB
+/-! # Compiled `CPI.tokenMintToSigned` Spec Over Authentic `defaultCpiHandler`: `mirrorExecMintTo_ok` plus the
+96-byte PDA signer stack frame of `CPI.tokenMintToSigned` (`LeanSVM/CPI.lean:142`). -/
+namespace Percolator.Verify.AbstractIncMintCpi
 open LeanSVM LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.SplTokenSpecs
-open Percolator.Verify.TypedIncMintCpiA Percolator.Verify.TypedIncMintCpiB
-
+open Percolator.Verify.AbstractIncMintCpiA Percolator.Verify.AbstractIncMintCpiB
 /-- **Compiled `CPI.tokenMintToSigned` Full State-Level Spec Over Authentic `defaultCpiHandler`**. -/
 theorem tokenMintToSigned_ok {tokProg mint dest pdaAuth : AccountView}
     {amount : UInt64} {tagU32 : UInt32} {keySeedPtr : Ptr} {bump : UInt8}
@@ -45,24 +37,7 @@ theorem tokenMintToSigned_ok {tokProg mint dest pdaAuth : AccountView}
         pubkeyToBytes (accKey s0 pdaAuth) ∧
       ConcreteIsOffCurvePda (accKey s0 pdaAuth)) ∧
     (∀ x : UInt64, ACC_MEM_LO.toNat ≤ x.toNat → ¬ SplMintToFootprint mint dest x → sPost.mem x = s0.mem x) := by
-  have hDef : CPI.tokenMintToSigned tokProg mint dest pdaAuth amount tagU32 keySeedPtr bump =
-      (do
-        let sbuf ← stackAlloc 96
-        storeU64 sbuf 0 mint
-        storeU64 sbuf 8 dest
-        storeU64 sbuf 16 pdaAuth
-        storeU32 (sbuf + 24) 0 tagU32
-        storeU8 (sbuf + 24) 4 bump
-        storeU64 (sbuf + 32) 0 (sbuf + 24)
-        storeU64 (sbuf + 32) 8 4
-        storeU64 (sbuf + 32) 16 keySeedPtr
-        storeU64 (sbuf + 32) 24 32
-        storeU64 (sbuf + 32) 32 (sbuf + 24 + 4)
-        storeU64 (sbuf + 32) 40 1
-        storeU64 (sbuf + 80) 0 (sbuf + 32)
-        storeU64 (sbuf + 80) 8 3
-        mirrorExecMintTo tokProg sbuf amount (sbuf + 80)) := rfl
-  rw [hDef] at hOk
+  unfold CPI.tokenMintToSigned at hOk
   rcases (bind_ok_iff _ _ _ _ _).mp hOk with ⟨a, s1, hAlloc, hOk⟩
   have h96 : (96 : UInt64).toNat = 96 := rfl
   have hStackLt64 : STACK_MEM_HI.toNat < 2 ^ 64 := by decide
@@ -75,56 +50,33 @@ theorem tokenMintToSigned_ok {tokProg mint dest pdaAuth : AccountView}
   rcases (bind_ok_iff _ _ _ _ _).mp hOk with ⟨_, sA0, hW2, hOk⟩
   have hsA0 := storeU64_ok_elim hW2
   have ha24 := ptr_add (b := a) 24 24 (by omega)
-  rw [show a + 32 = a + 24 + 8 by
-    rw [u64_add_assoc]
-    rfl, show a + 80 = a + 24 + 56 by
-    rw [u64_add_assoc]
-    rfl] at hOk
+  rw [show a + 32 = a + 24 + 8 from (u64_add_assoc a 24 8).symm,
+    show a + 80 = a + 24 + 56 from (u64_add_assoc a 24 56).symm] at hOk
   obtain ⟨sA, hASp, hAH, hAC, _, _, hAPriv, hPdaBuf, hPdaOut, hExec⟩ := pda3_stores_bind_ok (by omega) hOk
   have ha8 := ptr_add (b := a) 8 8 (by omega)
   have ha16 := ptr_add (b := a) 16 16 (by omega)
   have h8 : (8 : UInt64).toNat = 8 := rfl
   have hS3 : sA0.readU64 a = mint ∧ sA0.readU64 (a + 8) = dest ∧ sA0.readU64 (a + 16) = pdaAuth ∧
       ∀ x, ¬ inSpanNat a 24 x → sA0.mem x = s1.mem x := by
+    have hD : ∀ p q : UInt64, p.toNat + 8 ≤ q.toNat ∨ q.toNat + 8 ≤ p.toNat → spansDisjoint p 8 q 8 :=
+      fun p q h => h
     refine ⟨?_, ?_, ?_, fun x hx => ?_⟩
-    · rw [hsA0, hs3, hs2, u64_add_0,
-        readU64_eq_of_memEqRange (s2 := s1.writeU64 a mint) (by omega) fun x hx => by
-          rw [mem_writeU64_outside_span _ _ x _ (by omega) (fun h => by
-              unfold inSpan at hx h
-              omega),
-            mem_writeU64_outside_span _ _ x _ (by omega) (fun h => by
-              unfold inSpan at hx h
-              omega)], SvmState.readU64_writeU64_same]
-    · rw [hsA0, hs3, readU64_eq_of_memEqRange (s2 := s2.writeU64 (a + 8) dest) (by omega) fun x hx =>
-        mem_writeU64_outside_span _ _ x _ (by omega) (fun h => by
-          unfold inSpan at hx h
-          omega), SvmState.readU64_writeU64_same]
+    · rw [hsA0, hs3, hs2, u64_add_0, readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega) (hD _ _ (by omega)),
+        readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega) (hD _ _ (by omega)),
+        SvmState.readU64_writeU64_same]
+    · rw [hsA0, hs3, readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega) (hD _ _ (by omega)),
+        SvmState.readU64_writeU64_same]
     · rw [hsA0, SvmState.readU64_writeU64_same]
-    · rw [hsA0, hs3, hs2, u64_add_0,
-        mem_writeU64_outside_span _ _ x _ (by omega) (fun h => hx ⟨by
-          unfold inSpan at h
-          omega, by
-          unfold inSpan at h
-          omega⟩),
-        mem_writeU64_outside_span _ _ x _ (by omega) (fun h => hx ⟨by
-          unfold inSpan at h
-          omega, by
-          unfold inSpan at h
-          omega⟩),
-        mem_writeU64_outside_span _ _ x _ (by omega) (fun h => hx ⟨by
-          unfold inSpan at h
-          omega, by
-          unfold inSpan at h
-          omega⟩)]
+    · rw [hsA0, hs3, hs2, writeU64_mem_outside_buf _ a 16 _ x 24 (by omega) (by decide) hx,
+        writeU64_mem_outside_buf _ a 8 _ x 24 (by omega) (by decide) hx,
+        writeU64_mem_outside_buf _ a 0 _ x 24 (by omega) (by decide) hx]
   have hAOut : ∀ x, ¬ inSpanNat a 96 x → sA.mem x = s0.mem x := fun x hx => by
-    rw [hPdaOut x (fun hin => hx ⟨by
+    unfold inSpanNat at hx
+    rw [hPdaOut x (fun hin => by
         unfold inSpanNat at hin
-        omega, by
+        omega), hS3.2.2.2 x (fun hin => by
         unfold inSpanNat at hin
-        omega⟩),
-      hS3.2.2.2 x (fun hin => hx ⟨hin.1, by
-        unfold inSpanNat at hin
-        omega⟩), hs1]
+        omega), hs1]
   have hAbvA := stack_preserves_above_accLo (by omega) hAOut
   have hEq0 : ∀ p, p.toNat + 8 ≤ a.toNat + 24 → sA.readU64 p = sA0.readU64 p := fun p hp =>
     readU64_eq_of_memEqRange (by omega) fun x hx => hPdaOut x (fun hin => by
@@ -135,19 +87,13 @@ theorem tokenMintToSigned_ok {tokProg mint dest pdaAuth : AccountView}
       sA.callerSlotPrivileges = s0.callerSlotPrivileges ∧ sA.stackSp = a := by
     rw [hAH, hAC, hAPriv, hASp, hsA0, hs3, hs2, hs1]
     exact ⟨hHand, rfl, rfl, rfl⟩
-  have hASpLo : 272 ≤ sA.stackSp.toNat := by
-    rw [hAEq.2.2.2]
-    omega
-  have hASpHi : sA.stackSp.toNat ≤ STACK_MEM_HI.toNat := by
-    rw [hAEq.2.2.2]
-    omega
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8', h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19, hAuth, hFr⟩ :=
-    mirrorExecMintTo_ok hAEq.1 hAEq.2.1 hAEq.2.2.1 hASpLo hASpHi hAbvA
+    mirrorExecMintTo_ok hAEq.1 hAEq.2.1 hAEq.2.2.1 (hAEq.2.2.2 ▸ (by omega : 272 ≤ a.toNat))
+      (hAEq.2.2.2 ▸ (by omega : a.toNat ≤ STACK_MEM_HI.toNat)) hAbvA
       ((hEq0 a (by omega)).trans hS3.1) ((hEq0 (a + 8) (by omega)).trans hS3.2.1)
       ((hEq0 (a + 16) (by omega)).trans hS3.2.2.1) hTokLo hTokNW hTokId hMintLo hMintNW
       hDstLo hDstNW hAuthLo hAuthNW hDisjMD hExec
-  refine ⟨h1, h2, h3, h4, h5, h6, h7, h8', h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19, ?_, hFr⟩
-  intro hNS
+  refine ⟨h1, h2, h3, h4, h5, h6, h7, h8', h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19, fun hNS => ?_, hFr⟩
   obtain ⟨sPrep, hPrepOut, hPrepAbv, hSigned⟩ := hAuth hNS
   have hBufHi : (a - 272).toNat + 272 = a.toNat := by
     have : (272 : UInt64).toNat = 272 := rfl
@@ -158,17 +104,11 @@ theorem tokenMintToSigned_ok {tokProg mint dest pdaAuth : AccountView}
       unfold inSpanNat at hin
       rw [hAEq.2.2.2] at hin
       omega)
-  have h8k : ABI.accKeyOffset.toNat = 8 := rfl
-  have hKAuth : (AccountView.keyPtr pdaAuth).toNat = pdaAuth.toNat + 8 := by
-    rw [AccountView.keyPtr, u64_add_toNat_noWrap (by omega), h8k]
+  have hKAuth := keyPtr_toNat_of_lt (a := pdaAuth) (by omega)
   exact pda3_derive_from_buf (s := sPrep) (s0 := s0) (sbuf := a + 24) (by omega) (by omega)
     hSeedLo hSeedNW (by omega) (by omega) hPrepAbv
     (pda3Buf_transfer (by omega) (fun x hx => hGeA x (by
       unfold inSpanNat at hx
       omega)) hPdaBuf) hSigned
-
-end Percolator.Verify.TypedIncMintCpi
-
-open Lean Elab Command in
-#eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedIncMintCpi."
+end Percolator.Verify.AbstractIncMintCpi
+#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractIncMintCpi."

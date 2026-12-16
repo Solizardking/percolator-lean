@@ -63,11 +63,11 @@ theorem programAgaveTrace_preserves_poolBucketSum {kind : UInt8} {w : TypedWorld
 /-- Unconditional genesis-to-trace per-bucket sum (`kind = 0`: insurance, `kind ≠ 0`: buffer). -/
 theorem programAgaveTrace_poolBucketSum_from_genesis (w : TypedWorld)
     {c0 c1 cN : AccountDb} {signers : List Pubkey} {mintKey payer : Pubkey} (kind : UInt8)
-    (genesis : TypedGenesisReachable.CleanGenesis w c0 mintKey payer)
-    (step : TypedGenesisReachable.InitDexStep w c0 signers mintKey payer c1)
+    (genesis : AbstractGenesisReachable.CleanGenesis w c0 mintKey payer)
+    (step : AbstractGenesisReachable.InitDexStep w c0 signers mintKey payer c1)
     {trace : w.AgaveTrace c1 cN} (scope : VaultScopedTrace w trace) :
     PoolBucketSum kind w.progId cN w.dexKey :=
-  have start := TypedGenesisReachable.genesis_initDex_establishes_globalInv w genesis step
+  have start := AbstractGenesisReachable.genesis_initDex_establishes_globalInv w genesis step
   programAgaveTrace_preserves_poolBucketSum scope start.1
     (PoolBucketSum.of_initDex_genesis w kind genesis step)
 

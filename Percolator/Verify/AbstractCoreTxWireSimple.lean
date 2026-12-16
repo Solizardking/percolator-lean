@@ -12,7 +12,7 @@ any `P` with a `MktLaw` (fields `create`, `oracle`, `windDown`, `resolve`, `swee
 namespace Percolator.Verify.AbstractCoreTxWireSimple
 
 open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedChainSums
-open AbstractMarketSumsTransport Classical TypedSimpleSpecs TypedVaultSpecs AgaveAuto TxCommitFrame
+open AbstractMarketSumsTransport Classical AbstractSimpleSpecs TypedVaultSpecs AgaveAuto TxCommitFrame
 open TypedSimpleWire TypedGenesisNonFlatBacking AbstractPoolBucketBase
 open AbstractCoreTxWireBase AbstractCoreTxWireLaw AbstractCoreTxWireVault
 

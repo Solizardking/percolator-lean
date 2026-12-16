@@ -9,7 +9,7 @@ import Percolator.Verify.AbstractCoreHelpers
 import Percolator.Verify.AbstractCoreKernelBridge
 import Percolator.Verify.AbstractCoreVaultBridge
 import Percolator.Verify.AbstractCoreOp17
-import Percolator.Verify.TypedSimpleSpecs
+import Percolator.Verify.AbstractSimpleSpecs
 import LeanSVM.Verify.Hygiene
 
 namespace Percolator.Verify.AbstractCoreStep
@@ -17,7 +17,7 @@ namespace Percolator.Verify.AbstractCoreStep
 open LeanSVM LeanSVM.Verify Percolator
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Core.SimpleOps Percolator.Core.VaultOps Percolator.Core.TradeAndLiqOps
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedSimpleSpecs
+open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractSimpleSpecs
 open Percolator.Verify.AbstractTradeWire1 Percolator.Verify.TypedTradeAndLiqSpecs
 open Percolator.Verify.AbstractWorld Percolator.Verify.AbstractCoreHelpers
 open Percolator.Verify.AbstractCoreKernelBridge Percolator.Verify.AbstractCoreVaultBridge

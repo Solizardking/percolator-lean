@@ -9,7 +9,7 @@ namespace Percolator.Verify.AbstractAuthenticPoolInv
 open LeanSVM LeanSVM.Verify LeanSVM.Input LeanSVM.Verify.AgaveAuto
 open Percolator Percolator.Core Percolator.InsuranceModule
 open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractInsuranceSpecs
-open Percolator.Verify.TypedBufferNavAndBounty
+open Percolator.Verify.AbstractBufferNavAndBounty
 open Percolator.Verify.AbstractCorePoolNav Percolator.Verify.AbstractCorePoolHistory
 open Percolator.Verify.AbstractAuthenticPoolSetup
 

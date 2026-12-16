@@ -13,7 +13,7 @@ namespace Percolator.Verify.AbstractAuthenticPoolWitness
 open LeanSVM LeanSVM.Verify LeanSVM.ABI LeanSVM.Input LeanSVM.Verify.AgaveAuto
 open Percolator Percolator.Core Percolator.InsuranceModule AccountView
 open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractInsuranceSpecs
-open Percolator.Verify.TypedModuleMathAndIns Percolator.Verify.TypedBufferNavAndBounty
+open Percolator.Verify.TypedModuleMathAndIns Percolator.Verify.AbstractBufferNavAndBounty
 open Percolator.Verify.TypedBufferExitLiveness Percolator.Verify.AbstractCoreLiveInsBuf
 open Percolator.Verify.AbstractCorePoolNav Percolator.Verify.AbstractCorePoolHistory
 open Percolator.Verify.TypedAgavePoolTrace Percolator.Verify.TypedAuthenticCoreReplayPrims

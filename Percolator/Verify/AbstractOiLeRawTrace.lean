@@ -61,8 +61,8 @@ theorem programAgaveTrace_preserves_oiLeRaw {w : TypedWorld}
 /-- Every live market on a genesis-reachable Agave trace satisfies `oi ≤ rawBasis` on both sides. -/
 theorem programAgaveTrace_oiLeRaw_from_genesis (w : TypedWorld)
     {c0 c1 cN : AccountDb} {signers : List Pubkey} {mintKey payer : Pubkey}
-    (genesis : TypedGenesisReachable.CleanGenesis w c0 mintKey payer)
-    (step : TypedGenesisReachable.InitDexStep w c0 signers mintKey payer c1)
+    (genesis : AbstractGenesisReachable.CleanGenesis w c0 mintKey payer)
+    (step : AbstractGenesisReachable.InitDexStep w c0 signers mintKey payer c1)
     {trace : w.AgaveTrace c1 cN} (scope : VaultScopedTrace w trace) :
     AllMarketsOiLeRaw w.progId w.dexKey cN :=
   programAgaveTrace_from_genesis oiLaw w genesis step scope
@@ -70,8 +70,8 @@ theorem programAgaveTrace_oiLeRaw_from_genesis (w : TypedWorld)
 /-- Corollary: `RawOi` (`rawBasis = 0 → oi = 0`) holds for every live market reachable from genesis. -/
 theorem programAgaveTrace_rawOi_from_genesis (w : TypedWorld)
     {c0 c1 cN : AccountDb} {signers : List Pubkey} {mintKey payer : Pubkey}
-    (genesis : TypedGenesisReachable.CleanGenesis w c0 mintKey payer)
-    (step : TypedGenesisReachable.InitDexStep w c0 signers mintKey payer c1)
+    (genesis : AbstractGenesisReachable.CleanGenesis w c0 mintKey payer)
+    (step : AbstractGenesisReachable.InitDexStep w c0 signers mintKey payer c1)
     {trace : w.AgaveTrace c1 cN} (scope : VaultScopedTrace w trace)
     {k : Pubkey} {a : ChainAcct} (hm : MarketAt w.progId w.dexKey cN k a) :
     AbstractWindDownLosingComplete.RawOi (mktOf a) :=

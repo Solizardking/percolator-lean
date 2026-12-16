@@ -41,8 +41,8 @@ abbrev InsWdPost (kind : UInt8) (input : Ptr) (pool rec mkt dest vault : Account
 
 section GenesisExits
 variable (w : TypedWorld) {c0 c1 cN : AccountDb} {signers : List Pubkey} {mintKey0 payer : Pubkey}
-  (genesis : TypedGenesisReachable.CleanGenesis w c0 mintKey0 payer)
-  (step : TypedGenesisReachable.InitDexStep w c0 signers mintKey0 payer c1)
+  (genesis : AbstractGenesisReachable.CleanGenesis w c0 mintKey0 payer)
+  (step : AbstractGenesisReachable.InitDexStep w c0 signers mintKey0 payer c1)
   {trace : w.AgaveTrace c1 cN} (scope : VaultScopedTrace w trace)
 include genesis step scope
 

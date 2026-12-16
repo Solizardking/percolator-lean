@@ -7,7 +7,7 @@ import Percolator.Verify.TypedToken2022Guard
 namespace Percolator.Verify.AbstractCoreAdminBridge
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SplTokenSpecs Percolator Percolator.TypedAccounts
 open Percolator.Core.SimpleOps Percolator.Verify.TypedChainComposition
-open Percolator.Verify.TypedSimpleSpecs Percolator.Verify.TypedSimpleWire Percolator.Verify.TypedToken2022Guard
+open Percolator.Verify.AbstractSimpleSpecs Percolator.Verify.TypedSimpleWire Percolator.Verify.TypedToken2022Guard
 open Percolator.Verify.AbstractWorld Percolator.Verify.AbstractCoreHelpers
 open TxForward FrameAuto TxCommitFrame HandlerAuto WireAuto SymExec LeanSVM.Verify.SvmPeel
 

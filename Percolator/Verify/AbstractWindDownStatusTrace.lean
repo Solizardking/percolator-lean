@@ -242,12 +242,12 @@ theorem programAgaveTrace_preserves_validStatus {w : TypedWorld}
 
 theorem programAgaveTrace_validStatus_from_genesis (w : TypedWorld)
     {c0 c1 cN : AccountDb} {signers : List Pubkey} {mintKey payer : Pubkey}
-    (genesis : TypedGenesisReachable.CleanGenesis w c0 mintKey payer)
-    (initStep : TypedGenesisReachable.InitDexStep w c0 signers mintKey payer c1)
+    (genesis : AbstractGenesisReachable.CleanGenesis w c0 mintKey payer)
+    (initStep : AbstractGenesisReachable.InitDexStep w c0 signers mintKey payer c1)
     {tr : w.AgaveTrace c1 cN} (scope : VaultScopedTrace w tr) :
     AllMarketsValidStatus w.progId w.dexKey cN :=
   programAgaveTrace_preserves_validStatus scope
-    (TypedGenesisReachable.genesis_initDex_establishes_globalInv w genesis initStep).1
+    (AbstractGenesisReachable.genesis_initDex_establishes_globalInv w genesis initStep).1
     (AllMarketsValidStatus.of_initDex_genesis w genesis initStep)
 
 end Percolator.Verify.AbstractWindDownStatusTrace

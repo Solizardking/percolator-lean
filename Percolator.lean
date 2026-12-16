@@ -154,7 +154,9 @@ import Percolator.Verify.AbstractVaultCpiEndToEnd
 import Percolator.Verify.AbstractVaultCpiFixture
 import Percolator.Verify.AbstractVaultCpiWitnessIns
 import Percolator.Verify.AbstractVaultCpiWitnessPv
-import Percolator.Verify.TypedBufferNavAndBounty
+import Percolator.Verify.AbstractBufferNavAndBountyA
+import Percolator.Verify.AbstractBufferNavAndBountyB
+import Percolator.Verify.AbstractBufferNavAndBounty
 import Percolator.Verify.AbstractWithdrawOpenFits
 import Percolator.Verify.AbstractWithdrawOpenFresh
 import Percolator.Verify.AbstractWithdrawOpenLive

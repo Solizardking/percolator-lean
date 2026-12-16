@@ -7,13 +7,13 @@
 import Percolator.Verify.AbstractWorld
 import Percolator.Verify.AbstractCoreHelpers
 import Percolator.Verify.AbstractCorePoolBridge
-import Percolator.Verify.TypedSimpleSpecs
+import Percolator.Verify.AbstractSimpleSpecs
 
 namespace Percolator.Verify.AbstractCorePoolOps
 
 open LeanSVM LeanSVM.Verify Percolator
 open Percolator.Core.SimpleOps Percolator.Core.VaultOps
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedSimpleSpecs
+open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractSimpleSpecs
 open Percolator.Verify.TypedVaultSpecs
 open Percolator.Verify.AbstractWorld Percolator.Verify.AbstractCoreHelpers
 open Percolator.Verify.AbstractCorePoolBridge

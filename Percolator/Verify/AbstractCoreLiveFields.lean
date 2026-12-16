@@ -2,7 +2,8 @@ import Percolator.Verify.AbstractCoreLiveInsBuf
 
 namespace Percolator.Verify.AbstractCoreLiveFields
 
-open AbstractCoreLiveInsBuf LeanSVM LeanSVM.Verify AbstractInsuranceSpecs TypedInsCoreLiveOpsLaw TypedBufferNavAndBounty
+open AbstractCoreLiveInsBuf LeanSVM LeanSVM.Verify
+  AbstractInsuranceSpecs TypedInsCoreLiveOpsLaw AbstractBufferNavAndBounty
 open LeanSVM.Verify.FrameAuto LeanSVM.Verify.AgaveAuto TypedVaultSpecs
 
 variable {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray} {pid : Pubkey}
@@ -69,7 +70,7 @@ theorem compiled_initPortfolio_ins_buf_fields
     (live : isLiveMktAcct pid m1) : InsBufFieldsEq m1 m2 := by
   obtain ⟨t, defaultRun, committed⟩ :=
     TypedSimpleWire.simple_default_run (o := .initPortfolio) (by simp) run
-  have effect := TypedSimpleSpecs.initPortfolio_effect bounds defaultRun
+  have effect := AbstractSimpleSpecs.initPortfolio_effect bounds defaultRun
   obtain ⟨b, -, -, untouched⟩ := effect.1
   obtain ⟨a, lookup, size, -, -⟩ := effect.2 b
   exact insBufFieldsEq_of_untouched_size committed old new live lookup size (by decide) untouched
@@ -82,7 +83,7 @@ theorem compiled_setPortfolioMatcher_ins_buf_fields
     (live : isLiveMktAcct pid m1) : InsBufFieldsEq m1 m2 := by
   obtain ⟨t, defaultRun, committed⟩ :=
     TypedSimpleWire.simple_default_run (o := .setPortfolioMatcher) (by simp) run
-  have effect := TypedSimpleSpecs.setPortfolioMatcher_effect bounds defaultRun
+  have effect := AbstractSimpleSpecs.setPortfolioMatcher_effect bounds defaultRun
   obtain ⟨b, -, -, -, -, -, -, -, -, -, -, untouched⟩ := effect.1
   obtain ⟨a', lookup', -, size, -, -⟩ := effect.2 b
   exact insBufFieldsEq_of_untouched_size committed old new live lookup' size (by decide) untouched
@@ -96,7 +97,7 @@ theorem compiled_createMarket_ins_buf_fields
   obtain ⟨t, defaultRun, committed⟩ :=
     TypedSimpleWire.simple_default_run (o := .createMarket) (by simp) run
   obtain ⟨b, d, m, hd, hm, dex, size, magic, -, -, frame, -⟩ :=
-    TypedSimpleSpecs.createMarket_effect bounds defaultRun
+    AbstractSimpleSpecs.createMarket_effect bounds defaultRun
   have dNe := key_ne_of_size b.tx old (acctOrEmpty_eq_of_lookup hd ▸ dex.2.1) live (by decide)
   have mNe : key ≠ b.mktKey := fun same =>
     (by decide : MAGIC_MARKET ≠ 0) (live.2.2.symm.trans (Option.some.inj ((same ▸ old).symm.trans hm) ▸ magic))
@@ -122,7 +123,7 @@ theorem compiled_updateOracle_ins_buf_fields
     InsBufFieldsEq m1 m2 := by
   obtain ⟨t, defaultRun, committed⟩ :=
     TypedSimpleWire.simple_default_run (o := .updateOracle) (by simp) run
-  have effect := TypedSimpleSpecs.oracle_effect bounds defaultRun
+  have effect := AbstractSimpleSpecs.oracle_effect bounds defaultRun
   obtain ⟨b, a, lookup, -⟩ := effect.1
   obtain ⟨-, size, -, writable, valid, writes⟩ := effect.2 b a lookup
   have dirty : MemStackOr b.tx.sPre t (b.tx.inDirtyDataSlots [0]) :=
@@ -206,7 +207,7 @@ theorem compiled_initDex_ins_buf_fields
     (old : c.accts key = some m1) (new : (commitTx c metas sg post).accts key = some m2)
     (live : isLiveMktAcct pid m1) : InsBufFieldsEq m1 m2 := by
   obtain ⟨b, -, -, -, d, s4, hd, size, -, -, -, vaultSize, -, writes, -, tail⟩ :=
-    TypedSimpleSpecs.initDex_effect bounds policy (Or.inr ⟨hNe22, h22⟩)
+    AbstractSimpleSpecs.initDex_effect bounds policy (Or.inr ⟨hNe22, h22⟩)
       TypedSimpleWire.initDex_unpack_default run
   have nd := b.allNonDup
   have dNe := key_ne_of_size b.tx old (acctOrEmpty_eq_of_lookup hd ▸ size) live (by decide)

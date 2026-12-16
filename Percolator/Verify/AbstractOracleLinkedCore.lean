@@ -18,7 +18,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.Core 
 open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractWorld
 open Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.TypedAuthenticCoreReplayPrims
 open Percolator.Verify.AbstractLinkedCoreClock Percolator.Verify.AbstractOracleLinkedCoreOp
-open Percolator.Verify.AbstractCoreAdminOps Percolator.Verify.TypedSimpleSpecs
+open Percolator.Verify.AbstractCoreAdminOps Percolator.Verify.AbstractSimpleSpecs
 
 theorem orc_callee_refines {coreId : Pubkey} {c : AccountDb} {w : AbstractWorld} {cpiMetas : List TxAccMeta}
     {cpiSg : List Pubkey} {cpiIx : ByteArray} {cs cs' : SvmState} (hR : AbsRel coreId c w)

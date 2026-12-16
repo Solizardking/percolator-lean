@@ -14,11 +14,11 @@ namespace Percolator.Verify.AbstractResolveWinnerHaircut
 
 open LeanSVM LeanSVM.Verify LeanSVM.Input LeanSVM.Math
 open Percolator Percolator.TypedAccounts Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedGenesisReachable
+open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractGenesisReachable
 open Percolator.Verify.AbstractResolveFrontedDebt Percolator.Verify.TypedPnlSolvent
 open Percolator.Verify.AbstractResolveDebtBase Percolator.Verify.AbstractResolveDebtSteps
 open Percolator.Verify.AbstractResolveDebtTrace Percolator.Verify.AbstractResolveDebtTraceNoSat
-open Percolator.Verify.TypedSimpleSpecs LeanSVM.Verify.AgaveAuto LeanSVM.Verify.TxCommitFrame
+open Percolator.Verify.AbstractSimpleSpecs LeanSVM.Verify.AgaveAuto LeanSVM.Verify.TxCommitFrame
 open Percolator.Verify.TypedSimpleWire Percolator.Verify.AbstractExactCoreSpecClaimResolvedPost
 
 /-- Pure winner-haircut bound at cleared `ResolveMarket`:
@@ -80,7 +80,7 @@ theorem resolveMarket_winner_haircut_le_uncovered_debt
       (Market.read t b.mktData).insFronted = 0 ∧
       Market.read mid b.mktData = resolvedMarketOf (mktOf m) ∧
       sweepResolvedDust b.dexData b.mktData mid = .ok () t := by
-  have effect := TypedSimpleSpecs.resolveMarket_effect bounds run
+  have effect := AbstractSimpleSpecs.resolveMarket_effect bounds run
   obtain ⟨_, _, m0, -, hm0, -, -, -, -, rawLong, rawShort, -⟩ := effect.1
   obtain ⟨b, d, m, mid, hd, hm, dl, ml, -, pf, mem, -, read, sweep⟩ := effect.2
   have same : m0 = m := Option.some.inj (hm0.symm.trans hm)

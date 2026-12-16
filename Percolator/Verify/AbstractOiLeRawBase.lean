@@ -37,8 +37,8 @@ theorem AllMarketsOiLeRaw.of_external {w : TypedWorld} {ext : Pubkey} {db post :
 
 theorem AllMarketsOiLeRaw.of_initDex_genesis (w : TypedWorld)
     {c0 c1 : AccountDb} {signers : List Pubkey} {mintKey payer : Pubkey}
-    (genesis : TypedGenesisReachable.CleanGenesis w c0 mintKey payer)
-    (step : TypedGenesisReachable.InitDexStep w c0 signers mintKey payer c1) :
+    (genesis : AbstractGenesisReachable.CleanGenesis w c0 mintKey payer)
+    (step : AbstractGenesisReachable.InitDexStep w c0 signers mintKey payer c1) :
     AllMarketsOiLeRaw w.progId w.dexKey c1 :=
   AllMkts.of_initDex_genesis OiLeRawMkt w genesis step
 

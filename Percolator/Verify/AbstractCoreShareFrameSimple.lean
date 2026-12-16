@@ -9,7 +9,7 @@
   Core-owned, so `sharesOf` is unchanged whenever Core is untracked.
 -/
 import Percolator.Verify.AbstractCoreShareFrame
-import Percolator.Verify.TypedSimpleSpecs
+import Percolator.Verify.AbstractSimpleSpecs
 import Percolator.Verify.AbstractCore21MultiDex
 import Percolator.Verify.AbstractCoreAdminCommit
 import LeanSVM.Verify.Hygiene
@@ -17,7 +17,7 @@ import LeanSVM.Verify.Hygiene
 namespace Percolator.Verify.AbstractCoreShareFrameSimple
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.Core.SimpleOps
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedSimpleSpecs
+open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractSimpleSpecs
 open Percolator.Core.Kernels.Specs Percolator.Verify.TypedSimpleWire Percolator.Verify.AbstractTradeWire1
 open Percolator.Verify.TypedTradeAndLiqSpecs Percolator.Verify.AbstractCoreHelpers
 open Percolator.Verify.AbstractCoreAdminBridge Percolator.Verify.AbstractCoreAdminCommit

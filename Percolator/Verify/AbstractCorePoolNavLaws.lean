@@ -12,7 +12,7 @@ losses must be accounted for rather than described as NAV-preserving steps.
 -/
 namespace Percolator.Verify.AbstractCorePoolNav
 open LeanSVM LeanSVM.Verify LeanSVM.Input TypedChainComposition AbstractInsuranceSpecs
-open TypedInsCoreLiveOpsLaw TypedBufferNavAndBounty TypedBufferExitLiveness AbstractCoreLiveInsBuf
+open TypedInsCoreLiveOpsLaw AbstractBufferNavAndBounty TypedBufferExitLiveness AbstractCoreLiveInsBuf
 open AbstractCoreLiveRefresh
 /-- Active markets satisfy the initial invariant independently of their other fields. -/
 theorem resolvedFrontedZero_of_active {m : ChainAcct}
@@ -42,7 +42,7 @@ theorem compiled_createMarket_resolvedFrontedZero
       acctMktStatus m = STATUS_ACTIVE ∧ ResolvedFrontedZero m := by
   obtain ⟨t, defaultRun, committed⟩ := TypedSimpleWire.simple_default_run (o := .createMarket) (by simp) run
   obtain ⟨b, d, m, hd, hm, dex, size, -, -, writable, frame, -, -, -, fields⟩ :=
-    TypedSimpleSpecs.createMarket_effect bounds defaultRun
+    AbstractSimpleSpecs.createMarket_effect bounds defaultRun
   obtain ⟨created, lookup, -, -, -, read⟩ := Market.readBytes_commitTx b.tx rfl
     (simple_dexMkt_dirty rfl rfl (b.allNonDup 0) (b.allNonDup 1) hd hm dex.2.1 size frame)
     (b.allNonDup 1) hm (size ▸ Nat.le_refl _) writable

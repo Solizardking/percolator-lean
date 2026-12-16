@@ -3,7 +3,7 @@ import Percolator.PercolatorVault
 import Percolator.Core.Kernels
 import Percolator.InsuranceModule
 import Percolator.LimitMatcher
-import Percolator.Verify.TypedSimpleSpecs
+import Percolator.Verify.AbstractSimpleSpecs
 import Percolator.Verify.TypedModuleMathAndIns
 namespace Percolator.Verify.TypedFrozenAndGenesis
 open LeanSVM LeanSVM.Verify LeanSVM.Input LeanSVM.Math LeanSVM.Verify.DoStep
@@ -255,7 +255,7 @@ theorem genesis_initDex_dex_record {c metas signers ix p t} (bounds : AgaveTxBou
       d.magic = MAGIC_DEX ∧ d.vaultBalance = 0 ∧ d.totalCapital = 0 ∧ d.totalInsurance = 0 ∧
       d.totalResidual = 0 ∧ d.totalRewards = 0 ∧ d.totalBuffer = 0 ∧ d.nextMarketId = 1 ∧
       DexBucketsConserved d := by
-  obtain ⟨b, -, -, _, _, _, _, hRec, hCons⟩ := TypedSimpleSpecs.handleInitDex_spec bounds run
+  obtain ⟨b, -, -, _, _, _, _, hRec, hCons⟩ := AbstractSimpleSpecs.handleInitDex_spec bounds run
   refine ⟨b, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hCons⟩
   all_goals exact hRec ▸ rfl
 theorem oco_fill_cancels_sibling_when_fill_covers (fillQty remOco : Nat) :

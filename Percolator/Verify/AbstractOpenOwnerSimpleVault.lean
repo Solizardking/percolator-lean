@@ -14,7 +14,7 @@ namespace Percolator.Verify.AbstractOpenOwnerSimpleVault
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator TypedChainComposition TypedCoreNoninterference TypedCoreOwnerScopedNi
 open Core.Kernels Core.Kernels.Specs Core.TradeAndLiqOps
-open AbstractCoreExactRules TypedVaultSpecs TypedSimpleSpecs AgaveAuto TxCommitFrame TypedSimpleWire
+open AbstractCoreExactRules TypedVaultSpecs AbstractSimpleSpecs AgaveAuto TxCommitFrame TypedSimpleWire
 open AbstractOpenOwnerBase AbstractOpenOwnerKernelRules AbstractOpenOwnerDelta
 open AbstractOpenOwnerInitDex AbstractOpenOwnerVaultKeep AbstractOpenOwnerVaultOps
 

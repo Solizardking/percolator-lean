@@ -10,7 +10,7 @@ Proves `Core.SimpleOps.handleCreateMarket` initializes a market with `dex = dexK
 namespace Percolator.Verify.AbstractWindDownBookCreate
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.Core.SimpleOps Percolator.TypedAccounts TypedChainComposition
-  TypedSimpleSpecs AgaveAuto TypedSimpleWire AbstractWindDownBookCreateAux
+  AbstractSimpleSpecs AgaveAuto TypedSimpleWire AbstractWindDownBookCreateAux
 
 /-- `handleCreateMarket` sets `dex = dexKey`, `marketId = oldD.nextMarketId`,
     `status = STATUS_ACTIVE`, and zeroes `rawBasisLong`, `rawBasisShort`, `activeLegs`,

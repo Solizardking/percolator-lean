@@ -125,7 +125,7 @@ theorem op1_frame {cfg : IncCfg} {c : Chain} {metas : List TxAccMeta}
   have hPostCfg2 : (EpochPool.read sPost (AccountView.dataPtr (slotOf c metas sg 2))).cfg = (metas[0]'h0lt).key := by
     have hP6 : readPubkey sPost (AccountView.dataPtr (slotOf c metas sg 2) + EpochPool.cfgOff) =
         readPubkey s₆ (AccountView.dataPtr (slotOf c metas sg 2) + EpochPool.cfgOff) :=
-      TypedIncMintCpiH.readPk_eq_of_mem_agree (by omega) fun x hx1 hx2 => by
+      AbstractIncMintCpiH.readPk_eq_of_mem_agree (by omega) fun x hx1 hx2 => by
         rw [hTailMem x (by omega) (by omega), hs₇, out_u64 (by omega) (by omega)]
     have hLo0 : ACC_MEM_LO.toNat ≤ (slotOf c metas sg 0).toNat := hInfo0.1
     have hHi0 : (slotOf c metas sg 0).toNat + 88 + (c.acctOrEmpty (metas[0]'h0lt).key).data.size +
@@ -150,7 +150,7 @@ theorem op1_frame {cfg : IncCfg} {c : Chain} {metas : List TxAccMeta}
       exact readPubkey_writePubkey_same s₅ _ _ (by omega)
     have hS50 : readPubkey s₅ (AccountView.keyPtr (slotOf c metas sg 0)) =
         readPubkey (serializeTx c metas sg ix cfg.incProg) (AccountView.keyPtr (slotOf c metas sg 0)) :=
-      TypedIncMintCpiH.readPk_eq_of_mem_agree (by omega) fun x hx1 hx2 => by
+      AbstractIncMintCpiH.readPk_eq_of_mem_agree (by omega) fun x hx1 hx2 => by
         have hO0 := off_toNat hHi2 (off := EpochPool.magicOff) (by decide)
         have h0m : EpochPool.magicOff.toNat = 0 := rfl
         rw [h0m] at hO0

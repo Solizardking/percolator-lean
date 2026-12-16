@@ -25,7 +25,10 @@ import Percolator.Verify.AbstractReduceOnlyBilatPrims
 import Percolator.Verify.AbstractReduceOnlyBilat
 import Percolator.Verify.TypedProofBAndD
 import Percolator.Verify.TypedModuleMathAndIns
-import Percolator.Verify.TypedSimpleSpecs
+import Percolator.Verify.AbstractSimpleSpecsA
+import Percolator.Verify.AbstractSimpleSpecsB
+import Percolator.Verify.AbstractSimpleSpecsC
+import Percolator.Verify.AbstractSimpleSpecs
 import Percolator.Verify.TypedVaultSpecs
 import Percolator.Verify.TypedEwmaAndOcoSpecs
 import Percolator.Verify.TypedMatcherSpecs
@@ -57,7 +60,9 @@ import Percolator.Verify.TypedInsCpiNonVacuity
 import Percolator.Verify.AbstractCensorshipBounds
 import Percolator.Verify.TypedFrozenAndGenesis
 import Percolator.Verify.TypedGeneralLiveness
-import Percolator.Verify.TypedGenesisReachable
+import Percolator.Verify.AbstractGenesisReachableA
+import Percolator.Verify.AbstractGenesisReachableB
+import Percolator.Verify.AbstractGenesisReachable
 import Percolator.Verify.AbstractCompanionOco
 import Percolator.Verify.AbstractCompanionLimitRetrace
 import Percolator.Verify.AbstractCompanionEwmaCrank
@@ -190,7 +195,9 @@ import Percolator.Verify.AbstractVaultCpiFixture
 import Percolator.Verify.AbstractVaultCpiWitnessIns
 import Percolator.Verify.AbstractVaultCpiWitnessPv
 import Percolator.Verify.TypedInsCoreLiveOpsLaw
-import Percolator.Verify.TypedBufferNavAndBounty
+import Percolator.Verify.AbstractBufferNavAndBountyA
+import Percolator.Verify.AbstractBufferNavAndBountyB
+import Percolator.Verify.AbstractBufferNavAndBounty
 import Percolator.Verify.AbstractVaultWithdrawPricing
 import Percolator.Verify.AbstractVaultWithdrawMarket
 import Percolator.Verify.AbstractVaultWithdrawFlat

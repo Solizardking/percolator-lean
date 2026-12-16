@@ -8,7 +8,7 @@ on live markets across all 8 Simple Core LiveOps (`initDex`, `createMarket`, `up
 namespace Percolator.Verify.AbstractCoreLiveFrameSimple
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.AgaveAuto LeanSVM.Verify.FrameAuto Percolator.Verify.TypedChainComposition
-open Percolator.Verify.TypedSimpleSpecs Percolator.Verify.TypedSimpleWire Percolator.Verify.TypedVaultSpecs
+open Percolator.Verify.AbstractSimpleSpecs Percolator.Verify.TypedSimpleWire Percolator.Verify.TypedVaultSpecs
 open Percolator.Verify.TypedCoreMarketIdKernels Percolator.Verify.AbstractCoreLiveFrameVault
 open Percolator.Verify.AbstractInsuranceSpecs
 

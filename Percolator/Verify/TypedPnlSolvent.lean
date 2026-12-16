@@ -609,7 +609,7 @@ theorem oracle_rounding_gap (oi raw deltaK : Nat) (hraw : 0 < raw) (hoi : oi ≤
   TypedAdlSafety.gain_le_loss_le_gain_add_one oi raw deltaK hraw hoi
 
 /-- Record-level effect of `ResolveMarket` on a cleared wind-down market: the exact
-    update proved by `TypedSimpleSpecs.resolveMarket_effect`. -/
+    update proved by `AbstractSimpleSpecs.resolveMarket_effect`. -/
 def resolvedMarketOf (m : Market) : Market :=
   { m with status := STATUS_RESOLVED, resolvedNum := min m.realizedPool m.totalPosPnl,
            resolvedDen := m.totalPosPnl, insFronted := 0 }

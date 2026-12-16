@@ -20,7 +20,7 @@ open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritabl
   requireKeyNe getClockSlot
 open LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.WireAuto.CpiBufAuto Percolator Percolator.InsuranceModule
 open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractInsuranceSpecs
-open Percolator.Verify.TypedBufferNavAndBounty
+open Percolator.Verify.AbstractBufferNavAndBounty
 open Percolator.Verify.AbstractCorePoolHistory Percolator.Verify.TypedQueueNiMath
 open Percolator.Verify.AbstractInsQueueNiTrace Percolator.Verify.AbstractInsRequestCloseExists
 open Percolator.Verify.AbstractInsWithdrawExists Percolator.Verify.AbstractCoreCpiDischarge
@@ -102,8 +102,8 @@ abbrev PoolGenesisPost {w : TypedWorld} (t : Tracking w) (cPre : Chain) (metasR 
 
 section GenesisPoolExits
 variable (w : TypedWorld) {c0 c1 : AccountDb} {signers : List Pubkey} {mintKey payer : Pubkey}
-  (genesis : TypedGenesisReachable.CleanGenesis w c0 mintKey payer)
-  (step : TypedGenesisReachable.InitDexStep w c0 signers mintKey payer c1)
+  (genesis : AbstractGenesisReachable.CleanGenesis w c0 mintKey payer)
+  (step : AbstractGenesisReachable.InitDexStep w c0 signers mintKey payer c1)
   {t : Tracking w} {cPre : Chain} {metasR metasW : List TxAccMeta} {sgR sgW : List Pubkey}
   {ixR ixW : ByteArray} {hCpiR : VerifyCpiHandler} {rInsKey rBufKey ownerKey : Pubkey}
   {a b : Snapshot t} {log : List (Snapshot t × Snapshot t)} {genTrace : w.AgaveTrace c1 b.chain}

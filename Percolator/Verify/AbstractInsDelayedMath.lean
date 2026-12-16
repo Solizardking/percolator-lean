@@ -13,7 +13,7 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractInsDelayedMath
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator InsuranceModule
 open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractInsuranceSpecs
-open Percolator.Verify.TypedBufferNavAndBounty Percolator.Verify.TypedBufferExitLiveness
+open Percolator.Verify.AbstractBufferNavAndBounty Percolator.Verify.TypedBufferExitLiveness
 open Percolator.Verify.AbstractCoreLiveInsBuf Percolator.Verify.AbstractCoreLiveClaim
 open Percolator.Verify.AbstractCoreLiveTradeCore Percolator.Verify.AbstractCorePoolNav
 open Percolator.Verify.AbstractCorePoolHistory Percolator.Verify.TypedQueueNiMath

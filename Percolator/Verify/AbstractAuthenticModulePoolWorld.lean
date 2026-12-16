@@ -13,7 +13,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.ABI LeanSVM.Verify.MathSpecs LeanSVM.Input L
   Percolator.Verify.AbstractAuthenticLinkedCpiPost Percolator.Verify.AbstractCorePoolHistory
   Percolator.Verify.TypedAgavePoolTrace Percolator.Verify.AbstractInsuranceSpecs
   Percolator.Verify.AbstractShareLedgerIns
-  Percolator.Verify.TypedModuleMathAndIns Percolator.Verify.TypedBufferNavAndBounty
+  Percolator.Verify.TypedModuleMathAndIns Percolator.Verify.AbstractBufferNavAndBounty
   Percolator.Verify.AbstractCorePoolNav
 
 section

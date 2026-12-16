@@ -4,13 +4,13 @@
   compiled steps (`Op 0/1/2/3/10/11/14/16/17/23`) from `SingleDexHasVaultSpl`.
 -/
 import Percolator.Verify.AbstractCore21MultiDex
-import Percolator.Verify.TypedSimpleSpecs
+import Percolator.Verify.AbstractSimpleSpecs
 import LeanSVM.Verify.Hygiene
 
 namespace Percolator.Verify.AbstractCore21ForeignNonSpl
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.Core.SimpleOps Percolator.Core.TradeAndLiqOps
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedSimpleSpecs
+open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractSimpleSpecs
 open Percolator.Core.Kernels.Specs
 open Percolator.Verify.TypedSimpleWire Percolator.Verify.AbstractTradeWire1
 open Percolator.Verify.TypedTradeAndLiqSpecs

@@ -13,7 +13,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Input LeanSVM.Math
 open LeanSVM.Verify.TxCommitFrame LeanSVM.Verify.FrameAuto LeanSVM.Verify.AgaveAuto
 open Percolator Percolator.TypedAccounts Percolator.Core.SimpleOps
 open Percolator.Core.Kernels.Specs.InvMkt (KeepsInv sweepResolvedDust_preserves_inv)
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedSimpleSpecs
+open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractSimpleSpecs
 open Percolator.Verify.TypedVaultWire (DirtyOK dirtyOK_market not_mkt not_pfl not_retired)
 open Percolator.Verify.TypedSimpleWire (acct_eq in_slot_dirty lamports_avoid)
 open Percolator.Verify.AbstractToken2022Scope Percolator.Verify.AbstractToken2022Simple

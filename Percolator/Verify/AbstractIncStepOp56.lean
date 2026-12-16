@@ -88,11 +88,11 @@ theorem op5_allocRecord_safety_step {cfg : IncCfg} {c : Chain} {metas : List TxA
     have hK8 : (AccountView.keyPtr (slotOf c metas sg 2)).toNat = (slotOf c metas sg 2).toNat + 8 := by
       have : ABI.accKeyOffset.toNat = 8 := rfl
       rw [AccountView.keyPtr, u64_add_toNat_noWrap (by omega), this]
-    exact (TypedIncMintCpiH.readPk_eq_of_mem_agree (by omega)
+    exact (AbstractIncMintCpiH.readPk_eq_of_mem_agree (by omega)
       fun x h1 h2 => hMidAbv x (by omega)).trans hsysProg
   obtain ⟨hProgLo, hProgNW, hProgDisj⟩ := parseIxOnly_progId_disj hB hparse
   have hProgVal : readPubkey mid progId = cfg.incProg :=
-    (TypedIncMintCpiH.readPk_eq_of_mem_agree (Nat.le_of_lt hProgNW)
+    (AbstractIncMintCpiH.readPk_eq_of_mem_agree (Nat.le_of_lt hProgNW)
       fun x h1 h2 => hMidAbv x (Nat.le_trans hProgLo h1)).trans hPid
   have hAll := fun j (hj : j < metas.length) hndj =>
     allocTail_slotBody_or_zero (pid := cfg.incProg) hB hWf.incNeSys hSzLe hj hndj hLen3 hnd0 hnd1 hnd2

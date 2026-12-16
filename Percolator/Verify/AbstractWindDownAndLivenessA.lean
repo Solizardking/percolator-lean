@@ -3,7 +3,7 @@ import LeanSVM.Verify.TxBuilderAuto
 import LeanSVM.Verify.StructFrameAuto
 import LeanSVM.Verify.ChainLiveness
 import LeanSVM.Verify.ConstructiveChainAuto
-import Percolator.Verify.TypedSimpleSpecs
+import Percolator.Verify.AbstractSimpleSpecs
 import Percolator.Verify.TypedTradeAndLiqSpecs
 import Percolator.Verify.AbstractKernelSpecs
 import Percolator.Verify.TypedChainComposition

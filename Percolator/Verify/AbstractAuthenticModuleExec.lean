@@ -13,7 +13,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.ABI LeanSVM.Verify.MathSpecs LeanSVM.Input L
   Percolator.Verify.AbstractAuthenticModulePoolWorld Percolator.Verify.AbstractAuthenticModuleDepositExec
   Percolator.Verify.AbstractShareLedgerIns Percolator.Verify.AbstractCorePoolHistory
   Percolator.Verify.TypedAgavePoolTrace Percolator.Verify.AbstractInsuranceSpecs
-  Percolator.Verify.TypedBufferNavAndBounty Percolator.Verify.AbstractCorePoolNav
+  Percolator.Verify.AbstractBufferNavAndBounty Percolator.Verify.AbstractCorePoolNav
 
 abbrev LinkedPoolResult {w : TypedWorld} (t : Tracking w) (s1 : Snapshot t) (metas : List TxAccMeta)
     (sg : List Pubkey) (post : SvmState) : Prop :=

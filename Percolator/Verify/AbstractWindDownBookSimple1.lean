@@ -10,7 +10,8 @@ Handles `updateOracle`, `startWindDown`, `setPortfolioMatcher`, `resolveMarket`,
 
 namespace Percolator.Verify.AbstractWindDownBookSimple1
 
-open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedChainSums AbstractMarketSumsTransport TypedSimpleSpecs
+open LeanSVM LeanSVM.Verify Percolator TypedChainComposition
+  TypedChainSums AbstractMarketSumsTransport AbstractSimpleSpecs
   AgaveAuto TxCommitFrame TypedSimpleWire AbstractWindDownBookBase AbstractWindDownBookTransport
   AbstractWindDownBookTransport2 AbstractWindDownBookKernels1
 open TypedChainSums.Transport (key_ne_dex)

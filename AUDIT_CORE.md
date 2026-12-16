@@ -286,8 +286,8 @@ An external auditor can reproduce the proofs, the certified ELFs and the tests w
 [t22-2]: Percolator/Verify/TypedSimpleWire.lean#L690
   "TypedSimpleWire.lean#L690 (initDex_pres)"
 
-[t22-3]: Percolator/Verify/TypedSimpleSpecs.lean#L776
-  "TypedSimpleSpecs.lean#L776 (handleInitDex_spec)"
+[t22-3]: Percolator/Verify/AbstractSimpleSpecsC.lean#L204
+  "AbstractSimpleSpecsC.lean#L204 (handleInitDex_spec)"
 
 [t22-4]: Percolator/Core/SimpleOps.lean#L68
   "SimpleOps.lean#L68 (handleCreateMarket)"
@@ -295,8 +295,8 @@ An external auditor can reproduce the proofs, the certified ELFs and the tests w
 [t22-5]: Percolator/Verify/TypedSimpleWire.lean#L578
   "TypedSimpleWire.lean#L578 (createMarket_pres)"
 
-[t22-6]: Percolator/Verify/TypedSimpleSpecs.lean#L886
-  "TypedSimpleSpecs.lean#L886 (handleCreateMarket_spec)"
+[t22-6]: Percolator/Verify/AbstractSimpleSpecs.lean#L113
+  "AbstractSimpleSpecs.lean#L113 (handleCreateMarket_spec)"
 
 [t22-7]: Percolator/Core/SimpleOps.lean#L180
   "SimpleOps.lean#L180 (handleUpdateOracle)"
@@ -304,8 +304,8 @@ An external auditor can reproduce the proofs, the certified ELFs and the tests w
 [t22-8]: Percolator/Verify/TypedSimpleWire.lean#L404
   "TypedSimpleWire.lean#L404 (updateOracle_pres)"
 
-[t22-9]: Percolator/Verify/TypedSimpleSpecs.lean#L438
-  "TypedSimpleSpecs.lean#L438 (handleUpdateOracle_spec)"
+[t22-9]: Percolator/Verify/AbstractSimpleSpecsB.lean#L152
+  "AbstractSimpleSpecsB.lean#L152 (handleUpdateOracle_spec)"
 
 [t22-10]: Percolator/Core/SimpleOps.lean#L262
   "SimpleOps.lean#L262 (handleInitPortfolio)"
@@ -313,8 +313,8 @@ An external auditor can reproduce the proofs, the certified ELFs and the tests w
 [t22-11]: Percolator/Verify/TypedSimpleWire.lean#L358
   "TypedSimpleWire.lean#L358 (initPortfolio_pres)"
 
-[t22-12]: Percolator/Verify/TypedSimpleSpecs.lean#L205
-  "TypedSimpleSpecs.lean#L205 (handleInitPortfolio_spec)"
+[t22-12]: Percolator/Verify/AbstractSimpleSpecsA.lean#L188
+  "AbstractSimpleSpecsA.lean#L188 (handleInitPortfolio_spec)"
 
 [t22-13]: Percolator/Core/VaultOps.lean#L36
   "VaultOps.lean#L36 (handleDepositCollateral)"
@@ -358,8 +358,8 @@ An external auditor can reproduce the proofs, the certified ELFs and the tests w
 [t22-26]: Percolator/Verify/TypedSimpleWire.lean#L348
   "TypedSimpleWire.lean#L348 (startWindDown_pres)"
 
-[t22-27]: Percolator/Verify/TypedSimpleSpecs.lean#L138
-  "TypedSimpleSpecs.lean#L138 (handleStartWindDown_spec)"
+[t22-27]: Percolator/Verify/AbstractSimpleSpecsA.lean#L123
+  "AbstractSimpleSpecsA.lean#L123 (handleStartWindDown_spec)"
 
 [t22-28]: Percolator/Core/SimpleOps.lean#L288
   "SimpleOps.lean#L288 (handleResolveMarket)"
@@ -367,8 +367,8 @@ An external auditor can reproduce the proofs, the certified ELFs and the tests w
 [t22-29]: Percolator/Verify/TypedSimpleWire.lean#L558
   "TypedSimpleWire.lean#L558 (resolveMarket_pres)"
 
-[t22-30]: Percolator/Verify/TypedSimpleSpecs.lean#L360
-  "TypedSimpleSpecs.lean#L360 (handleResolveMarket_spec)"
+[t22-30]: Percolator/Verify/AbstractSimpleSpecsB.lean#L74
+  "AbstractSimpleSpecsB.lean#L74 (handleResolveMarket_spec)"
 
 [t22-31]: Percolator/Core/SimpleOps.lean#L315
   "SimpleOps.lean#L315 (handleCloseAccount)"
@@ -376,8 +376,8 @@ An external auditor can reproduce the proofs, the certified ELFs and the tests w
 [t22-32]: Percolator/Verify/TypedSimpleWire.lean#L506
   "TypedSimpleWire.lean#L506 (closeAccount_pres)"
 
-[t22-33]: Percolator/Verify/TypedSimpleSpecs.lean#L541
-  "TypedSimpleSpecs.lean#L541 (handleCloseAccount_spec)"
+[t22-33]: Percolator/Verify/AbstractSimpleSpecsB.lean#L253
+  "AbstractSimpleSpecsB.lean#L253 (handleCloseAccount_spec)"
 
 [t22-34]: Percolator/Core/VaultOps.lean#L243
   "VaultOps.lean#L243 (handleClaimReward)"
@@ -394,8 +394,8 @@ An external auditor can reproduce the proofs, the certified ELFs and the tests w
 [t22-38]: Percolator/Verify/TypedSimpleWire.lean#L371
   "TypedSimpleWire.lean#L371 (setPortfolioMatcher_pres)"
 
-[t22-39]: Percolator/Verify/TypedSimpleSpecs.lean#L284
-  "TypedSimpleSpecs.lean#L284 (handleSetPortfolioMatcher_spec)"
+[t22-39]: Percolator/Verify/AbstractSimpleSpecsA.lean#L266
+  "AbstractSimpleSpecsA.lean#L266 (handleSetPortfolioMatcher_spec)"
 
 [t22-40]: Percolator/Core/VaultOps.lean#L175
   "VaultOps.lean#L175 (handleDepositBuffer)"

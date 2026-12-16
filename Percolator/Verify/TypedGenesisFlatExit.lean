@@ -94,8 +94,8 @@ theorem vaultScoped_traceAppend {w : TypedWorld} {a b c : AccountDb} {t1 : w.Aga
 /-- Unconditional exit from clean genesis: no endpoint bucket-sum hypothesis. -/
 theorem core_unconditional_flat_withdraw_from_genesis
     (w : TypedWorld) {c0 c1 cMid cN : AccountDb} {signers : List Pubkey} {mintKey payer : Pubkey}
-    (genesis : TypedGenesisReachable.CleanGenesis w c0 mintKey payer)
-    (step : TypedGenesisReachable.InitDexStep w c0 signers mintKey payer c1)
+    (genesis : AbstractGenesisReachable.CleanGenesis w c0 mintKey payer)
+    (step : AbstractGenesisReachable.InitDexStep w c0 signers mintKey payer c1)
     {tr1 : w.AgaveTrace c1 cMid} (scope1 : VaultScopedTrace w tr1)
     (pflKey ownerKey destKey mintKey' tokKey : Pubkey) (cap0 : Nat)
     (history : OwnerScopedHistory w ownerKey pflKey cMid cN)
@@ -132,7 +132,7 @@ theorem core_unconditional_flat_withdraw_from_genesis
         cOut.accts destKey = some dst' ∧ (pflOf f').capital = 0 ∧
         vlt'.splAmount = vlt.splAmount - amount ∧ dst'.splAmount = dst.splAmount + amount := by
   have scopeAll := vaultScoped_traceAppend scope1 scope
-  have start := TypedGenesisReachable.genesis_initDex_establishes_fullInv w genesis step
+  have start := AbstractGenesisReachable.genesis_initDex_establishes_fullInv w genesis step
   have sums := (AbstractPortfolioSumsTrace.programAgaveTrace_portfolioSums_from_genesis w genesis
     step scopeAll).2
   obtain ⟨hcap, t, cOut, disp, commit, _, inv, frozen, rules, rest⟩ :=

@@ -126,7 +126,7 @@ theorem incCfgLive_of_slot0_tail_writes {cfg : IncCfg} {c : Chain} {metas : List
       have h40 : ABI.accOwnerOffset.toNat = 40 := rfl
       have hP : (AccountView.ownerPtr (slotOf c metas sg 0)).toNat = (slotOf c metas sg 0).toNat + 40 := by
         rw [AccountView.ownerPtr, u64_add_toNat_noWrap (by omega), h40]
-      exact (TypedIncMintCpiH.readPk_eq_of_mem_agree (by omega) fun x hx1 hx2 =>
+      exact (AbstractIncMintCpiH.readPk_eq_of_mem_agree (by omega) fun x hx1 hx2 =>
         hS0Mem x (by omega) (by omega) (Or.inl (by omega))).trans hInfo0.2.2.2.2.1
     have hLen0 : sPost.readU64 (slotOf c metas sg 0 + ABI.accDataLenOffset) = 208 := by
       have h80 : ABI.accDataLenOffset.toNat = 80 := rfl

@@ -143,8 +143,8 @@ theorem portfolio_backing_of_sums {w : TypedWorld} {db : AccountDb}
 /-- Unconditional portfolio backing from clean `InitDex` genesis along any scoped trace. -/
 theorem portfolio_backing_from_genesis (w : TypedWorld)
     {c0 c1 cN : AccountDb} {signers : List Pubkey} {mintKey payer pflKey : Pubkey}
-    (genesis : TypedGenesisReachable.CleanGenesis w c0 mintKey payer)
-    (step : TypedGenesisReachable.InitDexStep w c0 signers mintKey payer c1)
+    (genesis : AbstractGenesisReachable.CleanGenesis w c0 mintKey payer)
+    (step : AbstractGenesisReachable.InitDexStep w c0 signers mintKey payer c1)
     {trace : w.AgaveTrace c1 cN} (scope : VaultScopedTrace w trace)
     {d f vlt : ChainAcct} {amount : Nat}
     (hd : cN.accts w.dexKey = some d) (hf : cN.accts pflKey = some f)
@@ -182,10 +182,10 @@ def PoolBucketSum (kind : UInt8) (progId : Pubkey) (db : AccountDb) (dexKey : Pu
 /-- Both per-bucket sums (`kind = 0` insurance and `kind = 1` buffer) hold at `InitDex` genesis. -/
 theorem PoolBucketSum.of_initDex_genesis (w : TypedWorld)
     {c0 c1 : AccountDb} {signers : List Pubkey} {mintKey payer : Pubkey} (kind : UInt8)
-    (genesis : TypedGenesisReachable.CleanGenesis w c0 mintKey payer)
-    (step : TypedGenesisReachable.InitDexStep w c0 signers mintKey payer c1) :
+    (genesis : AbstractGenesisReachable.CleanGenesis w c0 mintKey payer)
+    (step : AbstractGenesisReachable.InitDexStep w c0 signers mintKey payer c1) :
     PoolBucketSum kind w.progId c1 w.dexKey := by
-  have f := (TypedGenesisReachable.genesis_initDex_establishes_globalInv w genesis step).2
+  have f := (AbstractGenesisReachable.genesis_initDex_establishes_globalInv w genesis step).2
   refine ⟨[], List.nodup_nil, fun k a h => (f.noMarket k a h.1 h.2.1).elim, ?_⟩
   simp only [sumListMap, dexPoolTotal, f.insurance, f.buffer, UInt64.toNat_zero, ite_self]
 
@@ -223,8 +223,8 @@ theorem market_vault_backing_of_sums {w : TypedWorld} {db : AccountDb}
 /-- Unconditional market vault backing from clean `InitDex` genesis along any scoped trace. -/
 theorem market_vault_backing_from_genesis (w : TypedWorld)
     {c0 c1 cN : AccountDb} {signers : List Pubkey} {mintKey payer mktKey : Pubkey} {kind : UInt8}
-    (genesis : TypedGenesisReachable.CleanGenesis w c0 mintKey payer)
-    (step : TypedGenesisReachable.InitDexStep w c0 signers mintKey payer c1)
+    (genesis : AbstractGenesisReachable.CleanGenesis w c0 mintKey payer)
+    (step : AbstractGenesisReachable.InitDexStep w c0 signers mintKey payer c1)
     {trace : w.AgaveTrace c1 cN} (scope : VaultScopedTrace w trace)
     {d m vlt : ChainAcct} {amount : Nat}
     (hd : cN.accts w.dexKey = some d) (hm : cN.accts mktKey = some m)

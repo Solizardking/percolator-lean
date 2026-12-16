@@ -12,7 +12,7 @@ The buffer counters are unbounded ghost accounting, not serialized modular count
 namespace Percolator.Verify.AbstractCorePoolHistory
 open LeanSVM LeanSVM.Verify LeanSVM.Input Percolator InsuranceModule
 open TypedChainComposition AbstractInsuranceSpecs TypedModuleMathAndIns
-open TypedBufferNavAndBounty TypedBufferExitLiveness AbstractCoreLiveInsBuf AbstractCoreLiveClaim
+open AbstractBufferNavAndBounty TypedBufferExitLiveness AbstractCoreLiveInsBuf AbstractCoreLiveClaim
 open AbstractCoreLiveTradeCore
 open AbstractCorePoolNav
 open TypedInsCpiNonVacuity

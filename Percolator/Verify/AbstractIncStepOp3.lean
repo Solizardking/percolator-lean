@@ -9,7 +9,7 @@ open Percolator Percolator.IncentivesModule Percolator.GovernanceModule
 open Percolator.Verify.TypedGovSafetyDefs Percolator.Verify.AbstractGovOpTailA
 open Percolator.Verify.TypedGovEscrowCpiFrame Percolator.Verify.TypedGovSlotFrame
 open Percolator.Verify.AbstractGovVaultStepA1 Percolator.Verify.TypedIncSafetyDefs
-open Percolator.Verify.TypedIncDrainFrame Percolator.Verify.TypedIncMintCpiH
+open Percolator.Verify.TypedIncDrainFrame Percolator.Verify.AbstractIncMintCpiH
 open Percolator.Verify.AbstractIncStepBase Percolator.Verify.AbstractIncStepOp3Pre
 open Percolator.Verify.AbstractIncStepOp3Cpi Percolator.Verify.AbstractIncStepOp3Post
 open Percolator.Verify.AbstractIncStepOp3Mint

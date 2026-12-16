@@ -19,7 +19,7 @@ open Percolator.Verify.AbstractTradeWire1 Percolator.Verify.AbstractWorld
 open Percolator.Verify.AbstractCoreHelpers Percolator.Verify.AbstractCoreMaintBridge
 open Percolator.Verify.AbstractCoreOp13 Percolator.Verify.AbstractCompShares
 open Percolator.Verify.AbstractCoreShareFrame Percolator.Verify.AbstractCoreShareFrameSimple
-open Percolator.Verify.TypedSimpleSpecs Percolator.Verify.TypedCloseAccountExists
+open Percolator.Verify.AbstractSimpleSpecs Percolator.Verify.TypedCloseAccountExists
 
 variable {c : Chain} {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {p : Pubkey}
   {post : SvmState} {track : List Pubkey}

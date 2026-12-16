@@ -46,8 +46,8 @@ theorem synthesize_fullPlan {w : TypedWorld} {mk : Pubkey} {Q : Chain → ChainA
 theorem reachable_winddown_plan_exists (w : TypedWorld) {c0 c1 cN : AccountDb}
     {signers : List Pubkey} {mintKey payer mk : Pubkey} {m : ChainAcct}
     {Q : Chain → ChainAcct → ChainAcct → Prop} (es : List OpenEntry)
-    (genesis : TypedGenesisReachable.CleanGenesis w c0 mintKey payer)
-    (initStep : TypedGenesisReachable.InitDexStep w c0 signers mintKey payer c1)
+    (genesis : AbstractGenesisReachable.CleanGenesis w c0 mintKey payer)
+    (initStep : AbstractGenesisReachable.InitDexStep w c0 signers mintKey payer c1)
     {trace : w.AgaveTrace c1 cN} (scope : VaultScopedTrace w trace)
     (hcdb : ChainDataBounded cN) (hm : MarketAt w.progId w.dexKey cN mk m) (hwd : (mktOf m).status = STATUS_WINDDOWN)
     (hBook : ∀ d, cN.accts w.dexKey = some d → ReachableWindDownBook w mk cN d m es)
@@ -115,8 +115,8 @@ private theorem resolve_and_claim_of_ready {E : Pr} {dk mk : Pubkey} {templates 
     `deadPostAdl_claimant` & `nonLosing_anyOi_claimant`), extending `VaultScopedTrace` from genesis. -/
 theorem reachable_winddown_composed_exit_from_genesis (w : TypedWorld) {c0 c1 cN : AccountDb}
     {signers : List Pubkey} {mintKey payer mk : Pubkey} {m : ChainAcct} (es : List OpenEntry)
-    (genesis : TypedGenesisReachable.CleanGenesis w c0 mintKey payer)
-    (initStep : TypedGenesisReachable.InitDexStep w c0 signers mintKey payer c1)
+    (genesis : AbstractGenesisReachable.CleanGenesis w c0 mintKey payer)
+    (initStep : AbstractGenesisReachable.InitDexStep w c0 signers mintKey payer c1)
     {trace : w.AgaveTrace c1 cN} (scope : VaultScopedTrace w trace)
     (hcdb : ChainDataBounded cN) (hm : MarketAt w.progId w.dexKey cN mk m) (hwd : (mktOf m).status = STATUS_WINDDOWN)
     (hBook : ∀ d, cN.accts w.dexKey = some d → ReachableWindDownBook w mk cN d m es)
@@ -165,8 +165,8 @@ theorem reachable_winddown_composed_exit_from_genesis (w : TypedWorld) {c0 c1 cN
     or claim hypotheses, resolving directly via `ResolveMarket` and extending `VaultScopedTrace`. -/
 theorem empty_winddown_resolve_from_genesis (w : TypedWorld) {c0 c1 cN : AccountDb}
     {signers : List Pubkey} {mintKey payer mk : Pubkey} {m : ChainAcct}
-    (genesis : TypedGenesisReachable.CleanGenesis w c0 mintKey payer)
-    (initStep : TypedGenesisReachable.InitDexStep w c0 signers mintKey payer c1)
+    (genesis : AbstractGenesisReachable.CleanGenesis w c0 mintKey payer)
+    (initStep : AbstractGenesisReachable.InitDexStep w c0 signers mintKey payer c1)
     {trace : w.AgaveTrace c1 cN} (scope : VaultScopedTrace w trace)
     (hcdb : ChainDataBounded cN) (hne : w.dexKey ≠ mk) (hm : MarketAt w.progId w.dexKey cN mk m)
     (hwd : (mktOf m).status = STATUS_WINDDOWN) (hrl : (mktOf m).rawBasisLong = 0) (hrs : (mktOf m).rawBasisShort = 0)

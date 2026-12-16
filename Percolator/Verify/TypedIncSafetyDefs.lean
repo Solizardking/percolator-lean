@@ -1,6 +1,6 @@
 import Percolator.Verify.AbstractIncentivesSpecs
 import Percolator.Verify.TypedGovSlotFrame
-import Percolator.Verify.TypedIncMintCpi
+import Percolator.Verify.AbstractIncMintCpi
 
 /-! # Incentives Safety Predicates, Dispatch Prefix/Route Split, and Struct Readback Helpers -/
 

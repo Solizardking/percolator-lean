@@ -8,7 +8,7 @@ namespace Percolator.Verify.AbstractCoreInsBufLink
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Input Percolator InsuranceModule
 open Percolator.Verify.AbstractInsuranceSpecs Percolator.Verify.TypedModuleMathAndIns
-open Percolator.Verify.TypedInsCoreLiveOpsLaw Percolator.Verify.TypedBufferNavAndBounty
+open Percolator.Verify.TypedInsCoreLiveOpsLaw Percolator.Verify.AbstractBufferNavAndBounty
 open Percolator.Verify.TypedChainComposition (LiveOp mktOf HandlerPres TypedWorld)
 open Percolator.Core.Kernels.Specs (PFrame)
 

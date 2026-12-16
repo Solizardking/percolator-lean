@@ -86,11 +86,11 @@ theorem programAgaveTrace_preserves (law : MktLaw P) {w : TypedWorld}
 /-- Every live market on a genesis-reachable Agave trace satisfies any lawful `P`. -/
 theorem programAgaveTrace_from_genesis (law : MktLaw P) (w : TypedWorld)
     {c0 c1 cN : AccountDb} {signers : List Pubkey} {mintKey payer : Pubkey}
-    (genesis : TypedGenesisReachable.CleanGenesis w c0 mintKey payer)
-    (step : TypedGenesisReachable.InitDexStep w c0 signers mintKey payer c1)
+    (genesis : AbstractGenesisReachable.CleanGenesis w c0 mintKey payer)
+    (step : AbstractGenesisReachable.InitDexStep w c0 signers mintKey payer c1)
     {trace : w.AgaveTrace c1 cN} (scope : VaultScopedTrace w trace) :
     AllMkts P w.progId w.dexKey cN :=
-  have start := TypedGenesisReachable.genesis_initDex_establishes_globalInv w genesis step
+  have start := AbstractGenesisReachable.genesis_initDex_establishes_globalInv w genesis step
   programAgaveTrace_preserves law scope start.1 (AllMkts.of_initDex_genesis P w genesis step)
 
 end Percolator.Verify.AbstractCoreTxWireTrace

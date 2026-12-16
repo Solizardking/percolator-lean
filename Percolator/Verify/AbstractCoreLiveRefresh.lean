@@ -3,8 +3,9 @@ import Percolator.Verify.AbstractCoreLiveFields
 namespace Percolator.Verify.AbstractCoreLiveRefresh
 
 open AbstractCoreLiveInsBuf AbstractCoreLiveFields LeanSVM LeanSVM.Verify TypedChainComposition AbstractInsuranceSpecs
-open TypedInsCoreLiveOpsLaw TypedBufferNavAndBounty LeanSVM.Verify.SvmPeel LeanSVM.Verify.PeelFrameAuto TypedVaultSpecs
-open LeanSVM.Verify.FrameAuto LeanSVM.Verify.AgaveAuto TypedSimpleSpecs AbstractCoreInsBufLink AbstractTradeWire1
+open TypedInsCoreLiveOpsLaw AbstractBufferNavAndBounty LeanSVM.Verify.SvmPeel
+  LeanSVM.Verify.PeelFrameAuto TypedVaultSpecs
+open LeanSVM.Verify.FrameAuto LeanSVM.Verify.AgaveAuto AbstractSimpleSpecs AbstractCoreInsBufLink AbstractTradeWire1
 open Percolator.Core.Kernels.Specs
 
 theorem refresh_require_market (base other err : Ptr) : PureOp (Leg.require_market base other err) :=
@@ -112,7 +113,7 @@ theorem compiled_closeAccount_ins_buf_fields
   obtain ⟨t, defaultRun, committed⟩ :=
     TypedSimpleWire.simple_default_run (o := .closeAccount) (by simp) run
   obtain ⟨b, -, ne, -, hWrt, wj, hOwnPre, closeSize, size, hSzVal, -, hRun⟩ :=
-    TypedSimpleSpecs.closeAccount_effect bounds defaultRun
+    AbstractSimpleSpecs.closeAccount_effect bounds defaultRun
   have ni := b.acc_nonDup
   have nj := b.dest_canon_nonDup
   have hs : (b.tx.acct 0).data.size = closeSize.toNat := by

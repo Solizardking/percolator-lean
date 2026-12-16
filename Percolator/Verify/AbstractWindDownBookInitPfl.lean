@@ -12,13 +12,13 @@ Handles `initPortfolio`, `createMarket`, and `closeAccount`, then combines with
 namespace Percolator.Verify.AbstractWindDownBookInitPfl
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum Percolator TypedChainComposition TypedChainSums
-  AbstractMarketSumsTransport Classical TypedSimpleSpecs AgaveAuto AbstractWindDownBookBase
+  AbstractMarketSumsTransport Classical AbstractSimpleSpecs AgaveAuto AbstractWindDownBookBase
   AbstractWindDownBookTransport AbstractWindDownBookSimple1 TypedChainSums.Transport
 
 variable {w : TypedWorld} {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey}
   {ix : ByteArray} {t : SvmState}
 
-private theorem zeroLeg_wf : LegWf TypedSimpleSpecs.zeroLeg :=
+private theorem zeroLeg_wf : LegWf AbstractSimpleSpecs.zeroLeg :=
   fun h => absurd rfl h
 
 theorem initPortfolio_preserves_marketBookInv (inv : w.Inv c) (h : MarketBookInv w.progId w.dexKey c)
@@ -43,7 +43,7 @@ theorem initPortfolio_preserves_marketBookInv (inv : w.Inv c) (h : MarketBookInv
     cases Option.some.inj (ho.symm.trans hx.1)
     exact (by decide : MAGIC_PORTFOLIO ≠ 0) (hx.2.1.2.2.symm.trans hMag0)
   have hZeroAll : ∀ j < 8, (legOf a' j).active = 0 := fun j hj => by
-    rw [show legOf a' j = TypedSimpleSpecs.zeroLeg from hZero j hj]
+    rw [show legOf a' j = AbstractSimpleSpecs.zeroLeg from hZero j hj]
     rfl
   obtain ⟨⟨mkeys, mnd, mcov, msum⟩, hRes, ⟨pkeys, pnd, pcov, hMdm, hPfl, hMkt⟩⟩ := h
   let pkeys' : List Pubkey := if b.pflKey ∈ pkeys then pkeys else b.pflKey :: pkeys

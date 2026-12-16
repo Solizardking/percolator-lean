@@ -6,7 +6,8 @@ import Percolator.Verify.AbstractAuthenticPoolInv
 /-! Full trace, LP preservation, `lp_no_dilution`, and witness steps 1–6. -/
 namespace Percolator.Verify.AbstractInsNoDilutionWitness
 open LeanSVM LeanSVM.Verify LeanSVM.Input AgaveAuto WitnessAuto Percolator Percolator.Core InsuranceModule
-open TypedChainComposition AbstractInsuranceSpecs TypedBufferNavAndBounty TypedBufferExitLiveness AbstractCoreLiveInsBuf
+open TypedChainComposition AbstractInsuranceSpecs AbstractBufferNavAndBounty
+  TypedBufferExitLiveness AbstractCoreLiveInsBuf
 open AbstractCoreLiveClaim AbstractCoreLiveTradeCore AbstractCorePoolNav AbstractCorePoolHistory
 open TypedCoreMatcherHelpers TypedCoreForeignPoolFrame TypedAgavePoolTrace TypedAuthenticCoreReplayPrims
 open TypedQueueNiMath TypedAuthenticInterleavedPoolHistory AbstractAuthenticPoolSetup AbstractAuthenticPoolInv

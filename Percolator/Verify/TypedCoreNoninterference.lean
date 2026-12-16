@@ -45,7 +45,7 @@ theorem initPortfolio_preserves_flat_nondelegated
     (run : Core.SimpleOps.handleInitPortfolio ACC_MEM_LO (serializeTx c metas sg ix p) = .ok () post) :
     FlatNonDelegatedPortfolioAt p d o (commitTx c metas sg post) k n := by
   obtain ⟨a, ha, live, dex, owner, flat, im, lock, ctx, cap⟩ := hFlat
-  obtain ⟨⟨b, _, _, others⟩, fresh⟩ := TypedSimpleSpecs.initPortfolio_effect bounds run
+  obtain ⟨⟨b, _, _, others⟩, fresh⟩ := AbstractSimpleSpecs.initPortfolio_effect bounds run
   have ne : k ≠ b.pflKey := by
     intro eq
     obtain ⟨old, hold, _, zero, _⟩ := fresh b
@@ -67,7 +67,7 @@ theorem setPortfolioMatcher_preserves_flat_nondelegated
     FlatNonDelegatedPortfolioAt p d o (commitTx c metas sg post) k n := by
   obtain ⟨a, ha, live, dex, owner, flat, im, lock, ctx, cap⟩ := hFlat
   obtain ⟨⟨b, old, hold, own, signed, _, _, _, _, _, _, others⟩, _⟩ :=
-    TypedSimpleSpecs.setPortfolioMatcher_effect bounds run
+    AbstractSimpleSpecs.setPortfolioMatcher_effect bounds run
   have ne : k ≠ b.pflKey := by
     intro eq
     rw [← eq, ha] at hold

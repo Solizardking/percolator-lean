@@ -113,7 +113,7 @@ open LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.TypedAccounts
   Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractInsuranceSpecs
   Percolator.Verify.AbstractCorePoolHistory Percolator.Verify.AbstractInsQueueNiTrace
   Percolator.Verify.AbstractInsRequestCloseExists Percolator.Verify.AbstractInsWithdrawExists
-  Percolator.Verify.AbstractCoreCpiDischarge Percolator.Verify.TypedGenesisReachable
+  Percolator.Verify.AbstractCoreCpiDischarge Percolator.Verify.AbstractGenesisReachable
   Percolator.Verify.TypedGenesisViewBacking Percolator.Verify.TypedGenesisNonFlatBacking
   Percolator.Verify.AbstractResolveDebtBase Percolator.Verify.AbstractResolveDebtSteps
   Percolator.Verify.AbstractInsDelayedBridge Percolator.Verify.TypedInsResolvedExitEndToEnd

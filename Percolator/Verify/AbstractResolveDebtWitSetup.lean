@@ -17,7 +17,7 @@ open Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.AbstractResolveDebtWitFix
 open Percolator.Verify.AbstractResolveDebtWitKit Percolator.Verify.AbstractResolveDebtWitRun
 open Percolator.Verify.AbstractResolveDebtWitRunB Percolator.Verify.AbstractResolveDebtWitRunC
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedGenesisReachable
+open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractGenesisReachable
 open Percolator.Verify.AbstractResolveDebtBase Percolator.Verify.AbstractResolveDebtSteps
 open Percolator.Verify.AbstractResolveDebtTrace Percolator.Verify.TypedDepositStep
 

@@ -6,7 +6,7 @@ import LeanSVM.Verify.Hygiene
 set_option autoImplicit false
 namespace Percolator.Verify.AbstractInsQueueNiSteps
 open LeanSVM Verify SymExec Percolator InsuranceModule TypedChainComposition AbstractInsuranceSpecs
-open TypedBufferNavAndBounty TypedBufferExitLiveness AbstractCoreLiveInsBuf AbstractCoreLiveClaim
+open AbstractBufferNavAndBounty TypedBufferExitLiveness AbstractCoreLiveInsBuf AbstractCoreLiveClaim
 open AbstractCorePoolNav
 open AbstractCoreLiveTradeCore
 open AbstractCorePoolHistory AbstractShareLedgerOps TypedQueueNiMath

@@ -21,7 +21,7 @@ open Percolator Percolator.TypedAccounts Percolator.InsuranceModule
 open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractInsuranceSpecs
 open Percolator.Verify.AbstractCorePoolNav Percolator.Verify.AbstractCorePoolHistory
 open Percolator.Verify.AbstractInsRequestCloseExists Percolator.Verify.AbstractInsWithdrawExists
-open Percolator.Verify.TypedGenesisReachable Percolator.Verify.AbstractResolveFrontedDebt
+open Percolator.Verify.AbstractGenesisReachable Percolator.Verify.AbstractResolveFrontedDebt
 open Percolator.Verify.AbstractResolveDebtBase Percolator.Verify.AbstractResolveDebtSteps
 open Percolator.Verify.AbstractResolveDebtTrace Percolator.Verify.AbstractResolveDebtTraceNoSat
 open Percolator.Verify.AbstractInsDelayedBridge
@@ -158,7 +158,7 @@ theorem resolveMarket_commit_post_facts (w : TypedWorld)
     rw [TypedChainComposition.dispatch_eq_route parseRes lenRes, opRes] at runRes
     exact runRes
   obtain ⟨b, d, m, mid, hd, hm, dl, ml, _, pf, mem, _, rm, tail⟩ :=
-    (TypedSimpleSpecs.resolveMarket_effect boundsRes hRun').2
+    (AbstractSimpleSpecs.resolveMarket_effect boundsRes hRun').2
   have hMktKeyEq : b.mktKey = t.key := by
     have h1 := b.tx.hLen
     have hLt : 1 < metasRes.length := by omega

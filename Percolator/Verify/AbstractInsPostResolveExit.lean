@@ -30,7 +30,7 @@ open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractInsurance
   Percolator.Verify.TypedWithdrawQueueNiAgave Percolator.Verify.TypedQueueNiMath
   Percolator.Verify.AbstractInsQueueNiTrace Percolator.Verify.AbstractInsRequestCloseExists
   Percolator.Verify.AbstractInsWithdrawExists Percolator.Verify.AbstractCoreCpiDischarge
-  Percolator.Verify.TypedGenesisReachable Percolator.Verify.TypedGenesisNonFlatBacking
+  Percolator.Verify.AbstractGenesisReachable Percolator.Verify.TypedGenesisNonFlatBacking
   Percolator.Verify.TypedGenesisViewBacking Percolator.Verify.AbstractInsDelayedMath
   Percolator.Verify.AbstractInsDelayedBridge Percolator.Verify.TypedInsResolvedExitMath
   Percolator.Verify.TypedInsResolvedExitBridge Percolator.Verify.TypedInsResolvedExitCommitReadback

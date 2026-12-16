@@ -22,7 +22,8 @@ exact endpoint buffer cash. This completes the compiled discharge for issue 107.
 namespace Percolator.Verify.AbstractCoreLiveInsBuf
 
 
-open LeanSVM LeanSVM.Verify TypedChainComposition AbstractInsuranceSpecs TypedInsCoreLiveOpsLaw TypedBufferNavAndBounty
+open LeanSVM LeanSVM.Verify TypedChainComposition
+  AbstractInsuranceSpecs TypedInsCoreLiveOpsLaw AbstractBufferNavAndBounty
 
 /-- Resolved markets carry no outstanding insurance fronting. -/
 def ResolvedFrontedZero (m : ChainAcct) : Prop :=
@@ -151,7 +152,7 @@ theorem compiled_startWindDown_ins_buf_laws
   obtain ⟨t, defaultRun, committed⟩ :=
     TypedSimpleWire.simple_default_run (o := .startWindDown) (by simp) run
   obtain ⟨b, active, -, ⟨m2, hm2, -, -, read⟩, -⟩ :=
-    TypedSimpleSpecs.handleStartWindDown_spec bounds defaultRun
+    AbstractSimpleSpecs.handleStartWindDown_spec bounds defaultRun
   rw [committed] at hm2
   have status : acctMktStatus m2 = STATUS_WINDDOWN := congrArg Market.status read
   have insRecord : InsSettleShape b.mktAcct m2 := insSettleShape_flip active status

@@ -2,7 +2,7 @@ import Percolator.Verify.AbstractCorePoolNavVault
 namespace Percolator.Verify.AbstractCorePoolNav
 open LeanSVM LeanSVM.Verify LeanSVM.Input Percolator
 open TypedChainComposition AbstractInsuranceSpecs TypedInsCoreLiveOpsLaw
-open TypedBufferNavAndBounty TypedBufferExitLiveness AbstractCoreLiveInsBuf AbstractCoreLiveFields
+open AbstractBufferNavAndBounty TypedBufferExitLiveness AbstractCoreLiveInsBuf AbstractCoreLiveFields
 open AbstractCoreLiveRefresh AbstractCoreLiveSweep AbstractCoreLiveClaim AbstractCoreLiveTradeCore
 open AbstractCoreLiveTradeSettle AbstractCoreLiveMatcherPrefix AbstractCoreLiveLiqEffects
 open TypedModuleMathAndIns AbstractCoreInsBufLink
@@ -82,7 +82,7 @@ theorem compiled_startWindDown_tracked_laws
       ResolvedFrontedZero tracked2 := by
   obtain ⟨t, defaultRun, committed⟩ := TypedSimpleWire.simple_default_run (o := .startWindDown) (by simp) run
   obtain ⟨b, active, -, ⟨m2, hm2, -, -, read⟩, others⟩ :=
-    TypedSimpleSpecs.handleStartWindDown_spec bounds defaultRun
+    AbstractSimpleSpecs.handleStartWindDown_spec bounds defaultRun
   have status : acctMktStatus m2 = STATUS_WINDDOWN := congrArg Market.status read
   have insRecord : InsSettleShape b.mktAcct m2 := insSettleShape_flip active status
     (congrArg UInt64.toNat (congrArg Market.insurance read))
@@ -144,7 +144,7 @@ theorem compiled_resolveMarket_tracked_laws
       ResolvedFrontedZero tracked2 := by
   obtain ⟨t, defaultRun, committed⟩ := TypedSimpleWire.simple_default_run (o := .resolveMarket) (by simp) run
   obtain ⟨⟨v, d0, m0, -, hm0, -, status, -⟩, b, d, m, mid, hd, hm, dex, market, -, pf, writes, -, read, sweep⟩ :=
-    TypedSimpleSpecs.resolveMarket_effect bounds defaultRun
+    AbstractSimpleSpecs.resolveMarket_effect bounds defaultRun
   obtain rfl : m0 = m := Option.some.inj (hm0.symm.trans hm)
   have touched : MemStackOr b.tx.sPre t fun x => inSpan b.dexData Dex.size x ∨ inSpan b.mktData Market.size x :=
     (writes.weaken fun _ => Or.inr).trans_same ((sweepResolvedDust_frame pf sweep).weaken fun _ h =>

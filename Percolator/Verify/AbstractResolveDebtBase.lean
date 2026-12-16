@@ -1,6 +1,6 @@
 import Percolator.Verify.AbstractResolveDebtBase0
 import Percolator.Verify.AbstractResolveFrontedDebt
-import Percolator.Verify.TypedGenesisReachable
+import Percolator.Verify.AbstractGenesisReachable
 import Percolator.Verify.AbstractMarketSumsTransport
 import Percolator.Verify.AbstractCoreSpecDefs
 import LeanSVM.Verify.Hygiene
@@ -98,10 +98,10 @@ theorem mktDebtOk_mono_u {m : Market} {legs : List Leg} {u1 u2 : Nat} (hle : u1 
 
 theorem debtChainInv_of_initDex_genesis (w : TypedWorld) {c0 c1 : AccountDb}
     {signers : List Pubkey} {mintKey payer : Pubkey}
-    (genesis : TypedGenesisReachable.CleanGenesis w c0 mintKey payer)
-    (step : TypedGenesisReachable.InitDexStep w c0 signers mintKey payer c1) :
+    (genesis : AbstractGenesisReachable.CleanGenesis w c0 mintKey payer)
+    (step : AbstractGenesisReachable.InitDexStep w c0 signers mintKey payer c1) :
     DebtChainInv w.progId c1 [] (fun _ => 0) := by
-  have f := (TypedGenesisReachable.genesis_initDex_establishes_globalInv w genesis step).2
+  have f := (AbstractGenesisReachable.genesis_initDex_establishes_globalInv w genesis step).2
   exact ⟨List.nodup_nil, fun pk p hp hP => (f.noPortfolio pk p hp hP).elim,
     fun pk p hp hP => (f.noPortfolio pk p hp hP).elim,
     fun mk a hm hM => (f.noMarket mk a hm hM).elim⟩

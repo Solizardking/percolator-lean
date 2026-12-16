@@ -6,7 +6,7 @@ namespace Percolator.Verify.AbstractVaultLpCoreCpi
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec LeanSVM.Verify.MathSpecs Percolator
 open Percolator.Core.SimpleOps Percolator.Core.VaultOps Percolator.PercolatorVault
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedSimpleSpecs
+open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractSimpleSpecs
 open Percolator.Verify.TypedVaultSpecs Percolator.Verify.AbstractToken2022VaultCpi
 open Percolator.Verify.AbstractOpenOwnerBase
 open LeanSVM.Verify.ConstructiveChainAuto (acct_of_lookup acctOrEmpty_of_lookup)

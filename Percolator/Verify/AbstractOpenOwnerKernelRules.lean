@@ -157,7 +157,7 @@ theorem closeAccount_destination_credit_not_stutter
         0 < (c.acctOrEmpty b.accKey).lamports.toNat →
         (commitTx c metas sg post).accts b.destKey ≠ c.accts b.destKey := by
   obtain ⟨b, signed, distinct, ⟨src, dst, _, dest, _, credit⟩, _⟩ :=
-    TypedSimpleSpecs.handleCloseAccount_spec bounds run
+    AbstractSimpleSpecs.handleCloseAccount_spec bounds run
   refine ⟨b, signed, distinct, ?_⟩
   intro before lookup positive equal
   have same : dst = before := Option.some.inj (dest.symm.trans (equal.trans lookup))
@@ -179,9 +179,9 @@ theorem closeAccount_destination_lamportCreditOnly
         LamportCreditOnly before after ∧
         after.lamports.toNat = (c.acctOrEmpty b.accKey).lamports.toNat + before.lamports.toNat := by
   obtain ⟨b, signed, distinct, _, wi, wj, _, size, sizes, len, fits, tail⟩ :=
-    TypedSimpleSpecs.closeAccount_effect bounds run
+    AbstractSimpleSpecs.closeAccount_effect bounds run
   obtain ⟨⟨_, dest, _, committed, _, amount⟩, mid, memory, lamports, _⟩ :=
-    TypedSimpleSpecs.closeTail b.tx b.acc_nonDup b.dest_canon_nonDup
+    AbstractSimpleSpecs.closeTail b.tx b.acc_nonDup b.dest_canon_nonDup
       (fun eq => distinct ((congrArg b.tx.key eq).trans b.dest_canon_key)) wi wj len fits
       (sizes.elim (fun eq => eq ▸ by decide) (fun eq => eq ▸ by decide)) b.dest_canon_key tail
   have avoidData : AgaveAuto.SlotsAvoid c metas sg (· ≠ b.destKey) (b.tx.inDirtyDataSlots [0]) := by
@@ -213,7 +213,7 @@ theorem closePortfolio_nonowner_impossible
       (serializeTx c metas sg ix pid) = .ok () post) :
     ∃ b : Core.SimpleOps.CloseAccountAccs.Bundle c metas sg ix pid,
       b.authorityKey ∈ sg ∧ b.accKey ≠ key := by
-  obtain ⟨b, signed, _, _, kind⟩ := TypedSimpleSpecs.handleCloseAccount_spec bounds run
+  obtain ⟨b, signed, _, _, kind⟩ := AbstractSimpleSpecs.handleCloseAccount_spec bounds run
   refine ⟨b, signed, ?_⟩
   intro equal
   have old : c.acctOrEmpty b.accKey = before := by simp only [equal, Chain.acctOrEmpty, lookup]

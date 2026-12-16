@@ -56,7 +56,7 @@ The Lean 4 kernel (`leanprover/lean4:v4.36.0`) checks every proof on top of `Lea
   [`TypedMultiMarketOutageExit`](Percolator/Verify/TypedMultiMarketOutageExit.lean),
   [`AbstractCensorshipBounds`](Percolator/Verify/AbstractCensorshipBounds.lean),
   [`TypedAdlSafety`](Percolator/Verify/TypedAdlSafety.lean) and
-  [`TypedGenesisReachable`](Percolator/Verify/TypedGenesisReachable.lean).
+  [`AbstractGenesisReachable`](Percolator/Verify/AbstractGenesisReachable.lean).
   Genesis uses it for concrete fixture facts and finite size checks.
   [`TypedComposition`](Percolator/Verify/TypedComposition.lean) and
   [`TypedFrozenAndGenesis`](Percolator/Verify/TypedFrozenAndGenesis.lean) use none.
@@ -68,9 +68,9 @@ The Lean 4 kernel (`leanprover/lean4:v4.36.0`) checks every proof on top of `Lea
 | Group | Modules | Tier | Role |
 |---|---|---|---|
 | **Chain composition** | [`TypedComposition`](Percolator/Verify/TypedComposition.lean) | C → A | `VaultScopedTrace`. |
-| **Frozen rules & genesis** | [`TypedFrozenAndGenesis`](Percolator/Verify/TypedFrozenAndGenesis.lean), [`TypedGenesisReachable`](Percolator/Verify/TypedGenesisReachable.lean) | A | F-03: 21-opcode completeness, 10-field `RulesFrozen`; F-02: symbolic genesis → trace. |
+| **Frozen rules & genesis** | [`TypedFrozenAndGenesis`](Percolator/Verify/TypedFrozenAndGenesis.lean), [`AbstractGenesisReachable`](Percolator/Verify/AbstractGenesisReachable.lean) | A | F-03: 21-opcode completeness, 10-field `RulesFrozen`; F-02: symbolic genesis → trace. |
 | **Kernel specs** | [`AbstractKernelSpecs`](Percolator/Verify/AbstractKernelSpecs.lean), [`TypedKernelInvMkt`](Percolator/Verify/TypedKernelInvMkt.lean), [`TypedKernelInvPfl`](Percolator/Verify/TypedKernelInvPfl.lean) | D | Compiled kernels (`mulDiv*`, margin, ADL derive/reduce, `creditMarketFromLoser`, `realize*Pnl`, `writeOffShortfall`, `settleFirewallLoss`, `syncLegMargins`, `settleAndRefreshLeg`, leg loops) and their market/portfolio invariant frames. |
-| **Handler specs** | [`TypedSimpleSpecs`](Percolator/Verify/TypedSimpleSpecs.lean), [`TypedVaultSpecs`](Percolator/Verify/TypedVaultSpecs.lean), [`TypedTradeAndLiqSpecs`](Percolator/Verify/TypedTradeAndLiqSpecs.lean), [`TypedLiqPhases`](Percolator/Verify/TypedLiqPhases.lean), [`AbstractLiqMode1Base`](Percolator/Verify/AbstractLiqMode1Base.lean), [`TypedLiqId`](Percolator/Verify/TypedLiqId.lean), [`TypedLiqEnv4`](Percolator/Verify/TypedLiqEnv4.lean), [`TypedLiqMeta`](Percolator/Verify/TypedLiqMeta.lean) | D | Per-opcode specs for the 21 handlers; liquidation split into phases (mode 0 ADL / `STATUS_WINDDOWN` branch, fee, mode 1 takeover). |
+| **Handler specs** | [`AbstractSimpleSpecs`](Percolator/Verify/AbstractSimpleSpecs.lean), [`TypedVaultSpecs`](Percolator/Verify/TypedVaultSpecs.lean), [`TypedTradeAndLiqSpecs`](Percolator/Verify/TypedTradeAndLiqSpecs.lean), [`TypedLiqPhases`](Percolator/Verify/TypedLiqPhases.lean), [`AbstractLiqMode1Base`](Percolator/Verify/AbstractLiqMode1Base.lean), [`TypedLiqId`](Percolator/Verify/TypedLiqId.lean), [`TypedLiqEnv4`](Percolator/Verify/TypedLiqEnv4.lean), [`TypedLiqMeta`](Percolator/Verify/TypedLiqMeta.lean) | D | Per-opcode specs for the 21 handlers; liquidation split into phases (mode 0 ADL / `STATUS_WINDDOWN` branch, fee, mode 1 takeover). |
 | **Wire bridges** | [`TypedSimpleWire`](Percolator/Verify/TypedSimpleWire.lean), [`TypedVaultWire`](Percolator/Verify/TypedVaultWire.lean), [`AbstractTradeWire1`](Percolator/Verify/AbstractTradeWire1.lean), [`AbstractTradeWire2`](Percolator/Verify/AbstractTradeWire2.lean), [`AbstractTradeWire3`](Percolator/Verify/AbstractTradeWire3.lean), [`TypedCommitAndSplBridge`](Percolator/Verify/TypedCommitAndSplBridge.lean) | D | Discharge each opcode's `HandlerPres` against the serialized account database and SPL transfer effects. |
 | **ADL, funding, censorship** | [`TypedAdlSafety`](Percolator/Verify/TypedAdlSafety.lean), [`AbstractCensorshipBounds`](Percolator/Verify/AbstractCensorshipBounds.lean) | C (+D refinements) | Post-ADL margin & round-trip bound, 5-move firewall, `ADL_MIN` preservation, funding overcharge bound, exact oracle-censorship `K`. |
 | **Exact Core rules** | [`AbstractCoreExactRules`](Percolator/Verify/AbstractCoreExactRules.lean) | D | Compiled birth rules (Op 2), oracle funding cap / snap / `k` update (Op 4), liquidation trigger, exact fee, healthy-victim rejection and sibling freshness (Op 12), #46 `ADL_MIN` / wind-down dichotomy, `applySidePay` roundtrip and reduced bounds, mode-0 open-arm spread band, exact trade fee, Op 23 `limit`/`buy` binding. |
@@ -103,7 +103,7 @@ The Lean 4 kernel (`leanprover/lean4:v4.36.0`) checks every proof on top of `Lea
   [`TypedFrozenAndGenesis`](Percolator/Verify/TypedFrozenAndGenesis.lean)
 - **F-02** One successful `InitDex` from `CleanGenesis` establishes `w.Inv` and the empty portfolio and market
   sums. Subsequent scoped Agave traces preserve `w.Inv` and `w.Frozen`.
-  [`TypedGenesisReachable`](Percolator/Verify/TypedGenesisReachable.lean)
+  [`AbstractGenesisReachable`](Percolator/Verify/AbstractGenesisReachable.lean)
 
 ### 5.2 Tier B — constructive `ProgramAgaveTrace` liveness witnesses
 
@@ -143,15 +143,15 @@ The Lean 4 kernel (`leanprover/lean4:v4.36.0`) checks every proof on top of `Lea
 
 ### 5.4 Tier D — compiled handler and companion specs
 
-- Handlers: [`TypedSimpleSpecs.handleInitDex_spec`][t22-1], [`TypedSimpleSpecs.handleCreateMarket_spec`][t22-2],
-  [`TypedSimpleSpecs.handleUpdateOracle_spec`][t22-3], [`TypedVaultSpecs.handleDepositCollateral_spec`][t22-4],
+- Handlers: [`AbstractSimpleSpecs.handleInitDex_spec`][t22-1], [`AbstractSimpleSpecs.handleCreateMarket_spec`][t22-2],
+  [`AbstractSimpleSpecs.handleUpdateOracle_spec`][t22-3], [`TypedVaultSpecs.handleDepositCollateral_spec`][t22-4],
   [`TypedVaultSpecs.handleWithdrawCollateral_spec`][t22-5], [`TypedTradeAndLiqSpecs.handleTrade_spec`][t22-6],
   [`TypedTradeAndLiqSpecs.tradeCore_openImChecks`][t22-7], [`TypedTradeAndLiqSpecs.handleTradeWithMatcher_spec`][t22-8],
   [`TypedTradeAndLiqSpecs.matcherLeg_valid`][t22-9], [`TypedTradeAndLiqSpecs.handleLiquidate_spec`][t22-10],
   [`TypedTradeAndLiqSpecs.checkAllLegsFreshLoop_snapshot`][t22-11],
   [`TypedTradeAndLiqSpecs.handleRefreshLeg_spec`][t22-12], [`TypedTradeAndLiqSpecs.handleClearDeadLeg_spec`][t22-13],
-  [`TypedTradeAndLiqSpecs.handleClaimResolved_spec`][t22-14], [`TypedSimpleSpecs.handleResolveMarket_spec`][t22-15],
-  [`TypedSimpleSpecs.handleStartWindDown_spec`][t22-16], [`AbstractCompanionSuite.core_outflow_ops_exhaustive`][t22-17].
+  [`TypedTradeAndLiqSpecs.handleClaimResolved_spec`][t22-14], [`AbstractSimpleSpecs.handleResolveMarket_spec`][t22-15],
+  [`AbstractSimpleSpecs.handleStartWindDown_spec`][t22-16], [`AbstractCompanionSuite.core_outflow_ops_exhaustive`][t22-17].
 - Oracle: [`TypedOracleAdapterSpecs.core_op4_oracle_auth_and_clamp`](Percolator/Verify/TypedOracleAdapterSpecs.lean#L36) proves authority and the combined price clamp. [`AbstractCoreExactRules.handleUpdateOracle_funding_and_snap`](Percolator/Verify/AbstractCoreExactRulesOracle.lean#L161) additionally proves the birth-frozen funding-rate / 720,000-slot cap and the exact `k` update (details in §8).
 - Successful `EwmaOracle.TriggerSettle` requires `STATUS_ACTIVE`. For Pyth V2 it checks `publishTime`
   against the clock's Unix timestamp, with past age capped by `min(settleMaxAge, maxFeedAge)` and
@@ -328,7 +328,7 @@ The generic statement is [`AbstractCensorshipBounds.window_survival`](Percolator
 
 The clean `InitDex` theorem starts from a successful compiled step. The concrete `TypedWorld` certifies the PDA
 fields for its DEX. The trace preservation theorem also requires coverage of the outflow seeds used along the trace.
-[`TypedGenesisReachable`](Percolator/Verify/TypedGenesisReachable.lean)
+[`AbstractGenesisReachable`](Percolator/Verify/AbstractGenesisReachable.lean)
 
 ### 6.6 `NoSatLoss`, `MAX_RAW`, and what is wired to the chain
 
@@ -619,14 +619,14 @@ Counts below are **definitions in the source tree**; this documentation pass did
 lake build Percolator.Verify.TypedHygieneCheck   # proofs and namespace audit only
 ```
 
-[t22-1]: Percolator/Verify/TypedSimpleSpecs.lean#L776
-  "TypedSimpleSpecs.handleInitDex_spec"
+[t22-1]: Percolator/Verify/AbstractSimpleSpecsC.lean#L204
+  "AbstractSimpleSpecs.handleInitDex_spec"
 
-[t22-2]: Percolator/Verify/TypedSimpleSpecs.lean#L886
-  "TypedSimpleSpecs.handleCreateMarket_spec"
+[t22-2]: Percolator/Verify/AbstractSimpleSpecs.lean#L113
+  "AbstractSimpleSpecs.handleCreateMarket_spec"
 
-[t22-3]: Percolator/Verify/TypedSimpleSpecs.lean#L438
-  "TypedSimpleSpecs.handleUpdateOracle_spec"
+[t22-3]: Percolator/Verify/AbstractSimpleSpecsB.lean#L152
+  "AbstractSimpleSpecs.handleUpdateOracle_spec"
 
 [t22-4]: Percolator/Verify/TypedVaultSpecs.lean#L1214
   "TypedVaultSpecs.handleDepositCollateral_spec"
@@ -661,11 +661,11 @@ lake build Percolator.Verify.TypedHygieneCheck   # proofs and namespace audit on
 [t22-14]: Percolator/Verify/TypedTradeAndLiqSpecs.lean#L286
   "TypedTradeAndLiqSpecs.handleClaimResolved_spec"
 
-[t22-15]: Percolator/Verify/TypedSimpleSpecs.lean#L360
-  "TypedSimpleSpecs.handleResolveMarket_spec"
+[t22-15]: Percolator/Verify/AbstractSimpleSpecsB.lean#L74
+  "AbstractSimpleSpecs.handleResolveMarket_spec"
 
-[t22-16]: Percolator/Verify/TypedSimpleSpecs.lean#L138
-  "TypedSimpleSpecs.handleStartWindDown_spec"
+[t22-16]: Percolator/Verify/AbstractSimpleSpecsA.lean#L123
+  "AbstractSimpleSpecs.handleStartWindDown_spec"
 
 [t22-17]: Percolator/Verify/AbstractCompanionSuite.lean#L199
   "AbstractCompanionSuite.core_outflow_ops_exhaustive"

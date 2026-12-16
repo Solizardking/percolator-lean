@@ -1,9 +1,9 @@
 /- Concrete Non-Vacuity Witness for `AbstractToken2022Chain`: Test-92 genesis, alloc, thaw, executed `initPortfolio`. -/
 import Percolator.Verify.AbstractToken2022Chain
-import Percolator.Verify.TypedGenesisReachable
+import Percolator.Verify.AbstractGenesisReachable
 import LeanSVM.Verify.Hygiene
 namespace Percolator.Verify.AbstractToken2022Witness
-open LeanSVM LeanSVM.Verify LeanSVM.Verify.AgaveAuto LeanSVM.Verify.FrameAuto Percolator TypedGenesisReachable
+open LeanSVM LeanSVM.Verify LeanSVM.Verify.AgaveAuto LeanSVM.Verify.FrameAuto Percolator AbstractGenesisReachable
 open TypedChainComposition AbstractToken2022Chain Token2022InitFixture
 def replaceAccount (c : Chain) (a : ChainAcct) : Chain :=
   { c with accts := fun k => if k = a.key then some a else c.accts k

@@ -10,7 +10,7 @@ Proves `Core.SimpleOps.handleCreateMarket` initializes a market with `dex = dexK
 
 namespace Percolator.Verify.AbstractWindDownBookCreateAux
 
-open LeanSVM LeanSVM.Verify Percolator TypedSimpleSpecs
+open LeanSVM LeanSVM.Verify Percolator AbstractSimpleSpecs
 
 theorem specVia {α β : Type} {act : SolanaM α} {f : α → SolanaM β} {s t : SvmState} {r : β}
     {P : α → SvmState → Prop} (run : (act >>= f) s = .ok r t) (spec : ∀ {v u}, act s = .ok v u → P v u) :

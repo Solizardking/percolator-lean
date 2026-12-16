@@ -9,7 +9,8 @@ namespace Percolator.Verify.AbstractResolveDebtFronted
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Input LeanSVM.Math LeanSVM.Verify.ChainLiveness
 open LeanSVM.Verify.DoStep LeanSVM.Verify.TxForward LeanSVM.Verify.TxBuilderAuto LeanSVM.Verify.WireAuto
 open LeanSVM.Verify.TxCommitFrame LeanSVM.Verify.ConstructiveChainAuto Percolator TypedAccounts Core.Kernels
-open Core.Kernels.Specs TypedChainComposition TypedGenesisReachable AbstractResolveFrontedDebt AbstractResolveDebtBase
+open Core.Kernels.Specs TypedChainComposition AbstractGenesisReachable
+  AbstractResolveFrontedDebt AbstractResolveDebtBase
 open AbstractResolveDebtSteps AbstractResolveDebtTrace AbstractResolveDebtRally AbstractResolveDebtWitFix
 open AbstractResolveDebtWitKit AbstractResolveDebtWitSetup TypedLiveRefresh
   AbstractLiveWinnerRealize AbstractWindDownTrace

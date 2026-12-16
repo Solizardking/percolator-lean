@@ -13,11 +13,11 @@ namespace Percolator.Verify.AbstractResolveDebtTrace
 open LeanSVM LeanSVM.Verify LeanSVM.Input LeanSVM.Math
 open Percolator Percolator.TypedAccounts Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedComposition
-open Percolator.Verify.TypedGenesisReachable Percolator.Verify.AbstractResolveFrontedDebt
+open Percolator.Verify.AbstractGenesisReachable Percolator.Verify.AbstractResolveFrontedDebt
 open Percolator.Verify.TypedPnlSolvent Percolator.Verify.AbstractInsuranceSpecs
 open Percolator.Verify.AbstractResolveDebtBase Percolator.Verify.AbstractResolveDebtSteps
 open Percolator.Verify.AbstractResolveDebtTraceNoSat
-open Percolator.Verify.TypedBufferNavAndBounty Percolator.Verify.AbstractCorePoolNav
+open Percolator.Verify.AbstractBufferNavAndBounty Percolator.Verify.AbstractCorePoolNav
 open Percolator.Verify.TypedQueueNiMath Percolator.Verify.TypedAdlSafety
 
 theorem traceUncoveredDebt_append (l1 l2 : List DebtStepRec) (mk : Pubkey) :
@@ -259,7 +259,8 @@ theorem genesis_resolve_insLp_queued_payout_loss_bound (w : TypedWorld)
   have hRun' : Core.SimpleOps.handleResolveMarket ACC_MEM_LO (serializeTx cN metas signers ix w.progId) = .ok () t := by
     rw [TypedChainComposition.dispatch_eq_route parse length, opcode] at run
     exact run
-  obtain ⟨b, _, m, mid, _, hm, -, -, -, pf, -, -, hMid, hSw⟩ := (TypedSimpleSpecs.resolveMarket_effect bounds hRun').2
+  obtain ⟨b, _, m, mid, _, hm, -, -, -,
+  pf, -, -, hMid, hSw⟩ := (AbstractSimpleSpecs.resolveMarket_effect bounds hRun').2
   have hmEq : m0 = m := Option.some.inj (hm0.symm.trans hm)
   subst m0
   change Market.read mid b.mktData = resolvedMarketOf (mktOf m) at hMid

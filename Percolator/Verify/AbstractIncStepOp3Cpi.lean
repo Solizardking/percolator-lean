@@ -12,7 +12,7 @@ open Percolator.Verify.TypedGovSafetyDefs Percolator.Verify.AbstractGovOpTailA
 open Percolator.Verify.TypedGovEscrowCpiFrame Percolator.Verify.TypedGovSlotFrame
 open Percolator.Verify.AbstractGovVaultStepA1 Percolator.Verify.TypedGovSplNonAmt
 open Percolator.Verify.TypedIncSafetyDefs Percolator.Verify.TypedIncDrainFrame
-open Percolator.Verify.TypedIncMintCpiH Percolator.Verify.TypedIncMintCpi
+open Percolator.Verify.AbstractIncMintCpiH Percolator.Verify.AbstractIncMintCpi
 open Percolator.Verify.AbstractIncStepBase Percolator.Verify.AbstractIncStepOp3Pre
 
 theorem claim_cpi_bundle {cfg : IncCfg} {c : Chain} {metas : List TxAccMeta}

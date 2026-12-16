@@ -15,7 +15,7 @@ namespace Percolator.Verify.AbstractResolveDebtWitKit
 
 open LeanSVM LeanSVM.Verify LeanSVM.Input LeanSVM.Math LeanSVM.Verify.ChainLiveness
 open Percolator Percolator.TypedAccounts Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedGenesisReachable
+open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractGenesisReachable
 open Percolator.Verify.AbstractResolveDebtBase Percolator.Verify.AbstractResolveDebtSteps
 open Percolator.Verify.AbstractResolveDebtTrace Percolator.Verify.AbstractResolveDebtWitFix
 open Percolator.Verify.TypedDepositStep Percolator.Verify.TypedDepositChain
