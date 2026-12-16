@@ -1,9 +1,12 @@
-import Percolator.Verify.TypedVaultLpDepositWitness
-import Percolator.Verify.TypedVaultLpWithdrawWitness
-import Percolator.Verify.TypedVaultLpCompiledWitness
-import Percolator.Verify.TypedVaultLpWdNonZeroImWitness
-import Percolator.Verify.TypedVaultQueueNiTrace
 import Percolator.Verify.AbstractVaultQueueKernelWitness
+import Percolator.Verify.AbstractVaultPackOpenWdBridge
+import Percolator.Verify.AbstractVaultPackOpenWdPre
+import Percolator.Verify.AbstractVaultPackCompiled
+import Percolator.Verify.AbstractVaultPackLpSteps
+import Percolator.Verify.AbstractVaultPackLpWithdraw
+import Percolator.Verify.AbstractVaultPackImFixture
+import Percolator.Verify.AbstractVaultPackImWithdraw
+import Percolator.Verify.TypedVaultQueueNiTrace
 import Percolator.Verify.TypedVaultQueueNiDepCommit
 import LeanSVM.Verify.Hygiene
 
@@ -15,14 +18,24 @@ namespace Percolator.Verify.AbstractVaultWitnessPack
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.PercolatorVault Percolator.Verify.TypedShareLedgerTrace
 
+export Percolator.Verify.AbstractVaultPackOpenWdBridge
+  (core_op7_trail_payment5x_core_dispatch vault_withdraw_open_lp_dispatch_core0
+   sampleOpen_lay sampleOpen_headerClear sampleOpen_cpiAvoid)
+export Percolator.Verify.AbstractVaultPackOpenWdPre
+  (open_wd_pre_cpi_symbolic open_wd_dispatch_to_pre_cpi)
+export Percolator.Verify.AbstractVaultPackLpSteps
+  (witness_vaultDepositCpi_step witness_vaultCancelQueue_step)
+export Percolator.Verify.AbstractVaultPackLpWithdraw (witness_vaultWithdrawCpi_positive_step)
+export Percolator.Verify.AbstractVaultQueueKernelWitness (vWdDispatch_ok vChainWd_facts)
+
 section LpHistoryWitnesses
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedCoreOwnerScopedNi
-open Percolator.Verify.TypedVaultLpNavMath Percolator.Verify.AbstractOpenOwnerBase
+open Percolator.Verify.AbstractOpenOwnerBase Percolator.Verify.TypedVaultLpNavMath
 open Percolator.Verify.TypedVaultLpReceiptNi Percolator.Verify.TypedVaultLpDelta
 open Percolator.Verify.TypedVaultLpStep Percolator.Verify.TypedVaultLpHistory
-open Percolator.Verify.TypedVaultLpWitnessFixture Percolator.Verify.TypedVaultLpDepositWitness
-open Percolator.Verify.TypedVaultLpWithdrawWitness Percolator.Verify.TypedVaultLpCompiledWitness
-open Percolator.Verify.TypedVaultLpWdNonZeroImFixture Percolator.Verify.TypedVaultLpWdNonZeroImWitness
+open Percolator.Verify.TypedVaultLpWitnessFixture Percolator.Verify.AbstractVaultPackCompiled
+open Percolator.Verify.AbstractVaultPackLpSteps Percolator.Verify.AbstractVaultPackLpWithdraw
+open Percolator.Verify.AbstractVaultPackImWithdraw
 
 private abbrev cfg := sampleVaultLpConfig
 private theorem ext_stutter (c : AccountDb) :
@@ -114,7 +127,7 @@ theorem witness_positive_withdraw_nonzero_im_pass :
       vaultTotalShares c' sampleVaultKey = 800000 ∧ c'.accts sampleLpPflKey = some postPfl ∧
       VaultRealizedEquity postPfl = 800000 ∧ (pflOf postPfl).totalIm.toNat = 100000 ∧
       0 < (pflOf postPfl).totalIm.toNat ∧ (pflOf postPfl).totalIm.toNat ≤ VaultRealizedEquity postPfl / 5 :=
-  TypedVaultLpWdNonZeroImWitness.witness_nonzero_im_withdraw_pass
+  AbstractVaultPackImWithdraw.witness_nonzero_im_withdraw_pass
 /-- Negative witness: `pvRequireExitGate` rejects over-cap nonzero IM (`170000 > 160000`). -/
 theorem witness_positive_withdraw_nonzero_im_over_cap_rejected :
     ∃ tCore sErr,
@@ -124,7 +137,31 @@ theorem witness_positive_withdraw_nonzero_im_over_cap_rejected :
       pvRequireExitGate (AccountView.dataPtr (accPtr ACC_MEM_LO
         (txAccSpecs (sampleDbIm 170000) wdrCoreImMetas wdrCoreImSigners) 1)) 200000 tCore =
         .err VErr.imCapExceeded sErr :=
-  TypedVaultLpWdNonZeroImWitness.witness_nonzero_im_over_cap_rejected
+  AbstractVaultPackLpWithdraw.witness_nonzero_im_over_cap_rejected
+/-- Compiled matcher-ctx binding witness (`VaultLpStep.vaultSetMatcherCpi`). -/
+theorem witness_vaultSetMatcherCpi_step :
+    ∃ c' postPfl, VaultLpStep cfg sampleOtherRecKey sampleOtherLpOwner .capitalFlow sampleDb0 c' ∧
+      c'.accts sampleLpPflKey = some postPfl ∧ (pflOf postPfl).matcherCtx = sampleAmmCtxKey :=
+  AbstractVaultPackCompiled.witness_vaultSetMatcherCpi_step
+/-- Compiled headline matcher-ctx binding + bounded NI witness (`VaultLpStep.vaultSetMatcherCpi`). -/
+theorem witness_vaultSetMatcherCpi_headline :
+    ∃ c' postPfl postRec,
+      VaultLpStep cfg sampleOtherRecKey sampleOtherLpOwner .capitalFlow sampleDb0 c' ∧
+      c'.accts sampleLpPflKey = some postPfl ∧ (pflOf postPfl).matcherCtx = sampleAmmCtxKey ∧
+      OpenPortfolioAt cfg.w.progId cfg.w.dexKey cfg.vaultAuthPda c' sampleLpPflKey ∧
+      NavPerShareNonDecreasing (VaultRealizedEquity sampleLpPflAcct) (VaultRealizedEquity postPfl)
+        (vaultTotalShares sampleDb0 sampleVaultKey) (vaultTotalShares c' sampleVaultKey) ∧
+      VaultLiveAt sampleVaultProgId sampleVaultKey c' ∧
+      c'.accts sampleOtherRecKey = some postRec ∧ postRec.data = sampleOtherRecAcct.data :=
+  AbstractVaultPackCompiled.witness_vaultSetMatcherCpi_headline
+/-- Active-AMM (`paused = 0`) takeover exclusion witness. -/
+theorem witness_active_amm_takeover_rejected_exact :
+    ∃ sErr, handleVaultTakeoverLiquidate ACC_MEM_LO sActiveAmmTakeover = .err VErr.matcherNotAllowed sErr :=
+  AbstractVaultPackCompiled.witness_active_amm_takeover_rejected_exact
+/-- Active-AMM takeover cannot return `.ok () t`. -/
+theorem witness_active_amm_takeover_excluded (t : SvmState) :
+    handleVaultTakeoverLiquidate ACC_MEM_LO sActiveAmmTakeover ≠ .ok () t :=
+  AbstractVaultPackCompiled.witness_active_amm_takeover_excluded t
 end LpHistoryWitnesses
 
 section QueueNiWitnesses
@@ -132,9 +169,8 @@ open Percolator.Verify.TypedWithdrawQueueNi (Matured)
 open Percolator.Verify.TypedQueueNiMath Percolator.Verify.TypedVaultQueueNiSteps
 open Percolator.Verify.TypedVaultQueueNiReadback Percolator.Verify.TypedVaultQueueNiCommit
 open Percolator.Verify.TypedVaultQueueNiTrace Percolator.Verify.TypedVaultQueueNiFixture
-open Percolator.Verify.AbstractVaultQueueKernelWitness
 open Percolator.Verify.TypedVaultQueueNiDepExec Percolator.Verify.TypedVaultQueueNiDepSpec
-open Percolator.Verify.TypedVaultQueueNiDepCommit
+open Percolator.Verify.TypedVaultQueueNiDepCommit Percolator.Verify.AbstractVaultQueueKernelWitness
 
 private theorem vDepS0_eq : serializeTxWithLinkedCpi vChain0 vDepMetas [vOtherOwn] vDepIx vVaultProg
     vDepCpi [pubkeyToBytes vPercProg] = vDepS0 := rfl
@@ -175,7 +211,7 @@ theorem compiled_vault_queue_ni_witness :
       vaultTotalShares c0 vVaultKey = 1502 ∧ vaultTotalShares c1 vVaultKey = 1501 ∧
       vaultTotalPendingShares c0 vVaultKey = 502 ∧ vaultTotalPendingShares c1 vVaultKey = 501 ∧
       QueueNiTail c0 c1 := by
-  obtain ⟨postWd, hWdOk, _, _⟩ := vWdDispatch_ok
+  obtain ⟨postWd, hWdOk, _⟩ := vWdDispatch_ok
   obtain ⟨hSh1, hPend1, hNe⟩ := vChainWd_facts
   obtain ⟨hTr, hTail⟩ := queue_ni_step_tail (.vaultWithdraw vWdMetas [vWdOwn] vWdIx rejectCpiHandler vBoundsWd
     (by decide +kernel) (by decide +kernel) (meta_rw_ok vWdMetas (by decide +kernel))

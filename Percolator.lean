@@ -366,13 +366,11 @@ import Percolator.Verify.TypedVaultLpHistory
 import Percolator.Verify.TypedVaultLpVaultLink
 import Percolator.Verify.TypedVaultLpDelta
 import Percolator.Verify.TypedVaultLpStepProof
-import Percolator.Verify.TypedVaultLpCompiledWitness
 import Percolator.Verify.TypedVaultLpDeferredCpi
 import Percolator.Verify.TypedVaultLpDeferredFrames
 import Percolator.Verify.TypedVaultLpDepositAux
 import Percolator.Verify.TypedVaultLpDepositAux2
 import Percolator.Verify.TypedVaultLpDepositLink
-import Percolator.Verify.TypedVaultLpDepositWitness
 import Percolator.Verify.TypedVaultLpOracleAmmFront
 import Percolator.Verify.TypedVaultLpOracleAmmWire
 import Percolator.Verify.TypedVaultLpOracleAmmWriteback
@@ -384,7 +382,6 @@ import Percolator.Verify.TypedVaultLpWithdrawLink
 import Percolator.Verify.TypedVaultLpWithdrawPre
 import Percolator.Verify.TypedVaultLpWithdrawPreAux
 import Percolator.Verify.TypedVaultLpWithdrawPreProof
-import Percolator.Verify.TypedVaultLpWithdrawWitness
 import Percolator.Verify.TypedVaultLpWitnessFixture
 import Percolator.Verify.TypedWindDownZeroPnlSweep
 import Percolator.Verify.TypedWindDownZeroPnlResolve
@@ -711,3 +708,10 @@ import Percolator.Verify.AbstractCoreTxWireT4
 import Percolator.Verify.AbstractCoreTxWireT4Loop
 import Percolator.Verify.AbstractCoreTxWireTrace
 import Percolator.Verify.AbstractCoreTxWireVault
+import Percolator.Verify.AbstractVaultPackCompiled
+import Percolator.Verify.AbstractVaultPackImFixture
+import Percolator.Verify.AbstractVaultPackImWithdraw
+import Percolator.Verify.AbstractVaultPackLpSteps
+import Percolator.Verify.AbstractVaultPackLpWithdraw
+import Percolator.Verify.AbstractVaultPackOpenWdBridge
+import Percolator.Verify.AbstractVaultPackOpenWdPre

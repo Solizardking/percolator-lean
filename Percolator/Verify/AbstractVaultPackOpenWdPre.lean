@@ -1,24 +1,15 @@
-import Percolator.Verify.TypedVaultLpOpenWdBridge
+import Percolator.Verify.TypedVaultWithdrawFull
 import Percolator.Verify.TypedVaultLpWithdrawPreAux
 import LeanSVM.Verify.Hygiene
-/-!
-Symbolic pre-CPI extraction for 14-account nonzero-IM immediate withdrawals under `pvWithdrawPreCpi`
-(Issue #150), avoiding kernel reduction of `pvWithdrawPreCpi`.
--/
+/-! Symbolic pre-CPI extraction for 14-account nonzero-IM immediate withdrawals (Issue #150). -/
 set_option autoImplicit false
-namespace Percolator.Verify.TypedVaultLpOpenWdPre
-open LeanSVM LeanSVM.Verify LeanSVM.Verify.WireAuto.CpiBufAuto
-open LeanSVM.Verify.MathSpecs LeanSVM.Verify.SymExec
-open Percolator Percolator.PercolatorVault
-open Percolator.Verify.TypedVaultWithdrawExists Percolator.Verify.TypedVaultWithdrawFull
-open Percolator.Verify.TypedVaultLpWithdrawPre Percolator.Verify.TypedVaultLpWithdrawPreAux
-open Percolator.Verify.TypedVaultDepositNoDilution Percolator.Verify.TypedVaultQueueNiSteps
+namespace Percolator.Verify.AbstractVaultPackOpenWdPre
+open LeanSVM LeanSVM.Verify LeanSVM.Verify.WireAuto.CpiBufAuto LeanSVM.Verify.MathSpecs LeanSVM.Verify.SymExec
+open Percolator Percolator.PercolatorVault TypedVaultWithdrawExists TypedVaultWithdrawFull
+open TypedVaultLpWithdrawPre TypedVaultLpWithdrawPreAux TypedVaultDepositNoDilution TypedVaultQueueNiSteps
 
-/-- Symbolic extraction of `(a, payout, mk, nm, uB2.stackSp)` from `pvWithdrawPreCpi` on a
-14-account nonzero-IM immediate-withdrawal state (avoids kernel reduction of `pvWithdrawPreCpi`). -/
-theorem open_wd_pre_cpi_symbolic {s0 uB2 : SvmState} {a0 a : Accs} {ix : LeanSVM.ByteSlice}
-    {pid mkt0 : Ptr} {p mk nm : UInt64}
-    (hdr : HdrN 14 ACC_MEM_LO a0 ix pid s0) (hSp : s0.stackSp = STACK_MEM_HI)
+theorem open_wd_pre_cpi_symbolic {s0 uB2 : SvmState} {a0 a : Accs} {ix : LeanSVM.ByteSlice} {pid mkt0 : Ptr}
+    {p mk nm : UInt64} (hdr : HdrN 14 ACC_MEM_LO a0 ix pid s0) (hSp : s0.stackSp = STACK_MEM_HI)
     (hPre : pvWithdrawPreCpi ACC_MEM_LO s0 = .ok (a, p, mk, nm) uB2)
     (hPflSpan : SpanValid a0.vaultPfl.dataPtr PflOff.size)
     (hIm : ∀ u, MemStackOr s0 u (inSpan (a0.vault.dataPtr + PvOff.totalPendingShares) 8) →
@@ -31,7 +22,7 @@ theorem open_wd_pre_cpi_symbolic {s0 uB2 : SvmState} {a0 a : Accs} {ix : LeanSVM
       u.readU64 (ix.ptr + 1) = 200000 ∧ u.readU64 (a0.vault.dataPtr + PvOff.totalShares) = 1000000 ∧
       u.readU64 (a0.vault.dataPtr + PvOff.withdrawDelaySlots) = 0) :
     a = a0 ∧ p = 200000 ∧ mk = mkt0 ∧ nm = 1 ∧ 1265 ≤ uB2.stackSp.toNat := by
-  obtain ⟨a1, entry, slot, uClk, hClk, hNavRun⟩ := pvWithdrawPreCpi_entry hPre
+  obtain ⟨a1, entry, _, uClk, hClk, hNavRun⟩ := pvWithdrawPreCpi_entry hPre
   have hP := (SvmStep.ok.inj (hdr.hp.symm.trans entry.parsed)).1
   have hN : entry.count = 14 := (congrArg Prod.fst hP).symm
   have hV : a1.vault = a0.vault := (congrArg (fun r => r.2.1) hP).symm
@@ -60,31 +51,28 @@ theorem open_wd_pre_cpi_symbolic {s0 uB2 : SvmState} {a0 a : Accs} {ix : LeanSVM
   svm_symexec +split hNavRun
   have hPreFr : MemStackOr s0 uClk₁ (inSpan (a1.vault.dataPtr + PvOff.totalPendingShares) 8) :=
     (hClkFr.trans_union (by svm_frame_close)).weaken (fun _ h => h.elim False.elim id)
-  have hImNe : uClk.readU64 (a1.vaultPfl.dataPtr + PflOff.totalIm) ≠ 0 :=
-    hIm uClk (hClkFr.weaken (fun _ h => h.elim))
-  have hImNe2 := hIm uClk₁ hPreFr
+  have hImNe := hIm uClk (hClkFr.weaken (fun _ h => h.elim))
   unfold pvDepositMktCount at hpvDepositMktCount
   svm_symexec +split hpvDepositMktCount
   obtain ⟨⟨cap, nav⟩, vNav, navRun, tail⟩ := (bind_ok_iff ..).mp hNavRun
   obtain ⟨⟨⟩, aligned, spotRun, tail⟩ := (bind_ok_iff ..).mp tail
   have hMktEq : mktStart = mkt0 := (SvmStep.ok.inj (hcursor.symm.trans (hMkt uClk₁ hPreFr))).1
   have hNmEq : nMkts = 1 := hret.trans (by decide)
-  have hLoaded : uClk₅.readU64 (mCtx + 16) = 1 := by
-    have h1 : uClk₅.readU64 (mCtx + 16) = nMkts := by svm_pres_close
-    exact h1.trans hNmEq
+  have hLoaded : uClk₅.readU64 (mCtx + 16) = 1 :=
+    (show uClk₅.readU64 (mCtx + 16) = nMkts from by svm_pres_close).trans hNmEq
   have hNavFr : MemStackOr s0 uClk₅ (inSpan (a1.vault.dataPtr + PvOff.totalPendingShares) 8) :=
     (hClkFr.trans_union (by svm_frame_close)).weaken (fun _ h => h.elim False.elim id)
   have hLo5 := hstack.1
   have hHi5 := hstack.2
   have hNavEff := Percolator.Verify.TypedShareLedgerVault.vault_nav_stack (by omega) (by omega) navRun
   have navFrame := hNavEff.1
-  have hSpotEff := Percolator.Verify.TypedShareLedgerVaultDeposit.deposit_spot_stack
-    (by have := hNavEff.2.1
-        omega)
-    (by have := hNavEff.2.2
-        omega)
-    (by rw [show vNav.readU64 (mCtx + 16) = nMkts from by svm_pres_close, hNmEq]
-        decide) spotRun
+  have hN2 := hNavEff.2.2
+  have hSpotEff := Percolator.Verify.TypedShareLedgerVaultDeposit.deposit_spot_stack (by
+      have := hNavEff.2.1
+      omega) (by omega) (by
+      rw [show vNav.readU64 (mCtx + 16) = nMkts from by svm_pres_close, hNmEq]
+      decide) spotRun
+  have hS2 := hSpotEff.2.2
   have hCapEq : cap = 1000000 := UInt64.toNat_inj.mp
     ((loadFreshPvNav_totCap (by omega) (by omega) hPflSpan navRun).trans (hNav uClk₅ hNavFr))
   have hAlFr : MemStackOr s0 aligned (inSpan (a1.vault.dataPtr + PvOff.totalPendingShares) 8) :=
@@ -95,10 +83,7 @@ theorem open_wd_pre_cpi_symbolic {s0 uB2 : SvmState} {a0 a : Accs} {ix : LeanSVM
   unfold pvWB1Pre pvQueuedPayout accruePvReceipt at tail
   svm_symexec +split tail
   · have hAl1Fr : MemStackOr s0 aligned₁ (inSpan (a1.vault.dataPtr + PvOff.totalPendingShares) 8) :=
-      (hAlFr.trans_union (hF₁.to_memStackOr (by have := hNavEff.2.2
-                                                have := hSpotEff.2.2
-                                                omega))).weaken
-        (fun _ h => h.elim id False.elim)
+      (hAlFr.trans_union (hF₁.to_memStackOr (by omega))).weaken (fun _ h => h.elim id False.elim)
     rw [(hB1Reads aligned₁ hAl1Fr).2.2] at hc
     exact absurd hc (by decide)
   · rw [hBurn, hTot] at hmulDiv_2
@@ -107,25 +92,16 @@ theorem open_wd_pre_cpi_symbolic {s0 uB2 : SvmState} {a0 a : Accs} {ix : LeanSVM
     have hSp1 := hNavEff.2.1
     have hSp2 := hSpotEff.2.1
     have hSp3 := hstack.1
-    have hSpHi1 := hNavEff.2.2
-    have hSpHi2 := hSpotEff.2.2
-    have hSpHi3 := hstack.2
-    have hAppSt := applyWithdraw_stackStep (by omega) (by omega) hApp
-    have hSp4 := hAppSt.1
+    have hK2 := hstack.2
+    have hSp4 := (applyWithdraw_stackStep (by omega) (by omega) hApp).1
     have hPayEq : livePayout = 200000 := UInt64.toNat_inj.mp (hmulDiv_2.trans (by decide))
-    rcases Prod.mk.inj hRes with ⟨rfl, hP2⟩
-    rcases Prod.mk.inj hP2 with ⟨rfl, hP3⟩
-    rcases Prod.mk.inj hP3 with ⟨rfl, rfl⟩
+    simp only [Prod.mk.injEq] at hRes
+    obtain ⟨rfl, rfl, rfl, rfl⟩ := hRes
     exact ⟨rfl, hPayEq, rfl, rfl, by omega⟩
 
-/-- Split `PercolatorVault.dispatch ACC_MEM_LO s0 = .ok () tPv` (for Op 3) symbolically into
-`(pvWithdrawPreCpi, hwCpi)` on any 14-account nonzero-IM immediate-withdrawal state `s0`. -/
-theorem open_wd_dispatch_to_pre_cpi {s0 tPv : SvmState} {a0 : Accs} {ix : LeanSVM.ByteSlice}
-    {pid mkt0 : Ptr}
-    (hDisp : PercolatorVault.dispatch ACC_MEM_LO s0 = .ok () tPv)
-    (hdr : HdrN 14 ACC_MEM_LO a0 ix pid s0)
-    (hIx1 : ix.len ≥ 1) (hOp0 : s0.readU8 (ix.ptr + 0) = 3)
-    (hSp : s0.stackSp = STACK_MEM_HI)
+theorem open_wd_dispatch_to_pre_cpi {s0 tPv : SvmState} {a0 : Accs} {ix : LeanSVM.ByteSlice} {pid mkt0 : Ptr}
+    (hDisp : PercolatorVault.dispatch ACC_MEM_LO s0 = .ok () tPv) (hdr : HdrN 14 ACC_MEM_LO a0 ix pid s0)
+    (hIx1 : ix.len ≥ 1) (hOp0 : s0.readU8 (ix.ptr + 0) = 3) (hSp : s0.stackSp = STACK_MEM_HI)
     (hPflSpan : SpanValid a0.vaultPfl.dataPtr PflOff.size)
     (hIm : ∀ u, MemStackOr s0 u (inSpan (a0.vault.dataPtr + PvOff.totalPendingShares) 8) →
       u.readU64 (a0.vaultPfl.dataPtr + PflOff.totalIm) ≠ 0)
@@ -136,16 +112,13 @@ theorem open_wd_dispatch_to_pre_cpi {s0 tPv : SvmState} {a0 : Accs} {ix : LeanSV
     (hB1Reads : ∀ u, MemStackOr s0 u (inSpan (a0.vault.dataPtr + PvOff.totalPendingShares) 8) →
       u.readU64 (ix.ptr + 1) = 200000 ∧ u.readU64 (a0.vault.dataPtr + PvOff.totalShares) = 1000000 ∧
       u.readU64 (a0.vault.dataPtr + PvOff.withdrawDelaySlots) = 0) :
-    ∃ uB2,
-      pvWithdrawPreCpi ACC_MEM_LO s0 = .ok (a0, (200000 : UInt64), mkt0, (1 : UInt64)) uB2 ∧
-      1265 ≤ uB2.stackSp.toNat ∧
-      hwCpi a0 200000 mkt0 1 uB2 = .ok () tPv := by
+    ∃ uB2, pvWithdrawPreCpi ACC_MEM_LO s0 = .ok (a0, (200000 : UInt64), mkt0, (1 : UInt64)) uB2 ∧
+      1265 ≤ uB2.stackSp.toNat ∧ hwCpi a0 200000 mkt0 1 uB2 = .ok () tPv := by
   have hOp3 : PercolatorVault.dispatch ACC_MEM_LO s0 = handleWithdrawVault ACC_MEM_LO s0 := by
     unfold PercolatorVault.dispatch
-    simp only [Bind.bind, SolanaM.bind, SolanaM.pure, hdr.hp, SolanaM.require,
-      loadU8, rawLoadU8, hIx1, hOp0, decide_true, ↓reduceIte, beq_iff_eq,
-      show (3 : UInt8) ≠ 0 from by decide, show (3 : UInt8) ≠ 1 from by decide,
-      show (3 : UInt8) ≠ 2 from by decide]
+    simp only [Bind.bind, SolanaM.bind, SolanaM.pure, hdr.hp, SolanaM.require, loadU8, rawLoadU8, hIx1, hOp0,
+      decide_true, ↓reduceIte, beq_iff_eq, show (3 : UInt8) ≠ 0 from by decide,
+      show (3 : UInt8) ≠ 1 from by decide, show (3 : UInt8) ≠ 2 from by decide]
   rw [hOp3, handleWithdrawVault_eq_preCpi_bind_hwCpi] at hDisp
   simp only [Bind.bind, SolanaM.bind] at hDisp
   cases hPre : pvWithdrawPreCpi ACC_MEM_LO s0 with
@@ -155,13 +128,10 @@ theorem open_wd_dispatch_to_pre_cpi {s0 tPv : SvmState} {a0 : Accs} {ix : LeanSV
   | ok r uB2 =>
     rcases r with ⟨a, p, mk, nm⟩
     rw [hPre] at hDisp
-    obtain ⟨rfl, rfl, rfl, rfl, hSp2⟩ :=
-      open_wd_pre_cpi_symbolic hdr hSp hPre hPflSpan hIm hNav hMkt hB1Reads
+    obtain ⟨rfl, rfl, rfl, rfl, hSp2⟩ := open_wd_pre_cpi_symbolic hdr hSp hPre hPflSpan hIm hNav hMkt hB1Reads
     exact ⟨uB2, rfl, hSp2, hDisp⟩
 
-#print axioms open_wd_pre_cpi_symbolic
-#print axioms open_wd_dispatch_to_pre_cpi
-end Percolator.Verify.TypedVaultLpOpenWdPre
+end Percolator.Verify.AbstractVaultPackOpenWdPre
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedVaultLpOpenWdPre."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractVaultPackOpenWdPre."
