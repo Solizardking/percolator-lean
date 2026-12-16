@@ -135,7 +135,7 @@ theorem authenticCpi_sysInvoke_takeover {percProgId : Pubkey}
   have hNe7 (j : Nat) (hj : j < resolved.length) (h7j : 7 < j)
       (hndj : ((cpiCalleeAccSpecs s.mem inv)[j]'(by rw [cpiCalleeAccSpecs_length hRes]
                                                     exact hj)).isDup = false) : resolved[j]'hj ≠ mi :=
-    fun heq => resolved_ne_of_nonDup_gt hRes hj h7j hndj (heq.trans hR7.symm)
+    fun heq => AbstractVaultQueueCpiGeom.resolved_ne_of_nonDup_gt hRes hj h7j hndj (heq.trans hR7.symm)
   have hPropData (off : Nat) (hOff : off < PflOff.size.toNat) :
       res.2 (mi.dataPtr + UInt64.ofNat off) =
         cs'.mem (AccountView.dataPtr (accPtr ACC_MEM_LO (cpiCalleeAccSpecs s.mem inv) 7) + UInt64.ofNat off) := by
