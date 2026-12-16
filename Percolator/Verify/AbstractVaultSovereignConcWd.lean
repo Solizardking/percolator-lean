@@ -90,8 +90,8 @@ theorem wd_abs_step {u : Nat} {c : VaultConcRaw} {v : SvmState} {F : Ptr → Pro
     rfl
   have hAbsEq : absOfConc { c with svm := v } =
       wdNext (payoutOfFull c.wdAccs c.wdIx c.svm).toNat (absOfConc { c with svm := v }).userShares
-        (absOfConc { c with svm := v }).vaultNav (absOfConc { c with svm := v }).totalIm (absOfConc c).armed
-        (ConcOp3Open { c with svm := v }) (absOfConc c) := by
+        (absOfConc { c with svm := v }).vaultNav (absOfConc { c with svm := v }).totalIm
+        (absOfConc { c with svm := v }).armed (ConcOp3Open { c with svm := v }) (absOfConc c) := by
     have hSlotN : v.slot.toNat = (absOfConc c).slot := congrArg UInt64.toNat hSlot
     have hDepN : (v.readU64 (dataPtr c.wdAccs.vault + PvOff.depositCap)).toNat = (absOfConc c).depositCap :=
       congrArg UInt64.toNat hDepCap

@@ -75,15 +75,15 @@ theorem vault_readySim (K u : Nat) :
       refine ⟨_, .mk (VaultAbsStep.cancel (decide (t.post.readU64 (dataPtr t.ammCtx + AmmOff.exitRequestSlot) ≠ 0))
         (ConcOp3Open (commitAmm c.raw t)) hNe (cancelW_zero_pending h)), ?_⟩
       rw [h.commit]
-      rfl
+      exact (abs_commitAmm h.amm.sep t).symm
     | idle hNe => exact ⟨_, .mk (VaultAbsStep.idle hNe), rfl⟩
     | arm t hN h =>
       have hA : (absOfConc c.raw).armed = false := by
-        change decide (c.raw.ammExitReq ≠ 0) = false
+        change decide (c.raw.exitReq ≠ 0) = false
         rw [h.unarmed]
         rfl
       refine ⟨_, .mk (VaultAbsStep.arm (ConcOp3Open (commitAmm c.raw t)) hA (armW_pending_pos h) hN), ?_⟩
-      rw [h.commit, abs_commitAmm, decide_eq_true h.armedPost]
+      rw [h.commit, abs_commitAmm h.amm.sep, decide_eq_true h.armedPost]
     | unwind t hN h =>
       exact ⟨_, .mk (VaultAbsStep.unwind _ _ (ConcOp3Open c'.raw) (decide_eq_true h.armed) (unwindW_reduces h) hN),
         h.frame.symm⟩

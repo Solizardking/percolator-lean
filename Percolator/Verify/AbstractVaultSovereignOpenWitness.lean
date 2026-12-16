@@ -9,6 +9,8 @@ Concrete NON-FLAT witness for the PercolatorVault #191 Sovereign Exit framework 
   Core Op 7 payment) steps the LTS from `totalIm > 0`, clears the queue and pays the owner one token.
 - `vault_nonflat_bounded_exit_applies`: `vault_concrete_bounded_exit` applies to an actual `1`-just
   execution that starts at `vaultOpenConc`, so the theorem is not vacuous for active inventory.
+The AMM context is read from `svm` at `openAmmCtx` (`vaultOpen_amm`): account 12 of the Op 3 input,
+the serialized matcher-owned AMM context, whose `exitRequestSlot` word is `0`.
 Scope: in this state the 5x IM exit gate is open, so no AMM exit is needed (the compiled Op 7 trigger
 would reject). NOT exhibited here: a concrete gate-closed state with a compiled Op 7 arming step and a
 compiled reducing `TradeWithMatcher` fill. That route exists only as `vault_concrete_arm_step` and
@@ -27,11 +29,15 @@ open Percolator.Verify.AbstractVaultSovereignModel Percolator.Verify.AbstractVau
 open Percolator.Verify.AbstractVaultSovereignConcState Percolator.Verify.AbstractVaultSovereignConcTx
 open Percolator.Verify.AbstractVaultSovereignExit Percolator.Verify.AbstractVaultSovereignTrace
 
+/-- The AMM context account of the witness `svm`: account 12 of the 14-account Op 3 input (the
+    matcher-owned `AmmOff.size` account read by the open-leg exit gate). -/
+def openAmmCtx : AccountView := Percolator.Verify.AbstractVaultOpenDelayedData.witnessAcc 12
+
 /-- The unified non-flat state: the slot-100 open-leg fixture with a 14-account Op 3 layout. -/
 def vaultOpenRaw : VaultConcRaw where
   svm := s0
   extWealth := 0
-  ammExitReq := 0
+  ammCtx := openAmmCtx
   wdInput := ACC_MEM_LO
   wdAccs := a
   wdIx := ix
@@ -45,6 +51,21 @@ theorem vaultOpen_gate : ConcOp3Open vaultOpenRaw := by
   exact ⟨by decide +kernel, by decide +kernel, by decide +kernel, safe, hdr, by decide +kernel, by decide +kernel,
     lay, nav, open_delayed_fixture_fresh, shares, open_delayed_fixture_balances, open_delayed_fixture_payment,
     fun _ => payout ▸ open_delayed_fixture_core_facts⟩
+
+/-- `armed` is read from `svm`: the AMM `exitRequestSlot` word of the witness is `0`, and that word is
+    disjoint from every word `absOfConc` reads (`AmmSep`), so an Op 7 commit would only flip `armed`. -/
+theorem vaultOpen_amm : vaultOpenRaw.exitReq = 0 ∧ (absOfConc vaultOpenRaw).armed = false ∧
+    AmmSep vaultOpenRaw := by
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · simp only [VaultConcRaw.exitReq, VaultConcRaw.exitReqPtr, vaultOpenRaw, openAmmCtx]
+    decide +kernel
+  · simp only [absOfConc, VaultConcRaw.exitReq, VaultConcRaw.exitReqPtr, vaultOpenRaw, openAmmCtx]
+    decide +kernel
+  · simp only [VaultConcRaw.exitReqPtr, vaultOpenRaw, openAmmCtx]
+    decide +kernel
+  · simp only [absReads, VaultConcRaw.exitReqPtr, vaultOpenRaw, openAmmCtx, List.forall_mem_cons, List.not_mem_nil,
+      false_imp_iff, implies_true, and_true]
+    decide +kernel
 
 private theorem openAbs_fields :
     (absOfConc vaultOpenRaw).slot = 100 ∧ (absOfConc vaultOpenRaw).totalShares = 2000 ∧

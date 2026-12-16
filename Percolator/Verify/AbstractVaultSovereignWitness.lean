@@ -71,6 +71,22 @@ private theorem absInit_fields :
   · rw [s3Cap_pendRec]
     rfl
 
+/-- `armed` is read from `svm` at `vaultInitRaw.ammCtx`. The 11-account Op 3 input does not serialize
+    an AMM context, so that is a designated all-zero slot past the input (`exitRequestSlot = 0`), NOT a
+    validated matcher account. The word is disjoint from every word `absOfConc` reads (`AmmSep`). -/
+theorem vaultInit_amm : vaultInitRaw.exitReq = 0 ∧ (absOfConc vaultInitRaw).armed = false ∧
+    AmmSep vaultInitRaw := by
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · simp only [VaultConcRaw.exitReq, VaultConcRaw.exitReqPtr, vaultInitRaw]
+    decide +kernel
+  · simp only [absOfConc, VaultConcRaw.exitReq, VaultConcRaw.exitReqPtr, vaultInitRaw]
+    decide +kernel
+  · simp only [VaultConcRaw.exitReqPtr, vaultInitRaw]
+    decide +kernel
+  · simp only [absReads, VaultConcRaw.exitReqPtr, vaultInitRaw, List.forall_mem_cons, List.not_mem_nil,
+      false_imp_iff, implies_true, and_true]
+    decide +kernel
+
 /-- The flat witness state: ONE `SvmState` (`s3Cap`), `userPending = 500`, `totalIm = 0`. -/
 def vaultInitConc : VaultConcState 2000 :=
   ⟨vaultInitRaw, by

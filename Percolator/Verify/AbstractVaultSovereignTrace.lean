@@ -42,11 +42,10 @@ theorem vault_concrete_arm_step {K : Nat} (u : Nat) (c : VaultConcState K)
   obtain ⟨t, c', hW, hInv'⟩ := c.inv.armReady hN hA
   refine ⟨⟨c', hInv'⟩, VaultConcStep.arm t (fun _ => hN) hW, ?_, ?_⟩
   · change (absOfConc c').armed = true
-    rw [hW.commit, abs_commitAmm]
+    rw [hW.commit, abs_commitAmm hW.amm.sep]
     exact decide_eq_true hW.armedPost
   · change (absOfConc c').totalIm = _
-    rw [hW.commit]
-    rfl
+    rw [hW.commit, abs_commitAmm hW.amm.sep]
 
 /-- Gate closed and armed: the invariant's live-counterparty obligation yields a dispatched Core
     `TradeWithMatcher` fill by the user that strictly reduces `totalIm`. -/

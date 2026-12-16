@@ -33,7 +33,7 @@ def op8ProgPtr : Ptr := op8IxSlice.ptr + 8
 def vaultInitRaw : VaultConcRaw where
   svm := s3Cap
   extWealth := 0
-  ammExitReq := 0
+  ammCtx := ACC_MEM_LO + 0x10000000
   wdInput := ACC_MEM_LO
   wdAccs := wdAccs
   wdIx := wdIxSlice

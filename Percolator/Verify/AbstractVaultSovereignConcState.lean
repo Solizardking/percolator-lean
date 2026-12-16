@@ -7,10 +7,12 @@ Unified concrete state for the PercolatorVault #191 Sovereign Exit instantiation
 `VaultConcRaw` holds ONE `SvmState` (`svm`, in the Op 3 account layout). Op 7, Op 8, deposits and
 fills run on per-transaction serializations that are tied back to `svm` by `TxView`
 (`AbstractVaultSovereignConcTx`), so there is no second stored memory.
-- `ammExitReq` is the committed `exitRequestSlot` word of the AMM context, the one account that is
-  not part of the flat Op 3 layout. `extWealth` is the ghost off-vault wealth of other depositors.
-- `absOfConc` reads every other field from `svm`, including `totalIm`, the SPL `custody` balance and
-  the owner's SPL balance (the credited part of `coalitionWealth`).
+- `ammCtx` locates the AMM context account inside `svm`. `armed` is a READ of its `exitRequestSlot`
+  word (`exitReq`), so there is no stored copy that could disagree with the serialized bytes.
+  `setExitReq` (the Op 7 and Op 8 commit) WRITES that word into `svm`, and `abs_setExitReq` derives
+  the abstract frame from `AmmSep` (the word is disjoint from every word `absOfConc` reads).
+- `extWealth` is the ghost off-vault wealth of other depositors. Every other field of `absOfConc`
+  is read from `svm`: `totalIm`, the SPL `custody` balance, the owner's SPL balance, and `armed`.
 - `ConcOp3Base` is the flat (`totalIm = 0`) Op 3 bundle and `ConcOp3Open` the open-leg bundle.
 -/
 
@@ -29,13 +31,19 @@ open Percolator.Verify.AbstractVaultSovereignOpenDispatch
 structure VaultConcRaw where
   svm : SvmState
   extWealth : Int
-  ammExitReq : UInt64
+  ammCtx : AccountView
   wdInput : Ptr
   wdAccs : Accs
   wdIx : LeanSVM.ByteSlice
   wdProgId : Ptr
   wdN : UInt64
   wdMkts : List AccountView
+
+/-- Address in `svm` of the AMM context `exitRequestSlot` word. -/
+def VaultConcRaw.exitReqPtr (c : VaultConcRaw) : Ptr := dataPtr c.ammCtx + AmmOff.exitRequestSlot
+
+/-- The AMM context `exitRequestSlot` word, read from the serialized AMM context account in `svm`. -/
+def VaultConcRaw.exitReq (c : VaultConcRaw) : UInt64 := c.svm.readU64 c.exitReqPtr
 
 /-- Flat (`totalIm = 0`, all legs inactive) Op 3 premises. They do not depend on the slot. -/
 structure ConcOp3Base (c : VaultConcRaw) : Prop where
@@ -85,10 +93,44 @@ def absOfConc (c : VaultConcRaw) : VaultAbsState where
   depositCap := (c.svm.readU64 (dataPtr c.wdAccs.vault + PvOff.depositCap)).toNat
   vaultNav := (capOf c.wdAccs c.svm).toNat
   totalIm := (c.svm.readU64 (dataPtr c.wdAccs.vaultPfl + PflOff.totalIm)).toNat
-  armed := decide (c.ammExitReq ≠ 0)
+  armed := decide (c.exitReq ≠ 0)
   custody := (splBalance c.svm c.wdAccs.dexVault).toNat
   openGate := ConcOp3Open c
   coalitionWealth := c.extWealth + ((splBalance c.svm c.wdAccs.destTok).toNat : Int)
+
+/-- The `svm` words (other than `exitReq`) that `absOfConc` reads. -/
+def absReads (c : VaultConcRaw) : List Ptr :=
+  [dataPtr c.wdAccs.vault + PvOff.totalShares, dataPtr c.wdAccs.vault + PvOff.totalPendingShares,
+    dataPtr c.wdAccs.receipt + PvRecOff.shares, dataPtr c.wdAccs.receipt + PvRecOff.pendingWithdrawShares,
+    dataPtr c.wdAccs.receipt + PvRecOff.withdrawUnlockSlot, dataPtr c.wdAccs.vault + PvOff.depositCap,
+    dataPtr c.wdAccs.vaultPfl + PflOff.capital, dataPtr c.wdAccs.vaultPfl + PflOff.totalLockedMm,
+    dataPtr c.wdAccs.vaultPfl + PflOff.totalIm, dataPtr c.wdAccs.dexVault + SPL_TOKEN_AMOUNT_OFF,
+    dataPtr c.wdAccs.destTok + SPL_TOKEN_AMOUNT_OFF]
+
+/-- The AMM `exitRequestSlot` word of `svm` overlaps none of the words `absOfConc` reads. -/
+structure AmmSep (c : VaultConcRaw) : Prop where
+  fit : c.exitReqPtr ≤ 0xFFFFFFFFFFFFFFF7
+  disj : ∀ p ∈ absReads c, (c.exitReqPtr + 8 ≤ p ∨ p + 8 ≤ c.exitReqPtr) ∧ p ≤ 0xFFFFFFFFFFFFFFF7
+
+/-- Commit of Op 7 and Op 8: write the AMM context `exitRequestSlot` word of the unified `svm`. -/
+def setExitReq (c : VaultConcRaw) (v : UInt64) : VaultConcRaw :=
+  { c with svm := c.svm.writeU64 c.exitReqPtr v }
+
+theorem exitReq_setExitReq (c : VaultConcRaw) (v : UInt64) : (setExitReq c v).exitReq = v :=
+  SvmState.readU64_writeU64_same c.svm c.exitReqPtr v
+
+/-- Derived frame of the AMM write: only `armed` (and the opaque gate) can change. -/
+theorem abs_setExitReq {c : VaultConcRaw} (h : AmmSep c) (v : UInt64) :
+    absOfConc (setExitReq c v) =
+      { absOfConc c with armed := decide (v ≠ 0), openGate := ConcOp3Open (setExitReq c v) } := by
+  have hr : ∀ p ∈ absReads c, (c.svm.writeU64 c.exitReqPtr v).readU64 p = c.svm.readU64 p := fun p hp =>
+    SvmState.readU64_writeU64_disjoint _ _ _ _ (h.disj p hp).1 h.fit (h.disj p hp).2
+  simp only [absReads, List.forall_mem_cons] at hr
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, -⟩ := hr
+  have hA : (setExitReq c v).exitReq = v := exitReq_setExitReq c v
+  simp only [absOfConc, capOf, splBalance, hA]
+  simp only [setExitReq, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11]
+  rfl
 
 /-- Abstract invariant plus the flat Op 3 bundle whenever the user is queued in a flat vault. -/
 def VaultConcBase (K : Nat) (c : VaultConcRaw) : Prop :=

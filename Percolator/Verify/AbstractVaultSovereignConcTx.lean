@@ -10,13 +10,18 @@ invariant of the PercolatorVault #191 Sovereign Exit instantiation.
   (for example Op 8 reading `totalPendingShares`) are DERIVED from it, not assumed.
 - `ArmW` (Op 7), `CancelW` (Op 8), `DepW` (Op 2) and `UnwindW` (Core `TradeWithMatcher` reducing
   fill) each carry a genuine compiled `dispatch` success on such a view plus the commit relation.
+- The viewed accounts are the ones the handlers parse: `AmmTie` pins `vaultPfl` and `ammCtx` to the
+  Op 7 and Op 8 cursor chain, `DepW.pflCur` pins `vaultPfl` to the fifth Op 2 cursor, `DepW.amtIx`
+  pins `amt` to the instruction word the handler loads, and `UnwindW.unpack` pins `lpPfl` to the LP
+  account returned by `TradeWithMatcherPrefixAccs.unpack`.
+- Op 7 and Op 8 commit by WRITING the AMM `exitRequestSlot` word of the unified `svm`
+  (`setExitReq`). `armed` is read back from `svm`, and the frame is derived from `AmmSep`.
 - Dispatched and derived: Op 3 completely, the Op 8 `totalPendingShares = 0` guard, the Op 7
   `0 < totalPendingShares` guard, and the `totalIm` decrease of a fill (read off the Core post-state).
 - Modeled (stated premises of the witness bundles, not derived from bytecode): the matcher-side
   `exitRequestSlot` transition of Op 7 (`OracleAmmMatcher.handleRequestAmmExit` requires `0` and
   stores the slot), and the `frame` equations of `DepW` and `UnwindW`. The `run` fields of `DepW`
   and `UnwindW` pin `post` to the compiled result but no proof here consumes them further.
-- `ammExitReq` is a committed copy of the AMM context word, not a read of `svm`.
 - `VaultConcInv` is the greatest invariant closed under the honest progress obligations: whenever
   the user is queued against open inventory with the open-leg gate closed, an Op 7 (if not armed)
   or a reducing fill (if armed) is available. Both are ASSUMPTIONS packaged in the invariant. The
@@ -33,7 +38,8 @@ open Percolator.Verify.AbstractVaultCancelPendingGuard Percolator.Verify.TypedVa
 open Percolator.Verify.TypedShareLedgerVault Percolator.Verify.TypedVaultWithdrawExists
 open Percolator.Verify.AbstractVaultSovereignModel Percolator.Verify.AbstractVaultSovereignConcState
 
-/-- A 5-account vault-program transaction (Op 7, Op 8, and the vault prefix of Op 2). -/
+/-- A vault-program transaction. For Op 7 and Op 8 the five accounts are the handler's cursor chain.
+    Op 2 only uses `vault` and `vaultPfl` (its sixth account, see `DepW.pflCur`). -/
 structure VaultTx where
   input : Ptr
   pre : SvmState
@@ -80,34 +86,56 @@ def ConcOp8Valid (input : Ptr) (s : SvmState) (n : UInt64) (ix : LeanSVM.ByteSli
   Op8ValidAccounts n s vault vaultPfl vaultAuthPda matcherProg ammCtx progId
 
 /-- A successful compiled vault `dispatch` of opcode `op` on a `TxView` of `c`. -/
-structure AmmExitTxOk (c : VaultConcRaw) (op : UInt8) (t : VaultTx) : Prop where
+structure VaultTxOk (c : VaultConcRaw) (op : UInt8) (t : VaultTx) : Prop where
   parse : Input.parseIxOnly t.input t.pre = .ok (t.n, t.vault, t.ix, t.progId) t.pre
   opcode : t.pre.readU8 t.ix.ptr = op
   view : TxView c t.pre t.vault t.vaultPfl
-  ammTie : t.pre.readU64 (dataPtr t.ammCtx + AmmOff.exitRequestSlot) = c.ammExitReq
   run : PercolatorVault.dispatch t.input t.pre = .ok () t.post
 
-/-- Op 7 and Op 8 write only the AMM context: commit its `exitRequestSlot` word. -/
+/-- Op 7 and Op 8 account binding. `c1` to `c4` are the handler's own cursor chain, so `t.vaultPfl`
+    and `t.ammCtx` are the accounts the compiled handler parses. `key` and `word` tie the transaction's
+    AMM context to the AMM context account of the unified `svm`. -/
+structure AmmTie (c : VaultConcRaw) (t : VaultTx) : Prop where
+  c1 : AccountView.nextCursor t.vault t.pre = .ok t.vaultPfl t.pre
+  c2 : AccountView.nextCursor t.vaultPfl t.pre = .ok t.vaultAuthPda t.pre
+  c3 : AccountView.nextCursor t.vaultAuthPda t.pre = .ok t.matcherProg t.pre
+  c4 : AccountView.nextCursor t.matcherProg t.pre = .ok t.ammCtx t.pre
+  key : readPubkey t.pre (keyPtr t.ammCtx) = readPubkey c.svm (keyPtr c.ammCtx)
+  word : t.pre.readU64 (dataPtr t.ammCtx + AmmOff.exitRequestSlot) = c.exitReq
+  sep : AmmSep c
+
+/-- Op 7 and Op 8 write only the AMM context: write its post `exitRequestSlot` word into `svm`. -/
 def commitAmm (c : VaultConcRaw) (t : VaultTx) : VaultConcRaw :=
-  { c with ammExitReq := t.post.readU64 (dataPtr t.ammCtx + AmmOff.exitRequestSlot) }
+  setExitReq c (t.post.readU64 (dataPtr t.ammCtx + AmmOff.exitRequestSlot))
 
 /-- Dispatched Op 7 (`RequestVaultAmmExit`) arming the AMM exit mode. -/
 structure ArmW (c : VaultConcRaw) (t : VaultTx) (c' : VaultConcRaw) : Prop where
-  tx : AmmExitTxOk c 7 t
+  tx : VaultTxOk c 7 t
+  amm : AmmTie c t
   room : 8 ≤ t.pre.stackSp.toNat
-  unarmed : c.ammExitReq = 0
+  unarmed : c.exitReq = 0
   armedPost : t.post.readU64 (dataPtr t.ammCtx + AmmOff.exitRequestSlot) ≠ 0
   commit : c' = commitAmm c t
 
 /-- Dispatched Op 8 (`CancelVaultAmmExit`). -/
 structure CancelW (c : VaultConcRaw) (t : VaultTx) (c' : VaultConcRaw) : Prop where
-  tx : AmmExitTxOk c 8 t
+  tx : VaultTxOk c 8 t
+  amm : AmmTie c t
   valid : ConcOp8Valid t.input t.pre t.n t.ix t.progId t.vault t.vaultPfl t.vaultAuthPda t.matcherProg t.ammCtx
   commit : c' = commitAmm c t
 
-/-- Dispatched Op 2 (`DepositVault`) by another depositor. `frame` is the modeled commit relation. -/
+/-- Dispatched Op 2 (`DepositVault`) by another depositor. `pflCur` is the handler's cursor chain
+    (`vault`, `receipt`, `depositor`, `depositorTok`, `dex`, `vaultPfl`), `amtIx` is the amount word it
+    loads (`loadU64 ix.ptr 1`), and `frame` is the modeled commit relation. -/
 structure DepW (c : VaultConcRaw) (t : VaultTx) (amt : Nat) (c' : VaultConcRaw) : Prop where
-  tx : AmmExitTxOk c 2 t
+  tx : VaultTxOk c 2 t
+  pflCur : ∃ receipt depositor depositorTok dex : AccountView,
+    AccountView.nextCursor t.vault t.pre = .ok receipt t.pre ∧
+    AccountView.nextCursor receipt t.pre = .ok depositor t.pre ∧
+    AccountView.nextCursor depositor t.pre = .ok depositorTok t.pre ∧
+    AccountView.nextCursor depositorTok t.pre = .ok dex t.pre ∧
+    AccountView.nextCursor dex t.pre = .ok t.vaultPfl t.pre
+  amtIx : (t.pre.readU64 (t.ix.ptr + 1)).toNat = amt
   vaultPost : ∀ off : UInt64, off.toNat + 8 ≤ PvOff.size.toNat →
     c'.svm.readU64 (dataPtr c'.wdAccs.vault + off) = t.post.readU64 (dataPtr t.vault + off)
   amtPos : 0 < amt
@@ -119,26 +147,30 @@ abbrev unwindAbs (im' nav' : Nat) (g : Prop) (s : VaultAbsState) : VaultAbsState
   { s with totalIm := im', vaultNav := nav', openGate := g }
 
 /-- Dispatched Core `TradeWithMatcher` fill against the vault portfolio that reduces its `totalIm`
-    (the unwind). `reduces` is a fact about the compiled Core pre-state and post-state. -/
+    (the unwind). `unpack` makes `t.lpPfl` the LP account the compiled handler unpacks, and `reduces`
+    is a fact about the compiled Core pre-state and post-state. -/
 structure UnwindW (c : VaultConcRaw) (t : CoreTradeTx) (c' : VaultConcRaw) : Prop where
   parse : Input.parseIxOnly t.input t.pre = .ok (t.n, t.first, t.ix, t.progId) t.pre
   opcode : t.pre.readU8 t.ix.ptr = IxOp.tradeWithMatcher
   slot : t.pre.slot = c.svm.slot
+  unpack : ∃ (dex taker owner prog mctx : AccountView) (oix : LeanSVM.ByteSlice) (oprog : Ptr),
+    Percolator.Core.TradeAndLiqOps.TradeWithMatcherPrefixAccs.unpack t.input t.pre =
+      .ok (dex, taker, owner, t.lpPfl, prog, mctx, oix, oprog) t.pre
   pflKey : readPubkey t.pre (keyPtr t.lpPfl) = readPubkey c.svm (keyPtr c.wdAccs.vaultPfl)
   pflPre : ∀ off : UInt64, off.toNat + 8 ≤ PflOff.size.toNat →
     t.pre.readU64 (dataPtr t.lpPfl + off) = c.svm.readU64 (dataPtr c.wdAccs.vaultPfl + off)
   run : Core.dispatch t.input t.pre = .ok () t.post
   pflPost : ∀ off : UInt64, off.toNat + 8 ≤ PflOff.size.toNat →
     c'.svm.readU64 (dataPtr c'.wdAccs.vaultPfl + off) = t.post.readU64 (dataPtr t.lpPfl + off)
-  armed : c.ammExitReq ≠ 0
+  armed : c.exitReq ≠ 0
   reduces : (t.post.readU64 (dataPtr t.lpPfl + PflOff.totalIm)).toNat <
     (t.pre.readU64 (dataPtr t.lpPfl + PflOff.totalIm)).toNat
   frame : absOfConc c' = unwindAbs (absOfConc c').totalIm (absOfConc c').vaultNav (ConcOp3Open c') (absOfConc c)
 
-theorem abs_commitAmm (c : VaultConcRaw) (t : VaultTx) :
+theorem abs_commitAmm {c : VaultConcRaw} (h : AmmSep c) (t : VaultTx) :
     absOfConc (commitAmm c t) = { absOfConc c with
       armed := decide (t.post.readU64 (dataPtr t.ammCtx + AmmOff.exitRequestSlot) ≠ 0),
-      openGate := ConcOp3Open (commitAmm c t) } := rfl
+      openGate := ConcOp3Open (commitAmm c t) } := abs_setExitReq h _
 
 /-- Derived from the compiled Op 8 handler through `TxView`: a cancel can only land with no pending shares. -/
 theorem cancelW_zero_pending {c c' : VaultConcRaw} {t : VaultTx} (h : CancelW c t c') :
@@ -162,6 +194,22 @@ theorem armW_pending_pos {c c' : VaultConcRaw} {t : VaultTx} (h : ArmW c t c') :
   cases hv
   rw [h.tx.view.vaultData PvOff.totalPendingShares (by decide)] at hpos
   exact hpos
+
+/-- Derived from the compiled Op 7 handler through `TxView` and the cursor binding `AmmTie.c1`: the
+    exit trigger the handler checked holds on the vault and portfolio words of the unified `svm`. -/
+theorem armW_trigger {c c' : VaultConcRaw} {t : VaultTx} (h : ArmW c t c') :
+    TriggerAt c.svm c.wdAccs.vault c.wdAccs.vaultPfl := by
+  have run7 := vault_dispatch_request_amm_exit_run h.tx.parse h.tx.opcode h.tx.run
+  obtain ⟨n, vault, pfl, ix, progId, ⟨hparse, hcur⟩, _, _, _, hT⟩ := vault_amm_exit_request_spec h.room run7
+  obtain ⟨hv, _⟩ := SvmStep.ok.inj (h.tx.parse.symm.trans hparse)
+  cases hv
+  obtain ⟨hp, _⟩ := SvmStep.ok.inj (h.amm.c1.symm.trans hcur)
+  cases hp
+  unfold TriggerAt at hT ⊢
+  rw [h.tx.view.vaultData PvOff.totalPendingShares (by decide), h.tx.view.vaultData PvOff.totalShares (by decide),
+    h.tx.view.pflData PflOff.capital (by decide), h.tx.view.pflData PflOff.totalLockedMm (by decide),
+    h.tx.view.pflData PflOff.totalIm (by decide)] at hT
+  exact hT
 
 /-- The abstract `totalIm` strictly decreases across a dispatched reducing fill. -/
 theorem unwindW_reduces {c c' : VaultConcRaw} {t : CoreTradeTx} (h : UnwindW c t c') :
