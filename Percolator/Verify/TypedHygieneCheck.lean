@@ -368,6 +368,15 @@ import Percolator.Verify.AbstractResolvedExitFixture
 import Percolator.Verify.AbstractResolvedExitFixtureInv
 import Percolator.Verify.AbstractResolvedExitCases
 import Percolator.Verify.AbstractCoreDustClear
+import Percolator.Verify.AbstractExactCoreSpecLiqModel
+import Percolator.Verify.AbstractExactCoreSpecLiqAlgebra
+import Percolator.Verify.AbstractExactCoreSpecLiqAlgebraLeg
+import Percolator.Verify.AbstractExactCoreSpecLiqClose
+import Percolator.Verify.AbstractExactCoreSpecLiqLeg
+import Percolator.Verify.AbstractExactCoreSpecLiqClear
+import Percolator.Verify.AbstractExactCoreSpecLiqSweep
+import Percolator.Verify.AbstractExactCoreSpecLiqResolve
+import Percolator.Verify.AbstractExactCoreSpecLiqInv
 
 /-!
 # Typed Core proof hygiene
