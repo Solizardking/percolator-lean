@@ -12,7 +12,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Math Percolator
 open TypedChainComposition TypedChainSums TypedTradeWire1 TypedTradeWire2 TypedLiqPhases
 open TypedKernelInvPfl Percolator.Core.Kernels Percolator.Core.Kernels.Specs AbstractLiqMode1Base
 open TypedLiqId TypedLiqEnv4 LeanSVM.Verify.SplTokenSpecs LeanSVM.Verify.AgaveAuto
-open TypedMarketSumsTransport TypedMarketSumsT1 TypedMarketSumsT2
+open AbstractMarketSumsTransport AbstractMarketSumsT1 AbstractMarketSumsT2
 open AbstractOiLeRawBase TypedPoolBucketT2Fee
 
 structure OiFeeAccounting {c : Chain} {metas : List TxAccMeta} {signers : List Pubkey}
@@ -195,7 +195,7 @@ theorem oi_commit_frames {w : TypedWorld} {c : Chain} {metas : List TxAccMeta}
     (tail : MemStackOr u t (DirtyData b ([0, 1, 2] ++ ex))) (_ex7 : ∀ j ∈ ex, j = 7) :
     (∀ j (hj : j < metas.length), NdSlot c metas signers j hj → j < 3 ∨ j = 7 →
       AccMemUnchanged b.sPre t (b.slotPtr j) 88) ∧
-    TypedMarketSumsTransport.CreditFrame c (commitTx c metas signers t)
+    AbstractMarketSumsTransport.CreditFrame c (commitTx c metas signers t)
       (fun k => ∃ j, ∃ hj : j < metas.length, j ∈ [0, 1, 2] ++ ex ++ ds ∧ (metas[j]'hj).key = k) := by
   constructor
   · intro j hj ndj small

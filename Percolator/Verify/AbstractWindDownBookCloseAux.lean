@@ -9,7 +9,7 @@ Extracts zero book fields (`rawBasisLong = 0`, `rawBasisShort = 0`, `activeLegs 
 
 namespace Percolator.Verify.AbstractWindDownBookCloseAux
 
-open LeanSVM LeanSVM.Verify Percolator Percolator.Core.SimpleOps TypedChainComposition TypedMarketSumsTransport
+open LeanSVM LeanSVM.Verify Percolator Percolator.Core.SimpleOps TypedChainComposition AbstractMarketSumsTransport
   AgaveAuto
 
 private theorem checkAllLegsFlatLoop_ok (pflData : UInt64) :

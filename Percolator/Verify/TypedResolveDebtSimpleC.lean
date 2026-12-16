@@ -15,7 +15,7 @@ open LeanSVM LeanSVM.Verify Percolator Percolator.TypedAccounts
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open TypedChainComposition TypedPnlSolvent TypedResolveFrontedDebt TypedResolveDebtBase
 open TypedResolveDebtLegOps TypedResolveDebtVault TypedResolveDebtSimpleA TypedResolveDebtSimpleB
-open TypedMarketSumsTransport TypedSimpleSpecs AgaveAuto TxCommitFrame TypedSimpleWire Classical
+open AbstractMarketSumsTransport TypedSimpleSpecs AgaveAuto TxCommitFrame TypedSimpleWire Classical
 
 variable {w : TypedWorld} {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey}
   {ix : ByteArray} {t : SvmState} {pKeys : List Pubkey} {U : Pubkey → Nat}
@@ -29,9 +29,9 @@ theorem dirty01 {n : Nat} (b : TxSlotBundle c metas signers ix w.progId n)
       b.inDirtyDataSlots [i.val, j.val] x := by
   intro x hx
   rcases hx with h | h
-  · obtain ⟨k, hm, hnd, hs⟩ := TypedMarketSumsTransport.span_dirty b i ni h1 s1 x h
+  · obtain ⟨k, hm, hnd, hs⟩ := AbstractMarketSumsTransport.span_dirty b i ni h1 s1 x h
     exact ⟨k, List.mem_cons.mpr (Or.inl (List.mem_singleton.mp hm)), hnd, hs⟩
-  · obtain ⟨k, hm, hnd, hs⟩ := TypedMarketSumsTransport.span_dirty b j nj h2 s2 x h
+  · obtain ⟨k, hm, hnd, hs⟩ := AbstractMarketSumsTransport.span_dirty b j nj h2 s2 x h
     exact ⟨k, List.mem_cons_of_mem _ (List.mem_singleton.mpr (List.mem_singleton.mp hm)), hnd, hs⟩
 
 private theorem progMarketLegs_empty_of_uninit {pid mk : Pubkey} {m : ChainAcct}
@@ -88,7 +88,7 @@ theorem debtCreateMarket_pres (inv : DebtChainInv w.progId c pKeys U)
   obtain ⟨_, b', rfl, rfl, rfl, rfl, rfl, rfl⟩ := Lifecycle.CreateMarketAccs.unpack_sound bounds parse
   have hB := birth vm
   have frame := mem.weaken (dirty01 b.tx (i := 0) (j := 1) (b.allNonDup 0) (b.allNonDup 1) hd hm dl.2.1 sm)
-  have fr := TypedMarketSumsTransport.avoid_frame bounds frame
+  have fr := AbstractMarketSumsTransport.avoid_frame bounds frame
     (SlotsAvoid.of_dirtyDataSlots (b := b.tx) (slots := [0, 1])
       (dirty := fun k => k = b.dexKey ∨ k = b.mktKey) fun i hi => by
         rcases List.mem_cons.mp hi with e | e
@@ -161,8 +161,8 @@ theorem debtUpdateOracle_pres (inv : DebtChainInv w.progId c pKeys U)
   have old : b.tx.acct 0 = a0 := AgaveAuto.acctOrEmpty_eq_of_lookup ha0
   have rules := TypedSimpleWire.oracleRules b hv run
   have eqPost := rules.2.2.2.2.2.2.2.2.2.2
-  have frame := mem.weaken (TypedMarketSumsTransport.span_dirty b.tx 0 (b.allNonDup 0) ha0 sz)
-  have fr := TypedMarketSumsTransport.avoid_frame bounds frame
+  have frame := mem.weaken (AbstractMarketSumsTransport.span_dirty b.tx 0 (b.allNonDup 0) ha0 sz)
+  have fr := AbstractMarketSumsTransport.avoid_frame bounds frame
     (SlotsAvoid.of_dirtyDataSlots (b := b.tx) (slots := [0]) (dirty := (· = b.mktKey)) fun i hi =>
       congrArg b.tx.key (Fin.ext (List.mem_singleton.mp hi)))
   obtain ⟨a2, ha2, hOwn2, hSz2, _, read⟩ := Market.readBytes_commitTx b.tx rfl frame

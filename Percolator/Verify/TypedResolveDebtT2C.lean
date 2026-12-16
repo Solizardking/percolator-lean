@@ -17,7 +17,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Math Percolator
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
 open TypedChainComposition TypedPnlSolvent TypedResolveFrontedDebt
 open TypedTradeWire1 TypedTradeWire2 TypedLiqPhases AbstractLiqMode1Base TypedLiqId TypedLiqEnv4
-open TypedKernelInvPfl TypedMarketSumsTransport TypedMarketSumsT1 TypedMarketSumsT2
+open TypedKernelInvPfl AbstractMarketSumsTransport AbstractMarketSumsT1 AbstractMarketSumsT2
 open AgaveAuto TxCommitFrame
 open TypedResolveDebtBase TypedResolveDebtLegOps TypedResolveDebtT1A TypedResolveDebtT1Clear
 open TypedResolveDebtT2FeeA TypedResolveDebtT2Fee

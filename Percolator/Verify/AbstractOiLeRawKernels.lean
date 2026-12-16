@@ -14,7 +14,7 @@ specs (`AbstractExactCoreSpecLiq*`, `AbstractExactCoreSpecTrade*`) and their pur
 namespace Percolator.Verify.AbstractOiLeRawKernels
 
 open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedChainSums
-open LeanSVM.Verify.MathSpecs TypedTradeWire3 TypedMarketSumsTransport
+open LeanSVM.Verify.MathSpecs TypedTradeWire3 AbstractMarketSumsTransport
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
 open Percolator.Core.Kernels hiding getClockSlot
 open TypedPoolBucketTradeRules AbstractOiLeRawBase AbstractExactCoreSpecTradeUse

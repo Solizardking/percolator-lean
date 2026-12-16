@@ -11,7 +11,7 @@ namespace Percolator.Verify.AbstractWindDownBookT2Commit1
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum Percolator TypedChainComposition TypedChainSums TypedTradeWire1
   TypedTradeWire2 Percolator.Core.Kernels Percolator.Core.Kernels.Specs LeanSVM.Verify.AgaveAuto
-  TypedMarketSumsTransport TypedChainSums.Transport AbstractWindDownBookBase AbstractWindDownBookTransport
+  AbstractMarketSumsTransport TypedChainSums.Transport AbstractWindDownBookBase AbstractWindDownBookTransport
   AbstractWindDownBookTransport3 AbstractWindDownBookT2Fee AbstractWindDownBookTwoPfl AbstractWindDownBookT2Commit0
 
 theorem book_commit_mode1 {w : TypedWorld} {c : Chain} {metas : List TxAccMeta}

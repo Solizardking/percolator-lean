@@ -20,7 +20,7 @@ preserve `AllMarketsValidStatus`.
 
 namespace Percolator.Verify.AbstractWindDownStatusBase
 
-open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedChainSums TypedMarketSumsTransport Classical
+open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedChainSums AbstractMarketSumsTransport Classical
 
 def ValidMktStatus (M : Market) : Prop :=
   M.status = STATUS_ACTIVE ∨ M.status = STATUS_WINDDOWN ∨ M.status = STATUS_RESOLVED
@@ -217,7 +217,7 @@ theorem initDex_preserves_validStatus (h : AllMarketsValidStatus w.progId w.dexK
     exact (Nat.not_le_of_lt hx.2)
       (dataPtr_toNat_of_lt (FrameAuto.header_end_lt (b := b.tx) (nd 0)) ▸ hit.1)
   have read : SlotReadback b.tx sPost 0 := (readback_of_header ⟨nd 0, wd⟩ (header.trans tailHead)).1
-  have full := (tail.weaken (TypedMarketSumsTransport.span_dirty b.tx 0 (nd 0) hd sd)).weaken
+  have full := (tail.weaken (AbstractMarketSumsTransport.span_dirty b.tx 0 (nd 0) hd sd)).weaken
     fun _ => b.tx.inDirtyDataSlots_sub_inDirtySlots
   have same := (b.tx.slot_unchanged_of_memStackOr full (nd 3) (by decide)).1.readU64
     (off := ABI.accDataLenOffset) (b.tx.slot_spanValid (nd 3)).2 (vsz ▸ by decide)
@@ -243,12 +243,12 @@ theorem initDex_preserves_validStatus (h : AllMarketsValidStatus w.progId w.dexK
   have avoidD : SlotsAvoid c metas signers D (inSpan b.dexData Dex.size) :=
     (SlotsAvoid.of_dirtyDataSlots (b := b.tx) (slots := [0]) fun i hi =>
       Or.inl (congrArg b.tx.key (Fin.ext (List.mem_singleton.mp hi)))).mono
-        (TypedMarketSumsTransport.span_dirty b.tx 0 (nd 0) hd sd)
+        (AbstractMarketSumsTransport.span_dirty b.tx 0 (nd 0) hd sd)
   have avoidV : SlotsAvoid c metas signers D (inSpan (AccountView.ownerPtr (b.tx.slotPtr 3)) 213) :=
     (SlotsAvoid.of_dirtySlots (b := b.tx) (slots := [3]) fun i hi =>
       Or.inr (congrArg b.tx.key (Fin.ext (List.mem_singleton.mp hi)))).mono fun _ hit =>
         ⟨3, by decide, nd 3, slot_contains_span inside hit⟩
-  have fr := TypedMarketSumsTransport.avoid_frame bounds (mem.trans tail)
+  have fr := AbstractMarketSumsTransport.avoid_frame bounds (mem.trans tail)
     (((lamports_avoid b.tx (nd 1)).union avoidV).union avoidD)
   intro k a ha
   by_cases eqD : k = b.dexKey

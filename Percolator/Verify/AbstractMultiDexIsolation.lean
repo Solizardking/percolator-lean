@@ -1,6 +1,6 @@
 import Percolator.Verify.TypedCoreUnconditionalExit
 import Percolator.Verify.TypedGenesisFlatExit
-import Percolator.Verify.TypedMarketSumsTrace
+import Percolator.Verify.AbstractMarketSumsTrace
 import LeanSVM.Verify.Hygiene
 namespace Percolator.Verify.AbstractMultiDexIsolation
 open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedCoreNoninterference TypedChainSums
@@ -210,7 +210,7 @@ theorem multiDex_portfolio_le_vault_from_genesis (w : TypedWorld) {dexSet : List
     (step : TypedGenesisReachable.InitDexStep w c0 signers mintKey payer c1) (hist : MultiDexHistory w dexSet c1 cN)
     {key : Pubkey} {a : ChainAcct} (live : PortfolioAt w.progId w.dexKey cN key a) :
     (pflOf a).capital.toNat + (pflOf a).totalLockedMm.toNat ≤ (cN.acctOrEmpty w.vaultKey).splAmount.toNat :=
-  (TypedMarketSumsTrace.programAgaveTrace_preserves_fullInv w (hist.toVaultScopedTrace hD)
+  (AbstractMarketSumsTrace.programAgaveTrace_preserves_fullInv w (hist.toVaultScopedTrace hD)
     (TypedGenesisReachable.genesis_initDex_establishes_fullInv w genesis step)).portfolio_le_vault live
 abbrev FlatWithdrawPost (w : TypedWorld) (cN : AccountDb) (pflKey ownerKey destKey mintKey tokKey : Pubkey)
     (vlt dst : ChainAcct) (t : SvmState) (cOut : AccountDb) : Prop :=

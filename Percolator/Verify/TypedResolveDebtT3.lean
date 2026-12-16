@@ -8,7 +8,7 @@ open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedChainSums
 open LeanSVM.Verify.MathSpecs LeanSVM.Verify.AgaveAuto LeanSVM.Verify.TxCommitAuto TypedTradeWire3
 open TxCommitFrame Classical
 open TypedTradeWire1 (dmp_mkt_mem)
-open TypedMarketSumsTransport TypedMarketSumsT1 TypedMarketSumsT3
+open AbstractMarketSumsTransport AbstractMarketSumsT1 AbstractMarketSumsT3
 open Percolator.Core.Kernels hiding getClockSlot
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
 open TypedPoolBucketTradeRules AbstractOiLeRawBase AbstractOiLeRawKernels
@@ -36,7 +36,7 @@ theorem trade_preserves_debtChainInv (w : TypedWorld) {c : AccountDb} {metas : L
   have hNe24 : b.key ⟨2, by omega⟩ ≠ b.key ⟨4, by omega⟩ :=
     b.key_ne (by simp) left.nd right.nd
   obtain ⟨_, hMktEff, hPlEff, hPsEff, _⟩ := body.effect
-  have fr := TypedMarketSumsTransport.avoid_frame b.hB mem (SlotsAvoid.of_dirtyDataSlots (b := b)
+  have fr := AbstractMarketSumsTransport.avoid_frame b.hB mem (SlotsAvoid.of_dirtyDataSlots (b := b)
     (slots := [0, 1, 2, 4])
     (dirty := fun k => k = b.key ⟨0, by omega⟩ ∨ k = b.key ⟨1, by omega⟩ ∨
       k = b.key ⟨2, by omega⟩ ∨ k = b.key ⟨4, by omega⟩)

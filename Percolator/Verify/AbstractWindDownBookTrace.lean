@@ -3,7 +3,7 @@ import Percolator.Verify.AbstractWindDownBookT1
 import Percolator.Verify.AbstractWindDownBookT2
 import Percolator.Verify.AbstractWindDownBookT3
 import Percolator.Verify.AbstractWindDownBookT4
-import Percolator.Verify.TypedMarketSumsTrace
+import Percolator.Verify.AbstractMarketSumsTrace
 import Percolator.Verify.AbstractWindDownStatusTrace
 
 /-!
@@ -139,7 +139,7 @@ theorem genesisBookInv_from_genesis (w : TypedWorld) {c0 c1 cN : AccountDb} {sig
   have mb := programAgaveTrace_marketBookInv_from_genesis w genesis initStep scope
   ⟨genesisInv_from_genesis w genesis initStep scope,
     TypedPoolBucketTrace.programAgaveTrace_poolBucketSum_from_genesis w 0 genesis initStep scope,
-    (TypedMarketSumsTrace.programAgaveTrace_marketSums_from_genesis w genesis initStep scope).2,
+    (AbstractMarketSumsTrace.programAgaveTrace_marketSums_from_genesis w genesis initStep scope).2,
     AbstractWindDownStatusTrace.programAgaveTrace_validStatus_from_genesis w genesis initStep scope,
     mb.1, mb.2⟩
 
@@ -152,7 +152,7 @@ theorem genesisBookInv_of_trace {w : TypedWorld} {c1 c2 : AccountDb}
       TypedPoolBucketTrace.programAgaveTrace_preserves_poolBucketSum sc gb.gi.inv gb.gi.bufSum,
       AbstractOiLeRawTrace.programAgaveTrace_preserves_oiLeRaw sc gb.gi.inv gb.gi.oiAll⟩,
     TypedPoolBucketTrace.programAgaveTrace_preserves_poolBucketSum sc gb.gi.inv gb.insSum,
-    TypedMarketSumsTrace.programAgaveTrace_preserves_marketSums sc gb.gi.inv gb.msums,
+    AbstractMarketSumsTrace.programAgaveTrace_preserves_marketSums sc gb.gi.inv gb.msums,
     AbstractWindDownStatusTrace.programAgaveTrace_preserves_validStatus sc gb.gi.inv gb.validStatus,
     mb.1, mb.2⟩
 

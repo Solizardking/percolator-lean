@@ -11,8 +11,8 @@ open LeanSVM.Verify.TxCommitAuto LeanSVM.Verify.FrameAuto LeanSVM.Verify.AgaveAu
 open Percolator
 open Percolator.Core.Kernels hiding getClockSlot
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
-open Percolator.Verify.TypedChainComposition TypedTradeWire3 TypedMarketSumsT1 TypedMarketSumsT3
-open TypedMarketSumsT4 TypedChainSums TypedMarketSumsTransport TxCommitFrame Classical
+open Percolator.Verify.TypedChainComposition TypedTradeWire3 AbstractMarketSumsT1 AbstractMarketSumsT3
+open AbstractMarketSumsT4 TypedChainSums AbstractMarketSumsTransport TxCommitFrame Classical
 open TypedResolveDebtBase TypedResolveDebtT4A TypedResolveDebtT4B
 
 def op23Kf {w : TypedWorld} {c : AccountDb} {metas : List TxAccMeta}
@@ -107,7 +107,7 @@ theorem op23_post_frame {w : TypedWorld} {c : AccountDb} {metas : List TxAccMeta
   have hdr {i : Fin metas.length} {sz : UInt64} {magic : UInt32} (o : Owned b i sz magic) (ne : i.val ≠ 5) :
       AccMemUnchanged b.sPre sPost (b.slotPtr i.val) 88 :=
     hdr_unchanged_of_memStackOr_dirtyDataSlots b memAll o.nd (by simpa using ne)
-  have fr := TypedMarketSumsTransport.avoid_frame b.hB memAll (SlotsAvoid.union
+  have fr := AbstractMarketSumsTransport.avoid_frame b.hB memAll (SlotsAvoid.union
     (SlotsAvoid.of_dirtySlots (b := b) (dirty := op23Dirty b k hMLen) (slots := [5]) fun i hi =>
       Or.inl (congrArg b.key (Fin.ext (List.mem_singleton.mp hi))))
     (SlotsAvoid.of_dirtyDataSlots (b := b) (dirty := op23Dirty b k hMLen)

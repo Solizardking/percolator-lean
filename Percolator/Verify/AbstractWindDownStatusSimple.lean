@@ -13,7 +13,7 @@ All 8 simple lifecycle handlers (`initDex`, `createMarket`, `updateOracle`, `ini
 
 namespace Percolator.Verify.AbstractWindDownStatusSimple
 
-open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedChainSums TypedMarketSumsTransport Classical
+open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedChainSums AbstractMarketSumsTransport Classical
   TypedSimpleSpecs TypedVaultSpecs AgaveAuto TxCommitFrame TypedSimpleWire TypedGenesisNonFlatBacking
   TypedPoolBucketBase TypedPoolBucketTransport AbstractOiLeRawKernels AbstractWindDownStatusBase
 
@@ -29,9 +29,9 @@ private theorem dirty01 {n : Nat} (b : TxSlotBundle c metas signers ix w.progId 
       b.inDirtyDataSlots [i.val, j.val] x := by
   intro x hx
   rcases hx with h | h
-  · obtain ⟨k, hm, hnd, hs⟩ := TypedMarketSumsTransport.span_dirty b i ni h1 s1 x h
+  · obtain ⟨k, hm, hnd, hs⟩ := AbstractMarketSumsTransport.span_dirty b i ni h1 s1 x h
     exact ⟨k, List.mem_cons.mpr (Or.inl (List.mem_singleton.mp hm)), hnd, hs⟩
-  · obtain ⟨k, hm, hnd, hs⟩ := TypedMarketSumsTransport.span_dirty b j nj h2 s2 x h
+  · obtain ⟨k, hm, hnd, hs⟩ := AbstractMarketSumsTransport.span_dirty b j nj h2 s2 x h
     exact ⟨k, List.mem_cons_of_mem _ (List.mem_singleton.mpr (List.mem_singleton.mp hm)), hnd, hs⟩
 
 private theorem statusUpdateOracle (h : AllMarketsValidStatus w.progId w.dexKey c)
@@ -42,8 +42,8 @@ private theorem statusUpdateOracle (h : AllMarketsValidStatus w.progId w.dexKey 
   obtain ⟨_, sz, _, wr, hv, mem⟩ := (oracle_effect bounds run).2 b a ha
   have old : b.tx.acct 0 = a := AgaveAuto.acctOrEmpty_eq_of_lookup ha
   have eqPost := (TypedSimpleWire.oracleRules b hv run).2.2.2.2.2.2.2.2.2.2
-  have frame := mem.weaken (TypedMarketSumsTransport.span_dirty b.tx 0 (b.allNonDup 0) ha sz)
-  have fr := TypedMarketSumsTransport.avoid_frame bounds frame
+  have frame := mem.weaken (AbstractMarketSumsTransport.span_dirty b.tx 0 (b.allNonDup 0) ha sz)
+  have fr := AbstractMarketSumsTransport.avoid_frame bounds frame
     (SlotsAvoid.of_dirtyDataSlots (b := b.tx) (slots := [0]) (dirty := (· = b.mktKey)) fun i hi =>
       congrArg b.tx.key (Fin.ext (List.mem_singleton.mp hi)))
   intro k a' ha'
@@ -73,7 +73,7 @@ private theorem statusCreateMarket (h : AllMarketsValidStatus w.progId w.dexKey 
   have hSt : (Market.read t b.mktData).status = STATUS_ACTIVE :=
     congrArg (fun x => x.2.1) hMktF
   have frame := mem.weaken (dirty01 b.tx (i := 0) (j := 1) (b.allNonDup 0) (b.allNonDup 1) hd hm dl.2.1 sm)
-  have fr := TypedMarketSumsTransport.avoid_frame bounds frame
+  have fr := AbstractMarketSumsTransport.avoid_frame bounds frame
     (SlotsAvoid.of_dirtyDataSlots (b := b.tx) (slots := [0, 1])
       (dirty := fun k => k = b.dexKey ∨ k = b.mktKey) fun i hi => by
         rcases List.mem_cons.mp hi with e | e
@@ -106,7 +106,7 @@ private theorem statusResolveMarket (h : AllMarketsValidStatus w.progId w.dexKey
       (Core.Kernels.Specs.inFieldSpans_inSpan pf.vm (by decide))
   have frame := ((mem.weaken fun _ => Or.inr).trans_same frTail).weaken
     (dirty01 b.tx (i := 0) (j := 1) (b.allNonDup 0) (b.allNonDup 1) hd hm dl.2.1 ml.2.1)
-  have fr := TypedMarketSumsTransport.avoid_frame bounds frame
+  have fr := AbstractMarketSumsTransport.avoid_frame bounds frame
     (SlotsAvoid.of_dirtyDataSlots (b := b.tx) (slots := [0, 1])
       (dirty := fun k => k = b.dexKey ∨ k = b.mktKey) fun i hi => by
         rcases List.mem_cons.mp hi with e | e
@@ -172,7 +172,7 @@ private theorem statusCloseAccount (h : AllMarketsValidStatus w.progId w.dexKey 
   have retired : byteArrayReadU32 a.data 0 = MAGIC_CLOSED := by
     rw [read 0 h4, show (UInt64.ofNat 0 : UInt64) = 0 from rfl, u64_add_0]
     exact hm
-  have fr := TypedMarketSumsTransport.avoid_frame bounds (mem.trans_union lam)
+  have fr := AbstractMarketSumsTransport.avoid_frame bounds (mem.trans_union lam)
     ((SlotsAvoid.of_dirtyDataSlots (b := b.tx) (dirty := (· = b.accKey)) (slots := [0]) fun i hi =>
       congrArg b.tx.key (Fin.ext (List.mem_singleton.mp hi))).union
         ((lamports_avoid b.tx nj).union (lamports_avoid b.tx ni)))
@@ -205,8 +205,8 @@ theorem simple_preserves_validStatus {o : LiveOp} {hCpi : VerifyCpiHandler} {sPo
   case startWindDown =>
     obtain ⟨b, _, _, ⟨a, ha, _, _, hdr⟩, _⟩ := (startWindDown_effect bounds run).1
     have mem := (startWindDown_effect bounds run).2 b
-    have fr := TypedMarketSumsTransport.avoid_frame bounds
-      (mem.weaken (TypedMarketSumsTransport.span_dirty b.tx 0 (b.allNonDup 0) b.mkt_some b.mkt_size))
+    have fr := AbstractMarketSumsTransport.avoid_frame bounds
+      (mem.weaken (AbstractMarketSumsTransport.span_dirty b.tx 0 (b.allNonDup 0) b.mkt_some b.mkt_size))
       (SlotsAvoid.of_dirtyDataSlots (b := b.tx) (slots := [0]) (dirty := (· = b.mktKey)) fun i hi =>
         congrArg b.tx.key (Fin.ext (List.mem_singleton.mp hi)))
     intro k a' ha'
@@ -226,10 +226,10 @@ theorem simple_preserves_validStatus {o : LiveOp} {hCpi : VerifyCpiHandler} {sPo
     cases Option.some.inj (ho.symm.trans ho')
     let idx : Fin 2 := 0
   all_goals
-    have fr := TypedMarketSumsTransport.avoid_frame bounds mem
+    have fr := AbstractMarketSumsTransport.avoid_frame bounds mem
       ((SlotsAvoid.of_dirtyDataSlots (b := b.tx) (dirty := (· = b.pflKey)) (slots := [idx.val]) fun i hi =>
         congrArg b.tx.key (Fin.ext (List.mem_singleton.mp hi))).mono
-          (TypedMarketSumsTransport.span_dirty b.tx _ (b.allNonDup idx) ho (by assumption)))
+          (AbstractMarketSumsTransport.span_dirty b.tx _ (b.allNonDup idx) ho (by assumption)))
     intro k a' ha'
     by_cases eq : k = b.pflKey
     · subst k

@@ -6,7 +6,7 @@ open LeanSVM LeanSVM.Verify Percolator Percolator.TypedAccounts
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open TypedChainComposition TypedPnlSolvent TypedResolveFrontedDebt TypedResolveDebtBase
 open TypedResolveDebtLegOps TypedResolveDebtVault TypedResolveDebtSimpleA
-open TypedMarketSumsTransport TypedSimpleSpecs AgaveAuto TxCommitFrame TypedSimpleWire Classical
+open AbstractMarketSumsTransport TypedSimpleSpecs AgaveAuto TxCommitFrame TypedSimpleWire Classical
 variable {w : TypedWorld} {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey}
   {ix : ByteArray} {t : SvmState} {pKeys : List Pubkey} {U : Pubkey → Nat}
 private theorem zeroLeg_wf (pid : Pubkey) (db : AccountDb) :
@@ -29,10 +29,10 @@ theorem debtInitPortfolio_pres (inv : DebtChainInv w.progId c pKeys U)
   obtain ⟨b, _, ⟨a, ha, hOwn, hSz, hHdr, hZero⟩, _⟩ := (initPortfolio_effect bounds run).1
   obtain ⟨old, ho, szOld, hUninit, mem⟩ := (initPortfolio_effect bounds run).2 b
   let post := commitTx c metas signers t
-  have fr := TypedMarketSumsTransport.avoid_frame bounds mem
+  have fr := AbstractMarketSumsTransport.avoid_frame bounds mem
     ((SlotsAvoid.of_dirtyDataSlots (b := b.tx) (dirty := (· = b.pflKey)) (slots := [1]) fun i hi =>
       congrArg b.tx.key (Fin.ext (List.mem_singleton.mp hi))).mono
-        (TypedMarketSumsTransport.span_dirty b.tx 1 (b.allNonDup 1) ho szOld))
+        (AbstractMarketSumsTransport.span_dirty b.tx 1 (b.allNonDup 1) ho szOld))
   let pKeys' := if b.pflKey ∈ pKeys then pKeys else b.pflKey :: pKeys
   have hNd' : pKeys'.Nodup := by
     dsimp only [pKeys']
@@ -104,10 +104,10 @@ theorem debtSetPortfolioMatcher_pres (inv : DebtChainInv w.progId c pKeys U)
   obtain ⟨old', ho', hOwnOld, szOld, hMagOld, mem⟩ := (setPortfolioMatcher_effect bounds run).2 b
   cases Option.some.inj (ho.symm.trans ho')
   let post := commitTx c metas signers t
-  have fr := TypedMarketSumsTransport.avoid_frame bounds mem
+  have fr := AbstractMarketSumsTransport.avoid_frame bounds mem
     ((SlotsAvoid.of_dirtyDataSlots (b := b.tx) (dirty := (· = b.pflKey)) (slots := [0]) fun i hi =>
       congrArg b.tx.key (Fin.ext (List.mem_singleton.mp hi))).mono
-        (TypedMarketSumsTransport.span_dirty b.tx 0 (b.allNonDup 0) ho szOld))
+        (AbstractMarketSumsTransport.span_dirty b.tx 0 (b.allNonDup 0) ho szOld))
   have hLegEq : ∀ j < 8, legOf a j = legOf old j := by
     intro j hj
     have h1 := portfolioLayout.slotListBytes_getElem a.data (i := j) hj
@@ -252,7 +252,7 @@ theorem debtCloseAccount_pres (inv : DebtChainInv w.progId c pKeys U)
     rw [read 0 h4, show (UInt64.ofNat 0 : UInt64) = 0 from rfl, u64_add_0]
     exact hm
   have hRetA : IsRetiredAcct w.progId a := ⟨hOwnA.trans hOwn0, by omega, retired⟩
-  have fr := TypedMarketSumsTransport.avoid_frame bounds (mem.trans_union lam)
+  have fr := AbstractMarketSumsTransport.avoid_frame bounds (mem.trans_union lam)
     ((SlotsAvoid.of_dirtyDataSlots (b := b.tx) (dirty := (· = b.accKey)) (slots := [0]) fun i hi =>
       congrArg b.tx.key (Fin.ext (List.mem_singleton.mp hi))).union
         ((lamports_avoid b.tx nj).union (lamports_avoid b.tx ni)))

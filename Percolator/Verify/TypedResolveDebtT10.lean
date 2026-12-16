@@ -7,7 +7,7 @@ open Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open TypedChainComposition TypedPnlSolvent TypedResolveFrontedDebt TypedResolveDebtBase
 open TypedResolveDebtKernelsA TypedResolveDebtKernels TypedResolveDebtLegOps
 open TypedResolveDebtLegKernels TypedResolveDebtDmp TypedResolveDebtT1A TypedResolveDebtT1Clear
-open TypedTradeWire1 TypedMarketSumsT1 AbstractOiLeRawBase AbstractOiLeRawIdK AbstractOiLeRawT1
+open TypedTradeWire1 AbstractMarketSumsT1 AbstractOiLeRawBase AbstractOiLeRawIdK AbstractOiLeRawT1
 open AgaveAuto TxCommitFrame Classical
 local instance (base other err : Ptr) : SvmPeel.PureOp (Leg.require_market base other err) :=
   ⟨PureM.requireKeyEq _ _ _⟩

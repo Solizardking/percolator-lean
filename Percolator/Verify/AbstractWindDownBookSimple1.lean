@@ -10,7 +10,7 @@ Handles `updateOracle`, `startWindDown`, `setPortfolioMatcher`, `resolveMarket`,
 
 namespace Percolator.Verify.AbstractWindDownBookSimple1
 
-open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedChainSums TypedMarketSumsTransport TypedSimpleSpecs
+open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedChainSums AbstractMarketSumsTransport TypedSimpleSpecs
   AgaveAuto TxCommitFrame TypedSimpleWire AbstractWindDownBookBase AbstractWindDownBookTransport
   AbstractWindDownBookTransport2 AbstractWindDownBookKernels1
 open TypedChainSums.Transport (key_ne_dex)
@@ -27,9 +27,9 @@ theorem dirty01_slots {n : Nat} (b : TxSlotBundle c metas signers ix w.progId n)
       b.inDirtyDataSlots [i.val, j.val] x := by
   intro x hx
   rcases hx with h | h
-  · obtain ⟨k, hm, hnd, hs⟩ := TypedMarketSumsTransport.span_dirty b i ni h1 s1 x h
+  · obtain ⟨k, hm, hnd, hs⟩ := AbstractMarketSumsTransport.span_dirty b i ni h1 s1 x h
     exact ⟨k, List.mem_cons.mpr (Or.inl (List.mem_singleton.mp hm)), hnd, hs⟩
-  · obtain ⟨k, hm, hnd, hs⟩ := TypedMarketSumsTransport.span_dirty b j nj h2 s2 x h
+  · obtain ⟨k, hm, hnd, hs⟩ := AbstractMarketSumsTransport.span_dirty b j nj h2 s2 x h
     exact ⟨k, List.mem_cons_of_mem _ (List.mem_singleton.mpr (List.mem_singleton.mp hm)), hnd, hs⟩
 
 theorem dex_unchanged_of_framed (inv : w.Inv c) {post : AccountDb} {D : Pubkey → Prop}
@@ -49,8 +49,8 @@ theorem updateOracle_preserves_marketBookInv (inv : w.Inv c) (h : MarketBookInv 
   obtain ⟨hOwn, sz, hMag, wr, hv, mem⟩ := (oracle_effect bounds run).2 b a ha
   have old : b.tx.acct 0 = a := acctOrEmpty_eq_of_lookup ha
   have eqPost := (TypedSimpleWire.oracleRules b hv run).2.2.2.2.2.2.2.2.2.2
-  have frame := mem.weaken (TypedMarketSumsTransport.span_dirty b.tx 0 (b.allNonDup 0) ha sz)
-  have fr := TypedMarketSumsTransport.avoid_frame bounds frame
+  have frame := mem.weaken (AbstractMarketSumsTransport.span_dirty b.tx 0 (b.allNonDup 0) ha sz)
+  have fr := AbstractMarketSumsTransport.avoid_frame bounds frame
     (SlotsAvoid.of_dirtyDataSlots (b := b.tx) (slots := [0]) (dirty := (· = b.mktKey)) fun i hi =>
       congrArg b.tx.key (Fin.ext (List.mem_singleton.mp hi)))
   have neD : w.dexKey ≠ b.mktKey := key_ne_dex b.tx 0 inv ha (sz ▸ by decide)
@@ -102,8 +102,8 @@ theorem startWindDown_preserves_marketBookInv (inv : w.Inv c) (h : MarketBookInv
       (dexOf (c.acctOrEmpty w.dexKey)).nextMarketId := by
   obtain ⟨b, _, _, ⟨a', ha', hOwn', hSz', hdr⟩, _⟩ := (startWindDown_effect bounds run).1
   have mem := (startWindDown_effect bounds run).2 b
-  have fr := TypedMarketSumsTransport.avoid_frame bounds
-    (mem.weaken (TypedMarketSumsTransport.span_dirty b.tx 0 (b.allNonDup 0) b.mkt_some b.mkt_size))
+  have fr := AbstractMarketSumsTransport.avoid_frame bounds
+    (mem.weaken (AbstractMarketSumsTransport.span_dirty b.tx 0 (b.allNonDup 0) b.mkt_some b.mkt_size))
     (SlotsAvoid.of_dirtyDataSlots (b := b.tx) (slots := [0]) (dirty := (· = b.mktKey)) fun i hi =>
       congrArg b.tx.key (Fin.ext (List.mem_singleton.mp hi)))
   have hDex := dex_unchanged_of_framed inv fr (key_ne_dex b.tx 0 inv b.mkt_some (b.mkt_size ▸ by decide))
@@ -142,8 +142,8 @@ theorem setPortfolioMatcher_preserves_marketBookInv (inv : w.Inv c) (h : MarketB
   obtain ⟨b, old, ho, _, _, a', ha', hOwn', hSz', hdr, slots, _⟩ := (setPortfolioMatcher_effect bounds run).1
   obtain ⟨old', ho', hOwn, hSz, hMag, mem⟩ := (setPortfolioMatcher_effect bounds run).2 b
   cases Option.some.inj (ho.symm.trans ho')
-  have fr := TypedMarketSumsTransport.avoid_frame bounds
-    (mem.weaken (TypedMarketSumsTransport.span_dirty b.tx 0 (b.allNonDup 0) ho hSz))
+  have fr := AbstractMarketSumsTransport.avoid_frame bounds
+    (mem.weaken (AbstractMarketSumsTransport.span_dirty b.tx 0 (b.allNonDup 0) ho hSz))
     (SlotsAvoid.of_dirtyDataSlots (b := b.tx) (slots := [0]) (dirty := (· = b.pflKey)) fun i hi =>
       congrArg b.tx.key (Fin.ext (List.mem_singleton.mp hi)))
   have hDex := dex_unchanged_of_framed inv fr (key_ne_dex b.tx 0 inv ho (hSz ▸ by decide))
@@ -190,7 +190,7 @@ theorem resolveMarket_preserves_marketBookInv (inv : w.Inv c) (h : MarketBookInv
       (Core.Kernels.Specs.inFieldSpans_inSpan pf.vm (by decide))
   have frame := ((mem.weaken fun _ => Or.inr).trans_same frTail).weaken
     (dirty01_slots b.tx (i := 0) (j := 1) (b.allNonDup 0) (b.allNonDup 1) hd hm dl.2.1 ml.2.1)
-  have fr := TypedMarketSumsTransport.avoid_frame bounds frame
+  have fr := AbstractMarketSumsTransport.avoid_frame bounds frame
     (SlotsAvoid.of_dirtyDataSlots (b := b.tx) (slots := [0, 1])
       (dirty := fun k => k = b.dexKey ∨ k = b.mktKey) fun i hi => by
         rcases List.mem_cons.mp hi with e | e

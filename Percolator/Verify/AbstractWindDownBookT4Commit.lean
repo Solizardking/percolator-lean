@@ -5,8 +5,8 @@ import Percolator.Verify.AbstractWindDownBookT4CommitAux
 namespace Percolator.Verify.AbstractWindDownBookT4Commit
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum Percolator TypedChainComposition TypedChainSums
-  LeanSVM.Verify.AgaveAuto LeanSVM.Verify.TxCommitAuto TxCommitFrame Classical TypedMarketSumsTransport
-  TypedMarketSumsT3 TypedMarketSumsT4 TypedTradeWire3
+  LeanSVM.Verify.AgaveAuto LeanSVM.Verify.TxCommitAuto TxCommitFrame Classical AbstractMarketSumsTransport
+  AbstractMarketSumsT3 AbstractMarketSumsT4 TypedTradeWire3
 open Percolator.Core.Kernels hiding getClockSlot
 open TypedPoolBucketT4Commit AbstractWindDownBookBase AbstractWindDownBookTransport AbstractWindDownBookTransport2
   AbstractWindDownBookTransport3 AbstractWindDownBookTwoPfl AbstractWindDownBookT2Fee AbstractWindDownBookT2Commit0
@@ -52,7 +52,7 @@ theorem mb_commit_multi {w : TypedWorld} {c : AccountDb} {metas : List TxAccMeta
     hdr_unchanged_of_memStackOr_dirtyDataSlots b mem o.nd (by simpa using ne)
   let D : Pubkey → Prop := fun x => x = b.key ⟨5, by omega⟩ ∨ x = b.key ⟨0, by omega⟩ ∨
     x = b.key ⟨1, by omega⟩ ∨ x = b.key ⟨3, by omega⟩ ∨ x ∈ (List.range k).map kf
-  have fr := TypedMarketSumsTransport.avoid_frame b.hB mem (SlotsAvoid.union
+  have fr := AbstractMarketSumsTransport.avoid_frame b.hB mem (SlotsAvoid.union
     (SlotsAvoid.of_dirtySlots (b := b) (dirty := D) (slots := [5]) fun i hi =>
       Or.inl (congrArg b.key (Fin.ext (List.mem_singleton.mp hi))))
     (SlotsAvoid.of_dirtyDataSlots (b := b) (dirty := D)

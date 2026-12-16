@@ -14,7 +14,7 @@ the `ROiRaw`/`QOiRaw` frame on `[m + 208, m + 240)`, and the wind-down arithmeti
 namespace Percolator.Verify.AbstractOiLeRawBase
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.Core.Kernels
-open Percolator.Core.Kernels.Specs TypedChainComposition TypedChainSums TypedMarketSumsTransport
+open Percolator.Core.Kernels.Specs TypedChainComposition TypedChainSums AbstractMarketSumsTransport
 open TypedTradeWire1 TypedGenesisNonFlatBacking TypedPoolBucketBase TypedWindDownLosingComplete
 open AgaveAuto TxCommitFrame FrameAuto SymExec SvmPeel Classical
 

@@ -11,8 +11,8 @@ open LeanSVM.Verify.TxCommitAuto LeanSVM.Verify.FrameAuto LeanSVM.Verify.AgaveAu
 open Percolator
 open Percolator.Core.Kernels hiding getClockSlot
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
-open Percolator.Verify.TypedChainComposition TypedTradeWire3 TypedMarketSumsT1 TypedMarketSumsT3
-open TypedMarketSumsT4 TypedChainSums TypedMarketSumsTransport TxCommitFrame Classical
+open Percolator.Verify.TypedChainComposition TypedTradeWire3 AbstractMarketSumsT1 AbstractMarketSumsT3
+open AbstractMarketSumsT4 TypedChainSums AbstractMarketSumsTransport TxCommitFrame Classical
 open TypedGenesisNonFlatBacking TypedPoolBucketBase TypedPoolBucketTradeRules TypedPoolBucketTradeCore
 open TypedPoolBucketT4Commit
 

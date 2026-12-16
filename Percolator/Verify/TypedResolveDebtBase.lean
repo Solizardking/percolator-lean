@@ -1,13 +1,13 @@
 import Percolator.Verify.TypedResolveDebtBase0
 import Percolator.Verify.TypedResolveFrontedDebt
 import Percolator.Verify.TypedGenesisReachable
-import Percolator.Verify.TypedMarketSumsTransport
+import Percolator.Verify.AbstractMarketSumsTransport
 import LeanSVM.Verify.Hygiene
 /-! Main module `TypedResolveDebtBase` (Issue #158). -/
 namespace Percolator.Verify.TypedResolveDebtBase
 open LeanSVM LeanSVM.Verify Percolator Percolator.TypedAccounts
 open TypedChainComposition TypedPnlSolvent TypedResolveFrontedDebt
-open TypedMarketSumsTransport Classical
+open AbstractMarketSumsTransport Classical
 open Percolator.Verify.TypedResolveDebtBase0
 export Percolator.Verify.TypedResolveDebtBase0 (legLossNat legUncoveredDebt findLegIdx slotUncoveredDebt
   slotSatExcess pflSatExcess acctPairDebt DebtStepRec metaKeyAt recUncoveredDebt recSatDebt traceUncoveredDebt

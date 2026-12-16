@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedPoolBucketBase
-import Percolator.Verify.TypedMarketSumsT4
+import Percolator.Verify.AbstractMarketSumsT4
 
 /-! Multi-market `PoolBucketSum` commit helper for Op 23 (`tradeWithMatcher`) (Issue #136). -/
 
@@ -7,7 +7,7 @@ namespace Percolator.Verify.TypedPoolBucketT4Commit
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum Percolator TypedChainComposition TypedChainSums
 open LeanSVM.Verify.AgaveAuto LeanSVM.Verify.TxCommitAuto TxCommitFrame Classical
-open TypedMarketSumsTransport TypedMarketSumsT4 TypedTradeWire3
+open AbstractMarketSumsTransport AbstractMarketSumsT4 TypedTradeWire3
 open TypedGenesisNonFlatBacking TypedPoolBucketBase
 
 /-- Total pool bucket (`insurance` or `buffer`) across `k` leg markets. -/
@@ -122,7 +122,7 @@ theorem pb_commit_multi {kind : UInt8} {w : TypedWorld} {c : AccountDb} {metas :
     hdr_unchanged_of_memStackOr_dirtyDataSlots b mem o.nd (by simpa using ne)
   let D : Pubkey → Prop := fun x => x = b.key i5 ∨ x = b.key i0 ∨ x = b.key i1 ∨ x = b.key i3 ∨
     x ∈ (List.range k).map kf
-  have fr := TypedMarketSumsTransport.avoid_frame b.hB mem (SlotsAvoid.union
+  have fr := AbstractMarketSumsTransport.avoid_frame b.hB mem (SlotsAvoid.union
     (SlotsAvoid.of_dirtySlots (b := b) (dirty := D) (slots := [i5.val]) fun i hi =>
       Or.inl (congrArg b.key (Fin.ext (List.mem_singleton.mp hi))))
     (SlotsAvoid.of_dirtyDataSlots (b := b) (dirty := D)

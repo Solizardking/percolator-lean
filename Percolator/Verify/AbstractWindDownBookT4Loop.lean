@@ -6,7 +6,7 @@ namespace Percolator.Verify.AbstractWindDownBookT4Loop
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.Core.TradeAndLiqOps
 open Percolator.Core.Kernels hiding getClockSlot
-open Percolator.Verify.TypedChainComposition TypedTradeWire3 TypedMarketSumsT3 Classical AbstractWindDownBookTwoPfl
+open Percolator.Verify.TypedChainComposition TypedTradeWire3 AbstractMarketSumsT3 Classical AbstractWindDownBookTwoPfl
   AbstractWindDownBookTradeCore1 AbstractWindDownBookTradeCore AbstractWindDownBookT4LoopAux
 
 export AbstractWindDownBookT4LoopAux (rPoolSum MultiMktBookRel)

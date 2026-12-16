@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedWindDownReachableAux
-import Percolator.Verify.TypedMarketSumsTransport
+import Percolator.Verify.AbstractMarketSumsTransport
 
 /-!
 # Genesis-Reachable Market-Book & Resolved-Pool Invariant Base (Issue #146)

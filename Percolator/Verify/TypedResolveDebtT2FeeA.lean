@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedResolveDebtT1A
-import Percolator.Verify.TypedMarketSumsT2
+import Percolator.Verify.AbstractMarketSumsT2
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -16,7 +16,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Math Percolator
 open TypedChainComposition TypedChainSums TypedTradeWire1 TypedTradeWire2 TypedLiqPhases
 open TypedKernelInvPfl Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open TypedLiqId TypedLiqEnv4 LeanSVM.Verify.SplTokenSpecs LeanSVM.Verify.AgaveAuto
-open TypedMarketSumsTransport TypedMarketSumsT1 TypedMarketSumsT2
+open AbstractMarketSumsTransport AbstractMarketSumsT1 AbstractMarketSumsT2
 open TypedResolveDebtBase TypedResolveDebtKernelsA TypedResolveDebtT1A
 
 /-- Account-level preservation for a token slot touched by `liqFeeBlock` CPI. -/
@@ -158,7 +158,7 @@ theorem debt_commit_frames {w : TypedWorld} {c : Chain} {metas : List TxAccMeta}
     (tail : MemStackOr u t (DirtyData b ([0, 1, 2] ++ ex))) (_ex7 : ∀ j ∈ ex, j = 7) :
     (∀ j (hj : j < metas.length), NdSlot c metas signers j hj → j < 3 ∨ j = 7 →
       AccMemUnchanged b.sPre t (b.slotPtr j) 88) ∧
-    TypedMarketSumsTransport.CreditFrame c (commitTx c metas signers t)
+    AbstractMarketSumsTransport.CreditFrame c (commitTx c metas signers t)
       (fun k => ∃ j, ∃ hj : j < metas.length, j ∈ [0, 1, 2] ++ ex ++ ds ∧ (metas[j]'hj).key = k) := by
   constructor
   · intro j hj ndj small

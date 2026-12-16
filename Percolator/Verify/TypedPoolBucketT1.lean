@@ -3,7 +3,7 @@ import Percolator.Verify.TypedPoolBucketKernels
 /-! `refreshLeg`, `clearDeadLeg`, and `claimResolved` preserve `PoolBucketSum` (Issue #136). -/
 namespace Percolator.Verify.TypedPoolBucketT1
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum Percolator TypedChainComposition TypedChainSums
-open TypedTradeWire1 AgaveAuto TxCommitFrame TypedMarketSumsTransport TypedMarketSumsT1
+open TypedTradeWire1 AgaveAuto TxCommitFrame AbstractMarketSumsTransport AbstractMarketSumsT1
 open TypedGenesisNonFlatBacking TypedPoolBucketBase TypedPoolBucketKernels
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs LeanSVM.Verify.MathSpecs Classical
 local instance (base other err : Ptr) : SvmPeel.PureOp (Leg.require_market base other err) :=
@@ -30,7 +30,7 @@ theorem dmp_poolBucketSum {kind : UInt8} (u : DMPCtx c metas signers ix w.progId
   change dexOf _ = Dex.read sPost (u.b.dataPtr 0) at dp
   have mp := m.readStruct (svm_codec Market) (by simpa only [oldM, u.szM] using Nat.le_refl _)
   change mktOf _ = Market.read sPost (u.b.dataPtr 1) at mp
-  have fr := TypedMarketSumsTransport.avoid_frame u.b.hB frame
+  have fr := AbstractMarketSumsTransport.avoid_frame u.b.hB frame
     (SlotsAvoid.of_dirtyDataSlots (b := u.b) (slots := [0, 1, 2])
       (dirty := fun k => k = u.b.key 0 ∨ k = u.b.key 1 ∨ k = u.b.key 2) fun i hi => by
         rcases List.mem_cons.mp hi with h | h

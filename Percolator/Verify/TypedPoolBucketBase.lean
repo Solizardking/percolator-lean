@@ -10,7 +10,7 @@ Generic transport and update combinators for `PoolBucketSum kind` (`kind = 0`: `
 namespace Percolator.Verify.TypedPoolBucketBase
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum Percolator TypedChainComposition TypedChainSums
-open TypedMarketSumsTransport Classical TypedSimpleSpecs TypedVaultSpecs AgaveAuto TxCommitFrame TypedSimpleWire
+open AbstractMarketSumsTransport Classical TypedSimpleSpecs TypedVaultSpecs AgaveAuto TxCommitFrame TypedSimpleWire
 open TypedGenesisNonFlatBacking Core.Kernels Core.Kernels.Specs PeelFrameAuto SymExec SvmPeel FrameAuto
 
 variable {w : TypedWorld} {c post : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey}

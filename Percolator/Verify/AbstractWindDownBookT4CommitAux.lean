@@ -6,8 +6,8 @@ import Percolator.Verify.TypedPoolBucketT4Commit
 namespace Percolator.Verify.AbstractWindDownBookT4CommitAux
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum Percolator TypedChainComposition TypedChainSums
-  LeanSVM.Verify.AgaveAuto LeanSVM.Verify.TxCommitAuto TxCommitFrame Classical TypedMarketSumsTransport
-  TypedMarketSumsT3 TypedMarketSumsT4 TypedTradeWire3
+  LeanSVM.Verify.AgaveAuto LeanSVM.Verify.TxCommitAuto TxCommitFrame Classical AbstractMarketSumsTransport
+  AbstractMarketSumsT3 AbstractMarketSumsT4 TypedTradeWire3
 open Percolator.Core.Kernels hiding getClockSlot
 open TypedPoolBucketT4Commit AbstractWindDownBookBase AbstractWindDownBookTransport AbstractWindDownBookTransport2
   AbstractWindDownBookTransport3 AbstractWindDownBookTwoPfl AbstractWindDownBookT2Fee AbstractWindDownBookT2Commit0

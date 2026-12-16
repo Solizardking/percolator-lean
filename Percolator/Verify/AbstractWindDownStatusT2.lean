@@ -14,7 +14,7 @@ namespace Percolator.Verify.AbstractWindDownStatusT2
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator TypedChainComposition TypedChainSums TypedTradeWire1
   TypedTradeWire2 TypedLiqPhases TypedKernelInvPfl Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-  AbstractLiqMode1Base TypedLiqId TypedLiqEnv4 LeanSVM.Verify.AgaveAuto TypedMarketSumsTransport AbstractOiLeRawT2Fee
+  AbstractLiqMode1Base TypedLiqId TypedLiqEnv4 LeanSVM.Verify.AgaveAuto AbstractMarketSumsTransport AbstractOiLeRawT2Fee
   AbstractWindDownBookT2FeeAux AbstractWindDownBookT2Fee TypedCoreInsBufLink TypedInsuranceSpecs
   TypedCoreLiveOpsDischarge AbstractWindDownStatusBase AbstractWindDownStatusT13
 
@@ -25,7 +25,7 @@ private theorem bfee_commit_frames {w : TypedWorld} {c : Chain} {metas : List Tx
     (tail : MemStackOr u t (DirtyData b ([0, 1, 2] ++ ex))) :
     (∀ j (hj : j < metas.length), NdSlot c metas signers j hj → j < 3 ∨ j = 7 →
       AccMemUnchanged b.sPre t (b.slotPtr j) 88) ∧
-    TypedMarketSumsTransport.CreditFrame c (commitTx c metas signers t)
+    AbstractMarketSumsTransport.CreditFrame c (commitTx c metas signers t)
       (fun k => ∃ j, ∃ hj : j < metas.length, j ∈ [0, 1, 2] ++ ex ++ ds ∧ (metas[j]'hj).key = k) := by
   constructor
   · intro j hj ndj small

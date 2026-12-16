@@ -6,7 +6,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.Typed
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open TypedChainComposition TypedPnlSolvent TypedResolveFrontedDebt TypedResolveDebtBase
 open TypedResolveDebtKernelsA TypedResolveDebtKernels TypedResolveDebtLegOps
-open TypedResolveDebtLegKernels TypedResolveDebtDmp TypedTradeWire1 TypedMarketSumsT1
+open TypedResolveDebtLegKernels TypedResolveDebtDmp TypedTradeWire1 AbstractMarketSumsT1
 open AbstractOiLeRawBase AbstractOiLeRawIdK AgaveAuto TxCommitFrame Classical
 local instance (base other err : Ptr) : SvmPeel.PureOp (Leg.require_market base other err) :=
   ⟨PureM.requireKeyEq _ _ _⟩

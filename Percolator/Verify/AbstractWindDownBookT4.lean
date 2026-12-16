@@ -6,7 +6,7 @@ namespace Percolator.Verify.AbstractWindDownBookT4
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.FrameAuto Percolator
 open Percolator.Core.Kernels hiding getClockSlot
-open Percolator.Verify.TypedChainComposition TypedTradeWire3 TypedMarketSumsT3 AbstractWindDownBookBase
+open Percolator.Verify.TypedChainComposition TypedTradeWire3 AbstractMarketSumsT3 AbstractWindDownBookBase
   AbstractWindDownBookT4Loop AbstractWindDownBookT4Commit AbstractWindDownBookT4Prefix
 
 private theorem keyPtr_pres_slot5 {c metas signers ix progId}

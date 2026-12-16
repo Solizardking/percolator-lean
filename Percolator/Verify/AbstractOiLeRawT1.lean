@@ -2,13 +2,13 @@ import Percolator.Verify.AbstractOiLeRawIdK
 import Percolator.Verify.AbstractOiLeRawKernels
 import Percolator.Verify.AbstractExactCoreSpecLiqClear
 import Percolator.Verify.AbstractExactCoreSpecLiqResolve
-import Percolator.Verify.TypedMarketSumsT1
+import Percolator.Verify.AbstractMarketSumsT1
 import LeanSVM.Verify.Hygiene
 
 /-! `refreshLeg`, `clearDeadLeg`, and `claimResolved` preserve `AllMarketsOiLeRaw` (Issue #135). -/
 namespace Percolator.Verify.AbstractOiLeRawT1
 open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedChainSums
-open TypedTradeWire1 AgaveAuto TxCommitFrame TypedMarketSumsTransport TypedMarketSumsT1
+open TypedTradeWire1 AgaveAuto TxCommitFrame AbstractMarketSumsTransport AbstractMarketSumsT1
 open AbstractOiLeRawBase AbstractOiLeRawIdK AbstractOiLeRawKernels
 open AbstractExactCoreSpecLiqClear (clearTail_exact)
 open AbstractExactCoreSpecLiqInv (clearM_oiLeRawMkt claim_oiLeRawMkt)
@@ -38,7 +38,7 @@ theorem dmp_oiLeRaw (u : DMPCtx c metas signers ix w.progId)
   have oldP := dmp_acct_eq u.b u.hP
   have mp := m.readStruct (svm_codec Market) (by simpa only [oldM, u.szM] using Nat.le_refl _)
   change mktOf _ = Market.read sPost (u.b.dataPtr 1) at mp
-  have fr := TypedMarketSumsTransport.avoid_frame u.b.hB frame
+  have fr := AbstractMarketSumsTransport.avoid_frame u.b.hB frame
     (SlotsAvoid.of_dirtyDataSlots (b := u.b) (slots := [0, 1, 2])
       (dirty := fun k => k = u.b.key 0 ∨ k = u.b.key 1 ∨ k = u.b.key 2) fun i hi => by
         rcases List.mem_cons.mp hi with e | e

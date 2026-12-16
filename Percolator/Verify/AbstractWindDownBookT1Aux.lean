@@ -12,7 +12,7 @@ Lifts single-slot in-memory book contracts (`DmpBookStep`) on a `DMPCtx` bundle 
 namespace Percolator.Verify.AbstractWindDownBookT1Aux
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum Percolator TypedChainComposition TypedChainSums TypedTradeWire1
-  AgaveAuto TxCommitFrame TypedMarketSumsTransport AbstractWindDownBookBase AbstractWindDownBookTransport
+  AgaveAuto TxCommitFrame AbstractMarketSumsTransport AbstractWindDownBookBase AbstractWindDownBookTransport
   AbstractWindDownBookTransport2 AbstractWindDownBookTransport3 AbstractWindDownBookKernels1 Percolator.Core.Kernels
 open TypedChainSums.Transport (key_ne_dex)
 
@@ -181,7 +181,7 @@ theorem dmp_marketBookInv {w : TypedWorld} {c : AccountDb} {metas : List TxAccMe
   obtain ⟨hPostHdr, hPostLegs⟩ := rp.readArray portfolioLayout hFitP
   have hPreLegs : ∀ j < 8, legOf u.oP j = Leg.read u.b.sPre (legPtrAt (u.b.dataPtr 2) (UInt64.ofNat j)) :=
     fun j hj => (congrArg (fun x => legOf x j) oldP.symm).trans (hPreLegs0 j hj)
-  have fr := TypedMarketSumsTransport.avoid_frame u.b.hB frame
+  have fr := AbstractMarketSumsTransport.avoid_frame u.b.hB frame
     (SlotsAvoid.of_dirtyDataSlots (b := u.b) (slots := [0, 1, 2])
       (dirty := fun k => k = u.b.key 0 ∨ k = u.b.key 1 ∨ k = u.b.key 2) fun i hi => by
         rcases List.mem_cons.mp hi with e | e

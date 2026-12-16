@@ -7,8 +7,8 @@ namespace Percolator.Verify.TypedPoolBucketT2
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum LeanSVM.Verify.MathSpecs LeanSVM.Math Percolator
 open TypedChainComposition TypedChainSums TypedTradeWire1 TypedTradeWire2 TypedLiqPhases TypedKernelInvPfl
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs AbstractLiqMode1Base TypedLiqId TypedLiqEnv4
-open LeanSVM.Verify.SplTokenSpecs LeanSVM.Verify.AgaveAuto TypedMarketSumsTransport TypedMarketSumsT1
-open TypedMarketSumsT2 TypedChainSums.Transport
+open LeanSVM.Verify.SplTokenSpecs LeanSVM.Verify.AgaveAuto AbstractMarketSumsTransport AbstractMarketSumsT1
+open AbstractMarketSumsT2 TypedChainSums.Transport
 open TypedGenesisNonFlatBacking TypedPoolBucketBase TypedPoolBucketKernels TypedPoolBucketT1
 open TypedPoolBucketT2Fee
 

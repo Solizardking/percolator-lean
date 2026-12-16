@@ -11,7 +11,7 @@ All 8 simple lifecycle handlers (`initDex`, `createMarket`, `updateOracle`, `ini
 namespace Percolator.Verify.TypedPoolBucketSimple
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum Percolator TypedChainComposition TypedChainSums
-open TypedMarketSumsTransport Classical TypedSimpleSpecs TypedVaultSpecs AgaveAuto TxCommitFrame TypedSimpleWire
+open AbstractMarketSumsTransport Classical TypedSimpleSpecs TypedVaultSpecs AgaveAuto TxCommitFrame TypedSimpleWire
 open TypedGenesisNonFlatBacking TypedPoolBucketBase TypedPoolBucketTransport TypedPoolBucketVault
 open TypedChainSums.Transport (key_ne_dex)
 
@@ -52,7 +52,7 @@ theorem simple_preserves_poolBucketSum {kind : UInt8} {o : LiveOp}
       have eqPost := (TypedSimpleWire.oracleRules b hv run).2.2.2.2.2.2.2.2.2.2
       apply pbOne_market b.tx 0 (b.allNonDup 0) wr ha sz inv h mem
       intro a' ha'
-      have frame := mem.weaken (TypedMarketSumsTransport.span_dirty b.tx 0 (b.allNonDup 0) ha sz)
+      have frame := mem.weaken (AbstractMarketSumsTransport.span_dirty b.tx 0 (b.allNonDup 0) ha sz)
       obtain ⟨a2, ha2, _, _, _, read⟩ := Market.readBytes_commitTx b.tx rfl frame
         (b.allNonDup 0) ha (sz ▸ Nat.le_refl _) wr
       cases Option.some.inj (ha2.symm.trans ha')
@@ -154,7 +154,7 @@ theorem simple_preserves_poolBucketSum {kind : UInt8} {o : LiveOp}
       have retired : byteArrayReadU32 a.data 0 = MAGIC_CLOSED := by
         rw [read 0 h4, show (UInt64.ofNat 0 : UInt64) = 0 from rfl, u64_add_0]
         exact hm
-      apply pbOne_pres inv h (TypedMarketSumsTransport.avoid_frame bounds (mem.trans_union lam)
+      apply pbOne_pres inv h (AbstractMarketSumsTransport.avoid_frame bounds (mem.trans_union lam)
         ((SlotsAvoid.of_dirtyDataSlots (b := b.tx) (dirty := (· = b.accKey)) (slots := [0]) fun i hi =>
           congrArg b.tx.key (Fin.ext (List.mem_singleton.mp hi))).union
             ((lamports_avoid b.tx nj).union (lamports_avoid b.tx ni))))
@@ -186,10 +186,10 @@ theorem simple_preserves_poolBucketSum {kind : UInt8} {o : LiveOp}
       have nd := b.allNonDup idx
       have ne := key_ne_dex b.tx 0 inv ho (sz ▸ by decide)
     all_goals
-      apply pbOne_pres inv h (TypedMarketSumsTransport.avoid_frame bounds mem
+      apply pbOne_pres inv h (AbstractMarketSumsTransport.avoid_frame bounds mem
         ((SlotsAvoid.of_dirtyDataSlots (b := b.tx) (dirty := (· = b.pflKey))
           (slots := [idx.val]) fun i hi => congrArg b.tx.key (Fin.ext (List.mem_singleton.mp hi))).mono
-            (TypedMarketSumsTransport.span_dirty b.tx _ nd ho sz))) ne
+            (AbstractMarketSumsTransport.span_dirty b.tx _ nd ho sz))) ne
       exact (pbSized ho ha sz (by assumption) (by decide)).1
 
 #print axioms simple_preserves_poolBucketSum

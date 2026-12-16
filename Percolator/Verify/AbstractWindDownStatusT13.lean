@@ -14,7 +14,7 @@ the `TxCert` / `handleTrade_core_spec` frames.
 
 namespace Percolator.Verify.AbstractWindDownStatusT13
 
-open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedChainSums TypedMarketSumsTransport AgaveAuto
+open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedChainSums AbstractMarketSumsTransport AgaveAuto
   TxCommitFrame TypedTradeWire1 TypedTradeWire3 TypedCoreInsBufLink TypedCoreLiveOpsDischarge Core.Kernels
   Core.Kernels.Specs AbstractWindDownStatusBase
 
@@ -40,7 +40,7 @@ private theorem dmp_validStatus (u : DMPCtx c metas signers ix w.progId)
   have oldM := dmp_acct_eq u.b u.hM
   have oldP := dmp_acct_eq u.b u.hP
   have mp := m.readStruct (svm_codec Market) (by simpa only [oldM, u.szM] using Nat.le_refl _)
-  have fr := TypedMarketSumsTransport.avoid_frame u.b.hB frame
+  have fr := AbstractMarketSumsTransport.avoid_frame u.b.hB frame
     (SlotsAvoid.of_dirtyDataSlots (b := u.b) (slots := [0, 1, 2])
       (dirty := fun k => k = u.b.key 0 ∨ k = u.b.key 1 ∨ k = u.b.key 2) fun i hi => by
         rcases List.mem_cons.mp hi with e | e
@@ -237,7 +237,7 @@ theorem trade_preserves_validStatus (w : TypedWorld)
   have mem : MemStackOr b.sPre sPost (b.inDirtyDataSlots [0, 1, 2, 4]) :=
     (body.frame.to_memStackOr (Nat.le_refl _)).weaken (dataSlots_wall dex mkt left right)
   have hm := dmp_mkt_mem (b.sPreCpi_mem hCpi) (b.dataPtr 1)
-  have fr := TypedMarketSumsTransport.avoid_frame b.hB mem (SlotsAvoid.of_dirtyDataSlots (b := b)
+  have fr := AbstractMarketSumsTransport.avoid_frame b.hB mem (SlotsAvoid.of_dirtyDataSlots (b := b)
     (slots := [0, 1, 2, 4])
     (dirty := fun k => k = b.key ⟨0, by omega⟩ ∨ k = b.key ⟨1, by omega⟩ ∨
       k = b.key ⟨2, by omega⟩ ∨ k = b.key ⟨4, by omega⟩)

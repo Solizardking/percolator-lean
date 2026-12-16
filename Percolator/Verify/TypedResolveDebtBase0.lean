@@ -1,12 +1,12 @@
 import Percolator.Verify.TypedResolveFrontedDebt
 import Percolator.Verify.TypedGenesisReachable
-import Percolator.Verify.TypedMarketSumsTransport
+import Percolator.Verify.AbstractMarketSumsTransport
 import LeanSVM.Verify.Hygiene
 /-! Split helper for `TypedResolveDebtBase` (Issue #158). -/
 namespace Percolator.Verify.TypedResolveDebtBase0
 open LeanSVM LeanSVM.Verify Percolator Percolator.TypedAccounts
 open TypedChainComposition TypedPnlSolvent TypedResolveFrontedDebt
-open TypedMarketSumsTransport Classical
+open AbstractMarketSumsTransport Classical
 /-- Closed-form compiled saturating loss for leg `l` against market `m`. -/
 def legLossNat (m : Market) (l : Leg) : Nat :=
   if l.side = SIDE_FLAT ∨ l.rawBasis = 0 ∨

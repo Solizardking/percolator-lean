@@ -1,6 +1,6 @@
 import Percolator.Verify.TypedResolveDebtRawDelta
 import Percolator.Verify.TypedResolveDebtDmp
-import Percolator.Verify.TypedMarketSumsT2
+import Percolator.Verify.AbstractMarketSumsT2
 import LeanSVM.Verify.Hygiene
 /-! Split helper for `TypedResolveDebtT2A` (Issue #158). -/
 namespace Percolator.Verify.TypedResolveDebtT2A0
@@ -8,7 +8,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Math Percolator
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open TypedChainComposition TypedPnlSolvent TypedResolveFrontedDebt
 open TypedTradeWire1 TypedTradeWire2 TypedLiqPhases TypedLiqId
-open TypedKernelInvPfl TypedMarketSumsT2 AbstractOiLeRawBase
+open TypedKernelInvPfl AbstractMarketSumsT2 AbstractOiLeRawBase
 open TypedResolveDebtBase TypedResolveDebtKernelsA TypedResolveDebtLegOps
 open TypedResolveDebtLegKernels TypedResolveDebtDmp
 open TypedResolveDebtRawDeltaA TypedResolveDebtRawDelta

@@ -10,7 +10,7 @@ lifecycle handlers into `simple_preserves_marketBookInv`.
 namespace Percolator.Verify.AbstractWindDownBookClose
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum Percolator TypedChainComposition TypedChainSums
-  TypedMarketSumsTransport Classical TypedSimpleSpecs TypedVaultSpecs AgaveAuto TxCommitFrame TypedSimpleWire
+  AbstractMarketSumsTransport Classical TypedSimpleSpecs TypedVaultSpecs AgaveAuto TxCommitFrame TypedSimpleWire
   AbstractWindDownBookBase AbstractWindDownBookTransport AbstractWindDownBookTransport2 AbstractWindDownBookTransport3
   AbstractWindDownBookVault AbstractWindDownBookSimple1 AbstractWindDownBookCloseAux AbstractWindDownBookSimple
 open TypedChainSums.Transport (key_ne_dex)
@@ -116,7 +116,7 @@ theorem closeAccount_preserves_marketBookInv {t : SvmState} (inv : w.Inv c) (h :
   have retired : byteArrayReadU32 a.data 0 = MAGIC_CLOSED := by
     rw [read 0 h4, show (UInt64.ofNat 0 : UInt64) = 0 from rfl, u64_add_0]
     exact hm
-  have fr := TypedMarketSumsTransport.avoid_frame bounds (mem.trans_union lam)
+  have fr := AbstractMarketSumsTransport.avoid_frame bounds (mem.trans_union lam)
     ((SlotsAvoid.of_dirtyDataSlots (b := b.tx) (dirty := (· = b.accKey)) (slots := [0]) fun i hi =>
       congrArg b.tx.key (Fin.ext (List.mem_singleton.mp hi))).union
         ((lamports_avoid b.tx nj).union (lamports_avoid b.tx ni)))
@@ -235,12 +235,12 @@ theorem simple_preserves_marketBookInv {o : LiveOp}
     have avoidD : SlotsAvoid c metas signers D (inSpan b.dexData Dex.size) :=
       (SlotsAvoid.of_dirtyDataSlots (b := b.tx) (slots := [0]) fun i hi =>
         Or.inl (congrArg b.tx.key (Fin.ext (List.mem_singleton.mp hi)))).mono
-          (TypedMarketSumsTransport.span_dirty b.tx 0 (nd 0) hd sd)
+          (AbstractMarketSumsTransport.span_dirty b.tx 0 (nd 0) hd sd)
     have avoidV : SlotsAvoid c metas signers D (inSpan (AccountView.ownerPtr (b.tx.slotPtr 3)) 213) :=
       (SlotsAvoid.of_dirtySlots (b := b.tx) (slots := [3]) fun i hi =>
         Or.inr (congrArg b.tx.key (Fin.ext (List.mem_singleton.mp hi)))).mono fun _ hit =>
           ⟨3, by decide, nd 3, slot_contains_span inside hit⟩
-    have fr := TypedMarketSumsTransport.avoid_frame bounds (mem.trans tail)
+    have fr := AbstractMarketSumsTransport.avoid_frame bounds (mem.trans tail)
       (((lamports_avoid b.tx (nd 1)).union avoidV).union avoidD)
     obtain ⟨d, _, hd', live, _⟩ := id inv
     have neD : w.dexKey ≠ b.dexKey := fun eq => by

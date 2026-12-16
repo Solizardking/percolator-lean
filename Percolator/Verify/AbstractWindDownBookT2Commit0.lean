@@ -11,7 +11,7 @@ namespace Percolator.Verify.AbstractWindDownBookT2Commit0
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum Percolator TypedChainComposition TypedChainSums TypedTradeWire1
   TypedTradeWire2 Percolator.Core.Kernels Percolator.Core.Kernels.Specs LeanSVM.Verify.AgaveAuto
-  TypedMarketSumsTransport TypedChainSums.Transport AbstractWindDownBookBase AbstractWindDownBookTransport
+  AbstractMarketSumsTransport TypedChainSums.Transport AbstractWindDownBookBase AbstractWindDownBookTransport
   AbstractWindDownBookTransport2 AbstractWindDownBookT1Aux AbstractWindDownBookT2Fee
 
 theorem liq_dex_ne_data {w : TypedWorld} {c : Chain} {metas : List TxAccMeta}
@@ -20,7 +20,7 @@ theorem liq_dex_ne_data {w : TypedWorld} {c : Chain} {metas : List TxAccMeta}
     (P : DMPCtx c metas signers ix w.progId) (inv : w.Inv c) (fee : BookFeeAccounting b hCpi u ds)
     (tail : MemStackOr u t (DirtyData b ([0, 1, 2] ++ ex))) (ex7 : ∀ j ∈ ex, j = 7)
     (extraNe : ∀ j (hj : j < metas.length), j ∈ ex → (metas[j]'hj).key ≠ w.dexKey)
-    (frame : TypedMarketSumsTransport.CreditFrame c (commitTx c metas signers t)
+    (frame : AbstractMarketSumsTransport.CreditFrame c (commitTx c metas signers t)
       (fun k => ∃ j, ∃ hj : j < metas.length, j ∈ [0, 1, 2] ++ ex ++ ds ∧ (metas[j]'hj).key = k))
     (ne : w.dexKey ≠ b.key 0) :
     ((commitTx c metas signers t).acctOrEmpty w.dexKey).data = (c.acctOrEmpty w.dexKey).data := by

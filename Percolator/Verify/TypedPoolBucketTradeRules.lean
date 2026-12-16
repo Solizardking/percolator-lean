@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedPoolBucketT1
-import Percolator.Verify.TypedMarketSumsT3
+import Percolator.Verify.AbstractMarketSumsT3
 
 /-! Helper step rules and `pb_close` tactic for `DualBucketDelta` in `tradeCore` (Issue #136). -/
 
@@ -8,7 +8,7 @@ namespace Percolator.Verify.TypedPoolBucketTradeRules
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum Percolator TypedChainComposition TypedChainSums
 open LeanSVM.Verify.MathSpecs LeanSVM.Verify.AgaveAuto LeanSVM.Verify.TxCommitAuto TypedTradeWire3
 open TxCommitFrame Classical
-open TypedMarketSumsTransport TypedMarketSumsT1 Percolator.Core.Kernels.Specs
+open AbstractMarketSumsTransport AbstractMarketSumsT1 Percolator.Core.Kernels.Specs
 open Percolator.Core.Kernels hiding getClockSlot
 open Percolator.Core.TradeAndLiqOps
 open TypedGenesisNonFlatBacking TypedPoolBucketBase TypedPoolBucketKernels
@@ -48,9 +48,8 @@ theorem _root_.Percolator.Verify.TypedTradeWire3.QuadFrame.pfb' {Q : PBQuad} (qf
   | false => qf.pfS
 
 variable {Q : PBQuad} {b : Bool}
-
-theorem rule_of {W : Ptr → Prop} {k : Nat} (f : AccountFrameAuto.StepFrame W k s s') :
-    SymExec.SymFrame W s s' ∧ StackStep s s' k := AccountFrameAuto.StepFrame.iff_symFrame.mp f
+export AbstractMarketSumsT3Rules (rule_of step_clock pfl_wall findLeg_rule)
+export TypedCoreLiveOpsDischarge.FinancialTrade (oracle_rule oracle_ite postAdl_rule marginReq_rule sideCap_rule)
 
 theorem bd_stack (pf : PFrame d m p) (hHi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
     (f : SymExec.SymFrame (fun _ => False) s s') : DualBucketDelta s s' d m :=
@@ -65,26 +64,6 @@ theorem bd_pfl (pf : PFrame d m p) (hHi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat
 
 theorem Bd.of_pair {k : Nat} {d m : Ptr} (h : StackStep s s' k ∧ DualBucketDelta s s' d m) :
     StackStep s s' k ∧ Bd s s' d m := ⟨h.1, h.2, h.1.2⟩
-
-theorem step_clock {α : Type} {k : UInt64 → SolanaM α} {r : α}
-    (room : StackRoom s 41) (h : (Percolator.Core.Kernels.getClockSlot >>= k) s = .ok r s') :
-    ∃ mid, mid.cpiHandler = s.cpiHandler ∧ mid.callerProgramId = s.callerProgramId ∧
-      SymExec.SymFrame (fun _ => False) s mid ∧ StackStep s mid 40 ∧ k s.slot mid = .ok r s' := by
-  obtain ⟨slot, mid, clock, rest⟩ := (bind_ok_iff ..).mp h
-  obtain ⟨rfl, stack, mem, slotEq⟩ := getClockSlot_stepB room clock
-  have run := (kernelClock_iff ..).mp clock
-  exact ⟨mid, SvmMetaPres.getClockSlot.cpiHandler run, SvmMetaPres.getClockSlot.callerProgramId run,
-    ⟨mem, stack.2, slotEq⟩, stack, rest⟩
-
-theorem oracle_rule {β : Type} {mk cur : UInt64} {f : Unit → SolanaM β} {r : β}
-    (h : (checkOracleFresh mk cur >>= f) s = .ok r s') : f () s = .ok r s' :=
-  have ⟨_, _, h⟩ := SvmPeel.bind_pureM_ok (hm := ⟨checkOracleFresh_pure _ _⟩) h
-  h
-
-theorem oracle_ite {β : Type} {c : Prop} [Decidable c] {mk cur : UInt64} {k : Unit → SolanaM β} {r : β}
-    (h : (if c then checkOracleFresh mk cur >>= k else k ()) s = .ok r s') : k () s = .ok r s' := by
-  split at h
-  all_goals first | exact oracle_rule h | exact h
 
 theorem alloc_rule {key : Ptr} {mid i : UInt64} (qf : Q.QF)
     (hHi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat) (h : findOrAllocLegSlot (Q.p b) key mid s = .ok i s') :
@@ -127,10 +106,6 @@ theorem premium_rule {qty px mark oi : UInt64} (qf : Q.QF)
          have hd : Dex.read s' Q.d = Dex.read s Q.d := by svm_struct_update
          rw [DualBucketDelta, BucketDelta, BucketDelta, hd, show Market.read s' Q.m = _ from by svm_struct_update]
          simp only [mktPool, and_self])
-
-theorem pfl_wall (pf : PFrame d m p) : ∀ x, inSpan p PflOff.size x →
-    ¬ inSpan d Dex.size x ∧ ¬ inSpan m Market.size x := fun _ hx =>
-  ⟨fun h => not_inSpan_of_spansDisjoint pf.dp hx h, fun h => not_inSpan_of_spansDisjoint pf.mp hx h⟩
 
 theorem sf_bd (pf : PFrame d m p) (hHi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat) {W : Ptr → Prop} {k : Nat}
     (hW : ∀ x, W x → ¬ inSpan d Dex.size x ∧ ¬ inSpan m Market.size x)
@@ -175,39 +150,12 @@ theorem fee_rule {c : UInt64} (qf : Q.QF)
     show Market.read s' Q.m = _ from by svm_struct_update]
   simp only [dexPoolTotal, mktPool, and_self]
 
-theorem postAdl_rule {a oi raw r : UInt64} (hlo : 8 ≤ s.stackSp.toNat)
-    (hHi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat) (h : postAdlRawAddU64 a oi raw s = .ok r s') :
-    SymExec.SymFrame (fun _ => False) s s' ∧ StackStep s s' 8 := by
-  have room : StackRoom s 8 := ⟨hlo, hHi⟩
-  svm_symexec +split h using [postAdlRawAddU64]
-  all_goals first | exact rule_of (.of_eq hpost _ _) | exact rule_of (by svm_step_compose)
-
-theorem marginReq_rule {eff mark bps r : UInt64} (hlo : 16 ≤ s.stackSp.toNat)
-    (hHi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat) (h : computeMarginReq eff mark bps s = .ok r s') :
-    SymExec.SymFrame (fun _ => False) s s' ∧ StackStep s s' 16 := by
-  have room : StackRoom s 16 := ⟨hlo, hHi⟩
-  svm_symexec +split h using [computeMarginReq]
-  all_goals first | exact rule_of (.of_eq hpost _ _) | exact rule_of (by svm_step_compose)
-
-theorem sideCap_rule {oi rM rL a r : UInt64} (hlo : 16 ≤ s.stackSp.toNat)
-    (hHi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat) (h : sideCapAndRedU64 oi rM rL a s = .ok r s') :
-    SymExec.SymFrame (fun _ => False) s s' ∧ StackStep s s' 16 := by
-  have room : StackRoom s 16 := ⟨hlo, hHi⟩
-  svm_symexec +split h using [sideCapAndRedU64, proportionalRawRedU64]
-  all_goals first | exact rule_of (.of_eq hpost _ _) | exact rule_of (by svm_step_compose)
-
 theorem requireIm_rule {fc cur : Ptr} (qf : Q.QF) (hlo : 320 ≤ s.stackSp.toNat)
     (hHi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat) (h : requirePortfolioIm (Q.p b) fc cur s = .ok () s') :
     SymExec.SymFrame (fun _ => False) s s' ∧ StackStep s s' 320 :=
   have ⟨hFresh, _⟩ := TypedTradeAndLiqSpecs.requirePortfolioIm_header h
   have ⟨st, _⟩ := checkAllLegsFreshLoop_stepB (qf.pfb' b) fc cur 0 true ⟨hlo, hHi⟩ hFresh
   ⟨⟨st.2.1, st.1.2, st.2.2⟩, st.1⟩
-
-theorem findLeg_rule {β : Type} {mid : UInt64} {f : UInt64 → SolanaM β} {r : β}
-    (h : (findLegLoop p mid 0 >>= f) s = .ok r s') : ∃ v, f v s = .ok r s' :=
-  have ⟨v, _, h1, h2⟩ := (bind_ok_iff _ _ _ _ _).mp h
-  have ⟨e, _⟩ := findLegLoop_spec _ _ _ _ _ _ h1
-  ⟨v, e ▸ h2⟩
 
 theorem credit_rule {i cur raw : UInt64} {side : UInt8} (qf : Q.QF) (hi : i.toNat < 8)
     (lo : 40 ≤ s.stackSp.toNat) (hHi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)

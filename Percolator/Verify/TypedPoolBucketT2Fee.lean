@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedPoolBucketT1
-import Percolator.Verify.TypedMarketSumsT2
+import Percolator.Verify.AbstractMarketSumsT2
 
 /-! Fee-stage accounting for Op 12 (`liquidate`) `PoolBucketSum` preservation (Issue #136). -/
 
@@ -8,8 +8,8 @@ namespace Percolator.Verify.TypedPoolBucketT2Fee
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum LeanSVM.Verify.MathSpecs LeanSVM.Math Percolator
 open TypedChainComposition TypedChainSums TypedTradeWire1 TypedTradeWire2 TypedLiqPhases TypedKernelInvPfl
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs AbstractLiqMode1Base TypedLiqId TypedLiqEnv4
-open LeanSVM.Verify.SplTokenSpecs LeanSVM.Verify.AgaveAuto TypedMarketSumsTransport TypedMarketSumsT1
-open TypedMarketSumsT2 TypedChainSums.Transport
+open LeanSVM.Verify.SplTokenSpecs LeanSVM.Verify.AgaveAuto AbstractMarketSumsTransport AbstractMarketSumsT1
+open AbstractMarketSumsT2 TypedChainSums.Transport
 open TypedGenesisNonFlatBacking TypedPoolBucketBase TypedPoolBucketKernels TypedPoolBucketT1
 
 theorem pb_token_credit_frame {kind : UInt8} {w : TypedWorld} {c : Chain} {metas : List TxAccMeta}
@@ -235,7 +235,7 @@ theorem pb_commit_frames {kind : UInt8} {w : TypedWorld} {c : Chain} {metas : Li
     (tail : MemStackOr u t (DirtyData b ([0, 1, 2] ++ ex))) (_ex7 : ∀ j ∈ ex, j = 7) :
     (∀ j (hj : j < metas.length), NdSlot c metas signers j hj → j < 3 ∨ j = 7 →
       AccMemUnchanged b.sPre t (b.slotPtr j) 88) ∧
-    TypedMarketSumsTransport.CreditFrame c (commitTx c metas signers t)
+    AbstractMarketSumsTransport.CreditFrame c (commitTx c metas signers t)
       (fun k => ∃ j, ∃ hj : j < metas.length, j ∈ [0, 1, 2] ++ ex ++ ds ∧ (metas[j]'hj).key = k) := by
   constructor
   · intro j hj ndj small

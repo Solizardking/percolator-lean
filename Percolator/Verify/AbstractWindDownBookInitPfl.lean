@@ -12,7 +12,7 @@ Handles `initPortfolio`, `createMarket`, and `closeAccount`, then combines with
 namespace Percolator.Verify.AbstractWindDownBookInitPfl
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum Percolator TypedChainComposition TypedChainSums
-  TypedMarketSumsTransport Classical TypedSimpleSpecs AgaveAuto AbstractWindDownBookBase AbstractWindDownBookTransport
+  AbstractMarketSumsTransport Classical TypedSimpleSpecs AgaveAuto AbstractWindDownBookBase AbstractWindDownBookTransport
   AbstractWindDownBookSimple1 TypedChainSums.Transport
 
 variable {w : TypedWorld} {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey}
@@ -29,8 +29,8 @@ theorem initPortfolio_preserves_marketBookInv (inv : w.Inv c) (h : MarketBookInv
       (dexOf (c.acctOrEmpty w.dexKey)).nextMarketId := by
   obtain ⟨b, _, ⟨a', ha', hOwn', hSz', hdr, hZero⟩, _⟩ := (initPortfolio_effect bounds run).1
   obtain ⟨old, ho, hSz, hMag0, mem⟩ := (initPortfolio_effect bounds run).2 b
-  have fr := TypedMarketSumsTransport.avoid_frame bounds
-    (mem.weaken (TypedMarketSumsTransport.span_dirty b.tx 1 (b.allNonDup 1) ho hSz))
+  have fr := AbstractMarketSumsTransport.avoid_frame bounds
+    (mem.weaken (AbstractMarketSumsTransport.span_dirty b.tx 1 (b.allNonDup 1) ho hSz))
     (SlotsAvoid.of_dirtyDataSlots (b := b.tx) (slots := [1]) (dirty := (· = b.pflKey)) fun i hi =>
       congrArg b.tx.key (Fin.ext (List.mem_singleton.mp hi)))
   have hDex := dex_unchanged_of_framed inv fr (key_ne_dex b.tx 1 inv ho (hSz ▸ by decide))

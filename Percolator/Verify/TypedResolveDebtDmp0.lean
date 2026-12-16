@@ -8,7 +8,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.Typed
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open TypedChainComposition TypedPnlSolvent TypedResolveFrontedDebt TypedResolveDebtBase
 open TypedResolveDebtKernelsA TypedResolveDebtKernels TypedResolveDebtLegOps
-open TypedResolveDebtLegKernels TypedResolveDebtSimpleA TypedTradeWire1 TypedMarketSumsT1
+open TypedResolveDebtLegKernels TypedResolveDebtSimpleA TypedTradeWire1 AbstractMarketSumsT1
 open AbstractOiLeRawBase AbstractOiLeRawKernels AgaveAuto TxCommitFrame Classical
 /-- Lift `settleAndRefreshLeg_debt_step` onto `svmPflLegs mk s p ++ ext`. -/
 theorem settle_svmPflLegs_step {d m p : Ptr} {idx slot ret : UInt64} {ab : Bool}

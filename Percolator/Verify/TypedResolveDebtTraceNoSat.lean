@@ -17,7 +17,7 @@ open Percolator.Verify.TypedResolveDebtBase Percolator.Verify.TypedResolveDebtSt
 open Percolator.Verify.TypedResolveDebtT2C Percolator.Verify.TypedResolveDebtT2Fee
 open Percolator.Verify.TypedResolveDebtT2F Percolator.Verify.TypedResolveDebtT4A
 open Percolator.Verify.TypedTradeWire1 Percolator.Verify.TypedTradeWire2
-open Percolator.Verify.TypedTradeWire3 Percolator.Verify.TypedMarketSumsT3
+open Percolator.Verify.TypedTradeWire3 Percolator.Verify.AbstractMarketSumsT3
 open Percolator.Verify.AbstractLiqMode1Base Percolator.Verify.TypedLiqEnv4 LeanSVM.Verify.FrameAuto
   LeanSVM.Verify.SymExec
 

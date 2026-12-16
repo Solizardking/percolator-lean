@@ -10,7 +10,7 @@ Handles `initPortfolio`, `createMarket`, and `closeAccount`, then combines with
 namespace Percolator.Verify.AbstractWindDownBookSimple
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum Percolator TypedChainComposition TypedChainSums
-  TypedMarketSumsTransport Classical TypedSimpleSpecs AgaveAuto TxCommitFrame AbstractWindDownBookBase
+  AbstractMarketSumsTransport Classical TypedSimpleSpecs AgaveAuto TxCommitFrame AbstractWindDownBookBase
   AbstractWindDownBookTransport AbstractWindDownBookSimple1 AbstractWindDownBookCreate TypedChainSums.Transport
 
 export AbstractWindDownBookInitPfl (initPortfolio_preserves_marketBookInv)
@@ -31,7 +31,7 @@ theorem createMarket_preserves_marketBookInv (inv : w.Inv c) (h : MarketBookInv 
   rw [hEqM] at hMktDex hMktMid hMktSt hRL0 hRS0 hAL0 hPP0 hRP0
   cases Option.some.inj (hd'.symm.trans hd)
   have frame := mem.weaken (dirty01_slots b.tx (i := 0) (j := 1) (b.allNonDup 0) (b.allNonDup 1) hd hm dl.2.1 sm)
-  have fr := TypedMarketSumsTransport.avoid_frame bounds frame
+  have fr := AbstractMarketSumsTransport.avoid_frame bounds frame
     (SlotsAvoid.of_dirtyDataSlots (b := b.tx) (slots := [0, 1])
       (dirty := fun k => k = b.dexKey ∨ k = b.mktKey) fun i hi => by
         rcases List.mem_cons.mp hi with e | e

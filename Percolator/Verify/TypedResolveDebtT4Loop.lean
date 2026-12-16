@@ -1,14 +1,14 @@
 import Percolator.Verify.TypedResolveDebtT4Loop0
 import Percolator.Verify.TypedResolveDebtT3
-import Percolator.Verify.TypedMarketSumsT4
+import Percolator.Verify.AbstractMarketSumsT4
 /-! Main module `TypedResolveDebtT4Loop` (Issue #158). -/
 namespace Percolator.Verify.TypedResolveDebtT4Loop
 open LeanSVM LeanSVM.Input LeanSVM.Math LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open LeanSVM.Verify.TxCommitAuto LeanSVM.Verify.FrameAuto LeanSVM.Verify.AgaveAuto Percolator
 open Percolator.Core.Kernels hiding getClockSlot
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps Percolator.Verify.TypedChainComposition
-open TypedTradeWire3 TypedMarketSumsT1 TypedMarketSumsT3 TypedMarketSumsT4 TypedChainSums
-open TypedMarketSumsTransport TxCommitFrame Classical TypedPoolBucketTradeRules AbstractOiLeRawBase
+open TypedTradeWire3 AbstractMarketSumsT1 AbstractMarketSumsT3 AbstractMarketSumsT4 TypedChainSums
+open AbstractMarketSumsTransport TxCommitFrame Classical TypedPoolBucketTradeRules AbstractOiLeRawBase
 open AbstractOiLeRawKernels TypedResolveFrontedDebt TypedPnlSolvent TypedResolveDebtBase
 open TypedResolveDebtKernelsA TypedResolveDebtKernels TypedResolveDebtLegOps TypedResolveDebtLegKernels
 open TypedResolveDebtDmp TypedResolveDebtT1A TypedResolveDebtT2E TypedResolveDebtTradeRules

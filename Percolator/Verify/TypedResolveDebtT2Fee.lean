@@ -14,7 +14,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Math Percolator
 open TypedChainComposition TypedChainSums TypedTradeWire1 TypedTradeWire2 TypedLiqPhases
 open TypedKernelInvPfl Percolator.Core.Kernels Percolator.Core.Kernels.Specs AbstractLiqMode1Base
 open TypedLiqId TypedLiqEnv4 LeanSVM.Verify.SplTokenSpecs LeanSVM.Verify.AgaveAuto
-open TypedMarketSumsTransport TypedMarketSumsT1 TypedMarketSumsT2
+open AbstractMarketSumsTransport AbstractMarketSumsT1 AbstractMarketSumsT2
 open TypedResolveDebtBase TypedResolveDebtKernelsA TypedResolveDebtT1A TypedResolveDebtT2FeeA
 
 /-- Fee stage preserves `Market`, all 8 victim leg pos/`entryK` fields, and gives `DebtFeeAccounting`. -/

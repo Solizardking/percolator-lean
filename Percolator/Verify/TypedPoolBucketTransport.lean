@@ -7,7 +7,7 @@ import Percolator.Verify.TypedPoolBucketBase
 namespace Percolator.Verify.TypedPoolBucketTransport
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum Percolator TypedChainComposition TypedChainSums
-open TypedMarketSumsTransport Classical TypedSimpleSpecs TypedVaultSpecs AgaveAuto TxCommitFrame TypedSimpleWire
+open AbstractMarketSumsTransport Classical TypedSimpleSpecs TypedVaultSpecs AgaveAuto TxCommitFrame TypedSimpleWire
 open TypedGenesisNonFlatBacking TypedPoolBucketBase
 open TypedChainSums.Transport (key_ne_dex)
 
@@ -194,7 +194,7 @@ theorem pbTwo_update {kind : UInt8} {n : Nat} (b : TxSlotBundle c metas signers 
       dexPoolTotal kind (dexOf (c.acctOrEmpty w.dexKey)) +
         (if IsMktAcct w.progId a ∧ (mktOf a).dex = w.dexKey then poolCredit kind a else 0)) :
     PoolBucketSum kind w.progId (commitTx c metas signers sPost) w.dexKey := by
-  have fr := TypedMarketSumsTransport.avoid_frame b.hB (mem.weaken fun x hx => hx.elim
+  have fr := AbstractMarketSumsTransport.avoid_frame b.hB (mem.weaken fun x hx => hx.elim
     (in_slot_dirty ni (by simp : i.val ∈ [i.val, j.val]) hd dl.2.1)
     (in_slot_dirty nj (by simp : j.val ∈ [i.val, j.val]) hm sm))
     (SlotsAvoid.of_dirtyDataSlots (b := b) (slots := [i.val, j.val])
@@ -247,11 +247,11 @@ theorem pbOne_market {kind : UInt8} {n : Nat} (b : TxSlotBundle c metas signers 
       ((mktOf a).magic, (mktOf a).dex, mktPool kind (mktOf a)) =
         ((mktOf m).magic, (mktOf m).dex, mktPool kind (mktOf m))) :
     PoolBucketSum kind w.progId (commitTx c metas signers sPost) w.dexKey := by
-  have dirty := mem.weaken (TypedMarketSumsTransport.span_dirty b i nd hm sm)
+  have dirty := mem.weaken (AbstractMarketSumsTransport.span_dirty b i nd hm sm)
   have rb := (readback_of_header (b := b) ⟨nd, wr⟩ (b.hdr_unchanged_of_inDirtyDataSlots dirty nd)).1
   have old : b.acct i = m := AgaveAuto.acctOrEmpty_eq_of_lookup hm
   have f := fields _ rb.lookup
-  apply pbOne_pres inv h (TypedMarketSumsTransport.avoid_frame b.hB dirty (SlotsAvoid.of_dirtyDataSlots (b := b)
+  apply pbOne_pres inv h (AbstractMarketSumsTransport.avoid_frame b.hB dirty (SlotsAvoid.of_dirtyDataSlots (b := b)
     (dirty := (· = b.key i)) (slots := [i.val]) fun _ hi => congrArg b.key (Fin.ext (List.mem_singleton.mp hi))))
     (key_ne_dex b i inv hm (sm ▸ by decide))
   exact (pbPair hm rb.lookup (by

@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedMarketSumsTrace
+import Percolator.Verify.AbstractMarketSumsTrace
 import Percolator.Verify.TypedCoreCpiDischarge
 import Percolator.Verify.AbstractVaultOpenTrailFinal
 
@@ -236,7 +236,7 @@ theorem market_vault_backing_from_genesis (w : TypedWorld)
     IsDexAcct w.progId d ∧ (dexOf d).vaultPda = w.vaultKey ∧
     vlt.isInitSplTokenV1 ∧ vlt.splMint = (dexOf d).quoteMint ∧
     vlt.splOwner = w.vaultKey ∧ vlt.splDelegateOpt = 0 := by
-  obtain ⟨inv, msums⟩ := TypedMarketSumsTrace.programAgaveTrace_marketSums_from_genesis w genesis step scope
+  obtain ⟨inv, msums⟩ := AbstractMarketSumsTrace.programAgaveTrace_marketSums_from_genesis w genesis step scope
   exact market_vault_backing_of_sums inv msums hd hm hvlt hMkt cashGe
 
 /-- When the other two DEX market buckets are bounded by this market's other two buckets

@@ -1,11 +1,11 @@
 import Percolator.Verify.TypedPoolBucketBase
-import Percolator.Verify.TypedMarketSumsT1
+import Percolator.Verify.AbstractMarketSumsT1
 
 /-! Per-bucket `BucketDelta` lemmas for Core settlement kernels (Issue #136). -/
 namespace Percolator.Verify.TypedPoolBucketKernels
 
 open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedChainSums
-open TypedTradeWire1 TypedMarketSumsTransport TypedMarketSumsT1
+open TypedTradeWire1 AbstractMarketSumsTransport AbstractMarketSumsT1
 open TypedGenesisNonFlatBacking TypedPoolBucketBase
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs LeanSVM.Verify.MathSpecs Classical
 

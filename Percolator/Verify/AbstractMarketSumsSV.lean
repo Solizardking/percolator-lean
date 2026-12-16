@@ -1,7 +1,7 @@
-import Percolator.Verify.TypedMarketSumsTransport
-namespace Percolator.Verify.TypedMarketSumsSV
+import Percolator.Verify.AbstractMarketSumsTransport
+namespace Percolator.Verify.AbstractMarketSumsSV
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum Percolator TypedChainComposition TypedChainSums
-open TypedMarketSumsTransport Classical TypedSimpleSpecs TypedVaultSpecs AgaveAuto TxCommitFrame TypedSimpleWire
+open AbstractMarketSumsTransport Classical TypedSimpleSpecs TypedVaultSpecs AgaveAuto TxCommitFrame TypedSimpleWire
 open TypedChainSums.Transport (key_ne_dex)
 open Core.SimpleOps Percolator.TypedAccounts PeelFrameAuto WireAuto.CpiBufAuto SymExec SvmPeel FrameAuto
 variable {w : TypedWorld} {c post : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey}
@@ -102,7 +102,6 @@ theorem simple_preserves_marketSums {o : LiveOp}
   · obtain ⟨t, run, commit⟩ := simple_default_run (by simpa [List.mem_cons, init] using scope) run
     rw [← commit]
     cases o
-    all_goals simp at scope
     all_goals try contradiction
     case updateOracle =>
       obtain ⟨b, a, ha, _⟩ := (oracle_effect bounds run).1
@@ -141,7 +140,6 @@ theorem simple_preserves_marketSums {o : LiveOp}
         rfl
       · rfl
     case resolveMarket =>
-      -- Dust increases both credits equally. Orphan transfers preserve their exact difference.
       obtain ⟨b, d, m, mid, hd, hm, dl, ml, link, pf, mem, rd, rm, tail⟩ :=
         (resolveMarket_effect bounds run).2
       have fr := (TypedTradeWire1.sweepResolvedDust_frame pf tail).weaken fun _ hx =>
@@ -221,7 +219,6 @@ theorem simple_preserves_marketSums {o : LiveOp}
       by_cases live : IsMktAcct w.progId (b.tx.acct 0) ∧ (mktOf (b.tx.acct 0)).dex = w.dexKey
       · simp only [close_zero_market b bounds run hold live.1, ite_self]
       · simp only [live, ite_false]
-
     case' initPortfolio =>
       obtain ⟨b, _, ⟨a, ha, _, _, hdr, _⟩, _⟩ := (initPortfolio_effect bounds run).1
       obtain ⟨old, ho, sz, _, mem⟩ := (initPortfolio_effect bounds run).2 b
@@ -242,7 +239,7 @@ theorem simple_preserves_marketSums {o : LiveOp}
           (slots := [idx.val]) fun i hi => congrArg b.tx.key (Fin.ext (List.mem_singleton.mp hi))).mono
             (span_dirty b.tx _ nd ho sz))) ne
       exact (sized ho ha sz (by assumption) (by decide)).1
-end Percolator.Verify.TypedMarketSumsSV
+end Percolator.Verify.AbstractMarketSumsSV
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedMarketSumsSV."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractMarketSumsSV."

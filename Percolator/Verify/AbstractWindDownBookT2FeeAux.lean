@@ -12,14 +12,14 @@ keeps all token slots in `ds ⊆ {3, 5}` non-live / unchanged as markets or port
 namespace Percolator.Verify.AbstractWindDownBookT2FeeAux
 
 open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedChainSums TypedTradeWire2 TypedLiqPhases
-  TypedKernelInvPfl Percolator.Core.Kernels Percolator.Core.Kernels.Specs TypedMarketSumsTransport
+  TypedKernelInvPfl Percolator.Core.Kernels Percolator.Core.Kernels.Specs AbstractMarketSumsTransport
   AbstractWindDownBookTransport
 
 abbrev BookKeyPres (p d : Pubkey) (db post : AccountDb) (k : Pubkey) : Prop :=
   MktBijAt p d db post k ∧ PflBijAt p d db post k
 
 theorem bookKey_of_framed {p d k : Pubkey} {db post : AccountDb} {D : Pubkey → Prop}
-    (fr : TypedMarketSumsTransport.CreditFrame db post D) (clean : ¬ D k) : BookKeyPres p d db post k :=
+    (fr : AbstractMarketSumsTransport.CreditFrame db post D) (clean : ¬ D k) : BookKeyPres p d db post k :=
   ⟨mktBij_of_framed fr clean, pflBij_of_framed fr clean⟩
 
 theorem bookKey_of_sized {p d k : Pubkey} {db post : AccountDb} {a b : ChainAcct} {sz : Nat}

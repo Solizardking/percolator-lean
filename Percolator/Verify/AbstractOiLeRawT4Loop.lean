@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractOiLeRawKernels
-import Percolator.Verify.TypedMarketSumsT4
+import Percolator.Verify.AbstractMarketSumsT4
 
 /-! Settlement loop `OiLeRawMkt` induction for Op 23 (`tradeWithMatcher`) (Issue #135). -/
 
@@ -10,8 +10,8 @@ open LeanSVM.Verify.TxCommitAuto LeanSVM.Verify.FrameAuto LeanSVM.Verify.AgaveAu
 open Percolator
 open Percolator.Core.Kernels hiding getClockSlot
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
-open Percolator.Verify.TypedChainComposition TypedTradeWire3 TypedMarketSumsT1 TypedMarketSumsT3
-open TypedMarketSumsT4 TypedChainSums TypedMarketSumsTransport TxCommitFrame Classical
+open Percolator.Verify.TypedChainComposition TypedTradeWire3 AbstractMarketSumsT1 AbstractMarketSumsT3
+open AbstractMarketSumsT4 TypedChainSums AbstractMarketSumsTransport TxCommitFrame Classical
 open TypedPoolBucketTradeRules AbstractOiLeRawBase AbstractOiLeRawKernels
 
 theorem settleOiLeRaw {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey}
@@ -132,7 +132,7 @@ theorem oi_commit_multi {w : TypedWorld} {c : AccountDb} {metas : List TxAccMeta
     hdr_unchanged_of_memStackOr_dirtyDataSlots b mem o.nd (by simpa using ne)
   let D : Pubkey → Prop := fun x => x = b.key i5 ∨ x = b.key i0 ∨ x = b.key i1 ∨ x = b.key i3 ∨
     x ∈ (List.range k).map kf
-  have fr := TypedMarketSumsTransport.avoid_frame b.hB mem (SlotsAvoid.union
+  have fr := AbstractMarketSumsTransport.avoid_frame b.hB mem (SlotsAvoid.union
     (SlotsAvoid.of_dirtySlots (b := b) (dirty := D) (slots := [i5.val]) fun i hi =>
       Or.inl (congrArg b.key (Fin.ext (List.mem_singleton.mp hi))))
     (SlotsAvoid.of_dirtyDataSlots (b := b) (dirty := D)

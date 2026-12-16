@@ -5,7 +5,7 @@ import Percolator.Verify.AbstractWindDownBookT3Commit
 namespace Percolator.Verify.AbstractWindDownBookT3
 
 open LeanSVM LeanSVM.Verify Percolator TypedChainComposition LeanSVM.Verify.MathSpecs LeanSVM.Verify.AgaveAuto
-  TypedTradeWire3 TypedMarketSumsT3
+  TypedTradeWire3 AbstractMarketSumsT3
 open Percolator.Core.Kernels hiding getClockSlot
 open Percolator.Core.TradeAndLiqOps AbstractWindDownBookBase AbstractWindDownBookTwoPfl AbstractWindDownBookTradeCore1
   AbstractWindDownBookTradeCore AbstractWindDownBookT3Commit

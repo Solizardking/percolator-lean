@@ -11,7 +11,7 @@ Composes `settle_book_quad`, `sideCapAndRedU64_bounds`, `bilateralReduceCore_boo
 namespace Percolator.Verify.AbstractWindDownBookTradeCore1C
 
 open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedChainSums LeanSVM.Verify.MathSpecs TypedTradeWire3
-  TypedMarketSumsTransport TypedMarketSumsT1 Percolator.Core.Kernels.Specs
+  AbstractMarketSumsTransport AbstractMarketSumsT1 Percolator.Core.Kernels.Specs
 open Percolator.Core.Kernels hiding getClockSlot
 open Percolator.Core.TradeAndLiqOps TypedPoolBucketTradeRules TypedKernelInvPfl AbstractWindDownBookBase
   AbstractWindDownBookTransport AbstractWindDownBookKernels1 AbstractWindDownBookKernels2 AbstractWindDownBookKernels3

@@ -5,7 +5,7 @@ import LeanSVM.Verify.Hygiene
 namespace Percolator.Verify.TypedResolveDebtVault
 open LeanSVM LeanSVM.Verify Percolator Percolator.TypedAccounts
 open TypedChainComposition TypedPnlSolvent TypedResolveFrontedDebt TypedResolveDebtBase
-open TypedResolveDebtLegOps TypedMarketSumsTransport TypedSimpleSpecs TypedVaultSpecs
+open TypedResolveDebtLegOps AbstractMarketSumsTransport TypedSimpleSpecs TypedVaultSpecs
 open AgaveAuto TxCommitFrame TypedSimpleWire TypedPoolBucketTransport Classical
 variable {w : TypedWorld} {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey}
   {ix : ByteArray} {sPost : SvmState} {hCpi : VerifyCpiHandler} {pKeys : List Pubkey} {U : Pubkey → Nat}

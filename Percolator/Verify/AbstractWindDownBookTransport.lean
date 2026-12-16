@@ -9,7 +9,7 @@ Provides slot-sum helpers, `MktBookEq`, `of_preserved_fields`, and `of_single_mk
 namespace Percolator.Verify.AbstractWindDownBookTransport
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum Percolator TypedChainComposition TypedChainSums
-  TypedMarketSumsTransport AbstractWindDownBookBase Classical
+  AbstractMarketSumsTransport AbstractWindDownBookBase Classical
 
 theorem pflSlotSum_congr {f : Leg → Nat} {a b : ChainAcct}
     (h : ∀ j < 8, legOf a j = legOf b j) : pflSlotSum f a = pflSlotSum f b :=

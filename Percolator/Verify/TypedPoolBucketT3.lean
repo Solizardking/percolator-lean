@@ -8,7 +8,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum Percolator TypedChainComp
 open LeanSVM.Verify.MathSpecs LeanSVM.Verify.AgaveAuto LeanSVM.Verify.TxCommitAuto TypedTradeWire3
 open TxCommitFrame Classical
 open TypedTradeWire1 (dmp_dex_mem dmp_mkt_mem)
-open TypedMarketSumsTransport TypedMarketSumsT1 TypedMarketSumsT3
+open AbstractMarketSumsTransport AbstractMarketSumsT1 AbstractMarketSumsT3
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
 open TypedGenesisNonFlatBacking TypedPoolBucketBase TypedPoolBucketTradeRules TypedPoolBucketTradeCore
 
@@ -79,7 +79,7 @@ private theorem pb_four_update {kind : UInt8} {n : Nat} (b : TxSlotBundle c meta
       dexPoolTotal kind (dexOf (c.acctOrEmpty w.dexKey)) +
         (if IsMktAcct w.progId a ∧ (mktOf a).dex = w.dexKey then poolCredit kind a else 0)) :
     PoolBucketSum kind w.progId (commitTx c metas signers sPost) w.dexKey := by
-  have fr := TypedMarketSumsTransport.avoid_frame b.hB mem (SlotsAvoid.of_dirtyDataSlots (b := b)
+  have fr := AbstractMarketSumsTransport.avoid_frame b.hB mem (SlotsAvoid.of_dirtyDataSlots (b := b)
     (slots := [i.val, j.val, l.val, r.val])
     (dirty := fun k => k = b.key i ∨ k = b.key j ∨ k = b.key l ∨ k = b.key r)
     fun k hk => by

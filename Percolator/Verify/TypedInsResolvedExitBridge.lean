@@ -180,7 +180,7 @@ theorem resolveMarket_commit_post_facts (w : TypedWorld)
   have frame := ((mem.weaken fun _ => Or.inr).trans_same frTail).weaken
     (TypedResolveDebtSimpleC.dirty01 b.tx (i := 0) (j := 1) (b.allNonDup 0) (b.allNonDup 1)
       hd hm dl.2.1 ml.2.1)
-  have fr := TypedMarketSumsTransport.avoid_frame boundsRes frame
+  have fr := AbstractMarketSumsTransport.avoid_frame boundsRes frame
     (AgaveAuto.SlotsAvoid.of_dirtyDataSlots (b := b.tx) (slots := [0, 1])
       (dirty := fun k => k = b.dexKey ∨ k = b.mktKey) fun i hi => by
         rcases List.mem_cons.mp hi with e | e

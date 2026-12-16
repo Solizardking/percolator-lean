@@ -6,7 +6,7 @@ namespace Percolator.Verify.TypedPoolBucketTradeCore
 
 open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedChainSums
 open LeanSVM.Verify.MathSpecs TypedTradeWire3
-open TypedMarketSumsTransport Percolator.Core.Kernels.Specs
+open AbstractMarketSumsTransport Percolator.Core.Kernels.Specs
 open Percolator.Core.Kernels hiding getClockSlot
 open Percolator.Core.TradeAndLiqOps
 open TypedKernelInvPfl (closeCap_frame)

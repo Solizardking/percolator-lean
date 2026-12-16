@@ -13,7 +13,7 @@ derives `AllMarketsValidStatus` from clean `InitDex` genesis.
 
 namespace Percolator.Verify.AbstractWindDownStatusTrace
 
-open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedChainSums TypedMarketSumsTransport TypedTradeWire3
+open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedChainSums AbstractMarketSumsTransport TypedTradeWire3
   AgaveAuto TxCommitFrame FrameAuto AbstractWindDownBookT4Prefix AbstractWindDownStatusBase
   AbstractWindDownStatusSimple AbstractWindDownStatusT13 AbstractWindDownStatusT2
 
@@ -48,7 +48,7 @@ private theorem status_commit_multi {w : TypedWorld} {c : AccountDb} {metas : Li
       · exact Or.inr (Or.inr (Or.inl (congrArg b.key (Fin.ext e))))
       · exact Or.inr (Or.inr (Or.inr (Or.inl (congrArg b.key (Fin.ext e)))))
       · exact Or.inr (Or.inr (Or.inr (Or.inr ⟨r, hr, congrArg b.key (Fin.ext e.symm)⟩)))
-  have fr := TypedMarketSumsTransport.avoid_frame b.hB mem (hAv5.union hAvD)
+  have fr := AbstractMarketSumsTransport.avoid_frame b.hB mem (hAv5.union hAvD)
   have hdr (slot : Fin n) (nd : b.nonDup slot = true) (ne5 : slot.val ≠ 5) :
       AccMemUnchanged b.sPre sPost (b.slotPtr slot.val) 88 := by
     intro x hx

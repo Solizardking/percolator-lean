@@ -9,7 +9,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.Typed
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open TypedChainComposition TypedPnlSolvent TypedResolveFrontedDebt TypedResolveDebtBase
 open TypedResolveDebtKernelsA TypedResolveDebtKernels TypedResolveDebtLegOps
-open TypedResolveDebtLegKernels TypedResolveDebtSimpleA TypedTradeWire1 TypedMarketSumsT1
+open TypedResolveDebtLegKernels TypedResolveDebtSimpleA TypedTradeWire1 AbstractMarketSumsT1
 open AbstractOiLeRawBase AbstractOiLeRawKernels AgaveAuto TxCommitFrame Classical
 open Percolator.Verify.TypedResolveDebtDmp0
 export Percolator.Verify.TypedResolveDebtDmp0 (settle_svmPflLegs_step closeSingleLegSide_debt)
@@ -72,7 +72,7 @@ theorem dmp_debtChainInv {w : TypedWorld} {c : AccountDb} {metas : List TxAccMet
   have hMktPost : IsMktAcct w.progId aM :=
     ⟨hOwnM.trans u.ownM, hSzM, (congrArg Market.magic mp).trans
       (ident.2.1.trans ((congrArg Market.magic u.rdM).symm.trans u.magM))⟩
-  have fr := TypedMarketSumsTransport.avoid_frame u.b.hB frame
+  have fr := AbstractMarketSumsTransport.avoid_frame u.b.hB frame
     (SlotsAvoid.of_dirtyDataSlots (b := u.b) (slots := [0, 1, 2])
       (dirty := fun k => k = u.b.key 0 ∨ k = u.b.key 1 ∨ k = u.b.key 2) fun i hi => by
         rcases List.mem_cons.mp hi with e | e
