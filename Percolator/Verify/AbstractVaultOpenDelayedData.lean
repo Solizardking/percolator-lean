@@ -54,7 +54,7 @@ private def tokImage (auth : Pubkey) (bal : UInt64) : Nat → UInt8 :=
 private def mintImage : Nat → UInt8 := dataImage [(44, 6, 1), (45, 1, 1)] []
 private def vaultImage : Nat → UInt8 :=
   dataImage [(PvOff.magic, MAGIC_PVAULT.toUInt64, 4), (PvOff.pdaBump, 3, 1),
-    (PvOff.totalShares, 2000, 8), (PvOff.withdrawDelaySlots, 10, 8),
+    (PvOff.depositCap, 5000, 8), (PvOff.totalShares, 2000, 8), (PvOff.withdrawDelaySlots, 10, 8),
     (PvOff.totalPendingShares, 1, 8)]
     [(PvOff.percProg, pkCore), (PvOff.dex, pkDex), (PvOff.vaultPortfolio, pkPortfolio),
       (PvOff.allowedMatcherProg, pkMatcher)]

@@ -114,7 +114,7 @@ theorem parseIxOnly_withSlot {input progId : Ptr} {n : UInt64} {v : AccountView}
     cases h
     rfl
 
-private theorem depositCap_avoids_wall (a : Accs) (ix : LeanSVM.ByteSlice) (lay : Lay a ix) :
+theorem depositCap_avoids_wall (a : Accs) (ix : LeanSVM.ByteSlice) (lay : Lay a ix) :
     Avoids (dataPtr a.vault + PvOff.depositCap) 8 (Wall a) := fun x hx hw => by
   have h1 : inAccMem a.receipt 240 := by
     have h2 := lay.mR.2

@@ -1,10 +1,11 @@
 import Percolator.Verify.AbstractVaultSovereignWitnessBase
+import Percolator.Verify.AbstractVaultSovereignTrace
 
 /-!
 Concrete non-vacuity and `decide +kernel` witness for the #191 Sovereign Exit framework:
-- Exhibits `vaultInitConc : VaultConcState 2000` (`userPending = 500 > 0`, `vaultNav = 1000`)
-- Proves `vault_concrete_nonvacuous_exit` constructively via `vault_readySim` (real compiled
-  `PercolatorVault.dispatch` Op 3)
+- Exhibits the flat `vaultInitConc : VaultConcState 2000` (`userPending = 500 > 0`, `vaultNav = 1000`)
+- Proves `vault_concrete_nonvacuous_exit` constructively via `vault_concrete_wd_step` (real compiled
+  `PercolatorVault.dispatch` Op 3). The non-flat witness is `AbstractVaultSovereignOpenWitness`.
 - Proves `vault_sovereign_exit_witness` (`decide +kernel`) for Op 8 blocking/clearing & locks
 -/
 
@@ -19,11 +20,16 @@ open Percolator.Verify.AbstractVaultCancelUnlockedGuard Percolator.Verify.Abstra
 open Percolator.Verify.TypedVaultWithdrawExists Percolator.Verify.AbstractVaultQueueLiveFixture
 open Percolator.Verify.AbstractVaultQueueLiveWdPremises Percolator.Verify.AbstractVaultSovereignModel
 open Percolator.Verify.AbstractVaultSovereignConcState Percolator.Verify.AbstractVaultSovereignExit
+open Percolator.Verify.AbstractVaultSovereignConcTx Percolator.Verify.AbstractVaultSovereignTrace
+open Percolator.Verify.AbstractVaultSovereignNav Percolator.Verify.AbstractVaultSovereignWitnessCore
 open Percolator.Verify.AbstractVaultSovereignWitnessHdr Percolator.Verify.AbstractVaultSovereignWitnessBase
 
-private theorem absInit_eq : absOfConc vaultInitRaw =
-    { slot := 20, totalShares := 2002, pendingShares := 1002, userShares := 500,
-      userPending := 500, unlockSlot := 20, depositCap := 2000, vaultNav := 1000, coalitionWealth := 0 } := by
+private theorem absInit_fields :
+    (absOfConc vaultInitRaw).slot = 20 ∧ (absOfConc vaultInitRaw).totalShares = 2002 ∧
+    (absOfConc vaultInitRaw).pendingShares = 1002 ∧ (absOfConc vaultInitRaw).userShares = 500 ∧
+    (absOfConc vaultInitRaw).userPending = 500 ∧ (absOfConc vaultInitRaw).unlockSlot = 20 ∧
+    (absOfConc vaultInitRaw).depositCap = 2000 ∧ (absOfConc vaultInitRaw).vaultNav = 1000 ∧
+    (absOfConc vaultInitRaw).totalIm = 0 := by
   have hL1 : wChain2Flat.accts (wWdMetas[1]'(by decide)).key =
       some (wAcct wLpARec vVaultProg wLpARecAfterReqData) := rfl
   have hL5 : wChain2Flat.accts (wWdMetas[5]'(by decide)).key = some wPflAcct := rfl
@@ -51,127 +57,60 @@ private theorem absInit_eq : absOfConc vaultInitRaw =
     rw [wd_readU64 5 (by decide) hL5 PflOff.capital (by decide +kernel),
       wd_readU64 5 (by decide) hL5 PflOff.totalLockedMm (by decide +kernel)]
     decide +kernel
-  simp only [absOfConc, vaultInitRaw, hSl, s3Cap_totSh, s3Cap_totPend, s3Cap_recSh, s3Cap_pendRec, hUn, hDc, hNav,
-    UInt64.reduceToNat]
+  have hIm : (s3Cap.readU64 (dataPtr wdAccs.vaultPfl + PflOff.totalIm)).toNat = 0 := by
+    rw [s3Cap_fresh.flat]
+    rfl
+  simp only [absOfConc, vaultInitRaw]
+  refine ⟨hSl, ?_, ?_, ?_, ?_, hUn, hDc, hNav, hIm⟩
+  · rw [s3Cap_totSh]
+    rfl
+  · rw [s3Cap_totPend]
+    rfl
+  · rw [s3Cap_recSh]
+    rfl
+  · rw [s3Cap_pendRec]
+    rfl
 
+/-- The flat witness state: ONE `SvmState` (`s3Cap`), `userPending = 500`, `totalIm = 0`. -/
 def vaultInitConc : VaultConcState 2000 :=
-  ⟨vaultInitRaw,
-    ⟨⟨by change s8Init.slot = wWdS0Flat.slot
-         decide,
-      by change s8Init.readU64 (dataPtr op8Accs[0]! + PvOff.totalPendingShares) =
-           s3Cap.readU64 (dataPtr wdAccs.vault + PvOff.totalPendingShares)
-         have h8 : s8Init.readU64 (dataPtr op8Accs[0]! + PvOff.totalPendingShares) = 1002 := by decide +kernel
-         rw [h8, s3Cap_totPend]⟩,
-     by rw [absInit_eq]
-        exact ⟨by decide, rfl, by decide, by decide, fun _ => ⟨by decide, by decide, by decide⟩⟩,
-     fun _ => ⟨s8_concOp8Valid, s3Cap_concOp3Base⟩⟩⟩
+  ⟨vaultInitRaw, by
+    obtain ⟨hSl, hTs, hPs, hUs, hUp, hUn, hDc, _, hIm⟩ := absInit_fields
+    refine inv_of_base ⟨⟨by omega, hDc, by
+      rw [hUn]
+      decide, fun _ => ⟨by omega, by omega, by omega, fun h => absurd h (by omega)⟩⟩,
+      fun _ _ => s3Cap_concOp3Base⟩ fun hN => absurd hN.2.1 (by omega)⟩
 
-private theorem vaultInitConc_wd_step :
-    ∃ c', VaultConcStep 2000 1 vaultInitConc (mkVaultAct 1 .withdrawPending) c' := by
-  have hStep : (VaultAbsLts 1).step (absOfConc vaultInitConc.raw) (mkVaultAct 1 .withdrawPending)
-      (wdNext 249 0 (absOfConc vaultInitConc.raw)) := by
-    change VaultAbsStep 1 (absOfConc vaultInitRaw) (mkVaultAct 1 .withdrawPending)
-      (wdNext 249 0 (absOfConc vaultInitRaw))
-    rw [absInit_eq]
-    exact VaultAbsStep.wd 249 0 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (fun _ => rfl)
-  obtain ⟨c', hc'⟩ := (vault_readySim 2000 1).bwd_enabled vaultInitConc (absOfConc vaultInitConc.raw)
-    (mkVaultAct 1 .withdrawPending) rfl rfl ⟨_, hStep⟩
-  exact ⟨c', hc'⟩
+private theorem vaultInit_ready :
+    0 < (absOfConc vaultInitConc.raw).userPending ∧
+    (absOfConc vaultInitConc.raw).unlockSlot ≤ (absOfConc vaultInitConc.raw).slot ∧
+    (absOfConc vaultInitConc.raw).totalIm = 0 ∧ (absOfConc vaultInitConc.raw).slot + 1 < UInt64.size := by
+  obtain ⟨hSl, _, _, _, hUp, hUn, _, _, hIm⟩ := absInit_fields
+  change 0 < (absOfConc vaultInitRaw).userPending ∧
+    (absOfConc vaultInitRaw).unlockSlot ≤ (absOfConc vaultInitRaw).slot ∧
+    (absOfConc vaultInitRaw).totalIm = 0 ∧ (absOfConc vaultInitRaw).slot + 1 < UInt64.size
+  rw [hSl, hUp, hUn, hIm]
+  decide
 
-/-- **Concrete Non-Vacuity Theorem**: exhibits an inhabited synchronized `VaultConcState 2000`
+/-- **Concrete Non-Vacuity Theorem**: exhibits an inhabited unified `VaultConcState 2000`
     with `userPending = 500 > 0` (`vaultInitConc`) that executes a real compiled `PercolatorVault.dispatch`
-    Op 3 `withdrawPending` step via `vault_readySim` (closing Astra P1-1 without vacuity). -/
+    Op 3 `withdrawPending` step. -/
 theorem vault_concrete_nonvacuous_exit :
     ∃ c : VaultConcState 2000, 0 < (absOfConc c.raw).userPending ∧
       ∃ c', VaultConcStep 2000 1 c (mkVaultAct 1 .withdrawPending) c' := by
-  have hPos : 0 < (absOfConc vaultInitConc.raw).userPending := by
-    change 0 < (absOfConc vaultInitRaw).userPending
-    rw [absInit_eq]
-    decide
-  obtain ⟨c', hc'⟩ := vaultInitConc_wd_step
+  obtain ⟨hPos, hGe, hIm, _⟩ := vaultInit_ready
+  obtain ⟨c', hc', _⟩ := vault_concrete_wd_step 1 vaultInitConc hPos hGe (Or.inl hIm)
   exact ⟨vaultInitConc, hPos, c', hc'⟩
 
-private def advOrIdle (n : Nat) (c : VaultConcState 2000) : VaultConcState 2000 :=
-  match n with
-  | 0 => c
-  | k + 1 =>
-    let cur := advOrIdle k c
-    if hCap : cur.raw.svmOp3.slot.toNat + 1 < UInt64.size then
-      ⟨advRaw cur.raw, adv_preserves_inv cur.inv hCap⟩
-    else cur
-
-private theorem advOrIdle_userPending (n : Nat) (c : VaultConcState 2000) :
-    (absOfConc (advOrIdle n c).raw).userPending = (absOfConc c.raw).userPending := by
-  induction n with
-  | zero => rfl
-  | succ k ih =>
-    dsimp only [advOrIdle]
-    split
-    · exact ih
-    · exact ih
-
-/-- **Concrete `VanGlabbeekJust` + `ValidTrace` Non-Vacuity Theorem**: constructs an infinite `1`-just
-    (hence `ValidTrace`) execution from `vaultInitConc` (real compiled Op 3 withdrawal at `t = 0`,
-    followed by slot advances via `advRaw` and `idle` once `slot` reaches `UInt64.size - 1`), ensuring
-    `vault_concrete_bounded_exit` is non-vacuous under protocol-level `VanGlabbeekJust`. -/
+/-- **Concrete `VanGlabbeekJust` + `ValidTrace` Non-Vacuity Theorem**: an infinite `1`-just execution
+    from `vaultInitConc` (real compiled Op 3 withdrawal at `t = 0`, then slot advances and `idle` once
+    `slot` saturates), so `vault_concrete_bounded_exit` is non-vacuous under `VanGlabbeekJust`. -/
 theorem vault_concrete_just_trace_exists :
     ∃ tr act, VanGlabbeekJust (VaultConcLts 2000 1) (fun a => a.actor = 1) 1 tr act ∧
       tr 0 = vaultInitConc ∧ act 0 = mkVaultAct 1 .withdrawPending := by
-  obtain ⟨c', hc'⟩ := vaultInitConc_wd_step
-  have hZero : (absOfConc c'.raw).userPending = 0 := by
-    cases hc' with
-    | wd _ _ _ _ _ _ hAbsEq => exact (congrArg VaultAbsState.userPending hAbsEq : _)
-  have hSlotC' : c'.raw.svmOp3.slot.toNat + 1 < UInt64.size := by
-    have hSlotEq : c'.raw.svmOp3.slot = vaultInitConc.raw.svmOp3.slot := by
-      cases hc' with | wd _ _ _ hS _ _ _ => exact hS
-    have hSlot0 : vaultInitConc.raw.svmOp3.slot.toNat = 20 := by
-      change (absOfConc vaultInitRaw).slot = 20
-      rw [absInit_eq]
-    rw [hSlotEq, hSlot0]
-    decide
-  let tr : Nat → VaultConcState 2000 := fun t => match t with | 0 => vaultInitConc | k + 1 => advOrIdle k c'
-  let act : Nat → SealevelAction Nat Nat VaultIx := fun t =>
-    match t with
-    | 0 => mkVaultAct 1 .withdrawPending
-    | k + 1 => if (advOrIdle k c').raw.svmOp3.slot.toNat + 1 < UInt64.size then
-        mkVaultAct 1 .advanceSlot
-      else mkVaultAct 2 .idle
-  have hValid : ValidTrace (VaultConcLts 2000 1) tr act := fun t => by
-    cases t with
-    | zero => exact hc'
-    | succ k =>
-      dsimp only [tr, act, advOrIdle]
-      by_cases hCap : (advOrIdle k c').raw.svmOp3.slot.toNat + 1 < UInt64.size
-      · simp only [hCap, ↓reduceIte, ↓reduceDIte]
-        exact VaultConcStep.adv hCap
-      · simp only [hCap, ↓reduceIte, ↓reduceDIte]
-        exact VaultConcStep.idle (by decide : (2 : Nat) ≠ 1)
-  refine ⟨tr, act, ⟨hValid, fun t a_u hActU ⟨st', hEn⟩ => ?_⟩, rfl, rfl⟩
-  cases t with
-  | zero =>
-    cases hEn with
-    | adv =>
-      dsimp only [mkVaultAct] at hActU
-      subst hActU
-      exact ⟨1, Nat.le_refl 1, .fired (by simp [act, advOrIdle, hSlotC'])⟩
-    | wd => exact ⟨0, Nat.zero_le 1, .fired rfl⟩
-    | dep hNe | cancel hNe | idle hNe => exact absurd hActU hNe
-  | succ k =>
-    cases hEn with
-    | adv hCap =>
-      dsimp only [mkVaultAct] at hActU
-      subst hActU
-      dsimp only [tr] at hCap
-      have hFired : act ((k + 1) + 0) = mkVaultAct 1 .advanceSlot := by
-        dsimp only [act]
-        simp only [hCap, ↓reduceIte]
-      exact ⟨0, Nat.zero_le 1, .fired hFired⟩
-    | wd hPos =>
-      have hPend0 : (absOfConc (tr (k + 1)).raw).userPending = 0 := by
-        dsimp only [tr]
-        rw [advOrIdle_userPending, hZero]
-      exact absurd hPos (by omega)
-    | dep hNe | cancel hNe | idle hNe => exact absurd hActU hNe
+  obtain ⟨hPos, hGe, hIm, hRoom⟩ := vaultInit_ready
+  obtain ⟨tr, act, hJ, h0, hA0, _⟩ :=
+    vault_concrete_just_trace_of_ready 1 vaultInitConc hPos hGe (Or.inl hIm) hRoom
+  exact ⟨tr, act, hJ, h0, hA0⟩
 
 /-- **Concrete Valid-Trace Non-Vacuity Theorem**: proves an infinite `ValidTrace (VaultConcLts 2000 1)`
     exists starting from `vaultInitConc` with compiled `withdrawPending` at step 0. -/

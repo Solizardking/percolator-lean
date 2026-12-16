@@ -1,8 +1,8 @@
 import Percolator.Verify.AbstractVaultSovereignWitnessCpi
 
 /-!
-Concrete Op 8 (`s8Init`) and Op 3 (`s3Cap`) witness state construction, `ConcOp8Valid`,
-`ConcOp3Base`, and `absInit_eq` for `PercolatorVault` #191 Sovereign Exit.
+Concrete flat witness for `PercolatorVault` #191 Sovereign Exit: the unified state `vaultInitRaw`
+(single `SvmState` `s3Cap`), its `ConcOp3Base` bundle, and `ConcOp8Valid` for the Op 8 state `s8Init`.
 -/
 
 set_option autoImplicit false
@@ -19,7 +19,7 @@ open Percolator.Verify.TypedVaultCpiDischarge Percolator.Verify.AbstractInsAndVa
 open Percolator.Verify.AbstractVaultQueueLiveCfg Percolator.Verify.AbstractVaultQueueLiveFixture
 open Percolator.Verify.AbstractVaultQueueLiveWdPremises Percolator.Verify.AbstractVaultQueueLiveWdCore
 open Percolator.Verify.AbstractVaultSovereignModel Percolator.Verify.AbstractVaultSovereignNav
-open Percolator.Verify.AbstractVaultSovereignConcState
+open Percolator.Verify.AbstractVaultSovereignConcState Percolator.Verify.AbstractVaultSovereignConcTx
 open Percolator.Verify.AbstractVaultSovereignWitnessHdr Percolator.Verify.AbstractVaultSovereignWitnessCore
 open Percolator.Verify.AbstractVaultSovereignWitnessCpi
 
@@ -31,22 +31,15 @@ def op8IxSlice : LeanSVM.ByteSlice :=
 def op8ProgPtr : Ptr := op8IxSlice.ptr + 8
 
 def vaultInitRaw : VaultConcRaw where
-  svmOp3 := s3Cap
-  svmOp8 := s8Init
-  coalitionWealth := 0
-  op8Input := ACC_MEM_LO
-  op8N := 5
-  op8Ix := op8IxSlice
-  op8ProgId := op8ProgPtr
-  op8Vault := op8Accs[0]!
-  op8VaultPfl := op8Accs[1]!
-  op8VaultAuthPda := op8Accs[2]!
-  op8MatcherProg := op8Accs[3]!
-  op8AmmCtx := op8Accs[4]!
+  svm := s3Cap
+  extWealth := 0
+  ammExitReq := 0
   wdInput := ACC_MEM_LO
   wdAccs := wdAccs
   wdIx := wdIxSlice
   wdProgId := wdProgPtr
+  wdN := 11
+  wdMkts := []
 
 theorem r64_VLo (off : UInt64) (ho : off.toNat + 8 ≤ 144) :
     s3Cap.readU64 (dataPtr wdAccs.vault + off) = wWdS0Flat.readU64 (dataPtr wdAccs.vault + off) := by
@@ -78,7 +71,8 @@ private theorem op8_skip_step {c c' : Ptr} {rem : UInt64} (hNe : rem ≠ 0)
   rw [Input.skipAccounts]
   simp only [hNe, ↓reduceDIte, Bind.bind, SolanaM.bind, hNc]
 
-theorem s8_concOp8Valid : ConcOp8Valid vaultInitRaw := by
+theorem s8_concOp8Valid : ConcOp8Valid ACC_MEM_LO s8Init 5 op8IxSlice op8ProgPtr op8Accs[0]! op8Accs[1]!
+    op8Accs[2]! op8Accs[3]! op8Accs[4]! := by
   have hNd : ∀ a ∈ [op8Accs[0]!, op8Accs[1]!, op8Accs[2]!, op8Accs[3]!, op8Accs[4]!],
       s8Init.readU8 a = ABI.nonDupMarker := by
     have hAll : [op8Accs[0]!, op8Accs[1]!, op8Accs[2]!, op8Accs[3]!, op8Accs[4]!].all
@@ -245,7 +239,7 @@ theorem s3Cap_concOp3Base : ConcOp3Base vaultInitRaw := by
       (s3Cap.readU64 (dataPtr wdAccs.vault + PvOff.totalPendingShares)).toNat := by
     simp only [s3Cap_pendRec, s3Cap_totPend]
     decide
-  have hS3 : vaultInitRaw.svmOp3 = s3Cap := rfl
+  have hS3 : vaultInitRaw.svm = s3Cap := rfl
   have hAccs : vaultInitRaw.wdAccs = wdAccs := rfl
   have hIx : vaultInitRaw.wdIx = wdIxSlice := rfl
   have hProg : vaultInitRaw.wdProgId = wdProgPtr := rfl
