@@ -213,9 +213,9 @@ The Lean 4 kernel (`leanprover/lean4:v4.36.0`) checks every proof on top of `Lea
   `CompiledVaultLiveQueueStep.vaultSettleAuth`, authentic linked Core CPI, no assumed contract) feeds
   [`AbstractVaultQueueLiveStory.compiled_lp_a_end_to_end_queued_payout`](Percolator/Verify/AbstractVaultQueueLiveStory.lean#L101) and
   [`AbstractVaultQueueLiveStory.compiled_lp_a_exit_liveness`](Percolator/Verify/AbstractVaultQueueLiveStory.lean#L187).
-  Same-slot pool: [`TypedSameSlotPoolTrace.vaultStepFlow`](Percolator/Verify/TypedSameSlotPoolTrace.lean#L121) records an Op 9 flow (burn
-  [`TypedSameSlotPoolTrace.vaultSettleBurn`](Percolator/Verify/TypedSameSlotPoolTrace.lean#L91), the queued request) against the participant whenever
-  account 2 is `p.owner`, [`AbstractSameSlotPoolVaultSettle.vault_settle_step`](Percolator/Verify/AbstractSameSlotPoolVaultSettle.lean#L64) proves that the settled
+  Same-slot pool: [`AbstractSameSlotPoolTrace.vaultStepFlow`](Percolator/Verify/AbstractSameSlotPoolTrace.lean#L121) records an Op 9 flow (burn
+  [`AbstractSameSlotPoolTrace.vaultSettleBurn`](Percolator/Verify/AbstractSameSlotPoolTrace.lean#L91), the queued request) against the participant whenever
+  account 2 is `p.owner`, [`AbstractSameSlotPoolVaultSettle.vault_settle_step`](Percolator/Verify/AbstractSameSlotPoolVaultSettle.lean#L65) proves that the settled
   receipt loses at least that burn in withdrawal rights, and
   [`AbstractSameSlotPool.fresh_slot_payout`](Percolator/Verify/AbstractSameSlotPool.lean#L166) and [`AbstractSameSlotPool.fresh_slot_net`](Percolator/Verify/AbstractSameSlotPool.lean#L176) hold with
   `PoolFlowStep.vaultExecute` over every vault opcode.

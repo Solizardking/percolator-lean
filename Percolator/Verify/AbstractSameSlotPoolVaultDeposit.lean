@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedSameSlotPoolVaultDepBook
+import Percolator.Verify.AbstractSameSlotPoolVaultDepBook
 
 /-!
 Pre-CPI rights monotonicity and same-slot timing/rights preservation for
@@ -10,9 +10,9 @@ namespace Percolator.Verify.AbstractSameSlotPoolVaultDeposit
 open LeanSVM LeanSVM.Verify LeanSVM.CPI LeanSVM.Verify.CpiInvokeAuto Percolator Percolator.PercolatorVault
 open Percolator.Verify.TypedShareLedgerTrace TypedShareLedgerOps TypedShareLedgerVault TypedShareLedgerVaultOps
 open Percolator.Verify.TypedShareLedgerVaultDeposit TypedShareLedgerVaultTakeover TypedShareLedgerVaultTakeoverCommit
-open Percolator.Verify.TypedSameSlotPoolTypes TypedSameSlotPoolTrace TypedSameSlotPoolVaultPres
-open Percolator.Verify.TypedSameSlotPoolVaultDepCfg TypedSameSlotPoolVaultDepHelper
-open Percolator.Verify.TypedSameSlotPoolVaultDepBundle TypedSameSlotPoolVaultDepBook
+open Percolator.Verify.AbstractSameSlotPoolTypes AbstractSameSlotPoolTrace AbstractSameSlotPoolVaultPres
+open Percolator.Verify.AbstractSameSlotPoolVaultDepCfg AbstractSameSlotPoolVaultDepHelper
+open Percolator.Verify.AbstractSameSlotPoolVaultDepBundle AbstractSameSlotPoolVaultDepBook
 
 theorem dep_staged_rights {p : Pool} {c : Chain} {metas : List TxAccMeta}
     {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}

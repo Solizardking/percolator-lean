@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedSameSlotPoolVaultPres
+import Percolator.Verify.AbstractSameSlotPoolVaultPres
 
 /-!
 Pure handler split, initialization-fill frame, and CPI configuration helpers

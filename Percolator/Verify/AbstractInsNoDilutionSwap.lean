@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedSameSlotPoolInsSys
+import Percolator.Verify.AbstractSameSlotPoolTrace
 import Percolator.Verify.AbstractAuthenticLinkedMetaPres
 import LeanSVM.Verify.LinkedCpiAuto
 
@@ -7,7 +7,7 @@ namespace Percolator.Verify.AbstractInsNoDilutionSwap
 
 open LeanSVM LeanSVM.Verify LeanSVM.Input LeanSVM.CPI LeanSVM.Verify.LinkedCpiAuto CpiInvokeAuto AgaveAuto
 open Percolator Percolator.Core Percolator.InsuranceModule TypedChainComposition TypedCorePoolHistoryProjection
-  TypedSameSlotPoolInsSys TypedAuthenticCoreReplayPrims
+  TypedAuthenticCoreReplayPrims
 
 private theorem scf_log64 (a b c d e : UInt64) : SwapCpiFree (log64 a b c d e) := fun _ _ _ => rfl
 local macro "scf_auto" : tactic => `(tactic| repeat' with_reducible first
@@ -174,7 +174,7 @@ private theorem seed4_swap_sys {coreId : Pubkey} (n seedOff dlOff dataLen : UInt
   obtain ⟨sp7, _, _, _, pk7, _, _, _, _, (fr7 : memEqOutside s7.mem s6.mem (inSpanNat buf 40))⟩ :=
     writeInstruction_ok_spec _ _ _ _ _ _ _ _ (by svm_frame_arith) h7
   obtain ⟨(fr8 : memEqOutside s8.mem s7.mem (inSpanNat (buf + seedOff) 176)), st8, _⟩ :=
-    seed_frame (by svm_frame_arith) h8
+    TypedShareLedgerOps.ins_seed_frame (by svm_frame_arith) h8
   let body : Ptr → SolanaM Unit := fun b => pre b >>= fun _ => writeMeta (b + 40) pool 1 1 >>= fun _ =>
     writeAccountInfo (b + 56) pool >>= fun _ => writeInstruction b system.keyPtr (b + 40) 1 (b + 112) dataLen >>=
     fun _ => writeInsPoolPdaSeedsD (b + seedOff) mk cd (b + dlOff) bump tag

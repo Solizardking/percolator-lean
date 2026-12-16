@@ -24,8 +24,8 @@ namespace Percolator.Verify.AbstractVaultSettleBook
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.TxCommitFrame Percolator Percolator.PercolatorVault
 open Percolator.Verify.TypedShareLedgerVaultWithdrawCommit Percolator.Verify.AbstractVaultDeposit
-open Percolator.Verify.TypedSameSlotPoolVaultWdHelper Percolator.Verify.TypedSameSlotPoolVaultWdPre
-open Percolator.Verify.TypedSameSlotPoolVaultWdBookHelper Percolator.Verify.TypedVaultQueueCpiPriv
+open Percolator.Verify.AbstractSameSlotPoolVaultWdHelper Percolator.Verify.AbstractSameSlotPoolVaultWdPre
+open Percolator.Verify.AbstractSameSlotPoolVaultWdBookHelper Percolator.Verify.TypedVaultQueueCpiPriv
 open Percolator.Verify.TypedVaultQueueNiSteps Percolator.Verify.TypedVaultQueueNiWithdrawAux
 open Percolator.Verify.AbstractVaultQueueLiveWdFrame Percolator.Verify.AbstractVaultSettleFrame
 open Percolator.Verify.AbstractVaultWithdrawExists (Accs hwCpi Plain)

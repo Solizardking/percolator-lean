@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractVaultLpWdAuthAux
-import Percolator.Verify.TypedSameSlotPoolVaultWdCpi
+import Percolator.Verify.AbstractSameSlotPoolVaultWdCpi
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -18,7 +18,7 @@ open Percolator.Verify.TypedShareLedgerVaultTakeoverCommit Percolator.Verify.Typ
 open Percolator.Verify.TypedVaultQueueCpiTransfer Percolator.Verify.TypedVaultQueueCpiWdStage
 open Percolator.Verify.TypedVaultQueueCpiDepFrame Percolator.Verify.AbstractVaultLpWdAuthAux
 open Percolator.Verify.TypedShareLedgerVaultWithdraw Percolator.Verify.TypedShareLedgerVaultWithdrawCommit
-open Percolator.Verify.TypedSameSlotPoolVaultWdCpi
+open Percolator.Verify.AbstractSameSlotPoolVaultWdCpi
 
 /-- Authentic linked-CPI effects of positive-payout `hwCpi` under
 `calleeLinkedProgramCpiHandler percProgId Core.dispatch defaultCpiHandler`:

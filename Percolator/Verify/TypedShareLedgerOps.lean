@@ -918,7 +918,7 @@ theorem ins_cancel_ledger {progId pool rec : Pubkey} {c c' : Chain} {keys : List
       simp only [insPendingOf, AgaveAuto.acctOrEmpty_eq_of_lookup post, pending]
       rfl) nonzero) frame inv
 
-private theorem ins_seed_frame {s t : SvmState} {buf mk cd dl : Ptr} {bump : UInt8} {tag : UInt64}
+theorem ins_seed_frame {s t : SvmState} {buf mk cd dl : Ptr} {bump : UInt8} {tag : UInt64}
     (valid : buf.toNat + 176 ≤ 2 ^ 64)
     (run : InsuranceModule.writeInsPoolPdaSeedsD buf mk cd dl bump tag s = .ok () t) :
     memEqOutside t.mem s.mem (inSpanNat buf 176) ∧ MathSpecs.StackStep s t 0 ∧ t.cpiHandler = s.cpiHandler := by
@@ -1054,7 +1054,7 @@ private theorem bufHi_sub {p stk k : Ptr} (hk : k.toNat ≤ stk.toNat)
   rw [hp, u64_sub_toNat_noWrap hk]
   omega
 
-private theorem ins_allocate_frame {progId : Pubkey} {system pool : AccountView}
+theorem ins_allocate_frame {progId : Pubkey} {system pool : AccountView}
     {mk cd : Ptr} {delay : UInt64} {bump : UInt8} {tag : UInt64} {s t : SvmState}
     (policy : CpiPolicyAgave progId s.cpiHandler)
     (room : MathSpecs.StackRoom s 312) (poolMem : SpanValid pool 256) (sysMem : SpanValid system 88)
@@ -1117,7 +1117,7 @@ private theorem ins_allocate_frame {progId : Pubkey} {system pool : AccountView}
       · exact hx (Or.inr (Or.inr data))
   exact ⟨MemStackOr.stack_then prep cpiFrame, spEq.trans hbuf, hcEq⟩
 
-private theorem ins_assign_frame {progId : Pubkey} {system pool : AccountView}
+theorem ins_assign_frame {progId : Pubkey} {system pool : AccountView}
     {mk cd newOwner : Ptr} {delay : UInt64} {bump : UInt8} {tag : UInt64} {s t : SvmState}
     (policy : CpiPolicyAgave progId s.cpiHandler)
     (room : MathSpecs.StackRoom s 336) (poolMem : SpanValid pool 88) (sysMem : SpanValid system 88)

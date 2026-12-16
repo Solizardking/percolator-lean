@@ -12,8 +12,8 @@ receipt and vault update, and the seven-account table.
 namespace Percolator.Verify.AbstractVaultLinkedDepositStage
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec Percolator Percolator.PercolatorVault
-open Percolator.Verify.TypedShareLedgerVaultDeposit Percolator.Verify.TypedSameSlotPoolVaultDepCfg
-open Percolator.Verify.TypedSameSlotPoolVaultWdSteps Percolator.Verify.AbstractVaultLinkedDepositTx
+open Percolator.Verify.TypedShareLedgerVaultDeposit Percolator.Verify.AbstractSameSlotPoolVaultDepCfg
+open Percolator.Verify.AbstractSameSlotPoolVaultWdSteps Percolator.Verify.AbstractVaultLinkedDepositTx
 
 theorem writeU64_tx (s : SvmState) (p v : UInt64) : (s.writeU64 p v).txDataAllocated = s.txDataAllocated := rfl
 

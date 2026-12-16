@@ -1,10 +1,10 @@
-import Percolator.Verify.TypedSameSlotPoolInsSys
+import Percolator.Verify.AbstractSameSlotPoolTrace
 import LeanSVM.Verify.Hygiene
 /-! # Chain-Level Frame for `InsuranceModule.handleInitPool` (Op 0, Issue #138) -/
 set_option autoImplicit false
 namespace Percolator.Verify.AbstractSameSlotPoolInsInit
 open LeanSVM LeanSVM.Verify Percolator LeanSVM.CPI LeanSVM.Verify.CpiInvokeAuto Percolator.InsuranceModule
-open Percolator.Verify.TypedShareLedgerTrace TypedShareLedgerOps TypedSameSlotPoolTypes TypedSameSlotPoolInsSys
+open Percolator.Verify.TypedShareLedgerTrace TypedShareLedgerOps AbstractSameSlotPoolTypes
 private def insFill (pool market dex mint core : AccountView) (bump kind : UInt8) (cd dl mktId : UInt64) :
     SolanaM Unit := do
   let data := pool.dataPtr
@@ -116,7 +116,7 @@ private theorem ins_init_whole_frame {progId : Pubkey} {c : Chain} {metas : List
       change 8 + 32 ≤ (UInt64.ofNat (88 + (b.acct 6).data.size)).toNat
       rw [UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by omega)]
       omega)).symm.trans sysId
-  obtain ⟨allocFr, allocSp, allocHc⟩ := alloc_frame (topHc ▸ policy) ⟨Nat.le_trans (by decide) topRm.1, topRm.2⟩
+  obtain ⟨allocFr, allocSp, allocHc⟩ := ins_allocate_frame (topHc ▸ policy) ⟨Nat.le_trans (by decide) topRm.1, topRm.2⟩
     poolMem (hdr 6) (sysKeyOf topDirty) allocate
   have s0Sub {x : Ptr} (hx : inSpan (b.slotPtr 0) 256 x) : b.inDirtySlots [0] x :=
     ⟨0, by decide, nd 0, hx.1, Nat.lt_of_lt_of_le hx.2 (Nat.add_le_add_left (padLe (by decide)) _)⟩
@@ -128,8 +128,9 @@ private theorem ins_init_whole_frame {progId : Pubkey} {c : Chain} {metas : List
     omega
   have allocDirty : MemStackOr top allocated (b.inDirtySlots [0]) := allocFr.weaken fun _ h => s0Sub (h.elim
     (poolMem.inSpan_sub (by decide : ABI.accDataLenOffset.toNat + (8 : UInt64).toNat ≤ 256)) s0Data)
-  obtain ⟨assgnFr, _, _⟩ := assign_frame (allocHc.trans topHc ▸ policy) (subRm topRm (by decide) (by decide) allocSp)
-    (hdr 0) (hdr 6) (sysKeyOf (topDirty.trans_same (allocDirty.weaken fun _ ⟨i, hi, ndi, hit⟩ =>
+  obtain ⟨assgnFr, _, _⟩ := ins_assign_frame (allocHc.trans topHc ▸ policy)
+    (subRm topRm (by decide) (by decide) allocSp) (hdr 0) (hdr 6)
+    (sysKeyOf (topDirty.trans_same (allocDirty.weaken fun _ ⟨i, hi, ndi, hit⟩ =>
     ⟨i, List.mem_singleton.mp hi ▸ (by decide : 0 ∈ [0, 1]), ndi, hit⟩))) assign
   have assgnDirty : MemStackOr allocated assigned (b.inDirtySlots [0]) := assgnFr.weaken fun _ h => s0Sub
     (poolMem.inSpan_sub (by decide : ABI.accOwnerOffset.toNat + (32 : UInt64).toNat ≤ 256) h)

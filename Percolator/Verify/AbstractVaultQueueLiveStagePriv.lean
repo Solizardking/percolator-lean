@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedVaultQueueCpiPriv
-import Percolator.Verify.TypedSameSlotPoolVaultWdSteps
+import Percolator.Verify.AbstractSameSlotPoolVaultWdSteps
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -12,7 +12,8 @@ Every pre-CPI stage of compiled `handleDepositVault` / `handleWithdrawVault` pre
 namespace Percolator.Verify.AbstractVaultQueueLiveStagePriv
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec Percolator Percolator.PercolatorVault
-open TypedShareLedgerVaultDeposit TypedSameSlotPoolVaultDepCfg TypedSameSlotPoolVaultWdSteps TypedVaultQueueCpiPriv
+open TypedShareLedgerVaultDeposit AbstractSameSlotPoolVaultDepCfg AbstractSameSlotPoolVaultWdSteps
+  TypedVaultQueueCpiPriv
 
 theorem depInit_priv {a : DepositAccounts} {magic : UInt32} {s t : SvmState}
     (run : depositInit a magic s = .ok () t) : PrivCfg s t := by

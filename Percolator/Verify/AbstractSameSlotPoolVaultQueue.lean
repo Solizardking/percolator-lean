@@ -11,8 +11,8 @@ namespace Percolator.Verify.AbstractSameSlotPoolVaultQueue
 open LeanSVM LeanSVM.Verify Percolator Percolator.PercolatorVault
 open Percolator.Verify.TypedShareLedgerTrace Percolator.Verify.TypedShareLedgerOps
 open Percolator.Verify.TypedShareLedgerVault Percolator.Verify.TypedShareLedgerVaultOps
-open Percolator.Verify.TypedVaultAmmRewards Percolator.Verify.TypedSameSlotPoolTypes
-open Percolator.Verify.TypedSameSlotPoolTrace Percolator.Verify.TypedSameSlotPoolVaultPres
+open Percolator.Verify.TypedVaultAmmRewards Percolator.Verify.AbstractSameSlotPoolTypes
+open Percolator.Verify.AbstractSameSlotPoolTrace Percolator.Verify.AbstractSameSlotPoolVaultPres
 open Percolator.Verify.AbstractSameSlotPoolVaultQueueHelper
 
 private theorem rec_queue_rights {p : Pool} {c post : Chain} {rk : Pubkey}

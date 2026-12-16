@@ -9,7 +9,7 @@ namespace Percolator.Verify.AbstractSameSlotPoolInsWdSetup
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.InsuranceModule
 open Percolator.Verify.TypedModuleMathAndIns TypedShareLedgerTrace TypedShareLedgerOps
-open Percolator.Verify.TypedShareLedgerIns TypedShareLedgerInsWithdraw TypedSameSlotPoolTypes
+open Percolator.Verify.TypedShareLedgerIns TypedShareLedgerInsWithdraw AbstractSameSlotPoolTypes
 open Percolator.Verify.AbstractSameSlotPoolInsCpi AbstractSameSlotPoolInsWdCpi AbstractSameSlotPoolInsWdHelper
 open MathSpecs
 open WireAuto.CpiBufAuto (inAccMem)
@@ -147,7 +147,7 @@ theorem ins_wd_post_readback {p : Pool} {c : Chain}
     (erecData ▸ hcool₃) (erecData ▸ hcool₄) (epoolData ▸ hcool₅)
     hqFrame (epoolData ▸ erecData ▸ hcommitExitQueue_2 (erecData.symm ▸ recSpan))
   have burnEq := wd_ix_amount bounds initialEq admission
-  rw [commitTx_mem_eq c metas signers loggedMem]
+  rw [TypedShareLedgerInsDeposit.deposit_commit_mem c metas signers loggedMem]
   have metaAt (i : Fin 10) : (metas[i.val]?).map TxAccMeta.key = some (b.key i) := by
     simp only [TxSlotBundle.key, TxSlotBundle.accMeta]
     rw [List.getElem?_eq_getElem (Nat.lt_of_lt_of_le i.isLt b.hLen)]

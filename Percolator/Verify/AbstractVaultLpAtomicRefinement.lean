@@ -92,7 +92,7 @@ theorem withdraw_zero_payout_atomic_eq {a : AbstractVaultWithdrawExists.Accs} {m
       omega
     simp only [SvmState.readU64, SvmState.readU32] at hLe
     simp only [hLe, decide_true, ↓reduceIte, beq_self_eq_true, Bool.true_or, SolanaM.pure]
-  · exact TypedSameSlotPoolTypes.commitTx_mem_eq c metas signers rfl
+  · exact TypedShareLedgerInsDeposit.deposit_commit_mem c metas signers rfl
 
 /-- Authentic linked-CPI refinement theorem for positive-payout `handleWithdrawVault`:
 runs `pvWithdrawPreCpi` + `hwCpi` directly under

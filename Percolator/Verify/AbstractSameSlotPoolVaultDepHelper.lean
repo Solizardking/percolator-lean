@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedSameSlotPoolVaultDepCfg
+import Percolator.Verify.AbstractSameSlotPoolVaultDepCfg
 import Percolator.Verify.TypedVaultAmmRewards
 
 /-!
@@ -6,21 +6,14 @@ Pure handler-body split and initialization/prefix/apply/table field readbacks
 for `PercolatorVault` Op 2 (`DepositVault`) in Issue #138.
 -/
 
-namespace Percolator.Verify.TypedSameSlotPoolVaultDepHelper
+namespace Percolator.Verify.AbstractSameSlotPoolVaultDepHelper
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.PercolatorVault
 open Percolator.Verify.TypedShareLedgerTrace Percolator.Verify.TypedShareLedgerOps
 open Percolator.Verify.TypedShareLedgerVault Percolator.Verify.TypedShareLedgerVaultOps
 open Percolator.Verify.TypedShareLedgerVaultDeposit Percolator.Verify.TypedVaultAmmRewards
-open Percolator.Verify.TypedSameSlotPoolTypes
-open Percolator.Verify.TypedSameSlotPoolVaultDepCfg
-
-private theorem dep_bind_ite {α β : Type} (p : Prop) [Decidable p]
-    (left right : SolanaM α) (f : α → SolanaM β) :
-    ((if p then left else right) >>= f) = if p then left >>= f else right >>= f := by
-  by_cases h : p
-  · simp only [h, ite_true]
-  · simp only [h, ite_false]
+open Percolator.Verify.AbstractSameSlotPoolTypes
+open Percolator.Verify.AbstractSameSlotPoolVaultDepCfg
 
 theorem dep_body_split {a : DepositAccounts} {amount : UInt64} {magic : UInt32}
     {s t : SvmState} (run : depositBody a amount magic s = .ok () t) :
@@ -44,7 +37,7 @@ theorem dep_body_split {a : DepositAccounts} {amount : UInt64} {magic : UInt32}
     let accs ← depTable a
     cpiVaultTransfer7 a.percProg accs IxOp.depositCollateral amount 0 0 0 0 0) s = .ok () t := by
     simpa only [depositBody, depositInit, depositPrefix, depositPricing, depTable,
-      bind_assoc, dep_bind_ite, pure_bind] using run
+      bind_assoc, deposit_bind_ite, pure_bind] using run
   obtain ⟨⟨⟩, initialized, init, run1⟩ := (bind_ok_iff ..).mp grouped
   obtain ⟨⟨minOut, slot, nav⟩, preState, pre, run2⟩ := (bind_ok_iff ..).mp run1
   dsimp only at run2
@@ -76,74 +69,29 @@ theorem dep_init_extra {a : DepositAccounts} {s t : SvmState}
       (s.readU32 (a.receipt.dataPtr + PvRecOff.magic) ≠ 0 → t = s) := by
   have base := deposit_initialize_frame poolSpan recSpan separate poolKey ownerKey poolKeySep
     ownerKeySep run
-  have hmeta : t.slot = s.slot ∧ t.linkedCalleeProgs = s.linkedCalleeProgs := by
-    unfold depositInit at run
-    split at run
-    · obtain ⟨_, s0, _, r0⟩ := (bind_ok_iff ..).mp run
-      obtain ⟨_, s1, hreq, r1⟩ := (bind_ok_iff ..).mp r0
-      have eq0 : s0 = s := by
-        have h : PureM (AccountView.isSigner a.receipt) := by
-          unfold AccountView.isSigner
-          exact SvmPeel.PureOp.pureM
-        exact h s _ s0 ‹_›
-      have eq1 : s1 = s0 := by
-        unfold SolanaM.require at hreq
-        split at hreq
-        · cases hreq
-          rfl
-        · cases hreq
-      obtain ⟨_, s2, h0, r2⟩ := (bind_ok_iff ..).mp r1
-      obtain ⟨_, s3, h1, r3⟩ := (bind_ok_iff ..).mp r2
-      obtain ⟨_, s4, h2, r4⟩ := (bind_ok_iff ..).mp r3
-      obtain ⟨_, s5, h3, r5⟩ := (bind_ok_iff ..).mp r4
-      have zm := zeroWords_slot_linked _ _ _ h0
-      rw [eq1, eq0] at zm
-      cases h1
-      cases h2
-      cases h3
-      exact (pure_ok_iff ..).mp r5 |>.2 ▸ zm
-    · have h0 : PureM (do
-          SolanaM.require (s.readU32 (a.receipt.dataPtr + PvRecOff.magic) == MAGIC_PVREC)
-            PErr.invalidMagic
-          SolanaM.require (← pubkeyEq (a.receipt.dataPtr + PvRecOff.vault) a.vault.keyPtr)
-            VErr.vaultMismatch
-          SolanaM.require (← pubkeyEq (a.receipt.dataPtr + PvRecOff.owner) a.depositor.keyPtr)
-            PErr.ownerMismatch) := SvmPeel.PureOp.pureM
-      rw [h0 s () t run]
-      exact ⟨rfl, rfl⟩
-  refine ⟨base.1, base.2.1, hmeta.1, ⟨base.2.2.2.2.2.2, hmeta.2⟩, base.2.2.2.1, ?_, ?_⟩
-  · unfold depositInit at run
-    split at run
-    · rename_i fresh
-      svm_symexec run
-      have zero := zeroWords_span recSpan (by decide) (by assumption)
-      have unlZero := readU64_zero_of_span recSpan (off := PvRecOff.withdrawUnlockSlot)
-        (by decide) zero.1
-      simp only [fresh, ite_true]
-      rw [← unlZero]
-      svm_pres_close
-    · rename_i existing
-      svm_symexec run
-      subst t
-      simp only [existing, Bool.false_eq_true, ite_false]
-  · intro hne
-    unfold depositInit at run
-    split at run
-    · rename_i hz
-      exact False.elim (hne (beq_iff_eq.mp hz))
-    · svm_symexec run
-      exact hpost
-
-private theorem dep_count_step {β : Type} {f : UInt64 → SolanaM β} {r : β}
-    {data : Ptr} {pfl : AccountView} {n : UInt64} {s t : SvmState}
-    (bound : n.toNat ≤ 255) (enough : 10 ≤ n.toNat)
-    (run : (pvDepositMktCount data pfl n >>= f) s = .ok r t) :
-    ∃ count, count.toNat ≤ 255 ∧ f count s = .ok r t := by
-  obtain ⟨count, u, head, tail⟩ := (bind_ok_iff ..).mp run
-  have pureOp : PureM (pvDepositMktCount data pfl n) := by
-    unfold pvDepositMktCount
-    exact SvmPeel.PureOp.pureM
-  exact ⟨count, deposit_count_bound bound enough head, pureOp s count u head ▸ tail⟩
+  unfold depositInit at run
+  split at run
+  · rename_i fresh
+    svm_symexec run
+    have zero := zeroWords_span recSpan (by decide) (by assumption)
+    have unlZero := readU64_zero_of_span recSpan (off := PvRecOff.withdrawUnlockSlot)
+      (by decide) zero.1
+    have hmeta : t.slot = s.slot ∧ t.linkedCalleeProgs = s.linkedCalleeProgs := by
+      have zm := zeroWords_slot_linked _ _ _ hzero
+      cases hcopy_1
+      cases hcopy
+      subst hs₂
+      exact zm
+    refine ⟨base.1, base.2.1, hmeta.1, ⟨base.2.2.2.2.2.2, hmeta.2⟩, base.2.2.2.1, ?_,
+      fun hne => (hne (beq_iff_eq.mp fresh)).elim⟩
+    simp only [fresh, ite_true]
+    rw [← unlZero]
+    svm_pres_close
+  · rename_i existing
+    svm_symexec run
+    subst hpost
+    exact ⟨base.1, rfl, rfl, ⟨rfl, rfl⟩, base.2.2.2.1,
+      by simp only [existing, Bool.false_eq_true, ite_false], fun _ => rfl⟩
 
 private theorem dep_nav_full_step {β : Type} {f : (UInt64 × UInt64) → SolanaM β} {r : β}
     {data ctx slot : UInt64} {pfl perc : AccountView} {s t : SvmState}
@@ -158,14 +106,9 @@ private theorem dep_nav_full_step {β : Type} {f : (UInt64 × UInt64) → Solana
   refine ⟨q, u, head, effect.1, effect.2, dep_nav_cfg head, ?_, tail⟩
   have limit : STACK_MEM_HI.toNat + 24 < 2 ^ 64 := by decide
   have h16 : (16 : UInt64).toNat = 16 := rfl
+  subst ctxEq
   have hadd := u64_add_toNat_noWrap (a := s.stackSp) (b := 16) (by omega)
-  apply effect.1.readU64_preserved
-  · rw [ctxEq, hadd]
-    omega
-  · rw [ctxEq, hadd]
-    omega
-  · intro _ _ hit
-    exact hit
+  exact effect.1.readU64_preserved (by omega) (by omega) (fun _ _ hit => hit)
 
 private theorem dep_spot_full_step {β : Type} {f : Unit → SolanaM β} {r : β}
     {data ctx : UInt64} {pfl perc : AccountView} {s t : SvmState}
@@ -178,24 +121,6 @@ private theorem dep_spot_full_step {β : Type} {f : Unit → SolanaM β} {r : β
   obtain ⟨⟨⟩, u, head, tail⟩ := (bind_ok_iff ..).mp run
   have effect := deposit_spot_stack room hi count head
   exact ⟨u, head, effect.1, effect.2, dep_spot_cfg (by omega) head, tail⟩
-
-private theorem dep_clock_slot {p rc : UInt64} {s t : SvmState}
-    (run : sysGetClock p s = .ok rc t) (ok : rc = 0) :
-    t.readU64 (p + 0) = s.slot := by
-  by_cases h0 : p = 0
-  · rw [(sysGetClock_spec p s).1 h0] at run
-    cases run
-    cases ok
-  · by_cases hAcc : p.toNat < ACC_MEM_LO.toNat
-    · by_cases hAlign : p.toNat % 8 = 0
-      · obtain ⟨s', hEq, hslot, _⟩ := (sysGetClock_spec p s).2 h0 hAcc hAlign
-        rw [hEq] at run
-        cases run
-        rwa [u64_add_0]
-      · rw [sysGetClock_abort p s (Or.inr hAlign)] at run
-        cases run
-    · rw [sysGetClock_abort p s (Or.inl (Nat.not_lt.mp hAcc))] at run
-      cases run
 
 theorem dep_prefix_spec {a : DepositAccounts} {amount minOut slot nav : UInt64}
     {s t : SvmState} (room : MathSpecs.StackRoom s 2400) (bound : a.n.toNat ≤ 255)
@@ -210,7 +135,7 @@ theorem dep_prefix_spec {a : DepositAccounts} {amount minOut slot nav : UInt64}
     exact SvmPeel.PureOp.pureM
   rw [pureOp s optional u head] at run
   unfold PercolatorVault.getClockSlot at run
-  svm_symexec +split run using [dep_count_step, dep_nav_full_step, dep_spot_full_step]
+  svm_symexec +split run using [deposit_count_step, dep_nav_full_step, dep_spot_full_step]
   all_goals try first | assumption | rfl | omega
   all_goals try (solve | simp_all only [writeU64_stackSp, SymExec.withStackSp])
   all_goals try (solve |
@@ -218,8 +143,11 @@ theorem dep_prefix_spec {a : DepositAccounts} {amount minOut slot nav : UInt64}
     exact hpvDepositMktCount)
   all_goals
     obtain ⟨rfl, rfl, rfl⟩ := Prod.mk.inj hret
-    have hSlot := dep_clock_slot hclock hreq
-    rw [hs₁] at hSlot
+    have hSlot : s₂.readU64 (a_1 + 0) = s.slot := by
+      rcases hclock_1 with ⟨-, h1, -⟩ | ⟨-, -, -, -, h, -⟩
+      · exact absurd (h1.symm.trans hreq) (by decide)
+      · rw [u64_add_0, h, hs₁]
+        rfl
     refine ⟨hSlot, by svm_pres_close, PeelFrameAuto.StackStep.mono hstack (by decide), ?_⟩
     have clock := dep_clock_cfg hclock
     have startCfg : DepCfg s s₆ := by
@@ -252,12 +180,8 @@ theorem dep_apply_extra {rData vData : Ptr} {existing : Bool}
       by svm_pres_close, eff.2.2.1, by svm_pres_close⟩
     all_goals first | rfl | svm_pres_close
 
-end Percolator.Verify.TypedSameSlotPoolVaultDepHelper
+end Percolator.Verify.AbstractSameSlotPoolVaultDepHelper
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedSameSlotPoolVaultDepHelper."
-
-#print axioms Percolator.Verify.TypedSameSlotPoolVaultDepHelper.dep_body_split
-#print axioms Percolator.Verify.TypedSameSlotPoolVaultDepHelper.dep_init_extra
-#print axioms Percolator.Verify.TypedSameSlotPoolVaultDepHelper.dep_prefix_spec
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractSameSlotPoolVaultDepHelper."

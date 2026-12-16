@@ -11,8 +11,8 @@ open LeanSVM LeanSVM.Verify LeanSVM.CPI LeanSVM.Verify.CpiInvokeAuto Percolator 
 open Percolator.Verify.TypedShareLedgerTrace Percolator.Verify.TypedShareLedgerOps
 open Percolator.Verify.TypedShareLedgerVault Percolator.Verify.TypedShareLedgerVaultOps
 open Percolator.Verify.TypedShareLedgerVaultTakeover Percolator.Verify.TypedShareLedgerVaultTakeoverCommit
-open Percolator.Verify.TypedSameSlotPoolTypes Percolator.Verify.TypedSameSlotPoolTrace
-open Percolator.Verify.TypedSameSlotPoolVaultPres Percolator.Verify.AbstractSameSlotPoolVaultInitSplit
+open Percolator.Verify.AbstractSameSlotPoolTypes Percolator.Verify.AbstractSameSlotPoolTrace
+open Percolator.Verify.AbstractSameSlotPoolVaultPres Percolator.Verify.AbstractSameSlotPoolVaultInitSplit
 
 theorem vault_init_step {p : Pool} {c : Chain} {metas : List TxAccMeta} {signers : List Pubkey}
     {ix : ByteArray} {hCpi : VerifyCpiHandler} {t : SvmState} (hk : p.kind = .vault)

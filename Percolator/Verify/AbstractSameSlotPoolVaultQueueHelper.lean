@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedSameSlotPoolVaultPres
+import Percolator.Verify.AbstractSameSlotPoolVaultPres
 
 /-!
 Shared committed-field readback for `PercolatorVault` queue operations
@@ -10,8 +10,8 @@ namespace Percolator.Verify.AbstractSameSlotPoolVaultQueueHelper
 open LeanSVM LeanSVM.Verify Percolator Percolator.PercolatorVault
 open Percolator.Verify.TypedShareLedgerTrace Percolator.Verify.TypedShareLedgerOps
 open Percolator.Verify.TypedShareLedgerVault Percolator.Verify.TypedShareLedgerVaultOps
-open Percolator.Verify.TypedSameSlotPoolTypes Percolator.Verify.TypedSameSlotPoolTrace
-open Percolator.Verify.TypedSameSlotPoolVaultPres
+open Percolator.Verify.AbstractSameSlotPoolTypes Percolator.Verify.AbstractSameSlotPoolTrace
+open Percolator.Verify.AbstractSameSlotPoolVaultPres
 
 private theorem queue_clean {a sa da wa b sb off width : Ptr} {s t : SvmState}
     (ha : SpanValid a sa) (disj : spansDisjoint a sa b sb)

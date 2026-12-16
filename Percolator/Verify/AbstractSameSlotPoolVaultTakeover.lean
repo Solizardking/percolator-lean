@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedSameSlotPoolVaultPres
+import Percolator.Verify.AbstractSameSlotPoolVaultPres
 
 /-!
 Same-slot timing and withdrawal-rights preservation for `PercolatorVault`
@@ -11,8 +11,8 @@ open LeanSVM LeanSVM.Verify LeanSVM.CPI LeanSVM.Verify.CpiInvokeAuto Percolator 
 open Percolator.Verify.TypedShareLedgerTrace Percolator.Verify.TypedShareLedgerOps
 open Percolator.Verify.TypedShareLedgerVault Percolator.Verify.TypedShareLedgerVaultOps
 open Percolator.Verify.TypedShareLedgerVaultTakeover Percolator.Verify.TypedShareLedgerVaultTakeoverCommit
-open Percolator.Verify.TypedSameSlotPoolTypes Percolator.Verify.TypedSameSlotPoolTrace
-open Percolator.Verify.TypedSameSlotPoolVaultPres
+open Percolator.Verify.AbstractSameSlotPoolTypes Percolator.Verify.AbstractSameSlotPoolTrace
+open Percolator.Verify.AbstractSameSlotPoolVaultPres
 
 private theorem takeover_calls_same_slot {p : Pool} {c : Chain} {metas : List TxAccMeta}
     {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler} {u t : SvmState}

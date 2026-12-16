@@ -23,7 +23,7 @@ open Percolator.Verify.TypedShareLedgerVaultWithdraw Percolator.Verify.TypedShar
 open Percolator.Verify.AbstractVaultDeposit Percolator.Verify.TypedQueueNiMath
 open Percolator.Verify.TypedVaultQueueNiSteps Percolator.Verify.TypedVaultQueueNiReadback
 open Percolator.Verify.TypedVaultQueueNiWithdrawAux Percolator.Verify.TypedVaultQueueNiCommit
-open Percolator.Verify.TypedSameSlotPoolVaultWdPre Percolator.Verify.TypedSameSlotPoolVaultWdBookHelper
+open Percolator.Verify.AbstractSameSlotPoolVaultWdPre Percolator.Verify.AbstractSameSlotPoolVaultWdBookHelper
 open Percolator.Verify.AbstractVaultWithdrawExists (Accs hwCpi)
 open Percolator.Verify.AbstractVaultSettleStage Percolator.Verify.AbstractVaultSettleBurn
 open Percolator.Verify.AbstractVaultSettleBook Percolator.Verify.AbstractVaultSettleFrame

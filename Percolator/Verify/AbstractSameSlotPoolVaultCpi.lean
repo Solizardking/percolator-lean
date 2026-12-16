@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedSameSlotPoolVaultPres
+import Percolator.Verify.AbstractSameSlotPoolVaultPres
 
 /-!
 One-byte CPI commit helpers and pure handler splits for `PercolatorVault`
@@ -10,7 +10,7 @@ namespace Percolator.Verify.AbstractSameSlotPoolVaultCpi
 open LeanSVM LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.DoStep LeanSVM.Verify.CpiInvokeAuto
 open Percolator Percolator.PercolatorVault
 open Percolator.Verify.TypedShareLedgerTrace TypedShareLedgerOps TypedShareLedgerVault TypedShareLedgerVaultOps
-open Percolator.Verify.TypedSameSlotPoolTypes TypedSameSlotPoolTrace TypedSameSlotPoolVaultPres
+open Percolator.Verify.AbstractSameSlotPoolTypes AbstractSameSlotPoolTrace AbstractSameSlotPoolVaultPres
 
 def matcherCpi (percProg vaultPfl vaultAuthPda mc : AccountView)
     (vk : Ptr) (bump : UInt8) : SolanaM Unit := do

@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractVaultLinkedDepositStage
-import Percolator.Verify.TypedSameSlotPoolVaultDepHelper
+import Percolator.Verify.AbstractSameSlotPoolVaultDepHelper
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -15,8 +15,8 @@ the table holds the seven forwarded account views.
 namespace Percolator.Verify.AbstractVaultLinkedDepositPre
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec Percolator Percolator.PercolatorVault
-open Percolator.Verify.TypedShareLedgerVaultDeposit Percolator.Verify.TypedSameSlotPoolVaultDepCfg
-open Percolator.Verify.TypedSameSlotPoolVaultDepHelper Percolator.Verify.TypedVaultQueueCpiPriv
+open Percolator.Verify.TypedShareLedgerVaultDeposit Percolator.Verify.AbstractSameSlotPoolVaultDepCfg
+open Percolator.Verify.AbstractSameSlotPoolVaultDepHelper Percolator.Verify.TypedVaultQueueCpiPriv
 open Percolator.Verify.AbstractVaultQueueLiveStagePriv Percolator.Verify.AbstractVaultLinkedDepositTx
 open Percolator.Verify.AbstractVaultLinkedDepositStage
 

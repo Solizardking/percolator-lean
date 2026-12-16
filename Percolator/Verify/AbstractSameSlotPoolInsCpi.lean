@@ -12,7 +12,7 @@ namespace Percolator.Verify.AbstractSameSlotPoolInsCpi
 open LeanSVM LeanSVM.Verify Percolator LeanSVM.CPI LeanSVM.Verify.CpiInvokeAuto
 open Percolator.InsuranceModule
 open Percolator.Verify.TypedShareLedgerTrace TypedShareLedgerOps TypedShareLedgerIns
-open Percolator.Verify.TypedSameSlotPoolTypes TypedInsCpiForward
+open Percolator.Verify.AbstractSameSlotPoolTypes TypedInsCpiForward
 open Percolator.Verify.AbstractSameSlotPoolInsRequest AbstractSameSlotPoolInsCpiHelper
 open WireAuto.CpiBufAuto (inAccMem)
 

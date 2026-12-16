@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractExactVaultSpecWithdrawPay
-import Percolator.Verify.TypedSameSlotPoolVaultWdHelper
+import Percolator.Verify.AbstractSameSlotPoolVaultWdHelper
 
 /-! # Exact Vault Spec: `handleWithdrawVault` (Op 3, Issue #171)
 
@@ -80,7 +80,7 @@ theorem withdraw_exact {a : SettleAccs} {n slot : UInt64} {ix : LeanSVM.ByteSlic
     (P : WithdrawPre a n ix s) (n11 : 11 ≤ n.toNat) (clock : PercolatorVault.getClockSlot s = .ok slot sC)
     (run : hwNav a n ix slot sC = .ok () t) : WithdrawExact a ix s t := by
   obtain ⟨G, ispan, iv, count, room, hi⟩ := P
-  obtain ⟨hSlot, clkF, clkS, _⟩ := TypedSameSlotPoolVaultWdHelper.wd_clock_extra (by omega) hi clock
+  obtain ⟨hSlot, clkF, clkS, _⟩ := AbstractSameSlotPoolVaultWdHelper.wd_clock_extra (by omega) hi clock
   subst hSlot
   have c1 := clkS.1
   have c2 := clkS.2
@@ -155,7 +155,7 @@ theorem handleWithdrawVault_exact {input : Ptr} {s t : SvmState} (run : handleWi
       nextCursor a.vaultAuthPda s = .ok a.mint s ∧ nextCursor a.mint s = .ok a.dexVault s ∧
       nextCursor a.dexVault s = .ok a.tokProg s ∧ nextCursor a.tokProg s = .ok a.percProg s ∧
       (WithdrawPre a n ix s → WithdrawExact a ix s t) := by
-  obtain ⟨a, e, slot, sC, _, clock, nav⟩ := TypedSameSlotPoolVaultWdHelper.wd_entry_extra run
+  obtain ⟨a, e, slot, sC, _, clock, nav⟩ := AbstractSameSlotPoolVaultWdHelper.wd_entry_extra run
   exact ⟨e.count, e.slice, e.program, a, e.parsed, e.cursor0, e.cursor1, e.cursor2, e.cursor3, e.cursor4, e.cursor5,
     e.cursor6, e.cursor7, e.cursor8, e.cursor9,
     fun P => withdraw_exact P (UInt64.le_iff_toNat_le.mp e.enough.1) clock nav⟩

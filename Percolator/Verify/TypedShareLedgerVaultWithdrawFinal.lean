@@ -28,7 +28,7 @@ open Percolator.Verify.TypedShareLedgerVaultWithdrawCommit
 open LeanSVM.Verify.TxCommitFrame
 
 /-- Withdrawal marshaling retains the callback and the linked-program configuration. -/
-private theorem withdraw_transfer_config (perc trail : AccountView) (accs amount vk count : Ptr)
+theorem withdraw_transfer_config (perc trail : AccountView) (accs amount vk count : Ptr)
     (bump : UInt8) :
     TakeoverConfig (cpiVaultTransfer7 perc accs IxOp.withdrawCollateral amount vk bump 1 trail count) := by
   unfold cpiVaultTransfer7

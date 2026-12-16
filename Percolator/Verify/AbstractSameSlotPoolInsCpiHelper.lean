@@ -10,7 +10,7 @@ namespace Percolator.Verify.AbstractSameSlotPoolInsCpiHelper
 open LeanSVM LeanSVM.Verify Percolator LeanSVM.CPI LeanSVM.Verify.CpiInvokeAuto
 open Percolator.InsuranceModule
 open Percolator.Verify.TypedShareLedgerTrace TypedShareLedgerOps TypedShareLedgerIns TypedInsCpiForward
-open Percolator.Verify.TypedSameSlotPoolTypes AbstractSameSlotPoolInsRequest
+open Percolator.Verify.AbstractSameSlotPoolTypes AbstractSameSlotPoolInsRequest
 open WireAuto.CpiBufAuto (inAccMem)
 
 theorem ins_liq_mapped_mems {pid : Pubkey} {c : Chain} {metas : List TxAccMeta}

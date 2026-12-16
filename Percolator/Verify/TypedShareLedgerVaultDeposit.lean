@@ -1098,7 +1098,7 @@ private def depositTable (a : DepositAccounts) : SolanaM Ptr := do
   storeU64 accs 48 a.tokProg
   pure accs
 
-private theorem deposit_bind_ite {α β : Type} (p : Prop) [Decidable p]
+theorem deposit_bind_ite {α β : Type} (p : Prop) [Decidable p]
     (left right : SolanaM α) (f : α → SolanaM β) :
     ((if p then left else right) >>= f) = if p then left >>= f else right >>= f := by
   by_cases h : p
@@ -1212,7 +1212,7 @@ theorem deposit_count_bound {data : Ptr} {pfl : AccountView} {n count : UInt64} 
     change (n.toNat - 11) / 2 ≤ 255
     omega
 
-private theorem deposit_count_step {β : Type} {f : UInt64 → SolanaM β} {r : β}
+theorem deposit_count_step {β : Type} {f : UInt64 → SolanaM β} {r : β}
     {data : Ptr} {pfl : AccountView} {n : UInt64} {s t : SvmState}
     (bound : n.toNat ≤ 255) (enough : 10 ≤ n.toNat)
     (run : (pvDepositMktCount data pfl n >>= f) s = .ok r t) :

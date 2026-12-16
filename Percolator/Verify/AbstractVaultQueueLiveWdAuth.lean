@@ -2,7 +2,7 @@ import Percolator.Verify.TypedVaultQueueCpiTransfer
 import Percolator.Verify.TypedVaultQueueCpiWdStage
 import Percolator.Verify.TypedVaultQueueCpiWdTrail
 import Percolator.Verify.TypedVaultQueueCpiCommitAux
-import Percolator.Verify.TypedSameSlotPoolVaultWdCpi
+import Percolator.Verify.AbstractSameSlotPoolVaultWdCpi
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -19,7 +19,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.CPI LeanSVM.Verify.CpiInvokeAuto LeanSVM.Ver
 open Percolator.Core Percolator.PercolatorVault
 open TypedShareLedgerVaultOps TypedShareLedgerVaultTakeover TypedShareLedgerVaultWithdraw
 open TypedShareLedgerVaultWithdrawCommit TypedShareLedgerVaultTakeoverCommit TypedShareLedgerVaultTrace
-open TypedSameSlotPoolVaultWdCpi TypedVaultQueueCpiTransfer TypedVaultQueueCpiWdStage TypedVaultQueueCpiDepFrame
+open AbstractSameSlotPoolVaultWdCpi TypedVaultQueueCpiTransfer TypedVaultQueueCpiWdStage TypedVaultQueueCpiDepFrame
 open TypedVaultQueueCpiWdTrail TypedVaultQueueCpiCommitAux
 
 /-- Authentic-CPI postcondition for Op 3 (`WithdrawVault`) `hwCpi` with `payout > 0`

@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractVaultDustSettleGuard
-import Percolator.Verify.TypedSameSlotPoolVaultWdHelper
+import Percolator.Verify.AbstractSameSlotPoolVaultWdHelper
 
 /-!
 Issue #194 (`handleSettleMaturedWithdrawVault`, Op 9): maturity and ledger accounting of every successful
@@ -171,7 +171,7 @@ theorem compiled_settle_matured_accounting {input : Ptr} {s t : SvmState}
       hparse, hcursor, hcursor_1, hcursor_2, hcursor_3, hcursor_4, hcursor_5, hcursor_6, hcursor_7, hcursor_8,
       hcursor_9, fun ⟨G, count, room, hi⟩ => ?_⟩
     obtain ⟨curSlot, sC, hClk, h⟩ := (bind_ok_iff ..).mp h
-    obtain ⟨hSlot, clkF, clkS, _⟩ := TypedSameSlotPoolVaultWdHelper.wd_clock_extra (by omega) hi hClk
+    obtain ⟨hSlot, clkF, clkS, _⟩ := AbstractSameSlotPoolVaultWdHelper.wd_clock_extra (by omega) hi hClk
     svm_symexec +split h
   all_goals
     obtain ⟨⟨cap, nav⟩, navOut, hNav, h⟩ := (bind_ok_iff ..).mp h

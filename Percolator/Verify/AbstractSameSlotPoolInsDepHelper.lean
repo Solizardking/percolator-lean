@@ -10,7 +10,7 @@ namespace Percolator.Verify.AbstractSameSlotPoolInsDepHelper
 
 open LeanSVM LeanSVM.Verify Percolator LeanSVM.CPI LeanSVM.Verify.CpiInvokeAuto Percolator.InsuranceModule
 open Percolator.Verify.TypedModuleMathAndIns TypedShareLedgerOps TypedShareLedgerIns TypedInsCpiForward
-open Percolator.Verify.TypedSameSlotPoolTypes AbstractSameSlotPoolInsRequest AbstractSameSlotPoolInsCpiHelper
+open Percolator.Verify.AbstractSameSlotPoolTypes AbstractSameSlotPoolInsRequest AbstractSameSlotPoolInsCpiHelper
 open WireAuto.CpiBufAuto (inAccMem)
 
 /-- Post-commit field readbacks for a successful `InsuranceModule.handleDeposit`. -/

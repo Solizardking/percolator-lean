@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedSameSlotPoolTypes
+import Percolator.Verify.AbstractSameSlotPoolTypes
 
 /-!
 Flow extraction, compiled same-slot step and trace relations (`PoolFlowStep`,
@@ -10,7 +10,7 @@ Issue #198). An Op 9 flow burns the receipt's whole queued request and is record
 participant whenever account 2 (the receipt owner wallet) is `p.owner`, whoever sent the transaction.
 -/
 
-namespace Percolator.Verify.TypedSameSlotPoolTrace
+namespace Percolator.Verify.AbstractSameSlotPoolTrace
 
 open LeanSVM LeanSVM.Verify Percolator
 open Percolator.InsuranceModule Percolator.PercolatorVault
@@ -19,7 +19,7 @@ open Percolator.Verify.TypedShareLedgerOps
 open Percolator.Verify.TypedShareLedgerVaultOps
 open Percolator.Verify.TypedShareLedgerVaultTakeoverCommit
 open Percolator.Verify.TypedShareLedgerVaultWithdrawFinal
-open Percolator.Verify.TypedSameSlotPoolTypes
+open Percolator.Verify.AbstractSameSlotPoolTypes
 
 def insWithdrawPayout (c : Chain) (kind : PoolKind) (metas : List TxAccMeta) (ix : ByteArray) : Nat :=
   let poolKey := ((metas[0]?).map TxAccMeta.key).getD Pubkey.zero
@@ -196,15 +196,10 @@ inductive PoolSlotTrace (p : Pool) : Chain → Chain → List Flow → Prop wher
 theorem PoolFlowStep.slot_eq {p : Pool} {c d : Chain} {f : Flow}
     (step : PoolFlowStep p c d f) : c.slot = d.slot := by
   cases step with
-  | insExecute _ c metas signers ix hCpi _ _ _ =>
+  | insExecute | vaultExecute =>
       unfold executeChainTxnWithCpi
       dsimp only
-      cases InsuranceModule.dispatch ACC_MEM_LO (serializeTxWithCpi c metas signers ix p.program hCpi)
-      all_goals rfl
-  | vaultExecute _ c metas signers ix hCpi _ _ =>
-      unfold executeChainTxnWithCpi
-      dsimp only
-      cases PercolatorVault.dispatch ACC_MEM_LO (serializeTxWithCpi c metas signers ix p.program hCpi)
+      split
       all_goals rfl
   | external _ _ _ _ _ _ sameSlot => exact sameSlot
   | frame _ sameSlot => exact sameSlot
@@ -214,20 +209,10 @@ private theorem stepFlow_burn_zero {α : Type} {res : SvmStep α} {p : Pool}
     (hpay : (byteArrayReadU64 ix 1).toNat = 0 → pay = 0)
     (hb : (mkStepFlow res p metas ix depOp wdOp pay).burn = 0) :
     (mkStepFlow res p metas ix depOp wdOp pay).payout = 0 := by
-  unfold mkStepFlow at hb ⊢
-  cases res with
-  | err _ _ => rfl
-  | ok _ _ =>
-      dsimp only at hb ⊢
-      split
-      · split
-        · rfl
-        · split
-          · rename_i h1 h2 h3
-            rw [ite_eq_left h1, ite_eq_right h2, ite_eq_left h3] at hb
-            exact hpay hb
-          · rfl
-      · rfl
+  revert hb
+  unfold mkStepFlow
+  repeat' first | split | dsimp only
+  all_goals first | exact fun _ => rfl | exact hpay
 
 theorem PoolFlowStep.burn_zero_payout_zero {p : Pool} {c d : Chain} {f : Flow}
     (step : PoolFlowStep p c d f) (hb : f.burn = 0) : f.payout = 0 := by
@@ -237,22 +222,11 @@ theorem PoolFlowStep.burn_zero_payout_zero {p : Pool} {c d : Chain} {f : Flow}
   | vaultExecute _ c metas signers ix hCpi _ _ =>
       by_cases settle : 0 < ix.size ∧ byteArrayRead ix 0 = 9
       · rw [vaultStepFlow_settle settle.1 settle.2] at hb ⊢
-        unfold mkSettleFlow at hb ⊢
         revert hb
-        cases PercolatorVault.dispatch ACC_MEM_LO (serializeTxWithCpi c metas signers ix p.program hCpi) with
-        | err _ _ => exact fun _ => rfl
-        | ok _ _ =>
-            intro hb
-            by_cases cond : (metas[0]?).map TxAccMeta.key = some p.key ∧
-                (metas[2]?).map TxAccMeta.key = some p.owner
-            · simp only [cond, and_self, ↓reduceIte] at hb ⊢
-              exact vaultSettlePayout_burn_zero hb
-            · simp only [cond, ↓reduceIte]
-      · have other : ix.size = 0 ∨ byteArrayRead ix 0 ≠ 9 := by
-          by_cases z : ix.size = 0
-          · exact Or.inl z
-          · exact Or.inr (fun g => settle ⟨by omega, g⟩)
-        rw [vaultStepFlow_eq_mk other] at hb ⊢
+        unfold mkSettleFlow
+        repeat' split
+        all_goals first | exact fun _ => rfl | exact vaultSettlePayout_burn_zero
+      · rw [vaultStepFlow_eq_mk ((Nat.eq_zero_or_pos _).imp_right fun pos g => settle ⟨pos, g⟩)] at hb ⊢
         exact stepFlow_burn_zero (fun h => vaultWithdrawPayout_burn_zero h) hb
   | external _ _ _ _ _ _ _ => rfl
   | frame _ _ => rfl
@@ -265,10 +239,7 @@ theorem PoolFlowStep.toInsStep {p : Pool} {c d : Chain} {f : Flow}
       exact .execute c metas signers ix hCpi bounds env td
   | vaultExecute hvk _ _ _ _ _ _ _ =>
       rcases hk with h | h
-      · rw [h] at hvk
-        cases hvk
-      · rw [h] at hvk
-        cases hvk
+      all_goals cases h.symm.trans hvk
   | external ext diff io ip as' run _ => exact .external ext diff io ip as' run
   | frame accounts _ => exact .frame accounts
 
@@ -278,10 +249,7 @@ theorem PoolFlowStep.toVaultStep {p : Pool} {c d : Chain} {f : Flow}
   cases step with
   | insExecute hik _ _ _ _ _ _ _ _ =>
       rcases hik with h | h
-      · rw [h] at hk
-        cases hk
-      · rw [h] at hk
-        cases hk
+      all_goals cases h.symm.trans hk
   | vaultExecute _ c metas signers ix hCpi bounds env =>
       exact .execute c metas signers ix hCpi bounds env
   | external ext diff io ip as' run _ => exact .external ext diff io ip as' run
@@ -301,13 +269,8 @@ theorem PoolSlotTrace.toVaultTrace {p : Pool} {c d : Chain} {fs : List Flow}
   | refl => exact .refl _
   | snoc _ step ih => exact .snoc ih (step.toVaultStep hk)
 
-end Percolator.Verify.TypedSameSlotPoolTrace
+end Percolator.Verify.AbstractSameSlotPoolTrace
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedSameSlotPoolTrace."
-
-#print axioms Percolator.Verify.TypedSameSlotPoolTrace.PoolFlowStep.slot_eq
-#print axioms Percolator.Verify.TypedSameSlotPoolTrace.PoolFlowStep.burn_zero_payout_zero
-#print axioms Percolator.Verify.TypedSameSlotPoolTrace.PoolSlotTrace.toInsTrace
-#print axioms Percolator.Verify.TypedSameSlotPoolTrace.PoolSlotTrace.toVaultTrace
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractSameSlotPoolTrace."

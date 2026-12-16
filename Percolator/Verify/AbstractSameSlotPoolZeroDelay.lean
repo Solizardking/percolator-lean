@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedSameSlotPoolTypes
+import Percolator.Verify.AbstractSameSlotPoolTypes
 import Percolator.Verify.TypedInsWithdrawExists
 import Percolator.Verify.AbstractVaultWithdrawFinal
 import Percolator.Verify.AbstractVaultWithdrawFullM
@@ -8,7 +8,7 @@ import LeanSVM.Verify.Hygiene
 set_option autoImplicit false
 namespace Percolator.Verify.AbstractSameSlotPoolZeroDelay
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.InsuranceModule Percolator.PercolatorVault
-open TypedSameSlotPoolTypes TypedInsWithdrawExists AbstractVaultWithdrawExists AbstractVaultWithdrawCpi AccountView
+open AbstractSameSlotPoolTypes TypedInsWithdrawExists AbstractVaultWithdrawExists AbstractVaultWithdrawCpi AccountView
 open AbstractVaultWithdrawFinal AbstractVaultWithdrawFull AbstractVaultWithdrawFlat
 /-- When `withdrawDelaySlots = 0`, `wdPayNat` equals the uncapped pro-rata payout. -/
 theorem ins_zero_delay_wdPayNat (s : SvmState) (ix : LeanSVM.ByteSlice) (pData rData : Ptr) (ins : UInt64) (hdel :

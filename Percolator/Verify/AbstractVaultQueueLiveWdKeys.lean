@@ -1,5 +1,5 @@
-import Percolator.Verify.TypedSameSlotPoolVaultWdPre
-import Percolator.Verify.TypedSameSlotPoolVaultWdCpi
+import Percolator.Verify.AbstractSameSlotPoolVaultWdPre
+import Percolator.Verify.AbstractSameSlotPoolVaultWdCpi
 import Percolator.Verify.TypedVaultQueueCpiDepFrame
 import Percolator.Verify.TypedVaultQueueCpiDepKeys
 import Percolator.Verify.TypedVaultQueueCpiCommitAux
@@ -19,7 +19,7 @@ namespace Percolator.Verify.AbstractVaultQueueLiveWdKeys
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec LeanSVM.Verify.TxCommitFrame Percolator Percolator.PercolatorVault
 open TypedShareLedgerTrace TypedShareLedgerVaultWithdraw TypedVaultQueueNiReadback TypedVaultQueueNiWithdrawAux
 open TypedVaultQueueNiSteps TypedVaultQueueLiveMath AbstractVaultLpDelta TypedShareLedgerVaultWithdrawCommit
-open TypedShareLedgerVaultTrace TypedSameSlotPoolVaultWdCpi TypedVaultQueueCpiDepFrame TypedVaultQueueCpiDepKeys
+open TypedShareLedgerVaultTrace AbstractSameSlotPoolVaultWdCpi TypedVaultQueueCpiDepFrame TypedVaultQueueCpiDepKeys
 open TypedVaultQueueCpiCommitAux
 
 theorem wd_dispatch_to_handler {progId : Pubkey} {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey}

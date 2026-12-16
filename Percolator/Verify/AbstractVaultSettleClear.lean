@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractVaultSettleBook
-import Percolator.Verify.TypedSameSlotPoolVaultWdCpi
+import Percolator.Verify.AbstractSameSlotPoolVaultWdCpi
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -25,9 +25,9 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.TxCommitFrame Percolator Percolator.P
 open Percolator.Verify.TypedShareLedgerTrace Percolator.Verify.TypedShareLedgerVault
 open Percolator.Verify.TypedShareLedgerVaultWithdraw Percolator.Verify.TypedShareLedgerVaultWithdrawCommit
 open Percolator.Verify.TypedShareLedgerVaultWithdrawFinal Percolator.Verify.TypedShareLedgerVaultTakeoverCommit
-open Percolator.Verify.TypedShareLedgerVaultTrace Percolator.Verify.TypedSameSlotPoolTypes
-open Percolator.Verify.TypedSameSlotPoolVaultWdPre Percolator.Verify.TypedSameSlotPoolVaultWdBookHelper
-open Percolator.Verify.TypedSameSlotPoolVaultWdCpi
+open Percolator.Verify.TypedShareLedgerVaultTrace Percolator.Verify.AbstractSameSlotPoolTypes
+open Percolator.Verify.AbstractSameSlotPoolVaultWdPre Percolator.Verify.AbstractSameSlotPoolVaultWdBookHelper
+open Percolator.Verify.AbstractSameSlotPoolVaultWdCpi
 open Percolator.Verify.AbstractVaultSettleStage Percolator.Verify.AbstractVaultSettleBook
 
 /-- The settled request is cleared on the committed chain: `vault` is account 0 and `rec` account 1. -/

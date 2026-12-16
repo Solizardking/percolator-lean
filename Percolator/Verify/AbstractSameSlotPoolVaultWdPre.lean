@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedSameSlotPoolVaultWdSteps
+import Percolator.Verify.AbstractSameSlotPoolVaultWdSteps
 import Percolator.Verify.TypedShareLedgerVaultTrace
 
 /-!
@@ -6,15 +6,15 @@ Admission bundle and pre-CPI memory-preservation helpers for `PercolatorVault`
 Op 3 (`WithdrawVault`) in Issue #138.
 -/
 
-namespace Percolator.Verify.TypedSameSlotPoolVaultWdPre
+namespace Percolator.Verify.AbstractSameSlotPoolVaultWdPre
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.PercolatorVault
 open Percolator.Verify.TypedShareLedgerTrace Percolator.Verify.TypedShareLedgerOps
 open Percolator.Verify.TypedShareLedgerVault Percolator.Verify.TypedShareLedgerVaultOps
 open Percolator.Verify.TypedShareLedgerVaultWithdraw
 open Percolator.Verify.TypedShareLedgerVaultWithdrawCommit
-open Percolator.Verify.TypedSameSlotPoolTypes
-open Percolator.Verify.TypedSameSlotPoolVaultDepCfg
+open Percolator.Verify.AbstractSameSlotPoolTypes
+open Percolator.Verify.AbstractSameSlotPoolVaultDepCfg
 
 structure WdPreBundle {progId : Pubkey} {c : Chain} {metas : List TxAccMeta}
     {signers : List Pubkey} {ix : ByteArray}
@@ -74,9 +74,8 @@ theorem wd_pre_bundle_min {progId : Pubkey} {c : Chain} {metas : List TxAccMeta}
     hLen := b0.hLen
     hNonDup := by
       intro i _
-      apply nonDup_of_marker_on_validInput hvalid (by rw [txAccSpecs_length]
-                                                      have := b0.hLen
-                                                      omega)
+      apply nonDup_of_marker_on_validInput hvalid (Nat.lt_of_lt_of_le i.isLt
+        (by simpa only [txAccSpecs_length] using b0.hLen))
       have hc : i.val = 0 ∨ i.val = 1 ∨ i.val = 2 ∨ i.val = 3 ∨ i.val = 4 ∨ i.val = 5 ∨
           i.val = 6 ∨ i.val = 7 ∨ i.val = 8 ∨ i.val = 9 ∨ i.val = 10 := by omega
       rcases hc with h | h | h | h | h | h | h | h | h | h | h
@@ -100,8 +99,7 @@ theorem wd_pre_bundle_min {progId : Pubkey} {c : Chain} {metas : List TxAccMeta}
     have hlt : ix.size < 2 ^ 64 := by
       have := bounds.2.2
       omega
-    rw [hixEq, UInt64.toNat_ofNat', Nat.mod_eq_of_lt hlt] at h9
-    exact h9
+    rwa [hixEq, UInt64.toNat_ofNat', Nat.mod_eq_of_lt hlt] at h9
   have hmem : (serializeTxWithCpi c metas signers ix progId hCpi).mem = b.sPre.mem := rfl
   have hdr (i : Fin 11) : AccMemUnchanged b.sPre
       (serializeTxWithCpi c metas signers ix progId hCpi) (b.slotPtr i.val) 88 :=
@@ -139,15 +137,9 @@ theorem wd_pre_bundle_min {progId : Pubkey} {c : Chain} {metas : List TxAccMeta}
   have sp1 : FrameAuto.WithinSlot b 1 (b.dataPtr 1) PvRecOff.size :=
     FrameAuto.slot_data_span (nd 1) (by omega)
   have sp1F : FrameAuto.WithinSlot b 1 (b.slotPtr 1) 240 :=
-    slot_subspan_zero b (nd 1) (by
-      have : (240 : UInt64).toNat = 240 := rfl
-      have : ABI.maxPermittedDataIncrease.toNat = 10240 := rfl
-      omega)
+    slot_subspan_zero b (nd 1) (Nat.le_trans (by decide) (Nat.le_add_left _ _))
   have sp2H : FrameAuto.WithinSlot b 2 (b.slotPtr 2) 88 :=
-    slot_subspan_zero b (nd 2) (by
-      have : (88 : UInt64).toNat = 88 := rfl
-      have : ABI.maxPermittedDataIncrease.toNat = 10240 := rfl
-      omega)
+    slot_subspan_zero b (nd 2) (Nat.le_trans (by decide) (Nat.le_add_left _ _))
   exact ⟨b, nd, ev, er, eo, ed, edx, epfl, eauth, emt, edv, etp, epr, hcntNat, hixEq, hIxLen,
     hwr0, hwr1, hown0, hown1, hlen0, hlen1, hOldMag, hOldVault, hOldOwner, sp0, sp1, sp1F, sp2H,
     ev ▸ FrameAuto.slot_spanValid sp0 (nd 0), er ▸ FrameAuto.slot_spanValid sp1 (nd 1),
@@ -186,46 +178,22 @@ theorem wd_rec_prefix_mem {p0 p1 : Ptr} {s0 sC sQ sV sA sB : SvmState}
     (hB : MemStackOr sA sB (fun x => inSpan (p0 + PvOff.totalShares) 8 x ∨
       inSpan (p1 + PvRecOff.cumShareSlots) 16 x)) :
     AccMemUnchanged s0 sA p1 PvRecOff.size ∧ AccMemUnchanged s0 sB p1 PvRecOff.cumShareSlots := by
-  have h1 : AccMemUnchanged s0 sC p1 PvRecOff.size := hC.accMemUnchanged rspan (fun _ _ h => h)
-  have h2 : AccMemUnchanged sC sQ p1 PvRecOff.size := hQ.accMemUnchanged rspan (fun x hx hw =>
-    not_inSpan_of_spansDisjoint disj hx (vspan.inSpan_sub (by decide) hw))
-  have h3 : AccMemUnchanged sQ sV p1 PvRecOff.size :=
-    hV.accMemUnchanged (Nat.le_trans hQHi rspan.1) (fun _ _ h => h)
-  have h4 : AccMemUnchanged sV sA p1 PvRecOff.size :=
-    hA.accMemUnchanged (Nat.le_trans hVHi rspan.1) (fun _ _ h => h)
-  have hAl : AccMemUnchanged s0 sA p1 PvRecOff.size := ((h1.trans h2).trans h3).trans h4
-  have rPref : SpanValid p1 PvRecOff.cumShareSlots := ⟨rspan.1, by
-    have := rspan.2
-    change p1.toNat + 152 < 2 ^ 64 at this
-    change p1.toNat + 136 < 2 ^ 64
-    omega⟩
+  have hAl : AccMemUnchanged s0 sA p1 PvRecOff.size :=
+    (((hC.accMemUnchanged rspan (fun _ _ h => h)).trans (hQ.accMemUnchanged rspan (fun x hx hw =>
+      not_inSpan_of_spansDisjoint disj hx (vspan.inSpan_sub (by decide) hw)))).trans
+      (hV.accMemUnchanged (Nat.le_trans hQHi rspan.1) (fun _ _ h => h))).trans
+      (hA.accMemUnchanged (Nat.le_trans hVHi rspan.1) (fun _ _ h => h))
+  have wide {x : Ptr} (hx : inSpan p1 PvRecOff.cumShareSlots x) : inSpan p1 PvRecOff.size x :=
+    DoStep.inSpan_sub_of_le (Nat.le_refl _) (Nat.add_le_add_left (by decide) _) hx
   have h5 : AccMemUnchanged sA sB p1 PvRecOff.cumShareSlots :=
-    hB.accMemUnchanged rPref
-      (fun x hx hw => by
-        rcases hw with hw0 | hw1
-        · have hx2 := hx.2
-          change x.toNat < p1.toNat + 136 at hx2
-          exact not_inSpan_of_spansDisjoint disj
-            (⟨hx.1, by change x.toNat < p1.toNat + 152
-                       omega⟩)
-            (vspan.inSpan_sub (by decide) hw0)
-        · have hno := rspan.field_noWrap (by decide : PvRecOff.cumShareSlots.toNat + 16 ≤ 152)
-          unfold inSpan at hx hw1
-          rw [hno.1] at hw1
-          change _ ∧ x.toNat < p1.toNat + 136 at hx
-          change p1.toNat + 136 ≤ x.toNat ∧ _ at hw1
-          omega)
-  refine ⟨hAl, fun x hx => (hAl x ⟨hx.1, by
-    have hx2 := hx.2
-    change x.toNat < p1.toNat + 136 at hx2
-    change x.toNat < p1.toNat + 152
-    omega⟩).trans (h5 x hx)⟩
+    hB.accMemUnchanged (rspan.mono (by decide)) (fun x hx hw => hw.elim
+      (fun hw0 => not_inSpan_of_spansDisjoint disj (wide hx) (vspan.inSpan_sub (by decide) hw0))
+      (fun hw1 => not_inSpan_of_spansDisjoint
+        (FrameAuto.base_field_disjoint rspan (by decide) (by decide) (by decide)) hw1 hx))
+  exact ⟨hAl, fun x hx => (hAl x (wide hx)).trans (h5 x hx)⟩
 
-end Percolator.Verify.TypedSameSlotPoolVaultWdPre
+end Percolator.Verify.AbstractSameSlotPoolVaultWdPre
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedSameSlotPoolVaultWdPre."
-
-#print axioms Percolator.Verify.TypedSameSlotPoolVaultWdPre.wd_pre_bundle
-#print axioms Percolator.Verify.TypedSameSlotPoolVaultWdPre.wd_rec_prefix_mem
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractSameSlotPoolVaultWdPre."

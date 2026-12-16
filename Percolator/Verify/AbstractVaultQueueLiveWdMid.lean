@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedSameSlotPoolVaultWdSteps
+import Percolator.Verify.AbstractSameSlotPoolVaultWdSteps
 import Percolator.Verify.TypedVaultQueueCpiPriv
 import Percolator.Verify.AbstractVaultQueueLiveStagePriv
 import Percolator.Verify.TypedVaultQueueNiSteps
@@ -15,8 +15,8 @@ namespace Percolator.Verify.AbstractVaultQueueLiveWdMid
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec Percolator Percolator.PercolatorVault
 open TypedShareLedgerVault TypedShareLedgerVaultDeposit TypedShareLedgerVaultWithdraw AbstractVaultDeposit
-open TypedSameSlotPoolVaultDepCfg TypedVaultQueueNiSteps TypedQueueNiMath TypedVaultQueueCpiPriv
-open AbstractVaultQueueLiveStagePriv TypedSameSlotPoolVaultWdSteps
+open AbstractSameSlotPoolVaultDepCfg TypedVaultQueueNiSteps TypedQueueNiMath TypedVaultQueueCpiPriv
+open AbstractVaultQueueLiveStagePriv AbstractSameSlotPoolVaultWdSteps
 
 /-- `hwNav` preserves `PrivCfg`, runs `loadFreshPvNav`, checks `11 + nm ≤ n`,
 and provides the `mkt` cursor when `0 < nm`. -/

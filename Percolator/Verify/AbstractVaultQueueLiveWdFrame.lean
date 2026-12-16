@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedSameSlotPoolVaultWdPre
+import Percolator.Verify.AbstractSameSlotPoolVaultWdPre
 import Percolator.Verify.TypedVaultQueueNiWithdrawAux
 import LeanSVM.Verify.Hygiene
 
@@ -9,7 +9,8 @@ import LeanSVM.Verify.Hygiene
 namespace Percolator.Verify.AbstractVaultQueueLiveWdFrame
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec LeanSVM.Verify.TxCommitFrame Percolator Percolator.PercolatorVault
-open TypedShareLedgerTrace TypedShareLedgerVaultWithdraw TypedShareLedgerVaultWithdrawCommit TypedSameSlotPoolVaultWdPre
+open TypedShareLedgerTrace TypedShareLedgerVaultWithdraw TypedShareLedgerVaultWithdrawCommit
+  AbstractSameSlotPoolVaultWdPre
 open AbstractVaultDeposit TypedVaultQueueNiWithdrawAux
 
 /-- Slot-0 preservation on `[0..240)` (`header + magic + percProg + vaultPortfolio`),

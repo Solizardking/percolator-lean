@@ -17,7 +17,7 @@ open Percolator.PercolatorVault
 open Percolator.Verify.TypedShareLedgerVaultWithdraw Percolator.Verify.AbstractVaultDeposit
 open Percolator.Verify.TypedVaultQueueNiSteps Percolator.Verify.TypedVaultQueueNiWithdrawAux
 open Percolator.Verify.AbstractVaultLpWithdrawPre Percolator.Verify.AbstractVaultLpWithdrawPreAux
-open Percolator.Verify.TypedSameSlotPoolVaultWdPre Percolator.Verify.AbstractVaultQueueLiveWdFrame
+open Percolator.Verify.AbstractSameSlotPoolVaultWdPre Percolator.Verify.AbstractVaultQueueLiveWdFrame
 
 private theorem unlink_ok {α : Type} {m : SolanaM α} (hm : SwapCpiFree m)
     {s : SvmState} {linked : List (List UInt8)} {a : α}

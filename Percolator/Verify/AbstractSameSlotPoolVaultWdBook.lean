@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedSameSlotPoolVaultWdBookHelper
+import Percolator.Verify.AbstractSameSlotPoolVaultWdBookHelper
 
 /-!
 Bookkeeping stage (`initial → u`) for `PercolatorVault` Op 3 (`WithdrawVault`)
@@ -6,17 +6,17 @@ in Issue #138: proves the pre-CPI footprint, pool timing preservation, and
 lockup/delay/receipt field readbacks on `u`.
 -/
 
-namespace Percolator.Verify.TypedSameSlotPoolVaultWdBook
+namespace Percolator.Verify.AbstractSameSlotPoolVaultWdBook
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.PercolatorVault
 open Percolator.Verify.TypedShareLedgerTrace Percolator.Verify.TypedShareLedgerOps
 open Percolator.Verify.TypedShareLedgerVault Percolator.Verify.TypedShareLedgerVaultOps
 open Percolator.Verify.TypedShareLedgerVaultWithdraw
 open Percolator.Verify.TypedShareLedgerVaultWithdrawCommit
-open Percolator.Verify.TypedSameSlotPoolTypes Percolator.Verify.TypedSameSlotPoolVaultPres
-open Percolator.Verify.TypedSameSlotPoolVaultDepCfg Percolator.Verify.TypedSameSlotPoolVaultWdHelper
-open Percolator.Verify.TypedSameSlotPoolVaultWdSteps Percolator.Verify.TypedSameSlotPoolVaultWdPre
-open Percolator.Verify.TypedSameSlotPoolVaultWdBookHelper
+open Percolator.Verify.AbstractSameSlotPoolTypes Percolator.Verify.AbstractSameSlotPoolVaultPres
+open Percolator.Verify.AbstractSameSlotPoolVaultDepCfg Percolator.Verify.AbstractSameSlotPoolVaultWdHelper
+open Percolator.Verify.AbstractSameSlotPoolVaultWdSteps Percolator.Verify.AbstractSameSlotPoolVaultWdPre
+open Percolator.Verify.AbstractSameSlotPoolVaultWdBookHelper
 
 structure WdStaged (p : Pool) (c : Chain) (metas : List TxAccMeta) (signers : List Pubkey)
     (ix : ByteArray) (hCpi : VerifyCpiHandler)
@@ -77,23 +77,14 @@ theorem wd_bookkeeping {p : Pool} {c : Chain} {metas : List TxAccMeta} {signers 
   have hmem0' : (serializeTxWithCpi c metas signers ix p.program hCpi).mem = b.sPre.mem :=
     serializeTxWithCpi_mem c metas signers ix p.program hCpi
   generalize serializeTxWithCpi c metas signers ix p.program hCpi = initial at hClk hsp0' hslot0' hhand0' hlink0' hmem0'
-  have hBind : [a.vault, a.receipt, a.owner, a.destTok, a.dex, a.vaultPfl, a.vaultAuthPda,
-      a.mint, a.dexVault, a.tokProg, a.percProg] =
-      [b.slotPtr 0, b.slotPtr 1, b.slotPtr 2, b.slotPtr 3, b.slotPtr 4, b.slotPtr 5,
-       b.slotPtr 6, b.slotPtr 7, b.slotPtr 8, b.slotPtr 9, b.slotPtr 10] := by
-    simp only [pb.ev, pb.er, pb.eo, pb.ed, pb.edx, pb.epfl, pb.eauth, pb.emt, pb.edv, pb.etp, pb.epr]
+  have hHi0 : initial.stackSp.toNat ≤ STACK_MEM_HI.toNat := Nat.le_of_eq (congrArg UInt64.toNat hsp0')
   have hRm0 : 10000 ≤ initial.stackSp.toNat := by
     rw [hsp0']
     decide
-  have hHi0 : initial.stackSp.toNat ≤ STACK_MEM_HI.toNat := by
-    rw [hsp0']
-    exact Nat.le_refl _
   obtain ⟨hSlEq, hClkFr, hClkSt, hClkCfg⟩ := wd_clock_extra (by omega) hHi0 hClk
   obtain ⟨mk, cap, nm, qSt, vSt, aligned, hLockClk, hQFr, _, hNavFr, hSpotFr, hNavSt, hB1,
     hFitCnt, hCursor, hPflLen, hNavCfg, hQHi, hVHi⟩ :=
-    wd_nav_extra pb.vspan (by rw [pb.cntNat]
-                              exact b.hLen) (by rw [pb.cntNat]
-                                                exact bounds.1)
+    wd_nav_extra pb.vspan (pb.cntNat ▸ b.hLen) (pb.cntNat ▸ bounds.1)
       (by have := hClkSt.1
           omega) (Nat.le_trans hClkSt.2 hHi0) hNav
   obtain ⟨payout, booked, hB1Fr, hB1St, hCovAl, _, _, hDelAl, hB2, hB1Cfg⟩ :=
@@ -107,6 +98,8 @@ theorem wd_bookkeeping {p : Pool} {c : Chain} {metas : List TxAccMeta} {signers 
                                                 have := hClkSt.1
                                                 omega)
       (Nat.le_trans hB1St.2 (Nat.le_trans hNavSt.2 (Nat.le_trans hClkSt.2 hHi0))) hCovAl hB2
+  have hQH := Nat.le_trans hQHi (Nat.le_trans hClkSt.2 hHi0)
+  have hVH := Nat.le_trans hVHi (Nat.le_trans hClkSt.2 hHi0)
   have hF0 : MemStackOr b.sPre initial (withdrawFootprint b) := fun x _ => congrFun hmem0' x
   have hFW {s1 s2 : SvmState} (f : MemStackOr s1 s2 (fun _ => False)) :
       MemStackOr s1 s2 (withdrawFootprint b) := f.weaken (fun _ h => h.elim)
@@ -117,11 +110,6 @@ theorem wd_bookkeeping {p : Pool} {c : Chain} {metas : List TxAccMeta} {signers 
       rw [pb.ev] at hx
       exact wd_dirty_mem (i := 0) b pb.nd (by decide) (by rw [pb.poolSz]
                                                           decide) hx
-  have hQW : MemStackOr clocked qSt (withdrawFootprint b) := hVaultW hQFr
-  have hNavW : MemStackOr qSt vSt (withdrawFootprint b) :=
-    hFW (hNavFr.to_memStackOr (Nat.le_trans hQHi (Nat.le_trans hClkSt.2 hHi0)))
-  have hSpotW : MemStackOr vSt aligned (withdrawFootprint b) :=
-    hFW (hSpotFr.to_memStackOr (Nat.le_trans hVHi (Nat.le_trans hClkSt.2 hHi0)))
   have hB1W : MemStackOr aligned booked (withdrawFootprint b) := hB1Fr.weaken (fun _ hx => by
     rcases hx with h0 | h1
     · rw [pb.ev] at h0
@@ -140,7 +128,8 @@ theorem wd_bookkeeping {p : Pool} {c : Chain} {metas : List TxAccMeta} {signers 
     · exact Or.inr (Or.inl (pb.er ▸ h1))
     · exact Or.inr (Or.inr (pb.eo ▸ h2)))
   have hPreAl : MemStackOr b.sPre aligned (withdrawFootprint b) :=
-    hF0.trans_same ((hFW hClkFr).trans_same (hQW.trans_same (hNavW.trans_same hSpotW)))
+    hF0.trans_same ((hFW hClkFr).trans_same ((hVaultW hQFr).trans_same
+      ((hFW (hNavFr.to_memStackOr hQH)).trans_same (hFW (hSpotFr.to_memStackOr hVH)))))
   have hFrame : MemStackOr b.sPre u (withdrawFootprint b) :=
     hPreAl.trans_same (hB1W.trans_same hB2W)
   have hF0' : MemStackOr b.sPre initial (fun _ => False) := fun x _ => congrFun hmem0' x
@@ -148,8 +137,7 @@ theorem wd_bookkeeping {p : Pool} {c : Chain} {metas : List TxAccMeta} {signers 
   have hBurnAl : aligned.readU64 (entry.slice.ptr + 1) = byteArrayReadU64 ix 1 :=
     wd_burn_read (hCpi := hCpi) bounds pb.nd pb.ixEq pb.ixLen hPreAl
   obtain ⟨hRecAl, hRecBk⟩ := wd_rec_prefix_mem pb.vspan pb.rspan pb.disjVR hPreClk hQFr hNavFr
-    (Nat.le_trans hQHi (Nat.le_trans hClkSt.2 hHi0)) hSpotFr
-    (Nat.le_trans hVHi (Nat.le_trans hClkSt.2 hHi0)) hB1Fr
+    hQH hSpotFr hVH hB1Fr
   have hVaultField (off : UInt64) (hf : off.toNat + 8 ≤ PvOff.size.toNat)
       (hd1 : off.toNat + 8 ≤ PvOff.totalShares.toNat ∨ PvOff.totalShares.toNat + 8 ≤ off.toNat)
       (hd2 : off.toNat + 8 ≤ PvOff.totalPendingShares.toNat) :=
@@ -159,14 +147,11 @@ theorem wd_bookkeeping {p : Pool} {c : Chain} {metas : List TxAccMeta} {signers 
           exact FrameAuto.slots_disjoint pb.sp0 pb.sp1F (by decide) (pb.nd 0) (pb.nd 1))
       (by rw [pb.ev, pb.eo]
           exact FrameAuto.slots_disjoint pb.sp0 pb.sp2H (by decide) (pb.nd 0) (pb.nd 2))
-      hPreClk hQFr hNavFr (Nat.le_trans hQHi (Nat.le_trans hClkSt.2 hHi0))
-      hSpotFr (Nat.le_trans hVHi (Nat.le_trans hClkSt.2 hHi0)) hB1Fr hB2Fr hf hd1 hd2
-  have hLockPres := hVaultField PvOff.lockupSlots (by decide) (Or.inl (by decide)) (by decide)
-  have hDelPres := hVaultField PvOff.withdrawDelaySlots (by decide) (Or.inr (by decide)) (by decide)
-  have hTim : timing p (commitTx c metas signers u) = timing p c :=
-    wd_timing_eq hk bounds inv pb.nd pb.poolWr pb.poolSz pb.recSz hFrame
-      (by simpa only [pb.ev, TxSlotBundle.dataPtr, AccountView.dataPtr] using hLockPres.2.2)
-      (by simpa only [pb.ev, TxSlotBundle.dataPtr, AccountView.dataPtr] using hDelPres.2.2)
+      hPreClk hQFr hNavFr hQH hSpotFr hVH hB1Fr hB2Fr hf hd1 hd2
+  have hLockPres := pb.ev ▸ hVaultField PvOff.lockupSlots (by decide) (Or.inl (by decide)) (by decide)
+  have hDelPres := pb.ev ▸ hVaultField PvOff.withdrawDelaySlots (by decide) (Or.inr (by decide)) (by decide)
+  have hTim := wd_timing_eq hk bounds inv pb.nd pb.poolWr pb.poolSz pb.recSz hFrame
+    hLockPres.2.2 hDelPres.2.2
   have hTrailEq : 0 < nm → mk = b.slotPtr 11 := fun hpos => by
     obtain ⟨w, hwFr, hCur⟩ := hCursor hpos
     exact wd_trail_eq (hCpi := hCpi) bounds pb.nd
@@ -182,7 +167,11 @@ theorem wd_bookkeeping {p : Pool} {c : Chain} {metas : List TxAccMeta} {signers 
   have hAlR (off : UInt64) (hf : off.toNat + 8 ≤ PvRecOff.size.toNat) :
       aligned.readU64 (a.receipt.dataPtr + off) = b.sPre.readU64 (a.receipt.dataPtr + off) :=
     (hRecAl.readU64 pb.rspan hf).symm
-  refine ⟨a, payout, mk, nm, u, b, pb.nd, hBind, hFrame, hCfgU.1.trans hhand0',
+  rw [hBurnAl, hAlR PvRecOff.shares (by decide), pb.er] at hCovAl hClosed hPart
+  rw [pb.er] at hRecBk hRecBkSp
+  refine ⟨a, payout, mk, nm, u, b, pb.nd,
+    by simp only [pb.ev, pb.er, pb.eo, pb.ed, pb.edx, pb.epfl, pb.eauth, pb.emt, pb.edv, pb.etp, pb.epr],
+    hFrame, hCfgU.1.trans hhand0',
     hCfgU.2.trans hlink0',
     by have := hB2St.1
        have := hB1St.1
@@ -191,50 +180,27 @@ theorem wd_bookkeeping {p : Pool} {c : Chain} {metas : List TxAccMeta} {signers 
        omega,
     Nat.le_trans hB2St.2 (Nat.le_trans hB1St.2 (Nat.le_trans hNavSt.2 (Nat.le_trans hClkSt.2 hHi0))),
     by rwa [pb.cntNat] at hFitCnt, hTrailEq, hPflSz, pb.poolWr, pb.recWr, pb.poolOwn, pb.recOwn,
-    pb.poolSz, pb.recSz, pb.ixLen, pb.oldMag, pb.oldVault, pb.oldOwner, ?_, ?_, ?_, ?_, ?_,
+    pb.poolSz, pb.recSz, pb.ixLen, pb.oldMag, pb.oldVault, pb.oldOwner, ?_, hCovAl, ?_, hClosed, ?_,
     hTim, hCpiRun⟩
-  · have hrl := wd_u64_out hPreClk pb.rspan (off := PvRecOff.lastDepositSlot) (by decide) (fun _ _ h => h)
-    rw [hrl, pb.er, pb.ev] at hLockClk
-    change (b.sPre.readU64 (b.dataPtr 1 + PvRecOff.lastDepositSlot)).toNat +
-      (clocked.readU64 (b.dataPtr 0 + PvOff.lockupSlots)).toNat ≤ slot.toNat at hLockClk
-    have hlk1 : clocked.readU64 (b.dataPtr 0 + PvOff.lockupSlots) =
-        b.sPre.readU64 (b.dataPtr 0 + PvOff.lockupSlots) := by
-      have h := hLockPres.1
-      rw [pb.ev] at h
-      exact h
-    rw [hlk1, hSlEq, hslot0'] at hLockClk
+  · rw [wd_u64_out hPreClk pb.rspan (off := PvRecOff.lastDepositSlot) (by decide) (fun _ _ h => h),
+      pb.er, pb.ev, show clocked.readU64 (AccountView.dataPtr (b.slotPtr 0) + PvOff.lockupSlots) = _ from hLockPres.1,
+      hSlEq, hslot0'] at hLockClk
     exact hLockClk
-  · rw [hBurnAl, hAlR PvRecOff.shares (by decide), pb.er] at hCovAl
-    exact hCovAl
   · intro hpos
-    rw [pb.ev, hBurnAl, hAlR PvRecOff.pendingWithdrawShares (by decide),
-      hAlR PvRecOff.withdrawUnlockSlot (by decide), pb.er, hSlEq, hslot0'] at hDelAl
-    change 0 < (aligned.readU64 (b.dataPtr 0 + PvOff.withdrawDelaySlots)).toNat → _ at hDelAl
-    have hdl1 : aligned.readU64 (b.dataPtr 0 + PvOff.withdrawDelaySlots) =
-        b.sPre.readU64 (b.dataPtr 0 + PvOff.withdrawDelaySlots) := by
-      have h := hDelPres.2.1
-      rw [pb.ev] at h
-      exact h
-    rw [hdl1] at hDelAl
+    rw [hBurnAl, hAlR PvRecOff.pendingWithdrawShares (by decide), hAlR PvRecOff.withdrawUnlockSlot (by decide),
+      pb.er, pb.ev,
+      show aligned.readU64 (AccountView.dataPtr (b.slotPtr 0) + PvOff.withdrawDelaySlots) = _ from hDelPres.2.1,
+      hSlEq, hslot0'] at hDelAl
     exact hDelAl hpos
-  · intro heq
-    rw [hBurnAl, hAlR PvRecOff.shares (by decide), pb.er] at hClosed
-    exact hClosed heq
   · intro hne
-    rw [hBurnAl, hAlR PvRecOff.shares (by decide), pb.er] at hPart
     obtain ⟨hs, hp, hm, hv, ho⟩ := hPart hne
-    rw [← pb.er] at hs hp hm hv ho
-    rw [(hRecBk.readU64 hRecBkSp (off := PvRecOff.pendingWithdrawShares) (by decide)).symm] at hp
-    rw [(hRecBk.readU32 hRecBkSp (off := PvRecOff.magic) (by decide)).symm] at hm
-    rw [(hRecBk.readPubkey hRecBkSp (off := PvRecOff.vault) (by decide)).symm] at hv
-    rw [(hRecBk.readPubkey hRecBkSp (off := PvRecOff.owner) (by decide)).symm] at ho
-    rw [pb.er] at hs hp hm hv ho
-    exact ⟨hs, hp, hm.trans pb.oldMag, hv.trans pb.oldVault, ho.trans pb.oldOwner⟩
+    rw [← hRecBk.readU64 hRecBkSp (off := PvRecOff.pendingWithdrawShares) (by decide)] at hp
+    exact ⟨hs, hp, hm.trans ((hRecBk.readU32 hRecBkSp (by decide)).symm.trans pb.oldMag),
+      hv.trans ((hRecBk.readPubkey hRecBkSp (by decide)).symm.trans pb.oldVault),
+      ho.trans ((hRecBk.readPubkey hRecBkSp (by decide)).symm.trans pb.oldOwner)⟩
 
-end Percolator.Verify.TypedSameSlotPoolVaultWdBook
+end Percolator.Verify.AbstractSameSlotPoolVaultWdBook
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedSameSlotPoolVaultWdBook."
-
-#print axioms Percolator.Verify.TypedSameSlotPoolVaultWdBook.wd_bookkeeping
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractSameSlotPoolVaultWdBook."

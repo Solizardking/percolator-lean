@@ -196,7 +196,7 @@ theorem wd_pos_payout_priv
     refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     all_goals svm_pres_close
   · simp only [PrivCfg, hs₈, hs₇, hs₆, hs₅, hs₄, hs₃, hs₂, hs₁, SymExec.withStackSp,
-      writeU64_cpiHandler, writeU64_priv, TypedSameSlotPoolVaultDepCfg.dep_write64_linked, and_self]
+      writeU64_cpiHandler, writeU64_priv, AbstractSameSlotPoolVaultDepCfg.dep_write64_linked, and_self]
 
 theorem wd_writable_from_cpiMeta {progId : Pubkey} {c : Chain} {metas : List TxAccMeta}
     {sg : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}

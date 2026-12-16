@@ -88,8 +88,9 @@ theorem pv_deposit_commit_supply_and_nav {vaultProgId vaultKey lpPflKey : Pubkey
       (bPv.sPreCpi deferredCoreCpiHandler).readU64 (bPv.dataPtr 5 + off) =
         byteArrayReadU64 prePfl.data off.toNat := by
     rw [← hAcct5]
-    exact TypedSameSlotPoolTypes.slot_pre_readU64 bPv (hNd 5) rfl off (by rw [hAcct5, hPflSz]
-                                                                          exact hFit)
+    exact AbstractSameSlotPoolTypes.slot_pre_readU64 bPv (hNd 5) rfl off (by
+      rw [hAcct5, hPflSz]
+      exact hFit)
   have hRecDisj (off : UInt64) (hFit : off.toNat + 8 ≤ PflOff.size.toNat) (x : Ptr)
       (hx : inSpan (bPv.dataPtr 5 + off) 8 x) : ¬ inSpan (bPv.dataPtr 1) PvRecOff.size x :=
     not_inSpan_of_spansDisjoint hDepLay.receiptPortfolio (hDepLay.portfolioValid.inSpan_sub hFit hx)

@@ -64,7 +64,7 @@ theorem settle_head {a : SettleAccs} {n mk nm cap nav : UInt64} {s sC navOut ali
     MemStackOr s aligned (PendFoot a) ∧ s.stackSp.toNat ≤ aligned.stackSp.toNat + 2336 ∧
       aligned.stackSp.toNat ≤ s.stackSp.toNat := by
   obtain ⟨G, count, room, hi⟩ := P
-  obtain ⟨_, clkF, clkS, _⟩ := TypedSameSlotPoolVaultWdHelper.wd_clock_extra (by omega) hi hClk
+  obtain ⟨_, clkF, clkS, _⟩ := AbstractSameSlotPoolVaultWdHelper.wd_clock_extra (by omega) hi hClk
   have c1 := clkS.1
   have c2 := clkS.2
   obtain ⟨ctxF, ctxSp, ctxN, ctxR⟩ := ctx_frame (a := a) (mk := mk) (nm := nm) (sC := sC) (by omega) (by omega)

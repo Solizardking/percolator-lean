@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedSameSlotPoolVaultWdCpi
+import Percolator.Verify.AbstractSameSlotPoolVaultWdCpi
 import Percolator.Verify.AbstractSameSlotPoolVaultDeposit
 import Percolator.Verify.AbstractSameSlotPoolVaultNonLiq
 
@@ -14,10 +14,10 @@ open LeanSVM LeanSVM.Verify LeanSVM.CPI LeanSVM.Verify.CpiInvokeAuto Percolator 
 open Percolator.Verify.TypedShareLedgerTrace TypedShareLedgerOps TypedShareLedgerVault TypedShareLedgerVaultOps
 open Percolator.Verify.TypedShareLedgerVaultWithdraw TypedShareLedgerVaultWithdrawCommit TypedShareLedgerVaultTakeover
 open Percolator.Verify.TypedShareLedgerVaultTakeoverCommit TypedShareLedgerVaultTrace
-open Percolator.Verify.TypedSameSlotPoolTypes TypedSameSlotPoolTrace TypedSameSlotPoolVaultPres
+open Percolator.Verify.AbstractSameSlotPoolTypes AbstractSameSlotPoolTrace AbstractSameSlotPoolVaultPres
 open Percolator.Verify.AbstractSameSlotPoolVaultNonLiq AbstractSameSlotPoolVaultDeposit
-open Percolator.Verify.TypedSameSlotPoolVaultWdSteps TypedSameSlotPoolVaultWdBook
-open Percolator.Verify.TypedSameSlotPoolVaultWdRights TypedSameSlotPoolVaultWdCpi
+open Percolator.Verify.AbstractSameSlotPoolVaultWdSteps AbstractSameSlotPoolVaultWdBook
+open Percolator.Verify.AbstractSameSlotPoolVaultWdRights AbstractSameSlotPoolVaultWdCpi
 
 theorem wd_cpi_same_slot {p : Pool} {c : Chain} {metas : List TxAccMeta}
     {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
@@ -71,7 +71,8 @@ theorem wd_cpi_same_slot {p : Pool} {c : Chain} {metas : List TxAccMeta}
       (by omega) (by omega) slots trailing trailLength (takeover_trail_path_stack prep trailPath)
       trailSlots lengths transfer
     let call : CpiCallArgs := ⟨buf, buf + 280, 7 + nm, buf + 1136 + 56, 1⟩
-    have cfg := wd_transfer_config a.percProg mk accs payout a.vault.keyPtr nm bump staged () t transfer
+    have cfg := TypedShareLedgerVaultWithdrawFinal.withdraw_transfer_config a.percProg mk accs payout a.vault.keyPtr nm
+      bump staged () t transfer
     have callCfg := takeover_call_config ok.run
     have noLinked : called.linkedCalleeProgs = [] :=
       (callCfg.2.1.symm.trans cfg.2).trans (linkedStage.trans st.unlinked)
@@ -185,7 +186,7 @@ theorem wd_cpi_same_slot {p : Pool} {c : Chain} {metas : List TxAccMeta}
         | some tl => exact (List.cons.inj (List.cons.inj (Option.some.inj hRes)).2).1.symm
     have hPrepAll : MemStackOr u called (fun _ => False) := prep.trans_same scratchFrame
     have capCalled : L.Capacity called := originalSlot_capacity_of_stack_frame hPrepAll capacity
-    refine wd_mid_to_post (hCpi := hCpi) hk bounds (wd_mid_pool hk inv st) ?_ ?_
+    refine AbstractSameSlotPoolVaultPres.vault_mid_to_post (hCpi := hCpi) hk bounds (wd_mid_pool hk inv st) ?_ ?_
     · intro i key exec ho
       have hU := takeover_stack_readback i key exec capacity hPrepAll
       have hT := takeover_one_cpi_owned_readback i key exec callEnv.1 step capCalled (hU.1.trans ho)

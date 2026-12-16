@@ -23,10 +23,11 @@ open LeanSVM LeanSVM.Verify Percolator Percolator.PercolatorVault
 open Percolator.Verify.TypedShareLedgerTrace TypedShareLedgerOps TypedShareLedgerVault TypedShareLedgerVaultOps
 open Percolator.Verify.TypedShareLedgerVaultWithdraw TypedShareLedgerVaultWithdrawCommit TypedShareLedgerVaultTakeover
 open Percolator.Verify.TypedShareLedgerVaultTakeoverCommit TypedShareLedgerVaultTrace
-open Percolator.Verify.TypedSameSlotPoolTypes TypedSameSlotPoolTrace TypedSameSlotPoolVaultPres
+open Percolator.Verify.AbstractSameSlotPoolTypes AbstractSameSlotPoolTrace AbstractSameSlotPoolVaultPres
 open Percolator.Verify.AbstractSameSlotPoolVaultNonLiq AbstractSameSlotPoolVaultDeposit
-open Percolator.Verify.TypedSameSlotPoolVaultWdPre TypedSameSlotPoolVaultWdBookHelper TypedSameSlotPoolVaultWdBook
-open Percolator.Verify.TypedSameSlotPoolVaultWdRights AbstractSameSlotPoolVaultWithdraw
+open Percolator.Verify.AbstractSameSlotPoolVaultWdPre AbstractSameSlotPoolVaultWdBookHelper
+  AbstractSameSlotPoolVaultWdBook
+open Percolator.Verify.AbstractSameSlotPoolVaultWdRights AbstractSameSlotPoolVaultWithdraw
 open Percolator.Verify.AbstractVaultSettleStage AbstractVaultSettleBook
 
 /-- **Op 9 staged same-slot facts (Issue #198)**: the burn is the whole queued request of the receipt. -/

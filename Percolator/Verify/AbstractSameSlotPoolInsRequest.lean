@@ -9,7 +9,7 @@ across `InsuranceModule` Op 4 (`RequestWithdraw`), plus shared insurance/buffer
 namespace Percolator.Verify.AbstractSameSlotPoolInsRequest
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.InsuranceModule
-open Percolator.Verify.TypedShareLedgerTrace TypedShareLedgerOps TypedSameSlotPoolTypes
+open Percolator.Verify.TypedShareLedgerTrace TypedShareLedgerOps AbstractSameSlotPoolTypes
 
 theorem poolKind_eq_of_frame {p : Pool} {c d : Chain} {P : Pubkey → Prop}
     (frame : AgaveAuto.AccountFrame c d P) (clean : ¬ P p.key) :

@@ -9,7 +9,7 @@ namespace Percolator.Verify.AbstractSameSlotPoolInsWdHelper
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.InsuranceModule
 open Percolator.Verify.TypedModuleMathAndIns TypedShareLedgerIns TypedShareLedgerInsWithdraw
-open Percolator.Verify.TypedSameSlotPoolTypes AbstractSameSlotPoolInsRequest MathSpecs
+open Percolator.Verify.AbstractSameSlotPoolTypes AbstractSameSlotPoolInsRequest MathSpecs
 open WireAuto.CpiBufAuto (inAccMem)
 
 /-- Post-commit field readbacks for a successful `InsuranceModule.handleWithdraw`. -/

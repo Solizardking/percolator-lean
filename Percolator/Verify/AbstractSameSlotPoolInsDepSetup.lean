@@ -11,7 +11,7 @@ open LeanSVM LeanSVM.Verify Percolator LeanSVM.CPI LeanSVM.Verify.CpiInvokeAuto
 open Percolator.InsuranceModule
 open Percolator.Verify.TypedModuleMathAndIns TypedInsCpiForward TypedShareLedgerTrace
 open Percolator.Verify.TypedShareLedgerOps TypedShareLedgerIns TypedShareLedgerInsDeposit
-open Percolator.Verify.TypedSameSlotPoolTypes
+open Percolator.Verify.AbstractSameSlotPoolTypes
 open Percolator.Verify.AbstractSameSlotPoolInsCpiHelper AbstractSameSlotPoolInsCpi
 open Percolator.Verify.AbstractSameSlotPoolInsDepHelper
 open WireAuto.CpiBufAuto (inAccMem)
@@ -187,7 +187,7 @@ theorem ins_dep_post_readback {p : Pool} {c : Chain}
   have loggedMem : t.mem = final.mem := by
     cases logged
     rfl
-  rw [commitTx_mem_eq c metas signers loggedMem]
+  rw [TypedShareLedgerInsDeposit.deposit_commit_mem c metas signers loggedMem]
   have preP64 (off : UInt64) (fit : off.toNat + 8 ≤ InsPoolOff.size.toNat) :=
     slot_pre_readU64 b (nd 0) initialMem off (Nat.le_trans fit poolSize)
   have postP64 (off : UInt64) (fit : off.toNat + 8 ≤ InsPoolOff.size.toNat) :=
