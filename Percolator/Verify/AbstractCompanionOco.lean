@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedCompanionSuite
+import Percolator.Verify.AbstractCompanionSuite
 import Percolator.Verify.TypedEwmaAndOcoSpecs
 import LeanSVM.Verify.PeelFrameAuto
 import LeanSVM.Verify.Hygiene
@@ -267,7 +267,7 @@ theorem tryFillOrderSlot_partial_stop_latches_triggered {d o q j now : UInt64} {
     unfold tryFillOrderSlot at h
     repeat (first | svm_peel_step_ext h | cont_ite h)
     obtain ⟨_, _, _, h⟩ := (bind_ok_iff ..).mp h
-    have h := TypedCompanionSuite.optionalFillChecks h
+    have h := AbstractCompanionSuite.optionalFillChecks h
     rcases hk with hT | hT | hT
     all_goals
       rw [hT] at h

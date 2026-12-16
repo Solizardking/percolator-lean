@@ -40,7 +40,7 @@ theorem apply_deposit_vault_exact {rData vData : Ptr} {existing : Bool} {slot am
       · have nat := (hv.field_noWrap (off := PvOff.totalDeposited) (w := 8) (by decide)).1
         unfold inSpan at b
         exact ⟨(272, 8), List.mem_cons_of_mem _ List.mem_cons_self, nat ▸ b.1, nat ▸ b.2⟩
-  have E := Percolator.Verify.TypedVaultAmmRewards.compiled_pv_applyDeposit_effects hr hv hd run
+  have E := Percolator.Verify.AbstractVaultAmmRewards.compiled_pv_applyDeposit_effects hr hv hd run
   rw [VaultRec.read_ledger (K.mono (by decide)), E.2.2.2.1, E.2.2.2.2.2.2,
     K.readU64 (off := PvOff.totalTakeoverFees) (by decide) (by decide),
     K.readU64 (off := PvOff.totalTakeoverCount) (by decide) (by decide),

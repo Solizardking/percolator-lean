@@ -126,8 +126,8 @@ theorem oracleAmm_match_enforces_paused_allowed_and_caps
     let slot := d + AmmOff.slotsBase + index * AmmOff.slotStride
     (s.readU8 (ix.ptr + 1)).toUInt64 = 1 ∧ index < count ∧ s.readU64 (d + (AmmOff.allowedMarkets + index * 8)) = mid ∧
     AmmRiskCaps d slot ply.dataPtr feed mid qty mark count (s.readU8 (o + 0)) (s.readU8 (o + 1)) (s.readU8 (o + 2)) s ∧
-    (d.toNat + 32 ≤ 2 ^ 64 → ∃ afterConfidence, TypedCompanionSuite.AmmFeedAccepted slot feed afterConfidence ∧
-    TypedCompanionSuite.AmmQuoteBounds d slot ply.dataPtr mid qty mark move
+    (d.toNat + 32 ≤ 2 ^ 64 → ∃ afterConfidence, AbstractCompanionSuite.AmmFeedAccepted slot feed afterConfidence ∧
+    AbstractCompanionSuite.AmmQuoteBounds d slot ply.dataPtr mid qty mark move
     (s.readU8 (o + 0)) (s.readU8 (o + 1)) s t afterConfidence) := by
   unfold handleOracleAmmQuote at h
   svm_symexec h
@@ -135,7 +135,8 @@ theorem oracleAmm_match_enforces_paused_allowed_and_caps
   obtain ⟨rfl, allowed⟩ := ammMarketSlot loop
   svm_symexec h
   refine ⟨ctx, feedAcc, lpPfl, ix, progId, index, hparse, hreq_5, hreq_8, allowed hreq_8 hreq_7.2,
-    (quoteBody_risk_and_header h).1, fun span => TypedCompanionSuite.oracleAmm_nonReducing_clamp_exact span hreq_6.2 h⟩
+    (quoteBody_risk_and_header h).1, fun span =>
+    AbstractCompanionSuite.oracleAmm_nonReducing_clamp_exact span hreq_6.2 h⟩
 
 end Percolator.Verify.AbstractCompanionMatchers
 

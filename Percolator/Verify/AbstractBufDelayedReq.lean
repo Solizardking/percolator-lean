@@ -10,7 +10,7 @@ reads every `ReqHyps` premise off it with one kernel check. -/
 set_option autoImplicit false
 namespace Percolator.Verify.AbstractBufDelayedReq
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.WitnessAuto LeanSVM.Verify.MathSpecs Percolator Percolator.InsuranceModule
-open TypedInsRequestCloseExists AbstractInsDelayedFixture TypedCancelRequeue AbstractCpiWitnessKit AccountView
+open AbstractInsRequestCloseExists AbstractInsDelayedFixture TypedCancelRequeue AbstractCpiWitnessKit AccountView
 open AbstractBufDelayedFixture
 open AbstractInsDelayedExitStepBCore (mkSpec validInputChk valid_of_chk)
 def qDexP (vBal totBuf : UInt64) : List BufPiece := [.u32 MAGIC_DEX, .u8 2, .u8 255, .u8 6, .u8 0, .pub fMintKey,

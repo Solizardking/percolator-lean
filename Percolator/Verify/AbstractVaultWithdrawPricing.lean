@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedVaultAmmRewards
+import Percolator.Verify.AbstractVaultAmmRewards
 import LeanSVM.Verify.SharePoolAuto
 import LeanSVM.Verify.SymExec
 import LeanSVM.Verify.Hygiene

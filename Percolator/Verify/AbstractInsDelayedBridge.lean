@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractInsDelayedMath
-import Percolator.Verify.TypedInsRequestCloseExists
+import Percolator.Verify.AbstractInsRequestCloseExists
 import Percolator.Verify.AbstractCoreCpiEndToEnd
 import LeanSVM.Verify.Hygiene
 /-!
@@ -17,7 +17,7 @@ open LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.WireAuto.CpiBufAuto
 open Percolator Percolator.InsuranceModule
 open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractCorePoolHistory
 open Percolator.Verify.TypedWithdrawQueueNiAgave Percolator.Verify.TypedQueueNiMath
-open Percolator.Verify.AbstractShareLedgerOps Percolator.Verify.TypedInsRequestCloseExists
+open Percolator.Verify.AbstractShareLedgerOps Percolator.Verify.AbstractInsRequestCloseExists
 open Percolator.Verify.AbstractInsWithdrawExists Percolator.Verify.AbstractCoreCpiDischarge
 /-- Serialized `SvmState` for `InsuranceModule.dispatch` Op 2 (`Withdraw`) with `coreId`
     linked for committed Core -> SPL Token `TransferChecked` CPI writeback. -/

@@ -16,7 +16,7 @@ open LeanSVM.Input LeanSVM.Math LeanSVM.Verify LeanSVM.Verify.TxForward
   LeanSVM.Verify.MathSpecs LeanSVM.Verify.DoStep
 open Percolator Percolator.InsuranceModule Percolator.PercolatorVault
 open Percolator.Verify.TypedInsCancelExists Percolator.Verify.TypedVaultCancelExists
-open Percolator.Verify.TypedInsRequestCloseExists (ReqHyps reqLive reqNav reqCap)
+open Percolator.Verify.AbstractInsRequestCloseExists (ReqHyps reqLive reqNav reqCap)
 open Percolator.Verify.AbstractVaultWithdrawFull (ReqAccs ReqHdr ReqLay ReqHyp FreshHypN)
 open LeanSVM.Verify.WireAuto.CpiBufAuto (inAccMem)
 
@@ -210,10 +210,10 @@ theorem ins_cancel_request_exists {s0 s2 : SvmState} {kind : UInt8} {inputC inpu
       InsuranceModule.dispatch inputC s0 = .ok () s1 ∧ InsCancelPost s0 s1 rec1.dataPtr ∧
       InsRequeueSync rec1 own1 rec2 own2 s1 s2 ∧
       InsuranceModule.dispatch inputR s2 = .ok () s3 ∧
-      TypedInsRequestCloseExists.ReqPost s2 s3 kind pool rec2 mkt ixR := by
+      AbstractInsRequestCloseExists.ReqPost s2 s3 kind pool rec2 mkt ixR := by
   obtain ⟨s1, hC, cp⟩ := ins_cancel_dispatch_exists Hc hIxC hLenC hopC
   have sync := hSync s1 hC cp
-  obtain ⟨s3, hR, rp⟩ := TypedInsRequestCloseExists.ins_requestWithdraw_dispatch_exists
+  obtain ⟨s3, hR, rp⟩ := AbstractInsRequestCloseExists.ins_requestWithdraw_dispatch_exists
     (Hr.toReqHyps (ins_sync_pending_zero cp sync Hc.layRec)) hpeek hIxR hLenR hopR
   exact ⟨s1, s3, hC, cp, sync, hR, rp⟩
 
@@ -253,7 +253,7 @@ theorem vault_cancel_request_exists {s0 s2 : SvmState} {inputC inputR : Ptr}
     (permitting changed market NAV between transactions). -/
 theorem requeue_cap_exact {s2 s3 : SvmState} {kind : UInt8}
     {pool receipt mkt : AccountView} {ix : LeanSVM.ByteSlice}
-    (rp : TypedInsRequestCloseExists.ReqPost s2 s3 kind pool receipt mkt ix) :
+    (rp : AbstractInsRequestCloseExists.ReqPost s2 s3 kind pool receipt mkt ix) :
     s3.readU64 (receipt.dataPtr + InsRecOff.exitCapPayout) = reqCap s2 kind pool mkt ix ∧
     s3.readU64 (receipt.dataPtr + InsRecOff.withdrawUnlockSlot) =
       s2.slot + s2.readU64 (pool.dataPtr + InsPoolOff.withdrawDelaySlots) :=

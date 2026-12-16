@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractShareLedgerVaultTakeoverCommitE
-import Percolator.Verify.TypedVaultAmmRewards
+import Percolator.Verify.AbstractVaultAmmRewards
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -15,7 +15,7 @@ namespace Percolator.Verify.AbstractVaultLpTakeoverBind
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec LeanSVM.Verify.MathSpecs
 open Percolator Percolator.PercolatorVault
 open Percolator.Verify.AbstractShareLedgerVaultOps Percolator.Verify.AbstractShareLedgerVaultTakeover
-open Percolator.Verify.AbstractShareLedgerVaultTakeoverCommit Percolator.Verify.TypedVaultAmmRewards
+open Percolator.Verify.AbstractShareLedgerVaultTakeoverCommit Percolator.Verify.AbstractVaultAmmRewards
 
 /-- Deterministic phase decomposition of `handleVaultTakeoverLiquidate` binding `mid`, `gap`,
 `preFee`, `preRaw`, `sGap`, `s0`, `s1`, `s2`, `s3`, `amm.paused = 1`, and `amm = pfl.matcherCtx`. -/

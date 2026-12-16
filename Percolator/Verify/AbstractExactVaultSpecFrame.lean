@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedVaultAmmRewards
+import Percolator.Verify.AbstractVaultAmmRewards
 import LeanSVM.Verify.HandlerAuto
 import LeanSVM.Verify.Hygiene
 import LeanSVM.Verify.CalleeLink
@@ -191,12 +191,12 @@ theorem count_pure (vData : Ptr) (pfl : AccountView) (n : UInt64) :
 
 theorem context_frame {s t : SvmState} {n ctx : UInt64} {perc : AccountView}
     (room : 24 ≤ s.stackSp.toNat)
-    (h : Percolator.Verify.TypedVaultAmmRewards.pvNavCtx n perc s = .ok ctx t) :
+    (h : Percolator.Verify.AbstractVaultAmmRewards.pvNavCtx n perc s = .ok ctx t) :
     SymFrame (fun _ => False) s t ∧ MathSpecs.StackStep s t 24 ∧
       ctx = s.stackSp - 24 ∧ t.stackSp = ctx ∧
       t.readU64 (ctx + 8) = keyPtr perc ∧ t.readU64 (ctx + 16) = n := by
-  unfold Percolator.Verify.TypedVaultAmmRewards.pvNavCtx
-    Percolator.Verify.TypedVaultAmmRewards.withNavCtx at h
+  unfold Percolator.Verify.AbstractVaultAmmRewards.pvNavCtx
+    Percolator.Verify.AbstractVaultAmmRewards.withNavCtx at h
   svm_symexec +split h
   all_goals
     subst ctx

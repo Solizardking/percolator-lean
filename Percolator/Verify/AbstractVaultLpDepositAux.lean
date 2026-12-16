@@ -24,10 +24,10 @@ private theorem receiptBranch_cpi {vault receipt depositor : AccountView} {magic
 
 private theorem navCtx_cpi {nMkts mCtx : UInt64} {perc : AccountView} {s t : SvmState}
     (room : 24 ≤ s.stackSp.toNat)
-    (h : Percolator.Verify.TypedVaultAmmRewards.pvNavCtx nMkts perc s = .ok mCtx t) :
+    (h : Percolator.Verify.AbstractVaultAmmRewards.pvNavCtx nMkts perc s = .ok mCtx t) :
     t.cpiHandler = s.cpiHandler := by
-  unfold Percolator.Verify.TypedVaultAmmRewards.pvNavCtx
-    Percolator.Verify.TypedVaultAmmRewards.withNavCtx at h
+  unfold Percolator.Verify.AbstractVaultAmmRewards.pvNavCtx
+    Percolator.Verify.AbstractVaultAmmRewards.withNavCtx at h
   svm_symexec +split h
   all_goals first | exact room | simp_all only [writeU64_cpiHandler, SymExec.withStackSp]
 
@@ -41,7 +41,7 @@ theorem deposit_aligned_stack_cpi {vault receipt depositor pfl perc : AccountVie
       (s.readU32 (AccountView.dataPtr receipt + PvRecOff.magic)) s = .ok () ready)
     (hClk : PercolatorVault.getClockSlot ready = .ok slot sC)
     (hCnt : pvDepositMktCount vault.dataPtr pfl n sC = .ok nMkts sM)
-    (hCtx : Percolator.Verify.TypedVaultAmmRewards.pvNavCtx nMkts perc sM = .ok mCtx pre)
+    (hCtx : Percolator.Verify.AbstractVaultAmmRewards.pvNavCtx nMkts perc sM = .ok mCtx pre)
     (hNav : loadFreshPvNav vault.dataPtr pfl perc mCtx slot 1 pre = .ok (nav, nav) navOut)
     (hSpot : pvCheckDepositSpotAligned vault.dataPtr pfl perc mCtx false navOut = .ok () aligned) :
     MemStackOr s sC (inSpan (AccountView.dataPtr receipt) PvRecOff.size) ∧

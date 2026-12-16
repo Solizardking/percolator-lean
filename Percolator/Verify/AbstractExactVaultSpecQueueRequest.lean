@@ -11,7 +11,7 @@ namespace Percolator.Verify.AbstractExactVaultSpecQueueRequest
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec Percolator Percolator.PercolatorVault
 open LeanSVM.AccountView (dataPtr keyPtr ownerPtr nextCursor)
 open Percolator.Verify.AbstractExactVaultSpecModel Percolator.Verify.AbstractExactVaultSpecQueueAlgebra
-open Percolator.Verify.AbstractExactVaultSpecFrame Percolator.Verify.TypedVaultAmmRewards
+open Percolator.Verify.AbstractExactVaultSpecFrame Percolator.Verify.AbstractVaultAmmRewards
 open Percolator.Verify.AbstractExactVaultSpecQueueStore
 
 /-- The Op 5 accounts, argument and pricing sub-runs, each pinned by the handler's own equations: the

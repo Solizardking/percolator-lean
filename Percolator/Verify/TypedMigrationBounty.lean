@@ -25,7 +25,7 @@ open Percolator.Verify.TypedFrozenAndGenesis
 open Percolator.Verify.TypedMultiMarketOutageExit
 open Percolator.Verify.TypedOutageExit
 open Percolator.Verify.TypedGeneralLiveness
-open Percolator.Verify.TypedVaultAmmRewards
+open Percolator.Verify.AbstractVaultAmmRewards
 open Percolator.Verify.TypedVaultAuditSpecs
 open Percolator.Verify.AbstractInsuranceSpecs
 open Percolator.Verify.TypedModuleMathAndIns
@@ -553,7 +553,7 @@ export _root_.Percolator.PercolatorVault (pv_hysteresis_half_equity_withdrawal_h
   pv_sum_withdrawals_solvent)
 export TypedVaultAuditSpecs (op7_full_preconditions_and_ungriefability
   op8_full_preconditions_and_symmetric_ungriefability op7_op8_handlers_mutually_exclusive)
-export TypedVaultAmmRewards (vault_bounty_not_claimable)
+export AbstractVaultAmmRewards (vault_bounty_not_claimable)
 export AbstractInsuranceSpecs (compiled_withdraw_exact_payout withdraw_exact_payout_nonzero)
 export TypedModuleMathAndIns (insModule_withdraw_share_burn)
 export TypedFrozenAndGenesis (market_rules_frozen_trace_unconditional)

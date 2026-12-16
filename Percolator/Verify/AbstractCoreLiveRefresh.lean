@@ -4,7 +4,7 @@ namespace Percolator.Verify.AbstractCoreLiveRefresh
 
 open AbstractCoreLiveInsBuf AbstractCoreLiveFields LeanSVM LeanSVM.Verify TypedChainComposition AbstractInsuranceSpecs
 open TypedInsCoreLiveOpsLaw TypedBufferNavAndBounty LeanSVM.Verify.SvmPeel LeanSVM.Verify.PeelFrameAuto TypedVaultSpecs
-open LeanSVM.Verify.FrameAuto LeanSVM.Verify.AgaveAuto TypedSimpleSpecs TypedCoreInsBufLink AbstractTradeWire1
+open LeanSVM.Verify.FrameAuto LeanSVM.Verify.AgaveAuto TypedSimpleSpecs AbstractCoreInsBufLink AbstractTradeWire1
 open Percolator.Core.Kernels.Specs
 
 theorem refresh_require_market (base other err : Ptr) : PureOp (Leg.require_market base other err) :=

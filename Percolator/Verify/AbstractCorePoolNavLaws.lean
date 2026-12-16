@@ -116,7 +116,7 @@ theorem compiled_realizeWinnerPnl_fronting_event_cap
     (acctMktInsFronted m2).toNat * 10000 ≤
       ((acctMktInsurance m2).toNat + (acctMktInsFronted m2).toNat) *
         (acctMktMaxFrontBps m1).toNat :=
-  insSettleShape_fronting_event_cap (TypedCoreInsBufLink.compiled_realizeWinnerPnl_insBufShape
+  insSettleShape_fronting_event_cap (AbstractCoreInsBufLink.compiled_realizeWinnerPnl_insBufShape
     frame pos ret readD readM readH readL room run before after).1 fronting
 /-- The market law also gives the unconditional event cap when resolved fronting starts at zero. -/
 theorem mktInsStepLaw_fronting_event_cap

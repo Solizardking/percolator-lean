@@ -28,7 +28,7 @@ open Percolator.Verify.AbstractVaultInvExitKit Percolator.Verify.AbstractVaultIn
 open Percolator.Verify.AbstractVaultInvExitStates Percolator.Verify.TypedCoreOwnerScopedNi
 open Percolator.Verify.AbstractOpenOwnerBase Percolator.Verify.AbstractExactVaultSpecModel
 open Percolator.Verify.AbstractExactVaultSpecAdminCpi Percolator.Verify.AbstractExactVaultSpecAdminExit
-open Percolator.Verify.TypedShareLedgerVault (vault_dispatch_request_amm_exit_run)
+open Percolator.Verify.AbstractShareLedgerVault (vault_dispatch_request_amm_exit_run)
 
 /-- Account `i` of the Op 7 serialization. -/
 def armAcc (i : Nat) : AccountView := accPtr ACC_MEM_LO (txAccSpecs (ixDb 0) armMetas []) i

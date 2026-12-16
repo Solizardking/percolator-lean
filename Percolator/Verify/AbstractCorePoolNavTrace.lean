@@ -3,7 +3,7 @@ namespace Percolator.Verify.AbstractCorePoolNav
 open LeanSVM LeanSVM.Verify LeanSVM.Input Percolator
 open TypedChainComposition AbstractInsuranceSpecs TypedInsCoreLiveOpsLaw
 open TypedBufferNavAndBounty TypedBufferExitLiveness AbstractCoreLiveInsBuf AbstractCoreLiveFields
-open TypedModuleMathAndIns TypedCoreInsBufLink
+open TypedModuleMathAndIns AbstractCoreInsBufLink
 open InsuranceModule LeanSVM.Verify.MathSpecs
 /-- Compiled kind-one deposits and exact-share withdrawals, including queued claims. -/
 inductive PoolBufferStep (percProgId poolKey trackedKey : Pubkey) : BufferState → BufferState → Prop

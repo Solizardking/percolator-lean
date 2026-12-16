@@ -135,7 +135,7 @@ theorem deposit_apply_all {rData vData : Ptr} {existing : Bool}
       readPubkey t (rData + PvRecOff.vault) = readPubkey s (rData + PvRecOff.vault)) ∧
       t.readU32 (vData + PvOff.magic) = s.readU32 (vData + PvOff.magic) ∧
       t.stackSp = s.stackSp ∧ t.cpiHandler = s.cpiHandler ∧ t.linkedCalleeProgs = s.linkedCalleeProgs := by
-  have effects := Percolator.Verify.TypedVaultAmmRewards.compiled_pv_applyDeposit_effects
+  have effects := Percolator.Verify.AbstractVaultAmmRewards.compiled_pv_applyDeposit_effects
     receiptSpan vaultSpan separate run
   have lw64 (w : SvmState) (p v : Ptr) : (w.writeU64 p v).linkedCalleeProgs = w.linkedCalleeProgs := rfl
   unfold pvApplyDepositReceipt at run

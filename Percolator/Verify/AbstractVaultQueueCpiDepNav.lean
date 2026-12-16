@@ -39,7 +39,7 @@ theorem dep_prefix_nav_eq_totCap {a : DepositAccounts} {amount minOut slot nav :
   subst s1
   have hLo := room.1
   obtain ⟨-, -, hSp2, hOut2, -⟩ := DoStep.do_getSlot_ok (by omega) room.2
-    (TypedVaultAmmRewards.pv_getClockSlot_eq _ _ _ hClk)
+    (AbstractVaultAmmRewards.pv_getClockSlot_eq _ _ _ hClk)
   have hCntS : s3 = s2 := pvDepositMktCount_state_eq hCnt
   subst s3
   have hAfter (st : AccountView) (run' : (do

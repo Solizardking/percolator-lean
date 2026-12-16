@@ -22,7 +22,7 @@ open LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.WireAuto.CpiBufAuto 
 open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractInsuranceSpecs
 open Percolator.Verify.TypedBufferNavAndBounty
 open Percolator.Verify.AbstractCorePoolHistory Percolator.Verify.TypedQueueNiMath
-open Percolator.Verify.AbstractInsQueueNiTrace Percolator.Verify.TypedInsRequestCloseExists
+open Percolator.Verify.AbstractInsQueueNiTrace Percolator.Verify.AbstractInsRequestCloseExists
 open Percolator.Verify.AbstractInsWithdrawExists Percolator.Verify.AbstractCoreCpiDischarge
 open Percolator.Verify.TypedGenesisNonFlatBacking Percolator.Verify.TypedGenesisViewBacking
 open Percolator.Verify.AbstractInsDelayedBridge Percolator.Verify.AbstractInsDelayedEndToEnd

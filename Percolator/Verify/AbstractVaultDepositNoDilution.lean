@@ -25,11 +25,11 @@ local macro "depositNoDilution% " input:ident s:ident s1:ident n:ident vault:ide
         .ok () ready ∧
       PercolatorVault.getClockSlot ready = .ok curSlot sC ∧
       pvDepositMktCount (dataPtr $vault) vaultPfl $n sC = .ok nMkts sM ∧
-      Percolator.Verify.TypedVaultAmmRewards.PvMktCountSpec vaultPfl $n nMkts sC ∧
-      Percolator.Verify.TypedVaultAmmRewards.pvNavCtx nMkts percProg sM = .ok mCtx pre ∧
+      Percolator.Verify.AbstractVaultAmmRewards.PvMktCountSpec vaultPfl $n nMkts sC ∧
+      Percolator.Verify.AbstractVaultAmmRewards.pvNavCtx nMkts percProg sM = .ok mCtx pre ∧
       loadFreshPvNav (dataPtr $vault) vaultPfl percProg mCtx curSlot 1 pre = .ok (navDep, navDep) navOut ∧
       pvCheckDepositSpotAligned (dataPtr $vault) vaultPfl percProg mCtx false navOut = .ok () aligned ∧
-      Percolator.Verify.TypedVaultAmmRewards.PvOpenSpotAlignedConcl (dataPtr $vault) vaultPfl percProg mCtx navOut ∧
+      Percolator.Verify.AbstractVaultAmmRewards.PvOpenSpotAlignedConcl (dataPtr $vault) vaultPfl percProg mCtx navOut ∧
       (DepositReadLayout $s $vault receipt vaultPfl → nMkts.toNat ≤ 8 →
         DepositInitialReads $s sC pre navOut aligned $vault vaultPfl percProg mCtx nMkts) ∧
       amount = SvmState.readU64 $s (LeanSVM.ByteSlice.ptr $ix + 1) ∧
@@ -89,7 +89,7 @@ theorem handleDepositVault_spot_no_dilution {input : Ptr} {s s1 : SvmState}
       have hReceipt : depositReceiptBranch vault receipt depositor
           (s.readU32 (dataPtr receipt + PvRecOff.magic)) s = .ok () ready := by
         simpa only [depositReceiptBranch, existing, ↓reduceIte,
-          Percolator.Verify.TypedVaultAmmRewards.pvInitDepositReceipt, bind_assoc] using hInit
+          Percolator.Verify.AbstractVaultAmmRewards.pvInitDepositReceipt, bind_assoc] using hInit
     | svm_symexec h
       have hReceipt : depositReceiptBranch vault receipt depositor
           (s.readU32 (dataPtr receipt + PvRecOff.magic)) s = .ok () s := by
@@ -102,7 +102,7 @@ theorem handleDepositVault_spot_no_dilution {input : Ptr} {s s1 : SvmState}
     obtain ⟨curSlot, sC, hClk, h⟩ := step_bind h
     obtain ⟨nMkts, sM, hCnt, h⟩ := step_bind h
     obtain ⟨mCtx, pre, hCtx, h⟩ :=
-      Percolator.Verify.TypedVaultAmmRewards.navCtx_bind (n := nMkts) (perc := percProg) h
+      Percolator.Verify.AbstractVaultAmmRewards.navCtx_bind (n := nMkts) (perc := percProg) h
     obtain ⟨⟨totCap, navDep⟩, navOut, hNav, h⟩ := (bind_ok_iff ..).mp h
     obtain ⟨_, aligned, hAl, h2⟩ := (bind_ok_iff ..).mp h
     replace h := h2
@@ -114,8 +114,8 @@ theorem handleDepositVault_spot_no_dilution {input : Ptr} {s s1 : SvmState}
       tokProg, mCtx, nMkts, curSlot, navDep, ready, sC, sM, pre, navOut, aligned, s.readU64 (ix.ptr + 1),
       aligned.readU64 (vault.dataPtr + PvOff.totalShares), hparse, hcursor, hcursor_1, hcursor_2, hcursor_3,
       hcursor_4, hcursor_5, hcursor_6, hcursor_7, hcursor_8, hReceipt, hClk, hCnt,
-      Percolator.Verify.TypedVaultAmmRewards.compiled_pvDepositMktCount_spec hCnt, hCtx, hNav, hAl,
-      Percolator.Verify.TypedVaultAmmRewards.compiled_pvCheckDepositSpotAligned_spec hAl,
+      Percolator.Verify.AbstractVaultAmmRewards.compiled_pvDepositMktCount_spec hCnt, hCtx, hNav, hAl,
+      Percolator.Verify.AbstractVaultAmmRewards.compiled_pvCheckDepositSpotAligned_spec hAl,
       reads, rfl, rfl, ?_⟩
     intro hroom
     svm_symexec +split h
@@ -124,7 +124,7 @@ theorem handleDepositVault_spot_no_dilution {input : Ptr} {s s1 : SvmState}
     have arm {C : Prop} (keep : DepositReadLayout s vault receipt vaultPfl → nMkts.toNat ≤ 8 →
         sPost.readU64 (dataPtr vaultPfl + PflOff.capital) = s.readU64 (dataPtr vaultPfl + PflOff.capital)) (c : C) :=
       And.intro keep (And.intro (fun hr hv hd =>
-        have hsh := (Percolator.Verify.TypedVaultAmmRewards.compiled_pv_applyDeposit_effects hr hv hd hApp).2.2.2.1
+        have hsh := (Percolator.Verify.AbstractVaultAmmRewards.compiled_pv_applyDeposit_effects hr hv hd hApp).2.2.2.1
         And.intro hsh fun lay => And.intro ((deposit_tail_supply lay hTail).trans hsh)
           (deposit_tail_capital lay hTail keep)) c)
     first

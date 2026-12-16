@@ -16,7 +16,7 @@ open Percolator.Verify.AbstractShareLedgerVaultTakeoverCommit
 open Percolator.Verify.TypedChainComposition
 open Percolator.Verify.AbstractVaultLpNavMath Percolator.Verify.AbstractVaultLpDelta
 open Percolator.Verify.AbstractVaultLpTakeoverAuthSetup Percolator.Verify.AbstractVaultLpTakeoverSweep
-open Percolator.Verify.TypedVaultAmmRewards Percolator.Verify.AbstractVaultQueueCpiTakeoverPre
+open Percolator.Verify.AbstractVaultAmmRewards Percolator.Verify.AbstractVaultQueueCpiTakeoverPre
 open Percolator.Verify.AbstractVaultQueueCpiTakeoverGate Percolator.Verify.AbstractVaultQueueCpiTakeoverMid
 
 /-- Authentic full-handler refinement for `handleVaultTakeoverLiquidate` under

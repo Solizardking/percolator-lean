@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedVaultAmmExit
+import Percolator.Verify.AbstractVaultAmmExit
 
 /-!
 Universal and concrete regression proofs for Issue #181 (`handleCancelVaultAmmExit`, Op 8):
@@ -8,7 +8,7 @@ When `totalPendingShares == 0`, Op 8 still succeeds and clears `exitRequestSlot`
 -/
 
 open LeanSVM LeanSVM.AccountView LeanSVM.Verify LeanSVM.Verify.SymExec
-open Percolator Percolator.PercolatorVault Percolator.OracleAmmMatcher Percolator.Verify.TypedVaultAmmExit
+open Percolator Percolator.PercolatorVault Percolator.OracleAmmMatcher Percolator.Verify.AbstractVaultAmmExit
 
 namespace Percolator.Verify.AbstractVaultCancelUnlockedGuard
 

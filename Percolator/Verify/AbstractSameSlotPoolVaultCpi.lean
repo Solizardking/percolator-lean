@@ -134,7 +134,7 @@ private theorem subset_pure (vData markets : Ptr) (count i n : UInt64) :
   | case1 i hi ih =>
       rw [checkSubsetMarketsLoop, dite_eq_left hi]
       exact .bind (.loadU64 _ _) fun _ =>
-        .bind (Percolator.Verify.TypedVaultAmmRewards.pure_checkPvMarketAllowedLoop _ _ _ _) fun _ => ih
+        .bind (Percolator.Verify.AbstractVaultAmmRewards.pure_checkPvMarketAllowedLoop _ _ _ _) fun _ => ih
   | case2 i hi => exact (checkSubsetMarketsLoop.eq_1 .. ▸ dite_eq_right hi) ▸ .pure _
 
 private theorem no_custom_pure (d : Ptr) (i n : UInt64) : PureM (checkAmmNoCustomFeedLoop d i n) := by

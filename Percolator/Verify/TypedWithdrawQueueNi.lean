@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractInsuranceSpecs
-import Percolator.Verify.TypedVaultAmmRewards
+import Percolator.Verify.AbstractVaultAmmRewards
 
 /-!
 Withdraw-queue non-interference (percolator-lean#84), pure trace layer
@@ -255,7 +255,7 @@ theorem pvCancel_receipt_ni {input : Ptr} {s s' : SvmState} (hSpLo : 40 < s.stac
   unfold PercolatorVault.handleCancelWithdrawVault at h
   svm_symexec h using [PercolatorVault.checkPvVault]
   obtain ⟨curSlot, sC, hClk, h⟩ := (bind_ok_iff ..).mp h
-  have ⟨hSlot, _, _, _, _⟩ := do_getSlot_ok hSpLo hSpHi (TypedVaultAmmRewards.pv_getClockSlot_eq _ _ _ hClk)
+  have ⟨hSlot, _, _, _, _⟩ := do_getSlot_ok hSpLo hSpHi (AbstractVaultAmmRewards.pv_getClockSlot_eq _ _ _ hClk)
   svm_symexec h using [PercolatorVault.accruePvReceipt]
   refine ⟨vault, receipt, owner, _, progId, hparse, hreq_1, hreq_9, fun R hv hv' hR => ?_⟩
   have hF : MemStackOr s s' (fun x => inSpan receipt.dataPtr PercolatorVault.PvRecOff.size x ∨

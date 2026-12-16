@@ -4,7 +4,7 @@ namespace Percolator.Verify.AbstractCoreLiveClaim
 
 open AbstractCoreLiveInsBuf AbstractCoreLiveRefresh AbstractCoreLiveSweep LeanSVM LeanSVM.Verify TypedChainComposition
 open AbstractInsuranceSpecs TypedInsCoreLiveOpsLaw TypedBufferNavAndBounty LeanSVM.Verify.PeelFrameAuto
-open TypedCoreInsBufLink AbstractTradeWire1 Percolator.Core.Kernels.Specs Percolator.Core.Kernels
+open AbstractCoreInsBufLink AbstractTradeWire1 Percolator.Core.Kernels.Specs Percolator.Core.Kernels
 attribute [local instance] refresh_require_market
 
 /-- Resolution derives both financial laws and establishes zero fronting from compiled execution. -/
@@ -208,7 +208,7 @@ theorem FinancialEffect.of_reads {s t : SvmState} {d m : Ptr}
 
 theorem FinancialEffect.trans {s t u : SvmState} {d m : Ptr}
     (a : FinancialEffect s t d m) (b : FinancialEffect t u d m) : FinancialEffect s u d m :=
-  (TypedCoreInsBufLink.effect_trans) a b
+  (AbstractCoreInsBufLink.effect_trans) a b
 
 theorem financial_stack {d m p : Ptr} (pf : PFrame d m p) {s t : SvmState}
     (mem : MemStackOr s t (fun _ => False)) : FinancialEffect s t d m :=

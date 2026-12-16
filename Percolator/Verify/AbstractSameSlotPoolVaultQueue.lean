@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractSameSlotPoolVaultQueueHelper
-import Percolator.Verify.TypedVaultAmmRewards
+import Percolator.Verify.AbstractVaultAmmRewards
 
 /-!
 Same-slot timing and withdrawal-rights preservation for `PercolatorVault`
@@ -11,7 +11,7 @@ namespace Percolator.Verify.AbstractSameSlotPoolVaultQueue
 open LeanSVM LeanSVM.Verify Percolator Percolator.PercolatorVault
 open Percolator.Verify.AbstractShareLedgerTrace Percolator.Verify.AbstractShareLedgerOps
 open Percolator.Verify.AbstractShareLedgerVault Percolator.Verify.AbstractShareLedgerVaultOps
-open Percolator.Verify.TypedVaultAmmRewards Percolator.Verify.AbstractSameSlotPoolTypes
+open Percolator.Verify.AbstractVaultAmmRewards Percolator.Verify.AbstractSameSlotPoolTypes
 open Percolator.Verify.AbstractSameSlotPoolTrace Percolator.Verify.AbstractSameSlotPoolVaultPres
 open Percolator.Verify.AbstractSameSlotPoolVaultQueueHelper
 

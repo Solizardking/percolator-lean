@@ -12,7 +12,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.CpiInvokeAut
 open LeanSVM.Verify.LinkedCpiAuto Percolator Percolator.Core Percolator.PercolatorVault
 open Percolator.Verify.AbstractShareLedgerVaultOps Percolator.Verify.AbstractShareLedgerVaultTakeover
 open Percolator.Verify.AbstractShareLedgerVaultTakeoverCommit Percolator.Verify.AbstractVaultLpTakeoverLiqCpi
-open Percolator.Verify.TypedVaultAmmRewards Percolator.Verify.AbstractVaultLpTakeoverBind
+open Percolator.Verify.AbstractVaultAmmRewards Percolator.Verify.AbstractVaultLpTakeoverBind
 open Percolator.Verify.AbstractVaultQueueCpiTakeoverPre Percolator.Verify.AbstractVaultQueueCpiTakeoverTrail
 /-- Authentic Phase 0-2 decomposition of `handleVaultTakeoverLiquidate` under
 `serializeTxWithLinkedCpi` registering Core (`percProgId` / `Core.dispatch`). -/

@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedInsRequestCloseExists
+import Percolator.Verify.AbstractInsRequestCloseExists
 import Percolator.Verify.AbstractInsuranceSpecs
 import Percolator.Verify.AbstractShareLedgerOpsH
 

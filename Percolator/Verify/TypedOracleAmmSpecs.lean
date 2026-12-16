@@ -1,6 +1,6 @@
 import Percolator.Verify.TypedEwmaAndOcoSpecs
 import Percolator.OracleAmmMatcher
-import Percolator.Verify.TypedCompanionSuite
+import Percolator.Verify.AbstractCompanionSuite
 open LeanSVM.AccountView (dataPtr keyPtr ownerPtr)
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.SymExec
 open Percolator Percolator.OracleAdapter Percolator.OracleAmmMatcher LeanSVM.Math LeanSVM.Verify.DoStep

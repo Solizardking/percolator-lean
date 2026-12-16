@@ -5,7 +5,7 @@ namespace Percolator.Verify.AbstractCoreLiveOps
 open AbstractCoreLiveInsBuf AbstractCoreLiveFields AbstractCoreLiveRefresh AbstractCoreLiveSweep AbstractCoreLiveClaim
 open AbstractCoreLiveTradeSettle AbstractCoreLiveMatcherPrefix AbstractCoreLiveLiqEffects LeanSVM LeanSVM.Verify
 open TypedChainComposition AbstractInsuranceSpecs TypedInsCoreLiveOpsLaw TypedBufferNavAndBounty TypedBufferExitLiveness
-open LeanSVM.Verify.AgaveAuto AbstractTradeWire3 TypedCoreInsBufLink AbstractTradeWire1 Percolator.Core.Kernels.Specs
+open LeanSVM.Verify.AgaveAuto AbstractTradeWire3 AbstractCoreInsBufLink AbstractTradeWire1 Percolator.Core.Kernels.Specs
 open Percolator.Core.Kernels AbstractTradeWire2 AbstractLiqMode1Base TypedLiqPhases TypedLiqId TypedLiqEnv4
 
 variable (w : TypedWorld) {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray}

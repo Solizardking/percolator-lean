@@ -2,7 +2,7 @@ import Percolator.Verify.AbstractCorePoolNavLaws
 namespace Percolator.Verify.AbstractCorePoolNav
 open LeanSVM LeanSVM.Verify TypedChainComposition AbstractInsuranceSpecs TypedInsCoreLiveOpsLaw
 open TypedBufferNavAndBounty TypedBufferExitLiveness AbstractCoreLiveInsBuf AbstractCoreLiveFields
-open TypedModuleMathAndIns TypedCoreInsBufLink TypedVaultSpecs AbstractTradeWire1
+open TypedModuleMathAndIns AbstractCoreInsBufLink TypedVaultSpecs AbstractTradeWire1
 /-- The compiled shortfall witness has strictly falling buffer NAV with 100 positive shares.
 Both endpoint cash balances agree exactly with their market projections. -/
 theorem compiled_shortfall_positive_share_buffer_nav_loss :
@@ -13,7 +13,7 @@ theorem compiled_shortfall_positive_share_buffer_nav_loss :
       b.totalShares = 100 ∧ b'.totalShares = 100 ∧
       b.cash = 400 ∧ b'.cash = 250 ∧
       b'.cash * b.totalShares < b.cash * b'.totalShares := by
-  obtain ⟨m1, m2, ins, buf, before, after, -, -⟩ := TypedCoreInsBufLink.compiled_core_settle_ins_buf_witness.2
+  obtain ⟨m1, m2, ins, buf, before, after, -, -⟩ := AbstractCoreInsBufLink.compiled_core_settle_ins_buf_witness.2
   exact ⟨m1, m2, ⟨400, 100, 0, 0, 0⟩, ⟨250, 100, 0, 0, 150⟩, ins, buf, .step (.refl _) (.charge 150),
     before.symm, after.symm, rfl, rfl, rfl, rfl, by decide⟩
 /-- Unconditional non-decreasing buffer NAV is incompatible with permitted shortfall charges. -/

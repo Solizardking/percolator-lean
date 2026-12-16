@@ -2,7 +2,7 @@ import Percolator.Verify.AbstractExactCoreSpecTradeOpenCore
 import Percolator.Verify.AbstractExactCoreSpecTradeCloseCore
 import Percolator.Verify.AbstractExactCoreSpecTradeHandoffCore
 import Percolator.Verify.AbstractExactCoreSpecLiqClear
-import Percolator.Verify.TypedCoreInsBufLink
+import Percolator.Verify.AbstractCoreInsBufLink
 
 /-!
 Compiled Core insurance and buffer discharge for all 21 LiveOps.
@@ -197,7 +197,7 @@ theorem compiled_withdrawInsurance_ins_buf_laws
       MktInsStepLaw pid sg m1 m2 ∧ MktBufStepLaw pid sg m1 m2 ∧
       (ResolvedFrontedZero m1 → ResolvedFrontedZero m2) := by
   obtain ⟨key, m1, m2, old, new, nonzero, signer, cash, front, status, ins, buf⟩ :=
-    TypedCoreInsBufLink.compiled_withdrawInsurance_ins_buf_laws bounds policy hNe22 run
+    AbstractCoreInsBufLink.compiled_withdrawInsurance_ins_buf_laws bounds policy hNe22 run
   exact ⟨key, m1, m2, old, new, nonzero, signer, cash, front, status, ins, buf,
     resolvedFrontedZero_of_fields status front⟩
 

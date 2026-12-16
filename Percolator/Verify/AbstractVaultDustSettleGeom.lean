@@ -16,7 +16,7 @@ pre-CPI state to the FINAL state, shared by `AbstractVaultDustSettleGuard` and `
 
 open LeanSVM.AccountView (dataPtr keyPtr ownerPtr nextCursor)
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec LeanSVM.Verify.DoStep
-open Percolator Percolator.PercolatorVault Percolator.Verify.TypedVaultAmmRewards
+open Percolator Percolator.PercolatorVault Percolator.Verify.AbstractVaultAmmRewards
 
 namespace Percolator.Verify.AbstractVaultDustSettleGeom
 

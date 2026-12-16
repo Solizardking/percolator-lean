@@ -3,7 +3,7 @@ import Percolator.Verify.AbstractCoreLiveMatcherSetup
 namespace Percolator.Verify.AbstractCoreLiveMatcherPrefix
 
 open AbstractCoreLiveRefresh AbstractCoreLiveTradeCore AbstractCoreLiveTradeSettle AbstractCoreLiveMatcherSetup LeanSVM
-open LeanSVM.Verify TypedChainComposition TypedInsCoreLiveOpsLaw TypedBufferNavAndBounty TypedCoreInsBufLink
+open LeanSVM.Verify TypedChainComposition TypedInsCoreLiveOpsLaw TypedBufferNavAndBounty AbstractCoreInsBufLink
 open AbstractTradeWire3 Core.TradeAndLiqOps CpiInvokeAuto
 
 theorem matcher_prefix_ext {c : Chain} {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}

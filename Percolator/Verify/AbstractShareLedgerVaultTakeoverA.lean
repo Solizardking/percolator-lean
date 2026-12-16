@@ -100,7 +100,7 @@ private instance (feed : AccountView) (a b c : Ptr) (ft : UInt8) (p q : Bool) (m
     SvmPeel.PureOp (OracleAdapter.parseOracleFeed feed a b c ft p q m cs ct) :=
   ⟨takeover_parse_feed_pure feed a b c ft p q m cs ct⟩
 private instance (d mid i) : SvmPeel.PureOp (pvLegRawByMid d mid i) :=
-  ⟨Percolator.Verify.TypedVaultAmmRewards.pure_pvLegRawByMid d mid i⟩
+  ⟨Percolator.Verify.AbstractVaultAmmRewards.pure_pvLegRawByMid d mid i⟩
 /-- The live-spot prefix preserves runtime CPI configuration. -/
 theorem takeover_spot_config_core {ammData mData : Ptr} {feed : AccountView} {mid gap : UInt64}
     {s t : SvmState} (_room : 128 ≤ s.stackSp.toNat) (_hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)

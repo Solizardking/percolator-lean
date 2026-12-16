@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedCoreInsBufLink
+import Percolator.Verify.AbstractCoreInsBufLink
 
 /-!
 Kernel stack rules shared by the exact `tradeCore` specs and the Core LiveOps discharge: the oracle freshness
@@ -7,7 +7,8 @@ below `AbstractExactCoreSpecTrade*`, which the discharge leaves derive from.
 -/
 namespace Percolator.Verify.AbstractCoreLiveRules
 
-open LeanSVM LeanSVM.Verify TypedCoreInsBufLink Percolator.Core.Kernels.Specs Percolator.Core.Kernels AbstractTradeWire3
+open LeanSVM LeanSVM.Verify AbstractCoreInsBufLink
+  Percolator.Core.Kernels.Specs Percolator.Core.Kernels AbstractTradeWire3
 variable {s s' : SvmState}
 
 theorem rule_of {W : Ptr → Prop} {k : Nat} (f : AccountFrameAuto.StepFrame W k s s') :

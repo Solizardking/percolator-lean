@@ -122,7 +122,7 @@ structure DepositPricingTrace (input : Ptr) (s : SvmState) where
     (s.readU32 (receipt.dataPtr + PvRecOff.magic)) s = .ok () ready
   clockRun : PercolatorVault.getClockSlot ready = .ok slot clock
   countRun : pvDepositMktCount vault.dataPtr pfl n clock = .ok nMkts counted
-  contextRun : Percolator.Verify.TypedVaultAmmRewards.pvNavCtx nMkts perc counted = .ok mCtx pre
+  contextRun : Percolator.Verify.AbstractVaultAmmRewards.pvNavCtx nMkts perc counted = .ok mCtx pre
   navRun : loadFreshPvNav vault.dataPtr pfl perc mCtx slot 1 pre = .ok (nav, nav) navOut
   spotRun : pvCheckDepositSpotAligned vault.dataPtr pfl perc mCtx false navOut = .ok () aligned
 
@@ -229,7 +229,7 @@ theorem dispatch_spot_no_dilution_final_nav {input : Ptr} {s s1 sPre sPost : Svm
     UInt64.toNat_inj.mp (by rw [toNat_add_eq (htotal ▸ total.toNat_lt), htotal])
   cases applied.symm.trans applyRun
   have supply := (deposit_tail_supply supplyLayout transferred).trans
-    (Percolator.Verify.TypedVaultAmmRewards.compiled_pv_applyDeposit_effects
+    (Percolator.Verify.AbstractVaultAmmRewards.compiled_pv_applyDeposit_effects
       layout.receiptValid layout.vaultValid layout.receiptVault applyRun).2.2.2.1
   have supplyNat := (congrArg UInt64.toNat supply).trans htotal
   have pricingFrame := before_transfer_frame T layout count room mul applyRun

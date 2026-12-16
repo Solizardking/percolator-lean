@@ -208,9 +208,9 @@ theorem depPricingTrace :
   obtain ⟨tC1, hSC1, hFC1, hSpC1, hP1⟩ := stk_store tCtx0 (STACK_MEM_HI - 64) 0 0 (by decide)
   obtain ⟨tC2, hSC2, hFC2, hSpC2, hP2⟩ := stk_store tC1 (STACK_MEM_HI - 64) 8 (depPtr 9).keyPtr (by decide)
   obtain ⟨tCtx, hSC3, hFC3, hSpCtx, hP3⟩ := stk_store tC2 (STACK_MEM_HI - 64) 16 0 (by decide)
-  have hCtxRun : Percolator.Verify.TypedVaultAmmRewards.pvNavCtx 0 (depPtr 9) tClk =
+  have hCtxRun : Percolator.Verify.AbstractVaultAmmRewards.pvNavCtx 0 (depPtr 9) tClk =
       .ok (STACK_MEM_HI - 64) tCtx := by
-    unfold Percolator.Verify.TypedVaultAmmRewards.pvNavCtx Percolator.Verify.TypedVaultAmmRewards.withNavCtx
+    unfold Percolator.Verify.AbstractVaultAmmRewards.pvNavCtx Percolator.Verify.AbstractVaultAmmRewards.withNavCtx
     rw [ite_eq_right (by decide : ¬ ((0 : UInt64) > 0)),
         bind_ok (show (Pure.pure (0 : UInt64) : SolanaM UInt64) tClk = .ok 0 tClk from rfl)]
     dsimp only

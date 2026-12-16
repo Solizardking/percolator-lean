@@ -100,7 +100,7 @@ theorem takeover_gate_cert_of_handler {input : Ptr} {s t : SvmState} {after : Ch
     (hImComm : (pflOf after).totalIm.toNat ≤ VaultRealizedEquity after / 10) :
     VaultTakeoverFeeGateCert after := by
   haveI : ∀ d mid i, SvmPeel.PureOp (pvLegRawByMid d mid i) :=
-    fun d mid i => ⟨Percolator.Verify.TypedVaultAmmRewards.pure_pvLegRawByMid d mid i⟩
+    fun d mid i => ⟨Percolator.Verify.AbstractVaultAmmRewards.pure_pvLegRawByMid d mid i⟩
   have hHand := hRun
   unfold handleVaultTakeoverLiquidate at hRun
   svm_symexec hRun using [checkPvVault, PercolatorVault.requireNonDup, checkSplTokenProg]

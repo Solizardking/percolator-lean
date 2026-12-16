@@ -1,9 +1,9 @@
-import Percolator.Verify.TypedInsRequestCloseExists
+import Percolator.Verify.AbstractInsRequestCloseExists
 import Percolator.Verify.AbstractCoreCpiEndToEnd
 /-!
 # Cross-Transaction Request -> Wait -> Withdraw Composition for Insurance and Buffer Pools (Issue #136)
 
-Composes `handleRequestWithdrawK_exists` (`TypedInsRequestCloseExists`) -> cross-tx account sync
+Composes `handleRequestWithdrawK_exists` (`AbstractInsRequestCloseExists`) -> cross-tx account sync
 and slot progression (`unlock ≤ slot`) -> `handleWithdraw_end_to_end` (`AbstractCoreCpiDischarge`),
 discharging `EndToEndPoolHyps.delayed` cleanly from the post-request receipt state for both
 insurance (`kind = 0`) and buffer (`kind = 1`) pools.
@@ -13,7 +13,7 @@ open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritabl
   requireKeyNe getClockSlot
 open LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.WireAuto.CpiBufAuto
 open Percolator Percolator.InsuranceModule
-open Percolator.Verify.TypedInsRequestCloseExists
+open Percolator.Verify.AbstractInsRequestCloseExists
 open Percolator.Verify.AbstractInsWithdrawExists
 open Percolator.Verify.AbstractCoreCpiDischarge
 /-- Cross-transaction account continuity between post-request state `s1` (`poolR`, `recR`) and

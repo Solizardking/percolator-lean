@@ -93,7 +93,7 @@ theorem deposit_body_to_cpi_words {a : DepositAccounts} {amount : UInt64} {s t :
     simp only [show (s.readU32 (a.receipt.dataPtr + PvRecOff.magic) == 0) = false from beq_false_of_ne hm,
       Bool.false_eq_true, ↓reduceIte] at hInit
     exact eq_of_beq (SvmPeel.bind_require_ok hInit).1
-  · have eff := (Percolator.Verify.TypedVaultAmmRewards.compiled_pv_applyDeposit_effects recSpan poolSpan
+  · have eff := (Percolator.Verify.AbstractVaultAmmRewards.compiled_pv_applyDeposit_effects recSpan poolSpan
       separate' hApply).1
     rw [keep_word fT wS.2.2 wS.2.1, eff, keep_word fR wS.2.2 wS.2.1, keep_word fP wS.2.2 wS.2.1, sameI hm]
     exact Nat.le_add_right _ _

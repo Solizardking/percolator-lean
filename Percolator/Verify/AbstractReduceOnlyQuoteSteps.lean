@@ -6,7 +6,7 @@ namespace Percolator.Verify.AbstractReduceOnlyQuoteSteps
 
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.TxForward LeanSVM.Verify.MathSpecs
 open LeanSVM.Verify.ExecAuto Percolator Percolator.OracleAmmMatcher Percolator.OracleAdapter
-open Percolator.Verify.TypedCompanionSuite Percolator.Verify.AbstractReduceOnlySeq
+open Percolator.Verify.AbstractCompanionSuite Percolator.Verify.AbstractReduceOnlySeq
 
 def execQty (reqQty maxFillQty oppInv : Nat) : Nat := min (min reqQty maxFillQty) oppInv
 def reducingDelta (refP skewBps redSp : UInt64) : Nat :=

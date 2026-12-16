@@ -9,7 +9,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.WireAuto LeanSVM.Verify.WireAuto.CpiB
 open LeanSVM.Verify.MathSpecs Percolator Percolator.PercolatorVault
 open Percolator.Verify.AbstractVaultWithdrawExists Percolator.Verify.AbstractVaultWithdrawFull
 open Percolator.Verify.TypedVaultSpotAlignedSufficiency Percolator.Verify.AbstractVaultOpenDispatch
-open Percolator.Verify.TypedVaultAmmRewards (pvAmmSlotPtr)
+open Percolator.Verify.AbstractVaultAmmRewards (pvAmmSlotPtr)
 
 abbrev Pending (q : Ptr) (s t : SvmState) := MemStackOr s t (fun x => inSpan q 8 x)
 

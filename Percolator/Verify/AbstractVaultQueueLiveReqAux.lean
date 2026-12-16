@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractVaultQueueLiveQueueOp
-import Percolator.Verify.TypedVaultAmmRewards
+import Percolator.Verify.AbstractVaultAmmRewards
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -11,7 +11,7 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractVaultQueueLiveReqAux
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec LeanSVM.Verify.TxCommitFrame Percolator Percolator.PercolatorVault
-open AbstractShareLedgerTrace AbstractShareLedgerVault TypedVaultAmmRewards AbstractVaultLpDelta
+open AbstractShareLedgerTrace AbstractShareLedgerVault AbstractVaultAmmRewards AbstractVaultLpDelta
 open AbstractVaultLpReceiptNi
 open AbstractVaultQueueLiveMath
 

@@ -1,6 +1,6 @@
 import Percolator.PercolatorVault
-import Percolator.Verify.TypedCompanionSuite
-import Percolator.Verify.TypedVaultAmmRewards
+import Percolator.Verify.AbstractCompanionSuite
+import Percolator.Verify.AbstractVaultAmmRewards
 import LeanSVM.Verify
 import LeanSVM.Verify.MathAuto
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec LeanSVM.Verify.DoStep
@@ -582,7 +582,7 @@ theorem handleCancelWithdrawVault_totalPendingShares {input : Ptr} {s t : SvmSta
   svm_symexec h using [checkPvVault]
   obtain ⟨curSlot, sC, hClk, h⟩ := (bind_ok_iff ..).mp h
   have ⟨_, _, _, hMemC, _⟩ := DoStep.do_getSlot_ok hSpLo hSpHi
-    (Percolator.Verify.TypedVaultAmmRewards.pv_getClockSlot_eq _ _ _ hClk)
+    (Percolator.Verify.AbstractVaultAmmRewards.pv_getClockSlot_eq _ _ _ hClk)
   svm_symexec h using [accruePvReceipt]
   have hvSpan : SpanValid (dataPtr vault) PvOff.size := hVaultSpan vault receipt owner _ progId hparse
   have hrSpan : SpanValid (dataPtr receipt) PvRecOff.size :=
@@ -621,7 +621,7 @@ theorem handleRequestWithdrawVault_totalPendingShares {input : Ptr} {s t : SvmSt
       Input.parseIxOnly input s = .ok (n, vault, ix, progId) s ∧
       vault.nextCursor s = .ok receipt s ∧ nextCursor receipt s = .ok owner s ∧
       nextCursor owner s = .ok vaultPfl s ∧ nextCursor vaultPfl s = .ok percProg s ∧
-      Percolator.Verify.TypedVaultAmmRewards.pvNavCtx (n - 5) percProg sC = .ok mCtx pre ∧
+      Percolator.Verify.AbstractVaultAmmRewards.pvNavCtx (n - 5) percProg sC = .ok mCtx pre ∧
       loadFreshPvNav vault.dataPtr vaultPfl percProg mCtx s.slot 2 pre =
         .ok (totCap, nav) sNav ∧
       (if totCap == 0 then (pure (0 : UInt64) : SolanaM UInt64) else
@@ -641,11 +641,11 @@ theorem handleRequestWithdrawVault_totalPendingShares {input : Ptr} {s t : SvmSt
   svm_symexec h using [checkPvVault, PercolatorVault.requireNonDup]
   obtain ⟨curSlot, sC, hClk, h⟩ := (bind_ok_iff ..).mp h
   have ⟨hSlot, _, _, _, _⟩ := DoStep.do_getSlot_ok (by omega) hSpHi
-    (Percolator.Verify.TypedVaultAmmRewards.pv_getClockSlot_eq _ _ _ hClk)
+    (Percolator.Verify.AbstractVaultAmmRewards.pv_getClockSlot_eq _ _ _ hClk)
   subst hSlot
   svm_symexec h
   obtain ⟨mCtx, pre, hCtx, h⟩ :=
-    Percolator.Verify.TypedVaultAmmRewards.navCtx_bind (n := n - 5) (perc := percProg) h
+    Percolator.Verify.AbstractVaultAmmRewards.navCtx_bind (n := n - 5) (perc := percProg) h
   obtain ⟨⟨totCap, navDep⟩, sNav, hNav, h⟩ := (bind_ok_iff ..).mp h
   obtain ⟨capPayout, sM, hCap, h⟩ : ∃ capPayout sM,
       (if totCap == 0 then (pure (0 : UInt64) : SolanaM UInt64) else

@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractExactVaultSpecAdminCpi
-import Percolator.Verify.TypedVaultAmmExit
+import Percolator.Verify.AbstractVaultAmmExit
 import Percolator.Verify.AbstractShareLedgerVaultG
 
 /-! # Exact Vault Spec, Admin Group: AMM Exit Request And Cancel (Issue #171)
@@ -21,7 +21,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec LeanSVM.Verify.DoStep LeanSVM
 open LeanSVM.AccountView (dataPtr keyPtr ownerPtr nextCursor)
 open Percolator Percolator.PercolatorVault
 open Percolator.Verify.AbstractExactVaultSpecModel Percolator.Verify.AbstractExactVaultSpecAdminCpi
-open Percolator.Verify.TypedVaultAmmExit (Trigger trigger_iff_guard vault_amm_exit_trigger_iff)
+open Percolator.Verify.AbstractVaultAmmExit (Trigger trigger_iff_guard vault_amm_exit_trigger_iff)
 
 /-- The five accounts of Op 7 / Op 8, in serialized order. -/
 structure ExitAccs where

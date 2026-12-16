@@ -5,7 +5,7 @@ import Percolator.Verify.AbstractReduceOnlyQuoteSteps
 namespace Percolator.Verify.AbstractReduceOnlyGuard
 
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.TxForward LeanSVM.Verify.MathSpecs LeanSVM.Verify.ExecAuto
-open Percolator Percolator.OracleAmmMatcher Percolator.OracleAdapter Percolator.Verify.TypedCompanionSuite
+open Percolator Percolator.OracleAmmMatcher Percolator.OracleAdapter Percolator.Verify.AbstractCompanionSuite
 open Percolator.Verify.AbstractReduceOnlySeq Percolator.Verify.AbstractReduceOnlyEwma
 open Percolator.Verify.AbstractReduceOnlyWriteback Percolator.Verify.AbstractReduceOnlyQuoteSteps
 

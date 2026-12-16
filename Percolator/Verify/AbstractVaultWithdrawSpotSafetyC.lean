@@ -3,7 +3,7 @@ namespace Percolator.Verify.AbstractVaultWithdrawSpotSafety
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec LeanSVM.Verify.DoStep Percolator
 open LeanSVM.Verify.WireAuto
 open LeanSVM.AccountView (dataPtr keyPtr ownerPtr nextCursor)
-open Percolator.PercolatorVault Percolator.Verify.TypedVaultAmmRewards
+open Percolator.PercolatorVault Percolator.Verify.AbstractVaultAmmRewards
 open Percolator.Verify.AbstractExactVaultSpecFrame (nav_frame)
 open Percolator.Verify.AbstractCpiWitnessKit (checkedResult checkedResult_ok stepPost)
 open Percolator.Verify.AbstractVaultWithdrawWitness

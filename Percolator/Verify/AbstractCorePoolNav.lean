@@ -3,7 +3,7 @@ namespace Percolator.Verify.AbstractCorePoolNav
 open LeanSVM LeanSVM.Verify LeanSVM.Input Percolator
 open TypedChainComposition AbstractInsuranceSpecs TypedInsCoreLiveOpsLaw
 open TypedBufferNavAndBounty TypedBufferExitLiveness AbstractCoreLiveInsBuf AbstractCoreLiveFields
-open TypedModuleMathAndIns TypedCoreInsBufLink
+open TypedModuleMathAndIns AbstractCoreInsBufLink
 open InsuranceModule LeanSVM.Verify.MathSpecs
 /-- The compiled buffer withdrawal burns exactly the instruction's share count, including queued claims. -/
 theorem compiled_buffer_withdraw_exact_share_burn

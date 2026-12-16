@@ -1,6 +1,6 @@
 import Percolator.Verify.AbstractVaultWithdrawExistsC
 import Percolator.Verify.AbstractShareLedgerVaultG
-import Percolator.Verify.TypedVaultAmmRewards
+import Percolator.Verify.AbstractVaultAmmRewards
 
 /-!
 Constructive forward execution of `PercolatorVault.handleCancelWithdrawVault` (Op 6)
@@ -176,7 +176,7 @@ theorem vault_cancel_post {s t : SvmState} {input : Ptr} {vault receipt owner : 
     omega
   have hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat := H.room.2
   obtain ⟨v1, r1, o1, ix1, pid1, hp1, _, _, _, hres⟩ :=
-    TypedVaultAmmRewards.compiled_pv_cancelWithdraw_resets_start_slot lo hi hrun
+    AbstractVaultAmmRewards.compiled_pv_cancelWithdraw_resets_start_slot lo hi hrun
   rw [H.parsed] at hp1
   cases hp1
   obtain ⟨v2, r2, o2, ix2, pid2, hp2, _, _, _, _, _, _, _, _, heff⟩ :=

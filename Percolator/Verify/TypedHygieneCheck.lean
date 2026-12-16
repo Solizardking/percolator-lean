@@ -32,7 +32,10 @@ import Percolator.Verify.TypedMatcherSpecs
 import Percolator.Verify.TypedRewardModuleSpecs
 import Percolator.Verify.TypedOracleAmmSpecs
 import Percolator.Verify.TypedOracleAdapterSpecs
-import Percolator.Verify.TypedCompanionSuite
+import Percolator.Verify.AbstractCompanionSuiteLimit
+import Percolator.Verify.AbstractCompanionSuiteAmm
+import Percolator.Verify.AbstractCompanionSuiteVault
+import Percolator.Verify.AbstractCompanionSuite
 import Percolator.Verify.TypedKernelInvMkt
 import Percolator.Verify.TypedKernelInvPfl
 import Percolator.Verify.TypedCommitAndSplBridge
@@ -62,7 +65,9 @@ import Percolator.Verify.AbstractCompanionEwmaState
 import Percolator.Verify.AbstractCompanionMatchers
 import Percolator.Verify.TypedMultiMarketOutageExit
 import Percolator.Verify.TypedCoreExactRules
-import Percolator.Verify.TypedVaultAmmRewards
+import Percolator.Verify.AbstractVaultAmmRewardsQueue
+import Percolator.Verify.AbstractVaultAmmRewardsAmm
+import Percolator.Verify.AbstractVaultAmmRewards
 import Percolator.Verify.TypedVaultAuditSpecs
 import Percolator.Verify.TypedGovernanceSpecs
 import Percolator.Verify.AbstractIncentivesSpecsSchedule
@@ -101,7 +106,8 @@ import Percolator.Verify.AbstractMarketSumsTrace
 import Percolator.Verify.AbstractMarketSumsTransport
 import Percolator.Verify.TypedGovCpiDisjoint
 import Percolator.Verify.TypedGenesisFlatExit
-import Percolator.Verify.TypedVaultAmmExit
+import Percolator.Verify.AbstractVaultAmmExitModel
+import Percolator.Verify.AbstractVaultAmmExit
 import Percolator.Verify.AbstractWindDownComplete
 import Percolator.Verify.AbstractWindDownMulti
 import Percolator.Verify.TypedCoreOwnerScopedNi
@@ -149,7 +155,9 @@ import Percolator.Verify.AbstractInsWithdrawRun
 import Percolator.Verify.AbstractInsWithdrawPay
 import Percolator.Verify.AbstractInsWithdrawGate
 import Percolator.Verify.AbstractInsWithdrawExists
-import Percolator.Verify.TypedInsRequestCloseExists
+import Percolator.Verify.AbstractInsRequestClose
+import Percolator.Verify.AbstractInsRequestWithdraw
+import Percolator.Verify.AbstractInsRequestCloseExists
 import Percolator.Verify.AbstractInsWithdrawPayment
 import Percolator.Verify.AbstractInsWithdrawMinPayout
 import Percolator.Verify.AbstractCoreCpiAlgebra

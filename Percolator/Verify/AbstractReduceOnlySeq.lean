@@ -1,5 +1,5 @@
 import Percolator.Verify.PureTradeCore
-import Percolator.Verify.TypedCompanionSuite
+import Percolator.Verify.AbstractCompanionSuite
 import LeanSVM.Verify.TxForward
 import LeanSVM.Verify.Hygiene
 
@@ -9,7 +9,7 @@ namespace Percolator.Verify.AbstractReduceOnlySeq
 
 open Percolator.Verify.PureTradeCore LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.TxForward
 open LeanSVM.Verify.MathSpecs LeanSVM.Verify.ExecAuto Percolator Percolator.OracleAmmMatcher
-open Percolator.OracleAdapter Percolator.Verify.TypedCompanionSuite
+open Percolator.OracleAdapter Percolator.Verify.AbstractCompanionSuite
 
 theorem core_reducing_trade_passes_margin (e : Env) (px : Nat) (w : World)
     (hpx : px = 0 ∨ px = (w.mkts e.j).markPrice) : imAfterClose e px w = some w :=

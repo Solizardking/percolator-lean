@@ -11,7 +11,7 @@ namespace Percolator.Verify.AbstractExactVaultSpecQueueCancel
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec Percolator Percolator.PercolatorVault
 open LeanSVM.AccountView (dataPtr keyPtr ownerPtr nextCursor)
 open Percolator.Verify.AbstractExactVaultSpecModel Percolator.Verify.AbstractExactVaultSpecQueueAlgebra
-open Percolator.Verify.AbstractExactVaultSpecFrame Percolator.Verify.TypedVaultAmmRewards
+open Percolator.Verify.AbstractExactVaultSpecFrame Percolator.Verify.AbstractVaultAmmRewards
 
 /-- Op 6 after the clock read: queue decrement, accrual and the five receipt stores. -/
 def cancelTail (vault receipt : AccountView) (curSlot : UInt64) : SolanaM Unit := do

@@ -35,7 +35,7 @@ theorem takeoverLiquidate_deferred_frame {input : Ptr} {s t : SvmState}
       (∃ n ix progId, Input.parseIxOnly input s = .ok (n, vault, ix, progId) s) ∧
       MemStackOr s t (inSpan (vault.dataPtr + PvOff.totalTakeoverFees) 16) := by
   haveI : ∀ d m i, SvmPeel.PureOp (pvLegRawByMid d m i) :=
-    fun d m i => ⟨Percolator.Verify.TypedVaultAmmRewards.pure_pvLegRawByMid d m i⟩
+    fun d m i => ⟨Percolator.Verify.AbstractVaultAmmRewards.pure_pvLegRawByMid d m i⟩
   unfold handleVaultTakeoverLiquidate at run
   svm_symexec run using [checkPvVault, PercolatorVault.requireNonDup, checkSplTokenProg,
     pvPubkeyIsZero]
@@ -73,7 +73,7 @@ theorem takeoverLiquidate_deferred_frame {input : Ptr} {s t : SvmState}
         have := hGapEff.1
         svm_frame_close) hCpiFr.1
     have hFeeFr := (takeover_fee_check_stack hS1Rm (hCpiFr.2.1 ▸ hCpiFr.2.2.1) hFee).1
-    have hPostFeeEq := (TypedVaultAmmRewards.compiled_pvCheckTakeoverFee_spec hFee).1
+    have hPostFeeEq := (AbstractVaultAmmRewards.compiled_pvCheckTakeoverFee_spec hFee).1
     have hFeeSame : postFee = g.readU64 (AccountView.dataPtr vaultFeeTok + 64) := by
       rw [hPostFeeEq, hPreFeeEq]
       exact hF01.readU64_outside hSp.2 (off := 64) (by decide) (fun _ _ h => h)

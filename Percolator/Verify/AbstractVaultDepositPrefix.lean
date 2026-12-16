@@ -13,7 +13,7 @@ namespace Percolator.Verify.AbstractVaultDeposit
 /-- Receipt validation or initialization as executed before the clock and NAV reads. -/
 def depositReceiptBranch (vault receipt depositor : AccountView) (magic : UInt32) : SolanaM Unit := do
   if magic == 0 then
-    Percolator.Verify.TypedVaultAmmRewards.pvInitDepositReceipt vault receipt depositor
+    Percolator.Verify.AbstractVaultAmmRewards.pvInitDepositReceipt vault receipt depositor
   else
     SolanaM.require (magic == MAGIC_PVREC) PErr.invalidMagic
     SolanaM.require (← pubkeyEq (dataPtr receipt + PvRecOff.vault) (keyPtr vault)) VErr.vaultMismatch
@@ -24,7 +24,7 @@ theorem receipt_frame {vault receipt depositor : AccountView} {magic : UInt32}
     (h : depositReceiptBranch vault receipt depositor magic s = .ok () t) :
     SymFrame (inSpan (dataPtr receipt) PvRecOff.size) s t ∧ MathSpecs.StackStep s t 0 := by
   unfold depositReceiptBranch at h
-  svm_symexec +split h using [Percolator.Verify.TypedVaultAmmRewards.pvInitDepositReceipt]
+  svm_symexec +split h using [Percolator.Verify.AbstractVaultAmmRewards.pvInitDepositReceipt]
   all_goals
     refine ⟨by svm_frame_close, ?_⟩
     first | exact hstack | exact hpost ▸ MathSpecs.StackStep.refl s 0
@@ -67,7 +67,7 @@ variable {s ready sC sM pre navOut aligned : SvmState}
     (s.readU32 (dataPtr receipt + PvRecOff.magic)) s = .ok () ready)
   (hClock : PercolatorVault.getClockSlot ready = .ok slot sC)
   (hCount : pvDepositMktCount vault.dataPtr pfl n sC = .ok nMkts sM)
-  (hCtx : Percolator.Verify.TypedVaultAmmRewards.pvNavCtx nMkts perc sM = .ok mCtx pre)
+  (hCtx : Percolator.Verify.AbstractVaultAmmRewards.pvNavCtx nMkts perc sM = .ok mCtx pre)
   (hNav : loadFreshPvNav vault.dataPtr pfl perc mCtx slot 1 pre = .ok (nav, nav) navOut)
   (hSpot : pvCheckDepositSpotAligned vault.dataPtr pfl perc mCtx false navOut = .ok () aligned)
 include layout count hReceipt hClock hCount hCtx hNav hSpot
@@ -148,8 +148,8 @@ theorem apply_deposit_capital {s sC pre navOut aligned sPre sPost : SvmState} {v
 theorem initial_open_live_spot
     {s sC pre navOut aligned : SvmState} {vault pfl perc : AccountView} {mCtx nMkts n : UInt64}
     (reads : DepositInitialReads s sC pre navOut aligned vault pfl perc mCtx nMkts)
-    (hCount : Percolator.Verify.TypedVaultAmmRewards.PvMktCountSpec pfl n nMkts sC)
-    (hSpot : Percolator.Verify.TypedVaultAmmRewards.PvOpenSpotAlignedConcl vault.dataPtr pfl perc mCtx navOut)
+    (hCount : Percolator.Verify.AbstractVaultAmmRewards.PvMktCountSpec pfl n nMkts sC)
+    (hSpot : Percolator.Verify.AbstractVaultAmmRewards.PvOpenSpotAlignedConcl vault.dataPtr pfl perc mCtx navOut)
     (hOpen : s.readU64 (pfl.dataPtr + PflOff.totalIm) ≠ 0) : 0 < (navOut.readU64 (mCtx + 16)).toNat ∧
     ∃ (ammCtx feedStart curSlot curTs : UInt64) (sA sB : SvmState),
       pvSkipAccounts (navOut.readU64 (mCtx + 0)) (navOut.readU64 (mCtx + 16)) navOut = .ok ammCtx sA ∧
@@ -158,7 +158,7 @@ theorem initial_open_live_spot
       sA.readU64 (ammCtx + ABI.accDataLenOffset) = OracleAmmMatcher.AmmOff.size ∧
       sA.readU32 (dataPtr ammCtx + 0) = MAGIC_MRET ∧
       nextCursor ammCtx sA = .ok feedStart sA ∧ OracleAdapter.getClockSlotAndTs sA = .ok (curSlot, curTs) sB ∧
-      curSlot = sA.slot ∧ Percolator.Verify.TypedVaultAmmRewards.PvPairsAligned vault.dataPtr (dataPtr ammCtx) perc
+      curSlot = sA.slot ∧ Percolator.Verify.AbstractVaultAmmRewards.PvPairsAligned vault.dataPtr (dataPtr ammCtx) perc
         curSlot curTs (navOut.readU64 (mCtx + 16)).toNat (navOut.readU64 (mCtx + 0)) feedStart sB := by
   obtain ⟨hn, _, hk⟩ := hCount.2 (reads.2.2.2.2.2.1 ▸ hOpen)
   have hn' : 13 ≤ n.toNat := UInt64.le_iff_toNat_le.mp hn

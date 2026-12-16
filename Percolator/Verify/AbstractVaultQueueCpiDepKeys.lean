@@ -74,7 +74,7 @@ theorem dep_prefix_pfl_eq {a : DepositAccounts} {amount minOut slot nav : UInt64
   have hLo := room.1
   have hClkMem : ∀ x : Ptr, STACK_MEM_HI.toNat ≤ x.toNat → u1.mem x = s.mem x := fun x hx =>
     (DoStep.do_getSlot_ok (by omega) room.2
-      (TypedVaultAmmRewards.pv_getClockSlot_eq _ _ _ hClk)).2.2.2.1 x (Nat.not_lt.mpr hx)
+      (AbstractVaultAmmRewards.pv_getClockSlot_eq _ _ _ hClk)).2.2.2.1 x (Nat.not_lt.mpr hx)
   have hEqPk {p : Ptr} (hAb : STACK_MEM_HI.toNat ≤ p.toNat) (hNW : p.toNat + 32 ≤ 2 ^ 64) :
       readPubkey u1 p = readPubkey s p :=
     readPubkey_eq_of_memEqRange hNW (fun x hx => by

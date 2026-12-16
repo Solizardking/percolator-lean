@@ -21,7 +21,7 @@ Maturity, the `totalPendingShares` decrement and the final-state readbacks are i
 
 open LeanSVM.AccountView (dataPtr keyPtr ownerPtr nextCursor)
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec LeanSVM.Verify.DoStep
-open Percolator Percolator.PercolatorVault Percolator.Verify.TypedVaultAmmRewards
+open Percolator Percolator.PercolatorVault Percolator.Verify.AbstractVaultAmmRewards
 open Percolator.Verify.AbstractVaultDustSettleGeom
 
 namespace Percolator.Verify.AbstractVaultDustSettleGuard

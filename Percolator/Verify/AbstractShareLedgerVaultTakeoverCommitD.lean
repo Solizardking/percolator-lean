@@ -121,7 +121,7 @@ theorem takeover_liquidate_calls {ι : Type} {L : OriginalSlotLayout ι}
 theorem takeover_fee_config (fee : AccountView) (victim mid gap preFee preRaw : Ptr) :
     TakeoverConfig (pvCheckTakeoverFee fee victim mid gap preFee preRaw) := by
   haveI : ∀ d mid i, SvmPeel.PureOp (pvLegRawByMid d mid i) :=
-    fun d mid i => ⟨Percolator.Verify.TypedVaultAmmRewards.pure_pvLegRawByMid d mid i⟩
+    fun d mid i => ⟨Percolator.Verify.AbstractVaultAmmRewards.pure_pvLegRawByMid d mid i⟩
   unfold pvCheckTakeoverFee pvTakeoverFeeCovers
   repeat'
     first

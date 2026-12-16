@@ -31,7 +31,7 @@ ledger words of a paying run are proved on `sPost` only.
 
 open LeanSVM.AccountView (dataPtr keyPtr ownerPtr nextCursor)
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec LeanSVM.Verify.DoStep
-open Percolator Percolator.PercolatorVault Percolator.Verify.TypedVaultAmmRewards
+open Percolator Percolator.PercolatorVault Percolator.Verify.AbstractVaultAmmRewards
 open Percolator.Verify.AbstractVaultDustSettleGeom Percolator.Verify.AbstractVaultDustSettleGuard
 
 namespace Percolator.Verify.AbstractVaultDustSettleAccounting

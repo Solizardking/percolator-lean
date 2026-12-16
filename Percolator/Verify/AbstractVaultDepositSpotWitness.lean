@@ -16,7 +16,7 @@ open Percolator.Verify.AbstractVaultDepositPre Percolator.Verify.AbstractVaultDe
 theorem open_vault_live_spot_witness :
     s0.readU64 (vaultPfl.dataPtr + PflOff.totalIm) = 1 ∧
     (match (do
-      let ctx ← Percolator.Verify.TypedVaultAmmRewards.pvNavCtx 1 perc
+      let ctx ← Percolator.Verify.AbstractVaultAmmRewards.pvNavCtx 1 perc
       let nav ← loadFreshPvNav vault.dataPtr vaultPfl perc ctx 100 1
       pvCheckDepositSpotAligned vault.dataPtr vaultPfl perc ctx
       pure nav) s0 with

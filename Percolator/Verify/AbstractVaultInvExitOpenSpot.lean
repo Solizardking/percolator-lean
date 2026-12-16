@@ -16,7 +16,7 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractVaultInvExitOpenSpot
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.WireAuto LeanSVM.Verify.WireAuto.CpiBufAuto
-open Percolator.Verify.TypedVaultAmmRewards (pvAmmSlotPtr)
+open Percolator.Verify.AbstractVaultAmmRewards (pvAmmSlotPtr)
 open LeanSVM.Verify.ConstructiveAuto LeanSVM.Verify.MathSpecs
 open Percolator Percolator.PercolatorVault Percolator.TypedAccounts
 open Percolator.Verify.AbstractVaultWithdrawExists Percolator.Verify.AbstractVaultWithdrawCpi

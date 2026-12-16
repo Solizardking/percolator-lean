@@ -186,7 +186,8 @@ theorem depPrefix_to_tail :
             storeU64 mCtx 8 (AccountView.keyPtr (depPtr 9))
             storeU64 mCtx 16 0
             k mCtx) T.counted = k T.mCtx T.pre := by
-      unfold Percolator.Verify.TypedVaultAmmRewards.pvNavCtx Percolator.Verify.TypedVaultAmmRewards.withNavCtx at hCtxR
+      unfold Percolator.Verify.AbstractVaultAmmRewards.pvNavCtx Percolator.Verify.AbstractVaultAmmRewards.withNavCtx
+      at hCtxR
       rw [ite_eq_right (by decide : ¬ ((0 : UInt64) > 0)),
           bind_ok (show (Pure.pure (0 : UInt64) : SolanaM UInt64) T.counted = .ok 0 T.counted from rfl)] at hCtxR
       simpa only [bind_assoc, pure_bind] using bind_ok (f := k) hCtxR

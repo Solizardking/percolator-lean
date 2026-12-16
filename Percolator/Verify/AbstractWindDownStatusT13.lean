@@ -15,7 +15,7 @@ namespace Percolator.Verify.AbstractWindDownStatusT13
 
 open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedChainSums AbstractMarketSumsTransport AgaveAuto
 open TxCommitFrame AbstractTradeWire1 AbstractTradeWire3
-  TypedCoreInsBufLink AbstractCoreLiveInsBuf AbstractCoreLiveRefresh
+  AbstractCoreInsBufLink AbstractCoreLiveInsBuf AbstractCoreLiveRefresh
 open AbstractCoreLiveSweep AbstractCoreLiveClaim AbstractCoreLiveTradeCore AbstractCoreLiveTradeSettle Core.Kernels
 open Core.Kernels.Specs AbstractWindDownStatusBase
 

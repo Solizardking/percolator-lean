@@ -37,7 +37,7 @@ namespace Percolator.Verify.AbstractVaultInvExitWitness
 
 open LeanSVM LeanSVM.AccountView LeanSVM.Verify Percolator Percolator.PercolatorVault
 open Percolator.Verify.AbstractSealevelLts Percolator.Verify.AbstractJustMustExit
-open Percolator.Verify.AbstractEconPotential Percolator.Verify.TypedVaultAmmExit
+open Percolator.Verify.AbstractEconPotential Percolator.Verify.AbstractVaultAmmExit
 open Percolator.Verify.AbstractVaultSovereignModel Percolator.Verify.AbstractVaultSovereignConcState
 open Percolator.Verify.AbstractVaultSovereignConcTx Percolator.Verify.AbstractVaultSovereignExit
 open Percolator.Verify.AbstractVaultSovereignTrace Percolator.Verify.AbstractVaultInvExitData

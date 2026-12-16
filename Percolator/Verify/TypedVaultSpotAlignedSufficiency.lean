@@ -11,7 +11,7 @@ namespace Percolator.Verify.TypedVaultSpotAlignedSufficiency
 open LeanSVM.Verify.WireAuto.CpiBufAuto (inAccMem)
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.WireAuto LeanSVM.Verify.MathSpecs
 open Percolator Percolator.PercolatorVault
-open Percolator.Verify.TypedVaultAmmRewards (pvAmmSlotPtr)
+open Percolator.Verify.AbstractVaultAmmRewards (pvAmmSlotPtr)
 open Percolator.Verify.AbstractVaultWithdrawExists Percolator.Verify.AbstractVaultWithdrawFull
 
 private theorem bind_ok {α β : Type} {m : SolanaM α} {f : α → SolanaM β}

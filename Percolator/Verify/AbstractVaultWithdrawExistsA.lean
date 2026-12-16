@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedVaultAmmExit
+import Percolator.Verify.AbstractVaultAmmExit
 import Percolator.Verify.AbstractReduceOnlySeq
 import LeanSVM.Verify.ConstructiveCpiFwd
 import LeanSVM.Verify.CpiInvokeAuto

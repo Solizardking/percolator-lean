@@ -77,7 +77,8 @@ import Percolator.Verify.AbstractLiqForwardHelpersC
 import Percolator.Verify.AbstractLiqForwardHelpersD
 import Percolator.Verify.TypedGovCpiDisjoint
 import Percolator.Verify.TypedGenesisFlatExit
-import Percolator.Verify.TypedVaultAmmExit
+import Percolator.Verify.AbstractVaultAmmExitModel
+import Percolator.Verify.AbstractVaultAmmExit
 import Percolator.Verify.AbstractWindDownComplete
 import Percolator.Verify.AbstractWindDownMulti
 import Percolator.Verify.TypedCoreOwnerScopedNi
@@ -143,7 +144,9 @@ import Percolator.Verify.AbstractCoreCpiPayPeel
 import Percolator.Verify.AbstractCoreCpiPayContract
 import Percolator.Verify.AbstractCoreCpiMono
 import Percolator.Verify.AbstractCoreCpiEndToEnd
-import Percolator.Verify.TypedInsRequestCloseExists
+import Percolator.Verify.AbstractInsRequestClose
+import Percolator.Verify.AbstractInsRequestWithdraw
+import Percolator.Verify.AbstractInsRequestCloseExists
 import Percolator.Verify.AbstractVaultCpiPremises
 import Percolator.Verify.AbstractVaultCpiDispatch
 import Percolator.Verify.AbstractVaultCpiPayment
@@ -181,7 +184,11 @@ import Percolator.Verify.AbstractVaultOpenTrailMeta
 import Percolator.Verify.AbstractVaultOpenTrailSpl
 import Percolator.Verify.AbstractVaultOpenTrailCallee
 import Percolator.Verify.AbstractVaultOpenTrailFinal
-import Percolator.Verify.TypedCoreInsBufLink
+import Percolator.Verify.AbstractCoreInsModel
+import Percolator.Verify.AbstractCoreInsWinner
+import Percolator.Verify.AbstractCoreInsSettle
+import Percolator.Verify.AbstractCoreInsDust
+import Percolator.Verify.AbstractCoreInsBufLink
 import Percolator.Verify.AbstractCoreLiveRules
 import Percolator.Verify.AbstractCoreLiveInsBuf
 import Percolator.Verify.AbstractCoreLiveFields

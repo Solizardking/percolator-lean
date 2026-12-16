@@ -2,7 +2,7 @@ import Percolator.Verify.AbstractCoreLiveTradeCore
 
 namespace Percolator.Verify.AbstractCoreLiveTradeSettle
 
-open AbstractCoreLiveClaim AbstractCoreLiveTradeCore LeanSVM LeanSVM.Verify TypedChainComposition TypedCoreInsBufLink
+open AbstractCoreLiveClaim AbstractCoreLiveTradeCore LeanSVM LeanSVM.Verify TypedChainComposition AbstractCoreInsBufLink
 open Percolator.Core.Kernels AbstractTradeWire3 Core.TradeAndLiqOps
 variable {s s' : SvmState} {Q : Quad} {b : Bool}
 

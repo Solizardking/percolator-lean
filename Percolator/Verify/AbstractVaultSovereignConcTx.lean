@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractVaultSovereignConcState
-import Percolator.Verify.TypedVaultAmmExit
+import Percolator.Verify.AbstractVaultAmmExit
 import Percolator.Verify.AbstractShareLedgerVaultG
 
 /-!
@@ -32,7 +32,7 @@ namespace Percolator.Verify.AbstractVaultSovereignConcTx
 
 open LeanSVM LeanSVM.AccountView LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.PercolatorVault
 open Percolator.OracleAmmMatcher Percolator.Verify.AbstractSealevelLts
-open Percolator.Verify.AbstractVaultCancelPendingGuard Percolator.Verify.TypedVaultAmmExit
+open Percolator.Verify.AbstractVaultCancelPendingGuard Percolator.Verify.AbstractVaultAmmExit
 open Percolator.Verify.AbstractShareLedgerVault Percolator.Verify.AbstractVaultWithdrawExists
 open Percolator.Verify.AbstractVaultSovereignModel Percolator.Verify.AbstractVaultSovereignConcState
 

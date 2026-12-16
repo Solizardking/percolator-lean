@@ -5,7 +5,7 @@ import Percolator.Verify.AbstractReduceOnlyEwma
 namespace Percolator.Verify.AbstractReduceOnlyWriteback
 
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.TxForward LeanSVM.Verify.MathSpecs LeanSVM.Verify.ExecAuto
-open Percolator Percolator.OracleAmmMatcher Percolator.OracleAdapter Percolator.Verify.TypedCompanionSuite
+open Percolator Percolator.OracleAmmMatcher Percolator.OracleAdapter Percolator.Verify.AbstractCompanionSuite
 open Percolator.Verify.AbstractReduceOnlySeq
 
 theorem persistAmmInvLegacy_exists (ctx sPtr : Ptr) (decay auth inv : UInt64) (side : UInt8)

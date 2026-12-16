@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractSameSlotPoolVaultDepCfg
-import Percolator.Verify.TypedVaultAmmRewards
+import Percolator.Verify.AbstractVaultAmmRewards
 
 /-!
 Pure handler-body split and initialization/prefix/apply/table field readbacks
@@ -11,7 +11,7 @@ namespace Percolator.Verify.AbstractSameSlotPoolVaultDepHelper
 open LeanSVM LeanSVM.Verify Percolator Percolator.PercolatorVault
 open Percolator.Verify.AbstractShareLedgerTrace Percolator.Verify.AbstractShareLedgerOps
 open Percolator.Verify.AbstractShareLedgerVault Percolator.Verify.AbstractShareLedgerVaultOps
-open Percolator.Verify.AbstractShareLedgerVaultDeposit Percolator.Verify.TypedVaultAmmRewards
+open Percolator.Verify.AbstractShareLedgerVaultDeposit Percolator.Verify.AbstractVaultAmmRewards
 open Percolator.Verify.AbstractSameSlotPoolTypes
 open Percolator.Verify.AbstractSameSlotPoolVaultDepCfg
 

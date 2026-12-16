@@ -77,7 +77,7 @@ theorem takeoverLiquidate_compiled_gates {input : Ptr} {s t : SvmState}
     preFeeP, preRawP, bumpP, postFeeP, s0P, s1P, s2P, s3P, entry, _, _, _, _, _, _, feeRunP, _, tail⟩ :=
     takeover_handler_execution_phases room hi run
   haveI : ∀ d mid i, SvmPeel.PureOp (pvLegRawByMid d mid i) :=
-    fun d mid i => ⟨Percolator.Verify.TypedVaultAmmRewards.pure_pvLegRawByMid d mid i⟩
+    fun d mid i => ⟨Percolator.Verify.AbstractVaultAmmRewards.pure_pvLegRawByMid d mid i⟩
   unfold handleVaultTakeoverLiquidate at run
   svm_symexec run using [checkPvVault, PercolatorVault.requireNonDup, checkSplTokenProg]
   obtain ⟨gap, sGap, gapRun, _⟩ := (bind_ok_iff ..).mp run

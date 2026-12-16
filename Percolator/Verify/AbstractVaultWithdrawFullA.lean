@@ -1,6 +1,6 @@
 import Percolator.Verify.AbstractVaultWithdrawMarket
 import Percolator.Verify.AbstractVaultWithdrawFinal
-import Percolator.Verify.TypedVaultAmmExit
+import Percolator.Verify.AbstractVaultAmmExit
 import LeanSVM.Verify.DispatchFrameTactic
 import LeanSVM.Verify.MultiAccountFrameAuto
 /-!

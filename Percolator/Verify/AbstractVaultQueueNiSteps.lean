@@ -259,7 +259,7 @@ theorem withdraw_clk_frame {s0 uClk : SvmState} {slot : UInt64}
     decide
   have hHi : s0.stackSp.toNat ≤ STACK_MEM_HI.toNat := Nat.le_of_eq (congrArg UInt64.toNat hSp)
   obtain ⟨_, _, hSpEq, hFr, _⟩ := DoStep.do_getSlot_ok hRm hHi
-    (Percolator.Verify.TypedVaultAmmRewards.pv_getClockSlot_eq _ _ _ hClk)
+    (Percolator.Verify.AbstractVaultAmmRewards.pv_getClockSlot_eq _ _ _ hClk)
   have hSub : uClk.stackSp.toNat = STACK_MEM_HI.toNat - 40 := by
     rw [hSpEq, hSp, u64_sub_toNat_noWrap (by change 40 ≤ STACK_MEM_HI.toNat
                                              decide)]

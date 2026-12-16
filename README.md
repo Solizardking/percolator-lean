@@ -63,7 +63,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Worst case:** Buggy orders or triggers can lose that portfolio's delegated funds or fail to fill. Other users' portfolios and token accounts remain outside its spending authority.
 
-**Proof boundary:** [Owner-signed orders](Percolator/Verify/TypedCompanionSuite.lean#L56) · [Trigger and price checks](Percolator/Verify/TypedCompanionSuite.lean#L148) · [Delegated portfolio authentication](Percolator/Verify/TypedTradeAndLiqSpecs.lean#L625) · [Account-write isolation](Percolator/Verify/TypedTradeAndLiqSpecs.lean#L408).
+**Proof boundary:** [Owner-signed orders](Percolator/Verify/AbstractCompanionSuiteLimit.lean#L48) · [Trigger and price checks](Percolator/Verify/AbstractCompanionSuiteLimit.lean#L114) · [Delegated portfolio authentication](Percolator/Verify/TypedTradeAndLiqSpecs.lean#L625) · [Account-write isolation](Percolator/Verify/TypedTradeAndLiqSpecs.lean#L408).
 
 ### 5. Oracle bridge — `oracle_adapter.so`
 
@@ -87,7 +87,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Worst case:** A bug in `percolator_vault.so` can lose or lock pooled capital across vaults governed by this program ID or misallocate their shares. Runtime ownership and PDA signing strictly isolate it from unrelated traders' Core portfolios, independent insurance pools, governance escrow and incentives mint authority; the implemented handler checks also bind each vault to its own PDA portfolio. Its own Core deposits also depend on Core.
 
-**Proof boundary:** [Vault authority binding](Percolator/Verify/TypedCompanionSuite.lean#L723) · [Pinned AMM portfolio](Percolator/Verify/TypedVaultAmmRewards.lean#L358) · [Fee account has no delegate/close authority](Percolator/Verify/TypedVaultAmmRewards.lean#L370) · [Compiled share/pending ledger](Percolator/Verify/AbstractShareLedgerVaultTraceF.lean#L156) · [Linked Core withdrawal](Percolator/Verify/AbstractVaultCpiEndToEnd.lean#L160). These last two results retain their deployment/CPI and state premises.
+**Proof boundary:** [Vault authority binding](Percolator/Verify/AbstractCompanionSuiteVault.lean#L32) · [Pinned AMM portfolio](Percolator/Verify/AbstractVaultAmmRewardsAmm.lean#L118) · [Fee account has no delegate/close authority](Percolator/Verify/AbstractVaultAmmRewardsAmm.lean#L130) · [Compiled share/pending ledger](Percolator/Verify/AbstractShareLedgerVaultTraceF.lean#L156) · [Linked Core withdrawal](Percolator/Verify/AbstractVaultCpiEndToEnd.lean#L160). These last two results retain their deployment/CPI and state premises.
 
 ### 8. Insurance and buffer pools — `insurance_module.so`
 
@@ -267,7 +267,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Limits:** Half-equity headroom from a 10% state is shared among all LPs and assumes unchanged margin. Cash, losses, minimum locked shares, cooldowns, feed alignment and delayed caps still matter. A delayed witness paying one token from a particular open-leg fixture does not prove every vault can exit in every state.
 
-**Proofs:** [Post-deposit NAV](Percolator/Verify/AbstractVaultDepositNavPost.lean#L162) · [Open deposit witness (#108)](Percolator/Verify/AbstractVaultDepositWitness.lean#L254) · [Entry cap](Percolator/Verify/TypedOracleAmmSpecs.lean#L97) · [Exit cap](Percolator/Verify/TypedCompanionSuite.lean#L948) · [Flat payment (#101)](Percolator/Verify/AbstractVaultCpiEndToEnd.lean#L160) · [Withdrawal prices (#113)](Percolator/Verify/AbstractVaultWithdrawSpotSafetyA.lean#L160) · [Delayed open-leg dispatcher payment (#114/#115)](Percolator/Verify/AbstractVaultOpenDelayedFinal.lean#L228).
+**Proofs:** [Post-deposit NAV](Percolator/Verify/AbstractVaultDepositNavPost.lean#L162) · [Open deposit witness (#108)](Percolator/Verify/AbstractVaultDepositWitness.lean#L254) · [Entry cap](Percolator/Verify/TypedOracleAmmSpecs.lean#L97) · [Exit cap](Percolator/Verify/AbstractCompanionSuiteVault.lean#L257) · [Flat payment (#101)](Percolator/Verify/AbstractVaultCpiEndToEnd.lean#L160) · [Withdrawal prices (#113)](Percolator/Verify/AbstractVaultWithdrawSpotSafetyA.lean#L160) · [Delayed open-leg dispatcher payment (#114/#115)](Percolator/Verify/AbstractVaultOpenDelayedFinal.lean#L228).
 
 ### 15b. Can a market maker reduce inventory during an exit?
 
@@ -275,7 +275,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Limits:** Price, feed, position, mode, quantity and the worse-priced side's margin checks must pass. A willing taker and actual settlement are still necessary. Wind-down markets have a separate path that can skip a dead feed.
 
-**Proofs:** [Exit restriction](Percolator/Verify/TypedVaultAmmExit.lean#L271) · [Reducing quote](Percolator/Verify/AbstractReduceOnlyGuard.lean#L205) · [Off-mark Core composition (#104)](Percolator/Verify/AbstractReduceOnlyOffMark.lean#L204) · [Active/terminal feed witness (#114/#115)](Percolator/Verify/TypedVaultSpotAlignedSufficiency.lean#L676).
+**Proofs:** [Exit restriction](Percolator/Verify/AbstractVaultAmmExit.lean#L150) · [Reducing quote](Percolator/Verify/AbstractReduceOnlyGuard.lean#L205) · [Off-mark Core composition (#104)](Percolator/Verify/AbstractReduceOnlyOffMark.lean#L204) · [Active/terminal feed witness (#114/#115)](Percolator/Verify/TypedVaultSpotAlignedSufficiency.lean#L676).
 
 ### 15c. Can someone reset my withdrawal queue or invent shares?
 

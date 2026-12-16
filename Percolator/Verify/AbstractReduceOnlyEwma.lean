@@ -6,7 +6,7 @@ namespace Percolator.Verify.AbstractReduceOnlyEwma
 
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.TxForward LeanSVM.Verify.MathSpecs
 open LeanSVM.Verify.ExecAuto Percolator Percolator.OracleAmmMatcher Percolator.OracleAdapter
-open Percolator.Verify.TypedCompanionSuite Percolator.Verify.AbstractReduceOnlySeq
+open Percolator.Verify.AbstractCompanionSuite Percolator.Verify.AbstractReduceOnlySeq
 
 def confPadNat (feedC confMult : UInt64) : Nat :=
   if feedC > 0 ∧ confMult > 0 then ceilMulDiv feedC.toNat confMult.toNat BPS_DEN.toNat else 0

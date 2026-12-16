@@ -4,7 +4,7 @@ import Percolator.Verify.AbstractExactCoreSpecLiqSweep
 namespace Percolator.Verify.AbstractCoreLiveSweep
 
 open AbstractCoreLiveInsBuf AbstractCoreLiveRefresh LeanSVM LeanSVM.Verify TypedChainComposition AbstractInsuranceSpecs
-open TypedInsCoreLiveOpsLaw TypedBufferNavAndBounty TypedBufferExitLiveness TypedCoreInsBufLink AbstractTradeWire1
+open TypedInsCoreLiveOpsLaw TypedBufferNavAndBounty TypedBufferExitLiveness AbstractCoreInsBufLink AbstractTradeWire1
 open Percolator.Core.Kernels.Specs
 attribute [local instance] refresh_require_market
 
@@ -144,7 +144,7 @@ theorem sweepResolvedDust_market_eq (resolved : (Market.read s m).status = STATU
   by_cases pos : (Market.read s m).totalPosPnl = 0
   · rw [ite_eq_left pos]
     have eqM := (TypedDustRouting.resolved_dust_routing_exhaustive pf rfl rfl rfl pos resolved run).1.2
-    exact eqM.trans ((TypedCoreInsBufLink.dustSweepSpec_snd_indep) _ _ _ _ _ _)
+    exact eqM.trans ((AbstractCoreInsBufLink.dustSweepSpec_snd_indep) _ _ _ _ _ _)
   · have q := AbstractExactCoreSpecLiqSweep.sweepResolvedDust_exact (pf.leg (i := 0) (by decide)) Ctx.init run
     simpa only [AbstractExactCoreSpecLiqModel.sweepQ, pos, ↓reduceIte] using q.rm
 
@@ -188,13 +188,13 @@ theorem resolved_sweep_common (res : (Market.read s m).status = STATUS_RESOLVED)
       (TypedDustRouting.resolved_dust_routing_exhaustive pf rfl rfl rfl pos res run).2.2.1
     rw [ite_eq_left pos] at route
     refine ⟨?_, congrArg UInt64.toNat ((congrArg Market.insFronted after).trans front), mono, ?_, ?_⟩
-    · exact (congrArg Market.status route).trans ((TypedCoreInsBufLink.dustSweepSpec_status ..).trans res)
+    · exact (congrArg Market.status route).trans ((AbstractCoreInsBufLink.dustSweepSpec_status ..).trans res)
     · change (mktOf m2).buffer.toNat ≤ (mktOf m1).buffer.toNat
       rw [after, buf, hBuf]
       split
       · exact Nat.zero_le _
       · exact Nat.le_refl _
-    · exact (congrArg Market.totalPosPnl route).trans (TypedCoreInsBufLink.dustSweepSpec_totalPosPnl ..)
+    · exact (congrArg Market.totalPosPnl route).trans (AbstractCoreInsBufLink.dustSweepSpec_totalPosPnl ..)
   · rw [ite_eq_right pos] at route
     exact ⟨(congrArg Market.status route).trans res,
       congrArg UInt64.toNat ((congrArg Market.insFronted route).trans front0), mono,
