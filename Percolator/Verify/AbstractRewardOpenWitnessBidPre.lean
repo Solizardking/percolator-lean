@@ -11,7 +11,7 @@ open LeanSVM LeanSVM.Input LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open LeanSVM.Verify.TxForward LeanSVM.Verify.ConstructiveAuto
 open LeanSVM.Verify.WireAuto LeanSVM.Verify.WireAuto.CpiBufAuto
 open Percolator Percolator.RewardModule
-open Percolator.Verify.TypedRewardDbOp2Tail
+open Percolator.Verify.AbstractRewardDbOp2Tail
 open Percolator.Verify.AbstractRewardOpenWitnessBidExec
 
 /-- Preconditions for constructive forward execution of `RewardModule.dispatch` Op 2

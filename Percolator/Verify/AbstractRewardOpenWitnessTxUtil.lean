@@ -13,7 +13,7 @@ open LeanSVM.Verify.WireAuto LeanSVM.Verify.WireAuto.CpiBufAuto
 open Percolator Percolator.RewardModule
 open Percolator.Verify.AbstractRewardAccountDb Percolator.Verify.AbstractRewardAccountReadback
 open Percolator.Verify.AbstractRewardAccountTrace
-open Percolator.Verify.TypedRewardDbFrame
+open Percolator.Verify.AbstractRewardDbWorld
 open Percolator.Verify.AbstractRewardOpenDefs
 
 theorem txBounds_of_le500 {c : Chain} {tx : RewardDbTxn}

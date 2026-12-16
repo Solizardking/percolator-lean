@@ -12,7 +12,7 @@ open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open LeanSVM.Verify.WireAuto LeanSVM.Verify.WireAuto.CpiBufAuto
 open Percolator Percolator.RewardModule
 open Percolator.Verify.AbstractRewardAccountDb Percolator.Verify.AbstractRewardAccountReadback
-open Percolator.Verify.AbstractRewardAccountTrace Percolator.Verify.TypedRewardDbFrame
+open Percolator.Verify.AbstractRewardAccountTrace Percolator.Verify.AbstractRewardDbWorld
 open Percolator.Verify.AbstractRewardOpenDefs
 open Percolator.Verify.AbstractRewardOpenWitnessData
 open Percolator.Verify.AbstractRewardOpenWitnessFixture

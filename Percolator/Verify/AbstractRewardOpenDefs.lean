@@ -1,6 +1,6 @@
 import Percolator.Core.Dispatch
 import Percolator.Verify.AbstractRewardAccountComplete
-import Percolator.Verify.TypedRewardDbFrame
+import Percolator.Verify.AbstractRewardDbWorld
 
 /-!
 Linked-CPI `RewardModule` execution and open-world Agave foreign steps (Issue #151):
@@ -18,7 +18,7 @@ open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator Percolator.RewardModule
 open Percolator.Verify.AbstractRewardAccountDb Percolator.Verify.AbstractRewardAccountReadback
 open Percolator.Verify.AbstractRewardAccountTrace Percolator.Verify.AbstractRewardAccountComplete
-open Percolator.Verify.TypedRewardDbFrame
+open Percolator.Verify.AbstractRewardDbWorld
 
 /-- Linked CPI handler routing `coreProgId` invocations to compiled `Percolator.Core.dispatch`
 and all other invocations (SPL Token / System) to `defaultCpiHandler`. -/

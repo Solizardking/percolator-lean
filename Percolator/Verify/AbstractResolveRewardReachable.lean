@@ -1,9 +1,9 @@
 import Percolator.Verify.TypedRewardBurnStage
-import Percolator.Verify.TypedRewardDbEntry
-import Percolator.Verify.TypedRewardDbOp1Pres
-import Percolator.Verify.TypedRewardDbOp2Pres
-import Percolator.Verify.TypedRewardDbOp3Pres
-import Percolator.Verify.TypedRewardDbOp4Pres
+import Percolator.Verify.AbstractRewardDbLocal
+import Percolator.Verify.AbstractRewardDbOp1
+import Percolator.Verify.AbstractRewardDbOp2
+import Percolator.Verify.AbstractRewardDbOp3
+import Percolator.Verify.AbstractRewardDbOp4
 import Percolator.Verify.AbstractResolveRewardSinkStage
 import LeanSVM.Verify.Hygiene
 
@@ -26,9 +26,9 @@ open Percolator.Verify.AbstractRewardAccountVerifiedTrace Percolator.Verify.Abst
 open Percolator.Verify.TypedRewardCompiledTrace Percolator.Verify.TypedRewardClaimTail
 open Percolator.Verify.TypedRewardTraceInv Percolator.Verify.TypedRewardClaimExists
 open Percolator.Verify.TypedRewardSettleAndTrace Percolator.Verify.TypedRewardBurnPre
-open Percolator.Verify.TypedRewardBurnStage Percolator.Verify.TypedRewardDbEntry
-open Percolator.Verify.TypedRewardDbOp1Pres Percolator.Verify.TypedRewardDbOp2Pres
-open Percolator.Verify.TypedRewardDbOp3Pres Percolator.Verify.TypedRewardDbOp4Pres
+open Percolator.Verify.TypedRewardBurnStage Percolator.Verify.AbstractRewardDbLocal
+open Percolator.Verify.AbstractRewardDbOp1 Percolator.Verify.AbstractRewardDbOp2
+open Percolator.Verify.AbstractRewardDbOp3 Percolator.Verify.AbstractRewardDbOp4
 open Percolator.Verify.TypedRewardSinkPre Percolator.Verify.AbstractResolveRewardSinkStage
 
 theorem completeRewardDbStep_preserves_inv {authPda : Pubkey}

@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedRewardDbSlotHelpers
+import Percolator.Verify.AbstractRewardDbSlots
 import Percolator.Verify.AbstractRewardOpenDefs
 import LeanSVM.Verify.LinkedCpiAuto
 

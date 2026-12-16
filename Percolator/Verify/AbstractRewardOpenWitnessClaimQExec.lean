@@ -14,7 +14,7 @@ open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator Percolator.RewardModule
 open Percolator.Verify.AbstractRewardAccountDb Percolator.Verify.AbstractRewardAccountReadback
 open Percolator.Verify.AbstractRewardAccountTrace Percolator.Verify.AbstractRewardAccountComplete
-open Percolator.Verify.TypedRewardDbFrame
+open Percolator.Verify.AbstractRewardDbWorld
 open Percolator.Verify.TypedRewardTraceInv Percolator.Verify.TypedRewardClaimTail
 open Percolator.Verify.TypedRewardClaimExists Percolator.Verify.TypedRewardCompiledTrace
 open Percolator.Verify.TypedRewardSettleAndTrace

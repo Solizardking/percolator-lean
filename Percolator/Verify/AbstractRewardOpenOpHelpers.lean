@@ -12,7 +12,7 @@ open LeanSVM.Verify.LinkedCpiAuto LeanSVM.Verify.Token2022Specs LeanSVM.Verify.S
 open Percolator Percolator.RewardModule
 open Percolator.Verify.AbstractRewardAccountDb Percolator.Verify.AbstractRewardAccountReadback
 open Percolator.Verify.AbstractRewardAccountTrace Percolator.Verify.AbstractRewardAccountComplete
-open Percolator.Verify.TypedRewardDbFrame Percolator.Verify.TypedRewardDbSlotHelpers
+open Percolator.Verify.AbstractRewardDbWorld Percolator.Verify.AbstractRewardDbSlots
 open Percolator.Verify.AbstractRewardOpenDefs Percolator.Verify.AbstractRewardOpenStrip
 open Percolator.Verify.AbstractRewardOpenCpiEq2
 

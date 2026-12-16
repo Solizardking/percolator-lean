@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedRewardDbOp2Tail
+import Percolator.Verify.AbstractRewardDbOp2Tail
 import LeanSVM.Verify.ConstructiveAuto
 
 /-!
@@ -12,7 +12,7 @@ open LeanSVM LeanSVM.Input LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open LeanSVM.Verify.TxForward LeanSVM.Verify.ConstructiveAuto
 open LeanSVM.Verify.WireAuto LeanSVM.Verify.WireAuto.CpiBufAuto
 open Percolator Percolator.RewardModule
-open Percolator.Verify.TypedRewardDbOp2Tail
+open Percolator.Verify.AbstractRewardDbOp2Tail
 
 theorem getSlot_top {s : SvmState} (hSp : s.stackSp = STACK_MEM_HI) :
     ∃ z, getSlot s = .ok s.slot z ∧

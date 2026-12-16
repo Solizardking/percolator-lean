@@ -14,7 +14,7 @@ open LeanSVM.Verify.ConstructiveAuto LeanSVM.Verify.WireAuto LeanSVM.Verify.Wire
 open Percolator Percolator.RewardModule
 open Percolator.Verify.AbstractRewardAccountDb Percolator.Verify.AbstractRewardAccountReadback
 open Percolator.Verify.AbstractRewardAccountTrace Percolator.Verify.AbstractRewardAccountComplete
-open Percolator.Verify.TypedRewardDbFrame
+open Percolator.Verify.AbstractRewardDbWorld
 open Percolator.Verify.AbstractRewardOpenDefs Percolator.Verify.AbstractRewardOpenStrip
 open Percolator.Verify.AbstractRewardOpenOp2
 open Percolator.Verify.AbstractRewardOpenTrace

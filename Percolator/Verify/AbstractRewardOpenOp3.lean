@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractRewardOpenKeySafe
-import Percolator.Verify.TypedRewardDbOp3Pres
+import Percolator.Verify.AbstractRewardDbOp3
 
 /-!
 Op 0 impossibility under `CompleteRewardDbInv` (`op0_linked_impossible`) and bidirectional
@@ -17,8 +17,8 @@ open Percolator.Verify.AbstractRewardAccountOpStart Percolator.Verify.AbstractRe
 open Percolator.Verify.AbstractRewardAccountOpSettle Percolator.Verify.AbstractRewardAccountOpClaim
 open Percolator.Verify.AbstractRewardAccountVerifiedTrace Percolator.Verify.AbstractRewardAccountLiveness
 open Percolator.Verify.TypedRewardCompiledTrace
-open Percolator.Verify.TypedRewardFullTrace Percolator.Verify.TypedRewardDbFrame
-open Percolator.Verify.TypedRewardDbSlotHelpers Percolator.Verify.TypedRewardDbOp3Pres
+open Percolator.Verify.TypedRewardFullTrace Percolator.Verify.AbstractRewardDbWorld
+open Percolator.Verify.AbstractRewardDbSlots Percolator.Verify.AbstractRewardDbOp3
 open Percolator.Verify.AbstractRewardOpenDefs Percolator.Verify.AbstractRewardOpenStrip
 open Percolator.Verify.AbstractRewardOpenCpiEq2 Percolator.Verify.AbstractRewardOpenOpHelpers
 open Percolator.Verify.AbstractRewardOpenKeySafe

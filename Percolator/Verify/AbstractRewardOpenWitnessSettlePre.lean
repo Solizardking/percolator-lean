@@ -14,7 +14,7 @@ open Percolator.Verify.AbstractRewardAccountTrace Percolator.Verify.AbstractRewa
 open Percolator.Verify.AbstractRewardAccountOpStart Percolator.Verify.AbstractRewardAccountOpBid
 open Percolator.Verify.AbstractRewardAccountOpSettle Percolator.Verify.AbstractRewardAccountOpClaim
 open Percolator.Verify.AbstractRewardAccountVerifiedTrace Percolator.Verify.AbstractRewardAccountLiveness
-open Percolator.Verify.TypedRewardDbFrame
+open Percolator.Verify.AbstractRewardDbWorld
 open Percolator.Verify.TypedRewardTraceInv Percolator.Verify.TypedRewardSettleAndTrace
 open Percolator.Verify.TypedRewardBurnPre
 open Percolator.Verify.AbstractRewardOpenWitnessData Percolator.Verify.AbstractRewardOpenWitnessFixture

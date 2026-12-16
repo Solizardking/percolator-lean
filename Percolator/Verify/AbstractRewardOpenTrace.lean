@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedRewardBurnStage
-import Percolator.Verify.TypedRewardDbOp1Pres
+import Percolator.Verify.AbstractRewardDbPres
 import Percolator.Verify.AbstractRewardOpenForeign
 import Percolator.Verify.AbstractRewardOpenOp2
 import Percolator.Verify.AbstractRewardOpenOp3
@@ -35,8 +35,8 @@ open Percolator.Verify.TypedRewardClaimExists
 open Percolator.Verify.TypedRewardSettleAndTrace
 open Percolator.Verify.TypedRewardBurnPre
 open Percolator.Verify.TypedRewardBurnStage
-open Percolator.Verify.TypedRewardDbFrame
-open Percolator.Verify.TypedRewardDbOp1Pres
+open Percolator.Verify.AbstractRewardDbWorld
+open Percolator.Verify.AbstractRewardDbPres
 open Percolator.Verify.AbstractRewardOpenDefs
 open Percolator.Verify.AbstractRewardOpenStrip
 open Percolator.Verify.AbstractRewardOpenForeign

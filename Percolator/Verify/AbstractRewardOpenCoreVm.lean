@@ -10,7 +10,7 @@ namespace Percolator.Verify.AbstractRewardOpenCoreVm
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open LeanSVM.Verify.DoStep LeanSVM.Verify.SymExec LeanSVM.Verify.PeelFrameAuto
 open Percolator Percolator.Core Percolator.Core.VaultOps
-open Percolator.Verify.TypedRewardDbCpiInv
+open Percolator.Verify.AbstractRewardDbCpiInv
 open Percolator.Verify.AbstractRewardOpenCpiEq
 open Percolator.Verify.AbstractRewardOpenKeySafe
 open Percolator.Verify.AbstractRewardOpenCoreHelpers

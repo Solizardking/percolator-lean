@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractRewardOpenOp4Tail
-import Percolator.Verify.TypedRewardDbOp4Pres
+import Percolator.Verify.AbstractRewardDbOp4
 
 /-!
 Bidirectional handler-stripping equivalence for `RewardModule` Op 4 (`handleClaimQuote`),
@@ -17,8 +17,8 @@ open Percolator.Verify.AbstractRewardAccountOpStart Percolator.Verify.AbstractRe
 open Percolator.Verify.AbstractRewardAccountOpSettle Percolator.Verify.AbstractRewardAccountOpClaim
 open Percolator.Verify.AbstractRewardAccountVerifiedTrace Percolator.Verify.AbstractRewardAccountLiveness
 open Percolator.Verify.TypedRewardCompiledTrace
-open Percolator.Verify.TypedRewardFullTrace Percolator.Verify.TypedRewardDbFrame
-open Percolator.Verify.TypedRewardDbSlotHelpers Percolator.Verify.TypedRewardDbOp4Pres
+open Percolator.Verify.TypedRewardFullTrace Percolator.Verify.AbstractRewardDbWorld
+open Percolator.Verify.AbstractRewardDbSlots Percolator.Verify.AbstractRewardDbOp4
 open Percolator.Verify.AbstractRewardOpenDefs Percolator.Verify.AbstractRewardOpenStrip
 open Percolator.Verify.AbstractRewardOpenCpiEq2 Percolator.Verify.AbstractRewardOpenOpHelpers
 open Percolator.Verify.AbstractRewardOpenKeySafe Percolator.Verify.AbstractRewardOpenOp4Tail

@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedRewardDbStartSkip
+import Percolator.Verify.AbstractRewardDbStartSkip
 import Percolator.Verify.AbstractRewardOpenCoreVm
 
 /-!
@@ -11,7 +11,7 @@ open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.CPI
 open LeanSVM.Verify.CpiInvokeAuto LeanSVM.AccountView
 open Percolator Percolator.RewardModule Percolator.Core
 open Percolator.Verify.TypedRewardFullTrace
-open Percolator.Verify.TypedRewardDbStartSkip
+open Percolator.Verify.AbstractRewardDbStartSkip
 open Percolator.Verify.AbstractRewardOpenDefs
 open Percolator.Verify.AbstractRewardOpenCpiEq
 open Percolator.Verify.AbstractRewardOpenKeySafe

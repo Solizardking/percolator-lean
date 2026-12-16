@@ -12,8 +12,8 @@ open LeanSVM.Verify.LinkedCpiAuto LeanSVM.Verify.CpiStaging LeanSVM.Verify.SymEx
 open Percolator Percolator.RewardModule
 open Percolator.Verify.AbstractRewardAccountDb Percolator.Verify.AbstractRewardAccountReadback
 open Percolator.Verify.AbstractRewardAccountTrace Percolator.Verify.TypedRewardCompiledTrace
-open Percolator.Verify.TypedRewardTraceInv Percolator.Verify.TypedRewardDbFrame
-open Percolator.Verify.TypedRewardDbSlotHelpers Percolator.Verify.TypedRewardDbEntry
+open Percolator.Verify.TypedRewardTraceInv Percolator.Verify.AbstractRewardDbWorld
+open Percolator.Verify.AbstractRewardDbSlots Percolator.Verify.AbstractRewardDbLocal
 open Percolator.Verify.TypedRewardFullTrace
 open Percolator.Verify.AbstractRewardOpenDefs Percolator.Verify.AbstractRewardOpenStrip
 open Percolator.Verify.AbstractRewardOpenCpiEq

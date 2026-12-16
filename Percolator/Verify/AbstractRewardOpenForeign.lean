@@ -13,7 +13,7 @@ open Percolator Percolator.RewardModule
 open Percolator.Verify.AbstractRewardAccountDb Percolator.Verify.AbstractRewardAccountReadback
 open Percolator.Verify.AbstractRewardAccountTrace
 open Percolator.Verify.AbstractRewardAccountComplete
-open Percolator.Verify.TypedRewardDbFrame
+open Percolator.Verify.AbstractRewardDbWorld
 open Percolator.Verify.AbstractRewardOpenDefs
 
 private theorem foreign_vault_pubkeys {L : RewardDbLayout} {c d : AccountDb}

@@ -15,10 +15,10 @@ open Percolator.Verify.AbstractRewardAccountTrace
 open Percolator.Verify.AbstractRewardAccountComplete
 open Percolator.Verify.TypedRewardTraceInv
 open Percolator.Verify.TypedRewardFullTrace
-open Percolator.Verify.TypedRewardDbFrame
-open Percolator.Verify.TypedRewardDbLocal
-open Percolator.Verify.TypedRewardDbSlotHelpers
-open Percolator.Verify.TypedRewardDbOp1Tail
+open Percolator.Verify.AbstractRewardDbWorld
+open Percolator.Verify.AbstractRewardDbLocal
+open Percolator.Verify.AbstractRewardDbSlots
+open Percolator.Verify.AbstractRewardDbOp1
 open Percolator.Verify.AbstractRewardOpenDefs
 open Percolator.Verify.AbstractRewardOpenCpiEq
 open Percolator.Verify.AbstractRewardOpenCpiEq2

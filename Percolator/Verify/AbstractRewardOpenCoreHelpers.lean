@@ -1,6 +1,6 @@
 import Percolator.Core.Dispatch
 import Percolator.Verify.TypedAuthenticCorePoolFrame
-import Percolator.Verify.TypedRewardDbCpiInv
+import Percolator.Verify.AbstractRewardDbCpiInv
 import LeanSVM.Verify.SplTokenSpecs
 import LeanSVM.Verify.PeelFrameAuto
 import Percolator.Verify.AbstractRewardOpenKeySafe
