@@ -9,7 +9,7 @@ namespace Percolator.Verify.TypedAuthenticPoolWitnessDepW
 
 open LeanSVM LeanSVM.Verify LeanSVM.ABI LeanSVM.Input
 open Percolator Percolator.InsuranceModule AccountView
-open Percolator.Verify.TypedInsuranceSpecs Percolator.Verify.TypedAuthenticModuleDepositStage
+open Percolator.Verify.TypedInsuranceSpecs Percolator.Verify.AbstractAuthenticModuleDepositStage
 open Percolator.Verify.TypedAuthenticCorePoolFrame
 open Percolator.Verify.TypedAuthenticPoolWitnessSetup
 open Percolator.Verify.TypedAuthenticPoolWitnessMod

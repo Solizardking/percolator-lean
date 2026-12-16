@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedInsQueueNiOppDep
-import Percolator.Verify.TypedAuthenticModuleWithdraw
+import Percolator.Verify.AbstractAuthenticModuleWithdraw
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -11,9 +11,9 @@ namespace Percolator.Verify.TypedInsQueueNiOppWd
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Input Percolator Percolator.InsuranceModule
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedInsuranceSpecs
 open Percolator.Verify.TypedModuleMathAndIns Percolator.Verify.TypedAuthenticCorePoolFrame
-open Percolator.Verify.TypedAuthenticModuleCpiStage Percolator.Verify.TypedAuthenticModuleCpiCalls
-open Percolator.Verify.TypedAuthenticModuleLayout Percolator.Verify.TypedAuthenticModuleWithdrawStage
-open Percolator.Verify.TypedAuthenticModuleWithdrawFrame Percolator.Verify.TypedCorePoolHistoryProjection
+open Percolator.Verify.AbstractAuthenticModuleCpiStage Percolator.Verify.AbstractAuthenticModuleCpiCalls
+open Percolator.Verify.AbstractAuthenticModuleLayout Percolator.Verify.AbstractAuthenticModuleWithdrawStage
+open Percolator.Verify.AbstractAuthenticModuleWithdrawFrame Percolator.Verify.TypedCorePoolHistoryProjection
 open Percolator.Verify.TypedShareLedgerIns Percolator.Verify.TypedInsQueueNiOppWdCpi
 open Percolator.Verify.TypedInsQueueNiOppDep
 
@@ -71,7 +71,7 @@ theorem handleWithdraw_opp_byte {w : TypedWorld} {c : Chain} {metas : List TxAcc
   have hEqV : a = v := hAdm.parsed.unique hParse
   subst hEqV
   obtain ⟨b, hNdB, ep0, ep1, _, ep3, ep4, ep5, ep6, ep7, ep8, ep9, _⟩ :=
-    deposit_bundle bounds (TypedAuthenticModuleWithdraw.admission_strip_linked
+    deposit_bundle bounds (AbstractAuthenticModuleWithdrawFrame.admission_strip_linked
       (serializeTxWithCpi_valid_input_of_bounds c metas sg ix modId hCpi bounds) hAdm)
   have hLen10 : 10 ≤ metas.length := b.hLen
   have hSL : 10 ≤ (txAccSpecs c metas sg).length := by

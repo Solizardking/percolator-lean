@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractInsResolvedExitFixture
-import Percolator.Verify.TypedAuthenticModuleDepositStage
+import Percolator.Verify.AbstractAuthenticModuleDepositStage
 import Percolator.Verify.AbstractCpiWitnessKit
 import LeanSVM.Verify.Hygiene
 /-! # Concrete Stage 2a: Caller Prefix of LP B `Deposit(1000)` up to the Linked Core CPI (Issue #163)
@@ -12,7 +12,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.ABI LeanSVM.Verify.WitnessAuto LeanSVM.Verif
 open Percolator Percolator.Core Percolator.InsuranceModule AccountView
 open Percolator.Verify.TypedInsDelayedExitFixture Percolator.Verify.TypedInsDelayedExitBridge
 open Percolator.Verify.AbstractInsResolvedExitFixture Percolator.Verify.AbstractCpiWitnessKit
-open Percolator.Verify.TypedAuthenticModuleDepositStage
+open Percolator.Verify.AbstractAuthenticModuleDepositStage
 
 def s2CpiSetup (percProg : AccountView) (accs7Ptr : Ptr) (amount : UInt64)
     (op : UInt8 := IxOp.depositInsurance) : SolanaM (Ptr × Ptr) := do

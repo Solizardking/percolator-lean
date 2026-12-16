@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedAuthenticCoreReplay
-import Percolator.Verify.TypedAuthenticModuleCpiStage
+import Percolator.Verify.AbstractAuthenticModuleCpiStage
 import LeanSVM.Verify.LinkedCpiAuto
 
 /-!

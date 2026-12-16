@@ -1,6 +1,6 @@
 import Percolator.Verify.AbstractAuthenticLinkedCpiPost
 import Percolator.Verify.AbstractAuthenticLinkedStage
-import Percolator.Verify.TypedAuthenticModuleWithdrawStage
+import Percolator.Verify.AbstractAuthenticModuleWithdrawStage
 
 /-!
 `LinkedMetaPres` (`cpiHandler`, `linkedCalleeProgs`, `txDataAllocated`, `callerSlotPrivileges`
@@ -11,7 +11,7 @@ namespace Percolator.Verify.AbstractAuthenticLinkedMetaPres
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Input
 open Percolator Percolator.InsuranceModule
 open Percolator.Verify.TypedAuthenticCoreReplayPrims Percolator.Verify.TypedModuleMathAndIns
-open Percolator.Verify.TypedAuthenticModuleDepositStage Percolator.Verify.TypedAuthenticModuleWithdrawStage
+open Percolator.Verify.AbstractAuthenticModuleDepositStage Percolator.Verify.AbstractAuthenticModuleWithdrawStage
 
 def LinkedMetaEq (s t : SvmState) : Prop :=
   t.cpiHandler = s.cpiHandler ∧ t.linkedCalleeProgs = s.linkedCalleeProgs ∧
@@ -150,7 +150,7 @@ theorem linkedMeta_depWrites (a : InsLiquidityAccounts) (m n : UInt64) : LinkedM
   linked_meta_auto
 
 theorem linkedMeta_wdPreWrites (kind : UInt8) (input : Ptr) : LinkedMetaPres (wdPreWrites kind input) := by
-  unfold wdPreWrites InsuranceModule.requireNonDup checkInsPool exitCapLimit
+  unfold wdPreWrites wdAfterCd wdInsRead InsuranceModule.requireNonDup checkInsPool exitCapLimit
   linked_meta_auto
 
 theorem linkedMeta_wdBurnWrites (a : InsLiquidityAccounts) (b c t d k : UInt64) :

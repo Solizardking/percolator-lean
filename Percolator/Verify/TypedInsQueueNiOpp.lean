@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedInsQueueNiOppWd
-import Percolator.Verify.TypedAuthenticModuleWithdrawCommit
+import Percolator.Verify.AbstractAuthenticModuleExec
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -19,7 +19,9 @@ open Percolator.Verify.TypedModuleMathAndIns Percolator.Verify.TypedBufferNavAnd
 open Percolator.Verify.TypedCorePoolNavComplete Percolator.Verify.TypedCorePoolHistoryProjection
 open Percolator.Verify.TypedInsQueueNiOppDep Percolator.Verify.TypedInsQueueNiOppWd
 open Percolator.Verify.TypedAgavePoolTrace Percolator.Verify.TypedAuthenticCoreReplayPrims
-open Percolator.Verify.TypedAuthenticModuleWdPost Percolator.Verify.TypedAuthenticModuleWithdrawCommit
+open Percolator.Verify.AbstractAuthenticModulePoolNav Percolator.Verify.AbstractAuthenticModulePoolWorld
+open Percolator.Verify.AbstractAuthenticModuleDepositExec Percolator.Verify.AbstractAuthenticModuleExec
+open Percolator.Verify.AbstractAuthenticModulePoolHelpers
 
 private theorem commit_mkt_byte_eq {w : TypedWorld} {t : Tracking w} {a b : Snapshot t}
     {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}

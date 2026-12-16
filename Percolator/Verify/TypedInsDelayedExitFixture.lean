@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedInsCancelRequeueExit
-import Percolator.Verify.TypedAuthenticModuleExec
+import Percolator.Verify.AbstractAuthenticModuleExec
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -29,7 +29,7 @@ open LeanSVM LeanSVM.Verify Percolator InsuranceModule
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedInsuranceSpecs
 open Percolator.Verify.TypedCorePoolNavComplete Percolator.Verify.TypedCorePoolHistoryProjection
 open Percolator.Verify.TypedWithdrawQueueNiAgave Percolator.Verify.TypedQueueNiMath
-open Percolator.Verify.TypedInsQueueNiTrace Percolator.Verify.TypedAuthenticModuleExec
+open Percolator.Verify.TypedInsQueueNiTrace Percolator.Verify.AbstractAuthenticModuleExec
 
 def wWord (v : UInt64) : ByteArray :=
   ByteArray.mk #[u64Byte v 0, u64Byte v 1, u64Byte v 2, u64Byte v 3,

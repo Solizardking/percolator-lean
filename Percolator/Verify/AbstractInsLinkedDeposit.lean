@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedAuthenticModuleDepositCommit
+import Percolator.Verify.AbstractAuthenticModuleDepositExec
 import Percolator.Verify.AbstractInsLinkedCpiPool
 import Percolator.Verify.AbstractCoreHelpers
 import LeanSVM.Verify.Hygiene
@@ -18,11 +18,12 @@ namespace Percolator.Verify.AbstractInsLinkedDeposit
 open LeanSVM LeanSVM.Verify LeanSVM.ABI LeanSVM.Verify.MathSpecs LeanSVM.Input LeanSVM.Verify.AgaveAuto
 open Percolator Percolator.InsuranceModule Percolator.Verify.TypedChainComposition
 open Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.TypedAuthenticCoreReplayPrims
-open Percolator.Verify.TypedAuthenticModuleLayout Percolator.Verify.TypedAuthenticModuleDepositStage
+open Percolator.Verify.AbstractAuthenticModuleLayout Percolator.Verify.AbstractAuthenticModuleDepositStage
 open Percolator.Verify.AbstractAuthenticLinkedStage Percolator.Verify.AbstractAuthenticLinkedCpiPost
-open Percolator.Verify.AbstractAuthenticLinkedMetaPres Percolator.Verify.TypedAuthenticModulePoolHelpers
-open Percolator.Verify.TypedAuthenticModuleLinkedBundle Percolator.Verify.TypedAuthenticModuleDepExtract
-open Percolator.Verify.TypedAuthenticModuleSlotRead Percolator.Verify.TypedAuthenticModuleDepPost
+open Percolator.Verify.AbstractAuthenticLinkedMetaPres Percolator.Verify.AbstractAuthenticModulePoolHelpers
+open Percolator.Verify.AbstractAuthenticModuleSlotRead Percolator.Verify.AbstractAuthenticModuleDepExtract
+open Percolator.Verify.AbstractAuthenticModulePoolNav Percolator.Verify.AbstractAuthenticModuleCpiCalls
+open Percolator.Verify.AbstractAuthenticModuleDepositExec
 open Percolator.Verify.TypedShareLedgerIns Percolator.Verify.TypedCorePoolHistoryProjection
 open Percolator.Verify.TypedAgavePoolTrace Percolator.Verify.TypedInsuranceSpecs
 open Percolator.Verify.TypedModuleMathAndIns Percolator.Verify.TypedBufferNavAndBounty
@@ -46,6 +47,7 @@ theorem ins_deposit_linked_core_refines {coreId modId : Pubkey} {c : Chain} {met
       (serializeLinkedCoreTx coreId c metas sg ix modId (linkedCore coreId)) = .ok () post) :
     ∃ w', AbsRel coreId (commitTx c metas sg post) w' ∧ AbstractPoolStep w w' := by
   let s := serializeLinkedCoreTx coreId c metas sg ix modId (linkedCore coreId)
+  let _ := hTot
   rw [handleDepositK_eq_stages] at hRun
   obtain ⟨⟨a, amount, minted, newTot, nav⟩, priced, hPre, hRest1⟩ := (bind_ok_iff ..).mp hRun
   obtain ⟨⟨⟩, inited, hInit, hRest2⟩ := (bind_ok_iff ..).mp hRest1
@@ -56,8 +58,11 @@ theorem ins_deposit_linked_core_refines {coreId modId : Pubkey} {c : Chain} {met
   have hR16 : StackRoom s 16 := ⟨by
       change 16 ≤ STACK_MEM_HI.toNat
       decide, Nat.le_refl _⟩
-  obtain ⟨hAdm, _, ⟨navSt, hNavFr, hRecSzNav⟩, hStPre, hFrPre⟩ := depPreInit_facts hR16 hPre
+  obtain ⟨hAdm, _, hStPre, hFrPre, _, _, _, _, navSt, hNavFr, hRecSzNav, hRecOwnNav, _, _⟩ :=
+    depPreInit_core hR16 hPre
   obtain ⟨b, hNdB, ep0, ep1, ep2, ep3, ep4, ep5, ep6, ep7, ep8, ep9, epP⟩ := linked_deposit_bundle bounds hAdm
+  dsimp only [TxSlotBundle.slotPtr, TxSlotBundle.progIdPtr, TxSlotBundle.specs]
+    at ep0 ep1 ep2 ep3 ep4 ep5 ep6 ep7 ep8 ep9 epP
   have hLen10 : 10 ≤ metas.length := b.hLen
   have hSL : 10 ≤ (txAccSpecs c metas sg).length := (txAccSpecs_length c metas sg).symm ▸ hLen10
   have hNd : ∀ j : Fin 10, ((txAccSpecs c metas sg)[j.val]'(txAccSpecs_length c metas sg ▸
@@ -77,26 +82,6 @@ theorem ins_deposit_linked_core_refines {coreId modId : Pubkey} {c : Chain} {met
     rw [ep0] at h
     rw [← hbk.2.2.1]
     exact h
-  have hP0Sz : InsPoolOff.size.toNat ≤ (c.acctOrEmpty (metas[0]'(by omega)).key).data.size := by
-    have hEq := (hHdr ⟨0, by decide⟩).2.2.1
-    have hLt : (c.acctOrEmpty (metas[0]'(by omega)).key).data.size < 2 ^ 64 := by
-      have hI0 := (serializeTx_slot_info c metas sg ix modId bounds (by omega) (hNd ⟨0, by decide⟩)).2.1
-      dsimp only at hI0 ⊢
-      omega
-    have h := UInt64.le_iff_toNat_le.mp hAdm.poolSize
-    rw [ep0] at h
-    have hN := congrArg UInt64.toNat hEq
-    rw [UInt64.toNat_ofNat', Nat.mod_eq_of_lt hLt] at hN
-    exact hN ▸ h
-  have hp0 : c.accts (metas[0]'(by omega)).key = some (c.acctOrEmpty (metas[0]'(by omega)).key) :=
-    SlotFrameAuto.present_of_data_size_pos (Nat.lt_of_lt_of_le (by decide) hP0Sz)
-  have hTotRd0 : s.readU64 (a.pool.dataPtr + InsPoolOff.totalShares) =
-      byteArrayReadU64 (c.acctOrEmpty (metas[0]'(by omega)).key).data InsPoolOff.totalShares.toNat := by
-    rw [ep0]
-    exact linked_slot_readU64 bounds (by omega) (hNd 0) hp0 (by
-      have h16 : InsPoolOff.totalShares.toNat = 16 := rfl
-      have h168 : InsPoolOff.size.toNat = 168 := rfl
-      omega)
   have hRecSz0 : s.readU64 (a.receipt + ABI.accDataLenOffset) = InsRecOff.size := by
     have hb1 := hb 1 (by decide)
     dsimp only at hb1
@@ -118,34 +103,52 @@ theorem ins_deposit_linked_core_refines {coreId modId : Pubkey} {c : Chain} {met
     dsimp only at hbk
     rw [ep1] at hRecSz0
     exact Nat.le_of_eq (congrArg UInt64.toNat (hbk.2.2.1.symm.trans hRecSz0)).symm
-  obtain ⟨hPoolSp0, hRecSp0, hPoolK0, hOwnK0, hSep0, hRecPK0, hRecOK0, hRecOwnSp0, hTotSp0, hProgSp0⟩ :=
-    ten_slot_dep_spans (coreId := coreId) (modId := modId) (hCpi := linkedCore coreId) bounds hLen10 hNd hSz0 hSz1
-  have hPoolSp : SpanValid a.pool.dataPtr InsPoolOff.size := ep0 ▸ hPoolSp0
-  have hRecSp : SpanValid a.receipt.dataPtr InsRecOff.size := ep1 ▸ hRecSp0
-  have hPoolK : SpanValid a.pool.keyPtr 32 := ep0 ▸ hPoolK0
-  have hOwnK : SpanValid a.owner.keyPtr 32 := ep2 ▸ hOwnK0
-  have hSep : spansDisjoint a.pool.dataPtr InsPoolOff.size a.receipt.dataPtr InsRecOff.size := ep0 ▸ ep1 ▸ hSep0
-  have hRecPK : spansDisjoint a.receipt.dataPtr InsRecOff.size a.pool.keyPtr 32 := ep1 ▸ ep0 ▸ hRecPK0
-  have hRecOK : spansDisjoint a.receipt.dataPtr InsRecOff.size a.owner.keyPtr 32 := ep1 ▸ ep2 ▸ hRecOK0
-  have hKind01 : (if isBuf then (1 : UInt8) else 0) = 0 ∨ (if isBuf then (1 : UInt8) else 0) = 1 := by
-    cases isBuf
-    · exact Or.inl rfl
-    · exact Or.inr rfl
-  obtain ⟨_, _, hRecOwnEq, _⟩ :=
-    depPreInit_math_facts hR16 hKind01 hPre (ep0 ▸ hTotSp0) (ep1 ▸ hRecOwnSp0) (epP ▸ hProgSp0) (by
-      rw [hTotRd0]
-      exact (hKey 0) ▸ hTot)
+  have hC : ABI.accDataOffset.toNat = 88 ∧ InsPoolOff.size.toNat = 168 ∧
+      InsRecOff.size.toNat = 136 := by decide
+  have hSlotV (k : Nat) (hk : k < 10) (off w0 : UInt64)
+      (hf : off.toNat + w0.toNat ≤ 88 + ((txAccSpecs c metas sg)[k]'(by omega)).dataLen.toNat) :=
+    slot_subspan_valid (k := k) bounds (by omega) (hNd ⟨k, hk⟩) (off := off) (w0 := w0) hf
+  have hDisjK (j : Nat) (hj : j < 10) (hne : 1 ≠ j) :=
+    slot_subspans_disj (i := 1) (j := j) bounds (by omega) (by omega) hne (hNd 1) (hNd ⟨j, hj⟩)
+      (oi := ABI.accDataOffset) (wi := InsRecOff.size) (oj := ABI.accKeyOffset) (wj := 32)
+      (by omega) (Nat.le_trans (by decide) (Nat.le_add_right 88 _))
+  have hPoolSp : SpanValid a.pool.dataPtr InsPoolOff.size :=
+    ep0 ▸ hSlotV 0 (by decide) ABI.accDataOffset InsPoolOff.size (by omega)
+  have hRecSp : SpanValid a.receipt.dataPtr InsRecOff.size :=
+    ep1 ▸ hSlotV 1 (by decide) ABI.accDataOffset InsRecOff.size (by omega)
+  have hPoolK : SpanValid a.pool.keyPtr 32 :=
+    ep0 ▸ hSlotV 0 (by decide) ABI.accKeyOffset 32 (Nat.le_trans (by decide) (Nat.le_add_right 88 _))
+  have hOwnK : SpanValid a.owner.keyPtr 32 :=
+    ep2 ▸ hSlotV 2 (by decide) ABI.accKeyOffset 32 (Nat.le_trans (by decide) (Nat.le_add_right 88 _))
+  have hSep : spansDisjoint a.pool.dataPtr InsPoolOff.size a.receipt.dataPtr InsRecOff.size :=
+    ep0 ▸ ep1 ▸ slot_subspans_disj (i := 0) (j := 1) bounds (by omega) (by omega) (by decide)
+      (hNd 0) (hNd 1) (oi := ABI.accDataOffset) (wi := InsPoolOff.size)
+      (oj := ABI.accDataOffset) (wj := InsRecOff.size) (by omega) (by omega)
+  have hRecPK : spansDisjoint a.receipt.dataPtr InsRecOff.size a.pool.keyPtr 32 :=
+    ep1 ▸ ep0 ▸ hDisjK 0 (by decide) (by decide)
+  have hRecOK : spansDisjoint a.receipt.dataPtr InsRecOff.size a.owner.keyPtr 32 :=
+    ep1 ▸ ep2 ▸ hDisjK 2 (by decide) (by decide)
+  have hFrM : MemStackOr s navSt (fun _ => False) := fun x hx =>
+    hNavFr.mem x fun hOr => hx (hOr.imp (fun hLt => Nat.lt_of_lt_of_le hLt hR16.2) id)
+  have hRecOwnSp := hSlotV 1 (by decide) ABI.accOwnerOffset 32 (Nat.le_trans (by decide) (Nat.le_add_right 88 _))
+  have hProgB := linked_progPtr_bounds bounds
+  have hRecOwnEq : readPubkey s (AccountView.ownerPtr (accPtr ACC_MEM_LO (txAccSpecs c metas sg) 1)) =
+      readPubkey s (afterAccsPtr ACC_MEM_LO (txAccSpecs c metas sg) + 8 + UInt64.ofNat ix.size) := by
+    rw [AccountView.ownerPtr]
+    exact (memStackOr_readPubkey_outside hFrM hRecOwnSp.1 (Nat.le_of_lt hRecOwnSp.2) fun _ _ => id).symm.trans
+      ((ep1 ▸ epP ▸ hRecOwnNav).trans (memStackOr_readPubkey_outside hFrM hProgB.1 hProgB.2 fun _ _ => id))
+  have hProgEq : readPubkey s (afterAccsPtr ACC_MEM_LO (txAccSpecs c metas sg) + 8 + UInt64.ofNat ix.size) = modId :=
+    serializeTx_progId_eq c metas sg ix modId bounds
   have hOwn0 : (c.acctOrEmpty (metas[0]'(by omega)).key).owner = modId := by
     have h := hAdm.poolOwner
     rw [ep0, epP] at h
-    exact (hHdr ⟨0, by decide⟩).2.1.symm.trans (h.trans (linked_progId_eq bounds))
-  have hOwn1 : (c.acctOrEmpty (metas[1]'(by omega)).key).owner = modId := by
-    rw [ep1, epP] at hRecOwnEq
-    exact (hHdr ⟨1, by decide⟩).2.1.symm.trans (hRecOwnEq.trans (linked_progId_eq bounds))
+    exact (hHdr ⟨0, by decide⟩).2.1.symm.trans (h.trans hProgEq)
+  have hOwn1 : (c.acctOrEmpty (metas[1]'(by omega)).key).owner = modId :=
+    (hHdr ⟨1, by decide⟩).2.1.symm.trans (hRecOwnEq.trans hProgEq)
   have hW0 : metaIsWritable metas (metas[0]'(by omega)).key = true :=
-    (hHdr 0).2.2.2.2 (show s.readU8 (b.slotPtr 0 + accIsWritableOffset) ≠ 0 from ep0 ▸ hAdm.poolWritable)
+    (hHdr 0).2.2.2.2 (ep0 ▸ hAdm.poolWritable)
   have hW1 : metaIsWritable metas (metas[1]'(by omega)).key = true :=
-    (hHdr 1).2.2.2.2 (show s.readU8 (b.slotPtr 1 + accIsWritableOffset) ≠ 0 from ep1 ▸ hAdm.receiptWritable)
+    (hHdr 1).2.2.2.2 (ep1 ▸ hAdm.receiptWritable)
   have hPrRoom : 97 ≤ priced.stackSp.toNat := by
     have h1 := hStPre.1
     have hSpS : s.stackSp.toNat = STACK_MEM_HI.toNat := rfl
@@ -188,7 +191,9 @@ theorem ins_deposit_linked_core_refines {coreId modId : Pubkey} {c : Chain} {met
   obtain ⟨u, buf, call, hBufHi, hWire, hUCpi, hULk, hUAlloc, hOpU, hAmtU, hSys⟩ :=
     cpiDepositInsurance_extract_spec hv hSL (fun k => hNd k) hCpiRoom hCpiNz hTblA hCpiRun
   rw [ep9] at hWire
-  rw [poolDepositOp_kind isBuf] at hOpU
+  have hOpK := poolOp_kind false isBuf
+  simp only [Bool.false_eq_true, ↓reduceIte] at hOpK
+  rw [hOpK] at hOpU
   obtain ⟨w', hR', hStep, _⟩ :=
     linked_pool_cpi7_refines false isBuf bounds hLen10 hNd hW0 hW1 (j2 := ⟨2, by decide⟩) (by decide)
       ((hKey 9).symm.trans hCore9) hFr hCpiRoom.2 hBufHi hWire (hUCpi.trans hMeta.1) (hULk.trans hMeta.2.1)

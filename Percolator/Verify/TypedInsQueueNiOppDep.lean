@@ -1,6 +1,6 @@
 import Percolator.Verify.TypedInsQueueNiOppWdCpi
-import Percolator.Verify.TypedAuthenticModuleDeposit
-import Percolator.Verify.TypedAuthenticModuleWithdraw
+import Percolator.Verify.AbstractAuthenticModuleDepExtract
+import Percolator.Verify.AbstractAuthenticModuleWithdraw
 import LeanSVM.Verify.Hygiene
 
 /-! # Opposite-Pool Market Byte Preservation for Compiled `InsuranceModule.handleDeposit` -/
@@ -10,9 +10,10 @@ namespace Percolator.Verify.TypedInsQueueNiOppDep
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Input Percolator Percolator.InsuranceModule
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedInsuranceSpecs
 open Percolator.Verify.TypedModuleMathAndIns
-open Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.TypedAuthenticModuleCpiStage
-open Percolator.Verify.TypedAuthenticModuleCpiCalls Percolator.Verify.TypedAuthenticModuleLayout
-open Percolator.Verify.TypedAuthenticModuleDepositStage Percolator.Verify.TypedAuthenticModuleWithdrawFrame
+open Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.AbstractAuthenticModuleCpiStage
+open Percolator.Verify.AbstractAuthenticModuleCpiCalls Percolator.Verify.AbstractAuthenticModuleLayout
+open Percolator.Verify.AbstractAuthenticModuleDepositStage Percolator.Verify.AbstractAuthenticModuleWithdrawFrame
+open Percolator.Verify.AbstractAuthenticModuleDepExtract Percolator.Verify.AbstractAuthenticModuleSlotRead
 open Percolator.Verify.TypedCorePoolHistoryProjection Percolator.Verify.TypedShareLedgerIns
 open Percolator.Verify.TypedInsQueueNiOppDepCpi Percolator.Verify.TypedInsQueueNiOppWdCpi
 

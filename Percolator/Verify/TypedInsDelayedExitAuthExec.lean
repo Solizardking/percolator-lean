@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedAuthenticCorePoolCpi
-import Percolator.Verify.TypedAuthenticModuleWithdraw
+import Percolator.Verify.AbstractAuthenticModuleWithdraw
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -16,8 +16,8 @@ namespace Percolator.Verify.TypedInsDelayedExitAuthExec
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator Percolator.InsuranceModule Percolator.Verify.TypedChainComposition
 open Percolator.Verify.TypedCorePoolHistoryProjection Percolator.Verify.TypedCorePoolNavComplete
-open Percolator.Verify.TypedAuthenticCorePoolCpi Percolator.Verify.TypedAuthenticModuleWithdraw
-open Percolator.Verify.TypedAuthenticModuleCpiStage
+open Percolator.Verify.TypedAuthenticCorePoolCpi Percolator.Verify.AbstractAuthenticModuleWithdraw
+open Percolator.Verify.AbstractAuthenticModuleCpiStage
 open Percolator.Verify.TypedInsuranceSpecs Percolator.Verify.TypedModuleMathAndIns
 
 private theorem dispatch_op_run {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey}

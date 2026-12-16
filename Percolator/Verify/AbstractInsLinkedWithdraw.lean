@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedAuthenticModuleWithdrawCommit
+import Percolator.Verify.AbstractAuthenticModuleExec
 import Percolator.Verify.AbstractInsLinkedCpiPool
 import Percolator.Verify.AbstractCoreHelpers
 import LeanSVM.Verify.Hygiene
@@ -18,13 +18,13 @@ namespace Percolator.Verify.AbstractInsLinkedWithdraw
 open LeanSVM LeanSVM.Verify LeanSVM.ABI LeanSVM.Verify.MathSpecs LeanSVM.Input LeanSVM.Verify.AgaveAuto
 open Percolator Percolator.InsuranceModule Percolator.Verify.TypedChainComposition
 open Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.TypedAuthenticCoreReplayPrims
-open Percolator.Verify.TypedAuthenticModuleLayout Percolator.Verify.TypedAuthenticModuleWithdrawStage
-open Percolator.Verify.TypedAuthenticModuleWithdrawFrame Percolator.Verify.AbstractAuthenticLinkedStage
+open Percolator.Verify.AbstractAuthenticModuleLayout Percolator.Verify.AbstractAuthenticModuleWithdrawStage
+open Percolator.Verify.AbstractAuthenticModuleWithdrawFrame Percolator.Verify.AbstractAuthenticLinkedStage
 open Percolator.Verify.AbstractAuthenticLinkedCpiPost Percolator.Verify.AbstractAuthenticLinkedMetaPres
-open Percolator.Verify.TypedAuthenticModulePoolHelpers Percolator.Verify.TypedAuthenticModuleLinkedBundle
-open Percolator.Verify.TypedAuthenticModuleSlotRead Percolator.Verify.TypedAuthenticModuleDepPost
-open Percolator.Verify.TypedAuthenticModuleWdExtract Percolator.Verify.TypedAuthenticModuleWdPost
-open Percolator.Verify.TypedAuthenticModuleWdZero Percolator.Verify.TypedCorePoolHistoryProjection
+open Percolator.Verify.AbstractAuthenticModulePoolHelpers Percolator.Verify.AbstractAuthenticModuleSlotRead
+open Percolator.Verify.AbstractAuthenticModulePoolNav Percolator.Verify.AbstractAuthenticModuleCpiWithdraw
+open Percolator.Verify.AbstractAuthenticModuleDepositExec Percolator.Verify.AbstractAuthenticModuleExec
+open Percolator.Verify.TypedCorePoolHistoryProjection
 open Percolator.Verify.TypedAgavePoolTrace Percolator.Verify.TypedInsuranceSpecs
 open Percolator.Verify.TypedBufferNavAndBounty Percolator.Verify.TypedCorePoolNavComplete
 open Percolator.Verify.AbstractWorld Percolator.Verify.AbstractCoreHelpers
@@ -44,6 +44,7 @@ theorem ins_withdraw_linked_core_refines {coreId modId : Pubkey} {c : Chain} {me
     ∃ w', AbsRel coreId (commitTx c metas sg post) w' ∧ (AbstractPoolStep w w' ∨ w' = w) := by
   let hCpi : VerifyCpiHandler := calleeLinkedProgramCpiHandler coreId Core.dispatch defaultCpiHandler
   let s := serializeLinkedCoreTx coreId c metas sg ix modId hCpi
+  let _ := hMktSz
   rw [handleWithdrawK_eq_stages] at hRun
   obtain ⟨⟨a, bSh, curSh, totSh, delay, capLim, ins, pay, newTot⟩, pre, hPre, hRest1⟩ := (bind_ok_iff ..).mp hRun
   obtain ⟨⟨⟩, written, hWr, hRest2⟩ := (bind_ok_iff ..).mp hRest1
@@ -53,6 +54,8 @@ theorem ins_withdraw_linked_core_refines {coreId modId : Pubkey} {c : Chain} {me
   have hR120 : StackRoom s 120 := ⟨show 120 ≤ STACK_MEM_HI.toNat by decide, Nat.le_refl _⟩
   obtain ⟨hAdm, hRecSz0, hStPre, hFrPre⟩ := wdPreWrites_facts hR120 hPre
   obtain ⟨b, hNdB, ep0, ep1, ep2, ep3, ep4, ep5, ep6, ep7, ep8, ep9, epP⟩ := linked_deposit_bundle bounds hAdm
+  dsimp only [TxSlotBundle.slotPtr, TxSlotBundle.progIdPtr, TxSlotBundle.specs]
+    at ep0 ep1 ep2 ep3 ep4 ep5 ep6 ep7 ep8 ep9 epP
   have hLen10 : 10 ≤ metas.length := b.hLen
   have hSL : 10 ≤ (txAccSpecs c metas sg).length := (txAccSpecs_length c metas sg).symm ▸ hLen10
   have hNd : ∀ j : Fin 10, ((txAccSpecs c metas sg)[j.val]'(txAccSpecs_length c metas sg ▸
@@ -77,37 +80,26 @@ theorem ins_withdraw_linked_core_refines {coreId modId : Pubkey} {c : Chain} {me
     dsimp only at hbk
     rw [ep1] at hRecSz0
     exact Nat.le_of_eq (congrArg UInt64.toNat (hbk.2.2.1.symm.trans hRecSz0)).symm
-  obtain ⟨hPoolSp0, hRecSp0, _, _, hSep0, _, _, _, hTotSp0, _⟩ :=
-    ten_slot_dep_spans (coreId := coreId) (modId := modId) (hCpi := hCpi) bounds hLen10 hNd hSz0 hSz1
-  have hPoolSp : SpanValid a.pool.dataPtr InsPoolOff.size := ep0 ▸ hPoolSp0
-  have hRecSp : SpanValid a.receipt.dataPtr InsRecOff.size := ep1 ▸ hRecSp0
-  have hSz4 : MktOff.size.toNat ≤ ((txAccSpecs c metas sg)[4]'(by omega)).dataLen.toNat := by
-    have hbk := hb 4 (by decide)
-    dsimp only at hbk
-    have hLt : (c.acctOrEmpty (metas[4]'(by omega)).key).data.size < 2 ^ 64 := by
-      have hI4 := (serializeTx_slot_info c metas sg ix modId bounds (by omega) (hNd ⟨4, by decide⟩)).2.1
-      dsimp only at hI4 ⊢
-      omega
-    have hE := congrArg UInt64.toNat (hbk.2.2.1.symm.trans (hHdr ⟨4, by decide⟩).2.2.1)
-    rw [UInt64.toNat_ofNat', Nat.mod_eq_of_lt hLt] at hE
-    rw [hE]
-    exact (hKey 4) ▸ hMktSz
-  obtain ⟨hMktOwnSp0, hCoreKSp0, hCashSp0⟩ :=
-    ten_slot_wd_mkt_spans (coreId := coreId) (modId := modId) (hCpi := hCpi)
-      (kind := if isBuf then 1 else 0) bounds hLen10 hNd hSz4
-  obtain ⟨_, hRecOwnEq, _⟩ :=
-    wdPreWrites_math_facts hR120 hPre (ep4 ▸ hMktOwnSp0) (ep9 ▸ hCoreKSp0) (ep4 ▸ hCashSp0)
+  have hC : ABI.accDataOffset.toNat = 88 ∧ InsPoolOff.size.toNat = 168 ∧
+      InsRecOff.size.toNat = 136 := by decide
+  have hPoolSp : SpanValid a.pool.dataPtr InsPoolOff.size := ep0 ▸
+    slot_subspan_valid (k := 0) bounds (by omega) (hNd 0) (off := ABI.accDataOffset) (w0 := InsPoolOff.size) (by omega)
+  have hRecSp : SpanValid a.receipt.dataPtr InsRecOff.size := ep1 ▸
+    slot_subspan_valid (k := 1) bounds (by omega) (hNd 1) (off := ABI.accDataOffset) (w0 := InsRecOff.size) (by omega)
+  have hRecOwnEq := (wdPreWrites_spec hR120 hPre).2.2.2.2.2.1
+  have hProgEq : readPubkey s (afterAccsPtr ACC_MEM_LO (txAccSpecs c metas sg) + 8 + UInt64.ofNat ix.size) = modId :=
+    serializeTx_progId_eq c metas sg ix modId bounds
   have hOwn0 : (c.acctOrEmpty (metas[0]'(by omega)).key).owner = modId := by
     have h := hAdm.poolOwner
     rw [ep0, epP] at h
-    exact (hHdr ⟨0, by decide⟩).2.1.symm.trans (h.trans (linked_progId_eq bounds))
+    exact (hHdr ⟨0, by decide⟩).2.1.symm.trans (h.trans hProgEq)
   have hOwn1 : (c.acctOrEmpty (metas[1]'(by omega)).key).owner = modId := by
     rw [ep1, epP] at hRecOwnEq
-    exact (hHdr ⟨1, by decide⟩).2.1.symm.trans (hRecOwnEq.trans (linked_progId_eq bounds))
+    exact (hHdr ⟨1, by decide⟩).2.1.symm.trans (hRecOwnEq.trans hProgEq)
   have hW0 : metaIsWritable metas (metas[0]'(by omega)).key = true :=
-    (hHdr 0).2.2.2.2 (show s.readU8 (b.slotPtr 0 + accIsWritableOffset) ≠ 0 from ep0 ▸ hAdm.poolWritable)
+    (hHdr 0).2.2.2.2 (ep0 ▸ hAdm.poolWritable)
   have hW1 : metaIsWritable metas (metas[1]'(by omega)).key = true :=
-    (hHdr 1).2.2.2.2 (show s.readU8 (b.slotPtr 1 + accIsWritableOffset) ≠ 0 from ep1 ▸ hAdm.receiptWritable)
+    (hHdr 1).2.2.2.2 (ep1 ▸ hAdm.receiptWritable)
   obtain ⟨hWrSp, hWrFr⟩ := wdBurnWrites_frame hPoolSp hRecSp hWr
   have hPreM : MemStackOr s pre (fun _ => False) := fun x hx =>
     hFrPre.mem x fun hOr => hx (hOr.imp (fun hLt => Nat.lt_of_lt_of_le hLt (Nat.le_refl _)) id)
@@ -151,7 +143,9 @@ theorem ins_withdraw_linked_core_refines {coreId modId : Pubkey} {c : Chain} {me
     obtain ⟨u, buf, call, hBufHi, hWire, hUCpi, hULk, hUAlloc, hOpU, hAmtU, hSys⟩ :=
       cpiWithdrawInsurance_extract_spec hv hSL (fun k => hNd k) hCpiRoom hCpiNz hTblA hCpiRun
     rw [ep9] at hWire
-    rw [poolWithdrawOp_kind isBuf] at hOpU
+    have hOpK := poolOp_kind true isBuf
+    simp only [↓reduceIte] at hOpK
+    rw [hOpK] at hOpU
     obtain ⟨w', hR', hStep, _⟩ :=
       linked_pool_cpi7_refines true isBuf bounds hLen10 hNd hW0 hW1 (j2 := ⟨0, by decide⟩) (by decide)
         ((hKey 9).symm.trans hCore9) hFrCpi hCpiRoom.2 hBufHi hWire (hUCpi.trans hMeta.1)

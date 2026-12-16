@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedAuthenticModuleCpiWithdraw
+import Percolator.Verify.AbstractAuthenticModuleCpiWithdraw
 
 /-!
 Extracts the exact `CpiInvokeSpec`, opcode/amount bytes, `CfgKept` (`linkedCalleeProgs`),
@@ -9,7 +9,7 @@ namespace Percolator.Verify.AbstractAuthenticLinkedStage
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.CpiStaging
 open Percolator Percolator.InsuranceModule Percolator.Verify.TypedAuthenticCorePoolFrame
-open Percolator.Verify.TypedAuthenticModuleCpiCalls Percolator.Verify.TypedAuthenticModuleCpiWithdraw
+open Percolator.Verify.AbstractAuthenticModuleCpiCalls Percolator.Verify.AbstractAuthenticModuleCpiWithdraw
 open WireAuto.CpiBufAuto (inAccMem)
 
 theorem bytesReady_op_amt {u : SvmState} {p amt : Ptr} {op : UInt8}

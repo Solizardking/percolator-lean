@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedAuthenticPoolWitnessCoreRun
-import Percolator.Verify.TypedAuthenticModuleDepositStage
+import Percolator.Verify.AbstractAuthenticModuleDepositStage
 
 /-!
 Outer `InsuranceModule.dispatch` setup and pre-CPI symbolic forward execution for the concrete
@@ -13,7 +13,7 @@ namespace Percolator.Verify.TypedAuthenticPoolWitnessMod
 open LeanSVM LeanSVM.Verify LeanSVM.ABI LeanSVM.Input LeanSVM.Verify.AgaveAuto
 open Percolator Percolator.Core Percolator.InsuranceModule AccountView
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedInsuranceSpecs
-open Percolator.Verify.TypedAuthenticCoreReplayPrims Percolator.Verify.TypedAuthenticModuleDepositStage
+open Percolator.Verify.TypedAuthenticCoreReplayPrims Percolator.Verify.AbstractAuthenticModuleDepositStage
 open Percolator.Verify.TypedAuthenticPoolWitnessSetup Percolator.Verify.TypedAuthenticPoolWitnessCore
 open Percolator.Verify.TypedAuthenticPoolWitnessCoreRun
 open ConstructiveAuto TxForward SymExec FrameAuto

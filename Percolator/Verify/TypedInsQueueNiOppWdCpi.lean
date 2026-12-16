@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedInsQueueNiOppDepCpi
-import Percolator.Verify.TypedAuthenticModuleCpiWithdraw
+import Percolator.Verify.AbstractAuthenticModuleCpiWithdraw
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -12,8 +12,8 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.CpiInvokeAut
 open LeanSVM.Verify.CpiStaging Percolator Percolator.InsuranceModule
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedInsuranceSpecs
 open Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.TypedAuthenticCorePoolCpi
-open Percolator.Verify.TypedAuthenticModuleCpiStage Percolator.Verify.TypedAuthenticModuleCpiCalls
-open Percolator.Verify.TypedAuthenticModuleCpiWithdraw Percolator.Verify.TypedCorePoolHistoryProjection
+open Percolator.Verify.AbstractAuthenticModuleCpiStage Percolator.Verify.AbstractAuthenticModuleCpiCalls
+open Percolator.Verify.AbstractAuthenticModuleCpiWithdraw Percolator.Verify.TypedCorePoolHistoryProjection
 open Percolator.Verify.TypedInsQueueNiOppDepCpi
 
 private theorem writeU8_outside (st : SvmState) (p : UInt64) (v : UInt8) (x : Ptr) (hNe : x ≠ p) :

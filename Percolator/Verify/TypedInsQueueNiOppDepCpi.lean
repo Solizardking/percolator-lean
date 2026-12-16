@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedInsQueueNiCoreOpp
-import Percolator.Verify.TypedAuthenticModuleCpiCalls
+import Percolator.Verify.AbstractAuthenticModuleCpiCalls
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -12,7 +12,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.CpiInvokeAut
 open LeanSVM.Verify.CpiStaging Percolator Percolator.InsuranceModule
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedInsuranceSpecs
 open Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.TypedAuthenticCorePoolCpi
-open Percolator.Verify.TypedAuthenticModuleCpiStage Percolator.Verify.TypedAuthenticModuleCpiCalls
+open Percolator.Verify.AbstractAuthenticModuleCpiStage Percolator.Verify.AbstractAuthenticModuleCpiCalls
 open Percolator.Verify.TypedCorePoolHistoryProjection Percolator.Verify.TypedInsQueueNiCoreOpp
 
 private theorem isProgInv_of_memReadPubkey {pid : Pubkey} {mem : UInt64 → UInt8}

@@ -1,7 +1,8 @@
 import Percolator.Verify.AbstractInsDelayedExitStepBCore
 import Percolator.Verify.TypedInsDelayedExitStepsA
 import Percolator.Verify.TypedInsDelayedExitDirectCpi
-import Percolator.Verify.TypedAuthenticModuleWithdrawStage
+import Percolator.Verify.AbstractAuthenticModuleCpiWithdraw
+import Percolator.Verify.AbstractAuthenticModuleWithdrawFrame
 import LeanSVM.Verify.Hygiene
 /-! # Concrete LP B Op 2 (`Withdraw(100)`) Linked CPI Execution & Commit (Issue #148) -/
 set_option autoImplicit false
@@ -9,7 +10,7 @@ namespace Percolator.Verify.AbstractInsDelayedExitStepB
 open LeanSVM LeanSVM.Verify LeanSVM.ABI LeanSVM.Verify.WitnessAuto LeanSVM.Verify.ConstructiveAuto
 open LeanSVM.Verify.MathSpecs Percolator Percolator.Core Percolator.InsuranceModule AccountView
 open TypedInsDelayedExitFixture TypedInsDelayedExitBridge TypedInsDelayedExitStepsA TypedInsDelayedExitDirectCpi
-open TypedAuthenticModuleWithdrawStage TypedAuthenticModuleWithdrawFrame TypedAuthenticModuleCpiWithdraw
+open AbstractAuthenticModuleWithdrawStage AbstractAuthenticModuleWithdrawFrame AbstractAuthenticModuleCpiWithdraw
 open TypedModuleMathAndIns TypedChainComposition AbstractCpiWitnessKit AbstractInsDelayedExitStepBCore
 private def bRecBP (sh pend unlock reqSl xCap minSh : UInt64) : List BufPiece := [.u32 MAGIC_INS_RECPT, .u32 0,
   .word sh, .pub fInsPool, .pub fOwnerB, .word 0, .word pend, .word unlock, .word 0, .word reqSl, .word xCap,

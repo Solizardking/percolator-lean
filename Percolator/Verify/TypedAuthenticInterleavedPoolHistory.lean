@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedAgavePoolHistoryProjection
-import Percolator.Verify.TypedAuthenticModuleExec
+import Percolator.Verify.AbstractAuthenticModuleExec
 
 /-!
 Top-level Issue #133 unification (closing Astra 6.3 P1 findings #1, #2, #3):
@@ -20,7 +20,7 @@ open Percolator.Verify.TypedModuleMathAndIns Percolator.Verify.TypedBufferNavAnd
 open Percolator.Verify.TypedBufferExitLiveness Percolator.Verify.TypedCoreLiveOpsDischarge
 open Percolator.Verify.TypedCorePoolNavComplete Percolator.Verify.TypedCorePoolHistoryProjection
 open Percolator.Verify.TypedAgavePoolTrace Percolator.Verify.TypedAgavePoolHistoryProjection
-open Percolator.Verify.TypedAuthenticCoreReplayPrims Percolator.Verify.TypedAuthenticModuleExec
+open Percolator.Verify.TypedAuthenticCoreReplayPrims Percolator.Verify.AbstractAuthenticModuleExec
 
 /-- One concrete step in an interleaved Agave/Core + compiled `InsuranceModule.dispatch` trace.
     Carries ONLY genuine transaction inputs, dispatch execution, and retained-share boundary:

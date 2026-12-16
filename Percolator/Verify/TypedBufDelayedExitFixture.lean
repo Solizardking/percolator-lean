@@ -20,7 +20,7 @@ open LeanSVM LeanSVM.Verify Percolator InsuranceModule
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedInsuranceSpecs
 open Percolator.Verify.TypedCorePoolNavComplete Percolator.Verify.TypedCorePoolHistoryProjection
 open Percolator.Verify.TypedWithdrawQueueNiAgave Percolator.Verify.TypedQueueNiMath
-open Percolator.Verify.TypedInsQueueNiTrace Percolator.Verify.TypedAuthenticModuleExec
+open Percolator.Verify.TypedInsQueueNiTrace Percolator.Verify.AbstractAuthenticModuleExec
 open Percolator.Verify.TypedAgavePoolTrace
 open Percolator.Verify.TypedInsDelayedExitFixture Percolator.Verify.TypedInsDelayedExitStepsA
 
