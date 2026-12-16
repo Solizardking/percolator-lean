@@ -52,35 +52,49 @@ theorem linked_ix_readU64_at1 {coreId modId : Pubkey} {c : Chain} {metas : List 
       rfl
     exact hPtr ▸ ChainLiveness.serializeTx_ix_readU8 c metas sg ix modId bounds (1 + j) (by omega)
 
-theorem pool_slot0_bound_and_frame {s1 : Snapshot t} {isBuf : Bool} {metas : List TxAccMeta} {sg : List Pubkey}
-    {ix : ByteArray} {hCpi : VerifyCpiHandler} {cpiStart : SvmState} {newTot : UInt64} {c' : Chain}
-    {kind : UInt8} {m1 m2 : ChainAcct} {oldSh : Nat}
-    (ctx : LinkedPoolFrame s1 isBuf metas sg ix hCpi cpiStart newTot)
-    (hEq0 : c'.accts (if isBuf then t.bufPool else t.insPool) =
-      (commitTx s1.chain metas sg cpiStart).accts (if isBuf then t.bufPool else t.insPool))
-    (hPb : PoolBound t s1.chain (if isBuf then t.bufPool else t.insPool) kind m1 oldSh)
+theorem pool_slot0_bound_and_frame {c c' : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray}
+    {hCpi : VerifyCpiHandler} {cpiStart : SvmState} {poolKey : Pubkey} {kind : UInt8}
+    {m1 m2 : ChainAcct} {oldSh : Nat} {newSh : UInt64}
+    (bounds : AgaveTxBounds c metas sg ix) (hLen : 10 ≤ metas.length)
+    (hNd : ∀ j : Fin 10,
+      ((txAccSpecs c metas sg)[j.val]'(txAccSpecs_length c metas sg ▸ by omega)).isDup = false)
+    (hW0 : metaIsWritable metas (metas[0]'(by omega)).key = true)
+    (hW1 : metaIsWritable metas (metas[1]'(by omega)).key = true)
+    (hK0 : (metas[0]'(by omega)).key = poolKey)
+    (hFr : MemStackOr (serializeLinkedCoreTx w.progId c metas sg ix t.moduleId hCpi) cpiStart (fun x =>
+      let specs := txAccSpecs c metas sg
+      inSpan (AccountView.dataPtr (accPtr ACC_MEM_LO specs 0))
+        (specs[0]'(txAccSpecs_length c metas sg ▸ by omega)).dataLen x ∨
+      inSpan (AccountView.dataPtr (accPtr ACC_MEM_LO specs 1))
+        (specs[1]'(txAccSpecs_length c metas sg ▸ by omega)).dataLen x))
+    (hPoolOnly : ∀ x,
+      inSpan (AccountView.dataPtr (accPtr ACC_MEM_LO (txAccSpecs c metas sg) 0)) InsPoolOff.size x →
+      ¬ inSpan (AccountView.dataPtr (accPtr ACC_MEM_LO (txAccSpecs c metas sg) 0) +
+        InsPoolOff.totalShares) 8 x →
+      cpiStart.mem x = (serializeLinkedCoreTx w.progId c metas sg ix t.moduleId hCpi).mem x)
+    (hTotSh : cpiStart.readU64
+      (AccountView.dataPtr (accPtr ACC_MEM_LO (txAccSpecs c metas sg) 0) + InsPoolOff.totalShares) = newSh)
+    (hEq0 : c'.accts poolKey = (commitTx c metas sg cpiStart).accts poolKey)
+    (hPb : PoolBound t c poolKey kind m1 oldSh)
     (hMktId : byteArrayReadU64 m2.data MktOff.marketId.toNat = byteArrayReadU64 m1.data MktOff.marketId.toNat) :
-    PoolBound t c' (if isBuf then t.bufPool else t.insPool) kind m2 newTot.toNat ∧
-    (∀ p1 p2, s1.chain.accts (if isBuf then t.bufPool else t.insPool) = some p1 →
-      c'.accts (if isBuf then t.bufPool else t.insPool) = some p2 → p2.data.size = p1.data.size ∧
-        ∀ d < 168, d < 16 ∨ 24 ≤ d → byteArrayRead p2.data d = byteArrayRead p1.data d) := by
-  have hLen := ctx.hLen10
+    PoolBound t c' poolKey kind m2 newSh.toNat ∧
+    (∀ p1 p2, c.accts poolKey = some p1 → c'.accts poolKey = some p2 → p2.data.size = p1.data.size ∧
+      ∀ d < 168, d < 16 ∨ 24 ≤ d → byteArrayRead p2.data d = byteArrayRead p1.data d) := by
   obtain ⟨p, hp, hPOwn, hPSz, hPMag, hPKind, hPMkt, hPMId, _⟩ := hPb
-  let p0Ptr := accPtr ACC_MEM_LO (txAccSpecs s1.chain metas sg) 0
-  have hCom0 := commitTx_writable_at_slot s1.chain metas sg cpiStart (ctx.hK0 ▸ ctx.hW0) (by omega) ctx.hK0 (ctx.hNd 0)
+  let p0Ptr := accPtr ACC_MEM_LO (txAccSpecs c metas sg) 0
+  have hCom0 := commitTx_writable_at_slot c metas sg cpiStart (hK0 ▸ hW0) (by omega) hK0 (hNd 0)
   rw [hCom0] at hEq0
-  have hAg := AbstractAuthenticLinkedMarshal.cMid_slot_agree ctx.bounds hLen ctx.hNd ctx.hW0 ctx.hW1 ctx.hFr 0
-  have hI0 := serializeTx_slot_info s1.chain metas sg ix t.moduleId ctx.bounds (by omega) (ctx.hNd 0)
+  have hAg := AbstractAuthenticLinkedMarshal.cMid_slot_agree bounds hLen hNd hW0 hW1 hFr 0
+  have hI0 := serializeTx_slot_info c metas sg ix t.moduleId bounds (by omega) (hNd 0)
   dsimp only [Fin.val_zero] at hAg hI0
-  have hOr0 : s1.chain.acctOrEmpty (metas[0]'(by omega)).key = p := ctx.hK0 ▸ acctOrEmpty_eq_of_lookup hp
+  have hOr0 : c.acctOrEmpty (metas[0]'(by omega)).key = p := hK0 ▸ acctOrEmpty_eq_of_lookup hp
   have hLt0 : p0Ptr.toNat + 88 + p.data.size + ABI.maxPermittedDataIncrease.toNat < 2 ^ 64 := hOr0 ▸ hI0.2.1
-  let p' := readChainAcctFromSlot cpiStart (if isBuf then t.bufPool else t.insPool) p0Ptr
-    (s1.chain.acctOrEmpty (if isBuf then t.bufPool else t.insPool)).executable
-  have hL : (commitTx s1.chain metas sg cpiStart).accts (metas[0]'(by omega)).key = some p' := ctx.hK0 ▸ hCom0
-  have hv := serializeLinkedCoreTx_valid_input_of_bounds w.progId s1.chain metas sg ix t.moduleId hCpi ctx.bounds
-  have h30 := (nonDup_slot_bounds hv (txAccSpecs_length s1.chain metas sg ▸ by omega) (ctx.hNd 0)).2.2.1
+  let p' := readChainAcctFromSlot cpiStart poolKey p0Ptr (c.acctOrEmpty poolKey).executable
+  have hL : (commitTx c metas sg cpiStart).accts (metas[0]'(by omega)).key = some p' := hK0 ▸ hCom0
+  have hv := serializeLinkedCoreTx_valid_input_of_bounds w.progId c metas sg ix t.moduleId hCpi bounds
+  have h30 := (nonDup_slot_bounds hv (txAccSpecs_length c metas sg ▸ by omega) (hNd 0)).2.2.1
   dsimp only [Fin.val_zero] at h30
-  have hSpecLen : ((txAccSpecs s1.chain metas sg)[0]'(txAccSpecs_length s1.chain metas sg ▸ by omega)).dataLen.toNat =
+  have hSpecLen : ((txAccSpecs c metas sg)[0]'(txAccSpecs_length c metas sg ▸ by omega)).dataLen.toNat =
       p.data.size := by rw [h30.symm.trans (hOr0 ▸ hI0.2.2.2.2.2.2.1), UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by omega)]
   have hSz' : p'.data.size = p.data.size := (acctOrEmpty_eq_of_lookup hL ▸ hAg.2.2.2.1).trans hSpecLen
   have hC : ABI.accDataOffset.toNat = 88 ∧ InsPoolOff.size.toNat = 168 ∧
@@ -95,13 +109,13 @@ theorem pool_slot0_bound_and_frame {s1 : Snapshot t} {isBuf : Bool} {metas : Lis
     have hNW := u64_add_ofNat_toNat_noWrap (a := AccountView.dataPtr p0Ptr) (k := d) (by omega)
     have h16 := u64_add_toNat_noWrap (a := AccountView.dataPtr p0Ptr) (b := InsPoolOff.totalShares) (by omega)
     dsimp only [p0Ptr] at hD0 hNW h16 ⊢
-    exact (hRdAt d hdP).trans ((ctx.hPoolOnly
-      (AccountView.dataPtr (accPtr ACC_MEM_LO (txAccSpecs s1.chain metas sg) 0) + UInt64.ofNat d)
+    exact (hRdAt d hdP).trans ((hPoolOnly
+      (AccountView.dataPtr (accPtr ACC_MEM_LO (txAccSpecs c metas sg) 0) + UInt64.ofNat d)
       ⟨by omega, by omega⟩ (by
         unfold inSpan
         omega)).trans (hOr0 ▸ hI0.2.2.2.2.2.2.2.2.2 d (hOr0.symm ▸ hdP)))
-  have hTotEq : byteArrayReadU64 p'.data 16 = newTot := by
-    rw [← ctx.hTotCpi0]
+  have hTotEq : byteArrayReadU64 p'.data 16 = newSh := by
+    rw [← hTotSh]
     refine (readU64_eq_byteArrayReadU64 (ba := p'.data) (off := 16) fun j hj => ?_).symm
     have hPtr : AccountView.dataPtr p0Ptr + UInt64.ofNat (16 + j) =
         AccountView.dataPtr p0Ptr + InsPoolOff.totalShares + UInt64.ofNat j := by
@@ -110,7 +124,7 @@ theorem pool_slot0_bound_and_frame {s1 : Snapshot t} {isBuf : Bool} {metas : Lis
   have hEqW (off : Nat) (hLo : 24 ≤ off) (hHi : off + 8 ≤ 168) :
       byteArrayReadU64 p'.data off = byteArrayReadU64 p.data off :=
     LeanSVM.Verify.byteArrayReadU64_eq_of_bytes fun j hj => hByte (off + j) (by omega) (Or.inr (by omega))
-  refine ⟨⟨p', hEq0, (hOr0 ▸ cMid_slot_owner_preserved ctx.bounds hLen ctx.hNd ctx.hW0 ctx.hW1 ctx.hFr 0
+  refine ⟨⟨p', hEq0, (hOr0 ▸ cMid_slot_owner_preserved bounds hLen hNd hW0 hW1 hFr 0
       (Or.inl rfl) p' hL).trans hPOwn, hSz' ▸ hPSz, ?_, (hByte 5 (by decide) (Or.inl (by decide))).trans hPKind,
       ?_, (hMktId ▸ (hEqW 160 (by decide) (by decide)).trans hPMId),
       by rw [show InsPoolOff.totalShares.toNat = 16 from rfl, hTotEq]⟩, fun p1 p2 hp1 hp2 => ?_⟩
@@ -135,26 +149,30 @@ theorem unaffected_pool_bound {c c' : Chain} {otherKey : Pubkey} {otherKind : UI
   let ⟨p', hp', hOwn', hDat'⟩ := hPres p hp
   ⟨p', hp', hOwn'.trans hOwn, hDat' ▸ hSz, hDat' ▸ hMag, hDat' ▸ hK,
     hDat' ▸ hMk, (hDat' ▸ hMid).trans hMktId.symm, hDat' ▸ hSh⟩
-theorem other_pool_preserved_of_cpi {s1 : Snapshot t} {isBuf : Bool} {metas : List TxAccMeta} {sg : List Pubkey}
-    {ix : ByteArray} {hCpi : VerifyCpiHandler} {cpiStart : SvmState} {newTot : UInt64} {c' : Chain}
-    {otherKey : Pubkey} {otherKind : UInt8} {m1 m2 : ChainAcct} {sh : Nat}
-    (ctx : LinkedPoolFrame s1 isBuf metas sg ix hCpi cpiStart newTot) (hInv : w.Inv s1.chain) (env : ModuleEnv w t)
-    (hRecSz : (s1.chain.acctOrEmpty (metas[1]'(Nat.lt_of_lt_of_le (by decide) ctx.hLen10)).key).data.size =
-      InsRecOff.size.toNat)
-    (hK3 : (metas[3]'(Nat.lt_of_lt_of_le (by decide) ctx.hLen10)).key = w.dexKey)
-    (hK4 : (metas[4]'(Nat.lt_of_lt_of_le (by decide) ctx.hLen10)).key = t.key)
-    (hOwn5 : (s1.chain.acctOrEmpty (metas[5]'(Nat.lt_of_lt_of_le (by decide) ctx.hLen10)).key).owner = splTokenProgId)
-    (hK7 : (metas[7]'(Nat.lt_of_lt_of_le (by decide) ctx.hLen10)).key = w.vaultKey)
-    (hOth : ∀ key, key ≠ (metas[3]'(Nat.lt_of_lt_of_le (by decide) ctx.hLen10)).key →
-      key ≠ (metas[4]'(Nat.lt_of_lt_of_le (by decide) ctx.hLen10)).key →
-      key ≠ (metas[5]'(Nat.lt_of_lt_of_le (by decide) ctx.hLen10)).key →
-      key ≠ (metas[7]'(Nat.lt_of_lt_of_le (by decide) ctx.hLen10)).key →
-      c'.accts key = (commitTx s1.chain metas sg cpiStart).accts key)
-    (hPb : PoolBound t s1.chain otherKey otherKind m1 sh) (hNe0 : otherKey ≠ if isBuf then t.bufPool else t.insPool)
-    (hMktPre : s1.chain.accts t.key = some m1) (hLive1 : isLiveMktAcct w.progId m1)
+theorem other_pool_preserved_of_cpi {c c' : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray}
+    {hCpi : VerifyCpiHandler} {cpiStart : SvmState} {poolKey otherKey : Pubkey} {otherKind : UInt8}
+    {m1 m2 : ChainAcct} {sh : Nat}
+    (bounds : AgaveTxBounds c metas sg ix) (hLen : 10 ≤ metas.length)
+    (hNd : ∀ j : Fin 10,
+      ((txAccSpecs c metas sg)[j.val]'(txAccSpecs_length c metas sg ▸ by omega)).isDup = false)
+    (hFr : MemStackOr (serializeLinkedCoreTx w.progId c metas sg ix t.moduleId hCpi) cpiStart (fun x =>
+      let specs := txAccSpecs c metas sg
+      inSpan (AccountView.dataPtr (accPtr ACC_MEM_LO specs 0))
+        (specs[0]'(txAccSpecs_length c metas sg ▸ by omega)).dataLen x ∨
+      inSpan (AccountView.dataPtr (accPtr ACC_MEM_LO specs 1))
+        (specs[1]'(txAccSpecs_length c metas sg ▸ by omega)).dataLen x))
+    (hInv : w.Inv c) (env : ModuleEnv w t) (hK0 : (metas[0]'(by omega)).key = poolKey)
+    (hRecSz : (c.acctOrEmpty (metas[1]'(by omega)).key).data.size = InsRecOff.size.toNat)
+    (hK3 : (metas[3]'(by omega)).key = w.dexKey) (hK4 : (metas[4]'(by omega)).key = t.key)
+    (hOwn5 : (c.acctOrEmpty (metas[5]'(by omega)).key).owner = splTokenProgId)
+    (hK7 : (metas[7]'(by omega)).key = w.vaultKey)
+    (hOth : ∀ key, key ≠ (metas[3]'(by omega)).key → key ≠ (metas[4]'(by omega)).key →
+      key ≠ (metas[5]'(by omega)).key → key ≠ (metas[7]'(by omega)).key →
+      c'.accts key = (commitTx c metas sg cpiStart).accts key)
+    (hPb : PoolBound t c otherKey otherKind m1 sh) (hNe0 : otherKey ≠ poolKey)
+    (hMktPre : c.accts t.key = some m1) (hLive1 : isLiveMktAcct w.progId m1)
     (hMktId : byteArrayReadU64 m2.data MktOff.marketId.toNat = byteArrayReadU64 m1.data MktOff.marketId.toNat) :
     PoolBound t c' otherKey otherKind m2 sh := by
-  have hLen := ctx.hLen10
   obtain ⟨_, _, hdA, hIsDex, _, _, hvA, hIsV, _, _, _, _, _, _⟩ := hInv
   have ⟨pOth, hpOth, hOwnOth, _, _, _, _, _, _⟩ := hPb
   have hNeK1 : otherKey ≠ (metas[1]'(by omega)).key := fun hEq => by
@@ -162,8 +180,8 @@ theorem other_pool_preserved_of_cpi {s1 : Snapshot t} {isBuf : Bool} {metas : Li
     have hC : InsPoolOff.size.toNat = 168 ∧ InsRecOff.size.toNat = 136 := by decide
     omega
   refine unaffected_pool_bound hPb (fun p hp => ?_) hMktId
-  obtain ⟨p', hp', hO', hD', _⟩ := (cMid_accts_other ctx.bounds hLen ctx.hNd ctx.hFr (ctx.hK0.symm ▸ hNe0) hNeK1).1 p hp
-  have hNeMkt {k : Pubkey} {a : ChainAcct} (hK : s1.chain.accts k = some a) (hOwn : a.owner ≠ t.moduleId) (j : Nat)
+  obtain ⟨p', hp', hO', hD', _⟩ := (cMid_accts_other bounds hLen hNd hFr (hK0.symm ▸ hNe0) hNeK1).1 p hp
+  have hNeMkt {k : Pubkey} {a : ChainAcct} (hK : c.accts k = some a) (hOwn : a.owner ≠ t.moduleId) (j : Nat)
       (hj : j < metas.length) (hMj : (metas[j]'hj).key = k) : otherKey ≠ (metas[j]'hj).key :=
     fun h => hOwn ((congrArg ChainAcct.owner (Option.some.inj (hpOth.symm.trans ((hMj ▸ h) ▸ hK)))).symm.trans hOwnOth)
   exact ⟨p', (hOth otherKey (hNeMkt hdA (fun h => env.modNeCore (h.symm.trans hIsDex.1)) 3 (by omega) hK3)

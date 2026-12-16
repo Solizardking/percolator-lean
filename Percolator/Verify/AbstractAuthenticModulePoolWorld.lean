@@ -44,7 +44,8 @@ theorem authentic_pool_commit_refine {cpiStart : SvmState} {c' : Chain} {mPost :
   have hPb0 : PoolBound t s1.chain (if isBuf then t.bufPool else t.insPool) (if isBuf then 1 else 0)
       s1.nav.market (if isBuf then s1.nav.buffer.totalShares else s1.nav.insuranceShares) :=
     match isBuf with | false => s1.bound.insurancePool | true => s1.bound.bufferPool
-  obtain ⟨hPb0', hFr0'⟩ := pool_slot0_bound_and_frame ctx hEq0 hPb0 hMktIdEq
+  obtain ⟨hPb0', hFr0'⟩ := pool_slot0_bound_and_frame ctx.bounds ctx.hLen10 ctx.hNd ctx.hW0 ctx.hW1
+    ctx.hK0 ctx.hFr ctx.hPoolOnly ctx.hTotCpi0 hEq0 hPb0 hMktIdEq
   refine abstractPoolStep_preserves_nav isWithdraw isBuf s1 hGood hDex hMktPost hStep
     (match isBuf with | false => hPb0' | true => hOtherPb)
     (match isBuf with | false => hOtherPb | true => hPb0') hBufDex (fun _ hB => by
@@ -112,8 +113,9 @@ theorem authentic_pool_cpi7_exec {cpiStart cpiEnd u : SvmState} {buf : Ptr} {cal
     cases isWithdraw
     all_goals cases isBuf
     all_goals exact congrArg Market.marketId hmPR
-  have hPbO' := other_pool_preserved_of_cpi ctx hInv env hRecSz hK3 hK4 hOwn5 hK7 hOth hPbO
-    (match isBuf with | false => t.distinct.symm | true => t.distinct) s1.bound.market s1.bound.live hMktIdEq
+  have hPbO' := other_pool_preserved_of_cpi ctx.bounds ctx.hLen10 ctx.hNd ctx.hFr hInv env ctx.hK0 hRecSz
+    hK3 hK4 hOwn5 hK7 hOth hPbO (match isBuf with | false => t.distinct.symm | true => t.distinct)
+    s1.bound.market s1.bound.live hMktIdEq
   refine ⟨hInv', hFrz', authentic_pool_commit_refine (minted := minted) isWithdraw isBuf s1 hGood hDex ctx
     (hOth _ (hNe0 3 (by decide)) (hNe0 4 (by decide)) (hNe0 5 (by decide)) (hNe0 7 (by decide))) hPbO' (hK4 ▸ hmPost)
     ⟨hmPO, hmPS, by
