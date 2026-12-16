@@ -10,10 +10,8 @@ invariant of the PercolatorVault #191 Sovereign Exit instantiation.
   (for example Op 8 reading `totalPendingShares`) are DERIVED from it, not assumed.
 - `ArmW` (Op 7), `CancelW` (Op 8), `DepW` (Op 2) and `UnwindW` (Core `TradeWithMatcher` reducing
   fill) each carry a genuine compiled `dispatch` success on such a view plus the commit relation.
-- The viewed accounts are the ones the handlers parse: `AmmTie` pins `vaultPfl` and `ammCtx` to the
-  Op 7 and Op 8 cursor chain, `DepW.pflCur` pins `vaultPfl` to the fifth Op 2 cursor, `DepW.amtIx`
-  pins `amt` to the instruction word the handler loads, and `UnwindW.unpack` pins `lpPfl` to the LP
-  account returned by `TradeWithMatcherPrefixAccs.unpack`.
+- The viewed accounts are the ones the handlers parse: `AmmTie` (Op 7 and Op 8 cursor chain),
+  `DepW.pflCur` and `DepW.amtIx` (Op 2), `UnwindW.unpack` (`TradeWithMatcherPrefixAccs.unpack`).
 - Op 7 and Op 8 commit by WRITING the AMM `exitRequestSlot` word of the unified `svm`
   (`setExitReq`). `armed` is read back from `svm`, and the frame is derived from `AmmSep`.
 - Dispatched and derived: Op 3 completely, the Op 8 `totalPendingShares = 0` guard, the Op 7
@@ -24,9 +22,9 @@ invariant of the PercolatorVault #191 Sovereign Exit instantiation.
   and `UnwindW` pin `post` to the compiled result but no proof here consumes them further.
 - `VaultConcInv` is the greatest invariant closed under the honest progress obligations: whenever
   the user is queued against open inventory with the open-leg gate closed, an Op 7 (if not armed)
-  or a reducing fill (if armed) is available. Both are ASSUMPTIONS packaged in the invariant. The
-  fill obligation is the "willing, live counterparty" assumption of `README.md`. The Op 7
-  obligation (the compiled trigger accepts and the matcher arms) is a separate assumption.
+  or a reducing fill (if armed) is available. Both are ASSUMPTIONS packaged in the invariant (the
+  "willing, live counterparty" of `README.md`, and that the compiled Op 7 trigger accepts). It is
+  also closed under clock ticks inside the cooldown window (`InCooldown`), again an assumption.
 - No concrete inhabitant of `ArmW`, `UnwindW`, `CancelW` or `DepW` is exhibited in this development.
 -/
 
@@ -226,11 +224,13 @@ theorem unwindW_reduces {c c' : VaultConcRaw} {t : CoreTradeTx} (h : UnwindW c t
   rw [← h1, h2] at h3
   exact h3
 
-/-- `I` only contains base-invariant states and is closed under the honest progress obligations. -/
+/-- `I` only contains base-invariant states and is closed under the honest progress obligations and
+    under clock ticks inside the cooldown window of a withdrawal queued against open inventory. -/
 def ExitReadyClosed (K : Nat) (I : VaultConcRaw → Prop) : Prop :=
   ∀ c, I c → VaultConcBase K c ∧
     (NeedsUnwind (absOfConc c) → (absOfConc c).armed = false → ∃ t c', ArmW c t c' ∧ I c') ∧
-    (NeedsUnwind (absOfConc c) → (absOfConc c).armed = true → ∃ t c', UnwindW c t c' ∧ I c')
+    (NeedsUnwind (absOfConc c) → (absOfConc c).armed = true → ∃ t c', UnwindW c t c' ∧ I c') ∧
+    (InCooldown (absOfConc c) → c.svm.slot.toNat + 1 < UInt64.size → I (advRaw c))
 
 /-- Greatest fixed point of `ExitReadyClosed`. No `flat` or `inact` restriction: `totalIm > 0` is allowed. -/
 inductive VaultConcInv (K : Nat) : VaultConcRaw → Prop where
@@ -257,24 +257,35 @@ theorem VaultConcInv.unwindReady {K : Nat} {c : VaultConcRaw} (h : VaultConcInv 
     ∃ t c', UnwindW c t c' ∧ VaultConcInv K c' :=
   match h with
   | .mk I hI hCl =>
-    let ⟨t, c', hW, hI'⟩ := (hCl c hI).2.2 hN hA
+    let ⟨t, c', hW, hI'⟩ := (hCl c hI).2.2.1 hN hA
     ⟨t, c', hW, .mk I hI' hCl⟩
 
-/-- A base-invariant state with no pending progress obligation is invariant on its own. -/
+theorem VaultConcInv.tick {K : Nat} {c : VaultConcRaw} (h : VaultConcInv K c)
+    (hC : InCooldown (absOfConc c)) (hCap : c.svm.slot.toNat + 1 < UInt64.size) : VaultConcInv K (advRaw c) :=
+  match h with
+  | .mk I hI hCl => .mk I ((hCl c hI).2.2.2 hC hCap) hCl
+
+/-- A base-invariant state with no progress obligation and outside the cooldown window is invariant. -/
 theorem inv_of_base {K : Nat} {c : VaultConcRaw} (hB : VaultConcBase K c)
-    (hN : ¬ NeedsUnwind (absOfConc c)) : VaultConcInv K c :=
+    (hN : ¬ NeedsUnwind (absOfConc c)) (hC : ¬ InCooldown (absOfConc c)) : VaultConcInv K c :=
   .mk (fun x => x = c) rfl fun x hx => by
     subst hx
-    exact ⟨hB, fun h => absurd h hN, fun h => absurd h hN⟩
+    exact ⟨hB, fun h => absurd h hN, fun h => absurd h hN, fun h => absurd h hC⟩
 
+/-- Clock ticks keep the invariant: by `inv_of_base` when exited or flat, and by the cooldown closure
+    of `ExitReadyClosed` when the user is queued against open inventory before maturity. -/
 theorem adv_preserves_inv {K : Nat} {c : VaultConcRaw} (hInv : VaultConcInv K c)
     (hCap : c.svm.slot.toNat + 1 < UInt64.size)
-    (hFlat : (absOfConc c).userPending = 0 ∨ (absOfConc c).totalIm = 0) : VaultConcInv K (advRaw c) :=
-  inv_of_base (adv_preserves_base hInv.base hCap hFlat) fun hN => by
-    obtain ⟨hP, hI, _⟩ := hN
-    rw [abs_advRaw hCap] at hP hI
-    dsimp only at hP hI
-    omega
+    (hFlat : (absOfConc c).userPending = 0 ∨ (absOfConc c).totalIm = 0 ∨
+      (absOfConc c).slot < (absOfConc c).unlockSlot) : VaultConcInv K (advRaw c) := by
+  by_cases hC : InCooldown (absOfConc c)
+  · exact hInv.tick hC hCap
+  · refine inv_of_base (adv_preserves_base hInv.base hCap hFlat) (fun hN => ?_) (fun hN => ?_)
+    all_goals
+      obtain ⟨hP, hI, _⟩ := hN
+      rw [abs_advRaw hCap] at hP hI
+      dsimp only at hP hI
+      exact hC ⟨hP, hI, by omega⟩
 
 end Percolator.Verify.AbstractVaultSovereignConcTx
 

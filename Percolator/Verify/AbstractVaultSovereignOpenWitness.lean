@@ -114,10 +114,10 @@ def vaultOpenConc : VaultConcState 5000 :=
     obtain ⟨hSl, hTs, hPs, hUs, hUp, hUn, hDc, hIm⟩ := openAbs_fields
     refine inv_of_base ⟨⟨by omega, hDc, by
       rw [hUn]
-      decide, fun _ => ⟨by omega, by omega, by omega, fun _ => by omega⟩⟩,
+      decide, fun _ => ⟨by omega, by omega, by omega⟩⟩,
       fun _ h0 => absurd h0 (by omega), vaultOpen_bound.1, vaultOpen_frame.1,
       fun _ => ⟨Or.inr vaultOpen_bound.2, vaultOpen_frame.2⟩⟩
-      fun hN => hN.2.2 vaultOpen_gate⟩
+      (fun hN => hN.2.2 vaultOpen_gate) fun hC => absurd hC.2.2 (by omega)⟩
 
 private theorem vaultOpen_ready :
     0 < (absOfConc vaultOpenConc.raw).totalIm ∧ 0 < (absOfConc vaultOpenConc.raw).userPending ∧

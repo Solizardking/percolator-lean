@@ -169,7 +169,7 @@ theorem wd_core {K : Nat} (u : Nat) {c : VaultConcRaw} (hBase : VaultConcBase K 
       (absOfConc { c with svm := v }).userPending = 0 ∧
       VaultAbsStep u (absOfConc c) (mkVaultAct u .withdrawPending) (absOfConc { c with svm := v }) ∧
       MemStackOr c.svm v (fun x => Wall c.wdAccs x ∨ CpiFoot c.svm (WViews c.wdAccs c.wdMkts) x) := by
-  obtain ⟨hP, hUs, hTot, _⟩ := hBase.1.2.2.2 hPos
+  obtain ⟨hP, hUs, hTot⟩ := hBase.1.2.2.2 hPos
   by_cases hIm : (absOfConc c).totalIm = 0
   · have hB := hBase.2.1 hPos hIm
     obtain ⟨v, hDisp, hSlot, hPost, hDepCap, hPayLe, hNavDec⟩ := vault_wd_flat_dispatch_slot
@@ -200,7 +200,9 @@ theorem wd_post_inv {K u : Nat} {c : VaultConcRaw} {v : SvmState} (hBase : Vault
     fun hP' => absurd hP' (by
       rw [hZero]
       exact Nat.lt_irrefl 0)⟩
-    fun hN => absurd hN.1 (by
+    (fun hN => absurd hN.1 (by
+      rw [hZero]
+      exact Nat.lt_irrefl 0)) fun hC => absurd hC.1 (by
       rw [hZero]
       exact Nat.lt_irrefl 0)
 

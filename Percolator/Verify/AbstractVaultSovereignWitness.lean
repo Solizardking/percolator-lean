@@ -117,10 +117,10 @@ def vaultInitConc : VaultConcState 2000 :=
     obtain ⟨hSl, hTs, hPs, hUs, hUp, hUn, hDc, _, hIm⟩ := absInit_fields
     refine inv_of_base ⟨⟨by omega, hDc, by
       rw [hUn]
-      decide, fun _ => ⟨by omega, by omega, by omega, fun h => absurd h (by omega)⟩⟩,
+      decide, fun _ => ⟨by omega, by omega, by omega⟩⟩,
       fun _ _ => s3Cap_concOp3Base, vaultInit_bound.1, vaultInit_frame.1,
       fun _ => ⟨vaultInit_bound.2, vaultInit_frame.2⟩⟩
-      fun hN => absurd hN.2.1 (by omega)⟩
+      (fun hN => absurd hN.2.1 (by omega)) fun hC => absurd hC.2.1 (by omega)⟩
 
 private theorem vaultInit_ready :
     0 < (absOfConc vaultInitConc.raw).userPending ∧

@@ -7,10 +7,11 @@ including matured starts with active AMM inventory (`totalIm > 0`).
 - `wd` is fully dispatched: the step is the compiled Op 3 on `svm` and nothing else is assumed.
 - `arm` (Op 7), `cancel` (Op 8), `dep` (Op 2) and `unwind` (Core `TradeWithMatcher`) carry the
   compiled `dispatch` witnesses of `AbstractVaultSovereignConcTx`.
-- `adv` only ticks the clock when the user has exited or the vault is flat (see the Model header).
-- Not covered: a pending withdrawal that is pre-maturity while `totalIm > 0`, clock ticks while queued
-  against inventory, and inventory-increasing fills. With the open-leg gate closed, progress rests on
-  the Op 7 and reducing-fill obligations carried (assumed, not derived) by `VaultConcInv`.
+- `adv` ticks the clock when the user has exited, when the vault is flat, and during the cooldown
+  window of a withdrawal queued against open inventory (`slot < unlockSlot`, see the Model header).
+- Not covered: clock ticks AFTER maturity while still queued against inventory, and
+  inventory-increasing fills. With the open-leg gate closed, progress rests on the Op 7 and
+  reducing-fill obligations carried (assumed, not derived) by `VaultConcInv`.
 -/
 
 namespace Percolator.Verify.AbstractVaultSovereignExit
@@ -25,7 +26,8 @@ open Percolator.Verify.AbstractVaultSovereignConcTx Percolator.Verify.AbstractVa
 inductive VaultConcStep (K u : Nat) :
     VaultConcState K → SealevelAction Nat Nat VaultIx → VaultConcState K → Prop where
   | adv {c : VaultConcState K} {actor : Nat} (hCap : c.raw.svm.slot.toNat + 1 < UInt64.size)
-      (hFlat : (absOfConc c.raw).userPending = 0 ∨ (absOfConc c.raw).totalIm = 0) :
+      (hFlat : (absOfConc c.raw).userPending = 0 ∨ (absOfConc c.raw).totalIm = 0 ∨
+        (absOfConc c.raw).slot < (absOfConc c.raw).unlockSlot) :
       VaultConcStep K u c (mkVaultAct actor .advanceSlot) ⟨advRaw c.raw, adv_preserves_inv c.inv hCap hFlat⟩
   | wd {c c' : VaultConcState K} :
       0 < (absOfConc c.raw).userPending → (absOfConc c.raw).unlockSlot ≤ (absOfConc c.raw).slot →
@@ -123,8 +125,8 @@ theorem vault_concrete_mustExit (K u : Nat) (c : VaultConcState K) :
 
 /-- Bounded sovereign exit on the unified concrete state, from every `VaultConcState` start, flat or
     with `totalIm > 0`: under `J`-justness the user's `pendingWithdrawShares` word in `svm` reaches `0`
-    within `exitBound`. Scope: `VaultConcState` only contains non-flat pending states that are already
-    matured, and its traces never tick the clock while the user is queued against inventory. -/
+    within `exitBound`. Scope: starts may be queued against inventory before maturity (the clock ticks
+    through the cooldown window), but traces never tick the clock after maturity while still queued. -/
 theorem vault_concrete_bounded_exit {K u J : Nat} (tr : Nat → VaultConcState K)
     (act : Nat → SealevelAction Nat Nat VaultIx)
     (hJust : VanGlabbeekJust (VaultConcLts K u) (fun a => a.actor = u) J tr act) :

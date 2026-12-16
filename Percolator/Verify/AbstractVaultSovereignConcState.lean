@@ -248,10 +248,11 @@ theorem abs_advRaw {c : VaultConcRaw} (hCap : c.svm.slot.toNat + 1 < UInt64.size
     rw [UInt64.toNat_add, show (1 : UInt64).toNat = 1 from rfl, Nat.mod_eq_of_lt hCap]
   exact congrArg (fun x => { absOfConc c with slot := x, openGate := ConcOp3Open (advRaw c) }) hSlot
 
-/-- Slot advancement keeps `VaultConcBase` where the model lets the clock tick (exited or flat). -/
+/-- Slot advancement keeps `VaultConcBase` where the model lets the clock tick (exited, flat, cooldown). -/
 theorem adv_preserves_base {K : Nat} {c : VaultConcRaw} (hBase : VaultConcBase K c)
     (hCap : c.svm.slot.toNat + 1 < UInt64.size)
-    (hFlat : (absOfConc c).userPending = 0 ∨ (absOfConc c).totalIm = 0) : VaultConcBase K (advRaw c) := by
+    (hFlat : (absOfConc c).userPending = 0 ∨ (absOfConc c).totalIm = 0 ∨
+      (absOfConc c).slot < (absOfConc c).unlockSlot) : VaultConcBase K (advRaw c) := by
   refine ⟨abs_advRaw hCap ▸ vaultAbsInv_pres (u := 0) (absOfConc c) (mkVaultAct 0 .advanceSlot) _ hBase.1
     (VaultAbsStep.adv (u := 0) (ConcOp3Open (advRaw c)) hCap hFlat), fun hPos hIm => ?_, hBase.2.2.1,
     hBase.2.2.2.1, fun hPos => ?_⟩

@@ -6,18 +6,20 @@ import Percolator.PercolatorVault
 Abstract PercolatorVault Sovereign-Exit Model (Issues #191, #195), covering non-flat inventory:
 1. Sealevel lock footprints (`0 = ammCtx`, `1 = vault`, `2 = receipt`, `3 = clock`, `4 = vaultPfl`).
    `requestAmmExit` (Op 7) writes `0`, `tradeWithMatcher` (reducing fill) writes `0` and `4`,
-   `deposit` and `withdrawPending` write `1` and `4`, and `advanceSlot` touches only `3`.
+   `deposit` and `withdrawPending` write `1` and `4`, and `advanceSlot` writes `3` and reads `4`
+   (a waiting user depends on the portfolio, so deposits and fills count as interference with it).
 2. `VaultAbsState` tracks `totalIm` (active AMM inventory), `armed` (AMM exit mode), `custody`
    (SPL balance backing the vault portfolio) and `openGate` (the open-leg Op 3 premise bundle).
 3. `withdrawPending` is enabled when flat (`totalIm = 0`) or when `openGate` holds. The payout is
    debited from `custody` and credited to `coalitionWealth`.
 4. Modeling scope (restrictions, not theorems):
    - Fills are reduce-only unwinds gated on `armed`. Inventory-increasing fills are not modeled.
-   - `advanceSlot` is only enabled when the user has exited or the vault is flat, so no trace ticks
-     the clock while a withdrawal is pending against open inventory (the open-leg gate depends on
-     same-slot leg freshness, which a tick invalidates).
-   - `VaultAbsInv` requires a withdrawal pending against open inventory to be already matured. The
-     pre-maturity window with `totalIm > 0` is NOT covered.
+   - `advanceSlot` is enabled when the user has exited, when the vault is flat, and during the
+     cooldown window (`slot < unlockSlot`) of a withdrawal queued against open inventory, so a queued
+     LP in a non-flat vault ticks through to maturity. `VaultAbsInv` no longer requires maturity.
+   - NOT modeled: clock ticks AFTER maturity while a withdrawal is still pending against open
+     inventory (the open-leg gate depends on same-slot leg freshness, which a tick invalidates, and
+     no fairness assumption re-opens it).
 -/
 
 namespace Percolator.Verify.AbstractVaultSovereignModel
@@ -37,7 +39,7 @@ inductive VaultIx where
   deriving DecidableEq
 
 def vaultReads : VaultIx → List Nat
-  | .advanceSlot => [3]
+  | .advanceSlot => [3, 4]
   | .withdrawPending => [0, 1, 2, 4]
   | .deposit _ => [1, 4]
   | .cancelAmmExit => [1, 4]
@@ -100,13 +102,16 @@ def depNext (amt : Nat) (s : VaultAbsState) : VaultAbsState :=
     custody := s.custody + amt,
     coalitionWealth := s.coalitionWealth - (amt : Int) }
 
+/-- Cooldown window of a withdrawal queued against open inventory (`0 < totalIm`, not yet matured). -/
+def InCooldown (s : VaultAbsState) : Prop := 0 < s.userPending ∧ 0 < s.totalIm ∧ s.slot < s.unlockSlot
+
 /-- The user is queued against open inventory and the open-leg Op 3 gate is closed. -/
 def NeedsUnwind (s : VaultAbsState) : Prop := 0 < s.userPending ∧ 0 < s.totalIm ∧ ¬ s.openGate
 
 inductive VaultAbsStep (u : Nat) :
     VaultAbsState → SealevelAction Nat Nat VaultIx → VaultAbsState → Prop where
   | adv {s : VaultAbsState} {actor : Nat} (g : Prop) :
-      s.slot + 1 < UInt64.size → (s.userPending = 0 ∨ s.totalIm = 0) →
+      s.slot + 1 < UInt64.size → (s.userPending = 0 ∨ s.totalIm = 0 ∨ s.slot < s.unlockSlot) →
       VaultAbsStep u s (mkVaultAct actor .advanceSlot) { s with slot := s.slot + 1, openGate := g }
   | wd {s : VaultAbsState} (payout postUserShares nav' im' : Nat) (ar' : Bool) (g : Prop) :
       0 < s.userPending → s.unlockSlot ≤ s.slot →
@@ -134,12 +139,11 @@ inductive VaultAbsStep (u : Nat) :
 def VaultAbsLts (u : Nat) : SealevelLts VaultAbsState Nat Nat VaultIx := ⟨VaultAbsStep u⟩
 
 /-- Deposit-cap invariant (`0 < depositCap`, since `depositCap = 0` means unlimited in
-    `PercolatorVault.lean`), plus: a withdrawal pending against open inventory is already matured. -/
+    `PercolatorVault.lean`) plus the share bounds of a queued user. No maturity requirement. -/
 def VaultAbsInv (K : Nat) (s : VaultAbsState) : Prop :=
   0 < s.depositCap ∧ s.depositCap = K ∧ s.unlockSlot < UInt64.size ∧
   (0 < s.userPending →
-    s.userPending ≤ s.pendingShares ∧ s.userPending ≤ s.userShares ∧ s.userShares ≤ s.totalShares ∧
-    (0 < s.totalIm → s.unlockSlot ≤ s.slot))
+    s.userPending ≤ s.pendingShares ∧ s.userPending ≤ s.userShares ∧ s.userShares ≤ s.totalShares)
 
 theorem depNext_shares_ge {amt : Nat} {s : VaultAbsState}
     (h : s.userShares ≤ s.totalShares) : s.userShares ≤ (depNext amt s).totalShares := by
@@ -155,16 +159,13 @@ theorem vaultAbsInv_pres {u K : Nat} (s : VaultAbsState) (a : SealevelAction Nat
     VaultAbsInv K s' := by
   obtain ⟨hPosCap, hK, hUnl, hPend⟩ := hInv
   cases hStep with
-  | adv _ _ _ =>
-    refine ⟨hPosCap, hK, hUnl, fun hPos => ?_⟩
-    obtain ⟨h1, h2, h3, h4⟩ := hPend hPos
-    exact ⟨h1, h2, h3, fun hIm => Nat.le_succ_of_le (h4 hIm)⟩
+  | adv _ _ _ => exact ⟨hPosCap, hK, hUnl, hPend⟩
   | wd _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ =>
     exact ⟨hPosCap, hK, by simp [wdNext], fun h => absurd h (by simp [wdNext])⟩
   | dep _ _ _ _ _ _ =>
     refine ⟨hPosCap, hK, hUnl, fun hPos => ?_⟩
-    obtain ⟨h1, h2, h3, h4⟩ := hPend hPos
-    exact ⟨h1, h2, depNext_shares_ge h3, h4⟩
+    obtain ⟨h1, h2, h3⟩ := hPend hPos
+    exact ⟨h1, h2, depNext_shares_ge h3⟩
   | cancel _ _ _ hZ =>
     refine ⟨hPosCap, hK, hUnl, fun hPos => ?_⟩
     have h1 := (hPend hPos).1
@@ -172,10 +173,7 @@ theorem vaultAbsInv_pres {u K : Nat} (s : VaultAbsState) (a : SealevelAction Nat
     omega
   | idle _ => exact ⟨hPosCap, hK, hUnl, hPend⟩
   | arm _ _ _ _ => exact ⟨hPosCap, hK, hUnl, hPend⟩
-  | unwind _ _ _ _ hLt _ =>
-    refine ⟨hPosCap, hK, hUnl, fun hPos => ?_⟩
-    obtain ⟨h1, h2, h3, h4⟩ := hPend hPos
-    exact ⟨h1, h2, h3, fun hIm => h4 (Nat.lt_of_le_of_lt (Nat.zero_le _) hLt)⟩
+  | unwind _ _ _ _ _ _ => exact ⟨hPosCap, hK, hUnl, hPend⟩
 
 /-- One unit of exit latency while the AMM exit mode is not yet armed. -/
 def armBit (s : VaultAbsState) : Nat := if s.armed = true then 0 else 1
@@ -198,11 +196,11 @@ theorem vault_lock_footprint_facts (u actor amt : Nat) :
     Interferes (mkVaultAct actor (.deposit amt)) (mkVaultAct u .withdrawPending) ∧
     Interferes (mkVaultAct actor .cancelAmmExit) (mkVaultAct u .withdrawPending) ∧
     ¬ Interferes (mkVaultAct actor .advanceSlot) (mkVaultAct u .withdrawPending) ∧
-    ¬ Interferes (mkVaultAct actor (.deposit amt)) (mkVaultAct u .advanceSlot) ∧
+    Interferes (mkVaultAct actor (.deposit amt)) (mkVaultAct u .advanceSlot) ∧
     Interferes (mkVaultAct actor .requestAmmExit) (mkVaultAct u .withdrawPending) ∧
     Interferes (mkVaultAct actor .tradeWithMatcher) (mkVaultAct u .withdrawPending) ∧
     Interferes (mkVaultAct actor (.deposit amt)) (mkVaultAct u .tradeWithMatcher) ∧
-    ¬ Interferes (mkVaultAct actor .tradeWithMatcher) (mkVaultAct u .advanceSlot) := by
+    Interferes (mkVaultAct actor .tradeWithMatcher) (mkVaultAct u .advanceSlot) := by
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   all_goals simp [Interferes, mkVaultAct, vaultReads, vaultWrites, DisjointLocks]
 
@@ -215,7 +213,7 @@ theorem vault_advance_withdraw_diamond {u actor : Nat} {s s₁ s₂ : VaultAbsSt
   | adv g hCap hFlat =>
     cases hWd with
     | wd payout postSh nav' im' ar' g' hPos hGe hP hUs hTot hLe hGate hNav hRem =>
-      have hIm : s.totalIm = 0 := hFlat.resolve_left (Nat.ne_of_gt hPos)
+      have hIm : s.totalIm = 0 := by omega
       refine ⟨wdNext payout postSh nav' im' ar' g' { s with slot := s.slot + 1, openGate := g }, ?_, ?_⟩
       · exact .mk (VaultAbsStep.wd payout postSh nav' im' ar' g' hPos (show s.unlockSlot ≤ s.slot + 1 by omega)
           hP hUs hTot hLe (Or.inl hIm) hNav hRem)
