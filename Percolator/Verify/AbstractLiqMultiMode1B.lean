@@ -44,10 +44,11 @@ private theorem freshSetup_below_lift {d m p lp mkt pid trail count : Ptr}
     (fT : Frame d m p lp) (roomA : StackRoom (freshSetupState mkt pid trail count t) 1944)
     (ct : Ctx sIn t d m p lp D M H L) (amem : MemStackOr t (freshSetupState mkt pid trail count t) (fun _ => False))
     (hb : Below (freshSetupState mkt pid trail count t) u (fun _ => False)) :
-    MemStackOr sIn u (Op17Wall d m p lp) ∧ Ctx sIn u d m p lp D M H L := by
+    MemStackOr (freshSetupState mkt pid trail count t) u (fun _ => False) ∧
+      MemStackOr sIn u (Op17Wall d m p lp) ∧ Ctx sIn u d m p lp D M H L := by
   have wAu : MemStackOr (freshSetupState mkt pid trail count t) u (fun _ => False) :=
     MemBelowSpOr.to_memStackOr hb.1 roomA.2
-  exact ⟨((op17_wall_of_ctx fT ct).trans_same (amem.weaken fun _ => False.elim)).trans_same
+  exact ⟨wAu, ((op17_wall_of_ctx fT ct).trans_same (amem.weaken fun _ => False.elim)).trans_same
     (wAu.weaken fun _ hf => hf.elim), (ct.stackOnly fT amem).stackOnly fT wAu⟩
 private theorem freshSetup_below_cells {mkt pid trail count : Ptr} {t u : SvmState}
     (roomT : StackRoom t 208) (hb : Below (freshSetupState mkt pid trail count t) u (fun _ => False)) :
@@ -161,7 +162,7 @@ theorem multiLeg_mode1_fresh_notional_exists {dex mkt victim kp ko tokProg : Acc
   have hTargetSup : ∀ u, Below a u (fun _ => False) →
       Nonempty (SuppliedLiveLeg (AccountView.dataPtr victim)
         (legPtrAt (AccountView.dataPtr victim) i) a.stackSp slot u) := fun u hb => by
-    obtain ⟨wU, cu⟩ := freshSetup_below_lift fT roomA ct amem hb
+    obtain ⟨_, wU, cu⟩ := freshSetup_below_lift fT roomA ct amem hb
     obtain ⟨own, sz, mkey⟩ := pubkeys u (quadL qf hi wU)
     obtain ⟨c0, c8, c16, cHead⟩ := freshSetup_below_cells (roomT.mono (by omega)) hb
     exact ⟨suppliedOf mkt nonzero (liveFacts cu fT.vl (pid := u.readU64 a.stackSp) (slot := slot) (c0 ▸ own) sz
@@ -170,7 +171,7 @@ theorem multiLeg_mode1_fresh_notional_exists {dex mkt victim kp ko tokProg : Acc
   obtain ⟨b, freshRun, cb, hb, roomB⟩ := checkAllLegsFreshLoop_multiLeg_exists pfT hi ct wO
     (roomT := roomT.mono (by omega)) (rem := 1500) l7 hTargetSup siblings
     (fun j hj hne hsib hmEq u hbu =>
-      let ⟨wU, hcu⟩ := freshSetup_below_lift fT roomA ct amem hbu
+      let ⟨_, wU, hcu⟩ := freshSetup_below_lift fT roomA ct amem hbu
       let ⟨b1, b2, b3, b4⟩ := h1Bound j hj hne
       multiLeg_sibFacts_of_settled (M := M) pfT hi hj hne hcu wU hsib rfl hmEq
         ⟨hMagic, hKL, hKS, hSlot, hStale, hMark, hImBps, hMmBps, hMinMm, hOiL, hOiS, hRawL, hRawS⟩
