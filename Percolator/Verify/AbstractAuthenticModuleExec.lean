@@ -3,8 +3,8 @@ import Percolator.Verify.AbstractAuthenticModuleDepositExec
 /-! End-to-end `.committed`-mode withdraw & 4-op pool step theorems for `InsuranceModule.dispatch`. -/
 namespace Percolator.Verify.AbstractAuthenticModuleExec
 open LeanSVM LeanSVM.Verify LeanSVM.ABI LeanSVM.Verify.MathSpecs LeanSVM.Input LeanSVM.Verify.AgaveAuto Percolator
-  Percolator.InsuranceModule Percolator.Verify.TypedChainComposition Percolator.Verify.TypedAuthenticCorePoolFrame
-  Percolator.Verify.TypedAuthenticCoreReplayPrims Percolator.Verify.AbstractAuthenticModuleLayout
+  Percolator.InsuranceModule Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractAuthenticCorePoolFrame
+  Percolator.Verify.AbstractAuthenticCoreReplayPrims Percolator.Verify.AbstractAuthenticModuleLayout
   Percolator.Verify.AbstractAuthenticModuleWithdrawStage Percolator.Verify.AbstractAuthenticModuleWithdrawFrame
   Percolator.Verify.AbstractAuthenticModuleDepExtract Percolator.Verify.AbstractAuthenticLinkedStage
   Percolator.Verify.AbstractAuthenticLinkedCpiPost Percolator.Verify.AbstractAuthenticLinkedMidInv

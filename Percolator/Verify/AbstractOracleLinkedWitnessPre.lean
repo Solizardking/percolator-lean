@@ -16,7 +16,7 @@ namespace Percolator.Verify.AbstractOracleLinkedWitnessPre
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.WitnessAuto Percolator Percolator.OracleAdapter
 open Percolator.Verify.AbstractCpiWitnessKit Percolator.Verify.AbstractLinkedCoreClock
-open Percolator.Verify.AbstractOracleLinkedCut Percolator.Verify.TypedAuthenticCoreReplayPrims
+open Percolator.Verify.AbstractOracleLinkedCut Percolator.Verify.AbstractAuthenticCoreReplayPrims
 
 def adpProg : Pubkey := ⟨210, 0, 0, 0⟩
 def coreKey : Pubkey := ⟨201, 0, 0, 0⟩

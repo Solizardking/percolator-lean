@@ -70,7 +70,7 @@ theorem op2_unlockVoteCoins_step_tail {cfg : GovRealmCfg} {escrowKey ownerKey : 
   rw [hSp0] at hStLo hStHi
   have hCpiF := tokenTransferCheckedSigned_general_frame (defaultCpiHandler_satisfies_cpiPolicyAgave cfg.govProg)
     (cpiHandlerFree_preserves_cpiHandler
-      (TypedGovernanceSpecs.gov_no_mint_authority_or_treasury ACC_MEM_LO).2.2.2.2.2.1 hPreOrig)
+      (AbstractGovernanceSpecs.gov_no_mint_authority_or_treasury ACC_MEM_LO).2.2.2.2.2.1 hPreOrig)
     (by omega) (by omega) hInfo7.1 (by
       have := hInfo7.2.1
       omega) ((hHdr 7 h7lt hnd7).1.trans (hInfo7.2.2.2.1.symm.trans htokProg)) hOk5 hOk3 hCpi

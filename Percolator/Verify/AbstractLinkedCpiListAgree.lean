@@ -15,7 +15,7 @@ pre-CPI state and for the state after an earlier linked CPI (a committed writeba
 namespace Percolator.Verify.AbstractLinkedCpiListAgree
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs
-open Percolator Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.TypedAuthenticCoreReplayPrims
+open Percolator Percolator.Verify.AbstractAuthenticCorePoolFrame Percolator.Verify.AbstractAuthenticCoreReplayPrims
 open Percolator.Verify.AbstractLinkedCpiListSpec
 
 theorem slotAgree_commit {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray}

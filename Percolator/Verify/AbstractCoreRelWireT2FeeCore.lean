@@ -55,7 +55,7 @@ theorem token_keep_frame {w : TypedWorld} {c : Chain} {metas : List TxAccMeta}
   have own := (header.readPubkey (off := ABI.accOwnerOffset) valid (by decide)).trans ownerT
   have rd := TxCommitFrame.readback_of_fields ⟨nd, wr⟩ (own.trans old.symm)
     ((congrArg UInt64.toNat len).trans sz.symm)
-  exact .inl ⟨_, _, TypedVaultSpecs.token_slot_present sz, rd.lookup, sz, rd.data_size_eq.trans sz⟩
+  exact .inl ⟨_, _, AbstractVaultSpecs.token_slot_present sz, rd.lookup, sz, rd.data_size_eq.trans sz⟩
 
 structure FeeFoot {c : Chain} {metas : List TxAccMeta} {signers : List Pubkey}
     {ix : ByteArray} {w : TypedWorld} (b : TxSlotBundle c metas signers ix w.progId 7)

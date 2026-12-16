@@ -13,7 +13,7 @@ memory committed back to the caller.
 namespace Percolator.Verify.AbstractOracleLinkedReplay
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.MathSpecs
-open Percolator Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.TypedAuthenticCoreReplayPrims
+open Percolator Percolator.Verify.AbstractAuthenticCorePoolFrame Percolator.Verify.AbstractAuthenticCoreReplayPrims
 open Percolator.Verify.AbstractAuthenticLinkedMemEq Percolator.Verify.AbstractOracleLinkedPriv
 open Percolator.Verify.AbstractOracleLinkedSlots Percolator.Verify.AbstractOracleLinkedMem
 open Percolator.Verify.AbstractLinkedCoreClock Percolator.Verify.AbstractOracleLinkedMarshal

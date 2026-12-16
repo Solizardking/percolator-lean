@@ -57,7 +57,7 @@ theorem op1_lockVoteCoins_step_tail {cfg : GovRealmCfg} {escrowKey ownerKey : Pu
   obtain ⟨args, mid, hPre, hCpi⟩ := (bind_ok_iff ..).mp hOk
   have hPreOrig := hPre
   have hMidHand : mid.cpiHandler = defaultCpiHandler := cpiHandlerFree_preserves_cpiHandler
-    (TypedGovernanceSpecs.gov_no_mint_authority_or_treasury ACC_MEM_LO).2.2.2.2.1 hPre
+    (AbstractGovernanceSpecs.gov_no_mint_authority_or_treasury ACC_MEM_LO).2.2.2.2.1 hPre
   have hLo : 145 ≤ (serializeTx c metas sg ix cfg.govProg).stackSp.toNat := show 145 ≤ STACK_MEM_HI.toNat by decide
   have hHi : (serializeTx c metas sg ix cfg.govProg).stackSp.toNat ≤ STACK_MEM_HI.toNat := Nat.le_refl _
   unfold lockPrefix checkRec checkSized checkSplMint checkSplAccount checkUserSplAccount
@@ -121,7 +121,7 @@ theorem op1_lockVoteCoins_step_tail {cfg : GovRealmCfg} {escrowKey ownerKey : Pu
   · by_cases h1j : 1 = j
     · subst h1j
       obtain ⟨_, r', _, _, e', v', _, _, _, _, m', hp', hc0', hc1', -, -, -, hLock', -, -, hLocked⟩ :=
-        TypedGovernanceSpecs.gov_lock_credits_exact_amount ACC_MEM_LO _ _ hLo hHi hOk
+        AbstractGovernanceSpecs.gov_lock_credits_exact_amount ACC_MEM_LO _ _ hLo hHi hOk
       have hMidEq : m' = mid := (SvmStep.ok.inj (hLock'.symm.trans hPreOrig)).2
       subst hMidEq
       have ⟨_, hr0, _, _⟩ := parseIxOnly_slot0 hB hp'

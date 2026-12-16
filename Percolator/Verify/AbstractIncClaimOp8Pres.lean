@@ -12,7 +12,7 @@ namespace Percolator.Verify.AbstractIncClaimOp8Pres
 
 open LeanSVM LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.FrameAuto
 open Percolator Percolator.IncentivesModule
-open Percolator.Verify.TypedGovernanceSpecs
+open Percolator.Verify.AbstractGovernanceSpecs
 open Percolator.Verify.AbstractIncentivesSpecs
 open Percolator.Verify.AbstractIncClaimLayout
 open Percolator.Verify.AbstractIncClaimFrame

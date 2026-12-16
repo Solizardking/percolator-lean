@@ -6,7 +6,7 @@ namespace Percolator.Verify.AbstractGovPropAuthOp5
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.FrameAuto
 open Percolator Percolator.GovernanceModule
-open Percolator.Verify.TypedGovernanceSpecs
+open Percolator.Verify.AbstractGovernanceSpecs
 open Percolator.Verify.AbstractGovUnlockLayout Percolator.Verify.TypedGovSafetyDefs
 open Percolator.Verify.TypedGovEscrowCpiFrame Percolator.Verify.AbstractGovOpTailA
 open Percolator.Verify.TypedGovSplTailHelpers Percolator.Verify.TypedGovSlotFrame

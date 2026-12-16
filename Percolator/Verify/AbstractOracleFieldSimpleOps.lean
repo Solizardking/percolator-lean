@@ -6,7 +6,7 @@ import Percolator.Verify.AbstractOracleFieldIdK
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator TypedAccounts Core Core.Kernels Core.Kernels.Specs
 open Percolator.Verify TypedChainComposition AbstractCoreExactRules AbstractToken2022VaultCpi AbstractCoreLiveInsBuf
-open AbstractCoreLiveClaim AbstractCoreLiveTradeCore TypedVaultSpecs
+open AbstractCoreLiveClaim AbstractCoreLiveTradeCore AbstractVaultSpecs
   TypedVaultWire AbstractTradeWire1 AbstractTradeWire2
 open AbstractOracleFieldIdK AgaveAuto TxCommitAuto
 namespace Percolator.Verify.AbstractOracleFieldSimpleOps

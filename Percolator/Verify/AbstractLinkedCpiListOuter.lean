@@ -15,7 +15,7 @@ CPI account list is arbitrary.
 namespace Percolator.Verify.AbstractLinkedCpiListOuter
 
 open LeanSVM LeanSVM.Verify LeanSVM.ABI LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.MathSpecs
-open AccountView Percolator.Verify.TypedAuthenticCorePoolFrame
+open AccountView Percolator.Verify.AbstractAuthenticCorePoolFrame
 open Percolator.Verify.AbstractAuthenticLinkedCommitPrims Percolator.Verify.AbstractAuthenticLinkedCommitOther
 open Percolator.Verify.AbstractAuthenticLinkedCommitSlot Percolator.Verify.AbstractAuthenticLinkedMemEq
 open Percolator.Verify.AbstractLinkedCpiListPriv Percolator.Verify.AbstractLinkedCpiListSpec

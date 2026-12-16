@@ -12,7 +12,7 @@ an empty one. It lets the pre-state facts of the `PercolatorVault` Op 4 step be 
 namespace Percolator.Verify.AbstractVaultLinkedTakeoverMid
 
 open LeanSVM LeanSVM.Verify Percolator
-open Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.TypedAuthenticCoreReplayPrims
+open Percolator.Verify.AbstractAuthenticCorePoolFrame Percolator.Verify.AbstractAuthenticCoreReplayPrims
 
 /-- Every key that is writable in `metas` is a present account of `c`. -/
 def WritablePresent (c : Chain) (metas : List TxAccMeta) : Prop :=

@@ -9,7 +9,7 @@ namespace Percolator.Verify.AbstractVaultLinkedTakeoverLiqStep
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.MathSpecs Percolator
 open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractWorld
-open Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.TypedAuthenticCoreReplayPrims
+open Percolator.Verify.AbstractAuthenticCorePoolFrame Percolator.Verify.AbstractAuthenticCoreReplayPrims
 open Percolator.Verify.AbstractCoreHelpers Percolator.Verify.AbstractCoreTradeOps
 open Percolator.Verify.AbstractCore21TierA Percolator.Verify.AbstractCore21ForeignFrame
 open Percolator.Verify.AbstractCompShares Percolator.Verify.AbstractCoreShareFrame

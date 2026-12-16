@@ -65,25 +65,25 @@ theorem lockPrefix_post_escrow {input : Ptr} {s mid : SvmState}
     have hTail : ∀ y, ¬ (SymExec.WSpan (AccountView.dataPtr escrow + VoteEscrow.unlockSlotOff) 8 y ∨
         SymExec.WSpan (AccountView.dataPtr escrow + VoteEscrow.amountOff) 8 y) → mid.mem y = s₄.mem y :=
       fun y out => by
-        rw [hs₆, hs₅, mem_writeU64_outside_span _ _ y _ (TypedGovernanceSpecs.field_fits hSpE (by decide))
-            fun w => out (.inr (TypedGovernanceSpecs.wspan_of_inSpan w)),
-          mem_writeU64_outside_span _ _ y _ (TypedGovernanceSpecs.field_fits hSpE (by decide))
-            fun w => out (.inl (TypedGovernanceSpecs.wspan_of_inSpan w))]
+        rw [hs₆, hs₅, mem_writeU64_outside_span _ _ y _ (AbstractGovernanceSpecs.field_fits hSpE (by decide))
+            fun w => out (.inr (AbstractGovernanceSpecs.wspan_of_inSpan w)),
+          mem_writeU64_outside_span _ _ y _ (AbstractGovernanceSpecs.field_fits hSpE (by decide))
+            fun w => out (.inl (AbstractGovernanceSpecs.wspan_of_inSpan w))]
     have hOwnP : (VoteEscrow.read mid (AccountView.dataPtr escrow)).owner =
         readPubkey s (AccountView.keyPtr voter) :=
-      TypedGovernanceSpecs.copied_key_then_kept hSpE (by decide) hDjV ⟨hVLo, hVNW⟩ hHi hframe
+      AbstractGovernanceSpecs.copied_key_then_kept hSpE (by decide) hDjV ⟨hVLo, hVNW⟩ hHi hframe
         (fun x w => by
           rcases w with (((w | w) | w) | w) | w
-          all_goals exact TypedGovernanceSpecs.inSpan_of_field hSpE (by decide) w)
+          all_goals exact AbstractGovernanceSpecs.inSpan_of_field hSpE (by decide) w)
         hcopy_1 hTail fun y w => by
           rcases w with w | w
-          all_goals exact TypedGovernanceSpecs.field_misses_key hSpE (by decide) (by decide) (by decide) w
+          all_goals exact AbstractGovernanceSpecs.field_misses_key hSpE (by decide) (by decide) (by decide) w
     have hRlmP : (VoteEscrow.read mid (AccountView.dataPtr escrow)).realm =
         readPubkey s (AccountView.keyPtr v.2.1) := by
       have sp : s₃.stackSp.toNat ≤ STACK_MEM_HI.toNat := Nat.le_trans hF₃.spLe (by
         rw [hs₂]
         exact Nat.le_trans hF₁.spLe hHi)
-      refine TypedGovernanceSpecs.copied_key_then_kept
+      refine AbstractGovernanceSpecs.copied_key_then_kept
         (W₂ := fun y => y.toNat < STACK_MEM_HI.toNat ∨
           SymExec.WSpan (AccountView.dataPtr escrow + VoteEscrow.ownerOff) 32 y ∨
           SymExec.WSpan (AccountView.dataPtr escrow + VoteEscrow.unlockSlotOff) 8 y ∨
@@ -91,14 +91,14 @@ theorem lockPrefix_post_escrow {input : Ptr} {s mid : SvmState}
         hSpE (by decide) hDjR ⟨hRLo, hRNW⟩ hHi hframe
         (fun x w => by
           rcases w with (((w | w) | w) | w) | w
-          all_goals exact TypedGovernanceSpecs.inSpan_of_field hSpE (by decide) w)
+          all_goals exact AbstractGovernanceSpecs.inSpan_of_field hSpE (by decide) w)
         hcopy
         (fun y out => (hTail y fun w => out (.inr (.inr w))).trans (hF₄.mem y fun bad =>
           out (bad.elim (fun low => .inl (Nat.lt_of_lt_of_le low sp)) fun w => .inr (.inl w))))
         fun y w => by
           rcases w with low | w | w | w
-          · exact ⟨.inl low, TypedGovernanceSpecs.below_misses_key hSpE (by decide) low⟩
-          all_goals exact TypedGovernanceSpecs.field_misses_key hSpE (by decide) (by decide) (by decide) w
+          · exact ⟨.inl low, AbstractGovernanceSpecs.below_misses_key hSpE (by decide) low⟩
+          all_goals exact AbstractGovernanceSpecs.field_misses_key hSpE (by decide) (by decide) (by decide) w
     exact ⟨by simpa [VoteEscrow.read, u64_add_0] using hc, by svm_struct_update, hRlmP, hOwnP,
       by svm_struct_update, by simpa using hAmtP⟩
   · right

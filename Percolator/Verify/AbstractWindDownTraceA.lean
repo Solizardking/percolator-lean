@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedVaultSpecs
+import Percolator.Verify.AbstractVaultSpecsCollateral
 import Percolator.Verify.AbstractWindDownAndLiveness
 import LeanSVM.Verify.TxForward
 import LeanSVM.Verify.StructFrameAuto

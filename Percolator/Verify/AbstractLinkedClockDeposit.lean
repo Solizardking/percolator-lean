@@ -17,7 +17,7 @@ namespace Percolator.Verify.AbstractLinkedClockDeposit
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.AgaveAuto LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.MathSpecs
 open Percolator Percolator.Core Percolator.Core.VaultOps
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedVaultSpecs Percolator.Verify.TypedVaultWire
+open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractVaultSpecs Percolator.Verify.TypedVaultWire
 open Percolator.Verify.AbstractToken2022VaultCpi
 open Percolator.Verify.AbstractWorld Percolator.Verify.AbstractCoreStep Percolator.Verify.AbstractCoreHelpers
 open Percolator.Verify.AbstractCore21MultiDex Percolator.Verify.AbstractCore21TierA

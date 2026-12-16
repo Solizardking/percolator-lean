@@ -2,7 +2,7 @@ import Percolator.Verify.AbstractIncentivesSpecsClose
 open LeanSVM.AccountView (dataPtr keyPtr ownerPtr nextCursor)
 open LeanSVM LeanSVM.Input LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.DoStep LeanSVM.Verify.SvmPeel
 open Percolator Percolator.GovernanceModule Percolator.IncentivesModule
-open Percolator.Verify.TypedGovernanceSpecs
+open Percolator.Verify.AbstractGovernanceSpecs
 set_option autoImplicit false
 namespace Percolator.Verify.AbstractIncentivesSpecs
 open Kit

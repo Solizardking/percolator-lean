@@ -1,12 +1,12 @@
-import Percolator.Verify.TypedAuthenticCorePoolCpi
+import Percolator.Verify.AbstractAuthenticCorePoolCpi
 import LeanSVM.Verify.CpiStaging
 
 /-! Staging & `WellFormedCorePoolCpi` primitives for `InsuranceModule` CPI wrappers. -/
 namespace Percolator.Verify.AbstractAuthenticModuleCpiStage
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.CpiStaging
-  Percolator Percolator.InsuranceModule Percolator.Verify.TypedAuthenticCorePoolFrame WireAuto.CpiBufAuto
-  Percolator.Verify.TypedAuthenticCorePoolCpi Percolator.Verify.AbstractCorePoolHistory
-  Percolator.Verify.AbstractInsuranceSpecs Percolator.Verify.TypedGovernanceSpecs
+  Percolator Percolator.InsuranceModule Percolator.Verify.AbstractAuthenticCorePoolFrame WireAuto.CpiBufAuto
+  Percolator.Verify.AbstractAuthenticCorePoolCpi Percolator.Verify.AbstractCorePoolHistory
+  Percolator.Verify.AbstractInsuranceSpecs Percolator.Verify.AbstractGovernanceSpecs
 
 theorem cpiRunWithin_weaken {P Q : (UInt64 → UInt8) → CpiInvocation → Prop}
     (hImp : ∀ mem inv, P mem inv → Q mem inv) {α : Type} {m : SolanaM α} {s post : SvmState} {v : α}

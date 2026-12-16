@@ -6,7 +6,7 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractInsQueueNiOpp
 open LeanSVM Verify TxCommitFrame Percolator InsuranceModule TypedChainComposition AbstractInsuranceSpecs
 open TypedModuleMathAndIns AbstractBufferNavAndBounty AbstractCorePoolNav AbstractCorePoolHistory
-open AbstractInsQueueNiOppDep AbstractInsQueueNiOppWd TypedAgavePoolTrace TypedAuthenticCoreReplayPrims
+open AbstractInsQueueNiOppDep AbstractInsQueueNiOppWd TypedAgavePoolTrace AbstractAuthenticCoreReplayPrims
 open AbstractAuthenticModulePoolNav AbstractAuthenticModulePoolWorld AbstractAuthenticModuleDepositExec
 open AbstractAuthenticModuleExec AbstractAuthenticModulePoolHelpers
 private theorem commit_mkt_byte_eq {w : TypedWorld} {t : Tracking w} {a b : Snapshot t}

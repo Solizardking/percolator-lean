@@ -11,7 +11,7 @@ namespace Percolator.Verify.AbstractIncClaimOp2Step
 
 open LeanSVM LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.FrameAuto
 open Percolator Percolator.IncentivesModule
-open Percolator.Verify.TypedGovernanceSpecs Percolator.Verify.AbstractIncentivesSpecs
+open Percolator.Verify.AbstractGovernanceSpecs Percolator.Verify.AbstractIncentivesSpecs
 open Percolator.Verify.AbstractIncClaimMath Percolator.Verify.AbstractIncClaimLayout
 open Percolator.Verify.AbstractIncClaimFrame Percolator.Verify.TypedGovEscrowCpiFrame
 open Percolator.Verify.AbstractIncClaimOp5Pres Percolator.Verify.AbstractIncClaimOp4Aux

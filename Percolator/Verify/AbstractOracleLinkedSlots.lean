@@ -12,7 +12,7 @@ there is no account-count bound, no writability premise, and the readback is aga
 namespace Percolator.Verify.AbstractOracleLinkedSlots
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs
-open Percolator Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.TypedAuthenticCoreReplayPrims
+open Percolator Percolator.Verify.AbstractAuthenticCorePoolFrame Percolator.Verify.AbstractAuthenticCoreReplayPrims
 
 /-- Memory at or above the stack ceiling agrees with the entry state outside the data span of slot 0
     extended by its 10240-byte realloc padding (a window that stays inside the slot). -/

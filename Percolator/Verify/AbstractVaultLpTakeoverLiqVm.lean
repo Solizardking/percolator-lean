@@ -14,7 +14,7 @@ namespace Percolator.Verify.AbstractVaultLpTakeoverLiqVm
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open LeanSVM.Verify.CpiInvokeAuto
-open Percolator.Verify.TypedAuthenticCorePoolFrame
+open Percolator.Verify.AbstractAuthenticCorePoolFrame
 open Percolator.Verify.AbstractVaultLpTakeoverLiqAux
 
 private theorem writeMeta_handler {p a : Ptr} {w sg : UInt8} {u v : SvmState}

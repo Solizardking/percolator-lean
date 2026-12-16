@@ -12,7 +12,7 @@ data-length word of every writable CPI account after the syscall is the one befo
 namespace Percolator.Verify.AbstractLinkedCpiListSkelCpi
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.MathSpecs
-open Percolator Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.TypedAuthenticCoreReplayPrims
+open Percolator Percolator.Verify.AbstractAuthenticCorePoolFrame Percolator.Verify.AbstractAuthenticCoreReplayPrims
 open Percolator.Verify.AbstractLinkedCpiListSpec Percolator.Verify.AbstractLinkedCpiListWriteback
 open Percolator.Verify.AbstractLinkedCpiListCommit Percolator.Verify.AbstractLinkedCpiListOuter
 open Percolator.Verify.AbstractLinkedCpiListSkel Percolator.Verify.AbstractOracleLinkedCommit

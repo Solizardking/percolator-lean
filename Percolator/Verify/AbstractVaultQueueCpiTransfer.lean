@@ -11,7 +11,7 @@ in BOTH `.direct` and `.committed` writeback modes.
 namespace Percolator.Verify.AbstractVaultQueueCpiTransfer
 
 open LeanSVM LeanSVM.Verify LeanSVM.CPI LeanSVM.Verify.CpiInvokeAuto
-open Percolator.Verify.AbstractShareLedgerVaultOps Percolator.Verify.TypedAuthenticCorePoolCpi
+open Percolator.Verify.AbstractShareLedgerVaultOps Percolator.Verify.AbstractAuthenticCorePoolCpi
 open Percolator.Verify.AbstractVaultQueueCpiSys Percolator.Verify.AbstractVaultQueueCpiBind
 
 theorem expectedCpiInfos_bind {ι : Type} [DecidableEq ι] {L : OriginalSlotLayout ι}

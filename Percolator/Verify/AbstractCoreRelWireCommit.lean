@@ -15,7 +15,7 @@ namespace Percolator.Verify.AbstractCoreRelWireCommit
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum Percolator TypedChainComposition TypedChainSums
 open TypedChainSums.Transport hiding KeyPres CreditFrame preserve nonlive_key sized framed pair credit_lookup
   avoid_frame
-open Classical AbstractSimpleSpecs TypedVaultSpecs AgaveAuto TxCommitFrame TypedSimpleWire
+open Classical AbstractSimpleSpecs AbstractVaultSpecs AgaveAuto TxCommitFrame TypedSimpleWire
 open Core.SimpleOps Percolator.TypedAccounts PeelFrameAuto WireAuto.CpiBufAuto SymExec SvmPeel FrameAuto
 open AbstractCoreRelWireBase AbstractCoreRelWireVaultFrame
 

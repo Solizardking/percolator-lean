@@ -14,7 +14,7 @@ namespace Percolator.Verify.AbstractVaultLpTakeoverLiqCommit
 
 open LeanSVM LeanSVM.Verify
 open Percolator.Verify.AbstractShareLedgerVaultOps
-open Percolator.Verify.TypedAuthenticCorePoolFrame
+open Percolator.Verify.AbstractAuthenticCorePoolFrame
 open Percolator.Verify.AbstractVaultLpTakeoverLiqAux
 
 private theorem u64Byte_memReadU64 (m : UInt64 → UInt8) (p : Ptr) (j : Nat) (hj : j < 8) :

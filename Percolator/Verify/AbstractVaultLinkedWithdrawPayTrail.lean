@@ -21,7 +21,7 @@ namespace Percolator.Verify.AbstractVaultLinkedWithdrawPayTrail
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.AgaveAuto LeanSVM.Verify.CpiInvokeAuto
 open LeanSVM.Verify.TxCommitFrame
 open Percolator Percolator.PercolatorVault Percolator.Verify.TypedChainComposition
-open Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.TypedAuthenticCoreReplayPrims
+open Percolator.Verify.AbstractAuthenticCorePoolFrame Percolator.Verify.AbstractAuthenticCoreReplayPrims
 open Percolator.Verify.AbstractVaultQueueCpiPriv Percolator.Verify.AbstractVaultQueueNiReadback
 open Percolator.Verify.AbstractShareLedgerVaultWithdraw
 open Percolator.Verify.AbstractAuthenticModuleSlotRead

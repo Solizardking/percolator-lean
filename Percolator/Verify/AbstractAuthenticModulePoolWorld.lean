@@ -7,7 +7,7 @@ setup (`LinkedAdmSetup`, `linked_adm_mkt_setup`) for `.committed`-mode `Insuranc
 namespace Percolator.Verify.AbstractAuthenticModulePoolWorld
 open LeanSVM LeanSVM.Verify LeanSVM.ABI LeanSVM.Verify.MathSpecs LeanSVM.Input LeanSVM.Verify.AgaveAuto
   LeanSVM.Verify.CpiInvokeAuto Percolator Percolator.InsuranceModule Percolator.Verify.TypedChainComposition
-  Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.TypedAuthenticCoreReplayPrims
+  Percolator.Verify.AbstractAuthenticCorePoolFrame Percolator.Verify.AbstractAuthenticCoreReplayPrims
   Percolator.Verify.AbstractAuthenticModuleLayout Percolator.Verify.AbstractAuthenticModuleSlotRead
   Percolator.Verify.AbstractAuthenticModulePoolHelpers Percolator.Verify.AbstractAuthenticModulePoolNav
   Percolator.Verify.AbstractAuthenticLinkedCpiPost Percolator.Verify.AbstractCorePoolHistory

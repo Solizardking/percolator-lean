@@ -11,7 +11,7 @@ namespace Percolator.Verify.AbstractOpenOwnerKernelRules
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator TypedChainComposition TypedCoreNoninterference TypedCoreOwnerScopedNi
 open Core.Kernels Core.Kernels.Specs Core.TradeAndLiqOps
-open AbstractCoreExactRules TypedVaultSpecs AbstractOpenOwnerBase
+open AbstractCoreExactRules AbstractVaultSpecs AbstractOpenOwnerBase
 
 /-- The exact fee formula always respects the available capital-plus-lock bound. -/
 theorem liquidation_exact_fee_bounded (closeEff mark feeBps available : Nat) :

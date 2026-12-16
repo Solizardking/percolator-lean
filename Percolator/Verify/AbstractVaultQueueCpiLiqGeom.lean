@@ -12,7 +12,7 @@ namespace Percolator.Verify.AbstractVaultQueueCpiLiqGeom
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.DoStep LeanSVM.Verify.SymExec
 open Percolator Percolator.Core Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Core.TradeAndLiqOps
-open Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.TypedAuthenticCorePoolHelpers
+open Percolator.Verify.AbstractAuthenticCorePoolFrame Percolator.Verify.AbstractAuthenticCorePoolHelpers
 open Percolator.Verify.AbstractTradeWire1 Percolator.Verify.TypedKernelInvPfl
 open Percolator.Verify.AbstractLiqMode1Base Percolator.Verify.TypedLiqId
 
@@ -47,7 +47,7 @@ theorem liq_unpack_valid {cs : SvmState} {specs : List SerializedAccSpec} {ixLen
       ∀ k : Fin 7, (specs[k.val]'(by omega)).isDup = false := by
   have hV : VaultOps.VaultTransferAccs.unpack ACC_MEM_LO cs =
       .ok (dex, mkt, vic, liqTok, mint, vault, tokProg, slice, pid) cs := hU
-  obtain ⟨_, hLen, hEq, hNd⟩ := TypedAuthenticCorePoolHelpers.unpack7_valid hv hV
+  obtain ⟨_, hLen, hEq, hNd⟩ := AbstractAuthenticCorePoolHelpers.unpack7_valid hv hV
   cases hEq
   exact ⟨hLen, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, hNd⟩
 

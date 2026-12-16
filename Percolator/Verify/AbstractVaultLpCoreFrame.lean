@@ -20,7 +20,7 @@ namespace Percolator.Verify.AbstractVaultLpCoreFrame
 open LeanSVM LeanSVM.Verify Percolator
 open Percolator.Core.VaultOps
 open Percolator.Verify.TypedChainComposition
-open Percolator.Verify.TypedVaultSpecs Percolator.Verify.AbstractOpenOwnerBase
+open Percolator.Verify.AbstractVaultSpecs Percolator.Verify.AbstractOpenOwnerBase
 open Percolator.Verify.AbstractVaultLpNavMath
 open LeanSVM.Verify.ConstructiveChainAuto (acct_of_lookup)
 

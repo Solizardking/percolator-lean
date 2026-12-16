@@ -8,7 +8,7 @@ Extracts the exact `CpiInvokeSpec`, opcode/amount bytes, `CfgKept` (`linkedCalle
 namespace Percolator.Verify.AbstractAuthenticLinkedStage
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.CpiStaging
-open Percolator Percolator.InsuranceModule Percolator.Verify.TypedAuthenticCorePoolFrame
+open Percolator Percolator.InsuranceModule Percolator.Verify.AbstractAuthenticCorePoolFrame
 open Percolator.Verify.AbstractAuthenticModuleCpiCalls Percolator.Verify.AbstractAuthenticModuleCpiWithdraw
 open WireAuto.CpiBufAuto (inAccMem)
 

@@ -8,7 +8,7 @@ import LeanSVM.Verify.Hygiene
 namespace Percolator.Verify.AbstractCoreRelWireVault
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum Percolator TypedChainComposition TypedChainSums
-open Classical AbstractSimpleSpecs TypedVaultSpecs AgaveAuto TxCommitFrame TypedSimpleWire
+open Classical AbstractSimpleSpecs AbstractVaultSpecs AgaveAuto TxCommitFrame TypedSimpleWire
 open TypedChainSums.Transport (key_ne_dex)
 open Core.SimpleOps Percolator.TypedAccounts PeelFrameAuto WireAuto.CpiBufAuto SymExec SvmPeel FrameAuto
 open AbstractCoreRelWireBase AbstractCoreRelWireVaultFrame AbstractCoreRelWireCommit AbstractCoreRelWireLaw

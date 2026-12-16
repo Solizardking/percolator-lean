@@ -1,9 +1,9 @@
-import Percolator.Verify.TypedGovernanceSpecs
+import Percolator.Verify.AbstractGovernanceSpecsStory
 import Percolator.Verify.AbstractIncentivesSpecs
 open LeanSVM.AccountView (dataPtr keyPtr ownerPtr nextCursor)
 open LeanSVM LeanSVM.Input LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.DoStep LeanSVM.Verify.SvmPeel
 open Percolator Percolator.GovernanceModule Percolator.IncentivesModule
-open Percolator.Verify.TypedGovernanceSpecs
+open Percolator.Verify.AbstractGovernanceSpecs
 open Percolator.Verify.AbstractIncentivesSpecs
   (currentEpoch incentives_vetoPendingActivation_spec effValue_veto_pending)
 namespace Percolator.Verify.TypedVetoComposition

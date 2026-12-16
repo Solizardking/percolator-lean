@@ -242,7 +242,7 @@ end Percolator.Verify.TypedChainSums
 namespace Percolator.Verify.TypedChainSums.Transport
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum Percolator TypedChainComposition TypedChainSums
 open Classical
-open AbstractSimpleSpecs TypedVaultSpecs AgaveAuto TxCommitFrame TypedSimpleWire
+open AbstractSimpleSpecs AbstractVaultSpecs AgaveAuto TxCommitFrame TypedSimpleWire
 variable {w : TypedWorld} {c post : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey}
   {ix : ByteArray} {sPost : SvmState} {hCpi : VerifyCpiHandler}
 

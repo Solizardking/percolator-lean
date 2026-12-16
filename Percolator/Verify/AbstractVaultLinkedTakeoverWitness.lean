@@ -19,7 +19,7 @@ premises of `vault_takeover_linked_core_refines` for the protected second DEX `p
 namespace Percolator.Verify.AbstractVaultLinkedTakeoverWitness
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.WitnessAuto Percolator Percolator.PercolatorVault
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedAuthenticCoreReplayPrims
+open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractAuthenticCoreReplayPrims
 open Percolator.Verify.AbstractWorld Percolator.Verify.AbstractCoreHelpers Percolator.Verify.AbstractCompShares
 open Percolator.Verify.AbstractCore21TierA Percolator.Verify.AbstractCore21MultiDex
 open Percolator.Verify.AbstractCore21ForeignFrame Percolator.Verify.AbstractCoreShareFrame

@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedAuthenticCorePoolHelpers
+import Percolator.Verify.AbstractAuthenticCorePoolHelpers
 import LeanSVM.Verify.SplTransferAuto
 import LeanSVM.Verify.Hygiene
 
@@ -19,7 +19,7 @@ open LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.DoStep
   LeanSVM.Verify.SymExec LeanSVM.Verify.PeelFrameAuto LeanSVM.Verify.AgaveAuto
   LeanSVM.Verify.ChainLiveness
 open Percolator Percolator.Core Percolator.Core.VaultOps
-  Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.TypedAuthenticCorePoolHelpers
+  Percolator.Verify.AbstractAuthenticCorePoolFrame Percolator.Verify.AbstractAuthenticCorePoolHelpers
 
 private theorem pubkeyIsZero_pure {p : Ptr} {b : Bool} {s s' : SvmState}
     (h : Kernels.pubkeyIsZero p s = .ok b s') : s' = s := by

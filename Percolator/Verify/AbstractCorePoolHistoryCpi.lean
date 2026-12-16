@@ -1,6 +1,6 @@
 import Percolator.Verify.AbstractCorePoolNav
 import Percolator.Verify.TypedInsCpiNonVacuity
-import Percolator.Verify.TypedGovernanceSpecs
+import Percolator.Verify.AbstractGovernanceSpecsStory
 import LeanSVM.Verify.CalleeLink
 /-!
 Committed Core, InsuranceModule and unrelated transactions projected to pool NAV.
@@ -107,10 +107,10 @@ private theorem invoke_swap {ix infos n seeds ns : UInt64} {s : SvmState} {h : V
       s.cpiHandler s.mem (decodeCpiInvocation s.mem ix infos n seeds ns
         s.callerProgramId s.txDataAllocated s.callerSlotPrivileges)) :
     sysInvokeSignedC ix infos n seeds ns {s with cpiHandler := h} =
-      TypedGovernanceSpecs.swapStep h (sysInvokeSignedC ix infos n seeds ns s) := by
+      AbstractGovernanceSpecs.swapStep h (sysInvokeSignedC ix infos n seeds ns s) := by
   unfold sysInvokeSignedC cpiModeOf
   dsimp only at agree ⊢
-  simp only [agree, apply_ite (TypedGovernanceSpecs.swapStep h)]
+  simp only [agree, apply_ite (AbstractGovernanceSpecs.swapStep h)]
   rfl
 /-- Invocation-local agreement preserves a whole execution derivation. -/
 theorem CpiRunWithin.replay {P : (UInt64 → UInt8) → CpiInvocation → Prop}

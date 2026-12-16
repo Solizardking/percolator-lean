@@ -2,7 +2,7 @@ import Percolator.Verify.AbstractCorePoolNavLaws
 namespace Percolator.Verify.AbstractCorePoolNav
 open LeanSVM LeanSVM.Verify TypedChainComposition AbstractInsuranceSpecs TypedInsCoreLiveOpsLaw
 open AbstractBufferNavAndBounty TypedBufferExitLiveness AbstractCoreLiveInsBuf AbstractCoreLiveFields
-open TypedModuleMathAndIns AbstractCoreInsBufLink TypedVaultSpecs AbstractTradeWire1
+open TypedModuleMathAndIns AbstractCoreInsBufLink AbstractVaultSpecs AbstractTradeWire1
 /-- The compiled shortfall witness has strictly falling buffer NAV with 100 positive shares.
 Both endpoint cash balances agree exactly with their market projections. -/
 theorem compiled_shortfall_positive_share_buffer_nav_loss :
@@ -104,7 +104,7 @@ theorem compiled_depositInsurance_tracked_laws
     MktInsStepLaw pid sg tracked1 tracked2 ∧ MktBufStepLaw pid sg tracked1 tracked2 ∧
       ResolvedFrontedZero tracked2 := by
   obtain ⟨b, -, -, -, -, -, pre, result, noWrap⟩ :=
-    TypedVaultSpecs.handleDepositInsurance_gen_noWrap bounds policy hNe22 run
+    AbstractVaultSpecs.handleDepositInsurance_gen_noWrap bounds policy hNe22 run
   exact vault_gen_tracked_laws .depositInsurance pre result hNe22 old new live1 live2 zero fun read =>
     ⟨⟨congrArg Market.status read, congrArg (UInt64.toNat ∘ Market.insFronted) read, Nat.le.intro
       ((congrArg (UInt64.toNat ∘ Market.insurance) read).trans (u64_add_toNat_noWrap noWrap)).symm⟩,
@@ -126,7 +126,7 @@ theorem compiled_withdrawBuffer_tracked_laws
     MktInsStepLaw pid sg tracked1 tracked2 ∧ MktBufStepLaw pid sg tracked1 tracked2 ∧
       ResolvedFrontedZero tracked2 := by
   obtain ⟨b, auth, -, nonzero, authority, positive, funded, -, -, pre, result⟩ :=
-    TypedVaultSpecs.handleWithdrawBuffer_gen bounds policy hNe22 run
+    AbstractVaultSpecs.handleWithdrawBuffer_gen bounds policy hNe22 run
   rw [← show Market.readBytes (b.acct 1).data = Market.read b.sPre (b.dataPtr 1) from pre.stRead]
     at nonzero authority funded
   exact vault_gen_tracked_laws .withdrawBuffer pre result hNe22 old new live1 live2 zero fun read =>

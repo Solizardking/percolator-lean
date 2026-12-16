@@ -1,6 +1,6 @@
 import Percolator.Verify.AbstractShareLedgerVaultTraceF
 import Percolator.Verify.AbstractVaultLpWdAuthAux
-import Percolator.Verify.TypedAuthenticCoreReplayPrims
+import Percolator.Verify.AbstractAuthenticCoreReplayPrims
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -15,7 +15,7 @@ of the loop is exactly slots `11 .. 11 + nm`. It is the private
 namespace Percolator.Verify.AbstractVaultLinkedWithdrawTrailPath
 
 open LeanSVM LeanSVM.Verify LeanSVM.CPI LeanSVM.Verify.CpiInvokeAuto Percolator Percolator.PercolatorVault
-open Percolator.Verify.TypedAuthenticCoreReplayPrims Percolator.Verify.TypedAuthenticCorePoolFrame
+open Percolator.Verify.AbstractAuthenticCoreReplayPrims Percolator.Verify.AbstractAuthenticCorePoolFrame
 open Percolator.Verify.AbstractShareLedgerVaultTakeover Percolator.Verify.AbstractShareLedgerVaultWithdraw
 open Percolator.Verify.AbstractVaultLpWdAuthAux
 

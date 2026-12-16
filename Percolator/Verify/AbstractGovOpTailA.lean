@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedGovEscrowCpiFrame
-import Percolator.Verify.TypedGovernanceSpecs
+import Percolator.Verify.AbstractGovernanceSpecsStory
 /-! Escrow-tail preservation for the CPI-free Governance opcodes `0, 3, 5, 10`, plus the shared slot helpers. -/
 set_option autoImplicit false
 namespace Percolator.Verify.AbstractGovOpTailA

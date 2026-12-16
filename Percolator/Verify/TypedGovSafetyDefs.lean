@@ -6,7 +6,7 @@ import Percolator.Verify.TypedGovDispatchStep
 Provides:
 1. Canonical total injection `pubkeyToNat` / `natToPubkey` mapping every `Pubkey` into `0 .. 2^256 - 1`.
 2. `liveEscrowAmt` and `pubkeyLedger` extracting a realm's live escrow ledger directly from `Chain`.
-3. `escrowTrace_add_donation` and `escrowTrace_list_sum_le` lifting `TypedGovernanceSpecs.EscrowTrace`
+3. `escrowTrace_add_donation` and `escrowTrace_list_sum_le` lifting `AbstractGovernanceSpecs.EscrowTrace`
    to mid-trace donations and arbitrary finite `Nodup` sets of voter escrow keys.
 4. General `SlotBody` preservation helpers proving `(isSome, owner, data)` invariance across `commitTx`.
 -/
@@ -15,7 +15,7 @@ namespace Percolator.Verify.TypedGovSafetyDefs
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.FrameAuto
 open Percolator Percolator.GovernanceModule
-open Percolator.Verify.TypedGovernanceSpecs
+open Percolator.Verify.AbstractGovernanceSpecs
 open Percolator.Verify.AbstractGovUnlockLayout Percolator.Verify.TypedGovEscrowCpiFrame
 open Percolator.Verify.AbstractGovOpTailA Percolator.Verify.TypedGovSplTailHelpers
 
@@ -120,7 +120,7 @@ theorem pubkeyLedger_eq_update {cfg : GovRealmCfg} {c c' : Chain} {eKey : Pubkey
       exact hOther (natToPubkey x) fun hEq => hx (by rw [← pubkeyToNat_natToPubkey hlt, hEq])
     · rfl
 
-/-- Any mid-trace donation `+d` into the vault preserves `TypedGovernanceSpecs.EscrowTrace`. -/
+/-- Any mid-trace donation `+d` into the vault preserves `AbstractGovernanceSpecs.EscrowTrace`. -/
 theorem escrowTrace_add_donation {v d : Nat} {ledger : Nat → Nat}
     (tr : EscrowTrace v ledger) : EscrowTrace (v + d) ledger := by
   induction tr with

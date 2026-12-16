@@ -9,9 +9,9 @@ namespace Percolator.Verify.AbstractAuthenticLinkedCpiReplay
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.MathSpecs
 open Percolator Percolator.Core Percolator.Core.VaultOps
-open Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.TypedAuthenticCorePoolHelpers
-open Percolator.Verify.TypedAuthenticCorePoolVm Percolator.Verify.TypedAuthenticCoreReplayPrims
-open Percolator.Verify.TypedAuthenticCoreReplay Percolator.Verify.AbstractAuthenticLinkedMarshal
+open Percolator.Verify.AbstractAuthenticCorePoolFrame Percolator.Verify.AbstractAuthenticCorePoolHelpers
+open Percolator.Verify.AbstractAuthenticCorePoolVm Percolator.Verify.AbstractAuthenticCoreReplayPrims
+open Percolator.Verify.AbstractAuthenticCoreReplay Percolator.Verify.AbstractAuthenticLinkedMarshal
 open Percolator.Verify.AbstractAuthenticLinkedMemEq Percolator.Verify.AbstractAuthenticLinkedCpiSpecs
 open Percolator.Verify.AbstractAuthenticLinkedCpiBridge
 

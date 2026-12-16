@@ -6,8 +6,8 @@ import LeanSVM.Verify.LinkedCpiAuto
 /-! Slot readback and `TxSlotBundle` extraction on `serializeLinkedCoreTx`. -/
 namespace Percolator.Verify.AbstractAuthenticModuleSlotRead
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Input LeanSVM.Verify.AgaveAuto Percolator
-  Percolator.InsuranceModule Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.AbstractShareLedgerIns
-  Percolator.Verify.TypedAuthenticCoreReplayPrims Percolator.Verify.AbstractAuthenticModuleLayout
+  Percolator.InsuranceModule Percolator.Verify.AbstractAuthenticCorePoolFrame Percolator.Verify.AbstractShareLedgerIns
+  Percolator.Verify.AbstractAuthenticCoreReplayPrims Percolator.Verify.AbstractAuthenticModuleLayout
   Percolator.Verify.AbstractAuthenticModuleWithdrawFrame Percolator.Verify.AbstractCorePoolHistory
   Percolator.Verify.TypedAgavePoolTrace Percolator.Verify.AbstractInsuranceSpecs
   Percolator.Verify.TypedModuleMathAndIns Percolator.Verify.TypedChainComposition

@@ -10,7 +10,7 @@ namespace Percolator.Verify.AbstractAuthenticLinkedMetaPres
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Input
 open Percolator Percolator.InsuranceModule
-open Percolator.Verify.TypedAuthenticCoreReplayPrims Percolator.Verify.TypedModuleMathAndIns
+open Percolator.Verify.AbstractAuthenticCoreReplayPrims Percolator.Verify.TypedModuleMathAndIns
 open Percolator.Verify.AbstractAuthenticModuleDepositStage Percolator.Verify.AbstractAuthenticModuleWithdrawStage
 
 def LinkedMetaEq (s t : SvmState) : Prop :=

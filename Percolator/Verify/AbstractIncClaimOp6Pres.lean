@@ -12,7 +12,7 @@ preserves `IncPoolLedgerInv cfg (keys.erase chkKey) cs`.
 namespace Percolator.Verify.AbstractIncClaimOp6Pres
 
 open LeanSVM LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.FrameAuto
-open Percolator Percolator.IncentivesModule Percolator.Verify.TypedGovernanceSpecs
+open Percolator Percolator.IncentivesModule Percolator.Verify.AbstractGovernanceSpecs
 open Percolator.Verify.AbstractIncentivesSpecs Percolator.Verify.AbstractIncClaimMath
 open Percolator.Verify.AbstractIncClaimLayout Percolator.Verify.AbstractIncClaimFrame
 open Percolator.Verify.TypedGovEscrowCpiFrame Percolator.Verify.AbstractIncClaimOp5Pres

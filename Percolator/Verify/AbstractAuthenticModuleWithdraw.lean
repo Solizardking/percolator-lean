@@ -3,11 +3,12 @@ import Percolator.Verify.AbstractAuthenticModuleSlotRead
 /-! `CpiCallsWithin WellFormedCorePoolCpi (handleWithdraw ACC_MEM_LO)` and `InsWithdrawLayoutOk`. -/
 namespace Percolator.Verify.AbstractAuthenticModuleWithdraw
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Input LeanSVM.Verify.AgaveAuto Percolator
-  Percolator.InsuranceModule Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.TypedAuthenticCorePoolCpi
+  Percolator.InsuranceModule Percolator.Verify.AbstractAuthenticCorePoolFrame
+  Percolator.Verify.AbstractAuthenticCorePoolCpi
   Percolator.Verify.AbstractAuthenticModuleCpiStage Percolator.Verify.AbstractAuthenticModuleCpiWithdraw
   Percolator.Verify.AbstractAuthenticModuleLayout Percolator.Verify.AbstractAuthenticModuleWithdrawStage
   Percolator.Verify.AbstractAuthenticModuleWithdrawFrame Percolator.Verify.AbstractAuthenticModuleSlotRead
-  Percolator.Verify.AbstractCorePoolHistory Percolator.Verify.TypedGovernanceSpecs
+  Percolator.Verify.AbstractCorePoolHistory Percolator.Verify.AbstractGovernanceSpecs
   Percolator.Verify.AbstractInsuranceSpecs Percolator.Verify.TypedModuleMathAndIns
   Percolator.Verify.AbstractShareLedgerIns
 

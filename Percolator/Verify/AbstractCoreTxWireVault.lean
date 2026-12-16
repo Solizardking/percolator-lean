@@ -12,7 +12,7 @@ All 7 vault handlers (`depositCollateral`, `withdrawCollateral`, `depositInsuran
 namespace Percolator.Verify.AbstractCoreTxWireVault
 
 open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedChainSums
-open AbstractMarketSumsTransport Classical AbstractSimpleSpecs TypedVaultSpecs AgaveAuto TxCommitFrame
+open AbstractMarketSumsTransport Classical AbstractSimpleSpecs AbstractVaultSpecs AgaveAuto TxCommitFrame
 open TypedSimpleWire TypedGenesisNonFlatBacking AbstractPoolBucketBase
 open AbstractCoreTxWireBase AbstractCoreTxWireLaw
 

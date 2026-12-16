@@ -5,7 +5,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs LeanSVM.Verify
   Percolator.Verify.TypedGeneralLiveness Percolator.Verify.AbstractLiqForwardHelpers
   Percolator.Verify.AbstractLiqMode1ExistsA Percolator.Verify.AbstractLiqMode1ExistsB
   Percolator.Verify.AbstractLiqMode1ExistsC Percolator.Verify.TypedLiqChainCommit LeanSVM.Verify.TxBuilderAuto
-  LeanSVM.Verify.TxCommitFrame Percolator.Verify.TypedGovernanceSpecs LeanSVM.Verify.WireAuto
+  LeanSVM.Verify.TxCommitFrame Percolator.Verify.AbstractGovernanceSpecs LeanSVM.Verify.WireAuto
   LeanSVM.Verify.WireAuto.CpiBufAuto Percolator.Verify.AbstractLiqMode1HelpersA
   Percolator.Verify.AbstractLiqMode1HelpersB Percolator.Verify.AbstractWindDownTrace
   Percolator.Verify.TypedLiquidationExists Percolator.Verify.AbstractLiqMode1ChainA

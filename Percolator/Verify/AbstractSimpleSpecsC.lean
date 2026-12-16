@@ -173,7 +173,7 @@ theorem initDex_effect {c metas signers ix p t hCpi} (bounds : AgaveTxBounds c m
   obtain ⟨writable, run⟩ := bind_checkWritable_ok run
   replace run := (SvmPeel.bind_require_ok run).2
   obtain ⟨⟨⟩, _, ⟨rfl, dexWrt, old, hOld, _, size, magic, hv⟩, run⟩ := via run (freshChecked b.tx (nd 0) (by decide))
-  obtain ⟨⟨⟩, _, ⟨hTokId, rfl⟩, run⟩ := via run (TypedVaultSpecs.kernel_checkToken_iff ..).mp
+  obtain ⟨⟨⟩, _, ⟨hTokId, rfl⟩, run⟩ := via run (AbstractVaultSpecs.kernel_checkToken_iff ..).mp
   obtain ⟨⟨⟩, _, ⟨hSysId, rfl⟩, run⟩ := via run (checkSystemProgWithErr_ok_iff _ PErr.invalidSysProg _ _).mp
   svm_peel_body run
   have rentMin := of_decide_eq_true (Bool.and_eq_true_iff.mp hreq).2

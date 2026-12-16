@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedAuthenticCorePoolHelpers
+import Percolator.Verify.AbstractAuthenticCorePoolHelpers
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -10,7 +10,7 @@ namespace Percolator.Verify.AbstractVaultQueueCpiDepVm
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.DoStep LeanSVM.Verify.SymExec
 open Percolator Percolator.Core Percolator.Core.VaultOps
-open Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.TypedAuthenticCorePoolHelpers
+open Percolator.Verify.AbstractAuthenticCorePoolFrame Percolator.Verify.AbstractAuthenticCorePoolHelpers
 
 theorem checkDexVaultAndMint_pure {d : Ptr} {m v t : AccountView} {s s' : SvmState}
     (h : Kernels.checkDexVaultAndMint d m v t s = .ok () s') : s' = s := by

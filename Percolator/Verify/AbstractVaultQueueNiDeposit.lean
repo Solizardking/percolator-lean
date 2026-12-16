@@ -18,7 +18,7 @@ open Percolator PercolatorVault
 open Percolator.Verify.AbstractShareLedgerTrace
 open Percolator.Verify.AbstractVaultDeposit
 open Percolator.Verify.TypedVaultWire
-open Percolator.Verify.TypedVaultSpecs
+open Percolator.Verify.AbstractVaultSpecs
 open Percolator.Verify.TypedQueueNiMath
 open Percolator.Verify.AbstractVaultQueueNiSteps
 

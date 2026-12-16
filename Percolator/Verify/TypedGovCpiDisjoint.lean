@@ -1,7 +1,7 @@
-import Percolator.Verify.TypedGovernanceSpecs
+import Percolator.Verify.AbstractGovernanceSpecsStory
 
 open LeanSVM LeanSVM.CPI LeanSVM.Verify Percolator Percolator.GovernanceModule
-open Percolator.Verify.TypedGovernanceSpecs (gov_no_mint_authority_or_treasury)
+open Percolator.Verify.AbstractGovernanceSpecs (gov_no_mint_authority_or_treasury)
 
 namespace Percolator.Verify.TypedGovCpiDisjoint
 

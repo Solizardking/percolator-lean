@@ -99,7 +99,7 @@ theorem ho_prefix_exists {kind : LpStartKind} {reqMode : UInt8} {d m pSell pBuy 
   have fB := qf.pfS.leg H.hiBuy
   obtain ⟨rClk, sCk, hClkExec, hrClk, spCk⟩ := fwd_getClockSlot s (H.room.mono (by omega)) H.align
   subst hrClk
-  have hClk := (TypedVaultSpecs.kernel_getClock_iff ..).mpr hClkExec.run
+  have hClk := (AbstractVaultSpecs.kernel_getClock_iff ..).mpr hClkExec.run
   have hCkMem : MemStackOr s sCk (fun _ => False) := hClkExec.mem
   have hCkStep : StackStep s sCk 40 := by
     have hSub : (s.stackSp - 40).toNat = s.stackSp.toNat - 40 :=

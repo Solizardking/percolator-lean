@@ -17,7 +17,7 @@ namespace Percolator.Verify.AbstractVaultQueueCpiLiqVm
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.DoStep LeanSVM.Verify.SymExec
 open Percolator Percolator.Core Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Core.TradeAndLiqOps
-open Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.TypedAuthenticCorePoolHelpers
+open Percolator.Verify.AbstractAuthenticCorePoolFrame Percolator.Verify.AbstractAuthenticCorePoolHelpers
 open Percolator.Verify.AbstractTradeWire1 Percolator.Verify.TypedKernelInvPfl
 open Percolator.Verify.TypedLiqPhases Percolator.Verify.TypedLiqId
 open Percolator.Verify.AbstractVaultLpMode1Pres

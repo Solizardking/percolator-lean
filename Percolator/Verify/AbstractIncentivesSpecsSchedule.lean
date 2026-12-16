@@ -1,11 +1,11 @@
-import Percolator.Verify.TypedGovernanceSpecs
+import Percolator.Verify.AbstractGovernanceSpecsStory
 import Percolator.IncentivesModule
 import Percolator.PercolatorVault
 import Percolator.InsuranceModule
 open LeanSVM.AccountView (dataPtr keyPtr ownerPtr nextCursor)
 open LeanSVM LeanSVM.Input LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.DoStep LeanSVM.Verify.SvmPeel
 open Percolator Percolator.GovernanceModule Percolator.IncentivesModule
-open Percolator.Verify.TypedGovernanceSpecs
+open Percolator.Verify.AbstractGovernanceSpecs
 set_option autoImplicit false
 namespace Percolator.Verify.AbstractIncentivesSpecs
 theorem Kit.mul_bps_div_le {a b : Nat} (hb : b ≤ 10_000) : a * b / 10_000 ≤ a :=

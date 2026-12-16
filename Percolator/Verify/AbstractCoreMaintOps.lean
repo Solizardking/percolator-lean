@@ -143,7 +143,7 @@ theorem compiled_op15_refines_abstract {progId : Pubkey} {c : AccountDb} {w : Ab
   have hSzEq : (b.tx.acct 0).data.size = size.toNat := hInfo.symm
   have hFit4 : 4 ≤ size.toNat := hSzDisj.elim (· ▸ by decide) (· ▸ by decide)
   have hOld : c.accts b.accKey = some (b.tx.acct 0) :=
-    TypedVaultSpecs.present_of_data_size_pos (show 0 < (b.tx.acct 0).data.size by omega)
+    AbstractVaultSpecs.present_of_data_size_pos (show 0 < (b.tx.acct 0).data.size by omega)
   have hFrame : MemStackOr b.tx.sPre post (fun x => b.tx.inDirtyDataSlots [0] x ∨
       inSpan (b.tx.slotPtr b.destCanon.val + ABI.accLamportsOffset) 8 x ∨
       inSpan (b.tx.slotPtr 0 + ABI.accLamportsOffset) 8 x) :=

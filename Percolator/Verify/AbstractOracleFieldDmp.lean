@@ -39,7 +39,7 @@ theorem keep_closeAccount (w : TypedWorld) : Keeps w .closeAccount :=
   have valid := FrameAuto.slot_spanValid (FrameAuto.slot_base_span (b := b.tx) (i := 0) (w := 88)
     (by simp [FrameAuto.slotSize, ABI.maxPermittedDataIncrease])) b.acc_nonDup
   obtain ⟨aPost, haPost, hPostOwn, hPostSz, _, _, _, hPostU32, _⟩ := b.tx.commitTx_dirty_readback _ (i := 0)
-    b.acc_nonDup (TypedVaultSpecs.present_of_data_size_pos (show 0 < (b.tx.acct 0).data.size by omega)) hWrt
+    b.acc_nonDup (AbstractVaultSpecs.present_of_data_size_pos (show 0 < (b.tx.acct 0).data.size by omega)) hWrt
     (fun x hx => (keep (.inl hx)).trans ((head.subspan valid (off := 40) (subSz := 32) (by decide) x hx).symm))
     fun x hx => (keep (.inr (.inl hx))).trans ((head.subspan valid (off := 80) (subSz := 8) (by decide) x hx).symm)
   have hm := (readU32_eq_of_memEqRange (a := b.tx.dataPtr 0) (s1 := t) (s2 := mid) (Nat.le_trans

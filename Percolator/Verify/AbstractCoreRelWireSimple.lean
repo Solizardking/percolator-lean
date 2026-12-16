@@ -14,7 +14,7 @@ is consulted for the fresh market (`create`), the oracle rules (`oracle`), the s
 namespace Percolator.Verify.AbstractCoreRelWireSimple
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum Percolator TypedChainComposition TypedChainSums
-open Classical AbstractSimpleSpecs TypedVaultSpecs AgaveAuto TxCommitFrame TypedSimpleWire
+open Classical AbstractSimpleSpecs AbstractVaultSpecs AgaveAuto TxCommitFrame TypedSimpleWire
 open TypedChainSums.Transport (key_ne_dex span_dirty)
 open Core.SimpleOps Percolator.TypedAccounts PeelFrameAuto WireAuto.CpiBufAuto SymExec SvmPeel FrameAuto
 open AbstractCoreRelWireBase AbstractCoreRelWireVaultFrame AbstractCoreRelWireCommit AbstractCoreRelWireLaw

@@ -4,7 +4,7 @@ namespace Percolator.Verify.AbstractCoreLiveFields
 
 open AbstractCoreLiveInsBuf LeanSVM LeanSVM.Verify
   AbstractInsuranceSpecs TypedInsCoreLiveOpsLaw AbstractBufferNavAndBounty
-open LeanSVM.Verify.FrameAuto LeanSVM.Verify.AgaveAuto TypedVaultSpecs
+open LeanSVM.Verify.FrameAuto LeanSVM.Verify.AgaveAuto AbstractVaultSpecs
 
 variable {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray} {pid : Pubkey}
   {hCpi : VerifyCpiHandler} {post : SvmState} {key : Pubkey} {m1 m2 : ChainAcct}

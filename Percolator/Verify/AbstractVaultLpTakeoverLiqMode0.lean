@@ -15,7 +15,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator.Core.Kernels.Specs
 open Percolator.Verify.TypedKernelInvPfl
 open Percolator.Verify.TypedLiqPhases Percolator.Verify.AbstractLiqMode1Base
-open Percolator.Verify.TypedAuthenticCorePoolFrame
+open Percolator.Verify.AbstractAuthenticCorePoolFrame
 open Percolator.Verify.AbstractVaultLpTakeoverLiqAux Percolator.Verify.AbstractVaultLpTakeoverLiqStep
 
 theorem mode0Phase_frame {d m p : Ptr} (pf : PFrame d m p) {slotIdx : UInt64}

@@ -59,7 +59,7 @@ theorem inc_safety_and_projection_witness :
         rfl) hTr5
   have hSubC500 : subC = 500 := by
     rw [hCEx]
-    simp [TypedGovernanceSpecs.sumTo, hLiveM5]
+    simp [AbstractGovernanceSpecs.sumTo, hLiveM5]
   exact ⟨c5, hTr5, witnessIncOwner_onCurve, hCL5, hPS5, hPL5, hCap5, hMnt5, hSup5Nat,
     hSubT500 ▸ hTProj, hSubC500 ▸ hCProj⟩
 

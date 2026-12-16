@@ -223,7 +223,7 @@ theorem slot_owner_len_of_writesOnly {c : Chain} {metas : List TxAccMeta} {sg : 
     {ix : ByteArray} {pid : Pubkey} {sPost : SvmState} {written : List (Ptr × UInt64)}
     (hB : AgaveTxBounds c metas sg ix) {j : Nat} (hj : j < metas.length)
     (hndj : ((txAccSpecs c metas sg)[j]'((txAccSpecs_length c metas sg).symm ▸ hj)).isDup = false)
-    (hWO : TypedGovernanceSpecs.WritesOnly (serializeTx c metas sg ix pid) sPost written)
+    (hWO : AbstractGovernanceSpecs.WritesOnly (serializeTx c metas sg ix pid) sPost written)
     (hOut : ∀ x, (slotOf c metas sg j).toNat ≤ x.toNat → x.toNat < (slotOf c metas sg j).toNat + 88 →
       ∀ w ∈ written, ¬ inSpan w.1 w.2 x) :
     readPubkey sPost (AccountView.ownerPtr (slotOf c metas sg j)) = (c.acctOrEmpty (metas[j]'hj).key).owner ∧

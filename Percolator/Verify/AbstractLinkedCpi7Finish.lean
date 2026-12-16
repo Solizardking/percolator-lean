@@ -13,8 +13,8 @@ namespace Percolator.Verify.AbstractLinkedCpi7Finish
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.AgaveAuto LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.MathSpecs
 open Percolator Percolator.Core Percolator.Core.VaultOps
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedVaultSpecs Percolator.Verify.TypedVaultWire
-open Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.TypedAuthenticCoreReplayPrims
+open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractVaultSpecs Percolator.Verify.TypedVaultWire
+open Percolator.Verify.AbstractAuthenticCorePoolFrame Percolator.Verify.AbstractAuthenticCoreReplayPrims
 open Percolator.Verify.AbstractAuthenticLinkedCommitOther
 open Percolator.Verify.AbstractAuthenticLinkedMidInv
 open Percolator.Verify.AbstractAuthenticLinkedCommitPrims Percolator.Verify.AbstractAuthenticLinkedCommitWriteback

@@ -1,5 +1,5 @@
 import Percolator.Core.Dispatch
-import Percolator.Verify.TypedAuthenticCorePoolFrame
+import Percolator.Verify.AbstractAuthenticCorePoolFrame
 import Percolator.Verify.AbstractRewardDbCpiInv
 import LeanSVM.Verify.SplTokenSpecs
 import LeanSVM.Verify.PeelFrameAuto
@@ -15,7 +15,7 @@ open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.CPI
 open LeanSVM.Verify.DoStep LeanSVM.Verify.SymExec LeanSVM.Verify.PeelFrameAuto
 open LeanSVM.Verify.SplTokenSpecs LeanSVM.Verify.CpiInvokeAuto
 open Percolator Percolator.Core Percolator.Core.VaultOps
-open Percolator.Verify.TypedAuthenticCorePoolFrame
+open Percolator.Verify.AbstractAuthenticCorePoolFrame
 open Percolator.Verify.AbstractRewardOpenCpiEq
 open Percolator.Verify.AbstractRewardOpenKeySafe
 

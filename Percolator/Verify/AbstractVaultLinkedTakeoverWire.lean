@@ -17,7 +17,7 @@ check, optional sweep, counter writes) is returned for the following stages. Any
 namespace Percolator.Verify.AbstractVaultLinkedTakeoverWire
 
 open LeanSVM LeanSVM.Verify LeanSVM.CPI LeanSVM.Verify.CpiInvokeAuto Percolator Percolator.PercolatorVault
-open Percolator.Verify.TypedAuthenticCoreReplayPrims Percolator.Verify.AbstractShareLedgerVaultTakeover
+open Percolator.Verify.AbstractAuthenticCoreReplayPrims Percolator.Verify.AbstractShareLedgerVaultTakeover
 open Percolator.Verify.AbstractLinkedCpiListSpec Percolator.Verify.AbstractLinkedCpiListSkel
 open Percolator.Verify.AbstractLinkedCpiListSlotAccs Percolator.Verify.AbstractLinkedTraceHead
 open Percolator.Verify.AbstractVaultLinkedTakeoverPhases Percolator.Verify.AbstractVaultLinkedTakeoverSlots

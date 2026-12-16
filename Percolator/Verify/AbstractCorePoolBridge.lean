@@ -5,13 +5,13 @@
 -/
 import Percolator.Verify.AbstractWorld
 import Percolator.Verify.AbstractCoreHelpers
-import Percolator.Verify.TypedVaultSpecs
+import Percolator.Verify.AbstractVaultSpecsCollateral
 
 namespace Percolator.Verify.AbstractCorePoolBridge
 
 open LeanSVM LeanSVM.Verify Percolator
 open Percolator.Core.VaultOps Percolator.Verify.TypedChainComposition
-open Percolator.Verify.AbstractToken2022VaultCpi Percolator.Verify.TypedVaultSpecs
+open Percolator.Verify.AbstractToken2022VaultCpi Percolator.Verify.AbstractVaultSpecs
 open Percolator.Verify.AbstractWorld Percolator.Verify.AbstractCoreHelpers
 
 private abbrev Slots (c : Chain) (metas : List TxAccMeta) (signers : List Pubkey)

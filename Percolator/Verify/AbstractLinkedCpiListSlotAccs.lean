@@ -13,7 +13,7 @@ serialized skeleton (against the commit of that state).
 namespace Percolator.Verify.AbstractLinkedCpiListSlotAccs
 
 open LeanSVM LeanSVM.Verify Percolator
-open Percolator.Verify.TypedAuthenticCoreReplayPrims Percolator.Verify.AbstractCoreHelpers
+open Percolator.Verify.AbstractAuthenticCoreReplayPrims Percolator.Verify.AbstractCoreHelpers
 open Percolator.Verify.AbstractLinkedCpiListSpec Percolator.Verify.AbstractLinkedCpiListOuter
 open Percolator.Verify.AbstractLinkedCpiListSkel
 

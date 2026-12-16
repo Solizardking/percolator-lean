@@ -9,7 +9,7 @@ namespace Percolator.Verify.AbstractOpenOwnerVaultKeep
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator TypedChainComposition TypedCoreNoninterference TypedCoreOwnerScopedNi
-open Core.Kernels Core.Kernels.Specs AbstractCoreExactRules TypedVaultSpecs
+open Core.Kernels Core.Kernels.Specs AbstractCoreExactRules AbstractVaultSpecs
 open AbstractOpenOwnerBase AbstractOpenOwnerTok22
 
 theorem open_pubkeyIsZero_pure (p : Ptr) : PureM (pubkeyIsZero p) := by

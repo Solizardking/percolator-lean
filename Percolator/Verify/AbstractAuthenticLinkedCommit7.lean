@@ -7,7 +7,7 @@ import Percolator.Verify.AbstractAuthenticLinkedCommitPrims
 namespace Percolator.Verify.AbstractAuthenticLinkedCommit7
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.MathSpecs
-open Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.TypedAuthenticCoreReplayPrims
+open Percolator.Verify.AbstractAuthenticCorePoolFrame Percolator.Verify.AbstractAuthenticCoreReplayPrims
 open Percolator.Verify.AbstractAuthenticLinkedMarshal Percolator.Verify.AbstractAuthenticLinkedCommitPrims
 
 theorem commitOneCpiAccount_ro {origMem curMem : UInt64 → UInt8} {inv : CpiInvocation}

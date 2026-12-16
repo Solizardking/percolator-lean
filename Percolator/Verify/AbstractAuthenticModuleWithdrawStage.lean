@@ -3,8 +3,8 @@ import Percolator.Verify.AbstractAuthenticModuleDepositStage
 /-! Staged decomposition & single-pass `wdPreWrites` extraction for `InsuranceModule.handleWithdrawK`. -/
 namespace Percolator.Verify.AbstractAuthenticModuleWithdrawStage
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Input Percolator Percolator.InsuranceModule
-  Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.AbstractAuthenticModuleCpiCalls
-  Percolator.Verify.AbstractAuthenticModuleLayout Percolator.Verify.TypedGovernanceSpecs
+  Percolator.Verify.AbstractAuthenticCorePoolFrame Percolator.Verify.AbstractAuthenticModuleCpiCalls
+  Percolator.Verify.AbstractAuthenticModuleLayout Percolator.Verify.AbstractGovernanceSpecs
   Percolator.Verify.AbstractInsuranceSpecs Percolator.Verify.TypedModuleMathAndIns
   Percolator.Verify.AbstractShareLedgerIns
 def wdInsRead (kind : UInt8) (a0 : InsLiquidityAccounts) (pData : Ptr) : SolanaM UInt64 := do

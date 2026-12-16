@@ -96,7 +96,7 @@ private theorem lpB_commit : ∃ postB, InsuranceModule.dispatch ACC_MEM_LO qFas
 theorem bLpB_tick_trace : CompiledInsBufQueueTrace fTrack bProtInsRec fRecA bSnap1
     [(bSnap1, bSnap2), (bSnap2, bSnap3)] bSnap3 := by
   obtain ⟨postB, hDispB, hCom⟩ := lpB_commit
-  have hStEq : TypedAuthenticCoreReplayPrims.serializeLinkedCoreTx concreteTypedWorld.progId bSnap1.chain bMetasB
+  have hStEq : AbstractAuthenticCoreReplayPrims.serializeLinkedCoreTx concreteTypedWorld.progId bSnap1.chain bMetasB
       bSgB bIxB fTrack.moduleId fAuthCpi = qFast := qFast_eq
   let hExec : LinkedBufWithdrawExec fTrack bSnap1 bSnap2 := {
     metas := bMetasB, sg := bSgB, ix := bIxB, hCpi := fAuthCpi, post := postB, env := bEnv, hInv := bChain1_inv,

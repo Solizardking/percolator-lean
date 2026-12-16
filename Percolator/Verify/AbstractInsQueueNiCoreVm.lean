@@ -1,10 +1,10 @@
-import Percolator.Verify.TypedAuthenticCorePoolHelpers
+import Percolator.Verify.AbstractAuthenticCorePoolHelpers
 import LeanSVM.Verify.Hygiene
 /-! # Opposite-pool market byte preservation for the compiled Core pool deposit/withdraw handlers -/
 set_option autoImplicit false
 namespace Percolator.Verify.AbstractInsQueueNiCoreVm
 open LeanSVM Verify MathSpecs DoStep SymExec PeelFrameAuto Percolator Core VaultOps
-open TypedAuthenticCorePoolFrame TypedAuthenticCorePoolHelpers
+open AbstractAuthenticCorePoolFrame AbstractAuthenticCorePoolHelpers
 private theorem checkDexVaultAndMint_pure {d : Ptr} {m v t : AccountView} {s s' : SvmState}
     (h : Kernels.checkDexVaultAndMint d m v t s = .ok () s') : s' = s := by
   unfold Kernels.checkDexVaultAndMint Kernels.checkTokenProg at h

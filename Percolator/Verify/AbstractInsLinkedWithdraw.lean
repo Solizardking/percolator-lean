@@ -17,7 +17,7 @@ namespace Percolator.Verify.AbstractInsLinkedWithdraw
 
 open LeanSVM LeanSVM.Verify LeanSVM.ABI LeanSVM.Verify.MathSpecs LeanSVM.Input LeanSVM.Verify.AgaveAuto
 open Percolator Percolator.InsuranceModule Percolator.Verify.TypedChainComposition
-open Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.TypedAuthenticCoreReplayPrims
+open Percolator.Verify.AbstractAuthenticCorePoolFrame Percolator.Verify.AbstractAuthenticCoreReplayPrims
 open Percolator.Verify.AbstractAuthenticModuleLayout Percolator.Verify.AbstractAuthenticModuleWithdrawStage
 open Percolator.Verify.AbstractAuthenticModuleWithdrawFrame Percolator.Verify.AbstractAuthenticLinkedStage
 open Percolator.Verify.AbstractAuthenticLinkedCpiPost Percolator.Verify.AbstractAuthenticLinkedMetaPres

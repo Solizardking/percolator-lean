@@ -469,7 +469,7 @@ private theorem closeAndCommit (b : Percolator.Core.SimpleOps.CloseAccountAccs.B
   rw [hSzVal] at info
   have hs : (b.tx.acct 0).data.size = closeSize.toNat := info.symm
   have hold : c.accts b.accKey = some (b.tx.acct 0) :=
-    TypedVaultSpecs.present_of_data_size_pos (show 0 < (b.tx.acct 0).data.size by omega)
+    AbstractVaultSpecs.present_of_data_size_pos (show 0 < (b.tx.acct 0).data.size by omega)
   have distinct : (0 : Fin 3) ≠ b.destCanon := fun eq => ne ((congrArg b.tx.key eq).trans b.dest_canon_key)
   obtain ⟨_, mid, hFr0, hLam, magic⟩ := closeTail b.tx ni nj distinct hWrt wj hSzVal
     (Nat.le_of_eq hs.symm) fit4 b.dest_canon_key hRun
@@ -594,7 +594,7 @@ theorem pureUninitCM (a : AccountView) (e : UInt64) : PureM (checkUninitErr a e)
 theorem core_checkTokenProg_ok {tokProg : AccountView} {s s' : SvmState}
     (h : Percolator.Core.Kernels.checkTokenProg tokProg s = .ok () s') :
     (accKey s tokProg = splTokenProgId ∨ accKey s tokProg = splToken2022ProgId) ∧ s' = s :=
-  (TypedVaultSpecs.kernel_checkToken_iff tokProg s s').mp h
+  (AbstractVaultSpecs.kernel_checkToken_iff tokProg s s').mp h
 theorem withinSlot_full {b : TxSlotBundle c metas signers ix p n} {i : Fin n} {base
     size x : Ptr} (h : WithinSlot b i base size) (hx : inSpan base size x) : inSlotFull (b.slotPtr i.val) (b.acct
     i).data.size x := by

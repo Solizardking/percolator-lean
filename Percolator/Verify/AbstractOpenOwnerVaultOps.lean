@@ -9,7 +9,7 @@ namespace Percolator.Verify.AbstractOpenOwnerVaultOps
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator TypedChainComposition TypedCoreNoninterference TypedCoreOwnerScopedNi
-open Core.Kernels Core.Kernels.Specs Core.VaultOps AbstractCoreExactRules TypedVaultSpecs
+open Core.Kernels Core.Kernels.Specs Core.VaultOps AbstractCoreExactRules AbstractVaultSpecs
 open AbstractOpenOwnerBase AbstractOpenOwnerVaultKeep
 
 private def open_run_input {α : Type} {f : SolanaM α} {s t : SvmState} {a : α}

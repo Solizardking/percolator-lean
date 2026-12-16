@@ -1,9 +1,9 @@
 import Percolator.Verify.TypedChainComposition
-import Percolator.Verify.TypedVaultSpecs
+import Percolator.Verify.AbstractVaultSpecsCollateral
 namespace Percolator.Verify.TypedVaultWire
 open LeanSVM LeanSVM.Verify LeanSVM.Input LeanSVM.Math
 open Percolator Percolator.TypedAccounts Percolator.Verify.TypedChainComposition
-open Percolator.Verify.TypedVaultSpecs LeanSVM.Verify.AgaveAuto
+open Percolator.Verify.AbstractVaultSpecs LeanSVM.Verify.AgaveAuto
 section Commit
 variable {w : TypedWorld} {o : LiveOp} {c : AccountDb}
   {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {sPost : SvmState}
@@ -464,7 +464,7 @@ theorem checkDexVaultAndMint_tok_vault {c : Chain} {metas : List TxAccMeta} {sig
   unfold Core.Kernels.checkDexVaultAndMint at hVM
   iterate 3 svm_peel hVM
   obtain ⟨⟨⟩, _, tok, hVM⟩ := (bind_ok_iff ..).mp hVM
-  obtain ⟨k6, rfl⟩ := (TypedVaultSpecs.kernel_checkToken_iff ..).mp tok
+  obtain ⟨k6, rfl⟩ := (AbstractVaultSpecs.kernel_checkToken_iff ..).mp tok
   obtain ⟨_, hVM⟩ := PeelFrameAuto.bind_requireKeyEq_ok hVM
   obtain ⟨⟨⟩, _, hVlt, hVM⟩ := (bind_ok_iff ..).mp hVM
   obtain ⟨hv, rfl⟩ := (requireKeyEq_ok_iff ..).mp hVlt

@@ -1,6 +1,6 @@
 import Percolator.Core.Dispatch
 import Percolator.Verify.AbstractLiqMode1Base
-import Percolator.Verify.TypedVaultSpecs
+import Percolator.Verify.AbstractVaultSpecsCollateral
 import LeanSVM.Verify.CpiStaging
 import LeanSVM.Verify.Hygiene
 

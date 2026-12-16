@@ -29,7 +29,7 @@ open Percolator.Verify.AbstractVaultAmmRewards
 open Percolator.Verify.TypedVaultAuditSpecs
 open Percolator.Verify.AbstractInsuranceSpecs
 open Percolator.Verify.TypedModuleMathAndIns
-open Percolator.Verify.TypedGovernanceSpecs
+open Percolator.Verify.AbstractGovernanceSpecs
 open Percolator.Verify.AbstractIncentivesSpecs
 
 private theorem cpi_eq_default (c : AccountDb) (metas : List TxAccMeta) (sg : List Pubkey)
@@ -559,7 +559,7 @@ export TypedModuleMathAndIns (insModule_withdraw_share_burn)
 export TypedFrozenAndGenesis (market_rules_frozen_trace_unconditional)
 export TypedGeneralLiveness (op7_withdraw_open_leg_stale_oracle)
 
-export TypedGovernanceSpecs (strictVetoMajority_iff strictVetoMajority_edge_cases
+export AbstractGovernanceSpecs (strictVetoMajority_iff strictVetoMajority_edge_cases
   gov_veto_requires_strict_veto_majority_and_window gov_no_mint_authority_or_treasury)
 export AbstractIncentivesSpecs (incentives_no_open_epoch_rewrite effValue_veto_pending
   incentives_applyGov_rejects_vetoed incentives_vetoPendingActivation_spec

@@ -11,7 +11,7 @@ import LeanSVM.Verify.Hygiene
 namespace Percolator.Verify.AbstractCore21ForeignFrame
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.Core.VaultOps Percolator.Core.TradeAndLiqOps
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedVaultSpecs
+open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractVaultSpecs
 open Percolator.Verify.AbstractToken2022VaultCpi Percolator.Verify.AbstractWorld
 open Percolator.Verify.AbstractCoreHelpers Percolator.Verify.AbstractCoreLiqBridge
 open Percolator.Verify.AbstractCore21MultiDex Percolator.Verify.AbstractCore21ForeignNonSpl

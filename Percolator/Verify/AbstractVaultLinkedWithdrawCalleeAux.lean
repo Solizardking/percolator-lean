@@ -15,7 +15,7 @@ namespace Percolator.Verify.AbstractVaultLinkedWithdrawCalleeAux
 
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.Core Percolator.Core.VaultOps Percolator.Core.Kernels
-open Percolator.Verify.TypedAuthenticCoreReplayPrims Percolator.Verify.AbstractLinkedCoreClock
+open Percolator.Verify.AbstractAuthenticCoreReplayPrims Percolator.Verify.AbstractLinkedCoreClock
 
 /-- One structural step of a `ClockReplaySafe` derivation. -/
 macro "cr_step" : tactic => `(tactic| with_reducible first

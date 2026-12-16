@@ -14,7 +14,7 @@ selects the handler from `Core.dispatch` on the opcode byte.
 namespace Percolator.Verify.AbstractVaultLinkedWithdrawCallee
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.Core Percolator.Core.VaultOps Percolator.Core.Kernels
-open Percolator.Verify.TypedAuthenticCoreReplayPrims Percolator.Verify.AbstractLinkedCoreClock
+open Percolator.Verify.AbstractAuthenticCoreReplayPrims Percolator.Verify.AbstractLinkedCoreClock
 open Percolator.Verify.AbstractVaultLinkedWithdrawCalleeAux
 
 theorem cr_legFreshMkt (pfl lp mkt pid slot : UInt64) (rl : Bool) :

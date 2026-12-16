@@ -90,7 +90,7 @@ theorem AllMarketsValidStatus.of_initDex_genesis (w : TypedWorld)
   have f := (AbstractGenesisReachable.genesis_initDex_establishes_globalInv w genesis step).2
   exact fun k a h => (f.noMarket k a h.1 h.2.1).elim
 
-open AbstractSimpleSpecs TypedVaultSpecs AgaveAuto TxCommitFrame TypedSimpleWire
+open AbstractSimpleSpecs AbstractVaultSpecs AgaveAuto TxCommitFrame TypedSimpleWire
 
 variable {w : TypedWorld} {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey}
   {ix : ByteArray} {sPost : SvmState} {hCpi : VerifyCpiHandler}

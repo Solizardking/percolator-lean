@@ -29,7 +29,7 @@ namespace Percolator.Verify.AbstractGovSafetyWitness
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.TxBuilderAuto
 open Percolator Percolator.GovernanceModule
-open Percolator.Verify.TypedGovernanceSpecs
+open Percolator.Verify.AbstractGovernanceSpecs
 open Percolator.Verify.AbstractGovUnlockLayout Percolator.Verify.AbstractGovUnlockExists
 open Percolator.Verify.TypedGovSafetyDefs Percolator.Verify.AbstractGovVaultStepA1
 open Percolator.Verify.AbstractGovToIncDefs Percolator.Verify.AbstractGovSafetyTrace

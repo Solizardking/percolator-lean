@@ -165,7 +165,7 @@ theorem lpB_trace :
     · exact hk ▸ hS7
     · exact (commitTx_readOnly_eq prChain1 fMetasB fSgB postB hRO).trans (optAcctEqb_eq hEq)) rfl rfl rfl rfl rfl rfl
   have hDispCore : InsuranceModule.dispatch ACC_MEM_LO
-      (TypedAuthenticCoreReplayPrims.serializeLinkedCoreTx concreteTypedWorld.progId prSnap1.chain
+      (AbstractAuthenticCoreReplayPrims.serializeLinkedCoreTx concreteTypedWorld.progId prSnap1.chain
         fMetasB fSgB fIxB prTrack.moduleId fAuthCpi) = .ok () postB :=
     (congrArg (InsuranceModule.dispatch ACC_MEM_LO) s2_fast).trans hDispB
   let hExec : LinkedInsWithdrawExec prTrack prSnap1 snap2 := ⟨fMetasB, fSgB, fIxB, fAuthCpi, postB,

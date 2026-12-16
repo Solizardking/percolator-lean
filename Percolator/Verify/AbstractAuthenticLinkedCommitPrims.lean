@@ -9,7 +9,7 @@ Primitive lemmas for `.committed`-mode 7-account Core CPI commit equivalence:
 namespace Percolator.Verify.AbstractAuthenticLinkedCommitPrims
 
 open LeanSVM LeanSVM.Verify LeanSVM.ABI LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.MathSpecs
-open AccountView Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.TypedAuthenticCoreReplayPrims
+open AccountView Percolator.Verify.AbstractAuthenticCorePoolFrame Percolator.Verify.AbstractAuthenticCoreReplayPrims
 open Percolator.Verify.AbstractAuthenticLinkedMarshal
 
 theorem cpiWritebackDataLen_self {origLen : UInt64} (hLe : origLen ≤ MAX_ACCOUNT_DATA_LEN) :

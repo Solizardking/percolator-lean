@@ -16,7 +16,7 @@ namespace Percolator.Verify.TypedIncSafetyTrace
 open LeanSVM LeanSVM.CPI LeanSVM.Verify.MathSpecs
 open LeanSVM.Verify (Chain Pubkey ChainAcct commitTx)
 open Percolator Percolator.IncentivesModule
-open Percolator.Verify.TypedGovernanceSpecs (sumTo)
+open Percolator.Verify.AbstractGovernanceSpecs (sumTo)
 open Percolator.Verify.AbstractIncentivesSpecs
 open Percolator.Verify.TypedGovSafetyDefs
 open Percolator.Verify.TypedIncSafetyDefs

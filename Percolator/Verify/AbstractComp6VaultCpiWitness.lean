@@ -18,7 +18,7 @@ namespace Percolator.Verify.AbstractComp6VaultCpiWitness
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.WitnessAuto Percolator Percolator.PercolatorVault
 open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractWorld
-open Percolator.Verify.TypedAuthenticCoreReplayPrims Percolator.Verify.AbstractCoreHelpers
+open Percolator.Verify.AbstractAuthenticCoreReplayPrims Percolator.Verify.AbstractCoreHelpers
 open Percolator.Verify.AbstractCore21MultiDex Percolator.Verify.AbstractInsLinkedDeposit
 open Percolator.Verify.AbstractVaultDeposit Percolator.Verify.AbstractCompShares
 open Percolator.Verify.AbstractVaultDepositPre Percolator.Verify.AbstractVaultDepositWitness

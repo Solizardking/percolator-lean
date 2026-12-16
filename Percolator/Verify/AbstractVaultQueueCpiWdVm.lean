@@ -11,7 +11,7 @@ namespace Percolator.Verify.AbstractVaultQueueCpiWdVm
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.DoStep LeanSVM.Verify.SymExec
 open Percolator Percolator.Core Percolator.Core.VaultOps
-open Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.TypedAuthenticCorePoolHelpers
+open Percolator.Verify.AbstractAuthenticCorePoolFrame Percolator.Verify.AbstractAuthenticCorePoolHelpers
 open Percolator.Verify.AbstractVaultQueueCpiDepVm
 
 private theorem w64_disj {s : SvmState} {p q v : Ptr} (hp : p.toNat + 8 ≤ 2 ^ 64)

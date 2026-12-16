@@ -173,7 +173,7 @@ theorem compiled_withdrawInsurance_ins_buf_laws
       acctMktInsFronted m2 = acctMktInsFronted m1 ∧ acctMktStatus m2 = acctMktStatus m1 ∧
       MktInsStepLaw pid sg m1 m2 ∧ MktBufStepLaw pid sg m1 m2 := by
   obtain ⟨b, auth, -, hNZ, hAuth, hPos, hLe, -, -, pre, result⟩ :=
-    TypedVaultSpecs.handleWithdrawInsurance_gen bounds policy hNe22 run
+    AbstractVaultSpecs.handleWithdrawInsurance_gen bounds policy hNe22 run
   obtain ⟨m2, hm2, -, -, hM2⟩ := result.stateCommit
   have hRead : Market.readBytes (b.acct 1).data = Market.read b.sPre (b.dataPtr 1) := pre.stRead
   rw [← hRead] at hNZ hAuth hLe

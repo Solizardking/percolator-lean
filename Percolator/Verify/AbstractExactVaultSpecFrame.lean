@@ -9,7 +9,7 @@ import LeanSVM.Verify.SharePoolAuto
 import LeanSVM.Verify.WitnessAuto
 import Percolator.Core.Dispatch
 import Percolator.Verify.TypedOracleAmmSpecs
-import Percolator.Verify.TypedVaultSpecs
+import Percolator.Verify.AbstractVaultSpecsCollateral
 import Percolator.Verify.AbstractExactVaultSpecModel
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec LeanSVM.Verify.DoStep Percolator
 open LeanSVM.Verify.CpiInvokeAuto

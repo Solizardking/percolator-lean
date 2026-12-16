@@ -32,7 +32,6 @@ private theorem kpApplyPda {a b : UInt64} {st st' : SvmState} {rc : UInt64}
     rfl
   | some p =>
     unfold applyPdaResult at h
-    dsimp only at h
     split at h
     · cases h
     · cases h

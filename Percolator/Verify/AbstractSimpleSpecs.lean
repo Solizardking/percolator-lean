@@ -153,7 +153,7 @@ theorem handleInitDex_rejects_accounting_extensions
   obtain ⟨_, run⟩ := bind_checkWritable_ok run
   replace run := (SvmPeel.bind_require_ok run).2
   obtain ⟨⟨⟩, _, ⟨rfl, _⟩, run⟩ := via run (freshChecked b.tx (nd 0) (by decide))
-  obtain ⟨⟨⟩, _, ⟨_, rfl⟩, run⟩ := via run (TypedVaultSpecs.kernel_checkToken_iff ..).mp
+  obtain ⟨⟨⟩, _, ⟨_, rfl⟩, run⟩ := via run (AbstractVaultSpecs.kernel_checkToken_iff ..).mp
   obtain ⟨⟨⟩, _, ⟨_, rfl⟩, run⟩ := via run (checkSystemProgWithErr_ok_iff _ PErr.invalidSysProg _ _).mp
   svm_peel_body run
   obtain ⟨hLong, ty, hTy, payload, hExt⟩ := hBadMint b

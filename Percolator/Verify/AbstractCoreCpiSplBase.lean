@@ -188,7 +188,7 @@ theorem core_checkDexVaultAndMint_ok {dex mint vaultPda tokProg : AccountView} {
   bind_step ((AccountView.requireNonDup_ok_iff ..).mpr ⟨hT, rfl⟩)
     (bind_step ((AccountView.requireNonDup_ok_iff ..).mpr ⟨hM, rfl⟩)
     (bind_step ((AccountView.requireNonDup_ok_iff ..).mpr ⟨hV, rfl⟩)
-    (bind_step ((TypedVaultSpecs.kernel_checkToken_iff _ _ _).mpr ⟨Or.inl hTok, rfl⟩)
+    (bind_step ((AbstractVaultSpecs.kernel_checkToken_iff _ _ _).mpr ⟨Or.inl hTok, rfl⟩)
     (bind_step ((requireKeyEq_ok_iff ..).mpr ⟨hMint, rfl⟩)
     (bind_step ((requireKeyEq_ok_iff ..).mpr ⟨hVault, rfl⟩)
     (bind_step ((requireKeyEq_ok_iff ..).mpr ⟨hMintOwn, rfl⟩)

@@ -16,7 +16,7 @@ an arbitrary CPI account list with `txAccSpecs cM (metasOf acs) (signersOf acs)`
 namespace Percolator.Verify.AbstractLinkedCpiListSpec
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.MathSpecs
-open Percolator Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.TypedAuthenticCoreReplayPrims
+open Percolator Percolator.Verify.AbstractAuthenticCorePoolFrame Percolator.Verify.AbstractAuthenticCoreReplayPrims
 open Percolator.Verify.AbstractAuthenticLinkedMemEq Percolator.Verify.AbstractOracleLinkedPriv
 open Percolator.Verify.AbstractLinkedCpiListPriv
 

@@ -15,7 +15,7 @@ top-level `Core.dispatch` run on that state with the same final memory, for any 
 namespace Percolator.Verify.AbstractLinkedClockCore
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.Core
-open Percolator.Verify.TypedAuthenticCoreReplayPrims
+open Percolator.Verify.AbstractAuthenticCoreReplayPrims
 open Percolator.Verify.AbstractLinkedCoreClock Percolator.Verify.AbstractLinkedClockAuto
 
 cr_derive LeanSVM.CPI.zeroWords LeanSVM.Token2022.scanExtensions

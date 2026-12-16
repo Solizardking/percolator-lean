@@ -54,7 +54,7 @@ theorem unlockPrefix_facts {cfg : GovRealmCfg} {c : Chain} {metas : List TxAccMe
   have hPreOrig := hPre
   have hMidHand : mid.cpiHandler = defaultCpiHandler :=
     cpiHandlerFree_preserves_cpiHandler
-      (TypedGovernanceSpecs.gov_no_mint_authority_or_treasury ACC_MEM_LO).2.2.2.2.2.1 hPreOrig
+      (AbstractGovernanceSpecs.gov_no_mint_authority_or_treasury ACC_MEM_LO).2.2.2.2.2.1 hPreOrig
   have hLo : 41 ≤ (serializeTx c metas sg ix cfg.govProg).stackSp.toNat :=
     show 41 ≤ STACK_MEM_HI.toNat by decide
   have hHi : (serializeTx c metas sg ix cfg.govProg).stackSp.toNat ≤ STACK_MEM_HI.toNat := Nat.le_refl _

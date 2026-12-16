@@ -8,13 +8,13 @@
   whenever Core and the token programs are untracked. No per-step share-frame premise is used.
 -/
 import Percolator.Verify.AbstractCoreShareFrame
-import Percolator.Verify.TypedVaultSpecs
+import Percolator.Verify.AbstractVaultSpecsCollateral
 import LeanSVM.Verify.Hygiene
 
 namespace Percolator.Verify.AbstractCoreShareFrameVault
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.Core.VaultOps
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedVaultSpecs
+open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractVaultSpecs
 open Percolator.Verify.AbstractToken2022VaultCpi Percolator.Verify.AbstractWorld
 open Percolator.Verify.AbstractCoreHelpers Percolator.Verify.AbstractCompShares
 open Percolator.Verify.AbstractCoreShareFrame

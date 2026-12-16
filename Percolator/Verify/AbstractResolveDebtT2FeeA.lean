@@ -74,23 +74,23 @@ theorem debt_spl_token_pres {w : TypedWorld} {c : Chain} {metas : List TxAccMeta
   have own := (header.readPubkey (off := ABI.accOwnerOffset) valid (by decide)).trans ownerT
   have rd := TxCommitFrame.readback_of_fields ⟨nd, wr⟩ (own.trans old.symm)
     ((congrArg UInt64.toNat len).trans sz.symm)
-  have fit : TypedVaultSpecs.VaultTokenFields.size.toNat ≤ (b.acct i).data.size := sz ▸ by decide
-  have fields := (rd.readStruct (svm_codec TypedVaultSpecs.VaultTokenFields) fit).trans
-    (TypedVaultSpecs.VaultTokenFields.read_eq_of_mem_agree
+  have fit : AbstractVaultSpecs.VaultTokenFields.size.toNat ≤ (b.acct i).data.size := sz ▸ by decide
+  have fields := (rd.readStruct (svm_codec AbstractVaultSpecs.VaultTokenFields) fit).trans
+    (AbstractVaultSpecs.VaultTokenFields.read_eq_of_mem_agree
       (FrameAuto.slot_spanValid (FrameAuto.slot_data_span nd (Nat.le_add_right_of_le fit)) nd)
       (header.subspan (off := ABI.accDataOffset) valid (by decide)).symm)
   have uPre : AccMemUnchanged u b.sPre (b.slotPtr i.val) 253 := fun _ hx =>
     mem_clean (ds1 := []) (pre.weaken fun _ => Or.inl ∘ Or.inl ∘ dirty_lift)
       (Nat.lt_of_lt_of_le i.isLt b.hLen) (b.hNonDup i nd) nofun (Or.inl cleanPre)
       (sz ▸ (by decide : 253 ≤ 88 + 165)) hx
-  have preFields := TypedVaultSpecs.VaultTokenFields.read_eq_of_mem_agree
+  have preFields := AbstractVaultSpecs.VaultTokenFields.read_eq_of_mem_agree
     (FrameAuto.slot_spanValid (FrameAuto.slot_data_span nd (Nat.le_add_right_of_le fit)) nd)
     (uPre.subspan (off := ABI.accDataOffset) valid (by decide))
-  have preRead := (TypedVaultSpecs.VaultTokenFields.readBytes_eq_read_pre b nd fit).symm
+  have preRead := (AbstractVaultSpecs.VaultTokenFields.readBytes_eq_read_pre b nd fit).symm
   have hMintPre : splMint u (b.slotPtr i.val) = (b.acct i).splMint :=
-    congrArg TypedVaultSpecs.VaultTokenFields.mint (preFields.symm.trans preRead)
+    congrArg AbstractVaultSpecs.VaultTokenFields.mint (preFields.symm.trans preRead)
   have postMint : ((commitTx c metas signers post).acctOrEmpty (b.key i)).splMint = (b.acct i).splMint :=
-    (congrArg TypedVaultSpecs.VaultTokenFields.mint fields).trans (mintEq.trans hMintPre)
+    (congrArg AbstractVaultSpecs.VaultTokenFields.mint fields).trans (mintEq.trans hMintPre)
   have hMag : byteArrayReadU32 ((commitTx c metas signers post).acctOrEmpty (b.key i)).data 0 =
       byteArrayReadU32 (b.acct i).data 0 :=
     (mint_magic _).symm.trans ((congrArg (fun k : Pubkey => k.w0.toUInt32) postMint).trans (mint_magic _))

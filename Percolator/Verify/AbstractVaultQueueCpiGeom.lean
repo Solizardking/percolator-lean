@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedAuthenticCorePoolCpi
+import Percolator.Verify.AbstractAuthenticCorePoolCpi
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -10,7 +10,7 @@ namespace Percolator.Verify.AbstractVaultQueueCpiGeom
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator
 open Percolator.Verify.AbstractInsuranceSpecs Percolator.Verify.TypedInsCpiNonVacuity
-open Percolator.Verify.TypedAuthenticCorePoolCpi
+open Percolator.Verify.AbstractAuthenticCorePoolCpi
 
 /-- Non-aliasing and no-wrap geometry around slot-1 (`vaultPfl`) for a Core collateral CPI. -/
 def WellFormedCorePflCpi (mem : UInt64 → UInt8) (inv : CpiInvocation) : Prop :=

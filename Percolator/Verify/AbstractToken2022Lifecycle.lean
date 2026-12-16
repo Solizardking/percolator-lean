@@ -31,7 +31,7 @@ theorem closeAccount_default {w : TypedWorld} {c metas signers ix t}
     change (b.tx.sPre.readU64 (b.tx.slotPtr 0 + ABI.accDataLenOffset)).toNat = _ at info
     exact (hSzVal ▸ info).symm
   have hold : c.accts b.accKey = some (b.tx.acct 0) :=
-    TypedVaultSpecs.present_of_data_size_pos (show 0 < (b.tx.acct 0).data.size by omega)
+    AbstractVaultSpecs.present_of_data_size_pos (show 0 < (b.tx.acct 0).data.size by omega)
   obtain ⟨_, mid, hFr0, hLam, magic⟩ := closeTail b.tx ni nj
     (fun eq => ne ((congrArg b.tx.key eq).trans b.dest_canon_key)) hWrt wj hSzVal
     (Nat.le_of_eq hs.symm) fit4 b.dest_canon_key hRun

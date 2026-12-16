@@ -14,7 +14,7 @@ length word after the run is the caller slot's length word, which is what
 namespace Percolator.Verify.AbstractVaultLinkedWithdrawLens
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.AgaveAuto Percolator
-open Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.TypedAuthenticCoreReplayPrims
+open Percolator.Verify.AbstractAuthenticCorePoolFrame Percolator.Verify.AbstractAuthenticCoreReplayPrims
 open Percolator.Verify.AbstractCoreHelpers Percolator.Verify.AbstractLinkedCpiListSpec
 open Percolator.Verify.AbstractLinkedCpiListWriteback Percolator.Verify.AbstractLinkedCpiListOuter
 open Percolator.Verify.AbstractVaultLinkedWithdrawMid

@@ -7,14 +7,14 @@ Linked-CPI callee replay for Core Op 6 `DepositCollateral` (Issue #176).
 `replay_core_depositCollateral` replays the compiled `handleDepositCollateral` from a marshaled CPI callee
 state to the equivalent top-level `serializeTx` state with identical post-memory, and
 `dispatch_depositCollateral` selects that handler from `Core.dispatch` on the opcode byte. They are the Op 6
-counterparts of `TypedAuthenticCoreReplay.replay_core_pool_handler` and
+counterparts of `AbstractAuthenticCoreReplay.replay_core_pool_handler` and
 `AbstractAuthenticLinkedCpiSpecs.dispatch_pool_handler`. The `vr_*` step lemmas are local copies of the
-private ones in `TypedAuthenticCoreReplay`.
+private ones in `AbstractAuthenticCoreReplay`.
 -/
 namespace Percolator.Verify.AbstractLinkedCpi7Collateral
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.Core Percolator.Core.VaultOps
-open Percolator.Verify.TypedAuthenticCoreReplayPrims
+open Percolator.Verify.AbstractAuthenticCoreReplayPrims
 
 private theorem vr_reqNonDup (a : AccountView) (e : UInt64) :
     VaultReplaySafe (AccountView.requireNonDup a e) := by

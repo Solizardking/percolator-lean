@@ -19,7 +19,7 @@ namespace Percolator.Verify.AbstractOracleLinked
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.AgaveAuto LeanSVM.Verify.CpiInvokeAuto
 open Percolator OracleAdapter Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractWorld
 open Percolator.Verify.AbstractCoreHelpers Percolator.Verify.AbstractCoreAdminOps
-open Percolator.Verify.TypedAuthenticCoreReplayPrims Percolator.Verify.AbstractLinkedCoreClock
+open Percolator.Verify.AbstractAuthenticCoreReplayPrims Percolator.Verify.AbstractLinkedCoreClock
 open Percolator.Verify.AbstractOracleLinkedSlots Percolator.Verify.AbstractOracleLinkedCaller
 open Percolator.Verify.AbstractOracleLinkedReplay Percolator.Verify.AbstractOracleLinkedCommit
 open Percolator.Verify.AbstractOracleLinkedCore

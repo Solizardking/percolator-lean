@@ -4,9 +4,9 @@ import Percolator.Verify.AbstractShareLedgerInsE
 /-! Staged decomposition & single-pass `depPreInit` extraction for `InsuranceModule.handleDepositK`. -/
 namespace Percolator.Verify.AbstractAuthenticModuleDepositStage
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Input Percolator Percolator.InsuranceModule
-  Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.AbstractAuthenticModuleCpiStage
+  Percolator.Verify.AbstractAuthenticCorePoolFrame Percolator.Verify.AbstractAuthenticModuleCpiStage
   Percolator.Verify.AbstractAuthenticModuleCpiCalls Percolator.Verify.AbstractAuthenticModuleLayout
-  Percolator.Verify.TypedGovernanceSpecs Percolator.Verify.AbstractInsuranceSpecs
+  Percolator.Verify.AbstractGovernanceSpecs Percolator.Verify.AbstractInsuranceSpecs
   Percolator.Verify.TypedModuleMathAndIns Percolator.Verify.AbstractShareLedgerIns
 
 def depInitReceipt (receipt pool owner : AccountView) : SolanaM Unit := do

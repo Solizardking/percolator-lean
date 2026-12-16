@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedAuthenticCoreReplay
+import Percolator.Verify.AbstractAuthenticCoreReplay
 import Percolator.Verify.AbstractAuthenticModuleCpiStage
 import LeanSVM.Verify.LinkedCpiAuto
 
@@ -10,9 +10,9 @@ namespace Percolator.Verify.AbstractAuthenticLinkedMarshal
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.MathSpecs
 open Percolator Percolator.Core Percolator.Core.VaultOps
-open Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.TypedAuthenticCorePoolHelpers
-open Percolator.Verify.TypedAuthenticCorePoolVm Percolator.Verify.TypedAuthenticCoreReplayPrims
-open Percolator.Verify.TypedAuthenticCoreReplay
+open Percolator.Verify.AbstractAuthenticCorePoolFrame Percolator.Verify.AbstractAuthenticCorePoolHelpers
+open Percolator.Verify.AbstractAuthenticCorePoolVm Percolator.Verify.AbstractAuthenticCoreReplayPrims
+open Percolator.Verify.AbstractAuthenticCoreReplay
 
 /-- Readback of slot `k < 10` in `cMid := commitTx c metas sg cpiStart`:
 if `cpiStart` only mutates stack and slot 0/1 data (with slots 0, 1 writable in `metas`),

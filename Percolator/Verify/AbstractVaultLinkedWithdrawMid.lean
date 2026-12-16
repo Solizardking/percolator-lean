@@ -19,8 +19,8 @@ closed). For a state `q` that agrees with the entry state outside it:
 namespace Percolator.Verify.AbstractVaultLinkedWithdrawMid
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.AgaveAuto Percolator
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedAuthenticCorePoolFrame
-open Percolator.Verify.TypedAuthenticCoreReplayPrims Percolator.Verify.AbstractWorld
+open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractAuthenticCorePoolFrame
+open Percolator.Verify.AbstractAuthenticCoreReplayPrims Percolator.Verify.AbstractWorld
 open Percolator.Verify.AbstractCoreHelpers
 open Percolator.Verify.AbstractLinkedCpiListSpec Percolator.Verify.AbstractVaultLinkedWithdrawAgree
 

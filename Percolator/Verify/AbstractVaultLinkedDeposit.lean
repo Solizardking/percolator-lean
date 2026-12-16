@@ -18,7 +18,7 @@ namespace Percolator.Verify.AbstractVaultLinkedDeposit
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.AgaveAuto LeanSVM.Verify.CpiInvokeAuto
 open Percolator Percolator.PercolatorVault Percolator.Verify.TypedChainComposition
-open Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.TypedAuthenticCoreReplayPrims
+open Percolator.Verify.AbstractAuthenticCorePoolFrame Percolator.Verify.AbstractAuthenticCoreReplayPrims
 open Percolator.Verify.AbstractShareLedgerVaultDeposit Percolator.Verify.AbstractVaultQueueCpiPriv
 open Percolator.Verify.AbstractAuthenticModuleSlotRead Percolator.Verify.AbstractVaultDeposit
 open Percolator.Verify.AbstractWorld Percolator.Verify.AbstractCoreHelpers Percolator.Verify.AbstractCoreStep

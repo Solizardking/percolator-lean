@@ -9,7 +9,7 @@ namespace Percolator.Verify.AbstractOpenOwnerInitDex
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.CpiInvokeAuto
 open Percolator TypedChainComposition TypedCoreNoninterference TypedCoreOwnerScopedNi
-open Core.Kernels Core.Kernels.Specs AbstractCoreExactRules TypedVaultSpecs
+open Core.Kernels Core.Kernels.Specs AbstractCoreExactRules AbstractVaultSpecs
 open AbstractSimpleSpecs TypedToken2022Guard FrameAuto WireAuto.CpiBufAuto
 open Percolator.TypedAccounts Core.SimpleOps AbstractOpenOwnerBase
 

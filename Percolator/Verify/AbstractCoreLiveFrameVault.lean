@@ -9,7 +9,7 @@ non-empty, non-zero magic) and `Market.marketId` preservation on live markets ac
 namespace Percolator.Verify.AbstractCoreLiveFrameVault
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.AgaveAuto Percolator.Verify.TypedChainComposition
-open Percolator.Verify.TypedVaultSpecs Percolator.Verify.AbstractToken2022VaultCpi
+open Percolator.Verify.AbstractVaultSpecs Percolator.Verify.AbstractToken2022VaultCpi
   Percolator.Verify.AbstractInsuranceSpecs
 
 /-- Unified framing conclusion for a Core handler run: foreign initialized accounts retain

@@ -13,7 +13,7 @@ open Percolator.Core.Kernels Percolator.Core.Kernels.Specs Percolator.Core.Trade
 open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractTradeWire1
 open Percolator.Verify.AbstractTradeWire2 Percolator.Verify.TypedLiqPhases
 open Percolator.Verify.AbstractLiqMode1Base Percolator.Verify.TypedLiqId Percolator.Verify.TypedLiqEnv4
-open Percolator.Verify.TypedVaultSpecs (VaultTokenFields token_slot_present)
+open Percolator.Verify.AbstractVaultSpecs (VaultTokenFields token_slot_present)
 open LeanSVM.Verify.SplTokenSpecs
 open Percolator.Verify.AbstractWorld Percolator.Verify.AbstractCoreHelpers
 open Percolator.Verify.AbstractCoreTradeBridge

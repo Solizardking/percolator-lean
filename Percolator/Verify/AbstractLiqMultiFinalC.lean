@@ -65,9 +65,9 @@ theorem feeAccounting_exists {d m p lp : Ptr} (f : Frame d m p lp) {s0 s : SvmSt
 theorem feeAccounting_frame {d m p lp cap lock fee : Ptr} {s t : SvmState}
     (f : Frame d m p lp) (run : feeAccounting d p lp cap lock fee s = .ok () t) :
     t.stackSp = s.stackSp ∧ memEqOutside t.mem s.mem (FeeAccountingFootprint d p lp) := by
-  have nT := TypedGovernanceSpecs.field_fits (off := PflOff.totalLockedMm) (n := 8) f.vp (by decide)
-  have nD := TypedGovernanceSpecs.field_fits (off := DexOff.totalCapital) (n := 8) f.vd (by decide)
-  have nV := TypedGovernanceSpecs.field_fits (off := DexOff.vaultBalance) (n := 8) f.vd (by decide)
+  have nT := AbstractGovernanceSpecs.field_fits (off := PflOff.totalLockedMm) (n := 8) f.vp (by decide)
+  have nD := AbstractGovernanceSpecs.field_fits (off := DexOff.totalCapital) (n := 8) f.vd (by decide)
+  have nV := AbstractGovernanceSpecs.field_fits (off := DexOff.vaultBalance) (n := 8) f.vd (by decide)
   have w : WritesWithin (FeeAccountingFootprint d p lp) (feeAccounting d p lp cap lock fee) :=
     WritesWithin.bind (WritesWithin.ite _
       (fun _ => WritesWithin.weaken (fun _ h => Or.inl h) (PortfolioHeader.set_capital_writesWithin_field p _ f.vp))

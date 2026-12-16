@@ -15,7 +15,7 @@ open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractInsurance
 open Percolator.Verify.TypedModuleMathAndIns Percolator.Verify.AbstractBufferNavAndBounty
 open Percolator.Verify.TypedBufferExitLiveness
 open Percolator.Verify.AbstractCorePoolNav Percolator.Verify.AbstractCorePoolHistory
-open Percolator.Verify.TypedAgavePoolTrace Percolator.Verify.TypedAuthenticCoreReplayPrims
+open Percolator.Verify.TypedAgavePoolTrace Percolator.Verify.AbstractAuthenticCoreReplayPrims
 open Percolator.Verify.TypedAuthenticInterleavedPoolHistory
 
 def witModId : Pubkey := ⟨0xA100, 0, 0, 0⟩

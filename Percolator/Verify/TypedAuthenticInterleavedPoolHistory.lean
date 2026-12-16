@@ -21,7 +21,7 @@ open Percolator.Verify.TypedBufferExitLiveness Percolator.Verify.AbstractCoreLiv
 open Percolator.Verify.AbstractCoreLiveClaim Percolator.Verify.AbstractCoreLiveTradeCore
 open Percolator.Verify.AbstractCorePoolNav Percolator.Verify.AbstractCorePoolHistory
 open Percolator.Verify.TypedAgavePoolTrace Percolator.Verify.TypedAgavePoolHistoryProjection
-open Percolator.Verify.TypedAuthenticCoreReplayPrims Percolator.Verify.AbstractAuthenticModuleExec
+open Percolator.Verify.AbstractAuthenticCoreReplayPrims Percolator.Verify.AbstractAuthenticModuleExec
 
 /-- One concrete step in an interleaved Agave/Core + compiled `InsuranceModule.dispatch` trace.
     Carries ONLY genuine transaction inputs, dispatch execution, and retained-share boundary:

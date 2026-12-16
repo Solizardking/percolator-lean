@@ -14,7 +14,7 @@ namespace Percolator.Verify.AbstractOracleLinkedShares
 
 open LeanSVM LeanSVM.Verify Percolator OracleAdapter
 open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractWorld
-open Percolator.Verify.AbstractCoreHelpers Percolator.Verify.TypedAuthenticCoreReplayPrims
+open Percolator.Verify.AbstractCoreHelpers Percolator.Verify.AbstractAuthenticCoreReplayPrims
 open Percolator.Verify.AbstractLinkedCoreClock Percolator.Verify.AbstractCompShares
 open Percolator.Verify.AbstractCoreShareFrame Percolator.Verify.AbstractOracleLinked
 

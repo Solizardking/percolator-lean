@@ -20,7 +20,7 @@ full-burn withdrawal and a withdrawal with trailing markets are NOT covered by t
 namespace Percolator.Verify.AbstractVaultLinkedWithdraw
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.PercolatorVault Percolator.Verify.TypedChainComposition
-open Percolator.Verify.TypedAuthenticCoreReplayPrims Percolator.Verify.AbstractWorld
+open Percolator.Verify.AbstractAuthenticCoreReplayPrims Percolator.Verify.AbstractWorld
 open Percolator.Verify.AbstractCoreHelpers Percolator.Verify.AbstractCoreStep
 open Percolator.Verify.AbstractInsLinkedDeposit
 open Percolator.Verify.AbstractLinkedCoreClock Percolator.Verify.AbstractVaultLinkedWithdrawFull

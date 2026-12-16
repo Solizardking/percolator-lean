@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedToken2022InitFixture
-import Percolator.Verify.TypedVaultSpecs
+import Percolator.Verify.AbstractVaultSpecsCollateral
 import Percolator.Core.SimpleOps
 import LeanSVM.Verify.SymExec
 import LeanSVM.Verify.StructUpdateAuto
@@ -21,7 +21,7 @@ variable {c : Chain} {m : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray} {p
 theorem clock {s t : SvmState} {slot : UInt64} (hLo : 41 ≤ s.stackSp.toNat)
     (hHi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat) (h : Core.Kernels.getClockSlot s = .ok slot t) :
     slot = s.slot ∧ MemStackOr s t (fun _ => False) ∧ t.stackSp = s.stackSp - 40 := by
-  obtain ⟨rfl, -, hSp, hOut, -⟩ := DoStep.do_getSlot_ok hLo hHi ((TypedVaultSpecs.kernel_getClock_iff ..).mp h)
+  obtain ⟨rfl, -, hSp, hOut, -⟩ := DoStep.do_getSlot_ok hLo hHi ((AbstractVaultSpecs.kernel_getClock_iff ..).mp h)
   exact ⟨rfl, fun x hx => hOut x (fun h => hx (Or.inl h)), hSp⟩
 theorem freshChecked (b : TxSlotBundle c m sg ix p k) {i : Fin k} (nd : b.nonDup i = true) {hCpi : VerifyCpiHandler}
     {size : UInt64} (min4 : 4 ≤ size.toNat) {err : UInt64} {t : SvmState} (h : (AccountView.requireWritable

@@ -119,7 +119,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Worst case:** A program bug can lose or lock its voting escrow or corrupt votes. A hostile majority can redirect future incentives within the implemented schedule. Governance cannot withdraw Core collateral, vault capital or insurance, and holds no incentive mint authority. Its custody is strictly isolated to its own pool/state.
 
-**Proof boundary:** [All external-call classes](Percolator/Verify/TypedGovCpiDisjoint.lean#L42) · [No mint/treasury authority](Percolator/Verify/TypedGovernanceSpecs.lean#L1408) · [Owner-signed unlock](Percolator/Verify/TypedGovernanceSpecs.lean#L887) · [Open epochs protected](Percolator/Verify/AbstractIncentivesSpecsApplied.lean#L91). The escrow redemption arithmetic is separate from a complete compiled payment witness.
+**Proof boundary:** [All external-call classes](Percolator/Verify/TypedGovCpiDisjoint.lean#L42) · [No mint/treasury authority](Percolator/Verify/AbstractGovernanceSpecsStory.lean#L65) · [Owner-signed unlock](Percolator/Verify/AbstractGovernanceSpecsVote.lean#L221) · [Open epochs protected](Percolator/Verify/AbstractIncentivesSpecsApplied.lean#L91). The escrow redemption arithmetic is separate from a complete compiled payment witness.
 
 ### 12. Adversarial test fixture — `evil_matcher.so`
 
@@ -153,7 +153,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Limits:** A delegated matcher can fill its authorized portfolio without another LP signature. Settlement, liquidation, ADL and wind-down have separate rules.
 
-**Proofs:** [Withdrawal](Percolator/Verify/TypedVaultSpecs.lean#L1304) · [Direct trade](Percolator/Verify/TypedTradeAndLiqSpecs.lean#L183) · [Matcher authorization](Percolator/Verify/TypedTradeAndLiqSpecs.lean#L625) · [Account closure](Percolator/Verify/AbstractSimpleSpecsB.lean#L253).
+**Proofs:** [Withdrawal](Percolator/Verify/AbstractVaultSpecsCollateral.lean#L182) · [Direct trade](Percolator/Verify/TypedTradeAndLiqSpecs.lean#L183) · [Matcher authorization](Percolator/Verify/TypedTradeAndLiqSpecs.lean#L625) · [Account closure](Percolator/Verify/AbstractSimpleSpecsB.lean#L253).
 
 ### 3. Can the market maker change my terms?
 
@@ -251,7 +251,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Limits:** Bad debt consumes buffer cash; an empty buffer can trigger wind-down. Pool shares do not prevent loss. Timing and Core transfer checks still apply.
 
-**Proofs:** [Bad-debt charge](Percolator/Verify/AbstractKernelSpecsRealize.lean#L205) · [Exact bankruptcy charge](Percolator/Verify/AbstractBufferShortfallKernels.lean#L255) · [21-opcode shortfall conservation](Percolator/Verify/AbstractBufferShortfall.lean#L227) · [Direct withdrawal](Percolator/Verify/TypedVaultSpecs.lean#L1109) · [Payment existence](Percolator/Verify/AbstractInsWithdrawPayment.lean#L233) · [Share burn](Percolator/Verify/AbstractCorePoolNav.lean#L9) · [Buffer loss accounting](Percolator/Verify/AbstractCorePoolNavTrace.lean#L199).
+**Proofs:** [Bad-debt charge](Percolator/Verify/AbstractKernelSpecsRealize.lean#L205) · [Exact bankruptcy charge](Percolator/Verify/AbstractBufferShortfallKernels.lean#L255) · [21-opcode shortfall conservation](Percolator/Verify/AbstractBufferShortfall.lean#L227) · [Direct withdrawal](Percolator/Verify/AbstractVaultSpecsTransfers.lean#L199) · [Payment existence](Percolator/Verify/AbstractInsWithdrawPayment.lean#L233) · [Share burn](Percolator/Verify/AbstractCorePoolNav.lean#L9) · [Buffer loss accounting](Percolator/Verify/AbstractCorePoolNavTrace.lean#L199).
 
 ### 14b. Can I collect auction proceeds?
 
@@ -309,7 +309,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Limits:** Unlock requires your signature and an expired lock. Full redemption is proved in the escrow accounting model; a complete compiled governance withdrawal/SPL-payment witness remains open. There is no token-valuation guarantee.
 
-**Proofs:** [Governance calls](Percolator/Verify/TypedGovCpiDisjoint.lean#L42) · [Voting](Percolator/Verify/TypedGovernanceSpecs.lean#L828) · [Unlock checks](Percolator/Verify/TypedGovernanceSpecs.lean#L887) · [Full ledger redemption](Percolator/Verify/TypedMigrationBounty.lean#L530).
+**Proofs:** [Governance calls](Percolator/Verify/TypedGovCpiDisjoint.lean#L42) · [Voting](Percolator/Verify/AbstractGovernanceSpecsVote.lean#L180) · [Unlock checks](Percolator/Verify/AbstractGovernanceSpecsVote.lean#L221) · [Full ledger redemption](Percolator/Verify/TypedMigrationBounty.lean#L530).
 
 ## Token-2022 KYC stablecoin collateral
 

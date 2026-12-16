@@ -16,7 +16,7 @@ namespace Percolator.Verify.AbstractOracleLinkedCore
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.Core Percolator.Core.SimpleOps
 open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractWorld
-open Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.TypedAuthenticCoreReplayPrims
+open Percolator.Verify.AbstractAuthenticCorePoolFrame Percolator.Verify.AbstractAuthenticCoreReplayPrims
 open Percolator.Verify.AbstractLinkedCoreClock Percolator.Verify.AbstractOracleLinkedCoreOp
 open Percolator.Verify.AbstractCoreAdminOps Percolator.Verify.AbstractSimpleSpecs
 

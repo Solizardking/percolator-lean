@@ -12,8 +12,8 @@ chain transports to the commit when that owner program is neither Core nor SPL T
 namespace Percolator.Verify.AbstractVaultLinkedWithdrawMidRel
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.AgaveAuto Percolator
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedAuthenticCorePoolFrame
-open Percolator.Verify.TypedAuthenticCoreReplayPrims Percolator.Verify.AbstractWorld
+open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractAuthenticCorePoolFrame
+open Percolator.Verify.AbstractAuthenticCoreReplayPrims Percolator.Verify.AbstractWorld
 open Percolator.Verify.AbstractCoreHelpers Percolator.Verify.AbstractVaultLinkedWithdrawMid
 
 variable {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray} {modId coreId : Pubkey}

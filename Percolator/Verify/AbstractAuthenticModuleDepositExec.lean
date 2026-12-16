@@ -3,8 +3,8 @@ import Percolator.Verify.AbstractAuthenticModulePoolWorld
 /-! End-to-end `.committed`-mode deposit step (`authentic_linked_deposit_step`) & `wd_zero_pay_commit`. -/
 namespace Percolator.Verify.AbstractAuthenticModuleDepositExec
 open LeanSVM LeanSVM.Verify LeanSVM.ABI LeanSVM.Verify.MathSpecs LeanSVM.Input LeanSVM.Verify.AgaveAuto Percolator
-  Percolator.InsuranceModule Percolator.Verify.TypedChainComposition Percolator.Verify.TypedAuthenticCorePoolFrame
-  Percolator.Verify.TypedAuthenticCoreReplayPrims Percolator.Verify.AbstractAuthenticModuleLayout
+  Percolator.InsuranceModule Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractAuthenticCorePoolFrame
+  Percolator.Verify.AbstractAuthenticCoreReplayPrims Percolator.Verify.AbstractAuthenticModuleLayout
   Percolator.Verify.AbstractAuthenticModuleDepositStage Percolator.Verify.AbstractAuthenticLinkedStage
   Percolator.Verify.AbstractAuthenticLinkedCpiPost Percolator.Verify.AbstractAuthenticLinkedMidInv
   Percolator.Verify.AbstractAuthenticLinkedMetaPres Percolator.Verify.AbstractAuthenticModuleSlotRead

@@ -322,8 +322,8 @@ An external auditor can reproduce the proofs, the certified ELFs and the tests w
 [t22-14]: Percolator/Verify/TypedVaultWire.lean#L266
   "TypedVaultWire.lean#L266 (vaultOpsPres)"
 
-[t22-15]: Percolator/Verify/TypedVaultSpecs.lean#L1214
-  "TypedVaultSpecs.lean#L1214 (handleDepositCollateral_spec)"
+[t22-15]: Percolator/Verify/AbstractVaultSpecsCollateral.lean#L85
+  "AbstractVaultSpecsCollateral.lean#L85 (handleDepositCollateral_spec)"
 
 [t22-16]: Percolator/Core/VaultOps.lean#L59
   "VaultOps.lean#L59 (handleWithdrawCollateral)"
@@ -331,8 +331,8 @@ An external auditor can reproduce the proofs, the certified ELFs and the tests w
 [t22-17]: Percolator/Verify/TypedVaultWire.lean#L266
   "TypedVaultWire.lean#L266 (vaultOpsPres)"
 
-[t22-18]: Percolator/Verify/TypedVaultSpecs.lean#L1319
-  "TypedVaultSpecs.lean#L1319 (handleWithdrawCollateral_spec)"
+[t22-18]: Percolator/Verify/AbstractVaultSpecsCollateral.lean#L182
+  "AbstractVaultSpecsCollateral.lean#L182 (handleWithdrawCollateral_spec)"
 
 [t22-19]: Percolator/Core/VaultOps.lean#L108
   "VaultOps.lean#L108 (handleDepositInsurance)"
@@ -340,8 +340,8 @@ An external auditor can reproduce the proofs, the certified ELFs and the tests w
 [t22-20]: Percolator/Verify/TypedVaultWire.lean#L266
   "TypedVaultWire.lean#L266 (vaultOpsPres)"
 
-[t22-21]: Percolator/Verify/TypedVaultSpecs.lean#L1098
-  "TypedVaultSpecs.lean#L1098 (handleDepositInsurance_gen_noWrap)"
+[t22-21]: Percolator/Verify/AbstractVaultSpecsTransfers.lean#L181
+  "AbstractVaultSpecsTransfers.lean#L181 (handleDepositInsurance_gen_noWrap)"
 
 [t22-22]: Percolator/Core/VaultOps.lean#L140
   "VaultOps.lean#L140 (handleWithdrawInsurance)"
@@ -349,8 +349,8 @@ An external auditor can reproduce the proofs, the certified ELFs and the tests w
 [t22-23]: Percolator/Verify/TypedVaultWire.lean#L266
   "TypedVaultWire.lean#L266 (vaultOpsPres)"
 
-[t22-24]: Percolator/Verify/TypedVaultSpecs.lean#L1103
-  "TypedVaultSpecs.lean#L1103 (handleWithdrawInsurance_gen)"
+[t22-24]: Percolator/Verify/AbstractVaultSpecsTransfers.lean#L184
+  "AbstractVaultSpecsTransfers.lean#L184 (handleWithdrawInsurance_gen)"
 
 [t22-25]: Percolator/Core/SimpleOps.lean#L273
   "SimpleOps.lean#L273 (handleStartWindDown)"
@@ -385,8 +385,8 @@ An external auditor can reproduce the proofs, the certified ELFs and the tests w
 [t22-35]: Percolator/Verify/TypedVaultWire.lean#L266
   "TypedVaultWire.lean#L266 (vaultOpsPres)"
 
-[t22-36]: Percolator/Verify/TypedVaultSpecs.lean#L1128
-  "TypedVaultSpecs.lean#L1128 (handleClaimReward_complete)"
+[t22-36]: Percolator/Verify/AbstractVaultSpecsTransfers.lean#L202
+  "AbstractVaultSpecsTransfers.lean#L202 (handleClaimReward_complete)"
 
 [t22-37]: Percolator/Core/SimpleOps.lean#L354
   "SimpleOps.lean#L354 (handleSetPortfolioMatcher)"
@@ -403,8 +403,8 @@ An external auditor can reproduce the proofs, the certified ELFs and the tests w
 [t22-41]: Percolator/Verify/TypedVaultWire.lean#L266
   "TypedVaultWire.lean#L266 (vaultOpsPres)"
 
-[t22-42]: Percolator/Verify/TypedVaultSpecs.lean#L1113
-  "TypedVaultSpecs.lean#L1113 (handleDepositBuffer_gen)"
+[t22-42]: Percolator/Verify/AbstractVaultSpecsTransfers.lean#L190
+  "AbstractVaultSpecsTransfers.lean#L190 (handleDepositBuffer_gen)"
 
 [t22-43]: Percolator/Core/VaultOps.lean#L208
   "VaultOps.lean#L208 (handleWithdrawBuffer)"
@@ -412,5 +412,5 @@ An external auditor can reproduce the proofs, the certified ELFs and the tests w
 [t22-44]: Percolator/Verify/TypedVaultWire.lean#L266
   "TypedVaultWire.lean#L266 (vaultOpsPres)"
 
-[t22-45]: Percolator/Verify/TypedVaultSpecs.lean#L1124
-  "TypedVaultSpecs.lean#L1124 (handleWithdrawBuffer_gen)"
+[t22-45]: Percolator/Verify/AbstractVaultSpecsTransfers.lean#L199
+  "AbstractVaultSpecsTransfers.lean#L199 (handleWithdrawBuffer_gen)"

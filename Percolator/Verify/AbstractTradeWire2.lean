@@ -7,7 +7,7 @@ open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractTradeWire
 open Percolator.Verify.TypedLiqPhases Percolator.Verify.AbstractLiqMode1Base Percolator.Verify.TypedLiqId
 open Percolator.Verify.TypedLiqMeta (MPq)
 open Percolator.Verify.TypedLiqEnv4
-open Percolator.Verify.TypedVaultSpecs (VaultTokenFields token_slot_present kernel_checkToken_iff)
+open Percolator.Verify.AbstractVaultSpecs (VaultTokenFields token_slot_present kernel_checkToken_iff)
 open LeanSVM.Verify.SplTokenSpecs LeanSVM.Verify.AgaveAuto
 open TypedVaultWire (DirtyOK)
 section Liquidation

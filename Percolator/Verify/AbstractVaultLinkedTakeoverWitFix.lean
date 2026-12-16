@@ -19,7 +19,7 @@ All account data are piece lists so that the kernel reads them without materiali
 namespace Percolator.Verify.AbstractVaultLinkedTakeoverWitFix
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.WitnessAuto Percolator Percolator.PercolatorVault
-open Percolator.Verify.AbstractCpiWitnessKit Percolator.Verify.TypedAuthenticCoreReplayPrims
+open Percolator.Verify.AbstractCpiWitnessKit Percolator.Verify.AbstractAuthenticCoreReplayPrims
 open Percolator.Verify.AbstractLinkedCoreClock
 
 def pkCore : Pubkey := ⟨100, 0, 0, 0⟩

@@ -13,7 +13,7 @@ Composes all 11 opcodes (`0..10`) of compiled `GovernanceModule.dispatch` over a
 interleaved Agave traces (`AbstractGovToIncDefs.CompiledGovTrace`) from genesis:
 1. `gov_dispatch_escrow_trace_step`: 11-opcode step law for `GovRealmLive`, `EscrowTrace`, and owner-only debit.
 2. `compiled_gov_trace_projects_to_escrowTrace`: projects every reachable compiled Agave chain
-   state onto `TypedGovernanceSpecs.EscrowTrace (splTokenAmount c cfg.vaultKey).toNat (pubkeyLedger cfg c)`.
+   state onto `AbstractGovernanceSpecs.EscrowTrace (splTokenAmount c cfg.vaultKey).toNat (pubkeyLedger cfg c)`.
 3. `compiled_gov_trace_escrow_solvency`: proves `(ks.map (liveEscrowAmt cfg c)).sum ≤ splTokenAmount c cfg.vaultKey`
    for EVERY finite `Nodup` list of voter escrow keys `ks : List Pubkey` (and per-key solvency).
 4. `compiled_gov_dispatch_owner_only_decrease_or_close`: proves ONLY the escrow's `owner` (as tx signer)
@@ -24,7 +24,7 @@ namespace Percolator.Verify.AbstractGovSafetyTrace
 
 open LeanSVM LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator Percolator.GovernanceModule
-open Percolator.Verify.TypedGovernanceSpecs
+open Percolator.Verify.AbstractGovernanceSpecs
 open Percolator.Verify.AbstractGovUnlockLayout Percolator.Verify.TypedGovSafetyDefs
 open Percolator.Verify.TypedGovDispatchStep
 open Percolator.Verify.AbstractGovVaultStepA1 Percolator.Verify.AbstractGovVaultStepB3
@@ -154,7 +154,7 @@ structure GovGenesis (cfg : GovRealmCfg) (c0 : Chain) : Prop where
   escrowsEmpty : ∀ k, liveEscrowAmt cfg c0 k = 0
 
 /-- **Headline Projection Theorem**: Every compiled Agave `GovernanceModule.dispatch` trace from
-    genesis preserves `GovRealmLive cfg` and projects cleanly onto `TypedGovernanceSpecs.EscrowTrace`. -/
+    genesis preserves `GovRealmLive cfg` and projects cleanly onto `AbstractGovernanceSpecs.EscrowTrace`. -/
 theorem compiled_gov_trace_projects_to_escrowTrace {cfg : GovRealmCfg} {c0 c : Chain}
     (hWf : cfg.WellFormed) (hGen : GovGenesis cfg c0) (hTr : CompiledGovTrace cfg c0 c) :
     GovRealmLive cfg c ∧

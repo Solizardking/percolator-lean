@@ -20,7 +20,7 @@ A withdrawal from a vault portfolio with open legs is NOT covered.
 namespace Percolator.Verify.AbstractVaultLinkedWithdrawAny
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.AgaveAuto Percolator Percolator.PercolatorVault
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedAuthenticCoreReplayPrims
+open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractAuthenticCoreReplayPrims
 open Percolator.Verify.AbstractWorld Percolator.Verify.AbstractCoreHelpers Percolator.Verify.AbstractCoreStep
 open Percolator.Verify.AbstractCompShares Percolator.Verify.AbstractCoreShareFrame
 open Percolator.Verify.AbstractInsLinkedDeposit Percolator.Verify.AbstractLinkedCoreClock

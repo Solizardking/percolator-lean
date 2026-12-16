@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractOpenStepReadback
-import Percolator.Verify.TypedVaultSpecs
+import Percolator.Verify.AbstractVaultSpecsCollateral
 import Percolator.Verify.AbstractOpenOwnerSimpleVault
 import Percolator.Verify.AbstractOpenOwnerKernelRules
 import Percolator.Verify.AbstractOpenOwnerMatcherPrefix
@@ -14,7 +14,7 @@ namespace Percolator.Verify.AbstractOpenStepOracleMatcher
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Math FrameAuto AgaveAuto TxCommitFrame
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedCoreNoninterference
-open Percolator.Verify.AbstractSimpleSpecs Percolator.Verify.TypedVaultSpecs Percolator.Verify.AbstractCoreExactRules
+open Percolator.Verify.AbstractSimpleSpecs Percolator.Verify.AbstractVaultSpecs Percolator.Verify.AbstractCoreExactRules
 open Percolator.Verify.TypedSimpleWire Percolator.Verify.AbstractTradeWire3 Percolator.Verify.AbstractOpenOwnerBase
 open Percolator.Verify.AbstractOpenOwnerSimpleVault Percolator.Verify.AbstractOpenOwnerKernelRules
 open Percolator.Verify.AbstractOpenOwnerMatcherPrefix Percolator.Verify.TypedOpenEquityKernels

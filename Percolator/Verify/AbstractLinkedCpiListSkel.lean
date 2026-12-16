@@ -15,7 +15,7 @@ linked CPI can start from the state after the first one.
 namespace Percolator.Verify.AbstractLinkedCpiListSkel
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.MathSpecs
-open Percolator Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.TypedAuthenticCoreReplayPrims
+open Percolator Percolator.Verify.AbstractAuthenticCorePoolFrame Percolator.Verify.AbstractAuthenticCoreReplayPrims
 open Percolator.Verify.AbstractLinkedCpiListSpec Percolator.Verify.AbstractLinkedCpiListWriteback
 open Percolator.Verify.AbstractLinkedCpiListCommit Percolator.Verify.AbstractLinkedCpiListOuter
 open Percolator.Verify.AbstractLinkedCpiListAgree Percolator.Verify.AbstractOracleLinkedCommit

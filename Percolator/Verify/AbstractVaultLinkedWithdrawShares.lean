@@ -19,8 +19,8 @@ of `vault_withdraw_linked_core_refines` (eleven accounts, partial burn) plus `Co
 namespace Percolator.Verify.AbstractVaultLinkedWithdrawShares
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.AgaveAuto Percolator Percolator.PercolatorVault
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedAuthenticCorePoolFrame
-open Percolator.Verify.TypedAuthenticCoreReplayPrims Percolator.Verify.AbstractAuthenticModuleSlotRead
+open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractAuthenticCorePoolFrame
+open Percolator.Verify.AbstractAuthenticCoreReplayPrims Percolator.Verify.AbstractAuthenticModuleSlotRead
 open Percolator.Verify.AbstractAuthenticLinkedMarshal Percolator.Verify.AbstractAuthenticLinkedMidInv
 open Percolator.Verify.AbstractWorld Percolator.Verify.AbstractCoreHelpers
 open Percolator.Verify.AbstractCompShares Percolator.Verify.AbstractComp6Shares

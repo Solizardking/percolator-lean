@@ -12,7 +12,7 @@ top-level `serializeTx` state. `dispatch_updateOracle` identifies `Core.dispatch
 namespace Percolator.Verify.AbstractOracleLinkedCoreOp
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.Core Percolator.Core.SimpleOps
-open Percolator.Verify.TypedAuthenticCoreReplayPrims Percolator.Verify.AbstractLinkedCoreClock
+open Percolator.Verify.AbstractAuthenticCoreReplayPrims Percolator.Verify.AbstractLinkedCoreClock
 
 theorem cr_fail {α : Type} (e : UInt64) : ClockReplaySafe (SolanaM.fail e : SolanaM α) :=
   ⟨fun _ _ _ _ _ hRun => by cases hRun⟩

@@ -18,7 +18,7 @@ owner, data and executable flag from `c` (`AgaveAuto.AccountFrame`). `post` may 
 namespace Percolator.Verify.AbstractOracleLinkedCommit
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.MathSpecs LeanSVM.Verify.AgaveAuto
-open Percolator Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.TypedAuthenticCoreReplayPrims
+open Percolator Percolator.Verify.AbstractAuthenticCorePoolFrame Percolator.Verify.AbstractAuthenticCoreReplayPrims
 open Percolator.Verify.AbstractAuthenticLinkedMemEq Percolator.Verify.AbstractAuthenticLinkedCommitPrims
 open Percolator.Verify.AbstractAuthenticLinkedCommitSlot Percolator.Verify.AbstractAuthenticLinkedCommitOther
 open Percolator.Verify.AbstractAuthenticLinkedCommitWriteback Percolator.Verify.AbstractOracleLinkedWriteback

@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedGovernanceSpecs
+import Percolator.Verify.AbstractGovernanceSpecsStory
 import LeanSVM.Verify.TxBuilderAuto
 import LeanSVM.Verify.ConstructiveAuto
 import LeanSVM.Verify.Hygiene

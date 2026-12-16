@@ -23,7 +23,7 @@ namespace Percolator.Verify.AbstractLinkedClockLiquidate
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.Core Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractWorld
-open Percolator.Verify.TypedAuthenticCoreReplayPrims Percolator.Verify.TypedLiqCrossState
+open Percolator.Verify.AbstractAuthenticCoreReplayPrims Percolator.Verify.TypedLiqCrossState
 open Percolator.Verify.AbstractCoreHelpers Percolator.Verify.AbstractCoreTradeOps
 open Percolator.Verify.AbstractCore21Helpers Percolator.Verify.AbstractCore21MultiDex
 open Percolator.Verify.AbstractCore21TierA Percolator.Verify.AbstractCore21ForeignFrame

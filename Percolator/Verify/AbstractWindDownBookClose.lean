@@ -10,7 +10,7 @@ lifecycle handlers into `simple_preserves_marketBookInv`.
 namespace Percolator.Verify.AbstractWindDownBookClose
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum Percolator TypedChainComposition TypedChainSums
-  AbstractMarketSumsTransport Classical AbstractSimpleSpecs TypedVaultSpecs AgaveAuto TxCommitFrame TypedSimpleWire
+  AbstractMarketSumsTransport Classical AbstractSimpleSpecs AbstractVaultSpecs AgaveAuto TxCommitFrame TypedSimpleWire
   AbstractWindDownBookBase AbstractWindDownBookTransport AbstractWindDownBookTransport2 AbstractWindDownBookTransport3
   AbstractWindDownBookVault AbstractWindDownBookSimple1 AbstractWindDownBookCloseAux AbstractWindDownBookSimple
 open TypedChainSums.Transport (key_ne_dex)

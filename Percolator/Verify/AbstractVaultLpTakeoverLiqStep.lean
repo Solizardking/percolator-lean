@@ -15,7 +15,7 @@ open Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedKernelInvPfl
 open Percolator.Verify.AbstractLiqMode1Base
-open Percolator.Verify.TypedAuthenticCorePoolFrame
+open Percolator.Verify.AbstractAuthenticCorePoolFrame
 open Percolator.Verify.AbstractVaultLpTakeoverLiqAux
 
 theorem parseIxOnly_valid {cs : SvmState} {specs : List SerializedAccSpec} {ixLen : UInt64}

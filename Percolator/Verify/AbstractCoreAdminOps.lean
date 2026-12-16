@@ -16,7 +16,7 @@ namespace Percolator.Verify.AbstractCoreAdminOps
 open LeanSVM LeanSVM.Verify Percolator
 open Percolator.Core.SimpleOps Percolator.Core.VaultOps
 open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractSimpleSpecs
-open Percolator.Verify.TypedVaultSpecs Percolator.Verify.AbstractToken2022VaultCpi
+open Percolator.Verify.AbstractVaultSpecs Percolator.Verify.AbstractToken2022VaultCpi
 open Percolator.Verify.AbstractWorld Percolator.Verify.AbstractCoreHelpers
 open Percolator.Verify.AbstractCorePoolBridge Percolator.Verify.AbstractCorePoolOps
 open Percolator.Verify.AbstractCoreAdminBridge Percolator.Verify.AbstractCoreAdminCommit

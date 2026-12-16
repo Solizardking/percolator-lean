@@ -19,7 +19,7 @@ namespace Percolator.Verify.AbstractComp6CpiTrace
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.InsuranceModule
 open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractWorld
-open Percolator.Verify.TypedAuthenticCoreReplayPrims Percolator.Verify.AbstractShareLedgerTrace
+open Percolator.Verify.AbstractAuthenticCoreReplayPrims Percolator.Verify.AbstractShareLedgerTrace
 open Percolator.Verify.AbstractRelyGuarantee Percolator.Verify.AbstractCoreHelpers
 open Percolator.Verify.AbstractCore21Helpers Percolator.Verify.AbstractCore21MultiDex
 open Percolator.Verify.AbstractCore21TierA Percolator.Verify.AbstractCompLpOps

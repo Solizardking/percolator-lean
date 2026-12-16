@@ -129,19 +129,19 @@ theorem compiled_insBufCashOp_preserves_debt
     ⟨b, after, pre, post, fun inv => read ▸ keep inv⟩
   rcases run with run | run | run | run
   · obtain ⟨b, -, -, -, -, -, pre, result, -⟩ :=
-      TypedVaultSpecs.handleDepositInsurance_gen_noWrap bounds policy ne22 run
+      AbstractVaultSpecs.handleDepositInsurance_gen_noWrap bounds policy ne22 run
     obtain ⟨after, post, -, -, read⟩ := result.stateCommit
     exact fin b after pre.stPresent post read id
   · obtain ⟨b, -, -, -, -, -, -, -, -, pre, result⟩ :=
-      TypedVaultSpecs.handleWithdrawInsurance_gen bounds policy ne22 run
+      AbstractVaultSpecs.handleWithdrawInsurance_gen bounds policy ne22 run
     obtain ⟨after, post, -, -, read⟩ := result.stateCommit
     exact fin b after pre.stPresent post read id
   · obtain ⟨b, -, -, -, -, -, pre, result, -⟩ :=
-      TypedVaultSpecs.handleDepositBuffer_gen_noWrap bounds policy ne22 run
+      AbstractVaultSpecs.handleDepositBuffer_gen_noWrap bounds policy ne22 run
     obtain ⟨after, post, -, -, read⟩ := result.stateCommit
     exact fin b after pre.stPresent post read id
   · obtain ⟨b, -, -, -, -, -, -, -, -, pre, result⟩ :=
-      TypedVaultSpecs.handleWithdrawBuffer_gen bounds policy ne22 run
+      AbstractVaultSpecs.handleWithdrawBuffer_gen bounds policy ne22 run
     obtain ⟨after, post, -, -, read⟩ := result.stateCommit
     exact fin b after pre.stPresent post read id
 

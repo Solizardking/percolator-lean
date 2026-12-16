@@ -12,7 +12,7 @@ open LeanSVM LeanSVM.Math LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify
 open LeanSVM.Verify.SplTransferAuto LeanSVM.Verify.AgaveAuto TypedArrayAuto WireAuto.CpiBufAuto
 open Percolator.Core.Kernels hiding getClockSlot
 open Percolator.Verify.AbstractToken2022VaultCpi Percolator.Verify.AbstractLiqMode1Base Percolator.Verify.TypedLiqMeta
-open Percolator.Verify.TypedVaultSpecs (kernel_checkToken_iff)
+open Percolator.Verify.AbstractVaultSpecs (kernel_checkToken_iff)
 
 variable {c : Chain} {metas : List TxAccMeta} {signers : List Pubkey}
   {ix : ByteArray} {pid : Pubkey} {hCpi : VerifyCpiHandler}

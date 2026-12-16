@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedVaultSpecs
+import Percolator.Verify.AbstractVaultSpecsCollateral
 import LeanSVM.Verify.SplTransferAuto
 import LeanSVM.Verify.WireAuto
 import LeanSVM.Verify.AgaveAuto
@@ -16,7 +16,7 @@ open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractTradeWire
 open Percolator.Verify.TypedLiqPhases Percolator.Verify.AbstractLiqMode1Base Percolator.Verify.TypedLiqId
 open Percolator.Verify.TypedLiqMeta (MPq)
 open Percolator.Verify.TypedLiqEnv4
-open Percolator.Verify.TypedVaultSpecs (VaultTokenFields token_slot_present kernel_checkToken_iff)
+open Percolator.Verify.AbstractVaultSpecs (VaultTokenFields token_slot_present kernel_checkToken_iff)
 open LeanSVM.Verify.SplTokenSpecs LeanSVM.Verify.AgaveAuto
 open TypedVaultWire (DirtyOK)
 /-- The canonical slot `i` of the transaction is not a duplicate. -/

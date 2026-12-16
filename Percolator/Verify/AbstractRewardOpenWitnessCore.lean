@@ -200,7 +200,7 @@ theorem core_handleClaimReward_exists {s : SvmState} {input : Ptr}
       step_ok ((AccountView.requireNonDup_ok_iff ..).mpr ⟨h.spl.tokNonDup, rfl⟩)
         (step_ok ((AccountView.requireNonDup_ok_iff ..).mpr ⟨h.spl.mintNonDup, rfl⟩)
         (step_ok ((AccountView.requireNonDup_ok_iff ..).mpr ⟨h.spl.vaultNonDup, rfl⟩)
-        (step_ok ((TypedVaultSpecs.kernel_checkToken_iff _ _ _).mpr ⟨Or.inl h.spl.tokKey, rfl⟩)
+        (step_ok ((AbstractVaultSpecs.kernel_checkToken_iff _ _ _).mpr ⟨Or.inl h.spl.tokKey, rfl⟩)
         (step_ok ((requireKeyEq_ok_iff ..).mpr ⟨h.spl.dexMint, rfl⟩)
         (step_ok ((requireKeyEq_ok_iff ..).mpr ⟨h.spl.dexVault, rfl⟩)
         (step_ok ((requireKeyEq_ok_iff ..).mpr ⟨h.spl.mintOwn.trans h.spl.tokKey.symm, rfl⟩)

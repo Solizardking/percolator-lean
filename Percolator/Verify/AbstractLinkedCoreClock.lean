@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedAuthenticCoreReplayPrims
+import Percolator.Verify.AbstractAuthenticCoreReplayPrims
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -18,7 +18,7 @@ the top-level `serializeTx` state of the pre-CPI commit.
 namespace Percolator.Verify.AbstractLinkedCoreClock
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.Core
-open Percolator.Verify.TypedAuthenticCoreReplayPrims
+open Percolator.Verify.AbstractAuthenticCoreReplayPrims
 
 /-- Install the transaction sysvars (Clock and Rent) of the chain state `c` into `s`. -/
 def withChainClock (c : Chain) (s : SvmState) : SvmState :=

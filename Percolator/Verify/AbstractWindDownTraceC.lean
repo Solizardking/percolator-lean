@@ -88,7 +88,7 @@ theorem op7_checkDexVault {dData : Ptr} {mint vaultPda tokProg : AccountView} {s
     Core.Kernels.checkDexVaultAndMint dData mint vaultPda tokProg s = .ok () s :=
   bind_step ((AccountView.requireNonDup_ok_iff ..).mpr ⟨hT, rfl⟩) (bind_step ((AccountView.requireNonDup_ok_iff ..).mpr
     ⟨hM, rfl⟩) (bind_step ((AccountView.requireNonDup_ok_iff ..).mpr ⟨hV, rfl⟩) (bind_step
-    ((Percolator.Verify.TypedVaultSpecs.kernel_checkToken_iff _ _ _).mpr ⟨Or.inl hTok, rfl⟩) (bind_step
+    ((Percolator.Verify.AbstractVaultSpecs.kernel_checkToken_iff _ _ _).mpr ⟨Or.inl hTok, rfl⟩) (bind_step
     ((requireKeyEq_ok_iff ..).mpr ⟨hMint, rfl⟩) (bind_step ((requireKeyEq_ok_iff ..).mpr ⟨hVault, rfl⟩) (bind_step
     ((requireKeyEq_ok_iff ..).mpr ⟨hMintOwn.trans hTok.symm, rfl⟩) ((requireKeyEq_ok_iff ..).mpr
     ⟨hVaultOwn.trans hTok.symm, rfl⟩)))))))

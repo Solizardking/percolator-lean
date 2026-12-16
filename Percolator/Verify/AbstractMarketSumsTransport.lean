@@ -2,7 +2,7 @@ import Percolator.Verify.AbstractCoreRelWireLaw
 /-! Market-credit measure `ms` (`mc` against `dexMarketCredit`) and its kernel-specific sum facts. -/
 namespace Percolator.Verify.AbstractMarketSumsTransport
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum Percolator TypedChainComposition TypedChainSums
-open TypedChainSums.Transport Classical AbstractSimpleSpecs TypedVaultSpecs AgaveAuto TxCommitFrame TypedSimpleWire
+open TypedChainSums.Transport Classical AbstractSimpleSpecs AbstractVaultSpecs AgaveAuto TxCommitFrame TypedSimpleWire
 open Core.SimpleOps Percolator.TypedAccounts PeelFrameAuto WireAuto.CpiBufAuto SymExec SvmPeel FrameAuto
 open AbstractCoreRelWireBase (Meas Sums Delta)
 variable {w : TypedWorld} {c post : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey}

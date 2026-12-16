@@ -6,8 +6,8 @@ helpers for `.committed`-mode authentic `InsuranceModule.dispatch`.
 -/
 namespace Percolator.Verify.AbstractAuthenticModulePoolHelpers
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Input LeanSVM.Verify.AgaveAuto Percolator
-open Percolator.InsuranceModule Percolator.Verify.TypedChainComposition Percolator.Verify.TypedAuthenticCorePoolFrame
-open Percolator.Verify.TypedAuthenticCoreReplayPrims Percolator.Verify.AbstractAuthenticModuleSlotRead
+open Percolator.InsuranceModule Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractAuthenticCorePoolFrame
+open Percolator.Verify.AbstractAuthenticCoreReplayPrims Percolator.Verify.AbstractAuthenticModuleSlotRead
 open Percolator.Verify.AbstractAuthenticLinkedCommitWriteback Percolator.Verify.AbstractAuthenticLinkedMidInv
 open Percolator.Verify.AbstractCorePoolHistory Percolator.Verify.TypedAgavePoolTrace
 open Percolator.Verify.AbstractInsuranceSpecs Percolator.Verify.AbstractShareLedgerIns

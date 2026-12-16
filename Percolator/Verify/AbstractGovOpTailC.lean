@@ -87,7 +87,7 @@ theorem op4_castVote_step_tail {sPost : SvmState} (hB : AgaveTxBounds c metas sg
           (GovProposal.read (serializeTx c metas sg ix cfg.govProg)
             (AccountView.dataPtr (slotOf c metas sg 0))).votingEndSlot.toNat := by
       obtain ⟨-, n', p', ix', pid', e', r', v', hp', hc0', hc1', hc2', hCast⟩ :=
-        TypedGovernanceSpecs.gov_castVote_no_double_vote_and_locks_past_end ACC_MEM_LO _ _ hLo hHi hOkOrig
+        AbstractGovernanceSpecs.gov_castVote_no_double_vote_and_locks_past_end ACC_MEM_LO _ _ hLo hHi hOkOrig
       obtain ⟨-, rfl, -, -⟩ := parseIxOnly_slot0 hB hp'
       obtain rfl : e' = slotOf c metas sg 1 := nextCursor_eq_slot hB h0lt hc0'
       obtain rfl : r' = slotOf c metas sg 2 := nextCursor_eq_slot hB h1lt hc1'

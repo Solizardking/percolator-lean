@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedInsResolvedExitBridge
-import Percolator.Verify.TypedAuthenticCorePoolFrame
+import Percolator.Verify.AbstractAuthenticCorePoolFrame
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -21,7 +21,7 @@ open Percolator Percolator.InsuranceModule
 open Percolator.Verify.AbstractInsWithdrawExists Percolator.Verify.AbstractCoreCpiDischarge
 open Percolator.Verify.AbstractInsDelayedBridge
 open Percolator.Verify.TypedInsResolvedExitBridge
-open Percolator.Verify.TypedAuthenticCorePoolFrame
+open Percolator.Verify.AbstractAuthenticCorePoolFrame
 
 /-- Committed SPL vault token account balance readback after `commitTx`. -/
 theorem commitTx_withdraw_spl_vault_debit {c : Chain} {metasW : List TxAccMeta}

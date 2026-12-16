@@ -1,6 +1,6 @@
 import Percolator.Verify.TypedLiqPrefix
 import Percolator.Verify.AbstractLiqMode1HeadlineA
-import Percolator.Verify.TypedAuthenticCorePoolHelpers
+import Percolator.Verify.AbstractAuthenticCorePoolHelpers
 import LeanSVM.Verify.InputCpiSpecs
 import LeanSVM.Verify.Hygiene
 
@@ -19,7 +19,7 @@ open Percolator.Verify.TypedKernelInvPfl
 open Percolator.Verify.TypedLiqPhases Percolator.Verify.AbstractLiqMode1Base
 open Percolator.Verify.AbstractLiqMode1Exact
 open Percolator.Verify.AbstractLiqMode1Helpers2 Percolator.Verify.TypedOpenSettleEquity
-open Percolator.Verify.TypedAuthenticCorePoolFrame
+open Percolator.Verify.AbstractAuthenticCorePoolFrame
 
 /-- Dup-marker (`+0`), owner (`+40..+72`), and dataLen (`+80..+88`) header bytes of slot `k`. -/
 def hdrSpan (specs : List SerializedAccSpec) (k : Nat) (x : Ptr) : Prop :=

@@ -1,6 +1,6 @@
 import Percolator.Verify.TypedChainSums
 import Percolator.Verify.TypedTradeAndLiqSpecs
-import Percolator.Verify.TypedVaultSpecs
+import Percolator.Verify.AbstractVaultSpecsCollateral
 import Percolator.Verify.TypedMigrationBounty
 import LeanSVM.Verify.Hygiene
 
@@ -376,7 +376,7 @@ theorem unbacked_model_no_positive_withdraw {metas : List TxAccMeta} {sg : List 
       (serializeTxWithCpi unbackedDb (⟨key 0, true⟩ :: metas) sg ix (key 0) cpi) ≠ .ok () post := by
   intro run
   obtain ⟨b, _, _, _, _, bound, _⟩ :=
-    TypedVaultSpecs.handleWithdrawCollateral_complete bounds policy (by decide) run
+    AbstractVaultSpecs.handleWithdrawCollateral_complete bounds policy (by decide) run
   have zero : (Dex.readBytes (b.acct 0).data).vaultBalance.toNat = 0 := by
     change (Dex.readBytes unbackedDex.data).vaultBalance.toNat = 0
     decide +kernel

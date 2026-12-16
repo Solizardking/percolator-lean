@@ -18,8 +18,8 @@ inside the adapter slot window.
 namespace Percolator.Verify.AbstractOracleLinkedCaller
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec LeanSVM.Verify.MathSpecs LeanSVM.Verify.CpiInvokeAuto
-open Percolator OracleAdapter Percolator.Verify.TypedAuthenticCorePoolFrame
-open Percolator.Verify.TypedAuthenticCoreReplayPrims Percolator.Verify.AbstractLinkedCoreClock
+open Percolator OracleAdapter Percolator.Verify.AbstractAuthenticCorePoolFrame
+open Percolator.Verify.AbstractAuthenticCoreReplayPrims Percolator.Verify.AbstractLinkedCoreClock
 open Percolator.Verify.AbstractOracleLinkedCalm Percolator.Verify.AbstractOracleLinkedCrankSplit
 open Percolator.Verify.AbstractOracleLinkedInvoke Percolator.Verify.AbstractOracleLinkedSlots
 

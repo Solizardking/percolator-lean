@@ -5,7 +5,8 @@ import LeanSVM.Verify.Hygiene
 set_option autoImplicit false
 namespace Percolator.Verify.AbstractInsQueueNiOppWd
 open LeanSVM Verify MathSpecs Input Percolator InsuranceModule TypedChainComposition AbstractInsuranceSpecs
-open TypedModuleMathAndIns TypedAuthenticCorePoolFrame AbstractAuthenticModuleCpiStage AbstractAuthenticModuleCpiCalls
+open TypedModuleMathAndIns AbstractAuthenticCorePoolFrame
+  AbstractAuthenticModuleCpiStage AbstractAuthenticModuleCpiCalls
 open AbstractAuthenticModuleLayout AbstractAuthenticModuleWithdrawStage AbstractAuthenticModuleWithdrawFrame
 open AbstractCorePoolHistory AbstractShareLedgerIns AbstractInsQueueNiOppWdCpi AbstractInsQueueNiOppDep
 private theorem validInput_with_linked {s0 : SvmState} {input : Ptr} {specs : List SerializedAccSpec} {ixLen : UInt64}

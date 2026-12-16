@@ -45,7 +45,7 @@ private theorem genesis_core (w : TypedWorld) {c0 : Chain} {metas : List TxAccMe
   replace hRun := (SvmPeel.bind_require_ok hRun).2
   obtain ⟨⟨⟩, _, ⟨rfl, hWrtD, oldD, hd, hDOwn, sd, -, vd⟩, hRun⟩ := via hRun (freshChecked b.tx (nd 0) (by decide))
   replace vd : SpanValid (AccountView.dataPtr (b.tx.slotPtr 0)) Dex.size := vd
-  obtain ⟨⟨⟩, _, ⟨-, rfl⟩, hRun⟩ := via hRun (TypedVaultSpecs.kernel_checkToken_iff ..).mp
+  obtain ⟨⟨⟩, _, ⟨-, rfl⟩, hRun⟩ := via hRun (AbstractVaultSpecs.kernel_checkToken_iff ..).mp
   obtain ⟨⟨⟩, _, ⟨sysId, rfl⟩, hRun⟩ := via hRun (checkSystemProgWithErr_ok_iff _ PErr.invalidSysProg _ _).mp
   have sysKey : b.tx.key 5 = systemProgId :=
     (b.tx.lift_read_keyPtr (nd 5)).symm.trans ((serializeTxWithCpi_accKey ..).symm.trans sysId)

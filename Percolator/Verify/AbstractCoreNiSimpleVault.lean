@@ -1,10 +1,10 @@
 import Percolator.Verify.TypedCoreNoninterference
 import Percolator.Verify.AbstractSimpleSpecs
-import Percolator.Verify.TypedVaultSpecs
+import Percolator.Verify.AbstractVaultSpecsCollateral
 import Percolator.Verify.AbstractCoreNiTradeA
 namespace Percolator.Verify.AbstractCoreNiSimpleVault
 open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedCoreNoninterference
-open AbstractSimpleSpecs TypedVaultSpecs AgaveAuto TxCommitFrame TypedSimpleWire
+open AbstractSimpleSpecs AbstractVaultSpecs AgaveAuto TxCommitFrame TypedSimpleWire
 variable {w : TypedWorld} {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey}
   {ix : ByteArray} {ownerKey pflKey : Pubkey} {minCap : Nat} {sPost : SvmState}
   {hCpi : VerifyCpiHandler}

@@ -9,7 +9,7 @@ import LeanSVM.Verify.SharePoolAuto
 import LeanSVM.Verify.WitnessAuto
 import Percolator.Core.Dispatch
 import Percolator.Verify.TypedOracleAmmSpecs
-import Percolator.Verify.TypedVaultSpecs
+import Percolator.Verify.AbstractVaultSpecsCollateral
 import Percolator.Verify.AbstractExactVaultSpecFrame
 import Percolator.Verify.AbstractExactVaultSpecAlgebra
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec LeanSVM.Verify.DoStep Percolator
@@ -66,7 +66,7 @@ theorem core_collateral_credit
       post.readU64 (b.dataPtr 1 + PflOff.totalLockedMm) = b.sPre.readU64 (b.dataPtr 1 + PflOff.totalLockedMm) ∧
       vaultNavNat post (b.slotPtr 1) = vaultNavNat b.sPre (b.slotPtr 1) + (byteArrayReadU64 ix 1).toNat := by
   obtain ⟨b, _, _, _, _, pre, result, _, room⟩ :=
-    Percolator.Verify.TypedVaultSpecs.handleDepositCollateral_complete_noWrap bounds policy hNe22 run
+    Percolator.Verify.AbstractVaultSpecs.handleDepositCollateral_complete_noWrap bounds policy hNe22 run
   have token : b.key 6 = splTokenProgId := by
     rw [List.getElem?_eq_getElem (Nat.lt_of_lt_of_le (by decide : 6 < 7) b.hLen)] at classic
     exact Option.some.inj classic

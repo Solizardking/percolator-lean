@@ -178,7 +178,7 @@ theorem compiled_depositInsurance_ins_buf_laws
       MktInsStepLaw pid sg m1 m2 ∧ MktBufStepLaw pid sg m1 m2 ∧
       (ResolvedFrontedZero m1 → ResolvedFrontedZero m2) := by
   obtain ⟨b, -, -, -, -, -, pre, result, noWrap⟩ :=
-    TypedVaultSpecs.handleDepositInsurance_gen_noWrap bounds policy hNe22 run
+    AbstractVaultSpecs.handleDepositInsurance_gen_noWrap bounds policy hNe22 run
   obtain ⟨m2, hm2, -, -, read⟩ := result.stateCommit
   exact vault_laws_of_records .depositInsurance pre.stPresent hm2
     ⟨congrArg Market.status read, congrArg (UInt64.toNat ∘ Market.insFronted) read,
@@ -211,7 +211,7 @@ theorem compiled_withdrawBuffer_ins_buf_laws
       MktInsStepLaw pid sg m1 m2 ∧ MktBufStepLaw pid sg m1 m2 ∧
       (ResolvedFrontedZero m1 → ResolvedFrontedZero m2) := by
   obtain ⟨b, auth, -, nonzero, authority, positive, funded, -, -, pre, result⟩ :=
-    TypedVaultSpecs.handleWithdrawBuffer_gen bounds policy hNe22 run
+    AbstractVaultSpecs.handleWithdrawBuffer_gen bounds policy hNe22 run
   obtain ⟨m2, hm2, -, -, read⟩ := result.stateCommit
   have preRead : Market.readBytes (b.acct 1).data = Market.read b.sPre (b.dataPtr 1) := pre.stRead
   rw [← preRead] at nonzero authority funded
@@ -237,7 +237,7 @@ theorem compiled_claimReward_ins_buf_laws
       MktInsStepLaw pid sg m1 m2 ∧ MktBufStepLaw pid sg m1 m2 ∧
       (ResolvedFrontedZero m1 → ResolvedFrontedZero m2) := by
   obtain ⟨b, -, -, -, -, -, -, -, -, pre, result, -⟩ :=
-    TypedVaultSpecs.handleClaimReward_complete bounds policy hNe22 run
+    AbstractVaultSpecs.handleClaimReward_complete bounds policy hNe22 run
   obtain ⟨m2, hm2, -, -, read⟩ := result.stateCommit
   exact vault_laws_of_records .claimReward pre.stPresent hm2
     ⟨congrArg Market.status read, congrArg (UInt64.toNat ∘ Market.insFronted) read,

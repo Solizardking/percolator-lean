@@ -91,7 +91,8 @@ theorem lpB_and_tick_trace (stSl : UInt64) : ∃ snap2 snap3 : Snapshot fTrack, 
   let snap2 : Snapshot fTrack := ⟨c2, fNav1, hc2 ▸ (fSnap2 stSl).bound⟩
   let snap3 : Snapshot fTrack := ⟨{ c2 with slot := 5700 }, fNav1, hc3 ▸ (fSnap3 stSl).bound⟩
   have hCh3 : snap3.chain = fChain3 stSl := hc3
-  have hStEq : TypedAuthenticCoreReplayPrims.serializeLinkedCoreTx concreteTypedWorld.progId (fSnap1 stSl).chain fMetasB
+  have hStEq : AbstractAuthenticCoreReplayPrims.serializeLinkedCoreTx concreteTypedWorld.progId
+  (fSnap1 stSl).chain fMetasB
       fSgB fIxB fTrack.moduleId fAuthCpi = bFast := (hAgreeB.2.2.2.2 fCoreProg).trans bFast_eq
   let hExec : LinkedInsWithdrawExec fTrack (fSnap1 stSl) snap2 := {
     metas := fMetasB, sg := fSgB, ix := fIxB, hCpi := fAuthCpi, post := postB, env := fEnv, hInv := fChain1_inv stSl,

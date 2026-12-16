@@ -1,18 +1,18 @@
 /-
   Percolator.Verify.AbstractCoreVaultBridge
   Commit-level readback for compiled `handleDepositCollateral` (Op 6) and
-  `handleWithdrawCollateral` (Op 7), connecting `TypedVaultSpecs` to `AbsRel`.
+  `handleWithdrawCollateral` (Op 7), connecting `AbstractVaultSpecs` to `AbsRel`.
 -/
 import Percolator.Verify.AbstractWorld
 import Percolator.Verify.AbstractCoreHelpers
-import Percolator.Verify.TypedVaultSpecs
+import Percolator.Verify.AbstractVaultSpecsCollateral
 import LeanSVM.Verify.Hygiene
 
 namespace Percolator.Verify.AbstractCoreVaultBridge
 
 open LeanSVM LeanSVM.Verify Percolator
 open Percolator.Core.VaultOps Percolator.Verify.TypedChainComposition
-open Percolator.Verify.AbstractToken2022VaultCpi Percolator.Verify.TypedVaultSpecs
+open Percolator.Verify.AbstractToken2022VaultCpi Percolator.Verify.AbstractVaultSpecs
 open Percolator.Verify.AbstractWorld Percolator.Verify.AbstractCoreHelpers
 
 private theorem tokProg_spl_of_vault {progId : Pubkey} {c : AccountDb} {w : AbstractWorld}

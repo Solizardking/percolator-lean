@@ -8,7 +8,7 @@ for `commitCpiCalleeWritable` (parameterized by plain pointers/lengths for fast 
 namespace Percolator.Verify.AbstractAuthenticLinkedCommitWriteback
 
 open LeanSVM LeanSVM.Verify LeanSVM.ABI LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.MathSpecs
-open AccountView Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.TypedAuthenticCoreReplayPrims
+open AccountView Percolator.Verify.AbstractAuthenticCorePoolFrame Percolator.Verify.AbstractAuthenticCoreReplayPrims
 open Percolator.Verify.AbstractAuthenticLinkedCommitPrims Percolator.Verify.AbstractAuthenticLinkedCommit7
 open Percolator.Verify.AbstractAuthenticLinkedCommitSlot
 

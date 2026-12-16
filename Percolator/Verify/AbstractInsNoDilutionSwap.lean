@@ -7,7 +7,7 @@ namespace Percolator.Verify.AbstractInsNoDilutionSwap
 
 open LeanSVM LeanSVM.Verify LeanSVM.Input LeanSVM.CPI LeanSVM.Verify.LinkedCpiAuto CpiInvokeAuto AgaveAuto
 open Percolator Percolator.Core Percolator.InsuranceModule TypedChainComposition AbstractCorePoolHistory
-  TypedAuthenticCoreReplayPrims
+  AbstractAuthenticCoreReplayPrims
 
 private theorem scf_log64 (a b c d e : UInt64) : SwapCpiFree (log64 a b c d e) := fun _ _ _ => rfl
 local macro "scf_auto" : tactic => `(tactic| repeat' with_reducible first

@@ -14,7 +14,7 @@ the allocation counter and linked-callee list of `u2`.
 namespace Percolator.Verify.AbstractVaultLinkedTakeoverSweepWire
 
 open LeanSVM LeanSVM.Verify LeanSVM.CPI LeanSVM.Verify.CpiInvokeAuto Percolator Percolator.PercolatorVault
-open Percolator.Verify.TypedAuthenticCoreReplayPrims Percolator.Verify.AbstractShareLedgerVaultTakeover
+open Percolator.Verify.AbstractAuthenticCoreReplayPrims Percolator.Verify.AbstractShareLedgerVaultTakeover
 open Percolator.Verify.AbstractShareLedgerVaultTakeoverCommit
 open Percolator.Verify.AbstractLinkedCpiListSpec Percolator.Verify.AbstractLinkedCpiListSlotAccs
 open Percolator.Verify.AbstractLinkedCfgKeep Percolator.Verify.AbstractLinkedTraceHead

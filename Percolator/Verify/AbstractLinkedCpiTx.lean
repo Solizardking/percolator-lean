@@ -1,6 +1,6 @@
 import Percolator.Verify.AbstractCpiWitnessKit
 import Percolator.Verify.AbstractAuthenticModuleDepositStage
-import Percolator.Verify.TypedAuthenticCoreReplayPrims
+import Percolator.Verify.AbstractAuthenticCoreReplayPrims
 import LeanSVM.Verify.Hygiene
 /-! # Parametric Linked-CPI Transaction (`AbstractLinkedCpiTx`, Issue #171)
 
@@ -19,7 +19,7 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractLinkedCpiTx
 open LeanSVM LeanSVM.Verify LeanSVM.ABI LeanSVM.Verify.WitnessAuto LeanSVM.Verify.AgaveAuto AccountView
 open Percolator Percolator.InsuranceModule Percolator.Verify.AbstractCpiWitnessKit
-open Percolator.Verify.AbstractAuthenticModuleDepositStage Percolator.Verify.TypedAuthenticCoreReplayPrims
+open Percolator.Verify.AbstractAuthenticModuleDepositStage Percolator.Verify.AbstractAuthenticCoreReplayPrims
 
 /-- A caller run `prog s0` that reaches one linked CPI from `sPre` into `calleeProg` (finishing in `u`) and
     hands the syscall's memory through to its own end. -/

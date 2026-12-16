@@ -29,7 +29,10 @@ import Percolator.Verify.AbstractSimpleSpecsA
 import Percolator.Verify.AbstractSimpleSpecsB
 import Percolator.Verify.AbstractSimpleSpecsC
 import Percolator.Verify.AbstractSimpleSpecs
-import Percolator.Verify.TypedVaultSpecs
+import Percolator.Verify.AbstractVaultSpecsFresh
+import Percolator.Verify.AbstractVaultSpecsFinalize
+import Percolator.Verify.AbstractVaultSpecsTransfers
+import Percolator.Verify.AbstractVaultSpecsCollateral
 import Percolator.Verify.TypedEwmaAndOcoSpecs
 import Percolator.Verify.TypedMatcherSpecs
 import Percolator.Verify.TypedRewardModuleSpecs
@@ -78,7 +81,12 @@ import Percolator.Verify.AbstractVaultAmmRewardsQueue
 import Percolator.Verify.AbstractVaultAmmRewardsAmm
 import Percolator.Verify.AbstractVaultAmmRewards
 import Percolator.Verify.TypedVaultAuditSpecs
-import Percolator.Verify.TypedGovernanceSpecs
+import Percolator.Verify.AbstractGovernanceSpecsAlgebra
+import Percolator.Verify.AbstractGovernanceSpecsPda
+import Percolator.Verify.AbstractGovernanceSpecsFrame
+import Percolator.Verify.AbstractGovernanceSpecsVote
+import Percolator.Verify.AbstractGovernanceSpecsClose
+import Percolator.Verify.AbstractGovernanceSpecsStory
 import Percolator.Verify.AbstractIncentivesSpecsSchedule
 import Percolator.Verify.AbstractIncentivesSpecsApplied
 import Percolator.Verify.AbstractIncentivesSpecsSubmit

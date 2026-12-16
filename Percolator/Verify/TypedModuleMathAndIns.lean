@@ -2,7 +2,7 @@
 import Percolator.Verify.AbstractInsuranceSpecs
 import Percolator.Verify.AbstractKernelSpecs
 import Percolator.Verify.TypedTradeAndLiqSpecs
-import Percolator.Verify.TypedVaultSpecs
+import Percolator.Verify.AbstractVaultSpecsCollateral
 import Percolator.Verify.AbstractSimpleSpecs
 
 namespace Percolator.Verify.TypedModuleMathAndIns
@@ -150,7 +150,7 @@ theorem insModule_late_depositor_ins5000_floor {cash fronted total finalCash fin
 
 /-! ### Committed market transitions for vault operations and open-PnL resolution -/
 section CoreMktInsLaw
-open Percolator.Verify.TypedVaultSpecs Percolator.Core.VaultOps Percolator.Core.SimpleOps
+open Percolator.Verify.AbstractVaultSpecs Percolator.Core.VaultOps Percolator.Core.SimpleOps
 open Percolator.Verify.AbstractSimpleSpecs (handleResolveMarket_spec)
 def CoreMktInsStep (progId : Pubkey) (signers : List Pubkey) (c c' : Chain) : Prop :=
   ∀ k m1 m2, c.accts k = some m1 → c'.accts k = some m2 → MktInsStepLaw progId signers m1 m2
@@ -644,7 +644,7 @@ theorem compiled_loss_preserves_vault_bound {d m p lp : Ptr} {s s' : SvmState} {
     allowBankrupt s s' ret rfl rfl rfl rfl hRun
   ctx.rd ▸ hBuckets ▸ hV ▸ hSolvent
 section
-open Core.VaultOps TypedVaultSpecs in
+open Core.VaultOps AbstractVaultSpecs in
 theorem core_withdrawBuffer_mktInsStepLaw {c : Chain} {metas : List TxAccMeta} {signers : List Pubkey}
     {ix : ByteArray} {pid : Pubkey} (hB : AgaveTxBounds c metas signers ix) {hCpi : VerifyCpiHandler}
     (hPol : CpiPolicyAgave pid hCpi) (hNe22 : pid ≠ splToken2022ProgId) {post : SvmState} (h : handleWithdrawBuffer

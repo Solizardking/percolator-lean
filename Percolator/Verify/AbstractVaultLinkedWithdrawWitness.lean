@@ -19,7 +19,7 @@ Core DEX vault balance from 2000 to 1500, so the step is not the identity on eit
 namespace Percolator.Verify.AbstractVaultLinkedWithdrawWitness
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.WitnessAuto Percolator Percolator.PercolatorVault
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedAuthenticCoreReplayPrims
+open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractAuthenticCoreReplayPrims
 open Percolator.Verify.AbstractCoreHelpers Percolator.Verify.AbstractCompShares
 open Percolator.Verify.AbstractCpiWitnessKit
 open Percolator.Verify.AbstractVaultDepositPre (vaultPieces tokPieces mintPieces vaultKey recKey depositorKey

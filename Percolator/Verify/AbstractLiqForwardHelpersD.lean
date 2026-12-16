@@ -185,7 +185,7 @@ theorem mode0_bundle_vault {c metas sg ix pid} (b : TxSlotBundle c metas sg ix p
   refine bind_step ((AccountView.requireNonDup_ok_iff ..).mpr ⟨(b.slot_info (nd 6)).2.2.1, rfl⟩) ?_
   refine bind_step ((AccountView.requireNonDup_ok_iff ..).mpr ⟨(b.slot_info (nd 4)).2.2.1, rfl⟩) ?_
   refine bind_step ((AccountView.requireNonDup_ok_iff ..).mpr ⟨(b.slot_info (nd 5)).2.2.1, rfl⟩) ?_
-  refine bind_step ((TypedVaultSpecs.kernel_checkToken_iff ..).mpr ⟨Or.inl ((key 6).trans token), rfl⟩) ?_
+  refine bind_step ((AbstractVaultSpecs.kernel_checkToken_iff ..).mpr ⟨Or.inl ((key 6).trans token), rfl⟩) ?_
   refine bind_step ((requireKeyEq_ok_iff ..).mpr
     ⟨(key 4).trans (mint.symm.trans (congrArg Dex.quoteMint rd).symm), rfl⟩)
     (bind_step ((requireKeyEq_ok_iff ..).mpr

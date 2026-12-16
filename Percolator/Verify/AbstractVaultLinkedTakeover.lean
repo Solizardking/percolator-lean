@@ -25,7 +25,7 @@ namespace Percolator.Verify.AbstractVaultLinkedTakeover
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.MathSpecs Percolator
 open Percolator.PercolatorVault
 open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractWorld
-open Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.TypedAuthenticCoreReplayPrims
+open Percolator.Verify.AbstractAuthenticCorePoolFrame Percolator.Verify.AbstractAuthenticCoreReplayPrims
 open Percolator.Verify.AbstractCoreHelpers Percolator.Verify.AbstractCore21TierA
 open Percolator.Verify.AbstractCore21MultiDex Percolator.Verify.AbstractCore21ForeignFrame
 open Percolator.Verify.AbstractCompShares Percolator.Verify.AbstractCoreShareFrame

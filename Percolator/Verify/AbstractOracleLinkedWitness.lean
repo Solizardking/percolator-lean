@@ -18,7 +18,7 @@ namespace Percolator.Verify.AbstractOracleLinkedWitness
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.WitnessAuto Percolator Percolator.OracleAdapter
 open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractWorld
 open Percolator.Verify.AbstractCoreHelpers Percolator.Verify.AbstractCoreAdminOps
-open Percolator.Verify.TypedAuthenticCoreReplayPrims Percolator.Verify.AbstractCpiWitnessKit
+open Percolator.Verify.AbstractAuthenticCoreReplayPrims Percolator.Verify.AbstractCpiWitnessKit
 open Percolator.Verify.AbstractLinkedCoreClock Percolator.Verify.AbstractOracleLinkedCut
 open Percolator.Verify.AbstractOracleLinkedWitnessPre Percolator.Verify.AbstractOracleLinkedWitnessCore
 open Percolator.Verify.AbstractOracleLinked

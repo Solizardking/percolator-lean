@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractVaultLinkedTakeoverPhases
-import Percolator.Verify.TypedAuthenticCorePoolFrame
+import Percolator.Verify.AbstractAuthenticCorePoolFrame
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -13,7 +13,7 @@ slots. Both are stated over `ValidSerializedInput`, so they apply to the linked 
 namespace Percolator.Verify.AbstractVaultLinkedTakeoverSlots
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.CpiInvokeAuto Percolator Percolator.PercolatorVault
-open Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.AbstractShareLedgerVaultTakeover
+open Percolator.Verify.AbstractAuthenticCorePoolFrame Percolator.Verify.AbstractShareLedgerVaultTakeover
 
 private theorem cursor_step {s : SvmState} {specs : List SerializedAccSpec} {ixLen : UInt64}
     (valid : ValidSerializedInput s ACC_MEM_LO specs ixLen) {k : Nat} (hk : k < specs.length)
