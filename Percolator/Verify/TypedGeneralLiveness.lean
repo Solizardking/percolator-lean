@@ -171,7 +171,7 @@ private theorem openMargins (hs : L.side ≠ SIDE_FLAT)
   obtain ⟨iVal, stepI⟩ := computeMarginWithAdlFloor_spec roomB runI
   exact ⟨eff, a, nM, b, nI, t, run, runM, runI, step, stepM, stepI, allocI.trans (allocM.trans alloc),
     newMargin_toNat value mVal rfl, newMargin_toNat value iVal rfl⟩
-private theorem afterSet {set : SolanaM Unit} {k : Unit → SolanaM α} {C : SvmState → Prop} {Q : α → SvmState → Prop}
+theorem afterSet {set : SolanaM Unit} {k : Unit → SolanaM α} {C : SvmState → Prop} {Q : α → SvmState → Prop}
     (write : ∃ t, set s = .ok () t ∧ t.stackSp = s.stackSp ∧ C t)
     (next : ∀ t, C t → ExecAuto.ExecOk (k ()) t Q) : ExecAuto.ExecOk (set >>= k) s Q :=
   match write with | ⟨t, run, _, post⟩ => ExecAuto.ExecOk.bind_of_eq run (next t post)

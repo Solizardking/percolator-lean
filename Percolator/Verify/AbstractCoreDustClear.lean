@@ -181,7 +181,8 @@ theorem handleClearDeadLeg_active_dust_ok (bounds : AgaveTxBounds c (op17Metas d
   obtain ⟨sA1, hK1, spK1, cK1⟩ := ctx_set_Leg_entryK f0 c0 (if L0.side = SIDE_LONG then M0.kLong else M0.kShort)
   obtain ⟨sA2, hK2, spK2, cK2⟩ := ctx_set_Leg_posPnl f0 cK1 0
   have hRmSync : StackRoom sA2 40 := (room.mono (by omega)).of_sp_eq (spK2.trans spK1)
-  obtain ⟨_, sa, hSync1, -⟩ := TypedGeneralLiveness.sync_act pf idxLt c.slot cK2 hRmSync target.2.2.2.1 target.2.2.2.2 hF
+  obtain ⟨_, sa, hSync1, -⟩ :=
+    TypedGeneralLiveness.sync_act pf idxLt c.slot cK2 hRmSync target.2.2.2.1 target.2.2.2.2 hF
   obtain ⟨_, _, _, _, _, hMmN, hImN, lockFits, capFits⟩ := hF
   obtain ⟨nM, nI, a1, a2, cs, lf1, -⟩ :=
     syncLegMargins_spec pf idxLt c.slot sA2 sa cK2.rd cK2.rm cK2.rh cK2.rl hRmSync hSync1
