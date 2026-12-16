@@ -1,6 +1,6 @@
 import Percolator.Verify.AbstractCore21TierA
 import Percolator.Verify.AbstractCore21ForeignNonSpl
-import Percolator.Verify.AbstractReduceOnlySpread
+import Percolator.Verify.AbstractReduceOnlyBilatPrims
 
 /-! Two-tier `AbstractWorld` reduce-only refinement, invariants, Op 11/23/trace lifts, and witnesses. -/
 
@@ -12,7 +12,7 @@ open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedTradeWire3 P
 open Percolator.Verify.AbstractCoreTradeOps Percolator.Verify.AbstractCoreWitness
 open Percolator.Verify.AbstractCore21Helpers AbstractCore21MultiDex AbstractCore21ForeignNonSpl
 open Percolator.Verify.AbstractCore21CapHelpers AbstractCore21TierASlices AbstractCore21TierA
-open Percolator.Verify.AbstractReduceOnlyGuard AbstractReduceOnlyCoreHelpers
+open Percolator.Verify.AbstractReduceOnlyGuard AbstractReduceOnlyCoreHelpers AbstractReduceOnlyBilatPrims
 
 def OffMarkAdmitted (m : Market) (allowWide : UInt8) (execPrice : UInt64) : Prop :=
   allowWide = 0 → execPrice ≠ 0 → execPrice ≠ m.markPrice → m.mmBps ≤ m.imBps ∧
@@ -21,19 +21,11 @@ def PortfolioWorldImOk (slot : Nat) (p : PortfolioState) : Prop :=
   p.hdr.totalIm.toNat ≤ p.hdr.capital.toNat + p.hdr.totalLockedMm.toNat ∧ ∀ j : Fin 8, (p.legs j).active ≠ 0 →
     (p.legs j).side ≠ SIDE_FLAT → (p.legs j).lastRefreshSlot.toNat = slot ∧ (p.legs j).bankruptMark = 0 ∧
       (p.legs j).cachedMm ≤ (p.legs j).lockedMm
-def reducedMkt (M : Market) (LL LS : Leg) (qty : UInt64) : Market :=
-  debitedMkt (debitedMkt { M with
-    oiLong := M.oiLong - qty, oiShort := M.oiShort - qty,
-    rawBasisLong := M.rawBasisLong - qty, rawBasisShort := M.rawBasisShort - qty,
-    adlLong := ADL_ONE, adlShort := ADL_ONE } LL qty) LS qty
-def reducedLeg (H : PortfolioHeader) (L : Leg) (M_after : Market) (qty curSlot : UInt64) : Leg :=
-  let L' := debitedLeg L qty
-  let nM := UInt64.ofNat (newMarginNat L' M_after M_after.mmBps)
-  { L' with
-    cachedMm := nM, cachedIm := UInt64.ofNat (newMarginNat L' M_after M_after.imBps),
-    lastRefreshSlot := curSlot, bankruptMark := 0,
-    postOracle := (if M_after.lastOracleSlot == curSlot then 1 else 0),
-    lockedMm := (lockRebal L.lockedMm nM H.capital H.totalLockedMm).1 }
+/-- Post-trade leg of the compiled reducing close: a full close frees the slot (`zeroLeg`, so `active = 0`),
+    matching `AbstractReduceOnlyOffMark.tradeCore_mode1_offMark_exists`. A partial close keeps the debited leg.
+    This models settled legs (`posPnl = 0`), which is the `pnlL`/`pnlS` premise of that compiled theorem. -/
+def closedLeg (H : PortfolioHeader) (L : Leg) (M M_after : Market) (qty curSlot : UInt64) : Leg :=
+  if L.rawBasis = qty then zeroLeg else reducedLeg (settledHdr H L M) (settledLeg H L M curSlot) M_after qty curSlot
 def ReduceOnlyCloseStep (dexKey mktKey pLKey pSKey : Pubkey) (slotL slotS : Fin 8)
     (qty execPrice : UInt64) (allowWide : UInt8) (w w' : AbstractWorld) : Prop :=
   ∃ d d' m m' pL pL' pS pS', (w.dex dexKey = some d ∧ w.markets mktKey = some m ∧ w.portfolios pLKey = some pL ∧
@@ -46,8 +38,8 @@ def ReduceOnlyCloseStep (dexKey mktKey pLKey pSKey : Pubkey) (slotL slotS : Fin 
       (execPrice ≠ 0 → execPrice < m.markPrice → PortfolioWorldImOk w.slot pL')) ∧
     (DexPres d d' ∧ MktPres m m' ∧ m' = reducedMkt m (pL.legs slotL) (pS.legs slotS) qty ∧
       m'.buffer = m.buffer ∧ m'.cumBadDebtPaid = m.cumBadDebtPaid ∧ pL'.hdr.dex = dexKey ∧ pS'.hdr.dex = dexKey ∧
-      pL'.legs slotL = reducedLeg (settledHdr pL.hdr (pL.legs slotL) m) (pL.legs slotL) m' qty (UInt64.ofNat w.slot) ∧
-      pS'.legs slotS = reducedLeg (settledHdr pS.hdr (pS.legs slotS) m) (pS.legs slotS) m' qty (UInt64.ofNat w.slot)) ∧
+      pL'.legs slotL = closedLeg pL.hdr (pL.legs slotL) m m' qty (UInt64.ofNat w.slot) ∧
+      pS'.legs slotS = closedLeg pS.hdr (pS.legs slotS) m m' qty (UInt64.ofNat w.slot)) ∧
     (pL'.hdr.capital.toNat + pL'.hdr.totalLockedMm.toNat + pS'.hdr.capital.toNat + pS'.hdr.totalLockedMm.toNat +
       d.totalCapital.toNat = pL.hdr.capital.toNat + pL.hdr.totalLockedMm.toNat + pS.hdr.capital.toNat +
       pS.hdr.totalLockedMm.toNat + d'.totalCapital.toNat ∧ w' = { w with
@@ -94,8 +86,10 @@ theorem reduceOnlyCloseStep_reduces_oi_and_leg {dexKey mktKey pLKey pSKey : Pubk
       w'.portfolios pLKey = some pL' ∧ w.portfolios pSKey = some pS ∧ w'.portfolios pSKey = some pS' ∧
       m'.oiLong.toNat < m.oiLong.toNat ∧ m'.oiShort.toNat < m.oiShort.toNat ∧
       m'.rawBasisLong.toNat < m.rawBasisLong.toNat ∧ m'.rawBasisShort.toNat < m.rawBasisShort.toNat ∧
-      ((pL.legs slotL).rawBasis = qty → (pL'.legs slotL).side = SIDE_FLAT ∧ (pL'.legs slotL).rawBasis = 0) ∧
-      ((pS.legs slotS).rawBasis = qty → (pS'.legs slotS).side = SIDE_FLAT ∧ (pS'.legs slotS).rawBasis = 0) := by
+      ((pL.legs slotL).rawBasis = qty → pL'.legs slotL = zeroLeg) ∧
+      ((pS.legs slotS).rawBasis = qty → pS'.legs slotS = zeroLeg) ∧
+      (qty < (pL.legs slotL).rawBasis → (pL'.legs slotL).rawBasis = (pL.legs slotL).rawBasis - qty) ∧
+      (qty < (pS.legs slotS).rawBasis → (pS'.legs slotS).rawBasis = (pS.legs slotS).rawBasis - qty) := by
   obtain ⟨_, _, m, m', pL, pL', pS, pS', ⟨_, hM, hPL, hPS, hNe, _⟩, ⟨_, _, _, _, _, hq0, _, _, hoiL, hoiS, heiL,
     heiS, _⟩, ⟨_, _, hmEq, _, _, _, _, hLegL, hLegS⟩, ⟨_, hw⟩⟩ := hS
   have hSub (a : UInt64) (ha : qty ≤ a) : (a - qty).toNat < a.toNat := (MathAuto.toNat_sub_eq
@@ -103,13 +97,16 @@ theorem reduceOnlyCloseStep_reduces_oi_and_leg {dexKey mktKey pLKey pSKey : Pubk
   subst hw
   refine ⟨m, m', pL, pL', pS, pS', hM, mapUpdate_self .., hPL, by simp [mapUpdate_ne _ _ hNe, mapUpdate_self], hPS,
     mapUpdate_self .., ?_⟩
-  rw [hmEq, reducedMkt]
-  simp only [debitedMkt]
-  split
+  have hPart (H : PortfolioHeader) (L : Leg) (h : qty < L.rawBasis) :
+      (closedLeg H L m m' qty (UInt64.ofNat w.slot)).rawBasis = L.rawBasis - qty := by
+    simp [closedLeg, reducedLeg, debitedLeg, settledLeg, Ne.symm (UInt64.ne_of_lt h)]
+  refine ⟨?_, ?_, ?_, ?_, fun h => hLegL ▸ ite_eq_left h, fun h => hLegS ▸ ite_eq_left h, fun h => hLegL ▸ hPart _ _ h,
+    fun h => hLegS ▸ hPart _ _ h⟩
+  all_goals rw [hmEq, reducedMkt, baseRedMkt]
+  all_goals simp only [debitedMkt]
   all_goals split
-  all_goals exact ⟨hSub _ hoiL, hSub _ hoiS, heiL ▸ hSub _ hoiL, heiS ▸ hSub _ hoiS,
-    fun h => hLegL ▸ ⟨by simp [reducedLeg, debitedLeg, h], by simp [reducedLeg, debitedLeg, h]⟩,
-    fun h => hLegS ▸ ⟨by simp [reducedLeg, debitedLeg, h], by simp [reducedLeg, debitedLeg, h]⟩⟩
+  all_goals split
+  all_goals first | exact hSub _ hoiL | exact hSub _ hoiS | exact heiL ▸ hSub _ hoiL | exact heiS ▸ hSub _ hoiS
 theorem compiled_op11_reduceOnly_tierA {progId dexKey qMint vPda : Pubkey} {hCpi : VerifyCpiHandler}
     {c : AccountDb} {w : AbstractWorld} {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {post :
     SvmState} (hR : AbsRel progId c w) (hI : TierAInv dexKey qMint vPda w) (hB : AgaveTxBounds c metas signers ix)
@@ -136,9 +133,7 @@ private def roMkt : Market := { zeroMarket with
 private def roPfl (sd : UInt8) : PortfolioState := {
   hdr := { zeroHeader with magic := MAGIC_PORTFOLIO, dex := witnessDexKey },
   legs := fun j => if j = 0 then { zeroLeg with active := 1, marketId := 1, side := sd, rawBasis := 50 } else zeroLeg }
-private def roPostPfl (sd : UInt8) (m' : Market) : PortfolioState := { roPfl sd with
-  legs := fun j => if j = 0 then
-    reducedLeg (settledHdr (roPfl sd).hdr ((roPfl sd).legs 0) roMkt) ((roPfl sd).legs 0) m' 50 0 else zeroLeg }
+private def roPostPfl (sd : UInt8) : PortfolioState := { roPfl sd with legs := fun _ => zeroLeg }
 def roWitnessWorld : AbstractWorld := { witnessWorld with
   markets := mapUpdate witnessWorld.markets ⟨10, 0, 0, 0⟩ roMkt,
   portfolios := mapUpdate (mapUpdate witnessWorld.portfolios ⟨11, 0, 0, 0⟩ (roPfl SIDE_LONG)) ⟨12, 0, 0, 0⟩
@@ -164,21 +159,22 @@ theorem roWitness_step_nonvacuous :
     let m' := reducedMkt roMkt ((roPfl SIDE_LONG).legs 0) ((roPfl SIDE_SHORT).legs 0) 50
     let w' : AbstractWorld := { roWitnessWorld with
       markets := mapUpdate roWitnessWorld.markets ⟨10, 0, 0, 0⟩ m'
-      portfolios := mapUpdate (mapUpdate roWitnessWorld.portfolios ⟨11, 0, 0, 0⟩ (roPostPfl SIDE_LONG m'))
-        ⟨12, 0, 0, 0⟩ (roPostPfl SIDE_SHORT m') }
+      portfolios := mapUpdate (mapUpdate roWitnessWorld.portfolios ⟨11, 0, 0, 0⟩ (roPostPfl SIDE_LONG))
+        ⟨12, 0, 0, 0⟩ (roPostPfl SIDE_SHORT) }
     ReduceOnlyCloseStep witnessDexKey ⟨10, 0, 0, 0⟩ ⟨11, 0, 0, 0⟩ ⟨12, 0, 0, 0⟩ 0 0 50 POS_SCALE 0 roWitnessWorld w' ∧
       TierAStepPost witnessDexKey (dexOf witnessDexAcct).quoteMint (dexOf witnessDexAcct).vaultPda
         roWitnessWorld w' := by
   intro m' w'
   have hStep : ReduceOnlyCloseStep witnessDexKey ⟨10, 0, 0, 0⟩ ⟨11, 0, 0, 0⟩ ⟨12, 0, 0, 0⟩ 0 0 50 POS_SCALE 0
-      roWitnessWorld w' := ⟨dexOf witnessDexAcct, dexOf witnessDexAcct, roMkt, m', roPfl SIDE_LONG, roPostPfl SIDE_LONG
-    m', roPfl SIDE_SHORT, roPostPfl SIDE_SHORT m', ⟨by simp [roWitnessWorld, witnessWorld], by simp [roWitnessWorld],
+      roWitnessWorld w' := ⟨dexOf witnessDexAcct, dexOf witnessDexAcct, roMkt, m', roPfl SIDE_LONG, roPostPfl SIDE_LONG,
+    roPfl SIDE_SHORT, roPostPfl SIDE_SHORT, ⟨by simp [roWitnessWorld, witnessWorld], by simp [roWitnessWorld],
     by simp [roWitnessWorld, mapUpdate_ne _ _ (by decide : (⟨11, 0, 0, 0⟩ : Pubkey) ≠ ⟨12, 0, 0, 0⟩)], by simp
     [roWitnessWorld], by decide, rfl, rfl, rfl⟩, ⟨fun _ _ hm => absurd rfl hm, by decide, rfl, by decide, rfl, by
     decide, by decide, by decide, by decide, by decide, rfl, rfl, fun _ hg => absurd hg (UInt64.lt_irrefl _),
     fun _ hl => absurd hl (UInt64.lt_irrefl _)⟩, ⟨DexPres.refl _, ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, fun _ =>
     ⟨UInt64.le_refl _, UInt64.le_refl _, by decide, Or.inl rfl, fun _ => rfl, fun h => absurd h (by decide)⟩⟩, rfl, rfl,
-    rfl, rfl, rfl, rfl, rfl⟩, ⟨rfl, congrArg (fun d => { w' with dex := d }) (funext fun k => dite (k = witnessDexKey)
+    rfl, rfl, rfl, rfl, rfl⟩, ⟨by simp [roPostPfl], congrArg (fun d => { w' with dex := d }) (funext fun k =>
+    dite (k = witnessDexKey)
     (fun hk => by simp [hk, roWitnessWorld, witnessWorld]) (fun hk => by simp [roWitnessWorld,
     mapUpdate_ne _ _ hk]))⟩⟩
   exact ⟨hStep, reduceOnlyCloseStep_preserves_tierA roWitness_tierA hStep⟩
