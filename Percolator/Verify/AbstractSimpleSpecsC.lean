@@ -34,7 +34,7 @@ theorem genesisRecord {base mint vault : Ptr} {bump decimals freeze : UInt8}
     _ _ _ _ hv run)⟩
 private theorem initVaultCpis (b : Lifecycle.InitDexAccs.Bundle c metas signers ix p)
     {hCpi : VerifyCpiHandler} (hPol : CpiPolicyAgave p hCpi)
-    (hGuard : hCpi = defaultCpiHandler ∨ (p ≠ splToken2022ProgId ∧ Token2022NoOwnerEscalation p hCpi))
+    (hGuard : hCpi = defaultCpiHandler ∨ Token2022NoOwnerEscalation p hCpi)
     {top s2 s3 s4 : SvmState} {bump : UInt8} {rent cur : UInt64}
     (tokId : accKey (b.tx.sPreCpi hCpi) (b.tx.slotPtr 4) = splTokenProgId ∨
       accKey (b.tx.sPreCpi hCpi) (b.tx.slotPtr 4) = splToken2022ProgId)
@@ -145,7 +145,7 @@ private theorem initVaultCpis (b : Lifecycle.InitDexAccs.Bundle c metas signers 
     `Token2022NoOwnerEscalation`: mint acceptance, vault CPI isolation (`dataLen ≤ 165`), genesis `Dex` record. -/
 theorem initDex_effect {c metas signers ix p t hCpi} (bounds : AgaveTxBounds c metas signers ix)
     (policy : CpiPolicyAgave p hCpi)
-    (hGuard : hCpi = defaultCpiHandler ∨ (p ≠ splToken2022ProgId ∧ Token2022NoOwnerEscalation p hCpi))
+    (hGuard : hCpi = defaultCpiHandler ∨ Token2022NoOwnerEscalation p hCpi)
     (unpackAt : ∀ {v}, Lifecycle.InitDexAccs.unpack ACC_MEM_LO (serializeTxWithCpi c metas signers ix p hCpi) =
       .ok v (serializeTxWithCpi c metas signers ix p hCpi) →
       Lifecycle.InitDexAccs.unpack ACC_MEM_LO (serializeTx c metas signers ix p) =

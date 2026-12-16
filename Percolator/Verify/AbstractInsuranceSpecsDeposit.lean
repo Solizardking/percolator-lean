@@ -202,7 +202,9 @@ theorem Kit.signedWithdrawal {s t u : SvmState} {k : UInt8}
   simpa only [decodeCpiInvocation, memReadU64_eq_readU64, u64_add_assoc, UInt64.reduceAdd, cooldownPtr, delayPtr,
     show accKey t mkt = readPubkey t (mkt + ABI.accKeyOffset) from rfl] using sd pre
 /-- The payout `handleWithdraw` asks Core for: the live pro-rata share of the pool cash, capped by the locked exit
-    quote when a withdraw delay is configured. The Core CPI runs exactly when it is positive. -/
+    quote when a withdraw delay is configured. The Core CPI runs exactly when it is positive. This is the payout on
+    a live market: `mkt` owned by Percolator, full size, market magic, and `marketId` equal to the pool's. For an
+    invalid or reused market the handler forces the cash to zero (`InsuranceModule.lean:708-715`), so it pays `0`. -/
 abbrev Kit.withdrawPayoutNat (s : SvmState) (pool receipt mkt : AccountView) (ix : LeanSVM.ByteSlice)
     (cashOff : UInt64) : Nat :=
   let burn := (s.readU64 (ix.ptr + 1)).toNat

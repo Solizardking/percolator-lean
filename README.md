@@ -13,7 +13,7 @@ Companion programs provide quoting, pooled liquidity, oracles, incentives and vo
 
 ## What is proved, in one page
 
-The implementation is `13,098` lines of Lean. The proof stack is **`99` files and `24,499` lines** in
+The implementation is `13,098` lines of Lean. The proof stack is **`99` files and `24,501` lines** in
 [`Percolator/Verify/`](Percolator/Verify/), down from `1,970` files and `417,123` lines (`17.0x` smaller). It
 is organised so that a person can audit it top-down:
 
@@ -214,7 +214,7 @@ the market's designated authority.
 shares. Fronting and bankruptcy can cause the specified pool losses without a module bug.
 
 **Proof boundary:**
-[Pool/market binding (Compiled)](Percolator/Verify/AbstractInsuranceSpecsDeposit.lean#L226) ·
+[Pool/market binding (Compiled)](Percolator/Verify/AbstractInsuranceSpecsDeposit.lean#L228) ·
 [Exact payout (Compiled)](Percolator/Verify/AbstractInsuranceSpecsWithdraw.lean#L215) ·
 [Compiled share ledger (Conditional on MktInsStepLaw)](Percolator/Verify/PromiseInsuranceLp.lean#L99) ·
 [Core withdraw CPI marshalling (forward)](Percolator/Verify/TypedInsCpiForward.lean#L275).

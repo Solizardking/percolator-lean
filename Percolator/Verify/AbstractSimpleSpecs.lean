@@ -184,7 +184,7 @@ theorem handleInitDex_accepts_kyc_extension
     Token2022.requireCollateralMint b.mintPtr b.tokProgPtr decimals ((1 : UInt8) == 1)
       Err.illegalOwner Err.invalidAccountData Err.uninitializedAccount PErr.invalidParams
       (b.tx.sPreCpi hCpi) = .ok () (b.tx.sPreCpi hCpi) ∧
-    (∀ t, CpiPolicyAgave p hCpi → p ≠ splToken2022ProgId → Token2022NoOwnerEscalation p hCpi →
+    (∀ t, CpiPolicyAgave p hCpi → Token2022NoOwnerEscalation p hCpi →
       (∀ {v}, Lifecycle.InitDexAccs.unpack ACC_MEM_LO (serializeTxWithCpi c metas signers ix p hCpi) =
         .ok v (serializeTxWithCpi c metas signers ix p hCpi) →
         Lifecycle.InitDexAccs.unpack ACC_MEM_LO (serializeTx c metas signers ix p) =
@@ -197,9 +197,9 @@ theorem handleInitDex_accepts_kyc_extension
           vaultPda := readPubkey b'.tx.sPre (AccountView.keyPtr b'.vaultPdaPtr) }) ∧
         ∃ s4 : SvmState, s4.readU64 (b'.tx.slotPtr 3 + ABI.accDataLenOffset) ≤ 165) := by
   refine ⟨Token2022Specs.requireCollateralMint_accepts_kyc_extension
-    hOwner hTok22 hLen hNe355 hPtr hAcctTy hInit hDec hTy hTag hTlvLen, fun t pol hNe22 h22 unpackAt run => ?_⟩
+    hOwner hTok22 hLen hNe355 hPtr hAcctTy hInit hDec hTy hTag hTlvLen, fun t pol h22 unpackAt run => ?_⟩
   obtain ⟨b', _, _, rec, _, s4, _, _, _, _, _, _, hLen165, _⟩ :=
-    initDex_effect bounds pol (Or.inr ⟨hNe22, h22⟩) unpackAt run
+    initDex_effect bounds pol (Or.inr h22) unpackAt run
   exact ⟨b', rec, s4, hLen165⟩
 /-- The serialized test-92 mint: base mint, mint discriminator, and three KYC TLVs. -/
 def test92KycMint : ByteArray :=

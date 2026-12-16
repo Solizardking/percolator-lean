@@ -241,7 +241,7 @@ theorem getClockSlot_plain {s s' : SvmState} {r : UInt64} (h : LeanSVM.getClockS
   all_goals cases hclk
   all_goals exact ⟨_, _, rfl⟩
 
-/-- Token-2022 `InitializeAccount3` CPI frame: under `CpiPolicyAgave` + `Token2022NoOwnerEscalation`,
+/-- Token-2022 `InitializeAccount3` CPI frame: under `Token2022NoOwnerEscalation`,
     `dataLen` never grows past 165 and all writes stay within `ownerPtr .. ownerPtr + 213`. -/
 theorem tokenInitializeAccount3_tok22_frame
     {progId : Pubkey} {hCpi : VerifyCpiHandler} (h22 : Token2022NoOwnerEscalation progId hCpi)
@@ -366,7 +366,7 @@ theorem tokenInitializeAccount3_initVault_step
     {c : Chain} {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {p : Pubkey}
     (b : TxSlotBundle c metas signers ix p 6) (nd : ∀ i, b.nonDup i = true)
     {hCpi : VerifyCpiHandler} (hPol : CpiPolicyAgave p hCpi)
-    (hGuard : hCpi = defaultCpiHandler ∨ (p ≠ splToken2022ProgId ∧ Token2022NoOwnerEscalation p hCpi))
+    (hGuard : hCpi = defaultCpiHandler ∨ Token2022NoOwnerEscalation p hCpi)
     {s2 s3 s4 : SvmState} (hHand : s3.cpiHandler = hCpi)
     (hSpLo : 224 ≤ s3.stackSp.toNat) (hSpHi : s3.stackSp.toNat ≤ STACK_MEM_HI.toNat)
     (hTokKey : b.key 4 = splTokenProgId ∨ b.key 4 = splToken2022ProgId)
@@ -403,7 +403,7 @@ theorem tokenInitializeAccount3_initVault_step
     exact ⟨len ▸ Nat.le_refl _, hW3.trans_same (initFr.weaken fun _ hx => Or.inr (by
       simp only [inSpanNat, inSpan, d3, own3, UInt64.reduceToNat] at hx ⊢
       omega))⟩
-  · rcases hGuard with rfl | ⟨hNe22, h22⟩
+  · rcases hGuard with rfl | h22
     · exact absurd (key4.trans tk22)
         (defaultCpiHandler_tokenInitializeAccount3_not_2022 hHand hSpLo hSpHi i4.1 (by omega)
           i3.1 (by omega) i2.1 (by omega) (by omega) (by omega) hInit)
