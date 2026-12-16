@@ -1,0 +1,270 @@
+import Percolator.Verify.AbstractInsuranceSpecsLayout
+import Percolator.Verify.PromiseVaultLp
+import Percolator.Verify.PromiseVaultWithdrawStack
+
+/-!
+# Companion backward safety (`#200` items 1, 2, 14)
+
+Each theorem reads a safety fact out of ONE successful run of a compiled companion handler. Accounts are the
+handler's own (its parse and `nextCursor` chain at the entry state `s`), and every later state is named by the
+handler step that produced it, from `s` to the final state `t`. No layout or CPI-contract premise is assumed.
+The vault payout bound takes one entry premise on `s.stackSp` (`PromiseVaultWithdrawStack.withdraw_room`).
+-/
+
+namespace Percolator.Verify.PromiseCompBackwardSafety
+
+open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritable requireKeyEq requireKeyNe getClockSlot
+open LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.DoStep LeanSVM.Verify.SvmPeel
+open Percolator.InsuranceModule Percolator.Verify.AbstractInsuranceSpecs
+open Percolator.PercolatorVault Percolator.Verify.PromiseVaultLp Percolator.Verify.AbstractCompanionSuite
+
+local macro "pstep " h:ident : tactic => `(tactic| obtain ⟨_, -, $h⟩ := bind_pureM_ok $h)
+
+/-- **Insurance / Buffer `Withdraw` enforces `minPayout`.** A successful `handleWithdrawK` (either pool kind) is this
+    chain of its own steps: the cooldown check `s → a`, the queue cap `a → b`, the pro-rata `live` payout on the
+    market `cash` read at `b` (`b → d`), then the bookkeeping, the Core withdraw CPI and the event log `d → t`. The
+    CPI (run only when `payout > 0`) and the event carry `payout = min live capLimit`, which is `≥ minPayout`. -/
+theorem handleWithdrawK_minPayout_enforced {kind : UInt8} {input : Ptr} {s t : SvmState}
+    (run : handleWithdrawK kind input s = .ok () t) :
+    insAccounts% destTok, parseIxOnly input s = .ok (n, pool, ix, progId) s ∧ cursorChain% destTok,
+      ∃ (capLimit live : UInt64) (a b d : SvmState),
+        let r := receipt.dataPtr
+        let burn := s.readU64 (ix.ptr + 1)
+        let shares := s.readU64 (pool.dataPtr + InsPoolOff.totalShares)
+        let cd := s.readU64 (pool.dataPtr + InsPoolOff.cooldownSlots)
+        let delay := a.readU64 (pool.dataPtr + InsPoolOff.withdrawDelaySlots)
+        let newRec := s.readU64 (r + InsRecOff.shares) - burn
+        let cash := if (decide (readPubkey b mkt.ownerPtr = readPubkey b percProg.keyPtr) &&
+            decide (b.readU64 (mkt + ABI.accDataLenOffset) ≥ MktOff.size) && b.readU32 (mkt.dataPtr + MktOff.magic) ==
+            MAGIC_MARKET && b.readU64 (mkt.dataPtr + MktOff.marketId) == b.readU64 (pool.dataPtr + InsPoolOff.marketId))
+          then b.readU64 (mkt.dataPtr + poolCashOff kind) else 0
+        let payout := if live ≤ capLimit then live else capLimit
+        (if cd > 0 then do SolanaM.require ((← InsuranceModule.getClockSlot) ≥ (← checkedAdd64 (← loadU64 r
+            InsRecOff.lastDepositSlot) cd)) IErr.cooldownActive else pure ()) s = .ok () a ∧
+        exitCapLimit r delay burn a = .ok capLimit b ∧ Math.mulDiv64 burn cash shares b = .ok live d ∧
+        (if ix.len == 17 then s.readU64 (ix.ptr + 9) else 0) ≤ payout ∧
+        (do storeU64 r InsRecOff.shares newRec
+            let oldMin ← loadU64 r InsRecOff.minShares
+            storeU64 r InsRecOff.minShares (if newRec == 0 then 0 else if oldMin ≤ newRec then oldMin else newRec)
+            storeU64 pool.dataPtr InsPoolOff.totalShares (shares - burn)
+            commitExitQueue r delay burn capLimit
+            if payout > 0 then
+              SolanaM.require (← AccountView.isWritable dex) Err.invalidAccountData
+              SolanaM.require (← AccountView.isWritable mkt) Err.invalidAccountData
+              SolanaM.require (← AccountView.isWritable destTok) Err.invalidAccountData
+              SolanaM.require (← AccountView.isWritable vaultPda) Err.invalidAccountData
+              LeanSVM.Token2022.checkTokenOr2022ProgWithErr tokProg PErr.invalidTokenProg
+              let accs7 ← stackAlloc 56
+              storeU64 accs7 0 dex
+              storeU64 accs7 8 mkt
+              storeU64 accs7 16 pool
+              storeU64 accs7 24 destTok
+              storeU64 accs7 32 mint
+              storeU64 accs7 40 vaultPda
+              storeU64 accs7 48 tokProg
+              let bump ← loadU8 pool.dataPtr InsPoolOff.bump
+              cpiWithdrawInsurance percProg accs7 payout mkt.keyPtr (pool.dataPtr + InsPoolOff.cooldownSlots)
+                (pool.dataPtr + InsPoolOff.withdrawDelaySlots) bump (poolWithdrawOp kind) (poolTag kind)
+            log64 EVT_INS_WITHDRAW burn payout (shares - burn) cash) d = .ok () t := by
+  unfold handleWithdrawK at run
+  svm_symexec run using [InsuranceModule.requireNonDup, checkInsPool]
+  replace run := withdrawMinRead run
+  svm_symexec run
+  obtain ⟨⟨⟩, a, hCool, run⟩ := (bind_ok_iff ..).mp (iteJoin (y := pure ()) (next := fun _ => _)
+    (x := InsuranceModule.getClockSlot >>= fun cur => loadU64 _ _ >>= fun dep => checkedAdd64 dep _ >>= fun unl =>
+      SolanaM.require (cur ≥ unl) _) (by
+      simp only [bind_assoc, pure_bind]
+      exact run))
+  obtain ⟨capLimit, b, hCap, run⟩ := (bind_ok_iff ..).mp (SvmPeel.bind_loadU64_ok run)
+  replace run := Kit.peel_optLoadBool (SvmPeel.bind_loadU64_ok (SvmPeel.bind_loadU64_ok (SvmPeel.bind_loadU32_ok
+    (SvmPeel.bind_dataLen_ok (SvmPeel.bind_pubkeyEq_ok run)))))
+  obtain ⟨live, d, hLive, run⟩ := (bind_ok_iff ..).mp run
+  obtain ⟨hMin, run⟩ := SvmPeel.bind_require_ok run
+  exact ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, hparse, hcursor, hcursor_1, hcursor_2, hcursor_3, hcursor_4, hcursor_5,
+    hcursor_6, hcursor_7, hcursor_8, _, _, _, _, _, hCool, hCap, hLive, of_decide_eq_true hMin, run⟩
+
+set_option hygiene false in
+/-- Shared head of the vault handlers: `parseIxOnly`, the count guard, the `receipt` and `owner` cursors. -/
+local macro "pvHead " run:ident : tactic => `(tactic| (
+  obtain ⟨⟨n, vault, ix, prog⟩, hp, $run⟩ := bind_pureM_ok $run
+  dsimp -zeta only at $run:ident
+  obtain ⟨hn, $run⟩ := SvmPeel.bind_require_ok $run
+  obtain ⟨receipt, h1, $run⟩ := bind_pureM_ok $run
+  obtain ⟨owner, h2, $run⟩ := bind_pureM_ok $run))
+
+private theorem queued_le_live {r : Ptr} {delay burn live slot out : UInt64} {s t : SvmState}
+    (h : pvQueuedPayout r delay burn live slot s = .ok out t) : out ≤ live := by
+  unfold pvQueuedPayout pvExitCapLimit at h
+  split at h
+  · svm_peel_ext_all h
+    obtain ⟨_, _, -, h⟩ := (bind_ok_iff ..).mp h
+    obtain ⟨rfl, -⟩ := (pure_ok_iff ..).mp h
+    grind
+  · exact ((pure_ok_iff ..).mp h).1 ▸ UInt64.le_refl _
+
+/-- **Vault `Withdraw` pays at most the pro-rata share of spot equity.** The conclusion is the handler's own chain
+    of steps from `s` to `t`. The clock read `s → c`, the pending-share store `c → p` and the market-context frame
+    `p → navIn` are its only writes ahead of `loadFreshPvNav`, which ends in `spotIn` with `cap = equity`. The
+    live-spot alignment check passes on that same `spotIn`, `live` is priced at `priceIn`, the queue gate gives
+    `payout ≤ live`, and from `mid` the handler runs the Core `WithdrawCollateral` CPI of exactly `payout` (only when
+    `payout > 0`) and the exit gate. `hSp` is the only premise besides the run: the entry stack pointer leaves
+    `304 + 8 * n` bytes, `n` the account count at `input` (the model's `stackAlloc` never fails, and the live-spot
+    check may run one `8`-byte division per trailing market). -/
+theorem handleWithdrawVault_payout_le_spot_equity {input : Ptr} {s t : SvmState}
+    (hSp : 304 + 8 * (s.readU64 input).toNat ≤ s.stackSp.toNat) (run : handleWithdrawVault input s = .ok () t) :
+    ∃ (n : UInt64) (vault receipt owner destTok dex pfl auth mint dexVault tokProg percProg : AccountView)
+      (ix : LeanSVM.ByteSlice) (prog mktStart mCtx : Ptr) (slot nMk cap nav live payout : UInt64)
+      (c p navIn spotIn priceIn queueIn queueOut accrued burned mid : SvmState),
+      parseIxOnly input s = .ok (n, vault, ix, prog) s ∧ vault.nextCursor s = .ok receipt s ∧
+      receipt.nextCursor s = .ok owner s ∧ owner.nextCursor s = .ok destTok s ∧ destTok.nextCursor s = .ok dex s ∧
+      dex.nextCursor s = .ok pfl s ∧ pfl.nextCursor s = .ok auth s ∧ auth.nextCursor s = .ok mint s ∧
+      mint.nextCursor s = .ok dexVault s ∧ dexVault.nextCursor s = .ok tokProg s ∧
+      tokProg.nextCursor s = .ok percProg s ∧
+      let v := vault.dataPtr
+      let r := receipt.dataPtr
+      let pend := c.readU64 (r + PvRecOff.pendingWithdrawShares)
+      let burn := priceIn.readU64 (ix.ptr + 1)
+      let shares := priceIn.readU64 (v + PvOff.totalShares)
+      let equity := equityOf pfl.dataPtr spotIn
+      PercolatorVault.getClockSlot s = .ok slot c ∧
+      storeU64 v PvOff.totalPendingShares (c.readU64 (v + PvOff.totalPendingShares) -
+        if c.readU64 (ix.ptr + 1) ≥ pend then pend else c.readU64 (ix.ptr + 1)) c = .ok () p ∧
+      pvDepositMktCount v pfl (n - 1) p = .ok nMk p ∧
+      (if n > 11 then percProg.nextCursor else pure 0) p = .ok mktStart p ∧
+      (do let m ← stackAlloc 24
+          storeU64 m 0 mktStart
+          storeU64 m 8 percProg.keyPtr
+          storeU64 m 16 nMk
+          pure m) p = .ok mCtx navIn ∧
+      loadFreshPvNav v pfl percProg mCtx slot 0 navIn = .ok (cap, nav) spotIn ∧ cap.toNat = equity ∧
+      pvCheckDepositSpotAligned v pfl percProg mCtx true spotIn = .ok () priceIn ∧ 0 < burn ∧ burn ≤ shares ∧
+      (if cap == 0 then pure 0 else Math.mulDiv64 burn cap shares) priceIn = .ok live queueIn ∧
+      live.toNat = burn.toNat * equity / shares.toNat ∧ payout.toNat ≤ equity ∧
+      pvQueuedPayout r (queueIn.readU64 (v + PvOff.withdrawDelaySlots)) burn live slot queueIn = .ok payout queueOut ∧
+      payout ≤ live ∧ accruePvReceipt r slot queueOut = .ok () accrued ∧
+      storeU64 v PvOff.totalShares (shares - burn) accrued = .ok () burned ∧
+      pvApplyWithdrawReceipt receipt owner (priceIn.readU64 (r + PvRecOff.shares) - burn) burn burned = .ok () mid ∧
+      (do if payout > 0 then
+            let accs7 ← stackAlloc 56
+            storeU64 accs7 0 dex
+            storeU64 accs7 8 pfl
+            storeU64 accs7 16 auth
+            storeU64 accs7 24 destTok
+            storeU64 accs7 32 mint
+            storeU64 accs7 40 dexVault
+            storeU64 accs7 48 tokProg
+            let bump ← loadU8 v PvOff.pdaBump
+            cpiVaultTransfer7 percProg accs7 IxOp.withdrawCollateral payout vault.keyPtr bump 1 mktStart
+              (if c.readU64 (pfl.dataPtr + PflOff.totalIm) == 0 then n - 11 else navIn.readU64 (mCtx + 16))
+          pvRequireExitGate pfl.dataPtr payout) mid = .ok () t := by
+  unfold handleWithdrawVault at run
+  pvHead run
+  (iterate 8 svm_peel_step_ext run)
+  rename_i destTok h3 dex h4 pfl h5 auth h6 mint h7 dexVault h8 tokProg h9 percProg h10
+  (repeat pstep run)
+  obtain ⟨slot, c, hClock, run⟩ := (bind_ok_iff ..).mp run
+  (iterate 4 pstep run)
+  replace run := SvmPeel.bind_loadU64_ok run
+  (iterate 2 pstep run)
+  (iterate 3 replace run := SvmPeel.bind_loadU64_ok run)
+  obtain ⟨⟨⟩, p, hPend, run⟩ := (bind_ok_iff ..).mp (SvmPeel.bind_checkedSub64_ok run).2
+  unfold pvDepositMktCount at run
+  obtain ⟨nMk, hMk, run⟩ := bind_pureM_ok run
+  dsimp only at run
+  obtain ⟨mktStart, hMs, run⟩ := bind_pureM_ok (iteJoin run)
+  obtain ⟨mCtx, navIn, hCtx, run⟩ := (bind_ok_iff ..).mp (show ((stackAlloc 24 >>= fun m =>
+      storeU64 m 0 _ >>= fun _ => storeU64 m 8 _ >>= fun _ => storeU64 m 16 _ >>= fun _ => pure m) >>= _) p = _ by
+    simp only [bind_assoc, pure_bind]
+    exact run)
+  replace run := SvmPeel.bind_loadU64_ok run
+  (iterate 2 pstep run)
+  obtain ⟨⟨cap, nav⟩, spotIn, hNav, run⟩ := (bind_ok_iff ..).mp run
+  obtain ⟨⟨⟩, priceIn, hSpot, run⟩ := (bind_ok_iff ..).mp run
+  (iterate 3 replace run := SvmPeel.bind_loadU64_ok run)
+  obtain ⟨hb, run⟩ := SvmPeel.bind_require_ok run
+  simp only [Bool.and_eq_true, decide_eq_true_eq] at hb
+  obtain ⟨live, queueIn, hLive, run⟩ := (bind_ok_iff ..).mp (iteJoin run)
+  obtain ⟨payout, queueOut, hQueue, run⟩ := (bind_ok_iff ..).mp (SvmPeel.bind_loadU64_ok run)
+  obtain ⟨⟨⟩, accrued, hAccrue, run⟩ := (bind_ok_iff ..).mp run
+  obtain ⟨⟨⟩, burned, hBurn, run⟩ := (bind_ok_iff ..).mp run
+  obtain ⟨⟨⟩, mid, hApply, run⟩ := (bind_ok_iff ..).mp run
+  have hCap : cap.toNat = equityOf (AccountView.dataPtr pfl) spotIn := (freshNav hNav).1
+  have hLe := queued_le_live hQueue
+  have hSh := UInt64.le_trans hb.1.1.2 hb.1.2
+  simp only [Bool.and_eq_true, decide_eq_true_eq] at hn
+  have room := PromiseVaultWithdrawStack.withdraw_room hSp hp hn.1 hClock hPend hMk hCtx hNav hSpot
+  have hEq := hCap ▸ liveFloor room hLive
+  refine ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, hp, h1, h2,
+    h3, h4, h5, h6, h7, h8, h9, h10, hClock, hPend, hMk, hMs, hCtx, hNav, hCap, hSpot, hb.1.1.1, hSh, hLive,
+    hEq, Nat.le_trans (hEq ▸ UInt64.le_iff_toNat_le.mp hLe)
+      (Nat.div_le_of_le_mul (Nat.mul_le_mul_right _ (UInt64.le_iff_toNat_le.mp hSh))),
+    hQueue, hLe, hAccrue, hBurn, hApply, run⟩
+
+/-- **Vault `Withdraw`**: `owner` signed, and `receipt` is this program's `MAGIC_PVREC` of `vault` recording `owner`. -/
+theorem pvWithdraw_requires_owner_signer {input : Ptr} {s t : SvmState}
+    (run : handleWithdrawVault input s = .ok () t) :
+    ∃ (n : UInt64) (vault receipt owner : AccountView) (ix : LeanSVM.ByteSlice) (prog : Ptr),
+      parseIxOnly input s = .ok (n, vault, ix, prog) s ∧ vault.nextCursor s = .ok receipt s ∧
+      receipt.nextCursor s = .ok owner s ∧ s.readU8 (owner + ABI.accIsSignerOffset) ≠ 0 ∧
+      accOwner s receipt = readPubkey s prog ∧ s.readU32 (receipt.dataPtr + PvRecOff.magic) = MAGIC_PVREC ∧
+      readPubkey s (receipt.dataPtr + PvRecOff.vault) = accKey s vault ∧
+      readPubkey s (receipt.dataPtr + PvRecOff.owner) = accKey s owner := by
+  unfold handleWithdrawVault at run
+  pvHead run
+  (iterate 19 pstep run)
+  (iterate 20 svm_peel_step_ext run)
+  exact ⟨n, vault, receipt, owner, ix, prog, hp, h1, h2, ‹_›, ‹_›, ‹_›, ‹_›, ‹_›⟩
+
+/-- **Vault `Deposit`**: `depositor` signed. An initialized receipt records its key. A fresh one must itself sign. -/
+theorem pvDeposit_requires_owner_signer {input : Ptr} {s t : SvmState}
+    (run : handleDepositVault input s = .ok () t) :
+    ∃ (n : UInt64) (vault receipt depositor : AccountView) (ix : LeanSVM.ByteSlice) (prog : Ptr),
+      parseIxOnly input s = .ok (n, vault, ix, prog) s ∧ vault.nextCursor s = .ok receipt s ∧
+      receipt.nextCursor s = .ok depositor s ∧ s.readU8 (depositor + ABI.accIsSignerOffset) ≠ 0 ∧
+      accOwner s receipt = readPubkey s prog ∧
+      (s.readU32 (receipt.dataPtr + PvRecOff.magic) = 0 → s.readU8 (receipt + ABI.accIsSignerOffset) ≠ 0) ∧
+      (s.readU32 (receipt.dataPtr + PvRecOff.magic) ≠ 0 →
+        s.readU32 (receipt.dataPtr + PvRecOff.magic) = MAGIC_PVREC ∧
+        readPubkey s (receipt.dataPtr + PvRecOff.vault) = accKey s vault ∧
+        readPubkey s (receipt.dataPtr + PvRecOff.owner) = accKey s depositor) := by
+  unfold handleDepositVault at run
+  pvHead run
+  (iterate 17 pstep run)
+  (iterate 14 svm_peel_step_ext run)
+  refine ⟨n, vault, receipt, owner, ix, prog, hp, h1, h2, ‹_›, ‹_›, ?_⟩
+  rcases (do_ite_ok_iff ..).mp run with ⟨hc, run⟩ | ⟨hc, run⟩
+  · svm_peel_step_ext run
+    exact ⟨fun _ => ‹_›, fun hn => absurd (beq_iff_eq.mp hc) hn⟩
+  · (iterate 5 svm_peel_step_ext run)
+    exact ⟨fun hz => absurd (beq_iff_eq.mpr hz) hc, fun _ => ⟨‹_›, ‹_›, ‹_›⟩⟩
+
+/-- **Vault `CancelWithdraw`**: `owner` signed, and `receipt` is this program's `MAGIC_PVREC` recording `owner`. -/
+theorem pvCancel_requires_owner_signer {input : Ptr} {s t : SvmState}
+    (run : handleCancelWithdrawVault input s = .ok () t) :
+    ∃ (vault receipt owner : AccountView) (ix : LeanSVM.ByteSlice) (prog : Ptr),
+      parseStrict3 input PErr.aliasedAccounts s = .ok (vault, receipt, owner, ix, prog) s ∧
+      s.readU8 (owner + ABI.accIsSignerOffset) ≠ 0 ∧ accOwner s receipt = readPubkey s prog ∧
+      s.readU32 (receipt.dataPtr + PvRecOff.magic) = MAGIC_PVREC ∧
+      readPubkey s (receipt.dataPtr + PvRecOff.vault) = accKey s vault ∧
+      readPubkey s (receipt.dataPtr + PvRecOff.owner) = accKey s owner := by
+  unfold handleCancelWithdrawVault at run
+  obtain ⟨⟨vault, receipt, owner, ix, prog⟩, hp, run⟩ := bind_pureM_ok run
+  dsimp only at run
+  svm_peel_ext_all run
+  exact ⟨vault, receipt, owner, ix, prog, hp, ‹_›, ‹_›, ‹_›, ‹_›, ‹_›⟩
+
+/-- **LimitMatcher `CancelAll` (Op 4)**: `owner` signed, and `book` is this program's `MAGIC_MRET` recording `owner`. -/
+theorem limitMatcher_cancelAll_requires_owner_signer {input : Ptr} {s t : SvmState}
+    (run : LimitMatcher.handleCancelAll input s = .ok () t) :
+    ∃ (book owner : AccountView) (ix : LeanSVM.ByteSlice) (prog : Ptr),
+      parseStrict2 input PErr.aliasedAccounts s = .ok (book, owner, ix, prog) s ∧
+      s.readU8 (owner + ABI.accIsSignerOffset) ≠ 0 ∧ accOwner s book = readPubkey s prog ∧
+      s.readU32 (book.dataPtr + LimitMatcher.BookOff.magic) = MAGIC_MRET ∧
+      accKey s owner = readPubkey s (book.dataPtr + LimitMatcher.BookOff.owner) := by
+  unfold LimitMatcher.handleCancelAll at run
+  obtain ⟨⟨book, owner, ix, prog⟩, hp, run⟩ := bind_pureM_ok run
+  dsimp only at run
+  svm_peel_ext_all run
+  exact ⟨book, owner, ix, prog, hp, ‹_›, ‹_›, ‹_›, ‹_›⟩
+
+#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.PromiseCompBackwardSafety."

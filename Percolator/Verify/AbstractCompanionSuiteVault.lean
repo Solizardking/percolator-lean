@@ -7,8 +7,8 @@ import Percolator.Verify.AbstractCompanionSuiteAmm
 namespace Percolator.Verify.AbstractCompanionSuite
 
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.DoStep
-open LeanSVM.Verify.SvmPeel LeanSVM.Verify.PeelFrameAuto LeanSVM.Verify.MathAuto
-open LeanSVM.Math LeanSVM.Verify.MathSpecs
+open LeanSVM.Verify.SvmPeel LeanSVM.Verify.MathAuto
+open LeanSVM.Math
 
 local macro "step " h:ident " with " v:rcasesPat st:rcasesPat hr:rcasesPat : tactic =>
   `(tactic| obtain ⟨$v, $st, $hr, $h⟩ := (bind_ok_iff ..).mp $h)
@@ -17,12 +17,12 @@ local macro "skipStep " h:ident : tactic => `(tactic| obtain ⟨_, _, _, $h⟩ :
 section Vault
 open PercolatorVault LeanSVM.CPI
 
-private theorem skipIf {α β : Type} {c : Prop} [Decidable c] {a b : SolanaM α} {next : α → SolanaM β}
-    {s t : SvmState} {v : β} (h : (if c then a >>= next else b >>= next) s = .ok v t) :
-    ∃ x st, next x st = .ok v t := by
-  split at h
-  all_goals obtain ⟨x, st, _, h⟩ := (bind_ok_iff ..).mp h
-  all_goals exact ⟨x, st, h⟩
+/-- A `let x ← if c then a else b` whose continuation `next` was copied into both arms. -/
+theorem iteJoin {α β : Type} {c : Prop} [Decidable c] {x y : SolanaM α} {next : α → SolanaM β}
+    {s t : SvmState} {v : β} (h : (if c then x >>= next else y >>= next) s = .ok v t) :
+    ((if c then x else y) >>= next) s = .ok v t := by
+  by_cases hc : c
+  all_goals simpa only [hc, ↓reduceIte] using h
 
 private theorem pvOptIxPure (ix : LeanSVM.ByteSlice) (minLen off : UInt64) :
     PureM (OracleAmmMatcher.ammOptIxU64 ix minLen off) := by
@@ -96,18 +96,20 @@ private theorem freshReceiptJoin {α : Type} {magic : UInt32} {receipt : Account
     exact ⟨fun _ => bne_iff_ne.mp hSig, x, st, hNext⟩
   · exact ⟨fun hz => (hn (beq_iff_eq.mpr hz)).elim, other h⟩
 
-private theorem symmetricNav {d mCtx : Ptr} {pfl perc : AccountView} {slot cap : UInt64}
-    {mode : UInt8} {s t : SvmState}
-    (h : loadFreshPvNav d pfl perc mCtx slot mode s = .ok (cap, cap) t) :
-    ∃ st, scanPvPflPosPnlLoop pfl.dataPtr mCtx slot 0 0 mode s = .ok 0 st := by
+/-- `loadFreshPvNav` returns `cap = capital + totalLockedMm` of its final state, and `nav = cap` only when the
+    position-PnL scan summed to `0`. -/
+theorem freshNav {d mCtx : Ptr} {pfl perc : AccountView} {slot cap nav : UInt64} {mode : UInt8} {s t : SvmState}
+    (h : loadFreshPvNav d pfl perc mCtx slot mode s = .ok (cap, nav) t) :
+    cap.toNat = (t.readU64 (pfl.dataPtr + PflOff.capital)).toNat +
+      (t.readU64 (pfl.dataPtr + PflOff.totalLockedMm)).toNat ∧
+    (nav = cap → ∃ st, scanPvPflPosPnlLoop pfl.dataPtr mCtx slot 0 0 mode s = .ok 0 st) := by
   unfold loadFreshPvNav at h
   svm_peel_ext_all h
-  step h with pnl st hPnl
+  step h with pnl _ hPnl
   svm_peel_ext_all h
-  have he := ((pure_ok_iff ..).mp h).1
-  have hEq := (Prod.mk.inj he).2
-  rw [(Prod.mk.inj he).1] at hEq
-  exact ⟨st, (by simpa using hEq : pnl = 0) ▸ hPnl⟩
+  obtain ⟨he, rfl⟩ := (pure_ok_iff ..).mp h
+  obtain ⟨rfl, rfl⟩ := Prod.mk.inj he
+  exact ⟨MathAuto.toNat_add_eq ‹_›, fun hEq => ⟨_, (by simpa using hEq : pnl = 0) ▸ hPnl⟩⟩
 
 def DepositChecks (input : Ptr) (s : SvmState) : Prop :=
     ∃ (n : UInt64) (vault receipt : AccountView) (ix : LeanSVM.ByteSlice) (prog : Ptr),
@@ -130,27 +132,25 @@ private theorem depositChecks {input : Ptr} {s t : SvmState}
     exact ⟨(), _, h⟩
   obtain ⟨_, _, h⟩ := (do_bind_pure_ok_iff (pvOptIxPure _ _ _) ..).mp h
   step h with slot _ _
-  step h with nMk _ _
-  obtain ⟨_, _, h⟩ := skipIf h
+  step h with _ _ _
+  obtain ⟨_, _, _, h⟩ := (bind_ok_iff ..).mp (iteJoin h)
   step h with mCtx _ _
   (iterate 3 skipStep h)
   obtain ⟨⟨cap, nav⟩, navOut, hNav, h⟩ := (bind_ok_iff ..).mp h
-  step h with chk _ _
+  step h with _ _ _
   svm_peel_step_ext h
   have hCapEq : nav = cap := hg
   rw [hCapEq] at hNav
-  exact ⟨n, vault, receipt, ix, prog, hp, hReceipt, hSig, _, _, mCtx, slot, cap, _, navOut, hNav, symmetricNav hNav⟩
+  exact ⟨n, vault, receipt, ix, prog, hp, hReceipt, hSig, _, _, mCtx, slot, cap, _, navOut, hNav, (freshNav hNav).2 rfl⟩
 
-private theorem payoutJoin {α : Type} {cap burn shares : UInt64} {next : UInt64 → SolanaM α} {s t : SvmState} {v : α}
-    (h : (if (cap == 0) = true then pure 0 >>= next else mulDiv64 burn cap shares >>= next) s = .ok v t) :
-    ∃ payout st, ((cap = 0 ∧ payout = 0 ∧ st = s) ∨ (cap ≠ 0 ∧ mulDiv64 burn cap shares s = .ok payout st)) ∧
-      next payout st = .ok v t := by
-  rcases (do_ite_ok_iff ..).mp h with ⟨hc, h⟩ | ⟨hc, h⟩
-  · step h with _ _ hZero
-    obtain ⟨rfl, rfl⟩ := (pure_ok_iff ..).mp hZero
-    exact ⟨0, _, Or.inl ⟨beq_iff_eq.mp hc, rfl, rfl⟩, h⟩
-  · step h with payout st hPay
-    exact ⟨payout, st, Or.inr ⟨fun hz => hc (beq_iff_eq.mpr hz), hPay⟩, h⟩
+/-- The live withdraw payout is the floor `burn * cap / shares`, given the `8` bytes its division may use. -/
+theorem liveFloor {burn cap shares live : UInt64} {s t : SvmState} (room : 8 ≤ s.stackSp.toNat)
+    (h : (if cap == 0 then pure 0 else mulDiv64 burn cap shares) s = .ok live t) :
+    live.toNat = burn.toNat * cap.toNat / shares.toNat := by
+  rcases (do_ite_ok_iff ..).mp h with ⟨hc, h⟩ | ⟨-, h⟩
+  · obtain ⟨rfl, -⟩ := (pure_ok_iff ..).mp h
+    simp [beq_iff_eq.mp hc]
+  · exact (Math.mulDiv64_ok_spec _ _ _ _ _ _ room h).2.1
 
 /-- `WithdrawVault`'s `20%` exit gate on a state: no open IM, or `totalIm ≤ (capital + totalLockedMm) / 5`. -/
 def PvExitGate (f : Ptr) (t : SvmState) : Prop := t.readU64 (f + PflOff.totalIm) = 0 ∨ (t.readU64 (f +
@@ -218,7 +218,7 @@ private theorem withdrawChecks {input : Ptr} {s t : SvmState}
   (iterate 42 skipStep h)
   step h with slot _ _
   (iterate 13 skipStep h)
-  obtain ⟨_, _, h⟩ := skipIf h
+  obtain ⟨_, _, _, h⟩ := (bind_ok_iff ..).mp (iteJoin h)
   step h with mCtx _ _
   (iterate 6 skipStep h)
   obtain ⟨⟨cap, nav⟩, freshOut, hNav, h⟩ := (bind_ok_iff ..).mp h
@@ -226,9 +226,13 @@ private theorem withdrawChecks {input : Ptr} {s t : SvmState}
   (iterate 3 replace h := SvmPeel.bind_loadU64_ok h)
   obtain ⟨hb, h⟩ := SvmPeel.bind_require_ok h
   svm_norm_guard hb
-  obtain ⟨payout, queueIn, hPayout, h⟩ := payoutJoin h
-  replace hPayout : (cap = 0 ∧ payout = 0 ∧ queueIn = navOut) ∨
-      (cap ≠ 0 ∧ mulDiv64 _ cap _ navOut = .ok payout queueIn) := hPayout
+  obtain ⟨payout, queueIn, hLive, h⟩ := (bind_ok_iff ..).mp (iteJoin h)
+  have hPayout : (cap = 0 ∧ payout = 0 ∧ queueIn = navOut) ∨ (cap ≠ 0 ∧ mulDiv64 (navOut.readU64 (ix.ptr + 1)) cap
+      (navOut.readU64 (vault.dataPtr + PvOff.totalShares)) navOut = .ok payout queueIn) := by
+    rcases (do_ite_ok_iff ..).mp hLive with ⟨hc, hZero⟩ | ⟨hc, hDiv⟩
+    · obtain ⟨rfl, rfl⟩ := (pure_ok_iff ..).mp hZero
+      exact .inl ⟨beq_iff_eq.mp hc, rfl, rfl⟩
+    · exact .inr ⟨fun hz => hc (beq_iff_eq.mpr hz), hDiv⟩
   replace h := SvmPeel.bind_loadU64_ok h
   step h with out queueOut hQueue
   obtain ⟨⟨⟩, afterPre, hAccrue, h⟩ := (bind_ok_iff ..).mp h
@@ -242,12 +246,10 @@ private theorem withdrawChecks {input : Ptr} {s t : SvmState}
     le_iff_toNat.mpr hBurnTotal, hb.2, hPayout, fun room => ?_, hQueue, hAccrue, hBurn, hApply, ?_⟩
   · have he : payout.toNat = pvWithdrawPayoutNat (navOut.readU64 (ix.ptr + 1)).toNat
         (navOut.readU64 (vault.dataPtr + PvOff.totalShares)).toNat cap.toNat := by
-      rcases hPayout with ⟨hc, hp0, _⟩ | ⟨_, hDiv⟩
-      · simp [hc, hp0, pvWithdrawPayoutNat]
-      · have htPos : (navOut.readU64 (vault.dataPtr + PvOff.totalShares)).toNat ≠ 0 := by
-          have := lt_iff_toNat.mp hb.1.1.1
-          omega
-        simpa [pvWithdrawPayoutNat, htPos] using (Math.mulDiv64_ok_spec _ _ _ _ _ _ room hDiv).2.1
+      have htPos : (navOut.readU64 (vault.dataPtr + PvOff.totalShares)).toNat ≠ 0 := by
+        have := lt_iff_toNat.mp hb.1.1.1
+        omega
+      simpa [pvWithdrawPayoutNat, htPos] using liveFloor room hLive
     exact ⟨he, he ▸ pv_withdraw_le_capital _ _ _ hBurnTotal⟩
   · rcases (do_ite_ok_iff ..).mp h with ⟨hc, h⟩ | ⟨hc, h⟩
     · (iterate 10 skipStep h)

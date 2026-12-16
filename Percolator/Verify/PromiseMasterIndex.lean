@@ -17,6 +17,18 @@ import Percolator.Verify.PromiseInsuranceLp
 import Percolator.Verify.PromiseGovernanceAndIncentives
 import Percolator.Verify.PromiseRewardAndOracles
 import Percolator.Verify.PromiseCrossProgram6
+import Percolator.Verify.PromiseCoreBackwardSafety
+import Percolator.Verify.PromiseCoreWindDownCranksFwd
+import Percolator.Verify.PromiseCoreWindDownOpsFwd
+import Percolator.Verify.PromiseCertifiedForward
+import Percolator.Verify.PromiseToken2022Trace
+import Percolator.Verify.PromiseLinkedCoreCpi
+import Percolator.Verify.PromiseCompBackwardSafety
+import Percolator.Verify.PromiseVaultWithdrawStack
+import Percolator.Verify.PromiseGovIncRewardFwd
+import Percolator.Verify.PromiseGovIncRewardFwdKit
+import Percolator.Verify.PromiseCompanionFootprintsA
+import Percolator.Verify.PromiseCompanionFootprintsB
 
 /-!
 # Executive Audit Index — High-Level User Promises (`percolator-lean`)
@@ -45,6 +57,14 @@ the Layer 0 compiled handler/kernel specs and Layer 1 certified-ELF bridges (`Ty
 6. **Certified ELF Bridges** (`TypedCertifiedIndex`, `TypedCertifiedElfNonVacuity`):
    all 12 `--certify` ELF targets (`CheckedArtifact` + `FullCursorReplayCertificate` /
    `FullReplayCertificate`) with zero legacy byte-tower dependencies.
+7. **Compiled `#200` / `#176` leaves** (partial: each file header lists what it does not prove):
+   backward safety read from one successful run (`PromiseCoreBackwardSafety`, `PromiseCompBackwardSafety`
+   with its stack kit `PromiseVaultWithdrawStack`), forward existence of Core Ops 14, 16 and 19 and of the
+   Governance `UnlockVoteCoins` exit (`PromiseCoreWindDownCranksFwd`, `PromiseCoreWindDownOpsFwd`,
+   `PromiseGovIncRewardFwd` with `PromiseGovIncRewardFwdKit`), handler-success lifts to a certified ELF
+   (`PromiseCertifiedForward`), Token-2022 custody traces relative to `Token2022HandlerPres`
+   (`PromiseToken2022Trace`), the linked Core CPI run (`PromiseLinkedCoreCpi`), and the `LimitMatcher`
+   write footprint (`PromiseCompanionFootprintsA`, `PromiseCompanionFootprintsB`).
 -/
 
 set_option autoImplicit false

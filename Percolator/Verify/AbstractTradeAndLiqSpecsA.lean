@@ -226,5 +226,35 @@ def liqFreshState (settled : SvmState) (mkt pid trail : Ptr) (trailCnt : UInt64)
   let ctx := settled.stackSp - 8 - 40
   (((((withStackSp (liqArrState settled mkt) ctx).writeU64 ctx pid).writeU64 (ctx + 8)
     (settled.stackSp - 8)).writeU64 (ctx + 16) 1).writeU64 (ctx + 24) trail).writeU64 (ctx + 32) trailCnt
+/-- The IM check writes only stack scratch. With its 320 bytes of stack, any portfolio header is kept. -/
+theorem requirePortfolioIm_keeps {p q context slot : Ptr} {s post : SvmState} (hp : portfolioLayout.frame p)
+    (hq : SpanValid q PortfolioHeader.size) (room : StackRoom s 320)
+    (h : requirePortfolioIm p context slot s = .ok () post) :
+    PortfolioHeader.read post q = PortfolioHeader.read s q :=
+  have ⟨frame, _⟩ := freshLoop_frame hp context slot 0 true (room.mono (by grind)) (requirePortfolioIm_header h).1
+  PortfolioHeader.read_eq_of_mem_agree hq (frame.accMemUnchanged (Nat.le_trans room.2 hq.1) (fun _ _ => id))
+/-- The resolved-market dust sweep writes only the DEX and market records, so the portfolio header is kept. -/
+theorem sweepResolvedDust_preserves_pfl {d m p : Ptr} (pf : Specs.PFrame d m p) {s post : SvmState}
+    (h : sweepResolvedDust d m s = .ok () post) : PortfolioHeader.read post p = PortfolioHeader.read s p := by
+  have f := pf.leg (i := 0) (by decide)
+  have vd := pf.vd
+  have vm := pf.vm
+  have w : MemStackOr s post (AccountFrameAuto.WallOf [(d, Dex.size), (m, Market.size)]) := by
+    unfold sweepResolvedDust at h
+    svm_symexec +split h using [Percolator.Core.Kernels.pubkeyIsZero]
+    all_goals
+      subst_vars
+      svm_dirty_frame
+  exact PortfolioHeader.read_eq_of_memStackOr f.vp w fun x hx hw => hw.elim
+    (fun h => not_inSpan_of_spansDisjoint f.dp hx h) fun hw => hw.elim
+    (fun h => not_inSpan_of_spansDisjoint f.mp hx h) id
+/-- Winner realization lowers the stack pointer by at most the 8 bytes of its one `mulDiv64`. -/
+theorem realizeWinnerPnl_stack {d m p pos ret : UInt64} {s t : SvmState} (room : StackRoom s 8)
+    (h : realizeWinnerPnl d m p pos s = .ok ret t) : StackStep s t 8 := by
+  svm_symexec +split h using [realizeWinnerPnl, realizeFrontedPnl]
+  all_goals first
+    | exact hstack
+    | exact ⟨Nat.le_trans (Nat.sub_le _ _) hstack.1, hstack.2⟩
+    | exact hpost ▸ StackStep.refl _ _
 end Percolator.Verify.AbstractTradeAndLiqSpecs
 #eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractTradeAndLiqSpecs."

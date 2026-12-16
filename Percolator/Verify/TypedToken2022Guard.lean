@@ -242,7 +242,7 @@ theorem getClockSlot_plain {s s' : SvmState} {r : UInt64} (h : LeanSVM.getClockS
   all_goals exact ⟨_, _, rfl⟩
 
 /-- Token-2022 `InitializeAccount3` CPI frame: under `Token2022NoOwnerEscalation`,
-    `dataLen` never grows past 165 and all writes stay within `ownerPtr .. ownerPtr + 213`. -/
+    `dataLen` never grows past 165 and all non-stack writes stay within `ownerPtr .. ownerPtr + 213`. -/
 theorem tokenInitializeAccount3_tok22_frame
     {progId : Pubkey} {hCpi : VerifyCpiHandler} (h22 : Token2022NoOwnerEscalation progId hCpi)
     {tokProg acc mint : AccountView} {ownerKeyPtr : Ptr} {s0 s1 : SvmState}

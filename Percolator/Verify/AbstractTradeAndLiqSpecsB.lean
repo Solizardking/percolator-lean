@@ -34,8 +34,7 @@ private theorem ta_fee {a b m : UInt64} (h : a.toNat + b.toNat < 2 ^ 64) :
   split
   all_goals u64_arith
 private theorem findLeg_readOnly {f mid i found : UInt64} {s t : SvmState}
-    (h : findLegLoop f mid i s = .ok found t) : t = s :=
-  (Percolator.Core.Kernels.Specs.findLegLoop_spec _ _ _ _ _ _ h).1
+    (h : findLegLoop f mid i s = .ok found t) : t = s := (Specs.findLegLoop_spec _ _ _ _ _ _ h).1
 /-- THE one symbolic execution of a successful `handleLiquidate` (Op 12), chained from `input` and `s`: the
 parsed accounts, the clock sample `slot`, the leg `i` its `findLegLoop` selects, and `settled` after that leg is
 settled with bankruptcy flag `mode == 0` (`mode` is instruction byte 1). `trail`/`trailCnt` are the outputs of the
@@ -97,49 +96,48 @@ theorem handleLiquidate_spec {input : Ptr} {s post : SvmState} (h : handleLiquid
       · exact Or.inl (Percolator.Core.Kernels.Specs.u64_eq_zero_of_not_pos hz)
 def resolvedPayout (market : Market) (leg : Leg) : Nat :=
   leg.posPnl.toNat * market.resolvedNum.toNat / market.resolvedDen.toNat
-private theorem tb_setPnl {p v : Ptr} {s s' : SvmState} (h : Leg.set_posPnl p v s = .ok () s') :
-    Leg.set_posPnl p v s = .ok () s' ∧ s'.stackSp = s.stackSp := ⟨h, Leg.set_posPnl_stackSp _ _ _ _ h⟩
-/-- A successful claim observes a resolved market and a flat target leg. -/
+open Percolator.Core.Kernels.Specs (PFrame Ctx freeLegIfEmpty_spec u64_add_toNat u64_eq_zero_of_not_pos) in
+/-- A successful claim (Op 17), chained from `input` and `s`: the leg `i` its `findLegLoop` selects on the resolved
+market is flat. Under the account layout and 8 bytes of stack, `resolvedPayout` fits the market's realized pool
+and the portfolio's capital at `post` (after the dust sweep) is its capital at entry plus exactly that payout. -/
 theorem handleClaimResolved_spec {input : Ptr} {s post : SvmState} (h : handleClaimResolved input s = .ok () post) :
-    ∃ (dex mkt pfl : AccountView) (slice : LeanSVM.ByteSlice) (pid : Ptr) (parsed checked : SvmState) (i : UInt64),
-    DexMarketPortfolioAccs.unpack input s = .ok (dex, mkt, pfl, slice, pid) parsed ∧ i.toNat < 8 ∧
-    (Market.read checked (AccountView.dataPtr mkt)).status = STATUS_RESOLVED ∧
-    (legAt checked (AccountView.dataPtr pfl) i).side = SIDE_FLAT ∧
-    (legAt checked (AccountView.dataPtr pfl) i).rawBasis = 0 ∧
-    ∃ (pay : UInt64) (beforePay beforeZero afterZero afterFree : SvmState), (8 ≤ checked.stackSp.toNat → pay.toNat =
-    resolvedPayout (Market.read checked (AccountView.dataPtr mkt)) (legAt checked (AccountView.dataPtr pfl) i)) ∧
-    pay.toNat ≤ (Market.read beforePay (AccountView.dataPtr mkt)).realizedPool.toNat ∧
-    Leg.set_posPnl (legPtrAt (AccountView.dataPtr pfl) i) 0 beforeZero = .ok () afterZero ∧
-    freeLegIfEmpty (AccountView.dataPtr pfl) i afterZero = .ok () afterFree ∧
-    sweepResolvedDust (AccountView.dataPtr dex) (AccountView.dataPtr mkt) afterFree = .ok () post ∧
-    (if (Market.read checked (AccountView.dataPtr mkt)).resolvedDen == 0 ||
-        (legAt checked (AccountView.dataPtr pfl) i).posPnl == 0 then pure 0
-      else mulDiv64 (legAt checked (AccountView.dataPtr pfl) i).posPnl
-        (Market.read checked (AccountView.dataPtr mkt)).resolvedNum
-        (Market.read checked (AccountView.dataPtr mkt)).resolvedDen) checked = .ok pay beforePay := by
+    ∃ (dex mkt pfl : AccountView) (slice : LeanSVM.ByteSlice) (pid : Ptr) (parsed : SvmState) (i : UInt64),
+    DexMarketPortfolioAccs.unpack input s = .ok (dex, mkt, pfl, slice, pid) parsed ∧
+    findLegLoop pfl.dataPtr (Market.read parsed mkt.dataPtr).marketId 0 parsed = .ok i parsed ∧ i.toNat < 8 ∧
+    (Market.read parsed mkt.dataPtr).status = STATUS_RESOLVED ∧ (legAt parsed pfl.dataPtr i).side = SIDE_FLAT ∧
+    (legAt parsed pfl.dataPtr i).rawBasis = 0 ∧ (PFrame dex.dataPtr mkt.dataPtr pfl.dataPtr → StackRoom parsed 8 →
+      resolvedPayout (Market.read parsed mkt.dataPtr) (legAt parsed pfl.dataPtr i) ≤
+        (Market.read parsed mkt.dataPtr).realizedPool.toNat ∧
+      (PortfolioHeader.read post pfl.dataPtr).capital.toNat = (PortfolioHeader.read parsed pfl.dataPtr).capital.toNat +
+        resolvedPayout (Market.read parsed mkt.dataPtr) (legAt parsed pfl.dataPtr i)) := by
   unfold handleClaimResolved at h
   peel h with ⟨dex, mkt, pfl, slice, pid⟩ parsed hParse
-  iterate 3 skipStep h
-  svm_symexec h using [findLeg_readOnly]
+  svm_symexec h using [ta_priv% checkDexMarketPortfolio, findLeg_readOnly]
   subst_vars
+  have hi := UInt64.lt_iff_toNat_lt.mp hreq_1
+  refine ⟨dex, mkt, pfl, slice, pid, _, _, hParse, hfindLegLoop, hi, hreq, hreq_2.1, hreq_2.2, fun pf room => ?_⟩
+  have f := pf.leg hi
   obtain ⟨pay, beforePay, hPay, h⟩ := KernelSpecs.do_if_val_jp_ok h
-  refine ⟨dex, mkt, pfl, slice, pid, parsed, _, _, hParse, UInt64.lt_iff_toNat_lt.mp hreq_1, hreq, hreq_2.1,
-    hreq_2.2, pay, beforePay, ?_⟩
-  svm_symexec +split h using [tb_setPnl]
+  obtain ⟨hp, c⟩ : pay.toNat = resolvedPayout (Market.read parsed₁ mkt.dataPtr) (legAt parsed₁ pfl.dataPtr slotIdx) ∧
+      Ctx parsed₁ beforePay dex.dataPtr mkt.dataPtr pfl.dataPtr (legPtrAt pfl.dataPtr slotIdx) (Dex.read parsed₁ _)
+        (Market.read parsed₁ _) (PortfolioHeader.read parsed₁ _) (Leg.read parsed₁ _) := by
+    split at hPay
+    · rename_i hZero
+      obtain ⟨rfl, rfl⟩ := (pure_ok_iff ..).mp hPay
+      refine ⟨?_, Ctx.init⟩
+      change (_ == 0 || (legAt _ _ _).posPnl == 0) = true at hZero
+      rcases (Bool.or_eq_true ..).mp hZero with h0 | h0
+      all_goals simp [resolvedPayout, Market.read, beq_iff_eq.mp h0]
+    · exact ⟨(MathAuto.mulDiv64_lift room.1 hPay).2.1, Ctx.init.stackOnly f (Specs.mulDiv64_step room hPay).2.2.2.1⟩
+  split at h
+  all_goals ctx_peel h
+  all_goals split at h
+  all_goals ctx_peel h
   all_goals
-    peel h with _ afterFree hFree
-    refine ⟨_, _, afterFree, ?_, ?_, hset_posPnl_1, hFree, h, hPay⟩
-  all_goals first
-    | exact hsub
-    | exact Percolator.Core.Kernels.Specs.u64_eq_zero_of_not_pos hc ▸ Nat.zero_le _
-    | intro room
-      split at hPay
-      · rename_i hZero
-        obtain ⟨rfl, rfl⟩ := (pure_ok_iff ..).mp hPay
-        change (_ == 0 || (legAt _ _ _).posPnl == 0) = true at hZero
-        rcases (Bool.or_eq_true ..).mp hZero with h0 | h0
-        all_goals simp [resolvedPayout, Market.read, beq_iff_eq.mp h0]
-      · exact (MathAuto.mulDiv64_lift room hPay).2.1
+    bdn _ _ hFree
+    rw [sweepResolvedDust_preserves_pfl pf h, (freeLegIfEmpty_spec pf _ hi _ _ hFree).2.2.2.2.1, c.rh, ← hp]
+    exact ⟨by first | assumption | exact u64_eq_zero_of_not_pos ‹¬pay > 0› ▸ Nat.zero_le _,
+      by first | exact u64_add_toNat (by assumption) | exact u64_eq_zero_of_not_pos ‹¬pay > 0› ▸ rfl⟩
 /-- The selected slot and the clock sample are shared by both successful
 refresh branches. A normal refresh may subsequently free the slot. -/
 theorem handleRefreshLeg_spec {input : Ptr} {s post : SvmState} (h : handleRefreshLeg input s = .ok () post) :
