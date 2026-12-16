@@ -1,12 +1,12 @@
 import Percolator.Verify.TypedCertifiedElfBridge
-import Percolator.Verify.AbstractVaultWithdrawFullM
+import Percolator.Verify.AbstractCompanionSuiteVault
 
 /-!
 Certified-ELF composition leaf for `Percolator.PercolatorVault` (Issues #105, #169).
 Composes environment-independent `CheckedArtifact` + `CheckedCursorRuntimeObligations` and
 `FullCursorReplayCertificate` (`TypedCertifiedElfBridge`) with `PercolatorVault.entrypoint` /
-`PercolatorVault.dispatch` delayed-exit request (Op 5) and withdrawal (Op 3) theorems,
-unknown-opcode rejection, and `Chain` commit lifting.
+`PercolatorVault.dispatch` opcode routing, deposit / withdraw NAV-bound handler specs (`AbstractCompanionSuite`),
+unknown-opcode rejection, and `Chain` commit lifting. Imports only Layer 0 specs.
 Zero `Lean.Environment`, zero `StrictElfArtifact`.
 -/
 set_option autoImplicit false
@@ -15,8 +15,7 @@ open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open LeanSVM.Compiler LeanSVM.Compiler.LowerObservation LeanSVM.Compiler.ProgramMachine
 open LeanSVM.Compiler.CertifiedAdmissibility LeanSVM.Compiler.CertificateSHA256
 open Percolator Percolator.PercolatorVault Percolator.Verify.TypedCertifiedElfBridge
-open Percolator.Verify.AbstractVaultWithdrawFull Percolator.Verify.AbstractVaultWithdrawFinal
-open Percolator.Verify.AbstractVaultWithdrawExists Percolator.Verify.AbstractVaultWithdrawCpi
+open Percolator.Verify.AbstractCompanionSuite (percolatorVault_deposit_withdraw_nav_bounds)
 def expectedElfSize : Nat := 69120
 def expectedSha256Hex : String :=
   "abffc0196a2bdc86a626a7eb5907c8e02cafad9fe3747482a328303d870ec4e2"
@@ -42,72 +41,35 @@ theorem dispatch_eq_of_opcode {op : UInt8} {input : Ptr} {s : SvmState}
   unfold PercolatorVault.dispatch
   simp only [bind_ok hP, bind_ok hR, bind_ok hL]
 
-/-- Headline certified-ELF constructive delayed-withdrawal request theorem (Op 5). -/
-theorem certified_percolatorVault_request_delayed_exists
+/-- Certified-ELF `DepositVault` (Op 2): a succeeding deposit passed `DepositChecks` (fresh-receipt signer
+    and fresh, positive-PnL-free NAV). -/
+theorem certified_percolatorVault_deposit_sound
     (art : CheckedArtifact expectedElfSize expectedSha256Hex)
-    {lowerPriv : Input → Ptr → Prop} {x : Input} (r : ReqAccs) (mkts : List AccountView)
-    (ix : LeanSVM.ByteSlice) (progId : Ptr) (s : SvmState)
+    {lowerPriv : Input → Ptr → Prop} {x : Input} {s post : SvmState}
     (obs : CheckedCursorRuntimeObligations art PercolatorVault.dispatch lowerPriv x s)
-    (hDelay : s.readU64 (AccountView.dataPtr r.vault + PvOff.withdrawDelaySlots) > 0)
-    (hdr : ReqHdr (11 - 6 + UInt64.ofNat mkts.length) x.ptr r ix progId s)
-    (room : StackRoom s 400) (align : s.stackSp.toNat % 8 = 0)
-    (lay : ReqLay r ix mkts) (rh : ReqHyp r ix s)
-    (fh : FreshHypN r.vault r.vaultPfl r.percProg r.percProg mkts s.slot 2 s)
-    (hOp : OpcodeInput 5 x.ptr s) :
-    ∃ post, PercolatorVault.entrypoint x.ptr s = (0, post) ∧
-      CheckedCursorMachineOutcome art x 0 post ∧ ReqPost r ix s post := by
-  obtain ⟨post, hRun, hPost⟩ := handleRequestWithdrawVault_delayed_exists
-    x.ptr r mkts ix progId s hDelay hdr room align lay rh fh
+    (hOp : OpcodeInput 2 x.ptr s)
+    (hRun : handleDepositVault x.ptr s = .ok () post) :
+    PercolatorVault.entrypoint x.ptr s = (0, post) ∧ CheckedCursorMachineOutcome art x 0 post ∧
+      type_of% ((percolatorVault_deposit_withdraw_nav_bounds (t := post)).1 hRun) := by
   have hDisp : PercolatorVault.dispatch x.ptr s = .ok () post := by
-    rw [dispatch_eq_of_opcode hOp]
-    simpa using hRun
-  exact ⟨post, entry_ok_iff.mpr hDisp, checked_cursor_refines_dispatch_ok art obs hDisp, hPost⟩
+    simpa [dispatch_eq_of_opcode hOp] using hRun
+  exact ⟨entry_ok_iff.mpr hDisp, checked_cursor_refines_dispatch_ok art obs hDisp,
+    (percolatorVault_deposit_withdraw_nav_bounds (t := post)).1 hRun⟩
 
-/-- Headline certified-ELF constructive delayed-withdrawal settlement theorem (Op 3). -/
-theorem certified_percolatorVault_withdraw_delayed_exists
+/-- Certified-ELF `WithdrawVault` (Op 3): a succeeding withdrawal passed `WithdrawChecks` (share and NAV
+    bounds, queue-capped payout and the `20%` exit gate). -/
+theorem certified_percolatorVault_withdraw_sound
     (art : CheckedArtifact expectedElfSize expectedSha256Hex)
-    {lowerPriv : Input → Ptr → Prop} {nAccounts : UInt64} {x : Input}
-    (a : Accs) (mkts : List AccountView) (ix : LeanSVM.ByteSlice) (progId : Ptr) (s : SvmState)
+    {lowerPriv : Input → Ptr → Prop} {x : Input} {s post : SvmState}
     (obs : CheckedCursorRuntimeObligations art PercolatorVault.dispatch lowerPriv x s)
-    (hDelay : s.readU64 (AccountView.dataPtr a.vault + PvOff.withdrawDelaySlots) > 0)
-    (hPendPos : s.readU64 (AccountView.dataPtr a.receipt + PvRecOff.pendingWithdrawShares) > 0)
-    (hBurnLe : s.readU64 (ix.ptr + 1) ≤
-      s.readU64 (AccountView.dataPtr a.receipt + PvRecOff.pendingWithdrawShares))
-    (hMatured : s.readU64 (AccountView.dataPtr a.receipt + PvRecOff.withdrawUnlockSlot) ≤ s.slot)
-    (safe : WithdrawSafety a mkts nAccounts s)
-    (hdr : HdrN nAccounts x.ptr a ix progId s)
-    (room : StackRoom s 2000) (align : s.stackSp.toNat % 8 = 0)
-    (layT : LayTrail a ix mkts) (nh : NavHyp a ix s.slot s)
-    (fh : FreshHypN a.vault a.vaultPfl a.percProg a.percProg mkts s.slot 0 s)
-    (h : B1HypFull a ix s) (BH : BalHyps a)
-    (PH : 0 < (payoutOfFull a ix s).toNat → PayHypsTrail a mkts s)
-    (C : 0 < (payoutOfFull a ix s).toNat → PayContractTrail a mkts (payoutOfFull a ix s) s)
-    (hOp : OpcodeInput 3 x.ptr s) :
-    ∃ post, PercolatorVault.entrypoint x.ptr s = (0, post) ∧
-      CheckedCursorMachineOutcome art x 0 post ∧
-      WithdrawPostFull a ix s post (fun p => Wall a p ∨ CpiFoot s (WViews a mkts) p) ∧
-      payoutOfFull a ix s =
-        (let live := payoutOf a ix s
-         let capLim := UInt64.ofNat (floorMulDiv (s.readU64 (ix.ptr + 1)).toNat
-           (s.readU64 (AccountView.dataPtr a.receipt + PvRecOff.exitCapPayout)).toNat
-           (s.readU64 (AccountView.dataPtr a.receipt + PvRecOff.pendingWithdrawShares)).toNat)
-         if live ≤ capLim then live else capLim) ∧
-      (s.readU64 (ix.ptr + 1) =
-          s.readU64 (AccountView.dataPtr a.receipt + PvRecOff.pendingWithdrawShares) →
-        payoutOfFull a ix s =
-          (let live := payoutOf a ix s
-           let exitCap := s.readU64 (AccountView.dataPtr a.receipt + PvRecOff.exitCapPayout)
-           if live ≤ exitCap then live else exitCap) ∧
-        post.readU64 (AccountView.dataPtr a.receipt + PvRecOff.pendingWithdrawShares) = 0 ∧
-        post.readU64 (AccountView.dataPtr a.receipt + PvRecOff.withdrawRequestSlot) = 0 ∧
-        post.readU64 (AccountView.dataPtr a.receipt + PvRecOff.withdrawUnlockSlot) = 0 ∧
-        post.readU64 (AccountView.dataPtr a.receipt + PvRecOff.exitCapPayout) = 0) := by
-  obtain ⟨post, hRun, hPost⟩ := handleWithdrawVault_delayed_exists
-    x.ptr a mkts ix progId s hDelay hPendPos hBurnLe hMatured safe hdr room align layT nh fh h BH PH C
+    (hOp : OpcodeInput 3 x.ptr s)
+    (hRun : handleWithdrawVault x.ptr s = .ok () post) :
+    PercolatorVault.entrypoint x.ptr s = (0, post) ∧ CheckedCursorMachineOutcome art x 0 post ∧
+      type_of% ((percolatorVault_deposit_withdraw_nav_bounds (s := s)).2 hRun) := by
   have hDisp : PercolatorVault.dispatch x.ptr s = .ok () post := by
-    rw [dispatch_eq_of_opcode hOp]
-    simpa using hRun
-  exact ⟨post, entry_ok_iff.mpr hDisp, checked_cursor_refines_dispatch_ok art obs hDisp, hPost⟩
+    simpa [dispatch_eq_of_opcode hOp] using hRun
+  exact ⟨entry_ok_iff.mpr hDisp, checked_cursor_refines_dispatch_ok art obs hDisp,
+    (percolatorVault_deposit_withdraw_nav_bounds (s := s)).2 hRun⟩
 
 /-- Unknown opcodes (`op ≥ 10`) halt with `PErr.invalidInstruction` (`≠ 0`) on the checked ELF. -/
 theorem certified_percolatorVault_unknown_opcode_rejects

@@ -1,12 +1,12 @@
 import Percolator.Verify.TypedCertifiedElfBridge
-import Percolator.Verify.AbstractInsWithdrawPayment
+import Percolator.Verify.AbstractInsuranceSpecs
 
 /-!
 Certified-ELF composition leaf for `Percolator.InsuranceModule` (Issues #105, #169).
 Composes environment-independent `CheckedArtifact` + `CheckedCursorRuntimeObligations` and
 `FullCursorReplayCertificate` (`TypedCertifiedElfBridge`) with `InsuranceModule.entrypoint` /
-`InsuranceModule.dispatch` withdrawal payment closure (`poolKind = 0, 1`), unknown-opcode
-rejection, and `Chain` lifting.
+`InsuranceModule.dispatch` opcode routing, withdraw / request-withdraw handler specs (`AbstractInsuranceSpecs`),
+unknown-opcode rejection, and `Chain` commit lifting. Imports only Layer 0 specs.
 Zero `Lean.Environment`, zero `StrictElfArtifact`.
 -/
 set_option autoImplicit false
@@ -15,7 +15,10 @@ open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.WireAuto
 open LeanSVM.Compiler LeanSVM.Compiler.LowerObservation LeanSVM.Compiler.ProgramMachine
 open LeanSVM.Compiler.CertifiedAdmissibility LeanSVM.Compiler.CertificateSHA256
 open Percolator Percolator.InsuranceModule Percolator.Verify.TypedCertifiedElfBridge
-open Percolator.Verify.AbstractInsWithdrawExists Percolator.Verify.AbstractInsWithdrawPayment
+open Percolator.Verify.AbstractInsuranceSpecs (compiled_withdraw_timer_gate compiled_withdraw_consumes_pending
+  compiled_withdraw_exact_payout
+  compiled_withdraw_live_binds_marketId
+  insuranceModule_requestWithdraw_mismatched_marketId_zero_cap)
 def expectedElfSize : Nat := 28056
 def expectedSha256Hex : String :=
   "6602dad35552568a7d97a3d61a654cad4724868d32cfb650bab12ac0fd111164"
@@ -37,82 +40,45 @@ theorem dispatch_eq_of_opcode {op : UInt8} {input : Ptr} {s : SvmState}
   unfold InsuranceModule.dispatch
   simp only [bind_ok hP, bind_ok hR, bind_ok hL]
 
-/-- Final-state insurance/buffer payment postcondition (burned shares and exact SPL/cash deltas). -/
-def InsuranceWithdrawPost (kind : UInt8) (s post : SvmState)
-    (pool receipt mkt destTok vault : AccountView) (ix : LeanSVM.ByteSlice) (ins : UInt64) : Prop :=
-  post.readU64 (pool.dataPtr + InsPoolOff.totalShares) =
-    s.readU64 (pool.dataPtr + InsPoolOff.totalShares) - s.readU64 (ix.ptr + 1) ∧
-  post.readU64 (receipt.dataPtr + InsRecOff.shares) =
-    s.readU64 (receipt.dataPtr + InsRecOff.shares) - s.readU64 (ix.ptr + 1) ∧
-  (0 < wdPayNat s ix pool.dataPtr receipt.dataPtr ins → ∃ payout : UInt64,
-    payout.toNat = wdPayNat s ix pool.dataPtr receipt.dataPtr ins ∧
-    splBalance post destTok = splBalance s destTok + payout ∧
-    splBalance post vault = splBalance s vault - payout ∧
-    post.readU64 (mkt.dataPtr + poolCashOff kind) =
-      s.readU64 (mkt.dataPtr + poolCashOff kind) - payout)
-private theorem peek_kind {kind : UInt8} {s : SvmState} {input : Ptr} {n : UInt64}
-    {pool receipt owner dex mkt destTok mint vault tokProg percProg : AccountView}
-    {progId : Ptr} {ix : LeanSVM.ByteSlice} {ins : UInt64}
-    (H : WdHyps kind s input n pool receipt owner dex mkt destTok mint vault tokProg percProg progId ix ins)
-    (byte : s.readU8 (pool.dataPtr + InsPoolOff.poolKind) = kind) :
-    peekPoolKind input s = .ok kind s := by
-  have n10 := of_decide_eq_true (Bool.and_eq_true_iff.mp H.parsed.ok).1
-  have hn : n ≥ 1 := UInt64.le_trans (by decide : (1 : UInt64) ≤ 10) n10
-  have hl : s.readU64 (pool + ABI.accDataLenOffset) > InsPoolOff.poolKind :=
-    UInt64.lt_of_lt_of_le (by decide : InsPoolOff.poolKind < InsPoolOff.size) H.guards.poolLen
-  unfold peekPoolKind
-  rw [bind_ok H.parsed.parse]
-  dsimp only
-  rw [bind_ok (show AccountView.dataLen pool s =
-    .ok (s.readU64 (pool + ABI.accDataLenOffset)) s from rfl)]
-  simp only [hn, hl, decide_true, Bool.true_and, ↓reduceIte]
-  exact congrArg (SvmStep.ok · s) byte
-
-/-- Headline certified-ELF withdrawal payment closure (`poolKind = 0` insurance pool). -/
-theorem certified_insuranceModule_withdraw_insurance_payment_exists
+/-- Certified-ELF `Withdraw` (Op 2, insurance and buffer pools): a succeeding withdrawal passes the timer
+    gate, consumes the pending request, pays the exact pro-rata payout and binds a paying market to the pool's
+    `marketId`. -/
+theorem certified_insuranceModule_withdraw_sound
     (art : CheckedArtifact expectedElfSize expectedSha256Hex)
-    {lowerPriv : Input → Ptr → Prop} {x : Input} {s : SvmState} {n : UInt64}
-    {pool receipt owner dex mkt destTok mint vault tokProg percProg : AccountView}
-    {progId : Ptr} {ix : LeanSVM.ByteSlice} {ins : UInt64}
+    {lowerPriv : Input → Ptr → Prop} {x : Input} {s post : SvmState}
     (obs : CheckedCursorRuntimeObligations art InsuranceModule.dispatch lowerPriv x s)
-    (H : WdHyps 0 s x.ptr n pool receipt owner dex mkt destTok mint vault tokProg percProg progId ix ins)
-    (X : ∀ tE, WdKept (Wfoot receipt.dataPtr pool.dataPtr) 96 s tE →
-      0 < wdPayNat s ix pool.dataPtr receipt.dataPtr ins →
-      PayExtra 0 tE percProg dex mkt pool destTok mint vault tokProg receipt.dataPtr pool.dataPtr
-        (wdPayNat s ix pool.dataPtr receipt.dataPtr ins))
-    (hOp : OpcodeInput 2 x.ptr s) (hKind : s.readU8 (pool.dataPtr + InsPoolOff.poolKind) = 0)
-    (hLink : s.linkedCalleeProgs.contains (pubkeyToBytes (accKey s percProg)) = true) :
-    ∃ post, InsuranceModule.entrypoint x.ptr s = (0, post) ∧
-      CheckedCursorMachineOutcome art x 0 post ∧
-      InsuranceWithdrawPost 0 s post pool receipt mkt destTok vault ix ins := by
-  obtain ⟨post, hRun, hPost⟩ := handleWithdrawInsurance_payment_exists H X hLink
+    (hOp : OpcodeInput 2 x.ptr s)
+    (hLo : 888 < s.stackSp.toNat) (hHi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
+    {k : UInt8} (hK : peekPoolKind x.ptr s = .ok k s)
+    (hRun : handleWithdraw x.ptr s = .ok () post) :
+    InsuranceModule.entrypoint x.ptr s = (0, post) ∧ CheckedCursorMachineOutcome art x 0 post ∧
+      type_of% (compiled_withdraw_timer_gate hLo hHi hK hRun) ∧
+      type_of% (compiled_withdraw_consumes_pending hLo hHi hK hRun) ∧
+      type_of% (compiled_withdraw_exact_payout hLo hHi hK hRun) ∧
+      type_of% (compiled_withdraw_live_binds_marketId hLo hHi hK hRun) := by
   have hDisp : InsuranceModule.dispatch x.ptr s = .ok () post := by
-    rw [dispatch_eq_of_opcode hOp]
-    simpa [handleWithdraw, bind_ok (peek_kind H hKind)] using hRun
-  exact ⟨post, entry_ok_iff.mpr hDisp, checked_cursor_refines_dispatch_ok art obs hDisp, hPost⟩
+    simpa [dispatch_eq_of_opcode hOp] using hRun
+  exact ⟨entry_ok_iff.mpr hDisp, checked_cursor_refines_dispatch_ok art obs hDisp,
+    compiled_withdraw_timer_gate hLo hHi hK hRun,
+    compiled_withdraw_consumes_pending hLo hHi hK hRun,
+    compiled_withdraw_exact_payout hLo hHi hK hRun,
+    compiled_withdraw_live_binds_marketId hLo hHi hK hRun⟩
 
-/-- Headline certified-ELF withdrawal payment closure (`poolKind = 1` buffer pool). -/
-theorem certified_insuranceModule_withdraw_buffer_payment_exists
+/-- Certified-ELF `RequestWithdraw` (Op 4): a mismatched `marketId` forces `exitCapPayout = 0`. -/
+theorem certified_insuranceModule_requestWithdraw_sound
     (art : CheckedArtifact expectedElfSize expectedSha256Hex)
-    {lowerPriv : Input → Ptr → Prop} {x : Input} {s : SvmState} {n : UInt64}
-    {pool receipt owner dex mkt destTok mint vault tokProg percProg : AccountView}
-    {progId : Ptr} {ix : LeanSVM.ByteSlice} {ins : UInt64}
+    {lowerPriv : Input → Ptr → Prop} {x : Input} {s post : SvmState}
     (obs : CheckedCursorRuntimeObligations art InsuranceModule.dispatch lowerPriv x s)
-    (H : WdHyps 1 s x.ptr n pool receipt owner dex mkt destTok mint vault tokProg percProg progId ix ins)
-    (X : ∀ tE, WdKept (Wfoot receipt.dataPtr pool.dataPtr) 96 s tE →
-      0 < wdPayNat s ix pool.dataPtr receipt.dataPtr ins →
-      PayExtra 1 tE percProg dex mkt pool destTok mint vault tokProg receipt.dataPtr pool.dataPtr
-        (wdPayNat s ix pool.dataPtr receipt.dataPtr ins))
-    (hOp : OpcodeInput 2 x.ptr s) (hKind : s.readU8 (pool.dataPtr + InsPoolOff.poolKind) = 1)
-    (hLink : s.linkedCalleeProgs.contains (pubkeyToBytes (accKey s percProg)) = true) :
-    ∃ post, InsuranceModule.entrypoint x.ptr s = (0, post) ∧
-      CheckedCursorMachineOutcome art x 0 post ∧
-      InsuranceWithdrawPost 1 s post pool receipt mkt destTok vault ix ins := by
-  obtain ⟨post, hRun, hPost⟩ := handleWithdrawBuffer_payment_exists H X hLink
+    (hOp : OpcodeInput 4 x.ptr s)
+    (hLo : 48 < s.stackSp.toNat) (hHi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
+    {k : UInt8} (hK : peekPoolKind x.ptr s = .ok k s)
+    (hRun : handleRequestWithdraw x.ptr s = .ok () post) :
+    InsuranceModule.entrypoint x.ptr s = (0, post) ∧ CheckedCursorMachineOutcome art x 0 post ∧
+      type_of% (insuranceModule_requestWithdraw_mismatched_marketId_zero_cap hLo hHi hK hRun) := by
   have hDisp : InsuranceModule.dispatch x.ptr s = .ok () post := by
-    rw [dispatch_eq_of_opcode hOp]
-    simpa [handleWithdraw, bind_ok (peek_kind H hKind)] using hRun
-  exact ⟨post, entry_ok_iff.mpr hDisp, checked_cursor_refines_dispatch_ok art obs hDisp, hPost⟩
+    simpa [dispatch_eq_of_opcode hOp] using hRun
+  exact ⟨entry_ok_iff.mpr hDisp, checked_cursor_refines_dispatch_ok art obs hDisp,
+    insuranceModule_requestWithdraw_mismatched_marketId_zero_cap hLo hHi hK hRun⟩
 
 /-- Unknown opcodes (`op ≥ 6`) halt with `PErr.invalidInstruction` (`≠ 0`) on the checked ELF. -/
 theorem certified_insuranceModule_unknown_opcode_rejects

@@ -1,12 +1,12 @@
 import Percolator.Verify.TypedCertifiedElfBridge
-import Percolator.Verify.AbstractRewardClaimTailE
+import Percolator.Verify.TypedRewardModuleSpecs
 
 /-!
 Certified-ELF composition leaf for `Percolator.RewardModule` (Issues #105, #169).
 Composes environment-independent `CheckedArtifact` + `CheckedCursorRuntimeObligations` and
 `FullCursorReplayCertificate` (`TypedCertifiedElfBridge`) with `RewardModule.entrypoint` /
-`RewardModule.dispatch` constructive claim-quote liveness and solvency, unknown-opcode rejection,
-and `Chain` lifting.
+`RewardModule.dispatch` opcode routing, init / submit-bid / claim-quote handler specs (`TypedRewardModuleSpecs`),
+unknown-opcode rejection, and `Chain` commit lifting. Imports only Layer 0 specs.
 Zero `Lean.Environment`, zero `StrictElfArtifact`.
 -/
 set_option autoImplicit false
@@ -15,7 +15,8 @@ open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verif
 open LeanSVM.Compiler LeanSVM.Compiler.LowerObservation LeanSVM.Compiler.ProgramMachine
 open LeanSVM.Compiler.CertifiedAdmissibility LeanSVM.Compiler.CertificateSHA256
 open Percolator Percolator.RewardModule Percolator.Verify.TypedCertifiedElfBridge
-open Percolator.Verify.AbstractRewardClaimTail Percolator.Verify.AbstractRewardClaimExists
+open Percolator.Verify.TypedRewardModuleSpecs (rewardModule_init_pins_authorities
+  rewardModule_deposit_claim_conserved)
 def expectedElfSize : Nat := 38280
 def expectedSha256Hex : String :=
   "90d26feb8c8fe1aa06a8996db790700d1595ae8a6e2c246ae9ca5804d4bfc097"
@@ -35,64 +36,51 @@ theorem dispatch_eq_of_opcode {op : UInt8} {input : Ptr} {s : SvmState}
   unfold RewardModule.dispatch
   simp only [bind_ok hP, bind_ok hR, bind_ok hL]
 
-/-- Headline certified-ELF constructive claim-quote liveness and solvency theorem (Op 4). -/
-theorem certified_rewardModule_claim_payment_exists
+/-- Certified-ELF `InitReward` (Op 0): a succeeding init is signed by a fresh program-owned config and pins
+    the DEX, market, Percolator program and reward-authority PDA (`rewardModule_init_pins_authorities`). -/
+theorem certified_rewardModule_init_sound
     (art : CheckedArtifact expectedElfSize expectedSha256Hex)
-    {lowerPriv : Input → Ptr → Prop} {x : Input} {s : SvmState}
-    {accs : List SerializedAccSpec} {ixLen : UInt64}
-    {cfg ep rc bd au qv dt qm tp : AccountView}
-    (hPtr : x.ptr = ACC_MEM_LO)
+    {lowerPriv : Input → Ptr → Prop} {x : Input} {s post : SvmState}
     (obs : CheckedCursorRuntimeObligations art RewardModule.dispatch lowerPriv x s)
-    (valid : ValidSerializedInput s ACC_MEM_LO accs ixLen) (len : 9 ≤ accs.length)
-    (h0 : cfg = accPtr ACC_MEM_LO accs 0) (h1 : ep = accPtr ACC_MEM_LO accs 1)
-    (h2 : rc = accPtr ACC_MEM_LO accs 2) (h3 : bd = accPtr ACC_MEM_LO accs 3)
-    (h4 : au = accPtr ACC_MEM_LO accs 4) (h5 : qv = accPtr ACC_MEM_LO accs 5)
-    (h6 : dt = accPtr ACC_MEM_LO accs 6) (h7 : qm = accPtr ACC_MEM_LO accs 7)
-    (h8 : tp = accPtr ACC_MEM_LO accs 8)
-    (G : ClaimGuards s (UInt64.ofNat accs.length) cfg ep rc bd au qv dt qm tp
-      (afterAccsPtr ACC_MEM_LO accs + 8 + ixLen))
-    (room : StackRoom s 457)
-    (lam : (s.readU64 (bd + ABI.accLamportsOffset)).toNat +
-      (s.readU64 (rc + ABI.accLamportsOffset)).toNat < 2 ^ 64)
-    (sw0 : ¬ (0 < (s.readU64 (rc.dataPtr + BidOff.amount)).toNat ∧
-        0 < (s.readU64 (ep.dataPtr + EpochOff.totalBids)).toNat) →
-      SweepIn s cfg ep (s.readU64 (ep.dataPtr + EpochOff.totalBids))
-        (s.readU64 (rc.dataPtr + BidOff.amount)) 0)
-    (fit : 0 < (s.readU64 (rc.dataPtr + BidOff.amount)).toNat →
-      0 < (s.readU64 (ep.dataPtr + EpochOff.totalBids)).toNat →
-      (s.readU64 (ep.dataPtr + EpochOff.totalBids)).toNat +
-        (s.readU64 (ep.dataPtr + EpochOff.virtBids)).toNat < 2 ^ 64 ∧
-      floorMulDiv (s.readU64 (ep.dataPtr + EpochOff.quotePot)).toNat
-        (s.readU64 (rc.dataPtr + BidOff.amount)).toNat
-        (s.readU64 (ep.dataPtr + EpochOff.totalBids) +
-          s.readU64 (ep.dataPtr + EpochOff.virtBids)).toNat < 2 ^ 64)
-    (swPos : ∀ r : UInt64, 0 < (s.readU64 (rc.dataPtr + BidOff.amount)).toNat →
-      0 < (s.readU64 (ep.dataPtr + EpochOff.totalBids)).toNat →
-      r.toNat = floorMulDiv (s.readU64 (ep.dataPtr + EpochOff.quotePot)).toNat
-        (s.readU64 (rc.dataPtr + BidOff.amount)).toNat
-        (s.readU64 (ep.dataPtr + EpochOff.totalBids) +
-          s.readU64 (ep.dataPtr + EpochOff.virtBids)).toNat →
-      SweepIn s cfg ep (s.readU64 (ep.dataPtr + EpochOff.totalBids))
-        (s.readU64 (rc.dataPtr + BidOff.amount)) r)
-    (pos : ∀ r : UInt64, 0 < (s.readU64 (rc.dataPtr + BidOff.amount)).toNat →
-      0 < (s.readU64 (ep.dataPtr + EpochOff.totalBids)).toNat →
-      r.toNat = floorMulDiv (s.readU64 (ep.dataPtr + EpochOff.quotePot)).toNat
-        (s.readU64 (rc.dataPtr + BidOff.amount)).toNat
-        (s.readU64 (ep.dataPtr + EpochOff.totalBids) +
-          s.readU64 (ep.dataPtr + EpochOff.virtBids)).toNat →
-      0 < r.toNat → PosIn s cfg ep au qv dt qm tp r)
-    (hOp : OpcodeInput 4 ACC_MEM_LO s) :
-    ∃ post, RewardModule.entrypoint ACC_MEM_LO s = (0, post) ∧
-      CheckedCursorMachineOutcome art x 0 post ∧
-      ClaimPost cfg ep rc bd qv dt s post := by
-  obtain ⟨post, hRun, hPost⟩ := handleClaimQuote_exists
-    valid len h0 h1 h2 h3 h4 h5 h6 h7 h8 G room lam sw0 fit swPos pos
-  have hDisp : RewardModule.dispatch ACC_MEM_LO s = .ok () post := by
-    rw [dispatch_eq_of_opcode hOp]
-    simpa using hRun
-  have hDisp' : RewardModule.dispatch x.ptr s = .ok () post := by
-    rwa [hPtr]
-  exact ⟨post, entry_ok_iff.mpr hDisp, checked_cursor_refines_dispatch_ok art obs hDisp', hPost⟩
+    (hOp : OpcodeInput 0 x.ptr s)
+    (hLo : 144 ≤ s.stackSp.toNat) (hHi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
+    (hRun : handleInitReward x.ptr s = .ok () post) :
+    RewardModule.entrypoint x.ptr s = (0, post) ∧ CheckedCursorMachineOutcome art x 0 post ∧
+      type_of% (rewardModule_init_pins_authorities x.ptr s post hLo hHi hRun) := by
+  have hDisp : RewardModule.dispatch x.ptr s = .ok () post := by
+    simpa [dispatch_eq_of_opcode hOp] using hRun
+  exact ⟨entry_ok_iff.mpr hDisp, checked_cursor_refines_dispatch_ok art obs hDisp,
+    rewardModule_init_pins_authorities x.ptr s post hLo hHi hRun⟩
+
+/-- Certified-ELF `SubmitBid` (Op 2): a succeeding bid is bidder-signed against the live, unsettled active
+    epoch (`rewardModule_deposit_claim_conserved`). -/
+theorem certified_rewardModule_submitBid_sound
+    (art : CheckedArtifact expectedElfSize expectedSha256Hex)
+    {lowerPriv : Input → Ptr → Prop} {x : Input} {s post : SvmState}
+    (obs : CheckedCursorRuntimeObligations art RewardModule.dispatch lowerPriv x s)
+    (hOp : OpcodeInput 2 x.ptr s)
+    (hRun : handleSubmitBid x.ptr s = .ok () post) :
+    RewardModule.entrypoint x.ptr s = (0, post) ∧ CheckedCursorMachineOutcome art x 0 post ∧
+      type_of% ((rewardModule_deposit_claim_conserved x.ptr s post post post).1 hRun) := by
+  have hDisp : RewardModule.dispatch x.ptr s = .ok () post := by
+    simpa [dispatch_eq_of_opcode hOp] using hRun
+  exact ⟨entry_ok_iff.mpr hDisp, checked_cursor_refines_dispatch_ok art obs hDisp,
+    (rewardModule_deposit_claim_conserved x.ptr s post post post).1 hRun⟩
+
+/-- Certified-ELF `ClaimQuote` (Op 4): a succeeding claim is signed by the receipt's bidder against a
+    settled epoch and the pinned quote vault (`rewardModule_deposit_claim_conserved`). -/
+theorem certified_rewardModule_claimQuote_sound
+    (art : CheckedArtifact expectedElfSize expectedSha256Hex)
+    {lowerPriv : Input → Ptr → Prop} {x : Input} {s post : SvmState}
+    (obs : CheckedCursorRuntimeObligations art RewardModule.dispatch lowerPriv x s)
+    (hOp : OpcodeInput 4 x.ptr s)
+    (hRun : handleClaimQuote x.ptr s = .ok () post) :
+    RewardModule.entrypoint x.ptr s = (0, post) ∧ CheckedCursorMachineOutcome art x 0 post ∧
+      type_of% ((rewardModule_deposit_claim_conserved x.ptr s post post post).2.1 hRun) := by
+  have hDisp : RewardModule.dispatch x.ptr s = .ok () post := by
+    simpa [dispatch_eq_of_opcode hOp] using hRun
+  exact ⟨entry_ok_iff.mpr hDisp, checked_cursor_refines_dispatch_ok art obs hDisp,
+    (rewardModule_deposit_claim_conserved x.ptr s post post post).2.1 hRun⟩
 
 /-- Unknown opcodes (`op ≥ 5`) halt with `PErr.invalidInstruction` (`≠ 0`) on the checked ELF. -/
 theorem certified_rewardModule_unknown_opcode_rejects

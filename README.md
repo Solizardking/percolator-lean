@@ -1,432 +1,577 @@
 # Percolator — Cross-margin perpetuals on Solana
 
-**Research software. No independent production audit is claimed.** Provided under the [Apache License 2.0](LICENSE), “AS IS”, without warranty.
+**Research software. No independent production audit is claimed.** Provided under the
+[Apache License 2.0](LICENSE), “AS IS”, without warranty.
 
-[Architecture](ARCHITECTURE.md) · [Proof catalog](PROOFS.md) · [Invariants](INVARIANTS.md) · [Build and test](#quickstart-build-test-and-verify)
+[Architecture](ARCHITECTURE.md) · [Proof catalog](PROOFS.md) · [Invariants](INVARIANTS.md) ·
+[Core audit guide](AUDIT_CORE.md) · [Build and test](#quickstart-build-test-and-verify)
 
-`percolator-lean` is a margin and settlement engine written in Lean 4 and compiled to sBPF v3 with [`lean-svm`](https://github.com/aeyakovenko/lean-svm). One portfolio supports eight positions sharing free cash. Markets have separate price and funding rules, insurance, bankruptcy buffers, payout pots and rewards. Companion programs provide quoting, pooled liquidity, oracles, incentives and voting.
+`percolator-lean` is a margin and settlement engine written in Lean 4 and compiled to sBPF v3 with
+[`lean-svm`](https://github.com/aeyakovenko/lean-svm). One portfolio supports eight positions sharing free cash.
+Markets have separate price and funding rules, insurance, bankruptcy buffers, payout pots and rewards.
+Companion programs provide quoting, pooled liquidity, oracles, incentives and voting.
 
-**Can I get my cash out?** On a classic SPL Token v1 exchange, if your Core portfolio has positive cash, no open positions, no required or locked margin, and no delegated matcher, other users cannot reduce your starting cash balance. You can withdraw all current cash with one signed transaction, including during an oracle outage. The genesis-based proof derives the backing sums rather than assuming them at withdrawal time. The destination must accept the collateral and have room for the payment. (Token-2022 KYC collateral with issuer freeze/delegate authority has separate freeze-aware coverage below.)
+## What is proved, in one page
 
-[Full cash withdrawal](Percolator/Verify/TypedGenesisFlatExit.lean#L95) · [Other-user histories](Percolator/Verify/TypedCoreOwnerScopedNi.lean#L135) · [Multiple exchanges](Percolator/Verify/AbstractMultiDexIsolation.lean#L255)
+The implementation is `13,098` lines of Lean. The proof stack is **`99` files and `24,261` lines** in
+[`Percolator/Verify/`](Percolator/Verify/), down from `1,970` files and `417,123` lines (`17.2x` smaller). It
+is organised so that a person can audit it top-down:
+
+| Layer | Files | LOC | What it contains |
+|---|---:|---:|---|
+| **0. Compiled handler & kernel specs** | `67` | `17,777` | For all 21 Core handlers and most companion handlers: *a successful run passed these guards and made these writes* |
+| **1. Certified ELF bridges** | `15` | `2,665` | For each of the 12 `--certify` ELF targets: what a certified artifact would imply. Conditional |
+| **2. Core user promises** | `8` | `1,935` | A readable ledger model of Core with the user promises proved on it, plus compiled Core summaries |
+| **3. Companion & 6-program promises** | `7` | `1,587` | LP exit games, companion promise bundles and a six-program composition model |
+
+The remaining two files are the hygiene driver. The build-time audit in [`TypedHygieneCheck`](Percolator/Verify/TypedHygieneCheck.lean) reports `5,499`
+theorems (`5,050` under `Percolator.Verify.` and `449` under `Percolator.Core.Kernels.Specs.`) depending only
+on `[propext, Classical.choice, Quot.sound]`. Start reading at [`PromiseMasterIndex`](Percolator/Verify/PromiseMasterIndex.lean).
+
+**Read this before relying on any promise below.** The smaller stack is easier to audit, and it proves *less*
+about compiled code than the stack it replaced:
+
+- **User promises are proved on abstract models.** The Core model [`CoreWorld`](Percolator/Verify/PromiseCoreWorld.lean#L65) leaves out
+  prices, funding and PnL formulas (every re-mark is an arbitrary value-conserving settlement) and keeps the
+  pools as global numbers instead of per market. The link from compiled `Core.dispatch` to that model is a
+  hypothesis that is not yet proved.
+- **Compiled-code theorems are backward.** They say what a *successful* transaction must have checked. Apart from
+  helper kernels, CPI stages and one concrete fixture, they do not say that a transaction succeeds.
+- **Whole-trace invariants of the compiled Core are conditional** on a per-handler interface, `WaveHandlers`,
+  that this stack does not construct.
+- **The ELF bridges are conditional** on compiler artifacts that are not instantiated in Lean.
+
+The exact list is in [Known proof gaps](#known-proof-gaps). Each promise below is tagged **Model**,
+**Compiled**, **Conditional** or **Arithmetic** so the strength is visible at the point of use.
+
+**Can I get my cash out?** *In the Core model:* at every state reachable from genesis, a registered user with
+positive cash, no open positions, no locked margin and no delegated matcher has one signed withdrawal that pays
+their full cash, with no oracle premise, so it exists during an outage. No history of actions the user did not
+sign can lower that cash. *On compiled code:* a successful `WithdrawCollateral` was signed by the portfolio
+owner and passed the amount and margin guards. **That such a withdrawal succeeds on the compiled program is not
+proved in this stack.**
+
+[Flat-cash exit (Model)](Percolator/Verify/PromiseCoreFlatExit.lean#L62) ·
+[Other-user histories (Model)](Percolator/Verify/PromiseCoreCustodyNi.lean#L133) ·
+[Withdrawal guards (Compiled)](Percolator/Verify/PromiseCoreFlatExit.lean#L134) ·
+[Bridge to compiled traces (Conditional)](Percolator/Verify/PromiseCoreFlatExit.lean#L111)
 
 ## Shared assumptions and deployment checks
 
-The following four economic and availability assumptions are factored out of the user stories. Code cannot supply them:
+Four economic and availability assumptions are factored out of the user stories. Code cannot supply them:
 
-- **Market risk & LVR.** Prices can move against you. Liquidity providers can lose money to better-informed traders even with correct prices. No theorem promises a profitable AMM or token value.
-- **At least one honest keeper.** Someone must submit valid settlement and liquidation transactions in time and supply any capital and account resources required for a takeover. Permissionless access does not guarantee that anyone acts.
-- **An honest, live oracle.** Price and funding clamps constrain updates; they cannot ensure accurate prices or delivery. The flat-cash exit above and the outage paths below state what remains available when delivery stops.
-- **A willing, live counterparty.** Closing or trading on a live market needs someone willing to take the other side at acceptable terms and size. A reduce-only admission proof does not create liquidity.
+- **Market risk & LVR.** Prices can move against you. Liquidity providers can lose money to better-informed
+  traders even with correct prices. No theorem promises a profitable AMM or token value.
+- **At least one honest keeper.** Someone must submit valid settlement and liquidation transactions in time and
+  supply any capital and account resources a takeover needs. Permissionless access does not guarantee that
+  anyone acts.
+- **An honest, live oracle.** Price clamps constrain updates. They cannot ensure accurate prices or delivery.
+- **A willing, live counterparty.** Closing or trading on a live market needs someone willing to take the other
+  side. The LP exit games *assume* a reducing fill is available.
 
-**Deployment verification / upgrade-authority freeze is a separate operational check.** Verify the deployed bytes and program identities, then remove the loader upgrade authority for every relied-on program. An absent Core admin opcode alone does not freeze a Solana deployment. The [loader preservation theorem](Percolator/Verify/TypedMigrationBounty.lean#L447) preserves an already frozen installation with an assumed certified ELF binding. It does not perform deployment verification. **#105 wired the 12 conditional `TypedCertified*` composition leaves** ([`TypedCertifiedElfBridge`](Percolator/Verify/TypedCertifiedElfBridge.lean), covering 11 production targets plus `EvilMatcher`, alongside helper-call non-vacuity in [`TypedCertifiedElfNonVacuity`](Percolator/Verify/TypedCertifiedElfNonVacuity.lean)); those leaves remain parameterized over concrete `StrictElfArtifact`, `SourceCorrespondence`, per-input `CursorScratchRuntimeObligations` (or direct-ABI `AbiRuntimeObligations` for `EvilMatcher`), and canonical stack relocation, which are tracked for discharge by **#169** and **`lean-svm#73`**.
+**Deployment verification and upgrade-authority freeze are a separate operational check.** Verify the deployed
+bytes and program identities, then remove the loader upgrade authority for every relied-on program. An absent
+Core admin opcode alone does not freeze a Solana deployment.
+[The loader preservation theorem](Percolator/Verify/PromiseCoreMultiDex.lean#L235) is a model of the
+loader's authority rule: it shows an already frozen ProgramData account stays frozen. It does not verify loader
+code and does not perform deployment verification.
 
-**Common proof conditions.** Accounts must be valid, signatures authentic, and addresses and PDA seeds covered by the theorem's scope. In Core chain traces (`ProgramAgaveTrace`), [`VaultScopedTrace`](Percolator/Verify/TypedChainComposition.lean#L614) requires `VaultSeedScope` at every step: whenever `Core.dispatch` succeeds on an outflow opcode (`7, 9, 12, 21, 25`: `WithdrawCollateral`, `WithdrawInsurance`, `Liquidate`, `ClaimReward`, `WithdrawBuffer`), the slot-0 DEX key must lie in `w.vaultSeedDomain` for all PDA bumps. The runtime and token program must obey their modeled ownership, signing and transfer rules. Histories start at successful initialization or the stated valid balances. Transactions must reach a block; code does not control ordering or inclusion. An unrelated transaction must not also carry your authorization to spend unrelated funds.
+**Common proof conditions.** Accounts must be valid, signatures authentic, and addresses and PDA seeds covered
+by the theorem's scope. The runtime and token program must obey their modeled ownership, signing and transfer
+rules. Transactions must reach a block; code does not control ordering or inclusion.
 
-[Account and signer model](Percolator/Verify/TypedChainComposition.lean#L312) · [Initialization](Percolator/Verify/AbstractGenesisReachable.lean#L220) · [Address coverage](Percolator/Verify/AbstractMultiDexIsolation.lean#L113)
+[Account and signer model](Percolator/Verify/TypedChainComposition.lean#L312) ·
+[Vault seed scope](Percolator/Verify/TypedChainComposition.lean#L614) ·
+[Disjoint-account frame](Percolator/Verify/PromiseCoreMultiDex.lean#L87)
 
 ## Blast Radius: What Each Program Can (and Cannot) Break
 
-These are **authority boundaries under the shared runtime assumptions**. A program cannot sign for another program's PDA or rewrite another program's accounts merely because they are supplied to it. The proofs below establish the modeled handler checks and account frames; they are not a theorem that arbitrary replacement bytecode still implements those checks. A Core failure can affect companion capital deposited in Core, and a pool failure can affect all users of that pool. Separate program IDs do not remove those dependencies.
+These are **authority boundaries under the shared runtime assumptions**. A program cannot sign for another
+program's PDA or rewrite another program's accounts merely because they are supplied to it. The proofs below
+establish handler checks on the Lean programs. They are not a theorem that arbitrary replacement bytecode still
+implements those checks. A Core failure can affect companion capital deposited in Core, and a pool failure can
+affect all users of that pool.
 
-For the three matchers, **bugs can only spend that AMM's own delegated LP funds**, through the Core interface, rather than acquiring custody of unrelated portfolios. A taker still authorizes its own trade and price limit. Losses on the delegated portfolio can have the ordinary settlement, insurance, buffer and ADL consequences described below; this is a custody boundary, not a promise that counterparties never experience market losses.
+For the three matchers, **bugs can only spend that AMM's own delegated LP funds**, through the Core interface. A
+taker still authorizes its own trade and price limit. This is a custody boundary, not a promise that
+counterparties never experience market losses.
 
-The build script defines **13 ELF targets: Core, ten companions and two test fixtures**. No compiled `.so` artifacts are checked into `scripts/` or `Percolator/` in this checkout; the inventory below was checked against [the build script](scripts/build-and-test.sh) and the available program sources. It is not a deployed-byte inspection.
+The build script defines **13 ELF targets: Core, ten companions and two test fixtures**. No compiled `.so`
+artifacts are checked into this repository. The inventory below was checked against
+[the build script](scripts/build-and-test.sh) and the program sources. It is not a deployed-byte inspection.
 
 ### 1. Core — `percolator.so`
 
-**Area of damage:** Core-owned DEX, market and portfolio state, and collateral held in its token vault, including AMM/user funds and companion deposits held inside Core.
+**Area of damage:** Core-owned DEX, market and portfolio state, and collateral in its token vault, including
+companion deposits held inside Core.
 
-**Worst case:** A Core bug could corrupt that accounting or lose those funds. Core does not thereby gain control of Incentives, Governance, or external programs' independent accounts, mints or pools. Vault and insurance capital placed inside Core remains exposed to Core.
+**Worst case:** A Core bug could corrupt that accounting or lose those funds. Core does not thereby gain
+control of independent programs' accounts, mints or pools.
 
-**Proof boundary:** [Vault backing](Percolator/Verify/TypedComposition.lean#L97) and [Account totals from genesis](Percolator/Verify/AbstractMarketSumsTrace.lean#L100) prove the implemented Core's accounting. [Foreign-program ownership isolation](Percolator/Verify/TypedCoreNoninterference.lean#L32) and [External execution frame](Percolator/Verify/TypedChainComposition.lean#L519) use runtime ownership and PDA signing to exclude unauthorized foreign writes and vault debits. Those runtime boundaries apply in the opposite direction for independently owned programs; the Core accounting proofs do not certify arbitrary faulty Core code.
+**Proof boundary:** [Vault backing (Model)](Percolator/Verify/PromiseCoreConservation.lean#L128) ·
+[Outflow restriction (Model)](Percolator/Verify/PromiseCoreConservation.lean#L142) ·
+[Compiled-trace backing (Conditional on WaveHandlers)](Percolator/Verify/TypedChainComposition.lean#L676) ·
+[Accounts outside a transaction's writable set](Percolator/Verify/PromiseCoreMultiDex.lean#L87) ·
+[Vault token account has no delegate, under the global invariant](Percolator/Verify/PromiseCoreCompiledBridge.lean#L210).
 
 ### 2. Reference AMM — `matcher.so`
 
-**Area of damage:** Its quote/configuration context and the LP portfolio that explicitly delegates to it; it has no token custody.
+**Area of damage:** Its quote/configuration context and the LP portfolio that explicitly delegates to it. It
+has no token custody.
 
-**Worst case:** Bad quotes can lose that AMM's own delegated LP funds or prevent fills. They cannot grant it another portfolio's withdrawal authority or bypass the taker's signed limit and Core's quote validation.
+**Worst case:** Bad quotes can lose that AMM's own delegated LP funds or prevent fills. They cannot grant it
+another portfolio's withdrawal authority or bypass the taker's signed limit and Core's quote validation.
 
-**Proof boundary:** [Pinned LP and authorities](Percolator/Verify/TypedMatcherSpecs.lean#L63) · [Delegation and taker authorization](Percolator/Verify/AbstractTradeAndLiqSpecs.lean#L161) · [CPI cannot write other accounts](Percolator/Verify/AbstractTradeAndLiqSpecsB.lean#L219) · [Quantity and signed-price checks](Percolator/Verify/AbstractTradeAndLiqSpecsA.lean#L30).
+**Proof boundary (Compiled):** [Pinned authorities](Percolator/Verify/TypedMatcherSpecs.lean#L63) ·
+[Delegation and taker authorization](Percolator/Verify/AbstractTradeAndLiqSpecs.lean#L161) ·
+[CPI cannot write other accounts](Percolator/Verify/AbstractTradeAndLiqSpecsB.lean#L219) ·
+[Quantity and signed-price checks](Percolator/Verify/AbstractTradeAndLiqSpecsA.lean#L30).
 
 ### 3. Oracle AMM — `oracle_amm_matcher.so`
 
 **Area of damage:** Its AMM context, adaptive quote state and its own delegated LP/vault portfolio.
 
-**Worst case:** A pricing bug can lose that AMM's delegated LP funds or stop its exits from finding fills. It cannot withdraw unrelated traders' funds, write the read-only feed/LP accounts during quoting, or spend another vault's capital. A failed risk estimate is not a guarantee against LVR.
+**Worst case:** A pricing bug can lose that AMM's delegated LP funds or stop its exits from finding fills. It
+cannot withdraw unrelated traders' funds or spend another vault's capital. A risk estimate is not a guarantee
+against LVR.
 
-**Proof boundary:** [Pinned portfolio](Percolator/Verify/TypedOracleAmmSpecs.lean#L174) · [Quote risk checks](Percolator/Verify/TypedOracleAmmSpecs.lean#L97) · [Only context writable during CPI](Percolator/Verify/AbstractTradeAndLiqSpecsB.lean#L229) · [Core checks the delegation](Percolator/Verify/AbstractTradeAndLiqSpecs.lean#L161).
+**Proof boundary (Compiled):** [Pinned portfolio](Percolator/Verify/TypedOracleAmmSpecs.lean#L174) ·
+[Quote risk checks](Percolator/Verify/TypedOracleAmmSpecs.lean#L97) ·
+[Only context writable during CPI](Percolator/Verify/AbstractTradeAndLiqSpecsB.lean#L229) ·
+[No quote without an accepted feed](Percolator/Verify/AbstractCompanionSuiteAmm.lean#L261).
 
 ### 4. Personal order book — `limit_matcher.so`
 
 **Area of damage:** Its order-book context and the owner's explicitly delegated LP portfolio.
 
-**Worst case:** Buggy orders or triggers can lose that portfolio's delegated funds or fail to fill. Other users' portfolios and token accounts remain outside its spending authority.
+**Worst case:** Buggy orders or triggers can lose that portfolio's delegated funds or fail to fill. Other
+users' portfolios and token accounts remain outside its spending authority.
 
-**Proof boundary:** [Owner-signed orders](Percolator/Verify/AbstractCompanionSuiteLimit.lean#L48) · [Trigger and price checks](Percolator/Verify/AbstractCompanionSuiteLimit.lean#L114) · [Delegated portfolio authentication](Percolator/Verify/AbstractTradeAndLiqSpecs.lean#L161) · [Account-write isolation](Percolator/Verify/AbstractTradeAndLiqSpecsB.lean#L219).
+**Proof boundary (Compiled):**
+[Owner-signed orders](Percolator/Verify/AbstractCompanionSuiteLimit.lean#L48) ·
+[Trigger and price checks](Percolator/Verify/AbstractCompanionSuiteLimit.lean#L114) ·
+[Delegated portfolio and caller check](Percolator/Verify/AbstractCompanionSuiteLimit.lean#L65).
+That a compiled fill decrements its OCO partner is **not** proved.
 
 ### 5. Oracle bridge — `oracle_adapter.so`
 
-**Area of damage:** Its adapter state and the oracle updates it is authorized to submit for a bound Core market; it holds no trader cash.
+**Area of damage:** Its adapter state and the oracle updates it is authorized to submit for a bound Core
+market. It holds no trader cash.
 
-**Worst case:** Incorrect or missing prices/funding can harm exposed positions or stall the market. **On nonempty markets, Core's birth-frozen price/funding clamps bound accepted updates, and this oracle authority cannot drain flat cash.** Empty markets (zero open interest and zero position basis) can snap price with zero funding, and repeated bounded updates can still cause large cumulative trading losses.
+**Worst case:** Incorrect or missing prices can harm exposed positions or stall the market. On nonempty
+markets, Core's price clamp bounds each accepted mark update. Empty markets can snap price, and repeated
+bounded updates can still cause large cumulative trading losses.
 
-**Proof boundary:** [Core authority and price clamp](Percolator/Verify/TypedOracleAdapterSpecs.lean#L36) · [Combined price/funding budget and empty-market reset](Percolator/Verify/AbstractCoreExactRulesOracle.lean#L161) · [Frozen limits](Percolator/Verify/TypedFrozenAndGenesis.lean#L150) · [Flat-cash protection and exit](Percolator/Verify/TypedGenesisFlatExit.lean#L95).
+**Proof boundary (Compiled):**
+[Core authority and price clamp](Percolator/Verify/TypedOracleAdapterSpecs.lean#L36) ·
+[Adapter pin](Percolator/Verify/TypedOracleAdapterSpecs.lean#L92) ·
+[Frozen limits (Model)](Percolator/Verify/PromiseCoreConservation.lean#L208).
+A compiled bound on the funding rate against its cap is not stated.
 
 ### 6. EWMA/terminal oracle — `ewma_oracle.so`
 
 **Area of damage:** Its smoothing/terminal-resolution state and updates to the Core market that chose it.
 
-**Worst case:** A faulty feed path can misprice exposed positions or stop updates. **On nonempty markets, accepted updates remain bounded by Core's birth-frozen price/funding clamps and cannot drain flat cash.** Empty markets can reset price with zero funding; terminal mode can stop future trading, and smoothing does not establish an honest price.
+**Worst case:** A faulty feed path can misprice exposed positions or stop updates. Terminal mode can stop
+future trading, and smoothing does not establish an honest price.
 
-**Proof boundary:** [Pinned authorities](Percolator/Verify/TypedEwmaAndOcoSpecs.lean#L260) · [Terminal-state progression](Percolator/Verify/TypedEwmaAndOcoSpecs.lean#L280) · [Core clamps](Percolator/Verify/AbstractCoreExactRulesOracle.lean#L161) · [Flat-cash exit](Percolator/Verify/TypedGenesisFlatExit.lean#L95).
+**Proof boundary (Compiled):** [Pinned authorities](Percolator/Verify/TypedEwmaAndOcoSpecs.lean#L260) ·
+[Crank state step](Percolator/Verify/TypedEwmaAndOcoSpecs.lean#L280) ·
+[One bounded step per crank](Percolator/Verify/TypedEwmaAndOcoSpecs.lean#L187).
+Whole-lifecycle terminal monotonicity is not proved.
 
 ### 7. Trading vault — `percolator_vault.so`
 
 **Area of damage:** Its own pool state, LP receipts, fee-token account and PDA-owned Core portfolio.
 
-**Worst case:** A bug in `percolator_vault.so` can lose or lock pooled capital across vaults governed by this program ID or misallocate their shares. Runtime ownership and PDA signing strictly isolate it from unrelated traders' Core portfolios, independent insurance pools, governance escrow and incentives mint authority; the implemented handler checks also bind each vault to its own PDA portfolio. Its own Core deposits also depend on Core.
+**Worst case:** A bug can lose or lock pooled capital across vaults governed by this program ID or misallocate
+their shares. Its own Core deposits also depend on Core.
 
-**Proof boundary:** [Vault authority binding](Percolator/Verify/AbstractCompanionSuiteVault.lean#L32) · [Pinned AMM portfolio](Percolator/Verify/AbstractVaultAmmRewardsAmm.lean#L118) · [Fee account has no delegate/close authority](Percolator/Verify/AbstractVaultAmmRewardsAmm.lean#L130) · [Compiled share/pending ledger](Percolator/Verify/AbstractShareLedgerVaultTraceF.lean#L156) · [Linked Core withdrawal](Percolator/Verify/AbstractVaultCpiEndToEnd.lean#L160). These last two results retain their deployment/CPI and state premises.
+**Proof boundary:**
+[Vault authority binding (Compiled)](Percolator/Verify/AbstractCompanionSuiteVault.lean#L32) ·
+[Deposit/withdraw checks (Compiled)](Percolator/Verify/AbstractCompanionSuiteVault.lean#L257) ·
+[Takeover authorization (Compiled)](Percolator/Verify/PromiseVaultLp.lean#L187) ·
+[Share ledger (Model)](Percolator/Verify/PromiseVaultLp.lean#L80).
+The compiled share ledger is not shown to refine the model ledger, and six queue and admin handlers have no
+spec theorem ([`PROOFS.md` §4.5](PROOFS.md#45-companion-programs)).
 
 ### 8. Insurance and buffer pools — `insurance_module.so`
 
-**Area of damage:** Its own pool/receipt state and the insurance or buffer balances for which each pool PDA is the market's designated authority.
+**Area of damage:** Its own pool/receipt state and the insurance or buffer balances for which each pool PDA is
+the market's designated authority.
 
-**Worst case:** A bug in `insurance_module.so` can lose or lock capital across insurance/buffer pools governed by this program ID or misallocate their shares. Runtime ownership and PDA signing strictly isolate it from unrelated trading portfolios, vaults, governance escrow and incentives mint authority; the implemented handler checks also bind each pool to its own market authority. Core-held insurance and buffers also depend on Core. Fronting and bankruptcy can cause the specified pool losses without a module bug.
+**Worst case:** A bug can lose or lock capital across pools governed by this program ID or misallocate their
+shares. Fronting and bankruptcy can cause the specified pool losses without a module bug.
 
-**Proof boundary:** [Pool binding](Percolator/Verify/TypedFrozenAndGenesis.lean#L230) · [Buffer authority binding](Percolator/Verify/TypedFrozenAndGenesis.lean#L241) · [Compiled share ledger](Percolator/Verify/AbstractShareLedgerInsWithdrawD.lean#L242) · [Core/pool interleavings and loss accounting](Percolator/Verify/AbstractCorePoolNavTrace.lean#L199) · [Core insurance payment discharge](Percolator/Verify/AbstractCoreCpiEndToEnd.lean#L190).
+**Proof boundary:**
+[Pool/market binding (Compiled)](Percolator/Verify/AbstractInsuranceSpecsDeposit.lean#L207) ·
+[Exact payout (Compiled)](Percolator/Verify/AbstractInsuranceSpecsWithdraw.lean#L202) ·
+[Compiled share ledger (Conditional on MktInsStepLaw)](Percolator/Verify/PromiseInsuranceLp.lean#L99) ·
+[Core withdraw CPI marshalling (forward)](Percolator/Verify/TypedInsCpiForward.lean#L292).
 
 ### 9. Fee auction — `reward_module.so`
 
-**Area of damage:** Its own configuration, auction epochs, bid receipts, quote pot and target-token escrow/sink, plus the bound market's accrued rewards.
+**Area of damage:** Its own configuration, auction epochs, bid receipts, quote pot and target-token escrow,
+plus the bound market's accrued rewards.
 
-**Worst case:** A bug can lose or lock auction funds or mispay bidders. Its authority is strictly isolated to its own pools/state; choosing it as reward recipient does not give it authority over collateral, insurance, buffers or unrelated markets' reward pots.
+**Worst case:** A bug can lose or lock auction funds or mispay bidders. Choosing it as reward recipient does
+not give it authority over collateral, insurance, buffers or unrelated markets' reward pots.
 
-**Proof boundary:** [Bound reward authorities](Percolator/Verify/TypedRewardModuleSpecs.lean#L132) · [Auction budget](Percolator/Verify/TypedRewardModuleSpecs.lean#L39) · [Committed account-database trace invariant](Percolator/Verify/AbstractRewardAccountVerifiedTrace.lean#L169) · [Claim execution](Percolator/Verify/AbstractRewardAccountLiveness.lean#L114) · [Foreign Core state protection](Percolator/Verify/TypedChainComposition.lean#L519).
+**Proof boundary (Compiled):**
+[Bound reward authorities](Percolator/Verify/TypedRewardModuleSpecs.lean#L132) ·
+[Bid/claim checks and pool arithmetic](Percolator/Verify/TypedRewardModuleSpecs.lean#L39) ·
+[Mint extension policy](Percolator/Verify/TypedCompanionFixes.lean#L289).
+Account-database trace invariants and claim liveness are not in this stack.
 
 ### 10. Emissions — `incentives_module.so`
 
-**Area of damage:** Its own configuration, targets, epoch pools and checkpoints, and its PDA's authority to mint the designated incentive token. It reads external LP receipts without taking custody.
+**Area of damage:** Its own configuration, targets, epoch pools and checkpoints, and its PDA's authority to
+mint the designated incentive token.
 
-**Worst case:** A bug could misallocate incentives or damage its own issuance/state. It cannot spend Core collateral, vault shares, insurance capital or voting escrow. The implemented handlers enforce issuance caps; those caps are not a theorem about arbitrary replacement mint-authority code. Loss of incentive-token value can affect holders economically.
+**Worst case:** A bug could misallocate incentives or damage its own issuance/state. It cannot spend Core
+collateral, vault shares, insurance capital or voting escrow.
 
-**Proof boundary:** [Token CPI restricted to capped minting](Percolator/Verify/AbstractIncentivesSpecsMint.lean#L86) · [Receipt authorization](Percolator/Verify/AbstractIncentivesSpecsSubmit.lean#L55) · [CPI-free governance application](Percolator/Verify/AbstractIncentivesSpecsApplied.lean#L37) · [Global epoch cap](Percolator/Verify/AbstractIncentivesSpecs.lean#L136). Authority over funds remains strictly isolated to its own state and designated mint.
+**Proof boundary (Compiled):**
+[Token CPI restricted to capped minting](Percolator/Verify/AbstractIncentivesSpecsMint.lean#L86) ·
+[Receipt authorization](Percolator/Verify/AbstractIncentivesSpecsSubmit.lean#L55) ·
+[Timelocked governance application](Percolator/Verify/AbstractIncentivesSpecsApplied.lean#L37) ·
+[Global epoch cap (issuance model)](Percolator/Verify/AbstractIncentivesSpecs.lean#L118).
 
 ### 11. Voting escrow — `governance_module.so`
 
-**Area of damage:** Its own realm, proposals, vote records, escrow ledger and voting-token vault. Passed proposals can authorize the delayed incentive changes accepted by Incentives.
+**Area of damage:** Its own realm, proposals, vote records, escrow ledger and voting-token vault.
 
-**Worst case:** A program bug can lose or lock its voting escrow or corrupt votes. A hostile majority can redirect future incentives within the implemented schedule. Governance cannot withdraw Core collateral, vault capital or insurance, and holds no incentive mint authority. Its custody is strictly isolated to its own pool/state.
+**Worst case:** A program bug can lose or lock its voting escrow or corrupt votes. A hostile majority can
+redirect future incentives within the implemented schedule. Governance cannot withdraw Core collateral, vault
+capital or insurance, and holds no incentive mint authority.
 
-**Proof boundary:** [All external-call classes](Percolator/Verify/TypedGovCpiDisjoint.lean#L42) · [No mint/treasury authority](Percolator/Verify/AbstractGovernanceSpecsStory.lean#L65) · [Owner-signed unlock](Percolator/Verify/AbstractGovernanceSpecsVote.lean#L221) · [Open epochs protected](Percolator/Verify/AbstractIncentivesSpecsApplied.lean#L91). The escrow redemption arithmetic is separate from a complete compiled payment witness.
+**Proof boundary (Compiled):**
+[No mint/treasury authority](Percolator/Verify/AbstractGovernanceSpecsStory.lean#L65) ·
+[Owner-signed unlock](Percolator/Verify/AbstractGovernanceSpecsVote.lean#L221) ·
+[Open epochs protected](Percolator/Verify/AbstractIncentivesSpecsApplied.lean#L91).
+Unlock liveness is proved on an escrow model, not as a compiled payment witness.
 
 ### 12. Adversarial test fixture — `evil_matcher.so`
 
-**Area of damage:** Its test quote context and any test LP portfolio deliberately delegated to it. **Do not deploy it as a production matcher.**
+**Area of damage:** Its test quote context and any test LP portfolio deliberately delegated to it. **Do not
+deploy it as a production matcher.**
 
-**Worst case:** Deliberately invalid quotes fail, or a valid but bad quote loses its own delegated LP funds within Core's checks. It cannot write unrelated accounts through the matcher CPI or authorize a taker trade without the required signature.
-
-**Proof boundary:** [Magic/status/sequence checks](Percolator/Verify/AbstractTradeAndLiqSpecsA.lean#L24) · [Quantity/price checks](Percolator/Verify/AbstractTradeAndLiqSpecsA.lean#L30) · [CPI account frame](Percolator/Verify/AbstractTradeAndLiqSpecsB.lean#L229) · [Authentication](Percolator/Verify/AbstractTradeAndLiqSpecs.lean#L161). These are Core's defenses against any matcher, not a correctness proof of the malicious fixture.
+**Proof boundary (Compiled):** [Magic/status/sequence checks](Percolator/Verify/AbstractTradeAndLiqSpecsA.lean#L24) ·
+[Quantity/price checks](Percolator/Verify/AbstractTradeAndLiqSpecsA.lean#L30) ·
+[CPI account frame](Percolator/Verify/AbstractTradeAndLiqSpecsB.lean#L229). These are Core's defenses against
+any matcher, not a correctness proof of the malicious fixture.
 
 ### 13. No-operation test fixture — `noop.so`
 
-**Area of damage:** No intended custody or protocol state; built from `Examples.Noop` in the pinned dependency for test/replay scenarios.
-
-**Worst case:** It cannot supply a fresh valid matcher response merely by returning success. A different faulty program at this ID would still need delegated authority to spend funds; it cannot inherit another program's PDA. Do not use a test fixture as a live service.
-
-**Proof boundary:** [Fresh response sequence required](Percolator/Verify/AbstractTradeAndLiqSpecsA.lean#L24) · [Other accounts preserved](Percolator/Verify/AbstractTradeAndLiqSpecsB.lean#L219) · [Foreign-program isolation](Percolator/Verify/TypedCoreNoninterference.lean#L32). These are interface/runtime bounds; this repository has no separate theorem certifying `noop.so`'s bytes.
-
-## Trading and settlement
-
-### 1. Is the exchange backed?
-
-**Promise:** The token vault covers all five recorded exchange balances: collateral, insurance, payout pots, rewards and buffers. Portfolio and market sums agree with the corresponding DEX totals throughout covered histories from genesis.
-
-**Limits:** Direct token transfers can create surplus. The market-account sum excludes payout pots. Backing is an accounting guarantee, not a guarantee that every winner can be paid immediately.
-
-**Proofs:** [Vault backing](Percolator/Verify/TypedComposition.lean#L97) · [Portfolio sums](Percolator/Verify/AbstractPortfolioSumsTrace.lean#L142) · [Combined sums (#100)](Percolator/Verify/AbstractMarketSumsTrace.lean#L100) · [Individual portfolio bound](Percolator/Verify/TypedChainSums.lean#L157).
-
-### 2. Who can trade or withdraw for me?
-
-**Promise:** Withdrawing requires your signature. Direct trades require both owners' signatures. Matcher trades check the taker's signature and the LP's chosen delegation.
-
-**Limits:** A delegated matcher can fill its authorized portfolio without another LP signature. Settlement, liquidation, ADL and wind-down have separate rules.
-
-**Proofs:** [Withdrawal](Percolator/Verify/AbstractVaultSpecsCollateral.lean#L182) · [Direct trade](Percolator/Verify/AbstractTradeAndLiqSpecsA.lean#L185) · [Matcher authorization](Percolator/Verify/AbstractTradeAndLiqSpecs.lean#L161) · [Account closure](Percolator/Verify/AbstractSimpleSpecsB.lean#L253).
-
-### 3. Can the market maker change my terms?
-
-**Promise:** Trading fees, margin rates, movement/funding limits and designated authorities stay fixed until the market is retired.
-
-**Limits:** Settlement, liquidation, ADL and wind-down can still change a position. Check the oracle and fee recipient before trading.
-
-**Proofs:** [Frozen market rules](Percolator/Verify/TypedFrozenAndGenesis.lean#L150) · [Frozen authorities](Percolator/Verify/TypedComposition.lean#L51).
-
-### 4. What price can I be charged?
-
-**Promise:** Proved direct opening trades enforce the spread band between initial and maintenance margin rates. Checked matcher quotes respect your nonzero signed price limit.
-
-**Limits:** Zero sets no matcher price limit. A signed limit can allow a wider reducing close. End-to-end fee debits and every opening/reducing branch do not all share one proof.
-
-**Proofs:** [Opening spread](Percolator/Verify/AbstractCoreExactRules.lean#L235) · [Signed fields](Percolator/Verify/AbstractCoreExactRules.lean#L90) · [Quote validation](Percolator/Verify/AbstractTradeAndLiqSpecsA.lean#L30) · [Fee/margin calculation](Percolator/Verify/AbstractCoreExactRules.lean#L123).
-
-### 5. How fast can prices and funding change?
-
-**Promise:** Only the designated authority can update the mark. On a nonempty market, price movement and funding share one budget; funding also has rate and elapsed-time limits.
-
-**Limits:** Consecutive slots halve movement limits above one basis point; a gap permits the full limit. An empty market with no remaining position basis can reset price with zero funding. Reduced positions can incur bounded rounding costs.
-
-**Proofs:** [Oracle authority](Percolator/Verify/TypedOracleAdapterSpecs.lean#L36) · [Combined clamp and reset](Percolator/Verify/AbstractCoreExactRulesOracle.lean#L161) · [Conditional rounding bound](Percolator/Verify/AbstractCensorshipBounds.lean#L275).
-
-### 6. When can I be liquidated?
-
-**Promise:** Liquidation requires a settlement shortfall or a position below maintenance after settlement. Other open positions must be refreshed in the current slot. The fee cannot exceed available cash plus the selected position's locked margin.
-
-**Limits:** Constructive multi-leg liquidation requires coherent, synced portfolio accounting and the stated per-leg accounts, bounds, fees and funded keeper resources. It selects bankruptcy mode for positive bad debt and takeover mode otherwise.
-
-**Proofs:** [Trigger and fee](Percolator/Verify/AbstractCoreExactRulesLiqFee.lean#L108) · [Position freshness](Percolator/Verify/AbstractTradeAndLiqSpecsA.lean#L124) · [Multi-leg execution (#103)](Percolator/Verify/AbstractLiqMultiCompleteB.lean#L126) · [Concrete instantiation](Percolator/Verify/AbstractLiqMultiCompleteD.lean#L162).
-
-### 7. Can one market consume my other positions' margin?
-
-**Promise:** Settling a loss consumes that position's unpaid profit, shared cash and its own locked margin, in that order. Other position records are preserved by that settlement.
-
-**Limits:** All shared cash can be lost, leaving another position without a cushion. Separate portfolios separate cash budgets. The five-move bound is conditional arithmetic tied to compiled kernels, not a whole-chain “honest keeper implies zero bad debt” theorem.
-
-**Proofs:** [Loss order](Percolator/Verify/AbstractKernelSpecsFirewall.lean#L155) · [Other positions](Percolator/Verify/AbstractKernelSpecsSync.lean#L151) · [Creation limits](Percolator/Verify/TypedMarketCreateRules.lean#L61) · [Five-move bound](Percolator/Verify/TypedAdlSafety.lean#L185).
-
-### 8. When do I receive trading profits?
-
-**Promise:** The live payout calculation pays the amount it processes in full or leaves it pending. Losing-trader payments and bankruptcy-buffer payments repay insurance advances before filling the payout pot.
-
-**Limits:** Refreshing does not guarantee payment. Extreme gains can reach integer limits. After wind-down, a shortage can reduce unpaid claims using one fixed ratio with downward rounding. Whole-trace `MarketPnlSolvent` is not proved; the repository contains counterexamples to its unconditional form.
-
-**Proofs:** [Live payout](Percolator/Verify/AbstractKernelSpecsRealize.lean#L155) · [Repayment order](Percolator/Verify/AbstractKernelSpecsMath.lean#L61) · [Gain limits](Percolator/Verify/AbstractKernelSpecsFirewall.lean#L168) · [Resolution](Percolator/Verify/AbstractSimpleSpecsB.lean#L74) · [Claim rounding](Percolator/Verify/TypedSequentialShortfall.lean#L130).
-
-### 9. Can my position be automatically reduced?
-
-**Promise:** A successful bankruptcy liquidation requires positive shortfall. When the proved final step starts and ends active, the liquidated side is empty or satisfies the 1,000-to-1 reduction limit.
-
-**Limits:** The opposite-side guarantee needs remaining position basis on the liquidated side. A tiny reduced position can still require margin while being too small to close by ordinary trading until wind-down or a size change.
-
-**Proofs:** [Bankruptcy guard](Percolator/Verify/TypedLiqAdlExports.lean#L36) · [Reduction limits](Percolator/Verify/TypedLiqAdlExports.lean#L92) · [Close quantity](Percolator/Verify/AbstractKernelSpecsLegs.lean#L35) · [Active-market clearing condition](Percolator/Verify/AbstractWindDownAndLivenessB.lean#L202).
-
-### 10. What happens if the oracle stops?
-
-**Promise:** Anyone can start wind-down after the staleness limit. Covered sequences clear eligible positions, resolve the market and credit claims through the final claimant. Losing-leg and mixed-position sequences also have constructive proofs.
-
-**Limits:** The complete sequences require their stated settlement, sibling-freshness, distinct-account, positive-claim and accounting conditions. The composed genesis-to-exit theorem [`winddown_composed_exit_from_genesis_book`](Percolator/Verify/AbstractWindDownGenesisFull.lean#L47) also takes an initial single-state [`BookMarginFits`](Percolator/Verify/AbstractWindDownDynProbe.lean#L49) premise (ensuring `u64` margin sums do not overflow on open portfolios holding legs on that market), rather than being unconditional across arbitrary 64-bit margin overflows. The final sweep needs both pool authorities (or falls back to the modeled dust routing). Multiple bankrupt siblings may require same-slot bankruptcy probes before clearing. Only the owner signs the final cash withdrawal.
-
-**Proofs:** [Start wind-down](Percolator/Verify/AbstractWindDownTrace.lean#L185) · [Clear through final claim](Percolator/Verify/AbstractWindDownMulti.lean#L14) · [Composed genesis wind-down exit](Percolator/Verify/AbstractWindDownGenesisFull.lean#L47) · [Mixed losing/solvent sequence (#102)](Percolator/Verify/AbstractWindDownLosingCompleteB.lean#L153) · [Multiple bankruptcy probes](Percolator/Verify/AbstractWindDownMultiB.lean#L13) · [Two-market exit](Percolator/Verify/TypedMultiMarketOutageExit.lean#L847).
-
-### 11. Can I withdraw my cash?
-
-**Promise:** From a funded, flat portfolio with no required or locked margin and no matcher delegation, other users cannot lower your starting cash. One signed withdrawal returns all current cash to your specified token account.
-
-**Limits:** Open positions require the relevant cash, margin and same-slot freshness checks. The open multi-leg witness covers its stated live-market conditions. The genesis-based flat theorem uses SPL Token v1; Token-2022 has separate coverage below.
-
-**Proofs:** [Capital protection](Percolator/Verify/TypedCoreOwnerScopedNi.lean#L135) · [Full genesis-based exit (#100)](Percolator/Verify/TypedGenesisFlatExit.lean#L95) · [Covered multiple exchanges (#109)](Percolator/Verify/AbstractMultiDexIsolation.lean#L255) · [Stale-price withdrawal](Percolator/Verify/TypedGeneralLiveness.lean#L808) · [Open multi-leg withdrawal (#110)](Percolator/Verify/AbstractWithdrawOpenLive.lean#L21).
-
-## Liquidity providers and rewards
-
-### 12. What happens to my insurance deposit?
-
-**Promise:** Insurance deposits buy shares against cash plus outstanding advances. Eligible exits burn shares and pay a rounded-down cash amount, subject to the request-time cap in delayed pools. Core insurance/buffer payment CPIs are constructively linked to the actual Core handler.
-
-**Limits:** The first 1,000 shares remain locked; pre-existing value can add unallocated shares. Deposits stop during wind-down or excessive fronting. Set minimum shares to limit rounding loss. Exiting with advances outstanding forfeits your portion of those advances. Deposit cooldowns remain even with zero queue delay; delayed exits cap upside while retaining downside. Resolution can write off outstanding fronting.
-
-**Proofs:** [Deposit floor](Percolator/Verify/AbstractInsuranceSpecsDeposit.lean#L82) · [Slippage bound](Percolator/Verify/AbstractInsSlippageAndNoSat.lean#L78) · [Payment formula](Percolator/Verify/AbstractInsuranceSpecsWithdraw.lean#L24) · [Linked Core execution (#101)](Percolator/Verify/AbstractCoreCpiEndToEnd.lean#L190) · [Full payment witness](Percolator/Verify/AbstractVaultCpiWitnessIns.lean#L186) · [Loss-aware interleavings (#107)](Percolator/Verify/AbstractCorePoolNavTrace.lean#L199).
-
-### 13. Can I share collateral across markets?
-
-**Promise:** Eight position slots share free cash. Updating one position's margin preserves the other positions' locked margins.
-
-**Limits:** Shared cash backs all positions. The separate cross-market history theorem assumes protected accounts remain non-writable during unrelated activity. The stronger flat-portfolio history theorem has its own scope.
-
-**Proofs:** [Portfolio model](Percolator/Verify/TypedCoreNoninterference.lean#L13) · [Margin preservation](Percolator/Verify/AbstractKernelInvPflA.lean#L25) · [Cross-market history](Percolator/Verify/TypedProofBAndD.lean#L112).
-
-### 14a. What happens to bankruptcy buffer capital?
-
-**Promise:** Bad debt charges the smaller of the shortfall and that market's available buffer. Pooled withdrawals have constructive payment and share-burn proofs.
-
-**Limits:** Bad debt consumes buffer cash; an empty buffer can trigger wind-down. Pool shares do not prevent loss. Timing and Core transfer checks still apply.
-
-**Proofs:** [Bad-debt charge](Percolator/Verify/AbstractKernelSpecsRealize.lean#L205) · [Exact bankruptcy charge](Percolator/Verify/AbstractBufferShortfallKernels.lean#L255) · [21-opcode shortfall conservation](Percolator/Verify/AbstractBufferShortfall.lean#L227) · [Direct withdrawal](Percolator/Verify/AbstractVaultSpecsTransfers.lean#L199) · [Payment existence](Percolator/Verify/AbstractInsWithdrawPayment.lean#L233) · [Share burn](Percolator/Verify/AbstractCorePoolNav.lean#L9) · [Buffer loss accounting](Percolator/Verify/AbstractCorePoolNavTrace.lean#L199).
-
-### 14b. Can I collect auction proceeds?
-
-**Promise:** An eligible signed bid receipt in a settled auction can be closed, its rent refunded and its rounded quote payout paid. Covered committed traces preserve the auction's custody and receipt invariants.
-
-**Limits:** Zero payout still closes the receipt. Claim execution requires the matching settled auction, enough recorded claims and available tokens. Burn and native-token sink paths have separate conditions.
-
-**Proofs:** [Claim execution](Percolator/Verify/AbstractRewardClaimTailE.lean#L12) · [Account-database histories (#106)](Percolator/Verify/AbstractRewardAccountVerifiedTrace.lean#L169) · [Claim liveness (#106)](Percolator/Verify/AbstractRewardAccountLiveness.lean#L114) · [Multiple-transaction witness](Percolator/Verify/AbstractRewardAccountDbWitness.lean#L138).
-
-### 15a. Can I deposit into and withdraw from a trading vault?
-
-**Promise:** Open-position deposits authenticate spot-aligned prices; the linked Core deposit preserves the proved share-price bounds. Automated new risk uses a 10% estimated margin cap; paying withdrawals leave initial margin at most 20% of remaining equity. Full flat and delayed open-leg payment witnesses now exist.
-
-**Limits:** Half-equity headroom from a 10% state is shared among all LPs and assumes unchanged margin. Cash, losses, minimum locked shares, cooldowns, feed alignment and delayed caps still matter. A delayed witness paying one token from a particular open-leg fixture does not prove every vault can exit in every state.
-
-**Proofs:** [Post-deposit NAV](Percolator/Verify/AbstractVaultDepositNavPost.lean#L162) · [Open deposit witness (#108)](Percolator/Verify/AbstractVaultDepositWitness.lean#L254) · [Entry cap](Percolator/Verify/TypedOracleAmmSpecs.lean#L97) · [Exit cap](Percolator/Verify/AbstractCompanionSuiteVault.lean#L257) · [Flat payment (#101)](Percolator/Verify/AbstractVaultCpiEndToEnd.lean#L160) · [Withdrawal prices (#113)](Percolator/Verify/AbstractVaultWithdrawSpotSafetyA.lean#L160) · [Delayed open-leg dispatcher payment (#114/#115)](Percolator/Verify/AbstractVaultOpenDelayedFinal.lean#L228).
-
-### 15b. Can a market maker reduce inventory during an exit?
-
-**Promise:** Once an automated exit unlocks, successful quotes must reduce inventory. Eligible reducing quotes fill the smallest of the request, per-fill maximum and opposing inventory. Off-mark reducing quotes and Core execution are linked under explicit admission conditions.
-
-**Limits:** Price, feed, position, mode, quantity and the worse-priced side's margin checks must pass. A willing taker and actual settlement are still necessary. Wind-down markets have a separate path that can skip a dead feed.
-
-**Proofs:** [Exit restriction](Percolator/Verify/AbstractVaultAmmExit.lean#L150) · [Reducing quote](Percolator/Verify/AbstractReduceOnlyGuard.lean#L205) · [Off-mark Core composition (#104)](Percolator/Verify/AbstractReduceOnlyOffMark.lean#L204) · [Active/terminal feed witness (#114/#115)](Percolator/Verify/TypedVaultSpotAlignedSufficiency.lean#L676).
-
-### 15c. Can someone reset my withdrawal queue or invent shares?
-
-**Promise:** Covered insurance/vault dispatch histories preserve share ledgers, pending-share totals and the permanent dead-share contribution after bootstrap. Queue-changing owner operations require signatures, with one exception: once a vault withdrawal request has matured, anyone may settle it with vault Op 9 (#194), which burns the whole request and pays only a token account owned by the receipt owner.
-
-**Limits:** The queue noninterference theorem protects a non-writable receipt and has its own permitted-other-activity arithmetic conditions. Ledger traces require the strict modeled CPI/deployment environment, including no successful self invocation. Neither result promises a fixed cash payout through trading losses. The vault dispatch-ledger, same-slot and queue traces include the permissionless Op 9 settle (#198). The queue noninterference traces admit a keeper's Op 9 only on other LPs' receipts (the protected receipt stays non-writable), and a matured request can be settled at a time its owner did not choose.
-
-**Proofs:** [Matured queue protection (#111)](Percolator/Verify/TypedWithdrawQueueNiAgave.lean#L235) · [Insurance dispatch ledger (#112)](Percolator/Verify/AbstractShareLedgerInsWithdrawD.lean#L242) · [Vault dispatch ledger (#112)](Percolator/Verify/AbstractShareLedgerVaultTraceF.lean#L156) · [Dead shares remain fixed](Percolator/Verify/AbstractShareLedgerVaultTraceF.lean#L169).
-
-## Incentives and voting
-
-### 16. How many new tokens can be issued?
-
-**Promise:** The birth-frozen base limit rises by at most the configured step each epoch until its ceiling. In the issuance model, claims across registered targets together fit each epoch's budget.
-
-**Limits:** Existing supply is determined before initialization. Receipt submissions require owner signatures. The combined issuance theorem assumes valid registration and claim histories; it is not a universal Solana mint-supply trace theorem.
-
-**Proofs:** [Schedule](Percolator/Verify/AbstractIncentivesSpecsClose.lean#L258) · [Receipt signature](Percolator/Verify/AbstractIncentivesSpecsSubmit.lean#L55) · [Individual claim](Percolator/Verify/AbstractIncentivesSpecsSchedule.lean#L196) · [Combined issuance](Percolator/Verify/AbstractIncentivesSpecs.lean#L136) · [Cumulative bound](Percolator/Verify/AbstractIncentivesSpecsSchedule.lean#L151).
-
-### 17. Can governance redirect future incentives?
-
-**Promise:** Governance can schedule future emission rates and target weights while preserving epochs still accepting receipts. Successful cancellation removes the matching vetoed change before activation. These actions do not replace existing program code or move users' positions.
-
-**Limits:** A veto requires more than half the larger of snapshot/live supply and more than original support capped at supply minus one. Veto marking and pending cancellation have separate deadlines. A one-epoch delay can leave just one slot of notice; it does not guarantee time to unwind and withdraw.
-
-**Proofs:** [Activation delay](Percolator/Verify/AbstractIncentivesSpecsApplied.lean#L37) · [Open epochs](Percolator/Verify/AbstractIncentivesSpecsApplied.lean#L91) · [Minimum notice](Percolator/Verify/TypedIncentivesNotice.lean#L77) · [Veto threshold](Percolator/Verify/TypedVetoComposition.lean#L13) · [Cancellation](Percolator/Verify/TypedVetoComposition.lean#L35) · [New target account frame](Percolator/Verify/AbstractIncentivesSpecsRegistry.lean#L93).
-
-### 18. What happens to my voting tokens?
-
-**Promise:** Voting preserves recorded principal and extends its lock through at least the end of voting. External calls are restricted to escrow transfers and vote-record setup.
-
-**Limits:** Unlock requires your signature and an expired lock. Full redemption is proved in the escrow accounting model; a complete compiled governance withdrawal/SPL-payment witness remains open. There is no token-valuation guarantee.
-
-**Proofs:** [Governance calls](Percolator/Verify/TypedGovCpiDisjoint.lean#L42) · [Voting](Percolator/Verify/AbstractGovernanceSpecsVote.lean#L180) · [Unlock checks](Percolator/Verify/AbstractGovernanceSpecsVote.lean#L221) · [Full ledger redemption](Percolator/Verify/TypedMigrationBounty.lean#L530).
+**Area of damage:** No intended custody or protocol state. Built from `Examples.Noop` in the pinned
+dependency. It has no certified leaf and no theorem about its bytes in this repository.
+
+## User promises
+
+Each promise states its strength. **Model** promises are about the abstract models and do not yet transfer to
+compiled code. **Compiled** promises say what a successful transaction must have checked.
+
+### Trading and settlement
+
+**1. Is the exchange backed?** *(Model; Conditional on compiled traces.)* The vault covers user cash plus the
+insurance, buffer, payout and fee pools at every reachable model state. Direct token transfers can create
+surplus. Backing is an accounting guarantee, not a guarantee that every winner can be paid immediately.
+[Conservation](Percolator/Verify/PromiseCoreConservation.lean#L128) ·
+[Solvency](Percolator/Verify/PromiseCoreConservation.lean#L132) ·
+[Compiled traces, given WaveHandlers](Percolator/Verify/TypedChainComposition.lean#L676)
+
+**2. Who can trade or withdraw for me?** *(Compiled.)* A successful withdrawal carried the owner's signature. A
+successful direct trade carried both owners' signatures. A matcher trade checked the taker's signature and the
+LP's delegation. A delegated matcher can fill its authorized portfolio without another LP signature.
+[Withdrawal](Percolator/Verify/AbstractVaultSpecsCollateral.lean#L182) ·
+[Direct trade](Percolator/Verify/AbstractTradeAndLiqSpecsA.lean#L185) ·
+[Matcher authorization](Percolator/Verify/AbstractTradeAndLiqSpecs.lean#L161) ·
+[Account closure](Percolator/Verify/AbstractSimpleSpecsB.lean#L253)
+
+**3. Can the market maker change my terms?** *(Model.)* Existing markets keep their fees, margin rates,
+movement and funding limits and authority keys across every model history. On compiled traces this is part of
+the conditional invariant theorem.
+[Frozen rules and authorities](Percolator/Verify/PromiseCoreConservation.lean#L208) ·
+[Market creation checks (Compiled)](Percolator/Verify/AbstractSimpleSpecs.lean#L113)
+
+**4. What price can I be charged?** *(Compiled.)* Checked matcher quotes carry the requested sequence, bounded
+quantity and a price that respects a nonzero signed limit. A zero limit sets no matcher price limit. Exact
+opening-spread, fee and margin-formula theorems are not in this stack.
+[Quote header](Percolator/Verify/AbstractTradeAndLiqSpecsA.lean#L24) ·
+[Quote validation](Percolator/Verify/AbstractTradeAndLiqSpecsA.lean#L30) ·
+[Opening margin checks](Percolator/Verify/AbstractTradeAndLiqSpecsA.lean#L153)
+
+**5. How fast can prices change?** *(Compiled.)* Only the designated authority updates the mark, at a strictly
+newer slot, by at most `mark · eff / 10000` on a nonempty market. Consecutive slots halve the limit above one
+basis point. An empty market can reset price. A compiled funding-cap bound is a known gap.
+[Oracle authority and clamp](Percolator/Verify/TypedOracleAdapterSpecs.lean#L36) ·
+[Conditional funding rounding bound (Arithmetic)](Percolator/Verify/AbstractCensorshipBounds.lean#L275)
+
+**6. When can I be liquidated?** *(Compiled.)* A successful liquidation settled the target leg at its own clock
+sample and then found an uncovered shortfall or equity below maintenance margin. If that settlement leaves the
+leg healthy, liquidation fails. Other open positions were refreshed in the current slot, and the fee is capped
+by available cash plus that leg's locked margin. There is no constructive liquidation theorem.
+[Healthy-position immunity](Percolator/Verify/PromiseCoreLiqAndAdl.lean#L97) ·
+[Guard](Percolator/Verify/PromiseCoreLiqAndAdl.lean#L60) ·
+[Freshness and fee cap](Percolator/Verify/PromiseCoreCompiledBridge.lean#L174)
+
+**7. Can one market consume my other positions' margin?** *(Compiled kernel; Model.)* A loss consumes that
+position's unpaid profit, shared cash and its own locked margin, in that order. Other markets' locked margin is
+untouched. All shared cash can be lost. The five-move bound is arithmetic tied to the kernels, not a
+whole-chain “honest keeper implies zero bad debt” theorem.
+[Loss order](Percolator/Verify/PromiseCoreLiqAndAdl.lean#L149) ·
+[Sibling isolation (Model)](Percolator/Verify/PromiseCoreCustodyNi.lean#L178) ·
+[Five-move bound (Arithmetic)](Percolator/Verify/TypedAdlSafety.lean#L160)
+
+**8. When do I receive trading profits?** *(Compiled kernel.)* The live payout kernel pays the amount it
+processes or leaves it pending, and loser credits repay insurance advances before filling the payout pot. After
+resolution, claims are paid pro rata with downward rounding. Whole-trace PnL solvency is not proved.
+[Live payout](Percolator/Verify/AbstractKernelSpecsRealize.lean#L155) ·
+[Repayment order](Percolator/Verify/AbstractKernelSpecsMath.lean#L61) ·
+[Resolved claim](Percolator/Verify/AbstractTradeAndLiqSpecsB.lean#L96) ·
+[Claims fit the pool (Arithmetic)](Percolator/Verify/PromiseCoreOutageWindDown.lean#L199)
+
+**9. Can my position be automatically reduced?** *(Arithmetic; Compiled kernel.)* The ADL scale only moves
+down and never exceeds one. While it stays above the floor, a leg's raw basis is at most 1000 effective units.
+A tiny reduced leg can keep one effective unit while its close cap is zero until wind-down or a size change.
+[ADL bounds](Percolator/Verify/PromiseCoreLiqAndAdl.lean#L198) ·
+[Dust-leg boundary](Percolator/Verify/PromiseCoreLiqAndAdl.lean#L224) ·
+[Buffer charge](Percolator/Verify/PromiseCoreLiqAndAdl.lean#L163)
+
+**10. What happens if the oracle stops?** *(Model.)* In the wind-down model, once the oracle is stale past the
+timeout any third party can start wind-down, every unfinished state offers a third-party crank, and a trader
+ends flat and claimed within `legs + 2` cranks with at least the payout floor. Only the owner can withdraw.
+*(Compiled.)* A successful `StartWindDown` required an active market with a stale oracle and no signer. **No
+constructive compiled wind-down sequence is proved.**
+[Permissionless progress](Percolator/Verify/PromiseCoreOutageWindDown.lean#L156) ·
+[Bounded exit game](Percolator/Verify/PromiseCoreOutageWindDown.lean#L169) ·
+[Compiled start guard](Percolator/Verify/PromiseCoreOutageWindDown.lean#L237) ·
+[K = 4 censorship window (Arithmetic)](Percolator/Verify/PromiseCoreOutageWindDown.lean#L220)
+
+**11. Can I withdraw my cash?** *(Model.)* See the flagship statement at the top. A portfolio with open
+positions additionally needs fresh oracles on the markets of its open legs and enough margin after the debit.
+[Flat exit](Percolator/Verify/PromiseCoreFlatExit.lean#L62) ·
+[After other users act](Percolator/Verify/PromiseCoreFlatExit.lean#L69) ·
+[Outage witness](Percolator/Verify/PromiseCoreFlatExit.lean#L86) ·
+[Compiled withdrawal guards](Percolator/Verify/PromiseCoreCompiledBridge.lean#L159)
+
+### Liquidity providers and rewards
+
+**12. What happens to my insurance deposit?** *(Model; Compiled guards.)* Per-share value `(I + F) / S` never
+falls on live ledger traces. Deposits are rejected on a non-active market or one fronted past its cap. A
+delayed exit locks a cap at request time and never pays more. A resolve-sweep can write outstanding fronting
+off, and exiting while advances are outstanding can forfeit your portion of them.
+[Share conservation](Percolator/Verify/PromiseInsuranceLp.lean#L78) ·
+[Deposit block (Compiled)](Percolator/Verify/PromiseInsuranceLp.lean#L131) ·
+[Delayed cap (Compiled)](Percolator/Verify/PromiseInsuranceLp.lean#L174) ·
+[Delayed exit game](Percolator/Verify/PromiseInsuranceLp.lean#L222)
+
+**13. Can I share collateral across markets?** *(Compiled kernel; Model.)* Eight position slots share free
+cash. A margin sync on one position writes only the portfolio header and that position's slot, and keeps the header
+totals equal to the per-leg sums. Shared cash backs all positions.
+[Sync write frame](Percolator/Verify/AbstractKernelSpecsSync.lean#L114) ·
+[Margin sums](Percolator/Verify/AbstractKernelSpecsSync.lean#L151) ·
+[Locked-margin isolation (Model)](Percolator/Verify/PromiseCoreCustodyNi.lean#L178)
+
+**14. What happens to bankruptcy buffer capital?** *(Compiled kernel.)* Bad debt charges the smaller of the
+shortfall and the market's buffer, only in bankruptcy mode. Pool shares do not prevent loss.
+[Bad-debt charge](Percolator/Verify/AbstractKernelSpecsRealize.lean#L205) ·
+[Direct withdrawal checks](Percolator/Verify/AbstractVaultSpecsTransfers.lean#L199) ·
+[Pooled withdrawal CPI](Percolator/Verify/AbstractInsuranceSpecsWithdraw.lean#L224)
+
+**15. Can I collect auction proceeds?** *(Compiled.)* A successful claim needed the bidder's signature, a
+settled epoch, the bidder's own receipt and the pinned quote vault. Payouts sum to at most the pool. Claim
+liveness is not proved.
+[Bid and claim](Percolator/Verify/TypedRewardModuleSpecs.lean#L39)
+
+**16. Can I deposit into and withdraw from a trading vault?** *(Model; Compiled gate.)* On the share ledger,
+deposits, withdrawals, queue operations and fee sweeps never lower `NAV / S`. New automated risk enters at
+most at a 10% margin cap, and from there a withdrawal of up to half of equity passes the 20% exit gate. A
+zero-payout dust burn always passes the gate. Trading losses lower NAV and are outside these statements. The
+headroom is aggregate and first-come.
+[No dilution](Percolator/Verify/PromiseVaultLp.lean#L80) ·
+[Hysteresis headroom](Percolator/Verify/PromiseVaultLp.lean#L116) ·
+[Dust burn](Percolator/Verify/PromiseVaultLp.lean#L135) ·
+[Entry cap](Percolator/Verify/TypedOracleAmmSpecs.lean#L86)
+
+**17. Can a queued LP always leave?** *(Model, under a rely.)* A queued LP exits in at most `delay + 3`
+attempts, for at least the starting pro-rata cash claim and at most the request-time cap, **provided** others
+do not lower cash per share and a reducing fill is available when the exit gate would reject. Neither
+condition is guaranteed by code: a realized loss breaks the first, and the second needs a counterparty.
+[Queued exit game](Percolator/Verify/PromiseLpExitGame.lean#L261) ·
+[Vault instance](Percolator/Verify/PromiseVaultLp.lean#L237) ·
+[The rely](Percolator/Verify/PromiseLpExitGame.lean#L105)
+
+### Incentives and voting
+
+**18. How many new tokens can be issued?** *(Compiled; issuance model.)* The compiled claim enforces the
+per-pool cap and the only token CPI is the capped mint. Over registration and claim histories, total issuance
+fits each epoch's budget and the schedule. This is not a universal Solana mint-supply trace theorem.
+[Claim cap](Percolator/Verify/AbstractIncentivesSpecsSchedule.lean#L196) ·
+[Combined issuance](Percolator/Verify/AbstractIncentivesSpecs.lean#L118) ·
+[Cumulative bound](Percolator/Verify/AbstractIncentivesSpecsSchedule.lean#L151) ·
+[Bundle](Percolator/Verify/PromiseGovernanceAndIncentives.lean#L201)
+
+**19. Can governance redirect future incentives?** *(Compiled.)* Governance can schedule future emission
+parameters behind a timelock while preserving epochs still accepting receipts. A vetoed proposal never applies.
+A one-epoch delay can leave little notice; it does not guarantee time to unwind.
+[Timelock](Percolator/Verify/AbstractIncentivesSpecsApplied.lean#L37) ·
+[Open epochs](Percolator/Verify/AbstractIncentivesSpecsApplied.lean#L91) ·
+[Veto](Percolator/Verify/AbstractIncentivesSpecsClose.lean#L185) ·
+[Veto threshold](Percolator/Verify/AbstractGovernanceSpecsVote.lean#L139)
+
+**20. What happens to my voting tokens?** *(Compiled; Model for liveness.)* A vote keeps recorded principal and
+extends its lock exactly to the end of voting. Unlock needs your signature and an expired lock. On the escrow
+model the owner then has a zero-fee exit of the full principal. A compiled unlock-and-payment witness is not
+proved. There is no token-valuation guarantee.
+[Voting](Percolator/Verify/AbstractGovernanceSpecsVote.lean#L180) ·
+[Unlock checks](Percolator/Verify/AbstractGovernanceSpecsVote.lean#L221) ·
+[Escrow exit game (Model)](Percolator/Verify/PromiseGovernanceAndIncentives.lean#L88) ·
+[Bundle](Percolator/Verify/PromiseGovernanceAndIncentives.lean#L148)
+
+### Six programs together
+
+*(Model; Conditional lift.)* [`PromiseCrossProgram6`](Percolator/Verify/PromiseCrossProgram6.lean) composes six rely-guarantee modules over one ledger:
+Core, PercolatorVault, InsuranceModule, RewardModule, GovernanceModule, and OracleAdapter with the matchers.
+Any interleaving keeps bucket conservation, frozen rules, LP solvency, reward conservation, escrow reserves and
+oracle bounds. Every model step changes state, and a ten-step witness moves through all six.
+[Global safety](Percolator/Verify/PromiseCrossProgram6.lean#L219) ·
+[No identity steps](Percolator/Verify/PromiseCrossProgram6.lean#L237) ·
+[Witness](Percolator/Verify/PromiseCrossProgram6.lean#L259) ·
+[Compiled lift (Conditional)](Percolator/Verify/PromiseCrossProgram6.lean#L226)
+
+**The compiled lift needs six `RefinesStep` hypotheses, one per program. None is discharged** (`#176`).
 
 ## Token-2022 KYC stablecoin collateral
 
-Core and the supported companion paths accept the covered Token-2022 KYC stablecoin configuration, including an issuer freeze authority, `DefaultAccountState::Frozen`, `PermanentDelegate` and `MetadataPointer`. This is collateral coverage, separate from RewardModule's policy for auction target tokens. Fee-on-transfer collateral is rejected; the accounting relies on exact transfer amounts.
+Core accepts the covered Token-2022 KYC stablecoin configuration, including an issuer freeze authority,
+`DefaultAccountState::Frozen`, `PermanentDelegate` and `MetadataPointer`. Fee-on-transfer collateral is
+rejected; the accounting relies on exact transfer amounts.
 
-**Issuer powers remain real.** `allowFreeze = 1` opts into issuer-controlled freezing. Newly created frozen token accounts need issuer thawing before transfers can succeed. A permanent delegate can seize or burn tokens independently of ordinary account delegation. The Token-2022 external-trace theorem explicitly excludes issuer debits while allowing authorized freeze/thaw; it proves backing in that scope, **not withdrawal liveness while frozen or protection from issuer seizure**. Do not read the flat SPL Token v1 exit theorem as a universal KYC-token exit guarantee.
+**Issuer powers remain real.** `allowFreeze = 1` opts into issuer-controlled freezing. A permanent delegate can
+seize or burn tokens. Nothing here proves withdrawal liveness while frozen or protection from issuer seizure,
+and there is no Token-2022 chain-trace theorem in this stack.
 
-- [TypedToken2022Guard: transfer syscall guards](Percolator/Verify/TypedToken2022Guard.lean#L118) and [Vault initialization guard](Percolator/Verify/TypedToken2022Guard.lean#L347) link the covered Token-2022 syscalls to their required guards.
-- [AbstractToken2022VaultOps: exact collateral deposit](Percolator/Verify/AbstractToken2022VaultOps.lean#L17), [exact collateral withdrawal](Percolator/Verify/AbstractToken2022VaultOps.lean#L166) and [AbstractToken2022OpLiqFee: exact liquidation fee](Percolator/Verify/AbstractToken2022OpLiqFee.lean#L215) cover the Core operations under their stated CPI/account premises.
-- [AbstractToken2022VaultCpi: committed transfer](Percolator/Verify/AbstractToken2022VaultCpi.lean#L106) and [PDA-signed committed transfer](Percolator/Verify/AbstractToken2022VaultCpi.lean#L125) connect token effects to account bytes.
-- [AbstractToken2022Chain: Core preservation](Percolator/Verify/AbstractToken2022Chain.lean#L44), [scoped history preservation](Percolator/Verify/AbstractToken2022Chain.lean#L199) and [issuer-scope boundary](Percolator/Verify/AbstractToken2022Scope.lean#L56) state the chain guarantees. [Genesis/thaw/Core witness](Percolator/Verify/AbstractToken2022Witness.lean#L211) supplies non-vacuity evidence.
-- [boring_93_token2022_kyc_stable_collateral](svm-runner/src/boring_tests.rs#L20099) exercises the real KYC configuration across Core, Vault, Insurance, Reward and AMM paths in LiteSVM; [the scenario](svm-runner/src/boring_tests.rs#L19063) includes rejection of transfer-fee collateral. A test is execution evidence, not a Lean theorem.
+- [Accounting-breaking extensions rejected](Percolator/Verify/AbstractSimpleSpecs.lean#L127)
+  and [KYC configuration accepted](Percolator/Verify/AbstractSimpleSpecs.lean#L164) (Compiled).
+- [Transfer syscall guard](Percolator/Verify/TypedToken2022Guard.lean#L120) and
+  [Vault initialization step](Percolator/Verify/TypedToken2022Guard.lean#L351).
+- [Committed transfer](Percolator/Verify/AbstractToken2022VaultCpi.lean#L106) and
+  [PDA-signed committed transfer](Percolator/Verify/AbstractToken2022VaultCpi.lean#L125)
+  connect token effects to account bytes.
+- [One concrete InitDex fixture (Witness)](Percolator/Verify/TypedToken2022InitFixture.lean#L85).
+- [boring_93_token2022_kyc_stable_collateral](svm-runner/src/boring_tests.rs#L20099) exercises the KYC
+  configuration in LiteSVM; [the scenario](svm-runner/src/boring_tests.rs#L19063) includes rejection of
+  transfer-fee collateral. A test is execution evidence, not a Lean theorem.
 
 ## Certification & TCB Boundary
 
-The table and boundary list below separate what the Lean kernel checks today from what remains parameterized or outside the formal model.
+Full detail: [`PROOFS.md` §5.1](PROOFS.md#51-certification--tcb-boundary).
 
-- **Proved today:**
-  - **Executable Lean handler properties:** `SolanaM` / `SvmState` specs, pure models, and companion specs across Core and companions.
-  - **Core chain conservation & authorization:** 5-bucket conservation (`C + I + R + F + B = V <= SPL`) and `unauthorisedOut = 0` under modeled `TypedWorld` and [`VaultScopedTrace`](Percolator/Verify/TypedChainComposition.lean#L614) (outflow opcodes `7, 9, 12, 21, 25`).
-  - **`WaveHandlers` construction:** [`TypedComposition.waveHandlers`](Percolator/Verify/TypedComposition.lean#L44) discharges all 21 live Core `HandlerPres` obligations under `VaultSeedScope`.
-  - **Static strict compilation & reproducible ELFs:** [`scripts/build-and-test.sh`](scripts/build-and-test.sh) builds all 13 `--certify` ELFs (12 `TypedCertified*` targets + `noop.so` from `Examples.Noop`) with deterministic sizes and FIPS 180-4 SHA-256 digests (`expectedElfSize` / `expectedSha256Hex`).
-  - **Helper-call runtime non-vacuity:** [`helperCall_serializeTxWithCpiSp_satisfiable`](Percolator/Verify/TypedCertifiedElfNonVacuity.lean#L128) proves `validateMachineProgram = true`, `InputRep`, and `RuntimeAdmissibility` are jointly satisfiable on a small `depth = 1` IR program with `initSp = STACK_MEM_LO + 4096`.
-  - **Conditional symbolic `ProgramMachine` refinement:** [`TypedCertifiedElfBridge`](Percolator/Verify/TypedCertifiedElfBridge.lean) and the 12 `TypedCertified*` leaves lift `SolanaM` outcomes and `Chain` commits to `ProgramMachine` execution conditional on `(art, obs)`.
-- **Currently parameterized / assumed (tracked by `#169` & `lean-svm#73`, and `#171`):**
-  - Concrete `StrictElfArtifact` instantiation (`art : StrictElfArtifact env entry opts expectedElfSize expectedSha256Hex`) for each of the 12 targets.
-  - `SourceCorrespondence` linking each Lean entrypoint/dispatch to its `Mono` IR.
-  - Per-input `CursorScratchRuntimeObligations` for the 11 cursor-scratch targets (and direct-ABI `AbiRuntimeObligations` for `EvilMatcher`).
-  - Canonical stack relocation (`StackSpAccAgreement` bridging `STACK_MEM_HI` `serializeTxWithCpi` to relocated `initSp` `serializeTxWithCpiSp`).
-  - `VaultScopedTrace` seed-domain coverage (`VaultSeedScope`) on every successful outflow step (`7, 9, 12, 21, 25`).
-  - Initial wind-down [`BookMarginFits`](Percolator/Verify/AbstractWindDownDynProbe.lean#L49) premise on [`winddown_composed_exit_from_genesis_book`](Percolator/Verify/AbstractWindDownGenesisFull.lean#L47).
-  - Agave loader / interpreter / JIT external execution TCB outside `ProgramMachine` and `TypedWorld`.
-  - Operational deployment facts (on-chain ELF byte verification, loader upgrade-authority freeze/burn, quote-mint freeze / Token-2022 policy).
-  - Arbitrary compositional 6-program security across Core, Vault, Insurance, Reward, Oracle, and Matcher (tracked by `#171`).
+`scripts/build-and-test.sh` compiles 13 ELFs with `--certify` (the 12 targets below plus `noop.so`). Layer 1
+states in Lean what a certified artifact implies for each program. The terms come from the pinned compiler:
 
-| Target | Binary (`expectedElfSize`) | Conditional Leaf | Proved (`ProgramMachine` / Lean) | Parameterized / Assumed (`#169`, `lean-svm#73`) |
-|---|---|---|---|---|
-| `Core` | `percolator.so` (`113,664` B) | [`TypedCertifiedCore.lean`](Percolator/Verify/TypedCertifiedCore.lean) | `WaveHandlers`, `VaultScopedTrace` (`7, 9, 12, 21, 25`), conditional `ProgramMachine` dispatch & `Chain` step | `StrictElfArtifact`, `SourceCorrespondence`, `CursorScratchRuntimeObligations`, `StackSpAccAgreement` |
-| `PercolatorVault` | `percolator_vault.so` (`63,656` B) | [`TypedCertifiedPercolatorVault.lean`](Percolator/Verify/TypedCertifiedPercolatorVault.lean) | Handler specs, conditional `ProgramMachine` Op 5/3 existence, unknown-op reject, `Chain` commit | `StrictElfArtifact`, `SourceCorrespondence`, `CursorScratchRuntimeObligations` |
-| `InsuranceModule` | `insurance_module.so` (`28,056` B) | [`TypedCertifiedInsuranceModule.lean`](Percolator/Verify/TypedCertifiedInsuranceModule.lean) | Handler/share specs, conditional `ProgramMachine` withdraw existence, unknown-op reject, `Chain` commit | `StrictElfArtifact`, `SourceCorrespondence`, `CursorScratchRuntimeObligations` |
-| `RewardModule` | `reward_module.so` (`38,280` B) | [`TypedCertifiedRewardModule.lean`](Percolator/Verify/TypedCertifiedRewardModule.lean) | Auction/claim specs, conditional `ProgramMachine` Op 4 claim liveness/solvency, `Chain` commit | `StrictElfArtifact`, `SourceCorrespondence`, `CursorScratchRuntimeObligations` |
-| `GovernanceModule` | `governance_module.so` (`24,912` B) | [`TypedCertifiedGovernanceModule.lean`](Percolator/Verify/TypedCertifiedGovernanceModule.lean) | Escrow/vote specs, conditional `ProgramMachine` unlock liveness, unknown-op reject, `Chain` commit | `StrictElfArtifact`, `SourceCorrespondence`, `CursorScratchRuntimeObligations` |
-| `IncentivesModule` | `incentives_module.so` (`38,760` B) | [`TypedCertifiedIncentivesModule.lean`](Percolator/Verify/TypedCertifiedIncentivesModule.lean) | Cap/epoch specs, conditional `ProgramMachine` claim liveness, unknown-op reject, `Chain` commit | `StrictElfArtifact`, `SourceCorrespondence`, `CursorScratchRuntimeObligations` |
-| `OracleAdapter` | `oracle_adapter.so` (`25,152` B) | [`TypedCertifiedOracleAdapter.lean`](Percolator/Verify/TypedCertifiedOracleAdapter.lean) | Init/crank specs, conditional `ProgramMachine` init/crank soundness, `Chain` commit | `StrictElfArtifact`, `SourceCorrespondence`, `CursorScratchRuntimeObligations` |
-| `OracleAmmMatcher` | `oracle_amm_matcher.so` (`35,472` B) | [`TypedCertifiedOracleAmmMatcher.lean`](Percolator/Verify/TypedCertifiedOracleAmmMatcher.lean) | Quote/risk specs, conditional `ProgramMachine` quote/config soundness, `Chain` commit | `StrictElfArtifact`, `SourceCorrespondence`, `CursorScratchRuntimeObligations` |
-| `EwmaOracle` | `ewma_oracle.so` (`27,008` B) | [`TypedCertifiedEwmaOracle.lean`](Percolator/Verify/TypedCertifiedEwmaOracle.lean) | Init/crank/settle specs, conditional `ProgramMachine` init/crank soundness, `Chain` commit | `StrictElfArtifact`, `SourceCorrespondence`, `CursorScratchRuntimeObligations` |
-| `Matcher` | `matcher.so` (`12,256` B) | [`TypedCertifiedMatcher.lean`](Percolator/Verify/TypedCertifiedMatcher.lean) | Config/quote specs, conditional `ProgramMachine` config/quote bounds, `Chain` commit | `StrictElfArtifact`, `SourceCorrespondence`, `CursorScratchRuntimeObligations` |
-| `LimitMatcher` | `limit_matcher.so` (`20,168` B) | [`TypedCertifiedLimitMatcher.lean`](Percolator/Verify/TypedCertifiedLimitMatcher.lean) | Order/trigger specs, conditional `ProgramMachine` cancel/unknown-op/commit | `StrictElfArtifact`, `SourceCorrespondence`, `CursorScratchRuntimeObligations` |
-| `EvilMatcher` | `evil_matcher.so` (`1,776` B, fixture) | [`TypedCertifiedEvilMatcher.lean`](Percolator/Verify/TypedCertifiedEvilMatcher.lean) | Direct-ABI conditional `ProgramMachine` refinement, attackMode reject, `Chain` commit | `StrictElfArtifact`, `AbiRuntimeObligations` (`Mono` correspondence, `RefinementConditions`, `RuntimeAdmissibility`, `InputRep`) |
+- `ProgramMachine` is the sBPF machine semantics an ELF runs on in the model.
+- `StrictElfArtifact` is the older artifact record. It is indexed by a Lean environment and entrypoint and
+  carries the proof that compiling that entrypoint produced the ELF. The legacy leaves took one.
+  **The current leaves do not mention it.**
+- `CheckedArtifact sz hex` is its environment-independent replacement: a compile result whose validators all
+  accepted, with ELF byte size `sz` and SHA-256 digest `hex`. It does not itself say which Lean program the
+  ELF came from; that is the separate source-correspondence premise.
+- `FullCursorReplayCertificate` (cursor-scratch ABI, 11 targets) and `FullReplayCertificate` (direct ABI,
+  `EvilMatcher`) are replayable certificates from which a `CheckedArtifact` and its runtime obligations follow.
 
-*(Note: `noop.so` in [`scripts/build-and-test.sh`](scripts/build-and-test.sh) is compiled with `--certify` from `Examples.Noop` in the pinned dependency and has no `TypedCertified*` leaf in this repository.)*
+**Proved:** given an artifact `art : CheckedArtifact expectedElfSize expectedSha256Hex` and per-input runtime
+obligations, a successful Lean `dispatch` run is matched by a `ProgramMachine` run that never traps, halts
+deterministically with return code `0`, and agrees with the Lean post-state on account memory and host
+metadata; unknown opcodes are rejected; and the committed `Chain` state agrees
+with the Lean transaction semantics.
 
-## Proof coverage and remaining work
+**Not proved:** `art`, the runtime obligations, the replay certificates and the source-correspondence premise
+are universally quantified. No concrete artifact or certificate for any Percolator program is built in Lean.
+The only closed instances are toy programs
+([`cursor_strict_discharge_nonvacuous`](Percolator/Verify/TypedCertifiedElfNonVacuity.lean#L198),
+[`helperCall_serializeTxWithCpiSp_satisfiable`](Percolator/Verify/TypedCertifiedElfNonVacuity.lean#L128)). **All 12 bridges are
+conditional.**
 
-Links above point to declarations in this checkout. “Compiled” means the Lean program's execution under the modeled runtime, not automatic certification of a deployed ELF. A constructive witness proves successful execution from its explicit conditions; a concrete fixture proves that particular case. Arithmetic/ledger models and conditional account frames have narrower scopes than whole-chain execution.
+**The five companion leaves changed meaning.** `PercolatorVault`, `InsuranceModule`, `RewardModule`,
+`GovernanceModule` and `IncentivesModule` used to lift byte-level forward-existence witnesses. They now lift
+backward soundness specs `certified_<mod>_<op>_sound`: *if* the Lean handler succeeded, the artifact halts with
+code `0` in an agreeing state and the post-state invariants hold. They no longer show an operation can run.
 
-The newly closed user-story obligations #100–#104, #106, #108, #112 and #114/#115 are linked below with their remaining conditions. Deployment freeze remains an operational check; #105 wired the 12 conditional `TypedCertified*` leaves, and #169 tracks discharging their `art` / `obs` premises.
+| Target | ELF | Bytes | Leaf | Operation-level theorems (conditional on the artifact) |
+|---|---|---:|---|---|
+| `Core` | `percolator.so` | `113,664` | [`TypedCertifiedCore`](Percolator/Verify/TypedCertifiedCore.lean) | dispatch refinement, dead-opcode and empty-ix rejection, commit; invariant preservation also needs `WaveHandlers` |
+| `PercolatorVault` | `percolator_vault.so` | `69,120` | [`TypedCertifiedPercolatorVault`](Percolator/Verify/TypedCertifiedPercolatorVault.lean) | `deposit_sound`, `withdraw_sound` |
+| `InsuranceModule` | `insurance_module.so` | `28,056` | [`TypedCertifiedInsuranceModule`](Percolator/Verify/TypedCertifiedInsuranceModule.lean) | `withdraw_sound`, `requestWithdraw_sound` |
+| `RewardModule` | `reward_module.so` | `38,280` | [`TypedCertifiedRewardModule`](Percolator/Verify/TypedCertifiedRewardModule.lean) | `init_sound`, `submitBid_sound`, `claimQuote_sound` |
+| `GovernanceModule` | `governance_module.so` | `24,912` | [`TypedCertifiedGovernanceModule`](Percolator/Verify/TypedCertifiedGovernanceModule.lean) | `lock_sound`, `unlock_sound`, `castVote_sound` |
+| `IncentivesModule` | `incentives_module.so` | `38,760` | [`TypedCertifiedIncentivesModule`](Percolator/Verify/TypedCertifiedIncentivesModule.lean) | `claimEpoch_sound` |
+| `OracleAdapter` | `oracle_adapter.so` | `25,152` | [`TypedCertifiedOracleAdapter`](Percolator/Verify/TypedCertifiedOracleAdapter.lean) | `init_sound`, `crank_sound` |
+| `OracleAmmMatcher` | `oracle_amm_matcher.so` | `35,472` | [`TypedCertifiedOracleAmmMatcher`](Percolator/Verify/TypedCertifiedOracleAmmMatcher.lean) | `quote_sound`, `config_requires_authority` (a dispatch-shape statement: the program has no config opcode) |
+| `EwmaOracle` | `ewma_oracle.so` | `27,008` | [`TypedCertifiedEwmaOracle`](Percolator/Verify/TypedCertifiedEwmaOracle.lean) | `init_pins_authorities`, `crank_sound` |
+| `Matcher` | `matcher.so` | `12,256` | [`TypedCertifiedMatcher`](Percolator/Verify/TypedCertifiedMatcher.lean) | `config_requires_authority`, `quote_bounds` |
+| `LimitMatcher` | `limit_matcher.so` | `20,168` | [`TypedCertifiedLimitMatcher`](Percolator/Verify/TypedCertifiedLimitMatcher.lean) | `cancel_clears_slot` |
+| `EvilMatcher` | `evil_matcher.so` (test fixture) | `1,776` | [`TypedCertifiedEvilMatcher`](Percolator/Verify/TypedCertifiedEvilMatcher.lean) | direct-ABI entry refinement, unknown `attackMode` rejection |
 
-| Work item | Verified result and practical boundary |
+Sizes and digests are pinned in [`TypedCertifiedIndex`](Percolator/Verify/TypedCertifiedIndex.lean) and proved equal to the leaf constants
+([`certifiedTarget_leaf_size_parity`](Percolator/Verify/TypedCertifiedIndex.lean#L159),
+[`certifiedTarget_leaf_digest_parity`](Percolator/Verify/TypedCertifiedIndex.lean#L175)).
+
+**Outside the model:** the Agave loader, interpreter and JIT; that deployed bytes are these ELFs; that upgrade
+authorities are removed; the quote mint's freeze and Token-2022 policy.
+
+## Known proof gaps
+
+These are deferred to post-reduction gap work. Identifiers match
+[`PROOFS.md` §8](PROOFS.md#8-known-proof-gaps), which says where each one appears.
+
+| Id | Gap |
 |---|---|
-| #100 | [Genesis accounting sums](Percolator/Verify/AbstractMarketSumsTrace.lean#L100) and [full flat exit](Percolator/Verify/TypedGenesisFlatExit.lean#L95) remove the old endpoint-sums gap for covered histories. |
-| #101 | [Insurance Core discharge](Percolator/Verify/AbstractCoreCpiEndToEnd.lean#L190), [vault/Core composition](Percolator/Verify/AbstractVaultCpiEndToEnd.lean#L160) and [payment witness](Percolator/Verify/AbstractVaultCpiWitnessIns.lean#L186) retain concrete wire, balance and deployment conditions. |
-| #102 | [Mixed wind-down exit](Percolator/Verify/AbstractWindDownLosingCompleteB.lean#L153) and [all-claimant sequence](Percolator/Verify/AbstractWindDownMulti.lean#L14) cover their specified settlement/claim states. |
-| #103 | [Multi-leg liquidation completeness](Percolator/Verify/AbstractLiqMultiCompleteB.lean#L126) requires synced coherent portfolios and supplied per-leg resources. |
-| #104 | [Off-mark matcher/Core reducing execution](Percolator/Verify/AbstractReduceOnlyOffMark.lean#L204) retains explicit price, inventory and paying-side admission conditions. |
-| #105 | **Wired (conditional):** [`TypedCertifiedElfBridge`](Percolator/Verify/TypedCertifiedElfBridge.lean), 12 conditional `TypedCertified*` `ProgramMachine` refinement leaves, and [`TypedCertifiedElfNonVacuity`](Percolator/Verify/TypedCertifiedElfNonVacuity.lean). Discharging concrete `StrictElfArtifact` (`art`) and per-input `CursorScratchRuntimeObligations` / `AbiRuntimeObligations` (`obs`) is tracked by **#169** and **`lean-svm#73`**. |
-| #106 | [Reward account-database trace](Percolator/Verify/AbstractRewardAccountVerifiedTrace.lean#L169), [SPL-burn settlement liveness](Percolator/Verify/AbstractRewardAccountLiveness.lean#L51), [wSOL-sink settlement liveness](Percolator/Verify/AbstractRewardAccountLiveness.lean#L81), [claim liveness](Percolator/Verify/AbstractRewardAccountLiveness.lean#L114) and [multi-transaction witness](Percolator/Verify/AbstractRewardAccountDbWitness.lean#L138) cover the modeled auction environment. |
-| #107 | [All-live-op insurance/buffer laws](Percolator/Verify/AbstractCoreLiveOps.lean#L144) and [pool interleavings](Percolator/Verify/AbstractCorePoolNavTrace.lean#L199) account for real buffer losses and fronting write-offs. |
-| #108 | [Final deposit NAV](Percolator/Verify/AbstractVaultDepositNavPost.lean#L162) and [open-position witness](Percolator/Verify/AbstractVaultDepositWitness.lean#L254) connect Core credit to share-price bounds. |
-| #109 | [Multi-DEX flat exit](Percolator/Verify/AbstractMultiDexIsolation.lean#L255) retains the covered DEX set and seed-domain assumptions. |
-| #110 | [Live multi-leg cash withdrawal](Percolator/Verify/AbstractWithdrawOpenLive.lean#L21) requires freshness, solvency and token-account conditions. |
-| #111 | [Matured queue protection](Percolator/Verify/TypedWithdrawQueueNiAgave.lean#L235) requires receipt non-writability and permitted other-activity premises. |
-| #112 | [Insurance ledger](Percolator/Verify/AbstractShareLedgerInsWithdrawD.lean#L242) and [vault ledger](Percolator/Verify/AbstractShareLedgerVaultTraceF.lean#L156) cover compiled traces in their strict CPI/deployment environment. |
-| #113 | [Withdrawal price authentication](Percolator/Verify/AbstractVaultWithdrawSpotSafetyA.lean#L160) and [diverged-price rejection](Percolator/Verify/AbstractVaultWithdrawSpotSafetyB.lean#L258) establish the stated guard behavior. |
-| #114 / #115 | [Delayed request/dispatch composition](Percolator/Verify/AbstractVaultOpenCompose.lean#L155), [full open-leg payment fixture](Percolator/Verify/AbstractVaultOpenDelayedFinal.lean#L228) and [mixed live/terminal alignment](Percolator/Verify/TypedVaultSpotAlignedSufficiency.lean#L676) retain feed, timer, cash and exit-gate conditions. |
-| #168 | [Multi-leg fronted winner partial withdrawal (long 3-tx Op 23→Op 10→Op 7)](Percolator/Verify/AbstractWinnerFrontedMultiLegChain.lean#L29), [direct Op 23→Op 7 chain (both sides)](Percolator/Verify/AbstractWinnerFrontedDirectChain.lean#L186), [2-leg long-taker witness](Percolator/Verify/AbstractWinnerFrontedMultiLegWitness.lean#L173) and [2-leg short-taker witness](Percolator/Verify/AbstractWinnerFrontedShortWitness.lean#L173) generalize #162 to open sibling legs, both taker directions, and arbitrary partial withdrawals passing the remaining-legs IM gate. |
-| #171 | Vault exact-spec keystone: [record model and field-frame kit](Percolator/Verify/AbstractExactVaultSpecModel.lean#L157), [one reusable CPI frame](Percolator/Verify/AbstractExactVaultSpecCpi.lean#L60) ([it derives the Op 9 Core-CPI byte-frame premise from address geometry](Percolator/Verify/AbstractExactVaultSpecCpiWithdraw.lean#L58)), [record-level commit readback](Percolator/Verify/AbstractExactVaultSpecCommit.lean#L133), and record-level exact specs of the ten compiled vault handlers: [init](Percolator/Verify/AbstractExactVaultSpecAdminInit.lean#L116), [set matcher](Percolator/Verify/AbstractExactVaultSpecAdminMatcher.lean#L84), [deposit](Percolator/Verify/AbstractExactVaultSpecDeposit.lean#L130), [withdraw](Percolator/Verify/AbstractExactVaultSpecWithdraw.lean#L149), [takeover](Percolator/Verify/AbstractExactVaultSpecTakeover.lean#L117), [request](Percolator/Verify/AbstractExactVaultSpecQueueRequest.lean#L106), [cancel](Percolator/Verify/AbstractExactVaultSpecQueueCancel.lean#L130), [AMM exit request](Percolator/Verify/AbstractExactVaultSpecAdminExit.lean#L90), [AMM exit cancel](Percolator/Verify/AbstractExactVaultSpecAdminExit.lean#L128) and [settle](Percolator/Verify/AbstractExactVaultSpecSettle.lean#L142). Premises are address geometry and stack room. Limits: deposit covers the priced arm (`totalShares ≠ 0`) along its pricing trace, takeover carries one vault byte-frame premise across its two CPIs (discharged only for the deferred Core handler), and the specs state the vault and receipt records, not the Core-side account effects. |
-| #194 | Vault Op 9 `SettleMaturedWithdrawVault`: [payout pinned to the request owner](Percolator/Verify/AbstractVaultDustSettleGuard.lean#L48), [maturity, the EXACT payout and the execution equations from the entry state through the pre-CPI ledger words to the final state](Percolator/Verify/AbstractVaultDustSettleAccounting.lean#L164) (under the input premises [`SettlePre`](Percolator/Verify/AbstractVaultDustSettleAccounting.lean#L81)), [the accounting predicate determines the final state](Percolator/Verify/AbstractVaultDustSettleAccounting.lean#L123), [final-state ledger](Percolator/Verify/AbstractVaultDustSettleAccounting.lean#L144) (unconditional at zero payout, under the explicit Core-CPI frame premise [`CoreCpiKeeps`](Percolator/Verify/AbstractVaultDustSettleGeom.lean#L198) for a paying run; `SettlePre` and `CoreCpiKeeps` are assumed, not derived), [concrete dust-settle then Op 8 reopen](Percolator/Verify/AbstractVaultDustSettleWitness.lean#L163) and the unchanged [#189 guard](Percolator/Verify/AbstractVaultDustSettleWitness.lean#L209). Chain-level trace coverage of Op 9 steps is #198 below. |
-| #195 | Sovereign vault exit with inventory. The abstract instance covers `totalIm > 0` ([bounded exit on the unified concrete state](Percolator/Verify/AbstractVaultSovereignExit.lean#L131)), and [the open-leg Op 3 bundle is refuted wherever the 20% exit gate fails on the pre-state](Percolator/Verify/AbstractVaultSovereignOpenFive.lean#L174). Concrete compiled route on one account world: [vault Op 7 with the real matcher CPI](Percolator/Verify/AbstractVaultInvExitRuns.lean#L43) ([exact Op 7 spec applied to it](Percolator/Verify/AbstractVaultInvExitArm.lean#L130)), [Core reducing fill against the armed matcher](Percolator/Verify/AbstractVaultInvExitRuns.lean#L89), [the Op 7 witness bundle](Percolator/Verify/AbstractVaultInvExitArm.lean#L105), [the fill witness bundle](Percolator/Verify/AbstractVaultInvExitFill.lean#L126), [gate closed before the fill](Percolator/Verify/AbstractVaultInvExitWitness.lean#L80), [open-leg Op 3 premises after the fill](Percolator/Verify/AbstractVaultInvExitOpenCore.lean#L191), [the concrete invariant inhabited with inventory](Percolator/Verify/AbstractVaultInvExitWitness.lean#L108), [the compiled route](Percolator/Verify/AbstractVaultInvExitWitness.lean#L160) and [the bounded-exit theorem applied to it](Percolator/Verify/AbstractVaultInvExitWitness.lean#L216). Compiled gate evidence: [rejected before the fill](Percolator/Verify/AbstractVaultInvExitGate.lean#L55), [accepted after it](Percolator/Verify/AbstractVaultInvExitGate.lean#L77). Limits: in the fixture the queued LP is also the taker of the reducing fill; in general the Op 7 and reducing-fill obligations of `VaultConcInv` remain assumptions (a willing, live counterparty); clock ticks after maturity while still queued against inventory and inventory-increasing fills are not modeled; the unified state tracks only the `exitRequestSlot` word of the matcher context. |
+| **G1** | **`WaveHandlers` is undischarged.** No file proves that each of the 21 Core handlers preserves the global invariant, so every whole-trace theorem about compiled Core is conditional. |
+| **G2** | **`RefinesStep` is undischarged.** Compiled `Core.dispatch` is not shown to refine `CoreWorld`, and none of the six programs is shown to refine its `Percolator6World` step (`#176`). Model promises do not yet transfer to compiled code. |
+| **G3** | **No general forward-existence (liveness) theorems on compiled code** for withdrawal, trade, liquidation, wind-down, claims or LP exits. What exists is local: helper kernels, CPI stages, concrete fixtures. The legacy stack had many; they were removed with it. |
+| **G4** | The compiled vault share ledger is not shown to refine the model ledger, and the reducing fill in the LP exit game is assumed. |
+| **G5** | The compiled insurance trace takes the Core market-step law `MktInsStepLaw` as a hypothesis. |
+| **G6** | No concrete `CheckedArtifact` or replay certificate for any of the 12 ELFs (`#169`). |
+| **G7** | Compiled OCO partner decrement in `LimitMatcher`. |
+| **G8** | Compiled funding-cap bound for Core `UpdateOracle`. |
+| **G9** | Deployed-byte identity and upgrade-authority freeze are operational checks; the loader rule is a model. |
+| **G10** | `CoreWorld` abstracts prices, funding and PnL to value-conserving settlements and models pools globally, so price-dependent and per-market-pool claims are not expressible in it. |
 
-Remaining boundaries include deployed-byte identity/freeze checks, complete compiled governance escrow payment, the unconditional whole-trace PnL-solvency claim, general unwind/exit progress without supplied liquidity, and chain-wide no-saturation guarantees without raw-basis and keeper-rate hypotheses. The proof catalog's historical counts and gap descriptions may lag the newer declaration links above.
+Also unproved, as before: whole-trace PnL solvency, chain-wide no-saturation without raw-basis and keeper-rate
+hypotheses, and general unwind progress without supplied liquidity.
 
-The trusted components include the Lean kernel, the pinned `lean-svm` execution/runtime model, account/signature/PDA assumptions and the covered token semantics. Lowering, assembly, emitted ELF validation and their validators retain the trust boundaries described in the [proof catalog](PROOFS.md#7-trusted-computing-base). `--certify` runs compiler certification checks during build; discharging the concrete `StrictElfArtifact` (`art`) and per-input `obs` premises in the 12 `#105` leaves is tracked by `#169` and `lean-svm#73`, and on-chain deployment verification remains an operational check. The namespace hygiene audit is a syntactic heuristic, not a semantic proof of non-vacuity.
+The trusted components are the Lean kernel, the pinned runtime and compiler model, the account, signature and
+PDA assumptions, the covered token semantics, and the adequacy of the abstract models. The hygiene audit's
+vacuity check is a syntactic heuristic, not a semantic proof of non-vacuity.
 
 ## Quickstart: build, test and verify
 
-Use the Lean toolchain in [lean-toolchain](lean-toolchain) and Rust/Cargo for [svm-runner](svm-runner). Lake pins **`lean-svm` revision `24dcb4613872e17d7a796bc093d31999d5f03157`** in [lakefile.toml](lakefile.toml) and [lake-manifest.json](lake-manifest.json). Run commands from the repository root.
+Use the Lean toolchain in [lean-toolchain](lean-toolchain) and Rust/Cargo for [svm-runner](svm-runner). Lake
+pins **`lean-svm` revision `24dcb4613872e17d7a796bc093d31999d5f03157`** in [lakefile.toml](lakefile.toml) and
+[lake-manifest.json](lake-manifest.json). Run commands from the repository root.
 
 ```bash
 # Build proofs and run the namespace hygiene audit.
-lake build Percolator.Verify.TypedHygieneCheck
+lake build --wfail Percolator Percolator.Verify.TypedHygieneCheck
+
+# Check module reachability, the certified index, and documentation anchors and pins.
+python3 -B scripts/check_orphans.py
+python3 -B scripts/check_certified_artifacts.py
+python3 -B scripts/check_docs.py
 
 # Build the pinned compiler, request certification for all 13 ELF targets,
-# then run the 17 LiteSVM suites and standalone Rust release tests.
+# then run the LiteSVM suites and standalone Rust release tests.
 ./scripts/build-and-test.sh
 
 # Run the standalone release tests again against the built ELF artifacts.
 cargo test --manifest-path svm-runner/Cargo.toml --release
 
-# Run the KYC collateral scenario after building the required ELFs.
-cargo test --manifest-path svm-runner/Cargo.toml --release boring_93_token2022_kyc_stable_collateral
-
-# Inspect local artifact digests; this does not prove ELF refinement.
-sha256sum build/*.so
-
-# Check documentation anchors, declaration labels, wording and compiler pins.
-python3 -B scripts/check_docs.py
+# Compare built ELFs against the pinned sizes and digests.
+python3 -B scripts/check_certified_artifacts.py --check-build-dir build
 ```
 
-The build script's LiteSVM runner invocation is:
-
-```bash
-cargo run --manifest-path svm-runner/Cargo.toml --release -- \
-  build/percolator.so build/matcher.so build/oracle_adapter.so \
-  build/reward_module.so build/evil_matcher.so build/percolator_vault.so \
-  build/limit_matcher.so build/oracle_amm_matcher.so build/ewma_oracle.so \
-  build/insurance_module.so
-```
-
-A documentation check does not execute Lean builds, compiler certification or LiteSVM tests. Build/certification failures must be resolved before claiming a fresh successful verification run. See [ARCHITECTURE.md](ARCHITECTURE.md) for the wire layouts, instruction reference and further build details.
+The three Python checks read source text. They do not execute Lean builds, compiler certification or LiteSVM
+tests. Build and certification failures must be resolved before claiming a fresh successful verification run.
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the wire layouts, instruction reference and further build details.
