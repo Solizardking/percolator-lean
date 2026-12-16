@@ -8,8 +8,11 @@
     exists and pays at least the starting cash.
   * Bridge: `sim_lifts_inv` carries the model INVARIANT to compiled account-database traces, GIVEN a
     refinement of each compiled step by a sequence of broad actions (a hypothesis, not proved here).
-    The exit itself stays a model-level statement about the related model state. Two unconditional
-    grounding lemmas tie the model to the compiled chain invariant and the compiled withdraw spec.
+    The exit itself stays a model-level statement about the related model state. That refinement is
+    the open gap G2 (`RefinesStep` undischarged). Two CONDITIONAL grounding lemmas relate the model to
+    compiled code: GROUNDING 1 (five-bucket backing) takes `H : WaveHandlers tw`, the open gap G1.
+    GROUNDING 2 (withdraw guards) requires transaction bounds, the CPI policy and program-ID
+    separation. Neither one is a wire-layer or end-to-end claim.
 -/
 import Percolator.Verify.PromiseCoreConservation
 import Percolator.Verify.PromiseCoreCustodyNi
@@ -107,7 +110,11 @@ theorem agaveTrace_abstract (tw : TypedWorld) {c₀ c : AccountDb} (tr : tw.Agav
     transaction may settle several markets). Then every compiled Agave trace from a genesis-related
     database ends in a database whose related MODEL state satisfies the invariant, and in that model
     state every flat user with cash has the one-step full exit. The refinement hypothesis is the open
-    obligation: no concrete `R` is built here, and exit existence for compiled code is not claimed. -/
+    obligation: no concrete `R` is built here, and exit existence for compiled code is not claimed.
+    The result is only as strong as `R` is faithful. A stuttering `R` (for example one that relates
+    every database to `GenesisCoreWorld`) satisfies `hSim` and makes the conclusion say nothing about
+    `c`. Discharging gap G2 (`RefinesStep`, open) must rule that out by building `R` as a concrete
+    account correspondence between `c` and `w`. Nothing in this file does so. -/
 theorem flat_exit_lifts_to_compiled (tw : TypedWorld) {R : AccountDb → CoreWorld → Prop}
     (hSim : RefinesStep R (fun c c' => ∃ sg, tw.Step c c' sg) CoreTrace)
     {c₀ c : AccountDb} (hR₀ : R c₀ GenesisCoreWorld) (tr : tw.AgaveTrace c₀ c) :
@@ -118,19 +125,22 @@ theorem flat_exit_lifts_to_compiled (tw : TypedWorld) {R : AccountDb → CoreWor
     hR₀ genesis_inv (agaveTrace_abstract tw tr)
   exact ⟨w, hR, hI, fun u hReg hFlat hPos => flat_exit_of_inv hI hReg hFlat hPos⟩
 
-/-- GROUNDING 1 (unconditional): along any vault-scoped compiled Agave trace, given the per-handler
-    obligations `WaveHandlers`, the compiled chain invariant yields exactly the five-bucket shape:
-    the SPL vault balance covers capital + insurance + residual + rewards + buffer of the `Dex`. -/
+/-- GROUNDING 1 (conditional on gap G1, `H : WaveHandlers tw`): the per-handler obligations are a
+    HYPOTHESIS of this theorem, not something it proves. Given them, along any vault-scoped compiled
+    Agave trace from a database satisfying `tw.Inv`, the compiled chain invariant yields the five-bucket
+    shape: the SPL vault balance covers capital + insurance + residual + rewards + buffer of the `Dex`. -/
 theorem compiled_trace_backs_five_buckets {tw : TypedWorld} (H : WaveHandlers tw) {c₀ c : AccountDb}
     {tr : tw.AgaveTrace c₀ c} (hScope : VaultScopedTrace tw tr) (h₀ : tw.Inv c₀) :
     tw.splBal c ≥ tw.liabilities c := by
   have hL := TypedWorld.inv_ledger (programAgaveTrace_preserves_globalInv H hScope h₀).1
   omega
 
-/-- GROUNDING 2 (unconditional): a successful compiled `handleWithdrawCollateral` enforced at least
-    the owner, amount and margin guards of the model's `withdraw` step: the portfolio owner signed,
-    the amount is positive and within capital, and `totalIm ≤ capital - amount + totalLockedMm`.
-    (The compiled open-leg freshness check `SiblingsFresh` is not restated here.) -/
+/-- GROUNDING 2 (conditional): REQUIRES the transaction bounds `AgaveTxBounds`, the CPI policy
+    `CpiPolicyAgave pid hCpi` and program-ID separation `pid ≠ splToken2022ProgId`. Under these, a
+    successful compiled `handleWithdrawCollateral` enforced at least the owner, amount and margin guards
+    of the model's `withdraw` step: the portfolio owner signed, the amount is positive and within
+    capital, and `totalIm ≤ capital - amount + totalLockedMm`. This is "success implies guards", not
+    existence of a successful withdrawal. (The open-leg freshness check `SiblingsFresh` is not restated.) -/
 theorem compiled_withdraw_guards_match_model {c : Chain} {metas : List TxAccMeta} {signers : List Pubkey}
     {ix : ByteArray} {pid : Pubkey} {hCpi : VerifyCpiHandler} {post : SvmState}
     (hB : AgaveTxBounds c metas signers ix) (hPol : CpiPolicyAgave pid hCpi) (hNe22 : pid ≠ splToken2022ProgId)

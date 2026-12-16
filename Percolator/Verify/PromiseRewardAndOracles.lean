@@ -37,10 +37,13 @@ macro_rules
        program-owned, exactly sized account and stamps the DEX, market, Percolator program, authority PDA and
        quote mint into it once.
     2. `rewardModule_virtBids_rejects_overcap`: a successful `computeVirtBidsU64` returns at most `MAX_VIRT_BIDS`.
-    3. `rewardModule_deposit_claim_conserved`: a bid needs the bidder's signature on the active unsettled epoch,
-       a claim needs the bidder's signature, a settled epoch, the bidder's own receipt and the pinned quote
-       vault, and for every pool `Q`: paid + rollover = `Q`, and the bidders' payouts sum to at most the paid
-       amount, which is at most `Q`.
+    3. `rewardModule_deposit_claim_conserved`: a successful bid had a signer on the active unsettled epoch, and
+       a successful claim had a signer, a settled epoch, a receipt naming that signer and the pinned quote
+       vault. These checks are stated for account witnesses (`∃ bidder cfg epochAcc ..`) that the statement
+       does NOT tie to the instruction's account list by a parse equation (the claim part has none, the bid
+       part only links the accounts after `cfg` by cursor steps). Conservation is pure arithmetic over the
+       payout formulas, for all numbers `Q`, `B`, `Bv`: paid + rollover = `Q`, and the payouts of any bid list
+       sum to at most the paid amount, which is at most `Q`. It is not a statement about on-chain balances.
     4. `rewardModule_token2022_rejects_unsafe_extensions`: an accepted Token-2022 mint is not multisig-sized and
        carries none of twelve extensions: mint close authority, default account state, non-transferable,
        interest bearing, permanent delegate, transfer hook, scaled UI amount, pausable, permissioned burn and
@@ -84,9 +87,13 @@ promise_theorem oracle_adapter_clamp_promises := core_op4_oracle_auth_and_clamp 
        `maxAllowed = mark * eff / 10000` with the same back-to-back halving as Core, and the mark it sends is
        one bounded step: toward the target by at most `maxAllowed`, unchanged, or a nudge of at most
        `maxAllowed` kept inside `[BPS_DEN, MAX_PRICE]` (on an empty market it may jump to the target).
-    2. `ewmaOracle_init_pins_authorities`: init pins program, market and feeds.
-    3. `ewmaOracle_terminal_monotonic`: a crank runs only in the live or settling state and leaves the state
-       unchanged or terminated, and the settled price is never rewritten.
+    2. `ewmaOracle_init_pins_authorities`: a successful init CHECKED a signed, writable, program-owned, exactly
+       sized, unused config, an executable Percolator program different from this one, the oracle PDA, and an
+       ACTIVE market owned by that program whose oracle authority is the PDA. It says nothing about which
+       fields the final state holds, so "pins" means these pre-state checks only.
+    3. `ewmaOracle_terminal_monotonic`: a crank runs only in the live or settling state. Its final settled price
+       equals, and its final state byte equals or is `TERMINATED` relative to, an INTERMEDIATE state `sC` (the
+       one handed to the CPI by `CrankOut`), not the pre-state `s`.
     4. `ewmaOracle_triggerSettle_requires_active_and_fresh_pyth`: settlement needs an ACTIVE market and a settle
        feed within its maximum age.
     5. `clampAfterHoursBandU64_within_band`, 6. `clampAfterHoursBandU64_step_le`,
@@ -138,29 +145,42 @@ promise_theorem limit_matcher_user_promises := limitMatcher_place_requires_owner
   limitMatcher_oco_fill_cancels_sibling ∧ LimitMatcher.oco_sync_cancels_partner ∧
   limitMatcher_crankTrailing_requires_active
 
-/-- **OracleAmmMatcher risk caps.** Conjuncts, in order:
-    1. `oracleAmm_init_pins_lpPfl_and_authorities`, 2. `oracleAmm_config_requires_authority`: init pins the LP
-       portfolio and authorities, and only the authority can reconfigure.
+/-- **OracleAmmMatcher risk caps.** `OracleAmmMatcher` has NO configuration opcode (its dispatch has init,
+    quote and two other opcodes), so there is no "only the authority can reconfigure" promise here. The
+    former conjunct `oracleAmm_config_requires_authority` was removed: it only chose an opcode existentially
+    and said nothing about the instruction. Conjuncts, in order:
+    1. `oracleAmm_init_pins_lpPfl_and_authorities`: a successful init had a signing context, a non-zero LP
+       portfolio key, an executable external program different from this one, and in-range risk parameters.
+       The writes it lists (magic, LP key and program key copied into the context, adapter PDA check) are
+       stated on intermediate states that the statement does not tie to the final state, so they show that
+       the copies ran from those accounts, not what the final context holds.
+    2. `ammMarketSlot`: the allowed-market lookup `findAmmMarketSlotLoop` is read-only, and an index it returns
+       inside the allowed count (at most `MAX_LEGS`) holds exactly the requested market id. (A lemma about the
+       lookup alone. No conjunct here ties a quote's market slot to this lookup.)
     3. `oracleAmm_match_bounds_and_return_header`: a successful quote names the pinned LP portfolio, reads the
        feed of an allowed market, writes a well-formed return header echoing the request sequence, and fills at
        most the requested quantity.
     4. `ammImEntryCap`: a passing `requireAmmImEntryCap` means total IM plus the fill's IM
        `max(linear IM, min MM)` is at most one tenth of equity (the 10% entry cap). That the quote body runs this
        check together with the feed, inventory and utilization caps is `quoteBody_risk_and_header` in
-       `TypedOracleAmmSpecs`, which is left out of this conjunction only to keep the statement audit small.
+       `TypedOracleAmmSpecs`. It is not a conjunct here because the statement audit of this file exceeds its
+       heartbeat budget with it included.
     5. `quotedFill_le_maxQty`: the quoted fill never exceeds the requested quantity.
     6. `parseOracleFeed_pins_feed`: the price comes from the pinned feed account and owner.
     7. `oracleAmm_nonReducing_clamp_exact`, 8. `oracleAmm_reducing_clamp_exact_from`: inventory-increasing and
-       reducing fills are sized and priced exactly as `AmmQuoteBounds` states.
-    9. `oracleAmm_blackout_fail_closed`: every successful quote had an accepted feed, so without one there is no
-       quote.
+       reducing fills are sized and priced exactly as `AmmQuoteBounds` states. In 8 the feed chain starts at the
+       quote's entry state. In 7 and 9 `AmmFeedAccepted` quantifies its starting state existentially, so those
+       two only say that SOME clock-and-feed chain was accepted for this slot and feed account.
+    9. `oracleAmm_blackout_fail_closed`: a successful quote yields such an accepted-feed chain (start state not
+       pinned, see 7). The entry-anchored form is the feed part of conjunct 8.
     10. `oracleAmm_spread_edge_nonneg`: a non-reducing fill is priced on the AMM's side of the mark. -/
 promise_theorem oracle_amm_user_promises := oracleAmm_init_pins_lpPfl_and_authorities ∧
-  oracleAmm_config_requires_authority ∧ oracleAmm_match_bounds_and_return_header ∧ ammImEntryCap ∧
+  ammMarketSlot ∧ oracleAmm_match_bounds_and_return_header ∧ ammImEntryCap ∧
   quotedFill_le_maxQty ∧ parseOracleFeed_pins_feed ∧ oracleAmm_nonReducing_clamp_exact ∧
   oracleAmm_reducing_clamp_exact_from ∧ oracleAmm_blackout_fail_closed ∧ oracleAmm_spread_edge_nonneg
 
-/-- **Matcher suite.** The three matchers together. -/
+/-- **Matcher suite.** The three matchers together. Only `Matcher` has a reconfiguration promise
+    (`matcher_config_requires_authority`). `OracleAmmMatcher` has no config opcode, see above. -/
 promise_theorem matcher_suite_user_promises := matcher_user_promises ∧ limit_matcher_user_promises ∧
   oracle_amm_user_promises
 

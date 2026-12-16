@@ -10,18 +10,20 @@ exports (`pvMintSharesNat`, `pvWithdrawPayoutNat`), gate facts over the compiled
 
 1. `vault_deposit_withdraw_no_dilution`: along any trace of deposits, withdrawals, queue operations
    and fee sweeps, `NAV / S` never falls (`NAV₀ * S ≤ NAV * S₀`) and equity is conserved to the unit.
-   Genesis (`S = 0`) is `vault_genesis_bootstrap`: one share per unit of NAV, `DEAD_PV_SHARES` locked.
+   Genesis (`S = 0`) is `vault_genesis_bootstrap`: one share per unit of NAV and an immediate
+   redemption bound (not an accounting of who owns the dead shares later).
 2. `vault_hysteresis_headroom`: from the `10%` entry cap, a withdrawal of up to half of equity passes
-   the compiled `20%` exit gate. `vault_dust_burn_always_exits`: a zero payout passes for every IM.
-3. `vault_sovereign_exit_game`: a queued LP exits in at most `delay + 3` attempts whatever others do
-   within the rely, for at least the starting pro-rata claim and at most the request-time cap.
+   the compiled `20%` exit gate. `vault_dust_burn_always_exits`: a zero payout passes for every IM,
+   given the non-overflow premise `equityOf f s < 2 ^ 64`.
+3. `vault_sovereign_exit_game`: a queued LP exits in at most `delay + 3` attempts within the no-dilution
+   rely `Env`, for at least the starting claim. `..._bounded_under_losses`: the bound alone, with losses.
 4. `vault_takeover_authorization`: what a successful `VaultTakeoverLiquidate` establishes.
 
 **Scope of promise 4.** In this program the VAULT is the liquidator: the handler takes over a victim
 portfolio. Whether the victim is liquidatable is checked by Core `Liquidate(mode = 1)` behind the CPI
 and is not restated here. What is proven is the vault-side authorization: only a reduce-only
 (`paused = 1`) liquidation vault can take over, with its own pinned portfolio and matcher context, and
-the vault ends at or below the `10%` IM entry cap, hence with withdrawal headroom.
+the post-takeover state is at or below the `10%` IM entry cap (`20%` exit-gate headroom, no withdrawal tx).
 -/
 
 namespace Percolator.Verify.PromiseVaultLp
@@ -88,9 +90,10 @@ theorem vault_deposit_withdraw_no_dilution {p q : Pool} (hTr : AbstractTrace Vau
       ⟨hPos, ratio_trans hI.1 hI.2.1 hLe, by omega⟩)
     ⟨hS, Nat.le_refl _, by omega⟩
 
-/-- **Genesis bootstrap (`S = 0`).** The first deposit creates exactly one share per unit of NAV
-    (donated `nav` included), the depositor receives `amt - DEAD_PV_SHARES` of them, and the rest stays
-    unowned forever. So a pre-deposit donation cannot be captured and the depositor never overpays. -/
+/-- **Genesis bootstrap (`S = 0`): an immediate redemption bound.** The first deposit creates exactly one
+    share per unit of NAV (donated `nav` included), the depositor is minted `amt - DEAD_PV_SHARES` of
+    them, and redeeming those at once pays at most `amt`. Share arithmetic at the mint instant only, NOT
+    permanent dead-share ownership accounting: nothing proves the other shares stay unowned or locked. -/
 theorem vault_genesis_bootstrap (amt nav : Nat) (hAmt : DEAD_PV_SHARES.toNat < amt) :
     (pvMintSharesNat amt 0 nav).2 = nav + amt ∧
     (pvMintSharesNat amt 0 nav).1 + DEAD_PV_SHARES.toNat + nav = (pvMintSharesNat amt 0 nav).2 ∧
@@ -111,8 +114,8 @@ def equityOf (f : Ptr) (s : SvmState) : Nat :=
 
 /-- **Hysteresis headroom.** Let `preEq` be vault equity before a withdrawal and `post` the state the
     compiled exit gate runs in (equity reduced by `payout`). If IM is inside the `10%` ENTRY cap and
-    `payout` is at most half of equity, `pvRequireExitGate` succeeds. No accepted fill or takeover
-    (both capped at `10%`) can therefore pin LPs behind the `20%` exit gate. -/
+    `payout` is at most half of equity, `pvRequireExitGate` succeeds. This is the gate check alone, on
+    a `post` state supplied by hypothesis: it does not execute or prove a whole withdrawal transaction. -/
 theorem vault_hysteresis_headroom (f : Ptr) (payout preEq : UInt64) (post : SvmState)
     (hEntry : post.readU64 (f + PflOff.totalIm) ≤ preEq / 10) (hPay : payout ≤ preEq / 2)
     (hPost : equityOf f post = preEq.toNat - payout.toNat) :
@@ -129,9 +132,10 @@ theorem vault_hysteresis_headroom (f : Ptr) (payout preEq : UInt64) (post : SvmS
   rw [hc]
   rfl
 
-/-- **Dust burns always exit.** A zero payout passes the gate for EVERY `totalIm` (Issue #59), and a
-    successful compiled `WithdrawVault` satisfies `WithdrawChecks`: payout is the pro-rata floor, at most
-    capital, and any PAYING withdrawal ends inside the `20%` gate (`PvExitGate`). -/
+/-- **Dust burns pass the exit gate.** PREMISE: no overflow, `hFit : equityOf f s < 2 ^ 64` (the gate's
+    checked add of capital and locked margin fails otherwise). Under it a zero payout passes the gate for
+    EVERY `totalIm` (Issue #59), and a successful compiled `WithdrawVault` satisfies `WithdrawChecks`:
+    payout is the pro-rata floor, at most capital, and a PAYING withdrawal ends inside `PvExitGate`. -/
 theorem vault_dust_burn_always_exits (f : Ptr) (s : SvmState) (hFit : equityOf f s < 2 ^ 64) :
     pvRequireExitGate f 0 s = .ok () s ∧
     ∀ {input : Ptr} {t : SvmState}, handleWithdrawVault input s = .ok () t → WithdrawChecks input s t :=
@@ -182,8 +186,8 @@ private theorem countersJoin {c : Prop} [Decidable c] {α β : Type} {a : Solana
 
 /-- **Takeover authorization.** A `VaultTakeoverLiquidate` that succeeds was run by a reduce-only
     liquidation vault (`ammCtx.paused = 1`, so an AMM vault can never take over) on its own pinned
-    portfolio, and leaves that portfolio at or below the `10%` IM entry cap. By the hysteresis band, a
-    takeover can therefore never leave LPs at the exit gate: half of equity stays withdrawable. -/
+    portfolio, and its POST-takeover state `t` is at or below the `10%` IM entry cap, hence inside the `20%`
+    exit-gate inequality for payouts up to half of equity. Headroom only: no executable withdrawal tx. -/
 theorem vault_takeover_authorization {input : Ptr} {s t : SvmState}
     (h : handleVaultTakeoverLiquidate input s = .ok () t) : TakeoverChecks input s t := by
   unfold handleVaultTakeoverLiquidate at h
@@ -233,13 +237,24 @@ theorem vault_step_admissible {s : Lp} {q : Pool} (h : VaultStep ⟨s.cash, s.sh
     cap, an exit play exists, and EVERY play of `delay + 3` or more turns (request, one attempt per
     delay slot, at most one reducing fill to clear IM below the `20%` gate, withdraw) ends withdrawn
     after at most that many charged attempts, paying at least the starting pro-rata NAV floor
-    `floor(mine * cash / S)` and at most the cap, under the `PromiseLpExitGame.Env` rely. -/
+    `floor(mine * cash / S)` and at most the cap, under the value rely `PromiseLpExitGame.Env`. -/
 theorem vault_sovereign_exit_game (delay cash S mine im : Nat) (hMine : mine < S) :
     (attempt delay (vaultLp cash S mine im)).cap = mine * cash / S ∧
     (∃ z cost, Play (game delay) (vaultLp cash S mine im) (delay + 3) z cost) ∧
     ∀ {z : Lp} {n cost : Nat}, Play (game delay) (vaultLp cash S mine im) n z cost → delay + 3 ≤ n →
       z.phase = .done ∧ cost ≤ n ∧ mine * cash / S ≤ z.paid ∧ z.paid ≤ z.cap :=
   ⟨rfl, queued_exit_bounded_and_fair delay (s := vaultLp cash S mine im) ⟨fun _ => hMine, nofun⟩ rfl⟩
+
+/-- **Sovereign exit is bounded even under realized losses.** Against `ProgressEnv` alone (any `loss` of
+    realized capital between attempts is admissible, first conjunct) an exit play exists and EVERY play
+    of `delay + 3` or more turns ends withdrawn within that many attempts, paying at most the cap. No floor. -/
+theorem vault_sovereign_exit_bounded_under_losses (delay cash S mine im : Nat) (hMine : mine < S) :
+    (∀ loss, ProgressEnv (vaultLp cash S mine im) (vaultLp (cash - loss) S mine im)) ∧
+    (∃ z cost, Play (progressGame delay) (vaultLp cash S mine im) (delay + 3) z cost) ∧
+    ∀ {z : Lp} {n cost : Nat}, Play (progressGame delay) (vaultLp cash S mine im) n z cost → delay + 3 ≤ n →
+      z.phase = .done ∧ cost ≤ n ∧ z.paid ≤ z.cap :=
+  ⟨fun loss => progressEnv_of_loss (s := vaultLp cash S mine im) ⟨fun _ => hMine, nofun⟩ (cash - loss) 0,
+    queued_exit_bounded_under_losses delay (s := vaultLp cash S mine im) ⟨fun _ => hMine, nofun⟩ rfl⟩
 
 /-! ## 5. Non-vacuous witnesses -/
 

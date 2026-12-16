@@ -24,10 +24,17 @@ open Percolator.Verify.AbstractIncentivesSpecs
 structure Escrow where
   (amount unlockSlot slot paid : Nat)
 
-/-- A vote by the owner (`VoteCast`): principal and payouts are untouched, the lock moves to exactly
-    `max(unlockSlot, votingEnd)`. -/
+/-- A vote by the owner (`VoteCast`): it is only accepted while the proposal is open (`slot < votingEnd`, the
+    compiled guard), principal and payouts are untouched, the slot does not move, and the lock moves to exactly
+    `max(unlockSlot, votingEnd)`. So right after a vote the escrow is LOCKED: `t.slot < t.unlockSlot`. -/
 def Voted (votingEnd : Nat) (s t : Escrow) : Prop :=
-  t.amount = s.amount ∧ t.paid = s.paid ∧ t.slot = s.slot ∧ t.unlockSlot = max s.unlockSlot votingEnd
+  s.slot < votingEnd ∧ t.amount = s.amount ∧ t.paid = s.paid ∧ t.slot = s.slot ∧
+    t.unlockSlot = max s.unlockSlot votingEnd
+
+/-- Waiting out the lock: the clock moves forward from `t.slot` to a slot at or past the lock, and nothing else
+    in the escrow changes. This is the only step between a vote and the exit game. -/
+def AdvanceSlot (t u : Escrow) : Prop :=
+  u.amount = t.amount ∧ u.paid = t.paid ∧ u.unlockSlot = t.unlockSlot ∧ t.slot ≤ u.slot ∧ t.unlockSlot ≤ u.slot
 
 /-- Exit game of an escrow whose lock has expired.
     - `env`: any transactions the owner did not sign. By `WritesOnly.escrow_kept` and the owner-signature checks
@@ -81,34 +88,41 @@ theorem govExit_value : ValueContract govExit (fun s => s.paid) (fun s => s.paid
     simp only [govExit] at done
     omega
 
-/-- **Unlock liveness with full principal.** After a vote that kept the principal and moved the lock to
-    `max(unlockSlot, votingEnd)`, once the clock reaches that lock the owner has a play, against any
-    interleaving of unsigned transactions, that ends with an empty escrow, zero fees, and every coin that was
-    in the escrow before the vote (plus everything paid before) paid out. -/
-theorem gov_vote_then_full_exit {votingEnd : Nat} {s t : Escrow} (vote : Voted votingEnd s t)
-    (expired : t.unlockSlot ≤ t.slot) :
-    ∃ z cost, Play govExit t t.amount z cost ∧ z.amount = 0 ∧ cost = 0 ∧ s.paid + s.amount ≤ z.paid := by
-  obtain ⟨z, cost, play, -, -⟩ := playable_at_rank govExit govExit_contract t expired
+/-- **Unlock liveness with full principal.** Three connected steps: a vote `s → t` cast while the proposal is
+    open, a wait `t → u` until the lock set by that vote, then the exit game from `u`. The wait is strictly
+    necessary (`t.slot < u.slot`, because the vote guard gives `t.slot < votingEnd ≤ t.unlockSlot`). From `u`
+    the owner has a play, against any interleaving of unsigned transactions, that ends with an empty escrow,
+    zero fees, and every coin that was in the escrow before the vote (plus everything paid before) paid out. -/
+theorem gov_vote_then_full_exit {votingEnd : Nat} {s t u : Escrow} (vote : Voted votingEnd s t)
+    (wait : AdvanceSlot t u) : ∃ z cost, Play govExit u u.amount z cost ∧ z.amount = 0 ∧ cost = 0 ∧
+      s.paid + s.amount ≤ z.paid ∧ t.slot < u.slot := by
+  obtain ⟨isOpen, amountKept, paidKept, slotKept, lock⟩ := vote
+  obtain ⟨amountSame, paidSame, lockSame, -, reached⟩ := wait
+  have expired : u.unlockSlot ≤ u.slot := lockSame ▸ reached
+  obtain ⟨z, cost, play, -, -⟩ := playable_at_rank govExit govExit_contract u expired
   obtain ⟨done, fee, floor⟩ := valued_play_bound govExit govExit_contract govExit_value play expired
     (Nat.le_refl _)
-  obtain ⟨amountKept, paidKept, -, -⟩ := vote
-  exact ⟨z, cost, play, done, Nat.le_zero.mp (Nat.mul_zero t.amount ▸ fee),
-    amountKept ▸ paidKept ▸ floor⟩
+  exact ⟨z, cost, play, done, Nat.le_zero.mp (Nat.mul_zero u.amount ▸ fee), by omega, by omega⟩
 
 /-- A vote can only postpone the exit to the end of the voting window it joined, never beyond. -/
 theorem gov_vote_lock_bounded {votingEnd : Nat} {s t : Escrow} (vote : Voted votingEnd s t)
     (wasOpen : s.unlockSlot ≤ s.slot) : t.unlockSlot ≤ max t.slot votingEnd := by
-  obtain ⟨-, -, slotKept, lock⟩ := vote
+  obtain ⟨-, -, -, slotKept, lock⟩ := vote
   omega
 
 /-! ## 2. Non-vacuous witnesses -/
 
-/-- A concrete escrow history: lock 30 (open lock), vote on a proposal ending at slot 5, wait until slot 9,
-    then the one-turn exit play returns all 30 coins at zero fee. -/
+/-- A concrete escrow history, every step starting from the state the previous one ended in: 30 coins with an
+    open lock at slot 2, a vote on a proposal ending at slot 5 (allowed, `2 < 5`, and it locks until 5), a wait
+    from slot 2 to slot 9, then the one-turn exit play returns all 30 coins at zero fee. The first two conjuncts
+    are exactly the hypotheses of `gov_vote_then_full_exit`, so that theorem is not vacuous. Voting at slot 9
+    is refused, and without the wait the voted escrow is still locked. -/
 theorem gov_exit_witness :
-    Voted 5 ⟨30, 0, 2, 0⟩ ⟨30, 5, 2, 0⟩ ∧
-    Play govExit ⟨30, 5, 9, 0⟩ 30 ⟨0, 5, 9, 30⟩ 0 ∧ govExit.goal ⟨0, 5, 9, 30⟩ := by
-  refine ⟨by simp [Voted], ?_, rfl⟩
+    Voted 5 ⟨30, 0, 2, 0⟩ ⟨30, 5, 2, 0⟩ ∧ AdvanceSlot ⟨30, 5, 2, 0⟩ ⟨30, 5, 9, 0⟩ ∧
+    Play govExit ⟨30, 5, 9, 0⟩ 30 ⟨0, 5, 9, 30⟩ 0 ∧ govExit.goal ⟨0, 5, 9, 30⟩ ∧
+    (¬ ∃ t, Voted 5 ⟨30, 0, 9, 0⟩ t) ∧ ¬ govExit.inv ⟨30, 5, 2, 0⟩ := by
+  refine ⟨by simp [Voted], by simp [AdvanceSlot], ?_, rfl, fun ⟨_, late, _⟩ => absurd late (by decide),
+    by simp [govExit]⟩
   exact .turn (g := govExit) (s := .mk 30 5 9 0) (t := .mk 30 5 9 0) (u := .mk 0 5 9 30) (fee := 0) (n := 29)
     (rest := 0) (by simp [govExit]) (by simp [govExit]) (by simp [govExit]) (by simp [govExit]) (.stop _ 29 rfl)
 
@@ -133,8 +147,9 @@ theorem inc_claim_ledger_witness : ∃ minted : Nat → Nat,
 
 /-- **Governance timelocked escrow and unlock liveness.** Conjuncts, in order:
     1. `govExit_contract`, 2. `govExit_value`, 3. `gov_vote_then_full_exit`, 4. `gov_vote_lock_bounded`: on the
-       escrow ledger the owner always has a zero-fee exit of the full principal once the lock expires, and a
-       vote only moves the lock to the end of its own voting window.
+       escrow ledger a vote (only possible before `votingEnd`) locks the escrow, and after waiting until the
+       lock the owner always has a zero-fee exit of the full principal. A vote only moves the lock to the end
+       of its own voting window.
     5. `gov_lock_credits_exact_amount`: a successful `LockVoteCoins` is voter-signed, pays into the vault pinned
        in the realm and credits the escrow by the exact amount. The recorded owner is the signer.
     6. `gov_lock_fresh_escrow_requires_escrow_signer`: nobody can open an escrow account for someone else.
@@ -144,7 +159,9 @@ theorem inc_claim_ledger_witness : ∃ minted : Nat → Nat,
        signature and `unlockSlot ≤ slot`, and debits the escrow by the exact amount paid out of the vault.
     9. `gov_closeVoteEscrow_owner_signed_and_drains`: closing needs the owner, an empty escrow, an expired lock.
     10. `gov_escrow_solvency_trace`: the single vault covers the sum of all escrows after any lock/unlock history.
-    11. `gov_no_mint_authority_or_treasury`: the only CPIs are the SPL transfers of lock and unlock. -/
+    11. `gov_no_mint_authority_or_treasury`: the only token CPIs are the SPL transfers of lock and unlock, and
+       init, proposal creation, voting and finalization are CPI-free. (`AllocVoteRecord` also invokes the
+       System program, see `gov_record_lifecycle_sound`.) -/
 story_theorem gov_lock_vote_unlock_promise := govExit_contract ∧ govExit_value ∧ gov_vote_then_full_exit ∧
   gov_vote_lock_bounded ∧ gov_lock_credits_exact_amount ∧ gov_lock_fresh_escrow_requires_escrow_signer ∧
   gov_castVote_no_double_vote_and_locks_past_end ∧ gov_unlock_owner_only_and_disjoint_from_voting ∧
@@ -166,7 +183,8 @@ story_theorem gov_vote_weight_and_veto_sound := gov_castVote_no_double_vote_and_
 
 /-- **Record lifecycle cannot reopen a vote** (second half of vote accounting, stated separately to keep each
     statement small). Conjuncts, in order:
-    1. `gov_allocVoteRecord_system_only_and_canonical_pda`: allocating a vote record calls only the System program.
+    1. `gov_allocVoteRecord_system_only_and_canonical_pda`: allocating a vote record invokes the System program
+       (a non-token CPI) and no token program, at the canonical record address.
     2. `gov_closeVoteRecord_owner_signed_and_drains`, 3. `gov_closeVoteRecord_later_slots_cannot_cast`: only its
        voter closes a vote record, and for a live proposal only after voting ended, so no later vote on that
        proposal can follow the close.

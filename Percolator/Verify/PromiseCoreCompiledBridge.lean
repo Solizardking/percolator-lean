@@ -1,19 +1,17 @@
 /-
   Percolator.Verify.PromiseCoreCompiledBridge
   Compiled Handler Grounding Bridge: `Compiled Core handlers ⊑ AbstractWorld`.
-
-  What is PROVED here, with no extra assumptions:
+  PROVED here, under exactly the hypotheses written in each statement:
   * §1 `AbsRel` is total and functional, so every `AccountDb` has exactly one typed `AbstractWorld`.
   * §2 Any concrete step relation refines its canonical abstract image, hence `sim_lifts_inv`
     transports every image-preserved abstract invariant along every compiled trace.
-  * §4 User-level summaries of the compiled LeanSVM handler specs (init, deposit, withdraw, oracle,
-    trade, liquidate, Token-2022 guards), each derived from the real spec under its real hypotheses.
+  * §4 Summaries of the compiled LeanSVM handler specs (init, deposit, withdraw, oracle, trade, liquidate,
+    Token-2022 guards). Each one is CONDITIONAL on a successful run and on the hypotheses of its section:
+    `AgaveTxBounds`, and for deposit and withdraw also `CpiPolicyAgave` and `pid ≠ splToken2022ProgId`.
   * §5 A concrete `AccountDb` whose abstract world really contains a typed DEX record.
-
-  What is ASSUMED (and named as a hypothesis wherever it is used):
-  * §3 `WaveHandlers tw`, the per-handler preservation interface of `TypedChainComposition`. It is
-    discharged by the wire layer outside this file. Given it, compiled multi-transaction traces keep
-    the abstract solvency invariant `AbsSolvent`.
+  ASSUMED: §3 takes `WaveHandlers tw`, the per-handler preservation interface of `TypedChainComposition`,
+  as a HYPOTHESIS. Nothing in this file proves it. The trace theorems (`compiled_trace_abstract_solvency`,
+  `compiled_trace_vault_no_delegate`) hold only relative to it.
 -/
 import Percolator.Verify.AbstractWorld
 import Percolator.Verify.AbstractSimpleSpecs
@@ -27,20 +25,18 @@ namespace Percolator.Verify.PromiseCoreCompiledBridge
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.TypedAccounts
 open Percolator.Verify.AbstractWorld Percolator.Verify.TypedChainComposition
-open Percolator.Verify.TypedToken2022Guard
+open Percolator.Verify.TypedToken2022Guard LeanSVM.Verify.SymExec LeanSVM.Verify.MathSpecs LeanSVM.Math LeanSVM.Input
 open Percolator.Core.SimpleOps Percolator.Core.VaultOps Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.AbstractSimpleSpecs Percolator.Verify.AbstractVaultSpecs
 open Percolator.Verify.AbstractTradeAndLiqSpecs
 
 /-! ## 1. `AbsRel` totality and uniqueness -/
-
 /-- Every concrete `AccountDb` is related to exactly one `AbstractWorld`, namely `abstractOf`. -/
 theorem absRel_total_unique (progId : Pubkey) (c : AccountDb) :
     ∃ w, AbsRel progId c w ∧ w = abstractOf progId c ∧ ∀ w', AbsRel progId c w' → w' = w :=
   ⟨abstractOf progId c, absRel_abstractOf progId c, rfl, fun _ h => h.unique (absRel_abstractOf progId c)⟩
 
 /-! ## 2. Generic refinement: any compiled step relation refines its abstract image -/
-
 /-- Canonical abstract image of a concrete step: `w` steps to `w'` when some related concrete
     states take a `CStep`. -/
 def ImageStep {α β : Type} (R : α → β → Prop) (CStep : α → α → Prop) (w w' : β) : Prop :=
@@ -64,7 +60,6 @@ theorem compiled_trace_lifts_inv {progId : Pubkey} {CStep : AccountDb → Accoun
   exact (absRel_abstractOf progId cₙ).unique hRₙ ▸ hIₙ
 
 /-! ## 3. The verified Core step relation and abstract solvency -/
-
 /-- One verified Core chain step (tick, external program, failed or live handler) taken from a
     state satisfying the canonical global invariant. -/
 def CoreStep (tw : TypedWorld) (c c' : AccountDb) : Prop :=
@@ -99,7 +94,7 @@ theorem coreStep_image_preserves_solvency {tw : TypedWorld} (H : WaveHandlers tw
 
 /-- **Compiled-to-abstract solvency.** Across any labelled trace of compiled Core transactions,
     external programs and clock ticks, the abstract world of the final `AccountDb` stays solvent.
-    `WaveHandlers tw` is the per-handler preservation hypothesis (discharged by the wire layer). -/
+    `WaveHandlers tw` is a hypothesis (per-handler preservation), not something proved in this file. -/
 theorem compiled_trace_abstract_solvency {tw : TypedWorld} (H : WaveHandlers tw) {log : List StepRec}
     {c₀ cₙ : AccountDb} (tr : TypedChainTrace tw log c₀ cₙ) (h₀ : tw.Inv c₀) :
     AbsRel tw.progId cₙ (abstractOf tw.progId cₙ) ∧ AbsSolvent tw (abstractOf tw.progId cₙ) :=
@@ -107,12 +102,10 @@ theorem compiled_trace_abstract_solvency {tw : TypedWorld} (H : WaveHandlers tw)
     (absSolvent_of_inv h₀ (absRel_abstractOf _ _)) (coreTrace_of_typedChainTrace H tr h₀)⟩
 
 /-! ## 4. User-level summaries of the compiled handler specs -/
-
 section Simple
 variable {c : Chain} {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {p : Pubkey}
   {t : SvmState} (bounds : AgaveTxBounds c metas signers ix)
 include bounds
-
 /-- Op 0 `handleInitDex`: the admin signed, and the genesis DEX record is tagged and conserved. -/
 theorem initDex_summary (run : handleInitDex ACC_MEM_LO (serializeTx c metas signers ix p) = .ok () t) :
     ∃ b : Lifecycle.InitDexAccs.Bundle c metas signers ix p, b.adminKey ∈ signers ∧
@@ -130,7 +123,9 @@ theorem updateOracle_summary (run : handleUpdateOracle ACC_MEM_LO (serializeTx c
   obtain ⟨b, old, hOld, hAuth, hSig, hAct, hSlot, _⟩ := handleUpdateOracle_spec bounds run
   exact ⟨b, old, hOld, hAuth, hSig, hAct, hSlot⟩
 
-/-- Op 10 `handleTrade`: both portfolio owners signed and the two portfolios are distinct. -/
+/-- Op 11 `handleTrade` (direct trade): the accounts supplied in the two authority slots (`ownerL`, `ownerS`)
+    both signed, and the two portfolio keys differ. `handleTrade_spec` does NOT export that these signers
+    equal the owners stored in the portfolios, so that equality is not claimed here. -/
 theorem trade_summary {post : SvmState}
     (run : handleTrade ACC_MEM_LO (serializeTx c metas signers ix p) = .ok () post) :
     ∃ b : Core.TradeAndLiqOps.TradePrefixAccs.Bundle c metas signers ix p, b.ownerLKey ∈ signers ∧
@@ -138,13 +133,11 @@ theorem trade_summary {post : SvmState}
   obtain ⟨b, hL, hS, _, hNe⟩ := handleTrade_spec bounds run
   exact ⟨b, hL, hS, hNe⟩
 end Simple
-
 section Vault
 variable {c : Chain} {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {pid : Pubkey}
   {hCpi : VerifyCpiHandler} {post : SvmState} (hB : AgaveTxBounds c metas signers ix)
   (hPol : CpiPolicyAgave pid hCpi) (hNe22 : pid ≠ splToken2022ProgId)
 include hB hPol hNe22
-
 /-- Op 6 `handleDepositCollateral`: the authority in slot 2 signed, the amount is positive and the
     credited portfolio is bound to the DEX in slot 0. -/
 theorem depositCollateral_summary
@@ -155,7 +148,8 @@ theorem depositCollateral_summary
   exact ⟨b, auth.signer, pos, link⟩
 
 /-- Op 7 `handleWithdrawCollateral`: the portfolio OWNER (slot 2) signed, the amount fits in free
-    capital, and initial margin is still covered after the debit. -/
+    capital, and initial margin is still covered after the debit. Like the deposit summary this needs
+    the section hypotheses: transaction bounds, the CPI policy and `pid ≠ splToken2022ProgId`. -/
 theorem withdrawCollateral_summary
     (run : handleWithdrawCollateral ACC_MEM_LO (serializeTxWithCpi c metas signers ix pid hCpi) = .ok () post) :
     ∃ b : TxSlotBundle c metas signers ix pid 7, b.key 2 ∈ signers ∧
@@ -167,32 +161,80 @@ theorem withdrawCollateral_summary
   obtain ⟨b, auth, _, owner, _, funded, margin, _⟩ := handleWithdrawCollateral_spec hB hPol hNe22 run
   exact ⟨b, auth.signer, owner, funded, margin⟩
 end Vault
-
-/-- Op 12 `handleLiquidate`: before any fee or takeover, every active non-flat leg of the victim was
-    refreshed at the current slot, and the fee is capped by the victim's own capital plus the
-    liquidated leg's lock (`liquidationFee`), never another leg's margin. -/
+/-- State of the `handleLiquidate` freshness loop: `settled` plus two stack frames (market array, loop context). -/
+def liqFreshState (settled : SvmState) (mkt pid trail : Ptr) (trailCnt : UInt64) : SvmState :=
+  let arr := settled.stackSp - 8
+  let s₂ := (withStackSp settled arr).writeU64 (arr + 0) mkt
+  let ctx := s₂.stackSp - 40
+  (((((withStackSp s₂ ctx).writeU64 (ctx + 0) pid).writeU64 (ctx + 8) arr).writeU64 (ctx + 16) 1).writeU64
+    (ctx + 24) trail).writeU64 (ctx + 32) trailCnt
+local macro "peel " h:ident " with " v:rcasesPat st:ident run:ident : tactic =>
+  `(tactic| obtain ⟨$v, $st, $run, $h⟩ := (bind_ok_iff _ _ _ _ _).mp $h)
+open Lean in
+local elab "ta_priv% " id:ident : term => pure (mkConst (mkPrivateNameCore `Percolator.Core.TradeAndLiqOps
+    (`Percolator.Core.TradeAndLiqOps ++ id.getId)))
+private theorem liq_alloc {β : Type} {n : UInt64} {f : Ptr → SolanaM β} {r : β} {s s' : SvmState}
+    (h : (stackAlloc n >>= f) s = .ok r s') : ∃ s₁, s₁ = withStackSp s (s.stackSp - ((n + 7) &&&
+      0xFFFFFFFFFFFFFFF8)) ∧ f (s.stackSp - ((n + 7) &&& 0xFFFFFFFFFFFFFFF8)) s₁ = .ok r s' := by
+  obtain ⟨p, s₁, h1, h2⟩ := (bind_ok_iff ..).mp h
+  obtain ⟨rfl, rfl⟩ := (stackAlloc_ok_iff ..).mp h1
+  exact ⟨_, rfl, h2⟩
+private theorem liq_find {f mid i found : UInt64} {s t : SvmState}
+    (h : Core.Kernels.findLegLoop f mid i s = .ok found t) : t = s :=
+  (Percolator.Core.Kernels.Specs.findLegLoop_spec _ _ _ _ _ _ h).1
+/-- Op 12 `handleLiquidate`, read off the successful run. Every state below is the output of a handler step
+    chained from `input` and `s`: the parsed accounts, the clock sample `slot`, the leg index `i` found for
+    the market, and `settled`, the state after that leg is settled (the mode is instruction byte 1). The
+    freshness loop succeeds on `fresh`, which is `settled` plus two stack frames, so (given the portfolio
+    frame and stack room) every active non-flat leg of the victim was refreshed at `slot` before any fee or
+    takeover. Liquidatable: a shortfall, or the `UInt64` sum capital + lock + PnL is below the cached MM.
+    NOT claimed: `trail` and `trailCnt` (cursor and count of trailing accounts, stored in the loop context)
+    are not pinned, `post` is not described, and the fee cap of `handleLiquidate_spec` is left out because
+    that spec pins neither `maxFee` nor the transfer states. -/
 theorem liquidate_summary {input : Ptr} {s post : SvmState} (run : handleLiquidate input s = .ok () post) :
-    ∃ (victim : AccountView) (context slot : UInt64) (beforeFresh afterFresh : SvmState),
-      Percolator.Core.Kernels.checkAllLegsFreshLoop (AccountView.dataPtr victim) context slot 0 false
-        beforeFresh = .ok () afterFresh ∧
-      (portfolioLayout.frame (AccountView.dataPtr victim) → MathSpecs.StackRoom beforeFresh 192 →
-        ∀ j : UInt64, j.toNat < 8 → (legAt beforeFresh (AccountView.dataPtr victim) j).active ≠ 0 →
-          (legAt beforeFresh (AccountView.dataPtr victim) j).side ≠ SIDE_FLAT →
-          (legAt beforeFresh (AccountView.dataPtr victim) j).lastRefreshSlot = slot) ∧
-      ∃ (i : UInt64) (settled : SvmState) (maxFee fee : UInt64), fee.toNat = liquidationFee maxFee.toNat
-        (PortfolioHeader.read settled (AccountView.dataPtr victim)).capital.toNat
-        (legAt settled (AccountView.dataPtr victim) i).lockedMm.toNat := by
-  obtain ⟨_, _, victim, _, _, _, _, _, _, _, slot, context, beforeFresh, afterFresh, _, hLoop, hFresh,
-    i, settled, maxFee, fee, hFee, _⟩ := handleLiquidate_spec run
-  exact ⟨victim, context, slot, beforeFresh, afterFresh, hLoop, hFresh, i, settled, maxFee, fee, hFee⟩
+    ∃ (dex mkt victim liqTok mint vault tokProg : AccountView) (ix : LeanSVM.ByteSlice) (pid : Ptr)
+      (parsed clockPost settled fresh afterFresh : SvmState) (slot i shortfall trailCnt : UInt64) (trail : Ptr),
+      Core.TradeAndLiqOps.LiquidateBaseAccs.unpack input s =
+        .ok (dex, mkt, victim, liqTok, mint, vault, tokProg, ix, pid) parsed ∧
+      Percolator.Core.Kernels.getClockSlot parsed = .ok slot clockPost ∧
+      Core.Kernels.findLegLoop victim.dataPtr (clockPost.readU64 (mkt.dataPtr + Market.marketIdOff)) 0 clockPost =
+        .ok i clockPost ∧
+      Core.Kernels.settleAndRefreshLeg dex.dataPtr mkt.dataPtr victim.dataPtr i slot
+        ((if ix.len > 1 then parsed.readU8 (ix.ptr + 1) else 0) == 0) clockPost = .ok shortfall settled ∧
+      fresh = liqFreshState settled mkt pid trail trailCnt ∧ Core.Kernels.checkAllLegsFreshLoop
+        victim.dataPtr (settled.stackSp - 8 - 40) slot 0 false fresh = .ok () afterFresh ∧
+      (portfolioLayout.frame victim.dataPtr → StackRoom fresh 192 → ∀ j : UInt64, j.toNat < 8 →
+        (legAt fresh victim.dataPtr j).active ≠ 0 → (legAt fresh victim.dataPtr j).side ≠ SIDE_FLAT →
+        (legAt fresh victim.dataPtr j).lastRefreshSlot = slot) ∧
+      (0 < shortfall ∨ (PortfolioHeader.read settled victim.dataPtr).capital +
+        (legAt settled victim.dataPtr i).lockedMm + (legAt settled victim.dataPtr i).posPnl <
+        (legAt settled victim.dataPtr i).cachedMm) := by
+  unfold handleLiquidate at run
+  peel run with ⟨dex, mkt, victim, liqTok, mint, vault, tokProg, ix, pid⟩ parsed hParse
+  iterate 2
+    svm_symexec run
+    replace run := conditionalRead (HandlerStepAuto.step_if_bind run) rfl rfl
+  svm_symexec run using [ta_priv% checkDexMarketPortfolio, Core.Kernels.checkDexVaultAndMint,
+    Core.Kernels.checkTokenProg]
+  peel run with slot clockPost hClock
+  svm_symexec run using [Percolator.Core.Kernels.checkOracleFresh, liq_find]
+  subst_vars
+  peel run with shortfall settled hSettle
+  svm_symexec +split run using [liq_alloc]
+  all_goals
+    peel run with _ afterFresh hFresh
+    svm_symexec run
+    subst_vars
+    simp only [show (8 + 7 : UInt64) &&& 0xFFFFFFFFFFFFFFF8 = 8 from by decide,
+      show (40 + 7 : UInt64) &&& 0xFFFFFFFFFFFFFFF8 = 40 from by decide] at hFresh
+    exact ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, hParse, hClock, hfindLegLoop, hSettle, rfl,
+      hFresh, fun hl hr => checkAllLegsFreshLoop_snapshot (locked := false) hl hr hFresh, by assumption⟩
 
 /-! ### Token-2022 guards -/
-
 /-- `handleInitDex` rejects every mint carrying an accounting- or ABI-breaking Token-2022 extension
     (transfer fee, transfer hook, pausable, confidential transfer, mint close authority, ...). -/
 theorem initDex_rejects_token2022_accounting_extensions :
     type_of% @handleInitDex_rejects_accounting_extensions := @handleInitDex_rejects_accounting_extensions
-
 /-- Freeze guard: without the `allowFreeze` opt-in, the collateral-mint check run by `handleInitDex`
     accepts only a mint whose freeze-authority option tag (bytes 46..50) is `None`. -/
 theorem collateral_mint_freeze_guard {mint tokProg : AccountView} {decimals : UInt8}
@@ -219,18 +261,15 @@ theorem compiled_trace_vault_no_delegate {tw : TypedWorld} (H : WaveHandlers tw)
   vault_owned_by_pda_no_delegate (typedChainTrace_preserves_globalInv H tr h₀).1
 
 /-! ## 5. Non-vacuous witness: a concrete `AccountDb` with a typed DEX record -/
-
 /-- Concrete program id and DEX key of the witness. -/
 def witnessProg : Pubkey := ⟨1, 2, 3, 4⟩
 def witnessKey : Pubkey := ⟨5, 6, 7, 8⟩
-
 /-- A 136-byte program-owned account whose first four bytes spell the DEX magic `PDEX`. -/
 def witnessDexAcct : ChainAcct where
   key := witnessKey
   owner := witnessProg
   lamports := 1
   data := ⟨#[0x50, 0x44, 0x45, 0x58] ++ Array.replicate 132 0⟩
-
 /-- The one-account database holding `witnessDexAcct`. -/
 def witnessDb : AccountDb where
   accts := fun k => if k = witnessKey then some witnessDexAcct else none
@@ -238,10 +277,8 @@ def witnessDb : AccountDb where
     split at h
     · next hk => exact hk ▸ (Option.some.inj h) ▸ rfl
     · cases h
-
 theorem witness_isDexAcct : IsDexAcct witnessProg witnessDexAcct :=
   ⟨rfl, by decide +kernel, by decide +kernel⟩
-
 /-- `AbsRel` is inhabited on a concrete database, and its abstract world is not empty: the DEX map
     returns the typed record read from the account bytes. -/
 theorem absRel_witness :

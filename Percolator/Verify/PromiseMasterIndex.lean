@@ -28,7 +28,7 @@ the Layer 0 compiled handler/kernel specs and Layer 1 certified-ELF bridges (`Ty
 1. **Core Safety & Conservation** (`PromiseCoreWorld`, `PromiseCoreConservation`):
    5-bucket conservation, vault debit restriction, frozen rules and authorities, genesis solvency.
 2. **Custody & Non-Interference** (`PromiseCoreCustodyNi`, `PromiseCoreFlatExit`):
-   owner-scoped non-interference, owner-signature withdrawal, unconditional flat-cash exit
+   owner-scoped non-interference, owner-signature withdrawal, model flat-cash exit
    including during oracle outage, hostile sibling-market `lockedMm` isolation.
 3. **Outage, Liquidation, Multi-DEX & Grounding** (`PromiseCoreOutageWindDown`,
    `PromiseCoreLiqAndAdl`, `PromiseCoreMultiDex`, `PromiseCoreCompiledBridge`):
@@ -37,7 +37,7 @@ the Layer 0 compiled handler/kernel specs and Layer 1 certified-ELF bridges (`Ty
    loader freeze preservation, and `AbsRel` compiled-handler summaries.
 4. **Vault & Insurance LP Promises** (`PromiseLpExitGame`, `PromiseVaultLp`, `PromiseInsuranceLp`):
    no-dilution share ledgers, 10%/20% hysteresis & dust-burn exit gate, compiled takeover guard,
-   over-fronted/wind-down deposit block, delayed-exit request cap, and sovereign exit games.
+   over-fronted/wind-down deposit block, delayed-exit request cap, and progress/value exit games.
 5. **Companions & 6-Program Composition** (`PromiseGovernanceAndIncentives`,
    `PromiseRewardAndOracles`, `PromiseCrossProgram6`):
    governance lock/vote/unlock, incentives issuance caps, reward conservation & Token-2022 guard,
