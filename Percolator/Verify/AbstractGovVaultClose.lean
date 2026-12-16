@@ -15,7 +15,7 @@ open Percolator.Verify.AbstractGovUnlockLayout Percolator.Verify.TypedGovEscrowC
 open Percolator.Verify.AbstractGovOpTailA Percolator.Verify.TypedGovDrainFrame
 open Percolator.Verify.TypedGovSplTailHelpers Percolator.Verify.TypedGovSafetyDefs
 open Percolator.Verify.TypedGovSlotFrame
-open Percolator.Verify.TypedGovVaultStepA1 Percolator.Verify.AbstractGovVaultOpsA
+open Percolator.Verify.AbstractGovVaultStepA1 Percolator.Verify.AbstractGovVaultOpsA
 
 theorem drain_slot0_vault_step {cfg : GovRealmCfg} {c : Chain} {metas : List TxAccMeta}
     {sg : List Pubkey} {ix : ByteArray} {sMid sPost : SvmState}

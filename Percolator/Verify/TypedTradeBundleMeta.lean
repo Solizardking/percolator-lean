@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedDepositStep
-import Percolator.Verify.TypedTradeOpenBody
+import Percolator.Verify.AbstractTradeOpenBody
 import Percolator.Verify.TypedTradePrefixRun
 import LeanSVM.Verify.Hygiene
 
@@ -209,7 +209,7 @@ theorem trade_bundle_mkt_meta {c : Chain}
   exact ⟨hKeyEq, hOwnEq, hSzEq⟩
 
 /-- Generic constructive Op 11 (`Trade`) chain-commit driver parametric in `mode < 4` and the
-`tradeCore` execution witness, shared by `TypedTradeOpenChain` and `TypedTradeCloseChain`. -/
+`tradeCore` execution witness, shared by `AbstractTradeOpenChain` and `TypedTradeCloseChain`. -/
 theorem op11_trade_of_core {c : Chain}
     {pid dexKey mktKey pflLKey ownerLKey pflRKey ownerRKey : Pubkey}
     {d m fL fR : ChainAcct} {mode : UInt8} {qty : UInt64}

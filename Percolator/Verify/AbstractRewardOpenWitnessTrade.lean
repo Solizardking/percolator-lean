@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractRewardOpenWitnessFixture
-import Percolator.Verify.TypedTradeOpenChain
+import Percolator.Verify.AbstractTradeOpenChain
 import Percolator.Verify.TypedChainComposition
 
 /-!
@@ -14,8 +14,8 @@ namespace Percolator.Verify.AbstractRewardOpenWitnessTrade
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.ChainLiveness
 open Percolator Percolator.Core Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.RewardModule Percolator.Verify.TypedChainComposition
-open Percolator.Verify.TypedTradeChainHelpers Percolator.Verify.TypedTradeOpenCore
-open Percolator.Verify.TypedTradeOpenChain Percolator.Verify.TypedWinnerPayoutBytes
+open Percolator.Verify.TypedTradeChainHelpers Percolator.Verify.AbstractTradeOpenCore
+open Percolator.Verify.AbstractTradeOpenChain Percolator.Verify.TypedWinnerPayoutBytes
 open Percolator.Verify.AbstractRewardAccountDb Percolator.Verify.AbstractRewardAccountReadback
 open Percolator.Verify.AbstractRewardAccountTrace Percolator.Verify.AbstractRewardAccountComplete
 open Percolator.Verify.AbstractRewardOpenDefs

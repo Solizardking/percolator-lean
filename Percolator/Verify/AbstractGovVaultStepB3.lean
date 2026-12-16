@@ -1,23 +1,17 @@
-import Percolator.Verify.TypedGovVaultStepB2
+import Percolator.Verify.AbstractGovVaultStepB2
 
 /-!
 # Governance Vault, Realm, and Escrow-Ledger Step for Op `1` (`LockVoteCoins`)
-
-Derives from `TypedGovVaultStepB2.lock_cpi_bundle`:
-1. `op1_lock_vault_step`: preserves `GovRealmLive cfg`, never debits `cfg.vaultKey`, and either
-   keeps all `liveEscrowAmt` unchanged (vault `+= d`, `d ≥ 0`) or credits one escrow `eKey` and
-   `cfg.vaultKey` by the exact same `d > 0`.
-2. `op1_fresh_lock_init_live`: fresh-lock initialization (`magic = 0 → GOV_ESCROW_MAGIC`)
-   establishes `GovEscrowLive cfg escrowKey ownerKey c'` with `unlockSlot = 0` and positive amount.
+`op1_lock_vault_step` and `op1_fresh_lock_init_live`, both derived from `lock_cpi_bundle`.
 -/
 
-namespace Percolator.Verify.TypedGovVaultStepB3
+namespace Percolator.Verify.AbstractGovVaultStepB3
 
 open LeanSVM LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.FrameAuto
 open Percolator Percolator.GovernanceModule
 open Percolator.Verify.AbstractGovUnlockLayout Percolator.Verify.TypedGovSafetyDefs
-open Percolator.Verify.TypedGovVaultStepA1 Percolator.Verify.TypedGovSplVaultHelp
-open Percolator.Verify.TypedGovVaultStepB2
+open Percolator.Verify.AbstractGovVaultStepA1 Percolator.Verify.TypedGovSplVaultHelp
+open Percolator.Verify.AbstractGovVaultStepB2
 
 theorem op1_lock_vault_step {cfg : GovRealmCfg} {c : Chain} {metas : List TxAccMeta}
     {sg : List Pubkey} {ix : ByteArray} {sPost : SvmState}
@@ -39,28 +33,17 @@ theorem op1_lock_vault_step {cfg : GovRealmCfg} {c : Chain} {metas : List TxAccM
     rw [e] at hAuth3
     rcases hAuth3 with hOw | hDel
     · exact hNoPdaSig ((hR.vaultAuth.symm.trans hOw) ▸ hSig2)
-    · have hBad : (0 : UInt32) = 1 := hR.vaultNoDelegate.symm.trans hDel
-      cases hBad
+    · cases (hR.vaultNoDelegate.symm.trans hDel : (0 : UInt32) = 1)
   have h1NeR : (metas[1]'(by omega)).key ≠ cfg.realmKey := fun e => by
     rcases hEsc with ⟨hPre0, _⟩ | ⟨hPreM, _⟩
-    · rw [e] at hPre0
-      have hBad : GOV_REALM_MAGIC = 0 := hR.realmMagic.symm.trans hPre0
-      cases hBad
-    · rw [e] at hPreM
-      have hBad : GOV_REALM_MAGIC = GOV_ESCROW_MAGIC := hR.realmMagic.symm.trans hPreM
-      cases hBad
+    · cases (hR.realmMagic.symm.trans (e ▸ hPre0) : GOV_REALM_MAGIC = 0)
+    · cases (hR.realmMagic.symm.trans (e ▸ hPreM) : GOV_REALM_MAGIC = GOV_ESCROW_MAGIC)
   have hR' := hSameOf cfg.realmKey h1NeR
     (fun e => hWf.govNeSpl ((e ▸ hR.realmOwner).symm.trans hOwn3))
     (fun e => hWf.govNeSpl ((e ▸ hR.realmOwner).symm.trans hOwn5))
-  have h1NeM : (metas[1]'(by omega)).key ≠ cfg.mintKey := fun e =>
-    hWf.govNeSpl (hOwn1.symm.trans (e ▸ hR.mintOwner))
-  have h3NeM : (metas[3]'(by omega)).key ≠ cfg.mintKey := fun e => by
-    have := (e ▸ hSz3).symm.trans hR.mintSize
-    cases this
-  have h5NeM : (metas[5]'(by omega)).key ≠ cfg.mintKey := fun e => by
-    have := (e ▸ hSz5).symm.trans hR.mintSize
-    cases this
-  have hM' := hSameOf cfg.mintKey h1NeM h3NeM h5NeM
+  have hM' := hSameOf cfg.mintKey (fun e => hWf.govNeSpl (hOwn1.symm.trans (e ▸ hR.mintOwner)))
+    (fun e => by cases (e ▸ hSz3).symm.trans hR.mintSize)
+    (fun e => by cases (e ▸ hSz5).symm.trans hR.mintSize)
   have h1NeV : (metas[1]'(by omega)).key ≠ cfg.vaultKey := fun e =>
     hWf.govNeSpl (hOwn1.symm.trans (e ▸ hR.vaultOwner))
   have hRLive : GovRealmLive cfg (commitTx c metas sg sPost) := by
@@ -79,20 +62,12 @@ theorem op1_lock_vault_step {cfg : GovRealmCfg} {c : Chain} {metas : List TxAccM
       liveEscrowAmt cfg (commitTx c metas sg sPost) k = liveEscrowAmt cfg c k := fun k hk => by
     by_cases h3k : (metas[3]'(by omega)).key = k
     · subst h3k
-      rw [liveEscrowAmt_zero_of_size_ne (by
-        rw [hSz3P]
-        decide)]
-      exact (liveEscrowAmt_zero_of_size_ne (by
-        rw [hSz3]
-        decide)).symm
+      exact (liveEscrowAmt_zero_of_size_ne (hSz3P ▸ by decide)).trans
+        (liveEscrowAmt_zero_of_size_ne (hSz3 ▸ by decide)).symm
     · by_cases h5k : (metas[5]'(by omega)).key = k
       · subst h5k
-        rw [liveEscrowAmt_zero_of_size_ne (by
-          rw [hSz5P]
-          decide)]
-        exact (liveEscrowAmt_zero_of_size_ne (by
-          rw [hSz5]
-          decide)).symm
+        exact (liveEscrowAmt_zero_of_size_ne (hSz5P ▸ by decide)).trans
+          (liveEscrowAmt_zero_of_size_ne (hSz5 ▸ by decide)).symm
       · exact liveEscrowAmt_eq_of_owner_data (hSameOf k hk.symm h3k h5k).1 (hSameOf k hk.symm h3k h5k).2
   refine ⟨hRLive, ?_⟩
   by_cases h0R : (metas[0]'(by omega)).key = cfg.realmKey
@@ -100,11 +75,7 @@ theorem op1_lock_vault_step {cfg : GovRealmCfg} {c : Chain} {metas : List TxAccM
     refine ⟨amt.toNat, ?_, Or.inr ⟨(metas[1]'(by omega)).key, hAmtPos, ?_, hOtherEsc⟩⟩
     · rw [← h5V, hAmt5, u64_add_toNat_noWrap hNoOv5]
     · rcases hEsc with ⟨hPre0, hPostM, hPostR, _, _, hPostA⟩ | ⟨hPreM, hPreR, _, hNoOvE, hPostM, hPostR, _, _, hPostA⟩
-      · have hPreL : liveEscrowAmt cfg c (metas[1]'(by omega)).key = 0 :=
-          liveEscrowAmt_zero_of_magic_ne fun h => by
-            rw [hPre0] at h
-            cases h
-        rw [hPreL, Nat.zero_add]
+      · rw [liveEscrowAmt_zero_of_magic_ne (c := c) fun h => (by cases hPre0.symm.trans h), Nat.zero_add]
         simp only [liveEscrowAmt, hOwn1P, hSz1P, hPostM, hPostR, h0R, hPostA, true_and]
         rfl
       · simp only [liveEscrowAmt, hOwn1, hSz1, hPreM, hPreR, hOwn1P, hSz1P, hPostM, hPostR, h0R, hPostA, true_and]
@@ -113,13 +84,9 @@ theorem op1_lock_vault_step {cfg : GovRealmCfg} {c : Chain} {metas : List TxAccM
       by_cases hk1 : k = (metas[1]'(by omega)).key
       · subst hk1
         rcases hEsc with ⟨hPre0, _, hPostR, _⟩ | ⟨_, hPreR, _, _, _, hPostR, _⟩
-        · have hPreL : liveEscrowAmt cfg c (metas[1]'(by omega)).key = 0 :=
-            liveEscrowAmt_zero_of_magic_ne fun h => by
-              rw [hPre0] at h
-              cases h
-          have hPostNe : (VoteEscrow.readBytes ((commitTx c metas sg sPost).acctOrEmpty
+        · have hPostNe : (VoteEscrow.readBytes ((commitTx c metas sg sPost).acctOrEmpty
               (metas[1]'(by omega)).key).data).realm ≠ cfg.realmKey := hPostR.symm ▸ h0R
-          rw [hPreL]
+          rw [liveEscrowAmt_zero_of_magic_ne (c := c) fun h => by cases hPre0.symm.trans h]
           simp only [liveEscrowAmt, hPostNe, and_false, ↓reduceIte]
         · have hPreNe : (VoteEscrow.readBytes (c.acctOrEmpty (metas[1]'(by omega)).key).data).realm ≠ cfg.realmKey :=
             hPreR.symm ▸ h0R
@@ -151,34 +118,24 @@ theorem op1_fresh_lock_init_live {cfg : GovRealmCfg} {escrowKey ownerKey : Pubke
       (splTokenAmount c cfg.vaultKey).toNat + (escrowRecord c' escrowKey).amount.toNat := by
   obtain ⟨hLen7, amt, hAmtPos, _, _, _, _, _, _, _, _, _, _, hRlmV, hNoOv5, hAmt5, _, _, _,
     hEx1P, hOwn1P, hSz1P, hEsc, _⟩ := lock_cpi_bundle hR hB hOk
-  have h0R : (metas[0]'(by omega)).key = cfg.realmKey := by
-    have hG : metas[0]? = some (metas[0]'(by omega)) := List.getElem?_eq_getElem (by omega)
-    rw [hG] at hM0
-    exact Option.some.inj hM0
-  have h1E : (metas[1]'(by omega)).key = escrowKey := by
-    have hG : metas[1]? = some (metas[1]'(by omega)) := List.getElem?_eq_getElem (by omega)
-    rw [hG] at hM1
-    exact Option.some.inj hM1
-  have h2O : (metas[2]'(by omega)).key = ownerKey := by
-    have hG : metas[2]? = some (metas[2]'(by omega)) := List.getElem?_eq_getElem (by omega)
-    rw [hG] at hM2
-    exact Option.some.inj hM2
+  have h0R : (metas[0]'(by omega)).key = cfg.realmKey := Option.some.inj
+    ((congrArg (Option.map TxAccMeta.key) (List.getElem?_eq_getElem (by omega))).symm.trans hM0)
+  have h1E : (metas[1]'(by omega)).key = escrowKey := Option.some.inj
+    ((congrArg (Option.map TxAccMeta.key) (List.getElem?_eq_getElem (by omega))).symm.trans hM1)
+  have h2O : (metas[2]'(by omega)).key = ownerKey := Option.some.inj
+    ((congrArg (Option.map TxAccMeta.key) (List.getElem?_eq_getElem (by omega))).symm.trans hM2)
   rw [h0R, h1E, h2O] at hEsc
   rw [h1E] at hEx1P hOwn1P hSz1P
   have h5V : (metas[5]'(by omega)).key = cfg.vaultKey := hRlmV h0R
   rcases hEsc with ⟨_, hMag, hRlm, hOwn, hUl, hAmt⟩ | ⟨hPreM, _⟩
-  · refine ⟨⟨hEx1P, hOwn1P, hSz1P, hMag, hRlm, hOwn⟩, hUl, by
-      unfold escrowRecord
-      rw [hAmt]
-      exact hAmtPos, ?_⟩
+  · refine ⟨⟨hEx1P, hOwn1P, hSz1P, hMag, hRlm, hOwn⟩, hUl,
+      Nat.lt_of_lt_of_eq hAmtPos (congrArg UInt64.toNat hAmt.symm), ?_⟩
     unfold escrowRecord
     rw [hAmt, ← h5V, hAmt5, u64_add_toNat_noWrap hNoOv5]
-  · unfold escrowRecord at hFresh
-    rw [hFresh] at hPreM
-    cases hPreM
+  · cases (hFresh.symm.trans hPreM : (0 : UInt32) = GOV_ESCROW_MAGIC)
 
-end Percolator.Verify.TypedGovVaultStepB3
+end Percolator.Verify.AbstractGovVaultStepB3
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedGovVaultStepB3."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractGovVaultStepB3."

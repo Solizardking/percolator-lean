@@ -18,9 +18,9 @@ open Percolator.Verify.TypedGeneralLiveness
 open Percolator.Verify.AbstractWindDownAndLiveness Percolator.Verify.AbstractLiqForwardHelpers
 open Percolator.Verify.TypedTradeWire3 Percolator.Verify.AbstractLiqMode1ExistsB
 open Percolator.Verify.TypedTradeChainHelpers Percolator.Verify.TypedTradeChainKernels
-open Percolator.Verify.TypedTradeChainPrefix Percolator.Verify.TypedTradeOpenCore
-open Percolator.Verify.TypedTradeSharedKernels Percolator.Verify.TypedTradeOpenStep
-open Percolator.Verify.TypedTradeOpenPhases Percolator.Verify.TypedTradeCloseStep
+open Percolator.Verify.TypedTradeChainPrefix Percolator.Verify.AbstractTradeOpenCore
+open Percolator.Verify.TypedTradeSharedKernels Percolator.Verify.AbstractTradeOpenStep
+open Percolator.Verify.AbstractTradeOpenPhases Percolator.Verify.TypedTradeCloseStep
 
 /-- Phase 2 of `tradeCore` (`mode = 2`): credits buyer `pC` Long slot 0 (restoring `activeLegs`),
 verifies buyer IM (`run_im_bal_slot0`), skips seller IM (`execPrice = markPrice`), and runs no-op

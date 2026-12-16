@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedGovVaultStepA1
+import Percolator.Verify.AbstractGovVaultStepA1
 import Percolator.Verify.AbstractIncStepBase
 
 /-! # Incentives Safety Step for Op `2` (`SubmitReceipt`) -/
@@ -9,7 +9,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.FrameAuto
 open Percolator Percolator.IncentivesModule Percolator.GovernanceModule
 open Percolator.Verify.TypedGovSafetyDefs Percolator.Verify.AbstractGovOpTailA
 open Percolator.Verify.TypedGovEscrowCpiFrame Percolator.Verify.TypedGovSlotFrame
-open Percolator.Verify.TypedGovVaultStepA1 Percolator.Verify.TypedIncSafetyDefs
+open Percolator.Verify.AbstractGovVaultStepA1 Percolator.Verify.TypedIncSafetyDefs
 open Percolator.Verify.TypedIncDrainFrame Percolator.Verify.AbstractIncStepBase
 
 theorem op2_submitReceipt_safety_step {cfg : IncCfg} {c : Chain} {metas : List TxAccMeta}

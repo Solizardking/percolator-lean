@@ -1,10 +1,10 @@
-import Percolator.Verify.TypedGovVaultStepB1
+import Percolator.Verify.AbstractGovVaultStepB1
 import Percolator.Verify.TypedGovSplNonAmt
 import Percolator.Verify.TypedGovLockPriv
 
 /-! # `LockVoteCoins` (Op 1) Post-CPI Committed Account Bundle -/
 
-namespace Percolator.Verify.TypedGovVaultStepB2
+namespace Percolator.Verify.AbstractGovVaultStepB2
 
 open LeanSVM LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.FrameAuto
 open LeanSVM.Verify.SplTokenSpecs
@@ -12,8 +12,8 @@ open Percolator Percolator.GovernanceModule
 open Percolator.Verify.AbstractGovUnlockLayout Percolator.Verify.TypedGovEscrowCpiFrame
 open Percolator.Verify.AbstractGovOpTailA Percolator.Verify.TypedGovSplTailHelpers
 open Percolator.Verify.TypedGovSafetyDefs Percolator.Verify.TypedGovSlotFrame
-open Percolator.Verify.TypedGovVaultStepA1 Percolator.Verify.TypedGovSplVaultHelp
-open Percolator.Verify.TypedGovVaultStepB1 Percolator.Verify.TypedGovSplNonAmt
+open Percolator.Verify.AbstractGovVaultStepA1 Percolator.Verify.TypedGovSplVaultHelp
+open Percolator.Verify.AbstractGovVaultStepB1 Percolator.Verify.TypedGovSplNonAmt
 open Percolator.Verify.TypedGovLockPriv
 
 theorem lock_cpi_bundle {cfg : GovRealmCfg} {c : Chain} {metas : List TxAccMeta}
@@ -89,10 +89,7 @@ theorem lock_cpi_bundle {cfg : GovRealmCfg} {c : Chain} {metas : List TxAccMeta}
           UInt64.ofNat (c.acctOrEmpty (metas[k]'hk).key).data.size := fun k hk hndk h1k =>
     header_fields_from_agree hB hk hndk fun x hx1 hx2 => hMidSlot k hk hndk h1k x ⟨hx1, by omega⟩
   have h88 : VoteEscrow.size.toNat = 88 := rfl
-  have hHi1 : (slotOf c metas sg 1).toNat + 88 + 88 + ABI.maxPermittedDataIncrease.toNat < 2 ^ 64 :=
-    hSz1 ▸ hInfo1.2.1
-  have hLo1 : ACC_MEM_LO.toNat ≤ (slotOf c metas sg 1).toNat := hInfo1.1
-  have hPD1 := dataPtr_toNat_of_lt (a := slotOf c metas sg 1) (by omega)
+  obtain ⟨hLo1, hHi1, hPD1, hSp1⟩ := slot_data_bounds (sz := VoteEscrow.size) hB h1lt hnd1 hSz1
   have hHdr1 : accKey mid (slotOf c metas sg 1) = (metas[1]'h1lt).key ∧
       accOwner mid (slotOf c metas sg 1) = (c.acctOrEmpty (metas[1]'h1lt).key).owner ∧
       mid.readU64 (slotOf c metas sg 1 + ABI.accDataLenOffset) = 88 := by
@@ -107,13 +104,8 @@ theorem lock_cpi_bundle {cfg : GovRealmCfg} {c : Chain} {metas : List TxAccMeta}
     have hPad : ABI.maxPermittedDataIncrease.toNat = 10240 := rfl
     have h253 : (253 : UInt64).toNat = 253 := rfl
     unfold spansDisjoint
-    rcases hD with h | h
-    · left
-      unfold slotOf at *
-      omega
-    · right
-      unfold slotOf at *
-      omega
+    unfold slotOf at *
+    omega
   have hTokHi : ∀ k (hk : k < metas.length)
       (hndk : ((txAccSpecs c metas sg)[k]'((txAccSpecs_length c metas sg).symm ▸ hk)).isDup = false),
       1 ≠ k → (slotOf c metas sg k).toNat + 88 +
@@ -127,12 +119,6 @@ theorem lock_cpi_bundle {cfg : GovRealmCfg} {c : Chain} {metas : List TxAccMeta}
     have hPad : ABI.maxPermittedDataIncrease.toNat = 10240 := rfl
     unfold slotOf at *
     omega
-  have h6Hi : (slotOf c metas sg 6).toNat + 88 + (c.acctOrEmpty (metas[6]'h6lt).key).data.size +
-      ABI.maxPermittedDataIncrease.toNat < 2 ^ 64 := hInfo6.2.1
-  have h4Hi : (slotOf c metas sg 4).toNat + 88 + (c.acctOrEmpty (metas[4]'h4lt).key).data.size +
-      ABI.maxPermittedDataIncrease.toNat < 2 ^ 64 := hInfo4.2.1
-  have h2Hi : (slotOf c metas sg 2).toNat + 88 + (c.acctOrEmpty (metas[2]'h2lt).key).data.size +
-      ABI.maxPermittedDataIncrease.toNat < 2 ^ 64 := hInfo2.2.1
   have hPad : ABI.maxPermittedDataIncrease.toNat = 10240 := rfl
   have h3Ne5Mid : accKey mid (slotOf c metas sg 3) ≠ accKey mid (slotOf c metas sg 5) := by
     rw [(hHdrOf 3 h3lt hnd3 (by decide)).1, (hHdrOf 5 h5lt hnd5 (by decide)).1]
@@ -178,63 +164,43 @@ theorem lock_cpi_bundle {cfg : GovRealmCfg} {c : Chain} {metas : List TxAccMeta}
   have h8 : (8 : UInt64).toNat = 8 := rfl
   have hLm1 : (slotOf c metas sg 1 + ABI.accLamportsOffset).toNat = (slotOf c metas sg 1).toNat + 72 := by
     rw [u64_add_toNat_noWrap (by omega), h72]
+  have hNL : ∀ x : Ptr, x.toNat < (slotOf c metas sg 1).toNat + 72 ∨ (slotOf c metas sg 1).toNat + 80 ≤ x.toNat →
+      ¬ inSpan (slotOf c metas sg 1 + ABI.accLamportsOffset) 8 x := fun x hx hIn => by
+    unfold inSpan at hIn
+    rw [hLm1] at hIn
+    omega
   have h1OwnPost : readPubkey sPost (AccountView.ownerPtr (slotOf c metas sg 1)) = cfg.govProg := by
     have hOOff : (AccountView.ownerPtr (slotOf c metas sg 1)).toNat = (slotOf c metas sg 1).toNat + 40 := by
       have : ABI.accOwnerOffset.toNat = 40 := rfl
       rw [AccountView.ownerPtr, u64_add_toNat_noWrap (by omega), this]
-    refine (slot_pubkey_eq_of_mem_agree (by omega) fun x hx1 hx2 => hSlot1Post x ⟨by omega, by omega, fun hIn => by
-      unfold inSpan at hIn
-      rw [hLm1] at hIn
-      omega⟩).trans (hHdr1.2.1.trans hOwn1)
+    exact (slot_pubkey_eq_of_mem_agree (by omega) fun x hx1 hx2 =>
+      hSlot1Post x ⟨by omega, by omega, hNL x (by omega)⟩).trans (hHdr1.2.1.trans hOwn1)
   have h1LenPost : sPost.readU64 (slotOf c metas sg 1 + ABI.accDataLenOffset) = 88 := by
     have hLOff : (slotOf c metas sg 1 + ABI.accDataLenOffset).toNat = (slotOf c metas sg 1).toNat + 80 := by
       have : ABI.accDataLenOffset.toNat = 80 := rfl
       rw [u64_add_toNat_noWrap (by omega), this]
-    exact (slot_u64_eq_of_mem_agree (by omega) fun x hx1 hx2 => hSlot1Post x ⟨by omega, by omega, fun hIn => by
-      unfold inSpan at hIn
-      rw [hLm1] at hIn
-      omega⟩).trans hHdr1.2.2
+    exact (slot_u64_eq_of_mem_agree (by omega) fun x hx1 hx2 =>
+      hSlot1Post x ⟨by omega, by omega, hNL x (by omega)⟩).trans hHdr1.2.2
   have h1EscEq : VoteEscrow.readBytes ((commitTx c metas sg sPost).acctOrEmpty (metas[1]'h1lt).key).data =
       VoteEscrow.read mid (AccountView.dataPtr (slotOf c metas sg 1)) := by
     have hRd := escrowTail_read_from_slot (pid := cfg.govProg) (k := (metas[1]'h1lt).key) hB h1lt hnd1
       (c.acctOrEmpty (metas[1]'h1lt).key).executable h1LenPost
     unfold Chain.acctOrEmpty
     rw [hCommit1, hRd]
-    have hSt : STACK_MEM_HI.toNat ≤ ACC_MEM_LO.toNat := by decide
-    have hSp1 : SpanValid (AccountView.dataPtr (slotOf c metas sg 1)) VoteEscrow.size := ⟨by omega, by omega⟩
     let eCodec : TypedStructCodec VoteEscrow := svm_codec VoteEscrow
     exact eCodec.read_local hSp1 fun x hx => (hSlot1Post x (by
       have hCsz : eCodec.size.toNat = 88 := rfl
       unfold inSpan at hx
       rw [hPD1, hCsz] at hx
-      exact ⟨by omega, by omega, fun hIn => by
-        unfold inSpan at hIn
-        rw [hLm1] at hIn
-        omega⟩)).symm
+      exact ⟨by omega, by omega, hNL x (by omega)⟩)).symm
   refine ⟨hLen7, amt, hAmtPos, hOwn0, hOwn1, hSz1,
-    (hHdrOf 3 h3lt hnd3 (by decide)).2.1.symm.trans hOwn3Pre, hSz3,
-    by
-      simp only [Chain.acctOrEmpty, hCommit3, readChainAcctFromSlot_size, hLen3P]
-      rfl,
+    (hHdrOf 3 h3lt hnd3 (by decide)).2.1.symm.trans hOwn3Pre, hSz3, ?_,
     (hHdrOf 5 h5lt hnd5 (by decide)).2.1.symm.trans hOwn5Pre, hSz5, hSig2,
     hAuth3.imp (fun h => hRd3.2.1.symm.trans (h.trans (hHdrOf 2 h2lt hnd2 (by decide)).1))
       (fun h => hRd3.2.2.symm.trans h),
     hRlmV, hRd5.1 ▸ hNoOv5,
     spl_slot_amount_from_read (pid := cfg.govProg) hB h5lt hnd5 hW5 hLen5P (hBal5.trans (hRd5.1 ▸ rfl)),
-    h5NonAmt,
-    by
-      simp only [Chain.acctOrEmpty, hCommit5, readChainAcctFromSlot_owner]
-      exact hOwn5P,
-    by
-      simp only [Chain.acctOrEmpty, hCommit5, readChainAcctFromSlot_size, hLen5P]
-      rfl,
-    by simp [hCommit1],
-    by
-      simp only [Chain.acctOrEmpty, hCommit1, readChainAcctFromSlot_owner]
-      exact h1OwnPost,
-    by
-      simp only [Chain.acctOrEmpty, hCommit1, readChainAcctFromSlot_size, h1LenPost]
-      rfl,
+    h5NonAmt, ?_, ?_, ?_, ?_, ?_,
     h1EscEq.symm ▸ hEscMid, fun k h1k h3k h5k =>
       commitTx_owner_data_of_slotBody (pid := cfg.govProg) hB fun j hj hkj hndj x hx => by
         have hLoJ : ACC_MEM_LO.toNat ≤ (slotOf c metas sg j).toNat :=
@@ -246,9 +212,12 @@ theorem lock_cpi_bundle {cfg : GovRealmCfg} {c : Chain} {metas : List TxAccMeta}
         exact (hFrCpi x hXLo (spl_footprint_disj_slotBody (pid := cfg.govProg) hB h3lt h5lt hj
           (fun e => h3k (e ▸ hkj)) (fun e => h5k (e ▸ hkj)) hnd3 hnd5 hndj hSz3 hSz5 hx')).trans
           (hMidSlot j hj hndj (fun e => h1k (e ▸ hkj)) x (slotBody_sub_inSlotFull hx'))⟩
+  all_goals simp only [Chain.acctOrEmpty, hCommit1, hCommit3, hCommit5, readChainAcctFromSlot_size,
+    readChainAcctFromSlot_owner, hLen3P, hLen5P, h1LenPost]
+  all_goals first | rfl | exact hOwn5P | exact h1OwnPost
 
-end Percolator.Verify.TypedGovVaultStepB2
+end Percolator.Verify.AbstractGovVaultStepB2
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedGovVaultStepB2."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractGovVaultStepB2."

@@ -2,15 +2,10 @@ import Percolator.Verify.TypedGovSplVaultHelp
 
 /-! # `LockVoteCoins` (Op 1) Pre/Post `VoteEscrow` State Lemma -/
 
-namespace Percolator.Verify.TypedGovVaultStepB
+namespace Percolator.Verify.AbstractGovVaultStepB
 
 open LeanSVM LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.FrameAuto
-open LeanSVM.Verify.SplTokenSpecs
 open Percolator Percolator.GovernanceModule
-open Percolator.Verify.AbstractGovUnlockLayout Percolator.Verify.TypedGovEscrowCpiFrame
-open Percolator.Verify.AbstractGovOpTailA Percolator.Verify.TypedGovSplTailHelpers
-open Percolator.Verify.TypedGovSafetyDefs Percolator.Verify.TypedGovSlotFrame
-open Percolator.Verify.TypedGovVaultStepA1 Percolator.Verify.TypedGovSplVaultHelp
 
 theorem lockPrefix_post_escrow {input : Ptr} {s mid : SvmState}
     {args : AccountView × AccountView × AccountView × AccountView × AccountView × UInt64 × UInt8}
@@ -56,16 +51,14 @@ theorem lockPrefix_post_escrow {input : Ptr} {s mid : SvmState}
   svm_symexec +split h
   all_goals try exact hLo
   all_goals try exact hHi
-  · clear hderivePda
+  all_goals
+    clear hderivePda
     refine ⟨v.1, v.2.1, v.2.2.1, v.2.2.2, escrow, voter, voterTok, mint, vault, tokProg,
       s.readU64 (v.2.2.1.ptr + 1), s.readU8 (AccountView.dataPtr mint + 44),
       hret, hparse, hcursor, hcursor_1, hcursor_2, hcursor_3, hcursor_4, hcursor_5,
-      UInt64.lt_iff_toNat_lt.mp hreq_18, fun hSpE hRLo hRNW hVLo hVNW hDjR hDjV => Or.inl ?_⟩
+      UInt64.lt_iff_toNat_lt.mp hreq_18, fun hSpE hRLo hRNW hVLo hVNW hDjR hDjV => ?_⟩
+  · left
     simp only [hc, beq_self_eq_true, ↓reduceIte] at hs₆
-    have hMagP : (VoteEscrow.read mid (AccountView.dataPtr escrow)).magic = GOV_ESCROW_MAGIC := by
-      svm_struct_update
-    have hUlP : (VoteEscrow.read mid (AccountView.dataPtr escrow)).unlockSlot = 0 := by
-      svm_struct_update
     have hAmtP : (VoteEscrow.read mid (AccountView.dataPtr escrow)).amount =
         0 + s.readU64 (v.2.2.1.ptr + 1) := by
       svm_struct_update
@@ -106,12 +99,9 @@ theorem lockPrefix_post_escrow {input : Ptr} {s mid : SvmState}
           rcases w with low | w | w | w
           · exact ⟨.inl low, TypedGovernanceSpecs.below_misses_key hSpE (by decide) low⟩
           all_goals exact TypedGovernanceSpecs.field_misses_key hSpE (by decide) (by decide) (by decide) w
-    exact ⟨by simpa [VoteEscrow.read, u64_add_0] using hc, hMagP, hRlmP, hOwnP, hUlP, by simpa using hAmtP⟩
-  · clear hderivePda
-    refine ⟨v.1, v.2.1, v.2.2.1, v.2.2.2, escrow, voter, voterTok, mint, vault, tokProg,
-      s.readU64 (v.2.2.1.ptr + 1), s.readU8 (AccountView.dataPtr mint + 44),
-      hret, hparse, hcursor, hcursor_1, hcursor_2, hcursor_3, hcursor_4, hcursor_5,
-      UInt64.lt_iff_toNat_lt.mp hreq_18, fun hSpE _ _ _ _ _ _ => Or.inr ?_⟩
+    exact ⟨by simpa [VoteEscrow.read, u64_add_0] using hc, by svm_struct_update, hRlmP, hOwnP,
+      by svm_struct_update, by simpa using hAmtP⟩
+  · right
     simp only [beq_iff_eq, hc, ↓reduceIte] at hadd hs₂
     have hUpd : VoteEscrow.read mid (AccountView.dataPtr escrow) =
         { VoteEscrow.read s₁ (AccountView.dataPtr escrow) with
@@ -130,8 +120,8 @@ theorem lockPrefix_post_escrow {input : Ptr} {s mid : SvmState}
       hreq_19.elim (False.elim ∘ hc) fun h1 => by simpa [VoteEscrow.read, u64_add_0] using h1
     exact ⟨hMag, hreq_20.elim (False.elim ∘ hc) id, hreq_21.elim (False.elim ∘ hc) id, hadd, hMag, rfl, rfl, rfl, rfl⟩
 
-end Percolator.Verify.TypedGovVaultStepB
+end Percolator.Verify.AbstractGovVaultStepB
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedGovVaultStepB."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractGovVaultStepB."

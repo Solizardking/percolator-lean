@@ -14,7 +14,7 @@ namespace Percolator.Verify.TypedTradeCloseChain
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLiveness Percolator Percolator.Core.Kernels
 open Percolator.Core.Kernels.Specs Percolator.Verify.TypedTradeChainHelpers
-open Percolator.Verify.TypedTradeOpenCore Percolator.Verify.TypedTradeCloseStep
+open Percolator.Verify.AbstractTradeOpenCore Percolator.Verify.TypedTradeCloseStep
 open Percolator.Verify.TypedTradeCloseBody Percolator.Verify.TypedTradeBundleMeta
 
 /-- Constructive compiled `Core.dispatch` Op 11 (`Trade`, `mode = 2`) on `AccountDb`:

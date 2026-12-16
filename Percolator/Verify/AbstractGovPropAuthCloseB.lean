@@ -9,7 +9,7 @@ open Percolator Percolator.GovernanceModule
 open Percolator.Verify.AbstractGovUnlockLayout Percolator.Verify.TypedGovSafetyDefs
 open Percolator.Verify.TypedGovEscrowCpiFrame Percolator.Verify.AbstractGovOpTailA
 open Percolator.Verify.TypedGovSplTailHelpers Percolator.Verify.TypedGovDrainFrame
-open Percolator.Verify.TypedGovSlotFrame Percolator.Verify.TypedGovVaultStepA1
+open Percolator.Verify.TypedGovSlotFrame Percolator.Verify.AbstractGovVaultStepA1
 open Percolator.Verify.AbstractGovToIncDefs Percolator.Verify.AbstractGovPropAuthBase
 open Percolator.Verify.AbstractGovPropAuthClose
 

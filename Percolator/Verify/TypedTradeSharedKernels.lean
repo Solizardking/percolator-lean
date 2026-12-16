@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedTradeOpenCore
+import Percolator.Verify.AbstractTradeOpenCore
 import Percolator.Verify.AbstractLiqMode1ExistsB
 import LeanSVM.Verify.Hygiene
 
@@ -18,7 +18,7 @@ open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.TypedGeneralLiveness
 open Percolator.Verify.AbstractWindDownAndLiveness Percolator.Verify.AbstractLiqForwardHelpers
 open Percolator.Verify.TypedTradeWire3 Percolator.Verify.AbstractLiqMode1ExistsB
-open Percolator.Verify.TypedTradeChainHelpers Percolator.Verify.TypedTradeOpenCore
+open Percolator.Verify.TypedTradeChainHelpers Percolator.Verify.AbstractTradeOpenCore
 
 /-- `mulDiv64Ceil` preserves all memory at or above `s.stackSp`. -/
 theorem mulDiv64Ceil_below {a b denom q : UInt64} {s s' : SvmState}

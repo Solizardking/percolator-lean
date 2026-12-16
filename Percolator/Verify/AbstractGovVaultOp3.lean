@@ -9,7 +9,7 @@ open Percolator Percolator.GovernanceModule
 open Percolator.Verify.AbstractGovUnlockLayout Percolator.Verify.TypedGovEscrowCpiFrame
 open Percolator.Verify.AbstractGovOpTailA Percolator.Verify.TypedGovSplTailHelpers
 open Percolator.Verify.TypedGovSafetyDefs Percolator.Verify.TypedGovSlotFrame
-open Percolator.Verify.TypedGovVaultStepA1 Percolator.Verify.AbstractGovVaultOpsA
+open Percolator.Verify.AbstractGovVaultStepA1 Percolator.Verify.AbstractGovVaultOpsA
 
 private theorem createProp_post_realm {input : Ptr} {s s' : SvmState}
     (hLo : 41 ≤ s.stackSp.toNat) (hHi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)

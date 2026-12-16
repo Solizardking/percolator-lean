@@ -29,7 +29,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.TxBuilderAut
 open Percolator Percolator.GovernanceModule
 open Percolator.Verify.AbstractGovUnlockLayout Percolator.Verify.AbstractGovUnlockExists
 open Percolator.Verify.TypedGovDispatchStep Percolator.Verify.AbstractGovUnlockSlotTrace
-open Percolator.Verify.TypedGovFreshLockPrefix Percolator.Verify.TypedGovFreshLockExists
+open Percolator.Verify.AbstractGovFreshLockPrefix Percolator.Verify.AbstractGovFreshLockExists
 open Percolator.Verify.TypedGovCastVoteRun Percolator.Verify.TypedGovCastVoteExists
 open Percolator.Verify.TypedGovWitnessFixture Percolator.Verify.TypedGovWitnessSteps
 

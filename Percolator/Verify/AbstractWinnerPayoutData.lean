@@ -17,7 +17,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLiveness LeanSVM.Input
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedOutageExit
 open Percolator.Verify.TypedDepositStep Percolator.Verify.TypedOracleChain
-open Percolator.Verify.TypedTradeChainHelpers Percolator.Verify.TypedTradeOpenCore
+open Percolator.Verify.TypedTradeChainHelpers Percolator.Verify.AbstractTradeOpenCore
 open Percolator.Verify.TypedTradeCloseStep Percolator.Verify.TypedWinnerPayoutSetup
 open Percolator.Verify.TypedWinnerPayoutBytes Percolator.Verify.TypedExactTrace
 open Percolator.Verify.TypedMarketCreateRules Percolator.Verify.TypedCoreExactRules

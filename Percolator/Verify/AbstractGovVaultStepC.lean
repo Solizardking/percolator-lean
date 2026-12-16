@@ -2,9 +2,9 @@ import Percolator.Verify.TypedGovSplVaultHelp
 
 /-! # `UnlockVoteCoins` (Op 2) Pre/Post `VoteEscrow` & Caller-Program Preservation -/
 
-namespace Percolator.Verify.TypedGovVaultStepC
+namespace Percolator.Verify.AbstractGovVaultStepC
 
-open LeanSVM LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.FrameAuto
+open LeanSVM LeanSVM.Verify
 open Percolator Percolator.GovernanceModule
 
 theorem unlockPrefix_post_escrow {input : Ptr} {s mid : SvmState}
@@ -67,36 +67,11 @@ private theorem keepMeta_getClockSlot : KeepMeta getClockSlot := fun s0 v s1 h =
   rcases h with ⟨a, sa, ha, b, sb, hb, _, sc, hc, hLast⟩
   cases ha
   cases hLast
-  split at hb
-  · cases hb
-    split at hc
-    · cases hc
-      exact ⟨rfl, rfl⟩
-    · cases hc
-  · split at hb
-    · cases hb
-    · cases hb
-      split at hc
-      · cases hc
-        exact ⟨rfl, rfl⟩
-      · cases hc
-
-private theorem pureM_checkRec (acc : AccountView) (progId : Ptr) (sz : UInt64) (magic : UInt32) :
-    PureM (checkRec acc progId sz magic) := by
-  unfold checkRec
-  exact PureM.bind (PureM.requireNonDup _ _) fun _ =>
-    PureM.bind (PureM.pubkeyEq _ _) fun _ => PureM.bind (PureM.require _ _) fun _ =>
-    PureM.bind (PureM.dataLen _) fun _ => PureM.bind (PureM.require _ _) fun _ =>
-    PureM.bind (PureM.loadU32 _ _) fun _ => PureM.require _ _
-
-private theorem pureM_checkUserSpl (tok tokProg : AccountView) (mintKey : Ptr) :
-    PureM (checkUserSplAccount tok tokProg mintKey) := by
-  unfold checkUserSplAccount
-  exact PureM.bind (PureM.requireNonDup _ _) fun _ =>
-    PureM.bind (PureM.pubkeyEq _ _) fun _ => PureM.bind (PureM.require _ _) fun _ =>
-    PureM.bind (PureM.dataLen _) fun _ => PureM.bind (PureM.require _ _) fun _ =>
-    PureM.bind (PureM.pubkeyEq _ _) fun _ => PureM.bind (PureM.require _ _) fun _ =>
-    PureM.bind (PureM.loadU8 _ _) fun _ => PureM.require _ _
+  repeat' split at hb
+  all_goals cases hb
+  all_goals split at hc
+  all_goals cases hc
+  all_goals exact ⟨rfl, rfl⟩
 
 theorem unlockPrefix_meta {input : Ptr} {s mid : SvmState}
     {args : AccountView × AccountView × AccountView × AccountView ×
@@ -104,48 +79,30 @@ theorem unlockPrefix_meta {input : Ptr} {s mid : SvmState}
     (h : unlockPrefix input s = .ok args mid) :
     mid.callerProgramId = s.callerProgramId ∧ mid.callerSlotPrivileges = s.callerSlotPrivileges := by
   have hK : KeepMeta (unlockPrefix input) := by
-    unfold unlockPrefix
-    refine keepMeta_bind (keepMeta_ofPure (PureM.parseIxOnly _)) fun _ =>
-      keepMeta_bind (keepMeta_ofPure (PureM.require _ _)) fun _ =>
-      keepMeta_bind (keepMeta_ofPure (PureM.nextCursor _)) fun _ =>
-      keepMeta_bind (keepMeta_ofPure (PureM.nextCursor _)) fun _ =>
-      keepMeta_bind (keepMeta_ofPure (PureM.nextCursor _)) fun _ =>
-      keepMeta_bind (keepMeta_ofPure (PureM.nextCursor _)) fun _ =>
-      keepMeta_bind (keepMeta_ofPure (PureM.nextCursor _)) fun _ =>
-      keepMeta_bind (keepMeta_ofPure (PureM.nextCursor _)) fun _ =>
-      keepMeta_bind (keepMeta_ofPure (PureM.nextCursor _)) fun _ =>
-      keepMeta_bind (keepMeta_ofPure (pureM_checkRec _ _ _ _)) fun _ =>
-      keepMeta_bind (keepMeta_ofPure (pureM_checkRec _ _ _ _)) fun _ =>
-      keepMeta_bind (keepMeta_ofPure (PureM.requireNonDup _ _)) fun _ =>
-      keepMeta_bind (keepMeta_ofPure (PureM.requireNonDup _ _)) fun _ =>
-      keepMeta_bind (keepMeta_ofPure (PureM.requireNonDup _ _)) fun _ =>
-      keepMeta_bind (keepMeta_ofPure (PureM.requireNonDup _ _)) fun _ =>
-      keepMeta_bind (keepMeta_ofPure (PureM.requireNonDup _ _)) fun _ =>
-      keepMeta_bind (keepMeta_ofPure (PureM.isSigner _)) fun _ =>
-      keepMeta_bind (keepMeta_ofPure (PureM.require _ _)) fun _ =>
-      keepMeta_bind (keepMeta_ofPure (PureM.isWritable _)) fun _ =>
-      keepMeta_bind (keepMeta_ofPure (PureM.require _ _)) fun _ =>
-      keepMeta_bind (keepMeta_ofPure (PureM.checkTokenProg _)) fun _ =>
-      keepMeta_bind (keepMeta_ofPure (PureM.bind (PureM.pubkeyEq _ _) fun _ => PureM.require _ _)) fun _ =>
-      keepMeta_bind (keepMeta_ofPure (PureM.bind (PureM.pubkeyEq _ _) fun _ => PureM.require _ _)) fun _ =>
-      keepMeta_bind (keepMeta_ofPure (PureM.bind (PureM.pubkeyEq _ _) fun _ => PureM.require _ _)) fun _ =>
-      keepMeta_bind (keepMeta_ofPure (PureM.bind (PureM.pubkeyEq _ _) fun _ => PureM.require _ _)) fun _ =>
-      keepMeta_bind (keepMeta_ofPure (PureM.pubkeyEq _ _)) fun _ =>
-      keepMeta_bind (keepMeta_ofPure (PureM.require _ _)) fun _ =>
-      keepMeta_bind (keepMeta_ofPure (pureM_checkUserSpl _ _ _)) fun _ =>
-      keepMeta_bind (keepMeta_ofPure (PureM.loadU64 _ _)) fun _ =>
-      keepMeta_bind (keepMeta_ofPure (PureM.require _ _)) fun _ =>
-      keepMeta_bind (keepMeta_ofPure (PureM.loadU64 _ _)) fun _ =>
-      keepMeta_bind (keepMeta_ofPure (PureM.loadU64 _ _)) fun _ =>
-      keepMeta_bind (keepMeta_ofPure (PureM.loadU8 _ _)) fun _ =>
-      keepMeta_bind (keepMeta_ofPure (PureM.loadU8 _ _)) fun _ =>
-      keepMeta_bind keepMeta_getClockSlot fun _ =>
-      keepMeta_bind (keepMeta_ofPure (PureM.require _ _)) fun _ =>
-      keepMeta_bind (keepMeta_ofPure (PureM.checkedSub64 _ _ _)) fun _ =>
-      keepMeta_bind (fun s0 _ s1 hw => by
-        unfold VoteEscrow.set_amount storeU64 rawStoreU64 at hw
-        cases hw
-        exact ⟨rfl, rfl⟩) fun _ => keepMeta_ofPure (PureM.pure _)
+    unfold unlockPrefix checkRec checkUserSplAccount
+    repeat' first
+      | with_reducible refine keepMeta_bind ?_ fun _ => ?_
+      | exact keepMeta_getClockSlot
+      | exact keepMeta_ofPure (by first
+          | with_reducible exact PureM.parseIxOnly _
+          | with_reducible exact PureM.require _ _
+          | with_reducible exact PureM.nextCursor _
+          | with_reducible exact PureM.pubkeyEq _ _
+          | with_reducible exact PureM.dataLen _
+          | with_reducible exact PureM.isSigner _
+          | with_reducible exact PureM.isWritable _
+          | with_reducible exact PureM.checkTokenProg _
+          | with_reducible exact PureM.checkedSub64 _ _ _
+          | with_reducible exact PureM.pure _
+          | exact PureM.requireNonDup _ _
+          | exact PureM.loadU64 _ _
+          | exact PureM.loadU32 _ _
+          | exact PureM.loadU8 _ _
+          | exact PureM.bind (PureM.pubkeyEq _ _) fun _ => PureM.require _ _)
+      | exact fun _ _ _ hw => by
+          unfold VoteEscrow.set_amount storeU64 rawStoreU64 at hw
+          cases hw
+          exact ⟨rfl, rfl⟩
   exact hK s args mid h
 
 theorem unlockPrefix_callerProgId {input : Ptr} {s mid : SvmState}
@@ -154,8 +111,8 @@ theorem unlockPrefix_callerProgId {input : Ptr} {s mid : SvmState}
     (h : unlockPrefix input s = .ok args mid) : mid.callerProgramId = s.callerProgramId :=
   (unlockPrefix_meta h).1
 
-end Percolator.Verify.TypedGovVaultStepC
+end Percolator.Verify.AbstractGovVaultStepC
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedGovVaultStepC."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractGovVaultStepC."

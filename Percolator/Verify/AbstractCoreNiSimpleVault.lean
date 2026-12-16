@@ -1,21 +1,13 @@
 import Percolator.Verify.TypedCoreNoninterference
 import Percolator.Verify.TypedSimpleSpecs
 import Percolator.Verify.TypedVaultSpecs
-namespace Percolator.Verify.TypedCoreNiSimpleVault
+import Percolator.Verify.AbstractCoreNiTradeA
+namespace Percolator.Verify.AbstractCoreNiSimpleVault
 open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedCoreNoninterference
 open TypedSimpleSpecs TypedVaultSpecs AgaveAuto TxCommitFrame TypedSimpleWire
 variable {w : TypedWorld} {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey}
   {ix : ByteArray} {ownerKey pflKey : Pubkey} {minCap : Nat} {sPost : SvmState}
   {hCpi : VerifyCpiHandler}
-private theorem kept (h : FlatNonDelegatedPortfolioAt w.progId w.dexKey ownerKey c pflKey minCap)
-    (keep : ∀ a, c.accts pflKey = some a → ∃ a',
-      (commitTx c metas signers sPost).accts pflKey = some a' ∧ a'.owner = a.owner ∧ a'.data = a.data) :
-    FlatNonDelegatedPortfolioAt w.progId w.dexKey ownerKey (commitTx c metas signers sPost) pflKey minCap := by
-  obtain ⟨a, ha, fields⟩ := h
-  obtain ⟨a', ha', ho, hd⟩ := keep a ha
-  refine ⟨a', ha', ?_⟩
-  simpa only [IsPflAcct, pflOf, legOf, ho, hd] using fields
-
 private theorem sized {n : Nat} (b : TxSlotBundle c metas signers ix w.progId n) (i : Fin n)
     (h : FlatNonDelegatedPortfolioAt w.progId w.dexKey ownerKey c pflKey minCap)
     (sz : (b.acct i).data.size ≠ portfolioLayout.totalSize.toNat) : pflKey ≠ b.key i := by
@@ -30,9 +22,7 @@ private theorem framed {W : Ptr → Prop}
     (mem : MemStackOr (serializeTx c metas signers ix w.progId) sPost W)
     (avoid : SlotsAvoid c metas signers (· ≠ pflKey) W) :
     FlatNonDelegatedPortfolioAt w.progId w.dexKey ownerKey (commitTx c metas signers sPost) pflKey minCap := by
-  exact kept h fun a ha => by
-    obtain ⟨a', hp, ho, hd, _⟩ := (accountFrame_of_avoid bounds rfl mem avoid).present pflKey a (by simp) ha
-    exact ⟨a', hp, ho, hd⟩
+  exact AbstractCoreNiTrade.flat_nondelegated_of_frame h (accountFrame_of_avoid bounds rfl mem avoid) (fun h => h rfl)
 
 private theorem span_avoid {n : Nat} (b : TxSlotBundle c metas signers ix w.progId n)
     (i : Fin n) (nd : b.nonDup i = true) {a : ChainAcct} {sz : UInt64}
@@ -118,25 +108,22 @@ private theorem vault_others {α : Type} {codec : TypedStructCodec α}
     (pre : PreGen codec b sz magic) (post : PostGen codec b src dst mint amount du su hCpi sPost)
     (ne : pflKey ≠ b.key 1) :
     FlatNonDelegatedPortfolioAt w.progId w.dexKey ownerKey (commitTx c metas signers sPost) pflKey minCap := by
+  refine AbstractCoreNiTrade.flat_nondelegated_of_account_data h fun a ha => ?_
+  have dexNe := sized b 0 h (pre.dexSize ▸ by decide)
   rcases post.tokProg with hTok1 | hTok22
   · let spl := post.spl hTok1
-    exact kept h fun a ha => post.others pflKey a (sized b 0 h (pre.dexSize ▸ by decide)) ne
+    exact post.others pflKey a dexNe ne
       (sized b src h (spl.srcSize ▸ by decide)) (sized b dst h (spl.dstSize ▸ by decide)) ha
-  · by_cases hs : pflKey = b.key src
-    · have not22 : (b.acct src).owner ≠ splToken2022ProgId := by
-        obtain ⟨a, ha, live, _⟩ := h
-        have rd : b.acct src = a := by simp only [TxSlotBundle.acct, Chain.acctOrEmpty, ← hs, ha]
-        rw [rd, live.1]
-        exact w.hProgNe2022
-      exact kept h fun a ha => hs ▸ (post.tok22Keep hTok22 src (.inl rfl) not22).1 a (hs ▸ ha)
+  · have not22 (i : Fin 7) (eq : pflKey = b.key i) : (b.acct i).owner ≠ splToken2022ProgId := by
+      obtain ⟨a, ha, live, _⟩ := h
+      have rd : b.acct i = a := by simp only [TxSlotBundle.acct, Chain.acctOrEmpty, ← eq, ha]
+      rw [rd, live.1]
+      exact w.hProgNe2022
+    by_cases hs : pflKey = b.key src
+    · exact hs ▸ (post.tok22Keep hTok22 src (.inl rfl) (not22 src hs)).1 a (hs ▸ ha)
     · by_cases hd : pflKey = b.key dst
-      · have not22 : (b.acct dst).owner ≠ splToken2022ProgId := by
-          obtain ⟨a, ha, live, _⟩ := h
-          have rd : b.acct dst = a := by simp only [TxSlotBundle.acct, Chain.acctOrEmpty, ← hd, ha]
-          rw [rd, live.1]
-          exact w.hProgNe2022
-        exact kept h fun a ha => hd ▸ (post.tok22Keep hTok22 dst (.inr rfl) not22).1 a (hd ▸ ha)
-      · exact kept h fun a ha => post.others pflKey a (sized b 0 h (pre.dexSize ▸ by decide)) ne hs hd ha
+      · exact hd ▸ (post.tok22Keep hTok22 dst (.inr rfl) (not22 dst hd)).1 a (hd ▸ ha)
+      · exact post.others pflKey a dexNe ne hs hd ha
 
 /-- All seven vault operations preserve the protected portfolio, including unsolicited deposits. -/
 theorem vault_preserves_flat_nondelegated {o : LiveOp}
@@ -196,5 +183,5 @@ theorem vault_preserves_flat_nondelegated {o : LiveOp}
       simp only [IsPflAcct, header, ho, hs, MathAuto.toNat_add_eq (a := (pflOf a).capital) noWrap]
       exact ⟨live, dex, own, flat', im, lock, ctx, Nat.le_trans cap (Nat.le_add_right _ _)⟩
     · exact vault_others hFlat pre post.1 eq
-end Percolator.Verify.TypedCoreNiSimpleVault
-#audit_namespace "Percolator.Verify.TypedCoreNiSimpleVault."
+end Percolator.Verify.AbstractCoreNiSimpleVault
+#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractCoreNiSimpleVault."

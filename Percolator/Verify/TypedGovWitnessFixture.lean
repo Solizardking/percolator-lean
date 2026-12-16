@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedGovFreshLockExists
+import Percolator.Verify.AbstractGovFreshLockExists
 import Percolator.Verify.TypedGovCastVoteExists
 import Percolator.Verify.TypedGovFinPropExists
 
@@ -14,8 +14,8 @@ namespace Percolator.Verify.TypedGovWitnessFixture
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.TxBuilderAuto
 open Percolator Percolator.GovernanceModule
-open Percolator.Verify.AbstractGovUnlockLayout Percolator.Verify.TypedGovFreshLockRun
-open Percolator.Verify.TypedGovFreshLockCommit Percolator.Verify.TypedGovFreshLockExists
+open Percolator.Verify.AbstractGovUnlockLayout Percolator.Verify.AbstractGovFreshLockRun
+open Percolator.Verify.AbstractGovFreshLockCommit Percolator.Verify.AbstractGovFreshLockExists
 open Percolator.Verify.TypedGovCastVoteRun Percolator.Verify.TypedGovFinPropExists
 
 def wU32 (v : UInt32) : ByteArray :=
@@ -112,7 +112,7 @@ theorem witnessLockSrc_live0 : GovLockSourceLive witnessCfg witnessOwner witness
 
 theorem witnessLockKeys_distinct :
     LockKeysDistinct witnessCfg witnessEscrow witnessOwner witnessOwnerTok := by
-  unfold LockKeysDistinct TypedGovFreshLockPrefix.lockMetas mkMetas
+  unfold LockKeysDistinct AbstractGovFreshLockPrefix.lockMetas mkMetas
   decide +kernel
 
 theorem witnessCastKeys_distinct :

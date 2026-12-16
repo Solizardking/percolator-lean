@@ -7,15 +7,12 @@ balanced Long/Short pair (`qty > 0`, `execPrice = M.markPrice`, `fundingCfg = 0`
 empty active market from two flat portfolios, supporting arbitrary `tradeFeeBps` (`fee ≥ 0`).
 -/
 
-namespace Percolator.Verify.TypedTradeOpenCore
+namespace Percolator.Verify.AbstractTradeOpenCore
 
 open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs LeanSVM.Input
-open LeanSVM.Verify.DoStep LeanSVM.Verify.TxForward LeanSVM.Verify.TxBuilderAuto
-open LeanSVM.Verify.WireAuto LeanSVM.Verify.WireAuto.CpiBufAuto
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.TypedGeneralLiveness
 open Percolator.Verify.AbstractWindDownAndLiveness Percolator.Verify.AbstractWindDownTrace
-open Percolator.Verify.AbstractLiqForwardHelpers Percolator.Verify.TypedTradeWire3
 open Percolator.Verify.TypedTradeChainHelpers Percolator.Verify.TypedTradeChainKernels
 
 /-- Expected ceiling trade fee `computeMarginReq qty markPrice bps`. -/
@@ -33,12 +30,8 @@ theorem computeMarginReq_exists {qty markPrice bps : UInt64} {s : SvmState}
   have hNz : qty ≠ 0 := fun h => by simp [h] at hPos
   obtain ⟨n1, s1, h1, v1, -, st1, m1, -⟩ :=
     mulDiv64Ceil_succeeds_full qty markPrice POS_SCALE s (by decide) hNotFit (room.mono (by omega))
-  have hRoom1 : StackRoom s1 8 := st1.room_after (need := 8) room
-  have hFit2 : (n1.toNat * bps.toNat + BPS_DEN.toNat - 1) / BPS_DEN.toNat < 2 ^ 64 := by
-    rw [v1]
-    exact hFeeFit
-  obtain ⟨f1, t, h2, v2, -, st2, m2, -⟩ :=
-    mulDiv64Ceil_succeeds_full n1 bps BPS_DEN s1 (by decide) hFit2 hRoom1
+  obtain ⟨f1, t, h2, v2, -, st2, m2, -⟩ := mulDiv64Ceil_succeeds_full n1 bps BPS_DEN s1 (by decide)
+    (v1 ▸ hFeeFit) (st1.room_after (need := 8) room)
   have hEq : f1 = UInt64.ofNat (tradeFeeNat qty markPrice bps) := by
     apply UInt64.toNat_inj.mp
     rw [v2, v1, UInt64.toNat_ofNat', Nat.mod_eq_of_lt hFeeFit]
@@ -105,43 +98,29 @@ structure OpenMode0Data (D : Dex) (M : Market) (HL HS : PortfolioHeader) (qty sl
   imLeCapS : balMarginNat qty M.markPrice M.imBps M.minMm ≤
     HS.capital.toNat - tradeFeeNat qty M.markPrice M.tradeFeeBps
 
-theorem newMarginNat_bal_eq (L : Leg) (M : Market) (bps : UInt64)
+theorem newMarginNat_bal_eq (L : Leg) (M : Market)
     (hSide : L.side ≠ SIDE_FLAT) (hPos : 0 < L.rawBasis.toNat)
     (hBal : (if L.side = SIDE_LONG then M.oiLong else M.oiShort) = L.rawBasis ∧
       (if L.side = SIDE_LONG then M.rawBasisLong else M.rawBasisShort) = L.rawBasis) :
-    newMarginNat L M bps = balMarginNat L.rawBasis M.markPrice bps M.minMm := by
-  have hNz : L.rawBasis ≠ 0 := fun h => by
-    rw [h, UInt64.toNat_zero] at hPos
-    exact Nat.lt_irrefl 0 hPos
+    effNat L M = L.rawBasis.toNat ∧
+      ∀ bps : UInt64, newMarginNat L M bps = balMarginNat L.rawBasis M.markPrice bps M.minMm := by
+  have hNz : L.rawBasis ≠ 0 := fun h => by simp [h] at hPos
   have hNzNat : L.rawBasis.toNat ≠ 0 := Nat.ne_of_gt hPos
   have hEff : effNat L M = L.rawBasis.toNat := by
     unfold effNat
     rw [ite_eq_right (not_or.mpr ⟨hSide, hNz⟩)]
     dsimp only
     rw [hBal.1, hBal.2, ite_eq_right hNz, ite_eq_left (UInt64.le_refl _)]
-  have hDust : adlDustNat L.rawBasis.toNat L.rawBasis.toNat L.rawBasis.toNat = 0 := by
-    unfold adlDustNat
-    rw [ite_eq_left (Or.inr (Or.inl (Nat.le_refl _)))]
-  have hReq : marginReqNat L.rawBasis.toNat M.markPrice.toNat bps.toNat =
-      ((L.rawBasis.toNat * M.markPrice.toNat + POS_SCALE.toNat - 1) / POS_SCALE.toNat *
-        bps.toNat + BPS_DEN.toNat - 1) / BPS_DEN.toNat := by
-    unfold marginReqNat
-    have hP : POS_SCALE.toNat = 1000000 := rfl
-    have hB : BPS_DEN.toNat = 10000 := rfl
-    rw [ite_eq_right hNzNat, hP, hB]
+  refine ⟨hEff, fun bps => ?_⟩
   unfold newMarginNat
   dsimp only
   rw [hEff, hBal.1, hBal.2]
-  unfold marginAdlFloorNat
-  rw [ite_eq_right hNzNat, hDust, Nat.add_zero, hReq]
-  unfold balMarginNat
-  dsimp only
-  by_cases hlt : ((L.rawBasis.toNat * M.markPrice.toNat + POS_SCALE.toNat - 1) / POS_SCALE.toNat *
-      bps.toNat + BPS_DEN.toNat - 1) / BPS_DEN.toNat < M.minMm.toNat
-  · rw [ite_eq_left hlt, Nat.max_eq_left (Nat.le_of_lt hlt),
-      ite_eq_right (fun hc => Nat.lt_irrefl _ hc.2)]
-  · rw [ite_eq_right hlt, Nat.max_eq_right (Nat.le_of_not_lt hlt),
-      ite_eq_right (fun hc => hlt hc.2)]
+  unfold marginAdlFloorNat adlDustNat marginReqNat balMarginNat
+  rw [ite_eq_right hNzNat, ite_eq_left (Or.inr (Or.inl (Nat.le_refl _))), Nat.add_zero, ite_eq_right hNzNat]
+  rw [ite_eq_right fun hc => Nat.lt_irrefl _ (Nat.lt_of_lt_of_le hc.2 (Nat.le_max_left _ _)), Nat.max_def]
+  split
+  · exact (ite_eq_right (Nat.not_lt.mpr ‹_›)).symm
+  · exact (ite_eq_left (Nat.lt_of_not_le ‹_›)).symm
 
 /-- `SyncFits` for any balanced single-leg portfolio whose header totals equal slot 0's cached margins/lock. -/
 theorem syncFits_bal_general {L : Leg} {M : Market} {H : PortfolioHeader}
@@ -154,63 +133,31 @@ theorem syncFits_bal_general {L : Leg} {M : Market} {H : PortfolioHeader}
     (hEq : L.cachedMm = H.totalMm ∧ L.cachedIm = H.totalIm ∧ L.lockedMm = H.totalLockedMm)
     (hCapFit : H.capital.toNat + H.totalLockedMm.toNat < 2 ^ 64) :
     SyncFits L M H := by
-  have hNz : L.rawBasis ≠ 0 := fun h => by
-    rw [h, UInt64.toNat_zero] at hPos
-    exact Nat.lt_irrefl 0 hPos
-  have hNzNat : L.rawBasis.toNat ≠ 0 := Nat.ne_of_gt hPos
-  have hEff : effNat L M = L.rawBasis.toNat := by
-    unfold effNat
-    rw [ite_eq_right (not_or.mpr ⟨hSide, hNz⟩)]
-    dsimp only
-    rw [hBal.1, hBal.2, ite_eq_right hNz, ite_eq_left (UInt64.le_refl _)]
-  have hDust : adlDustNat L.rawBasis.toNat L.rawBasis.toNat L.rawBasis.toNat = 0 := by
-    unfold adlDustNat
-    rw [ite_eq_left (Or.inr (Or.inl (Nat.le_refl _)))]
+  obtain ⟨hEff, hNew⟩ := newMarginNat_bal_eq L M hSide hPos hBal
+  have hDust : adlDustNat L.rawBasis.toNat L.rawBasis.toNat L.rawBasis.toNat = 0 :=
+    ite_eq_left (Or.inr (Or.inl (Nat.le_refl _)))
   have hReqLe (bps : UInt64) (hFit : balMarginNat L.rawBasis M.markPrice bps M.minMm < 2 ^ 64) :
       marginReqNat L.rawBasis.toNat M.markPrice.toNat bps.toNat < 2 ^ 64 := by
     unfold marginReqNat
-    have hP : POS_SCALE.toNat = 1000000 := rfl
-    have hB : BPS_DEN.toNat = 10000 := rfl
     unfold balMarginNat at hFit
     dsimp only at hFit
-    rw [hP, hB] at hFit
-    rw [ite_eq_right hNzNat]
+    rw [c_pos_scale, c_bps_den] at hFit
+    rw [ite_eq_right (Nat.ne_of_gt hPos)]
     split at hFit
     · omega
     · exact hFit
   unfold SyncFits
-  rw [hEff, hBal.1, hBal.2, hDust, newMarginNat_bal_eq L M M.mmBps hSide hPos hBal,
-    newMarginNat_bal_eq L M M.imBps hSide hPos hBal]
-  have hP : POS_SCALE.toNat = 1000000 := rfl
-  refine ⟨hP ▸ hNotOk, hReqLe M.mmBps hMmFit, (Nat.add_zero _).symm ▸ hReqLe M.mmBps hMmFit,
-    hReqLe M.imBps hImFit, (Nat.add_zero _).symm ▸ hReqLe M.imBps hImFit, ?_, ?_, ?_, hCapFit⟩
+  rw [hEff, hBal.1, hBal.2, hDust, hNew, hNew]
+  refine ⟨hNotOk, hReqLe M.mmBps hMmFit, hReqLe M.mmBps hMmFit,
+    hReqLe M.imBps hImFit, hReqLe M.imBps hImFit, ?_, ?_, hEq.2.2 ▸ Nat.le_refl _, hCapFit⟩
   · rw [hEq.1, ite_eq_left (UInt64.le_refl _), UInt64.sub_self, UInt64.toNat_zero, Nat.zero_add]
     exact hMmFit
   · rw [hEq.2.1, ite_eq_left (UInt64.le_refl _), UInt64.sub_self, UInt64.toNat_zero, Nat.zero_add]
     exact hImFit
-  · rw [hEq.2.2]
-    exact Nat.le_refl _
-
-theorem syncFits_bal_open {L : Leg} {M : Market} {H : PortfolioHeader}
-    (hSide : L.side ≠ SIDE_FLAT) (hPos : 0 < L.rawBasis.toNat)
-    (hBal : (if L.side = SIDE_LONG then M.oiLong else M.oiShort) = L.rawBasis ∧
-      (if L.side = SIDE_LONG then M.rawBasisLong else M.rawBasisShort) = L.rawBasis)
-    (hNotOk : (L.rawBasis.toNat * M.markPrice.toNat + POS_SCALE.toNat - 1) / POS_SCALE.toNat < 2 ^ 64)
-    (hMmFit : balMarginNat L.rawBasis M.markPrice M.mmBps M.minMm < 2 ^ 64)
-    (hImFit : balMarginNat L.rawBasis M.markPrice M.imBps M.minMm < 2 ^ 64)
-    (hL0 : L.cachedMm = 0 ∧ L.cachedIm = 0 ∧ L.lockedMm = 0)
-    (hH0 : H.totalMm = 0 ∧ H.totalIm = 0 ∧ H.totalLockedMm = 0) :
-    SyncFits L M H :=
-  syncFits_bal_general hSide hPos hBal hNotOk hMmFit hImFit
-    ⟨hL0.1.trans hH0.1.symm, hL0.2.1.trans hH0.2.1.symm, hL0.2.2.trans hH0.2.2.symm⟩
-    (by
-      rw [hH0.2.2, UInt64.toNat_zero, Nat.add_zero]
-      exact H.capital.toNat_lt)
 
 #print axioms computeMarginReq_exists
 #print axioms newMarginNat_bal_eq
-#print axioms syncFits_bal_open
 
-#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedTradeOpenCore."
+#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractTradeOpenCore."
 
-end Percolator.Verify.TypedTradeOpenCore
+end Percolator.Verify.AbstractTradeOpenCore

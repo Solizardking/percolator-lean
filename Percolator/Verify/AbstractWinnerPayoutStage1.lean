@@ -16,8 +16,8 @@ open Percolator.Verify.TypedGeneralLiveness
 open Percolator.Verify.AbstractWindDownAndLiveness Percolator.Verify.AbstractWindDownTrace
 open Percolator.Verify.TypedOutageExit Percolator.Verify.TypedDepositStep
 open Percolator.Verify.TypedDepositChain Percolator.Verify.TypedOracleChain
-open Percolator.Verify.TypedTradeChainHelpers Percolator.Verify.TypedTradeOpenCore
-open Percolator.Verify.TypedTradeOpenChain Percolator.Verify.TypedWinnerPayoutSetup
+open Percolator.Verify.TypedTradeChainHelpers Percolator.Verify.AbstractTradeOpenCore
+open Percolator.Verify.AbstractTradeOpenChain Percolator.Verify.TypedWinnerPayoutSetup
 open Percolator.Verify.TypedExactTrace Percolator.Verify.AbstractWinnerPayoutData
 open Percolator.Verify.AbstractWinnerPayoutGeneralStageA
 

@@ -1,6 +1,6 @@
 import Percolator.Verify.AbstractResolveDebtWitSetup
-import Percolator.Verify.TypedTradeOpenCore
-import Percolator.Verify.TypedTradeOpenChain
+import Percolator.Verify.AbstractTradeOpenCore
+import Percolator.Verify.AbstractTradeOpenChain
 import Percolator.Verify.TypedOracleChain
 
 /-! # Concrete Genesis-to-Resolve Witness: Open-State Invariant, Trade Open & Rally (Issue #158) -/
@@ -8,9 +8,9 @@ namespace Percolator.Verify.AbstractResolveDebtRally
 
 open LeanSVM LeanSVM.Verify LeanSVM.Input LeanSVM.Math LeanSVM.Verify.ChainLiveness Percolator TypedAccounts
 open Core.Kernels Core.Kernels.Specs TypedChainComposition TypedGenesisReachable TypedResolveFrontedDebt
-open AbstractResolveDebtBase AbstractResolveDebtSteps AbstractResolveDebtTrace TypedTradeOpenCore
+open AbstractResolveDebtBase AbstractResolveDebtSteps AbstractResolveDebtTrace AbstractTradeOpenCore
 open TypedTradeChainHelpers
-open TypedTradeOpenChain TypedOracleChain AbstractResolveDebtWitFix
+open AbstractTradeOpenChain TypedOracleChain AbstractResolveDebtWitFix
 open AbstractResolveDebtWitKit AbstractResolveDebtWitSetup
 
 def wMktAt (px sl : UInt64) : Market := { wMktInit with

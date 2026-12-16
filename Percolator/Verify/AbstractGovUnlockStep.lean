@@ -13,7 +13,7 @@ namespace Percolator.Verify.AbstractGovUnlockStep
 open LeanSVM LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.FrameAuto
 open Percolator Percolator.GovernanceModule
 open Percolator.Verify.AbstractGovUnlockLayout Percolator.Verify.TypedGovSafetyDefs
-open Percolator.Verify.TypedGovVaultStepA1 Percolator.Verify.TypedGovSplVaultHelp
+open Percolator.Verify.AbstractGovVaultStepA1 Percolator.Verify.TypedGovSplVaultHelp
 open Percolator.Verify.AbstractGovUnlockCpiPost
 
 theorem op2_unlock_vault_step {cfg : GovRealmCfg} {c : Chain} {metas : List TxAccMeta}

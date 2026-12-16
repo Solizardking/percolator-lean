@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedGovAllocAllFrame
-import Percolator.Verify.TypedGovVaultStepA1
+import Percolator.Verify.AbstractGovVaultStepA1
 import Percolator.Verify.AbstractIncStepBase
 
 /-! # Incentives Safety Steps for Ops `5` (`AllocRecord`) and `6` (`CloseReceiptCheckpoint`) -/
@@ -10,7 +10,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.FrameAuto
 open Percolator Percolator.IncentivesModule Percolator.GovernanceModule
 open Percolator.Verify.TypedGovSafetyDefs Percolator.Verify.AbstractGovOpTailA
 open Percolator.Verify.TypedGovEscrowCpiFrame Percolator.Verify.TypedGovSlotFrame
-open Percolator.Verify.TypedGovDrainFrame Percolator.Verify.TypedGovVaultStepA1
+open Percolator.Verify.TypedGovDrainFrame Percolator.Verify.AbstractGovVaultStepA1
 open Percolator.Verify.TypedGovSplTailHelpers Percolator.Verify.TypedGovAllocAllFrame
 open Percolator.Verify.TypedIncSafetyDefs Percolator.Verify.TypedIncDrainFrame
 open Percolator.Verify.AbstractIncStepBase

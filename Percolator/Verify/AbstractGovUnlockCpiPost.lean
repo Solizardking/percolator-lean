@@ -11,8 +11,8 @@ open Percolator Percolator.GovernanceModule
 open Percolator.Verify.AbstractGovUnlockLayout Percolator.Verify.TypedGovEscrowCpiFrame
 open Percolator.Verify.AbstractGovOpTailA Percolator.Verify.TypedGovSplTailHelpers
 open Percolator.Verify.TypedGovSafetyDefs Percolator.Verify.TypedGovSlotFrame
-open Percolator.Verify.TypedGovVaultStepA1 Percolator.Verify.TypedGovSplVaultHelp
-open Percolator.Verify.TypedGovVaultStepC Percolator.Verify.AbstractGovUnlockCpiPre
+open Percolator.Verify.AbstractGovVaultStepA1 Percolator.Verify.TypedGovSplVaultHelp
+open Percolator.Verify.AbstractGovVaultStepC Percolator.Verify.AbstractGovUnlockCpiPre
 open Percolator.Verify.TypedGovSplNonAmt
 
 private theorem commit_slot_owner_size {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey}

@@ -20,8 +20,8 @@ namespace Percolator.Verify.TypedGovWitnessSteps
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.TxBuilderAuto
 open Percolator Percolator.GovernanceModule
 open Percolator.Verify.AbstractGovUnlockLayout Percolator.Verify.AbstractGovUnlockSlotTrace
-open Percolator.Verify.TypedGovFreshLockPrefix Percolator.Verify.TypedGovFreshLockCommit
-open Percolator.Verify.TypedGovFreshLockExists
+open Percolator.Verify.AbstractGovFreshLockPrefix Percolator.Verify.AbstractGovFreshLockCommit
+open Percolator.Verify.AbstractGovFreshLockExists
 open Percolator.Verify.TypedGovCastVoteRun Percolator.Verify.TypedGovCastVoteExists
 open Percolator.Verify.TypedGovWitnessFixture
 

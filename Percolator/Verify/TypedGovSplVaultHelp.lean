@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedGovVaultStepA1
+import Percolator.Verify.AbstractGovVaultStepA1
 
 /-! # Shared SPL Token Transfer Helpers for Governance Lock/Unlock Vault Steps -/
 
@@ -10,7 +10,7 @@ open Percolator Percolator.GovernanceModule
 open Percolator.Verify.AbstractGovUnlockLayout Percolator.Verify.TypedGovEscrowCpiFrame
 open Percolator.Verify.AbstractGovOpTailA Percolator.Verify.TypedGovSplTailHelpers
 open Percolator.Verify.TypedGovSafetyDefs Percolator.Verify.TypedGovSlotFrame
-open Percolator.Verify.TypedGovVaultStepA1
+open Percolator.Verify.AbstractGovVaultStepA1
 
 private theorem ptr_add_nat_add (base : Ptr) (a b : Nat) (h : base.toNat + a + b < 2 ^ 64) :
     base + UInt64.ofNat a + UInt64.ofNat b = base + UInt64.ofNat (a + b) := by

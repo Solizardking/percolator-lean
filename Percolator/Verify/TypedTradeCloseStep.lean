@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedTradeOpenPhases
+import Percolator.Verify.AbstractTradeOpenPhases
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -17,9 +17,9 @@ open Percolator.Verify.TypedGeneralLiveness
 open Percolator.Verify.AbstractWindDownAndLiveness Percolator.Verify.AbstractLiqForwardHelpers
 open Percolator.Verify.TypedTradeWire3 Percolator.Verify.AbstractLiqMode1ExistsB
 open Percolator.Verify.TypedTradeChainHelpers Percolator.Verify.TypedTradeChainKernels
-open Percolator.Verify.TypedTradeChainPrefix Percolator.Verify.TypedTradeOpenCore
-open Percolator.Verify.TypedTradeSharedKernels Percolator.Verify.TypedTradeOpenStep
-open Percolator.Verify.TypedTradeOpenPhases
+open Percolator.Verify.TypedTradeChainPrefix Percolator.Verify.AbstractTradeOpenCore
+open Percolator.Verify.TypedTradeSharedKernels Percolator.Verify.AbstractTradeOpenStep
+open Percolator.Verify.AbstractTradeOpenPhases
 
 /-- Dex record after `tradeCore (mode = 2)` charges buyer `fee`. -/
 def closedDex (D : Dex) (fee : UInt64) : Dex :=

@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractExactCompanionSpecModel
-import Percolator.Verify.TypedGovVaultStepB2
+import Percolator.Verify.AbstractGovVaultStepB2
 import Percolator.Verify.AbstractGovUnlockCpiPost
 import Percolator.Verify.TypedGovCastVoteRun
 import LeanSVM.Verify.Hygiene
@@ -72,7 +72,7 @@ theorem unlock_prefix_exact {input : Ptr} {s mid : SvmState}
         amt.toNat ≤ (VoteEscrow.read s (AccountView.dataPtr escrow)).amount.toNat ∧
         VoteEscrow.read mid (AccountView.dataPtr escrow) =
           govUnlock (VoteEscrow.read s (AccountView.dataPtr escrow)) amt) :=
-  TypedGovVaultStepC.unlockPrefix_post_escrow hLo hHi h
+  AbstractGovVaultStepC.unlockPrefix_post_escrow hLo hHi h
 
 /-- Op 2 (`UnlockVoteCoins`), committed chain: escrow bytes and both SPL balances move by one `amt`. -/
 theorem unlock_commit_exact {cfg : GovRealmCfg} {c : Chain} {metas : List TxAccMeta}
@@ -128,7 +128,7 @@ theorem lock_prefix_exact {input : Ptr} {s mid : SvmState}
           govLock (VoteEscrow.read s (AccountView.dataPtr escrow)) (readPubkey s (AccountView.keyPtr realm))
             (readPubkey s (AccountView.keyPtr voter)) amt) := by
   obtain ⟨n, realm, ix, progId, escrow, voter, voterTok, mint, vault, tokProg, amt, dec, hArgs, hParse, hc0,
-    hc1, hc2, hc3, hc4, hc5, hPos, hEsc⟩ := TypedGovVaultStepB.lockPrefix_post_escrow hLo hHi h
+    hc1, hc2, hc3, hc4, hc5, hPos, hEsc⟩ := AbstractGovVaultStepB.lockPrefix_post_escrow hLo hHi h
   exact ⟨n, realm, ix, progId, escrow, voter, voterTok, mint, vault, tokProg, amt, dec, hArgs, hParse, hc0,
     hc1, hc2, hc3, hc4, hc5, hPos, fun hSp hRLo hRNW hVLo hVNW hDjR hDjV =>
       govLock_of_branches (hEsc hSp hRLo hRNW hVLo hVNW hDjR hDjV)⟩
@@ -151,7 +151,7 @@ theorem lock_commit_exact {cfg : GovRealmCfg} {c : Chain} {metas : List TxAccMet
         ((commitTx c metas sg sPost).acctOrEmpty k).owner = (c.acctOrEmpty k).owner ∧
         ((commitTx c metas sg sPost).acctOrEmpty k).data = (c.acctOrEmpty k).data) := by
   obtain ⟨hLen7, amt, hPos, -, -, -, -, -, -, -, -, -, -, -, -, h5, -, -, -, -, -, -, hEsc, hFr⟩ :=
-    TypedGovVaultStepB2.lock_cpi_bundle hR hB hOk
+    AbstractGovVaultStepB2.lock_cpi_bundle hR hB hOk
   exact ⟨hLen7, amt, hPos, (govLock_of_branches hEsc).2, h5, hFr⟩
 
 /-- Op 4 (`CastVote`), canonical bundle: the handler runs and leaves `govVoteEscrow` / `govVoteProposal`. -/

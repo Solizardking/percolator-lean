@@ -1,13 +1,13 @@
 import Percolator.Verify.TypedCoreNoninterference
 import Percolator.Verify.TypedTradeAndLiqSpecs
-import Percolator.Verify.TypedCoreNiRefreshClaimSupport
+import Percolator.Verify.AbstractCoreNiRefreshClaimSupport
 
-namespace Percolator.Verify.TypedCoreNiRefreshClaim
+namespace Percolator.Verify.AbstractCoreNiRefreshClaim
 open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open TypedChainComposition TypedCoreNoninterference TypedTradeWire1 TypedKernelInvPfl
 
-open TypedCoreNiRefreshClaimSupport
+open AbstractCoreNiRefreshClaimSupport
 
 private theorem req_market_pure (p q e : Ptr) : SvmPeel.PureOp (Leg.require_market p q e) :=
   ⟨PureM.requireKeyEq _ _ _⟩
@@ -98,6 +98,6 @@ theorem refreshLeg_preserves_flat_nondelegated
       obtain ⟨_, settled, hs, hf⟩ := (bind_ok_iff ..).mp h
       exact effect_trans (effect_settle pf hi slot rs active hs) (effect_free pf hi hf)
 
-end Percolator.Verify.TypedCoreNiRefreshClaim
+end Percolator.Verify.AbstractCoreNiRefreshClaim
 
-#audit_namespace "Percolator.Verify.TypedCoreNiRefreshClaim."
+#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractCoreNiRefreshClaim."

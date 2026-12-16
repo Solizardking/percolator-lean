@@ -1,11 +1,11 @@
-import Percolator.Verify.TypedCoreNiSimpleVault
-import Percolator.Verify.TypedCoreNiRefreshClaim
-import Percolator.Verify.TypedCoreNiTrade
+import Percolator.Verify.AbstractCoreNiSimpleVault
+import Percolator.Verify.AbstractCoreNiRefreshClaim
+import Percolator.Verify.AbstractCoreNiTrade
 
 namespace Percolator.Verify.TypedCoreUnconditionalExit
 open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedCoreNoninterference
 open TypedOutageExit TypedChainSums TypedSimpleWire
-open TypedCoreNiSimpleVault TypedCoreNiRefreshClaim TypedCoreNiTrade TypedFrozenAndGenesis
+open AbstractCoreNiSimpleVault AbstractCoreNiRefreshClaim AbstractCoreNiTrade TypedFrozenAndGenesis
 
 /-- Permissionless credit handlers commute with replacement of the CPI handler. -/
 private theorem credit_default_run {o : LiveOp} {c metas sg ix p hCpi post}

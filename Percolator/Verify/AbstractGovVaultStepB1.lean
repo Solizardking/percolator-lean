@@ -1,17 +1,14 @@
-import Percolator.Verify.TypedGovVaultStepB
+import Percolator.Verify.AbstractGovVaultStepB
 
 /-! # `LockVoteCoins` (Op 1) Serialized-Tx Prefix Extraction -/
 
-namespace Percolator.Verify.TypedGovVaultStepB1
+namespace Percolator.Verify.AbstractGovVaultStepB1
 
 open LeanSVM LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.FrameAuto
-open LeanSVM.Verify.SplTokenSpecs
 open Percolator Percolator.GovernanceModule
 open Percolator.Verify.AbstractGovUnlockLayout Percolator.Verify.TypedGovEscrowCpiFrame
 open Percolator.Verify.AbstractGovOpTailA Percolator.Verify.TypedGovSplTailHelpers
-open Percolator.Verify.TypedGovSafetyDefs Percolator.Verify.TypedGovSlotFrame
-open Percolator.Verify.TypedGovVaultStepA1 Percolator.Verify.TypedGovSplVaultHelp
-open Percolator.Verify.TypedGovVaultStepB
+open Percolator.Verify.AbstractGovVaultStepB
 
 theorem lockPrefix_facts {cfg : GovRealmCfg} {c : Chain} {metas : List TxAccMeta}
     {sg : List Pubkey} {ix : ByteArray} {mid : SvmState}
@@ -50,15 +47,14 @@ theorem lockPrefix_facts {cfg : GovRealmCfg} {c : Chain} {metas : List TxAccMeta
          pre.owner = (metas[2]'(by omega)).key ∧ pre.amount.toNat + amt.toNat < 2 ^ 64 ∧
          post.magic = GOV_ESCROW_MAGIC ∧ post.realm = pre.realm ∧ post.owner = pre.owner ∧
          post.unlockSlot = pre.unlockSlot ∧ post.amount = pre.amount + amt)) := by
-  have hPreOrig := hPre
   have hMidHand : mid.cpiHandler = defaultCpiHandler :=
     cpiHandlerFree_preserves_cpiHandler
-      (TypedGovernanceSpecs.gov_no_mint_authority_or_treasury ACC_MEM_LO).2.2.2.2.1 hPreOrig
+      (TypedGovernanceSpecs.gov_no_mint_authority_or_treasury ACC_MEM_LO).2.2.2.2.1 hPre
   have hLo : 145 ≤ (serializeTx c metas sg ix cfg.govProg).stackSp.toNat :=
     show 145 ≤ STACK_MEM_HI.toNat by decide
   have hHi : (serializeTx c metas sg ix cfg.govProg).stackSp.toNat ≤ STACK_MEM_HI.toNat := Nat.le_refl _
   obtain ⟨_, r', _, _, e', v', vt', m', va', tp', amt, dec, hArgs, hp', hc0', hc1', hc2', hc3', hc4', hc5',
-    hAmtPos, hEscFn⟩ := lockPrefix_post_escrow hLo hHi hPreOrig
+    hAmtPos, hEscFn⟩ := lockPrefix_post_escrow hLo hHi hPre
   obtain ⟨_, hr0, -, -⟩ := parseIxOnly_slot0 hB hp'
   subst hr0
   unfold lockPrefix checkRec checkSized checkSplMint checkSplAccount checkUserSplAccount
@@ -78,30 +74,20 @@ theorem lockPrefix_facts {cfg : GovRealmCfg} {c : Chain} {metas : List TxAccMeta
     have h5lt : 5 < metas.length := by omega
     have h6lt : 6 < metas.length := by omega
     rw [ha0] at hcursor hreq_1 hreq_2 hreq_3 hkey_1
-    have ha1 : escrow = slotOf c metas sg 1 := nextCursor_eq_slot hB h0lt hcursor
-    subst ha1
-    have ha2 : voter = slotOf c metas sg 2 := nextCursor_eq_slot hB h1lt hcursor_1
-    subst ha2
-    have ha3 : voterTok = slotOf c metas sg 3 := nextCursor_eq_slot hB h2lt hcursor_2
-    subst ha3
-    have ha4 : mint = slotOf c metas sg 4 := nextCursor_eq_slot hB h3lt hcursor_3
-    subst ha4
-    have ha5 : vault = slotOf c metas sg 5 := nextCursor_eq_slot hB h4lt hcursor_4
-    subst ha5
-    have ha6 : tokProg = slotOf c metas sg 6 := nextCursor_eq_slot hB h5lt hcursor_5
-    subst ha6
-    have he1 : e' = slotOf c metas sg 1 := nextCursor_eq_slot hB h0lt hc0'
-    subst he1
-    have hv2 : v' = slotOf c metas sg 2 := nextCursor_eq_slot hB h1lt hc1'
-    subst hv2
-    have hvt3 : vt' = slotOf c metas sg 3 := nextCursor_eq_slot hB h2lt hc2'
-    subst hvt3
-    have hm4 : m' = slotOf c metas sg 4 := nextCursor_eq_slot hB h3lt hc3'
-    subst hm4
-    have hva5 : va' = slotOf c metas sg 5 := nextCursor_eq_slot hB h4lt hc4'
-    subst hva5
-    have htp6 : tp' = slotOf c metas sg 6 := nextCursor_eq_slot hB h5lt hc5'
-    subst htp6
+    have hSt : STACK_MEM_HI.toNat ≤ ACC_MEM_LO.toNat := by decide
+    have hSp0 : (serializeTx c metas sg ix cfg.govProg).stackSp = STACK_MEM_HI := rfl
+    obtain rfl : escrow = slotOf c metas sg 1 := nextCursor_eq_slot hB h0lt hcursor
+    obtain rfl : voter = slotOf c metas sg 2 := nextCursor_eq_slot hB h1lt hcursor_1
+    obtain rfl : voterTok = slotOf c metas sg 3 := nextCursor_eq_slot hB h2lt hcursor_2
+    obtain rfl : mint = slotOf c metas sg 4 := nextCursor_eq_slot hB h3lt hcursor_3
+    obtain rfl : vault = slotOf c metas sg 5 := nextCursor_eq_slot hB h4lt hcursor_4
+    obtain rfl : tokProg = slotOf c metas sg 6 := nextCursor_eq_slot hB h5lt hcursor_5
+    obtain rfl : e' = slotOf c metas sg 1 := nextCursor_eq_slot hB h0lt hc0'
+    obtain rfl : v' = slotOf c metas sg 2 := nextCursor_eq_slot hB h1lt hc1'
+    obtain rfl : vt' = slotOf c metas sg 3 := nextCursor_eq_slot hB h2lt hc2'
+    obtain rfl : m' = slotOf c metas sg 4 := nextCursor_eq_slot hB h3lt hc3'
+    obtain rfl : va' = slotOf c metas sg 5 := nextCursor_eq_slot hB h4lt hc4'
+    obtain rfl : tp' = slotOf c metas sg 6 := nextCursor_eq_slot hB h5lt hc5'
     have hnd0 := nonDup_of_mem_marker hB h0lt hreq_1
     have hnd1 := nonDup_of_mem_marker hB h1lt hreq_5
     have hnd2 := nonDup_of_mem_marker hB h2lt hreq_9
@@ -113,12 +99,9 @@ theorem lockPrefix_facts {cfg : GovRealmCfg} {c : Chain} {metas : List TxAccMeta
     have hInfo0 := serializeTx_slot_info c metas sg ix cfg.govProg hB h0lt hnd0
     have hInfo1 := serializeTx_slot_info c metas sg ix cfg.govProg hB h1lt hnd1
     have hInfo2 := serializeTx_slot_info c metas sg ix cfg.govProg hB h2lt hnd2
-    have hInfo4 := serializeTx_slot_info c metas sg ix cfg.govProg hB h4lt hnd4
     have hInfo6 := serializeTx_slot_info c metas sg ix cfg.govProg hB h6lt hnd6
-    have hHi1 : (slotOf c metas sg 1).toNat + 88 + VoteEscrow.size.toNat +
-        ABI.maxPermittedDataIncrease.toNat < 2 ^ 64 := hSz1 ▸ hInfo1.2.1
+    obtain ⟨hLo1, hHi1, hPD1, hSp1⟩ := slot_data_bounds hB h1lt hnd1 hSz1
     have hnd5 : ((txAccSpecs c metas sg)[5]'((txAccSpecs_length c metas sg).symm ▸ h5lt)).isDup = false := by
-      have hSt : STACK_MEM_HI.toNat ≤ ACC_MEM_LO.toNat := by decide
       have hv := serializeTx_valid_input_of_bounds c metas sg ix cfg.govProg hB
       have h5le : 5 ≤ (txAccSpecs c metas sg).length := by
         rw [txAccSpecs_length]
@@ -126,7 +109,6 @@ theorem lockPrefix_facts {cfg : GovRealmCfg} {c : Chain} {metas : List TxAccMeta
       have hLo5 : ACC_MEM_LO.toNat ≤ (slotOf c metas sg 5).toNat := by
         rw [hv.accPtr_toNat h5le]
         omega
-      have hSp0 : (serializeTx c metas sg ix cfg.govProg).stackSp = STACK_MEM_HI := rfl
       have hEq := hF₁.mem (slotOf c metas sg 5) fun hBad => hBad.elim (by
         rw [hSp0]
         omega) False.elim
@@ -134,40 +116,26 @@ theorem lockPrefix_facts {cfg : GovRealmCfg} {c : Chain} {metas : List TxAccMeta
       | exact nonDup_of_mem_marker hB h5lt (hEq.symm.trans hreq_23)
       | exact nonDup_of_mem_marker hB h5lt (hEq.symm.trans hreq_22)
     have hInfo5 := serializeTx_slot_info c metas sg ix cfg.govProg hB h5lt hnd5
-    have hSpLoMid : 376 ≤ mid.stackSp.toNat := by
-      have := hstack.1
-      have hSp0 : (serializeTx c metas sg ix cfg.govProg).stackSp.toNat = STACK_MEM_HI.toNat := rfl
+    have hSpMid : 376 ≤ mid.stackSp.toNat ∧ mid.stackSp.toNat ≤ STACK_MEM_HI.toNat := by
       have hBig : 600 ≤ STACK_MEM_HI.toNat := by decide
+      have h1 := hstack.1
+      have h2 := hstack.2
+      rw [hSp0] at h1 h2
       omega
-    have hSpHiMid : mid.stackSp.toNat ≤ STACK_MEM_HI.toNat := by
-      have := hstack.2
-      omega
-    have hSt : STACK_MEM_HI.toNat ≤ ACC_MEM_LO.toNat := by decide
+    obtain ⟨hLo0, hHi0, -, hSpR⟩ := slot_data_bounds hB h0lt hnd0 hSz0
     have hRlmV : (metas[0]'h0lt).key = cfg.realmKey → (metas[5]'h5lt).key = cfg.vaultKey := fun h0R => by
-      have hLo0 : ACC_MEM_LO.toNat ≤ (slotOf c metas sg 0).toNat := hInfo0.1
-      have hHi0 : (slotOf c metas sg 0).toNat + 88 + GovRealm.size.toNat +
-          ABI.maxPermittedDataIncrease.toNat < 2 ^ 64 := hSz0 ▸ hInfo0.2.1
-      have hPD0 := dataPtr_toNat_of_lt (a := slotOf c metas sg 0) (by omega)
-      have hSp0 : SpanValid (AccountView.dataPtr (slotOf c metas sg 0)) GovRealm.size := ⟨by omega, by omega⟩
       let rCodec : TypedStructCodec GovRealm := svm_codec GovRealm
       have hPreR : GovRealm.read (serializeTx c metas sg ix cfg.govProg)
           (AccountView.dataPtr (slotOf c metas sg 0)) =
           GovRealm.readBytes (c.acctOrEmpty (metas[0]'h0lt).key).data :=
-        (rCodec.readBytes_eq (ba := (c.acctOrEmpty (metas[0]'h0lt).key).data) hSp0 fun k hk =>
-          (hInfo0.2.2.2.2.2.2.2.2.2 k (by
-            have : rCodec.size.toNat = 88 := rfl
-            have : GovRealm.size.toNat = 88 := rfl
-            omega)).symm).symm
+        (rCodec.readBytes_eq (ba := (c.acctOrEmpty (metas[0]'h0lt).key).data) hSpR fun k hk =>
+          (hInfo0.2.2.2.2.2.2.2.2.2 k (Nat.lt_of_lt_of_eq hk hSz0.symm)).symm).symm
       have hVeq : (GovRealm.read (serializeTx c metas sg ix cfg.govProg)
           (AccountView.dataPtr (slotOf c metas sg 0))).escrowVault = (metas[5]'h5lt).key :=
         hkey_1.trans hInfo5.2.2.2.1
       rw [hPreR, h0R, hR.realmVault] at hVeq
       exact hVeq.symm
     have hEscPost := by
-      have hLo0 : ACC_MEM_LO.toNat ≤ (slotOf c metas sg 0).toNat := hInfo0.1
-      have hHi0 : (slotOf c metas sg 0).toNat + 88 + GovRealm.size.toNat +
-          ABI.maxPermittedDataIncrease.toNat < 2 ^ 64 := hSz0 ▸ hInfo0.2.1
-      have hLo1 : ACC_MEM_LO.toNat ≤ (slotOf c metas sg 1).toNat := hInfo1.1
       have hLo2 : ACC_MEM_LO.toNat ≤ (slotOf c metas sg 2).toNat := hInfo2.1
       have hHi2 : (slotOf c metas sg 2).toNat + 88 + (c.acctOrEmpty (metas[2]'h2lt).key).data.size +
           ABI.maxPermittedDataIncrease.toNat < 2 ^ 64 := hInfo2.2.1
@@ -177,17 +145,12 @@ theorem lockPrefix_facts {cfg : GovRealmCfg} {c : Chain} {metas : List TxAccMeta
         rw [AccountView.keyPtr, u64_add_toNat_noWrap (by omega), h8]
       have hK2 : (AccountView.keyPtr (slotOf c metas sg 2)).toNat = (slotOf c metas sg 2).toNat + 8 := by
         rw [AccountView.keyPtr, u64_add_toNat_noWrap (by omega), h8]
-      have hPD1 := dataPtr_toNat_of_lt (a := slotOf c metas sg 1) (by omega)
-      have hSp1 : SpanValid (AccountView.dataPtr (slotOf c metas sg 1)) VoteEscrow.size := ⟨by omega, by omega⟩
       let eCodec : TypedStructCodec VoteEscrow := svm_codec VoteEscrow
       have hPreE : VoteEscrow.read (serializeTx c metas sg ix cfg.govProg)
           (AccountView.dataPtr (slotOf c metas sg 1)) =
           VoteEscrow.readBytes (c.acctOrEmpty (metas[1]'h1lt).key).data :=
         (eCodec.readBytes_eq (ba := (c.acctOrEmpty (metas[1]'h1lt).key).data) hSp1 fun k hk =>
-          (hInfo1.2.2.2.2.2.2.2.2.2 k (by
-            have : eCodec.size.toNat = 88 := rfl
-            have : VoteEscrow.size.toNat = 88 := rfl
-            omega)).symm).symm
+          (hInfo1.2.2.2.2.2.2.2.2.2 k (Nat.lt_of_lt_of_eq hk hSz1.symm)).symm).symm
       have hD01 := serializeTx_nonDup_disj_slots c metas sg ix cfg.govProg hB h0lt h1lt (by decide) hnd0 hnd1
       have hD12 := serializeTx_nonDup_disj_slots c metas sg ix cfg.govProg hB h1lt h2lt (by decide) hnd1 hnd2
       have h32 : (32 : UInt64).toNat = 32 := rfl
@@ -195,36 +158,25 @@ theorem lockPrefix_facts {cfg : GovRealmCfg} {c : Chain} {metas : List TxAccMeta
           (AccountView.keyPtr (accPtr ACC_MEM_LO (txAccSpecs c metas sg) 0)) 32 := by
         unfold spansDisjoint
         rw [hPD1, hK0, h32]
-        rcases hD01 with hd | hd
-        · right
-          unfold slotOf at *
-          omega
-        · left
-          unfold slotOf at *
-          omega
+        unfold slotOf at *
+        omega
       have hDj2 : spansDisjoint (AccountView.dataPtr (slotOf c metas sg 1)) VoteEscrow.size
           (AccountView.keyPtr (slotOf c metas sg 2)) 32 := by
         unfold spansDisjoint
         rw [hPD1, hK2, h32]
-        rcases hD12 with hd | hd
-        · left
-          unfold slotOf at *
-          omega
-        · right
-          unfold slotOf at *
-          omega
+        unfold slotOf at *
+        omega
       have hRes := hEscFn hSp1 (by omega) (by omega) (by omega) (by omega) hDj0 hDj2
       rw [hPreE, hInfo0.2.2.2.1, hInfo2.2.2.2.1] at hRes
       exact hRes
     refine ⟨hLen7, amt, dec, hnd0, hnd1, hnd2, hnd3, hnd4, hnd5, hnd6, hArgs, hAmtPos,
-      hMidHand, hSpLoMid, hSpHiMid,
+      hMidHand, hSpMid.1, hSpMid.2,
       hInfo0.2.2.2.2.1.symm.trans (hreq_2.trans hPid),
       hInfo1.2.2.2.2.1.symm.trans (hreq_7.trans hPid), hSz1,
       hInfo1.2.2.2.2.2.2.2.2.1.mp hreq_6,
       slot_size_of_read hB h4lt hnd4 hreq_15,
       hInfo2.2.2.2.2.2.2.2.1.mp hreq_12,
       hInfo6.2.2.2.1.symm.trans htokProg, hRlmV, fun x hx hNot => ?_, hEscPost⟩
-    have hSp0 : (serializeTx c metas sg ix cfg.govProg).stackSp = STACK_MEM_HI := rfl
     refine hframe.mem x fun hBad => hBad.elim (by
       rw [hSp0]
       omega) fun hW => hNot ?_
@@ -233,8 +185,8 @@ theorem lockPrefix_facts {cfg : GovRealmCfg} {c : Chain} {metas : List TxAccMeta
       rcases hW with (((w | w) | w) | w) | w
       all_goals exact field_wspan_in_data hHi1 (by decide) w
 
-end Percolator.Verify.TypedGovVaultStepB1
+end Percolator.Verify.AbstractGovVaultStepB1
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedGovVaultStepB1."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractGovVaultStepB1."

@@ -1,16 +1,11 @@
 import Percolator.Verify.TypedGovAllocAllFrame
 
 /-!
-# Governance Vault, Realm, and Escrow-Ledger Preservation for Ops `0, 3, 4, 5, 10`
-
-Proves that every CPI-free governance opcode in `{0, 3, 4, 5, 10}` (`InitGovRealm`,
-`CreateProposal`, `CastVote`, `FinalizeProposal`, `VetoProposal`) preserves:
-1. `GovRealmLive cfg (commitTx c metas sg sPost)`
-2. `splTokenAmount (commitTx c metas sg sPost) cfg.vaultKey = splTokenAmount c cfg.vaultKey`
-3. `∀ k, liveEscrowAmt cfg (commitTx c metas sg sPost) k = liveEscrowAmt cfg c k`
+# Governance Vault, Realm, and Escrow-Ledger Preservation for Op `0` (`InitGovRealm`)
+plus the shared `GovRealmLive` / `liveEscrowAmt` frame lemmas used by Ops `3, 4, 5, 10`.
 -/
 
-namespace Percolator.Verify.TypedGovVaultStepA1
+namespace Percolator.Verify.AbstractGovVaultStepA1
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.FrameAuto
 open Percolator Percolator.GovernanceModule
@@ -31,8 +26,8 @@ theorem govRealmLive_of_accts {cfg : GovRealmCfg} {c c' : Chain} (hR : GovRealmL
     (hVEx : (c'.accts cfg.vaultKey).isSome = true)
     (hVOwn : (c'.acctOrEmpty cfg.vaultKey).owner = (c.acctOrEmpty cfg.vaultKey).owner)
     (hVData : (c'.acctOrEmpty cfg.vaultKey).data = (c.acctOrEmpty cfg.vaultKey).data) :
-    GovRealmLive cfg c' := by
-  exact ⟨hREx, hROwn, hRSz, hRFld.1, hRFld.2.1, hRFld.2.2.1, hRFld.2.2.2.1, hRFld.2.2.2.2,
+    GovRealmLive cfg c' :=
+  ⟨hREx, hROwn, hRSz, hRFld.1, hRFld.2.1, hRFld.2.2.1, hRFld.2.2.2.1, hRFld.2.2.2.2,
     hMEx, hMOwn.trans hR.mintOwner, hMData ▸ hR.mintSize, hMData ▸ hR.mintInit,
     hMData ▸ hR.mintDecimals, hMData ▸ hR.mintNoFreeze,
     hVEx, hVOwn.trans hR.vaultOwner, hVData ▸ hR.vaultSize, hVData ▸ hR.vaultInit,
@@ -81,19 +76,11 @@ theorem slot_magic_from_data {c : Chain} {metas : List TxAccMeta} {sg : List Pub
     (hSz : 4 ≤ (c.acctOrEmpty (metas[j]'hj).key).data.size) :
     (serializeTx c metas sg ix pid).readU32 (AccountView.dataPtr (slotOf c metas sg j)) =
       byteArrayReadU32 (c.acctOrEmpty (metas[j]'hj).key).data 0 := by
-  have hInfo := serializeTx_slot_info c metas sg ix pid hB hj hndj
-  have h0 : (serializeTx c metas sg ix pid).mem (AccountView.dataPtr (slotOf c metas sg j)) =
-      byteArrayRead (c.acctOrEmpty (metas[j]'hj).key).data 0 := by
-    simpa [u64_add_0] using hInfo.2.2.2.2.2.2.2.2.2 0 (by omega)
-  have h1 : (serializeTx c metas sg ix pid).mem (AccountView.dataPtr (slotOf c metas sg j) + 1) =
-      byteArrayRead (c.acctOrEmpty (metas[j]'hj).key).data 1 := hInfo.2.2.2.2.2.2.2.2.2 1 (by omega)
-  have h2 : (serializeTx c metas sg ix pid).mem (AccountView.dataPtr (slotOf c metas sg j) + 2) =
-      byteArrayRead (c.acctOrEmpty (metas[j]'hj).key).data 2 := hInfo.2.2.2.2.2.2.2.2.2 2 (by omega)
-  have h3 : (serializeTx c metas sg ix pid).mem (AccountView.dataPtr (slotOf c metas sg j) + 3) =
-      byteArrayRead (c.acctOrEmpty (metas[j]'hj).key).data 3 := hInfo.2.2.2.2.2.2.2.2.2 3 (by omega)
+  have hI := (serializeTx_slot_info c metas sg ix pid hB hj hndj).2.2.2.2.2.2.2.2.2
   unfold SvmState.readU32 byteArrayReadU32
   dsimp only
-  rw [h0, h1, h2, h3]
+  rw [← hI 0 (by omega), ← hI 1 (by omega), ← hI 2 (by omega), ← hI 3 (by omega)]
+  simp
 
 theorem read_slot_owner_len_of_data_frame {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey}
     {ix : ByteArray} {pid : Pubkey} {sPost : SvmState} (hB : AgaveTxBounds c metas sg ix)
@@ -108,13 +95,9 @@ theorem read_slot_owner_len_of_data_frame {c : Chain} {metas : List TxAccMeta} {
   have hLo : ACC_MEM_LO.toNat ≤ (slotOf c metas sg j).toNat := hInfo.1
   have hSt : STACK_MEM_HI.toNat ≤ ACC_MEM_LO.toNat := by decide
   have hSp : (serializeTx c metas sg ix pid).stackSp = STACK_MEM_HI := rfl
-  have hAg : ∀ x, (slotOf c metas sg j).toNat ≤ x.toNat → x.toNat < (slotOf c metas sg j).toNat + 88 →
-      sPost.mem x = (serializeTx c metas sg ix pid).mem x := fun x h1 h2 =>
-    hFr.mem x fun hBad => hBad.elim (by
-      rw [hSp]
-      omega) (hHdr x h1 h2)
-  have hF := header_fields_from_agree hB hj hndj hAg
-  exact ⟨hF.2.1, hF.2.2⟩
+  exact (header_fields_from_agree hB hj hndj fun x h1 h2 => hFr.mem x fun hBad => hBad.elim (by
+    rw [hSp]
+    omega) (hHdr x h1 h2)).2
 
 private theorem initGovRealm_post_magic {input : Ptr} {s s' : SvmState}
     (hLo : 145 ≤ s.stackSp.toNat) (hHi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
@@ -152,8 +135,7 @@ theorem op0_initRealm_vault_step {cfg : GovRealmCfg} {c : Chain} {metas : List T
   have hnd0 := nonDup_of_mem_marker hB h0lt hreq_1
   have hSz0 := slot_size_of_read hB h0lt hnd0 hreq_3
   have hInfo0 := serializeTx_slot_info c metas sg ix cfg.govProg hB h0lt hnd0
-  have hHi0 : (slotOf c metas sg 0).toNat + 88 + GovRealm.size.toNat +
-      ABI.maxPermittedDataIncrease.toNat < 2 ^ 64 := hSz0 ▸ hInfo0.2.1
+  obtain ⟨-, hHi0, -, hSp0⟩ := slot_data_bounds hB h0lt hnd0 hSz0
   have hBodyNe0 : ∀ j (hj : j < metas.length),
       ((txAccSpecs c metas sg)[j]'((txAccSpecs_length c metas sg).symm ▸ hj)).isDup = false →
       0 ≠ j → ∀ x, SlotBody (slotOf c metas sg j) (c.acctOrEmpty (metas[j]'hj).key).data.size x →
@@ -168,23 +150,16 @@ theorem op0_initRealm_vault_step {cfg : GovRealmCfg} {c : Chain} {metas : List T
       hkj ▸ hBodyNe0 j hj hndj (fun h0j => hne (h0j ▸ hkj))
   have hOwn0 : (c.acctOrEmpty (metas[0]'h0lt).key).owner = cfg.govProg :=
     hInfo0.2.2.2.2.1.symm.trans (hreq_2.trans hPid)
-  have h0NeR : (metas[0]'h0lt).key ≠ cfg.realmKey := by
-    intro hEq
-    have hM := slot_magic_from_data (pid := cfg.govProg) hB h0lt hnd0 (by
+  have hZero : byteArrayReadU32 (c.acctOrEmpty (metas[0]'h0lt).key).data 0 = 0 :=
+    (slot_magic_from_data (pid := cfg.govProg) hB h0lt hnd0 (by
       rw [hSz0]
-      decide)
-    have hZero : byteArrayReadU32 (c.acctOrEmpty (metas[0]'h0lt).key).data 0 = 0 :=
-      hM.symm.trans (by simpa [u64_add_0] using hreq_4)
+      decide)).symm.trans (by simpa [u64_add_0] using hreq_4)
+  have hR' := hSameOf cfg.realmKey fun hEq => by
     have hRMag : byteArrayReadU32 (c.acctOrEmpty cfg.realmKey).data 0 = GOV_REALM_MAGIC := hR.realmMagic
-    rw [hEq, hRMag] at hZero
-    cases hZero
-  have h0NeM : (metas[0]'h0lt).key ≠ cfg.mintKey := fun hEq =>
-    hWf.govNeSpl (hOwn0.symm.trans (hEq ▸ hR.mintOwner))
-  have h0NeV : (metas[0]'h0lt).key ≠ cfg.vaultKey := fun hEq =>
-    hWf.govNeSpl (hOwn0.symm.trans (hEq ▸ hR.vaultOwner))
-  have hR' := hSameOf cfg.realmKey h0NeR
-  have hM' := hSameOf cfg.mintKey h0NeM
-  have hV' := hSameOf cfg.vaultKey h0NeV
+    rw [← hEq, hZero] at hRMag
+    cases hRMag
+  have hM' := hSameOf cfg.mintKey fun hEq => hWf.govNeSpl (hOwn0.symm.trans (hEq ▸ hR.mintOwner))
+  have hV' := hSameOf cfg.vaultKey fun hEq => hWf.govNeSpl (hOwn0.symm.trans (hEq ▸ hR.vaultOwner))
   refine ⟨govRealmLive_of_same_accts hR (commitTx_isSome_of_isSome _ _ _ _ _ hR.realmExists) hR'.1 hR'.2
       (commitTx_isSome_of_isSome _ _ _ _ _ hR.mintExists) hM'.1 hM'.2
       (commitTx_isSome_of_isSome _ _ _ _ _ hR.vaultExists) hV'.1 hV'.2,
@@ -193,15 +168,9 @@ theorem op0_initRealm_vault_step {cfg : GovRealmCfg} {c : Chain} {metas : List T
       rw [hV'.2], fun k => ?_⟩
   by_cases hk : (metas[0]'h0lt).key = k
   · subst hk
-    have hPre0 : liveEscrowAmt cfg c (metas[0]'h0lt).key = 0 := by
-      refine liveEscrowAmt_zero_of_magic_ne fun hMag => ?_
-      have hM := slot_magic_from_data (pid := cfg.govProg) hB h0lt hnd0 (by
-        rw [hSz0]
-        decide)
-      have hZero : byteArrayReadU32 (c.acctOrEmpty (metas[0]'h0lt).key).data 0 = 0 :=
-        hM.symm.trans (by simpa [u64_add_0] using hreq_4)
-      have hBad : GOV_ESCROW_MAGIC = 0 := hMag.symm.trans hZero
-      cases hBad
+    have hPre0 : liveEscrowAmt cfg c (metas[0]'h0lt).key = 0 :=
+      liveEscrowAmt_zero_of_magic_ne fun hMag => by
+        cases (hMag.symm.trans hZero : GOV_ESCROW_MAGIC = 0)
     rw [hPre0]
     rcases commitTx_accts_cases c metas sg sPost (metas[0]'h0lt).key with hEq | ⟨j, hj, hkj, -, hndj, hSlot⟩
     · simp only [liveEscrowAmt, Chain.acctOrEmpty, hEq]
@@ -213,28 +182,19 @@ theorem op0_initRealm_vault_step {cfg : GovRealmCfg} {c : Chain} {metas : List T
           rcases hx with (((((w | w) | w) | w) | w) | w) | w
           all_goals exact field_wspan_in_data hHi0 (by decide) w
         exact (header_fields_from_agree hB h0lt hnd0 hHdr).2.2.trans (congrArg UInt64.ofNat hSz0)
-      have hLo0 : ACC_MEM_LO.toNat ≤ (slotOf c metas sg 0).toNat := hInfo0.1
-      have hSt : STACK_MEM_HI.toNat ≤ ACC_MEM_LO.toNat := by decide
-      have hPD0 := dataPtr_toNat_of_lt (a := slotOf c metas sg 0) (by omega)
-      have hSp0 : SpanValid (AccountView.dataPtr (slotOf c metas sg 0)) GovRealm.size := ⟨by omega, by omega⟩
       obtain ⟨_, r', _, _, hp', hMagFn⟩ := initGovRealm_post_magic hLo hHi hOkOrig
-      have ⟨_, hr0, _, _⟩ := parseIxOnly_slot0 hB hp'
-      subst hr0
-      have hPostMag : (GovRealm.read sPost (AccountView.dataPtr (slotOf c metas sg 0))).magic =
-          GOV_REALM_MAGIC := hMagFn hSp0
+      obtain ⟨_, rfl, -, -⟩ := parseIxOnly_slot0 hB hp'
+      have hPostMag := hMagFn hSp0
       refine liveEscrowAmt_zero_of_magic_ne fun hBad => ?_
       have hRd := escrowTail_read_from_slot (pid := cfg.govProg) (k := (metas[0]'h0lt).key) hB h0lt hnd0
         (((txAccSpecs c metas sg)[0]'((txAccSpecs_length c metas sg).symm ▸ h0lt)).isExecutable != 0) hLen0
       unfold Chain.acctOrEmpty at hBad
       rw [hSlot, hRd] at hBad
-      have hEqMag : (VoteEscrow.read sPost (AccountView.dataPtr (slotOf c metas sg 0))).magic =
-          (GovRealm.read sPost (AccountView.dataPtr (slotOf c metas sg 0))).magic := rfl
-      rw [hEqMag, hPostMag] at hBad
-      cases hBad
+      cases (hBad.symm.trans hPostMag : GOV_ESCROW_MAGIC = GOV_REALM_MAGIC)
   · exact liveEscrowAmt_eq_of_owner_data (hSameOf k hk).1 (hSameOf k hk).2
 
-end Percolator.Verify.TypedGovVaultStepA1
+end Percolator.Verify.AbstractGovVaultStepA1
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedGovVaultStepA1."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractGovVaultStepA1."

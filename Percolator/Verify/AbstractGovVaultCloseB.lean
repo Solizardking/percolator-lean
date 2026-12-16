@@ -9,7 +9,7 @@ open Percolator Percolator.GovernanceModule
 open Percolator.Verify.AbstractGovUnlockLayout Percolator.Verify.TypedGovEscrowCpiFrame
 open Percolator.Verify.AbstractGovOpTailA Percolator.Verify.TypedGovDrainFrame
 open Percolator.Verify.TypedGovSplTailHelpers Percolator.Verify.TypedGovSafetyDefs
-open Percolator.Verify.TypedGovSlotFrame Percolator.Verify.TypedGovVaultStepA1
+open Percolator.Verify.TypedGovSlotFrame Percolator.Verify.AbstractGovVaultStepA1
 open Percolator.Verify.AbstractGovVaultOpsA Percolator.Verify.AbstractGovVaultClose
 
 theorem op8_closeVoteRec_vault_step {cfg : GovRealmCfg} {c : Chain} {metas : List TxAccMeta}

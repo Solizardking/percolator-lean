@@ -31,10 +31,10 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.TxBuilderAut
 open Percolator Percolator.GovernanceModule
 open Percolator.Verify.TypedGovernanceSpecs
 open Percolator.Verify.AbstractGovUnlockLayout Percolator.Verify.AbstractGovUnlockExists
-open Percolator.Verify.TypedGovSafetyDefs Percolator.Verify.TypedGovVaultStepA1
+open Percolator.Verify.TypedGovSafetyDefs Percolator.Verify.AbstractGovVaultStepA1
 open Percolator.Verify.AbstractGovToIncDefs Percolator.Verify.AbstractGovSafetyTrace
 open Percolator.Verify.AbstractGovPropAuthTrace Percolator.Verify.AbstractGovUnlockCpiPost
-open Percolator.Verify.TypedGovFreshLockPrefix Percolator.Verify.TypedGovFreshLockExists
+open Percolator.Verify.AbstractGovFreshLockPrefix Percolator.Verify.AbstractGovFreshLockExists
 open Percolator.Verify.TypedGovCastVoteRun Percolator.Verify.TypedGovCastVoteExists
 open Percolator.Verify.TypedGovFinPropExists Percolator.Verify.TypedGovWitnessFixture
 open Percolator.Verify.TypedGovWitnessSteps

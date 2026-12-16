@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedGovVaultStepA1
+import Percolator.Verify.AbstractGovVaultStepA1
 
 /-!
 # Governance Vault, Realm, and Escrow-Ledger Preservation for Ops `3, 5, 10`
@@ -14,7 +14,7 @@ open Percolator Percolator.GovernanceModule
 open Percolator.Verify.AbstractGovUnlockLayout Percolator.Verify.TypedGovEscrowCpiFrame
 open Percolator.Verify.AbstractGovOpTailA Percolator.Verify.TypedGovSplTailHelpers
 open Percolator.Verify.TypedGovSafetyDefs Percolator.Verify.TypedGovSlotFrame
-open Percolator.Verify.TypedGovVaultStepA1
+open Percolator.Verify.AbstractGovVaultStepA1
 
 theorem vault_pres_two_non_escrow {cfg : GovRealmCfg} {c : Chain} {metas : List TxAccMeta}
     {sg : List Pubkey} {sPost : SvmState} (hR : GovRealmLive cfg c)

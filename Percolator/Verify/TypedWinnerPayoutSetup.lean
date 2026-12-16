@@ -1,6 +1,6 @@
 import Percolator.Verify.TypedDepositChain
 import Percolator.Verify.TypedOracleChain
-import Percolator.Verify.TypedTradeOpenChain
+import Percolator.Verify.AbstractTradeOpenChain
 import Percolator.Verify.TypedTradeCloseChain
 import Percolator.Verify.TypedLiveWinnerSeq
 import LeanSVM.Verify.Hygiene
@@ -20,7 +20,7 @@ open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.TypedGeneralLiveness Percolator.Verify.AbstractWindDownAndLiveness
 open Percolator.Verify.AbstractWindDownTrace Percolator.Verify.TypedOutageExit
 open Percolator.Verify.TypedDepositStep Percolator.Verify.TypedTradeChainHelpers
-open Percolator.Verify.TypedTradeOpenCore Percolator.Verify.TypedTradeCloseStep
+open Percolator.Verify.AbstractTradeOpenCore Percolator.Verify.TypedTradeCloseStep
 open Percolator.Verify.TypedLiveWinnerRealize
 
 /-- Preserves `ChainDataBounded` across a single-account update keeping data size fixed. -/

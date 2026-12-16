@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractGovToIncDefs
-import Percolator.Verify.TypedGovVaultStepB3
+import Percolator.Verify.AbstractGovVaultStepB3
 import Percolator.Verify.AbstractGovUnlockStep
 import Percolator.Verify.AbstractGovVaultOp3
 import Percolator.Verify.AbstractGovVaultOp4
@@ -27,7 +27,7 @@ open Percolator Percolator.GovernanceModule
 open Percolator.Verify.TypedGovernanceSpecs
 open Percolator.Verify.AbstractGovUnlockLayout Percolator.Verify.TypedGovSafetyDefs
 open Percolator.Verify.TypedGovDispatchStep
-open Percolator.Verify.TypedGovVaultStepA1 Percolator.Verify.TypedGovVaultStepB3
+open Percolator.Verify.AbstractGovVaultStepA1 Percolator.Verify.AbstractGovVaultStepB3
 open Percolator.Verify.AbstractGovToIncDefs
 open Percolator.Verify.AbstractGovUnlockStep Percolator.Verify.AbstractGovVaultOpsA
 open Percolator.Verify.AbstractGovVaultOp3 Percolator.Verify.AbstractGovVaultOp4

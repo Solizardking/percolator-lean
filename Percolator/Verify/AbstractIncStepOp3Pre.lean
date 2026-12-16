@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedGovVaultStepC
+import Percolator.Verify.AbstractGovVaultStepC
 import Percolator.Verify.TypedIncMintCpi
 import Percolator.Verify.AbstractIncStepBase
 

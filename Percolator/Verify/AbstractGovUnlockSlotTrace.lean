@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedGovDispatchStep
-import Percolator.Verify.TypedGovVaultStepB3
+import Percolator.Verify.AbstractGovVaultStepB3
 
 /-!
 # Reachable `escrow.unlockSlot` Upper-Bound Invariant Over Compiled History
@@ -26,7 +26,7 @@ namespace Percolator.Verify.AbstractGovUnlockSlotTrace
 open LeanSVM LeanSVM.Verify
 open Percolator Percolator.GovernanceModule
 open Percolator.Verify.AbstractGovUnlockLayout Percolator.Verify.TypedGovDispatchStep
-open Percolator.Verify.TypedGovVaultStepB3
+open Percolator.Verify.AbstractGovVaultStepB3
 
 /-- Maximum of a list of natural numbers (`0` for the empty list). -/
 def listMaxNat : List Nat → Nat

@@ -18,7 +18,7 @@ open Percolator.Verify.AbstractGovUnlockLayout Percolator.Verify.TypedGovSafetyD
 open Percolator.Verify.TypedGovEscrowCpiFrame Percolator.Verify.AbstractGovOpTailA
 open Percolator.Verify.TypedGovSplTailHelpers Percolator.Verify.TypedGovSlotFrame
 open Percolator.Verify.TypedGovAllocAllFrame
-open Percolator.Verify.TypedGovVaultStepA1 Percolator.Verify.TypedGovVaultStepB2
+open Percolator.Verify.AbstractGovVaultStepA1 Percolator.Verify.AbstractGovVaultStepB2
 open Percolator.Verify.AbstractGovToIncDefs Percolator.Verify.AbstractGovUnlockCpiPost
 
 /-- Inductive proposal-authorization invariant over all live non-veto proposals of `cfg`. -/

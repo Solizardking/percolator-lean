@@ -18,9 +18,9 @@ open Percolator.Verify.TypedGeneralLiveness
 open Percolator.Verify.AbstractWindDownAndLiveness Percolator.Verify.AbstractLiqForwardHelpers
 open Percolator.Verify.TypedTradeWire3 Percolator.Verify.AbstractLiqMode1ExistsB
 open Percolator.Verify.TypedTradeChainHelpers Percolator.Verify.TypedTradeChainKernels
-open Percolator.Verify.TypedTradeChainPrefix Percolator.Verify.TypedTradeOpenCore
-open Percolator.Verify.TypedTradeSharedKernels Percolator.Verify.TypedTradeOpenStep
-open Percolator.Verify.TypedTradeOpenPhases Percolator.Verify.TypedTradeCloseStep
+open Percolator.Verify.TypedTradeChainPrefix Percolator.Verify.AbstractTradeOpenCore
+open Percolator.Verify.TypedTradeSharedKernels Percolator.Verify.AbstractTradeOpenStep
+open Percolator.Verify.AbstractTradeOpenPhases Percolator.Verify.TypedTradeCloseStep
 open Percolator.Verify.TypedTradeClosePhases Percolator.Verify.TypedTradeCloseCredit
 
 /-- Complete constructive execution of `Core.Kernels.tradeCore` (`mode = 2`) from `sArgs`

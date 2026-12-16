@@ -6,7 +6,7 @@ import Percolator.Verify.TypedGovPdaExec
 Provides `checkSized_bundle`, `dirty_inSlot`, `keyPtr_bounds`, `dataPtr_spanValid`,
 `commitTx_struct_readback`, `commitTx_clean_of_dataWrites`, `MemStackOr` write-span
 constructors, and `checkedAdd64_ok`. Shared by `TypedGovCastVoteExists`,
-`TypedGovFinPropExists`, `TypedGovFreshLockExists`, and `TypedIncPoolExec`.
+`TypedGovFinPropExists`, `AbstractGovFreshLockExists`, and `TypedIncPoolExec`.
 -/
 
 namespace Percolator.Verify.TypedGovExecHelp

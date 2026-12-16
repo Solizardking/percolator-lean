@@ -11,8 +11,9 @@ namespace Percolator.Verify.AbstractWinnerPayoutGeneralStageA
 open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs LeanSVM.Input LeanSVM.Verify.ChainLiveness
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs Percolator.Verify.TypedGeneralLiveness
 open Percolator.Verify.TypedOutageExit Percolator.Verify.TypedDepositStep Percolator.Verify.TypedDepositChain
-open Percolator.Verify.TypedOracleChain Percolator.Verify.TypedTradeChainHelpers Percolator.Verify.TypedTradeOpenCore
-open Percolator.Verify.TypedTradeOpenChain Percolator.Verify.TypedTradeCloseStep Percolator.Verify.TypedTradeCloseChain
+open Percolator.Verify.TypedOracleChain Percolator.Verify.TypedTradeChainHelpers Percolator.Verify.AbstractTradeOpenCore
+open Percolator.Verify.AbstractTradeOpenChain Percolator.Verify.TypedTradeCloseStep
+open Percolator.Verify.TypedTradeCloseChain
 open Percolator.Verify.TypedWinnerPayoutSetup Percolator.Verify.TypedExactTrace
 open Percolator.Verify.AbstractWinnerPayoutData
 

@@ -8,11 +8,11 @@ Constructive compiled `Core.dispatch` Op 11 (`Trade`, `mode = 0`) at the `Accoun
 (`fee ≥ 0`) to both sides and locking `mm` into each leg's isolated margin firewall.
 -/
 
-namespace Percolator.Verify.TypedTradeOpenChain
+namespace Percolator.Verify.AbstractTradeOpenChain
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLiveness Percolator Percolator.Core.Kernels
 open Percolator.Core.Kernels.Specs Percolator.Verify.TypedTradeChainHelpers
-open Percolator.Verify.TypedTradeOpenCore Percolator.Verify.TypedTradeOpenBody
+open Percolator.Verify.AbstractTradeOpenCore Percolator.Verify.AbstractTradeOpenBody
 open Percolator.Verify.TypedTradeBundleMeta
 
 /-- Constructive compiled `Core.dispatch` Op 11 (`Trade`, `mode = 0`) on `AccountDb`:
@@ -83,6 +83,6 @@ theorem op11_trade_open_constructive (c : Chain)
 
 #print axioms op11_trade_open_constructive
 
-#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedTradeOpenChain."
+#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractTradeOpenChain."
 
-end Percolator.Verify.TypedTradeOpenChain
+end Percolator.Verify.AbstractTradeOpenChain

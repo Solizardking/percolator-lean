@@ -10,7 +10,7 @@ open LeanSVM.Verify.SplTokenSpecs
 open Percolator Percolator.IncentivesModule Percolator.GovernanceModule
 open Percolator.Verify.TypedGovSafetyDefs Percolator.Verify.AbstractGovOpTailA
 open Percolator.Verify.TypedGovEscrowCpiFrame Percolator.Verify.TypedGovSlotFrame
-open Percolator.Verify.TypedGovVaultStepA1 Percolator.Verify.TypedGovSplNonAmt
+open Percolator.Verify.AbstractGovVaultStepA1 Percolator.Verify.TypedGovSplNonAmt
 open Percolator.Verify.TypedIncSafetyDefs Percolator.Verify.TypedIncDrainFrame
 open Percolator.Verify.TypedIncMintCpiH Percolator.Verify.TypedIncMintCpi
 open Percolator.Verify.AbstractIncStepBase Percolator.Verify.AbstractIncStepOp3Pre

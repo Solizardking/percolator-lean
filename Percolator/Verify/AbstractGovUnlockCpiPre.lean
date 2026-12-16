@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedGovVaultStepC
+import Percolator.Verify.AbstractGovVaultStepC
 
 /-! # `UnlockVoteCoins` (Op 2) Serialized-Tx Prefix Extraction -/
 
@@ -10,8 +10,8 @@ open Percolator Percolator.GovernanceModule
 open Percolator.Verify.AbstractGovUnlockLayout Percolator.Verify.TypedGovEscrowCpiFrame
 open Percolator.Verify.AbstractGovOpTailA Percolator.Verify.TypedGovSplTailHelpers
 open Percolator.Verify.TypedGovSafetyDefs Percolator.Verify.TypedGovSlotFrame
-open Percolator.Verify.TypedGovVaultStepA1 Percolator.Verify.TypedGovSplVaultHelp
-open Percolator.Verify.TypedGovVaultStepC
+open Percolator.Verify.AbstractGovVaultStepA1 Percolator.Verify.TypedGovSplVaultHelp
+open Percolator.Verify.AbstractGovVaultStepC
 
 theorem unlockPrefix_facts {cfg : GovRealmCfg} {c : Chain} {metas : List TxAccMeta}
     {sg : List Pubkey} {ix : ByteArray} {mid : SvmState}

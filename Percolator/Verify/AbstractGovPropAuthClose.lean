@@ -16,7 +16,7 @@ open Percolator.Verify.AbstractGovUnlockLayout Percolator.Verify.TypedGovSafetyD
 open Percolator.Verify.TypedGovEscrowCpiFrame Percolator.Verify.AbstractGovOpTailA
 open Percolator.Verify.TypedGovSplTailHelpers Percolator.Verify.TypedGovDrainFrame
 open Percolator.Verify.TypedGovSlotFrame Percolator.Verify.TypedGovAllocAllFrame
-open Percolator.Verify.TypedGovVaultStepA1
+open Percolator.Verify.AbstractGovVaultStepA1
 open Percolator.Verify.AbstractGovToIncDefs Percolator.Verify.AbstractGovPropAuthBase
 
 theorem op6_prop_auth_step {cfg : GovRealmCfg} {c0 c : Chain} {metas : List TxAccMeta}
