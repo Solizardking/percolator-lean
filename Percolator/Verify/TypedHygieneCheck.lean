@@ -289,3 +289,4 @@ private def spawnAuditTask (prefixes : List String)
         s!"({bins.size} shards): 0 unconstrained existentials, strictly [propext, Classical.choice, Quot.sound].")
 
 end Percolator.Verify.TypedHygieneCheck
+import Percolator.Verify.ConcreteAdlDrainWitness
