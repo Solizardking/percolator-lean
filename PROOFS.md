@@ -159,16 +159,25 @@ The Lean 4 kernel (`leanprover/lean4:v4.36.0`) checks every proof on top of `Lea
 - Kernels (namespace `Percolator.Core.Kernels.Specs`): `creditMarketFromLoser_spec`, `realizeFrontedPnl_spec`, `realizeWinnerPnl_spec`, `writeOffShortfall_spec`, `settleFirewallLoss_spec`, `settleAndRefreshLeg_spec`, `syncLegMargins_spec`, `verifyLegFreshAgainstMkt_spec` (all in [`TypedKernelSpecs`](Percolator/Verify/TypedKernelSpecs.lean)), and the invariant frames [`TypedKernelInvMkt.settleAndRefreshLeg_preserves_inv`](Percolator/Verify/TypedKernelInvMkt.lean#L180), [`TypedKernelInvPfl.syncLegMargins_preserves_lockedMm`](Percolator/Verify/TypedKernelInvPfl.lean#L29), [`TypedKernelInvPfl.pflMmExact_iff_read`](Percolator/Verify/TypedKernelInvPfl.lean#L418), [`TypedLiqPhases.liq_mode0_phase_preserves`](Percolator/Verify/TypedLiqPhases.lean#L147).
 - `InsuranceModule`: [`TypedModuleMathAndIns.insModule_init_pins_authorities`](Percolator/Verify/TypedModuleMathAndIns.lean#L351), [`TypedModuleMathAndIns.insModule_deposit_fresh_receipt_requires_signer`](Percolator/Verify/TypedModuleMathAndIns.lean#L435), [`TypedModuleMathAndIns.insModule_deposit_share_mint`](Percolator/Verify/TypedModuleMathAndIns.lean#L448), [`TypedModuleMathAndIns.insModule_withdraw_share_burn`](Percolator/Verify/TypedModuleMathAndIns.lean#L472), [`TypedModuleMathAndIns.first_ins_deposit_locks_donation`](Percolator/Verify/TypedModuleMathAndIns.lean#L50), [`TypedModuleMathAndIns.insModule_compiled_late_deposit_cash_floor`](Percolator/Verify/TypedModuleMathAndIns.lean#L507) (compiled `handleDeposit` → `InsPoolTrace`, assuming `CoreInsDepositCpiContract`), [`TypedModuleMathAndIns.insModule_late_depositor_unconditional_cash_floor`](Percolator/Verify/TypedModuleMathAndIns.lean#L127), [`TypedInsuranceSpecs.withdraw_cash_only_preserves_both`](Percolator/Verify/TypedInsuranceSpecs.lean#L189), [`TypedInsuranceSpecs.compiled_requestWithdraw_locks_timer`](Percolator/Verify/TypedInsuranceSpecs.lean#L1582), [`TypedInsuranceSpecs.compiled_cancelWithdraw_resets_start_slot`](Percolator/Verify/TypedInsuranceSpecs.lean#L1634), [`TypedInsuranceSpecs.compiled_withdraw_timer_gate`](Percolator/Verify/TypedInsuranceSpecs.lean#L1525), [`TypedInsuranceSpecs.compiled_withdraw_exact_payout`](Percolator/Verify/TypedInsuranceSpecs.lean#L1530), [`TypedInsuranceSpecs.withdraw_exact_payout_nonzero`](Percolator/Verify/TypedInsuranceSpecs.lean#L1544), [`TypedInsuranceSpecs.combinedInsTrace_refines_insPoolTrace`](Percolator/Verify/TypedInsuranceSpecs.lean#L1820).
 - Vault Op 9 `SettleMaturedWithdrawVault` (#194, permissionless settle of a matured queued withdrawal):
-  [`AbstractVaultDustSettleGuard.compiled_settle_pays_request_owner`](Percolator/Verify/AbstractVaultDustSettleGuard.lean#L41) (payout account owner is
-  `receipt.owner`, mint is `dex.quoteMint`, no signature consulted),
-  [`AbstractVaultDustSettleGuard.compiled_settle_payout`](Percolator/Verify/AbstractVaultDustSettleGuard.lean#L134) (whole-request burn, payout at most the
-  live pro-rata NAV and at most `exitCapPayout`, final `/ 5` exit gate),
-  [`AbstractVaultDustSettleAccounting.compiled_settle_matured_accounting`](Percolator/Verify/AbstractVaultDustSettleAccounting.lean#L71) (request present, past
-  `withdrawUnlockSlot`, underflow-free `totalPendingShares` decrement),
-  [`AbstractVaultDustSettleWitness.concrete_dust_blocks_op8_then_settle_reopens`](Percolator/Verify/AbstractVaultDustSettleWitness.lean#L156) (kernel-evaluated
-  Op 8 `515`, then Op 9, then Op 8 success),
-  [`AbstractVaultDustSettleWitness.concrete_settle_rejects_early_and_foreign_payee`](Percolator/Verify/AbstractVaultDustSettleWitness.lean#L192) and
-  [`AbstractVaultDustSettleWitness.op8_still_rejects_while_any_request_queued`](Percolator/Verify/AbstractVaultDustSettleWitness.lean#L202) (#189 guard).
+  [`AbstractVaultDustSettleGuard.compiled_settle_pays_request_owner`](Percolator/Verify/AbstractVaultDustSettleGuard.lean#L47) (payout account owner is
+  `receipt.owner`, mint is `dex.quoteMint`, no signature consulted).
+  [`AbstractVaultDustSettleAccounting.compiled_settle_matured_accounting`](Percolator/Verify/AbstractVaultDustSettleAccounting.lean#L125) proves `SettleAccounting` on the
+  entry state `s` and the FINAL state `t`, under the premises `SettlePre` (input geometry `SettleGeom`, at most
+  255 accounts, 2416 bytes of stack; shown satisfiable by [`AbstractVaultDustSettleWitness.settle_premises_hold`](Percolator/Verify/AbstractVaultDustSettleWitness.lean#L229)):
+  maturity and burn bounds read at `s`, payout at most the live pro-rata NAV and at most `exitCapPayout`, and
+  on the named pre-CPI state `sPost` the cleared request with `receipt.shares`, `totalPendingShares` and
+  `totalShares` each down by exactly the request. `sPost` is chained to `t` by
+  [`AbstractVaultDustSettleGeom.compiled_settle_paid`](Percolator/Verify/AbstractVaultDustSettleGeom.lean#L169) (exit gate on `t`, `t = sPost` when the payout is
+  zero, otherwise one Core `WithdrawCollateral` CPI of exactly `payout`).
+  [`AbstractVaultDustSettleAccounting.SettleRun.final_ledger`](Percolator/Verify/AbstractVaultDustSettleAccounting.lean#L102) lifts the four ledger words to `t` itself: with no
+  further premise when `payout = 0`, and for a paying run under the PREMISE
+  [`AbstractVaultDustSettleGeom.CoreCpiKeeps`](Percolator/Verify/AbstractVaultDustSettleGeom.lean#L191) (the Core CPI does not write vault or receipt data), which
+  is assumed, not derived. Stage lemmas: [`AbstractVaultDustSettleGuard.compiled_settle_burn`](Percolator/Verify/AbstractVaultDustSettleGuard.lean#L102) and
+  [`AbstractVaultDustSettleGuard.compiled_settle_payout`](Percolator/Verify/AbstractVaultDustSettleGuard.lean#L207).
+  [`AbstractVaultDustSettleWitness.concrete_dust_blocks_op8_then_settle_reopens`](Percolator/Verify/AbstractVaultDustSettleWitness.lean#L160) (kernel-evaluated
+  Op 8 `515`, then a PAYING Op 9 with final-state readbacks through the CPI, then Op 8 success),
+  [`AbstractVaultDustSettleWitness.concrete_settle_rejects_early_and_foreign_payee`](Percolator/Verify/AbstractVaultDustSettleWitness.lean#L196) and
+  [`AbstractVaultDustSettleWitness.op8_still_rejects_while_any_request_queued`](Percolator/Verify/AbstractVaultDustSettleWitness.lean#L206) (#189 guard).
 - Other companion specs cover matcher blackout and quote checks, LimitMatcher ownership, trigger price
   and OCO sync, and vault NAV bounds.
   [AMM blackout (`oracleAmm_blackout_fail_closed`)](Percolator/Verify/TypedCompanionSuite.lean#L697),
@@ -330,7 +339,8 @@ Freezing changes the vault's state from initialized to frozen and blocks SPL tra
   (`VaultCompiledStepNoSelf.execute`) and the same-slot pool step (`PoolFlowStep.vaultExecute`) carry
   `noSettle : byteArrayRead ix 0 ≠ 9`, and the non-liquidity lemmas take `byteArrayRead ix 0 ≠ 9`. Op 9 is a
   withdrawal, and its chain-level ledger and same-slot refinement is not proved. Its handler-level accounting
-  is in `AbstractVaultDustSettle*` (§5.4). Receipt non-interference statements that assume the owner's
+  is in `AbstractVaultDustSettle*` (§5.4). For a paying Op 9 the final-state ledger words rest on the premise
+  `CoreCpiKeeps` (Core CPI frame over vault and receipt data), which is not derived from the runtime model. Receipt non-interference statements that assume the owner's
   signature for Op 3 do not cover Op 9, which by design changes a matured receipt without that signature.
 - **`HandlerKRate` / `HandlerInsDeposit`** are never discharged (no theorem outside `TypedChainComposition` mentions them).
 - **Honest-keeper end-to-end** ("an honest keeper means zero bad debt and zero LP loss") is supported by the Tier-C pieces (§6.1 firewall, kernel specs) and by tests `boring_50`, `boring_51`, but there is no single chain theorem.

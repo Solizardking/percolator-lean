@@ -1,4 +1,5 @@
 import Percolator.Verify.AbstractVaultCancelPendingGuard
+import Percolator.Verify.AbstractVaultDustSettleAccounting
 
 /-!
 Issue #194 concrete compiled witness (`PercolatorVault.dispatch`, Op 9 then Op 8) on a flat vault with
@@ -11,6 +12,9 @@ Issue #194 concrete compiled witness (`PercolatorVault.dispatch`, Op 9 then Op 8
 * `concrete_settle_rejects_early_and_foreign_payee`: one slot before the unlock slot Op 9 fails `514`, with a
   payout token account owned by anyone else it fails `111`, and without a queued request it fails `512`.
 * `op8_still_rejects_while_any_request_queued`: the universal Issue #189 guard over the new `dispatch`.
+* `settle_premises_hold`: the premises `SettlePre` of the universal final-state accounting
+  (`AbstractVaultDustSettleAccounting.compiled_settle_matured_accounting`) are satisfiable: they hold for the
+  eleven witness slots on this state. (It does not instantiate that theorem's parsed accounts.)
 The vault has `withdrawDelaySlots = 0`, so the maturity gate shown here is the unconditional Op 9 gate.
 -/
 
@@ -214,6 +218,17 @@ theorem op8_still_rejects_while_any_request_queued {input : Ptr} {s : SvmState}
     PercolatorVault.dispatch input s = .err VErr.withdrawAlreadyPending s :=
   AbstractVaultCancelPendingGuard.compiled_cancelVaultAmmExit_rejects_while_pending hParse hIxLen hOp hCursors
     hValid hPend
+
+/-- The eleven Op 9 account slots of the witness as the record used by the universal theorems. -/
+def settleWitnessAccs : AbstractVaultDustSettleGeom.SettleAccs :=
+  ⟨settleAccs[0]!, settleAccs[1]!, settleAccs[2]!, settleAccs[3]!, settleAccs[4]!, settleAccs[5]!,
+    settleAccs[6]!, settleAccs[7]!, settleAccs[8]!, settleAccs[9]!, settleAccs[10]!⟩
+
+/-- **Premises are satisfiable (Issue #194)**: the geometry, account-count and stack-room premises of the
+    universal Op 9 accounting hold for the eleven witness slots on the concrete keeper state `settleState`. -/
+theorem settle_premises_hold : AbstractVaultDustSettleAccounting.SettlePre settleWitnessAccs 11 settleState :=
+  ⟨⟨by decide, by decide, by decide, Or.inl (by decide), Or.inl (by decide), Or.inl (by decide)⟩,
+    by decide, by decide, by decide⟩
 
 end Percolator.Verify.AbstractVaultDustSettleWitness
 
