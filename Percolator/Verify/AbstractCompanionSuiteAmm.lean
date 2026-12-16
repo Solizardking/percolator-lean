@@ -258,18 +258,6 @@ theorem oracleAmm_reducing_clamp_exact_from : ∃ afterConfidence invSlot,
   let ⟨st, hf, inv, _, _, _, hSlot, _, _, _, _, hR, _⟩ := quoteCore hSpan h
   ⟨st, inv, hf, hSlot, hR⟩
 
-theorem oracleAmm_spread_edge_nonneg :
-    ∃ invSlot, findPflLegSlotLoop portfolio mid 0 s = .ok invSlot s ∧
-      let leg := portfolio + PflOff.headerSize + invSlot * PflOff.legStride
-      let side := if invSlot < MAX_LEGS then s.readU8 (leg + LegOff.side) else SIDE_FLAT
-      let inv := if invSlot < MAX_LEGS then s.readU64 (leg + LegOff.rawBasis) else 0
-      let buying := (mode != 1 && takerLong != 0) || (mode == 1 && takerLong == 0)
-      let reducing := (buying && side == SIDE_LONG && inv > 0) || (!buying && side == SIDE_SHORT && inv > 0)
-      let price := (t.readU64 (d + AmmOff.quotesBase)).toNat
-      reducing = false → (buying = false → price ≤ mark.toNat) ∧ (buying = true → mark.toNat ≤ price) :=
-  let ⟨_, _, idx, _, _, _, hSlot, _, _, _, _, _, hNR⟩ := oracleAmm_nonReducing_clamp_exact hSpan hMark h
-  ⟨idx, hSlot, fun hr => ⟨(hNR hr).2.2.1, (hNR hr).2.1⟩⟩
-
 end Amm
 
 end Percolator.Verify.AbstractCompanionSuite

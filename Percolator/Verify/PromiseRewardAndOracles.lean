@@ -171,11 +171,11 @@ story_theorem limit_matcher_user_promises := limitMatcher_place_requires_owner_s
        quote's entry state. In 7 `AmmFeedAccepted` quantifies its starting state existentially, so 7 only says
        that SOME clock-and-feed chain was accepted for this slot and feed account (the blackout fail-closed
        fact: no accepted feed, no quote). The entry-anchored form is the feed part of conjunct 8.
-    9. `oracleAmm_spread_edge_nonneg`: a non-reducing fill is priced on the AMM's side of the mark. -/
+    (including that non-reducing fills price on the AMM's side of the mark). -/
 story_theorem oracle_amm_user_promises := oracleAmm_init_pins_lpPfl_and_authorities ∧
   ammMarketSlot ∧ oracleAmm_match_bounds_and_return_header ∧ ammImEntryCap ∧
   quotedFill_le_maxQty ∧ parseOracleFeed_pins_feed ∧ oracleAmm_nonReducing_clamp_exact ∧
-  oracleAmm_reducing_clamp_exact_from ∧ oracleAmm_spread_edge_nonneg
+  oracleAmm_reducing_clamp_exact_from
 
 /-- **Matcher suite.** The three matchers together. Only `Matcher` has a reconfiguration promise
     (`matcher_config_requires_authority`). `OracleAmmMatcher` has no config opcode, see above. -/

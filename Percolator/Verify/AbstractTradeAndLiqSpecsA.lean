@@ -9,9 +9,9 @@ open LeanSVM LeanSVM.Input LeanSVM.Math LeanSVM.Verify LeanSVM.Verify.MathSpecs 
 open WireAuto.CpiBufAuto
 open Percolator.Core.TradeAndLiqOps
 open Percolator.Core.Kernels hiding getClockSlot
-local macro "peel " h:ident " with " v:rcasesPat st:ident run:ident : tactic =>
+scoped macro "peel " h:ident " with " v:rcasesPat st:ident run:ident : tactic =>
   `(tactic| obtain ⟨$v, $st, $run, $h⟩ := (bind_ok_iff _ _ _ _ _).mp $h)
-local macro "skipStep " h:ident : tactic => `(tactic| obtain ⟨_, _, _, $h⟩ := (bind_ok_iff _ _ _ _ _).mp $h)
+scoped macro "skipStep " h:ident : tactic => `(tactic| obtain ⟨_, _, _, $h⟩ := (bind_ok_iff _ _ _ _ _).mp $h)
 theorem ifRun {α : Type} {p : Prop} [Decidable p] {a b : SolanaM α}
     {s t : SvmState} {v : α} (h : (if p then a else b) s = .ok v t) : (p ∧ a s = .ok v t) ∨ (¬ p ∧ b s = .ok v t) :=
   if hp : p then .inl ⟨hp, by simpa only [ite_eq_left hp] using h⟩

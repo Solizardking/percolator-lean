@@ -5,9 +5,6 @@ open LeanSVM LeanSVM.Input LeanSVM.Math LeanSVM.Verify LeanSVM.Verify.MathSpecs 
 open WireAuto.CpiBufAuto
 open Percolator.Core.TradeAndLiqOps
 open Percolator.Core.Kernels hiding getClockSlot
-local macro "peel " h:ident " with " v:rcasesPat st:ident run:ident : tactic =>
-  `(tactic| obtain ⟨$v, $st, $run, $h⟩ := (bind_ok_iff _ _ _ _ _).mp $h)
-local macro "skipStep " h:ident : tactic => `(tactic| obtain ⟨_, _, _, $h⟩ := (bind_ok_iff _ _ _ _ _).mp $h)
 /-- Each actual iteration validates its quote before entering either trade core.
 The trace retains both the quote state and the core entry and exit states. -/
 inductive MatcherSettlement (dex taker lp ctx : Ptr) : UInt64 → SvmState → SvmState → Prop

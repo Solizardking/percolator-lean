@@ -30,13 +30,13 @@ Measured on this working tree with `wc -l` over the listed files.
 | Quantity | Value | How measured |
 |---|---:|---|
 | Implementation (`Percolator/` outside `Verify/`) | `13,098` LOC, `18` files | `wc -l` |
-| Verification stack (`Percolator/Verify/`) | `24,344` LOC, `99` files | `wc -l Percolator/Verify/*.lean` |
+| Verification stack (`Percolator/Verify/`) | `24,326` LOC, `99` files | `wc -l Percolator/Verify/*.lean` |
 | Legacy byte-tower stack it replaces | `417,123` LOC, `1,970` files | `git grep -c ''` on the historical baseline commit `3cd058ee` |
-| Reduction | `17.1x` fewer proof lines | `417,123 / 24,344` |
+| Reduction | `17.1x` fewer proof lines | `417,123 / 24,326` |
 | File accounting | `1,970 − 1,886 deleted = 84` kept, `+ 15` new `Promise*` files `= 99` | `git status` |
-| Proof lines per implementation line | `1.86` | `24,344 / 13,098` |
-| Theorems audited by `TypedHygieneCheck` | `5,512` | verified on this tree (`lake build --wfail Percolator Percolator.Verify.TypedHygieneCheck`, 727/727 jobs) |
-| ... under `Percolator.Verify.` | `5,063` | same |
+| Proof lines per implementation line | `1.86` | `24,326 / 13,098` |
+| Theorems audited by `TypedHygieneCheck` | `5,511` | verified on this tree (`lake build --wfail Percolator Percolator.Verify.TypedHygieneCheck`, 727/727 jobs) |
+| ... under `Percolator.Verify.` | `5,062` | same |
 | ... under `Percolator.Core.Kernels.Specs.` | `449` | same |
 | Allowed axioms | `propext`, `Classical.choice`, `Quot.sound` | same audit |
 | Lean toolchain | `leanprover/lean4:v4.36.0` | [`lean-toolchain`](lean-toolchain) |
@@ -57,7 +57,7 @@ Section 8 lists them. A smaller stack is easier to audit. It is not a stronger r
 
 | Layer | Files | LOC | Contents | Kind |
 |---|---:|---:|---|---|
-| **0. Compiled handler & kernel specs** | `67` | `17,805` | Specs of the Lean handlers and kernels of Core and the ten companions, plus the generic frameworks | Compiled (backward), a few forward, generic lemmas |
+| **0. Compiled handler & kernel specs** | `67` | `17,787` | Specs of the Lean handlers and kernels of Core and the ten companions, plus the generic frameworks | Compiled (backward), a few forward, generic lemmas |
 | **1. Certified ELF bridges** | `15` | `2,665` | One leaf per `--certify` ELF target, the shared bridge, the index and non-vacuity witnesses | Conditional bridge |
 | **2. Core user promises** | `8` | `1,939` | `CoreWorld` model promises and compiled Core summaries | Model, compiled (backward), conditional bridge |
 | **3. Companion & 6-program promises** | `7` | `1,638` | LP exit games, companion promise bundles, `Percolator6World` | Model, compiled (backward), conditional bridge |
@@ -150,17 +150,17 @@ successful run of the named Lean handler and derives guards and effects.
 | 7 | `handleWithdrawCollateral` | [`handleWithdrawCollateral_spec`](Percolator/Verify/AbstractVaultSpecsCollateral.lean#L182) |
 | 8 | `handleDepositInsurance` | [`handleDepositInsurance_gen_noWrap`](Percolator/Verify/AbstractVaultSpecsTransfers.lean#L181) |
 | 9 | `handleWithdrawInsurance` | [`handleWithdrawInsurance_gen`](Percolator/Verify/AbstractVaultSpecsTransfers.lean#L184) |
-| 10 | `handleRefreshLeg` | [`handleRefreshLeg_spec`](Percolator/Verify/AbstractTradeAndLiqSpecsB.lean#L148) |
+| 10 | `handleRefreshLeg` | [`handleRefreshLeg_spec`](Percolator/Verify/AbstractTradeAndLiqSpecsB.lean#L145) |
 | 11 | `handleTrade` | [`handleTrade_spec`](Percolator/Verify/AbstractTradeAndLiqSpecsA.lean#L185) |
-| 12 | `handleLiquidate` | [`handleLiquidate_spec`](Percolator/Verify/AbstractTradeAndLiqSpecsB.lean#L47) |
-| 13 | `handleClearDeadLeg` | [`handleClearDeadLeg_spec`](Percolator/Verify/AbstractTradeAndLiqSpecsB.lean#L254) |
+| 12 | `handleLiquidate` | [`handleLiquidate_spec`](Percolator/Verify/AbstractTradeAndLiqSpecsB.lean#L44) |
+| 13 | `handleClearDeadLeg` | [`handleClearDeadLeg_spec`](Percolator/Verify/AbstractTradeAndLiqSpecsB.lean#L251) |
 | 14 | `handleStartWindDown` | [`handleStartWindDown_spec`](Percolator/Verify/AbstractSimpleSpecsA.lean#L123) |
 | 16 | `handleResolveMarket` | [`handleResolveMarket_spec`](Percolator/Verify/AbstractSimpleSpecsB.lean#L74) |
-| 17 | `handleClaimResolved` | [`handleClaimResolved_spec`](Percolator/Verify/AbstractTradeAndLiqSpecsB.lean#L106) |
+| 17 | `handleClaimResolved` | [`handleClaimResolved_spec`](Percolator/Verify/AbstractTradeAndLiqSpecsB.lean#L103) |
 | 19 | `handleCloseAccount` | [`handleCloseAccount_spec`](Percolator/Verify/AbstractSimpleSpecsB.lean#L253) |
 | 21 | `handleClaimReward` | [`handleClaimReward_complete`](Percolator/Verify/AbstractVaultSpecsTransfers.lean#L202) |
 | 22 | `handleSetPortfolioMatcher` | [`handleSetPortfolioMatcher_spec`](Percolator/Verify/AbstractSimpleSpecsA.lean#L266) |
-| 23 | `handleTradeWithMatcher` | [`handleTradeWithMatcher_spec`](Percolator/Verify/AbstractTradeAndLiqSpecs.lean#L48), [`handleTradeWithMatcher_auth_spec`](Percolator/Verify/AbstractTradeAndLiqSpecs.lean#L108) |
+| 23 | `handleTradeWithMatcher` | [`handleTradeWithMatcher_spec`](Percolator/Verify/AbstractTradeAndLiqSpecs.lean#L45), [`handleTradeWithMatcher_auth_spec`](Percolator/Verify/AbstractTradeAndLiqSpecs.lean#L105) |
 | 24 | `handleDepositBuffer` | [`handleDepositBuffer_gen`](Percolator/Verify/AbstractVaultSpecsTransfers.lean#L190) |
 | 25 | `handleWithdrawBuffer` | [`handleWithdrawBuffer_gen`](Percolator/Verify/AbstractVaultSpecsTransfers.lean#L199) |
 
@@ -240,7 +240,7 @@ taking it "unconditional" have been corrected to name it as a hypothesis. This i
 | Matcher | [`matcher_init_pins_authorities`](Percolator/Verify/TypedMatcherSpecs.lean#L63), [`matcher_match_return_header_and_bounds`](Percolator/Verify/TypedMatcherSpecs.lean#L262) |
 | LimitMatcher | [`limitMatcher_place_requires_owner_signer`](Percolator/Verify/AbstractCompanionSuiteLimit.lean#L48), [`limitMatcher_trigger_price_sound`](Percolator/Verify/AbstractCompanionSuiteLimit.lean#L114), [`limitMatcher_oco_cancel_clears_slot`](Percolator/Verify/TypedEwmaAndOcoSpecs.lean#L32) |
 | OracleAmmMatcher | [`quoteBody_risk_and_header`](Percolator/Verify/TypedOracleAmmSpecs.lean#L97), [`ammImEntryCap`](Percolator/Verify/TypedOracleAmmSpecs.lean#L86), [`oracleAmm_nonReducing_clamp_exact`](Percolator/Verify/AbstractCompanionSuiteAmm.lean#L239) |
-| Core matcher interface | [`matcherHeader_valid`](Percolator/Verify/AbstractTradeAndLiqSpecsA.lean#L24), [`matcherLeg_valid`](Percolator/Verify/AbstractTradeAndLiqSpecsA.lean#L30), [`matcherCpi_single_preserves`](Percolator/Verify/AbstractTradeAndLiqSpecsB.lean#L229), [`dispatch_tradeWithMatcher_auth_spec`](Percolator/Verify/AbstractTradeAndLiqSpecs.lean#L161) |
+| Core matcher interface | [`matcherHeader_valid`](Percolator/Verify/AbstractTradeAndLiqSpecsA.lean#L24), [`matcherLeg_valid`](Percolator/Verify/AbstractTradeAndLiqSpecsA.lean#L30), [`matcherCpi_single_preserves`](Percolator/Verify/AbstractTradeAndLiqSpecsB.lean#L226), [`dispatch_tradeWithMatcher_auth_spec`](Percolator/Verify/AbstractTradeAndLiqSpecs.lean#L158) |
 | Token-2022 | [`handleInitDex_rejects_accounting_extensions`](Percolator/Verify/AbstractSimpleSpecs.lean#L127), [`handleInitDex_accepts_kyc_extension`](Percolator/Verify/AbstractSimpleSpecs.lean#L164), [`tokenTransferChecked_token2022_commit`](Percolator/Verify/AbstractToken2022VaultCpi.lean#L106), [`tokenTransferCheckedSigned_token2022_commit`](Percolator/Verify/AbstractToken2022VaultCpi.lean#L125) |
 
 **Scope notes on these specs** (carried over from before the reduction; the theorems are unchanged):
@@ -358,8 +358,10 @@ and per-input runtime obligations `obs` (`CheckedCursorRuntimeObligations`, or `
 3. the committed `Chain` state after the machine run equals the Lean transaction semantics
    (`…_chain_txn_commit`);
 4. the same commit lemma stated directly from a replay certificate (`…_full_cursor_replay_chain_commit` from a
-   `FullCursorReplayCertificate`; for `EvilMatcher`, `…_full_replay_chain_commit` from a `FullReplayCertificate`),
-   still under that certificate's source, input and runtime obligations.
+   `FullCursorReplayCertificate`; for `EvilMatcher`, `…_full_replay_chain_commit` from a `FullReplayCertificate`;
+   Core additionally provides `certified_core_full_cursor_replay_chain_step` in `TypedCertifiedCore.lean` under
+   `WaveHandlers`, `AgaveTxBounds`, `CpiPolicyAgave` and `VaultSeedScope`), still under that certificate's source,
+   input and runtime obligations.
 
 **What stays a parameter.** `art`, `obs`, the replay certificate and its source, input and runtime obligations
 are universally quantified in every leaf. The 11 cursor-scratch leaves take `SourceCorrespondenceOn`,
@@ -549,7 +551,7 @@ a deployed ProgramData account is frozen to begin with is an operational check (
   the two portfolio keys are distinct. It does **not** establish that those signers equal the owners stored in
   the portfolios: `handleTrade_spec` does not export that equality.
 - **`liquidate_summary` is read off the successful run**, through the one shared symbolic execution
-  [`handleLiquidate_spec`](Percolator/Verify/AbstractTradeAndLiqSpecsB.lean#L47) (also the source of `compiled_liquidate_passes_guard`). It chains
+  [`handleLiquidate_spec`](Percolator/Verify/AbstractTradeAndLiqSpecsB.lean#L44) (also the source of `compiled_liquidate_passes_guard`). It chains
   `unpack → getClockSlot → findLegLoop → settleAndRefreshLeg →` [`liqFreshState`](Percolator/Verify/AbstractTradeAndLiqSpecsA.lean#L225) and the
   liquidatable guard directly from `run`: the parsed accounts, the clock sample `slot`, the leg index `i` found
   for the market, the state `settled` after that leg is settled (mode from instruction byte 1), the freshness
@@ -558,7 +560,7 @@ a deployed ProgramData account is frozen to begin with is an operational check (
   below cached MM". The trailing-account cursor and count in the loop context are pinned: they are the outputs of
   [`liqTrail`](Percolator/Verify/AbstractTradeAndLiqSpecsA.lean#L209), the handler's own trailing-account block, on the instruction's account count
   and mode. **Not in `liquidate_summary` yet:** the fee cap, the fee transfer and any description of `post`. The fee cap remains only in
-  [`handleLiquidate_spec`](Percolator/Verify/AbstractTradeAndLiqSpecsB.lean#L47), which pins neither `maxFee` nor the transfer states.
+  [`handleLiquidate_spec`](Percolator/Verify/AbstractTradeAndLiqSpecsB.lean#L44), which pins neither `maxFee` nor the transfer states.
 - Conditional on `WaveHandlers` (**G1**):
   [`compiled_trace_abstract_solvency`](Percolator/Verify/PromiseCoreCompiledBridge.lean#L98) and
   [`compiled_trace_vault_no_delegate`](Percolator/Verify/PromiseCoreCompiledBridge.lean#L224).
@@ -574,7 +576,7 @@ two guarantees**:
 
 | Rely | Clauses | Theorem | Guarantee |
 |---|---|---|---|
-| Progress rely [`ProgressEnv`](Percolator/Verify/PromiseLpExitGame.lean#L99) | (1) nobody else changes this LP's receipt; (2) the timer never moves backwards; (3) nobody adds open initial margin (the matcher is armed reduce-only); (4) nobody burns below this LP's shares. `cash` and `front` are unconstrained | [`queued_exit_bounded_under_losses`](Percolator/Verify/PromiseLpExitGame.lean#L284) | Starting from `.idle`, every play of at least `delay + 3` owner attempts ends withdrawn, within that many charged attempts, paying **at most** the request-time cap (a state already queued with a larger `wait` needs `wait + 2`, its `rank`). **No payout floor is claimed** |
+| Progress rely [`ProgressEnv`](Percolator/Verify/PromiseLpExitGame.lean#L99) | (1) nobody else changes this LP's receipt; (2) the timer never moves backwards; (3) nobody adds open initial margin (the matcher is armed reduce-only); (4) nobody burns below this LP's shares. `cash` and `front` are unconstrained | [`queued_exit_bounded_under_losses`](Percolator/Verify/PromiseLpExitGame.lean#L284) | Starting from `.idle`, every play of at least `delay + 3` owner attempts ends withdrawn, within that many charged attempts, paying **at most** the request-time cap (an already-queued state with timer `wait` needs `wait + 1` when `im = 0`, or `wait + 2` when `im > 0`, its `rank`). **No payout floor is claimed** |
 | Value rely [`ValueEnv`](Percolator/Verify/PromiseLpExitGame.lean#L108), an alias of [`Env`](Percolator/Verify/PromiseLpExitGame.lean#L105) | `ProgressEnv` plus (5) no dilution: `cash` per share never falls | [`queued_exit_bounded_and_fair`](Percolator/Verify/PromiseLpExitGame.lean#L272) | The same bounded exit, **and** the payout is at least the starting pro-rata cash claim |
 
 Realized trading losses and insurance fronting draws are admissible moves of the progress rely
@@ -660,7 +662,7 @@ Scope notes that the bundles themselves state:
 - **EwmaOracle.** The init conjunct checks the pre-state only; the terminal conjunct compares against the
   intermediate CPI state `sC`, not the pre-state `s`.
 - **OracleAmmMatcher.** The init conjunct states its copy fields on intermediate states. `AmmFeedAccepted`
-  starts from an existentially quantified state in the non-reducing clamp and the fail-closed conjunct; only
+  starts from an existentially quantified state in the non-reducing clamp conjunct; only
   the reducing clamp anchors the feed chain at the quote's entry state. The quote-body theorem
   `quoteBody_risk_and_header` is not a conjunct of the bundle.
 - **Incentives "conservation" is an issuance cap.** Rewards are minted against a schedule, not paid from a

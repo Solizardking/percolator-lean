@@ -5,9 +5,6 @@ namespace Percolator.Verify.AbstractTradeAndLiqSpecs
 open LeanSVM LeanSVM.Input LeanSVM.Math LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.SymExec
 open WireAuto.CpiBufAuto Percolator.Core.TradeAndLiqOps
 open Percolator.Core.Kernels hiding getClockSlot
-local macro "peel " h:ident " with " v:rcasesPat st:ident run:ident : tactic =>
-  `(tactic| obtain ⟨$v, $st, $run, $h⟩ := (bind_ok_iff _ _ _ _ _).mp $h)
-local macro "skipStep " h:ident : tactic => `(tactic| obtain ⟨_, _, _, $h⟩ := (bind_ok_iff _ _ _ _ _).mp $h)
 open Percolator.Core.Kernels.Specs (succ_toNat lt8_of_not_ge ge8_of_ge)
 open Lean in
 local elab "ta_priv% " id:ident : term => pure (mkConst (mkPrivateNameCore `Percolator.Core.TradeAndLiqOps
