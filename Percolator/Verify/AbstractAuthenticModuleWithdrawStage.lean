@@ -5,7 +5,7 @@ namespace Percolator.Verify.AbstractAuthenticModuleWithdrawStage
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Input Percolator Percolator.InsuranceModule
   Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.AbstractAuthenticModuleCpiCalls
   Percolator.Verify.AbstractAuthenticModuleLayout Percolator.Verify.TypedGovernanceSpecs
-  Percolator.Verify.TypedInsuranceSpecs Percolator.Verify.TypedModuleMathAndIns Percolator.Verify.TypedShareLedgerIns
+  Percolator.Verify.TypedInsuranceSpecs Percolator.Verify.TypedModuleMathAndIns Percolator.Verify.AbstractShareLedgerIns
 def wdInsRead (kind : UInt8) (a0 : InsLiquidityAccounts) (pData : Ptr) : SolanaM UInt64 := do
   if (← pubkeyEq (AccountView.ownerPtr a0.market) (AccountView.keyPtr a0.core)) &&
      (← AccountView.dataLen a0.market) >= MktOff.size &&

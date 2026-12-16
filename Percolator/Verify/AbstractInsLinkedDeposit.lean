@@ -24,13 +24,13 @@ open Percolator.Verify.AbstractAuthenticLinkedMetaPres Percolator.Verify.Abstrac
 open Percolator.Verify.AbstractAuthenticModuleSlotRead Percolator.Verify.AbstractAuthenticModuleDepExtract
 open Percolator.Verify.AbstractAuthenticModulePoolNav Percolator.Verify.AbstractAuthenticModuleCpiCalls
 open Percolator.Verify.AbstractAuthenticModuleDepositExec
-open Percolator.Verify.TypedShareLedgerIns Percolator.Verify.TypedCorePoolHistoryProjection
+open Percolator.Verify.AbstractShareLedgerIns Percolator.Verify.TypedCorePoolHistoryProjection
 open Percolator.Verify.TypedAgavePoolTrace Percolator.Verify.TypedInsuranceSpecs
 open Percolator.Verify.TypedModuleMathAndIns Percolator.Verify.TypedBufferNavAndBounty
 open Percolator.Verify.TypedCorePoolNavComplete
 open Percolator.Verify.AbstractWorld Percolator.Verify.AbstractCoreHelpers
 open Percolator.Verify.AbstractCorePoolOps Percolator.Verify.AbstractInsLinkedCpiPool
-open Percolator.Verify.TypedShareLedgerTrace
+open Percolator.Verify.AbstractShareLedgerTrace
 
 /-- The linked Core handler every CPI-backed companion step runs under. -/
 abbrev linkedCore (coreId : Pubkey) : VerifyCpiHandler :=

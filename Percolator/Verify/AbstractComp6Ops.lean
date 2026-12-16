@@ -5,14 +5,14 @@
 -/
 import Percolator.Verify.AbstractWorld
 import Percolator.Verify.AbstractCompLpOps
-import Percolator.Verify.TypedShareLedgerVault
+import Percolator.Verify.AbstractShareLedgerVaultG
 import Percolator.OracleAdapter
 import Percolator.OracleAmmMatcher
 import LeanSVM.Verify.Hygiene
 namespace Percolator.Verify.AbstractComp6Ops
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec Percolator
 open Percolator.PercolatorVault Percolator.OracleAdapter Percolator.OracleAmmMatcher
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedShareLedgerVault
+open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractShareLedgerVault
 open Percolator.Verify.AbstractWorld Percolator.Verify.AbstractCompLpOps
 open Percolator.Verify.AbstractCompShares Percolator.Verify.AbstractCompQueueShares
 

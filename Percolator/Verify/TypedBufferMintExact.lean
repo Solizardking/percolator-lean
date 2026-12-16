@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedInsuranceSpecs
-import Percolator.Verify.TypedShareLedgerIns
+import Percolator.Verify.AbstractShareLedgerInsE
 
 /-!
 Exact pricing, receipt readback, and CPI buffer-credit theorem for compiled
@@ -17,7 +17,7 @@ open LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.DoStep
 open Percolator Percolator.InsuranceModule
 open Percolator.Verify.TypedModuleMathAndIns
 open Percolator.Verify.TypedInsuranceSpecs
-open Percolator.Verify.TypedShareLedgerIns
+open Percolator.Verify.AbstractShareLedgerIns
 
 /-- Exact share-minting and total-supply equations for a buffer-pool deposit. -/
 structure BufferPriceFacts (total buffer amount minShares minted newTotal : UInt64) : Prop where

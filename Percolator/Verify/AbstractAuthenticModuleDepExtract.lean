@@ -3,7 +3,7 @@ import Percolator.Verify.AbstractAuthenticModuleSlotRead
 /-! Extraction helpers for compiled `InsuranceModule.handleDeposit`. -/
 namespace Percolator.Verify.AbstractAuthenticModuleDepExtract
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Input LeanSVM.Verify.AgaveAuto Percolator
-  Percolator.InsuranceModule Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.TypedShareLedgerIns
+  Percolator.InsuranceModule Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.AbstractShareLedgerIns
   Percolator.Verify.TypedAuthenticCoreReplayPrims Percolator.Verify.AbstractAuthenticModuleLayout
   Percolator.Verify.AbstractAuthenticModuleDepositStage Percolator.Verify.AbstractAuthenticModuleSlotRead
   Percolator.Verify.TypedInsuranceSpecs Percolator.Verify.TypedModuleMathAndIns Percolator.Verify.TypedChainComposition

@@ -8,7 +8,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Input LeanSVM.Verif
   Percolator.Verify.AbstractAuthenticModuleLayout Percolator.Verify.AbstractAuthenticModuleWithdrawStage
   Percolator.Verify.AbstractAuthenticModuleWithdrawFrame Percolator.Verify.AbstractAuthenticModuleSlotRead
   Percolator.Verify.TypedCorePoolHistoryProjection Percolator.Verify.TypedGovernanceSpecs
-  Percolator.Verify.TypedInsuranceSpecs Percolator.Verify.TypedModuleMathAndIns Percolator.Verify.TypedShareLedgerIns
+  Percolator.Verify.TypedInsuranceSpecs Percolator.Verify.TypedModuleMathAndIns Percolator.Verify.AbstractShareLedgerIns
 
 theorem cpiCallsWithin_handleWithdraw {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray}
     {modId : Pubkey} {hCpi : VerifyCpiHandler} {t : SvmState} (bounds : AgaveTxBounds c metas sg ix)

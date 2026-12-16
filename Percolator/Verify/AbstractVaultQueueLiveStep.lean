@@ -21,8 +21,8 @@ namespace Percolator.Verify.AbstractVaultQueueLiveStep
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.TxCommitFrame Percolator Percolator.PercolatorVault
 open Percolator.OracleAmmMatcher Percolator.Core.VaultOps Percolator.Core.SimpleOps Percolator.Core.TradeAndLiqOps
-open TypedChainComposition TypedCoreOwnerScopedNi TypedShareLedgerTrace
-open TypedShareLedgerVaultTakeoverCommit AbstractVaultLpDelta AbstractVaultLpStep TypedVaultQueueNiSteps
+open TypedChainComposition TypedCoreOwnerScopedNi AbstractShareLedgerTrace
+open AbstractShareLedgerVaultTakeoverCommit AbstractVaultLpDelta AbstractVaultLpStep TypedVaultQueueNiSteps
 open TypedVaultQueueNiReadback TypedVaultQueueLiveMath
 
 /-- Compiled live-AMM + multi-LP step relation tracking realised LP portfolio loss `lossDelta`. -/

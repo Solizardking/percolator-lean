@@ -192,9 +192,9 @@ The Lean 4 kernel (`leanprover/lean4:v4.36.0`) checks every proof on top of `Lea
   The burn is the receipt's whole queued request and the payout is exactly [`AbstractVaultSettleBurn.stPay`](Percolator/Verify/AbstractVaultSettleBurn.lean#L29).
   [`AbstractVaultSettleBook.settle_staged`](Percolator/Verify/AbstractVaultSettleBook.lean#L84) collects the pre-CPI facts on a serialized transaction
   ([`AbstractVaultSettleBook.SettleStaged`](Percolator/Verify/AbstractVaultSettleBook.lean#L37)).
-  Share ledger: [`TypedShareLedgerVaultTrace.settle_handler_preserves`](Percolator/Verify/TypedShareLedgerVaultTrace.lean#L1403) and [`TypedShareLedgerVaultTrace.vault_compiled_settle_preserves`](Percolator/Verify/TypedShareLedgerVaultTrace.lean#L1462) prove that Op 9
-  preserves `VaultShareLedgerInv` with the same dead shares, so [`TypedShareLedgerVaultTrace.vault_compiled_step_preserves`](Percolator/Verify/TypedShareLedgerVaultTrace.lean#L1530),
-  [`TypedShareLedgerVaultTrace.vault_compiled_trace_preserves_ledger`](Percolator/Verify/TypedShareLedgerVaultTrace.lean#L1561) and [`TypedShareLedgerVaultTrace.vault_compiled_trace_bootstrapped_dead_immutable`](Percolator/Verify/TypedShareLedgerVaultTrace.lean#L1576)
+  Share ledger: [`AbstractShareLedgerVaultTrace.settle_handler_preserves`](Percolator/Verify/AbstractShareLedgerVaultTraceF.lean#L13) and [`AbstractShareLedgerVaultTrace.vault_compiled_settle_preserves`](Percolator/Verify/AbstractShareLedgerVaultTraceF.lean#L70) prove that Op 9
+  preserves `VaultShareLedgerInv` with the same dead shares, so [`AbstractShareLedgerVaultTrace.vault_compiled_step_preserves`](Percolator/Verify/AbstractShareLedgerVaultTraceF.lean#L127),
+  [`AbstractShareLedgerVaultTrace.vault_compiled_trace_preserves_ledger`](Percolator/Verify/AbstractShareLedgerVaultTraceF.lean#L156) and [`AbstractShareLedgerVaultTrace.vault_compiled_trace_bootstrapped_dead_immutable`](Percolator/Verify/AbstractShareLedgerVaultTraceF.lean#L169)
   now range over every vault opcode (the step relation `VaultCompiledStepNoSelf.execute` no longer carries
   `byteArrayRead ix 0 ≠ 9`), and
   [`AbstractVaultLpReceiptNi.vault_compiled_step_preserves_ledger_and_readonly_receipt`](Percolator/Verify/AbstractVaultLpReceiptNi.lean#L207) covers a keeper Op 9
@@ -204,20 +204,20 @@ The Lean 4 kernel (`leanprover/lean4:v4.36.0`) checks every proof on top of `Lea
   zero-payout AND paying runs in the strict CPI environment of `VaultCompiledStepNoSelf.execute`: the settled
   receipt had a positive request, its committed `pendingWithdrawShares` is `0`, and the vault's committed
   `totalPendingShares` dropped by exactly that request. No `CoreCpiKeeps` premise is used. The Core CPI frame
-  is derived from [`TypedShareLedgerVaultWithdrawFinal.withdraw_payment_effects`](Percolator/Verify/TypedShareLedgerVaultWithdrawFinal.lean#L195) (one checked call keeps
+  is derived from [`AbstractShareLedgerVaultWithdrawFinal.withdraw_payment_effects`](Percolator/Verify/AbstractShareLedgerVaultWithdrawFinalB.lean#L10) (one checked call keeps
   every account owned by the vault program).
   Queue non-interference: [`AbstractVaultQueueNiSettle.vault_settle_commit_preserves`](Percolator/Verify/AbstractVaultQueueNiSettle.lean#L87) (step
   `CompiledVaultQueueStep.vaultSettle`, under the same Core CPI contract `VaultWithdrawCpiContract` as the Op 3
   step) feeds [`TypedVaultQueueNiTrace.compiled_vault_queue_ni`](Percolator/Verify/TypedVaultQueueNiTrace.lean#L215), and
-  [`AbstractVaultQueueLiveSettle.vault_settle_dispatch_authentic`](Percolator/Verify/AbstractVaultQueueLiveSettle.lean#L233) (step
+  [`AbstractVaultQueueLiveSettle.vault_settle_dispatch_authentic`](Percolator/Verify/AbstractVaultQueueLiveSettle.lean#L234) (step
   `CompiledVaultLiveQueueStep.vaultSettleAuth`, authentic linked Core CPI, no assumed contract) feeds
   [`AbstractVaultQueueLiveStory.compiled_lp_a_end_to_end_queued_payout`](Percolator/Verify/AbstractVaultQueueLiveStory.lean#L101) and
   [`AbstractVaultQueueLiveStory.compiled_lp_a_exit_liveness`](Percolator/Verify/AbstractVaultQueueLiveStory.lean#L187).
   Same-slot pool: [`AbstractSameSlotPoolTrace.vaultStepFlow`](Percolator/Verify/AbstractSameSlotPoolTrace.lean#L121) records an Op 9 flow (burn
   [`AbstractSameSlotPoolTrace.vaultSettleBurn`](Percolator/Verify/AbstractSameSlotPoolTrace.lean#L91), the queued request) against the participant whenever
-  account 2 is `p.owner`, [`AbstractSameSlotPoolVaultSettle.vault_settle_step`](Percolator/Verify/AbstractSameSlotPoolVaultSettle.lean#L65) proves that the settled
+  account 2 is `p.owner`, [`AbstractSameSlotPoolVaultSettle.vault_settle_step`](Percolator/Verify/AbstractSameSlotPoolVaultSettle.lean#L67) proves that the settled
   receipt loses at least that burn in withdrawal rights, and
-  [`AbstractSameSlotPool.fresh_slot_payout`](Percolator/Verify/AbstractSameSlotPool.lean#L166) and [`AbstractSameSlotPool.fresh_slot_net`](Percolator/Verify/AbstractSameSlotPool.lean#L176) hold with
+  [`AbstractSameSlotPool.fresh_slot_payout`](Percolator/Verify/AbstractSameSlotPool.lean#L167) and [`AbstractSameSlotPool.fresh_slot_net`](Percolator/Verify/AbstractSameSlotPool.lean#L177) hold with
   `PoolFlowStep.vaultExecute` over every vault opcode.
 - Other companion specs cover matcher blackout and quote checks, LimitMatcher ownership, trigger price
   and OCO sync, and vault NAV bounds.

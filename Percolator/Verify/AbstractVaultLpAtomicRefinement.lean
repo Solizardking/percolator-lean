@@ -31,7 +31,7 @@ open LeanSVM LeanSVM.Verify
 open Percolator.PercolatorVault
 open Percolator.Core.VaultOps
 open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractOpenOwnerBase
-open Percolator.Verify.TypedShareLedgerTrace
+open Percolator.Verify.AbstractShareLedgerTrace
 open Percolator.Verify.AbstractVaultLpNavMath
 open Percolator.Verify.AbstractVaultLpReceiptNi Percolator.Verify.AbstractVaultLpCoreCpi
 open Percolator.Verify.AbstractVaultLpWithdrawPre
@@ -92,7 +92,7 @@ theorem withdraw_zero_payout_atomic_eq {a : AbstractVaultWithdrawExists.Accs} {m
       omega
     simp only [SvmState.readU64, SvmState.readU32] at hLe
     simp only [hLe, decide_true, ↓reduceIte, beq_self_eq_true, Bool.true_or, SolanaM.pure]
-  · exact TypedShareLedgerInsDeposit.deposit_commit_mem c metas signers rfl
+  · exact AbstractShareLedgerInsDeposit.deposit_commit_mem c metas signers rfl
 
 /-- Authentic linked-CPI refinement theorem for positive-payout `handleWithdrawVault`:
 runs `pvWithdrawPreCpi` + `hwCpi` directly under

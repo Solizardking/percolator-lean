@@ -175,7 +175,7 @@ theorem compiled_settle_burn {a : SettleAccs} {pend curSlot curSh totSh live pay
   have pendPre : sB₃.readU64 (dataPtr a.receipt + PvRecOff.pendingWithdrawShares) = pend :=
     (by svm_pres_close : _ = sB.readU64 (dataPtr a.receipt + PvRecOff.pendingWithdrawShares)).trans
       ((keepWord capF rdata (by decide) (fun _ _ _ w => w)).trans hPend)
-  have eff := TypedShareLedgerVaultWithdraw.vault_receipt_burn_effect G.rspan G.ospan G.ro roomB hiB cov
+  have eff := AbstractShareLedgerVaultWithdraw.vault_receipt_burn_effect G.rspan G.ospan G.ro roomB hiB cov
     (pendPre ▸ cov) hApp
   have appF := TypedVaultQueueNiWithdrawAux.applyWithdraw_frame G.rspan G.ospan G.ro roomB hiB hApp
   have appS := (AbstractVaultWithdrawExists.app_pl _ _ _ _ _ _ _ roomB hApp).2

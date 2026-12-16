@@ -8,8 +8,8 @@ for `PercolatorVault` Op 0 (`InitVault`).
 namespace Percolator.Verify.AbstractSameSlotPoolVaultInitSplit
 
 open LeanSVM LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.DoStep Percolator Percolator.PercolatorVault
-open Percolator.Verify.TypedShareLedgerTrace Percolator.Verify.TypedShareLedgerOps
-open Percolator.Verify.TypedShareLedgerVault Percolator.Verify.TypedShareLedgerVaultTakeoverCommit
+open Percolator.Verify.AbstractShareLedgerTrace Percolator.Verify.AbstractShareLedgerOps
+open Percolator.Verify.AbstractShareLedgerVault Percolator.Verify.AbstractShareLedgerVaultTakeoverCommit
 
 def initFill (vault dex vaultPfl vaultFeeTok percProg allowedMatcherProg : AccountView)
     (pdaBump nAllowed8 : UInt8) (lockupSlots depositCap minDeposit withdrawDelaySlots : UInt64)

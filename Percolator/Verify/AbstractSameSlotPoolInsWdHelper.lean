@@ -8,7 +8,7 @@ for `InsuranceModule` Op 2 (`Withdraw`).
 namespace Percolator.Verify.AbstractSameSlotPoolInsWdHelper
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.InsuranceModule
-open Percolator.Verify.TypedModuleMathAndIns TypedShareLedgerIns TypedShareLedgerInsWithdraw
+open Percolator.Verify.TypedModuleMathAndIns AbstractShareLedgerIns AbstractShareLedgerInsWithdraw
 open Percolator.Verify.AbstractSameSlotPoolTypes AbstractSameSlotPoolInsRequest MathSpecs
 open WireAuto.CpiBufAuto (inAccMem)
 

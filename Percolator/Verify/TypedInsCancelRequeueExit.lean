@@ -30,7 +30,7 @@ open Percolator Percolator.InsuranceModule
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedInsuranceSpecs
 open Percolator.Verify.TypedCorePoolHistoryProjection
 open Percolator.Verify.TypedWithdrawQueueNiAgave Percolator.Verify.TypedQueueNiMath
-open Percolator.Verify.TypedShareLedgerOps Percolator.Verify.AbstractInsQueueNiTrace
+open Percolator.Verify.AbstractShareLedgerOps Percolator.Verify.AbstractInsQueueNiTrace
 open Percolator.Verify.TypedInsRequestCloseExists Percolator.Verify.TypedInsCancelExists
 open Percolator.Verify.TypedCancelRequeue Percolator.Verify.TypedInsWithdrawExists
 open Percolator.Verify.TypedCoreCpiDischarge Percolator.Verify.AbstractInsDelayedMath

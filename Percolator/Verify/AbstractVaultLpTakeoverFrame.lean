@@ -13,7 +13,7 @@ namespace Percolator.Verify.AbstractVaultLpTakeoverFrame
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec LeanSVM.Verify.MathSpecs
 open LeanSVM.Verify.DoStep
 open Percolator Percolator.PercolatorVault
-open Percolator.Verify.TypedShareLedgerVaultTakeover
+open Percolator.Verify.AbstractShareLedgerVaultTakeover
 open Percolator.Verify.AbstractVaultLpDeferredCpi
 open Percolator.Verify.AbstractVaultLpDeferredFrames
 

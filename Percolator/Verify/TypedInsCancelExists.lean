@@ -1,6 +1,6 @@
 import Percolator.Verify.TypedInsRequestCloseExists
 import Percolator.Verify.TypedInsuranceSpecs
-import Percolator.Verify.TypedShareLedgerOps
+import Percolator.Verify.AbstractShareLedgerOpsH
 
 /-!
 Constructive forward execution of `InsuranceModule.handleCancelWithdraw` (Op 5)
@@ -89,7 +89,7 @@ theorem ins_cancel_post {s t : SvmState} {input : Ptr} {receipt owner : AccountV
   rw [H.parsed] at hp1
   cases hp1
   obtain ⟨r2, o2, ix2, pid2, hp2, _, _, _, _, heff⟩ :=
-    TypedShareLedgerOps.ins_cancel_effect H.room.1 hi hrun
+    AbstractShareLedgerOps.ins_cancel_effect H.room.1 hi hrun
   rw [H.parsed] at hp2
   cases hp2
   have hsz : InsRecOff.size.toNat = 136 := rfl

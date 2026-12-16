@@ -17,9 +17,9 @@ dispatch-to-handler routing, entry key binding, zero-payout portfolio frame, and
 namespace Percolator.Verify.AbstractVaultQueueLiveWdKeys
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec LeanSVM.Verify.TxCommitFrame Percolator Percolator.PercolatorVault
-open TypedShareLedgerTrace TypedShareLedgerVaultWithdraw TypedVaultQueueNiReadback TypedVaultQueueNiWithdrawAux
-open TypedVaultQueueNiSteps TypedVaultQueueLiveMath AbstractVaultLpDelta TypedShareLedgerVaultWithdrawCommit
-open TypedShareLedgerVaultTrace AbstractSameSlotPoolVaultWdCpi TypedVaultQueueCpiDepFrame TypedVaultQueueCpiDepKeys
+open AbstractShareLedgerTrace AbstractShareLedgerVaultWithdraw TypedVaultQueueNiReadback TypedVaultQueueNiWithdrawAux
+open TypedVaultQueueNiSteps TypedVaultQueueLiveMath AbstractVaultLpDelta AbstractShareLedgerVaultWithdrawCommit
+open AbstractShareLedgerVaultTrace AbstractSameSlotPoolVaultWdCpi TypedVaultQueueCpiDepFrame TypedVaultQueueCpiDepKeys
 open TypedVaultQueueCpiCommitAux
 
 theorem wd_dispatch_to_handler {progId : Pubkey} {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey}

@@ -8,12 +8,12 @@ CPI invariance bridge for `PercolatorVault` Op 3 (`WithdrawVault`) in Issue #138
 namespace Percolator.Verify.AbstractSameSlotPoolVaultWdCpi
 
 open LeanSVM LeanSVM.Verify LeanSVM.CPI Percolator Percolator.PercolatorVault
-open Percolator.Verify.TypedShareLedgerTrace Percolator.Verify.TypedShareLedgerOps
-open Percolator.Verify.TypedShareLedgerVault Percolator.Verify.TypedShareLedgerVaultOps
-open Percolator.Verify.TypedShareLedgerVaultWithdraw
-open Percolator.Verify.TypedShareLedgerVaultWithdrawCommit
-open Percolator.Verify.TypedShareLedgerVaultTakeover
-open Percolator.Verify.TypedShareLedgerVaultTakeoverCommit
+open Percolator.Verify.AbstractShareLedgerTrace Percolator.Verify.AbstractShareLedgerOps
+open Percolator.Verify.AbstractShareLedgerVault Percolator.Verify.AbstractShareLedgerVaultOps
+open Percolator.Verify.AbstractShareLedgerVaultWithdraw
+open Percolator.Verify.AbstractShareLedgerVaultWithdrawCommit
+open Percolator.Verify.AbstractShareLedgerVaultTakeover
+open Percolator.Verify.AbstractShareLedgerVaultTakeoverCommit
 open Percolator.Verify.AbstractSameSlotPoolTypes Percolator.Verify.AbstractSameSlotPoolVaultPres
 open Percolator.Verify.AbstractSameSlotPoolVaultWdBook
 
@@ -50,7 +50,7 @@ theorem wd_entry_lengths {progId : Pubkey} {c : Chain} {metas : List TxAccMeta}
       (txSlotLayout c metas signers ix progId hCpi b.hB).origLen i := by
   let L := txSlotLayout c metas signers ix progId hCpi b.hB
   have hFacts := withdraw_pre_cpi_facts b nd hFrame
-  have hSuf := Percolator.Verify.TypedShareLedgerVaultTrace.withdraw_suffix_frame b nd hFrame
+  have hSuf := Percolator.Verify.AbstractShareLedgerVaultTrace.withdraw_suffix_frame b nd hFrame
   have hvalid := serializeTxWithCpi_valid_input_of_bounds c metas signers ix progId hCpi b.hB
   intro i
   have hAddr : L.lamportsPtr i + 8 = L.slotPtr i + ABI.accDataLenOffset := by

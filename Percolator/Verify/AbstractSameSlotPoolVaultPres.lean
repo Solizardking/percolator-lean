@@ -12,11 +12,11 @@ namespace Percolator.Verify.AbstractSameSlotPoolVaultPres
 open LeanSVM LeanSVM.Verify Percolator
 open LeanSVM.CPI LeanSVM.Verify.CpiInvokeAuto
 open Percolator.PercolatorVault
-open Percolator.Verify.TypedShareLedgerTrace
-open Percolator.Verify.TypedShareLedgerOps
-open Percolator.Verify.TypedShareLedgerVault
-open Percolator.Verify.TypedShareLedgerVaultOps
-open Percolator.Verify.TypedShareLedgerVaultTakeoverCommit
+open Percolator.Verify.AbstractShareLedgerTrace
+open Percolator.Verify.AbstractShareLedgerOps
+open Percolator.Verify.AbstractShareLedgerVault
+open Percolator.Verify.AbstractShareLedgerVaultOps
+open Percolator.Verify.AbstractShareLedgerVaultTakeoverCommit
 open Percolator.Verify.AbstractSameSlotPoolTypes
 open Percolator.Verify.AbstractSameSlotPoolTrace
 

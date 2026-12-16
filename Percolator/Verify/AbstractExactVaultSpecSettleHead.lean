@@ -68,7 +68,7 @@ theorem settle_head {a : SettleAccs} {n mk nm cap nav : UInt64} {s sC navOut ali
   have c1 := clkS.1
   have c2 := clkS.2
   obtain ⟨ctxF, ctxSp, ctxN, ctxR⟩ := ctx_frame (a := a) (mk := mk) (nm := nm) (sC := sC) (by omega) (by omega)
-  have navEff := TypedShareLedgerVault.vault_nav_stack (by omega) (by omega) hNav
+  have navEff := AbstractShareLedgerVault.vault_nav_stack (by omega) (by omega) hNav
   have n1 := navEff.2.1
   have n2 := navEff.2.2
   have sub : (n - 1).toNat = n.toNat - 1 := u64_sub_toNat_noWrap (a := n) (b := 1) (by
@@ -77,10 +77,10 @@ theorem settle_head {a : SettleAccs} {n mk nm cap nav : UInt64} {s sC navOut ali
   have top : STACK_MEM_HI.toNat < 2 ^ 63 := by decide
   have cnt : (navOut.readU64 ((settleQueued a sC).stackSp - 24 + 16)).toNat ≤ 255 := by
     rw [navEff.1.readU64_preserved (by omega) (by omega) (fun _ _ f => f.elim), ctxR]
-    refine TypedShareLedgerVaultDeposit.deposit_count_bound ?_ ?_ hCnt
+    refine AbstractShareLedgerVaultDeposit.deposit_count_bound ?_ ?_ hCnt
     · omega
     · omega
-  have spotEff := TypedShareLedgerVaultDeposit.deposit_spot_stack (by omega) (by omega) cnt hSpot
+  have spotEff := AbstractShareLedgerVaultDeposit.deposit_spot_stack (by omega) (by omega) cnt hSpot
   have p1 := spotEff.2.1
   have p2 := spotEff.2.2
   have hiN : (settleCtx a sC mk nm).stackSp.toNat ≤ STACK_MEM_HI.toNat := by omega

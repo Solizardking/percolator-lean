@@ -8,14 +8,14 @@
   on `CompWorld`.
 -/
 import Percolator.Verify.AbstractCompShares
-import Percolator.Verify.TypedShareLedgerVault
+import Percolator.Verify.AbstractShareLedgerVaultG
 import LeanSVM.Verify.Hygiene
 
 namespace Percolator.Verify.AbstractCompQueueShares
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.InsuranceModule Percolator.PercolatorVault
 open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractWorld
-open Percolator.Verify.TypedShareLedgerOps Percolator.Verify.TypedShareLedgerVault
+open Percolator.Verify.AbstractShareLedgerOps Percolator.Verify.AbstractShareLedgerVault
 open Percolator.Verify.AbstractCompShares
 
 /-- Insurance receipt queue update: one receipt gets a new `pending ≤ shares` and a new `exitCap`. -/

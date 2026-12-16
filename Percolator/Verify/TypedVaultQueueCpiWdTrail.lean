@@ -1,7 +1,7 @@
 import Percolator.Verify.TypedVaultQueueCpiDepFrame
 import Percolator.Verify.TypedVaultQueueCpiPriv
 import Percolator.Verify.TypedVaultQueueCpiCommitAux
-import Percolator.Verify.TypedShareLedgerVaultTrace
+import Percolator.Verify.AbstractShareLedgerVaultTraceF
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -14,9 +14,9 @@ namespace Percolator.Verify.TypedVaultQueueCpiWdTrail
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.TxCommitFrame
 open Percolator Percolator.PercolatorVault
-open Percolator.Verify.TypedShareLedgerVaultOps Percolator.Verify.TypedShareLedgerVaultTakeover
-open Percolator.Verify.TypedShareLedgerVaultWithdraw Percolator.Verify.TypedShareLedgerVaultWithdrawCommit
-open Percolator.Verify.TypedShareLedgerVaultTakeoverCommit Percolator.Verify.TypedShareLedgerVaultTrace
+open Percolator.Verify.AbstractShareLedgerVaultOps Percolator.Verify.AbstractShareLedgerVaultTakeover
+open Percolator.Verify.AbstractShareLedgerVaultWithdraw Percolator.Verify.AbstractShareLedgerVaultWithdrawCommit
+open Percolator.Verify.AbstractShareLedgerVaultTakeoverCommit Percolator.Verify.AbstractShareLedgerVaultTrace
 open Percolator.Verify.TypedVaultQueueCpiDepFrame Percolator.Verify.TypedVaultQueueCpiPriv
 open Percolator.Verify.TypedVaultQueueCpiCommitAux
 
@@ -189,7 +189,7 @@ theorem wd_pos_payout_priv
   simp only [positive, ite_true] at run
   svm_symexec run
   obtain ⟨_, after, transfer, gate⟩ := (bind_ok_iff ..).mp run
-  obtain rfl := TypedShareLedgerVaultWithdraw.vault_withdraw_exit_gate_state gate
+  obtain rfl := AbstractShareLedgerVaultWithdraw.vault_withdraw_exit_gate_state gate
   refine ⟨_, _, _, ?_, hstack, ?_, transfer, ?_⟩
   · svm_frame_close
   · simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true]

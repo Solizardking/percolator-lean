@@ -10,7 +10,7 @@ open Percolator.InsuranceModule Percolator.Verify.TypedChainComposition Percolat
 open Percolator.Verify.TypedAuthenticCoreReplayPrims Percolator.Verify.AbstractAuthenticModuleSlotRead
 open Percolator.Verify.AbstractAuthenticLinkedCommitWriteback Percolator.Verify.AbstractAuthenticLinkedMidInv
 open Percolator.Verify.TypedCorePoolHistoryProjection Percolator.Verify.TypedAgavePoolTrace
-open Percolator.Verify.TypedInsuranceSpecs Percolator.Verify.TypedShareLedgerIns
+open Percolator.Verify.TypedInsuranceSpecs Percolator.Verify.AbstractShareLedgerIns
 open Percolator.Verify.TypedBufferNavAndBounty Percolator.Verify.AbstractCoreLiveInsBuf
 open Percolator.Verify.AbstractCoreLiveClaim Percolator.Verify.AbstractCoreLiveTradeCore
 

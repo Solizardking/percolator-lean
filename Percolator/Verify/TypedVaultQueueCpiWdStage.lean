@@ -1,19 +1,19 @@
-import Percolator.Verify.TypedShareLedgerVaultWithdraw
+import Percolator.Verify.AbstractShareLedgerVaultWithdrawD
 import Percolator.Verify.TypedVaultQueueCpiBind
 import LeanSVM.Verify.Hygiene
 
 /-!
 Full 9-byte payload (`op` + `amount`) CPI staging theorem for `cpiVaultTransfer7`
 (Op 7 `WithdrawCollateral`, `0 ≤ nExtra ≤ 8` trailing read-only markets), extending
-`TypedShareLedgerVaultWithdraw.withdraw_cpi_wire_trail` with `u.readU64 (dataPtr + 1) = qty`.
+`AbstractShareLedgerVaultWithdraw.withdraw_cpi_wire_trail` with `u.readU64 (dataPtr + 1) = qty`.
 -/
 
 namespace Percolator.Verify.TypedVaultQueueCpiWdStage
 
 open LeanSVM LeanSVM.Verify LeanSVM.CPI LeanSVM.Verify.CpiInvokeAuto
 open Percolator Percolator.Core Percolator.PercolatorVault
-open Percolator.Verify.TypedShareLedgerVaultOps Percolator.Verify.TypedShareLedgerVaultTakeover
-open Percolator.Verify.TypedShareLedgerVaultWithdraw Percolator.Verify.TypedVaultQueueCpiBind
+open Percolator.Verify.AbstractShareLedgerVaultOps Percolator.Verify.AbstractShareLedgerVaultTakeover
+open Percolator.Verify.AbstractShareLedgerVaultWithdraw Percolator.Verify.TypedVaultQueueCpiBind
 
 def wdBaseViews (s : SvmState) (accs : Ptr) : List AccountView :=
   [0, 8, 16, 24, 32, 40, 48].map (fun k => s.readU64 (accs + k))

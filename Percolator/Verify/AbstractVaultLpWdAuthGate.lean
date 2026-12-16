@@ -19,8 +19,8 @@ namespace Percolator.Verify.AbstractVaultLpWdAuthGate
 open LeanSVM LeanSVM.Verify
 open LeanSVM.Verify.TxCommitFrame LeanSVM.Verify.LinkedCpiAuto LeanSVM.Verify.ByteArrayReadbackTactic
 open Percolator.PercolatorVault
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedShareLedgerTrace
-open Percolator.Verify.TypedShareLedgerVaultWithdraw Percolator.Verify.AbstractVaultDeposit
+open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractShareLedgerTrace
+open Percolator.Verify.AbstractShareLedgerVaultWithdraw Percolator.Verify.AbstractVaultDeposit
 open Percolator.Verify.AbstractVaultLpNavMath Percolator.Verify.AbstractVaultLpReceiptNi
 open Percolator.Verify.AbstractVaultLpCoreFrame Percolator.Verify.AbstractVaultLpDelta
 open Percolator.Verify.AbstractVaultLpWithdrawPre Percolator.Verify.AbstractVaultLpWithdrawPreProof

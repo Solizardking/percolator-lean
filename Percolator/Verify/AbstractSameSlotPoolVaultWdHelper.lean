@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractSameSlotPoolVaultDepCfg
-import Percolator.Verify.TypedShareLedgerVaultWithdrawCommit
+import Percolator.Verify.AbstractShareLedgerVaultWithdrawCommitB
 
 /-!
 Entry, clock, and NAV/lockup execution lemmas for `PercolatorVault`
@@ -9,10 +9,10 @@ Op 3 (`WithdrawVault`) in Issue #138.
 namespace Percolator.Verify.AbstractSameSlotPoolVaultWdHelper
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.PercolatorVault
-open Percolator.Verify.TypedShareLedgerTrace Percolator.Verify.TypedShareLedgerOps
-open Percolator.Verify.TypedShareLedgerVault Percolator.Verify.TypedShareLedgerVaultOps
-open Percolator.Verify.TypedShareLedgerVaultWithdraw
-open Percolator.Verify.TypedShareLedgerVaultWithdrawCommit
+open Percolator.Verify.AbstractShareLedgerTrace Percolator.Verify.AbstractShareLedgerOps
+open Percolator.Verify.AbstractShareLedgerVault Percolator.Verify.AbstractShareLedgerVaultOps
+open Percolator.Verify.AbstractShareLedgerVaultWithdraw
+open Percolator.Verify.AbstractShareLedgerVaultWithdrawCommit
 open Percolator.Verify.AbstractSameSlotPoolVaultDepCfg
 
 theorem wd_entry_extra {input : Ptr} {s t : SvmState}

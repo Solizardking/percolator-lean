@@ -11,7 +11,7 @@ namespace Percolator.Verify.TypedVaultQueueCpiDepKeys
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec LeanSVM.Verify.TxCommitFrame
 open Percolator Percolator.PercolatorVault
-open Percolator.Verify.TypedShareLedgerVaultDeposit
+open Percolator.Verify.AbstractShareLedgerVaultDeposit
 open Percolator.Verify.TypedVaultQueueNiReadback
 
 private theorem validInput_of_mem_eq {s1 s2 : SvmState} {input : Ptr}

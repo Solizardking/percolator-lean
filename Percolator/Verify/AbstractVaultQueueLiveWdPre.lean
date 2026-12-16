@@ -16,7 +16,7 @@ typed pre-CPI state (bundle, account binding, burn, payout bound, exact queued p
 namespace Percolator.Verify.AbstractVaultQueueLiveWdPre
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec LeanSVM.Verify.TxCommitFrame Percolator Percolator.PercolatorVault
-open TypedShareLedgerTrace TypedShareLedgerVaultWithdraw TypedShareLedgerVaultWithdrawCommit
+open AbstractShareLedgerTrace AbstractShareLedgerVaultWithdraw AbstractShareLedgerVaultWithdrawCommit
 open AbstractSameSlotPoolVaultWdHelper AbstractSameSlotPoolVaultWdSteps AbstractSameSlotPoolVaultWdPre
 open AbstractVaultLpDelta
 open AbstractVaultDeposit TypedVaultQueueNiSteps TypedQueueNiMath TypedVaultQueueNiReadback

@@ -9,7 +9,7 @@ open LeanSVM Verify MathSpecs Input Percolator InsuranceModule TypedChainComposi
 open TypedModuleMathAndIns TypedAuthenticCorePoolFrame AbstractAuthenticModuleCpiStage AbstractAuthenticModuleCpiCalls
 open AbstractAuthenticModuleLayout AbstractAuthenticModuleDepositStage AbstractAuthenticModuleWithdrawFrame
 open AbstractAuthenticModuleDepExtract AbstractAuthenticModuleSlotRead TypedCorePoolHistoryProjection
-open TypedShareLedgerIns AbstractInsQueueNiOppDepCpi AbstractInsQueueNiOppWdCpi
+open AbstractShareLedgerIns AbstractInsQueueNiOppDepCpi AbstractInsQueueNiOppWdCpi
 /-- Initial-state facts of a non-dup account slot: data length, key, and layout bounds. -/
 theorem nonDupSlot_base_facts {s : SvmState} {specs : List SerializedAccSpec} {ixLen : UInt64} (hv :
     ValidSerializedInput s ACC_MEM_LO specs ixLen) {k : Nat} (hk : k < specs.length) (hNd : (specs[k]'hk).isDup = false)

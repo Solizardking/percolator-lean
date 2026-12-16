@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedShareLedgerVaultWithdrawCommit
+import Percolator.Verify.AbstractShareLedgerVaultWithdrawCommitB
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -18,7 +18,7 @@ namespace Percolator.Verify.AbstractVaultSettleStage
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec Percolator Percolator.PercolatorVault
 open LeanSVM.AccountView (dataPtr keyPtr ownerPtr nextCursor)
-open Percolator.Verify.TypedShareLedgerVaultWithdraw
+open Percolator.Verify.AbstractShareLedgerVaultWithdraw
 open Percolator.Verify.AbstractVaultWithdrawExists (Accs hwB2)
 
 /-- Op 9 from the burn bounds to the receipt update: the whole queued request `pend` is burned, the payout

@@ -187,7 +187,7 @@ theorem compiled_settle_paid {a : SettleAccs} {payout mk nm : UInt64} {sPost t :
   refine ⟨(compiled_settle_exit_gate hGate).2, fun zero => ?_, fun pos => ?_⟩
   · subst zero
     unfold AbstractVaultWithdrawExists.hwCpi at h
-    exact TypedShareLedgerVaultWithdraw.vault_withdraw_exit_gate_state h
+    exact AbstractShareLedgerVaultWithdraw.vault_withdraw_exit_gate_state h
   · obtain ⟨accs, bump, u, fr, st, table, run, cfg⟩ := TypedVaultQueueCpiWdTrail.wd_pos_payout_priv pos room hi h
     exact ⟨accs, mk, nm, bump, u, fr, st, cfg, table, run⟩
 

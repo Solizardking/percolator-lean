@@ -4,7 +4,7 @@ import LeanSVM.Verify.Hygiene
 set_option autoImplicit false
 namespace Percolator.Verify.AbstractSameSlotPoolInsInit
 open LeanSVM LeanSVM.Verify Percolator LeanSVM.CPI LeanSVM.Verify.CpiInvokeAuto Percolator.InsuranceModule
-open Percolator.Verify.TypedShareLedgerTrace TypedShareLedgerOps AbstractSameSlotPoolTypes
+open Percolator.Verify.AbstractShareLedgerTrace AbstractShareLedgerOps AbstractSameSlotPoolTypes
 private def insFill (pool market dex mint core : AccountView) (bump kind : UInt8) (cd dl mktId : UInt64) :
     SolanaM Unit := do
   let data := pool.dataPtr

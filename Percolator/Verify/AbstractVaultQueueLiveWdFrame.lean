@@ -9,7 +9,7 @@ import LeanSVM.Verify.Hygiene
 namespace Percolator.Verify.AbstractVaultQueueLiveWdFrame
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec LeanSVM.Verify.TxCommitFrame Percolator Percolator.PercolatorVault
-open TypedShareLedgerTrace TypedShareLedgerVaultWithdraw TypedShareLedgerVaultWithdrawCommit
+open AbstractShareLedgerTrace AbstractShareLedgerVaultWithdraw AbstractShareLedgerVaultWithdrawCommit
   AbstractSameSlotPoolVaultWdPre
 open AbstractVaultDeposit TypedVaultQueueNiWithdrawAux
 

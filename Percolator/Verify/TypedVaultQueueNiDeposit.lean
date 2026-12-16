@@ -15,7 +15,7 @@ namespace Percolator.Verify.TypedVaultQueueNiDeposit
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec LeanSVM.Verify.CpiInvokeAuto
 open Percolator PercolatorVault
-open Percolator.Verify.TypedShareLedgerTrace
+open Percolator.Verify.AbstractShareLedgerTrace
 open Percolator.Verify.AbstractVaultDeposit
 open Percolator.Verify.TypedVaultWire
 open Percolator.Verify.TypedVaultSpecs

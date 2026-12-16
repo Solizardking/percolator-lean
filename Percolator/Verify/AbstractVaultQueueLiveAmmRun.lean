@@ -18,7 +18,7 @@ namespace Percolator.Verify.AbstractVaultQueueLiveAmmRun
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.PercolatorVault Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedCoreOwnerScopedNi
-open Percolator.Verify.TypedShareLedgerTrace Percolator.Verify.AbstractOpenOwnerBase
+open Percolator.Verify.AbstractShareLedgerTrace Percolator.Verify.AbstractOpenOwnerBase
 open Percolator.Verify.AbstractVaultLpReceiptNi Percolator.Verify.AbstractVaultLpOracleAmmHandler
 open Percolator.Verify.AbstractVaultLpDelta Percolator.Verify.AbstractVaultLpStep
 open Percolator.Verify.AbstractVaultLpHistory Percolator.Verify.AbstractVaultLpWitnessFixture

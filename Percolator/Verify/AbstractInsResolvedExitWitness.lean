@@ -19,7 +19,7 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractInsResolvedExitWitness
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.Core Percolator.InsuranceModule
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedShareLedgerTrace
+open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractShareLedgerTrace
 open Percolator.Verify.AbstractInsDelayedFixture Percolator.Verify.AbstractInsDelayedBridge
 open Percolator.Verify.TypedInsResolvedExitMath Percolator.Verify.AbstractInsResolvedExitFixture
 open Percolator.Verify.AbstractInsResolvedExitSteps Percolator.Verify.AbstractInsResolvedExitDep

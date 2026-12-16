@@ -72,7 +72,7 @@ theorem matcher_cpi_keeps {a : MatcherAccs} {s t : SvmState} {vk : Ptr} {bump : 
     (cpi : matcherCpi a.perc a.pfl a.auth a.mc vk bump s = .ok () t) :
     Kept s t (dataPtr a.vault) PvOff.size [] ∧
       VaultRec.read t (dataPtr a.vault) = setMatcherVault (VaultRec.read s (dataPtr a.vault)) := by
-  obtain ⟨_, _, wire, ok, _⟩ := TypedShareLedgerVault.vault_matcher_wire room hi
+  obtain ⟨_, _, wire, ok, _⟩ := AbstractShareLedgerVault.vault_matcher_wire room hi
     (fun v hv => AccWindow.of_inAccMem (G.apart v hv).window) cpi
   exact record_kept (.refl _ _) wire ok hi G.vspan G.apart
 

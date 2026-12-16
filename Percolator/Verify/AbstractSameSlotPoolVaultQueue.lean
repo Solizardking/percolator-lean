@@ -9,8 +9,8 @@ Op 5 (`RequestWithdrawVault`) and Op 6 (`CancelWithdrawVault`).
 namespace Percolator.Verify.AbstractSameSlotPoolVaultQueue
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.PercolatorVault
-open Percolator.Verify.TypedShareLedgerTrace Percolator.Verify.TypedShareLedgerOps
-open Percolator.Verify.TypedShareLedgerVault Percolator.Verify.TypedShareLedgerVaultOps
+open Percolator.Verify.AbstractShareLedgerTrace Percolator.Verify.AbstractShareLedgerOps
+open Percolator.Verify.AbstractShareLedgerVault Percolator.Verify.AbstractShareLedgerVaultOps
 open Percolator.Verify.TypedVaultAmmRewards Percolator.Verify.AbstractSameSlotPoolTypes
 open Percolator.Verify.AbstractSameSlotPoolTrace Percolator.Verify.AbstractSameSlotPoolVaultPres
 open Percolator.Verify.AbstractSameSlotPoolVaultQueueHelper

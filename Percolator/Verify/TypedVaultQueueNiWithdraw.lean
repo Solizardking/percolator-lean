@@ -8,8 +8,8 @@ import LeanSVM.Verify.Hygiene
 namespace Percolator.Verify.TypedVaultQueueNiWithdraw
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec LeanSVM.Verify.TxCommitFrame
-open Percolator PercolatorVault Percolator.Verify.TypedShareLedgerTrace
-open Percolator.Verify.TypedShareLedgerVaultWithdraw Percolator.Verify.TypedShareLedgerVaultWithdrawCommit
+open Percolator PercolatorVault Percolator.Verify.AbstractShareLedgerTrace
+open Percolator.Verify.AbstractShareLedgerVaultWithdraw Percolator.Verify.AbstractShareLedgerVaultWithdrawCommit
 open Percolator.Verify.AbstractVaultDeposit Percolator.Verify.TypedQueueNiMath
 open Percolator.Verify.TypedVaultQueueNiSteps Percolator.Verify.TypedVaultQueueNiWithdrawAux
 
@@ -58,21 +58,21 @@ private theorem withdraw_nav_stack_facts
     obtain ⟨⟨⟩, aligned, spotRun, tail⟩ := (bind_ok_iff ..).mp tail
     have hLo := hstack.1
     have hHi := hstack.2
-    have navEff := Percolator.Verify.TypedShareLedgerVault.vault_nav_stack (by omega) (by omega) navRun
+    have navEff := Percolator.Verify.AbstractShareLedgerVault.vault_nav_stack (by omega) (by omega) navRun
     have navFrame := navEff.1
     have count : (v.readU64 (mCtx + 16)).toNat ≤ 255 := by
       have stored : v.readU64 (mCtx + 16) = nMkts := by svm_pres_close
       rw [stored]
       have hSub := u64_sub_toNat_noWrap (a := n) (b := 1) (by change 1 ≤ n.toNat
                                                               omega)
-      exact Percolator.Verify.TypedShareLedgerVaultDeposit.deposit_count_bound
+      exact Percolator.Verify.AbstractShareLedgerVaultDeposit.deposit_count_bound
         (by rw [hSub]
             change n.toNat - 1 ≤ 255
             omega)
         (by rw [hSub]
             change 10 ≤ n.toNat - 1
             omega) hpvDepositMktCount
-    have spotEff := Percolator.Verify.TypedShareLedgerVaultDeposit.deposit_spot_stack
+    have spotEff := Percolator.Verify.AbstractShareLedgerVaultDeposit.deposit_spot_stack
       (by have := navEff.2.1
           omega) (by have := navEff.2.2
                      omega) count spotRun

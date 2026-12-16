@@ -10,7 +10,7 @@ open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritabl
 open LeanSVM.Verify LeanSVM.Verify.TxCommitFrame LeanSVM.Verify.MathSpecs
 open LeanSVM.Verify.WireAuto.CpiBufAuto LeanSVM.Verify.TxForward
 open Percolator PercolatorVault
-open Percolator.Verify.TypedShareLedgerTrace
+open Percolator.Verify.AbstractShareLedgerTrace
 open Percolator.Verify.AbstractVaultDeposit
 open Percolator.Verify.TypedVaultQueueNiSteps
 open Percolator.Verify.TypedVaultQueueNiDeposit

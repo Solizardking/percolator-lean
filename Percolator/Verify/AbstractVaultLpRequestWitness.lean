@@ -15,7 +15,7 @@ namespace Percolator.Verify.AbstractVaultLpRequestWitness
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.PercolatorVault
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedCoreOwnerScopedNi
-open Percolator.Verify.TypedShareLedgerTrace Percolator.Verify.AbstractOpenOwnerBase
+open Percolator.Verify.AbstractShareLedgerTrace Percolator.Verify.AbstractOpenOwnerBase
 open Percolator.Verify.AbstractVaultLpNavMath Percolator.Verify.AbstractVaultLpReceiptNi
 open Percolator.Verify.AbstractVaultLpStep Percolator.Verify.AbstractVaultLpHistory
 open Percolator.Verify.AbstractVaultLpWitnessFixture

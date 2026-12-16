@@ -13,8 +13,8 @@ namespace Percolator.Verify.AbstractVaultLpWitnessFixture
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.PercolatorVault Percolator.OracleAmmMatcher
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedCoreOwnerScopedNi
-open Percolator.Verify.TypedShareLedgerTrace Percolator.Verify.AbstractOpenOwnerBase
-open Percolator.Verify.TypedShareLedgerVault Percolator.Verify.AbstractVaultLpNavMath
+open Percolator.Verify.AbstractShareLedgerTrace Percolator.Verify.AbstractOpenOwnerBase
+open Percolator.Verify.AbstractShareLedgerVault Percolator.Verify.AbstractVaultLpNavMath
 open Percolator.Verify.AbstractVaultLpReceiptNi Percolator.Verify.AbstractVaultLpDelta
 open Percolator.Verify.AbstractVaultLpStep Percolator.Verify.AbstractVaultLpHistory
 

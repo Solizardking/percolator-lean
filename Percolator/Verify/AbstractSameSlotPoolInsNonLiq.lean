@@ -9,7 +9,7 @@ Same-slot timing, ledger, and non-increasing `rights` preservation for
 namespace Percolator.Verify.AbstractSameSlotPoolInsNonLiq
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.InsuranceModule
-open Percolator.Verify.TypedShareLedgerTrace TypedShareLedgerOps TypedShareLedgerIns
+open Percolator.Verify.AbstractShareLedgerTrace AbstractShareLedgerOps AbstractShareLedgerIns
 open Percolator.Verify.AbstractSameSlotPoolTypes AbstractSameSlotPoolTrace AbstractSameSlotPoolInsInit
 open Percolator.Verify.AbstractSameSlotPoolInsRequest
 

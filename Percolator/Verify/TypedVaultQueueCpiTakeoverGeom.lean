@@ -9,8 +9,8 @@ namespace Percolator.Verify.TypedVaultQueueCpiTakeoverGeom
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.CpiInvokeAuto
 open Percolator Percolator.Core Percolator.PercolatorVault
-open Percolator.Verify.TypedShareLedgerVaultOps Percolator.Verify.TypedShareLedgerVaultTakeover
-open Percolator.Verify.TypedShareLedgerVaultTakeoverCommit
+open Percolator.Verify.AbstractShareLedgerVaultOps Percolator.Verify.AbstractShareLedgerVaultTakeover
+open Percolator.Verify.AbstractShareLedgerVaultTakeoverCommit
 open Percolator.Verify.TypedInsuranceSpecs Percolator.Verify.TypedAuthenticCorePoolCpi
 open Percolator.Verify.TypedVaultQueueCpiGeom Percolator.Verify.TypedVaultQueueCpiBind
 open Percolator.Verify.TypedVaultQueueCpiTakeoverAuthHelpers Percolator.Verify.TypedVaultQueueCpiTakeoverAuth

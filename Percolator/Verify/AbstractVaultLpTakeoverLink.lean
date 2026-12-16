@@ -15,7 +15,7 @@ namespace Percolator.Verify.AbstractVaultLpTakeoverLink
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.TxCommitFrame
 open Percolator.PercolatorVault
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedShareLedgerTrace
+open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractShareLedgerTrace
 open Percolator.Verify.AbstractVaultLpReceiptNi
 open Percolator.Verify.AbstractVaultLpDeferredCpi Percolator.Verify.AbstractVaultLpTakeoverFrame
 open Percolator.Verify.AbstractVaultLpVaultLink

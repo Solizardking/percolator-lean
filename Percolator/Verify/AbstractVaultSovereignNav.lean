@@ -18,7 +18,7 @@ open Percolator Percolator.Core Percolator.PercolatorVault
 open Percolator.Verify.AbstractVaultWithdrawExists Percolator.Verify.AbstractVaultWithdrawCpi
 open Percolator.Verify.AbstractVaultWithdrawFinal Percolator.Verify.AbstractVaultWithdrawFull
 open Percolator.Verify.TypedVaultCpiDischarge Percolator.Verify.AbstractInsAndVaultDelayedExit
-open Percolator.Verify.TypedShareLedgerVaultOps
+open Percolator.Verify.AbstractShareLedgerVaultOps
 open Percolator.Verify.TypedVaultQueueCpiBind Percolator.Verify.TypedVaultQueueCpiTransfer
 
 private theorem vaultPfl_field_avoids_wall (a : Accs) (ix : LeanSVM.ByteSlice) (lay : Lay a ix)

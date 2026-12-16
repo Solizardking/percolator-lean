@@ -15,8 +15,8 @@ namespace Percolator.Verify.AbstractVaultLpTakeoverLiqCpi
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.CpiInvokeAuto
 open Percolator.PercolatorVault
-open Percolator.Verify.TypedShareLedgerVaultOps Percolator.Verify.TypedShareLedgerVaultTakeover
-open Percolator.Verify.TypedShareLedgerVaultTakeoverCommit
+open Percolator.Verify.AbstractShareLedgerVaultOps Percolator.Verify.AbstractShareLedgerVaultTakeover
+open Percolator.Verify.AbstractShareLedgerVaultTakeoverCommit
 open Percolator.Verify.AbstractVaultLpTakeoverLiqMode1 Percolator.Verify.AbstractVaultLpTakeoverLiqCommit
 
 /-- Phase 1 (`cpiTakeoverLiquidateSigned`, Core Op 12) under

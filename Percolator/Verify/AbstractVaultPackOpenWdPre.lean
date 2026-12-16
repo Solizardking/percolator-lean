@@ -64,10 +64,10 @@ theorem open_wd_pre_cpi_symbolic {s0 uB2 : SvmState} {a0 a : Accs} {ix : LeanSVM
     (hClkFr.trans_union (by svm_frame_close)).weaken (fun _ h => h.elim False.elim id)
   have hLo5 := hstack.1
   have hHi5 := hstack.2
-  have hNavEff := Percolator.Verify.TypedShareLedgerVault.vault_nav_stack (by omega) (by omega) navRun
+  have hNavEff := Percolator.Verify.AbstractShareLedgerVault.vault_nav_stack (by omega) (by omega) navRun
   have navFrame := hNavEff.1
   have hN2 := hNavEff.2.2
-  have hSpotEff := Percolator.Verify.TypedShareLedgerVaultDeposit.deposit_spot_stack (by
+  have hSpotEff := Percolator.Verify.AbstractShareLedgerVaultDeposit.deposit_spot_stack (by
       have := hNavEff.2.1
       omega) (by omega) (by
       rw [show vNav.readU64 (mCtx + 16) = nMkts from by svm_pres_close, hNmEq]

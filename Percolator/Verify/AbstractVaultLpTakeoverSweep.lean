@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedVaultQueueCpiTransfer
-import Percolator.Verify.TypedShareLedgerVaultTakeoverCommit
+import Percolator.Verify.AbstractShareLedgerVaultTakeoverCommitE
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -16,8 +16,8 @@ namespace Percolator.Verify.AbstractVaultLpTakeoverSweep
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.CpiInvokeAuto
 open Percolator Percolator.Core Percolator.PercolatorVault
-open Percolator.Verify.TypedShareLedgerVaultOps Percolator.Verify.TypedShareLedgerVaultTakeover
-open Percolator.Verify.TypedShareLedgerVaultTakeoverCommit
+open Percolator.Verify.AbstractShareLedgerVaultOps Percolator.Verify.AbstractShareLedgerVaultTakeover
+open Percolator.Verify.AbstractShareLedgerVaultTakeoverCommit
 open Percolator.Verify.TypedVaultQueueCpiTransfer
 
 /-- Compiled Phase 3 keeper-fee sweep under

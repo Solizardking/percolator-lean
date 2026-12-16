@@ -1,5 +1,5 @@
-import Percolator.Verify.TypedShareLedgerVaultOps
-import Percolator.Verify.TypedShareLedgerVaultDeposit
+import Percolator.Verify.AbstractShareLedgerVaultOpsD
+import Percolator.Verify.AbstractShareLedgerVaultDepositG
 import Percolator.Verify.TypedVaultQueueNiReadback
 import LeanSVM.Verify.Hygiene
 
@@ -12,7 +12,7 @@ namespace Percolator.Verify.TypedVaultQueueCpiDepFrame
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.TxCommitFrame
 open Percolator Percolator.PercolatorVault
-open Percolator.Verify.TypedShareLedgerVaultOps Percolator.Verify.TypedShareLedgerVaultDeposit
+open Percolator.Verify.AbstractShareLedgerVaultOps Percolator.Verify.AbstractShareLedgerVaultDeposit
 open Percolator.Verify.TypedVaultQueueNiReadback
 
 instance instDecidableEqOriginalSlotIndex {accs : List SerializedAccSpec} :

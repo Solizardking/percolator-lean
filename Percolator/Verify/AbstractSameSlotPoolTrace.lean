@@ -14,11 +14,11 @@ namespace Percolator.Verify.AbstractSameSlotPoolTrace
 
 open LeanSVM LeanSVM.Verify Percolator
 open Percolator.InsuranceModule Percolator.PercolatorVault
-open Percolator.Verify.TypedShareLedgerTrace
-open Percolator.Verify.TypedShareLedgerOps
-open Percolator.Verify.TypedShareLedgerVaultOps
-open Percolator.Verify.TypedShareLedgerVaultTakeoverCommit
-open Percolator.Verify.TypedShareLedgerVaultWithdrawFinal
+open Percolator.Verify.AbstractShareLedgerTrace
+open Percolator.Verify.AbstractShareLedgerOps
+open Percolator.Verify.AbstractShareLedgerVaultOps
+open Percolator.Verify.AbstractShareLedgerVaultTakeoverCommit
+open Percolator.Verify.AbstractShareLedgerVaultWithdrawFinal
 open Percolator.Verify.AbstractSameSlotPoolTypes
 
 def insWithdrawPayout (c : Chain) (kind : PoolKind) (metas : List TxAccMeta) (ix : ByteArray) : Nat :=
@@ -245,7 +245,7 @@ theorem PoolFlowStep.toInsStep {p : Pool} {c d : Chain} {f : Flow}
 
 theorem PoolFlowStep.toVaultStep {p : Pool} {c d : Chain} {f : Flow}
     (hk : p.kind = .vault) (step : PoolFlowStep p c d f) :
-    TypedShareLedgerVaultWithdrawFinal.VaultCompiledStepNoSelf p.program c d := by
+    AbstractShareLedgerVaultWithdrawFinal.VaultCompiledStepNoSelf p.program c d := by
   cases step with
   | insExecute hik _ _ _ _ _ _ _ _ =>
       rcases hik with h | h
@@ -264,7 +264,7 @@ theorem PoolSlotTrace.toInsTrace {p : Pool} {c d : Chain} {fs : List Flow}
 
 theorem PoolSlotTrace.toVaultTrace {p : Pool} {c d : Chain} {fs : List Flow}
     (hk : p.kind = .vault) (tr : PoolSlotTrace p c d fs) :
-    TypedShareLedgerVaultWithdrawFinal.VaultCompiledTraceNoSelf p.program c d := by
+    AbstractShareLedgerVaultWithdrawFinal.VaultCompiledTraceNoSelf p.program c d := by
   induction tr with
   | refl => exact .refl _
   | snoc _ step ih => exact .snoc ih (step.toVaultStep hk)

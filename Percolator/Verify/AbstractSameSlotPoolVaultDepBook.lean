@@ -9,9 +9,9 @@ field readbacks on `staged`.
 namespace Percolator.Verify.AbstractSameSlotPoolVaultDepBook
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.PercolatorVault
-open Percolator.Verify.TypedShareLedgerTrace Percolator.Verify.TypedShareLedgerOps
-open Percolator.Verify.TypedShareLedgerVault Percolator.Verify.TypedShareLedgerVaultOps
-open Percolator.Verify.TypedShareLedgerVaultDeposit Percolator.Verify.AbstractSameSlotPoolTypes
+open Percolator.Verify.AbstractShareLedgerTrace Percolator.Verify.AbstractShareLedgerOps
+open Percolator.Verify.AbstractShareLedgerVault Percolator.Verify.AbstractShareLedgerVaultOps
+open Percolator.Verify.AbstractShareLedgerVaultDeposit Percolator.Verify.AbstractSameSlotPoolTypes
 open Percolator.Verify.AbstractSameSlotPoolTrace Percolator.Verify.AbstractSameSlotPoolVaultPres
 open Percolator.Verify.AbstractSameSlotPoolVaultDepCfg Percolator.Verify.AbstractSameSlotPoolVaultDepHelper
 open Percolator.Verify.AbstractSameSlotPoolVaultDepBundle

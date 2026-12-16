@@ -11,7 +11,7 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractVaultQueueLiveQueueOp
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.PercolatorVault
-open TypedShareLedgerTrace TypedShareLedgerVault TypedQueueNiMath AbstractVaultLpDelta AbstractOpenOwnerBase
+open AbstractShareLedgerTrace AbstractShareLedgerVault TypedQueueNiMath AbstractVaultLpDelta AbstractOpenOwnerBase
 open AbstractVaultLpStepProof TypedVaultQueueNiSteps TypedVaultQueueLiveMath AbstractVaultQueueLivePin
 
 theorem vault_cancel_preserves_pin {cfg : VaultLpConfig} {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey}

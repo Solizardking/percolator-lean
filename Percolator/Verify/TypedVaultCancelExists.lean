@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractVaultWithdrawExistsC
-import Percolator.Verify.TypedShareLedgerVault
+import Percolator.Verify.AbstractShareLedgerVaultG
 import Percolator.Verify.TypedVaultAmmRewards
 
 /-!
@@ -180,7 +180,7 @@ theorem vault_cancel_post {s t : SvmState} {input : Ptr} {vault receipt owner : 
   rw [H.parsed] at hp1
   cases hp1
   obtain ⟨v2, r2, o2, ix2, pid2, hp2, _, _, _, _, _, _, _, _, heff⟩ :=
-    TypedShareLedgerVault.vault_cancel_effect H.room.1 hi hrun
+    AbstractShareLedgerVault.vault_cancel_effect H.room.1 hi hrun
   rw [H.parsed] at hp2
   cases hp2
   have hvSpan : SpanValid vault.dataPtr PvOff.size := by

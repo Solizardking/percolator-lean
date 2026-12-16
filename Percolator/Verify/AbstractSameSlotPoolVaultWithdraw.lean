@@ -11,9 +11,11 @@ Op 3 (`WithdrawVault`). The Core payment stage `wd_cpi_same_slot` is shared with
 namespace Percolator.Verify.AbstractSameSlotPoolVaultWithdraw
 
 open LeanSVM LeanSVM.Verify LeanSVM.CPI LeanSVM.Verify.CpiInvokeAuto Percolator Percolator.PercolatorVault
-open Percolator.Verify.TypedShareLedgerTrace TypedShareLedgerOps TypedShareLedgerVault TypedShareLedgerVaultOps
-open Percolator.Verify.TypedShareLedgerVaultWithdraw TypedShareLedgerVaultWithdrawCommit TypedShareLedgerVaultTakeover
-open Percolator.Verify.TypedShareLedgerVaultTakeoverCommit TypedShareLedgerVaultTrace
+open Percolator.Verify.AbstractShareLedgerTrace AbstractShareLedgerOps AbstractShareLedgerVault
+open AbstractShareLedgerVaultOps
+open Percolator.Verify.AbstractShareLedgerVaultWithdraw AbstractShareLedgerVaultWithdrawCommit
+open AbstractShareLedgerVaultTakeover
+open Percolator.Verify.AbstractShareLedgerVaultTakeoverCommit AbstractShareLedgerVaultTrace
 open Percolator.Verify.AbstractSameSlotPoolTypes AbstractSameSlotPoolTrace AbstractSameSlotPoolVaultPres
 open Percolator.Verify.AbstractSameSlotPoolVaultNonLiq AbstractSameSlotPoolVaultDeposit
 open Percolator.Verify.AbstractSameSlotPoolVaultWdSteps AbstractSameSlotPoolVaultWdBook
@@ -71,8 +73,8 @@ theorem wd_cpi_same_slot {p : Pool} {c : Chain} {metas : List TxAccMeta}
       (by omega) (by omega) slots trailing trailLength (takeover_trail_path_stack prep trailPath)
       trailSlots lengths transfer
     let call : CpiCallArgs := ⟨buf, buf + 280, 7 + nm, buf + 1136 + 56, 1⟩
-    have cfg := TypedShareLedgerVaultWithdrawFinal.withdraw_transfer_config a.percProg mk accs payout a.vault.keyPtr nm
-      bump staged () t transfer
+    have cfg := AbstractShareLedgerVaultWithdrawFinal.withdraw_transfer_config a.percProg mk accs payout
+      a.vault.keyPtr nm bump staged () t transfer
     have callCfg := takeover_call_config ok.run
     have noLinked : called.linkedCalleeProgs = [] :=
       (callCfg.2.1.symm.trans cfg.2).trans (linkedStage.trans st.unlinked)

@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedVaultQueueCpiBind
-import Percolator.Verify.TypedShareLedgerVaultDeposit
+import Percolator.Verify.AbstractShareLedgerVaultDepositG
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -12,7 +12,7 @@ namespace Percolator.Verify.TypedVaultQueueCpiTransfer
 
 open LeanSVM LeanSVM.Verify LeanSVM.CPI LeanSVM.Verify.CpiInvokeAuto
 open Percolator Percolator.Core Percolator.PercolatorVault
-open Percolator.Verify.TypedShareLedgerVaultOps Percolator.Verify.TypedAuthenticCorePoolCpi
+open Percolator.Verify.AbstractShareLedgerVaultOps Percolator.Verify.TypedAuthenticCorePoolCpi
 open Percolator.Verify.TypedVaultQueueCpiSys Percolator.Verify.TypedVaultQueueCpiBind
 
 theorem expectedCpiInfos_bind {ι : Type} [DecidableEq ι] {L : OriginalSlotLayout ι}

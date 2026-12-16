@@ -14,7 +14,7 @@ returns exactly `proratedClaimPayout`), and `wd_b1_exact_queued` (branch-1 exact
 namespace Percolator.Verify.AbstractVaultQueueLiveWdMid
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec Percolator Percolator.PercolatorVault
-open TypedShareLedgerVault TypedShareLedgerVaultDeposit TypedShareLedgerVaultWithdraw AbstractVaultDeposit
+open AbstractShareLedgerVault AbstractShareLedgerVaultDeposit AbstractShareLedgerVaultWithdraw AbstractVaultDeposit
 open AbstractSameSlotPoolVaultDepCfg TypedVaultQueueNiSteps TypedQueueNiMath TypedVaultQueueCpiPriv
 open AbstractVaultQueueLiveStagePriv AbstractSameSlotPoolVaultWdSteps
 

@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractVaultLpTakeoverLiqAux
-import Percolator.Verify.TypedShareLedgerOps
+import Percolator.Verify.AbstractShareLedgerOpsH
 import LeanSVM.Verify.CpiInvokeAuto
 import LeanSVM.Verify.Hygiene
 
@@ -73,7 +73,7 @@ private theorem mirror_tokId {s s' : SvmState} {tok : AccountView} {accs4 amount
   have hNotSys : ¬ isSystemProgInv s₁₃.mem (call.inv s₁₃) := fun h => hTok
     (congrArg Pubkey.w0 (hPk.symm.trans ((isSystemProgInv_iff_readPubkey s₁₃ _).mp h)))
   exact hPk.symm.trans ((isSplTokenV1Inv_iff_readPubkey s₁₃ _).mp (Classical.byContradiction fun hN =>
-    absurd (congrArg Prod.fst ((TypedShareLedgerOps.defaultCpiHandler_external_rejects hN hNotSys).symm.trans
+    absurd (congrArg Prod.fst ((AbstractShareLedgerOps.defaultCpiHandler_external_rejects hN hNotSys).symm.trans
       hDef)) (by simp)))
 
 private theorem mirrorTransfer_hdrs {cs s sMid s' : SvmState}

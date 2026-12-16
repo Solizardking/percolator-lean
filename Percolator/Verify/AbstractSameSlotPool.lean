@@ -8,7 +8,8 @@ Top-level compiled same-slot atomic extraction theorems (Issue #138):
 -/
 namespace Percolator.Verify.AbstractSameSlotPool
 open LeanSVM LeanSVM.Verify Percolator Percolator.InsuranceModule Percolator.PercolatorVault
-open Percolator.Verify.TypedShareLedgerTrace TypedShareLedgerOps TypedShareLedgerVault TypedShareLedgerVaultTrace
+open Percolator.Verify.AbstractShareLedgerTrace AbstractShareLedgerOps AbstractShareLedgerVault
+open AbstractShareLedgerVaultTrace
 open Percolator.Verify.AbstractSameSlotPoolTypes AbstractSameSlotPoolTrace AbstractSameSlotPoolInsWithdraw
 open Percolator.Verify.AbstractSameSlotPoolVaultSettle
 
@@ -101,7 +102,7 @@ theorem poolLedger_step {p : Pool} {c d : Chain} {f : Flow} (inv : PoolLedger p 
       simp only [PoolLedger, kindOk] at inv ⊢
       obtain ⟨keys, dead, hInv⟩ := inv
       obtain ⟨keys', dead', hInv', _, _⟩ := vault_compiled_step_preserves
-        (TypedShareLedgerVaultWithdrawFinal.VaultCompiledStepNoSelf.execute c metas signers ix hCpi bounds env)
+        (AbstractShareLedgerVaultWithdrawFinal.VaultCompiledStepNoSelf.execute c metas signers ix hCpi bounds env)
         hInv
       exact ⟨keys', dead', hInv'⟩
   | external ext different _ _ _ run _ =>

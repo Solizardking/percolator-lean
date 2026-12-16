@@ -9,7 +9,7 @@ namespace Percolator.Verify.TypedVaultQueueNiWithdrawAux
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec LeanSVM.Verify.TxCommitFrame
 open Percolator PercolatorVault
-open Percolator.Verify.TypedShareLedgerVaultWithdraw
+open Percolator.Verify.AbstractShareLedgerVaultWithdraw
 open Percolator.Verify.AbstractVaultDeposit
 
 /-- Address strictly below slot 3 (covers stack and slots 0, 1, 2). -/
@@ -120,7 +120,7 @@ theorem slot_len_eq {progId : Pubkey} {c : Chain} {metas : List TxAccMeta}
     (hLen : (serializeTxWithCpi c metas sg ix progId hCpi).readU64
       (b.slotPtr i.val + ABI.accDataLenOffset) = sz) :
     (b.acct i).data.size = sz.toNat := by
-  have hPre := ((TypedShareLedgerVaultWithdrawCommit.withdraw_pre_cpi_facts b hNd
+  have hPre := ((AbstractShareLedgerVaultWithdrawCommit.withdraw_pre_cpi_facts b hNd
     (fun _ _ => rfl)).1 i).2
   rw [serializeTxWithCpi_readU64] at hLen
   exact hPre.symm.trans (congrArg UInt64.toNat hLen)
@@ -132,7 +132,7 @@ theorem slot_len_eq_pre {progId : Pubkey} {c : Chain} {metas : List TxAccMeta}
     (i : Fin 11) {sz : UInt64}
     (hLen : b.sPre.readU64 (b.slotPtr i.val + ABI.accDataLenOffset) = sz) :
     (b.acct i).data.size = sz.toNat :=
-  (((TypedShareLedgerVaultWithdrawCommit.withdraw_pre_cpi_facts b hNd
+  (((AbstractShareLedgerVaultWithdrawCommit.withdraw_pre_cpi_facts b hNd
     (fun _ _ => rfl)).1 i).2).symm.trans (congrArg UInt64.toNat hLen)
 
 /-- Fast `pvApplyWithdrawReceipt` footprint covering both full-close and partial

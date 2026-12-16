@@ -9,9 +9,9 @@ for `PercolatorVault` Op 2 (`DepositVault`) in Issue #138.
 namespace Percolator.Verify.AbstractSameSlotPoolVaultDepHelper
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.PercolatorVault
-open Percolator.Verify.TypedShareLedgerTrace Percolator.Verify.TypedShareLedgerOps
-open Percolator.Verify.TypedShareLedgerVault Percolator.Verify.TypedShareLedgerVaultOps
-open Percolator.Verify.TypedShareLedgerVaultDeposit Percolator.Verify.TypedVaultAmmRewards
+open Percolator.Verify.AbstractShareLedgerTrace Percolator.Verify.AbstractShareLedgerOps
+open Percolator.Verify.AbstractShareLedgerVault Percolator.Verify.AbstractShareLedgerVaultOps
+open Percolator.Verify.AbstractShareLedgerVaultDeposit Percolator.Verify.TypedVaultAmmRewards
 open Percolator.Verify.AbstractSameSlotPoolTypes
 open Percolator.Verify.AbstractSameSlotPoolVaultDepCfg
 

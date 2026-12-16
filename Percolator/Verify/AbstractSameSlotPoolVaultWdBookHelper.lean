@@ -9,10 +9,10 @@ identity, and PFL account size exclusion.
 namespace Percolator.Verify.AbstractSameSlotPoolVaultWdBookHelper
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.PercolatorVault
-open Percolator.Verify.TypedShareLedgerTrace Percolator.Verify.TypedShareLedgerOps
-open Percolator.Verify.TypedShareLedgerVault Percolator.Verify.TypedShareLedgerVaultOps
-open Percolator.Verify.TypedShareLedgerVaultWithdraw
-open Percolator.Verify.TypedShareLedgerVaultWithdrawCommit
+open Percolator.Verify.AbstractShareLedgerTrace Percolator.Verify.AbstractShareLedgerOps
+open Percolator.Verify.AbstractShareLedgerVault Percolator.Verify.AbstractShareLedgerVaultOps
+open Percolator.Verify.AbstractShareLedgerVaultWithdraw
+open Percolator.Verify.AbstractShareLedgerVaultWithdrawCommit
 open Percolator.Verify.AbstractSameSlotPoolTypes Percolator.Verify.AbstractSameSlotPoolVaultPres
 open Percolator.Verify.AbstractSameSlotPoolVaultWdPre
 
@@ -31,7 +31,7 @@ theorem wd_burn_read {progId : Pubkey} {c : Chain} {metas : List TxAccMeta}
     (hIxLen : 9 ≤ ix.size) (hPreAl : MemStackOr b.sPre aligned (withdrawFootprint b)) :
     aligned.readU64 (slice.ptr + 1) = byteArrayReadU64 ix 1 := by
   have hvalid := serializeTxWithCpi_valid_input_of_bounds c metas signers ix progId hCpi bounds
-  have hSufPre := Percolator.Verify.TypedShareLedgerVaultTrace.withdraw_suffix_frame b nd hPreAl
+  have hSufPre := Percolator.Verify.AbstractShareLedgerVaultTrace.withdraw_suffix_frame b nd hPreAl
   have hBnd := bounds.2.2
   have haa : (afterAccsPtr ACC_MEM_LO (txAccSpecs c metas signers)).toNat =
       ACC_MEM_LO.toNat + 8 + totalAccsBytes (txAccSpecs c metas signers) :=
@@ -101,7 +101,7 @@ theorem wd_trail_eq {progId : Pubkey} {c : Chain} {metas : List TxAccMeta}
     (hCur : AccountView.nextCursor (b.slotPtr 10) w = .ok mk w) :
     mk = b.slotPtr 11 := by
   have hvalid := serializeTxWithCpi_valid_input_of_bounds c metas signers ix progId hCpi bounds
-  have hSufW := Percolator.Verify.TypedShareLedgerVaultTrace.withdraw_suffix_frame b nd hwWide
+  have hSufW := Percolator.Verify.AbstractShareLedgerVaultTrace.withdraw_suffix_frame b nd hwWide
   have hl : 11 ≤ (txAccSpecs c metas signers).length := by
     rw [txAccSpecs_length]
     exact b.hLen

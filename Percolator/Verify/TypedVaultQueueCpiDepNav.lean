@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedShareLedgerVaultDeposit
+import Percolator.Verify.AbstractShareLedgerVaultDepositG
 import Percolator.Verify.TypedVaultQueueNiSteps
 import LeanSVM.Verify.Hygiene
 
@@ -11,7 +11,7 @@ namespace Percolator.Verify.TypedVaultQueueCpiDepNav
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec
 open Percolator Percolator.PercolatorVault
-open Percolator.Verify.TypedShareLedgerVaultDeposit
+open Percolator.Verify.AbstractShareLedgerVaultDeposit
 open Percolator.Verify.AbstractVaultDeposit Percolator.Verify.TypedVaultQueueNiSteps
 
 private theorem writeU64_mem_out (st : SvmState) (p v x : Ptr) (h : ¬ inSpan p 8 x)

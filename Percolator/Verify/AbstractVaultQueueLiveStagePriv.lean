@@ -12,7 +12,7 @@ Every pre-CPI stage of compiled `handleDepositVault` / `handleWithdrawVault` pre
 namespace Percolator.Verify.AbstractVaultQueueLiveStagePriv
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec Percolator Percolator.PercolatorVault
-open TypedShareLedgerVaultDeposit AbstractSameSlotPoolVaultDepCfg AbstractSameSlotPoolVaultWdSteps
+open AbstractShareLedgerVaultDeposit AbstractSameSlotPoolVaultDepCfg AbstractSameSlotPoolVaultWdSteps
   TypedVaultQueueCpiPriv
 
 theorem depInit_priv {a : DepositAccounts} {magic : UInt32} {s t : SvmState}
@@ -32,7 +32,7 @@ private theorem nav_priv_step {β : Type} {f : (UInt64 × UInt64) → SolanaM β
     ∃ q u, loadFreshPvNav data pfl perc ctx slot mode s = .ok q u ∧ MathSpecs.StackStep s u 192 ∧ PrivCfg s u ∧ f q u =
     .ok r t := by
   obtain ⟨q, u, head, tail⟩ := (bind_ok_iff ..).mp run
-  exact ⟨q, u, head, (TypedShareLedgerVault.vault_nav_stack room hi head).2, loadFreshPvNav_priv head, tail⟩
+  exact ⟨q, u, head, (AbstractShareLedgerVault.vault_nav_stack room hi head).2, loadFreshPvNav_priv head, tail⟩
 
 private theorem spot_priv_step {β : Type} {f : Unit → SolanaM β} {r : β} {vData ctx : Ptr} {isW : Bool}
     {pfl perc : AccountView} {s t : SvmState} (room : 40 ≤ s.stackSp.toNat)

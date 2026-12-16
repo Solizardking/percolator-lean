@@ -11,9 +11,9 @@ Same-slot timing and withdrawal-rights preservation for all non-liquidity
 namespace Percolator.Verify.AbstractSameSlotPoolVaultNonLiq
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.PercolatorVault
-open Percolator.Verify.TypedShareLedgerTrace Percolator.Verify.TypedShareLedgerOps
-open Percolator.Verify.TypedShareLedgerVault Percolator.Verify.TypedShareLedgerVaultOps
-open Percolator.Verify.TypedShareLedgerVaultTakeoverCommit Percolator.Verify.AbstractSameSlotPoolTypes
+open Percolator.Verify.AbstractShareLedgerTrace Percolator.Verify.AbstractShareLedgerOps
+open Percolator.Verify.AbstractShareLedgerVault Percolator.Verify.AbstractShareLedgerVaultOps
+open Percolator.Verify.AbstractShareLedgerVaultTakeoverCommit Percolator.Verify.AbstractSameSlotPoolTypes
 open Percolator.Verify.AbstractSameSlotPoolTrace Percolator.Verify.AbstractSameSlotPoolVaultPres
 open Percolator.Verify.AbstractSameSlotPoolVaultInit Percolator.Verify.AbstractSameSlotPoolVaultTakeover
 open Percolator.Verify.AbstractSameSlotPoolVaultQueue Percolator.Verify.AbstractSameSlotPoolVaultCpi

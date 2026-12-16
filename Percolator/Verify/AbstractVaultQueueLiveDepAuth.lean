@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedVaultQueueCpiTransfer
-import Percolator.Verify.TypedShareLedgerVaultDeposit
+import Percolator.Verify.AbstractShareLedgerVaultDepositG
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -10,7 +10,7 @@ namespace Percolator.Verify.AbstractVaultQueueLiveDepAuth
 
 open LeanSVM LeanSVM.Verify LeanSVM.CPI LeanSVM.Verify.CpiInvokeAuto Percolator Percolator.Core
 open Percolator.PercolatorVault
-open TypedShareLedgerVaultOps TypedShareLedgerVaultDeposit TypedVaultQueueCpiBind TypedVaultQueueCpiTransfer
+open AbstractShareLedgerVaultOps AbstractShareLedgerVaultDeposit TypedVaultQueueCpiBind TypedVaultQueueCpiTransfer
 
 /-- Authentic-CPI postcondition for Op 2 (`DepositVault`) 7-account `cpiVaultTransfer7`
 (works in BOTH `.direct` and `.committed` modes, ZERO `VaultDepositCommitSpec`). -/

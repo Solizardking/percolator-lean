@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedShareLedgerVaultTrace
+import Percolator.Verify.AbstractShareLedgerVaultTraceF
 import Percolator.Verify.TypedWithdrawQueueNiAgave
 import Percolator.Verify.AbstractOpenOwnerBase
 
@@ -9,10 +9,10 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractVaultLpReceiptNi
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.PercolatorVault
-open Percolator.Verify.TypedShareLedgerTrace Percolator.Verify.TypedShareLedgerVault
-open Percolator.Verify.TypedShareLedgerVaultTakeoverCommit
-open Percolator.Verify.TypedShareLedgerVaultWithdrawFinal
-open Percolator.Verify.TypedShareLedgerVaultTrace
+open Percolator.Verify.AbstractShareLedgerTrace Percolator.Verify.AbstractShareLedgerVault
+open Percolator.Verify.AbstractShareLedgerVaultTakeoverCommit
+open Percolator.Verify.AbstractShareLedgerVaultWithdrawFinal
+open Percolator.Verify.AbstractShareLedgerVaultTrace
 open Percolator.Verify.TypedWithdrawQueueNiAgave Percolator.Verify.AbstractOpenOwnerBase
 open LeanSVM.Verify.AgaveAuto (acctOrEmpty_eq_of_lookup)
 

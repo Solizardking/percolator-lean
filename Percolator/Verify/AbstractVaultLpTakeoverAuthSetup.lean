@@ -10,8 +10,8 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractVaultLpTakeoverAuthSetup
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.CpiInvokeAuto
 open LeanSVM.Verify.LinkedCpiAuto Percolator Percolator.Core Percolator.PercolatorVault
-open Percolator.Verify.TypedShareLedgerVaultOps Percolator.Verify.TypedShareLedgerVaultTakeover
-open Percolator.Verify.TypedShareLedgerVaultTakeoverCommit Percolator.Verify.AbstractVaultLpTakeoverLiqCpi
+open Percolator.Verify.AbstractShareLedgerVaultOps Percolator.Verify.AbstractShareLedgerVaultTakeover
+open Percolator.Verify.AbstractShareLedgerVaultTakeoverCommit Percolator.Verify.AbstractVaultLpTakeoverLiqCpi
 open Percolator.Verify.TypedVaultAmmRewards Percolator.Verify.AbstractVaultLpTakeoverBind
 open Percolator.Verify.TypedVaultQueueCpiTakeoverPre Percolator.Verify.TypedVaultQueueCpiTakeoverTrail
 /-- Authentic Phase 0-2 decomposition of `handleVaultTakeoverLiquidate` under

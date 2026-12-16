@@ -8,7 +8,7 @@ open LeanSVM LeanSVM.Verify Percolator.PercolatorVault
 open Percolator.Core.SimpleOps
 open Percolator.Verify.TypedChainComposition
 open Percolator.Verify.AbstractOpenOwnerBase
-open Percolator.Verify.TypedShareLedgerTrace
+open Percolator.Verify.AbstractShareLedgerTrace
 open Percolator.Verify.AbstractVaultLpVaultGates
 open Percolator.Verify.AbstractVaultLpVaultLink
 open Percolator.Verify.AbstractVaultLpCoreCpi

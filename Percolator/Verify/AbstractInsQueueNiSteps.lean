@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedQueueNiMath
-import Percolator.Verify.TypedShareLedgerOps
+import Percolator.Verify.AbstractShareLedgerOpsH
 import LeanSVM.Verify.Hygiene
 
 /-! Compiled `InsuranceModule.dispatch` per-step NAV / share / receipt preservation lemmas for withdraw-queue NI. -/
@@ -9,7 +9,7 @@ open LeanSVM Verify SymExec Percolator InsuranceModule TypedChainComposition Typ
 open TypedBufferNavAndBounty TypedBufferExitLiveness AbstractCoreLiveInsBuf AbstractCoreLiveClaim
 open TypedCorePoolNavComplete
 open AbstractCoreLiveTradeCore
-open TypedCorePoolHistoryProjection TypedShareLedgerOps TypedQueueNiMath
+open TypedCorePoolHistoryProjection AbstractShareLedgerOps TypedQueueNiMath
 private theorem bufState_ext {x y : BufferState} (hc : x.cash = y.cash) (hs : x.totalShares = y.totalShares)
     (hi : x.cumIn = y.cumIn) (ho : x.cumOut = y.cumOut) (hl : x.cumCharged = y.cumCharged) : x = y := by
   cases x

@@ -7,7 +7,7 @@ import LeanSVM.Verify.Hygiene
 namespace Percolator.Verify.TypedVaultQueueNiFixture
 
 open LeanSVM LeanSVM.Verify Percolator PercolatorVault
-open Percolator.Verify.TypedShareLedgerTrace
+open Percolator.Verify.AbstractShareLedgerTrace
 open Percolator.Verify.TypedQueueNiMath
 open Percolator.Verify.TypedVaultQueueNiSteps
 open Percolator.Verify.TypedVaultQueueNiCommit

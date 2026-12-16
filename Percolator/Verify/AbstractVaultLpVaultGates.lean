@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractVaultLpNavMath
-import Percolator.Verify.TypedShareLedgerVaultTrace
+import Percolator.Verify.AbstractShareLedgerVaultTraceF
 
 /-!
 Compiled `PercolatorVault` handler gates (Issue #131).
@@ -16,7 +16,7 @@ namespace Percolator.Verify.AbstractVaultLpVaultGates
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec LeanSVM.Verify.DoStep
 open Percolator Percolator.PercolatorVault Percolator.OracleAmmMatcher
 open Percolator.Verify.AbstractVaultLpNavMath
-open Percolator.Verify.TypedShareLedgerVaultTakeover
+open Percolator.Verify.AbstractShareLedgerVaultTakeover
 
 /-- Compiled `PercolatorVault.handleSetVaultMatcher` enforces strict one-shot binding
 (`vaultPfl.matcherCtx = 0`), vault signer authorization, and verified `OracleAmmMatcher` pinning. -/

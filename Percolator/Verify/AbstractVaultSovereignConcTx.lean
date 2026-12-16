@@ -1,6 +1,6 @@
 import Percolator.Verify.AbstractVaultSovereignConcState
 import Percolator.Verify.TypedVaultAmmExit
-import Percolator.Verify.TypedShareLedgerVault
+import Percolator.Verify.AbstractShareLedgerVaultG
 
 /-!
 Per-transaction views of the unified `VaultConcRaw.svm` (Issue #195) and the coinductive concrete
@@ -33,7 +33,7 @@ namespace Percolator.Verify.AbstractVaultSovereignConcTx
 open LeanSVM LeanSVM.AccountView LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.PercolatorVault
 open Percolator.OracleAmmMatcher Percolator.Verify.AbstractSealevelLts
 open Percolator.Verify.AbstractVaultCancelPendingGuard Percolator.Verify.TypedVaultAmmExit
-open Percolator.Verify.TypedShareLedgerVault Percolator.Verify.AbstractVaultWithdrawExists
+open Percolator.Verify.AbstractShareLedgerVault Percolator.Verify.AbstractVaultWithdrawExists
 open Percolator.Verify.AbstractVaultSovereignModel Percolator.Verify.AbstractVaultSovereignConcState
 
 /-- A vault-program transaction. For Op 7 and Op 8 the five accounts are the handler's cursor chain.

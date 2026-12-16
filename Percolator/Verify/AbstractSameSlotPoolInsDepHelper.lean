@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractSameSlotPoolInsCpi
-import Percolator.Verify.TypedShareLedgerInsDeposit
+import Percolator.Verify.AbstractShareLedgerInsDepositE
 
 /-!
 Pre-CPI field, slot, write-table, and market-check helpers for `InsuranceModule`
@@ -9,7 +9,7 @@ Op 1 (`Deposit`).
 namespace Percolator.Verify.AbstractSameSlotPoolInsDepHelper
 
 open LeanSVM LeanSVM.Verify Percolator LeanSVM.CPI LeanSVM.Verify.CpiInvokeAuto Percolator.InsuranceModule
-open Percolator.Verify.TypedModuleMathAndIns TypedShareLedgerOps TypedShareLedgerIns TypedInsCpiForward
+open Percolator.Verify.TypedModuleMathAndIns AbstractShareLedgerOps AbstractShareLedgerIns TypedInsCpiForward
 open Percolator.Verify.AbstractSameSlotPoolTypes AbstractSameSlotPoolInsRequest AbstractSameSlotPoolInsCpiHelper
 open WireAuto.CpiBufAuto (inAccMem)
 

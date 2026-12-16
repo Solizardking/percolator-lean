@@ -10,7 +10,7 @@ namespace Percolator.Verify.TypedVaultQueueNiCommit
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.TxCommitFrame LeanSVM.Verify.CpiInvokeAuto
 open Percolator PercolatorVault
-open Percolator.Verify.TypedShareLedgerTrace Percolator.Verify.TypedShareLedgerVaultWithdraw
+open Percolator.Verify.AbstractShareLedgerTrace Percolator.Verify.AbstractShareLedgerVaultWithdraw
 open Percolator.Verify.AbstractVaultDeposit Percolator.Verify.TypedQueueNiMath
 open Percolator.Verify.TypedVaultQueueNiSteps Percolator.Verify.TypedVaultQueueNiReadback
 open Percolator.Verify.TypedVaultQueueNiDepositCommit Percolator.Verify.TypedVaultQueueNiWithdrawAux

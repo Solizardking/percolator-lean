@@ -17,7 +17,7 @@ namespace Percolator.Verify.AbstractVaultSettleBurn
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec Percolator Percolator.PercolatorVault
 open LeanSVM.AccountView (dataPtr keyPtr ownerPtr nextCursor)
-open Percolator.Verify.TypedShareLedgerVaultWithdraw Percolator.Verify.TypedShareLedgerVaultWithdrawCommit
+open Percolator.Verify.AbstractShareLedgerVaultWithdraw Percolator.Verify.AbstractShareLedgerVaultWithdrawCommit
 open Percolator.Verify.AbstractVaultWithdrawExists (Accs hwB2 hwCpi Plain PlainM)
 open Percolator.Verify.AbstractVaultSettleStage
 

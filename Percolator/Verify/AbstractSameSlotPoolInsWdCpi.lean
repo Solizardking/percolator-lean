@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractSameSlotPoolInsCpi
-import Percolator.Verify.TypedShareLedgerInsWithdraw
+import Percolator.Verify.AbstractShareLedgerInsWithdrawE
 
 /-!
 CPI decode and post-CPI suffix frame for `InsuranceModule` Op 2 (`Withdraw`),
@@ -10,8 +10,8 @@ namespace Percolator.Verify.AbstractSameSlotPoolInsWdCpi
 
 open LeanSVM LeanSVM.Verify Percolator LeanSVM.CPI LeanSVM.Verify.CpiInvokeAuto
 open Percolator.InsuranceModule
-open Percolator.Verify.TypedModuleMathAndIns TypedInsCpiForward TypedShareLedgerTrace
-open Percolator.Verify.TypedShareLedgerOps TypedShareLedgerIns AbstractSameSlotPoolTypes
+open Percolator.Verify.TypedModuleMathAndIns TypedInsCpiForward AbstractShareLedgerTrace
+open Percolator.Verify.AbstractShareLedgerOps AbstractShareLedgerIns AbstractSameSlotPoolTypes
 open Percolator.Verify.AbstractSameSlotPoolInsRequest AbstractSameSlotPoolInsCpiHelper AbstractSameSlotPoolInsCpi
 open WireAuto.CpiBufAuto (inAccMem inAccMem_sub)
 

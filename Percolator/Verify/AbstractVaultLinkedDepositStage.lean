@@ -12,7 +12,7 @@ receipt and vault update, and the seven-account table.
 namespace Percolator.Verify.AbstractVaultLinkedDepositStage
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec Percolator Percolator.PercolatorVault
-open Percolator.Verify.TypedShareLedgerVaultDeposit Percolator.Verify.AbstractSameSlotPoolVaultDepCfg
+open Percolator.Verify.AbstractShareLedgerVaultDeposit Percolator.Verify.AbstractSameSlotPoolVaultDepCfg
 open Percolator.Verify.AbstractSameSlotPoolVaultWdSteps Percolator.Verify.AbstractVaultLinkedDepositTx
 
 theorem writeU64_tx (s : SvmState) (p v : UInt64) : (s.writeU64 p v).txDataAllocated = s.txDataAllocated := rfl
@@ -36,7 +36,7 @@ private theorem nav_tx_step {β : Type} {f : (UInt64 × UInt64) → SolanaM β} 
     ∃ q u, loadFreshPvNav data pfl perc ctx slot mode s = .ok q u ∧ MathSpecs.StackStep s u 192 ∧ TxKeep s u ∧ f q u =
     .ok r t := by
   obtain ⟨q, u, head, tail⟩ := (bind_ok_iff ..).mp run
-  exact ⟨q, u, head, (TypedShareLedgerVault.vault_nav_stack room hi head).2, loadFreshPvNav_tx head, tail⟩
+  exact ⟨q, u, head, (AbstractShareLedgerVault.vault_nav_stack room hi head).2, loadFreshPvNav_tx head, tail⟩
 
 private theorem spot_tx_step {β : Type} {f : Unit → SolanaM β} {r : β} {vData ctx : Ptr} {isW : Bool}
     {pfl perc : AccountView} {s t : SvmState} (room : 40 ≤ s.stackSp.toNat)

@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedVaultQueueCpiSys
-import Percolator.Verify.TypedShareLedgerVaultOps
+import Percolator.Verify.AbstractShareLedgerVaultOpsD
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -10,7 +10,7 @@ injective `OriginalSlotLayout` binding, plus disjointness of an unreferenced slo
 namespace Percolator.Verify.TypedVaultQueueCpiBind
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs
-open Percolator.Verify.TypedInsuranceSpecs Percolator.Verify.TypedShareLedgerVaultOps
+open Percolator.Verify.TypedInsuranceSpecs Percolator.Verify.AbstractShareLedgerVaultOps
 open Percolator.Verify.TypedVaultQueueCpiGeom Percolator.Verify.TypedVaultQueueCpiSys
 
 private theorem binds_index_eq {ι : Type} [DecidableEq ι] {L : OriginalSlotLayout ι}

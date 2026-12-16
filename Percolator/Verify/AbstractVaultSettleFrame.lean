@@ -16,7 +16,7 @@ check of `loadFreshPvNav`, and `priv_of_plain` turns a memory-and-stack-only ste
 namespace Percolator.Verify.AbstractVaultSettleFrame
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.TxCommitFrame Percolator Percolator.PercolatorVault
-open Percolator.Verify.TypedShareLedgerVaultWithdrawCommit Percolator.Verify.TypedVaultQueueCpiPriv
+open Percolator.Verify.AbstractShareLedgerVaultWithdrawCommit Percolator.Verify.TypedVaultQueueCpiPriv
 open Percolator.Verify.TypedVaultQueueNiWithdrawAux Percolator.Verify.AbstractSameSlotPoolVaultWdBookHelper
 open Percolator.Verify.AbstractVaultWithdrawExists (Plain)
 
@@ -40,7 +40,7 @@ theorem pfl_word {progId : Pubkey} {c : Chain} {metas : List TxAccMeta} {signers
     (sz : (b.acct 5).data.size = PflOff.size.toNat) (fit : off.toNat + 8 ≤ PflOff.size.toNat) :
     w.readU64 (AccountView.dataPtr (b.slotPtr 5) + off) =
       b.sPre.readU64 (AccountView.dataPtr (b.slotPtr 5) + off) := by
-  have hSuf := Percolator.Verify.TypedShareLedgerVaultTrace.withdraw_suffix_frame b nd fr
+  have hSuf := Percolator.Verify.AbstractShareLedgerVaultTrace.withdraw_suffix_frame b nd fr
   have hGe35 : (b.slotPtr 3).toNat ≤ (b.slotPtr 5).toNat := slot_ge_three b (j := 5) (by decide)
   have hHi5 : (b.slotPtr 5).toNat + 88 + (b.acct 5).data.size + 10240 < 2 ^ 64 := (b.slot_info (nd 5)).2.1
   have hDP5 : (b.dataPtr 5).toNat = (b.slotPtr 5).toNat + 88 := dataPtr_toNat_of_lt (a := b.slotPtr 5) (by omega)
@@ -59,7 +59,7 @@ theorem pfl_key {progId : Pubkey} {c : Chain} {metas : List TxAccMeta} {signers 
     {ix : ByteArray} {b : TxSlotBundle c metas signers ix progId 11} {w : SvmState}
     (nd : ∀ i, b.nonDup i = true) (fr : MemStackOr b.sPre w (withdrawFootprint b)) :
     accKey w (b.slotPtr 5) = b.key 5 := by
-  have hSuf := Percolator.Verify.TypedShareLedgerVaultTrace.withdraw_suffix_frame b nd fr
+  have hSuf := Percolator.Verify.AbstractShareLedgerVaultTrace.withdraw_suffix_frame b nd fr
   have hGe35 : (b.slotPtr 3).toNat ≤ (b.slotPtr 5).toNat := slot_ge_three b (j := 5) (by decide)
   have hHi5 : (b.slotPtr 5).toNat + 88 + (b.acct 5).data.size + 10240 < 2 ^ 64 := (b.slot_info (nd 5)).2.1
   have hK5Add : (AccountView.keyPtr (b.slotPtr 5)).toNat = (b.slotPtr 5).toNat + 8 :=
@@ -76,7 +76,7 @@ theorem footprint_below_slot3 {progId : Pubkey} {c : Chain} {metas : List TxAccM
     {ix : ByteArray} {b : TxSlotBundle c metas signers ix progId 11} {w : SvmState}
     (nd : ∀ i, b.nonDup i = true) (fr : MemStackOr b.sPre w (withdrawFootprint b)) :
     MemStackOr b.sPre w (BelowSlot3 b) := fun x outside =>
-  Percolator.Verify.TypedShareLedgerVaultTrace.withdraw_suffix_frame b nd fr x
+  Percolator.Verify.AbstractShareLedgerVaultTrace.withdraw_suffix_frame b nd fr x
     (Nat.le_of_not_lt (fun below => outside (Or.inr below)))
 
 /-- The vault `totalPendingShares` word written by the queue decrement (state `q`) survives the NAV load,

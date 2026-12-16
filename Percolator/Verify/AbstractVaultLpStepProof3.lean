@@ -17,7 +17,7 @@ open Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedCoreOwnerScopedNi
 open Percolator.Verify.AbstractOpenOwnerBase Percolator.Verify.AbstractOpenOwnerDelta
 open Percolator.Verify.AbstractOpenOwnerMatcherStep
-open Percolator.Verify.TypedShareLedgerTrace Percolator.Verify.TypedWithdrawQueueNiAgave
+open Percolator.Verify.AbstractShareLedgerTrace Percolator.Verify.TypedWithdrawQueueNiAgave
 open Percolator.Verify.AbstractVaultLpCoreNoMatcher
 open Percolator.Verify.AbstractVaultLpOracleAmmBound Percolator.Verify.AbstractVaultLpOracleAmmHandler
 open Percolator.Verify.AbstractVaultLpReceiptNi Percolator.Verify.AbstractVaultLpDelta

@@ -16,8 +16,8 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractVaultLpWdAuthAux
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.TxCommitFrame
-open Percolator.PercolatorVault Percolator.Verify.TypedShareLedgerTrace
-open Percolator.Verify.TypedShareLedgerVaultOps Percolator.Verify.TypedShareLedgerVaultTakeover
+open Percolator.PercolatorVault Percolator.Verify.AbstractShareLedgerTrace
+open Percolator.Verify.AbstractShareLedgerVaultOps Percolator.Verify.AbstractShareLedgerVaultTakeover
 open Percolator.Verify.AbstractVaultLpReceiptNi Percolator.Verify.TypedVaultQueueNiReadback
 
 def restrictLayout {ι : Type} (L : OriginalSlotLayout ι) (P : ι → Prop) :

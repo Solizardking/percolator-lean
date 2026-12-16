@@ -1,5 +1,5 @@
-import Percolator.Verify.TypedShareLedgerInsWithdraw
-import Percolator.Verify.TypedShareLedgerVaultTrace
+import Percolator.Verify.AbstractShareLedgerInsWithdrawE
+import Percolator.Verify.AbstractShareLedgerVaultTraceF
 
 /-!
 Core definitions, pure timing lemmas, serialized pool/receipt readers, and
@@ -11,7 +11,7 @@ namespace Percolator.Verify.AbstractSameSlotPoolTypes
 
 open LeanSVM LeanSVM.Verify Percolator
 open Percolator.InsuranceModule Percolator.PercolatorVault
-open Percolator.Verify.TypedShareLedgerTrace
+open Percolator.Verify.AbstractShareLedgerTrace
 
 inductive PoolKind where
   | insurance | buffer | vault

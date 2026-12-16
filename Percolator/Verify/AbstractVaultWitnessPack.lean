@@ -16,7 +16,7 @@ and compiled `PercolatorVault.dispatch` queue NI (`WithdrawVault`, `DepositVault
 set_option autoImplicit false
 namespace Percolator.Verify.AbstractVaultWitnessPack
 
-open LeanSVM LeanSVM.Verify Percolator Percolator.PercolatorVault Percolator.Verify.TypedShareLedgerTrace
+open LeanSVM LeanSVM.Verify Percolator Percolator.PercolatorVault Percolator.Verify.AbstractShareLedgerTrace
 
 export Percolator.Verify.AbstractVaultPackOpenWdBridge
   (core_op7_trail_payment5x_core_dispatch vault_withdraw_open_lp_dispatch_core0

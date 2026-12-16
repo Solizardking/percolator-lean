@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractVaultLpTakeoverLiqMode1
-import Percolator.Verify.TypedShareLedgerVaultTakeoverCommit
+import Percolator.Verify.AbstractShareLedgerVaultTakeoverCommitE
 import Percolator.Verify.AbstractVaultOpenTrailBase
 import LeanSVM.Verify.Hygiene
 
@@ -13,7 +13,7 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractVaultLpTakeoverLiqCommit
 
 open LeanSVM LeanSVM.Verify
-open Percolator.Verify.TypedShareLedgerVaultOps
+open Percolator.Verify.AbstractShareLedgerVaultOps
 open Percolator.Verify.TypedAuthenticCorePoolFrame
 open Percolator.Verify.AbstractVaultLpTakeoverLiqAux
 

@@ -6,7 +6,7 @@ namespace Percolator.Verify.AbstractVaultLpStepProof
 open LeanSVM LeanSVM.Verify Percolator.PercolatorVault
 open Percolator.Core.VaultOps Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractOpenOwnerBase
-open Percolator.Verify.TypedShareLedgerTrace Percolator.Verify.TypedWithdrawQueueNiAgave
+open Percolator.Verify.AbstractShareLedgerTrace Percolator.Verify.TypedWithdrawQueueNiAgave
 open Percolator.Verify.AbstractVaultLpNavMath Percolator.Verify.AbstractVaultLpDepositLink
 open Percolator.Verify.AbstractVaultLpTakeoverLink Percolator.Verify.AbstractVaultLpCoreFrame
 open Percolator.Verify.AbstractVaultLpReceiptNi Percolator.Verify.AbstractVaultLpDelta

@@ -9,7 +9,8 @@ namespace Percolator.Verify.AbstractSameSlotPoolVaultCpi
 
 open LeanSVM LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.DoStep LeanSVM.Verify.CpiInvokeAuto
 open Percolator Percolator.PercolatorVault
-open Percolator.Verify.TypedShareLedgerTrace TypedShareLedgerOps TypedShareLedgerVault TypedShareLedgerVaultOps
+open Percolator.Verify.AbstractShareLedgerTrace AbstractShareLedgerOps AbstractShareLedgerVault
+open AbstractShareLedgerVaultOps
 open Percolator.Verify.AbstractSameSlotPoolTypes AbstractSameSlotPoolTrace AbstractSameSlotPoolVaultPres
 
 def matcherCpi (percProg vaultPfl vaultAuthPda mc : AccountView)

@@ -16,7 +16,7 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractVaultLpVaultLink
 
 open LeanSVM LeanSVM.Verify Percolator.PercolatorVault
-open Percolator.Verify.TypedShareLedgerTrace Percolator.Verify.TypedShareLedgerVault
+open Percolator.Verify.AbstractShareLedgerTrace Percolator.Verify.AbstractShareLedgerVault
 open Percolator.Verify.AbstractVaultLpReceiptNi
 open Percolator.Verify.AbstractVaultLpDeferredCpi Percolator.Verify.AbstractVaultLpVaultFrames
 open LeanSVM.Verify.AgaveAuto (acctOrEmpty_eq_of_lookup)

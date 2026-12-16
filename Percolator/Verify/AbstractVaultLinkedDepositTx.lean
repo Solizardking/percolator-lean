@@ -13,7 +13,7 @@ namespace Percolator.Verify.AbstractVaultLinkedDepositTx
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec
 open Percolator Percolator.PercolatorVault OracleAdapter
-open Percolator.Verify.TypedShareLedgerVaultDeposit Percolator.Verify.AbstractSameSlotPoolVaultDepCfg
+open Percolator.Verify.AbstractShareLedgerVaultDeposit Percolator.Verify.AbstractSameSlotPoolVaultDepCfg
 
 /-- The transaction allocation counter is unchanged. -/
 def TxKeep (s t : SvmState) : Prop := t.txDataAllocated = s.txDataAllocated

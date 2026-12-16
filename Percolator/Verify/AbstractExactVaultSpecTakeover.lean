@@ -21,7 +21,7 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractExactVaultSpecTakeover
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec Percolator Percolator.PercolatorVault
 open Percolator.Verify.AbstractExactVaultSpecModel
-open Percolator.Verify.TypedShareLedgerVaultTakeover Percolator.Verify.AbstractVaultLpTakeoverBind
+open Percolator.Verify.AbstractShareLedgerVaultTakeover Percolator.Verify.AbstractVaultLpTakeoverBind
 
 /-- Fee swept by a takeover: the realized fee-token gain, zero when the balance did not grow. -/
 def takeoverGained (preFee postFee : UInt64) : UInt64 := if postFee > preFee then postFee - preFee else 0

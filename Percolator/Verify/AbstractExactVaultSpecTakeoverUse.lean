@@ -10,8 +10,8 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractExactVaultSpecTakeoverUse
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec Percolator Percolator.PercolatorVault
 open Percolator.Verify.AbstractExactVaultSpecModel Percolator.Verify.AbstractExactVaultSpecTakeover
-open Percolator.Verify.TypedShareLedgerVaultOps Percolator.Verify.TypedShareLedgerVaultTakeover
-open LeanSVM.CPI LeanSVM.Verify.CpiInvokeAuto Percolator.Verify.TypedShareLedgerOps
+open Percolator.Verify.AbstractShareLedgerVaultOps Percolator.Verify.AbstractShareLedgerVaultTakeover
+open LeanSVM.CPI LeanSVM.Verify.CpiInvokeAuto Percolator.Verify.AbstractShareLedgerOps
 
 /-- A saturating add never decreases its left operand. -/
 theorem satAdd64_le (a b : UInt64) : a ≤ PercolatorVault.satAdd64 a b := by

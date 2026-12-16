@@ -13,11 +13,11 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractVaultLpWdAuthCpi
 
 open LeanSVM LeanSVM.Verify Percolator.PercolatorVault
-open Percolator.Verify.TypedShareLedgerVaultOps Percolator.Verify.TypedShareLedgerVaultTakeover
-open Percolator.Verify.TypedShareLedgerVaultTakeoverCommit Percolator.Verify.TypedVaultQueueNiWithdrawAux
+open Percolator.Verify.AbstractShareLedgerVaultOps Percolator.Verify.AbstractShareLedgerVaultTakeover
+open Percolator.Verify.AbstractShareLedgerVaultTakeoverCommit Percolator.Verify.TypedVaultQueueNiWithdrawAux
 open Percolator.Verify.TypedVaultQueueCpiTransfer Percolator.Verify.TypedVaultQueueCpiWdStage
 open Percolator.Verify.TypedVaultQueueCpiDepFrame Percolator.Verify.AbstractVaultLpWdAuthAux
-open Percolator.Verify.TypedShareLedgerVaultWithdraw Percolator.Verify.TypedShareLedgerVaultWithdrawCommit
+open Percolator.Verify.AbstractShareLedgerVaultWithdraw Percolator.Verify.AbstractShareLedgerVaultWithdrawCommit
 open Percolator.Verify.AbstractSameSlotPoolVaultWdCpi
 
 /-- Authentic linked-CPI effects of positive-payout `hwCpi` under

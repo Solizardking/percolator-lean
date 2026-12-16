@@ -13,7 +13,7 @@ namespace Percolator.Verify.TypedVaultQueueCpiTakeoverWire
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.CpiInvokeAuto
 open Percolator Percolator.Core
-open Percolator.Verify.TypedShareLedgerVaultOps Percolator.Verify.TypedVaultQueueCpiBind
+open Percolator.Verify.AbstractShareLedgerVaultOps Percolator.Verify.TypedVaultQueueCpiBind
 open Percolator.Verify.TypedVaultQueueCpiTakeoverAuthHelpers
 open Percolator.Verify.TypedVaultQueueCpiTransfer
 

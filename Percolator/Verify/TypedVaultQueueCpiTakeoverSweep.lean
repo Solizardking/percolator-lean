@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedVaultQueueCpiTakeoverWire
-import Percolator.Verify.TypedShareLedgerVaultTakeoverCommit
+import Percolator.Verify.AbstractShareLedgerVaultTakeoverCommitE
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -14,7 +14,7 @@ namespace Percolator.Verify.TypedVaultQueueCpiTakeoverSweep
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.CpiInvokeAuto
 open Percolator Percolator.Core Percolator.PercolatorVault
-open Percolator.Verify.TypedShareLedgerVaultOps Percolator.Verify.TypedShareLedgerVaultTakeoverCommit
+open Percolator.Verify.AbstractShareLedgerVaultOps Percolator.Verify.AbstractShareLedgerVaultTakeoverCommit
 open Percolator.Verify.TypedInsuranceSpecs Percolator.Verify.TypedAuthenticCorePoolCpi
 open Percolator.Verify.TypedVaultQueueCpiGeom Percolator.Verify.TypedVaultQueueCpiBind
 open Percolator.Verify.TypedVaultQueueCpiTransfer

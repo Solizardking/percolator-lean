@@ -11,7 +11,7 @@ namespace Percolator.Verify.TypedVaultQueueCpiPriv
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec
 open Percolator Percolator.PercolatorVault OracleAdapter
-open Percolator.Verify.TypedShareLedgerVaultDeposit
+open Percolator.Verify.AbstractShareLedgerVaultDeposit
 open Percolator.Verify.AbstractSameSlotPoolVaultDepCfg
 
 /-- Preservation of all three CPI-configuration fields across non-CPI execution. -/

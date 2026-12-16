@@ -14,7 +14,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec LeanSVM.Verify.CpiInvokeAuto 
 open LeanSVM.AccountView (dataPtr keyPtr)
 open Percolator.PercolatorVault Percolator.Verify.AbstractExactVaultSpecModel
 open Percolator.Verify.AbstractExactVaultSpecCpi Percolator.Verify.TypedVaultQueueCpiWdStage
-open Percolator.Verify.TypedShareLedgerVaultTakeover Percolator.Verify.AbstractVaultDustSettleGeom
+open Percolator.Verify.AbstractShareLedgerVaultTakeover Percolator.Verify.AbstractVaultDustSettleGeom
 open LeanSVM.Verify.WireAuto.CpiBufAuto (inAccMem)
 
 /-- The signed Core withdraw CPI keeps every byte above the stack outside the forwarded footprints. -/

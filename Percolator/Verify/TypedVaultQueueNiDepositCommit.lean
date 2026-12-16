@@ -7,7 +7,7 @@ import LeanSVM.Verify.Hygiene
 namespace Percolator.Verify.TypedVaultQueueNiDepositCommit
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.TxCommitFrame LeanSVM.Verify.CpiInvokeAuto
-open Percolator PercolatorVault Percolator.Verify.TypedShareLedgerTrace
+open Percolator PercolatorVault Percolator.Verify.AbstractShareLedgerTrace
 open Percolator.Verify.AbstractVaultDeposit
 open Percolator.Verify.TypedVaultQueueNiSteps Percolator.Verify.TypedVaultQueueNiDeposit
 open Percolator.Verify.TypedVaultQueueNiReadback

@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedShareLedgerVaultDeposit
+import Percolator.Verify.AbstractShareLedgerVaultDepositG
 import Percolator.Verify.TypedAuthenticCoreReplayPrims
 import LeanSVM.Verify.Hygiene
 
@@ -12,7 +12,7 @@ first ten serialized slots: the transaction has at least ten metas, each of the 
 namespace Percolator.Verify.AbstractVaultLinkedDepositSlots
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.PercolatorVault
-open Percolator.Verify.TypedShareLedgerVaultDeposit Percolator.Verify.TypedAuthenticCoreReplayPrims
+open Percolator.Verify.AbstractShareLedgerVaultDeposit Percolator.Verify.TypedAuthenticCoreReplayPrims
 
 private theorem cursor_step {s : SvmState} {specs : List SerializedAccSpec} {ixLen : UInt64}
     (valid : ValidSerializedInput s ACC_MEM_LO specs ixLen) {k : Nat} (hk : k < specs.length)

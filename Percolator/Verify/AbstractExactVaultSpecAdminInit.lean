@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractExactVaultSpecAdminInitRecord
-import Percolator.Verify.TypedShareLedgerVault
+import Percolator.Verify.AbstractShareLedgerVaultG
 
 /-! # Exact Vault Spec, Admin Group: Init Vault (Issue #171)
 
@@ -144,7 +144,7 @@ theorem handleInitVault_exact {input : Ptr} {s t : SvmState} (room : 337 ≤ s.s
   have stack := (init_fill_frame F.vspan hreq_6.1.2 fill).2.1
   have apart : ∀ v ∈ [dex, vaultPfl, vaultAuthPda], Apart u (dataPtr vault) PvOff.size v :=
     fun v hv => apart_of_out (far v hv) out
-  obtain ⟨_, _, wire, ok, _⟩ := TypedShareLedgerVault.vault_init_wire (stack ▸ room) (stack ▸ hi)
+  obtain ⟨_, _, wire, ok, _⟩ := AbstractShareLedgerVault.vault_init_wire (stack ▸ room) (stack ▸ hi)
     (fun v hv => AccWindow.of_inAccMem (apart v hv).window) cpi
   have kept := cpi_keeps wire ok (stack ▸ hi) F.vspan apart
   exact (VaultRec.read_same kept).trans filled

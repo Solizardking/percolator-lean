@@ -11,7 +11,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.ABI LeanSVM.Verify.MathSpecs LeanSVM.Input L
   Percolator.Verify.AbstractAuthenticModuleLayout Percolator.Verify.AbstractAuthenticModuleSlotRead
   Percolator.Verify.AbstractAuthenticModulePoolHelpers Percolator.Verify.AbstractAuthenticModulePoolNav
   Percolator.Verify.AbstractAuthenticLinkedCpiPost Percolator.Verify.TypedCorePoolHistoryProjection
-  Percolator.Verify.TypedAgavePoolTrace Percolator.Verify.TypedInsuranceSpecs Percolator.Verify.TypedShareLedgerIns
+  Percolator.Verify.TypedAgavePoolTrace Percolator.Verify.TypedInsuranceSpecs Percolator.Verify.AbstractShareLedgerIns
   Percolator.Verify.TypedModuleMathAndIns Percolator.Verify.TypedBufferNavAndBounty
   Percolator.Verify.TypedCorePoolNavComplete
 

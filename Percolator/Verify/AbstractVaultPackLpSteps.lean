@@ -7,7 +7,7 @@ Compiled non-vacuity steps for `VaultLpStep.vaultDepositCpi` (Op 2 + Core Op 6) 
 set_option autoImplicit false
 namespace Percolator.Verify.AbstractVaultPackLpSteps
 open LeanSVM LeanSVM.Verify Percolator Percolator.PercolatorVault Percolator.Core.VaultOps
-open TypedChainComposition TypedCoreOwnerScopedNi AbstractOpenOwnerBase TypedShareLedgerTrace
+open TypedChainComposition TypedCoreOwnerScopedNi AbstractOpenOwnerBase AbstractShareLedgerTrace
 open AbstractVaultLpNavMath AbstractVaultLpDeferredCpi AbstractVaultLpDepositLink AbstractVaultLpCoreCpi
 open AbstractVaultLpDelta AbstractVaultLpStep AbstractVaultLpWitnessFixture AbstractCpiWitnessKit
 open AbstractVaultPackCompiled

@@ -12,7 +12,7 @@ namespace Percolator.Verify.AbstractVaultLpPosPnlWitness
 open LeanSVM LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.WireAuto.CpiBufAuto LeanSVM.Verify.CpiInvokeAuto
 open LeanSVM.Verify.MathSpecs Percolator Percolator.PercolatorVault Percolator.Core.VaultOps
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedCoreOwnerScopedNi
-open Percolator.Verify.TypedShareLedgerTrace
+open Percolator.Verify.AbstractShareLedgerTrace
 open Percolator.Verify.AbstractVaultLpNavMath Percolator.Verify.AbstractVaultLpReceiptNi
 open Percolator.Verify.AbstractVaultLpWithdrawPre Percolator.Verify.AbstractVaultLpWithdrawPreProof
 open Percolator.Verify.AbstractVaultLpStep Percolator.Verify.AbstractVaultLpWitnessFixture

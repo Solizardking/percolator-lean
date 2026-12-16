@@ -4,7 +4,7 @@ namespace Percolator.Verify.AbstractSameSlotPoolTypes
 
 open LeanSVM LeanSVM.Verify Percolator
 open Percolator.InsuranceModule Percolator.PercolatorVault
-open Percolator.Verify.TypedShareLedgerTrace
+open Percolator.Verify.AbstractShareLedgerTrace
 
 section SlotHelpers
 

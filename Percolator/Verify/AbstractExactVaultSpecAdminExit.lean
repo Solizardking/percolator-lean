@@ -1,6 +1,6 @@
 import Percolator.Verify.AbstractExactVaultSpecAdminCpi
 import Percolator.Verify.TypedVaultAmmExit
-import Percolator.Verify.TypedShareLedgerVault
+import Percolator.Verify.AbstractShareLedgerVaultG
 
 /-! # Exact Vault Spec, Admin Group: AMM Exit Request And Cancel (Issue #171)
 
@@ -78,7 +78,7 @@ theorem exit_cpi_keeps {a : ExitAccs} {s u t : SvmState} {vk : Ptr} {bump op : U
     (cpi : cpiVaultAmmExit a.matcher a.amm a.pfl a.auth vk bump op u = .ok () t) :
     Kept s t (dataPtr a.vault) PvOff.size [] ∧
       VaultRec.read t (dataPtr a.vault) = ammExitVault (VaultRec.read s (dataPtr a.vault)) := by
-  obtain ⟨_, _, wire, ok, _⟩ := TypedShareLedgerVault.vault_amm_exit_wire room (Nat.le_trans frame.spLe hi)
+  obtain ⟨_, _, wire, ok, _⟩ := AbstractShareLedgerVault.vault_amm_exit_wire room (Nat.le_trans frame.spLe hi)
     (fun v hv => AccWindow.of_inAccMem (G.apart v hv).window) cpi
   exact record_kept frame wire ok hi G.vspan G.apart
 

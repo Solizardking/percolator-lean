@@ -200,7 +200,7 @@ theorem compiled_settle_matured_accounting {input : Ptr} {s t : SvmState}
     have c1 := clkS.1
     have k1 := hstack.1
     have k2 := hstack.2
-    have navEff := TypedShareLedgerVault.vault_nav_stack (by omega) (by omega) hNav
+    have navEff := AbstractShareLedgerVault.vault_nav_stack (by omega) (by omega) hNav
     have navFrame := navEff.1
     obtain ⟨⟨⟩, aligned, spotRun, tailRun⟩ := (bind_ok_iff ..).mp hTail
     have cnt : (navOut.readU64 (mCtx + 16)).toNat ≤ 255 := by
@@ -210,7 +210,7 @@ theorem compiled_settle_matured_accounting {input : Ptr} {s t : SvmState}
       have sub := u64_sub_toNat_noWrap (a := n) (b := 1) (by
         change 1 ≤ n.toNat
         omega)
-      refine TypedShareLedgerVaultDeposit.deposit_count_bound ?_ ?_ hpvDepositMktCount
+      refine AbstractShareLedgerVaultDeposit.deposit_count_bound ?_ ?_ hpvDepositMktCount
       · rw [sub]
         change n.toNat - 1 ≤ 255
         omega
@@ -219,7 +219,7 @@ theorem compiled_settle_matured_accounting {input : Ptr} {s t : SvmState}
         omega
     have n1 := navEff.2.1
     have n2 := navEff.2.2
-    have spotEff := TypedShareLedgerVaultDeposit.deposit_spot_stack (by omega) (by omega) cnt spotRun
+    have spotEff := AbstractShareLedgerVaultDeposit.deposit_spot_stack (by omega) (by omega) cnt spotRun
     have p1 := spotEff.2.1
     have p2 := spotEff.2.2
     have headF : MemStackOr sC sC₅ (PendFoot ⟨vault, receipt, owner, destTok, dex, vaultPfl, vaultAuthPda, mint,

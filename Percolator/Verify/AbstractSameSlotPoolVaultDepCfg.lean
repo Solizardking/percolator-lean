@@ -10,11 +10,11 @@ namespace Percolator.Verify.AbstractSameSlotPoolVaultDepCfg
 
 open LeanSVM LeanSVM.Verify Percolator
 open Percolator.PercolatorVault
-open Percolator.Verify.TypedShareLedgerTrace
-open Percolator.Verify.TypedShareLedgerOps
-open Percolator.Verify.TypedShareLedgerVault
-open Percolator.Verify.TypedShareLedgerVaultOps
-open Percolator.Verify.TypedShareLedgerVaultDeposit
+open Percolator.Verify.AbstractShareLedgerTrace
+open Percolator.Verify.AbstractShareLedgerOps
+open Percolator.Verify.AbstractShareLedgerVault
+open Percolator.Verify.AbstractShareLedgerVaultOps
+open Percolator.Verify.AbstractShareLedgerVaultDeposit
 
 def DepCfg (s t : SvmState) : Prop :=
   t.cpiHandler = s.cpiHandler ∧ t.linkedCalleeProgs = s.linkedCalleeProgs

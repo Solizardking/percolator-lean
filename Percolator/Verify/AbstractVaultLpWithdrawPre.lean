@@ -16,7 +16,7 @@ namespace Percolator.Verify.AbstractVaultLpWithdrawPre
 
 open LeanSVM LeanSVM.Verify
 open Percolator.PercolatorVault
-open Percolator.Verify.TypedShareLedgerVaultWithdraw
+open Percolator.Verify.AbstractShareLedgerVaultWithdraw
 
 /-- Pre-CPI tail starting from `hwB1`: validates burn, computes `payout`, accrues receipt, updates
 `vault.totalShares` and `pvApplyWithdrawReceipt`, and returns `(a, payout, mk, nm)` right before
@@ -197,7 +197,7 @@ theorem pvWNavPre_facts {a : AbstractVaultWithdrawExists.Accs} {n slot : UInt64}
     obtain ⟨⟨⟩, aligned, spotRun, tail⟩ := (bind_ok_iff ..).mp tail
     have hLo := hstack.1
     have hHi := hstack.2
-    have navEff := Percolator.Verify.TypedShareLedgerVault.vault_nav_stack
+    have navEff := Percolator.Verify.AbstractShareLedgerVault.vault_nav_stack
       (by omega) (by omega) navRun
     have navFrame := navEff.1
     have count : (v.readU64 (mCtx + 16)).toNat ≤ 255 := by
@@ -205,11 +205,11 @@ theorem pvWNavPre_facts {a : AbstractVaultWithdrawExists.Accs} {n slot : UInt64}
       rw [stored]
       have hSub : (n - 1).toNat = n.toNat - 1 := u64_sub_toNat_noWrap (by change 1 ≤ n.toNat
                                                                           omega)
-      exact Percolator.Verify.TypedShareLedgerVaultDeposit.deposit_count_bound
+      exact Percolator.Verify.AbstractShareLedgerVaultDeposit.deposit_count_bound
         (Nat.le_trans (Nat.le_of_eq hSub) (show n.toNat - 1 ≤ 255 by omega))
         (Nat.le_trans (show 10 ≤ n.toNat - 1 by omega) (Nat.le_of_eq hSub.symm)) hpvDepositMktCount
     obtain ⟨hNvLo, hNvHi⟩ := navEff.2
-    have spotEff := Percolator.Verify.TypedShareLedgerVaultDeposit.deposit_spot_stack
+    have spotEff := Percolator.Verify.AbstractShareLedgerVaultDeposit.deposit_spot_stack
       (by omega) (by omega) count spotRun
     have hAlCpi : aligned.cpiHandler = s.cpiHandler :=
       (Percolator.Verify.TypedVaultQueueNiWithdrawCfg.spotAligned_cpi (by omega) spotRun).trans

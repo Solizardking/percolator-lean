@@ -4,7 +4,7 @@ import Percolator.Verify.AbstractAuthenticModuleExec
 /-! Init/queue commit steps and `single_dirty_frame_step` for linked core non-liquidation ops. -/
 namespace Percolator.Verify.AbstractInsNoDilutionStep
 open LeanSVM LeanSVM.Verify LeanSVM.Input LeanSVM.CPI LeanSVM.Verify.LinkedCpiAuto AgaveAuto Percolator Percolator.Core
-open Percolator.InsuranceModule TypedVaultWire TypedChainComposition TypedInsuranceSpecs TypedShareLedgerOps
+open Percolator.InsuranceModule TypedVaultWire TypedChainComposition TypedInsuranceSpecs AbstractShareLedgerOps
 open TypedBufferNavAndBounty AbstractCoreLiveInsBuf AbstractCoreLiveClaim AbstractCoreLiveTradeCore
 open TypedCorePoolNavComplete TypedCorePoolHistoryProjection TypedAgavePoolTrace TypedAuthenticCoreReplayPrims
 open AbstractAuthenticModulePoolNav AbstractAuthenticModuleExec AbstractInsNoDilutionSwap
@@ -118,7 +118,7 @@ theorem ins_init_linked_commit_effect {c : Chain} {metas : List TxAccMeta} {sg :
         omega) |>.symm.trans (congrArg (fun z => accKey z (b.slotPtr 6)) hSwTx.symm)).trans hsysProg
   obtain ⟨allocSw, allocH, allocLk⟩ := systemAllocate_swap_sys (s := top) hCoreNeSys (topH.trans hAuth) topLk
     ⟨Nat.le_trans (by decide) topRoom.1, topRoom.2⟩ h6_88 (sysKeyOf fTop) allocate
-  obtain ⟨allocFr, allocSp, _⟩ := TypedShareLedgerOps.ins_allocate_frame (s := swapCpi defaultCpiHandler [] top) pol
+  obtain ⟨allocFr, allocSp, _⟩ := AbstractShareLedgerOps.ins_allocate_frame (s := swapCpi defaultCpiHandler [] top) pol
     ⟨Nat.le_trans (by decide) topRoom.1, topRoom.2⟩ poolMem h6_88 (sysKeyOf fTop) allocSw
   have fAlloc : MemStackOr top allocated W := (show MemStackOr top allocated _ from fun x hx => allocFr x hx).weaken
     fun _ h => Or.inl (h.elim (inHdr0 (by decide)) (slot0Sub ∘ (poolMem.inSpan_sub (by decide))))
@@ -128,7 +128,7 @@ theorem ins_init_linked_commit_effect {c : Chain} {metas : List TxAccMeta} {sg :
     ⟨hASp ▸ Nat.le_sub_of_add_le topRoom.1, hASp ▸ Nat.le_trans (Nat.sub_le _ _) topRoom.2⟩
   obtain ⟨assgnSw, _, _⟩ := systemAssign_swap_sys (s := allocated) hCoreNeSys (allocH.trans (topH.trans hAuth))
     (allocLk.trans topLk) roomAl h6_88 (sysKeyOf (fTop.trans_same fAlloc)) assign
-  obtain ⟨assgnFr, _, _⟩ := TypedShareLedgerOps.ins_assign_frame (s := swapCpi defaultCpiHandler [] allocated) pol
+  obtain ⟨assgnFr, _, _⟩ := AbstractShareLedgerOps.ins_assign_frame (s := swapCpi defaultCpiHandler [] allocated) pol
     roomAl (spanOf 0 88 (by decide)) h6_88 (sysKeyOf (fTop.trans_same fAlloc)) assgnSw
   have hSz0 : (b.slotPtr 0).toNat + 88 + (b.acct 0).data.size + 10240 < 2 ^ 64 := (b.slot_info (nd 0)).2.1
   have emptySize : (c.acctOrEmpty (b.key 0)).data.size = 0 := by

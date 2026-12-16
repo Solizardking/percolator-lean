@@ -1,6 +1,6 @@
 import Percolator.Verify.TypedQueueNiMath
-import Percolator.Verify.TypedShareLedgerVault
-import Percolator.Verify.TypedShareLedgerVaultWithdrawCommit
+import Percolator.Verify.AbstractShareLedgerVaultG
+import Percolator.Verify.AbstractShareLedgerVaultWithdrawCommitB
 import Percolator.Verify.AbstractVaultDepositNavPost
 import Percolator.Verify.AbstractVaultWithdrawPricing
 import LeanSVM.Verify.Hygiene
@@ -12,8 +12,8 @@ import LeanSVM.Verify.Hygiene
 namespace Percolator.Verify.TypedVaultQueueNiSteps
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec Percolator PercolatorVault
-open Percolator.Verify.TypedShareLedgerTrace Percolator.Verify.TypedShareLedgerVault
-open Percolator.Verify.TypedShareLedgerVaultWithdraw Percolator.Verify.TypedShareLedgerVaultWithdrawCommit
+open Percolator.Verify.AbstractShareLedgerTrace Percolator.Verify.AbstractShareLedgerVault
+open Percolator.Verify.AbstractShareLedgerVaultWithdraw Percolator.Verify.AbstractShareLedgerVaultWithdrawCommit
 open Percolator.Verify.AbstractVaultDeposit
 open Percolator.Verify.AbstractVaultWithdrawPricing Percolator.Verify.TypedQueueNiMath
 

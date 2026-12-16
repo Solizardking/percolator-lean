@@ -12,7 +12,7 @@
   be reached through the module's own CPI.
 -/
 import Percolator.Verify.AbstractWorld
-import Percolator.Verify.TypedShareLedgerOps
+import Percolator.Verify.AbstractShareLedgerOpsH
 import Percolator.Verify.AbstractCompQueueShares
 import LeanSVM.Verify.Hygiene
 
@@ -20,7 +20,7 @@ namespace Percolator.Verify.AbstractCompLpOps
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.InsuranceModule
 open Percolator.Verify.TypedChainComposition
-open Percolator.Verify.TypedShareLedgerTrace Percolator.Verify.TypedShareLedgerOps
+open Percolator.Verify.AbstractShareLedgerTrace Percolator.Verify.AbstractShareLedgerOps
 open Percolator.Verify.AbstractWorld Percolator.Verify.AbstractCompShares
 open Percolator.Verify.AbstractCompQueueShares
 

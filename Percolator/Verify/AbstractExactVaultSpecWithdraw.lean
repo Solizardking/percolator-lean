@@ -30,7 +30,7 @@ open Percolator.Verify.AbstractExactVaultSpecWithdrawCommit Percolator.Verify.Ab
 open Percolator.Verify.AbstractExactVaultSpecWithdrawPay
 open Percolator.Verify.AbstractVaultWithdrawPricing
 open Percolator.Verify.AbstractVaultWithdrawExists (hwB1 hwCpi hwNav)
-open Percolator.Verify.TypedShareLedgerVaultWithdraw (WithdrawEntry)
+open Percolator.Verify.AbstractShareLedgerVaultWithdraw (WithdrawEntry)
 
 /-- Vault record after Op 3: `totalShares` burned by `burn`, `totalPendingShares` reduced by the part of
     the queued request this burn consumes, `min burn receipt.pendingWithdrawShares`. -/
@@ -85,7 +85,7 @@ theorem withdraw_exact {a : SettleAccs} {n slot : UInt64} {ix : LeanSVM.ByteSlic
   have c1 := clkS.1
   have c2 := clkS.2
   obtain ⟨mk, ctx, cap, nav, nm, pre, navOut, aligned, F1, pendNat, navRun, navF, st1, spotF, st2, spotRun, tail,
-    _, _, _, _, _, uSp, vSp⟩ := TypedShareLedgerVaultWithdraw.withdraw_nav_execution_core G.vspan n11 count
+    _, _, _, _, _, uSp, vSp⟩ := AbstractShareLedgerVaultWithdraw.withdraw_nav_execution_core G.vspan n11 count
       (by omega) (by omega) run
   have d1 := st1.1
   have d2 := st1.2
