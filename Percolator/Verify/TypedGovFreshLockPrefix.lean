@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedGovExecHelp
-import Percolator.Verify.TypedGovUnlockMidReads
+import Percolator.Verify.AbstractGovUnlockMidReads
 
 /-!
 # Constructive Fresh `lockPrefix` Helpers (`magic = 0 → GOV_ESCROW_MAGIC`)
@@ -14,7 +14,7 @@ open LeanSVM LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.
 open LeanSVM.Verify.SplTokenSpecs LeanSVM.Verify.ConstructiveAuto LeanSVM.Verify.FrameAuto
 open LeanSVM.Verify.PeelFrameAuto LeanSVM.Verify.CpiInvokeAuto
 open Percolator Percolator.GovernanceModule
-open Percolator.Verify.TypedGovUnlockLayout Percolator.Verify.TypedGovUnlockPrims
+open Percolator.Verify.AbstractGovUnlockLayout Percolator.Verify.AbstractGovUnlockPrims
 open Percolator.Verify.TypedGovPdaBuf Percolator.Verify.TypedGovPdaExec
 open Percolator.Verify.TypedGovExecHelp
 

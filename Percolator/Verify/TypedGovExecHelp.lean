@@ -14,7 +14,7 @@ namespace Percolator.Verify.TypedGovExecHelp
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.TxBuilderAuto
 open LeanSVM.Verify.ConstructiveAuto LeanSVM.Verify.FrameAuto
 open Percolator Percolator.GovernanceModule
-open Percolator.Verify.TypedGovUnlockLayout Percolator.Verify.TypedGovUnlockPrims
+open Percolator.Verify.AbstractGovUnlockLayout Percolator.Verify.AbstractGovUnlockPrims
 
 theorem checkSized_bundle {c metas sg ix pid n} (b : TxSlotBundle c metas sg ix pid n)
     {i : Fin n} (nd : b.nonDup i = true) {sz : UInt64}

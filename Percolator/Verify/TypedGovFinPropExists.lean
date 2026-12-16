@@ -15,7 +15,7 @@ namespace Percolator.Verify.TypedGovFinPropExists
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.TxBuilderAuto
 open LeanSVM.Verify.ConstructiveAuto LeanSVM.Verify.FrameAuto
 open Percolator Percolator.GovernanceModule
-open Percolator.Verify.TypedGovUnlockLayout Percolator.Verify.TypedGovUnlockPrims
+open Percolator.Verify.AbstractGovUnlockLayout Percolator.Verify.AbstractGovUnlockPrims
 open Percolator.Verify.TypedGovExecHelp
 
 /-- Canonical 3-account meta list for `FinalizeProposal` (op 5). -/

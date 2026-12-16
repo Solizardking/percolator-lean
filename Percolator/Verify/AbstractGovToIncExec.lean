@@ -14,7 +14,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.TxBuilderAut
 open LeanSVM.Verify.ConstructiveAuto LeanSVM.Verify.FrameAuto LeanSVM.Verify.PeelFrameAuto
 open LeanSVM.Verify.CpiInvokeAuto
 open Percolator Percolator.IncentivesModule Percolator.GovernanceModule
-open Percolator.Verify.TypedGovUnlockLayout Percolator.Verify.TypedGovUnlockPrims
+open Percolator.Verify.AbstractGovUnlockLayout Percolator.Verify.AbstractGovUnlockPrims
 open Percolator.Verify.TypedGovPdaBuf Percolator.Verify.TypedGovPdaExec
 open Percolator.Verify.TypedGovExecHelp Percolator.Verify.TypedIncSafetyDefs
 open Percolator.Verify.AbstractGovToIncDefs

@@ -12,8 +12,8 @@ namespace Percolator.Verify.TypedGovFreshLockRun
 open LeanSVM LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.TxBuilderAuto
 open LeanSVM.Verify.SplTokenSpecs LeanSVM.Verify.ConstructiveAuto LeanSVM.Verify.FrameAuto
 open Percolator Percolator.GovernanceModule
-open Percolator.Verify.TypedGovUnlockLayout Percolator.Verify.TypedGovUnlockPrims
-open Percolator.Verify.TypedGovUnlockMidReads Percolator.Verify.TypedGovPdaExec
+open Percolator.Verify.AbstractGovUnlockLayout Percolator.Verify.AbstractGovUnlockPrims
+open Percolator.Verify.AbstractGovUnlockMidReads Percolator.Verify.TypedGovPdaExec
 open Percolator.Verify.TypedGovExecHelp Percolator.Verify.TypedGovFreshLockPrefix
 
 private abbrev i0 : Fin 7 := ⟨0, by decide⟩

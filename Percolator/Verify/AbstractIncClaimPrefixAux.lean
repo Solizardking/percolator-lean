@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractIncClaimLayout
-import Percolator.Verify.TypedGovUnlockPrims
+import Percolator.Verify.AbstractGovUnlockPrims
 
 /-!
 # Auxiliary Lemmas for Constructive `claimPrefix` Execution
@@ -12,7 +12,7 @@ namespace Percolator.Verify.AbstractIncClaimPrefixAux
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.FrameAuto
 open Percolator.IncentivesModule Percolator.Verify.TypedIncentivesSpecs
-open Percolator.Verify.TypedGovUnlockPrims Percolator.Verify.AbstractIncClaimLayout
+open Percolator.Verify.AbstractGovUnlockPrims Percolator.Verify.AbstractIncClaimLayout
 
 /-- Runtime fields preserved across `claimPrefix` (`getClockSlot` + `mulDiv64` + 2 writes). -/
 structure ClaimMidMeta (s0 mid : SvmState) : Prop where

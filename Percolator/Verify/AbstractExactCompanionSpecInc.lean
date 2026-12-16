@@ -32,7 +32,7 @@ whole-record from-run spec for `ReceiptCheckpoint.receiptKey` and `ReceiptCheckp
 set_option autoImplicit false
 namespace Percolator.Verify.AbstractExactCompanionSpecInc
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.TxBuilderAuto Percolator Percolator.IncentivesModule
-open Percolator.Verify.TypedGovUnlockLayout (splTokenAmount)
+open Percolator.Verify.AbstractGovUnlockLayout (splTokenAmount)
 open Percolator.Verify.TypedIncSafetyDefs (IncCfg incPoolRecord incChkRecord)
 open Percolator.Verify.AbstractIncClaimLayout (IncPoolCfg chkRecord poolRecord claimMetas claimIx cfgClaimOpenSlot
   ClaimKeysDistinct ClaimSizeBounds)

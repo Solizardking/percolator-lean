@@ -15,7 +15,7 @@ namespace Percolator.Verify.AbstractGovToIncDefs
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.TxBuilderAuto
 open LeanSVM.Verify.ConstructiveAuto
 open Percolator Percolator.IncentivesModule Percolator.GovernanceModule
-open Percolator.Verify.TypedGovUnlockLayout Percolator.Verify.TypedGovUnlockPrims
+open Percolator.Verify.AbstractGovUnlockLayout Percolator.Verify.AbstractGovUnlockPrims
 open Percolator.Verify.TypedGovExecHelp Percolator.Verify.TypedGovSafetyDefs
 open Percolator.Verify.AbstractGovOpTailA Percolator.Verify.TypedIncSafetyDefs
 

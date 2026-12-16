@@ -10,7 +10,7 @@ namespace Percolator.Verify.AbstractGovToIncApplyWitness
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.TxBuilderAuto Percolator
 open Percolator.GovernanceModule Percolator.IncentivesModule TypedGovernanceSpecs TypedIncentivesSpecs
-open Percolator.Verify.TypedGovUnlockLayout TypedGovSafetyDefs AbstractGovOpTailA
+open Percolator.Verify.AbstractGovUnlockLayout TypedGovSafetyDefs AbstractGovOpTailA
 open Percolator.Verify.TypedGovWitnessFixture TypedGovWitnessSteps TypedGovFinPropExists
 open Percolator.Verify.TypedIncSafetyDefs TypedIncWitnessFixture
 open Percolator.Verify.AbstractGovToIncDefs AbstractGovToIncExec AbstractGovToIncPack

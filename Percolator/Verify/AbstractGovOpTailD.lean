@@ -3,7 +3,7 @@ import Percolator.Verify.TypedGovSplTailHelpers
 kept, or the owner signed and both `dataLen = 88` and `unlockSlot` are unchanged. -/
 set_option autoImplicit false
 namespace Percolator.Verify.AbstractGovOpTailD
-open LeanSVM CPI Verify MathSpecs FrameAuto SplTokenSpecs Percolator GovernanceModule TypedGovUnlockLayout
+open LeanSVM CPI Verify MathSpecs FrameAuto SplTokenSpecs Percolator GovernanceModule AbstractGovUnlockLayout
 open TypedGovEscrowCpiFrame AbstractGovOpTailA TypedGovDrainFrame AbstractGovOpTailB AbstractGovOpTailC
 open TypedGovSplTailHelpers
 theorem op2_unlockVoteCoins_step_tail {cfg : GovRealmCfg} {escrowKey ownerKey : Pubkey}

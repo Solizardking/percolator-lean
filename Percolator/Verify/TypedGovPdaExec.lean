@@ -12,7 +12,7 @@ namespace Percolator.Verify.TypedGovPdaExec
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.ConstructiveAuto
 open LeanSVM.Verify.FrameAuto Percolator Percolator.GovernanceModule
-open Percolator.Verify.TypedGovUnlockLayout Percolator.Verify.TypedGovUnlockPrims
+open Percolator.Verify.AbstractGovUnlockLayout Percolator.Verify.AbstractGovUnlockPrims
 open Percolator.Verify.TypedGovPdaBuf
 
 private theorem add_assoc_u64 (b x y : UInt64) : b + x + y = b + (x + y) :=

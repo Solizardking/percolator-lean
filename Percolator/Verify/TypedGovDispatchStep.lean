@@ -17,7 +17,7 @@ namespace Percolator.Verify.TypedGovDispatchStep
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator Percolator.GovernanceModule
-open Percolator.Verify.TypedGovUnlockLayout Percolator.Verify.TypedGovEscrowCpiFrame
+open Percolator.Verify.AbstractGovUnlockLayout Percolator.Verify.TypedGovEscrowCpiFrame
 open Percolator.Verify.AbstractGovOpTailA Percolator.Verify.TypedGovDrainFrame
 open Percolator.Verify.AbstractGovOpTailB Percolator.Verify.AbstractGovOpTailC
 open Percolator.Verify.AbstractGovOpTailD Percolator.Verify.AbstractGovOpTailE

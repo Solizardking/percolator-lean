@@ -1,6 +1,6 @@
 import Percolator.Verify.AbstractIncClaimPrefix
 import Percolator.Verify.AbstractIncClaimMintCpi
-import Percolator.Verify.TypedGovUnlockMidReads
+import Percolator.Verify.AbstractGovUnlockMidReads
 
 /-!
 # Post-`claimPrefix` Disjoint-Slot Memory Readback Lemmas
@@ -13,7 +13,7 @@ slots, `mid2_reads` shows that any slot `i ∉ {1, 2}` preserves its full header
 namespace Percolator.Verify.AbstractIncClaimMidReads
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SplTokenSpecs LeanSVM.Verify.FrameAuto
-open Percolator.Verify.TypedGovUnlockLayout Percolator.Verify.AbstractIncClaimLayout
+open Percolator.Verify.AbstractGovUnlockLayout Percolator.Verify.AbstractIncClaimLayout
 open Percolator.Verify.AbstractIncClaimMintStage Percolator.Verify.AbstractIncClaimPrefixAux
 
 private abbrev i1 : Fin 8 := ⟨1, by decide⟩

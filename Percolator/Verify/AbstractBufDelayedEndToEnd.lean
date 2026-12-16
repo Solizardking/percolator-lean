@@ -2,7 +2,7 @@ import Percolator.Verify.AbstractInsDelayedEndToEnd
 import LeanSVM.Verify.Hygiene
 
 /-!
-# End-to-End Buffer Delayed Exit Across Arbitrary Other-Users Trace (Issue #167)
+# End-to-End Buffer Delayed Exit Across Arbitrary Other-Users Trace (Issues #167, #171)
 
 Closes Issue #167 with ZERO `InsCrossTxSync`: composes compiled Op 4 (`RequestWithdraw`,
 `kind = 1`), arbitrary compiled other-users `CompiledInsBufQueueTrace` (`#134`, including other
@@ -19,7 +19,7 @@ LPs absorb market bankruptcy shortfalls.
 
 set_option autoImplicit false
 
-namespace Percolator.Verify.TypedBufDelayedExitEndToEnd
+namespace Percolator.Verify.AbstractBufDelayedEndToEnd
 
 open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritable requireKeyEq
   requireKeyNe getClockSlot
@@ -240,8 +240,8 @@ theorem buf_delayed_exit_end_to_end {w : TypedWorld} {t : Tracking w}
 
 #print axioms buf_delayed_exit_end_to_end
 
-end Percolator.Verify.TypedBufDelayedExitEndToEnd
+end Percolator.Verify.AbstractBufDelayedEndToEnd
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedBufDelayedExitEndToEnd."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractBufDelayedEndToEnd."

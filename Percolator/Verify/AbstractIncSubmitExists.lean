@@ -6,7 +6,7 @@ namespace Percolator.Verify.AbstractIncSubmitExists
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.TxBuilderAuto
 open LeanSVM.Verify.ConstructiveAuto LeanSVM.Verify.FrameAuto Percolator Percolator.IncentivesModule
-open Percolator.GovernanceModule Percolator.Verify.TypedGovUnlockLayout Percolator.Verify.TypedGovUnlockPrims
+open Percolator.GovernanceModule Percolator.Verify.AbstractGovUnlockLayout Percolator.Verify.AbstractGovUnlockPrims
 open Percolator.Verify.TypedGovPdaBuf Percolator.Verify.TypedGovPdaExec Percolator.Verify.TypedGovExecHelp
 open Percolator.Verify.TypedIncSafetyDefs Percolator.Verify.AbstractIncSafetyData
 open Percolator.Verify.AbstractIncSubmitRun Percolator.Verify.AbstractIncSubmitCore

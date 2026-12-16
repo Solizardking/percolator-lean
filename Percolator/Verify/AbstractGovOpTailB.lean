@@ -3,7 +3,7 @@ import Percolator.Verify.TypedGovDrainFrame
 (op 8, tail kept), plus the frame-then-drain helpers they share. -/
 set_option autoImplicit false
 namespace Percolator.Verify.AbstractGovOpTailB
-open LeanSVM Verify MathSpecs FrameAuto Percolator GovernanceModule TypedGovUnlockLayout TypedGovEscrowCpiFrame
+open LeanSVM Verify MathSpecs FrameAuto Percolator GovernanceModule AbstractGovUnlockLayout TypedGovEscrowCpiFrame
 open AbstractGovOpTailA TypedGovDrainFrame
 variable {cfg : GovRealmCfg} {escrowKey ownerKey : Pubkey} {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey}
   {ix : ByteArray}

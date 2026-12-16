@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedGovUnlockSlotTrace
+import Percolator.Verify.AbstractGovUnlockSlotTrace
 import Percolator.Verify.TypedGovWitnessFixture
 
 /-!
@@ -11,7 +11,7 @@ Executes the first two compiled `GovernanceModule.dispatch` transactions startin
 2. `CastVote` (op 4, canonical `VoteRecord` PDA `bump = 254`) on `witnessProp` (`votingEndSlot = 200`):
    `yesVotes : 0 → 100`, `escrow.unlockSlot : 0 → 200`.
 
-Reused by both `TypedGovUnlockStory` (4-step `#155` lifecycle witness) and `AbstractGovSafetyWitness`
+Reused by both `AbstractGovUnlockStory` (4-step `#155` lifecycle witness) and `AbstractGovSafetyWitness`
 (5-step `#154` escrow solvency + `FinalizeProposal` authorization witness).
 -/
 
@@ -19,7 +19,7 @@ namespace Percolator.Verify.TypedGovWitnessSteps
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.TxBuilderAuto
 open Percolator Percolator.GovernanceModule
-open Percolator.Verify.TypedGovUnlockLayout Percolator.Verify.TypedGovUnlockSlotTrace
+open Percolator.Verify.AbstractGovUnlockLayout Percolator.Verify.AbstractGovUnlockSlotTrace
 open Percolator.Verify.TypedGovFreshLockPrefix Percolator.Verify.TypedGovFreshLockCommit
 open Percolator.Verify.TypedGovFreshLockExists
 open Percolator.Verify.TypedGovCastVoteRun Percolator.Verify.TypedGovCastVoteExists

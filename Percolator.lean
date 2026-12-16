@@ -553,12 +553,12 @@ import Percolator.Verify.AbstractOpenStepClearTx
 import Percolator.Verify.AbstractOpenStepDelta
 import Percolator.Verify.AbstractOpenStepIndexedDelta
 import Percolator.Verify.AbstractOpenStepOracleMatcher
-import Percolator.Verify.TypedGovUnlockLayout
-import Percolator.Verify.TypedGovUnlockPrims
-import Percolator.Verify.TypedGovUnlockPrefix
-import Percolator.Verify.TypedGovUnlockMidReads
-import Percolator.Verify.TypedGovUnlockCpiInputs
-import Percolator.Verify.TypedGovUnlockExists
+import Percolator.Verify.AbstractGovUnlockLayout
+import Percolator.Verify.AbstractGovUnlockPrims
+import Percolator.Verify.AbstractGovUnlockPrefix
+import Percolator.Verify.AbstractGovUnlockMidReads
+import Percolator.Verify.AbstractGovUnlockCpiInputs
+import Percolator.Verify.AbstractGovUnlockExists
 import Percolator.Verify.TypedGovEscrowCpiFrame
 import Percolator.Verify.AbstractGovOpTailA
 import Percolator.Verify.TypedGovDrainFrame
@@ -571,8 +571,8 @@ import Percolator.Verify.AbstractGovOpTailF
 import Percolator.Verify.AbstractGovOpTailG
 import Percolator.Verify.AbstractGovOpTailH
 import Percolator.Verify.TypedGovDispatchStep
-import Percolator.Verify.TypedGovUnlockSlotTrace
-import Percolator.Verify.TypedGovUnlockStory
+import Percolator.Verify.AbstractGovUnlockSlotTrace
+import Percolator.Verify.AbstractGovUnlockStory
 import Percolator.Verify.AbstractInsQueueNiCoreOpp
 import Percolator.Verify.AbstractInsQueueNiCoreVm
 import Percolator.Verify.AbstractInsQueueNiOpp
@@ -637,7 +637,7 @@ import Percolator.Verify.AbstractIncInitPoolExists
 import Percolator.Verify.AbstractIncSubmitExists
 
 import Percolator.Verify.AbstractPoolDelayedExitGenesis
-import Percolator.Verify.TypedBufDelayedExitWitness
+import Percolator.Verify.AbstractBufDelayedWitness
 
 import Percolator.Verify.AbstractInsDelayedExitWitness
 import Percolator.Verify.AbstractResolveDebtWitness

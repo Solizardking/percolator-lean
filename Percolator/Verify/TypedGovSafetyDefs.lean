@@ -16,7 +16,7 @@ namespace Percolator.Verify.TypedGovSafetyDefs
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.FrameAuto
 open Percolator Percolator.GovernanceModule
 open Percolator.Verify.TypedGovernanceSpecs
-open Percolator.Verify.TypedGovUnlockLayout Percolator.Verify.TypedGovEscrowCpiFrame
+open Percolator.Verify.AbstractGovUnlockLayout Percolator.Verify.TypedGovEscrowCpiFrame
 open Percolator.Verify.AbstractGovOpTailA Percolator.Verify.TypedGovSplTailHelpers
 
 def pubkeyToNat (k : Pubkey) : Nat :=

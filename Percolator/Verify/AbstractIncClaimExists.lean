@@ -13,8 +13,8 @@ update `chk.hasClaimed := 1`, `pool.totalMinted += payout`, `mint.supply += payo
 namespace Percolator.Verify.AbstractIncClaimExists
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.TxBuilderAuto LeanSVM.Verify.ByteArrayReadbackTactic
-open Percolator.IncentivesModule Percolator.Verify.TypedGovUnlockLayout
-open Percolator.Verify.TypedGovUnlockPrims Percolator.Verify.AbstractIncClaimLayout
+open Percolator.IncentivesModule Percolator.Verify.AbstractGovUnlockLayout
+open Percolator.Verify.AbstractGovUnlockPrims Percolator.Verify.AbstractIncClaimLayout
 open Percolator.Verify.AbstractIncClaimMintCpi Percolator.Verify.AbstractIncClaimPrefix
 open Percolator.Verify.AbstractIncClaimMidReads Percolator.Verify.AbstractIncClaimCpiInputs
 

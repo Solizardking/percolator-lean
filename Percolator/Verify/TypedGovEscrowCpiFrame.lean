@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedGovUnlockLayout
+import Percolator.Verify.AbstractGovUnlockLayout
 import LeanSVM.Verify.SplTransferAuto
 import LeanSVM.Verify.InputCpiSpecs
 
@@ -15,7 +15,7 @@ namespace Percolator.Verify.TypedGovEscrowCpiFrame
 open LeanSVM LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.SplTokenSpecs
 open LeanSVM.Verify.SplTransferAuto LeanSVM.Verify.FrameAuto
 open Percolator Percolator.GovernanceModule
-open Percolator.Verify.TypedGovUnlockLayout
+open Percolator.Verify.AbstractGovUnlockLayout
 
 /-- The `dataLen` (8 bytes at `+80`) and 88-byte `VoteEscrow` payload (`+88..176`) of a slot. -/
 def EscrowTail (slot : Ptr) (x : Ptr) : Prop :=

@@ -3,7 +3,7 @@ import Percolator.Verify.AbstractGovOpTailG
 set_option autoImplicit false
 namespace Percolator.Verify.AbstractGovOpTailH
 open LeanSVM CPI Verify MathSpecs FrameAuto SplTokenSpecs Percolator GovernanceModule
-open TypedGovUnlockLayout TypedGovEscrowCpiFrame AbstractGovOpTailA TypedGovDrainFrame AbstractGovOpTailB
+open AbstractGovUnlockLayout TypedGovEscrowCpiFrame AbstractGovOpTailA TypedGovDrainFrame AbstractGovOpTailB
 open AbstractGovOpTailC TypedGovSplTailHelpers AbstractGovOpTailD AbstractGovOpTailE AbstractGovOpTailF
 open AbstractGovOpTailG
 private theorem lamports_in_slotFull {a : Ptr} {sz : Nat} {x : Ptr} (hHi : a.toNat + 88 + sz + 10240 < 2 ^ 64)

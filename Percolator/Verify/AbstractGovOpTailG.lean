@@ -3,7 +3,7 @@ import Percolator.Verify.AbstractGovOpTailF
 set_option autoImplicit false
 namespace Percolator.Verify.AbstractGovOpTailG
 open LeanSVM CPI Verify MathSpecs FrameAuto SplTokenSpecs Percolator GovernanceModule
-open TypedGovUnlockLayout TypedGovEscrowCpiFrame AbstractGovOpTailA TypedGovDrainFrame AbstractGovOpTailB
+open AbstractGovUnlockLayout TypedGovEscrowCpiFrame AbstractGovOpTailA TypedGovDrainFrame AbstractGovOpTailB
 open AbstractGovOpTailC TypedGovSplTailHelpers AbstractGovOpTailD AbstractGovOpTailE AbstractGovOpTailF
 /-- `systemAssignWithSeeds` leaves the tail of a live escrow at non-dup slot `j` unchanged. -/
 theorem assignWithSeeds_preserves_tail {cfg : GovRealmCfg} {escrowKey ownerKey : Pubkey}

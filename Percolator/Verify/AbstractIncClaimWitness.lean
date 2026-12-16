@@ -9,7 +9,7 @@ import LeanSVM.Verify.Hygiene
 
 namespace Percolator.Verify.AbstractIncClaimWitness
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.TxBuilderAuto Percolator
-open Percolator.IncentivesModule Percolator.Verify.TypedGovUnlockLayout Percolator.Verify.AbstractIncClaimLayout
+open Percolator.IncentivesModule Percolator.Verify.AbstractGovUnlockLayout Percolator.Verify.AbstractIncClaimLayout
 open Percolator.Verify.AbstractIncClaimFrame Percolator.Verify.AbstractIncClaimTrace
 open Percolator.Verify.AbstractIncClaimStory Percolator.Verify.AbstractCpiWitnessKit
 

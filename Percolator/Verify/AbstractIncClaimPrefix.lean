@@ -12,7 +12,7 @@ CPI fields (`ClaimMidMeta`), and leaves all other account memory untouched (`cla
 namespace Percolator.Verify.AbstractIncClaimPrefix
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.TxBuilderAuto
-open Percolator.IncentivesModule Percolator.Verify.TypedGovUnlockPrims
+open Percolator.IncentivesModule Percolator.Verify.AbstractGovUnlockPrims
 open Percolator.Verify.AbstractIncClaimLayout Percolator.Verify.AbstractIncClaimPrefixAux
 
 private theorem get_step {α β : Type} {m : SolanaM α} {f : α → SolanaM β} {s : SvmState} {v w : α}

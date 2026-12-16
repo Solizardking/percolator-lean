@@ -3,7 +3,7 @@ import Percolator.Verify.AbstractGovOpTailD
 set_option autoImplicit false
 namespace Percolator.Verify.AbstractGovOpTailE
 open LeanSVM CPI Verify MathSpecs FrameAuto SplTokenSpecs SplTransferAuto Percolator GovernanceModule
-open TypedGovUnlockLayout TypedGovEscrowCpiFrame AbstractGovOpTailA TypedGovDrainFrame AbstractGovOpTailB
+open AbstractGovUnlockLayout TypedGovEscrowCpiFrame AbstractGovOpTailA TypedGovDrainFrame AbstractGovOpTailB
 open AbstractGovOpTailC TypedGovSplTailHelpers AbstractGovOpTailD
 /-- A non-dup slot lies above the stack, inside account memory, and its padded extent does not wrap. -/
 theorem govSlot_bounds {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray}

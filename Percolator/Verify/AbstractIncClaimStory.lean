@@ -21,7 +21,7 @@ Composes the compiled-trace master invariant (`inc_pool_trace_inv`, covering all
 namespace Percolator.Verify.AbstractIncClaimStory
 
 open LeanSVM LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.TxBuilderAuto
-open Percolator Percolator.IncentivesModule Percolator.Verify.TypedGovUnlockLayout
+open Percolator Percolator.IncentivesModule Percolator.Verify.AbstractGovUnlockLayout
 open Percolator.Verify.AbstractIncClaimMath Percolator.Verify.AbstractIncClaimLayout
 open Percolator.Verify.AbstractIncClaimFrame Percolator.Verify.AbstractIncClaimExists
 open Percolator.Verify.AbstractIncClaimTrace

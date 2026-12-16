@@ -1,6 +1,6 @@
 import Percolator.Verify.AbstractGovSafetyTrace
 import Percolator.Verify.AbstractGovPropAuthTrace
-import Percolator.Verify.TypedGovUnlockExists
+import Percolator.Verify.AbstractGovUnlockExists
 import Percolator.Verify.TypedGovWitnessSteps
 
 /-!
@@ -30,7 +30,7 @@ namespace Percolator.Verify.AbstractGovSafetyWitness
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.TxBuilderAuto
 open Percolator Percolator.GovernanceModule
 open Percolator.Verify.TypedGovernanceSpecs
-open Percolator.Verify.TypedGovUnlockLayout Percolator.Verify.TypedGovUnlockExists
+open Percolator.Verify.AbstractGovUnlockLayout Percolator.Verify.AbstractGovUnlockExists
 open Percolator.Verify.TypedGovSafetyDefs Percolator.Verify.TypedGovVaultStepA1
 open Percolator.Verify.AbstractGovToIncDefs Percolator.Verify.AbstractGovSafetyTrace
 open Percolator.Verify.AbstractGovPropAuthTrace Percolator.Verify.AbstractGovUnlockCpiPost

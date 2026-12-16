@@ -9,8 +9,8 @@ SPL Token v1 PDA-signed `MintTo` CPI.
 
 namespace Percolator.Verify.AbstractIncClaimCpiInputs
 
-open LeanSVM LeanSVM.Verify LeanSVM.Verify.TxBuilderAuto Percolator.Verify.TypedGovUnlockLayout
-open Percolator.Verify.TypedGovUnlockMidReads Percolator.Verify.AbstractIncClaimLayout
+open LeanSVM LeanSVM.Verify LeanSVM.Verify.TxBuilderAuto Percolator.Verify.AbstractGovUnlockLayout
+open Percolator.Verify.AbstractGovUnlockMidReads Percolator.Verify.AbstractIncClaimLayout
 open Percolator.Verify.AbstractIncClaimMintStage Percolator.Verify.AbstractIncClaimPrefixAux
 open Percolator.Verify.AbstractIncClaimMidReads
 

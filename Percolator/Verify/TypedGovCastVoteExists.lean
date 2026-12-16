@@ -13,7 +13,7 @@ namespace Percolator.Verify.TypedGovCastVoteExists
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.TxBuilderAuto
 open LeanSVM.Verify.ConstructiveAuto LeanSVM.Verify.FrameAuto
 open Percolator Percolator.GovernanceModule
-open Percolator.Verify.TypedGovUnlockLayout Percolator.Verify.TypedGovExecHelp
+open Percolator.Verify.AbstractGovUnlockLayout Percolator.Verify.TypedGovExecHelp
 open Percolator.Verify.TypedGovCastVoteRun
 
 private noncomputable def castVoteBundle {propKey escrowKey voteRecKey ownerKey pid : Pubkey} {c : Chain}

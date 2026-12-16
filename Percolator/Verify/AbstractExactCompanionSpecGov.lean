@@ -24,7 +24,7 @@ namespace Percolator.Verify.AbstractExactCompanionSpecGov
 open LeanSVM LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.FrameAuto
 open LeanSVM.Verify.SplTokenSpecs LeanSVM.Verify.TxBuilderAuto
 open Percolator Percolator.GovernanceModule
-open Percolator.Verify.TypedGovUnlockLayout Percolator.Verify.TypedGovSafetyDefs
+open Percolator.Verify.AbstractGovUnlockLayout Percolator.Verify.TypedGovSafetyDefs
 open Percolator.Verify.TypedGovCastVoteRun
 open Percolator.Verify.AbstractExactCompanionSpecModel
 

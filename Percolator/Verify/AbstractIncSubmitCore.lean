@@ -6,7 +6,7 @@ namespace Percolator.Verify.AbstractIncSubmitCore
 
 open LeanSVM LeanSVM.Math LeanSVM.Verify LeanSVM.Verify.ConstructiveAuto
 open Percolator Percolator.IncentivesModule Percolator.GovernanceModule
-open Percolator.Verify.TypedGovUnlockPrims Percolator.Verify.TypedGovExecHelp
+open Percolator.Verify.AbstractGovUnlockPrims Percolator.Verify.TypedGovExecHelp
 open Percolator.Verify.AbstractIncSubmitRun
 
 /-- Abstract state-level step composition for `handleSubmitReceipt` on a fresh vault receipt (`kind = 0`). -/

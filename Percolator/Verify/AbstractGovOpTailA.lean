@@ -3,7 +3,7 @@ import Percolator.Verify.TypedGovernanceSpecs
 /-! Escrow-tail preservation for the CPI-free Governance opcodes `0, 3, 5, 10`, plus the shared slot helpers. -/
 set_option autoImplicit false
 namespace Percolator.Verify.AbstractGovOpTailA
-open LeanSVM Verify MathSpecs FrameAuto Percolator GovernanceModule TypedGovUnlockLayout TypedGovEscrowCpiFrame
+open LeanSVM Verify MathSpecs FrameAuto Percolator GovernanceModule AbstractGovUnlockLayout TypedGovEscrowCpiFrame
 abbrev slotOf (c : Chain) (metas : List TxAccMeta) (sg : List Pubkey) (k : Nat) : Ptr :=
   accPtr ACC_MEM_LO (txAccSpecs c metas sg) k
 variable {cfg : GovRealmCfg} {escrowKey ownerKey : Pubkey} {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey}

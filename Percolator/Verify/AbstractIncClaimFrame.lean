@@ -15,7 +15,7 @@ namespace Percolator.Verify.AbstractIncClaimFrame
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.FrameAuto
 open Percolator Percolator.IncentivesModule
-open Percolator.Verify.TypedGovUnlockLayout
+open Percolator.Verify.AbstractGovUnlockLayout
 open Percolator.Verify.AbstractIncClaimMath Percolator.Verify.AbstractIncClaimLayout
 
 /-- Live `EpochPool` bound to `(cfg.cfgKey, cfg.targetKey, cfg.epoch)`. -/

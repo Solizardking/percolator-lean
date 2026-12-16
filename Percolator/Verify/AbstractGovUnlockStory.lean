@@ -1,5 +1,5 @@
-import Percolator.Verify.TypedGovUnlockExists
-import Percolator.Verify.TypedGovUnlockSlotTrace
+import Percolator.Verify.AbstractGovUnlockExists
+import Percolator.Verify.AbstractGovUnlockSlotTrace
 import Percolator.Verify.TypedGovWitnessSteps
 
 /-!
@@ -7,9 +7,9 @@ import Percolator.Verify.TypedGovWitnessSteps
 
 Closes Percolator issue `#155` (including canonical-PDA and full lifecycle witness):
 1. `gov_lock_vote_wait_unlock_liveness`: composes the compiled multi-step history bound
-   (`TypedGovUnlockSlotTrace.gov_escrow_trace_unlockSlot_le_max_voted`) with the constructive
+   (`AbstractGovUnlockSlotTrace.gov_escrow_trace_unlockSlot_le_max_voted`) with the constructive
    `UnlockVoteCoins` / `GovernanceModule.dispatch` liveness proof
-   (`TypedGovUnlockExists.gov_dispatch_unlockVoteCoins_exists`).
+   (`AbstractGovUnlockExists.gov_dispatch_unlockVoteCoins_exists`).
 2. `gov_lock_vote_wait_unlock_witness`: concrete multi-step compiled witness with canonical escrow
    authority PDA (`bump = 255`) executing all 4 lifecycle phases from genesis (`magic = 0`):
    - Step 1: Fresh `LockVoteCoins` (op 1, `100` tokens, authentic SPL `TransferChecked`):
@@ -23,12 +23,12 @@ Closes Percolator issue `#155` (including canonical-PDA and full lifecycle witne
      `escrow.amount : 100 → 60`, `vault : 100 → 60`, `ownerTok : 50 → 90`.
 -/
 
-namespace Percolator.Verify.TypedGovUnlockStory
+namespace Percolator.Verify.AbstractGovUnlockStory
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.TxBuilderAuto
 open Percolator Percolator.GovernanceModule
-open Percolator.Verify.TypedGovUnlockLayout Percolator.Verify.TypedGovUnlockExists
-open Percolator.Verify.TypedGovDispatchStep Percolator.Verify.TypedGovUnlockSlotTrace
+open Percolator.Verify.AbstractGovUnlockLayout Percolator.Verify.AbstractGovUnlockExists
+open Percolator.Verify.TypedGovDispatchStep Percolator.Verify.AbstractGovUnlockSlotTrace
 open Percolator.Verify.TypedGovFreshLockPrefix Percolator.Verify.TypedGovFreshLockExists
 open Percolator.Verify.TypedGovCastVoteRun Percolator.Verify.TypedGovCastVoteExists
 open Percolator.Verify.TypedGovWitnessFixture Percolator.Verify.TypedGovWitnessSteps
@@ -77,27 +77,11 @@ theorem gov_lock_vote_wait_unlock_liveness {cfg : GovRealmCfg}
     Nat.le_trans hBound hWait
   obtain ⟨sPost, hHandle, hDisp, hExec, hEsc, hAmt, hVault, hDest⟩ :=
     gov_dispatch_unlockVoteCoins_exists hWf hR hE hD hDist hSz hPos hLe hSlot hVaultBal hDestFit
-  have hB : AgaveTxBounds c (unlockMetas cfg escrowKey ownerKey ownerTokKey) [ownerKey]
-      (unlockIx amount) := unlockBounds hR hE hD hSz amount
-  have hNoCast : castVoteEnd? c (unlockMetas cfg escrowKey ownerKey ownerTokKey) [ownerKey]
-      escrowKey ownerKey (unlockIx amount) = none := by
-    unfold castVoteEnd?
-    have hOp2 : byteArrayRead (unlockIx amount) 0 = 2 := by
-      unfold unlockIx mkIxU8U64 byteArrayRead
-      rfl
-    have hNe : ¬ (ownerKey ∈ [ownerKey] ∧ 1 ≤ (unlockIx amount).size ∧
-        byteArrayRead (unlockIx amount) 0 = 4 ∧
-        (unlockMetas cfg escrowKey ownerKey ownerTokKey)[1]?.map TxAccMeta.key = some escrowKey ∧
-        (unlockMetas cfg escrowKey ownerKey ownerTokKey)[3]?.map TxAccMeta.key = some ownerKey) := by
-      intro h
-      rw [hOp2] at h
-      exact absurd h.2.2.1 (by decide)
-    simp only [hNe, ↓reduceIte]
-  have hStep : GovEscrowStep cfg escrowKey ownerKey c
-      (commitTx c (unlockMetas cfg escrowKey ownerKey ownerTokKey) [ownerKey] sPost) none := by
-    rw [← hNoCast]
-    exact GovEscrowStep.govDispatch c (unlockMetas cfg escrowKey ownerKey ownerTokKey) [ownerKey]
-      (unlockIx amount) sPost hE hB hDisp
+  have hStep := GovEscrowStep.govDispatch c (unlockMetas cfg escrowKey ownerKey ownerTokKey) [ownerKey]
+    (unlockIx amount) sPost hE (unlockBounds hR hE hD hSz amount) hDisp
+  rw [show castVoteEnd? c (unlockMetas cfg escrowKey ownerKey ownerTokKey) [ownerKey] escrowKey ownerKey
+      (unlockIx amount) = none from
+    ite_eq_right fun h => absurd ((mkIxU8U64_tag 2 amount).symm.trans h.2.2.1) (by decide)] at hStep
   exact ⟨hBound, hSlot, sPost, hHandle, hDisp, hExec, hEsc, hAmt, hVault, hDest,
     GovEscrowTrace.step hTr hStep⟩
 
@@ -148,30 +132,18 @@ theorem gov_lock_vote_wait_unlock_witness :
     GovEscrowTrace.step hTr2 (GovEscrowStep.slotTick m.c2 250 (by
       rw [m.hSlot2]
       decide))
-  have hR3 : GovRealmLive witnessCfg c3 :=
-    ⟨m.hR2.realmExists, m.hR2.realmOwner, m.hR2.realmSize, m.hR2.realmMagic, m.hR2.realmMint,
-     m.hR2.realmVault, m.hR2.realmBump, m.hR2.realmPeriodPos, m.hR2.mintExists, m.hR2.mintOwner,
-     m.hR2.mintSize, m.hR2.mintInit, m.hR2.mintDecimals, m.hR2.mintNoFreeze, m.hR2.vaultExists,
-     m.hR2.vaultOwner, m.hR2.vaultSize, m.hR2.vaultInit, m.hR2.vaultMint, m.hR2.vaultAuth,
-     m.hR2.vaultNoDelegate, m.hR2.vaultNonNative, m.hR2.vaultNoClose⟩
-  have hEL3 : GovEscrowLive witnessCfg witnessEscrow witnessOwner c3 :=
-    ⟨m.hEL2.exists_, m.hEL2.ownerProg, m.hEL2.size, m.hEL2.magic, m.hEL2.realm, m.hEL2.owner⟩
-  have hD3 : GovDestTokenLive witnessCfg witnessOwnerTok c3 :=
-    ⟨m.hD2.exists_, m.hD2.ownerProg, m.hD2.size, m.hD2.initialized, m.hD2.mint,
-     m.hD2.nonNative, m.hD2.neVault⟩
+  have hR3 : GovRealmLive witnessCfg c3 := { m.hR2 with }
+  have hEL3 : GovEscrowLive witnessCfg witnessEscrow witnessOwner c3 := { m.hEL2 with }
+  have hD3 : GovDestTokenLive witnessCfg witnessOwnerTok c3 := { m.hD2 with }
+  have hSize (k : Pubkey) (h : m.c2.accts k = witnessChain0.accts k)
+      (hk : (witnessChain0.acctOrEmpty k).data.size ≤ MAX_PERMITTED_DATA_LENGTH) :
+      (m.c2.acctOrEmpty k).data.size ≤ MAX_PERMITTED_DATA_LENGTH := by
+    unfold Chain.acctOrEmpty at hk ⊢
+    rw [h]
+    exact hk
   have hSz3 : UnlockSizeBounds witnessCfg witnessOwner c3 :=
-    ⟨by change (m.c2.acctOrEmpty witnessOwner).data.size ≤ MAX_PERMITTED_DATA_LENGTH
-        unfold Chain.acctOrEmpty
-        rw [m.hOwn2Eq]
-        decide +kernel,
-     by change (m.c2.acctOrEmpty witnessEscAuth).data.size ≤ MAX_PERMITTED_DATA_LENGTH
-        unfold Chain.acctOrEmpty
-        rw [m.hAuth2Eq]
-        decide +kernel,
-     by change (m.c2.acctOrEmpty splTokenProgId).data.size ≤ MAX_PERMITTED_DATA_LENGTH
-        unfold Chain.acctOrEmpty
-        rw [m.hTok2Eq]
-        decide +kernel⟩
+    ⟨hSize witnessOwner m.hOwn2Eq (by decide +kernel), hSize witnessEscAuth m.hAuth2Eq (by decide +kernel),
+     hSize splTokenProgId m.hTok2Eq (by decide +kernel)⟩
   have hEAmt3 : (escrowAmount c3 witnessEscrow).toNat = 100 := m.hEAmt2
   have hVAmt3 : (splTokenAmount c3 witnessCfg.vaultKey).toNat = 100 := m.hVAmt2
   have hDAmt3 : (splTokenAmount c3 witnessOwnerTok).toNat = 50 := m.hDAmt2
@@ -196,8 +168,8 @@ theorem gov_lock_vote_wait_unlock_witness :
   · rw [hDest4, hDAmt3]
     rfl
 
-end Percolator.Verify.TypedGovUnlockStory
+end Percolator.Verify.AbstractGovUnlockStory
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedGovUnlockStory."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractGovUnlockStory."

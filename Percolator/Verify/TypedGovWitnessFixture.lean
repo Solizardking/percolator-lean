@@ -14,7 +14,7 @@ namespace Percolator.Verify.TypedGovWitnessFixture
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.TxBuilderAuto
 open Percolator Percolator.GovernanceModule
-open Percolator.Verify.TypedGovUnlockLayout Percolator.Verify.TypedGovFreshLockRun
+open Percolator.Verify.AbstractGovUnlockLayout Percolator.Verify.TypedGovFreshLockRun
 open Percolator.Verify.TypedGovFreshLockCommit Percolator.Verify.TypedGovFreshLockExists
 open Percolator.Verify.TypedGovCastVoteRun Percolator.Verify.TypedGovFinPropExists
 

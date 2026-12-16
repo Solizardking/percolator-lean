@@ -12,7 +12,7 @@ namespace Percolator.Verify.TypedGovDrainFrame
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.FrameAuto
 open Percolator Percolator.GovernanceModule
-open Percolator.Verify.TypedGovUnlockLayout Percolator.Verify.TypedGovEscrowCpiFrame
+open Percolator.Verify.AbstractGovUnlockLayout Percolator.Verify.TypedGovEscrowCpiFrame
 open Percolator.Verify.AbstractGovOpTailA
 
 theorem header_wspan_disj_tail {cfg : GovRealmCfg} {escrowKey ownerKey : Pubkey}

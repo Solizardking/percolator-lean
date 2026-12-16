@@ -21,7 +21,7 @@ namespace Percolator.Verify.AbstractGovPropAuthTrace
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator Percolator.GovernanceModule
 open Percolator.Verify.TypedGovernanceSpecs
-open Percolator.Verify.TypedGovUnlockLayout Percolator.Verify.TypedGovSafetyDefs
+open Percolator.Verify.AbstractGovUnlockLayout Percolator.Verify.TypedGovSafetyDefs
 open Percolator.Verify.TypedGovDispatchStep
 open Percolator.Verify.AbstractGovToIncDefs Percolator.Verify.AbstractGovSafetyTrace
 open Percolator.Verify.AbstractGovPropAuthBase

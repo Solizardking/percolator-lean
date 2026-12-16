@@ -15,7 +15,7 @@ open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open LeanSVM.Compiler LeanSVM.Compiler.LowerObservation LeanSVM.Compiler.ProgramMachine
 open LeanSVM.Compiler.CertifiedAdmissibility LeanSVM.Compiler.CertificateSHA256
 open Percolator Percolator.IncentivesModule Percolator.Verify.TypedCertifiedElfBridge
-open Percolator.Verify.TypedGovUnlockLayout Percolator.Verify.AbstractIncClaimLayout
+open Percolator.Verify.AbstractGovUnlockLayout Percolator.Verify.AbstractIncClaimLayout
 open Percolator.Verify.AbstractIncClaimTrace Percolator.Verify.AbstractIncClaimStory
 def expectedElfSize : Nat := 38760
 def expectedSha256Hex : String :=

@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedBufDelayedExitEndToEnd
+import Percolator.Verify.AbstractBufDelayedEndToEnd
 import Percolator.Verify.TypedGenesisViewBacking
 import LeanSVM.Verify.Hygiene
 
@@ -26,7 +26,7 @@ open Percolator.Verify.AbstractInsQueueNiTrace Percolator.Verify.TypedInsRequest
 open Percolator.Verify.TypedInsWithdrawExists Percolator.Verify.TypedCoreCpiDischarge
 open Percolator.Verify.TypedGenesisNonFlatBacking Percolator.Verify.TypedGenesisViewBacking
 open Percolator.Verify.AbstractInsDelayedBridge Percolator.Verify.AbstractInsDelayedEndToEnd
-open Percolator.Verify.TypedBufDelayedExitEndToEnd
+open Percolator.Verify.AbstractBufDelayedEndToEnd
 
 /-- Shared request, trace, and withdrawal setup hypotheses for genesis-backed delayed exit. -/
 abbrev PoolGenesisHyps (kind : UInt8) (w : TypedWorld) {t : Tracking w} (cPre : Chain)

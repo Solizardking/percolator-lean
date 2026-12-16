@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedGovUnlockPrims
+import Percolator.Verify.AbstractGovUnlockPrims
 
 /-!
 # Stack Buffer Helpers for Constructive `derivePda` Execution
@@ -11,7 +11,7 @@ namespace Percolator.Verify.TypedGovPdaBuf
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.ConstructiveAuto
 open LeanSVM.Verify.FrameAuto Percolator Percolator.GovernanceModule
-open Percolator.Verify.TypedGovUnlockLayout Percolator.Verify.TypedGovUnlockPrims
+open Percolator.Verify.AbstractGovUnlockLayout Percolator.Verify.AbstractGovUnlockPrims
 
 theorem u64_ne_zero_of_pos {x : UInt64} (h : 0 < x.toNat) : x ≠ 0 := fun e =>
   Nat.ne_of_gt h (congrArg UInt64.toNat e)

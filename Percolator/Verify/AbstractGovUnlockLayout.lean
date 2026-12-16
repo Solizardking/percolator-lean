@@ -5,10 +5,11 @@ import LeanSVM.Verify.Hygiene
 
 /-! # Governance Unlock Layout, Realm/Escrow Predicates, and Serialized Bundle -/
 
-namespace Percolator.Verify.TypedGovUnlockLayout
+namespace Percolator.Verify.AbstractGovUnlockLayout
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.TxBuilderAuto
 open LeanSVM.Verify.SplTokenSpecs LeanSVM.Verify.ConstructiveAuto LeanSVM.Verify.FrameAuto
+open LeanSVM.Verify.ByteArrayReadbackTactic
 open Percolator Percolator.GovernanceModule
 
 /-- Deployment identity of one governance realm and its canonical escrow vault authority PDA. -/
@@ -125,32 +126,38 @@ theorem unlockMetas_length (cfg : GovRealmCfg) (escrowKey ownerKey ownerTokKey :
 theorem unlockIx_size (amount : UInt64) : (unlockIx amount).size = 9 := by
   simp [unlockIx, mkIxU8U64_size]
 
+private theorem unlockSizes {cfg : GovRealmCfg} {escrowKey ownerKey ownerTokKey : Pubkey} {c : Chain}
+    (hR : GovRealmLive cfg c) (hE : GovEscrowLive cfg escrowKey ownerKey c)
+    (hD : GovDestTokenLive cfg ownerTokKey c) (hSz : UnlockSizeBounds cfg ownerKey c) :
+    ∀ m ∈ unlockMetas cfg escrowKey ownerKey ownerTokKey,
+      (c.acctOrEmpty m.key).data.size ≤ MAX_PERMITTED_DATA_LENGTH := by
+  intro m hm
+  simp only [unlockMetas, mkMetas, List.map, List.mem_cons, List.not_mem_nil, or_false] at hm
+  rcases hm with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · rw [hR.realmSize]
+    decide
+  · rw [hE.size]
+    decide
+  · exact hSz.ownerSize
+  · rw [hD.size]
+    decide
+  · rw [hR.mintSize]
+    decide
+  · rw [hR.vaultSize]
+    decide
+  · exact hSz.escAuthSize
+  · exact hSz.tokProgSize
+
 theorem unlockBounds {cfg : GovRealmCfg} {escrowKey ownerKey ownerTokKey : Pubkey} {c : Chain}
     (hR : GovRealmLive cfg c) (hE : GovEscrowLive cfg escrowKey ownerKey c)
     (hD : GovDestTokenLive cfg ownerTokKey c) (hSz : UnlockSizeBounds cfg ownerKey c)
     (amount : UInt64) :
     AgaveTxBounds c (unlockMetas cfg escrowKey ownerKey ownerTokKey) [ownerKey] (unlockIx amount) := by
-  refine agaveTxBounds_of_slot_sizes ?_ ?_ ?_
+  refine agaveTxBounds_of_slot_sizes ?_ ?_ (unlockSizes hR hE hD hSz)
   · rw [unlockMetas_length]
     decide
   · rw [unlockIx_size]
     decide
-  · intro m hm
-    simp only [unlockMetas, mkMetas, List.map, List.mem_cons, List.not_mem_nil, or_false] at hm
-    rcases hm with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-    · rw [hR.realmSize]
-      decide
-    · rw [hE.size]
-      decide
-    · exact hSz.ownerSize
-    · rw [hD.size]
-      decide
-    · rw [hR.mintSize]
-      decide
-    · rw [hR.vaultSize]
-      decide
-    · exact hSz.escAuthSize
-    · exact hSz.tokProgSize
 
 /-- Verified 8-slot `TxSlotBundle` for the canonical `UnlockVoteCoins` transaction. -/
 noncomputable def unlockBundle {cfg : GovRealmCfg} {escrowKey ownerKey ownerTokKey : Pubkey}
@@ -166,23 +173,7 @@ noncomputable def unlockBundle {cfg : GovRealmCfg} {escrowKey ownerKey ownerTokK
     (by
       rw [unlockIx_size]
       decide)
-    (by
-    intro m hm
-    simp only [unlockMetas, mkMetas, List.map, List.mem_cons, List.not_mem_nil, or_false] at hm
-    rcases hm with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-    · rw [hR.realmSize]
-      decide
-    · rw [hE.size]
-      decide
-    · exact hSz.ownerSize
-    · rw [hD.size]
-      decide
-    · rw [hR.mintSize]
-      decide
-    · rw [hR.vaultSize]
-      decide
-    · exact hSz.escAuthSize
-    · exact hSz.tokProgSize)
+    (unlockSizes hR hE hD hSz)
 
 theorem unlockBundle_nonDup {cfg : GovRealmCfg} {escrowKey ownerKey ownerTokKey : Pubkey}
     {c : Chain} (hR : GovRealmLive cfg c) (hE : GovEscrowLive cfg escrowKey ownerKey c)
@@ -209,58 +200,45 @@ theorem bundle_inAccMem {c metas sg ix pid n} (b : TxSlotBundle c metas sg ix pi
     {i : Fin n} (nd : b.nonDup i = true) {sz : Nat} (hSz : sz ≤ (b.acct i).data.size) :
     WireAuto.CpiBufAuto.inAccMem (b.slotPtr i.val) (88 + sz) := by
   have info := b.slot_info nd
-  have hSt : STACK_MEM_HI.toNat ≤ ACC_MEM_LO.toNat := by decide
-  have hLo := info.1
-  have hHi := info.2.1
-  exact ⟨Nat.le_trans hSt hLo, by omega⟩
+  exact ⟨Nat.le_trans (by decide) info.1, by omega⟩
 
 theorem bundle_readDataU8 {c metas sg ix pid n} (b : TxSlotBundle c metas sg ix pid n)
     {i : Fin n} (nd : b.nonDup i = true) {off : Nat} (hOff : off < (b.acct i).data.size) :
-    b.sPre.mem (b.dataPtr i.val + UInt64.ofNat off) = byteArrayRead (b.acct i).data off := by
-  have h := (b.slot_info nd).2.2.2.2.2.2.2.2.2 off hOff
-  simpa [TxSlotBundle.dataPtr] using h
+    b.sPre.mem (b.dataPtr i.val + UInt64.ofNat off) = byteArrayRead (b.acct i).data off :=
+  (b.slot_info nd).2.2.2.2.2.2.2.2.2 off hOff
+
+/-- The account bytes agree pointwise with the serialized data region read back as a `ByteArray`. -/
+private theorem bundle_data_bytes {c metas sg ix pid n} (b : TxSlotBundle c metas sg ix pid n)
+    {i : Fin n} (nd : b.nonDup i = true) (k : Nat) (hk : k < (b.acct i).data.size) :
+    byteArrayRead (b.acct i).data k =
+      byteArrayRead (readByteArray b.sPre (b.dataPtr i.val) (b.acct i).data.size) k :=
+  ((byteArrayRead_readByteArray _ _ _ k hk).trans (bundle_readDataU8 b nd hk)).symm
+
+private theorem bundle_data_noWrap {c metas sg ix pid n} (b : TxSlotBundle c metas sg ix pid n)
+    {i : Fin n} (nd : b.nonDup i = true) {m : Nat} (hm : m ≤ (b.acct i).data.size) :
+    (b.dataPtr i.val).toNat + m ≤ 2 ^ 64 := by
+  have h := (b.slot_info nd).2.1
+  have hD : (b.dataPtr i.val).toNat = (b.slotPtr i.val).toNat + 88 := dataPtr_toNat_of_lt (by omega)
+  omega
 
 theorem bundle_readDataU32 {c metas sg ix pid n} (b : TxSlotBundle c metas sg ix pid n)
     {i : Fin n} (nd : b.nonDup i = true) {off : Nat} (hOff : off + 4 ≤ (b.acct i).data.size) :
-    b.sPre.readU32 (b.dataPtr i.val + UInt64.ofNat off) = byteArrayReadU32 (b.acct i).data off := by
-  have hB (k : Nat) (hk : k < 4) :
-      b.sPre.mem (b.dataPtr i.val + UInt64.ofNat off + UInt64.ofNat k) =
-        byteArrayRead (b.acct i).data (off + k) := by
-    rw [UInt64.add_assoc, ← UInt64.ofNat_add]
-    exact bundle_readDataU8 b nd (by omega)
-  have h0 : b.sPre.mem (b.dataPtr i.val + UInt64.ofNat off) = byteArrayRead (b.acct i).data off := by
-    simpa [u64_add_0] using hB 0 (by decide)
-  have h1 : b.sPre.mem (b.dataPtr i.val + UInt64.ofNat off + 1) =
-      byteArrayRead (b.acct i).data (off + 1) := hB 1 (by decide)
-  have h2 : b.sPre.mem (b.dataPtr i.val + UInt64.ofNat off + 2) =
-      byteArrayRead (b.acct i).data (off + 2) := hB 2 (by decide)
-  have h3 : b.sPre.mem (b.dataPtr i.val + UInt64.ofNat off + 3) =
-      byteArrayRead (b.acct i).data (off + 3) := hB 3 (by decide)
-  unfold SvmState.readU32 byteArrayReadU32
-  dsimp only
-  rw [h0, h1, h2, h3]
+    b.sPre.readU32 (b.dataPtr i.val + UInt64.ofNat off) = byteArrayReadU32 (b.acct i).data off :=
+  ((byteArrayReadU32_eq_of_pointwise (bundle_data_bytes b nd) hOff).trans
+    (byteArrayReadU32_of_readByteArray rfl hOff (bundle_data_noWrap b nd hOff))).symm
 
 theorem bundle_readDataU64 {c metas sg ix pid n} (b : TxSlotBundle c metas sg ix pid n)
     {i : Fin n} (nd : b.nonDup i = true) {off : Nat} (hOff : off + 8 ≤ (b.acct i).data.size) :
-    b.sPre.readU64 (b.dataPtr i.val + UInt64.ofNat off) = byteArrayReadU64 (b.acct i).data off := by
-  have h4 : b.dataPtr i.val + UInt64.ofNat off + 4 = b.dataPtr i.val + UInt64.ofNat (off + 4) := by
-    rw [UInt64.add_assoc, show (4 : UInt64) = UInt64.ofNat 4 from rfl, ← UInt64.ofNat_add]
-  unfold SvmState.readU64 byteArrayReadU64
-  rw [bundle_readDataU32 b nd (by omega), h4, bundle_readDataU32 b nd (by omega)]
+    b.sPre.readU64 (b.dataPtr i.val + UInt64.ofNat off) = byteArrayReadU64 (b.acct i).data off :=
+  ((byteArrayReadU64_eq_of_pointwise (bundle_data_bytes b nd) hOff).trans
+    (byteArrayReadU64_of_readByteArray rfl hOff (bundle_data_noWrap b nd hOff))).symm
 
 theorem bundle_readDataPubkey {c metas sg ix pid n} (b : TxSlotBundle c metas sg ix pid n)
     {i : Fin n} (nd : b.nonDup i = true) {off : Nat} (hOff : off + 32 ≤ (b.acct i).data.size) :
     readPubkey b.sPre (b.dataPtr i.val + UInt64.ofNat off) =
-      byteArrayReadPubkey (b.acct i).data off := by
-  have h8 : b.dataPtr i.val + UInt64.ofNat off + 8 = b.dataPtr i.val + UInt64.ofNat (off + 8) := by
-    rw [UInt64.add_assoc, show (8 : UInt64) = UInt64.ofNat 8 from rfl, ← UInt64.ofNat_add]
-  have h16 : b.dataPtr i.val + UInt64.ofNat off + 16 = b.dataPtr i.val + UInt64.ofNat (off + 16) := by
-    rw [UInt64.add_assoc, show (16 : UInt64) = UInt64.ofNat 16 from rfl, ← UInt64.ofNat_add]
-  have h24 : b.dataPtr i.val + UInt64.ofNat off + 24 = b.dataPtr i.val + UInt64.ofNat (off + 24) := by
-    rw [UInt64.add_assoc, show (24 : UInt64) = UInt64.ofNat 24 from rfl, ← UInt64.ofNat_add]
-  unfold readPubkey byteArrayReadPubkey
-  rw [bundle_readDataU64 b nd (by omega), h8, bundle_readDataU64 b nd (by omega),
-    h16, bundle_readDataU64 b nd (by omega), h24, bundle_readDataU64 b nd (by omega)]
+      byteArrayReadPubkey (b.acct i).data off :=
+  ((byteArrayReadPubkey_eq_of_pointwise (bundle_data_bytes b nd) hOff).trans
+    (byteArrayReadPubkey_of_readByteArray rfl hOff (bundle_data_noWrap b nd hOff))).symm
 
 theorem bundle_splBalance {c metas sg ix pid n} (b : TxSlotBundle c metas sg ix pid n)
     {i : Fin n} (nd : b.nonDup i = true) (hSz : 72 ≤ (b.acct i).data.size) :
@@ -273,18 +251,13 @@ theorem bundle_slot_disj_span {c metas sg ix pid n} (b : TxSlotBundle c metas sg
     {wi wj : UInt64} (hwi : wi.toNat ≤ 88 + (b.acct i).data.size)
     (hwj : wj.toNat ≤ 88 + (b.acct j).data.size) :
     spansDisjoint (b.slotPtr i.val) wi (b.slotPtr j.val) wj := by
-  have hi : WithinSlot b i (b.slotPtr i.val) wi :=
-    slot_base_span (by
-      unfold slotSize
-      omega)
-  have hj : WithinSlot b j (b.slotPtr j.val) wj :=
-    slot_base_span (by
-      unfold slotSize
-      omega)
-  exact slots_disjoint hi hj hne ndi ndj
+  refine slots_disjoint (slot_base_span ?_) (slot_base_span ?_) hne ndi ndj
+  all_goals
+    unfold slotSize
+    omega
 
-end Percolator.Verify.TypedGovUnlockLayout
+end Percolator.Verify.AbstractGovUnlockLayout
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedGovUnlockLayout."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractGovUnlockLayout."

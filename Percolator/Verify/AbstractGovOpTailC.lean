@@ -4,7 +4,7 @@ import Percolator.Verify.AbstractGovOpTailB
 set_option autoImplicit false
 namespace Percolator.Verify.AbstractGovOpTailC
 open LeanSVM CPI Verify MathSpecs FrameAuto SplTokenSpecs SplTransferAuto Percolator GovernanceModule
-open TypedGovUnlockLayout TypedGovEscrowCpiFrame AbstractGovOpTailA TypedGovDrainFrame AbstractGovOpTailB
+open AbstractGovUnlockLayout TypedGovEscrowCpiFrame AbstractGovOpTailA TypedGovDrainFrame AbstractGovOpTailB
 variable {cfg : GovRealmCfg} {escrowKey ownerKey : Pubkey} {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey}
   {ix : ByteArray}
 /-- The data regions of two distinct sized non-dup slots are disjoint. -/

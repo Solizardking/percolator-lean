@@ -1,20 +1,23 @@
-import Percolator.Verify.TypedBufDelayedExitEndToEnd
+import Percolator.Verify.AbstractBufDelayedEndToEnd
 import Percolator.Verify.AbstractInsDelayedStepsA
+import Percolator.Verify.AbstractInsDelayedBytes
+import Percolator.Verify.AbstractCpiWitnessKit
 import LeanSVM.Verify.Hygiene
 
 /-!
-# Concrete Multi-User Fixture for Buffer Delayed Exit Witness (Issue #167)
+# Concrete Multi-User Fixture for Buffer Delayed Exit Witness (Issues #167, #171)
 
 Reuses `concreteTypedWorld`, RFC 8032 Ed25519 LP signer keys (`fOwnerA`, `fOwnerB`), and canonical
 `tryFindPda` off-curve `fBufPool` (`kind = 1`, `withdrawDelaySlots = 2800`, `bump = 254`) from
 `AbstractInsDelayedFixture`, with `mkt.buffer = 4000`, `dex.totalBuffer = 4000`,
 `dex.vaultBalance = 6000`, `splVault = 10000`, Bob (`fOwnerA`) holding 400 buffer shares, and LP B
-(`fOwnerB`) holding a matured 100-share withdrawal request on `fBufPool`.
+(`fOwnerB`) holding a matured 100-share withdrawal request on `fBufPool`.  `bChain2` / `bChain3` are the closed
+chains after LP B's `Withdraw(100)` and after the 2,800-slot tick.
 -/
 
 set_option autoImplicit false
 
-namespace Percolator.Verify.TypedBufDelayedExitFixture
+namespace Percolator.Verify.AbstractBufDelayedFixture
 
 open LeanSVM LeanSVM.Verify Percolator InsuranceModule
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedInsuranceSpecs
@@ -23,6 +26,8 @@ open Percolator.Verify.TypedWithdrawQueueNiAgave Percolator.Verify.TypedQueueNiM
 open Percolator.Verify.AbstractInsQueueNiTrace Percolator.Verify.AbstractAuthenticModuleExec
 open Percolator.Verify.TypedAgavePoolTrace
 open Percolator.Verify.AbstractInsDelayedFixture Percolator.Verify.AbstractInsDelayedStepsA
+open Percolator.Verify.AbstractInsDelayedBytes (fInsPool_offCurve fBufPool_offCurve)
+open Percolator.Verify.AbstractCpiWitnessKit
 
 def bProtInsRec : Pubkey := wKey 509
 
@@ -39,6 +44,7 @@ def bMktData (bufCash : UInt64) : ByteArray :=
 def bRecA0Data : ByteArray := fRecData fBufPool fOwnerA 400 0 0 0 0 0 0 400
 def bRecAReqData : ByteArray := fRecData fBufPool fOwnerA 400 0 400 5700 0 2900 800 400
 def bRecB0Data : ByteArray := fRecData fBufPool fOwnerB 500 0 100 2900 0 100 200 500
+def bRecB1Data : ByteArray := fRecData fBufPool fOwnerB 400 0 0 0 0 0 0 400
 def bProtInsData : ByteArray := fRecData fInsPool fOwnerA 400 0 0 0 0 0 0 400
 
 def bAcctsOf (recAData recBData : ByteArray)
@@ -69,6 +75,8 @@ def bChainOf (slot : UInt64) (recAData recBData : ByteArray)
 
 def bChain0 : Chain := bChainOf 2900 bRecA0Data bRecB0Data 4000 2000 4000 6000 5000 10000
 def bChain1 : Chain := bChainOf 2900 bRecAReqData bRecB0Data 4000 2000 4000 6000 5000 10000
+def bChain2 : Chain := bChainOf 2900 bRecAReqData bRecB1Data 3800 1900 3800 5800 5200 9800
+def bChain3 : Chain := bChainOf 5700 bRecAReqData bRecB1Data 3800 1900 3800 5800 5200 9800
 
 def bMetasR : List TxAccMeta :=
   [⟨fBufPool, false⟩, ⟨fRecA, true⟩, ⟨fOwnerA, false⟩, ⟨fMktKey, false⟩]
@@ -113,81 +121,65 @@ theorem bBound1 : Bound fTrack bChain1 bNav0 := by
 
 def bSnap1 : Snapshot fTrack := ⟨bChain1, bNav0, bBound1⟩
 
-theorem bStride_of_all {slot : UInt64} {recAData recBData : ByteArray}
-    {bufCash totSh dexBuf dexVlt srcBBal vltSplBal : UInt64}
-    (hAll : (bAcctsOf recAData recBData bufCash totSh dexBuf dexVlt srcBBal vltSplBal).all
-      (fun x => decide (x.data.size + ABI.accStrideRoundAdd.toNat < 2 ^ 64)) = true) (k : Pubkey) :
-    ((bChainOf slot recAData recBData bufCash totSh dexBuf dexVlt srcBBal vltSplBal).acctOrEmpty
-      k).data.size + ABI.accStrideRoundAdd.toNat < 2 ^ 64 := by
-  unfold Chain.acctOrEmpty bChainOf
-  dsimp only
-  cases h : (bAcctsOf recAData recBData bufCash totSh dexBuf dexVlt srcBBal vltSplBal).find?
-      (fun a => a.key == k) with
-  | none =>
-    dsimp only
-    decide
-  | some a => exact of_decide_eq_true (List.all_eq_true.mp hAll a (List.mem_of_find?_eq_some h))
+/-- Ghost NAV after LP B's `Withdraw(100)`: `cash : 4000 -> 3800`, `totalShares : 2000 -> 1900`, no charge. -/
+def bNav1 : PoolNavState where
+  market := wAcct fMktKey fCoreProg (bMktData 3800)
+  insuranceShares := 2000
+  buffer := ⟨3800, 1900, 4000, 200, 0⟩
 
-theorem bBoundsR0 : AgaveTxBounds bChain0 bMetasR bSgR bIxR :=
-  ⟨by decide, fun m _ => bStride_of_all (by decide +kernel) m.key, by decide +kernel⟩
+theorem bBound2 : Bound fTrack bChain2 bNav1 := by
+  have hMkt : bChain2.accts fMktKey = some (wAcct fMktKey fCoreProg (bMktData 3800)) :=
+    acctEqB_eq (by decide +kernel)
+  have hInsLk : bChain2.accts fInsPool = some (wAcct fInsPool fModProg (fPoolData 0 1 2000)) :=
+    acctEqB_eq (by decide +kernel)
+  have hBufLk : bChain2.accts fBufPool = some (wAcct fBufPool fModProg (fPoolData 1 254 1900)) :=
+    acctEqB_eq (by decide +kernel)
+  exact ⟨hMkt, ⟨rfl, by decide +kernel, by decide +kernel⟩, by decide +kernel,
+    by decide +kernel, by decide +kernel, by decide +kernel,
+    ⟨_, hInsLk, rfl, by decide +kernel, by decide +kernel, by decide +kernel,
+      by decide +kernel, by decide +kernel, by decide +kernel⟩,
+    ⟨_, hBufLk, rfl, by decide +kernel, by decide +kernel, by decide +kernel,
+      by decide +kernel, by decide +kernel, by decide +kernel⟩, by decide +kernel⟩
 
-theorem bBoundsB0 : AgaveTxBounds bChain1 bMetasB bSgB bIxB :=
-  ⟨by decide, fun m _ => bStride_of_all (by decide +kernel) m.key, by decide +kernel⟩
+def bSnap2 : Snapshot fTrack := ⟨bChain2, bNav1, bBound2⟩
+def bSnap3 : Snapshot fTrack :=
+  let b := bBound2
+  ⟨bChain3, bNav1, ⟨b.market, b.live, b.marketId, b.insuranceAuthority, b.bufferAuthority, b.cap, b.insurancePool,
+    b.bufferPool, b.cash⟩⟩
+
+theorem bBoundsR0 : AgaveTxBounds bChain0 bMetasR bSgR bIxR := ⟨by decide, by decide +kernel, by decide +kernel⟩
+theorem bBoundsB0 : AgaveTxBounds bChain1 bMetasB bSgB bIxB := ⟨by decide, by decide +kernel, by decide +kernel⟩
+theorem bBoundsW3 : AgaveTxBounds bChain3 bMetasW bSgW bIxW := ⟨by decide, by decide +kernel, by decide +kernel⟩
 
 theorem bEnv : ModuleEnv concreteTypedWorld fTrack :=
-  ⟨by decide, by decide, by decide, by decide,
-    by unfold TypedWorld.isOffCurve ConcreteIsOffCurvePda
-       decide +kernel,
-    show fInsPool ≠ concreteTypedWorld.vaultKey by decide, by decide,
-    by unfold TypedWorld.isOffCurve ConcreteIsOffCurvePda
-       decide +kernel,
+  ⟨by decide, by decide, by decide, by decide, fInsPool_offCurve,
+    show fInsPool ≠ concreteTypedWorld.vaultKey by decide, by decide, fBufPool_offCurve,
     show fBufPool ≠ concreteTypedWorld.vaultKey by decide, by decide, fun bump => ⟨bump, rfl⟩⟩
 
 theorem bChain1_inv : concreteTypedWorld.Inv bChain1 := by
-  have hDex : bChain1.accts fDexKey = some (wAcct fDexKey fCoreProg (bDexData 6000 4000)) :=
-    acctEqB_eq (by decide +kernel)
-  have hVlt : bChain1.accts fVaultKey =
-      some (wAcct fVaultKey splTokenProgId (fTokData fVaultKey 10000)) :=
-    acctEqB_eq (by decide +kernel)
-  have hCoreMem : ∀ {k : Pubkey} {a : ChainAcct}, bChain1.accts k = some a →
-      a.owner = fCoreProg →
-      a = wAcct fMktKey fCoreProg (bMktData 4000) ∨
-        a = wAcct fDexKey fCoreProg (bDexData 6000 4000) := by
-    intro k a ha hOwn
+  have hCore {k : Pubkey} {a : ChainAcct} (ha : bChain1.accts k = some a) (hOwn : a.owner = fCoreProg) :
+      a = wAcct fMktKey fCoreProg (bMktData 4000) ∨ a = wAcct fDexKey fCoreProg (bDexData 6000 4000) := by
     have hMem := List.mem_of_find?_eq_some ha
-    simp only [bAcctsOf, List.mem_cons, List.not_mem_nil, or_false] at hMem
-    rcases hMem with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
-        rfl | rfl | rfl
-    · exact Or.inl rfl
-    · exact absurd hOwn (by decide)
-    · exact absurd hOwn (by decide)
-    · exact Or.inr rfl
-    all_goals
-      dsimp only [wAcct] at hOwn
-      exact absurd hOwn (by decide)
+    have h := List.all_eq_true.mp (by decide +kernel : (bAcctsOf bRecAReqData bRecB0Data 4000 2000 4000 6000 5000
+      10000).all (fun x => x.owner != fCoreProg || acctEqb x (wAcct fMktKey fCoreProg (bMktData 4000)) ||
+        acctEqb x (wAcct fDexKey fCoreProg (bDexData 6000 4000))) = true) a hMem
+    simp only [Bool.or_eq_true, bne_iff_ne] at h
+    exact h.elim (fun h => h.elim (absurd hOwn) (Or.inl ∘ acctEqb_eq)) (Or.inr ∘ acctEqb_eq)
   refine ⟨wAcct fDexKey fCoreProg (bDexData 6000 4000),
-    wAcct fVaultKey splTokenProgId (fTokData fVaultKey 10000), hDex,
+    wAcct fVaultKey splTokenProgId (fTokData fVaultKey 10000), acctEqB_eq (by decide +kernel),
     ⟨rfl, by decide +kernel, by decide +kernel⟩, by decide +kernel,
     by unfold DexBucketsConserved
        decide +kernel,
-    hVlt, ⟨rfl, by decide +kernel, by decide +kernel⟩, by decide +kernel, by decide +kernel,
-    by decide +kernel, by decide +kernel, fun k a ha hM _ => ?_, fun k a ha hP _ => ?_⟩
-  · rcases hCoreMem ha hM.1 with rfl | rfl
+    acctEqB_eq (by decide +kernel), ⟨rfl, by decide +kernel, by decide +kernel⟩, by decide +kernel,
+    by decide +kernel, by decide +kernel, by decide +kernel, fun k a ha hM _ => ?_, fun k a ha hP _ => ?_⟩
+  · rcases hCore ha hM.1 with rfl | rfl
     · unfold MktGlobalInv
       decide +kernel
     · exact absurd hM.2.1 (by decide +kernel)
-  · rcases hCoreMem ha hP.1 with rfl | rfl
+  · rcases hCore ha hP.1 with rfl | rfl
     all_goals exact absurd hP.2.1 (by decide +kernel)
 
-theorem bBothProtRO_B : BothProtRO bMetasB bProtInsRec fRecA := by
-  have hAll : ∀ (target : Pubkey),
-      bMetasB.all (fun m => !m.isWritable || (m.key != target)) = true →
-      ∀ m ∈ bMetasB, m.isWritable = true → m.key ≠ target := fun target hA m hm hw => by
-    have hM := List.all_eq_true.mp hA m hm
-    simp only [hw, Bool.not_true, Bool.false_or, bne_iff_ne] at hM
-    exact hM
-  exact fun m hm hw =>
-    ⟨hAll bProtInsRec (by decide +kernel) m hm hw, hAll fRecA (by decide +kernel) m hm hw⟩
+theorem bBothProtRO_B : BothProtRO bMetasB bProtInsRec fRecA := by decide +kernel
 
 theorem bAccts_eq_except_recA (slot : UInt64) (rA1 rA2 : ByteArray) (k : Pubkey) (hNe : k ≠ fRecA) :
     (bChainOf slot rA1 bRecB0Data 4000 2000 4000 6000 5000 10000).accts k =
@@ -200,72 +192,37 @@ theorem bAccts_eq_except_recA (slot : UInt64) (rA1 rA2 : ByteArray) (k : Pubkey)
   dsimp only [wAcct]
   simp only [hFalse]
 
+/-- LP B's `Withdraw(100)` only changes its six writable accounts. -/
+theorem bAccts_eq_except_lpB (k : Pubkey) (h1 : k ≠ fMktKey) (h2 : k ≠ fBufPool) (h3 : k ≠ fDexKey)
+    (h4 : k ≠ fRecB) (h5 : k ≠ fSrcB) (h6 : k ≠ fVaultKey) : bChain1.accts k = bChain2.accts k := by
+  change (bAcctsOf bRecAReqData bRecB0Data 4000 2000 4000 6000 5000 10000).find? (fun a => a.key == k) =
+    (bAcctsOf bRecAReqData bRecB1Data 3800 1900 3800 5800 5200 9800).find? (fun a => a.key == k)
+  unfold bAcctsOf
+  simp only [List.find?_cons]
+  dsimp only [wAcct]
+  simp only [beq_false_of_ne h1.symm, beq_false_of_ne h2.symm, beq_false_of_ne h3.symm, beq_false_of_ne h4.symm,
+    beq_false_of_ne h5.symm, beq_false_of_ne h6.symm]
+
+/-- Bob's compiled `RequestWithdraw(400)` on `bChain0` commits exactly to `bChain1` (kernel `commitCheck`). -/
 theorem bReq_commit_eq :
     ∀ s1, InsuranceModule.dispatch ACC_MEM_LO
       (serializeTxWithCpi bChain0 bMetasR bSgR bIxR fModProg defaultCpiHandler) = .ok () s1 →
       bSnap1.chain = commitTx bChain0 bMetasR bSgR s1 := by
-  have hChk : (match InsuranceModule.dispatch ACC_MEM_LO
-      (serializeTxWithCpi bChain0 bMetasR bSgR bIxR fModProg defaultCpiHandler) with
-    | .ok () t => acctEqB (bChain1.accts fRecA)
-        ((commitTx bChain0 bMetasR bSgR t).accts fRecA)
-    | .err _ _ => false) = true := by decide +kernel
+  obtain ⟨t, hT, hC⟩ := checkedResult_ok (by decide +kernel : checkedResult (InsuranceModule.dispatch ACC_MEM_LO
+    (serializeTxWithCpi bChain0 bMetasR bSgR bIxR fModProg defaultCpiHandler))
+    (fun t => commitCheck bChain0 bMetasR bSgR t.mem bChain1 [fRecA] = true) = true)
   intro s1 hDisp
-  rw [hDisp] at hChk
-  have hAtA := acctEqB_eq hChk
-  refine chain_ext (fun k => ?_) rfl rfl rfl rfl rfl rfl
-  by_cases hk : k = fRecA
-  · subst hk
-    exact hAtA
-  · have hRO : metaIsWritable bMetasR k = false := by
-      unfold metaIsWritable bMetasR
-      simp only [List.any_cons, List.any_nil, Bool.and_false, Bool.or_false, Bool.and_true,
-        Bool.false_or]
-      exact beq_false_of_ne (Ne.symm hk)
-    exact (bAccts_eq_except_recA 2900 bRecAReqData bRecA0Data k hk).trans
-      (commitTx_readOnly_eq bChain0 bMetasR bSgR s1 hRO).symm
-
-private theorem bTxAccSpecsAux_nd {c : Chain} {allMetas : List TxAccMeta} {sg : List Pubkey}
-    {seen : List Pubkey} {ms : List TxAccMeta} (hDisj : ∀ m ∈ ms, m.key ∉ seen)
-    (hNodup : (ms.map TxAccMeta.key).Nodup) :
-    ∀ s ∈ txAccSpecsAux c allMetas sg seen ms, s.isDup = false := by
-  induction ms generalizing seen with
-  | nil => intro s hs
-           cases hs
-  | cons m rest ih =>
-    unfold txAccSpecsAux
-    have hNone : findKeyIdx m.key seen.reverse = none :=
-      findKeyIdx_eq_none_of_forall_ne m.key seen.reverse (fun pk hpk hEq => by
-        subst hEq
-        exact hDisj m (List.Mem.head _) (List.mem_reverse.mp hpk))
-    dsimp only
-    rw [hNone]
-    simp only [List.mem_cons]
-    rintro s (rfl | hs)
-    · rfl
-    · rw [List.map_cons, List.nodup_cons] at hNodup
-      refine ih (fun x hx hIn => ?_) hNodup.2 s hs
-      simp only [List.mem_cons] at hIn
-      rcases hIn with hEq | hIn
-      · exact hNodup.1 (List.mem_map.mpr ⟨x, hx, hEq⟩)
-      · exact hDisj x (List.Mem.tail _ hx) hIn
-
-theorem bTxAccSpecs_nd {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey}
-    (hNodup : (metas.map TxAccMeta.key).Nodup) (k : Nat) (hk : k < metas.length) :
-    ((txAccSpecs c metas sg)[k]'(by
-      rw [txAccSpecs_length]
-      exact hk)).isDup = false :=
-  bTxAccSpecsAux_nd (fun _ _ h => List.not_mem_nil h) hNodup _ (List.getElem_mem _)
-
-theorem bAcctOrEmpty {c : Chain} {k : Pubkey} {a : ChainAcct} (h : c.accts k = some a) :
-    c.acctOrEmpty k = a := by simp only [Chain.acctOrEmpty, h]
+  obtain rfl := (SvmStep.ok.inj (hT.symm.trans hDisp)).2
+  exact (commitTx_eq_of_commitCheck hC fun k hw =>
+    bAccts_eq_except_recA 2900 bRecA0Data bRecAReqData k fun h => Bool.noConfusion (h ▸ hw)).symm
 
 #print axioms bBound1
 #print axioms bChain1_inv
 #print axioms bBothProtRO_B
 #print axioms bReq_commit_eq
 
-end Percolator.Verify.TypedBufDelayedExitFixture
+end Percolator.Verify.AbstractBufDelayedFixture
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedBufDelayedExitFixture."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractBufDelayedFixture."

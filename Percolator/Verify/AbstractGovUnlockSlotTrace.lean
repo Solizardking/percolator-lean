@@ -21,11 +21,11 @@ Proves from genesis (`escrowUnlockSlot c0 = 0`) that:
 3. the Agave slot clock is monotonic across the entire trace (`gov_escrow_trace_slot_mono`).
 -/
 
-namespace Percolator.Verify.TypedGovUnlockSlotTrace
+namespace Percolator.Verify.AbstractGovUnlockSlotTrace
 
 open LeanSVM LeanSVM.Verify
 open Percolator Percolator.GovernanceModule
-open Percolator.Verify.TypedGovUnlockLayout Percolator.Verify.TypedGovDispatchStep
+open Percolator.Verify.AbstractGovUnlockLayout Percolator.Verify.TypedGovDispatchStep
 open Percolator.Verify.TypedGovVaultStepB3
 
 /-- Maximum of a list of natural numbers (`0` for the empty list). -/
@@ -80,26 +80,15 @@ theorem executeChainTxnWithCpi_preserves_non_owner_data {progId : Pubkey}
     (c : Chain) (metas : List TxAccMeta) (sg : List Pubkey) (ix : ByteArray)
     {k : Pubkey} (hNe : (c.acctOrEmpty k).owner ≠ progId) :
     ((executeChainTxnWithCpi c progId entry metas sg ix hCpi).acctOrEmpty k).data =
-      (c.acctOrEmpty k).data := by
-  unfold executeChainTxnWithCpi
-  dsimp only
-  cases h : entry ACC_MEM_LO (serializeTxWithCpi c metas sg ix progId hCpi) with
-  | err _ _ => rfl
-  | ok u sPost =>
-    cases u
-    exact (hIso c metas sg ix sPost h k hNe).2
+      (c.acctOrEmpty k).data :=
+  executeChainTxnWithCpi_preserves (Inv := fun c' => (c'.acctOrEmpty k).data = (c.acctOrEmpty k).data) rfl
+    fun sPost h => (hIso c metas sg ix sPost h k hNe).2
 
 theorem executeChainTxnWithCpi_slot_eq (c : Chain) (progId : Pubkey)
     (entry : Ptr → SolanaM Unit) (metas : List TxAccMeta) (sg : List Pubkey)
     (ix : ByteArray) (hCpi : VerifyCpiHandler) :
-    (executeChainTxnWithCpi c progId entry metas sg ix hCpi).slot = c.slot := by
-  unfold executeChainTxnWithCpi
-  dsimp only
-  cases entry ACC_MEM_LO (serializeTxWithCpi c metas sg ix progId hCpi) with
-  | err _ _ => rfl
-  | ok u _ =>
-    cases u
-    rfl
+    (executeChainTxnWithCpi c progId entry metas sg ix hCpi).slot = c.slot :=
+  executeChainTxnWithCpi_slot c progId entry metas sg ix hCpi
 
 /-- One step of a compiled governance escrow history:
     - `govDispatchFreshLock`: fresh `LockVoteCoins` (`magic = 0 → GOV_ESCROW_MAGIC`, `unlockSlot = 0`),
@@ -169,20 +158,8 @@ theorem gov_fresh_lock_initializes_live {cfg : GovRealmCfg} {escrowKey ownerKey 
     (splTokenAmount c' cfg.vaultKey).toNat =
       (splTokenAmount c cfg.vaultKey).toNat + (escrowRecord c' escrowKey).amount.toNat := by
   obtain ⟨_, hRoute⟩ := govOpPrefix_serializeTx hB hDisp
-  rcases route_cases hRoute with
-    ⟨h0, _⟩ | ⟨_, hOp⟩ | ⟨h2, _⟩ | ⟨h3, _⟩ | ⟨h4, _⟩ | ⟨h5, _⟩ |
-    ⟨h6, _⟩ | ⟨h7, _⟩ | ⟨h8, _⟩ | ⟨h9, _⟩ | ⟨h10, _⟩
-  · exact absurd (hOp1.2.symm.trans h0) (by decide)
-  · exact op1_fresh_lock_init_live hR hB hM0 hM1 hM2 hFresh hOp
-  · exact absurd (hOp1.2.symm.trans h2) (by decide)
-  · exact absurd (hOp1.2.symm.trans h3) (by decide)
-  · exact absurd (hOp1.2.symm.trans h4) (by decide)
-  · exact absurd (hOp1.2.symm.trans h5) (by decide)
-  · exact absurd (hOp1.2.symm.trans h6) (by decide)
-  · exact absurd (hOp1.2.symm.trans h7) (by decide)
-  · exact absurd (hOp1.2.symm.trans h8) (by decide)
-  · exact absurd (hOp1.2.symm.trans h9) (by decide)
-  · exact absurd (hOp1.2.symm.trans h10) (by decide)
+  rw [hOp1.2] at hRoute
+  exact op1_fresh_lock_init_live hR hB hM0 hM1 hM2 hFresh hRoute
 
 private theorem step_unlockSlot_bound {cfg : GovRealmCfg} {escrowKey ownerKey : Pubkey}
     {c1 c2 : Chain} {v? : Option Nat} (hWf : cfg.WellFormed)
@@ -191,8 +168,7 @@ private theorem step_unlockSlot_bound {cfg : GovRealmCfg} {escrowKey ownerKey : 
       max (escrowUnlockSlot c1 escrowKey).toNat (v?.getD 0) := by
   cases hStep with
   | govDispatchFreshLock metas sg ix sPost hR hB hM0 hM1 hM2 hFresh hOp1 hDisp =>
-    have hInit := gov_fresh_lock_initializes_live hR hB hM0 hM1 hM2 hFresh hOp1 hDisp
-    rw [hInit.2.1]
+    rw [(gov_fresh_lock_initializes_live hR hB hM0 hM1 hM2 hFresh hOp1 hDisp).2.1]
     exact Nat.zero_le _
   | govDispatch metas sg ix sPost hE hB hDisp =>
     rcases gov_dispatch_escrow_step_pres hWf hE hB hDisp with
@@ -201,20 +177,15 @@ private theorem step_unlockSlot_bound {cfg : GovRealmCfg} {escrowKey ownerKey : 
       exact Nat.le_max_left _ _
     · rw [hEq]
       exact Nat.le_max_left _ _
-    · have hEnd : castVoteEnd? c1 metas sg escrowKey ownerKey ix =
-          some (GovProposal.readBytes (c1.acctOrEmpty propKey).data).votingEndSlot.toNat := by
-        unfold castVoteEnd?
-        simp only [hSig, hIx1, hOp4, hM1, hM3, and_self, ↓reduceIte, hM0]
-      rw [hEnd, hMax]
-      exact Nat.le_refl _
+    · simp only [castVoteEnd?, hSig, hIx1, hOp4, hM1, hM3, and_self, ↓reduceIte, hM0, hMax, Option.getD_some,
+        Nat.le_refl]
     · rw [hZero]
       exact Nat.zero_le _
   | slotTick _ _ =>
     exact Nat.le_max_left _ _
   | externalNonGovTx progId entry metas sg ix hCpi hNonGov hEscOwn hIso =>
-    have hNe : (c1.acctOrEmpty escrowKey).owner ≠ progId := hEscOwn ▸ hNonGov.symm
-    have hOwnerPres := executeChainTxnWithCpi_preserves_non_owner_data hIso c1 metas sg ix hNe
-    simp only [escrowUnlockSlot, escrowRecord, hOwnerPres]
+    simp only [escrowUnlockSlot, escrowRecord,
+      executeChainTxnWithCpi_preserves_non_owner_data hIso c1 metas sg ix (hEscOwn ▸ hNonGov.symm)]
     exact Nat.le_max_left _ _
 
 /-- **General Reachable `unlockSlot` Bound**: Over any compiled `GovEscrowTrace` from `c0` to `c`
@@ -229,13 +200,9 @@ theorem gov_escrow_trace_unlockSlot_le_max {cfg : GovRealmCfg} {escrowKey ownerK
   | nil => exact Nat.le_max_left _ _
   | @step c1 c2 vs v? _ hStep ih =>
     have hS := step_unlockSlot_bound hWf hStep
-    cases v? with
-    | none =>
-      simp only [Option.getD_none] at hS
-      dsimp only
-      omega
-    | some v =>
-      simp only [Option.getD_some, listMaxNat] at hS ⊢
+    cases v?
+    all_goals
+      simp only [Option.getD_none, Option.getD_some, listMaxNat] at hS ⊢
       omega
 
 /-- **Reachable Genesis `unlockSlot` Invariant**: From genesis (`escrowUnlockSlot c0 = 0`), after
@@ -246,9 +213,7 @@ theorem gov_escrow_trace_unlockSlot_le_max_voted {cfg : GovRealmCfg} {escrowKey 
     (hTr : GovEscrowTrace cfg escrowKey ownerKey c0 c votedEnds)
     (hInit : escrowUnlockSlot c0 escrowKey = 0) :
     (escrowUnlockSlot c escrowKey).toNat ≤ listMaxNat votedEnds := by
-  have h := gov_escrow_trace_unlockSlot_le_max hWf hTr
-  rw [hInit] at h
-  simpa using h
+  simpa [hInit] using gov_escrow_trace_unlockSlot_le_max hWf hTr
 
 /-- **No-Owner-Vote Non-Interference Over Traces**: If no owner-signed `CastVote` on `escrowKey`
     occurred along a compiled `GovEscrowTrace` (`votedEnds = []`), `escrow.unlockSlot` never rose. -/
@@ -256,8 +221,7 @@ theorem gov_escrow_trace_non_owner_cannot_raise_unlockSlot {cfg : GovRealmCfg}
     {escrowKey ownerKey : Pubkey} {c0 c : Chain} (hWf : cfg.WellFormed)
     (hTr : GovEscrowTrace cfg escrowKey ownerKey c0 c []) :
     (escrowUnlockSlot c escrowKey).toNat ≤ (escrowUnlockSlot c0 escrowKey).toNat := by
-  have h := gov_escrow_trace_unlockSlot_le_max hWf hTr
-  simpa [listMaxNat] using h
+  simpa [listMaxNat] using gov_escrow_trace_unlockSlot_le_max hWf hTr
 
 /-- **Slot Monotonicity Over Traces**: Every step of `GovEscrowTrace` preserves monotonic slot order. -/
 theorem gov_escrow_trace_slot_mono {cfg : GovRealmCfg} {escrowKey ownerKey : Pubkey}
@@ -268,15 +232,14 @@ theorem gov_escrow_trace_slot_mono {cfg : GovRealmCfg} {escrowKey ownerKey : Pub
   | nil => exact Nat.le_refl _
   | @step c1 c2 _ _ _ hStep ih =>
     cases hStep with
-    | govDispatchFreshLock _ _ _ _ _ _ _ _ _ _ _ _ => exact ih
-    | govDispatch _ _ _ _ _ _ _ => exact ih
     | slotTick _ hMono => exact Nat.le_trans ih hMono
     | externalNonGovTx progId entry metas sg ix hCpi _ _ _ =>
       rw [executeChainTxnWithCpi_slot_eq c1 progId entry metas sg ix hCpi]
       exact ih
+    | _ => exact ih
 
-end Percolator.Verify.TypedGovUnlockSlotTrace
+end Percolator.Verify.AbstractGovUnlockSlotTrace
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedGovUnlockSlotTrace."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractGovUnlockSlotTrace."

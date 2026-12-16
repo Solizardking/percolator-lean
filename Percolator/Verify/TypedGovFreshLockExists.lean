@@ -15,7 +15,7 @@ namespace Percolator.Verify.TypedGovFreshLockExists
 open LeanSVM LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.TxBuilderAuto
 open LeanSVM.Verify.SplTokenSpecs LeanSVM.Verify.ConstructiveAuto LeanSVM.Verify.FrameAuto
 open Percolator Percolator.GovernanceModule
-open Percolator.Verify.TypedGovUnlockLayout Percolator.Verify.TypedGovUnlockPrims
+open Percolator.Verify.AbstractGovUnlockLayout Percolator.Verify.AbstractGovUnlockPrims
 open Percolator.Verify.TypedGovFreshLockPrefix Percolator.Verify.TypedGovFreshLockRun
 open Percolator.Verify.TypedGovFreshLockInputs Percolator.Verify.TypedGovFreshLockCommit
 

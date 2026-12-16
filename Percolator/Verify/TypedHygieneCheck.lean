@@ -345,7 +345,7 @@ import Percolator.Verify.AbstractIncInitPoolExists
 import Percolator.Verify.AbstractIncSubmitExists
 import Percolator.Verify.AbstractInsDelayedAuthExec
 import Percolator.Verify.AbstractPoolDelayedExitGenesis
-import Percolator.Verify.TypedBufDelayedExitWitness
+import Percolator.Verify.AbstractBufDelayedWitness
 import Percolator.Verify.AbstractInsDelayedExitWitness
 import Percolator.Verify.AbstractCpiWitnessMarshal
 import Percolator.Verify.AbstractCpiWitnessFrame
