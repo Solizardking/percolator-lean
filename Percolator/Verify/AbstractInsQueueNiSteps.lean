@@ -6,7 +6,8 @@ import LeanSVM.Verify.Hygiene
 set_option autoImplicit false
 namespace Percolator.Verify.AbstractInsQueueNiSteps
 open LeanSVM Verify SymExec Percolator InsuranceModule TypedChainComposition TypedInsuranceSpecs
-open TypedBufferNavAndBounty TypedBufferExitLiveness AbstractCoreLiveInsBuf AbstractCoreLiveClaim TypedCorePoolNavComplete
+open TypedBufferNavAndBounty TypedBufferExitLiveness AbstractCoreLiveInsBuf AbstractCoreLiveClaim
+open TypedCorePoolNavComplete
 open AbstractCoreLiveTradeCore
 open TypedCorePoolHistoryProjection TypedShareLedgerOps TypedQueueNiMath
 private theorem bufState_ext {x y : BufferState} (hc : x.cash = y.cash) (hs : x.totalShares = y.totalShares)
