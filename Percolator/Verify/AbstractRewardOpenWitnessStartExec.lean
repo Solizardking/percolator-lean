@@ -9,8 +9,8 @@ namespace Percolator.Verify.AbstractRewardOpenWitnessStartExec
 open LeanSVM LeanSVM.Input LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.WireAuto
 open LeanSVM.Verify.WireAuto.CpiBufAuto LeanSVM.Verify.MathSpecs LeanSVM.Verify.TxForward
 open Percolator Percolator.Core Percolator.RewardModule
-open Percolator.Verify.TypedRewardTraceInv
-open Percolator.Verify.TypedRewardFullTrace
+open Percolator.Verify.AbstractRewardTraceInv
+open Percolator.Verify.AbstractRewardFullTrace
 open Percolator.Verify.AbstractRewardSettleAndTrace
 open Percolator.Verify.AbstractRewardOpenDefs
 open Percolator.Verify.AbstractRewardOpenWitnessCpi

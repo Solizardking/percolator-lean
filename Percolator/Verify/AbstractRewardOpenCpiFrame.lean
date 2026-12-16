@@ -11,7 +11,7 @@ open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.CPI
 open LeanSVM.Verify.DoStep LeanSVM.Verify.TxForward LeanSVM.Verify.SvmPeel
 open LeanSVM.Verify.CpiInvokeAuto LeanSVM.AccountView
 open Percolator Percolator.RewardModule Percolator.Core
-open Percolator.Verify.TypedRewardFullTrace
+open Percolator.Verify.AbstractRewardFullTrace
 open Percolator.Verify.AbstractRewardDbStartSkip
 open Percolator.Verify.AbstractRewardOpenDefs
 open Percolator.Verify.AbstractRewardOpenCpiEq

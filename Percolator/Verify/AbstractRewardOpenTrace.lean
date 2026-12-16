@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedRewardBurnStage
+import Percolator.Verify.AbstractRewardBurnStage
 import Percolator.Verify.AbstractRewardDbPres
 import Percolator.Verify.AbstractRewardOpenForeign
 import Percolator.Verify.AbstractRewardOpenOp2
@@ -30,11 +30,11 @@ open Percolator.Verify.AbstractRewardAccountNativePost Percolator.Verify.Abstrac
 open Percolator.Verify.AbstractRewardAccountNativeStage Percolator.Verify.AbstractRewardAccountNativeSettle
 open Percolator.Verify.TypedRewardCompiledTrace
 open Percolator.Verify.AbstractRewardClaimTail
-open Percolator.Verify.TypedRewardTraceInv
+open Percolator.Verify.AbstractRewardTraceInv
 open Percolator.Verify.AbstractRewardClaimExists
 open Percolator.Verify.AbstractRewardSettleAndTrace
-open Percolator.Verify.TypedRewardBurnPre
-open Percolator.Verify.TypedRewardBurnStage
+open Percolator.Verify.AbstractRewardBurnPre
+open Percolator.Verify.AbstractRewardBurnStage
 open Percolator.Verify.AbstractRewardDbWorld
 open Percolator.Verify.AbstractRewardDbPres
 open Percolator.Verify.AbstractRewardOpenDefs

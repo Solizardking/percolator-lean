@@ -3,7 +3,7 @@ import Percolator.Verify.AbstractLiqMultiExistsD
 namespace Percolator.Verify.AbstractLiqMultiExistsE
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-  AbstractWindDownTrace AbstractWindDownAndLiveness TypedGeneralLiveness TypedLiqForwardHelpers AbstractLiqMultiExistsA
+  AbstractWindDownTrace AbstractWindDownAndLiveness TypedGeneralLiveness AbstractLiqForwardHelpers AbstractLiqMultiExistsA
   AbstractLiqMultiExistsC AbstractLiqMultiExistsD
 /-- Generalized Mode 0 loss settlement (`settleAndRefreshLeg`) allowing arbitrary `L.posPnl`,
 `H.capital`, `L.lockedMm`, and `M.buffer` (requiring only `L.posPnl + H.capital + L.lockedMm < loss`

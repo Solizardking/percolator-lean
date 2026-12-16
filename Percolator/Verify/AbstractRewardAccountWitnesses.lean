@@ -186,7 +186,7 @@ private def ceL : RewardDbLayout := ⟨Pubkey.zero, wK 1, wK 8, wK 4, some (wK 2
 private def ceTx : RewardDbTxn :=
   ⟨[⟨wK 1, false⟩, ⟨wK 2, true⟩, ⟨wK 3, true⟩, ⟨wK 6, false⟩, ⟨wK 7, true⟩, ⟨wK 4, true⟩,
     ⟨wK 5, false⟩, ⟨splTokenProgId, false⟩], [wK 6], ⟨#[2, 1, 0, 0, 0, 0, 0, 0, 0]⟩⟩
-private def ceOut : Option TypedRewardTraceInv.Epoch :=
+private def ceOut : Option AbstractRewardTraceInv.Epoch :=
   match RewardModule.dispatch ACC_MEM_LO (ceTx.serialize ceL ceDb) with
   | .ok () post => some (dbEpoch (commitTx ceDb ceTx.metas ceTx.signers post) (wK 2) [wK 3, wK 9])
   | .err _ _ => none

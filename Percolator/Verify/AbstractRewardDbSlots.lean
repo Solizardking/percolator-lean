@@ -5,7 +5,7 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractRewardDbSlots
 open LeanSVM LeanSVM.Input LeanSVM.Verify MathSpecs CPI DoStep SlotFrameAuto Percolator RewardModule
 open AbstractRewardAccountDb AbstractRewardAccountReadback AbstractRewardAccountTrace AbstractRewardAccountComplete
-open TypedRewardCompiledTrace TypedRewardFullTrace AbstractRewardDbWorld AbstractRewardDbLocal
+open TypedRewardCompiledTrace AbstractRewardFullTrace AbstractRewardDbWorld AbstractRewardDbLocal
 private theorem ser_eq (L : RewardDbLayout) (c : AccountDb) (t : RewardDbTxn) :
     t.serialize L c = serializeTx c t.metas t.signers t.ix L.progId :=
   serializeTxWithCpi_default c t.metas t.signers t.ix L.progId

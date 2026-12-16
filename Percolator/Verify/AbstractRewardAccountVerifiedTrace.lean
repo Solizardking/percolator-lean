@@ -8,7 +8,7 @@ namespace Percolator.Verify.AbstractRewardAccountVerifiedTrace
 
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator Percolator.RewardModule
-open Percolator.Verify.TypedRewardTraceInv Percolator.Verify.TypedRewardFullTrace
+open Percolator.Verify.AbstractRewardTraceInv Percolator.Verify.AbstractRewardFullTrace
 open Percolator.Verify.AbstractRewardClaimExists Percolator.Verify.AbstractRewardSettleAndTrace
 open Percolator.Verify.TypedRewardCompiledTrace
 open Percolator.Verify.AbstractRewardAccountDb Percolator.Verify.AbstractRewardAccountReadback

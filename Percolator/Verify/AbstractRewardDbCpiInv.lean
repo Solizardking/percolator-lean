@@ -3,7 +3,7 @@ import Percolator.Verify.AbstractRewardDbSlots
 set_option autoImplicit false
 namespace Percolator.Verify.AbstractRewardDbCpiInv
 open LeanSVM Input Verify MathSpecs CPI DoStep TxForward SvmPeel CpiInvokeAuto Percolator RewardModule
-open TypedRewardFullTrace AbstractRewardAccountDb AbstractRewardAccountReadback AbstractRewardDbWorld
+open AbstractRewardFullTrace AbstractRewardAccountDb AbstractRewardAccountReadback AbstractRewardDbWorld
 open AbstractRewardDbLocal AbstractRewardDbSlots
 theorem no2022 {s : SvmState} {i : CpiInvocation} {v : UInt64 → UInt8}
     (id : readPubkey s i.progKeyPtr = splToken2022ProgId) (ok : defaultCpiHandler s.mem i = (0, v)) : False := by

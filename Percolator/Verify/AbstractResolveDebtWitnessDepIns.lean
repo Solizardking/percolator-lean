@@ -174,7 +174,7 @@ theorem op8_depositInsurance_constructive (c : Chain)
       (owned_magic b (i := 1) (nd 1) hm owner.2 size.2 (by decide) magic.2)
       ((requireKeyEq_ok_iff ..).mpr ⟨(sb 0).2.2.2.1.trans
         (linked.symm.trans (congrArg Market.dex preM.symm)), rfl⟩)
-      (Percolator.Verify.TypedLiqForwardHelpers.mode0_bundle_vault b nd preD
+      (Percolator.Verify.AbstractLiqForwardHelpers.mode0_bundle_vault b nd preD
         spl.dexMint spl.dexVault spl.tokId (a4 ▸ (spl.splOwn.2.1.trans spl.tokId.symm))
         (a5 ▸ (spl.splOwn.1.trans spl.tokId.symm)))
       ((requireKeyNe_ok_iff ..).mpr ⟨fun eq =>

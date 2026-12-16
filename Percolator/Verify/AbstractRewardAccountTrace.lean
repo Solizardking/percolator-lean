@@ -9,7 +9,7 @@ namespace Percolator.Verify.AbstractRewardAccountTrace
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator Percolator.RewardModule
 open Percolator.Verify.TypedRewardCompiledTrace Percolator.Verify.AbstractRewardClaimTail
-open Percolator.Verify.TypedRewardTraceInv
+open Percolator.Verify.AbstractRewardTraceInv
 open Percolator.Verify.AbstractRewardAccountDb Percolator.Verify.AbstractRewardAccountReadback
 
 /-- Claim liveness uses the current database invariant, without a trace back to initialization. -/

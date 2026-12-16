@@ -15,7 +15,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.AbstractWindDownAndLiveness Percolator.Verify.AbstractWindDownLosingLeg
 open Percolator.Verify.TypedGeneralLiveness (kSideOf winRawGain winGain SyncFits)
-open Percolator.Verify.TypedLiqForwardHelpers (mulDiv64CeilSat_exists)
+open Percolator.Verify.AbstractLiqForwardHelpers (mulDiv64CeilSat_exists)
 open Percolator.Verify.AbstractOp23SettledMath Percolator.Verify.AbstractOp23SettledCtx
 open Percolator.Verify.AbstractOp23SettledRealize
 

@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedRewardBurnPre
+import Percolator.Verify.AbstractRewardBurnPre
 /-!
 Prerequisites, staging postcondition, and memory transport helpers for constructive native wSOL
 sink settlement (`burnMode ≠ 0`) without any assumed `NativeSyscallStage` or escrow-backing premise.
@@ -8,7 +8,7 @@ open LeanSVM LeanSVM.Verify
 open LeanSVM.Verify.CpiInvokeAuto Percolator.RewardModule
 open Percolator.Verify.AbstractRewardAccountDb Percolator.Verify.AbstractRewardAccountReadback
 open Percolator.Verify.AbstractRewardSettleAndTrace
-open Percolator.Verify.TypedRewardBurnPre
+open Percolator.Verify.AbstractRewardBurnPre
 /-- Pre-execution account, readback, and native wSOL sink prerequisites on the serialized
 transaction. Contains zero escrow-backing or `totalBids`-dependent premises: `debit`, `credit`,
 `nativeDebit`, and `nativeCredit` are all derived from `CompleteRewardDbInv`. -/

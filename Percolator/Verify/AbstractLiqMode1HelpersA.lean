@@ -1,8 +1,8 @@
-import Percolator.Verify.TypedLiqForwardHelpers
+import Percolator.Verify.AbstractLiqForwardHelpersD
 namespace Percolator.Verify.AbstractLiqMode1HelpersA
 open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs LeanSVM.Verify.TxForward Percolator.Core.Kernels
   Percolator.Core.Kernels.Specs Percolator.Verify.AbstractWindDownAndLiveness Percolator.Verify.AbstractWindDownTrace
-  Percolator.Verify.TypedGeneralLiveness Percolator.Verify.TypedLiqForwardHelpers LeanSVM.Verify.DoStep
+  Percolator.Verify.TypedGeneralLiveness Percolator.Verify.AbstractLiqForwardHelpers LeanSVM.Verify.DoStep
   LeanSVM.Verify.ChainLiveness LeanSVM.Input LeanSVM.Verify.WireAuto LeanSVM.Verify.HandlerAuto
 open Percolator.Verify.TypedMultiMarketOutageExit (load_sideSel)
 local notation "oiOf" l:arg m:arg => ite (Leg.side l = SIDE_LONG) (Market.oiLong m) (Market.oiShort m)

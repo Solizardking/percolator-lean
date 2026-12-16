@@ -17,7 +17,7 @@ open Percolator.Verify.AbstractRewardAccountOpStart Percolator.Verify.AbstractRe
 open Percolator.Verify.AbstractRewardAccountOpSettle Percolator.Verify.AbstractRewardAccountOpClaim
 open Percolator.Verify.AbstractRewardAccountVerifiedTrace Percolator.Verify.AbstractRewardAccountLiveness
 open Percolator.Verify.TypedRewardCompiledTrace
-open Percolator.Verify.TypedRewardFullTrace Percolator.Verify.AbstractRewardDbWorld
+open Percolator.Verify.AbstractRewardFullTrace Percolator.Verify.AbstractRewardDbWorld
 open Percolator.Verify.AbstractRewardDbSlots Percolator.Verify.AbstractRewardDbOp4
 open Percolator.Verify.AbstractRewardOpenDefs Percolator.Verify.AbstractRewardOpenStrip
 open Percolator.Verify.AbstractRewardOpenCpiEq2 Percolator.Verify.AbstractRewardOpenOpHelpers

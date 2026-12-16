@@ -16,7 +16,7 @@ open Percolator.Verify.AbstractWindDownTrace Percolator.Verify.AbstractWindDownA
 open Percolator.Verify.TypedGeneralLiveness AbstractLiqMultiExistsA AbstractLiqMultiExistsD AbstractLiqMultiExistsF
 open Percolator.Verify.TypedKernelInvPfl AbstractLiqMultiCoverA AbstractLiqMultiCoverC AbstractLiqMultiFinalA
 open AbstractLiqMultiFinalB AbstractLiqMultiFinalD AbstractLiqMultiFinalE AbstractLiqMultiFinalF
-open AbstractLiqMultiCompleteA AbstractLiqMultiCompleteB Percolator.Verify.TypedLiqForwardHelpers
+open AbstractLiqMultiCompleteA AbstractLiqMultiCompleteB Percolator.Verify.AbstractLiqForwardHelpers
 
 /-- Any zero-shortfall `settleAndRefreshLeg` under `SolventSettlementResources` leaves
 `posPnl = 0` on the target leg, discharging `TakeoverResources.pnl`. -/

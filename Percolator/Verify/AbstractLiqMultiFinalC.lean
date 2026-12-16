@@ -3,7 +3,7 @@ namespace Percolator.Verify.AbstractLiqMultiFinalC
 open LeanSVM.Verify.WireAuto.CpiBufAuto LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.MathAuto
   LeanSVM.Verify.SymExec Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs TypedGeneralLiveness
   AbstractLiqMultiExistsA AbstractLiqMultiExistsD AbstractLiqMultiExistsF AbstractLiqMultiExistsH
-  AbstractLiqMultiExistsI AbstractLiqMultiCoverA TypedLiqForwardHelpers AbstractWindDownTrace
+  AbstractLiqMultiExistsI AbstractLiqMultiCoverA AbstractLiqForwardHelpers AbstractWindDownTrace
   AbstractWindDownAndLiveness TypedKernelInvPfl LeanSVM.Verify.DoStep AbstractLiqMultiFinalA AbstractLiqMultiFinalB
 private theorem feeDex_sub {d m p lp : Ptr} (f : Frame d m p lp) {s0 s : SvmState}
     {D D' : Dex} {M : Market} {H : PortfolioHeader} {L : Leg} (c : Ctx s0 s d m p lp D M H L) (off : UInt64)

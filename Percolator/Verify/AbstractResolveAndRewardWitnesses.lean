@@ -199,7 +199,7 @@ section RewardSinkWitness
 
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.WitnessAuto Percolator Percolator.RewardModule
 open Percolator.Verify.AbstractRewardAccountTrace Percolator.Verify.AbstractRewardAccountComplete
-open Percolator.Verify.AbstractRewardAccountVerifiedTrace Percolator.Verify.TypedRewardTraceInv
+open Percolator.Verify.AbstractRewardAccountVerifiedTrace Percolator.Verify.AbstractRewardTraceInv
 open Percolator.Verify.AbstractRewardAccountLiveness Percolator.Verify.AbstractRewardAccountNativePost
 open Percolator.Verify.AbstractRewardAccountBurnSettle Percolator.Verify.AbstractRewardSettleAndTrace
 open Percolator.Verify.AbstractResolveRewardReachable Percolator.Verify.AbstractResolveRewardSinkFixture

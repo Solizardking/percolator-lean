@@ -259,7 +259,7 @@ theorem mode0_mktHdr_facts {c metas sg ix pid} (b : TxSlotBundle c metas sg ix p
     1)) 32 ∧ SpanValid (b.slotPtr 1 + ABI.accDataLenOffset) 8 ∧ SpanValid b.progIdPtr 32) := ⟨fun u hu =>
   let wrU := MemStackOr.stack_then clockFrame (hu.weaken fun _ => wall)
   let hdr := am ▸ b.slot_hdr_info_of_unchanged (nd 1) (b.hdr_unchanged_of_inDirtyDataSlots wrU (nd 1))
-  ⟨hdr.2.1.trans (hmO.trans (TypedLiqForwardHelpers.bundle_progId_stable b wrU (nd 1)).symm), hdr.2.2.1.trans (by rw
+  ⟨hdr.2.1.trans (hmO.trans (AbstractLiqForwardHelpers.bundle_progId_stable b wrU (nd 1)).symm), hdr.2.2.1.trans (by rw
     [hmS, UInt64.ofNat_toNat]), hdr.1.trans hmKey.symm⟩, fun x hx hwl =>
   let go {o w} (h : o.toNat + w.toNat ≤ 88 := by decide) (s : inSpan (b.slotPtr 1 + o) w x) :=
     bundle_dirty_disj_slotField b (nd 1) (dirty := [0, 1, 2]) h s (wall hwl)

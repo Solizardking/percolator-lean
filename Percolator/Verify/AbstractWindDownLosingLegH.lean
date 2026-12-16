@@ -6,7 +6,7 @@ open LeanSVM.Verify HandlerAuto ExecAuto SymExec TxBuilderAuto WireAuto WireAuto
 open TxCommitFrame TxForward FrameAuto ConstructiveChainAuto Percolator.TypedAccounts LeanSVM.Verify.DoStep
 open LeanSVM.Verify.MathSpecs AbstractWindDownAndLiveness AbstractWindDownTrace TypedOutageExit
 open AbstractWindDownComplete AbstractWindDownMulti TypedGeneralLiveness TypedMultiMarketOutageExit
-open TypedLiqForwardHelpers Percolator.Core.Kernels.Specs
+open AbstractLiqForwardHelpers Percolator.Core.Kernels.Specs
 theorem nodup_cons3_mem_ne {α : Type} {a b c : α} {xs : List α} (h : (a :: b :: c :: xs).Nodup)
     {k : α} (hk : k ∈ xs) : k ≠ a ∧ k ≠ b ∧ k ≠ c := by
   simp only [List.nodup_cons, List.mem_cons, not_or] at h

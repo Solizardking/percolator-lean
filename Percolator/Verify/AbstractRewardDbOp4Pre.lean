@@ -4,7 +4,7 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractRewardDbOp4Pre
 open LeanSVM Input Verify MathSpecs CPI DoStep TxForward SvmPeel Percolator RewardModule
 open AbstractRewardAccountDb AbstractRewardAccountReadback AbstractRewardAccountTrace AbstractRewardAccountComplete
-open TypedRewardCompiledTrace TypedRewardTraceInv AbstractRewardDbWorld AbstractRewardDbLocal
+open TypedRewardCompiledTrace AbstractRewardTraceInv AbstractRewardDbWorld AbstractRewardDbLocal
 open AbstractRewardDbSlots AbstractRewardDbCpiInv AbstractRewardDbOp2Tail AbstractRewardDbOp4Close
 structure Op4Pre (L : RewardDbLayout) (c : AccountDb) (t : RewardDbTxn)
     (e r : Pubkey) (u z0 : SvmState) (pay : UInt64) : Prop where
@@ -96,7 +96,7 @@ theorem op4_pre {a e r : Pubkey} {L : RewardDbLayout} {c d : AccountDb}
     obtain ⟨hDenPos, hPayNat, hZRoom, hZHand, hZPriv, hZMem⟩ :=
       mulDiv64_acc_ok (need := 449) (stackRoom_ser (by decide)) rfl rfl (fun _ _ => rfl) hMd
     have hPayEq : pay.toNat = (E c e).payout (amt c r) := by
-      unfold TypedRewardTraceInv.Epoch.payout batchPayoutNat
+      unfold AbstractRewardTraceInv.Epoch.payout batchPayoutNat
       rw [hDenNat] at hPayNat hDenPos
       rw [hEpW EpochOff.quotePot (by decide), hBid] at hPayNat
       rw [ite_eq_right (by omega)]

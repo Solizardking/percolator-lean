@@ -4,7 +4,7 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractRewardDbStartSkip
 open LeanSVM Input Verify MathSpecs CPI DoStep TxForward SvmPeel CpiInvokeAuto AccountView Percolator RewardModule
 open AbstractRewardAccountDb AbstractRewardAccountReadback AbstractRewardAccountTrace AbstractRewardAccountComplete
-open TypedRewardTraceInv TypedRewardCompiledTrace TypedRewardFullTrace AbstractRewardDbWorld
+open AbstractRewardTraceInv TypedRewardCompiledTrace AbstractRewardFullTrace AbstractRewardDbWorld
 open AbstractRewardDbLocal AbstractRewardDbSlots
 theorem noPull (m : UInt64 → UInt8) (i : CpiInvocation) (tag : m i.dataPtr = IxOp.claimReward) :
     defaultCpiHandler m i = (1, m) := by

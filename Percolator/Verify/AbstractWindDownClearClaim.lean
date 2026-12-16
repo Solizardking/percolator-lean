@@ -6,7 +6,7 @@ open LeanSVM.Verify HandlerAuto ExecAuto SymExec TxBuilderAuto WireAuto WireAuto
 open TxCommitFrame TxForward FrameAuto ConstructiveChainAuto Percolator.TypedAccounts LeanSVM.Verify.DoStep
 open LeanSVM.Verify.MathSpecs AbstractWindDownAndLiveness AbstractWindDownTrace TypedOutageExit
 open AbstractWindDownComplete AbstractWindDownMulti TypedGeneralLiveness TypedMultiMarketOutageExit
-open TypedLiqForwardHelpers Percolator.Core.Kernels.Specs AbstractWindDownLosingLeg AbstractWindDownLosingComplete
+open AbstractLiqForwardHelpers Percolator.Core.Kernels.Specs AbstractWindDownLosingLeg AbstractWindDownLosingComplete
 /-- All three classes drain to zero OI, with slot readbacks retained in the trace and terminal assertion. -/
 theorem drain_with_slot_readback (E : Pr) {dk mk : Pubkey} {Q : Chain → ChainAcct → ChainAcct → Prop}
     (ds : List DrainStep) {c : Chain} {d m : ChainAcct} (en : WdEnv E.pid dk mk c d m)

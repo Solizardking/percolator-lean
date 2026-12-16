@@ -6,7 +6,7 @@ open LeanSVM.Verify HandlerAuto ExecAuto SymExec TxBuilderAuto WireAuto WireAuto
 open TxCommitFrame TxForward FrameAuto ConstructiveChainAuto Percolator.TypedAccounts LeanSVM.Verify.DoStep
 open LeanSVM.Verify.MathSpecs AbstractWindDownAndLiveness AbstractWindDownTrace TypedOutageExit
 open AbstractWindDownComplete AbstractWindDownMulti TypedGeneralLiveness TypedMultiMarketOutageExit
-open TypedLiqForwardHelpers Percolator.Core.Kernels.Specs
+open AbstractLiqForwardHelpers Percolator.Core.Kernels.Specs
 /-! ### 6. Req 2: Constructive `ClearDeadLeg` (`Op 13`) for Losing / Bankrupt Legs (`sf > 0`, `OI > 0`) -/
 
 /-- Transaction account metas for `ClearDeadLeg` with read-only trailing sibling market accounts. -/

@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedDepositByteFrame
-import Percolator.Verify.TypedLiqForwardHelpers
+import Percolator.Verify.AbstractLiqForwardHelpersD
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -230,7 +230,7 @@ theorem op6_depositCollateral_constructive (c : Chain)
       (owned_magic b (i := 1) (nd 1) hf owner.2 size.2 (by decide) magic.2)
       ((requireKeyEq_ok_iff ..).mpr ⟨(sb 0).2.2.2.1.trans
         (linked.symm.trans (congrArg PortfolioHeader.dex preH.symm)), rfl⟩)
-      (Percolator.Verify.TypedLiqForwardHelpers.mode0_bundle_vault b nd preD
+      (Percolator.Verify.AbstractLiqForwardHelpers.mode0_bundle_vault b nd preD
         spl.dexMint spl.dexVault spl.tokId
         (a4 ▸ (spl.splOwn.2.1.trans spl.tokId.symm))
         (a5 ▸ (spl.splOwn.1.trans spl.tokId.symm)))

@@ -6,7 +6,7 @@ open LeanSVM.Verify HandlerAuto ExecAuto SymExec TxBuilderAuto WireAuto WireAuto
 open TxCommitFrame TxForward FrameAuto ConstructiveChainAuto Percolator.TypedAccounts LeanSVM.Verify.DoStep
 open LeanSVM.Verify.MathSpecs AbstractWindDownAndLiveness AbstractWindDownTrace TypedOutageExit
 open AbstractWindDownComplete AbstractWindDownMulti TypedGeneralLiveness TypedMultiMarketOutageExit
-open TypedLiqForwardHelpers Percolator.Core.Kernels.Specs
+open AbstractLiqForwardHelpers Percolator.Core.Kernels.Specs
 set_option hygiene false in
 /-- Declares a theorem over the shared hypothesis telescope of losing `ClearDeadLeg` (`Op 13`): accounts, target leg,
     sibling freshness, waterfall headroom and margin fit. `ext` binders are spliced after `rawFits`. -/

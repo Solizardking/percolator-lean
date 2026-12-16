@@ -15,7 +15,7 @@ open LeanSVM.Verify.WireAuto LeanSVM.Verify.WireAuto.CpiBufAuto
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.TypedGeneralLiveness
 open Percolator.Verify.AbstractWindDownAndLiveness Percolator.Verify.AbstractWindDownTrace
-open Percolator.Verify.TypedLiqForwardHelpers Percolator.Verify.TypedTradeWire3
+open Percolator.Verify.AbstractLiqForwardHelpers Percolator.Verify.TypedTradeWire3
 open Percolator.Verify.TypedTradeChainHelpers Percolator.Verify.TypedTradeChainKernels
 
 /-- Expected ceiling trade fee `computeMarginReq qty markPrice bps`. -/

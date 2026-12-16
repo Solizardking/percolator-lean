@@ -4,7 +4,7 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractRewardDbLocal
 open LeanSVM Input Verify MathSpecs CPI DoStep TxForward SvmPeel CpiInvokeAuto Percolator RewardModule
 open AbstractRewardAccountDb AbstractRewardAccountReadback AbstractRewardAccountTrace AbstractRewardAccountComplete
-open TypedRewardTraceInv TypedRewardCompiledTrace TypedRewardFullTrace AbstractRewardDbWorld
+open AbstractRewardTraceInv TypedRewardCompiledTrace AbstractRewardFullTrace AbstractRewardDbWorld
 theorem fitSz {c : AccountDb} {k : Pubkey} {n m : Nat} (h : (dbData c k).size = n) (hm : m ≤ n) :
     m ≤ (dbData c k).size := h ▸ hm
 private theorem addK {p c : UInt64} {k : Nat} (hc : c.toNat = k) (h : p.toNat + k < 2 ^ 64) :

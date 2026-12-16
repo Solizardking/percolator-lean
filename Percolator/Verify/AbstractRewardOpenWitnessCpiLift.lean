@@ -11,7 +11,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.WireAuto LeanSVM.Verify.WireAuto.CpiB
 open LeanSVM.Verify.ConstructiveAuto LeanSVM.Verify.MathSpecs LeanSVM.Verify.CpiInvokeAuto
 open Percolator Percolator.Core Percolator.RewardModule
 open Percolator.Verify.TypedCoreCpiDischarge
-open Percolator.Verify.TypedRewardFullTrace
+open Percolator.Verify.AbstractRewardFullTrace
 open Percolator.Verify.AbstractRewardOpenWitnessCpiMarshal
 
 theorem claim_data_pk {calleeId : Pubkey} {s u cs : SvmState} {call : CpiCallArgs} {prog : AccountView}

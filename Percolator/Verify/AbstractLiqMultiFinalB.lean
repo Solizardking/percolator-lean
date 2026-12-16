@@ -2,7 +2,7 @@ import Percolator.Verify.AbstractLiqMultiFinalA
 namespace Percolator.Verify.AbstractLiqMultiFinalB
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.MathAuto Percolator Percolator.Core.Kernels
   Percolator.Core.Kernels.Specs TypedGeneralLiveness AbstractLiqMultiExistsA AbstractLiqMultiCoverA
-  AbstractLiqMultiCoverB AbstractLiqMultiCoverC TypedLiqForwardHelpers AbstractWindDownAndLiveness
+  AbstractLiqMultiCoverB AbstractLiqMultiCoverC AbstractLiqForwardHelpers AbstractWindDownAndLiveness
   AbstractLiqMultiFinalA
 /-- Pending-PnL-only settlement conserves target equity including the credited gain. -/
 theorem coverPosMid_accounting (L : Leg) (M : Market) (lossLe : legLossNat L M ≤ L.posPnl.toNat)

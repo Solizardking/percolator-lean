@@ -10,7 +10,7 @@ namespace Percolator.Verify.AbstractRewardOpenWitnessCpiStage
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.WireAuto LeanSVM.Verify.WireAuto.CpiBufAuto
 open LeanSVM.Verify.MathSpecs LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.CpiStaging
 open Percolator Percolator.Core Percolator.RewardModule
-open Percolator.Verify.TypedRewardFullTrace
+open Percolator.Verify.AbstractRewardFullTrace
 open Percolator.Verify.AbstractRewardOpenWitnessCpiMarshal
 
 theorem pda3_buf_signedBySeeds {s z : SvmState} {sbuf keySeedPtr keyPtr : Ptr}

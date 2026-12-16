@@ -10,7 +10,7 @@ open Percolator.Verify.AbstractRewardAccountDb Percolator.Verify.AbstractRewardA
 open Percolator.Verify.AbstractRewardAccountComplete
 open Percolator.Verify.AbstractRewardAccountNativePost
 open Percolator.Verify.AbstractRewardAccountCpiInputs (sinkTokenMem settlementNativeSinkMem)
-open Percolator.Verify.TypedRewardBurnPre Percolator.Verify.AbstractRewardSinkPre
+open Percolator.Verify.AbstractRewardBurnPre Percolator.Verify.AbstractRewardSinkPre
 open Percolator.Verify.AbstractRewardSinkFields Percolator.Verify.AbstractRewardSinkBounds
 open Percolator.Verify.AbstractRewardSinkSbuf
 private theorem sinkMem_readU64_disj {mem : UInt64 → UInt8} {src dst : CpiAccountInfo}

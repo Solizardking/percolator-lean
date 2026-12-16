@@ -12,7 +12,7 @@ open Percolator.Verify.AbstractWindDownTrace Percolator.Verify.TypedGeneralLiven
 open Percolator.Verify.AbstractLiqMultiExistsA Percolator.Verify.AbstractLiqMultiExistsB
 open Percolator.Verify.AbstractLiqMultiExistsL Percolator.Verify.TypedMultiMarketOutageExit
 open Percolator.Verify.AbstractReduceOnlyCoreHelpers
-open Percolator.Verify.TypedLiqForwardHelpers hiding settledLeg
+open Percolator.Verify.AbstractLiqForwardHelpers hiding settledLeg
 
 theorem validateMatcherHeader_of_oracleAmm {d : Ptr} {reqSeq : UInt64} {t : SvmState}
     (hMag : t.readU32 (d + AmmOff.magic) = MAGIC_MRET) (hSt : t.readU32 (d + AmmOff.status) = 0)

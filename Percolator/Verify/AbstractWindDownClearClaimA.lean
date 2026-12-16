@@ -8,7 +8,7 @@ open LeanSVM.Verify HandlerAuto ExecAuto SymExec TxBuilderAuto WireAuto WireAuto
 open TxCommitFrame TxForward FrameAuto ConstructiveChainAuto Percolator.TypedAccounts LeanSVM.Verify.DoStep
 open LeanSVM.Verify.MathSpecs AbstractWindDownAndLiveness AbstractWindDownTrace TypedOutageExit
 open AbstractWindDownComplete AbstractWindDownMulti TypedGeneralLiveness TypedMultiMarketOutageExit
-open TypedLiqForwardHelpers Percolator.Core.Kernels.Specs AbstractWindDownLosingLeg AbstractWindDownLosingComplete
+open AbstractLiqForwardHelpers Percolator.Core.Kernels.Specs AbstractWindDownLosingLeg AbstractWindDownLosingComplete
 /-- Pure flat-slot readback after a positive-PnL clear. -/
 theorem flat_claim_target (L : Leg) (M : Market) (mk : Pubkey) (slot : UInt64)
     (active : L.active ≠ 0) (mid : L.marketId = M.marketId) (key : L.market = mk)

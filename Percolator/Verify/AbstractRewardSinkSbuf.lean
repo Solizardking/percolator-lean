@@ -9,7 +9,7 @@ open Percolator.Verify.AbstractRewardAccountDb Percolator.Verify.AbstractRewardA
 open Percolator.Verify.AbstractRewardAccountComplete
 open Percolator.Verify.AbstractRewardAccountBurnSettle
 open Percolator.Verify.AbstractRewardAccountNativeStage
-open Percolator.Verify.TypedRewardBurnPre
+open Percolator.Verify.AbstractRewardBurnPre
 open Percolator.Verify.AbstractRewardSinkPre
 private def sinkTransferRaw (tp esc tm sink au : AccountView) (amount : UInt64)
     (decimals : UInt8) (key : Ptr) (bump : UInt8) : SolanaM SettleCall := do

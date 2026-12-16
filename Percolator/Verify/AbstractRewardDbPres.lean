@@ -4,7 +4,7 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractRewardDbPres
 open LeanSVM Input Verify MathSpecs Percolator RewardModule AbstractRewardAccountDb
 open AbstractRewardAccountReadback AbstractRewardAccountTrace AbstractRewardAccountComplete
-open AbstractRewardAccountOpStart TypedRewardTraceInv AbstractRewardDbWorld
+open AbstractRewardAccountOpStart AbstractRewardTraceInv AbstractRewardDbWorld
 theorem edits_cfg_bytes {op : UInt8} {ap e r : Pubkey} {L : RewardDbLayout} {c d : AccountDb}
     (inv : CompleteRewardDbInv ap L c) (fr : Frame c d (edits L c op e r)) (he : e ≠ L.cfgKey)
     (hr : op = 2 ∨ op = 4 → r ≠ L.cfgKey) (i : Nat) (h1 : op = 1 → i < 296 ∨ 376 ≤ i)

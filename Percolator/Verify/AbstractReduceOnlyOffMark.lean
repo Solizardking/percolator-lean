@@ -15,7 +15,7 @@ open Percolator.Verify.AbstractReduceOnlyEwma Percolator.Verify.AbstractReduceOn
 open Percolator.Verify.AbstractReduceOnlyCoreHelpers Percolator.Verify.AbstractReduceOnlySpread
 open Percolator.Verify.AbstractWindDownAndLiveness Percolator.Verify.AbstractWindDownTrace
 open Percolator.Verify.TypedGeneralLiveness
-open Percolator.Verify.TypedLiqForwardHelpers hiding settledLeg
+open Percolator.Verify.AbstractLiqForwardHelpers hiding settledLeg
 open Percolator.Verify.AbstractLiqMode1HelpersA Percolator.Verify.AbstractLiqMode1StackFrame
 open Percolator.Verify.AbstractLiqMode1ExistsA (foreign_leg hdr_pfl)
 open Percolator.Verify.AbstractLiqMode1ExistsB (Below)

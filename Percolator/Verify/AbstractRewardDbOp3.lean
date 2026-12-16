@@ -5,7 +5,7 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractRewardDbOp3
 open LeanSVM Input Verify MathSpecs CPI DoStep TxForward SvmPeel Percolator RewardModule
 open AbstractRewardAccountDb AbstractRewardAccountReadback AbstractRewardAccountTrace AbstractRewardAccountComplete
-open AbstractRewardSettleAndTrace TypedRewardTraceInv AbstractRewardDbWorld AbstractRewardDbPres4
+open AbstractRewardSettleAndTrace AbstractRewardTraceInv AbstractRewardDbWorld AbstractRewardDbPres4
 open AbstractRewardDbLocal AbstractRewardDbSlots AbstractRewardDbCpiInv AbstractRewardDbOp3Tail AbstractRewardDbOp3Cpi
 theorem op3_mid {a e : Pubkey} {L : RewardDbLayout} {c d : AccountDb} {t : RewardDbTxn} {u : SvmState}
     (h : Run a L c d t 3) (ep : AtKey t 1 e) (ok : RewardModule.dispatch ACC_MEM_LO (t.serialize L c) = .ok () u) :

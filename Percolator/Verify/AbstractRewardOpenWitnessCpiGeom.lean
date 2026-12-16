@@ -10,7 +10,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.WireAuto LeanSVM.Verify.WireAuto.CpiB
 open LeanSVM.Verify.MathSpecs LeanSVM.Verify.CpiInvokeAuto
 open Percolator Percolator.Core Percolator.RewardModule
 open Percolator.Verify.TypedCoreCpiDischarge
-open Percolator.Verify.TypedRewardFullTrace
+open Percolator.Verify.AbstractRewardFullTrace
 open Percolator.Verify.AbstractRewardOpenWitnessCpiMarshal
 
 theorem u64_sub_lt_of_in {b a n : UInt64}

@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedRewardTraceInv
+import Percolator.Verify.AbstractRewardTraceInvC
 
 /-!
 Compiled initialization, settlement, and claim accounting discharge.
@@ -15,7 +15,7 @@ open LeanSVM.Verify.ConstructiveAuto LeanSVM.Verify.TxForward LeanSVM.Verify.Svm
 open Percolator.Verify.AbstractRewardClaimExists
 open Percolator Percolator.RewardModule
 open Percolator.Verify.TypedRewardModuleSpecs
-open Percolator.Verify.TypedRewardTraceInv
+open Percolator.Verify.AbstractRewardTraceInv
 open Percolator.Verify.AbstractRewardSettleAndTrace
 open Percolator.Verify.AbstractRewardClaimTail
 

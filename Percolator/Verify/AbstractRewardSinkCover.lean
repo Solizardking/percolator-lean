@@ -9,7 +9,7 @@ open Percolator.RewardModule
 open Percolator.Verify.AbstractRewardAccountDb Percolator.Verify.AbstractRewardAccountReadback
 open Percolator.Verify.AbstractRewardAccountComplete
 open Percolator.Verify.AbstractRewardAccountCpiInputs (settlementNativeSinkMem)
-open Percolator.Verify.TypedRewardBurnPre Percolator.Verify.AbstractRewardSinkPre
+open Percolator.Verify.AbstractRewardBurnPre Percolator.Verify.AbstractRewardSinkPre
 open Percolator.Verify.AbstractRewardSinkFields Percolator.Verify.AbstractRewardSinkLens
 theorem cpiMetaAllowsWrite_of_calleeWritable {mem : UInt64 → UInt8} {inv : CpiInvocation}
     {idx : Nat} {info : CpiAccountInfo}

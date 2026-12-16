@@ -13,7 +13,7 @@ open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verif
 open LeanSVM.Verify.HandlerAuto LeanSVM.Verify.WireAuto Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Core.TradeAndLiqOps Percolator.Verify.AbstractWindDownAndLiveness
 open Percolator.Verify.AbstractWindDownTrace Percolator.Verify.TypedGeneralLiveness
-open Percolator.Verify.TypedLiqForwardHelpers Percolator.Verify.AbstractLiqMode1Base
+open Percolator.Verify.AbstractLiqForwardHelpers Percolator.Verify.AbstractLiqMode1Base
 open Percolator.Verify.AbstractLiqMode1HelpersA Percolator.Verify.AbstractLiqMode1HelpersB
 open Percolator.Verify.AbstractLiqMode1ExistsA Percolator.Verify.AbstractLiqMode1ExistsB
 open Percolator.Verify.AbstractLiqMode1ExistsC Percolator.Verify.AbstractLiqMode1StackFrame

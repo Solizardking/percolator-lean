@@ -5,7 +5,7 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractRewardDbOp1
 open LeanSVM Input Verify MathSpecs CPI DoStep TxForward SvmPeel Percolator RewardModule
 open AbstractRewardAccountDb AbstractRewardAccountReadback AbstractRewardAccountTrace AbstractRewardAccountComplete
-open TypedRewardTraceInv TypedRewardCompiledTrace TypedRewardFullTrace AbstractRewardDbWorld
+open AbstractRewardTraceInv TypedRewardCompiledTrace AbstractRewardFullTrace AbstractRewardDbWorld
 open AbstractRewardDbPres4 AbstractRewardDbLocal AbstractRewardDbSlots AbstractRewardDbStartSkip
 theorem startEpochStores_tight {s t : SvmState} {cfg ep : AccountView} {slot endSlot newId pot roll virt : UInt64}
     (cfgValid : SpanValid cfg.dataPtr 400) (epValid : SpanValid ep.dataPtr 112)

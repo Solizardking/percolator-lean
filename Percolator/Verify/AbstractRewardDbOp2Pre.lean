@@ -4,7 +4,7 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractRewardDbOp2Pre
 open LeanSVM Input Verify MathSpecs CPI DoStep TxForward SvmPeel Percolator RewardModule
 open AbstractRewardAccountDb AbstractRewardAccountReadback AbstractRewardAccountTrace AbstractRewardAccountComplete
-open TypedRewardTraceInv TypedRewardCompiledTrace TypedRewardFullTrace AbstractRewardDbWorld
+open AbstractRewardTraceInv TypedRewardCompiledTrace AbstractRewardFullTrace AbstractRewardDbWorld
 open AbstractRewardDbLocal AbstractRewardDbSlots AbstractRewardDbOp2Tail
 structure Op2Pre (L : RewardDbLayout) (c : AccountDb) (t : RewardDbTxn) (e r : Pubkey) (u z1 : SvmState) : Prop where
   hl : 8 ≤ t.metas.length

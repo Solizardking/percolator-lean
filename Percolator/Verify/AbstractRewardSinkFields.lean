@@ -10,7 +10,7 @@ open Percolator.Verify.AbstractRewardAccountDb Percolator.Verify.AbstractRewardA
 open Percolator.Verify.AbstractRewardAccountComplete
 open Percolator.Verify.AbstractRewardAccountNativePost
 open Percolator.Verify.AbstractRewardSettleAndTrace
-open Percolator.Verify.TypedRewardBurnPre
+open Percolator.Verify.AbstractRewardBurnPre
 open Percolator.Verify.AbstractRewardSinkPre
 abbrev sinkF0 (z : SvmState) (esc : AccountView) : CpiAccountInfo :=
   expectedCpiInfo z (sinkBuf z + 104) esc

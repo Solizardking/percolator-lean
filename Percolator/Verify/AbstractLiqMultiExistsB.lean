@@ -1,7 +1,7 @@
 import Percolator.Verify.AbstractLiqMultiExistsA
 namespace Percolator.Verify.AbstractLiqMultiExistsB
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.TxForward Percolator Percolator.Core.Kernels
-  Percolator.Core.Kernels.Specs AbstractWindDownAndLiveness TypedLiqForwardHelpers AbstractLiqMode1ExistsA
+  Percolator.Core.Kernels.Specs AbstractWindDownAndLiveness AbstractLiqForwardHelpers AbstractLiqMode1ExistsA
   AbstractLiqMode1ExistsB LeanSVM.Verify.HandlerAuto
 /-- Generalized `freshSetup_reads` reading all six stack-allocated `freshSetup` cells. -/
 theorem freshSetup_reads_gen (mkt pid trail count : Ptr) (t : SvmState) (room : StackRoom t 208) :

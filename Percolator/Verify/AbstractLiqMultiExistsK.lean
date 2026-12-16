@@ -2,7 +2,7 @@ import Percolator.Verify.AbstractLiqMultiExistsJ
 
 namespace Percolator.Verify.AbstractLiqMultiExistsK
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.TxForward Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-  AbstractWindDownAndLiveness TypedGeneralLiveness TypedLiqForwardHelpers AbstractLiqMode1ExistsA
+  AbstractWindDownAndLiveness TypedGeneralLiveness AbstractLiqForwardHelpers AbstractLiqMode1ExistsA
   AbstractLiqMode1ExistsB LeanSVM.Verify.TxBuilderAuto LeanSVM.Verify.ConstructiveChainAuto AbstractLiqMultiExistsB
   AbstractLiqMultiExistsI AbstractLiqMultiExistsJ
 open LeanSVM.Verify.FrameAuto (slotSize)

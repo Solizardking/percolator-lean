@@ -8,7 +8,7 @@ namespace Percolator.Verify.AbstractRewardAccountReadback
 
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator Percolator.RewardModule
-open Percolator.Verify.TypedRewardTraceInv Percolator.Verify.AbstractRewardAccountDb
+open Percolator.Verify.AbstractRewardTraceInv Percolator.Verify.AbstractRewardAccountDb
 
 /-- Views are chosen afresh for one serialization. They are not retained by the database layout. -/
 def _root_.Percolator.Verify.AbstractRewardAccountDb.RewardDbLayout.atViews
@@ -267,14 +267,14 @@ theorem RewardDbTxn.revert {tx : RewardDbTxn} {L : RewardDbLayout} {c : AccountD
 theorem RewardDbTxn.compiled_preserves_inv {tx : RewardDbTxn} {L L' : RewardDbLayout} {c : AccountDb}
     {view nextView : Pubkey → AccountView} {post : SvmState}
     (inv : RewardDbInv L c) (before : RewardDbReadback L c view (tx.serialize L c))
-    (compiled : Percolator.Verify.TypedRewardFullTrace.FullCompiledRewardStep
+    (compiled : Percolator.Verify.AbstractRewardFullTrace.FullCompiledRewardStep
       (L.atViews view) (tx.serialize L c) (L'.atViews nextView) post)
     (after : RewardDbReadback L' (commitTx c tx.metas tx.signers post) nextView post)
     (shape : RewardDbShape L') (binding : RewardDbBinding L' (commitTx c tx.metas tx.signers post)) :
     RewardDbInv L' (commitTx c tx.metas tx.signers post) := by
-  have trace := (Percolator.Verify.TypedRewardFullTrace.FullCompiledRewardTrace.refl _ _).step compiled
+  have trace := (Percolator.Verify.AbstractRewardFullTrace.FullCompiledRewardTrace.refl _ _).step compiled
   exact RewardDbInv.of_atViews
-    (Percolator.Verify.TypedRewardFullTrace.fullCompiledRewardTrace_preserves_inv (inv.atViews before) trace)
+    (Percolator.Verify.AbstractRewardFullTrace.fullCompiledRewardTrace_preserves_inv (inv.atViews before) trace)
     after shape binding
 
 end Percolator.Verify.AbstractRewardAccountReadback

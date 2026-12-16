@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedRewardFullTrace
+import Percolator.Verify.AbstractRewardFullTraceD
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -7,7 +7,7 @@ Persistent reward accounting and ownership over a public-key account database.
 namespace Percolator.Verify.AbstractRewardAccountDb
 
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs
-open Percolator Percolator.RewardModule Percolator.Verify.TypedRewardTraceInv
+open Percolator Percolator.RewardModule Percolator.Verify.AbstractRewardTraceInv
 
 /-- `Chain` is LeanSVM's persistent account database, including the clock and key consistency. -/
 abbrev AccountDb := Chain

@@ -13,7 +13,7 @@ open LeanSVM.Verify.TxBuilderAuto LeanSVM.Verify.WireAuto LeanSVM.Verify.TxCommi
 open LeanSVM.Verify.ConstructiveChainAuto
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.TypedGeneralLiveness Percolator.Verify.AbstractWindDownAndLiveness
-open Percolator.Verify.AbstractWindDownTrace Percolator.Verify.TypedLiqForwardHelpers
+open Percolator.Verify.AbstractWindDownTrace Percolator.Verify.AbstractLiqForwardHelpers
 open Percolator.Verify.TypedLiquidationExists Percolator.Verify.TypedLiqChainCommit
 
 /-- Bankrupt single-leg Op 12 (`mode = 0`) chain execution preserving market owner and

@@ -14,7 +14,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.AbstractWindDownTrace Percolator.Verify.AbstractWindDownAndLiveness
 open Percolator.Verify.TypedGeneralLiveness Percolator.Verify.TypedKernelInvPfl
-open AbstractLiqMultiExistsA AbstractLiqMultiExistsB AbstractLiqMultiExistsI Percolator.Verify.TypedLiqForwardHelpers
+open AbstractLiqMultiExistsA AbstractLiqMultiExistsB AbstractLiqMultiExistsI Percolator.Verify.AbstractLiqForwardHelpers
 open AbstractLiqMultiFinalA AbstractLiqMultiFinalE
 open AbstractLiqMultiCompleteA AbstractLiqMultiCompleteB Percolator.Verify.AbstractLiqLiveSelected
 open Percolator.Verify.AbstractLiqLiveFixture

@@ -3,7 +3,7 @@ import Percolator.Verify.AbstractRewardDbOp2Tail
 set_option autoImplicit false
 namespace Percolator.Verify.AbstractRewardDbOp4Close
 open LeanSVM Input Verify MathSpecs CPI DoStep TxForward SvmPeel Percolator RewardModule
-open TypedRewardTraceInv AbstractRewardDbWorld AbstractRewardDbSlots AbstractRewardDbCpiInv
+open AbstractRewardTraceInv AbstractRewardDbWorld AbstractRewardDbSlots AbstractRewardDbCpiInv
 def closeRoll (cfg ep : AccountView) (totBids newCB : UInt64) (k : SolanaM Unit) : SolanaM Unit := do
   if totBids > 0 && newCB == totBids then
     let curClaimedQ ← loadU64 ep.dataPtr EpochOff.claimedQuote

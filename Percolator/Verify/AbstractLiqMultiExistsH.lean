@@ -3,7 +3,7 @@ import Percolator.Verify.AbstractLiqMultiExistsG
 namespace Percolator.Verify.AbstractLiqMultiExistsH
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-  AbstractWindDownAndLiveness TypedGeneralLiveness TypedLiqForwardHelpers AbstractLiqMode1ExistsA
+  AbstractWindDownAndLiveness TypedGeneralLiveness AbstractLiqForwardHelpers AbstractLiqMode1ExistsA
   AbstractLiqMode1ExistsB LeanSVM.Input LeanSVM.Verify.WireAuto AbstractLiqMultiExistsA AbstractLiqMultiExistsB
   AbstractLiqMultiExistsD AbstractLiqMultiExistsF LeanSVM.Math
 theorem multiLeg_sibTrailFit_of_settled {d m p : Ptr} {mkt : AccountView} {pid slot trailStart trailCnt i j : UInt64}

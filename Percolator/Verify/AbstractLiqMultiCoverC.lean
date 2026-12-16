@@ -1,7 +1,7 @@
 import Percolator.Verify.AbstractLiqMultiCoverB
 namespace Percolator.Verify.AbstractLiqMultiCoverC
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-  AbstractWindDownAndLiveness TypedGeneralLiveness TypedLiqForwardHelpers AbstractLiqMode1HelpersA
+  AbstractWindDownAndLiveness TypedGeneralLiveness AbstractLiqForwardHelpers AbstractLiqMode1HelpersA
   AbstractLiqMode1HelpersB AbstractLiqMode1ExistsA AbstractLiqMode1ExistsB AbstractLiqMultiExistsA
   AbstractLiqMultiExistsB AbstractLiqMultiMode1A LeanSVM.Input LeanSVM.Verify.HandlerAuto AbstractLiqMultiCoverA
   AbstractLiqMultiCoverB

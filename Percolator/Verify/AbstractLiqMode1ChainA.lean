@@ -5,7 +5,7 @@ import Percolator.Verify.TypedLiqId
 namespace Percolator.Verify.AbstractLiqMode1ChainA
 open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs LeanSVM.Verify.TxForward Percolator
   Percolator.Core.Kernels Percolator.Core.Kernels.Specs Percolator.Verify.AbstractWindDownAndLiveness
-  Percolator.Verify.TypedGeneralLiveness Percolator.Verify.TypedLiqForwardHelpers
+  Percolator.Verify.TypedGeneralLiveness Percolator.Verify.AbstractLiqForwardHelpers
   Percolator.Verify.AbstractLiqMode1ExistsA Percolator.Verify.AbstractLiqMode1ExistsB
   Percolator.Verify.AbstractLiqMode1ExistsC Percolator.Verify.TypedLiqChainCommit LeanSVM.Verify.TxBuilderAuto
   LeanSVM.Verify.TxCommitFrame Percolator.Verify.TypedGovernanceSpecs LeanSVM.Verify.WireAuto

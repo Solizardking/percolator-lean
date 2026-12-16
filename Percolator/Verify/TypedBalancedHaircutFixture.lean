@@ -17,7 +17,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs LeanSVM.Input
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedGeneralLiveness
 open Percolator.Verify.AbstractWindDownAndLiveness Percolator.Verify.TypedLiqChainCommit
-open Percolator.Verify.TypedLiqForwardHelpers
+open Percolator.Verify.AbstractLiqForwardHelpers
 open Percolator.Verify.TypedWinnerPayoutBytes Percolator.Verify.TypedPfl1Bytes
 open Percolator.Verify.TypedBalancedHaircutClear
 open Percolator.Verify.TypedMarketCreateRules Percolator.Verify.TypedCoreExactRules

@@ -3,7 +3,7 @@ namespace Percolator.Verify.TypedLiqChainCommit
 open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.AbstractWindDownTrace Percolator.Verify.AbstractWindDownAndLiveness
-open Percolator.Verify.TypedGeneralLiveness Percolator.Verify.TypedLiqForwardHelpers
+open Percolator.Verify.TypedGeneralLiveness Percolator.Verify.AbstractLiqForwardHelpers
 /-- Canonical liquidation account table, with optional read-only sibling markets. -/
 def liqMetas (dexKey mktKey pflKey liqTokKey mintKey vaultKey tokProgKey : Pubkey)
     (trailing : List Pubkey) : List TxAccMeta :=

@@ -15,7 +15,7 @@ open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.AbstractReduceOnlyMultiFresh
 open Percolator.Verify.TypedGeneralLiveness (SyncFits)
-open Percolator.Verify.TypedLiqForwardHelpers (LiveMarketFacts SuppliedLiveLeg)
+open Percolator.Verify.AbstractLiqForwardHelpers (LiveMarketFacts SuppliedLiveLeg)
 open Percolator.Verify.AbstractLiqMode1ExistsB (Below)
 open Percolator.Verify.AbstractOp23LpGrowWitnessFixture
 open Percolator.Verify.AbstractOp23LpGrowWitnessCommon

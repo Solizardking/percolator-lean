@@ -9,7 +9,7 @@ open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.TypedGeneralLiveness AbstractLiqMultiCoverA AbstractLiqMultiCoverB
 open AbstractLiqMultiFinalA Percolator.Verify.AbstractWindDownAndLiveness
 open AbstractLiqMultiExistsA
-open Percolator.Verify.AbstractWindDownTrace Percolator.Verify.TypedLiqForwardHelpers
+open Percolator.Verify.AbstractWindDownTrace Percolator.Verify.AbstractLiqForwardHelpers
 
 /-- Saturating insurance NAV, exactly as in the runtime. -/
 def frontNav (M : Market) : UInt64 :=

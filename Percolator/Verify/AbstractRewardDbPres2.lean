@@ -4,7 +4,7 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractRewardDbPres2
 open LeanSVM Input Verify MathSpecs Percolator RewardModule AbstractRewardAccountDb
 open AbstractRewardAccountReadback AbstractRewardAccountTrace AbstractRewardAccountComplete
-open AbstractRewardAccountOpStart TypedRewardTraceInv AbstractRewardDbWorld AbstractRewardDbPres
+open AbstractRewardAccountOpStart AbstractRewardTraceInv AbstractRewardDbWorld AbstractRewardDbPres
 theorem nodup_drop_mid {α : Type} [DecidableEq α] {p q : List α} {r : α} (h : (p ++ r :: q).Nodup) : (p ++ q).Nodup :=
   h.sublist (List.Sublist.append (List.Sublist.refl p) (List.Sublist.cons r (List.Sublist.refl q)))
 theorem mem_split_ne_r {α : Type} {p q : List α} {r k : α} (h : (p ++ r :: q).Nodup) (hk : k ∈ p ++ q) :

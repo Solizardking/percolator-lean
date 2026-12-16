@@ -16,7 +16,7 @@ open Percolator.Verify.AbstractReduceOnlyCoreHelpers hiding settledLeg
 open Percolator.Verify.TypedAdlReduceMath
 open Percolator.Verify.TypedAdlReducePrims Percolator.Verify.AbstractWindDownAndLiveness
 open Percolator.Verify.AbstractWindDownTrace Percolator.Verify.TypedGeneralLiveness
-open Percolator.Verify.TypedLiqForwardHelpers
+open Percolator.Verify.AbstractLiqForwardHelpers
 open Percolator.Verify.AbstractLiqMode1ExistsB (Below)
 open Percolator.Verify.AbstractLiqMode1ExistsA (foreign_leg hdr_pfl)
 open Percolator.Verify.TypedTradeWire3

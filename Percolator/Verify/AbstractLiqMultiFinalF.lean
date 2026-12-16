@@ -2,7 +2,7 @@ import Percolator.Verify.AbstractLiqMultiFinalE
 namespace Percolator.Verify.AbstractLiqMultiFinalF
 open LeanSVM.Verify.WireAuto.CpiBufAuto LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs
   LeanSVM.Verify.MathAuto Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs TypedGeneralLiveness
-  AbstractLiqMultiExistsA AbstractLiqMultiExistsB AbstractLiqMultiCoverA AbstractLiqMultiCoverC TypedLiqForwardHelpers
+  AbstractLiqMultiExistsA AbstractLiqMultiExistsB AbstractLiqMultiCoverA AbstractLiqMultiCoverC AbstractLiqForwardHelpers
   AbstractWindDownAndLiveness AbstractLiqMode1ExistsA AbstractLiqMode1ExistsB AbstractLiqMultiMode1A
   AbstractLiqMultiFinalA AbstractLiqMultiFinalB AbstractLiqMultiFinalC AbstractLiqMultiFinalD AbstractLiqMultiFinalE
 private theorem side_ne {input : Ptr} {s : SvmState} (h : Mode1MtmWire input s) : h.L.side ≠ SIDE_FLAT := by

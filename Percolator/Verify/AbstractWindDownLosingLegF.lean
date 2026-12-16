@@ -6,7 +6,7 @@ open LeanSVM.Verify HandlerAuto ExecAuto SymExec TxBuilderAuto WireAuto WireAuto
 open TxCommitFrame TxForward FrameAuto ConstructiveChainAuto Percolator.TypedAccounts LeanSVM.Verify.DoStep
 open LeanSVM.Verify.MathSpecs AbstractWindDownAndLiveness AbstractWindDownTrace TypedOutageExit
 open AbstractWindDownComplete AbstractWindDownMulti TypedGeneralLiveness TypedMultiMarketOutageExit
-open TypedLiqForwardHelpers Percolator.Core.Kernels.Specs
+open AbstractLiqForwardHelpers Percolator.Core.Kernels.Specs
 /-- Wind-down `closeSingleLegSide` succeeds for any `rawB ≤ rawSide`, updating `oiSide`, `rawBasisSide`,
     and `adlSide` via `closeWdM`. -/
 theorem close_wd_run_clean {d m p lp : Ptr} (f : Frame d m p lp) {s0 s : SvmState}

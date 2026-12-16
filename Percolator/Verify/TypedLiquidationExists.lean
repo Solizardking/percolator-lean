@@ -1,10 +1,10 @@
-import Percolator.Verify.TypedLiqForwardHelpers
+import Percolator.Verify.AbstractLiqForwardHelpersD
 
 namespace Percolator.Verify.TypedLiquidationExists
 open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.AbstractWindDownTrace Percolator.Verify.AbstractWindDownAndLiveness
-open Percolator.Verify.TypedGeneralLiveness Percolator.Verify.TypedLiqForwardHelpers
+open Percolator.Verify.TypedGeneralLiveness Percolator.Verify.AbstractLiqForwardHelpers
 
 /-- The exact positive bad debt returned by the constructed settlement. -/
 def Mode0Debt {input : Ptr} {s : SvmState} (h : Mode0Conditions input s) : Prop :=

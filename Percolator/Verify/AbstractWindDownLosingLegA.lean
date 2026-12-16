@@ -22,7 +22,7 @@ open LeanSVM.Verify HandlerAuto ExecAuto SymExec TxBuilderAuto WireAuto WireAuto
 open TxCommitFrame TxForward FrameAuto ConstructiveChainAuto Percolator.TypedAccounts LeanSVM.Verify.DoStep
 open LeanSVM.Verify.MathSpecs AbstractWindDownAndLiveness AbstractWindDownTrace TypedOutageExit
 open AbstractWindDownComplete AbstractWindDownMulti TypedGeneralLiveness TypedMultiMarketOutageExit
-open TypedLiqForwardHelpers Percolator.Core.Kernels.Specs
+open AbstractLiqForwardHelpers Percolator.Core.Kernels.Specs
 /-! ### 1. Exact Pure Models for Losing-Leg Shortfall, Waterfall, and Wind-Down Side Close -/
 
 /-- Exact saturating gross loss `min(2^64 - 1, ceil(rawBasis * (entryK - kSide) / (POS_SCALE * K_SCALE)))`. -/

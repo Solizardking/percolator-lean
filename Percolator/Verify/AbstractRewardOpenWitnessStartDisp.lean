@@ -10,7 +10,7 @@ namespace Percolator.Verify.AbstractRewardOpenWitnessStartDisp
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.WireAuto LeanSVM.Verify.WireAuto.CpiBufAuto
 open LeanSVM.Verify.MathSpecs LeanSVM.Verify.TxForward
 open Percolator Percolator.Core Percolator.RewardModule
-open Percolator.Verify.TypedRewardFullTrace
+open Percolator.Verify.AbstractRewardFullTrace
 open Percolator.Verify.AbstractRewardOpenWitnessStartPre
 
 private theorem ok_u64 {s : SvmState} {p off v : UInt64} (h : s.readU64 (p + off) = v) :

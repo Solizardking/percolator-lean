@@ -4,7 +4,7 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractRewardDbPres4
 open LeanSVM Input Verify MathSpecs Percolator RewardModule AbstractRewardAccountDb
 open AbstractRewardAccountReadback AbstractRewardAccountTrace AbstractRewardAccountComplete
-open TypedRewardTraceInv AbstractRewardDbWorld AbstractRewardDbPres AbstractRewardDbPres2
+open AbstractRewardTraceInv AbstractRewardDbWorld AbstractRewardDbPres AbstractRewardDbPres2
 private theorem cut_rec_sub (L : RewardDbLayout) (e r : Pubkey) (b f : Rows) (p q : List Pubkey)
     (sp : Split L e r b f p q) : (cut L e b f p q).receipts.Sublist L.receipts := by
   unfold RewardDbLayout.receipts cut

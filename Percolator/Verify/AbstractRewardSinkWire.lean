@@ -7,7 +7,7 @@ open LeanSVM LeanSVM.Verify
 open LeanSVM.Verify.CpiInvokeAuto Percolator.RewardModule
 open Percolator.Verify.AbstractRewardAccountDb Percolator.Verify.AbstractRewardAccountReadback
 open Percolator.Verify.AbstractRewardAccountNativeStage
-open Percolator.Verify.AbstractRewardSettleAndTrace Percolator.Verify.TypedRewardBurnPre
+open Percolator.Verify.AbstractRewardSettleAndTrace Percolator.Verify.AbstractRewardBurnPre
 open Percolator.Verify.AbstractRewardSinkPre Percolator.Verify.AbstractRewardSinkSbuf
 theorem marshalSink {a e : Pubkey} {L : RewardDbLayout} {c : AccountDb} {t : RewardDbTxn}
     {v : Pubkey → AccountView} {au m p y : AccountView} {n : UInt64} {z : SvmState}

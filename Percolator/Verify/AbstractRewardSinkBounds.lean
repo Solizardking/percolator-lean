@@ -8,12 +8,12 @@ open LeanSVM LeanSVM.Verify
 open Percolator.RewardModule
 open Percolator.Verify.AbstractRewardAccountDb Percolator.Verify.AbstractRewardAccountReadback
 open Percolator.Verify.AbstractRewardAccountComplete
-open Percolator.Verify.TypedRewardTraceInv
+open Percolator.Verify.AbstractRewardTraceInv
 open Percolator.Verify.AbstractRewardAccountNativeSettle
 open Percolator.Verify.AbstractRewardAccountCpiInputs (sinkTokenMem)
 open Percolator.Verify.AbstractRewardClaimTail
 open Percolator.Verify.AbstractRewardSettleAndTrace
-open Percolator.Verify.TypedRewardBurnPre
+open Percolator.Verify.AbstractRewardBurnPre
 open Percolator.Verify.AbstractRewardSinkPre
 open Percolator.Verify.AbstractRewardSinkFields
 private theorem escBacked {a e : Pubkey} {L : RewardDbLayout} {c : AccountDb} {t : RewardDbTxn}

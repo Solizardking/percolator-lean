@@ -2,7 +2,7 @@ import Percolator.Verify.AbstractLiqMultiMode1B
 namespace Percolator.Verify.AbstractLiqMultiMode1C
 open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs Percolator Percolator.Core.Kernels
   Percolator.Core.Kernels.Specs AbstractWindDownTrace AbstractWindDownAndLiveness TypedGeneralLiveness
-  TypedLiqForwardHelpers AbstractLiqMode1HelpersA AbstractLiqMode1HelpersB AbstractLiqMode1ExistsA
+  AbstractLiqForwardHelpers AbstractLiqMode1HelpersA AbstractLiqMode1HelpersB AbstractLiqMode1ExistsA
   AbstractLiqMode1ExistsB AbstractLiqMode1StackFrame TypedChainComposition AbstractLiqMultiExistsA
   AbstractLiqMultiExistsG AbstractLiqMultiExistsJ AbstractLiqMultiMode1A AbstractLiqMultiMode1B
   LeanSVM.Verify.ConstructiveChainAuto AbstractLiqMode1ChainA

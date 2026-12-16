@@ -1,7 +1,7 @@
 import Percolator.Verify.AbstractLiqMultiMode1A
 namespace Percolator.Verify.AbstractLiqMultiMode1B
 open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs Percolator Percolator.Core.Kernels
-  Percolator.Core.Kernels.Specs AbstractWindDownAndLiveness TypedGeneralLiveness TypedLiqForwardHelpers
+  Percolator.Core.Kernels.Specs AbstractWindDownAndLiveness TypedGeneralLiveness AbstractLiqForwardHelpers
   AbstractLiqMode1ExistsA AbstractLiqMode1ExistsB AbstractLiqMultiExistsB AbstractLiqMultiExistsC
   AbstractLiqMultiExistsG AbstractLiqMultiExistsH LeanSVM.Input LeanSVM.Verify.HandlerAuto AbstractLiqMultiMode1A
 theorem multiLeg_mode1_wire_prefix {input : Ptr} {s : SvmState} (h : MultiLegMode1Conditions input s)

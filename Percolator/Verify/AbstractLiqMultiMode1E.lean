@@ -1,7 +1,7 @@
 import Percolator.Verify.AbstractLiqMultiMode1D
 namespace Percolator.Verify.AbstractLiqMultiMode1E
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.TxForward Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-  AbstractWindDownAndLiveness TypedGeneralLiveness TypedLiqForwardHelpers AbstractLiqMultiExistsA
+  AbstractWindDownAndLiveness TypedGeneralLiveness AbstractLiqForwardHelpers AbstractLiqMultiExistsA
   AbstractLiqMultiExistsB AbstractLiqMultiExistsJ AbstractLiqMultiExistsK LeanSVM.Verify.ChainLiveness LeanSVM.Input
   LeanSVM.Verify.WireAuto LeanSVM.Verify.TxBuilderAuto LeanSVM.Verify.ConstructiveChainAuto AbstractLiqMode1ChainA
   AbstractLiqMultiMode1C AbstractLiqMultiMode1D

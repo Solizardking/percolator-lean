@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedRewardBurnStage
+import Percolator.Verify.AbstractRewardBurnStage
 import Percolator.Verify.AbstractRewardDbLocal
 import Percolator.Verify.AbstractRewardDbOp1
 import Percolator.Verify.AbstractRewardDbOp2
@@ -24,9 +24,9 @@ open Percolator.Verify.AbstractRewardAccountCpiInputs Percolator.Verify.Abstract
 open Percolator.Verify.AbstractRewardAccountNativePost Percolator.Verify.AbstractRewardAccountNativeSettle
 open Percolator.Verify.AbstractRewardAccountVerifiedTrace Percolator.Verify.AbstractRewardAccountLiveness
 open Percolator.Verify.TypedRewardCompiledTrace Percolator.Verify.AbstractRewardClaimTail
-open Percolator.Verify.TypedRewardTraceInv Percolator.Verify.AbstractRewardClaimExists
-open Percolator.Verify.AbstractRewardSettleAndTrace Percolator.Verify.TypedRewardBurnPre
-open Percolator.Verify.TypedRewardBurnStage Percolator.Verify.AbstractRewardDbLocal
+open Percolator.Verify.AbstractRewardTraceInv Percolator.Verify.AbstractRewardClaimExists
+open Percolator.Verify.AbstractRewardSettleAndTrace Percolator.Verify.AbstractRewardBurnPre
+open Percolator.Verify.AbstractRewardBurnStage Percolator.Verify.AbstractRewardDbLocal
 open Percolator.Verify.AbstractRewardDbOp1 Percolator.Verify.AbstractRewardDbOp2
 open Percolator.Verify.AbstractRewardDbOp3 Percolator.Verify.AbstractRewardDbOp4
 open Percolator.Verify.AbstractRewardSinkPre Percolator.Verify.AbstractResolveRewardSinkStage

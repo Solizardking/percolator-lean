@@ -6,7 +6,7 @@ open LeanSVM.Verify HandlerAuto ExecAuto SymExec TxBuilderAuto WireAuto WireAuto
 open TxCommitFrame TxForward FrameAuto ConstructiveChainAuto Percolator.TypedAccounts LeanSVM.Verify.DoStep
 open LeanSVM.Verify.MathSpecs AbstractWindDownAndLiveness AbstractWindDownTrace TypedOutageExit
 open AbstractWindDownComplete AbstractWindDownMulti TypedGeneralLiveness TypedMultiMarketOutageExit
-open TypedLiqForwardHelpers Percolator.Core.Kernels.Specs
+open AbstractLiqForwardHelpers Percolator.Core.Kernels.Specs
 /-- Constructive `RefreshLeg` (`optFlag = 0`) in `STATUS_WINDDOWN` for a small-loss open leg whose loss
     is fully absorbed by `posPnl + capital + lockedMm` (`shortfallOf = 0`). -/
 theorem op10_refreshLeg_winddown_zero_shortfall_constructive (c : Chain) (pid dexKey mktKey pflKey : Pubkey)

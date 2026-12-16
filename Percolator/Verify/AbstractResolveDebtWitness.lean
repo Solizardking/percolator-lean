@@ -13,7 +13,7 @@ open AbstractResolveDebtTrace TypedGeneralLiveness AbstractResolveDebtWitFix Abs
 open AbstractResolveDebtRally AbstractResolveDebtFronted AbstractResolveDebtWitnessEndC AbstractWindDownTrace
 open AbstractWindDownAndLiveness AbstractLiqMultiFinalA AbstractLiqMultiExistsA AbstractLiqMultiExistsB
   AbstractLiqMultiExistsD AbstractLiqMultiExistsF AbstractLiqMultiCompleteA
-open TypedLiqChainCommit TypedLiqForwardHelpers TypedInsuranceSpecs TypedQueueNiMath
+open TypedLiqChainCommit AbstractLiqForwardHelpers TypedInsuranceSpecs TypedQueueNiMath
 
 /-- Chain-level Mode 0 bankruptcy liquidation with positive capital/locked-MM repayment. -/
 theorem op12_liquidate_mode0_repay_constructive (c : Chain) (pid dexKey mktKey pflKey liqTokKey mintKey vaultKey

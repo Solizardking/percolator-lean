@@ -5,7 +5,7 @@ namespace Percolator.Verify.AbstractRewardDbWorld
 open LeanSVM Input Verify MathSpecs Percolator RewardModule AbstractRewardAccountDb AbstractRewardAccountReadback
 open AbstractRewardAccountTrace AbstractRewardAccountComplete AbstractRewardAccountOpStart AbstractRewardAccountOpBid
 open AbstractRewardAccountOpSettle AbstractRewardAccountOpClaim AbstractRewardAccountVerifiedTrace
-open AbstractRewardAccountLiveness TypedRewardTraceInv TypedRewardCompiledTrace TypedRewardFullTrace
+open AbstractRewardAccountLiveness AbstractRewardTraceInv TypedRewardCompiledTrace AbstractRewardFullTrace
 abbrev V (t : RewardDbTxn) (c : AccountDb) (j : Nat) : AccountView :=
   accPtr ACC_MEM_LO (txAccSpecs c t.metas t.signers) j
 abbrev AtKey (t : RewardDbTxn) (j : Nat) (k : Pubkey) : Prop := (t.metas[j]?).map TxAccMeta.key = some k

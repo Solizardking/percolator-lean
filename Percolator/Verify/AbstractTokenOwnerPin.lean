@@ -1,11 +1,11 @@
 import Percolator.Verify.AbstractTokenOwnerPinCore
 import Percolator.Verify.AbstractTokenOwnerPinReward
-import Percolator.Verify.TypedRewardFullTrace
+import Percolator.Verify.AbstractRewardFullTraceD
 import LeanSVM.Verify.Hygiene
 
 /-!
 Issue #126 (Leaf — SubmitBid & unified Token Owner Pin exports): proves `reward_submitBid_ownerPin`
-through the clock and receipt writes using `TypedRewardFullTrace.bidTransferBody` and
+through the clock and receipt writes using `AbstractRewardFullTrace.bidTransferBody` and
 `AbstractTokenOwnerPinCore.percolatorVault_insurance_reward_transfer_ownerPin`, and imports all
 Core, CPI-invocation, and RewardModule owner-pin guarantees from `AbstractTokenOwnerPinCore` and
 `AbstractTokenOwnerPinReward`.
@@ -15,7 +15,7 @@ namespace Percolator.Verify.AbstractTokenOwnerPin
 
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.SvmPeel LeanSVM.Verify.DoStep
 open LeanSVM.CPI LeanSVM.Verify.MathSpecs LeanSVM.Verify.CpiInvokeAuto
-open Percolator.Core Percolator.Verify.TypedRewardFullTrace
+open Percolator.Core Percolator.Verify.AbstractRewardFullTrace
 open Percolator.Verify.AbstractTokenOwnerPinCore Percolator.Verify.AbstractTokenOwnerPinReward
 
 private theorem hdrPres {s t : SvmState} {a : AccountView} (w : WireAuto.CpiBufAuto.inAccMem a 88)

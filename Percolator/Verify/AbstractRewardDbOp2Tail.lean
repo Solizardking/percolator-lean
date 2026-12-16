@@ -3,7 +3,7 @@ import Percolator.Verify.AbstractRewardDbCpiInv
 set_option autoImplicit false
 namespace Percolator.Verify.AbstractRewardDbOp2Tail
 open LeanSVM Input Verify MathSpecs CPI DoStep TxForward SvmPeel SlotFrameAuto Percolator RewardModule
-open TypedRewardTraceInv TypedRewardCompiledTrace TypedRewardFullTrace AbstractRewardDbWorld
+open AbstractRewardTraceInv TypedRewardCompiledTrace AbstractRewardFullTrace AbstractRewardDbWorld
 open AbstractRewardDbSlots AbstractRewardDbCpiInv
 private theorem mems4 {a b c d : AccountView} (ha : ACC_MEM_LO.toNat ≤ a.toNat) (ha2 : a.toNat + 88 < 2 ^ 64)
     (hb : ACC_MEM_LO.toNat ≤ b.toNat) (hb2 : b.toNat + 88 < 2 ^ 64) (hc : ACC_MEM_LO.toNat ≤ c.toNat)
