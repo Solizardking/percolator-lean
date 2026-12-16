@@ -214,7 +214,7 @@ theorem adlActive_oracle_idk {d m p : Ptr} (pf : PFrame d m p)
   have pfS := pf
   have c := clOracle pf.vm
   apply IdK.mono
-  · unfold adlActive closeSingleLegSide
+  · unfold adlActive closeSingleLegSide legCloseCap
     unfold Market.get_oiLong Market.get_oiShort Market.get_rawBasisLong
       Market.get_rawBasisShort Market.set_oiLong Market.set_oiShort
       Market.set_rawBasisLong Market.set_rawBasisShort Market.set_status
@@ -229,7 +229,7 @@ theorem mode0Phase_oracle_idk {d m p : Ptr} (pf : PFrame d m p)
   have pfS := pf
   have c := clOracle pf.vm
   apply IdK.mono
-  · unfold mode0Phase closeSingleLegSide
+  · unfold mode0Phase closeSingleLegSide legCloseCap
     unfold Market.get_status deriveAdlU64
     repeat (first
       | with_reducible exact adlActive_oracle_idk pf _ _
