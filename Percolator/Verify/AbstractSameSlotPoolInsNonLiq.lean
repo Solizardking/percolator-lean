@@ -10,7 +10,7 @@ namespace Percolator.Verify.AbstractSameSlotPoolInsNonLiq
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.InsuranceModule
 open Percolator.Verify.TypedShareLedgerTrace TypedShareLedgerOps TypedShareLedgerIns
-open Percolator.Verify.TypedSameSlotPoolTypes TypedSameSlotPoolTrace TypedSameSlotPoolInsInit
+open Percolator.Verify.TypedSameSlotPoolTypes TypedSameSlotPoolTrace AbstractSameSlotPoolInsInit
 open Percolator.Verify.AbstractSameSlotPoolInsRequest
 
 private theorem handler_readPubkey (s : SvmState) (h : VerifyCpiHandler) (p : Ptr) :

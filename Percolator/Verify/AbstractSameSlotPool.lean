@@ -1,6 +1,6 @@
 import Percolator.Verify.AbstractSameSlotPoolInsWithdraw
 import Percolator.Verify.AbstractSameSlotPoolVaultWithdraw
-import Percolator.Verify.TypedSameSlotPoolZeroDelay
+import Percolator.Verify.AbstractSameSlotPoolZeroDelay
 
 /-!
 Top-level compiled same-slot atomic extraction theorems (Issue #138):

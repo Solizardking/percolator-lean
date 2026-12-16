@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedSameSlotPoolInsInit
+import Percolator.Verify.AbstractSameSlotPoolInsInit
 
 /-!
 Same-slot preservation of pool timing, pool kind, and non-increasing `rights`
