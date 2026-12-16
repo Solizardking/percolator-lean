@@ -52,7 +52,7 @@ theorem absRel_pfl_step {progId : Pubkey} {c c' : AccountDb} {w : AbstractWorld}
 
 /-! ## 2. Isolated Pre-Check Helpers for Op 1 & Op 2 -/
 
-private theorem createMarket_mkt_owner {progId : Pubkey} {c : AccountDb} {metas : List TxAccMeta}
+theorem createMarket_mkt_owner {progId : Pubkey} {c : AccountDb} {metas : List TxAccMeta}
     {signers : List Pubkey} {ix : ByteArray} {post : SvmState}
     (hB : AgaveTxBounds c metas signers ix)
     (hRun : handleCreateMarket ACC_MEM_LO (serializeTx c metas signers ix progId) = .ok () post)

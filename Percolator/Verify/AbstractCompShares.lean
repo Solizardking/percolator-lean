@@ -183,5 +183,15 @@ theorem refines_pair {progId : Pubkey} {track : List Pubkey} {C : AccountDb → 
   obtain ⟨w', hR', hStep⟩ := hA c c' x.core hR.1 hC
   exact ⟨⟨w', sharesOf track c'⟩, ⟨hR', rfl⟩, hStep, hR.2 ▸ hS c c' hC⟩
 
+/-- `refines_pair` with a share-side effect that may use the pre-state abstraction relation. -/
+theorem refines_pair_rel {progId : Pubkey} {track : List Pubkey} {C : AccountDb → AccountDb → Prop}
+    {A : AbstractWorld → AbstractWorld → Prop} {S : Shares → Shares → Prop}
+    (hA : RefinesStep (AbsRel progId) C A)
+    (hS : ∀ c c' w, AbsRel progId c w → C c c' → S (sharesOf track c) (sharesOf track c')) :
+    RefinesStep (AbsRelS progId track) C (PairStep A S) := by
+  intro c c' x hR hC
+  obtain ⟨w', hR', hStep⟩ := hA c c' x.core hR.1 hC
+  exact ⟨⟨w', sharesOf track c'⟩, ⟨hR', rfl⟩, hStep, hR.2 ▸ hS c c' x.core hR.1 hC⟩
+
 #eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractCompShares."
 end Percolator.Verify.AbstractCompShares

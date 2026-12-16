@@ -586,6 +586,13 @@ import Percolator.Verify.AbstractInsLinkedCpiPool
 import Percolator.Verify.AbstractInsLinkedDeposit
 import Percolator.Verify.AbstractInsLinkedWithdraw
 import Percolator.Verify.AbstractComp6CpiTrace
+import Percolator.Verify.AbstractComp6CpiWitness
+import Percolator.Verify.AbstractCoreShareFrame
+import Percolator.Verify.AbstractCoreShareFrameVault
+import Percolator.Verify.AbstractCoreShareFrameSimple
+import Percolator.Verify.AbstractCoreShareFrameMaint
+import Percolator.Verify.AbstractCoreShareFrameTrade
+import Percolator.Verify.AbstractCoreShareFrameAll
 import Percolator.Verify.AbstractBufferShortfall
 import Percolator.Verify.AbstractBufferShortfallCoexist
 import Percolator.Verify.AbstractCompanionOco

@@ -94,7 +94,11 @@ theorem liq_commit_effect {progId : Pubkey} {c : AccountDb} {w : AbstractWorld}
         AcctUntouched c (commitTx c metas signers post) k ∨
         (∃ vA', (commitTx c metas signers post).accts k = some vA' ∧ vA'.isInitSplTokenV1 ∧
           vA'.splMint = vA.splMint ∧ vA'.splOwner = vA.splOwner ∧
-          vA'.splDelegateOpt = vA.splDelegateOpt ∧ vA.splAmount.toNat ≤ vA'.splAmount.toNat)) := by
+          vA'.splDelegateOpt = vA.splDelegateOpt ∧ vA.splAmount.toNat ≤ vA'.splAmount.toNat)) ∧
+      (∀ k, AcctUntouched c (commitTx c metas signers post) k ∨
+        ((∀ a, c.accts k = some a → a.owner = progId ∨ a.data.size = 165) ∧
+          (∀ a, (commitTx c metas signers post).accts k = some a →
+            a.owner = progId ∨ a.owner = splTokenProgId))) := by
   have hSp0 := TypedCommitAndSplBridge.serializeTxWithCpi_stackRoom c metas signers ix progId hCpi
     (k := 2048) (by omega)
   obtain ⟨dex, mkt, victim, liqTok, mint, vault, tokProg, slice, pid, mode, side, n, reqQty, rawB, slotIdx,
@@ -442,9 +446,46 @@ theorem liq_commit_effect {progId : Pubkey} {c : AccountDb} {w : AbstractWorld}
             rcases hDsM with rfl | rfl
             · exact hv5 eq.symm
             · exact hk3 ⟨hPos, eq.symm.trans (metaKeyOrZero_eq_bundle_key b 3).symm⟩
+    have hKind : ∀ k, AcctUntouched c postDb k ∨
+        ((∀ a, c.accts k = some a → a.owner = progId ∨ a.data.size = 165) ∧
+          (∀ a, postDb.accts k = some a → a.owner = progId ∨ a.owner = splTokenProgId)) := by
+      intro k
+      by_cases hNot : ∃ j, ∃ hj : j < metas.length, j ∈ [0, 1, 2] ++ ex ++ dsS ∧ (metas[j]'hj).key = k
+      · obtain ⟨j, hj, hm, rfl⟩ := hNot
+        refine Or.inr ?_
+        rcases List.mem_append.mp hm with hLeft | hDsM
+        · rcases List.mem_append.mp hLeft with h012M | hExM
+          · simp only [List.mem_cons, List.not_mem_nil, or_false] at h012M
+            rcases h012M with rfl | rfl | rfl
+            · exact ⟨fun a ha => Or.inl (Option.some.inj (ha.symm.trans accounts.hD) ▸ accounts.ownD),
+                fun a ha => Or.inl (Option.some.inj (ha.symm.trans r0.lookup) ▸ hIsD'.1)⟩
+            · exact ⟨fun a ha => Or.inl (Option.some.inj (ha.symm.trans accounts.hM) ▸ accounts.ownM),
+                fun a ha => Or.inl (Option.some.inj (ha.symm.trans r1.lookup) ▸ hIsM'.1)⟩
+            · exact ⟨fun a ha => Or.inl (Option.some.inj (ha.symm.trans accounts.hP) ▸ accounts.ownP),
+                fun a ha => Or.inl (Option.some.inj (ha.symm.trans r2.lookup) ▸ hIsP'.1)⟩
+          · obtain rfl := hEx7 j hExM
+            cases kLiqPfl with
+            | none => exact nomatch (hPflPost.1 ▸ hExM)
+            | some kQ =>
+              obtain ⟨b8, aQ, aQ', _, rfl, _, _, _, eQ, tQ, _, hQLk, hIsQ', _⟩ := hPflPost
+              exact ⟨fun a ha => Or.inl (Option.some.inj (ha.symm.trans eQ) ▸ tQ.1),
+                fun a ha => Or.inl (Option.some.inj (ha.symm.trans hQLk) ▸ hIsQ'.1)⟩
+        · rcases FI.splEff with ⟨_, hDsE, _⟩ | ⟨_, hDsE, _, _, _, _, _, _, _, _, hSplPost⟩
+          · simp [hDsE] at hDsM
+          · obtain ⟨h5Pre, h5Sz, h3Pre, h3Sz, ⟨a5', h5Lk', h5Is', _⟩, ⟨a3', h3Lk', h3Is', _⟩⟩ :=
+              hSplPost hTailMem fun j hj =>
+                (List.mem_append.mp hj).elim (fun h => Or.inl (mem_012_lt3 h)) (fun h => Or.inr (hEx7 j h))
+            rw [hDsE] at hDsM
+            simp only [List.mem_cons, List.not_mem_nil, or_false] at hDsM
+            rcases hDsM with rfl | rfl
+            · exact ⟨fun a ha => Or.inr (Option.some.inj (ha.symm.trans h5Pre) ▸ h5Sz),
+                fun a ha => Or.inr (Option.some.inj (ha.symm.trans h5Lk') ▸ h5Is'.1)⟩
+            · exact ⟨fun a ha => Or.inr (Option.some.inj (ha.symm.trans h3Pre) ▸ h3Sz),
+                fun a ha => Or.inr (Option.some.inj (ha.symm.trans h3Lk') ▸ h3Is'.1)⟩
+      · exact Or.inl (hCleanOf k hNot)
     exact ⟨⟨⟨slotIdx.toNat, hi⟩, shortfall, fun h => hTk (hModeEq.trans (of_decide_eq_true h)),
       hLegMid, hEx, hEff⟩, (metaKeyOrZero_eq_bundle_key b 1).symm,
-      (metaKeyOrZero_eq_bundle_key b 2).symm, (metaKeyOrZero_eq_bundle_key b 0).symm, hSplClean⟩
+      (metaKeyOrZero_eq_bundle_key b 2).symm, (metaKeyOrZero_eq_bundle_key b 0).symm, hSplClean, hKind⟩
 end Percolator.Verify.AbstractCoreLiqBridge
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do

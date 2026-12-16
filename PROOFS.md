@@ -390,9 +390,9 @@ Freezing changes the vault's state from initialized to frozen and blocks SPL tra
   [`comp345_step_not_identity`](Percolator/Verify/AbstractComp6NonIdentity.lean#L50), compiled readback
   [`AbstractCompQueueShares.ins_request_pending_exact`](Percolator/Verify/AbstractCompQueueShares.lean#L75)), and
   `LpExitSafeInv` adds share safety (`pending ≤ shares` on every tracked receipt) to `TierAInv`
-  ([`AbstractCompLpDemo.lpExitSafe_strictly_stronger`](Percolator/Verify/AbstractCompLpDemo.lean#L50),
-  [`AbstractComp6Demo.compiled_6prog_rg_trace`](Percolator/Verify/AbstractComp6Demo.lean#L215)). The exit floor
-  [`AbstractComp6Shares.exit_floor`](Percolator/Verify/AbstractComp6Shares.lean#L103) is a Layer-2 bound on
+  ([`AbstractCompLpDemo.lpExitSafe_strictly_stronger`](Percolator/Verify/AbstractCompLpDemo.lean#L52),
+  [`AbstractComp6Demo.compiled_6prog_rg_trace`](Percolator/Verify/AbstractComp6Demo.lean#L224)). The exit floor
+  [`AbstractComp6Shares.exit_floor`](Percolator/Verify/AbstractComp6Shares.lean#L96) is a Layer-2 bound on
   `min live ⌊burn·exitCap/pending⌋`, holds only while the live pro-rata payout is at least the cap, and is not
   tied to a compiled withdrawal. The CPI-backed `InsuranceModule` handlers are compiled steps of a Tier-A
   trace: Op 1 (`handleDepositK`) and Op 2 (`handleWithdrawK`), for both pool kinds, run under the linked Core
@@ -409,9 +409,14 @@ Freezing changes the vault's state from initialized to frozen and blocks SPL tra
   burn are not projected, so `ShareSafe` is not carried across them and that trace is over the Core world only.
   **Not proved:** `PercolatorVault` Ops 2/3/4 and `OracleAdapter` Op 1 are not steps of any trace theorem (no
   chain-level replay of Core Ops 6/7/12 or of the 2-account `UpdateOracle` CPI exists). Top-level Core Ops
-  8/9/24/25 are Core steps only. Each Core step in the share-tracking relations `Compiled6ProgStep` and
-  `CompiledFullStep` carries a concrete share-frame premise (`sharesOf` unchanged), which is assumed per step and
-  not derived from the Core handlers, and their adapter and matcher steps require untracked program ids.
+  8/9/24/25 are Core steps only. The CPI-backed deposit step is inhabited on the funded fixture chain
+  ([`AbstractComp6CpiWitness.insCpi_deposit_inhabited`](Percolator/Verify/AbstractComp6CpiWitness.lean#L29)). The
+  share-tracking relations `Compiled6ProgStep` and `CompiledFullStep` carry no share-frame premise: every one of
+  the 21 compiled Core opcodes preserves `sharesOf` by ownership isolation
+  ([`AbstractCoreShareFrameAll.compiledCore21_sharesFrame`](Percolator/Verify/AbstractCoreShareFrameAll.lean#L29)).
+  Its premises are static: Core and the two token programs are not tracked, and no tracked program succeeds as
+  a matcher callee of Core (`MatcherPreservesModule`, a premise on the CPI handler). The 6-program trace takes
+  them once, with the adapter and matcher program ids untracked, as `Deploy6`.
 - **`HandlerKRate` / `HandlerInsDeposit`** are never discharged (no theorem outside `TypedChainComposition` mentions them).
 - **Honest-keeper end-to-end** ("an honest keeper means zero bad debt and zero LP loss") is supported by the Tier-C pieces (§6.1 firewall, kernel specs) and by tests `boring_50`, `boring_51`, but there is no single chain theorem.
 - **Per-account idle-balance monotonicity** and the exact "six events without your signature" list are not whole-trace theorems; Tier A gives conservation and outflow authorization, Tier D gives per-handler signer checks.

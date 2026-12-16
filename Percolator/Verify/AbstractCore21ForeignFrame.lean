@@ -215,7 +215,7 @@ theorem liquidate_foreignVaultFrame {progId dexKey : Pubkey} {c : AccountDb} {w 
     (hDisj : ForeignVaultDistinct progId dexKey c (metaKeyOrZero metas 0)) :
     ConcreteForeignVaultFrame progId dexKey c (commitTx c metas signers post) := by
   obtain ⟨kD, _, _, vaultKey, _, d, _, _, _, _, _, _, _, _, hD, _, _, _, _, hDV, _, _, _, _, _, _, _, _,
-    rfl, hSplClean⟩ := liq_commit_effect hR (lift_single_vault_spl hR hV0) hB hPol hRun
+    rfl, hSplClean, _⟩ := liq_commit_effect hR (lift_single_vault_spl hR hV0) hB hPol hRun
   intro dA hCA hIsA _
   obtain ⟨vA, hvLk, hvSpl⟩ := hVSpl dA hCA hIsA
   have hDF := hDisj.2 dA hCA hIsA

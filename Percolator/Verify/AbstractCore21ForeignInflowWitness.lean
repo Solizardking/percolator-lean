@@ -3,8 +3,7 @@
   Constructive multi-DEX witness (`percolator-lean#190`): foreign DEX B executes a compiled
   Op 7 `WithdrawCollateral` paying `+1` atom directly into protected DEX A's vault PDA
   (`destTok = inflowVaultA`, balance `0 → 1`). Proves this inflow satisfies generalized
-  `ConcreteForeignVaultFrame`, inhabits `CompiledCore21Step` AND (given the concrete companion share
-  frame of Issue #176) `Compiled6ProgStep.core`,
+  `ConcreteForeignVaultFrame`, inhabits `CompiledCore21Step` AND `Compiled6ProgStep.core`,
   and preserves DEX A's `TierAInv` across both single-step and 6-program trace lifts!
 -/
 import Percolator.Verify.AbstractCore21ForeignInflowData
@@ -24,8 +23,7 @@ open Percolator.Verify.AbstractComp6Demo Percolator.Verify.AbstractCore21Foreign
     Foreign DEX B executes a real compiled `Core.dispatch` / `handleWithdrawCollateral` paying
     `+1` atom directly to `destTok = inflowVaultA` (DEX A's vault PDA, balance `0 → 1`).
     Proves this inflow satisfies generalized `ConcreteForeignVaultFrame`, inhabits both
-    `CompiledCore21Step` and (given the concrete companion share frame of Issue #176)
-    `Compiled6ProgStep.core`, and preserves `TierAInv` for DEX A! -/
+    `CompiledCore21Step` and `Compiled6ProgStep.core`, and preserves `TierAInv` for DEX A! -/
 theorem foreign_op7_inflow_to_dexA_vault_valid :
     ∃ t,
       let c' := commitTx inflowDb inflowMetas [inflowOwnB] t
@@ -33,8 +31,6 @@ theorem foreign_op7_inflow_to_dexA_vault_valid :
       ConcreteForeignVaultFrame inflowPid inflowDexA inflowDb c' ∧
       CompiledCore21Step inflowPid inflowDexA defaultCpiHandler inflowDb c' ∧
       (∀ insP bufP vaultP adpP matP,
-        AbstractCompShares.sharesOf (track6 insP bufP vaultP) c' =
-          AbstractCompShares.sharesOf (track6 insP bufP vaultP) inflowDb →
         Compiled6ProgStep inflowPid insP bufP vaultP adpP matP inflowDexA defaultCpiHandler inflowDb c') ∧
       ∃ vA' w', c'.accts inflowVaultA = some vA' ∧ vA'.splAmount = 1 ∧
         AbsRel inflowPid c' w' ∧ TierAInv inflowDexA inflowMint inflowVaultA w' ∧
@@ -126,7 +122,7 @@ theorem foreign_op7_inflow_to_dexA_vault_valid :
   have hBal1 : vBal' = 1 := by
     rw [← hvAmt'', hvEq, hAmt1]
     decide
-  exact ⟨t, hDisp, hCF, hStep, fun _ _ _ _ _ hSh => .core hStep hSh, vA', w', hvA', hAmt1, hR', hI',
+  exact ⟨t, hDisp, hCF, hStep, fun _ _ _ _ _ => .core hStep, vA', w', hvA', hAmt1, hR', hI',
     hBal1 ▸ hVPA' ▸ hVA'⟩
 
 #print axioms foreign_op7_inflow_to_dexA_vault_valid

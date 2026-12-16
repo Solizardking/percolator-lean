@@ -51,7 +51,8 @@ theorem matcher_commit_effect {progId : Pubkey} {c : AccountDb} {w : AbstractWor
       (∀ kv ∈ mktUpds, ∃ m, w.markets kv.1 = some m ∧ MktPres m kv.2 ∧
         kv.2.buffer = m.buffer ∧ kv.2.cumBadDebtPaid = m.cumBadDebtPaid) ∧
       (∀ k, k ≠ dexKey → k ≠ takerKey → k ≠ lpKey → k ≠ ctxKey →
-        (∀ kv ∈ mktUpds, kv.1 ≠ k) → AcctUntouched c (commitTx c metas signers post) k) := by
+        (∀ kv ∈ mktUpds, kv.1 ≠ k) → AcctUntouched c (commitTx c metas signers post) k) ∧
+      ∃ mc, c.accts ctxKey = some mc ∧ mc.owner ≠ progId := by
   let b := fullBundle hB progId
   obtain ⟨r, p⟩ := op23_run_spec hB hPol hRun
   have hMLen := r.hMLen
@@ -182,7 +183,8 @@ theorem matcher_commit_effect {progId : Pubkey} {c : AccountDb} {w : AbstractWor
     hNdM, fun kv hkv => (hMktOk kv hkv).2,
     fun k h0 h1 h3 h5 hM => acct_untouched_of_frame hAg fun h =>
       h.elim h0 fun h' => h'.elim h1 fun h'' => h''.elim h3 fun h''' =>
-        h'''.elim h5 fun ⟨kv, hm, eq⟩ => hM kv hm eq⟩
+        h'''.elim h5 fun ⟨kv, hm, eq⟩ => hM kv hm eq,
+    r.mcAcct, r.hMcSome, fun h => r.hProg4Ne (r.hMcOwnEq.symm.trans h)⟩
 
 end Percolator.Verify.AbstractCoreOp23
 

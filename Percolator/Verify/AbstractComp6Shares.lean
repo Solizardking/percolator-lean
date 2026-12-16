@@ -50,13 +50,6 @@ theorem compiled_matcher_refinesS (coreProgId matcherProgId : Pubkey) (hCpi : Ve
   refines_pair (compiled_matcher_refines coreProgId matcherProgId hCpi) fun _ _ h =>
     sharesOf_of_oneWrite (compiled_matcher_oneWrite h).1 hN
 
-/-- A Core-side forward simulation with a concrete share frame lifts to `CompWorld` with `ShareId`. -/
-theorem refines_shareFrame {progId : Pubkey} {track : List Pubkey} {C : AccountDb → AccountDb → Prop}
-    {A : AbstractWorld → AbstractWorld → Prop} (hA : RefinesStep (AbsRel progId) C A) :
-    RefinesStep (AbsRelS progId track) (fun c c' => C c c' ∧ sharesOf track c' = sharesOf track c)
-      (PairStep A ShareId) :=
-  refines_pair (fun c c' w hR h => hA c c' w hR h.1) fun _ _ h => h.2
-
 /-! ## 2. Share Safety: Every Receipt Queues at Most the Shares It Holds -/
 
 /-- Share-ledger safety of the companion projection. -/

@@ -78,7 +78,7 @@ private theorem o13_rest_badDebt {d m p : Ptr} (pf : PFrame d m p) {i : UInt64} 
     · rw [hT.2, readC]
       rfl
 
-private theorem clearDeadLeg_core_poly {progId : Pubkey} {c : AccountDb}
+theorem clearDeadLeg_core_poly {progId : Pubkey} {c : AccountDb}
     {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
     {hCpi : VerifyCpiHandler} {post : SvmState} (hB : AgaveTxBounds c metas signers ix)
     (hRun : handleClearDeadLeg ACC_MEM_LO

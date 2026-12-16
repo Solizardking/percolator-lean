@@ -21,6 +21,7 @@ import Percolator.Verify.AbstractRelyGuarantee
 import Percolator.Verify.AbstractCore21TierA
 import Percolator.Verify.AbstractCompLpOps
 import Percolator.Verify.AbstractComp6Shares
+import Percolator.Verify.AbstractCoreShareFrameAll
 import Percolator.Verify.AbstractCoreWitness
 import LeanSVM.Verify.Hygiene
 
@@ -34,6 +35,8 @@ open Percolator.Verify.AbstractCore21TierA
 open Percolator.Verify.AbstractCompLpOps Percolator.Verify.AbstractComp6Ops
 open Percolator.Verify.AbstractCoreWitness Percolator.Verify.AbstractCompShares
 open Percolator.Verify.AbstractCompQueueShares Percolator.Verify.AbstractComp6Shares
+open Percolator.Verify.AbstractCoreShareFrame Percolator.Verify.AbstractCoreShareFrameAll
+open Percolator.Verify.TypedCoreMatcherHelpers
 
 /-! ## 1. Pure Layer-2 Step Theorems Across All 6 Programs over `CompWorld` -/
 
@@ -163,13 +166,11 @@ theorem abstract_6prog_rg_trace (dexKey qMint vPda : Pubkey) {x₀ xₙ : CompWo
 /-! ## 3. Compiled 6-Program Interleaved Trace Lift (`rg_lifts_compiled`) & Non-Vacuity Witness -/
 
 /-- Interleaved compiled concrete step relation over `AccountDb` for ALL 6 Percolator programs
-    (backed by actual compiled handlers via `serializeTxWithCpi`/`commitTx`). A Core step carries a concrete
-    share frame (it leaves every tracked companion share record unchanged), and the two share-neutral
-    companions are deployed at program ids outside the tracked set. -/
+    (backed by actual compiled handlers via `serializeTxWithCpi`/`commitTx`). No step carries a share-frame
+    premise: the share frame of Core steps is derived (`compiledCore21_sharesFrame`). -/
 inductive Compiled6ProgStep (coreProgId insProgId bufProgId vaultProgId adpProgId matcherProgId dexKey : Pubkey)
     (hCpi : VerifyCpiHandler) : AccountDb → AccountDb → Prop where
   | core {c c' : AccountDb} : CompiledCore21Step coreProgId dexKey hCpi c c' →
-      sharesOf (track6 insProgId bufProgId vaultProgId) c' = sharesOf (track6 insProgId bufProgId vaultProgId) c →
       Compiled6ProgStep coreProgId insProgId bufProgId vaultProgId adpProgId matcherProgId dexKey hCpi c c'
   | insLp {c c' : AccountDb} : CompiledCompLpStep coreProgId insProgId hCpi c c' →
       Compiled6ProgStep coreProgId insProgId bufProgId vaultProgId adpProgId matcherProgId dexKey hCpi c c'
@@ -177,22 +178,30 @@ inductive Compiled6ProgStep (coreProgId insProgId bufProgId vaultProgId adpProgI
       Compiled6ProgStep coreProgId insProgId bufProgId vaultProgId adpProgId matcherProgId dexKey hCpi c c'
   | vault {c c' : AccountDb} : CompiledVaultStep coreProgId vaultProgId hCpi c c' →
       Compiled6ProgStep coreProgId insProgId bufProgId vaultProgId adpProgId matcherProgId dexKey hCpi c c'
-  | oracleAdapter {c c' : AccountDb} : adpProgId ∉ track6 insProgId bufProgId vaultProgId →
-      CompiledOracleAdapterStep coreProgId adpProgId hCpi c c' →
+  | oracleAdapter {c c' : AccountDb} : CompiledOracleAdapterStep coreProgId adpProgId hCpi c c' →
       Compiled6ProgStep coreProgId insProgId bufProgId vaultProgId adpProgId matcherProgId dexKey hCpi c c'
-  | matcher {c c' : AccountDb} : matcherProgId ∉ track6 insProgId bufProgId vaultProgId →
-      CompiledMatcherStep coreProgId matcherProgId hCpi c c' →
+  | matcher {c c' : AccountDb} : CompiledMatcherStep coreProgId matcherProgId hCpi c c' →
       Compiled6ProgStep coreProgId insProgId bufProgId vaultProgId adpProgId matcherProgId dexKey hCpi c c'
+
+/-- Static deployment separation of the 6-program system: Core, the token programs, the adapter and the
+    matcher are not tracked share programs, and no tracked program succeeds as a matcher callee of Core. -/
+structure Deploy6 (coreProgId insProgId bufProgId vaultProgId adpProgId matcherProgId : Pubkey)
+    (hCpi : VerifyCpiHandler) : Prop where
+  coreSep : CoreSep coreProgId (track6 insProgId bufProgId vaultProgId)
+  noMatcher : ∀ q ∈ track6 insProgId bufProgId vaultProgId, MatcherPreservesModule q hCpi
+  adapter : adpProgId ∉ track6 insProgId bufProgId vaultProgId
+  matcher : matcherProgId ∉ track6 insProgId bufProgId vaultProgId
 
 /-- Layer-1 forward simulation for the complete 6-program compiled interleaved system over `CompWorld`. -/
 theorem compiled_6prog_refines (coreProgId insProgId bufProgId vaultProgId adpProgId matcherProgId dexKey
-    qMint vPda : Pubkey) (hCpi : VerifyCpiHandler) :
+    qMint vPda : Pubkey) (hCpi : VerifyCpiHandler)
+    (hDep : Deploy6 coreProgId insProgId bufProgId vaultProgId adpProgId matcherProgId hCpi) :
     RefinesStep (AbsRelS coreProgId (track6 insProgId bufProgId vaultProgId))
       (Compiled6ProgStep coreProgId insProgId bufProgId vaultProgId adpProgId matcherProgId dexKey hCpi)
       (MultiModuleStep (percolator6Modules dexKey qMint vPda)) := by
-  rintro c c' x hR (⟨hC, hSh⟩ | hIns | hBuf | hV | ⟨hN, hO⟩ | ⟨hN, hM⟩)
-  · exact let ⟨x', hR', hA⟩ := refines_shareFrame (compiled_core21_refines coreProgId dexKey hCpi) c c' x hR
-            ⟨hC, hSh⟩
+  rintro c c' x hR (hC | hIns | hBuf | hV | hO | hM)
+  · exact let ⟨x', hR', hA⟩ := refines_pair_rel (S := ShareId) (compiled_core21_refines coreProgId dexKey hCpi)
+            (fun _ _ _ hRw h => compiledCore21_sharesFrame hDep.coreSep hDep.noMatcher hRw h) c c' x hR hC
           ⟨x', hR', .step (0 : Fin 6) hA⟩
   · exact let ⟨x', hR', hA⟩ := compiled_compLp_refinesS coreProgId insProgId hCpi (by simp) c c' x hR hIns
           ⟨x', hR', .step (1 : Fin 6) hA⟩
@@ -200,9 +209,9 @@ theorem compiled_6prog_refines (coreProgId insProgId bufProgId vaultProgId adpPr
           ⟨x', hR', .step (2 : Fin 6) hA⟩
   · exact let ⟨x', hR', hA⟩ := compiled_vault_refinesS coreProgId vaultProgId hCpi (by simp) c c' x hR hV
           ⟨x', hR', .step (3 : Fin 6) hA⟩
-  · exact let ⟨x', hR', hA⟩ := compiled_oracleAdapter_refinesS coreProgId adpProgId hCpi hN c c' x hR hO
+  · exact let ⟨x', hR', hA⟩ := compiled_oracleAdapter_refinesS coreProgId adpProgId hCpi hDep.adapter c c' x hR hO
           ⟨x', hR', .step (4 : Fin 6) hA⟩
-  · exact let ⟨x', hR', hA⟩ := compiled_matcher_refinesS coreProgId matcherProgId hCpi hN c c' x hR hM
+  · exact let ⟨x', hR', hA⟩ := compiled_matcher_refinesS coreProgId matcherProgId hCpi hDep.matcher c c' x hR hM
           ⟨x', hR', .step (5 : Fin 6) hA⟩
 
 /-- **6-Program Compiled Rely-Guarantee Trace Theorem**: arbitrary interleaved compiled `AccountDb` traces
@@ -213,7 +222,9 @@ theorem compiled_6prog_refines (coreProgId insProgId bufProgId vaultProgId adpPr
     companion handlers (`InsuranceModule` Ops 1/2, `PercolatorVault` Ops 2/3/4, `OracleAdapter` Op 1) are
     not steps of this relation. -/
 theorem compiled_6prog_rg_trace (coreProgId insProgId bufProgId vaultProgId adpProgId matcherProgId dexKey
-    qMint vPda : Pubkey) (hCpi : VerifyCpiHandler) {c₀ cₙ : AccountDb} {x₀ : CompWorld}
+    qMint vPda : Pubkey) (hCpi : VerifyCpiHandler)
+    (hDep : Deploy6 coreProgId insProgId bufProgId vaultProgId adpProgId matcherProgId hCpi)
+    {c₀ cₙ : AccountDb} {x₀ : CompWorld}
     (hR₀ : AbsRelS coreProgId (track6 insProgId bufProgId vaultProgId) c₀ x₀)
     (hInv₀ : Inv6 dexKey qMint vPda x₀)
     (hTr : AbstractRelyGuarantee.Star
@@ -223,7 +234,8 @@ theorem compiled_6prog_rg_trace (coreProgId insProgId bufProgId vaultProgId adpP
       (∀ k m, xₙ.core.markets k = some m → m.dex = dexKey → m.status = STATUS_RESOLVED →
         m.resolvedNum.toNat ≤ m.resolvedDen.toNat) := by
   obtain ⟨xₙ, hRₙ, hInvₙ⟩ := rg_lifts_compiled (percolator6Modules dexKey qMint vPda)
-    (compiled_6prog_refines coreProgId insProgId bufProgId vaultProgId adpProgId matcherProgId dexKey qMint vPda hCpi)
+    (compiled_6prog_refines coreProgId insProgId bufProgId vaultProgId adpProgId matcherProgId dexKey qMint vPda hCpi
+      hDep)
     (percolator6Modules_compat dexKey qMint vPda) hR₀
     (fun i => (module_inv_eq dexKey qMint vPda i).symm ▸ hInv₀) hTr
   have hI : Inv6 dexKey qMint vPda xₙ := hInvₙ (0 : Fin 6)

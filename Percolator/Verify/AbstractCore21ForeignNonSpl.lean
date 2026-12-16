@@ -206,7 +206,7 @@ theorem tradeWithMatcher_foreignVaultFrame {progId dexKey : Pubkey} {c : Account
     (hRun : handleTradeWithMatcher ACC_MEM_LO (serializeTxWithCpi c metas signers ix progId hCpi) = .ok () post) :
     ConcreteForeignVaultFrame progId dexKey c (commitTx c metas signers post) := by
   obtain ⟨kD, kT, kL, kC, mktUpds, d, _, pT, _, pL, _, _, _, hD, hT, hL, _, _, _, hCNone, _, _, _, _, _, _,
-    hMkts, hOth⟩ := matcher_commit_effect hR hB hPol hRun
+    hMkts, hOth, _⟩ := matcher_commit_effect hR hB hPol hRun
   refine concreteForeignVaultFrame_of_splSize_frame
     (dirty := fun k => k = kD ∨ k = kT ∨ k = kL ∨ k = kC ∨ ∃ kv ∈ mktUpds, kv.1 = k) hVSpl
     (fun k hk => hOth k (fun h => hk (Or.inl h)) (fun h => hk (Or.inr (Or.inl h)))

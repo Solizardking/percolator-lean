@@ -14,6 +14,7 @@
 import Percolator.Verify.AbstractRelyGuarantee
 import Percolator.Verify.AbstractCore21TierA
 import Percolator.Verify.AbstractComp6Shares
+import Percolator.Verify.AbstractCoreShareFrameAll
 import Percolator.Verify.AbstractCoreWitness
 import LeanSVM.Verify.Hygiene
 
@@ -26,7 +27,8 @@ open Percolator.Verify.AbstractCore21Helpers Percolator.Verify.AbstractCore21Mul
 open Percolator.Verify.AbstractCore21TierA Percolator.Verify.AbstractCorePoolOps
 open Percolator.Verify.AbstractCompLpOps Percolator.Verify.AbstractCoreWitness
 open Percolator.Verify.AbstractCompShares Percolator.Verify.AbstractCompQueueShares
-open Percolator.Verify.AbstractComp6Shares
+open Percolator.Verify.AbstractComp6Shares Percolator.Verify.AbstractCoreShareFrame
+open Percolator.Verify.AbstractCoreShareFrameAll Percolator.Verify.TypedCoreMatcherHelpers
 
 /-! ## 1. `LpExitSafeInv`: Tier-A Backing plus Share Safety, and the Exit Floor (#174, #176) -/
 
@@ -219,12 +221,11 @@ inductive CompiledExternalStep : AccountDb → AccountDb → Prop where
       CompiledExternalStep c { c with slot := s' }
 
 /-- Interleaved compiled concrete step over `AccountDb` for Core (21 ops) +
-    Compiled `InsuranceLp`/`BufferLp` Companion queue ops + Concrete External Clock. A Core step carries
-    a concrete share frame: it leaves every share record of the tracked companion program unchanged. -/
+    Compiled `InsuranceLp`/`BufferLp` Companion queue ops + Concrete External Clock. No step carries a
+    share-frame premise: the share frame of Core steps is derived (`compiledCore21_sharesFrame`). -/
 inductive CompiledFullStep (coreProgId compProgId dexKey : Pubkey)
     (hCpi : VerifyCpiHandler) : AccountDb → AccountDb → Prop where
   | core {c c' : AccountDb} : CompiledCore21Step coreProgId dexKey hCpi c c' →
-      sharesOf [compProgId] c' = sharesOf [compProgId] c →
       CompiledFullStep coreProgId compProgId dexKey hCpi c c'
   | compLp {c c' : AccountDb} : CompiledCompLpStep coreProgId compProgId hCpi c c' →
       CompiledFullStep coreProgId compProgId dexKey hCpi c c'
@@ -233,13 +234,15 @@ inductive CompiledFullStep (coreProgId compProgId dexKey : Pubkey)
 
 /-- Layer-1 forward simulation for the compiled 3-program interleaved system over `CompWorld`. -/
 theorem compiled_full_refines (coreProgId compProgId dexKey qMint vPda : Pubkey)
-    (hCpi : VerifyCpiHandler) :
+    (hCpi : VerifyCpiHandler) (hSep : CoreSep coreProgId [compProgId])
+    (hMod : MatcherPreservesModule compProgId hCpi) :
     RefinesStep (AbsRelS coreProgId [compProgId])
       (CompiledFullStep coreProgId compProgId dexKey hCpi)
       (MultiModuleStep (fullModules dexKey qMint vPda)) := by
-  rintro c c' x hR (⟨hC, hSh⟩ | hLp | hExt)
-  · exact let ⟨x', hR', hA⟩ := refines_shareFrame (compiled_core21_refines coreProgId dexKey hCpi) c c' x hR
-            ⟨hC, hSh⟩
+  rintro c c' x hR (hC | hLp | hExt)
+  · exact let ⟨x', hR', hA⟩ := refines_pair_rel (S := ShareId) (compiled_core21_refines coreProgId dexKey hCpi)
+            (fun _ _ _ hRw h => compiledCore21_sharesFrame hSep
+              (fun q hq => List.mem_singleton.mp hq ▸ hMod) hRw h) c c' x hR hC
           ⟨x', hR', .step (0 : Fin 3) hA⟩
   · exact let ⟨x', hR', hA⟩ := compiled_compLp_refinesS coreProgId compProgId hCpi (by simp) c c' x hR hLp
           ⟨x', hR', .step (1 : Fin 3) hA⟩
@@ -254,13 +257,14 @@ theorem compiled_full_refines (coreProgId compProgId dexKey qMint vPda : Pubkey)
     preserve `LpExitSafeInv`: Core's Tier-A vault backing / 5-bucket conservation AND share safety of every
     tracked receipt (hence the exit floor of `AbstractComp6Shares.exit_floor`). -/
 theorem compiled_full_rg_trace (coreProgId compProgId dexKey qMint vPda : Pubkey)
-    (hCpi : VerifyCpiHandler) {c₀ cₙ : AccountDb} {x₀ : CompWorld}
+    (hCpi : VerifyCpiHandler) (hSep : CoreSep coreProgId [compProgId])
+    (hMod : MatcherPreservesModule compProgId hCpi) {c₀ cₙ : AccountDb} {x₀ : CompWorld}
     (hR₀ : AbsRelS coreProgId [compProgId] c₀ x₀) (hInv₀ : LpExitSafeInv dexKey qMint vPda x₀)
     (hTr : AbstractRelyGuarantee.Star
       (CompiledFullStep coreProgId compProgId dexKey hCpi) c₀ cₙ) :
     ∃ xₙ, AbsRelS coreProgId [compProgId] cₙ xₙ ∧ LpExitSafeInv dexKey qMint vPda xₙ := by
   obtain ⟨xₙ, hRₙ, hInvₙ⟩ := rg_lifts_compiled (fullModules dexKey qMint vPda)
-    (compiled_full_refines coreProgId compProgId dexKey qMint vPda hCpi)
+    (compiled_full_refines coreProgId compProgId dexKey qMint vPda hCpi hSep hMod)
     (fullModules_compat dexKey qMint vPda) hR₀
     (fun i => (fullModules_inv_eq dexKey qMint vPda i).symm ▸ hInv₀) hTr
   exact ⟨xₙ, hRₙ, hInvₙ (1 : Fin 3)⟩
