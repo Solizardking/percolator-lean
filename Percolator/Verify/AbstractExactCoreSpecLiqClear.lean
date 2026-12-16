@@ -145,6 +145,19 @@ theorem mode0Phase_exact (pf : PFrame d m p) (hi : i.toNat < 8) (side : UInt8) (
     (MathSpecs.StackStep.room_after (need := 40) (k := 40) (hSp.mono (by decide)) st1) hk
   exact ⟨(freeLegIfEmpty_exact pf hi (SlotPost.ofCtx pf hi c) h).1, hg, hact⟩
 
+/-- The victim debit and slot release ending both `handleLiquidate` modes (`debitFreeK`) refine
+    `debitM` / `debitL`, the margin sync, and `freeL` exactly. -/
+theorem debitFreeK_exact (pf : PFrame d m p) (hi : i.toNat < 8) (rawClose curSlot : UInt64)
+    (c : Ctx s0 s d m p (legPtrAt p i) D M H L) (hSp : StackRoom s 40)
+    (h : debitFreeK m p i rawClose curSlot s = .ok () s') :
+    SlotPost d m p i s0 s' D (debitM M L rawClose) (syncH (debitM M L rawClose) H (debitL L rawClose))
+      (freeL (syncL curSlot (debitM M L rawClose) H (debitL L rawClose))) ∧
+    (L.rawBasis - rawClose = 0 → 1 ≤ M.activeLegs.toNat) := by
+  unfold debitFreeK at h
+  bd
+  obtain ⟨c, hact, -⟩ := debitLegRaw_exact pf hi rawClose curSlot c hSp hk
+  exact ⟨(freeLegIfEmpty_exact pf hi (SlotPost.ofCtx pf hi c) h).1, hact⟩
+
 end Percolator.Verify.AbstractExactCoreSpecLiqClear
 
 open Lean Elab Command in

@@ -189,6 +189,51 @@ theorem sideRaw_debit (curSlot : UInt64) (M : Market) (H : PortfolioHeader) (L :
     rw [hX, er]
     exact hd
 
+/-- A flattened leg contributes nothing to either side's unrealized `sideUnreal` sum. -/
+theorem sideUnreal_clear (side : UInt8) (k : Nat) (curSlot : UInt64) (M : Market) (H : PortfolioHeader)
+    (L : Leg) (hSide : side ≠ SIDE_FLAT) :
+    sideUnreal side k [freeL (syncL curSlot M H (clearL L))] = 0 := by
+  have hf : ((freeL (syncL curSlot M H (clearL L))).side == side) = false := by
+    rw [(freeL_econ _).1]
+    exact beq_false_of_ne (Ne.symm hSide)
+  simp [sideUnreal, hf]
+
+/-- Exact `sideUnreal` delta of the `mode = 0` leg debit on the leg's own side (entry `K` is kept). -/
+theorem sideUnreal_debit (k : Nat) (curSlot : UInt64) (M : Market) (H : PortfolioHeader) (L : Leg)
+    (rawSub : UInt64) (hNF : L.side ≠ SIDE_FLAT) (hLe : rawSub.toNat ≤ L.rawBasis.toNat) :
+    sideUnreal L.side k [freeL (syncL curSlot M H (debitL L rawSub))] +
+      (rawSub.toNat : Int) * ((L.entryK.toNat : Int) - k) = sideUnreal L.side k [L] := by
+  obtain ⟨hd, hz, hnz⟩ := debitL_raw_delta L rawSub hLe
+  have hEK : (debitL L rawSub).entryK = L.entryK := by
+    unfold debitL
+    split
+    · rfl
+    · rfl
+  have hR : sideUnreal L.side k [L] = (L.rawBasis.toNat : Int) * ((L.entryK.toNat : Int) - k) := by
+    simp [sideUnreal, legUnreal]
+  rw [hR]
+  by_cases e : (debitL L rawSub).rawBasis = 0
+  · have hf : ((freeL (syncL curSlot M H (debitL L rawSub))).side == L.side) = false := by
+      rw [(freeL_econ _).1]
+      exact beq_false_of_ne fun x => hNF (x.symm.trans (hz e))
+    have hX : sideUnreal L.side k [freeL (syncL curSlot M H (debitL L rawSub))] = 0 := by
+      simp [sideUnreal, hf]
+    rw [e, UInt64.toNat_zero] at hd
+    rw [hX, ← hd, Nat.zero_add, Int.zero_add]
+  · have hfree : freeL (syncL curSlot M H (debitL L rawSub)) = syncL curSlot M H (debitL L rawSub) := by
+      unfold freeL
+      rw [ite_eq_right fun h => e h.2.2.1]
+    have ht : ((syncL curSlot M H (debitL L rawSub)).side == L.side) = true := beq_iff_eq.mpr (hnz e)
+    have hEK' : (syncL curSlot M H (debitL L rawSub)).entryK = L.entryK := hEK
+    have hd' : (syncL curSlot M H (debitL L rawSub)).rawBasis.toNat + rawSub.toNat = L.rawBasis.toNat := hd
+    have hX : sideUnreal L.side k [syncL curSlot M H (debitL L rawSub)] =
+        ((syncL curSlot M H (debitL L rawSub)).rawBasis.toNat : Int) * ((L.entryK.toNat : Int) - k) := by
+      simp [sideUnreal, legUnreal, ht, hEK']
+    have hc : ((syncL curSlot M H (debitL L rawSub)).rawBasis.toNat : Int) + (rawSub.toNat : Int) =
+        (L.rawBasis.toNat : Int) := by
+      omega
+    rw [hfree, hX, ← Int.add_mul, hc]
+
 end Percolator.Verify.AbstractExactCoreSpecLiqInv
 
 open Lean Elab Command in
