@@ -879,7 +879,7 @@ theorem compiled_tradeWithMatcher_tracked_laws (w : TypedWorld)
       (congrArg (fun a : ChainAcct => Market.readBytes a.data) (Option.some.inj (untouched.trans old)))) zero
 
 open Percolator.Core.Kernels
-open TypedTradeWire2 TypedLiqMode1 TypedLiqPhases TypedLiqId TypedLiqEnv4 TypedKernelInvPfl
+open TypedTradeWire2 AbstractLiqMode1Base TypedLiqPhases TypedLiqId TypedLiqEnv4 TypedKernelInvPfl
 open TypedCoreLiveOpsDischarge.FinancialLiquidation
 
 private theorem slotsAvoid_nat_data

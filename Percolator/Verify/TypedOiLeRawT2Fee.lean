@@ -10,7 +10,7 @@ namespace Percolator.Verify.TypedOiLeRawT2Fee
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Math Percolator
 open TypedChainComposition TypedChainSums TypedTradeWire1 TypedTradeWire2 TypedLiqPhases
-open TypedKernelInvPfl Percolator.Core.Kernels Percolator.Core.Kernels.Specs TypedLiqMode1
+open TypedKernelInvPfl Percolator.Core.Kernels Percolator.Core.Kernels.Specs AbstractLiqMode1Base
 open TypedLiqId TypedLiqEnv4 LeanSVM.Verify.SplTokenSpecs LeanSVM.Verify.AgaveAuto
 open TypedMarketSumsTransport TypedMarketSumsT1 TypedMarketSumsT2
 open TypedOiLeRawBase TypedPoolBucketT2Fee

@@ -21,9 +21,10 @@ open Percolator.Verify.TypedReduceOnlyForwardPrefix Percolator.Verify.TypedReduc
 open Percolator.Verify.TypedReduceOnlyForward Percolator.Verify.TypedWindDownAndLiveness
 open Percolator.Verify.TypedWindDownTrace Percolator.Verify.TypedGeneralLiveness
 open Percolator.Verify.TypedLiqForwardHelpers hiding settledLeg
-open Percolator.Verify.TypedLiqMode1Helpers
-open Percolator.Verify.TypedLiqMode1Exists (foreign_leg hdr_pfl Below)
-open Percolator.Verify.TypedLiqMode1StackFrame Percolator.Verify.TypedTradeWire3
+open Percolator.Verify.AbstractLiqMode1HelpersA
+open Percolator.Verify.AbstractLiqMode1ExistsA (foreign_leg hdr_pfl)
+open Percolator.Verify.AbstractLiqMode1ExistsB (Below)
+open Percolator.Verify.TypedTradeWire3
 open Percolator.Verify.TypedMultiMarketOutageExit
 
 open LeanSVM.CPI
@@ -1081,7 +1082,7 @@ private theorem matcher_fresh_and_array_words {mCore freshCtx px fq : Ptr} {sM s
       (h2 : a.toNat + 8 ≤ STACK_MEM_HI.toNat) (t : SvmState)
       (ht : Below tail.sCore t (QuadWall f.dData mCore f.lpData f.takerData)) :
       t.readU64 a = tail.sCore.readU64 a :=
-    TypedLiqMode1Exists.cell_eq ht h1 h2 fun _ hx => TypedLiqMode1Exists.stack_not_wall pf hx
+    AbstractLiqMode1ExistsB.cell_eq ht h1 h2 fun _ hx => AbstractLiqMode1ExistsB.stack_not_wall pf hx
   refine ⟨fun t ht => ?_, fun t ht i hi => ?_⟩
   · have eq (off : UInt64) (h : off.toNat + 8 ≤ 40) :
         t.readU64 (freshCtx + off) = tail.sLoop.readU64 (freshCtx + off) := by
@@ -1217,7 +1218,7 @@ theorem dispatch_matcher_reducing_multi_exists {input : Ptr} {s sM sQuote : SvmS
       simp only [Bool.false_eq_true, ↓reduceIte])
   have memP (x) (hx : QuadWall f.dData mCore f.lpData f.takerData x) :
       tail.sCore.mem x = sM.mem x :=
-    mem x (not_or.mpr ⟨fun h => (TypedLiqMode1Exists.stack_not_wall pf h) hx, pre.disjoint x hx⟩)
+    mem x (not_or.mpr ⟨fun h => (AbstractLiqMode1ExistsB.stack_not_wall pf h) hx, pre.disjoint x hx⟩)
   obtain ⟨legL, cL', findL'⟩ := matcher_pf_preserve pf.pfL
     (fun x hx => memP x (Or.inl hx)) (fun x hx => memP x (Or.inr (Or.inl hx)))
     (fun x hx => memP x (Or.inr (Or.inr (Or.inl hx)))) pre.hiL pre.cL pre.findL

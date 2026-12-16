@@ -11,7 +11,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.SymExec Lean
 open Percolator TypedChainComposition TypedCoreNoninterference TypedCoreOwnerScopedNi
 open Core.Kernels Core.Kernels.Specs Core.TradeAndLiqOps
 open TypedCoreExactRules TypedTradeWire1 TypedTradeWire3 TypedKernelInvPfl
-open TypedLiqMode1 TypedLiqPhases TypedTradeAndLiqSpecs AbstractOpenOwnerKernelRules
+open AbstractLiqMode1Base TypedLiqPhases TypedTradeAndLiqSpecs AbstractOpenOwnerKernelRules
 
 set_option hygiene false in
 scoped macro "open_dmp_prefix" : tactic => `(tactic| (

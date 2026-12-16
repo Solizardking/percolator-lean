@@ -17,7 +17,7 @@ open Percolator.Verify.TypedReduceOnlyOffMark Percolator.Verify.TypedReduceOnlyM
 open Percolator.Verify.TypedAdlReduceMath Percolator.Verify.TypedAdlReducePrims
 open Percolator.Verify.TypedAdlTradeHyps Percolator.Verify.TypedAdlTradeCore
 open Percolator.Verify.TypedWindDownAndLiveness
-open Percolator.Verify.TypedLiqMode1Exists (Below)
+open Percolator.Verify.AbstractLiqMode1ExistsB (Below)
 open Percolator.Verify.TypedTradeWire3 (QuadFrame QuadWall)
 
 private theorem writeSubArgs_ok {s : SvmState} {subArgs mktKey execPrice freshCtx qty : UInt64}

@@ -16,8 +16,9 @@ open Percolator.Verify.TypedAdlReduceMath Percolator.Verify.TypedAdlReducePrims
 open Percolator.Verify.TypedAdlBilateralReduce Percolator.Verify.TypedAdlTradeHyps
 open Percolator.Verify.TypedWindDownAndLiveness Percolator.Verify.TypedWindDownTrace
 open Percolator.Verify.TypedGeneralLiveness (SyncFits)
-open Percolator.Verify.TypedLiqMode1Exists (Below foreign_leg hdr_pfl)
-open Percolator.Verify.TypedLiqMode1StackFrame (settleAndRefreshLeg_belowSp)
+open Percolator.Verify.AbstractLiqMode1ExistsB (Below)
+open Percolator.Verify.AbstractLiqMode1ExistsA (foreign_leg hdr_pfl)
+open Percolator.Verify.AbstractLiqMode1StackFrame (settleAndRefreshLeg_belowSp)
 open Percolator.Verify.TypedTradeWire3 (QuadFrame QuadWall legPtrAt_inSpan_pfl)
 
 theorem c_max : MAX_LEGS.toNat = 8 := rfl

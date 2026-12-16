@@ -10,7 +10,7 @@ namespace Percolator.Verify.TypedCoreMarketIdKernels
 open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.TypedTradeWire1 Percolator.Verify.TypedTradeWire3
-open Percolator.Verify.TypedLiqPhases Percolator.Verify.TypedLiqMode1
+open Percolator.Verify.TypedLiqPhases Percolator.Verify.AbstractLiqMode1Base
 
 /-- The 8-byte `Market.marketId` span inside market data `m`. -/
 def MidSpan (m : Ptr) (x : Ptr) : Prop :=

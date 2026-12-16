@@ -16,7 +16,7 @@ open Percolator Percolator.Core Percolator.Core.Kernels Percolator.Core.Kernels.
 open Percolator.Core.TradeAndLiqOps Percolator.OracleAmmMatcher
 open Percolator.Verify.TypedWindDownAndLiveness Percolator.Verify.TypedReduceOnlyMultiLegDispatch
 open Percolator.Verify.TypedEntrypointDispatch
-open Percolator.Verify.TypedLiqMode1Exists (Below)
+open Percolator.Verify.AbstractLiqMode1ExistsB (Below)
 open Percolator.Verify.TypedTradeWire3 (QuadFrame QuadWall)
 open Percolator.Verify.TypedMatcherBatchLoop Percolator.Verify.TypedOp23BatchDispatch
 open Percolator.Verify.TypedOp23OracleAmmQuote Percolator.Verify.TypedOp23OracleAmmDispatch

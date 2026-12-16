@@ -14,7 +14,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.DoStep
 open LeanSVM.Verify.HandlerAuto Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.TypedReduceOnlyOffMark Percolator.Verify.TypedReduceOnlyMultiLegDispatch
 open Percolator.Verify.TypedAdlReduceMath Percolator.Verify.TypedWindDownAndLiveness
-open Percolator.Verify.TypedLiqMode1Exists (Below)
+open Percolator.Verify.AbstractLiqMode1ExistsB (Below)
 open Percolator.Verify.TypedTradeWire3 (QuadWall)
 open Percolator.Verify.TypedOp23SettledMath Percolator.Verify.TypedOp23SettledHyps
 open Percolator.Verify.TypedOp23LpGrowModel Percolator.Verify.TypedOp23LpGrowHyps

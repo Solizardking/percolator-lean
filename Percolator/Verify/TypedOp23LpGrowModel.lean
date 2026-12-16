@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedOp23SettledHyps
-import Percolator.Verify.TypedLiqMode1Helpers
+import Percolator.Verify.AbstractLiqMode1HelpersB
 
 /-!
 Pure deterministic post-state specification for `tradeCore` hand-off modes (`mode = 2` Long->Long
@@ -16,7 +16,8 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.Core.
 open Percolator.Core.Kernels.Specs Percolator.Verify.TypedReduceOnlyOffMark
 open Percolator.Verify.TypedAdlReduceMath Percolator.Verify.TypedWindDownLosingLeg
 open Percolator.Verify.TypedGeneralLiveness (kSideOf SyncFits)
-open Percolator.Verify.TypedLiqMode1Helpers (allocLeg creditedLeg)
+open Percolator.Verify.AbstractLiqMode1HelpersB (allocLeg)
+open Percolator.Verify.AbstractLiqMode1HelpersA (creditedLeg)
 open Percolator.Verify.TypedOp23SettledMath Percolator.Verify.TypedOp23SettledDeltas
 open Percolator.Verify.TypedOp23SettledHyps
 

@@ -12,7 +12,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.Typed
 open Percolator.Core Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Core.TradeAndLiqOps
 open Percolator.Verify Percolator.Verify.TypedCoreExactRules Percolator.Verify.TypedLiqPhases
-open Percolator.Verify.TypedLiqMode1 Percolator.Verify.TypedLiqId Percolator.Verify.TypedKernelInvPfl
+open Percolator.Verify.AbstractLiqMode1Base Percolator.Verify.TypedLiqId Percolator.Verify.TypedKernelInvPfl
 open Percolator.Verify.TypedTradeWire1 Percolator.Verify.TypedTradeWire2
 open Percolator.Verify.TypedChainComposition
 open Percolator.Verify.TypedLiqPartialBase Percolator.Verify.TypedLiqSettleSpec
@@ -214,7 +214,7 @@ theorem mode1Rest_partial_leg_id {dex mkt pfl lq : AccountView}
     syncLegMargins_spec pf hi curSlot sB sDeb rfl rfl rfl rfl
       (StackRoom.of_sp_eq hR8 (storeU64_sp hSetR)) h2
   have hFreeEq : sPost = sDeb := by
-    apply TypedLiqMode1Post.freeLegIfEmpty_open_eq pf hi _ hFree
+    apply AbstractLiqMode1Post.freeLegIfEmpty_open_eq pf hi _ hFree
     rw [ctxS.rl, hLb, hLeg8]
     exact hSide
   subst hFreeEq

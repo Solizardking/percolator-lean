@@ -18,7 +18,8 @@ open Percolator.Verify.TypedResolveDebtT2C Percolator.Verify.TypedResolveDebtT2F
 open Percolator.Verify.TypedResolveDebtT2F Percolator.Verify.TypedResolveDebtT4A
 open Percolator.Verify.TypedTradeWire1 Percolator.Verify.TypedTradeWire2
 open Percolator.Verify.TypedTradeWire3 Percolator.Verify.TypedMarketSumsT3
-open Percolator.Verify.TypedLiqMode1 Percolator.Verify.TypedLiqEnv4 LeanSVM.Verify.FrameAuto LeanSVM.Verify.SymExec
+open Percolator.Verify.AbstractLiqMode1Base Percolator.Verify.TypedLiqEnv4 LeanSVM.Verify.FrameAuto
+  LeanSVM.Verify.SymExec
 
 private theorem natList_sum_eq_zero {xs : List Nat} (h : ∀ x ∈ xs, x = 0) : xs.sum = 0 := by
   induction xs with

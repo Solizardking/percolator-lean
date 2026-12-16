@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedLiveWinnerRealize
-import Percolator.Verify.TypedLiqMode1Helpers
+import Percolator.Verify.AbstractLiqMode1HelpersB
 import Percolator.Verify.TypedReduceOnlyMultiLegDispatch
 import Percolator.Verify.TypedOutageExit
 import LeanSVM.Verify.Hygiene
@@ -18,7 +18,8 @@ open LeanSVM.Verify.ConstructiveChainAuto LeanSVM.Verify.ChainLiveness
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.TypedGeneralLiveness Percolator.Verify.TypedLiqMultiLegCover
 open Percolator.Verify.TypedWindDownAndLiveness Percolator.Verify.TypedWindDownTrace
-open Percolator.Verify.TypedLiqForwardHelpers Percolator.Verify.TypedLiqMode1Helpers
+open Percolator.Verify.TypedLiqForwardHelpers Percolator.Verify.AbstractLiqMode1HelpersA
+  Percolator.Verify.AbstractLiqMode1HelpersB
 open Percolator.Verify.TypedReduceOnlyMultiLegDispatch Percolator.Verify.TypedOutageExit
 
 /-- Canonical 18-byte Op 11 (`Trade`) instruction: `[11, mode, qty:u64, execPrice:u64]`. -/

@@ -98,7 +98,7 @@ theorem mode1_im_jp {pid : Pubkey} {c : AccountDb} {mk : Pubkey} {d m pL pS : Pt
   · rcases TypedTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
     · obtain ⟨⟨⟩, sMid, hIm, hJp⟩ := (bind_ok_iff ..).mp h
       obtain ⟨st, dIm'⟩ := requireIm_debt_step (pid := pid) (c := c) (mk := mk) qf.swap room hIm
-      obtain ⟨mem, _⟩ := TypedLiqMode1.requirePortfolioIm_stack pS freshCtx cur room hIm
+      obtain ⟨mem, _⟩ := AbstractLiqMode1Base.requirePortfolioIm_stack pS freshCtx cur room hIm
       exact ⟨sMid, st,
         ⟨mkt_eq_of_memStackOr_avoid qf.pfS mem (fun _ hf => hf.elim) ▸ mktDebtFieldsEq_refl _,
          legs_eq_of_memStackOr_avoid qf.pfL mem fun _ hf => hf.elim,
@@ -106,7 +106,7 @@ theorem mode1_im_jp {pid : Pubkey} {c : AccountDb} {mk : Pubkey} {d m pL pS : Pt
         dIm'.swap, hJp⟩
     · obtain ⟨⟨⟩, sMid, hIm, hJp⟩ := (bind_ok_iff ..).mp h
       obtain ⟨st, dIm⟩ := requireIm_debt_step (pid := pid) (c := c) (mk := mk) qf room hIm
-      obtain ⟨mem, _⟩ := TypedLiqMode1.requirePortfolioIm_stack pL freshCtx cur room hIm
+      obtain ⟨mem, _⟩ := AbstractLiqMode1Base.requirePortfolioIm_stack pL freshCtx cur room hIm
       exact ⟨sMid, st,
         ⟨mkt_eq_of_memStackOr_avoid qf.pfL mem (fun _ hf => hf.elim) ▸ mktDebtFieldsEq_refl _,
          legs_eq_of_memStackOr_avoid qf.pfL mem fun _ hf => hf.elim,

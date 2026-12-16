@@ -18,7 +18,7 @@ open Percolator.Verify.TypedSimpleSpecs Percolator.Verify.TypedVaultSpecs Percol
 open Percolator.Verify.TypedSimpleWire Percolator.Verify.TypedTradeWire3 Percolator.Verify.AbstractOpenOwnerBase
 open Percolator.Verify.AbstractOpenOwnerSimpleVault Percolator.Verify.AbstractOpenOwnerKernelRules
 open Percolator.Verify.AbstractOpenOwnerMatcherPrefix Percolator.Verify.TypedOpenEquityKernels
-open Percolator.Verify.TypedLiqMode1Helpers2 Percolator.Verify.TypedOpenStepTradeDefs
+open Percolator.Verify.TypedOpenStepTradeDefs
 open Percolator.Verify.TypedOpenStepTradeM01
 open Percolator.Verify.TypedOpenStepMatcherLoop Percolator.Verify.TypedOpenStepReadback
 

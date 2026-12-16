@@ -14,7 +14,7 @@ namespace Percolator.Verify.AbstractExactCoreSpecTradeAlgebra
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.TypedReduceOnlyOffMark Percolator.Verify.TypedAdlReduceMath
-open Percolator.Verify.TypedWindDownLosingLeg Percolator.Verify.TypedLiqMode1Helpers
+open Percolator.Verify.TypedWindDownLosingLeg Percolator.Verify.AbstractLiqMode1HelpersA
 open Percolator.Verify.AbstractExactCoreSpecTradeLeg Percolator.Verify.AbstractExactCoreSpecTradeState
 open Percolator.Verify.AbstractExactCoreSpecTradeModel
 

@@ -10,8 +10,8 @@ open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs LeanSVM.Verify
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.TypedWindDownTrace Percolator.Verify.TypedWindDownAndLiveness
 open Percolator.Verify.TypedGeneralLiveness Percolator.Verify.TypedLiqForwardHelpers
-open Percolator.Verify.TypedLiqMode1Helpers Percolator.Verify.TypedLiqMode1Exists
-open Percolator.Verify.TypedLiqMode1StackFrame Percolator.Verify.TypedKernelInvPfl
+open Percolator.Verify.AbstractLiqMode1ExistsB
+open Percolator.Verify.TypedKernelInvPfl
 open Percolator.Verify.TypedChainComposition
 open LeanSVM.Verify.DoStep LeanSVM.Verify.ChainLiveness LeanSVM.Input
 open LeanSVM.Verify.WireAuto LeanSVM.Verify.HandlerAuto
@@ -58,7 +58,7 @@ structure MultiLegMode0Conditions (input : Ptr) (s : SvmState) where
   num : Input.numAccounts input s = .ok nAcc s
   mode : loadOptU8 ix.ptr ix.len 1 s = .ok 0 s
   qty : loadOptU64 ix.ptr ix.len 2 s = .ok 0 s
-  checks : TypedLiqMode1.checkDMP dex mkt victim pid s = .ok () s
+  checks : AbstractLiqMode1Base.checkDMP dex mkt victim pid s = .ok () s
   marketDex : Market.require_dex (AccountView.dataPtr mkt) (AccountView.keyPtr dex) PErr.dexMismatch s = .ok () s
   victimDex : PortfolioHeader.require_dex (AccountView.dataPtr victim) (AccountView.keyPtr dex)
     PErr.dexMismatch s = .ok () s

@@ -7,7 +7,7 @@ open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedKernelInvPfl
 open Percolator.Verify.TypedTradeWire3 Percolator.Verify.TypedCoreExactRules
 open Percolator.Verify.TypedOpenEquityKernels Percolator.Verify.TypedOpenSettleEquity
-open Percolator.Verify.TypedLiqMode1Helpers2 Percolator.Verify.TypedOpenStepTradeDefs
+open Percolator.Verify.TypedOpenStepTradeDefs
 open Percolator.Verify.TypedOpenStepSpread
 
 private theorem tailK_legMid {d m p i : Ptr} (pf : PFrame d m p) (hi : i.toNat < 8)

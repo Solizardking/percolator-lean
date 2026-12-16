@@ -11,7 +11,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.SymExec Lean
 open Percolator TypedChainComposition TypedCoreNoninterference TypedCoreOwnerScopedNi
 open Core.Kernels Core.Kernels.Specs Core.TradeAndLiqOps
 open TypedCoreExactRules TypedTradeWire1 TypedTradeWire3 TypedKernelInvPfl
-open TypedLiqMode1 TypedTradeAndLiqSpecs AbstractOpenOwnerTxRulesA
+open TypedTradeAndLiqSpecs AbstractOpenOwnerTxRulesA
 
 def ResolvedClaimCreditStep (d m p : Ptr) (pay pnl : UInt64) : SolanaM Unit := do
   if pay > 0 then

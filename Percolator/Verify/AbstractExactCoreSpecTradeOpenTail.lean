@@ -109,7 +109,7 @@ theorem openTail_exact {d m pL pS : Ptr} (qf : QuadFrame d m pL pS) {iL iS : UIn
   obtain ⟨r12, oL12, oS12⟩ := r11.stepS qf hiL hiS c12
   have room12 : StackRoom u12 648 := StackStep.room_after (need := 648) room11 st12
   obtain ⟨u13, k13, h⟩ := requireIm_rule (room12.mono (by omega)) h
-  obtain ⟨m14, st14⟩ := TypedLiqMode1.requirePortfolioIm_stack _ _ _
+  obtain ⟨m14, st14⟩ := AbstractLiqMode1Base.requirePortfolioIm_stack _ _ _
     (k13.room (need := 320) (room12.mono (by omega))) h
   have r14 := (r12.stackOnly qf hiL hiS k13.1).stackOnly qf hiL hiS m14
   have fL := qf.pfL

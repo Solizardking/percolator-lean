@@ -5,16 +5,16 @@
   post-equity and firewall self-sufficiency, plus exact `capital + totalLockedMm` and
   `posPnl` preservation across both liquidation modes.
 -/
-import Percolator.Verify.TypedLiqMode1Post
+import Percolator.Verify.AbstractLiqMode1Post
 import LeanSVM.Verify.Hygiene
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.TypedAccounts
 open Percolator.Core Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open Percolator.Verify Percolator.Verify.TypedLiqPhases Percolator.Verify.TypedLiqMode1
+open Percolator.Verify Percolator.Verify.TypedLiqPhases Percolator.Verify.AbstractLiqMode1Base
 open Percolator.Verify.TypedLiqId Percolator.Verify.TypedKernelInvPfl
 open Percolator.Verify.TypedTradeWire1
 open Percolator.Verify.TypedLiqPartialBase Percolator.Verify.TypedLiqSettleSpec
-open Percolator.Verify.TypedLiqMode1Post
+open Percolator.Verify.AbstractLiqMode1Post
 
 namespace Percolator.Verify.TypedLiqTailPost
 

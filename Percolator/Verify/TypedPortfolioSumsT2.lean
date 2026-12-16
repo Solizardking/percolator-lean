@@ -410,7 +410,7 @@ theorem liq_mode1_phase_credit {dex mkt victim takeover : AccountView}
     (room6.mono (by omega)) raw7
   have room7 := step7.room_after (need := 360) room6
   obtain ⟨_, s8, im, h⟩ := (bind_ok_iff ..).mp h
-  obtain ⟨mem8, step8⟩ := TypedLiqMode1.requirePortfolioIm_stack _ _ _ (room7.mono (by omega)) im
+  obtain ⟨mem8, step8⟩ := AbstractLiqMode1Base.requirePortfolioIm_stack _ _ _ (room7.mono (by omega)) im
   have hdr8 := (TypedLiqId.pfl_read_frame tf.pf mem8 (fun _ _ bad => bad)).1
   have dx8 := Dex.read_eq_of_memStackOr tf.pf.vd mem8 (fun _ _ bad => bad)
   have mem48 := ((mem4.trans_same cert6.1).trans_same
@@ -435,7 +435,7 @@ theorem liq_mode1_phase_credit {dex mkt victim takeover : AccountView}
   have := congrArg UInt64.toNat dx7
   omega
 
-open TypedTradeWire2 TypedLiqMode1 TypedLiqId TypedLiqEnv4
+open TypedTradeWire2 AbstractLiqMode1Base TypedLiqId TypedLiqEnv4
 open LeanSVM.Verify.SplTokenSpecs LeanSVM.Verify.AgaveAuto
 
 

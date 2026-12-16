@@ -15,7 +15,7 @@ open Percolator Percolator.Core Percolator.Core.Kernels Percolator.Core.Kernels.
 open Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.TypedAuthenticCorePoolHelpers
 open Percolator.Verify.TypedTradeWire1 Percolator.Verify.TypedKernelInvPfl
-open Percolator.Verify.TypedLiqPhases Percolator.Verify.TypedLiqMode1 Percolator.Verify.TypedLiqId
+open Percolator.Verify.TypedLiqPhases Percolator.Verify.AbstractLiqMode1Base Percolator.Verify.TypedLiqId
 open Percolator.Verify.TypedVaultLpMode1Pres Percolator.Verify.TypedVaultQueueCpiLiqVm
 open Percolator.Verify.TypedVaultQueueCpiLiqGeom
 

@@ -14,7 +14,7 @@ open Percolator Percolator.Core Percolator.Core.Kernels Percolator.Core.Kernels.
 open Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.TypedAuthenticCorePoolHelpers
 open Percolator.Verify.TypedTradeWire1 Percolator.Verify.TypedKernelInvPfl
-open Percolator.Verify.TypedLiqMode1 Percolator.Verify.TypedLiqId
+open Percolator.Verify.AbstractLiqMode1Base Percolator.Verify.TypedLiqId
 
 theorem dispatch_liquidate_op {cs cs' : SvmState} {specs : List SerializedAccSpec}
     (hv : ValidSerializedInput cs ACC_MEM_LO specs 10)

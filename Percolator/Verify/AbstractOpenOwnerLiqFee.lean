@@ -12,7 +12,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.SplTokenSpec
 open Percolator TypedChainComposition TypedCoreNoninterference TypedCoreOwnerScopedNi
 open Core.Kernels Core.Kernels.Specs Core.TradeAndLiqOps
 open TypedCoreExactRules TypedTradeWire1 TypedTradeWire2 TypedTradeWire3 TypedKernelInvPfl
-open TypedLiqPhases TypedLiqId TypedLiqMode1 TypedLiqEnv4 AgaveAuto TxCommitFrame
+open TypedLiqPhases TypedLiqId AbstractLiqMode1Base TypedLiqEnv4 AgaveAuto TxCommitFrame
 open AbstractOpenOwnerBase AbstractOpenOwnerTok22 AbstractOpenOwnerBandFrame
 
 private theorem openDebitFreeOwner

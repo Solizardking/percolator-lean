@@ -6,7 +6,7 @@ namespace Percolator.Verify.TypedResolveDebtT2F
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Math Percolator
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
 open TypedChainComposition TypedPnlSolvent TypedResolveFrontedDebt
-open TypedTradeWire1 TypedTradeWire2 TypedLiqPhases TypedLiqMode1 TypedLiqId TypedLiqEnv4
+open TypedTradeWire1 TypedTradeWire2 TypedLiqPhases AbstractLiqMode1Base TypedLiqId TypedLiqEnv4
 open TypedKernelInvPfl TypedMarketSumsTransport TypedMarketSumsT1 TypedMarketSumsT2
 open AgaveAuto TxCommitFrame
 open TypedResolveDebtBase TypedResolveDebtKernelsA TypedResolveDebtKernels TypedResolveDebtLegOps

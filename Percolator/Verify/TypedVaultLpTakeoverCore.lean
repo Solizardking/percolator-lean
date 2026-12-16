@@ -12,7 +12,7 @@ open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs Percolator
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedCoreExactRules
 open Percolator.Verify.TypedKernelInvPfl Percolator.Verify.TypedTradeWire1
 open Percolator.Verify.TypedTradeWire2 Percolator.Verify.TypedLiqPhases
-open Percolator.Verify.TypedLiqMode1 Percolator.Verify.TypedLiqId Percolator.Verify.TypedLiqEnv4
+open Percolator.Verify.AbstractLiqMode1Base Percolator.Verify.TypedLiqId Percolator.Verify.TypedLiqEnv4
 open Percolator.Verify.TypedVaultLpMode1Pres Percolator.Verify.AbstractOpenOwnerBase
 open Percolator.Verify.AbstractOpenOwnerKernelRules
 open Percolator.Verify.TypedVaultLpTakeoverCert

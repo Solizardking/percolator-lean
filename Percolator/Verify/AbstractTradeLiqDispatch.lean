@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedLiqMode1AgaveHyps
+import Percolator.Verify.AbstractLiqMode1AgaveHyps
 import Percolator.Verify.TypedLiqMultiLegMode1
 import Percolator.Verify.TypedOp23OracleAmmDispatch
 import LeanSVM.Verify.Hygiene
@@ -16,8 +16,9 @@ open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs Percolator
 section LiqMode1Dispatch
 open LeanSVM.Verify.AgaveAuto Percolator.Verify.TypedChainComposition
 open Percolator.Verify.TypedKernelInvPfl Percolator.Verify.TypedTradeWire1
-open Percolator.Verify.TypedLiqMode1 Percolator.Verify.TypedLiqMeta Percolator.Verify.TypedLiqMode1Exact
-open Percolator.Verify.TypedLiqMode1Headline Percolator.Verify.TypedLiqMode1AgaveHyps
+open Percolator.Verify.AbstractLiqMode1Base Percolator.Verify.TypedLiqMeta Percolator.Verify.AbstractLiqMode1Exact
+open Percolator.Verify.AbstractLiqMode1HeadlineA Percolator.Verify.AbstractLiqMode1HeadlineC
+  Percolator.Verify.AbstractLiqMode1AgaveHyps
 open Percolator.Verify.TypedOpenStepLiqTx Percolator.Verify.TypedLiqMultiLegMode1
 
 abbrev LiqUnpackOk (s : SvmState) (d m v lt mn vl tp : AccountView) (sl : LeanSVM.ByteSlice) (p : Ptr) : Prop :=
@@ -113,7 +114,7 @@ theorem handleLiquidate_mode1_exact_nonvacuous :
           (nextCursor tokProg s = .ok keeper s → nextCursor tokProg sFee = .ok keeper sFee →
           nextCursor keeper sFee = .ok owner sFee → dataPtr mkt ≠ dataPtr keeper →
           AccMemUnchanged s sFee keeper 88 → PFrame (dataPtr dex) (dataPtr mkt) (dataPtr victim) →
-          TypedLiqMode1.TakerGuards dex victim keeper owner pid sFee →
+          AbstractLiqMode1Base.TakerGuards dex victim keeper owner pid sFee →
           Mode1Frame (dataPtr dex) (dataPtr mkt) (dataPtr victim) (dataPtr keeper))) ∧
       (∀ dex mkt victim liqTok mint vault tokProg slice pid (n fee : UInt64) (dec bump : UInt8) u sFee,
         LiqUnpackOk s dex mkt victim liqTok mint vault tokProg slice pid →
@@ -130,7 +131,7 @@ theorem handleLiquidate_mode1_exact_nonvacuous :
   obtain ⟨hSp, hPF, hM1, hKF, hCF⟩ := handleLiquidate_mode1_agave_hyps mwSetup.bounds
     (defaultCpiHandler_satisfies_cpiPolicyAgave ⟨10, 0, 0, 0⟩) (by decide) (by decide) (by decide)
   have hPreEq : mwSetup.slots.sPre = serializeTxWithCpi mwChain mwMetas [⟨12, 0, 0, 0⟩]
-      TypedLiqMode1Chain.liqMode1Ix ⟨10, 0, 0, 0⟩ defaultCpiHandler :=
+      AbstractLiqMode1ChainA.liqMode1Ix ⟨10, 0, 0, 0⟩ defaultCpiHandler :=
     (serializeTxWithCpi_default _ _ _ _ _).symm
   exact ⟨sPost, hPreEq ▸ hSp, hPreEq ▸ hPF, hPreEq ▸ hM1, hPreEq ▸ hKF, hPreEq ▸ hCF, hLiq, hDisp⟩
 end LiqMode1Dispatch

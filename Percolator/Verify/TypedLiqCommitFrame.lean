@@ -9,7 +9,7 @@ import LeanSVM.Verify.Hygiene
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.TypedAccounts
 open Percolator.Core Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open Percolator.Verify Percolator.Verify.TypedLiqPhases Percolator.Verify.TypedLiqMode1
+open Percolator.Verify Percolator.Verify.TypedLiqPhases
 open Percolator.Verify.TypedLiqId Percolator.Verify.TypedKernelInvPfl
 open Percolator.Verify.TypedTradeWire1 Percolator.Verify.TypedTradeWire2
 open Percolator.Verify.TypedChainComposition

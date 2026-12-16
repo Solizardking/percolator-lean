@@ -110,7 +110,7 @@ theorem fee_oi_rule {c : UInt64} (qf : Q.QF)
 theorem requireIm_oi_rule {fc cur : Ptr} (qf : Q.QF) (hlo : 320 ≤ s.stackSp.toNat)
     (hHi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
     (h : requirePortfolioIm (Q.p b) fc cur s = .ok () s') : StackStep s s' 320 ∧ OiStep s s' Q.m := by
-  obtain ⟨mem, st⟩ := TypedLiqMode1.requirePortfolioIm_stack (Q.p b) fc cur ⟨hlo, hHi⟩ h
+  obtain ⟨mem, st⟩ := AbstractLiqMode1Base.requirePortfolioIm_stack (Q.p b) fc cur ⟨hlo, hHi⟩ h
   exact OiStep.of_pair ⟨st, (QOiRaw.of_stackOnly (qf.pfb' b).vm mem).toEq (qf.pfb' b).vm⟩
 
 theorem credit_oi_rule {i cur raw : UInt64} {side : UInt8} (qf : Q.QF) (hi : i.toNat < 8)

@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedLiqMode1
+import Percolator.Verify.AbstractLiqMode1Base
 import Percolator.Verify.TypedMultiMarketOutageExit
 import LeanSVM.Verify.UInt64ArithAuto
 import LeanSVM.Verify.ConstructiveChainAuto
@@ -177,7 +177,7 @@ private theorem afterSet {set : SolanaM Unit} {k : Unit → SolanaM α} {C : Svm
   match write with | ⟨t, run, _, post⟩ => ExecAuto.ExecOk.bind_of_eq run (next t post)
 open Core.Kernels in
 /-- `syncLegMargins` on an open leg runs to completion when the margin arithmetic fits. -/
-private theorem sync_act (pf : PFrame d m p) (hi : i.toNat < 8) (curSlot : UInt64)
+theorem sync_act (pf : PFrame d m p) (hi : i.toNat < 8) (curSlot : UInt64)
     (c : Ctx s0 s d m p (legPtrAt p i) D M H L) (hSp : MathSpecs.StackRoom s 40)
     (hs : L.side ≠ SIDE_FLAT) (hr : 0 < L.rawBasis.toNat) (hF : SyncFits L M H) :
     ∃ b s', syncLegMargins m p i curSlot s = .ok b s' ∧ True := by
@@ -643,7 +643,7 @@ theorem op13_clearDeadLeg_winddown_nonlosing
   obtain ⟨_, sa, hsettle, rfl, nM, nI, a1, a2, cs, lf1⟩ := settle_win pf idxLt c.slot c0 (room.mono (by omega))
     winddown openLeg positive notLosing ⟨hE1, hQm, hDm, hQi, hDi, hMmN, hImN, lockFits, capFits⟩
   have hSpA := StackStep.room_after (need := 56) (k := 8 + (8 + 40)) room
-    (Percolator.Verify.TypedLiqMode1.settle_keeps pf idxLt c.slot true (room.mono (by omega)) hsettle).2
+    (Percolator.Verify.AbstractLiqMode1Base.settle_keeps pf idxLt c.slot true (room.mono (by omega)) hsettle).2
   have c1 := (Ctx.init (s := sa)).cc cs.rd cs.rm cs.rh cs.rl
   have hmin1 := newMarginNat_ge_minMm L0 M0 M0.mmBps openLeg positive
   have hmin2 := newMarginNat_ge_minMm L0 M0 M0.imBps openLeg positive

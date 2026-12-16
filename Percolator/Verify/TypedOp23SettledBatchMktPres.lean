@@ -12,7 +12,7 @@ namespace Percolator.Verify.TypedOp23SettledBatchMktPres
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.DoStep
 open Percolator Percolator.Core.Kernels Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedReduceOnlyMultiLegDispatch Percolator.Verify.TypedMatcherBatchLoop
-open Percolator.Verify.TypedLiqMode1Exists (Below)
+open Percolator.Verify.AbstractLiqMode1ExistsB (Below)
 open Percolator.Verify.TypedTradeWire3 (QuadWall)
 open Percolator.Verify.TypedOp23SettledBatchModel Percolator.Verify.TypedOp23SettledBatchMktFrame
 open Percolator.Verify.TypedOp23SettledBatchHyps Percolator.Verify.TypedOp23SettledBatchInv

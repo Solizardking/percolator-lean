@@ -11,7 +11,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.Core.
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps Percolator.Verify.TypedChainComposition
 open Percolator.Verify.TypedKernelInvPfl Percolator.Verify.TypedTradeWire1 Percolator.Verify.TypedTradeWire3
 open Percolator.Verify.AbstractOpenOwnerBase Percolator.Verify.TypedOpenEquityKernels
-open Percolator.Verify.TypedOpenSettleEquity Percolator.Verify.TypedLiqMode1Helpers2
+open Percolator.Verify.TypedOpenSettleEquity Percolator.Verify.AbstractLiqMode1Helpers2
 open Percolator.Verify.TypedOpenStepTradeM01 Percolator.Verify.TypedOpenStepReadback
 open Percolator.Verify.TypedOpenStepMatcherLoop Percolator.Verify.TypedOpenStepDmpHelpers
 open Percolator.Verify.TypedOpenStepRefreshClaim
@@ -223,7 +223,7 @@ theorem handleClearDeadLeg_step_equity
       rw [(congrArg Leg.active ctx.rl).trans ids.2.2]
       exact hAct
     obtain ⟨beforeClose, hMemFr, hGateRaw, hEqAfter, hLegAfter, hCleanAfter⟩ := clear_fresh_tail pf hi
-      ((TypedLiqMode1.settle_keeps pf hi _ true (hRm.mono (by omega)) hSettle).2.room_after
+      ((AbstractLiqMode1Base.settle_keeps pf hi _ true (hRm.mono (by omega)) hSettle).2.room_after
         (need := 1900) (hRm.mono (by omega))) h
     have hEFr := equity_eq_of_memStackOr pf.vp hi hMemFr (fun _ _ b => b)
     have hClockToPre : MemStackOr u.b.sPre clockPost (fun _ => False) :=

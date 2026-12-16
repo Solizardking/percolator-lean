@@ -11,7 +11,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.SymExec Lean
 open Percolator TypedChainComposition TypedCoreNoninterference TypedCoreOwnerScopedNi
 open Core.Kernels Core.Kernels.Specs Core.TradeAndLiqOps
 open TypedCoreExactRules TypedTradeWire1 TypedTradeWire3 TypedKernelInvPfl
-open TypedLiqMode1 TypedTradeAndLiqSpecs AbstractOpenOwnerTxRulesA
+open AbstractLiqMode1Base TypedTradeAndLiqSpecs AbstractOpenOwnerTxRulesA
 
 private theorem openFreshReadOnly {d m p ctx slot : Ptr} {s t : SvmState}
     (pf : PFrame d m p) (low : 192 ≤ s.stackSp.toNat) (high : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)

@@ -6,7 +6,7 @@ import LeanSVM.Verify.AgaveAuto
 import Percolator.Verify.TypedChainComposition
 import Percolator.Verify.TypedTradeWire1
 import Percolator.Verify.TypedLiqPhases
-import Percolator.Verify.TypedLiqMode1
+import Percolator.Verify.AbstractLiqMode1Base
 import Percolator.Verify.TypedLiqId
 import Percolator.Verify.TypedLiqMeta
 import Percolator.Verify.TypedLiqEnv4
@@ -14,7 +14,7 @@ namespace Percolator.Verify.TypedTradeWire2
 open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs Percolator Percolator.Core.Kernels
 open Percolator.Core.Kernels.Specs Percolator.Core.Kernels.Specs.InvMkt
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedTradeWire1 Percolator.Verify.TypedKernelInvPfl
-open Percolator.Verify.TypedLiqPhases Percolator.Verify.TypedLiqMode1 Percolator.Verify.TypedLiqId
+open Percolator.Verify.TypedLiqPhases Percolator.Verify.AbstractLiqMode1Base Percolator.Verify.TypedLiqId
 open Percolator.Verify.TypedLiqMeta (MPq)
 open Percolator.Verify.TypedLiqEnv4
 open Percolator.Verify.TypedVaultSpecs (VaultTokenFields token_slot_present kernel_checkToken_iff)

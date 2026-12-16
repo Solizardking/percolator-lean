@@ -13,7 +13,8 @@ open LeanSVM.Verify.HandlerAuto Percolator Percolator.Core.Kernels Percolator.Co
 open Percolator.Verify.TypedReduceOnlyOffMark Percolator.Verify.TypedReduceOnlyMultiLegDispatch
 open Percolator.Verify.TypedAdlReduceMath Percolator.Verify.TypedAdlTradeStep
 open Percolator.Verify.TypedWindDownAndLiveness Percolator.Verify.TypedWindDownLosingLeg
-open Percolator.Verify.TypedLiqMode1Exists (Below foreign_leg hdr_pfl)
+open Percolator.Verify.AbstractLiqMode1ExistsB (Below)
+open Percolator.Verify.AbstractLiqMode1ExistsA (foreign_leg hdr_pfl)
 open Percolator.Verify.TypedTradeWire3 (QuadFrame QuadWall)
 open Percolator.Verify.TypedOp23SettledMath Percolator.Verify.TypedOp23SettledStep
 open Percolator.Verify.TypedOp23LpGrowModel Percolator.Verify.TypedOp23LpGrowPrims

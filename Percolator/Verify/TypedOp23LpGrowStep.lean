@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedOp23LpGrowInv
-import Percolator.Verify.TypedLiqMode1StackFrame
+import Percolator.Verify.AbstractLiqMode1StackFrame
 import Percolator.Verify.TypedOp23SettledStep
 
 /-!
@@ -18,8 +18,9 @@ open Percolator.Core.Kernels.Specs Percolator.Verify.TypedReduceOnlyOffMark
 open Percolator.Verify.TypedReduceOnlyMultiLegDispatch Percolator.Verify.TypedAdlReduceMath
 open Percolator.Verify.TypedAdlReducePrims Percolator.Verify.TypedAdlTradeHyps
 open Percolator.Verify.TypedAdlTradeStep Percolator.Verify.TypedWindDownAndLiveness
-open Percolator.Verify.TypedLiqMode1Exists (Below foreign_leg)
-open Percolator.Verify.TypedLiqMode1StackFrame (findOrAllocLegSlot_belowSp settleAndRefreshLeg_belowSp)
+open Percolator.Verify.AbstractLiqMode1ExistsB (Below)
+open Percolator.Verify.AbstractLiqMode1ExistsA (foreign_leg)
+open Percolator.Verify.AbstractLiqMode1StackFrame (findOrAllocLegSlot_belowSp settleAndRefreshLeg_belowSp)
 open Percolator.Verify.TypedTradeWire3 (QuadFrame QuadWall)
 open Percolator.Verify.TypedOp23SettledMath Percolator.Verify.TypedOp23SettledRefresh
 open Percolator.Verify.TypedOp23SettledStep Percolator.Verify.TypedOp23LpGrowModel

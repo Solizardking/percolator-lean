@@ -14,7 +14,7 @@ namespace Percolator.Verify.TypedResolveDebtT2B
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Math Percolator
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open TypedChainComposition TypedPnlSolvent TypedResolveFrontedDebt
-open TypedTradeWire1 TypedTradeWire2 TypedLiqPhases TypedLiqMode1 TypedLiqId
+open TypedTradeWire1 TypedTradeWire2 TypedLiqPhases AbstractLiqMode1Base TypedLiqId
 open TypedKernelInvPfl
 open TypedResolveDebtBase TypedResolveDebtKernelsA TypedResolveDebtLegOps
 open TypedResolveDebtLegKernels TypedResolveDebtDmp

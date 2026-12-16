@@ -17,7 +17,7 @@ open Percolator.Verify.TypedReduceOnlyOffMark Percolator.Verify.TypedReduceOnlyM
 open Percolator.Verify.TypedAdlReduceMath Percolator.Verify.TypedAdlTradeHyps
 open Percolator.Verify.TypedAdlTradeStep Percolator.Verify.TypedWindDownAndLiveness
 open Percolator.Verify.TypedGeneralLiveness (SyncFits)
-open Percolator.Verify.TypedLiqMode1Exists (Below)
+open Percolator.Verify.AbstractLiqMode1ExistsB (Below)
 open Percolator.Verify.TypedTradeWire3 (QuadFrame QuadWall legPtrAt_inSpan_pfl)
 open Percolator.Verify.TypedOp23SettledMath Percolator.Verify.TypedOp23SettledDeltas
 open Percolator.Verify.TypedOp23SettledHyps Percolator.Verify.TypedOp23SettledStep
@@ -116,10 +116,10 @@ theorem tradeCore_mode1_settled_exists {d m pL pS args : Ptr} (qf : QuadFrame d 
       (legPtrAt_inSpan_pfl qf.pfS H.hiS h)
   have hHS7 : PortfolioHeader.read s7 pS = PortfolioHeader.read s6 pS :=
     PortfolioHeader.read_eq_of_mem_agree fS.vp fun x hx =>
-      (hPflS_7 x (TypedLiqMode1Exists.hdr_pfl hx)).symm
+      (hPflS_7 x (AbstractLiqMode1ExistsA.hdr_pfl hx)).symm
   have hHL8 : PortfolioHeader.read s8 pL = PortfolioHeader.read s7 pL :=
     PortfolioHeader.read_eq_of_mem_agree fL.vp fun x hx =>
-      (hPflL_8 x (TypedLiqMode1Exists.hdr_pfl hx)).symm
+      (hPflL_8 x (AbstractLiqMode1ExistsA.hdr_pfl hx)).symm
   have hS7_eq : Leg.read s7 (legPtrAt pS H.slotS) = Leg.read s6 (legPtrAt pS H.slotS) :=
     Leg.read_eq_of_mem_agree fS.vl fun x hx => (hPflS_7 x (legPtrAt_inSpan_pfl qf.pfS H.hiS hx)).symm
   have hL8_eq : Leg.read s8 (legPtrAt pL H.slotL) = Leg.read s7 (legPtrAt pL H.slotL) :=

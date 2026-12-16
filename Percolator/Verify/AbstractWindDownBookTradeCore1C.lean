@@ -50,8 +50,8 @@ theorem close_book {d m pL pS args : Ptr} {mk : Pubkey} {s s' : SvmState}
     rcases hOr with rfl | rfl
     · decide
     · decide
-  obtain ⟨iL, hLocL, h⟩ := SvmPeel.bind_pureM_ok (hm := ⟨TypedLiqMode1.findLegLoop_pureM _ _ _⟩) h
-  obtain ⟨iS, hLocS, h⟩ := SvmPeel.bind_pureM_ok (hm := ⟨TypedLiqMode1.findLegLoop_pureM _ _ _⟩) h
+  obtain ⟨iL, hLocL, h⟩ := SvmPeel.bind_pureM_ok (hm := ⟨AbstractLiqMode1Base.findLegLoop_pureM _ _ _⟩) h
+  obtain ⟨iS, hLocS, h⟩ := SvmPeel.bind_pureM_ok (hm := ⟨AbstractLiqMode1Base.findLegLoop_pureM _ _ _⟩) h
   obtain ⟨hIdxReq, h⟩ := SvmPeel.bind_require_ok h
   simp only [Bool.and_eq_true, decide_eq_true_eq, UInt64.lt_iff_toNat_lt] at hIdxReq
   have hiL : iL.toNat < 8 := hIdxReq.1
@@ -64,8 +64,8 @@ theorem close_book {d m pL pS args : Ptr} {mk : Pubkey} {s s' : SvmState}
     (findLegLoop_spec (h := hLocS)).2.elim (·.2.2.1.1) fun h0 => absurd (h0.1 ▸ hiS) (by decide)
   have hMidS1 : (Leg.read s1 (legPtrAt pS iS)).marketId = mid :=
     (findLegLoop_spec (h := hLocS)).2.elim (·.2.2.1.2) fun h0 => absurd (h0.1 ▸ hiS) (by decide)
-  obtain ⟨⟨⟩, hLML, h⟩ := SvmPeel.bind_pureM_ok (hm := ⟨TypedLiqMode1.legRequireMarket_pure _ _ _⟩) h
-  obtain ⟨⟨⟩, hLMS, h⟩ := SvmPeel.bind_pureM_ok (hm := ⟨TypedLiqMode1.legRequireMarket_pure _ _ _⟩) h
+  obtain ⟨⟨⟩, hLML, h⟩ := SvmPeel.bind_pureM_ok (hm := ⟨AbstractLiqMode1Base.legRequireMarket_pure _ _ _⟩) h
+  obtain ⟨⟨⟩, hLMS, h⟩ := SvmPeel.bind_pureM_ok (hm := ⟨AbstractLiqMode1Base.legRequireMarket_pure _ _ _⟩) h
   have hMktL1 : (Leg.read s1 (legPtrAt pL iL)).market = mk :=
     ((Leg.require_market_ok_iff ..).mp hLML).1.trans hK1.val
   have hMktS1 : (Leg.read s1 (legPtrAt pS iS)).market = mk :=

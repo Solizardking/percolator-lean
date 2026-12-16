@@ -19,7 +19,7 @@ open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.TypedGeneralLiveness Percolator.Verify.TypedLiqMultiLegCover
 open Percolator.Verify.TypedWindDownAndLiveness Percolator.Verify.TypedWindDownTrace
 open Percolator.Verify.TypedLiqForwardHelpers Percolator.Verify.TypedTradeWire3
-open Percolator.Verify.TypedLiqMode1Exists Percolator.Verify.TypedDepositStep
+open Percolator.Verify.AbstractLiqMode1ExistsB Percolator.Verify.TypedDepositStep
 open Percolator.Verify.TypedTradeChainHelpers Percolator.Verify.TypedTradePrefixRun
 open Percolator.Verify.TypedOutageExit
 

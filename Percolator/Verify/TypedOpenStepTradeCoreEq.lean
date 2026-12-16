@@ -6,7 +6,7 @@ open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedKernelInvPfl
 open Percolator.Verify.TypedTradeWire3 Percolator.Verify.TypedCoreExactRules
 open Percolator.Verify.TypedOpenEquityKernels Percolator.Verify.TypedOpenSettleEquity
-open Percolator.Verify.TypedLiqMode1Helpers2 Percolator.Verify.TypedOpenStepTradeDefs
+open Percolator.Verify.AbstractLiqMode1Helpers2 Percolator.Verify.TypedOpenStepTradeDefs
 open Percolator.Verify.TypedOpenStepSpread Percolator.Verify.TypedOpenStepTradeFields
 open Percolator.Verify.TypedOpenStepTradeCore Percolator.Verify.TypedOpenStepTradeM01
 

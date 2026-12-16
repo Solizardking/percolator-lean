@@ -16,7 +16,8 @@ open LeanSVM.Verify.HandlerAuto LeanSVM.Verify.WireAuto LeanSVM.CPI
 open Percolator Percolator.OracleAmmMatcher Percolator.OracleAdapter Percolator.Core.Kernels
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedReduceOnlyOffMark Percolator.Verify.TypedReduceOnlyMultiLegDispatch
-open Percolator.Verify.TypedLiqMode1Exists (Below hdr_pfl)
+open Percolator.Verify.AbstractLiqMode1ExistsB (Below)
+open Percolator.Verify.AbstractLiqMode1ExistsA (hdr_pfl)
 open Percolator.Verify.TypedTradeWire3 Percolator.Verify.TypedAdlReduceMath
 open Percolator.Verify.TypedMatcherBatchLoop Percolator.Verify.TypedOp23OracleAmmQuote
 open Percolator.Verify.TypedOp23SettledHyps Percolator.Verify.TypedOp23SettledOracleAmmHyps
@@ -136,8 +137,8 @@ theorem build_settledMultiHyps_postCpi {sM sQuote tM sC : SvmState} {f : Matcher
     have eq (off : UInt64) (h : off.toNat + 8 ≤ 40) :
         t.readU64 (freshCtx + off) = tail.sLoop.readU64 (freshCtx + off) := by
       have addr := freshAdd off h
-      exact (TypedLiqMode1Exists.cell_eq ht (by omega) (by omega)
-        (fun _ hx => TypedLiqMode1Exists.stack_not_wall pf hx)).trans
+      exact (AbstractLiqMode1ExistsB.cell_eq ht (by omega) (by omega)
+        (fun _ hx => AbstractLiqMode1ExistsB.stack_not_wall pf hx)).trans
         (tightWrite.readU64_eq_of_disj (by omega) (by
           have : STACK_MEM_HI.toNat < 2 ^ 64 := by decide
           omega) (fun _ _ h => h.elim))
@@ -153,10 +154,10 @@ theorem build_settledMultiHyps_postCpi {sM sQuote tM sC : SvmState} {f : Matcher
       rw [UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by omega)]
     have addr : (f.mktArr + UInt64.ofNat (i * 8)).toNat = f.mktArr.toNat + i * 8 := by
       rw [u64_add_toNat_noWrap (by omega), offNat]
-    have afterCore := TypedLiqMode1Exists.cell_eq ht (c := f.mktArr + UInt64.ofNat (i * 8))
+    have afterCore := AbstractLiqMode1ExistsB.cell_eq ht (c := f.mktArr + UInt64.ofNat (i * 8))
       (by
         have := pre.arrayAbove
-        omega) (by omega) (fun _ hx => TypedLiqMode1Exists.stack_not_wall pf hx)
+        omega) (by omega) (fun _ hx => AbstractLiqMode1ExistsB.stack_not_wall pf hx)
     have afterWrite := writeBelow.readU64_eq_of_disj (p := f.mktArr + UInt64.ofNat (i * 8))
       (by
         have := pre.arrayAbove
@@ -182,7 +183,7 @@ theorem build_settledMultiHyps_postCpi {sM sQuote tM sC : SvmState} {f : Matcher
     exact afterCore.trans (afterWrite.trans (afterSetup.trans afterCpi))
   have memP (x) (hx : QuadWall f.dData mCore pL pS x) : tail.sCore.mem x = sM.mem x := by
     have above : STACK_MEM_HI.toNat ≤ x.toNat := Nat.le_of_not_lt (fun h =>
-      (TypedLiqMode1Exists.stack_not_wall pf h) hx)
+      (AbstractLiqMode1ExistsB.stack_not_wall pf h) hx)
     exact mem x (not_or.mpr ⟨Nat.not_lt.mpr above, pre.disjoint x hx⟩)
   have legL (j : UInt64) (hj : j.toNat < 8) :
       Leg.read tail.sCore (legPtrAt pL j) = Leg.read sM (legPtrAt pL j) :=

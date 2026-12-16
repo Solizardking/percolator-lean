@@ -5,9 +5,9 @@ open LeanSVM.Verify.AgaveAuto Percolator Percolator.Core.Kernels Percolator.Core
 open Percolator.Core.TradeAndLiqOps Percolator.Verify.TypedChainComposition
 open Percolator.Verify.TypedKernelInvPfl Percolator.Verify.TypedTradeWire1
 open Percolator.Verify.TypedTradeWire2 Percolator.Verify.TypedTradeWire3
-open Percolator.Verify.TypedLiqPhases Percolator.Verify.TypedLiqMode1 Percolator.Verify.TypedLiqId
+open Percolator.Verify.TypedLiqPhases Percolator.Verify.AbstractLiqMode1Base Percolator.Verify.TypedLiqId
 open Percolator.Verify.TypedLiqEnv4 Percolator.Verify.AbstractOpenOwnerBase
-open Percolator.Verify.TypedOpenEquityKernels Percolator.Verify.TypedLiqMode1Helpers2
+open Percolator.Verify.TypedOpenEquityKernels Percolator.Verify.AbstractLiqMode1Helpers2
 open Percolator.Verify.TypedOpenStepTradeM01 Percolator.Verify.TypedOpenStepDmpHelpers
 open Percolator.Verify.TypedOpenStepLiqHelpers
 private theorem liq_lt3 {j : Nat} (h : j ∈ [0, 1, 2]) : j < 3 := by

@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedLiqMode1Helpers
+import Percolator.Verify.AbstractLiqMode1HelpersA
 import Percolator.Verify.TypedGeneralLiveness
 import LeanSVM.Verify.WitnessAuto
 import LeanSVM.Verify.Hygiene
@@ -8,7 +8,7 @@ namespace Percolator.Verify.AbstractCoreDustClear
 open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritable requireKeyEq requireKeyNe getClockSlot
 open LeanSVM.Verify MathSpecs DoStep WitnessAuto LeanSVM.Input HandlerAuto ExecAuto TxBuilderAuto WireAuto ChainLiveness
   TxCommitFrame TxForward FrameAuto ConstructiveChainAuto Percolator TypedAccounts Core Kernels Kernels.Specs
-  TradeAndLiqOps TypedWindDownAndLiveness TypedWindDownTrace TypedGeneralLiveness TypedLiqMode1Helpers
+  TradeAndLiqOps TypedWindDownAndLiveness TypedWindDownTrace TypedGeneralLiveness AbstractLiqMode1HelpersA
 open TypedMultiMarketOutageExit (load_sideSel)
 /-- A cap-0 leg (`legCloseCap rawB oi r = 0`) with `0 < oi ≤ r` satisfies `rawB * oi < r`. -/
 theorem dust_share_lt_one {rawB oi r : UInt64} {s t : SvmState} (hSp : StackRoom s 8) (hOi : 0 < oi.toNat)
@@ -181,7 +181,7 @@ theorem handleClearDeadLeg_active_dust_ok (bounds : AgaveTxBounds c (op17Metas d
   obtain ⟨sA1, hK1, spK1, cK1⟩ := ctx_set_Leg_entryK f0 c0 (if L0.side = SIDE_LONG then M0.kLong else M0.kShort)
   obtain ⟨sA2, hK2, spK2, cK2⟩ := ctx_set_Leg_posPnl f0 cK1 0
   have hRmSync : StackRoom sA2 40 := (room.mono (by omega)).of_sp_eq (spK2.trans spK1)
-  obtain ⟨_, sa, hSync1, -⟩ := sync_act pf idxLt c.slot cK2 hRmSync target.2.2.2.1 target.2.2.2.2 hF
+  obtain ⟨_, sa, hSync1, -⟩ := TypedGeneralLiveness.sync_act pf idxLt c.slot cK2 hRmSync target.2.2.2.1 target.2.2.2.2 hF
   obtain ⟨_, _, _, _, _, hMmN, hImN, lockFits, capFits⟩ := hF
   obtain ⟨nM, nI, a1, a2, cs, lf1, -⟩ :=
     syncLegMargins_spec pf idxLt c.slot sA2 sa cK2.rd cK2.rm cK2.rh cK2.rl hRmSync hSync1
@@ -197,7 +197,7 @@ theorem handleClearDeadLeg_active_dust_ok (bounds : AgaveTxBounds c (op17Metas d
     exact bind_step hK1 (bind_step (rfl : realizeWinnerPnl _ _ _ 0 sA1 = .ok 0 sA1)
       (bind_step hK2 (bind_step hSync1 rfl)))
   have hSpA := StackStep.room_after (need := 56) (k := 56) room
-    (TypedLiqMode1.settle_keeps pf idxLt c.slot true (room.mono (by omega)) hset).2
+    (AbstractLiqMode1Base.settle_keeps pf idxLt c.slot true (room.mono (by omega)) hset).2
   have c1 := (Ctx.init (s := sa)).cc cs.rd cs.rm cs.rh cs.rl
   obtain ⟨s1, h1, sp1, c2⟩ := closeSingleLegSide_active_dust_ok f0 c1 L0.side L0.rawBasis
     (hSpA.mono (by omega)) dust.1 dust.2.1 dust.2.2

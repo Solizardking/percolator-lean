@@ -95,11 +95,11 @@ private theorem refreshLeg_frames {c : Chain} {metas : List TxAccMeta} {sg : Lis
   have hSp : StackRoom sC (40 + 8 + 8) := hClkS.room_after (need := 40 + 8 + 8) hR0
   svm_peel_all h
   obtain ⟨slotIdx, sF, hFind, h⟩ := (bind_ok_iff ..).mp h
-  rw [TypedLiqMode1.findLegLoop_pureM _ _ _ _ _ _ hFind] at h
+  rw [AbstractLiqMode1Base.findLegLoop_pureM _ _ _ _ _ _ hFind] at h
   obtain ⟨hLt, h⟩ := SvmPeel.bind_require_ok h
   have hi : slotIdx.toNat < 8 := UInt64.lt_iff_toNat_lt.mp (by simpa only [decide_eq_true_eq] using hLt)
   obtain ⟨_, sReq, hReq, h⟩ := (bind_ok_iff ..).mp h
-  rw [TypedLiqMode1.legRequireMarket_pure _ _ _ _ _ _ hReq] at h
+  rw [AbstractLiqMode1Base.legRequireMarket_pure _ _ _ _ _ _ hReq] at h
   rcases dmp_ifRun h with ⟨-, h⟩ | ⟨-, h⟩
   all_goals
     svm_peel_step h
@@ -140,11 +140,11 @@ private theorem clearDeadLeg_frames (w : TypedWorld) {c : Chain} {metas : List T
   have qClk := KeepsMid.of_memStackOr pf.vm hClkM fun _ _ hF => hF
   svm_peel_all h
   obtain ⟨idx, sF, hFind, h⟩ := (bind_ok_iff ..).mp h
-  rw [TypedLiqMode1.findLegLoop_pureM _ _ _ _ _ _ hFind] at h
+  rw [AbstractLiqMode1Base.findLegLoop_pureM _ _ _ _ _ _ hFind] at h
   obtain ⟨hLt, h⟩ := SvmPeel.bind_require_ok h
   have hi : idx.toNat < 8 := UInt64.lt_iff_toNat_lt.mp (by simpa only [decide_eq_true_eq] using hLt)
   obtain ⟨_, sReq, hReq, h⟩ := (bind_ok_iff ..).mp h
-  rw [TypedLiqMode1.legRequireMarket_pure _ _ _ _ _ _ hReq] at h
+  rw [AbstractLiqMode1Base.legRequireMarket_pure _ _ _ _ _ _ hReq] at h
   svm_peel_all h
   obtain ⟨_, sSet, hSet, h⟩ := (bind_ok_iff ..).mp h
   obtain ⟨stS, qS⟩ := (settleAndRefreshLeg_idk pf hi slot true).run
@@ -171,11 +171,11 @@ private theorem claimResolved_frames (w : TypedWorld) {c : Chain} {metas : List 
   refine dmp_coreOpFrames u cert0.1 ?_
   svm_peel_all h
   obtain ⟨idx, sF, hFind, h⟩ := (bind_ok_iff ..).mp h
-  rw [TypedLiqMode1.findLegLoop_pureM _ _ _ _ _ _ hFind] at h
+  rw [AbstractLiqMode1Base.findLegLoop_pureM _ _ _ _ _ _ hFind] at h
   obtain ⟨hLt, h⟩ := SvmPeel.bind_require_ok h
   have hi : idx.toNat < 8 := UInt64.lt_iff_toNat_lt.mp (by simpa only [decide_eq_true_eq] using hLt)
   obtain ⟨_, sReq, hReq, h⟩ := (bind_ok_iff ..).mp h
-  rw [TypedLiqMode1.legRequireMarket_pure _ _ _ _ _ _ hReq] at h
+  rw [AbstractLiqMode1Base.legRequireMarket_pure _ _ _ _ _ _ hReq] at h
   svm_peel_all h
   rcases dmp_ifRun h with ⟨-, h⟩ | ⟨-, h⟩
   · svm_peel_step h

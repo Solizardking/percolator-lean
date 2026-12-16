@@ -328,7 +328,6 @@ import Percolator.Verify.TypedSameSlotPoolZeroDelay
 import Percolator.Verify.TypedLiqPartialBase
 import Percolator.Verify.TypedLiqSettleHelpers
 import Percolator.Verify.TypedLiqSettleSpec
-import Percolator.Verify.TypedLiqMode1Post
 import Percolator.Verify.TypedLiqTailPost
 import Percolator.Verify.TypedLiqFeeCpi
 import Percolator.Verify.TypedLiqPrefix
@@ -440,10 +439,6 @@ import Percolator.Verify.TypedCoreLiveFrameMatcher
 import Percolator.Verify.TypedCoreForeignPoolFrame
 import Percolator.Verify.TypedAgavePoolHistoryProjection
 import Percolator.Verify.TypedAuthenticInterleavedPoolHistory
-import Percolator.Verify.TypedLiqMode1Exact
-import Percolator.Verify.TypedLiqMode1Headline
-import Percolator.Verify.TypedLiqMode1Helpers2
-import Percolator.Verify.TypedLiqMode1AgaveHyps
 import Percolator.Verify.TypedOpenEquityKernels
 import Percolator.Verify.TypedOpenSettleEquity
 import Percolator.Verify.TypedOpenSettleHelpers
@@ -693,3 +688,8 @@ import Percolator.Verify.AbstractOracleFieldSimpleOps
 import Percolator.Verify.AbstractOracleFieldTrade
 import Percolator.Verify.AbstractOracleFieldDmp
 import Percolator.Verify.AbstractOracleFieldLiq
+import Percolator.Verify.AbstractLiqMode1Post
+import Percolator.Verify.AbstractLiqMode1Exact
+import Percolator.Verify.AbstractLiqMode1HeadlineC
+import Percolator.Verify.AbstractLiqMode1Helpers2
+import Percolator.Verify.AbstractLiqMode1AgaveHyps

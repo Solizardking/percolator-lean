@@ -13,7 +13,7 @@ open Percolator Percolator.Core Percolator.Core.Kernels Percolator.Core.Kernels.
 open Percolator.Core.TradeAndLiqOps Percolator.Verify.TypedChainComposition
 open Percolator.Verify.TypedToken2022Vault Percolator.Verify.TypedTradeWire1
 open Percolator.Verify.TypedKernelInvPfl Percolator.Verify.TypedLiqPhases
-open Percolator.Verify.TypedLiqMode1 Percolator.Verify.TypedLiqId Percolator.Verify.TypedLiqEnv4
+open Percolator.Verify.AbstractLiqMode1Base Percolator.Verify.TypedLiqId Percolator.Verify.TypedLiqEnv4
 open Percolator.Verify.TypedLiqMeta (MPq)
 open Percolator.Verify.TypedTradeWire2 Percolator.Verify.TypedCoreMarketIdKernels
 open Percolator.Verify.TypedCoreMarketIdLiq Percolator.Verify.TypedCoreLiveFrameVault

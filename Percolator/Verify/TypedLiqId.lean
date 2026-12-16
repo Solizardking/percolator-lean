@@ -1,10 +1,10 @@
 /- Identity, memory frames, and guarded locked-margin sums for liquidation kernels. -/
 import Percolator.Verify.TypedTradeWire1
 import Percolator.Verify.TypedLiqPhases
-import Percolator.Verify.TypedLiqMode1
+import Percolator.Verify.AbstractLiqMode1Base
 namespace Percolator.Verify.TypedLiqId
 open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs Percolator Percolator.Core.Kernels
-open Percolator.Core.Kernels.Specs Percolator.Verify.TypedLiqMode1 Percolator.Verify.TypedTradeWire1
+open Percolator.Core.Kernels.Specs Percolator.Verify.AbstractLiqMode1Base Percolator.Verify.TypedTradeWire1
 open Percolator.Verify.TypedKernelInvPfl Percolator.Verify.TypedLiqPhases
 open Percolator.Verify.TypedChainComposition (MktGlobalInv mktFrozenFields DexBucketsConserved)
 theorem debitFree_id_frame_gsum {d m p : Ptr} (pf : PFrame d m p) {slotIdx : UInt64} (hi : slotIdx.toNat < 8)

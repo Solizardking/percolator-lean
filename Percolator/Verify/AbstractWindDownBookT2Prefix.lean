@@ -11,7 +11,7 @@ namespace Percolator.Verify.AbstractWindDownBookT2Prefix
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum LeanSVM.Verify.MathSpecs LeanSVM.Math Percolator
   TypedChainComposition TypedChainSums TypedTradeWire1 TypedTradeWire2 TypedLiqPhases TypedKernelInvPfl
-  Percolator.Core.Kernels Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps TypedLiqMode1 TypedLiqId
+  Percolator.Core.Kernels Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps AbstractLiqMode1Base TypedLiqId
   TypedLiqEnv4 LeanSVM.Verify.AgaveAuto TypedMarketSumsTransport TypedMarketSumsT1 TypedMarketSumsT2
   TypedChainSums.Transport TypedPoolBucketT2Fee TypedPoolBucketT2 AbstractWindDownBookBase
   AbstractWindDownBookTransport AbstractWindDownBookKernels1 AbstractWindDownBookKernels2 AbstractWindDownBookKernels3
@@ -50,15 +50,15 @@ theorem liq_prefix_state_book {input : Ptr} {s sPost : SvmState} (hSp : StackRoo
       (Leg.read sIn (legPtrAt victim.dataPtr slotIdx)).rawBasis = rawB := by
   unfold handleLiquidate at h
   obtain ⟨⟨dex, mkt, victim, liqTok, mint, vault, tokProg, slice, pid⟩, hParse, h⟩ :=
-    SvmPeel.bind_pureM_ok (hm := ⟨TypedLiqMode1.liqUnpack_pure _⟩) h
+    SvmPeel.bind_pureM_ok (hm := ⟨AbstractLiqMode1Base.liqUnpack_pure _⟩) h
   obtain ⟨n, hn, h⟩ := SvmPeel.bind_pureM_ok (hm := ⟨PureM.numAccounts _⟩) h
-  obtain ⟨mode, _, h⟩ := SvmPeel.bind_pureM_ok (hm := ⟨TypedLiqMode1.loadOptU8_pure _ _ _⟩) h
+  obtain ⟨mode, _, h⟩ := SvmPeel.bind_pureM_ok (hm := ⟨AbstractLiqMode1Base.loadOptU8_pure _ _ _⟩) h
   obtain ⟨hMode, h⟩ := bind_require_ok h
-  obtain ⟨reqQty, _, h⟩ := SvmPeel.bind_pureM_ok (hm := ⟨TypedLiqMode1.loadOptU64_pure _ _ _⟩) h
-  obtain ⟨⟨⟩, hDMP, h⟩ := SvmPeel.bind_pureM_ok (hm := ⟨TypedLiqMode1.checkDMP_pure dex mkt victim pid⟩) h
+  obtain ⟨reqQty, _, h⟩ := SvmPeel.bind_pureM_ok (hm := ⟨AbstractLiqMode1Base.loadOptU64_pure _ _ _⟩) h
+  obtain ⟨⟨⟩, hDMP, h⟩ := SvmPeel.bind_pureM_ok (hm := ⟨AbstractLiqMode1Base.checkDMP_pure dex mkt victim pid⟩) h
   iterate 2 obtain ⟨⟨⟩, linked, h⟩ := SvmPeel.bind_pureM_ok (hm := ⟨PureM.requireKeyEq _ _ _⟩) h
   have pf := hPF dex mkt victim liqTok mint vault tokProg slice pid hParse hDMP ‹_› ‹_›
-  obtain ⟨⟨⟩, hVM, h⟩ := SvmPeel.bind_pureM_ok (hm := ⟨TypedLiqMode1.vaultMint_pure _ _ _ _⟩) h
+  obtain ⟨⟨⟩, hVM, h⟩ := SvmPeel.bind_pureM_ok (hm := ⟨AbstractLiqMode1Base.vaultMint_pure _ _ _ _⟩) h
   obtain ⟨⟨⟩, hKN, h⟩ := SvmPeel.bind_pureM_ok (hm := ⟨PureM.requireKeyNe _ _ _⟩) h
   obtain ⟨hSt, h⟩ := bind_require_ok (bind_loadU8_ok h)
   have hNotRes : (Market.read s mkt.dataPtr).status ≠ STATUS_RESOLVED := by
@@ -66,14 +66,14 @@ theorem liq_prefix_state_book {input : Ptr} {s sPost : SvmState} (hSp : StackRoo
     rw [hAct]
     decide
   obtain ⟨curSlot, sIn, hClock, h⟩ := (bind_ok_iff _ _ _ _ _).mp h
-  obtain ⟨cm, cs, cr⟩ := TypedLiqMode1.getClockSlot_stk (hSp.mono (by omega)) hClock
+  obtain ⟨cm, cs, cr⟩ := AbstractLiqMode1Base.getClockSlot_stk (hSp.mono (by omega)) hClock
   have hSpIn := cs.room_after (need := 2008) hSp
-  obtain ⟨⟨⟩, _, h⟩ := SvmPeel.bind_pureM_ok (hm := ⟨TypedLiqMode1.oracleFresh_pure _ _⟩) h
+  obtain ⟨⟨⟩, _, h⟩ := SvmPeel.bind_pureM_ok (hm := ⟨AbstractLiqMode1Base.oracleFresh_pure _ _⟩) h
   obtain ⟨mid, hMidR, h⟩ := SvmPeel.bind_pureM_ok h
   have hMidEq : (Market.read sIn mkt.dataPtr).marketId = mid := ((loadU64_ok_iff ..).mp hMidR).1.symm
-  obtain ⟨slotIdx, hLoc, h⟩ := SvmPeel.bind_pureM_ok (hm := ⟨TypedLiqMode1.findLegLoop_pureM _ _ _⟩) h
+  obtain ⟨slotIdx, hLoc, h⟩ := SvmPeel.bind_pureM_ok (hm := ⟨AbstractLiqMode1Base.findLegLoop_pureM _ _ _⟩) h
   obtain ⟨hIndex, h⟩ := bind_require_ok h
-  obtain ⟨⟨⟩, hLM, h⟩ := SvmPeel.bind_pureM_ok (hm := ⟨TypedLiqMode1.legRequireMarket_pure _ _ _⟩) h
+  obtain ⟨⟨⟩, hLM, h⟩ := SvmPeel.bind_pureM_ok (hm := ⟨AbstractLiqMode1Base.legRequireMarket_pure _ _ _⟩) h
   have hMktEq : (Leg.read sIn (legPtrAt victim.dataPtr slotIdx)).market = readPubkey sIn mkt.keyPtr :=
     ((Leg.require_market_ok_iff ..).mp hLM).1
   obtain ⟨side, hSideR, h⟩ := SvmPeel.bind_pureM_ok h
@@ -85,7 +85,7 @@ theorem liq_prefix_state_book {input : Ptr} {s sPost : SvmState} (hSp : StackRoo
   obtain ⟨-, h⟩ := bind_require_ok (bind_loadU64_ok h)
   have hi : slotIdx.toNat < 8 := UInt64.lt_iff_toNat_lt.mp (of_decide_eq_true hIndex)
   obtain ⟨shortfall, sSettle, hSettle, h⟩ := (bind_ok_iff _ _ _ _ _).mp h
-  obtain ⟨hKS, hStS⟩ := TypedLiqMode1.settle_keeps pf hi curSlot (mode == 0) (hSpIn.mono (by omega)) hSettle
+  obtain ⟨hKS, hStS⟩ := AbstractLiqMode1Base.settle_keeps pf hi curSlot (mode == 0) (hSpIn.mono (by omega)) hSettle
   have hSpS := hStS.room_after (need := 1952) hSpIn
   simp only [Bool.and_eq_true, bne_iff_ne, ne_eq, decide_eq_true_eq] at hOpen
   let cap := (PortfolioHeader.read sSettle victim.dataPtr).capital

@@ -13,7 +13,7 @@ namespace Percolator.Verify.AbstractWindDownBookT2
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum LeanSVM.Verify.MathSpecs Percolator TypedChainComposition
   TypedChainSums TypedTradeWire1 TypedTradeWire2 TypedLiqPhases TypedKernelInvPfl Percolator.Core.Kernels
-  Percolator.Core.Kernels.Specs TypedLiqMode1 TypedLiqId TypedLiqEnv4 LeanSVM.Verify.AgaveAuto
+  Percolator.Core.Kernels.Specs AbstractLiqMode1Base TypedLiqId TypedLiqEnv4 LeanSVM.Verify.AgaveAuto
   AbstractWindDownBookBase AbstractWindDownBookKernels1 AbstractWindDownBookKernels2 AbstractWindDownBookT1Aux
   AbstractWindDownBookT2Fee AbstractWindDownBookTwoPfl AbstractWindDownBookT2Aux AbstractWindDownBookT2Mode1
   AbstractWindDownBookT2Commit0 AbstractWindDownBookT2Commit1 AbstractWindDownBookT2Prefix

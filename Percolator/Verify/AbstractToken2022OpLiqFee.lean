@@ -11,7 +11,7 @@ open LeanSVM.Verify.SplTransferAuto LeanSVM.Verify.AgaveAuto TypedArrayAuto Wire
 open Percolator.Core.TradeAndLiqOps Percolator.Core.Kernels.Specs
 open Percolator.Core.Kernels hiding getClockSlot
 open Percolator.Verify.TypedToken2022Vault Percolator.Verify.AbstractToken2022VaultBase
-open Percolator.Verify.TypedLiqMode1 Percolator.Verify.TypedLiqPhases
+open Percolator.Verify.AbstractLiqMode1Base Percolator.Verify.TypedLiqPhases
 open Percolator.Verify.TypedTradeWire1 Percolator.Verify.TypedTradeWire2
 open Percolator.Verify.TypedLiqId Percolator.Verify.TypedKernelInvPfl Percolator.Verify.TypedLiqEnv4
 

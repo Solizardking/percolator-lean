@@ -32,7 +32,7 @@ theorem liquidation_trigger_fee_and_bound
       (ix : LeanSVM.ByteSlice) (pid : Ptr),
       LiquidateBaseAccs.unpack input s =
         .ok (dex, mkt, victim, liqTok, mint, vault, tokProg, ix, pid) s →
-      TypedLiqMode1.checkDMP dex mkt victim pid s = .ok () s →
+      AbstractLiqMode1Base.checkDMP dex mkt victim pid s = .ok () s →
       PFrame dex.dataPtr mkt.dataPtr victim.dataPtr)
     (run : handleLiquidate input s = .ok () post) :
     ∃ (dex mkt victim liqTok mint vault tokProg : AccountView) (ix : LeanSVM.ByteSlice) (pid : Ptr)

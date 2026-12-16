@@ -4,7 +4,7 @@ namespace Percolator.Verify.TypedCoreMarketIdTrade
 open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.TypedTradeWire1 Percolator.Verify.TypedTradeWire3
-open Percolator.Verify.TypedLiqMode1 Percolator.Verify.TypedCoreMarketIdKernels
+open Percolator.Verify.AbstractLiqMode1Base Percolator.Verify.TypedCoreMarketIdKernels
 open Percolator.Verify.TypedCoreMarketIdLiq
 private theorem hPure {α : Type} {act : SolanaM α} {f : α → SolanaM Unit} {st s' : SvmState}
     (hp : PureM act) (hr : (act >>= f) st = .ok () s') : ∃ a, f a st = .ok () s' := by

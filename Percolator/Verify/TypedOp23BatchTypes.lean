@@ -17,7 +17,7 @@ open Percolator.Verify.TypedReduceOnlyOffMark Percolator.Verify.TypedReduceOnlyM
 open Percolator.Verify.TypedAdlReduceMath Percolator.Verify.TypedAdlTradeHyps
 open Percolator.Verify.TypedAdlTradeCore Percolator.Verify.TypedAdlNettedCore
 open Percolator.Verify.TypedMatcherBatchLoop
-open Percolator.Verify.TypedLiqMode1Exists (Below)
+open Percolator.Verify.AbstractLiqMode1ExistsB (Below)
 open Percolator.Verify.TypedTradeWire3 (QuadFrame QuadWall)
 
 /-- Exact post-state of `matcherOfferWrite o px fq s` (five pure stack writes). -/

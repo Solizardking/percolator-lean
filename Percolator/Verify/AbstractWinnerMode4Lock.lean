@@ -15,7 +15,7 @@ open Percolator Percolator.Core Percolator.Core.Kernels Percolator.Core.Kernels.
 open Percolator.Verify.TypedReduceOnlyMultiLegDispatch
 open Percolator.Verify.TypedGeneralLiveness (SyncFits)
 open Percolator.Verify.TypedLiqForwardHelpers (LiveMarketFacts SuppliedLiveLeg)
-open Percolator.Verify.TypedLiqMode1Exists (Below)
+open Percolator.Verify.AbstractLiqMode1ExistsB (Below)
 open Percolator.Verify.TypedTradeWire3 (QuadWall)
 open Percolator.Verify.TypedMatcherBatchLoop Percolator.Verify.TypedOp23LpGrowWitnessCommon
 open Percolator.Verify.AbstractWinnerFrontedFixture Percolator.Verify.AbstractWinnerMode4Fixture

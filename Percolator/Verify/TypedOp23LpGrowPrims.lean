@@ -14,7 +14,7 @@ open LeanSVM.Verify.HandlerAuto Percolator Percolator.Core.Kernels Percolator.Co
 open Percolator.Verify.TypedWindDownAndLiveness Percolator.Verify.TypedWindDownLosingLeg
 open Percolator.Verify.TypedWindDownTrace (sync_run)
 open Percolator.Verify.TypedGeneralLiveness (kSideOf SyncFits)
-open Percolator.Verify.TypedLiqMode1Helpers
+open Percolator.Verify.AbstractLiqMode1HelpersB
 open Percolator.Verify.TypedOp23SettledMath Percolator.Verify.TypedOp23SettledCtx
 open Percolator.Verify.TypedOp23SettledRealize Percolator.Verify.TypedOp23SettledRefresh
 open Percolator.Verify.TypedOp23SettledSpMeta Percolator.Verify.TypedOp23LpGrowModel
@@ -141,7 +141,7 @@ theorem computeMarginReq_exists (qty markP bps : UInt64) (s : SvmState) (room : 
       2 ^ 64) :
     ∃ t, computeMarginReq qty markP bps s = .ok (hoFeeVal qty markP bps) t ∧
       StackStep s t 16 ∧ MemStackOr s t (fun _ => False) ∧
-      TypedLiqMode1Exists.Below s t (fun _ => False) := by
+      AbstractLiqMode1ExistsB.Below s t (fun _ => False) := by
   by_cases h0 : qty = 0
   · subst h0
     refine ⟨s, ?_, StackStep.refl _ _, MemStackOr.refl _ _,
@@ -163,11 +163,11 @@ theorem computeMarginReq_exists (qty markP bps : UInt64) (s : SvmState) (room : 
       exact UInt64.ofNat_toNat.symm
     have hM1 : MemStackOr s s1 (fun _ => False) := fun x hx => m1 x fun h => hx (Or.inl h)
     have hM2 : MemStackOr s1 s2 (fun _ => False) := fun x hx => m2 x fun h => hx (Or.inl h)
-    have hB1 : TypedLiqMode1Exists.Below s s1 (fun _ => False) :=
+    have hB1 : AbstractLiqMode1ExistsB.Below s s1 (fun _ => False) :=
       ⟨fun x hx => (Math.mulDiv64Ceil_ok_spec qty markP POS_SCALE notW s s1
         (Nat.le_trans (by decide) room.1) h1).2.2.2 x
         (Or.inr (UInt64.le_iff_toNat_le.mpr (Nat.le_of_not_lt fun hl => hx (Or.inl hl)))), st1.2⟩
-    have hB2 : TypedLiqMode1Exists.Below s1 s2 (fun _ => False) :=
+    have hB2 : AbstractLiqMode1ExistsB.Below s1 s2 (fun _ => False) :=
       ⟨fun x hx => (Math.mulDiv64Ceil_ok_spec notW bps BPS_DEN feeW s1 s2
         (st1.room_after room).1 h2).2.2.2 x
         (Or.inr (UInt64.le_iff_toNat_le.mpr (Nat.le_of_not_lt fun hl => hx (Or.inl hl)))), st2.2⟩

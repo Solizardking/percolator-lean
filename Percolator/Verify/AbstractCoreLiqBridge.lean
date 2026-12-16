@@ -1,7 +1,7 @@
 /-
   Percolator.Verify.AbstractCoreLiqBridge
   Commit-level readback for compiled `handleLiquidate` (Op 12), connecting
-  `AbstractCoreLiqFee` + `TypedTradeWire2` / `TypedLiqMode1` / `TypedLiqEnv4` to `AbsRel`.
+  `AbstractCoreLiqFee` + `TypedTradeWire2` / `AbstractLiqMode1Base` / `TypedLiqEnv4` to `AbsRel`.
 -/
 import Percolator.Verify.AbstractWorld
 import Percolator.Verify.AbstractCoreHelpers
@@ -17,7 +17,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.AgaveAuto Pe
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedTradeWire1
 open Percolator.Verify.TypedTradeWire2 Percolator.Verify.TypedLiqPhases
-open Percolator.Verify.TypedLiqMode1 Percolator.Verify.TypedLiqId Percolator.Verify.TypedLiqEnv4
+open Percolator.Verify.AbstractLiqMode1Base Percolator.Verify.TypedLiqId Percolator.Verify.TypedLiqEnv4
 open Percolator.Verify.AbstractWorld Percolator.Verify.AbstractCoreHelpers
 open Percolator.Verify.AbstractCoreTradeBridge Percolator.Verify.AbstractCoreLiqFee
 open Percolator.Verify.AbstractBufferShortfallKernels Percolator.Verify.TypedResolveDebtT2C

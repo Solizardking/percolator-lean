@@ -127,7 +127,7 @@ theorem optIm_skip {α : Type} {c : Bool} {p fc cur : UInt64} {k : SolanaM α} {
     ∃ u, MemStackOr s u (fun _ => False) ∧ StackStep s u 320 ∧ k u = .ok a t := by
   split at h
   · bdn _ u hk
-    obtain ⟨mem, st⟩ := TypedLiqMode1.requirePortfolioIm_stack _ _ _ room hk
+    obtain ⟨mem, st⟩ := AbstractLiqMode1Base.requirePortfolioIm_stack _ _ _ room hk
     exact ⟨u, mem, st, h⟩
   · exact ⟨s, MemStackOr.refl _ _, StackStep.refl _ _, h⟩
 
@@ -185,7 +185,7 @@ theorem handoffTail_exact {d m pL pS : Ptr} (qf : QuadFrame d m pL pS) {iL iS : 
   obtain ⟨r7, oL7, oS7⟩ := r6.stepS qf hiL hiS c7
   have stG := stF.trans st7
   bdn _ s8 hi1
-  obtain ⟨m8, st8⟩ := TypedLiqMode1.requirePortfolioIm_stack _ _ _
+  obtain ⟨m8, st8⟩ := AbstractLiqMode1Base.requirePortfolioIm_stack _ _ _
     (StackStep.room_after (need := 320) (room.mono (by omega)) stG) hi1
   have r8 := r7.stackOnly qf hiL hiS m8
   have stH := stG.trans st8

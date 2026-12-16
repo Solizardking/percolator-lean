@@ -1,7 +1,7 @@
 import Percolator.Verify.TypedReduceOnlyAdmission
 import Percolator.Verify.TypedReduceOnlyForward
 import Percolator.Verify.TypedCoreExactRules
-import Percolator.Verify.TypedLiqMode1Exists
+import Percolator.Verify.AbstractLiqMode1ExistsB
 import LeanSVM.Verify.CalleeLink
 import LeanSVM.Verify.Hygiene
 import LeanSVM.Verify.UInt64ArithAuto
@@ -32,9 +32,10 @@ open Percolator.Verify.TypedCompanionSuite Percolator.Verify.TypedReduceOnlyAdmi
 open Percolator.Verify.TypedReduceOnlyForwardPrefix Percolator.Verify.TypedReduceOnlyForwardStep
 open Percolator.Verify.TypedReduceOnlyForward Percolator.Verify.TypedWindDownAndLiveness
 open Percolator.Verify.TypedWindDownTrace Percolator.Verify.TypedGeneralLiveness
-open Percolator.Verify.TypedLiqForwardHelpers Percolator.Verify.TypedLiqMode1Helpers
-open Percolator.Verify.TypedLiqMode1Exists (foreign_leg hdr_pfl Below)
-open Percolator.Verify.TypedLiqMode1StackFrame Percolator.Verify.TypedTradeWire3
+open Percolator.Verify.TypedLiqForwardHelpers Percolator.Verify.AbstractLiqMode1HelpersA
+open Percolator.Verify.AbstractLiqMode1ExistsA (foreign_leg hdr_pfl)
+open Percolator.Verify.AbstractLiqMode1ExistsB (Below)
+open Percolator.Verify.AbstractLiqMode1StackFrame Percolator.Verify.TypedTradeWire3
 open Percolator.Verify.TypedMultiMarketOutageExit
 
 private theorem u64_eq_ofNat_of_lt {a : UInt64} {n : Nat} (ha : a.toNat = n) (hb : n < 2 ^ 64) :
@@ -380,7 +381,7 @@ theorem syncLegMargins_act_exists {d m p : Ptr} (pf : PFrame d m p) {i : UInt64}
                  postOracle := (if (M.lastOracleSlot == curSlot) = true then 1 else 0),
                  lockedMm := (lockRebal L.lockedMm nM H.capital H.totalLockedMm).1 } ∧
       LockFacts L.lockedMm nM H.capital H.totalLockedMm := by
-  obtain ⟨_, t, run, _⟩ := TypedLiqMode1Helpers.sync_act pf hi curSlot c room hs hr hF
+  obtain ⟨_, t, run, _⟩ := TypedGeneralLiveness.sync_act pf hi curSlot c room hs hr hF
   obtain ⟨nM, nI, hnM, hnI, cs, hLF, -⟩ :=
     syncLegMargins_spec pf hi curSlot s t c.rd c.rm c.rh c.rl room run
   exact ⟨t, nM, nI, run, TypedKernelInvPfl.syncLegMargins_stack pf hi curSlot s t room run,
@@ -466,7 +467,7 @@ theorem quad_transport_other_pfl {d m pA pB : Ptr} (qf : QuadFrame d m pA pB) {i
     (cA : Ctx s0 s1 d m pA (legPtrAt pA iA) D1 M1 HA LA)
     (cB : Ctx s0 s0 d m pB (legPtrAt pB iB) D M HB LB) :
     Ctx s1 s1 d m pB (legPtrAt pB iB) D1 M1 HB LB :=
-  TypedLiqMode1Exists.Ctx.foreign qf hiA hiB cA cB
+  AbstractLiqMode1ExistsA.Ctx.foreign qf hiA hiB cA cB
 
 /-- Pre-debit market state after bilateral OI/rawBasis decrement and ADL reset to `ADL_ONE`. -/
 def baseRedMkt (M : Market) (qty : UInt64) : Market :=
@@ -2516,14 +2517,14 @@ theorem gateDomain_preserves_freshCtx {d m pL pS freshCtx : Ptr} {s t : SvmState
     omega
   · have := hx.2
     rw [h40] at this
-    exact Percolator.Verify.TypedLiqMode1Exists.stack_not_wall qf (by omega) hw
+    exact Percolator.Verify.AbstractLiqMode1ExistsB.stack_not_wall qf (by omega) hw
 
 /-- A stack-backed span above the entry stack pointer is untouched and off the wall. -/
 theorem stackSpan_safe {d m pL pS a : Ptr} {n : UInt64} {s : SvmState} (qf : QuadFrame d m pL pS)
     (hAbove : s.stackSp.toNat ≤ a.toNat) (hHi : a.toNat + n.toNat ≤ STACK_MEM_HI.toNat) :
     a.toNat + n.toNat ≤ 2 ^ 64 ∧ s.stackSp.toNat ≤ a.toNat ∧ ∀ x, inSpan a n x → ¬ QuadWall d m pL pS x := by
   have : STACK_MEM_HI.toNat < 2 ^ 64 := by decide
-  refine ⟨by omega, hAbove, fun x hx => Percolator.Verify.TypedLiqMode1Exists.stack_not_wall qf (by
+  refine ⟨by omega, hAbove, fun x hx => Percolator.Verify.AbstractLiqMode1ExistsB.stack_not_wall qf (by
     have := hx.2
     omega)⟩
 

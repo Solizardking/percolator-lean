@@ -98,10 +98,10 @@ theorem Reads.stepL (qf : QuadFrame d m pL pS) (hiL : iL.toNat < 8) (hiS : iS.to
     (c : Ctx s t d m pL (legPtrAt pL iL) D M H L) :
     Reads t d m pL pS iL iS { T with dex := D, mkt := M, hdrL := H, legL := L } ∧
       OtherLegs s t pL iL ∧ OtherLegs s t pS iS := by
-  have cS := TypedLiqMode1Exists.Ctx.foreign qf hiL hiS c r.ctxS
+  have cS := AbstractLiqMode1ExistsA.Ctx.foreign qf hiL hiS c r.ctxS
   exact ⟨⟨c.rd, c.rm, c.rh, c.rl, cS.rh, cS.rl⟩,
     fun j hj ne => Ctx.other_leg qf.pfL hiL hj ne.symm c,
-    fun j hj _ => TypedLiqMode1Exists.foreign_leg qf hiL hj (op17_wall_of_ctx (qf.pfL.leg hiL) c)⟩
+    fun j hj _ => AbstractLiqMode1ExistsA.foreign_leg qf hiL hj (op17_wall_of_ctx (qf.pfL.leg hiL) c)⟩
 
 /-- Lift a short-portfolio `Ctx` step: the long header and all long legs are untouched. -/
 theorem Reads.stepS (qf : QuadFrame d m pL pS) (hiL : iL.toNat < 8) (hiS : iS.toNat < 8)
@@ -109,9 +109,9 @@ theorem Reads.stepS (qf : QuadFrame d m pL pS) (hiL : iL.toNat < 8) (hiS : iS.to
     (c : Ctx s t d m pS (legPtrAt pS iS) D M H L) :
     Reads t d m pL pS iL iS { T with dex := D, mkt := M, hdrS := H, legS := L } ∧
       OtherLegs s t pL iL ∧ OtherLegs s t pS iS := by
-  have cL := TypedLiqMode1Exists.Ctx.foreign qf.swap hiS hiL c r.ctxL
+  have cL := AbstractLiqMode1ExistsA.Ctx.foreign qf.swap hiS hiL c r.ctxL
   exact ⟨⟨c.rd, c.rm, cL.rh, cL.rl, c.rh, c.rl⟩,
-    fun j hj _ => TypedLiqMode1Exists.foreign_leg qf.swap hiS hj (op17_wall_of_ctx (qf.pfS.leg hiS) c),
+    fun j hj _ => AbstractLiqMode1ExistsA.foreign_leg qf.swap hiS hj (op17_wall_of_ctx (qf.pfS.leg hiS) c),
     fun j hj ne => Ctx.other_leg qf.pfS hiS hj ne.symm c⟩
 
 end Percolator.Verify.AbstractExactCoreSpecTradeState

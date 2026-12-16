@@ -12,7 +12,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs
 open LeanSVM.Verify.FrameAuto LeanSVM.Verify.AgaveAuto LeanSVM.Verify.SplTokenSpecs
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs Percolator.Core.Kernels.Specs.InvMkt
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedTradeWire1 Percolator.Verify.TypedTradeWire2
-open Percolator.Verify.TypedKernelInvPfl Percolator.Verify.TypedLiqPhases Percolator.Verify.TypedLiqMode1
+open Percolator.Verify.TypedKernelInvPfl Percolator.Verify.TypedLiqPhases Percolator.Verify.AbstractLiqMode1Base
 open Percolator.Verify.TypedLiqId Percolator.Verify.TypedLiqEnv4
 open Percolator.Verify.TypedLiqMeta (MPq)
 open Percolator.Verify.TypedVaultWire (DirtyOK)

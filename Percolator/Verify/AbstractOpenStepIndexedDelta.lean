@@ -15,7 +15,7 @@ open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedCoreNoninter
 open Percolator.Verify.TypedCoreOwnerScopedNi Percolator.Verify.TypedCoreExactRules
 open Percolator.Verify.AbstractOpenOwnerBase Percolator.Verify.AbstractOpenOwnerHistory
 open Percolator.Verify.TypedOpenEquityKernels Percolator.Verify.TypedLiqPhases
-open Percolator.Verify.TypedLiqMode1Headline Percolator.Verify.TypedOpenStepTradeDefs
+open Percolator.Verify.AbstractLiqMode1HeadlineA Percolator.Verify.TypedOpenStepTradeDefs
 open Percolator.Verify.TypedOpenStepMatcherLoop Percolator.Verify.TypedOpenStepReadback
 open Percolator.Verify.TypedOpenStepRefreshClaim Percolator.Verify.TypedOpenStepLiqTx
 open Percolator.Verify.AbstractOpenStepDelta Percolator.Verify.AbstractOpenStepOracleMatcher

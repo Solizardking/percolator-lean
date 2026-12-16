@@ -74,7 +74,7 @@ private theorem rfl_props (b : Bool) :
     Input.numAccounts ACC_MEM_LO (fixState b) = .ok 8 (fixState b) ∧
     loadOptU8 ix.ptr ix.len 1 (fixState b) = .ok 0 (fixState b) ∧
     loadOptU64 ix.ptr ix.len 2 (fixState b) = .ok 0 (fixState b) ∧
-    TypedLiqMode1.checkDMP a0 a1 a2 pid (fixState b) = .ok () (fixState b) ∧
+    AbstractLiqMode1Base.checkDMP a0 a1 a2 pid (fixState b) = .ok () (fixState b) ∧
     Market.require_dex m (AccountView.keyPtr a0) PErr.dexMismatch (fixState b) = .ok () (fixState b) ∧
     PortfolioHeader.require_dex p0 (AccountView.keyPtr a0) PErr.dexMismatch (fixState b) = .ok () (fixState b) ∧
     checkDexVaultAndMint d a4 a5 a6 (fixState b) = .ok () (fixState b) ∧

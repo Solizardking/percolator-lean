@@ -876,8 +876,9 @@ theorem multiLeg_mode0_common_target {input : Ptr} {s : SvmState}
   obtain ⟨count, bound, countDrop, dex, mkt, hdr, mm, leg, raw, siblings⟩ := post
   exact ⟨shortfall, t, dispatch, raw, mm, by omega⟩
 
-open Percolator.Verify.TypedLiqMode1Exists Percolator.Verify.TypedLiqMode1Helpers
-open Percolator.Verify.TypedLiqMode1StackFrame LeanSVM.Verify.HandlerAuto
+open Percolator.Verify.AbstractLiqMode1ExistsA Percolator.Verify.AbstractLiqMode1ExistsB
+  Percolator.Verify.AbstractLiqMode1HelpersA Percolator.Verify.AbstractLiqMode1HelpersB
+open Percolator.Verify.AbstractLiqMode1StackFrame LeanSVM.Verify.HandlerAuto
 
 /-- Account and arithmetic resources for the takeover after settlement and the fee transfer.
 All reads are based at the actual post-fee state, including positive-fee SPL writes. -/
@@ -912,7 +913,7 @@ structure TakeoverResources (s : SvmState) where
   room : StackRoom s 1000
   nine : decide (nAcc ≥ 9) = true
   cursors : AccountView.nextCursor tokProg s = .ok kp s ∧ AccountView.nextCursor kp s = .ok ko s
-  guards : TypedLiqMode1.TakerGuards dex victim kp ko pid s
+  guards : AbstractLiqMode1Base.TakerGuards dex victim kp ko pid s
   marketKey : ∀ u, MemStackOr s u (TypedTradeWire3.QuadWall (AccountView.dataPtr dex)
       (AccountView.dataPtr mkt) (AccountView.dataPtr victim) (AccountView.dataPtr kp)) →
     readPubkey u (AccountView.keyPtr mkt) = L.market
@@ -1122,7 +1123,8 @@ theorem mode1_takeover_exists_exact {s : SvmState} (h : TakeoverResources s) :
       omega)
   have cT := Ctx.foreign qf.swap h.kidx h.idx c4 h.reads
   have roomU4 : StackRoom u4 640 :=
-    (TypedLiqMode1.requirePortfolioIm_stack _ _ _ (room3.mono (by omega)) imRun).2.room_after (room3.mono (by omega))
+    (AbstractLiqMode1Base.requirePortfolioIm_stack _ _ _ (room3.mono (by omega)) imRun).2.room_after
+      (room3.mono (by omega))
   obtain ⟨f, debitRun, dexF, mktF, hdrF, legF, othF, wallF⟩ :=
     coverDebitFreeK_exists pfT h.idx h.slot cT (roomU4.mono (by omega)) h.active h.pnl h.lockLe
       (by
@@ -1202,7 +1204,7 @@ structure Mode1MtmWire (input : Ptr) (s : SvmState) where
   nine : decide (nAcc ≥ 9) = true
   mode : loadOptU8 ix.ptr ix.len 1 s = .ok 1 s
   qty : loadOptU64 ix.ptr ix.len 2 s = .ok 0 s
-  checks : TypedLiqMode1.checkDMP dex mkt victim pid s = .ok () s
+  checks : AbstractLiqMode1Base.checkDMP dex mkt victim pid s = .ok () s
   marketDex : Market.require_dex (AccountView.dataPtr mkt) (AccountView.keyPtr dex) PErr.dexMismatch s =
     .ok () s
   victimDex : PortfolioHeader.require_dex (AccountView.dataPtr victim) (AccountView.keyPtr dex)
@@ -1682,7 +1684,7 @@ theorem multiLeg_mode0_cover_witness :
 
 namespace Mode1KernelWitness
 open LeanSVM.Verify.TxBuilderAuto LeanSVM.Verify.TxCommitFrame LeanSVM.Verify.ConstructiveChainAuto
-open Percolator.Verify.TypedLiqChainCommit Percolator.Verify.TypedLiqMode1Chain
+open Percolator.Verify.TypedLiqChainCommit Percolator.Verify.AbstractLiqMode1ChainA
 
 def mwSlot : UInt64 := 100
 private def mwPid : Pubkey := TypedChainComposition.concreteTypedWorld.progId

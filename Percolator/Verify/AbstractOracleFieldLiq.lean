@@ -5,7 +5,7 @@ import Percolator.Verify.TypedLiqFeeCpi
 import Percolator.Verify.AbstractOracleFieldTrade
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator TypedAccounts Core Core.Kernels Core.Kernels.Specs
-  Percolator.Verify TypedChainComposition TypedCoreExactRules TypedLiqMode1 TypedLiqPhases TypedTradeWire1
+  Percolator.Verify TypedChainComposition TypedCoreExactRules AbstractLiqMode1Base TypedLiqPhases TypedTradeWire1
   TypedTradeWire2 AbstractOracleFieldIdK AbstractOracleFieldSimpleOps AbstractOracleFieldTrade
   TypedCoreLiveOpsDischarge
 namespace Percolator.Verify.AbstractOracleFieldLiq

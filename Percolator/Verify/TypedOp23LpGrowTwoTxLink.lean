@@ -21,7 +21,7 @@ open Percolator.Verify.TypedReduceOnlyForward Percolator.Verify.TypedReduceOnlyO
 open Percolator.Verify.TypedReduceOnlyMultiLegDispatch Percolator.Verify.TypedEntrypointDispatch
 open Percolator.Verify.TypedWindDownAndLiveness Percolator.Verify.TypedMatcherBatchLoop
 open Percolator.Verify.TypedTradeWire3 (QuadFrame QuadWall)
-open Percolator.Verify.TypedLiqMode1Exists (Below)
+open Percolator.Verify.AbstractLiqMode1ExistsB (Below)
 open Percolator.Verify.TypedOp23BatchDispatch Percolator.Verify.TypedOp23OracleAmmQuote
 open Percolator.Verify.TypedOp23OracleAmmDispatch Percolator.Verify.TypedOp23SettledMath
 open Percolator.Verify.TypedOp23SettledHyps Percolator.Verify.TypedOp23SettledDispatchOffer

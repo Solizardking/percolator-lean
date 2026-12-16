@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedLiqPrefix
-import Percolator.Verify.TypedLiqMode1Headline
+import Percolator.Verify.AbstractLiqMode1HeadlineA
 import Percolator.Verify.TypedAuthenticCorePoolHelpers
 import LeanSVM.Verify.InputCpiSpecs
 import LeanSVM.Verify.Hygiene
@@ -17,9 +17,9 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.DoStep LeanS
 open Percolator Percolator.Core Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedKernelInvPfl
-open Percolator.Verify.TypedLiqPhases Percolator.Verify.TypedLiqMode1
-open Percolator.Verify.TypedLiqMode1Exact Percolator.Verify.TypedLiqMode1Headline
-open Percolator.Verify.TypedLiqMode1Helpers2 Percolator.Verify.TypedOpenSettleEquity
+open Percolator.Verify.TypedLiqPhases Percolator.Verify.AbstractLiqMode1Base
+open Percolator.Verify.AbstractLiqMode1Exact
+open Percolator.Verify.AbstractLiqMode1Helpers2 Percolator.Verify.TypedOpenSettleEquity
 open Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.TypedAuthenticCorePoolHelpers
 
 /-- Dup-marker (`+0`), owner (`+40..+72`), and dataLen (`+80..+88`) header bytes of slot `k`. -/

@@ -15,9 +15,10 @@ open LeanSVM.Verify.HandlerAuto Percolator Percolator.Core.Kernels Percolator.Co
 open Percolator.Verify.TypedReduceOnlyOffMark Percolator.Verify.TypedAdlReduceMath
 open Percolator.Verify.TypedAdlReducePrims Percolator.Verify.TypedWindDownAndLiveness
 open Percolator.Verify.TypedWindDownTrace Percolator.Verify.TypedGeneralLiveness
-open Percolator.Verify.TypedLiqForwardHelpers Percolator.Verify.TypedLiqMode1Helpers
-open Percolator.Verify.TypedLiqMode1Exists (Below foreign_leg hdr_pfl)
-open Percolator.Verify.TypedLiqMode1StackFrame Percolator.Verify.TypedTradeWire3
+open Percolator.Verify.TypedLiqForwardHelpers
+open Percolator.Verify.AbstractLiqMode1ExistsB (Below)
+open Percolator.Verify.AbstractLiqMode1ExistsA (foreign_leg hdr_pfl)
+open Percolator.Verify.TypedTradeWire3
 
 private theorem step_zero {s : SvmState} {k : Nat} : StackStep s s k :=
   ⟨Nat.sub_le _ _, Nat.le_refl _⟩

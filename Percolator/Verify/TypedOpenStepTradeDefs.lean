@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedOpenSettleEquity
-import Percolator.Verify.TypedLiqMode1Helpers2
+import Percolator.Verify.AbstractLiqMode1Helpers2
 import Percolator.Verify.TypedCoreExactRules
 import Percolator.Verify.AbstractOpenOwnerMatcherDefs
 
@@ -9,7 +9,7 @@ open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedKernelInvPfl
 open Percolator.Verify.TypedTradeWire3 Percolator.Verify.TypedCoreExactRules
 open Percolator.Verify.TypedOpenEquityKernels Percolator.Verify.TypedOpenSettleEquity
-open Percolator.Verify.TypedLiqMode1Helpers2 Percolator.Verify.AbstractOpenOwnerMatcherDefs
+open Percolator.Verify.AbstractOpenOwnerMatcherDefs
 
 /-- Exact trade-fee formula matching `computeMarginReq_exact`. -/
 def tradeFeeNat (qty markPrice bps : UInt64) : Nat :=

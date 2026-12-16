@@ -167,7 +167,7 @@ theorem requireIm_debt_step {pid : Pubkey} {c : AccountDb} {mk : Pubkey} {d m pL
     {s t : SvmState} (qf : QuadFrame d m pL pS) (room : StackRoom s 320)
     (h : requirePortfolioIm pL fc cur s = .ok () t) :
     StackStep s t 320 ∧ TradeDebtStep pid c mk m pL pS s t := by
-  obtain ⟨mem, st⟩ := TypedLiqMode1.requirePortfolioIm_stack pL fc cur room h
+  obtain ⟨mem, st⟩ := AbstractLiqMode1Base.requirePortfolioIm_stack pL fc cur room h
   exact ⟨st, TradeDebtStep.of_pres
     (mkt_eq_of_memStackOr_avoid qf.pfL mem (fun _ h => h.elim) ▸ mktDebtFieldsEq_refl _)
     (legs_eq_of_memStackOr_avoid qf.pfL mem (fun _ h => h.elim))

@@ -4,8 +4,8 @@
   portfolio equity < maintenance margin computation (`equity < totalMm` across all 8 leg slots).
 -/
 import Percolator.Verify.TypedLiquidationExists
-import Percolator.Verify.TypedLiqMode1Exists
-import Percolator.Verify.TypedLiqMode1Chain
+import Percolator.Verify.AbstractLiqMode1ExistsB
+import Percolator.Verify.AbstractLiqMode1ChainA
 import Percolator.Verify.TypedLiqPhases
 import Percolator.Verify.TypedCoreExactRules
 import LeanSVM.Verify.WitnessAuto
@@ -16,8 +16,8 @@ open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs LeanSVM.Verify
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.TypedWindDownTrace Percolator.Verify.TypedWindDownAndLiveness
 open Percolator.Verify.TypedGeneralLiveness Percolator.Verify.TypedLiqForwardHelpers
-open Percolator.Verify.TypedLiqMode1Helpers Percolator.Verify.TypedLiqMode1Exists
-open Percolator.Verify.TypedLiqMode1StackFrame Percolator.Verify.TypedKernelInvPfl
+open Percolator.Verify.AbstractLiqMode1ExistsA Percolator.Verify.AbstractLiqMode1ExistsB
+open Percolator.Verify.TypedKernelInvPfl
 open Percolator.Verify.TypedChainComposition
 open LeanSVM.Verify.DoStep LeanSVM.Verify.ChainLiveness LeanSVM.Input
 open LeanSVM.Verify.WireAuto LeanSVM.Verify.HandlerAuto
@@ -891,7 +891,7 @@ private theorem sync_act_pub {d m p : Ptr} (pf : PFrame d m p) {i : UInt64} (hi 
     (c : Ctx s0 s d m p (legPtrAt p i) D M H L) (hSp : StackRoom s 40)
     (hs : L.side ≠ SIDE_FLAT) (hr : 0 < L.rawBasis.toNat) (hF : SyncFits L M H) :
     ∃ s', syncLegMargins m p i curSlot s = .ok () s' := by
-  obtain ⟨_, s', run, _⟩ := TypedLiqMode1Helpers.sync_act pf hi curSlot c hSp hs hr hF
+  obtain ⟨_, s', run, _⟩ := TypedGeneralLiveness.sync_act pf hi curSlot c hSp hs hr hF
   exact ⟨s', run⟩
 
 private theorem floor_run_pub {s : SvmState} {a b d : UInt64} (room : StackRoom s 8) (hd : d ≠ 0)
@@ -1790,13 +1790,13 @@ private theorem multiLeg_mode0_setup {mkt : AccountView} {pid : Ptr} {tp : Accou
   unfold multiLegMode0Setup
   have st (s : SvmState) (q o v : UInt64) : storeU64 q o v s = .ok () (s.writeU64 (q + o) v) :=
     (storeU64_ok_iff ..).mpr rfl
-  refine bind_step (TypedLiqMode1Exists.alloc_ok t 8 8 (by decide)) (bind_step (st _ _ 0 _) ?_)
+  refine bind_step (AbstractLiqMode1ExistsA.alloc_ok t 8 8 (by decide)) (bind_step (st _ _ 0 _) ?_)
   dsimp only
   rw [u64_add_0]
   by_cases htc : (if nAcc > 7 then nAcc - 7 else 0) > 0
   all_goals
     simp only [htc, ↓reduceIte] at c1 ⊢
-    refine bind_step c1 (bind_step (TypedLiqMode1Exists.alloc_ok _ 40 40 (by decide)) ?_)
+    refine bind_step c1 (bind_step (AbstractLiqMode1ExistsA.alloc_ok _ 40 40 (by decide)) ?_)
     simp only [st, Bind.bind, SolanaM.bind, pure, SolanaM.pure, freshSetupState, t1, u64_add_0, writeU64_stackSp]
 
 /-- Multi-leg Mode 0 liquidation preconditions directly tied to Core's `equity < mm`
@@ -1827,7 +1827,7 @@ structure MultiLegMode0Conditions (input : Ptr) (s : SvmState) where
   num : Input.numAccounts input s = .ok nAcc s
   mode : loadOptU8 ix.ptr ix.len 1 s = .ok 0 s
   qty : loadOptU64 ix.ptr ix.len 2 s = .ok 0 s
-  checks : TypedLiqMode1.checkDMP dex mkt victim pid s = .ok () s
+  checks : AbstractLiqMode1Base.checkDMP dex mkt victim pid s = .ok () s
   marketDex : Market.require_dex (AccountView.dataPtr mkt) (AccountView.keyPtr dex) PErr.dexMismatch s = .ok () s
   victimDex : PortfolioHeader.require_dex (AccountView.dataPtr victim) (AccountView.keyPtr dex)
     PErr.dexMismatch s = .ok () s
@@ -1956,7 +1956,7 @@ structure MultiLegMode0Core (input : Ptr) (s : SvmState) where
   num : Input.numAccounts input s = .ok nAcc s
   mode : loadOptU8 ix.ptr ix.len 1 s = .ok 0 s
   qty : loadOptU64 ix.ptr ix.len 2 s = .ok 0 s
-  checks : TypedLiqMode1.checkDMP dex mkt victim pid s = .ok () s
+  checks : AbstractLiqMode1Base.checkDMP dex mkt victim pid s = .ok () s
   marketDex : Market.require_dex (AccountView.dataPtr mkt) (AccountView.keyPtr dex) PErr.dexMismatch s = .ok () s
   victimDex : PortfolioHeader.require_dex (AccountView.dataPtr victim) (AccountView.keyPtr dex)
     PErr.dexMismatch s = .ok () s
@@ -2374,7 +2374,7 @@ theorem u64_cases8 {j : UInt64} (hj : j.toNat < 8) :
 section TwoLegWitness
 open LeanSVM.Verify.TxBuilderAuto LeanSVM.Verify.TxCommitFrame LeanSVM.Verify.ConstructiveChainAuto
 open LeanSVM.Verify.FrameAuto (slotSize)
-open Percolator.Verify.TypedLiqChainCommit Percolator.Verify.TypedLiqMode1Chain
+open Percolator.Verify.TypedLiqChainCommit Percolator.Verify.AbstractLiqMode1ChainA
 
 def witSlot : UInt64 := 100
 private def witPid : Pubkey := ⟨10, 0, 0, 0⟩

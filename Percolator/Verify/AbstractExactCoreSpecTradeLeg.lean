@@ -17,7 +17,7 @@ namespace Percolator.Verify.AbstractExactCoreSpecTradeLeg
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.TypedReduceOnlyOffMark Percolator.Verify.TypedWindDownLosingLeg
-open Percolator.Verify.TypedLiqMode1Helpers (creditedLeg)
+open Percolator.Verify.AbstractLiqMode1HelpersA (creditedLeg)
 open Percolator.Verify.TypedKernelInvPfl (subU64At_sp StackStep.of_eq)
 
 /-- Exact maintenance margin word written by `syncLegMargins` for leg `L` on market `M`. -/

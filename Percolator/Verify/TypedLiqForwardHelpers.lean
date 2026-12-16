@@ -176,74 +176,6 @@ private theorem openMargins (hs : L.side ≠ SIDE_FLAT)
   obtain ⟨iVal, stepI⟩ := computeMarginWithAdlFloor_spec roomB runI
   exact ⟨eff, a, nM, b, nI, t, run, runM, runI, step, stepM, stepI,
     newMargin_toNat value mVal rfl, newMargin_toNat value iVal rfl⟩
-private theorem afterSet {set : SolanaM Unit} {k : Unit → SolanaM α} {C : SvmState → Prop} {Q : α → SvmState → Prop}
-    (write : ∃ t, set s = .ok () t ∧ t.stackSp = s.stackSp ∧ C t)
-    (next : ∀ t, C t → ExecAuto.ExecOk (k ()) t Q) : ExecAuto.ExecOk (set >>= k) s Q :=
-  match write with | ⟨t, run, _, post⟩ => ExecAuto.ExecOk.bind_of_eq run (next t post)
-open Core.Kernels in
-/-- `syncLegMargins` on an open leg runs to completion when the margin arithmetic fits. -/
-private theorem sync_act (pf : PFrame d m p) (hi : i.toNat < 8) (curSlot : UInt64)
-    (c : Ctx s0 s d m p (legPtrAt p i) D M H L) (hSp : MathSpecs.StackRoom s 40)
-    (hs : L.side ≠ SIDE_FLAT) (hr : 0 < L.rawBasis.toNat) (hF : SyncFits L M H) :
-    ∃ b s', syncLegMargins m p i curSlot s = .ok b s' ∧ True := by
-  obtain ⟨hE1, _, hDm, _, hDi, hMm, hIm, hlock, hcap⟩ := hF
-  have f := pf.leg hi
-  unfold syncLegMargins
-  refine bind_totP _ (fieldRun Leg.cachedMm c.rl) (bind_totP _ (fieldRun Leg.cachedIm c.rl) ?_)
-  refine bind_totP _ (fieldRun Leg.side c.rl) (bind_totP _ (fieldRun Leg.rawBasis c.rl) ?_)
-  refine bind_totP _ (load_sideSel s m L.side Market.oiLongOff Market.oiShortOff M.oiLong M.oiShort
-    (congrArg Market.oiLong c.rm) (congrArg Market.oiShort c.rm)) ?_
-  refine bind_totP _ (load_sideSel s m L.side Market.rawBasisLongOff Market.rawBasisShortOff
-    M.rawBasisLong M.rawBasisShort (congrArg Market.rawBasisLong c.rm) (congrArg Market.rawBasisShort c.rm)) ?_
-  have hact : (L.side != SIDE_FLAT && decide (L.rawBasis > 0)) = true := by
-    simpa [UInt64.lt_iff_toNat_lt] using And.intro hs hr
-  obtain ⟨eff, sA, n0, sB, n1, sC, hEffRun, hCm1, hCm2, hEffStep, hCm1S, hCm2S, mm, im⟩ :=
-    openMargins hs hr hSp hE1 hDm hDi
-  refine bind_totP eff ((congrFun (ite_eq_left hact) s).trans hEffRun) ?_
-  have c := c.stackOnly f hEffStep.2.1
-  refine bind_totP _ (fieldRun Market.markPrice c.rm) (bind_totP _ (fieldRun Market.minMm c.rm)
-    (bind_totP _ (fieldRun Market.mmBps c.rm) ?_))
-  refine bind_totP n0 hCm1 ?_
-  have c := c.stackOnly f hCm1S.2.1
-  refine bind_totP _ (fieldRun Market.imBps c.rm) (bind_totP n1 hCm2 ?_)
-  have c := c.stackOnly f hCm2S.2.1
-  refine bind_totP _ (fieldRun PortfolioHeader.totalMm c.rh) (bind_totP _ (fieldRun PortfolioHeader.totalIm c.rh) ?_)
-  generalize adjusted L M n0 = nM at mm ⊢
-  generalize adjusted L M n1 = nI at im ⊢
-  refine bind_totP _ (checkedAdd64_succeeds _ _ sC (by omega)) ?_
-  refine bind_totP _ (checkedAdd64_succeeds _ _ sC (by omega)) ?_
-  refine afterSet (ctx_set_PortfolioHeader_totalMm f c _) fun _ c => ?_
-  refine afterSet (ctx_set_PortfolioHeader_totalIm f c _) fun _ c => ?_
-  refine afterSet (ctx_set_Leg_cachedMm f c nM) fun _ c => ?_
-  refine afterSet (ctx_set_Leg_cachedIm f c nI) fun _ c => ?_
-  refine afterSet (ctx_set_Leg_lastRefreshSlot f c curSlot) fun _ c => ?_
-  refine afterSet (ctx_set_Leg_bankruptMark f c 0) fun _ c => ?_
-  refine bind_totP _ (fieldRun Market.lastOracleSlot c.rm) ?_
-  refine afterSet (ctx_set_Leg_postOracle f c _) fun _ c => ?_
-  refine bind_totP _ (fieldRun Leg.lockedMm c.rl) ?_
-  by_cases hA : L.lockedMm > nM
-  all_goals simp only [hA, ↓reduceIte]
-  · have hsub := UInt64.toNat_sub_of_le _ _ (UInt64.le_of_lt hA)
-    refine afterSet (ctx_set_Leg_lockedMm f c nM) fun _ c => ?_
-    obtain ⟨r1, s9, h9, -, c⟩ := ctx_sub_PortfolioHeader_totalLockedMm f c (L.lockedMm - nM)
-      (show _ ≤ H.totalLockedMm.toNat by omega)
-    obtain ⟨r2, s10, h10, -, -⟩ := ctx_add_PortfolioHeader_capital f c (L.lockedMm - nM)
-      (show H.capital.toNat + _ < 2 ^ 64 by omega)
-    exact bind_totP r1 h9 (bind_totP r2 h10 ⟨(), s10, rfl, trivial⟩)
-  by_cases hB : nM > L.lockedMm
-  all_goals simp only [hB, ↓reduceIte]
-  · refine bind_totP _ (fieldRun PortfolioHeader.capital c.rh) ?_
-    generalize hTU : (if nM - L.lockedMm < H.capital then nM - L.lockedMm else H.capital) = tu
-    have htu : tu.toNat ≤ H.capital.toNat := hTU ▸ ld_le _ _
-    by_cases hT : tu > 0
-    all_goals simp only [hT, ↓reduceIte]
-    · refine afterSet (ctx_set_PortfolioHeader_capital f c _) fun _ c => ?_
-      obtain ⟨r1, s9, h9, -, c⟩ := ctx_add_PortfolioHeader_totalLockedMm f c tu
-        (show H.totalLockedMm.toNat + _ < 2 ^ 64 by omega)
-      obtain ⟨s10, h10, -, -⟩ := ctx_set_Leg_lockedMm f c (L.lockedMm + tu)
-      exact bind_totP r1 h9 ⟨(), s10, h10, trivial⟩
-    exact ⟨(), _, rfl, trivial⟩
-  exact ⟨(), _, rfl, trivial⟩
 private theorem floor_run {a b d : UInt64} (room : MathSpecs.StackRoom s 8) (hd : d ≠ 0)
     (fit : a.toNat * b.toNat / d.toNat < 2 ^ 64) :
     ∃ t, LeanSVM.Math.mulDiv64 a b d s = .ok (UInt64.ofNat (a.toNat * b.toNat / d.toNat)) t ∧
@@ -764,7 +696,7 @@ structure Mode0Conditions (input : Ptr) (s : SvmState) where
   num : Input.numAccounts input s = .ok 7 s
   mode : loadOptU8 ix.ptr ix.len 1 s = .ok 0 s
   qty : loadOptU64 ix.ptr ix.len 2 s = .ok 0 s
-  checks : TypedLiqMode1.checkDMP dex mkt victim pid s = .ok () s
+  checks : AbstractLiqMode1Base.checkDMP dex mkt victim pid s = .ok () s
   marketDex : Market.require_dex (AccountView.dataPtr mkt) (AccountView.keyPtr dex) PErr.dexMismatch s = .ok () s
   victimDex : PortfolioHeader.require_dex (AccountView.dataPtr victim) (AccountView.keyPtr dex)
     PErr.dexMismatch s = .ok () s
@@ -1073,8 +1005,8 @@ theorem mode0_bundle_checks {c metas sg ix pid} (b : TxSlotBundle c metas sg ix 
       f.data.size = portfolioLayout.totalSize.toNat)
     (magic : (Dex.readBytes d.data).magic = MAGIC_DEX ∧ (Market.readBytes m.data).magic = MAGIC_MARKET ∧
       (PortfolioHeader.readBytes f.data).magic = MAGIC_PORTFOLIO) :
-    TypedLiqMode1.checkDMP (b.slotPtr 0) (b.slotPtr 1) (b.slotPtr 2) b.progIdPtr b.sPre = .ok () b.sPre := by
-  unfold TypedLiqMode1.checkDMP TypedTradeWire1.DMPChecks
+    AbstractLiqMode1Base.checkDMP (b.slotPtr 0) (b.slotPtr 1) (b.slotPtr 2) b.progIdPtr b.sPre = .ok () b.sPre := by
+  unfold AbstractLiqMode1Base.checkDMP TypedTradeWire1.DMPChecks
   exact bind_step (writable b (i := 0) (nd 0) (wr 0 (by decide)))
     (bind_step (writable b (i := 1) (nd 1) (wr 1 (by decide)))
     (bind_step (writable b (i := 2) (nd 2) (wr 2 (by decide)))

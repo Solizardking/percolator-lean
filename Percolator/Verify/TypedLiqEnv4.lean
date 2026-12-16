@@ -22,7 +22,7 @@ structure TakerSlots (b : TxSlotBundle c metas signers ix progId 8) (s : SvmStat
     ∀ j : Nat, j < 8 → legOf a j = Leg.read s (legPtrAt (b.dataPtr 7) (UInt64.ofNat j))
   frame : TypedLiqId.TakerFrameU (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 2) (b.dataPtr 7)
     (AccountView.keyPtr (b.slotPtr 1))
-open TypedLiqMode1 (TakerGuards legLayout) in
+open AbstractLiqMode1Base (TakerGuards legLayout) in
 theorem takeover_accounts (hB : AgaveTxBounds c metas signers ix) (hCpi : VerifyCpiHandler)
     (b : TxSlotBundle c metas signers ix progId 7) (hnd : ∀ i, b.nonDup i = true)
     {sF : SvmState} (ag : ∀ x : Ptr, (b.slotPtr 6).toNat ≤ x.toNat → sF.mem x = (b.sPreCpi hCpi).mem x)
@@ -87,7 +87,7 @@ theorem takeover_accounts (hB : AgaveTxBounds c metas signers ix) (hCpi : Verify
   exact ⟨b8, rfl, rfl, w7, ((PortfolioHeader.require_dex_ok_iff ..).mp g7).1.trans key0,
     ⟨a7c, hGet7, ⟨hOw7, portfolioLayout_totalSize ▸ hSz7, hMg7⟩,
       old ▸ preHdr.trans hdr.symm, fun j hj => old ▸ (preLeg j hj).trans
-        (legs _ ((TypedLiqMode1.legLayout.ofNat_toNat_of_lt hj).symm ▸ hj)).symm⟩,
+        (legs _ ((AbstractLiqMode1Base.legLayout.ofNat_toNat_of_lt hj).symm ▸ hj)).symm⟩,
     ⟨tq, b8.lift_disj_data (i := 2) (j := 7) (by decide) rfl rfl hS2 (Nat.le_of_eq sz7.symm), keyDisj,
       Nat.le_of_lt (b.keyPtr_spanValid (hnd 1)).2⟩⟩
 end Percolator.Verify.TypedLiqEnv4

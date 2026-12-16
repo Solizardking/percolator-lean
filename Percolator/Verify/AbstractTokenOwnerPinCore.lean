@@ -1,5 +1,5 @@
 import Percolator.Core.Dispatch
-import Percolator.Verify.TypedLiqMode1
+import Percolator.Verify.AbstractLiqMode1Base
 import Percolator.Verify.TypedVaultSpecs
 import LeanSVM.Verify.CpiStaging
 import LeanSVM.Verify.Hygiene
@@ -143,15 +143,15 @@ theorem core_spl_transfer_ownerPin (kind : CoreTransferKind) {input : Ptr} {s t 
     obtain ⟨_, _, hvm, _⟩ := (bind_ok_iff ..).mp run
     exact ⟨m, v, k, p, (bind_ok_iff ..).mpr ⟨_, p, hp, rfl⟩, (checkDexVaultAndMint_ownerPin hvm).2.1⟩
   · unfold CoreTransferKind.handler TradeAndLiqOps.handleLiquidate at run
-    obtain ⟨⟨_, _, _, _, m, v, k, _, _⟩, hp, run⟩ := bind_pureM_ok (TypedLiqMode1.liqUnpack_pure input) run
+    obtain ⟨⟨_, _, _, _, m, v, k, _, _⟩, hp, run⟩ := bind_pureM_ok (AbstractLiqMode1Base.liqUnpack_pure input) run
     obtain ⟨_, _, run⟩ := bind_pureM_ok (PureM.numAccounts input) run
-    obtain ⟨_, _, run⟩ := bind_pureM_ok (TypedLiqMode1.loadOptU8_pure _ _ _) run
+    obtain ⟨_, _, run⟩ := bind_pureM_ok (AbstractLiqMode1Base.loadOptU8_pure _ _ _) run
     obtain ⟨_, run⟩ := SvmPeel.bind_require_ok run
-    obtain ⟨_, _, run⟩ := bind_pureM_ok (TypedLiqMode1.loadOptU64_pure _ _ _) run
-    obtain ⟨_, _, run⟩ := bind_pureM_ok (TypedLiqMode1.checkDMP_pure _ _ _ _) run
-    obtain ⟨_, _, run⟩ := bind_pureM_ok (TypedLiqMode1.requireDexM_pure _ _ _) run
-    obtain ⟨_, _, run⟩ := bind_pureM_ok (TypedLiqMode1.requireDexP_pure _ _ _) run
-    obtain ⟨_, checked, _⟩ := bind_pureM_ok (TypedLiqMode1.vaultMint_pure _ _ _ _) run
+    obtain ⟨_, _, run⟩ := bind_pureM_ok (AbstractLiqMode1Base.loadOptU64_pure _ _ _) run
+    obtain ⟨_, _, run⟩ := bind_pureM_ok (AbstractLiqMode1Base.checkDMP_pure _ _ _ _) run
+    obtain ⟨_, _, run⟩ := bind_pureM_ok (AbstractLiqMode1Base.requireDexM_pure _ _ _) run
+    obtain ⟨_, _, run⟩ := bind_pureM_ok (AbstractLiqMode1Base.requireDexP_pure _ _ _) run
+    obtain ⟨_, checked, _⟩ := bind_pureM_ok (AbstractLiqMode1Base.vaultMint_pure _ _ _ _) run
     exact ⟨m, v, k, s, (bind_ok_iff ..).mpr ⟨_, s, hp, rfl⟩, (checkDexVaultAndMint_ownerPin checked).2.1⟩
 
 /-- Authentic Core dispatch enforces the same owner pins for companion Core CPIs. -/

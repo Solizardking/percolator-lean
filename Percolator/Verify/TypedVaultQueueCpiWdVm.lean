@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedVaultQueueCpiDepVm
-import Percolator.Verify.TypedLiqMode1
+import Percolator.Verify.AbstractLiqMode1Base
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -138,7 +138,7 @@ theorem core_withdrawCollateral_vm_post {cs cs' : SvmState} {specs : List Serial
     unfold MathSpecs.StackRoom
     rw [hSp]
     decide
-  obtain ⟨hFrClk, hStClk, _⟩ := TypedLiqMode1.getClockSlot_stk hRm0 hClk
+  obtain ⟨hFrClk, hStClk, _⟩ := AbstractLiqMode1Base.getClockSlot_stk hRm0 hClk
   have hSpClkLo : 880 ≤ sClk.stackSp.toNat ∧ sClk.stackSp.toNat ≤ STACK_MEM_HI.toNat := by
     have h1 := hStClk.1
     have h2 := hStClk.2
@@ -152,7 +152,7 @@ theorem core_withdrawCollateral_vm_post {cs cs' : SvmState} {specs : List Serial
     have h2 := hCtxSt.2
     exact ⟨by change 320 ≤ sCtx.stackSp.toNat
               omega, Nat.le_trans h2 hSpClkLo.2⟩
-  obtain ⟨hFrLoop, hStLoop⟩ := TypedLiqMode1.checkAllLegsFreshLoop_stack _ _ _ 0 true hRmFr hFresh
+  obtain ⟨hFrLoop, hStLoop⟩ := AbstractLiqMode1Base.checkAllLegsFreshLoop_stack _ _ _ 0 true hRmFr hFresh
   have hPreFr : MemStackOr cs sFr (fun _ => False) :=
     hFrClk.trans_same (hCtxFr.trans_same hFrLoop)
   have hSpFr : 448 ≤ sFr.stackSp.toNat ∧ sFr.stackSp.toNat ≤ STACK_MEM_HI.toNat := by

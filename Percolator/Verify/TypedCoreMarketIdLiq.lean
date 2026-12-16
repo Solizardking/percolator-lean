@@ -9,7 +9,7 @@ namespace Percolator.Verify.TypedCoreMarketIdLiq
 open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.TypedTradeWire1 Percolator.Verify.TypedTradeWire3
-open Percolator.Verify.TypedLiqPhases Percolator.Verify.TypedLiqMode1
+open Percolator.Verify.TypedLiqPhases Percolator.Verify.AbstractLiqMode1Base
 open Percolator.Verify.TypedLiqId Percolator.Verify.TypedCoreMarketIdKernels
 
 theorem mode0Phase_mid {d m p : Ptr} (pf : PFrame d m p) {i : UInt64} (hi : i.toNat < 8)

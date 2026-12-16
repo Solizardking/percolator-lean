@@ -64,7 +64,7 @@ theorem closeIm_skip {α : Type} {c b : Prop} [Decidable c] [Decidable b] {pL pS
   · split at h
     all_goals
       bdn _ u hk
-      obtain ⟨mem, st⟩ := TypedLiqMode1.requirePortfolioIm_stack _ _ _ room hk
+      obtain ⟨mem, st⟩ := AbstractLiqMode1Base.requirePortfolioIm_stack _ _ _ room hk
       exact ⟨u, mem, st, h⟩
   · exact ⟨s, MemStackOr.refl _ _, StackStep.refl _ _, h⟩
 

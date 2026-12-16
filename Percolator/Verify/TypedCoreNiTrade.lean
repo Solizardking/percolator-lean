@@ -260,7 +260,7 @@ theorem clearDeadLeg_preserves_flat_nondelegated
   · exact size_excludes_protected hFlat u.hM u.szM (by decide) h.symm
   · exact np h.symm
 
-open TypedTradeWire2 TypedLiqMode1 TypedLiqPhases TypedLiqId TypedLiqEnv4
+open TypedTradeWire2 AbstractLiqMode1Base TypedLiqPhases TypedLiqId TypedLiqEnv4
 
 private theorem lt3 {j : Nat} (h : j ∈ [0, 1, 2]) : j < 3 := by
   simp only [List.mem_cons, List.not_mem_nil, or_false] at h

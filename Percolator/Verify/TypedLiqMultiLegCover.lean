@@ -15,8 +15,9 @@ open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs LeanSVM.Verify
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.TypedWindDownTrace Percolator.Verify.TypedWindDownAndLiveness
 open Percolator.Verify.TypedGeneralLiveness Percolator.Verify.TypedLiqForwardHelpers
-open Percolator.Verify.TypedLiqMode1Helpers Percolator.Verify.TypedLiqMode1Exists
-open Percolator.Verify.TypedLiqMode1StackFrame Percolator.Verify.TypedKernelInvPfl
+open Percolator.Verify.AbstractLiqMode1HelpersA Percolator.Verify.AbstractLiqMode1HelpersB
+  Percolator.Verify.AbstractLiqMode1ExistsA Percolator.Verify.AbstractLiqMode1ExistsB
+open Percolator.Verify.TypedKernelInvPfl
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedLiqMultiLegExists
 open Percolator.Verify.TypedLiqMultiLegMode1 Percolator.Verify.TypedReduceOnlyOffMark
 open LeanSVM.Verify.DoStep LeanSVM.Verify.ChainLiveness LeanSVM.Input
@@ -752,7 +753,7 @@ structure MultiLegMode1GeneralConditions (input : Ptr) (s : SvmState) where
   nine : decide (nAcc ≥ 9) = true
   mode : loadOptU8 ix.ptr ix.len 1 s = .ok 1 s
   qty : loadOptU64 ix.ptr ix.len 2 s = .ok 0 s
-  checks : TypedLiqMode1.checkDMP dex mkt victim pid s = .ok () s
+  checks : AbstractLiqMode1Base.checkDMP dex mkt victim pid s = .ok () s
   marketDex : Market.require_dex (AccountView.dataPtr mkt) (AccountView.keyPtr dex) PErr.dexMismatch s =
     .ok () s
   victimDex : PortfolioHeader.require_dex (AccountView.dataPtr victim) (AccountView.keyPtr dex)
@@ -779,7 +780,7 @@ structure MultiLegMode1GeneralConditions (input : Ptr) (s : SvmState) where
       (AccountView.dataPtr victim) (legPtrAt (AccountView.dataPtr victim) i)) →
     AccountView.nextCursor tokProg t = .ok kp t ∧ AccountView.nextCursor kp t = .ok ko t ∧
     (if (if nAcc > 9 then nAcc - 9 else 0) > 0 then AccountView.nextCursor ko else pure 0) t =
-      .ok trailStart t ∧ TypedLiqMode1.TakerGuards dex victim kp ko pid t
+      .ok trailStart t ∧ AbstractLiqMode1Base.TakerGuards dex victim kp ko pid t
   pubkeys : ∀ t, MemStackOr sIn t (TypedTradeWire3.QuadWall (AccountView.dataPtr dex)
       (AccountView.dataPtr mkt) (AccountView.dataPtr victim) (AccountView.dataPtr kp)) →
     readPubkey t (AccountView.ownerPtr mkt) = readPubkey t pid ∧
@@ -1267,7 +1268,7 @@ theorem multiLeg_mode1_general_constructive {input : Ptr} {s : SvmState}
 section TwoLegWitness
 open LeanSVM.Verify.TxBuilderAuto LeanSVM.Verify.TxCommitFrame LeanSVM.Verify.ConstructiveChainAuto
 open LeanSVM.Verify.FrameAuto (slotSize)
-open Percolator.Verify.TypedLiqChainCommit Percolator.Verify.TypedLiqMode1Chain
+open Percolator.Verify.TypedLiqChainCommit Percolator.Verify.AbstractLiqMode1ChainA
 
 def mwSlot : UInt64 := 100
 private def mwPid : Pubkey := ⟨10, 0, 0, 0⟩

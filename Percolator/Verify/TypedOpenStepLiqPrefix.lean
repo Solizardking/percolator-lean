@@ -1,13 +1,13 @@
 import Percolator.Verify.TypedOpenStepLiqTail
-import Percolator.Verify.TypedLiqMode1Headline
+import Percolator.Verify.AbstractLiqMode1HeadlineA
 
 namespace Percolator.Verify.TypedOpenStepLiqPrefix
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Math
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedKernelInvPfl
-open Percolator.Verify.TypedLiqPhases Percolator.Verify.TypedLiqMode1 Percolator.Verify.TypedLiqMeta
+open Percolator.Verify.TypedLiqPhases Percolator.Verify.AbstractLiqMode1Base Percolator.Verify.TypedLiqMeta
 open Percolator.Verify.TypedCoreExactRules Percolator.Verify.TypedOpenEquityKernels
-open Percolator.Verify.TypedLiqMode1Headline
+open Percolator.Verify.AbstractLiqMode1HeadlineA
 
 private theorem liqPostFresh_exact_mpq (dex mkt victim liqTok mint vault tokProg : AccountView) (lp : Ptr)
     (posPnl rawClose remRaw freeCap legLock legMm shortfall : UInt64) (mode side : UInt8)

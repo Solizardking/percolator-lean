@@ -85,7 +85,7 @@ theorem ceil_rule {x y z : UInt64} {f : UInt64 → SolanaM α} (room : StackRoom
 theorem requireIm_rule {p fc cur : UInt64} {f : Unit → SolanaM α} (room : StackRoom s 320)
     (h : (requirePortfolioIm p fc cur >>= f) s = .ok a t) : ∃ u, Stk s u 320 ∧ f () u = .ok a t := by
   bdn _ u hk
-  obtain ⟨mem, st⟩ := TypedLiqMode1.requirePortfolioIm_stack _ _ _ room hk
+  obtain ⟨mem, st⟩ := AbstractLiqMode1Base.requirePortfolioIm_stack _ _ _ room hk
   exact ⟨u, ⟨mem, st⟩, h⟩
 
 end Percolator.Verify.AbstractExactCoreSpecTradeStack

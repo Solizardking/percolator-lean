@@ -21,7 +21,7 @@ open Percolator.Verify.TypedReduceOnlyOffMark Percolator.Verify.TypedReduceOnlyM
 open Percolator.Verify.TypedAdlReduceMath Percolator.Verify.TypedAdlTradeHyps
 open Percolator.Verify.TypedMatcherBatchLoop Percolator.Verify.TypedOp23BatchTypes
 open Percolator.Verify.TypedWindDownAndLiveness Percolator.Verify.TypedEntrypointDispatch
-open Percolator.Verify.TypedLiqMode1Exists (Below)
+open Percolator.Verify.AbstractLiqMode1ExistsB (Below)
 open Percolator.Verify.TypedTradeWire3 (QuadFrame QuadWall)
 
 /-- `ctx + 24` (holding loop count `k`) is preserved across one offer write + core step. -/
@@ -37,9 +37,10 @@ theorem read_ctx_k_preserved {d m pL pS ctx : Ptr} {s u v : SvmState} {o : Match
   have hAddr : (ctx + 24).toNat = ctx.toNat + 24 := u64_add_toNat_noWrap (by omega)
   have hWr := matcherOfferWrite_facts_general (bound := ctx.toNat) hArgsFit (by omega) hWrite
   have hAfterCore : v.readU64 (ctx + 24) = u.readU64 (ctx + 24) :=
-    TypedLiqMode1Exists.cell_eq hBel (by rw [hWr.2.1]
-                                         omega) (by omega)
-      fun _ hx => TypedLiqMode1Exists.stack_not_wall qf hx
+    AbstractLiqMode1ExistsB.cell_eq hBel (by
+      rw [hWr.2.1]
+      omega) (by omega)
+      fun _ hx => AbstractLiqMode1ExistsB.stack_not_wall qf hx
   have hAfterWr : u.readU64 (ctx + 24) = s.readU64 (ctx + 24) :=
     hWr.1.readU64_eq_of_disj (by omega) (by omega) fun _ _ h => h.elim
   exact hAfterCore.trans hAfterWr

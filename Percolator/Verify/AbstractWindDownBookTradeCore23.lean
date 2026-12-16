@@ -39,9 +39,9 @@ theorem m23_book {d m pL pS args : Ptr} {mk : Pubkey} {s s' : SvmState}
   have hNotRes0 : (Market.read s m).status ≠ STATUS_RESOLVED := hStEq.symm ▸ m23_status_ne_res hStOk
   have h := optOracle_pure h
   obtain ⟨_, h⟩ := SvmPeel.bind_require_ok h
-  obtain ⟨iL, hFindL, h⟩ := SvmPeel.bind_pureM_ok (hm := ⟨TypedLiqMode1.findLegLoop_pureM _ _ _⟩) h
+  obtain ⟨iL, hFindL, h⟩ := SvmPeel.bind_pureM_ok (hm := ⟨AbstractLiqMode1Base.findLegLoop_pureM _ _ _⟩) h
   obtain ⟨hLtL, h⟩ := SvmPeel.bind_require_ok h
-  obtain ⟨⟨⟩, hReqML, h⟩ := SvmPeel.bind_pureM_ok (hm := ⟨TypedLiqMode1.legRequireMarket_pure _ _ _⟩) h
+  obtain ⟨⟨⟩, hReqML, h⟩ := SvmPeel.bind_pureM_ok (hm := ⟨AbstractLiqMode1Base.legRequireMarket_pure _ _ _⟩) h
   obtain ⟨sSell, hSideL1, h⟩ := SvmPeel.bind_pureM_ok h
   obtain ⟨hSideEq, h⟩ := SvmPeel.bind_require_ok h
   have hiL : iL.toNat < 8 := UInt64.lt_iff_toNat_lt.mp (of_decide_eq_true hLtL)

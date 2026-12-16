@@ -13,7 +13,7 @@ namespace Percolator.Verify.TypedAdlReducePrims
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.DoStep
 open LeanSVM.Verify.HandlerAuto Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.TypedReduceOnlyOffMark Percolator.Verify.TypedAdlReduceMath
-open Percolator.Verify.TypedLiqMode1Exists (Below)
+open Percolator.Verify.AbstractLiqMode1ExistsB (Below)
 open Percolator.Verify.TypedWindDownAndLiveness (bind_step guard fieldRun)
 
 private theorem ne0_of_pos {x : UInt64} (h : 0 < x.toNat) : x ≠ 0 := fun e =>

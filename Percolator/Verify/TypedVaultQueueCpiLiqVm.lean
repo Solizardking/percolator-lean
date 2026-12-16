@@ -19,7 +19,7 @@ open Percolator Percolator.Core Percolator.Core.Kernels Percolator.Core.Kernels.
 open Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.TypedAuthenticCorePoolHelpers
 open Percolator.Verify.TypedTradeWire1 Percolator.Verify.TypedKernelInvPfl
-open Percolator.Verify.TypedLiqPhases Percolator.Verify.TypedLiqMode1 Percolator.Verify.TypedLiqId
+open Percolator.Verify.TypedLiqPhases Percolator.Verify.TypedLiqId
 open Percolator.Verify.TypedVaultLpMode1Pres
 
 private theorem sub_not_lt_of_disj {x p w : UInt64} (hp : p.toNat + w.toNat < 2 ^ 64)

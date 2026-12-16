@@ -14,7 +14,7 @@ namespace Percolator.Verify.AbstractExactCoreSpecTradeFree
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.TypedTradeWire3 (QuadFrame legPtrAt_inSpan_pfl)
-open Percolator.Verify.TypedLiqMode1Exists (hdr_pfl)
+open Percolator.Verify.AbstractLiqMode1ExistsA (hdr_pfl)
 open Percolator.Verify.AbstractExactCoreSpecTradeState Percolator.Verify.AbstractExactCoreSpecTradeModel
 
 variable {d m pL pS : Ptr} {iL iS : UInt64} {s t : SvmState} {T : TradeState}

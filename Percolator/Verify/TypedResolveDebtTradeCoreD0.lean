@@ -85,7 +85,7 @@ theorem mode23_seller_im_jp {pid : Pubkey} {c : AccountDb} {mk : Pubkey} {d m pL
   · rcases TypedTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
     · obtain ⟨⟨⟩, sMid, hIm, hJp⟩ := (bind_ok_iff ..).mp h
       obtain ⟨st, dIm⟩ := requireIm_debt_step (pid := pid) (c := c) (mk := mk) qf room hIm
-      obtain ⟨mem, _⟩ := TypedLiqMode1.requirePortfolioIm_stack pL freshCtx cur room hIm
+      obtain ⟨mem, _⟩ := AbstractLiqMode1Base.requirePortfolioIm_stack pL freshCtx cur room hIm
       exact ⟨sMid, st,
         ⟨mkt_eq_of_memStackOr_avoid qf.pfL mem (fun _ hf => hf.elim) ▸ mktDebtFieldsEq_refl _,
          legs_eq_of_memStackOr_avoid qf.pfL mem fun _ hf => hf.elim,
@@ -273,7 +273,7 @@ theorem mode23_tail_debt {pid : Pubkey} {c : AccountDb} {mk : Pubkey} {d m pL pS
       have := stH.1
       omega, hHi3⟩
   obtain ⟨stIm1, dIm1'⟩ := requireIm_debt_step (pid := pid) (c := c) (mk := mk) qf.swap hRoom3 hImBuy
-  obtain ⟨memIm1, _⟩ := TypedLiqMode1.requirePortfolioIm_stack pS freshCtx cur hRoom3 hImBuy
+  obtain ⟨memIm1, _⟩ := AbstractLiqMode1Base.requirePortfolioIm_stack pS freshCtx cur hRoom3 hImBuy
   obtain ⟨sIm2, stIm2, hPresIm2, dIm2, hFr⟩ := mode23_seller_im_jp (pid := pid) (c := c) (mk := mk) qf
     ⟨by
       have := stH.1

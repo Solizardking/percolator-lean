@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedLiqMode1
+import Percolator.Verify.AbstractLiqMode1Base
 import Percolator.Verify.TypedTradeWire3
 import LeanSVM.Verify.StructUpdateAuto
 import LeanSVM.Verify.Hygiene
@@ -562,7 +562,7 @@ theorem handleUpdateOracle_funding_and_snap (input : Ptr) (s s' : SvmState)
 /-! ## Section F-08: compiled `handleLiquidate` -/
 section Liquidation
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs Percolator.Verify.TypedLiqPhases
-  Percolator.Verify.TypedLiqMode1 LeanSVM.Verify.MathSpecs
+  Percolator.Verify.AbstractLiqMode1Base LeanSVM.Verify.MathSpecs
 /-- The exact compiled liquidation fee:
 `min ⌊⌈closeEff · mark / POS_SCALE⌉ · liqFeeBps / BPS_DEN⌋ (freeCap + lockedMm)`. -/
 def liqFeeExact (closeEff mark feeBps avail : Nat) : Nat :=
@@ -964,8 +964,9 @@ theorem handleLiquidate_active_preserves_adl_min_or_winddown
   have hP := cb_mode0 (hPF _ _ _ _ _ _ _ _ _ hU hDMP) hi _ _ _ hRoom hTail
   exact ⟨hP, fun ha => hP.imp id fun h => ⟨h.2.1.trans ha, h.2.2⟩⟩
 /-! ### Op 12 anti-selective liquidation: siblings are fresh -/
-open Percolator.Core.Kernels Percolator.Core.Kernels.Specs Percolator.Verify.TypedLiqMode1 LeanSVM.Verify.MathSpecs
-  Percolator.Core.TradeAndLiqOps Percolator.Verify.TypedTradeWire3 Percolator.Verify.TypedKernelInvPfl
+open Percolator.Core.Kernels Percolator.Core.Kernels.Specs Percolator.Verify.AbstractLiqMode1Base
+  LeanSVM.Verify.MathSpecs Percolator.Core.TradeAndLiqOps Percolator.Verify.TypedTradeWire3
+  Percolator.Verify.TypedKernelInvPfl
 /-- **F-08 (Op 12 anti-selective liquidation).** On a successful compiled `handleLiquidate` over
 valid accounts, every *other* open leg `j ≠ slotIdx` of the victim's portfolio — read from the
 **pre-execution** memory `s` — was refreshed in the current slot: `lastRefreshSlot = curSlot`.
@@ -995,7 +996,7 @@ end Victim
 end Liquidation
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedTradeWire3 Percolator.Verify.TypedKernelInvPfl LeanSVM.Verify.MathSpecs
-open Percolator.Verify.TypedLiqMode1
+open Percolator.Verify.AbstractLiqMode1Base
 /-! ## Section F-12: Op 23 (`TradeWithMatcher`) and Op 11 (`Trade`) -/
 /-- Per-leg facts of the Op 23 settlement loop, read at the loop's visit state `s`:
 the instruction bytes `(mode, takerIsLong, maxQty, limitPrice)` of leg `i`, the economic direction

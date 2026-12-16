@@ -5,7 +5,7 @@ import Percolator.Verify.AbstractWindDownBookT2Aux
 namespace Percolator.Verify.AbstractWindDownBookT2Mode1
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator TypedChainComposition TypedTradeWire1 TypedLiqPhases
-  TypedKernelInvPfl Percolator.Core.Kernels Percolator.Core.Kernels.Specs TypedLiqMode1 TypedLiqId
+  TypedKernelInvPfl Percolator.Core.Kernels Percolator.Core.Kernels.Specs AbstractLiqMode1Base TypedLiqId
   AbstractWindDownBookBase AbstractWindDownBookKernels1 AbstractWindDownBookKernels2 AbstractWindDownBookKernels3
   AbstractWindDownBookTwoPfl AbstractWindDownBookT2Aux
 

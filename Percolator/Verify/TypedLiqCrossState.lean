@@ -45,19 +45,19 @@ theorem handleLiquidate_status_active {c : Chain} {metas : List TxAccMeta}
     (mktOf (c.acctOrEmpty mktKey)).status = STATUS_ACTIVE := by
   unfold handleLiquidate at hRun
   obtain ⟨⟨dex, mkt, victim, liqTok, mint, vault, tokProg, slice, pidPtr⟩, hParse, h⟩ :=
-    bind_pureM_ok (TypedLiqMode1.liqUnpack_pure _) hRun
+    bind_pureM_ok (AbstractLiqMode1Base.liqUnpack_pure _) hRun
   obtain ⟨_, _, h⟩ := bind_pureM_ok (PureM.numAccounts _) h
-  obtain ⟨_, _, h⟩ := bind_pureM_ok (TypedLiqMode1.loadOptU8_pure _ _ _) h
+  obtain ⟨_, _, h⟩ := bind_pureM_ok (AbstractLiqMode1Base.loadOptU8_pure _ _ _) h
   obtain ⟨_, h⟩ := bind_require_ok h
-  obtain ⟨_, _, h⟩ := bind_pureM_ok (TypedLiqMode1.loadOptU64_pure _ _ _) h
-  obtain ⟨⟨⟩, hDMP, h⟩ := bind_pureM_ok (TypedLiqMode1.checkDMP_pure dex mkt victim pidPtr) h
+  obtain ⟨_, _, h⟩ := bind_pureM_ok (AbstractLiqMode1Base.loadOptU64_pure _ _ _) h
+  obtain ⟨⟨⟩, hDMP, h⟩ := bind_pureM_ok (AbstractLiqMode1Base.checkDMP_pure dex mkt victim pidPtr) h
   obtain ⟨⟨⟩, hMD, h⟩ := bind_pureM_ok (PureM.requireKeyEq _ _ _) h
   obtain ⟨⟨⟩, hPD, h⟩ := bind_pureM_ok (PureM.requireKeyEq _ _ _) h
-  obtain ⟨⟨⟩, _, h⟩ := bind_pureM_ok (TypedLiqMode1.vaultMint_pure _ _ _ _) h
+  obtain ⟨⟨⟩, _, h⟩ := bind_pureM_ok (AbstractLiqMode1Base.vaultMint_pure _ _ _ _) h
   obtain ⟨⟨⟩, _, h⟩ := bind_pureM_ok (PureM.requireKeyNe _ _ _) h
   obtain ⟨hSt, _⟩ := bind_require_ok (bind_loadU8_ok h)
   obtain ⟨b, accounts, _, hnd, _, rfl, _, _, _, _, _, _, _⟩ :=
-    TypedLiqMode1.liquidation_accounts hB hCpi hParse hDMP hMD hPD
+    AbstractLiqMode1Base.liquidation_accounts hB hCpi hParse hDMP hMD hPD
   have hMPre : Market.read (b.sPreCpi hCpi) (b.dataPtr 1) = mktOf (b.acct 1) :=
     (dmp_mkt_mem (serializeTxWithCpi_mem c metas sg ix pid hCpi) _).trans
       (TxBuilderAuto.readStruct b (hnd 1) (svm_codec Market) (size_le accounts.hM accounts.szM))

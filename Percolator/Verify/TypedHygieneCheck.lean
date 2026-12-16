@@ -17,7 +17,6 @@ import Percolator.Verify.TypedWindDownAndLiveness
 import Percolator.Verify.TypedWindDownTrace
 import Percolator.Verify.TypedOutageExit
 import Percolator.Verify.TypedLiqPhases
-import Percolator.Verify.TypedLiqMode1
 import Percolator.Verify.TypedLiqId
 import Percolator.Verify.TypedLiqEnv4
 import Percolator.Verify.TypedLiqMeta
@@ -64,10 +63,6 @@ import Percolator.Verify.TypedPortfolioSumsTrace
 import Percolator.Verify.TypedLiqChainCommit
 import Percolator.Verify.TypedLiquidationExists
 import Percolator.Verify.TypedLiqForwardHelpers
-import Percolator.Verify.TypedLiqMode1Helpers
-import Percolator.Verify.TypedLiqMode1StackFrame
-import Percolator.Verify.TypedLiqMode1Exists
-import Percolator.Verify.TypedLiqMode1Chain
 import Percolator.Verify.TypedMarketSumsSV
 import Percolator.Verify.TypedMarketSumsT2
 import Percolator.Verify.TypedMarketSumsT1
@@ -383,6 +378,11 @@ import Percolator.Verify.AbstractExactCoreSpecTradeOpenCore
 import Percolator.Verify.AbstractExactCoreSpecTradeCloseCore
 import Percolator.Verify.AbstractExactCoreSpecTradeHandoffCore
 import Percolator.Verify.AbstractExactCoreSpecTradeUse
+import Percolator.Verify.AbstractLiqMode1Base
+import Percolator.Verify.AbstractLiqMode1HelpersB
+import Percolator.Verify.AbstractLiqMode1StackFrame
+import Percolator.Verify.AbstractLiqMode1ExistsC
+import Percolator.Verify.AbstractLiqMode1ChainC
 
 /-!
 # Typed Core proof hygiene

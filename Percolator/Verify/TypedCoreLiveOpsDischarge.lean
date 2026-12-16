@@ -2377,7 +2377,7 @@ end FinancialTrade
 
 namespace FinancialLiquidation
 
-open FinancialTrade TypedTradeWire2 TypedLiqMode1 TypedLiqPhases TypedLiqId TypedLiqEnv4 TypedKernelInvPfl
+open FinancialTrade TypedTradeWire2 AbstractLiqMode1Base TypedLiqPhases TypedLiqId TypedLiqEnv4 TypedKernelInvPfl
 open Core.TradeAndLiqOps LeanSVM.Math LeanSVM.CPI LeanSVM.Verify.TxCommitAuto
 open LeanSVM.Verify.SplTokenSpecs
 open TypedTradeWire2 (DirtyData size_le slot_avoid)

@@ -5,7 +5,7 @@
   and on trailing markets preserved, and a concrete two-market two-leg witness.
 -/
 import Percolator.Verify.TypedLiqMultiLegExists
-import Percolator.Verify.TypedLiqMode1Chain
+import Percolator.Verify.AbstractLiqMode1ChainA
 
 namespace Percolator.Verify.TypedLiqMultiLegMode1
 
@@ -13,8 +13,9 @@ open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs LeanSVM.Verify
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.TypedWindDownTrace Percolator.Verify.TypedWindDownAndLiveness
 open Percolator.Verify.TypedGeneralLiveness Percolator.Verify.TypedLiqForwardHelpers
-open Percolator.Verify.TypedLiqMode1Helpers Percolator.Verify.TypedLiqMode1Exists
-open Percolator.Verify.TypedLiqMode1StackFrame Percolator.Verify.TypedKernelInvPfl
+open Percolator.Verify.AbstractLiqMode1HelpersA Percolator.Verify.AbstractLiqMode1HelpersB
+  Percolator.Verify.AbstractLiqMode1ExistsA Percolator.Verify.AbstractLiqMode1ExistsB
+open Percolator.Verify.AbstractLiqMode1StackFrame Percolator.Verify.TypedKernelInvPfl
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedLiqMultiLegExists
 open LeanSVM.Verify.DoStep LeanSVM.Verify.ChainLiveness LeanSVM.Input
 open LeanSVM.Verify.WireAuto LeanSVM.Verify.HandlerAuto LeanSVM.Verify.WireAuto.CpiBufAuto
@@ -117,7 +118,7 @@ structure MultiLegMode1Conditions (input : Ptr) (s : SvmState) where
   nine : decide (nAcc ≥ 9) = true
   mode : loadOptU8 ix.ptr ix.len 1 s = .ok 1 s
   qty : loadOptU64 ix.ptr ix.len 2 s = .ok 0 s
-  checks : TypedLiqMode1.checkDMP dex mkt victim pid s = .ok () s
+  checks : AbstractLiqMode1Base.checkDMP dex mkt victim pid s = .ok () s
   marketDex : Market.require_dex (AccountView.dataPtr mkt) (AccountView.keyPtr dex) PErr.dexMismatch s =
     .ok () s
   victimDex : PortfolioHeader.require_dex (AccountView.dataPtr victim) (AccountView.keyPtr dex)
@@ -144,7 +145,7 @@ structure MultiLegMode1Conditions (input : Ptr) (s : SvmState) where
       (AccountView.dataPtr victim) (legPtrAt (AccountView.dataPtr victim) i)) →
     AccountView.nextCursor tokProg t = .ok kp t ∧ AccountView.nextCursor kp t = .ok ko t ∧
     (if (if nAcc > 9 then nAcc - 9 else 0) > 0 then AccountView.nextCursor ko else pure 0) t =
-      .ok trailStart t ∧ TypedLiqMode1.TakerGuards dex victim kp ko pid t
+      .ok trailStart t ∧ AbstractLiqMode1Base.TakerGuards dex victim kp ko pid t
   pubkeys : ∀ t, MemStackOr sIn t (TypedTradeWire3.QuadWall (AccountView.dataPtr dex)
       (AccountView.dataPtr mkt) (AccountView.dataPtr victim) (AccountView.dataPtr kp)) →
     readPubkey t (AccountView.ownerPtr mkt) = readPubkey t pid ∧
@@ -672,7 +673,7 @@ theorem keeperLeg_side_raw (LK : Leg) (M : Market) (key : Pubkey) (slot : UInt64
 section TwoLegWitness
 open LeanSVM.Verify.TxBuilderAuto LeanSVM.Verify.TxCommitFrame LeanSVM.Verify.ConstructiveChainAuto
 open LeanSVM.Verify.FrameAuto (slotSize)
-open Percolator.Verify.TypedLiqChainCommit Percolator.Verify.TypedLiqMode1Chain
+open Percolator.Verify.TypedLiqChainCommit Percolator.Verify.AbstractLiqMode1ChainA
 
 def mwSlot : UInt64 := 100
 private def mwPid : Pubkey := ⟨10, 0, 0, 0⟩
@@ -799,7 +800,7 @@ structure TwoLegMode1Core {c : Chain} {metas : List TxAccMeta} {koKey pid : Pubk
   num : Input.numAccounts ACC_MEM_LO S.slots.sPre = .ok 10 S.slots.sPre
   mode : loadOptU8 (ixSlice S.slots).ptr (ixSlice S.slots).len 1 S.slots.sPre = .ok 1 S.slots.sPre
   qty : loadOptU64 (ixSlice S.slots).ptr (ixSlice S.slots).len 2 S.slots.sPre = .ok 0 S.slots.sPre
-  checks : TypedLiqMode1.checkDMP (S.slots.slotPtr 0) (S.slots.slotPtr 1)
+  checks : AbstractLiqMode1Base.checkDMP (S.slots.slotPtr 0) (S.slots.slotPtr 1)
     (S.slots.slotPtr 2) S.slots.progIdPtr S.slots.sPre = .ok () S.slots.sPre
   marketDex : Market.require_dex (S.slots.dataPtr 1) (AccountView.keyPtr (S.slots.slotPtr 0))
     PErr.dexMismatch S.slots.sPre = .ok () S.slots.sPre
@@ -820,7 +821,7 @@ structure TwoLegMode1Core {c : Chain} {metas : List TxAccMeta} {koKey pid : Pubk
     AccountView.nextCursor (S.slots.slotPtr 7) u = .ok (S.slots.slotPtr 8) u ∧
     (if (if (10 : UInt64) > 9 then (10 : UInt64) - 9 else 0) > 0
       then AccountView.nextCursor (S.slots.slotPtr 8) else pure 0) u = .ok (S.slots.slotPtr 9) u ∧
-    TypedLiqMode1.TakerGuards (S.slots.slotPtr 0) (S.slots.slotPtr 2) (S.slots.slotPtr 7)
+    AbstractLiqMode1Base.TakerGuards (S.slots.slotPtr 0) (S.slots.slotPtr 2) (S.slots.slotPtr 7)
       (S.slots.slotPtr 8) S.slots.progIdPtr u
   pubkeys : ∀ u, MemStackOr clk u (TypedTradeWire3.QuadWall (S.slots.dataPtr 0)
       (S.slots.dataPtr 1) (S.slots.dataPtr 2) (S.slots.dataPtr 7)) →
