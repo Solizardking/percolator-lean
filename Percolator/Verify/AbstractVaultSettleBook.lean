@@ -63,6 +63,9 @@ structure SettleStaged {progId : Pubkey} {c : Chain} {metas : List TxAccMeta} {s
     b.sPre.readU64 (b.dataPtr 0 + PvOff.withdrawDelaySlots)
   total : u.readU64 (b.dataPtr 0 + PvOff.totalShares) = b.sPre.readU64 (b.dataPtr 0 + PvOff.totalShares) -
     b.sPre.readU64 (b.dataPtr 1 + PvRecOff.pendingWithdrawShares)
+  pendTotal : (u.readU64 (b.dataPtr 0 + PvOff.totalPendingShares)).toNat =
+    (b.sPre.readU64 (b.dataPtr 0 + PvOff.totalPendingShares)).toNat -
+      (b.sPre.readU64 (b.dataPtr 1 + PvRecOff.pendingWithdrawShares)).toNat
   shares : (u.readU64 (b.dataPtr 1 + PvRecOff.shares)).toNat =
     (b.sPre.readU64 (b.dataPtr 1 + PvRecOff.shares)).toNat -
       (b.sPre.readU64 (b.dataPtr 1 + PvRecOff.pendingWithdrawShares)).toNat
@@ -154,6 +157,20 @@ theorem settle_staged {progId : Pubkey} {c : Chain} {metas : List TxAccMeta} {si
         rw [pb.ev, pb.eo]
         exact FrameAuto.slots_disjoint pb.sp0 pb.sp2H (by decide) (pb.nd 0) (pb.nd 2))
       hPreClk hQFr hNavFr hQHi hSpotFr hVHi hB1Fr hB2Fr hf hd1 hd2
+  have hPendTot : (u.readU64 (a.vault.dataPtr + PvOff.totalPendingShares)).toNat =
+      (b.sPre.readU64 (a.vault.dataPtr + PvOff.totalPendingShares)).toNat -
+        (b.sPre.readU64 (a.receipt.dataPtr + PvRecOff.pendingWithdrawShares)).toNat := by
+    have kept : u.readU64 (a.vault.dataPtr + PvOff.totalPendingShares) =
+        qSt.readU64 (a.vault.dataPtr + PvOff.totalPendingShares) :=
+      pend_total_kept (p0 := a.vault) (p1 := a.receipt) (p2 := a.owner) pb.vspan pb.rspan pb.rFull pb.oSpan
+        pb.disjVR (by
+          rw [pb.ev, pb.er]
+          exact FrameAuto.slots_disjoint pb.sp0 pb.sp1F (by decide) (pb.nd 0) (pb.nd 1)) (by
+          rw [pb.ev, pb.eo]
+          exact FrameAuto.slots_disjoint pb.sp0 pb.sp2H (by decide) (pb.nd 0) (pb.nd 2))
+        hNavFr hQHi hSpotFr hVHi hB1Fr hB2Fr
+    rw [kept, hQTot, hClR _ (by decide), wd_u64_out hPreClk pb.vspan (by decide) (fun _ _ h => h)]
+  rw [pb.ev, pb.er] at hPendTot
   have hLockPres := hVaultField PvOff.lockupSlots (by decide) (Or.inl (by decide)) (by decide)
   have hDelPres := hVaultField PvOff.withdrawDelaySlots (by decide) (Or.inr (by decide)) (by decide)
   have vSpan0 : SpanValid (b.dataPtr 0) PvOff.size :=
@@ -235,7 +252,8 @@ theorem settle_staged {progId : Pubkey} {c : Chain} {metas : List TxAccMeta} {si
       omega, by
       have := hB2St.2
       omega, by rwa [pb.cntNat] at hFitCnt, fun hpos => ?_, hPflSz, hPflPin, navPre'.2.1, navPre'.1, navPre'.2.2.1,
-    hCovAl, hShLeAl, hDeadAl, hCap, hPay, hSlot0, ?_, ?_, hTotU.trans hTotW, hShU, ?_, hClosed, fun hne => ?_, hCpiRun⟩
+    hCovAl, hShLeAl, hDeadAl, hCap, hPay, hSlot0, ?_, ?_, hTotU.trans hTotW, hPendTot, hShU, ?_, hClosed,
+    fun hne => ?_, hCpiRun⟩
   · obtain ⟨w, hwFr, hCur⟩ := hCursor hpos
     exact wd_trail_eq (hCpi := hCpi) bounds pb.nd (hWide hwFr) (by simpa only [pb.epr] using hCur)
   · have h := hLockPres.2.2

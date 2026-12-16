@@ -126,6 +126,43 @@ private theorem withdraw_call_commit_preserves {progId vault : Pubkey} {c : Chai
   · exact inv
 
 
+/-- A single original-slot call keeps the owner and the data of every account owned by the calling program
+    (up to the takeover counter bytes 280 to 296 of a vault). -/
+theorem withdraw_call_commit_owned {progId : Pubkey} {c : Chain}
+    {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
+    {s pre t : SvmState} {call : CpiCallArgs}
+    (bounds : AgaveTxBounds c metas signers ix)
+    (env : CpiAgaveStrict progId pre.cpiHandler)
+    (step : OriginalSlotCall (txSlotLayout c metas signers ix progId hCpi bounds) call pre t)
+    (cap : (txSlotLayout c metas signers ix progId hCpi bounds).Capacity s)
+    (scratch : MemStackOr s pre (fun _ => False)) :
+    ∀ key acc, (commitTx c metas signers s).accts key = some acc → acc.owner = progId →
+      ∃ acc', (commitTx c metas signers t).accts key = some acc' ∧ TakeoverAccountEq acc acc' := by
+  let L := txSlotLayout c metas signers ix progId hCpi bounds
+  have capPre := originalSlot_capacity_of_stack_frame scratch cap
+  intro key a old owner
+  by_cases writable : metaIsWritable metas key = true
+  · obtain ⟨j, hj, keyEq, nd, lookup⟩ := commitTx_writable_slot c metas signers s writable
+    let i : OriginalSlotIndex (txAccSpecs c metas signers) :=
+      ⟨⟨j, by simpa only [txAccSpecs_length] using hj⟩, nd⟩
+    have same : readChainAcctFromSlot s key (L.slotPtr i) (c.acctOrEmpty key).executable = a :=
+      Option.some.inj (lookup.symm.trans old)
+    have initial : readPubkey s (L.ownerPtr i) = progId := by
+      change (readChainAcctFromSlot s key (L.slotPtr i) (c.acctOrEmpty key).executable).owner = progId
+      rw [same, owner]
+    have before := takeover_stack_readback i key (c.acctOrEmpty key).executable cap scratch
+    have keep := takeover_one_cpi_owned_readback i key (c.acctOrEmpty key).executable env step capPre
+      (before.1.trans initial)
+    have eq : TakeoverAccountEq (readChainAcctFromSlot s key (L.slotPtr i) (c.acctOrEmpty key).executable)
+        (readChainAcctFromSlot t key (L.slotPtr i) (c.acctOrEmpty key).executable) :=
+      TakeoverAccountEq.of_data (keep.1.trans before.1) (keep.2.trans before.2)
+    rw [same] at eq
+    exact ⟨_, commitTx_writable_at_slot c metas signers t writable hj keyEq nd, eq⟩
+  · have readonly := Bool.eq_false_iff.mpr writable
+    rw [commitTx_readOnly_eq c metas signers s readonly] at old
+    exact ⟨a, (commitTx_readOnly_eq c metas signers t readonly).trans old,
+      TakeoverAccountEq.of_data rfl rfl⟩
+
 private theorem withdraw_default_rejects_portfolio {mem : Ptr → UInt8} {inv : CpiInvocation}
     (length : inv.dataLen = 9) (opcode : mem inv.dataPtr = IxOp.withdrawCollateral)
     (pflNot165 : ∀ dex pfl rest,
@@ -155,9 +192,9 @@ private theorem withdraw_default_rejects_portfolio {mem : Ptr → UInt8} {inv : 
       repeat' split
       all_goals rfl
 /-- A positive payout preserves any ledger already holding on the pre-CPI committed state. -/
-theorem withdraw_payment_preserves_shared {progId vault : Pubkey} {c : Chain}
+theorem withdraw_payment_effects {progId : Pubkey} {c : Chain}
     {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
-    {keys : List Pubkey} {dead : Nat} {u t : SvmState}
+    {u t : SvmState}
     {a : Percolator.Verify.TypedVaultWithdrawExists.Accs} {payout mk nm : UInt64}
     {trails : List AccountView}
     (b : TxSlotBundle c metas signers ix progId 11)
@@ -177,11 +214,14 @@ theorem withdraw_payment_preserves_shared {progId vault : Pubkey} {c : Chain}
         (txSlotLayout c metas signers ix progId hCpi b.hB).origLen i)
     (pflSize : (b.acct 5).data.size ≠ 165)
     (env : CpiAgaveTxStrict progId (txSlotLayout c metas signers ix progId hCpi b.hB) hCpi)
-    (ledger : VaultShareLedgerInv progId vault keys dead (commitTx c metas signers u))
     (frame : MemStackOr b.sPre u (withdrawFootprint b))
     (positive : payout > 0)
     (run : Percolator.Verify.TypedVaultWithdrawExists.hwCpi a payout mk nm u = .ok () t) :
-    ∃ keys', VaultShareLedgerInv progId vault keys' dead (commitTx c metas signers t) := by
+    (∀ {vault : Pubkey} {keys : List Pubkey} {dead : Nat},
+      VaultShareLedgerInv progId vault keys dead (commitTx c metas signers u) →
+      VaultShareLedgerInv progId vault keys dead (commitTx c metas signers t)) ∧
+    (∀ key acc, (commitTx c metas signers u).accts key = some acc → acc.owner = progId →
+      ∃ acc', (commitTx c metas signers t).accts key = some acc' ∧ TakeoverAccountEq acc acc') := by
   let L := txSlotLayout c metas signers ix progId hCpi b.hB
   let idx (j : Fin 11) : OriginalSlotIndex (txAccSpecs c metas signers) :=
     ⟨⟨j.val, by
@@ -397,8 +437,40 @@ theorem withdraw_payment_preserves_shared {progId vault : Pubkey} {c : Chain}
         have hm := (List.cons.inj (List.cons.inj (Option.some.inj hRes)).2).1
         rw [← hm]
         exact infoLength
-  exact ⟨keys, withdraw_call_commit_preserves b.hB callEnv.1 step capacity
-    (prep.trans_same scratchFrame) reject ledger⟩
+  exact ⟨fun ledger => withdraw_call_commit_preserves b.hB callEnv.1 step capacity
+    (prep.trans_same scratchFrame) reject ledger,
+    withdraw_call_commit_owned b.hB callEnv.1 step capacity (prep.trans_same scratchFrame)⟩
+
+/-- The single checked Core invocation of a paying withdrawal preserves the ledger written before it. -/
+theorem withdraw_payment_preserves_shared {progId vault : Pubkey} {c : Chain}
+    {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
+    {keys : List Pubkey} {dead : Nat} {u t : SvmState}
+    {a : Percolator.Verify.TypedVaultWithdrawExists.Accs} {payout mk nm : UInt64}
+    {trails : List AccountView}
+    (b : TxSlotBundle c metas signers ix progId 11)
+    (nd : ∀ i, b.nonDup i = true)
+    (bindings : [a.vault, a.receipt, a.owner, a.destTok, a.dex, a.vaultPfl, a.vaultAuthPda,
+      a.mint, a.dexVault, a.tokProg, a.percProg] =
+      [b.slotPtr 0, b.slotPtr 1, b.slotPtr 2, b.slotPtr 3, b.slotPtr 4, b.slotPtr 5, b.slotPtr 6,
+        b.slotPtr 7, b.slotPtr 8, b.slotPtr 9, b.slotPtr 10])
+    (handler : u.cpiHandler = hCpi) (unlinked : u.linkedCalleeProgs = [])
+    (room : 1265 ≤ u.stackSp.toNat) (hi : u.stackSp.toNat ≤ STACK_MEM_HI.toNat)
+    (trailing : nm.toNat ≤ 8) (trailLength : trails.length = nm.toNat)
+    (trailPath : TakeoverTrailPath u mk trails)
+    (trailSlots : ∀ a ∈ trails,
+      ∃ i, a = (txSlotLayout c metas signers ix progId hCpi b.hB).slotPtr i)
+    (entryLengths : ∀ i,
+      (u.readU64 ((txSlotLayout c metas signers ix progId hCpi b.hB).lamportsPtr i + 8)).toNat =
+        (txSlotLayout c metas signers ix progId hCpi b.hB).origLen i)
+    (pflSize : (b.acct 5).data.size ≠ 165)
+    (env : CpiAgaveTxStrict progId (txSlotLayout c metas signers ix progId hCpi b.hB) hCpi)
+    (ledger : VaultShareLedgerInv progId vault keys dead (commitTx c metas signers u))
+    (frame : MemStackOr b.sPre u (withdrawFootprint b))
+    (positive : payout > 0)
+    (run : Percolator.Verify.TypedVaultWithdrawExists.hwCpi a payout mk nm u = .ok () t) :
+    ∃ keys', VaultShareLedgerInv progId vault keys' dead (commitTx c metas signers t) :=
+  ⟨keys, (withdraw_payment_effects b nd bindings handler unlinked room hi trailing trailLength trailPath
+    trailSlots entryLengths pflSize env frame positive run).1 ledger⟩
 
 /-- A positive payout preserves the ledger written before its single checked invocation. -/
 theorem withdraw_pos_payout_preserves {progId vault : Pubkey} {c : Chain}

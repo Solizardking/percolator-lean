@@ -22,10 +22,10 @@ open Percolator.Verify.TypedSameSlotPoolVaultWdRights TypedSameSlotPoolVaultWdCp
 theorem wd_cpi_same_slot {p : Pool} {c : Chain} {metas : List TxAccMeta}
     {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
     {a : Percolator.Verify.TypedVaultWithdrawExists.Accs} {burn payout mk nm : UInt64}
-    {u t : SvmState} {b : TxSlotBundle c metas signers ix p.program 11}
+    {u t : SvmState} {b : TxSlotBundle c metas signers ix p.program 11} {minLen : Nat}
     (hk : p.kind = .vault) (bounds : AgaveTxBounds c metas signers ix)
     (env : CpiAgaveTxStrict p.program (txSlotLayout c metas signers ix p.program hCpi bounds) hCpi)
-    (inv : PoolLedger p c) (st : WdStaged p c metas signers ix hCpi a burn payout mk nm u t b) :
+    (inv : PoolLedger p c) (st : WdStaged p c metas signers ix hCpi a burn payout mk nm u t b minLen) :
     timing p (commitTx c metas signers t) = timing p (commitTx c metas signers u) ∧
       ∀ r, rights p (commitTx c metas signers t) r ≤ rights p (commitTx c metas signers u) r := by
   by_cases hp0 : payout = 0

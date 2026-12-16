@@ -216,6 +216,7 @@ import Percolator.Verify.AbstractVaultSettleNav
 import Percolator.Verify.AbstractVaultSettleBurn
 import Percolator.Verify.AbstractVaultSettleFrame
 import Percolator.Verify.AbstractVaultSettleBook
+import Percolator.Verify.AbstractVaultSettleClear
 import Percolator.Verify.AbstractSameSlotPoolVaultSettle
 import Percolator.Verify.AbstractVaultQueueNiSettle
 import Percolator.Verify.AbstractVaultQueueLiveSettle

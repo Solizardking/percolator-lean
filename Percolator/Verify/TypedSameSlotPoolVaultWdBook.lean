@@ -21,7 +21,7 @@ open Percolator.Verify.TypedSameSlotPoolVaultWdBookHelper
 structure WdStaged (p : Pool) (c : Chain) (metas : List TxAccMeta) (signers : List Pubkey)
     (ix : ByteArray) (hCpi : VerifyCpiHandler)
     (a : Percolator.Verify.TypedVaultWithdrawExists.Accs) (burn payout mk nm : UInt64)
-    (u t : SvmState) (b : TxSlotBundle c metas signers ix p.program 11) : Prop where
+    (u t : SvmState) (b : TxSlotBundle c metas signers ix p.program 11) (minLen : Nat := 9) : Prop where
   nd : ∀ i, b.nonDup i = true
   bindings : [a.vault, a.receipt, a.owner, a.destTok, a.dex, a.vaultPfl, a.vaultAuthPda,
     a.mint, a.dexVault, a.tokProg, a.percProg] =
@@ -41,6 +41,7 @@ structure WdStaged (p : Pool) (c : Chain) (metas : List TxAccMeta) (signers : Li
   recOwn : (b.acct 1).owner = p.program
   poolSz : (b.acct 0).data.size = PvOff.size.toNat
   recSz : (b.acct 1).data.size = PvRecOff.size.toNat
+  ixLen : minLen ≤ ix.size
   oldMag : b.sPre.readU32 (b.dataPtr 1 + PvRecOff.magic) = MAGIC_PVREC
   oldVault : readPubkey b.sPre (b.dataPtr 1 + PvRecOff.vault) = b.key 0
   oldOwner : readPubkey b.sPre (b.dataPtr 1 + PvRecOff.owner) = b.key 2
@@ -190,7 +191,7 @@ theorem wd_bookkeeping {p : Pool} {c : Chain} {metas : List TxAccMeta} {signers 
        omega,
     Nat.le_trans hB2St.2 (Nat.le_trans hB1St.2 (Nat.le_trans hNavSt.2 (Nat.le_trans hClkSt.2 hHi0))),
     by rwa [pb.cntNat] at hFitCnt, hTrailEq, hPflSz, pb.poolWr, pb.recWr, pb.poolOwn, pb.recOwn,
-    pb.poolSz, pb.recSz, pb.oldMag, pb.oldVault, pb.oldOwner, ?_, ?_, ?_, ?_, ?_,
+    pb.poolSz, pb.recSz, pb.ixLen, pb.oldMag, pb.oldVault, pb.oldOwner, ?_, ?_, ?_, ?_, ?_,
     hTim, hCpiRun⟩
   · have hrl := wd_u64_out hPreClk pb.rspan (off := PvRecOff.lastDepositSlot) (by decide) (fun _ _ h => h)
     rw [hrl, pb.er, pb.ev] at hLockClk

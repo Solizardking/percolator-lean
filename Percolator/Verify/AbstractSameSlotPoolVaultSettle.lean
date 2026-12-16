@@ -37,7 +37,7 @@ theorem settle_bookkeeping {p : Pool} {c : Chain} {metas : List TxAccMeta} {sign
       (serializeTxWithCpi c metas signers ix p.program hCpi) = .ok () t) :
     ∃ a payout mk nm u, ∃ b : TxSlotBundle c metas signers ix p.program 11,
       WdStaged p c metas signers ix hCpi a (b.sPre.readU64 (b.dataPtr 1 + PvRecOff.pendingWithdrawShares))
-        payout mk nm u t b := by
+        payout mk nm u t b 1 := by
   obtain ⟨a, entry, slot, clocked, hRecOwn, _, hClk, hNav⟩ := settle_entry run
   obtain ⟨b, pb⟩ := wd_pre_bundle_min bounds entry hRecOwn
   obtain ⟨hsp0, hslot0, hhand0, hlink0⟩ := stc_fields c metas signers ix p.program hCpi
@@ -52,7 +52,7 @@ theorem settle_bookkeeping {p : Pool} {c : Chain} {metas : List TxAccMeta} {sign
     wd_timing_eq hk bounds inv pb.nd pb.poolWr pb.poolSz pb.recSz st.frame st.lockSame st.delaySame
   refine ⟨a, payout, mk, nm, u, b, pb.nd, hBind, st.frame, st.cfg.1.trans hhand0, st.cfg.2.2.trans hlink0,
     st.room, st.hi, st.fitCount, st.trailEq, fun bad => ?_, pb.poolWr, pb.recWr, pb.poolOwn, pb.recOwn, pb.poolSz,
-    pb.recSz, pb.oldMag, pb.oldVault, pb.oldOwner, st.lockOk, st.covered,
+    pb.recSz, pb.ixLen, pb.oldMag, pb.oldVault, pb.oldOwner, st.lockOk, st.covered,
     fun _ => ⟨UInt64.le_refl _, st.unlockOk⟩, st.closed, fun hne => ?_, hTim, st.cpiRun⟩
   · have sz := st.pflLen
     rw [bad] at sz

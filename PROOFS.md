@@ -189,7 +189,7 @@ The Lean 4 kernel (`leanprover/lean4:v4.36.0`) checks every proof on top of `Lea
   [`AbstractVaultSettleNav.settle_nav_extra`](Percolator/Verify/AbstractVaultSettleNav.lean#L41), [`AbstractVaultSettleBurn.settle_b1_extra`](Percolator/Verify/AbstractVaultSettleBurn.lean#L72)) and rejoins Op 3 at
   the receipt update `hwB2` and the payment run `hwCpi` ([`AbstractVaultSettleBurn.settle_b2_extra`](Percolator/Verify/AbstractVaultSettleBurn.lean#L144)).
   The burn is the receipt's whole queued request and the payout is exactly [`AbstractVaultSettleBurn.stPay`](Percolator/Verify/AbstractVaultSettleBurn.lean#L29).
-  [`AbstractVaultSettleBook.settle_staged`](Percolator/Verify/AbstractVaultSettleBook.lean#L81) collects the pre-CPI facts on a serialized transaction
+  [`AbstractVaultSettleBook.settle_staged`](Percolator/Verify/AbstractVaultSettleBook.lean#L84) collects the pre-CPI facts on a serialized transaction
   ([`AbstractVaultSettleBook.SettleStaged`](Percolator/Verify/AbstractVaultSettleBook.lean#L37)).
   Share ledger: [`TypedShareLedgerVaultTrace.settle_handler_preserves`](Percolator/Verify/TypedShareLedgerVaultTrace.lean#L1403) and [`TypedShareLedgerVaultTrace.vault_compiled_settle_preserves`](Percolator/Verify/TypedShareLedgerVaultTrace.lean#L1462) prove that Op 9
   preserves `VaultShareLedgerInv` with the same dead shares, so [`TypedShareLedgerVaultTrace.vault_compiled_step_preserves`](Percolator/Verify/TypedShareLedgerVaultTrace.lean#L1530),
@@ -198,6 +198,13 @@ The Lean 4 kernel (`leanprover/lean4:v4.36.0`) checks every proof on top of `Lea
   `byteArrayRead ix 0 ≠ 9`), and
   [`TypedVaultLpReceiptNi.vault_compiled_step_preserves_ledger_and_readonly_receipt`](Percolator/Verify/TypedVaultLpReceiptNi.lean#L249) covers a keeper Op 9
   that leaves another LP's receipt read-only.
+  Committed post-state: [`AbstractVaultSettleClear.vault_settle_commit_clears_request`](Percolator/Verify/AbstractVaultSettleClear.lean#L40) and its step form
+  [`AbstractVaultSettleClear.vault_compiled_settle_clears_request`](Percolator/Verify/AbstractVaultSettleClear.lean#L126) prove [`AbstractVaultSettleClear.SettleCleared`](Percolator/Verify/AbstractVaultSettleClear.lean#L34) on the committed chain for
+  zero-payout AND paying runs in the strict CPI environment of `VaultCompiledStepNoSelf.execute`: the settled
+  receipt had a positive request, its committed `pendingWithdrawShares` is `0`, and the vault's committed
+  `totalPendingShares` dropped by exactly that request. No `CoreCpiKeeps` premise is used. The Core CPI frame
+  is derived from [`TypedShareLedgerVaultWithdrawFinal.withdraw_payment_effects`](Percolator/Verify/TypedShareLedgerVaultWithdrawFinal.lean#L195) (one checked call keeps
+  every account owned by the vault program).
   Queue non-interference: [`AbstractVaultQueueNiSettle.vault_settle_commit_preserves`](Percolator/Verify/AbstractVaultQueueNiSettle.lean#L87) (step
   `CompiledVaultQueueStep.vaultSettle`, under the same Core CPI contract `VaultWithdrawCpiContract` as the Op 3
   step) feeds [`TypedVaultQueueNiTrace.compiled_vault_queue_ni`](Percolator/Verify/TypedVaultQueueNiTrace.lean#L215), and
@@ -379,8 +386,9 @@ Freezing changes the vault's state from initialized to frozen and blocks SPL tra
   `vaultWithdrawPayout` for Op 3. The theorems constrain the burn (a successful Op 9 burns a positive queued
   request and consumes that much withdrawal rights), not that model value. (d) The handler-level statement
   `SettleLedger.final` still takes the premises `SettlePre` and, for a paying run, `CoreCpiKeeps`. The
-  chain-level ledger theorem does not use them. It works in the strict modeled CPI environment
-  `CpiAgaveTxStrict` instead.
+  chain-level ledger theorem and the committed clearing theorem `vault_settle_commit_clears_request` do not
+  use them. They work in the strict modeled CPI environment `CpiAgaveTxStrict` instead. The committed clearing
+  theorem is stated for that environment only, not for the linked-callee serialization of the live-queue step.
 - **The 6-program trace covers companion queue ops and `InsuranceModule` Ops 1/2 (`#176`, partly open).**
   The M9/M10 state is the Core `AbstractWorld` paired with a companion share projection
   ([`AbstractCompShares.sharesOf`](Percolator/Verify/AbstractCompShares.lean#L61): pool, vault and receipt share
