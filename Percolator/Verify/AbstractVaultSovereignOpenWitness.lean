@@ -67,6 +67,39 @@ theorem vaultOpen_amm : vaultOpenRaw.exitReq = 0 ∧ (absOfConc vaultOpenRaw).ar
       false_imp_iff, implies_true, and_true]
     decide +kernel
 
+/-- `ammCtx` binding of `VaultConcBase`: account 12 is disjoint from the 11 Op 3 accounts and is the
+    canonical matcher context (key = portfolio `matcherCtx`, matcher-owned, AMM size and magic). -/
+theorem vaultOpen_bound : AmmGeom vaultOpenRaw.ammCtx vaultOpenRaw.wdAccs ∧
+    AmmCanon vaultOpenRaw.svm vaultOpenRaw.ammCtx vaultOpenRaw.wdAccs := by
+  refine ⟨⟨?_, ?_⟩, ?_, ?_, ?_, ?_⟩
+  · decide +kernel
+  · simp only [opSpans, vaultOpenRaw, openAmmCtx, List.forall_mem_cons, List.not_mem_nil, false_imp_iff,
+      implies_true, and_true]
+    decide +kernel
+  all_goals decide +kernel
+
+/-- `AmmSelf` (AMM size and `MRET` magic) and `AmmOut`: account 12 lies outside the stack, the Op 3
+    prefix words and every Core CPI account footprint, so a compiled Op 3 cannot touch it. -/
+theorem vaultOpen_frame : AmmSelf vaultOpenRaw.svm vaultOpenRaw.ammCtx ∧
+    AmmOut vaultOpenRaw.svm vaultOpenRaw.ammCtx vaultOpenRaw.wdAccs vaultOpenRaw.wdMkts := by
+  refine ⟨Or.inr ⟨?_, ?_⟩, ?_, ?_, ?_⟩
+  · decide +kernel
+  · decide +kernel
+  · decide +kernel
+  · simp only [wallSpans, vaultOpenRaw, openAmmCtx, List.forall_mem_cons, List.not_mem_nil, false_imp_iff, implies_true,
+      and_true]
+    decide +kernel
+  · simp only [Percolator.Verify.TypedVaultWithdrawFull.vtViewsTrail, vaultOpenRaw, openAmmCtx, List.cons_append,
+      List.nil_append, List.forall_mem_cons, List.not_mem_nil, false_imp_iff, implies_true, and_true]
+    decide +kernel
+
+/-- Regression for the audited redirect: shifting `ammCtx` so that `exitReq` reads the AMM's own
+    `MRET` magic word (a nonzero "armed" read) violates `AmmSelf`, so no `VaultConcBase` state has it. -/
+theorem vaultOpen_shift_rejected : (vaultOpenRaw.svm.readU64 (dataPtr (openAmmCtx - 320) +
+    Percolator.OracleAmmMatcher.AmmOff.exitRequestSlot) ≠ 0) ∧ ¬ AmmSelf vaultOpenRaw.svm (openAmmCtx - 320) :=
+  ⟨by decide +kernel, fun h => h.elim (fun h => absurd h.1 (by decide +kernel))
+    (fun h => absurd h.1 (by decide +kernel))⟩
+
 private theorem openAbs_fields :
     (absOfConc vaultOpenRaw).slot = 100 ∧ (absOfConc vaultOpenRaw).totalShares = 2000 ∧
     (absOfConc vaultOpenRaw).pendingShares = 1 ∧ (absOfConc vaultOpenRaw).userShares = 100 ∧
@@ -82,7 +115,9 @@ def vaultOpenConc : VaultConcState 5000 :=
     refine inv_of_base ⟨⟨by omega, hDc, by
       rw [hUn]
       decide, fun _ => ⟨by omega, by omega, by omega, fun _ => by omega⟩⟩,
-      fun _ h0 => absurd h0 (by omega)⟩ fun hN => hN.2.2 vaultOpen_gate⟩
+      fun _ h0 => absurd h0 (by omega), vaultOpen_bound.1, vaultOpen_frame.1,
+      fun _ => ⟨Or.inr vaultOpen_bound.2, vaultOpen_frame.2⟩⟩
+      fun hN => hN.2.2 vaultOpen_gate⟩
 
 private theorem vaultOpen_ready :
     0 < (absOfConc vaultOpenConc.raw).totalIm ∧ 0 < (absOfConc vaultOpenConc.raw).userPending ∧

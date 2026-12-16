@@ -71,9 +71,9 @@ private theorem absInit_fields :
   · rw [s3Cap_pendRec]
     rfl
 
-/-- `armed` is read from `svm` at `vaultInitRaw.ammCtx`. The 11-account Op 3 input does not serialize
-    an AMM context, so that is a designated all-zero slot past the input (`exitRequestSlot = 0`), NOT a
-    validated matcher account. The word is disjoint from every word `absOfConc` reads (`AmmSep`). -/
+/-- `armed` is read from `svm` at `vaultInitRaw.ammCtx`. The flat vault portfolio has NO matcher bound
+    (zero `matcherCtx`) and the 11-account Op 3 input serializes no AMM context, so `ammCtx` is an
+    all-zero slot past the input. `vaultInit_bound` is the unbound case of `AmmBinding`. -/
 theorem vaultInit_amm : vaultInitRaw.exitReq = 0 ∧ (absOfConc vaultInitRaw).armed = false ∧
     AmmSep vaultInitRaw := by
   refine ⟨?_, ?_, ?_, ?_⟩
@@ -87,6 +87,30 @@ theorem vaultInit_amm : vaultInitRaw.exitReq = 0 ∧ (absOfConc vaultInitRaw).ar
       false_imp_iff, implies_true, and_true]
     decide +kernel
 
+/-- `ammCtx` binding of `VaultConcBase` for the flat witness: the slot is disjoint from the 11 Op 3
+    accounts, the portfolio's `matcherCtx` is zero (no matcher bound) and the exit word is `0`. -/
+theorem vaultInit_bound : AmmGeom vaultInitRaw.ammCtx vaultInitRaw.wdAccs ∧
+    AmmBinding vaultInitRaw.svm vaultInitRaw.ammCtx vaultInitRaw.wdAccs := by
+  refine ⟨⟨?_, ?_⟩, Or.inl ⟨?_, ?_⟩⟩
+  · decide +kernel
+  · simp only [opSpans, vaultInitRaw, List.forall_mem_cons, List.not_mem_nil, false_imp_iff, implies_true, and_true]
+    decide +kernel
+  all_goals decide +kernel
+
+/-- `AmmSelf` (empty slot: zero data length and exit word `0`) and `AmmOut` for the flat witness. -/
+theorem vaultInit_frame : AmmSelf vaultInitRaw.svm vaultInitRaw.ammCtx ∧
+    AmmOut vaultInitRaw.svm vaultInitRaw.ammCtx vaultInitRaw.wdAccs vaultInitRaw.wdMkts := by
+  refine ⟨Or.inl ⟨?_, ?_⟩, ?_, ?_, ?_⟩
+  · decide +kernel
+  · decide +kernel
+  · decide +kernel
+  · simp only [wallSpans, vaultInitRaw, List.forall_mem_cons, List.not_mem_nil, false_imp_iff, implies_true,
+      and_true]
+    decide +kernel
+  · simp only [Percolator.Verify.TypedVaultWithdrawFull.vtViewsTrail, vaultInitRaw, List.cons_append,
+      List.nil_append, List.forall_mem_cons, List.not_mem_nil, false_imp_iff, implies_true, and_true]
+    decide +kernel
+
 /-- The flat witness state: ONE `SvmState` (`s3Cap`), `userPending = 500`, `totalIm = 0`. -/
 def vaultInitConc : VaultConcState 2000 :=
   ⟨vaultInitRaw, by
@@ -94,7 +118,9 @@ def vaultInitConc : VaultConcState 2000 :=
     refine inv_of_base ⟨⟨by omega, hDc, by
       rw [hUn]
       decide, fun _ => ⟨by omega, by omega, by omega, fun h => absurd h (by omega)⟩⟩,
-      fun _ _ => s3Cap_concOp3Base⟩ fun hN => absurd hN.2.1 (by omega)⟩
+      fun _ _ => s3Cap_concOp3Base, vaultInit_bound.1, vaultInit_frame.1,
+      fun _ => ⟨vaultInit_bound.2, vaultInit_frame.2⟩⟩
+      fun hN => absurd hN.2.1 (by omega)⟩
 
 private theorem vaultInit_ready :
     0 < (absOfConc vaultInitConc.raw).userPending ∧

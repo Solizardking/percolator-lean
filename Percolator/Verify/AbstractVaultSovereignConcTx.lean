@@ -53,7 +53,7 @@ structure VaultTx where
   matcherProg : AccountView
   ammCtx : AccountView
 
-/-- A Core transaction whose account list contains the vault portfolio as the LP portfolio. -/
+/-- A Core transaction whose accounts contain the vault portfolio (`lpPfl`) and its matcher context. -/
 structure CoreTradeTx where
   input : Ptr
   pre : SvmState
@@ -63,6 +63,7 @@ structure CoreTradeTx where
   ix : LeanSVM.ByteSlice
   progId : Ptr
   lpPfl : AccountView
+  mctx : AccountView
 
 /-- `s` serializes the same vault and vault portfolio accounts as the unified `c.svm`, at the same slot. -/
 structure TxView (c : VaultConcRaw) (s : SvmState) (vault vaultPfl : AccountView) : Prop where
@@ -103,6 +104,7 @@ structure AmmTie (c : VaultConcRaw) (t : VaultTx) : Prop where
   key : readPubkey t.pre (keyPtr t.ammCtx) = readPubkey c.svm (keyPtr c.ammCtx)
   word : t.pre.readU64 (dataPtr t.ammCtx + AmmOff.exitRequestSlot) = c.exitReq
   sep : AmmSep c
+  canon : AmmCanon c.svm c.ammCtx c.wdAccs
 
 /-- Op 7 and Op 8 write only the AMM context: write its post `exitRequestSlot` word into `svm`. -/
 def commitAmm (c : VaultConcRaw) (t : VaultTx) : VaultConcRaw :=
@@ -147,15 +149,19 @@ abbrev unwindAbs (im' nav' : Nat) (g : Prop) (s : VaultAbsState) : VaultAbsState
   { s with totalIm := im', vaultNav := nav', openGate := g }
 
 /-- Dispatched Core `TradeWithMatcher` fill against the vault portfolio that reduces its `totalIm`
-    (the unwind). `unpack` makes `t.lpPfl` the LP account the compiled handler unpacks, and `reduces`
-    is a fact about the compiled Core pre-state and post-state. -/
+    (the unwind). `unpack` makes `t.lpPfl` and `t.mctx` the LP and matcher-context accounts the compiled
+    handler unpacks, `mctxKey` and `mctxWord` tie that matcher context to `c.ammCtx`, and `reduces` is
+    a fact about the compiled Core pre-state and post-state. -/
 structure UnwindW (c : VaultConcRaw) (t : CoreTradeTx) (c' : VaultConcRaw) : Prop where
   parse : Input.parseIxOnly t.input t.pre = .ok (t.n, t.first, t.ix, t.progId) t.pre
   opcode : t.pre.readU8 t.ix.ptr = IxOp.tradeWithMatcher
   slot : t.pre.slot = c.svm.slot
-  unpack : ∃ (dex taker owner prog mctx : AccountView) (oix : LeanSVM.ByteSlice) (oprog : Ptr),
+  unpack : ∃ (dex taker owner prog : AccountView) (oix : LeanSVM.ByteSlice) (oprog : Ptr),
     Percolator.Core.TradeAndLiqOps.TradeWithMatcherPrefixAccs.unpack t.input t.pre =
-      .ok (dex, taker, owner, t.lpPfl, prog, mctx, oix, oprog) t.pre
+      .ok (dex, taker, owner, t.lpPfl, prog, t.mctx, oix, oprog) t.pre
+  mctxKey : readPubkey t.pre (keyPtr t.mctx) = readPubkey c.svm (keyPtr c.ammCtx)
+  mctxWord : t.pre.readU64 (dataPtr t.mctx + AmmOff.exitRequestSlot) = c.exitReq
+  canon : AmmCanon c.svm c.ammCtx c.wdAccs
   pflKey : readPubkey t.pre (keyPtr t.lpPfl) = readPubkey c.svm (keyPtr c.wdAccs.vaultPfl)
   pflPre : ∀ off : UInt64, off.toNat + 8 ≤ PflOff.size.toNat →
     t.pre.readU64 (dataPtr t.lpPfl + off) = c.svm.readU64 (dataPtr c.wdAccs.vaultPfl + off)

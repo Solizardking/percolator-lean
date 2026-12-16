@@ -11,6 +11,7 @@ balance and credited to the owner's SPL balance.
 
 namespace Percolator.Verify.AbstractVaultSovereignConcWd
 
+open Percolator.OracleAmmMatcher
 open LeanSVM LeanSVM.AccountView LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.PercolatorVault
 open Percolator.Verify.AbstractSealevelLts Percolator.Verify.TypedVaultWithdrawExists
 open Percolator.Verify.TypedVaultWithdrawCpi Percolator.Verify.TypedVaultWithdrawFinal
@@ -101,33 +102,102 @@ theorem wd_abs_step {u : Nat} {c : VaultConcRaw} {v : SvmState} {F : Ptr → Pro
   refine ⟨hZero, hAbsEq ▸ VaultAbsStep.wd _ _ _ _ _ _ hPos hGe hP hUs hTot hLeC hReady hNav fun hNe => ?_⟩
   exact wd_rem_shares_eq burnEq hUs hW hNe
 
-/-- Compiled Op 3 on the unified state: flat bridge when `totalIm = 0`, open-leg bridge otherwise. -/
+private theorem span_out {amm p x : Ptr} {n : Nat} {l : UInt64}
+    (hD : amm.toNat + 88 + n ≤ p.toNat ∨ p.toNat + l.toNat ≤ amm.toNat) (h1 : amm.toNat ≤ x.toNat)
+    (h2 : x.toNat < amm.toNat + 88 + n) (hI : inSpan p l x) : False := by
+  obtain ⟨hA, hB⟩ := hI
+  omega
+
+/-- A compiled Op 3 leaves every byte of the AMM slot untouched (`AmmOut` keeps it out of the frame). -/
+theorem amm_mem_frame {s v : SvmState} {amm : AccountView} {a : Accs} {mkts : List AccountView}
+    (hO : AmmOut s amm a mkts) (hF : MemStackOr s v (fun x => Wall a x ∨ CpiFoot s (WViews a mkts) x))
+    (x : Ptr) (h1 : amm.toNat ≤ x.toNat) (h2 : x.toNat < amm.toNat + 88 + AmmOff.size.toNat) :
+    v.mem x = s.mem x := by
+  refine hF x fun hBad => ?_
+  obtain ⟨hSt, hWl, hFt⟩ := hO
+  rcases hBad with hS | (((hR | hOw) | hT) | hP) | ⟨w, hw, h3, h4⟩
+  · omega
+  · exact span_out (hWl (a.receipt, 240) (by simp [wallSpans])) h1 h2 hR
+  · exact span_out (hWl (a.owner, 88) (by simp [wallSpans])) h1 h2 hOw
+  · exact span_out (hWl (dataPtr a.vault + PvOff.totalShares, 8) (by simp [wallSpans])) h1 h2 hT
+  · exact span_out (hWl (dataPtr a.vault + PvOff.totalPendingShares, 8) (by simp [wallSpans])) h1 h2 hP
+  · have hD := hFt w hw
+    omega
+
+/-- `AmmSelf` only reads AMM slot bytes, so it survives any step that leaves the slot untouched. -/
+theorem ammSelf_frame {s v : SvmState} {amm : AccountView} (hG : amm.toNat + 88 + AmmOff.size.toNat ≤ 2 ^ 64)
+    (hM : ∀ x : Ptr, amm.toNat ≤ x.toNat → x.toNat < amm.toNat + 88 + AmmOff.size.toNat → v.mem x = s.mem x)
+    (h : AmmSelf s amm) : AmmSelf v amm := by
+  have hs : AmmOff.size.toNat = 1856 := rfl
+  have hL : (amm + ABI.accDataLenOffset).toNat = amm.toNat + 80 := by
+    rw [UInt64.toNat_add, show ABI.accDataLenOffset.toNat = 80 from rfl]
+    omega
+  have hE : (dataPtr amm + AmmOff.exitRequestSlot).toNat = amm.toNat + 408 := by
+    simp only [dataPtr, UInt64.toNat_add, show ABI.accDataOffset.toNat = 88 from rfl,
+      show AmmOff.exitRequestSlot.toNat = 320 from rfl]
+    omega
+  have hMg : (dataPtr amm + AmmOff.magic).toNat = amm.toNat + 88 := by
+    simp only [dataPtr, UInt64.toNat_add, show ABI.accDataOffset.toNat = 88 from rfl,
+      show AmmOff.magic.toNat = 0 from rfl]
+    omega
+  have e1 : v.readU64 (amm + ABI.accDataLenOffset) = s.readU64 (amm + ABI.accDataLenOffset) :=
+    readU64_eq_of_mem_agree (by omega) fun x hx =>
+      hM x (Nat.le_trans (by omega) hx.1) (Nat.lt_of_lt_of_le hx.2 (by omega))
+  have e2 : v.readU64 (dataPtr amm + AmmOff.exitRequestSlot) = s.readU64 (dataPtr amm + AmmOff.exitRequestSlot) :=
+    readU64_eq_of_mem_agree (by omega) fun x hx =>
+      hM x (Nat.le_trans (by omega) hx.1) (Nat.lt_of_lt_of_le hx.2 (by omega))
+  have e3 : v.readU32 (dataPtr amm + AmmOff.magic) = s.readU32 (dataPtr amm + AmmOff.magic) :=
+    readU32_eq_of_mem_agree (by omega) fun x hx =>
+      hM x (Nat.le_trans (by omega) hx.1) (Nat.lt_of_lt_of_le hx.2 (by omega))
+  rcases h with ⟨h1, h2⟩ | ⟨h1, h2⟩
+  · exact Or.inl ⟨e2.trans h1, e1.trans h2⟩
+  · exact Or.inr ⟨e1.trans h1, e3.trans h2⟩
+
+private theorem frame_mono {s v : SvmState} {a : Accs} (mkts : List AccountView)
+    (h : MemStackOr s v (fun x => Wall a x ∨ CpiFoot s (WViews a []) x)) :
+    MemStackOr s v (fun x => Wall a x ∨ CpiFoot s (WViews a mkts) x) := by
+  refine fun x hx => h x fun hb => hx (hb.imp id (Or.imp id fun ⟨w, hw, h3⟩ => ⟨w, ?_, h3⟩))
+  simp only [vtViewsTrail, List.append_nil, List.mem_append] at hw ⊢
+  exact Or.inl hw
+
+/-- Compiled Op 3 on the unified state: flat bridge when `totalIm = 0`, open-leg bridge otherwise.
+    The last component is the memory frame of the compiled run. -/
 theorem wd_core {K : Nat} (u : Nat) {c : VaultConcRaw} (hBase : VaultConcBase K c)
     (hPos : 0 < (absOfConc c).userPending) (hGe : (absOfConc c).unlockSlot ≤ (absOfConc c).slot)
     (hReady : (absOfConc c).totalIm = 0 ∨ ConcOp3Open c) :
     ∃ v, PercolatorVault.dispatch c.wdInput c.svm = .ok () v ∧
       (absOfConc { c with svm := v }).userPending = 0 ∧
-      VaultAbsStep u (absOfConc c) (mkVaultAct u .withdrawPending) (absOfConc { c with svm := v }) := by
+      VaultAbsStep u (absOfConc c) (mkVaultAct u .withdrawPending) (absOfConc { c with svm := v }) ∧
+      MemStackOr c.svm v (fun x => Wall c.wdAccs x ∨ CpiFoot c.svm (WViews c.wdAccs c.wdMkts) x) := by
   obtain ⟨hP, hUs, hTot, _⟩ := hBase.1.2.2.2 hPos
   by_cases hIm : (absOfConc c).totalIm = 0
-  · have hB := hBase.2 hPos hIm
+  · have hB := hBase.2.1 hPos hIm
     obtain ⟨v, hDisp, hSlot, hPost, hDepCap, hPayLe, hNavDec⟩ := vault_wd_flat_dispatch_slot
       (delayedHypsOfBase hB hGe) hB.opcode (fun _ => hB.handlerDefault) (fun _ => hB.slotsDisj10240)
     have hDrain := hPost.2.2 hB.burnEq
-    exact ⟨v, hDisp, wd_abs_step hPos hGe hP hUs hTot hReady hB.burnEq hSlot hPost.1 hDrain.2.1 hDrain.2.2.2.1
-      hDepCap fun _ => ⟨hPayLe, hNavDec⟩⟩
+    obtain ⟨hZ, hSt⟩ := wd_abs_step (u := u) hPos hGe hP hUs hTot hReady hB.burnEq hSlot hPost.1 hDrain.2.1
+      hDrain.2.2.2.1 hDepCap fun _ => ⟨hPayLe, hNavDec⟩
+    exact ⟨v, hDisp, hZ, hSt, frame_mono c.wdMkts hPost.1.1⟩
   · have hO : ConcOp3Open c := hReady.resolve_left hIm
     obtain ⟨v, hDisp, hSlot, hPost, hPend0, hUnl0, hDepCap⟩ := vault_wd_open_dispatch_slot hO
       (UInt64.lt_iff_toNat_lt.mpr hPos) (UInt64.le_iff_toNat_le.mpr hGe)
-    exact ⟨v, hDisp, wd_abs_step hPos hGe hP hUs hTot hReady hO.burnEq hSlot hPost hPend0 hUnl0 hDepCap
-      fun h => absurd h hIm⟩
+    obtain ⟨hZ, hSt⟩ := wd_abs_step (u := u) hPos hGe hP hUs hTot hReady hO.burnEq hSlot hPost hPend0 hUnl0
+      hDepCap fun h => absurd h hIm
+    exact ⟨v, hDisp, hZ, hSt, hPost.1⟩
 
-/-- The post-state of a compiled withdrawal is again an invariant state (the user has exited). -/
+/-- The post-state of a compiled withdrawal is again an invariant state (the user has exited).
+    `AmmSelf` is carried across the compiled run by the memory frame. -/
 theorem wd_post_inv {K u : Nat} {c : VaultConcRaw} {v : SvmState} (hBase : VaultConcBase K c)
+    (hPos : 0 < (absOfConc c).userPending)
+    (hFr : MemStackOr c.svm v (fun x => Wall c.wdAccs x ∨ CpiFoot c.svm (WViews c.wdAccs c.wdMkts) x))
     (hZero : (absOfConc { c with svm := v }).userPending = 0)
     (hStep : VaultAbsStep u (absOfConc c) (mkVaultAct u .withdrawPending) (absOfConc { c with svm := v })) :
     VaultConcInv K { c with svm := v } :=
   inv_of_base ⟨vaultAbsInv_pres (u := u) _ _ _ hBase.1 hStep, fun hP' => absurd hP' (by
+      rw [hZero]
+      exact Nat.lt_irrefl 0), hBase.2.2.1,
+    ammSelf_frame hBase.2.2.1.fit (amm_mem_frame (hBase.2.2.2.2 hPos).2 hFr) hBase.2.2.2.1,
+    fun hP' => absurd hP' (by
       rw [hZero]
       exact Nat.lt_irrefl 0)⟩
     fun hN => absurd hN.1 (by

@@ -65,7 +65,7 @@ theorem vault_readySim (K u : Nat) :
     | adv hCap hFlat =>
       exact ⟨_, .mk (VaultAbsStep.adv (ConcOp3Open (advRaw c.raw)) hCap hFlat), (abs_advRaw hCap).symm⟩
     | wd hPos hGe hReady hDisp hRaw =>
-      obtain ⟨v, hDispV, _, hStepA⟩ := wd_core u c.inv.base hPos hGe hReady
+      obtain ⟨v, hDispV, _, hStepA, _⟩ := wd_core u c.inv.base hPos hGe hReady
       rw [hDisp] at hDispV
       cases hDispV
       exact ⟨_, .mk hStepA, congrArg absOfConc hRaw.symm⟩
@@ -92,8 +92,8 @@ theorem vault_readySim (K u : Nat) :
     cases hStep with
     | adv g hCap hFlat => exact ⟨_, VaultConcStep.adv hCap hFlat⟩
     | wd _ _ _ _ _ _ hPos hGe _ _ _ _ hGate =>
-      obtain ⟨v, hDisp, hZero, hStepA⟩ := wd_core u c.inv.base hPos hGe hGate
-      exact ⟨⟨{ c.raw with svm := v }, wd_post_inv c.inv.base hZero hStepA⟩,
+      obtain ⟨v, hDisp, hZero, hStepA, hFr⟩ := wd_core u c.inv.base hPos hGe hGate
+      exact ⟨⟨{ c.raw with svm := v }, wd_post_inv c.inv.base hPos hFr hZero hStepA⟩,
         VaultConcStep.wd hPos hGe hGate hDisp rfl⟩
     | dep _ _ _ hNe => exact absurd hAct hNe
     | cancel _ _ hNe => exact absurd hAct hNe

@@ -11,6 +11,10 @@ fills run on per-transaction serializations that are tied back to `svm` by `TxVi
   word (`exitReq`), so there is no stored copy that could disagree with the serialized bytes.
   `setExitReq` (the Op 7 and Op 8 commit) WRITES that word into `svm`, and `abs_setExitReq` derives
   the abstract frame from `AmmSep` (the word is disjoint from every word `absOfConc` reads).
+- `VaultConcBase` binds `ammCtx`. Always: `AmmGeom` (the AMM slot is disjoint from the 11 Op 3
+  accounts) and `AmmSelf` (an empty unarmed slot, or an AMM-sized account with the `MRET` magic).
+  Whenever the user is queued: `AmmBinding` (the canonical matcher context of the vault portfolio,
+  or word `0` when no matcher is bound) and `AmmOut` (the Op 3 frame premise).
 - `extWealth` is the ghost off-vault wealth of other depositors. Every other field of `absOfConc`
   is read from `svm`: `totalIm`, the SPL `custody` balance, the owner's SPL balance, and `armed`.
 - `ConcOp3Base` is the flat (`totalIm = 0`) Op 3 bundle and `ConcOp3Open` the open-leg bundle.
@@ -132,10 +136,78 @@ theorem abs_setExitReq {c : VaultConcRaw} (h : AmmSep c) (v : UInt64) :
   simp only [setExitReq, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11]
   rfl
 
-/-- Abstract invariant plus the flat Op 3 bundle whenever the user is queued in a flat vault. -/
+/-- Static account spans (pointer, data size) of the 11 Op 3 accounts. -/
+def opSpans (a : Accs) : List (AccountView × Nat) :=
+  [(a.vault, PvOff.size.toNat), (a.receipt, PvRecOff.size.toNat), (a.owner, 0), (a.destTok, 165),
+    (a.dex, DexOff.size.toNat), (a.vaultPfl, PflOff.size.toNat), (a.vaultAuthPda, 0), (a.mint, 82),
+    (a.dexVault, 165), (a.tokProg, 0), (a.percProg, 0)]
+
+/-- `ammCtx` is a separate account slot: its header and `AmmOff.size` data bytes overlap none of the
+    Op 3 accounts, so `exitReq` cannot alias a vault, receipt or portfolio word. Pointer-only. -/
+structure AmmGeom (amm : AccountView) (a : Accs) : Prop where
+  fit : amm.toNat + 88 + AmmOff.size.toNat ≤ 2 ^ 64
+  disj : ∀ x ∈ opSpans a, x.1.toNat + 88 + x.2 ≤ 2 ^ 64 ∧
+    (amm.toNat + 88 + AmmOff.size.toNat ≤ x.1.toNat ∨ x.1.toNat + 88 + x.2 ≤ amm.toNat)
+
+/-- `amm` is the canonical serialized matcher context of the vault portfolio in `s`: its key is the
+    portfolio's `matcherCtx`, its owner the vault's `allowedMatcherProg`, with the AMM size and magic. -/
+structure AmmCanon (s : SvmState) (amm : AccountView) (a : Accs) : Prop where
+  key : readPubkey s (keyPtr amm) = readPubkey s (dataPtr a.vaultPfl + PflOff.matcherCtx)
+  owner : readPubkey s (ownerPtr amm) = readPubkey s (dataPtr a.vault + PvOff.allowedMatcherProg)
+  len : s.readU64 (amm + ABI.accDataLenOffset) = AmmOff.size
+  magic : s.readU32 (dataPtr amm + AmmOff.magic) = MAGIC_MRET
+
+/-- Either the portfolio has no matcher bound (zero `matcherCtx`, and then the exit word must be `0`,
+    so `armed = false`), or `amm` is the canonical matcher context. -/
+def AmmBinding (s : SvmState) (amm : AccountView) (a : Accs) : Prop :=
+  (readPubkey s (dataPtr a.vaultPfl + PflOff.matcherCtx) = ⟨0, 0, 0, 0⟩ ∧
+    s.readU64 (dataPtr amm + AmmOff.exitRequestSlot) = 0) ∨ AmmCanon s amm a
+
+/-- `amm` is self-consistent in `s`: an empty slot (zero data length) whose exit word is `0`, or an
+    AMM-shaped account (`AmmOff.size` data bytes with the `MRET` magic). Reads only AMM slot bytes. -/
+def AmmSelf (s : SvmState) (amm : AccountView) : Prop :=
+  (s.readU64 (dataPtr amm + AmmOff.exitRequestSlot) = 0 ∧ s.readU64 (amm + ABI.accDataLenOffset) = 0) ∨
+  (s.readU64 (amm + ABI.accDataLenOffset) = AmmOff.size ∧ s.readU32 (dataPtr amm + AmmOff.magic) = MAGIC_MRET)
+
+/-- The words written by the Op 3 prefix (`Wall`) as (base, length) pairs. -/
+def wallSpans (a : Accs) : List (Ptr × UInt64) :=
+  [(a.receipt, 240), (a.owner, 88), (dataPtr a.vault + PvOff.totalShares, 8),
+    (dataPtr a.vault + PvOff.totalPendingShares, 8)]
+
+/-- The AMM slot lies outside everything a compiled Op 3 may write in `s`: the stack, the `Wall`
+    words, and the Core CPI account footprints including their realloc padding. -/
+def AmmOut (s : SvmState) (amm : AccountView) (a : Accs) (mkts : List AccountView) : Prop :=
+  STACK_MEM_HI.toNat ≤ amm.toNat ∧
+  (∀ p ∈ wallSpans a, amm.toNat + 88 + AmmOff.size.toNat ≤ p.1.toNat ∨ p.1.toNat + p.2.toNat ≤ amm.toNat) ∧
+  ∀ w ∈ WViews a mkts, amm.toNat + 88 + AmmOff.size.toNat ≤ w.toNat ∨
+    (dataPtr w).toNat + (s.readU64 (w + ABI.accDataLenOffset)).toNat + MAX_PERMITTED_DATA_INCREASE.toNat ≤
+      amm.toNat
+
+/-- Abstract invariant, the flat Op 3 bundle whenever the user is queued in a flat vault, and the
+    `ammCtx` binding. Always: `AmmGeom` and `AmmSelf`. Whenever the user is queued: `AmmBinding` (the
+    key and owner ties to the portfolio and vault) and `AmmOut` (the Op 3 frame premise, from which
+    `AbstractVaultSovereignConcWd` proves that a compiled Op 3 preserves `AmmSelf`). -/
 def VaultConcBase (K : Nat) (c : VaultConcRaw) : Prop :=
   VaultAbsInv K (absOfConc c) ∧
-  (0 < (absOfConc c).userPending → (absOfConc c).totalIm = 0 → ConcOp3Base c)
+  (0 < (absOfConc c).userPending → (absOfConc c).totalIm = 0 → ConcOp3Base c) ∧
+  AmmGeom c.ammCtx c.wdAccs ∧ AmmSelf c.svm c.ammCtx ∧
+  (0 < (absOfConc c).userPending →
+    AmmBinding c.svm c.ammCtx c.wdAccs ∧ AmmOut c.svm c.ammCtx c.wdAccs c.wdMkts)
+
+/-- `AmmGeom` rules out the redirect of `ammCtx` onto a vault data word (for example
+    `withdrawDelaySlots`): the exit word never lies inside the vault account. -/
+theorem ammGeom_not_vault_word {c : VaultConcRaw} (h : AmmGeom c.ammCtx c.wdAccs) (off : UInt64)
+    (ho : off.toNat + 8 ≤ PvOff.size.toNat) : c.exitReqPtr ≠ dataPtr c.wdAccs.vault + off := by
+  intro hEq
+  have hv := h.disj (c.wdAccs.vault, PvOff.size.toNat) (by simp [opSpans])
+  dsimp only at hv
+  have hf := h.fit
+  have hE := congrArg UInt64.toNat hEq
+  simp only [VaultConcRaw.exitReqPtr, dataPtr, UInt64.toNat_add, show ABI.accDataOffset.toNat = 88 from rfl,
+    show AmmOff.exitRequestSlot.toNat = 320 from rfl] at hE
+  have hs : AmmOff.size.toNat = 1856 := rfl
+  have h64 : (2 : Nat) ^ 64 = 18446744073709551616 := rfl
+  omega
 
 theorem op3_withSlot {c : VaultConcRaw} (sl : UInt64) (h : ConcOp3Base c) :
     ConcOp3Base { c with svm := { c.svm with slot := sl } } :=
@@ -181,9 +253,13 @@ theorem adv_preserves_base {K : Nat} {c : VaultConcRaw} (hBase : VaultConcBase K
     (hCap : c.svm.slot.toNat + 1 < UInt64.size)
     (hFlat : (absOfConc c).userPending = 0 ∨ (absOfConc c).totalIm = 0) : VaultConcBase K (advRaw c) := by
   refine ⟨abs_advRaw hCap ▸ vaultAbsInv_pres (u := 0) (absOfConc c) (mkVaultAct 0 .advanceSlot) _ hBase.1
-    (VaultAbsStep.adv (u := 0) (ConcOp3Open (advRaw c)) hCap hFlat), fun hPos hIm => ?_⟩
-  rw [abs_advRaw hCap] at hPos hIm
-  exact op3_withSlot _ (hBase.2 hPos hIm)
+    (VaultAbsStep.adv (u := 0) (ConcOp3Open (advRaw c)) hCap hFlat), fun hPos hIm => ?_, hBase.2.2.1,
+    hBase.2.2.2.1, fun hPos => ?_⟩
+  · rw [abs_advRaw hCap] at hPos hIm
+    exact op3_withSlot _ (hBase.2.1 hPos hIm)
+  · rw [abs_advRaw hCap] at hPos
+    obtain ⟨hB, hO⟩ := hBase.2.2.2.2 hPos
+    exact ⟨hB.imp (fun h => ⟨h.1, h.2⟩) (fun h => ⟨h.key, h.owner, h.len, h.magic⟩), hO⟩
 
 theorem delayedHypsOfBase {c : VaultConcRaw} (h : ConcOp3Base c)
     (hMat : (absOfConc c).unlockSlot ≤ (absOfConc c).slot) :

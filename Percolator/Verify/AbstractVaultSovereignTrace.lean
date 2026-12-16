@@ -29,8 +29,8 @@ theorem vault_concrete_wd_step {K : Nat} (u : Nat) (c : VaultConcState K)
     ∃ c', VaultConcStep K u c (mkVaultAct u .withdrawPending) c' ∧ (absOfConc c'.raw).userPending = 0 ∧
       (absOfConc c'.raw).slot = (absOfConc c.raw).slot ∧
       PercolatorVault.dispatch c.raw.wdInput c.raw.svm = .ok () c'.raw.svm := by
-  obtain ⟨v, hDisp, hZero, hStepA⟩ := wd_core u c.inv.base hPos hGe hReady
-  exact ⟨⟨{ c.raw with svm := v }, wd_post_inv c.inv.base hZero hStepA⟩,
+  obtain ⟨v, hDisp, hZero, hStepA, hFr⟩ := wd_core u c.inv.base hPos hGe hReady
+  exact ⟨⟨{ c.raw with svm := v }, wd_post_inv c.inv.base hPos hFr hZero hStepA⟩,
     VaultConcStep.wd hPos hGe hReady hDisp rfl, hZero, wd_keeps_slot hStepA, hDisp⟩
 
 /-- Gate closed and not yet armed: the invariant's Op 7 obligation yields the user's dispatched
