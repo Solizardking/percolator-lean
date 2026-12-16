@@ -10,6 +10,7 @@ directions (`offerLongPfl` / `offerShortPfl`), ANY `limitPrice`, and post-ADL `o
 set_option autoImplicit false
 
 namespace Percolator.Verify.TypedOp23OracleAmmBridge
+open Percolator.Verify.AbstractReduceOnlyMatcherFront Percolator.Verify.AbstractReduceOnlyMatcherCpi Percolator.Verify.AbstractReduceOnlyCoreHelpers
 
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.DoStep
 open LeanSVM.Verify.HandlerAuto LeanSVM.Verify.WireAuto LeanSVM.CPI

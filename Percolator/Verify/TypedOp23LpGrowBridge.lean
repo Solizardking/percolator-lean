@@ -11,6 +11,7 @@ markets, and arbitrary unsettled PnL, with Astra-safe stack bound `t.stackSp.toN
 set_option autoImplicit false
 
 namespace Percolator.Verify.TypedOp23LpGrowBridge
+open Percolator.Verify.AbstractReduceOnlyMatcherFront Percolator.Verify.AbstractReduceOnlyMatcherCpi Percolator.Verify.AbstractReduceOnlyCoreHelpers
 
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.DoStep
 open LeanSVM.Verify.HandlerAuto LeanSVM.Verify.WireAuto LeanSVM.CPI

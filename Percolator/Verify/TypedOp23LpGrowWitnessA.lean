@@ -13,6 +13,7 @@ quoting `(execPrice = 996_800, fillQty = 400_000)`.
 set_option autoImplicit false
 
 namespace Percolator.Verify.TypedOp23LpGrowWitnessA
+open Percolator.Verify.AbstractReduceOnlyMatcherCpi
 
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator Percolator.Core Percolator.Core.Kernels Percolator.Core.TradeAndLiqOps

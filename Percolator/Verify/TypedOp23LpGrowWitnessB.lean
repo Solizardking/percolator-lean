@@ -13,6 +13,7 @@ multi-leg taker (sibling leg at slot 1 on Market 2 preserved untouched), unsettl
 set_option autoImplicit false
 
 namespace Percolator.Verify.TypedOp23LpGrowWitnessB
+open Percolator.Verify.AbstractReduceOnlyMatcherCpi
 
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator Percolator.Core Percolator.Core.Kernels Percolator.Core.TradeAndLiqOps
