@@ -1,12 +1,11 @@
 import Percolator.Verify.AbstractInsuranceSpecsWithdraw
 open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritable requireKeyEq requireKeyNe getClockSlot
-open LeanSVM.Verify LeanSVM.Verify.DoStep LeanSVM.Verify.MathSpecs LeanSVM.Input
-open Percolator Percolator.InsuranceModule
+open LeanSVM.Verify LeanSVM.Input
+open Percolator.InsuranceModule
 open LeanSVM.Verify.WireAuto.CpiBufAuto (inAccMem_sub stackOnly_preserves_hdr stackOnly_of_memEqOutside)
 set_option autoImplicit false
 namespace Percolator.Verify.AbstractInsuranceSpecs
 open Kit
-open TypedModuleMathAndIns
 theorem compiled_cancelWithdraw_resets_start_slot {input : Ptr} {s s' : SvmState}
     (hSpLo : 40 < s.stackSp.toNat) (hSpHi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
     (h : InsuranceModule.handleCancelWithdraw input s = .ok () s') :
@@ -111,74 +110,6 @@ theorem core_mktInsStepLaw_refines_insPoolTrace
   by_cases hI2Le : (acctMktInsurance m2).toNat ≤ (acctMktInsurance m1).toNat
   · exact frontTo hI2Le hSumEq hCap
   · exact .trans (repayTo (by omega)) (donateTo (by omega))
-private abbrev poolState (s : SvmState) (market pool : AccountView) :=
-  ((s.readU64 (market.dataPtr + MktOff.insurance)).toNat, (s.readU64 (market.dataPtr + MktOff.insFronted)).toNat,
-    (s.readU64 (pool.dataPtr + InsPoolOff.totalShares)).toNat, decide (s.readU8 (market.dataPtr + MktOff.status) =
-    STATUS_RESOLVED))
-inductive CombinedInsStep (percProgId poolKey : Pubkey) (maxFrontBps : Nat) :
-    (Nat × Nat × Nat × Bool) → (Nat × Nat × Nat × Bool) → Prop
-  | modDeposit {input : Ptr} {s s' : SvmState} {a : InsLiquidityAccounts} (room : 672 < s.stackSp.toNat)
-      (hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat) (kind : peekPoolKind input s = .ok 0 s)
-      (run : handleDeposit input s = .ok () s') (parse : a.Parsed input s) (pool : accKey s a.pool = poolKey)
-      (core : accKey s a.core = percProgId) (init : 0 < (s.readU64 (a.pool.dataPtr + InsPoolOff.totalShares)).toNat)
-      (layout : InsDepositLayoutOk s a.pool a.receipt a.owner a.dex a.market a.token a.mint a.vault a.tokenProgram
-        a.core) (link : s.linkedCalleeProgs = []) (contract : CoreInsDepositCpiContract percProgId s.cpiHandler) :
-      CombinedInsStep percProgId poolKey maxFrontBps (poolState s a.market a.pool) (poolState s' a.market a.pool)
-  | modWithdraw {input : Ptr} {s s' : SvmState} {a : InsLiquidityAccounts} (room : 888 < s.stackSp.toNat)
-      (hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat) (kind : peekPoolKind input s = .ok 0 s)
-      (run : handleWithdraw input s = .ok () s') (parse : a.Parsed input s) (pool : accKey s a.pool = poolKey)
-      (core : accKey s a.core = percProgId) (own : accOwner s a.market = percProgId)
-      (len : MktOff.size.toNat ≤ (s.readU64 (a.market + ABI.accDataLenOffset)).toNat)
-      (magic : s.readU32 (a.market.dataPtr + MktOff.magic) = MAGIC_MARKET)
-      (mktId : s.readU64 (a.market.dataPtr + MktOff.marketId) = s.readU64 (a.pool.dataPtr + InsPoolOff.marketId))
-      (burn : (s.readU64 (a.ix.ptr + 1)).toNat < (s.readU64 (a.pool.dataPtr + InsPoolOff.totalShares)).toNat)
-      (layout : InsWithdrawLayoutOk s a.pool a.receipt a.owner a.dex a.market a.token a.mint a.vault a.tokenProgram
-        a.core) (link : s.linkedCalleeProgs = []) (contract : CoreInsWithdrawCpiContract percProgId s.cpiHandler)
-      (writable : 0 < withdrawPayoutNat s a.pool a.receipt a.market a.ix MktOff.insurance →
-        SplTokenSpecs.accCallerWritable s a.market = true) :
-      CombinedInsStep percProgId poolKey maxFrontBps (poolState s a.market a.pool) (poolState s' a.market a.pool)
-  | coreMktStep {signers : List Pubkey} {m1 m2 : ChainAcct} {S : Nat} (hLaw : MktInsStepLaw percProgId signers m1 m2)
-      (hL1 : isLiveMktAcct percProgId m1) (hL2 : isLiveMktAcct percProgId m2)
-      (hAuthEq : acctMktInsuranceAuth m1 = poolKey) (hPoolNZ : poolKey ≠ Pubkey.zero) (hNoSig : poolKey ∉ signers)
-      (hMaxBps : (acctMktMaxFrontBps m1).toNat = maxFrontBps) :
-      CombinedInsStep percProgId poolKey maxFrontBps
-        ((acctMktInsurance m1).toNat, (acctMktInsFronted m1).toNat, S, decide (acctMktStatus m1 = STATUS_RESOLVED))
-        ((acctMktInsurance m2).toNat, (acctMktInsFronted m2).toNat, S, decide (acctMktStatus m2 = STATUS_RESOLVED))
-abbrev CombinedInsTrace (percProgId poolKey : Pubkey) (maxFrontBps : Nat) :
-    (Nat × Nat × Nat × Bool) → (Nat × Nat × Nat × Bool) → Prop := Star (CombinedInsStep percProgId poolKey maxFrontBps)
-theorem combinedInsStep_refines_insPoolTrace {percProgId poolKey : Pubkey} {maxFrontBps : Nat}
-    {st1 st2 : Nat × Nat × Nat × Bool} (hStep : CombinedInsStep percProgId poolKey maxFrontBps st1 st2)
-    (hPreResF : st1.2.2.2 = true → st1.2.1 = 0) : InsPoolTrace maxFrontBps st1 st2 := by
-  cases hStep with
-  | @modDeposit input s post a room hi kind run parse _ core init layout link contract =>
-    obtain ⟨n, pool, r, o, d, m, t, q, v, tp, c, ix, pid, hp, hn, hl, h1, h2, h3, h4, h5, h6, h7, h8, h9,
-      _, _, _, _, _, _, _, ref⟩ := compiled_insDeposit_refines_insPoolStep room hi kind run
-    cases parse.unique (a := a) (b := ⟨n, pool, r, o, d, m, t, q, v, tp, c, ix, pid⟩)
-      ⟨hp, hn, hl, h1, h2, h3, h4, h5, h6, h7, h8, h9⟩
-    subst core
-    obtain ⟨_, _, _, _, _, _, _, _, _, _, hM⟩ := ref layout link contract
-    exact .single ((hM.resolve_left fun h => absurd h.1 (Nat.ne_of_gt init)).2.2.2.2.2.1 maxFrontBps)
-  | @modWithdraw input s post a room hi kind run parse _ core own len magic mktId burn layout link contract writable =>
-    obtain ⟨n, pool, r, o, d, m, t, q, v, tp, c, ix, pid, hp, hn, hl, h1, h2, h3, h4, h5, h6, h7, h8, h9,
-      _, _, _, _, _, _, _, _, _, ref⟩ := compiled_insWithdraw_refines_insPoolStep room hi kind run
-    cases parse.unique (a := a) (b := ⟨n, pool, r, o, d, m, t, q, v, tp, c, ix, pid⟩)
-      ⟨hp, hn, hl, h1, h2, h3, h4, h5, h6, h7, h8, h9⟩
-    subst core
-    obtain ⟨_, facts⟩ := ref own len magic mktId layout link contract writable
-    exact .single ((facts.2.2.2.2.2.2.2.2.2.2.2.2.2 burn).1 maxFrontBps)
-  | coreMktStep hLaw hL1 hL2 hAuthEq hPoolNZ hNoSig hMaxBps =>
-    subst hAuthEq hMaxBps
-    exact core_mktInsStepLaw_refines_insPoolTrace hLaw hL1 hL2 hPoolNZ hNoSig
-      (fun hSt1 => hPreResF (decide_eq_true hSt1))
-theorem combinedInsTrace_refines_insPoolTrace
-    {percProgId poolKey : Pubkey} {maxFrontBps : Nat} {st0 stN : Nat × Nat × Nat × Bool}
-    (hTr : CombinedInsTrace percProgId poolKey maxFrontBps st0 stN)
-    (hPreResF : st0.2.2.2 = true → st0.2.1 = 0) : InsPoolTrace maxFrontBps st0 stN := by
-  induction hTr with
-  | refl => exact Star.refl _
-  | @snoc _ _ _ hSt ih =>
-    exact InsPoolTrace.trans ih
-      (combinedInsStep_refines_insPoolTrace hSt (fun hR => insPoolTrace_res_implies_f_zero ih hPreResF hR))
 /-! ### Issue #98 companion fixes (Item 4) -/
 private theorem withdrawK_marketId_run {kind : UInt8} {input : Ptr} {s s' : SvmState}
     (hSpLo : 888 < s.stackSp.toNat) (hSpHi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)

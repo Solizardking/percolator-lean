@@ -1,4 +1,4 @@
-import Percolator.Verify.AbstractInsuranceSpecs
+import Percolator.Verify.AbstractInsuranceSpecsTrace
 import Percolator.Verify.PromiseLpExitGame
 
 /-!
@@ -25,7 +25,7 @@ namespace Percolator.Verify.PromiseInsuranceLp
 
 open LeanSVM LeanSVM.Input LeanSVM.Verify Percolator.InsuranceModule
 open Percolator.Verify.AbstractInsuranceSpecs Percolator.Verify.TypedModuleMathAndIns
-open Percolator.Verify.AbstractExitGame Percolator.Verify.PromiseLpExitGame
+open Percolator.Verify.AbstractExitGame Percolator.Verify.PromiseLpExitGame Percolator.Verify.PromiseInsuranceTxSpecs
 
 abbrev Ledger := Nat × Nat × Nat × Bool
 
@@ -94,8 +94,9 @@ theorem ins_lp_share_conservation {bps : Nat} {a b : Ledger} (hTr : InsPoolTrace
     obtain ⟨_, hPos', hLe'⟩ := ins_step_no_dilution hStep hEnd hPos
     exact ⟨hA, hPos', ratio_trans hPos hLe hLe'⟩
 
-/-- The same promise on COMPILED traces: any interleaving of the module's `Deposit` / `Withdraw` handlers
-    with Core market steps obeying `MktInsStepLaw` refines the ledger, so it inherits conservation. -/
+/-- The same promise on COMPILED traces: any interleaving of the module's `Deposit` / `Withdraw` handlers, each
+    run on a serialized transaction, with Core market steps obeying `MktInsStepLaw` refines the ledger, so it
+    inherits conservation. -/
 theorem ins_lp_share_conservation_compiled {percProgId poolKey : Pubkey} {bps : Nat} {a b : Ledger}
     (hTr : CombinedInsTrace percProgId poolKey bps a b) (hRes : a.2.2.2 = true → a.2.1 = 0)
     (hS : 0 < a.2.2.1) (hLive : b.2.2.2 = false) :
@@ -169,30 +170,32 @@ theorem ins_capped_payout_le_cap {burn pend xCap I S payout : Nat} (hB : burn �
   ⟨hEq ▸ Nat.le_trans (Nat.min_le_right _ _) (Nat.div_le_of_le_mul (Nat.mul_le_mul_right xCap hB)),
     hEq ▸ Nat.min_le_left _ _⟩
 
-/-- Compiled delayed `Withdraw` on an insurance pool: the cash leaving the market is at most the locked
-    `exitCapPayout`. (`burn ≤ pending` is itself enforced by the handler: `compiled_withdraw_timer_gate`.) -/
-theorem ins_delayed_withdraw_pays_at_most_cap_compiled {input : Ptr} {s s' : SvmState}
-    {a : InsLiquidityAccounts} (hSpLo : 888 < s.stackSp.toNat) (hSpHi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
-    (hK : peekPoolKind input s = .ok 0 s) (h : handleWithdraw input s = .ok () s') (parse : a.Parsed input s)
-    (own : accOwner s a.market = accKey s a.core)
-    (len : MktOff.size.toNat ≤ (s.readU64 (a.market + ABI.accDataLenOffset)).toNat)
-    (magic : s.readU32 (a.market.dataPtr + MktOff.magic) = MAGIC_MARKET)
-    (mktId : s.readU64 (a.market.dataPtr + MktOff.marketId) = s.readU64 (a.pool.dataPtr + InsPoolOff.marketId))
-    (layout : InsWithdrawLayoutOk s a.pool a.receipt a.owner a.dex a.market a.token a.mint a.vault
-      a.tokenProgram a.core) (link : s.linkedCalleeProgs = [])
-    (contract : CoreInsWithdrawCpiContract (accKey s a.core) s.cpiHandler)
-    (writable : 0 < Kit.withdrawPayoutNat s a.pool a.receipt a.market a.ix MktOff.insurance →
-      SplTokenSpecs.accCallerWritable s a.market = true)
-    (hDelay : 0 < (s.readU64 (a.pool.dataPtr + InsPoolOff.withdrawDelaySlots)).toNat)
-    (hBurn : (s.readU64 (a.ix.ptr + 1)).toNat ≤
-      (s.readU64 (a.receipt.dataPtr + InsRecOff.pendingWithdrawShares)).toNat) :
-    cashOf s' a ≤ cashOf s a ∧
-    cashOf s a - cashOf s' a ≤ (s.readU64 (a.receipt.dataPtr + InsRecOff.exitCapPayout)).toNat := by
-  obtain ⟨n, pool, r, o, d, m, t, q, v, tp, c, ix, pid, hp, hn, hl, h1, h2, h3, h4, h5, h6, h7, h8, h9,
-    _, _, _, _, _, _, _, _, _, ref⟩ := compiled_withdraw_exact_payout hSpLo hSpHi hK h
-  cases parse.unique (a := a) (b := ⟨n, pool, r, o, d, m, t, q, v, tp, c, ix, pid⟩)
+variable {c : Chain} {metas : List TxAccMeta} {signers : List Pubkey} {txIx : ByteArray} {txPid : Pubkey}
+  {cpi : VerifyCpiHandler}
+local notation "txS" => serializeTxWithCpi c metas signers txIx txPid cpi
+/-- Compiled delayed `Withdraw` on an insurance pool, run on a serialized transaction: the cash leaving the
+    market is at most the locked `exitCapPayout`. (`burn ≤ pending` is itself enforced by the handler:
+    `tx_withdraw_timer_gate`.) -/
+theorem ins_delayed_withdraw_pays_at_most_cap_compiled {s' : SvmState} {a : InsLiquidityAccounts}
+    (hB : AgaveTxBounds c metas signers txIx) (hK : peekPoolKind ACC_MEM_LO txS = .ok 0 txS)
+    (h : handleWithdraw ACC_MEM_LO txS = .ok () s') (parse : a.Parsed ACC_MEM_LO txS)
+    (own : accOwner txS a.market = accKey txS a.core)
+    (len : MktOff.size.toNat ≤ ((txS).readU64 (a.market + ABI.accDataLenOffset)).toNat)
+    (magic : (txS).readU32 (a.market.dataPtr + MktOff.magic) = MAGIC_MARKET)
+    (mktId : (txS).readU64 (a.market.dataPtr + MktOff.marketId) =
+      (txS).readU64 (a.pool.dataPtr + InsPoolOff.marketId))
+    (layout : InsWithdrawLayoutOk txS a.pool a.receipt a.owner a.dex a.market a.token a.mint a.vault
+      a.tokenProgram a.core) (contract : CoreInsWithdrawCpiContract (accKey txS a.core) cpi)
+    (hDelay : 0 < ((txS).readU64 (a.pool.dataPtr + InsPoolOff.withdrawDelaySlots)).toNat)
+    (hBurn : ((txS).readU64 (a.ix.ptr + 1)).toNat ≤
+      ((txS).readU64 (a.receipt.dataPtr + InsRecOff.pendingWithdrawShares)).toNat) :
+    cashOf s' a ≤ cashOf txS a ∧
+    cashOf txS a - cashOf s' a ≤ ((txS).readU64 (a.receipt.dataPtr + InsRecOff.exitCapPayout)).toNat := by
+  obtain ⟨n, pool, r, o, d, m, t, q, v, tp, pc, ix, pid, hp, hn, hl, h1, h2, h3, h4, h5, h6, h7, h8, h9,
+    _, _, _, _, _, _, _, _, _, ref⟩ := tx_withdraw_exact_payout hB hK h
+  cases parse.unique (a := a) (b := ⟨n, pool, r, o, d, m, t, q, v, tp, pc, ix, pid⟩)
     ⟨hp, hn, hl, h1, h2, h3, h4, h5, h6, h7, h8, h9⟩
-  obtain ⟨payout, hEq, _, hCash, _⟩ := ref own len magic mktId layout link contract writable
+  obtain ⟨payout, hEq, _, hCash, _⟩ := ref own len magic mktId layout contract
   simp only [Kit.withdrawPayoutNat, Nat.ne_of_gt hDelay, ↓reduceIte] at hEq
   have hCap := (ins_capped_payout_le_cap hBurn hEq).1
   simp only [cashOf]

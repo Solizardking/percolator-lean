@@ -24,6 +24,7 @@ import Percolator.Verify.AbstractInsuranceSpecsDeposit
 import Percolator.Verify.AbstractInsuranceSpecsDepositRun
 import Percolator.Verify.AbstractInsuranceSpecsLayout
 import Percolator.Verify.AbstractInsuranceSpecsModel
+import Percolator.Verify.AbstractInsuranceSpecsTrace
 import Percolator.Verify.AbstractInsuranceSpecsWithdraw
 import Percolator.Verify.AbstractKernelSpecs
 import Percolator.Verify.AbstractKernelSpecsCtx

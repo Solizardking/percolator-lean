@@ -13,22 +13,22 @@ Companion programs provide quoting, pooled liquidity, oracles, incentives and vo
 
 ## What is proved, in one page
 
-The implementation is `13,098` lines of Lean. The proof stack is **`139` files and `34,163` lines** in
+The implementation is `13,098` lines of Lean. The proof stack is **`140` files and `34,193` lines** in
 [`Percolator/Verify/`](Percolator/Verify/), down from `1,970` files and `417,123` lines (`12.2x` smaller). It
 is organised so that a person can audit it top-down:
 
 | Layer | Files | LOC | What it contains |
 |---|---:|---:|---|
-| **0. Compiled handler & kernel specs** | `68` | `18,156` | For all 21 Core handlers and most companion handlers: *a successful run passed these guards and made these writes* |
+| **0. Compiled handler & kernel specs** | `69` | `18,182` | For all 21 Core handlers and most companion handlers: *a successful run passed these guards and made these writes* |
 | **1. Certified ELF bridges** | `15` | `2,665` | For each of the 12 `--certify` ELF targets: what a certified artifact would imply. Conditional |
 | **2. Core user promises** | `27` | `6,393` | A readable ledger model of Core with the user promises proved on it, compiled Core summaries, three compiled `#200` leaves (backward safety, forward cranks), eleven write-footprint leaves (`#139`, `#178` / `#182`) and five kernel-forward leaves with the mode-1 `Trade` full close (`#199`) |
-| **3. Companion & 6-program promises** | `27` | `6,612` | LP exit games, companion promise bundles, a six-program composition model, nineteen compiled `#200` / `#176` leaves, and the `#201` serialized-transaction insurance leaf |
+| **3. Companion & 6-program promises** | `27` | `6,615` | LP exit games, companion promise bundles, a six-program composition model, nineteen compiled `#200` / `#176` leaves, and the `#201` serialized-transaction insurance leaf |
 
-The remaining two files are the hygiene driver (`337` lines). The build-time audit in
+The remaining two files are the hygiene driver (`338` lines). The build-time audit in
 [`TypedHygieneCheck`](Percolator/Verify/TypedHygieneCheck.lean) reported `8,205`
 theorems (`7,756` under `Percolator.Verify.` and `449` under `Percolator.Core.Kernels.Specs.`) depending only
 on `[propext, Classical.choice, Quot.sound]` (measured on this tree by `lake build --wfail Percolator
-Percolator.Verify.TypedHygieneCheck`, 903/903 jobs). Start reading at
+Percolator.Verify.TypedHygieneCheck`, 905/905 jobs). Start reading at
 [`PromiseMasterIndex`](Percolator/Verify/PromiseMasterIndex.lean).
 
 **Read this before relying on any promise below.** The smaller stack is easier to audit, and it proves *less*
@@ -225,7 +225,7 @@ shares. Fronting and bankruptcy can cause the specified pool losses without a mo
 **Proof boundary:**
 [Pool/market binding (Compiled)](Percolator/Verify/AbstractInsuranceSpecsDeposit.lean#L228) ·
 [Exact payout (Compiled)](Percolator/Verify/AbstractInsuranceSpecsWithdraw.lean#L215) ·
-[Compiled share ledger (Conditional on MktInsStepLaw)](Percolator/Verify/PromiseInsuranceLp.lean#L99) ·
+[Compiled share ledger (Conditional on MktInsStepLaw)](Percolator/Verify/PromiseInsuranceLp.lean#L100) ·
 [Core withdraw CPI marshalling (forward)](Percolator/Verify/TypedInsCpiForward.lean#L275) ·
 [Request (forward)](Percolator/Verify/PromiseInsBufDelayedExitFwd.lean#L134) ·
 [Cancel (forward)](Percolator/Verify/PromiseInsBufDelayedExitFwd.lean#L36).
@@ -402,9 +402,9 @@ falls on live ledger traces. Deposits are rejected on a non-active market or one
 delayed exit locks a cap at request time and never pays more. A resolve-sweep can write outstanding fronting
 off, and exiting while advances are outstanding can forfeit your portion of them.
 [Share conservation](Percolator/Verify/PromiseInsuranceLp.lean#L78) ·
-[Deposit block (Compiled)](Percolator/Verify/PromiseInsuranceLp.lean#L131) ·
-[Delayed cap (Compiled)](Percolator/Verify/PromiseInsuranceLp.lean#L174) ·
-[Delayed exit game](Percolator/Verify/PromiseInsuranceLp.lean#L224)
+[Deposit block (Compiled)](Percolator/Verify/PromiseInsuranceLp.lean#L132) ·
+[Delayed cap (Compiled)](Percolator/Verify/PromiseInsuranceLp.lean#L179) ·
+[Delayed exit game](Percolator/Verify/PromiseInsuranceLp.lean#L227)
 
 **13. Can I share collateral across markets?** *(Compiled kernel; Model.)* Eight position slots share free
 cash. A margin sync on one position writes only the portfolio header and that position's slot, and keeps the header
