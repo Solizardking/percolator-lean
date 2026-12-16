@@ -907,6 +907,7 @@ import Percolator.Verify.AbstractCoreRelWireRules
 import Percolator.Verify.AbstractCoreRelWireSimple
 import Percolator.Verify.AbstractCoreRelWireT1
 import Percolator.Verify.AbstractCoreRelWireT2
+import Percolator.Verify.AbstractCoreRelWireT2FeeCore
 import Percolator.Verify.AbstractCoreRelWireT2Fee
 import Percolator.Verify.AbstractCoreRelWireT3
 import Percolator.Verify.AbstractCoreRelWireT4
