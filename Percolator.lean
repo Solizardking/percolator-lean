@@ -122,6 +122,7 @@ import Percolator.Verify.AbstractExactVaultSpecAdminInitFill
 import Percolator.Verify.AbstractExactVaultSpecAdminInitRecord
 import Percolator.Verify.AbstractExactVaultSpecAdminMatcher
 import Percolator.Verify.AbstractExactVaultSpecAlgebra
+import Percolator.Verify.AbstractExactVaultSpecCommit
 import Percolator.Verify.AbstractExactVaultSpecCpi
 import Percolator.Verify.AbstractExactVaultSpecCpiWithdraw
 import Percolator.Verify.AbstractExactVaultSpecDeposit

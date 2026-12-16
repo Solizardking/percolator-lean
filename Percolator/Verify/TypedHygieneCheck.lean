@@ -221,6 +221,7 @@ import Percolator.Verify.AbstractVaultDepositCpi
 import Percolator.Verify.AbstractVaultDepositWitness
 import Percolator.Verify.AbstractVaultDepositSpotWitness
 import Percolator.Verify.AbstractExactVaultSpecDeposit
+import Percolator.Verify.AbstractExactVaultSpecCommit
 import Percolator.Verify.AbstractExactVaultSpecAdminExit
 import Percolator.Verify.AbstractExactVaultSpecAdminMatcher
 import Percolator.Verify.AbstractExactVaultSpecAdminInit
