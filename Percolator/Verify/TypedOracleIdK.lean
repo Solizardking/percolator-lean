@@ -356,14 +356,14 @@ theorem close_oracle_idk {d m p : Ptr} (pf : PFrame d m p) (long : Bool) (rawB :
   · have f := pf.leg (i := 0) (by decide)
     have c := clOracle f.vm
     apply IdK.mono
-    · unfold closeSingleLegSide deriveAdlU64
+    · unfold closeSingleLegSide legCloseCap deriveAdlU64
       ikunf
       ikO
     · omega
   · have f := pf.leg (i := 0) (by decide)
     have c := clOracle f.vm
     apply IdK.mono
-    · unfold closeSingleLegSide deriveAdlU64
+    · unfold closeSingleLegSide legCloseCap deriveAdlU64
       ikunf
       ikO
     · omega

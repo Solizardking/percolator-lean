@@ -137,6 +137,25 @@ private theorem mode1_victim_equity {dex mkt victim keeper : AccountView} {side 
     hDF2.trans (hVicI.2.2.2.trans (hVicC.2.2.2.trans (hVicS.2.2.2.trans hVicA.2.2.2))),
     fun hc => hDFCl ((((hc.of_legs_eq hVicA.2.1).of_legs_eq hVicS.2.1).of_legs_eq hVicC.2.1).of_legs_eq hVicI.2.1)⟩
 
+private theorem mode0_head_q3 {d m p : Ptr} (pf : PFrame d m p) {side : UInt8} {raw : UInt64}
+    {s s' : SvmState} (room : StackRoom s 64)
+    (h : (if (s.readU8 (m + Market.statusOff) == STATUS_WINDDOWN) = true then
+      if (side == SIDE_LONG) = true then
+        closeSingleLegSide m Market.oiLongOff Market.rawBasisLongOff Market.adlLongOff raw true
+      else closeSingleLegSide m Market.oiShortOff Market.rawBasisShortOff Market.adlShortOff raw true
+    else adlActive m side raw) s = .ok () s') :
+    StackStep s s' 64 ∧ Q3 false d m s s' :=
+  IdK.run (hr := fun _ => room) (hok := h) (by
+    have c := cl3 false d m
+    apply IdK.mono
+    unfold adlActive proportionalOiForRawU64 deriveAdlU64
+    ikunf
+    repeat' first
+      | with_reducible exact close_idk3_long pf _ _
+      | with_reducible exact close_idk3_short pf _ _
+      | ik3s
+      | omega)
+
 theorem liq_tail_equity {w : TypedWorld} {c metas signers ix ownerKey pKey} {cpi : VerifyCpiHandler}
     {b : TxSlotBundle c metas signers ix w.progId 7} {sFee post : SvmState}
     {n sf raw cur mid fresh idx : UInt64} {mode side : UInt8}
@@ -195,12 +214,7 @@ theorem liq_tail_equity {w : TypedWorld} {c metas signers ix ownerKey pKey} {cpi
     rw [← ite_bind_solana, ← ite_bind_solana] at hM0
     obtain ⟨_, s1, hk, hDF⟩ := (bind_ok_iff ..).mp hM0
     have q3 : StackStep sFee s1 64 ∧ Q3 false (b.dataPtr 0) (b.dataPtr 1) sFee s1 :=
-      IdK.run (hr := fun _ => room.mono (by omega)) (hok := hk) (by
-        have c := cl3 false (b.dataPtr 0) (b.dataPtr 1)
-        apply IdK.mono
-        unfold adlActive proportionalOiForRawU64 deriveAdlU64
-        ikunf
-        repeat' first | exact close_idk3_long pf _ _ | exact close_idk3_short pf _ _ | ik3s | omega)
+      mode0_head_q3 pf (room.mono (by omega)) hk
     have hW1 := q3.2.weaken fun _ hx => hx.elim (fun h => absurd h.1 (by decide)) id
     have hE1 := equity_eq_of_memStackOr pf.vp hi hW1
       (fun x hx hF => not_inSpan_of_spansDisjoint pf.mp hx (inFieldSpans_inSpan pf.vm (by decide) hF))
