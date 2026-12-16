@@ -25,7 +25,7 @@ open Percolator.Verify.AbstractInsQueueNiTrace Percolator.Verify.TypedInsRequest
 open Percolator.Verify.TypedInsWithdrawExists Percolator.Verify.TypedCoreCpiDischarge
 open Percolator.Verify.TypedGenesisReachable
 open Percolator.Verify.AbstractResolveDebtBase Percolator.Verify.AbstractResolveDebtSteps
-open Percolator.Verify.TypedInsDelayedExitMath Percolator.Verify.TypedInsDelayedExitBridge
+open Percolator.Verify.AbstractInsDelayedMath Percolator.Verify.AbstractInsDelayedBridge
 open Percolator.Verify.TypedInsResolvedExitMath Percolator.Verify.TypedInsResolvedExitBridge
 open Percolator.Verify.TypedInsResolvedExitCommitReadback Percolator.Verify.TypedAdlSafety
 

@@ -8,7 +8,7 @@ callee state `s2Cs`.  `s2Core_regions` certifies the post-state account slots ag
 set_option autoImplicit false
 namespace Percolator.Verify.AbstractInsResolvedExitDepCore
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.WitnessAuto Percolator Percolator.Core
-open Percolator.Verify.TypedInsDelayedExitFixture Percolator.Verify.AbstractInsResolvedExitFixture
+open Percolator.Verify.AbstractInsDelayedFixture Percolator.Verify.AbstractInsResolvedExitFixture
 open Percolator.Verify.AbstractCpiWitnessKit
 
 def rIxCoreDep : ByteArray := ByteArray.mk #[IxOp.depositInsurance] ++ WitnessAuto.wWord 1000

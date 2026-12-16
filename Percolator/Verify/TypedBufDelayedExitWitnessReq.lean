@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedBufDelayedExitFixture
-import Percolator.Verify.TypedInsDelayedExitTxGeom
+import Percolator.Verify.AbstractInsDelayedTxGeom
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -20,8 +20,8 @@ open LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.DoStep
 open Percolator Percolator.Core Percolator.InsuranceModule
   Percolator.Verify.TypedChainComposition
   Percolator.Verify.TypedInsWithdrawExists Percolator.Verify.TypedInsRequestCloseExists
-  Percolator.Verify.TypedInsDelayedExitFixture Percolator.Verify.TypedInsDelayedExitStepsA
-  Percolator.Verify.TypedInsDelayedExitTxGeom Percolator.Verify.TypedBufDelayedExitFixture
+  Percolator.Verify.AbstractInsDelayedFixture Percolator.Verify.AbstractInsDelayedStepsA
+  Percolator.Verify.AbstractInsDelayedTxGeom Percolator.Verify.TypedBufDelayedExitFixture
 
 private theorem bPoolData_fields :
     let d := fPoolData 1 254 2000

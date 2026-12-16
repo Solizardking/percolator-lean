@@ -1,8 +1,7 @@
-import Percolator.Verify.TypedInsDelayedExitMath
+import Percolator.Verify.AbstractInsDelayedMath
 import Percolator.Verify.TypedInsRequestCloseExists
 import Percolator.Verify.TypedCoreCpiDischarge
 import LeanSVM.Verify.Hygiene
-
 /-!
 # Real-Chain Request/Withdraw Serialization & Commit Bridges (Issue #148)
 
@@ -10,11 +9,8 @@ Bridges compiled `InsuranceModule.dispatch` Op 4 (`RequestWithdraw`) and Op 2 (`
 directly through real `Chain` states (`serializeTxWithCpi`, `commitTx`, and
 `serializeLinkedInsTx`) using `ProtectedInsReceipt` — ZERO `InsCrossTxSync` assumption!
 -/
-
 set_option autoImplicit false
-
-namespace Percolator.Verify.TypedInsDelayedExitBridge
-
+namespace Percolator.Verify.AbstractInsDelayedBridge
 open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritable requireKeyEq
   requireKeyNe getClockSlot
 open LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.WireAuto.CpiBufAuto
@@ -23,24 +19,18 @@ open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedCorePoolHist
 open Percolator.Verify.TypedWithdrawQueueNiAgave Percolator.Verify.TypedQueueNiMath
 open Percolator.Verify.TypedShareLedgerOps Percolator.Verify.TypedInsRequestCloseExists
 open Percolator.Verify.TypedInsWithdrawExists Percolator.Verify.TypedCoreCpiDischarge
-
 /-- Serialized `SvmState` for `InsuranceModule.dispatch` Op 2 (`Withdraw`) with `coreId`
     linked for committed Core -> SPL Token `TransferChecked` CPI writeback. -/
-def serializeLinkedInsTx (c : Chain) (metas : List TxAccMeta) (sg : List Pubkey)
-    (ix : ByteArray) (modId coreId : Pubkey) : SvmState :=
+def serializeLinkedInsTx (c : Chain) (metas : List TxAccMeta) (sg : List Pubkey) (ix : ByteArray)
+    (modId coreId : Pubkey) : SvmState :=
   { serializeTxWithCpi c metas sg ix modId
       (calleeLinkedProgramCpiHandler coreId Core.dispatch defaultCpiHandler) with
     linkedCalleeProgs := [pubkeyToBytes coreId] }
-
-theorem serializeLinkedInsTx_readU64 (c : Chain) (metas : List TxAccMeta) (sg : List Pubkey)
-    (ix : ByteArray) (modId coreId : Pubkey) (p : Ptr) :
-    (serializeLinkedInsTx c metas sg ix modId coreId).readU64 p =
+theorem serializeLinkedInsTx_readU64 (c : Chain) (metas : List TxAccMeta) (sg : List Pubkey) (ix : ByteArray)
+    (modId coreId : Pubkey) (p : Ptr) : (serializeLinkedInsTx c metas sg ix modId coreId).readU64 p =
       (serializeTx c metas sg ix modId).readU64 p := rfl
-
-theorem serializeLinkedInsTx_slot (c : Chain) (metas : List TxAccMeta) (sg : List Pubkey)
-    (ix : ByteArray) (modId coreId : Pubkey) :
-    (serializeLinkedInsTx c metas sg ix modId coreId).slot = c.slot := rfl
-
+theorem serializeLinkedInsTx_slot (c : Chain) (metas : List TxAccMeta) (sg : List Pubkey) (ix : ByteArray)
+    (modId coreId : Pubkey) : (serializeLinkedInsTx c metas sg ix modId coreId).slot = c.slot := rfl
 /-- Exact delayed-withdrawal readiness obligation consumed by `EndToEndPoolHyps.delayed`. -/
 abbrev DelayedReady (s : SvmState) (pool rec : AccountView) (ix : LeanSVM.ByteSlice) : Prop :=
   s.readU64 (AccountView.dataPtr pool + InsPoolOff.withdrawDelaySlots) > 0 →
@@ -48,27 +38,20 @@ abbrev DelayedReady (s : SvmState) (pool rec : AccountView) (ix : LeanSVM.ByteSl
     s.readU64 (ix.ptr + 1) ≤
       s.readU64 (AccountView.dataPtr rec + InsRecOff.pendingWithdrawShares) ∧
     s.readU64 (AccountView.dataPtr rec + InsRecOff.withdrawUnlockSlot) ≤ s.slot
-
 /-- Lift `handleWithdraw_end_to_end` to compiled `InsuranceModule.dispatch` on opcode `2`. -/
 theorem ins_withdraw_dispatch_end_to_end {kind : UInt8} {s : SvmState} {input : Ptr} {n : UInt64}
-    {pool receipt owner dex mkt destTok mint vault tokProg percProg : AccountView}
-    {progId : Ptr} {ix : LeanSVM.ByteSlice} {ins : UInt64}
-    (H : EndToEndPoolHyps kind s input n pool receipt owner dex mkt destTok mint vault tokProg
-      percProg progId ix ins)
-    (kindByte : s.readU8 (pool.dataPtr + InsPoolOff.poolKind) = kind)
-    (hop : s.readU8 (ix.ptr + 0) = 2) :
-    ∃ sPost, InsuranceModule.dispatch input s = .ok () sPost ∧
-      handleWithdraw input s = .ok () sPost ∧
-      sPost.readU64 (pool.dataPtr + InsPoolOff.totalShares) =
-        s.readU64 (pool.dataPtr + InsPoolOff.totalShares) - s.readU64 (ix.ptr + 1) ∧
-      sPost.readU64 (receipt.dataPtr + InsRecOff.shares) =
-        s.readU64 (receipt.dataPtr + InsRecOff.shares) - s.readU64 (ix.ptr + 1) ∧
-      (0 < wdPayNat s ix pool.dataPtr receipt.dataPtr ins → ∃ payout : UInt64,
-        payout.toNat = wdPayNat s ix pool.dataPtr receipt.dataPtr ins ∧
-        splBalance sPost destTok = splBalance s destTok + payout ∧
-        splBalance sPost vault = splBalance s vault - payout ∧
-        sPost.readU64 (mkt.dataPtr + poolCashOff kind) =
-          s.readU64 (mkt.dataPtr + poolCashOff kind) - payout) := by
+    {pool receipt owner dex mkt destTok mint vault tokProg percProg : AccountView} {progId : Ptr}
+    {ix : LeanSVM.ByteSlice} {ins : UInt64}
+    (H : EndToEndPoolHyps kind s input n pool receipt owner dex mkt destTok mint vault tokProg percProg progId ix ins)
+    (kindByte : s.readU8 (pool.dataPtr + InsPoolOff.poolKind) = kind) (hop : s.readU8 (ix.ptr + 0) = 2) :
+    ∃ sPost, InsuranceModule.dispatch input s = .ok () sPost ∧ handleWithdraw input s = .ok () sPost ∧
+      sPost.readU64 (pool.dataPtr + InsPoolOff.totalShares) = s.readU64 (pool.dataPtr + InsPoolOff.totalShares) -
+        s.readU64 (ix.ptr + 1) ∧ sPost.readU64 (receipt.dataPtr + InsRecOff.shares) = s.readU64
+        (receipt.dataPtr + InsRecOff.shares) - s.readU64 (ix.ptr + 1) ∧
+      (0 < wdPayNat s ix pool.dataPtr receipt.dataPtr ins → ∃ payout : UInt64, payout.toNat = wdPayNat s ix pool.dataPtr
+        receipt.dataPtr ins ∧ splBalance sPost destTok = splBalance s destTok + payout ∧ splBalance sPost vault =
+        splBalance s vault - payout ∧ sPost.readU64 (mkt.dataPtr + poolCashOff kind) = s.readU64
+          (mkt.dataPtr + poolCashOff kind) - payout) := by
   obtain ⟨sPost, hWd, hTot, hSh, hPay⟩ := handleWithdraw_end_to_end H kindByte
   have hLen1 : decide (ix.len ≥ 1) = true := by
     have h := H.parsed.ok
@@ -80,22 +63,16 @@ theorem ins_withdraw_dispatch_end_to_end {kind : UInt8} {s : SvmState} {input : 
   refine bind_step (TypedInsWithdrawExists.guard hLen1) ?_
   refine bind_step ((loadU8_ok_iff ix.ptr 0 2 s s).mpr ⟨hop.symm, rfl⟩) ?_
   exact hWd
-
 /-- Committed Op 4 (`RequestWithdraw`) establishes `ProtectedInsReceipt` on the committed chain
     and leaves all other accounts (including pool and market) untouched. -/
-theorem commit_request_protected_receipt {cPre : Chain} {metasR : List TxAccMeta}
-    {sgR : List Pubkey} {ixR : ByteArray} {modId poolKey rKey ownerKey : Pubkey}
-    {hCpiR : VerifyCpiHandler} {kind : UInt8} {s1 : SvmState}
+theorem commit_request_protected_receipt {cPre : Chain} {metasR : List TxAccMeta} {sgR : List Pubkey} {ixR : ByteArray}
+    {modId poolKey rKey ownerKey : Pubkey} {hCpiR : VerifyCpiHandler} {kind : UInt8} {s1 : SvmState}
     {poolR recR ownerR mktR : AccountView} {ixSlice : LeanSVM.ByteSlice} {progIdR : Ptr}
     (boundsR : AgaveTxBounds cPre metasR sgR ixR)
-    (Hreq : ReqHyps (serializeTxWithCpi cPre metasR sgR ixR modId hCpiR) kind ACC_MEM_LO
-      poolR recR ownerR mktR ixSlice progIdR)
-    (hReqK : handleRequestWithdrawK kind ACC_MEM_LO
-      (serializeTxWithCpi cPre metasR sgR ixR modId hCpiR) = .ok () s1)
-    (hPostR : ReqPost (serializeTxWithCpi cPre metasR sgR ixR modId hCpiR) s1 kind
-      poolR recR mktR ixSlice)
-    (hPoolAt0 : (metasR[0]?).map TxAccMeta.key = some poolKey)
-    (hRecAt1 : (metasR[1]?).map TxAccMeta.key = some rKey)
+    (Hreq : ReqHyps (serializeTxWithCpi cPre metasR sgR ixR modId hCpiR) kind ACC_MEM_LO poolR recR ownerR mktR ixSlice
+      progIdR) (hReqK : handleRequestWithdrawK kind ACC_MEM_LO (serializeTxWithCpi cPre metasR sgR ixR modId hCpiR) =
+      .ok () s1) (hPostR : ReqPost (serializeTxWithCpi cPre metasR sgR ixR modId hCpiR) s1 kind poolR recR mktR ixSlice)
+    (hPoolAt0 : (metasR[0]?).map TxAccMeta.key = some poolKey) (hRecAt1 : (metasR[1]?).map TxAccMeta.key = some rKey)
     (hOwnAt2 : (metasR[2]?).map TxAccMeta.key = some ownerKey) :
     let sR := serializeTxWithCpi cPre metasR sgR ixR modId hCpiR
     let c1 := commitTx cPre metasR sgR s1
@@ -125,8 +102,8 @@ theorem commit_request_protected_receipt {cPre : Chain} {metasR : List TxAccMeta
                                                    exact h1)).isDup = false := nd1
   have hNd2 : ((txAccSpecs cPre metasR sgR)[2]'(by rw [txAccSpecs_length]
                                                    exact h2)).isDup = false := nd2
-  obtain ⟨rec, a0, a1, hGet0, hGet1, hOwn0, hSz0, hMag0, hOwn1, hSz1, hMag1, _, _, _, _, hFr,
-    hRecKey', _⟩ := ins_request_commit_effect boundsR hReqK
+  obtain ⟨rec, a0, a1, hGet0, hGet1, hOwn0, hSz0, hMag0, hOwn1, hSz1, hMag1, _, _, _, _, hFr, hRecKey',
+    _⟩ := ins_request_commit_effect boundsR hReqK
   have hRecEq : rec = rKey := Option.some.inj (hRecKey'.symm.trans hRecAt1)
   subst rec
   have hWrt : metaIsWritable metasR rKey = true := by
@@ -141,10 +118,8 @@ theorem commit_request_protected_receipt {cPre : Chain} {metasR : List TxAccMeta
     ins_request_effect hRoom49 (Nat.le_refl _) hReqK
   have hInj := SvmStep.ok.inj (hp'.symm.trans Hreq.parsed)
   obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ := Prod.mk.injEq .. |>.mp hInj.1 |>.imp id
-    (fun h => Prod.mk.injEq .. |>.mp h |>.imp id
-      (fun h => Prod.mk.injEq .. |>.mp h |>.imp id
-        (fun h => Prod.mk.injEq .. |>.mp h |>.imp id
-          (fun h => Prod.mk.injEq .. |>.mp h))))
+    (fun h => Prod.mk.injEq .. |>.mp h |>.imp id (fun h => Prod.mk.injEq .. |>.mp h |>.imp id
+        (fun h => Prod.mk.injEq .. |>.mp h |>.imp id (fun h => Prod.mk.injEq .. |>.mp h))))
   let recV : AccountView := accPtr ACC_MEM_LO (txAccSpecs cPre metasR sgR) 1
   have hSp : SpanValid recV.dataPtr InsRecOff.size := Hreq.layRec
   obtain ⟨hTight, _, _⟩ := hEff hSp
@@ -206,8 +181,8 @@ theorem commit_request_protected_receipt {cPre : Chain} {metasR : List TxAccMeta
       (inAccMem_sub Hreq.layRec (off := InsRecOff.lastDepositSlot) (w := 8) (by decide))
       (hDisjSub InsRecOff.lastDepositSlot 8 (by decide))
     exact congrArg UInt64.toNat hKeep
-  refine ⟨⟨a1, hGet1, hOwn1.trans hOwn0, hSz1.trans hSz0, hMag1.trans hMag0, hPoolPk, hOwnPk,
-    ?_, ?_, ?_, ?_, hLastDep⟩, hFr⟩
+  refine ⟨⟨a1, hGet1, hOwn1.trans hOwn0, hSz1.trans hSz0, hMag1.trans hMag0, hPoolPk, hOwnPk, ?_, ?_, ?_, ?_,
+    hLastDep⟩, hFr⟩
   · unfold fieldNat
     rw [rd64 InsRecOff.shares (by decide), hPostR.2.2.2.2.2.2]
   · unfold fieldNat
@@ -217,21 +192,17 @@ theorem commit_request_protected_receipt {cPre : Chain} {metasR : List TxAccMeta
     rfl
   · unfold fieldNat
     rw [rd64 InsRecOff.exitCapPayout (by decide), hPostR.2.2.2.2.1]
-
 /-- Discharge `DelayedReady` and exact serialized receipt reads on `serializeLinkedInsTx` directly
     from `ProtectedInsReceipt b.chain` — ZERO `InsCrossTxSync` assumption! -/
 theorem withdraw_receipt_reads_and_ready {c : Chain} {metasW : List TxAccMeta} {sgW : List Pubkey}
-    {ixW : ByteArray} {modId coreId poolKey rKey ownerKey : Pubkey}
-    {sh req unlock xCap lastDep : Nat} {poolW : AccountView} {ixSlice : LeanSVM.ByteSlice}
-    (boundsW : AgaveTxBounds c metasW sgW ixW)
-    (hProt : ProtectedInsReceipt c modId poolKey rKey ownerKey sh req unlock xCap lastDep)
-    (h1 : 1 < metasW.length) (hK1 : (metasW[1]'h1).key = rKey)
+    {ixW : ByteArray} {modId coreId poolKey rKey ownerKey : Pubkey} {sh req unlock xCap lastDep : Nat}
+    {poolW : AccountView} {ixSlice : LeanSVM.ByteSlice} (boundsW : AgaveTxBounds c metasW sgW ixW)
+    (hProt : ProtectedInsReceipt c modId poolKey rKey ownerKey sh req unlock xCap lastDep) (h1 : 1 < metasW.length)
+    (hK1 : (metasW[1]'h1).key = rKey)
     (hNd1 : ((txAccSpecs c metasW sgW)[1]'(by rw [txAccSpecs_length]
-                                              exact h1)).isDup = false)
-    (hReqPos : 0 < req) (hReqU64 : req < 2 ^ 64) (hUnlU64 : unlock < 2 ^ 64)
-    (hCapU64 : xCap < 2 ^ 64) (hMat : unlock ≤ c.slot.toNat)
-    (hBurnLe : ((serializeLinkedInsTx c metasW sgW ixW modId coreId).readU64
-      (ixSlice.ptr + 1)).toNat ≤ req) :
+                                              exact h1)).isDup = false) (hReqPos : 0 < req) (hReqU64 : req < 2 ^ 64)
+    (hUnlU64 : unlock < 2 ^ 64) (hCapU64 : xCap < 2 ^ 64) (hMat : unlock ≤ c.slot.toNat)
+    (hBurnLe : ((serializeLinkedInsTx c metasW sgW ixW modId coreId).readU64 (ixSlice.ptr + 1)).toNat ≤ req) :
     let sW := serializeLinkedInsTx c metasW sgW ixW modId coreId
     let recW : AccountView := accPtr ACC_MEM_LO (txAccSpecs c metasW sgW) 1
     (sW.readU64 (recW.dataPtr + InsRecOff.pendingWithdrawShares)).toNat = req ∧
@@ -265,12 +236,10 @@ theorem withdraw_receipt_reads_and_ready {c : Chain} {metasW : List TxAccMeta} {
     exact hBurnLe
   · rw [serializeLinkedInsTx_slot]
     exact UInt64.le_iff_toNat_le.mpr (by omega)
-
 /-- Reverse lookup through `AgaveAuto.AccountFrame` for any non-empty clean account. -/
-theorem accountFrame_rev_data {cPre cPost : Chain} {dirty : Pubkey → Prop} {k : Pubkey}
-    {aPost : ChainAcct} (hFr : AgaveAuto.AccountFrame cPre cPost dirty) (hClean : ¬ dirty k)
-    (hPost : cPost.accts k = some aPost) (hSzPos : 0 < aPost.data.size) :
-    ∃ aPre, cPre.accts k = some aPre ∧ aPre.data = aPost.data := by
+theorem accountFrame_rev_data {cPre cPost : Chain} {dirty : Pubkey → Prop} {k : Pubkey} {aPost : ChainAcct}
+    (hFr : AgaveAuto.AccountFrame cPre cPost dirty) (hClean : ¬ dirty k) (hPost : cPost.accts k = some aPost)
+    (hSzPos : 0 < aPost.data.size) : ∃ aPre, cPre.accts k = some aPre ∧ aPre.data = aPost.data := by
   cases hPre : cPre.accts k with
   | none =>
     have h0 := (hFr.absent k hClean hPre aPost hPost).2
@@ -279,14 +248,7 @@ theorem accountFrame_rev_data {cPre cPost : Chain} {dirty : Pubkey → Prop} {k 
     obtain ⟨a', hGet', _, hData', _⟩ := hFr.present k aPre hClean hPre
     have hEq : aPost = a' := Option.some.inj (hPost.symm.trans hGet')
     exact ⟨aPre, rfl, hData'.symm.trans (congrArg ChainAcct.data hEq.symm)⟩
-
-#print axioms accountFrame_rev_data
-#print axioms ins_withdraw_dispatch_end_to_end
-#print axioms commit_request_protected_receipt
-#print axioms withdraw_receipt_reads_and_ready
-
-end Percolator.Verify.TypedInsDelayedExitBridge
-
+end Percolator.Verify.AbstractInsDelayedBridge
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedInsDelayedExitBridge."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractInsDelayedBridge."

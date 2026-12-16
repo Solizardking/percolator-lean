@@ -1,6 +1,7 @@
 import Percolator.Verify.AbstractInsDelayedExitStepsB
 import Percolator.Verify.AbstractInsDelayedExitWitnessReq
-import Percolator.Verify.TypedInsDelayedExitWitnessCancel
+import Percolator.Verify.AbstractInsDelayedReqHyps
+import Percolator.Verify.AbstractInsDelayedWdHyps
 import LeanSVM.Verify.Hygiene
 /-! # Closed Compiled Multi-User Insurance Delayed-Exit Witnesses (Issue #148)
 1. `ins_delayed_exit_multi_user_witness`: LP A Request(400) -> LP B Withdraw(100) -> tick -> LP A Withdraw(400).
@@ -13,11 +14,11 @@ open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedInsuranceSpe
 open Percolator.Verify.TypedInsWithdrawExists Percolator.Verify.TypedCoreCpiDischarge
 open Percolator.Verify.TypedCorePoolNavComplete Percolator.Verify.TypedCorePoolHistoryProjection
 open Percolator.Verify.TypedWithdrawQueueNiAgave Percolator.Verify.TypedQueueNiMath
-open Percolator.Verify.AbstractInsQueueNiTrace Percolator.Verify.TypedInsDelayedExitBridge
-open Percolator.Verify.TypedInsDelayedExitEndToEnd Percolator.Verify.TypedInsCancelRequeueExit
-open Percolator.Verify.TypedInsDelayedExitFixture Percolator.Verify.TypedInsDelayedExitStepsA
-open Percolator.Verify.AbstractInsDelayedExitStepsB Percolator.Verify.TypedInsDelayedExitWitnessHyps
-open Percolator.Verify.TypedInsDelayedExitWitnessCancel Percolator.Verify.AbstractInsDelayedExitWitnessReq
+open Percolator.Verify.AbstractInsQueueNiTrace Percolator.Verify.AbstractInsDelayedBridge
+open Percolator.Verify.AbstractInsDelayedEndToEnd Percolator.Verify.TypedInsCancelRequeueExit
+open Percolator.Verify.AbstractInsDelayedFixture Percolator.Verify.AbstractInsDelayedStepsA
+open Percolator.Verify.AbstractInsDelayedExitStepsB Percolator.Verify.AbstractInsDelayedWdHyps
+open Percolator.Verify.AbstractInsDelayedReqHyps Percolator.Verify.AbstractInsDelayedExitWitnessReq
 /-- Shared postcondition for LP B's mutation + clock tick + LP A's delayed withdrawal (`payout = 800`). -/
 abbrev InsLpBExitPost (stSl : UInt64) (snap2 snap3 : Snapshot fTrack) (sPost : SvmState) : Prop :=
   let sW := serializeLinkedInsTx snap3.chain fMetasW fSgW fIxW fModProg fCoreProg

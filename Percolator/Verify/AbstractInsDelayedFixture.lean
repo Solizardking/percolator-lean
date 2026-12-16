@@ -1,7 +1,6 @@
 import Percolator.Verify.TypedInsCancelRequeueExit
 import Percolator.Verify.AbstractAuthenticModuleExec
 import LeanSVM.Verify.Hygiene
-
 /-!
 # Concrete Multi-User Fixture for Insurance Delayed Exit & Cancel-Requeue Witnesses (Issue #148)
 
@@ -20,31 +19,22 @@ Defines a concrete `concreteTypedWorld` chain with:
   `splVault : 10000 -> 9800`, `fSrcB : 5000 -> 5200`), demonstrating non-trivial multi-user
   pool/vault/market mutation across the delay with ZERO `InsCrossTxSync` hypothesis.
 -/
-
 set_option autoImplicit false
-
-namespace Percolator.Verify.TypedInsDelayedExitFixture
-
+namespace Percolator.Verify.AbstractInsDelayedFixture
 open LeanSVM LeanSVM.Verify Percolator InsuranceModule
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedInsuranceSpecs
 open Percolator.Verify.TypedCorePoolNavComplete Percolator.Verify.TypedCorePoolHistoryProjection
 open Percolator.Verify.TypedWithdrawQueueNiAgave Percolator.Verify.TypedQueueNiMath
 open Percolator.Verify.AbstractInsQueueNiTrace Percolator.Verify.AbstractAuthenticModuleExec
-
 def wWord (v : UInt64) : ByteArray :=
-  ByteArray.mk #[u64Byte v 0, u64Byte v 1, u64Byte v 2, u64Byte v 3,
-    u64Byte v 4, u64Byte v 5, u64Byte v 6, u64Byte v 7]
-
+  ByteArray.mk #[u64Byte v 0, u64Byte v 1, u64Byte v 2, u64Byte v 3, u64Byte v 4, u64Byte v 5, u64Byte v 6, u64Byte v 7]
 def wU32 (v : UInt32) : ByteArray :=
-  ByteArray.mk #[u64Byte v.toUInt64 0, u64Byte v.toUInt64 1,
-    u64Byte v.toUInt64 2, u64Byte v.toUInt64 3]
-
+  ByteArray.mk #[u64Byte v.toUInt64 0, u64Byte v.toUInt64 1, u64Byte v.toUInt64 2, u64Byte v.toUInt64 3]
 def wZeros (n : Nat) : ByteArray := ByteArray.mk (Array.replicate n 0)
 def wKey (n : UInt64) : Pubkey := ⟨n, 0, 0, 0⟩
 def wPub (k : Pubkey) : ByteArray := wWord k.w0 ++ wWord k.w1 ++ wWord k.w2 ++ wWord k.w3
 def wAcct (key owner : Pubkey) (data : ByteArray) : ChainAcct :=
   ⟨key, owner, 10000000, data, false⟩
-
 def fCoreProg : Pubkey := concreteTypedWorld.progId
 def fDexKey : Pubkey := concreteTypedWorld.dexKey
 def fVaultKey : Pubkey := concreteTypedWorld.vaultKey
@@ -68,36 +58,28 @@ def fProtBufRec : Pubkey := wKey 509
 def fMintKey : Pubkey := wKey 510
 def fDestA : Pubkey := wKey 511
 def fSrcB : Pubkey := wKey 512
-
 def fAuthCpi : VerifyCpiHandler :=
   calleeLinkedProgramCpiHandler fCoreProg Core.dispatch defaultCpiHandler
-
 def fDexData (vBal totIns : UInt64) : ByteArray :=
   wU32 MAGIC_DEX ++ ByteArray.mk #[2, 255, 6, 0] ++ wPub fMintKey ++ wPub fVaultKey ++
     wWord 10 ++ wWord 1 ++ wWord vBal ++ wWord 0 ++ wWord totIns ++
     wWord 0 ++ wWord 0 ++ wWord 2000
-
 def fMktData (insCash : UInt64) : ByteArray :=
   wU32 MAGIC_MARKET ++ ByteArray.mk #[0, 0, u64Byte 2000 0, u64Byte 2000 1] ++
     wWord 7 ++ wPub fDexKey ++ wZeros 136 ++ wWord insCash ++ wZeros 168 ++ wWord 0 ++
     wPub fInsPool ++ wWord 2000 ++ wPub fBufPool ++ wZeros 24
-
 def fPoolData (kind bump : UInt8) (totSh : UInt64) : ByteArray :=
   wU32 MAGIC_INS_POOL ++ ByteArray.mk #[bump, kind, 0, 0] ++
     wWord 0 ++ wWord totSh ++ wPub fCoreProg ++ wPub fDexKey ++ wPub fMktKey ++
     wPub fMintKey ++ wWord 2800 ++ wWord 7
-
-def fRecData (pool owner : Pubkey) (sh lastDep pend unlock startSl reqSl xCap minSh : UInt64)
-    (bucket : UInt32 := 0) : ByteArray :=
+def fRecData (pool owner : Pubkey) (sh lastDep pend unlock startSl reqSl xCap minSh : UInt64) (bucket : UInt32 := 0) :
+    ByteArray :=
   wU32 MAGIC_INS_RECPT ++ wU32 bucket ++ wWord sh ++ wPub pool ++ wPub owner ++
     wWord lastDep ++ wWord pend ++ wWord unlock ++ wWord startSl ++ wWord reqSl ++
     wWord xCap ++ wWord minSh
-
 def fMintData : ByteArray := wZeros 44 ++ ByteArray.mk #[6, 1] ++ wZeros 36
-
 def fTokData (auth : Pubkey) (bal : UInt64) : ByteArray :=
   wPub fMintKey ++ wPub auth ++ wWord bal ++ wZeros 36 ++ ByteArray.mk #[1] ++ wZeros 56
-
 def fRecA0Data : ByteArray := fRecData fInsPool fOwnerA 400 0 0 0 0 0 0 400
 def fRecAOldQData : ByteArray := fRecData fInsPool fOwnerA 400 0 400 2850 0 50 400 400
 def fRecACancData : ByteArray := fRecData fInsPool fOwnerA 400 0 0 0 2900 0 0 400
@@ -106,33 +88,21 @@ def fRecAReqData (stSl : UInt64) : ByteArray :=
 def fRecB0Data : ByteArray := fRecData fInsPool fOwnerB 500 0 100 2900 0 100 200 500
 def fRecB1Data : ByteArray := fRecData fInsPool fOwnerB 400 0 0 0 0 0 0 400
 def fProtBufData : ByteArray := fRecData fBufPool fOwnerA 400 0 0 0 0 0 0 400
-
 def fAcctsOf (recAData recBData : ByteArray)
     (insCash totSh dexIns dexVlt srcBBal vltSplBal : UInt64) : List ChainAcct :=
-  [wAcct fMktKey fCoreProg (fMktData insCash),
-   wAcct fInsPool fModProg (fPoolData 0 1 totSh),
-   wAcct fBufPool fModProg (fPoolData 1 254 2000),
-   wAcct fDexKey fCoreProg (fDexData dexVlt dexIns),
-   wAcct fRecA fModProg recAData,
-   wAcct fOwnerA systemProgId .empty,
-   wAcct fDestA splTokenProgId (fTokData fOwnerA 100),
-   wAcct fRecB fModProg recBData,
-   wAcct fOwnerB systemProgId .empty,
-   wAcct fSrcB splTokenProgId (fTokData fOwnerB srcBBal),
-   wAcct fMintKey splTokenProgId fMintData,
-   wAcct fVaultKey splTokenProgId (fTokData fVaultKey vltSplBal),
-   wAcct fProtBufRec fModProg fProtBufData,
-   wAcct splTokenProgId systemProgId .empty,
-   wAcct fCoreProg systemProgId .empty]
-
-def fChainOf (slot : UInt64) (recAData recBData : ByteArray)
-    (insCash totSh dexIns dexVlt srcBBal vltSplBal : UInt64) : Chain where
+  [wAcct fMktKey fCoreProg (fMktData insCash), wAcct fInsPool fModProg (fPoolData 0 1 totSh), wAcct fBufPool fModProg
+   (fPoolData 1 254 2000), wAcct fDexKey fCoreProg (fDexData dexVlt dexIns), wAcct fRecA fModProg recAData,
+   wAcct fOwnerA systemProgId .empty, wAcct fDestA splTokenProgId (fTokData fOwnerA 100), wAcct fRecB fModProg recBData,
+   wAcct fOwnerB systemProgId .empty, wAcct fSrcB splTokenProgId (fTokData fOwnerB srcBBal), wAcct fMintKey
+   splTokenProgId fMintData, wAcct fVaultKey splTokenProgId (fTokData fVaultKey vltSplBal), wAcct fProtBufRec fModProg
+   fProtBufData, wAcct splTokenProgId systemProgId .empty, wAcct fCoreProg systemProgId .empty]
+def fChainOf (slot : UInt64) (recAData recBData : ByteArray) (insCash totSh dexIns dexVlt srcBBal vltSplBal : UInt64) :
+    Chain where
   accts := fun k =>
     (fAcctsOf recAData recBData insCash totSh dexIns dexVlt srcBBal vltSplBal).find?
       (fun a => a.key == k)
   slot := slot
   keysConsistent := fun _ _ h => by simpa only [beq_iff_eq] using List.find?_some h
-
 def fChain0 : Chain := fChainOf 2900 fRecA0Data fRecB0Data 4000 2000 4000 6000 5000 10000
 def fChain0Cancel : Chain := fChainOf 2900 fRecAOldQData fRecB0Data 4000 2000 4000 6000 5000 10000
 def fChainAfterCancel : Chain :=
@@ -143,30 +113,23 @@ def fChain2 (stSl : UInt64) : Chain :=
   fChainOf 2900 (fRecAReqData stSl) fRecB1Data 3800 1900 3800 5800 5200 9800
 def fChain3 (stSl : UInt64) : Chain :=
   fChainOf 5700 (fRecAReqData stSl) fRecB1Data 3800 1900 3800 5800 5200 9800
-
 def fMetasC : List TxAccMeta := [⟨fRecA, true⟩, ⟨fOwnerA, false⟩]
 def fSgC : List Pubkey := [fOwnerA]
 def fIxC : ByteArray := ByteArray.mk #[5]
-
 def fMetasR : List TxAccMeta :=
   [⟨fInsPool, false⟩, ⟨fRecA, true⟩, ⟨fOwnerA, false⟩, ⟨fMktKey, false⟩]
 def fSgR : List Pubkey := [fOwnerA]
 def fIxR : ByteArray := ByteArray.mk #[4] ++ wWord 400
-
 def fMetasB : List TxAccMeta :=
-  [⟨fInsPool, true⟩, ⟨fRecB, true⟩, ⟨fOwnerB, false⟩, ⟨fDexKey, true⟩, ⟨fMktKey, true⟩,
-   ⟨fSrcB, true⟩, ⟨fMintKey, false⟩, ⟨fVaultKey, true⟩, ⟨splTokenProgId, false⟩,
-   ⟨fCoreProg, false⟩]
+  [⟨fInsPool, true⟩, ⟨fRecB, true⟩, ⟨fOwnerB, false⟩, ⟨fDexKey, true⟩, ⟨fMktKey, true⟩, ⟨fSrcB, true⟩,
+   ⟨fMintKey, false⟩, ⟨fVaultKey, true⟩, ⟨splTokenProgId, false⟩, ⟨fCoreProg, false⟩]
 def fSgB : List Pubkey := [fOwnerB]
 def fIxB : ByteArray := ByteArray.mk #[2] ++ wWord 100
-
 def fMetasW : List TxAccMeta :=
-  [⟨fInsPool, true⟩, ⟨fRecA, true⟩, ⟨fOwnerA, false⟩, ⟨fDexKey, true⟩, ⟨fMktKey, true⟩,
-   ⟨fDestA, true⟩, ⟨fMintKey, false⟩, ⟨fVaultKey, true⟩, ⟨splTokenProgId, false⟩,
-   ⟨fCoreProg, false⟩]
+  [⟨fInsPool, true⟩, ⟨fRecA, true⟩, ⟨fOwnerA, false⟩, ⟨fDexKey, true⟩, ⟨fMktKey, true⟩, ⟨fDestA, true⟩,
+   ⟨fMintKey, false⟩, ⟨fVaultKey, true⟩, ⟨splTokenProgId, false⟩, ⟨fCoreProg, false⟩]
 def fSgW : List Pubkey := [fOwnerA]
 def fIxW : ByteArray := ByteArray.mk #[2] ++ wWord 400
-
 def fTrack : Tracking concreteTypedWorld where
   key := fMktKey
   marketId := 7
@@ -177,30 +140,26 @@ def fTrack : Tracking concreteTypedWorld where
   insNonzero := by decide +kernel
   bufNonzero := by decide +kernel
   distinct := by decide +kernel
-
 def fNav0 : PoolNavState where
   market := wAcct fMktKey fCoreProg (fMktData 4000)
   insuranceShares := 2000
   buffer := ⟨2000, 2000, 0, 0, 0⟩
-
 def fNav1 : PoolNavState where
   market := wAcct fMktKey fCoreProg (fMktData 3800)
   insuranceShares := 1900
   buffer := ⟨2000, 2000, 0, 0, 0⟩
-
 theorem chain_ext {c1 c2 : Chain} (hA : ∀ k, c1.accts k = c2.accts k) (hS : c1.slot = c2.slot)
     (hE1 : c1.epochStartTimestamp = c2.epochStartTimestamp) (hE2 : c1.epoch = c2.epoch)
-    (hE3 : c1.leaderScheduleEpoch = c2.leaderScheduleEpoch)
-    (hE4 : c1.unixTimestamp = c2.unixTimestamp) (hE5 : c1.rent = c2.rent) : c1 = c2 := by
+    (hE3 : c1.leaderScheduleEpoch = c2.leaderScheduleEpoch) (hE4 : c1.unixTimestamp = c2.unixTimestamp)
+    (hE5 : c1.rent = c2.rent) : c1 = c2 := by
   cases c1
   cases c2
   simp only [Chain.mk.injEq]
   exact ⟨funext hA, hS, hE1, hE2, hE3, hE4, hE5⟩
-
 theorem fBound_of (slot : UInt64) (recAData recBData : ByteArray)
     (insCash totSh dexIns dexVlt srcBBal vltSplBal : UInt64)
-    (hIns : insCash = 4000 ∧ totSh = 2000 ∨ insCash = 3800 ∧ totSh = 1900) :
-    Bound fTrack (fChainOf slot recAData recBData insCash totSh dexIns dexVlt srcBBal vltSplBal)
+    (hIns : insCash = 4000 ∧ totSh = 2000 ∨ insCash = 3800 ∧ totSh = 1900) : Bound fTrack
+    (fChainOf slot recAData recBData insCash totSh dexIns dexVlt srcBBal vltSplBal)
       (if insCash == 4000 then fNav0 else fNav1) := by
   have hMkt : (fChainOf slot recAData recBData insCash totSh dexIns dexVlt srcBBal vltSplBal).accts
       fMktKey = some (wAcct fMktKey fCoreProg (fMktData insCash)) := by
@@ -228,8 +187,7 @@ theorem fBound_of (slot : UInt64) (recAData recBData : ByteArray)
     unfold fAcctsOf
     rw [List.find?_cons_of_neg (by
       dsimp only [wAcct]
-      decide +kernel),
-      List.find?_cons_of_neg (by
+      decide +kernel), List.find?_cons_of_neg (by
       dsimp only [wAcct]
       decide +kernel)]
     apply List.find?_cons_of_pos
@@ -250,29 +208,20 @@ theorem fBound_of (slot : UInt64) (recAData recBData : ByteArray)
         by decide +kernel, by decide +kernel, by decide +kernel⟩,
       ⟨_, hBufLk, rfl, by decide +kernel, by decide +kernel, by decide +kernel,
         by decide +kernel, by decide +kernel, by decide +kernel⟩, by decide +kernel⟩
-
 def fSnapAfterCancel : Snapshot fTrack :=
-  ⟨fChainAfterCancel, fNav0, fBound_of 2900 fRecACancData fRecB0Data 4000 2000 4000 6000 5000 10000
-    (Or.inl ⟨rfl, rfl⟩)⟩
-
+  ⟨fChainAfterCancel, fNav0, fBound_of 2900 fRecACancData fRecB0Data 4000 2000 4000 6000 5000 10000 (Or.inl ⟨rfl, rfl⟩)⟩
 def fSnap1 (stSl : UInt64) : Snapshot fTrack :=
   ⟨fChain1 stSl, fNav0, fBound_of 2900 (fRecAReqData stSl) fRecB0Data 4000 2000 4000 6000 5000 10000
     (Or.inl ⟨rfl, rfl⟩)⟩
-
 def fSnap2 (stSl : UInt64) : Snapshot fTrack :=
-  ⟨fChain2 stSl, fNav1, fBound_of 2900 (fRecAReqData stSl) fRecB1Data 3800 1900 3800 5800 5200 9800
-    (Or.inr ⟨rfl, rfl⟩)⟩
-
+  ⟨fChain2 stSl, fNav1, fBound_of 2900 (fRecAReqData stSl) fRecB1Data 3800 1900 3800 5800 5200 9800 (Or.inr ⟨rfl, rfl⟩)⟩
 def fSnap3 (stSl : UInt64) : Snapshot fTrack :=
-  ⟨fChain3 stSl, fNav1, fBound_of 5700 (fRecAReqData stSl) fRecB1Data 3800 1900 3800 5800 5200 9800
-    (Or.inr ⟨rfl, rfl⟩)⟩
-
+  ⟨fChain3 stSl, fNav1, fBound_of 5700 (fRecAReqData stSl) fRecB1Data 3800 1900 3800 5800 5200 9800 (Or.inr ⟨rfl, rfl⟩)⟩
 /-- Pool bytes strictly differ before vs after LP B's withdrawal (`totalShares: 2000 -> 1900`),
     demonstrating non-trivial multi-user pool mutation across the 2,800-slot delay. -/
-theorem fPool_mutated_by_lpB (stSl : UInt64) :
-    (fChain3 stSl).acctOrEmpty fInsPool ≠ (fChain1 stSl).acctOrEmpty fInsPool ∧
-    fieldNat ((fChain1 stSl).acctOrEmpty fInsPool) InsPoolOff.totalShares = 2000 ∧
-    fieldNat ((fChain3 stSl).acctOrEmpty fInsPool) InsPoolOff.totalShares = 1900 := by
+theorem fPool_mutated_by_lpB (stSl : UInt64) : (fChain3 stSl).acctOrEmpty fInsPool ≠ (fChain1 stSl).acctOrEmpty fInsPool
+    ∧ fieldNat ((fChain1 stSl).acctOrEmpty fInsPool) InsPoolOff.totalShares = 2000 ∧ fieldNat
+    ((fChain3 stSl).acctOrEmpty fInsPool) InsPoolOff.totalShares = 1900 := by
   have h1 : fieldNat ((fChain1 stSl).acctOrEmpty fInsPool) InsPoolOff.totalShares = 2000 := by
     unfold fChain1 fChainOf Chain.acctOrEmpty fAcctsOf
     dsimp only
@@ -286,12 +235,7 @@ theorem fPool_mutated_by_lpB (stSl : UInt64) :
   refine ⟨fun hEq => ?_, h1, h3⟩
   have h2000 := congrArg (fun a => fieldNat a InsPoolOff.totalShares) hEq
   omega
-
-#print axioms fBound_of
-#print axioms fPool_mutated_by_lpB
-
-end Percolator.Verify.TypedInsDelayedExitFixture
-
+end Percolator.Verify.AbstractInsDelayedFixture
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedInsDelayedExitFixture."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractInsDelayedFixture."

@@ -31,8 +31,8 @@ open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedInsuranceSpe
   Percolator.Verify.AbstractInsQueueNiTrace Percolator.Verify.TypedInsRequestCloseExists
   Percolator.Verify.TypedInsWithdrawExists Percolator.Verify.TypedCoreCpiDischarge
   Percolator.Verify.TypedGenesisReachable Percolator.Verify.TypedGenesisNonFlatBacking
-  Percolator.Verify.TypedGenesisViewBacking Percolator.Verify.TypedInsDelayedExitMath
-  Percolator.Verify.TypedInsDelayedExitBridge Percolator.Verify.TypedInsResolvedExitMath
+  Percolator.Verify.TypedGenesisViewBacking Percolator.Verify.AbstractInsDelayedMath
+  Percolator.Verify.AbstractInsDelayedBridge Percolator.Verify.TypedInsResolvedExitMath
   Percolator.Verify.TypedInsResolvedExitBridge Percolator.Verify.TypedInsResolvedExitCommitReadback
 
 local notation "rTx" => serializeTxWithCpi

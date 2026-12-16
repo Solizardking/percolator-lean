@@ -1,12 +1,12 @@
 import Percolator.Verify.AbstractInsPostResolveWitnessHyps
-import Percolator.Verify.TypedInsDelayedExitStepsBBytes
+import Percolator.Verify.AbstractInsDelayedBytes
 import LeanSVM.Verify.Hygiene
 
 /-!
 # Post-Resolve Multi-User Witness Preliminaries (Issue #174)
 
 Shared post-resolve fixture (`prChain0`/`prChain1`/`prRefChain3`, already `STATUS_RESOLVED`),
-`pr_bound`, `prChain1_inv`, Stage 1 (`s1_req`), `pr_slot_eq`, and `pr_diffs`.
+`pr_bound`, `prChain1_inv`, `mkBnd`, and Stage 1 (`s1_req`).
 -/
 
 set_option autoImplicit false
@@ -18,10 +18,10 @@ open LeanSVM.Input Percolator Percolator.Core Percolator.InsuranceModule Percola
   Percolator.Verify.TypedInsuranceSpecs Percolator.Verify.TypedCorePoolNavComplete
   Percolator.Verify.TypedCorePoolHistoryProjection Percolator.Verify.TypedAgavePoolTrace
   Percolator.Verify.TypedInsRequestCloseExists Percolator.Verify.TypedInsWithdrawExists
-  Percolator.Verify.TypedInsDelayedExitBridge Percolator.Verify.TypedInsDelayedExitFixture
-  Percolator.Verify.TypedInsDelayedExitCommonBytes Percolator.Verify.TypedInsDelayedExitCommonSlots
-  Percolator.Verify.TypedInsDelayedExitStepsBBytes Percolator.Verify.TypedInsDelayedExitWitnessCancel
-  Percolator.Verify.AbstractInsResolvedExitFixture Percolator.Verify.AbstractInsResolvedExitDep Percolator.Verify.AbstractInsResolvedExitSteps Percolator.Verify.AbstractInsPostResolveWitnessHyps
+  Percolator.Verify.AbstractInsDelayedBridge Percolator.Verify.AbstractInsDelayedFixture
+  Percolator.Verify.AbstractInsDelayedBytes Percolator.Verify.AbstractInsDelayedReqHyps
+  Percolator.Verify.AbstractInsResolvedExitFixture Percolator.Verify.AbstractInsResolvedExitDep
+  Percolator.Verify.AbstractInsResolvedExitSteps Percolator.Verify.AbstractInsPostResolveWitnessHyps
 
 local notation "dPtr" => AccountView.dataPtr
 local notation "kPtr" => AccountView.keyPtr
@@ -127,57 +127,6 @@ theorem mkBnd {c : Chain} {ms : List TxAccMeta} {sg : List Pubkey} {ix : ByteArr
     (h3 : ACC_MEM_LO.toNat + 8 + totalAccsBytes (txAccSpecs c ms sg) + 8 + ix.size + 32 < 2 ^ 64) :
     AgaveTxBounds c ms sg ix :=
   ⟨h1, fun m hm => of_decide_eq_true (List.all_eq_true.mp h2 m.key (List.mem_map.mpr ⟨m, hm, rfl⟩)), h3⟩
-
-theorem pr_slot_eq {c : Chain} {ms : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray}
-    {s post : SvmState} (hB : AgaveTxBounds c ms sg ix)
-    (hMem : s.mem = (serializeTx c ms sg ix fModProg).mem) {k : Nat} (hk : k < ms.length)
-    (hNd : ((txAccSpecs c ms sg)[k]'(by
-      rw [txAccSpecs_length]
-      exact hk)).isDup = false) {key own : Pubkey} (hK : (ms[k]'hk).key = key)
-    (pOld pNew : List BufPiece) (hA : c.accts key = some (wAcct key own (baOfPieces pOld)))
-    {sz : Nat} {off1 off2 v1 v2 : UInt64} (hSzN : (baOfPieces pNew).size = sz)
-    (hSzO : (baOfPieces pOld).size = sz) (hNW1 : off1.toNat + 8 < 2 ^ 64)
-    (hNW2 : off2.toNat + 8 < 2 ^ 64) (hSzLt : sz < 2 ^ 64)
-    (hDiff : ∀ j : Fin sz, ¬(off1.toNat ≤ j.val ∧ j.val < off1.toNat + 8) →
-      ¬(off2.toNat ≤ j.val ∧ j.val < off2.toNat + 8) →
-      byteArrayRead (baOfPieces pOld) j.val = byteArrayRead (baOfPieces pNew) j.val)
-    (hW1 : ∀ d : Fin 8, u64Byte v1 d.val = byteArrayRead (baOfPieces pNew) (off1.toNat + d.val))
-    (hW2 : ∀ d : Fin 8, u64Byte v2 d.val = byteArrayRead (baOfPieces pNew) (off2.toNat + d.val))
-    (v : Ptr) (hV : v = accPtr ACC_MEM_LO (txAccSpecs c ms sg) k)
-    (hOwn : accOwner post v = accOwner s v)
-    (hLam : post.readU64 (v + ABI.accLamportsOffset) = s.readU64 (v + ABI.accLamportsOffset))
-    (hDL : post.readU64 (v + ABI.accDataLenOffset) = UInt64.ofNat sz)
-    (h1 : post.readU64 (dPtr v + off1) = v1) (h2 : post.readU64 (dPtr v + off2) = v2)
-    (hUnch : ∀ j < sz, ¬(off1.toNat ≤ j ∧ j < off1.toNat + 8) →
-      ¬(off2.toNat ≤ j ∧ j < off2.toNat + 8) →
-      post.mem (dPtr v + UInt64.ofNat j) = s.mem (dPtr v + UInt64.ofNat j)) :
-    readChainAcctFromSlot post key v false = wAcct key own (baOfPieces pNew) := by
-  subst hV
-  have hInfo := serializeTx_slot_info c ms sg ix fModProg hB hk hNd
-  rw [hK, wd_acctOrEmpty hA] at hInfo
-  have hO : accOwner post (accPtr ACC_MEM_LO (txAccSpecs c ms sg) k) = own :=
-    hOwn.trans ((congrArg (fun m => memReadPubkey m _) hMem).trans hInfo.2.2.2.2.1)
-  have hL : post.readU64 (accPtr ACC_MEM_LO (txAccSpecs c ms sg) k + ABI.accLamportsOffset) = 10000000 :=
-    hLam.trans ((congrArg (fun m => memReadU64 m _) hMem).trans hInfo.2.2.2.2.2.1)
-  refine readChainAcctFromSlot_eq_wAcct hO hL (hSzN ▸ hDL) (hSzN ▸ hSzLt) (fun j hj => ?_)
-  have hjS : j < sz := hSzN ▸ hj
-  have hU64 : UInt64.size = 2 ^ 64 := rfl
-  by_cases hA1 : off1.toNat ≤ j ∧ j < off1.toNat + 8
-  · have hD := hW1 ⟨j - off1.toNat, by omega⟩
-    rw [show off1.toNat + (j - off1.toNat) = j by omega] at hD
-    exact (mem_word_byte_eq h1 hA1.1 hA1.2 hNW1).trans hD
-  · by_cases hA2 : off2.toNat ≤ j ∧ j < off2.toNat + 8
-    · have hD := hW2 ⟨j - off2.toNat, by omega⟩
-      rw [show off2.toNat + (j - off2.toNat) = j by omega] at hD
-      exact (mem_word_byte_eq h2 hA2.1 hA2.2 hNW2).trans hD
-    · rw [hUnch j hjS hA1 hA2, (congrFun hMem _)]
-      have hJN : (UInt64.ofNat j).toNat = j := UInt64.toNat_ofNat_of_lt (by omega)
-      have hR := serializeTx_slot_readU8_at c ms sg ix fModProg hB hk hNd (hK.symm ▸ hA) (UInt64.ofNat j) (by
-        dsimp only [wAcct]
-        rw [hJN, hSzO]
-        exact hjS)
-      rw [hJN] at hR
-      exact hR.trans (hDiff ⟨j, hjS⟩ hA1 hA2)
 
 private theorem pt {P : Prop} (h : P) : P = (true = true) := propext ⟨fun _ => rfl, fun _ => h⟩
 private def s1Specs : List SerializedAccSpec := [mkSpec fInsPool fModProg false false false 168,

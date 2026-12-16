@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedBufDelayedExitFixture
-import Percolator.Verify.TypedInsDelayedExitTxGeom
+import Percolator.Verify.AbstractInsDelayedTxGeom
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -20,7 +20,7 @@ open LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.DoStep
 open LeanSVM.Verify.WireAuto.CpiBufAuto (inAccMem)
 open Percolator Percolator.Core Percolator.InsuranceModule
   Percolator.Verify.TypedChainComposition
-  Percolator.Verify.TypedInsDelayedExitFixture Percolator.Verify.TypedInsDelayedExitTxGeom
+  Percolator.Verify.AbstractInsDelayedFixture Percolator.Verify.AbstractInsDelayedTxGeom
   Percolator.Verify.TypedBufDelayedExitFixture
 
 structure BufWdInputs (c : Chain) (metas : List TxAccMeta) (sg : List Pubkey) (ix : ByteArray)

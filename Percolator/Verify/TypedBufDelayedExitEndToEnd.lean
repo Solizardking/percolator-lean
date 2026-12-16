@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedInsDelayedExitEndToEnd
+import Percolator.Verify.AbstractInsDelayedEndToEnd
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -31,8 +31,8 @@ open Percolator.Verify.TypedCorePoolNavComplete Percolator.Verify.TypedCorePoolH
 open Percolator.Verify.TypedWithdrawQueueNiAgave Percolator.Verify.TypedQueueNiMath
 open Percolator.Verify.AbstractInsQueueNiTrace Percolator.Verify.TypedInsRequestCloseExists
 open Percolator.Verify.TypedInsWithdrawExists Percolator.Verify.TypedCoreCpiDischarge
-open Percolator.Verify.TypedInsDelayedExitMath Percolator.Verify.TypedInsDelayedExitBridge
-open Percolator.Verify.TypedInsDelayedExitEndToEnd
+open Percolator.Verify.AbstractInsDelayedMath Percolator.Verify.AbstractInsDelayedBridge
+open Percolator.Verify.AbstractInsDelayedEndToEnd
 
 private theorem step_cumCharged_mono {w : TypedWorld} {t : Tracking w} {rInsKey rBufKey : Pubkey}
     {a b : Snapshot t} (step : CompiledInsBufQueueStep t rInsKey rBufKey a b) :

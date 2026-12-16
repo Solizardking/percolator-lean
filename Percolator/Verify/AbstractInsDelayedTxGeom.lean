@@ -1,7 +1,6 @@
-import Percolator.Verify.TypedInsDelayedExitDirectWd
+import Percolator.Verify.TypedCoreCpiDischarge
 import LeanSVM.Verify.TypedIx
 import LeanSVM.Verify.Hygiene
-
 /-!
 # Generic `serializeTx` 10-Account Geometry & Slot Helpers (Issue #148)
 
@@ -9,11 +8,8 @@ Derives `Parsed10`, slot disjointness (including `+10240` realloc padding), `Cal
 and `accCallerWritable` algebraically from `AgaveTxBounds` for any 10-account non-duplicate
 transaction (avoiding kernel evaluation of `serializeMem`).
 -/
-
 set_option autoImplicit false
-
-namespace Percolator.Verify.TypedInsDelayedExitTxGeom
-
+namespace Percolator.Verify.AbstractInsDelayedTxGeom
 open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritable requireKeyEq
   requireKeyNe getClockSlot
 open LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.DoStep
@@ -21,11 +17,9 @@ open LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.DoStep
 open LeanSVM.Verify.WireAuto.CpiBufAuto (inAccMem)
 open Percolator Percolator.Core Percolator.InsuranceModule
   Percolator.Verify.TypedInsWithdrawExists Percolator.Verify.TypedCoreCpiDischarge
-
 theorem nextCursor_of_valid {s : SvmState} {specs : List SerializedAccSpec} {ixLen : UInt64}
     (hv : ValidSerializedInput s ACC_MEM_LO specs ixLen) {k : Nat} (hk : k < specs.length)
-    (hnd : (specs[k]'hk).isDup = false) :
-    AccountView.nextCursor (accPtr ACC_MEM_LO specs k) s =
+    (hnd : (specs[k]'hk).isDup = false) : AccountView.nextCursor (accPtr ACC_MEM_LO specs k) s =
       .ok (accPtr ACC_MEM_LO specs (k + 1)) s := by
   have hS := hv.slotsValid k hk
   unfold ValidAccSlot at hS
@@ -49,14 +43,11 @@ theorem nextCursor_of_valid {s : SvmState} {specs : List SerializedAccSpec} {ixL
     simp [SerializedAccSpec.stride, hnd]
   refine (nextCursor_ok_iff ..).mpr ⟨rfl, ?_⟩
   simp only [hM, beq_self_eq_true, ↓reduceIte, hL, ← hStr, hStep]
-
 theorem parsed10_of_bounds {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray}
-    {s : SvmState} (hB : AgaveTxBounds c metas sg ix)
-    (hLen : metas.length = 10) (hIxLen : ix.size = 9)
+    {s : SvmState} (hB : AgaveTxBounds c metas sg ix) (hLen : metas.length = 10) (hIxLen : ix.size = 9)
     (hNd : ∀ k : Fin 10, ((txAccSpecs c metas sg)[k.val]'(by
       rw [txAccSpecs_length, hLen]
-      exact k.isLt)).isDup = false)
-    (hv : ValidSerializedInput s ACC_MEM_LO (txAccSpecs c metas sg) 9) :
+      exact k.isLt)).isDup = false) (hv : ValidSerializedInput s ACC_MEM_LO (txAccSpecs c metas sg) 9) :
     let sp := txAccSpecs c metas sg
     let v := accPtr ACC_MEM_LO sp
     Parsed10 s ACC_MEM_LO 10 (v 0) (v 1) (v 2) (v 3) (v 4) (v 5) (v 6) (v 7) (v 8) (v 9)
@@ -77,14 +68,11 @@ theorem parsed10_of_bounds {c : Chain} {metas : List TxAccMeta} {sg : List Pubke
   · exact nextCursor_of_valid hv (by omega) (hNd ⟨6, by decide⟩)
   · exact nextCursor_of_valid hv (by omega) (hNd ⟨7, by decide⟩)
   · exact nextCursor_of_valid hv (by omega) (hNd ⟨8, by decide⟩)
-
 theorem slot_disj_10240 {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray}
-    {progId : Pubkey} (hB : AgaveTxBounds c metas sg ix) {i j : Nat}
-    (hi : i < metas.length) (hj : j < metas.length) (hne : i ≠ j)
-    (hndi : ((txAccSpecs c metas sg)[i]'(by
+    {progId : Pubkey} (hB : AgaveTxBounds c metas sg ix) {i j : Nat} (hi : i < metas.length) (hj : j < metas.length)
+    (hne : i ≠ j) (hndi : ((txAccSpecs c metas sg)[i]'(by
       rw [txAccSpecs_length]
-      exact hi)).isDup = false)
-    (hndj : ((txAccSpecs c metas sg)[j]'(by
+      exact hi)).isDup = false) (hndj : ((txAccSpecs c metas sg)[j]'(by
       rw [txAccSpecs_length]
       exact hj)).isDup = false) :
     let sp := txAccSpecs c metas sg
@@ -130,13 +118,11 @@ theorem slot_disj_10240 {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} 
   rcases hDj with hl | hr
   · exact Or.inl (by omega)
   · exact Or.inr (by omega)
-
 theorem slot_inAccMem_and_len {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray}
     {progId : Pubkey} (hB : AgaveTxBounds c metas sg ix) {j : Nat} (hj : j < metas.length)
     (hnd : ((txAccSpecs c metas sg)[j]'(by
       rw [txAccSpecs_length]
-      exact hj)).isDup = false)
-    (hSzLe : (c.acctOrEmpty (metas[j]'hj).key).data.size ≤ 10485760) :
+      exact hj)).isDup = false) (hSzLe : (c.acctOrEmpty (metas[j]'hj).key).data.size ≤ 10485760) :
     let sp := txAccSpecs c metas sg
     let s := serializeTx c metas sg ix progId
     let p := accPtr ACC_MEM_LO sp j
@@ -170,10 +156,8 @@ theorem slot_inAccMem_and_len {c : Chain} {metas : List TxAccMeta} {sg : List Pu
       rw [hLN]
       have : MAX_ACCOUNT_DATA_LEN.toNat = 10485760 := rfl
       omega)⟩
-
-private theorem list_find?_unique_idx {α : Type} (l : List α) (p : α → Bool) (a : α)
-    (hmem : a ∈ l) (hpa : p a = true) (huniq : ∀ b ∈ l, p b = true → b = a) :
-    l.find? p = some a := by
+private theorem list_find?_unique_idx {α : Type} (l : List α) (p : α → Bool) (a : α) (hmem : a ∈ l) (hpa : p a = true)
+    (huniq : ∀ b ∈ l, p b = true → b = a) : l.find? p = some a := by
   induction l with
   | nil => cases hmem
   | cons x xs ih =>
@@ -184,15 +168,13 @@ private theorem list_find?_unique_idx {α : Type} (l : List α) (p : α → Bool
         cases hx
       · exact ih hmem' fun y hy hpy => huniq y (List.mem_cons_of_mem x hy) hpy
     · exact congrArg some (huniq x (List.mem_cons_self ..) hx)
-
 theorem callerAccount_of_bounds {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray}
     {progId : Pubkey} (hB : AgaveTxBounds c metas sg ix) {sMid : SvmState}
     (hPriv : sMid.callerSlotPrivileges = (serializeTx c metas sg ix progId).callerSlotPrivileges)
     (hAllNd : ∀ (k : Nat) (hk : k < metas.length), ((txAccSpecs c metas sg)[k]'(by
       rw [txAccSpecs_length]
-      exact hk)).isDup = false)
-    {j : Nat} (hj : j < metas.length) :
-    CallerAccount sMid (accPtr ACC_MEM_LO (txAccSpecs c metas sg) j) := by
+      exact hk)).isDup = false) {j : Nat} (hj : j < metas.length) : CallerAccount sMid
+    (accPtr ACC_MEM_LO (txAccSpecs c metas sg) j) := by
   have hnd := hAllNd j hj
   have hj' : j < (txAccSpecs c metas sg).length := by
     rw [txAccSpecs_length]
@@ -225,8 +207,8 @@ theorem callerAccount_of_bounds {c : Chain} {metas : List TxAccMeta} {sg : List 
     rw [hStr]
     omega
   have hFind : (List.range (txAccSpecs c metas sg).length).find?
-      (fun i => (accPtr ACC_MEM_LO (txAccSpecs c metas sg) j + ABI.accLamportsOffset) ==
-        accPtr ACC_MEM_LO (txAccSpecs c metas sg) i + ABI.accLamportsOffset) = some j := by
+      (fun i => (accPtr ACC_MEM_LO (txAccSpecs c metas sg) j + ABI.accLamportsOffset) == accPtr ACC_MEM_LO
+        (txAccSpecs c metas sg) i + ABI.accLamportsOffset) = some j := by
     refine list_find?_unique_idx _ _ j (List.mem_range.mpr hj') (beq_self_eq_true _) fun x hx hfx => ?_
     have hx' : x < (txAccSpecs c metas sg).length := List.mem_range.mp hx
     have hEq := congrArg UInt64.toNat (beq_iff_eq.mp hfx)
@@ -249,12 +231,10 @@ theorem callerAccount_of_bounds {c : Chain} {metas : List TxAccMeta} {sg : List 
     dsimp only [serializeTx, pinCpiCallerSlots]
     simp only [hNZ, Bool.false_eq_true, ↓reduceIte]
     rw [hFind]
-    simp only [Option.bind_some, List.getElem?_eq_getElem hj', hnd, Bool.false_eq_true, ↓reduceIte,
-      Option.isSome_some]
+    simp only [Option.bind_some, List.getElem?_eq_getElem hj', hnd, Bool.false_eq_true, ↓reduceIte, Option.isSome_some]
   refine ⟨hI1, by omega, ?_⟩
   rw [hSome]
   simp
-
 theorem ix_readU8_of_memEq {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray}
     {progId : Pubkey} {s : SvmState} (hB : AgaveTxBounds c metas sg ix)
     (hMem : s.mem = (serializeTx c metas sg ix progId).mem) {off : Nat} (hfit : off < ix.size) :
@@ -262,13 +242,7 @@ theorem ix_readU8_of_memEq {c : Chain} {metas : List TxAccMeta} {sg : List Pubke
   have h := serializeTx_ix_readU8 c metas sg ix progId hB off hfit
   rw [hMem]
   exact h
-
-#print axioms parsed10_of_bounds
-#print axioms slot_disj_10240
-#print axioms callerAccount_of_bounds
-
-end Percolator.Verify.TypedInsDelayedExitTxGeom
-
+end Percolator.Verify.AbstractInsDelayedTxGeom
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedInsDelayedExitTxGeom."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractInsDelayedTxGeom."

@@ -8,7 +8,7 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractInsResolvedExitSteps
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.WitnessAuto LeanSVM.Verify.WitnessExecTactic
 open Percolator Percolator.Core Percolator.InsuranceModule
-open Percolator.Verify.TypedInsDelayedExitFixture Percolator.Verify.AbstractInsResolvedExitFixture
+open Percolator.Verify.AbstractInsDelayedFixture Percolator.Verify.AbstractInsResolvedExitFixture
 export Percolator.Verify.AbstractCpiWitnessKit (acctEqb acctEqb_eq optAcctEqb optAcctEqb_eq)
 theorem commitTx_eq_target {c target : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {sPost : SvmState}
     (hSl : (commitTx c metas sg sPost).slot = target.slot)

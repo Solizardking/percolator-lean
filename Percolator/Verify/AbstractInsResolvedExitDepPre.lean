@@ -10,7 +10,7 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractInsResolvedExitDepPre
 open LeanSVM LeanSVM.Verify LeanSVM.ABI LeanSVM.Verify.WitnessAuto LeanSVM.Verify.MathSpecs
 open Percolator Percolator.Core Percolator.InsuranceModule AccountView
-open Percolator.Verify.TypedInsDelayedExitFixture Percolator.Verify.TypedInsDelayedExitBridge
+open Percolator.Verify.AbstractInsDelayedFixture Percolator.Verify.AbstractInsDelayedBridge
 open Percolator.Verify.AbstractInsResolvedExitFixture Percolator.Verify.AbstractCpiWitnessKit
 open Percolator.Verify.AbstractLinkedCpiTx
 

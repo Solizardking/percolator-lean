@@ -1,6 +1,5 @@
 import Percolator.Verify.AbstractInsDelayedExitStepB
-import Percolator.Verify.TypedInsDelayedExitStepsBBytes
-import Percolator.Verify.TypedInsDelayedExitCommonBytes
+import Percolator.Verify.AbstractInsDelayedBytes
 import LeanSVM.Verify.Hygiene
 /-! # Concrete Multi-User Steps Part B: LP B Op 2 Withdraw + 2,800-Slot Delay Trace (Issue #148) -/
 set_option autoImplicit false
@@ -9,14 +8,14 @@ open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritabl
 open LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.ChainLiveness Percolator Percolator.Core InsuranceModule
 open TypedChainComposition TypedInsuranceSpecs TypedModuleMathAndIns TypedWithdrawQueueNiAgave
 open TypedCorePoolNavComplete TypedCorePoolHistoryProjection TypedAgavePoolTrace AbstractInsQueueNiOpp
-open AbstractInsQueueNiTrace AbstractAuthenticModuleExec TypedInsDelayedExitBridge TypedInsDelayedExitFixture
-open TypedInsDelayedExitStepsA TypedInsDelayedExitStepsBBytes AbstractCpiWitnessKit AbstractInsDelayedExitStepB
+open AbstractInsQueueNiTrace AbstractAuthenticModuleExec AbstractInsDelayedBridge AbstractInsDelayedFixture
+open AbstractInsDelayedStepsA AbstractInsDelayedBytes AbstractCpiWitnessKit AbstractInsDelayedExitStepB
 private theorem fChain1_agree_fMetasB (stSl : UInt64) : ∀ m ∈ fMetasB, (fChain1 stSl).accts m.key = (fChain1 0).accts
     m.key := fun m hm => accts_eq_except_recA 2900 (fRecAReqData stSl) (fRecAReqData 0) m.key
   (bne_iff_ne.mp (List.all_eq_true.mp (by decide +kernel : fMetasB.all (·.key != fRecA) = true) m hm))
 private theorem fEnv : ModuleEnv concreteTypedWorld fTrack :=
-  ⟨by decide, by decide, by decide, by decide, TypedInsDelayedExitCommonBytes.fInsPool_offCurve,
-    show fInsPool ≠ concreteTypedWorld.vaultKey by decide, by decide, TypedInsDelayedExitCommonBytes.fBufPool_offCurve,
+  ⟨by decide, by decide, by decide, by decide, AbstractInsDelayedBytes.fInsPool_offCurve,
+    show fInsPool ≠ concreteTypedWorld.vaultKey by decide, by decide, AbstractInsDelayedBytes.fBufPool_offCurve,
     show fBufPool ≠ concreteTypedWorld.vaultKey by decide, by decide, fun bump => ⟨bump, rfl⟩⟩
 private theorem fChain1_inv (stSl : UInt64) : concreteTypedWorld.Inv (fChain1 stSl) := by
   have hAg (k : Pubkey) (hm : ⟨k, true⟩ ∈ fMetasB) := fChain1_agree_fMetasB stSl ⟨k, true⟩ hm

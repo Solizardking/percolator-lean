@@ -25,7 +25,7 @@ open Percolator.Verify.TypedCorePoolHistoryProjection Percolator.Verify.TypedQue
 open Percolator.Verify.AbstractInsQueueNiTrace Percolator.Verify.TypedInsRequestCloseExists
 open Percolator.Verify.TypedInsWithdrawExists Percolator.Verify.TypedCoreCpiDischarge
 open Percolator.Verify.TypedGenesisNonFlatBacking Percolator.Verify.TypedGenesisViewBacking
-open Percolator.Verify.TypedInsDelayedExitBridge Percolator.Verify.TypedInsDelayedExitEndToEnd
+open Percolator.Verify.AbstractInsDelayedBridge Percolator.Verify.AbstractInsDelayedEndToEnd
 open Percolator.Verify.TypedBufDelayedExitEndToEnd
 
 /-- Shared request, trace, and withdrawal setup hypotheses for genesis-backed delayed exit. -/

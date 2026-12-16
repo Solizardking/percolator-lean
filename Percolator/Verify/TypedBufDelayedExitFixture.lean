@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedBufDelayedExitEndToEnd
-import Percolator.Verify.TypedInsDelayedExitStepsA
+import Percolator.Verify.AbstractInsDelayedStepsA
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -7,7 +7,7 @@ import LeanSVM.Verify.Hygiene
 
 Reuses `concreteTypedWorld`, RFC 8032 Ed25519 LP signer keys (`fOwnerA`, `fOwnerB`), and canonical
 `tryFindPda` off-curve `fBufPool` (`kind = 1`, `withdrawDelaySlots = 2800`, `bump = 254`) from
-`TypedInsDelayedExitFixture`, with `mkt.buffer = 4000`, `dex.totalBuffer = 4000`,
+`AbstractInsDelayedFixture`, with `mkt.buffer = 4000`, `dex.totalBuffer = 4000`,
 `dex.vaultBalance = 6000`, `splVault = 10000`, Bob (`fOwnerA`) holding 400 buffer shares, and LP B
 (`fOwnerB`) holding a matured 100-share withdrawal request on `fBufPool`.
 -/
@@ -22,7 +22,7 @@ open Percolator.Verify.TypedCorePoolNavComplete Percolator.Verify.TypedCorePoolH
 open Percolator.Verify.TypedWithdrawQueueNiAgave Percolator.Verify.TypedQueueNiMath
 open Percolator.Verify.AbstractInsQueueNiTrace Percolator.Verify.AbstractAuthenticModuleExec
 open Percolator.Verify.TypedAgavePoolTrace
-open Percolator.Verify.TypedInsDelayedExitFixture Percolator.Verify.TypedInsDelayedExitStepsA
+open Percolator.Verify.AbstractInsDelayedFixture Percolator.Verify.AbstractInsDelayedStepsA
 
 def bProtInsRec : Pubkey := wKey 509
 

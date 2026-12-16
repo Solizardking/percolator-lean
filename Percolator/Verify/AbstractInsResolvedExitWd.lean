@@ -1,7 +1,7 @@
 import Percolator.Verify.AbstractInsResolvedExitFixture
 import Percolator.Verify.TypedInsResolvedExitBridge
 import Percolator.Verify.TypedInsResolvedExitCommitReadback
-import Percolator.Verify.TypedInsDelayedExitCommonBytes
+import Percolator.Verify.AbstractInsDelayedBytes
 import LeanSVM.Verify.WitnessAuto
 import LeanSVM.Verify.Hygiene
 
@@ -24,8 +24,8 @@ open LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.WitnessAuto
 open LeanSVM.Verify.WireAuto.CpiBufAuto (inAccMem)
 open Percolator Percolator.Core Percolator.InsuranceModule
 open Percolator.Verify.TypedInsWithdrawExists Percolator.Verify.TypedCoreCpiDischarge
-open Percolator.Verify.TypedInsDelayedExitBridge Percolator.Verify.TypedInsDelayedExitFixture
-open Percolator.Verify.TypedInsDelayedExitCommonBytes
+open Percolator.Verify.AbstractInsDelayedBridge Percolator.Verify.AbstractInsDelayedFixture
+open Percolator.Verify.AbstractInsDelayedBytes
 open Percolator.Verify.TypedInsResolvedExitBridge Percolator.Verify.TypedInsResolvedExitCommitReadback
 open Percolator.Verify.AbstractInsResolvedExitFixture
 def s7Specs : List SerializedAccSpec :=

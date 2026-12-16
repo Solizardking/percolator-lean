@@ -5,7 +5,7 @@ import LeanSVM.Verify.Hygiene
 set_option autoImplicit false
 namespace Percolator.Verify.AbstractInsDelayedExitWitnessReq
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.WitnessAuto LeanSVM.Verify.MathSpecs Percolator Percolator.InsuranceModule
-open TypedInsRequestCloseExists TypedInsDelayedExitFixture TypedCancelRequeue AbstractCpiWitnessKit
+open TypedInsRequestCloseExists AbstractInsDelayedFixture TypedCancelRequeue AbstractCpiWitnessKit
   AbstractInsDelayedExitStepBCore AccountView
 private def rRecAP (stSl : UInt64) : List BufPiece := [.u32 MAGIC_INS_RECPT, .u32 0, .word 400, .pub fInsPool,
   .pub fOwnerA, .word 0, .word 0, .word 0, .word stSl, .word 0, .word 0, .word 400]

@@ -281,7 +281,7 @@ import Percolator.Verify.TypedPoolBucketT4Loop
 import Percolator.Verify.TypedPoolBucketT4
 import Percolator.Verify.TypedPoolBucketTrace
 import Percolator.Verify.TypedGenesisViewBacking
-import Percolator.Verify.TypedInsDelayedCompose
+import Percolator.Verify.AbstractInsDelayedCompose
 import Percolator.Verify.AbstractGenesisNonFlatExits
 import Percolator.Verify.TypedRewardBurnPre
 import Percolator.Verify.TypedRewardBurnFields
@@ -721,7 +721,7 @@ import Percolator.Verify.TypedCertifiedOracleAmmMatcher
 import Percolator.Verify.TypedCertifiedPercolatorVault
 import Percolator.Verify.TypedCertifiedRewardModule
 import Percolator.Verify.TypedCertifiedIndex
-import Percolator.Verify.TypedInsDelayedExitAuthExec
+import Percolator.Verify.AbstractInsDelayedAuthExec
 import Percolator.Verify.AbstractCpiWitnessMarshal
 import Percolator.Verify.AbstractCpiWitnessFrame
 import Percolator.Verify.AbstractCpiWitnessKit

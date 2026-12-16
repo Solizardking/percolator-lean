@@ -1,11 +1,10 @@
 import Percolator.Verify.AbstractInsPostResolveExit
-import Percolator.Verify.TypedInsDelayedExitDirectWd
-import Percolator.Verify.TypedInsDelayedExitCommonSlots
-import Percolator.Verify.TypedInsDelayedExitWitnessCancel
+import Percolator.Verify.AbstractInsDelayedLinkedWd
+import Percolator.Verify.AbstractInsDelayedBytes
+import Percolator.Verify.AbstractInsDelayedReqHyps
 import Percolator.Verify.AbstractInsResolvedExitFixture
 import Percolator.Verify.AbstractInsResolvedExitDep
 import Percolator.Verify.AbstractInsResolvedExitSteps
-import Percolator.Verify.TypedInsDelayedExitCommonBytes
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -22,10 +21,10 @@ open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritabl
 open LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.WitnessAuto LeanSVM.Input Percolator
 open Percolator.Core Percolator.InsuranceModule Percolator.Verify.TypedChainComposition
   Percolator.Verify.TypedInsuranceSpecs Percolator.Verify.TypedInsWithdrawExists
-  Percolator.Verify.TypedCoreCpiDischarge Percolator.Verify.TypedInsDelayedExitBridge
-  Percolator.Verify.TypedInsDelayedExitFixture Percolator.Verify.TypedInsDelayedExitCommonBytes
-  Percolator.Verify.TypedInsDelayedExitTxGeom Percolator.Verify.TypedInsDelayedExitCommonSlots
-  Percolator.Verify.TypedInsDelayedExitDirectHyps
+  Percolator.Verify.TypedCoreCpiDischarge Percolator.Verify.AbstractInsDelayedBridge
+  Percolator.Verify.AbstractInsDelayedFixture Percolator.Verify.AbstractInsDelayedBytes
+  Percolator.Verify.AbstractInsDelayedTxGeom Percolator.Verify.AbstractInsDelayedBytes
+  Percolator.Verify.AbstractInsDelayedLinkedWd
 
 local notation "dPtr" => AccountView.dataPtr
 local notation "kPtr" => AccountView.keyPtr

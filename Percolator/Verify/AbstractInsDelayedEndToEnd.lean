@@ -1,6 +1,5 @@
-import Percolator.Verify.TypedInsDelayedExitBridge
+import Percolator.Verify.AbstractInsDelayedBridge
 import LeanSVM.Verify.Hygiene
-
 /-!
 # End-to-End Insurance Delayed Exit Across Arbitrary Other-Users Trace (Issue #148)
 
@@ -9,11 +8,8 @@ arbitrary compiled other-users `CompiledInsBufQueueTrace` (`#134`), and compiled
 -> Core Op 9 -> SPL `TransferChecked`, proving exact SPL payout bounds (`payout ≥ exitCap` and
 `payout = exitCap` on delayed pools under `f1 = 0`).
 -/
-
 set_option autoImplicit false
-
-namespace Percolator.Verify.TypedInsDelayedExitEndToEnd
-
+namespace Percolator.Verify.AbstractInsDelayedEndToEnd
 open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritable requireKeyEq
   requireKeyNe getClockSlot
 open LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.WireAuto.CpiBufAuto
@@ -23,17 +19,14 @@ open Percolator.Verify.TypedCorePoolNavComplete Percolator.Verify.TypedCorePoolH
 open Percolator.Verify.TypedWithdrawQueueNiAgave Percolator.Verify.TypedQueueNiMath
 open Percolator.Verify.AbstractInsQueueNiTrace Percolator.Verify.TypedInsRequestCloseExists
 open Percolator.Verify.TypedInsWithdrawExists Percolator.Verify.TypedCoreCpiDischarge
-open Percolator.Verify.TypedInsDelayedExitMath Percolator.Verify.TypedInsDelayedExitBridge
-
+open Percolator.Verify.AbstractInsDelayedMath Percolator.Verify.AbstractInsDelayedBridge
 /-- Helper: connect pre-request pool shares and live market NAV to post-request `Snapshot`. -/
-theorem preReq_pool_mkt_reads {w : TypedWorld} {t : Tracking w} {cPre : Chain}
-    {metasR : List TxAccMeta} {sgR : List Pubkey} {ixR : ByteArray} {hCpiR : VerifyCpiHandler}
-    {kind : UInt8} {a : Snapshot t} {rKey : Pubkey} {poolR recR ownerR mktR : AccountView}
-    {ixSlice : LeanSVM.ByteSlice} {progIdR : Ptr}
+theorem preReq_pool_mkt_reads {w : TypedWorld} {t : Tracking w} {cPre : Chain} {metasR : List TxAccMeta}
+    {sgR : List Pubkey} {ixR : ByteArray} {hCpiR : VerifyCpiHandler} {kind : UInt8} {a : Snapshot t} {rKey : Pubkey}
+    {poolR recR ownerR mktR : AccountView} {ixSlice : LeanSVM.ByteSlice} {progIdR : Ptr}
     (boundsR : AgaveTxBounds cPre metasR sgR ixR)
-    (Hreq : ReqHyps (serializeTxWithCpi cPre metasR sgR ixR t.moduleId hCpiR) kind ACC_MEM_LO
-      poolR recR ownerR mktR ixSlice progIdR)
-    (hFr : AgaveAuto.AccountFrame cPre a.chain (fun k => k = rKey))
+    (Hreq : ReqHyps (serializeTxWithCpi cPre metasR sgR ixR t.moduleId hCpiR) kind ACC_MEM_LO poolR recR ownerR mktR
+      ixSlice progIdR) (hFr : AgaveAuto.AccountFrame cPre a.chain (fun k => k = rKey))
     (hPoolAt0 : (metasR[0]?).map TxAccMeta.key = some (if kind == 0 then t.insPool else t.bufPool))
     (hMktAt3 : (metasR[3]?).map TxAccMeta.key = some t.key)
     (hRecSz : ∃ ra, a.chain.accts rKey = some ra ∧ ra.data.size = InsRecOff.size.toNat) :
@@ -57,8 +50,7 @@ theorem preReq_pool_mkt_reads {w : TypedWorld} {t : Tracking w} {cPre : Chain}
   have neRec {k : Pubkey} {acct : ChainAcct} (hk : a.chain.accts k = some acct)
       (hSz : acct.data.size ≠ InsRecOff.size.toNat) : k ≠ rKey := fun eq => by
     subst eq
-    exact hSz ((congrArg (fun x : ChainAcct => x.data.size)
-      (Option.some.inj (hk.symm.trans hRa))).trans hRaSz)
+    exact hSz ((congrArg (fun x : ChainAcct => x.data.size) (Option.some.inj (hk.symm.trans hRa))).trans hRaSz)
   have hMktNe : t.key ≠ rKey := neRec a.bound.market (by
     have hL := a.bound.live.2.1
     change a.nav.market.data.size = 464 at hL
@@ -97,8 +89,8 @@ theorem preReq_pool_mkt_reads {w : TypedWorld} {t : Tracking w} {cPre : Chain}
         change 168 ≤ pA.data.size at hpSz
         have : InsPoolOff.totalShares.toNat = 16 := rfl
         omega)
-    exact (congrArg UInt64.toNat (h.trans (congrArg
-      (fun d => byteArrayReadU64 d InsPoolOff.totalShares.toNat) hPData))).trans hpSh
+    exact (congrArg UInt64.toNat (h.trans (congrArg (fun d => byteArrayReadU64 d InsPoolOff.totalShares.toNat)
+      hPData))).trans hpSh
   have hPoolTot : (sR.readU64 (p0V.dataPtr + InsPoolOff.totalShares)).toNat =
       (if kind == 0 then a.nav.insuranceShares else a.nav.buffer.totalShares) := by
     cases hk0 : (kind == 0)
@@ -106,26 +98,22 @@ theorem preReq_pool_mkt_reads {w : TypedWorld} {t : Tracking w} {cPre : Chain}
       exact hPoolRd hK0 a.bound.bufferPool
     · simp only [hk0, ↓reduceIte] at hK0 ⊢
       exact hPoolRd hK0 a.bound.insurancePool
-  refine ⟨hPoolTot, congrArg UInt64.toNat (rdM MktOff.insurance (by decide)),
-    congrArg UInt64.toNat (rdM MktOff.insFronted (by decide)),
-    (congrArg UInt64.toNat (rdM MktOff.buffer (by decide))).trans a.bound.cash.symm⟩
-
+  refine ⟨hPoolTot, congrArg UInt64.toNat (rdM MktOff.insurance (by decide)), congrArg UInt64.toNat
+    (rdM MktOff.insFronted (by decide)), (congrArg UInt64.toNat (rdM MktOff.buffer (by decide))).trans
+    a.bound.cash.symm⟩
 /-- **Headline 1 (`ins_delayed_exit_end_to_end`, ZERO `InsCrossTxSync`):**
     End-to-end Insurance (`kind = 0`) delayed exit across ANY compiled other-users trace
     (`CompiledInsBufQueueTrace`): Op 4 `RequestWithdraw` -> arbitrary other-users trace & delay
     -> Op 2 `Withdraw` (PDA-signed Core Op 9 -> SPL `TransferChecked`), discharging `DelayedReady`
     without `InsCrossTxSync` and proving exact SPL payout bounds (`payout ≥ exitCap` and
     `payout = exitCap` on delayed pools under full repayment `f1 = 0`). -/
-theorem ins_delayed_exit_end_to_end {w : TypedWorld} {t : Tracking w}
-    {cPre : Chain} {metasR metasW : List TxAccMeta} {sgR sgW : List Pubkey}
-    {ixR ixW : ByteArray} {hCpiR : VerifyCpiHandler}
-    {rInsKey rBufKey ownerKey : Pubkey} {a b : Snapshot t} {log : List (Snapshot t × Snapshot t)}
-    {nR nW : UInt64} {poolR recR ownerR mktR ownerW dexW mktW destW mintW vaultW tokW percW : AccountView}
-    {ixSliceR ixSliceW : LeanSVM.ByteSlice} {progIdR progIdW : Ptr}
-    (boundsR : AgaveTxBounds cPre metasR sgR ixR)
-    (Hreq : ReqHyps (serializeTxWithCpi cPre metasR sgR ixR t.moduleId hCpiR) 0 ACC_MEM_LO
-      poolR recR ownerR mktR ixSliceR progIdR)
-    (hLiveReq : reqLive (serializeTxWithCpi cPre metasR sgR ixR t.moduleId hCpiR) poolR mktR = true)
+theorem ins_delayed_exit_end_to_end {w : TypedWorld} {t : Tracking w} {cPre : Chain} {metasR metasW : List TxAccMeta}
+    {sgR sgW : List Pubkey} {ixR ixW : ByteArray} {hCpiR : VerifyCpiHandler} {rInsKey rBufKey ownerKey : Pubkey}
+    {a b : Snapshot t} {log : List (Snapshot t × Snapshot t)} {nR nW : UInt64}
+    {poolR recR ownerR mktR ownerW dexW mktW destW mintW vaultW tokW percW : AccountView}
+    {ixSliceR ixSliceW : LeanSVM.ByteSlice} {progIdR progIdW : Ptr} (boundsR : AgaveTxBounds cPre metasR sgR ixR)
+    (Hreq : ReqHyps (serializeTxWithCpi cPre metasR sgR ixR t.moduleId hCpiR) 0 ACC_MEM_LO poolR recR ownerR mktR
+      ixSliceR progIdR) (hLiveReq : reqLive (serializeTxWithCpi cPre metasR sgR ixR t.moduleId hCpiR) poolR mktR = true)
     (hpeekR : peekPoolKind ACC_MEM_LO (serializeTxWithCpi cPre metasR sgR ixR t.moduleId hCpiR) =
       .ok 0 (serializeTxWithCpi cPre metasR sgR ixR t.moduleId hCpiR))
     (hIxR : Input.parseIxOnly ACC_MEM_LO (serializeTxWithCpi cPre metasR sgR ixR t.moduleId hCpiR) =
@@ -134,39 +122,29 @@ theorem ins_delayed_exit_end_to_end {w : TypedWorld} {t : Tracking w}
     (hopR : (serializeTxWithCpi cPre metasR sgR ixR t.moduleId hCpiR).readU8 (ixSliceR.ptr + 0) = 4)
     (hPoolAt0R : (metasR[0]?).map TxAccMeta.key = some t.insPool)
     (hRecAt1R : (metasR[1]?).map TxAccMeta.key = some rInsKey)
-    (hOwnAt2R : (metasR[2]?).map TxAccMeta.key = some ownerKey)
-    (hMktAt3R : (metasR[3]?).map TxAccMeta.key = some t.key)
-    (hCommitA : ∀ s1, InsuranceModule.dispatch ACC_MEM_LO
-      (serializeTxWithCpi cPre metasR sgR ixR t.moduleId hCpiR) = .ok () s1 →
-      a.chain = commitTx cPre metasR sgR s1)
-    (trace : CompiledInsBufQueueTrace t rInsKey rBufKey a log b)
-    (goodA : a.nav.Good)
-    (actA : acctMktStatus a.nav.market ≠ STATUS_RESOLVED)
-    (actB : acctMktStatus b.nav.market ≠ STATUS_RESOLVED)
-    (boundsW : AgaveTxBounds b.chain metasW sgW ixW) (hLenW10 : 10 ≤ metasW.length)
-    (hPoolAt0W : (metasW[0]'(Nat.lt_of_lt_of_le (by decide) hLenW10)).key = t.insPool)
+    (hOwnAt2R : (metasR[2]?).map TxAccMeta.key = some ownerKey) (hMktAt3R : (metasR[3]?).map TxAccMeta.key = some t.key)
+    (hCommitA : ∀ s1, InsuranceModule.dispatch ACC_MEM_LO (serializeTxWithCpi cPre metasR sgR ixR t.moduleId hCpiR) =
+      .ok () s1 → a.chain = commitTx cPre metasR sgR s1) (trace : CompiledInsBufQueueTrace t rInsKey rBufKey a log b)
+    (goodA : a.nav.Good) (actA : acctMktStatus a.nav.market ≠ STATUS_RESOLVED)
+    (actB : acctMktStatus b.nav.market ≠ STATUS_RESOLVED) (boundsW : AgaveTxBounds b.chain metasW sgW ixW)
+    (hLenW10 : 10 ≤ metasW.length) (hPoolAt0W : (metasW[0]'(Nat.lt_of_lt_of_le (by decide) hLenW10)).key = t.insPool)
     (hRecAt1W : (metasW[1]'(Nat.lt_of_lt_of_le (by decide) hLenW10)).key = rInsKey)
-    (hNd0W : ((txAccSpecs b.chain metasW sgW)[0]'(txAccSpecs_length b.chain metasW sgW ▸
-      Nat.lt_of_lt_of_le (by decide) hLenW10)).isDup = false)
-    (hNd1W : ((txAccSpecs b.chain metasW sgW)[1]'(txAccSpecs_length b.chain metasW sgW ▸
+    (hNd0W : ((txAccSpecs b.chain metasW sgW)[0]'(txAccSpecs_length b.chain metasW sgW ▸ Nat.lt_of_lt_of_le (by decide)
+      hLenW10)).isDup = false) (hNd1W : ((txAccSpecs b.chain metasW sgW)[1]'(txAccSpecs_length b.chain metasW sgW ▸
       Nat.lt_of_lt_of_le (by decide) hLenW10)).isDup = false)
     (hMatured : (cPre.slot + (serializeTxWithCpi cPre metasR sgR ixR t.moduleId hCpiR).readU64
       (poolR.dataPtr + InsPoolOff.withdrawDelaySlots)).toNat ≤ b.chain.slot.toNat)
-    (hBurnLeReq : ((serializeLinkedInsTx b.chain metasW sgW ixW t.moduleId w.progId).readU64
-      (ixSliceW.ptr + 1)).toNat ≤
+    (hBurnLeReq : ((serializeLinkedInsTx b.chain metasW sgW ixW t.moduleId w.progId).readU64 (ixSliceW.ptr + 1)).toNat ≤
       ((serializeTxWithCpi cPre metasR sgR ixR t.moduleId hCpiR).readU64 (ixSliceR.ptr + 1)).toNat)
-    (hopW : (serializeLinkedInsTx b.chain metasW sgW ixW t.moduleId w.progId).readU8
-      (ixSliceW.ptr + 0) = 2)
+    (hopW : (serializeLinkedInsTx b.chain metasW sgW ixW t.moduleId w.progId).readU8 (ixSliceW.ptr + 0) = 2)
     (Hw : DelayedReady (serializeLinkedInsTx b.chain metasW sgW ixW t.moduleId w.progId)
-      (accPtr ACC_MEM_LO (txAccSpecs b.chain metasW sgW) 0)
-      (accPtr ACC_MEM_LO (txAccSpecs b.chain metasW sgW) 1) ixSliceW →
-      EndToEndPoolHyps 0 (serializeLinkedInsTx b.chain metasW sgW ixW t.moduleId w.progId)
+      (accPtr ACC_MEM_LO (txAccSpecs b.chain metasW sgW) 0) (accPtr ACC_MEM_LO (txAccSpecs b.chain metasW sgW) 1)
+      ixSliceW → EndToEndPoolHyps 0 (serializeLinkedInsTx b.chain metasW sgW ixW t.moduleId w.progId)
         ACC_MEM_LO nW (accPtr ACC_MEM_LO (txAccSpecs b.chain metasW sgW) 0)
-        (accPtr ACC_MEM_LO (txAccSpecs b.chain metasW sgW) 1) ownerW dexW mktW destW mintW
-        vaultW tokW percW progIdW ixSliceW (acctMktInsurance b.nav.market))
+        (accPtr ACC_MEM_LO (txAccSpecs b.chain metasW sgW) 1) ownerW dexW mktW destW mintW vaultW tokW percW progIdW
+        ixSliceW (acctMktInsurance b.nav.market))
     (kindByteW : (serializeLinkedInsTx b.chain metasW sgW ixW t.moduleId w.progId).readU8
-      (AccountView.dataPtr (accPtr ACC_MEM_LO (txAccSpecs b.chain metasW sgW) 0) +
-        InsPoolOff.poolKind) = 0) :
+      (AccountView.dataPtr (accPtr ACC_MEM_LO (txAccSpecs b.chain metasW sgW) 0) + InsPoolOff.poolKind) = 0) :
     let sR := serializeTxWithCpi cPre metasR sgR ixR t.moduleId hCpiR
     let sW := serializeLinkedInsTx b.chain metasW sgW ixW t.moduleId w.progId
     let poolW : AccountView := accPtr ACC_MEM_LO (txAccSpecs b.chain metasW sgW) 0
@@ -195,22 +173,16 @@ theorem ins_delayed_exit_end_to_end {w : TypedWorld} {t : Tracking w}
       sPost.readU64 (recW.dataPtr + InsRecOff.shares) =
         sW.readU64 (recW.dataPtr + InsRecOff.shares) - sW.readU64 (ixSliceW.ptr + 1) ∧
       proratedClaimPayout burn i1 s1Sh xCap req ≤ pay ∧
-      (sW.readU64 (poolW.dataPtr + InsPoolOff.withdrawDelaySlots) > 0 →
-        pay = proratedClaimPayout burn i1 s1Sh xCap req) ∧
-      (f1 = 0 →
-        burn * xCap / req ≤ pay ∧
-        (sW.readU64 (poolW.dataPtr + InsPoolOff.withdrawDelaySlots) > 0 →
-          pay = burn * xCap / req) ∧
-        (burn = req → xCap ≤ pay ∧
+      (sW.readU64 (poolW.dataPtr + InsPoolOff.withdrawDelaySlots) > 0 → pay = proratedClaimPayout burn i1 s1Sh xCap
+        req) ∧
+      (f1 = 0 → burn * xCap / req ≤ pay ∧ (sW.readU64 (poolW.dataPtr + InsPoolOff.withdrawDelaySlots) > 0 →
+          pay = burn * xCap / req) ∧ (burn = req → xCap ≤ pay ∧
           (sW.readU64 (poolW.dataPtr + InsPoolOff.withdrawDelaySlots) > 0 → pay = xCap))) ∧
       (NonIncreasingFronting log → proratedClaimPayout burn i0 s0Sh xCap req ≤ pay) ∧
-      (t.cap ≤ 10000 → f1 * 10000 ≤ (i1 + f1) * t.cap →
-        proratedClaimPayout burn ((10000 - t.cap) * (i0 + f0)) (10000 * s0Sh) xCap req ≤ pay) ∧
-      (0 < pay → ∃ payout : UInt64,
-        payout.toNat = pay ∧
-        splBalance sPost destW = splBalance sW destW + payout ∧
-        splBalance sPost vaultW = splBalance sW vaultW - payout ∧
-        sPost.readU64 (mktW.dataPtr + MktOff.insurance) =
+      (t.cap ≤ 10000 → f1 * 10000 ≤ (i1 + f1) * t.cap → proratedClaimPayout burn ((10000 - t.cap) * (i0 + f0))
+        (10000 * s0Sh) xCap req ≤ pay) ∧
+      (0 < pay → ∃ payout : UInt64, payout.toNat = pay ∧ splBalance sPost destW = splBalance sW destW + payout ∧
+        splBalance sPost vaultW = splBalance sW vaultW - payout ∧ sPost.readU64 (mktW.dataPtr + MktOff.insurance) =
           sW.readU64 (mktW.dataPtr + MktOff.insurance) - payout) := by
   intro sR sW poolW recW req burn i0 f0 s0Sh i1 f1 s1Sh xCap pay
   obtain ⟨s1, hReqK, hPostR⟩ := handleRequestWithdrawK_exists Hreq
@@ -289,11 +261,7 @@ theorem ins_delayed_exit_end_to_end {w : TypedWorld} {t : Tracking w}
     exact Nat.le_trans (proratedClaimPayout_mono_of_ratio goodA.2.2.1 goodB.2.2.1 (hNF hNonInc)) hProLe
   · intro hCapLe hFC
     exact Nat.le_trans (insPoolTrace_fronting_floor_payout goodA.2.2.1 hCapLe hFC insF) hProLe
-
-#print axioms ins_delayed_exit_end_to_end
-
-end Percolator.Verify.TypedInsDelayedExitEndToEnd
-
+end Percolator.Verify.AbstractInsDelayedEndToEnd
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedInsDelayedExitEndToEnd."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractInsDelayedEndToEnd."

@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedInsDelayedExitEndToEnd
+import Percolator.Verify.AbstractInsDelayedEndToEnd
 import Percolator.Verify.TypedCancelRequeue
 import LeanSVM.Verify.Hygiene
 
@@ -33,8 +33,8 @@ open Percolator.Verify.TypedWithdrawQueueNiAgave Percolator.Verify.TypedQueueNiM
 open Percolator.Verify.TypedShareLedgerOps Percolator.Verify.AbstractInsQueueNiTrace
 open Percolator.Verify.TypedInsRequestCloseExists Percolator.Verify.TypedInsCancelExists
 open Percolator.Verify.TypedCancelRequeue Percolator.Verify.TypedInsWithdrawExists
-open Percolator.Verify.TypedCoreCpiDischarge Percolator.Verify.TypedInsDelayedExitMath
-open Percolator.Verify.TypedInsDelayedExitBridge Percolator.Verify.TypedInsDelayedExitEndToEnd
+open Percolator.Verify.TypedCoreCpiDischarge Percolator.Verify.AbstractInsDelayedMath
+open Percolator.Verify.AbstractInsDelayedBridge Percolator.Verify.AbstractInsDelayedEndToEnd
 
 /-- Committed Op 5 (`CancelWithdraw`) zeroes `pendingWithdrawShares` on the real `Chain`
     receipt account without any `InsRequeueSync` assumption. -/

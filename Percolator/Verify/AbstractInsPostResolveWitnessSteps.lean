@@ -1,4 +1,5 @@
 import Percolator.Verify.AbstractInsPostResolveWitnessPre
+import Percolator.Verify.AbstractInsDelayedWithdrawTx
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -6,7 +7,8 @@ import LeanSVM.Verify.Hygiene
 
 Executes compiled LP B `InsuranceModule.dispatch` Op 2 (`Withdraw(100)`) -> Core Op 9 -> SPL
 `TransferChecked(200)` on `prChain1` (`STATUS_RESOLVED`, `totalShares`: `2000 -> 1900`, `insurance`:
-`4000 -> 3800`, zero `InsCrossTxSync`), advances clock `2900 -> 5700`, and exports `lpB_trace`.
+`4000 -> 3800`, zero `InsCrossTxSync`), advances clock `2900 -> 5700`, and exports `lpB_trace`.  The withdraw is
+one `AbstractLinkedCpiTx.LinkedCpiTx` built by `AbstractInsDelayedWithdrawTx.withdraw_linkedCpiTx` (`s2_commit`).
 -/
 
 set_option autoImplicit false
@@ -18,39 +20,36 @@ open LeanSVM.Input Percolator Percolator.Core Percolator.InsuranceModule Percola
   Percolator.Verify.TypedCorePoolHistoryProjection Percolator.Verify.TypedAgavePoolTrace
   Percolator.Verify.TypedWithdrawQueueNiAgave Percolator.Verify.AbstractInsQueueNiSteps
   Percolator.Verify.AbstractInsQueueNiOpp Percolator.Verify.AbstractInsQueueNiTrace
-  Percolator.Verify.TypedInsWithdrawExists Percolator.Verify.TypedInsDelayedExitBridge
-  Percolator.Verify.TypedInsDelayedExitFixture Percolator.Verify.TypedInsDelayedExitCommonBytes
-  Percolator.Verify.TypedInsDelayedExitDirectWd Percolator.Verify.TypedInsDelayedExitStepsBBytes
+  Percolator.Verify.TypedInsWithdrawExists Percolator.Verify.AbstractInsDelayedBridge
+  Percolator.Verify.AbstractInsDelayedFixture Percolator.Verify.AbstractInsDelayedBytes
+  Percolator.Verify.AbstractInsDelayedWithdrawTx Percolator.Verify.AbstractCpiWitnessKit
   Percolator.Verify.AbstractInsResolvedExitFixture Percolator.Verify.AbstractInsResolvedExitDep
   Percolator.Verify.AbstractInsResolvedExitSteps Percolator.Verify.AbstractInsPostResolveWitnessHyps
   Percolator.Verify.AbstractInsPostResolveWitnessHyps Percolator.Verify.AbstractInsPostResolveWitnessPre
 
-local notation "dPtr" => AccountView.dataPtr
-local notation "r64" => SvmState.readU64
-private theorem sub_val {a b c b' c' d : UInt64} (h1 : a = b - c) (hb : b = b') (hc : c = c')
-    (hsub : b' - c' = d) : a = d := by
-  subst h1 hb hc
-  exact hsub
-private theorem spl_sub {post s : SvmState} {v d : UInt64} (h1 : splBalance post v = splBalance s v - 200)
-    (h2 : splBalance s v = 4000) (h3 : (4000 : UInt64) - 200 = d) :
-    post.readU64 (dPtr v + SPL_TOKEN_AMOUNT_OFF) = d := by
-  unfold splBalance at h1 h2
-  rw [h1, h2, h3]
 private def prSpecsB : List SerializedAccSpec := [mkSpec fInsPool fModProg false true false 168,
   mkSpec fRecB fModProg false true false 136, mkSpec fOwnerB systemProgId true false false 0,
   mkSpec fDexKey fCoreProg false true false 136, mkSpec fMktKey fCoreProg false true false 464,
   mkSpec fSrcB splTokenProgId false true false 165, mkSpec fMintKey splTokenProgId false false false 82,
   mkSpec fVaultKey splTokenProgId false true false 165, mkSpec splTokenProgId systemProgId false false true 0,
   mkSpec fCoreProg systemProgId false false true 0]
-private abbrev vB := accPtr ACC_MEM_LO prSpecsB
-private def prDpB : List PrDp := [mkDp (rPoolPieces 0 1 2000) fInsPool fModProg false true false 168,
-  mkDp prRecB0 fRecB fModProg false true false 136, mkDp [] fOwnerB systemProgId true false false 0,
+private def prRecB1 : List BufPiece := rRecPieces fInsPool fOwnerB 400 0 0 0 0 0 0 400
+private def prTailB : List PrDp := [mkDp [] fOwnerB systemProgId true false false 0,
   mkDp (rDexPieces 4000 0 4000) fDexKey fCoreProg false true false 136,
   mkDp (prMktP 4000) fMktKey fCoreProg false true false 464,
   mkDp (rTokPieces fOwnerB 5000) fSrcB splTokenProgId false true false 165,
   mkDp rMintPieces fMintKey splTokenProgId false false false 82,
   mkDp (rTokPieces fVaultKey 4000) fVaultKey splTokenProgId false true false 165,
   mkDp [] splTokenProgId systemProgId false false true 0, mkDp [] fCoreProg systemProgId false false true 0]
+private def prDpB : List PrDp := mkDp (rPoolPieces 0 1 2000) fInsPool fModProg false true false 168 ::
+  mkDp prRecB0 fRecB fModProg false true false 136 :: prTailB
+/-- The ten caller slots at the linked syscall: shares burnt, the Core accounts still untouched. -/
+private def prPostPre : List PrDp := mkDp (rPoolPieces 0 1 1900) fInsPool fModProg false true false 168 ::
+  mkDp prRecB1 fRecB fModProg false true false 136 :: prTailB
+/-- `prChain1` after LP B's `Withdraw(100)`: `200` paid out of insurance to LP B's token account. -/
+private def prChain2 : Chain := rChainOf 2900 (rDexPieces 3800 0 3800) (prMktP 3800) (rPoolPieces 0 1 1900)
+  prRecAReq prRecB1 (rTokPieces fOwnerA 100) (rTokPieces fOwnerB 5200) (rTokPieces fVaultKey 3800)
+  rPflWClrPieces rPflLLiqPieces
 private def s2Fast :=
   fastSerializeLinkedInsTx prChain1 prSpecsB prDpB 10 (totalAccsBytes prSpecsB) fIxB fModProg fCoreProg
 private theorem s2_specs : txAccSpecs prChain1 fMetasB fSgB = prSpecsB := by decide +kernel
@@ -62,160 +61,67 @@ private theorem s2_fast : serializeLinkedInsTx prChain1 fMetasB fSgB fIxB fModPr
   obtain rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl :
       j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 ∨ j = 6 ∨ j = 7 ∨ j = 8 ∨ j = 9 := by omega
   all_goals exact ⟨rfl, rfl, rfl⟩
-private theorem s2_1 : WdP1 s2Fast prSpecsB 4000 := by decide +kernel
-private theorem s2_2a : WdP2a s2Fast prSpecsB := by decide +kernel
-private theorem s2_2b1 : WdP2b1 s2Fast prSpecsB 200 := by decide +kernel
-private theorem s2_2b2 : WdP2b2 s2Fast prSpecsB 200 := by decide +kernel
-private theorem s2_m : WdMProp s2Fast prSpecsB := ⟨by decide +kernel, by decide +kernel, by decide +kernel,
-  by decide +kernel, by decide, by decide +kernel, by decide +kernel⟩
-
-private theorem pr_diffs :
-    ((∀ j : Fin 168, ¬(16 ≤ j.val ∧ j.val < 24) → ¬(16 ≤ j.val ∧ j.val < 24) →
-      byteArrayRead (baOfPieces (rPoolPieces 0 1 2000)) j.val =
-        byteArrayRead (baOfPieces (rPoolPieces 0 1 1900)) j.val) ∧
-      (∀ d : Fin 8, u64Byte 1900 d.val = byteArrayRead (baOfPieces (rPoolPieces 0 1 1900)) (16 + d.val))) ∧
-    ((∀ j : Fin 136, ¬(104 ≤ j.val ∧ j.val < 112) → ¬(88 ≤ j.val ∧ j.val < 96) →
-      byteArrayRead (baOfPieces (rDexPieces 4000 0 4000)) j.val =
-        byteArrayRead (baOfPieces (rDexPieces 3800 0 3800)) j.val) ∧
-      (∀ d : Fin 8, u64Byte 3800 d.val = byteArrayRead (baOfPieces (rDexPieces 3800 0 3800)) (104 + d.val)) ∧
-      (∀ d : Fin 8, u64Byte 3800 d.val = byteArrayRead (baOfPieces (rDexPieces 3800 0 3800)) (88 + d.val))) ∧
-    ((∀ j : Fin 464, ¬(184 ≤ j.val ∧ j.val < 192) → ¬(184 ≤ j.val ∧ j.val < 192) →
-      byteArrayRead (baOfPieces (prMktP 4000)) j.val = byteArrayRead (baOfPieces (prMktP 3800)) j.val) ∧
-      (∀ d : Fin 8, u64Byte 3800 d.val = byteArrayRead (baOfPieces (prMktP 3800)) (184 + d.val))) ∧
-    ((∀ j : Fin 165, ¬(64 ≤ j.val ∧ j.val < 72) → ¬(64 ≤ j.val ∧ j.val < 72) →
-      byteArrayRead (baOfPieces (rTokPieces fVaultKey 4000)) j.val =
-        byteArrayRead (baOfPieces (rTokPieces fVaultKey 3800)) j.val) ∧ (∀ d : Fin 8,
-      u64Byte 3800 d.val = byteArrayRead (baOfPieces (rTokPieces fVaultKey 3800)) (64 + d.val))) := by decide +kernel
-
 private theorem pr_bndB : AgaveTxBounds prChain1 fMetasB fSgB fIxB :=
   mkBnd (by decide) (by decide +kernel) (by decide +kernel)
-private theorem s2_mem : s2Fast.mem = (serializeTx prChain1 fMetasB fSgB fIxB fModProg).mem := by
-  change s2Fast.mem = (serializeLinkedInsTx prChain1 fMetasB fSgB fIxB fModProg fCoreProg).mem
-  rw [s2_fast]
+private theorem s2_valid : ValidSerializedInput s2Fast ACC_MEM_LO prSpecsB 9 :=
+  s2_specs ▸ valid_of_memEq pr_bndB rfl (show s2Fast.mem = (serializeLinkedInsTx prChain1 fMetasB fSgB fIxB fModProg
+    fCoreProg).mem from congrArg SvmState.mem s2_fast.symm)
 
-private abbrev S2Slot (post : SvmState) (k sz : Nat) (szU o1 o2 v1 v2 : UInt64) (a1 b1 a2 b2 : Nat) : Prop :=
-  accOwner post (vB k) = accOwner s2Fast (vB k) ∧
-  post.readU64 (vB k + ABI.accLamportsOffset) = s2Fast.readU64 (vB k + ABI.accLamportsOffset) ∧
-  post.readU64 (vB k + ABI.accDataLenOffset) = szU ∧
-  post.readU64 (dPtr (vB k) + o1) = v1 ∧ post.readU64 (dPtr (vB k) + o2) = v2 ∧
-  (∀ off < sz, ¬(a1 ≤ off ∧ off < b1) → ¬(a2 ≤ off ∧ off < b2) →
-    post.mem (dPtr (vB k) + UInt64.ofNat off) = s2Fast.mem (dPtr (vB k) + UInt64.ofNat off))
+/-! ### The linked Core `WithdrawInsurance(200)` callee and the caller prefix, as kernel-evaluated closed terms -/
 
-private theorem s2_exec :
-    ∃ postB, InsuranceModule.dispatch ACC_MEM_LO s2Fast = .ok () postB ∧
-      S2Slot postB 0 168 168 InsPoolOff.totalShares InsPoolOff.totalShares 1900 1900 16 24 16 24 ∧
-      S2Slot postB 3 136 136 DexOff.totalInsurance DexOff.vaultBalance 3800 3800
-        DexOff.totalInsurance.toNat (DexOff.totalInsurance.toNat + 8)
-        DexOff.vaultBalance.toNat (DexOff.vaultBalance.toNat + 8) ∧
-      S2Slot postB 4 464 464 MktOff.insurance MktOff.insurance 3800 3800
-        MktOff.insurance.toNat (MktOff.insurance.toNat + 8)
-        MktOff.insurance.toNat (MktOff.insurance.toNat + 8) ∧
-      S2Slot postB 7 165 165 SPL_TOKEN_AMOUNT_OFF SPL_TOKEN_AMOUNT_OFF 3800 3800 64 72 64 72 := by
-  have h5 : r64 s2Fast (dPtr (vB 0) + InsPoolOff.withdrawDelaySlots) = 2800 ∧
-      r64 s2Fast (afterAccsPtr ACC_MEM_LO prSpecsB + 8 + 1) = 100 ∧
-      r64 s2Fast (dPtr (vB 0) + InsPoolOff.totalShares) = 2000 ∧
-      r64 s2Fast (dPtr (vB 1) + InsRecOff.exitCapPayout) = 200 ∧
-      r64 s2Fast (dPtr (vB 1) + InsRecOff.pendingWithdrawShares) = 100 ∧
-      r64 s2Fast (dPtr (vB 3) + DexOff.totalInsurance) = 4000 ∧
-      r64 s2Fast (dPtr (vB 3) + DexOff.vaultBalance) = 4000 ∧
-      r64 s2Fast (dPtr (vB 4) + MktOff.insurance) = 4000 ∧ splBalance s2Fast (vB 7) = 4000 := by decide +kernel
-  have hPay : wdPayNat s2Fast ⟨afterAccsPtr ACC_MEM_LO prSpecsB + 8, 9⟩
-      (dPtr (vB 0)) (dPtr (vB 1)) 4000 = 200 := by
-    unfold wdPayNat capNat floorMulDiv
-    rw [h5.1, h5.2.1, h5.2.2.1, h5.2.2.2.1, h5.2.2.2.2.1]
-    decide
-  obtain ⟨postB, hDispB, _, hP, hD, hMk, hV, _⟩ := direct_withdraw_exec_and_readback
-    (mk_directHyps 4000 200 pr_bndB rfl rfl s2_specs s2_mem (by decide +kernel) s2_1 s2_2a s2_2b1 s2_2b2 s2_m hPay rfl)
-  have hP1 := sub_val (d := 1900) hP.2.2.2.1 h5.2.2.1 h5.2.1 (by decide)
-  have hMk1 := sub_val (d := 3800) hMk.2.2.2.1 h5.2.2.2.2.2.2.2.1 rfl (by decide)
-  have hV1 := spl_sub (d := 3800) hV.2.2.2.1 h5.2.2.2.2.2.2.2.2 (by decide)
-  exact ⟨postB, hDispB,
-    ⟨hP.1, hP.2.1, hP.2.2.1, hP1, hP1, fun j hj h1 _ => hP.2.2.2.2 j hj h1⟩,
-    ⟨hD.1, hD.2.1, hD.2.2.1, sub_val hD.2.2.2.1 h5.2.2.2.2.2.1 rfl (by decide),
-      sub_val hD.2.2.2.2.1 h5.2.2.2.2.2.2.1 rfl (by decide), hD.2.2.2.2.2⟩,
-    ⟨hMk.1, hMk.2.1, hMk.2.2.1, hMk1, hMk1, fun j hj h1 _ => hMk.2.2.2.2 j hj h1⟩,
-    ⟨hV.1, hV.2.1, hV.2.2.1, hV1, hV1, fun j hj h1 _ => hV.2.2.2.2 j hj h1⟩⟩
-private theorem s2_cslot {postB : SvmState} {k : Nat} (hk : k < 10) (key own : Pubkey)
-    (hKey : (fMetasB[k]'hk).key = key) (hw : metaIsWritable fMetasB key = true)
-    (pOld pNew : List BufPiece) {sz : Nat} {szU off1 off2 v1 v2 : UInt64} {a1 b1 a2 b2 : Nat}
-    (hA : prChain1.accts key = some (wAcct key own (baOfPieces pOld)))
-    (hRef : prRefChain3.accts key = some (wAcct key own (baOfPieces pNew)))
-    (hSzN : (baOfPieces pNew).size = sz) (hSzO : (baOfPieces pOld).size = sz) (hSzU : szU = UInt64.ofNat sz)
-    (ha1 : off1.toNat = a1) (hb1 : a1 + 8 = b1) (ha2 : off2.toNat = a2) (hb2 : a2 + 8 = b2)
-    (hNW1 : off1.toNat + 8 < 2 ^ 64) (hNW2 : off2.toNat + 8 < 2 ^ 64) (hSzLt : sz < 2 ^ 64)
-    (hDiff : ∀ j : Fin sz, ¬(off1.toNat ≤ j.val ∧ j.val < off1.toNat + 8) →
-      ¬(off2.toNat ≤ j.val ∧ j.val < off2.toNat + 8) →
-      byteArrayRead (baOfPieces pOld) j.val = byteArrayRead (baOfPieces pNew) j.val)
-    (hW1 : ∀ d : Fin 8, u64Byte v1 d.val = byteArrayRead (baOfPieces pNew) (off1.toNat + d.val))
-    (hW2 : ∀ d : Fin 8, u64Byte v2 d.val = byteArrayRead (baOfPieces pNew) (off2.toNat + d.val))
-    (hS : S2Slot postB k sz szU off1 off2 v1 v2 a1 b1 a2 b2) :
-    (commitTx prChain1 fMetasB fSgB postB).accts key = prRefChain3.accts key := by
-  have hNd : ((txAccSpecs prChain1 fMetasB fSgB)[k]'(by
-      rw [txAccSpecs_length]
-      exact hk)).isDup = false := by
-    have hAll : (prSpecsB.all fun x => !x.isDup) = true := by decide +kernel
-    have hjP : k < prSpecsB.length := hk
-    simp only [s2_specs]
-    have hm := List.all_eq_true.mp hAll (prSpecsB[k]'hjP) (List.getElem_mem hjP)
-    simp only [Bool.not_eq_true'] at hm
-    exact hm
-  have hEx : (prChain1.acctOrEmpty key).executable = false := by
-    rw [Chain.acctOrEmpty, hA]
-    rfl
-  have hCW := commitTx_writable_at_slot prChain1 fMetasB fSgB postB hw hk hKey hNd
-  rw [s2_specs, hEx] at hCW
-  have hR := pr_slot_eq pr_bndB s2_mem hk hNd hKey pOld pNew hA hSzN hSzO hNW1 hNW2 hSzLt hDiff hW1 hW2
-    (vB k) (congrArg (fun x => accPtr ACC_MEM_LO x k) s2_specs.symm)
-    hS.1 hS.2.1 (hSzU ▸ hS.2.2.1) hS.2.2.2.1 hS.2.2.2.2.1
-    (fun j hj hA1 hA2 => hS.2.2.2.2.2 j hj (hb1 ▸ ha1 ▸ hA1) (hb2 ▸ ha2 ▸ hA2))
-  exact hCW.trans ((congrArg some hR).trans hRef.symm)
-private theorem s2_c0 {postB}
-    (h : S2Slot postB 0 168 168 InsPoolOff.totalShares InsPoolOff.totalShares 1900 1900 16 24 16 24) :
-    (commitTx prChain1 fMetasB fSgB postB).accts fInsPool = prRefChain3.accts fInsPool :=
-  s2_cslot (k := 0) (by decide) fInsPool fModProg rfl (by decide +kernel) (rPoolPieces 0 1 2000)
-    (rPoolPieces 0 1 1900) (sz := 168) (szU := 168) (off1 := InsPoolOff.totalShares) (off2 := InsPoolOff.totalShares)
-    (v1 := 1900) (v2 := 1900) (a1 := 16) (b1 := 24) (a2 := 16) (b2 := 24) (optAcctEqb_eq (by decide +kernel))
-    (optAcctEqb_eq (by decide +kernel)) (by decide +kernel) (by decide +kernel) rfl rfl rfl rfl rfl
-    (by decide) (by decide) (by decide) pr_diffs.1.1 pr_diffs.1.2 pr_diffs.1.2 h
-private theorem s2_c3 {postB} (h : S2Slot postB 3 136 136 DexOff.totalInsurance DexOff.vaultBalance 3800 3800
-    DexOff.totalInsurance.toNat (DexOff.totalInsurance.toNat + 8) DexOff.vaultBalance.toNat
-    (DexOff.vaultBalance.toNat + 8)) :
-    (commitTx prChain1 fMetasB fSgB postB).accts fDexKey = prRefChain3.accts fDexKey :=
-  s2_cslot (k := 3) (by decide) fDexKey fCoreProg rfl (by decide +kernel) (rDexPieces 4000 0 4000)
-    (rDexPieces 3800 0 3800) (sz := 136) (szU := 136) (off1 := DexOff.totalInsurance) (off2 := DexOff.vaultBalance)
-    (v1 := 3800) (v2 := 3800) (a1 := DexOff.totalInsurance.toNat) (b1 := DexOff.totalInsurance.toNat + 8)
-    (a2 := DexOff.vaultBalance.toNat) (b2 := DexOff.vaultBalance.toNat + 8) (optAcctEqb_eq (by decide +kernel))
-    (optAcctEqb_eq (by decide +kernel)) (by decide +kernel) (by decide +kernel) rfl rfl rfl rfl rfl
-    (by decide) (by decide) (by decide) pr_diffs.2.1.1 pr_diffs.2.1.2.1 pr_diffs.2.1.2.2 h
-private theorem prMktA : prChain1.accts fMktKey = some (wAcct fMktKey fCoreProg (baOfPieces (prMktP 4000))) :=
-  optAcctEqb_eq (by decide +kernel)
-private theorem prMktR : prRefChain3.accts fMktKey = some (wAcct fMktKey fCoreProg (baOfPieces (prMktP 3800))) :=
-  optAcctEqb_eq (by decide +kernel)
-private theorem prMktS4 : (baOfPieces (prMktP 4000)).size = 464 := by decide +kernel
-private theorem prMktS3 : (baOfPieces (prMktP 3800)).size = 464 := by decide +kernel
-private theorem s2_c4 {postB} (h : S2Slot postB 4 464 464 MktOff.insurance MktOff.insurance 3800 3800
-    MktOff.insurance.toNat (MktOff.insurance.toNat + 8) MktOff.insurance.toNat (MktOff.insurance.toNat + 8)) :
-    (commitTx prChain1 fMetasB fSgB postB).accts fMktKey = prRefChain3.accts fMktKey :=
-  s2_cslot (k := 4) (by decide) fMktKey fCoreProg rfl (by decide +kernel) (prMktP 4000) (prMktP 3800) (sz := 464)
-    (szU := 464) (off1 := MktOff.insurance) (off2 := MktOff.insurance) (v1 := 3800) (v2 := 3800)
-    (a1 := MktOff.insurance.toNat) (b1 := MktOff.insurance.toNat + 8) (a2 := MktOff.insurance.toNat)
-    (b2 := MktOff.insurance.toNat + 8) prMktA prMktR prMktS3 prMktS4 rfl rfl rfl rfl rfl (by decide) (by decide)
-    (by decide) pr_diffs.2.2.1.1 pr_diffs.2.2.1.2 pr_diffs.2.2.1.2 h
-private theorem s2_c7 {postB}
-    (h : S2Slot postB 7 165 165 SPL_TOKEN_AMOUNT_OFF SPL_TOKEN_AMOUNT_OFF 3800 3800 64 72 64 72) :
-    (commitTx prChain1 fMetasB fSgB postB).accts fVaultKey = prRefChain3.accts fVaultKey :=
-  s2_cslot (k := 7) (by decide) fVaultKey splTokenProgId rfl (by decide +kernel) (rTokPieces fVaultKey 4000)
-    (rTokPieces fVaultKey 3800) (sz := 165) (szU := 165) (off1 := SPL_TOKEN_AMOUNT_OFF) (off2 := SPL_TOKEN_AMOUNT_OFF)
-    (v1 := 3800) (v2 := 3800) (a1 := 64) (b1 := 72) (a2 := 64) (b2 := 72) (optAcctEqb_eq (by decide +kernel))
-    (optAcctEqb_eq (by decide +kernel)) (by decide +kernel) (by decide +kernel) rfl rfl rfl rfl rfl
-    (by decide) (by decide) (by decide) pr_diffs.2.2.2.1 pr_diffs.2.2.2.2 pr_diffs.2.2.2.2 h
-private theorem s2_commit_eq :
-    ∃ postB, InsuranceModule.dispatch ACC_MEM_LO s2Fast = .ok () postB ∧
-      let c2 := commitTx prChain1 fMetasB fSgB postB
-      c2.accts fInsPool = prRefChain3.accts fInsPool ∧ c2.accts fDexKey = prRefChain3.accts fDexKey ∧
-      c2.accts fMktKey = prRefChain3.accts fMktKey ∧ c2.accts fVaultKey = prRefChain3.accts fVaultKey := by
-  obtain ⟨postB, hDispB, hP, hD, hMk, hV⟩ := s2_exec
-  exact ⟨postB, hDispB, s2_c0 hP, s2_c3 hD, s2_c4 hMk, s2_c7 hV⟩
+private def cIx : ByteArray := ByteArray.mk #[IxOp.withdrawInsurance] ++ WitnessAuto.wWord 200
+private def cSpecs : List SerializedAccSpec := [mkSpec fDexKey fCoreProg false true false 136,
+  mkSpec fMktKey fCoreProg false true false 464, mkSpec fInsPool fModProg true false false 168,
+  mkSpec fSrcB splTokenProgId false true false 165, mkSpec fMintKey splTokenProgId false false false 82,
+  mkSpec fVaultKey splTokenProgId false true false 165, mkSpec splTokenProgId systemProgId false false true 0]
+private def cDp : List PrDp := [(rDexPieces 4000 0 4000, 136, cSpecs[0]), (prMktP 4000, 464, cSpecs[1]),
+  (rPoolPieces 0 1 1900, 168, cSpecs[2]), (rTokPieces fOwnerB 5000, 165, cSpecs[3]), (rMintPieces, 82, cSpecs[4]),
+  (rTokPieces fVaultKey 4000, 165, cSpecs[5]), ([], 0, cSpecs[6])]
+private def cPost : List PrDp := [(rDexPieces 3800 0 3800, 136, cSpecs[0]), (prMktP 3800, 464, cSpecs[1]),
+  (rPoolPieces 0 1 1900, 168, cSpecs[2]), (rTokPieces fOwnerB 5200, 165, cSpecs[3]), (rMintPieces, 82, cSpecs[4]),
+  (rTokPieces fVaultKey 3800, 165, cSpecs[5]), ([], 0, cSpecs[6])]
+private def cS : SvmState := calleeFast fCoreProg cSpecs cDp cIx defaultCpiHandler 0
+private def cU : SvmState := stepPost (Core.dispatch ACC_MEM_LO cS)
+private theorem c_ok : Core.dispatch ACC_MEM_LO cS = .ok () cU := of_stepOkVal (by decide +kernel)
+private theorem c_chk : cpiDirectDiffValid (cU.cpiBaselineMem.getD cS.mem) cU.mem (pubkeyToBytes fCoreProg)
+    (cpiBaselineSlotsOf cSpecs) && regionsOk cU.mem (slotRegions cSpecs cPost) = true := by decide +kernel
+private def s2Buf : Ptr := STACK_MEM_HI - 832
+private def s2Pre : SvmState := stepPost (withdrawPre s2Fast)
+private theorem s2_pre_ok :
+    withdrawPre s2Fast = .ok [s2Buf, s2Buf + 152, s2Buf + 640, 100, 200, 1900, 4000] s2Pre :=
+  of_stepOkVal (by decide +kernel)
+private theorem s2_burn : stepOkPred (withdrawBurn s2Fast) (fun r _ => decide (r.2.2.2.2.2.2.2.1 > 0)) = true := by
+  decide +kernel
+private theorem s2_alloc : s2Pre.txDataAllocated = 0 := by decide +kernel
+private def s2Regions : List MemRegion := [snapRegion s2Pre.mem s2Buf 736] ++ slotRegions prSpecsB prPostPre
+private theorem s2_slots : regionsOk s2Pre.mem (slotRegions prSpecsB prPostPre) = true := by decide +kernel
+private theorem s2_reg : regionsOk s2Pre.mem s2Regions = true :=
+  regionsOk_append (regionsOk_snap s2Pre.mem s2Buf 736) s2_slots
+private abbrev s2N : SvmState := over s2Pre s2Regions
+private abbrev cUN : SvmState := over cU (slotRegions cSpecs cPost)
+private theorem s2_checks : cpiMarshalChecks fCoreProg s2N s2Buf (s2Buf + 152) 7 (s2Buf + 640) 1 cSpecs cDp cIx &&
+    cpiWritebackChecks s2N cUN (cpiInv s2N s2Buf (s2Buf + 152) 7 (s2Buf + 640) 1) cSpecs &&
+    commitCheck prChain1 fMetasB fSgB (cpiPostMem s2N cUN (cpiInv s2N s2Buf (s2Buf + 152) 7 (s2Buf + 640) 1) cSpecs)
+      prChain2 [fInsPool, fRecB, fDexKey, fMktKey, fSrcB, fVaultKey] = true := by decide +kernel
+private theorem s2_bundle : CpiStepBundle fCoreProg Core.dispatch defaultCpiHandler s2Pre cU s2Buf (s2Buf + 152) 7
+    (s2Buf + 640) 1 cSpecs cDp cIx :=
+  have hC := (Bool.and_eq_true _ _).mp ((Bool.and_eq_true _ _).mp s2_checks).1
+  have hU := (Bool.and_eq_true _ _).mp c_chk
+  ⟨by cpi_kernel_rfl, over_eq s2_reg ▸ hC.1, s2_alloc ▸ c_ok, s2_alloc ▸ hU.1, over_eq hU.2 ▸ over_eq s2_reg ▸ hC.2⟩
+/-- LP B's `Withdraw(100)` as one `LinkedCpiTx`: the dispatch succeeds and commits `prChain1` to `prChain2`. -/
+private theorem s2_commit : ∃ postB, InsuranceModule.dispatch ACC_MEM_LO s2Fast = .ok () postB ∧
+    commitTx prChain1 fMetasB fSgB postB = prChain2 := by
+  obtain ⟨rMid, sMid, hBurn, hPos⟩ := of_stepOkPred s2_burn
+  have hChk : commitCheck prChain1 fMetasB fSgB (cpiPostMem s2Pre cU (cpiInv s2Pre s2Buf (s2Buf + 152) 7 (s2Buf + 640)
+      1) cSpecs) prChain2 [fInsPool, fRecB, fDexKey, fMktKey, fSrcB, fVaultKey] = true :=
+    over_eq ((Bool.and_eq_true _ _).mp c_chk).2 ▸ over_eq s2_reg ▸ ((Bool.and_eq_true _ _).mp s2_checks).2
+  exact (withdraw_linkedCpiTx (valid_dispatch_eq_withdrawK0 s2_valid (by decide) (by decide) (by decide +kernel))
+    hBurn (of_decide_eq_true hPos) s2_pre_ok s2_bundle).commit hChk
+    (fun k hw => rChainOf_ro hw (Or.inr (by decide +kernel)) (Or.inr (by decide +kernel))
+      (Or.inr (by decide +kernel)) (Or.inl rfl) (Or.inr (by decide +kernel)) (Or.inl rfl)
+      (Or.inr (by decide +kernel)) (Or.inr (by decide +kernel)) (Or.inl rfl) (Or.inl rfl))
+private theorem prChain2_ref : ([fInsPool, fDexKey, fMktKey, fVaultKey].all fun k =>
+    optAcctEqb (prChain2.accts k) (prRefChain3.accts k)) = true := by decide +kernel
 
 theorem lpB_trace :
     ∃ snap2 snap3 : Snapshot prTrack,
@@ -228,8 +134,14 @@ theorem lpB_trace :
       byteArrayReadU64 (prSnap1.chain.acctOrEmpty fInsPool).data InsPoolOff.totalShares.toNat = 2000 ∧
       byteArrayReadU64 (snap3.chain.acctOrEmpty fInsPool).data InsPoolOff.totalShares.toNat = 1900 ∧
       (Market.readBytes (snap3.chain.acctOrEmpty fMktKey).data).insurance = 3800 := by
-  obtain ⟨postB, hDispB, hS0, hS3, hS4, hS7⟩ := s2_commit_eq
+  obtain ⟨postB, hDispB, hCom⟩ := s2_commit
   let c2 := commitTx prChain1 fMetasB fSgB postB
+  have hRef : ∀ k ∈ [fInsPool, fDexKey, fMktKey, fVaultKey], c2.accts k = prRefChain3.accts k := fun k hk =>
+    (congrArg (·.accts k) hCom).trans (optAcctEqb_eq (List.all_eq_true.mp prChain2_ref k hk))
+  have hS0 := hRef fInsPool (.head _)
+  have hS3 := hRef fDexKey (.tail _ (.head _))
+  have hS4 := hRef fMktKey (.tail _ (.tail _ (.head _)))
+  have hS7 := hRef fVaultKey (.tail _ (.tail _ (.tail _ (.head _))))
   let c3 := { c2 with slot := 5700 }
   have hBufEq : c2.accts fBufPool = some (mkAcct fBufPool fModProg 10000000 (baOfPieces (rPoolPieces 1 254 2000))) :=
     (commitTx_readOnly_eq prChain1 fMetasB fSgB postB (by decide +kernel)).trans (optAcctEqb_eq (by decide +kernel))

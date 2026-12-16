@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedInsDelayedExitMath
+import Percolator.Verify.AbstractInsDelayedMath
 import Percolator.Verify.TypedAdlSafety
 import LeanSVM.Verify.Hygiene
 
@@ -17,7 +17,7 @@ open LeanSVM LeanSVM.Verify
 open Percolator.Verify.TypedInsuranceSpecs
 open Percolator.Verify.TypedWithdrawQueueNiAgave
 open Percolator.Verify.TypedQueueNiMath
-open Percolator.Verify.TypedInsDelayedExitMath
+open Percolator.Verify.AbstractInsDelayedMath
 open Percolator.Verify.TypedAdlSafety
 
 /-- Any single `InsPoolStep` starting from a resolved zero-fronting state `(I1, 0, S1, true)`

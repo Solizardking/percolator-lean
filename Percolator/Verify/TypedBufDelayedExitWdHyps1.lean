@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedBufDelayedExitWdSlots
-import Percolator.Verify.TypedInsDelayedExitCommonSlots
+import Percolator.Verify.AbstractInsDelayedBytes
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -20,8 +20,8 @@ open LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.DoStep
 open Percolator Percolator.Core Percolator.InsuranceModule
   Percolator.Verify.TypedChainComposition
   Percolator.Verify.TypedInsWithdrawExists Percolator.Verify.TypedCoreCpiDischarge
-  Percolator.Verify.TypedInsCpiForward Percolator.Verify.TypedInsDelayedExitFixture
-  Percolator.Verify.TypedInsDelayedExitTxGeom Percolator.Verify.TypedInsDelayedExitCommonSlots
+  Percolator.Verify.TypedInsCpiForward Percolator.Verify.AbstractInsDelayedFixture
+  Percolator.Verify.AbstractInsDelayedTxGeom Percolator.Verify.AbstractInsDelayedBytes
   Percolator.Verify.TypedBufDelayedExitFixture Percolator.Verify.TypedBufDelayedExitWdSlots
 
 private theorem bwd_ixBytes {ix : ByteArray} {burn : UInt64}

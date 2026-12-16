@@ -1,5 +1,5 @@
-import Percolator.Verify.TypedInsDelayedExitFixture
-import Percolator.Verify.TypedInsDelayedExitBridge
+import Percolator.Verify.AbstractInsDelayedFixture
+import Percolator.Verify.AbstractInsDelayedBridge
 import Percolator.Verify.TypedShareLedgerTrace
 import LeanSVM.Verify.WitnessAuto
 import LeanSVM.Verify.Hygiene
@@ -16,7 +16,7 @@ namespace Percolator.Verify.AbstractInsResolvedExitFixture
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.WitnessAuto
 open Percolator Percolator.InsuranceModule
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedShareLedgerTrace
-open Percolator.Verify.TypedInsDelayedExitFixture Percolator.Verify.TypedInsDelayedExitBridge
+open Percolator.Verify.AbstractInsDelayedFixture Percolator.Verify.AbstractInsDelayedBridge
 def rPflW : Pubkey := wKey 520
 def rPflL : Pubkey := wKey 521
 def rOwnerW : Pubkey := wKey 522

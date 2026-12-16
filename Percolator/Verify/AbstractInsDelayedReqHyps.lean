@@ -1,50 +1,64 @@
-import Percolator.Verify.TypedInsDelayedExitWitnessHyps
+import Percolator.Verify.AbstractInsDelayedStepsA
+import Percolator.Verify.AbstractInsDelayedTxGeom
+import Percolator.Verify.AbstractInsDelayedBytes
 import LeanSVM.Verify.Hygiene
+/-! # Delayed-Exit Fixture: Cancel & Request Dispatch Hypotheses (`AbstractInsDelayedReqHyps`, Issues #148, #171)
 
-/-!
-# Concrete Op 5 (`CancelWithdraw`) Hypotheses on `fChain0Cancel` (Issue #148)
-
-Proves `InsCancelHyps` and dispatch premises on `fChain0Cancel` algebraically via
-`ChainLiveness.serializeTx_slot_*` (zero `decide +kernel` on `serializeMem`).
--/
-
+`txAccSpecs_nd_of_nodup` (distinct meta keys serialize without duplicate markers), the algebraic `InsCancelHyps`
+for Op 5 on `fChain0Cancel` (`fChain0Cancel_cancelHyps`) and the strict 4-account parse of the Op 4 request
+transaction on any bounded chain (`req_parse4`). -/
 set_option autoImplicit false
-
-namespace Percolator.Verify.TypedInsDelayedExitWitnessCancel
-
-open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritable requireKeyEq
-  requireKeyNe getClockSlot
-open LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.DoStep
-  LeanSVM.Verify.ChainLiveness
-open Percolator Percolator.Core Percolator.InsuranceModule
-  Percolator.Verify.TypedInsWithdrawExists Percolator.Verify.TypedInsCancelExists
-  Percolator.Verify.TypedInsDelayedExitFixture Percolator.Verify.TypedInsDelayedExitStepsA
-  Percolator.Verify.TypedInsDelayedExitTxGeom Percolator.Verify.TypedInsDelayedExitCommonSlots
-  Percolator.Verify.TypedInsDelayedExitWitnessHyps
-
-theorem acc_requireNonDup_ok {s : SvmState} {p err : UInt64}
-    (h : s.readU8 p = ABI.nonDupMarker) :
+namespace Percolator.Verify.AbstractInsDelayedReqHyps
+open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritable requireKeyEq requireKeyNe getClockSlot
+open LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.DoStep LeanSVM.Verify.ChainLiveness
+open Percolator Percolator.Core Percolator.InsuranceModule Percolator.Verify.TypedInsWithdrawExists
+open Percolator.Verify.TypedInsCancelExists Percolator.Verify.AbstractInsDelayedFixture
+open Percolator.Verify.AbstractInsDelayedStepsA Percolator.Verify.AbstractInsDelayedTxGeom
+open Percolator.Verify.AbstractInsDelayedBytes
+private theorem txAccSpecsAux_isDup_false {c : Chain} {allMetas : List TxAccMeta} {sg : List Pubkey}
+    {seen : List Pubkey} {ms : List TxAccMeta} (hDisj : ∀ m ∈ ms, m.key ∉ seen) (hNodup : (ms.map TxAccMeta.key).Nodup)
+    : ∀ s ∈ txAccSpecsAux c allMetas sg seen ms, s.isDup = false := by
+  induction ms generalizing seen with
+  | nil =>
+    intro s hs
+    cases hs
+  | cons m rest ih =>
+    unfold txAccSpecsAux
+    have hNone : findKeyIdx m.key seen.reverse = none :=
+      findKeyIdx_eq_none_of_forall_ne m.key seen.reverse (fun pk hpk hEq => by
+        subst hEq
+        exact hDisj m (List.Mem.head _) (List.mem_reverse.mp hpk))
+    dsimp only
+    rw [hNone]
+    simp only [List.mem_cons]
+    rintro s (rfl | hs)
+    · rfl
+    · rw [List.map_cons, List.nodup_cons] at hNodup
+      refine ih (fun x hx hIn => ?_) hNodup.2 s hs
+      simp only [List.mem_cons] at hIn
+      rcases hIn with hEq | hIn
+      · exact hNodup.1 (List.mem_map.mpr ⟨x, hx, hEq⟩)
+      · exact hDisj x (List.Mem.tail _ hx) hIn
+theorem txAccSpecs_nd_of_nodup {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey}
+    (hNodup : (metas.map TxAccMeta.key).Nodup) (k : Nat) (hk : k < metas.length) : ((txAccSpecs c metas sg)[k]'(by
+      rw [txAccSpecs_length]
+      exact hk)).isDup = false :=
+  txAccSpecsAux_isDup_false (fun _ _ h => List.not_mem_nil h) hNodup _ (List.getElem_mem _)
+theorem acc_requireNonDup_ok {s : SvmState} {p err : UInt64} (h : s.readU8 p = ABI.nonDupMarker) :
     AccountView.requireNonDup p err s = .ok () s := by
   unfold AccountView.requireNonDup
   simp only [rawLoadU8, Bind.bind, SolanaM.bind, SolanaM.require, h, beq_self_eq_true, ↓reduceIte]
   rfl
-
-theorem find_wAcct_neg {k own t : Pubkey} {d : ByteArray} {xs : List ChainAcct}
-    (h : (k == t) = false) :
+theorem find_wAcct_neg {k own t : Pubkey} {d : ByteArray} {xs : List ChainAcct} (h : (k == t) = false) :
     (wAcct k own d :: xs).find? (fun a => a.key == t) = xs.find? (fun a => a.key == t) := by
   simp only [List.find?_cons, wAcct, h]
-
-theorem find_wAcct_pos {k own : Pubkey} {d : ByteArray} {xs : List ChainAcct} :
-    (wAcct k own d :: xs).find? (fun a => a.key == k) = some (wAcct k own d) := by
+theorem find_wAcct_pos {k own : Pubkey} {d : ByteArray} {xs : List ChainAcct} : (wAcct k own d :: xs).find?
+    (fun a => a.key == k) = some (wAcct k own d) := by
   simp only [List.find?_cons, wAcct, beq_self_eq_true]
-
-private theorem fRecAOldQ_fields :
-    fRecAOldQData.size = 136 ∧
-    byteArrayReadU32 fRecAOldQData InsRecOff.magic.toNat = MAGIC_INS_RECPT ∧
-    byteArrayReadPubkey fRecAOldQData InsRecOff.owner.toNat = fOwnerA ∧
-    byteArrayReadU64 fRecAOldQData InsRecOff.exitCapPayout.toNat = 400 := by
+private theorem fRecAOldQ_fields : fRecAOldQData.size = 136 ∧ byteArrayReadU32 fRecAOldQData InsRecOff.magic.toNat =
+    MAGIC_INS_RECPT ∧ byteArrayReadPubkey fRecAOldQData InsRecOff.owner.toNat = fOwnerA ∧ byteArrayReadU64 fRecAOldQData
+    InsRecOff.exitCapPayout.toNat = 400 := by
   decide +kernel
-
 /-- Algebraic `InsCancelHyps` + dispatch premises on `fChain0Cancel`. -/
 theorem fChain0Cancel_cancelHyps :
     let sC := serializeTxWithCpi fChain0Cancel fMetasC fSgC fIxC fModProg defaultCpiHandler
@@ -72,26 +86,26 @@ theorem fChain0Cancel_cancelHyps :
     exact find_wAcct_pos
   have hRecF := fRecAOldQ_fields
   have hParse2 : Input.parseStrict2 ACC_MEM_LO PErr.aliasedAccounts sC =
-      .ok (accPtr ACC_MEM_LO (txAccSpecs fChain0Cancel fMetasC fSgC) 0,
-        accPtr ACC_MEM_LO (txAccSpecs fChain0Cancel fMetasC fSgC) 1,
-        ⟨afterAccsPtr ACC_MEM_LO (txAccSpecs fChain0Cancel fMetasC fSgC) + 8, 1⟩,
-        afterAccsPtr ACC_MEM_LO (txAccSpecs fChain0Cancel fMetasC fSgC) + 8 + 1) sC := by
+      .ok (accPtr ACC_MEM_LO (txAccSpecs fChain0Cancel fMetasC fSgC) 0, accPtr ACC_MEM_LO
+        (txAccSpecs fChain0Cancel fMetasC fSgC) 1,
+        ⟨afterAccsPtr ACC_MEM_LO (txAccSpecs fChain0Cancel fMetasC fSgC) + 8, 1⟩, afterAccsPtr ACC_MEM_LO
+        (txAccSpecs fChain0Cancel fMetasC fSgC) + 8 + 1) sC := by
     have hP2 := hV.parse2_valid (by
       rw [txAccSpecs_length]
       decide)
-    have hN0 : AccountView.requireNonDup (accPtr ACC_MEM_LO
-        (txAccSpecs fChain0Cancel fMetasC fSgC) 0) PErr.aliasedAccounts sC = .ok () sC :=
-      acc_requireNonDup_ok (serializeTx_slot_nonDup fChain0Cancel fMetasC fSgC fIxC fModProg
-        boundsC (j := 0) (by decide) (hNd 0 (by decide)))
-    have hN1 : AccountView.requireNonDup (accPtr ACC_MEM_LO
-        (txAccSpecs fChain0Cancel fMetasC fSgC) 1) PErr.aliasedAccounts sC = .ok () sC :=
-      acc_requireNonDup_ok (serializeTx_slot_nonDup fChain0Cancel fMetasC fSgC fIxC fModProg
-        boundsC (j := 1) (by decide) (hNd 1 (by decide)))
+    have hN0 : AccountView.requireNonDup (accPtr ACC_MEM_LO (txAccSpecs fChain0Cancel fMetasC fSgC)
+        0) PErr.aliasedAccounts sC = .ok () sC :=
+      acc_requireNonDup_ok (serializeTx_slot_nonDup fChain0Cancel fMetasC fSgC fIxC fModProg boundsC (j := 0)
+        (by decide) (hNd 0 (by decide)))
+    have hN1 : AccountView.requireNonDup (accPtr ACC_MEM_LO (txAccSpecs fChain0Cancel fMetasC fSgC)
+        1) PErr.aliasedAccounts sC = .ok () sC :=
+      acc_requireNonDup_ok (serializeTx_slot_nonDup fChain0Cancel fMetasC fSgC fIxC fModProg boundsC (j := 1)
+        (by decide) (hNd 1 (by decide)))
     dsimp only [sC] at hN0 hN1 ⊢
     simp only [Input.parseStrict2, Bind.bind, SolanaM.bind, hP2, hN0, hN1]
     rfl
-  have hPid : readPubkey sC (afterAccsPtr ACC_MEM_LO (txAccSpecs fChain0Cancel fMetasC fSgC) +
-      8 + 1) = fModProg := serializeTx_progId_eq fChain0Cancel fMetasC fSgC fIxC fModProg boundsC
+  have hPid : readPubkey sC (afterAccsPtr ACC_MEM_LO (txAccSpecs fChain0Cancel fMetasC fSgC) + 8 +
+      1) = fModProg := serializeTx_progId_eq fChain0Cancel fMetasC fSgC fIxC fModProg boundsC
   have hOwn0 : accOwner sC (accPtr ACC_MEM_LO (txAccSpecs fChain0Cancel fMetasC fSgC) 0) =
       fModProg := by
     have h := serializeTx_slot_accOwner fChain0Cancel fMetasC fSgC fIxC fModProg boundsC
@@ -170,45 +184,12 @@ theorem fChain0Cancel_cancelHyps :
     (serializeTx_slot_readU64_at fChain0Cancel fMetasC fSgC fIxC fModProg boundsC (j := 0)
       (by decide) (hNd 0 (by decide)) hA0 InsRecOff.exitCapPayout
       (hRSz.symm ▸ by decide)).trans hRecF.2.2.2⟩
-
-theorem fRecAPrep_fields {rA : ByteArray} (hR : rA = fRecA0Data ∨ rA = fRecACancData) :
-    rA.size = 136 ∧
-    byteArrayReadU32 rA InsRecOff.magic.toNat = MAGIC_INS_RECPT ∧
-    byteArrayReadPubkey rA InsRecOff.pool.toNat = fInsPool ∧
-    byteArrayReadPubkey rA InsRecOff.owner.toNat = fOwnerA ∧
-    byteArrayReadU64 rA InsRecOff.shares.toNat = 400 ∧
-    byteArrayReadU64 rA InsRecOff.pendingWithdrawShares.toNat = 0 := by
-  rcases hR with rfl | rfl
-  · decide +kernel
-  · decide +kernel
-
-theorem fIxR_fields :
-    fIxR.size = 9 ∧ byteArrayRead fIxR 0 = 4 ∧ byteArrayReadU64 fIxR 1 = 400 := by
-  decide +kernel
-
-theorem req_slot_meta {c : Chain} (hB : AgaveTxBounds c fMetasR fSgR fIxR)
-    (k : Nat) (hk : k < 4) {a : ChainAcct}
-    (hA : c.accts (fMetasR[k]'hk).key = some a) :
-    let sR := serializeTxWithCpi c fMetasR fSgR fIxR fModProg defaultCpiHandler
-    let p := accPtr ACC_MEM_LO (txAccSpecs c fMetasR fSgR) k
-    accOwner sR p = a.owner ∧ sR.readU64 (p + ABI.accDataLenOffset) = UInt64.ofNat a.data.size := by
-  have hNd := txAccSpecs_nd_of_nodup (c := c) (metas := fMetasR) (sg := fSgR) (by decide +kernel) k hk
-  refine ⟨?_, ?_⟩
-  · have h := serializeTx_slot_accOwner c fMetasR fSgR fIxR fModProg hB hk hNd
-    change accOwner (serializeTx c fMetasR fSgR fIxR fModProg) _ = _
-    rw [h, wd_acctOrEmpty hA]
-  · have h := serializeTx_slot_accDataLen c fMetasR fSgR fIxR fModProg hB hk hNd
-    change (serializeTx c fMetasR fSgR fIxR fModProg).readU64 _ = _
-    rw [h, wd_acctOrEmpty hA]
-
 theorem req_parse4 {c : Chain} (hB : AgaveTxBounds c fMetasR fSgR fIxR) :
     let sR := serializeTxWithCpi c fMetasR fSgR fIxR fModProg defaultCpiHandler
     let specs := txAccSpecs c fMetasR fSgR
     Input.parseStrict4 ACC_MEM_LO PErr.aliasedAccounts sR =
-      .ok (accPtr ACC_MEM_LO specs 0, accPtr ACC_MEM_LO specs 1,
-        accPtr ACC_MEM_LO specs 2, accPtr ACC_MEM_LO specs 3,
-        ⟨afterAccsPtr ACC_MEM_LO specs + 8, 9⟩,
-        afterAccsPtr ACC_MEM_LO specs + 8 + 9) sR := by
+      .ok (accPtr ACC_MEM_LO specs 0, accPtr ACC_MEM_LO specs 1, accPtr ACC_MEM_LO specs 2, accPtr ACC_MEM_LO specs 3,
+        ⟨afterAccsPtr ACC_MEM_LO specs + 8, 9⟩, afterAccsPtr ACC_MEM_LO specs + 8 + 9) sR := by
   have hV := serializeTxWithCpi_valid_input_of_bounds c fMetasR fSgR fIxR fModProg
     defaultCpiHandler hB
   have hP4 := hV.parse4_valid (by
@@ -223,38 +204,7 @@ theorem req_parse4 {c : Chain} (hB : AgaveTxBounds c fMetasR fSgR fIxR) :
   simp only [Input.parseStrict4, Bind.bind, SolanaM.bind, hP4, hN 0 (by decide), hN 1 (by decide),
     hN 2 (by decide), hN 3 (by decide)]
   rfl
-
-theorem req_readU64 {c : Chain} (hB : AgaveTxBounds c fMetasR fSgR fIxR)
-    (k : Nat) (hk : k < 4) {a : ChainAcct} (hA : c.accts (fMetasR[k]'hk).key = some a)
-    (off : UInt64) (hOff : off.toNat + 8 ≤ a.data.size) :
-    (serializeTxWithCpi c fMetasR fSgR fIxR fModProg defaultCpiHandler).readU64
-      (AccountView.dataPtr (accPtr ACC_MEM_LO (txAccSpecs c fMetasR fSgR) k) + off) =
-      byteArrayReadU64 a.data off.toNat :=
-  serializeTx_slot_readU64_at c fMetasR fSgR fIxR fModProg hB hk
-    (txAccSpecs_nd_of_nodup (metas := fMetasR) (by decide +kernel) k hk) hA off hOff
-
-theorem req_readU32 {c : Chain} (hB : AgaveTxBounds c fMetasR fSgR fIxR)
-    (k : Nat) (hk : k < 4) {a : ChainAcct} (hA : c.accts (fMetasR[k]'hk).key = some a)
-    (off : UInt64) (hOff : off.toNat + 4 ≤ a.data.size) :
-    (serializeTxWithCpi c fMetasR fSgR fIxR fModProg defaultCpiHandler).readU32
-      (AccountView.dataPtr (accPtr ACC_MEM_LO (txAccSpecs c fMetasR fSgR) k) + off) =
-      byteArrayReadU32 a.data off.toNat :=
-  serializeTx_slot_readU32_at c fMetasR fSgR fIxR fModProg hB hk
-    (txAccSpecs_nd_of_nodup (metas := fMetasR) (by decide +kernel) k hk) hA off hOff
-
-theorem req_readPk {c : Chain} (hB : AgaveTxBounds c fMetasR fSgR fIxR)
-    (k : Nat) (hk : k < 4) {a : ChainAcct} (hA : c.accts (fMetasR[k]'hk).key = some a)
-    (off : UInt64) (hOff : off.toNat + 32 ≤ a.data.size) :
-    readPubkey (serializeTxWithCpi c fMetasR fSgR fIxR fModProg defaultCpiHandler)
-      (AccountView.dataPtr (accPtr ACC_MEM_LO (txAccSpecs c fMetasR fSgR) k) + off) =
-      byteArrayReadPubkey a.data off.toNat :=
-  serializeTx_slot_readPubkey_at c fMetasR fSgR fIxR fModProg hB hk
-    (txAccSpecs_nd_of_nodup (metas := fMetasR) (by decide +kernel) k hk) hA off hOff
-
-#print axioms fChain0Cancel_cancelHyps
-
-end Percolator.Verify.TypedInsDelayedExitWitnessCancel
-
+end Percolator.Verify.AbstractInsDelayedReqHyps
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedInsDelayedExitWitnessCancel."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractInsDelayedReqHyps."

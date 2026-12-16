@@ -9,7 +9,7 @@ for the linked `sysInvokeSignedC`, one `commitCheck` for `LinkedCpiTx.commit`. -
 set_option autoImplicit false
 namespace Percolator.Verify.AbstractInsResolvedExitDep
 open LeanSVM LeanSVM.Verify LeanSVM.ABI LeanSVM.Verify.WitnessAuto Percolator Percolator.Core AccountView
-open Percolator.InsuranceModule TypedChainComposition TypedInsDelayedExitFixture TypedInsDelayedExitBridge
+open Percolator.InsuranceModule TypedChainComposition AbstractInsDelayedFixture AbstractInsDelayedBridge
 open AbstractInsResolvedExitFixture AbstractInsResolvedExitSteps AbstractInsResolvedExitDepPre
 open AbstractInsResolvedExitDepCore AbstractCpiWitnessKit AbstractLinkedCpiTx
 private theorem s2_val : ValidSerializedInput s2Fast ACC_MEM_LO s2Specs 17 := by

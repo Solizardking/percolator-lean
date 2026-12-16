@@ -312,7 +312,7 @@ import Percolator.Verify.AbstractIncClaimWitness
 import Percolator.Verify.AbstractIncSafetyWitness
 import Percolator.Verify.AbstractIncInitPoolExists
 import Percolator.Verify.AbstractIncSubmitExists
-import Percolator.Verify.TypedInsDelayedExitAuthExec
+import Percolator.Verify.AbstractInsDelayedAuthExec
 import Percolator.Verify.AbstractPoolDelayedExitGenesis
 import Percolator.Verify.TypedBufDelayedExitWitness
 import Percolator.Verify.AbstractInsDelayedExitWitness

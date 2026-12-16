@@ -20,7 +20,7 @@ namespace Percolator.Verify.AbstractInsResolvedExitWitness
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.Core Percolator.InsuranceModule
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedShareLedgerTrace
-open Percolator.Verify.TypedInsDelayedExitFixture Percolator.Verify.TypedInsDelayedExitBridge
+open Percolator.Verify.AbstractInsDelayedFixture Percolator.Verify.AbstractInsDelayedBridge
 open Percolator.Verify.TypedInsResolvedExitMath Percolator.Verify.AbstractInsResolvedExitFixture
 open Percolator.Verify.AbstractInsResolvedExitSteps Percolator.Verify.AbstractInsResolvedExitDep
 open Percolator.Verify.AbstractInsResolvedExitWd Percolator.Verify.TypedAdlSafety

@@ -25,8 +25,8 @@ open Percolator Percolator.Core Percolator.InsuranceModule
   Percolator.Verify.AbstractInsQueueNiOpp Percolator.Verify.AbstractInsQueueNiTrace
   Percolator.Verify.AbstractAuthenticModulePoolWorld
   Percolator.Verify.AbstractAuthenticModuleDepositExec Percolator.Verify.AbstractAuthenticModuleExec
-  Percolator.Verify.TypedInsDelayedExitBridge
-  Percolator.Verify.TypedInsDelayedExitFixture Percolator.Verify.TypedInsDelayedExitStepsA
+  Percolator.Verify.AbstractInsDelayedBridge
+  Percolator.Verify.AbstractInsDelayedFixture Percolator.Verify.AbstractInsDelayedStepsA
   Percolator.Verify.TypedBufDelayedExitFixture Percolator.Verify.TypedBufDelayedExitWdSlots
   Percolator.Verify.TypedBufDelayedExitWdEnd Percolator.Verify.TypedBufDelayedExitWitnessLpB
 

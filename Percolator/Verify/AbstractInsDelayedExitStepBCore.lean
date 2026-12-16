@@ -1,11 +1,11 @@
-import Percolator.Verify.TypedInsDelayedExitFixture
+import Percolator.Verify.AbstractInsDelayedFixture
 import Percolator.Verify.AbstractCpiWitnessKit
 import LeanSVM.Verify.Hygiene
 /-! # Concrete LP B Op 2 Core Callee Execution on Piece-Backed Fast State (Issue #148) -/
 set_option autoImplicit false
 namespace Percolator.Verify.AbstractInsDelayedExitStepBCore
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.WitnessAuto Percolator Percolator.Core Percolator.InsuranceModule
-open TypedInsDelayedExitFixture AbstractCpiWitnessKit
+open AbstractInsDelayedFixture AbstractCpiWitnessKit
 def mkSpec (k own : Pubkey) (sig wrt exec : Bool) (dlen : UInt64) : SerializedAccSpec :=
   { isDup := false, dupIdx := ABI.nonDupMarker, isSigner := if sig then 1 else 0, isWritable := if wrt then 1 else 0,
     isExecutable := if exec then 1 else 0, key := k, owner := own, lamports := 10000000, dataLen := dlen }

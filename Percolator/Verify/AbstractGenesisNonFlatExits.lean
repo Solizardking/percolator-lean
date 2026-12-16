@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedGenesisViewBacking
-import Percolator.Verify.TypedInsDelayedCompose
+import Percolator.Verify.AbstractInsDelayedCompose
 import Percolator.Verify.TypedWithdrawOpenMultiLeg
 
 /-!
@@ -19,7 +19,7 @@ open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritabl
 open LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.WireAuto.CpiBufAuto Percolator Percolator.InsuranceModule
 open Percolator.PercolatorVault Percolator.Core.Kernels.Specs Percolator.Verify.TypedChainComposition
 open Percolator.Verify.TypedCoreCpiDischarge Percolator.Verify.TypedInsWithdrawExists
-open Percolator.Verify.TypedInsRequestCloseExists Percolator.Verify.TypedInsDelayedCompose
+open Percolator.Verify.TypedInsRequestCloseExists Percolator.Verify.AbstractInsDelayedCompose
 open Percolator.Verify.TypedWithdrawOpenMultiLeg Percolator.Verify.TypedGenesisNonFlatBacking
 open Percolator.Verify.TypedGenesisViewBacking Percolator.Verify.AbstractVaultWithdrawExists
 open Percolator.Verify.AbstractVaultWithdrawCpi Percolator.Verify.AbstractVaultWithdrawFinal

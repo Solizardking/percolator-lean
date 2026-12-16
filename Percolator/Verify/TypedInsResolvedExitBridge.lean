@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedInsDelayedExitBridge
+import Percolator.Verify.AbstractInsDelayedBridge
 import Percolator.Verify.AbstractResolveDebtTrace
 import LeanSVM.Verify.Hygiene
 
@@ -24,7 +24,7 @@ open Percolator.Verify.TypedInsRequestCloseExists Percolator.Verify.TypedInsWith
 open Percolator.Verify.TypedGenesisReachable Percolator.Verify.TypedResolveFrontedDebt
 open Percolator.Verify.AbstractResolveDebtBase Percolator.Verify.AbstractResolveDebtSteps
 open Percolator.Verify.AbstractResolveDebtTrace Percolator.Verify.AbstractResolveDebtTraceNoSat
-open Percolator.Verify.TypedInsDelayedExitBridge
+open Percolator.Verify.AbstractInsDelayedBridge
 
 /-- Connect pre-request insurance pool shares and market NAV to post-request `Snapshot`. -/
 theorem preReq_ins_mkt_reads {w : TypedWorld} {t : Tracking w} {cPre : Chain}

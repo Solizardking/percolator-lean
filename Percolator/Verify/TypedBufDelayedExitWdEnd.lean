@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedBufDelayedExitWdCore
-import Percolator.Verify.TypedInsDelayedExitBridge
+import Percolator.Verify.AbstractInsDelayedBridge
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -20,8 +20,8 @@ open LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.DoStep
 open LeanSVM.Verify.WireAuto.CpiBufAuto (inAccMem)
 open Percolator Percolator.Core Percolator.InsuranceModule
   Percolator.Verify.TypedChainComposition Percolator.Verify.TypedInsWithdrawExists
-  Percolator.Verify.TypedCoreCpiDischarge Percolator.Verify.TypedInsDelayedExitBridge
-  Percolator.Verify.TypedInsDelayedExitFixture Percolator.Verify.TypedInsDelayedExitTxGeom
+  Percolator.Verify.TypedCoreCpiDischarge Percolator.Verify.AbstractInsDelayedBridge
+  Percolator.Verify.AbstractInsDelayedFixture Percolator.Verify.AbstractInsDelayedTxGeom
   Percolator.Verify.TypedBufDelayedExitFixture Percolator.Verify.TypedBufDelayedExitWdSlots
   Percolator.Verify.TypedBufDelayedExitWdHyps1 Percolator.Verify.TypedBufDelayedExitWdCore
 
