@@ -1,6 +1,6 @@
 import Percolator.Core.Dispatch
 import Percolator.Verify.TypedSimpleSpecs
-import Percolator.Verify.TypedReduceOnlyForward
+import Percolator.Verify.AbstractReduceOnlySeq
 import Percolator.Verify.TypedChainComposition
 import LeanSVM.Verify.TxForward
 
@@ -28,8 +28,7 @@ namespace Percolator.Verify.TypedCloseAccountExists
 
 open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.SymExec LeanSVM.Verify.SvmPeel
 open LeanSVM.Verify.TxForward Percolator Percolator.Core.SimpleOps Percolator.Core.Kernels
-open Percolator.Verify.TypedSimpleSpecs Percolator.Verify.TypedReduceOnlyForward
-open Percolator.Verify.TypedReduceOnlyForwardStep
+open Percolator.Verify.TypedSimpleSpecs Percolator.Verify.AbstractReduceOnlySeq
 open PeelFrameAuto WireAuto.CpiBufAuto LeanSVM.Verify.FrameAuto
 
 /-- Number of leg slots whose `active` byte is nonzero. -/

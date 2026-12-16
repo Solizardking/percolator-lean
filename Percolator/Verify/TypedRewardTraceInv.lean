@@ -17,7 +17,7 @@ namespace Percolator.Verify.TypedRewardTraceInv
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open LeanSVM.Verify.DispatchFrameTactic LeanSVM.Verify.StructFrameAuto
 open Percolator Percolator.RewardModule
-open Percolator.Verify.TypedReduceOnlyForward
+open Percolator.Verify.AbstractReduceOnlySeq
 open Percolator.Verify.TypedRewardClaimExists
 open Percolator.Verify.TypedRewardClaimTail
 open Percolator.Verify.TypedRewardSettleAndTrace

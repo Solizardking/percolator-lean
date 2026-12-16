@@ -15,7 +15,7 @@ namespace Percolator.Verify.TypedOp23LpGrowFlipShort
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.DoStep
 open LeanSVM.Verify.TxForward LeanSVM.Verify.HandlerAuto LeanSVM.Verify.WireAuto Percolator
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open Percolator.Verify.TypedReduceOnlyOffMark Percolator.Verify.TypedReduceOnlyMultiLegDispatch
+open Percolator.Verify.AbstractReduceOnlyCoreHelpers
 open Percolator.Verify.TypedAdlReduceMath Percolator.Verify.TypedAdlReducePrims
 open Percolator.Verify.TypedAdlTradeStep Percolator.Verify.TypedWindDownAndLiveness
 open Percolator.Verify.AbstractLiqMode1ExistsB (Below)

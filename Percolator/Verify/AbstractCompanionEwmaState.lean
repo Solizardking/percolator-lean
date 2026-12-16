@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractCompanionEwmaCrank
-import Percolator.Verify.TypedReduceOnlyAdmission
+import Percolator.Verify.AbstractReduceOnlySeq
 import LeanSVM.Verify.Hygiene
 namespace Percolator.Verify.AbstractCompanionEwmaState
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.DoStep LeanSVM.Verify.SymExec
@@ -147,7 +147,7 @@ theorem ewmaOracle_crank_preserves_band_from_input {input : Ptr} {s t : SvmState
     exact ⟨rfl, hNext, fun hlo hd hcpi => hRead hCpi hmBound hRet hlo hd hcpi⟩
   · rw [ite_eq_right hs] at hArm
     obtain ⟨rawP, rawC, feedState, ready, after, confOk, hFeed, _, hConf, _, hCand, hRet, _⟩ := hArm
-    have hFeedEq : feedState = boundState := TypedReduceOnlyAdmission.parse_pure hFeed
+    have hFeedEq : feedState = boundState := AbstractReduceOnlySeq.parse_pure hFeed
     rw [hFeedEq] at hFeed hConf
     have hReady : boundState.stackSp.toNat - 8 ≤ ready.stackSp.toNat ∧ ready.stackSp.toNat ≤ STACK_MEM_HI.toNat ∧
         ∀ x : UInt64, STACK_MEM_HI.toNat ≤ x.toNat → ready.mem x = boundState.mem x := by

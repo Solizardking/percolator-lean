@@ -14,7 +14,7 @@ open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verif
 open LeanSVM.Verify.HandlerAuto LeanSVM.Verify.WireAuto
 open Percolator Percolator.Core Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Core.TradeAndLiqOps Percolator.OracleAmmMatcher
-open Percolator.Verify.TypedWindDownAndLiveness Percolator.Verify.TypedReduceOnlyMultiLegDispatch
+open Percolator.Verify.TypedWindDownAndLiveness Percolator.Verify.AbstractReduceOnlyMatcherFront
 open Percolator.Verify.TypedEntrypointDispatch
 open Percolator.Verify.AbstractLiqMode1ExistsB (Below)
 open Percolator.Verify.TypedTradeWire3 (QuadFrame QuadWall)

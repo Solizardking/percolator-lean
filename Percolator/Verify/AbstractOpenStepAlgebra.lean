@@ -23,7 +23,7 @@ open Percolator.Verify.AbstractExactCoreSpecTradeModel Percolator.Verify.Abstrac
 open Percolator.Verify.AbstractExactCoreSpecTradePrims Percolator.Verify.AbstractExactCoreSpecTradeFee
 open Percolator.Verify.AbstractExactCoreSpecTradeOpen Percolator.Verify.AbstractExactCoreSpecTradeModesAlgebra
 open Percolator.Verify.AbstractExactCoreSpecTradeModesNat
-open Percolator.Verify.TypedReduceOnlyOffMark (debitedLeg debitedMkt)
+open Percolator.Verify.AbstractReduceOnlyCoreHelpers (debitedLeg debitedMkt)
 
 /-- The compiled spread clamp as `applyExecSpread_clamp_band` exports it. -/
 def Band (M : Market) (px : UInt64) : Prop :=

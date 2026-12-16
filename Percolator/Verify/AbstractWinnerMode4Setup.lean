@@ -16,7 +16,8 @@ open LeanSVM.Verify.HandlerAuto LeanSVM.Verify.WireAuto LeanSVM.Verify.ChainLive
 open LeanSVM.Verify.TxCommitFrame LeanSVM.Verify.TypedArrayAuto
 open Percolator Percolator.OracleAmmMatcher Percolator.Core Percolator.Core.Kernels
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
-open Percolator.Verify.TypedReduceOnlyMultiLegDispatch Percolator.Verify.TypedMatcherBatchLoop
+open Percolator.Verify.TypedMatcherBatchLoop Percolator.Verify.AbstractReduceOnlyCoreHelpers
+open Percolator.Verify.AbstractReduceOnlyMatcherFront Percolator.Verify.AbstractReduceOnlySeq
 open Percolator.Verify.TypedOp23SettledMath Percolator.Verify.TypedOp23LpGrowModel
 open Percolator.Verify.TypedOp23LpGrowHyps Percolator.Verify.TypedOp23LpGrowPreHyps
 open Percolator.Verify.TypedOp23LpGrowMatcher
@@ -129,8 +130,8 @@ theorem hoPost_meta_eq (kind : LpStartKind) (D : Dex) (M : Market) (HSell HBuy :
     unfold mktMeta TypedOp23SettledMath.realizeM
     repeat (first | rfl | split)
   have hDM (M' : Market) (L' : Leg) (r : UInt64) :
-      mktMeta (TypedReduceOnlyOffMark.debitedMkt M' L' r) = mktMeta M' := by
-    unfold mktMeta TypedReduceOnlyOffMark.debitedMkt
+      mktMeta (AbstractReduceOnlyCoreHelpers.debitedMkt M' L' r) = mktMeta M' := by
+    unfold mktMeta AbstractReduceOnlyCoreHelpers.debitedMkt
     repeat (first | rfl | split)
   have hFM (M' : Market) (f q ep mp oi : UInt64) : mktMeta (hoFeeMkt M' f q ep mp oi) = mktMeta M' := by
     unfold mktMeta hoFeeMkt hoUpdateEwmaM

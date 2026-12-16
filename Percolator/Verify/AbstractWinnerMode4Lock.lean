@@ -12,7 +12,7 @@ namespace Percolator.Verify.AbstractWinnerMode4Lock
 
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.DoStep
 open Percolator Percolator.Core Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open Percolator.Verify.TypedReduceOnlyMultiLegDispatch
+open Percolator.Verify.AbstractReduceOnlyMultiFresh
 open Percolator.Verify.TypedGeneralLiveness (SyncFits)
 open Percolator.Verify.TypedLiqForwardHelpers (LiveMarketFacts SuppliedLiveLeg)
 open Percolator.Verify.AbstractLiqMode1ExistsB (Below)

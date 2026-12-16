@@ -13,7 +13,8 @@ namespace Percolator.Verify.TypedOp23SettledBilat
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.DoStep
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open Percolator.Verify.TypedReduceOnlyOffMark Percolator.Verify.TypedReduceOnlyMultiLegDispatch
+open Percolator.Verify.AbstractReduceOnlyCoreHelpers Percolator.Verify.AbstractReduceOnlyGuard
+open Percolator.Verify.AbstractReduceOnlySpread
 open Percolator.Verify.TypedAdlReduceMath Percolator.Verify.TypedAdlReducePrims
 open Percolator.Verify.TypedAdlBilateralReduce Percolator.Verify.TypedAdlTradeStep
 open Percolator.Verify.TypedWindDownAndLiveness Percolator.Verify.TypedWindDownTrace

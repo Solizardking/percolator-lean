@@ -15,10 +15,10 @@ open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verif
 open LeanSVM.Verify.HandlerAuto LeanSVM.Verify.WireAuto Percolator Percolator.OracleAmmMatcher
 open Percolator.OracleAdapter Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Core.TradeAndLiqOps Percolator.Verify.TypedCompanionSuite
-open Percolator.Verify.TypedReduceOnlyAdmission Percolator.Verify.TypedReduceOnlyForwardPrefix
-open Percolator.Verify.TypedReduceOnlyForwardStep
-open Percolator.Verify.TypedReduceOnlyForward Percolator.Verify.TypedReduceOnlyOffMark
-open Percolator.Verify.TypedReduceOnlyMultiLegDispatch Percolator.Verify.TypedTradeWire3
+open Percolator.Verify.AbstractReduceOnlyEwma Percolator.Verify.AbstractReduceOnlyGuard
+open Percolator.Verify.AbstractReduceOnlyMatcherCpi Percolator.Verify.AbstractReduceOnlyMatcherFront
+open Percolator.Verify.AbstractReduceOnlyQuoteSteps Percolator.Verify.AbstractReduceOnlySeq
+open Percolator.Verify.TypedTradeWire3
 open Percolator.Verify.TypedMatcherBatchLoop
 
 /-- Quote range established by compiled `OracleAmmMatcher` on a reducing close.

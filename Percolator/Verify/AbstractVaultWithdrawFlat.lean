@@ -6,7 +6,6 @@ namespace Percolator.Verify.AbstractVaultWithdrawFlat
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.WireAuto LeanSVM.Verify.TxForward LeanSVM.Verify.MathSpecs
 open Percolator Percolator.PercolatorVault LeanSVM.CPI LeanSVM.Verify.CpiInvokeAuto
 open LeanSVM.Verify.WireAuto.CpiBufAuto (inAccMem inAccMem_sub)
-open Percolator.Verify.TypedReduceOnlyForward Percolator.Verify.TypedReduceOnlyForwardStep
 open Percolator.Verify.TypedVaultWithdrawExists Percolator.Verify.TypedVaultWithdrawCpi
 open Percolator.Verify.TypedVaultWithdrawFinal
 open Percolator.Verify.TypedVaultWithdrawFull

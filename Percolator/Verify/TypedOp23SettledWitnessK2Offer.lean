@@ -11,7 +11,7 @@ namespace Percolator.Verify.TypedOp23SettledWitnessK2Offer
 
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.DoStep
 open Percolator Percolator.Core Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open Percolator.Verify.TypedReduceOnlyMultiLegDispatch Percolator.Verify.TypedMatcherBatchLoop
+open Percolator.Verify.TypedMatcherBatchLoop
 open Percolator.Verify.TypedOp23SettledBatchHyps Percolator.Verify.TypedOp23SettledWitnessOffer
 open Percolator.Verify.TypedOp23SettledWitnessK2Fix Percolator.Verify.TypedOp23SettledWitnessK2Vals
 

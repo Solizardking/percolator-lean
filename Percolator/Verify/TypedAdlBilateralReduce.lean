@@ -12,7 +12,8 @@ namespace Percolator.Verify.TypedAdlBilateralReduce
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.DoStep
 open LeanSVM.Verify.HandlerAuto Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open Percolator.Verify.TypedReduceOnlyOffMark Percolator.Verify.TypedAdlReduceMath
+open Percolator.Verify.AbstractReduceOnlyCoreHelpers hiding settledLeg
+open Percolator.Verify.TypedAdlReduceMath
 open Percolator.Verify.TypedAdlReducePrims Percolator.Verify.TypedWindDownAndLiveness
 open Percolator.Verify.TypedWindDownTrace Percolator.Verify.TypedGeneralLiveness
 open Percolator.Verify.TypedLiqForwardHelpers

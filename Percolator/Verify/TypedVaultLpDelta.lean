@@ -17,7 +17,7 @@ open Percolator Percolator.PercolatorVault Percolator.OracleAmmMatcher
 open Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractOpenOwnerBase
 open Percolator.Verify.AbstractOpenOwnerDelta Percolator.Verify.AbstractOpenOwnerMatcherDefs
-open Percolator.Verify.TypedReduceOnlyMultiLegDispatch
+open Percolator.Verify.AbstractReduceOnlyMatcherFront Percolator.Verify.AbstractReduceOnlySeq
 open Percolator.Verify.TypedShareLedgerTrace Percolator.Verify.TypedVaultLpNavMath
 open Percolator.Verify.TypedVaultLpCoreFrame Percolator.Verify.TypedVaultLpOracleAmmBound
 open Percolator.Verify.TypedVaultLpOracleAmmHandler Percolator.Verify.TypedVaultLpOracleAmmWriteback

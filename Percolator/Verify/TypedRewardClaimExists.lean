@@ -1,7 +1,7 @@
 import LeanSVM.Verify.ConstructiveCpiFwd
 import Percolator.Verify.TypedRewardModuleSpecs
 import Percolator.Verify.TypedRewardExitLiveness
-import Percolator.Verify.TypedReduceOnlyForward
+import Percolator.Verify.AbstractReduceOnlySeq
 
 /-!
 Necessary compiled claim guards, a guard-prefix reduction, and the model-level solvency bridge.
@@ -20,8 +20,7 @@ mint, token program. The real handler writes `claimedQuote` and `pendingClaims`,
 namespace Percolator.Verify.TypedRewardClaimExists
 
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.SvmPeel LeanSVM.Verify.TxForward LeanSVM.Verify.MathSpecs
-open Percolator Percolator.RewardModule Percolator.Verify.TypedReduceOnlyForward
-open Percolator.Verify.TypedReduceOnlyForwardStep
+open Percolator Percolator.RewardModule Percolator.Verify.AbstractReduceOnlySeq
 
 /-- The non-memory state fields the SPL CPI transfer contract reads. -/
 def TailMeta (s t : SvmState) : Prop :=

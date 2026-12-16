@@ -289,7 +289,7 @@ theorem oracle_amm_quote_sound {input : Ptr} {s s' : SvmState} (opcode : OpcodeI
   exact TypedOracleAmmSpecs.oracleAmm_match_bounds_and_return_header run
 
 open PercolatorVault TypedVaultWithdrawFull TypedVaultWithdrawFinal TypedVaultWithdrawExists
-  TypedVaultWithdrawCpi TypedReduceOnlyForward TypedReduceOnlyForwardStep LeanSVM.Verify.MathSpecs in
+  TypedVaultWithdrawCpi AbstractReduceOnlySeq LeanSVM.Verify.MathSpecs in
 theorem vault_request_delayed_exists (input : Ptr) (r : ReqAccs) (mkts : List AccountView)
     (ix : LeanSVM.ByteSlice) (progId : Ptr) (s : SvmState)
     (_hDelay : s.readU64 (AccountView.dataPtr r.vault + PvOff.withdrawDelaySlots) > 0)
@@ -304,7 +304,7 @@ theorem vault_request_delayed_exists (input : Ptr) (r : ReqAccs) (mkts : List Ac
   exact ⟨t, (entry_opcode_iff .percolator_vault opcode (by rfl)).mpr run, post⟩
 
 open PercolatorVault TypedVaultWithdrawFull TypedVaultWithdrawFinal TypedVaultWithdrawExists
-  TypedVaultWithdrawCpi TypedReduceOnlyForward TypedReduceOnlyForwardStep LeanSVM.Verify.MathSpecs in
+  TypedVaultWithdrawCpi AbstractReduceOnlySeq LeanSVM.Verify.MathSpecs in
 theorem vault_withdraw_delayed_exists {nAccounts : UInt64} (input : Ptr) (a : Accs) (mkts : List AccountView)
     (ix : LeanSVM.ByteSlice) (progId : Ptr) (s : SvmState)
     (hDelay : s.readU64 (AccountView.dataPtr a.vault + PvOff.withdrawDelaySlots) > 0)

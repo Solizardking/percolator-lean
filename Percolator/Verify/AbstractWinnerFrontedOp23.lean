@@ -17,7 +17,8 @@ open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verif
 open LeanSVM.Verify.HandlerAuto LeanSVM.Verify.WireAuto LeanSVM.Verify.TxCommitFrame
 open Percolator Percolator.OracleAmmMatcher Percolator.Core Percolator.Core.Kernels
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
-open Percolator.Verify.TypedReduceOnlyMultiLegDispatch Percolator.Verify.TypedMatcherBatchLoop
+open Percolator.Verify.TypedMatcherBatchLoop Percolator.Verify.AbstractReduceOnlyCoreHelpers
+open Percolator.Verify.AbstractReduceOnlyMatcherFront Percolator.Verify.AbstractReduceOnlySeq
 open Percolator.Verify.TypedAdlReduceMath
 open Percolator.Verify.TypedOp23SettledDeltas Percolator.Verify.TypedOp23SettledMath
 open Percolator.Verify.TypedOp23SettledHyps Percolator.Verify.TypedOp23SettledOracleAmmHyps
@@ -260,7 +261,7 @@ theorem postTrade_meta_eq (D : Dex) (M : Market) (HL HS : PortfolioHeader) (LL L
     ⟨(hRD _ _ _).trans (hMD _ _ _ _), (hRM _ _).trans (hMM _ _ _), hRH _ _ _⟩
   have hRedM (M' : Market) (rL rS : UInt64) :
       mktMeta (reducedMktAdl M' LL LS fq rL rS) = mktMeta M' := by
-    unfold mktMeta reducedMktAdl TypedReduceOnlyOffMark.debitedMkt baseRedMktAdl
+    unfold mktMeta reducedMktAdl AbstractReduceOnlyCoreHelpers.debitedMkt baseRedMktAdl
     repeat (first | rfl | split)
   have hRedHL (H' : PortfolioHeader) (L' : Leg) (M' : Market) (r : UInt64) :
       hdrMeta (applySpreadToLongHdr (reducedHdrAdl H' L' M' r) fq px M.markPrice) = hdrMeta H' := by

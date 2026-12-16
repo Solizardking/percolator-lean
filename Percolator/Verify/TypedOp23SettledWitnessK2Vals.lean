@@ -13,7 +13,8 @@ namespace Percolator.Verify.TypedOp23SettledWitnessK2Vals
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.DoStep
 open Percolator Percolator.Core Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Core.TradeAndLiqOps Percolator.OracleAmmMatcher
-open Percolator.Verify.TypedReduceOnlyMultiLegDispatch Percolator.Verify.TypedMatcherBatchLoop
+open Percolator.Verify.TypedMatcherBatchLoop Percolator.Verify.AbstractReduceOnlyMatcherCpi
+open Percolator.Verify.AbstractReduceOnlyMatcherFront
 open Percolator.Verify.TypedOp23SettledWitnessK2Fix
 
 def k2CtxBufV : Ptr := 12884901312

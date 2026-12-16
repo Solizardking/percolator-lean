@@ -18,8 +18,8 @@ open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verif
 open LeanSVM.Verify.HandlerAuto LeanSVM.Verify.WireAuto LeanSVM.CPI
 open Percolator Percolator.OracleAmmMatcher Percolator.OracleAdapter Percolator.Core.Kernels
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
-open Percolator.Verify.TypedReduceOnlyForward Percolator.Verify.TypedReduceOnlyOffMark
-open Percolator.Verify.TypedReduceOnlyMultiLegDispatch
+open Percolator.Verify.AbstractReduceOnlyMatcherCpi Percolator.Verify.AbstractReduceOnlyMatcherFront
+open Percolator.Verify.AbstractReduceOnlyMultiFresh Percolator.Verify.AbstractReduceOnlySeq
 open Percolator.Verify.TypedEntrypointDispatch Percolator.Verify.TypedTradeWire3
 open Percolator.Verify.TypedWindDownAndLiveness Percolator.Verify.TypedAdlReduceMath
 open Percolator.Verify.TypedMatcherBatchLoop Percolator.Verify.TypedOp23BatchTypes

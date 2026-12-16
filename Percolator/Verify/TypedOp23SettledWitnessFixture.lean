@@ -15,7 +15,7 @@ namespace Percolator.Verify.TypedOp23SettledWitnessFixture
 
 open LeanSVM LeanSVM.Input LeanSVM.Verify Percolator Percolator.Core Percolator.Core.Kernels
 open Percolator.Core.TradeAndLiqOps Percolator.OracleAmmMatcher
-open Percolator.Verify.TypedReduceOnlyMultiLegDispatch
+open Percolator.Verify.AbstractReduceOnlyMatcherFront Percolator.Verify.AbstractReduceOnlySeq
 
 def wProgId : Pubkey := ⟨0x504552435f434f52, 0x4500000000000001, 0, 1⟩
 def wDexKey : Pubkey := ⟨0x504552435f444558, 0x0000000000000002, 0, 2⟩

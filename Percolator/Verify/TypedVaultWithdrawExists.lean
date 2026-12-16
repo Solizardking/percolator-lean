@@ -1,6 +1,5 @@
 import Percolator.Verify.TypedVaultAmmExit
-import Percolator.Verify.TypedReduceOnlyForward
-import Percolator.Verify.TypedReduceOnlyForwardStep
+import Percolator.Verify.AbstractReduceOnlySeq
 import LeanSVM.Verify.ConstructiveCpiFwd
 import LeanSVM.Verify.CpiInvokeAuto
 import LeanSVM.Verify.Token2022Specs
@@ -9,7 +8,7 @@ import LeanSVM.Verify.Token2022Specs
 namespace Percolator.Verify.TypedVaultWithdrawExists
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.WireAuto LeanSVM.Verify.TxForward LeanSVM.Verify.MathSpecs
 open Percolator Percolator.PercolatorVault LeanSVM.CPI
-open Percolator.Verify.TypedReduceOnlyForward Percolator.Verify.TypedReduceOnlyForwardStep
+open Percolator.Verify.AbstractReduceOnlySeq
 
 structure Accs where
   vault : AccountView

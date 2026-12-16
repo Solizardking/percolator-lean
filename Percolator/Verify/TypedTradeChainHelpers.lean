@@ -1,6 +1,6 @@
 import Percolator.Verify.TypedLiveWinnerRealize
 import Percolator.Verify.AbstractLiqMode1HelpersB
-import Percolator.Verify.TypedReduceOnlyMultiLegDispatch
+import Percolator.Verify.AbstractReduceOnlyMatcherCpi
 import Percolator.Verify.TypedOutageExit
 import LeanSVM.Verify.Hygiene
 
@@ -20,7 +20,7 @@ open Percolator.Verify.TypedGeneralLiveness
 open Percolator.Verify.TypedWindDownAndLiveness Percolator.Verify.TypedWindDownTrace
 open Percolator.Verify.TypedLiqForwardHelpers Percolator.Verify.AbstractLiqMode1HelpersA
   Percolator.Verify.AbstractLiqMode1HelpersB
-open Percolator.Verify.TypedReduceOnlyMultiLegDispatch Percolator.Verify.TypedOutageExit
+open Percolator.Verify.TypedOutageExit Percolator.Verify.AbstractReduceOnlyMultiFresh
 
 /-- Canonical 18-byte Op 11 (`Trade`) instruction: `[11, mode, qty:u64, execPrice:u64]`. -/
 def tradeIx (mode : UInt8) (qty execPrice : UInt64) : ByteArray :=

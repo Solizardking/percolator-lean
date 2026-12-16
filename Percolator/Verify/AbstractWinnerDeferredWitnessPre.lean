@@ -16,7 +16,8 @@ namespace Percolator.Verify.AbstractWinnerDeferredWitnessPre
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.DoStep
 open LeanSVM.Verify.TxCommitFrame LeanSVM.Verify.WitnessAuto Percolator Percolator.OracleAmmMatcher
 open Percolator.Core Percolator.Core.Kernels Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
-open Percolator.Verify.TypedReduceOnlyMultiLegDispatch Percolator.Verify.TypedTradeCloseStep
+open Percolator.Verify.TypedTradeCloseStep Percolator.Verify.AbstractReduceOnlyMatcherCpi
+open Percolator.Verify.AbstractReduceOnlyMatcherFront Percolator.Verify.AbstractReduceOnlySeq
 open Percolator.Verify.TypedMatcherBatchLoop (offerLimitOk offerLongPfl offerShortPfl)
 open Percolator.Verify.TypedOp23SettledHyps Percolator.Verify.TypedOp23SettledOracleAmmHyps
 open Percolator.Verify.TypedOp23SettledWitnessOffer Percolator.Verify.AbstractWinnerFrontedWitnessBase

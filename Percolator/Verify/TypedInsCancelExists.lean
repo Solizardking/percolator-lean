@@ -16,7 +16,7 @@ open LeanSVM.Input LeanSVM.Math LeanSVM.Verify LeanSVM.Verify.TxForward
   LeanSVM.Verify.MathSpecs LeanSVM.Verify.DoStep
 open Percolator Percolator.InsuranceModule
 open Percolator.Verify.TypedInsWithdrawExists
-open Percolator.Verify.TypedReduceOnlyForwardStep (seq)
+open Percolator.Verify.AbstractReduceOnlySeq (seq)
 open LeanSVM.Verify.WireAuto.CpiBufAuto (inAccMem)
 
 /-- Hypotheses for `handleCancelWithdraw_exists`: parsed two-account input,

@@ -15,8 +15,9 @@ open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verif
 open LeanSVM.Verify.TxCommitFrame LeanSVM.Verify.WitnessAuto LeanSVM.Verify.HandlerAuto
 open Percolator Percolator.OracleAmmMatcher Percolator.Core Percolator.Core.Kernels
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
-open Percolator.Verify.TypedReduceOnlyOffMark Percolator.Verify.TypedAdlReduceMath
-open Percolator.Verify.TypedReduceOnlyMultiLegDispatch Percolator.Verify.TypedMatcherBatchLoop
+open Percolator.Verify.TypedAdlReduceMath Percolator.Verify.AbstractReduceOnlyCoreHelpers
+open Percolator.Verify.AbstractReduceOnlyMatcherFront
+open Percolator.Verify.TypedMatcherBatchLoop
 open Percolator.Verify.TypedTradeWire3 (QuadFrame)
 open Percolator.Verify.TypedTradeCloseStep (findLegLoop_slot0)
 open Percolator.Verify.TypedOp23SettledMath Percolator.Verify.TypedOp23SettledHyps
@@ -82,7 +83,7 @@ theorem mkOp23Pre {c0 : Chain} {d0 m0 fW0 fLp0 : ChainAcct} {ix : ByteArray}
           (M.oiShort - fq) (M.rawBasisShort - sideRedVal M.oiShort M.rawBasisShort LS.rawBasis fq)).toNat) ∧
       (LL.rawBasis = sideRedVal M.oiLong M.rawBasisLong LL.rawBasis fq → 1 ≤ M.activeLegs.toNat) ∧
       (LS.rawBasis = sideRedVal M.oiShort M.rawBasisShort LS.rawBasis fq →
-        1 ≤ (TypedReduceOnlyOffMark.debitedMkt M LL
+        1 ≤ (AbstractReduceOnlyCoreHelpers.debitedMkt M LL
           (sideRedVal M.oiLong M.rawBasisLong LL.rawBasis fq)).activeLegs.toNat))
     (hEmptyL : px ≠ 0 → px < M.markPrice → ∀ j : UInt64, j.toNat < 8 → j ≠ 0 →
       (Leg.read sFast0 (legPtrAt longPtr j)).active = 0)

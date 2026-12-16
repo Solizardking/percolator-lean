@@ -15,7 +15,8 @@ namespace Percolator.Verify.TypedOp23SettledWitnessK2Fix
 
 open LeanSVM LeanSVM.Input LeanSVM.Verify Percolator Percolator.Core Percolator.Core.Kernels
 open Percolator.Core.TradeAndLiqOps Percolator.OracleAmmMatcher
-open Percolator.Verify.TypedReduceOnlyMultiLegDispatch Percolator.Verify.TypedMatcherBatchLoop
+open Percolator.Verify.TypedMatcherBatchLoop Percolator.Verify.AbstractReduceOnlyMatcherFront
+open Percolator.Verify.AbstractReduceOnlySeq
 
 def k2ProgId : Pubkey := ⟨0x504552435f434f52, 0x4500000000000001, 0, 1⟩
 def k2DexKey : Pubkey := ⟨0x504552435f444558, 0x0000000000000002, 0, 2⟩

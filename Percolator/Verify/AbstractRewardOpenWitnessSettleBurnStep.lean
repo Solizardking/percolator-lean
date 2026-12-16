@@ -9,7 +9,7 @@ burn (`1000 → 490`), and memory preservation outside the written spans.
 namespace Percolator.Verify.AbstractRewardOpenWitnessSettleBurnStep
 
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.CpiInvokeAuto
-open Percolator Percolator.RewardModule Percolator.Verify.TypedReduceOnlyForward
+open Percolator Percolator.RewardModule Percolator.Verify.AbstractReduceOnlySeq
 open Percolator.Verify.AbstractRewardAccountDb Percolator.Verify.AbstractRewardAccountReadback
 open Percolator.Verify.AbstractRewardAccountTrace Percolator.Verify.AbstractRewardAccountComplete
 open Percolator.Verify.AbstractRewardAccountOpStart Percolator.Verify.AbstractRewardAccountOpBid

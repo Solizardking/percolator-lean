@@ -22,7 +22,7 @@ open Percolator.Verify.AbstractExactCoreSpecTradePrims Percolator.Verify.Abstrac
 open Percolator.Verify.AbstractExactCoreSpecTradeOpen Percolator.Verify.AbstractExactCoreSpecTradeClose
 open Percolator.Verify.AbstractExactCoreSpecTradeHandoff
 open Percolator.Verify.AbstractExactCoreSpecTradeModesAlgebra Percolator.Verify.AbstractExactCoreSpecTradeModesNat
-open Percolator.Verify.TypedReduceOnlyOffMark (debitedLeg debitedMkt)
+open Percolator.Verify.AbstractReduceOnlyCoreHelpers (debitedLeg debitedMkt)
 open Percolator.Verify.TypedAdlReduceMath (baseRedMktAdl)
 open Percolator.Verify.AbstractOpenStepAlgebra
 

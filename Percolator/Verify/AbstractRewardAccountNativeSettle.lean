@@ -10,7 +10,7 @@ open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open LeanSVM.CPI LeanSVM.Verify.SvmPeel LeanSVM.Verify.ConstructiveAuto LeanSVM.Verify.TxForward
 open Percolator Percolator.RewardModule
 open Percolator.Verify.TypedRewardClaimTail Percolator.Verify.TypedRewardSettleAndTrace
-open Percolator.Verify.TypedRewardClaimExists Percolator.Verify.TypedReduceOnlyForward
+open Percolator.Verify.TypedRewardClaimExists Percolator.Verify.AbstractReduceOnlySeq
 open Percolator.Verify.AbstractRewardAccountCpiInputs Percolator.Verify.AbstractRewardAccountNativePost
 open Percolator.Verify.AbstractRewardAccountBurnSettle Percolator.Verify.AbstractRewardAccountNativeStage
 

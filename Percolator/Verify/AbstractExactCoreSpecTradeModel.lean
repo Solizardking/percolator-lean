@@ -11,9 +11,10 @@ towers can reason about `Trade` in pure algebra.
 set_option autoImplicit false
 
 namespace Percolator.Verify.AbstractExactCoreSpecTradeModel
+open Percolator.Verify.AbstractReduceOnlyCoreHelpers
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open Percolator.Verify.TypedReduceOnlyOffMark Percolator.Verify.TypedAdlReduceMath
+open Percolator.Verify.TypedAdlReduceMath
 open Percolator.Verify.AbstractExactCoreSpecTradeLeg Percolator.Verify.AbstractExactCoreSpecTradeState
 
 /-- `debitLegRaw` on the long portfolio's leg. -/

@@ -15,8 +15,9 @@ namespace Percolator.Verify.TypedOp23LpGrowMatcher
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.DoStep
 open LeanSVM.Verify.HandlerAuto LeanSVM.Verify.WireAuto Percolator Percolator.OracleAmmMatcher
 open Percolator.OracleAdapter Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open Percolator.Verify.TypedReduceOnlyForwardStep Percolator.Verify.TypedReduceOnlyForward
-open Percolator.Verify.TypedReduceOnlyOffMark Percolator.Verify.TypedReduceOnlyMultiLegDispatch
+open Percolator.Verify.AbstractReduceOnlyEwma Percolator.Verify.AbstractReduceOnlyGuard
+open Percolator.Verify.AbstractReduceOnlyMatcherCpi Percolator.Verify.AbstractReduceOnlyMatcherFront
+open Percolator.Verify.AbstractReduceOnlyQuoteSteps Percolator.Verify.AbstractReduceOnlySeq
 open Percolator.Verify.TypedTradeWire3 Percolator.Verify.TypedMatcherBatchLoop
 open Percolator.Verify.TypedOp23OracleAmmQuote Percolator.Verify.TypedOp23LpGrowAmmBody
 open Percolator.Verify.TypedOp23LpGrowAmmQuote Percolator.Verify.TypedOp23LpGrowAmmEntry

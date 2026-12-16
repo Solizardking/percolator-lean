@@ -22,7 +22,8 @@ open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verif
 open LeanSVM.Verify.HandlerAuto LeanSVM.Verify.WireAuto LeanSVM.CPI
 open Percolator Percolator.OracleAmmMatcher Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Core.TradeAndLiqOps
-open Percolator.Verify.TypedReduceOnlyMultiLegDispatch Percolator.Verify.TypedEntrypointDispatch
+open Percolator.Verify.TypedEntrypointDispatch Percolator.Verify.AbstractReduceOnlyCoreHelpers
+open Percolator.Verify.AbstractReduceOnlyMatcherFront Percolator.Verify.AbstractReduceOnlySeq
 open Percolator.Verify.TypedAdlReduceMath Percolator.Verify.TypedMatcherBatchLoop
 open Percolator.Verify.TypedOp23SettledMath Percolator.Verify.TypedOp23SettledHyps
 open Percolator.Verify.TypedOp23SettledOracleAmmHyps
@@ -50,8 +51,8 @@ private theorem settleFullM_marketId (M : Market) (H : PortfolioHeader) (L : Leg
     · exact settleMidM_marketId M H L
 
 private theorem debitedMkt_marketId (M : Market) (L : Leg) (rawSub : UInt64) :
-    (TypedReduceOnlyOffMark.debitedMkt M L rawSub).marketId = M.marketId := by
-  unfold TypedReduceOnlyOffMark.debitedMkt
+    (AbstractReduceOnlyCoreHelpers.debitedMkt M L rawSub).marketId = M.marketId := by
+  unfold AbstractReduceOnlyCoreHelpers.debitedMkt
   split
   · rfl
   · rfl

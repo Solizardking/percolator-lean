@@ -11,7 +11,7 @@ namespace Percolator.Verify.TypedOp23SettledWitnessVals
 
 open LeanSVM LeanSVM.Input LeanSVM.Verify
 open Percolator Percolator.Core Percolator.Core.Kernels Percolator.Core.TradeAndLiqOps
-open Percolator.Verify.TypedReduceOnlyMultiLegDispatch
+open Percolator.Verify.AbstractReduceOnlyMatcherCpi
 open Percolator.Verify.TypedMatcherBatchLoop Percolator.Verify.TypedOp23SettledWitnessFixture
 
 def wDDataV : Ptr := 17179869280

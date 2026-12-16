@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedReduceOnlyMultiLegDispatch
+import Percolator.Verify.AbstractReduceOnlyMatcherCpi
 import Percolator.Verify.TypedTradeWire3
 import Percolator.Verify.TypedVaultLpDeferredCpi
 
@@ -14,7 +14,7 @@ namespace Percolator.Verify.TypedVaultLpOracleAmmWire
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec LeanSVM.Verify.MathSpecs
 open Percolator Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedChainComposition
-open Percolator.Verify.TypedReduceOnlyMultiLegDispatch Percolator.Verify.TypedTradeWire3
+open Percolator.Verify.TypedTradeWire3 Percolator.Verify.AbstractReduceOnlyMatcherFront
 open Percolator.Verify.TypedVaultLpDeferredCpi
 
 /-- `Core.Kernels.getClockSlot` preserves `cpiHandler` and all memory at or above `STACK_MEM_HI`. -/

@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedReduceOnlyOffMark
+import Percolator.Verify.AbstractReduceOnlySpread
 
 /-!
 Pure post-ADL (`oi ≤ rawBasis`) reduction definitions and arithmetic identities.
@@ -11,7 +11,7 @@ set_option autoImplicit false
 namespace Percolator.Verify.TypedAdlReduceMath
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.Core.Kernels.Specs
-open Percolator.Verify.TypedReduceOnlyOffMark
+open Percolator.Verify.AbstractReduceOnlyCoreHelpers
 
 /-- Exact close-cap value matching `legCloseCapU64` and `sideCapAndRedU64` on `0 < oi ≤ raw`. -/
 def sideCapVal (oi raw rLeg : UInt64) : UInt64 :=

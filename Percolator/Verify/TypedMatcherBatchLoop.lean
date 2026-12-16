@@ -13,8 +13,9 @@ namespace Percolator.Verify.TypedMatcherBatchLoop
 
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.DoStep
 open LeanSVM.Verify.HandlerAuto LeanSVM.Verify.WireAuto Percolator Percolator.Core.Kernels
-open Percolator.Core.TradeAndLiqOps Percolator.Verify.TypedReduceOnlyOffMark
-open Percolator.Verify.TypedReduceOnlyMultiLegDispatch Percolator.Verify.TypedWindDownAndLiveness
+open Percolator.Core.TradeAndLiqOps Percolator.Verify.AbstractReduceOnlyCoreHelpers
+open Percolator.Verify.AbstractReduceOnlyMatcherCpi Percolator.Verify.AbstractReduceOnlyMultiFresh
+open Percolator.Verify.TypedWindDownAndLiveness
 
 /-- True iff the taker is economically buying (closing Short in mode 1/4, or opening Long). -/
 def offerTakerBuys (mode takerIsLong : UInt8) : Bool :=

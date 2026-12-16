@@ -21,9 +21,9 @@ open LeanSVM.Verify.HandlerAuto LeanSVM.Verify.WireAuto LeanSVM.Verify.TxCommitF
 open LeanSVM.Verify.ChainLiveness LeanSVM.Verify.TypedArrayAuto
 open Percolator Percolator.OracleAmmMatcher Percolator.Core Percolator.Core.Kernels
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
-open Percolator.Verify.TypedWindDownAndLiveness Percolator.Verify.TypedReduceOnlyForward
-open Percolator.Verify.TypedReduceOnlyMultiLegDispatch Percolator.Verify.TypedEntrypointDispatch
-open Percolator.Verify.TypedReduceOnlyOffMark (validateMatcherHeader_of_oracleAmm)
+open Percolator.Verify.TypedWindDownAndLiveness Percolator.Verify.AbstractReduceOnlyMatcherFront
+open Percolator.Verify.AbstractReduceOnlyMultiFresh Percolator.Verify.AbstractReduceOnlySeq
+open Percolator.Verify.TypedEntrypointDispatch
 open Percolator.Verify.TypedTradeWire3 (QuadFrame QuadWall)
 open Percolator.Verify.TypedMatcherBatchLoop Percolator.Verify.TypedOp23BatchDispatch
 open Percolator.Verify.TypedOp23OracleAmmQuote

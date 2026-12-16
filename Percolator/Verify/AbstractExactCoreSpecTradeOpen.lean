@@ -12,6 +12,7 @@ import Percolator.Verify.AbstractExactCoreSpecTradeStack
 set_option autoImplicit false
 
 namespace Percolator.Verify.AbstractExactCoreSpecTradeOpen
+open Percolator.Verify.AbstractReduceOnlyCoreHelpers
 
 open LeanSVM LeanSVM.Math LeanSVM.Verify
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs

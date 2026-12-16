@@ -12,7 +12,8 @@ namespace Percolator.Verify.TypedOp23LpGrowWitnessCSteps
 
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator Percolator.Core Percolator.Core.Kernels Percolator.Core.TradeAndLiqOps
-open Percolator.OracleAmmMatcher Percolator.Verify.TypedReduceOnlyMultiLegDispatch
+open Percolator.OracleAmmMatcher Percolator.Verify.AbstractReduceOnlyMatcherCpi
+open Percolator.Verify.AbstractReduceOnlyMatcherFront Percolator.Verify.AbstractReduceOnlySeq
 open Percolator.Verify.TypedMatcherBatchLoop Percolator.Verify.TypedOp23SettledMath
 open Percolator.Verify.TypedOp23SettledOracleAmmHyps Percolator.Verify.TypedOp23LpGrowModel
 open Percolator.Verify.TypedOp23LpGrowMatcher Percolator.Verify.TypedOp23LpGrowTwoTxLink

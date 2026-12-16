@@ -8,10 +8,11 @@ Sibling-market preservation lemmas (`batch_otherMkts_preserved`, `batch_doneMkt_
 set_option autoImplicit false
 
 namespace Percolator.Verify.TypedOp23SettledBatchMktPres
+open Percolator.Verify.AbstractReduceOnlyMatcherFront
 
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.DoStep
 open Percolator Percolator.Core.Kernels Percolator.Core.TradeAndLiqOps
-open Percolator.Verify.TypedReduceOnlyMultiLegDispatch Percolator.Verify.TypedMatcherBatchLoop
+open Percolator.Verify.TypedMatcherBatchLoop
 open Percolator.Verify.AbstractLiqMode1ExistsB (Below)
 open Percolator.Verify.TypedTradeWire3 (QuadWall)
 open Percolator.Verify.TypedOp23SettledBatchModel Percolator.Verify.TypedOp23SettledBatchMktFrame

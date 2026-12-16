@@ -22,7 +22,8 @@ namespace Percolator.Verify.TypedOp23SettledBatch
 open LeanSVM LeanSVM.Input LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.DoStep
 open Percolator Percolator.Core Percolator.Core.Kernels Percolator.Core.TradeAndLiqOps
 open Percolator.OracleAmmMatcher
-open Percolator.Verify.TypedReduceOnlyOffMark Percolator.Verify.TypedReduceOnlyMultiLegDispatch
+open Percolator.Verify.AbstractReduceOnlyMatcherCpi Percolator.Verify.AbstractReduceOnlyMatcherFront
+open Percolator.Verify.AbstractReduceOnlyMultiFresh Percolator.Verify.AbstractReduceOnlySeq
 open Percolator.Verify.TypedWindDownAndLiveness
 open Percolator.Verify.TypedMatcherBatchLoop Percolator.Verify.TypedEntrypointDispatch
 open Percolator.Verify.TypedOp23BatchTypes Percolator.Verify.TypedOp23BatchDispatch

@@ -11,8 +11,8 @@ namespace Percolator.Verify.TypedOp23LpGrowAmmStep
 
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.TxForward LeanSVM.Verify.MathSpecs
 open Percolator Percolator.OracleAmmMatcher Percolator.OracleAdapter
-open Percolator.Verify.TypedReduceOnlyForwardPrefix Percolator.Verify.TypedReduceOnlyForwardStep
-open Percolator.Verify.TypedReduceOnlyForward Percolator.Verify.TypedOp23LpGrowAmmBody
+open Percolator.Verify.AbstractReduceOnlySeq
+open Percolator.Verify.TypedOp23LpGrowAmmBody
 open Percolator.Verify.TypedOp23LpGrowAmmPads
 
 private theorem util_cont_ok (d : Ptr) (postInv markP feedP lpEquity nAllowed : UInt64)

@@ -13,10 +13,11 @@ the successful run, and pins every mutated record field (no forward-existence si
 set_option autoImplicit false
 
 namespace Percolator.Verify.AbstractExactCoreSpecTradeLeg
+open Percolator.Verify.AbstractReduceOnlyCoreHelpers
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open Percolator.Verify.TypedReduceOnlyOffMark Percolator.Verify.TypedWindDownLosingLeg
+open Percolator.Verify.TypedWindDownLosingLeg
 open Percolator.Verify.AbstractLiqMode1HelpersA (creditedLeg)
 open Percolator.Verify.TypedKernelInvPfl (subU64At_sp StackStep.of_eq)
 

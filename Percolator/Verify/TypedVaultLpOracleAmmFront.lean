@@ -8,7 +8,7 @@ namespace Percolator.Verify.TypedVaultLpOracleAmmFront
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec LeanSVM.Verify.MathSpecs
 open Percolator Percolator.Core.Kernels Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedChainComposition
-open Percolator.Verify.TypedReduceOnlyMultiLegDispatch Percolator.Verify.TypedTradeWire3
+open Percolator.Verify.TypedTradeWire3 Percolator.Verify.AbstractReduceOnlyMatcherFront
 open Percolator.Verify.TypedVaultLpDeferredCpi Percolator.Verify.TypedVaultLpOracleAmmWire
 
 private theorem memEq32_of_readPubkey_eq {s : SvmState} {p q : Ptr}

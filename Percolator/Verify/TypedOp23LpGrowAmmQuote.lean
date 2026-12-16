@@ -14,9 +14,9 @@ open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verif
 open LeanSVM.Verify.ExecAuto LeanSVM.Verify.DoStep LeanSVM.Verify.HandlerAuto LeanSVM.Verify.WireAuto
 open Percolator Percolator.OracleAmmMatcher Percolator.OracleAdapter Percolator.Core.Kernels
 open Percolator.Core.Kernels.Specs Percolator.Verify.TypedCompanionSuite
-open Percolator.Verify.TypedReduceOnlyAdmission Percolator.Verify.TypedReduceOnlyForwardPrefix
-open Percolator.Verify.TypedReduceOnlyForwardStep Percolator.Verify.TypedReduceOnlyForward
-open Percolator.Verify.TypedReduceOnlyOffMark Percolator.Verify.TypedOp23OracleAmmQuote
+open Percolator.Verify.AbstractReduceOnlyEwma Percolator.Verify.AbstractReduceOnlyQuoteSteps
+open Percolator.Verify.AbstractReduceOnlySeq Percolator.Verify.AbstractReduceOnlyWriteback
+open Percolator.Verify.TypedOp23OracleAmmQuote
 open Percolator.Verify.TypedOp23LpGrowAmmBody Percolator.Verify.TypedOp23LpGrowAmmPads
 open Percolator.Verify.TypedOp23LpGrowAmmStep
 

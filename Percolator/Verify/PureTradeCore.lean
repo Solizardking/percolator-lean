@@ -1,6 +1,6 @@
 /-
   Percolator.Verify.PureTradeCore — minimal pure-Lean record & margin-stage model used by
-  `TypedReduceOnlyAdmission` and `TypedReduceOnlyForward` (close margin gate `imAfterClose`,
+  `AbstractReduceOnlySeq` and `AbstractReduceOnlyGuard` (close margin gate `imAfterClose`,
   fixed-market margin monotonicity `newMmOf`/`newImOf`, and exact no-ADL reduction `sideCapAndRed`).
 -/
 namespace Percolator.Verify.PureTradeCore

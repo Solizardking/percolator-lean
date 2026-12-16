@@ -11,8 +11,8 @@ namespace Percolator.Verify.TypedOp23LpGrowAmmPads
 
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.TxForward LeanSVM.Verify.MathSpecs
 open Percolator Percolator.OracleAmmMatcher Percolator.OracleAdapter
-open Percolator.Verify.TypedReduceOnlyForwardPrefix Percolator.Verify.TypedReduceOnlyForwardStep
-open Percolator.Verify.TypedReduceOnlyForward Percolator.Verify.TypedOp23LpGrowAmmBody
+open Percolator.Verify.AbstractReduceOnlySeq
+open Percolator.Verify.TypedOp23LpGrowAmmBody
 
 theorem u64_ofNat_eq {q : UInt64} {n : Nat} (h : q.toNat = n) : q = UInt64.ofNat n := by
   rw [← h]

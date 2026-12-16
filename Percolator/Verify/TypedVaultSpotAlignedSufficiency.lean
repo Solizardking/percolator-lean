@@ -322,7 +322,7 @@ theorem pvSkipAccounts_exists {cur stop : AccountView} {ms : List AccountView} {
 private theorem clock_local (s : SvmState) (room : StackRoom s 41) (align : s.stackSp.toNat % 8 = 0) :
     ∃ t, OracleAdapter.getClockSlotAndTs s = .ok (s.slot, s.unixTimestamp) t ∧ LocalStackRun 40 s t := by
   obtain ⟨t, run, step, frame⟩ :=
-    Percolator.Verify.TypedReduceOnlyForwardPrefix.getClockSlotAndTs_exists s room align
+    Percolator.Verify.AbstractReduceOnlySeq.getClockSlotAndTs_exists s room align
   have above : t.stackSp = s.stackSp - 40 ∧
       ∀ x : Ptr, s.stackSp.toNat ≤ x.toNat → t.mem x = s.mem x := by
     unfold OracleAdapter.getClockSlotAndTs at run

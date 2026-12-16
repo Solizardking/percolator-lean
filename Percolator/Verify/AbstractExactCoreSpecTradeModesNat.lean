@@ -11,9 +11,10 @@ contributions of a credited leg. No `SvmState` appears here.
 set_option autoImplicit false
 
 namespace Percolator.Verify.AbstractExactCoreSpecTradeModesNat
+open Percolator.Verify.AbstractReduceOnlyCoreHelpers
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open Percolator.Verify.TypedReduceOnlyOffMark Percolator.Verify.TypedAdlReduceMath
+open Percolator.Verify.TypedAdlReduceMath
 open Percolator.Verify.AbstractExactCoreSpecTradeLeg Percolator.Verify.AbstractExactCoreSpecTradeState
 open Percolator.Verify.AbstractExactCoreSpecTradeModel Percolator.Verify.AbstractExactCoreSpecTradeAlgebra
 open Percolator.Verify.AbstractExactCoreSpecTradeBilatAlgebra

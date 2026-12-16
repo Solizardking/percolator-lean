@@ -1067,7 +1067,7 @@ theorem compiled_bid_discharge {s t : SvmState} {l : Layout}
 
 
 open Percolator.Verify.TypedRewardSettleAndTrace Percolator.Verify.TypedRewardClaimExists
-open Percolator.Verify.TypedRewardClaimTail Percolator.Verify.TypedReduceOnlyForward
+open Percolator.Verify.TypedRewardClaimTail
 
 /-- All five compiled reward opcodes, transaction rollback, slot ticks, and unsolicited SPL donations.
 Successful opcode constructors require runtime and address prerequisites, without accounting effects. -/

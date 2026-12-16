@@ -10,7 +10,7 @@ set_option autoImplicit false
 namespace Percolator.Verify.TypedOp23LpGrowInv
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open Percolator.Verify.TypedReduceOnlyOffMark Percolator.Verify.TypedWindDownLosingLeg
+open Percolator.Verify.TypedWindDownLosingLeg Percolator.Verify.AbstractReduceOnlyCoreHelpers
 open Percolator.Verify.TypedOp23SettledMath Percolator.Verify.TypedOp23LpGrowModel
 
 private theorem realizeM_inv (M : Market) (pp : UInt64) :

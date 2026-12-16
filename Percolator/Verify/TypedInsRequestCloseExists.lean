@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedInsWithdrawExists
-import Percolator.Verify.TypedReduceOnlyForwardStep
+import Percolator.Verify.AbstractReduceOnlySeq
 import LeanSVM.Verify.TxForward
 import LeanSVM.Verify.DispatchFrameTactic
 
@@ -12,7 +12,7 @@ open LeanSVM.Input LeanSVM.Math LeanSVM.Verify LeanSVM.Verify.TxForward
 open LeanSVM.Verify.DispatchFrameTactic
 open Percolator Percolator.InsuranceModule
 open Percolator.Verify.TypedInsWithdrawExists
-open Percolator.Verify.TypedReduceOnlyForwardStep (seq seq_pure)
+open Percolator.Verify.AbstractReduceOnlySeq (seq seq_pure)
 open LeanSVM.Verify.WireAuto.CpiBufAuto (inAccMem)
 
 /-- Hypotheses for `handleCloseReceipt_exists`: the parsed two-account input, every

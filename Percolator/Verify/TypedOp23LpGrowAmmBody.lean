@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedReduceOnlyForward
+import Percolator.Verify.AbstractReduceOnlyGuard
 import Percolator.Verify.TypedAdlReduceMath
 
 /-!
@@ -17,8 +17,7 @@ namespace Percolator.Verify.TypedOp23LpGrowAmmBody
 
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.TxForward LeanSVM.Verify.MathSpecs
 open LeanSVM.Verify.DoStep Percolator Percolator.OracleAmmMatcher Percolator.OracleAdapter
-open Percolator.Verify.TypedReduceOnlyForwardPrefix Percolator.Verify.TypedReduceOnlyForwardStep
-open Percolator.Verify.TypedReduceOnlyForward Percolator.Verify.TypedReduceOnlyOffMark
+open Percolator.Verify.AbstractReduceOnlyGuard Percolator.Verify.AbstractReduceOnlySeq
 open Percolator.Verify.TypedAdlReduceMath
 
 def lpGrowSkewVal (ammInv maxInv maxSkew : UInt64) : UInt64 :=

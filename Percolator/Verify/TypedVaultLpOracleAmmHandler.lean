@@ -24,7 +24,7 @@ namespace Percolator.Verify.TypedVaultLpOracleAmmHandler
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec LeanSVM.Verify.MathSpecs
 open Percolator Percolator.OracleAmmMatcher Percolator.Core.TradeAndLiqOps
-open Percolator.Verify.TypedReduceOnlyMultiLegDispatch
+open Percolator.Verify.AbstractReduceOnlyMatcherFront
 open Percolator.Verify.TypedTradeWire3 Percolator.Verify.TypedVaultLpDeferredCpi
 
 /-- Authorized owned-data write filter for Agave CPI compliance. -/

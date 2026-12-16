@@ -22,8 +22,8 @@ namespace Percolator.Verify.TypedRewardClaimTail
 
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.SvmPeel LeanSVM.Verify.TxForward
   LeanSVM.Verify.MathSpecs
-open Percolator Percolator.RewardModule Percolator.Verify.TypedReduceOnlyForward
-open Percolator.Verify.TypedReduceOnlyForwardStep Percolator.Verify.TypedRewardClaimExists
+open Percolator Percolator.RewardModule Percolator.Verify.AbstractReduceOnlySeq
+open Percolator.Verify.TypedRewardClaimExists
 open LeanSVM.Verify.WireAuto.CpiBufAuto LeanSVM.Verify.ConstructiveAuto
 
 theorem _root_.Percolator.Verify.TypedRewardClaimExists.TailMeta.refl (s : SvmState) :
