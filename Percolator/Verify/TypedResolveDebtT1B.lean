@@ -9,7 +9,7 @@ open TypedChainComposition TypedPnlSolvent TypedResolveFrontedDebt TypedResolveD
 open TypedResolveDebtKernelsA TypedResolveDebtKernels TypedResolveDebtLegOps
 open TypedResolveDebtLegKernels TypedResolveDebtDmp TypedResolveDebtT1A TypedResolveDebtT1Clear
 open TypedResolveDebtT1 TypedTradeWire1 AbstractMarketSumsT1 AbstractOiLeRawBase AbstractOiLeRawIdK
-open AbstractOiLeRawT1 AgaveAuto TxCommitFrame Classical
+open AgaveAuto TxCommitFrame Classical
 variable {w : TypedWorld} {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey}
   {ix : ByteArray} {sPost : SvmState} {hCpi : VerifyCpiHandler} {pKeys : List Pubkey} {U : Pubkey → Nat}
 open Percolator.Verify.TypedResolveDebtT1B0

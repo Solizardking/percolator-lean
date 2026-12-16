@@ -13,30 +13,7 @@ namespace Percolator.Verify.AbstractOiLeRawCreate
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.Core.SimpleOps Percolator.TypedAccounts
 open TypedChainComposition TypedChainSums AbstractMarketSumsTransport Classical TypedSimpleSpecs
-open AgaveAuto TxCommitFrame TypedSimpleWire AbstractOiLeRawBase
-
-private theorem specVia {α β : Type} {act : SolanaM α} {f : α → SolanaM β} {s t : SvmState} {r : β}
-    {P : α → SvmState → Prop} (run : (act >>= f) s = .ok r t) (spec : ∀ {v u}, act s = .ok v u → P v u) :
-    ∃ v u, P v u ∧ f v u = .ok r t :=
-  let ⟨v, u, ok, next⟩ := (bind_ok_iff ..).mp run
-  ⟨v, u, spec ok, next⟩
-
-private theorem specDoIfSame {α β : Type} {c : Prop} [Decidable c] {act : SolanaM α} {v0 : α}
-    {k : α → SolanaM β} {s t : SvmState} {r : β} (hm : PureM act)
-    (h : (if c then (act >>= k) else (pure v0 >>= k)) s = .ok r t) : ∃ v, k v s = .ok r t := by
-  obtain ⟨v, _, hs, hk⟩ := KernelSpecs.do_if_val_jp_ok h
-  by_cases hc : c
-  · exact ⟨v, (hm _ _ _ (by simpa only [hc, ↓reduceIte] using hs)) ▸ hk⟩
-  · exact ⟨v, ((pure_ok_iff ..).mp (by simpa only [hc, ↓reduceIte] using hs)).2 ▸ hk⟩
-
-private theorem specPeelFeeGuard {α : Type} {c : Prop} [Decidable c] {g1 : Bool} {e1 p e2 : UInt64}
-    {k : SolanaM α} {s t : SvmState} {r : α} (h : (if c then (SolanaM.require g1 e1 >>= fun _ =>
-      Core.Kernels.pubkeyIsZero p >>= fun b => SolanaM.require (!b) e2 >>= fun _ => k) else k) s = .ok r t) :
-    k s = .ok r t := by
-  by_cases hc : c
-  · obtain ⟨_, _, hs, h⟩ := (bind_ok_iff ..).mp (SvmPeel.bind_require_ok (by simpa only [hc, ↓reduceIte] using h)).2
-    exact (SvmPeel.bind_require_ok (PeelFrameAuto.pureM_pubkeyIsZero p _ _ _ hs ▸ h)).2
-  · simpa only [hc, ↓reduceIte] using h
+open AgaveAuto TxCommitFrame TypedSimpleWire AbstractOiLeRawBase AbstractCoreTxWireBase
 
 private theorem copy_oiRaw {mData off src : Ptr} {c : Prop} [Decidable c] {s t : SvmState}
     (vm : SpanValid mData Market.size) (fit : off.toNat + 32 ≤ Market.size.toNat)
@@ -124,7 +101,6 @@ theorem create_oi_zero {c metas signers ix p t} (bounds : AgaveTxBounds c metas 
     · exact p4.2.2.2.trans (p3.2.2.2.trans
         ((congrArg Market.rawBasisShort rp).trans ((congrArg Market.rawBasisShort rf).trans p1.2.2.2)))
   exact eqAll.toOiLeRaw z
-
 
 end Percolator.Verify.AbstractOiLeRawCreate
 

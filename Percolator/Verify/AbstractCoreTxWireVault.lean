@@ -1,63 +1,55 @@
-import Percolator.Verify.AbstractOiLeRawBase
-import Percolator.Verify.TypedPoolBucketTransport
+import Percolator.Verify.AbstractCoreTxWireLaw
 import LeanSVM.Verify.Hygiene
 
 /-!
-# Vault Ops + `InitDex` Preserve `AllMarketsOiLeRaw` (Issue #135)
+# Vault ops and `initDex` preserve `AllMkts P`
 
 All 7 vault handlers (`depositCollateral`, `withdrawCollateral`, `depositInsurance`,
-`withdrawInsurance`, `claimReward`, `depositBuffer`, `withdrawBuffer`) and `initDex`
-preserve `AllMarketsOiLeRaw` (`oiLong <= rawBasisLong` and `oiShort <= rawBasisShort`).
+`withdrawInsurance`, `claimReward`, `depositBuffer`, `withdrawBuffer`) and `initDex` preserve
+`AllMkts P` for any `P` with a `MktLaw`, and only the five market-state updates consult the law.
 -/
 
-namespace Percolator.Verify.AbstractOiLeRawVault
+namespace Percolator.Verify.AbstractCoreTxWireVault
 
 open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedChainSums
 open AbstractMarketSumsTransport Classical TypedSimpleSpecs TypedVaultSpecs AgaveAuto TxCommitFrame
 open TypedSimpleWire TypedGenesisNonFlatBacking TypedPoolBucketBase TypedPoolBucketTransport
-open AbstractOiLeRawBase
+open AbstractCoreTxWireBase AbstractCoreTxWireLaw
 
 variable {w : TypedWorld} {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey}
-  {ix : ByteArray} {sPost : SvmState} {hCpi : VerifyCpiHandler}
+  {ix : ByteArray} {sPost : SvmState} {hCpi : VerifyCpiHandler} {P : Market → Prop}
 
-private theorem oiVault_frame {α : Type} {codec : TypedStructCodec α}
+private theorem vault_frame {α : Type} {codec : TypedStructCodec α}
     {b : TxSlotBundle c metas signers ix w.progId 7} {src dst mint amount du su sz magic}
     (h22 : TypedToken2022Guard.Token2022NoOwnerEscalation w.progId hCpi)
-    (h : AllMarketsOiLeRaw w.progId w.dexKey c)
+    (h : AllMkts P w.progId w.dexKey c)
     (pre : PreGen codec b sz magic) (out : PostGen codec b src dst mint amount du su hCpi sPost)
     (k : Pubkey) (ne : k ≠ b.key 1) :
-    OiKeyOk w.progId w.dexKey (commitTx c metas signers sPost) k := by
+    KeyOk P w.progId w.dexKey (commitTx c metas signers sPost) k := by
   by_cases h0 : k = b.key 0
   · subst k
     obtain ⟨a, ha, _, hs, _⟩ := out.dexCommit
-    exact oiKey_of_sized ha (hs.trans pre.dexSize) (by decide)
+    exact keyOk_of_sized ha (hs.trans pre.dexSize) (by decide)
   have tokPres (i : Fin 7) (hi : i = src ∨ i = dst) :
-      OiKeyOk w.progId w.dexKey (commitTx c metas signers sPost) (b.key i) := by
+      KeyOk P w.progId w.dexKey (commitTx c metas signers sPost) (b.key i) := by
     rcases out.tokProg with hTok1 | hTok22
     · let spl := out.spl hTok1
       rcases hi with rfl | rfl
       · obtain ⟨a, ha, _, sz', _⟩ := spl.srcCommit
-        exact oiKey_of_sized ha sz' (by decide)
+        exact keyOk_of_sized ha sz' (by decide)
       · obtain ⟨a, ha, _, sz', _⟩ := spl.dstCommit
-        exact oiKey_of_sized ha sz' (by decide)
+        exact keyOk_of_sized ha sz' (by decide)
     · by_cases hOwn : (b.acct i).owner = splToken2022ProgId
-      · exact oiKey_of_nonlive fun a' ha' hm => out.tok22NoEsc hTok22 h22 i hi hOwn a' ha' hm.1
+      · exact keyOk_of_nonlive fun a' ha' hm => out.tok22NoEsc hTok22 h22 i hi hOwn a' ha' hm.1
       · obtain ⟨hKeep, hKeepN⟩ := out.tok22Keep hTok22 i hi hOwn
-        exact oiKey_of_framed h (D := fun x => x ≠ b.key i) ⟨fun _ a hn ha => by
-          simp only [ne_eq, Decidable.not_not] at hn
-          subst hn
-          exact hKeep a ha,
-          fun _ hn hNone a' ha' => by
-            simp only [ne_eq, Decidable.not_not] at hn
-            subst hn
-            exact hKeepN hNone a' ha'⟩ (by simp)
+        exact keyOk_of_kept h hKeep hKeepN
   by_cases hs : k = b.key src
   · subst k
     exact tokPres src (.inl rfl)
   by_cases hd : k = b.key dst
   · subst k
     exact tokPres dst (.inr rfl)
-  apply oiKey_of_framed h (D := fun k => k = b.key 0 ∨ k = b.key 1 ∨ k = b.key src ∨ k = b.key dst)
+  apply keyOk_of_framed h (D := fun k => k = b.key 0 ∨ k = b.key 1 ∨ k = b.key src ∨ k = b.key dst)
   · exact ⟨fun k a hn hp => by
       obtain ⟨a', ha, ho, hd⟩ := out.others k a (fun h => hn (.inl h))
         (fun h => hn (.inr (.inl h))) (fun h => hn (.inr (.inr (.inl h))))
@@ -67,15 +59,15 @@ private theorem oiVault_frame {α : Type} {codec : TypedStructCodec α}
         (fun h => hn (.inr (.inr (.inl h)))) (fun h => hn (.inr (.inr (.inr h))))⟩
   · simp only [h0, ne, hs, hd, or_self, not_false_eq_true]
 
-/-- All seven vault handlers preserve `AllMarketsOiLeRaw`. -/
-theorem vault_preserves_oiLeRaw {o : LiveOp}
+/-- All seven vault handlers preserve `AllMkts P`. -/
+theorem vault_preserves {o : LiveOp} (law : MktLaw P)
     (scope : o ∈ [.depositCollateral, .withdrawCollateral, .depositInsurance, .withdrawInsurance,
       .claimReward, .depositBuffer, .withdrawBuffer])
-    (h : AllMarketsOiLeRaw w.progId w.dexKey c)
+    (h : AllMkts P w.progId w.dexKey c)
     (bounds : AgaveTxBounds c metas signers ix) (policy : CpiPolicyAgave w.progId hCpi)
     (h22 : TypedToken2022Guard.Token2022NoOwnerEscalation w.progId hCpi)
     (run : o.handler ACC_MEM_LO (serializeTxWithCpi c metas signers ix w.progId hCpi) = .ok () sPost) :
-    AllMarketsOiLeRaw w.progId w.dexKey (commitTx c metas signers sPost) := by
+    AllMkts P w.progId w.dexKey (commitTx c metas signers sPost) := by
   cases o
   all_goals simp at scope
   case' depositCollateral =>
@@ -89,8 +81,8 @@ theorem vault_preserves_oiLeRaw {o : LiveOp}
     by_cases eq : k = b.key 1
     · subst k
       obtain ⟨a', ha', _, hs, _⟩ := out.stateCommit
-      exact oiKey_of_sized ha' (hs.trans pre.stSize) (by decide) a ha
-    · exact oiVault_frame h22 h pre out k eq a ha
+      exact keyOk_of_sized ha' (hs.trans pre.stSize) (by decide) a ha
+    · exact vault_frame h22 h pre out k eq a ha
   case' depositInsurance =>
     obtain ⟨b, _, _, link, _, _, pre, out, _⟩ := handleDepositInsurance_gen_noWrap bounds policy w.hProgNe2022 run
   case' depositBuffer =>
@@ -119,19 +111,22 @@ theorem vault_preserves_oiLeRaw {o : LiveOp}
         exact hdex.symm.trans ha.2.2
       have old := h (b.key 1) (b.acct 1) liveOld
       change mktOf a = _ at hr
-      have eqOi : OiRawEq (mktOf (b.acct 1)) (mktOf a) := by
-        rw [hr]
-        exact ⟨rfl, rfl, rfl, rfl⟩
-      exact eqOi.toOiLeRaw old
-    · exact oiVault_frame h22 h pre out k eq a ha
+      rw [hr]
+      first
+        | exact law.depIns _ old
+        | exact law.wdIns _ old
+        | exact law.depBuf _ old
+        | exact law.wdBuf _ old
+        | exact law.reward _ old
+    · exact vault_frame h22 h pre out k eq a ha
 
-/-- `initDex` preserves `AllMarketsOiLeRaw`. -/
-theorem oiInitDex_pres (h : AllMarketsOiLeRaw w.progId w.dexKey c)
+/-- `initDex` preserves `AllMkts P`. -/
+theorem initDex_preserves (h : AllMkts P w.progId w.dexKey c)
     (bounds : AgaveTxBounds c metas signers ix) (policy : CpiPolicyAgave w.progId hCpi)
     (h22 : TypedToken2022Guard.Token2022NoOwnerEscalation w.progId hCpi)
     (run : LiveOp.initDex.handler ACC_MEM_LO
       (serializeTxWithCpi c metas signers ix w.progId hCpi) = .ok () sPost) :
-    AllMarketsOiLeRaw w.progId w.dexKey (commitTx c metas signers sPost) := by
+    AllMkts P w.progId w.dexKey (commitTx c metas signers sPost) := by
   obtain ⟨b, _, _, _, old, mid, hd, sd, _, wd, wv, vsz, len, mem, header, tail⟩ :=
     initDex_effect bounds policy (Or.inr ⟨w.hProgNe2022, h22⟩) (fun h => initDex_unpack_default h) run
   have nd := b.allNonDup
@@ -180,18 +175,18 @@ theorem oiInitDex_pres (h : AllMarketsOiLeRaw w.progId w.dexKey c)
   by_cases eqD : k = b.dexKey
   · subst k
     have rd : b.tx.acct 0 = old := AgaveAuto.acctOrEmpty_eq_of_lookup hd
-    exact oiKey_of_sized read.lookup (read.data_size_eq.trans (rd ▸ sd)) (by decide) a ha
+    exact keyOk_of_sized read.lookup (read.data_size_eq.trans (rd ▸ sd)) (by decide) a ha
   by_cases eqV : k = b.vaultPdaKey
   · subst k
     have hSz : 165 < Market.size.toNat := by decide
     cases Option.some.inj (vp.symm.trans ha.1)
     have := ha.2.1.2.1
     omega
-  exact oiKey_of_framed h fr (not_or.mpr ⟨eqD, eqV⟩) a ha
+  exact keyOk_of_framed h fr (not_or.mpr ⟨eqD, eqV⟩) a ha
 
 
-end Percolator.Verify.AbstractOiLeRawVault
+end Percolator.Verify.AbstractCoreTxWireVault
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractOiLeRawVault."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractCoreTxWireVault."

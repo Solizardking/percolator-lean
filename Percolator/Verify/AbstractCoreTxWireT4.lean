@@ -1,8 +1,13 @@
-import Percolator.Verify.AbstractOiLeRawT4Loop
+import Percolator.Verify.AbstractCoreTxWireT4Loop
 
-/-! Op 23 (`tradeWithMatcher`) preserves `AllMarketsOiLeRaw` (Issue #135). -/
+/-!
+# Op 23 (`tradeWithMatcher`) preserves `AllMkts P`
 
-namespace Percolator.Verify.AbstractOiLeRawT4
+The matcher prefix up to the settlement loop is predicate-free (`Op23Pre`), while the loop and the
+commit come from `AbstractCoreTxWireT4Loop`.
+-/
+
+namespace Percolator.Verify.AbstractCoreTxWireT4
 
 open LeanSVM LeanSVM.Input LeanSVM.Math LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open LeanSVM.Verify.TxCommitAuto LeanSVM.Verify.FrameAuto LeanSVM.Verify.AgaveAuto
@@ -11,9 +16,11 @@ open Percolator.Core.Kernels hiding getClockSlot
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedChainComposition TypedTradeWire3 AbstractMarketSumsT1 AbstractMarketSumsT3
 open AbstractMarketSumsT4 TypedChainSums AbstractMarketSumsTransport TxCommitFrame CpiInvokeAuto Classical
-open AbstractOiLeRawBase AbstractOiLeRawT4Loop
+open AbstractCoreTxWireBase AbstractCoreTxWireLaw AbstractCoreTxWireT4Loop
 
-private structure Op23OiPre {w : TypedWorld} {c : AccountDb} {metas : List TxAccMeta}
+variable {P : Market → Prop}
+
+private structure Op23Pre {w : TypedWorld} {c : AccountDb} {metas : List TxAccMeta}
     {signers : List Pubkey} {ix : ByteArray}
     (b : TxSlotBundle c metas signers ix w.progId metas.length) (sPost : SvmState) where
   k8 : UInt8
@@ -55,7 +62,7 @@ private theorem op23_prefix_to_settle (w : TypedWorld)
     {sPost : SvmState} {hCpi : VerifyCpiHandler}
     (hB : AgaveTxBounds c metas signers ix) (hPol : CpiPolicyAgave w.progId hCpi)
     (hRun : handleTradeWithMatcher ACC_MEM_LO (serializeTxWithCpi c metas signers ix w.progId hCpi) =
-      .ok () sPost) : Nonempty (Op23OiPre (w := w) (fullBundle hB w.progId) sPost) := by
+      .ok () sPost) : Nonempty (Op23Pre (w := w) (fullBundle hB w.progId) sPost) := by
   have valid : ValidSerializedInput (serializeTxWithCpi c metas signers ix w.progId hCpi) ACC_MEM_LO
       (fullBundle hB w.progId).specs (UInt64.ofNat ix.size) := (fullBundle hB w.progId).validInputWithCpi hCpi
   have hSpLen : (fullBundle hB w.progId).specs.length = metas.length := txAccSpecs_length c metas signers
@@ -172,11 +179,11 @@ private theorem op23_prefix_to_settle (w : TypedWorld)
         (hAfterStack mktArr 64 ⟨by omega, hMktHi⟩ x (show inSpanNat mktArr 64 x from ⟨by omega, by omega⟩)).symm,
     fun j hj => (link j (Nat.zero_le _) hj).trans k0, hTail⟩⟩
 
-private theorem op23_settle_and_commit {w : TypedWorld} {c : AccountDb}
+private theorem op23_settle_and_commit (law : MktLaw P) {w : TypedWorld} {c : AccountDb}
     {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {sPost : SvmState}
     (b : TxSlotBundle c metas signers ix w.progId metas.length)
-    (h : AllMarketsOiLeRaw w.progId w.dexKey c) (p : Op23OiPre b sPost) :
-    AllMarketsOiLeRaw w.progId w.dexKey (commitTx c metas signers sPost) := by
+    (h : AllMkts P w.progId w.dexKey c) (p : Op23Pre b sPost) :
+    AllMkts P w.progId w.dexKey (commitTx c metas signers sPost) := by
   have hMLen := p.hMLen
   have h5Ge := p.h5Ge
   have h5NW := p.h5NW
@@ -218,29 +225,29 @@ private theorem op23_settle_and_commit {w : TypedWorld} {c : AccountDb}
       exact (byte off lt).trans (hMcEnd (b.dataPtr 5 + UInt64.ofNat off) ⟨by omega, by omega⟩)
     exact (rb_u32_of_mem (ba := a'.data) (s := p.afterCpi) (p := b.dataPtr 5) (sz := 4) (off := 0)
       hMem4 valid (by decide)).trans p.hMag
-  have oiLoop := settleOiLeRaw b (i := 0) (k := p.k8.toUInt64) (s := p.settlePre)
+  have oiLoop := settle_loop_pres law b (i := 0) (k := p.k8.toUInt64) (s := p.settlePre)
     (Nat.zero_le _) p.hk8 hMLen hArgsCtx hCtxMkt hMktHi
     (show (8 - 0) * 3368 ≤ _ by simpa using p.hSettleSpLo) p.hSettleSpHi
     p.hSettleC1 p.hSettleC3 p.hSettleC4 p.dex p.taker p.lp p.mkts (fun j _ => p.hSettleMktArr j) p.hTail
-  exact oi_commit_multi (sPost := sPost) b p.k8.toUInt64.toNat hMLen
+  exact multi_commit (sPost := sPost) b p.k8.toUInt64.toNat hMLen
     ⟨0, by omega⟩ ⟨1, by omega⟩ ⟨3, by omega⟩ ⟨5, by omega⟩ rfl rfl rfl rfl p.dex p.taker p.lp p.mkts h
     (p.hSettleMemPre.trans_union hLoopStack) hSlot5Magic p.hLink (fun j hj => (sameM j hj) ▸ hMktsOut j hj)
     (fun hPre => oiLoop fun j hj => (sameM j hj).symm ▸ hPre j hj)
 
-/-- Op 23 (`tradeWithMatcher`) preserves `AllMarketsOiLeRaw`. -/
-theorem tradeWithMatcher_preserves_oiLeRaw (w : TypedWorld)
+/-- Op 23 (`tradeWithMatcher`) preserves `AllMkts P`. -/
+theorem tradeWithMatcher_preserves (law : MktLaw P) (w : TypedWorld)
     {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
     {sPost : SvmState} {hCpi : VerifyCpiHandler}
     (hB : AgaveTxBounds c metas signers ix) (hPol : CpiPolicyAgave w.progId hCpi)
-    (h : AllMarketsOiLeRaw w.progId w.dexKey c)
+    (h : AllMkts P w.progId w.dexKey c)
     (run : LiveOp.tradeWithMatcher.handler ACC_MEM_LO (serializeTxWithCpi c metas signers ix w.progId hCpi) =
       .ok () sPost) :
-    AllMarketsOiLeRaw w.progId w.dexKey (commitTx c metas signers sPost) :=
-  (op23_prefix_to_settle w hB hPol run).elim (op23_settle_and_commit (fullBundle hB w.progId) h)
+    AllMkts P w.progId w.dexKey (commitTx c metas signers sPost) :=
+  (op23_prefix_to_settle w hB hPol run).elim (op23_settle_and_commit law (fullBundle hB w.progId) h)
 
 
-end Percolator.Verify.AbstractOiLeRawT4
+end Percolator.Verify.AbstractCoreTxWireT4
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractOiLeRawT4."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractCoreTxWireT4."

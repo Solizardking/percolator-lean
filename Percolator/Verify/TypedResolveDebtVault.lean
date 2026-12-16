@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedResolveDebtLegOps
-import Percolator.Verify.AbstractOiLeRawVault
+import Percolator.Verify.AbstractOiLeRawKernels
 import LeanSVM.Verify.Hygiene
 /-! Vault Ops + `InitDex` Preserve `DebtChainInv` with Zero Debt (Issue #158). -/
 namespace Percolator.Verify.TypedResolveDebtVault

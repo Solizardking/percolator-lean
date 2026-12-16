@@ -1,6 +1,4 @@
-import Percolator.Verify.TypedWindDownLosingComplete
-import Percolator.Verify.TypedPoolBucketBase
-import Percolator.Verify.TypedTradeWire1
+import Percolator.Verify.AbstractCoreTxWireBase
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -16,86 +14,37 @@ namespace Percolator.Verify.AbstractOiLeRawBase
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.Core.Kernels
 open Percolator.Core.Kernels.Specs TypedChainComposition TypedChainSums AbstractMarketSumsTransport
 open TypedTradeWire1 TypedGenesisNonFlatBacking TypedPoolBucketBase TypedWindDownLosingComplete
-open AgaveAuto TxCommitFrame FrameAuto SymExec SvmPeel Classical
+open AgaveAuto TxCommitFrame FrameAuto SymExec SvmPeel Classical AbstractCoreTxWireBase
 
 /-- Per-market invariant: open interest never exceeds raw basis on either side. -/
 def OiLeRawMkt (m : Market) : Prop :=
   m.oiLong.toNat ≤ m.rawBasisLong.toNat ∧ m.oiShort.toNat ≤ m.rawBasisShort.toNat
 
 /-- `OiLeRawMkt` implies `RawOi` (zero raw basis forces zero open interest on both sides). -/
-theorem OiLeRawMkt.toRawOi {m : Market} (h : OiLeRawMkt m) : RawOi m := by
-  refine ⟨fun hl => ?_, fun hs => ?_⟩
-  · have h1 := h.1
-    rw [hl, UInt64.toNat_zero] at h1
-    apply UInt64.toNat_inj.mp
-    rw [UInt64.toNat_zero]
-    omega
-  · have h2 := h.2
-    rw [hs, UInt64.toNat_zero] at h2
-    apply UInt64.toNat_inj.mp
-    rw [UInt64.toNat_zero]
-    omega
+theorem OiLeRawMkt.toRawOi {m : Market} (h : OiLeRawMkt m) : RawOi m :=
+  ⟨fun hl => UInt64.toNat_inj.mp (Nat.le_zero.mp (Nat.le_trans h.1 (Nat.le_of_eq (congrArg UInt64.toNat hl)))),
+    fun hs => UInt64.toNat_inj.mp (Nat.le_zero.mp (Nat.le_trans h.2 (Nat.le_of_eq (congrArg UInt64.toNat hs))))⟩
 
 /-- Chain-level invariant: every live market of `(prog, dex)` satisfies `OiLeRawMkt`. -/
 def AllMarketsOiLeRaw (prog dex : Pubkey) (db : AccountDb) : Prop :=
   ∀ k a, MarketAt prog dex db k a → OiLeRawMkt (mktOf a)
 
 theorem AllMarketsOiLeRaw.of_accts_eq {p d : Pubkey} {db post : AccountDb}
-    (h : AllMarketsOiLeRaw p d db) (eq : post.accts = db.accts) : AllMarketsOiLeRaw p d post := by
-  cases db
-  cases eq
-  exact h
+    (h : AllMarketsOiLeRaw p d db) (eq : post.accts = db.accts) : AllMarketsOiLeRaw p d post :=
+  AllMkts.of_accts_eq h eq
 
 theorem AllMarketsOiLeRaw.of_external {w : TypedWorld} {ext : Pubkey} {db post : AccountDb}
     (h : AllMarketsOiLeRaw w.progId w.dexKey db) (ne : ext ≠ w.progId)
     (step : AgaveExternalIxStep ext w.isOffCurve (fun k => k = w.vaultKey) w.allowedSigners db post) :
-    AllMarketsOiLeRaw w.progId w.dexKey post := by
-  intro k a ha
-  have magicNe : byteArrayReadU32 a.data 0 ≠ 0 :=
-    fun e => absurd (ha.2.1.2.2.symm.trans e) (by decide)
-  obtain ⟨old, _, ho, _, rfl⟩ := ext_backtrack ne step ha.1 ha.2.1.1 magicNe
-  exact h k old ⟨ho, ha.2⟩
+    AllMarketsOiLeRaw w.progId w.dexKey post :=
+  AllMkts.of_external h ne step
 
 theorem AllMarketsOiLeRaw.of_initDex_genesis (w : TypedWorld)
     {c0 c1 : AccountDb} {signers : List Pubkey} {mintKey payer : Pubkey}
     (genesis : TypedGenesisReachable.CleanGenesis w c0 mintKey payer)
     (step : TypedGenesisReachable.InitDexStep w c0 signers mintKey payer c1) :
-    AllMarketsOiLeRaw w.progId w.dexKey c1 := by
-  have f := (TypedGenesisReachable.genesis_initDex_establishes_globalInv w genesis step).2
-  exact fun k a h => (f.noMarket k a h.1 h.2.1).elim
-
-/-- Key-level transport predicate for `AllMarketsOiLeRaw`. -/
-def OiKeyOk (p d : Pubkey) (post : AccountDb) (k : Pubkey) : Prop :=
-  ∀ a, MarketAt p d post k a → OiLeRawMkt (mktOf a)
-
-theorem oiKey_of_sized {p d k : Pubkey} {post : AccountDb} {a : ChainAcct} {sz : Nat}
-    (ha : post.accts k = some a) (hsz : a.data.size = sz) (ne : sz ≠ Market.size.toNat) :
-    OiKeyOk p d post k := by
-  intro b hb
-  cases Option.some.inj (ha.symm.trans hb.1)
-  exact (ne (hsz.symm.trans hb.2.1.2.1)).elim
-
-theorem oiKey_of_nonlive {p d k : Pubkey} {post : AccountDb}
-    (no : ∀ a, post.accts k = some a → ¬ IsMktAcct p a) : OiKeyOk p d post k :=
-  fun a ha => (no a ha.1 ha.2.1).elim
-
-theorem oiKey_of_framed {p d k : Pubkey} {c post : AccountDb} {D : Pubkey → Prop}
-    (h : AllMarketsOiLeRaw p d c) (fr : CreditFrame c post D) (clean : ¬ D k) :
-    OiKeyOk p d post k := by
-  intro b hb
-  cases ha : c.accts k with
-  | none =>
-    have sz := (fr.absent k clean ha b hb.1).2
-    exact ((by decide : (0 : Nat) ≠ 464) (sz.symm.trans hb.2.1.2.1)).elim
-  | some a =>
-    obtain ⟨b', hb', ho, hd⟩ := fr.present k a clean ha
-    cases Option.some.inj (hb'.symm.trans hb.1)
-    have liveA : MarketAt p d c k a := by
-      have hm := hb.2
-      simp only [IsMktAcct, mktOf, ho, hd] at hm
-      exact ⟨ha, hm⟩
-    have old := h k a liveA
-    simpa only [mktOf, hd] using old
+    AllMarketsOiLeRaw w.progId w.dexKey c1 :=
+  AllMkts.of_initDex_genesis OiLeRawMkt w genesis step
 
 /-- Equality of the four OI / rawBasis fields between two markets. -/
 def OiRawEq (M1 M2 : Market) : Prop :=
@@ -214,7 +163,6 @@ theorem wd_oi_sub_le_raw_sub {oi r rawB : Nat} (hle : oi ≤ r) (hfit : rawB ≤
           have h6 : rawB * r = r * rawB := Nat.mul_comm rawB r
           omega
         omega
-
 
 end Percolator.Verify.AbstractOiLeRawBase
 

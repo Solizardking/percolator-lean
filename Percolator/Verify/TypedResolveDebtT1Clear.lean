@@ -15,7 +15,7 @@ open Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open TypedChainComposition TypedPnlSolvent TypedResolveFrontedDebt TypedResolveDebtBase
 open TypedResolveDebtKernelsA TypedResolveDebtKernels TypedResolveDebtLegOps
 open TypedResolveDebtLegKernels TypedResolveDebtDmp TypedResolveDebtT1A
-open TypedTradeWire1 AbstractMarketSumsT1 AbstractOiLeRawBase AbstractOiLeRawIdK AbstractOiLeRawT1
+open TypedTradeWire1 AbstractMarketSumsT1 AbstractOiLeRawBase AbstractOiLeRawIdK
 open AgaveAuto TxCommitFrame Classical
 
 variable {w : TypedWorld} {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey}

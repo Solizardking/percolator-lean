@@ -1,25 +1,23 @@
-import Percolator.Verify.AbstractOiLeRawIdK
-import Percolator.Verify.AbstractOiLeRawVault
-import Percolator.Verify.AbstractOiLeRawCreate
+import Percolator.Verify.AbstractCoreTxWireVault
 import LeanSVM.Verify.Hygiene
 
 /-!
-# Simple Lifecycle Ops Preserve `AllMarketsOiLeRaw` (Issue #135)
+# Simple lifecycle ops preserve `AllMkts P`
 
 All 8 simple lifecycle handlers (`initDex`, `createMarket`, `updateOracle`, `initPortfolio`,
-`startWindDown`, `resolveMarket`, `closeAccount`, `setPortfolioMatcher`) preserve
-`AllMarketsOiLeRaw`.
+`startWindDown`, `resolveMarket`, `closeAccount`, `setPortfolioMatcher`) preserve `AllMkts P` for
+any `P` with a `MktLaw` (fields `create`, `oracle`, `windDown`, `resolve`, `sweep`).
 -/
 
-namespace Percolator.Verify.AbstractOiLeRawSimple
+namespace Percolator.Verify.AbstractCoreTxWireSimple
 
 open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedChainSums
 open AbstractMarketSumsTransport Classical TypedSimpleSpecs TypedVaultSpecs AgaveAuto TxCommitFrame
 open TypedSimpleWire TypedGenesisNonFlatBacking TypedPoolBucketBase TypedPoolBucketTransport
-open AbstractOiLeRawBase AbstractOiLeRawIdK AbstractOiLeRawVault AbstractOiLeRawCreate
+open AbstractCoreTxWireBase AbstractCoreTxWireLaw AbstractCoreTxWireVault
 
 variable {w : TypedWorld} {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey}
-  {ix : ByteArray} {t : SvmState}
+  {ix : ByteArray} {t : SvmState} {P : Market → Prop}
 
 private theorem dirty01 {n : Nat} (b : TxSlotBundle c metas signers ix w.progId n)
     {i j : Fin n} {a1 a2 : ChainAcct} {sz1 sz2 : UInt64}
@@ -35,14 +33,15 @@ private theorem dirty01 {n : Nat} (b : TxSlotBundle c metas signers ix w.progId 
   · obtain ⟨k, hm, hnd, hs⟩ := AbstractMarketSumsTransport.span_dirty b j nj h2 s2 x h
     exact ⟨k, List.mem_cons_of_mem _ (List.mem_singleton.mpr (List.mem_singleton.mp hm)), hnd, hs⟩
 
-private theorem oiUpdateOracle (h : AllMarketsOiLeRaw w.progId w.dexKey c)
+private theorem updateOracle_pres (law : MktLaw P) (h : AllMkts P w.progId w.dexKey c)
     (bounds : AgaveTxBounds c metas signers ix)
     (run : Core.SimpleOps.handleUpdateOracle ACC_MEM_LO (serializeTx c metas signers ix w.progId) = .ok () t) :
-    AllMarketsOiLeRaw w.progId w.dexKey (commitTx c metas signers t) := by
+    AllMkts P w.progId w.dexKey (commitTx c metas signers t) := by
   obtain ⟨b, a, ha, _⟩ := (oracle_effect bounds run).1
   obtain ⟨_, sz, _, wr, hv, mem⟩ := (oracle_effect bounds run).2 b a ha
   have old : b.tx.acct 0 = a := AgaveAuto.acctOrEmpty_eq_of_lookup ha
-  have eqPost := (TypedSimpleWire.oracleRules b hv run).2.2.2.2.2.2.2.2.2.2
+  have rules := TypedSimpleWire.oracleRules b hv run
+  have eqPost := rules.2.2.2.2.2.2.2.2.2.2
   have frame := mem.weaken (AbstractMarketSumsTransport.span_dirty b.tx 0 (b.allNonDup 0) ha sz)
   have fr := AbstractMarketSumsTransport.avoid_frame bounds frame
     (SlotsAvoid.of_dirtyDataSlots (b := b.tx) (slots := [0]) (dirty := (· = b.mktKey)) fun i hi =>
@@ -57,21 +56,21 @@ private theorem oiUpdateOracle (h : AllMarketsOiLeRaw w.progId w.dexKey c)
       (by simpa only [old, sz] using Nat.le_refl Market.size.toNat)
     have hP : mktOf a = Market.read b.tx.sPre b.mktData := (congrArg mktOf old.symm).trans pre
     have hR : mktOf a' = Market.read t b.mktData := read
-    have hF := congrArg (fun m => (m.magic, m.dex, m.oiLong, m.oiShort, m.rawBasisLong, m.rawBasisShort)) eqPost
+    have hF := congrArg (fun m => (m.magic, m.dex)) eqPost
     simp only [Prod.mk.injEq] at hF
-    obtain ⟨hMagic, hDex, h1, h2, h3, h4⟩ := hF
-    rw [← hR, ← hP] at hMagic hDex h1 h2 h3 h4
-    exact OiRawEq.toOiLeRaw ⟨h1, h2, h3, h4⟩
-      (h b.mktKey a ⟨ha, ⟨hown.symm.trans ha'.2.1.1, sz, hMagic.symm.trans ha'.2.1.2.2⟩,
-        hDex.symm.trans ha'.2.2⟩)
-  · exact oiKey_of_framed h fr eq a' ha'
+    obtain ⟨hMagic, hDex⟩ := hF
+    rw [← hR, ← hP] at hMagic hDex
+    rw [hR]
+    exact law.oracle rules (hP ▸ h b.mktKey a ⟨ha, ⟨hown.symm.trans ha'.2.1.1, sz,
+      hMagic.symm.trans ha'.2.1.2.2⟩, hDex.symm.trans ha'.2.2⟩)
+  · exact keyOk_of_framed h fr eq a' ha'
 
-private theorem oiCreateMarket (h : AllMarketsOiLeRaw w.progId w.dexKey c)
+private theorem createMarket_pres (law : MktLaw P) (h : AllMkts P w.progId w.dexKey c)
     (bounds : AgaveTxBounds c metas signers ix)
     (run : Core.SimpleOps.handleCreateMarket ACC_MEM_LO (serializeTx c metas signers ix w.progId) = .ok () t) :
-    AllMarketsOiLeRaw w.progId w.dexKey (commitTx c metas signers t) := by
+    AllMkts P w.progId w.dexKey (commitTx c metas signers t) := by
   obtain ⟨b, d, m, hd, hm, dl, sm, _, wi, wj, mem, _, _⟩ := createMarket_effect bounds run
-  obtain ⟨_, zero⟩ := create_oi_zero bounds run
+  obtain ⟨_, zero⟩ := law.create bounds run
   have frame := mem.weaken (dirty01 b.tx (i := 0) (j := 1) (b.allNonDup 0) (b.allNonDup 1) hd hm dl.2.1 sm)
   have fr := AbstractMarketSumsTransport.avoid_frame bounds frame
     (SlotsAvoid.of_dirtyDataSlots (b := b.tx) (slots := [0, 1])
@@ -93,13 +92,13 @@ private theorem oiCreateMarket (h : AllMarketsOiLeRaw w.progId w.dexKey c)
     have rd := (readback_of_header (b := b.tx) (i := 0) ⟨b.allNonDup 0, wi⟩
       (b.tx.hdr_unchanged_of_inDirtyDataSlots frame (b.allNonDup 0))).1
     have oldD : b.tx.acct 0 = d := AgaveAuto.acctOrEmpty_eq_of_lookup hd
-    exact oiKey_of_sized rd.lookup (rd.data_size_eq.trans (oldD ▸ dl.2.1)) (by decide) a ha
-  exact oiKey_of_framed h fr (not_or.mpr ⟨eqD, eqM⟩) a ha
+    exact keyOk_of_sized rd.lookup (rd.data_size_eq.trans (oldD ▸ dl.2.1)) (by decide) a ha
+  exact keyOk_of_framed h fr (not_or.mpr ⟨eqD, eqM⟩) a ha
 
-private theorem oiResolveMarket (h : AllMarketsOiLeRaw w.progId w.dexKey c)
+private theorem resolveMarket_pres (law : MktLaw P) (h : AllMkts P w.progId w.dexKey c)
     (bounds : AgaveTxBounds c metas signers ix)
     (run : Core.SimpleOps.handleResolveMarket ACC_MEM_LO (serializeTx c metas signers ix w.progId) = .ok () t) :
-    AllMarketsOiLeRaw w.progId w.dexKey (commitTx c metas signers t) := by
+    AllMkts P w.progId w.dexKey (commitTx c metas signers t) := by
   obtain ⟨b, d, m, _, hd, hm, dl, ml, _, pf, mem, _, rm, tail⟩ :=
     (resolveMarket_effect bounds run).2
   have frTail := (TypedTradeWire1.sweepResolvedDust_frame pf tail).weaken fun _ hx =>
@@ -119,11 +118,6 @@ private theorem oiResolveMarket (h : AllMarketsOiLeRaw w.progId w.dexKey c)
     obtain ⟨a2, ha2, _, _, _, read⟩ := Market.readBytes_commitTx b.tx rfl frame (b.allNonDup 1) hm
       (ml.2.1 ▸ Nat.le_refl _) b.mkt_writable
     cases Option.some.inj (ha2.symm.trans ha.1)
-    have sw := sweep_oiRaw pf tail
-    have eq1 : OiRawEq (mktOf m) (Market.read t b.mktData) := by
-      unfold OiRawEq at sw ⊢
-      rw [rm] at sw
-      exact sw
     have ident := (TypedTradeWire1.sweepResolvedDust_id pf tail).1.2
     have hDex : (mktOf a).dex = (mktOf m).dex := by
       have hd1 : (mktOf a).dex = (Market.read t b.mktData).dex := congrArg Market.dex read
@@ -131,19 +125,19 @@ private theorem oiResolveMarket (h : AllMarketsOiLeRaw w.progId w.dexKey c)
     have old := h b.mktKey m ⟨hm, ml, hDex.symm.trans ha.2.2⟩
     have hr : mktOf a = Market.read t b.mktData := read
     rw [hr]
-    exact eq1.toOiLeRaw old
+    exact law.sweep pf tail (rm ▸ law.resolve old)
   by_cases eqD : k = b.dexKey
   · subst k
     have rd := (readback_of_header (b := b.tx) (i := 0) ⟨b.allNonDup 0, b.dex_writable⟩
       (b.tx.hdr_unchanged_of_inDirtyDataSlots frame (b.allNonDup 0))).1
     have oldD : b.tx.acct 0 = d := AgaveAuto.acctOrEmpty_eq_of_lookup hd
-    exact oiKey_of_sized rd.lookup (rd.data_size_eq.trans (oldD ▸ dl.2.1)) (by decide) a ha
-  exact oiKey_of_framed h fr (not_or.mpr ⟨eqD, eqM⟩) a ha
+    exact keyOk_of_sized rd.lookup (rd.data_size_eq.trans (oldD ▸ dl.2.1)) (by decide) a ha
+  exact keyOk_of_framed h fr (not_or.mpr ⟨eqD, eqM⟩) a ha
 
-private theorem oiCloseAccount (h : AllMarketsOiLeRaw w.progId w.dexKey c)
+private theorem closeAccount_pres (h : AllMkts P w.progId w.dexKey c)
     (bounds : AgaveTxBounds c metas signers ix)
     (run : Core.SimpleOps.handleCloseAccount ACC_MEM_LO (serializeTx c metas signers ix w.progId) = .ok () t) :
-    AllMarketsOiLeRaw w.progId w.dexKey (commitTx c metas signers t) := by
+    AllMkts P w.progId w.dexKey (commitTx c metas signers t) := by
   obtain ⟨b, _, ne, _, wi, wj, _, sz, sizes, len, fits, tail⟩ := closeAccount_effect bounds run
   have ni := b.acc_nonDup
   have nj := b.dest_canon_nonDup
@@ -187,29 +181,29 @@ private theorem oiCloseAccount (h : AllMarketsOiLeRaw w.progId w.dexKey c)
   · subst k
     cases Option.some.inj (ha.symm.trans ha'.1)
     exact ((by decide : MAGIC_MARKET ≠ MAGIC_CLOSED) (ha'.2.1.2.2.symm.trans retired)).elim
-  · exact oiKey_of_framed h fr eq a' ha'
+  · exact keyOk_of_framed h fr eq a' ha'
 
-/-- All eight simple lifecycle handlers preserve `AllMarketsOiLeRaw`. -/
-theorem simple_preserves_oiLeRaw {o : LiveOp} {hCpi : VerifyCpiHandler} {sPost : SvmState}
+/-- All eight simple lifecycle handlers preserve `AllMkts P`. -/
+theorem simple_preserves {o : LiveOp} {hCpi : VerifyCpiHandler} {sPost : SvmState} (law : MktLaw P)
     (scope : o ∈ [.initDex, .createMarket, .updateOracle, .initPortfolio, .startWindDown,
       .resolveMarket, .closeAccount, .setPortfolioMatcher])
-    (h : AllMarketsOiLeRaw w.progId w.dexKey c)
+    (h : AllMkts P w.progId w.dexKey c)
     (bounds : AgaveTxBounds c metas signers ix) (policy : CpiPolicyAgave w.progId hCpi)
     (h22 : TypedToken2022Guard.Token2022NoOwnerEscalation w.progId hCpi)
     (run : o.handler ACC_MEM_LO (serializeTxWithCpi c metas signers ix w.progId hCpi) = .ok () sPost) :
-    AllMarketsOiLeRaw w.progId w.dexKey (commitTx c metas signers sPost) := by
+    AllMkts P w.progId w.dexKey (commitTx c metas signers sPost) := by
   by_cases init : o = .initDex
   · subst o
-    exact oiInitDex_pres h bounds policy h22 run
+    exact initDex_preserves h bounds policy h22 run
   obtain ⟨t, run, commit⟩ := simple_default_run (by simpa [List.mem_cons, init] using scope) run
   rw [← commit]
   cases o
   all_goals simp at scope
   all_goals try contradiction
-  case updateOracle => exact oiUpdateOracle h bounds run
-  case createMarket => exact oiCreateMarket h bounds run
-  case resolveMarket => exact oiResolveMarket h bounds run
-  case closeAccount => exact oiCloseAccount h bounds run
+  case updateOracle => exact updateOracle_pres law h bounds run
+  case createMarket => exact createMarket_pres law h bounds run
+  case resolveMarket => exact resolveMarket_pres law h bounds run
+  case closeAccount => exact closeAccount_pres h bounds run
   case startWindDown =>
     obtain ⟨b, _, _, ⟨a, ha, _, _, hdr⟩, _⟩ := (startWindDown_effect bounds run).1
     have mem := (startWindDown_effect bounds run).2 b
@@ -222,16 +216,15 @@ theorem simple_preserves_oiLeRaw {o : LiveOp} {hCpi : VerifyCpiHandler} {sPost :
     · subst k
       cases Option.some.inj (ha.symm.trans ha'.1)
       change mktOf a = { mktOf b.mktAcct with status := STATUS_WINDDOWN } at hdr
-      have hOi : OiRawEq (mktOf b.mktAcct) (mktOf a) := by
-        rw [hdr]
-        exact ⟨rfl, rfl, rfl, rfl⟩
       have hMagic : (mktOf b.mktAcct).magic = (mktOf a).magic := by
         rw [hdr]
       have hDex : (mktOf b.mktAcct).dex = (mktOf a).dex := by
         rw [hdr]
-      exact hOi.toOiLeRaw (h b.mktKey b.mktAcct ⟨b.mkt_some, ⟨b.mkt_owner, b.mkt_size,
-        hMagic.trans ha'.2.1.2.2⟩, hDex.trans ha'.2.2⟩)
-    · exact oiKey_of_framed h fr eq a' ha'
+      have old := h b.mktKey b.mktAcct ⟨b.mkt_some, ⟨b.mkt_owner, b.mkt_size,
+        hMagic.trans ha'.2.1.2.2⟩, hDex.trans ha'.2.2⟩
+      rw [hdr]
+      exact law.windDown old
+    · exact keyOk_of_framed h fr eq a' ha'
   case' initPortfolio =>
     obtain ⟨b, _, ⟨a, ha, _, _, _, _⟩, _⟩ := (initPortfolio_effect bounds run).1
     obtain ⟨_, ho, sz, _, mem⟩ := (initPortfolio_effect bounds run).2 b
@@ -249,12 +242,12 @@ theorem simple_preserves_oiLeRaw {o : LiveOp} {hCpi : VerifyCpiHandler} {sPost :
     intro k a' ha'
     by_cases eq : k = b.pflKey
     · subst k
-      exact oiKey_of_sized ha (by assumption) (by decide) a' ha'
-    · exact oiKey_of_framed h fr eq a' ha'
+      exact keyOk_of_sized ha (by assumption) (by decide) a' ha'
+    · exact keyOk_of_framed h fr eq a' ha'
 
 
-end Percolator.Verify.AbstractOiLeRawSimple
+end Percolator.Verify.AbstractCoreTxWireSimple
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractOiLeRawSimple."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractCoreTxWireSimple."

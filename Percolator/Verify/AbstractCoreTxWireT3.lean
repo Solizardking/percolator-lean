@@ -1,8 +1,13 @@
-import Percolator.Verify.AbstractOiLeRawKernels
+import Percolator.Verify.AbstractCoreTxWireKernels
 
-/-! Op 11 (`trade`) preserves `AllMarketsOiLeRaw` (Issue #135). -/
+/-!
+# Op 11 (`trade`) preserves `AllMkts P`
 
-namespace Percolator.Verify.AbstractOiLeRawT3
+Readback for the dex / market / two portfolios over the generic `tradeCore` / `tradeNettedCore`
+steps of `AbstractCoreTxWireKernels`.
+-/
+
+namespace Percolator.Verify.AbstractCoreTxWireT3
 
 open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedChainSums
 open LeanSVM.Verify.MathSpecs LeanSVM.Verify.AgaveAuto LeanSVM.Verify.TxCommitAuto TypedTradeWire3
@@ -10,7 +15,9 @@ open TxCommitFrame Classical
 open TypedTradeWire1 (dmp_mkt_mem)
 open AbstractMarketSumsTransport AbstractMarketSumsT1 AbstractMarketSumsT3
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
-open TypedPoolBucketTradeRules AbstractOiLeRawBase AbstractOiLeRawKernels
+open TypedPoolBucketTradeRules AbstractCoreTxWireBase AbstractCoreTxWireLaw AbstractCoreTxWireKernels
+
+variable {P : Market → Prop}
 
 private theorem pure_ite_bind' {α β : Type} {c : Prop} [Decidable c] {a b : SolanaM α} [SvmPeel.PureOp a]
     [SvmPeel.PureOp b] {f : α → SolanaM β} {r : β} {s s' : SvmState}
@@ -18,14 +25,14 @@ private theorem pure_ite_bind' {α β : Type} {c : Prop} [Decidable c] {a b : So
   split at h
   all_goals exact (SvmPeel.bind_pureM_ok h).imp fun _ => And.right
 
-private theorem trade_oi (w : TypedWorld)
+private theorem trade_step (law : MktLaw P) (w : TypedWorld)
     {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
     {hCpi : VerifyCpiHandler} {sPost : SvmState} (hB : AgaveTxBounds c metas signers ix)
     (hRun : handleTrade ACC_MEM_LO (serializeTxWithCpi c metas signers ix w.progId hCpi) = .ok () sPost)
     (qf : QuadFrame ((fullBundle hB w.progId).dataPtr 0) ((fullBundle hB w.progId).dataPtr 1)
       ((fullBundle hB w.progId).dataPtr 2) ((fullBundle hB w.progId).dataPtr 4)) :
-    OiLeRawMkt (Market.read ((fullBundle hB w.progId).sPreCpi hCpi) ((fullBundle hB w.progId).dataPtr 1)) →
-      OiLeRawMkt (Market.read sPost ((fullBundle hB w.progId).dataPtr 1)) := by
+    P (Market.read ((fullBundle hB w.progId).sPreCpi hCpi) ((fullBundle hB w.progId).dataPtr 1)) →
+      P (Market.read sPost ((fullBundle hB w.progId).dataPtr 1)) := by
   let b := fullBundle hB w.progId
   change handleTrade ACC_MEM_LO (b.sPreCpi hCpi) = .ok () sPost at hRun
   unfold handleTrade at hRun
@@ -46,27 +53,27 @@ private theorem trade_oi (w : TypedWorld)
   have qf' : QuadFrame (AccountView.dataPtr (accPtr ACC_MEM_LO b.specs 0))
     (AccountView.dataPtr (accPtr ACC_MEM_LO b.specs 1)) (AccountView.dataPtr (accPtr ACC_MEM_LO b.specs 2))
     (AccountView.dataPtr (accPtr ACC_MEM_LO b.specs 4)) := qf
-  svm_symexec +split hRun using [core_oi_top, netted_oi_top]
+  svm_symexec +split hRun using [core_step_top, netted_step_top]
   all_goals
     intro pre
     have mem0 : SymExec.MemBelowSpOr (b.sPreCpi hCpi) s₁₅ (fun _ => False) := by svm_frame_close
-    have p0 : OiLeRawMkt (Market.read s₁₅ (AccountView.dataPtr (accPtr ACC_MEM_LO b.specs 1))) :=
-      ((QOiRaw.of_stackOnly qf'.pfL.vm (mem0.to_memStackOr hHi)).toEq qf'.pfL.vm).toOiLeRaw pre
+    have p0 : P (Market.read s₁₅ (AccountView.dataPtr (accPtr ACC_MEM_LO b.specs 1))) :=
+      P_of_stackOnly qf'.pfL.vm (mem0.to_memStackOr hHi) pre
     first
-      | exact htradeCore_1.1 p0
-      | exact htradeNettedCore_1.1 p0
+      | exact (htradeCore_1 P law).1 p0
+      | exact (htradeNettedCore_1 P law).1 p0
 
-/-- Op 11 (`trade`) preserves `AllMarketsOiLeRaw`. -/
-theorem trade_preserves_oiLeRaw (w : TypedWorld) {c : AccountDb} {metas : List TxAccMeta}
+/-- Op 11 (`trade`) preserves `AllMkts P`. -/
+theorem trade_preserves (law : MktLaw P) (w : TypedWorld) {c : AccountDb} {metas : List TxAccMeta}
     {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler} {sPost : SvmState}
     (hB : AgaveTxBounds c metas signers ix)
     (run : LiveOp.trade.handler ACC_MEM_LO (serializeTxWithCpi c metas signers ix w.progId hCpi) = .ok () sPost)
-    (h : AllMarketsOiLeRaw w.progId w.dexKey c) :
-    AllMarketsOiLeRaw w.progId w.dexKey (commitTx c metas signers sPost) := by
+    (h : AllMkts P w.progId w.dexKey c) :
+    AllMkts P w.progId w.dexKey (commitTx c metas signers sPost) := by
   obtain ⟨len, _, dex, mkt, left, right, body, _⟩ := handleTrade_credit_spec w hB run
   let b := fullBundle hB w.progId
   have qf := owned_quad dex mkt left right (by simp) (by simp) (by simp) (by simp) (by simp) (by simp)
-  have oiCpi := trade_oi w hB run qf
+  have oiCpi := trade_step law w hB run qf
   obtain ⟨_, mp, _⟩ := body.effect
   have mem : MemStackOr b.sPre sPost (b.inDirtyDataSlots [0, 1, 2, 4]) :=
     (body.frame.to_memStackOr (Nat.le_refl _)).weaken (dataSlots_wall dex mkt left right)
@@ -102,25 +109,25 @@ theorem trade_preserves_oiLeRaw (w : TypedWorld) {c : AccountDb} {metas : List T
       exact hd
     have preMkt : MarketAt w.progId w.dexKey c (b.key ⟨1, by omega⟩) (b.acct ⟨1, by omega⟩) :=
       ⟨mkt.old, mkt.is, preDex⟩
-    have preOi : OiLeRawMkt (Market.read (b.sPreCpi hCpi) (b.dataPtr 1)) := by
+    have preOi : P (Market.read (b.sPreCpi hCpi) (b.dataPtr 1)) := by
       rw [hm, preRd]
       exact h _ _ preMkt
     rw [postRd]
     exact oiCpi preOi
   by_cases eD : k = b.key ⟨0, by omega⟩
   · subst k
-    exact oiKey_of_sized rd.lookup (rd.data_size_eq.trans dex.is.2.1) (by decide)
+    exact keyOk_of_sized rd.lookup (rd.data_size_eq.trans dex.is.2.1) (by decide)
   by_cases eL : k = b.key ⟨2, by omega⟩
   · subst k
-    exact oiKey_of_sized rl.lookup (rl.data_size_eq.trans left.is.2.1) (by decide)
+    exact keyOk_of_sized rl.lookup (rl.data_size_eq.trans left.is.2.1) (by decide)
   by_cases eR : k = b.key ⟨4, by omega⟩
   · subst k
-    exact oiKey_of_sized rr.lookup (rr.data_size_eq.trans right.is.2.1) (by decide)
-  exact oiKey_of_framed h fr (not_or.mpr ⟨eD, not_or.mpr ⟨eM, not_or.mpr ⟨eL, eR⟩⟩⟩)
+    exact keyOk_of_sized rr.lookup (rr.data_size_eq.trans right.is.2.1) (by decide)
+  exact keyOk_of_framed h fr (not_or.mpr ⟨eD, not_or.mpr ⟨eM, not_or.mpr ⟨eL, eR⟩⟩⟩)
 
 
-end Percolator.Verify.AbstractOiLeRawT3
+end Percolator.Verify.AbstractCoreTxWireT3
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractOiLeRawT3."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractCoreTxWireT3."

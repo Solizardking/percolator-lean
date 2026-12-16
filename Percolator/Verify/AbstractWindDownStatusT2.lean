@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractWindDownStatusT13
-import Percolator.Verify.AbstractOiLeRawT2
+import Percolator.Verify.AbstractOiLeRawKernels
 import Percolator.Verify.AbstractWindDownBookT2Prefix
 import LeanSVM.Verify.Hygiene
 
@@ -14,7 +14,7 @@ namespace Percolator.Verify.AbstractWindDownStatusT2
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator TypedChainComposition TypedChainSums TypedTradeWire1
   TypedTradeWire2 TypedLiqPhases TypedKernelInvPfl Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-  AbstractLiqMode1Base TypedLiqId TypedLiqEnv4 LeanSVM.Verify.AgaveAuto AbstractMarketSumsTransport AbstractOiLeRawT2Fee
+  AbstractLiqMode1Base TypedLiqId TypedLiqEnv4 LeanSVM.Verify.AgaveAuto AbstractMarketSumsTransport
   AbstractWindDownBookT2FeeAux AbstractWindDownBookT2Fee TypedCoreInsBufLink TypedInsuranceSpecs
   TypedCoreLiveOpsDischarge AbstractWindDownStatusBase AbstractWindDownStatusT13
 
@@ -164,7 +164,8 @@ theorem liquidate_preserves_validStatus {w : TypedWorld} {c : AccountDb}
   have roomFee : StackRoom feeIn 904 := (steps.trans feeStep.1).room_after (room0.mono (by omega))
   obtain ⟨feeDS, fee, FS⟩ := fee_stage P pf hnd inv policy h22 signer scope hi roomFee cert act
     (congrArg PortfolioHeader.capital header) (congrArg Leg.lockedMm (legs i hi)) metadata bound vm feeRun
-  obtain ⟨feeMktEq, _, _⟩ := oi_fee_stage P pf hnd policy h22 hi roomFee cert
+  obtain ⟨feeMktEq, _, _⟩ := AbstractCoreTxWireT2Fee.fee_stage_keyOk (P := AbstractOiLeRawBase.OiLeRawMkt)
+    P pf hnd policy h22 hi roomFee cert
     (congrArg PortfolioHeader.capital header) (congrArg Leg.lockedMm (legs i hi)) metadata bound vm feeRun
   obtain ⟨_, dsB, BFA⟩ := book_fee_credit P pf hnd inv policy h22 hi roomFee cert
     (congrArg PortfolioHeader.capital header) (congrArg Leg.lockedMm (legs i hi)) metadata bound vm feeRun

@@ -243,18 +243,10 @@ theorem settle_oiRaw_idk {d m p : Ptr} (pf : PFrame d m p) {i : UInt64} (hi : i.
       | ikORs)
   · omega
 
-theorem free_oiRaw {d m p : Ptr} (pf : PFrame d m p) {i : UInt64} (hi : i.toNat < 8)
-    {s t : SvmState} (h : freeLegIfEmpty p i s = .ok () t) :
-    OiRawEq (Market.read s m) (Market.read t m) := by
-  obtain ⟨-, -, -, -, -, -, hm⟩ := freeLegIfEmpty_spec pf i hi s t h
-  rw [hm]
-  exact ⟨rfl, rfl, rfl, rfl⟩
-
 theorem settle_oiRaw {d m p : Ptr} (pf : PFrame d m p) {i : UInt64} (hi : i.toNat < 8)
     {curSlot rr : UInt64} {ab : Bool} {s t : SvmState} (room : StackRoom s 56)
     (h : settleAndRefreshLeg d m p i curSlot ab s = .ok rr t) : QOiRaw m s t :=
   ((settle_oiRaw_idk pf hi curSlot ab).run (fun _ => room) h).2
-
 
 end Percolator.Verify.AbstractOiLeRawIdK
 

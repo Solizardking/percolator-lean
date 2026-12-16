@@ -1,6 +1,6 @@
 import Percolator.Verify.TypedResolveDebtLegKernels
 import Percolator.Verify.TypedResolveDebtSimpleA
-import Percolator.Verify.AbstractOiLeRawT1
+import Percolator.Verify.AbstractOiLeRawKernels
 import LeanSVM.Verify.Hygiene
 /-! Split helper for `TypedResolveDebtDmp` (Issue #158). -/
 namespace Percolator.Verify.TypedResolveDebtDmp0

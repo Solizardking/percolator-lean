@@ -1,9 +1,4 @@
-import Percolator.Verify.AbstractOiLeRawVault
-import Percolator.Verify.AbstractOiLeRawSimple
-import Percolator.Verify.AbstractOiLeRawT1
-import Percolator.Verify.AbstractOiLeRawT2
-import Percolator.Verify.AbstractOiLeRawT3
-import Percolator.Verify.AbstractOiLeRawT4
+import Percolator.Verify.AbstractOiLeRawKernels
 
 /-!
 # `oi ≤ rawBasis` and `RawOi` Trace Invariant from Genesis (Issue #135)
@@ -12,13 +7,14 @@ All 21 live Core ops preserve `AllMarketsOiLeRaw`:
 `M.oiLong.toNat ≤ M.rawBasisLong.toNat ∧ M.oiShort.toNat ≤ M.rawBasisShort.toNat`
 for every live market belonging to `w.dexKey`. In particular, this directly derives
 `RawOi M` (`(M.rawBasisLong = 0 → M.oiLong = 0) ∧ (M.rawBasisShort = 0 → M.oiShort = 0)`)
-from clean `InitDex` genesis along any vault-scoped Agave trace.
+from clean `InitDex` genesis along any vault-scoped Agave trace. Every statement is the
+`AbstractCoreTxWireTrace` keystone at `oiLaw`.
 -/
 
 namespace Percolator.Verify.AbstractOiLeRawTrace
 
 open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedChainSums
-open AbstractOiLeRawBase
+open AbstractOiLeRawBase AbstractOiLeRawKernels AbstractCoreTxWireTrace
 
 /-- All 21 live opcodes preserve `AllMarketsOiLeRaw`. -/
 theorem live_op_preserves_oiLeRaw {w : TypedWorld} {o : LiveOp}
@@ -30,28 +26,13 @@ theorem live_op_preserves_oiLeRaw {w : TypedWorld} {o : LiveOp}
     (signer : ExtendedSignerOk w.isOffCurve w.allowedSigners w.allowedInboundPdas signers)
     (scope : w.VaultSeedScope o metas)
     (run : o.handler ACC_MEM_LO (serializeTxWithCpi c metas signers ix w.progId hCpi) = .ok () sPost) :
-    AllMarketsOiLeRaw w.progId w.dexKey (commitTx c metas signers sPost) := by
-  cases o
-  all_goals first
-    | (refine AbstractOiLeRawVault.vault_preserves_oiLeRaw ?_ h bounds policy h22 run
-       decide)
-    | (refine AbstractOiLeRawSimple.simple_preserves_oiLeRaw ?_ h bounds policy h22 run
-       decide)
-    | (refine AbstractOiLeRawT1.trade1_preserves_oiLeRaw ?_ h bounds run
-       decide)
-    | exact AbstractOiLeRawT2.liquidate_preserves_oiLeRaw bounds inv h policy h22 signer scope run
-    | exact AbstractOiLeRawT3.trade_preserves_oiLeRaw w bounds run h
-    | exact AbstractOiLeRawT4.tradeWithMatcher_preserves_oiLeRaw w bounds policy h run
+    AllMarketsOiLeRaw w.progId w.dexKey (commitTx c metas signers sPost) :=
+  live_op_preserves oiLaw inv h bounds policy h22 signer scope run
 
 theorem typedChainStep_preserves_oiLeRaw {w : TypedWorld} {k : StepKind}
     {c c' : AccountDb} (step : TypedChainStep w k c c') (inv : w.Inv c)
-    (h : AllMarketsOiLeRaw w.progId w.dexKey c) : AllMarketsOiLeRaw w.progId w.dexKey c' := by
-  cases step with
-  | tick hAccts => exact AllMarketsOiLeRaw.of_accts_eq h hAccts
-  | external ext hNe hExt => exact AllMarketsOiLeRaw.of_external h hNe hExt
-  | failed => exact h
-  | live o c metas signers ix hCpi sPost hB hPol h22 hSign hRun hScope =>
-    exact live_op_preserves_oiLeRaw inv h hB hPol h22 hSign hScope hRun
+    (h : AllMarketsOiLeRaw w.progId w.dexKey c) : AllMarketsOiLeRaw w.progId w.dexKey c' :=
+  typedChainStep_preserves oiLaw step inv h
 
 theorem core_dispatch_preserves_oiLeRaw {w : TypedWorld}
     {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
@@ -63,24 +44,19 @@ theorem core_dispatch_preserves_oiLeRaw {w : TypedWorld}
     (h : AllMarketsOiLeRaw w.progId w.dexKey c) :
     AllMarketsOiLeRaw w.progId w.dexKey
       (executeChainTxnWithCpi c w.progId Percolator.Core.dispatch metas signers ix hCpi) :=
-  (typed_of_exec w bounds policy h22 signer scope).elim fun _ step =>
-    typedChainStep_preserves_oiLeRaw step inv h
+  core_dispatch_preserves oiLaw bounds policy h22 signer scope inv h
 
 theorem agaveStep_preserves_oiLeRaw {w : TypedWorld}
     {c c' : AccountDb} {sg : List Pubkey} {h : w.Step c c' sg} (scope : VaultScopedStep w h)
     (inv : w.Inv c) (hOi : AllMarketsOiLeRaw w.progId w.dexKey c) :
     AllMarketsOiLeRaw w.progId w.dexKey c' :=
-  scope.typed.elim fun _ step => typedChainStep_preserves_oiLeRaw step inv hOi
+  agaveStep_preserves oiLaw scope inv hOi
 
 theorem programAgaveTrace_preserves_oiLeRaw {w : TypedWorld}
     {c0 cN : AccountDb} {tr : w.AgaveTrace c0 cN} (scope : VaultScopedTrace w tr) (h0 : w.Inv c0)
     (hOi : AllMarketsOiLeRaw w.progId w.dexKey c0) :
-    AllMarketsOiLeRaw w.progId w.dexKey cN := by
-  induction scope with
-  | refl => exact hOi
-  | step pre sc ih =>
-    exact agaveStep_preserves_oiLeRaw sc
-      (TypedComposition.programAgaveTrace_preserves_globalInv w pre h0).1 ih
+    AllMarketsOiLeRaw w.progId w.dexKey cN :=
+  programAgaveTrace_preserves oiLaw scope h0 hOi
 
 /-- Every live market on a genesis-reachable Agave trace satisfies `oi ≤ rawBasis` on both sides. -/
 theorem programAgaveTrace_oiLeRaw_from_genesis (w : TypedWorld)
@@ -89,9 +65,7 @@ theorem programAgaveTrace_oiLeRaw_from_genesis (w : TypedWorld)
     (step : TypedGenesisReachable.InitDexStep w c0 signers mintKey payer c1)
     {trace : w.AgaveTrace c1 cN} (scope : VaultScopedTrace w trace) :
     AllMarketsOiLeRaw w.progId w.dexKey cN :=
-  have start := TypedGenesisReachable.genesis_initDex_establishes_globalInv w genesis step
-  programAgaveTrace_preserves_oiLeRaw scope start.1
-    (AllMarketsOiLeRaw.of_initDex_genesis w genesis step)
+  programAgaveTrace_from_genesis oiLaw w genesis step scope
 
 /-- Corollary: `RawOi` (`rawBasis = 0 → oi = 0`) holds for every live market reachable from genesis. -/
 theorem programAgaveTrace_rawOi_from_genesis (w : TypedWorld)
@@ -102,7 +76,6 @@ theorem programAgaveTrace_rawOi_from_genesis (w : TypedWorld)
     {k : Pubkey} {a : ChainAcct} (hm : MarketAt w.progId w.dexKey cN k a) :
     TypedWindDownLosingComplete.RawOi (mktOf a) :=
   (programAgaveTrace_oiLeRaw_from_genesis w genesis step scope k a hm).toRawOi
-
 
 end Percolator.Verify.AbstractOiLeRawTrace
 

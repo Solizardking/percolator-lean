@@ -1,9 +1,14 @@
-import Percolator.Verify.AbstractOiLeRawKernels
+import Percolator.Verify.AbstractCoreTxWireKernels
 import Percolator.Verify.AbstractMarketSumsT4
 
-/-! Settlement loop `OiLeRawMkt` induction for Op 23 (`tradeWithMatcher`) (Issue #135). -/
+/-!
+# Op 23 (`tradeWithMatcher`): settlement-loop induction and multi-market commit for `AllMkts P`
 
-namespace Percolator.Verify.AbstractOiLeRawT4Loop
+`settle_loop_pres` carries `P` on every listed market through `settleMatcherOffersLoop`, and
+`multi_commit` is the dex / taker / LP / matcher-context / `k`-market commit transport.
+-/
+
+namespace Percolator.Verify.AbstractCoreTxWireT4Loop
 
 open LeanSVM LeanSVM.Input LeanSVM.Math LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open LeanSVM.Verify.TxCommitAuto LeanSVM.Verify.FrameAuto LeanSVM.Verify.AgaveAuto
@@ -12,9 +17,11 @@ open Percolator.Core.Kernels hiding getClockSlot
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedChainComposition TypedTradeWire3 AbstractMarketSumsT1 AbstractMarketSumsT3
 open AbstractMarketSumsT4 TypedChainSums AbstractMarketSumsTransport TxCommitFrame Classical
-open TypedPoolBucketTradeRules AbstractOiLeRawBase AbstractOiLeRawKernels
+open TypedPoolBucketTradeRules AbstractCoreTxWireBase AbstractCoreTxWireLaw AbstractCoreTxWireKernels
 
-theorem settleOiLeRaw {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey}
+variable {P : Market → Prop}
+
+theorem settle_loop_pres (law : MktLaw P) {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey}
     {ix : ByteArray} {progId : Pubkey} (b : TxSlotBundle c metas signers ix progId metas.length)
     {mktArr ctxBuf k argsBuf : Ptr} {i : UInt64} {s sEnd : SvmState}
     (hiLe : i.toNat ≤ k.toNat) (hkLe : k.toNat ≤ 8) (hMLen : 6 + k.toNat ≤ metas.length)
@@ -28,8 +35,8 @@ theorem settleOiLeRaw {c : AccountDb} {metas : List TxAccMeta} {signers : List P
     (hRd : ∀ j : Nat, i.toNat ≤ j → j < k.toNat →
       s.readU64 (mktArr + UInt64.ofNat (j * 8)) = b.slotPtr (6 + j))
     (hOk : settleMatcherOffersLoop (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 3) ctxBuf i s = .ok () sEnd)
-    (hPre : ∀ j : Nat, j < k.toNat → OiLeRawMkt (Market.read s (b.dataPtr (6 + j)))) :
-    ∀ j : Nat, j < k.toNat → OiLeRawMkt (Market.read sEnd (b.dataPtr (6 + j))) := by
+    (hPre : ∀ j : Nat, j < k.toNat → P (Market.read s (b.dataPtr (6 + j)))) :
+    ∀ j : Nat, j < k.toNat → P (Market.read sEnd (b.dataPtr (6 + j))) := by
   have hStackLt : STACK_MEM_HI.toNat < ACC_MEM_LO.toNat := by decide
   have hHi64 : STACK_MEM_HI.toNat < 2 ^ 64 := by decide
   induction i using settleMatcherOffersLoop.induct generalizing s with
@@ -60,7 +67,7 @@ theorem settleOiLeRaw {c : AccountDb} {metas : List TxAccMeta} {signers : List P
       replace hOk := apply_ite (fun m : SolanaM Unit => m >>= _) (mode == 4) .. ▸ hOk
       obtain ⟨⟨⟩, corePost, run, hOk⟩ := (bind_ok_iff ..).mp hOk
       obtain ⟨q, _⟩ := tradeDispatch_spec _ qfBase ⟨by omega, by omega⟩ run
-      have oi := oi_dispatch _ qfBase (by omega) (by omega) run
+      have oi := dispatch_step _ qfBase (by omega) (by omega) run
       have hSpNext : (8 - (i + 1).toNat) * 3368 ≤ s₅.stackSp.toNat - 3368 := by
         rw [hI1, Nat.sub_add_eq, Nat.sub_one_mul, hSp16]
         exact Nat.sub_le_sub_right hSpLo 3368
@@ -77,11 +84,11 @@ theorem settleOiLeRaw {c : AccountDb} {metas : List TxAccMeta} {signers : List P
         simp only [inSpan, UInt64.reduceToNat] at hx
         unfold inSlotFull inSpanNat at hj
         omega
-      have hStep : ∀ j : Nat, j < k.toNat → OiLeRawMkt (Market.read corePost (b.dataPtr (6 + j))) := by
+      have hStep : ∀ j : Nat, j < k.toNat → P (Market.read corePost (b.dataPtr (6 + j))) := by
         intro j hj
         by_cases hji : j = i.toNat
         · subst j
-          exact oi.1 (hQuad16.2.1.symm ▸ hPre i.toNat hikNat)
+          exact (oi P law).1 (hQuad16.2.1.symm ▸ hPre i.toNat hikNat)
         · have o := hMkt j hj
           have clean : ∀ x : Ptr, inSpanNat (b.dataPtr (6 + j)) Market.size.toNat x → corePost.mem x = s.mem x :=
             fun x hx => cleanSlotData b
@@ -104,15 +111,15 @@ theorem settleOiLeRaw {c : AccountDb} {metas : List TxAccMeta} {signers : List P
     exact hPre
 
 
-/-- Op 23 multi-market commit transport for `AllMarketsOiLeRaw`. -/
-theorem oi_commit_multi {w : TypedWorld} {c : AccountDb} {metas : List TxAccMeta}
+/-- Op 23 multi-market commit transport for `AllMkts P`. -/
+theorem multi_commit {w : TypedWorld} {c : AccountDb} {metas : List TxAccMeta}
     {signers : List Pubkey} {ix : ByteArray} {sPost : SvmState} {n : Nat}
     (b : TxSlotBundle c metas signers ix w.progId n) (k : Nat) (hk : 6 + k ≤ n)
     (i0 i1 i3 i5 : Fin n) (v0 : i0.val = 0) (v1 : i1.val = 1) (v3 : i3.val = 3) (v5 : i5.val = 5)
     (dex : Owned b i0 Dex.size MAGIC_DEX) (left : Owned b i1 PflOff.size MAGIC_PORTFOLIO)
     (right : Owned b i3 PflOff.size MAGIC_PORTFOLIO)
     (mkt : ∀ j (hj : j < k), Owned b ⟨6 + j, by omega⟩ Market.size MAGIC_MARKET)
-    (h : AllMarketsOiLeRaw w.progId w.dexKey c)
+    (h : AllMkts P w.progId w.dexKey c)
     (mem : MemStackOr b.sPre sPost (fun x => b.inDirtySlots [i5.val] x ∨
       b.inDirtyDataSlots (i0.val :: i1.val :: i3.val :: (List.range k).map (6 + ·)) x))
     (magic5 : ∀ a', (commitTx c metas signers sPost).accts (b.key i5) = some a' →
@@ -120,9 +127,9 @@ theorem oi_commit_multi {w : TypedWorld} {c : AccountDb} {metas : List TxAccMeta
     (link : ∀ j, j < k → (Market.read b.sPre (b.dataPtr (6 + j))).dex = b.key i0)
     (mp : ∀ j, j < k → MktPres (Market.read b.sPre (b.dataPtr (6 + j)))
       (Market.read sPost (b.dataPtr (6 + j))))
-    (oiPost : (∀ j, j < k → OiLeRawMkt (Market.read b.sPre (b.dataPtr (6 + j)))) →
-      ∀ j, j < k → OiLeRawMkt (Market.read sPost (b.dataPtr (6 + j)))) :
-    AllMarketsOiLeRaw w.progId w.dexKey (commitTx c metas signers sPost) := by
+    (post : (∀ j, j < k → P (Market.read b.sPre (b.dataPtr (6 + j)))) →
+      ∀ j, j < k → P (Market.read sPost (b.dataPtr (6 + j)))) :
+    AllMkts P w.progId w.dexKey (commitTx c metas signers sPost) := by
   classical
   let kf : Nat → Pubkey := fun j => if h : 6 + j < n then b.key ⟨6 + j, h⟩ else w.dexKey
   have hkf (j : Nat) (hj : j < k) : kf j = b.key ⟨6 + j, by omega⟩ := by
@@ -166,37 +173,37 @@ theorem oi_commit_multi {w : TypedWorld} {c : AccountDb} {metas : List TxAccMeta
       have hd := ha.2.2
       rw [postRd, (mp j hj).2.1, link j hj] at hd
       exact hd
-    have hPreAll : ∀ j', j' < k → OiLeRawMkt (Market.read b.sPre (b.dataPtr (6 + j'))) := by
+    have hPreAll : ∀ j', j' < k → P (Market.read b.sPre (b.dataPtr (6 + j'))) := by
       intro j' hj'
       have pm := TxBuilderAuto.readStruct b (mkt j' hj').nd (svm_codec Market) (mkt j' hj').fits
       change Market.read b.sPre (b.dataPtr (6 + j')) = mktOf (b.acct ⟨6 + j', by omega⟩) at pm
       rw [pm]
       exact h _ _ ⟨(mkt j' hj').old, (mkt j' hj').is, (pm ▸ link j' hj').trans dexEq⟩
     rw [postRd]
-    exact oiPost hPreAll j hj
+    exact post hPreAll j hj
   by_cases e0 : x = b.key i0
   · subst x
-    exact oiKey_of_sized rd.lookup (rd.data_size_eq.trans dex.is.2.1) (by decide)
+    exact keyOk_of_sized rd.lookup (rd.data_size_eq.trans dex.is.2.1) (by decide)
   by_cases e1 : x = b.key i1
   · subst x
-    exact oiKey_of_sized rl.lookup (rl.data_size_eq.trans left.is.2.1) (by decide)
+    exact keyOk_of_sized rl.lookup (rl.data_size_eq.trans left.is.2.1) (by decide)
   by_cases e3 : x = b.key i3
   · subst x
-    exact oiKey_of_sized rr.lookup (rr.data_size_eq.trans right.is.2.1) (by decide)
+    exact keyOk_of_sized rr.lookup (rr.data_size_eq.trans right.is.2.1) (by decide)
   by_cases e5 : x = b.key i5
   · subst x
-    refine oiKey_of_nonlive fun a ha live => ?_
+    refine keyOk_of_nonlive fun a ha live => ?_
     rcases magic5 a ha with small | magic
     · have size := live.2.1
       change a.data.size = Market.size.toNat at size
       have := (by decide : 4 ≤ Market.size.toNat)
       omega
     · exact (by decide : MAGIC_MRET ≠ MAGIC_MARKET) (magic.symm.trans live.2.2)
-  exact oiKey_of_framed h fr fun hD => hD.elim e5 fun hD => hD.elim e0 fun hD => hD.elim e1 fun hD => hD.elim e3 hM
+  exact keyOk_of_framed h fr fun hD => hD.elim e5 fun hD => hD.elim e0 fun hD => hD.elim e1 fun hD => hD.elim e3 hM
 
 
-end Percolator.Verify.AbstractOiLeRawT4Loop
+end Percolator.Verify.AbstractCoreTxWireT4Loop
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractOiLeRawT4Loop."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractCoreTxWireT4Loop."
