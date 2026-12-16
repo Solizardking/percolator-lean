@@ -116,16 +116,22 @@ theorem checkedAuthority {field signer : Ptr} {tail : SolanaM Unit} {s t : SvmSt
 def LiveLeg (l : Leg) (m : Market) (slot : UInt64) : Prop := m.magic = MAGIC_MARKET ∧ l.bankruptMark = 0 ∧
   l.entryK = (if l.side == SIDE_LONG then m.kLong else m.kShort) ∧ (m.lastOracleSlot ≠ slot ∨ l.postOracle = 1)
 /-- Programs built from pure reads, scratch-stack writes and arithmetic preserve runtime handler and privileges. -/
+private def RtMeta (s t : SvmState) : Prop :=
+  t.cpiHandler = s.cpiHandler ∧ t.callerProgramId = s.callerProgramId ∧
+    t.callerSlotPrivileges = s.callerSlotPrivileges ∧ t.callerSlotOrigDataLens = s.callerSlotOrigDataLens
+private theorem RtMeta.refl (s : SvmState) : RtMeta s s := ⟨rfl, rfl, rfl, rfl⟩
+private theorem RtMeta.trans {s t u : SvmState} (h : RtMeta s t) (g : RtMeta t u) : RtMeta s u :=
+  ⟨g.1.trans h.1, g.2.1.trans h.2.1, g.2.2.1.trans h.2.2.1, g.2.2.2.trans h.2.2.2⟩
 private def RtPres {α : Type} (m : SolanaM α) : Prop :=
-  ∀ s a s', m s = .ok a s' → SplTransport.TailMeta s s'
+  ∀ s a s', m s = .ok a s' → RtMeta s s'
 private theorem RtPres.of_pureM {α : Type} {m : SolanaM α} (hp : PureM m) : RtPres m :=
-  fun s a s' h => hp s a s' h ▸ .refl _
+  fun s a s' h => hp s a s' h ▸ RtMeta.refl _
 private theorem RtPres.bind {α β : Type} {m : SolanaM α} {f : α → SolanaM β}
     (hm : RtPres m) (hf : ∀ a, RtPres (f a)) : RtPres (m >>= f) := fun s b s' h =>
   have ⟨a, s1, h1, h2⟩ := (bind_ok_iff ..).mp h
   (hm s a s1 h1).trans (hf a s1 b s' h2)
 private theorem RtPres.md (a b denom : UInt64) : RtPres (LeanSVM.Math.mulDiv64 a b denom) := fun s q s' h =>
-  (mulDiv64_state_eq a b denom q s s' h).elim (· ▸ .refl _) (· ▸ ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩)
+  (mulDiv64_state_eq a b denom q s s' h).elim (· ▸ RtMeta.refl _) (· ▸ ⟨rfl, rfl, rfl, rfl⟩)
 private theorem liveLegRt (f lp m pid cur : Ptr) : RtPres (verifyLegFreshAgainstMkt f lp m pid cur true) := by
   unfold verifyLegFreshAgainstMkt effQtyCeil computeMarginWithAdlFloor computeMarginReq LeanSVM.Math.mulDiv64Ceil
   simp only [Bool.or_true, ↓reduceIte]
@@ -137,10 +143,10 @@ private theorem liveLegRt (f lp m pid cur : Ptr) : RtPres (verifyLegFreshAgainst
     | split
 private structure FreshFrame (n : Nat) (s t : SvmState) : Prop where
   stack : StackStep s t n
-  rt : SplTransport.TailMeta s t
+  rt : RtMeta s t
   above : ∀ x : Ptr, s.stackSp.toNat ≤ x.toNat → t.mem x = s.mem x
 private theorem FreshFrame.refl (s : SvmState) (n : Nat) : FreshFrame n s s :=
-  ⟨StackStep.refl s n, .refl s, fun _ _ => rfl⟩
+  ⟨StackStep.refl s n, RtMeta.refl s, fun _ _ => rfl⟩
 private theorem FreshFrame.trans {n m : Nat} {s t u : SvmState}
     (h : FreshFrame n s t) (g : FreshFrame m t u) : FreshFrame (n + m) s u :=
   ⟨h.stack.trans g.stack, h.rt.trans g.rt, fun x hx => (g.above x (Nat.le_trans h.stack.2 hx)).trans (h.above x hx)⟩
@@ -256,6 +262,7 @@ theorem withdraw_fresh {b : Slots c metas signers ix pid} {tail : SolanaM Unit} 
       449 ≤ fresh.stackSp.toNat ∧ fresh.stackSp.toNat ≤ STACK_MEM_HI.toNat ∧
       fresh.cpiHandler = hCpi ∧ fresh.callerProgramId = pubkeyToBytes pid ∧
       fresh.callerSlotPrivileges = b.sPre.callerSlotPrivileges ∧
+      fresh.callerSlotOrigDataLens = b.sPre.callerSlotOrigDataLens ∧
       SiblingsFresh b.sPre (b.dataPtr 1) b.progIdPtr start count c.slot 0 ∧ tail fresh = .ok () post := by
   obtain ⟨cur, clk, hClk, run⟩ := (bind_ok_iff ..).mp h
   have hReset := serializeTx_resets_runtime c metas signers ix pid
@@ -273,7 +280,10 @@ theorem withdraw_fresh {b : Slots c metas signers ix pid} {tail : SolanaM Unit} 
   have sf : FreshFrame 80 (b.sPreCpi hCpi) (contextState clk b.progIdPtr start count) := by
     refine ⟨⟨hSp0 ▸ (by decide : STACK_MEM_HI.toNat - 80 ≤ contextPtr.toNat),
       hSp0 ▸ (by decide : contextPtr.toNat ≤ STACK_MEM_HI.toNat)⟩,
-      ⟨hClkFr.cpiEq, hClkFr.progEq, hClkFr.txAllocEq, hClkFr.privEq, hClkFr.baseEq, hClkFr.linkEq⟩, fun x hx => ?_⟩
+      ⟨hClkFr.cpiEq, hClkFr.progEq, hClkFr.privEq,
+        (show (contextState clk b.progIdPtr start count).callerSlotOrigDataLens = clk.callerSlotOrigDataLens from
+          rfl).trans (let ⟨_, _, e⟩ := TypedToken2022Guard.getClockSlot_plain hGet
+          e ▸ rfl)⟩, fun x hx => ?_⟩
     have kp (st : SvmState) (o v : Ptr) (ho : (contextPtr + o).toNat + 8 ≤ STACK_MEM_HI.toNat) :
         (st.writeU64 (contextPtr + o) v).mem x = st.mem x :=
       stackOnly_preserves_accMem (stackOnly_writeU64 v ho) (hSp0 ▸ hx)
@@ -288,7 +298,8 @@ theorem withdraw_fresh {b : Slots c metas signers ix pid} {tail : SolanaM Unit} 
     readU64_writeU64_disjoint_span] at hfresh
   exact ⟨fresh, fun x hx => ff.above x (Nat.le_of_not_gt fun hs => hx (Or.inl hs)),
     fun j hj => (leg_kept hf (UInt64.lt_iff_toNat_lt.mp hj) top ff).trans (readCpi Leg.read b _),
-    Nat.le_trans (hSp0 ▸ by decide) ff.stack.1, ff.stack.2, ff.rt.1, ff.rt.2.1.trans hReset.2.2.2.2, ff.rt.2.2.2.1,
+    Nat.le_trans (hSp0 ▸ by decide) ff.stack.1, ff.stack.2, ff.rt.1, ff.rt.2.1.trans hReset.2.2.2.2, ff.rt.2.2.1,
+    ff.rt.2.2.2,
     (readCpi (fun s _ => SiblingsFresh s _ _ _ _ _ 0) b 0).mp hfresh, next⟩
 end Percolator.Verify.AbstractVaultSpecs
 #eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractVaultSpecs."

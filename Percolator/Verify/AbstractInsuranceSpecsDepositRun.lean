@@ -26,9 +26,9 @@ private theorem depositNavOfRun {β : Type} {kind : UInt8} {mData : Ptr} {f : UI
   · have hNav := u64_add_toNat_noWrap hadd
     have e := Nat.mul_le_mul_right 10_000 (UInt64.le_iff_toNat_le.mp hreq)
     rw [hmulDiv_2, hNav] at e
-    exact ⟨_, s₁, hstack, cfgEq_of_swap (.mulDiv64 _ _ _) hmulDiv, hframe,
+    exact ⟨_, s₁, hstack, cfgEq_of_swap (.mulDiv64 _ _ _) (.mulDiv64 _ _ _) hmulDiv, hframe,
       fun _ => ⟨hNav, hadd, Nat.le_trans e (Nat.div_mul_le_self _ _)⟩, fun hne => absurd hc hne, h⟩
-  · exact ⟨_, s, .refl _ _, ⟨rfl, rfl⟩, .refl _ _, fun h0 => absurd h0 hc, fun _ => rfl, h⟩
+  · exact ⟨_, s, .refl _ _, ⟨rfl, rfl, rfl⟩, .refl _ _, fun h0 => absurd h0 hc, fun _ => rfl, h⟩
 set_option hygiene false in
 scoped macro "depositGate% " rest:term : term =>
   `(insAccounts% srcTok, parseIxOnly input s = .ok (n, pool, ix, progId) s ∧ 10 ≤ n.toNat ∧ 9 ≤ ix.len.toNat ∧
@@ -102,9 +102,9 @@ theorem Kit.depositK_run {k : UInt8} {input : Ptr} {s s' : SvmState} (hSp : Math
     · have ha := UInt64.lt_iff_toNat_lt.mp hreq_23
       have hm := u64_sub_toNat_noWrap (Nat.le_of_lt ha)
       have hn := u64_add_toNat_noWrap hadd
-      exact ⟨_, _, s1, .refl _ _, ⟨rfl, rfl⟩, .refl _ _, Or.inl ⟨congrArg UInt64.toNat hc, ha, hm, hn, by omega⟩,
+      exact ⟨_, _, s1, .refl _ _, ⟨rfl, rfl, rfl⟩, .refl _ _, Or.inl ⟨congrArg UInt64.toNat hc, ha, hm, hn, by omega⟩,
         hc ▸ Nat.zero_le _, h⟩
-    · exact ⟨_, _, s1₁, hstack, cfgEq_of_swap (.mulDiv64 _ _ _) hmulDiv, hframe,
+    · exact ⟨_, _, s1₁, hstack, cfgEq_of_swap (.mulDiv64 _ _ _) (.mulDiv64 _ _ _) hmulDiv, hframe,
         Or.inr ⟨Nat.pos_of_ne_zero fun hz => hc (UInt64.toNat_inj.mp hz), hmulDiv_1, UInt64.lt_iff_toNat_lt.mp hreq_24,
           hmulDiv_2, u64_add_toNat_noWrap hadd⟩, (u64_add_toNat_noWrap hadd).symm ▸ Nat.le_add_right _ _, h⟩
   rw [← mintTail] at h
@@ -141,17 +141,18 @@ theorem Kit.depositK_run {k : UInt8} {input : Ptr} {s s' : SvmState} (hSp : Math
     have hMS8 : MemStackOr s sm₈ (moduleWrites pool receipt) := by
       unfold moduleWrites
       svm_frame_close
-    obtain ⟨hL', e1, headers, market⟩ := LiquidityLayout.transport hL hMS8 (fun _ h => h) (fun _ h => Or.inr h)
-      (by simp) (by simp)
-    have mh := headers mkt (by simp)
     obtain ⟨lo7, hi7⟩ := hstack.room_after (need := 617) hSpm
     have ecp : CfgEq s sm₇ := by
       simp only [hsm₇, hsm₆, hsm₅, hsm₄, hsm₃, hsm₂, CfgEq, writeU64_cpi, writeU32_cpi, writeU64_link,
-        writeU32_link]
+        writeU32_link, writeU64_priv, writeU32_priv]
       exact hgetClockSlot.trans (hcpm.trans (hcp2.trans hCp1))
-    have hLink8 : sm₈.linkedCalleeProgs = [] := hstackAlloc_1.2.trans (ecp.2.trans hLink)
+    obtain ⟨hL', e1, headers, market, wrt⟩ := hL.toLiquidityLayout.transport hMS8 (hstackAlloc_1.2.2.trans ecp.2.2)
+      (fun _ h => h) (fun _ h => Or.inr h) (by simp) (by simp)
+    have mh := headers mkt (by simp)
+    have hLink8 : sm₈.linkedCalleeProgs = [] := hstackAlloc_1.2.1.trans (ecp.2.1.trans hLink)
     obtain ⟨hNW2, hI, hFr, hSt, hP, hR⟩ := cpiDepositCore_ok (poolCashOff_fit k) (by omega) (by omega) hLink8
-      hstackAlloc_3 (mh.owner.trans (hreq_16.trans e1.symm)) (mh.dataLen ▸ hreq_17) hL'
+      hstackAlloc_3 (mh.owner.trans (hreq_16.trans e1.symm)) (mh.dataLen ▸ hreq_17)
+      ⟨hL', wrt.trans hL.mktCallerWritable⟩
       (e1 ▸ hstackAlloc_1.1 ▸ ecp.1 ▸ hCore) hCpi
     have logEq := readsOfMemEq (show s'.mem = sCpi.mem from (congrArg SvmState.mem hs').symm)
     rw [← market.readU64 (off := poolCashOff k) marketSpan (poolCashOff_fit k)] at hNW2 hI
@@ -186,12 +187,12 @@ theorem Kit.exitCapOfRun {β : Type} {rData : Ptr} {delay burn : UInt64} {f : UI
           (s.readU64 (rData + InsRecOff.pendingWithdrawShares)).toNat) ∧ f c u = .ok r t := by
   unfold exitCapLimit at run
   svm_symexec +split run using [ins_clock_cpi]
-  · refine ⟨_, _, hframe, hstack, (cfgEq_of_swap (.mulDiv64 _ _ _) hmulDiv).trans hgetClockSlot,
+  · refine ⟨_, _, hframe, hstack, (cfgEq_of_swap (.mulDiv64 _ _ _) (.mulDiv64 _ _ _) hmulDiv).trans hgetClockSlot,
       (cpiTrace_mulDiv64 _ _ _ _ _ _ hmulDiv).trans hgetClockSlot_1,
       fun h0 => absurd (h0 ▸ hc) (by decide), fun (hv : SpanValid rData InsRecOff.size) _ =>
       ⟨hmulDiv_1, UInt64.le_iff_toNat_le.mp hreq_1, UInt64.le_iff_toNat_le.mp hreq_2, ?_⟩, run⟩
     rwa [show s₁.readU64 (rData + InsRecOff.exitCapPayout) = s.readU64 _ by svm_frame_close] at hmulDiv_2
-  · exact ⟨_, _, .refl _ _, .refl _ _, ⟨rfl, rfl⟩, rfl, fun _ => rfl,
+  · exact ⟨_, _, .refl _ _, .refl _ _, ⟨rfl, rfl, rfl⟩, rfl, fun _ => rfl,
       fun _ hGt => absurd ((UInt64.lt_iff_toNat_lt (a := 0)).mpr hGt) hc, run⟩
 theorem Kit.commitExitFrame {β : Type} {rData : Ptr} {delay burn cap : UInt64} {f : Unit → SolanaM β} {r : β}
     {s t : SvmState} (run : (commitExitQueue rData delay burn cap >>= f) s = .ok r t) :
@@ -210,15 +211,18 @@ theorem Kit.commitExitFrame {β : Type} {rData : Ptr} {delay burn cap : UInt64} 
   unfold commitExitQueue at run
   svm_symexec +split run
   · exact ⟨_, by svm_frame_close, hstack, ⟨by simp only [hs₄, hs₃, hs₂, hs₁, writeU64_cpi],
-      by simp only [hs₄, hs₃, hs₂, hs₁, writeU64_link]⟩, fun hv _ =>
+      by simp only [hs₄, hs₃, hs₂, hs₁, writeU64_link],
+      by simp only [hs₄, hs₃, hs₂, hs₁, writeU64_priv]⟩, fun hv _ =>
       ⟨by svm_frame_close, fun _ => ⟨by svm_frame_close, by svm_frame_close, by svm_frame_close⟩,
       fun h => absurd hc_1 h⟩, run⟩
   · exact ⟨_, by svm_frame_close, hstack, ⟨by simp only [hs₂, hs₁, writeU64_cpi],
-      by simp only [hs₂, hs₁, writeU64_link]⟩, fun hv _ =>
+      by simp only [hs₂, hs₁, writeU64_link],
+      by simp only [hs₂, hs₁, writeU64_priv]⟩, fun hv _ =>
       ⟨by svm_frame_close, fun h => absurd h hc_1, fun _ => ⟨by svm_frame_close, by svm_frame_close, by
         rw [hs₂, SvmState.readU64_writeU64_same, show s₁.readU64 (rData + InsRecOff.exitCapPayout) = s.readU64 _ by
           svm_frame_close]⟩⟩, run⟩
-  · exact ⟨s, .refl _ _, .refl _ _, ⟨rfl, rfl⟩, fun _ h => absurd ((UInt64.lt_iff_toNat_lt (a := 0)).mpr h) hc, run⟩
+  · exact ⟨s, .refl _ _, .refl _ _, ⟨rfl, rfl, rfl⟩, fun _ h => absurd ((UInt64.lt_iff_toNat_lt (a := 0)).mpr h) hc,
+      run⟩
 theorem Kit.withdrawCooldown {β : Type} {s t : SvmState} {rData : Ptr} {cd : UInt64} {f : SolanaM β} {r : β}
     (room : 41 ≤ s.stackSp.toNat) (h : (do
       if cd > 0 then
@@ -233,7 +237,7 @@ theorem Kit.withdrawCooldown {β : Type} {s t : SvmState} {rData : Ptr} {cd : UI
   svm_symexec +split h using [ins_clock_cpi]
   · exact ⟨s₁, hframe, hstack, hgetClockSlot, hgetClockSlot_1,
       fun _ => u64_add_toNat_noWrap hadd ▸ UInt64.le_iff_toNat_le.mp hreq, h⟩
-  · exact ⟨s, .refl _ _, .refl _ _, ⟨rfl, rfl⟩, rfl,
+  · exact ⟨s, .refl _ _, .refl _ _, ⟨rfl, rfl, rfl⟩, rfl,
       fun hp => absurd ((UInt64.lt_iff_toNat_lt (a := 0)).mpr hp) hc, h⟩
 theorem Kit.withdrawPost {I S b p r I' S' r' : UInt64} {F F' : Nat} {res res' : Bool} {W : Prop} (hS : 0 < S.toNat)
     (hb : b.toNat ≤ r.toNat) (hr : r.toNat ≤ S.toNat) (hp : p.toNat ≤ b.toNat * I.toNat / S.toNat) (hI : I' = I - p)

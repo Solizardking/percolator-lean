@@ -88,8 +88,8 @@ private theorem marketTransfers :
       (fun v t => Dex.read_after_add_vaultBalance (b.dataPtr 0) _ v _ t d.span)
     obtain ⟨_, rfl⟩ := (pure_ok_iff ..).mp run
     have fdv := fd'.trans_same fv
-    have midD : Dex.read _ (b.dataPtr 0) = Dex.read t (b.dataPtr 0) := d.keep (svm_codec Dex) (nd 0) fm
-    have postM := a.keep (svm_codec Market) (nd 1) fdv
+    have midD : Dex.read _ (b.dataPtr 0) = Dex.read t (b.dataPtr 0) := d.keep (svm_codec Dex) (nd 0) fm (by decide)
+    have postM := a.keep (svm_codec Market) (nd 1) fdv (by decide)
     have hPre := pre_gen (svm_codec Market) nd d a fd fa
     obtain ⟨_, hAuth, _, preM, hRes, _⟩ := deposit_unified (svm_codec Market) b nd d a (du := dNew) (au := mNew)
       auth hPol hNe22 hXfer (writes_join fm fdv) (by decide) (by rw [va, da, midD]) (postM.trans ma)
@@ -141,8 +141,8 @@ private theorem marketTransfers :
     have marketWrite := Market.read_after_sub_rewardAccrued (b.dataPtr 1)
     have dexWrite := Dex.read_after_sub_totalRewards (b.dataPtr 0)
   all_goals
-    have signer : VaultSigner hCpi pid b.sPre.callerSlotPrivileges (b.sPreCpi hCpi) :=
-      ⟨hPol, rfl, rfl, rfl, show 449 ≤ STACK_MEM_HI.toNat by decide, Nat.le_refl _⟩
+    have signer : VaultSigner hCpi pid b.sPre.callerSlotPrivileges b.sPre.callerSlotOrigDataLens (b.sPreCpi hCpi) :=
+      ⟨hPol, rfl, rfl, rfl, rfl, show 449 ≤ STACK_MEM_HI.toNat by decide, Nat.le_refl _⟩
     obtain ⟨_, _, ma, _, fm, _, wm, run⟩ := fieldStep (nd 1) a run (fun v t => marketWrite _ _ v _ t a.span)
     obtain ⟨_, _, da, leD, fd', _, wd', run⟩ := fieldStep (nd 0) d run (fun v t => dexWrite _ _ v _ t d.span)
     obtain ⟨_, _, va, leV, fv, _, wv, run⟩ := fieldStep (nd 0) d run
@@ -154,8 +154,8 @@ private theorem marketTransfers :
     have fw : MemStackOr b.sPre _ (TxCommitFrame.dirtyData b [1, 0]) :=
       fun x hnot => (fwCpi x hnot).trans (congrFun (b.sPreCpi_mem hCpi) x)
     have midD : Dex.read _ (b.dataPtr 0) = Dex.read b.sPre (b.dataPtr 0) :=
-      (d.keep (svm_codec Dex) (nd 0) fm).trans (readCpi Dex.read b _)
-    have midM := a.keep (svm_codec Market) (nd 1) fdv
+      (d.keep (svm_codec Dex) (nd 0) fm (by decide)).trans (readCpi Dex.read b _)
+    have midM := a.keep (svm_codec Market) (nd 1) fdv (by decide)
     have hPre := pre_gen (svm_codec Market) nd d a fd fa
     have hleV' := hPre.dexRead ▸ midD ▸ da ▸ leV
     have hCon : Conserves (Dex.read b.sPre (b.dataPtr 0)) → Conserves (dNew (Dex.read b.sPre (b.dataPtr 0))) := by
@@ -176,8 +176,8 @@ private theorem marketTransfers :
         (by decide) (withdraw_frame b eff fw (by decide)) (fun _ _ => rfl) (fun _ _ => rfl)
         (by rw [postD, va, da, midD])
         (postM.trans (midM.trans (ma.trans (congrArg mNew (readCpi Market.read b (b.dataPtr 1)))))) hCon⟩
-    · exact marketWithdraw_tok22_res (sl := sl) b nd d a hTok22 hPol hNe22 (by decide) (by decide) (by decide)
-        (by decide) (by decide) signer fwCpi fw midD midM (by rw [va, da]) ma hCon run
+    · exact marketWithdraw_tok22_res (sl := sl) b nd d a hTok22 hPol hNe22 (by decide) (by decide) signer fw midD midM
+        (by rw [va, da]) ma hCon run
 theorem handleDepositInsurance_gen_noWrap
     (h : handleDepositInsurance ACC_MEM_LO (serializeTxWithCpi c metas signers ix pid hCpi) = .ok () post) :
     type_of% ((marketTransfers hB hPol hNe22).creditInsurance h) := (marketTransfers hB hPol hNe22).creditInsurance h

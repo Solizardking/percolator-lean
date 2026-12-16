@@ -79,7 +79,8 @@ theorem transfer_effect_user (b : Slots c metas signers ix pid) (nd : ∀ i, b.n
 theorem transfer_effect_signed (b : Slots c metas signers ix pid)
     (nd : ∀ i, b.nonDup i = true) {src dst mint auth : Fin 7} (hne : src ≠ dst) (htok : b.key 6 = splTokenProgId)
     {s t : SvmState} {dirty : List (Fin 7)} (pre : MemStackOr b.sPre s (TxCommitFrame.dirtyData b dirty))
-    (hsrc : src ∉ dirty) (hdst : dst ∉ dirty) (signer : VaultSigner hCpi pid b.sPre.callerSlotPrivileges s)
+    (hsrc : src ∉ dirty) (hdst : dst ∉ dirty) {lens : UInt64 → Option UInt64}
+    (signer : VaultSigner hCpi pid b.sPre.callerSlotPrivileges lens s)
     {amount : UInt64} {dec : UInt8} {bump : UInt8}
     (run : CPI.tokenTransferCheckedSigned (b.slotPtr 6) (b.slotPtr src.val)
       (b.slotPtr mint.val) (b.slotPtr dst.val) (b.slotPtr auth.val)
@@ -87,7 +88,7 @@ theorem transfer_effect_signed (b : Slots c metas signers ix pid)
     TokenEffectGen b src dst mint auth amount s t ∧ (b.key auth ∉ signers →
       pdaDerive (pda3SeedsBytes TAG_DEX_VAULT (readPubkey s (AccountView.keyPtr (b.slotPtr 0))) bump)
         (pubkeyToBytes pid) = pubkeyToBytes (b.key auth)) := by
-  obtain ⟨_, hCpiS, hCaller, hPriv, room⟩ := signer
+  obtain ⟨_, hCpiS, hCaller, hPriv, -, room⟩ := signer
   have ctx := AgaveAuto.TransferContext.of_bundle
     ⟨6, src, mint, dst, auth, nd 6, nd src, nd mint, nd dst, nd auth, hne, htok⟩ pre
   have info := b.slot_info (nd 0)

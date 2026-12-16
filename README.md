@@ -13,21 +13,22 @@ Companion programs provide quoting, pooled liquidity, oracles, incentives and vo
 
 ## What is proved, in one page
 
-The implementation is `13,098` lines of Lean. The proof stack is **`99` files and `24,326` lines** in
-[`Percolator/Verify/`](Percolator/Verify/), down from `1,970` files and `417,123` lines (`17.1x` smaller). It
+The implementation is `13,098` lines of Lean. The proof stack is **`99` files and `24,499` lines** in
+[`Percolator/Verify/`](Percolator/Verify/), down from `1,970` files and `417,123` lines (`17.0x` smaller). It
 is organised so that a person can audit it top-down:
 
 | Layer | Files | LOC | What it contains |
 |---|---:|---:|---|
-| **0. Compiled handler & kernel specs** | `67` | `17,787` | For all 21 Core handlers and most companion handlers: *a successful run passed these guards and made these writes* |
+| **0. Compiled handler & kernel specs** | `67` | `17,966` | For all 21 Core handlers and most companion handlers: *a successful run passed these guards and made these writes* |
 | **1. Certified ELF bridges** | `15` | `2,665` | For each of the 12 `--certify` ELF targets: what a certified artifact would imply. Conditional |
-| **2. Core user promises** | `8` | `1,939` | A readable ledger model of Core with the user promises proved on it, plus compiled Core summaries |
-| **3. Companion & 6-program promises** | `7` | `1,638` | LP exit games, companion promise bundles and a six-program composition model |
+| **2. Core user promises** | `8` | `1,931` | A readable ledger model of Core with the user promises proved on it, plus compiled Core summaries |
+| **3. Companion & 6-program promises** | `7` | `1,640` | LP exit games, companion promise bundles and a six-program composition model |
 
-The remaining two files are the hygiene driver (`297` lines). The build-time audit in [`TypedHygieneCheck`](Percolator/Verify/TypedHygieneCheck.lean) reported `5,511`
-theorems (`5,062` under `Percolator.Verify.` and `449` under `Percolator.Core.Kernels.Specs.`) depending only
+The remaining two files are the hygiene driver (`297` lines). The build-time audit in
+[`TypedHygieneCheck`](Percolator/Verify/TypedHygieneCheck.lean) reported `5,527`
+theorems (`5,078` under `Percolator.Verify.` and `449` under `Percolator.Core.Kernels.Specs.`) depending only
 on `[propext, Classical.choice, Quot.sound]` (measured on this tree by `lake build --wfail Percolator
-Percolator.Verify.TypedHygieneCheck`, 727/727 jobs). Start reading at [`PromiseMasterIndex`](Percolator/Verify/PromiseMasterIndex.lean).
+Percolator.Verify.TypedHygieneCheck`, 817/817 jobs). Start reading at [`PromiseMasterIndex`](Percolator/Verify/PromiseMasterIndex.lean).
 
 **Read this before relying on any promise below.** The smaller stack is easier to audit, and it proves *less*
 about compiled code than the stack it replaced:
@@ -73,7 +74,7 @@ Four economic and availability assumptions are factored out of the user stories.
 **Deployment verification and upgrade-authority freeze are a separate operational check.** Verify the deployed
 bytes and program identities, then remove the loader upgrade authority for every relied-on program. An absent
 Core admin opcode alone does not freeze a Solana deployment.
-[The loader preservation theorem](Percolator/Verify/PromiseCoreMultiDex.lean#L235) is a model of the
+[The loader preservation theorem](Percolator/Verify/PromiseCoreMultiDex.lean#L232) is a model of the
 loader's authority rule: it shows an already frozen ProgramData account stays frozen. It does not verify loader
 code and does not perform deployment verification.
 
@@ -81,9 +82,9 @@ code and does not perform deployment verification.
 by the theorem's scope. The runtime and token program must obey their modeled ownership, signing and transfer
 rules. Transactions must reach a block; code does not control ordering or inclusion.
 
-[Account and signer model](Percolator/Verify/TypedChainComposition.lean#L312) ·
-[Vault seed scope](Percolator/Verify/TypedChainComposition.lean#L614) ·
-[Disjoint-account frame](Percolator/Verify/PromiseCoreMultiDex.lean#L87)
+[Account and signer model](Percolator/Verify/TypedChainComposition.lean#L309) ·
+[Vault seed scope](Percolator/Verify/TypedChainComposition.lean#L612) ·
+[Disjoint-account frame](Percolator/Verify/PromiseCoreMultiDex.lean#L84)
 
 ## Blast Radius: What Each Program Can (and Cannot) Break
 
@@ -111,9 +112,9 @@ control of independent programs' accounts, mints or pools.
 
 **Proof boundary:** [Vault backing (Model)](Percolator/Verify/PromiseCoreConservation.lean#L128) ·
 [Outflow restriction (Model)](Percolator/Verify/PromiseCoreConservation.lean#L142) ·
-[Compiled-trace backing (Conditional on WaveHandlers)](Percolator/Verify/TypedChainComposition.lean#L676) ·
-[Accounts outside a transaction's writable set](Percolator/Verify/PromiseCoreMultiDex.lean#L87) ·
-[Vault token account has no delegate, under the global invariant](Percolator/Verify/PromiseCoreCompiledBridge.lean#L218).
+[Compiled-trace backing (Conditional on WaveHandlers)](Percolator/Verify/TypedChainComposition.lean#L674) ·
+[Accounts outside a transaction's writable set](Percolator/Verify/PromiseCoreMultiDex.lean#L84) ·
+[Vault token account has no delegate, under the global invariant](Percolator/Verify/PromiseCoreCompiledBridge.lean#L213).
 
 ### 2. Reference AMM — `matcher.so`
 
@@ -213,10 +214,10 @@ the market's designated authority.
 shares. Fronting and bankruptcy can cause the specified pool losses without a module bug.
 
 **Proof boundary:**
-[Pool/market binding (Compiled)](Percolator/Verify/AbstractInsuranceSpecsDeposit.lean#L207) ·
-[Exact payout (Compiled)](Percolator/Verify/AbstractInsuranceSpecsWithdraw.lean#L202) ·
+[Pool/market binding (Compiled)](Percolator/Verify/AbstractInsuranceSpecsDeposit.lean#L226) ·
+[Exact payout (Compiled)](Percolator/Verify/AbstractInsuranceSpecsWithdraw.lean#L215) ·
 [Compiled share ledger (Conditional on MktInsStepLaw)](Percolator/Verify/PromiseInsuranceLp.lean#L99) ·
-[Core withdraw CPI marshalling (forward)](Percolator/Verify/TypedInsCpiForward.lean#L292).
+[Core withdraw CPI marshalling (forward)](Percolator/Verify/TypedInsCpiForward.lean#L275).
 
 ### 9. Fee auction — `reward_module.so`
 
@@ -288,13 +289,13 @@ insurance, buffer, payout and fee pools at every reachable model state. Direct t
 surplus. Backing is an accounting guarantee, not a guarantee that every winner can be paid immediately.
 [Conservation](Percolator/Verify/PromiseCoreConservation.lean#L128) ·
 [Solvency](Percolator/Verify/PromiseCoreConservation.lean#L132) ·
-[Compiled traces, given WaveHandlers](Percolator/Verify/TypedChainComposition.lean#L676)
+[Compiled traces, given WaveHandlers](Percolator/Verify/TypedChainComposition.lean#L674)
 
 **2. Who can trade or withdraw for me?** *(Compiled.)* A successful withdrawal carried the owner's signature. A
 successful direct trade (opcode `11`) carried signatures from the accounts supplied in its two authority slots,
 on two distinct portfolio keys; that summary does not establish that those signers equal the owners stored in
 the portfolios. A matcher trade checked the taker's signature and the LP's delegation. A delegated matcher can fill its authorized portfolio without another LP signature.
-[Withdrawal](Percolator/Verify/AbstractVaultSpecsCollateral.lean#L182) ·
+[Withdrawal](Percolator/Verify/AbstractVaultSpecsCollateral.lean#L184) ·
 [Direct trade](Percolator/Verify/AbstractTradeAndLiqSpecsA.lean#L185) ·
 [Matcher authorization](Percolator/Verify/AbstractTradeAndLiqSpecs.lean#L158) ·
 [Account closure](Percolator/Verify/AbstractSimpleSpecsB.lean#L253)
@@ -331,7 +332,7 @@ execution, `handleLiquidate_spec`. **The fee cap, the fee transfer and the final
 handler spec, which pins neither `maxFee` nor the transfer states. There is no constructive liquidation theorem.
 [Healthy-position immunity](Percolator/Verify/PromiseCoreLiqAndAdl.lean#L78) ·
 [Guard on the selected leg](Percolator/Verify/PromiseCoreLiqAndAdl.lean#L53) ·
-[Run chain, freshness and guard](Percolator/Verify/PromiseCoreCompiledBridge.lean#L174) ·
+[Run chain, freshness and guard](Percolator/Verify/PromiseCoreCompiledBridge.lean#L169) ·
 [Fee cap (handler spec only)](Percolator/Verify/AbstractTradeAndLiqSpecsB.lean#L44)
 
 **7. Can one market consume my other positions' margin?** *(Compiled kernel; Model.)* A loss consumes that
@@ -375,7 +376,7 @@ positions additionally needs fresh oracles on the markets of its open legs and e
 [Flat exit](Percolator/Verify/PromiseCoreFlatExit.lean#L65) ·
 [After other users act](Percolator/Verify/PromiseCoreFlatExit.lean#L72) ·
 [Outage witness](Percolator/Verify/PromiseCoreFlatExit.lean#L89) ·
-[Compiled withdrawal guards](Percolator/Verify/PromiseCoreCompiledBridge.lean#L153)
+[Compiled withdrawal guards](Percolator/Verify/PromiseCoreCompiledBridge.lean#L148)
 
 ### Liquidity providers and rewards
 
@@ -386,7 +387,7 @@ off, and exiting while advances are outstanding can forfeit your portion of them
 [Share conservation](Percolator/Verify/PromiseInsuranceLp.lean#L78) ·
 [Deposit block (Compiled)](Percolator/Verify/PromiseInsuranceLp.lean#L131) ·
 [Delayed cap (Compiled)](Percolator/Verify/PromiseInsuranceLp.lean#L174) ·
-[Delayed exit game](Percolator/Verify/PromiseInsuranceLp.lean#L222)
+[Delayed exit game](Percolator/Verify/PromiseInsuranceLp.lean#L224)
 
 **13. Can I share collateral across markets?** *(Compiled kernel; Model.)* Eight position slots share free
 cash. A margin sync on one position writes only the portfolio header and that position's slot, and keeps the header
@@ -399,7 +400,7 @@ totals equal to the per-leg sums. Shared cash backs all positions.
 shortfall and the market's buffer, only in bankruptcy mode. Pool shares do not prevent loss.
 [Bad-debt charge](Percolator/Verify/AbstractKernelSpecsRealize.lean#L205) ·
 [Direct withdrawal checks](Percolator/Verify/AbstractVaultSpecsTransfers.lean#L199) ·
-[Pooled withdrawal CPI](Percolator/Verify/AbstractInsuranceSpecsWithdraw.lean#L224)
+[Pooled withdrawal CPI](Percolator/Verify/AbstractInsuranceSpecsWithdraw.lean#L237)
 
 **15. Can I collect auction proceeds?** *(Compiled; Arithmetic.)* A successful claim had a signer, a settled
 epoch, a receipt naming that signer and the pinned quote vault. These checks are stated for account witnesses
@@ -492,8 +493,8 @@ and there is no Token-2022 chain-trace theorem in this stack.
 
 - [Accounting-breaking extensions rejected](Percolator/Verify/AbstractSimpleSpecs.lean#L127)
   and [KYC configuration accepted](Percolator/Verify/AbstractSimpleSpecs.lean#L164) (Compiled).
-- [Transfer syscall guard](Percolator/Verify/TypedToken2022Guard.lean#L120) and
-  [Vault initialization step](Percolator/Verify/TypedToken2022Guard.lean#L351).
+- [Transfer syscall guard](Percolator/Verify/TypedToken2022Guard.lean#L122) and
+  [Vault initialization step](Percolator/Verify/TypedToken2022Guard.lean#L365).
 - [Committed transfer](Percolator/Verify/AbstractToken2022VaultCpi.lean#L106) and
   [PDA-signed committed transfer](Percolator/Verify/AbstractToken2022VaultCpi.lean#L125)
   connect token effects to account bytes.
@@ -602,7 +603,7 @@ vacuity check is a syntactic heuristic, not a semantic proof of non-vacuity.
 ## Quickstart: build, test and verify
 
 Use the Lean toolchain in [lean-toolchain](lean-toolchain) and Rust/Cargo for [svm-runner](svm-runner). Lake
-pins **`lean-svm` revision `24dcb4613872e17d7a796bc093d31999d5f03157`** in [lakefile.toml](lakefile.toml) and
+pins **`lean-svm` revision `135e3a8ee56daf605e4eae54788a68ef79359151`** in [lakefile.toml](lakefile.toml) and
 [lake-manifest.json](lake-manifest.json). Run commands from the repository root.
 
 ```bash

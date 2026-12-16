@@ -34,7 +34,7 @@ noncomputable def token2022TransferRunDirty_of_signed
     Token2022TransferRunDirty dirty b src dst mint amount hCpi post := by
   classical
   apply Classical.choice
-  obtain ⟨a, sA, _, hALo, hAHi, hAH, hAC, hAPriv, hASp, hAbvA, hA0, hA1, hA2, hA3, _, hExec⟩ :=
+  obtain ⟨a, sA, _, hALo, hAHi, hAH, hAC, hAPriv, _, hASp, hAbvA, hA0, hA1, hA2, hA3, _, hExec⟩ :=
     signed_prep_sA b hSpLo hSpHi run
   exact ⟨token2022TransferRunDirty_of_mirror hp b nd hTok srcSize dstSize srcOwner dstOwner
     srcMint dstMint srcWrite dstWrite pre hClean hHand0 hAH hAC hAPriv hASp hALo hAHi

@@ -15,11 +15,6 @@
 -/
 import Percolator.Verify.AbstractWorld
 import Percolator.Verify.AbstractSimpleSpecs
-import Percolator.Verify.AbstractVaultSpecsCollateral
-import Percolator.Verify.AbstractTradeAndLiqSpecs
-import Percolator.Verify.AbstractKernelSpecs
-import Percolator.Verify.TypedChainComposition
-import LeanSVM.Verify.Hygiene
 
 namespace Percolator.Verify.PromiseCoreCompiledBridge
 
@@ -74,7 +69,7 @@ def AbsSolvent (tw : TypedWorld) (w : AbstractWorld) : Prop :=
 /-- The concrete global invariant implies abstract solvency of any related abstract world. -/
 theorem absSolvent_of_inv {tw : TypedWorld} {c : AccountDb} {w : AbstractWorld}
     (hInv : tw.Inv c) (hR : AbsRel tw.progId c w) : AbsSolvent tw w := by
-  obtain ⟨dA, vA, hD, hIsD, hVp, hBk, hV, hInit, _, _, _, hBack, _, _⟩ := hInv
+  obtain ⟨dA, vA, hD, hIsD, hVp, hBk, hV, hInit, _, _, _, _, hBack, _, _⟩ := hInv
   exact ⟨dexOf dA, vA.splAmount.toNat, (hR.dexRel _ _).mpr ⟨dA, hD, hIsD, rfl⟩, hBk, hVp,
     (hR.splRel _ _).mpr ⟨vA, hV, hInit, rfl⟩, hBack⟩
 

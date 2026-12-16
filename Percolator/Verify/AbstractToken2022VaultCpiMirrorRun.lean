@@ -27,8 +27,9 @@ private theorem token2022AccountReadback_of_mirrorPrep
       a'.splDelegateOpt = (b.acct i).splDelegateOpt) ∧
     ∀ x, ¬ Token2022TransferFootprint (b.slotPtr src.val) (b.slotPtr dst.val) x →
       p.proposedMem x = p.sPrep.mem x := by
+  have activeOf {off : UInt64} := p.activeOf nd pre (i := i) (off := off)
   obtain ⟨buf, sPrep, proposedMem, inv, _, _, _, _, _, hPrepAbv,
-    _, _, _, _, _, _, hHandCall,
+    _, _, _, _, _, _, _, hHandCall,
     _, _, _, hMemPost, _, _, _, hInvInfos, _, _, h22, hop, _⟩ := p
   have bounds := b.slot_info (nd i)
   have hdr := b.slot_hdr_info_of_unchanged (nd i) (b.hdr_unchanged_of_inDirtyDataSlots pre (nd i))
@@ -50,6 +51,7 @@ private theorem token2022AccountReadback_of_mirrorPrep
         cpiMetaAllowsWrite_of_calleeWritable _ _ _ _ w0, ownS, lenS, stS⟩
     · exact ⟨by simp only [hInvInfos, List.mem_cons, true_or, or_true],
         cpiMetaAllowsWrite_of_calleeWritable _ _ _ _ w2, ownD, lenD, stD⟩
+  obtain ⟨o', active⟩ := activeOf member wr
   have hPad : ABI.maxPermittedDataIncrease.toNat = 10240 := rfl
   have dp0 (i : Fin 7) : (b.dataPtr i.val).toNat = (b.slotPtr i.val).toNat + 88 := by
     have hi := b.slot_info (nd i)
@@ -94,7 +96,7 @@ private theorem token2022AccountReadback_of_mirrorPrep
     · omega
   have postData (x : Ptr) (hx : inSpanNat (b.dataPtr i.val) 165 x) : post.mem x = proposedMem x := by
     rw [hMemPost x, cpiAddrWritable_mono_mode _ _ _ _ _
-      (cpiAddrWritable_of_owned_data sPrep.mem proposedMem inv _ x member wr own (len ▸ by decide)
+      (cpiAddrWritable_of_owned_data sPrep.mem proposedMem inv _ x active wr own (len ▸ by decide)
         (len ▸ by decide) (by
           rw [len, UInt64.lt_iff_toNat_lt]
           change (x - b.dataPtr i.val).toNat < 165

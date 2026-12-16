@@ -49,8 +49,8 @@ theorem handleDepositCollateral_complete_noWrap
     (fun v t => PortfolioHeader.read_after_add_capital _ _ v _ t a.span)
   obtain ⟨_, rfl⟩ := (pure_ok_iff ..).mp h
   have fdc := fv.trans_same fc
-  have postD := d.keep (svm_codec Dex) (nd 0) fp
-  have midP := a.keep (svm_codec PortfolioHeader) (nd 1) fdc
+  have postD := d.keep (svm_codec Dex) (nd 0) fp (by decide)
+  have midP := a.keep (svm_codec PortfolioHeader) (nd 1) fdc (by decide)
   dsimp only [Fin.val_zero, Fin.val_one] at postD midP vd cd pd ovV ovC ovP
   have hPre := pre_gen (svm_codec PortfolioHeader) nd d a fd fa
   obtain ⟨frSlots, hAuth, _, preP, hRes, hLegs⟩ := deposit_unified (svm_codec PortfolioHeader) b nd d a
@@ -123,9 +123,10 @@ theorem handleWithdrawCollateral_complete
   obtain ⟨hOwner, h⟩ := PeelFrameAuto.bind_requireKeyEq_ok h
   obtain ⟨auth, h⟩ := checkedTransfer nd vaultSlots sig (by decide) h
   obtain ⟨hpos, h⟩ := checkedAmount b (of_decide_eq_true len) h
-  obtain ⟨fresh, prep, _, hSpLo, hSpHi, hCpiF, hCalF, hPrivF, hfresh, h⟩ := withdraw_fresh aFull.span h
+  obtain ⟨fresh, prep, _, hSpLo, hSpHi, hCpiF, hCalF, hPrivF, hLensF, hfresh, h⟩ := withdraw_fresh aFull.span h
   have hPre := pre_gen (svm_codec PortfolioHeader) nd d a fd fa
-  have signer : VaultSigner hCpi pid b.sPre.callerSlotPrivileges fresh := ⟨hPol, hCpiF, hCalF, hPrivF, hSpLo, hSpHi⟩
+  have signer : VaultSigner hCpi pid b.sPre.callerSlotPrivileges b.sPre.callerSlotOrigDataLens fresh :=
+    ⟨hPol, hCpiF, hCalF, hPrivF, hLensF, hSpLo, hSpHi⟩
   have preP := empty_frame_read (svm_codec PortfolioHeader) prep a.span
   have preD := empty_frame_read (svm_codec Dex) prep d.span
   dsimp only [Fin.val_zero, Fin.val_one] at preP preD
@@ -139,7 +140,8 @@ theorem handleWithdrawCollateral_complete
   have hmargin := preP ▸ subNat ▸ addNat ▸ UInt64.le_iff_toNat_le.mp (of_decide_eq_true hreq)
   obtain ⟨_, sp, hset, h⟩ := (bind_ok_iff ..).mp h
   obtain ⟨hpPost, hpWrite⟩ := PortfolioHeader.read_after_set_capital _ _ _ sp a.span hset
-  replace signer : VaultSigner hCpi pid b.sPre.callerSlotPrivileges sp := (storeU64_ok_iff ..).mp hset ▸ signer
+  replace signer : VaultSigner hCpi pid b.sPre.callerSlotPrivileges b.sPre.callerSlotOrigDataLens sp :=
+    (storeU64_ok_iff ..).mp hset ▸ signer
   have fp : MemStackOr fresh sp (TxCommitFrame.dirtyData b [1]) :=
     b.dirty_of_fieldWrite (nd 1) (by decide) a.span a.fits (by decide) hpWrite
   obtain ⟨_, sc, ca, leD, fd', _, wc, h⟩ := fieldStep (nd 0) d h
@@ -151,8 +153,8 @@ theorem handleWithdrawCollateral_complete
   svm_peel_body h
   have fw : MemStackOr b.sPre s4 (TxCommitFrame.dirtyData b [1, 0]) := fun x hnot =>
     (writes_join fp fdv x hnot).trans (prep x fun hOr => hOr.elim (hnot ∘ Or.inl) fun ⟨_, hi, _⟩ => by simp at hi)
-  have midD := d.keep (svm_codec Dex) (nd 0) fp
-  have midP := a.keep (svm_codec PortfolioHeader) (nd 1) fdv
+  have midD := d.keep (svm_codec Dex) (nd 0) fp (by decide)
+  have midP := a.keep (svm_codec PortfolioHeader) (nd 1) fdv (by decide)
   dsimp only [Fin.val_zero, Fin.val_one] at midD midP hpPost
   have hleV' := hPre.dexRead ▸ preD ▸ midD ▸ ca ▸ leV
   have fit := Nat.le_of_eq hPre.stSize.symm

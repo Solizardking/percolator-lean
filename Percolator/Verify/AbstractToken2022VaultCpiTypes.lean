@@ -1,11 +1,4 @@
-import Percolator.Verify.TypedToken2022Guard
-import Percolator.Verify.AbstractKernelSpecs
 import Percolator.Verify.AbstractTradeAndLiqSpecs
-import Percolator.Layout
-import LeanSVM.Verify
-import LeanSVM.Verify.Token2022Specs
-import LeanSVM.Verify.Token2022Cpi
-import Percolator.Core.VaultOps
 namespace Percolator.Verify.AbstractToken2022VaultCpi
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.SplTokenSpecs LeanSVM.Verify.SplTransferAuto
 open TypedArrayAuto WireAuto.CpiBufAuto Percolator.Core.VaultOps
@@ -59,23 +52,7 @@ structure VaultPost {α : Type} (codec : TypedStructCodec α)
     (b.acct dst).splAmount.toNat + amount.toNat < 2 ^ 64 ∧ a.splAmount = (b.acct dst).splAmount + amount
   untouched : ∀ k a, k ≠ b.key 0 → k ≠ b.key 1 → k ≠ b.key src → k ≠ b.key dst →
     c.accts k = some a → (commitTx c metas signers post).accts k = some a
-structure StateSlot (b : Slots c metas signers ix pid) (i : Fin 7) (sz : UInt64) : Prop where
-  present : c.accts (b.key i) = some (b.acct i)
-  fits : sz.toNat ≤ (b.acct i).data.size
-  span : SpanValid (b.dataPtr i.val) sz
-  writable : metaIsWritable metas (b.key i) = true
-private theorem StateSlot.toAuto {α_b : Slots c metas signers ix pid} {i : Fin 7} {sz : UInt64}
-    (slot : StateSlot α_b i sz) : SlotFrameAuto.StateSlot α_b i sz :=
-  ⟨slot.present, slot.fits, slot.span, slot.writable⟩
-theorem StateSlot.readPre {α : Type} (codec : TypedStructCodec α)
-    {b : Slots c metas signers ix pid} {i : Fin 7} (slot : StateSlot b i codec.size) (nd : b.nonDup i = true) :
-    codec.readBytes (b.acct i).data = codec.read b.sPre (b.dataPtr i.val) :=
-  slot.toAuto.readPre codec nd
-theorem StateSlot.keep {α : Type} (codec : TypedStructCodec α)
-    {b : Slots c metas signers ix pid} {i j : Fin 7} (slot : StateSlot b i codec.size) (nd : b.nonDup i = true)
-    {s t : SvmState} (hf : MemStackOr s t (TxCommitFrame.dirtyData b [j])) (hne : i ≠ j := by decide) :
-    codec.read t (b.dataPtr i.val) = codec.read s (b.dataPtr i.val) :=
-  slot.toAuto.keep codec nd hf hne
+export LeanSVM.Verify.SlotFrameAuto (StateSlot)
 theorem readCpi {α : Type} (read : SvmState → Ptr → α) (b : Slots c metas signers ix pid) (p : Ptr)
     (same : ∀ (s : SvmState) h p, read {s with cpiHandler := h} p = read s p := by
       intros
@@ -221,6 +198,8 @@ structure Token2022TransferRun (b : Slots c metas signers ix pid) (src dst mint 
   handler : before.cpiHandler = h
   decode : inv = decodeCpiInvocation before.mem ixPtr infosPtr infosLen seedsPtr seedsLen
     before.callerProgramId before.txDataAllocated before.callerSlotPrivileges
+    before.slot before.epochStartTimestamp before.epoch before.leaderScheduleEpoch
+    before.unixTimestamp before.rent before.callerSlotOrigDataLens
   syscall : sysInvokeSignedC ixPtr infosPtr infosLen seedsPtr seedsLen before = .ok 0 after
   infos : inv.infos = [srcInfo, mintInfo, dstInfo, authInfo]
   token2022 : isToken2022Inv before.mem inv

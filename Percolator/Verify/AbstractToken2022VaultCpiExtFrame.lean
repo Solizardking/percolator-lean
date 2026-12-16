@@ -34,6 +34,21 @@ private theorem MirrorTransferPrep.infoCases {w : CpiAccountInfo} (hw : w ∈ p.
   · exact ⟨mint, 160, by decide, rfl⟩
   · exact ⟨dst, 216, by decide, rfl⟩
   · exact ⟨auth, 272, by decide, rfl⟩
+/-- A meta-writable staged slot is CPI-active: the first staged info carrying its key is an info of the same
+    slot, so duplicate infos of one account never hide it from the callee's write windows. -/
+theorem MirrorTransferPrep.activeOf {i : Fin 7} {off : UInt64}
+    (member : tcInfo sA (p.buf + off) (b.slotPtr i.val) ∈ p.inv.infos)
+    (wr : cpiMetaAllowsWrite p.sPrep.mem p.inv (tcInfo sA (p.buf + off) (b.slotPtr i.val)) = true) :
+    ∃ o' : UInt64, tcInfo sA (p.buf + o') (b.slotPtr i.val) ∈ cpiActiveInfos p.sPrep.mem p.inv := by
+  have hSome : (p.inv.infos.find? fun j =>
+      memEq32 p.sPrep.mem j.keyPtr (AccountView.keyPtr (b.slotPtr i.val))).isSome = true :=
+    List.find?_isSome.mpr ⟨_, member, memEq32_self _ _⟩
+  obtain ⟨first, hF⟩ := Option.isSome_iff_exists.mp hSome
+  have hk := List.find?_some hF
+  replace hk : memEq32 p.sPrep.mem first.keyPtr (AccountView.keyPtr (b.slotPtr i.val)) = true := hk
+  obtain ⟨k, o', -, rfl⟩ := p.infoCases (List.mem_of_find?_eq_some hF)
+  obtain rfl : k = i := p.keyInj nd pre (i := k) (j := i) hk
+  exact ⟨o', mem_cpiActiveInfos_of_writable_find? _ _ _ p.hPrivOk wr hF⟩
 /-- Only the source and destination slots are meta-writable in the staged invocation. -/
 private theorem MirrorTransferPrep.wrtSlot {k : Fin 7} {ip : Ptr}
     (hW : cpiMetaAllowsWrite p.sPrep.mem p.inv (tcInfo sA ip (b.slotPtr k.val)) = true) : k = src ∨ k = dst := by
@@ -100,9 +115,7 @@ private theorem MirrorTransferPrep.keep (hAbvA : ∀ x : UInt64, ACC_MEM_LO.toNa
 end
 theorem mirrorExecTransferChecked_ext_frame
     (b : Slots c metas signers ix pid) (nd : ∀ i, b.nonDup i = true)
-    {src dst mint auth : Fin 7} (hne : src ≠ dst) (hmSrc : mint ≠ src) (hmDst : mint ≠ dst)
-    (haD : auth = src ∨ (auth ≠ src ∧ auth ≠ dst))
-    (hPol : CpiPolicyAgave pid hCpi) (hNe22 : pid ≠ splToken2022ProgId)
+    {src dst mint auth : Fin 7} (hPol : CpiPolicyAgave pid hCpi) (hNe22 : pid ≠ splToken2022ProgId)
     {a signersPtr : Ptr} {amount : UInt64} {decimals : UInt8} {s0 sA sPost : SvmState}
     {dirty : List (Fin 7)} (pre : MemStackOr b.sPre s0 (TxCommitFrame.dirtyData b dirty))
     (hHand0 : s0.cpiHandler = hCpi) (hAH : sA.cpiHandler = s0.cpiHandler)
@@ -123,12 +136,11 @@ theorem mirrorExecTransferChecked_ext_frame
     (Token2022RuntimeGuard pid hCpi →
       ∀ j : Fin 7, j = src ∨ j = dst → accOwner s0 (b.slotPtr j.val) = splToken2022ProgId →
         accOwner sPost (b.slotPtr j.val) ≠ pid) ∧
-    (accCallerSigner s0 (b.slotPtr auth.val) = false →
+    (sA.callerSlotOrigDataLens = b.sPre.callerSlotOrigDataLens → accCallerSigner s0 (b.slotPtr auth.val) = false →
       signersPtr ≠ 0 ∧ ∃ sPrep : SvmState, (∀ x, ACC_MEM_LO.toNat ≤ x.toNat → sPrep.mem x = s0.mem x) ∧
         (∀ x, a.toNat ≤ x.toNat → sPrep.mem x = sA.mem x) ∧
         cpiSignedBySeeds sPrep.mem s0.callerProgramId
           (AccountView.keyPtr (b.slotPtr auth.val)) signersPtr 1 = true) := by
-  have _ : _ ∧ _ ∧ _ ∧ _ := ⟨hne, hmSrc, hmDst, haD⟩
   have p := mirrorExecTransferChecked_prep b nd hHand0 hAH hAC hAPriv hASp hALo hAHi
     hAbvA hA0 hA1 hA2 hA3 hTok22 hExec
   have infoOf (i : Fin 7) := b.slot_info (nd i)
@@ -151,7 +163,7 @@ theorem mirrorExecTransferChecked_ext_frame
     p.hCallerPost.trans p.hPrepCaller,
     fun x hx hNot => p.keep nd pre hAbvA hPol hNe22 hx fun k hk => Or.inl fun hf =>
       hNot ⟨k, List.mem_cons.mpr (hk.imp (congrArg _) fun h => List.mem_singleton.mpr (congrArg _ h)), nd k, hf⟩,
-    fun j hNot x hx => ?_, fun hGuard j hj hOwn22 eqPid => ?_, fun hNotSig => ?_⟩
+    fun j hNot x hx => ?_, fun hGuard j hj hOwn22 eqPid => ?_, fun hLens hNotSig => ?_⟩
   · have hj := infoOf j
     have hoJ := ownAt j
     have h72J := u64_add_toNat_noWrap (a := b.slotPtr j.val) (b := ABI.accLamportsOffset) (by omega)
@@ -192,12 +204,39 @@ theorem mirrorExecTransferChecked_ext_frame
       exact p.hPrepAbv y (by
         unfold inSpan at hy
         omega)).trans hOwn22))
-  · obtain ⟨info, -, rights⟩ := CpiInvokeAuto.resolveMeta (i := 3) p.hPrivOk
-      (show _ = some (expectedCpiMeta (b.slotPtr auth.val) 0 1) from by
+  · have cert := CpiCallerTransport.callerSlotCert_of_serialized (m := false) b (nd auth) rfl
+    have hSlot : AgaveAuto.CallerSlotConsistent p.sPrep (b.slotPtr auth.val) false :=
+      cert.of_mem_eq (p.hPrepLens.trans hLens) fun x hx =>
+        have hLo := CpiCallerFrame.CallerHeaderByte.input_le cert.valid hx
+        (p.hPrepAbv x hLo).trans (pre x (not_or.mpr ⟨Nat.not_lt.mpr (Nat.le_trans (by decide) hLo),
+          fun hd => CpiCallerTransport.not_callerHeaderByte_of_inDirtyDataSlots b hd hx⟩))
+    obtain ⟨info0, hMeta0, hMem0, hKey0⟩ : ∃ info, CpiInvokeAuto.cpiMetaInfo p.sPrep.mem p.inv 3 = some info ∧
+        info ∈ p.inv.infos ∧ memReadPubkey p.sPrep.mem info.keyPtr =
+          memReadPubkey p.sPrep.mem (AccountView.keyPtr (b.slotPtr auth.val)) := by
+      have hSome : (resolveKey (cpiInfoKey p.sPrep.mem) p.inv.infos
+          (memReadPubkey p.sPrep.mem (AccountView.keyPtr (b.slotPtr auth.val)))).isSome = true :=
+        List.find?_isSome.mpr ⟨tcInfo sA (p.buf + 272) (b.slotPtr auth.val), by
+          rw [p.hInvInfos]
+          exact .tail _ (.tail _ (.tail _ (.head _))), decide_eq_true rfl⟩
+      obtain ⟨info, hI⟩ := Option.isSome_iff_exists.mp hSome
+      have ⟨hMem, hK⟩ := cpi_find_some_mem_and_key _ _ _ _ hI
+      refine ⟨info, ?_, hMem, hK⟩
+      unfold CpiInvokeAuto.cpiMetaInfo resolveCpiInfo cpiInfoPool
+      rw [p.hMetas]
+      change resolveKey (cpiInfoKey p.sPrep.mem) (p.inv.infos ++ cpiExecSlotInfos p.inv)
+        (memReadPubkey p.sPrep.mem (AccountView.keyPtr (b.slotPtr auth.val))) = some info
+      unfold resolveKey at hI ⊢
+      rw [List.find?_append, hI]
+      rfl
+    obtain ⟨k, o, -, rfl⟩ := p.infoCases hMem0
+    obtain rfl : k = auth := p.keyInj nd pre ((memEq32_iff_memReadPubkey ..).mpr hKey0)
+    obtain ⟨info, hRes, rights⟩ := CpiInvokeAuto.resolveMeta (i := 3) p.hPrivOk
+      (show _ = some (expectedCpiMeta (b.slotPtr k.val) 0 1) from by
         rw [p.hMetas]
-        rfl)
-    obtain ⟨k, o, -, rfl⟩ := p.infoCases rights.member
-    obtain rfl : k = auth := p.keyInj nd pre ((memEq32_iff_memReadPubkey ..).mpr rights.key)
+        rfl) (Or.inr ⟨_, hMeta0⟩) fun info' hInfo' => by
+        obtain rfl := Option.some.inj (hMeta0.symm.trans hInfo')
+        exact hSlot.to_match (u := p.sPrep) (fun _ _ => rfl) (p.hInvEq ▸ rfl) rfl rfl
+    obtain rfl := Option.some.inj (hMeta0.symm.trans hRes)
     have hk := infoOf k
     have hF' : (cpiCallerPrivileges p.inv.callerSlotPrivileges p.sPrep.mem
         (tcInfo sA (p.buf + o) (b.slotPtr k.val))).1 = false := by

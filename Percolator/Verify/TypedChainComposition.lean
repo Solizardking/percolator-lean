@@ -2,10 +2,6 @@
   Percolator.Verify.TypedChainComposition
   Typed `AccountDb` / `ChainTrace` composition over the compiled `Percolator.Core.dispatch` / `entrypoint`.
 -/
-import Percolator.Layout
-import LeanSVM.Verify
-import LeanSVM.Verify.MathAuto
-import LeanSVM.Verify.ScopedPda
 import Percolator.Core.Dispatch
 import Percolator.Verify.TypedToken2022Guard
 namespace Percolator.Verify.TypedChainComposition
@@ -270,7 +266,8 @@ def TypedChainGlobalInvAt (progId vaultKey : Pubkey) (db : AccountDb) (dexKey : 
     db.accts dexKey = some dA ∧ IsDexAcct progId dA ∧ (dexOf dA).vaultPda = vaultKey ∧
     DexBucketsConserved (dexOf dA) ∧
     db.accts vaultKey = some vA ∧ vA.isInitSplTokenV1 ∧ vA.splMint = (dexOf dA).quoteMint ∧
-    vA.splOwner = vaultKey ∧ vA.splDelegateOpt = 0 ∧ (dexOf dA).vaultBalance.toNat ≤ vA.splAmount.toNat ∧
+    vA.splOwner = vaultKey ∧ vA.splDelegateOpt = 0 ∧ vA.splCloseAuthOpt = 0 ∧
+    (dexOf dA).vaultBalance.toNat ≤ vA.splAmount.toNat ∧
     (∀ k a, db.accts k = some a → IsMktAcct progId a → (mktOf a).dex = dexKey → MktGlobalInv (mktOf a)) ∧
     (∀ k a, db.accts k = some a → IsPflAcct progId a → (pflOf a).dex = dexKey → PflMmExact a)
 
@@ -520,11 +517,11 @@ theorem stepFacts_of_external {w : TypedWorld} {ext : Pubkey} {c c' : AccountDb}
     (hNe : ext ≠ w.progId)
     (hExt : AgaveExternalIxStep ext w.isOffCurve (fun k => k = w.vaultKey) w.allowedSigners c c')
     (hInv : w.Inv c) : StepFacts w .idle c c' := by
-  obtain ⟨dA, vA, hD, hDl, hVk, hBk, hV, hVi, hMint, hOwn, hDel, hBack, hMk, hPf⟩ := hInv
+  obtain ⟨dA, vA, hD, hDl, hVk, hBk, hV, hVi, hMint, hOwn, hDel, hCls, hBack, hMk, hPf⟩ := hInv
   have hEff := agaveExternalIxStep_to_agaveExternalEffects hNe hExt
   obtain ⟨lamD, _, hD'⟩ := ProgramAgaveStep.externalTx_preserves_progOwned hNe hExt hD hDl.1
-  obtain ⟨vA', hV', hVi', hMint', hOwn', hDel', _, hAmt⟩ :=
-    hEff.2.2.1 w.vaultKey vA hV hVi (Or.inl ⟨by rw [hOwn]; exact w.hVaultOff, hOwn⟩) (Or.inl hDel)
+  obtain ⟨vA', hV', hVi', hMint', hOwn', hDel', _, hCls', _, hAmt⟩ :=
+    hEff.2.2.1 w.vaultKey vA hV hVi (Or.inl ⟨hOwn ▸ w.hVaultOff, hOwn⟩) (Or.inl hDel) (Or.inl hCls)
   have hVb : w.vaultBal c' = w.vaultBal c := by
     unfold TypedWorld.vaultBal; rw [acctOrEmpty_of_some hD', acctOrEmpty_of_some hD]; rfl
   have hSb : w.splBal c' = vA'.splAmount.toNat := by unfold TypedWorld.splBal; rw [acctOrEmpty_of_some hV']
@@ -532,7 +529,8 @@ theorem stepFacts_of_external {w : TypedWorld} {ext : Pubkey} {c c' : AccountDb}
   have hmk : MAGIC_MARKET ≠ 0 := by decide
   have hpf : MAGIC_PORTFOLIO ≠ 0 := by decide
   refine ⟨⟨{ dA with lamports := lamD }, vA', hD', hDl, hVk, hBk, hV', hVi',
-      hMint'.trans hMint, hOwn'.trans hOwn, hDel'.trans hDel, Nat.le_trans hBack hAmt,
+      hMint'.trans hMint, hOwn'.trans hOwn, hDel'.trans hDel, hCls'.trans hCls,
+      Nat.le_trans hBack hAmt,
       (fun k a2 h2 hl hd => by
         obtain ⟨a1, _, h1, _, rfl⟩ := ext_backtrack hNe hExt h2 hl.1 (fun h => hmk (hl.2.2.symm.trans h))
         exact hMk k a1 h1 hl hd),
@@ -660,7 +658,7 @@ theorem typedChainTrace_facts {w : TypedWorld} (H : WaveHandlers w) {log : List 
 
 theorem TypedWorld.inv_ledger {w : TypedWorld} {c : AccountDb} (h : w.Inv c) :
     w.liabilities c = w.vaultBal c ∧ w.vaultBal c ≤ w.splBal c := by
-  obtain ⟨dA, vA, hD, _, _, hBk, hV, _, _, _, _, hBack, _, _⟩ := h
+  obtain ⟨dA, vA, hD, _, _, hBk, hV, _, _, _, _, _, hBack, _, _⟩ := h
   unfold TypedWorld.liabilities TypedWorld.vaultBal TypedWorld.splBal
   exact acctOrEmpty_of_some hD ▸ acctOrEmpty_of_some hV ▸ ⟨hBk, hBack⟩
 
@@ -908,7 +906,8 @@ def TypedChainGlobalInvAtFor (tokenProg progId vaultKey : Pubkey) (db : AccountD
     db.accts dexKey = some dA ∧ IsDexAcct progId dA ∧ (dexOf dA).vaultPda = vaultKey ∧
     DexBucketsConserved (dexOf dA) ∧
     db.accts vaultKey = some vA ∧ vA.isCollateralTokenFor tokenProg ∧ vA.splMint = (dexOf dA).quoteMint ∧
-    vA.splOwner = vaultKey ∧ vA.splDelegateOpt = 0 ∧ (dexOf dA).vaultBalance.toNat ≤ vA.splAmount.toNat ∧
+    vA.splOwner = vaultKey ∧ vA.splDelegateOpt = 0 ∧ vA.splCloseAuthOpt = 0 ∧
+    (dexOf dA).vaultBalance.toNat ≤ vA.splAmount.toNat ∧
     (∀ k a, db.accts k = some a → IsMktAcct progId a → (mktOf a).dex = dexKey → MktGlobalInv (mktOf a)) ∧
     (∀ k a, db.accts k = some a → IsPflAcct progId a → (pflOf a).dex = dexKey → PflMmExact a)
 

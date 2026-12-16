@@ -18,10 +18,7 @@
   is not verified loader code. Assumed per step: writable metas stay inside the DEX domain.
   Operational: checking that the deployed ProgramData really has authority `none`.
 -/
-import Percolator.Verify.AbstractWorld
 import Percolator.Verify.AbstractRelyGuarantee
-import Percolator.Verify.TypedChainComposition
-import LeanSVM.Verify.Hygiene
 
 namespace Percolator.Verify.PromiseCoreMultiDex
 
@@ -151,7 +148,7 @@ def SolventAt (w : TypedWorld) (c : AccountDb) : Prop :=
     c.accts w.vaultKey = some vA ∧ vA.isInitSplTokenV1 ∧ (dexOf dA).vaultBalance.toNat ≤ vA.splAmount.toNat
 
 theorem solventAt_of_inv {w : TypedWorld} {c : AccountDb} (h : w.Inv c) : SolventAt w c :=
-  let ⟨dA, vA, hD, hIs, _, hBk, hV, hInit, _, _, _, hBack, _⟩ := h
+  let ⟨dA, vA, hD, hIs, _, hBk, hV, hInit, _, _, _, _, hBack, _⟩ := h
   ⟨dA, vA, hD, hIs, hBk, hV, hInit, hBack⟩
 
 /-- Instance: the verified Core chain steps of a `TypedWorld` (run from a globally invariant

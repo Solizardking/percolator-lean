@@ -1,9 +1,4 @@
 /- Compiled insurance-handler contracts and their refinement into insurance pool traces. -/
-import Percolator.Layout
-import LeanSVM.Verify
-import LeanSVM.Verify.LinkedCpiAuto
-import LeanSVM.Verify.SharePoolAuto
-import Percolator.InsuranceModule
 import Percolator.Verify.TypedInsCpiForward
 open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritable requireKeyEq requireKeyNe getClockSlot
 open LeanSVM.Verify LeanSVM.Verify.DoStep LeanSVM.Verify.MathSpecs LeanSVM.Input
@@ -42,36 +37,67 @@ theorem Kit.stackWord {s t : SvmState} {p size off : Ptr} (valid : SpanValid p s
 theorem Kit.stack_frame_readU32 {s t : SvmState} {p : Ptr} (hm : inAccMem p 4)
     (h : memEqOutside t.mem s.mem (fun x => x.toNat < STACK_MEM_HI.toNat)) : t.readU32 p = s.readU32 p :=
   DispatchFrameTactic.memEqOutside_readU32 h (Nat.le_of_lt hm.2) fun _ hx => Nat.not_lt.mpr (Nat.le_trans hm.1 hx.1)
-theorem pubkeyCopy_meta {dst src : Ptr} {s s' : SvmState} (h : pubkeyCopy dst src s = .ok () s') :
-    s'.cpiHandler = s.cpiHandler ∧ s'.slot = s.slot := by
-  cases h
-  exact ⟨rfl, rfl⟩
 theorem writeU64_cpi {s : SvmState} {p v : UInt64} : (s.writeU64 p v).cpiHandler = s.cpiHandler := rfl
 theorem writeU32_cpi {s : SvmState} {p : UInt64} {v : UInt32} :
     (s.writeU32 p v).cpiHandler = s.cpiHandler := rfl
-/-- The CPI handler and linked-callee registry survive a scratch-only computation. -/
+/-- The CPI handler, linked-callee registry and pinned caller privileges survive a scratch-only computation. -/
 def CfgEq (s u : SvmState) : Prop :=
-  u.cpiHandler = s.cpiHandler ∧ u.linkedCalleeProgs = s.linkedCalleeProgs
-theorem CfgEq.refl (s : SvmState) : CfgEq s s := ⟨rfl, rfl⟩
+  u.cpiHandler = s.cpiHandler ∧ u.linkedCalleeProgs = s.linkedCalleeProgs ∧
+    u.callerSlotPrivileges = s.callerSlotPrivileges
+theorem CfgEq.refl (s : SvmState) : CfgEq s s := ⟨rfl, rfl, rfl⟩
 theorem CfgEq.trans {s u t : SvmState} (h : CfgEq u t) (g : CfgEq s u) : CfgEq s t :=
-  ⟨h.1.trans g.1, h.2.trans g.2⟩
-theorem Kit.cfgEq_of_swap {α : Type} {m : SolanaM α} (hm : LinkedCpiAuto.SwapCpiFree m)
-    {s a s'} (h : m s = .ok a s') : CfgEq s s' := hm.preserves_cfg h
+  ⟨h.1.trans g.1, h.2.1.trans g.2.1, h.2.2.trans g.2.2⟩
+/-- Scratch computations never touch the caller privilege table pinned at transaction entry. -/
+def Kit.PrivPres {α : Type} (m : SolanaM α) : Prop :=
+  ∀ s a s', m s = .ok a s' → s'.callerSlotPrivileges = s.callerSlotPrivileges
+theorem Kit.PrivPres.mulDiv64 (a b d : UInt64) : PrivPres (LeanSVM.Math.mulDiv64 a b d) := fun s q s' h => by
+  rcases MathSpecs.mulDiv64_state_eq a b d q s s' h with rfl | rfl
+  all_goals rfl
+theorem Kit.PrivPres.pubkeyCopy (dst src : Ptr) : PrivPres (pubkeyCopy dst src) := fun _ _ _ h => by
+  cases h
+  rfl
+theorem Kit.PrivPres.zeroWords (base off nWords : UInt64) : PrivPres (CPI.zeroWords base off nWords) := by
+  suffices ∀ n : Nat, ∀ (w o : UInt64), w.toNat = n → PrivPres (CPI.zeroWords base o w) from
+    this nWords.toNat nWords off rfl
+  intro n
+  induction n with
+  | zero =>
+    intro w o hw s a s' h
+    obtain rfl : w = 0 := UInt64.toNat_inj.mp hw
+    unfold CPI.zeroWords at h
+    cases h
+    rfl
+  | succ k ih =>
+    intro w o hw s a s' h
+    have hne : ¬ (w == 0) = true := fun h0 => by
+      obtain rfl : w = 0 := beq_iff_eq.mp h0
+      cases hw
+    have hSub : (w - 1).toNat = k := by
+      rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr (by
+        change 1 ≤ w.toNat
+        omega))]
+      change w.toNat - 1 = k
+      omega
+    unfold CPI.zeroWords at h
+    simp only [hne] at h
+    obtain ⟨⟨⟩, u, h1, h2⟩ := (bind_ok_iff ..).mp h
+    cases h1
+    exact ih (w - 1) (o + 8) hSub (s.writeU64 (base + o) 0) _ _ h2
+theorem Kit.cfgEq_of_swap {α : Type} {m : SolanaM α} (hm : LinkedCpiAuto.SwapCpiFree m) (hp : PrivPres m)
+    {s a s'} (h : m s = .ok a s') : CfgEq s s' := ⟨(hm.preserves_cfg h).1, (hm.preserves_cfg h).2, hp _ _ _ h⟩
 /-- Scratch writes, loads and arithmetic never touch the registered linked-callee list. -/
 def Kit.LinkPres {α : Type} (m : SolanaM α) : Prop :=
   ∀ s a s', m s = .ok a s' → s'.linkedCalleeProgs = s.linkedCalleeProgs
 theorem LinkPres.mulDiv (a b d : UInt64) : LinkPres (LeanSVM.Math.mulDiv64 a b d) :=
   fun _ _ _ h => (LinkedCpiAuto.SwapCpiFree.mulDiv64 a b d).preserves_cfg h |>.2
-theorem LinkPres.zeroWords (base off nWords : UInt64) : LinkPres (CPI.zeroWords base off nWords) :=
-  fun _ _ _ h => (LinkedCpiAuto.SwapCpiFree.zeroWords base off nWords).preserves_cfg h |>.2
-theorem pubkeyCopy_link {dst src : Ptr} {s s' : SvmState} (h : pubkeyCopy dst src s = .ok () s') :
-    s'.linkedCalleeProgs = s.linkedCalleeProgs := by
-  cases h
-  rfl
 theorem writeU64_link {s : SvmState} {p v : UInt64} :
     (s.writeU64 p v).linkedCalleeProgs = s.linkedCalleeProgs := rfl
 theorem writeU32_link {s : SvmState} {p : UInt64} {v : UInt32} :
     (s.writeU32 p v).linkedCalleeProgs = s.linkedCalleeProgs := rfl
+theorem writeU64_priv {s : SvmState} {p v : UInt64} :
+    (s.writeU64 p v).callerSlotPrivileges = s.callerSlotPrivileges := rfl
+theorem writeU32_priv {s : SvmState} {p : UInt64} {v : UInt32} :
+    (s.writeU32 p v).callerSlotPrivileges = s.callerSlotPrivileges := rfl
 theorem readsOfMemEq {s t : SvmState} (h : t.mem = s.mem) (p : Ptr) :
     t.readU64 p = s.readU64 p ∧ t.readU8 p = s.readU8 p := by
   simp only [SvmState.readU64, SvmState.readU32, SvmState.readU8, h, and_self]
@@ -101,7 +127,8 @@ theorem Kit.poolSeedGroup {sbuf mk cd dl : Ptr} {bump : UInt8} {tag : UInt64} {s
     (h : writeInsPoolPdaSeedsD sbuf mk cd dl bump tag s = .ok () s') :
     (∀ {lo hi s₀}, lo.toNat ≤ sbuf.toNat → sbuf.toNat + 176 ≤ hi.toNat → CpiInvokeAuto.CpiScratchFrame lo hi s₀ s →
       CpiInvokeAuto.CpiScratchFrame lo hi s₀ s') ∧ s'.callerProgramId = s.callerProgramId ∧
-      s'.callerSlotPrivileges = s.callerSlotPrivileges ∧ s'.linkedCalleeProgs = s.linkedCalleeProgs ∧
+      s'.callerSlotPrivileges = s.callerSlotPrivileges ∧
+      s'.callerSlotOrigDataLens = s.callerSlotOrigDataLens ∧ s'.linkedCalleeProgs = s.linkedCalleeProgs ∧
       memEqOutside s'.mem s.mem (inSpanNat sbuf 176) ∧ ∀ {s₀ : SvmState},
       memEqOutside s.mem s₀.mem (fun x => x.toNat < STACK_MEM_HI.toNat) → decodeSignerSeedGroup s'.mem
       (s'.readU64 (sbuf + 80)) (s'.readU64 (sbuf + 80 + 8)).toNat = some (poolSignerBytes tag (readPubkey s₀ mk)
@@ -111,7 +138,7 @@ theorem Kit.poolSeedGroup {sbuf mk cd dl : Ptr} {bump : UInt8} {tag : UInt64} {s
   svm_symexec +split h
   all_goals
     subst_vars
-    exact ⟨step, rfl, rfl, link, fr, sd⟩
+    exact ⟨step, rfl, rfl, rfl, link, fr, sd⟩
 def Kit.DepositPricing (amount total nav minted newTotal : Nat) : Prop :=
   (total = 0 ∧ DEAD_INS_SHARES.toNat < amount ∧ minted = amount - DEAD_INS_SHARES.toNat ∧ newTotal = nav + amount ∧
     DEAD_INS_SHARES.toNat + minted ≤ newTotal) ∨
@@ -138,12 +165,10 @@ theorem peel_optLoadU8 {β : Type} {len n : UInt64} {p off : Ptr} {f : UInt8 →
   by_cases c : len ≥ n
   · simpa only [c, ↓reduceIte] using SvmPeel.bind_loadU8_ok (by simpa only [c, ↓reduceIte] using h)
   · simpa only [c, ↓reduceIte, pure_bind] using h
-theorem deposit_at_combined_nav_preserves_both (I F S amt : Nat) (hNav : 0 < I + F) (hS : 0 < S) :
+theorem deposit_at_combined_nav_preserves_both (I F S amt : Nat) :
     let minted := (amt * S) / (I + F)
-    (I + F) * (S + minted) ≤ (I + F + amt) * S ∧ I * (S + minted) ≤ (I + amt) * S := by
-  have _ := hNav
-  have _ := hS
-  exact (SharePoolAuto.deposit_floor_nonDilutive (Nat.le_add_right I F) rfl).symm
+    (I + F) * (S + minted) ≤ (I + F + amt) * S ∧ I * (S + minted) ≤ (I + amt) * S :=
+  (SharePoolAuto.deposit_floor_nonDilutive (Nat.le_add_right I F) rfl).symm
 theorem withdraw_cash_only_preserves_both (I F S b : Nat) (hS : 0 < S) (hLe : b ≤ S) :
     let payout := (b * I) / S
     payout ≤ I ∧ I * (S - b) ≤ (I - payout) * S ∧ (I + F) * (S - b) ≤ (I - payout + F) * S ∧

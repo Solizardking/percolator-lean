@@ -1,7 +1,4 @@
 import Percolator.InsuranceModule
-import LeanSVM.Verify
-import LeanSVM.Verify.ConstructiveCpiFwd
-import LeanSVM.Verify.CpiStaging
 /-! Constructive forward building blocks for `InsuranceModule.handleWithdrawK`: the 10-account
     parse chain and the PDA-signed 7-account `cpiWithdrawInsurance` CPI
     (via `CpiInvokeAuto.CpiMarshalForward.of_slices_forward`). -/
@@ -104,20 +101,6 @@ theorem infos7_run {β : Type} {rest : Unit → SolanaM β} {b : Ptr}
   obtain ⟨⟨⟩, s1, h1, ⟨⟩, s2, h2, ⟨⟩, s3, h3, ⟨⟩, s4, h4, ⟨⟩, s5, h5, ⟨⟩, s6, h6, ⟨⟩, s7, h7, -, rfl⟩ := hI
   exact ⟨_, s1, h1, _, s2, h2, _, s3, h3, _, s4, h4, _, s5, h5, _, s6, h6, _, _, h7, hr⟩
 
-/-- Marshalling never touches the baseline snapshot or linked-callee table. -/
-abbrev CfgKept (s t : SvmState) : Prop := CpiStaging.CfgKept s t
-
-theorem CfgKept.trans {s u t : SvmState} (h : CfgKept u t) (g : CfgKept s u) : CfgKept s t :=
-  CpiStaging.CfgKept.trans h g
-
-theorem writeMetasList_cfg (p : Ptr) (es : List MetaEntry) {s t : SvmState}
-    (run : writeMetasList p es s = .ok () t) : CfgKept s t := by
-  exact CpiStaging.CfgKept.writeMetasList p es run
-
-theorem writeInfosList_cfg (p : Ptr) (vs : List AccountView) {s t : SvmState}
-    (run : writeInfosList p vs s = .ok () t) : CfgKept s t := by
-  exact CpiStaging.CfgKept.writeInfosList p vs run
-
 /-! ### PDA seed group -/
 
 theorem stack_frame_readU64 {s t : SvmState} {p : Ptr} (hm : inAccMem p 8)
@@ -153,7 +136,7 @@ theorem poolSeedGroup {sbuf mk cd dl : Ptr} {bump : UInt8} {tag : UInt64} {s s' 
     (hDl : sbuf.toNat + 176 ≤ dl.toNat ∧ dl.toNat + 8 < 2 ^ 64)
     (h : writeInsPoolPdaSeedsD sbuf mk cd dl bump tag s = .ok () s') :
     (∀ {lo hi s₀}, lo.toNat ≤ sbuf.toNat → sbuf.toNat + 176 ≤ hi.toNat → CpiScratchFrame lo hi s₀ s →
-      CpiScratchFrame lo hi s₀ s') ∧ CfgKept s s' ∧
+      CpiScratchFrame lo hi s₀ s') ∧ CpiStaging.CfgKept s s' ∧
       memEqOutside s'.mem s.mem (inSpanNat sbuf 176) ∧ ∀ {s₀ : SvmState},
       memEqOutside s.mem s₀.mem (fun x => x.toNat < STACK_MEM_HI.toNat) → decodeSignerSeedGroup s'.mem
       (s'.readU64 (sbuf + 80)) (s'.readU64 (sbuf + 80 + 8)).toNat = some (insSeedBytes tag (readPubkey s₀ mk)
@@ -261,7 +244,7 @@ theorem marshal_stage {s : SvmState} {percProg dex mkt pool destTok mint vault t
       writeMetasList (buf + 40) L.entries s2 = .ok () sM ∧ writeInfosList (buf + 152) L.views sM = .ok () sI ∧
       CPI.writeInstruction buf percProg.keyPtr (buf + 40) 7 (buf + 544) 9 sI = .ok () sX ∧
       CpiInvokeSpec s sX L.call percProg ⟨buf + 544, 9⟩ L.entries L.views ∧
-      CpiScratchFrame buf s.stackSp s sX ∧ CfgKept s sX ∧
+      CpiScratchFrame buf s.stackSp s sX ∧ CpiStaging.CfgKept s sX ∧
       MetasReady sX (buf + 40) L.entries ∧ InfosReady s sX (buf + 152) L.views ∧
       IxHdrReady sX buf percProg.keyPtr (buf + 40) 7 (buf + 544) 9 ∧
       BytesReady sX (buf + 544) ([op] ++ u64ToLeBytes amount) ∧
@@ -302,6 +285,8 @@ theorem cpiWithdrawInsurance_exists {s : SvmState}
     (wDex : SplTokenSpecs.accCallerWritable s dex = true) (wMkt : SplTokenSpecs.accCallerWritable s mkt = true)
     (wDest : SplTokenSpecs.accCallerWritable s destTok = true)
     (wVault : SplTokenSpecs.accCallerWritable s vault = true)
+    (slotsOk : ∀ e ∈ withdrawEntries dex mkt pool destTok mint vault tokProg,
+      AgaveAuto.CallerSlotConsistent s e.1 (e.2.1 != 0))
     (hMk : inAccMem mk 32) (hCd : inAccMem cd 8) (hDl : inAccMem dl 8)
     (callerLen : s.callerProgramId.length = 32)
     (pda : pdaDerive (insSeedBytes tag (readPubkey s mk) (s.readU64 cd) (s.readU64 dl) bump) s.callerProgramId =
@@ -316,10 +301,13 @@ theorem cpiWithdrawInsurance_exists {s : SvmState}
         [op] ++ u64ToLeBytes amount →
       let inv := (withdrawLayout s.stackSp dex mkt pool destTok mint vault tokProg).call.inv u
       cpiPrivilegesValid u.mem inv = true →
-        ∃ prop, cpiDataLensValid u.mem prop inv inv.infos = true ∧ s.cpiHandler u.mem inv = (0, prop) ∧
+        ∃ prop, cpiDataLensValid u.mem prop inv (cpiActiveInfos u.mem inv) = true ∧
+          s.cpiHandler u.mem inv = (0, prop) ∧
           (cpiModeOf u inv == .committed → cpiCommittedWritebackOk u.mem prop inv = true) ∧
-          s.txDataAllocated ≤ s.txDataAllocated + cpiTotalDataIncrease u.mem prop inv inv.infos ∧
-          s.txDataAllocated + cpiTotalDataIncrease u.mem prop inv inv.infos ≤ MAX_TX_DATA_ALLOC) :
+          s.txDataAllocated ≤
+            s.txDataAllocated + cpiTotalDataIncrease u.mem prop inv (cpiActiveInfos u.mem inv) ∧
+          s.txDataAllocated + cpiTotalDataIncrease u.mem prop inv (cpiActiveInfos u.mem inv) ≤
+            MAX_TX_DATA_ALLOC) :
     let L := withdrawLayout s.stackSp dex mkt pool destTok mint vault tokProg
     ∃ u t, cpiWithdrawInsurance percProg accs7 amount mk cd dl bump op tag s = .ok () t ∧
       CpiForwardSpec s u t L.call percProg ⟨s.stackSp - 736 + 544, 9⟩ L.entries L.views 736 ∧
@@ -393,24 +381,54 @@ theorem cpiWithdrawInsurance_exists {s : SvmState}
     rcases he with rfl | rfl | rfl | rfl | rfl | rfl | rfl
     all_goals exact AccWindow.of_inAccMem88 (mems _ (by simp))
   have priv : ∀ e ∈ L.entries, ∃ v ∈ L.views, accKey s v = accKey s e.1 ∧
+      AgaveAuto.CallerSlotConsistent s v (e.2.1 != 0) ∧
       (e.2.1 ≠ 0 → SplTokenSpecs.accCallerWritable s v = true) ∧
       (e.2.2 ≠ 0 → SplTokenSpecs.accCallerSigner s v = true ∨
         cpiSignedBySeeds sS.mem sS.callerProgramId v.keyPtr L.groups L.count = true) := by
     intro e he
+    have cs := slotsOk e he
     simp only [L, metasFirstLayout, withdrawEntries, List.mem_cons, List.not_mem_nil, or_false] at he
     rcases he with rfl | rfl | rfl | rfl | rfl | rfl | rfl
-    · exact ⟨dex, by simp [L, metasFirstLayout], rfl, fun _ => wDex, fun h => absurd rfl h⟩
-    · exact ⟨mkt, by simp [L, metasFirstLayout], rfl, fun _ => wMkt, fun h => absurd rfl h⟩
-    · exact ⟨pool, by simp [L, metasFirstLayout], rfl, fun h => absurd rfl h, fun _ => Or.inr signed⟩
-    · exact ⟨destTok, by simp [L, metasFirstLayout], rfl, fun _ => wDest, fun h => absurd rfl h⟩
-    · exact ⟨mint, by simp [L, metasFirstLayout], rfl, fun h => absurd rfl h, fun h => absurd rfl h⟩
-    · exact ⟨vault, by simp [L, metasFirstLayout], rfl, fun _ => wVault, fun h => absurd rfl h⟩
-    · exact ⟨tokProg, by simp [L, metasFirstLayout], rfl, fun h => absurd rfl h, fun h => absurd rfl h⟩
+    · exact ⟨dex, by simp [L, metasFirstLayout], rfl, cs, fun _ => wDex, fun h => absurd rfl h⟩
+    · exact ⟨mkt, by simp [L, metasFirstLayout], rfl, cs, fun _ => wMkt, fun h => absurd rfl h⟩
+    · exact ⟨pool, by simp [L, metasFirstLayout], rfl, cs, fun h => absurd rfl h, fun _ => Or.inr signed⟩
+    · exact ⟨destTok, by simp [L, metasFirstLayout], rfl, cs, fun _ => wDest, fun h => absurd rfl h⟩
+    · exact ⟨mint, by simp [L, metasFirstLayout], rfl, cs, fun h => absurd rfl h, fun h => absurd rfl h⟩
+    · exact ⟨vault, by simp [L, metasFirstLayout], rfl, cs, fun _ => wVault, fun h => absurd rfl h⟩
+    · exact ⟨tokProg, by simp [L, metasFirstLayout], rfl, cs, fun h => absurd rfl h, fun h => absurd rfl h⟩
+  have keep : ∀ k : UInt64, 40 ≤ k.toNat ∧ k.toNat < 152 → sS.mem (buf + k) = sM.mem (buf + k) := fun k hk => by
+    have kN : (buf + k).toNat = buf.toNat + k.toNat := u64_add_toNat_noWrap (by omega)
+    rw [fr _ fun hin => by
+        unfold inSpanNat at hin
+        svm_frame_arith,
+      (writeInstruction_ok_spec buf _ _ _ _ _ sI sX (by omega) hX).2.2.2.2.2.2.2.2.2 _ fun hin => by
+        unfold inSpanNat at hin
+        omega,
+      (writeInfosList_accMem_spec (s₀ := sM) infosR.1
+        (fun a ha => AccWindow.of_inAccMem88 (mems a ha)) (fun _ _ => rfl) hI).2.2.2.2.2.2.2 _ fun hin => by
+        unfold inSpanNat at hin
+        svm_frame_arith]
+  have flags : cpiMetaFlagsValid sS.mem (L.call.inv sS).metasPtr (L.call.inv sS).metasLen.toNat = true := by
+    have fM := ConstructiveAuto.cpiMetaFlagsValid_of_writeMetasList L.entries (buf + 40) s2 sM
+      (Nat.lt_of_le_of_lt metasR.1 (by decide))
+      (fun e he => by
+        simp only [L, metasFirstLayout, withdrawEntries, List.mem_cons, List.not_mem_nil, or_false] at he
+        rcases he with rfl | rfl | rfl | rfl | rfl | rfl | rfl
+        all_goals simp) hM
+    change cpiMetaFlagsValid sS.mem (sS.readU64 (buf + 8)) (sS.readU64 (buf + 16)).toNat = true
+    rw [hdrS.2.2.1, hdrS.2.2.2.1]
+    change cpiMetaFlagsValid sS.mem (buf + 40) 7 = true
+    simp only [L, metasFirstLayout, withdrawEntries, List.length_cons, List.length_nil, cpiMetaFlagsValid,
+      u64_add_assoc, UInt64.reduceAdd] at fM ⊢
+    rw [keep 48 (by decide), keep 49 (by decide), keep 64 (by decide), keep 65 (by decide), keep 80 (by decide),
+      keep 81 (by decide), keep 96 (by decide), keep 97 (by decide), keep 112 (by decide), keep 113 (by decide),
+      keep 128 (by decide), keep 129 (by decide), keep 144 (by decide), keep 145 (by decide)]
+    exact fM
   obtain ⟨t, hSys, spec⟩ := CpiMarshalForward.of_slices_forward (err := id) (reserve := 736) (program := percProg)
     (ix := ⟨buf + 544, 9⟩) fit scS metasS infosS hdrS
     (by omega) bg.nz0 (fun _ => bg.off_ne_zero (k := 40) (by decide))
     (fun _ => bg.off_ne_zero (k := UInt64.ofNat (40 + 16 * 7)) (by decide))
-    (by decide : (1 : UInt64) ≤ MAX_CPI_SIGNERS) (fun _ => gnz) entWin
+    (cpiSignerSeedsValid_of_signedOne sS.mem (L.call.inv sS) pool.keyPtr rfl signed) flags entWin
     (fun a ha => AccWindow.of_inAccMem88 (mems a ha)) nodup priv
     (fun h => by
       rw [(cfgS.1.trans cfgX.1).trans noBase] at h

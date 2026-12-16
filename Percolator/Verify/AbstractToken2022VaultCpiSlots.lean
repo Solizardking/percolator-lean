@@ -119,12 +119,12 @@ theorem other_slots (b : Slots c metas signers ix pid)
       frameSlots (fun _ j hj hk nd _ ⟨x, hx, hw⟩ _ hc => (avoid j hj nd (hk ▸ hc) x (hk ▸ hx) hw).elim)
       k a ha absent notDirty
 def VaultSigner (hCpi : VerifyCpiHandler) (pid : Pubkey)
-    (priv : UInt64 → Option (Bool × Bool)) (s : SvmState) : Prop :=
+    (priv : UInt64 → Option (Bool × Bool)) (lens : UInt64 → Option UInt64) (s : SvmState) : Prop :=
   CpiPolicyAgave pid hCpi ∧ s.cpiHandler = hCpi ∧ s.callerProgramId = pubkeyToBytes pid ∧
-    s.callerSlotPrivileges = priv ∧ StackRoom s 449
-theorem VaultSigner.sub {s t : SvmState} (signer : VaultSigner hCpi pid priv s)
+    s.callerSlotPrivileges = priv ∧ s.callerSlotOrigDataLens = lens ∧ StackRoom s 449
+theorem VaultSigner.sub {lens : UInt64 → Option UInt64} {s t : SvmState} (signer : VaultSigner hCpi pid priv lens s)
     {ptr off amount err value : UInt64}
-    (run : subU64At ptr off amount err s = .ok value t) : VaultSigner hCpi pid priv t := by
+    (run : subU64At ptr off amount err s = .ok value t) : VaultSigner hCpi pid priv lens t := by
   obtain ⟨-, -, -, rfl⟩ := (subU64At_ok_iff ..).mp run
   exact signer
 structure MirrorTransferPrep
@@ -138,6 +138,8 @@ structure MirrorTransferPrep
   hInvEq : inv = decodeCpiInvocation sPrep.mem buf (buf + 104) 4 signersPtr
     (if signersPtr == 0 then 0 else 1)
     sPrep.callerProgramId sPrep.txDataAllocated sPrep.callerSlotPrivileges
+    sPrep.slot sPrep.epochStartTimestamp sPrep.epoch sPrep.leaderScheduleEpoch
+    sPrep.unixTimestamp sPrep.rent sPrep.callerSlotOrigDataLens
   hBufEq : buf = a - 344
   hBufNW : buf.toNat + 344 ≤ STACK_MEM_HI.toNat
   hBuf344 : buf.toNat + 344 = a.toNat
@@ -147,6 +149,7 @@ structure MirrorTransferPrep
   hPrepHand : sPrep.cpiHandler = hCpi
   hPrepCaller : sPrep.callerProgramId = s0.callerProgramId
   hPrepPriv : sPrep.callerSlotPrivileges = s0.callerSlotPrivileges
+  hPrepLens : sPrep.callerSlotOrigDataLens = sA.callerSlotOrigDataLens
   hSys : sysInvokeSignedC buf (buf + 104) 4 signersPtr
     (if signersPtr == 0 then 0 else 1) sPrep = .ok 0 sPost
   hPrivOk : cpiPrivilegesValid sPrep.mem inv = true

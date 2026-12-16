@@ -51,7 +51,7 @@ noncomputable def mirrorExecTransferChecked_prep
       ⟨⟨hASp ▸ hALo, hASp ▸ hAHi⟩, h344Lt, hBufEq.trans (by rw [hASp])⟩
     rw [hs1Eq] at hD0
     have sc0 : CpiInvokeAuto.CpiScratchFrame buf sA.stackSp sA { sA with stackSp := buf } :=
-      ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, fun _ _ => rfl⟩
+      ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, fun _ _ => rfl⟩
     obtain ⟨sc1, br1, -⟩ := bg.step_op_u64 sc0 (k := 328) (by decide) hD0 hD1
     have hD2' : storeU8 (buf + 337) 0 decimals sD1 = .ok () sD2 := by
       simpa only [storeU8, u64_add_0, u64_add_assoc, UInt64.reduceAdd] using hD2
@@ -60,7 +60,7 @@ noncomputable def mirrorExecTransferChecked_prep
       br1.preserveSpan bg (k1 := 328) (k2 := 337) (w1 := 9) (w2 := 1) (by decide) (by decide)
         rfl (Or.inl (by decide)) wD2
     have scD2 : CpiInvokeAuto.CpiScratchFrame buf sA.stackSp sA sD2 := by
-      refine sc1.stepSpan (bg.fit (k := 337) (w := 1) (by decide)) ?_ ?_ ?_ ?_ ?_ ?_ ?_ wD2
+      refine sc1.stepSpan (bg.fit (k := 337) (w := 1) (by decide)) ?_ ?_ ?_ ?_ ?_ ?_ ?_ wD2 ?_
       all_goals
         cases hD2
         rfl
@@ -135,7 +135,7 @@ noncomputable def mirrorExecTransferChecked_prep
     rw [scU.handler, hAH, hHand0] at hHandCall
     exact ⟨⟨buf, sPrep, CpiInvokeAuto.proposal L.call sPrep, L.call.inv sPrep, rfl,
       hBufEq.trans (by rw [hASp]), hBufNW, hBuf344, hPrepOut, hPrepAbv, scU.sp,
-      scU.handler.trans (hAH.trans hHand0), scU.caller.trans hAC, scU.privileges.trans hAPriv,
+      scU.handler.trans (hAH.trans hHand0), scU.caller.trans hAC, scU.privileges.trans hAPriv, scU.origDataLens,
       hSys, signed.privileges, hHandCall, hSpPost, hHandPost, hCallerPost,
       signed.writeback, wire.programPtr, mPtrEq, hdr.2.2.2.1, hInvInfos, hMetas, hProgKey22,
       (isProgInv_iff_readPubkey splToken2022ProgId sPrep _).mpr hProgKey22,
@@ -153,7 +153,8 @@ private theorem alloc_store4_ptrs
       k a) s0 = .ok () t) :
     ∃ a sA0, a.toNat + n.toNat = s0.stackSp.toNat ∧ a.toNat ≤ STACK_MEM_HI.toNat ∧
       sA0.cpiHandler = s0.cpiHandler ∧ sA0.callerProgramId = s0.callerProgramId ∧
-      sA0.callerSlotPrivileges = s0.callerSlotPrivileges ∧ sA0.stackSp = a ∧
+      sA0.callerSlotPrivileges = s0.callerSlotPrivileges ∧
+      sA0.callerSlotOrigDataLens = s0.callerSlotOrigDataLens ∧ sA0.stackSp = a ∧
       (∀ x, ¬ inSpanNat a 32 x → sA0.mem x = s0.mem x) ∧
       sA0.readU64 a = v0 ∧ sA0.readU64 (a + 8) = v1 ∧
       sA0.readU64 (a + 16) = v2 ∧ sA0.readU64 (a + 24) = v3 ∧ k a sA0 = .ok () t := by
@@ -169,7 +170,7 @@ private theorem alloc_store4_ptrs
     rfl
   have hS4 := store4_u64_spec (a := a) (v0 := v0) (v1 := v1) (v2 := v2) (v3 := v3) (s := s1) (by omega)
   refine ⟨a, sA0, by omega, by omega, hsA0 ▸ hs1 ▸ rfl, hsA0 ▸ hs1 ▸ rfl, hsA0 ▸ hs1 ▸ rfl,
-    hsA0 ▸ hs1 ▸ rfl,
+    hsA0 ▸ hs1 ▸ rfl, hsA0 ▸ hs1 ▸ rfl,
     fun x hx => hsA0 ▸ hs1 ▸ hS4.2.2.2.2 x hx, hsA0.symm ▸ hS4.1, hsA0.symm ▸ hS4.2.1, hsA0.symm ▸ hS4.2.2.1,
     hsA0.symm ▸ hS4.2.2.2.1, hK⟩
 theorem unsigned_prep_sA
@@ -186,7 +187,7 @@ theorem unsigned_prep_sA
       sA.readU64 (a + 16) = b.slotPtr dst.val ∧ sA.readU64 (a + 24) = b.slotPtr auth.val ∧
       mirrorExecTransferChecked (b.slotPtr 6) a amount dec 0 sA = .ok () t := by
   have h32 : (32 : UInt64).toNat = 32 := rfl
-  obtain ⟨a, sA, hSpEq, hAHi, hH, hC, hP, hSp, hOut, r0, r1, r2, r3, hExec⟩ :=
+  obtain ⟨a, sA, hSpEq, hAHi, hH, hC, hP, -, hSp, hOut, r0, r1, r2, r3, hExec⟩ :=
     alloc_store4_ptrs (n := 32) (by decide) (by decide) (by omega) hSpHi run
   exact ⟨a, sA, hSpEq, by omega, hAHi, hH, hC, hP, hSp,
     stack_preserves_above_accLo (by omega) hOut, r0, r1, r2, r3, hExec⟩
@@ -210,6 +211,29 @@ theorem tcs_def (tokProg source mint dest pdaAuthority : AccountView) (amount : 
         storeU64 (sbuf + 88) 0 (sbuf + 40)
         storeU64 (sbuf + 88) 8 3
         mirrorExecTransferChecked tokProg sbuf amount decimals (sbuf + 88)) := rfl
+/-- `pda3_stores_bind_ok` with the original-data-length table tracked alongside the caller privileges: the upstream
+    lemma is run on the bare stores, whose result state is the one the continuation `k` starts from. -/
+private theorem pda3_stores_lens {k : SolanaM Unit} {sbuf keySeedPtr : Ptr} {tagU32 : UInt32} {bump : UInt8}
+    {s sPost : SvmState} (hNW : sbuf.toNat + 72 ≤ 2 ^ 64)
+    (hOk : (do
+      storeU32 sbuf 0 tagU32
+      storeU8 sbuf 4 bump
+      storeU64 (sbuf + 8) 0 sbuf
+      storeU64 (sbuf + 8) 8 4
+      storeU64 (sbuf + 8) 16 keySeedPtr
+      storeU64 (sbuf + 8) 24 32
+      storeU64 (sbuf + 8) 32 (sbuf + 4)
+      storeU64 (sbuf + 8) 40 1
+      storeU64 (sbuf + 56) 0 (sbuf + 8)
+      storeU64 (sbuf + 56) 8 3
+      k) s = .ok () sPost) :
+    ∃ s', s'.stackSp = s.stackSp ∧ s'.cpiHandler = s.cpiHandler ∧ s'.callerProgramId = s.callerProgramId ∧
+      s'.callerSlotPrivileges = s.callerSlotPrivileges ∧ s'.callerSlotOrigDataLens = s.callerSlotOrigDataLens ∧
+      Pda3BufAt s' sbuf tagU32 keySeedPtr bump ∧
+      (∀ x : UInt64, ¬ inSpanNat sbuf 72 x → s'.mem x = s.mem x) ∧ k s' = .ok () sPost := by
+  obtain ⟨s', hSp, hH, hC, -, -, hP, hBuf, hOut, hk⟩ := pda3_stores_bind_ok (k := pure ()) hNW rfl
+  cases hk
+  exact ⟨_, hSp, hH, hC, hP, rfl, hBuf, hOut, hOk⟩
 theorem signed_prep_sA
     (b : Slots c metas signers ix pid) {src dst mint auth : Fin 7}
     {amount : UInt64} {dec : UInt8} {tagU32 : UInt32} {keySeedPtr : Ptr} {bump : UInt8}
@@ -219,7 +243,8 @@ theorem signed_prep_sA
       (b.slotPtr dst.val) (b.slotPtr auth.val) amount dec tagU32 keySeedPtr bump s0 = .ok () t) :
     ∃ a sA, a.toNat + 104 = s0.stackSp.toNat ∧ 344 ≤ a.toNat ∧ a.toNat ≤ STACK_MEM_HI.toNat ∧
       sA.cpiHandler = s0.cpiHandler ∧ sA.callerProgramId = s0.callerProgramId ∧
-      sA.callerSlotPrivileges = s0.callerSlotPrivileges ∧ sA.stackSp = a ∧
+      sA.callerSlotPrivileges = s0.callerSlotPrivileges ∧
+      sA.callerSlotOrigDataLens = s0.callerSlotOrigDataLens ∧ sA.stackSp = a ∧
       (∀ x : UInt64, ACC_MEM_LO.toNat ≤ x.toNat → sA.mem x = s0.mem x) ∧
       sA.readU64 a = b.slotPtr src.val ∧ sA.readU64 (a + 8) = b.slotPtr mint.val ∧
       sA.readU64 (a + 16) = b.slotPtr dst.val ∧ sA.readU64 (a + 24) = b.slotPtr auth.val ∧
@@ -228,12 +253,12 @@ theorem signed_prep_sA
   have h104 : (104 : UInt64).toNat = 104 := rfl
   have hStackLt64 : STACK_MEM_HI.toNat < 2 ^ 64 := by decide
   rw [tcs_def] at run
-  obtain ⟨a, sA0, hSpEq, hAHi, hH0, hC0, hP0, hSp0, hOut0, r0, r1, r2, r3, run⟩ :=
+  obtain ⟨a, sA0, hSpEq, hAHi, hH0, hC0, hP0, hL0, hSp0, hOut0, r0, r1, r2, r3, run⟩ :=
     alloc_store4_ptrs (n := 104) (by decide) (by decide) (by omega) hSpHi run
   have ha32 := ptr_add (b := a) 32 32 (by omega)
   rw [show a + 40 = a + 32 + 8 from (u64_add_assoc a 32 8).symm,
     show a + 88 = a + 32 + 56 from (u64_add_assoc a 32 56).symm] at run
-  obtain ⟨sA, hASp, hAH, hAC, _, _, hAPriv, hPdaBuf, hPdaOut, hExec⟩ := pda3_stores_bind_ok (by omega) run
+  obtain ⟨sA, hASp, hAH, hAC, hAPriv, hALens, hPdaBuf, hPdaOut, hExec⟩ := pda3_stores_lens (by omega) run
   have hAOut : ∀ x, ¬ inSpanNat a 104 x → sA.mem x = s0.mem x := fun x hx => by
     rw [hPdaOut x fun hin => hx (by
       unfold inSpanNat at hin ⊢
@@ -250,7 +275,8 @@ theorem signed_prep_sA
   have r8 := ptr_add (b := a) 8 8 (by omega)
   have r16 := ptr_add (b := a) 16 16 (by omega)
   have r24 := ptr_add (b := a) 24 24 (by omega)
-  exact ⟨a, sA, hSpEq, by omega, hAHi, hAH.trans hH0, hAC.trans hC0, hAPriv.trans hP0, hASp.trans hSp0,
+  exact ⟨a, sA, hSpEq, by omega, hAHi, hAH.trans hH0, hAC.trans hC0, hAPriv.trans hP0, hALens.trans hL0,
+    hASp.trans hSp0,
     stack_preserves_above_accLo (by omega) hAOut, (hEq0 a (by omega)).trans r0,
     (hEq0 _ (by omega)).trans r1, (hEq0 _ (by omega)).trans r2, (hEq0 _ (by omega)).trans r3, hPdaBuf, hExec⟩
 end Percolator.Verify.AbstractToken2022VaultCpi

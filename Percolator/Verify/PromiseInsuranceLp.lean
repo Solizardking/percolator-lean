@@ -38,7 +38,7 @@ theorem ins_step_no_dilution {bps : Nat} {a b : Ledger} (h : InsPoolStep bps a b
   cases h
   all_goals dsimp only at hLive hS ⊢
   case deposit I F S amt res hNav =>
-    have h := (deposit_at_combined_nav_preserves_both I F S amt hNav hS).1
+    have h := (deposit_at_combined_nav_preserves_both I F S amt).1
     rw [Nat.add_right_comm I F amt] at h
     exact ⟨hLive, Nat.lt_of_lt_of_le hS (Nat.le_add_right _ _), h⟩
   case donate I F S amt res => exact ⟨hLive, hS, Nat.mul_le_mul_right S (by omega)⟩
@@ -181,6 +181,8 @@ theorem ins_delayed_withdraw_pays_at_most_cap_compiled {input : Ptr} {s s' : Svm
     (layout : InsWithdrawLayoutOk s a.pool a.receipt a.owner a.dex a.market a.token a.mint a.vault
       a.tokenProgram a.core) (link : s.linkedCalleeProgs = [])
     (contract : CoreInsWithdrawCpiContract (accKey s a.core) s.cpiHandler)
+    (writable : 0 < Kit.withdrawPayoutNat s a.pool a.receipt a.market a.ix MktOff.insurance →
+      SplTokenSpecs.accCallerWritable s a.market = true)
     (hDelay : 0 < (s.readU64 (a.pool.dataPtr + InsPoolOff.withdrawDelaySlots)).toNat)
     (hBurn : (s.readU64 (a.ix.ptr + 1)).toNat ≤
       (s.readU64 (a.receipt.dataPtr + InsRecOff.pendingWithdrawShares)).toNat) :
@@ -190,8 +192,8 @@ theorem ins_delayed_withdraw_pays_at_most_cap_compiled {input : Ptr} {s s' : Svm
     _, _, _, _, _, _, _, _, _, ref⟩ := compiled_withdraw_exact_payout hSpLo hSpHi hK h
   cases parse.unique (a := a) (b := ⟨n, pool, r, o, d, m, t, q, v, tp, c, ix, pid⟩)
     ⟨hp, hn, hl, h1, h2, h3, h4, h5, h6, h7, h8, h9⟩
-  obtain ⟨payout, hEq, _, hCash, _⟩ := ref own len magic mktId layout link contract
-  simp only [Nat.ne_of_gt hDelay, ↓reduceIte] at hEq
+  obtain ⟨payout, hEq, _, hCash, _⟩ := ref own len magic mktId layout link contract writable
+  simp only [Kit.withdrawPayoutNat, Nat.ne_of_gt hDelay, ↓reduceIte] at hEq
   have hCap := (ins_capped_payout_le_cap hBurn hEq).1
   simp only [cashOf]
   simp only [poolCashOff_zero] at hCash
@@ -208,7 +210,7 @@ theorem ins_step_admissible {bps : Nat} {s : Lp} {r : Bool} {b : Ledger}
   refine ⟨⟨rfl, rfl, rfl, rfl, Nat.le_refl _, Nat.le_refl _, fun _ => hLock⟩, fun _ => ?_⟩
   cases h
   all_goals dsimp only at hF ⊢
-  case deposit => exact (deposit_at_combined_nav_preserves_both _ _ _ _ ‹_› hS).2
+  case deposit => exact (deposit_at_combined_nav_preserves_both _ _ _ _).2
   case withdraw => exact (withdraw_capped_preserves_both _ s.front _ _ _ hS (Nat.le_of_lt ‹_›) ‹_›).2.1
   all_goals exact Nat.mul_le_mul_right _ (by omega)
 

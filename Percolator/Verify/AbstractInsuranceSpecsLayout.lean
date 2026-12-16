@@ -6,10 +6,12 @@ open LeanSVM.Verify.WireAuto.CpiBufAuto (inAccMem_sub)
 set_option autoImplicit false
 namespace Percolator.Verify.AbstractInsuranceSpecs
 open Kit
-abbrev InsDepositLayoutOk (s : SvmState) (pool receipt owner dex mkt srcTok mint vaultPda tokProg percProg :
-    AccountView) : Prop :=
-  LiquidityLayout s pool receipt dex mkt percProg [dex, mkt, owner, srcTok, mint, vaultPda, tokProg]
-    [dex, mkt, owner, srcTok, mint, vaultPda, tokProg]
+structure InsDepositLayoutOk (s : SvmState) (pool receipt owner dex mkt srcTok mint vaultPda tokProg percProg :
+    AccountView) : Prop extends LiquidityLayout s pool receipt dex mkt percProg [dex, mkt, owner, srcTok, mint,
+    vaultPda, tokProg] [dex, mkt, owner, srcTok, mint, vaultPda, tokProg] where
+  /-- A deposit always runs the Core CPI, which passes the market as writable, and Agave rejects a CPI that
+      escalates it. On a serialized transaction this is `metaIsWritable` of the market's meta. -/
+  mktCallerWritable : SplTokenSpecs.accCallerWritable s mkt = true
 structure InsWithdrawLayoutOk (s : SvmState) (pool receipt owner dex mkt destTok mint vaultPda tokProg percProg :
     AccountView) : Prop extends LiquidityLayout s pool receipt dex mkt percProg [dex, mkt, destTok, mint, vaultPda,
     tokProg] [dex, mkt, pool, destTok, mint, vaultPda, tokProg] where
@@ -92,7 +94,7 @@ theorem peel_accs7_alloc {β : Type} {a0 a1 a2 a3 a4 a5 a6 : AccountView} {f : P
   svm_symexec h 8
   have regs : s₈.stackSp = accs7 ∧ CfgEq s s₈ := by
     subst hs₈ hs₇ hs₆ hs₅ hs₄ hs₃ hs₂ hs₁
-    exact ⟨rfl, rfl, rfl⟩
+    exact ⟨rfl, rfl, rfl, rfl⟩
   refine ⟨accs7, s₈, regs.1 ▸ (by omega), regs.2, ?_, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, h⟩
   all_goals svm_frame_close
 theorem Kit.disjointSlotHeader {s : SvmState} {a q w : UInt64} (h : accSlotDisjointFrom s a q w.toNat) :
@@ -148,7 +150,12 @@ theorem Kit.marketCpiEffects {s u t s' : SvmState} {buf sp sl off amt : Ptr} {ch
     (hLk : s.linkedCalleeProgs = []) (hTl : t.linkedCalleeProgs = s.linkedCalleeProgs)
     (hI : sysInvokeSignedC buf (buf + 152) 7 sp sl t = .ok 0 s') :
     let inv := decodeCpiInvocation t.mem buf (buf + 152) 7 sp sl t.callerProgramId t.txDataAllocated
-    change.effects s s s' pool receipt mkt off amt ∧ isProgInv (accKey s pp) t.mem inv ∧ inv.dataLen = 9 ∧
+      t.callerSlotPrivileges t.slot t.epochStartTimestamp t.epoch t.leaderScheduleEpoch t.unixTimestamp t.rent
+      t.callerSlotOrigDataLens
+    (SplTokenSpecs.accCallerWritable s mkt = true → change.effects s s s' pool receipt mkt off amt) ∧
+      (∀ roff : UInt64, roff.toNat + 8 ≤ InsRecOff.size.toNat →
+        s'.readU64 (receipt.dataPtr + roff) = s.readU64 (receipt.dataPtr + roff)) ∧
+      isProgInv (accKey s pp) t.mem inv ∧ inv.dataLen = 9 ∧
       t.mem inv.dataPtr = op ∧ memReadU64 t.mem (inv.dataPtr + 1) = amt ∧
       memEqOutside u.mem s.mem (fun x => x.toNat < STACK_MEM_HI.toNat) := by
   intro inv
@@ -189,11 +196,12 @@ theorem Kit.marketCpiEffects {s u t s' : SvmState} {buf sp sl off amt : Ptr} {ch
     · exact decide_eq_true rfl
     · exact fun e => layout.dexMktKeyNe (of_decide_eq_true e)
   have hMi : cpiMetaInfo t.mem inv 1 = some (expectedCpiInfo s (buf + 152 + 56) mkt) :=
-    (wire.lookup_inAccMem hi mM mems (i := 1) (w := 1) (sg := 0) rfl).trans found
+    (wire.lookup_inAccMem hi mM mems (List.mem_cons_of_mem _ List.mem_cons_self) (i := 1) (w := 1) (sg := 0)
+      rfl).trans found
   have slot := (layout.cpiDisjRec mkt (by simp)).2.2.1
-  have wb (o : UInt64) (fit : o.toNat + 8 ≤ MktOff.size.toNat) := signed.writeback_view_owned_u64 wire hi
-    (wins mkt (by simp)) (.of_inAccMem layout.percMem) wins (i := 1) rfl found (by decide) hO (by omega) (off := o)
-    (Nat.le_trans fit hL)
+  have wb (wrt : SplTokenSpecs.accCallerWritable s mkt = true) (o : UInt64) (fit : o.toNat + 8 ≤ MktOff.size.toNat) :=
+    signed.writeback_view_owned_u64 wire hi (wins mkt (by simp)) (.of_inAccMem layout.percMem) wins (i := 1) rfl found
+      (by decide) wrt hO (by omega) (off := o) (Nat.le_trans fit hL)
   have ⟨ok, cash, front, status⟩ :=
     hC _ _ (L.call.inv t) _ (wire.handler ▸ signed.success) hPI wire.dataLen hOp hMi hL
   dsimp only [expectedCpiInfo] at ok cash front status
@@ -222,13 +230,15 @@ theorem Kit.marketCpiEffects {s u t s' : SvmState} {buf sp sl off amt : Ptr} {ch
               (mode := cpiModeOf t (L.call.inv t))
         · exact ⟨Or.inr (by omega), Or.inl ⟨wire.not_owned_of_accOwner hi (wins a ha)
             (.of_inAccMem layout.percMem) foreign, hDirect⟩⟩)).symm
-  refine ⟨⟨ok, (wb _ fit).trans cash, (wb _ (by decide)).trans front,
+  have receiptKept (roff : UInt64) (ho : roff.toNat + 8 ≤ InsRecOff.size.toNat) :=
+    keep _ (inAccMem_sub vr ho) (fun a ha => Or.inl ((layout.cpiDisjRec a ha).field vr ho))
+  refine ⟨fun wrt => ⟨ok, (wb wrt _ fit).trans cash, (wb wrt _ (by decide)).trans front,
     (signed.writeback_view_owned_u8 wire hi (wins mkt (by simp)) (.of_inAccMem layout.percMem) wins (i := 1) rfl found
-      (by decide) hO (by omega) (off := MktOff.status) (Nat.lt_of_lt_of_le (by decide) hL)).trans (status.trans
+      (by decide) wrt hO (by omega) (off := MktOff.status)
+      (Nat.lt_of_lt_of_le (by decide) hL)).trans (status.trans
       (wire.above _ (Nat.le_trans hi (inAccMem_sub marketSpan (off := MktOff.status) (w := 1) (by decide)).1))),
     keep _ (inAccMem_sub vp (by decide)) fun a ha => (cover a ha).elim (fun m => Or.inl (layout.cpiDisjPool a m))
-      fun ⟨rfl, f⟩ => Or.inr ⟨f, by svm_frame_arith⟩,
-    fun roff ho => keep _ (inAccMem_sub vr ho) (fun a ha => Or.inl ((layout.cpiDisjRec a ha).field vr ho))⟩,
+      fun ⟨rfl, f⟩ => Or.inr ⟨f, by svm_frame_arith⟩, receiptKept⟩, receiptKept,
     hPI, wire.dataLen, hOp, hAmt, fun x hx => scU.agreeAccMem hi x (Nat.le_of_not_lt hx)⟩
 end Percolator.Verify.AbstractInsuranceSpecs
 #eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractInsuranceSpecs."

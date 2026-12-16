@@ -62,7 +62,10 @@ private theorem depositRun {input : Ptr} {s s' : SvmState} (hSp : MathSpecs.Stac
       simp only [ite_true, congrArg UInt64.toNat hFr, hS',
         congrArg (fun x => decide (x = STATUS_RESOLVED)) hSt] at hMRes ⊢
       refine hMRes.imp (fun ⟨z, g, e, t, dd⟩ => ⟨z, g, e, t, dd, by omega⟩) fun ⟨sp, np, mp, e, t⟩ => ?_
-      have ⟨hComb, hCash⟩ := deposit_at_combined_nav_preserves_both _ _ _ (s.readU64 (ix.ptr + 1)).toNat np sp
+      have ⟨hComb, hCash⟩ := deposit_at_combined_nav_preserves_both
+        (s.readU64 (AccountView.dataPtr mkt + MktOff.insurance)).toNat
+        (s.readU64 (AccountView.dataPtr mkt + MktOff.insFronted)).toNat
+        (s.readU64 (AccountView.dataPtr pool + InsPoolOff.totalShares)).toNat (s.readU64 (ix.ptr + 1)).toNat
       rw [← e, ← t, Nat.add_right_comm, ← hI'] at hComb
       rw [← e, ← t, ← hI'] at hCash
       exact ⟨sp, np, mp, e, t, fun _ => t ▸ e ▸ hI'.symm ▸ .deposit _ _ _ _ _ np, hComb, hCash⟩
@@ -117,14 +120,15 @@ theorem compiled_deposit_minShares_and_latest_startSlot {input : Ptr} {s s' : Sv
 theorem Kit.withdrawLayoutAfterWrites {s t : SvmState}
     {pool receipt owner dex mkt destTok mint vaultPda tokProg percProg : AccountView}
     (hL : InsWithdrawLayoutOk s pool receipt owner dex mkt destTok mint vaultPda tokProg percProg)
-    (hF : MemStackOr s t (moduleWrites pool receipt)) :
+    (hF : MemStackOr s t (moduleWrites pool receipt)) (hPv : t.callerSlotPrivileges = s.callerSlotPrivileges) :
     InsWithdrawLayoutOk t pool receipt owner dex mkt destTok mint vaultPda tokProg percProg ∧
       accKey t percProg = accKey s percProg ∧ WireAuto.CpiBufAuto.HdrEq s t mkt ∧
-      AccMemUnchanged s t mkt.dataPtr MktOff.size :=
-  let ⟨layout, key, hdr, market⟩ := hL.toLiquidityLayout.transport hF
+      AccMemUnchanged s t mkt.dataPtr MktOff.size ∧
+      SplTokenSpecs.accCallerWritable t mkt = SplTokenSpecs.accCallerWritable s mkt :=
+  let ⟨layout, key, hdr, market, wrt⟩ := hL.toLiquidityLayout.transport hF hPv
     ((List.Sublist.refl _).cons pool |>.cons_cons mkt |>.cons_cons dex |>.subset) (by simp_all) (by simp) (by simp)
   ⟨⟨layout, fun e => hL.poolNotCoreOwned ((hdr pool (by simp)).owner.symm.trans (e.trans key))⟩,
-    key, hdr mkt (by simp), market⟩
+    key, hdr mkt (by simp), market, wrt⟩
 abbrev Kit.PoolWithdrawalInvocation (s : SvmState) (percProg mkt pool : AccountView) (op : UInt8)
     (tag payout : UInt64) : Prop :=
   ∃ (sCpi : SvmState) (inv : CpiInvocation), isProgInv (accKey s percProg) sCpi.mem inv ∧ inv.dataLen = 9 ∧
@@ -138,6 +142,7 @@ theorem Kit.signedWithdrawal {s t u : SvmState} {k : UInt8}
     (hL : InsWithdrawLayoutOk s pool receipt owner dex mkt destTok mint vaultPda tokProg percProg)
     (hF : MemStackOr s t (moduleWrites pool receipt)) (hSp : 736 < t.stackSp.toNat)
     (hSp' : t.stackSp.toNat ≤ STACK_MEM_HI.toNat) (hCp : t.cpiHandler = s.cpiHandler)
+    (hPv : t.callerSlotPrivileges = s.callerSlotPrivileges)
     (hA : CoreAccountTable t accs7 dex mkt pool destTok mint vaultPda tokProg)
     (hMktOwn : accOwner s mkt = accKey s percProg)
     (hMktLen : MktOff.size.toNat ≤ (s.readU64 (mkt + ABI.accDataLenOffset)).toNat)
@@ -145,7 +150,9 @@ theorem Kit.signedWithdrawal {s t u : SvmState} {k : UInt8}
     (h : cpiWithdrawInsurance percProg accs7 payout mkt.keyPtr (pool.dataPtr + InsPoolOff.cooldownSlots)
       (pool.dataPtr + InsPoolOff.withdrawDelaySlots) (t.readU8 (pool.dataPtr + InsPoolOff.bump))
       (poolWithdrawOp k) (poolTag k) t = .ok () u) :
-    debit.effects s t u pool receipt mkt (poolCashOff k) payout ∧
+    (SplTokenSpecs.accCallerWritable s mkt = true → debit.effects s t u pool receipt mkt (poolCashOff k) payout) ∧
+    (∀ roff : UInt64, roff.toNat + 8 ≤ InsRecOff.size.toNat →
+      u.readU64 (receipt.dataPtr + roff) = t.readU64 (receipt.dataPtr + roff)) ∧
     PoolWithdrawalInvocation s percProg mkt pool (poolWithdrawOp k) (poolTag k) payout := by
   unfold moduleWrites at hF
   obtain ⟨hvP, hvR, hvM⟩ := hL.toLiquidityLayout.spans
@@ -156,7 +163,7 @@ theorem Kit.signedWithdrawal {s t u : SvmState} {k : UInt8}
       s.readU64 (AccountView.dataPtr pool + InsPoolOff.withdrawDelaySlots) := by svm_frame_close
   have e6 : t.readU8 (AccountView.dataPtr pool + InsPoolOff.bump) =
       s.readU8 (AccountView.dataPtr pool + InsPoolOff.bump) := by svm_frame_close
-  obtain ⟨hL', hKc, hHm, hU⟩ := withdrawLayoutAfterWrites hL hF
+  obtain ⟨hL', hKc, hHm, hU, hWrt⟩ := withdrawLayoutAfterWrites hL hF hPv
   let cooldownPtr := AccountView.dataPtr pool + InsPoolOff.cooldownSlots
   let delayPtr := AccountView.dataPtr pool + InsPoolOff.withdrawDelaySlots
   have hCdMem : inAccMem cooldownPtr 8 := inAccMem_sub hvP (by decide)
@@ -174,24 +181,36 @@ theorem Kit.signedWithdrawal {s t u : SvmState} {k : UInt8}
       UInt64.reduceAdd] using h
   obtain ⟨⟨⟩, prepared, hW, h⟩ := (bind_ok_iff ..).mp h
   obtain ⟨⟨⟩, callState, hS, h⟩ := (bind_ok_iff ..).mp h
-  obtain ⟨sc, -, -, hLkC, sf, sd⟩ := poolSeedGroup (fun e => absurd (congrArg UInt64.toNat e) (by svm_frame_arith))
+  obtain ⟨sc, -, -, -, hLkC, sf, sd⟩ := poolSeedGroup (fun e => absurd (congrArg UInt64.toNat e) (by svm_frame_arith))
     (by svm_frame_arith) (inAccMem_sub (off := ABI.accKeyOffset) hL'.mktMem (by decide)) hCdMem
     ⟨Nat.le_trans (by svm_frame_arith) hDelMem.1, hDelMem.2⟩ hS
   have hUl := writeCoreCall_linked hW
-  obtain ⟨⟨hLe, hI, hFr, hSt, hPo, hRe⟩, prog, len, opEq, amount, pre⟩ := marketCpiEffects hL'.toLiquidityLayout
+  obtain ⟨effects, hRe, prog, len, opEq, amount, pre⟩ := marketCpiEffects hL'.toLiquidityLayout
     (fun a ha => by simpa [or_comm, or_left_comm, hL'.poolNotCoreOwned] using ha) (off := poolCashOff k)
     (poolCashOff_fit k) hbuf hSp hSp' (by decide) hW (sc (by svm_frame_arith) (by svm_frame_arith))
     (fun x hx => sf x (by svm_frame_arith))
     (hHm.owner.trans (hMktOwn.trans hKc.symm)) (hHm.dataLen ▸ hMktLen) (hKc ▸ hCp ▸ hCore) hLink
     (hLkC.trans hUl) (signedCall_of_checked h).run
   have hk3 : prepared.readU64 delayPtr = t.readU64 delayPtr := stack_frame_readU64 hDelMem pre
-  rw [← hU.readU64 hvM (poolCashOff_fit k)] at hLe hI
-  rw [← hU.readU64 hvM (by decide)] at hFr
-  rw [← hU.readU8 hvM (by decide)] at hSt
-  refine ⟨⟨hLe, hI, hFr, hSt, hPo, hRe⟩, callState, _, hKc ▸ prog, len, opEq, amount, rfl, ?_⟩
+  refine ⟨fun wrt => ?_, hRe, callState, _, hKc ▸ prog, len, opEq, amount, rfl, ?_⟩
+  · obtain ⟨hLe, hI, hFr, hSt, hPo, -⟩ := effects (hWrt.trans wrt)
+    rw [← hU.readU64 hvM (poolCashOff_fit k)] at hLe hI
+    rw [← hU.readU64 hvM (by decide)] at hFr
+    rw [← hU.readU8 hvM (by decide)] at hSt
+    exact ⟨hLe, hI, hFr, hSt, hPo, hRe⟩
   rw [← hHm.key, ← e4, ← e5, ← e6, ← hk3]
   simpa only [decodeCpiInvocation, memReadU64_eq_readU64, u64_add_assoc, UInt64.reduceAdd, cooldownPtr, delayPtr,
     show accKey t mkt = readPubkey t (mkt + ABI.accKeyOffset) from rfl] using sd pre
+/-- The payout `handleWithdraw` asks Core for: the live pro-rata share of the pool cash, capped by the locked exit
+    quote when a withdraw delay is configured. The Core CPI runs exactly when it is positive. -/
+abbrev Kit.withdrawPayoutNat (s : SvmState) (pool receipt mkt : AccountView) (ix : LeanSVM.ByteSlice)
+    (cashOff : UInt64) : Nat :=
+  let burn := (s.readU64 (ix.ptr + 1)).toNat
+  let live := mulDivNat burn (s.readU64 (AccountView.dataPtr mkt + cashOff)).toNat
+    (s.readU64 (AccountView.dataPtr pool + InsPoolOff.totalShares)).toNat
+  if (s.readU64 (AccountView.dataPtr pool + InsPoolOff.withdrawDelaySlots)).toNat = 0 then live
+  else min live (mulDivNat burn (s.readU64 (AccountView.dataPtr receipt + InsRecOff.exitCapPayout)).toNat
+    (s.readU64 (AccountView.dataPtr receipt + InsRecOff.pendingWithdrawShares)).toNat)
 abbrev Kit.WithdrawConsumeBody (s s' : SvmState) (receipt : AccountView) (ix : LeanSVM.ByteSlice) : Prop :=
   let r := AccountView.dataPtr receipt
   let burn := s.readU64 (ix.ptr + 1)

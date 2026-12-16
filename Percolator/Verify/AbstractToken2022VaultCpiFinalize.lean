@@ -21,9 +21,7 @@ private theorem dirty01_frame {b : Slots c metas signers ix pid} {s t : SvmState
     fun ⟨i, hi, hn, hp⟩ => h ⟨i, List.map_subset (f := Fin.val) sub hi, hn, hp⟩⟩)
 theorem tokenTransferChecked_tok22_frame
     (b : Slots c metas signers ix pid) (nd : ∀ i, b.nonDup i = true)
-    {src dst mint auth : Fin 7} (hne : src ≠ dst) (hmSrc : mint ≠ src) (hmDst : mint ≠ dst)
-    (haD : auth = src ∨ (auth ≠ src ∧ auth ≠ dst))
-    (hPol : CpiPolicyAgave pid hCpi) (hNe22 : pid ≠ splToken2022ProgId)
+    {src dst mint auth : Fin 7} (hPol : CpiPolicyAgave pid hCpi) (hNe22 : pid ≠ splToken2022ProgId)
     {amount : UInt64} {dec : UInt8} {s0 t : SvmState} {dirty : List (Fin 7)}
     (pre : MemStackOr b.sPre s0 (TxCommitFrame.dirtyData b dirty))
     (hHand : s0.cpiHandler = hCpi) (_hCaller : s0.callerProgramId = pubkeyToBytes pid)
@@ -43,18 +41,17 @@ theorem tokenTransferChecked_tok22_frame
         accOwner t (b.slotPtr j.val) ≠ pid) := by
   obtain ⟨a, sA, hASpEq, hALo, hAHi, hAH, hAC, hAPriv, hASp, hAbvA, hA0, hA1, hA2, hA3, hExec⟩ :=
     unsigned_prep_sA b hSpLo hSpHi run
-  obtain ⟨hSp, hH, hC, hFr, hKeep, hGuard, _⟩ := mirrorExecTransferChecked_ext_frame b nd hne hmSrc hmDst haD
+  obtain ⟨hSp, hH, hC, hFr, hKeep, hGuard, _⟩ := mirrorExecTransferChecked_ext_frame b nd
     hPol hNe22 pre hHand hAH hAC hAPriv hASp hALo hAHi hAbvA hA0 hA1 hA2 hA3 hTok22 hExec
   exact ⟨hSp.trans (sub344 hASpEq hALo 376 rfl), hH, hC, hFr, hKeep, hGuard⟩
 theorem tokenTransferCheckedSigned_tok22_frame
     (b : Slots c metas signers ix pid) (nd : ∀ i, b.nonDup i = true)
-    {src dst mint auth : Fin 7} (hne : src ≠ dst) (hmSrc : mint ≠ src) (hmDst : mint ≠ dst)
-    (haD : auth = src ∨ (auth ≠ src ∧ auth ≠ dst))
-    (hPol : CpiPolicyAgave pid hCpi) (hNe22 : pid ≠ splToken2022ProgId)
+    {src dst mint auth : Fin 7} (hPol : CpiPolicyAgave pid hCpi) (hNe22 : pid ≠ splToken2022ProgId)
     {amount : UInt64} {dec : UInt8} {tagU32 : UInt32} {keySeedPtr : Ptr} {bump : UInt8}
     {s0 t : SvmState} {dirty : List (Fin 7)} (pre : MemStackOr b.sPre s0 (TxCommitFrame.dirtyData b dirty))
     (hHand : s0.cpiHandler = hCpi) (hCaller : s0.callerProgramId = pubkeyToBytes pid)
     (hPriv : s0.callerSlotPrivileges = b.sPre.callerSlotPrivileges)
+    (hLens : s0.callerSlotOrigDataLens = b.sPre.callerSlotOrigDataLens)
     (hSpLo : 449 ≤ s0.stackSp.toNat) (hSpHi : s0.stackSp.toNat ≤ STACK_MEM_HI.toNat)
     (hSeedLo : ACC_MEM_LO.toNat ≤ keySeedPtr.toNat) (hSeedNW : keySeedPtr.toNat + 32 < 2 ^ 64)
     (hTok22 : accKey s0 (b.slotPtr 6) = splToken2022ProgId)
@@ -73,14 +70,14 @@ theorem tokenTransferCheckedSigned_tok22_frame
     (b.key auth ∉ signers →
       pdaDerive (pda3SeedsBytes tagU32 (readPubkey s0 keySeedPtr) bump)
         (pubkeyToBytes pid) = pubkeyToBytes (b.key auth)) := by
-  obtain ⟨a, sA, hASpEq, hALo, hAHi, hAH, hAC, hAPriv, hASp, hAbvA, hA0, hA1, hA2, hA3, hPdaBuf, hExec⟩ :=
+  obtain ⟨a, sA, hASpEq, hALo, hAHi, hAH, hAC, hAPriv, hALens, hASp, hAbvA, hA0, hA1, hA2, hA3, hPdaBuf, hExec⟩ :=
     signed_prep_sA b hSpLo hSpHi run
-  obtain ⟨hSp, hH, hC, hFr, hKeep, hGuard, hSignedPda⟩ := mirrorExecTransferChecked_ext_frame b nd hne hmSrc hmDst haD
+  obtain ⟨hSp, hH, hC, hFr, hKeep, hGuard, hSignedPda⟩ := mirrorExecTransferChecked_ext_frame b nd
     hPol hNe22 pre hHand hAH hAC hAPriv hASp hALo hAHi hAbvA hA0 hA1 hA2 hA3 hTok22 hExec
   have hStackLt64 : STACK_MEM_HI.toNat < 2 ^ 64 := by decide
   have ha32 := ptr_add (b := a) 32 32 (by omega)
   refine ⟨hSp.trans (sub344 hASpEq hALo 448 rfl), hH, hC, hFr, hKeep, hGuard, fun hNotMem => ?_⟩
-  obtain ⟨_, sPrep, hPrepAbv, hPrepA, hSeeds⟩ := hSignedPda
+  obtain ⟨_, sPrep, hPrepAbv, hPrepA, hSeeds⟩ := hSignedPda (hALens.trans hLens)
     ((Bool.not_eq_true _).mp (mt (callerFlags b nd auth hPriv).1.mp hNotMem))
   have hBufPrep : Pda3BufAt sPrep (a + 32) tagU32 keySeedPtr bump :=
     pda3Buf_transfer (by omega) (fun x hx => hPrepA x (by

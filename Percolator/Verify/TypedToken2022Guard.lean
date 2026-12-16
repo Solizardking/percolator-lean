@@ -3,8 +3,6 @@
   Canonical Solana runtime isolation guard for Token-2022 (`splToken2022ProgId`).
 -/
 import LeanSVM.Verify
-import LeanSVM.Verify.Token2022Cpi
-import LeanSVM.Verify.ConstructiveCpiFwd
 
 namespace Percolator.Verify.TypedToken2022Guard
 
@@ -86,14 +84,18 @@ structure Token2022SyscallGuards (s : SvmState) (inv : CpiInvocation)
   len : infosLen ≤ 255
   decode : inv = decodeCpiInvocation s.mem ixPtr infosPtr infosLen seedsPtr seedsLen
     s.callerProgramId s.txDataAllocated s.callerSlotPrivileges
+    s.slot s.epochStartTimestamp s.epoch s.leaderScheduleEpoch s.unixTimestamp s.rent
+    s.callerSlotOrigDataLens
   privileges : cpiPrivilegesValid s.mem inv = true
-  pinned : cpiAccountInfosValid inv = true
+  pinned : cpiAccountInfosValid s.mem inv = true
   baseline : s.cpiBaselineMem.isSome = true →
     cpiDirectDiffValid (s.cpiBaselineMem.getD s.mem) s.mem s.callerProgramId s.cpiBaselineSlots = true
   writeback : cpiModeOf s inv = .committed → cpiCommittedWritebackOk s.mem propMem inv = true
-  lengths : cpiDataLensValid s.mem propMem inv inv.infos = true
-  noWrap : s.txDataAllocated ≤ s.txDataAllocated + cpiTotalDataIncrease s.mem propMem inv inv.infos
-  budget : s.txDataAllocated + cpiTotalDataIncrease s.mem propMem inv inv.infos ≤ MAX_TX_DATA_ALLOC
+  lengths : cpiDataLensValid s.mem propMem inv (cpiActiveInfos s.mem inv) = true
+  noWrap : s.txDataAllocated ≤
+    s.txDataAllocated + cpiTotalDataIncrease s.mem propMem inv (cpiActiveInfos s.mem inv)
+  budget : s.txDataAllocated + cpiTotalDataIncrease s.mem propMem inv (cpiActiveInfos s.mem inv) ≤
+    MAX_TX_DATA_ALLOC
 
 /-- Construct the real Agave syscall once the deterministic callee has produced its snapshot. -/
 theorem Token2022SyscallGuards.succeeds
@@ -173,7 +175,8 @@ private theorem initAcc3_prep
       0 0 0 (fun r => r) sD1 s1 (by omega) (by omega) (by omega) (Or.inl (by omega)) (Or.inl (by omega))
       (Or.inl (by omega)) ⟨hAccLo, hAccNW⟩ ⟨hMintLo, hMintNW⟩ (by simpa only [bind_assoc] using rest)
   let inv := decodeCpiInvocation sPre.mem b (b + 72) 2 0 0 sD1.callerProgramId sD1.txDataAllocated
-    sD1.callerSlotPrivileges
+    sD1.callerSlotPrivileges sD1.slot sD1.epochStartTimestamp sD1.epoch sD1.leaderScheduleEpoch
+    sD1.unixTimestamp sD1.rent sD1.callerSlotOrigDataLens
   have hsD1Eq : ∀ x, STACK_MEM_HI.toNat ≤ x.toNat → sD1.mem x = s0.mem x := fun x hx => by
     rw [hsD1, mem_writePubkey_outside_span _ _ x _ (by omega) fun hin => by
       unfold inSpan at hin
@@ -225,11 +228,23 @@ private theorem initAcc3_prep
   exact ⟨b, sPre, pm, inv, hdrEq, hMetasP, hMetasD, hInfos, hTokKeyPre, hW4, hsD1H ▸ hCall,
     hSpPost.trans hsD1Sp, hHandPost.trans (hsD1H.trans hHand.symm), hSlotPost.trans hsD1Sl, postMem⟩
 
+/-- `getClockSlot` only moves the stack pointer and writes scratch memory: the CPI handler, the caller privilege and
+    original-data-length tables and the CPI trace are the fields of the entry state. -/
+theorem getClockSlot_plain {s s' : SvmState} {r : UInt64} (h : LeanSVM.getClockSlot s = .ok r s') :
+    ∃ mem sp, s' = { s with mem := mem, stackSp := sp } := by
+  unfold LeanSVM.getClockSlot at h
+  simp only [bind_ok_iff, stackAlloc_ok_iff, require_ok_iff, rawLoadU64_ok_iff] at h
+  rcases h with ⟨_, s1, ⟨-, rfl⟩, rc, s2, hclk, _, s3, ⟨-, rfl⟩, -, rfl⟩
+  unfold getClock sysGetClock at hclk
+  split at hclk
+  all_goals try split at hclk
+  all_goals cases hclk
+  all_goals exact ⟨_, _, rfl⟩
+
 /-- Token-2022 `InitializeAccount3` CPI frame: under `CpiPolicyAgave` + `Token2022NoOwnerEscalation`,
     `dataLen` never grows past 165 and all writes stay within `ownerPtr .. ownerPtr + 213`. -/
 theorem tokenInitializeAccount3_tok22_frame
-    {progId : Pubkey} {hCpi : VerifyCpiHandler} (hPol : CpiPolicyAgave progId hCpi)
-    (hNe22 : progId ≠ splToken2022ProgId) (h22 : Token2022NoOwnerEscalation progId hCpi)
+    {progId : Pubkey} {hCpi : VerifyCpiHandler} (h22 : Token2022NoOwnerEscalation progId hCpi)
     {tokProg acc mint : AccountView} {ownerKeyPtr : Ptr} {s0 s1 : SvmState}
     (hHand : s0.cpiHandler = hCpi) (hSpLo : 224 ≤ s0.stackSp.toNat)
     (hSpHi : s0.stackSp.toNat ≤ STACK_MEM_HI.toNat)
@@ -245,7 +260,6 @@ theorem tokenInitializeAccount3_tok22_frame
     s1.readU64 (acc + ABI.accDataLenOffset) ≤ 165 ∧
       MemStackOr s0 s1 (fun x => inSpan (AccountView.ownerPtr acc) 213 x) ∧
       s1.stackSp = s0.stackSp - 224 ∧ s1.cpiHandler = s0.cpiHandler ∧ s1.slot = s0.slot := by
-  have _ := And.intro hPol hNe22
   have hStackLt : STACK_MEM_HI.toNat < ACC_MEM_LO.toNat := by decide
   have h32 : (32 : UInt64).toNat = 32 := rfl
   have h213 : (213 : UInt64).toNat = 213 := rfl
@@ -413,7 +427,7 @@ theorem tokenInitializeAccount3_initVault_step
             omega).trans (b.lift_read_keyPtr (nd 3))
       have hNe32 : accKey s3 (b.slotPtr 3) ≠ accKey s3 (b.slotPtr 2) := fun eq =>
         b.key_ne (by decide) (nd 3) (nd 2) (vKey3.symm.trans (eq.trans key2))
-      obtain ⟨lenLe, initFr, _⟩ := tokenInitializeAccount3_tok22_frame hPol hNe22 h22 hHand hSpLo hSpHi
+      obtain ⟨lenLe, initFr, _⟩ := tokenInitializeAccount3_tok22_frame h22 hHand hSpLo hSpHi
         i4.1 (by omega) (key4.trans tk22) i3.1 (by omega) s3Len
         (s3Own.trans (key4_2.trans tk22)) i2.1 (by omega) hNe32 (by omega)
         (by omega) hInit
