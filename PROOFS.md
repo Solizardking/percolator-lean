@@ -229,7 +229,7 @@ The Lean 4 kernel (`leanprover/lean4:v4.36.0`) checks every proof on top of `Lea
   Queue non-interference: [`AbstractVaultQueueNiSettle.vault_settle_commit_preserves`](Percolator/Verify/AbstractVaultQueueNiSettle.lean#L87) (step
   `CompiledVaultQueueStep.vaultSettle`, under the same Core CPI contract `VaultWithdrawCpiContract` as the Op 3
   step) feeds [`AbstractVaultQueueNiTrace.compiled_vault_queue_ni`](Percolator/Verify/AbstractVaultQueueNiTrace.lean#L186), and
-  [`AbstractVaultQueueLiveSettle.vault_settle_dispatch_authentic`](Percolator/Verify/AbstractVaultQueueLiveSettle.lean#L234) (step
+  [`AbstractVaultQueueLiveSettle.vault_settle_dispatch_authentic`](Percolator/Verify/AbstractVaultQueueLiveSettle.lean#L235) (step
   `CompiledVaultLiveQueueStep.vaultSettleAuth`, authentic linked Core CPI, no assumed contract) feeds
   [`AbstractVaultQueueLiveStory.compiled_lp_a_end_to_end_queued_payout`](Percolator/Verify/AbstractVaultQueueLiveStory.lean#L101) and
   [`AbstractVaultQueueLiveStory.compiled_lp_a_exit_liveness`](Percolator/Verify/AbstractVaultQueueLiveStory.lean#L187).
