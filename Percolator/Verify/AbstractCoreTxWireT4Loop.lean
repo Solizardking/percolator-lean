@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractCoreTxWireKernels
-import Percolator.Verify.AbstractMarketSumsT4
+import Percolator.Verify.AbstractMarketSumsLaw
 
 /-!
 # Op 23 (`tradeWithMatcher`): settlement-loop induction and multi-market commit for `AllMkts P`

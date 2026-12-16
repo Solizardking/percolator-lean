@@ -1,23 +1,20 @@
-import Percolator.Verify.AbstractMarketSumsSV
-import Percolator.Verify.AbstractMarketSumsT1
-import Percolator.Verify.AbstractMarketSumsT2
-import Percolator.Verify.AbstractMarketSumsT3
-import Percolator.Verify.AbstractMarketSumsT4
+import Percolator.Verify.AbstractMarketSumsLaw
 import Percolator.Verify.TypedPortfolioSumsTrace
 import Percolator.Verify.TypedGenesisReachable
 import LeanSVM.Verify.Hygiene
 /-!
 # `MarketSums` along Agave traces (percolator-lean#78, market half)
 
-All 21 live Core ops preserve `MarketSums` (`AbstractMarketSumsSV`, `T1`, `T2`, `T3`, `T4`), unconditionally:
-* `live_op_preserves_marketSums` dispatches the op to its handler theorem,
+All 21 live Core ops preserve `MarketSums`, unconditionally, by the `AbstractCoreRelWire` keystone at `msLaw`:
+* `live_op_preserves_marketSums` is the keystone's op dispatch at the market-credit measure,
 * the step is lifted through `TypedChainStep`, `Core.dispatch`, `ProgramAgaveStep` and `VaultScopedTrace`,
 * from a clean `InitDex` genesis the market sum holds along every vault-scoped trace,
 * `bucketSums_of_sums` combines it with `PortfolioSums` into `TypedChainBucketSumsConserved`.
 -/
 namespace Percolator.Verify.AbstractMarketSumsTrace
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum Percolator TypedChainComposition TypedChainSums
-open TypedChainSums.Transport AbstractMarketSumsT4 Classical
+open TypedChainSums.Transport AbstractMarketSumsT4 Classical AbstractMarketSumsTransport AbstractMarketSumsT1
+open AbstractCoreRelWireT4Commit (creditAt_zero_off)
 theorem portfolioCreditAt_zero_off {p d : Pubkey} {db : AccountDb} {keys : List Pubkey}
     (cover : ∀ k a, PortfolioAt p d db k a → k ∈ keys) {k : Pubkey} (no : k ∉ keys) :
     portfolioCreditAt p d db k = 0 := by
@@ -50,8 +47,8 @@ theorem bucketSums_of_sums {p d : Pubkey} {db : AccountDb} (hp : PortfolioSums p
       (fun k no => portfolioCreditAt_zero_off pCover no)
   · rw [← mSum]
     exact sumListMap_eq_of_zero_off _ nd mNd
-      (fun k no => marketCreditAt_zero_off mCover fun mem => no ((memK k).mpr (Or.inr mem)))
-      (fun k no => marketCreditAt_zero_off mCover no)
+      (fun k no => creditAt_zero_off (L := ms) mCover fun mem => no ((memK k).mpr (Or.inr mem)))
+      (fun k no => creditAt_zero_off (L := ms) mCover no)
 /-- All 21 live opcodes preserve `MarketSums`. -/
 theorem live_op_preserves_marketSums {w : TypedWorld} {o : LiveOp}
     {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
@@ -62,27 +59,12 @@ theorem live_op_preserves_marketSums {w : TypedWorld} {o : LiveOp}
     (signer : ExtendedSignerOk w.isOffCurve w.allowedSigners w.allowedInboundPdas signers)
     (scope : w.VaultSeedScope o metas)
     (run : o.handler ACC_MEM_LO (serializeTxWithCpi c metas signers ix w.progId hCpi) = .ok () sPost) :
-    MarketSums w.progId (commitTx c metas signers sPost) w.dexKey := by
-  cases o
-  all_goals first
-    | (refine AbstractMarketSumsSV.vault_preserves_marketSums ?_ inv sums bounds policy h22 run
-       decide)
-    | (refine AbstractMarketSumsSV.simple_preserves_marketSums ?_ inv sums bounds policy h22 run
-       decide)
-    | (refine AbstractMarketSumsT1.trade1_preserves_marketSums ?_ inv sums bounds policy run
-       decide)
-    | exact AbstractMarketSumsT2.liquidate_preserves_marketSums bounds inv sums policy h22 signer scope run
-    | exact AbstractMarketSumsT3.trade_preserves_marketSums w inv bounds run sums
-    | exact AbstractMarketSumsT4.tradeWithMatcher_preserves_marketSums w inv bounds policy sums run
+    MarketSums w.progId (commitTx c metas signers sPost) w.dexKey :=
+  AbstractCoreRelWireTrace.live_op_preserves msLaw inv sums bounds policy h22 signer scope run
 theorem typedChainStep_preserves_marketSums {w : TypedWorld} {k : StepKind}
     {c c' : AccountDb} (step : TypedChainStep w k c c') (inv : w.Inv c)
-    (sums : MarketSums w.progId c w.dexKey) : MarketSums w.progId c' w.dexKey := by
-  cases step with
-  | tick hAccts => exact sums.of_accts_eq hAccts
-  | external ext hNe hExt => exact MarketSums.of_external sums inv hNe hExt
-  | failed => exact sums
-  | live o c metas signers ix hCpi sPost hB hPol h22 hSign hRun hScope =>
-    exact live_op_preserves_marketSums inv sums hB hPol h22 hSign hScope hRun
+    (sums : MarketSums w.progId c w.dexKey) : MarketSums w.progId c' w.dexKey :=
+  AbstractCoreRelWireTrace.typedChainStep_preserves msLaw step inv sums
 theorem core_dispatch_preserves_marketSums {w : TypedWorld}
     {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
     {hCpi : VerifyCpiHandler} (bounds : AgaveTxBounds c metas signers ix)
@@ -93,22 +75,17 @@ theorem core_dispatch_preserves_marketSums {w : TypedWorld}
     (sums : MarketSums w.progId c w.dexKey) :
     MarketSums w.progId
       (executeChainTxnWithCpi c w.progId Percolator.Core.dispatch metas signers ix hCpi) w.dexKey :=
-  (typed_of_exec w bounds policy h22 signer scope).elim fun _ step =>
-    typedChainStep_preserves_marketSums step inv sums
+  AbstractCoreRelWireTrace.core_dispatch_preserves msLaw bounds policy h22 signer scope inv sums
 theorem agaveStep_preserves_marketSums {w : TypedWorld}
     {c c' : AccountDb} {sg : List Pubkey} {h : w.Step c c' sg} (scope : VaultScopedStep w h) (inv : w.Inv c)
     (sums : MarketSums w.progId c w.dexKey) :
     MarketSums w.progId c' w.dexKey :=
-  scope.typed.elim fun _ step => typedChainStep_preserves_marketSums step inv sums
+  AbstractCoreRelWireTrace.agaveStep_preserves msLaw scope inv sums
 theorem programAgaveTrace_preserves_marketSums {w : TypedWorld}
     {c0 cN : AccountDb} {tr : w.AgaveTrace c0 cN} (scope : VaultScopedTrace w tr) (h0 : w.Inv c0)
     (sums : MarketSums w.progId c0 w.dexKey) :
-    MarketSums w.progId cN w.dexKey := by
-  induction scope with
-  | refl => exact sums
-  | step pre sc ih =>
-    exact agaveStep_preserves_marketSums sc
-      (TypedComposition.programAgaveTrace_preserves_globalInv w pre h0).1 ih
+    MarketSums w.progId cN w.dexKey :=
+  AbstractCoreRelWireTrace.programAgaveTrace_preserves msLaw scope h0 sums
 theorem programAgaveTrace_marketSums_from_genesis (w : TypedWorld)
     {c0 c1 cN : AccountDb} {signers : List Pubkey} {mintKey payer : Pubkey}
     (genesis : TypedGenesisReachable.CleanGenesis w c0 mintKey payer)

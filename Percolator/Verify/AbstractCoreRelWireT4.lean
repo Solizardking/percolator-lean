@@ -1,24 +1,35 @@
-import Percolator.Verify.AbstractMarketSumsT4Commit
-namespace Percolator.Verify.AbstractMarketSumsT4
+import Percolator.Verify.AbstractCoreRelWireT4Commit
+import LeanSVM.Verify.Hygiene
+
+/-!
+# `AbstractCoreRelWire`: `tradeWithMatcher` preserves any lawful sum
+
+Op 23 runs the matcher CPI, then the settle loop over up to eight markets. `matcher_link` ties each
+market to the transaction's DEX, `settleDelta` gives the multi-market delta and `commit_multi` the
+commit, so `tradeWithMatcher_preserves` holds for every `L` with a `SumLaw`.
+-/
+
+namespace Percolator.Verify.AbstractCoreRelWireT4
+
 open LeanSVM LeanSVM.Input LeanSVM.Math LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open LeanSVM.Verify.ChainLegSum
 open LeanSVM.Verify.TxCommitAuto LeanSVM.Verify.FrameAuto LeanSVM.Verify.AgaveAuto
 open Percolator
 open Percolator.Core.Kernels hiding getClockSlot
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
-open Percolator.Verify.TypedChainComposition TypedTradeWire3 AbstractMarketSumsT1 AbstractMarketSumsT3
-open TypedChainSums AbstractMarketSumsTransport TxCommitFrame CpiInvokeAuto Classical
-open AbstractMarketSumsT3Rules
-section Commit
+open Percolator.Verify.TypedChainComposition TypedTradeWire3
+open TypedChainSums TxCommitFrame CpiInvokeAuto Classical
+open AbstractCoreRelWireBase AbstractCoreRelWireLaw AbstractCoreRelWireRules AbstractCoreRelWireCore
+open AbstractCoreRelWireT3
+open AbstractCoreRelWireT4Loop AbstractCoreRelWireT4Commit
+open TypedCoreLiveOpsDischarge.FinancialTrade (qf_cond op23_setup' owned_valid owned_quad)
+
 variable {w : TypedWorld} {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
   {sPost : SvmState}
-@[local svm_symexec_rule]
-theorem step_kernelClock {α : Type} {k : UInt64 → SolanaM α} {r : α} {s s' : SvmState}
-    (room : StackRoom s 41) (h : (Percolator.Core.Kernels.getClockSlot >>= k) s = .ok r s') :
-    ∃ mid, mid.cpiHandler = s.cpiHandler ∧ mid.callerProgramId = s.callerProgramId ∧
-      SymExec.SymFrame (fun _ => False) s mid ∧ StackStep s mid 40 ∧ k s.slot mid = .ok r s' :=
-  step_clock room h
-/-- Every market passed to Op 23 names the transaction's DEX (the `Market.require_dex` gate of the prep loop). -/
+variable {L : Meas}
+
+/-- Every market passed to Op 23 names the transaction's DEX (the `Market.require_dex` gate of the prep
+loop). -/
 theorem matcher_link (w : TypedWorld) {hCpi : VerifyCpiHandler} (hB : AgaveTxBounds c metas signers ix)
     (hRun : handleTradeWithMatcher ACC_MEM_LO (serializeTxWithCpi c metas signers ix w.progId hCpi) = .ok () sPost)
     {k8 : UInt8} (hk : k8 = (serializeTxWithCpi c metas signers ix w.progId hCpi).readU8
@@ -64,14 +75,15 @@ theorem matcher_link (w : TypedWorld) {hCpi : VerifyCpiHandler} (hB : AgaveTxBou
   exact prepLink hB w.progId (i := 0) hk8Nat hMLen hCtxReq hReqMkt hMktHi
     (fun x hx => hBefMem x (not_or_intro (by omega) id)) hBefC0 hBefC1 hBefC3 hBefC4 hBefC5 hdk hPrep j
     (Nat.zero_le _) hj
-/-- Op 23 (`tradeWithMatcher`) preserves the market-credit sum: every settled leg is `MktDelta`-exact,
+
+/-- Op 23 (`tradeWithMatcher`) preserves the market-credit sum: every settled leg is `Delta L`-exact,
     and only the DEX, the `k` markets and the foreign context slot can change. -/
-theorem tradeWithMatcher_preserves_marketSums (w : TypedWorld) {hCpi : VerifyCpiHandler} (inv : w.Inv c)
+theorem tradeWithMatcher_preserves (law : SumLaw L) (w : TypedWorld) {hCpi : VerifyCpiHandler} (inv : w.Inv c)
     (hB : AgaveTxBounds c metas signers ix) (hPol : CpiPolicyAgave w.progId hCpi)
-    (sums : MarketSums w.progId c w.dexKey)
+    (sums : Sums L w.progId c w.dexKey)
     (run : LiveOp.tradeWithMatcher.handler ACC_MEM_LO (serializeTxWithCpi c metas signers ix w.progId hCpi) =
       .ok () sPost) :
-    MarketSums w.progId (commitTx c metas signers sPost) w.dexKey := by
+    Sums L w.progId (commitTx c metas signers sPost) w.dexKey := by
   obtain ⟨k8, mcAcct, mktArr, _, ctxBuf, argsBuf, _, afterCpi, settlePre, hkByte, _, hk8Nat, hMLen, dex, taker, lp,
     _, hNd5, hWr5, hProg4Ne, h5Ge, h5NW, hMcSz, hMcSome, hMcOwnEq, _, _, _, _, _, _, _, hMag, hArgsFit, hCtxMkt,
     hMktHi, hSpLo, hSpHi, hSettleStack, hSettleMemPre, hSettleC1, hSettleC3, hSettleC4, mkts, hSettleMktArr,
@@ -110,7 +122,7 @@ theorem tradeWithMatcher_preserves_marketSums (w : TypedWorld) {hCpi : VerifyCpi
     exact (byte off lt).trans (hMcEnd (b.dataPtr 5 + UInt64.ofNat off) ⟨by omega, by omega⟩)
   have k0 : readPubkey b.sPre (AccountView.keyPtr (b.slotPtr 0)) = b.key ⟨0, by omega⟩ :=
     b.lift_read_keyPtr (i := ⟨0, by omega⟩) dex.nd
-  have loop := settleDelta b (i := 0) (k := k8.toUInt64) (s := settlePre) (Nat.zero_le _) hk8Nat hMLen
+  have loop := settleDelta law b (i := 0) (k := k8.toUInt64) (s := settlePre) (Nat.zero_le _) hk8Nat hMLen
     hArgsFit hCtxMkt hMktHi hSpLo hSpHi hSettleC1 hSettleC3 hSettleC4 dex taker lp mkts
     (fun j _ => hSettleMktArr j) hTail
   have sameM (j : Nat) (hj : j < k8.toUInt64.toNat) :
@@ -118,16 +130,17 @@ theorem tradeWithMatcher_preserves_marketSums (w : TypedWorld) {hCpi : VerifyCpi
     have ov := owned_valid (mkts j hj)
     have sm := same (mkts j hj) (show 6 + j ≠ 5 by omega)
     exact Market.read_eq_of_mem_agree ov sm
-  have sums_eq : mSum (fun j => b.dataPtr (6 + j)) k8.toUInt64.toNat settlePre =
-      mSum (fun j => b.dataPtr (6 + j)) k8.toUInt64.toNat b.sPre :=
+  have sums_eq : mSum L (fun j => b.dataPtr (6 + j)) k8.toUInt64.toNat settlePre =
+      mSum L (fun j => b.dataPtr (6 + j)) k8.toUInt64.toNat b.sPre :=
     sumListMap_congr _ _ _ fun j hj => by rw [sameM j (List.mem_range.mp hj)]
   rw [sums_eq, hDPreEq] at loop
   exact commit_multi (sPost := sPost) b k8.toUInt64.toNat (by omega) ⟨0, by omega⟩ ⟨1, by omega⟩ ⟨3, by omega⟩
     contextSlot rfl rfl rfl rfl dex taker lp mkts inv sums (hSettleMemPre.trans_union hLoopStack)
     ⟨mcAcct, hMcSome, hMcOwnEq ▸ hProg4Ne⟩ hSlot5Magic
     (fun j hj => (matcher_link w hB run hkByte j hj).trans k0) (fun j hj => (sameM j hj) ▸ hMktsOut j hj) loop
-end Commit
-end Percolator.Verify.AbstractMarketSumsT4
+
+end Percolator.Verify.AbstractCoreRelWireT4
+
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractMarketSumsT4."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractCoreRelWireT4."

@@ -1,101 +1,35 @@
-import Percolator.Verify.AbstractMarketSumsTransport
-namespace Percolator.Verify.AbstractMarketSumsSV
+import Percolator.Verify.AbstractCoreRelWireVault
+import LeanSVM.Verify.Hygiene
+
+/-!
+# `AbstractCoreRelWire`: the eight lifecycle ops preserve any lawful sum
+
+`initDex`, `createMarket`, `updateOracle`, `initPortfolio`, `startWindDown`, `resolveMarket`,
+`closeAccount` and `setPortfolioMatcher` preserve `Sums L` for every `L` with a `SumLaw`. The law
+is consulted for the fresh market (`create`), the oracle rules (`oracle`), the status flip
+(`status`), the resolution record and dust sweep (`resolve`, `sweep`) and the closed market
+(`closed`). The other handlers never touch a live market or the DEX total.
+-/
+
+namespace Percolator.Verify.AbstractCoreRelWireSimple
+
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum Percolator TypedChainComposition TypedChainSums
-open AbstractMarketSumsTransport Classical TypedSimpleSpecs TypedVaultSpecs AgaveAuto TxCommitFrame TypedSimpleWire
-open TypedChainSums.Transport (key_ne_dex)
+open Classical TypedSimpleSpecs TypedVaultSpecs AgaveAuto TxCommitFrame TypedSimpleWire
+open TypedChainSums.Transport (key_ne_dex span_dirty)
 open Core.SimpleOps Percolator.TypedAccounts PeelFrameAuto WireAuto.CpiBufAuto SymExec SvmPeel FrameAuto
-variable {w : TypedWorld} {c post : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey}
+open AbstractCoreRelWireBase AbstractCoreRelWireVaultFrame AbstractCoreRelWireCommit AbstractCoreRelWireLaw
+
+variable {L : Meas} {w : TypedWorld} {c post : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey}
   {ix : ByteArray} {sPost : SvmState} {hCpi : VerifyCpiHandler}
-/-- All seven vault handlers preserve the tracked DEX market-credit sum. -/
-theorem vault_preserves_marketSums {o : LiveOp}
-    (scope : o ∈ [.depositCollateral, .withdrawCollateral, .depositInsurance, .withdrawInsurance,
-      .claimReward, .depositBuffer, .withdrawBuffer])
-    (inv : w.Inv c) (h : MarketSums w.progId c w.dexKey) (bounds : AgaveTxBounds c metas signers ix)
-    (policy : CpiPolicyAgave w.progId hCpi)
-    (h22 : TypedToken2022Guard.Token2022NoOwnerEscalation w.progId hCpi)
-    (run : o.handler ACC_MEM_LO (serializeTxWithCpi c metas signers ix w.progId hCpi) = .ok () sPost) :
-    MarketSums w.progId (commitTx c metas signers sPost) w.dexKey := by
-  cases o
-  all_goals simp at scope
-  case' depositCollateral =>
-    obtain ⟨b, _, _, _, _, pre, out, _, _⟩ := handleDepositCollateral_complete_noWrap bounds policy w.hProgNe2022 run
-    have out := out.1
-  case' withdrawCollateral =>
-    obtain ⟨b, _, _, _, _, _, pre, out, _, _, _⟩ := handleWithdrawCollateral_complete bounds policy w.hProgNe2022 run
-    have out := out.1
-  case' depositCollateral | withdrawCollateral =>
-    apply preserve h
-    · intro k
-      by_cases eq : k = b.key 1
-      · subst k
-        obtain ⟨a, ha, _, hs, _⟩ := out.stateCommit
-        exact sized pre.stPresent ha pre.stSize (hs.trans pre.stSize) (by decide)
-      · exact vault_frame h22 pre out k eq
-    · exact vault_capital inv pre out (by decide) (fun _ => rfl)
-  case' depositInsurance =>
-    obtain ⟨b, auth, _, link, _, _, pre, out, _⟩ := handleDepositInsurance_gen_noWrap bounds policy w.hProgNe2022 run
-  case' depositBuffer =>
-    obtain ⟨b, auth, _, link, _, _, pre, out⟩ := handleDepositBuffer_gen bounds policy w.hProgNe2022 run
-  case' withdrawInsurance =>
-    obtain ⟨b, _, link, _, _, _, enough, _, vaultEnough, pre, out⟩ :=
-      handleWithdrawInsurance_gen bounds policy w.hProgNe2022 run
-  case' withdrawBuffer =>
-    obtain ⟨b, _, link, _, _, _, enough, _, vaultEnough, pre, out⟩ :=
-      handleWithdrawBuffer_gen bounds policy w.hProgNe2022 run
-  case' claimReward =>
-    obtain ⟨b, _, link, _, _, _, enough, _, vaultEnough, pre, out, _⟩ :=
-      handleClaimReward_complete bounds policy w.hProgNe2022 run
-  all_goals
-    have link' : (mktOf (b.acct 1)).dex = b.key 0 := (congrArg Market.dex pre.stRead).trans link
-    apply vault_market h22 inv h pre out link' (fun _ => ⟨rfl, rfl⟩)
-    intro eq
-    obtain ⟨d, v, hd, _, vault, conserved, hv, hvI, _, _, _, backed, _⟩ := inv
-    have rd : b.acct 0 = d := by simp only [TxSlotBundle.acct, Chain.acctOrEmpty, ← eq, hd]
-    have oldCon : Conserves (dexOf (b.acct 0)) := rd ▸ conserved
-    obtain ⟨da, _, _, _, dr⟩ := out.dexCommit
-    obtain ⟨da', ha', hc⟩ := out.conservationCommit oldCon
-    have ha : da' = da := Option.some.inj (ha'.symm.trans (by assumption))
-    rw [ha, dr] at hc
-    have creditBound := MarketSums.market_le_dexMarketCredit h
-      (show MarketAt w.progId w.dexKey c (b.key 1) (b.acct 1) from
-        ⟨pre.stPresent, ⟨pre.stOwner, pre.stSize, pre.stMagic⟩, link'.trans eq.symm⟩)
-    have read : c.acctOrEmpty w.dexKey = b.acct 0 := by
-      simp only [eq, Chain.acctOrEmpty, pre.dexPresent]
-    rw [read] at creditBound
-  case' depositInsurance | depositBuffer =>
-    have vk : b.key 5 = w.vaultKey := auth.vault.trans
-      ((congrArg Dex.vaultPda pre.dexRead.symm).trans (rd ▸ vault))
-    have rv : b.acct 5 = v := by simp only [TxSlotBundle.acct, Chain.acctOrEmpty, vk, hv]
-    have hTok1 : b.key 6 = splTokenProgId :=
-      (auth.vaultOwner.symm.trans (congrArg (·.owner) rv)).trans hvI.1
-    obtain ⟨_, _, _, _, _, _, _, _, tokenBound, _⟩ := (out.spl hTok1).dstCommit
-    rw [rv] at tokenBound
-    have vb : (dexOf (b.acct 0)).vaultBalance.toNat + (byteArrayReadU64 ix 1).toNat < 2 ^ 64 := by
-      rw [rd]
-      omega
-    dsimp only [dexOf] at vb
-  case' withdrawInsurance | withdrawBuffer | claimReward =>
-    replace enough := UInt64.le_iff_toNat_le.mp enough
-    have mr : Market.read b.sPre (b.dataPtr 1) = mktOf (b.acct 1) := pre.stRead.symm
-    rw [mr] at enough
-    try rw [mr] at vaultEnough hc ⊢
-    dsimp only [mktOf, dexOf] at enough vaultEnough
-  all_goals
-    have vbLt := (dexOf (b.acct 0)).vaultBalance.toNat_lt
-    simp only [Conserves] at oldCon hc
-    simp only [dexMarketCredit, marketCredit] at creditBound ⊢
-    dsimp only [dexOf, mktOf] at oldCon hc creditBound vbLt ⊢
-    simp only [UInt64.toNat_add, UInt64.toNat_sub] at hc ⊢
-    omega
-/-- All eight lifecycle handlers preserve the tracked DEX market-credit sum. -/
-theorem simple_preserves_marketSums {o : LiveOp}
+
+theorem simple_preserves (law : SumLaw L) {o : LiveOp}
     (scope : o ∈ [.initDex, .createMarket, .updateOracle, .initPortfolio, .startWindDown,
       .resolveMarket, .closeAccount, .setPortfolioMatcher])
-    (inv : w.Inv c) (h : MarketSums w.progId c w.dexKey) (bounds : AgaveTxBounds c metas signers ix)
+    (inv : w.Inv c) (h : Sums L w.progId c w.dexKey) (bounds : AgaveTxBounds c metas signers ix)
     (policy : CpiPolicyAgave w.progId hCpi)
     (h22 : TypedToken2022Guard.Token2022NoOwnerEscalation w.progId hCpi)
     (run : o.handler ACC_MEM_LO (serializeTxWithCpi c metas signers ix w.progId hCpi) = .ok () sPost) :
-    MarketSums w.progId (commitTx c metas signers sPost) w.dexKey := by
+    Sums L w.progId (commitTx c metas signers sPost) w.dexKey := by
   by_cases init : o = .initDex
   · subst o
     exact initDex_sums inv h bounds policy h22 run
@@ -105,39 +39,47 @@ theorem simple_preserves_marketSums {o : LiveOp}
     all_goals try contradiction
     case updateOracle =>
       obtain ⟨b, a, ha, _⟩ := (oracle_effect bounds run).1
-      obtain ⟨_, sz, _, wr, _, mem⟩ := (oracle_effect bounds run).2 b a ha
-      obtain ⟨b', fields⟩ := oracle_fields bounds run
+      obtain ⟨_, sz, _, wr, hv, mem⟩ := (oracle_effect bounds run).2 b a ha
       have old : b.tx.acct 0 = a := AgaveAuto.acctOrEmpty_eq_of_lookup ha
+      have rules := TypedSimpleWire.oracleRules b hv run
+      have hF := congrArg (fun m => (m.magic, m.dex)) rules.2.2.2.2.2.2.2.2.2.2
+      simp only [Prod.mk.injEq] at hF
+      have pre : Market.read b.tx.sPre b.mktData = mktOf a :=
+        (Market.readBytes_eq_read_pre b.tx (b.allNonDup 0)
+          (by simpa only [old, sz] using Nat.le_refl Market.size.toNat)).symm.trans (congrArg mktOf old)
       apply one_market b.tx 0 (b.allNonDup 0) wr ha sz inv h mem
-      exact fields.trans (congrArg mk
-        ((Market.readBytes_eq_read_pre b.tx (b.allNonDup 0)
-          (by simpa only [old, sz] using Nat.le_refl Market.size.toNat)).symm.trans (congrArg mktOf old)))
+      · exact hF.1.trans (congrArg Market.magic pre)
+      · exact hF.2.trans (congrArg Market.dex pre)
+      · exact (law.oracle rules).trans (congrArg L.mv pre)
     case startWindDown =>
       obtain ⟨b, _, _, ⟨a, ha, _, _, hdr⟩, _⟩ := (startWindDown_effect bounds run).1
       have mem := (startWindDown_effect bounds run).2 b
-      apply one_market b.tx 0 (b.allNonDup 0) b.mkt_writable b.mkt_some b.mkt_size inv h mem
       have frame := mem.weaken (span_dirty b.tx 0 (b.allNonDup 0) b.mkt_some b.mkt_size)
       obtain ⟨a', ha', _, _, _, read⟩ := Market.readBytes_commitTx b.tx rfl frame
         (b.allNonDup 0) b.mkt_some (b.mkt_size ▸ Nat.le_refl _) b.mkt_writable
       cases Option.some.inj (ha'.symm.trans ha)
-      have hdrMk := congrArg mk hdr
-      exact (congrArg mk read).symm.trans hdrMk
+      apply one_market b.tx 0 (b.allNonDup 0) b.mkt_writable b.mkt_some b.mkt_size inv h mem
+      · have e := congrArg Market.magic (read.symm.trans hdr)
+        exact e
+      · have e := congrArg Market.dex (read.symm.trans hdr)
+        exact e
+      · exact (congrArg L.mv (read.symm.trans hdr)).trans (law.status _ _)
     case createMarket =>
       obtain ⟨b, d, m, hd, hm, dl, sm, magic, wi, wj, mem, read, _⟩ := createMarket_effect bounds run
-      obtain ⟨b', zero⟩ := create_zero bounds run
+      obtain ⟨b', zero⟩ := law.create bounds run
       apply two_update b.tx 0 1 (b.allNonDup 0) (b.allNonDup 1) wi wj hd hm dl sm inv h mem
       intro a _ _ _ hr
-      change (if w.dexKey = b.dexKey then dexMarketCredit (Dex.read t b.dexData) else _) +
-        marketCreditAt w.progId w.dexKey c b.mktKey = _
+      change (if w.dexKey = b.dexKey then L.dv (Dex.read t b.dexData) else _) +
+        L.creditAt w.progId w.dexKey c b.mktKey = _
       have no : ¬ IsMktAcct w.progId m := fun live =>
         (by decide : MAGIC_MARKET ≠ 0) (live.2.2.symm.trans magic)
-      have za : marketCredit a = 0 := (congrArg mc hr).trans zero
+      have za : L.credit a = 0 := (congrArg L.mv hr).trans zero
       rw [credit_lookup hm]
       simp only [no, false_and, ite_false, za, ite_self, read]
       split
       · rename_i eq
         simp only [Chain.acctOrEmpty, eq, hd]
-        rfl
+        exact congrArg (· + 0) (law.ids (dexOf d) _ _)
       · rfl
     case resolveMarket =>
       obtain ⟨b, d, m, mid, hd, hm, dl, ml, link, pf, mem, rd, rm, tail⟩ :=
@@ -148,8 +90,8 @@ theorem simple_preserves_marketSums {o : LiveOp}
       apply two_update b.tx 0 1 (b.allNonDup 0) (b.allNonDup 1) b.dex_writable b.mkt_writable
         hd hm dl ml.2.1 inv h ((mem.weaken fun _ => Or.inr).trans_same fr)
       intro a _ own sz hr
-      change (if w.dexKey = b.dexKey then dexMarketCredit (Dex.read t b.dexData) else _) +
-        marketCreditAt w.progId w.dexKey c b.mktKey = _
+      change (if w.dexKey = b.dexKey then L.dv (Dex.read t b.dexData) else _) +
+        L.creditAt w.progId w.dexKey c b.mktKey = _
       have rmMagic := congrArg Market.magic rm
       have rmDex := congrArg Market.dex rm
       have ident := (TypedTradeWire1.sweepResolvedDust_id pf tail).1.2
@@ -162,9 +104,10 @@ theorem simple_preserves_marketSums {o : LiveOp}
       simp only [ml, live, true_and, dex, link]
       by_cases eq : w.dexKey = b.dexKey
       · simp only [eq, ite_true, Chain.acctOrEmpty, hd]
-        have delta := sweep_delta pf tail
-        rw [rd, rm] at delta
-        exact (show _ = _ from delta.trans (congrArg (fun m => dexMarketCredit (dexOf d) + mc m) hr.symm))
+        have delta := law.sweep pf tail
+        unfold Delta at delta
+        rw [rd, rm, law.resolve] at delta
+        exact (show _ = _ from delta.trans (congrArg (fun m => L.dv (dexOf d) + L.mv m) hr.symm))
       · simp only [eq, Ne.symm eq, ite_false, Nat.add_zero]
     case closeAccount =>
       obtain ⟨b, _, ne, _, wi, wj, _, sz, sizes, len, fits, tail⟩ := closeAccount_effect bounds run
@@ -217,7 +160,7 @@ theorem simple_preserves_marketSums {o : LiveOp}
         (by decide : MAGIC_MARKET ≠ MAGIC_CLOSED) (live.2.2.symm.trans retired)
       simp only [no, false_and, ite_false]
       by_cases live : IsMktAcct w.progId (b.tx.acct 0) ∧ (mktOf (b.tx.acct 0)).dex = w.dexKey
-      · simp only [close_zero_market b bounds run hold live.1, ite_self]
+      · simp only [close_zero_market law.closed b bounds run hold live.1, ite_self]
       · simp only [live, ite_false]
     case' initPortfolio =>
       obtain ⟨b, _, ⟨a, ha, _, _, hdr, _⟩, _⟩ := (initPortfolio_effect bounds run).1
@@ -238,8 +181,10 @@ theorem simple_preserves_marketSums {o : LiveOp}
         ((SlotsAvoid.of_dirtyDataSlots (b := b.tx) (dirty := (· = b.pflKey))
           (slots := [idx.val]) fun i hi => congrArg b.tx.key (Fin.ext (List.mem_singleton.mp hi))).mono
             (span_dirty b.tx _ nd ho sz))) ne
-      exact (sized ho ha sz (by assumption) (by decide)).1
-end Percolator.Verify.AbstractMarketSumsSV
+      exact (sized (L := L) ho ha sz (by assumption) (by decide)).1
+
+end Percolator.Verify.AbstractCoreRelWireSimple
+
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractMarketSumsSV."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractCoreRelWireSimple."

@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedPoolBucketT1
-import Percolator.Verify.AbstractMarketSumsT3
+import Percolator.Verify.AbstractMarketSumsLaw
 
 /-! Helper step rules and `pb_close` tactic for `DualBucketDelta` in `tradeCore` (Issue #136). -/
 

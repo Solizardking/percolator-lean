@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedPoolBucketBase
-import Percolator.Verify.AbstractMarketSumsT1
+import Percolator.Verify.AbstractMarketSumsLaw
 
 /-! Per-bucket `BucketDelta` lemmas for Core settlement kernels (Issue #136). -/
 namespace Percolator.Verify.TypedPoolBucketKernels

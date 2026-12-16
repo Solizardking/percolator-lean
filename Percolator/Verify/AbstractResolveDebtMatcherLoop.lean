@@ -1,7 +1,7 @@
 import Percolator.Verify.AbstractResolveDebtKernels
 import Percolator.Verify.AbstractResolveDebtMatcherBase
 import Percolator.Verify.AbstractExactCoreSpecMatcherLoop
-import Percolator.Verify.AbstractMarketSumsT4
+import Percolator.Verify.AbstractMarketSumsLaw
 /-!
 # Op 23 (`tradeWithMatcher`): debt induction over the settle loop (Issue #171)
 

@@ -1,4 +1,4 @@
-import Percolator.Verify.AbstractMarketSumsT4
+import Percolator.Verify.AbstractMarketSumsLaw
 import LeanSVM.Verify.Hygiene
 
 /-!

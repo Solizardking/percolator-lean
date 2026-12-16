@@ -1,6 +1,6 @@
 import Percolator.Verify.AbstractExactCoreSpecTradeHandler
 import Percolator.Verify.AbstractExactCoreSpecRefreshLeg
-import Percolator.Verify.AbstractMarketSumsT3
+import Percolator.Verify.AbstractMarketSumsLaw
 import LeanSVM.Verify.Hygiene
 /-!
 # `handleTrade` (Op 11) on a serialized transaction (Issue #171, keystone)

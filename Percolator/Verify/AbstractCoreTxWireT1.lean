@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractCoreTxWireLaw
-import Percolator.Verify.AbstractMarketSumsT1
+import Percolator.Verify.AbstractMarketSumsLaw
 import LeanSVM.Verify.Hygiene
 
 /-!

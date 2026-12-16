@@ -2,7 +2,7 @@ import Percolator.Verify.AbstractExactCoreSpecLiquidateAdl
 import Percolator.Verify.AbstractResolveDebtLiqClose
 import Percolator.Verify.AbstractResolveDebtRawDelta
 import Percolator.Verify.AbstractResolveDebtDmp
-import Percolator.Verify.AbstractMarketSumsT2
+import Percolator.Verify.AbstractMarketSumsLaw
 import LeanSVM.Verify.Hygiene
 /-!
 # Debt facts of the liquidation ADL block, from the keystone (Op 12, mode 0) (Issue #171)

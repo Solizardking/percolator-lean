@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedPoolBucketBase
-import Percolator.Verify.AbstractMarketSumsT4
+import Percolator.Verify.AbstractMarketSumsLaw
 
 /-! Multi-market `PoolBucketSum` commit helper for Op 23 (`tradeWithMatcher`) (Issue #136). -/
 

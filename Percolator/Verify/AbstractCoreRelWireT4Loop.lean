@@ -1,16 +1,31 @@
-import Percolator.Verify.AbstractMarketSumsT3
+import Percolator.Verify.AbstractCoreRelWireT3
 import LeanSVM.Verify.Hygiene
-namespace Percolator.Verify.AbstractMarketSumsT4
+
+/-!
+# `AbstractCoreRelWire`: the matcher settle loop keeps every lawful multi-market delta
+
+`prepLink` walks the Op 23 prep loop to the `Market.require_dex` gate of each passed market.
+`mSum` adds the measure over the `k` market slots, and `settleDelta` shows the settle loop moves
+the DEX total and that sum by the same amount: each iteration is one `tradeCore` or
+`tradeNettedCore` on a single market, the other markets are framed.
+-/
+
+namespace Percolator.Verify.AbstractCoreRelWireT4Loop
+
 open LeanSVM LeanSVM.Input LeanSVM.Math LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open LeanSVM.Verify.ChainLegSum
 open LeanSVM.Verify.TxCommitAuto LeanSVM.Verify.FrameAuto LeanSVM.Verify.AgaveAuto
 open Percolator
 open Percolator.Core.Kernels hiding getClockSlot
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
-open Percolator.Verify.TypedChainComposition TypedTradeWire3 AbstractMarketSumsT1 AbstractMarketSumsT3
-open TypedChainSums AbstractMarketSumsTransport TxCommitFrame CpiInvokeAuto Classical
-open AbstractMarketSumsT3Rules
-export TypedCoreLiveOpsDischarge.FinancialTrade (qf_cond op23_setup')
+open Percolator.Verify.TypedChainComposition TypedTradeWire3
+open TypedChainSums TxCommitFrame CpiInvokeAuto Classical
+open AbstractCoreRelWireBase AbstractCoreRelWireLaw AbstractCoreRelWireRules AbstractCoreRelWireCore
+open AbstractCoreRelWireT3
+open TypedCoreLiveOpsDischarge.FinancialTrade (qf_cond op23_setup' owned_valid owned_quad)
+
+variable {L : Meas}
+
 theorem prepLink {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
     (hB : AgaveTxBounds c metas signers ix) (progId : Pubkey)
     {mktArr reqBuf ctxBuf k afterMkts dk : Ptr} {i : UInt64} {s sEnd : SvmState}
@@ -87,29 +102,34 @@ theorem prepLink {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey
     have hi8 := UInt64.le_iff_toNat_le.mp (UInt64.not_lt.mp hi8)
     change 8 ≤ i.toNat at hi8
     omega
+
 /-- Total market credit of the legs' markets. -/
-def mSum (ptr : Nat → Ptr) (k : Nat) (t : SvmState) : Nat :=
-  sumListMap (fun j => mc (Market.read t (ptr j))) (List.range k)
+def mSum (L : Meas) (ptr : Nat → Ptr) (k : Nat) (t : SvmState) : Nat :=
+  sumListMap (fun j => L.mv (Market.read t (ptr j))) (List.range k)
+
 theorem mSum_update {ptr : Nat → Ptr} {k i : Nat} (hi : i < k) {s t : SvmState}
     (same : ∀ j, j < k → j ≠ i → Market.read t (ptr j) = Market.read s (ptr j)) :
-    mSum ptr k t + mc (Market.read s (ptr i)) = mSum ptr k s + mc (Market.read t (ptr i)) := by
-  have upd := sumListMap_update_nodup (fun j => mc (Market.read s (ptr j))) (List.range k) i
-    (mc (Market.read t (ptr i))) List.nodup_range (List.mem_range.mpr hi)
-  have eq := sumListMap_congr (fun j => mc (Market.read t (ptr j)))
-    (fun j => if j = i then mc (Market.read t (ptr i)) else mc (Market.read s (ptr j))) (List.range k) fun j hj => by
+    mSum L ptr k t + L.mv (Market.read s (ptr i)) = mSum L ptr k s + L.mv (Market.read t (ptr i)) := by
+  have upd := sumListMap_update_nodup (fun j => L.mv (Market.read s (ptr j))) (List.range k) i
+    (L.mv (Market.read t (ptr i))) List.nodup_range (List.mem_range.mpr hi)
+  have eq := sumListMap_congr (fun j => L.mv (Market.read t (ptr j)))
+    (fun j => if j = i then L.mv (Market.read t (ptr i)) else L.mv (Market.read s (ptr j))) (List.range k)
+    fun j hj => by
     by_cases e : j = i
     · simp only [e, ite_true]
     · simp only [e, ite_false, same j (List.mem_range.mp hj) e]
   unfold mSum
   omega
+
 theorem md_dispatch {d m pL pS args : Ptr} {s s' : SvmState} {mode : UInt8} (tl : Bool) (qf : QuadFrame d m pL pS)
     (lo : 3368 ≤ s.stackSp.toNat) (hHi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
     (run : (if mode == 4 then tradeNettedCore d m (cond tl pL pS) (cond tl pS pL) args
-      else tradeCore d m (cond tl pL pS) (cond tl pS pL) args) s = .ok () s') : Md s s' d m := by
+      else tradeCore d m (cond tl pL pS) (cond tl pS pL) args) s = .ok () s') : LawMd s s' d m := by
   rcases TypedTradeAndLiqSpecs.ifRun run with ⟨_, run⟩ | ⟨_, run⟩
   · exact (netted_top (qf_cond tl qf) lo hHi run).2
   · exact (core_top (qf_cond tl qf) lo hHi run).2
-theorem settleDelta {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
+
+theorem settleDelta (law : SumLaw L) {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
     {progId : Pubkey} (b : TxSlotBundle c metas signers ix progId metas.length)
     {mktArr ctxBuf k argsBuf : Ptr} {i : UInt64} {s sEnd : SvmState}
     (hiLe : i.toNat ≤ k.toNat) (hkLe : k.toNat ≤ 8) (hMLen : 6 + k.toNat ≤ metas.length)
@@ -127,16 +147,16 @@ theorem settleDelta {c : AccountDb} {metas : List TxAccMeta} {signers : List Pub
     (hRd : ∀ j : Nat, i.toNat ≤ j → j < k.toNat →
       s.readU64 (mktArr + UInt64.ofNat (j * 8)) = b.slotPtr (6 + j))
     (hOk : settleMatcherOffersLoop (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 3) ctxBuf i s = .ok () sEnd) :
-    dexMarketCredit (Dex.read sEnd (b.dataPtr 0)) + mSum (fun j => b.dataPtr (6 + j)) k.toNat s =
-      dexMarketCredit (Dex.read s (b.dataPtr 0)) + mSum (fun j => b.dataPtr (6 + j)) k.toNat sEnd := by
+    L.dv (Dex.read sEnd (b.dataPtr 0)) + mSum L (fun j => b.dataPtr (6 + j)) k.toNat s =
+      L.dv (Dex.read s (b.dataPtr 0)) + mSum L (fun j => b.dataPtr (6 + j)) k.toNat sEnd := by
   refine TypedCoreLiveOpsDischarge.FinancialTrade.settleMatcherLoop_induct b (fun _ st st' =>
-    dexMarketCredit (Dex.read st' (b.dataPtr 0)) + mSum (fun j => b.dataPtr (6 + j)) k.toNat st =
-      dexMarketCredit (Dex.read st (b.dataPtr 0)) + mSum (fun j => b.dataPtr (6 + j)) k.toNat st')
+    L.dv (Dex.read st' (b.dataPtr 0)) + mSum L (fun j => b.dataPtr (6 + j)) k.toNat st =
+      L.dv (Dex.read st (b.dataPtr 0)) + mSum L (fun j => b.dataPtr (6 + j)) k.toNat st')
     hiLe hkLe hMLen hArgsFit hCtxMkt hMktHi hSpLo hSpHi hCtx1 hCtx3 hCtx4 dex left right hMkt hRd
     (fun _ _ _ => rfl) ?_ hOk
   intro idx _ hikNat st s5 corePost _ _ _ qfBase _ _ _ _ _ _ _ _ _ _ hLo5 hHi5 hQuad run hTotMem recH
-  have md := (md_dispatch _ qfBase hLo5 hHi5 run).1
-  unfold MktDelta at md
+  have md := (md_dispatch _ qfBase hLo5 hHi5 run L law).1
+  unfold Delta at md
   rw [hQuad.1, hQuad.2.1] at md
   have other (j : Nat) (hj : j < k.toNat) (ne : j ≠ idx.toNat) :
       Market.read corePost (b.dataPtr (6 + j)) = Market.read st (b.dataPtr (6 + j)) := by
@@ -147,10 +167,12 @@ theorem settleDelta {c : AccountDb} {metas : List TxAccMeta} {signers : List Pub
         o.nd (by simp +arith [ne]) o.fits hx
     have ov := owned_valid o
     exact Market.read_eq_of_mem_agree (s1 := st) (s2 := corePost) ov fun x hx => (clean x hx).symm
-  have upd := mSum_update (ptr := fun j => b.dataPtr (6 + j)) (k := k.toNat) (i := idx.toNat) hikNat
+  have upd := mSum_update (L := L) (ptr := fun j => b.dataPtr (6 + j)) (k := k.toNat) (i := idx.toNat) hikNat
     (s := st) (t := corePost) other
   omega
-end Percolator.Verify.AbstractMarketSumsT4
+
+end Percolator.Verify.AbstractCoreRelWireT4Loop
+
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractMarketSumsT4."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractCoreRelWireT4Loop."

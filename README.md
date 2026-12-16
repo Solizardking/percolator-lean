@@ -39,7 +39,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Worst case:** A Core bug could corrupt that accounting or lose those funds. Core does not thereby gain control of Incentives, Governance, or external programs' independent accounts, mints or pools. Vault and insurance capital placed inside Core remains exposed to Core.
 
-**Proof boundary:** [Vault backing](Percolator/Verify/TypedComposition.lean#L97) and [Account totals from genesis](Percolator/Verify/AbstractMarketSumsTrace.lean#L123) prove the implemented Core's accounting. [Foreign-program ownership isolation](Percolator/Verify/TypedCoreNoninterference.lean#L32) and [External execution frame](Percolator/Verify/TypedChainComposition.lean#L519) use runtime ownership and PDA signing to exclude unauthorized foreign writes and vault debits. Those runtime boundaries apply in the opposite direction for independently owned programs; the Core accounting proofs do not certify arbitrary faulty Core code.
+**Proof boundary:** [Vault backing](Percolator/Verify/TypedComposition.lean#L97) and [Account totals from genesis](Percolator/Verify/AbstractMarketSumsTrace.lean#L100) prove the implemented Core's accounting. [Foreign-program ownership isolation](Percolator/Verify/TypedCoreNoninterference.lean#L32) and [External execution frame](Percolator/Verify/TypedChainComposition.lean#L519) use runtime ownership and PDA signing to exclude unauthorized foreign writes and vault debits. Those runtime boundaries apply in the opposite direction for independently owned programs; the Core accounting proofs do not certify arbitrary faulty Core code.
 
 ### 2. Reference AMM — `matcher.so`
 
@@ -145,7 +145,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Limits:** Direct token transfers can create surplus. The market-account sum excludes payout pots. Backing is an accounting guarantee, not a guarantee that every winner can be paid immediately.
 
-**Proofs:** [Vault backing](Percolator/Verify/TypedComposition.lean#L97) · [Portfolio sums](Percolator/Verify/TypedPortfolioSumsTrace.lean#L157) · [Combined sums (#100)](Percolator/Verify/AbstractMarketSumsTrace.lean#L123) · [Individual portfolio bound](Percolator/Verify/TypedChainSums.lean#L157).
+**Proofs:** [Vault backing](Percolator/Verify/TypedComposition.lean#L97) · [Portfolio sums](Percolator/Verify/TypedPortfolioSumsTrace.lean#L157) · [Combined sums (#100)](Percolator/Verify/AbstractMarketSumsTrace.lean#L100) · [Individual portfolio bound](Percolator/Verify/TypedChainSums.lean#L157).
 
 ### 2. Who can trade or withdraw for me?
 
@@ -370,7 +370,7 @@ The newly closed user-story obligations #100–#104, #106, #108, #112 and #114/#
 
 | Work item | Verified result and practical boundary |
 |---|---|
-| #100 | [Genesis accounting sums](Percolator/Verify/AbstractMarketSumsTrace.lean#L123) and [full flat exit](Percolator/Verify/TypedGenesisFlatExit.lean#L95) remove the old endpoint-sums gap for covered histories. |
+| #100 | [Genesis accounting sums](Percolator/Verify/AbstractMarketSumsTrace.lean#L100) and [full flat exit](Percolator/Verify/TypedGenesisFlatExit.lean#L95) remove the old endpoint-sums gap for covered histories. |
 | #101 | [Insurance Core discharge](Percolator/Verify/TypedCoreCpiDischarge.lean#L3599), [vault/Core composition](Percolator/Verify/TypedVaultCpiDischarge.lean#L937) and [payment witness](Percolator/Verify/TypedVaultCpiDischarge.lean#L1472) retain concrete wire, balance and deployment conditions. |
 | #102 | [Mixed wind-down exit](Percolator/Verify/TypedWindDownLosingComplete.lean#L413) and [all-claimant sequence](Percolator/Verify/TypedWindDownMulti.lean#L452) cover their specified settlement/claim states. |
 | #103 | [Multi-leg liquidation completeness](Percolator/Verify/AbstractLiqMultiCompleteB.lean#L126) requires synced coherent portfolios and supplied per-leg resources. |

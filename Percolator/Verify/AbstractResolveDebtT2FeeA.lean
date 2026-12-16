@@ -1,6 +1,6 @@
 import Percolator.Verify.AbstractResolveDebtClaim
 import Percolator.Verify.AbstractResolveDebtDust
-import Percolator.Verify.AbstractMarketSumsT2
+import Percolator.Verify.AbstractMarketSumsLaw
 import LeanSVM.Verify.Hygiene
 
 /-!

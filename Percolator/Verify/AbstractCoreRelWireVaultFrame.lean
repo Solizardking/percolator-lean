@@ -1,23 +1,40 @@
-import Percolator.Verify.AbstractMarketSumsTransportSums
-namespace Percolator.Verify.AbstractMarketSumsTransport
+import Percolator.Verify.AbstractCoreRelWireBase
+import Percolator.Verify.TypedSimpleWire
+import LeanSVM.Verify.Hygiene
+
+/-!
+# Relational sum transport through the vault commit (`AbstractCoreRelWire*`)
+
+For any measure `L`, the seven-account vault transaction shape (`PreGen` / `PostGen`) keeps every
+key outside the state account (`vault_frame`), keeps the DEX total when the DEX update is neutral
+(`vault_capital`), and re-establishes `Sums L` from a record-level balance between the DEX update
+`du` and the market update `su` (`vault_market`). `one_pres` is the single dirty key case.
+-/
+
+namespace Percolator.Verify.AbstractCoreRelWireVaultFrame
+
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum Percolator TypedChainComposition TypedChainSums
-open TypedChainSums.Transport Classical TypedSimpleSpecs TypedVaultSpecs AgaveAuto TxCommitFrame TypedSimpleWire
+open TypedChainSums.Transport hiding KeyPres CreditFrame preserve nonlive_key sized framed pair credit_lookup
+  avoid_frame
+open Classical TypedSimpleSpecs TypedVaultSpecs AgaveAuto TxCommitFrame TypedSimpleWire
 open Core.SimpleOps Percolator.TypedAccounts PeelFrameAuto WireAuto.CpiBufAuto SymExec SvmPeel FrameAuto
-variable {w : TypedWorld} {c post : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey}
+open AbstractCoreRelWireBase
+
+variable {L : Meas} {w : TypedWorld} {c post : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey}
   {ix : ByteArray} {sPost : SvmState} {hCpi : VerifyCpiHandler}
-export TypedChainSums.Transport (span_dirty)
+
 theorem vault_frame {α : Type} {codec : TypedStructCodec α}
     {b : TxSlotBundle c metas signers ix w.progId 7} {src dst mint amount du su sz magic}
     (h22 : TypedToken2022Guard.Token2022NoOwnerEscalation w.progId hCpi)
     (pre : PreGen codec b sz magic) (out : PostGen codec b src dst mint amount du su hCpi sPost) :
-    ∀ k, k ≠ b.key 1 → KeyPres w.progId w.dexKey c (commitTx c metas signers sPost) k := by
+    ∀ k, k ≠ b.key 1 → KeyPres L w.progId w.dexKey c (commitTx c metas signers sPost) k := by
   intro k ne
   by_cases h0 : k = b.key 0
   · subst k
     obtain ⟨a, ha, _, hs, _⟩ := out.dexCommit
     exact sized pre.dexPresent ha pre.dexSize (hs.trans pre.dexSize) (by decide)
   have tokSlotPres (i : Fin 7) (hi : i = src ∨ i = dst) :
-      KeyPres w.progId w.dexKey c (commitTx c metas signers sPost) (b.key i) := by
+      KeyPres L w.progId w.dexKey c (commitTx c metas signers sPost) (b.key i) := by
     rcases out.tokProg with hTok1 | hTok22
     · let spl := out.spl hTok1
       rcases hi with rfl | rfl
@@ -54,14 +71,15 @@ theorem vault_frame {α : Type} {codec : TypedStructCodec α}
       fun k hn => out.othersNone k (fun h => hn (.inl h)) (fun h => hn (.inr (.inl h)))
         (fun h => hn (.inr (.inr (.inl h)))) (fun h => hn (.inr (.inr (.inr h))))⟩
   · simp only [h0, ne, hs, hd, or_self, not_false_eq_true]
+
 theorem vault_capital {α : Type} {codec : TypedStructCodec α}
     {b : TxSlotBundle c metas signers ix w.progId 7} {src dst mint amount du su sz magic}
     (inv : w.Inv c) (pre : PreGen codec b sz magic)
     (out : PostGen codec b src dst mint amount du su hCpi sPost)
     (different : sz.toNat ≠ Dex.size.toNat)
-    (same : ∀ d, dexMarketCredit (du d) = dexMarketCredit d) :
-    dexMarketCredit (dexOf ((commitTx c metas signers sPost).acctOrEmpty w.dexKey)) =
-      dexMarketCredit (dexOf (c.acctOrEmpty w.dexKey)) := by
+    (same : ∀ d, L.dv (du d) = L.dv d) :
+    L.dv (dexOf ((commitTx c metas signers sPost).acctOrEmpty w.dexKey)) =
+      L.dv (dexOf (c.acctOrEmpty w.dexKey)) := by
   obtain ⟨d, _, hd, live, _⟩ := inv
   have ne {i : Fin 7} {sz : Nat} (hs : (b.acct i).data.size = sz)
       (hne : sz ≠ Dex.size.toNat) : w.dexKey ≠ b.key i := by
@@ -98,20 +116,19 @@ theorem vault_capital {α : Type} {codec : TypedStructCodec α}
           simp only [hPost, hPre, dexOf, bytes]
         · obtain ⟨a, ha, _, bytes⟩ := out.others _ _ eq (ne pre.stSize different) hs hdst hd
           simp only [Chain.acctOrEmpty, ha, hd, dexOf, bytes]
+
 theorem vault_market {b : TxSlotBundle c metas signers ix w.progId 7}
     {src dst mint amount du su}
     (h22 : TypedToken2022Guard.Token2022NoOwnerEscalation w.progId hCpi)
-    (inv : w.Inv c) (h : MarketSums w.progId c w.dexKey)
+    (inv : w.Inv c) (h : Sums L w.progId c w.dexKey)
     (pre : PreGen (svm_codec Market) b Market.size MAGIC_MARKET)
     (out : PostGen (svm_codec Market) b src dst mint amount du su hCpi sPost)
     (link : (mktOf (b.acct 1)).dex = b.key 0)
     (fields : ∀ f, (su f).magic = f.magic ∧ (su f).dex = f.dex)
     (balance : w.dexKey = b.key 0 →
-      dexMarketCredit (du (dexOf (b.acct 0))) + marketCredit (b.acct 1) =
-        dexMarketCredit (dexOf (b.acct 0)) +
-          ((su (mktOf (b.acct 1))).insurance.toNat + (su (mktOf (b.acct 1))).buffer.toNat +
-            (su (mktOf (b.acct 1))).rewardAccrued.toNat)) :
-    MarketSums w.progId (commitTx c metas signers sPost) w.dexKey := by
+      L.dv (du (dexOf (b.acct 0))) + L.credit (b.acct 1) =
+        L.dv (dexOf (b.acct 0)) + L.mv (su (mktOf (b.acct 1)))) :
+    Sums L w.progId (commitTx c metas signers sPost) w.dexKey := by
   obtain ⟨a, ha, ho, hs, hr⟩ := out.stateCommit
   change mktOf a = su (mktOf (b.acct 1)) at hr
   have oldLive : IsMktAcct w.progId (b.acct 1) := ⟨pre.stOwner, pre.stSize, pre.stMagic⟩
@@ -124,18 +141,18 @@ theorem vault_market {b : TxSlotBundle c metas signers ix w.progId 7}
   · intro k a hl
     by_cases eq : k = b.key 1
     · exact Or.inl eq
-    · exact Or.inr ((vault_frame h22 pre out k eq).2 a hl)
-  · exact fun k ne => (vault_frame h22 pre out k ne).1
+    · exact Or.inr ((vault_frame (L := L) h22 pre out k eq).2 a hl)
+  · exact fun k ne => (vault_frame (L := L) h22 pre out k ne).1
   · rw [credit_lookup pre.stPresent, credit_lookup ha]
     simp only [oldLive, newLive, true_and, dexEq, link]
     by_cases eq : w.dexKey = b.key 0
     · obtain ⟨d, hd, _, _, read⟩ := out.dexCommit
       have cap := balance eq
       simp only [Chain.acctOrEmpty, eq, hd, pre.dexPresent, dexOf, read]
-      simp only [ite_true, marketCredit, hr] at cap ⊢
+      simp only [ite_true, Meas.credit, hr] at cap ⊢
       exact cap
-    · have unchanged : dexMarketCredit (dexOf ((commitTx c metas signers sPost).acctOrEmpty w.dexKey)) =
-          dexMarketCredit (dexOf (c.acctOrEmpty w.dexKey)) := by
+    · have unchanged : L.dv (dexOf ((commitTx c metas signers sPost).acctOrEmpty w.dexKey)) =
+          L.dv (dexOf (c.acctOrEmpty w.dexKey)) := by
         obtain ⟨d, _, hd, live, _⟩ := inv
         have ne {i : Fin 7} {sz : Nat} (hs : (b.acct i).data.size = sz)
             (hne : sz ≠ Dex.size.toNat) : w.dexKey ≠ b.key i := by
@@ -170,65 +187,23 @@ theorem vault_market {b : TxSlotBundle c metas signers ix w.progId 7}
             · obtain ⟨a, ha, _, bytes⟩ := out.others _ _ eq (ne pre.stSize (by decide)) hs hdst hd
               simp only [Chain.acctOrEmpty, ha, hd, dexOf, bytes]
       simp only [Ne.symm eq, ite_false, Nat.add_zero, unchanged]
-def mc (m : Market) : Nat := m.insurance.toNat + m.buffer.toNat + m.rewardAccrued.toNat
-open Core.Kernels Core.Kernels.Specs in
-theorem sweep_delta {d m p : Ptr} (pf : PFrame d m p) {s t : SvmState}
-    (h : sweepResolvedDust d m s = .ok () t) :
-    dexMarketCredit (Dex.read t d) + mc (Market.read s m) =
-      dexMarketCredit (Dex.read s d) + mc (Market.read t m) := by
-  let f := pf.leg (i := 0) (by decide)
-  have c : Ctx s s d m p (legPtrAt p 0) (Dex.read s d) (Market.read s m)
-      (PortfolioHeader.read s p) (Leg.read s (legPtrAt p 0)) := ⟨rfl, rfl, rfl, rfl, MemStackOr.refl _ _⟩
-  unfold sweepResolvedDust at h
-  ctx_peel h
-  split at h
-  · ctx_peel h
-    generalize tailEq : (Market.get_status m >>= _) = tail at h
-    have finish {st : SvmState} {DX : Dex} {MX : Market}
-        (c : Ctx s st d m p (legPtrAt p 0) DX MX (PortfolioHeader.read s p) (Leg.read s (legPtrAt p 0)))
-        (eq : dexMarketCredit DX + mc (Market.read s m) = dexMarketCredit (Dex.read s d) + mc MX)
-        (h : tail st = .ok () t) :
-        dexMarketCredit (Dex.read t d) + mc (Market.read s m) =
-          dexMarketCredit (Dex.read s d) + mc (Market.read t m) := by
-      rw [← tailEq] at h
-      repeat' (first | ctx_peel_step h | split at h)
-      all_goals
-        fin
-        rw [c.rd, c.rm]
-        simp only [dexMarketCredit, mc] at eq ⊢
-        dsimp only at *
-        try simp (discharger := omega) only [MathAuto.toNat_add_eq, MathAuto.toNat_sub_eq, UInt64.toNat_zero]
-        all_goals omega
-    repeat' (first | ctx_peel_step h | split at h)
-    all_goals
-      apply finish c _ h
-      simp only [dexMarketCredit, mc]
-      try simp (discharger := omega) only [MathAuto.toNat_add_eq]
-      all_goals omega
-  · fin
-    rw [c.rd, c.rm]
-theorem one_pres {key : Pubkey} (inv : w.Inv c) (h : MarketSums w.progId c w.dexKey)
+
+theorem one_pres {key : Pubkey} (inv : w.Inv c) (h : Sums L w.progId c w.dexKey)
     (fr : CreditFrame c post (· = key)) (ne : w.dexKey ≠ key)
-    (credit : marketCreditAt w.progId w.dexKey post key = marketCreditAt w.progId w.dexKey c key) :
-    MarketSums w.progId post w.dexKey := by
+    (credit : L.creditAt w.progId w.dexKey post key = L.creditAt w.progId w.dexKey c key) :
+    Sums L w.progId post w.dexKey := by
   apply h.of_single_update (key := key)
   · intro k a hl
     by_cases eq : k = key
     · exact Or.inl eq
-    · exact Or.inr ((framed fr eq).2 a hl)
-  · exact fun k hn => (framed fr hn).1
+    · exact Or.inr ((framed (L := L) fr eq).2 a hl)
+  · exact fun k hn => (framed (L := L) fr hn).1
   · obtain ⟨d, _, hd, _⟩ := inv
     obtain ⟨d', hd', _, bytes⟩ := fr.present _ _ ne hd
     simp only [Chain.acctOrEmpty, hd', hd, dexOf, bytes, credit]
-theorem avoid_frame {W : Ptr → Prop} {D : Pubkey → Prop}
-    (bounds : AgaveTxBounds c metas signers ix)
-    (mem : MemStackOr (serializeTx c metas signers ix w.progId) sPost W)
-    (avoid : SlotsAvoid c metas signers D W) : CreditFrame c (commitTx c metas signers sPost) D := by
-  have fr := accountFrame_of_avoid bounds rfl mem avoid
-  exact ⟨fun k a hn ha => by
-    obtain ⟨a', ha', ho, hd, _⟩ := fr.present k a hn ha
-    exact ⟨a', ha', ho, hd⟩, fr.absent⟩
-end Percolator.Verify.AbstractMarketSumsTransport
+
+end Percolator.Verify.AbstractCoreRelWireVaultFrame
+
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractMarketSumsTransport."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractCoreRelWireVaultFrame."

@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedPoolBucketT1
-import Percolator.Verify.AbstractMarketSumsT2
+import Percolator.Verify.AbstractMarketSumsLaw
 
 /-! Fee-stage accounting for Op 12 (`liquidate`) `PoolBucketSum` preservation (Issue #136). -/
 

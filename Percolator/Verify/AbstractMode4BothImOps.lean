@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractMode4BothImNetted
-import Percolator.Verify.AbstractMarketSumsT4
+import Percolator.Verify.AbstractMarketSumsLaw
 
 /-! `tradeDispatch_bothIm`, Op 11 (`Op11BothImPost`, `handleTrade_bothIm`, `dispatch_op11_bothIm`), and flip witness. -/
 set_option autoImplicit false

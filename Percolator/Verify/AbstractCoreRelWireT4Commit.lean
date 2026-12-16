@@ -1,14 +1,30 @@
-import Percolator.Verify.AbstractMarketSumsT4Loop
-namespace Percolator.Verify.AbstractMarketSumsT4
+import Percolator.Verify.AbstractCoreRelWireT4Loop
+import LeanSVM.Verify.Hygiene
+
+/-!
+# `AbstractCoreRelWire`: the multi-market commit of `tradeWithMatcher`
+
+Finite-sum bookkeeping for a transaction that rewrites the DEX, two portfolios and `k` markets:
+`sums_of_multi_update` re-establishes `Sums L` from a delta over a duplicate-free key list, and
+`commit_multi` instantiates it at the committed Op 23 account layout.
+-/
+
+namespace Percolator.Verify.AbstractCoreRelWireT4Commit
+
 open LeanSVM LeanSVM.Input LeanSVM.Math LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open LeanSVM.Verify.ChainLegSum
 open LeanSVM.Verify.TxCommitAuto LeanSVM.Verify.FrameAuto LeanSVM.Verify.AgaveAuto
 open Percolator
 open Percolator.Core.Kernels hiding getClockSlot
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
-open Percolator.Verify.TypedChainComposition TypedTradeWire3 AbstractMarketSumsT1 AbstractMarketSumsT3
-open TypedChainSums AbstractMarketSumsTransport TxCommitFrame CpiInvokeAuto Classical
-open AbstractMarketSumsT3Rules
+open Percolator.Verify.TypedChainComposition TypedTradeWire3
+open TypedChainSums TxCommitFrame CpiInvokeAuto Classical
+open AbstractCoreRelWireBase AbstractCoreRelWireLaw AbstractCoreRelWireRules AbstractCoreRelWireCore
+open AbstractCoreRelWireT3
+open AbstractCoreRelWireT4Loop
+
+variable {L : Meas}
+
 theorem sumListMap_perm {α : Type} (f : α → Nat) {A B : List α} (h : A.Perm B) :
     sumListMap f A = sumListMap f B := by
   induction h with
@@ -18,6 +34,7 @@ theorem sumListMap_perm {α : Type} (f : α → Nat) {A B : List α} (h : A.Perm
     simp only [sumListMap]
     omega
   | trans _ _ ih1 ih2 => exact ih1.trans ih2
+
 /-- A credit function that vanishes off `A` and off `B` has the same sum over two duplicate-free lists. -/
 theorem sumListMap_eq_of_zero_off {α : Type} (f : α → Nat) {A B : List α} (hA : A.Nodup) (hB : B.Nodup)
     (zA : ∀ k, k ∉ A → f k = 0) (zB : ∀ k, k ∉ B → f k = 0) : sumListMap f A = sumListMap f B := by
@@ -34,23 +51,25 @@ theorem sumListMap_eq_of_zero_off {α : Type} (f : α → Nat) {A B : List α} (
     (hB.sublist (List.filter_sublist))).mpr fun k => ?_)
   simp only [List.mem_filter, decide_eq_true_eq]
   exact ⟨fun h => ⟨h.2, h.1⟩, fun h => ⟨h.2, h.1⟩⟩
-theorem marketCreditAt_zero_off {p d : Pubkey} {db : AccountDb} {keys : List Pubkey}
+
+theorem creditAt_zero_off {p d : Pubkey} {db : AccountDb} {keys : List Pubkey}
     (cover : ∀ k a, MarketAt p d db k a → k ∈ keys) {k : Pubkey} (no : k ∉ keys) :
-    marketCreditAt p d db k = 0 := by
-  unfold marketCreditAt accountCreditAt
+    L.creditAt p d db k = 0 := by
+  unfold Meas.creditAt accountCreditAt
   cases ha : db.accts k with
   | none => rfl
   | some a =>
     have live : ¬ (IsMktAcct p a ∧ (mktOf a).dex = d) := fun h => no (cover k a ⟨ha, h⟩)
     simp [live]
+
 /-- Several changed market credits against one exact DEX bucket delta. -/
-theorem marketSums_of_multi_update {p d : Pubkey} {db post : AccountDb} (h : MarketSums p db d)
+theorem sums_of_multi_update {p d : Pubkey} {db post : AccountDb} (h : Sums L p db d)
     (ks : List Pubkey) (nd : ks.Nodup)
     (cover : ∀ k a, MarketAt p d post k a → k ∈ ks ∨ ∃ old, MarketAt p d db k old)
-    (other : ∀ k, k ∉ ks → marketCreditAt p d post k = marketCreditAt p d db k)
-    (delta : dexMarketCredit (dexOf (post.acctOrEmpty d)) + sumListMap (marketCreditAt p d db) ks =
-      dexMarketCredit (dexOf (db.acctOrEmpty d)) + sumListMap (marketCreditAt p d post) ks) :
-    MarketSums p post d := by
+    (other : ∀ k, k ∉ ks → L.creditAt p d post k = L.creditAt p d db k)
+    (delta : L.dv (dexOf (post.acctOrEmpty d)) + sumListMap (L.creditAt p d db) ks =
+      L.dv (dexOf (db.acctOrEmpty d)) + sumListMap (L.creditAt p d post) ks) :
+    Sums L p post d := by
   obtain ⟨keys, knd, kcover, ksum⟩ := h
   let rest := keys.filter fun x => decide (x ∉ ks)
   have memK (k : Pubkey) : k ∈ ks ++ rest ↔ k ∈ ks ∨ k ∈ keys := by
@@ -65,23 +84,25 @@ theorem marketSums_of_multi_update {p d : Pubkey} {db post : AccountDb} (h : Mar
     exact this (eq ▸ ha)
   refine ⟨ks ++ rest, rnd, fun k a live => (memK k).mpr ?_, ?_⟩
   · exact (cover k a live).imp id fun ⟨old, hl⟩ => kcover k old hl
-  · have dbSum : sumListMap (marketCreditAt p d db) (ks ++ rest) = dexMarketCredit (dexOf (db.acctOrEmpty d)) := by
+  · have dbSum : sumListMap (L.creditAt p d db) (ks ++ rest) = L.dv (dexOf (db.acctOrEmpty d)) := by
       rw [← ksum]
       exact sumListMap_eq_of_zero_off _ rnd knd
-        (fun k no => marketCreditAt_zero_off kcover fun mem => no ((memK k).mpr (Or.inr mem)))
-        (fun k no => marketCreditAt_zero_off kcover no)
-    have restEq : sumListMap (marketCreditAt p d post) rest = sumListMap (marketCreditAt p d db) rest :=
+        (fun k no => creditAt_zero_off kcover fun mem => no ((memK k).mpr (Or.inr mem)))
+        (fun k no => creditAt_zero_off kcover no)
+    have restEq : sumListMap (L.creditAt p d post) rest = sumListMap (L.creditAt p d db) rest :=
       sumListMap_congr _ _ _ fun k hk => other k (by simpa using (List.mem_filter.mp hk).2)
     rw [sumListMap_append] at dbSum ⊢
     omega
+
 theorem sumListMap_map' {α β : Type} (f : β → Nat) (g : α → β) (L : List α) :
     sumListMap f (L.map g) = sumListMap (fun x => f (g x)) L := by
   induction L with
   | nil => rfl
   | cons x xs ih => simp only [List.map, sumListMap, ih]
+
 theorem credit_cases {p d dk : Pubkey} {db : AccountDb} {x : Pubkey} {a : ChainAcct} (h : db.accts x = some a)
     (live : IsMktAcct p a) (e : (mktOf a).dex = dk) :
-    marketCreditAt p d db x = if d = dk then mc (mktOf a) else 0 := by
+    L.creditAt p d db x = if d = dk then L.mv (mktOf a) else 0 := by
   rw [credit_lookup h]
   by_cases hd : d = dk
   · subst hd
@@ -92,6 +113,7 @@ theorem credit_cases {p d dk : Pubkey} {db : AccountDb} {x : Pubkey} {a : ChainA
 section Commit
 variable {w : TypedWorld} {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
   {sPost : SvmState}
+
 /-- A written market stays a live market whose body is the memory read. -/
 theorem mkt_post {n : Nat} (b : TxSlotBundle c metas signers ix w.progId n) (i : Fin n)
     (mkt : Owned b i Market.size MAGIC_MARKET) (hdr : AccMemUnchanged b.sPre sPost (b.slotPtr i.val) 88)
@@ -105,13 +127,14 @@ theorem mkt_post {n : Nat} (b : TxSlotBundle c metas signers ix w.progId n) (i :
   have read' : mktOf a = Market.read sPost (b.dataPtr i.val) := read
   rw [read', mp.1, pm]
   exact mkt.is.2.2
+
 /-- Op 23 commit: one DEX, two portfolios, `k` markets and one foreign context slot. -/
 theorem commit_multi {n : Nat} (b : TxSlotBundle c metas signers ix w.progId n) (k : Nat) (hk : 6 + k ≤ n)
     (i0 i1 i3 i5 : Fin n) (v0 : i0.val = 0) (v1 : i1.val = 1) (v3 : i3.val = 3) (v5 : i5.val = 5)
     (dex : Owned b i0 Dex.size MAGIC_DEX) (left : Owned b i1 PflOff.size MAGIC_PORTFOLIO)
     (right : Owned b i3 PflOff.size MAGIC_PORTFOLIO)
     (mkt : ∀ j (hj : j < k), Owned b ⟨6 + j, by omega⟩ Market.size MAGIC_MARKET)
-    (inv : w.Inv c) (sums : MarketSums w.progId c w.dexKey)
+    (inv : w.Inv c) (sums : Sums L w.progId c w.dexKey)
     (mem : MemStackOr b.sPre sPost (fun x => b.inDirtySlots [i5.val] x ∨
       b.inDirtyDataSlots (i0.val :: i1.val :: i3.val :: (List.range k).map (6 + ·)) x))
     (own5 : ∃ oa, c.accts (b.key i5) = some oa ∧ oa.owner ≠ w.progId)
@@ -120,9 +143,9 @@ theorem commit_multi {n : Nat} (b : TxSlotBundle c metas signers ix w.progId n) 
     (link : ∀ j, j < k → (Market.read b.sPre (b.dataPtr (6 + j))).dex = b.key i0)
     (mp : ∀ j, j < k → MktPres (Market.read b.sPre (b.dataPtr (6 + j)))
       (Market.read sPost (b.dataPtr (6 + j))))
-    (delta : dexMarketCredit (Dex.read sPost (b.dataPtr i0.val)) + mSum (fun j => b.dataPtr (6 + j)) k b.sPre =
-      dexMarketCredit (Dex.read b.sPre (b.dataPtr i0.val)) + mSum (fun j => b.dataPtr (6 + j)) k sPost) :
-    MarketSums w.progId (commitTx c metas signers sPost) w.dexKey := by
+    (delta : L.dv (Dex.read sPost (b.dataPtr i0.val)) + mSum L (fun j => b.dataPtr (6 + j)) k b.sPre =
+      L.dv (Dex.read b.sPre (b.dataPtr i0.val)) + mSum L (fun j => b.dataPtr (6 + j)) k sPost) :
+    Sums L w.progId (commitTx c metas signers sPost) w.dexKey := by
   let kf : Nat → Pubkey := fun j => if h : 6 + j < n then b.key ⟨6 + j, h⟩ else w.dexKey
   have hkf (j : Nat) (hj : j < k) : kf j = b.key ⟨6 + j, by omega⟩ := by
     simp only [kf, show 6 + j < n by omega, dite_true]
@@ -155,7 +178,7 @@ theorem commit_multi {n : Nat} (b : TxSlotBundle c metas signers ix w.progId n) 
   have rl := (readback_of_header (b := b) ⟨left.nd, left.wr⟩ (hdr left (by omega))).1
   have rr := (readback_of_header (b := b) ⟨right.nd, right.wr⟩ (hdr right (by omega))).1
   have kp (x : Pubkey) (hx : x ∉ (List.range k).map kf) :
-      KeyPres w.progId w.dexKey c (commitTx c metas signers sPost) x := by
+      KeyPres L w.progId w.dexKey c (commitTx c metas signers sPost) x := by
     by_cases e0 : x = b.key i0
     · subst x
       exact sized dex.old rd.lookup dex.is.2.1 (rd.data_size_eq.trans dex.is.2.1) (by decide)
@@ -177,19 +200,19 @@ theorem commit_multi {n : Nat} (b : TxSlotBundle c metas signers ix w.progId n) 
           omega
         · exact (by decide : MAGIC_MRET ≠ MAGIC_MARKET) (magic.symm.trans live.2.2)
     exact framed fr fun h => h.elim e5 fun h => h.elim e0 fun h => h.elim e1 fun h => h.elim e3 hx
-  refine marketSums_of_multi_update sums _ nd (fun x a live => ?_) (fun x hx => (kp x hx).1) ?_
+  refine sums_of_multi_update sums _ nd (fun x a live => ?_) (fun x hx => (kp x hx).1) ?_
   · by_cases hx : x ∈ (List.range k).map kf
     · exact Or.inl hx
     · exact Or.inr ((kp x hx).2 a live)
   rw [sumListMap_map', sumListMap_map']
-  have pre (j : Nat) (hj : j < k) : marketCreditAt w.progId w.dexKey c (kf j) =
-      if w.dexKey = b.key i0 then mc (Market.read b.sPre (b.dataPtr (6 + j))) else 0 := by
+  have pre (j : Nat) (hj : j < k) : L.creditAt w.progId w.dexKey c (kf j) =
+      if w.dexKey = b.key i0 then L.mv (Market.read b.sPre (b.dataPtr (6 + j))) else 0 := by
     have pm := TxBuilderAuto.readStruct b (mkt j hj).nd (svm_codec Market) (mkt j hj).fits
     change Market.read b.sPre (b.dataPtr (6 + j)) = mktOf (b.acct ⟨6 + j, by omega⟩) at pm
     rw [hkf j hj, credit_cases (mkt j hj).old ⟨(mkt j hj).is.1, (mkt j hj).is.2.1, (mkt j hj).is.2.2⟩
       (pm ▸ link j hj), pm]
-  have post (j : Nat) (hj : j < k) : marketCreditAt w.progId w.dexKey (commitTx c metas signers sPost) (kf j) =
-      if w.dexKey = b.key i0 then mc (Market.read sPost (b.dataPtr (6 + j))) else 0 := by
+  have post (j : Nat) (hj : j < k) : L.creditAt w.progId w.dexKey (commitTx c metas signers sPost) (kf j) =
+      if w.dexKey = b.key i0 then L.mv (Market.read sPost (b.dataPtr (6 + j))) else 0 := by
     obtain ⟨a, lookup, live, read⟩ := mkt_post b ⟨6 + j, by omega⟩ (mkt j hj)
       (hdr (mkt j hj) (by
         simp only [v5]
@@ -199,7 +222,7 @@ theorem commit_multi {n : Nat} (b : TxSlotBundle c metas signers ix w.progId n) 
       exact link j hj
     rw [hkf j hj, credit_cases lookup live dexEq, read]
   rw [sumListMap_congr _ _ _ fun j hj => pre j (List.mem_range.mp hj),
-    sumListMap_congr _ (fun j => if w.dexKey = b.key i0 then mc (Market.read sPost (b.dataPtr (6 + j))) else 0) _
+    sumListMap_congr _ (fun j => if w.dexKey = b.key i0 then L.mv (Market.read sPost (b.dataPtr (6 + j))) else 0) _
       fun j hj => post j (List.mem_range.mp hj)]
   by_cases eq : w.dexKey = b.key i0
   · have readD : dexOf ((commitTx c metas signers sPost).acctOrEmpty (b.key i0)) =
@@ -228,7 +251,9 @@ theorem commit_multi {n : Nat} (b : TxSlotBundle c metas signers ix w.progId n) 
     obtain ⟨da', hp, _, bytes⟩ := fr.present _ _ nD hda
     simp only [eq, ite_false, Chain.acctOrEmpty, hp, hda, dexOf, bytes]
 end Commit
-end Percolator.Verify.AbstractMarketSumsT4
+
+end Percolator.Verify.AbstractCoreRelWireT4Commit
+
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractMarketSumsT4."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractCoreRelWireT4Commit."

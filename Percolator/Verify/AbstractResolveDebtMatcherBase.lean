@@ -1,6 +1,6 @@
 import Percolator.Verify.AbstractResolveDebtKernels
 import Percolator.Verify.AbstractResolveDebtTradeOp
-import Percolator.Verify.AbstractMarketSumsT4
+import Percolator.Verify.AbstractMarketSumsLaw
 /-!
 # Op 23 (`tradeWithMatcher`): step-free helpers of the settle-loop debt proof (Issue #171)
 
