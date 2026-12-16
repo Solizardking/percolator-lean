@@ -68,7 +68,7 @@ theorem cpiFrame_of_allowed_gen {c0 : Chain} {metas : List TxAccMeta} {sg : List
       let inv := decodeCpiInvocation sM.mem f.wire.1 f.wire.2.1 f.wire.2.2 0 0
         sM.callerProgramId sM.txDataAllocated sM.callerSlotPrivileges
       sM.cpiHandler sM.mem inv = (0, fun x =>
-        if TypedVaultLpOracleAmmHandler.oracleAmmWriteAllowed sM.mem inv x then
+        if AbstractVaultLpOracleAmmHandler.oracleAmmWriteAllowed sM.mem inv x then
           commitCpiCalleeWritable sM.mem inv cs' x
         else sM.mem x))
     (hWrBounds :
@@ -85,13 +85,13 @@ theorem cpiFrame_of_allowed_gen {c0 : Chain} {metas : List TxAccMeta} {sg : List
   obtain ⟨_, _, _, proposal, hCall, _, _, _, _, hWb, _, _⟩ :=
     sysInvokeSignedC_ok0_elim _ _ _ _ _ sM sC hSys
   have hPropEq : proposal = fun x =>
-      if TypedVaultLpOracleAmmHandler.oracleAmmWriteAllowed sM.mem inv x then
+      if AbstractVaultLpOracleAmmHandler.oracleAmmWriteAllowed sM.mem inv x then
         commitCpiCalleeWritable sM.mem inv cs' x
       else sM.mem x := (Prod.mk.inj (hCall.symm.trans hCallEq)).2
   intro x hx
   have hNotDirty : ¬ dirtyData b [⟨5, by decide⟩] x := (not_or.mp hx).2
-  have hNotAllow : TypedVaultLpOracleAmmHandler.oracleAmmWriteAllowed sM.mem inv x = false := by
-    unfold TypedVaultLpOracleAmmHandler.oracleAmmWriteAllowed
+  have hNotAllow : AbstractVaultLpOracleAmmHandler.oracleAmmWriteAllowed sM.mem inv x = false := by
+    unfold AbstractVaultLpOracleAmmHandler.oracleAmmWriteAllowed
     rw [List.any_eq_false]
     intro info hMem hT
     simp only [Bool.and_eq_true, decide_eq_true_eq] at hT
@@ -119,7 +119,7 @@ theorem frameSetup_aux_gen {f : MatcherFront} {sC sL : SvmState}
     (hSetup : matcherBackSetup f sC = .ok () sL) :
     MemStackOr sC sL (fun _ => False) :=
   fun x hx =>
-    (TypedVaultLpOracleAmmHandler.matcherBackSetup_above_stack_mem h1 h2 h3 hSetup).1 x
+    (AbstractVaultLpOracleAmmHandler.matcherBackSetup_above_stack_mem h1 h2 h3 hSetup).1 x
       (Nat.le_of_not_lt fun hlt => hx (Or.inl hlt))
 
 theorem quadFrame_val_gen :
@@ -223,7 +223,7 @@ theorem coreMemEq_of_span {c0 : Chain} {ix : ByteArray} {sFast0 sM sC sL sK : Sv
     (hx : inSpan p sz x) : sK.mem x = sFast0.mem x := by
   have hFrontMem : MemStackOr sFast0 sM (fun _ => False) := by
     have hW :=
-      (TypedVaultLpOracleAmmFront.matcherFront_wire b.hB (by decide) (hSer.symm ▸ hFront)).2.2.2.2.2.2.2.2.2.2.2.1
+      (AbstractVaultLpOracleAmmFront.matcherFront_wire b.hB (by decide) (hSer.symm ▸ hFront)).2.2.2.2.2.2.2.2.2.2.2.1
     rw [hSer] at hW
     exact fun y hy => hW y (Nat.le_of_not_lt fun hlt => hy (Or.inl hlt))
   have hWrMem : MemStackOr sL sK (fun _ => False) := fun y hy =>

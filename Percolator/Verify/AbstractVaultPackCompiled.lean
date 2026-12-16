@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedVaultLpWitnessFixture
+import Percolator.Verify.AbstractVaultLpWitnessFixture
 import Percolator.Verify.AbstractCpiWitnessKit
 import LeanSVM.Verify.Hygiene
 /-!
@@ -9,9 +9,9 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractVaultPackCompiled
 open LeanSVM LeanSVM.Verify Percolator Percolator.PercolatorVault Percolator.OracleAmmMatcher
 open Percolator.Core.SimpleOps TypedChainComposition TypedCoreOwnerScopedNi AbstractOpenOwnerBase
-open TypedShareLedgerTrace TypedVaultLpNavMath TypedVaultLpDeferredCpi TypedVaultLpVaultLink
-open TypedVaultLpReceiptNi TypedVaultLpDelta TypedVaultLpStep TypedVaultLpHistory
-open TypedVaultLpWitnessFixture AbstractCpiWitnessKit
+open TypedShareLedgerTrace AbstractVaultLpNavMath AbstractVaultLpDeferredCpi AbstractVaultLpVaultLink
+open AbstractVaultLpReceiptNi AbstractVaultLpDelta AbstractVaultLpStep AbstractVaultLpHistory
+open AbstractVaultLpWitnessFixture AbstractCpiWitnessKit
 
 theorem of_svm_err {x : SvmStep Unit} {c : UInt64}
     (h : (match x with | .err code _ => code == c | .ok () _ => false) = true) : ∃ s, x = .err c s := by
@@ -88,9 +88,9 @@ theorem witness_vaultSetMatcherCpi_step :
     .vaultSetMatcherCpi setPvMetas setPvSigners setPvIx setPvPost bPv rfl rfl rfl hPvRun setCoreMetas
       setCoreSigners setCoreIx setCorePost (hBndLift setCore_bounds0) ⟨by decide, by decide, rfl, rfl, rfl⟩ hCorePost
   have hPfl1 := (hFrame sampleLpPflKey sampleLpPflAcct sample_pfl_lk).trans sample_pfl_lk
-  have hOpen1 := TypedVaultLpStepProof.openPortfolio_of_owner_data sample_pfl_open sample_pfl_lk hPfl1 rfl rfl
+  have hOpen1 := AbstractVaultLpStepProof.openPortfolio_of_owner_data sample_pfl_open sample_pfl_lk hPfl1 rfl rfl
   obtain ⟨postPfl, hPostPfl, hRes, _, _⟩ :=
-    TypedVaultLpCoreCpi.core_setPortfolioMatcher_signed_delta hOpen1 hPfl1 (hBndLift setCore_bounds0) hCorePost
+    AbstractVaultLpCoreCpi.core_setPortfolioMatcher_signed_delta hOpen1 hPfl1 (hBndLift setCore_bounds0) hCorePost
   have hBind : (pflOf postPfl).matcherCtx = sampleAmmCtxKey := by
     rcases hRes with hEq | hB
     · exfalso

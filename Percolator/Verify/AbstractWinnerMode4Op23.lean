@@ -21,7 +21,7 @@ open Percolator.Verify.TypedMatcherBatchLoop
 open Percolator.Verify.TypedOp23SettledMath Percolator.Verify.TypedOp23LpGrowModel
 open Percolator.Verify.TypedOp23LpGrowHyps Percolator.Verify.TypedOp23LpGrowPreHyps
 open Percolator.Verify.TypedOp23LpGrowMatcher Percolator.Verify.TypedOp23LpGrowDispatch
-open Percolator.Verify.TypedVaultLpOracleAmmFront
+open Percolator.Verify.AbstractVaultLpOracleAmmFront
 open Percolator.Verify.AbstractWinnerFrontedOp23Core Percolator.Verify.AbstractWinnerFrontedSetup
 open Percolator.Verify.AbstractWinnerMode4Setup
 

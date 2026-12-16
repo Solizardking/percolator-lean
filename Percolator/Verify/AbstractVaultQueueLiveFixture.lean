@@ -16,7 +16,8 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractVaultQueueLiveFixture
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.PercolatorVault
-open TypedShareLedgerTrace TypedVaultLpDelta TypedVaultLpReceiptNi TypedVaultQueueNiSteps TypedVaultQueueNiReadback
+open TypedShareLedgerTrace AbstractVaultLpDelta AbstractVaultLpReceiptNi TypedVaultQueueNiSteps
+open TypedVaultQueueNiReadback
 open TypedVaultQueueNiFixture TypedVaultQueueNiCommit TypedVaultQueueLiveMath AbstractVaultQueueLiveCfg
 
 def wLpARec : Pubkey := wKey 420

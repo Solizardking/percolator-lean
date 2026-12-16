@@ -1,6 +1,6 @@
 import Percolator.Verify.AbstractVaultQueueLiveStep
 import Percolator.Verify.AbstractVaultQueueLiveSettle
-import Percolator.Verify.TypedVaultLpStepProof3
+import Percolator.Verify.AbstractVaultLpStepProof3
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -12,11 +12,12 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractVaultQueueLiveStepProof
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.TxCommitFrame Percolator Percolator.PercolatorVault
-open TypedShareLedgerTrace TypedQueueNiMath TypedWithdrawQueueNiAgave TypedVaultLpDelta AbstractOpenOwnerDelta
-open TypedVaultLpCoreCpi TypedVaultLpTakeoverCore TypedVaultLpStep TypedVaultLpStepProof TypedVaultLpReceiptNi
-open TypedVaultLpHistory TypedVaultQueueNiSteps TypedVaultQueueNiReadback TypedVaultQueueLiveMath
+open TypedShareLedgerTrace TypedQueueNiMath TypedWithdrawQueueNiAgave AbstractVaultLpDelta AbstractOpenOwnerDelta
+open AbstractVaultLpCoreCpi AbstractVaultLpTakeoverCore AbstractVaultLpStep AbstractVaultLpStepProof
+open AbstractVaultLpReceiptNi
+open AbstractVaultLpHistory TypedVaultQueueNiSteps TypedVaultQueueNiReadback TypedVaultQueueLiveMath
 open AbstractVaultQueueLivePin AbstractVaultQueueLiveQueueOp AbstractVaultQueueLiveDeposit
-open AbstractVaultQueueLiveWithdraw TypedVaultQueueCpiTakeover TypedVaultQueueCpiTakeoverCert TypedVaultLpStepProof3
+open AbstractVaultQueueLiveWithdraw TypedVaultQueueCpiTakeover TypedVaultQueueCpiTakeoverCert AbstractVaultLpStepProof3
 open AbstractVaultQueueLiveStep
 
 /-- Trading-loss attribution certificate: every NAV decrease charged to `LossBudget` comes either
@@ -112,7 +113,7 @@ theorem compiledVaultLiveQueueStep_preserves {cfg : VaultLpConfig} {rKey lpOwner
   | vaultCancelQueue metas sg ix post bounds hNoSign hPflRO run =>
     have hPin' := vault_cancel_preserves_pin (hCpi := defaultCpiHandler) bounds hLive run
     obtain ⟨_, hTotEq⟩ :=
-      TypedVaultLpVaultLink.pv_cancel_preserves_vault_live bounds (vaultLiveBound_to_vaultLiveAt hLive) run
+      AbstractVaultLpVaultLink.pv_cancel_preserves_vault_live bounds (vaultLiveBound_to_vaultLiveAt hLive) run
     obtain ⟨hL', hR', hSl', _⟩ := step_of_vaultLp_sameShares
       (.vaultCancelQueue metas sg ix post bounds hNoSign hPflRO run)
       hLive hRec hRecLk hPin' (Nat.le_refl _) hTotEq
@@ -128,10 +129,10 @@ theorem compiledVaultLiveQueueStep_preserves {cfg : VaultLpConfig} {rKey lpOwner
     obtain ⟨hRecPv, _, _⟩ := hRec.of_owner_data_eq hRecLk hRPv rfl rfl
     obtain ⟨after, hLkA, hPflRes, hOpen', hFor⟩ :=
       core_setPortfolioMatcher_signed_delta hOpenPv hPPv coreBounds coreRun
-    have hTotNat := TypedVaultLpVaultLink.vault_slot0_pre_totalShares bPv (by decide) hPvK0 hw0.1
+    have hTotNat := AbstractVaultLpVaultLink.vault_slot0_pre_totalShares bPv (by decide) hPvK0 hw0.1
       (vaultLiveBound_to_vaultLiveAt hLive)
     obtain ⟨hLiveAtPv, hTotPv⟩ :=
-      TypedVaultLpVaultLink.vault_slot0_commit_readback bPv (by decide) hPvK0 hw0 hHdr0
+      AbstractVaultLpVaultLink.vault_slot0_commit_readback bPv (by decide) hPvK0 hw0 hHdr0
         (vaultLiveBound_to_vaultLiveAt hLive) hMag0 hTotSame (hTotNat.symm ▸ hLive.1.2.2)
     obtain ⟨⟨vaPv, hvaPv, vOwnPv, _, _⟩, _⟩ := id hLiveAtPv
     have hVP' := hFor cfg.vaultProgId cfg.vaultKey vaPv cfg.hVaultNeCore hvaPv vOwnPv

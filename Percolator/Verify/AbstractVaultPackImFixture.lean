@@ -7,8 +7,8 @@ namespace Percolator.Verify.AbstractVaultPackImFixture
 open LeanSVM LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.WireAuto.CpiBufAuto LeanSVM.Verify.MathSpecs
 open LeanSVM.Verify.CpiInvokeAuto Percolator Percolator.PercolatorVault TypedChainComposition
 open AbstractVaultWithdrawExists AbstractVaultWithdrawCpi AbstractVaultWithdrawFinal AbstractVaultWithdrawFull
-open AbstractVaultOpenTrailBase TypedVaultLpDelta TypedVaultLpWithdrawPre TypedVaultLpWitnessFixture
-open TypedVaultLpFlatWdBridge AbstractVaultPackOpenWdBridge AbstractVaultPackLpWithdraw
+open AbstractVaultOpenTrailBase AbstractVaultLpDelta AbstractVaultLpWithdrawPre AbstractVaultLpWitnessFixture
+open AbstractVaultLpFlatWdBridge AbstractVaultPackOpenWdBridge AbstractVaultPackLpWithdraw
 
 def wdrImS0 : SvmState := vaultLinkedPre sampleVaultLpConfig (sampleDbIm 100000) wdrImMetas wdrImSigners wdrImIx
 theorem wdrIm_bounds : AgaveTxBounds (sampleDbIm 100000) wdrImMetas wdrImSigners wdrImIx :=

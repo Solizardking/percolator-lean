@@ -166,7 +166,7 @@ def gBuildSettledTail {s0 : SvmState} {off : MatcherOffer} {px fq : UInt64}
     SettledMatcherTailReady (gFrontOf s0) (gStateCOf s0) px fq :=
   { sLoop := gStateLOf s0, sCore := gStateCoreOf s0 off px fq, offer := off, setup := B.setup
     frame := fun x hx =>
-      (TypedVaultLpOracleAmmHandler.matcherBackSetup_above_stack_mem
+      (AbstractVaultLpOracleAmmHandler.matcherBackSetup_above_stack_mem
         (B.spC.symm ▸ by decide) (B.spC.symm ▸ by decide)
         (B.fEq.2.2.2.2.1.symm ▸ by decide) B.setup).1 x
         (Nat.le_of_not_lt fun hlt => hx (Or.inl hlt))

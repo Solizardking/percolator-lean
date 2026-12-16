@@ -21,7 +21,7 @@ open Percolator.Verify.AbstractReduceOnlyMatcherFront Percolator.Verify.Abstract
 open Percolator.Verify.TypedOp23SettledMath Percolator.Verify.TypedOp23LpGrowModel
 open Percolator.Verify.TypedOp23LpGrowHyps Percolator.Verify.TypedOp23LpGrowPreHyps
 open Percolator.Verify.TypedOp23LpGrowMatcher
-open Percolator.Verify.TypedVaultLpOracleAmmFront
+open Percolator.Verify.AbstractVaultLpOracleAmmFront
 open Percolator.Verify.AbstractWinnerFrontedOp23Core Percolator.Verify.AbstractWinnerFrontedSetup
 
 /-- Mode-4 Op 23 account metas: 8 base AMM metas plus read-only trailing sibling market accounts. -/

@@ -1,5 +1,5 @@
-import Percolator.Verify.TypedVaultLpOracleAmmFixture
-import Percolator.Verify.TypedVaultLpHistory
+import Percolator.Verify.AbstractVaultLpOracleAmmFixture
+import Percolator.Verify.AbstractVaultLpHistory
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -19,10 +19,10 @@ namespace Percolator.Verify.AbstractVaultQueueLiveAmmRun
 open LeanSVM LeanSVM.Verify Percolator Percolator.PercolatorVault Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedCoreOwnerScopedNi
 open Percolator.Verify.TypedShareLedgerTrace Percolator.Verify.AbstractOpenOwnerBase
-open Percolator.Verify.TypedVaultLpReceiptNi Percolator.Verify.TypedVaultLpOracleAmmHandler
-open Percolator.Verify.TypedVaultLpDelta Percolator.Verify.TypedVaultLpStep
-open Percolator.Verify.TypedVaultLpHistory Percolator.Verify.TypedVaultLpWitnessFixture
-open Percolator.Verify.TypedVaultLpOracleAmmFixture
+open Percolator.Verify.AbstractVaultLpReceiptNi Percolator.Verify.AbstractVaultLpOracleAmmHandler
+open Percolator.Verify.AbstractVaultLpDelta Percolator.Verify.AbstractVaultLpStep
+open Percolator.Verify.AbstractVaultLpHistory Percolator.Verify.AbstractVaultLpWitnessFixture
+open Percolator.Verify.AbstractVaultLpOracleAmmFixture
 
 /-- Slot-3 (LP portfolio) leg-0 `rawBasis` pointer in the serialized `ammS0` input. -/
 def ammLpBasisPtr : Ptr :=

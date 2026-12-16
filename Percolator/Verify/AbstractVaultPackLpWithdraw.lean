@@ -1,6 +1,6 @@
 import Percolator.Verify.AbstractVaultPackCompiled
-import Percolator.Verify.TypedVaultLpFlatWdBridge
-import Percolator.Verify.TypedVaultLpWdAuthGate
+import Percolator.Verify.AbstractVaultLpFlatWdBridge
+import Percolator.Verify.AbstractVaultLpWdAuthGate
 import LeanSVM.Verify.Hygiene
 /-!
 Collapsed positive-payout `VaultLpStep.vaultWithdrawCpi` (`sampleDb0`), shared CPI-auth witness helper,
@@ -10,9 +10,9 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractVaultPackLpWithdraw
 open LeanSVM LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.WireAuto.CpiBufAuto Percolator Percolator.PercolatorVault
 open Percolator.Core.VaultOps TypedChainComposition TypedCoreOwnerScopedNi AbstractOpenOwnerBase
-open TypedShareLedgerTrace TypedVaultLpNavMath TypedVaultLpReceiptNi TypedVaultLpDelta TypedVaultLpStep
-open TypedVaultLpWithdrawPre TypedVaultLpWitnessFixture AbstractVaultWithdrawExists AbstractVaultWithdrawCpi
-open AbstractVaultWithdrawFinal TypedVaultCpiDischarge TypedVaultLpFlatWdBridge AbstractVaultPackCompiled
+open TypedShareLedgerTrace AbstractVaultLpNavMath AbstractVaultLpReceiptNi AbstractVaultLpDelta AbstractVaultLpStep
+open AbstractVaultLpWithdrawPre AbstractVaultLpWitnessFixture AbstractVaultWithdrawExists AbstractVaultWithdrawCpi
+open AbstractVaultWithdrawFinal TypedVaultCpiDischarge AbstractVaultLpFlatWdBridge AbstractVaultPackCompiled
 
 def wdrPvMetas : List TxAccMeta :=
   [⟨sampleVaultKey, true⟩, ⟨sampleUser2RecKey, true⟩, ⟨sampleUser2Key, true⟩, ⟨sampleUser2TokKey, true⟩,
@@ -160,7 +160,7 @@ theorem withdraw_cpi_auth_step {db : AccountDb} {metas : List TxAccMeta} {sg : L
     (hIx ▸ by decide) (hIx ▸ by decide) (hBk 0) (hBk 5) (hBk 10) hWr5 hRecRO hRoom hFit hNmLe hTrailNd hMk hPre
     hCpi
   obtain ⟨postPfl, hPostPfl, hZeroOrDeb, hEqPost, _, _, _, _, _, hTotPost, _, _, _⟩ :=
-    TypedVaultLpWdAuthGate.withdraw_authentic_pos_post_gate hB hK0 hK5 hK10 hWr5 hLive hPflLk
+    AbstractVaultLpWdAuthGate.withdraw_authentic_pos_post_gate hB hK0 hK5 hK10 hWr5 hLive hPflLk
       hPflOwn hPflSz hPflMag hRoom hFit hNmLe hTrailNd hMk hPre hCpi
   have hBurn : (byteArrayReadU64 ix 1).toNat = 200000 := hIx ▸ (by decide +kernel)
   have hImEq : (pflOf postPfl).totalIm = (pflOf oldPfl).totalIm := by

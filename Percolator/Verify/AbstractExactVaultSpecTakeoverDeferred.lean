@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractExactVaultSpecTakeover
-import Percolator.Verify.TypedVaultLpDeferredFrames
+import Percolator.Verify.AbstractVaultLpDeferredFrames
 
 /-! # Exact Vault Spec: Op 4 Under The Deferred Core CPI Handler (Issue #171)
 
@@ -12,7 +12,7 @@ namespace Percolator.Verify.AbstractExactVaultSpecTakeoverDeferred
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec Percolator Percolator.PercolatorVault
 open Percolator.Verify.AbstractExactVaultSpecModel Percolator.Verify.AbstractExactVaultSpecTakeover
 open Percolator.Verify.TypedShareLedgerVaultTakeover Percolator.Verify.TypedShareLedgerVaultTakeoverCommit
-open Percolator.Verify.TypedVaultLpDeferredCpi Percolator.Verify.TypedVaultLpDeferredFrames
+open Percolator.Verify.AbstractVaultLpDeferredCpi Percolator.Verify.AbstractVaultLpDeferredFrames
 
 /-- A stack-only step keeps every valid account span. -/
 theorem region_of_stack {a b : SvmState} {base len : Ptr} (span : SpanValid base len)

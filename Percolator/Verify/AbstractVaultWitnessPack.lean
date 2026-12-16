@@ -30,10 +30,10 @@ export Percolator.Verify.AbstractVaultQueueKernelWitness (vWdDispatch_ok vChainW
 
 section LpHistoryWitnesses
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedCoreOwnerScopedNi
-open Percolator.Verify.AbstractOpenOwnerBase Percolator.Verify.TypedVaultLpNavMath
-open Percolator.Verify.TypedVaultLpReceiptNi Percolator.Verify.TypedVaultLpDelta
-open Percolator.Verify.TypedVaultLpStep Percolator.Verify.TypedVaultLpHistory
-open Percolator.Verify.TypedVaultLpWitnessFixture Percolator.Verify.AbstractVaultPackCompiled
+open Percolator.Verify.AbstractOpenOwnerBase Percolator.Verify.AbstractVaultLpNavMath
+open Percolator.Verify.AbstractVaultLpReceiptNi Percolator.Verify.AbstractVaultLpDelta
+open Percolator.Verify.AbstractVaultLpStep Percolator.Verify.AbstractVaultLpHistory
+open Percolator.Verify.AbstractVaultLpWitnessFixture Percolator.Verify.AbstractVaultPackCompiled
 open Percolator.Verify.AbstractVaultPackLpSteps Percolator.Verify.AbstractVaultPackLpWithdraw
 open Percolator.Verify.AbstractVaultPackImWithdraw
 

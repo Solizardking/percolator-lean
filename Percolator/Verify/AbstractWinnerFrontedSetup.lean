@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractWinnerFrontedOp23
-import Percolator.Verify.TypedVaultLpOracleAmmHandler
+import Percolator.Verify.AbstractVaultLpOracleAmmHandler
 import Percolator.Verify.TypedLiveWinnerFlat
 import Percolator.Verify.TypedWithdrawOpenMultiLeg
 import Percolator.Verify.TypedExactTrace
@@ -54,7 +54,7 @@ def oracleAmmCpiHandler (ammProg : Pubkey) (slot : UInt64) : VerifyCpiHandler :=
       | .ok () cs' =>
         let raw := commitCpiCalleeWritable mem inv cs'
         (0, fun x =>
-          if TypedVaultLpOracleAmmHandler.oracleAmmWriteAllowed mem inv x then raw x else mem x)
+          if AbstractVaultLpOracleAmmHandler.oracleAmmWriteAllowed mem inv x then raw x else mem x)
       | .err e _ => (if e == 0 then 1 else e, mem)
   else
     defaultCpiHandler mem inv
@@ -176,10 +176,10 @@ theorem op23_callee_linked_amm_entry
       marshalCpiCalleeState K.matcherProgKey sM.mem inv = some cs ∧
       OracleAmmMatcher.entrypoint ACC_MEM_LO { cs with slot := c0.slot } = (0, cs') ∧
       sM.cpiHandler sM.mem inv = (0, fun x =>
-        if TypedVaultLpOracleAmmHandler.oracleAmmWriteAllowed sM.mem inv x then
+        if AbstractVaultLpOracleAmmHandler.oracleAmmWriteAllowed sM.mem inv x then
           commitCpiCalleeWritable sM.mem inv cs' x
         else sM.mem x) := by
-  have hW := TypedVaultLpOracleAmmFront.matcherFront_wire b.hB (by simp [op23AmmMetas]) front
+  have hW := AbstractVaultLpOracleAmmFront.matcherFront_wire b.hB (by simp [op23AmmMetas]) front
   have hCpiEq : sM.cpiHandler = oracleAmmCpiHandler K.matcherProgKey c0.slot := hW.1
   have hProgPtr := hW.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
   have hProgKey := hW.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1

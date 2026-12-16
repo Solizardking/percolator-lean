@@ -11,7 +11,7 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractVaultQueueLiveReqAux
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec LeanSVM.Verify.TxCommitFrame Percolator Percolator.PercolatorVault
-open TypedShareLedgerTrace TypedShareLedgerVault TypedVaultAmmRewards TypedVaultLpDelta TypedVaultLpReceiptNi
+open TypedShareLedgerTrace TypedShareLedgerVault TypedVaultAmmRewards AbstractVaultLpDelta AbstractVaultLpReceiptNi
 open TypedVaultQueueLiveMath
 
 theorem pvNavCtx_frame {n perc ctx : Ptr} {s u : SvmState}

@@ -1,8 +1,8 @@
-import Percolator.Verify.TypedVaultLpFlatCpiCheck
+import Percolator.Verify.AbstractVaultLpFlatCpiCheck
 import Percolator.Verify.AbstractVaultWithdrawExistsC
-import Percolator.Verify.TypedVaultLpWithdrawPre
-import Percolator.Verify.TypedVaultLpWithdrawPreProof
-import Percolator.Verify.TypedVaultLpDelta
+import Percolator.Verify.AbstractVaultLpWithdrawPre
+import Percolator.Verify.AbstractVaultLpWithdrawPreProof
+import Percolator.Verify.AbstractVaultLpDelta
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -12,8 +12,8 @@ under `.committed`-mode `calleeLinkedProgramCpiHandler` (pass + over-cap rejecti
 set_option autoImplicit false
 namespace Percolator.Verify.AbstractVaultLpWdFlatRun
 open LeanSVM LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.CpiCommitAuto Percolator Percolator.PercolatorVault
-open Percolator.Verify.AbstractVaultWithdrawExists Percolator.Verify.TypedVaultLpWithdrawPre
-open Percolator.Verify.TypedVaultLpFlatCpiBridge Percolator.Verify.TypedVaultLpFlatCpiCheck
+open Percolator.Verify.AbstractVaultWithdrawExists Percolator.Verify.AbstractVaultLpWithdrawPre
+open Percolator.Verify.AbstractVaultLpFlatCpiBridge Percolator.Verify.AbstractVaultLpFlatCpiCheck
 local notation:55 m " >>> " k => m >>= fun _ => k
 
 def hwCpiPrep (a : Accs) (payout mk nm : UInt64) : SolanaM (Ptr × Ptr × UInt64 × Ptr) := do
@@ -116,12 +116,12 @@ theorem marshalAccs_of_check {mem : UInt64 → UInt8} {c : Chain} {resolved : Li
   have hI := List.all_eq_true.mp h.2 i (List.mem_range.mpr hi)
   simp only [List.getElem?_eq_getElem hi, List.getElem?_eq_getElem (h.1 ▸ hi), Bool.and_eq_true, beq_iff_eq] at hI
   exact ⟨hI.1, range_all_mem_eq hI.2⟩
-def checkWithdrawFlat (cfg : TypedVaultLpDelta.VaultLpConfig) (c coreDb : Chain) (metas coreMetas : List TxAccMeta)
+def checkWithdrawFlat (cfg : AbstractVaultLpDelta.VaultLpConfig) (c coreDb : Chain) (metas coreMetas : List TxAccMeta)
     (signers coreSigners : List Pubkey) (ix coreIx : ByteArray) (payout nm : UInt64)
     (views : List AccountView) : Bool :=
   let flatPre := flatCalleeState coreDb coreMetas coreSigners coreIx cfg.w.progId
   let coreSpecs := txAccSpecs coreDb coreMetas coreSigners
-  match pvWithdrawPreCpi ACC_MEM_LO (TypedVaultLpDelta.vaultLinkedPre cfg c metas signers ix) with
+  match pvWithdrawPreCpi ACC_MEM_LO (AbstractVaultLpDelta.vaultLinkedPre cfg c metas signers ix) with
   | .err _ _ => false
   | .ok (a, p, mk, nm') uB2 => (p == payout) && (nm' == nm) && decide (1265 ≤ uB2.stackSp.toNat) &&
     match hwCpiPrep a p mk nm' uB2 with
@@ -146,7 +146,7 @@ def checkWithdrawFlat (cfg : TypedVaultLpDelta.VaultLpConfig) (c coreDb : Chain)
             decide (PflOff.capital.toNat + 8 ≤ r1.dataLen.toNat) && decide (PflOff.totalLockedMm.toNat + 8 ≤
             r1.dataLen.toNat) && decide (PflOff.totalIm.toNat + 8 ≤ r1.dataLen.toNat)
 /-- Lift caller-side `checkWithdrawFlat` + symbolic `Core.dispatch` to `hwCpiPrep` + `sysInvokeSignedC`. -/
-theorem withdraw_flat_exec {cfg : TypedVaultLpDelta.VaultLpConfig} {c coreDb : Chain}
+theorem withdraw_flat_exec {cfg : AbstractVaultLpDelta.VaultLpConfig} {c coreDb : Chain}
     {metas coreMetas : List TxAccMeta} {signers coreSigners : List Pubkey} {ix coreIx : ByteArray}
     {payout nm cap lock im : UInt64} {views : List AccountView} {flatPost : SvmState}
     (hB : AgaveTxBounds c metas signers ix) (hSlot : coreDb.slot = 0) (hTs : coreDb.unixTimestamp = 0)
@@ -171,7 +171,7 @@ theorem withdraw_flat_exec {cfg : TypedVaultLpDelta.VaultLpConfig} {c coreDb : C
     (hIm : flatPost.readU64 (AccountView.dataPtr
       (accPtr ACC_MEM_LO (txAccSpecs coreDb coreMetas coreSigners) 1) + PflOff.totalIm) = im) :
     ∃ a mk uB2 buf infos nAccs signersArr u uPost, pvWithdrawPreCpi ACC_MEM_LO
-        (TypedVaultLpDelta.vaultLinkedPre cfg c metas signers ix) = .ok (a, payout, mk, nm) uB2 ∧
+        (AbstractVaultLpDelta.vaultLinkedPre cfg c metas signers ix) = .ok (a, payout, mk, nm) uB2 ∧
       1265 ≤ uB2.stackSp.toNat ∧ hwCpiPrep a payout mk nm uB2 = .ok (buf, infos, nAccs, signersArr) u ∧
       sysInvokeSignedC buf infos nAccs signersArr 1 u = .ok 0 uPost ∧
       uPost.readU64 (AccountView.dataPtr a.vaultPfl + PflOff.capital) = cap ∧
@@ -179,7 +179,7 @@ theorem withdraw_flat_exec {cfg : TypedVaultLpDelta.VaultLpConfig} {c coreDb : C
       uPost.readU64 (AccountView.dataPtr a.vaultPfl + PflOff.totalIm) = im := by
   unfold checkWithdrawFlat at hCheck
   dsimp only at hCheck
-  cases hPre : pvWithdrawPreCpi ACC_MEM_LO (TypedVaultLpDelta.vaultLinkedPre cfg c metas signers ix) with
+  cases hPre : pvWithdrawPreCpi ACC_MEM_LO (AbstractVaultLpDelta.vaultLinkedPre cfg c metas signers ix) with
   | err _ _ => simp [hPre] at hCheck
   | ok r uB2 =>
     rcases r with ⟨a, p, mk, nm'⟩
@@ -200,7 +200,7 @@ theorem withdraw_flat_exec {cfg : TypedVaultLpDelta.VaultLpConfig} {c coreDb : C
           hGeom⟩, hOrig⟩, hBnd⟩, hSpecs⟩, hLenEq⟩, hAccs⟩, hIxL⟩, hIxB⟩, hInvAlloc⟩, hUnchPre⟩, hLt1⟩, hR1⟩
         simp only [List.getElem?_eq_getElem hLt1, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hR1
         rcases hR1 with ⟨⟨⟨⟨⟨hW1, hMode1⟩, hDp1⟩, hOffCap⟩, hOffLock⟩, hOffIm⟩
-        obtain ⟨_, _, hP⟩ := TypedVaultLpWithdrawPreProof.pvWithdrawPreCpi_bounds_linked hB hPre
+        obtain ⟨_, _, hP⟩ := AbstractVaultLpWithdrawPreProof.pvWithdrawPreCpi_bounds_linked hB hPre
         obtain ⟨hLenM, hAccsP⟩ := marshalAccs_of_check hAccs
         obtain ⟨uPost, hInvOk, _, _, _, _, _, hRead⟩ := sysInvokeSignedC_linked_of_flat (views := views) rfl
           ((hwCpiPrep_cpiHandler hPrep).trans hP.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2) hBase hAlloc hPtr

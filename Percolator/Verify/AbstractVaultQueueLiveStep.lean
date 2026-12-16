@@ -22,7 +22,7 @@ namespace Percolator.Verify.AbstractVaultQueueLiveStep
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.TxCommitFrame Percolator Percolator.PercolatorVault
 open Percolator.OracleAmmMatcher Percolator.Core.VaultOps Percolator.Core.SimpleOps Percolator.Core.TradeAndLiqOps
 open TypedChainComposition TypedCoreOwnerScopedNi TypedShareLedgerTrace
-open TypedShareLedgerVaultTakeoverCommit TypedVaultLpDelta TypedVaultLpStep TypedVaultQueueNiSteps
+open TypedShareLedgerVaultTakeoverCommit AbstractVaultLpDelta AbstractVaultLpStep TypedVaultQueueNiSteps
 open TypedVaultQueueNiReadback TypedVaultQueueLiveMath
 
 /-- Compiled live-AMM + multi-LP step relation tracking realised LP portfolio loss `lossDelta`. -/
@@ -103,7 +103,7 @@ inductive CompiledVaultLiveQueueStep (cfg : VaultLpConfig) (rKey lpOwner : Pubke
       (hLen5Max : ((mkCanonBundle (progId := cfg.w.progId) bounds b.hLen).acct 5).data.size ≤
         MAX_ACCOUNT_DATA_LEN.toNat)
       (coreRun : handleTradeWithMatcher ACC_MEM_LO (serializeTxWithCpi c metas sg ix cfg.w.progId
-          (TypedVaultLpOracleAmmHandler.oracleAmmCpiHandler cfg.allowedMatcherProg c.slot
+          (AbstractVaultLpOracleAmmHandler.oracleAmmCpiHandler cfg.allowedMatcherProg c.slot
             c.unixTimestamp)) = .ok () post)
       (hVaultRO : ∀ m ∈ metas, m.isWritable = true → m.key ≠ cfg.vaultKey)
       (hRecRO : ∀ m ∈ metas, m.isWritable = true → m.key ≠ rKey) :

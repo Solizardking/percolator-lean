@@ -8,8 +8,8 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractVaultPackLpSteps
 open LeanSVM LeanSVM.Verify Percolator Percolator.PercolatorVault Percolator.Core.VaultOps
 open TypedChainComposition TypedCoreOwnerScopedNi AbstractOpenOwnerBase TypedShareLedgerTrace
-open TypedVaultLpNavMath TypedVaultLpDeferredCpi TypedVaultLpDepositLink TypedVaultLpCoreCpi
-open TypedVaultLpDelta TypedVaultLpStep TypedVaultLpWitnessFixture AbstractCpiWitnessKit
+open AbstractVaultLpNavMath AbstractVaultLpDeferredCpi AbstractVaultLpDepositLink AbstractVaultLpCoreCpi
+open AbstractVaultLpDelta AbstractVaultLpStep AbstractVaultLpWitnessFixture AbstractCpiWitnessKit
 open AbstractVaultPackCompiled
 
 def depPvMetas : List TxAccMeta :=
@@ -70,9 +70,9 @@ theorem witness_vaultDepositCpi_step :
       depCorePost (hBndLift depCore_bounds0) ⟨by
         change sampleUser2Key ∈ depCoreSigners
         decide, by decide, by decide, fun _ => ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩⟩ hCorePost
-  have hOpen1 := TypedVaultLpStepProof.openPortfolio_of_owner_data sample_pfl_open sample_pfl_lk
+  have hOpen1 := AbstractVaultLpStepProof.openPortfolio_of_owner_data sample_pfl_open sample_pfl_lk
     (hPfl1.trans sample_pfl_lk) rfl rfl
-  obtain ⟨postPfl, hPostPfl, hCred, _, hFor⟩ := TypedVaultLpCoreFrame.core_depositCollateral_signed_delta
+  obtain ⟨postPfl, hPostPfl, hCred, _, hFor⟩ := AbstractVaultLpCoreFrame.core_depositCollateral_signed_delta
     (by decide) hOpen1 (hPfl1.trans sample_pfl_lk) (hBndLift depCore_bounds0) hCorePost
   obtain ⟨⟨va1, hva1, vOwn1, _, _⟩, _⟩ := hLive1
   obtain ⟨va2, hva2, _, hVaData⟩ := hFor sampleVaultProgId sampleVaultKey va1

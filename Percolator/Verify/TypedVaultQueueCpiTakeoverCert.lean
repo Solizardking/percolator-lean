@@ -15,8 +15,8 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.TxCommitFrame LeanSVM.Verify.CpiInvok
 open Percolator Percolator.Core Percolator.PercolatorVault
 open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractOpenOwnerBase
 open Percolator.Verify.TypedShareLedgerTrace Percolator.Verify.TypedShareLedgerVaultOps
-open Percolator.Verify.TypedShareLedgerVaultTakeover Percolator.Verify.TypedVaultLpNavMath
-open Percolator.Verify.TypedVaultLpDelta Percolator.Verify.TypedVaultQueueNiSteps
+open Percolator.Verify.TypedShareLedgerVaultTakeover Percolator.Verify.AbstractVaultLpNavMath
+open Percolator.Verify.AbstractVaultLpDelta Percolator.Verify.TypedVaultQueueNiSteps
 open Percolator.Verify.TypedVaultQueueNiReadback Percolator.Verify.TypedVaultQueueLiveMath
 open Percolator.Verify.TypedVaultQueueCpiLiqPost Percolator.Verify.TypedVaultQueueCpiTakeoverReadback
 open Percolator.Verify.TypedVaultQueueCpiTakeoverGate

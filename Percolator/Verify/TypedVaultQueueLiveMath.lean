@@ -1,6 +1,6 @@
 import Percolator.Verify.TypedQueueNiMath
 import Percolator.Verify.TypedVaultQueueNiSteps
-import Percolator.Verify.TypedVaultLpDelta
+import Percolator.Verify.AbstractVaultLpDelta
 import LeanSVM.Verify.SharePoolAuto
 import LeanSVM.Verify.Hygiene
 
@@ -23,7 +23,7 @@ namespace Percolator.Verify.TypedVaultQueueLiveMath
 open LeanSVM LeanSVM.Verify Percolator Percolator.PercolatorVault
 open Percolator.Verify.TypedShareLedgerTrace Percolator.Verify.AbstractOpenOwnerBase
 open Percolator.Verify.TypedQueueNiMath Percolator.Verify.TypedVaultQueueNiSteps
-open Percolator.Verify.TypedVaultLpReceiptNi Percolator.Verify.TypedVaultLpDelta
+open Percolator.Verify.AbstractVaultLpReceiptNi Percolator.Verify.AbstractVaultLpDelta
 
 /-- Immutable vault config pins `percProg` and `vaultPortfolio` inside `cfg.vaultKey`. -/
 def VaultConfigPinned (cfg : VaultLpConfig) (c : Chain) : Prop :=

@@ -13,7 +13,7 @@ namespace Percolator.Verify.AbstractWinnerFastCpi
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.DoStep
 open LeanSVM.Verify.HandlerAuto LeanSVM.Verify.TxCommitFrame LeanSVM.Verify.WitnessAuto
 open Percolator Percolator.OracleAmmMatcher Percolator.Core.TradeAndLiqOps
-open Percolator.Verify.TypedVaultLpOracleAmmFront Percolator.Verify.AbstractReduceOnlyMatcherFront
+open Percolator.Verify.AbstractVaultLpOracleAmmFront Percolator.Verify.AbstractReduceOnlyMatcherFront
 open Percolator.Verify.AbstractWinnerFrontedSetup Percolator.Verify.AbstractWinnerFrontedFixture
 open Percolator.Verify.AbstractWinnerFastCpiBase
 
@@ -88,7 +88,7 @@ theorem fastFront_marshal_sysInvoke {c0 : Chain} {metas : List TxAccMeta} {ix cp
   have hMar := marshal_eq_fast hMemAbv hRes hSpecs hBnd hInvTx hDl hIx80 hIxBytes
     hr0D hr0L hR1D hR1L hr2D hr2L hDpLen hDpSpecs hDataEq
   have hCall : sM.cpiHandler sM.mem inv = (0, fun x =>
-      if TypedVaultLpOracleAmmHandler.oracleAmmWriteAllowed sM.mem inv x then
+      if AbstractVaultLpOracleAmmHandler.oracleAmmWriteAllowed sM.mem inv x then
         commitCpiCalleeWritable sM.mem inv tAmm x
       else sM.mem x) := by
     rw [hCpi]
@@ -98,7 +98,7 @@ theorem fastFront_marshal_sysInvoke {c0 : Chain} {metas : List TxAccMeta} {ix cp
     rw [show { mkAmmCalleeCs (fastSerializeMem ammDpairs 3 (totalAccsBytes ammCpiSpecs3)
       cpiIx fMatcherProgKey) 0 with slot := 100 } = ammFastState ammDpairs cpiIx from rfl, hAmm]
   let propMem := fun x =>
-    if TypedVaultLpOracleAmmHandler.oracleAmmWriteAllowed sM.mem inv x then
+    if AbstractVaultLpOracleAmmHandler.oracleAmmWriteAllowed sM.mem inv x then
       commitCpiCalleeWritable sM.mem inv tAmm x
     else sM.mem x
   have p0 : memReadU64 propMem (i0.infoPtr + 16) = memReadU64 sM.mem (i0.infoPtr + 16) :=
@@ -220,9 +220,9 @@ theorem fastFront_marshal_sysInvoke {c0 : Chain} {metas : List TxAccMeta} {ix cp
       exact UInt64.lt_iff_toNat_lt.mpr (by
         rw [hkNat]
         exact hk)
-    have hAl : TypedVaultLpOracleAmmHandler.oracleAmmWriteAllowed sM.mem inv
+    have hAl : AbstractVaultLpOracleAmmHandler.oracleAmmWriteAllowed sM.mem inv
         (ACC_MEM_LO + 53864 + UInt64.ofNat k) = true := by
-      unfold TypedVaultLpOracleAmmHandler.oracleAmmWriteAllowed
+      unfold AbstractVaultLpOracleAmmHandler.oracleAmmWriteAllowed
       rw [hInf]
       refine List.any_eq_true.mpr ⟨i0, List.mem_cons_self, ?_⟩
       simp only [hW0, hO0, Bool.true_and, decide_eq_true_eq, hi0D, hi0L]

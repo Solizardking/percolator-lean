@@ -13,7 +13,7 @@ namespace Percolator.Verify.AbstractWinnerFastCpiBase
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.DoStep
 open LeanSVM.Verify.HandlerAuto LeanSVM.Verify.TxCommitFrame LeanSVM.Verify.WitnessAuto
 open Percolator Percolator.OracleAmmMatcher Percolator.Core.TradeAndLiqOps
-open Percolator.Verify.TypedVaultLpOracleAmmFront Percolator.Verify.AbstractReduceOnlyMatcherFront
+open Percolator.Verify.AbstractVaultLpOracleAmmFront Percolator.Verify.AbstractReduceOnlyMatcherFront
 open Percolator.Verify.AbstractWinnerFrontedSetup Percolator.Verify.AbstractWinnerFrontedFixture
 
 def fSpec3Ro : SerializedAccSpec := { fSpec3 with isWritable := 0 }
@@ -164,10 +164,10 @@ theorem prop_agree_below {mem : Ptr → UInt8} {inv : CpiInvocation} {propRaw : 
     (hW0 : cpiMetaAllowsWrite mem inv i0 = true) (hO0 : memEq32 mem i0.ownerPtr inv.progKeyPtr = true)
     (hW1 : cpiMetaAllowsWrite mem inv i1 = false) (hW2 : cpiMetaAllowsWrite mem inv i2 = false)
     {x : Ptr} (hx : x.toNat < (ACC_MEM_LO + 53864).toNat) :
-    (if TypedVaultLpOracleAmmHandler.oracleAmmWriteAllowed mem inv x then propRaw x else mem x) = mem x := by
-  have hAl : TypedVaultLpOracleAmmHandler.oracleAmmWriteAllowed mem inv x =
+    (if AbstractVaultLpOracleAmmHandler.oracleAmmWriteAllowed mem inv x then propRaw x else mem x) = mem x := by
+  have hAl : AbstractVaultLpOracleAmmHandler.oracleAmmWriteAllowed mem inv x =
       decide (inSpanNat (ACC_MEM_LO + 53864) (1856 + MAX_PERMITTED_DATA_INCREASE.toNat) x) := by
-    unfold TypedVaultLpOracleAmmHandler.oracleAmmWriteAllowed
+    unfold AbstractVaultLpOracleAmmHandler.oracleAmmWriteAllowed
     rw [hI]
     simp only [List.any_cons, List.any_nil, hW0, hO0, hW1, hW2, Bool.true_and, Bool.false_and,
       Bool.or_false, hD0, hL0]
@@ -194,10 +194,10 @@ theorem prop_u64_below {mem : Ptr → UInt8} {inv : CpiInvocation} {propRaw : Pt
     (hW1 : cpiMetaAllowsWrite mem inv i1 = false) (hW2 : cpiMetaAllowsWrite mem inv i2 = false)
     {a : Ptr} (ha : a.toNat + 8 ≤ (ACC_MEM_LO + 53864).toNat) :
     memReadU64 (fun x =>
-      if TypedVaultLpOracleAmmHandler.oracleAmmWriteAllowed mem inv x then propRaw x else mem x) a =
+      if AbstractVaultLpOracleAmmHandler.oracleAmmWriteAllowed mem inv x then propRaw x else mem x) a =
       memReadU64 mem a := by
   let prop := fun x =>
-    if TypedVaultLpOracleAmmHandler.oracleAmmWriteAllowed mem inv x then propRaw x else mem x
+    if AbstractVaultLpOracleAmmHandler.oracleAmmWriteAllowed mem inv x then propRaw x else mem x
   have h53 : (ACC_MEM_LO + 53864).toNat < 2 ^ 64 := by decide
   have hb (k : Nat) (hk : k < 8) : prop (a + UInt64.ofNat k) = mem (a + UInt64.ofNat k) := by
     have hAd : (a + UInt64.ofNat k).toNat = a.toNat + k := u64_add_ofNat_toNat_noWrap (by omega)

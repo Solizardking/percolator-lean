@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedVaultLpHistory
+import Percolator.Verify.AbstractVaultLpHistory
 import Percolator.Verify.TypedVaultQueueCpiCommitAux
 import LeanSVM.Verify.Hygiene
 
@@ -11,8 +11,8 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractVaultQueueLivePin
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.TxCommitFrame Percolator Percolator.PercolatorVault
-open TypedChainComposition TypedShareLedgerTrace TypedShareLedgerVault TypedVaultLpDelta
-open TypedVaultLpCoreFrame TypedVaultQueueNiSteps TypedVaultQueueLiveMath TypedVaultQueueCpiCommitAux
+open TypedChainComposition TypedShareLedgerTrace TypedShareLedgerVault AbstractVaultLpDelta
+open AbstractVaultLpCoreFrame TypedVaultQueueNiSteps TypedVaultQueueLiveMath TypedVaultQueueCpiCommitAux
 
 theorem vaultConfigPinned_of_acct_data_eq {cfg : VaultLpConfig} {c c' : Chain} {a a' : ChainAcct}
     (hPin : VaultConfigPinned cfg c) (hPre : c.accts cfg.vaultKey = some a) (hPost : c'.accts cfg.vaultKey = some a')

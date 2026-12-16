@@ -16,7 +16,7 @@ open Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.TypedAuthenticCorePoolHelpers
 open Percolator.Verify.TypedTradeWire1 Percolator.Verify.TypedKernelInvPfl
 open Percolator.Verify.TypedLiqPhases Percolator.Verify.AbstractLiqMode1Base Percolator.Verify.TypedLiqId
-open Percolator.Verify.TypedVaultLpMode1Pres Percolator.Verify.TypedVaultQueueCpiLiqVm
+open Percolator.Verify.AbstractVaultLpMode1Pres Percolator.Verify.TypedVaultQueueCpiLiqVm
 open Percolator.Verify.TypedVaultQueueCpiLiqGeom
 
 /-- Compiled Core Op 12 (`handleLiquidate`) takeover execution certificate extracted directly from

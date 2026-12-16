@@ -1,6 +1,6 @@
 import Percolator.Verify.TypedVaultQueueCpiWdVm
 import Percolator.Verify.TypedVaultQueueCpiWdTrail
-import Percolator.Verify.TypedVaultLpMode1Pres
+import Percolator.Verify.AbstractVaultLpMode1Pres
 import Percolator.Verify.TypedLiqId
 import LeanSVM.Verify.Hygiene
 
@@ -20,7 +20,7 @@ open Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.TypedAuthenticCorePoolHelpers
 open Percolator.Verify.TypedTradeWire1 Percolator.Verify.TypedKernelInvPfl
 open Percolator.Verify.TypedLiqPhases Percolator.Verify.TypedLiqId
-open Percolator.Verify.TypedVaultLpMode1Pres
+open Percolator.Verify.AbstractVaultLpMode1Pres
 
 private theorem sub_not_lt_of_disj {x p w : UInt64} (hp : p.toNat + w.toNat < 2 ^ 64)
     (hd : p.toNat + w.toNat ≤ x.toNat ∨ x.toNat < p.toNat) : ¬ (x - p < w) := by

@@ -1,6 +1,6 @@
 import Percolator.Verify.AbstractVaultOpenTrailFinal
 import Percolator.Verify.AbstractVaultOpenDispatch
-import Percolator.Verify.TypedVaultLpFlatWdBridge
+import Percolator.Verify.AbstractVaultLpFlatWdBridge
 import LeanSVM.Verify.Hygiene
 /-! Shared 14-account open-LP withdrawal `Core.dispatch` linked-CPI bridge (Issue #150). -/
 set_option autoImplicit false
@@ -11,7 +11,7 @@ open AbstractVaultWithdrawCpi AbstractVaultWithdrawFinal AbstractVaultWithdrawFu
 open AbstractVaultOpenTrailBase AbstractVaultOpenCpi AbstractVaultOpenPay AbstractVaultOpenCompose
 open AbstractVaultOpenDispatch AbstractVaultOpenTrailGeom AbstractVaultOpenTrailAccess
 open AbstractVaultOpenTrailCallee AbstractVaultOpenTrailFinal
-open TypedVaultLpWithdrawPre TypedVaultLpDelta TypedVaultLpFlatWdBridge
+open AbstractVaultLpWithdrawPre AbstractVaultLpDelta AbstractVaultLpFlatWdBridge
 
 theorem core_op7_trail_payment5x_core_dispatch {s : SvmState} {a : Accs} {mkts : List AccountView} {amount : UInt64}
     (fallback : VerifyCpiHandler)

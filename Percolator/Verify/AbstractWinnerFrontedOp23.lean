@@ -22,7 +22,7 @@ open Percolator.Verify.AbstractReduceOnlyMatcherFront Percolator.Verify.Abstract
 open Percolator.Verify.TypedAdlReduceMath
 open Percolator.Verify.TypedOp23SettledDeltas Percolator.Verify.TypedOp23SettledMath
 open Percolator.Verify.TypedOp23SettledHyps Percolator.Verify.TypedOp23SettledOracleAmmHyps
-open Percolator.Verify.TypedVaultLpOracleAmmFront
+open Percolator.Verify.AbstractVaultLpOracleAmmFront
 open Percolator.Verify.TypedLiveRefresh Percolator.Verify.TypedLiveWinnerRealize
 open Percolator.Verify.AbstractWinnerFrontedOp23Core
 

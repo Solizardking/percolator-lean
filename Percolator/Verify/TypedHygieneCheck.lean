@@ -531,8 +531,8 @@ import Percolator.Verify.AbstractMode4BothImDispatch
 import Percolator.Verify.AbstractWindDownReachablePlan
 import Percolator.Verify.AbstractVaultWitnessPack
 import Percolator.Verify.AbstractTradeLiqDispatch
-import Percolator.Verify.TypedVaultLpPosPnlWitness
-import Percolator.Verify.TypedVaultLpRequestWitness
+import Percolator.Verify.AbstractVaultLpPosPnlWitness
+import Percolator.Verify.AbstractVaultLpRequestWitness
 import Percolator.Verify.AbstractVaultOpenDelayedFixture
 import Percolator.Verify.AbstractVaultOpenDelayedFinal
 import Percolator.Verify.AbstractGovToIncApplyWitness

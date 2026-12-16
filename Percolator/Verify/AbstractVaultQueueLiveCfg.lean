@@ -11,7 +11,7 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractVaultQueueLiveCfg
 
 open LeanSVM LeanSVM.Verify Percolator
-open TypedChainComposition TypedVaultLpDelta TypedVaultQueueNiFixture
+open TypedChainComposition AbstractVaultLpDelta TypedVaultQueueNiFixture
 
 def vPdaVault : Pubkey :=
   ⟨11703486192864892242, 8509357049681600472, 3493541733018856545, 17410152851765046804⟩

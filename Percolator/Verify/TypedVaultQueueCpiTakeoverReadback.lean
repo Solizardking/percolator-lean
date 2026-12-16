@@ -15,7 +15,7 @@ namespace Percolator.Verify.TypedVaultQueueCpiTakeoverReadback
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.TxCommitFrame
 open Percolator Percolator.Core Percolator.PercolatorVault
 open Percolator.Verify.TypedShareLedgerTrace Percolator.Verify.AbstractOpenOwnerBase
-open Percolator.Verify.TypedVaultLpDelta Percolator.Verify.TypedVaultQueueNiSteps
+open Percolator.Verify.AbstractVaultLpDelta Percolator.Verify.TypedVaultQueueNiSteps
 open Percolator.Verify.TypedVaultQueueNiReadback Percolator.Verify.TypedVaultQueueLiveMath
 open Percolator.Verify.TypedVaultQueueCpiCommitAux
 

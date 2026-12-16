@@ -1,6 +1,6 @@
 import Percolator.Verify.AbstractExactVaultSpecAdminCpi
 import Percolator.Verify.AbstractSameSlotPoolVaultCpi
-import Percolator.Verify.TypedVaultLpVaultGates
+import Percolator.Verify.AbstractVaultLpVaultGates
 
 /-! # Exact Vault Spec, Admin Group: Set Vault Matcher (Issue #171)
 
@@ -24,7 +24,7 @@ open LeanSVM.AccountView (dataPtr keyPtr ownerPtr nextCursor)
 open Percolator Percolator.PercolatorVault Percolator.OracleAmmMatcher
 open Percolator.Verify.AbstractExactVaultSpecModel Percolator.Verify.AbstractExactVaultSpecAdminCpi
 open Percolator.Verify.AbstractSameSlotPoolVaultCpi (matcher_split matcherCpi)
-open Percolator.Verify.TypedVaultLpVaultGates (setVaultMatcher_compiled_one_shot_gates)
+open Percolator.Verify.AbstractVaultLpVaultGates (setVaultMatcher_compiled_one_shot_gates)
 
 /-- The six accounts of Op 1, in serialized order. -/
 structure MatcherAccs where

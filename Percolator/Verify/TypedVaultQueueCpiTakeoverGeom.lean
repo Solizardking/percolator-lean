@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedVaultQueueCpiTakeoverGeomHelpers
-import Percolator.Verify.TypedVaultLpTakeoverLiqCpi
+import Percolator.Verify.AbstractVaultLpTakeoverLiqCpi
 import LeanSVM.Verify.Hygiene
 
 /-! Authentic-CPI bridge for Op 4's Core Op 12 takeover CPI (`cpiTakeoverLiquidateSigned`). -/
@@ -14,7 +14,7 @@ open Percolator.Verify.TypedShareLedgerVaultTakeoverCommit
 open Percolator.Verify.TypedInsuranceSpecs Percolator.Verify.TypedAuthenticCorePoolCpi
 open Percolator.Verify.TypedVaultQueueCpiGeom Percolator.Verify.TypedVaultQueueCpiBind
 open Percolator.Verify.TypedVaultQueueCpiTakeoverAuthHelpers Percolator.Verify.TypedVaultQueueCpiTakeoverAuth
-open Percolator.Verify.TypedVaultLpTakeoverLiqCpi Percolator.Verify.TypedVaultQueueCpiTakeoverWire
+open Percolator.Verify.AbstractVaultLpTakeoverLiqCpi Percolator.Verify.TypedVaultQueueCpiTakeoverWire
 open Percolator.Verify.TypedVaultQueueCpiTakeoverGeomHelpers
 open Percolator.Verify.TypedVaultQueueCpiTransfer
 

@@ -10,8 +10,8 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractVaultQueueLiveReqSnap
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec LeanSVM.Verify.TxCommitFrame Percolator Percolator.PercolatorVault
-open TypedShareLedgerTrace TypedShareLedgerVault TypedVaultAmmRewards AbstractVaultDeposit TypedVaultLpDelta
-open TypedVaultLpReceiptNi TypedVaultQueueNiSteps TypedVaultQueueLiveMath AbstractVaultQueueLiveQueueOp
+open TypedShareLedgerTrace TypedShareLedgerVault TypedVaultAmmRewards AbstractVaultDeposit AbstractVaultLpDelta
+open AbstractVaultLpReceiptNi TypedVaultQueueNiSteps TypedVaultQueueLiveMath AbstractVaultQueueLiveQueueOp
 open AbstractVaultQueueLiveWdKeys AbstractVaultQueueLiveReqAux AbstractVaultQueueLiveReqNav
 
 /-- **Phase 1 Snapshot Theorem (`vault_request_withdraw_snapshot`):**

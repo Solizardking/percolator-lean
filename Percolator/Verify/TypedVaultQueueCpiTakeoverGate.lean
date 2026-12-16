@@ -12,8 +12,8 @@ namespace Percolator.Verify.TypedVaultQueueCpiTakeoverGate
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec
 open Percolator Percolator.Core Percolator.PercolatorVault
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedVaultLpNavMath
-open Percolator.Verify.TypedVaultLpDelta
+open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractVaultLpNavMath
+open Percolator.Verify.AbstractVaultLpDelta
 
 theorem tail_im_cap {vault pfl : AccountView} {postFee preFee : UInt64} {s3 t : SvmState}
     (h : (do

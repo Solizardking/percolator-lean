@@ -21,7 +21,7 @@ open Percolator.Verify.AbstractReduceOnlyMatcherFront Percolator.Verify.Abstract
 open Percolator.Verify.TypedMatcherBatchLoop (offerLimitOk offerLongPfl offerShortPfl)
 open Percolator.Verify.TypedOp23SettledHyps Percolator.Verify.TypedOp23SettledOracleAmmHyps
 open Percolator.Verify.TypedOp23SettledWitnessOffer Percolator.Verify.AbstractWinnerFrontedWitnessBase
-open Percolator.Verify.TypedVaultLpOracleAmmFront (matcherFront_wire)
+open Percolator.Verify.AbstractVaultLpOracleAmmFront (matcherFront_wire)
 open Percolator.Verify.TypedTradeWire3 (QuadFrame)
 open Percolator.Verify.AbstractWinnerFrontedOp23Core Percolator.Verify.AbstractWinnerFrontedSetup
 open Percolator.Verify.AbstractWinnerFrontedDirectChain Percolator.Verify.AbstractWinnerFrontedFixture

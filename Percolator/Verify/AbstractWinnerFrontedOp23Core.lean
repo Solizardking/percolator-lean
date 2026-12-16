@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedOp23LpGrowTwoTxLink
-import Percolator.Verify.TypedVaultLpOracleAmmFront
+import Percolator.Verify.AbstractVaultLpOracleAmmFront
 import Percolator.Verify.TypedOp23SettledOracleAmmHyps
 import Percolator.Verify.TypedOp23SettledDispatchOffer
 import LeanSVM.Verify.TxCommitFrame
@@ -28,7 +28,7 @@ open Percolator.Verify.TypedTradeWire3 (QuadFrame QuadWall)
 open Percolator.Verify.TypedMatcherBatchLoop Percolator.Verify.TypedOp23BatchDispatch
 open Percolator.Verify.TypedOp23OracleAmmQuote
 open Percolator.Verify.TypedOp23OracleAmmDispatch Percolator.Verify.TypedOp23LpGrowTwoTxLink
-open Percolator.Verify.TypedVaultLpOracleAmmFront
+open Percolator.Verify.AbstractVaultLpOracleAmmFront
 open Percolator.Verify.TypedOp23SettledMath Percolator.Verify.TypedOp23SettledHyps
 open Percolator.Verify.TypedOp23SettledDispatchOffer Percolator.Verify.TypedOp23SettledOracleAmmHyps
 

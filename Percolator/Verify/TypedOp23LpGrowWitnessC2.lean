@@ -74,7 +74,7 @@ theorem gC2_tx2_package :
     fun j hj h0 h1 => congrArg Leg.active (B.zeroTk j hj h0 h1)
   let tail2 : LpGrowTailReady 1040 (gFrontOf gStateCaseC2Canon) (gStateCOf gStateCaseC2Canon) 996900 200000 :=
     { sLoop := gStateLOf gStateCaseC2Canon, sCore := sK2, offer := gC2Offer, setup := B.setup
-      frame := fun x hx => (TypedVaultLpOracleAmmHandler.matcherBackSetup_above_stack_mem
+      frame := fun x hx => (AbstractVaultLpOracleAmmHandler.matcherBackSetup_above_stack_mem
         (B.spC.symm ▸ by decide) (B.spC.symm ▸ by decide) (B.fEq.2.2.2.2.1.symm ▸ by decide) B.setup).1 x
         (Nat.le_of_not_lt fun hlt => hx (Or.inl hlt))
       read := B.read, count := rfl, modeEq := rfl, context := B.fEq.2.2.2.1.symm, write := B.write

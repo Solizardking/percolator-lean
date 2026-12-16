@@ -197,7 +197,7 @@ The Lean 4 kernel (`leanprover/lean4:v4.36.0`) checks every proof on top of `Lea
   [`TypedShareLedgerVaultTrace.vault_compiled_trace_preserves_ledger`](Percolator/Verify/TypedShareLedgerVaultTrace.lean#L1561) and [`TypedShareLedgerVaultTrace.vault_compiled_trace_bootstrapped_dead_immutable`](Percolator/Verify/TypedShareLedgerVaultTrace.lean#L1576)
   now range over every vault opcode (the step relation `VaultCompiledStepNoSelf.execute` no longer carries
   `byteArrayRead ix 0 ≠ 9`), and
-  [`TypedVaultLpReceiptNi.vault_compiled_step_preserves_ledger_and_readonly_receipt`](Percolator/Verify/TypedVaultLpReceiptNi.lean#L249) covers a keeper Op 9
+  [`AbstractVaultLpReceiptNi.vault_compiled_step_preserves_ledger_and_readonly_receipt`](Percolator/Verify/AbstractVaultLpReceiptNi.lean#L207) covers a keeper Op 9
   that leaves another LP's receipt read-only.
   Committed post-state: [`AbstractVaultSettleClear.vault_settle_commit_clears_request`](Percolator/Verify/AbstractVaultSettleClear.lean#L40) and its step form
   [`AbstractVaultSettleClear.vault_compiled_settle_clears_request`](Percolator/Verify/AbstractVaultSettleClear.lean#L126) prove [`AbstractVaultSettleClear.SettleCleared`](Percolator/Verify/AbstractVaultSettleClear.lean#L34) on the committed chain for

@@ -20,7 +20,7 @@ namespace Percolator.Verify.AbstractVaultQueueLiveWitness
 open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritable requireKeyEq requireKeyNe getClockSlot
 open LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.Core Percolator.PercolatorVault
 open Percolator.Core.TradeAndLiqOps TypedChainComposition TypedCoreOwnerScopedNi
-open TypedShareLedgerTrace TypedQueueNiMath TypedVaultLpDelta TypedVaultLpReceiptNi TypedVaultQueueNiSteps
+open TypedShareLedgerTrace TypedQueueNiMath AbstractVaultLpDelta AbstractVaultLpReceiptNi TypedVaultQueueNiSteps
 open TypedVaultQueueNiCommit TypedVaultQueueNiReadback TypedVaultQueueNiFixture TypedVaultQueueNiDepExec
 open TypedVaultQueueNiDepCommit TypedVaultQueueLiveMath AbstractVaultQueueLiveStep AbstractVaultQueueLiveStepProof
 open AbstractVaultQueueLiveStory AbstractVaultQueueLiveCfg AbstractVaultQueueLiveFixture AbstractVaultQueueLiveWdExec
@@ -187,7 +187,8 @@ theorem compiled_vault_live_queue_witness :
 
 section LiveAmm
 
-open TypedVaultLpWitnessFixture TypedVaultLpOracleAmmFixture TypedVaultLpOracleAmmHandler AbstractVaultQueueLiveAmmRun
+open AbstractVaultLpWitnessFixture AbstractVaultLpOracleAmmFixture AbstractVaultLpOracleAmmHandler
+open AbstractVaultQueueLiveAmmRun
 
 private theorem core_dispatch_op23_of_handle {s post : SvmState} {n : UInt64} {accPtr ixPtr ixLen progPtr : Ptr}
     (hParse : Input.parseIxOnly ACC_MEM_LO s = .ok (n, accPtr, ⟨ixPtr, ixLen⟩, progPtr) s) (hLen : ixLen ≥ 1)
@@ -212,7 +213,7 @@ theorem compiled_vault_live_amm_trade_witness : ∃ (c' : Chain) (post : SvmStat
   let cfg := sampleVaultLpConfig
   let hnd := oracleAmmCpiHandler cfg.allowedMatcherProg sampleDbAmm.slot sampleDbAmm.unixTimestamp
   obtain ⟨⟨postPfl, hP', _, hDelta⟩, _, _⟩ :=
-    TypedVaultLpStepProof3.step_coreOracleAmmFill_ni (by decide) amm_bounds ammBundle rfl rfl amm_vaultMatcher
+    AbstractVaultLpStepProof3.step_coreOracleAmmFill_ni (by decide) amm_bounds ammBundle rfl rfl amm_vaultMatcher
       amm_len5 hRun (amm_ro (by decide)) (amm_ro (by decide)) amm_open amm_pfl_lk amm_live amm_rec amm_otherRec_lk
   have hOp : (serializeTxWithCpi sampleDbAmm ammMetas ammSigners ammIx cfg.w.progId hnd).readU8
       (afterAccsPtr ACC_MEM_LO (txAccSpecs sampleDbAmm ammMetas ammSigners) + 8) = IxOp.tradeWithMatcher := by
@@ -232,14 +233,14 @@ end LiveAmm
 
 /-- Stable alias of `compiled_vault_live_amm_trade_witness` (fully qualified statement). -/
 theorem compiled_vault_live_amm_trade_witness_reexport : ∃ (c' : Chain) (post : SvmState) (lossDelta : Nat),
-      CompiledVaultLiveQueueStep TypedVaultLpWitnessFixture.sampleVaultLpConfig
-        TypedVaultLpWitnessFixture.sampleOtherRecKey TypedVaultLpWitnessFixture.sampleOtherLpOwner
-        TypedVaultLpOracleAmmFixture.sampleDbAmm c' lossDelta ∧
-      Core.dispatch ACC_MEM_LO TypedVaultLpOracleAmmFixture.ammS0 = .ok () post ∧
-      c' = commitTx TypedVaultLpOracleAmmFixture.sampleDbAmm
-        TypedVaultLpOracleAmmFixture.ammMetas TypedVaultLpOracleAmmFixture.ammSigners post ∧
-      LegitimateTradingLoss TypedVaultLpWitnessFixture.sampleVaultLpConfig
-        TypedVaultLpOracleAmmFixture.sampleDbAmm c' :=
+      CompiledVaultLiveQueueStep AbstractVaultLpWitnessFixture.sampleVaultLpConfig
+        AbstractVaultLpWitnessFixture.sampleOtherRecKey AbstractVaultLpWitnessFixture.sampleOtherLpOwner
+        AbstractVaultLpOracleAmmFixture.sampleDbAmm c' lossDelta ∧
+      Core.dispatch ACC_MEM_LO AbstractVaultLpOracleAmmFixture.ammS0 = .ok () post ∧
+      c' = commitTx AbstractVaultLpOracleAmmFixture.sampleDbAmm
+        AbstractVaultLpOracleAmmFixture.ammMetas AbstractVaultLpOracleAmmFixture.ammSigners post ∧
+      LegitimateTradingLoss AbstractVaultLpWitnessFixture.sampleVaultLpConfig
+        AbstractVaultLpOracleAmmFixture.sampleDbAmm c' :=
   compiled_vault_live_amm_trade_witness
 
 end Percolator.Verify.AbstractVaultQueueLiveWitness
