@@ -42,9 +42,7 @@ Measured on this working tree with `wc -l` over the listed files.
 | Lean toolchain | `leanprover/lean4:v4.36.0` | [`lean-toolchain`](lean-toolchain) |
 
 The line counts are measured on this working tree. The three theorem counts and the axiom result come from
-the last recorded `lake build --wfail Percolator Percolator.Verify.TypedHygieneCheck` run, which predates the
-latest repairs to the `Promise*` files (those repairs add theorems, so the counts are a lower bound until the
-audit is re-run). This document was written without re-running the build.
+`lake build --wfail Percolator Percolator.Verify.TypedHygieneCheck` (727/727 jobs) on this tree.
 The pinned compiler and runtime model is **`lean-svm` revision `24dcb4613872e17d7a796bc093d31999d5f03157`**
 ([`lakefile.toml`](lakefile.toml), [`lake-manifest.json`](lake-manifest.json)).
 
