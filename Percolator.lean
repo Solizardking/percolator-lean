@@ -508,7 +508,10 @@ import Percolator.Verify.AbstractWinnerPayoutWithdraw
 import Percolator.Verify.AbstractRewardOpenWitnessStart
 import Percolator.Verify.AbstractClearDeadLegWitness
 import Percolator.Verify.AbstractLiqSameMktWitness
-import Percolator.Verify.TypedAuthenticPoolWitness
+import Percolator.Verify.AbstractAuthenticPoolWitness
+import Percolator.Verify.AbstractExactCompanionSpecIns
+import Percolator.Verify.AbstractExactCompanionSpecGov
+import Percolator.Verify.AbstractExactCompanionSpecInc
 import Percolator.Verify.TypedVaultLpAtomicRefinement
 import Percolator.Verify.AbstractVaultQueueLiveWitness
 import Percolator.Verify.TypedOp23LpGrowDispatch

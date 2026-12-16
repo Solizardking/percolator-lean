@@ -7,7 +7,7 @@ instantiates `witTracking : Tracking concreteTypedWorld` and
 `witInsPool ≠ witBufPool ≠ concreteTypedWorld.vaultKey`, plus the funded initial chain
 `witChain0` at the exact boundary `dex.vaultBalance = 4000 = vault.splAmount`.
 -/
-namespace Percolator.Verify.TypedAuthenticPoolWitnessSetup
+namespace Percolator.Verify.AbstractAuthenticPoolSetup
 
 open LeanSVM LeanSVM.Verify LeanSVM.Input LeanSVM.Verify.AgaveAuto
 open Percolator Percolator.Core Percolator.InsuranceModule
@@ -218,7 +218,7 @@ def witCpi : VerifyCpiHandler :=
 def witInitState : SvmState :=
   serializeLinkedCoreTx concreteTypedWorld.progId witChain0 witMetas [witUserKey] witIx witModId witCpi
 
-private def mkS (key owner : Pubkey) (dataLen : UInt64) (isS isW isEx : UInt8) : SerializedAccSpec :=
+def mkS (key owner : Pubkey) (dataLen : UInt64) (isS isW isEx : UInt8) : SerializedAccSpec :=
   { key, owner, lamports := 1000, dataLen, isSigner := isS, isWritable := isW, isExecutable := isEx }
 
 def witSpecs : List SerializedAccSpec :=
@@ -287,5 +287,5 @@ theorem witAccts_size_mem {k : Pubkey} {a : ChainAcct} (h : witChain0.accts k = 
                            try rw [mkBytes_size]
                            decide⟩) | (cases h))
 
-end Percolator.Verify.TypedAuthenticPoolWitnessSetup
-#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedAuthenticPoolWitnessSetup."
+end Percolator.Verify.AbstractAuthenticPoolSetup
+#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractAuthenticPoolSetup."

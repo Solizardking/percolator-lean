@@ -1,6 +1,6 @@
 import Percolator.Verify.TypedInsQueueNiTrace
 import Percolator.Verify.AbstractInsNoDilutionWitness
-import Percolator.Verify.TypedAuthenticPoolWitnessMarshal
+import Percolator.Verify.AbstractAuthenticPoolDispatch
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -13,8 +13,8 @@ namespace Percolator.Verify.AbstractInsPoolWitnesses
 open LeanSVM LeanSVM.Verify LeanSVM.ABI LeanSVM.Input LeanSVM.Verify.AgaveAuto Percolator Percolator.Core
 open Percolator.InsuranceModule AccountView TypedChainComposition TypedInsuranceSpecs TypedBufferNavAndBounty
 open TypedBufferExitLiveness TypedQueueNiMath TypedCoreLiveOpsDischarge TypedCorePoolNavComplete TypedInsQueueNiTrace
-open TypedCorePoolHistoryProjection TypedAgavePoolTrace TypedAuthenticCoreReplayPrims TypedAuthenticPoolWitnessSetup
-open TypedAuthenticPoolWitnessCore TypedAuthenticPoolWitnessMod TypedAuthenticPoolWitnessMarshal
+open TypedCorePoolHistoryProjection TypedAgavePoolTrace TypedAuthenticCoreReplayPrims AbstractAuthenticPoolSetup
+open AbstractAuthenticPoolInv AbstractAuthenticPoolRun AbstractAuthenticPoolDispatch AbstractLinkedCpiTx
 open TypedWithdrawQueueNiAgave AbstractInsNoDilutionSwap AbstractInsNoDilutionStep AbstractInsNoDilutionWitness
 open TypedWithdrawQueueNi (Matured)
 
@@ -132,16 +132,9 @@ private theorem nd_commit7_readU64 (post : SvmState) (j : Nat) (k : Pubkey) (len
     (hOff : off + 8 ≤ len := by decide) (hNW : (dataPtr (witA j)).toNat + off + 8 ≤ 2 ^ 64 := by decide)
     (hNd : (witSpecs[j]'(Nat.lt_of_lt_of_eq hj (by decide))).isDup = false := by decide) :
     ∃ acct, (commitTx ndChain6 witMetas [witUserKey] post).accts k = some acct ∧
-      byteArrayReadU64 acct.data off = val := by
-  have hSp := (txAccSpecs_eq_of_accts_eq ndChain6_accts_witMetas).trans witSpecs_eq
-  refine ⟨_, commitTx_writable_at_slot ndChain6 witMetas [witUserKey] post hw hj hkj (by
-    simp only [hSp]
-    exact hNd), ?_⟩
-  unfold readChainAcctFromSlot
-  simp only [hSp]
-  change byteArrayReadU64 (readByteArray post (dataPtr (witA j))
-    (post.readU64 (witA j + ABI.accDataLenOffset)).toNat) off = val
-  rw [hLen, hLenN, byteArrayReadU64_readByteArray post (dataPtr (witA j)) len off hOff hNW, hVal]
+      byteArrayReadU64 acct.data off = val :=
+  commit_readU64 ((txAccSpecs_eq_of_accts_eq ndChain6_accts_witMetas).trans witSpecs_eq) post j k len off val
+    hLen hVal hj hw hkj hLenN hOff hNW hNd
 
 /-- Closed compiled 7-step concrete non-vacuity witness on `concreteTypedWorld`:
     LP A holds `200` insurance shares and `200` buffer shares across LP B's compiled Op 4 `RequestWithdraw`,

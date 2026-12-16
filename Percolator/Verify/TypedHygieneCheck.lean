@@ -233,7 +233,10 @@ import LeanSVM.Verify.Hygiene
 import Percolator.Verify.AbstractLiqLiveSelected
 import Percolator.Verify.AbstractLiqLiveFixture
 import Percolator.Verify.AbstractLiqLiveWitness
-import Percolator.Verify.TypedAuthenticPoolWitness
+import Percolator.Verify.AbstractAuthenticPoolWitness
+import Percolator.Verify.AbstractExactCompanionSpecIns
+import Percolator.Verify.AbstractExactCompanionSpecGov
+import Percolator.Verify.AbstractExactCompanionSpecInc
 import Percolator.Verify.TypedCertifiedCore
 import Percolator.Verify.TypedCertifiedElfNonVacuity
 import Percolator.Verify.TypedCertifiedEvilMatcher

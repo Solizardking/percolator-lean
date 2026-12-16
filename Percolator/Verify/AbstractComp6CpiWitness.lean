@@ -3,14 +3,14 @@
   Non-vacuity of the compiled CPI-backed `InsuranceModule` step (Issue #176).
 
   `insCpi_deposit_inhabited` inhabits `CompiledInsCpiStep.deposit` on the funded fixture chain `witChain0`
-  of `TypedAuthenticPoolWitness`: a 100-unit insurance deposit through the compiled `handleDepositK` whose
+  of `AbstractAuthenticPoolWitness`: a 100-unit insurance deposit through the compiled `handleDepositK` whose
   linked Core Op 8 CPI runs the real `Core.dispatch` and SPL `TransferChecked`. Every premise of the
   constructor (program separation, the Core key at account 9, positive pool supply, the SPL DEX vault and
   the foreign-vault frame) is discharged on that chain, so the step relation and the Tier-A trace over it
   are not vacuous.
 -/
 import Percolator.Verify.AbstractComp6CpiTrace
-import Percolator.Verify.TypedAuthenticPoolWitness
+import Percolator.Verify.AbstractAuthenticPoolWitness
 import LeanSVM.Verify.Hygiene
 
 namespace Percolator.Verify.AbstractComp6CpiWitness
@@ -19,8 +19,9 @@ open LeanSVM LeanSVM.Verify LeanSVM.Input Percolator Percolator.InsuranceModule
 open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractWorld
 open Percolator.Verify.TypedAuthenticCoreReplayPrims Percolator.Verify.TypedShareLedgerTrace
 open Percolator.Verify.TypedCorePoolHistoryProjection Percolator.Verify.TypedAgavePoolTrace
-open Percolator.Verify.TypedAuthenticPoolWitnessSetup Percolator.Verify.TypedAuthenticPoolWitnessCore
-open Percolator.Verify.TypedAuthenticPoolWitness Percolator.Verify.AbstractAuthenticModuleSlotRead
+open Percolator.Verify.AbstractAuthenticPoolSetup Percolator.Verify.AbstractAuthenticPoolInv
+open Percolator.Verify.AbstractAuthenticPoolDispatch Percolator.Verify.AbstractAuthenticPoolWitness
+open Percolator.Verify.AbstractAuthenticModuleSlotRead
 open Percolator.Verify.AbstractAuthenticLinkedMetaPres Percolator.Verify.AbstractCoreHelpers
 open Percolator.Verify.AbstractCore21MultiDex Percolator.Verify.AbstractInsLinkedDeposit
 open Percolator.Verify.AbstractComp6CpiTrace

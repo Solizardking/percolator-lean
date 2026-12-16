@@ -1,25 +1,14 @@
-import Percolator.Verify.TypedAuthenticPoolWitnessMarshal
-import Percolator.Verify.TypedAuthenticInterleavedPoolHistory
+import Percolator.Verify.AbstractAuthenticPoolDispatch
+import Percolator.Verify.AbstractAuthenticPoolInv
+import LeanSVM.Verify.Hygiene
+/-! # Funded-Boundary Deposit Witness (`concrete_funded_deposit_witness`, Astra 6.3 P2, Issue #133)
 
-/-!
-Concrete non-vacuity witness closing Astra 6.3 P2 (Issue #133):
-1. Instantiates `ModuleEnv concreteTypedWorld witTracking` (`witEnv`) on `concreteTypedWorld`
-   with distinct off-curve PDAs (`witInsPool ≠ witBufPool ≠ concreteTypedWorld.vaultKey`).
-2. Starts at the exact funded boundary `dex.vaultBalance = 4000 = vault.splAmount` (`witChain0`,
-   `witChain0_inv`, `witSnap0`).
-3. Executes a genuine 100-unit insurance deposit through compiled `InsuranceModule.dispatch`
-   on `serializeLinkedCoreTx` under `AuthenticCpi` (invoking compiled `Core.dispatch` which in
-   turn executes an authentic SPL Token `transferChecked` CPI moving 100 tokens from `witUserTokKey`
-   to `concreteTypedWorld.vaultKey`).
-4. Lifts the committed transaction into a 1-step `Type`-valued `InterleavedPoolTrace` and applies
-   `interleaved_agave_module_pool_nav`, proving:
-   - `concreteTypedWorld.Inv witChain1` (genuine preservation at the funded boundary!),
-   - exact post-commit balances (`dex.vaultBalance = 4100`, `vault.splAmount = 4100`,
-     `userTok.splAmount = 900`, `mkt.insurance = 600`, `insPool.totalShares = 600`),
-   - exact step-for-step projected log (`log.length = 1`, `log.map ... = [(witChain0, witChain1)]`),
-     `InsPoolTrace`, `BufferTrace`, `sN.nav.Good`, and pre-resolution NAV monotonicity.
--/
-namespace Percolator.Verify.TypedAuthenticPoolWitness
+Non-vacuity of the interleaved pool history on `concreteTypedWorld`: `witEnv` instantiates `ModuleEnv` with
+distinct off-curve PDAs, `witChain0` sits at the exact funded boundary `dex.vaultBalance = 4000 =
+vault.splAmount`, and the compiled 100-unit `InsuranceModule.dispatch` deposit of `wit_dispatch_ok` (linked Core
+`DepositInsurance` with its nested SPL `TransferChecked`) is lifted into a 1-step `InterleavedPoolTrace` whose
+committed balances are read back with `AbstractLinkedCpiTx.commit_readU64`. -/
+namespace Percolator.Verify.AbstractAuthenticPoolWitness
 
 open LeanSVM LeanSVM.Verify LeanSVM.ABI LeanSVM.Input LeanSVM.Verify.AgaveAuto
 open Percolator Percolator.Core Percolator.InsuranceModule AccountView
@@ -28,34 +17,9 @@ open Percolator.Verify.TypedModuleMathAndIns Percolator.Verify.TypedBufferNavAnd
 open Percolator.Verify.TypedBufferExitLiveness Percolator.Verify.TypedCoreLiveOpsDischarge
 open Percolator.Verify.TypedCorePoolNavComplete Percolator.Verify.TypedCorePoolHistoryProjection
 open Percolator.Verify.TypedAgavePoolTrace Percolator.Verify.TypedAuthenticCoreReplayPrims
-open Percolator.Verify.TypedAuthenticInterleavedPoolHistory
-open Percolator.Verify.TypedAuthenticPoolWitnessSetup Percolator.Verify.TypedAuthenticPoolWitnessCore
-open Percolator.Verify.TypedAuthenticPoolWitnessMod Percolator.Verify.TypedAuthenticPoolWitnessMarshal
-
-private theorem wit_commit_readU64 (post : SvmState) (j : Nat) (k : Pubkey) (len off : Nat)
-    (val : UInt64) (hj : j < witMetas.length) (hw : metaIsWritable witMetas k = true)
-    (hkj : (witMetas[j]'hj).key = k)
-    (hNd : (witSpecs[j]'(by
-      simp only [witSpecs, witMetas, List.length_cons, List.length_nil] at hj ⊢
-      exact hj)).isDup = false)
-    (hLen : post.readU64 (witA j + ABI.accDataLenOffset) = UInt64.ofNat len)
-    (hLenN : (UInt64.ofNat len).toNat = len)
-    (hOff : off + 8 ≤ len) (hNW : (dataPtr (witA j)).toNat + off + 8 ≤ 2 ^ 64)
-    (hVal : post.readU64 (dataPtr (witA j) + UInt64.ofNat off) = val) :
-    ∃ acct, (commitTx witChain0 witMetas [witUserKey] post).accts k = some acct ∧
-      byteArrayReadU64 acct.data off = val := by
-  have hNd' : ((txAccSpecs witChain0 witMetas [witUserKey])[j]'(by
-      rw [txAccSpecs_length]
-      exact hj)).isDup = false := by
-    simp only [witSpecs_eq]
-    exact hNd
-  have hAt := commitTx_writable_at_slot witChain0 witMetas [witUserKey] post hw hj hkj hNd'
-  refine ⟨_, hAt, ?_⟩
-  unfold readChainAcctFromSlot
-  simp only [witSpecs_eq]
-  change byteArrayReadU64 (readByteArray post (dataPtr (witA j))
-    (post.readU64 (witA j + ABI.accDataLenOffset)).toNat) off = val
-  rw [hLen, hLenN, byteArrayReadU64_readByteArray post (dataPtr (witA j)) len off hOff hNW, hVal]
+open Percolator.Verify.TypedAuthenticInterleavedPoolHistory Percolator.Verify.AbstractLinkedCpiTx
+open Percolator.Verify.AbstractAuthenticPoolSetup Percolator.Verify.AbstractAuthenticPoolInv
+open Percolator.Verify.AbstractAuthenticPoolRun Percolator.Verify.AbstractAuthenticPoolDispatch
 
 /-- Concrete non-vacuity witness on `concreteTypedWorld`:
     instantiates `ModuleEnv`, starts at exact funded boundary `dex.vaultBalance = 4000 = vault.splAmount`,
@@ -119,19 +83,20 @@ theorem concrete_funded_deposit_witness :
   obtain ⟨log, sN, hChN, hInv1, hLogLen, hLogCh, hCont, hInsTr, hBufTr, hGoodN, -, -, -⟩ :=
     interleaved_agave_module_pool_nav tr witEnv witChain0_inv witSnap0 rfl hDex0 hZero0
       (by decide) (by decide)
-  have hB3 := wit_commit_readU64 post 3 concreteTypedWorld.dexKey 136 Dex.vaultBalanceOff.toNat 4100
-    (by decide) (by decide) rfl rfl hPL3 rfl (by decide) (by decide) hP3
-  have hB7 := wit_commit_readU64 post 7 concreteTypedWorld.vaultKey 165 64 4100
-    (by decide) (by decide) rfl rfl hPL7 rfl (by decide) (by decide) hP7
-  have hB5 := wit_commit_readU64 post 5 witUserTokKey 165 64 900
-    (by decide) (by decide) rfl rfl hPL5 rfl (by decide) (by decide) hP5
-  have hB4 := wit_commit_readU64 post 4 witMktKey 464 Market.insuranceOff.toNat 600
-    (by decide) (by decide) rfl rfl hPL4 rfl (by decide) (by decide) hP4
-  have hB0 := wit_commit_readU64 post 0 witInsPool 168 InsPoolOff.totalShares.toNat 600
-    (by decide) (by decide) rfl rfl hPL0 rfl (by decide) (by decide) hP0
+  have hB3 := commit_readU64 witSpecs_eq post 3 concreteTypedWorld.dexKey 136 Dex.vaultBalanceOff.toNat 4100
+    hPL3 hP3 (by decide) (by decide) rfl rfl (by decide) (by decide) rfl
+  have hB7 := commit_readU64 witSpecs_eq post 7 concreteTypedWorld.vaultKey 165 64 4100
+    hPL7 hP7 (by decide) (by decide) rfl rfl (by decide) (by decide) rfl
+  have hB5 := commit_readU64 witSpecs_eq post 5 witUserTokKey 165 64 900
+    hPL5 hP5 (by decide) (by decide) rfl rfl (by decide) (by decide) rfl
+  have hB4 := commit_readU64 witSpecs_eq post 4 witMktKey 464 Market.insuranceOff.toNat 600
+    hPL4 hP4 (by decide) (by decide) rfl rfl (by decide) (by decide) rfl
+  have hB0 := commit_readU64 witSpecs_eq post 0 witInsPool 168 InsPoolOff.totalShares.toNat 600
+    hPL0 hP0 (by decide) (by decide) rfl rfl (by decide) (by decide) rfl
   refine ⟨post, ⟨witEnv⟩, witChain0_inv, hDisp, hInv1, hB3, hB7, hB5, hB4, hB0,
     log, sN, hChN, hLogLen, hLogCh, hCont, hInsTr, hBufTr, hGoodN⟩
 
-#print axioms concrete_funded_deposit_witness
-end Percolator.Verify.TypedAuthenticPoolWitness
-#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedAuthenticPoolWitness."
+end Percolator.Verify.AbstractAuthenticPoolWitness
+open Lean Elab Command in
+#eval show CommandElabM Unit from liftTermElabM do
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractAuthenticPoolWitness."
