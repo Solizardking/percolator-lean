@@ -241,6 +241,35 @@ theorem compiled_6prog_rg_trace (coreProgId insProgId bufProgId vaultProgId adpP
   have hI : Inv6 dexKey qMint vPda xₙ := hInvₙ (0 : Fin 6)
   exact ⟨xₙ, hRₙ, hI.1, hI.2, fun k m hm hMD hRes => (hI.1.mktGlobal k m hm hMD).2.2.2.2.2 hRes⟩
 
+/-- **Assumption-free Core-only corollary** (the original M10 guarantee): arbitrary interleaved compiled
+    traces of the 6 programs preserve Core's `TierAInv`, with `resolvedNum ≤ resolvedDen` on every resolved
+    market of `dexKey`, from `AbsRel` and `TierAInv` alone (no `Deploy6`, no initial `ShareSafe`). -/
+theorem compiled_6prog_tierA_trace (coreProgId insProgId bufProgId vaultProgId adpProgId matcherProgId dexKey
+    qMint vPda : Pubkey) (hCpi : VerifyCpiHandler) {c₀ cₙ : AccountDb} {w₀ : AbstractWorld}
+    (hR₀ : AbsRel coreProgId c₀ w₀) (hI₀ : TierAInv dexKey qMint vPda w₀)
+    (hTr : AbstractRelyGuarantee.Star
+      (Compiled6ProgStep coreProgId insProgId bufProgId vaultProgId adpProgId matcherProgId dexKey hCpi) c₀ cₙ) :
+    ∃ wₙ, AbsRel coreProgId cₙ wₙ ∧ TierAInv dexKey qMint vPda wₙ ∧
+      (∀ k m, wₙ.markets k = some m → m.dex = dexKey → m.status = STATUS_RESOLVED →
+        m.resolvedNum.toNat ≤ m.resolvedDen.toNat) := by
+  obtain ⟨wₙ, hRₙ, hIₙ⟩ := sim_lifts_inv
+    (AStep := fun w w' => TierAInv dexKey qMint vPda w → TierAInv dexKey qMint vPda w') (by
+      rintro c c' w hR (hC | hIns | hBuf | hV | hO | hM)
+      · exact let ⟨w', hR', hA⟩ := compiled_core21_refines coreProgId dexKey hCpi c c' w hR hC
+              ⟨w', hR', fun hI => (abstractCore21Step_tierA dexKey qMint vPda w w' hI hA).1⟩
+      · exact let ⟨w', hR', hA⟩ := compiled_compLp_refines coreProgId insProgId hCpi c c' w hR hIns
+              ⟨w', hR', fun hI => abstractLpStep_core_eq hA ▸ hI⟩
+      · exact let ⟨w', hR', hA⟩ := compiled_compLp_refines coreProgId bufProgId hCpi c c' w hR hBuf
+              ⟨w', hR', fun hI => abstractLpStep_core_eq hA ▸ hI⟩
+      · exact let ⟨w', hR', hA⟩ := compiled_vault_refines coreProgId vaultProgId hCpi c c' w hR hV
+              ⟨w', hR', fun hI => abstractVaultStep_core_eq hA ▸ hI⟩
+      · exact let ⟨w', hR', hA⟩ := compiled_oracleAdapter_refines coreProgId adpProgId hCpi c c' w hR hO
+              ⟨w', hR', fun hI => abstractOracleAdapterStep_core_eq hA ▸ hI⟩
+      · exact let ⟨w', hR', hA⟩ := compiled_matcher_refines coreProgId matcherProgId hCpi c c' w hR hM
+              ⟨w', hR', fun hI => abstractMatcherStep_core_eq hA ▸ hI⟩)
+    (fun _ _ hI h => h hI) hR₀ hI₀ hTr
+  exact ⟨wₙ, hRₙ, hIₙ, fun k m hm hMD hRes => (hIₙ.mktGlobal k m hm hMD).2.2.2.2.2 hRes⟩
+
 /-- Concrete non-vacuity witness on `AbstractCoreWitness.witnessWorld` paired with the empty share map. -/
 theorem comp6_demo_witness_inv :
     Inv6 witnessDexKey (dexOf witnessDexAcct).quoteMint (dexOf witnessDexAcct).vaultPda

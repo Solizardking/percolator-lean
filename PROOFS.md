@@ -398,7 +398,7 @@ Freezing changes the vault's state from initialized to frozen and blocks SPL tra
   [`comp345_step_not_identity`](Percolator/Verify/AbstractComp6NonIdentity.lean#L50), compiled readback
   [`AbstractCompQueueShares.ins_request_pending_exact`](Percolator/Verify/AbstractCompQueueShares.lean#L75)), and
   `LpExitSafeInv` adds share safety (`pending ≤ shares` on every tracked receipt) to `TierAInv`
-  ([`AbstractCompLpDemo.lpExitSafe_strictly_stronger`](Percolator/Verify/AbstractCompLpDemo.lean#L52),
+  ([`AbstractCompLpDemo.lpExitSafe_strictly_stronger`](Percolator/Verify/AbstractCompLpDemo.lean#L51),
   [`AbstractComp6Demo.compiled_6prog_rg_trace`](Percolator/Verify/AbstractComp6Demo.lean#L224)). The exit floor
   [`AbstractComp6Shares.exit_floor`](Percolator/Verify/AbstractComp6Shares.lean#L96) is a Layer-2 bound on
   `min live ⌊burn·exitCap/pending⌋`, holds only while the live pro-rata payout is at least the cap, and is not
@@ -425,6 +425,10 @@ Freezing changes the vault's state from initialized to frozen and blocks SPL tra
   Its premises are static: Core and the two token programs are not tracked, and no tracked program succeeds as
   a matcher callee of Core (`MatcherPreservesModule`, a premise on the CPI handler). The 6-program trace takes
   them once, with the adapter and matcher program ids untracked, as `Deploy6`.
+  Callers that need only `TierAInv` use the assumption-free Core-only corollaries
+  [`AbstractComp6Demo.compiled_6prog_tierA_trace`](Percolator/Verify/AbstractComp6Demo.lean#L247) and
+  [`AbstractCompLpDemo.compiled_full_tierA_trace`](Percolator/Verify/AbstractCompLpDemo.lean#L272), which take
+  `AbsRel` and `TierAInv` alone (no `Deploy6`, no initial `ShareSafe`).
 - **`HandlerKRate` / `HandlerInsDeposit`** are never discharged (no theorem outside `TypedChainComposition` mentions them).
 - **Honest-keeper end-to-end** ("an honest keeper means zero bad debt and zero LP loss") is supported by the Tier-C pieces (§6.1 firewall, kernel specs) and by tests `boring_50`, `boring_51`, but there is no single chain theorem.
 - **Per-account idle-balance monotonicity** and the exact "six events without your signature" list are not whole-trace theorems; Tier A gives conservation and outflow authorization, Tier D gives per-handler signer checks.

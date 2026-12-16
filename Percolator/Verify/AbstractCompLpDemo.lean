@@ -19,7 +19,6 @@ import Percolator.Verify.AbstractCoreWitness
 import LeanSVM.Verify.Hygiene
 
 namespace Percolator.Verify.AbstractCompLpDemo
-
 open LeanSVM LeanSVM.Verify Percolator
 open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractWorld
 open Percolator.Verify.AbstractRelyGuarantee Percolator.Verify.AbstractCore21CapHelpers
@@ -268,6 +267,22 @@ theorem compiled_full_rg_trace (coreProgId compProgId dexKey qMint vPda : Pubkey
     (fullModules_compat dexKey qMint vPda) hR₀
     (fun i => (fullModules_inv_eq dexKey qMint vPda i).symm ▸ hInv₀) hTr
   exact ⟨xₙ, hRₙ, hInvₙ (1 : Fin 3)⟩
+
+/-- **Assumption-free Core-only corollary**: `TierAInv` alone, no deployment premise or `ShareSafe`. -/
+theorem compiled_full_tierA_trace (coreProgId compProgId dexKey qMint vPda : Pubkey)
+    (hCpi : VerifyCpiHandler) {c₀ cₙ : AccountDb} {w₀ : AbstractWorld} (hR₀ : AbsRel coreProgId c₀ w₀)
+    (hI₀ : TierAInv dexKey qMint vPda w₀)
+    (hTr : AbstractRelyGuarantee.Star (CompiledFullStep coreProgId compProgId dexKey hCpi) c₀ cₙ) :
+    ∃ wₙ, AbsRel coreProgId cₙ wₙ ∧ TierAInv dexKey qMint vPda wₙ :=
+  sim_lifts_inv (AStep := fun w w' => TierAInv dexKey qMint vPda w → TierAInv dexKey qMint vPda w') (by
+    rintro c c' w hR (hC | hLp | ⟨s', hLe⟩)
+    · exact let ⟨w', hR', hA⟩ := compiled_core21_refines coreProgId dexKey hCpi c c' w hR hC
+            ⟨w', hR', fun hI => (abstractCore21Step_tierA dexKey qMint vPda w w' hI hA).1⟩
+    · exact let ⟨w', hR', hA⟩ := compiled_compLp_refines coreProgId compProgId hCpi c c' w hR hLp
+            ⟨w', hR', fun hI => abstractLpStep_core_eq hA ▸ hI⟩
+    · exact ⟨{ w with slot := s'.toNat }, ⟨rfl, hR.dexRel, hR.mktRel, hR.pflRel, hR.splRel⟩, fun hI =>
+        tierAInv_of_noCoreMut hI (externalStep_noCoreMut (.slotAdvance s'.toNat (hR.slotEq ▸ hLe)))⟩)
+    (fun _ _ hI h => h hI) hR₀ hI₀ hTr
 
 /-- Concrete non-vacuity witness on `AbstractCoreWitness.witnessWorld` paired with the empty share map. -/
 theorem compLp_demo_witness_inv :
