@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractAuthenticLinkedMemEq
-import Percolator.Verify.TypedCoreCpiDischarge
+import Percolator.Verify.AbstractCoreCpiResolve
 
 /-!
 Privilege-check (`cpiMetaAllowsWrite` / `cpiMetaAllowsSign`) and per-slot `cpiCalleeAccSpec`
@@ -11,7 +11,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.MathSpec
 open Percolator Percolator.Core Percolator.Core.VaultOps
 open Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.TypedAuthenticCorePoolHelpers
 open Percolator.Verify.TypedAuthenticCoreReplayPrims Percolator.Verify.AbstractAuthenticLinkedMarshal
-open Percolator.Verify.AbstractAuthenticLinkedMemEq Percolator.Verify.TypedCoreCpiDischarge
+open Percolator.Verify.AbstractAuthenticLinkedMemEq Percolator.Verify.AbstractCoreCpiDischarge
 
 theorem cpi7_slot_allows_sign2 {s u : SvmState} {call : CpiCallArgs} {program : AccountView}
     {ix : LeanSVM.ByteSlice} {a0 a1 a2 a3 a4 a5 a6 : AccountView}

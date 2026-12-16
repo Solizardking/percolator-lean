@@ -1,5 +1,6 @@
 import Percolator.Verify.AbstractVaultQueueLiveWdPremises
 import LeanSVM.Verify.Hygiene
+import Percolator.Verify.AbstractVaultCpiEndToEnd
 
 /-!
 # Core-Side CPI Premises for the Positive-Payout Withdrawal Witness (`wWdS0Flat`)
@@ -14,7 +15,7 @@ open Percolator Percolator.Core Percolator.PercolatorVault
 open AbstractVaultQueueNiFixture AbstractVaultQueueLiveCfg
 open AbstractVaultQueueLiveFixture AbstractVaultQueueLiveWdPremises
 open AbstractVaultWithdrawExists AbstractVaultWithdrawCpi AbstractVaultWithdrawFinal AbstractVaultWithdrawFull
-open TypedVaultCpiDischarge
+open AbstractVaultCpiDischarge
 
 private instance (p : Ptr) (n : Nat) : Decidable (inAccMem p n) :=
   inferInstanceAs (Decidable (_ ∧ _))

@@ -7,7 +7,7 @@ namespace Percolator.Verify.AbstractVaultQueueNiDepCoreInputs
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.WireAuto.CpiBufAuto
 open LeanSVM.Verify.ConstructiveAuto LeanSVM.Verify.TxForward
-open Percolator PercolatorVault Percolator.Verify.TypedCoreCpiDischarge
+open Percolator PercolatorVault Percolator.Verify.AbstractCoreCpiDischarge
 open Percolator.Verify.AbstractVaultDeposit
 open Percolator.Verify.AbstractVaultQueueNiFixture Percolator.Verify.AbstractVaultQueueNiDepPre
 open Percolator.Verify.AbstractVaultQueueNiDepApply Percolator.Verify.AbstractVaultQueueNiDepCore

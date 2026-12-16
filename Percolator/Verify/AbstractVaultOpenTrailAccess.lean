@@ -5,7 +5,7 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractVaultOpenTrailAccess
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.WireAuto LeanSVM.Verify.WireAuto.CpiBufAuto LeanSVM.Verify.DoStep
 open LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.ConstructiveAuto LeanSVM.Verify.MathSpecs
-open Percolator Percolator.TypedAccounts Percolator.Verify.TypedCoreCpiDischarge
+open Percolator Percolator.TypedAccounts Percolator.Verify.AbstractCoreCpiDischarge
 open Percolator.Verify.AbstractVaultWithdrawExists Percolator.Verify.AbstractVaultWithdrawCpi
 open Percolator.Verify.AbstractVaultWithdrawFinal Percolator.Verify.AbstractVaultWithdrawFull
 open Percolator.Verify.AbstractVaultOpenFresh Percolator.Verify.AbstractVaultOpenTrailBase

@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedCoreCpiDischarge
+import Percolator.Verify.AbstractCoreCpiEndToEnd
 import LeanSVM.Verify.Hygiene
 namespace Percolator.Verify.AbstractInsWithdrawMinPayout
 open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritable requireKeyEq requireKeyNe getClockSlot
@@ -7,7 +7,7 @@ open LeanSVM.Verify.DoStep
 open LeanSVM.Verify.WireAuto.CpiBufAuto (inAccMem)
 open Percolator Percolator.InsuranceModule Percolator.Verify.TypedInsCpiForward
 open Percolator.Verify.TypedInsWithdrawExists Percolator.Verify.TypedInsWithdrawPayment
-open Percolator.Verify.TypedCoreCpiDischarge
+open Percolator.Verify.AbstractCoreCpiDischarge
 theorem optional_tail {α : Type} {c : Prop} [Decidable c] {before : SolanaM Unit} {tail : SolanaM α}
     {s t : SvmState} {value : α} (run : (if c then before >>= fun _ => tail else tail) s = .ok value t) :
     ∃ u, tail u = .ok value t := by

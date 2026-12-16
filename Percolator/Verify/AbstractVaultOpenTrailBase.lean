@@ -1,5 +1,7 @@
 import Percolator.Verify.AbstractVaultOpenCore
 import LeanSVM.Verify.Hygiene
+import Percolator.Verify.AbstractCoreCpiCommit
+import Percolator.Verify.AbstractCoreCpiCollateralCtx
 /-! # Open-Portfolio Trail CPI Transport & Callee Structure (Issues #114, #115, #171) -/
 set_option autoImplicit false
 namespace Percolator.Verify.AbstractVaultOpenTrailBase
@@ -10,7 +12,7 @@ open LeanSVM.Verify.DoStep LeanSVM.Verify.MathSpecs LeanSVM.Verify.SplTokenSpecs
 open LeanSVM.Input Percolator.Verify.AbstractWindDownAndLiveness Percolator.Verify.AbstractWindDownTrace
 open Percolator.Verify.TypedOutageExit Percolator.TypedAccounts Percolator.Core.Kernels.Specs
 open LeanSVM.Verify.DispatchFrameTactic Percolator.Verify.TypedWithdrawOpenMultiLeg
-open Percolator.Verify.TypedCoreCpiDischarge Percolator.Verify.AbstractVaultWithdrawFull Percolator
+open Percolator.Verify.AbstractCoreCpiDischarge Percolator.Verify.AbstractVaultWithdrawFull Percolator
 open LeanSVM.Verify.WireAuto.CpiBufAuto LeanSVM.Verify.ConstructiveAuto
 open LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.CpiCommitted LeanSVM.Verify.SplTransport
 open Percolator.Verify.AbstractVaultWithdrawExists Percolator.Verify.AbstractVaultWithdrawCpi
@@ -19,17 +21,8 @@ open Percolator.Verify.AbstractVaultOpenFresh Percolator.Verify.AbstractVaultOpe
 /-- Extract byte `m < n ≤ 32` from equality of two `memReadBytes` slices. -/
 theorem trail_byte_at : ∀ (n : Nat) (_hn : n ≤ 32) {m : Nat} {m1 m2 : UInt64 → UInt8} {p1 p2 : UInt64},
     m < n → memReadBytes m1 p1 n = memReadBytes m2 p2 n →
-    m1 (p1 + UInt64.ofNat m) = m2 (p2 + UInt64.ofNat m)
-  | 0, _, _, _, _, _, _, hm, _ => absurd hm (Nat.not_lt_zero _)
-  | n + 1, hn, 0, _, _, _, _, _, hEq => by
-    simp only [memReadBytes, List.cons.injEq] at hEq
-    simpa only [show UInt64.ofNat 0 = 0 from rfl, UInt64.add_zero] using hEq.1
-  | n + 1, hn, m + 1, m1, m2, p1, p2, hm, hEq => by
-    simp only [memReadBytes, List.cons.injEq] at hEq
-    have ih := trail_byte_at n (by omega) (m := m) (p1 := p1 + 1) (p2 := p2 + 1) (by omega) hEq.2
-    have step (p : UInt64) : p + 1 + UInt64.ofNat m = p + UInt64.ofNat (m + 1) := by
-      rw [UInt64.add_assoc, show (1 : UInt64) = UInt64.ofNat 1 from rfl, ← UInt64.ofNat_add, Nat.add_comm 1 m]
-    rwa [step p1, step p2] at ih
+    m1 (p1 + UInt64.ofNat m) = m2 (p2 + UInt64.ofNat m) :=
+  cpi7_byte_at
 
 /-- Extract byte-level equality from equality of two `memReadPubkey` reads. -/
 theorem readPubkey_byte_eq {m1 m2 : UInt64 → UInt8} {p1 p2 : Ptr}
@@ -130,26 +123,6 @@ theorem TrailCpiTransport.initial_word {u cs : SvmState} {inv : CpiInvocation}
   simpa only [UInt64.ofNat_toNat, sh.dataEq] using
     marshalCpiCalleeState_data_u64 marshal h.resolve hi (h.nondup ⟨i, hi⟩) fit nw
 
-private theorem trail_totalAccsBytes_map_le {mem : UInt64 → UInt8} {inv : CpiInvocation}
-    (infos : List CpiAccountInfo)
-    (hLenMax : ∀ info ∈ infos, info.dataLen ≤ MAX_ACCOUNT_DATA_LEN) :
-    totalAccsBytes (infos.map (cpiCalleeAccSpec mem inv)) ≤ infos.length * 10_496_104 ∧
-    ∀ info ∈ infos, info.dataLen.toNat + ABI.accStrideRoundAdd.toNat < 2 ^ 64 := by
-  induction infos with
-  | nil => exact ⟨Nat.le_refl _, fun _ h => by cases h⟩
-  | cons a rest ih =>
-    have ha := UInt64.le_iff_toNat_le.mp (hLenMax a List.mem_cons_self)
-    have : MAX_ACCOUNT_DATA_LEN.toNat = 10_485_760 := rfl
-    have : ABI.accStrideRoundAdd.toNat = 10343 := by decide
-    have hDsz : a.dataLen.toNat + ABI.accStrideRoundAdd.toNat < 2 ^ 64 := by omega
-    have hStr := accStride_bounds a.dataLen hDsz
-    have hRec := ih fun x hx => hLenMax x (List.mem_cons_of_mem a hx)
-    refine ⟨?_, fun x hx => (List.mem_cons.mp hx).elim (fun e => e ▸ hDsz) (hRec.2 x)⟩
-    simp only [List.map_cons, List.length_cons, Nat.succ_mul]
-    change (cpiCalleeAccSpec mem inv a).stride.toNat + totalAccsBytes (rest.map (cpiCalleeAccSpec mem inv)) ≤ _
-    change (a.dataLen + ABI.accStrideRoundAdd &&& ABI.align8Mask).toNat + _ ≤ _
-    omega
-
 /-- Marshaling existence for every resolved `7 + k` account invocation with `k ≤ 8`. -/
 theorem TrailCpiTransport.marshal_exists {u : SvmState} {inv : CpiInvocation}
     {views : List AccountView} {program : Pubkey} (h : TrailCpiTransport u inv views program) :
@@ -157,7 +130,7 @@ theorem TrailCpiTransport.marshal_exists {u : SvmState} {inv : CpiInvocation}
   have maxLen : ∀ info ∈ inv.infos, info.dataLen ≤ MAX_ACCOUNT_DATA_LEN := fun info hmem =>
     let ⟨i, hlt, e⟩ := List.mem_iff_getElem.mp hmem
     e ▸ (h.originalLength i hlt).2
-  obtain ⟨total, small⟩ := trail_totalAccsBytes_map_le (mem := u.mem) (inv := inv) inv.infos maxLen
+  obtain ⟨total, small⟩ := totalAccsBytes_map_le (mem := u.mem) (inv := inv) inv.infos maxLen
   have bounds : CpiCalleeMarshalBounds u.mem inv := by
     unfold CpiCalleeMarshalBounds
     rw [h.resolve, h.specs, h.ixLen]

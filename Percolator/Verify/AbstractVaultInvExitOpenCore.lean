@@ -19,7 +19,7 @@ namespace Percolator.Verify.AbstractVaultInvExitOpenCore
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.WireAuto LeanSVM.Verify.WireAuto.CpiBufAuto
 open LeanSVM.Verify.MathSpecs LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.DoStep
-open Percolator Percolator.TypedAccounts Percolator.PercolatorVault Percolator.Verify.TypedCoreCpiDischarge
+open Percolator Percolator.TypedAccounts Percolator.PercolatorVault Percolator.Verify.AbstractCoreCpiDischarge
 open Percolator.Verify.AbstractVaultWithdrawExists Percolator.Verify.AbstractVaultWithdrawCpi AbstractVaultWithdrawFinal
 open Percolator.Verify.AbstractVaultWithdrawFull Percolator.Verify.TypedChainComposition
 open Percolator.Verify.TypedCoreOwnerScopedNi Percolator.Verify.AbstractOpenOwnerBase

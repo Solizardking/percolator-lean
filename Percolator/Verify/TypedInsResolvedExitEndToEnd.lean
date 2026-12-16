@@ -22,7 +22,7 @@ open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedInsuranceSpe
 open Percolator.Verify.AbstractCorePoolNav Percolator.Verify.AbstractCorePoolHistory
 open Percolator.Verify.TypedWithdrawQueueNiAgave Percolator.Verify.TypedQueueNiMath
 open Percolator.Verify.AbstractInsQueueNiTrace Percolator.Verify.TypedInsRequestCloseExists
-open Percolator.Verify.TypedInsWithdrawExists Percolator.Verify.TypedCoreCpiDischarge
+open Percolator.Verify.TypedInsWithdrawExists Percolator.Verify.AbstractCoreCpiDischarge
 open Percolator.Verify.TypedGenesisReachable
 open Percolator.Verify.AbstractResolveDebtBase Percolator.Verify.AbstractResolveDebtSteps
 open Percolator.Verify.AbstractInsDelayedMath Percolator.Verify.AbstractInsDelayedBridge

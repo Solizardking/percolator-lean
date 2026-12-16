@@ -6,7 +6,7 @@ import LeanSVM.Verify.Hygiene
 namespace Percolator.Verify.AbstractVaultQueueNiDepLink
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.WireAuto.CpiBufAuto
-open Percolator PercolatorVault Percolator.Verify.TypedCoreCpiDischarge
+open Percolator PercolatorVault Percolator.Verify.AbstractCoreCpiDischarge
 open Percolator.Verify.AbstractVaultDeposit
 open Percolator.Verify.AbstractVaultQueueNiDepCommitGeom Percolator.Verify.AbstractVaultQueueNiDepHdrGeom
 open Percolator.Verify.AbstractVaultQueueNiDepCore

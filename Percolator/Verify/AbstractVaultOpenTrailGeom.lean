@@ -3,12 +3,13 @@ import LeanSVM.Verify.CpiCommitAuto
 import LeanSVM.Verify.DispatchFrameTactic
 import LeanSVM.Verify.StructFrameAuto
 import LeanSVM.Verify.Hygiene
+import Percolator.Verify.AbstractCoreCpiCommit
 /-! # General Trailing-Account Serialization & Clock Refinement (Issues #114, #115, #120, #171) -/
 set_option autoImplicit false
 namespace Percolator.Verify.AbstractVaultOpenTrailGeom
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.WireAuto LeanSVM.Verify.WireAuto.CpiBufAuto LeanSVM.Verify.DoStep
 open LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.ConstructiveAuto LeanSVM.Verify.DispatchFrameTactic
-open LeanSVM.Verify.StructFrameAuto Percolator Percolator.TypedAccounts Percolator.Verify.TypedCoreCpiDischarge
+open LeanSVM.Verify.StructFrameAuto Percolator Percolator.TypedAccounts Percolator.Verify.AbstractCoreCpiDischarge
 open Percolator.Verify.AbstractVaultWithdrawExists Percolator.Verify.AbstractVaultWithdrawCpi
 open Percolator.Verify.AbstractVaultWithdrawFinal Percolator.Verify.AbstractVaultWithdrawFull
 open Percolator.Verify.AbstractVaultOpenFresh Percolator.Verify.AbstractVaultOpenCore

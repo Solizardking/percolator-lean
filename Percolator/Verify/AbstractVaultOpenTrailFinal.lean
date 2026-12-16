@@ -7,7 +7,7 @@ namespace Percolator.Verify.AbstractVaultOpenTrailFinal
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.WireAuto LeanSVM.Verify.WireAuto.CpiBufAuto LeanSVM.Verify.DoStep
 open LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.ConstructiveAuto LeanSVM.Verify.MathSpecs
 open LeanSVM.Verify.StructFrameAuto Percolator Percolator.TypedAccounts Percolator.PercolatorVault
-open Percolator.Verify.TypedCoreCpiDischarge Percolator.Verify.AbstractVaultWithdrawExists
+open Percolator.Verify.AbstractCoreCpiDischarge Percolator.Verify.AbstractVaultWithdrawExists
 open Percolator.Verify.AbstractVaultWithdrawCpi Percolator.Verify.AbstractVaultWithdrawFinal
 open Percolator.Verify.AbstractVaultWithdrawFull Percolator.Verify.AbstractVaultOpenCore
 open Percolator.Verify.AbstractVaultOpenTrailBase Percolator.Verify.AbstractVaultOpenCpi

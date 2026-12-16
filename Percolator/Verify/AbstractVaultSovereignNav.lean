@@ -17,7 +17,7 @@ open LeanSVM.Verify.WireAuto LeanSVM.Verify.WireAuto.CpiBufAuto LeanSVM.Verify.C
 open Percolator Percolator.Core Percolator.PercolatorVault
 open Percolator.Verify.AbstractVaultWithdrawExists Percolator.Verify.AbstractVaultWithdrawCpi
 open Percolator.Verify.AbstractVaultWithdrawFinal Percolator.Verify.AbstractVaultWithdrawFull
-open Percolator.Verify.TypedVaultCpiDischarge Percolator.Verify.AbstractInsAndVaultDelayedExit
+open Percolator.Verify.AbstractVaultCpiDischarge Percolator.Verify.AbstractInsAndVaultDelayedExit
 open Percolator.Verify.AbstractShareLedgerVaultOps
 open Percolator.Verify.AbstractVaultQueueCpiBind Percolator.Verify.AbstractVaultQueueCpiTransfer
 

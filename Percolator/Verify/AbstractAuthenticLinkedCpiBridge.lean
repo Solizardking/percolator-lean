@@ -1,4 +1,5 @@
 import Percolator.Verify.AbstractAuthenticLinkedCpiSpecs
+import Percolator.Verify.AbstractCoreCpiData
 
 /-!
 7-account Core CPI `cpiCalleeAccSpecs` and `cpiMetaAllowsWrite` bridge against
@@ -11,7 +12,7 @@ open Percolator Percolator.Core Percolator.Core.VaultOps
 open Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.TypedAuthenticCorePoolHelpers
 open Percolator.Verify.TypedAuthenticCoreReplayPrims Percolator.Verify.AbstractAuthenticLinkedMarshal
 open Percolator.Verify.AbstractAuthenticLinkedMemEq Percolator.Verify.AbstractAuthenticLinkedCpiSpecs
-open Percolator.Verify.TypedCoreCpiDischarge
+open Percolator.Verify.AbstractCoreCpiDischarge
 
 theorem cpi7_specs_bridge {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey}
     {ix : ByteArray} {modId coreId : Pubkey} {hCpi : VerifyCpiHandler}

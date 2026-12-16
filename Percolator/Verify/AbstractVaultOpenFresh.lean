@@ -10,7 +10,7 @@ open LeanSVM.Verify.DoStep LeanSVM.Verify.MathSpecs LeanSVM.Verify.SplTokenSpecs
 open LeanSVM.Input Percolator.Verify.AbstractWindDownAndLiveness Percolator.Verify.AbstractWindDownTrace
 open Percolator.Verify.TypedOutageExit Percolator.TypedAccounts Percolator.Core.Kernels.Specs
 open LeanSVM.Verify.DispatchFrameTactic Percolator.Verify.TypedWithdrawOpenMultiLeg
-open Percolator.Verify.TypedCoreCpiDischarge Percolator.Verify.AbstractVaultWithdrawFull Percolator
+open Percolator.Verify.AbstractCoreCpiDischarge Percolator.Verify.AbstractVaultWithdrawFull Percolator
 open LeanSVM.Verify.WireAuto.CpiBufAuto LeanSVM.Verify.ConstructiveAuto Percolator.Verify.AbstractVaultOpenMargin
 
 /-- Per-leg trailing freshness facts required by `checkAllLegsFreshLoop`. -/

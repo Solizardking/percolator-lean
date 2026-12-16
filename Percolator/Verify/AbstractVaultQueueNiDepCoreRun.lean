@@ -8,23 +8,12 @@ namespace Percolator.Verify.AbstractVaultQueueNiDepCoreRun
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.WireAuto.CpiBufAuto
 open LeanSVM.Verify.ConstructiveAuto LeanSVM.Verify.TxForward LeanSVM.Verify.SymExec
-open Percolator PercolatorVault Percolator.Verify.TypedCoreCpiDischarge
+open Percolator PercolatorVault Percolator.Verify.AbstractCoreCpiDischarge
 open Percolator.Verify.AbstractVaultDeposit
 
 private theorem bind_at {α β : Type} {m : SolanaM α} {f : α → SolanaM β}
     {s t : SvmState} {a : α} (run : m s = .ok a t) : (m >>= f) s = f a t := by
   simp only [Bind.bind, SolanaM.bind, run]
-
-private theorem invoke_baseline {s t : SvmState} {ix infos n seeds ns rc : UInt64}
-    (run : sysInvokeSignedC ix infos n seeds ns s = .ok rc t) :
-    t.cpiBaselineMem = (if s.cpiBaselineMem.isSome then some t.mem else s.cpiBaselineMem) := by
-  unfold sysInvokeSignedC at run
-  dsimp only at run
-  repeat first
-    | split at run
-    | contradiction
-  all_goals cases run
-  all_goals simp_all
 
 theorem transfer_baseline {tok src mint dst auth : AccountView} {amt : UInt64} {dec : UInt8}
     {s t : SvmState} (hRoom : 376 ≤ s.stackSp.toNat) (hSome : s.cpiBaselineMem.isSome = true)
@@ -41,7 +30,7 @@ theorem transfer_baseline {tok src mint dst auth : AccountView} {amt : UInt64} {
   rw [hDef] at run
   unfold SplTokenSpecs.mirrorExecTransferChecked at run
   svm_symexec +split run
-  have hB := invoke_baseline hcpi
+  have hB := (AbstractCpiWitnessKit.invoke_baseline hcpi).1
   have mf {p a : Ptr} {w sg : UInt8} {x y : SvmState} (h : CPI.writeMeta p a w sg x = .ok () y) :
       y.cpiBaselineMem = x.cpiBaselineMem := by
     cases h

@@ -18,7 +18,7 @@ open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedInsuranceSpe
 open Percolator.Verify.AbstractCorePoolNav Percolator.Verify.AbstractCorePoolHistory
 open Percolator.Verify.TypedWithdrawQueueNiAgave Percolator.Verify.TypedQueueNiMath
 open Percolator.Verify.AbstractInsQueueNiTrace Percolator.Verify.TypedInsRequestCloseExists
-open Percolator.Verify.TypedInsWithdrawExists Percolator.Verify.TypedCoreCpiDischarge
+open Percolator.Verify.TypedInsWithdrawExists Percolator.Verify.AbstractCoreCpiDischarge
 open Percolator.Verify.AbstractInsDelayedMath Percolator.Verify.AbstractInsDelayedBridge
 /-- Helper: connect pre-request pool shares and live market NAV to post-request `Snapshot`. -/
 theorem preReq_pool_mkt_reads {w : TypedWorld} {t : Tracking w} {cPre : Chain} {metasR : List TxAccMeta}

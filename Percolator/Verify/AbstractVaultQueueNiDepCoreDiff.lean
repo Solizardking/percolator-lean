@@ -7,7 +7,7 @@ namespace Percolator.Verify.AbstractVaultQueueNiDepCoreDiff
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.WireAuto.CpiBufAuto
 open LeanSVM.Verify.ConstructiveAuto LeanSVM.Verify.TxForward
-open Percolator PercolatorVault Percolator.Verify.TypedCoreCpiDischarge
+open Percolator PercolatorVault Percolator.Verify.AbstractCoreCpiDischarge
 open Percolator.Verify.AbstractVaultDeposit Percolator.Verify.AbstractVaultQueueNiDepCoreRun
 
 theorem core_deposit_diff_and_hdr {s u cs tMid ct : SvmState} {call : CpiCallArgs} {ix : LeanSVM.ByteSlice}

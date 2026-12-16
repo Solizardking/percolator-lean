@@ -12,7 +12,7 @@ open LeanSVM LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.WireAuto.CpiBufAuto Perco
 open Percolator.Core.VaultOps TypedChainComposition TypedCoreOwnerScopedNi AbstractOpenOwnerBase
 open AbstractShareLedgerTrace AbstractVaultLpNavMath AbstractVaultLpReceiptNi AbstractVaultLpDelta AbstractVaultLpStep
 open AbstractVaultLpWithdrawPre AbstractVaultLpWitnessFixture AbstractVaultWithdrawExists AbstractVaultWithdrawCpi
-open AbstractVaultWithdrawFinal TypedVaultCpiDischarge AbstractVaultLpFlatWdBridge AbstractVaultPackCompiled
+open AbstractVaultWithdrawFinal AbstractVaultCpiDischarge AbstractVaultLpFlatWdBridge AbstractVaultPackCompiled
 
 def wdrPvMetas : List TxAccMeta :=
   [⟨sampleVaultKey, true⟩, ⟨sampleUser2RecKey, true⟩, ⟨sampleUser2Key, true⟩, ⟨sampleUser2TokKey, true⟩,

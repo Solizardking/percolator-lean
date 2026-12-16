@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedCoreCpiDischarge
+import Percolator.Verify.AbstractCoreCpiGeom
 import Percolator.Verify.AbstractVaultDepositNavPost
 import LeanSVM.Verify.Hygiene
 
@@ -7,7 +7,7 @@ import LeanSVM.Verify.Hygiene
 namespace Percolator.Verify.AbstractVaultQueueNiDepCommitGeom
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.WireAuto.CpiBufAuto
-open Percolator PercolatorVault Percolator.Verify.TypedCoreCpiDischarge
+open Percolator PercolatorVault Percolator.Verify.AbstractCoreCpiDischarge
 open Percolator.Verify.AbstractVaultDeposit
 
 theorem get_memReadBytes (m : Ptr → UInt8) (p : Ptr) (n k : Nat) (hk : k < n) :

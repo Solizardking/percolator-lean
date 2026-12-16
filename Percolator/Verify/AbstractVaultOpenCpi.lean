@@ -1,5 +1,6 @@
 import Percolator.Verify.AbstractVaultOpenTrailBase
 import LeanSVM.Verify.Hygiene
+import Percolator.Verify.AbstractCoreCpiCommit
 /-! # Linked Core Op 7 Trail CPI Execution & Slot Readback (Issues #114, #115, #171) -/
 set_option autoImplicit false
 namespace Percolator.Verify.AbstractVaultOpenCpi
@@ -10,7 +11,7 @@ open LeanSVM.Verify.DoStep LeanSVM.Verify.MathSpecs LeanSVM.Verify.SplTokenSpecs
 open LeanSVM.Input Percolator.Verify.AbstractWindDownAndLiveness Percolator.Verify.AbstractWindDownTrace
 open Percolator.Verify.TypedOutageExit Percolator.TypedAccounts Percolator.Core.Kernels.Specs
 open LeanSVM.Verify.DispatchFrameTactic Percolator.Verify.TypedWithdrawOpenMultiLeg
-open Percolator.Verify.TypedCoreCpiDischarge Percolator.Verify.AbstractVaultWithdrawFull Percolator
+open Percolator.Verify.AbstractCoreCpiDischarge Percolator.Verify.AbstractVaultWithdrawFull Percolator
 open LeanSVM.Verify.WireAuto.CpiBufAuto LeanSVM.Verify.ConstructiveAuto
 open LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.CpiCommitted LeanSVM.Verify.SplTransport
 open Percolator.Verify.AbstractVaultWithdrawExists Percolator.Verify.AbstractVaultWithdrawCpi

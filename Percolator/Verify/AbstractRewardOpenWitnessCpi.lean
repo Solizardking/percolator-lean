@@ -1,3 +1,4 @@
+import Percolator.Verify.AbstractCoreCpiGeom
 import Percolator.Verify.AbstractRewardOpenDefs
 import Percolator.Verify.AbstractRewardOpenWitnessCpiGeom
 import Percolator.Verify.AbstractRewardOpenWitnessCpiStage
@@ -14,7 +15,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.WireAuto LeanSVM.Verify.WireAuto.CpiB
 open LeanSVM.Verify.MathSpecs LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.ConstructiveCpiFwd
 open LeanSVM.Verify.ConstructiveAuto
 open Percolator Percolator.Core Percolator.RewardModule
-open Percolator.Verify.TypedCoreCpiDischarge
+open Percolator.Verify.AbstractCoreCpiDischarge
 open Percolator.Verify.AbstractRewardFullTrace
 open Percolator.Verify.AbstractRewardOpenDefs
 open Percolator.Verify.AbstractRewardOpenWitnessCoreSpl

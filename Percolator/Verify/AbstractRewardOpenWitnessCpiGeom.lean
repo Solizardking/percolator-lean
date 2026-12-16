@@ -9,7 +9,7 @@ namespace Percolator.Verify.AbstractRewardOpenWitnessCpiGeom
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.WireAuto LeanSVM.Verify.WireAuto.CpiBufAuto
 open LeanSVM.Verify.MathSpecs LeanSVM.Verify.CpiInvokeAuto
 open Percolator Percolator.Core Percolator.RewardModule
-open Percolator.Verify.TypedCoreCpiDischarge
+open Percolator.Verify.AbstractCoreCpiDischarge
 open Percolator.Verify.AbstractRewardFullTrace
 open Percolator.Verify.AbstractRewardOpenWitnessCpiMarshal
 

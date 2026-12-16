@@ -9,7 +9,7 @@ namespace Percolator.Verify.AbstractRewardOpenWitnessCore
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.WireAuto LeanSVM.Verify.WireAuto.CpiBufAuto
 open LeanSVM.Verify.ConstructiveAuto LeanSVM.Verify.MathSpecs LeanSVM.Verify.TxForward
-open Percolator Percolator.Core Percolator.Verify.TypedCoreCpiDischarge
+open Percolator Percolator.Core Percolator.Verify.AbstractCoreCpiDischarge
 open Percolator.Verify.AbstractRewardOpenWitnessCoreSpl
 
 structure CoreClaimRewardHyps (s : SvmState) (input : Ptr)

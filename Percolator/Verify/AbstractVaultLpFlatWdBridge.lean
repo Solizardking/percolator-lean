@@ -1,9 +1,9 @@
-import Percolator.Verify.TypedVaultCpiDischarge
+import Percolator.Verify.AbstractVaultCpiEndToEnd
 import Percolator.Verify.AbstractVaultLpWithdrawPre
 import Percolator.Verify.AbstractVaultLpDelta
 import LeanSVM.Verify.Hygiene
 /-!
-Symbolic zero-closure bridge from `TypedVaultCpiDischarge.handleWithdrawVault_end_to_end`
+Symbolic zero-closure bridge from `AbstractVaultCpiDischarge.handleWithdrawVault_end_to_end`
 to `(pvWithdrawPreCpi, hwCpi)` under `AbstractVaultLpDelta.vaultLinkedPre` (Issue #150).
 -/
 set_option autoImplicit false
@@ -12,7 +12,7 @@ open LeanSVM LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.WireAuto.CpiBufAuto
 open LeanSVM.Verify.MathSpecs LeanSVM.Verify.CpiInvokeAuto
 open Percolator Percolator.PercolatorVault
 open Percolator.Verify.AbstractVaultWithdrawExists Percolator.Verify.AbstractVaultWithdrawCpi
-open Percolator.Verify.AbstractVaultWithdrawFinal Percolator.Verify.TypedVaultCpiDischarge
+open Percolator.Verify.AbstractVaultWithdrawFinal Percolator.Verify.AbstractVaultCpiDischarge
 open Percolator.Verify.AbstractVaultLpWithdrawPre Percolator.Verify.AbstractVaultLpDelta
 
 instance instDecInAccMem (p : Ptr) (n : Nat) : Decidable (inAccMem p n) :=

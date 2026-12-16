@@ -1,5 +1,6 @@
 import Percolator.Verify.AbstractAuthenticLinkedCpiSpecs
 import LeanSVM.Verify.Hygiene
+import Percolator.Verify.AbstractCoreCpiData
 
 /-!
 Slot-generic 7-account linked Core CPI: callee spec bridge (Issue #176).
@@ -17,7 +18,7 @@ open Percolator Percolator.Core Percolator.Core.VaultOps
 open Percolator.Verify.TypedAuthenticCorePoolFrame Percolator.Verify.TypedAuthenticCorePoolHelpers
 open Percolator.Verify.TypedAuthenticCoreReplayPrims Percolator.Verify.AbstractAuthenticLinkedMarshal
 open Percolator.Verify.AbstractAuthenticLinkedMemEq Percolator.Verify.AbstractAuthenticLinkedCpiSpecs
-open Percolator.Verify.TypedCoreCpiDischarge
+open Percolator.Verify.AbstractCoreCpiDischarge
 
 /-- Seven pairwise distinct outer slots. -/
 def Distinct7 (j0 j1 j2 j3 j4 j5 j6 : Fin 10) : Prop :=

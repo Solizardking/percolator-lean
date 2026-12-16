@@ -1,6 +1,6 @@
 import Percolator.Verify.AbstractInsDelayedMath
 import Percolator.Verify.TypedInsRequestCloseExists
-import Percolator.Verify.TypedCoreCpiDischarge
+import Percolator.Verify.AbstractCoreCpiEndToEnd
 import LeanSVM.Verify.Hygiene
 /-!
 # Real-Chain Request/Withdraw Serialization & Commit Bridges (Issue #148)
@@ -18,7 +18,7 @@ open Percolator Percolator.InsuranceModule
 open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractCorePoolHistory
 open Percolator.Verify.TypedWithdrawQueueNiAgave Percolator.Verify.TypedQueueNiMath
 open Percolator.Verify.AbstractShareLedgerOps Percolator.Verify.TypedInsRequestCloseExists
-open Percolator.Verify.TypedInsWithdrawExists Percolator.Verify.TypedCoreCpiDischarge
+open Percolator.Verify.TypedInsWithdrawExists Percolator.Verify.AbstractCoreCpiDischarge
 /-- Serialized `SvmState` for `InsuranceModule.dispatch` Op 2 (`Withdraw`) with `coreId`
     linked for committed Core -> SPL Token `TransferChecked` CPI writeback. -/
 def serializeLinkedInsTx (c : Chain) (metas : List TxAccMeta) (sg : List Pubkey) (ix : ByteArray)

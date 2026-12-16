@@ -18,7 +18,7 @@ namespace Percolator.Verify.AbstractGenesisNonFlatExits
 open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritable requireKeyEq requireKeyNe getClockSlot
 open LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.WireAuto.CpiBufAuto Percolator Percolator.InsuranceModule
 open Percolator.PercolatorVault Percolator.Core.Kernels.Specs Percolator.Verify.TypedChainComposition
-open Percolator.Verify.TypedCoreCpiDischarge Percolator.Verify.TypedInsWithdrawExists
+open Percolator.Verify.AbstractCoreCpiDischarge Percolator.Verify.TypedInsWithdrawExists
 open Percolator.Verify.TypedInsRequestCloseExists Percolator.Verify.AbstractInsDelayedCompose
 open Percolator.Verify.TypedWithdrawOpenMultiLeg Percolator.Verify.TypedGenesisNonFlatBacking
 open Percolator.Verify.TypedGenesisViewBacking Percolator.Verify.AbstractVaultWithdrawExists

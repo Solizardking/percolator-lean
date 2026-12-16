@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedCoreCpiDischarge
+import Percolator.Verify.AbstractCoreCpiBaseline
 import LeanSVM.Verify.Hygiene
 /-! # Insurance Op 2 (`Withdraw`) Linked-CPI Caller Side (`AbstractInsDelayedLinkedWd`, Issues #148, #171)
 
@@ -10,7 +10,7 @@ open LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.DoStep
 open LeanSVM.Verify.WireAuto.CpiBufAuto (inAccMem)
 open Percolator Percolator.Core Percolator.InsuranceModule Percolator.Verify.TypedInsCpiForward
 open Percolator.Verify.TypedInsWithdrawExists Percolator.Verify.TypedInsWithdrawPayment
-open Percolator.Verify.TypedCoreCpiDischarge
+open Percolator.Verify.AbstractCoreCpiDischarge
 /-- Flat `.committed`-mode hypotheses for Insurance Op 2 (`Withdraw`) with positive `payout`. -/
 structure DirectWdFlatHyps (s : SvmState) (n : UInt64)
     (pool receipt owner dex mkt destTok mint vault tokProg percProg : AccountView) (progId : Ptr)

@@ -12,7 +12,7 @@ namespace Percolator.Verify.AbstractBufDelayedWdHyps
 open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritable requireKeyEq requireKeyNe getClockSlot
 open LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.WitnessAuto
 open Percolator Percolator.Core Percolator.InsuranceModule Percolator.Verify.TypedChainComposition
-open Percolator.Verify.TypedInsWithdrawExists Percolator.Verify.TypedCoreCpiDischarge
+open Percolator.Verify.TypedInsWithdrawExists Percolator.Verify.AbstractCoreCpiDischarge
 open Percolator.Verify.TypedInsCpiForward
 open Percolator.Verify.AbstractInsDelayedBridge Percolator.Verify.AbstractInsDelayedFixture
 open Percolator.Verify.AbstractInsDelayedBytes Percolator.Verify.AbstractInsDelayedTxGeom

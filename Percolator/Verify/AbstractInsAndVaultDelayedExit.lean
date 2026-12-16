@@ -1,4 +1,5 @@
-import Percolator.Verify.TypedVaultCpiDischarge
+import Percolator.Verify.AbstractCoreCpiEndToEnd
+import Percolator.Verify.AbstractVaultCpiEndToEnd
 import Percolator.Verify.AbstractVaultWithdrawFullM
 import Percolator.Verify.AbstractVaultWithdrawSpotSafetyE
 import Percolator.Verify.AbstractVaultOpenPay
@@ -16,7 +17,7 @@ section VaultDelayedFlat
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.WireAuto Percolator Percolator.PercolatorVault
   Percolator.Verify.AbstractVaultWithdrawExists Percolator.Verify.AbstractVaultWithdrawCpi
   Percolator.Verify.AbstractVaultWithdrawFinal Percolator.Verify.AbstractVaultWithdrawFull
-  Percolator.Verify.TypedVaultCpiDischarge
+  Percolator.Verify.AbstractVaultCpiDischarge
 open LeanSVM.AccountView (dataPtr)
 structure FlatPaymentHyps (a : Accs) (pay : UInt64) (s : SvmState) : Prop where
   clear : CoreClear a
@@ -112,7 +113,7 @@ open LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.TypedAccounts
   Percolator.Verify.TypedChainComposition Percolator.Verify.TypedInsuranceSpecs
   Percolator.Verify.AbstractCorePoolHistory Percolator.Verify.AbstractInsQueueNiTrace
   Percolator.Verify.TypedInsRequestCloseExists Percolator.Verify.TypedInsWithdrawExists
-  Percolator.Verify.TypedCoreCpiDischarge Percolator.Verify.TypedGenesisReachable
+  Percolator.Verify.AbstractCoreCpiDischarge Percolator.Verify.TypedGenesisReachable
   Percolator.Verify.TypedGenesisViewBacking Percolator.Verify.TypedGenesisNonFlatBacking
   Percolator.Verify.AbstractResolveDebtBase Percolator.Verify.AbstractResolveDebtSteps
   Percolator.Verify.AbstractInsDelayedBridge Percolator.Verify.TypedInsResolvedExitEndToEnd

@@ -1,6 +1,7 @@
 import Percolator.Verify.AbstractVaultOpenDelayedFixture
 import Percolator.Verify.AbstractVaultOpenTrailFinal
 import LeanSVM.Verify.Hygiene
+import Percolator.Verify.AbstractVaultCpiWitnessPv
 
 /-! # Delayed Open-Leg Core Read Facts & Production Dispatch Witness (Issues #114, #115, #120, #171)
 
@@ -13,7 +14,7 @@ namespace Percolator.Verify.AbstractVaultOpenDelayedFinal
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.WireAuto LeanSVM.Verify.WireAuto.CpiBufAuto
 open LeanSVM.Verify.MathSpecs LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.DoStep
-open Percolator Percolator.TypedAccounts Percolator.PercolatorVault Percolator.Verify.TypedCoreCpiDischarge
+open Percolator Percolator.TypedAccounts Percolator.PercolatorVault Percolator.Verify.AbstractCoreCpiDischarge
 open Percolator.Verify.AbstractVaultWithdrawExists Percolator.Verify.AbstractVaultWithdrawCpi AbstractVaultWithdrawFinal
 open Percolator.Verify.AbstractVaultWithdrawFull
 open Percolator.Verify.AbstractVaultOpenFresh Percolator.Verify.AbstractVaultOpenTrailBase
@@ -67,11 +68,11 @@ private theorem spl_hdrs : sSpl.mem a.tokProg = ABI.nonDupMarker ∧ sSpl.mem a.
     (sSpl.readU64 (a.destTok.dataPtr + 64)).toNat + (1 : UInt64).toNat < 2 ^ 64 := by decide +kernel
 
 private theorem fixture_spl : CoreSplFacts sSpl a.dex a.tokProg a.dexVault a.mint a.destTok 1 := by
-  let pvS := TypedVaultCpiDischarge.pvState
-  let pvA := TypedVaultCpiDischarge.pvAcc
+  let pvS := AbstractVaultCpiDischarge.pvState
+  let pvA := AbstractVaultCpiDischarge.pvAcc
   have hPda : pdaDerive (pda3SeedsBytes TAG_DEX_VAULT (accKey sSpl a.dex)
       (sSpl.mem (a.dex.dataPtr + DexOff.vaultBump))) sSpl.callerProgramId = pubkeyToBytes (accKey sSpl a.dexVault) := by
-    have f := TypedVaultCpiDischarge.pv_coreFacts_pda
+    have f := AbstractVaultCpiDischarge.pv_coreFacts_pda
     change pdaDerive (pda3SeedsBytes _ (accKey pvS (pvA 4)) (pvS.mem ((pvA 4).dataPtr + DexOff.vaultBump)))
       (pubkeyToBytes (accKey pvS (pvA 10))) = pubkeyToBytes (accKey pvS (pvA 8)) at f
     rw [show accKey pvS (pvA 4) = ⟨101, 0, 0, 0⟩ from by decide +kernel,
@@ -83,7 +84,7 @@ private theorem fixture_spl : CoreSplFacts sSpl a.dex a.tokProg a.dexVault a.min
       show sSpl.callerProgramId = pubkeyToBytes ⟨100, 0, 0, 0⟩ from by decide +kernel,
       show accKey sSpl a.dexVault = tvKey from by decide +kernel]
   have hOff : ConcreteIsOffCurvePda (accKey sSpl a.dexVault) := by
-    have f := TypedVaultCpiDischarge.pv_coreFacts_offCurve
+    have f := AbstractVaultCpiDischarge.pv_coreFacts_offCurve
     change ConcreteIsOffCurvePda (accKey pvS (pvA 8)) at f
     rwa [show accKey pvS (pvA 8) = tvKey from by decide +kernel,
       ← show accKey sSpl a.dexVault = tvKey from by decide +kernel] at f

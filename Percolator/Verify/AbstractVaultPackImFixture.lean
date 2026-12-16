@@ -107,18 +107,18 @@ private theorem wdrIm_spl_mem :
       Sp.callerProgramId = pubkeyToBytes (sk A.dexVault) ∧ ConcreteIsOffCurvePda (sk A.dexVault) := by
   decide +kernel
 theorem wdrIm_spl :
-    TypedCoreCpiDischarge.CoreSplFacts { withSlot0Handler wdrImS0 A.percProg defaultCpiHandler with
+    AbstractCoreCpiDischarge.CoreSplFacts { withSlot0Handler wdrImS0 A.percProg defaultCpiHandler with
       cpiHandler := defaultCpiHandler
       callerProgramId := pubkeyToBytes (accKey wdrImS0 A.percProg)
       linkedCalleeProgs := [] } A.dex A.tokProg A.dexVault A.mint A.destTok 200000 := by
   have hCaller : accKey wdrImS0 A.percProg = concreteTypedWorld.progId := by decide +kernel
-  change TypedCoreCpiDischarge.CoreSplFacts { wdrImS0 with
+  change AbstractCoreCpiDischarge.CoreSplFacts { wdrImS0 with
     slot := 0
     cpiHandler := defaultCpiHandler
     callerProgramId := pubkeyToBytes (accKey wdrImS0 A.percProg)
     linkedCalleeProgs := [] } _ _ _ _ _ _
   rw [hCaller]
-  change TypedCoreCpiDischarge.CoreSplFacts Sp _ _ _ _ _ _
+  change AbstractCoreCpiDischarge.CoreSplFacts Sp _ _ _ _ _ _
   obtain ⟨m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, m17, m18, m19, m20, m21, m22,
     m23, m24, m25, m26, m27, m28, m29, ⟨s1, s2, s3⟩, m31, m32⟩ := wdrIm_spl_mem
   refine ⟨rfl, by decide, by decide, by decide, by decide, by decide, by decide, by decide, by decide, by decide,

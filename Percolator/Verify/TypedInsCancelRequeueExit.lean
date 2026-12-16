@@ -33,7 +33,7 @@ open Percolator.Verify.TypedWithdrawQueueNiAgave Percolator.Verify.TypedQueueNiM
 open Percolator.Verify.AbstractShareLedgerOps Percolator.Verify.AbstractInsQueueNiTrace
 open Percolator.Verify.TypedInsRequestCloseExists Percolator.Verify.TypedInsCancelExists
 open Percolator.Verify.TypedCancelRequeue Percolator.Verify.TypedInsWithdrawExists
-open Percolator.Verify.TypedCoreCpiDischarge Percolator.Verify.AbstractInsDelayedMath
+open Percolator.Verify.AbstractCoreCpiDischarge Percolator.Verify.AbstractInsDelayedMath
 open Percolator.Verify.AbstractInsDelayedBridge Percolator.Verify.AbstractInsDelayedEndToEnd
 
 /-- Committed Op 5 (`CancelWithdraw`) zeroes `pendingWithdrawShares` on the real `Chain`

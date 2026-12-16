@@ -1,4 +1,5 @@
-import Percolator.Verify.TypedCoreCpiDischarge
+import Percolator.Verify.AbstractCoreCpiCommit
+import Percolator.Verify.AbstractCoreCpiSplBase
 
 /-!
 SPL-tail and footprint helpers for constructive execution of Core `handleClaimReward`.
@@ -8,7 +9,7 @@ namespace Percolator.Verify.AbstractRewardOpenWitnessCoreSpl
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.WireAuto LeanSVM.Verify.WireAuto.CpiBufAuto
 open LeanSVM.Verify.ConstructiveAuto LeanSVM.Verify.MathSpecs
-open Percolator Percolator.Core Percolator.Verify.TypedCoreCpiDischarge
+open Percolator Percolator.Core Percolator.Verify.AbstractCoreCpiDischarge
 
 theorem dp_add {a off : UInt64} (h : a.toNat + 88 + off.toNat < 2 ^ 64) :
     (AccountView.dataPtr a + off).toNat = a.toNat + 88 + off.toNat := by
@@ -23,65 +24,6 @@ private theorem invoke_base {s t : SvmState} {ix infos n seeds ns rc : UInt64}
   repeat first | split at run | contradiction
   all_goals cases run
   all_goals simp_all
-
-private theorem spl_base {s t : SvmState} {tok src mint dst auth : AccountView}
-    {amt : UInt64} {dec bump : UInt8} {tag : UInt32} {seed : Ptr}
-    (h : CPI.tokenTransferCheckedSigned tok src mint dst auth amt dec tag seed bump s = .ok () t)
-    (hB : s.cpiBaselineMem.isSome = true) :
-    t.cpiBaselineMem = some t.mem := by
-  have hDef : CPI.tokenTransferCheckedSigned tok src mint dst auth amt dec tag seed bump s =
-      (do
-        let sbuf ← stackAlloc 104
-        storeU64 sbuf 0 src
-        storeU64 sbuf 8 mint
-        storeU64 sbuf 16 dst
-        storeU64 sbuf 24 auth
-        let sb := sbuf + 32
-        let sa := sbuf + 40
-        storeU32 sb 0 tag
-        storeU8 sb 4 bump
-        storeU64 sa 0 sb
-        storeU64 sa 8 4
-        storeU64 sa 16 seed
-        storeU64 sa 24 32
-        storeU64 sa 32 (sb + 4)
-        storeU64 sa 40 1
-        storeU64 (sbuf + 88) 0 sa
-        storeU64 (sbuf + 88) 8 3
-        SplTokenSpecs.mirrorExecTransferChecked tok sbuf amt dec (sbuf + 88)) s := rfl
-  rw [hDef] at h
-  unfold SplTokenSpecs.mirrorExecTransferChecked CPI.writeMeta CPI.writeAccountInfo
-    CPI.writeInstruction AccountView.dataLen stackAlloc rawStackAlloc storeU64 storeU32 storeU8
-    loadU64 rawStoreU64 rawStoreU32 rawStoreU8 rawLoadU64 rawLoadU8 at h
-  dsimp only [bind, SolanaM.bind, pure, SolanaM.pure] at h
-  split at h
-  · rename_i rc s33 h33
-    obtain ⟨-, rfl⟩ := (require_ok_iff ..).mp h
-    have hW64 : ∀ (st : SvmState) p v, (st.writeU64 p v).cpiBaselineMem = st.cpiBaselineMem := fun _ _ _ => rfl
-    have hW32 : ∀ (st : SvmState) p v, (st.writeU32 p v).cpiBaselineMem = st.cpiBaselineMem := fun _ _ _ => rfl
-    have hW8 : ∀ (st : SvmState) p v, (st.writeU8 p v).cpiBaselineMem = st.cpiBaselineMem := fun _ _ _ => rfl
-    rw [invoke_base h33]
-    simp only [hW64, hW32, hW8, hB, ↓reduceIte]
-  · cases h
-
-private theorem memEqRng_congr (len : Nat) (base : UInt64) {bmem m1 m2 : UInt64 → UInt8}
-    (hNW : base.toNat + len ≤ 2 ^ 64)
-    (hEq : ∀ x : UInt64, base.toNat ≤ x.toNat → x.toNat < base.toNat + len → m1 x = m2 x) :
-    memEqRangeBool bmem m1 base len = memEqRangeBool bmem m2 base len := by
-  induction len generalizing base with
-  | zero => simp [memEqRangeBool]
-  | succ n ih =>
-    have hCur : m1 base = m2 base := hEq base (Nat.le_refl _) (by omega)
-    cases n with
-    | zero => simp [memEqRangeBool, hCur]
-    | succ m =>
-      have h1 : (base + 1).toNat = base.toNat + 1 := u64_add_toNat_noWrap (by
-        have : (1 : UInt64).toNat = 1 := rfl
-        omega)
-      have hRec := ih (base + 1) (by omega) fun x hx1 hx2 => hEq x (by omega) (by omega)
-      change (bmem base == m1 base && memEqRangeBool bmem m1 (base + 1) (m + 1)) =
-        (bmem base == m2 base && memEqRangeBool bmem m2 (base + 1) (m + 1))
-      rw [hCur, hRec]
 
 private theorem u64_keep {sW s : SvmState} {b sz off : UInt64}
     (hK : AccMemUnchanged sW s b sz) (hNW : b.toNat + sz.toNat < 2 ^ 64)
@@ -237,7 +179,7 @@ theorem core_spl_tail {s sW : SvmState} {dex mkt tokProg vaultPda mint destTok :
           memEqRangeBool bmem sW.mem (sl.1 + off) len = memEqRangeBool bmem s.mem (sl.1 + off) len :=
         fun off len hFit => by
           have := u64_add_toNat_noWrap (a := sl.1) (b := off) (by omega)
-          exact memEqRng_congr len (sl.1 + off) (by omega) fun x hx1 hx2 => hKeepSl x ⟨by omega, by omega⟩
+          exact memEqRangeBool_congr_right len (sl.1 + off) (by omega) fun x hx1 hx2 => hKeepSl x ⟨by omega, by omega⟩
       have h40 := hRng 40 32 (Nat.le_trans (by decide) (Nat.le_add_right 88 _))
       have h88b := hRng 88 (memReadU64 bmem (sl.1 + 80)).toNat (by omega)
       have h72 := u64_keep hKeepSl (by omega) (off := 72)
@@ -287,7 +229,7 @@ theorem core_spl_tail {s sW : SvmState} {dex mkt tokProg vaultPda mint destTok :
     ⟨by omega, by omega⟩ (hCid ▸ spl.callerLen) hPdaW (kV'.symm ▸ spl.offCurve)
   exact ⟨s', hRun, hPost.sourceBalance.trans (congrArg (· - amount) bV),
     hPost.destBalance.trans (congrArg (· + amount) bD), hPost.memory,
-    fun hSome => spl_base hRun (hBs ▸ hSome)⟩
+    fun hSome => tokenTransferCheckedSigned_ok_baseline hRun (hBs ▸ hSome)⟩
 end Percolator.Verify.AbstractRewardOpenWitnessCoreSpl
 #print axioms Percolator.Verify.AbstractRewardOpenWitnessCoreSpl.core_spl_tail
 #eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractRewardOpenWitnessCoreSpl."

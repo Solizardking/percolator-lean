@@ -1,6 +1,7 @@
 import Percolator.Verify.AbstractVaultLpPosPnlFixture
 import Percolator.Verify.AbstractVaultLpFlatWdBridge
-import Percolator.Verify.TypedCoreCpiDischarge
+import Percolator.Verify.AbstractCoreCpiCollateral
+import Percolator.Verify.AbstractCoreCpiParse
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -17,7 +18,7 @@ open LeanSVM.Verify.WireAuto.CpiBufAuto LeanSVM.Verify.MathSpecs
 open Percolator Percolator.PercolatorVault Percolator.Core.VaultOps
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedCoreOwnerScopedNi
 open Percolator.Verify.AbstractVaultLpWitnessFixture Percolator.Verify.AbstractVaultLpFlatWdBridge
-open Percolator.Verify.AbstractVaultLpFlatCpiBridge Percolator.Verify.TypedCoreCpiDischarge
+open Percolator.Verify.AbstractVaultLpFlatCpiBridge Percolator.Verify.AbstractCoreCpiDischarge
 open Percolator.Verify.AbstractVaultLpPosPnlFixture
 
 private theorem wdrPosCore_valid : ValidSerializedInput wdrPosFlatPre ACC_MEM_LO wdrPosSpecs 9 := by

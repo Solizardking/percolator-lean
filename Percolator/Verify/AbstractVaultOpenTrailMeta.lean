@@ -5,7 +5,7 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractVaultOpenTrailMeta
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.WireAuto LeanSVM.Verify.WireAuto.CpiBufAuto LeanSVM.Verify.DoStep
 open LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.ConstructiveAuto LeanSVM.Verify.MathSpecs
-open LeanSVM.Verify.StructFrameAuto Percolator Percolator.TypedAccounts Percolator.Verify.TypedCoreCpiDischarge
+open LeanSVM.Verify.StructFrameAuto Percolator Percolator.TypedAccounts Percolator.Verify.AbstractCoreCpiDischarge
 open Percolator.Verify.AbstractVaultWithdrawExists Percolator.Verify.AbstractVaultWithdrawCpi
 open Percolator.Verify.AbstractVaultWithdrawFinal Percolator.Verify.AbstractVaultWithdrawFull
 open Percolator.Verify.AbstractVaultOpenTrailBase Percolator.Verify.AbstractVaultOpenTrailGeom
@@ -190,7 +190,7 @@ theorem calleeMetaOk_of_general {s P u cs : SvmState} {a : Accs}
     refine ⟨t.mem, (marshalCpiCalleeStateWith_baseline marshal).1, ?_, ?_⟩
     · change cpiDirectDiffValid cs.mem cs.mem cs.callerProgramId cs.cpiBaselineSlots = true
       rw [fields.2.2.2.1]
-      refine TypedCoreCpiDischarge.cpiDirectDiffValid_refl _ _ _ fun sl hs => ?_
+      refine AbstractCoreCpiDischarge.cpiDirectDiffValid_refl _ _ _ fun sl hs => ?_
       obtain ⟨i, hi, rfl⟩ := baselineSlots sl hs
       dsimp only
       rw [lenRead i hi]

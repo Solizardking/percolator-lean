@@ -13,7 +13,7 @@ open LeanSVM LeanSVM.AccountView LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM
 open LeanSVM.Verify.WireAuto.CpiBufAuto Percolator Percolator.Core Percolator.PercolatorVault
 open Percolator.Verify.AbstractVaultQueueNiFixture Percolator.Verify.AbstractVaultWithdrawExists
 open Percolator.Verify.AbstractVaultWithdrawCpi Percolator.Verify.AbstractVaultWithdrawFinal
-open Percolator.Verify.AbstractVaultWithdrawFull Percolator.Verify.TypedVaultCpiDischarge
+open Percolator.Verify.AbstractVaultWithdrawFull Percolator.Verify.AbstractVaultCpiDischarge
 open Percolator.Verify.AbstractInsAndVaultDelayedExit
 open Percolator.Verify.AbstractVaultQueueLiveCfg Percolator.Verify.AbstractVaultQueueLiveFixture
 open Percolator.Verify.AbstractVaultQueueLiveWdPremises Percolator.Verify.AbstractVaultQueueLiveWdCore
