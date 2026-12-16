@@ -13,19 +13,19 @@ Companion programs provide quoting, pooled liquidity, oracles, incentives and vo
 
 ## What is proved, in one page
 
-The implementation is `13,098` lines of Lean. The proof stack is **`99` files and `24,396` lines** in
+The implementation is `13,098` lines of Lean. The proof stack is **`99` files and `24,344` lines** in
 [`Percolator/Verify/`](Percolator/Verify/), down from `1,970` files and `417,123` lines (`17.1x` smaller). It
 is organised so that a person can audit it top-down:
 
 | Layer | Files | LOC | What it contains |
 |---|---:|---:|---|
-| **0. Compiled handler & kernel specs** | `67` | `17,777` | For all 21 Core handlers and most companion handlers: *a successful run passed these guards and made these writes* |
+| **0. Compiled handler & kernel specs** | `67` | `17,805` | For all 21 Core handlers and most companion handlers: *a successful run passed these guards and made these writes* |
 | **1. Certified ELF bridges** | `15` | `2,665` | For each of the 12 `--certify` ELF targets: what a certified artifact would imply. Conditional |
-| **2. Core user promises** | `8` | `2,002` | A readable ledger model of Core with the user promises proved on it, plus compiled Core summaries |
-| **3. Companion & 6-program promises** | `7` | `1,655` | LP exit games, companion promise bundles and a six-program composition model |
+| **2. Core user promises** | `8` | `1,939` | A readable ledger model of Core with the user promises proved on it, plus compiled Core summaries |
+| **3. Companion & 6-program promises** | `7` | `1,638` | LP exit games, companion promise bundles and a six-program composition model |
 
-The remaining two files are the hygiene driver (`297` lines). The build-time audit in [`TypedHygieneCheck`](Percolator/Verify/TypedHygieneCheck.lean) reported `5,531`
-theorems (`5,082` under `Percolator.Verify.` and `449` under `Percolator.Core.Kernels.Specs.`) depending only
+The remaining two files are the hygiene driver (`297` lines). The build-time audit in [`TypedHygieneCheck`](Percolator/Verify/TypedHygieneCheck.lean) reported `5,512`
+theorems (`5,063` under `Percolator.Verify.` and `449` under `Percolator.Core.Kernels.Specs.`) depending only
 on `[propext, Classical.choice, Quot.sound]` (measured on this tree by `lake build --wfail Percolator
 Percolator.Verify.TypedHygieneCheck`, 727/727 jobs). Start reading at [`PromiseMasterIndex`](Percolator/Verify/PromiseMasterIndex.lean).
 
@@ -113,7 +113,7 @@ control of independent programs' accounts, mints or pools.
 [Outflow restriction (Model)](Percolator/Verify/PromiseCoreConservation.lean#L142) ·
 [Compiled-trace backing (Conditional on WaveHandlers)](Percolator/Verify/TypedChainComposition.lean#L676) ·
 [Accounts outside a transaction's writable set](Percolator/Verify/PromiseCoreMultiDex.lean#L87) ·
-[Vault token account has no delegate, under the global invariant](Percolator/Verify/PromiseCoreCompiledBridge.lean#L252).
+[Vault token account has no delegate, under the global invariant](Percolator/Verify/PromiseCoreCompiledBridge.lean#L218).
 
 ### 2. Reference AMM — `matcher.so`
 
@@ -125,7 +125,7 @@ another portfolio's withdrawal authority or bypass the taker's signed limit and 
 
 **Proof boundary (Compiled):** [Pinned authorities](Percolator/Verify/TypedMatcherSpecs.lean#L63) ·
 [Delegation and taker authorization](Percolator/Verify/AbstractTradeAndLiqSpecs.lean#L161) ·
-[CPI cannot write other accounts](Percolator/Verify/AbstractTradeAndLiqSpecsB.lean#L219) ·
+[CPI cannot write other accounts](Percolator/Verify/AbstractTradeAndLiqSpecsB.lean#L229) ·
 [Quantity and signed-price checks](Percolator/Verify/AbstractTradeAndLiqSpecsA.lean#L30).
 
 ### 3. Oracle AMM — `oracle_amm_matcher.so`
@@ -138,11 +138,13 @@ against LVR.
 
 **Proof boundary (Compiled):** [Pinned portfolio](Percolator/Verify/TypedOracleAmmSpecs.lean#L174) ·
 [Quote risk checks](Percolator/Verify/TypedOracleAmmSpecs.lean#L97) ·
-[Only context writable during CPI](Percolator/Verify/AbstractTradeAndLiqSpecsB.lean#L229) ·
-[No quote without an accepted feed](Percolator/Verify/AbstractCompanionSuiteAmm.lean#L261).
-The program has no configuration opcode. The init statement lists its copies (magic, LP key, program key) on
-intermediate states that it does not tie to the final context, and the accepted-feed statement starts its
-clock-and-feed chain from an existentially quantified state.
+[Only context writable during CPI](Percolator/Verify/AbstractTradeAndLiqSpecsB.lean#L239) ·
+[No quote without an accepted feed](Percolator/Verify/AbstractCompanionSuiteAmm.lean#L239).
+The program has no configuration opcode. The init statement's account witnesses carry no parser binding (no
+equation ties them to the instruction's account list), and it lists its copies (magic, LP key, program key) on
+intermediate states that it does not tie to the final context. The quote's return-header and fill conclusions
+hold only under `SpanValid` on the context data, and its feed parse and the accepted-feed chain are stated on
+existentially quantified states.
 
 ### 4. Personal order book — `limit_matcher.so`
 
@@ -183,8 +185,9 @@ future trading, and smoothing does not establish an honest price.
 [Crank state step](Percolator/Verify/TypedEwmaAndOcoSpecs.lean#L280) ·
 [One bounded step per crank](Percolator/Verify/TypedEwmaAndOcoSpecs.lean#L187).
 The init statement lists checks on the pre-state and says nothing about the fields the final state holds. The
-crank's terminal statement compares the final state byte and settled price with an intermediate state handed
-to the CPI, not with the pre-state. Whole-lifecycle terminal monotonicity is not proved.
+crank's terminal statement compares the final state byte and settled price with the CPI **output** state `sC`
+(the state the oracle-update CPI returns), not with the pre-state, and only under the span premise
+`d.toNat + 376 ≤ 2 ^ 64` on the config data pointer. Whole-lifecycle terminal monotonicity is not proved.
 
 ### 7. Trading vault — `percolator_vault.so`
 
@@ -265,7 +268,7 @@ deploy it as a production matcher.**
 
 **Proof boundary (Compiled):** [Magic/status/sequence checks](Percolator/Verify/AbstractTradeAndLiqSpecsA.lean#L24) ·
 [Quantity/price checks](Percolator/Verify/AbstractTradeAndLiqSpecsA.lean#L30) ·
-[CPI account frame](Percolator/Verify/AbstractTradeAndLiqSpecsB.lean#L229). These are Core's defenses against
+[CPI account frame](Percolator/Verify/AbstractTradeAndLiqSpecsB.lean#L239). These are Core's defenses against
 any matcher, not a correctness proof of the malicious fixture.
 
 ### 13. No-operation test fixture — `noop.so`
@@ -321,19 +324,21 @@ from its own instruction data, and then found an uncovered shortfall or equity b
 settling exactly that leg with that flag leaves it healthy, liquidation fails. `liquidate_summary` reads the
 chain `unpack → getClockSlot → findLegLoop → settleAndRefreshLeg → liqFreshState` and the liquidatable guard
 directly off the successful run; given the portfolio frame and stack room, every active non-flat leg was
-refreshed in the current slot. **The fee cap, the fee transfer and the final state `post` are not in
+refreshed in the current slot. The loop context's trailing-account cursor and count are bound to the handler's
+own block `liqTrail` on the instruction's account count and mode. Both theorems are read off ONE symbolic
+execution, `handleLiquidate_spec`. **The fee cap, the fee transfer and the final state `post` are not in
 `liquidate_summary` yet.** The fee cap (available cash plus that leg's locked margin) is stated only in the
 handler spec, which pins neither `maxFee` nor the transfer states. There is no constructive liquidation theorem.
-[Healthy-position immunity](Percolator/Verify/PromiseCoreLiqAndAdl.lean#L105) ·
-[Guard on the selected leg](Percolator/Verify/PromiseCoreLiqAndAdl.lean#L66) ·
-[Run chain, freshness and guard](Percolator/Verify/PromiseCoreCompiledBridge.lean#L194) ·
-[Fee cap (handler spec only)](Percolator/Verify/AbstractTradeAndLiqSpecsB.lean#L42)
+[Healthy-position immunity](Percolator/Verify/PromiseCoreLiqAndAdl.lean#L78) ·
+[Guard on the selected leg](Percolator/Verify/PromiseCoreLiqAndAdl.lean#L53) ·
+[Run chain, freshness and guard](Percolator/Verify/PromiseCoreCompiledBridge.lean#L174) ·
+[Fee cap (handler spec only)](Percolator/Verify/AbstractTradeAndLiqSpecsB.lean#L47)
 
 **7. Can one market consume my other positions' margin?** *(Compiled kernel; Model.)* A loss consumes that
 position's unpaid profit, shared cash and its own locked margin, in that order. Other markets' locked margin is
 untouched. All shared cash can be lost. The five-move bound is arithmetic tied to the kernels, not a
 whole-chain “honest keeper implies zero bad debt” theorem.
-[Loss order](Percolator/Verify/PromiseCoreLiqAndAdl.lean#L157) ·
+[Loss order](Percolator/Verify/PromiseCoreLiqAndAdl.lean#L130) ·
 [Sibling isolation (Model)](Percolator/Verify/PromiseCoreCustodyNi.lean#L178) ·
 [Five-move bound (Arithmetic)](Percolator/Verify/TypedAdlSafety.lean#L160)
 
@@ -342,15 +347,15 @@ processes or leaves it pending, and loser credits repay insurance advances befor
 resolution, claims are paid pro rata with downward rounding. Whole-trace PnL solvency is not proved.
 [Live payout](Percolator/Verify/AbstractKernelSpecsRealize.lean#L155) ·
 [Repayment order](Percolator/Verify/AbstractKernelSpecsMath.lean#L61) ·
-[Resolved claim](Percolator/Verify/AbstractTradeAndLiqSpecsB.lean#L96) ·
-[Claims fit the pool (Arithmetic)](Percolator/Verify/PromiseCoreOutageWindDown.lean#L210)
+[Resolved claim](Percolator/Verify/AbstractTradeAndLiqSpecsB.lean#L106) ·
+[Claims fit the pool (Arithmetic)](Percolator/Verify/PromiseCoreOutageWindDown.lean#L209)
 
 **9. Can my position be automatically reduced?** *(Arithmetic; Compiled kernel.)* The ADL scale only moves
 down and never exceeds one. While it stays above the floor, a leg's raw basis is at most 1000 effective units.
 A tiny reduced leg can keep one effective unit while its close cap is zero until wind-down or a size change.
-[ADL bounds](Percolator/Verify/PromiseCoreLiqAndAdl.lean#L206) ·
-[Dust-leg boundary](Percolator/Verify/PromiseCoreLiqAndAdl.lean#L232) ·
-[Buffer charge](Percolator/Verify/PromiseCoreLiqAndAdl.lean#L171)
+[ADL bounds](Percolator/Verify/PromiseCoreLiqAndAdl.lean#L179) ·
+[Dust-leg boundary](Percolator/Verify/PromiseCoreLiqAndAdl.lean#L205) ·
+[Buffer charge](Percolator/Verify/PromiseCoreLiqAndAdl.lean#L144)
 
 **10. What happens if the oracle stops?** *(Model.)* In the wind-down model, once the oracle is stale past the
 timeout any third party can start wind-down, every unfinished state offers a third-party crank, and a trader
@@ -361,9 +366,9 @@ can withdraw.
 constructive compiled wind-down sequence is proved.**
 [Permissionless progress](Percolator/Verify/PromiseCoreOutageWindDown.lean#L159) ·
 [Bounded exit game](Percolator/Verify/PromiseCoreOutageWindDown.lean#L173) ·
-[Resolved with open legs is excluded](Percolator/Verify/PromiseCoreOutageWindDown.lean#L185) ·
-[Compiled start guard](Percolator/Verify/PromiseCoreOutageWindDown.lean#L248) ·
-[K = 4 censorship window (Arithmetic)](Percolator/Verify/PromiseCoreOutageWindDown.lean#L231)
+[Resolved with open legs is excluded](Percolator/Verify/PromiseCoreOutageWindDown.lean#L184) ·
+[Compiled start guard](Percolator/Verify/PromiseCoreOutageWindDown.lean#L247) ·
+[K = 4 censorship window (Arithmetic)](Percolator/Verify/PromiseCoreOutageWindDown.lean#L230)
 
 **11. Can I withdraw my cash?** *(Model.)* See the flagship statement at the top. A portfolio with open
 positions additionally needs fresh oracles on the markets of its open legs and enough margin after the debit.
@@ -419,15 +424,16 @@ NAV and are outside these statements. The headroom is aggregate and first-come.
 
 **17. Can a queued LP always leave?** *(Model, under two relies.)* The exit game has a progress rely and a
 value rely. Under `ProgressEnv` (others leave this LP's receipt alone, never move the timer backwards, never
-add open margin and never burn below this LP's shares) a queued LP exits in at most `delay + 3` attempts and
-is never paid above the request-time cap, **even when losses are realized or fronting is drawn between
-attempts**. That statement claims no payout floor: a loss can shrink the payout, down to zero. The floor (at
-least the starting pro-rata cash claim) needs `ValueEnv` (the structure `Env`), which adds no dilution: cash
+add open margin and never burn below this LP's shares) an LP starting from `.idle` (not yet requested) exits in
+at most `delay + 3` attempts and is never paid above the request-time cap, **even when losses are realized or
+fronting is drawn between attempts**. The `delay + 3` bound counts from `.idle`: a state that is already queued
+with a larger timer `wait` needs `wait + 2` attempts (its `rank`). That statement claims no payout floor: a loss
+can shrink the payout, down to zero. The floor (at least the starting pro-rata cash claim) needs `ValueEnv` (the structure `Env`), which adds no dilution: cash
 per share never falls. Both games assume a reducing fill is available when the exit gate would reject, which
 needs a counterparty.
-[Bounded exit under losses](Percolator/Verify/PromiseLpExitGame.lean#L277) ·
+[Bounded exit under losses](Percolator/Verify/PromiseLpExitGame.lean#L284) ·
 [Vault instance under losses](Percolator/Verify/PromiseVaultLp.lean#L251) ·
-[Value floor under no dilution](Percolator/Verify/PromiseLpExitGame.lean#L261) ·
+[Value floor under no dilution](Percolator/Verify/PromiseLpExitGame.lean#L272) ·
 [Vault instance with floor](Percolator/Verify/PromiseVaultLp.lean#L241) ·
 [Progress rely](Percolator/Verify/PromiseLpExitGame.lean#L99) ·
 [Value rely](Percolator/Verify/PromiseLpExitGame.lean#L105)
@@ -451,7 +457,8 @@ A one-epoch delay can leave little notice; it does not guarantee time to unwind.
 [Veto threshold](Percolator/Verify/AbstractGovernanceSpecsVote.lean#L139)
 
 **20. What happens to my voting tokens?** *(Compiled; Model for liveness.)* A vote keeps recorded principal and
-extends its lock exactly to the end of voting. Unlock needs your signature and an expired lock. On the escrow
+sets its lock to exactly `max(oldUnlock, votingEnd)`: never past the end of voting, and an existing longer lock
+survives the vote. Unlock needs your signature and an expired lock. On the escrow
 model a vote is accepted only while `s.slot < votingEnd` (`Voted`), so right after voting the escrow is locked;
 after an explicit wait `AdvanceSlot t u` that reaches the lock (`u.slot ≥ t.unlockSlot`) the owner has a
 zero-fee exit of the full principal. A compiled unlock-and-payment witness is not proved. There is no token-valuation guarantee.

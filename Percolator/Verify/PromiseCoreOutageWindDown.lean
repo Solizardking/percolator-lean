@@ -167,17 +167,16 @@ theorem outage_winddown_permissionless_progress (s : Trader) :
   exact ⟨u, hu, (crank_facts ok hu).2.1⟩
 
 /-- **Bounded exit game.** From any `Inv` state (winding down, or resolved and flat), every play of
-    `rank s` turns against arbitrary third-party interleavings ends resolved, claimed and FLAT
-    (`z.legs = 0`, every open leg was cleared on the way), costs at most `legs + 2` fees, and credits
-    at least the floor. Such a play always exists. -/
+    `rank s` turns against arbitrary third-party interleavings ends at `Goal`: resolved, claimed and FLAT
+    (`Goal z` contains `z.legs = 0`, every open leg was cleared on the way). It costs at most `legs + 2`
+    fees and credits at least the floor. Such a play always exists. -/
 theorem winddown_bounded_exit_game {s : Trader} (ok : Inv s) :
     (∃ z cost, Play game s (rank s) z cost) ∧
-    ∀ z cost, Play game s (rank s) z cost →
-      Goal z ∧ z.legs = 0 ∧ cost ≤ s.legs + 2 ∧ floor s ≤ z.equity := by
+    ∀ z cost, Play game s (rank s) z cost → Goal z ∧ cost ≤ s.legs + 2 ∧ floor s ≤ z.equity := by
   refine ⟨playable game contract (rank s) s ok, fun z cost p => ?_⟩
   obtain ⟨hGoal, hCost⟩ := bound_at_rank game contract p ok
   have hRank : rank s ≤ s.legs + 2 := by grind [rank]
-  exact ⟨hGoal, hGoal.2.2, Nat.le_trans (Nat.mul_one (rank s) ▸ hCost) hRank,
+  exact ⟨hGoal, Nat.le_trans (Nat.mul_one (rank s) ▸ hCost) hRank,
     (valued_play_bound game contract value p ok (Nat.le_refl _)).2.2⟩
 
 /-- The audit counterexample is gone: a resolved trader with open legs satisfies neither `Inv` nor
@@ -193,7 +192,7 @@ theorem exit_value_cases {s z : Trader} {cost : Nat} (ok : Inv s) (p : Play game
     s.equity - s.owed ≤ z.equity ∧
     (s.phase = .resolved → s.equity + s.pnl * s.num / s.den - s.owed ≤ z.equity ∧ payout s ≤ s.pnl) ∧
     (s.phase = .resolved → s.num = s.den → 0 < s.den → s.equity + s.pnl - s.owed ≤ z.equity) := by
-  have hF := ((winddown_bounded_exit_game ok).2 z cost p).2.2.2
+  have hF := ((winddown_bounded_exit_game ok).2 z cost p).2.2
   unfold floor at hF
   refine ⟨by omega, fun hp => ?_, fun hp hEq hPos => ?_⟩
   · simp only [hp, ↓reduceIte] at hF
@@ -277,8 +276,7 @@ def sampleTrader : Trader :=
     pool := 40, tot := 80, num := 0, den := 0, fronted := 5 }
 
 theorem exit_game_witness :
-    Inv sampleTrader ∧ ∃ z cost, Play game sampleTrader 4 z cost ∧
-      Goal z ∧ z.legs = 0 ∧ cost ≤ 4 ∧ 70 ≤ z.equity := by
+    Inv sampleTrader ∧ ∃ z cost, Play game sampleTrader 4 z cost ∧ Goal z ∧ cost ≤ 4 ∧ 70 ≤ z.equity := by
   have ok : Inv sampleTrader := ⟨by decide, fun h => nomatch h⟩
   obtain ⟨⟨z, cost, p⟩, hAll⟩ := winddown_bounded_exit_game ok
   exact ⟨ok, z, cost, p, hAll z cost p⟩

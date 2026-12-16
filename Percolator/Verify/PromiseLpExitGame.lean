@@ -102,15 +102,10 @@ structure ProgressEnv (s t : Lp) : Prop where
   locked : t.phase ≠ .done → t.mine < t.shares
 
 /-- The VALUE rely: the progress rely plus no dilution (`cash` per share never falls). -/
-structure Env (s t : Lp) : Prop where
-  (phase : t.phase = s.phase) (mine : t.mine = s.mine) (cap : t.cap = s.cap) (paid : t.paid = s.paid)
-  (wait : t.wait ≤ s.wait) (im : t.im ≤ s.im)
-  locked : t.phase ≠ .done → t.mine < t.shares
+structure Env (s t : Lp) : Prop extends ProgressEnv s t where
   noDilution : t.phase ≠ .done → s.cash * t.shares ≤ t.cash * s.shares
 
 abbrev ValueEnv := Env
-theorem Env.progress {s t : Lp} (e : Env s t) : ProgressEnv s t :=
-  ⟨e.phase, e.mine, e.cap, e.paid, e.wait, e.im, e.locked⟩
 
 /-- Invariant: dead shares keep the pool non-empty, and a finished exit never beat its cap. -/
 def Inv (s : Lp) : Prop := (s.phase ≠ .done → s.mine < s.shares) ∧ (s.phase = .done → s.paid ≤ s.cap)
@@ -184,7 +179,7 @@ theorem attempt_progress {delay : Nat} {s t : Lp} (live : s.phase ≠ .done) (e 
         all_goals omega
 
 theorem env_refl {s : Lp} (hs : Inv s) : Env s s :=
-  ⟨rfl, rfl, rfl, rfl, Nat.le_refl _, Nat.le_refl _, hs.1, fun _ => Nat.le_refl _⟩
+  ⟨⟨rfl, rfl, rfl, rfl, Nat.le_refl _, Nat.le_refl _, hs.1⟩, fun _ => Nat.le_refl _⟩
 
 theorem env_inv {s t : Lp} (hs : Inv s) (e : ProgressEnv s t) : Inv t :=
   ⟨e.locked, fun h => by simpa [e.paid, e.cap] using hs.2 (e.phase ▸ h)⟩
@@ -208,15 +203,31 @@ theorem contractOf {env : Lp → Lp → Prop} (hP : ∀ {s t}, env s t → Progr
     obtain ⟨rfl, rfl⟩ := r
     exact ⟨(attempt_progress live (hP e)).1, Nat.le_refl 1, (attempt_progress live (hP e)).2⟩
 
-theorem contract (delay : Nat) : Contract (game delay) := contractOf Env.progress (fun _ => env_refl) delay
-/-- **Bounded exit under losses.** The contract holds against the progress rely alone. -/
-theorem progressContract (delay : Nat) : Contract (progressGame delay) :=
-  contractOf id (fun _ hs => (env_refl hs).progress) delay
+theorem contract (delay : Nat) : Contract (game delay) := contractOf Env.toProgressEnv (fun _ => env_refl) delay
 
 /-- One turn in the shape concrete witnesses use: the environment moves `s` to `t`, then the owner acts. -/
 theorem play_turn {delay : Nat} {s t z : Lp} {n rest : Nat} (live : s.phase ≠ .done) (e : Env s t)
-    (tail : Play (game delay) (attempt delay t) n z rest) : Play (game delay) s (n + 1) z (1 + rest) :=
-  .turn live trivial e ⟨rfl, rfl⟩ tail
+    (tail : Play (game delay) (attempt delay t) n z rest) : Play (game delay) s (n + 1) z (rest + 1) :=
+  Nat.add_comm 1 rest ▸ .turn live trivial e ⟨rfl, rfl⟩ tail
+/-- A quiet turn: nobody else moves, then the owner acts on `s` itself. -/
+theorem play_quiet {delay : Nat} {s z : Lp} {n rest : Nat} (live : s.phase ≠ .done) (hs : Inv s)
+    (tail : Play (game delay) (attempt delay s) n z rest) : Play (game delay) s (n + 1) z (rest + 1) :=
+  play_turn live (env_refl hs) tail
+
+/-- From `.idle` the rank is `delay + 3`, so that many turns are enough fuel, for every rely. -/
+theorem rank_idle {E : Lp → Lp → Prop} {delay n : Nat} {s : Lp} (hIdle : s.phase = .idle) (hn : delay + 3 ≤ n) :
+    (gameOf E delay).rank s ≤ n := by simpa [gameOf, rank, hIdle] using hn
+/-- **Bounded exit, any rely.** Against EVERY rely `E` that implies `ProgressEnv` and is reflexive on `Inv` (the
+    quiet move the `AbstractExitGame` contract requires), an idle LP has a play that finishes, and every play of
+    at least `delay + 3` turns ends `done` after at most that many charged attempts, paying at most the cap. -/
+theorem queued_exit_bounded_of {E : Lp → Lp → Prop} (hP : ∀ {a b}, E a b → ProgressEnv a b)
+    (hR : ∀ a, Inv a → E a a) (delay : Nat) {s : Lp} (hs : Inv s) (hIdle : s.phase = .idle) :
+    (∃ z cost, Play (gameOf E delay) s (delay + 3) z cost) ∧
+    ∀ {z : Lp} {n cost : Nat}, Play (gameOf E delay) s n z cost → delay + 3 ≤ n →
+      z.phase = .done ∧ cost ≤ n ∧ z.paid ≤ z.cap := by
+  refine ⟨playable _ (contractOf hP hR delay) _ s hs, fun {z n cost} p hn => ?_⟩
+  obtain ⟨hGoal, hCost⟩ := bound _ (contractOf hP hR delay) p hs (rank_idle hIdle hn)
+  exact ⟨hGoal, by simpa [gameOf] using hCost, (play_preserves_inv _ (contractOf hP hR delay) p hs).2 hGoal⟩
 
 /-! ## 4. Value contract (needs `Env`): the exit pays at least the claim the LP started with -/
 
@@ -254,35 +265,27 @@ theorem valueContract (delay : Nat) : ValueContract (game delay) (fun s => s.pai
   step_lb := fun _ t _ _ _ _ _ r => r.1 ▸ floor_attempt delay
   goal_val := fun s _ g => by simp [floor, show s.phase = .done from g]
 
-/-- **Queued exit, end to end (value rely `Env`).** From any not-yet-requested position the LP has a play
-    that finishes, and EVERY play of at least `delay + 3` turns (any `Env` interference) ends `done`
-    after at most that many charged attempts, having paid at least the LP's starting pro-rata cash claim
-    and at most the request-time cap. -/
+/-- **Queued exit, end to end (value rely `Env`).** `queued_exit_bounded_of` at `Env`, plus the value floor: from
+    any not-yet-requested position the LP has a play that finishes, and EVERY play of at least `delay + 3` turns
+    (any `Env` interference) ends `done` after at most that many charged attempts, having paid at least the
+    LP's starting pro-rata cash claim and at most the request-time cap. -/
 theorem queued_exit_bounded_and_fair (delay : Nat) {s : Lp} (hs : Inv s) (hIdle : s.phase = .idle) :
     (∃ z cost, Play (game delay) s (delay + 3) z cost) ∧
     ∀ {z : Lp} {n cost : Nat}, Play (game delay) s n z cost → delay + 3 ≤ n →
       z.phase = .done ∧ cost ≤ n ∧ s.mine * s.cash / s.shares ≤ z.paid ∧ z.paid ≤ z.cap := by
-  refine ⟨playable (game delay) (contract delay) _ s hs, fun {z n cost} p hn => ?_⟩
-  have hRank : (game delay).rank s ≤ n := by simpa [game, gameOf, rank, hIdle] using hn
-  obtain ⟨hGoal, hCost, hVal⟩ := valued_play_bound (game delay) (contract delay) (valueContract delay) p hs hRank
-  have hz : Inv z := play_preserves_inv (game delay) (contract delay) p hs
-  refine ⟨hGoal, by simpa [game, gameOf] using hCost, ?_, hz.2 hGoal⟩
-  simpa [floor, hIdle, claim] using hVal
+  obtain ⟨hPlay, hAll⟩ := queued_exit_bounded_of Env.toProgressEnv (fun _ => env_refl) delay hs hIdle
+  refine ⟨hPlay, fun p hn => ⟨(hAll p hn).1, (hAll p hn).2.1, ?_, (hAll p hn).2.2⟩⟩
+  simpa [floor, hIdle, claim] using
+    (valued_play_bound (game delay) (contract delay) (valueContract delay) p hs (rank_idle hIdle hn)).2.2
 
-/-- **Queued exit is bounded even under realized losses.** Against the progress rely alone (others may
-    realize losses or draw fronting, lowering `cash` per share arbitrarily) the LP has a play that
-    finishes, and EVERY play of at least `delay + 3` turns ends `done` after at most that many charged
-    attempts, paying at most the request-time cap. No lower bound on `paid` is claimed here: a loss can
-    shrink the payout, down to zero. The value floor needs `Env` (`queued_exit_bounded_and_fair`). -/
+/-- **Queued exit is bounded even under realized losses.** `queued_exit_bounded_of` at the progress rely alone
+    (others may realize losses or draw fronting, lowering `cash` per share arbitrarily). No lower bound on `paid`
+    is claimed here: a loss can shrink the payout, down to zero. The floor needs `Env` (`..._bounded_and_fair`). -/
 theorem queued_exit_bounded_under_losses (delay : Nat) {s : Lp} (hs : Inv s) (hIdle : s.phase = .idle) :
     (∃ z cost, Play (progressGame delay) s (delay + 3) z cost) ∧
     ∀ {z : Lp} {n cost : Nat}, Play (progressGame delay) s n z cost → delay + 3 ≤ n →
-      z.phase = .done ∧ cost ≤ n ∧ z.paid ≤ z.cap := by
-  refine ⟨playable _ (progressContract delay) _ s hs, fun {z n cost} p hn => ?_⟩
-  have hRank : (progressGame delay).rank s ≤ n := by simpa [progressGame, gameOf, rank, hIdle] using hn
-  obtain ⟨hGoal, hCost⟩ := bound _ (progressContract delay) p hs hRank
-  exact ⟨hGoal, by simpa [progressGame, gameOf] using hCost,
-    (play_preserves_inv _ (progressContract delay) p hs).2 hGoal⟩
+      z.phase = .done ∧ cost ≤ n ∧ z.paid ≤ z.cap :=
+  queued_exit_bounded_of id (fun _ hs => (env_refl hs).toProgressEnv) delay hs hIdle
 
 end Percolator.Verify.PromiseLpExitGame
 

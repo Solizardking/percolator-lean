@@ -258,10 +258,6 @@ theorem oracleAmm_reducing_clamp_exact_from : ∃ afterConfidence invSlot,
   let ⟨st, hf, inv, _, _, _, hSlot, _, _, _, _, hR, _⟩ := quoteCore hSpan h
   ⟨st, inv, hf, hSlot, hR⟩
 
-theorem oracleAmm_blackout_fail_closed : ∃ afterConfidence, AmmFeedAccepted slot feed afterConfidence :=
-  let ⟨st, hf, _⟩ := oracleAmm_nonReducing_clamp_exact hSpan hMark h
-  ⟨st, hf⟩
-
 theorem oracleAmm_spread_edge_nonneg :
     ∃ invSlot, findPflLegSlotLoop portfolio mid 0 s = .ok invSlot s ∧
       let leg := portfolio + PflOff.headerSize + invSlot * PflOff.legStride

@@ -33,19 +33,6 @@ def legEquity (h : PortfolioHeader) (l : Leg) : Nat := h.capital.toNat + l.locke
 def LiqGuard (shortfall : UInt64) (h : PortfolioHeader) (l : Leg) : Prop :=
   0 < shortfall.toNat ∨ legEquity h l < l.cachedMm.toNat
 
-local macro "peel " h:ident " with " v:rcasesPat st:ident run:ident : tactic =>
-  `(tactic| obtain ⟨$v, $st, $run, $h⟩ := (bind_ok_iff _ _ _ _ _).mp $h)
-open Lean in
-local elab "core_priv% " id:ident : term => pure (mkConst (mkPrivateNameCore `Percolator.Core.TradeAndLiqOps
-    (`Percolator.Core.TradeAndLiqOps ++ id.getId)))
-private theorem allocStep {β : Type} {n : UInt64} {f : Ptr → SolanaM β} {r : β} {s s' : SvmState}
-    (h : (stackAlloc n >>= f) s = .ok r s') : ∃ p s₁, s₁ = withStackSp s p ∧ f p s₁ = .ok r s' :=
-  let ⟨p, s₁, h1, h2⟩ := (bind_ok_iff ..).mp h
-  ⟨p, s₁, ((stackAlloc_ok_iff ..).mp h1).2, h2⟩
-private theorem findLeg_readOnly {f mid i found : UInt64} {s t : SvmState}
-    (h : findLegLoop f mid i s = .ok found t) : t = s :=
-  (Percolator.Core.Kernels.Specs.findLegLoop_spec _ _ _ _ _ _ h).1
-
 private theorem guardNat {sf a b c mm : UInt64} (h1 : a.toNat + b.toNat < 2 ^ 64)
     (h2 : (a + b).toNat + c.toNat < 2 ^ 64) (g : sf > 0 ∨ a + b + c < mm) :
     0 < sf.toNat ∨ a.toNat + b.toNat + c.toNat < mm.toNat := by
@@ -62,7 +49,7 @@ def Selected (mkt victim : AccountView) (pre : SvmState) (i : UInt64) : Prop :=
 
 /-- **Compiled.** Every successful `handleLiquidate` settles the leg its own `findLegLoop` SELECTED (`Selected`)
     on its own victim account at its own clock sample, with the bankruptcy flag `mode == 0` read from its own
-    instruction data, and then passes the guard on the settled state (symbolic execution to `positionHealthy`). -/
+    instruction data, and then passes the guard on the settled state (read off `handleLiquidate_spec`). -/
 theorem compiled_liquidate_passes_guard {input : Ptr} {s post : SvmState}
     (h : handleLiquidate input s = .ok () post) :
     ∃ (dex mkt victim liqTok mint vault tokProg : AccountView) (slice : LeanSVM.ByteSlice) (pid : Ptr)
@@ -73,24 +60,10 @@ theorem compiled_liquidate_passes_guard {input : Ptr} {s post : SvmState}
         i slot ((if slice.len > 1 then parsed.readU8 (slice.ptr + 1) else 0) == 0) pre = .ok shortfall settled ∧
       LiqGuard shortfall (PortfolioHeader.read settled (AccountView.dataPtr victim))
         (legAt settled (AccountView.dataPtr victim) i) := by
-  unfold handleLiquidate at h
-  peel h with ⟨dex, mkt, victim, liqTok, mint, vault, tokProg, slice, pid⟩ parsed hParse
-  iterate 2
-    svm_symexec h
-    replace h := conditionalRead (HandlerStepAuto.step_if_bind h) rfl rfl
-  svm_symexec h using [core_priv% checkDexMarketPortfolio,
-    Percolator.Core.Kernels.checkDexVaultAndMint, Percolator.Core.Kernels.checkTokenProg]
-  peel h with slot clockPost hClock
-  svm_symexec h using [Percolator.Core.Kernels.checkOracleFresh, findLeg_readOnly]
-  subst_vars
-  peel h with shortfall settled hSettle
-  svm_symexec +split h using [allocStep]
-  all_goals
-    peel h with _ beforeFee hFresh
-    svm_symexec h using [Percolator.Core.Kernels.sideEffQty]
-    refine ⟨dex, mkt, victim, liqTok, mint, vault, tokProg, slice, pid, parsed, _, settled, _, slot, shortfall,
-      hParse, hClock, ⟨hfindLegLoop, hreq_3⟩, hSettle, ?_⟩
-    exact guardNat hadd hadd_1 (by assumption)
+  obtain ⟨dex, mkt, victim, liqTok, mint, vault, tokProg, slice, pid, _, parsed, pre, settled, _, slot, i, shortfall,
+    _, _, _, hParse, hClock, hFind, hLt, hSettle, _, _, hAdd, hAdd', hGuard, _⟩ := handleLiquidate_spec h
+  exact ⟨dex, mkt, victim, liqTok, mint, vault, tokProg, slice, pid, parsed, pre, settled, i, slot, shortfall,
+    hParse, hClock, ⟨hFind, hLt⟩, hSettle, guardNat hAdd hAdd' hGuard⟩
 
 /-- The guard is exactly the negation of health: no shortfall and equity covering maintenance. -/
 theorem liqGuard_iff_not_healthy (shortfall : UInt64) (h : PortfolioHeader) (l : Leg) :

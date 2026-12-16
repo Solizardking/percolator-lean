@@ -205,7 +205,7 @@ def insLp (I F S mine : Nat) : Lp := ⟨.idle, 0, I, F, S, mine, 0, 0, 0⟩
 theorem ins_step_admissible {bps : Nat} {s : Lp} {r : Bool} {b : Ledger}
     (h : InsPoolStep bps (s.cash, s.front, s.shares, r) b) (hS : 0 < s.shares) (hF : b.2.1 ≤ s.front)
     (hLock : s.mine < b.2.2.1) : Env s { s with cash := b.1, front := b.2.1, shares := b.2.2.1 } := by
-  refine ⟨rfl, rfl, rfl, rfl, Nat.le_refl _, Nat.le_refl _, fun _ => hLock, fun _ => ?_⟩
+  refine ⟨⟨rfl, rfl, rfl, rfl, Nat.le_refl _, Nat.le_refl _, fun _ => hLock⟩, fun _ => ?_⟩
   cases h
   all_goals dsimp only at hF ⊢
   case deposit => exact (deposit_at_combined_nav_preserves_both _ _ _ _ ‹_› hS).2
@@ -260,17 +260,10 @@ theorem ins_ledger_witness : InsPoolTrace 5_000 (1_000, 0, 2_000, false) (1_040,
 /-- A concrete delayed exit (`delay = 1`). A donation lands after the request and lifts the live claim
     to `350`, but the leaver is paid the request-time cap `250 = floor(500 * (600 + 400) / 2000)`. -/
 theorem ins_exit_witness :
-    Play (game 1) (insLp 600 400 2_000 500) 3 ⟨.done, 0, 1_150, 400, 1_500, 0, 250, 0, 250⟩ 3 := by
-  have h₃ : Play (game 1) ⟨.queued, 0, 1_400, 400, 2_000, 500, 250, 0, 0⟩ 1
-      ⟨.done, 0, 1_150, 400, 1_500, 0, 250, 0, 250⟩ 1 :=
-    play_turn (t := ⟨.queued, 0, 1_400, 400, 2_000, 500, 250, 0, 0⟩) (by decide)
-      (env_refl ⟨by decide, by decide⟩) (.stop _ 0 rfl)
-  have h₂ : Play (game 1) ⟨.queued, 1, 600, 400, 2_000, 500, 250, 0, 0⟩ 2
-      ⟨.done, 0, 1_150, 400, 1_500, 0, 250, 0, 250⟩ 2 :=
-    play_turn (s := ⟨.queued, 1, 600, 400, 2_000, 500, 250, 0, 0⟩)
-      (t := ⟨.queued, 1, 1_400, 400, 2_000, 500, 250, 0, 0⟩) (by decide)
-      ⟨rfl, rfl, rfl, rfl, by decide, by decide, by decide, by decide⟩ h₃
-  exact play_turn (t := insLp 600 400 2_000 500) (by decide) (env_refl ⟨by decide, by decide⟩) h₂
+    Play (game 1) (insLp 600 400 2_000 500) 3 ⟨.done, 0, 1_150, 400, 1_500, 0, 250, 0, 250⟩ 3 :=
+  play_quiet (by decide) ⟨by decide, by decide⟩ <| play_turn (t := ⟨.queued, 1, 1_400, 400, 2_000, 500, 250, 0, 0⟩)
+    (by decide) ⟨⟨rfl, rfl, rfl, rfl, by decide, by decide, by decide⟩, by decide⟩ <|
+    play_quiet (by decide) ⟨by decide, by decide⟩ (.stop _ 0 rfl)
 
 end Percolator.Verify.PromiseInsuranceLp
 

@@ -148,8 +148,8 @@ theorem inc_claim_ledger_witness : ∃ minted : Nat → Nat,
 /-- **Governance timelocked escrow and unlock liveness.** Conjuncts, in order:
     1. `govExit_contract`, 2. `govExit_value`, 3. `gov_vote_then_full_exit`, 4. `gov_vote_lock_bounded`: on the
        escrow ledger a vote (only possible before `votingEnd`) locks the escrow, and after waiting until the
-       lock the owner always has a zero-fee exit of the full principal. A vote only moves the lock to the end
-       of its own voting window.
+       lock the owner always has a zero-fee exit of the full principal. A vote sets the lock to exactly
+       `max(oldUnlock, votingEnd)`: never beyond its own voting window, and an existing longer lock survives.
     5. `gov_lock_credits_exact_amount`: a successful `LockVoteCoins` is voter-signed, pays into the vault pinned
        in the realm and credits the escrow by the exact amount. The recorded owner is the signer.
     6. `gov_lock_fresh_escrow_requires_escrow_signer`: nobody can open an escrow account for someone else.

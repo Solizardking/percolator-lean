@@ -3,8 +3,9 @@
   User-level promises of RewardModule, OracleAdapter, EwmaOracle, Matcher, LimitMatcher and OracleAmmMatcher.
 
   How to read this file. Each promise is one theorem whose statement is the conjunction of already proved
-  compiled-handler theorems, re-exported unchanged through `promise_theorem` (the statement of conjunct `x` is
-  literally the statement of `x`, and the docstring says in one line what `x` gives the user).
+  compiled-handler theorems, re-exported unchanged through the shared `story_theorem` macro of
+  `AbstractGovernanceSpecsStory` (the statement of conjunct `x` is literally the statement of `x`, and the
+  docstring says in one line what `x` gives the user).
   The handler theorems are backward specs: a SUCCESSFUL instruction implies the listed checks and bounds, so a
   transaction violating any of them fails and changes nothing.
 -/
@@ -15,6 +16,7 @@ import Percolator.Verify.TypedEwmaAndOcoSpecs
 import Percolator.Verify.TypedMatcherSpecs
 import Percolator.Verify.TypedOracleAmmSpecs
 import Percolator.Verify.AbstractCompanionSuite
+import Percolator.Verify.AbstractGovernanceSpecsStory
 
 namespace Percolator.Verify.PromiseRewardAndOracles
 
@@ -22,13 +24,6 @@ open Percolator Percolator.Verify.TypedRewardModuleSpecs Percolator.Verify.Typed
 open Percolator.Verify.TypedOracleAdapterSpecs Percolator.Verify.TypedEwmaAndOcoSpecs
 open Percolator.Verify.TypedMatcherSpecs Percolator.Verify.TypedOracleAmmSpecs
 open Percolator.Verify.AbstractCompanionSuite
-
-/-- `promise_theorem name := a ∧ b ∧ c` states and proves the conjunction of the listed theorems under one name. -/
-syntax (docComment)? "promise_theorem " ident " := " sepBy1(ident, " ∧ ") : command
-macro_rules
-  | `($[$doc:docComment]? promise_theorem $name := $[$parts]∧*) => do
-    let ty ← parts.pop.foldrM (fun part ty => `(type_of% @$part ∧ $ty)) (← `(type_of% @$(parts.back!)))
-    `($[$doc]? theorem $name : $ty := ⟨$[@$parts],*⟩)
 
 /-! ## 1. RewardModule -/
 
@@ -53,7 +48,7 @@ macro_rules
        succeeds, a pot above the cap splits exactly into the capped pot plus a positive rollover (shown on a
        concrete pot), and the capped pot never falls below the configured minimum batch.
     8. `rewardModule_epoch_layout_valid`: the epoch account fields do not overlap. -/
-promise_theorem reward_module_user_promises := rewardModule_init_pins_authorities ∧
+story_theorem reward_module_user_promises := rewardModule_init_pins_authorities ∧
   rewardModule_virtBids_rejects_overcap ∧ rewardModule_deposit_claim_conserved ∧
   rewardModule_token2022_rejects_unsafe_extensions ∧ rewardModule_startEpoch_excess_rollover_conserved ∧
   rewardModule_maxEpochPot_at_maxRate ∧ rewardModule_startEpoch_never_belowMinBatch_at_maxRate ∧
@@ -76,7 +71,7 @@ promise_theorem reward_module_user_promises := rewardModule_init_pins_authoritie
     7. `oracleAdapter_hybrid_ah_horizon_bounded`: with no new base publication, once the last valid base is older
        than the market's `maxStaleness` the hybrid crank fails with `feedStale`.
     8. `oracleAdapter_carry_preserves_base_clock`: a carry (publication id 0) writes nothing. -/
-promise_theorem oracle_adapter_clamp_promises := core_op4_oracle_auth_and_clamp ∧
+story_theorem oracle_adapter_clamp_promises := core_op4_oracle_auth_and_clamp ∧
   oracleAdapter_crank_respects_pin_and_auth ∧ oracleAdapter_init_pins_feed_and_market ∧
   oracleAdapter_init_pythV2_rejects_zero_feedId ∧ oracleAdapter_init_maxFeedAge_capped ∧
   oracleAdapter_maxOracleStaleness_rejects_extremes ∧ oracleAdapter_hybrid_ah_horizon_bounded ∧
@@ -91,21 +86,22 @@ promise_theorem oracle_adapter_clamp_promises := core_op4_oracle_auth_and_clamp 
        sized, unused config, an executable Percolator program different from this one, the oracle PDA, and an
        ACTIVE market owned by that program whose oracle authority is the PDA. It says nothing about which
        fields the final state holds, so "pins" means these pre-state checks only.
-    3. `ewmaOracle_terminal_monotonic`: a crank runs only in the live or settling state. Its final settled price
-       equals, and its final state byte equals or is `TERMINATED` relative to, an INTERMEDIATE state `sC` (the
-       one handed to the CPI by `CrankOut`), not the pre-state `s`.
+    3. `ewmaOracle_terminal_monotonic`: a crank runs only in the live or settling state. Under the span premise
+       `d.toNat + 376 ≤ 2 ^ 64` on the config data pointer (without it nothing is read back), its final settled
+       price equals, and its final state byte equals or is `TERMINATED` relative to, the CPI OUTPUT state `sC`
+       (the state `cpiUpdateOracle` returns inside `CrankOut`), not the pre-state `s`.
     4. `ewmaOracle_triggerSettle_requires_active_and_fresh_pyth`: settlement needs an ACTIVE market and a settle
        feed within its maximum age.
     5. `clampAfterHoursBandU64_within_band`, 6. `clampAfterHoursBandU64_step_le`,
        7. `clampAfterHoursBandU64_edge_stalls`: with the after-hours band on, a mark inside the band around the
        last live price stays inside it, never moves further than the candidate, and stalls at the band edge. -/
-promise_theorem ewma_oracle_clamp_promises := ewmaOracle_crank_price_clamp_and_horizon ∧
+story_theorem ewma_oracle_clamp_promises := ewmaOracle_crank_price_clamp_and_horizon ∧
   ewmaOracle_init_pins_authorities ∧ ewmaOracle_terminal_monotonic ∧
   ewmaOracle_triggerSettle_requires_active_and_fresh_pyth ∧ clampAfterHoursBandU64_within_band ∧
   clampAfterHoursBandU64_step_le ∧ clampAfterHoursBandU64_edge_stalls
 
 /-- **Oracle clamp and authority, both programs.** -/
-promise_theorem oracle_clamp_and_ewma_promises := oracle_adapter_clamp_promises ∧ ewma_oracle_clamp_promises
+story_theorem oracle_clamp_and_ewma_promises := oracle_adapter_clamp_promises ∧ ewma_oracle_clamp_promises
 
 /-! ## 3. Matcher, LimitMatcher and OracleAmmMatcher -/
 
@@ -120,7 +116,7 @@ promise_theorem oracle_clamp_and_ewma_promises := oracle_adapter_clamp_promises 
     4. `matcher_notional_weighted_discount_bound`, 5. `matcher_one_atom_opposite`,
        6. `matcher_searchDiscount_exact`: the spread discount is at most half the spread, one opposing atom
        against a side of 1_000_000 earns zero discount, and the on-chain search returns the exact floor. -/
-promise_theorem matcher_user_promises := matcher_init_pins_authorities ∧ matcher_config_requires_authority ∧
+story_theorem matcher_user_promises := matcher_init_pins_authorities ∧ matcher_config_requires_authority ∧
   matcher_match_return_header_and_bounds ∧ matcher_notional_weighted_discount_bound ∧ matcher_one_atom_opposite ∧
   matcher_searchDiscount_exact
 
@@ -138,7 +134,7 @@ promise_theorem matcher_user_promises := matcher_init_pins_authorities ∧ match
        partner by `min fill remaining` never underflows and reaches zero when the fill covers it. That a
        compiled fill performs exactly this partner decrement is NOT among these conjuncts.
     10. `limitMatcher_crankTrailing_requires_active`: the trailing crank only runs on an ACTIVE market. -/
-promise_theorem limit_matcher_user_promises := limitMatcher_place_requires_owner_signer ∧
+story_theorem limit_matcher_user_promises := limitMatcher_place_requires_owner_signer ∧
   limitMatcher_match_checks_lpPfl_and_caller ∧ limitMatcher_trigger_price_sound ∧
   limitMatcher_stop_trigger_direction ∧ limitMatcher_trailing_trigger_direction ∧
   tryFillOrderSlot_untriggered_stop_requires_trigger ∧ limitMatcher_oco_cancel_clears_slot ∧
@@ -151,15 +147,18 @@ promise_theorem limit_matcher_user_promises := limitMatcher_place_requires_owner
     and said nothing about the instruction. Conjuncts, in order:
     1. `oracleAmm_init_pins_lpPfl_and_authorities`: a successful init had a signing context, a non-zero LP
        portfolio key, an executable external program different from this one, and in-range risk parameters.
-       The writes it lists (magic, LP key and program key copied into the context, adapter PDA check) are
-       stated on intermediate states that the statement does not tie to the final state, so they show that
-       the copies ran from those accounts, not what the final context holds.
+       Its account witnesses (`∃ ctx lpPflAcc percProg progId ..`) carry NO parser binding: no equation ties
+       them to the instruction's account list. The writes it lists (magic, LP key and program key copied into
+       the context, adapter PDA check) are stated on intermediate states that the statement does not tie to
+       the final state, so they show that the copies ran from those accounts, not what the final context holds.
     2. `ammMarketSlot`: the allowed-market lookup `findAmmMarketSlotLoop` is read-only, and an index it returns
        inside the allowed count (at most `MAX_LEGS`) holds exactly the requested market id. (A lemma about the
        lookup alone. No conjunct here ties a quote's market slot to this lookup.)
-    3. `oracleAmm_match_bounds_and_return_header`: a successful quote names the pinned LP portfolio, reads the
-       feed of an allowed market, writes a well-formed return header echoing the request sequence, and fills at
-       most the requested quantity.
+    3. `oracleAmm_match_bounds_and_return_header`: a successful quote parses three strict accounts and names the
+       pinned LP portfolio. Only under `SpanValid d AmmOff.size` on the context data does it conclude the rest:
+       a well-formed return header echoing the request sequence, a fill of at most the requested quantity, and
+       a feed parse for an allowed market slot. That feed parse is stated on existential states `s0 s1` which
+       the statement does not tie to the entry state.
     4. `ammImEntryCap`: a passing `requireAmmImEntryCap` means total IM plus the fill's IM
        `max(linear IM, min MM)` is at most one tenth of equity (the 10% entry cap). That the quote body runs this
        check together with the feed, inventory and utilization caps is `quoteBody_risk_and_header` in
@@ -169,19 +168,18 @@ promise_theorem limit_matcher_user_promises := limitMatcher_place_requires_owner
     6. `parseOracleFeed_pins_feed`: the price comes from the pinned feed account and owner.
     7. `oracleAmm_nonReducing_clamp_exact`, 8. `oracleAmm_reducing_clamp_exact_from`: inventory-increasing and
        reducing fills are sized and priced exactly as `AmmQuoteBounds` states. In 8 the feed chain starts at the
-       quote's entry state. In 7 and 9 `AmmFeedAccepted` quantifies its starting state existentially, so those
-       two only say that SOME clock-and-feed chain was accepted for this slot and feed account.
-    9. `oracleAmm_blackout_fail_closed`: a successful quote yields such an accepted-feed chain (start state not
-       pinned, see 7). The entry-anchored form is the feed part of conjunct 8.
-    10. `oracleAmm_spread_edge_nonneg`: a non-reducing fill is priced on the AMM's side of the mark. -/
-promise_theorem oracle_amm_user_promises := oracleAmm_init_pins_lpPfl_and_authorities ∧
+       quote's entry state. In 7 `AmmFeedAccepted` quantifies its starting state existentially, so 7 only says
+       that SOME clock-and-feed chain was accepted for this slot and feed account (the blackout fail-closed
+       fact: no accepted feed, no quote). The entry-anchored form is the feed part of conjunct 8.
+    9. `oracleAmm_spread_edge_nonneg`: a non-reducing fill is priced on the AMM's side of the mark. -/
+story_theorem oracle_amm_user_promises := oracleAmm_init_pins_lpPfl_and_authorities ∧
   ammMarketSlot ∧ oracleAmm_match_bounds_and_return_header ∧ ammImEntryCap ∧
   quotedFill_le_maxQty ∧ parseOracleFeed_pins_feed ∧ oracleAmm_nonReducing_clamp_exact ∧
-  oracleAmm_reducing_clamp_exact_from ∧ oracleAmm_blackout_fail_closed ∧ oracleAmm_spread_edge_nonneg
+  oracleAmm_reducing_clamp_exact_from ∧ oracleAmm_spread_edge_nonneg
 
 /-- **Matcher suite.** The three matchers together. Only `Matcher` has a reconfiguration promise
     (`matcher_config_requires_authority`). `OracleAmmMatcher` has no config opcode, see above. -/
-promise_theorem matcher_suite_user_promises := matcher_user_promises ∧ limit_matcher_user_promises ∧
+story_theorem matcher_suite_user_promises := matcher_user_promises ∧ limit_matcher_user_promises ∧
   oracle_amm_user_promises
 
 /-! ## 4. Non-vacuous witness -/

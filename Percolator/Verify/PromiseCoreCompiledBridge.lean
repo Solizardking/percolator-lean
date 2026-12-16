@@ -161,36 +161,16 @@ theorem withdrawCollateral_summary
   obtain ⟨b, auth, _, owner, _, funded, margin, _⟩ := handleWithdrawCollateral_spec hB hPol hNe22 run
   exact ⟨b, auth.signer, owner, funded, margin⟩
 end Vault
-/-- State of the `handleLiquidate` freshness loop: `settled` plus two stack frames (market array, loop context). -/
-def liqFreshState (settled : SvmState) (mkt pid trail : Ptr) (trailCnt : UInt64) : SvmState :=
-  let arr := settled.stackSp - 8
-  let s₂ := (withStackSp settled arr).writeU64 (arr + 0) mkt
-  let ctx := s₂.stackSp - 40
-  (((((withStackSp s₂ ctx).writeU64 (ctx + 0) pid).writeU64 (ctx + 8) arr).writeU64 (ctx + 16) 1).writeU64
-    (ctx + 24) trail).writeU64 (ctx + 32) trailCnt
-local macro "peel " h:ident " with " v:rcasesPat st:ident run:ident : tactic =>
-  `(tactic| obtain ⟨$v, $st, $run, $h⟩ := (bind_ok_iff _ _ _ _ _).mp $h)
-open Lean in
-local elab "ta_priv% " id:ident : term => pure (mkConst (mkPrivateNameCore `Percolator.Core.TradeAndLiqOps
-    (`Percolator.Core.TradeAndLiqOps ++ id.getId)))
-private theorem liq_alloc {β : Type} {n : UInt64} {f : Ptr → SolanaM β} {r : β} {s s' : SvmState}
-    (h : (stackAlloc n >>= f) s = .ok r s') : ∃ s₁, s₁ = withStackSp s (s.stackSp - ((n + 7) &&&
-      0xFFFFFFFFFFFFFFF8)) ∧ f (s.stackSp - ((n + 7) &&& 0xFFFFFFFFFFFFFFF8)) s₁ = .ok r s' := by
-  obtain ⟨p, s₁, h1, h2⟩ := (bind_ok_iff ..).mp h
-  obtain ⟨rfl, rfl⟩ := (stackAlloc_ok_iff ..).mp h1
-  exact ⟨_, rfl, h2⟩
-private theorem liq_find {f mid i found : UInt64} {s t : SvmState}
-    (h : Core.Kernels.findLegLoop f mid i s = .ok found t) : t = s :=
-  (Percolator.Core.Kernels.Specs.findLegLoop_spec _ _ _ _ _ _ h).1
-/-- Op 12 `handleLiquidate`, read off the successful run. Every state below is the output of a handler step
-    chained from `input` and `s`: the parsed accounts, the clock sample `slot`, the leg index `i` found for
-    the market, and `settled`, the state after that leg is settled (the mode is instruction byte 1). The
-    freshness loop succeeds on `fresh`, which is `settled` plus two stack frames, so (given the portfolio
+/-- Op 12 `handleLiquidate`, read off `handleLiquidate_spec` (the one symbolic execution of the handler). Every
+    state below is the output of a handler step chained from `input` and `s`: the parsed accounts, the clock
+    sample `slot`, the leg index `i` found for the market, and `settled`, the state after that leg is settled
+    (the mode is instruction byte 1). `trail` and `trailCnt` (cursor and count of trailing accounts) are the
+    outputs of the handler's own trailing-account block `liqTrail` on the instruction's account count and mode.
+    The freshness loop succeeds on `fresh`, which is `settled` plus two stack frames, so (given the portfolio
     frame and stack room) every active non-flat leg of the victim was refreshed at `slot` before any fee or
     takeover. Liquidatable: a shortfall, or the `UInt64` sum capital + lock + PnL is below the cached MM.
-    NOT claimed: `trail` and `trailCnt` (cursor and count of trailing accounts, stored in the loop context)
-    are not pinned, `post` is not described, and the fee cap of `handleLiquidate_spec` is left out because
-    that spec pins neither `maxFee` nor the transfer states. -/
+    NOT claimed: `post` is not described, and the fee cap of `handleLiquidate_spec` is left out because that
+    spec pins neither `maxFee` nor the transfer states. -/
 theorem liquidate_summary {input : Ptr} {s post : SvmState} (run : handleLiquidate input s = .ok () post) :
     ∃ (dex mkt victim liqTok mint vault tokProg : AccountView) (ix : LeanSVM.ByteSlice) (pid : Ptr)
       (parsed clockPost settled fresh afterFresh : SvmState) (slot i shortfall trailCnt : UInt64) (trail : Ptr),
@@ -201,6 +181,8 @@ theorem liquidate_summary {input : Ptr} {s post : SvmState} (run : handleLiquida
         .ok i clockPost ∧
       Core.Kernels.settleAndRefreshLeg dex.dataPtr mkt.dataPtr victim.dataPtr i slot
         ((if ix.len > 1 then parsed.readU8 (ix.ptr + 1) else 0) == 0) clockPost = .ok shortfall settled ∧
+      liqTrail (parsed.readU64 input) (if ix.len > 1 then parsed.readU8 (ix.ptr + 1) else 0) tokProg
+        (liqArrState settled mkt) = .ok (trail, trailCnt) (liqArrState settled mkt) ∧
       fresh = liqFreshState settled mkt pid trail trailCnt ∧ Core.Kernels.checkAllLegsFreshLoop
         victim.dataPtr (settled.stackSp - 8 - 40) slot 0 false fresh = .ok () afterFresh ∧
       (portfolioLayout.frame victim.dataPtr → StackRoom fresh 192 → ∀ j : UInt64, j.toNat < 8 →
@@ -209,26 +191,10 @@ theorem liquidate_summary {input : Ptr} {s post : SvmState} (run : handleLiquida
       (0 < shortfall ∨ (PortfolioHeader.read settled victim.dataPtr).capital +
         (legAt settled victim.dataPtr i).lockedMm + (legAt settled victim.dataPtr i).posPnl <
         (legAt settled victim.dataPtr i).cachedMm) := by
-  unfold handleLiquidate at run
-  peel run with ⟨dex, mkt, victim, liqTok, mint, vault, tokProg, ix, pid⟩ parsed hParse
-  iterate 2
-    svm_symexec run
-    replace run := conditionalRead (HandlerStepAuto.step_if_bind run) rfl rfl
-  svm_symexec run using [ta_priv% checkDexMarketPortfolio, Core.Kernels.checkDexVaultAndMint,
-    Core.Kernels.checkTokenProg]
-  peel run with slot clockPost hClock
-  svm_symexec run using [Percolator.Core.Kernels.checkOracleFresh, liq_find]
-  subst_vars
-  peel run with shortfall settled hSettle
-  svm_symexec +split run using [liq_alloc]
-  all_goals
-    peel run with _ afterFresh hFresh
-    svm_symexec run
-    subst_vars
-    simp only [show (8 + 7 : UInt64) &&& 0xFFFFFFFFFFFFFFF8 = 8 from by decide,
-      show (40 + 7 : UInt64) &&& 0xFFFFFFFFFFFFFFF8 = 40 from by decide] at hFresh
-    exact ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, hParse, hClock, hfindLegLoop, hSettle, rfl,
-      hFresh, fun hl hr => checkAllLegsFreshLoop_snapshot (locked := false) hl hr hFresh, by assumption⟩
+  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, hParse, hClock, hFind, -, hSettle, hTrail, hFresh,
+    -, -, hGuard, -⟩ := handleLiquidate_spec run
+  exact ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, hParse, hClock, hFind, hSettle, hTrail, rfl, hFresh,
+    fun hl hr => checkAllLegsFreshLoop_snapshot (locked := false) hl hr hFresh, hGuard⟩
 
 /-! ### Token-2022 guards -/
 /-- `handleInitDex` rejects every mint carrying an accounting- or ABI-breaking Token-2022 extension

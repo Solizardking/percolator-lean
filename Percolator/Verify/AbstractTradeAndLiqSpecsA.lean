@@ -204,5 +204,27 @@ def LiquidationFeeTransfer (dex liqTok mint vault tokProg : AccountView)
     (fee : UInt64) : Prop :=
   fee = 0 ∨ ∃ (decimals bump : UInt8) (pre post : SvmState), LeanSVM.CPI.tokenTransferCheckedSigned tokProg vault mint
     liqTok vault fee decimals TAG_DEX_VAULT (AccountView.keyPtr dex) bump pre = .ok () post
+/-- The trailing-account block of `handleLiquidate`, verbatim from its source: from the instruction's account
+count `n` and `mode`, the cursor to and the count of the accounts after the fixed ones (7, or 9 for takeover). -/
+def liqTrail (n : UInt64) (mode : UInt8) (tokProg : AccountView) : SolanaM (Ptr × UInt64) :=
+  if mode == 1 then do
+    SolanaM.require (n >= 9) Err.notEnoughAccountKeys
+    let lpTmp ← AccountView.nextCursor tokProg
+    let loTmp ← AccountView.nextCursor lpTmp
+    let tc := if n > 9 then n - 9 else 0
+    let ts ← if tc > 0 then AccountView.nextCursor loTmp else pure 0
+    pure (ts, tc)
+  else do
+    let tc := if n > 7 then n - 7 else 0
+    let ts ← if tc > 0 then AccountView.nextCursor tokProg else pure 0
+    pure (ts, tc)
+/-- `settled` plus the one-entry market array frame that `handleLiquidate` pushes before its freshness walk. -/
+def liqArrState (settled : SvmState) (mkt : Ptr) : SvmState :=
+  (withStackSp settled (settled.stackSp - 8)).writeU64 (settled.stackSp - 8) mkt
+/-- State of the `handleLiquidate` freshness loop: `liqArrState` plus the 40-byte loop context frame. -/
+def liqFreshState (settled : SvmState) (mkt pid trail : Ptr) (trailCnt : UInt64) : SvmState :=
+  let ctx := settled.stackSp - 8 - 40
+  (((((withStackSp (liqArrState settled mkt) ctx).writeU64 ctx pid).writeU64 (ctx + 8)
+    (settled.stackSp - 8)).writeU64 (ctx + 16) 1).writeU64 (ctx + 24) trail).writeU64 (ctx + 32) trailCnt
 end Percolator.Verify.AbstractTradeAndLiqSpecs
 #eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractTradeAndLiqSpecs."

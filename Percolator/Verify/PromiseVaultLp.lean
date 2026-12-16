@@ -229,7 +229,7 @@ def vaultLp (cash S mine im : Nat) : Lp := ⟨.idle, 0, cash, 0, S, mine, 0, im,
 /-- Other LPs' ledger steps are admissible environment moves: they satisfy the no-dilution rely. -/
 theorem vault_step_admissible {s : Lp} {q : Pool} (h : VaultStep ⟨s.cash, s.shares, 0, 0⟩ q)
     (hS : 0 < s.shares) (hLock : s.mine < q.shares) : Env s { s with cash := q.nav, shares := q.shares } :=
-  ⟨rfl, rfl, rfl, rfl, Nat.le_refl _, Nat.le_refl _, fun _ => hLock,
+  ⟨⟨rfl, rfl, rfl, rfl, Nat.le_refl _, Nat.le_refl _, fun _ => hLock⟩,
     fun _ => (vault_step_no_dilution h hS).2.1⟩
 
 /-- **Queued exit fairness, sovereign exit with inventory.** For an LP with `mine < S` shares on a vault
@@ -267,20 +267,9 @@ theorem vault_ledger_witness : AbstractTrace VaultStep ⟨1_000, 2_000, 0, 0⟩ 
     (`300 > (1000 - 250) / 5`), one reducing fill clears it, and the LP is paid `250` after exactly
     `delay + 3 = 4` attempts, so the attempt bound is tight. -/
 theorem vault_exit_witness :
-    Play (game 1) (vaultLp 1_000 2_000 500 300) 4 ⟨.done, 0, 750, 0, 1_500, 0, 250, 0, 250⟩ 4 := by
-  have h₄ : Play (game 1) ⟨.queued, 0, 1_000, 0, 2_000, 500, 250, 0, 0⟩ 1
-      ⟨.done, 0, 750, 0, 1_500, 0, 250, 0, 250⟩ 1 :=
-    play_turn (t := ⟨.queued, 0, 1_000, 0, 2_000, 500, 250, 0, 0⟩) (by decide)
-      (env_refl ⟨by decide, by decide⟩) (.stop _ 0 rfl)
-  have h₃ : Play (game 1) ⟨.queued, 0, 1_000, 0, 2_000, 500, 250, 300, 0⟩ 2
-      ⟨.done, 0, 750, 0, 1_500, 0, 250, 0, 250⟩ 2 :=
-    play_turn (t := ⟨.queued, 0, 1_000, 0, 2_000, 500, 250, 300, 0⟩) (by decide)
-      (env_refl ⟨by decide, by decide⟩) h₄
-  have h₂ : Play (game 1) ⟨.queued, 1, 1_000, 0, 2_000, 500, 250, 300, 0⟩ 3
-      ⟨.done, 0, 750, 0, 1_500, 0, 250, 0, 250⟩ 3 :=
-    play_turn (t := ⟨.queued, 1, 1_000, 0, 2_000, 500, 250, 300, 0⟩) (by decide)
-      (env_refl ⟨by decide, by decide⟩) h₃
-  exact play_turn (t := vaultLp 1_000 2_000 500 300) (by decide) (env_refl ⟨by decide, by decide⟩) h₂
+    Play (game 1) (vaultLp 1_000 2_000 500 300) 4 ⟨.done, 0, 750, 0, 1_500, 0, 250, 0, 250⟩ 4 :=
+  play_quiet (by decide) ⟨by decide, by decide⟩ <| play_quiet (by decide) ⟨by decide, by decide⟩ <|
+    play_quiet (by decide) ⟨by decide, by decide⟩ <| play_quiet (by decide) ⟨by decide, by decide⟩ (.stop _ 0 rfl)
 
 end Percolator.Verify.PromiseVaultLp
 

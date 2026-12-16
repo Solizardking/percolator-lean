@@ -3,8 +3,7 @@ import Percolator.Verify.AbstractTradeAndLiqSpecsA
 matcher CPI frames. -/
 namespace Percolator.Verify.AbstractTradeAndLiqSpecs
 open LeanSVM LeanSVM.Input LeanSVM.Math LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.SymExec
-open WireAuto.CpiBufAuto
-open Percolator.Core.TradeAndLiqOps
+open WireAuto.CpiBufAuto Percolator.Core.TradeAndLiqOps
 open Percolator.Core.Kernels hiding getClockSlot
 local macro "peel " h:ident " with " v:rcasesPat st:ident run:ident : tactic =>
   `(tactic| obtain ⟨$v, $st, $run, $h⟩ := (bind_ok_iff _ _ _ _ _).mp $h)
@@ -19,9 +18,13 @@ theorem conditionalRead {α β : Type} {c : Prop} [Decidable c] {a b : SolanaM �
   by_cases hc : c
   all_goals simpa only [hc, ↓reduceIte, Bind.bind, SolanaM.bind, ha, hb] using run
 private theorem ta_alloc {β : Type} {n : UInt64} {f : Ptr → SolanaM β} {r : β} {s s' : SvmState}
-    (h : (stackAlloc n >>= f) s = .ok r s') : ∃ p s₁, s₁ = withStackSp s p ∧ f p s₁ = .ok r s' :=
-  let ⟨p, s₁, h1, h2⟩ := (bind_ok_iff ..).mp h
-  ⟨p, s₁, ((stackAlloc_ok_iff ..).mp h1).2, h2⟩
+    (h : (stackAlloc n >>= f) s = .ok r s') : ∃ s₁, s₁ = withStackSp s (s.stackSp - ((n + 7) &&&
+      0xFFFFFFFFFFFFFFF8)) ∧ f (s.stackSp - ((n + 7) &&& 0xFFFFFFFFFFFFFFF8)) s₁ = .ok r s' := by
+  obtain ⟨p, s₁, h1, h2⟩ := (bind_ok_iff ..).mp h
+  obtain ⟨rfl, rfl⟩ := (stackAlloc_ok_iff ..).mp h1
+  exact ⟨_, rfl, h2⟩
+private theorem ta_k : (8 + 7 : UInt64) &&& 0xFFFFFFFFFFFFFFF8 = 8 ∧ (40 + 7 : UInt64) &&& 0xFFFFFFFFFFFFFFF8 = 40 := by
+  decide
 private theorem ta_xfer {β : Type} {tp src mint dst auth : AccountView} {amt : UInt64} {dec : UInt8} {tag : UInt32}
     {seed : Ptr} {bump : UInt8} {f : Unit → SolanaM β} {r : β} {s s' : SvmState}
     (h : (CPI.tokenTransferCheckedSigned tp src mint dst auth amt dec tag seed bump >>= f) s = .ok r s') :
@@ -36,26 +39,30 @@ private theorem ta_fee {a b m : UInt64} (h : a.toNat + b.toNat < 2 ^ 64) :
 private theorem findLeg_readOnly {f mid i found : UInt64} {s t : SvmState}
     (h : findLegLoop f mid i s = .ok found t) : t = s :=
   (Percolator.Core.Kernels.Specs.findLegLoop_spec _ _ _ _ _ _ h).1
-/-- The liquidation reaches the unconditional freshness check in both modes.
-Each active non-flat leg is checked before either fee charging or position
-takeover. Flat claim slots are outside the loop's freshness requirement. -/
+/-- THE one symbolic execution of a successful `handleLiquidate` (Op 12), chained from `input` and `s`: the
+parsed accounts, the clock sample `slot`, the leg `i` its `findLegLoop` selects, and `settled` after that leg is
+settled with bankruptcy flag `mode == 0` (`mode` is instruction byte 1). `trail`/`trailCnt` are the outputs of the
+source's own block `liqTrail` on the instruction's account count and mode. The freshness loop succeeds on
+`liqFreshState`, the two equity sums do not overflow, the liquidatable guard holds, and the fee is capped. -/
 theorem handleLiquidate_spec {input : Ptr} {s post : SvmState} (h : handleLiquidate input s = .ok () post) :
-    ∃ (dex mkt victim liqTok mint vault tokProg : AccountView) (slice : LeanSVM.ByteSlice)
-    (pid : Ptr) (parsed : SvmState) (slot context : UInt64) (beforeFresh afterFresh : SvmState),
+    ∃ (dex mkt victim liqTok mint vault tokProg : AccountView) (slice : LeanSVM.ByteSlice) (pid trail : Ptr)
+    (parsed clockPost settled afterFresh : SvmState) (slot i shortfall trailCnt maxFee fee : UInt64),
     LiquidateBaseAccs.unpack input s = .ok (dex, mkt, victim, liqTok, mint, vault, tokProg, slice, pid) parsed ∧
-    checkAllLegsFreshLoop (AccountView.dataPtr victim) context slot 0 false beforeFresh = .ok () afterFresh ∧
-    (portfolioLayout.frame (AccountView.dataPtr victim) → StackRoom beforeFresh 192 → ∀ j : UInt64, j.toNat < 8 →
-    (legAt beforeFresh (AccountView.dataPtr victim) j).active ≠ 0 →
-    (legAt beforeFresh (AccountView.dataPtr victim) j).side ≠ SIDE_FLAT →
-    (legAt beforeFresh (AccountView.dataPtr victim) j).lastRefreshSlot = slot) ∧
-    ∃ (i : UInt64) (settled : SvmState) (maxFee fee : UInt64), fee.toNat = liquidationFee maxFee.toNat
-    (PortfolioHeader.read settled (AccountView.dataPtr victim)).capital.toNat
-    (legAt settled (AccountView.dataPtr victim) i).lockedMm.toNat ∧
-    LiquidationFeeTransfer dex liqTok mint vault tokProg fee ∧
-    ∃ (mode : UInt8) (shortfall : UInt64) (clockPost : SvmState),
-      Percolator.Core.Kernels.getClockSlot parsed = .ok slot clockPost ∧
-      settleAndRefreshLeg (AccountView.dataPtr dex) (AccountView.dataPtr mkt)
-        (AccountView.dataPtr victim) i slot (mode == 0) clockPost = .ok shortfall settled := by
+    Percolator.Core.Kernels.getClockSlot parsed = .ok slot clockPost ∧
+    findLegLoop victim.dataPtr (clockPost.readU64 (mkt.dataPtr + Market.marketIdOff)) 0 clockPost = .ok i clockPost ∧
+    i < MAX_LEGS ∧ settleAndRefreshLeg dex.dataPtr mkt.dataPtr victim.dataPtr i slot
+      ((if slice.len > 1 then parsed.readU8 (slice.ptr + 1) else 0) == 0) clockPost = .ok shortfall settled ∧
+    liqTrail (parsed.readU64 input) (if slice.len > 1 then parsed.readU8 (slice.ptr + 1) else 0) tokProg
+      (liqArrState settled mkt) = .ok (trail, trailCnt) (liqArrState settled mkt) ∧
+    checkAllLegsFreshLoop victim.dataPtr (settled.stackSp - 8 - 40) slot 0 false
+      (liqFreshState settled mkt pid trail trailCnt) = .ok () afterFresh ∧
+    (PortfolioHeader.read settled victim.dataPtr).capital.toNat + (legAt settled victim.dataPtr i).lockedMm.toNat <
+      2 ^ 64 ∧ ((PortfolioHeader.read settled victim.dataPtr).capital +
+      (legAt settled victim.dataPtr i).lockedMm).toNat + (legAt settled victim.dataPtr i).posPnl.toNat < 2 ^ 64 ∧
+    (shortfall > 0 ∨ (PortfolioHeader.read settled victim.dataPtr).capital + (legAt settled victim.dataPtr i).lockedMm +
+      (legAt settled victim.dataPtr i).posPnl < (legAt settled victim.dataPtr i).cachedMm) ∧
+    fee.toNat = liquidationFee maxFee.toNat (PortfolioHeader.read settled victim.dataPtr).capital.toNat
+      (legAt settled victim.dataPtr i).lockedMm.toNat ∧ LiquidationFeeTransfer dex liqTok mint vault tokProg fee := by
   unfold handleLiquidate at h
   peel h with ⟨dex, mkt, victim, liqTok, mint, vault, tokProg, slice, pid⟩ parsed hParse
   iterate 2
@@ -69,13 +76,16 @@ theorem handleLiquidate_spec {input : Ptr} {s post : SvmState} (h : handleLiquid
   peel h with shortfall settled hSettle
   svm_symexec +split h using [ta_alloc]
   all_goals
-    peel h with _ beforeFee hFresh
+    subst_vars
+    simp only [ta_k, UInt64.add_zero] at *
+    peel h with _ afterFresh hFresh
     svm_symexec h using [Percolator.Core.Kernels.sideEffQty]
     iterate 3 skipStep h
     peel h with maxFee s3 hM
-    refine ⟨dex, mkt, victim, liqTok, mint, vault, tokProg, slice, pid, parsed, slot, _, _, beforeFee, hParse, hFresh,
-      fun hl hr => checkAllLegsFreshLoop_snapshot (locked := false) hl hr hFresh, _, settled, maxFee, _,
-      ta_fee hadd, ?_, _, shortfall, _, hClock, hSettle⟩
+    refine ⟨dex, mkt, victim, liqTok, mint, vault, tokProg, slice, pid, _, parsed, _, settled, afterFresh, slot, _,
+      shortfall, _, maxFee, _, hParse, hClock, hfindLegLoop, hreq_3, hSettle, ?_, hFresh, hadd, hadd_1,
+      by assumption, ta_fee hadd, ?_⟩
+    · simp [liqTrail, liqArrState, Bind.bind, SolanaM.bind, SolanaM.require, SolanaM.pure, Pure.pure, *]
     rcases ifRun h with ⟨_, h⟩ | ⟨_, h⟩
     all_goals
       first
