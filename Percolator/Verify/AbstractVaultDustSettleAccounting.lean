@@ -6,22 +6,27 @@ Issue #194 (`handleSettleMaturedWithdrawVault`, Op 9): maturity and ledger accou
 permissionless settle, stated against the ENTRY state `s` and the FINAL state `t` of the handler.
 
 `compiled_settle_matured_accounting` proves `SettleAccounting input s t`. Under the premises `SettlePre`
-(serialized-input geometry `SettleGeom`, at most 255 accounts, 2416 bytes of stack room), with every "old"
-value read at the entry state `s` and `pend = receipt.pendingWithdrawShares`:
+(serialized-input geometry `SettleGeom`, at most 255 accounts, 2416 bytes of stack room) it gives `SettleRun`,
+with every "old" value read at the entry state `s` and `pend = receipt.pendingWithdrawShares`:
 
 * `SettleMatured`: the request exists, `s.slot` is past `withdrawUnlockSlot` and the receipt lockup, and the
   burn bounds hold (`pend <= totalPendingShares`, `pend <= receipt.shares <= totalShares`, dead-share reserve).
-* The payout is at most the live pro-rata NAV `floor(pend * cap / totalShares)` (`cap` returned by the
-  handler's own `loadFreshPvNav` run, `SettleNav`) and at most the request-time `receipt.exitCapPayout`.
-* `SettleLedger a s sPost` on the NAMED pre-CPI post-write state `sPost`: `receipt.pendingWithdrawShares = 0`,
-  `receipt.shares`, `vault.totalPendingShares` and `vault.totalShares` each decreased by exactly `pend`.
-* `SettlePaid`: the run from `sPost` to `t` (exit gate on `t`, `t = sPost` when `payout = 0`, otherwise ONE
-  Core `WithdrawCollateral` CPI whose amount argument is `payout`).
+* The execution equations from `s` to `t`: clock read, market count and cursor, the handler's own
+  `loadFreshPvNav` run (returning `cap`), spot check, `settleWrites` (queue gate, accrual, burn, receipt
+  update) to the NAMED pre-CPI state `sPost`, and the payment run `hwCpi` to `t`. No state is existential
+  under a frame only.
+* The payout is EXACTLY `settlePay cap pend totalShares receipt.exitCapPayout`: the live pro-rata NAV
+  `floor(pend * cap / totalShares)` capped by the request-time exit cap (bounds: `settlePay_le`).
+* `SettleLedger a s sPost`: `receipt.pendingWithdrawShares = 0`, and `receipt.shares`,
+  `vault.totalPendingShares`, `vault.totalShares` each decreased by exactly `pend`.
+* `SettlePaid`: the exit gate on `t`, `t = sPost` when the payout is `0`, otherwise ONE Core
+  `WithdrawCollateral` CPI whose amount argument is the exact payout.
 
-`SettleRun.final_ledger` then proves `SettleLedger a s t` ON THE FINAL STATE `t` from the predicate alone:
-unconditionally when `payout = 0`, and for a paying run under the explicit premise `CoreCpiKeeps` (the Core
-CPI of this run does not write vault or receipt data). That premise is NOT derived here. Without it the ledger words of
-a paying run are proved on `sPost` only. No intermediate state is left unconnected from `s` or from `t`.
+`SettleRun.final_unique` proves from the predicate alone that `SettleRun` determines `t`, so no fabricated
+final state satisfies it. `SettleLedger.final` proves `SettleLedger a s t` ON THE FINAL STATE `t`:
+unconditionally when the payout is `0`, and for a paying run under the explicit premise `CoreCpiKeeps` (the
+Core CPI of this run does not write vault or receipt data). That premise is NOT derived here. Without it the
+ledger words of a paying run are proved on `sPost` only.
 -/
 
 open LeanSVM.AccountView (dataPtr keyPtr ownerPtr nextCursor)
@@ -59,11 +64,18 @@ def SettleLedger (a : SettleAccs) (s x : SvmState) : Prop :=
   (x.readU64 (dataPtr a.vault + PvOff.totalShares)).toNat =
     (s.readU64 (dataPtr a.vault + PvOff.totalShares)).toNat - pend
 
-/-- `cap` is the realized capital returned by the handler's own live NAV load, run at `s.slot` on a state
-    `pre` that differs from the entry state only on the stack and the `totalPendingShares` word. -/
-def SettleNav (a : SettleAccs) (s : SvmState) (cap : UInt64) : Prop :=
-  ∃ (mCtx : Ptr) (pre navOut : SvmState) (nav : UInt64), MemStackOr s pre (PendFoot a) ∧
-    loadFreshPvNav (dataPtr a.vault) a.vaultPfl a.percProg mCtx s.slot 0 pre = .ok (cap, nav) navOut
+/-- Op 9 state after the queue decrement, from the post-clock state `sC`. -/
+def settleQueued (a : SettleAccs) (sC : SvmState) : SvmState :=
+  sC.writeU64 (dataPtr a.vault + PvOff.totalPendingShares)
+    (sC.readU64 (dataPtr a.vault + PvOff.totalPendingShares) -
+      sC.readU64 (dataPtr a.receipt + PvRecOff.pendingWithdrawShares))
+
+/-- Op 9 state at the live NAV load: `settleQueued` plus the 24-byte market context `(mk, percProg key, nm)`
+    allocated at `(settleQueued a sC).stackSp - 24`. -/
+def settleCtx (a : SettleAccs) (sC : SvmState) (mk nm : UInt64) : SvmState :=
+  let m := (settleQueued a sC).stackSp - 24
+  (((withStackSp (settleQueued a sC) m).writeU64 (m + 0) mk).writeU64 (m + 8) (keyPtr a.percProg)).writeU64
+    (m + 16) nm
 
 /-- Premises of the Op 9 readbacks: input geometry, serialized account count and stack room at entry. -/
 structure SettlePre (a : SettleAccs) (n : UInt64) (s : SvmState) : Prop where
@@ -72,19 +84,29 @@ structure SettlePre (a : SettleAccs) (n : UInt64) (s : SvmState) : Prop where
   room : 2416 ≤ s.stackSp.toNat
   hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat
 
-/-- A successful Op 9 run from entry `s` to final `t`: maturity at `s`, the payout bounds, the pre-CPI state
-    `sPost` (differing from `s` only on the stack, `PendFoot` and `SettleFoot`) with its ledger words, and the
-    run from `sPost` to `t` (`SettlePaid`). -/
-def SettleRun (a : SettleAccs) (s t : SvmState) : Prop :=
-  SettleMatured a s ∧ ∃ (cap payout : UInt64) (sPost : SvmState), SettleNav a s cap ∧
-    payout.toNat ≤ (s.readU64 (dataPtr a.receipt + PvRecOff.pendingWithdrawShares)).toNat * cap.toNat /
-      (s.readU64 (dataPtr a.vault + PvOff.totalShares)).toNat ∧
-    payout.toNat ≤ (s.readU64 (dataPtr a.receipt + PvRecOff.exitCapPayout)).toNat ∧
-    MemStackOr s sPost (fun x => PendFoot a x ∨ SettleFoot a x) ∧
-    SettleLedger a s sPost ∧ SettlePaid a payout sPost t
+/-- A successful Op 9 run from entry `s` to final `t`. Maturity holds at `s`, and EVERY later state is the
+    output of a handler run equation on an already determined input: the clock read (`sC`), the market count
+    `nm` and first market cursor `mk` on `settleQueued`, the live NAV load on `settleCtx` (returning `cap`),
+    the spot check (`aligned`), then `SettlePayout` (`settleWrites` to the pre-CPI state `sPost` with the
+    EXACT payout `settlePay`, and the payment run `hwCpi` to `t`). Derived on top: the ledger words of
+    `sPost` and `SettlePaid` for the exact payout written in entry-state words. -/
+def SettleRun (a : SettleAccs) (n : UInt64) (s t : SvmState) : Prop :=
+  SettleMatured a s ∧ ∃ (sC : SvmState) (mk nm cap nav : UInt64) (navOut aligned sPost : SvmState),
+    let pend := s.readU64 (dataPtr a.receipt + PvRecOff.pendingWithdrawShares)
+    let m := (settleQueued a sC).stackSp - 24
+    PercolatorVault.getClockSlot s = .ok s.slot sC ∧
+    pvDepositMktCount (dataPtr a.vault) a.vaultPfl (n - 1) (settleQueued a sC) = .ok nm (settleQueued a sC) ∧
+    (n > 11 → nextCursor a.percProg (settleQueued a sC) = .ok mk (settleQueued a sC)) ∧ (¬ n > 11 → mk = 0) ∧
+    loadFreshPvNav (dataPtr a.vault) a.vaultPfl a.percProg m s.slot 0 (settleCtx a sC mk nm) = .ok (cap, nav) navOut ∧
+    pvCheckDepositSpotAligned (dataPtr a.vault) a.vaultPfl a.percProg m true navOut = .ok () aligned ∧
+    SettlePayout a s.slot cap pend mk (if sC.readU64 (dataPtr a.vaultPfl + PflOff.totalIm) == 0 then n - 11
+      else (settleCtx a sC mk nm).readU64 (m + 16)) aligned sPost t ∧
+    SettleLedger a s sPost ∧ SettlePaid a (settlePay cap pend (s.readU64 (dataPtr a.vault + PvOff.totalShares))
+      (s.readU64 (dataPtr a.receipt + PvRecOff.exitCapPayout))) sPost t
 
 /-- Full accounting conclusion of a successful Op 9 run, bound to the final state `t`: all eleven accounts
-    are the handler's own cursor walk from the parsed input, and `SettleRun` holds under `SettlePre`. -/
+    are the handler's own cursor walk from the parsed input, and `SettleRun` holds under the premises
+    `SettlePre`. -/
 def SettleAccounting (input : Ptr) (s t : SvmState) : Prop :=
   ∃ (n : UInt64) (ix : LeanSVM.ByteSlice) (progId : Ptr) (a : SettleAccs),
     Input.parseIxOnly input s = .ok (n, a.vault, ix, progId) s ∧
@@ -93,19 +115,36 @@ def SettleAccounting (input : Ptr) (s t : SvmState) : Prop :=
     nextCursor a.dex s = .ok a.vaultPfl s ∧ nextCursor a.vaultPfl s = .ok a.vaultAuthPda s ∧
     nextCursor a.vaultAuthPda s = .ok a.mint s ∧ nextCursor a.mint s = .ok a.dexVault s ∧
     nextCursor a.dexVault s = .ok a.tokProg s ∧ nextCursor a.tokProg s = .ok a.percProg s ∧
-    (SettlePre a n s → SettleRun a s t)
+    (SettlePre a n s → SettleRun a n s t)
 
-/-- **Final-state ledger (Issue #194)**, proved from `SettleRun` alone: in the FINAL state `t` the receipt
-    request is cleared and the receipt shares, vault pending shares and vault total shares are each down by
-    exactly the request, whenever `payout = 0` (no premise) or the Core CPI leaves vault and receipt data
-    alone (`CoreCpiKeeps`, a premise). `payout` is the amount of the run's `SettlePaid`. -/
-theorem SettleRun.final_ledger {a : SettleAccs} {s t : SvmState} (run : SettleRun a s t) (G : SettleGeom a) :
-    ∃ (payout : UInt64) (sPost : SvmState),
-      payout.toNat ≤ (s.readU64 (dataPtr a.receipt + PvRecOff.exitCapPayout)).toNat ∧
-      SettleLedger a s sPost ∧ SettlePaid a payout sPost t ∧
-      (payout = 0 ∨ CoreCpiKeeps a sPost t → SettleLedger a s t) := by
-  obtain ⟨_, cap, payout, sPost, _, _, le, _, ⟨l1, l2, l3, l4⟩, paid⟩ := run
-  refine ⟨payout, sPost, le, ⟨l1, l2, l3, l4⟩, paid, fun keeps => ?_⟩
+/-- **No fabricated run (Issue #194)**, proved from the predicate alone: `SettleRun` determines the final
+    state. Two final states satisfying it from the same entry state are equal, so no state other than the
+    handler's own output (for instance one built from a payout of `0` when `settlePay` is `1`) satisfies it. -/
+theorem SettleRun.final_unique {a : SettleAccs} {n : UInt64} {s t t' : SvmState} (r : SettleRun a n s t)
+    (r' : SettleRun a n s t') : t = t' := by
+  obtain ⟨_, sC, mk, nm, cap, nav, navOut, aligned, sPost, c, k, m1, m0, v, al, ⟨_, _, _, w, p, _⟩, _⟩ := r
+  obtain ⟨_, sC', mk', nm', cap', nav', navOut', aligned', sPost', c', k', m1', m0', v', al', ⟨_, _, _, w', p', _⟩,
+    _⟩ := r'
+  cases c.symm.trans c'
+  cases k.symm.trans k'
+  have e : mk = mk' := by
+    by_cases g : n > 11
+    · exact (SvmStep.ok.inj ((m1 g).symm.trans (m1' g))).1
+    · exact (m0 g).trans (m0' g).symm
+  subst e
+  cases v.symm.trans v'
+  cases al.symm.trans al'
+  cases w.symm.trans w'
+  exact (SvmStep.ok.inj (p.symm.trans p')).2
+
+/-- **Final-state ledger (Issue #194)**: in the FINAL state `t` the receipt request is cleared and the receipt
+    shares, vault pending shares and vault total shares are each down by exactly the request, whenever the
+    payout is `0` (no premise) or the Core CPI leaves vault and receipt data alone (`CoreCpiKeeps`, a
+    premise). `led` and `paid` are the last two conjuncts of `SettleRun`. -/
+theorem SettleLedger.final {a : SettleAccs} {s sPost t : SvmState} {payout : UInt64} (led : SettleLedger a s sPost)
+    (paid : SettlePaid a payout sPost t) (G : SettleGeom a) (keeps : payout = 0 ∨ CoreCpiKeeps a sPost t) :
+    SettleLedger a s t := by
+  obtain ⟨l1, l2, l3, l4⟩ := led
   have eq := paid.keeps G keeps
   have r1 := keepSpanWord (off := PvRecOff.pendingWithdrawShares) G.rdata (by decide) fun x hx => eq x (Or.inr hx)
   have r2 := keepSpanWord (off := PvRecOff.shares) G.rdata (by decide) fun x hx => eq x (Or.inr hx)
@@ -190,12 +229,12 @@ theorem compiled_settle_matured_accounting {input : Ptr} {s t : SvmState}
     have toAl := ((clkF.weaken (fun _ f => f.elim)).trans_same headF).trans_same
       (((navFrame.to_memStackOr (by omega)).trans_same (spotEff.1.to_memStackOr (by omega))).weaken
         (fun _ f => f.elim))
-    have pendAl := (G.keepRec toAl (off := PvRecOff.pendingWithdrawShares) (by decide)).trans eP.symm
-    obtain ⟨b1, b2, b3, payout, sPost, le1, le2, postF, postS, z, sh, tot, cpi⟩ :=
-      compiled_settle_payout G (by omega) (by omega) pendAl tailRun
+    rw [eP] at tailRun
+    obtain ⟨sPost, pay⟩ := compiled_settle_payout G (by omega) (by omega)
+      (G.keepRec toAl (off := PvRecOff.pendingWithdrawShares) (by decide)) tailRun
+    obtain ⟨b1, b2, b3, _, cpi, postF, postS, z, sh, tot⟩ := id pay
     have q1 := postS.1
     have q2 := postS.2
-    have paid := compiled_settle_paid (by omega) (by omega) cpi
     have pendTot : sPost.readU64 (dataPtr vault + PvOff.totalPendingShares) =
         s.readU64 (dataPtr vault + PvOff.totalPendingShares) -
           s.readU64 (dataPtr receipt + PvRecOff.pendingWithdrawShares) := by
@@ -205,18 +244,24 @@ theorem compiled_settle_matured_accounting {input : Ptr} {s t : SvmState}
     have aSh := G.keepRec toAl (off := PvRecOff.shares) (by decide)
     have aTot := G.keepShares toAl
     have aCap := G.keepRec toAl (off := PvRecOff.exitCapPayout) (by decide)
-    simp only [aSh, aTot, aCap, eP] at b1 b2 b3 sh tot le1 le2
+    simp only [aSh, aTot, aCap] at b1 b2 b3 sh tot cpi
+    have paid := compiled_settle_paid (by omega) (by omega) cpi
     rw [eP] at hreq_33 hsub
     rw [eT] at hsub
     rw [eU, hSlot] at hreq_34
     rw [eD, eL] at hadd hreq_31
     have covNat := UInt64.le_iff_toNat_le.mp (UInt64.le_trans b1 b2)
-    refine ⟨⟨UInt64.lt_iff_toNat_lt.mp hreq_33, hreq_34, ?_, hsub, b1, b2, b3⟩, cap, payout, sPost,
-      ⟨mCtx, sC₅, navOut, nav, (clkF.weaken (fun _ f => f.elim)).trans_same headF, hSlot ▸ hNav⟩,
-      Nat.le_trans (UInt64.le_iff_toNat_le.mp le1) (settleLive_le _ _ _), le2,
-      (toAl.weaken fun _ => Or.inl).trans_same (postF.weaken fun _ => Or.inr), ⟨z, sh, ?_, ?_⟩, paid⟩
-    · have le := UInt64.le_iff_toNat_le.mp hreq_31
-      rwa [u64_add_toNat_noWrap hadd, hSlot] at le
+    have le := UInt64.le_iff_toNat_le.mp hreq_31
+    rw [u64_add_toNat_noWrap hadd, hSlot] at le
+    subst hsC₅ hsC₄ hsC₃ hsC₂ hmCtx hsC₁ hSlot
+    refine ⟨⟨UInt64.lt_iff_toNat_lt.mp hreq_33, hreq_34, le, hsub, b1, b2, b3⟩, sC, _, nMkts, cap, nav, navOut,
+      aligned, sPost, hClk, hpvDepositMktCount, ?_, ?_, hNav, spotRun, pay, ⟨z, sh, ?_, ?_⟩, paid⟩
+    · first
+      | exact fun _ => hcursor_10
+      | exact fun g => absurd g hc
+    · first
+      | exact fun g => absurd hc g
+      | exact fun _ => rfl
     · rw [pendTot, u64_sub_toNat_noWrap hsub]
     · rw [tot, u64_sub_toNat_noWrap covNat]
 

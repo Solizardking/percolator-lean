@@ -15,6 +15,10 @@ Issue #194 concrete compiled witness (`PercolatorVault.dispatch`, Op 9 then Op 8
 * `settle_premises_hold`: the premises `SettlePre` of the universal final-state accounting
   (`AbstractVaultDustSettleAccounting.compiled_settle_matured_accounting`) are satisfiable: they hold for the
   eleven witness slots on this state. (It does not instantiate that theorem's parsed accounts.)
+* `witness_payout_is_one`: arithmetic on the witness entry words (`1` share queued of `1500`,
+  `exitCapPayout = 1`): the exact payout `settlePay` is `1` for every `cap >= 1500`. It is CONDITIONAL on
+  `cap` and is not instantiated on this state's NAV load. Fabricated final states are excluded by
+  `AbstractVaultDustSettleAccounting.SettleRun.final_unique`.
 The vault has `withdrawDelaySlots = 0`, so the maturity gate shown here is the unconditional Op 9 gate.
 -/
 
@@ -229,6 +233,26 @@ def settleWitnessAccs : AbstractVaultDustSettleGeom.SettleAccs :=
 theorem settle_premises_hold : AbstractVaultDustSettleAccounting.SettlePre settleWitnessAccs 11 settleState :=
   ⟨⟨by decide, by decide, by decide, Or.inl (by decide), Or.inl (by decide), Or.inl (by decide)⟩,
     by decide, by decide, by decide⟩
+
+/-- **Payout arithmetic on the witness words (Issue #194)**: with `1` share queued of `1500` and
+    `exitCapPayout = 1`, the exact payout `settlePay` is `1` (never `0`) for every `cap >= 1500`. The bound on
+    `cap` is a hypothesis: it is not derived from the NAV load of `settleState`. -/
+theorem witness_payout_is_one (cap : UInt64) (h : 1500 ≤ cap.toNat) :
+    AbstractVaultDustSettleGuard.settlePay cap 1 1500 1 = 1 := by
+  have pos : 1 ≤ (AbstractVaultDustSettleGuard.settleLive cap 1 1500).toNat := by
+    unfold AbstractVaultDustSettleGuard.settleLive
+    split
+    · next z =>
+      rw [z] at h
+      exact absurd h (by decide)
+    · rw [UInt64.toNat_ofNat']
+      have := cap.toNat_lt
+      change 1 ≤ (1 * cap.toNat / 1500) % 2 ^ 64
+      omega
+  unfold AbstractVaultDustSettleGuard.settlePay
+  split
+  · exact UInt64.toNat_inj.mp (Nat.le_antisymm (UInt64.le_iff_toNat_le.mp ‹_›) pos)
+  · rfl
 
 end Percolator.Verify.AbstractVaultDustSettleWitness
 

@@ -8,12 +8,13 @@ matured queued withdrawal, read off every successful compiled run.
   field is `receipt.owner` and whose `mint` is the pinned `dex.quoteMint`. The `owner` account is the receipt
   owner's wallet and `dex` is the vault's pinned Dex. No signature is consulted anywhere in the handler.
 * `compiled_settle_payout`: under the geometry premises `SettleGeom`, the payout side of Op 9 (`settleTail`,
-  started at the spot-aligned state with the whole request `pend` queued) reaches a NAMED pre-CPI state
-  `sPost` by the exact handler steps. Proved ON `sPost`: `receipt.pendingWithdrawShares = 0`,
-  `receipt.shares = old - pend`, `vault.totalShares = old - pend`, and only the stack and `SettleFoot` were
-  written. Proved about the payout: `payout <= settleLive` (live pro-rata NAV) and
-  `payout <= receipt.exitCapPayout`. The rest of the run, from `sPost` to the final state `t`, is `hwCpi`
-  (`AbstractVaultDustSettleGeom.compiled_settle_paid`). No state in `SettleBurned` is left unconnected.
+  started at the spot-aligned state with the whole request `pend` queued) satisfies `SettlePayout`. The NAMED
+  pre-CPI state `sPost` is the output of the run equation `settleWrites ... aligned = .ok payout sPost`, the
+  payout is EXACTLY `settlePay` (`min` of the live pro-rata NAV `settleLive` and `receipt.exitCapPayout`, an
+  equality, not a bound), and the final state `t` is the output of `hwCpi a payout .. sPost = .ok () t`.
+  Derived on `sPost` (`SettleWrote`): `receipt.pendingWithdrawShares = 0`, `receipt.shares = old - pend`,
+  `vault.totalShares = old - pend`, and only the stack and `SettleFoot` were written.
+* `settlePay_le`: the exact payout is at most the live pro-rata NAV and at most `receipt.exitCapPayout`.
 Maturity, the `totalPendingShares` decrement and the final-state readbacks are in
 `AbstractVaultDustSettleAccounting`.
 -/
@@ -55,8 +56,13 @@ theorem compiled_settle_pays_request_owner {input : Ptr} {s t : SvmState}
   exact ⟨n, vault, ix, progId, receipt, owner, destTok, dex, ⟨hparse, hcursor, hcursor_1, hcursor_2, hcursor_3⟩,
     hreq_29, hreq_30, hreq_28, hreq_25, hreq_24, hreq_20⟩
 
-/-- Op 9 from the queue gate on: gate, accrual, share burn, receipt update, optional Core CPI and exit gate. -/
-def settleBurn (a : SettleAccs) (pend curSlot curSh totSh livePayout mktStart nMkts : UInt64) : SolanaM Unit := do
+/-- Op 9 after the spot check, as the handler runs it: burn bounds, live pro-rata payout, queue gate, accrual,
+    share burn, receipt update, optional Core CPI and exit gate. -/
+def settleTail (a : SettleAccs) (pend curSlot cap mktStart nMkts : UInt64) : SolanaM Unit := do
+  let curSh ← loadU64 (dataPtr a.receipt) PvRecOff.shares
+  let totSh ← loadU64 (dataPtr a.vault) PvOff.totalShares
+  SolanaM.require (pend <= curSh && curSh <= totSh && totSh - pend >= DEAD_PV_SHARES) PErr.insufficientFunds
+  let livePayout ← if cap == 0 then pure 0 else LeanSVM.Math.mulDiv64 pend cap totSh
   let payout ← pvExitCapLimit (dataPtr a.receipt) pend livePayout curSlot
   accruePvReceipt (dataPtr a.receipt) curSlot
   storeU64 (dataPtr a.vault) PvOff.totalShares (totSh - pend)
@@ -74,37 +80,77 @@ def settleBurn (a : SettleAccs) (pend curSlot curSh totSh livePayout mktStart nM
     cpiVaultTransfer7 a.percProg accs7 IxOp.withdrawCollateral payout (keyPtr a.vault) bump 1 mktStart nMkts
   pvRequireExitGate (dataPtr a.vaultPfl) payout
 
-/-- Op 9 after the spot check: burn bounds and the live pro-rata payout, then `settleBurn`. -/
-def settleTail (a : SettleAccs) (pend curSlot cap mktStart nMkts : UInt64) : SolanaM Unit := do
+/-- The writes of Op 9 from the queue gate up to the Core CPI, returning the payout: queue gate, accrual,
+    `totalShares` burn and receipt update. -/
+def settleBurn (a : SettleAccs) (pend curSlot curSh totSh livePayout : UInt64) : SolanaM UInt64 := do
+  let payout ← pvExitCapLimit (dataPtr a.receipt) pend livePayout curSlot
+  accruePvReceipt (dataPtr a.receipt) curSlot
+  storeU64 (dataPtr a.vault) PvOff.totalShares (totSh - pend)
+  pvApplyWithdrawReceipt a.receipt a.owner (curSh - pend) pend
+  return payout
+
+/-- Everything Op 9 runs between the spot check and the Core CPI, returning the payout. -/
+def settleWrites (a : SettleAccs) (pend curSlot cap : UInt64) : SolanaM UInt64 := do
   let curSh ← loadU64 (dataPtr a.receipt) PvRecOff.shares
   let totSh ← loadU64 (dataPtr a.vault) PvOff.totalShares
   SolanaM.require (pend <= curSh && curSh <= totSh && totSh - pend >= DEAD_PV_SHARES) PErr.insufficientFunds
   let livePayout ← if cap == 0 then pure 0 else LeanSVM.Math.mulDiv64 pend cap totSh
-  settleBurn a pend curSlot curSh totSh livePayout mktStart nMkts
+  settleBurn a pend curSlot curSh totSh livePayout
 
-/-- Pre-CPI post-write state `sPost` of Op 9, reached from `s0` by the exact handler steps (queue gate,
-    accrual, share burn, receipt update). The payout is bounded by the live payout and by the request-time
-    `exitCapPayout`, only stack memory and `SettleFoot` changed, the receipt request is cleared, the receipt
-    and vault share words are burned by exactly `pend`, and the REST of the run from `sPost` to the final
-    state `t` is `hwCpi`: the optional Core `WithdrawCollateral` CPI of exactly `payout`, then the exit gate. -/
-def SettleBurned (a : SettleAccs) (pend curSh totSh livePayout mktStart nMkts : UInt64) (s0 t : SvmState) : Prop :=
-  ∃ (payout : UInt64) (sPost : SvmState),
-    payout ≤ livePayout ∧
-    payout.toNat ≤ (s0.readU64 (dataPtr a.receipt + PvRecOff.exitCapPayout)).toNat ∧
-    MemStackOr s0 sPost (SettleFoot a) ∧ MathSpecs.StackStep s0 sPost 24 ∧
-    sPost.readU64 (dataPtr a.receipt + PvRecOff.pendingWithdrawShares) = 0 ∧
-    (sPost.readU64 (dataPtr a.receipt + PvRecOff.shares)).toNat = curSh.toNat - pend.toNat ∧
-    sPost.readU64 (dataPtr a.vault + PvOff.totalShares) = totSh - pend ∧
-    TypedVaultWithdrawExists.hwCpi a payout mktStart nMkts sPost = .ok () t
+private theorem ite_bind {α β : Type} (c : Prop) [Decidable c] (x y : SolanaM α) (f : α → SolanaM β) :
+    (if c then x else y) >>= f = if c then x >>= f else y >>= f := by
+  split
+  · rfl
+  · rfl
+
+/-- The handler tail is exactly `settleWrites` followed by Op 3's payment run `hwCpi` on the returned payout. -/
+theorem settleTail_eq (a : SettleAccs) (pend curSlot cap mk nm : UInt64) :
+    settleTail a pend curSlot cap mk nm =
+      settleWrites a pend curSlot cap >>= fun payout => TypedVaultWithdrawExists.hwCpi a payout mk nm := by
+  unfold settleTail settleWrites settleBurn TypedVaultWithdrawExists.hwCpi TypedVaultWithdrawExists.hwGate
+  simp only [bind_assoc, pure_bind, ite_bind]
+
+/-- Live pro-rata payout of `pend` shares: `floor(pend * cap / totSh)` as a `u64`, `0` on a zero-capital vault. -/
+def settleLive (cap pend totSh : UInt64) : UInt64 :=
+  if cap = 0 then 0 else UInt64.ofNat (pend.toNat * cap.toNat / totSh.toNat)
+
+/-- The EXACT payout of Op 9: the live pro-rata payout capped by the request-time `exitCapPayout`. -/
+def settlePay (cap pend totSh exitCap : UInt64) : UInt64 :=
+  if settleLive cap pend totSh ≤ exitCap then settleLive cap pend totSh else exitCap
+
+/-- The exact payout never exceeds the live pro-rata NAV nor the request-time exit cap. -/
+theorem settlePay_le (cap pend totSh exitCap : UInt64) :
+    (settlePay cap pend totSh exitCap).toNat ≤ pend.toNat * cap.toNat / totSh.toNat ∧
+    (settlePay cap pend totSh exitCap).toNat ≤ exitCap.toNat := by
+  have live : (settleLive cap pend totSh).toNat ≤ pend.toNat * cap.toNat / totSh.toNat := by
+    unfold settleLive
+    split
+    · exact Nat.zero_le _
+    · rw [UInt64.toNat_ofNat']
+      exact Nat.mod_le _ _
+  unfold settlePay
+  split
+  · exact ⟨live, UInt64.le_iff_toNat_le.mp ‹_›⟩
+  · exact ⟨Nat.le_trans (Nat.le_of_lt (UInt64.lt_iff_toNat_lt.mp (UInt64.not_le.mp ‹_›))) live, Nat.le_refl _⟩
+
+/-- Effects of the Op 9 writes from `s0` to the pre-CPI state `sPost`: only stack memory and `SettleFoot`
+    changed, the receipt request is cleared, and the receipt and vault share words are burned by `pend`. -/
+def SettleWrote (a : SettleAccs) (pend curSh totSh : UInt64) (s0 sPost : SvmState) : Prop :=
+  MemStackOr s0 sPost (SettleFoot a) ∧ MathSpecs.StackStep s0 sPost 24 ∧
+  sPost.readU64 (dataPtr a.receipt + PvRecOff.pendingWithdrawShares) = 0 ∧
+  (sPost.readU64 (dataPtr a.receipt + PvRecOff.shares)).toNat = curSh.toNat - pend.toNat ∧
+  sPost.readU64 (dataPtr a.vault + PvOff.totalShares) = totSh - pend
 
 /-- **Op 9 burn stage (Issue #194)**: a successful `settleBurn` run started at `sA` (a stack-only step after
-    `s0`, whose queued request is exactly `pend`) reaches the pre-CPI state of `SettleBurned`. -/
-theorem compiled_settle_burn {a : SettleAccs} {pend curSlot curSh totSh live mk nm : UInt64} {s0 sA t : SvmState}
+    `s0`, whose queued request is exactly `pend`) returns EXACTLY `min live exitCapPayout` and has the
+    effects `SettleWrote`. -/
+theorem compiled_settle_burn {a : SettleAccs} {pend curSlot curSh totSh live pay : UInt64} {s0 sA sPost : SvmState}
     (G : SettleGeom a) (fr0 : MemStackOr s0 sA (fun _ => False)) (st0 : MathSpecs.StackStep s0 sA 8)
     (room : 24 ≤ s0.stackSp.toNat) (hi : s0.stackSp.toNat ≤ STACK_MEM_HI.toNat)
     (hPend0 : s0.readU64 (dataPtr a.receipt + PvRecOff.pendingWithdrawShares) = pend) (cov : pend ≤ curSh)
-    (h : settleBurn a pend curSlot curSh totSh live mk nm sA = .ok () t) :
-    SettleBurned a pend curSh totSh live mk nm s0 t := by
+    (h : settleBurn a pend curSlot curSh totSh live sA = .ok pay sPost) :
+    pay = (if live ≤ s0.readU64 (dataPtr a.receipt + PvRecOff.exitCapPayout) then live
+      else s0.readU64 (dataPtr a.receipt + PvRecOff.exitCapPayout)) ∧ SettleWrote a pend curSh totSh s0 sPost := by
   have rdata := G.rdata
   have vspan := G.vspan
   have vr := G.vrData
@@ -113,11 +159,10 @@ theorem compiled_settle_burn {a : SettleAccs} {pend curSlot curSh totSh live mk 
   have roomA := st0.1
   unfold settleBurn at h
   obtain ⟨payout, sB, hQ, h⟩ := (bind_ok_iff ..).mp h
-  have capF := exitCap_frame (by omega) hiA hQ
-  have gate := compiled_pv_exitCap_gate_and_cap ⟨by omega, hiA⟩ hQ
+  obtain ⟨exact, capF, stB⟩ := exitCap_exact (by omega) hiA hPend hQ
   svm_symexec h using [accruePvReceipt]
-  obtain ⟨_, sPost, hApp, hTail⟩ := (bind_ok_iff ..).mp h
-  have stB := capF.2
+  obtain ⟨_, sP, hApp, hRet⟩ := (bind_ok_iff ..).mp h
+  cases hRet
   have stA := hstack
   have roomB : 8 ≤ sB₃.stackSp.toNat := by
     have := stB.1
@@ -129,7 +174,7 @@ theorem compiled_settle_burn {a : SettleAccs} {pend curSlot curSh totSh live mk 
     omega
   have pendPre : sB₃.readU64 (dataPtr a.receipt + PvRecOff.pendingWithdrawShares) = pend :=
     (by svm_pres_close : _ = sB.readU64 (dataPtr a.receipt + PvRecOff.pendingWithdrawShares)).trans
-      ((keepWord capF.1 rdata (by decide) (fun _ _ _ w => w)).trans hPend)
+      ((keepWord capF rdata (by decide) (fun _ _ _ w => w)).trans hPend)
   have eff := TypedShareLedgerVaultWithdraw.vault_receipt_burn_effect G.rspan G.ospan G.ro roomB hiB cov
     (pendPre ▸ cov) hApp
   have appF := TypedVaultQueueNiWithdrawAux.applyWithdraw_frame G.rspan G.ospan G.ro roomB hiB hApp
@@ -143,13 +188,10 @@ theorem compiled_settle_burn {a : SettleAccs} {pend curSlot curSh totSh live mk 
   unfold spansDisjoint at vo vr'
   change _ + 304 ≤ _ ∨ _ + 240 ≤ _ at vr'
   change _ + 304 ≤ _ ∨ _ + 88 ≤ _ at vo
-  refine ⟨payout, sPost, gate.2.2.2.1, ?_, ?_, ?_, ?_, eff.1, ?_, ?_⟩
-  · have le := gate.2.2.2.2
-    have pos := gate.1
-    rw [hPend] at le pos
-    rw [Nat.mul_div_cancel_left _ pos, keepWord fr0 rdata (by decide) (fun _ _ _ w => w)] at le
-    exact le
-  · refine (((fr0.trans_same capF.1).weaken (fun _ f => f.elim)).trans_same
+  refine ⟨?_, ?_, ?_, ?_, eff.1, ?_⟩
+  · rw [keepWord fr0 rdata (by decide) (fun _ _ _ w => w)] at exact
+    exact exact
+  · refine (((fr0.trans_same capF).weaken (fun _ f => f.elim)).trans_same
       (midF.weaken fun x w => ?_)).trans_same (appF.weaken fun x w => Or.inr w)
     refine w.elim Or.inl fun c => Or.inr (Or.inl ?_)
     unfold inSpan at c ⊢
@@ -176,51 +218,48 @@ theorem compiled_settle_burn {a : SettleAccs} {pend curSlot curSh totSh live mk 
       change _ < _ + 152 + 8 at up
       change (_ ∧ _ < _ + 240) ∨ (_ ∧ _ < _ + 88) at w
       omega)).trans (by svm_pres_close)
-  · unfold TypedVaultWithdrawExists.hwCpi TypedVaultWithdrawExists.hwGate
-    exact hTail
 
-/-- Live pro-rata payout of `pend` shares: `floor(pend * cap / totSh)` as a `u64`, `0` on a zero-capital vault. -/
-def settleLive (cap pend totSh : UInt64) : UInt64 :=
-  if cap = 0 then 0 else UInt64.ofNat (pend.toNat * cap.toNat / totSh.toNat)
-
-theorem settleLive_le (cap pend totSh : UInt64) :
-    (settleLive cap pend totSh).toNat ≤ pend.toNat * cap.toNat / totSh.toNat := by
-  unfold settleLive
-  split
-  · exact Nat.zero_le _
-  · rw [UInt64.toNat_ofNat']
-    exact Nat.mod_le _ _
-
-/-- Payout side of Op 9 from the spot-aligned state `aligned`: the burn bounds read at `aligned`, and
-    `SettleBurned` for the live pro-rata payout `settleLive`. -/
-def SettlePayout (a : SettleAccs) (cap pend mktStart nMkts : UInt64) (aligned t : SvmState) : Prop :=
-  pend ≤ aligned.readU64 (dataPtr a.receipt + PvRecOff.shares) ∧
-  aligned.readU64 (dataPtr a.receipt + PvRecOff.shares) ≤ aligned.readU64 (dataPtr a.vault + PvOff.totalShares) ∧
-  DEAD_PV_SHARES ≤ aligned.readU64 (dataPtr a.vault + PvOff.totalShares) - pend ∧
-  SettleBurned a pend (aligned.readU64 (dataPtr a.receipt + PvRecOff.shares))
-    (aligned.readU64 (dataPtr a.vault + PvOff.totalShares))
-    (settleLive cap pend (aligned.readU64 (dataPtr a.vault + PvOff.totalShares))) mktStart nMkts aligned t
+/-- Payout side of Op 9 from the spot-aligned state `aligned` to the final state `t`, through the NAMED
+    pre-CPI state `sPost`. The burn bounds are read at `aligned`. `sPost` is the output of the handler's own
+    `settleWrites` run on `aligned`, whose returned payout is EXACTLY `settlePay` of the `aligned` words. `t` is
+    the output of the payment run `hwCpi` (optional Core CPI of exactly that payout, then the exit gate) on
+    `sPost`. `SettleWrote` lists the derived effects on `sPost`. -/
+def SettlePayout (a : SettleAccs) (curSlot cap pend mktStart nMkts : UInt64) (aligned sPost t : SvmState) : Prop :=
+  let curSh := aligned.readU64 (dataPtr a.receipt + PvRecOff.shares)
+  let totSh := aligned.readU64 (dataPtr a.vault + PvOff.totalShares)
+  let pay := settlePay cap pend totSh (aligned.readU64 (dataPtr a.receipt + PvRecOff.exitCapPayout))
+  pend ≤ curSh ∧ curSh ≤ totSh ∧ DEAD_PV_SHARES ≤ totSh - pend ∧
+  settleWrites a pend curSlot cap aligned = .ok pay sPost ∧
+  TypedVaultWithdrawExists.hwCpi a pay mktStart nMkts sPost = .ok () t ∧ SettleWrote a pend curSh totSh aligned sPost
 
 /-- **Op 9 payout (Issue #194)**: under `SettleGeom`, a successful settle tail started at `aligned` with the
-    whole request `pend` queued burns exactly `pend`, pays at most the live pro-rata NAV and at most the
-    request-time `exitCapPayout`, and is chained state by state to the final state `t` (`SettleBurned`). -/
+    whole request `pend` queued satisfies `SettlePayout` for a pre-CPI state `sPost`: it burns exactly `pend`,
+    pays EXACTLY `settlePay`, and every state up to the final state `t` is the output of a run equation. -/
 theorem compiled_settle_payout {a : SettleAccs} {pend curSlot cap mk nm : UInt64} {aligned t : SvmState}
     (G : SettleGeom a) (room : 24 ≤ aligned.stackSp.toNat) (hi : aligned.stackSp.toNat ≤ STACK_MEM_HI.toNat)
     (hPend : aligned.readU64 (dataPtr a.receipt + PvRecOff.pendingWithdrawShares) = pend)
-    (h : settleTail a pend curSlot cap mk nm aligned = .ok () t) : SettlePayout a cap pend mk nm aligned t := by
-  unfold settleTail at h
-  svm_symexec +split h
+    (h : settleTail a pend curSlot cap mk nm aligned = .ok () t) :
+    ∃ sPost, SettlePayout a curSlot cap pend mk nm aligned sPost t := by
+  rw [settleTail_eq] at h
+  obtain ⟨pay, sPost, hW, hC⟩ := (bind_ok_iff ..).mp h
+  have hW' := hW
+  unfold settleWrites at hW'
+  svm_symexec +split hW'
   · have live : settleLive cap pend (aligned.readU64 (dataPtr a.vault + PvOff.totalShares)) = 0 := by
       simp only [settleLive, hc, ↓reduceIte]
-    exact ⟨hreq.1.1, hreq.1.2, hreq.2, live ▸
-      compiled_settle_burn G (fun _ _ => rfl) (MathSpecs.StackStep.refl _ _) room hi hPend hreq.1.1 h⟩
-  · have live : settleLive cap pend (aligned.readU64 (dataPtr a.vault + PvOff.totalShares)) = livePayout :=
-      by
+    obtain ⟨ePay, wrote⟩ :=
+      compiled_settle_burn G (fun _ _ => rfl) (MathSpecs.StackStep.refl _ _) room hi hPend hreq.1.1 hW'
+    rw [← live] at ePay
+    subst ePay
+    exact ⟨sPost, hreq.1.1, hreq.1.2, hreq.2, hW, hC, wrote⟩
+  · have live : settleLive cap pend (aligned.readU64 (dataPtr a.vault + PvOff.totalShares)) = livePayout := by
       simp only [settleLive, hc, ↓reduceIte]
       rw [← hmulDiv_2]
       exact UInt64.ofNat_toNat
-    exact ⟨hreq.1.1, hreq.1.2, hreq.2, live ▸
-      compiled_settle_burn G (hframe.to_memStackOr hi) hstack room hi hPend hreq.1.1 h⟩
+    obtain ⟨ePay, wrote⟩ := compiled_settle_burn G (hframe.to_memStackOr hi) hstack room hi hPend hreq.1.1 hW'
+    rw [← live] at ePay
+    subst ePay
+    exact ⟨sPost, hreq.1.1, hreq.1.2, hreq.2, hW, hC, wrote⟩
 
 end Percolator.Verify.AbstractVaultDustSettleGuard
 

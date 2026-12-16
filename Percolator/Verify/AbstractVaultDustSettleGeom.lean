@@ -124,14 +124,21 @@ theorem SettleGeom.keepPending {a : SettleAccs} (G : SettleGeom a) {s u : SvmSta
     change (_ + 152 ≤ _ ∧ _ < _ + 152 + 8) ∨ (_ ∧ _ < _ + 240) ∨ (_ ∧ _ < _ + 88) at w
     omega
 
-/-- The queue gate writes stack memory only. -/
-theorem exitCap_frame {rData : Ptr} {burn live slot payout : UInt64} {s t : SvmState}
+/-- The queue gate on a request settled in full (`burn` is the whole queued request): the payout is EXACTLY
+    `min live receipt.exitCapPayout`, and only stack memory is written. -/
+theorem exitCap_exact {rData : Ptr} {burn live slot payout : UInt64} {s t : SvmState}
     (room : 8 ≤ s.stackSp.toNat) (hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
+    (hb : s.readU64 (rData + PvRecOff.pendingWithdrawShares) = burn)
     (h : pvExitCapLimit rData burn live slot s = .ok payout t) :
+    payout = (if live ≤ s.readU64 (rData + PvRecOff.exitCapPayout) then live
+      else s.readU64 (rData + PvRecOff.exitCapPayout)) ∧
     MemStackOr s t (fun _ => False) ∧ MathSpecs.StackStep s t 8 := by
   unfold pvExitCapLimit at h
   svm_symexec h
-  exact ⟨hframe.to_memStackOr hi, hstack⟩
+  rw [hb] at hmulDiv_1 hmulDiv_2
+  rw [Nat.mul_div_cancel_left _ hmulDiv_1] at hmulDiv_2
+  rw [← UInt64.toNat_inj.mp hmulDiv_2]
+  exact ⟨hret, hframe.to_memStackOr hi, hstack⟩
 
 /-- `WithdrawVault`'s `/ 5` exit gate as enforced on the final state of Op 9 (zero-payout burns are exempt). -/
 def SettleExitGate (f : Ptr) (payout : UInt64) (t : SvmState) : Prop :=
