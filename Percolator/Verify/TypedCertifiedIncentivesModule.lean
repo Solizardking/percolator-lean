@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedCertifiedElfBridge
-import Percolator.Verify.TypedIncClaimStory
+import Percolator.Verify.AbstractIncClaimStory
 
 /-!
 Certified-ELF composition leaf for `Percolator.IncentivesModule` (Issues #105, #169).
@@ -15,8 +15,8 @@ open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open LeanSVM.Compiler LeanSVM.Compiler.LowerObservation LeanSVM.Compiler.ProgramMachine
 open LeanSVM.Compiler.CertifiedAdmissibility LeanSVM.Compiler.CertificateSHA256
 open Percolator Percolator.IncentivesModule Percolator.Verify.TypedCertifiedElfBridge
-open Percolator.Verify.TypedGovUnlockLayout Percolator.Verify.TypedIncClaimLayout
-open Percolator.Verify.TypedIncClaimTrace Percolator.Verify.TypedIncClaimStory
+open Percolator.Verify.TypedGovUnlockLayout Percolator.Verify.AbstractIncClaimLayout
+open Percolator.Verify.AbstractIncClaimTrace Percolator.Verify.AbstractIncClaimStory
 def expectedElfSize : Nat := 38760
 def expectedSha256Hex : String :=
   "36c38222afeb5c38f306da7b2a212e22a8621beafdab2c2583535d5f9a721cbe"

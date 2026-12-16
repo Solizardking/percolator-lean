@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedIncClaimStory
+import Percolator.Verify.AbstractIncClaimStory
 import Percolator.Verify.AbstractCpiWitnessKit
 import LeanSVM.Verify.Hygiene
 
@@ -9,9 +9,9 @@ import LeanSVM.Verify.Hygiene
 
 namespace Percolator.Verify.AbstractIncClaimWitness
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.TxBuilderAuto Percolator
-open Percolator.IncentivesModule Percolator.Verify.TypedGovUnlockLayout Percolator.Verify.TypedIncClaimLayout
-open Percolator.Verify.TypedIncClaimFrame Percolator.Verify.TypedIncClaimTrace
-open Percolator.Verify.TypedIncClaimStory Percolator.Verify.AbstractCpiWitnessKit
+open Percolator.IncentivesModule Percolator.Verify.TypedGovUnlockLayout Percolator.Verify.AbstractIncClaimLayout
+open Percolator.Verify.AbstractIncClaimFrame Percolator.Verify.AbstractIncClaimTrace
+open Percolator.Verify.AbstractIncClaimStory Percolator.Verify.AbstractCpiWitnessKit
 
 def wProg : Pubkey := ⟨4369, 0, 0, 0⟩
 def wCfgKey : Pubkey := ⟨8197, 0, 0, 0⟩

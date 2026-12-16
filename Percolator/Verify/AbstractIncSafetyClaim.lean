@@ -1,10 +1,10 @@
 import Percolator.Verify.AbstractIncSafetySteps
-import Percolator.Verify.TypedIncClaimExists
+import Percolator.Verify.AbstractIncClaimExists
 
 /-!
-# Concrete `ClaimEpoch` (Op 3) Execution via `TypedIncClaimExists`
+# Concrete `ClaimEpoch` (Op 3) Execution via `AbstractIncClaimExists`
 
-Bridges `witnessChain4` to `TypedIncClaimExists.inc_dispatch_claimEpoch_exists` over authentic
+Bridges `witnessChain4` to `AbstractIncClaimExists.inc_dispatch_claimEpoch_exists` over authentic
 `defaultCpiHandler` SPL Token v1 `MintTo` CPI, producing the final post-claim chain `c5`,
 `CompiledIncTrace witnessIncCfg witnessIncChain0 c5`, and exact `epochMintCap`, `totalMinted`,
 `epoch`, and `splMintSupply` readbacks (`500`).
@@ -17,7 +17,7 @@ open Percolator Percolator.IncentivesModule
 open Percolator.Verify.TypedIncSafetyDefs Percolator.Verify.TypedIncDispatchStep
 open Percolator.Verify.TypedIncWitnessFixture
 open Percolator.Verify.AbstractIncSafetyData Percolator.Verify.AbstractIncSafetySteps
-open Percolator.Verify.TypedIncClaimLayout Percolator.Verify.TypedIncClaimExists
+open Percolator.Verify.AbstractIncClaimLayout Percolator.Verify.AbstractIncClaimExists
 
 /-- `IncPoolCfg` view of `witnessIncCfg` for epoch `0` on `witnessIncTarget` / `witnessIncPool0`. -/
 def witnessPoolCfg : IncPoolCfg where
@@ -33,25 +33,25 @@ def witnessPoolCfg : IncPoolCfg where
 theorem witnessPoolCfg_wf : witnessPoolCfg.WellFormed :=
   ⟨by decide, by decide, witnessIncCfg_wf.canonicalPda, ⟨255, witnessIncPool0_pda⟩⟩
 
-private theorem w4_cfgLive : TypedIncClaimLayout.IncCfgLive witnessPoolCfg witnessChain4 :=
+private theorem w4_cfgLive : AbstractIncClaimLayout.IncCfgLive witnessPoolCfg witnessChain4 :=
   ⟨by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
     by decide +kernel, by decide +kernel, by decide +kernel⟩
 
-private theorem w4_poolLive : TypedIncClaimLayout.IncPoolLive witnessPoolCfg witnessChain4 :=
+private theorem w4_poolLive : AbstractIncClaimLayout.IncPoolLive witnessPoolCfg witnessChain4 :=
   ⟨by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
     by decide +kernel, by decide +kernel, by decide +kernel⟩
 
 private theorem w4_chkLive :
-    TypedIncClaimLayout.IncChkLive witnessPoolCfg witnessIncChk witnessIncOwner witnessChain4 :=
+    AbstractIncClaimLayout.IncChkLive witnessPoolCfg witnessIncChk witnessIncOwner witnessChain4 :=
   ⟨by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
     by decide +kernel, by decide +kernel, by decide +kernel⟩
 
-private theorem w4_mintLive : TypedIncClaimLayout.IncMintLive witnessPoolCfg witnessChain4 :=
+private theorem w4_mintLive : AbstractIncClaimLayout.IncMintLive witnessPoolCfg witnessChain4 :=
   ⟨by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
     by decide +kernel⟩
 
 private theorem w4_destLive :
-    TypedIncClaimLayout.IncDestTokenLive witnessPoolCfg witnessIncDestTok witnessChain4 :=
+    AbstractIncClaimLayout.IncDestTokenLive witnessPoolCfg witnessIncDestTok witnessChain4 :=
   ⟨by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel⟩
 
 private theorem w4_dist :
@@ -114,7 +114,7 @@ theorem step5_claimEpoch :
     decide
   have hEp5 : (incPoolRecord cFinal witnessIncPool0).epoch = 0 := by
     rw [hPool', hPreRec]
-  have hSup0 : (TypedIncClaimLayout.splMintSupply witnessChain4 witnessPoolCfg.mintKey).toNat = 0 := by
+  have hSup0 : (AbstractIncClaimLayout.splMintSupply witnessChain4 witnessPoolCfg.mintKey).toNat = 0 := by
     decide +kernel
   have hPayNat500 : (UInt64.ofNat ((chkRecord witnessChain4 witnessIncChk).epochScore.toNat *
       (poolRecord witnessChain4 witnessPoolCfg.poolKey).epochMintCap.toNat /
@@ -122,7 +122,7 @@ theorem step5_claimEpoch :
     rw [hPay500]
     rfl
   have hSup5 : (TypedIncSafetyDefs.splMintSupply cFinal witnessIncCfg.mintKey).toNat = 500 := by
-    change (TypedIncClaimLayout.splMintSupply cFinal witnessPoolCfg.mintKey).toNat = 500
+    change (AbstractIncClaimLayout.splMintSupply cFinal witnessPoolCfg.mintKey).toNat = 500
     rw [hSup, hSup0, hPayNat500]
   exact ⟨cFinal, hTr, hCL, hPS, hLive, hCap5, hMnt5, hEp5, hSup5⟩
 

@@ -1,6 +1,6 @@
 import Percolator.Verify.AbstractExactCompanionSpecModel
-import Percolator.Verify.TypedIncClaimOp3Aux
-import Percolator.Verify.TypedIncClaimExists
+import Percolator.Verify.AbstractIncClaimOp3Aux
+import Percolator.Verify.AbstractIncClaimExists
 import Percolator.Verify.AbstractIncInitPoolExists
 import Percolator.Verify.AbstractIncSubmitExists
 import LeanSVM.Verify.Hygiene
@@ -14,11 +14,11 @@ Covered exactly:
 
 * Op 3 (`ClaimEpoch`) is exact in two forms.
   * At the prefix state, from any successful `claimPrefix` run (`claim_prefix_exact`, from
-    `TypedIncClaimOp3Aux.claimPrefix_write_frame`): the pool record at the state handed to the PDA-signed SPL
+    `AbstractIncClaimOp3Aux.claimPrefix_write_frame`): the pool record at the state handed to the PDA-signed SPL
     `MintTo` CPI is `incClaimPool` of the record before the run, the checkpoint record is `incClaimChk` of the
     record before the run, and the amount handed to the mint is `incPayoutNat`.
   * End to end in the canonical forward form (`claim_commit_exact`, from
-    `TypedIncClaimExists.inc_dispatch_claimEpoch_exists`): on the committed chain the pool, the checkpoint, the
+    `AbstractIncClaimExists.inc_dispatch_claimEpoch_exists`): on the committed chain the pool, the checkpoint, the
     mint supply and the destination balance all move by exactly the model payout.
 * Op 1 (`InitEpochPool`, register) is exact in the canonical forward form only, on a fresh pool
   (`register_exact`, from `AbstractIncInitPoolExists.inc_dispatch_initEpochPool_exists`).
@@ -34,7 +34,7 @@ namespace Percolator.Verify.AbstractExactCompanionSpecInc
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.TxBuilderAuto Percolator Percolator.IncentivesModule
 open Percolator.Verify.TypedGovUnlockLayout (splTokenAmount)
 open Percolator.Verify.TypedIncSafetyDefs (IncCfg incPoolRecord incChkRecord)
-open Percolator.Verify.TypedIncClaimLayout (IncPoolCfg chkRecord poolRecord claimMetas claimIx cfgClaimOpenSlot
+open Percolator.Verify.AbstractIncClaimLayout (IncPoolCfg chkRecord poolRecord claimMetas claimIx cfgClaimOpenSlot
   ClaimKeysDistinct ClaimSizeBounds)
 open Percolator.Verify.AbstractIncSafetyData (initPoolMetas initPoolIx submitMetas submitIx)
 open Percolator.Verify.AbstractIncInitPoolRun (InitPoolPre initPoolCapNat)
@@ -71,7 +71,7 @@ theorem claim_prefix_exact {s sMid : SvmState}
        ReceiptCheckpoint.read sMid (AccountView.dataPtr chkA) =
          incClaimChk (ReceiptCheckpoint.read s (AccountView.dataPtr chkA))) := by
   obtain ⟨n, cfgA, ixS, pidPtr, poolA, chkA, ownerA, hParse, h1, h2, h3, h4, h5, h6, h7, hRest⟩ :=
-    Percolator.Verify.TypedIncClaimOp3Aux.claimPrefix_write_frame hLo hHi hOk
+    Percolator.Verify.AbstractIncClaimOp3Aux.claimPrefix_write_frame hLo hHi hOk
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hPay, hFit, -, -, -, -,
     hRec⟩ := hRest
   exact ⟨n, cfgA, ixS, pidPtr, poolA, chkA, ownerA, hParse, h1, h2, h3, h4, h5, h6, h7, hPay, hFit, hRec⟩
@@ -80,11 +80,11 @@ theorem claim_prefix_exact {s sMid : SvmState}
     checkpoint is `incClaimChk`, the pool is `incClaimPool` at the model payout, and the mint supply and the
     destination balance both grow by exactly that payout. -/
 theorem claim_commit_exact {cfg : IncPoolCfg} {chkKey ownerKey destTokKey : Pubkey} {c : Chain}
-    (hWf : cfg.WellFormed) (hC : Percolator.Verify.TypedIncClaimLayout.IncCfgLive cfg c)
-    (hP : Percolator.Verify.TypedIncClaimLayout.IncPoolLive cfg c)
-    (hK : Percolator.Verify.TypedIncClaimLayout.IncChkLive cfg chkKey ownerKey c)
-    (hM : Percolator.Verify.TypedIncClaimLayout.IncMintLive cfg c)
-    (hD : Percolator.Verify.TypedIncClaimLayout.IncDestTokenLive cfg destTokKey c)
+    (hWf : cfg.WellFormed) (hC : Percolator.Verify.AbstractIncClaimLayout.IncCfgLive cfg c)
+    (hP : Percolator.Verify.AbstractIncClaimLayout.IncPoolLive cfg c)
+    (hK : Percolator.Verify.AbstractIncClaimLayout.IncChkLive cfg chkKey ownerKey c)
+    (hM : Percolator.Verify.AbstractIncClaimLayout.IncMintLive cfg c)
+    (hD : Percolator.Verify.AbstractIncClaimLayout.IncDestTokenLive cfg destTokKey c)
     (hDist : ClaimKeysDistinct cfg chkKey ownerKey destTokKey) (hSz : ClaimSizeBounds cfg ownerKey c)
     (hSlot : cfgClaimOpenSlot cfg c ≤ c.slot.toNat) (hUncl : (chkRecord c chkKey).hasClaimed = 0)
     (hScPos : 0 < (chkRecord c chkKey).epochScore.toNat)
@@ -95,7 +95,7 @@ theorem claim_commit_exact {cfg : IncPoolCfg} {chkKey ownerKey destTokKey : Pubk
     (hCapOk : (poolRecord c cfg.poolKey).totalMinted.toNat +
       (chkRecord c chkKey).epochScore.toNat * (poolRecord c cfg.poolKey).epochMintCap.toNat /
         (poolRecord c cfg.poolKey).totalScore.toNat ≤ (poolRecord c cfg.poolKey).epochMintCap.toNat)
-    (hSupFit : (Percolator.Verify.TypedIncClaimLayout.splMintSupply c cfg.mintKey).toNat +
+    (hSupFit : (Percolator.Verify.AbstractIncClaimLayout.splMintSupply c cfg.mintKey).toNat +
       (chkRecord c chkKey).epochScore.toNat * (poolRecord c cfg.poolKey).epochMintCap.toNat /
         (poolRecord c cfg.poolKey).totalScore.toNat < 2 ^ 64)
     (hDstFit : (splTokenAmount c destTokKey).toNat +
@@ -115,12 +115,12 @@ theorem claim_commit_exact {cfg : IncPoolCfg} {chkKey ownerKey destTokKey : Pubk
         (poolRecord c cfg.poolKey).epochMintCap.toNat (poolRecord c cfg.poolKey).totalScore.toNat ∧
       chkRecord c' chkKey = incClaimChk (chkRecord c chkKey) ∧
       poolRecord c' cfg.poolKey = incClaimPool (poolRecord c cfg.poolKey) payout ∧
-      (Percolator.Verify.TypedIncClaimLayout.splMintSupply c' cfg.mintKey).toNat =
-        (Percolator.Verify.TypedIncClaimLayout.splMintSupply c cfg.mintKey).toNat + payout.toNat ∧
+      (Percolator.Verify.AbstractIncClaimLayout.splMintSupply c' cfg.mintKey).toNat =
+        (Percolator.Verify.AbstractIncClaimLayout.splMintSupply c cfg.mintKey).toNat + payout.toNat ∧
       (splTokenAmount c' destTokKey).toNat = (splTokenAmount c destTokKey).toNat + payout.toNat ∧
-      Percolator.Verify.TypedIncClaimLayout.IncMintLive cfg c' ∧
+      Percolator.Verify.AbstractIncClaimLayout.IncMintLive cfg c' ∧
       (∀ k, k ≠ cfg.poolKey → k ≠ chkKey → k ≠ cfg.mintKey → k ≠ destTokKey → c'.accts k = c.accts k) :=
-  Percolator.Verify.TypedIncClaimExists.inc_dispatch_claimEpoch_exists hWf hC hP hK hM hD hDist hSz hSlot hUncl
+  Percolator.Verify.AbstractIncClaimExists.inc_dispatch_claimEpoch_exists hWf hC hP hK hM hD hDist hSz hSlot hUncl
     hScPos hTotPos hCapPos hPayoutFit hCapOk hSupFit hDstFit
 
 /-! ### Op 1 (`InitEpochPool`, register) -/

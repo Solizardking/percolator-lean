@@ -549,7 +549,7 @@ import Percolator.Verify.TypedOp23LpGrowWitness
 
 import Percolator.Verify.AbstractWindDownFlatWitness
 
-import Percolator.Verify.TypedIncClaimStory
+import Percolator.Verify.AbstractIncClaimStory
 
 import Percolator.Verify.AbstractIncClaimWitness
 

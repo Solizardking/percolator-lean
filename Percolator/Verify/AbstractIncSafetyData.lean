@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedIncWitnessFixture
-import Percolator.Verify.TypedIncClaimLayout
+import Percolator.Verify.AbstractIncClaimLayout
 
 /-!
 # Concrete Multi-Step Witness Data, Chains, and `commitTx` Verification Helpers
