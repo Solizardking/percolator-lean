@@ -5,11 +5,11 @@
     2. `unlock_runs`: the handler executes, including the escrow-authority-signed classic SPL `TransferChecked`.
     3. `gov_unlock_step`: `dispatch` commits an `ExitStep` with the exact escrow, `ownerTok` and vault balances.
     4. `gov_staked_voter_exits_after_lock`: `advanceSlot → UnlockVoteCoins` as one `ExitTrace`.
-  Not proved here. No forward rule at this `lean-svm` pin or in this repo: Governance Ops 1/4
-  (`tryFindProgramAddress`), Incentives Op 3 (`MintTo`), RewardAuction Op 3 with `burnMode = 0` (`Burn`). Lamport
-  writes, outside the data-only `ExitStep` frame: Governance Op 7, Incentives Ops 6/7, RewardAuction Op 4. Not
-  attempted (two-file cap): RewardAuction Op 2 and Op 3 with `burnMode = 1`. Stake and vote are not composed, so
-  the staked pre-state `UnlockReady` is a premise, including a vault balance of at least the stake.
+  Not proved here (the pinned `lean-svm` has forward rules for them in `ConstructiveTokenOpsAuto`, unused in this
+  repo): Governance Ops 1/4 (`tryFindProgramAddress`), Incentives Op 3 (`MintTo`), RewardAuction Op 3 with
+  `burnMode = 0` (`Burn`), and the lamport writes of Governance Op 7, Incentives Ops 6/7 and RewardAuction Op 4,
+  outside the data-only `ExitStep` frame used here. Not attempted: RewardAuction Op 2 and Op 3 with `burnMode = 1`.
+  Stake and vote are not composed: the staked pre-state `UnlockReady` is a premise, incl. vault balance ≥ stake.
 -/
 import Percolator.Verify.PromiseGovIncRewardFwdKit
 import Percolator.GovernanceModule

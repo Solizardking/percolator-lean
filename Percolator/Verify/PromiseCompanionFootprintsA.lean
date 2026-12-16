@@ -99,7 +99,8 @@ end Foot
 
 open Lean Meta Elab Tactic in
 /-- Peel a leading `have`/`let` of the program in a `Foot W k _` goal: a join point (a function into `SolanaM`) is
-    analysed ONCE and becomes an opaque local with its footprint as a hypothesis. Any other binding is inlined. -/
+    analysed ONCE and becomes an opaque local with its footprint as a hypothesis. Any other binding is inlined.
+    The continuation proof sits behind `id`, so instantiation does not substitute the join point into it. -/
 elab "foot_let" : tactic => withMainContext do
   let g ← getMainGoal
   let tgt ← instantiateMVars (← g.getType)
@@ -114,7 +115,7 @@ elab "foot_let" : tactic => withMainContext do
     let hbTy ← withLocalDeclD n ty fun jp => do
       withLocalDeclD `hjp (← spec jp) fun h => mkForallFVars #[jp, h] (withProg (b.instantiate1 jp))
     let hb ← mkFreshExprSyntheticOpaqueMVar hbTy
-    g.assign (mkApp2 hb v hv)
+    g.assign (mkApp2 (← mkAppM ``id #[hb]) v hv)
     replaceMainGoal [hv.mvarId!, hb.mvarId!]
   else
     replaceMainGoal [← g.replaceTargetDefEq (withProg (b.instantiate1 v))]

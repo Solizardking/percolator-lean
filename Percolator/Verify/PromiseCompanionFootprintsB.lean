@@ -11,7 +11,7 @@
   `LimitMatcher` performs no CPI, so no CPI write window is involved. The chain-level statements are about
   top-level transactions. For a run as a CPI callee only `limitMatcher_dispatch_foot` applies.
   NOT proved here: the seven CPI-bearing companions (`InsuranceModule`, `PercolatorVault`, `IncentivesModule`,
-  `GovernanceModule`, `RewardModule`, `OracleAdapter`, `EwmaOracle`) and `OracleAmmMatcher`. Nothing is assumed.
+  `GovernanceModule`, `RewardModule`, `OracleAdapter`, `EwmaOracle`). `OracleAmmMatcher` is in part C.
 -/
 import Percolator.LimitMatcher
 import Percolator.Verify.PromiseCompanionFootprintsA

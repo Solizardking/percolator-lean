@@ -58,14 +58,32 @@ import Percolator.Verify.PromiseCertifiedForward
 import Percolator.Verify.PromiseCompBackwardSafety
 import Percolator.Verify.PromiseCompanionFootprintsA
 import Percolator.Verify.PromiseCompanionFootprintsB
+import Percolator.Verify.PromiseCompanionFootprintsC
+import Percolator.Verify.PromiseCompanionFootprintsD
 import Percolator.Verify.PromiseCoreBackwardSafety
+import Percolator.Verify.PromiseCoreBufferProvenance
 import Percolator.Verify.PromiseCoreCompiledBridge
 import Percolator.Verify.PromiseCoreConservation
 import Percolator.Verify.PromiseCoreCustodyNi
 import Percolator.Verify.PromiseCoreFlatExit
+import Percolator.Verify.PromiseCoreFullFrame
+import Percolator.Verify.PromiseCoreHandlerFootprints
+import Percolator.Verify.PromiseCoreKernelFootprints
+import Percolator.Verify.PromiseCoreKernelFwdA
+import Percolator.Verify.PromiseCoreKernelFwdB
+import Percolator.Verify.PromiseCoreKernelFwdC
 import Percolator.Verify.PromiseCoreLiqAndAdl
+import Percolator.Verify.PromiseCoreMatcherFootprints
+import Percolator.Verify.PromiseCoreMatcherLoops
+import Percolator.Verify.PromiseCoreMatcherTrade
 import Percolator.Verify.PromiseCoreMultiDex
+import Percolator.Verify.PromiseCoreOracleFrame
 import Percolator.Verify.PromiseCoreOutageWindDown
+import Percolator.Verify.PromiseCoreSimpleFootprints
+import Percolator.Verify.PromiseCoreSlotFootprints
+import Percolator.Verify.PromiseCoreTradeFootprints
+import Percolator.Verify.PromiseCoreTradeFwd
+import Percolator.Verify.PromiseCoreTradePrefixFwd
 import Percolator.Verify.PromiseCoreWindDownCranksFwd
 import Percolator.Verify.PromiseCoreWindDownOpsFwd
 import Percolator.Verify.PromiseCoreWorld
@@ -73,6 +91,8 @@ import Percolator.Verify.PromiseCrossProgram6
 import Percolator.Verify.PromiseGovIncRewardFwd
 import Percolator.Verify.PromiseGovIncRewardFwdKit
 import Percolator.Verify.PromiseGovernanceAndIncentives
+import Percolator.Verify.PromiseInsBufDelayedExitFwd
+import Percolator.Verify.PromiseInsBufExitRuns
 import Percolator.Verify.PromiseInsuranceLp
 import Percolator.Verify.PromiseInsuranceTxSpecs
 import Percolator.Verify.PromiseLinkedCoreCpi
@@ -80,6 +100,12 @@ import Percolator.Verify.PromiseLpExitGame
 import Percolator.Verify.PromiseMasterIndex
 import Percolator.Verify.PromiseRewardAndOracles
 import Percolator.Verify.PromiseToken2022Trace
+import Percolator.Verify.PromiseVaultDelayedExitFwd
+import Percolator.Verify.PromiseVaultDelayedExitFwdBase
+import Percolator.Verify.PromiseVaultDelayedExitFwdPfl
+import Percolator.Verify.PromiseVaultDelayedExitFwdRequest
+import Percolator.Verify.PromiseVaultDelayedExitFwdWithdraw
+import Percolator.Verify.PromiseVaultDelayedExitFwdWithdrawPre
 import Percolator.Verify.PromiseVaultLp
 import Percolator.Verify.PromiseVaultWithdrawStack
 import Percolator.Verify.PureTradeCore
@@ -121,7 +147,7 @@ The trailing dot on each prefix delimits the namespace.
 The `AbstractKernelSpecs*.lean` modules declare their theorems in `Percolator.Core.Kernels.Specs`
 (plus five helper theorems in `Percolator.Verify.KernelSpecs`). All other proof modules live under
 `Percolator.Verify.*`. Auditing `"Percolator.Core.Kernels.Specs."` and `"Percolator.Verify."` covers
-`6,052` namespace-audited theorems on this tree (`449` under the first prefix, `5,603` under the second).
+`8,205` namespace-audited theorems on this tree (`449` under the first prefix, `7,756` under the second).
 -/
 
 namespace Percolator.Verify.TypedHygieneCheck

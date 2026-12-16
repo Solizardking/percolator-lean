@@ -23,7 +23,7 @@
 ## 1. What a Human Auditor Actually Has to Read
 
 Assuming trust in the Lean 4 kernel and the pinned `lean-svm` runtime model
-(`135e3a8ee56daf605e4eae54788a68ef79359151`), the audit surface is the on-chain source plus the statements of
+(`7dc0f9353f372804b4a6a4f731a4833519a32b19`), the audit surface is the on-chain source plus the statements of
 the theorems below.
 
 | Step | Files | LOC | What to check |
@@ -249,11 +249,21 @@ kernels in source.
   vault fields on one fixed KYC Token-2022 mint fixture, with [`test92_bounds`](Percolator/Verify/TypedToken2022InitFixture.lean#L90) giving its
   transaction bounds. It is a single closed instance, not a general success theorem.
 - **Not proved:** market PnL solvency after every opcode, finite account sums across opcodes, and general
-  handler-success theorems for 18 of the 21 live handlers. Three handlers have a single-transaction forward
-  theorem on compiled `dispatch`: `StartWindDown`
+  handler-success theorems for the 21 live handlers. Four handlers have a single-transaction forward
+  theorem on compiled `dispatch`, each under the stated restriction: `StartWindDown`
   ([`op14_startWindDown_constructive`](Percolator/Verify/PromiseCoreWindDownCranksFwd.lean#L57)), `ResolveMarket` only
   with `totalPosPnl ≠ 0` ([`op16_resolveMarket_constructive`](Percolator/Verify/PromiseCoreWindDownOpsFwd.lean#L82))
-  and `CloseAccount` ([`op19_closeAccount_constructive`](Percolator/Verify/PromiseCoreWindDownCranksFwd.lean#L127)).
+  and `CloseAccount` ([`op19_closeAccount_constructive`](Percolator/Verify/PromiseCoreWindDownCranksFwd.lean#L127)),
+  and `Trade` only for the mode-1 close of both settled legs whole on unreduced sides
+  ([`core_dispatch_bilateral_reduce_close_exists`](Percolator/Verify/PromiseCoreTradeFwd.lean#L176)).
+- **Write frames over `Core.dispatch` (Compiled; `#139`, `#178` / `#182`):** for 20 of the 21 opcodes (`Liquidate` is
+  excluded in every mode) a successful serialized transaction keeps `markPrice`, `lastOracleSlot`, `kLong` and
+  `kShort` of every existing `Market` unless the opcode is 4
+  ([`core_dispatch_oracle_field_frame_20`](Percolator/Verify/PromiseCoreFullFrame.lean#L69)), keeps `cumBadDebtPaid` unless it is 13
+  ([`core_dispatch_nonbankrupt_preserves_cumBadDebtPaid_20`](Percolator/Verify/PromiseCoreFullFrame.lean#L84)) and keeps `buffer` unless it is
+  13, 16, 17, 24 or 25 ([`core_dispatch_nonbankrupt_preserves_buffer_20`](Percolator/Verify/PromiseCoreFullFrame.lean#L99)). Assumed:
+  `AgaveTxBounds`, `CpiPolicyAgave` and `pid ≠ splToken2022ProgId`, for opcode 0 the Token-2022 guard of
+  `initDex_effect` (`hInit`), and for opcode 19 that the `Market` is not the closed account (`hClose`).
 
 | Op | Handler | Source | Backward spec | User-level summary |
 |---:|---|---|---|---|
