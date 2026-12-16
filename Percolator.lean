@@ -85,8 +85,12 @@ import Percolator.Verify.AbstractPortfolioSumsT3
 import Percolator.Verify.AbstractMultiDexIsolation
 import Percolator.Verify.TypedBufferExitLiveness
 import Percolator.Verify.TypedInsCpiForward
-import Percolator.Verify.TypedInsWithdrawExists
-import Percolator.Verify.TypedInsWithdrawPayment
+import Percolator.Verify.AbstractInsWithdrawStages
+import Percolator.Verify.AbstractInsWithdrawRun
+import Percolator.Verify.AbstractInsWithdrawPay
+import Percolator.Verify.AbstractInsWithdrawGate
+import Percolator.Verify.AbstractInsWithdrawExists
+import Percolator.Verify.AbstractInsWithdrawPayment
 import Percolator.Verify.AbstractInsWithdrawMinPayout
 import Percolator.Verify.AbstractCensorshipBounds
 import Percolator.Verify.TypedInsCoreLiveOpsLaw
@@ -148,7 +152,10 @@ import Percolator.Verify.AbstractVaultCpiFixture
 import Percolator.Verify.AbstractVaultCpiWitnessIns
 import Percolator.Verify.AbstractVaultCpiWitnessPv
 import Percolator.Verify.TypedBufferNavAndBounty
-import Percolator.Verify.TypedWithdrawOpenMultiLeg
+import Percolator.Verify.AbstractWithdrawOpenFits
+import Percolator.Verify.AbstractWithdrawOpenFresh
+import Percolator.Verify.AbstractWithdrawOpenLive
+import Percolator.Verify.AbstractWithdrawOpenMultiLeg
 import Percolator.Verify.TypedLiveRefresh
 import Percolator.Verify.TypedResolveFrontedDebt
 import Percolator.Verify.AbstractCorePoolHistoryCpi

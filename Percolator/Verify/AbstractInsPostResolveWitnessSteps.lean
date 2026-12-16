@@ -20,7 +20,7 @@ open LeanSVM.Input Percolator Percolator.Core Percolator.InsuranceModule Percola
   Percolator.Verify.AbstractCorePoolHistory Percolator.Verify.TypedAgavePoolTrace
   Percolator.Verify.TypedWithdrawQueueNiAgave Percolator.Verify.AbstractInsQueueNiSteps
   Percolator.Verify.AbstractInsQueueNiOpp Percolator.Verify.AbstractInsQueueNiTrace
-  Percolator.Verify.TypedInsWithdrawExists Percolator.Verify.AbstractInsDelayedBridge
+  Percolator.Verify.AbstractInsWithdrawExists Percolator.Verify.AbstractInsDelayedBridge
   Percolator.Verify.AbstractInsDelayedFixture Percolator.Verify.AbstractInsDelayedBytes
   Percolator.Verify.AbstractInsDelayedWithdrawTx Percolator.Verify.AbstractCpiWitnessKit
   Percolator.Verify.AbstractInsResolvedExitFixture Percolator.Verify.AbstractInsResolvedExitDep

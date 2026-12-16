@@ -7,7 +7,7 @@ namespace Percolator.Verify.AbstractVaultCpiDischarge
 
 open LeanSVM LeanSVM.Verify
 open Percolator Percolator.Core Percolator.InsuranceModule
-open Percolator.Verify.TypedInsWithdrawExists Percolator.Verify.AbstractCoreCpiDischarge
+open Percolator.Verify.AbstractInsWithdrawExists Percolator.Verify.AbstractCoreCpiDischarge
 
 private theorem zero_gt_elim {x : UInt64} {P : Prop} (hz : x = 0) (h : x > 0) : P := by
   rw [hz] at h

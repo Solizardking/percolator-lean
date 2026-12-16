@@ -2,7 +2,7 @@ import Percolator.Verify.AbstractResolveDebtWitFix
 import Percolator.Verify.AbstractCpiWitnessKit
 import Percolator.Verify.TypedDepositStep
 import Percolator.Verify.AbstractWindDownTrace
-import Percolator.Verify.TypedKernelSpecs
+import Percolator.Verify.AbstractKernelSpecs
 import LeanSVM.Verify.Hygiene
 
 /-!

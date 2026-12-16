@@ -1,6 +1,6 @@
 import Percolator.InsuranceModule
 import Percolator.Verify.TypedAdlSafety
-import Percolator.Verify.TypedKernelSpecs
+import Percolator.Verify.AbstractKernelSpecs
 import Percolator.Verify.AbstractInsuranceSpecs
 import LeanSVM.Verify.Hygiene
 /-!

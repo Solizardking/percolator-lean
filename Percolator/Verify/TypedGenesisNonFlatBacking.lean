@@ -15,7 +15,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum LeanSVM.Verify.MathSpecs
 open LeanSVM.Verify.WireAuto.CpiBufAuto
 open Percolator Percolator.InsuranceModule
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedChainSums
-open Percolator.Verify.AbstractCoreCpiDischarge Percolator.Verify.TypedInsWithdrawExists
+open Percolator.Verify.AbstractCoreCpiDischarge Percolator.Verify.AbstractInsWithdrawExists
 open Percolator.Verify.AbstractVaultWithdrawExists Percolator.Verify.AbstractVaultOpenTrailFinal
 
 /-- Byte-exact agreement between `db.accts k = some acct` and a serialized `AccountView`. -/

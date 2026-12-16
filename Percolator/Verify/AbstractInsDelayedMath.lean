@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractInsQueueNiTrace
-import Percolator.Verify.TypedInsWithdrawExists
+import Percolator.Verify.AbstractInsWithdrawExists
 import LeanSVM.Verify.Hygiene
 /-!
 # Insurance/Buffer Delayed Exit Math & Unmatured Queue-NI Trace Summary (Issue #148)
@@ -19,7 +19,7 @@ open Percolator.Verify.AbstractCoreLiveTradeCore Percolator.Verify.AbstractCoreP
 open Percolator.Verify.AbstractCorePoolHistory Percolator.Verify.TypedQueueNiMath
 open Percolator.Verify.TypedWithdrawQueueNiAgave
 open Percolator.Verify.AbstractInsQueueNiSteps Percolator.Verify.AbstractInsQueueNiOpp
-open Percolator.Verify.AbstractInsQueueNiTrace Percolator.Verify.TypedInsWithdrawExists
+open Percolator.Verify.AbstractInsQueueNiTrace Percolator.Verify.AbstractInsWithdrawExists
 /-! ### 1. Exact Prorated Cap & Live-Payout Inequalities -/
 /-- Whenever `xCap = floor(req * nav0 / S0)` and `nav0 * S1 ≤ cash1 * S0`, the prorated
     exit cap `floor(burn * xCap / req)` never exceeds live pro-rata `floor(burn * cash1 / S1)`. -/

@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedCertifiedElfBridge
-import Percolator.Verify.TypedInsWithdrawPayment
+import Percolator.Verify.AbstractInsWithdrawPayment
 
 /-!
 Certified-ELF composition leaf for `Percolator.InsuranceModule` (Issues #105, #169).
@@ -15,7 +15,7 @@ open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.WireAuto
 open LeanSVM.Compiler LeanSVM.Compiler.LowerObservation LeanSVM.Compiler.ProgramMachine
 open LeanSVM.Compiler.CertifiedAdmissibility LeanSVM.Compiler.CertificateSHA256
 open Percolator Percolator.InsuranceModule Percolator.Verify.TypedCertifiedElfBridge
-open Percolator.Verify.TypedInsWithdrawExists Percolator.Verify.TypedInsWithdrawPayment
+open Percolator.Verify.AbstractInsWithdrawExists Percolator.Verify.AbstractInsWithdrawPayment
 def expectedElfSize : Nat := 28056
 def expectedSha256Hex : String :=
   "6602dad35552568a7d97a3d61a654cad4724868d32cfb650bab12ac0fd111164"

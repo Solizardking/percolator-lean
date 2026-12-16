@@ -1,7 +1,7 @@
 import LeanSVM.Verify.SymExec
 import LeanSVM.Verify.HandlerAuto
 import Percolator.Verify.TypedChainComposition
-import Percolator.Verify.TypedKernelSpecs
+import Percolator.Verify.AbstractKernelSpecs
 import Percolator.Verify.TypedAdlSafety
 def Percolator.Verify.PureChainInvariants.sumBy (f : α → Nat) (xs : List α) := (xs.map f).sum
 

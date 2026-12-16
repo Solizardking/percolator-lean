@@ -7,7 +7,7 @@ namespace Percolator.Verify.AbstractCoreCpiDischarge
 
 open LeanSVM
 open LeanSVM.Verify LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.WireAuto.CpiBufAuto Percolator.Core
-open Percolator.Verify.TypedInsWithdrawExists
+open Percolator.Verify.AbstractInsWithdrawExists
 
 theorem valid7_parse_and_unpack {cs : SvmState} {specs : List SerializedAccSpec} {ixLen : UInt64}
     (hv : ValidSerializedInput cs ACC_MEM_LO specs ixLen) (hLen : specs.length = 7)
@@ -61,7 +61,7 @@ theorem valid7_parse_and_unpack {cs : SvmState} {specs : List SerializedAccSpec}
     have hSkip := hv.skipAccounts_valid 7 (by omega)
     rw [hLen] at hSkip
     refine bind_step ((rawLoadU64_ok_iff ..).mpr ⟨hv.numAccsEq.symm, rfl⟩)
-      (bind_step (TypedInsWithdrawExists.guard hGe) ?_)
+      (bind_step (AbstractInsWithdrawExists.guard hGe) ?_)
     rw [h0, hLen]
     exact bind_step (hv.nextCursor_at (by omega)) (bind_step (hv.nextCursor_at (by omega))
       (bind_step (hv.nextCursor_at (by omega)) (bind_step (hv.nextCursor_at (by omega))

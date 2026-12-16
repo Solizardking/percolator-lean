@@ -29,7 +29,7 @@ open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractInsurance
   Percolator.Verify.AbstractCorePoolNav Percolator.Verify.AbstractCorePoolHistory
   Percolator.Verify.TypedWithdrawQueueNiAgave Percolator.Verify.TypedQueueNiMath
   Percolator.Verify.AbstractInsQueueNiTrace Percolator.Verify.TypedInsRequestCloseExists
-  Percolator.Verify.TypedInsWithdrawExists Percolator.Verify.AbstractCoreCpiDischarge
+  Percolator.Verify.AbstractInsWithdrawExists Percolator.Verify.AbstractCoreCpiDischarge
   Percolator.Verify.TypedGenesisReachable Percolator.Verify.TypedGenesisNonFlatBacking
   Percolator.Verify.TypedGenesisViewBacking Percolator.Verify.AbstractInsDelayedMath
   Percolator.Verify.AbstractInsDelayedBridge Percolator.Verify.TypedInsResolvedExitMath
@@ -148,7 +148,7 @@ theorem ins_post_resolve_delayed_exit_end_to_end {w : TypedWorld} {t : Tracking 
   have hDispR : InsuranceModule.dispatch ACC_MEM_LO sR = .ok () s1 := by
     unfold InsuranceModule.dispatch
     rw [bind_run hIxR]
-    refine bind_step (TypedInsWithdrawExists.guard hLenR)
+    refine bind_step (AbstractInsWithdrawExists.guard hLenR)
       (bind_step ((loadU8_ok_iff ixSliceR.ptr 0 4 sR sR).mpr ⟨hopR.symm, rfl⟩) ?_)
     unfold handleRequestWithdraw
     exact bind_step hpeekR hReqK

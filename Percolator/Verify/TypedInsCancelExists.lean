@@ -15,7 +15,7 @@ open LeanSVM hiding addU64At subU64At requireNonDup requireSigner
 open LeanSVM.Input LeanSVM.Math LeanSVM.Verify LeanSVM.Verify.TxForward
   LeanSVM.Verify.MathSpecs LeanSVM.Verify.DoStep
 open Percolator Percolator.InsuranceModule
-open Percolator.Verify.TypedInsWithdrawExists
+open Percolator.Verify.AbstractInsWithdrawExists
 open Percolator.Verify.AbstractReduceOnlySeq (seq)
 open LeanSVM.Verify.WireAuto.CpiBufAuto (inAccMem)
 
@@ -62,15 +62,15 @@ theorem ins_cancel_writes (rData curSlot : Ptr) (w : SvmState) :
   let w4 := w3.writeU64 (rData + InsRecOff.exitCapPayout) 0
   let w5 := w4.writeU64 (rData + InsRecOff.startSlot) curSlot
   have h1 : storeU64 rData InsRecOff.pendingWithdrawShares 0 w = .ok () w1 :=
-    TypedInsWithdrawExists.store_run
+    AbstractInsWithdrawExists.store_run
   have h2 : storeU64 rData InsRecOff.withdrawRequestSlot 0 w1 = .ok () w2 :=
-    TypedInsWithdrawExists.store_run
+    AbstractInsWithdrawExists.store_run
   have h3 : storeU64 rData InsRecOff.withdrawUnlockSlot 0 w2 = .ok () w3 :=
-    TypedInsWithdrawExists.store_run
+    AbstractInsWithdrawExists.store_run
   have h4 : storeU64 rData InsRecOff.exitCapPayout 0 w3 = .ok () w4 :=
-    TypedInsWithdrawExists.store_run
+    AbstractInsWithdrawExists.store_run
   have h5 : storeU64 rData InsRecOff.startSlot curSlot w4 = .ok () w5 :=
-    TypedInsWithdrawExists.store_run
+    AbstractInsWithdrawExists.store_run
   have hlog := (fwd_log64 EVT_INS_CANCEL_WITHDRAW curSlot 0 0 0 w5).run
   exact ⟨_, bind_step h1 (bind_step h2 (bind_step h3 (bind_step h4 (bind_step h5 hlog))))⟩
 
@@ -111,7 +111,7 @@ theorem handleCancelWithdraw_exists {s : SvmState} {input : Ptr}
     unfold InsuranceModule.handleCancelWithdraw
     repeat svm_fwd_step using [fwd_of_eq hp]
     obtain ⟨curSlot, w, hclk, _, _, _, ⟨rfl, _⟩⟩ :=
-      TypedInsWithdrawExists.Run.clock hroom halign
+      AbstractInsWithdrawExists.Run.clock hroom halign
     obtain ⟨t, hw⟩ := ins_cancel_writes receipt.dataPtr s.slot w
     exact ⟨t, bind_step hclk hw, trivial⟩
   obtain ⟨t, ht, _⟩ := hrun
@@ -132,7 +132,7 @@ theorem ins_cancel_dispatch_exists {s : SvmState} {input : Ptr}
   intro r t q
   obtain ⟨rfl, rfl⟩ := q
   refine seq (Q := fun _ t => s = t)
-    ⟨(), s, TypedInsWithdrawExists.guard hLen, rfl⟩ ?_
+    ⟨(), s, AbstractInsWithdrawExists.guard hLen, rfl⟩ ?_
   intro _ t ht
   obtain rfl := ht
   refine seq (Q := fun op t => op = s.readU8 (ix.ptr + 0) ∧ t = s)

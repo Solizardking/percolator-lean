@@ -16,7 +16,7 @@ open LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.DoStep
   LeanSVM.Verify.ChainLiveness
 open LeanSVM.Verify.WireAuto.CpiBufAuto (inAccMem)
 open Percolator Percolator.Core Percolator.InsuranceModule
-  Percolator.Verify.TypedInsWithdrawExists Percolator.Verify.AbstractCoreCpiDischarge
+  Percolator.Verify.AbstractInsWithdrawExists Percolator.Verify.AbstractCoreCpiDischarge
 theorem nextCursor_of_valid {s : SvmState} {specs : List SerializedAccSpec} {ixLen : UInt64}
     (hv : ValidSerializedInput s ACC_MEM_LO specs ixLen) {k : Nat} (hk : k < specs.length)
     (hnd : (specs[k]'hk).isDup = false) : AccountView.nextCursor (accPtr ACC_MEM_LO specs k) s =

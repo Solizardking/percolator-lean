@@ -9,7 +9,7 @@ open LeanSVM
 open LeanSVM.Verify LeanSVM.Verify.ConstructiveAuto
 open LeanSVM.Verify.WireAuto LeanSVM.Verify.WireAuto.CpiBufAuto LeanSVM.Verify.TxForward
 open Percolator
-open Percolator.Verify.TypedInsWithdrawExists
+open Percolator.Verify.AbstractInsWithdrawExists
 
 /-! ### Section 2: Shared SPL Tail & Compiled Core `WithdrawInsurance` / `WithdrawBuffer` -/
 

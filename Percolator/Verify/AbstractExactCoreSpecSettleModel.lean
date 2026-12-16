@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedKernelSpecs
+import Percolator.Verify.AbstractKernelSpecs
 import LeanSVM.Verify.Hygiene
 /-!
 # Exact functional model of the settlement sub-kernels (Issue #171, keystone)

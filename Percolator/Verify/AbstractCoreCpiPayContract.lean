@@ -7,14 +7,14 @@ namespace Percolator.Verify.AbstractCoreCpiDischarge
 open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritable requireKeyEq requireKeyNe
   getClockSlot
 open LeanSVM.Verify LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.WireAuto LeanSVM.Verify.WireAuto.CpiBufAuto
-open Percolator Percolator.Core Percolator.InsuranceModule Percolator.Verify.TypedInsWithdrawPayment
+open Percolator Percolator.Core Percolator.InsuranceModule Percolator.Verify.AbstractInsWithdrawPayment
 
 /-- `uomega` after unfolding every local `let` abbreviation (slot pointers, `specs`, `inv`). -/
 local macro "zomega" : tactic => `(tactic| (
   dsimp +zetaDelta only [spansDisjoint, inSpan, stackOrRegion, SplTokenSpecs.SplTransferFootprintGen] at *
   uomega))
 
-/-- **Direct Discharge (`TypedInsWithdrawPayment.PayContract`, #82-A)**: any successful Core CPI via
+/-- **Direct Discharge (`AbstractInsWithdrawPayment.PayContract`, #82-A)**: any successful Core CPI via
     `calleeLinkedProgramCpiHandler (accKey P percProg) Core.dispatch fallback` satisfies exact vault
     debit, destination credit, and market cash bucket debit! -/
 theorem core_discharges_PayContract {kind : UInt8} {P : SvmState}
@@ -24,7 +24,7 @@ theorem core_discharges_PayContract {kind : UInt8} {P : SvmState}
     (hProgMem : inAccMem percProg 88)
     (hHandler : P.cpiHandler = calleeLinkedProgramCpiHandler (accKey P percProg) Core.dispatch fallback)
     (G : CorePoolPayGeom kind P dex mkt pool destTok mint vault tokProg) :
-    TypedInsWithdrawPayment.PayContract kind P percProg dex mkt pool destTok mint vault tokProg payout := by
+    AbstractInsWithdrawPayment.PayContract kind P percProg dex mkt pool destTok mint vault tokProg payout := by
   intro u prop wire hBytes hCall
   rw [hHandler] at hCall
   have hProg := cpi7_isProgInv hHi hProgMem wire

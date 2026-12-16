@@ -8,7 +8,7 @@ open LeanSVM
 open LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.ConstructiveAuto
 open LeanSVM.Verify.WireAuto.CpiBufAuto LeanSVM.Verify.TxForward
 open Percolator.Core
-open Percolator.Verify.TypedInsWithdrawExists
+open Percolator.Verify.AbstractInsWithdrawExists
 
 /-- Core-side premises for `VaultOps.handleWithdrawInsurance` and `VaultOps.handleWithdrawBuffer`. -/
 structure CorePoolWithdrawHyps (s : SvmState) (input : Ptr)

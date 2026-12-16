@@ -1,6 +1,6 @@
 import Percolator.Verify.TypedChainComposition
 import Percolator.Verify.AbstractVaultWithdrawFullM
-import Percolator.Verify.TypedInsWithdrawPayment
+import Percolator.Verify.AbstractInsWithdrawPayment
 import Percolator.Verify.AbstractRewardClaimTailE
 import Percolator.Verify.TypedOracleAdapterSpecs
 import Percolator.Verify.TypedOracleAmmSpecs
@@ -394,15 +394,15 @@ def InsurancePayment (kind : UInt8) (s : SvmState) (input : Ptr)
       s.readU64 (pool.dataPtr + InsuranceModule.InsPoolOff.totalShares) - s.readU64 (ix.ptr + 1) ∧
     t.readU64 (receipt.dataPtr + InsuranceModule.InsRecOff.shares) =
       s.readU64 (receipt.dataPtr + InsuranceModule.InsRecOff.shares) - s.readU64 (ix.ptr + 1) ∧
-    (0 < TypedInsWithdrawExists.wdPayNat s ix pool.dataPtr receipt.dataPtr ins → ∃ payout : UInt64,
-      payout.toNat = TypedInsWithdrawExists.wdPayNat s ix pool.dataPtr receipt.dataPtr ins ∧
+    (0 < AbstractInsWithdrawExists.wdPayNat s ix pool.dataPtr receipt.dataPtr ins → ∃ payout : UInt64,
+      payout.toNat = AbstractInsWithdrawExists.wdPayNat s ix pool.dataPtr receipt.dataPtr ins ∧
       splBalance t destTok = splBalance s destTok + payout ∧
       splBalance t vault = splBalance s vault - payout ∧
       t.readU64 (mkt.dataPtr + InsuranceModule.poolCashOff kind) =
         s.readU64 (mkt.dataPtr + InsuranceModule.poolCashOff kind) - payout)
 
 section Insurance
-open TypedInsWithdrawExists TypedInsWithdrawPayment InsuranceModule
+open AbstractInsWithdrawExists AbstractInsWithdrawPayment InsuranceModule
 variable {s : SvmState} {input : Ptr} {n : UInt64}
   {pool receipt owner dex mkt destTok mint vault tokProg percProg : AccountView} {progId : Ptr}
   {ix : LeanSVM.ByteSlice} {ins : UInt64}

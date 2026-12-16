@@ -9,7 +9,7 @@ open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritabl
 open LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.DoStep LeanSVM.Verify.CpiInvokeAuto
 open LeanSVM.Verify.WireAuto.CpiBufAuto (inAccMem)
 open Percolator Percolator.Core Percolator.InsuranceModule Percolator.Verify.TypedInsCpiForward
-open Percolator.Verify.TypedInsWithdrawExists Percolator.Verify.TypedInsWithdrawPayment
+open Percolator.Verify.AbstractInsWithdrawExists Percolator.Verify.AbstractInsWithdrawPayment
 open Percolator.Verify.AbstractCoreCpiDischarge
 /-- Flat `.committed`-mode hypotheses for Insurance Op 2 (`Withdraw`) with positive `payout`. -/
 structure DirectWdFlatHyps (s : SvmState) (n : UInt64)

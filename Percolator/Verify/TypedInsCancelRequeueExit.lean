@@ -32,7 +32,7 @@ open Percolator.Verify.AbstractCorePoolHistory
 open Percolator.Verify.TypedWithdrawQueueNiAgave Percolator.Verify.TypedQueueNiMath
 open Percolator.Verify.AbstractShareLedgerOps Percolator.Verify.AbstractInsQueueNiTrace
 open Percolator.Verify.TypedInsRequestCloseExists Percolator.Verify.TypedInsCancelExists
-open Percolator.Verify.TypedCancelRequeue Percolator.Verify.TypedInsWithdrawExists
+open Percolator.Verify.TypedCancelRequeue Percolator.Verify.AbstractInsWithdrawExists
 open Percolator.Verify.AbstractCoreCpiDischarge Percolator.Verify.AbstractInsDelayedMath
 open Percolator.Verify.AbstractInsDelayedBridge Percolator.Verify.AbstractInsDelayedEndToEnd
 
@@ -183,7 +183,7 @@ theorem ins_cancel_requeue_delayed_exit_end_to_end {w : TypedWorld} {t : Trackin
   have hDispC : InsuranceModule.dispatch ACC_MEM_LO sC0 = .ok () sC := by
     unfold InsuranceModule.dispatch
     rw [bind_run hIxC]
-    refine bind_step (TypedInsWithdrawExists.guard hLenC) ?_
+    refine bind_step (AbstractInsWithdrawExists.guard hLenC) ?_
     refine bind_step ((loadU8_ok_iff ixSliceC.ptr 0 5 sC0 sC0).mpr ⟨hopC.symm, rfl⟩) ?_
     exact hRunC
   have hCh1 : snap1.chain = commitTx c0 metasC sgC sC := hCommit1 sC hDispC

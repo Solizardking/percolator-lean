@@ -23,7 +23,7 @@ open Percolator.Verify.AbstractOp23SettledOracleAmmHyps
 open Percolator.Verify.AbstractWinnerFrontedOp23Core Percolator.Verify.AbstractWinnerFrontedOp23
 open Percolator.Verify.AbstractWinnerFrontedSetup
 open Percolator.Verify.TypedOutageExit (AT withdrawIx withdrawIx_size withdrawIx_op withdrawIx_amount)
-open Percolator.Verify.TypedWithdrawOpenMultiLeg
+open Percolator.Verify.AbstractWithdrawOpenMultiLeg
 open Percolator.Verify.TypedExactTrace
 open Percolator.Verify.TypedWinnerPayoutSetup (nodup_getElem_ne nodup_of_map)
 

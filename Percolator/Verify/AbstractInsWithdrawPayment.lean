@@ -1,44 +1,14 @@
-import Percolator.Verify.TypedInsWithdrawExists
+import Percolator.Verify.AbstractInsWithdrawExists
 import LeanSVM.Verify.CpiCommitted
-/-! Payment closure for `InsuranceModule.handleWithdrawK` (#82): in committed CPI mode the SPL-owned vault/dest
-    balances and the Core-owned market cash bucket read back from the callee proposal, and the read-only
-    pool PDA (`w = 0`) is untouched by the CPI. -/
+/-! Payment closure for `handleWithdrawK` (#82): committed-CPI readback of SPL balances and market cash,
+    then withdraw existence with paid-out balances for the insurance / buffer kinds. -/
+
 open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritable requireKeyEq requireKeyNe getClockSlot
 open LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.DoStep TxBuilderAuto LeanSVM.Verify.CpiInvokeAuto
-open Percolator Percolator.InsuranceModule Percolator.Verify.TypedInsCpiForward Percolator.Verify.TypedInsWithdrawExists
+open Percolator Percolator.InsuranceModule Percolator.Verify.TypedInsCpiForward
+open Percolator.Verify.AbstractInsWithdrawExists
 open LeanSVM.Verify.WireAuto.CpiBufAuto (inAccMem inAccMem_sub)
-
-namespace Percolator.Verify.TypedInsWithdrawPayment
-
-/-- Committed mode copies every byte of a writable account's original data window, whatever its owner. -/
-theorem committed_addr_writable {mem prop : Ptr → UInt8} {inv : CpiInvocation} {info : CpiAccountInfo} {x : Ptr}
-    (hMem : info ∈ inv.infos) (hWrt : cpiMetaAllowsWrite mem inv info = true)
-    (nw : info.dataLen.toNat + MAX_PERMITTED_DATA_INCREASE.toNat < 2 ^ 64)
-    (hLenMax : info.dataLen ≤ MAX_ACCOUNT_DATA_LEN) (hIn : x - info.dataPtr < info.dataLen) :
-    cpiAddrWritable mem prop inv x .committed = true := by
-  have _ := nw
-  exact CpiCommitted.committed_addr_writable hMem hWrt hLenMax hIn
-
-/-- Committed post-call `UInt64` on a resolved writable view (any owner) equals the callee's proposal. -/
-theorem committed_view_u64 {s u t : SvmState} {call : CpiCallArgs} {program b : AccountView} {ix : LeanSVM.ByteSlice}
-    {entries : List MetaEntry} {views : List AccountView} {reserve i : Nat} {w sg : UInt8} {infoPtr off : Ptr}
-    (spec : CpiForwardSpec s u t call program ix entries views reserve)
-    (hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat) (wb : AccWindow b) (windows : ∀ v ∈ views, AccWindow v)
-    (idx : (expectedCpiMetasList entries)[i]? = some (expectedCpiMeta b w sg))
-    (found : resolveKey (cpiInfoKey s.mem) (expectedCpiInfosList s call.infosPtr views) (accKey s b) =
-      some (expectedCpiInfo s infoPtr b))
-    (wnz : w ≠ 0) (com : cpiModeOf u (call.inv u) = .committed)
-    (span : b.dataPtr.toNat + (s.readU64 (b + ABI.accDataLenOffset)).toNat + MAX_PERMITTED_DATA_INCREASE.toNat <
-      2 ^ 64) (lenMax : s.readU64 (b + ABI.accDataLenOffset) ≤ MAX_ACCOUNT_DATA_LEN)
-    (fit : off.toNat + 8 ≤ (s.readU64 (b + ABI.accDataLenOffset)).toNat) :
-    t.readU64 (b.dataPtr + off) = memReadU64 (proposal call u) (b.dataPtr + off) := by
-  have _ := span
-  exact CpiCommitted.committed_view_u64 spec hi wb windows idx found wnz com lenMax fit
-
-theorem infoMember {s : SvmState} {info : CpiAccountInfo} (p : Ptr) (views : List AccountView)
-    (bound : p.toNat + 56 * views.length ≤ STACK_MEM_HI.toNat) (member : info ∈ expectedCpiInfosList s p views) :
-    ∃ a ∈ views, info = expectedCpiInfo s info.infoPtr a ∧ info.infoPtr.toNat + 24 ≤ STACK_MEM_HI.toNat := by
-  exact CpiCommitted.infoMember p views bound member
+namespace Percolator.Verify.AbstractInsWithdrawPayment
 
 /-- `CpiInvokeSpec.preserve_account_span` where a view may also be excluded because its CPI meta is read-only. -/
 theorem preserve_span_meta {s u t : SvmState} {call : CpiCallArgs} {program : AccountView}
@@ -66,36 +36,15 @@ theorem pool_meta_ro {s u : SvmState} {call : CpiCallArgs} {program : AccountVie
     (windows : ∀ v ∈ [dex, mkt, pool, destTok, mint, vault, tokProg], AccWindow v)
     (nodup : ([dex, mkt, pool, destTok, mint, vault, tokProg].map (accKey s)).Nodup) (ip : Ptr) :
     cpiMetaAllowsWrite u.mem (call.inv u) (expectedCpiInfo s ip pool) = false := by
-  have key : ∀ a, AccWindow a → accKey u a = accKey s a := fun a ⟨lo, nw⟩ => by
-    have addr : a.keyPtr.toNat = a.toNat + 8 := u64_add_ofNat_toNat_noWrap (k := 8) (by omega)
-    exact readPubkey_eq_of_memEqRange (by omega) fun x hx =>
-      wire.above x (Nat.le_trans hi (Nat.le_trans lo (Nat.le_trans (Nat.le_add_right _ 8) (addr ▸ hx.1))))
-  have ne : ∀ a, AccWindow a → accKey s pool ≠ accKey s a → memEq32 u.mem pool.keyPtr a.keyPtr = false :=
-    fun a wa h => by
-      cases hh : memEq32 u.mem pool.keyPtr a.keyPtr
-      · rfl
-      · exact absurd (by
-          rw [← key pool (windows pool (by simp)), ← key a wa]
-          exact (memEq32_iff_memReadPubkey ..).mp hh) h
   simp only [List.map_cons, List.map_nil, List.nodup_cons, List.mem_cons, List.not_mem_nil, or_false,
     not_or] at nodup
-  obtain ⟨⟨-, d2, -⟩, ⟨m2, -⟩, ⟨p1, p2, p3, p4⟩, -⟩ := nodup
-  unfold cpiMetaAllowsWrite
-  split
-  · rfl
-  · rw [wire.metas]
-    simp only [withdrawEntries, expectedCpiMetasList, expectedCpiMeta, List.any_cons, List.any_nil, expectedCpiInfo,
-      ne dex (windows _ (by simp)) (Ne.symm d2), ne mkt (windows _ (by simp)) (Ne.symm m2),
-      ne destTok (windows _ (by simp)) p1, ne mint (windows _ (by simp)) p2, ne vault (windows _ (by simp)) p3,
-      ne tokProg (windows _ (by simp)) p4]
-    simp
-
-/-- Every view of a key-distinct slot list resolves to its own `expectedCpiInfo`. -/
-theorem resolve_mem {s : SvmState} (views : List AccountView) (p : Ptr) (nodup : (views.map (accKey s)).Nodup)
-    {a : AccountView} (ha : a ∈ views) :
-    ∃ q, resolveKey (cpiInfoKey s.mem) (expectedCpiInfosList s p views) (accKey s a) =
-      some (expectedCpiInfo s q a) := by
-  exact CpiCommitted.resolve_mem views p nodup ha
+  obtain ⟨⟨-, d2, -⟩, ⟨m2, -⟩, ⟨p1, -, p3, -⟩, -⟩ := nodup
+  refine CpiCommitted.readonly_meta_preserved wire hi pool (windows pool (by simp)) (fun e he _ => windows e.1 ?_)
+    (fun e he wnz => ?_) ip
+  all_goals
+    simp only [withdrawEntries, List.mem_cons, List.not_mem_nil, or_false] at he
+    rcases he with rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  all_goals first | exact absurd rfl wnz | exact d2 | exact m2 | exact Ne.symm p1 | exact Ne.symm p3 | simp
 
 /-- The marshalled withdraw layout at caller state `P`. -/
 abbrev WL (P : SvmState) (dex mkt pool destTok mint vault tokProg : AccountView) : CpiBufLayout :=
@@ -151,67 +100,31 @@ theorem payment_readback {kind : UInt8} {P u t : SvmState}
     t.readU64 (destTok.dataPtr + SPL_TOKEN_AMOUNT_OFF) = P.readU64 (destTok.dataPtr + SPL_TOKEN_AMOUNT_OFF) + payout ∧
     t.readU64 (mkt.dataPtr + poolCashOff kind) = P.readU64 (mkt.dataPtr + poolCashOff kind) - payout ∧
     t.readU64 (pool.dataPtr + InsPoolOff.totalShares) = P.readU64 (pool.dataPtr + InsPoolOff.totalShares) := by
-  have windows : ∀ v ∈ [dex, mkt, pool, destTok, mint, vault, tokProg], AccWindow v := fun v hv =>
-    AccWindow.of_inAccMem88 (mems v hv)
-  have hc : P.cpiHandler u.mem ((WL P dex mkt pool destTok mint vault tokProg).call.inv u) =
-      (0, proposal (WL P dex mkt pool destTok mint vault tokProg).call u) := by
-    rw [← spec.wire.handler]
-    exact spec.ok.success
-  obtain ⟨c1, c2, c3⟩ := C u _ spec.wire bytes hc
-  have rdU : ∀ x, inAccMem x 8 → memReadU64 u.mem x = P.readU64 x := fun x hx => by
-    rw [memReadU64_eq_readU64 u]
-    have hx2 := hx.2
-    refine readU64_eq_of_memEqRange (by omega) fun y hy => spec.wire.above y ?_
-    unfold inSpan at hy
-    have := hx.1
-    omega
-  have mem7 : ∀ b ∈ [vault, destTok, mkt], b ∈ [dex, mkt, pool, destTok, mint, vault, tokProg] := by
-    intro b hb
-    rcases List.mem_cons.mp hb with rfl | hb
-    · simp
-    · rcases List.mem_cons.mp hb with rfl | hb
-      · simp
-      · rw [List.mem_singleton.mp hb]
-        simp
-  have inAcc : ∀ (b : AccountView) (off : UInt64), b ∈ [vault, destTok, mkt] →
-      off.toNat + 8 ≤ (P.readU64 (b + ABI.accDataLenOffset)).toNat → inAccMem (b.dataPtr + off) 8 :=
-    fun b off hb fit => by
-      have mb := mems b (mem7 b hb)
+  obtain ⟨c1, c2, c3⟩ := C u _ spec.wire bytes (spec.wire.handler ▸ spec.ok.success)
+  have rb : ∀ (b : AccountView) (off : UInt64) (i : Nat) (f : UInt64 → UInt64), b ∈ [vault, destTok, mkt] →
+      b ∈ [dex, mkt, pool, destTok, mint, vault, tokProg] →
+      ((expectedCpiMetasList (WL P dex mkt pool destTok mint vault tokProg).entries)[i]? =
+        some (expectedCpiMeta b 1 0)) → off.toNat + 8 ≤ (P.readU64 (b + ABI.accDataLenOffset)).toNat →
+      memReadU64 (proposal (WL P dex mkt pool destTok mint vault tokProg).call u) (b.dataPtr + off) =
+        f (memReadU64 u.mem (b.dataPtr + off)) → t.readU64 (b.dataPtr + off) = f (P.readU64 (b.dataPtr + off)) :=
+    fun b off i f hb hb7 idx fit hc => by
+      have mb := mems b hb7
       have := (F.lens b hb).1
       have ge := inAccMem_dataPtr_ge mb
       have := u64_add_toNat_noWrap (a := b.dataPtr) (b := off) (by omega)
-      exact ⟨by omega, by omega⟩
-  have cv : ∀ (b : AccountView) (off : UInt64) (i : Nat) (w sg : UInt8), b ∈ [vault, destTok, mkt] →
-      ((expectedCpiMetasList (WL P dex mkt pool destTok mint vault tokProg).entries)[i]? =
-        some (expectedCpiMeta b w sg)) → w ≠ 0 →
-      off.toNat + 8 ≤ (P.readU64 (b + ABI.accDataLenOffset)).toNat →
-      t.readU64 (b.dataPtr + off) = memReadU64 (proposal (WL P dex mkt pool destTok mint vault tokProg).call u)
-        (b.dataPtr + off) := fun b off i w sg hb idx wnz fit => by
-    exact CpiCommitted.read64 spec hi mems nodup (mem7 b hb) idx wnz com (F.lens b hb).2 fit
-  refine ⟨?_, ?_, ?_, ?_⟩
-  · rw [cv vault _ 5 1 0 (by simp) rfl (by decide) F.vFit, c1, rdU _ (inAcc vault _ (by simp) F.vFit)]
-  · rw [cv destTok _ 3 1 0 (by simp) rfl (by decide) F.dFit, c2, rdU _ (inAcc destTok _ (by simp) F.dFit)]
-  · rw [cv mkt _ 1 1 0 (by simp) rfl (by decide) F.mFit, c3, rdU _ (inAcc mkt _ (by simp) F.mFit)]
-  · have hl := hp.1
-    have lt := STACK_MEM_HI.toNat_lt
-    have un := preserve_span_meta spec.wire spec.frame hi (p := pool.dataPtr + InsPoolOff.totalShares) (len := 8)
-      (Nat.le_trans hi hl) hl mems (fun a ha => by
-        rcases List.mem_cons.mp ha with rfl | ha
-        · exact Or.inr (F.poolOut _ (by simp))
-        · rcases List.mem_cons.mp ha with rfl | ha
-          · exact Or.inr (F.poolOut _ (by simp))
-          · rcases List.mem_cons.mp ha with rfl | ha
-            · exact Or.inl fun ip => pool_meta_ro spec.wire hi windows nodup ip
-            · rcases List.mem_cons.mp ha with rfl | ha
-              · exact Or.inr (F.poolOut _ (by simp))
-              · rcases List.mem_cons.mp ha with rfl | ha
-                · exact Or.inr (F.poolOut _ (by simp))
-                · rcases List.mem_cons.mp ha with rfl | ha
-                  · exact Or.inr (F.poolOut _ (by simp))
-                  · rw [List.mem_singleton.mp ha]
-                    exact Or.inr (F.poolOut _ (by simp)))
-    have hp2 := hp.2
-    exact (readU64_eq_of_memEqRange (by omega) un).symm
+      rw [CpiCommitted.read64 spec hi mems nodup hb7 idx (by decide) com (F.lens b hb).2 fit, hc]
+      exact congrArg f (readU64_eq_of_memEqRange (by omega) fun y hy =>
+        spec.wire.above y (Nat.le_trans (by omega) hy.1))
+  exact ⟨rb vault _ 5 (· - payout) (by simp) (by simp) rfl F.vFit c1,
+    rb destTok _ 3 (· + payout) (by simp) (by simp) rfl F.dFit c2,
+    rb mkt _ 1 (· - payout) (by simp) (by simp) rfl F.mFit c3,
+    (readU64_eq_of_memEqRange (Nat.le_of_lt hp.2) (CpiCommitted.preserve_span_meta spec.wire spec.frame hi hp.1 mems
+      fun a (ha : a ∈ [dex, mkt, pool, destTok, mint, vault, tokProg]) => by
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
+        rcases ha with rfl | rfl | rfl | rfl | rfl | rfl | rfl
+        all_goals first
+          | exact Or.inl (pool_meta_ro spec.wire hi (fun v hv => AccWindow.of_inAccMem88 (mems v hv)) nodup)
+          | exact Or.inr (F.poolOut _ (by simp)))).symm⟩
 
 /-- Payment-side premises at the effect state `tE`: geometry, Core's payment contract for the exact payout, and
     the balance / cash / program-key words lying outside the receipt-and-pool write footprint. -/
@@ -240,12 +153,14 @@ def WdPayConcl (kind : UInt8) (s : SvmState) (input : Ptr) (pool receipt mkt des
       splBalance sPost vault = splBalance s vault - payout ∧
       sPost.readU64 (mkt.dataPtr + poolCashOff kind) = s.readU64 (mkt.dataPtr + poolCashOff kind) - payout)
 
+variable {kind : UInt8} {s : SvmState} {input : Ptr} {n : UInt64}
+  {pool receipt owner dex mkt destTok mint vault tokProg percProg : AccountView} {progId : Ptr}
+  {ix : LeanSVM.ByteSlice} {ins : UInt64}
+
 /-- Committed-mode economic closure of `handleWithdrawK`, observed at the final state `sPost`: pool shares and
     the receipt are burned, and, when the payout is positive, the vault is debited, the destination credited and
     the market cash bucket debited by exactly the payout. `link` selects committed CPI mode for Core. -/
-theorem handleWithdrawK_payment_exists {kind : UInt8} {s : SvmState} {input : Ptr} {n : UInt64}
-    {pool receipt owner dex mkt destTok mint vault tokProg percProg : AccountView} {progId : Ptr}
-    {ix : LeanSVM.ByteSlice} {ins : UInt64}
+theorem handleWithdrawK_payment_exists
     (H : WdHyps kind s input n pool receipt owner dex mkt destTok mint vault tokProg percProg progId ix ins)
     (X : ∀ tE, WdKept (Wfoot receipt.dataPtr pool.dataPtr) 96 s tE →
       0 < wdPayNat s ix pool.dataPtr receipt.dataPtr ins →
@@ -256,66 +171,40 @@ theorem handleWithdrawK_payment_exists {kind : UInt8} {s : SvmState} {input : Pt
   unfold WdPayConcl
   obtain ⟨tE, sPost, hrun, K, hSh, hTot, -, hz, hpos⟩ := handleWithdrawK_exists (poolWithdrawOp kind) rfl H
   have hp : inAccMem (pool.dataPtr + InsPoolOff.totalShares) 8 := inAcc_sub H.poolMem _ 8 (by decide)
-  have hr : inAccMem (receipt.dataPtr + InsRecOff.shares) 8 := inAcc_sub H.receiptMem _ 8 (by decide)
+  have sp : ∀ {v : SvmState}, sPost.mem = v.mem → ∀ x, x.toNat + 8 ≤ 2 ^ 64 → sPost.readU64 x = v.readU64 x :=
+    fun hm x hx => readU64_eq_of_memEqRange hx fun y _ => by rw [hm]
   refine ⟨sPost, hrun, ?_⟩
   by_cases pos : 0 < wdPayNat s ix pool.dataPtr receipt.dataPtr ins
   · obtain ⟨payout, u, t, hpay, hmem, spec, bytes, lk, frame⟩ := hpos pos
     have E := X tE K pos
     have pp := H.pay tE K pos
-    have r56 : StackRoom tE 56 := pp.room.mono (by omega)
-    obtain ⟨-, memP⟩ := payPre_frame tE dex mkt pool destTok mint vault tokProg r56
-    have hn : (tE.stackSp - 56).toNat = tE.stackSp.toNat - 56 := u64_sub_toNat_noWrap (a := tE.stackSp) (b := 56) (by
-      have := pp.room.1
-      have h56 : (56 : UInt64).toNat = 56 := rfl
-      omega)
-    have hi : (payPre tE dex mkt pool destTok mint vault tokProg).stackSp.toNat ≤ STACK_MEM_HI.toNat := by
-      change (tE.stackSp - 56).toNat ≤ _
-      have := pp.room.2
-      omega
-    have key : ∀ a ∈ [dex, mkt, pool, destTok, mint, vault, tokProg],
-        accKey (payPre tE dex mkt pool destTok mint vault tokProg) a = accKey tE a := fun a ha =>
-      rdPk memP (Clear.sub (⟨pp.static.mems a ha, fun _ _ h => h⟩ : Clear (fun _ => False) a 88)
-        ABI.accKeyOffset 32 (by decide))
+    have memP := (payPre_frame tE dex mkt pool destTok mint vault tokProg (pp.room.mono (by omega))).2
+    have hi := Nat.le_trans (Nat.le_of_eq (sp_sub 56 56 rfl (pp.room.mono (by omega))))
+      (Nat.le_trans (Nat.sub_le _ _) pp.room.2)
     have nodupP : ([dex, mkt, pool, destTok, mint, vault, tokProg].map
         (accKey (payPre tE dex mkt pool destTok mint vault tokProg))).Nodup := by
-      rw [List.map_congr_left key]
+      rw [List.map_congr_left (f := accKey _) (g := accKey tE) fun a ha =>
+        rdPk memP (Clear.sub (clr (pp.static.mems a ha)) ABI.accKeyOffset 32 (by decide))]
       exact pp.static.nodup
-    have com : cpiModeOf u ((WL (payPre tE dex mkt pool destTok mint vault tokProg) dex mkt pool destTok mint vault
-        tokProg).call.inv u) = .committed := by
-      unfold cpiModeOf
-      have kb : memReadBytes u.mem ((WL (payPre tE dex mkt pool destTok mint vault tokProg) dex mkt pool destTok
-          mint vault tokProg).call.inv u).progKeyPtr 32 = pubkeyToBytes (accKey s percProg) := by
-        rw [spec.wire.programPtr]
-        refine (memReadBytes_32_eq_pubkeyToBytes ..).trans (congrArg pubkeyToBytes ?_)
-        have pk2 := E.prog.1.2
-        have e1 : readPubkey u percProg.keyPtr = readPubkey (payPre tE dex mkt pool destTok mint vault tokProg)
-            percProg.keyPtr := readPubkey_eq_of_memEqRange (by omega) fun x hx =>
-          spec.wire.above x (by
-            have := E.prog.1.1
-            unfold inSpan at hx
-            omega)
-        exact e1.trans ((rdPk memP (⟨E.prog.1, fun _ _ h => h⟩ : Clear (fun _ => False) _ 32)).trans
-          (rdPk K.2.1 E.prog))
-      rw [lk, K.1.linked, kb, link]
-      rfl
     obtain ⟨r1, r2, r3, r4⟩ := payment_readback spec bytes hi pp.static.mems nodupP E.facts
-      (E.contract payout hpay) hp com
-    have sp : ∀ x, x.toNat + 8 ≤ 2 ^ 64 → sPost.readU64 x = t.readU64 x := fun x hx =>
-      readU64_eq_of_memEqRange hx fun y _ => by rw [hmem]
-    have toS : ∀ x, Clear (Wfoot receipt.dataPtr pool.dataPtr) x 8 →
-        (payPre tE dex mkt pool destTok mint vault tokProg).readU64 x = s.readU64 x := fun x c =>
-      (rd64 memP ⟨c.1, fun _ _ h => h⟩).trans (rd64 K.2.1 c)
-    refine ⟨(sp _ (Nat.le_of_lt hp.2)).trans (r4.trans ((rd64 memP ⟨hp, fun _ _ h => h⟩).trans hTot)),
-      (frame _ (by decide)).trans hSh, fun _ => ⟨payout, hpay, ?_, ?_, ?_⟩⟩
-    · unfold splBalance
-      rw [sp _ (Nat.le_of_lt E.dBal.1.2), r2, toS _ E.dBal]
-    · unfold splBalance
-      rw [sp _ (Nat.le_of_lt E.vBal.1.2), r1, toS _ E.vBal]
-    · rw [sp _ (Nat.le_of_lt E.cash.1.2), r3, toS _ E.cash]
-  · have hm := hz (Nat.eq_zero_of_not_pos pos)
-    have sp : ∀ x, x.toNat + 8 ≤ 2 ^ 64 → sPost.readU64 x = tE.readU64 x := fun x hx =>
-      readU64_eq_of_memEqRange hx fun y _ => by rw [hm]
-    exact ⟨(sp _ (Nat.le_of_lt hp.2)).trans hTot, (sp _ (Nat.le_of_lt hr.2)).trans hSh, fun h => absurd h pos⟩
+      (E.contract payout hpay) hp (by
+        unfold cpiModeOf
+        rw [lk, K.1.linked, spec.wire.programPtr, memReadBytes_32_eq_pubkeyToBytes, show _ = accKey s percProg from
+          (readPubkey_eq_of_memEqRange (Nat.le_of_lt E.prog.1.2) fun x hx =>
+            spec.wire.above x (Nat.le_trans hi (Nat.le_trans E.prog.1.1 hx.1))).trans
+            ((rdPk memP (clr E.prog.1)).trans (rdPk K.2.1 E.prog)), link]
+        rfl)
+    have fin : ∀ x (f : UInt64 → UInt64), Clear (Wfoot receipt.dataPtr pool.dataPtr) x 8 →
+        t.readU64 x = f ((payPre tE dex mkt pool destTok mint vault tokProg).readU64 x) →
+        sPost.readU64 x = f (s.readU64 x) := fun x f c r =>
+      (sp hmem x (Nat.le_of_lt c.1.2)).trans (r.trans (congrArg f ((rd64 memP (clr c.1)).trans (rd64 K.2.1 c))))
+    exact ⟨(sp hmem _ (Nat.le_of_lt hp.2)).trans (r4.trans ((rd64 memP (clr hp)).trans hTot)),
+      (frame _ (by decide)).trans hSh, fun _ => ⟨payout, hpay, fin _ (· + payout) E.dBal r2,
+        fin _ (· - payout) E.vBal r1, fin _ (· - payout) E.cash r3⟩⟩
+  · have sp0 := sp (hz (Nat.eq_zero_of_not_pos pos))
+    exact ⟨(sp0 _ (Nat.le_of_lt hp.2)).trans hTot,
+      (sp0 _ (Nat.le_of_lt (inAcc_sub H.receiptMem InsRecOff.shares 8 (by decide)).2)).trans hSh,
+      fun h => absurd h pos⟩
 
 /-- `Parsed10` from a serialized transaction input with at least ten accounts and a 9-byte instruction. -/
 theorem parsed10_of_valid {s : SvmState} {input : Ptr} {accs : List SerializedAccSpec} {ixLen : UInt64}
@@ -325,18 +214,9 @@ theorem parsed10_of_valid {s : SvmState} {input : Ptr} {accs : List SerializedAc
       (accPtr input accs 7) (accPtr input accs 8) (accPtr input accs 9) (afterAccsPtr input accs + 8 + ixLen)
       ⟨afterAccsPtr input accs + 8, ixLen⟩ := by
   obtain ⟨hp, hc⟩ := fwd_parse10_valid hv len
-  have n10 : UInt64.ofNat accs.length ≥ 10 := UInt64.le_iff_toNat_le.mpr (by
-    rw [UInt64.toNat_ofNat', Nat.mod_eq_of_lt hv.lenLt64]
-    exact len)
-  have i9 : ixLen ≥ 9 := UInt64.le_iff_toNat_le.mpr ixOk
-  exact ⟨hp, by simp [n10, i9], hc 0 (by omega), hc 1 (by omega), hc 2 (by omega), hc 3 (by omega),
-    hc 4 (by omega), hc 5 (by omega), hc 6 (by omega), hc 7 (by omega), hc 8 (by omega)⟩
-
-section Kinds
-
-variable {s : SvmState} {input : Ptr} {n : UInt64}
-  {pool receipt owner dex mkt destTok mint vault tokProg percProg : AccountView} {progId : Ptr}
-  {ix : LeanSVM.ByteSlice} {ins : UInt64}
+  exact ⟨hp, by simp [UInt64.le_iff_toNat_le, Nat.mod_eq_of_lt hv.lenLt64, len, ixOk], hc 0 (by omega),
+    hc 1 (by omega), hc 2 (by omega), hc 3 (by omega), hc 4 (by omega), hc 5 (by omega), hc 6 (by omega),
+    hc 7 (by omega), hc 8 (by omega)⟩
 
 /-- `kind = 0`: Insurance pool, Core `WithdrawInsurance`, observed at `sPost`. -/
 theorem handleWithdrawInsurance_payment_exists
@@ -360,10 +240,6 @@ theorem handleWithdrawBuffer_payment_exists
     WdPayConcl 1 s input pool receipt mkt destTok vault ix ins :=
   handleWithdrawK_payment_exists H X link
 
-end Kinds
+end Percolator.Verify.AbstractInsWithdrawPayment
 
-end Percolator.Verify.TypedInsWithdrawPayment
-
-open Lean Elab Command in
-#eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedInsWithdrawPayment."
+#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractInsWithdrawPayment."

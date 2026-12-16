@@ -1,6 +1,6 @@
 import Percolator.Core.SimpleOps
 import Percolator.OracleAdapter
-import Percolator.Verify.TypedKernelSpecs
+import Percolator.Verify.AbstractKernelSpecs
 import LeanSVM.Verify
 open LeanSVM.AccountView (dataPtr keyPtr ownerPtr nextCursor)
 open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.SymExec

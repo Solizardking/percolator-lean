@@ -23,7 +23,7 @@ open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractInsurance
 open Percolator.Verify.TypedBufferNavAndBounty
 open Percolator.Verify.AbstractCorePoolHistory Percolator.Verify.TypedQueueNiMath
 open Percolator.Verify.AbstractInsQueueNiTrace Percolator.Verify.TypedInsRequestCloseExists
-open Percolator.Verify.TypedInsWithdrawExists Percolator.Verify.AbstractCoreCpiDischarge
+open Percolator.Verify.AbstractInsWithdrawExists Percolator.Verify.AbstractCoreCpiDischarge
 open Percolator.Verify.TypedGenesisNonFlatBacking Percolator.Verify.TypedGenesisViewBacking
 open Percolator.Verify.AbstractInsDelayedBridge Percolator.Verify.AbstractInsDelayedEndToEnd
 open Percolator.Verify.AbstractBufDelayedEndToEnd

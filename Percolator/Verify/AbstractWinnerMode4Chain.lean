@@ -29,7 +29,7 @@ open Percolator.Verify.TypedLiveWinnerSeq
 open Percolator.Verify.AbstractWindDownAndLiveness (op17Metas)
 open Percolator.Verify.TypedMultiMarketOutageExit (refreshIx)
 open Percolator.Verify.TypedOutageExit (AT withdrawIx)
-open Percolator.Verify.TypedWithdrawOpenMultiLeg (withdrawMultiMetas)
+open Percolator.Verify.AbstractWithdrawOpenMultiLeg (withdrawMultiMetas)
 open Percolator.Verify.TypedWinnerPayoutSetup (nodup_getElem_ne)
 
 /-- Direct 2-tx trace for `mode = 4` LP-growing close -> Op 7 partial withdrawal (Issue #173). -/

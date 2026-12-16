@@ -144,9 +144,13 @@ import Percolator.Verify.AbstractRewardAccountOpClaim
 import Percolator.Verify.AbstractRewardAccountVerifiedTrace
 import Percolator.Verify.AbstractRewardAccountLiveness
 import Percolator.Verify.TypedInsCpiForward
-import Percolator.Verify.TypedInsWithdrawExists
+import Percolator.Verify.AbstractInsWithdrawStages
+import Percolator.Verify.AbstractInsWithdrawRun
+import Percolator.Verify.AbstractInsWithdrawPay
+import Percolator.Verify.AbstractInsWithdrawGate
+import Percolator.Verify.AbstractInsWithdrawExists
 import Percolator.Verify.TypedInsRequestCloseExists
-import Percolator.Verify.TypedInsWithdrawPayment
+import Percolator.Verify.AbstractInsWithdrawPayment
 import Percolator.Verify.AbstractInsWithdrawMinPayout
 import Percolator.Verify.AbstractCoreCpiAlgebra
 import Percolator.Verify.AbstractCoreCpiCommit
@@ -283,7 +287,10 @@ import Percolator.Verify.AbstractVaultOpenTrailSpl
 import Percolator.Verify.AbstractVaultOpenTrailCallee
 import Percolator.Verify.AbstractVaultOpenTrailFinal
 import Percolator.Verify.TypedCloseAccountExists
-import Percolator.Verify.TypedWithdrawOpenMultiLeg
+import Percolator.Verify.AbstractWithdrawOpenFits
+import Percolator.Verify.AbstractWithdrawOpenFresh
+import Percolator.Verify.AbstractWithdrawOpenLive
+import Percolator.Verify.AbstractWithdrawOpenMultiLeg
 import Percolator.Verify.AbstractRewardSettleAndTraceA
 import Percolator.Verify.AbstractRewardSettleAndTraceB
 import Percolator.Verify.AbstractRewardSettleAndTraceC
@@ -731,7 +738,7 @@ Run LeanSVM's pinned audit on the source theorems and the facade. The audit incl
 private declarations and checks both statement hygiene and transitive kernel axioms.
 The trailing dot on each prefix delimits the namespace.
 
-`TypedKernelSpecs.lean` declares its theorems in `Percolator.Core.Kernels.Specs` and
+`AbstractKernelSpecs.lean` declares its theorems in `Percolator.Core.Kernels.Specs` and
 `TypedKernelInvMkt.lean` in `Percolator.Core.Kernels.Specs.InvMkt`. All other proof modules
 live under `Percolator.Verify.*`. Auditing `"Percolator.Core.Kernels.Specs."` and
 `"Percolator.Verify."` dynamically covers every theorem across every imported module.

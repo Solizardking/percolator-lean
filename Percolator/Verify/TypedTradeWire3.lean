@@ -11,7 +11,7 @@ import LeanSVM.Verify
 import Percolator.Verify.TypedChainComposition
 import Percolator.Verify.TypedVaultWire
 import Percolator.Verify.TypedCommitAndSplBridge
-import Percolator.Verify.TypedKernelSpecs
+import Percolator.Verify.AbstractKernelSpecs
 import Percolator.Verify.TypedKernelInvPfl
 import Percolator.Verify.TypedKernelInvMkt
 import Percolator.Verify.TypedTradeAndLiqSpecs

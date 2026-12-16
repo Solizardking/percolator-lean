@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedKernelSpecs
+import Percolator.Verify.AbstractKernelSpecs
 import Percolator.Matcher
 import LeanSVM.Verify.UInt64ArithAuto
 open LeanSVM.AccountView (dataPtr keyPtr ownerPtr)

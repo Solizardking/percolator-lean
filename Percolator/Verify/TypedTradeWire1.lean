@@ -6,7 +6,7 @@ import LeanSVM.Verify.MathAuto
 import LeanSVM.Verify.WireAuto
 import LeanSVM.Verify.AgaveAuto
 import LeanSVM.Verify.StructUpdateAuto
-import Percolator.Verify.TypedKernelSpecs
+import Percolator.Verify.AbstractKernelSpecs
 import Percolator.Verify.TypedKernelInvMkt
 import Percolator.Verify.TypedKernelInvPfl
 import Percolator.Verify.TypedCommitAndSplBridge

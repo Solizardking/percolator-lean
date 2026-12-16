@@ -11,7 +11,7 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractInsDelayedReqHyps
 open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritable requireKeyEq requireKeyNe getClockSlot
 open LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.DoStep LeanSVM.Verify.ChainLiveness
-open Percolator Percolator.Core Percolator.InsuranceModule Percolator.Verify.TypedInsWithdrawExists
+open Percolator Percolator.Core Percolator.InsuranceModule Percolator.Verify.AbstractInsWithdrawExists
 open Percolator.Verify.TypedInsCancelExists Percolator.Verify.AbstractInsDelayedFixture
 open Percolator.Verify.AbstractInsDelayedStepsA Percolator.Verify.AbstractInsDelayedTxGeom
 open Percolator.Verify.AbstractInsDelayedBytes

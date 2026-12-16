@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedKernelSpecs
+import Percolator.Verify.AbstractKernelSpecs
 import Percolator.Verify.TypedOracleAdapterSpecs
 import Percolator.Verify.TypedAdlSafety
 import LeanSVM.Verify.UInt64ArithAuto

@@ -4,7 +4,7 @@
   `PflMmExactRead`, `InactiveLegsClean`, `MktGlobalInv`, `mktFrozenFields`, `DexBucketsConserved`,
   and `legSumRead_eq_chainLegSum` bridging `SvmState` leg sums to `TypedChainComposition.PflMmExact`.
 -/
-import Percolator.Verify.TypedKernelSpecs
+import Percolator.Verify.AbstractKernelSpecs
 
 namespace Percolator.Verify.TypedKernelInvPfl
 

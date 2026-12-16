@@ -4,7 +4,7 @@
   `settleFirewallLoss`, `settleAndRefreshLeg`), non-bankrupt zero-charge frame,
   and cross-market sibling isolation with kernel-checked 2-market order witness.
 -/
-import Percolator.Verify.TypedKernelSpecs
+import Percolator.Verify.AbstractKernelSpecs
 import Percolator.Verify.TypedCommitAndSplBridge
 import LeanSVM.Verify.Hygiene
 

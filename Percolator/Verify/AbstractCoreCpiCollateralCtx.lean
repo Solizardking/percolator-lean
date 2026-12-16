@@ -7,7 +7,7 @@ namespace Percolator.Verify.AbstractCoreCpiDischarge
 open LeanSVM
 open LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open LeanSVM.Verify.WireAuto.CpiBufAuto LeanSVM.Verify.TxForward
-open Percolator.Verify.TypedInsWithdrawExists
+open Percolator.Verify.AbstractInsWithdrawExists
 
 /-! ### Section 3: Compiled Core `handleWithdrawCollateral` & `Core.dispatch` -/
 

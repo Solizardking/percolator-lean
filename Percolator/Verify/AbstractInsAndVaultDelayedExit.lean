@@ -112,7 +112,7 @@ open LeanSVM.AccountView (dataPtr)
 open LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.TypedAccounts Percolator.InsuranceModule
   Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractInsuranceSpecs
   Percolator.Verify.AbstractCorePoolHistory Percolator.Verify.AbstractInsQueueNiTrace
-  Percolator.Verify.TypedInsRequestCloseExists Percolator.Verify.TypedInsWithdrawExists
+  Percolator.Verify.TypedInsRequestCloseExists Percolator.Verify.AbstractInsWithdrawExists
   Percolator.Verify.AbstractCoreCpiDischarge Percolator.Verify.TypedGenesisReachable
   Percolator.Verify.TypedGenesisViewBacking Percolator.Verify.TypedGenesisNonFlatBacking
   Percolator.Verify.AbstractResolveDebtBase Percolator.Verify.AbstractResolveDebtSteps

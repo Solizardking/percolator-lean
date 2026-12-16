@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedToken2022Guard
-import Percolator.Verify.TypedKernelSpecs
+import Percolator.Verify.AbstractKernelSpecs
 import Percolator.Verify.TypedTradeAndLiqSpecs
 import Percolator.Layout
 import LeanSVM.Verify

@@ -31,8 +31,8 @@ private instance (p : Ptr) (n : Nat) : Decidable (inAccMem p n) := by
 private instance (p n q m : UInt64) : Decidable (spansDisjoint p n q m) := by
   unfold spansDisjoint
   infer_instance
-private instance (l : Leg) (m : Market) : Decidable (TypedWithdrawOpenMultiLeg.LiveMarginFits l m) := by
-  unfold TypedWithdrawOpenMultiLeg.LiveMarginFits
+private instance (l : Leg) (m : Market) : Decidable (AbstractWithdrawOpenMultiLeg.LiveMarginFits l m) := by
+  unfold AbstractWithdrawOpenMultiLeg.LiveMarginFits
   infer_instance
 private abbrev tvKey : Pubkey :=
   ⟨11267170378617438388, 10543857819829831814, 17078339113764362306, 6863667260965273150⟩

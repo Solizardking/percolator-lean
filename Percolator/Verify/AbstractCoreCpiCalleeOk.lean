@@ -9,7 +9,7 @@ open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritabl
   getClockSlot
 open LeanSVM.Verify LeanSVM.Verify.ConstructiveAuto LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.WireAuto.CpiBufAuto
 open Percolator Percolator.Core Percolator.InsuranceModule
-open Percolator.Verify.TypedInsWithdrawExists Percolator.Verify.TypedInsWithdrawPayment
+open Percolator.Verify.AbstractInsWithdrawExists Percolator.Verify.AbstractInsWithdrawPayment
 
 /-- `CoreSplFacts` on the marshalled callee state from caller-side SPL facts (shared by the pool and vault callees). -/
 theorem cpi7_spl_facts {s u : SvmState} {call : CpiCallArgs} {ix : LeanSVM.ByteSlice}
@@ -137,7 +137,7 @@ theorem cpi7_spl_facts {s u : SvmState} {call : CpiCallArgs} {ix : LeanSVM.ByteS
       offCurve := hKeys.2.2.2.2.2.1.symm ▸ offCurve }
 
 /-- **Direct Discharge (`CalleeOk`, #82-A)**: compiled `Percolator.Core.dispatch` linked via
-    `calleeLinkedProgramCpiHandler` satisfies `TypedInsWithdrawExists.CalleeOk` constructively! -/
+    `calleeLinkedProgramCpiHandler` satisfies `AbstractInsWithdrawExists.CalleeOk` constructively! -/
 theorem core_discharges_CalleeOk {kind : UInt8} {s : SvmState}
     {percProg dex mkt pool destTok mint vault tokProg : AccountView} {amount : UInt64}
     {fallback : VerifyCpiHandler}

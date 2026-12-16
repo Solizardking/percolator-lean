@@ -1,6 +1,6 @@
 /- Insurance share pricing, Core market transitions, compiled handler contracts, and directed rounding. -/
 import Percolator.Verify.AbstractInsuranceSpecs
-import Percolator.Verify.TypedKernelSpecs
+import Percolator.Verify.AbstractKernelSpecs
 import Percolator.Verify.TypedTradeAndLiqSpecs
 import Percolator.Verify.TypedVaultSpecs
 import Percolator.Verify.TypedSimpleSpecs

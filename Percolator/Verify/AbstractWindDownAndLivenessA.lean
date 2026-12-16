@@ -5,7 +5,7 @@ import LeanSVM.Verify.ChainLiveness
 import LeanSVM.Verify.ConstructiveChainAuto
 import Percolator.Verify.TypedSimpleSpecs
 import Percolator.Verify.TypedTradeAndLiqSpecs
-import Percolator.Verify.TypedKernelSpecs
+import Percolator.Verify.AbstractKernelSpecs
 import Percolator.Verify.TypedChainComposition
 import LeanSVM.Verify.Hygiene
 

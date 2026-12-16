@@ -1,9 +1,9 @@
 /-
   Percolator.Verify.TypedKernelInvMkt
   Market-side shared-kernel invariants (`MktGlobalInv`, `DexBucketsConserved`, `mktFrozenFields`)
-  over the `Ctx` / `MemStackOr` frames of `TypedKernelSpecs`.
+  over the `Ctx` / `MemStackOr` frames of `AbstractKernelSpecs`.
 -/
-import Percolator.Verify.TypedKernelSpecs
+import Percolator.Verify.AbstractKernelSpecs
 
 namespace Percolator.Core.Kernels.Specs.InvMkt
 

@@ -1,7 +1,7 @@
 import LeanSVM.Verify
 import LeanSVM.Verify.StructFrameAuto
 import Percolator.Core.TradeAndLiqOps
-import Percolator.Verify.TypedKernelSpecs
+import Percolator.Verify.AbstractKernelSpecs
 /-! Successful executions of the typed trading handlers, at the states where handlers read/write. -/
 namespace Percolator.Verify.TypedTradeAndLiqSpecs
 open LeanSVM LeanSVM.Input LeanSVM.Math LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.SymExec

@@ -8,7 +8,7 @@ open LeanSVM
 open LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.ConstructiveAuto
 open LeanSVM.Verify.WireAuto LeanSVM.Verify.WireAuto.CpiBufAuto LeanSVM.Verify.TxForward
 open Percolator
-open Percolator.Verify.TypedInsWithdrawExists
+open Percolator.Verify.AbstractInsWithdrawExists
 
 theorem core_dex_spl_tail {s s1 : SvmState} {dex subj tokProg vaultPda mint destTok : AccountView}
     {subjOff subjLen dTotOff amount err1 err2 : UInt64}

@@ -9,7 +9,7 @@ open LeanSVM
 open LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.ConstructiveAuto
 open LeanSVM.Verify.WireAuto.CpiBufAuto LeanSVM.Verify.TxForward
 open Percolator.Core
-open Percolator.Verify.TypedInsWithdrawExists
+open Percolator.Verify.AbstractInsWithdrawExists
 
 /-- Exact-payment postcondition of `run` over the ambient `s amount pfl dex vaultPda destTok`. -/
 local macro "paidPost(" run:term ")" : term => do

@@ -1,5 +1,5 @@
 import Percolator.Core.Dispatch
-import Percolator.Verify.TypedInsWithdrawPayment
+import Percolator.Verify.AbstractInsWithdrawPayment
 import Percolator.Verify.AbstractVaultWithdrawFinal
 import Percolator.Verify.TypedVaultSpecs
 import Percolator.Verify.TypedChainComposition

@@ -202,7 +202,7 @@ theorem parseStrict7Trail_of_mem_eq {u raw t : SvmState} {inv : CpiInvocation}
   have skip := valid.skipAccounts_valid 7 (by omega)
   rw [len] at skip
   unfold parseStrict7Trail Input.numAccounts
-  open TypedInsWithdrawExists (bind_step guard) in
+  open AbstractInsWithdrawExists (bind_step guard) in
   exact bind_step ((rawLoadU64_ok_iff ..).mpr ⟨valid.numAccsEq.symm, rfl⟩) (by
     rw [len]
     refine bind_step (guard ge) ?_

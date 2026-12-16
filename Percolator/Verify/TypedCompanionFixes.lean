@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedKernelSpecs
+import Percolator.Verify.AbstractKernelSpecs
 import Percolator.Matcher
 import Percolator.OracleAdapter
 import Percolator.PercolatorVault

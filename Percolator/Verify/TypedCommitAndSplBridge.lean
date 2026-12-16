@@ -2,7 +2,7 @@ import LeanSVM
 import LeanSVM.Verify.SymExec
 import Percolator.Layout
 import Percolator.Core.Kernels
-import Percolator.Verify.TypedKernelSpecs
+import Percolator.Verify.AbstractKernelSpecs
 import Percolator.Verify.TypedKernelInvMkt
 import Percolator.Verify.TypedChainComposition
 namespace Percolator.Verify.TypedCommitAndSplBridge

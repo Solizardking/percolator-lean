@@ -14,7 +14,7 @@ open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritabl
 open LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.WireAuto.CpiBufAuto
 open Percolator Percolator.InsuranceModule
 open Percolator.Verify.TypedInsRequestCloseExists
-open Percolator.Verify.TypedInsWithdrawExists
+open Percolator.Verify.AbstractInsWithdrawExists
 open Percolator.Verify.AbstractCoreCpiDischarge
 /-- Cross-transaction account continuity between post-request state `s1` (`poolR`, `recR`) and
     freshly serialized post-wait withdrawal state `s1'` (`poolW`, `recW`). Other LPs may transact

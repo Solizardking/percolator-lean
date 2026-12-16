@@ -1,7 +1,7 @@
 import Percolator.Verify.AbstractWinnerFrontedOp23
 import Percolator.Verify.AbstractVaultLpOracleAmmHandler
 import Percolator.Verify.TypedLiveWinnerFlat
-import Percolator.Verify.TypedWithdrawOpenMultiLeg
+import Percolator.Verify.AbstractWithdrawOpenMultiLeg
 import Percolator.Verify.TypedExactTrace
 import LeanSVM.Verify.Hygiene
 
@@ -23,7 +23,7 @@ open Percolator.Verify.AbstractWinnerFrontedOp23Core Percolator.Verify.AbstractW
 open Percolator.Verify.AbstractWindDownAndLiveness (op17Metas)
 open Percolator.Verify.TypedMultiMarketOutageExit (refreshIx)
 open Percolator.Verify.TypedOutageExit (withdrawMetas withdrawIx)
-open Percolator.Verify.TypedWithdrawOpenMultiLeg
+open Percolator.Verify.AbstractWithdrawOpenMultiLeg
 open Percolator.Verify.TypedExactTrace
 
 /-- All 13 public keys participating in the fronting-enabled winner payout chains. -/

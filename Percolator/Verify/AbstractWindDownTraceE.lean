@@ -59,9 +59,6 @@ local macro "cstep " R:ident V:term:max : tactic => `(tactic| (
   try dsimp only at c
   replace hsp := sp.trans hsp
   refine bind_totP () h ?_))
-open Lean in
-local elab "kspec% " id:ident : term => pure (mkConst (mkPrivateNameCore `Percolator.Verify.TypedKernelSpecs
-  (`Percolator.Core.Kernels.Specs ++ id.getId)))
 theorem sync_total {d m p : Ptr} (pf : PFrame d m p) {i : UInt64} (hi : i.toNat < 8) (curSlot : UInt64)
     {s0 s : SvmState} {D : Dex} {M : Market} {H : PortfolioHeader} {L : Leg}
     (c : Ctx s0 s d m p (Core.Kernels.legPtrAt p i) D M H L) (h0 : L.side = SIDE_FLAT ∨ L.rawBasis = 0 ∨
@@ -77,7 +74,7 @@ theorem sync_total {d m p : Ptr} (pf : PFrame d m p) {i : UInt64} (hi : i.toNat 
   gL Leg.get_cachedIm_ok_iff L.cachedIm
   gL Leg.get_side_ok_iff L.side
   gL Leg.get_rawBasis_ok_iff L.rawBasis
-  obtain ⟨e1, e2⟩ := (kspec% read_mkt_oi) c.rm L.side
+  obtain ⟨e1, e2⟩ := read_mkt_oi c.rm L.side
   refine bind_totP _ ((loadU64_ok_iff ..).mpr ⟨e1.symm, rfl⟩) (bind_totP _ ((loadU64_ok_iff ..).mpr ⟨e2.symm, rfl⟩)
     (bind_totP (t := s) 0 ?_ ?_))
   · unfold Core.Kernels.activeEffQty

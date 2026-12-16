@@ -16,7 +16,7 @@ open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritabl
 open LeanSVM.Verify
 open Percolator Percolator.InsuranceModule
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedChainSums
-open Percolator.Verify.TypedInsWithdrawExists Percolator.Verify.AbstractVaultWithdrawExists
+open Percolator.Verify.AbstractInsWithdrawExists Percolator.Verify.AbstractVaultWithdrawExists
 open Percolator.Verify.TypedGenesisNonFlatBacking Percolator.Verify.AbstractPoolBucketTrace
 
 /-- The four Core/SPL backing inequalities of `CorePoolCpiPremises` at `s`. -/

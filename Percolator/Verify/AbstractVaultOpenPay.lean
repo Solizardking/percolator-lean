@@ -8,7 +8,7 @@ open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritabl
 open LeanSVM.Verify TxBuilderAuto TxForward WireAuto TxCommitFrame FrameAuto ConstructiveChainAuto
 open LeanSVM.Verify.DoStep LeanSVM.Verify.MathSpecs LeanSVM.Verify.SplTokenSpecs LeanSVM.Verify.ChainLiveness
 open LeanSVM.Input Percolator.TypedAccounts Percolator.PercolatorVault
-open Percolator.Verify.AbstractVaultWithdrawExists Percolator.Verify.TypedInsWithdrawExists
+open Percolator.Verify.AbstractVaultWithdrawExists Percolator.Verify.AbstractInsWithdrawExists
 open Percolator.Verify.AbstractVaultWithdrawCpi Percolator.Verify.AbstractVaultWithdrawFinal
 open Percolator.Verify.AbstractVaultWithdrawFull LeanSVM.Verify.WireAuto.CpiBufAuto LeanSVM.Verify.CpiInvokeAuto
 open Percolator.Verify.AbstractVaultOpenCore Percolator.Verify.AbstractVaultOpenTrailBase

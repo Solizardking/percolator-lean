@@ -8,7 +8,7 @@ namespace Percolator.Verify.AbstractVaultCpiDischarge
 open LeanSVM
 open LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open LeanSVM.Verify.WireAuto
-open Percolator.Verify.TypedInsWithdrawExists
+open Percolator.Verify.AbstractInsWithdrawExists
 open Percolator.Verify.AbstractVaultWithdrawExists
 open Percolator.Verify.AbstractVaultWithdrawFinal
 open Percolator.Verify.AbstractCoreCpiDischarge

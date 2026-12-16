@@ -6,7 +6,7 @@ open LeanSVM.Input LeanSVM.Math LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.TxForw
 open LeanSVM.Verify.DoStep
 open LeanSVM.Verify.WireAuto.CpiBufAuto (inAccMem)
 open Percolator Percolator.InsuranceModule Percolator.Verify.TypedInsCpiForward
-open Percolator.Verify.TypedInsWithdrawExists Percolator.Verify.TypedInsWithdrawPayment
+open Percolator.Verify.AbstractInsWithdrawExists Percolator.Verify.AbstractInsWithdrawPayment
 open Percolator.Verify.AbstractCoreCpiDischarge
 theorem optional_tail {α : Type} {c : Prop} [Decidable c] {before : SolanaM Unit} {tail : SolanaM α}
     {s t : SvmState} {value : α} (run : (if c then before >>= fun _ => tail else tail) s = .ok value t) :

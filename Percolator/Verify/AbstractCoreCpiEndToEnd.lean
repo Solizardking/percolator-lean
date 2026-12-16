@@ -9,8 +9,8 @@ open LeanSVM
 open LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open LeanSVM.Verify.WireAuto.CpiBufAuto
 open Percolator Percolator.InsuranceModule
-open Percolator.Verify.TypedInsCpiForward Percolator.Verify.TypedInsWithdrawExists
-open Percolator.Verify.TypedInsWithdrawPayment
+open Percolator.Verify.TypedInsCpiForward Percolator.Verify.AbstractInsWithdrawExists
+open Percolator.Verify.AbstractInsWithdrawPayment
 
 /-- Complete concrete initial-state hypotheses for an end-to-end #82-A `InsuranceModule.handleWithdrawK`
     execution (zero `CalleeOk`, `PayContract`, `PayPre`, or `PayExtra` hypotheses). -/

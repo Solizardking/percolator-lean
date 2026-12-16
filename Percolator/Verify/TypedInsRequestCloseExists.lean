@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedInsWithdrawExists
+import Percolator.Verify.AbstractInsWithdrawExists
 import Percolator.Verify.AbstractReduceOnlySeq
 import LeanSVM.Verify.TxForward
 import LeanSVM.Verify.DispatchFrameTactic
@@ -11,7 +11,7 @@ open LeanSVM.Input LeanSVM.Math LeanSVM.Verify LeanSVM.Verify.TxForward
   LeanSVM.Verify.MathSpecs LeanSVM.Verify.DoStep
 open LeanSVM.Verify.DispatchFrameTactic
 open Percolator Percolator.InsuranceModule
-open Percolator.Verify.TypedInsWithdrawExists
+open Percolator.Verify.AbstractInsWithdrawExists
 open Percolator.Verify.AbstractReduceOnlySeq (seq seq_pure)
 open LeanSVM.Verify.WireAuto.CpiBufAuto (inAccMem)
 
@@ -559,7 +559,7 @@ private theorem dispatch_op_run {s : SvmState} {input : Ptr} {acc : AccountView}
   unfold dispatch
   rw [bind_same hIx]
   dsimp only
-  rw [bind_same (TypedInsWithdrawExists.guard hLen),
+  rw [bind_same (AbstractInsWithdrawExists.guard hLen),
     bind_same ((fwd_loadU8 ix.ptr 0 s).run), hop, hbody]
   exact hrun
 
@@ -702,7 +702,7 @@ private theorem parse4_of {b : Ptr} {a2 a3 a4 after : Ptr} {ix : LeanSVM.ByteSli
   rw [hIx]
   unfold Input.parse4
   simp only [Input.firstAccount, bind_same hN,
-    bind_same (TypedInsWithdrawExists.guard (show decide ((4 : UInt64) ≥ 4) = true from rfl)),
+    bind_same (AbstractInsWithdrawExists.guard (show decide ((4 : UInt64) ≥ 4) = true from rfl)),
     bind_same h1, bind_same h2, bind_same h3, bind_same h4,
     show ((4 : UInt64) - 4) = 0 from rfl, bind_same (witClose_skip0 after s), bind_same hLen]
   rfl
@@ -747,7 +747,7 @@ theorem witClose_parse2 : Input.parse2 witBase witCloseS =
     .ok (witBase + 8, witBase + 10480, witCloseIx, witCloseProg) witCloseS := by
   unfold Input.parse2
   simp only [Input.firstAccount, bind_same witClose_hNum,
-    bind_same (TypedInsWithdrawExists.guard (show decide ((2 : UInt64) ≥ 2) = true from rfl)),
+    bind_same (AbstractInsWithdrawExists.guard (show decide ((2 : UInt64) ≥ 2) = true from rfl)),
     bind_same witClose_next, bind_same witClose_next2, show ((2 : UInt64) - 2) = 0 from rfl,
     bind_same (witClose_skip0 (witBase + 20952) witCloseS), bind_same witClose_hIxLen]
   rfl

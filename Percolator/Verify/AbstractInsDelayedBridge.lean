@@ -18,7 +18,7 @@ open Percolator Percolator.InsuranceModule
 open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractCorePoolHistory
 open Percolator.Verify.TypedWithdrawQueueNiAgave Percolator.Verify.TypedQueueNiMath
 open Percolator.Verify.AbstractShareLedgerOps Percolator.Verify.TypedInsRequestCloseExists
-open Percolator.Verify.TypedInsWithdrawExists Percolator.Verify.AbstractCoreCpiDischarge
+open Percolator.Verify.AbstractInsWithdrawExists Percolator.Verify.AbstractCoreCpiDischarge
 /-- Serialized `SvmState` for `InsuranceModule.dispatch` Op 2 (`Withdraw`) with `coreId`
     linked for committed Core -> SPL Token `TransferChecked` CPI writeback. -/
 def serializeLinkedInsTx (c : Chain) (metas : List TxAccMeta) (sg : List Pubkey) (ix : ByteArray)
@@ -60,7 +60,7 @@ theorem ins_withdraw_dispatch_end_to_end {kind : UInt8} {s : SvmState} {input : 
   refine ⟨sPost, ?_, hWd, hTot, hSh, hPay⟩
   unfold InsuranceModule.dispatch
   rw [bind_run H.parsed.parse]
-  refine bind_step (TypedInsWithdrawExists.guard hLen1) ?_
+  refine bind_step (AbstractInsWithdrawExists.guard hLen1) ?_
   refine bind_step ((loadU8_ok_iff ix.ptr 0 2 s s).mpr ⟨hop.symm, rfl⟩) ?_
   exact hWd
 /-- Committed Op 4 (`RequestWithdraw`) establishes `ProtectedInsReceipt` on the committed chain

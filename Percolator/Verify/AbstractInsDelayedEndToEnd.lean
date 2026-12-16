@@ -18,7 +18,7 @@ open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractInsurance
 open Percolator.Verify.AbstractCorePoolNav Percolator.Verify.AbstractCorePoolHistory
 open Percolator.Verify.TypedWithdrawQueueNiAgave Percolator.Verify.TypedQueueNiMath
 open Percolator.Verify.AbstractInsQueueNiTrace Percolator.Verify.TypedInsRequestCloseExists
-open Percolator.Verify.TypedInsWithdrawExists Percolator.Verify.AbstractCoreCpiDischarge
+open Percolator.Verify.AbstractInsWithdrawExists Percolator.Verify.AbstractCoreCpiDischarge
 open Percolator.Verify.AbstractInsDelayedMath Percolator.Verify.AbstractInsDelayedBridge
 /-- Helper: connect pre-request pool shares and live market NAV to post-request `Snapshot`. -/
 theorem preReq_pool_mkt_reads {w : TypedWorld} {t : Tracking w} {cPre : Chain} {metasR : List TxAccMeta}
@@ -189,7 +189,7 @@ theorem ins_delayed_exit_end_to_end {w : TypedWorld} {t : Tracking w} {cPre : Ch
   have hDispR : InsuranceModule.dispatch ACC_MEM_LO sR = .ok () s1 := by
     unfold InsuranceModule.dispatch
     rw [bind_run hIxR]
-    refine bind_step (TypedInsWithdrawExists.guard hLenR) ?_
+    refine bind_step (AbstractInsWithdrawExists.guard hLenR) ?_
     refine bind_step ((loadU8_ok_iff ixSliceR.ptr 0 4 sR sR).mpr ⟨hopR.symm, rfl⟩) ?_
     unfold handleRequestWithdraw
     exact bind_step hpeekR hReqK
