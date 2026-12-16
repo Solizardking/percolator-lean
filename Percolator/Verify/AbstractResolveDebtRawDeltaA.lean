@@ -13,7 +13,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open TypedChainComposition TypedPnlSolvent AbstractResolveFrontedDebt
 open AbstractResolveDebtBase AbstractResolveDebtKernels AbstractResolveDebtLegOps
-open AbstractResolveDebtLegRaw TypedKernelInvPfl
+open AbstractResolveDebtLegRaw AbstractKernelInvPfl
 theorem legUnreal_eq_zero_of_settled {M : Market} {L : Leg} {sd : UInt8}
     (_hSd : L.side = sd) (hVal : sd = SIDE_LONG ∨ sd = SIDE_SHORT)
     (hEk : L.entryK = Percolator.Core.Kernels.Specs.kSideOf M sd) :

@@ -4,7 +4,7 @@ import Percolator.Verify.AbstractLiqMode1HeadlineA
 namespace Percolator.Verify.AbstractOpenStepLiqPrefix
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Math
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedKernelInvPfl
+open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractKernelInvPfl
 open Percolator.Verify.TypedLiqPhases Percolator.Verify.AbstractLiqMode1Base Percolator.Verify.TypedLiqMeta
 open Percolator.Verify.AbstractCoreExactRules Percolator.Verify.TypedOpenEquityKernels
 open Percolator.Verify.AbstractLiqMode1HeadlineA

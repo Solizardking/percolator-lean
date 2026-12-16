@@ -15,7 +15,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open TypedChainComposition TypedPnlSolvent AbstractResolveFrontedDebt
 open AbstractResolveDebtBase AbstractResolveDebtKernels AbstractResolveDebtLegOps
-open AbstractResolveDebtLegRaw TypedKernelInvPfl AbstractResolveDebtRawDeltaA
+open AbstractResolveDebtLegRaw AbstractKernelInvPfl AbstractResolveDebtRawDeltaA
 
 theorem debitLegRaw_svmDelta {pid mk : Pubkey} {db : AccountDb} {d m p : Ptr}
     (pf : PFrame d m p) {i : UInt64} (hi : i.toNat < 8) (rawSub curSlot : UInt64)

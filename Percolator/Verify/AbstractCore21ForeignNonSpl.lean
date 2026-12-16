@@ -13,7 +13,7 @@ open LeanSVM LeanSVM.Verify Percolator Percolator.Core.SimpleOps Percolator.Core
 open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractSimpleSpecs
 open Percolator.Core.Kernels.Specs
 open Percolator.Verify.TypedSimpleWire Percolator.Verify.AbstractTradeWire1
-open Percolator.Verify.TypedTradeAndLiqSpecs
+open Percolator.Verify.AbstractTradeAndLiqSpecs
 open Percolator.Verify.AbstractWorld Percolator.Verify.AbstractCoreHelpers
 open Percolator.Verify.AbstractCoreStep Percolator.Verify.AbstractCorePoolOps
 open Percolator.Verify.AbstractCoreAdminOps Percolator.Verify.AbstractCoreAdminBridge

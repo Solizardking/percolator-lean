@@ -10,10 +10,10 @@ import LeanSVM.Verify.Hygiene
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.TypedAccounts
 open Percolator.Core Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify Percolator.Verify.TypedLiqPhases
-open Percolator.Verify.TypedLiqId Percolator.Verify.TypedKernelInvPfl
+open Percolator.Verify.TypedLiqId Percolator.Verify.AbstractKernelInvPfl
 open Percolator.Verify.AbstractTradeWire1 Percolator.Verify.AbstractTradeWire2
 open Percolator.Verify.TypedChainComposition
-open Percolator.Verify.TypedLiqFeeCpi Percolator.Verify.TypedLiqPrefix
+open Percolator.Verify.AbstractLiqFeeCpi Percolator.Verify.TypedLiqPrefix
 
 namespace Percolator.Verify.TypedLiqCommitFrame
 

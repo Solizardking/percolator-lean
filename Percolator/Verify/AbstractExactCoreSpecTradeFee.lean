@@ -14,7 +14,7 @@ namespace Percolator.Verify.AbstractExactCoreSpecTradeFee
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.AbstractTradeWire3 (QuadFrame)
-open Percolator.Verify.TypedKernelInvPfl (subU64At_sp)
+open Percolator.Verify.AbstractKernelInvPfl (subU64At_sp)
 open Percolator.Verify.AbstractOp23LpGrowModel (hoUpdateEwmaM)
 open Percolator.Verify.AbstractExactCoreSpecTradeLeg Percolator.Verify.AbstractExactCoreSpecTradeState
 open Percolator.Verify.AbstractExactCoreSpecTradeModel Percolator.Verify.AbstractExactCoreSpecTradePrims

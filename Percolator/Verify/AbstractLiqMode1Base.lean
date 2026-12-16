@@ -6,8 +6,8 @@ import Percolator.Verify.TypedLiqPhases
 namespace Percolator.Verify.AbstractLiqMode1Base
 open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs Percolator Percolator.Core.Kernels
   Percolator.Core.Kernels.Specs Percolator.Core.Kernels.Specs.InvMkt Percolator.Core.TradeAndLiqOps
-  Percolator.Verify.TypedKernelInvPfl Percolator.Verify.TypedLiqPhases
-open Percolator.Verify.TypedTradeAndLiqSpecs (ifRun nextIndex verifyLegMktFresh_spec)
+  Percolator.Verify.AbstractKernelInvPfl Percolator.Verify.TypedLiqPhases
+open Percolator.Verify.AbstractTradeAndLiqSpecs (ifRun nextIndex verifyLegMktFresh_spec)
 open Percolator.Verify.TypedChainComposition (MktGlobalInv DexBucketsConserved mktFrozenFields)
 open Percolator.Verify.TypedLiqMeta (MPq mp_clock mp_settle mp_cafl)
 theorem StackStep.mono' {s s' : SvmState} {k1 k2 : Nat} (h : StackStep s s' k1) (hle : k1 ≤ k2) :
@@ -38,7 +38,7 @@ theorem checkAllLegsFreshLoop_stack (pflData freshCtx curSlot idx : UInt64) (rl 
 theorem requirePortfolioIm_stack (pfl fc cur : UInt64) {s s' : SvmState} (hSp : StackRoom s 320)
     (h : requirePortfolioIm pfl fc cur s = .ok () s') :
     MemStackOr s s' (fun _ => False) ∧ StackStep s s' 320 :=
-  checkAllLegsFreshLoop_stack _ _ _ 0 true hSp (TypedTradeAndLiqSpecs.requirePortfolioIm_header h).1
+  checkAllLegsFreshLoop_stack _ _ _ 0 true hSp (AbstractTradeAndLiqSpecs.requirePortfolioIm_header h).1
 theorem getClockSlot_stk {r : UInt64} {s s' : SvmState} (hSp : StackRoom s 41)
     (h : Percolator.Core.Kernels.getClockSlot s = .ok r s') :
     MemStackOr s s' (fun _ => False) ∧ StackStep s s' 40 ∧ r = s.slot :=

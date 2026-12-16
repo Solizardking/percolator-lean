@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedOp23BatchTypes
-import Percolator.Verify.TypedEntrypointDispatch
+import Percolator.Verify.AbstractEntrypointDispatch
 
 /-!
 Multi-market (`k ≥ 1`, `1 ≤ k ≤ 8`) Op 23 (`TradeWithMatcher`) / `Core.dispatch` / `Core.entrypoint`
@@ -21,7 +21,7 @@ open Percolator.Verify.AbstractReduceOnlyMatcherCpi Percolator.Verify.AbstractRe
 open Percolator.Verify.AbstractReduceOnlyMultiFresh Percolator.Verify.AbstractReduceOnlySeq
 open Percolator.Verify.TypedAdlReduceMath Percolator.Verify.TypedAdlTradeHyps
 open Percolator.Verify.TypedMatcherBatchLoop Percolator.Verify.TypedOp23BatchTypes
-open Percolator.Verify.AbstractWindDownAndLiveness Percolator.Verify.TypedEntrypointDispatch
+open Percolator.Verify.AbstractWindDownAndLiveness Percolator.Verify.AbstractEntrypointDispatch
 open Percolator.Verify.AbstractLiqMode1ExistsB (Below)
 open Percolator.Verify.AbstractTradeWire3 (QuadFrame QuadWall)
 

@@ -218,7 +218,7 @@ theorem dmp_laws_of_writes
     {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray} {pid : Pubkey}
     {post : SvmState} {key : Pubkey} {tracked1 tracked2 : ChainAcct}
     (u : DMPCtx c metas sg ix pid)
-    (writes : MemStackOr u.b.sPre post (TypedKernelInvPfl.PflFoot
+    (writes : MemStackOr u.b.sPre post (AbstractKernelInvPfl.PflFoot
       (u.b.dataPtr 0) (u.b.dataPtr 1) (u.b.dataPtr 2)))
     (old : c.accts key = some tracked1)
     (new : (commitTx c metas sg post).accts key = some tracked2)

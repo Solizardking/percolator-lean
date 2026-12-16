@@ -81,7 +81,7 @@ theorem adlActive_exact {d m p : Ptr} (pf : PFrame d m p) {slotIdx : UInt64} (hi
   have st2 := (deriveAdlU64_spec ((stP.trans st1).1.room_after (need := 8) (room.mono (by omega))) hD2).2.2
   have st3 := (stP.trans st1).trans st2
   have c := c.stackOnly f st3.2.1
-  rcases TypedTradeAndLiqSpecs.ifRun h with ⟨-, h⟩ | ⟨-, h⟩
+  rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨-, h⟩ | ⟨-, h⟩
   · setM Market.read_after_set_status
     exact ⟨effProp, hP, hsL, hsS, Or.inl ⟨_, c, StackStep.of_sp st3.1 (storeU8_sp hk), h⟩⟩
   · obtain ⟨hreq, h⟩ := SvmPeel.bind_require_ok h

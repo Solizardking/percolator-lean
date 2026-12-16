@@ -6,7 +6,7 @@ import Percolator.Verify.AbstractOpenOwnerMatcherDefs
 namespace Percolator.Verify.AbstractOpenStepDefs
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Math
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedKernelInvPfl
+open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractKernelInvPfl
 open Percolator.Verify.AbstractTradeWire3 Percolator.Verify.AbstractCoreExactRules
 open Percolator.Verify.TypedOpenEquityKernels Percolator.Verify.TypedOpenSettleEquity
 open Percolator.Verify.AbstractOpenOwnerMatcherDefs

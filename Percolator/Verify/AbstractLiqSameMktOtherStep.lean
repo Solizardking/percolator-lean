@@ -5,7 +5,7 @@
   preserves `TargetLegState` and `IsMktAcct`/`IsPflAcct` across `commitTx`.
 -/
 import Percolator.Verify.TypedLiqCrossState
-import Percolator.Verify.TypedLiqFeeStep
+import Percolator.Verify.AbstractLiqFeeStep
 import Percolator.Verify.AbstractLiqSameMktOther
 import LeanSVM.Verify.Hygiene
 
@@ -13,12 +13,12 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.Typed
 open Percolator.Core Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Core.TradeAndLiqOps
 open Percolator.Verify Percolator.Verify.AbstractCoreExactRules Percolator.Verify.TypedLiqPhases
-open Percolator.Verify.AbstractLiqMode1Base Percolator.Verify.TypedLiqId Percolator.Verify.TypedKernelInvPfl
+open Percolator.Verify.AbstractLiqMode1Base Percolator.Verify.TypedLiqId Percolator.Verify.AbstractKernelInvPfl
 open Percolator.Verify.AbstractTradeWire1 Percolator.Verify.AbstractTradeWire2
 open Percolator.Verify.TypedChainComposition
 open Percolator.Verify.TypedLiqPartialBase Percolator.Verify.TypedLiqSettleSpec
-open Percolator.Verify.TypedLiqFeeCpi Percolator.Verify.TypedLiqPrefix
-open Percolator.Verify.TypedLiqNoLoop Percolator.Verify.TypedLiqFeeStep
+open Percolator.Verify.AbstractLiqFeeCpi Percolator.Verify.TypedLiqPrefix
+open Percolator.Verify.TypedLiqNoLoop Percolator.Verify.AbstractLiqFeeStep
 open Percolator.Verify.TypedLiqCommitFrame Percolator.Verify.AbstractLiqSameMktOther
 open Percolator.Verify.TypedLiqCrossState
 

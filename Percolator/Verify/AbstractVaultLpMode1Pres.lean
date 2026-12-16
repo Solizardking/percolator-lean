@@ -11,7 +11,7 @@ namespace Percolator.Verify.AbstractVaultLpMode1Pres
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open LeanSVM.Verify.SplTransferAuto LeanSVM.Verify.TxCommitFrame LeanSVM.Verify.AgaveAuto
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedKernelInvPfl
+open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractKernelInvPfl
 open Percolator.Verify.AbstractTradeWire1 Percolator.Verify.AbstractTradeWire2 Percolator.Verify.AbstractTradeWire3
 open Percolator.Verify.TypedLiqPhases Percolator.Verify.AbstractLiqMode1Base Percolator.Verify.TypedLiqId
 
@@ -75,7 +75,7 @@ theorem mode1Rest_keeper_owner_matcher_im {dex mkt pfl lq : AccountView} {slotId
   have hR7 := st7.room_after (need := 360) hR6
   obtain ⟨_, s8, hIm, h⟩ := (bind_ok_iff ..).mp h
   obtain ⟨hm8, st8⟩ := requirePortfolioIm_stack _ _ _ (hR7.mono (by omega)) hIm
-  have hImOk := (TypedTradeAndLiqSpecs.requirePortfolioIm_header hIm).2
+  have hImOk := (AbstractTradeAndLiqSpecs.requirePortfolioIm_header hIm).2
   have hHdr8 := (pfl_read_frame tf.pf hm8 (fun _ _ bad => bad)).1
   obtain ⟨_, _, hW9, _, _, _, _⟩ := debitFree_id_frame_gsum pf hi rawClose curSlot (st8.room_after (need := 40) hR7) h
   have hHdr9 := (pfl_read_frame tf.pf hW9 (pflFoot_disj tf.pf (spansDisjoint_symm tf.disj))).1

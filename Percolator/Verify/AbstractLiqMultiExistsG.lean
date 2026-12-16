@@ -4,7 +4,7 @@ import Percolator.Verify.AbstractExactCoreSpecLiqClose
 namespace Percolator.Verify.AbstractLiqMultiExistsG
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-  AbstractWindDownTrace AbstractWindDownAndLiveness TypedGeneralLiveness AbstractLiqForwardHelpers TypedKernelInvPfl
+  AbstractWindDownTrace AbstractWindDownAndLiveness TypedGeneralLiveness AbstractLiqForwardHelpers AbstractKernelInvPfl
   AbstractLiqMultiExistsA AbstractLiqMultiExistsB AbstractLiqMultiExistsC AbstractLiqMultiExistsD
   AbstractLiqMultiExistsF AbstractExactCoreSpecLiqModel
 /-- Constructive `adlActive` execution on any active balanced-OI market (`M.oiLong = M.oiShort`),

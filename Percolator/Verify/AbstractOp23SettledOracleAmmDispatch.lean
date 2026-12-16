@@ -21,7 +21,7 @@ namespace Percolator.Verify.AbstractOp23SettledOracleAmmDispatch
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator.OracleAmmMatcher
 open Percolator.Core.TradeAndLiqOps Percolator.Verify.AbstractReduceOnlyMatcherCpi
 open Percolator.Verify.AbstractReduceOnlyMatcherFront Percolator.Verify.AbstractReduceOnlyMultiFresh
-open Percolator.Verify.AbstractReduceOnlySeq Percolator.Verify.TypedEntrypointDispatch
+open Percolator.Verify.AbstractReduceOnlySeq Percolator.Verify.AbstractEntrypointDispatch
 open Percolator.Verify.AbstractWindDownAndLiveness Percolator.Verify.TypedMatcherBatchLoop
 open Percolator.Verify.TypedOp23BatchDispatch Percolator.Verify.TypedOp23OracleAmmQuote
 open Percolator.Verify.TypedOp23OracleAmmDispatch Percolator.Verify.AbstractOp23SettledHyps

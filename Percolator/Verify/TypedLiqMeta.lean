@@ -7,7 +7,7 @@ open Percolator.Core.TradeAndLiqOps
 theorem mp_addErr (b o d e : UInt64) : SvmMetaPres (addU64AtErr b o d e) := fun _ _ _ h =>
   (addU64AtErr_ok_iff _ _ _ _ _ _ _).mp h |>.2.2.2 ▸ ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 private theorem mp_trail (c k n : Ptr) : SvmMetaPres (findMktInTrailLoop c k n) :=
-  SvmMetaPres.of_pureM fun _ _ _ h => (TypedTradeAndLiqSpecs.findMktInTrailLoop_readback h).1
+  SvmMetaPres.of_pureM fun _ _ _ h => (AbstractTradeAndLiqSpecs.findMktInTrailLoop_readback h).1
 /-! ### Caller-privilege preservation (parallel to `SvmMetaPres`) -/
 def PrivPres {α : Type} (m : SolanaM α) : Prop :=
   ∀ s a s', m s = .ok a s' → s'.callerSlotPrivileges = s.callerSlotPrivileges
@@ -157,7 +157,7 @@ theorem mp_cafl (p c cs : UInt64) (rl : Bool) :
     ikunf
     repeat' meta_rule
 private theorem pp_trail (c k n : Ptr) : PrivPres (findMktInTrailLoop c k n) :=
-  PrivPres.of_pureM fun _ _ _ h => (TypedTradeAndLiqSpecs.findMktInTrailLoop_readback h).1
+  PrivPres.of_pureM fun _ _ _ h => (AbstractTradeAndLiqSpecs.findMktInTrailLoop_readback h).1
 set_option hygiene false in
 local macro "priv_rule" : tactic => `(tactic| with_reducible first
   | exact PrivPres.of_pureM SvmPeel.PureOp.pureM

@@ -220,7 +220,7 @@ theorem liq_fee_extract {progId : Pubkey} {c : AccountDb} {w : AbstractWorld}
       fun mk dx => ⟨(hK mk dx).1, (hK mk dx).2.2.2.2.2, (hK mk dx).2.1, (hK mk dx).2.2.1,
         (hK mk dx).2.2.2.1, by simp [hZ, (hK mk dx).2.2.2.2.1]⟩,
       room.mono (by omega), rfl, Or.inl ⟨hZ, rfl, rfl⟩⟩
-  · have frame := prefixFrame.trans_same ((ctxD.w.weaken fun _ h => TypedKernelInvPfl.wall_pflFoot pf hi h).weaken
+  · have frame := prefixFrame.trans_same ((ctxD.w.weaken fun _ h => AbstractKernelInvPfl.wall_pflFoot pf hi h).weaken
       fun _ => pflFoot_inDirty b hnd accounts)
     have frameD : MemStackOr b.sPre sD (TxCommitFrame.dirtyData b ([0, 1, 2] : List (Fin 7))) := frame
     have seed := FrameAuto.slot_subspan (b := b) (i := 0) (off := ABI.accKeyOffset) (w := 32) (hnd 0)

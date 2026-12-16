@@ -5,7 +5,7 @@ namespace Percolator.Verify.AbstractCoreLiveLiqEffects
 open AbstractCoreLiveInsBuf AbstractCoreLiveRefresh AbstractCoreLiveSweep AbstractCoreLiveClaim LeanSVM LeanSVM.Verify
 open TypedChainComposition AbstractInsuranceSpecs LeanSVM.Verify.AgaveAuto AbstractCoreInsBufLink AbstractTradeWire1
 open Percolator.Core.Kernels.Specs Percolator.Core.Kernels AbstractTradeWire2 AbstractLiqMode1Base TypedLiqPhases
-open TypedLiqId TypedKernelInvPfl Core.TradeAndLiqOps
+open TypedLiqId AbstractKernelInvPfl Core.TradeAndLiqOps
 
 section
 variable {w : TypedWorld} {c : Chain} {metas : List TxAccMeta}
@@ -108,7 +108,7 @@ end
 private theorem raw_effect {d m p i raw cur : Ptr} {s t : SvmState} {side : Option UInt8}
     (pf : PFrame d m p) (hi : i.toNat < 8) (room : MathSpecs.StackRoom s 40)
     (run : rawLegOp m p i raw cur side s = .ok () t) : FinancialEffect s t d m := by
-  obtain ⟨_, _, _, c, _⟩ := TypedKernelInvPfl.rawLeg_effect pf hi room run
+  obtain ⟨_, _, _, c, _⟩ := AbstractKernelInvPfl.rawLeg_effect pf hi room run
   apply FinancialEffect.of_fields
   rw [c.rm]
   exact MarketInsBufEq.refl _

@@ -24,7 +24,7 @@ open Percolator.Verify.AbstractOp23LpGrowModel Percolator.Verify.AbstractOp23LpG
 open Percolator.Verify.AbstractWinnerFrontedSetup Percolator.Verify.AbstractWinnerFrontedDirectChain
 open Percolator.Verify.AbstractWinnerDeferredSuffix
 open Percolator.Verify.AbstractWinnerMode4Setup Percolator.Verify.AbstractWinnerMode4Op23
-open Percolator.Verify.TypedLiveRefresh Percolator.Verify.AbstractLiveWinnerRealize
+open Percolator.Verify.AbstractLiveRefresh Percolator.Verify.AbstractLiveWinnerRealize
 open Percolator.Verify.AbstractLiveWinnerSeq
 open Percolator.Verify.AbstractWindDownAndLiveness (op17Metas)
 open Percolator.Verify.TypedMultiMarketOutageExit (refreshIx)

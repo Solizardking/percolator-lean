@@ -57,7 +57,7 @@ private theorem settleMatcherOffersLoop_qoracle {c : AccountDb} {metas : List Tx
     have hiNat : i.toNat < 8 := UInt64.lt_iff_toNat_lt.mp hi8
     rw [settleMatcherOffersLoop, dite_eq_left hi8] at hOk
     svm_peel_body hOk
-    rcases TypedTradeAndLiqSpecs.ifRun hOk with ⟨hik, hOk⟩ | ⟨hik, hOk⟩
+    rcases AbstractTradeAndLiqSpecs.ifRun hOk with ⟨hik, hOk⟩ | ⟨hik, hOk⟩
     · have hikNat : i.toNat < k.toNat := UInt64.lt_iff_toNat_lt.mp (hC3 ▸ hik)
       have hI1 := LoopAuto.idx_succ_toNat hi8
       have market := hMkt i.toNat hikNat
@@ -65,7 +65,7 @@ private theorem settleMatcherOffersLoop_qoracle {c : AccountDb} {metas : List Tx
       rw [hC1, hC4, show i * 8 = UInt64.ofNat (i.toNat * 8) by simp, hRd i.toNat (Nat.le_refl _) hikNat] at hOk
       generalize s.readU8 (s.readU64 (ctxBuf + 0) + (2 + i * 18)) = mode at hOk
       obtain ⟨⟨_, _⟩, s11, hVal, hOk⟩ := (bind_ok_iff ..).mp hOk
-      obtain ⟨-, -, -, -, -, -, -, -, hs11⟩ := TypedTradeAndLiqSpecs.matcherLeg_valid hVal
+      obtain ⟨-, -, -, -, -, -, -, -, hs11⟩ := AbstractTradeAndLiqSpecs.matcherLeg_valid hVal
       subst s11
       svm_symexec hOk 5
       have hPreMem16 : AbstractTradeWire3.MemBelowBoundOr (argsBuf.toNat + 32) s s₅ (fun _ => False) := by
@@ -151,8 +151,8 @@ theorem keep_tradeWithMatcher (w : TypedWorld) : Keeps w .tradeWithMatcher := by
         simp [Chain.acctOrEmpty, hb]
       rw [haEq, hRdPre, ← hPostEq, hRdPost]
       exact QOracle.toEq m.valid fun x hx => (hLoopQ j hj x hx).trans
-        (AbstractTradeWire3.cleanSlotData b c0.hSettleMemPre m.nd (by simp
-        +arith) m.fits (rOracle_in_market m.valid hx))
+        (AbstractTradeWire3.cleanSlotData b c0.hSettleMemPre m.nd (by simp +arith) m.fits
+          (rOracle_in_market m.valid hx))
     · have hClean : ¬ (k = b.key ⟨5, by omega⟩ ∨ ∃ i : Fin metas.length,
           i.val ∈ (0 :: 1 :: 3 :: (List.range c0.k8.toUInt64.toNat).map (6 + ·)) ∧ b.key i = k) := by
         rintro (rfl | ⟨i, hi, rfl⟩)

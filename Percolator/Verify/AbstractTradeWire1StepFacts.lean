@@ -3,7 +3,7 @@ namespace Percolator.Verify.AbstractTradeWire1
 open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs Percolator Percolator.Core.Kernels
 open Percolator.Core.Kernels.Specs LeanSVM.Verify.AgaveAuto Percolator.Verify.TypedChainComposition
 open Percolator.Core.Kernels.Specs.InvMkt
-open Percolator.Verify.TypedKernelInvPfl (PflFoot DataAgrees subU64At_sp addU64AtErr_sp)
+open Percolator.Verify.AbstractKernelInvPfl (PflFoot DataAgrees subU64At_sp addU64AtErr_sp)
 open TxCommitAuto in
 /-- `dmp_stepFacts` for the step certificate `TxCert`. -/
 theorem dmp_stepFacts (w : TypedWorld) {c : Chain} {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
@@ -49,10 +49,10 @@ theorem dmp_stepFacts (w : TypedWorld) {c : Chain} {metas : List TxAccMeta} {sig
       rP'.data_size_eq.trans (dmp_acct_eq u.b u.hP ▸ u.szP),
       hDx.struct (svm_codec Dex) fD, hMx.struct (svm_codec Market) fM, rP,
       u.rdD.trans (dmp_dex_mem hs0 _).symm, u.rdM.trans (dmp_mkt_mem hs0 _).symm,
-      TypedKernelInvPfl.chain_hdr_eq_read u.pf.vp hag,
+      AbstractKernelInvPfl.chain_hdr_eq_read u.pf.vp hag,
       (congrArg Market.dex (dmp_mkt_mem hs0 _)).trans u.mktDex,
       (congrArg PortfolioHeader.dex (dmp_hdr_mem hs0 _)).trans u.pflDex,
-      fun _ hj => TypedKernelInvPfl.chain_leg_eq_read u.pf.vp hag hj, rL, hId, u.kDM, u.kDP, u.kMP, hUnt⟩
+      fun _ hj => AbstractKernelInvPfl.chain_leg_eq_read u.pf.vp hag hj, rL, hId, u.kDM, u.kDP, u.kMP, hUnt⟩
   obtain ⟨pD, pM, pP⟩ := uPred_post w E fun hA =>
     let ⟨hM0, hC0, hG0⟩ := caseA_pre w E hInv hA
     ⟨(hK hM0 hC0).1, hG hG0⟩
@@ -119,7 +119,7 @@ theorem syncLegMargins_gsum {d m p : Ptr} (pf : PFrame d m p) {i : UInt64} (hi :
     s = .ok () s') : (Leg.read s' (legPtrAt p i)).active = (Leg.read s (legPtrAt p i)).active ∧ (GSum s p → GSum s' p)
     ∧ StackStep s s' 40 := by
   obtain ⟨newMm, newIm, -, -, c, hLF, -, -, -⟩ := syncLegMargins_spec pf hi curSlot s s' rfl rfl rfl rfl hSp h
-  refine ⟨by rw [c.rl], ?_, TypedKernelInvPfl.syncLegMargins_stack pf hi curSlot s s' hSp h⟩
+  refine ⟨by rw [c.rl], ?_, AbstractKernelInvPfl.syncLegMargins_stack pf hi curSlot s s' hSp h⟩
   exact gsum_of_delta pf hi c rfl rfl hA (by rfl) (fun _ => hLF.2)
 /-! ### 4. Shared settlement preservation -/
 /-- Record readback, active flag, lock delta, and stack consumption of settlement. -/
@@ -205,7 +205,7 @@ theorem DMId.of_records {s s' : SvmState} {d m p : Ptr} {D D' : Dex} {M M' : Mar
   exact ⟨a, b, c, d', e⟩
 theorem o13_free_cert {d m p : Ptr} (pf : PFrame d m p) {i : UInt64} (hi : i.toNat < 8) {s s' : SvmState} (h :
     freeLegIfEmpty p i s = .ok () s') : TxCert s s' d m p :=
-  let ⟨_, _, hD, hM, _, _, hMS⟩ := TypedKernelInvPfl.freeLegIfEmpty_preserves_lockedMm pf hi s s' h
+  let ⟨_, _, hD, hM, _, _, hMS⟩ := AbstractKernelInvPfl.freeLegIfEmpty_preserves_lockedMm pf hi s s' h
   ⟨MemStackOr.weaken (fun _ hx => leg_foot pf hi hx) hMS, freeLegIfEmpty_id pf hi h,
     fun hI hC => hD.symm ▸ hM.symm ▸ KeepsInv.refl hI hC, freeLegIfEmpty_gsum pf hi h⟩
 theorem claim_free_sweep_cert {d m p : Ptr} (pf : PFrame d m p) {i : UInt64} (hi : i.toNat < 8) {s3 post : SvmState}
@@ -236,7 +236,7 @@ theorem txcert_of_ctx {d m p : Ptr} (pf : PFrame d m p) {i : UInt64} (hi : i.toN
     p := by
   obtain ⟨hF, hI, hK, hG⟩ := hT
   have k1 := fun hI0 hC0 => hMild.1 hI0 hC0
-  exact ⟨MemStackOr.trans_same (MemStackOr.weaken (fun _ hx => TypedKernelInvPfl.wall_pflFoot pf hi hx) c.w) hF,
+  exact ⟨MemStackOr.trans_same (MemStackOr.weaken (fun _ hx => AbstractKernelInvPfl.wall_pflFoot pf hi hx) c.w) hF,
     (DMId.of_records rfl rfl rfl c.rd c.rm c.rh hMild).trans hI,
     fun hI0 hC0 => sw_KeepsInv_trans (k1 hI0 hC0)
       (c.rd ▸ c.rm ▸ hK (c.rm ▸ (k1 hI0 hC0).1) (c.rd ▸ (k1 hI0 hC0).2.2.2.2.2)),

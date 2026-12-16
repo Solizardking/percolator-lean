@@ -7,10 +7,10 @@ import LeanSVM.Verify.WireAuto
 import LeanSVM.Verify.AgaveAuto
 import LeanSVM.Verify.StructUpdateAuto
 import Percolator.Verify.AbstractKernelSpecs
-import Percolator.Verify.TypedKernelInvMkt
-import Percolator.Verify.TypedKernelInvPfl
+import Percolator.Verify.AbstractKernelInvMkt
+import Percolator.Verify.AbstractKernelInvPfl
 import Percolator.Verify.TypedCommitAndSplBridge
-import Percolator.Verify.TypedTradeAndLiqSpecs
+import Percolator.Verify.AbstractTradeAndLiqSpecs
 import Percolator.Verify.AbstractTradeWire3
 namespace Percolator.Verify.AbstractTradeWire1
 open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs Percolator Percolator.Core.Kernels
@@ -255,7 +255,7 @@ theorem sweepResolvedDust_id {d m p : Ptr} (pf : PFrame d m p) {s s' : SvmState}
 /-- **5.** `freeLegIfEmpty` leaves the `Dex`, `Market` and portfolio header records untouched. -/
 theorem freeLegIfEmpty_id {d m p : Ptr} (pf : PFrame d m p) {i : UInt64} (hi : i.toNat < 8) {s s' : SvmState} (h :
     freeLegIfEmpty p i s = .ok () s') : DMId s s' d m p :=
-  let ⟨_, _, hD, hM, hH, _⟩ := TypedKernelInvPfl.freeLegIfEmpty_preserves_lockedMm pf hi s s' h
+  let ⟨_, _, hD, hM, hH, _⟩ := AbstractKernelInvPfl.freeLegIfEmpty_preserves_lockedMm pf hi s s' h
   ⟨by rw [hD], by rw [hM], by rw [hM], by rw [hH], by rw [hH]⟩
 /-- **4.** `syncLegMargins` leaves the identity fields and the leg's `active` flag untouched. -/
 theorem syncLegMargins_id {d m p : Ptr} (pf : PFrame d m p) {i : UInt64} (hi : i.toNat < 8) {curSlot : UInt64} {s s' :

@@ -154,7 +154,7 @@ theorem dmpBookStep_to_pflUpdOk {mk : Pubkey} {d m p idx : Ptr} {s t : SvmState}
 theorem dmp_marketBookInv {w : TypedWorld} {c : AccountDb} {metas : List TxAccMeta}
     {signers : List Pubkey} {ix : ByteArray} {sPost : SvmState}
     (u : DMPCtx c metas signers ix w.progId) (inv : w.Inv c) (h : MarketBookInv w.progId w.dexKey c)
-    (mem : MemStackOr u.b.sPre sPost (TypedKernelInvPfl.PflFoot (u.b.dataPtr 0) (u.b.dataPtr 1) (u.b.dataPtr 2)))
+    (mem : MemStackOr u.b.sPre sPost (AbstractKernelInvPfl.PflFoot (u.b.dataPtr 0) (u.b.dataPtr 1) (u.b.dataPtr 2)))
     (ident : DMId u.b.sPre sPost (u.b.dataPtr 0) (u.b.dataPtr 1) (u.b.dataPtr 2))
     (step : w.dexKey = u.b.key 0 →
       ∃ idx, DmpBookStep (u.b.dataPtr 0) (u.b.dataPtr 1) (u.b.dataPtr 2) (u.b.key 1) idx u.b.sPre sPost) :

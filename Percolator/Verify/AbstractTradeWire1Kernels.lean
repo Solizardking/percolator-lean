@@ -94,7 +94,7 @@ theorem csg_idk {d m p lp : Ptr} (f : Frame d m p lp) (pp rg : UInt64) : IdK (Q1
 theorem sync_idk {d m p : Ptr} (pf : PFrame d m p) {i : UInt64} (hi : i.toNat < 8) (curSlot : UInt64) : IdK (Q1 d m p
     (legPtrAt p i)) 40 (syncLegMargins m p i curSlot) := by
   unfold IdK
-  exact fun s _ s' hr h => ⟨TypedKernelInvPfl.syncLegMargins_stack pf hi curSlot s s' (hr (by decide)) h,
+  exact fun s _ s' hr h => ⟨AbstractKernelInvPfl.syncLegMargins_stack pf hi curSlot s s' (hr (by decide)) h,
     syncLegMargins_id pf hi (hr (by decide)) h⟩
 theorem tail_idk {d m p : Ptr} (pf : PFrame d m p) {i : UInt64} (hi : i.toNat < 8) (curSlot pp r0 : UInt64) : IdK (Q1
     d m p (legPtrAt p i)) (8 + 40) (realizeWinnerPnl d m p pp >>= fun x => storeU64 (legPtrAt p i) Leg.posPnlOff x >>=
@@ -179,7 +179,7 @@ theorem closeSingleLegSide_frame {d m p : Ptr} (pf : PFrame d m p) (sideLong : B
     exact ⟨MemStackOr.weaken (fun _ hx => hx.elim (fun h => absurd h.1 (by decide)) id) q.2, q.1⟩
 open Percolator.Verify.TypedChainComposition
 open Percolator.Core.Kernels.Specs.InvMkt
-open Percolator.Verify.TypedKernelInvPfl (PflFoot DataAgrees subU64At_sp addU64AtErr_sp)
+open Percolator.Verify.AbstractKernelInvPfl (PflFoot DataAgrees subU64At_sp addU64AtErr_sp)
 /-! ### Op-obligation certificate -/
 /-- The footprint, identity fields, market and DEX invariants, and guarded sum of a handler step. -/
 def TxCert (s t : SvmState) (d m p : Ptr) : Prop :=

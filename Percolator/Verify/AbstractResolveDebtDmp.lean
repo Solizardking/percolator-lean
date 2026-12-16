@@ -19,7 +19,7 @@ theorem dmp_debtChainInv {w : TypedWorld} {c : AccountDb} {metas : List TxAccMet
     {signers : List Pubkey} {ix : ByteArray} {sPost : SvmState} {pKeys : List Pubkey}
     {U : Pubkey → Nat} {dU : Nat} (u : DMPCtx c metas signers ix w.progId)
     (inv : DebtChainInv w.progId c pKeys U)
-    (mem : MemStackOr u.b.sPre sPost (TypedKernelInvPfl.PflFoot (u.b.dataPtr 0) (u.b.dataPtr 1) (u.b.dataPtr 2)))
+    (mem : MemStackOr u.b.sPre sPost (AbstractKernelInvPfl.PflFoot (u.b.dataPtr 0) (u.b.dataPtr 1) (u.b.dataPtr 2)))
     (ident : DMId u.b.sPre sPost (u.b.dataPtr 0) (u.b.dataPtr 1) (u.b.dataPtr 2))
     (hWfPost : ∀ j < 8,
       let l := Leg.read sPost (legPtrAt (u.b.dataPtr 2) (UInt64.ofNat j))

@@ -10,8 +10,8 @@ namespace Percolator.Verify.AbstractOpenOwnerTxRulesA
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.SymExec LeanSVM.Math
 open Percolator TypedChainComposition TypedCoreNoninterference TypedCoreOwnerScopedNi
 open Core.Kernels Core.Kernels.Specs Core.TradeAndLiqOps
-open AbstractCoreExactRules AbstractTradeWire1 AbstractTradeWire3 TypedKernelInvPfl
-open AbstractLiqMode1Base TypedLiqPhases TypedTradeAndLiqSpecs AbstractOpenOwnerKernelRules
+open AbstractCoreExactRules AbstractTradeWire1 AbstractTradeWire3 AbstractKernelInvPfl
+open AbstractLiqMode1Base TypedLiqPhases AbstractTradeAndLiqSpecs AbstractOpenOwnerKernelRules
 
 set_option hygiene false in
 scoped macro "open_dmp_prefix" : tactic => `(tactic| (
@@ -136,7 +136,7 @@ private theorem openLiqPostFresh (dex mkt victim liqTok mint vault tokProg : Acc
       StepOK s0 sFeeIn 56 ∧ liqFeeBlock (AccountView.dataPtr dex) (AccountView.dataPtr victim) lp freeCap legLock liqFee
         tokProg vault mint liqTok (AccountView.keyPtr dex) sFeeIn = .ok () sFee ∧ tail sFee = .ok () sPost := by
   unfold liqPostFresh at h
-  svm_symexec +split h using [openLiqSideEff, effQtyCeil, TypedKernelInvPfl.closeCap_frame, margin_frame]
+  svm_symexec +split h using [openLiqSideEff, effQtyCeil, AbstractKernelInvPfl.closeCap_frame, margin_frame]
   all_goals
     have same : Market.read s0₂ mkt.dataPtr = Market.read s0 mkt.dataPtr := by svm_frame_close
     have hb : s0₂.readU64 (mkt.dataPtr + Market.liqFeeBpsOff) = _ := congrArg Market.liqFeeBps same

@@ -10,7 +10,7 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractLiveWinnerOpenSeq
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLiveness Percolator Percolator.Core.Kernels
   Percolator.Core.Kernels.Specs Percolator.Verify.TypedGeneralLiveness AbstractLiqMultiFinalA
-  Percolator.Verify.AbstractWindDownAndLiveness Percolator.Verify.TypedLiveRefresh
+  Percolator.Verify.AbstractWindDownAndLiveness Percolator.Verify.AbstractLiveRefresh
   Percolator.Verify.AbstractLiveWinnerRealize Percolator.Verify.AbstractLiveWinnerOpen
   Percolator.Verify.AbstractLiveWinnerSeq Percolator.Verify.TypedExactTrace
 open Percolator.Verify.TypedOutageExit (AT bounds_of_cdb cdb_update3)

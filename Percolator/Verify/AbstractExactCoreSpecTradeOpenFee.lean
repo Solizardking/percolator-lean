@@ -155,9 +155,9 @@ theorem writeTail_run {d m pL pS : Ptr} (qf : QuadFrame d m pL pS) {slotL slotS 
   bdn _ sI hCL
   bdn _ sJ hCS
   bdn _ sK hIL
-  have stI := TypedKernelInvPfl.creditLegRaw_stack qf.pfL hiL sH sI (roomH.mono (by decide)) hCL
+  have stI := AbstractKernelInvPfl.creditLegRaw_stack qf.pfL hiL sH sI (roomH.mono (by decide)) hCL
   have roomI := MathSpecs.StackStep.room_after (need := 680) (k := 40) roomH stI
-  have stJ := TypedKernelInvPfl.creditLegRaw_stack qf.pfS hiS sI sJ (roomI.mono (by decide)) hCS
+  have stJ := AbstractKernelInvPfl.creditLegRaw_stack qf.pfS hiS sI sJ (roomI.mono (by decide)) hCS
   have roomJ := MathSpecs.StackStep.room_after (need := 640) (k := 40) roomI stJ
   have stK := (AbstractLiqMode1Base.requirePortfolioIm_stack pL fc cur (roomJ.mono (by decide)) hIL).2
   have roomK := MathSpecs.StackStep.room_after (need := 320) (k := 320) roomJ stK

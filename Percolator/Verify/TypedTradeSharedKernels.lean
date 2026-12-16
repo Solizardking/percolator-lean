@@ -237,7 +237,7 @@ theorem requirePortfolioIm_below {d m p fc cur : Ptr} (pf : PFrame d m p) {s t :
     (hSp : StackRoom s 320) (h : requirePortfolioIm p fc cur s = .ok () t) :
     Below s t (fun _ => False) ∧ StackStep s t 320 :=
   have hB := (checkAllLegsFreshLoop_stepB pf fc cur 0 true (by simpa using hSp)
-    (TypedTradeAndLiqSpecs.requirePortfolioIm_header h).1).1
+    (AbstractTradeAndLiqSpecs.requirePortfolioIm_header h).1).1
   ⟨⟨hB.2.1, hB.1.2⟩, hB.1⟩
 
 #print axioms mulDiv64Ceil_below

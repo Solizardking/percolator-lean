@@ -73,7 +73,7 @@ theorem marginReq_rule {qty mark bps : UInt64} {f : UInt64 → SolanaM α} (room
 theorem closeCap_rule {r oi raw : UInt64} {f : UInt64 → SolanaM α} (room : StackRoom s 8)
     (h : (legCloseCap r oi raw >>= f) s = .ok a t) : ∃ x u, Stk s u 8 ∧ f x u = .ok a t := by
   bdn x u hk
-  obtain ⟨fr, st⟩ := TypedKernelInvPfl.closeCap_frame room.1 room.2 hk
+  obtain ⟨fr, st⟩ := AbstractKernelInvPfl.closeCap_frame room.1 room.2 hk
   exact ⟨x, u, ⟨fr.to_memStackOr room.2, st⟩, h⟩
 
 theorem ceil_rule {x y z : UInt64} {f : UInt64 → SolanaM α} (room : StackRoom s 8)

@@ -9,7 +9,7 @@ import LeanSVM.Verify.Hygiene
 namespace Percolator.Verify.AbstractOpenStepClearTx
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.Core.Kernels
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps Percolator.Verify.TypedChainComposition
-open Percolator.Verify.TypedKernelInvPfl Percolator.Verify.AbstractTradeWire1 Percolator.Verify.AbstractTradeWire3
+open Percolator.Verify.AbstractKernelInvPfl Percolator.Verify.AbstractTradeWire1 Percolator.Verify.AbstractTradeWire3
 open Percolator.Verify.AbstractOpenOwnerBase Percolator.Verify.TypedOpenEquityKernels
 open Percolator.Verify.TypedOpenSettleEquity Percolator.Verify.AbstractLiqMode1Helpers2
 open Percolator.Verify.AbstractOpenStepFrames Percolator.Verify.AbstractOpenStepReadback
@@ -134,7 +134,7 @@ private theorem clear_fresh_tail {d m p mktView pfl progId sf slotIdx rawB slot 
       portfolioEquityState post p = portfolioEquityState beforeClose p ∧
       legEquityState post p slotIdx = legEquityState beforeClose p slotIdx ∧
       (InactiveLegsZeroPnl beforeClose p → InactiveLegsZeroPnl post p)) := by
-  rcases TypedTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
+  rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
   · have ⟨hLowS, hHighS⟩ := hRmS
     svm_symexec h 3
     obtain ⟨ts, sTs, hTs, hRest⟩ := KernelSpecs.do_if_val_jp_ok h
@@ -152,7 +152,7 @@ private theorem clear_fresh_tail {d m p mktView pfl progId sf slotIdx rawB slot 
     svm_symexec hRest 6
     obtain ⟨_, beforeClose, hFr, hRest⟩ := (bind_ok_iff ..).mp hRest
     have hRmFr : StackRoom _ 192 := hstack.room_after (need := 192) (hRmTs.mono (by omega))
-    obtain ⟨hFrF, _⟩ := TypedTradeAndLiqSpecs.freshLoop_frame (portfolio_frame pf.vp) freshCtx slot 0 false hRmFr hFr
+    obtain ⟨hFrF, _⟩ := AbstractTradeAndLiqSpecs.freshLoop_frame (portfolio_frame pf.vp) freshCtx slot 0 false hRmFr hFr
     have hMemRest : MemStackOr settled₂ settled₂₆ (fun _ => False) := by svm_frame_close
     exact ⟨beforeClose, (hMemTs.trans_same hMemRest).trans_same
         ((AccountFrameAuto.StepFrame.iff_symFrame.mp hFrF).1.to_memStackOr hRmFr.2),

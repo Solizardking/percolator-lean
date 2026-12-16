@@ -13,7 +13,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.DoStep LeanS
 open Percolator Percolator.Core Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.AbstractAuthenticCorePoolFrame Percolator.Verify.AbstractAuthenticCorePoolHelpers
-open Percolator.Verify.AbstractTradeWire1 Percolator.Verify.TypedKernelInvPfl
+open Percolator.Verify.AbstractTradeWire1 Percolator.Verify.AbstractKernelInvPfl
 open Percolator.Verify.AbstractLiqMode1Base Percolator.Verify.TypedLiqId
 
 theorem dispatch_liquidate_op {cs cs' : SvmState} {specs : List SerializedAccSpec}

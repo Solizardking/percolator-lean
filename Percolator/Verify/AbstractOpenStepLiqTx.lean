@@ -5,7 +5,7 @@ namespace Percolator.Verify.AbstractOpenStepLiqTx
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Math LeanSVM.Verify.TxCommitFrame
 open LeanSVM.Verify.AgaveAuto
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedKernelInvPfl
+open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractKernelInvPfl
 open Percolator.Verify.AbstractTradeWire1 Percolator.Verify.AbstractTradeWire2 Percolator.Verify.AbstractTradeWire3
 open Percolator.Verify.TypedLiqPhases Percolator.Verify.AbstractLiqMode1Base Percolator.Verify.TypedLiqId
 open Percolator.Verify.AbstractCoreExactRules Percolator.Verify.AbstractOpenOwnerBase

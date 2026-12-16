@@ -12,7 +12,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open LeanSVM.Input LeanSVM.CPI FrameAuto HandlerAuto TxCommitAuto CpiInvokeAuto
 open Percolator TypedChainComposition TypedCoreNoninterference TypedCoreOwnerScopedNi
 open Core.Kernels Core.Kernels.Specs Core.TradeAndLiqOps
-open AbstractCoreExactRules AbstractTradeWire3 TypedKernelInvPfl
+open AbstractCoreExactRules AbstractTradeWire3 AbstractKernelInvPfl
 open AbstractOpenOwnerBase AbstractOpenOwnerDelta
 
 theorem openMatcherAuthorization
@@ -29,7 +29,7 @@ theorem openMatcherAuthorization
   obtain ⟨old, oldLookup, _, _, owner⟩ := hOpen
   cases Option.some.inj (oldLookup.symm.trans lookup)
   obtain ⟨b, _, _, _, signed, taker, lp, _⟩ :=
-    TypedTradeAndLiqSpecs.handleTradeWithMatcher_auth_spec bounds cpi run
+    AbstractTradeAndLiqSpecs.handleTradeWithMatcher_auth_spec bounds cpi run
   intro other
   change b.key 1 ≠ pKey ∧ (b.key 3 = pKey → (pflOf pre).matcherCtx ≠ Pubkey.zero)
   constructor

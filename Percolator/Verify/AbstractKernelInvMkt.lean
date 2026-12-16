@@ -1,18 +1,14 @@
 /-
-  Percolator.Verify.TypedKernelInvMkt
+  Percolator.Verify.AbstractKernelInvMkt
   Market-side shared-kernel invariants (`MktGlobalInv`, `DexBucketsConserved`, `mktFrozenFields`)
   over the `Ctx` / `MemStackOr` frames of `AbstractKernelSpecs`.
 -/
 import Percolator.Verify.AbstractKernelSpecs
-
 namespace Percolator.Core.Kernels.Specs.InvMkt
-
 open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs LeanSVM.Verify.MathAuto
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.TypedChainComposition (MktGlobalInv DexBucketsConserved mktFrozenFields)
-
 theorem u64_eq_zero_of_toNat {x : UInt64} (h : x.toNat = 0) : x = 0 := UInt64.toNat_inj.mp h
-
 theorem creditMarketFromLoser_preserves_mktInv {d m p lp : Ptr} (f : Frame d m p lp) (capDeb : UInt64)
     (s s' : SvmState) {D : Dex} {M : Market} {H : PortfolioHeader} {L : Leg}
     (hD : Dex.read s d = D) (hM : Market.read s m = M) (hH : PortfolioHeader.read s p = H)
@@ -20,8 +16,7 @@ theorem creditMarketFromLoser_preserves_mktInv {d m p lp : Ptr} (f : Frame d m p
     (h : creditMarketFromLoser d m capDeb s = .ok () s') :
     ∃ D' M', Ctx s s' d m p lp D' M' H L ∧ MktGlobalInv M' ∧ mktFrozenFields M' = mktFrozenFields M ∧
       D'.quoteMint = D.quoteMint ∧ D'.vaultPda = D.vaultPda ∧ D'.vaultBalance = D.vaultBalance ∧
-      D'.totalInsurance.toNat + D'.totalResidual.toNat =
-        D.totalInsurance.toNat + D.totalResidual.toNat + capDeb.toNat ∧
+      D'.totalInsurance.toNat + D'.totalResidual.toNat = D.totalInsurance.toNat + D.totalResidual.toNat + capDeb.toNat ∧
       D'.totalCapital = D.totalCapital ∧ D'.totalRewards = D.totalRewards ∧ D'.totalBuffer = D.totalBuffer ∧
       (capDeb.toNat ≤ D.totalCapital.toNat →
         DexBucketsConserved { D' with totalCapital := D.totalCapital - capDeb }) := by
@@ -31,14 +26,11 @@ theorem creditMarketFromLoser_preserves_mktInv {d m p lp : Ptr} (f : Frame d m p
   dsimp only at hsum ⊢
   rw [toNat_sub_eq hle]
   omega
-
 def KeepsInv (D : Dex) (M : Market) (D' : Dex) (M' : Market) : Prop :=
   MktGlobalInv M' ∧ mktFrozenFields M' = mktFrozenFields M ∧ D'.quoteMint = D.quoteMint ∧
     D'.vaultPda = D.vaultPda ∧ D'.vaultBalance = D.vaultBalance ∧ DexBucketsConserved D'
-
 theorem KeepsInv.refl {D : Dex} {M : Market} (hI : MktGlobalInv M) (hC : DexBucketsConserved D) :
     KeepsInv D M D M := ⟨hI, rfl, rfl, rfl, rfl, hC⟩
-
 private theorem keeps_of_rel {D D' : Dex} {M M' : Market} (hI : MktGlobalInv M) (hC : DexBucketsConserved D)
     (hm : MktRel D D' M M' stable) (hv : D'.vaultBalance = D.vaultBalance) (hb : bucketSum D' = bucketSum D) :
     KeepsInv D M D' M' := by
@@ -48,19 +40,15 @@ private theorem keeps_of_rel {D D' : Dex} {M M' : Market} (hI : MktGlobalInv M) 
   refine ⟨hm.inv hI, frozen, mint, vault, hv, ?_⟩
   unfold DexBucketsConserved bucketSum at *
   grind
-
 theorem sr_of_sp {s s' : SvmState} {n : Nat} (h : StackRoom s n) (e : s'.stackSp = s.stackSp) :
     StackRoom s' n := StackRoom.of_sp_eq h e
-
 /-! ### 2. `closeSingleLegSide` -/
 def sOi (l : Bool) : UInt64 := if l then Market.oiLongOff else Market.oiShortOff
 def sRaw (l : Bool) : UInt64 := if l then Market.rawBasisLongOff else Market.rawBasisShortOff
 def sAdl (l : Bool) : UInt64 := if l then Market.adlLongOff else Market.adlShortOff
-
 def closedSide (long : Bool) (m : Market) (raw oi adl : UInt64) : Market :=
   if long then { m with oiLong := oi, rawBasisLong := m.rawBasisLong - raw, adlLong := adl }
   else { m with oiShort := oi, rawBasisShort := m.rawBasisShort - raw, adlShort := adl }
-
 private theorem cap_read {rawB oi raw a : UInt64} {s t : SvmState}
     (lo : 8 ≤ s.stackSp.toNat) (hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
     (run : legCloseCap rawB oi raw s = .ok a t) :
@@ -71,14 +59,12 @@ private theorem cap_read {rawB oi raw a : UInt64} {s t : SvmState}
     svm_symexec +split run using [legCloseCap]
     all_goals exact AccountFrameAuto.StepFrame.iff_symFrame.mp (by first | exact .of_eq hpost _ _ | svm_step_compose)
   exact ⟨hFr.1, hFr.2, fun _ vm => Market.read_eq_of_memStackOr vm (hFr.1.to_memStackOr hi) fun _ _ => id⟩
-
 private theorem adl_read {oi raw a : UInt64} {s t : SvmState}
     (lo : 8 ≤ s.stackSp.toNat) (hi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat) (run : deriveAdlU64 oi raw s = .ok a t) :
     SymExec.SymFrame (fun _ => False) s t ∧ StackStep s t 8 ∧ a ≤ ADL_ONE ∧
       ∀ m, SpanValid m Market.size → Market.read t m = Market.read s m :=
   let ⟨f, step, bound⟩ := deriveAdl_frame lo hi run
   ⟨f, step, bound, fun _ vm => Market.read_eq_of_memStackOr vm (f.to_memStackOr hi) fun _ _ => id⟩
-
 theorem closeSide_effect (long : Bool) {m raw : Ptr} {w : Bool} {s t : SvmState}
     (vm : SpanValid m Market.size) (room : StackRoom s 16)
     (run : closeSingleLegSide m (sOi long) (sRaw long) (sAdl long) raw w s = .ok () t) :
@@ -108,7 +94,6 @@ theorem closeSide_effect (long : Bool) {m raw : Ptr} {w : Bool} {s t : SvmState}
       · apply (hframe.to_memStackOr hi).weaken
         intro x hx
         repeat' first | exact False.elim hx | exact field _ (by decide) hx | rcases hx with hx | hx
-
 theorem closeSingleLegSide_preserves_inv {d m p : Ptr} (pf : PFrame d m p) {slotIdx : UInt64}
     (hi : slotIdx.toNat < 8) (sideLong : Bool) (rawB : UInt64) (w : Bool) (s s' : SvmState) {D : Dex}
     {M : Market} {H : PortfolioHeader} {L : Leg} (hD : Dex.read s d = D) (hM : Market.read s m = M)
@@ -120,15 +105,15 @@ theorem closeSingleLegSide_preserves_inv {d m p : Ptr} (pf : PFrame d m p) {slot
     ∃ M', Ctx s s' d m p (legPtrAt p slotIdx) D M' H L ∧ KeepsInv D M D M' ∧
       (H.totalLockedMm.toNat = legSum Leg.lockedMm s p → H.totalLockedMm.toNat = legSum Leg.lockedMm s' p) := by
   have run : closeSingleLegSide m (sOi sideLong) (sRaw sideLong) (sAdl sideLong) rawB w s = .ok () s' := by
-    cases sideLong <;> exact h
+    cases sideLong
+    all_goals exact h
   obtain ⟨oi, adl, bound, read, mem, _⟩ := closeSide_effect sideLong pf.vm hSp run
   rw [hM] at read
   have f := pf.leg hi
   have ctx : Ctx s s' d m p (legPtrAt p slotIdx) D _ H L :=
     ⟨(Dex.read_eq_of_structMemWrites f.vd f.vm Market.fieldSpans_fit f.dm mem).trans hD, read,
       (PortfolioHeader.read_eq_of_structMemWrites f.vp f.vm Market.fieldSpans_fit (spansDisjoint_symm f.mp) mem).trans
-        hH,
-      (Leg.read_eq_of_structMemWrites f.vl f.vm Market.fieldSpans_fit (spansDisjoint_symm f.ml) mem).trans hL,
+      hH, (Leg.read_eq_of_structMemWrites f.vl f.vm Market.fieldSpans_fit (spansDisjoint_symm f.ml) mem).trans hL,
       MemStackOr.weaken (fun _ h => Or.inr (Or.inl h)) mem⟩
   refine ⟨_, ctx, ?_, fun _ => ?_⟩
   · cases sideLong
@@ -137,16 +122,13 @@ theorem closeSingleLegSide_preserves_inv {d m p : Ptr} (pf : PFrame d m p) {slot
   · have sum := legSum_upd Leg.lockedMm pf hi ctx
     rw [ctx.rl, hL] at sum
     omega
-
 /-! ### 3. `sweepResolvedDust` -/
 theorem sw_pubkeyIsZero_state {p : Ptr} {r : Bool} {s s' : SvmState} (h : pubkeyIsZero p s = .ok r s') :
     s' = s := PeelFrameAuto.pureM_pubkeyIsZero p s r s' h
-
 theorem sw_KeepsInv_trans {D D1 D2 : Dex} {M M1 M2 : Market} (h1 : KeepsInv D M D1 M1)
     (h2 : KeepsInv D1 M1 D2 M2) : KeepsInv D M D2 M2 :=
   ⟨h2.1, h2.2.1.trans h1.2.1, h2.2.2.1.trans h1.2.2.1, h2.2.2.2.1.trans h1.2.2.2.1,
    h2.2.2.2.2.1.trans h1.2.2.2.2.1, h2.2.2.2.2.2⟩
-
 theorem sweepResolvedDust_preserves_inv {d m p lp : Ptr} (f : Frame d m p lp) (s s' : SvmState)
     {D : Dex} {M : Market} {H : PortfolioHeader} {L : Leg}
     (hD : Dex.read s d = D) (hM : Market.read s m = M) (hH : PortfolioHeader.read s p = H)
@@ -175,7 +157,6 @@ theorem sweepResolvedDust_preserves_inv {d m p lp : Ptr} (f : Frame d m p lp) (s
       all_goals first | assumption | grind [MktGlobalInv, DexBucketsConserved]
   · fin
     exact ⟨D, M, c, KeepsInv.refl hI hC⟩
-
 /-! ### 4. `settleAndRefreshLeg` -/
 theorem settleAndRefreshLeg_preserves_inv {d m p : Ptr} (pf : PFrame d m p) {slotIdx : UInt64}
     (hi : slotIdx.toNat < 8) (curSlot : UInt64) (ab : Bool) (s s' : SvmState) (rr : UInt64)
@@ -193,7 +174,6 @@ theorem settleAndRefreshLeg_preserves_inv {d m p : Ptr} (pf : PFrame d m p) {slo
   let ⟨⟨D', M', H', L', _, _, _, _, _, c, _, hb, hv, _, _, hlk, hm⟩, _⟩ :=
     settleAndRefreshLeg_core pf hi curSlot ab s s' rr hD hM hH hL hSp hSF hRW h
   ⟨D', M', H', L', c, keeps_of_rel hI hC hm hv hb, hlk.sum pf hi c⟩
-
 theorem st_core_inv {d m p : Ptr} (pf : PFrame d m p) {slotIdx : UInt64} (hi : slotIdx.toNat < 8)
     (curSlot : UInt64) (ab : Bool) (s s' : SvmState) (rr : UInt64) {D : Dex} {M : Market}
     {H : PortfolioHeader} {L : Leg} (hD : Dex.read s d = D) (hM : Market.read s m = M)
@@ -207,5 +187,5 @@ theorem st_core_inv {d m p : Ptr} (pf : PFrame d m p) {slotIdx : UInt64} (hi : s
   let ⟨D', M', H', L', c, hk, _⟩ :=
     settleAndRefreshLeg_preserves_inv pf hi curSlot ab s s' rr hD hM hH hL hSp hSF hRW hI hC h
   ⟨D', M', H', L', c, hk⟩
-
 end Percolator.Core.Kernels.Specs.InvMkt
+#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Core.Kernels.Specs.InvMkt."

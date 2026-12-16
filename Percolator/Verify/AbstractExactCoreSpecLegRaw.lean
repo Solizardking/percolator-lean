@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractExactCoreSpecSettle
-import Percolator.Verify.TypedKernelInvPfl
+import Percolator.Verify.AbstractKernelInvPfl
 import LeanSVM.Verify.Hygiene
 /-!
 # Exact functional specs of `creditLegRaw` and `debitLegRaw` (Issue #171, keystone)
@@ -58,7 +58,7 @@ theorem creditLegRaw_exact {d m p : Ptr} (pf : PFrame d m p) {i : UInt64} (hi : 
       have fin := syncLegMargins_exact pf hi cs c.rd c.rm c.rh c.rl
         (StackRoom.of_sp_eq room (by
           simp only [Leg.add_rawBasis, Leg.set_side, Leg.set_entryK, Market.add_activeLegs] at *
-          grind only [→ storeU8_sp, → storeU64_sp, → TypedKernelInvPfl.addU64AtErr_sp])) h
+          grind only [→ storeU8_sp, → storeU64_sp, → AbstractKernelInvPfl.addU64AtErr_sp])) h
       have c := c.trans fin
       refine ⟨?_, by assumption, fun j hj hne => Ctx.other_leg pf hi hj hne.symm c⟩
       simp only [creditQ, creditPre, hFl, ↓reduceIte, Specs.kSideOf, hTS, Bool.false_eq_true]
@@ -68,7 +68,7 @@ theorem creditLegRaw_exact {d m p : Ptr} (pf : PFrame d m p) {i : UInt64} (hi : 
     have fin := syncLegMargins_exact pf hi cs c.rd c.rm c.rh c.rl
       (StackRoom.of_sp_eq room (by
         simp only [Leg.add_rawBasis] at *
-        grind only [→ TypedKernelInvPfl.addU64AtErr_sp])) h
+        grind only [→ AbstractKernelInvPfl.addU64AtErr_sp])) h
     have c := c.trans fin
     refine ⟨?_, by assumption, fun j hj hne => Ctx.other_leg pf hi hj hne.symm c⟩
     simp only [creditQ, creditPre, hFl, Bool.false_eq_true, ↓reduceIte]
@@ -104,7 +104,7 @@ theorem debitLegRaw_exact {d m p : Ptr} (pf : PFrame d m p) {i : UInt64} (hi : i
     have fin := syncLegMargins_exact pf hi cs c.rd c.rm c.rh c.rl
       (StackRoom.of_sp_eq room (by
         simp only [Leg.set_rawBasis, Leg.set_side, Market.sub_activeLegs] at *
-        grind only [→ storeU8_sp, → storeU64_sp, → TypedKernelInvPfl.subU64At_sp])) h
+        grind only [→ storeU8_sp, → storeU64_sp, → AbstractKernelInvPfl.subU64At_sp])) h
     have c := c.trans fin
     refine ⟨?_, fun j hj hne => Ctx.other_leg pf hi hj hne.symm c⟩
     simp only [debitQ, debitPre, hZ, ↓reduceIte]

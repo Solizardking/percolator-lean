@@ -13,7 +13,7 @@ namespace Percolator.Verify.AbstractVaultLpTakeoverLiqMode0
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator.Core.Kernels.Specs
-open Percolator.Verify.TypedKernelInvPfl
+open Percolator.Verify.AbstractKernelInvPfl
 open Percolator.Verify.TypedLiqPhases Percolator.Verify.AbstractLiqMode1Base
 open Percolator.Verify.AbstractAuthenticCorePoolFrame
 open Percolator.Verify.AbstractVaultLpTakeoverLiqAux Percolator.Verify.AbstractVaultLpTakeoverLiqStep

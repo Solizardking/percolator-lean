@@ -39,7 +39,7 @@ theorem syncLegMargins_act_exists {d m p : Ptr} (pf : PFrame d m p) {i : UInt64}
       LockFacts L.lockedMm nM H.capital H.totalLockedMm := by
   obtain ⟨_, t, run, _⟩ := sync_act pf hi curSlot c room hs hr hF
   obtain ⟨nM, nI, hnM, hnI, cs, hLF, -⟩ := syncLegMargins_spec pf hi curSlot s t c.rd c.rm c.rh c.rl room run
-  exact ⟨t, nM, nI, run, TypedKernelInvPfl.syncLegMargins_stack pf hi curSlot s t room run, hnM, hnI, c.trans cs, hLF⟩
+  exact ⟨t, nM, nI, run, AbstractKernelInvPfl.syncLegMargins_stack pf hi curSlot s t room run, hnM, hnI, c.trans cs, hLF⟩
 def debitedLeg (L : Leg) (rawSub : UInt64) : Leg :=
   if L.rawBasis = rawSub then { L with rawBasis := 0, side := SIDE_FLAT }
   else { L with rawBasis := L.rawBasis - rawSub }
@@ -192,7 +192,7 @@ theorem applyExecSpread_belowSp {d m pA pB : Ptr} (qf : QuadFrame d m pA pB) {qt
 theorem debitLegRaw_belowSp {d m p : Ptr} (pf : PFrame d m p) {i raw cur : UInt64} (hi : i.toNat < 8)
     {s t : SvmState} (room : StackRoom s 40) (run : debitLegRaw m p i raw cur s = .ok () t) :
     SymExec.SymFrame (fun x => inSpan m Market.size x ∨ inSpan p PflOff.size x) s t ∧ StackStep s t 40 :=
-  AccountFrameAuto.StepFrame.iff_symFrame.mp (TypedKernelInvPfl.rawLeg_frame (side := none) pf hi room run)
+  AccountFrameAuto.StepFrame.iff_symFrame.mp (AbstractKernelInvPfl.rawLeg_frame (side := none) pf hi room run)
 theorem bilateralReduceCore_belowSp {d m pL pS : Ptr} (qf : QuadFrame d m pL pS)
     {slotL slotS qty redL redS curSlot : UInt64} {req : Bool} (hiL : slotL.toNat < 8) (hiS : slotS.toNat < 8)
     {s t : SvmState} (room : StackRoom s 112)
@@ -201,7 +201,7 @@ theorem bilateralReduceCore_belowSp {d m pL pS : Ptr} (qf : QuadFrame d m pL pS)
   have pfL := qf.pfL
   have pfS := qf.pfS
   unfold bilateralReduceCore at run
-  svm_symexec +split run using [deriveAdl_frame, TypedKernelInvPfl.closeCap_frame, debitLegRaw_belowSp]
+  svm_symexec +split run using [deriveAdl_frame, AbstractKernelInvPfl.closeCap_frame, debitLegRaw_belowSp]
   all_goals first | exact .of_eq hpost _ _ | svm_step_compose
   all_goals first | exact fun x hx => Or.inr (Or.inl (wspan_off qf.pfL.vm (by decide) hx)) |
     exact fun x hx => Or.inr (Or.inl hx) | exact fun x hx => Or.inr (Or.inr (Or.inl hx)) |

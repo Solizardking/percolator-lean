@@ -4,7 +4,7 @@ import LeanSVM.Verify.HandlerStepAuto
 import LeanSVM.Verify.SymExec
 namespace Percolator.Verify.TypedLiqPhases
 open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs Percolator Percolator.Core.Kernels
-open Percolator.Core.Kernels.Specs Percolator.Core.Kernels.Specs.InvMkt Percolator.Verify.TypedKernelInvPfl
+open Percolator.Core.Kernels.Specs Percolator.Core.Kernels.Specs.InvMkt Percolator.Verify.AbstractKernelInvPfl
 open LeanSVM.Verify.MathAuto (toNat_sub_eq)
 open Percolator.Verify.TypedChainComposition (MktGlobalInv DexBucketsConserved mktFrozenFields)
 local macro "adlBody " m:term:max side:term:max rawClose:term:max k:(term:max)? : term => do
@@ -72,7 +72,7 @@ theorem adlActive_inv {d m p : Ptr} (pf : PFrame d m p) {slotIdx : UInt64} (hi :
   svm_symexec h using [poi_rule, adl_rule]
   have c := ((c.stackOnly f hproportionalOiForRawU64_1).stackOnly f hderiveAdlU64_2).stackOnly f hderiveAdlU64_2_1
   have hSp16 : StackRoom _ 16 := hstack.room_after (hSp.mono (by omega))
-  rcases TypedTradeAndLiqSpecs.ifRun h with ⟨-, h⟩ | ⟨-, h⟩
+  rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨-, h⟩ | ⟨-, h⟩
   · setM Market.read_after_set_status
     have hsp := storeU8_sp hk
     have hSp16 := hSp16.of_sp_eq hsp
@@ -250,7 +250,7 @@ theorem liqFeeBlock_spec :
     fun ⟨p, s, h, l, c, _, _, _, ca, t, lk, C, V, _, sk, r⟩ => ⟨p, s, h, l, c, ca, t, lk, C, V, sk, r⟩
 end FeeReadback
 open Percolator.Core.TradeAndLiqOps Percolator.Core.Kernels
-open Percolator.Verify.TypedTradeAndLiqSpecs (ifRun)
+open Percolator.Verify.AbstractTradeAndLiqSpecs (ifRun)
 open Percolator.Verify.TypedLiqMeta (MPq PrivPres mp_sEff mp_eqc mp_lcc mp_cmaf pp_sEff pp_eqc pp_lcc pp_cmaf)
 def liqFeeThen (dex victim liqTok mint vault tokProg : AccountView) (lp : Ptr)
     (freeCap legLock liqFee : UInt64) (tail : SolanaM Unit) : SolanaM Unit :=

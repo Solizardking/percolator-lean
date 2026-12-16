@@ -27,7 +27,7 @@ theorem settleMatcherOffersLoop_bothIm {c : AccountDb} {metas : List TxAccMeta} 
   | case1 i hi8 ih =>
     rw [settleMatcherOffersLoop, dite_eq_left hi8] at hOk
     svm_peel_body hOk
-    rcases TypedTradeAndLiqSpecs.ifRun hOk with ⟨hik, hOk⟩ | ⟨hik, hOk⟩
+    rcases AbstractTradeAndLiqSpecs.ifRun hOk with ⟨hik, hOk⟩ | ⟨hik, hOk⟩
     · have hikNat : i.toNat < k.toNat := UInt64.lt_iff_toNat_lt.mp (hCtx3 ▸ hik)
       have hiNat : i.toNat < 8 := UInt64.lt_iff_toNat_lt.mp hi8
       have hI1 := LoopAuto.idx_succ_toNat hi8
@@ -39,7 +39,7 @@ theorem settleMatcherOffersLoop_bothIm {c : AccountDb} {metas : List TxAccMeta} 
       rw [hCtx1, hCtx4, show i * 8 = UInt64.ofNat (i.toNat * 8) by simp, hRd i.toNat (Nat.le_refl _) hikNat] at hOk
       generalize hModeDef : s.readU8 (s.readU64 (ctxBuf + 0) + (2 + i * 18)) = mode at hOk
       obtain ⟨⟨price, qty⟩, s11, hVal, hOk⟩ := (bind_ok_iff ..).mp hOk
-      obtain ⟨-, -, hP1, hP2, hQ1, hQ2, hL1, hL2, hs11⟩ := TypedTradeAndLiqSpecs.matcherLeg_valid hVal
+      obtain ⟨-, -, hP1, hP2, hQ1, hQ2, hL1, hL2, hs11⟩ := AbstractTradeAndLiqSpecs.matcherLeg_valid hVal
       subst s11
       svm_symexec hOk 5
       have hWrite : writeOfferArgs argsBuf (b.slotPtr (6 + i.toNat)) mode
@@ -176,13 +176,13 @@ theorem handleTradeWithMatcher_bothIm {c : AccountDb} {metas : List TxAccMeta} {
       sAfter.stackSp = sPrepCpi.stackSp - 256 ∧ MemStackOr b.sPre sAfter (b.inDirtySlots [5]) ∧
       (∀ p len, CallerStackWindow sPrepCpi p len → AccMemUnchanged sPrepCpi sAfter p len) ∧
       b.key ⟨4, by omega⟩ ≠ splTokenProgId := by
-    rcases TypedTradeAndLiqSpecs.ifRun hBody with ⟨hExtra, hBody⟩ | ⟨_, hBody⟩
+    rcases AbstractTradeAndLiqSpecs.ifRun hBody with ⟨hExtra, hBody⟩ | ⟨_, hBody⟩
     · svm_symexec hBody using [@isNonDupAcc]
       obtain ⟨⟨⟩, sAfter, hBr, hJp⟩ := (bind_ok_iff ..).mp hBody
       have h6k := UInt64.le_iff_toNat_le.mp hExtra
       simp only [UInt64.toNat_add, UInt64.toNat_ofNat', UInt64.reduceToNat, Nat.reducePow] at h6k
       refine ⟨sAfter, hJp, Or.inl ⟨_, hBr⟩, ?_⟩
-      rw [TypedTradeAndLiqSpecs.matcherCpi_three] at hBr
+      rw [AbstractTradeAndLiqSpecs.matcherCpi_three] at hBr
       have hNdExtra := nonDup_of_marker_above hB progId (j := 6 + k8.toUInt64.toNat) (by omega)
         (fun x hx => hPrepMem x (by
           rintro (hStk | ⟨j, hjM, _, _⟩)
@@ -194,7 +194,7 @@ theorem handleTradeWithMatcher_bothIm {c : AccountDb} {metas : List TxAccMeta} {
         hPrepMem hBr
     · obtain ⟨⟨⟩, sAfter, hBr, hJp⟩ := (bind_ok_iff ..).mp hBody
       refine ⟨sAfter, hJp, Or.inr hBr, ?_⟩
-      rw [TypedTradeAndLiqSpecs.matcherCpi_single] at hBr
+      rw [AbstractTradeAndLiqSpecs.matcherCpi_single] at hBr
       exact matcherCall_spec ⟨4, by omega⟩ ⟨5, by omega⟩ ⟨5, by omega⟩ ⟨5, by omega⟩ (Or.inl rfl)
         (canonical ⟨4, by omega⟩ h_nd_4) (canonical ⟨5, by omega⟩ h_nd_5) hPol (hPrepHdl.trans hBefHdl)
         (by omega) (by omega) (by omega) hPrepReq (packedLen_pos hk8Nat (by decide)) hPrepMem hBr

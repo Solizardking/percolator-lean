@@ -156,7 +156,7 @@ theorem mode1_keeper_takeover_exists {dex mkt victim kp : AccountView} {pid trai
     (by simpa [allocLeg] using risk) kfits
   have hIK' : nIK.toNat = newMarginNat (creditedLeg (keeperSettled LK M1 L.market slot) M1 L.side
       L.rawBasis) (bumped M1) (bumped M1).imBps := hIK
-  have fcr := TypedKernelInvPfl.rawLeg_frame (side := some L.side) pfK hk (room2.mono (by omega)) credit
+  have fcr := AbstractKernelInvPfl.rawLeg_frame (side := some L.side) pfK hk (room2.mono (by omega)) credit
   have room3 : StackRoom u3 960 := fcr.stack.room_after (room2.mono (by omega))
   have belowAU3 : Below a u3 (AbstractTradeWire3.QuadWall (AccountView.dataPtr dex)
       (AccountView.dataPtr mkt) (AccountView.dataPtr victim) (AccountView.dataPtr kp)) :=

@@ -180,14 +180,14 @@ theorem settleBookRel {c : AccountDb} {metas : List TxAccMeta} {signers : List P
   | case1 i hi8 ih =>
     have hiNat : i.toNat < 8 := UInt64.lt_iff_toNat_lt.mp hi8
     rw [settleMatcherOffersLoop, dite_eq_left hi8] at hOk
-    rcases TypedTradeAndLiqSpecs.ifRun hOk with ⟨hik, hOk⟩ | ⟨_, hOk⟩
+    rcases AbstractTradeAndLiqSpecs.ifRun hOk with ⟨hik, hOk⟩ | ⟨_, hOk⟩
     · have hikNat : i.toNat < k.toNat := UInt64.lt_iff_toNat_lt.mp (hCtx3 ▸ hik)
       have hI1 := LoopAuto.idx_succ_toNat hi8
       svm_peel_body hOk
       rw [hCtx1, hCtx4, show i * 8 = UInt64.ofNat (i.toNat * 8) by simp, hRd i.toNat (Nat.le_refl _) hikNat] at hOk
       generalize s.readU8 (s.readU64 (ctxBuf + 0) + (2 + i * 18)) = mode at hOk
       obtain ⟨⟨price, qty⟩, s11, hVal, hOk⟩ := (bind_ok_iff ..).mp hOk
-      obtain ⟨-, -, -, -, -, -, -, -, hs11⟩ := TypedTradeAndLiqSpecs.matcherLeg_valid hVal
+      obtain ⟨-, -, -, -, -, -, -, -, hs11⟩ := AbstractTradeAndLiqSpecs.matcherLeg_valid hVal
       subst s11
       svm_symexec hOk 5
       have hPreMem16 : AbstractTradeWire3.MemBelowBoundOr (argsBuf.toNat + 32) s s₅ (fun _ => False) := by

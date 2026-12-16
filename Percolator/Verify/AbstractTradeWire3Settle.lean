@@ -6,7 +6,7 @@ open LeanSVM.Verify.MathAuto (toNat_add_eq toNat_sub_eq toNat_mul_eq checkedAdd6
 open Percolator
 open Percolator.Core.Kernels hiding getClockSlot
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
-open TypedKernelInvPfl (closeCap_frame portfolioReads)
+open AbstractKernelInvPfl (closeCap_frame portfolioReads)
 open Percolator.Verify.TypedChainComposition
 open Percolator.Verify.TypedVaultWire (DirtyOK stepFacts_core)
 open TypedArrayAuto
@@ -49,7 +49,7 @@ theorem findOrAllocLegSlot_pres {d m p : Ptr} (pf : PFrame d m p) (mktKey : Ptr)
     (Leg.read s' (legPtrAt p slotIdx)).active ≠ 0 ∧ PortfolioHeader.read s' p = PortfolioHeader.read s p ∧
     (∀ j : UInt64, j.toNat < 8 → j ≠ slotIdx → Leg.read s' (legPtrAt p j) = Leg.read s (legPtrAt p j)) ∧ PflPres s s' p
     ∧ MemBelowSpOr s s' (inSpan p PflOff.size) ∧ s'.stackSp = s.stackSp ∧ s'.slot = s.slot := by
-  have alloc := TypedKernelInvPfl.allocation_effect pf h
+  have alloc := AbstractKernelInvPfl.allocation_effect pf h
   refine ⟨alloc.bound, alloc.active, alloc.header, alloc.others, ⟨by rw [alloc.header], by rw [alloc.header], ?_⟩,
     fun x hx => alloc.memory x fun hw => hx (.inr hw), alloc.stack, alloc.slot⟩
   have update := activeLockedSum_upd alloc.bound alloc.others
@@ -264,13 +264,13 @@ theorem settleAndRefreshLeg_credit {d m p : Ptr} (pf : PFrame d m p)
   · simp only [hc, Bool.false_eq_true, ↓reduceIte] at h
     exact tail_credit pf hi (room.mono (by decide)) h
 theorem rawLeg_credit {d m p i raw cur : Ptr} {s t : SvmState} {side : Option UInt8} (pf : PFrame d m p)
-    (hi : i.toNat < 8) (room : StackRoom s 40) (run : TypedKernelInvPfl.rawLegOp m p i raw cur side s = .ok () t) :
+    (hi : i.toNat < 8) (room : StackRoom s 40) (run : AbstractKernelInvPfl.rawLegOp m p i raw cur side s = .ok () t) :
     PortfolioCreditDelta d p s t := by
   have f := pf.leg hi
   have c : Ctx s s d m p (legPtrAt p i) _ _ _ _ := .init
   cases side
   all_goals
-    simp only [TypedKernelInvPfl.rawLegOp, debitLegRaw, creditLegRaw] at run
+    simp only [AbstractKernelInvPfl.rawLegOp, debitLegRaw, creditLegRaw] at run
     have h := run
     ctx_peel h
     split at h
@@ -280,8 +280,8 @@ theorem rawLeg_credit {d m p i raw cur : Ptr} {s t : SvmState} {side : Option UI
         (StackRoom.of_sp_eq room (by
           simp only [Leg.add_rawBasis, Leg.set_rawBasis, Leg.set_side, Leg.set_entryK,
             Market.add_activeLegs, Market.sub_activeLegs] at *
-          grind only [→ storeU8_sp, → storeU64_sp, → TypedKernelInvPfl.addU64AtErr_sp,
-            → TypedKernelInvPfl.subU64At_sp])) h
+          grind only [→ storeU8_sp, → storeU64_sp, → AbstractKernelInvPfl.addU64AtErr_sp,
+            → AbstractKernelInvPfl.subU64At_sp])) h
       unfold PortfolioCreditDelta
       rw [finish.rd, finish.rh]
       exact congrArg (fun n => n + (Dex.read s d).totalCapital.toNat) lock.1

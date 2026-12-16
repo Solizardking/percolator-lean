@@ -16,7 +16,7 @@ import LeanSVM.Verify.Hygiene
 namespace Percolator.Verify.AbstractCoreProofDemo
 
 open LeanSVM LeanSVM.Verify Percolator
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedTradeAndLiqSpecs
+open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractTradeAndLiqSpecs
 open Percolator.Verify.AbstractWorld Percolator.Verify.AbstractCoreStep
 open Percolator.Verify.AbstractCoreWitness Percolator.Verify.AbstractCoreExecWitness
 

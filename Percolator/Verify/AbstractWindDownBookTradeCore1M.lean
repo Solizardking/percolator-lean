@@ -10,7 +10,7 @@ namespace Percolator.Verify.AbstractWindDownBookTradeCore1M
 
 open LeanSVM LeanSVM.Verify Percolator LeanSVM.Verify.MathSpecs AbstractTradeWire3 Percolator.Core.Kernels.Specs
 open Percolator.Core.Kernels hiding getClockSlot
-open AbstractPoolBucketTradeRules TypedKernelInvPfl AbstractWindDownBookKernels3 AbstractWindDownBookTradeRules
+open AbstractPoolBucketTradeRules AbstractKernelInvPfl AbstractWindDownBookKernels3 AbstractWindDownBookTradeRules
   AbstractWindDownBookTradeCore1
 
 theorem optCloseCap_cont {d m pL pS r oi rm : Ptr} {k : SolanaM Unit} {s t : SvmState}
@@ -20,7 +20,7 @@ theorem optCloseCap_cont {d m pL pS r oi rm : Ptr} {k : SolanaM Unit} {s t : Svm
         k
       else k) s = .ok () t) :
     ∃ u, StackStep s u 8 ∧ BookReadPres d m pL pS s u ∧ Dex.read u d = Dex.read s d ∧ k u = .ok () t := by
-  rcases TypedTradeAndLiqSpecs.ifRun h with ⟨_, h1⟩ | ⟨_, h1⟩
+  rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨_, h1⟩ | ⟨_, h1⟩
   · obtain ⟨_, s1, hc, h2⟩ := (bind_ok_iff ..).mp h1
     obtain ⟨fc, stc⟩ := closeCap_frame room.1 room.2 hc
     obtain ⟨_, h3⟩ := SvmPeel.bind_require_ok h2
@@ -36,8 +36,8 @@ theorem optIm_cont {d m pL pS freshCtx cur execPrice markP : Ptr} {k : SolanaM U
         k
       else k) s = .ok () t) :
     ∃ u, StackStep s u 320 ∧ BookReadPres d m pL pS s u ∧ k u = .ok () t := by
-  rcases TypedTradeAndLiqSpecs.ifRun h with ⟨_, h1⟩ | ⟨_, h1⟩
-  · rcases TypedTradeAndLiqSpecs.ifRun h1 with ⟨_, h2⟩ | ⟨_, h2⟩
+  rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨_, h1⟩ | ⟨_, h1⟩
+  · rcases AbstractTradeAndLiqSpecs.ifRun h1 with ⟨_, h2⟩ | ⟨_, h2⟩
     · obtain ⟨_, u, hI, hk⟩ := (bind_ok_iff ..).mp h2
       obtain ⟨fI, stI⟩ := requireIm_rule (Q := ⟨d, m, fun b => cond b pL pS⟩) (b := false) qf room.1 room.2 hI
       exact ⟨u, stI, BookReadPres.of_stack qf (fI.to_memStackOr room.2), hk⟩

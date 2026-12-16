@@ -11,7 +11,7 @@ namespace Percolator.Verify.AbstractWindDownBookTradeCoreOpen
 open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedChainSums LeanSVM.Verify.MathSpecs AbstractTradeWire3
   AbstractMarketSumsTransport AbstractMarketSumsT1 Percolator.Core.Kernels.Specs
 open Percolator.Core.Kernels hiding getClockSlot
-open Percolator.Core.TradeAndLiqOps AbstractPoolBucketTradeRules TypedKernelInvPfl AbstractWindDownBookBase
+open Percolator.Core.TradeAndLiqOps AbstractPoolBucketTradeRules AbstractKernelInvPfl AbstractWindDownBookBase
   AbstractWindDownBookTransport AbstractWindDownBookKernels1 AbstractWindDownBookKernels2 AbstractWindDownBookKernels3
   AbstractWindDownBookTwoPfl AbstractWindDownBookT2Aux AbstractWindDownBookTradeRules AbstractWindDownBookTradeCore1
 
@@ -121,7 +121,7 @@ theorem open_fee_cont {d m pL pS qty execPrice markP maxOi' fee : Ptr} {k : Sola
         k
       else k) s = .ok () s') :
     ∃ u, StackStep s u 0 ∧ BookReadPres d m pL pS s u ∧ k u = .ok () s' := by
-  rcases TypedTradeAndLiqSpecs.ifRun h with ⟨_, h1⟩ | ⟨_, h1⟩
+  rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨_, h1⟩ | ⟨_, h1⟩
   · obtain ⟨cL, _, h2⟩ := SvmPeel.bind_pureM_ok h1
     obtain ⟨cS, _, h3⟩ := SvmPeel.bind_pureM_ok h2
     obtain ⟨_, h4⟩ := SvmPeel.bind_require_ok h3

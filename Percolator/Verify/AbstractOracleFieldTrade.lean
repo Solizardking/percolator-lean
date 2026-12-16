@@ -11,7 +11,7 @@ namespace Percolator.Verify.AbstractOracleFieldTrade
 
 theorem findOrAllocLegSlot_oracle_idk {d m p : Ptr} (pf : PFrame d m p) (mktKey : Ptr) (mid : UInt64) :
     IdK (QOracle m) 0 (findOrAllocLegSlot p mktKey mid) := IdK.mk fun _ _ _ _ hok =>
-  let a := TypedKernelInvPfl.allocation_effect pf hok
+  let a := AbstractKernelInvPfl.allocation_effect pf hok
   ⟨StackStep.of_sp_eq 0 a.stack, fun x hx => a.memory x (rOracle_disj_span pf.vm pf.mp hx)⟩
 theorem freeLegIfEmpty_oracle_idk {d m p : Ptr} (pf : PFrame d m p) {i : UInt64} (hi : i.toNat < 8) :
     IdK (QOracle m) 0 (freeLegIfEmpty p i) := IdK.mk fun _ _ _ _ hok => let rel := release_effect (pf.leg hi).vl hok
@@ -86,7 +86,7 @@ theorem IdK.bind_findOrAlloc {d m p : Ptr} (pf : PFrame d m p) (mktKey : Ptr) (m
     {f : UInt64 → SolanaM β} (hf : ∀ i : UInt64, i.toNat < 8 → IdK (QOracle m) k (f i)) :
     IdK (QOracle m) k (findOrAllocLegSlot p mktKey mid >>= f) := IdK.mk fun _ _ _ hr hok =>
   let ⟨i, _, h1, h2⟩ := (bind_ok_iff ..).mp hok
-  let a := TypedKernelInvPfl.allocation_effect pf h1
+  let a := AbstractKernelInvPfl.allocation_effect pf h1
   let r2 := IdK.run (hf i a.bound) (fun hk => StackRoom.of_sp_eq (hr hk) a.stack) h2
   ⟨((StackStep.of_sp_eq 0 a.stack).trans r2.1).mono (by omega),
     (clOracle pf.vm).trans (fun x hx => a.memory x (rOracle_disj_span pf.vm pf.mp hx)) r2.2⟩

@@ -228,8 +228,8 @@ theorem op23_callee_linked_amm_entry
     `M1.insFronted + fromIns > 0` without `UInt64` wrap. -/
 theorem fronted_slice_pos {D1 : Dex} {M1 : Market} {H1 : PortfolioHeader} {pp : UInt64}
     (hLt : M1.realizedPool.toNat < pp.toNat)
-    (hCap : M1.totalPosPnl.toNat ≤ M1.realizedPool.toNat + (TypedLiveRefresh.frontAvail M1).toNat)
-    (hFits : TypedLiveRefresh.PayoutFits D1 M1 H1 pp) :
+    (hCap : M1.totalPosPnl.toNat ≤ M1.realizedPool.toNat + (AbstractLiveRefresh.frontAvail M1).toNat)
+    (hFits : AbstractLiveRefresh.PayoutFits D1 M1 H1 pp) :
     let fromIns := pp - minU pp M1.realizedPool
     0 < fromIns.toNat ∧ 0 < (M1.insFronted + fromIns).toNat := by
   dsimp only

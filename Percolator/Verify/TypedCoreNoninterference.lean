@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedChainSums
-import Percolator.Verify.TypedTradeAndLiqSpecs
+import Percolator.Verify.AbstractTradeAndLiqSpecs
 import Percolator.Verify.AbstractVaultSpecsCollateral
 import Percolator.Verify.TypedMigrationBounty
 import LeanSVM.Verify.Hygiene
@@ -119,7 +119,7 @@ theorem matcher_excludes_protected {c : AccountDb} {metas : List TxAccMeta} {sg 
     ∀ b : TxSlotBundle c metas sg ix p 6, b.key 1 ≠ k ∧ b.key 3 ≠ k := by
   obtain ⟨a, ha, _, _, owner, _, _, _, ctx, _⟩ := flat
   obtain ⟨b, _, _, _, signed, taker, lp, _⟩ :=
-    TypedTradeAndLiqSpecs.handleTradeWithMatcher_auth_spec bounds cpi run
+    AbstractTradeAndLiqSpecs.handleTradeWithMatcher_auth_spec bounds cpi run
   intro other
   change b.key 1 ≠ k ∧ b.key 3 ≠ k
   constructor

@@ -6,7 +6,7 @@ open LeanSVM.Verify.MathAuto (toNat_add_eq toNat_sub_eq toNat_mul_eq checkedAdd6
 open Percolator
 open Percolator.Core.Kernels hiding getClockSlot
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
-open TypedKernelInvPfl (closeCap_frame portfolioReads)
+open AbstractKernelInvPfl (closeCap_frame portfolioReads)
 open Percolator.Verify.TypedChainComposition
 open Percolator.Verify.TypedVaultWire (DirtyOK stepFacts_core)
 open TypedArrayAuto
@@ -69,7 +69,7 @@ theorem tradeNettedCore_spec {d m pBuyer pSeller args : Ptr} (qf : QuadFrame d m
   -- Step 1 (`cBoth > 0`): optional `mode = 1` bilateral close
   obtain ⟨s3, q3, h⟩ : ∃ s3, TradeStep d m pBuyer pSeller s s3 1112 ∧
       (_ : SolanaM Unit) s3 = .ok () s' := by
-    rcases TypedTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
+    rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
     · svm_symexec h 3
       have q2f := TradeStep.ofStack qf hHi (show SymExec.MemBelowSpOr _ _ _ by svm_frame_close) hstack hframe.slotEq
       obtain ⟨_, s3, hPos, h⟩ := (bind_ok_iff ..).mp h
@@ -89,14 +89,14 @@ theorem tradeNettedCore_spec {d m pBuyer pSeller args : Ptr} (qf : QuadFrame d m
   obtain ⟨s4, rem2, q4, hTailRun, hCase4⟩ : ∃ s4 rem2,
       TradeStep d m pBuyer pSeller s s4 2184 ∧ tailProg rem2 s4 = .ok () s' ∧
       (qty - cBoth > 0 → rem2 > 0 ∨ PortImOk s4 pBuyer s.slot ∨ PortImOk s4 pSeller s.slot) := by
-    rcases TypedTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨hr1, h⟩
+    rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨hr1, h⟩
     · have hR3 := q3.frame.room_of_le (need := 16) hSp (by omega)
       svm_symexec h 2 using [legCloseCapU64_qrule]
       have q3b := q3.trans (TradeStep.ofStack qf hR3.2 hframe.mem hstack hframe.slotEq)
-      rcases TypedTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
+      rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
       · obtain ⟨s4, h, q4, -, hIm⟩ := netted_sub qf.swap q3b.swap hSub (hSp.mono (by omega)) h
         exact ⟨s4, _, q4.swap, h, fun _ => Or.inr (Or.inl (hIm (Or.inl rfl)))⟩
-      rcases TypedTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
+      rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
       · obtain ⟨s4, h, q4, -, hIm⟩ := netted_sub qf q3b hSub (hSp.mono (by omega)) h
         exact ⟨s4, _, q4, h, fun _ => Or.inr (Or.inr (hIm (Or.inr rfl)))⟩
       · exact ⟨_, _, q3b.relax (by omega), h, Or.inl⟩
@@ -104,7 +104,7 @@ theorem tradeNettedCore_spec {d m pBuyer pSeller args : Ptr} (qf : QuadFrame d m
   -- Step 3 (`rem2 > 0`): residual `mode = 0` opening
   obtain ⟨qT, hTailIm⟩ : TradeStep d m pBuyer pSeller s s' 3240 ∧
       (qty - cBoth > 0 → PortImOk s' pBuyer s.slot ∨ PortImOk s' pSeller s.slot) := by
-    rcases TypedTradeAndLiqSpecs.ifRun hTailRun with ⟨_, hT⟩ | ⟨hZ, hT⟩
+    rcases AbstractTradeAndLiqSpecs.ifRun hTailRun with ⟨_, hT⟩ | ⟨hZ, hT⟩
     · obtain ⟨_, hp, q5, hIm, -⟩ := netted_sub (k := pure) qf q4 hSub (hSp.mono (by omega))
         (by simpa only [bind_pure] using hT)
       cases hp
@@ -134,7 +134,7 @@ theorem tradeDispatch_spec (takerLong : Bool) (qf : QuadFrame d m pL pS) (room :
   have frame : QuadFrame d m (cond takerLong pL pS) (cond takerLong pS pL) := takerLong.casesOn qf.swap qf
   have orient : TradeStep d m (cond takerLong pL pS) (cond takerLong pS pL) s s' 3368 →
       TradeStep d m pL pS s s' 3368 := takerLong.casesOn TradeStep.swap id
-  rcases TypedTradeAndLiqSpecs.ifRun run with ⟨h, run⟩ | ⟨h, run⟩
+  rcases AbstractTradeAndLiqSpecs.ifRun run with ⟨h, run⟩ | ⟨h, run⟩
   · obtain ⟨q, him⟩ := tradeNettedCore_spec frame room run
     exact ⟨orient q, Or.inl ⟨beq_iff_eq.mp h, run, him⟩⟩
   · obtain ⟨q, him, _⟩ := tradeCore_spec frame (room.mono (by decide)) run

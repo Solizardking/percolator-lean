@@ -213,7 +213,7 @@ theorem mktLegsPres_of_fee_branch {d m pL pS : Ptr} {qty px markP oiRef fee : UI
       updatePremiumEwma m qty px markP oiRef
       else pure ()) s = .ok () t) :
     StackStep s t 0 ∧ MktLegsPres m pL pS s t := by
-  rcases TypedTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
+  rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
   · svm_symexec h 3
     obtain ⟨⟨⟩, s1, hCL, h1⟩ := (bind_ok_iff ..).mp h
     obtain ⟨⟨⟩, s2, hCS, h2⟩ := (bind_ok_iff ..).mp h1

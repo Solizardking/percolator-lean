@@ -20,7 +20,7 @@ open Percolator.Verify.AbstractExactCoreSpecLiqModel Percolator.Verify.AbstractE
 open Percolator.Verify.AbstractExactCoreSpecLiqClear (debitFreeK_exact)
 open Percolator.Verify.AbstractExactCoreSpecMode1Alloc Percolator.Verify.TypedLiqPhases
 open Percolator.Verify.AbstractExactCoreSpecMode1Leg
-open Percolator.Verify.TypedKernelInvPfl Percolator.Verify.TypedLiqId
+open Percolator.Verify.AbstractKernelInvPfl Percolator.Verify.TypedLiqId
 
 /-- The six records `mode1Rest` reads and writes: victim leg `i`, takeover (liquidator) leg `j`. -/
 structure Mode1State where
@@ -129,7 +129,7 @@ theorem mode1Rest_exact {dex mkt victim takeover : AccountView}
   obtain ⟨_, s8, im, h⟩ := (bind_ok_iff ..).mp h
   obtain ⟨mem8, step8⟩ := AbstractLiqMode1Base.requirePortfolioIm_stack _ _ _ (room7.mono (by omega)) im
   have c8 := c7.stackOnly (tf.pf.leg hj) mem8
-  have imOk := (TypedTradeAndLiqSpecs.requirePortfolioIm_header im).2
+  have imOk := (AbstractTradeAndLiqSpecs.requirePortfolioIm_header im).2
   rw [c8.rh] at imOk
   have vic8 := pfl_read_frame pf (c8.w.weaken fun x hx => wall_pflFoot tf.pf hj hx) (pflFoot_disj pf tf.disj)
   have room8 := step8.room_after (need := 40) room7

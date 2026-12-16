@@ -3,19 +3,19 @@
   across BOTH liquidation modes (mode 0 ADL/wind-down and mode 1 takeover), partial and full closes,
   and both classic SPL Token and Token-2022 CPIs.
 -/
-import Percolator.Verify.TypedLiqFeeStep
+import Percolator.Verify.AbstractLiqFeeStep
 import LeanSVM.Verify.Hygiene
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.TypedAccounts
 open Percolator.Core Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Core.TradeAndLiqOps
 open Percolator.Verify Percolator.Verify.AbstractCoreExactRules Percolator.Verify.TypedLiqPhases
-open Percolator.Verify.AbstractLiqMode1Base Percolator.Verify.TypedLiqId Percolator.Verify.TypedKernelInvPfl
+open Percolator.Verify.AbstractLiqMode1Base Percolator.Verify.TypedLiqId Percolator.Verify.AbstractKernelInvPfl
 open Percolator.Verify.AbstractTradeWire1 Percolator.Verify.AbstractTradeWire2
 open Percolator.Verify.TypedChainComposition
 open Percolator.Verify.TypedLiqPartialBase Percolator.Verify.TypedLiqSettleSpec
-open Percolator.Verify.TypedLiqTailPost Percolator.Verify.TypedLiqFeeCpi
-open Percolator.Verify.TypedLiqPrefix Percolator.Verify.TypedLiqFeeStep
+open Percolator.Verify.TypedLiqTailPost Percolator.Verify.AbstractLiqFeeCpi
+open Percolator.Verify.TypedLiqPrefix Percolator.Verify.AbstractLiqFeeStep
 
 namespace Percolator.Verify.TypedLiqCallFee
 

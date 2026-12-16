@@ -72,11 +72,11 @@ theorem tradeWithMatcher_frames_aux :
     have hSpHi : sPrepCpi.stackSp.toNat ≤ STACK_MEM_HI.toNat :=
       Nat.le_trans ctx.hPrepSpHi (Nat.le_trans (Nat.le_add_right _ _) ctx.hReqFit)
     rcases ctx.hCpiBranch with ⟨h6k, hNdEx, hBr⟩ | hBr
-    · rw [Percolator.Verify.TypedTradeAndLiqSpecs.matcherCpi_three] at hBr
+    · rw [Percolator.Verify.AbstractTradeAndLiqSpecs.matcherCpi_three] at hBr
       exact matcherCall_ne_module programSlot contextSlot ⟨6 + k8.toUInt64.toNat, h6k⟩ ⟨3, by omega⟩
         (Or.inr ⟨rfl, ⟨hNdEx, rfl⟩, ctx.lp.nd, rfl⟩) ctx.hNd4 ctx.hNd5 hM ctx.hPrepHdl ctx.hPrepSpLo
         hSpHi ctx.hPrepSpHi ctx.hPrepReq (packedLen_pos ctx.hk8Nat (by decide)) ctx.hPrepMem hBr
-    · rw [Percolator.Verify.TypedTradeAndLiqSpecs.matcherCpi_single] at hBr
+    · rw [Percolator.Verify.AbstractTradeAndLiqSpecs.matcherCpi_single] at hBr
       exact matcherCall_ne_module programSlot contextSlot contextSlot contextSlot (Or.inl rfl) ctx.hNd4 ctx.hNd5
         hM ctx.hPrepHdl ctx.hPrepSpLo hSpHi ctx.hPrepSpHi ctx.hPrepReq
         (packedLen_pos ctx.hk8Nat (by decide)) ctx.hPrepMem hBr

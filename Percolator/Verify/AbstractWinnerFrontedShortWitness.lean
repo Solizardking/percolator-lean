@@ -20,7 +20,7 @@ open Percolator Percolator.OracleAmmMatcher Percolator.Core Percolator.Core.Kern
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedChainComposition
 open Percolator.Verify.TypedOutageExit (AT)
-open Percolator.Verify.TypedLiveRefresh Percolator.Verify.AbstractWithdrawOpenMultiLeg
+open Percolator.Verify.AbstractLiveRefresh Percolator.Verify.AbstractWithdrawOpenMultiLeg
 open Percolator.Verify.AbstractOp23SettledMath Percolator.Verify.AbstractReduceOnlyMatcherFront
 open Percolator.Verify.AbstractWinnerFrontedOp23Core Percolator.Verify.AbstractWinnerFrontedSetup
 open Percolator.Verify.AbstractWinnerFrontedDirectChain

@@ -126,7 +126,7 @@ theorem md_dispatch {d m pL pS args : Ptr} {s s' : SvmState} {mode : UInt8} (tl 
     (lo : 3368 ≤ s.stackSp.toNat) (hHi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
     (run : (if mode == 4 then tradeNettedCore d m (cond tl pL pS) (cond tl pS pL) args
       else tradeCore d m (cond tl pL pS) (cond tl pS pL) args) s = .ok () s') : LawMd s s' d m := by
-  rcases TypedTradeAndLiqSpecs.ifRun run with ⟨_, run⟩ | ⟨_, run⟩
+  rcases AbstractTradeAndLiqSpecs.ifRun run with ⟨_, run⟩ | ⟨_, run⟩
   · exact (netted_top (qf_cond tl qf) lo hHi run).2
   · exact (core_top (qf_cond tl qf) lo hHi run).2
 

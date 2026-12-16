@@ -11,7 +11,7 @@ open AbstractWindDownBookBase AbstractWindDownBookTwoPfl AbstractWindDownBookTra
 theorem optOracle_pure {m cur : Ptr} {st : UInt8} {s t : SvmState} {k : SolanaM Unit}
     (h : (if st == STATUS_ACTIVE then checkOracleFresh m cur >>= fun _ => k else k) s = .ok () t) :
     k s = .ok () t := by
-  rcases TypedTradeAndLiqSpecs.ifRun h with ⟨_, h1⟩ | ⟨_, h1⟩
+  rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨_, h1⟩ | ⟨_, h1⟩
   · obtain ⟨_, s1, hO, hk⟩ := (bind_ok_iff ..).mp h1
     have hEq := PureM.eq_state (checkOracleFresh_pure m cur) hO
     exact hEq ▸ hk
@@ -23,7 +23,7 @@ theorem m23_spread_cont {d m pL pS : Ptr} {s s' : SvmState} {mode : UInt8}
     (h : (if mode == 2 then applyExecSpread m pS pL qty execP >>= fun _ => k
       else applyExecSpread m pL pS qty execP >>= fun _ => k) s = .ok () s') :
     ∃ u, StackStep s u 16 ∧ BookReadPres d m pL pS s u ∧ k u = .ok () s' := by
-  rcases TypedTradeAndLiqSpecs.ifRun h with ⟨_, h1⟩ | ⟨_, h1⟩
+  rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨_, h1⟩ | ⟨_, h1⟩
   · obtain ⟨_, u, hSp, hk⟩ := (bind_ok_iff ..).mp h1
     obtain ⟨st, b⟩ := BookReadPres.of_spread qf.swap room hSp
     exact ⟨u, st, b.swap, hk⟩
@@ -42,7 +42,7 @@ theorem m23_fee_cont {d m pL pS : Ptr} {s s' : SvmState} {qty execP mp oiS fee :
         k
       else k) s = .ok () s') :
     ∃ u, StackStep s u 0 ∧ BookReadPres d m pL pS s u ∧ k u = .ok () s' := by
-  rcases TypedTradeAndLiqSpecs.ifRun h with ⟨_, hBr⟩ | ⟨_, hBr⟩
+  rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨_, hBr⟩ | ⟨_, hBr⟩
   · obtain ⟨cBuy, _, hBr⟩ := SvmPeel.bind_pureM_ok hBr
     obtain ⟨_, hBr⟩ := SvmPeel.bind_require_ok hBr
     obtain ⟨_, s1, hCap, hBr⟩ := (bind_ok_iff ..).mp hBr
@@ -73,8 +73,8 @@ theorem m23_im_cont {d m pL pS freshCtx : Ptr} {s s' : SvmState} {mode : UInt8}
   obtain ⟨fS, stS⟩ := requireIm_rule (Q := ⟨d, m, fun b => cond b pL pS⟩) (b := false) qf (by omega) room.2 hImS
   have bS := BookReadPres.of_stack qf (fS.to_memStackOr room.2)
   have r1 := stS.room_after (need := 320) room
-  rcases TypedTradeAndLiqSpecs.ifRun h with ⟨_, h1⟩ | ⟨_, h1⟩
-  · rcases TypedTradeAndLiqSpecs.ifRun h1 with ⟨_, h2⟩ | ⟨_, h2⟩
+  rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨_, h1⟩ | ⟨_, h1⟩
+  · rcases AbstractTradeAndLiqSpecs.ifRun h1 with ⟨_, h2⟩ | ⟨_, h2⟩
     · obtain ⟨_, s2, hImL, hk⟩ := (bind_ok_iff ..).mp h2
       have hr1 := r1.1
       obtain ⟨fL, stL⟩ := requireIm_rule (Q := ⟨d, m, fun b => cond b pL pS⟩) (b := true) qf (by omega) r1.2 hImL

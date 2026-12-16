@@ -19,7 +19,7 @@ namespace Percolator.Verify.AbstractLiveWinnerSeq
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLiveness
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.AbstractWindDownAndLiveness
-open Percolator.Verify.TypedLiveRefresh
+open Percolator.Verify.AbstractLiveRefresh
 open Percolator.Verify.AbstractLiveWinnerRealize Percolator.Verify.AbstractLiveWinnerLoser
 open Percolator.Verify.AbstractLiveWinnerFlat Percolator.Verify.TypedExactTrace
 open Percolator.Verify.TypedOutageExit (AT bounds_of_cdb cdb_update3)

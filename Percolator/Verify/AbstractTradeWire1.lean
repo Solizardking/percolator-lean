@@ -4,7 +4,7 @@ namespace Percolator.Verify.AbstractTradeWire1
 open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs Percolator Percolator.Core.Kernels
 open Percolator.Core.Kernels.Specs LeanSVM.Verify.AgaveAuto Percolator.Verify.TypedChainComposition
 open Percolator.Core.Kernels.Specs.InvMkt
-open Percolator.Verify.TypedKernelInvPfl (PflFoot DataAgrees subU64At_sp addU64AtErr_sp)
+open Percolator.Verify.AbstractKernelInvPfl (PflFoot DataAgrees subU64At_sp addU64AtErr_sp)
 /-- Exact credit balance of a typed DEX and portfolio pair. -/
 def CreditDelta (s t : SvmState) (d p : Ptr) : Prop :=
   (PortfolioHeader.read t p).capital.toNat + (PortfolioHeader.read t p).totalLockedMm.toNat +
@@ -18,7 +18,7 @@ theorem CreditDelta.trans {s u t : SvmState} {d p : Ptr}
 theorem sync_credit {d m p i : Ptr} (pf : PFrame d m p) (hi : i.toNat < 8) {slot : UInt64} {s t : SvmState}
     (room : StackRoom s 40) (run : syncLegMargins m p i slot s = .ok () t) : CreditDelta s t d p := by
   have credit := (syncLegMargins_sums pf hi slot s t room run).2.2.2.1
-  have dex := (TypedKernelInvPfl.syncLegMargins_preserves_lockedMm pf hi slot s t room run).2.1
+  have dex := (AbstractKernelInvPfl.syncLegMargins_preserves_lockedMm pf hi slot s t room run).2.1
   unfold CreditDelta
   rw [dex]
   omega

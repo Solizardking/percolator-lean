@@ -6,7 +6,7 @@ open LeanSVM.Verify.MathAuto (toNat_add_eq toNat_sub_eq toNat_mul_eq checkedAdd6
 open Percolator
 open Percolator.Core.Kernels hiding getClockSlot
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
-open TypedKernelInvPfl (closeCap_frame portfolioReads)
+open AbstractKernelInvPfl (closeCap_frame portfolioReads)
 open Percolator.Verify.TypedChainComposition
 open Percolator.Verify.TypedVaultWire (DirtyOK stepFacts_core)
 open TypedArrayAuto
@@ -149,13 +149,13 @@ private theorem op23_cpi_spec {c : AccountDb} {metas : List TxAccMeta} {signers 
       sAfter.stackSp = sPrepCpi.stackSp - 256 ∧ MemStackOr b.sPre sAfter (b.inDirtySlots [5]) ∧
       (∀ p len, CallerStackWindow sPrepCpi p len → AccMemUnchanged sPrepCpi sAfter p len) ∧
       b.key programSlot ≠ splTokenProgId := by
-    rcases TypedTradeAndLiqSpecs.ifRun hBody with ⟨hExtra, hBody⟩ | ⟨_, hBody⟩
+    rcases AbstractTradeAndLiqSpecs.ifRun hBody with ⟨hExtra, hBody⟩ | ⟨_, hBody⟩
     · svm_symexec hBody using [@isNonDupAcc]
       obtain ⟨⟨⟩, sAfter, hBr, hJp⟩ := (bind_ok_iff ..).mp hBody
       have h6k := UInt64.le_iff_toNat_le.mp hExtra
       simp only [UInt64.toNat_add, UInt64.toNat_ofNat', UInt64.reduceToNat, Nat.reducePow] at h6k
       refine ⟨sAfter, hJp, Or.inl ⟨_, hBr⟩, ?_⟩
-      rw [Percolator.Verify.TypedTradeAndLiqSpecs.matcherCpi_three] at hBr
+      rw [Percolator.Verify.AbstractTradeAndLiqSpecs.matcherCpi_three] at hBr
       have hNdExtra := nonDup_of_marker_above hB progId (j := 6 + k8.toUInt64.toNat) (by omega)
         (fun x hx => hPrepMem x (fun h => h.elim (fun hStk => by omega) fun ⟨_, hjM, _⟩ => nomatch hjM))
         (by assumption)
@@ -163,7 +163,7 @@ private theorem op23_cpi_spec {c : AccountDb} {metas : List TxAccMeta} {signers 
         (Or.inr ⟨rfl, ⟨hNdExtra, rfl⟩, lp.nd, rfl⟩) hBr
     · obtain ⟨⟨⟩, sAfter, hBr, hJp⟩ := (bind_ok_iff ..).mp hBody
       refine ⟨sAfter, hJp, Or.inr hBr, ?_⟩
-      rw [Percolator.Verify.TypedTradeAndLiqSpecs.matcherCpi_single] at hBr
+      rw [Percolator.Verify.AbstractTradeAndLiqSpecs.matcherCpi_single] at hBr
       exact callCpi (i1 := contextSlot) (i2 := contextSlot) (by decide) (Or.inl rfl) hBr
   have hAfterSpN : afterCpi.stackSp.toNat + 256 = ctxBuf.toNat := by
     have : (256 : UInt64).toNat = 256 := rfl

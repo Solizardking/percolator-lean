@@ -17,7 +17,7 @@ open Percolator.Verify.AbstractLiqMode1ExistsB (Below)
 open Percolator.Verify.AbstractLiqMode1ExistsA (foreign_leg)
 open Percolator.Verify.AbstractLiqMode1HelpersA (creditLegRaw_exists)
 open Percolator.Verify.AbstractLiqMode1StackFrame (creditLegRaw_belowSp)
-open Percolator.Verify.TypedKernelInvPfl (creditLegRaw_stack)
+open Percolator.Verify.AbstractKernelInvPfl (creditLegRaw_stack)
 open Percolator.Verify.AbstractTradeWire3 (QuadFrame QuadWall)
 open Percolator.Verify.AbstractOp23SettledMath Percolator.Verify.AbstractOp23LpGrowModel
 open Percolator.Verify.AbstractOp23LpGrowPrims Percolator.Verify.AbstractOp23LpGrowHyps
@@ -180,7 +180,7 @@ theorem ho_mid_exists {kind : LpStartKind} {reqMode : UInt8} {d m pSell pBuy arg
     ((hB45.trans (Below.weaken (fun _ h => h.elim) bFee0)).trans hB5ab).trans
       (Below.weaken (fun _ hx => hx.elim (fun hm => Or.inr (Or.inl hm))
         (fun hp => Or.inr (Or.inr (Or.inr hp)))) bCred),
-    (spSpr.trans spFee).trans (TypedKernelInvPfl.StackStep.of_eq sp5b spCred), spCred.room_after room5b,
+    (spSpr.trans spFee).trans (AbstractKernelInvPfl.StackStep.of_eq sp5b spCred), spCred.room_after room5b,
     fun j hj _ => (foreign_leg qf.swap H.hiBuy hj hW5b6).trans ((hOthS5b j hj).trans
       ((Leg.read_eq_of_memStackOr (qf.pfL.leg hj).vl mFee fun _ _ h => h).trans (hOthS5 j hj))),
     fun j hj hne => (Ctx.other_leg qf.pfS H.hiBuy hj hne.symm c6B_raw).trans ((hOthB5b j hj hne).trans

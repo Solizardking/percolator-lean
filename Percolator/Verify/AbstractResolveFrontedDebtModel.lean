@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedPnlSolvent
-import Percolator.Verify.TypedKernelInvMkt
+import Percolator.Verify.AbstractKernelInvMkt
 import Percolator.Verify.AbstractCorePoolNav
 
 /-!

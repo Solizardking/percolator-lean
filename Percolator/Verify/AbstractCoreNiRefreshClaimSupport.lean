@@ -1,11 +1,11 @@
 import Percolator.Verify.TypedCoreNoninterference
-import Percolator.Verify.TypedTradeAndLiqSpecs
+import Percolator.Verify.AbstractTradeAndLiqSpecs
 
 namespace Percolator.Verify.AbstractCoreNiRefreshClaimSupport
 open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 /-! State effects and the account commit bridge for permissionless flat-portfolio operations. -/
-open TypedChainComposition TypedCoreNoninterference AbstractTradeWire1 TypedKernelInvPfl
+open TypedChainComposition TypedCoreNoninterference AbstractTradeWire1 AbstractKernelInvPfl
 
 def Flat (s : SvmState) (p : Ptr) : Prop :=
   (∀ i : UInt64, i.toNat < 8 →

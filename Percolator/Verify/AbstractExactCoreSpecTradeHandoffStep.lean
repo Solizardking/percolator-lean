@@ -171,7 +171,7 @@ theorem tradeCore_handoff_run {d m pL pS args : Ptr} {mode : UInt8} {key qty px 
   obtain ⟨sD, okD, hDust, h⟩ := dust_cont (rCap.mono (by decide)) h
   have rD := okD.1.room_after (need := 880) rCap
   obtain ⟨_, sDb, hDeb, h⟩ := (bind_ok_iff ..).mp h
-  have stDeb := (TypedKernelInvPfl.rawLeg_frame (side := none) qf.pfL hiL (rD.mono (by decide)) hDeb).stack
+  have stDeb := (AbstractKernelInvPfl.rawLeg_frame (side := none) qf.pfL hiL (rD.mono (by decide)) hDeb).stack
   have rDb := stDeb.room_after (need := 840) rD
   obtain ⟨sSp, hSpL, hSpS, stSp, h⟩ := spread_cont qf (rDb.mono (by decide)) h
   have rSp := stSp.room_after (need := 824) rDb
@@ -185,7 +185,7 @@ theorem tradeCore_handoff_run {d m pL pS args : Ptr} {mode : UInt8} {key qty px 
   obtain ⟨sFee, hFB, stFB, h⟩ := fee_cont qf h
   have rFee := stFB.room_after (need := 808) rM
   obtain ⟨_, sCr, hCr, h⟩ := (bind_ok_iff ..).mp h
-  have stCr := (TypedKernelInvPfl.rawLeg_frame (side := some _) qf.pfS hiS (rFee.mono (by decide)) hCr).stack
+  have stCr := (AbstractKernelInvPfl.rawLeg_frame (side := some _) qf.pfS hiS (rFee.mono (by decide)) hCr).stack
   have rCr := stCr.room_after (need := 768) rFee
   obtain ⟨sIm1, sIm2, hIm1, stIm1, hIm2, stIm2, hFL⟩ := im_cont qf (rCr.mono (by decide)) h
   have rIm1 := stIm1.room_after (need := 448) rCr

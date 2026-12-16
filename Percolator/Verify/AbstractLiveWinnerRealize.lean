@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedLiveRefresh
+import Percolator.Verify.AbstractLiveRefresh
 import Percolator.Verify.AbstractExactCoreSpecSettleWin
 import LeanSVM.Verify.Hygiene
 
@@ -13,7 +13,7 @@ namespace Percolator.Verify.AbstractLiveWinnerRealize
 open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs LeanSVM.Input
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.AbstractWindDownAndLiveness Percolator.Verify.AbstractWindDownTrace
-open Percolator.Verify.TypedLiveRefresh
+open Percolator.Verify.AbstractLiveRefresh
 open Percolator.Verify.TypedMultiMarketOutageExit (refreshIx)
 
 /-- Market has enough realized pool or authorized insurance fronting to pay all pending PnL. -/

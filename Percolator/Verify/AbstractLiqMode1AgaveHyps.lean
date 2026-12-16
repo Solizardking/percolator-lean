@@ -6,7 +6,7 @@ import Percolator.Verify.AbstractOpenStepLiqTx
 namespace Percolator.Verify.AbstractLiqMode1AgaveHyps
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Math LeanSVM.Verify.TxCommitFrame
   LeanSVM.Verify.AgaveAuto Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-  Percolator.Core.TradeAndLiqOps Percolator.Verify.TypedChainComposition Percolator.Verify.TypedKernelInvPfl
+  Percolator.Core.TradeAndLiqOps Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractKernelInvPfl
   Percolator.Verify.AbstractTradeWire1 Percolator.Verify.TypedLiqPhases Percolator.Verify.AbstractLiqMode1Base
   Percolator.Verify.TypedLiqMeta Percolator.Verify.TypedLiqEnv4 Percolator.Verify.AbstractLiqMode1Exact
   Percolator.Verify.AbstractLiqMode1HeadlineA Percolator.Verify.AbstractLiqMode1HeadlineB

@@ -111,7 +111,7 @@ private theorem trade_book_rel (w : TypedWorld)
       (AccountView.dataPtr (accPtr ACC_MEM_LO b.specs 4))
       (AccountView.keyPtr (accPtr ACC_MEM_LO b.specs 1))
       mk (b.sPreCpi hCpi) := hK
-  rcases TypedTradeAndLiqSpecs.ifRun hRun with ⟨_, hRun⟩ | ⟨_, hRun⟩
+  rcases AbstractTradeAndLiqSpecs.ifRun hRun with ⟨_, hRun⟩ | ⟨_, hRun⟩
   · obtain ⟨_, _, h1, hRun⟩ := (bind_ok_iff ..).mp hRun
     cases nextCursor_state h1
     obtain ⟨_, _, h2, hRun⟩ := (bind_ok_iff ..).mp hRun

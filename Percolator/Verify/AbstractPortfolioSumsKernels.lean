@@ -12,7 +12,7 @@ namespace Percolator.Verify.AbstractPortfolioSumsT2
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum LeanSVM.Verify.MathSpecs Percolator
 open LeanSVM.Math
 open TypedChainComposition TypedChainSums AbstractTradeWire1 TypedLiqPhases
-open Percolator.Core.Kernels Percolator.Core.Kernels.Specs TypedKernelInvPfl
+open Percolator.Core.Kernels Percolator.Core.Kernels.Specs AbstractKernelInvPfl
 theorem include_key {p d key : Pubkey} {db : AccountDb} {keys : List Pubkey}
     (nd : keys.Nodup) (cover : ∀ k a, PortfolioAt p d db k a → k ∈ keys) :
     ∃ ks : List Pubkey, ks.Nodup ∧ key ∈ ks ∧ (∀ k, k ∈ keys → k ∈ ks) ∧

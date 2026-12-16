@@ -41,7 +41,7 @@ def closeCapNat (rawB oi raw : UInt64) : Nat :=
 theorem oracle_cont {m cur : Ptr} {st : UInt8} {s t : SvmState} {k : SolanaM Unit}
     (h : (if st == STATUS_ACTIVE then checkOracleFresh m cur >>= fun _ => k else k) s = .ok () t) :
     (st = STATUS_ACTIVE → checkOracleFresh m cur s = .ok () s) ∧ k s = .ok () t := by
-  rcases TypedTradeAndLiqSpecs.ifRun h with ⟨hA, h1⟩ | ⟨hA, h1⟩
+  rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨hA, h1⟩ | ⟨hA, h1⟩
   · obtain ⟨_, s1, hO, hk⟩ := (bind_ok_iff ..).mp h1
     obtain rfl := PureM.eq_state (checkOracleFresh_pure m cur) hO
     exact ⟨fun _ => hO, hk⟩
@@ -54,7 +54,7 @@ theorem dust_cont {r oi rm : UInt64} {k : SolanaM Unit} {s t : SvmState} (room :
         k
       else k) s = .ok () t) :
     ∃ u, StepOK s u 8 ∧ (r > 0 → 0 < closeCapNat r oi rm) ∧ k u = .ok () t := by
-  rcases TypedTradeAndLiqSpecs.ifRun h with ⟨_, h1⟩ | ⟨hn, h1⟩
+  rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨_, h1⟩ | ⟨hn, h1⟩
   · obtain ⟨v, s1, hc, h2⟩ := (bind_ok_iff ..).mp h1
     obtain ⟨hv, st⟩ := legCloseCap_spec room hc
     obtain ⟨hg, h3⟩ := SvmPeel.bind_require_ok h2
@@ -72,7 +72,7 @@ theorem spread_cont {d m pL pS : Ptr} {s t : SvmState} {mode : UInt8} {qty px : 
       else applyExecSpread m pL pS qty px >>= fun _ => k) s = .ok () t) :
     ∃ u, (mode = 2 → applyExecSpread m pS pL qty px true s = .ok () u) ∧
       (mode ≠ 2 → applyExecSpread m pL pS qty px true s = .ok () u) ∧ StackStep s u 16 ∧ k u = .ok () t := by
-  rcases TypedTradeAndLiqSpecs.ifRun h with ⟨h2, h1⟩ | ⟨h2, h1⟩
+  rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨h2, h1⟩ | ⟨h2, h1⟩
   · obtain ⟨_, u, hSp, hk⟩ := (bind_ok_iff ..).mp h1
     exact ⟨u, fun _ => hSp, fun hn => absurd (beq_iff_eq.mp h2) hn,
       (spread_rule (Q := ⟨d, m, fun b => cond b pS pL⟩) (b := true) qf.swap room.1 room.2 hSp).1, hk⟩
@@ -103,7 +103,7 @@ theorem fee_cont {d m pL pS : Ptr} {s t : SvmState} {qty px markP oiSide fee : U
         k
       else k) s = .ok () t) :
     ∃ u, HandoffFee d m pL pS qty px markP oiSide fee s u ∧ StackStep s u 0 ∧ k u = .ok () t := by
-  rcases TypedTradeAndLiqSpecs.ifRun h with ⟨hp, h⟩ | ⟨hn, h⟩
+  rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨hp, h⟩ | ⟨hn, h⟩
   · have z8 : (0 : UInt64).toNat < 8 := by decide
     have f := qf.pfS.leg z8
     have c : Ctx s s d m pS (legPtrAt pS 0) (Dex.read s d) (Market.read s m) (PortfolioHeader.read s pS)
@@ -162,8 +162,8 @@ theorem im_cont {d m pL pS fc : Ptr} {s t : SvmState} {mode : UInt8} {px markP c
   obtain ⟨-, stS⟩ := requireIm_rule (Q := ⟨d, m, fun b => cond b pL pS⟩) (b := false) qf (by omega) room.2 hImS
   have r1 := stS.room_after (need := 320) room
   have idle : StackStep u1 u1 320 := StackStep.refl _ _
-  rcases TypedTradeAndLiqSpecs.ifRun h with ⟨hne, h1⟩ | ⟨hne, h1⟩
-  · rcases TypedTradeAndLiqSpecs.ifRun h1 with ⟨hp, h2⟩ | ⟨hp, h2⟩
+  rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨hne, h1⟩ | ⟨hne, h1⟩
+  · rcases AbstractTradeAndLiqSpecs.ifRun h1 with ⟨hp, h2⟩ | ⟨hp, h2⟩
     · obtain ⟨_, u2, hImL, hk⟩ := (bind_ok_iff ..).mp h2
       obtain ⟨-, stL⟩ := requireIm_rule (Q := ⟨d, m, fun b => cond b pL pS⟩) (b := true) qf r1.1 r1.2 hImL
       have paid := sellerPaid_true hne hp
@@ -224,7 +224,7 @@ theorem sideCapAndRedU64_exact {oi rM rL qty red : UInt64} {s t : SvmState} (roo
   simp only [Bool.and_eq_true, decide_eq_true_eq, gt_iff_lt, UInt64.lt_iff_toNat_lt,
     UInt64.le_iff_toNat_le, UInt64.toNat_zero] at g1
   refine ⟨⟨g1.1.1, g1.1.2, g1.2⟩, ?_⟩
-  rcases TypedTradeAndLiqSpecs.ifRun h with ⟨e, hc⟩ | ⟨e, hc⟩
+  rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨e, hc⟩ | ⟨e, hc⟩
   · obtain ⟨cap, s1, hp, hc⟩ := (bind_ok_iff ..).mp hc
     obtain ⟨rfl, rfl⟩ := (pure_ok_iff ..).mp hp
     refine sideRed_tail room ?_ (StepOK.refl _ _) hc

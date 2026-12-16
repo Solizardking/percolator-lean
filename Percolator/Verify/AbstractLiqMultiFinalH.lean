@@ -1,7 +1,7 @@
 import Percolator.Verify.AbstractLiqMultiFinalG
 namespace Percolator.Verify.AbstractLiqMultiFinalH
 open LeanSVM LeanSVM.Verify Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs TypedGeneralLiveness
-  AbstractLiqMultiExistsA AbstractLiqMultiCoverC TypedKernelInvPfl LeanSVM.Verify.TxForward AbstractLiqMultiMode1C
+  AbstractLiqMultiExistsA AbstractLiqMultiCoverC AbstractKernelInvPfl LeanSVM.Verify.TxForward AbstractLiqMultiMode1C
   AbstractLiqMode1ChainA AbstractLiqMultiFinalA
 namespace Mode1KernelWitness
 def mwSlot : UInt64 := 100

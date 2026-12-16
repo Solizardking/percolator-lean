@@ -102,7 +102,7 @@ theorem oracleAmmCpiHandler_satisfies_cpiPolicyAgave
 /-- `validateMatcherHeader` is pure (modifies zero state). -/
 theorem validateMatcherHeader_pure {mcData reqSeq : UInt64} {s t : SvmState}
     (h : validateMatcherHeader mcData reqSeq s = .ok () t) : t = s :=
-  (TypedTradeAndLiqSpecs.matcherHeader_valid h).2.2.2
+  (AbstractTradeAndLiqSpecs.matcherHeader_valid h).2.2.2
 
 /-- `matcherBackSetup` preserves all memory at or above `STACK_MEM_HI` and writes `f.mcData` to
 `f.ctxBuf + 16` and `f.k` to `f.ctxBuf + 24`. -/

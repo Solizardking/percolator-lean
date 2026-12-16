@@ -13,7 +13,7 @@ open Percolator.Core.Kernels hiding getClockSlot
 open Percolator.Verify.AbstractToken2022VaultCpi Percolator.Verify.AbstractToken2022VaultBase
 open Percolator.Verify.AbstractLiqMode1Base Percolator.Verify.TypedLiqPhases
 open Percolator.Verify.AbstractTradeWire1 Percolator.Verify.AbstractTradeWire2
-open Percolator.Verify.TypedLiqId Percolator.Verify.TypedKernelInvPfl Percolator.Verify.TypedLiqEnv4
+open Percolator.Verify.TypedLiqId Percolator.Verify.AbstractKernelInvPfl Percolator.Verify.TypedLiqEnv4
 
 variable {c : Chain} {metas : List TxAccMeta} {signers : List Pubkey}
   {ix : ByteArray} {pid : Pubkey} {hCpi : VerifyCpiHandler}

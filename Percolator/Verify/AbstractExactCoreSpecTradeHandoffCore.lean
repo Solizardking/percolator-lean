@@ -119,7 +119,7 @@ theorem tradeCore_handoff_exact {d m pL pS args : Ptr} (qf : QuadFrame d m pL pS
   have roomU : StackRoom u 128 := StackStep.room_after (need := 128) room5 stu
   obtain ⟨rf, spf, oLf, oSf⟩ := freeL_exact qf hiL hiS ru roomU.2 hfree
   have total : StackStep s s' 1056 :=
-    (pre.clockStack.trans ((TypedKernelInvPfl.StackStep.of_eq sp3 st4).trans (st5.trans
+    (pre.clockStack.trans ((AbstractKernelInvPfl.StackStep.of_eq sp3 st4).trans (st5.trans
       (stu.trans (PeelFrameAuto.StackStep.of_sp_eq 0 spf))))).mono (by omega)
   exact ⟨s1, s3, s4, s5, iL, iS, oiSide, rMktSide, rawXfer, sx, pre, hiL, hiS, hx, bnd, ok, rf,
     oL.trans oLf, oS.trans oSf, total⟩

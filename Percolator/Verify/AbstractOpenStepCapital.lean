@@ -11,7 +11,7 @@ every leg slot untouched, and so does `applyExecSpread` on both portfolios.
 namespace Percolator.Verify.AbstractOpenStepCapital
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Math
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedKernelInvPfl
+open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractKernelInvPfl
 open Percolator.Verify.AbstractTradeWire3 Percolator.Verify.AbstractCoreExactRules
 open Percolator.Verify.TypedOpenEquityKernels Percolator.Verify.TypedOpenSettleEquity
 open Percolator.Verify.AbstractLiqMode1Helpers2 Percolator.Verify.AbstractOpenStepDefs

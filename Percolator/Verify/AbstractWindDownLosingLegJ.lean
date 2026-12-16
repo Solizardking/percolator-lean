@@ -178,8 +178,8 @@ theorem verifyLegMktFresh_stepFrame {pflData lp freshCtx curSlot : UInt64} {s s'
     (hSp : StackRoom s 24) :
     AccountFrameAuto.StepFrame (fun _ => False) 24 s s' := by
   unfold Core.Kernels.verifyLegMktFresh Core.Kernels.verifyLegFreshAgainstMkt at h
-  svm_symexec +split h using [TypedTradeAndLiqSpecs.findMktInArrLoop_pure,
-    TypedTradeAndLiqSpecs.findMktInTrailLoop_readback, Core.Kernels.effQtyCeil, margin_frame, ceilSat_frame]
+  svm_symexec +split h using [AbstractTradeAndLiqSpecs.findMktInArrLoop_pure,
+    AbstractTradeAndLiqSpecs.findMktInTrailLoop_readback, Core.Kernels.effQtyCeil, margin_frame, ceilSat_frame]
   all_goals
     subst_vars
     first

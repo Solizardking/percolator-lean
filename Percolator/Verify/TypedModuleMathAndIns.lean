@@ -1,7 +1,7 @@
 /- Insurance share pricing, Core market transitions, compiled handler contracts, and directed rounding. -/
 import Percolator.Verify.AbstractInsuranceSpecs
 import Percolator.Verify.AbstractKernelSpecs
-import Percolator.Verify.TypedTradeAndLiqSpecs
+import Percolator.Verify.AbstractTradeAndLiqSpecs
 import Percolator.Verify.AbstractVaultSpecsCollateral
 import Percolator.Verify.AbstractSimpleSpecs
 
@@ -608,16 +608,16 @@ theorem compiled_resolved_claim_le_realized_pool {input : Ptr} {s s' : SvmState}
     (slice : LeanSVM.ByteSlice) (pid : Ptr) (parsed checked beforePay beforeZero afterZero afterFree : SvmState)
     (i pay : UInt64), Core.TradeAndLiqOps.DexMarketPortfolioAccs.unpack input s = .ok (dex, market, portfolio, slice,
     pid) parsed ∧ i.toNat < 8 ∧ (Market.read checked (AccountView.dataPtr market)).status = STATUS_RESOLVED ∧
-    (TypedTradeAndLiqSpecs.legAt checked (AccountView.dataPtr portfolio) i).side = SIDE_FLAT ∧
-    (TypedTradeAndLiqSpecs.legAt checked (AccountView.dataPtr portfolio) i).rawBasis = 0 ∧ (8 ≤ checked.stackSp.toNat
-    → pay.toNat = TypedTradeAndLiqSpecs.resolvedPayout (Market.read checked (AccountView.dataPtr market))
-    (TypedTradeAndLiqSpecs.legAt checked (AccountView.dataPtr portfolio) i)) ∧ pay.toNat ≤ (Market.read beforePay
+    (AbstractTradeAndLiqSpecs.legAt checked (AccountView.dataPtr portfolio) i).side = SIDE_FLAT ∧
+    (AbstractTradeAndLiqSpecs.legAt checked (AccountView.dataPtr portfolio) i).rawBasis = 0 ∧ (8 ≤ checked.stackSp.toNat
+    → pay.toNat = AbstractTradeAndLiqSpecs.resolvedPayout (Market.read checked (AccountView.dataPtr market))
+    (AbstractTradeAndLiqSpecs.legAt checked (AccountView.dataPtr portfolio) i)) ∧ pay.toNat ≤ (Market.read beforePay
     (AccountView.dataPtr market)).realizedPool.toNat ∧ Leg.set_posPnl (Core.Kernels.legPtrAt (AccountView.dataPtr
     portfolio) i) 0 beforeZero = .ok () afterZero ∧ Core.Kernels.freeLegIfEmpty (AccountView.dataPtr portfolio) i
     afterZero = .ok () afterFree ∧ Core.Kernels.sweepResolvedDust (AccountView.dataPtr dex) (AccountView.dataPtr
     market) afterFree = .ok () s' :=
   let ⟨dex, mkt, pfl, sl, pid, pa, ch, i, hU, hI, hR, hS, hB, p, bp, bz, az, af, hFl, hBd, hSt, hFr, hD⟩ :=
-    TypedTradeAndLiqSpecs.handleClaimResolved_spec h
+    AbstractTradeAndLiqSpecs.handleClaimResolved_spec h
   ⟨dex, mkt, pfl, sl, pid, pa, ch, bp, bz, az, af, i, p, hU, hI, hR, hS, hB, hFl, hBd, hSt, hFr, hD.1⟩
 theorem rounded_losses_cover_gains (winners losers : List Nat) (winRate lossRate scale : Nat) (hScale : 0 < scale)
     (hCover : winners.sum * winRate ≤ losers.sum * lossRate) : (winners.map (fun shares => mulDivNat shares winRate

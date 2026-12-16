@@ -22,7 +22,7 @@ variable {L : Meas} {w : TypedWorld} {c : AccountDb} {metas : List TxAccMeta} {s
   {ix : ByteArray} {sPost : SvmState}
 
 theorem dmp_sums (u : DMPCtx c metas signers ix w.progId) (inv : w.Inv c) (sums : Sums L w.progId c w.dexKey)
-    (mem : MemStackOr u.b.sPre sPost (TypedKernelInvPfl.PflFoot (u.b.dataPtr 0) (u.b.dataPtr 1) (u.b.dataPtr 2)))
+    (mem : MemStackOr u.b.sPre sPost (AbstractKernelInvPfl.PflFoot (u.b.dataPtr 0) (u.b.dataPtr 1) (u.b.dataPtr 2)))
     (ident : DMId u.b.sPre sPost (u.b.dataPtr 0) (u.b.dataPtr 1) (u.b.dataPtr 2))
     (delta : w.dexKey = u.b.key 0 → Delta L u.b.sPre sPost (u.b.dataPtr 0) (u.b.dataPtr 1)) :
     Sums L w.progId (commitTx c metas signers sPost) w.dexKey := by
@@ -119,7 +119,7 @@ theorem claimResolved_delta (law : SumLaw L) : Trade1Delta L w .claimResolved :=
   generalize hs0 : serializeTxWithCpi c metas signers ix w.progId hCpi = s0 at h
   svm_peel_all h
   obtain ⟨idx, sF, find, h⟩ := (bind_ok_iff ..).mp h
-  obtain ⟨same, _⟩ := TypedKernelInvPfl.findLegLoop_pure _ _ _ _ _ _ _ rfl find
+  obtain ⟨same, _⟩ := AbstractKernelInvPfl.findLegLoop_pure _ _ _ _ _ _ _ rfl find
   subst sF
   svm_peel_step h
   have hi : idx.toNat < 8 := UInt64.lt_iff_toNat_lt.mp hg

@@ -6,7 +6,7 @@
 import Percolator.Verify.AbstractWorld
 import Percolator.Verify.AbstractCoreHelpers
 import Percolator.Verify.AbstractCoreKernelBridge
-import Percolator.Verify.TypedTradeAndLiqSpecs
+import Percolator.Verify.AbstractTradeAndLiqSpecs
 import LeanSVM.Verify.Hygiene
 
 namespace Percolator.Verify.AbstractCoreOp17
@@ -14,7 +14,7 @@ namespace Percolator.Verify.AbstractCoreOp17
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathAuto Percolator
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractTradeWire1
-open Percolator.Verify.TypedTradeAndLiqSpecs Percolator.Verify.AbstractWorld
+open Percolator.Verify.AbstractTradeAndLiqSpecs Percolator.Verify.AbstractWorld
 open Percolator.Verify.AbstractCoreHelpers Percolator.Verify.AbstractCoreKernelBridge
 
 private theorem u64_ofNat_lt_toNat {j : Nat} (hj : j < 8) : (UInt64.ofNat j).toNat = j := by
@@ -60,7 +60,7 @@ theorem claim_resolved_commit_effect {progId : Pubkey} {c : AccountDb} {w : Abst
   generalize hs0 : serializeTxWithCpi c metas signers ix progId hCpi = s0 at h
   svm_peel_all h
   obtain ⟨slotIdx, sF, hFind, h⟩ := (bind_ok_iff ..).mp h
-  obtain ⟨hs, -⟩ := TypedKernelInvPfl.findLegLoop_pure _ _ _ _ _ _ _ rfl hFind
+  obtain ⟨hs, -⟩ := AbstractKernelInvPfl.findLegLoop_pure _ _ _ _ _ _ _ rfl hFind
   subst sF
   svm_peel_step h
   have hi : slotIdx.toNat < 8 := UInt64.lt_iff_toNat_lt.mp hg
@@ -153,7 +153,7 @@ theorem claim_resolved_commit_effect {progId : Pubkey} {c : AccountDb} {w : Abst
     have h2 : Leg.read s0 (legPtrAt (u.b.dataPtr 2) (UInt64.ofNat j)) =
         Leg.read u.b.sPre (legPtrAt (u.b.dataPtr 2) (UInt64.ofNat j)) :=
       Leg.read_eq_of_mem_agree hVj (fun x _ => congrFun (hs0 ▸ hMem0) x)
-    exact (h1.trans h2).trans (TypedKernelInvPfl.chain_leg_eq_read u.pf.vp u.agP hj).symm
+    exact (h1.trans h2).trans (AbstractKernelInvPfl.chain_leg_eq_read u.pf.vp u.agP hj).symm
   have hDxRd : dexOf (postDb.acctOrEmpty (u.b.key 0)) = Dex.read post (u.b.dataPtr 0) :=
     hDx.struct (svm_codec Dex) fD
   have hMxRd : mktOf (postDb.acctOrEmpty (u.b.key 1)) = Market.read post (u.b.dataPtr 1) :=

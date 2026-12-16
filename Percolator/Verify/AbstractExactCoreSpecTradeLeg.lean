@@ -19,7 +19,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.AbstractWindDownLosingLeg
 open Percolator.Verify.AbstractLiqMode1HelpersA (creditedLeg)
-open Percolator.Verify.TypedKernelInvPfl (subU64At_sp StackStep.of_eq)
+open Percolator.Verify.AbstractKernelInvPfl (subU64At_sp StackStep.of_eq)
 
 /-- Exact maintenance margin word written by `syncLegMargins` for leg `L` on market `M`. -/
 def syncMm (M : Market) (L : Leg) : UInt64 := UInt64.ofNat (newMarginNat L M M.mmBps)
@@ -83,7 +83,7 @@ theorem syncLegMargins_exact {d m p : Ptr} (pf : PFrame d m p) {i : UInt64} (hi 
   have eI : nI = syncIm M L := word_eq_ofNat hI
   subst eM
   subst eI
-  exact ⟨c.trans cs, TypedKernelInvPfl.syncLegMargins_stack pf hi cur s t room h, lf⟩
+  exact ⟨c.trans cs, AbstractKernelInvPfl.syncLegMargins_stack pf hi cur s t room h, lf⟩
 
 /-- Exact refinement of `debitLegRaw`: market, header and leg are the `debitedMkt` / `debitedLeg`
     records followed by the margin sync. -/

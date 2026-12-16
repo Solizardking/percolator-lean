@@ -7,7 +7,7 @@ open AbstractTradeWire1 AbstractTradeWire2 AbstractOracleFieldIdK AbstractOracle
 namespace Percolator.Verify.AbstractOracleFieldDmp
 
 theorem dmp_frozen_of_oracleEq (w : TypedWorld) {c ms sg ix hCpi sPost} (u : DMPCtx c ms sg ix w.progId)
-    (hFoot : MemStackOr (serializeTxWithCpi c ms sg ix w.progId hCpi) sPost (TypedKernelInvPfl.PflFoot (u.b.dataPtr 0)
+    (hFoot : MemStackOr (serializeTxWithCpi c ms sg ix w.progId hCpi) sPost (AbstractKernelInvPfl.PflFoot (u.b.dataPtr 0)
       (u.b.dataPtr 1) (u.b.dataPtr 2))) (hEq : MarketOracleFieldsEq (Market.read (serializeTxWithCpi c ms sg ix w.progId
       hCpi) (u.b.dataPtr 1)) (Market.read sPost (u.b.dataPtr 1))) : Frozen w c (commitTx c ms sg sPost) :=
   frozen_of_dirty w (n := 3) (by decide) u.b [0, 1, 2] [] (u.hnd 1) u.wM u.hM u.szM (MemStackOr.weaken (fun _ h =>

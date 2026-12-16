@@ -13,7 +13,7 @@ Combines `liq_prefix_state`, `book_fee_credit`, `AbstractCoreLive*`
 namespace Percolator.Verify.AbstractWindDownStatusT2
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator TypedChainComposition TypedChainSums AbstractTradeWire1
-open AbstractTradeWire2 TypedLiqPhases TypedKernelInvPfl Percolator.Core.Kernels Percolator.Core.Kernels.Specs
+open AbstractTradeWire2 TypedLiqPhases AbstractKernelInvPfl Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open AbstractLiqMode1Base TypedLiqId TypedLiqEnv4 LeanSVM.Verify.AgaveAuto AbstractMarketSumsTransport
 open AbstractWindDownBookT2FeeAux AbstractWindDownBookT2Fee AbstractCoreInsBufLink AbstractInsuranceSpecs
 open AbstractCoreLiveInsBuf AbstractCoreLiveClaim AbstractCoreLiveTradeCore AbstractCoreLiveLiqEffects

@@ -11,7 +11,7 @@ namespace Percolator.Verify.AbstractOpenOwnerBandFrame
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator TypedChainComposition TypedCoreNoninterference TypedCoreOwnerScopedNi
 open Core.Kernels Core.Kernels.Specs Core.TradeAndLiqOps
-open AbstractCoreExactRules AbstractTradeWire1 AbstractTradeWire3 TypedKernelInvPfl
+open AbstractCoreExactRules AbstractTradeWire1 AbstractTradeWire3 AbstractKernelInvPfl
 
 def BandOwnerRegion (m p x : Ptr) : Prop :=
   inSpan (m + Market.markPriceOff) 8 x ∨ inSpan (m + Market.imBpsOff) 8 x ∨

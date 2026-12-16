@@ -10,7 +10,7 @@ namespace Percolator.Verify.AbstractOpenOwnerTradeCore
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator TypedChainComposition TypedCoreNoninterference TypedCoreOwnerScopedNi
 open Core.Kernels Core.Kernels.Specs Core.TradeAndLiqOps
-open AbstractCoreExactRules AbstractTradeWire1 AbstractTradeWire3 TypedKernelInvPfl
+open AbstractCoreExactRules AbstractTradeWire1 AbstractTradeWire3 AbstractKernelInvPfl
 open AbstractCoreLiveRules AbstractCoreLiveInsBuf AbstractCoreLiveTradeCore AbstractOpenOwnerBandFrame
 open AbstractOpenOwnerQuadFrame
 

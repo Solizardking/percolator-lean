@@ -12,7 +12,7 @@ re-exports the frame (`AllocatedSlot`: header, `Dex`, `Market`, other slots, sta
 namespace Percolator.Verify.AbstractExactCoreSpecMode1Alloc
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open Percolator.Verify.TypedKernelInvPfl
+open Percolator.Verify.AbstractKernelInvPfl
 
 /-- Exact leg in the slot `findOrAllocLegSlot` returns: untouched when live, initialised when fresh. -/
 def allocL (L : Leg) (mid : UInt64) (key : Pubkey) : Leg :=

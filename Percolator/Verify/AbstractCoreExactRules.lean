@@ -7,7 +7,7 @@ set_option hygiene false in
 local macro "peel " h:ident " with " v:rcasesPat st:rcasesPat run:rcasesPat : tactic =>
   `(tactic| obtain ⟨$v, $st, $run, $h⟩ := (bind_ok_iff ..).mp $h)
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
-open Percolator.Verify.AbstractTradeWire3 Percolator.Verify.TypedKernelInvPfl LeanSVM.Verify.MathSpecs
+open Percolator.Verify.AbstractTradeWire3 Percolator.Verify.AbstractKernelInvPfl LeanSVM.Verify.MathSpecs
 /-! ## Section F-12: Op 23 (`TradeWithMatcher`) and Op 11 (`Trade`) -/
 /-- Per-leg facts of the Op 23 settlement loop, read at the loop's visit state `s`:
 the instruction bytes `(mode, takerIsLong, maxQty, limitPrice)` of leg `i`, the economic direction
@@ -56,7 +56,7 @@ theorem settleMatcherOffersLoop_leg_step {dData takerData lpData ctx : Ptr} {i :
     (h : settleMatcherOffersLoop dData takerData lpData ctx i s = .ok () post) :
     MatcherLoopStep dData takerData lpData ctx i s post := by
   rw [settleMatcherOffersLoop] at h
-  svm_symexec +split h using [TypedTradeAndLiqSpecs.matcherLeg_valid]
+  svm_symexec +split h using [AbstractTradeAndLiqSpecs.matcherLeg_valid]
   rotate_left 2
   · exact ⟨fun hh => absurd hh.2 hc_1, fun _ => hpost⟩
   · exact ⟨fun hh => absurd hh.1 hc, fun _ => hpost⟩

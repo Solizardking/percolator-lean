@@ -268,7 +268,7 @@ theorem op17_stale_rejects_dispatch {w : TypedWorld} {mk pk : Pubkey} {c : Accou
   have hi : idx.toNat < 8 := UInt64.lt_iff_toNat_lt.mp (of_decide_eq_true (SvmPeel.bind_require_ok findTail).1)
   have hMatch := (findLegLoop_spec (h := hFound)).2.elim (fun ⟨_, _, hP, _⟩ => hP)
     fun ⟨hMax, _⟩ => absurd (hMax ▸ hi) (by decide)
-  have hRd := TypedKernelInvPfl.chain_leg_eq_read u.pf.vp u.agP hi
+  have hRd := AbstractKernelInvPfl.chain_leg_eq_read u.pf.vp u.agP hi
   rw [UInt64.ofNat_toNat, show u.oP = f from Option.some.inj (u.hP.symm.trans hp.1)] at hRd
   have hRdM := u.rdM
   rw [show u.oM = m from Option.some.inj (u.hM.symm.trans hm.1)] at hRdM

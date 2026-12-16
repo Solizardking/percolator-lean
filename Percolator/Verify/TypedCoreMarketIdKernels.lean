@@ -115,7 +115,7 @@ theorem idk_syncLeg {d m p : Ptr} (pf : PFrame d m p) {i : UInt64} (hi : i.toNat
   have hRoom := hr (by decide)
   obtain ⟨st, _⟩ := (sync_idk pf hi cur).run (fun _ => hRoom) hok
   obtain ⟨_, _, hM, _, _⟩ :=
-    TypedKernelInvPfl.syncLegMargins_preserves_lockedMm pf hi cur s s' hRoom hok
+    AbstractKernelInvPfl.syncLegMargins_preserves_lockedMm pf hi cur s s' hRoom hok
   exact ⟨st, congrArg Market.marketId hM⟩
 
 theorem idk_mkt_store64 {m o v : UInt64} (vm : SpanValid m Market.size)

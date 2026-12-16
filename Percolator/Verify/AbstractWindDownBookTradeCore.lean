@@ -55,7 +55,7 @@ private theorem netted_not_resolved {d m pL pS args : Ptr} {s s' : SvmState}
   unfold tradeNettedCore at h
   svm_symexec h 13 using [legCap_rule]
   have hMem2 : SymExec.MemBelowSpOr s s₆ (fun _ => False) := by svm_frame_close
-  rcases TypedTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨hCb0, h⟩
+  rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨hCb0, h⟩
   · svm_symexec h 3
     obtain ⟨_, _, hPos, _⟩ := (bind_ok_iff ..).mp h
     have hMem9 : SymExec.MemBelowSpOr s s₉ (fun _ => False) := by svm_frame_close
@@ -79,14 +79,14 @@ private theorem netted_not_resolved {d m pL pS args : Ptr} {s s' : SvmState}
     simp only [hA, UInt64.reduceToNat] at hstack
     have hr1 := room.1
     svm_symexec h 2 using [legCap_rule]
-    rcases TypedTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
+    rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
     · svm_symexec h 2
       obtain ⟨_, _, hCore, _⟩ := (bind_ok_iff ..).mp h
       have hM10 : Market.read s₁₀ m = Market.read s m :=
         Market.read_eq_of_memStackOr qf.pfL.vm ((show SymExec.MemBelowSpOr s s₁₀ (fun _ => False) by
           svm_frame_close).to_memStackOr hHi) fun _ _ => id
       exact hM10 ▸ core_not_resolved hCore
-    rcases TypedTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
+    rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
     · svm_symexec h 2
       obtain ⟨_, _, hCore, _⟩ := (bind_ok_iff ..).mp h
       have hM10 : Market.read s₁₀ m = Market.read s m :=
@@ -111,7 +111,7 @@ theorem dispatch_book {d m pL pS args : Ptr} {mk : Pubkey} {s s' : SvmState} {mo
     tl.casesOn hK.swap hK
   have orient : TwoPflBookRel d m (cond tl pL pS) (cond tl pS pL) mk s s' →
       TwoPflBookRel d m pL pS mk s s' := tl.casesOn TwoPflBookRel.swap id
-  rcases TypedTradeAndLiqSpecs.ifRun run with ⟨_, run⟩ | ⟨_, run⟩
+  rcases AbstractTradeAndLiqSpecs.ifRun run with ⟨_, run⟩ | ⟨_, run⟩
   · exact ⟨orient (netted_book qf' room hK' run).2, netted_not_resolved qf' room run⟩
   · exact ⟨orient (core_book qf' (room.mono (by decide)) hK' run).2.1, core_not_resolved run⟩
 

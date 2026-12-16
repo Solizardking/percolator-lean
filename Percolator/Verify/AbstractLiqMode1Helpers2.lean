@@ -2,7 +2,7 @@ import Percolator.Verify.TypedOpenSettleEquity
 import Percolator.Verify.AbstractCoreExactRules
 namespace Percolator.Verify.AbstractLiqMode1Helpers2
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Math Percolator Percolator.Core.Kernels
-  Percolator.Core.Kernels.Specs Percolator.Verify.TypedChainComposition Percolator.Verify.TypedKernelInvPfl
+  Percolator.Core.Kernels.Specs Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractKernelInvPfl
   Percolator.Verify.TypedLiqPhases Percolator.Verify.AbstractLiqMode1Base Percolator.Verify.TypedOpenEquityKernels
   Percolator.Verify.TypedOpenSettleHelpers
 /-- Allocation preserves portfolio equity and all sibling legs, initializes fresh slots to zero
@@ -117,7 +117,7 @@ theorem equity_eq_of_memStackOr {p i : Ptr} (vp : SpanValid p PflOff.size) (hi :
   have hH := PortfolioHeader.read_eq_of_memStackOr (vp.mono (by decide)) frame
     fun x hx => clean x ⟨hx.1, Nat.lt_of_lt_of_le hx.2 (Nat.add_le_add_left (by decide) _)⟩
   have hL (j : UInt64) (hj : j.toNat < 8) : Leg.read t (legPtrAt p j) = Leg.read s (legPtrAt p j) :=
-    Leg.read_eq_of_memStackOr (portfolioLayout.slot_spanValid (TypedKernelInvPfl.portfolio_frame vp) hj) frame
+    Leg.read_eq_of_memStackOr (portfolioLayout.slot_spanValid (AbstractKernelInvPfl.portfolio_frame vp) hj) frame
       fun x hx => clean x (Specs.legLayout.elemSpan_sub_totalSpan vp hj ((legLayout_ptr p j).symm ▸ hx))
   have hSum := sumPosPnl_eq_of_legs fun j hj => congrArg Leg.posPnl (hL j hj)
   exact ⟨hH, hL, by simp [portfolioEquityState, hH, hSum], by simp [legEquityState, hH, hL i hi]⟩

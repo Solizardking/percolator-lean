@@ -17,7 +17,7 @@ open Percolator Percolator.TypedAccounts Percolator.Core.Kernels Percolator.Core
 open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractResolveFrontedDebt
 open Percolator.Verify.AbstractResolveWinnerHaircut Percolator.Verify.AbstractResolveWinnerMath
 open Percolator.Verify.AbstractTradeWire1 Percolator.Verify.AbstractTradeWire3
-open Percolator.Verify.TypedTradeAndLiqSpecs LeanSVM.Verify.AgaveAuto LeanSVM.Verify.TxCommitFrame
+open Percolator.Verify.AbstractTradeAndLiqSpecs LeanSVM.Verify.AgaveAuto LeanSVM.Verify.TxCommitFrame
 open Percolator.Verify.AbstractExactCoreSpecClaimResolved Percolator.Verify.AbstractExactCoreSpecRefreshLeg
 open Percolator.Verify.AbstractResolveDebtBase
 

@@ -22,7 +22,7 @@ open Percolator.Verify.AbstractOp23SettledMath Percolator.Verify.TypedExactTrace
 open Percolator.Verify.AbstractWinnerFrontedOp23Core Percolator.Verify.AbstractWinnerFrontedOp23
 open Percolator.Verify.AbstractWinnerFrontedSetup Percolator.Verify.AbstractWinnerFrontedDirectChain
 open Percolator.Verify.AbstractWinnerDeferredSuffix
-open Percolator.Verify.TypedLiveRefresh Percolator.Verify.AbstractLiveWinnerRealize
+open Percolator.Verify.AbstractLiveRefresh Percolator.Verify.AbstractLiveWinnerRealize
 open Percolator.Verify.AbstractLiveWinnerSeq
 open Percolator.Verify.AbstractWindDownAndLiveness (op17Metas)
 open Percolator.Verify.TypedMultiMarketOutageExit (refreshIx)

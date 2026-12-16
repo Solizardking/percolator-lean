@@ -188,7 +188,7 @@ private theorem findOrAlloc_existing_mkt {p mktKey : Ptr} {mid idx : UInt64} {s 
     obtain ⟨rfl, _⟩ := (pure_ok_iff ..).mp hPure
     exact hEq
   · obtain ⟨empty, scanned, emptyScan, tail⟩ := (bind_ok_iff ..).mp rest
-    obtain ⟨_, _, unused⟩ := TypedKernelInvPfl.findEmptySlotLoop_pure p _ 0 empty _ _ rfl emptyScan
+    obtain ⟨_, _, unused⟩ := AbstractKernelInvPfl.findEmptySlotLoop_pure p _ 0 empty _ _ rfl emptyScan
     subst scanned
     svm_step_one tail
     have hi : empty.toNat < 8 := UInt64.lt_iff_toNat_lt.mp hreq

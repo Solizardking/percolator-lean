@@ -25,7 +25,7 @@ open Percolator Percolator.Core Percolator.Core.Kernels
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedOutageExit (AT)
 open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractOp23SettledMath
-open Percolator.Verify.TypedLiveRefresh Percolator.Verify.AbstractLiveWinnerRealize
+open Percolator.Verify.AbstractLiveRefresh Percolator.Verify.AbstractLiveWinnerRealize
 open Percolator.Verify.AbstractLiveWinnerLosersSeq
 open Percolator.Verify.AbstractWithdrawOpenMultiLeg AbstractLiqMultiFinalA
 open Percolator.Verify.AbstractWinnerFrontedOp23Core Percolator.Verify.AbstractWinnerFrontedSetup

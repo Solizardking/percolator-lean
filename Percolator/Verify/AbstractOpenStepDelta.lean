@@ -75,9 +75,9 @@ inductive CoreStepDelta (w : TypedWorld) (c c' : AccountDb) (metas : List TxAccM
       (hM3 : 3 ≤ metas.length) (i : Nat) (hi : i < 8) (hTgt : pKey = (metas.get ⟨2, by omega⟩).key)
       (hRes : (mktAt c metas hM3).status = STATUS_RESOLVED)
       (hEqP : portfolioEquity after + (legOf before i).posPnl.toNat =
-        portfolioEquity before + TypedTradeAndLiqSpecs.resolvedPayout (mktAt c metas hM3) (legOf before i))
+        portfolioEquity before + AbstractTradeAndLiqSpecs.resolvedPayout (mktAt c metas hM3) (legOf before i))
       (hEqL : legEquity after i + (legOf before i).posPnl.toNat =
-        legEquity before i + TypedTradeAndLiqSpecs.resolvedPayout (mktAt c metas hM3) (legOf before i)) :
+        legEquity before i + AbstractTradeAndLiqSpecs.resolvedPayout (mktAt c metas hM3) (legOf before i)) :
       CoreStepDelta w c c' metas signers ix cpi pKey before after
   | liquidation (hLen : 1 ≤ ix.size) (hOp : byteArrayRead ix 0 = IxOp.liquidate)
       (hM7 : 7 ≤ metas.length) (slotIdx curSlot sf liqFee : UInt64) (sIn sSettle : SvmState)

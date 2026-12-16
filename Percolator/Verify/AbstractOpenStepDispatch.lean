@@ -10,7 +10,7 @@ The netted core chains at most three one-step fills, and `tradeDispatch_equity_b
 namespace Percolator.Verify.AbstractOpenStepDispatch
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Math
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedKernelInvPfl
+open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractKernelInvPfl
 open Percolator.Verify.AbstractTradeWire3 Percolator.Verify.AbstractCoreExactRules
 open Percolator.Verify.TypedOpenEquityKernels Percolator.Verify.TypedOpenSettleEquity
 open Percolator.Verify.AbstractOpenStepDefs Percolator.Verify.AbstractOpenStepFrames
@@ -94,7 +94,7 @@ theorem tradeNettedCore_equity_both {d m fB fS args : Ptr} (qf : QuadFrame d m f
     ((show SymExec.MemBelowSpOr s s₆ (fun _ => False) by svm_frame_close).to_memStackOr hHi) hstack hPx6
   obtain ⟨s3, P3, hSubLo3, h⟩ : ∃ s3, Seg d m fB fS subArgs px cl 1 cBoth.toNat 1112 s s3 ∧
       s3.stackSp.toNat ≤ subArgs.toNat ∧ (_ : SolanaM Unit) s3 = .ok () t := by
-    rcases TypedTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨hNo, h⟩
+    rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨hNo, h⟩
     · obtain ⟨s3, hK, P⟩ := netted_sub_m1 qf (hRm6.mono (by omega)) hSubLo hSubHi hPx6 h
       exact ⟨s3, P6.chain P (by omega) (Nat.zero_add _) (by omega), Nat.le_trans P.2.2.2.2.1.2 hSubLo, hK⟩
     · have hZ : cBoth.toNat = 0 := Nat.eq_zero_of_not_pos fun hc => hNo (UInt64.lt_iff_toNat_lt.mpr hc)
@@ -113,7 +113,7 @@ theorem tradeNettedCore_equity_both {d m fB fS args : Ptr} (qf : QuadFrame d m f
       Seg d m fB fS subArgs px cl 2 (qty.toNat - rem2.toNat) 2184 s s4 ∧
       s4.stackSp.toNat ≤ subArgs.toNat ∧ tailProg rem2 s4 = .ok () t := by
     have hRem1Nat : rem1.toNat = qty.toNat - cBoth.toNat := MathAuto.toNat_sub_eq hCBothLe
-    rcases TypedTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨hNo1, h⟩
+    rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨hNo1, h⟩
     · svm_symexec h 2 using [legCloseCapU64_frame]
       have hRm3b : StackRoom s3₂ 4472 := hstack.room_after (need := 4472) (hRm3.mono (by omega))
       have hPx3b : (TradeArgs.read s3₂ subArgs).execPrice = px :=
@@ -131,11 +131,11 @@ theorem tradeNettedCore_equity_both {d m fB fS args : Ptr} (qf : QuadFrame d m f
         have hSub := MathAuto.toNat_sub_eq hcLe
         exact ⟨s4, rem1 - cHo, by omega, P3b.chain P (by omega) (by omega) (by omega),
           Nat.le_trans P.2.2.2.2.1.2 hSubLo3b, hK⟩
-      rcases TypedTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
+      rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
       · obtain ⟨s4, hK, hFS', hFB', hMc, hWcs, P⟩ :=
           netted_sub_eq qf.swap (Or.inr (Or.inl rfl)) (hRm3b.mono (by omega)) hSubLo3b hSubHi hPx3b h
         exact stepHo (min_le_left_toNat rem1 remS) ⟨hFB', hFS', hMc, quadWall_swap hWcs, P⟩ hK
-      rcases TypedTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
+      rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
       · obtain ⟨s4, hK, P⟩ :=
           netted_sub_eq qf (Or.inr (Or.inr rfl)) (hRm3b.mono (by omega)) hSubLo3b hSubHi hPx3b h
         exact stepHo (min_le_left_toNat rem1 remB) P hK
@@ -147,7 +147,7 @@ theorem tradeNettedCore_equity_both {d m fB fS args : Ptr} (qf : QuadFrame d m f
   have hPx4 := P4.2.2.2.2.2
   have hRm4 : StackRoom s4 3416 := P4.2.2.2.2.1.room_after (need := 3416) (hSp.mono (by omega))
   obtain ⟨hB, hS, hM, hW, hStk, -⟩ : Seg d m fB fS subArgs px cl 3 qty.toNat 3368 s t := by
-    rcases TypedTradeAndLiqSpecs.ifRun hTail with ⟨_, hT⟩ | ⟨hNo2, hT⟩
+    rcases AbstractTradeAndLiqSpecs.ifRun hTail with ⟨_, hT⟩ | ⟨hNo2, hT⟩
     · obtain ⟨s5, hP, P⟩ :=
         netted_sub_eq (k := pure) qf (Or.inl rfl) (hRm4.mono (by omega)) hSubLo4 hSubHi hPx4
           (by simpa only [bind_pure] using hT)
@@ -175,14 +175,14 @@ theorem tradeDispatch_equity_both {d m pL pS args : Ptr} {mode : UInt8} (takerLo
     MktPriceBpsKEq (Market.read t m) (Market.read s m) ∧
     MemStackOr s t (QuadWall d m pL pS) ∧ StackStep s t 3368 := by
   cases takerLong
-  · rcases TypedTradeAndLiqSpecs.ifRun h with ⟨hm4, hN⟩ | ⟨hm4, hC⟩
+  · rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨hm4, hN⟩ | ⟨hm4, hC⟩
     · rw [ite_eq_left hm4]
       obtain ⟨hS, hL, hM, hWs, hStk⟩ := tradeNettedCore_equity_both qf.swap hSp hN
       exact ⟨hL, hS, hM, quadWall_swap hWs, hStk⟩
     · rw [ite_eq_right hm4]
       obtain ⟨hS, hL, hM, hWs, hStk⟩ := tradeCore_equity_both qf.swap (hSp.mono (by decide)) hC
       exact ⟨hL, hS, hM, quadWall_swap hWs, hStk.mono (by decide)⟩
-  · rcases TypedTradeAndLiqSpecs.ifRun h with ⟨hm4, hN⟩ | ⟨hm4, hC⟩
+  · rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨hm4, hN⟩ | ⟨hm4, hC⟩
     · rw [ite_eq_left hm4]
       exact tradeNettedCore_equity_both qf hSp hN
     · rw [ite_eq_right hm4]

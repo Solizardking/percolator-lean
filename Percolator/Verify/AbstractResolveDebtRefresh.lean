@@ -35,7 +35,7 @@ theorem refreshLeg_preserves_debtChainInv (inv : DebtChainInv w.progId c pKeys U
   have hs := u.b.sPreCpi_mem hCpi
   obtain ⟨-, hMktC, -, hLegC, hLegsC⟩ := pre_reads u r.stack
   have hCertMem : MemStackOr u.b.sPre sPost
-      (TypedKernelInvPfl.PflFoot (u.b.dataPtr 0) (u.b.dataPtr 1) (u.b.dataPtr 2)) :=
+      (AbstractKernelInvPfl.PflFoot (u.b.dataPtr 0) (u.b.dataPtr 1) (u.b.dataPtr 2)) :=
     fun x hx => (r.cert.1 x hx).trans (congrFun hs x)
   have hIdent : DMId u.b.sPre sPost (u.b.dataPtr 0) (u.b.dataPtr 1) (u.b.dataPtr 2) :=
     (dmp_init_id u).trans r.cert.2.1

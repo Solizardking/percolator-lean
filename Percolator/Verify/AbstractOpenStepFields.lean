@@ -13,7 +13,7 @@ traded leg slot, and `debitLegRaw` only flattens a leg whose raw basis reaches z
 namespace Percolator.Verify.AbstractOpenStepFields
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Math
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedKernelInvPfl
+open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractKernelInvPfl
 open Percolator.Verify.AbstractTradeWire3 Percolator.Verify.AbstractCoreExactRules
 open Percolator.Verify.TypedOpenEquityKernels Percolator.Verify.TypedOpenSettleEquity
 open Percolator.Verify.AbstractOpenStepDefs

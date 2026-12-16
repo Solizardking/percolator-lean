@@ -17,7 +17,7 @@ namespace Percolator.Verify.AbstractWindDownClaimInv
 open LeanSVM LeanSVM.Verify Percolator Percolator.Core.Kernels.Specs TypedChainComposition TypedChainSums
   AbstractWindDownAndLiveness TypedOutageExit AbstractWindDownComplete AbstractWindDownPlan AbstractWindDownReachableAux
   AbstractWindDownBookBase AbstractWindDownBookTrace AbstractWindDownBookExtractAux AbstractWindDownBookExtract
-  TypedResolvedSweepHelpers TypedResolvedOp1617General
+  AbstractResolvedSweepHelpers TypedResolvedOp1617General
 
 private theorem mem_le_sum_nat {α : Type} (f : α → Nat) {xs : List α} {a : α} (h : a ∈ xs) :
     f a ≤ (xs.map f).sum := by

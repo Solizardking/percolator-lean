@@ -16,7 +16,7 @@ import LeanSVM.Verify.Hygiene
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.TypedAccounts
 open Percolator.Core Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify Percolator.Verify.AbstractCoreExactRules Percolator.Verify.TypedLiqPhases
-open Percolator.Verify.AbstractLiqMode1Base Percolator.Verify.TypedLiqId Percolator.Verify.TypedKernelInvPfl
+open Percolator.Verify.AbstractLiqMode1Base Percolator.Verify.TypedLiqId Percolator.Verify.AbstractKernelInvPfl
 open Percolator.Verify.TypedLiqPartialBase Percolator.Verify.TypedLiqSettleSpec
 open Percolator.Verify.TypedLiqTailPost
 open Percolator.Verify.AbstractLiqSameMktMath Percolator.Verify.AbstractLiqSameMktWd

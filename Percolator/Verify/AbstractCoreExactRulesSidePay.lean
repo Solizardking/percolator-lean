@@ -258,7 +258,7 @@ theorem handleCreateMarket_birth_rules (input : Ptr) (s s' : SvmState)
     bind_pureM_ok (PureM.bind (PeelFrameAuto.instUnpack4 input _).pureM fun _ => PureM.pure _) h
   refine ⟨dex, mkt, mint, oracleAuth, ix, progId, hU, fun hv => ?_⟩
   svm_symexec h using [simplePrivate% checkFreshAccount]
-  iterate 2 replace h := TypedTradeAndLiqSpecs.conditionalRead h rfl rfl
+  iterate 2 replace h := AbstractTradeAndLiqSpecs.conditionalRead h rfl rfl
   svm_symexec h
   obtain ⟨hTr, h⟩ := tradeSplit (PureM.require _ _) (PeelFrameAuto.pureM_pubkeyIsZero _) (fun z => PureM.require _ _) h
   svm_symexec h

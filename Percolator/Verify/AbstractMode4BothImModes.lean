@@ -5,7 +5,7 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractMode4BothImModes
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Math Percolator Percolator.Core Percolator.Core.Kernels
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
-open TypedKernelInvPfl AbstractTradeWire3 TypedOpenEquityKernels TypedOpenSettleEquity
+open AbstractKernelInvPfl AbstractTradeWire3 TypedOpenEquityKernels TypedOpenSettleEquity
 open AbstractOpenStepFields AbstractOpenStepFrames
 open AbstractOpenStepHandoff AbstractOpenStepNet
 open Percolator.Verify.AbstractPoolBucketTradeRules (step_clock oracle_ite)
@@ -85,11 +85,11 @@ private theorem bilat_aux {Q : CoreQ} (qf : Q.QF) {slotL slotS qty redL redS cur
     unfold bilateralReduceCore at h
     svm_symexec h 11
     exact ⟨hreq_1.1, hreq_1.2⟩
-  obtain ⟨u, _, _, _, _, _, _, fr, _, _, rest⟩ := TypedKernelInvPfl.reduction_prefix ⟨by omega, hHi⟩ h
+  obtain ⟨u, _, _, _, _, _, _, fr, _, _, rest⟩ := AbstractKernelInvPfl.reduction_prefix ⟨by omega, hHi⟩ h
   have hPre := pure_of_symFrame qf hHi fr.toSymFrame
   have hNi0 : NiQ Q true s u := NiQ.of_symFrame_r fr.toSymFrame qf hHi
   have hRmU := fr.stack.room_after (need := 80) ⟨hlo, hHi⟩
-  unfold TypedKernelInvPfl.reductionTail at rest
+  unfold AbstractKernelInvPfl.reductionTail at rest
   obtain ⟨s1, hF1, hSt1, hNi1, hLL1, hLS1, rest⟩ := m_mkt6 qf hRmU.2 rest
   obtain ⟨_, s2, hD1, hD2⟩ := (bind_ok_iff ..).mp rest
   have hRm1 := hSt1.room_after (need := 80) hRmU

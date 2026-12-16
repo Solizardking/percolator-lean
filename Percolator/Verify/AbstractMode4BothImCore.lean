@@ -7,7 +7,7 @@ import Percolator.Verify.AbstractPoolBucketTrace
 set_option autoImplicit false
 namespace Percolator.Verify.AbstractMode4BothImCore
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Math Percolator Percolator.Core.Kernels Specs
-open TypedKernelInvPfl AbstractTradeWire3 TypedOpenEquityKernels TypedOpenSettleEquity AbstractOpenStepCapital
+open AbstractKernelInvPfl AbstractTradeWire3 TypedOpenEquityKernels TypedOpenSettleEquity AbstractOpenStepCapital
 open AbstractOpenStepFields AbstractOpenStepFrames
 open AbstractOpenStepHandoff AbstractOpenStepNet
 open Percolator.Verify.AbstractPoolBucketTradeRules (postAdl_rule oracle_rule step_clock)
@@ -51,7 +51,7 @@ theorem portImOk_of_symFrame {p slot : Ptr} (vp : SpanValid p PflOff.size) {s t 
 theorem requireIm_portImOk {d m p fc cur : Ptr} (pf : PFrame d m p) {s t : SvmState} (hSp : StackRoom s 320)
     (h : requirePortfolioIm p fc cur s = .ok () t) :
     SymExec.SymFrame (fun _ => False) s t ∧ StackStep s t 320 ∧ PortImOk t p cur :=
-  let ⟨hFresh, hTot⟩ := TypedTradeAndLiqSpecs.requirePortfolioIm_header h
+  let ⟨hFresh, hTot⟩ := AbstractTradeAndLiqSpecs.requirePortfolioIm_header h
   let ⟨st, hAll⟩ := checkAllLegsFreshLoop_stepB pf fc cur 0 true hSp hFresh
   ⟨⟨st.2.1, st.1.2, st.2.2⟩, st.1, hTot, fun j hj hAct hSide =>
     ⟨(hAll j (Nat.zero_le _) hj hAct hSide).1, (hAll j (Nat.zero_le _) hj hAct hSide).2 rfl⟩⟩

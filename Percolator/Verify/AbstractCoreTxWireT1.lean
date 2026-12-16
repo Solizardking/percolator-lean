@@ -20,7 +20,7 @@ variable {w : TypedWorld} {c : AccountDb} {metas : List TxAccMeta} {signers : Li
 
 theorem dmp_commit (u : DMPCtx c metas signers ix w.progId)
     (h : AllMkts P w.progId w.dexKey c)
-    (mem : MemStackOr u.b.sPre sPost (TypedKernelInvPfl.PflFoot (u.b.dataPtr 0) (u.b.dataPtr 1) (u.b.dataPtr 2)))
+    (mem : MemStackOr u.b.sPre sPost (AbstractKernelInvPfl.PflFoot (u.b.dataPtr 0) (u.b.dataPtr 1) (u.b.dataPtr 2)))
     (ident : DMId u.b.sPre sPost (u.b.dataPtr 0) (u.b.dataPtr 1) (u.b.dataPtr 2))
     (step : P (Market.read u.b.sPre (u.b.dataPtr 1)) →
       P (Market.read sPost (u.b.dataPtr 1))) :
@@ -110,7 +110,7 @@ private theorem claimResolved_step (law : MktLaw P) {hCpi : VerifyCpiHandler}
   generalize hs0 : serializeTxWithCpi c metas signers ix w.progId hCpi = s0 at h
   svm_peel_all h
   obtain ⟨idx, sF, find, h⟩ := (bind_ok_iff ..).mp h
-  obtain ⟨same, _⟩ := TypedKernelInvPfl.findLegLoop_pure _ _ _ _ _ _ _ rfl find
+  obtain ⟨same, _⟩ := AbstractKernelInvPfl.findLegLoop_pure _ _ _ _ _ _ _ rfl find
   subst sF
   svm_peel_step h
   have hi : idx.toNat < 8 := UInt64.lt_iff_toNat_lt.mp hg

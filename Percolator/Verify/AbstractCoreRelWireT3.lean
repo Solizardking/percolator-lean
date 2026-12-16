@@ -18,7 +18,7 @@ open AbstractTradeWire1 (dmp_dex_mem dmp_mkt_mem)
 open Percolator.Core.Kernels.Specs
 open Percolator.Core.Kernels hiding getClockSlot
 open Percolator.Core.TradeAndLiqOps
-open TypedKernelInvPfl (closeCap_frame)
+open AbstractKernelInvPfl (closeCap_frame)
 open TypedChainSums.Transport (key_ne_dex span_dirty)
 open AbstractCoreRelWireBase AbstractCoreRelWireLaw AbstractCoreRelWireRules AbstractCoreRelWireCore
 open AbstractCoreLiveTradeSettle (owned_valid owned_quad)

@@ -25,7 +25,7 @@ variable {w : TypedWorld} {c : AccountDb} {metas : List TxAccMeta} {signers : Li
 private theorem dmp_validStatus (u : DMPCtx c metas signers ix w.progId)
     (h : AllMarketsValidStatus w.progId w.dexKey c)
     (mem : MemStackOr u.b.sPre sPost
-      (TypedKernelInvPfl.PflFoot (u.b.dataPtr 0) (u.b.dataPtr 1) (u.b.dataPtr 2)))
+      (AbstractKernelInvPfl.PflFoot (u.b.dataPtr 0) (u.b.dataPtr 1) (u.b.dataPtr 2)))
     (ident : DMId u.b.sPre sPost (u.b.dataPtr 0) (u.b.dataPtr 1) (u.b.dataPtr 2))
     (step : ∀ a : ChainAcct, mktOf a = Market.read sPost (u.b.dataPtr 1) →
       ValidMktStatus (Market.read u.b.sPre (u.b.dataPtr 1)) → ValidMktStatus (mktOf a)) :

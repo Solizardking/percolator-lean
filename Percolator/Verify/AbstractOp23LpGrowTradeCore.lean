@@ -118,9 +118,9 @@ theorem tradeCore_mode23_lpGrow_exists {kind : LpStartKind} {reqMode : UInt8}
     fun x hx => (rel.memory x fun hw =>
       not_inSpan_of_spansDisjoint qf.disjLS hx (legPtrAt_inSpan_pfl qf.pfL H.hiSell hw)).symm
   have hHB9 : PortfolioHeader.read sPost pBuy = PortfolioHeader.read s8 pBuy :=
-    (TypedKernelInvPfl.portfolioReads qf.pfS.vp hBuyUnch).1
+    (AbstractKernelInvPfl.portfolioReads qf.pfS.vp hBuyUnch).1
   have hLB9 : Leg.read sPost (legPtrAt pBuy H.slotBuy) = Leg.read s8 (legPtrAt pBuy H.slotBuy) :=
-    (TypedKernelInvPfl.portfolioReads qf.pfS.vp hBuyUnch).2 H.slotBuy H.hiBuy
+    (AbstractKernelInvPfl.portfolioReads qf.pfS.vp hBuyUnch).2 H.slotBuy H.hiBuy
   have hRunCore : tradeCore d m pSell pBuy args s = .ok () sPost :=
     ho_runCore_ok H P Q hImB hImS hFree
   have hSp09 : StackStep s sPost 960 := by
@@ -157,7 +157,7 @@ theorem tradeCore_mode23_lpGrow_exists {kind : LpStartKind} {reqMode : UInt8}
     fun j hj hne => (hOthFree j hj hne).trans
       ((Leg.read_eq_of_memStackOr (qf.pfL.leg hj).vl (hM67.trans_same hM78) fun _ _ h => h).trans
         (hOthS6 j hj hne)),
-    fun j hj hne => ((TypedKernelInvPfl.portfolioReads qf.pfS.vp hBuyUnch).2 j hj).trans
+    fun j hj hne => ((AbstractKernelInvPfl.portfolioReads qf.pfS.vp hBuyUnch).2 j hj).trans
       ((Leg.read_eq_of_memStackOr (qf.pfS.leg hj).vl (hM67.trans_same hM78) fun _ _ h => h).trans
         (hOthB6 j hj hne))⟩
 

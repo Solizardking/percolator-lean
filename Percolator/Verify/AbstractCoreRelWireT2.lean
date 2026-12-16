@@ -14,7 +14,7 @@ every `L` with a `SumLaw`.
 namespace Percolator.Verify.AbstractCoreRelWireT2
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum LeanSVM.Verify.MathSpecs LeanSVM.Math Percolator
-open TypedChainComposition TypedChainSums AbstractTradeWire1 AbstractTradeWire2 TypedLiqPhases TypedKernelInvPfl
+open TypedChainComposition TypedChainSums AbstractTradeWire1 AbstractTradeWire2 TypedLiqPhases AbstractKernelInvPfl
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs AbstractLiqMode1Base TypedLiqId TypedLiqEnv4
 open LeanSVM.Verify.SplTokenSpecs LeanSVM.Verify.AgaveAuto
 open TypedChainSums.Transport hiding KeyPres CreditFrame preserve nonlive_key sized framed pair credit_lookup

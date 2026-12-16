@@ -1,6 +1,6 @@
 import Percolator.Verify.AbstractResolveDebtSettle
 import Percolator.Verify.AbstractResolveDebtLegOps
-import Percolator.Verify.TypedKernelInvPfl
+import Percolator.Verify.AbstractKernelInvPfl
 import LeanSVM.Verify.Hygiene
 /-!
 # Single-slot leg updates and `MktDebtOk` (Issues #158, #171)

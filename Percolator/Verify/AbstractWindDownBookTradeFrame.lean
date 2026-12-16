@@ -7,7 +7,7 @@ namespace Percolator.Verify.AbstractWindDownBookTradeFrame
 open LeanSVM LeanSVM.Verify Percolator LeanSVM.Verify.MathSpecs AbstractTradeWire3 AbstractPoolBucketTradeRules
   Percolator.Core.Kernels.Specs
 open Percolator.Core.Kernels hiding getClockSlot
-open TypedKernelInvPfl (closeCap_frame)
+open AbstractKernelInvPfl (closeCap_frame)
 
 variable {Q : PBQuad} {s s' : SvmState} {b : Bool}
 
@@ -106,14 +106,14 @@ private theorem credit_f {i cur raw : UInt64} {side : UInt8} (qf : Q.QF) (hi : i
     (h : creditLegRaw Q.m (Q.p b) i side raw cur s = .ok () s') :
     SymExec.SymFrame (QW Q) s s' ∧ StackStep s s' 40 :=
   sf_weaken (Q := Q) (fun _ => q_sub_mp b)
-    (TypedKernelInvPfl.rawLeg_frame (side := some side) (qf.pfb' b) hi ⟨lo, hHi⟩ h)
+    (AbstractKernelInvPfl.rawLeg_frame (side := some side) (qf.pfb' b) hi ⟨lo, hHi⟩ h)
 
 private theorem debit_f {i cur raw : UInt64} (qf : Q.QF) (hi : i.toNat < 8)
     (lo : 40 ≤ s.stackSp.toNat) (hHi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
     (h : debitLegRaw Q.m (Q.p b) i raw cur s = .ok () s') :
     SymExec.SymFrame (QW Q) s s' ∧ StackStep s s' 40 :=
   sf_weaken (Q := Q) (fun _ => q_sub_mp b)
-    (TypedKernelInvPfl.rawLeg_frame (side := none) (qf.pfb' b) hi ⟨lo, hHi⟩ h)
+    (AbstractKernelInvPfl.rawLeg_frame (side := none) (qf.pfb' b) hi ⟨lo, hHi⟩ h)
 
 private theorem mktW_f {β : Type} {oiL oiS rL rS adlL adlS : UInt64} {k : SolanaM β} {r : β} (qf : Q.QF)
     (h : (do
@@ -136,7 +136,7 @@ private theorem bilat_f {i j qty x y cur : UInt64} {req : Bool} (qf : Q.QF) (hi 
     (h : bilateralReduceCore Q.m (Q.p b) (Q.p !b) i j qty x y cur req s = .ok () s') :
     SymExec.SymFrame (QW Q) s s' ∧ StackStep s s' 112 := by
   obtain ⟨u, _, _, _, _, _, _, fr, _, _, tail⟩ :=
-    TypedKernelInvPfl.reduction_prefix (⟨by omega, hHi⟩ : StackRoom s 32) h
+    AbstractKernelInvPfl.reduction_prefix (⟨by omega, hHi⟩ : StackRoom s 32) h
   obtain ⟨t1, fm1, st1, rest⟩ := mktW_f qf tail
   obtain ⟨_, t2, d1, d2⟩ := (bind_ok_iff ..).mp rest
   have f0 := sf_weaken (Q := Q) (W := fun _ => False) (fun _ => False.elim) fr

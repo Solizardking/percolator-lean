@@ -8,7 +8,7 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractClearDeadLegWitness
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.SymExec
 open Percolator Percolator.Core Percolator.Core.Kernels Percolator.Core.TradeAndLiqOps
-open Percolator.Verify.TypedTradeAndLiqSpecs Percolator.Verify.AbstractTradeWire1
+open Percolator.Verify.AbstractTradeAndLiqSpecs Percolator.Verify.AbstractTradeWire1
 open Percolator.Verify.AbstractClearDeadLegFresh Percolator.Verify.AbstractClearDeadLegTx
 open LeanSVM.Verify.WitnessAuto Percolator.Verify.AbstractCpiWitnessKit
 

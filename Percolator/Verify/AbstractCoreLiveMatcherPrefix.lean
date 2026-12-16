@@ -90,7 +90,7 @@ theorem matcher_prefix_ext {c : Chain} {metas : List TxAccMeta} {signers : List 
           .ok () sAfter) ∧
       sAfter.stackSp = sPrepCpi.stackSp - 256 ∧ MemStackOr b.sPre sAfter (b.inDirtySlots [5]) ∧
       (∀ p len, CallerStackWindow sPrepCpi p len → AccMemUnchanged sPrepCpi sAfter p len) := by
-    rcases TypedTradeAndLiqSpecs.ifRun hBody with ⟨hExtra, hBody⟩ | ⟨_, hBody⟩
+    rcases AbstractTradeAndLiqSpecs.ifRun hBody with ⟨hExtra, hBody⟩ | ⟨_, hBody⟩
     · svm_symexec hBody using [@isNonDupAcc]
       obtain ⟨⟨⟩, sAfter, hBr, hJp⟩ := (bind_ok_iff ..).mp hBody
       have h6k := UInt64.le_iff_toNat_le.mp hExtra
@@ -102,12 +102,12 @@ theorem matcher_prefix_ext {c : Chain} {metas : List TxAccMeta} {signers : List 
           · cases hjM)) (by assumption)
       have hMC := matcherCall_spec programSlot contextSlot ⟨6 + k8.toUInt64.toNat, by omega⟩ ⟨3, by omega⟩
         (Or.inr ⟨rfl, ⟨hNdExtra, rfl⟩, lp.nd, rfl⟩) hNd4 hNd5 hPol (hPrepHdl.trans hBefHdl) (by omega) (by omega)
-        (by omega) hPrepReq (packedLen_pos hk8Nat (by decide)) hPrepMem (TypedTradeAndLiqSpecs.matcherCpi_three ▸ hBr)
+        (by omega) hPrepReq (packedLen_pos hk8Nat (by decide)) hPrepMem (AbstractTradeAndLiqSpecs.matcherCpi_three ▸ hBr)
       exact ⟨sAfter, hJp, Or.inl ⟨by omega, hNdExtra, hBr⟩, hMC.1, hMC.2.1, hMC.2.2.1⟩
     · obtain ⟨⟨⟩, sAfter, hBr, hJp⟩ := (bind_ok_iff ..).mp hBody
       have hMC := matcherCall_spec programSlot contextSlot contextSlot contextSlot (Or.inl rfl) hNd4 hNd5 hPol
         (hPrepHdl.trans hBefHdl) (by omega) (by omega) (by omega) hPrepReq (packedLen_pos hk8Nat (by decide))
-        hPrepMem (TypedTradeAndLiqSpecs.matcherCpi_single ▸ hBr)
+        hPrepMem (AbstractTradeAndLiqSpecs.matcherCpi_single ▸ hBr)
       exact ⟨sAfter, hJp, Or.inr hBr, hMC.1, hMC.2.1, hMC.2.2.1⟩
   have hAfterSpN : afterCpi.stackSp.toNat + 256 = ctxBuf.toNat := by
     have : (256 : UInt64).toNat = 256 := rfl

@@ -47,7 +47,7 @@ theorem mode0_fee_jp {d m pL pS : Ptr} {qty px markP oiRef fee : UInt64}
       jp r
       else jp ()) s = .ok () t) :
     ∃ sMid, StackStep s sMid 0 ∧ MktLegsPres m pL pS s sMid ∧ jp () sMid = .ok () t := by
-  rcases TypedTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
+  rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
   · svm_symexec h 3
     obtain ⟨⟨⟩, s1, hCL, h1⟩ := (bind_ok_iff ..).mp h
     obtain ⟨⟨⟩, s2, hCS, h2⟩ := (bind_ok_iff ..).mp h1
@@ -115,7 +115,7 @@ theorem mode0_tail_stack {pid : Pubkey} {c : AccountDb} {mk : Pubkey} {d m pL pS
     StackStep sSp t 800 := by
   have hHi := room.2
   have hLo := room.1
-  svm_symexec h 27 using [postAdl_rule, deriveAdl_frame, TypedKernelInvPfl.closeCap_frame, marginReq_rule]
+  svm_symexec h 27 using [postAdl_rule, deriveAdl_frame, AbstractKernelInvPfl.closeCap_frame, marginReq_rule]
   have memPre := hframe.to_memStackOr hHi
   have hPresPre : MktLegsPres m pL pS sSp sSp₈ :=
     ⟨mkt_eq_of_memStackOr_avoid qf.pfL memPre (fun _ hf => hf.elim) ▸ mktDebtFieldsEq_refl _,

@@ -220,10 +220,10 @@ theorem quad_pfl1_other {d m p1 p2 : Ptr} {s t : SvmState} (qf : QuadFrame d m p
 
 theorem quad_rawLeg_other {d m p1 p2 i raw cur : Ptr} {side : Option UInt8} {s t : SvmState}
     (qf : QuadFrame d m p1 p2) (hi : i.toNat < 8) (room : StackRoom s 40)
-    (h : TypedKernelInvPfl.rawLegOp m p1 i raw cur side s = .ok () t) :
+    (h : AbstractKernelInvPfl.rawLegOp m p1 i raw cur side s = .ok () t) :
     StackStep s t 40 ∧
     ∀ j : UInt64, j.toNat < 8 → Leg.read t (legPtrAt p2 j) = Leg.read s (legPtrAt p2 j) :=
-  let sf := TypedKernelInvPfl.rawLeg_frame qf.pfL hi room h
+  let sf := AbstractKernelInvPfl.rawLeg_frame qf.pfL hi room h
   ⟨sf.stack, quad_triWall_other qf ((sf.toSymFrame.to_memStackOr room.2).weaken fun _ hx =>
     hx.elim (Or.inr ∘ Or.inl) (Or.inr ∘ Or.inr))⟩
 

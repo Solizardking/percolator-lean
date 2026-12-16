@@ -15,7 +15,7 @@ open LeanSVM.Verify.ConstructiveChainAuto LeanSVM.Verify.ChainLiveness
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.TypedGeneralLiveness
 open Percolator.Verify.AbstractWindDownAndLiveness Percolator.Verify.AbstractWindDownTrace
-open Percolator.Verify.AbstractLiqForwardHelpers Percolator.Verify.TypedLiveRefresh
+open Percolator.Verify.AbstractLiqForwardHelpers Percolator.Verify.AbstractLiveRefresh
 open Percolator.Verify.TypedTradeChainHelpers
 
 /-- Deferred-payout execution of `realizeWinnerPnl` when `realizedPool = 0`, `maxFrontBps = 0`,

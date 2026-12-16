@@ -5,24 +5,19 @@
 -/
 import Percolator.Verify.TypedLiqId
 import LeanSVM.Verify.Hygiene
-
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.TypedAccounts
 open Percolator.Core Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify Percolator.Verify.TypedLiqPhases
-open Percolator.Verify.TypedLiqId Percolator.Verify.TypedKernelInvPfl
+open Percolator.Verify.TypedLiqId Percolator.Verify.AbstractKernelInvPfl
 open Percolator.Verify.AbstractTradeWire1
-
-namespace Percolator.Verify.TypedLiqFeePrefix
-
+namespace Percolator.Verify.AbstractLiqFeePrefix
 private theorem u64_sub_add_nat {a b : UInt64} (h : b.toNat ≤ a.toNat) :
     (a - b).toNat + b.toNat = a.toNat := by
   have hs := MathAuto.toNat_sub_eq (a := a) (b := b) (by omega)
   omega
-
-theorem liqFeeBlock_prefix_exact {d m p : Ptr} (pf : PFrame d m p) {slotIdx : UInt64}
-    (hi : slotIdx.toNat < 8) (freeCap legLock liqFee t1 t2 t3 t4 t5 : UInt64) {s sF : SvmState}
-    (hH : (PortfolioHeader.read s p).capital = freeCap)
-    (hL : (Leg.read s (legPtrAt p slotIdx)).lockedMm = legLock)
+theorem liqFeeBlock_prefix_exact {d m p : Ptr} (pf : PFrame d m p) {slotIdx : UInt64} (hi : slotIdx.toNat < 8)
+    (freeCap legLock liqFee t1 t2 t3 t4 t5 : UInt64) {s sF : SvmState}
+    (hH : (PortfolioHeader.read s p).capital = freeCap) (hL : (Leg.read s (legPtrAt p slotIdx)).lockedMm = legLock)
     (hLe : liqFee.toNat ≤ freeCap.toNat + legLock.toNat) (hp : liqFee > 0)
     (h : liqFeeBlock d p (legPtrAt p slotIdx) freeCap legLock liqFee t1 t2 t3 t4 t5 s = .ok () sF) :
     ∃ (sD : SvmState) (H' : PortfolioHeader) (L' : Leg),
@@ -107,8 +102,5 @@ theorem liqFeeBlock_prefix_exact {d m p : Ptr} (pf : PFrame d m p) {slotIdx : UI
           MathAuto.toNat_sub_eq (by omega)
        exact u64_sub_add_nat (by omega))
     | exact u64_sub_add_nat hSubLe
-
-end Percolator.Verify.TypedLiqFeePrefix
-
-#print axioms Percolator.Verify.TypedLiqFeePrefix.liqFeeBlock_prefix_exact
-#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedLiqFeePrefix."
+end Percolator.Verify.AbstractLiqFeePrefix
+#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractLiqFeePrefix."

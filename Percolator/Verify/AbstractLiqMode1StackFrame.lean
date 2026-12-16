@@ -15,13 +15,13 @@ theorem syncLegMargins_belowSp {d m p i cur : Ptr} {s t : SvmState} (pf : PFrame
 theorem findOrAllocLegSlot_belowSp {d m p key mid r : Ptr} {s t : SvmState}
     (pf : PFrame d m p) (run : findOrAllocLegSlot p key mid s = .ok r t) :
     MemBelowSpOr s t (inSpan p PflOff.size) ∧ t.stackSp.toNat ≤ s.stackSp.toNat := by
-  have a := TypedKernelInvPfl.allocation_effect pf run
+  have a := AbstractKernelInvPfl.allocation_effect pf run
   exact ⟨MemBelowSpOr.of_acc a.memory, Nat.le_of_eq (congrArg UInt64.toNat a.stack)⟩
 theorem creditLegRaw_belowSp {d m p i raw cur : Ptr} {side : UInt8} {s t : SvmState} (pf : PFrame d m p)
     (hi : i.toNat < 8) (room : StackRoom s 40) (run : creditLegRaw m p i side raw cur s = .ok () t) :
     MemBelowSpOr s t (fun x => inSpan m Market.size x ∨ inSpan p PflOff.size x) ∧
       t.stackSp.toNat ≤ s.stackSp.toNat := by
-  have f := TypedKernelInvPfl.rawLeg_frame (side := some side) pf hi room run
+  have f := AbstractKernelInvPfl.rawLeg_frame (side := some side) pf hi room run
   exact ⟨f.mem, f.spLe⟩
 private theorem creditMarketFrame {d m cap : Ptr} {s t : SvmState} (vd : SpanValid d Dex.size)
     (vm : SpanValid m Market.size) (run : creditMarketFromLoser d m cap s = .ok () t) :

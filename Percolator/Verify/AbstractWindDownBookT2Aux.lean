@@ -11,7 +11,7 @@ Proves `legs_disj_pflFoot`, `adlActive_book`, and `mode0Phase_book` (→ `DmpBoo
 namespace Percolator.Verify.AbstractWindDownBookT2Aux
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Math Percolator AbstractTradeWire1 TypedLiqPhases
-  TypedKernelInvPfl Percolator.Core.Kernels Percolator.Core.Kernels.Specs AbstractMarketSumsT2 AbstractWindDownBookBase
+  AbstractKernelInvPfl Percolator.Core.Kernels Percolator.Core.Kernels.Specs AbstractMarketSumsT2 AbstractWindDownBookBase
   AbstractWindDownBookKernels1 AbstractWindDownBookKernels3 AbstractWindDownBookT1Aux
 
 theorem legs_disj_span {d m p q : Ptr} (pf : PFrame d m p)
@@ -55,7 +55,7 @@ theorem adlActive_book {d m p i : Ptr} (pf : PFrame d m p) (hi : i.toNat < 8)
   svm_symexec h using [prop_step, adl_step]
   have c := ((c.stackOnly f hproportionalOiForRawU64_1).stackOnly f hderiveAdlU64_1).stackOnly f hderiveAdlU64_1_1
   have sr : StackRoom _ 16 := hstack.room_after (room.mono (by omega))
-  rcases TypedTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
+  rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
   · setM Market.read_after_set_status
     have next := closeSingleLegSide_book pf (side == SIDE_LONG) raw true (sr.of_sp_eq (storeU8_sp hk)) h
     have hL : (if (side == SIDE_LONG) = true then raw.toNat else 0) =

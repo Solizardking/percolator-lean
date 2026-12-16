@@ -11,7 +11,7 @@ namespace Percolator.Verify.AbstractOpenOwnerTrade
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator TypedChainComposition TypedCoreNoninterference TypedCoreOwnerScopedNi
 open Core.Kernels Core.Kernels.Specs Core.TradeAndLiqOps
-open AbstractCoreExactRules AbstractTradeWire1 AbstractTradeWire3 TypedKernelInvPfl AgaveAuto TxCommitFrame
+open AbstractCoreExactRules AbstractTradeWire1 AbstractTradeWire3 AbstractKernelInvPfl AgaveAuto TxCommitFrame
 open AbstractCoreLiveInsBuf AbstractCoreLiveClaim AbstractCoreLiveTradeCore AbstractOpenOwnerBase AbstractOpenOwnerDelta
 open AbstractOpenOwnerQuadFrame AbstractOpenOwnerTradeCore
 
@@ -228,7 +228,7 @@ theorem tradeDispatch_ownersKept {d m l r args : Ptr} {mode : UInt8} {s t : SvmS
   have oriented : QuadFrame d m (cond takerLong l r) (cond takerLong r l) := takerLong.casesOn qf.swap qf
   let Q : OwnerQuad := ⟨d, m, fun b => cond b (cond takerLong l r) (cond takerLong r l)⟩
   have own : OwnersKept (cond takerLong l r) (cond takerLong r l) s t :=
-    (TypedTradeAndLiqSpecs.ifRun run).elim
+    (AbstractTradeAndLiqSpecs.ifRun run).elim
       (fun h => (tradeNettedCore_ownersKept (Q := Q) oriented room h.2).2.2)
       (fun h => (tradeCore_ownersKept (Q := Q) oriented (room.mono (by decide)) h.2).2.2)
   cases takerLong

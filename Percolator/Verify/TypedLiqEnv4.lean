@@ -2,7 +2,7 @@ import Percolator.Verify.TypedLiqId
 /-! Read the takeover portfolio and its kernel frame from the successful mode-1 cursor checks. -/
 namespace Percolator.Verify.TypedLiqEnv4
 open LeanSVM LeanSVM.Verify Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedKernelInvPfl
+open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractKernelInvPfl
 open LeanSVM.Verify.AgaveAuto (acctOrEmpty_eq_of_lookup)
 variable {c : Chain} {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {progId : Pubkey}
 /-- The parser visits serialized account slots in address order. -/

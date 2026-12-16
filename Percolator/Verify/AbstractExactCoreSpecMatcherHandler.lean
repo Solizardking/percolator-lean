@@ -182,13 +182,13 @@ theorem handleTradeWithMatcher_split (w : TypedWorld)
       sAfter.stackSp = sPrepCpi.stackSp - 256 ∧ MemStackOr b.sPre sAfter (b.inDirtySlots [5]) ∧
       (∀ p len, CallerStackWindow sPrepCpi p len → AccMemUnchanged sPrepCpi sAfter p len) ∧
       b.key programSlot ≠ splTokenProgId := by
-    rcases TypedTradeAndLiqSpecs.ifRun hBody with ⟨hExtra, hBody⟩ | ⟨_, hBody⟩
+    rcases AbstractTradeAndLiqSpecs.ifRun hBody with ⟨hExtra, hBody⟩ | ⟨_, hBody⟩
     · svm_symexec hBody using [@isNonDupAcc]
       obtain ⟨⟨⟩, sAfter, hBr, hJp⟩ := (bind_ok_iff ..).mp hBody
       have h6k := UInt64.le_iff_toNat_le.mp hExtra
       simp only [UInt64.toNat_add, UInt64.toNat_ofNat', UInt64.reduceToNat, Nat.reducePow] at h6k
       refine ⟨sAfter, hJp, Or.inl hBr, ?_⟩
-      rw [Percolator.Verify.TypedTradeAndLiqSpecs.matcherCpi_three] at hBr
+      rw [Percolator.Verify.AbstractTradeAndLiqSpecs.matcherCpi_three] at hBr
       have hNdExtra := nonDup_of_marker_above hB w.progId (j := 6 + k8.toUInt64.toNat) (by omega)
         (fun x hx => hPrepMem x (by
           rintro (hStk | ⟨j, hjM, _, _⟩)
@@ -199,7 +199,7 @@ theorem handleTradeWithMatcher_split (w : TypedWorld)
         (by omega) hPrepReq (packedLen_pos hk8Nat (by decide)) hPrepMem hBr
     · obtain ⟨⟨⟩, sAfter, hBr, hJp⟩ := (bind_ok_iff ..).mp hBody
       refine ⟨sAfter, hJp, Or.inr hBr, ?_⟩
-      rw [Percolator.Verify.TypedTradeAndLiqSpecs.matcherCpi_single] at hBr
+      rw [Percolator.Verify.AbstractTradeAndLiqSpecs.matcherCpi_single] at hBr
       exact matcherCall_spec programSlot contextSlot contextSlot contextSlot (Or.inl rfl) hNd4 hNd5 hPol
         (hPrepHdl.trans hBefHdl) (by omega) (by omega) (by omega) hPrepReq (packedLen_pos hk8Nat (by decide))
         hPrepMem hBr

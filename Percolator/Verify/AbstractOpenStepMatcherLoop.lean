@@ -4,7 +4,7 @@ import LeanSVM.Verify.TypedIx
 namespace Percolator.Verify.AbstractOpenStepMatcherLoop
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Math
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedKernelInvPfl
+open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractKernelInvPfl
 open Percolator.Verify.AbstractTradeWire3 Percolator.Verify.AbstractCoreExactRules
 open Percolator.Verify.TypedOpenEquityKernels Percolator.Verify.TypedOpenSettleEquity
 open Percolator.Verify.AbstractOpenStepDefs Percolator.Verify.AbstractOpenStepFrames
@@ -130,7 +130,7 @@ theorem settleMatcherOffersLoop_equity
   | case1 i hi8 ih =>
     rw [settleMatcherOffersLoop, dite_eq_left hi8] at hOk
     svm_peel_body hOk
-    rcases TypedTradeAndLiqSpecs.ifRun hOk with ⟨hik, hOk⟩ | ⟨hik, hOk⟩
+    rcases AbstractTradeAndLiqSpecs.ifRun hOk with ⟨hik, hOk⟩ | ⟨hik, hOk⟩
     · have hikNat : i.toNat < k.toNat := UInt64.lt_iff_toNat_lt.mp (hCtx3 ▸ hik)
       have hI1 := LoopAuto.idx_succ_toNat hi8
       have hArgs32Lt : argsBuf.toNat + 32 ≤ STACK_MEM_HI.toNat := by omega
@@ -168,7 +168,7 @@ theorem settleMatcherOffersLoop_equity
         else tradeCore (b.dataPtr 0) (AccountView.dataPtr (b.slotPtr (6 + i.toNat))) fLData fSData argsBuf
         settleMatcherOffersLoop (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 3) ctxBuf (i + 1)) s = .ok () sEnd at hOk
       obtain ⟨⟨price, qty⟩, s11, hVal, hOk⟩ := (bind_ok_iff ..).mp hOk
-      obtain ⟨hPxS, hQtyS, hP1, hP2, hQ1, hQ2, hL1, hL2, hs11⟩ := TypedTradeAndLiqSpecs.matcherLeg_valid hVal
+      obtain ⟨hPxS, hQtyS, hP1, hP2, hQ1, hQ2, hL1, hL2, hs11⟩ := AbstractTradeAndLiqSpecs.matcherLeg_valid hVal
       subst s11
       svm_symexec hOk 5
       have hPreMem16 : MemBelowBoundOr (argsBuf.toNat + 32) s s₅ (fun _ => False) := by

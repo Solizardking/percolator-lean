@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedResolvedSweepGeneral
+import Percolator.Verify.AbstractResolvedSweepGeneral
 
 /-!
 # Unconditional Op 16 (Zero-PnL) & Op 17 (Final) Constructive Steps (Issue #146 P1 #2)
@@ -17,7 +17,7 @@ open ChainLiveness TxCommitFrame TxForward FrameAuto ConstructiveChainAuto Perco
 open LeanSVM.Verify.DoStep LeanSVM.Verify.MathSpecs
 open AbstractWindDownAndLiveness AbstractWindDownTrace TypedOutageExit AbstractWindDownComplete
 open AbstractWindDownMulti TypedGeneralLiveness AbstractWindDownZeroPnlSweep AbstractWindDownZeroPnlResolve
-open TypedResolvedSweepHelpers TypedResolvedSweepGeneral
+open AbstractResolvedSweepHelpers AbstractResolvedSweepGeneral
 
 private theorem floor_run_g {s : SvmState} {a b d : UInt64} (room : MathSpecs.StackRoom s 8)
     (hd : d ≠ 0) (fit : a.toNat * b.toNat / d.toNat < 2 ^ 64) :

@@ -10,7 +10,7 @@ open LeanSVM.Verify.AgaveAuto Percolator.TypedAccounts AbstractVaultSpecs
 open AbstractTradeWire1 AbstractTradeWire3
 open Percolator.Core.Kernels.Specs
 open Percolator.Core.Kernels
-open AbstractTradeWire2 AbstractLiqMode1Base TypedLiqPhases TypedLiqId TypedLiqEnv4 TypedKernelInvPfl
+open AbstractTradeWire2 AbstractLiqMode1Base TypedLiqPhases TypedLiqId TypedLiqEnv4 AbstractKernelInvPfl
 open InsuranceModule LeanSVM.Verify.MathSpecs
 /-- Compiled liquidation also frames every other live market. -/
 theorem compiled_liquidate_tracked_laws (w : TypedWorld)
@@ -122,7 +122,7 @@ theorem compiled_liquidate_tracked_laws (w : TypedWorld)
     obtain ⟨oQ, oldQ, typedQ, -, -⟩ := ts.account
     have zQ : oQ.data.size = PflOff.size.toNat := portfolioLayout_totalSize ▸ typedQ.2.1
     obtain ⟨out, -⟩ := mode1_rest pf hi ts.frame FS.room rest
-    have victim {x : Ptr} (hit : TypedKernelInvPfl.PflFoot (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 2) x) :
+    have victim {x : Ptr} (hit : AbstractKernelInvPfl.PflFoot (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 2) x) :
         DirtyData b [0, 1, 2, 7] x :=
       let ⟨j, hj, hit, ndj, span⟩ := dirty_lift (pflFoot_inDirty b hnd P hit)
       ⟨j, hj, List.mem_append_left [7] hit, ndj, span⟩

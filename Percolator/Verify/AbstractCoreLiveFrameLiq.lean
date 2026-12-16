@@ -1,6 +1,6 @@
 import Percolator.Verify.AbstractCoreLiveFrameVault
 import Percolator.Verify.TypedCoreMarketIdLiq
-import Percolator.Verify.TypedLiqFeeCpi
+import Percolator.Verify.AbstractLiqFeeCpi
 
 /-!
 Account-data framing for initialized foreign accounts and `Market.marketId` preservation on live
@@ -10,7 +10,7 @@ fee-transfer branches: zero fee, SPL Token v1, and Token-2022).
 namespace Percolator.Verify.AbstractCoreLiveFrameLiq
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.AgaveAuto LeanSVM.Verify.MathSpecs Percolator.Core.Kernels.Specs
 open Percolator.Core.TradeAndLiqOps Percolator.Verify.AbstractToken2022VaultCpi Percolator.Verify.AbstractTradeWire1
-open Percolator.Verify.TypedKernelInvPfl Percolator.Verify.TypedLiqPhases Percolator.Verify.AbstractLiqMode1Base
+open Percolator.Verify.AbstractKernelInvPfl Percolator.Verify.TypedLiqPhases Percolator.Verify.AbstractLiqMode1Base
 open Percolator.Verify.TypedLiqId Percolator.Verify.TypedLiqEnv4 Percolator.Verify.AbstractTradeWire2
 open Percolator.Verify.TypedCoreMarketIdKernels Percolator.Verify.TypedCoreMarketIdLiq
 open Percolator.Verify.AbstractCoreLiveFrameVault
@@ -40,7 +40,7 @@ theorem liquidate_coreOpFrames {c : Chain} {metas : List TxAccMeta} {sg : List P
   have hCap := congrArg PortfolioHeader.capital hHdr
   have hLock := congrArg Leg.lockedMm (hLeg slotIdx hi)
   have preF := cert.1.weaken fun _ => pflFoot_inDirty b hnd P
-  have out := TypedLiqFeeCpi.liqFeeBlock_dmp_preserve b P pf hnd hPol hNe22 hVM hi hCap hLock hLe preF hMP
+  have out := AbstractLiqFeeCpi.liqFeeBlock_dmp_preserve b P pf hnd hPol hNe22 hVM hi hCap hLock hLe preF hMP
     room hFeeBlk
   have midFee : KeepsMid (b.dataPtr 1) (b.sPreCpi hCpi) sFee :=
     (liq_prefix_mid pf hi hSpIn hIn.1 hSettle hMem).trans (congrArg Market.marketId out.mktEq)
@@ -159,7 +159,7 @@ theorem liquidate_coreOpFrames {c : Chain} {metas : List TxAccMeta} {sg : List P
   · subst hm1
     obtain ⟨hn9, lq, lo, hlq, _, hG, oi, rest⟩ := liqTail_mode1_split _ _ _ _ _ _ _ _ _ _ _ _ _ hTail
     obtain ⟨b8, rfl, ts⟩ := takeover_accounts b.hB hCpi b hnd
-      (TypedLiqFeeCpi.agree6_of_feeFoot hnd (by decide) out.feeFoot) (b.slot_hdr_info_of_unchanged (hnd 0) fun _ hx =>
+      (AbstractLiqFeeCpi.agree6_of_feeFoot hnd (by decide) out.feeFoot) (b.slot_hdr_info_of_unchanged (hnd 0) fun _ hx =>
         (mem_clean out.feeFoot (Nat.lt_of_lt_of_le (by decide) b.hLen) (b.hNonDup 0 (hnd 0)) (by decide)
           (Or.inr rfl) (Nat.le_add_right _ _) hx).symm).1 hN hn9 pf
       (size_le P.hD P.szD) (size_le P.hM P.szM) (size_le P.hP P.szP) hlq hG

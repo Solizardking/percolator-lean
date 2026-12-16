@@ -9,7 +9,7 @@ Proves exact book-field effects of `freeLegIfEmpty`, `findOrAllocLegSlot`, `cred
 
 namespace Percolator.Verify.AbstractWindDownBookKernels3
 
-open LeanSVM LeanSVM.Verify Percolator TypedKernelInvPfl Percolator.Core.Kernels Percolator.Core.Kernels.Specs
+open LeanSVM LeanSVM.Verify Percolator AbstractKernelInvPfl Percolator.Core.Kernels Percolator.Core.Kernels.Specs
   LeanSVM.Verify.MathSpecs Classical
 
 export AbstractWindDownBookKernels3Aux

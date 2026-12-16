@@ -210,7 +210,7 @@ theorem ho_prefix_exists {kind : LpStartKind} {reqMode : UInt8} {d m pSell pBuy 
       (Below.weaken (fun _ h => h.elim) (bCap.trans bRem))).trans
       (Below.weaken (fun _ hx => hx.elim (fun hm => Or.inr (Or.inl hm))
         (fun hp => Or.inr (Or.inr (Or.inl hp)))) ⟨bD.1.mem, bD.2.2⟩)
-  have hSp04 : StackStep s s4 224 := (((((hCkStep.trans (TypedKernelInvPfl.StackStep.of_eq spAl spSetS)).trans
+  have hSp04 : StackStep s s4 224 := (((((hCkStep.trans (AbstractKernelInvPfl.StackStep.of_eq spAl spSetS)).trans
     spSetB).trans spCap).trans spRem).trans spDeb).mono (by decide)
   exact ⟨⟨sCk, sAl, s2, s3, s3a, s3b, s4, hClk, hCkMem, cSCk.rm, cSCk.rl, hFindS_ck, hAlloc,
     cBAl.rl, hSetS, hSetB, c3S.rl, hCap, hRemChk, hDeb, hW04, hB04, hSp04,

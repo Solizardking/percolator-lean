@@ -1,5 +1,5 @@
 import Percolator.OracleAmmMatcher
-import Percolator.Verify.TypedEntrypointDispatch
+import Percolator.Verify.AbstractEntrypointDispatch
 
 /-!
 Full `OracleAmmMatcher.entrypoint` → `OracleAmmMatcher.dispatch` → `handleOracleAmmQuote`
@@ -15,7 +15,7 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractOp23LpGrowAmmEntry
 
 open LeanSVM LeanSVM.Input LeanSVM.Verify Percolator.OracleAmmMatcher
-open Percolator.Verify.TypedEntrypointDispatch Percolator.Verify.AbstractWindDownAndLiveness
+open Percolator.Verify.AbstractEntrypointDispatch Percolator.Verify.AbstractWindDownAndLiveness
 
 /-- Full entrypoint-level preconditions for `OracleAmmMatcher.entrypoint` Op 2
     (`handleOracleAmmQuote`), covering allowlist, ownership, and portfolio-context validation. -/

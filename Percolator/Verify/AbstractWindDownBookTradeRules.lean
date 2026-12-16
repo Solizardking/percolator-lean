@@ -38,11 +38,11 @@ theorem postAdlRawAddU64_pos {qty oi raw r : UInt64} {s s' : SvmState}
     0 < r.toNat ∧ StackStep s s' 8 ∧ MemStackOr s s' (fun _ => False) := by
   have ⟨sf, st⟩ := postAdl_rule room.1 room.2 h
   refine ⟨?_, st, sf.to_memStackOr room.2⟩
-  rcases TypedTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
+  rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
   · obtain ⟨rfl, _⟩ := (pure_ok_iff ..).mp h
     exact hPos
   · obtain ⟨_, h⟩ := SvmPeel.bind_require_ok h
-    rcases TypedTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
+    rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
     · obtain ⟨rfl, _⟩ := (pure_ok_iff ..).mp h
       exact hPos
     · obtain ⟨_, h⟩ := SvmPeel.bind_require_ok h

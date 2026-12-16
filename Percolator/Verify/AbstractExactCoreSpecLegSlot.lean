@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedKernelInvPfl
+import Percolator.Verify.AbstractKernelInvPfl
 import LeanSVM.Verify.Hygiene
 /-!
 # Exact functional specs of `findOrAllocLegSlot` and `freeLegIfEmpty` (Issue #171, keystone)
@@ -69,7 +69,7 @@ theorem findOrAllocLegSlot_exact {d m p mktKey : Ptr} (pf : PFrame d m p)
     Dex.read t d = Dex.read s d ∧ Market.read t m = Market.read s m ∧
     memEqOutside t.mem s.mem (inSpan p PflOff.size) ∧ t.stackSp = s.stackSp ∧ t.slot = s.slot ∧
     readPubkey t mktKey = readPubkey s mktKey := by
-  obtain ⟨a, hKey⟩ := TypedKernelInvPfl.allocation_key_effect pf hK hKnw h
+  obtain ⟨a, hKey⟩ := AbstractKernelInvPfl.allocation_key_effect pf hK hKnw h
   refine ⟨a.bound, ?_, a.others, a.header, a.dex, a.market, a.memory, a.stack, a.slot, hKey⟩
   obtain ⟨found, scanned, scan, rest⟩ := (bind_ok_iff ..).mp h
   obtain ⟨hs, hFirst⟩ := findLegLoop_spec p mid 0 found s scanned scan
@@ -115,7 +115,7 @@ theorem findOrAllocLegSlot_exact {d m p mktKey : Ptr} (pf : PFrame d m p)
           (key_after_storeU8 f.vl djl hKnw (by decide) hSet1))
     obtain ⟨_, s4, hCopy, h⟩ := (bind_ok_iff ..).mp h
     obtain ⟨rCopy, wCopy⟩ := Leg.read_after_copy_market (legPtrAt p empty) mktKey s3 s4 f.vl
-      (TypedKernelInvPfl.legMarket_disj pf hi hK) hKnw hCopy
+      (AbstractKernelInvPfl.legMarket_disj pf hi hK) hKnw hCopy
     rw [c.rl, hKeyEq] at rCopy
     have c := c.wL f (by decide) (by decide) rCopy wCopy
     ctx_peel h

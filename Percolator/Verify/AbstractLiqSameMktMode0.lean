@@ -9,7 +9,7 @@ import LeanSVM.Verify.Hygiene
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.TypedAccounts
 open Percolator.Core Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify Percolator.Verify.AbstractCoreExactRules Percolator.Verify.TypedLiqPhases
-open Percolator.Verify.TypedLiqPartialBase Percolator.Verify.TypedKernelInvPfl
+open Percolator.Verify.TypedLiqPartialBase Percolator.Verify.AbstractKernelInvPfl
 open Percolator.Verify.AbstractLiqSameMktMath Percolator.Verify.AbstractLiqSameMktWd
 
 namespace Percolator.Verify.AbstractLiqSameMktMode0
@@ -182,7 +182,7 @@ theorem mode0Phase_mkt_delta {d m p : Ptr} (pf : PFrame d m p) {slotIdx : UInt64
     exact hD.with_activeLegs
   unfold mode0Phase at h
   replace h := HandlerStepAuto.step_get (Market.get_status_ok_iff _) h
-  rcases TypedTradeAndLiqSpecs.ifRun h with ⟨winddown, h⟩ | ⟨hNotWd, h⟩
+  rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨winddown, h⟩ | ⟨hNotWd, h⟩
   · obtain ⟨_, mid, close, tail⟩ := KernelSpecs.do_if_val_jp_ok h
     have hRunC : closeSingleLegSide m (InvMkt.sOi (side == SIDE_LONG)) (InvMkt.sRaw (side == SIDE_LONG))
         (InvMkt.sAdl (side == SIDE_LONG)) rawClose true s = .ok () mid := by

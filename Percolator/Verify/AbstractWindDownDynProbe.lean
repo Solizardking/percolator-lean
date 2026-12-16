@@ -21,7 +21,7 @@ open LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs LeanSVM.Verify.DoStep 
   AbstractWindDownMulti TypedGeneralLiveness AbstractWindDownLosingLeg AbstractWindDownLosingComplete
   AbstractWindDownClearClaim AbstractOiLeRawBase AbstractWindDownZeroOiMath AbstractWindDownPlan
   AbstractWindDownReachableAux AbstractWindDownBookBase AbstractWindDownBookTrace AbstractWindDownBookExtractAux
-  AbstractWindDownBookExtract TypedLiveRefresh AbstractLiqMultiExistsA AbstractLiqMultiFinalA AbstractWindDownDynActive
+  AbstractWindDownBookExtract AbstractLiveRefresh AbstractLiqMultiExistsA AbstractLiqMultiFinalA AbstractWindDownDynActive
   AbstractWindDownDynMarked AbstractWindDownDynRefresh
 
 /-- Per-slot state-independent raw margin cap for an open leg in `c` (0 if inactive or flat). -/

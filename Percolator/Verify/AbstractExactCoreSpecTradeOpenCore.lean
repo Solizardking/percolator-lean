@@ -87,7 +87,7 @@ theorem tradeCore_open_exact {d m pL pS args : Ptr} (qf : QuadFrame d m pL pS) {
   obtain ⟨rd, stu, oL, oS, g⟩ :=
     openTail_exact qf hiL hiS (Reads.init s5 d m pL pS iL iS) (room5.mono (by decide)) tail
   exact ⟨s1, s2, s3, s4, s5, iL, iS, pre, hiL, hiS, rd, oL, oS, g,
-    (pre.clockStack.trans ((TypedKernelInvPfl.StackStep.of_eq (sp3.trans sp2) st4).trans
+    (pre.clockStack.trans ((AbstractKernelInvPfl.StackStep.of_eq (sp3.trans sp2) st4).trans
       (st5.trans stu))).mono (by omega)⟩
 
 end Percolator.Verify.AbstractExactCoreSpecTradeOpenCore

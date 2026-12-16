@@ -82,7 +82,7 @@ theorem roomAt {p lp : Ptr} {D : Dex} {M : Market} {H : PortfolioHeader} {L : Le
 theorem stepFrom {p lp : Ptr} {D : Dex} {M : Market} {H : PortfolioHeader} {L : Leg} {k : Nat}
     (_c : Ctx s t d m p lp D M H L) (e : t.stackSp = s.stackSp) (st : StackStep t u k) :
     StackStep s u k :=
-  Percolator.Verify.TypedKernelInvPfl.StackStep.of_eq e st
+  Percolator.Verify.AbstractKernelInvPfl.StackStep.of_eq e st
 
 /-- Stack-only steps keep the whole record view. -/
 theorem Reads.stackOnly (qf : QuadFrame d m pL pS) (hiL : iL.toNat < 8) (hiS : iS.toNat < 8)

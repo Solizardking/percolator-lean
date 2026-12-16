@@ -5,7 +5,7 @@ import Percolator.Verify.AbstractWindDownBookT2Aux
 namespace Percolator.Verify.AbstractWindDownBookT2Mode1
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator TypedChainComposition AbstractTradeWire1 TypedLiqPhases
-  TypedKernelInvPfl Percolator.Core.Kernels Percolator.Core.Kernels.Specs AbstractLiqMode1Base TypedLiqId
+  AbstractKernelInvPfl Percolator.Core.Kernels Percolator.Core.Kernels.Specs AbstractLiqMode1Base TypedLiqId
   AbstractWindDownBookBase AbstractWindDownBookKernels1 AbstractWindDownBookKernels2 AbstractWindDownBookKernels3
   AbstractWindDownBookTwoPfl AbstractWindDownBookT2Aux
 
@@ -63,12 +63,12 @@ theorem mode1Rest_book {dex mkt victim takeover : AccountView} {mk : Pubkey}
       Leg.read s (legPtrAt victim.dataPtr k) := (vEq8 k hk).trans ((vEq7 k hk).trans ((vEq6 k hk).trans (vEq4 k hk)))
   have r8 : StackRoom s8 40 := step8.room_after (room7.mono (by omega))
   have db := debitLegRaw_book pf hi r8 (vPre8 i hi ▸ hRawLe) debit
-  have dFr := (TypedKernelInvPfl.rawLeg_frame (side := none) pf hi r8 debit).to_memStackOr
+  have dFr := (AbstractKernelInvPfl.rawLeg_frame (side := none) pf hi r8 debit).to_memStackOr
     (Nat.le_trans step8.2 room7.2)
   have qEqV := legs_disj_span tf.pf (spansDisjoint_symm tf.disj) (dFr.weaken fun _ hx => Or.inr hx)
   have fb := freeLegIfEmpty_book pf hi free
   have fFr := (AbstractTradeWire3.freeLegIfEmpty_pres pf hi free).2.2.2.2.2.1.to_memStackOr
-    (Nat.le_trans (TypedKernelInvPfl.rawLeg_frame (side := none) pf hi r8 debit).stack.2 (Nat.le_trans step8.2 room7.2))
+    (Nat.le_trans (AbstractKernelInvPfl.rawLeg_frame (side := none) pf hi r8 debit).stack.2 (Nat.le_trans step8.2 room7.2))
   have qEqT := legs_disj_pflFoot tf.pf (spansDisjoint_symm tf.disj) (fFr.weaken fun _ hx => Or.inr (Or.inr hx))
   have qPost7 (k : UInt64) (hk : k.toNat < 8) : Leg.read t (legPtrAt takeover.dataPtr k) =
       Leg.read s7 (legPtrAt takeover.dataPtr k) := (qEqT k hk).trans ((qEqV k hk).trans (qEq8 k hk))

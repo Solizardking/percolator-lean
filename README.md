@@ -47,7 +47,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Worst case:** Bad quotes can lose that AMM's own delegated LP funds or prevent fills. They cannot grant it another portfolio's withdrawal authority or bypass the taker's signed limit and Core's quote validation.
 
-**Proof boundary:** [Pinned LP and authorities](Percolator/Verify/TypedMatcherSpecs.lean#L63) · [Delegation and taker authorization](Percolator/Verify/TypedTradeAndLiqSpecs.lean#L625) · [CPI cannot write other accounts](Percolator/Verify/TypedTradeAndLiqSpecs.lean#L408) · [Quantity and signed-price checks](Percolator/Verify/TypedTradeAndLiqSpecs.lean#L29).
+**Proof boundary:** [Pinned LP and authorities](Percolator/Verify/TypedMatcherSpecs.lean#L63) · [Delegation and taker authorization](Percolator/Verify/AbstractTradeAndLiqSpecs.lean#L161) · [CPI cannot write other accounts](Percolator/Verify/AbstractTradeAndLiqSpecsB.lean#L219) · [Quantity and signed-price checks](Percolator/Verify/AbstractTradeAndLiqSpecsA.lean#L30).
 
 ### 3. Oracle AMM — `oracle_amm_matcher.so`
 
@@ -55,7 +55,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Worst case:** A pricing bug can lose that AMM's delegated LP funds or stop its exits from finding fills. It cannot withdraw unrelated traders' funds, write the read-only feed/LP accounts during quoting, or spend another vault's capital. A failed risk estimate is not a guarantee against LVR.
 
-**Proof boundary:** [Pinned portfolio](Percolator/Verify/TypedOracleAmmSpecs.lean#L174) · [Quote risk checks](Percolator/Verify/TypedOracleAmmSpecs.lean#L97) · [Only context writable during CPI](Percolator/Verify/TypedTradeAndLiqSpecs.lean#L418) · [Core checks the delegation](Percolator/Verify/TypedTradeAndLiqSpecs.lean#L625).
+**Proof boundary:** [Pinned portfolio](Percolator/Verify/TypedOracleAmmSpecs.lean#L174) · [Quote risk checks](Percolator/Verify/TypedOracleAmmSpecs.lean#L97) · [Only context writable during CPI](Percolator/Verify/AbstractTradeAndLiqSpecsB.lean#L229) · [Core checks the delegation](Percolator/Verify/AbstractTradeAndLiqSpecs.lean#L161).
 
 ### 4. Personal order book — `limit_matcher.so`
 
@@ -63,7 +63,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Worst case:** Buggy orders or triggers can lose that portfolio's delegated funds or fail to fill. Other users' portfolios and token accounts remain outside its spending authority.
 
-**Proof boundary:** [Owner-signed orders](Percolator/Verify/AbstractCompanionSuiteLimit.lean#L48) · [Trigger and price checks](Percolator/Verify/AbstractCompanionSuiteLimit.lean#L114) · [Delegated portfolio authentication](Percolator/Verify/TypedTradeAndLiqSpecs.lean#L625) · [Account-write isolation](Percolator/Verify/TypedTradeAndLiqSpecs.lean#L408).
+**Proof boundary:** [Owner-signed orders](Percolator/Verify/AbstractCompanionSuiteLimit.lean#L48) · [Trigger and price checks](Percolator/Verify/AbstractCompanionSuiteLimit.lean#L114) · [Delegated portfolio authentication](Percolator/Verify/AbstractTradeAndLiqSpecs.lean#L161) · [Account-write isolation](Percolator/Verify/AbstractTradeAndLiqSpecsB.lean#L219).
 
 ### 5. Oracle bridge — `oracle_adapter.so`
 
@@ -127,7 +127,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Worst case:** Deliberately invalid quotes fail, or a valid but bad quote loses its own delegated LP funds within Core's checks. It cannot write unrelated accounts through the matcher CPI or authorize a taker trade without the required signature.
 
-**Proof boundary:** [Magic/status/sequence checks](Percolator/Verify/TypedTradeAndLiqSpecs.lean#L23) · [Quantity/price checks](Percolator/Verify/TypedTradeAndLiqSpecs.lean#L29) · [CPI account frame](Percolator/Verify/TypedTradeAndLiqSpecs.lean#L418) · [Authentication](Percolator/Verify/TypedTradeAndLiqSpecs.lean#L625). These are Core's defenses against any matcher, not a correctness proof of the malicious fixture.
+**Proof boundary:** [Magic/status/sequence checks](Percolator/Verify/AbstractTradeAndLiqSpecsA.lean#L24) · [Quantity/price checks](Percolator/Verify/AbstractTradeAndLiqSpecsA.lean#L30) · [CPI account frame](Percolator/Verify/AbstractTradeAndLiqSpecsB.lean#L229) · [Authentication](Percolator/Verify/AbstractTradeAndLiqSpecs.lean#L161). These are Core's defenses against any matcher, not a correctness proof of the malicious fixture.
 
 ### 13. No-operation test fixture — `noop.so`
 
@@ -135,7 +135,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Worst case:** It cannot supply a fresh valid matcher response merely by returning success. A different faulty program at this ID would still need delegated authority to spend funds; it cannot inherit another program's PDA. Do not use a test fixture as a live service.
 
-**Proof boundary:** [Fresh response sequence required](Percolator/Verify/TypedTradeAndLiqSpecs.lean#L23) · [Other accounts preserved](Percolator/Verify/TypedTradeAndLiqSpecs.lean#L408) · [Foreign-program isolation](Percolator/Verify/TypedCoreNoninterference.lean#L32). These are interface/runtime bounds; this repository has no separate theorem certifying `noop.so`'s bytes.
+**Proof boundary:** [Fresh response sequence required](Percolator/Verify/AbstractTradeAndLiqSpecsA.lean#L24) · [Other accounts preserved](Percolator/Verify/AbstractTradeAndLiqSpecsB.lean#L219) · [Foreign-program isolation](Percolator/Verify/TypedCoreNoninterference.lean#L32). These are interface/runtime bounds; this repository has no separate theorem certifying `noop.so`'s bytes.
 
 ## Trading and settlement
 
@@ -153,7 +153,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Limits:** A delegated matcher can fill its authorized portfolio without another LP signature. Settlement, liquidation, ADL and wind-down have separate rules.
 
-**Proofs:** [Withdrawal](Percolator/Verify/AbstractVaultSpecsCollateral.lean#L182) · [Direct trade](Percolator/Verify/TypedTradeAndLiqSpecs.lean#L183) · [Matcher authorization](Percolator/Verify/TypedTradeAndLiqSpecs.lean#L625) · [Account closure](Percolator/Verify/AbstractSimpleSpecsB.lean#L253).
+**Proofs:** [Withdrawal](Percolator/Verify/AbstractVaultSpecsCollateral.lean#L182) · [Direct trade](Percolator/Verify/AbstractTradeAndLiqSpecsA.lean#L185) · [Matcher authorization](Percolator/Verify/AbstractTradeAndLiqSpecs.lean#L161) · [Account closure](Percolator/Verify/AbstractSimpleSpecsB.lean#L253).
 
 ### 3. Can the market maker change my terms?
 
@@ -169,7 +169,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Limits:** Zero sets no matcher price limit. A signed limit can allow a wider reducing close. End-to-end fee debits and every opening/reducing branch do not all share one proof.
 
-**Proofs:** [Opening spread](Percolator/Verify/AbstractCoreExactRules.lean#L235) · [Signed fields](Percolator/Verify/AbstractCoreExactRules.lean#L90) · [Quote validation](Percolator/Verify/TypedTradeAndLiqSpecs.lean#L29) · [Fee/margin calculation](Percolator/Verify/AbstractCoreExactRules.lean#L123).
+**Proofs:** [Opening spread](Percolator/Verify/AbstractCoreExactRules.lean#L235) · [Signed fields](Percolator/Verify/AbstractCoreExactRules.lean#L90) · [Quote validation](Percolator/Verify/AbstractTradeAndLiqSpecsA.lean#L30) · [Fee/margin calculation](Percolator/Verify/AbstractCoreExactRules.lean#L123).
 
 ### 5. How fast can prices and funding change?
 
@@ -185,7 +185,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Limits:** Constructive multi-leg liquidation requires coherent, synced portfolio accounting and the stated per-leg accounts, bounds, fees and funded keeper resources. It selects bankruptcy mode for positive bad debt and takeover mode otherwise.
 
-**Proofs:** [Trigger and fee](Percolator/Verify/AbstractCoreExactRulesLiqFee.lean#L108) · [Position freshness](Percolator/Verify/TypedTradeAndLiqSpecs.lean#L123) · [Multi-leg execution (#103)](Percolator/Verify/AbstractLiqMultiCompleteB.lean#L126) · [Concrete instantiation](Percolator/Verify/AbstractLiqMultiCompleteD.lean#L162).
+**Proofs:** [Trigger and fee](Percolator/Verify/AbstractCoreExactRulesLiqFee.lean#L108) · [Position freshness](Percolator/Verify/AbstractTradeAndLiqSpecsA.lean#L124) · [Multi-leg execution (#103)](Percolator/Verify/AbstractLiqMultiCompleteB.lean#L126) · [Concrete instantiation](Percolator/Verify/AbstractLiqMultiCompleteD.lean#L162).
 
 ### 7. Can one market consume my other positions' margin?
 
@@ -243,7 +243,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Limits:** Shared cash backs all positions. The separate cross-market history theorem assumes protected accounts remain non-writable during unrelated activity. The stronger flat-portfolio history theorem has its own scope.
 
-**Proofs:** [Portfolio model](Percolator/Verify/TypedCoreNoninterference.lean#L13) · [Margin preservation](Percolator/Verify/TypedKernelInvPfl.lean#L29) · [Cross-market history](Percolator/Verify/TypedProofBAndD.lean#L112).
+**Proofs:** [Portfolio model](Percolator/Verify/TypedCoreNoninterference.lean#L13) · [Margin preservation](Percolator/Verify/AbstractKernelInvPflA.lean#L25) · [Cross-market history](Percolator/Verify/TypedProofBAndD.lean#L112).
 
 ### 14a. What happens to bankruptcy buffer capital?
 

@@ -5,7 +5,7 @@ import LeanSVM.Verify.Hygiene
 namespace Percolator.Verify.AbstractLiqMode1Post
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.TypedAccounts Percolator.Core
   Percolator.Core.Kernels Percolator.Core.Kernels.Specs Percolator.Verify Percolator.Verify.TypedLiqPhases
-  Percolator.Verify.AbstractLiqMode1Base Percolator.Verify.TypedLiqId Percolator.Verify.TypedKernelInvPfl
+  Percolator.Verify.AbstractLiqMode1Base Percolator.Verify.TypedLiqId Percolator.Verify.AbstractKernelInvPfl
   Percolator.Verify.TypedLiqPartialBase Percolator.Verify.TypedLiqSettleSpec
 private theorem newMargin_rem {L : Leg} {M : Market} {r : UInt64} (hSide : L.side ≠ SIDE_FLAT) (hr : r ≠ 0)
     (x : Nat) (hx : x = marginAdlFloorNat (effQtyCeilNat r.toNat (sideOi L.side M).toNat (sideRaw L.side M).toNat)

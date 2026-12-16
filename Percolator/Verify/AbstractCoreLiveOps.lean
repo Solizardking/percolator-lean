@@ -115,7 +115,7 @@ theorem compiled_liquidate_ins_buf_laws
       obtain ⟨oQ, oldQ, typedQ, -, -⟩ := ts.account
       have zQ : oQ.data.size = PflOff.size.toNat := portfolioLayout_totalSize ▸ typedQ.2.1
       obtain ⟨out, -⟩ := mode1_rest pf hi ts.frame FS.room rest
-      have victim {x : Ptr} (hit : TypedKernelInvPfl.PflFoot
+      have victim {x : Ptr} (hit : AbstractKernelInvPfl.PflFoot
           (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 2) x) : DirtyData b [0, 1, 2, 7] x := by
         obtain ⟨j, hj, hit, ndj, span⟩ := dirty_lift (pflFoot_inDirty b hnd P hit)
         exact ⟨j, hj, List.mem_append_left [7] hit, ndj, span⟩

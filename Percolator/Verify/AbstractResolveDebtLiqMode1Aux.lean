@@ -12,7 +12,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Math Percolator
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open TypedChainComposition TypedPnlSolvent AbstractResolveFrontedDebt
 open AbstractTradeWire1 AbstractTradeWire2 TypedLiqPhases AbstractLiqMode1Base TypedLiqId
-open TypedKernelInvPfl
+open AbstractKernelInvPfl
 open AbstractResolveDebtBase AbstractResolveDebtSettle AbstractExactCoreSpecSettleFrame AbstractResolveDebtLegOps
 open AbstractResolveDebtLegRaw AbstractResolveDebtDmp
 open AbstractResolveDebtRawDeltaA AbstractResolveDebtRawDelta

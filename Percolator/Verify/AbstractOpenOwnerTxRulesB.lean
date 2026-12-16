@@ -10,8 +10,8 @@ namespace Percolator.Verify.AbstractOpenOwnerTxRulesB
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.SymExec LeanSVM.Math
 open Percolator TypedChainComposition TypedCoreNoninterference TypedCoreOwnerScopedNi
 open Core.Kernels Core.Kernels.Specs Core.TradeAndLiqOps
-open AbstractCoreExactRules AbstractTradeWire1 AbstractTradeWire3 TypedKernelInvPfl
-open TypedTradeAndLiqSpecs AbstractOpenOwnerTxRulesA
+open AbstractCoreExactRules AbstractTradeWire1 AbstractTradeWire3 AbstractKernelInvPfl
+open AbstractTradeAndLiqSpecs AbstractOpenOwnerTxRulesA
 
 def ResolvedClaimCreditStep (d m p : Ptr) (pay pnl : UInt64) : SolanaM Unit := do
   if pay > 0 then
@@ -77,19 +77,19 @@ theorem resolvedClaimCredit_owner {d m p pay pnl : Ptr} {s t : SvmState}
 abbrev ClaimTxCore (dex mkt pfl : AccountView) (checked : SvmState) (i pay : UInt64)
     (beforePay beforeZero afterZero afterFree post : SvmState) : Prop :=
   (8 ≤ checked.stackSp.toNat → pay.toNat =
-    TypedTradeAndLiqSpecs.resolvedPayout (Market.read checked (AccountView.dataPtr mkt))
-      (TypedTradeAndLiqSpecs.legAt checked (AccountView.dataPtr pfl) i)) ∧
+    AbstractTradeAndLiqSpecs.resolvedPayout (Market.read checked (AccountView.dataPtr mkt))
+      (AbstractTradeAndLiqSpecs.legAt checked (AccountView.dataPtr pfl) i)) ∧
   pay.toNat ≤ (Market.read beforePay (AccountView.dataPtr mkt)).realizedPool.toNat ∧
   ResolvedClaimCreditStep dex.dataPtr mkt.dataPtr pfl.dataPtr pay
-    (TypedTradeAndLiqSpecs.legAt checked pfl.dataPtr i).posPnl beforePay = .ok () beforeZero ∧
+    (AbstractTradeAndLiqSpecs.legAt checked pfl.dataPtr i).posPnl beforePay = .ok () beforeZero ∧
   (PortfolioHeader.read beforeZero pfl.dataPtr).capital =
     (PortfolioHeader.read checked pfl.dataPtr).capital + pay ∧
   Leg.set_posPnl (legPtrAt (AccountView.dataPtr pfl) i) 0 beforeZero = .ok () afterZero ∧
   freeLegIfEmpty (AccountView.dataPtr pfl) i afterZero = .ok () afterFree ∧
   sweepResolvedDust (AccountView.dataPtr dex) (AccountView.dataPtr mkt) afterFree = .ok () post ∧
   (if (Market.read checked (AccountView.dataPtr mkt)).resolvedDen == 0 ||
-      (TypedTradeAndLiqSpecs.legAt checked (AccountView.dataPtr pfl) i).posPnl == 0 then pure 0
-    else LeanSVM.Math.mulDiv64 (TypedTradeAndLiqSpecs.legAt checked (AccountView.dataPtr pfl) i).posPnl
+      (AbstractTradeAndLiqSpecs.legAt checked (AccountView.dataPtr pfl) i).posPnl == 0 then pure 0
+    else LeanSVM.Math.mulDiv64 (AbstractTradeAndLiqSpecs.legAt checked (AccountView.dataPtr pfl) i).posPnl
       (Market.read checked (AccountView.dataPtr mkt)).resolvedNum
       (Market.read checked (AccountView.dataPtr mkt)).resolvedDen) checked = .ok pay beforePay
 
@@ -102,8 +102,8 @@ abbrev ClaimTxRulesBody (c : AccountDb) (metas : List TxAccMeta) (signers : List
     MemStackOr (serializeTxWithCpi c metas signers ix pid cpi) checked (fun _ => False) ∧
     findLegLoop pfl.dataPtr (Market.read checked mkt.dataPtr).marketId 0 checked = .ok i checked ∧
     i.toNat < 8 ∧ (Market.read checked (AccountView.dataPtr mkt)).status = STATUS_RESOLVED ∧
-    (TypedTradeAndLiqSpecs.legAt checked (AccountView.dataPtr pfl) i).side = SIDE_FLAT ∧
-    (TypedTradeAndLiqSpecs.legAt checked (AccountView.dataPtr pfl) i).rawBasis = 0 ∧
+    (AbstractTradeAndLiqSpecs.legAt checked (AccountView.dataPtr pfl) i).side = SIDE_FLAT ∧
+    (AbstractTradeAndLiqSpecs.legAt checked (AccountView.dataPtr pfl) i).rawBasis = 0 ∧
     ∃ (pay : UInt64) (beforePay beforeZero afterZero afterFree : SvmState),
       ClaimTxCore dex mkt pfl checked i pay beforePay beforeZero afterZero afterFree post
 
@@ -119,8 +119,8 @@ theorem claimRulesCore
     findLegLoop (AccountView.dataPtr (u.b.slotPtr 2))
       (Market.read s0 (AccountView.dataPtr (u.b.slotPtr 1))).marketId 0 s0 = .ok i s0 ∧
     i.toNat < 8 ∧ (Market.read s0 (AccountView.dataPtr (u.b.slotPtr 1))).status = STATUS_RESOLVED ∧
-    (TypedTradeAndLiqSpecs.legAt s0 (AccountView.dataPtr (u.b.slotPtr 2)) i).side = SIDE_FLAT ∧
-    (TypedTradeAndLiqSpecs.legAt s0 (AccountView.dataPtr (u.b.slotPtr 2)) i).rawBasis = 0 ∧
+    (AbstractTradeAndLiqSpecs.legAt s0 (AccountView.dataPtr (u.b.slotPtr 2)) i).side = SIDE_FLAT ∧
+    (AbstractTradeAndLiqSpecs.legAt s0 (AccountView.dataPtr (u.b.slotPtr 2)) i).rawBasis = 0 ∧
     ∃ (pay : UInt64) (beforePay beforeZero afterZero afterFree : SvmState),
       MemStackOr s0 beforePay (fun _ => False) ∧ StackRoom beforePay 2000 ∧
       ClaimTxCore (u.b.slotPtr 0) (u.b.slotPtr 1) (u.b.slotPtr 2)

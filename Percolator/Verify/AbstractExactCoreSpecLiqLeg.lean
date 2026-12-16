@@ -13,7 +13,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.MathAuto
 open LeanSVM.Verify.PeelFrameAuto hiding pubkeyIsZero StackRoom StackStep
 open LeanSVM.Verify.SvmPeel LeanSVM.Math Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.AbstractExactCoreSpecLiqModel Percolator.Verify.TypedLiqPhases
-open Percolator.Verify.TypedKernelInvPfl
+open Percolator.Verify.AbstractKernelInvPfl
 
 variable {d m p : Ptr} {i : UInt64} {s0 s s' : SvmState} {D : Dex} {M : Market} {H : PortfolioHeader} {L : Leg}
 

@@ -10,7 +10,7 @@ open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritabl
   requireKeyNe getClockSlot
 open LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs Percolator Percolator.Core.Kernels
   Percolator.Core.Kernels.Specs AbstractWindDownAndLiveness AbstractWindDownTrace TypedGeneralLiveness
-  AbstractWindDownLosingLeg AbstractLiqMultiCoverA AbstractLiqMultiFinalA TypedLiveRefresh AbstractWindDownDynActive
+  AbstractWindDownLosingLeg AbstractLiqMultiCoverA AbstractLiqMultiFinalA AbstractLiveRefresh AbstractWindDownDynActive
 
 theorem winner_or_wd_exists {d m p : Ptr} {i : UInt64} (f : Frame d m p (legPtrAt p i))
     {s0 s : SvmState} {D : Dex} {M : Market} {H : PortfolioHeader} {L : Leg}

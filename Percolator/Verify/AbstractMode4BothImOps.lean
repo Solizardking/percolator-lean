@@ -6,7 +6,7 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractMode4BothImOps
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Math LeanSVM.Verify.TxCommitAuto
 open LeanSVM.Verify.AgaveAuto LeanSVM.Verify.CpiInvokeAuto Percolator Percolator.Core Percolator.Core.Kernels
-open Percolator.Core.TradeAndLiqOps TypedChainComposition AbstractTradeWire3 TypedKernelInvPfl AbstractMarketSumsT3
+open Percolator.Core.TradeAndLiqOps TypedChainComposition AbstractTradeWire3 AbstractKernelInvPfl AbstractMarketSumsT3
 open AbstractMarketSumsT4 TypedOpenEquityKernels AbstractOpenStepFrames AbstractMode4BothImCore
 open AbstractMode4BothImModes AbstractMode4BothImNetted
 
@@ -181,7 +181,7 @@ theorem handleTrade_bothIm {c : AccountDb} {metas : List TxAccMeta} {signers : L
   have hRoom : StackRoom (b.sPreCpi hCpi) 3456 := ⟨(by decide : 3456 ≤ STACK_MEM_HI.toNat), Nat.le_refl _⟩
   obtain ⟨execPrice, hRun⟩ := pure_ite_bind hRun
   svm_symexec hRun 2
-  rcases TypedTradeAndLiqSpecs.ifRun hRun with ⟨_, hRun⟩ | ⟨_, hRun⟩
+  rcases AbstractTradeAndLiqSpecs.ifRun hRun with ⟨_, hRun⟩ | ⟨_, hRun⟩
   · svm_symexec hRun 2
     exact op11_post_helper b qf hRoom rfl hRun
   · svm_symexec hRun 1

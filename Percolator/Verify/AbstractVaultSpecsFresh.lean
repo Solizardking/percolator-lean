@@ -167,7 +167,7 @@ private theorem trail_leg {f lp ctx cur : Ptr} {s t : SvmState}
     FreshFrame 40 s t ∧ TrailLeg s lp (s.readU64 (ctx + 0)) (s.readU64 (ctx + 24)) (s.readU64 (ctx + 32)) cur := by
   unfold verifyLegMktFresh at h
   svm_symexec +split h using [FreshCtx.get_progId, FreshCtx.get_mktArr, FreshCtx.get_nArr,
-    FreshCtx.get_trailStart, FreshCtx.get_trailCnt, TypedTradeAndLiqSpecs.findMktInTrailLoop_readback, live_leg]
+    FreshCtx.get_trailStart, FreshCtx.get_trailCnt, AbstractTradeAndLiqSpecs.findMktInTrailLoop_readback, live_leg]
   subst hs₁
   exact ⟨hverifyLegFreshAgainstMkt_1, mFound, hreq, hfindMktInTrailLoop, (hfindMktInTrailLoop_1 hreq).1,
     (hfindMktInTrailLoop_1 hreq).2, hverifyLegFreshAgainstMkt_2, hverifyLegFreshAgainstMkt_3,

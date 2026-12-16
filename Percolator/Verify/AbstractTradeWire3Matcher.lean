@@ -6,7 +6,7 @@ open LeanSVM.Verify.MathAuto (toNat_add_eq toNat_sub_eq toNat_mul_eq checkedAdd6
 open Percolator
 open Percolator.Core.Kernels hiding getClockSlot
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
-open TypedKernelInvPfl (closeCap_frame portfolioReads)
+open AbstractKernelInvPfl (closeCap_frame portfolioReads)
 open Percolator.Verify.TypedChainComposition
 open Percolator.Verify.TypedVaultWire (DirtyOK stepFacts_core)
 open TypedArrayAuto
@@ -162,7 +162,7 @@ theorem matcherCall_spec {c metas signers ix progId k} {b : TxSlotBundle c metas
     · simp (config := { decide := true }) only [w0, w1, w2, w3, CPI.TOKEN_PROG_W0, CPI.TOKEN_PROG_W1,
         CPI.TOKEN_PROG_W2, CPI.TOKEN_PROG_W3, positive, opcode, Prod.mk.injEq, false_and, ↓reduceIte] at policy
 /-- H2b per-opening-leg IM enforcement trace across `settleMatcherOffersLoop`:
-    extends `TypedTradeAndLiqSpecs.MatcherSettlement` with BOTH mode 4 (`NettedOpenImEnforced`)
+    extends `AbstractTradeAndLiqSpecs.MatcherSettlement` with BOTH mode 4 (`NettedOpenImEnforced`)
     and mode 0 (`PortImOk corePost long corePre.slot ∧ PortImOk corePost short corePre.slot`)
     checked at intermediate exit `corePost` BEFORE entering the next leg `(i + 1)`. -/
 inductive MatcherSettlementIm (dex taker lp ctx : Ptr) : UInt64 → SvmState → SvmState → Prop
@@ -185,7 +185,7 @@ inductive MatcherSettlementIm (dex taker lp ctx : Ptr) : UInt64 → SvmState →
       MatcherSettlementIm dex taker lp ctx i s post
 theorem MatcherSettlementIm.toMatcherSettlement {dex taker lp ctx : Ptr} {i : UInt64} {s post : SvmState}
     (h : MatcherSettlementIm dex taker lp ctx i s post) :
-    Percolator.Verify.TypedTradeAndLiqSpecs.MatcherSettlement dex taker lp ctx i s post := by
+    Percolator.Verify.AbstractTradeAndLiqSpecs.MatcherSettlement dex taker lp ctx i s post := by
   induction h with
   | done hDone => exact .done hDone
   | leg hi hk hV hP1 hP2 hQ1 hQ2 hL1 hL2 hCore _ ih =>

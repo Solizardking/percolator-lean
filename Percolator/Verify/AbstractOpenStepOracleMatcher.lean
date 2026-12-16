@@ -177,7 +177,7 @@ theorem handleTradeWithMatcher_step_equity
               (matcherRespAt sPost (AccountView.dataPtr (accPtr ACC_MEM_LO (txAccSpecs c metas signers) 5))) k 0
               (PortfolioSnap.ofAcct pre) (PortfolioSnap.ofAcct after) ∧
             PortfolioInactiveZeroPnl after)) := by
-  have hAuth := TypedTradeAndLiqSpecs.handleTradeWithMatcher_auth_spec hB hCpi hRun
+  have hAuth := AbstractTradeAndLiqSpecs.handleTradeWithMatcher_auth_spec hB hCpi hRun
   obtain ⟨ctx⟩ := openMatcherPrefix hB hPol hRun
   let b := fullBundle hB w.progId
   have hkNatEq : ctx.k8.toUInt64.toNat = (byteArrayRead ix 1).toNat := by
@@ -208,7 +208,7 @@ theorem handleTradeWithMatcher_step_equity
       (hdr_unchanged_of_memStackOr_dirtyDataSlots b (ctx.hSettleMemPre.trans_union hLoopStack) ctx.lp.nd (by simp))
     have hSnapPre := pre_portfolio_snap b ctx.lp.nd ctx.lp.fits
     obtain ⟨_, _, _, _, hCleanPre⟩ := pre_portfolio_read b ctx.lp.nd ctx.lp.fits
-    obtain ⟨hHdrEq, hLegsEq⟩ := TypedKernelInvPfl.portfolioReads (owned_valid' ctx.lp)
+    obtain ⟨hHdrEq, hLegsEq⟩ := AbstractKernelInvPfl.portfolioReads (owned_valid' ctx.lp)
       fun x hx => (cleanSlotData b ctx.hSettleMemPre ctx.lp.nd (by simp) ctx.lp.fits hx).symm
     have hEnPre : (pflOf pre).matcherCtx ≠ Pubkey.zero := by
       rw [show bAuth.key 3 = pKey from hTgt.symm, lookup] at hLpAOld

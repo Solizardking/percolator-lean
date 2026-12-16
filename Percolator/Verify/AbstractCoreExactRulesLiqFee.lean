@@ -28,7 +28,7 @@ private theorem cb_postFresh (dex mkt victim liqTok mint vault tokProg : Account
       StepOK s0 sFeeIn 56 ∧ liqFeeBlock (AccountView.dataPtr dex) (AccountView.dataPtr victim) lp freeCap legLock liqFee
         tokProg vault mint liqTok (AccountView.keyPtr dex) sFeeIn = .ok () sFee ∧ tail sFee = .ok () sPost := by
   unfold liqPostFresh at h
-  svm_symexec +split h using [cb_sEff, effQtyCeil, TypedKernelInvPfl.closeCap_frame, margin_frame]
+  svm_symexec +split h using [cb_sEff, effQtyCeil, AbstractKernelInvPfl.closeCap_frame, margin_frame]
   all_goals
     have same : Market.read s0₂ mkt.dataPtr = Market.read s0 mkt.dataPtr := by svm_frame_close
     have hb : s0₂.readU64 (mkt.dataPtr + Market.liqFeeBpsOff) = _ := congrArg Market.liqFeeBps same
@@ -192,7 +192,7 @@ theorem handleLiquidate_rejects_healthy_victim
     have := hExt.1
     grind only [SvmStep.ok.injEq, Prod.mk.injEq, UInt64.toNat_zero]
 /-! ### Op 12 anti-selective liquidation: siblings are fresh -/
-open Percolator.Core.TradeAndLiqOps Percolator.Verify.AbstractTradeWire3 Percolator.Verify.TypedKernelInvPfl
+open Percolator.Core.TradeAndLiqOps Percolator.Verify.AbstractTradeWire3 Percolator.Verify.AbstractKernelInvPfl
 /-- **F-08 (Op 12 anti-selective liquidation).** On a successful compiled `handleLiquidate` over
 valid accounts, every *other* open leg `j ≠ slotIdx` of the victim's portfolio — read from the
 **pre-execution** memory `s` — was refreshed in the current slot: `lastRefreshSlot = curSlot`.
@@ -217,7 +217,7 @@ theorem op12_anti_selective_sibling_fresh
   have e := (Leg.read_eq_of_memStackOr (pf.leg hj).vl hSetup.1 fun _ _ h => h).trans
     ((Ctx.other_leg pf hi hj (Ne.symm hne) c).trans (Leg.read_eq_of_memStackOr (pf.leg hj).vl hIn.1 fun _ _ h => h))
   rw [← e]
-  exact TypedTradeAndLiqSpecs.checkAllLegsFreshLoop_snapshot (portfolio_frame pf.vp) hRoomD4 hFreshEq j hj
+  exact AbstractTradeAndLiqSpecs.checkAllLegsFreshLoop_snapshot (portfolio_frame pf.vp) hRoomD4 hFreshEq j hj
 /-- **Issue #46 (compiled `handleLiquidate`, mode 0): the ADL floor is never violated on a live market.**
 For a successful compiled `handleLiquidate` with `mode = 0`, let `M` be the market at the tail entry `sFee`
 (after the vault-signed fee CPI) and `M'` the market at `sPost`. Then, with `rawClose` the exact compiled close

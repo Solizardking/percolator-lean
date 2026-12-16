@@ -44,7 +44,7 @@ private theorem open_withdraw_fresh {c metas signers ix pid hCpi} {post : SvmSta
   have room : StackRoom input 769 := by
     change 769 ≤ (STACK_MEM_HI - 80).toNat ∧ (STACK_MEM_HI - 80).toNat ≤ STACK_MEM_HI.toNat
     exact ⟨by decide, by decide⟩
-  have frame := (TypedTradeAndLiqSpecs.freshLoop_frame (portfolioLayout.frame_of_spanValid vp)
+  have frame := (AbstractTradeAndLiqSpecs.freshLoop_frame (portfolioLayout.frame_of_spanValid vp)
     _ _ 0 true (room.mono (by decide)) loop).1
   have setup : MemStackOr clk input (fun _ => False) := fun x outside => by
     have above : STACK_MEM_HI.toNat ≤ x.toNat := Nat.le_of_not_gt fun bad => outside (.inl bad)

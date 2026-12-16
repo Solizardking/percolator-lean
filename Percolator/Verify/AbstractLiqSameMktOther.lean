@@ -10,12 +10,12 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.Typed
 open Percolator.Core Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Core.TradeAndLiqOps
 open Percolator.Verify Percolator.Verify.AbstractCoreExactRules Percolator.Verify.TypedLiqPhases
-open Percolator.Verify.AbstractLiqMode1Base Percolator.Verify.TypedLiqId Percolator.Verify.TypedKernelInvPfl
+open Percolator.Verify.AbstractLiqMode1Base Percolator.Verify.TypedLiqId Percolator.Verify.AbstractKernelInvPfl
 open Percolator.Verify.AbstractTradeWire1 Percolator.Verify.AbstractTradeWire2
 open Percolator.Verify.TypedChainComposition
 open Percolator.Verify.TypedLiqPartialBase Percolator.Verify.TypedLiqSettleSpec
 open Percolator.Verify.TypedLiqTailPost
-open Percolator.Verify.TypedLiqFeeCpi Percolator.Verify.TypedLiqPrefix
+open Percolator.Verify.AbstractLiqFeeCpi Percolator.Verify.TypedLiqPrefix
 
 namespace Percolator.Verify.AbstractLiqSameMktOther
 
@@ -28,7 +28,7 @@ theorem findOrAllocLegSlot_other_and_mid {d m p : Ptr} (pf : PFrame d m p)
     ((Leg.read s (legPtrAt p i)).active = 0 ∨ (Leg.read s (legPtrAt p i)).marketId = mid) ∧
     (Leg.read t (legPtrAt p i)).marketId = mid ∧
     (∀ j : UInt64, j.toNat < 8 → j ≠ i → Leg.read t (legPtrAt p j) = Leg.read s (legPtrAt p j)) := by
-  have alloc := TypedKernelInvPfl.allocation_effect pf h
+  have alloc := AbstractKernelInvPfl.allocation_effect pf h
   unfold findOrAllocLegSlot at h
   obtain ⟨found, s1, hFind, hRest⟩ := (bind_ok_iff ..).mp h
   obtain ⟨hs1, hRes⟩ := findLegLoop_spec (h := hFind)

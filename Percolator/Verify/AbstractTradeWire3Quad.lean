@@ -6,20 +6,20 @@ open LeanSVM.Verify.MathAuto (toNat_add_eq toNat_sub_eq toNat_mul_eq checkedAdd6
 open Percolator
 open Percolator.Core.Kernels hiding getClockSlot
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
-open TypedKernelInvPfl (closeCap_frame portfolioReads)
+open AbstractKernelInvPfl (closeCap_frame portfolioReads)
 open Percolator.Verify.TypedChainComposition
 open Percolator.Verify.TypedVaultWire (DirtyOK stepFacts_core)
 open TypedArrayAuto
 attribute [local svm_symexec_rule] step_kernelClock
 private theorem rawLeg_pres {d m p i raw cur : Ptr} {s t : SvmState} {side : Option UInt8}
     (pf : PFrame d m p) (hi : i.toNat < 8) (hAct : (Leg.read s (legPtrAt p i)).active ≠ 0) (room : StackRoom s 40)
-    (run : TypedKernelInvPfl.rawLegOp m p i raw cur side s = .ok () t) :
+    (run : AbstractKernelInvPfl.rawLegOp m p i raw cur side s = .ok () t) :
     Dex.read t d = Dex.read s d ∧ MktPres (Market.read s m) (Market.read t m) ∧ PflPres s t p ∧
     (Leg.read t (legPtrAt p i)).active = (Leg.read s (legPtrAt p i)).active ∧
     (∀ j : UInt64, j.toNat < 8 → j ≠ i → Leg.read t (legPtrAt p j) = Leg.read s (legPtrAt p j)) ∧
     MemBelowSpOr s t (MktPflWall m p) ∧ StackStep s t 40 ∧ t.slot = s.slot := by
-  obtain ⟨_, _, _, c, move⟩ := TypedKernelInvPfl.rawLeg_effect pf hi room run
-  have frame := TypedKernelInvPfl.rawLeg_frame pf hi room run
+  obtain ⟨_, _, _, c, move⟩ := AbstractKernelInvPfl.rawLeg_effect pf hi room run
+  have frame := AbstractKernelInvPfl.rawLeg_frame pf hi room run
   have ⟨pfl, active, other⟩ := portfolio_of_lockMove pf hi hAct c move
   exact ⟨c.rd, c.rm ▸ ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, id⟩, pfl, active, other, frame.mem, frame.stack, frame.slotEq⟩
 theorem creditLegRaw_pres {d m p : Ptr} (pf : PFrame d m p) {slotIdx : UInt64} (hi : slotIdx.toNat < 8)
@@ -194,7 +194,7 @@ theorem sideCap_qrule {oi rM rL q r : UInt64} (hlo : 16 ≤ s.stackSp.toNat)
 theorem requireIm_qrule {fc : Ptr} (qf : Q.QF) (hlo : 320 ≤ s.stackSp.toNat)
     (hHi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat) (h : requirePortfolioIm (Q.p b) fc cur s = .ok () s') :
     SymExec.SymFrame (fun _ => False) s s' ∧ StackStep s s' 320 ∧ PortImOk s' (Q.p b) cur :=
-  have ⟨hFresh, hTot⟩ := TypedTradeAndLiqSpecs.requirePortfolioIm_header h
+  have ⟨hFresh, hTot⟩ := AbstractTradeAndLiqSpecs.requirePortfolioIm_header h
   have ⟨st, hAll⟩ := checkAllLegsFreshLoop_stepB (qf.pfb b) fc cur 0 true ⟨hlo, hHi⟩ hFresh
   ⟨⟨st.2.1, st.1.2, st.2.2⟩, st.1, hTot, fun j hj hAct hSide =>
     ⟨(hAll j (Nat.zero_le _) hj hAct hSide).1, (hAll j (Nat.zero_le _) hj hAct hSide).2 rfl⟩⟩
@@ -229,12 +229,12 @@ theorem settle_flow {rr : UInt64} (qf : Q.QF) (hi : i.toNat < 8)
 private theorem rawLeg_flow {side : Option UInt8} {raw : UInt64} (qf : Q.QF) (hi : i.toNat < 8)
     (active : (Leg.read s (legPtrAt (Q.p b) i)).active ≠ 0) (lo : 40 ≤ s.stackSp.toNat)
     (high : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
-    (run : TypedKernelInvPfl.rawLegOp Q.m (Q.p b) i raw cur side s = .ok () s') :
+    (run : AbstractKernelInvPfl.rawLegOp Q.m (Q.p b) i raw cur side s = .ok () s') :
     (SymExec.SymFrame Q.W s s' ∧ StackStep s s' 40 ∧ QR Q s s' ∧ AK Q s s') ∧
       TradeCreditFlow Q.d (Q.p true) (Q.p false) s s' 0 :=
   have hBD : (Market.read s' Q.m).buffer = (Market.read s Q.m).buffer ∧
       (Market.read s' Q.m).cumBadDebtPaid = (Market.read s Q.m).cumBadDebtPaid := by
-    obtain ⟨_, _, _, c, _⟩ := TypedKernelInvPfl.rawLeg_effect (qf.pfb b) hi ⟨lo, high⟩ run
+    obtain ⟨_, _, _, c, _⟩ := AbstractKernelInvPfl.rawLeg_effect (qf.pfb b) hi ⟨lo, high⟩ run
     rw [c.rm]
     exact ⟨rfl, rfl⟩
   have ⟨hD, hM, hP, hA, hO, hMem, hSt, hSl⟩ := rawLeg_pres (qf.pfb b) hi active ⟨lo, high⟩ run

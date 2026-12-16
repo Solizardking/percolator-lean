@@ -58,8 +58,8 @@ theorem core_md {args : Ptr} (qf : QuadFrame d m pL pS) (room : MathSpecs.StackR
     financial_stack qf.pfL (c.to_memStackOr room.2)
   by_cases m0 : s.readU8 (args + TradeArgs.modeOff) = 0
   · obtain ⟨s1, s2, s3, s4, s5, iL, iS, p, hiL, hiS, rd, -, -, -, st⟩ := tradeCore_open_exact qf room m0 h
-    have a2 := TypedKernelInvPfl.allocation_effect qf.pfL p.allocL
-    have a3 := TypedKernelInvPfl.allocation_effect qf.pfS p.allocS
+    have a2 := AbstractKernelInvPfl.allocation_effect qf.pfL p.allocL
+    have a3 := AbstractKernelInvPfl.allocation_effect qf.pfS p.allocS
     have r3 := ((r1 p.clockStack).of_sp_eq a2.stack).of_sp_eq a3.stack
     exact ⟨st, (c0 p.clock).trans (.trans (.of_mkt_eq a2.market) (.trans (.of_mkt_eq a3.market)
       ((settle2_md qf hiL hiS r3 p.settleL p.settleS).trans (.of_fields (rd.mkt ▸ open_fields ..))))), st.2⟩
@@ -71,7 +71,7 @@ theorem core_md {args : Ptr} (qf : QuadFrame d m pL pS) (room : MathSpecs.StackR
   by_cases m23 : s.readU8 (args + TradeArgs.modeOff) = 2 ∨ s.readU8 (args + TradeArgs.modeOff) = 3
   · obtain ⟨s1, s3, s4, s5, iL, iS, oiSide, rM, x, sx, p, hiL, hiS, -, -, -, rd, -, -, st⟩ :=
       tradeCore_handoff_exact qf room m23 h
-    have a3 := TypedKernelInvPfl.allocation_effect qf.pfS p.alloc
+    have a3 := AbstractKernelInvPfl.allocation_effect qf.pfS p.alloc
     exact ⟨st, (c0 p.clock).trans (.trans (.of_mkt_eq a3.market)
       ((settle2_md qf hiL hiS ((r1 p.clockStack).of_sp_eq a3.stack) p.settleL p.settleS).trans
         (.of_fields (rd.mkt ▸ handoff_fields ..)))), st.2⟩
@@ -141,7 +141,7 @@ private theorem jp_md {sub : Ptr} {rem2 : UInt64} {s0 : SvmState} (qf : Q.QF) (h
     (h : tailJp Q.d Q.m (Q.p true) (Q.p false) sub rem2 s = .ok () s') :
     MathSpecs.StackStep s s' 1056 ∧ Md s s' Q.d Q.m := by
   unfold tailJp at h
-  rcases TypedTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
+  rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
   · obtain ⟨_, ⟨⟩, q⟩ := sub_md (k := pure) (b := true) qf hSub h0 hs hR
       (by simpa only [bind_pure, Bool.not_true] using h)
     exact q
@@ -153,7 +153,7 @@ theorem tail_md {sub : Ptr} {mid rem1 : UInt64} {s0 : SvmState} (qf : Q.QF)
     (h : nettedTail Q.d Q.m (Q.p true) (Q.p false) sub mid rem1 s = .ok () s') :
     MathSpecs.StackStep s s' 2128 ∧ Md s s' Q.d Q.m := by
   unfold nettedTail at h
-  rcases TypedTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
+  rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
   · have hR3 : MathSpecs.StackRoom s 16 := ⟨by omega, by omega⟩
     svm_symexec h 2 using [legCap_rule]
     have q3b := ms_of_mem qf (by omega) hframe.mem hstack
@@ -166,9 +166,9 @@ theorem tail_md {sub : Ptr} {mid rem1 : UInt64} {s0 : SvmState} (qf : Q.QF)
       obtain ⟨s4, hJp, q4⟩ := sub_md qf hSub h0 (by omega) (by omega) hSubRun
       have ⟨a5l, a5r⟩ := q4.1
       exact MS.mono (MS.trans q3b (MS.trans q4 (jp_md qf hSub h0 (by omega) (by omega) hJp))) (by omega)
-    rcases TypedTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
+    rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
     · exact finish h
-    rcases TypedTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
+    rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
     · exact finish h
     · exact MS.mono (MS.trans q3b (jp_md qf hSub h0 (by omega) (by omega) h)) (by omega)
   · exact MS.mono (jp_md qf hSub h0 hs (by omega) h) (by omega)

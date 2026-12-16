@@ -187,7 +187,7 @@ theorem liq_commit_effect {progId : Pubkey} {c : AccountDb} {w : AbstractWorld}
       have zQ : (c.acctOrEmpty (metas[7]'(Nat.lt_of_lt_of_le (by decide) b8.hLen)).key).data.size = PflOff.size.toNat :=
         acctOrEmpty_eq_of_lookup eQ ▸ portfolioLayout_totalSize ▸ typedQ.2.1
       obtain ⟨hU2, hK2, -, -, -⟩ := mode1_rest pf hi ts.frame FI.room rest
-      have victim {x : Ptr} (h : TypedKernelInvPfl.PflFoot (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 2) x) :
+      have victim {x : Ptr} (h : AbstractKernelInvPfl.PflFoot (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 2) x) :
           DirtyData b [0, 1, 2, 7] x :=
         let ⟨j, hj, mem, nj, lo, hi⟩ := dirty_lift (pflFoot_inDirty b hnd accounts h)
         ⟨j, hj, List.mem_append_left [7] mem, nj, lo, hi⟩
@@ -390,7 +390,7 @@ theorem liq_commit_effect {progId : Pubkey} {c : AccountDb} {w : AbstractWorld}
       (fun ⟨hPos, _, hNe, vB, lB, hV, hL, hLe, hNoOv, hS, _⟩ => ⟨hPos, b.key 3, vB, lB, hNe, hV, hL, hLe, hNoOv, hS⟩)
   · have hLeg0 : Leg.read (b.sPreCpi hCpi) (legPtrAt (b.dataPtr 2) slotIdx) = legOf accounts.oP slotIdx.toNat := by
       have h1 := Leg.read_eq_of_mem_agree (pf.leg hi).vl (fun x _ => (congrFun hMem0 x).symm)
-      have h2 := TypedKernelInvPfl.chain_leg_eq_read accounts.pf.vp accounts.agP hi
+      have h2 := AbstractKernelInvPfl.chain_leg_eq_read accounts.pf.vp accounts.agP hi
       rw [UInt64.ofNat_toNat] at h2
       exact h1.trans h2.symm
     have hLegMid : (legOf accounts.oP slotIdx.toNat).marketId = (mktOf accounts.oM).marketId := by

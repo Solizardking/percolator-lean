@@ -615,7 +615,7 @@ def resolvedMarketOf (m : Market) : Market :=
            resolvedDen := m.totalPosPnl, insFronted := 0 }
 
 /-- Pro-rata payout of a resolved claim of `c` units: `⌊c * resolvedNum / resolvedDen⌋`,
-    matching `TypedTradeAndLiqSpecs.resolvedPayout` and the pure `claimPay`. -/
+    matching `AbstractTradeAndLiqSpecs.resolvedPayout` and the pure `claimPay`. -/
 def resolvedPayoutOf (m : Market) (c : Nat) : Nat :=
   c * m.resolvedNum.toNat / m.resolvedDen.toNat
 

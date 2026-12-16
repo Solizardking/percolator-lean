@@ -72,7 +72,7 @@ theorem jp_run {d m pB pS sub : Ptr} (qf : QuadFrame d m pB pS) {key px fc rem2 
     (h : tailJp d m pB pS sub rem2 s = .ok () t) :
     OpenPhase d m pB pS sub key aw px fc rem2 s t ∧ StackStep s t 1056 := by
   unfold tailJp at h
-  rcases TypedTradeAndLiqSpecs.ifRun h with ⟨hp, h⟩ | ⟨hn, h⟩
+  rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨hp, h⟩ | ⟨hn, h⟩
   · obtain ⟨u, sr, st, -, hk⟩ := sub_run (k := pure) qf room hSubLo hSubHi inv
       (by simpa only [bind_pure] using h)
     obtain ⟨-, rfl⟩ := (pure_ok_iff ..).mp hk
@@ -87,7 +87,7 @@ theorem tail_run {d m pB pS sub : Ptr} (qf : QuadFrame d m pB pS) {key px fc mid
     (h : nettedTail d m pB pS sub mid rem1 s = .ok () t) :
     HandPhase d m pB pS sub key aw px fc mid rem1 s t ∧ StackStep s t 2128 := by
   unfold nettedTail at h
-  rcases TypedTradeAndLiqSpecs.ifRun h with ⟨hp, h⟩ | ⟨hn, h⟩
+  rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨hp, h⟩ | ⟨hn, h⟩
   · obtain ⟨remS, sRS, hCS, h⟩ := (bind_ok_iff ..).mp h
     obtain ⟨fS, stS⟩ := legCap_frame (room.mono (by decide)) hCS
     have rS := stS.room_after (need := 2120) room
@@ -102,14 +102,14 @@ theorem tail_run {d m pB pS sub : Ptr} (qf : QuadFrame d m pB pS) {key px fc mid
       rw [kB, kS]
       exact inv
     have st0 := stS.trans stB
-    rcases TypedTradeAndLiqSpecs.ifRun h with ⟨hS, h⟩ | ⟨hS, h⟩
+    rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨hS, h⟩ | ⟨hS, h⟩
     · obtain ⟨s2, sr, st, inv2, h⟩ := sub_run qf.swap (rB.mono (by decide)) lo hSubHi invB h
       obtain ⟨op, st3⟩ := jp_run qf (st.room_after (need := 1056) rB) (Nat.le_trans st.2 lo) hSubHi inv2 h
       have e : hoQty rem1 remS remB = if rem1 < remS then rem1 else remS := ite_eq_left hS
       exact ⟨⟨fun _ => ⟨remS, remB, sRS, sRB, s2, hCS, hCB, room.mono (by decide), rS.mono (by decide),
         Or.inl ⟨hS, e ▸ sr⟩, e ▸ op⟩, fun hn => absurd hp hn⟩,
         KernelSpecs.stackStep_mono ((st0.trans st).trans st3) (by decide)⟩
-    rcases TypedTradeAndLiqSpecs.ifRun h with ⟨hB, h⟩ | ⟨hB, h⟩
+    rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨hB, h⟩ | ⟨hB, h⟩
     · obtain ⟨s2, sr, st, inv2, h⟩ := sub_run qf (rB.mono (by decide)) lo hSubHi invB h
       obtain ⟨op, st3⟩ := jp_run qf (st.room_after (need := 1056) rB) (Nat.le_trans st.2 lo) hSubHi inv2 h
       have e : hoQty rem1 remS remB = if rem1 < remB then rem1 else remB :=
@@ -210,7 +210,7 @@ theorem tradeNettedCore_run {d m pB pS args : Ptr} {aw : UInt8} {key qty px fc :
   have hF : SymExec.MemBelowBoundOr STACK_MEM_HI.toNat sB sB₄ (fun _ => False) := by svm_frame_close
   have r0 := hstack.room_after (need := 3312) rB
   have stPre := (stA.trans stB).trans hstack
-  rcases TypedTradeAndLiqSpecs.ifRun h with ⟨hp, h⟩ | ⟨hn, h⟩
+  rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨hp, h⟩ | ⟨hn, h⟩
   · obtain ⟨s1, sr, st, inv1, h⟩ := sub_run1 qf.swap (r0.mono (by decide)) hSubLo hSubHi inv h
     obtain ⟨hand, stT⟩ := tail_run qf (st.room_after (need := 2256) r0 |>.mono (by decide))
       (Nat.le_trans st.2 hSubLo) hSubHi inv1 h

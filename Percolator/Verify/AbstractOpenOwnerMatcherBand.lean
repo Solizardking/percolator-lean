@@ -11,7 +11,7 @@ namespace Percolator.Verify.AbstractOpenOwnerMatcherBand
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator TypedChainComposition TypedCoreNoninterference TypedCoreOwnerScopedNi
 open Core.Kernels Core.Kernels.Specs Core.TradeAndLiqOps
-open AbstractCoreExactRules AbstractTradeWire1 AbstractTradeWire3 TypedKernelInvPfl
+open AbstractCoreExactRules AbstractTradeWire1 AbstractTradeWire3 AbstractKernelInvPfl
 open AbstractCoreLiveRules AbstractCoreLiveInsBuf AbstractCoreLiveClaim AbstractCoreLiveTradeCore
 open AbstractOpenOwnerMatcherDefs AbstractOpenOwnerBandFrame
 open AbstractOpenOwnerQuadFrame AbstractOpenOwnerTradeCore AbstractOpenOwnerTrade
@@ -169,7 +169,7 @@ theorem tradeDispatch_band {d m l r args : Ptr} {mode : UInt8} {s t : SvmState}
         BPS_DEN.toNat := by
   have oriented : QuadFrame d m (cond takerLong l r) (cond takerLong r l) := takerLong.casesOn qf.swap qf
   let Q : OwnerQuad := ⟨d, m, fun b => cond b (cond takerLong l r) (cond takerLong r l)⟩
-  exact (TypedTradeAndLiqSpecs.ifRun run).elim
+  exact (AbstractTradeAndLiqSpecs.ifRun run).elim
     (fun h => tradeNettedCore_zero_limit_band (Q := Q) oriented room wide positive h.2)
     (fun h => tradeCore_zero_limit_band (Q := Q) oriented (room.mono (by decide)) (fun _ => wide) positive h.2)
 
@@ -193,7 +193,7 @@ theorem matcherCoreExec_from_dispatch {d taker lp ctx arr args mkt price qty : P
     MatcherCoreExec d taker lp ctx i s next := by
   dsimp only [MatcherCoreExec]
   rw [ctxArr, ctxArgs, marketRead, modeRead, ← priceRead, ← qtyRead]
-  rcases TypedTradeAndLiqSpecs.ifRun run with ⟨mode4, actual⟩ | ⟨mode4, actual⟩
+  rcases AbstractTradeAndLiqSpecs.ifRun run with ⟨mode4, actual⟩ | ⟨mode4, actual⟩
   · refine Or.inl ⟨by simpa only [beq_iff_eq] using mode4, ?_⟩
     rw [argsState] at actual
     simpa only [Bool.cond_eq_ite] using actual

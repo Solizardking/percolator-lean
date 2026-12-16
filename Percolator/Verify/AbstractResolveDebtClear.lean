@@ -42,7 +42,7 @@ theorem clearDeadLeg_preserves_debtChainInv (inv : DebtChainInv w.progId c pKeys
   obtain ⟨-, hMktC, hHdrC, hLegC, hLegsC⟩ := pre_reads u r.stack
   obtain ⟨sf, mid, s3, settle, freshMem, room3, rest⟩ := r.body
   have hCertMem : MemStackOr u.b.sPre sPost
-      (TypedKernelInvPfl.PflFoot (u.b.dataPtr 0) (u.b.dataPtr 1) (u.b.dataPtr 2)) :=
+      (AbstractKernelInvPfl.PflFoot (u.b.dataPtr 0) (u.b.dataPtr 1) (u.b.dataPtr 2)) :=
     fun x hx => (r.cert.1 x hx).trans (congrFun hs x)
   have hIdent : DMId u.b.sPre sPost (u.b.dataPtr 0) (u.b.dataPtr 1) (u.b.dataPtr 2) :=
     (dmp_init_id u).trans r.cert.2.1

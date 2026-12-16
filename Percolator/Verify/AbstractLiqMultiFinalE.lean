@@ -3,7 +3,7 @@ namespace Percolator.Verify.AbstractLiqMultiFinalE
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.MathAuto Percolator Percolator.Core.Kernels
   Percolator.Core.Kernels.Specs TypedGeneralLiveness AbstractLiqMultiExistsA AbstractLiqMultiExistsF
   AbstractLiqMultiExistsG AbstractLiqForwardHelpers AbstractWindDownAndLiveness
-  TypedKernelInvPfl AbstractLiqMode1ExistsA
+  AbstractKernelInvPfl AbstractLiqMode1ExistsA
   AbstractLiqMode1ExistsB AbstractLiqMode1HelpersA AbstractLiqMode1HelpersB AbstractLiqMode1StackFrame
   LeanSVM.Verify.HandlerAuto AbstractLiqMultiFinalD AbstractLiqMultiMode1A
 /-- Construct the actual Mode 1 tail from post-fee account resources, with exact post-`totalMm`. -/
@@ -31,7 +31,7 @@ theorem mode1_takeover_exists_exact {s : SvmState} (h : TakeoverResources s) :
     (by simpa [allocLeg] using h.risk) h.kfits
   have hIK' : nIK.toNat = newMarginNat (creditedLeg (keeperSettled h.LK h.M h.L.market h.slot) h.M h.L.side
     h.L.rawBasis) (bumped h.M) h.M.imBps := hIK
-  have fcr := TypedKernelInvPfl.rawLeg_frame (side := some h.L.side) pfK h.kidx (room2.mono (by omega)) credit
+  have fcr := AbstractKernelInvPfl.rawLeg_frame (side := some h.L.side) pfK h.kidx (room2.mono (by omega)) credit
   have room3 : StackRoom u3 960 := fcr.stack.room_after (room2.mono (by omega))
   have ck : Ctx s u3 h.d h.m h.pK (legPtrAt h.pK h.k) h.D (bumped h.M) (PortfolioHeader.read u3 h.pK)
       (Leg.read u3 (legPtrAt h.pK h.k)) := ⟨cr3.rd, cr3.rm, rfl, rfl, cr3.w⟩

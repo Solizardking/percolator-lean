@@ -9,7 +9,7 @@ open TypedModuleMathAndIns AbstractCoreInsBufLink
 open LeanSVM.Verify.AgaveAuto Percolator.TypedAccounts AbstractVaultSpecs
 open AbstractTradeWire1 AbstractTradeWire3
 open Percolator.Core.Kernels.Specs
-open AbstractTradeWire2 AbstractLiqMode1Base TypedLiqPhases TypedLiqId TypedLiqEnv4 TypedKernelInvPfl
+open AbstractTradeWire2 AbstractLiqMode1Base TypedLiqPhases TypedLiqId TypedLiqEnv4 AbstractKernelInvPfl
 section
 variable (w : TypedWorld) {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray} {pid : Pubkey}
   {hCpi : VerifyCpiHandler} {post : SvmState}

@@ -1,11 +1,11 @@
 import Percolator.Verify.TypedCoreNoninterference
-import Percolator.Verify.TypedTradeAndLiqSpecs
+import Percolator.Verify.AbstractTradeAndLiqSpecs
 import Percolator.Verify.AbstractCoreNiRefreshClaimSupport
 
 namespace Percolator.Verify.AbstractCoreNiRefreshClaim
 open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open TypedChainComposition TypedCoreNoninterference AbstractTradeWire1 TypedKernelInvPfl
+open TypedChainComposition TypedCoreNoninterference AbstractTradeWire1 AbstractKernelInvPfl
 
 open AbstractCoreNiRefreshClaimSupport
 

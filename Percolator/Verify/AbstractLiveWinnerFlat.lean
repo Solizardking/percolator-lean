@@ -11,7 +11,7 @@ namespace Percolator.Verify.AbstractLiveWinnerFlat
 open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs LeanSVM.Input
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.AbstractWindDownAndLiveness
-open Percolator.Verify.AbstractWindDownTrace Percolator.Verify.TypedLiveRefresh
+open Percolator.Verify.AbstractWindDownTrace Percolator.Verify.AbstractLiveRefresh
 open Percolator.Verify.AbstractLiveWinnerRealize
 open Percolator.Verify.TypedMultiMarketOutageExit (refreshIx)
 

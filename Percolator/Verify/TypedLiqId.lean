@@ -5,7 +5,7 @@ import Percolator.Verify.AbstractLiqMode1Base
 namespace Percolator.Verify.TypedLiqId
 open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs Percolator Percolator.Core.Kernels
 open Percolator.Core.Kernels.Specs Percolator.Verify.AbstractLiqMode1Base Percolator.Verify.AbstractTradeWire1
-open Percolator.Verify.TypedKernelInvPfl Percolator.Verify.TypedLiqPhases
+open Percolator.Verify.AbstractKernelInvPfl Percolator.Verify.TypedLiqPhases
 open Percolator.Verify.TypedChainComposition (MktGlobalInv mktFrozenFields DexBucketsConserved)
 theorem debitFree_id_frame_gsum {d m p : Ptr} (pf : PFrame d m p) {slotIdx : UInt64} (hi : slotIdx.toNat < 8)
     (rawClose curSlot : UInt64) {s s' : SvmState} (hSp : StackRoom s 40)
@@ -194,7 +194,7 @@ private theorem adlActive_badDebt {d m p : Ptr} (pf : PFrame d m p) {slotIdx : U
   svm_symexec h using [poi_r, adl_r]
   have c := ((c.stackOnly f hproportionalOiForRawU64_1).stackOnly f hderiveAdlU64_1).stackOnly f hderiveAdlU64_1_1
   have hSp16 : StackRoom _ 16 := hstack.room_after (hSp.mono (by omega))
-  rcases TypedTradeAndLiqSpecs.ifRun h with ⟨-, h⟩ | ⟨-, h⟩
+  rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨-, h⟩ | ⟨-, h⟩
   · obtain ⟨_, sM, hk, h⟩ := (bind_ok_iff ..).mp h
     obtain ⟨r, w⟩ := Market.read_after_set_status _ _ _ _ f.vm hk
     have c := c.wM f (by decide) (by decide) (c.rm ▸ r) w

@@ -122,8 +122,8 @@ theorem free_delta {d m p i : Ptr} (pf : PFrame d m p) (hi : i.toNat < 8)
 /-- `creditLegRaw` / `debitLegRaw` only move the live-leg count. -/
 theorem raw_delta (law : SumLaw L) {d m p i raw cur : Ptr} {s t : SvmState} {side : Option UInt8}
     (pf : PFrame d m p) (hi : i.toNat < 8) (room : StackRoom s 40)
-    (run : TypedKernelInvPfl.rawLegOp m p i raw cur side s = .ok () t) : Delta L s t d m := by
-  obtain ⟨a, _, _, c, _⟩ := TypedKernelInvPfl.rawLeg_effect pf hi room run
+    (run : AbstractKernelInvPfl.rawLegOp m p i raw cur side s = .ok () t) : Delta L s t d m := by
+  obtain ⟨a, _, _, c, _⟩ := AbstractKernelInvPfl.rawLeg_effect pf hi room run
   have e : L.mv { Market.read s m with activeLegs := a } = L.mv (Market.read s m) :=
     law.book _ _ _ _ _ _ _ _
   unfold Delta

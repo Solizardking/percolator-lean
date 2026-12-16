@@ -6,7 +6,7 @@ open LeanSVM.Verify.MathAuto (toNat_add_eq toNat_sub_eq toNat_mul_eq checkedAdd6
 open Percolator
 open Percolator.Core.Kernels hiding getClockSlot
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
-open TypedKernelInvPfl (closeCap_frame portfolioReads)
+open AbstractKernelInvPfl (closeCap_frame portfolioReads)
 open Percolator.Verify.TypedChainComposition
 open Percolator.Verify.TypedVaultWire (DirtyOK stepFacts_core)
 open TypedArrayAuto
@@ -146,10 +146,10 @@ private theorem bilat_qrule {slotL slotS qty redL redS cur : UInt64} {reqPos : B
     (SymExec.SymFrame Q.W s s' ∧ StackStep s s' 112 ∧ QR Q s s' ∧ AK Q s s') ∧
       TradeCreditFlow Q.d (Q.p true) (Q.p false) s s' 0 := by
   have room : StackRoom s 112 := ⟨hlo, hHi⟩
-  obtain ⟨u, _, _, _, _, _, _, fr, long, short, rest⟩ := TypedKernelInvPfl.reduction_prefix (room.mono (by decide)) h
+  obtain ⟨u, _, _, _, _, _, _, fr, long, short, rest⟩ := AbstractKernelInvPfl.reduction_prefix (room.mono (by decide)) h
   have before := fr.toSymFrame
   have available := fr.stack.room_after (need := 80) room
-  unfold TypedKernelInvPfl.reductionTail at rest
+  unfold AbstractKernelInvPfl.reductionTail at rest
   svm_symexec rest using [mktWrite_qrule, debit_flow]
   all_goals
     try subst hpost

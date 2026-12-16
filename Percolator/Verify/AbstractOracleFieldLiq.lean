@@ -1,7 +1,7 @@
 /- Liquidation margin-trigger (`trigger`, `trigger_marginFloor`) and Op 12 (`keep_liquidate`). -/
 import Percolator.Verify.AbstractOpenStepSettleMm
 import Percolator.Verify.TypedLiqSettleSpec
-import Percolator.Verify.TypedLiqFeeCpi
+import Percolator.Verify.AbstractLiqFeeCpi
 import Percolator.Verify.AbstractOracleFieldTrade
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator TypedAccounts Core Core.Kernels Core.Kernels.Specs
@@ -114,7 +114,7 @@ theorem keep_liquidate (w : TypedWorld) : Keeps w .liquidate := fun c _ (.live _
   obtain ⟨hHdr, hLeg⟩ := TypedLiqId.pfl_read_frame pf hMem0 (fun _ _ h => h)
   have hCertIn := ((o13_stack_cert pf hIn.1).trans c2).trans (o13_stack_cert pf hMem0)
   have hRoomIn := StackStep.room_after (need := 448 + 456) (k := 336 + 56) (hSp0.mono (by omega)) (hStAll.trans hSt.1)
-  have hFeeOut := TypedLiqFeeCpi.liqFeeBlock_dmp_preserve b accounts pf hnd hPol w.hProgNe2022 hVM hi (congrArg
+  have hFeeOut := AbstractLiqFeeCpi.liqFeeBlock_dmp_preserve b accounts pf hnd hPol w.hProgNe2022 hVM hi (congrArg
     PortfolioHeader.capital hHdr) (congrArg Leg.lockedMm (hLeg slotIdx hi)) hLe (hCertIn.1.weaken fun _ =>
     pflFoot_inDirty b hnd accounts) hMP hRoomIn hFeeBlk
   have hds53 : ∀ j ∈ ([5, 3] : List Nat), j = 3 ∨ j = 5 := fun j h => (by simpa using h : j = 5 ∨ j = 3).symm
@@ -148,14 +148,14 @@ theorem keep_liquidate (w : TypedWorld) : Keeps w .liquidate := fun c _ (.live _
   · by_cases hm1 : mode = 1
     · subst hm1
       obtain ⟨hn9, lq, _, hlq, _, hG, _, rest⟩ := liqTail_mode1_split _ _ _ _ _ _ _ _ _ _ _ _ _ hTail
-      obtain ⟨b8, rfl, ts⟩ := TypedLiqEnv4.takeover_accounts b.hB hCpi b hnd (TypedLiqFeeCpi.agree6_of_feeFoot hnd
+      obtain ⟨b8, rfl, ts⟩ := TypedLiqEnv4.takeover_accounts b.hB hCpi b hnd (AbstractLiqFeeCpi.agree6_of_feeFoot hnd
         hds53 hFeeOut.feeFoot) (b.slot_hdr_info_of_unchanged (hnd 0) fun _ hx => (mem_clean hFeeOut.feeFoot
           (Nat.lt_of_lt_of_le (by decide) b.hLen) (b.hNonDup (0 : Fin 7) (hnd 0)) (fun h => absurd (hds53 0 h)
             (by decide)) (Or.inr rfl) (Nat.le_add_right 88 _) hx).symm).1 hN hn9 pf (size_le accounts.hD
         accounts.szD) (size_le accounts.hM accounts.szM) (size_le accounts.hP accounts.szP) hlq hG
       obtain ⟨oQ, eQ, typed, -, -⟩ := ts.account
       obtain ⟨hU2, -, -, -, -⟩ := TypedLiqId.mode1_rest pf hi ts.frame hFeeOut.roomFee rest
-      let victim {x : Ptr} (h : TypedKernelInvPfl.PflFoot (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 2) x) :
+      let victim {x : Ptr} (h : AbstractKernelInvPfl.PflFoot (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 2) x) :
           DirtyData b [0, 1, 2, 7] x := let ⟨j, hj, m, nj, lo, hi'⟩ := dirty_lift (pflFoot_inDirty b hnd accounts h)
         ⟨j, hj, List.mem_append_left [7] m, nj, lo, hi'⟩
       have zQ : oQ.data.size = PflOff.size.toNat := portfolioLayout_totalSize ▸ typed.2.1

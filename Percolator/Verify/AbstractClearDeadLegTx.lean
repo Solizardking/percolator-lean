@@ -5,7 +5,7 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractClearDeadLegTx
 open LeanSVM LeanSVM.Input LeanSVM.Math LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.SymExec
 open Percolator Percolator.Core Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open Percolator.Core.TradeAndLiqOps Percolator.Verify.TypedTradeAndLiqSpecs Percolator.Verify.AbstractTradeWire1
+open Percolator.Core.TradeAndLiqOps Percolator.Verify.AbstractTradeAndLiqSpecs Percolator.Verify.AbstractTradeWire1
 open Percolator.Verify.AbstractWorld Percolator.Verify.AbstractCoreMaintOps
 open Percolator.Verify.AbstractClearDeadLegFresh
 /-- Unfold `Core.dispatch` on `IxOp.clearDeadLeg` directly to `handleClearDeadLeg`. -/
@@ -160,7 +160,7 @@ theorem core_dispatch_clearDeadLeg_shortfall_siblings_fresh {c : Chain} {metas :
     have hv : ValidSerializedInput s0 ACC_MEM_LO accs (UInt64.ofNat ix.size) := hv
     have hDirty : MemStackOr s0 sSettle (u.b.inDirtyDataSlots [0, 1, 2]) := fun x hx =>
       (cSettle.w x (fun h => hx (h.elim Or.inl fun hw =>
-        Or.inr (dmp_foot_dirty u (TypedKernelInvPfl.wall_pflFoot u.pf hi hw))))).trans
+        Or.inr (dmp_foot_dirty u (AbstractKernelInvPfl.wall_pflFoot u.pf hi hw))))).trans
         (hClkM x (fun h => hx (Or.inl (h.elim id False.elim))))
     have hAccsLen : accs.length = metas.length := txAccSpecs_length c metas signers
     have hLen3 : 3 ≤ accs.length := hAccsLen ▸ u.b.hLen

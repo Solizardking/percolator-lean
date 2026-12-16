@@ -8,7 +8,7 @@ import LeanSVM.Verify.WitnessAuto
 namespace Percolator.Verify.AbstractLiqMultiExistsA
 open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs Percolator Percolator.Core.Kernels
   Percolator.Core.Kernels.Specs AbstractWindDownAndLiveness TypedGeneralLiveness AbstractLiqMode1ExistsA
-  AbstractLiqMode1ExistsB TypedKernelInvPfl LeanSVM.Verify.HandlerAuto
+  AbstractLiqMode1ExistsB AbstractKernelInvPfl LeanSVM.Verify.HandlerAuto
 /-- A leg slot holds an active open position with strictly positive raw basis. -/
 def legIsOpen (l : Leg) : Bool :=
   l.active != 0 && l.side != SIDE_FLAT && decide (0 < l.rawBasis.toNat)
@@ -168,8 +168,8 @@ private theorem verifyLegMktFresh_stepFrame {p lp ctx slot : Ptr} {s t : SvmStat
     (hSp : StackRoom s 24) (hok : verifyLegMktFresh p lp ctx slot false s = .ok () t) :
     AccountFrameAuto.StepFrame (fun _ => False) 24 s t := by
   unfold verifyLegMktFresh verifyLegFreshAgainstMkt at hok
-  svm_symexec +split hok using [TypedTradeAndLiqSpecs.findMktInArrLoop_pure,
-    TypedTradeAndLiqSpecs.findMktInTrailLoop_readback, effQtyCeil, Specs.margin_frame, Specs.ceilSat_frame]
+  svm_symexec +split hok using [AbstractTradeAndLiqSpecs.findMktInArrLoop_pure,
+    AbstractTradeAndLiqSpecs.findMktInTrailLoop_readback, effQtyCeil, Specs.margin_frame, Specs.ceilSat_frame]
   all_goals
     subst_vars
     first | exact by svm_step_compose | exact AccountFrameAuto.StepFrame.refl _ _ _

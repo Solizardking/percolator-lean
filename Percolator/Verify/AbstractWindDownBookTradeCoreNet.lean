@@ -136,7 +136,7 @@ private theorem jp_book {Q : PBQuad} {sub key : Ptr} {rem2 : UInt64} {mk : Pubke
     (h : tailJp Q.d Q.m (Q.p true) (Q.p false) sub rem2 s = .ok () s') :
     StackStep s s' 1056 ∧ TwoPflBookRel Q.d Q.m (Q.p true) (Q.p false) mk s s' := by
   unfold tailJp at h
-  rcases TypedTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
+  rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
   · obtain ⟨_, hp, st, rel, _, _⟩ := sub_book (k := pure) (b := true) (s0 := s0) qf hSubLo hSub h0 hR hSubKey hK
       (by simpa only [bind_pure, Bool.not_true] using h)
     cases hp
@@ -152,7 +152,7 @@ private theorem tail_book {Q : PBQuad} {sub key : Ptr} {mid rem1 : UInt64} {mk :
     (h : nettedTail Q.d Q.m (Q.p true) (Q.p false) sub mid rem1 s = .ok () s') :
     StackStep s s' 2128 ∧ TwoPflBookRel Q.d Q.m (Q.p true) (Q.p false) mk s s' := by
   unfold nettedTail at h
-  rcases TypedTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
+  rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
   · have hR3 : StackRoom s 16 := ⟨by omega, by omega⟩
     svm_symexec h 2 using [legCap_rule]
     have hMem0 := hframe.mem.to_memStackOr hR3.2
@@ -165,14 +165,14 @@ private theorem tail_book {Q : PBQuad} {sub key : Ptr} {mid rem1 : UInt64} {mk :
         (SymExec.MemBelowBoundOr.weaken hframe.mem fun _ => False.elim)).trans hSubKey
     have a4 := hstack
     unfold StackStep at a4
-    rcases TypedTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
+    rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
     · obtain ⟨s4, h, st4, r4, hk4, hK4⟩ :=
         sub_book (b := false) (s0 := s0) qf (by omega) hSub h0 (by omega) hSubKey3 hK3 h
       have a5 := st4
       unfold StackStep at a5
       obtain ⟨st5, r5⟩ := jp_book qf (by omega) hSub h0 (by omega) hk4 hK4 h
       exact ⟨((hstack.trans st4).trans st5).mono (by omega), (r3.trans r4).trans r5⟩
-    rcases TypedTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
+    rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
     · obtain ⟨s4, h, st4, r4, hk4, hK4⟩ :=
         sub_book (b := true) (s0 := s0) qf (by omega) hSub h0 (by omega) hSubKey3 hK3 h
       have a5 := st4
@@ -212,7 +212,7 @@ theorem netted_book {d m pL pS args : Ptr} {mk : Pubkey} {s s' : SvmState}
         s.readU64 (args + TradeArgs.mktKeyOff) ∧
       MktKeyOk d m pL pS (s.readU64 (args + TradeArgs.mktKeyOff)) mk s3 ∧
       (_ : SolanaM Unit) s3 = .ok () s' := by
-    rcases TypedTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
+    rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
     · svm_symexec h 3
       have hSubLo9 : s₉.stackSp.toNat ≤ subArgs.toNat := by
         rw [hs₉, hs₈, hs₇, hs₆, hs₅, hs₄, hs₃]

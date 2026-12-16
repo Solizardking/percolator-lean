@@ -45,7 +45,7 @@ private theorem o13_tail_badDebt {d m p : Ptr} (pf : PFrame d m p) {i : UInt64} 
   obtain ⟨_, s3, h3, h⟩ := (bind_ok_iff ..).mp h
   obtain ⟨r3, -, -, -, w3⟩ := Market.read_after_sub_activeLegs m 1 _ _ _ _ f.vm h3
   have c := c.wM f (by decide) (by decide) (c.rm ▸ r3) w3
-  have hSp := hSp.of_sp_eq (TypedKernelInvPfl.subU64At_sp h3)
+  have hSp := hSp.of_sp_eq (AbstractKernelInvPfl.subU64At_sp h3)
   obtain ⟨_, s4, h4, h5⟩ := (bind_ok_iff ..).mp h
   obtain ⟨_, _, _, _, c4, _⟩ := syncLegMargins_spec pf hi curSlot s3 s4 c.rd c.rm c.rh c.rl hSp h4
   have hFM := (AbstractTradeWire3.freeLegIfEmpty_pres pf hi h5).2.1
@@ -326,7 +326,7 @@ theorem clearDeadLeg_commit_effect {progId : Pubkey} {c : AccountDb} {w : Abstra
   have hH0 : PortfolioHeader.read (u.b.sPreCpi hCpi) (u.b.dataPtr 2) = pflOf u.oP :=
     (dmp_hdr_mem hMem _).trans u.rdP.symm
   have hLegEq : legOf u.oP idx.toNat = Leg.read u.b.sPre (legPtrAt (u.b.dataPtr 2) idx) := by
-    have h1 := TypedKernelInvPfl.chain_leg_eq_read u.pf.vp u.agP hi
+    have h1 := AbstractKernelInvPfl.chain_leg_eq_read u.pf.vp u.agP hi
     rwa [UInt64.ofNat_toNat] at h1
   refine ⟨u.b.key 0, u.b.key 1, u.b.key 2,
     dexOf u.oD, mktOf u.oM, ⟨pflOf u.oP, fun j => legOf u.oP j.val⟩,

@@ -125,8 +125,8 @@ theorem verifyLegMktFresh_locked_below {p lp ctx slot : Ptr} {s t : SvmState}
     AbstractLiqMode1ExistsB.Below s t (fun _ => False) :=
   have frame : AccountFrameAuto.StepFrame (fun _ => False) 40 s t := by
     unfold verifyLegMktFresh verifyLegFreshAgainstMkt at run
-    svm_symexec +split run using [TypedTradeAndLiqSpecs.findMktInArrLoop_pure,
-      TypedTradeAndLiqSpecs.findMktInTrailLoop_readback, effQtyCeil, Specs.margin_frame, Specs.ceilSat_frame]
+    svm_symexec +split run using [AbstractTradeAndLiqSpecs.findMktInArrLoop_pure,
+      AbstractTradeAndLiqSpecs.findMktInTrailLoop_readback, effQtyCeil, Specs.margin_frame, Specs.ceilSat_frame]
     all_goals subst_vars
     all_goals first | exact by svm_step_compose | exact AccountFrameAuto.StepFrame.refl _ _ _
   ⟨frame.mem, frame.spLe⟩

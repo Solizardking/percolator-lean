@@ -223,7 +223,7 @@ theorem settleAndRefreshLeg_exists {d m p : Ptr} (pf : PFrame d m p) {i : UInt64
   exact ⟨q, t, nM, nI, run, value ▸ lossPos, value,
     (cv.trans ct).cc rfl rfl (by simp [hc, hl, lockRebal, minU]) (by simp [hc, hl, lockRebal, minU]),
     (StackStep.of_sp step.1 (spv.trans (spe.trans spb))).trans
-      (Percolator.Verify.TypedKernelInvPfl.syncLegMargins_stack pf hi curSlot v t roomV sync), valM, valI⟩
+      (Percolator.Verify.AbstractKernelInvPfl.syncLegMargins_stack pf hi curSlot v t roomV sync), valM, valI⟩
 /-- The zero-fee branch performs no CPI and preserves the entire runtime state. -/
 theorem liqFeeBlock_zero (d p lp freeCap legLock tokProg vault mint dest dexKey : Ptr) (s : SvmState) :
     TypedLiqPhases.liqFeeBlock d p lp freeCap legLock 0 tokProg vault mint dest dexKey s = .ok () s := rfl

@@ -5,7 +5,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.SymExec
 namespace Percolator.Verify.AbstractCoreExactRules
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs Percolator.Verify.TypedLiqPhases
   Percolator.Verify.AbstractLiqMode1Base LeanSVM.Verify.MathSpecs
-open Percolator.Verify.TypedKernelInvPfl Percolator.Verify.AbstractExactCoreSpecLiquidateMode0
+open Percolator.Verify.AbstractKernelInvPfl Percolator.Verify.AbstractExactCoreSpecLiquidateMode0
 /-- `ADL_MIN` healthy-leg invariant on one side. -/
 def HealthyLeg (raw oi : UInt64) : Prop :=
   (raw = 0 ∧ oi = 0) ∨ (0 < raw.toNat ∧ ADL_MIN.toNat ≤ oi.toNat * ADL_ONE.toNat / raw.toNat)

@@ -140,10 +140,10 @@ theorem trade_dispatch_debt (h0 : ModeDebt 0) (h1 : ModeDebt 1)
       else tradeCore d m (cond tl pL pS) (cond tl pS pL) args) s = .ok () t) :
     TradeDebtStep pid c mk m pL pS s t := by
   cases tl
-  · rcases TypedTradeAndLiqSpecs.ifRun run with ⟨_, run⟩ | ⟨_, run⟩
+  · rcases AbstractTradeAndLiqSpecs.ifRun run with ⟨_, run⟩ | ⟨_, run⟩
     · exact (tradeNettedCore_debt h0 h1 qf.swap ctx.swap room hKeyPtr hKeyRd run).2.swap
     · exact (tradeCore_debt h0 h1 qf.swap ctx.swap (room.mono (by decide)) hKeyPtr hKeyRd run).2.swap
-  · rcases TypedTradeAndLiqSpecs.ifRun run with ⟨_, run⟩ | ⟨_, run⟩
+  · rcases AbstractTradeAndLiqSpecs.ifRun run with ⟨_, run⟩ | ⟨_, run⟩
     · exact (tradeNettedCore_debt h0 h1 qf ctx room hKeyPtr hKeyRd run).2
     · exact (tradeCore_debt h0 h1 qf ctx (room.mono (by decide)) hKeyPtr hKeyRd run).2
 

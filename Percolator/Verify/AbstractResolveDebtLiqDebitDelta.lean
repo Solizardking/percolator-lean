@@ -14,7 +14,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open TypedChainComposition TypedPnlSolvent AbstractResolveFrontedDebt
 open AbstractResolveDebtBase AbstractResolveDebtKernels AbstractResolveDebtLegOps
-open TypedKernelInvPfl AbstractResolveDebtRawDeltaA
+open AbstractKernelInvPfl AbstractResolveDebtRawDeltaA
 
 /-- Exact `sideRaw` / unrealized-PnL deltas of `debitLegRaw` on the per-market leg lists. -/
 theorem debitLegRaw_svmDelta {pid mk : Pubkey} {db : AccountDb} {d m p : Ptr}

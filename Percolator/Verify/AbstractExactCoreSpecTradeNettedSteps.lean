@@ -56,20 +56,20 @@ theorem legCloseCapU64_exact {m p mid : Ptr} {side : UInt8} {r : UInt64} {s t : 
   unfold legCloseCapU64 at h
   obtain ⟨slot, hFind, h⟩ := SvmPeel.bind_pureM_ok (hm := ⟨AbstractLiqMode1Base.findLegLoop_pureM _ _ _⟩) h
   refine ⟨slot, hFind, ?_⟩
-  rcases TypedTradeAndLiqSpecs.ifRun h with ⟨c1, h⟩ | ⟨c1, h⟩
+  rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨c1, h⟩ | ⟨c1, h⟩
   · obtain ⟨rfl, rfl⟩ := (pure_ok_iff ..).mp h
     exact ⟨StepOK.refl _ _, (ite_eq_left c1).symm⟩
   rw [ite_eq_right c1]
   unfold legCapNat
   obtain ⟨sd, e, h⟩ := SvmPeel.bind_pureM_ok h
   obtain rfl : sd = (Leg.read s (legPtrAt p slot)).side := ((loadU8_ok_iff ..).mp e).1
-  rcases TypedTradeAndLiqSpecs.ifRun h with ⟨c2, h⟩ | ⟨c2, h⟩
+  rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨c2, h⟩ | ⟨c2, h⟩
   · obtain ⟨rfl, rfl⟩ := (pure_ok_iff ..).mp h
     exact ⟨StepOK.refl _ _, (ite_eq_left (bne_iff_ne.mp c2)).symm⟩
   rw [ite_eq_right (fun e => c2 (bne_iff_ne.mpr e))]
   obtain ⟨rl, e, h⟩ := SvmPeel.bind_pureM_ok h
   obtain rfl : rl = (Leg.read s (legPtrAt p slot)).rawBasis := ((loadU64_ok_iff ..).mp e).1
-  rcases TypedTradeAndLiqSpecs.ifRun h with ⟨c3, h⟩ | ⟨c3, h⟩
+  rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨c3, h⟩ | ⟨c3, h⟩
   · obtain ⟨rfl, rfl⟩ := (pure_ok_iff ..).mp h
     exact ⟨StepOK.refl _ _, (ite_eq_left (beq_iff_eq.mp c3)).symm⟩
   rw [ite_eq_right (fun e => c3 (beq_iff_eq.mpr e))]
@@ -78,13 +78,13 @@ theorem legCloseCapU64_exact {m p mid : Ptr} {side : UInt8} {r : UInt64} {s t : 
   obtain ⟨rw, e, h⟩ := SvmPeel.bind_pureM_ok h
   obtain rfl := ((loadU64_ok_iff ..).mp e).1
   rw [(cap_reads s m side).1, (cap_reads s m side).2] at h
-  rcases TypedTradeAndLiqSpecs.ifRun h with ⟨c4, h⟩ | ⟨c4, h⟩
+  rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨c4, h⟩ | ⟨c4, h⟩
   · obtain ⟨rfl, rfl⟩ := (pure_ok_iff ..).mp h
     exact ⟨StepOK.refl _ _,
       (ite_eq_left ((Bool.or_eq_true_iff.mp c4).imp beq_iff_eq.mp beq_iff_eq.mp)).symm⟩
   rw [ite_eq_right (fun e => c4 (Bool.or_eq_true_iff.mpr (e.imp beq_iff_eq.mpr beq_iff_eq.mpr)))]
   unfold sideCapNat
-  rcases TypedTradeAndLiqSpecs.ifRun h with ⟨c5, h⟩ | ⟨c5, h⟩
+  rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨c5, h⟩ | ⟨c5, h⟩
   · obtain ⟨rfl, rfl⟩ := (pure_ok_iff ..).mp h
     rw [ite_eq_left (beq_iff_eq.mp c5)]
     exact ⟨StepOK.refl _ _, minU_toNat _ _⟩

@@ -126,15 +126,15 @@ theorem Call.post (qf : QuadFrame d m pL pS) (c : Call d m pL pS sub key px fc c
   have pins := c.pins.above qf (c.spEq ▸ hLo) hHi (AbstractWindDownBookTradeFrame.core_frame qf c.room c.run)
   rcases hmd with e | e | e | e
   · obtain ⟨-, -, st⟩ := AbstractMode4BothImCore.tradeCore_mode0_im qf c.room (c.mode.trans e) c.run
-    exact ⟨TypedKernelInvPfl.StackStep.of_eq c.spEq st, pins, fun h => absurd e h⟩
+    exact ⟨AbstractKernelInvPfl.StackStep.of_eq c.spEq st, pins, fun h => absurd e h⟩
   · obtain ⟨-, -, st, sl⟩ := AbstractMode4BothImModes.tradeCore_mode1_nonInc qf c.room (c.mode.trans e) c.run
-    exact ⟨TypedKernelInvPfl.StackStep.of_eq c.spEq st, pins, fun _ => sl.trans c.slot⟩
+    exact ⟨AbstractKernelInvPfl.StackStep.of_eq c.spEq st, pins, fun _ => sl.trans c.slot⟩
   · obtain ⟨-, -, st, sl⟩ := AbstractMode4BothImModes.tradeCore_mode23_im_nonInc qf c.room
       (Or.inl (c.mode.trans e)) c.run
-    exact ⟨TypedKernelInvPfl.StackStep.of_eq c.spEq st, pins, fun _ => sl.trans c.slot⟩
+    exact ⟨AbstractKernelInvPfl.StackStep.of_eq c.spEq st, pins, fun _ => sl.trans c.slot⟩
   · obtain ⟨-, -, st, sl⟩ := AbstractMode4BothImModes.tradeCore_mode23_im_nonInc qf c.room
       (Or.inr (c.mode.trans e)) c.run
-    exact ⟨TypedKernelInvPfl.StackStep.of_eq c.spEq st, pins, fun _ => sl.trans c.slot⟩
+    exact ⟨AbstractKernelInvPfl.StackStep.of_eq c.spEq st, pins, fun _ => sl.trans c.slot⟩
 
 /-- The walk invariant after a non-final `tradeCore` call. -/
 theorem At.after (qf : QuadFrame d m pL pS) (a : At s sub key px fc cur n)

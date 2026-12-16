@@ -13,7 +13,7 @@ namespace Percolator.Verify.AbstractOp23LpGrowWitnessCommon
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.DoStep
 open Percolator.Core.TradeAndLiqOps Percolator.OracleAmmMatcher
 open Percolator.Verify.AbstractWindDownAndLiveness Percolator.Verify.AbstractReduceOnlyMatcherFront
-open Percolator.Verify.TypedEntrypointDispatch
+open Percolator.Verify.AbstractEntrypointDispatch
 open Percolator.Verify.AbstractLiqMode1ExistsB (Below)
 open Percolator.Verify.AbstractTradeWire3 (QuadFrame QuadWall)
 open Percolator.Verify.TypedMatcherBatchLoop Percolator.Verify.TypedOp23BatchDispatch

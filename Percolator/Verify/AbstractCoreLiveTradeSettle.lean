@@ -18,7 +18,7 @@ private theorem netted_md {args : Ptr} (qf : Q.QF) (room : MathSpecs.StackRoom s
     have := hF₂.spLe
     omega
   obtain ⟨s3, q3, h⟩ : ∃ s3, (MathSpecs.StackStep s s3 1112 ∧ Md s s3 Q.d Q.m) ∧ (_ : SolanaM Unit) s3 = .ok () s' := by
-    rcases TypedTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
+    rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
     · svm_symexec h 3
       have q2f := ms_of_mem qf hHi (show SymExec.MemBelowSpOr _ _ _ by svm_frame_close) hstack
       obtain ⟨_, s3, hPos, h⟩ := (bind_ok_iff ..).mp h
@@ -90,7 +90,7 @@ theorem md_dispatch {d m pL pS args : Ptr} {s s' : SvmState} {mode : UInt8} (tl 
     (lo : 3368 ≤ s.stackSp.toNat) (hHi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
     (run : (if mode == 4 then tradeNettedCore d m (cond tl pL pS) (cond tl pS pL) args
       else tradeCore d m (cond tl pL pS) (cond tl pS pL) args) s = .ok () s') : Md s s' d m := by
-  rcases TypedTradeAndLiqSpecs.ifRun run with ⟨_, run⟩ | ⟨_, run⟩
+  rcases AbstractTradeAndLiqSpecs.ifRun run with ⟨_, run⟩ | ⟨_, run⟩
   · exact (netted_top (qf_cond tl qf) lo hHi run).2
   · exact (core_top (qf_cond tl qf) lo hHi run).2
 theorem settleMatcherLoop_induct {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
@@ -150,7 +150,7 @@ theorem settleMatcherLoop_induct {c : AccountDb} {metas : List TxAccMeta} {signe
   | case1 i hi8 ih =>
     rw [settleMatcherOffersLoop, dite_eq_left hi8] at hOk
     svm_peel_body hOk
-    rcases TypedTradeAndLiqSpecs.ifRun hOk with ⟨hik, hOk⟩ | ⟨hik, hOk⟩
+    rcases AbstractTradeAndLiqSpecs.ifRun hOk with ⟨hik, hOk⟩ | ⟨hik, hOk⟩
     · have hikNat : i.toNat < k.toNat := UInt64.lt_iff_toNat_lt.mp (hCtx3 ▸ hik)
       have hI1 := LoopAuto.idx_succ_toNat hi8
       have market := hMkt i.toNat hikNat
@@ -158,7 +158,7 @@ theorem settleMatcherLoop_induct {c : AccountDb} {metas : List TxAccMeta} {signe
       rw [hCtx1, hCtx4, show i * 8 = UInt64.ofNat (i.toNat * 8) by simp, hRd i.toNat (Nat.le_refl _) hikNat] at hOk
       generalize hMode : s.readU8 (s.readU64 (ctxBuf + 0) + (2 + i * 18)) = mode at hOk
       obtain ⟨⟨price, qty⟩, s11, hVal, hOk⟩ := (bind_ok_iff ..).mp hOk
-      obtain ⟨hPriceRead, hQtyRead, hP1, -, -, -, -, -, hs11⟩ := TypedTradeAndLiqSpecs.matcherLeg_valid hVal
+      obtain ⟨hPriceRead, hQtyRead, hP1, -, -, -, -, -, hs11⟩ := AbstractTradeAndLiqSpecs.matcherLeg_valid hVal
       subst s11
       svm_symexec hOk 5
       have hPreMem16 : MemBelowBoundOr (argsBuf.toNat + 32) s s₅ (fun _ => False) :=

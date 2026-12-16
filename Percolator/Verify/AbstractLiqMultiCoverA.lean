@@ -11,7 +11,7 @@ import Percolator.Verify.AbstractWindDownLosingLeg
 -/
 namespace Percolator.Verify.AbstractLiqMultiCoverA
 open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs Percolator Percolator.Core.Kernels
-  Percolator.Core.Kernels.Specs AbstractWindDownTrace AbstractWindDownAndLiveness TypedGeneralLiveness TypedKernelInvPfl
+  Percolator.Core.Kernels.Specs AbstractWindDownTrace AbstractWindDownAndLiveness TypedGeneralLiveness AbstractKernelInvPfl
   AbstractLiqMultiExistsA AbstractLiqMultiExistsC AbstractReduceOnlySpread AbstractReduceOnlyCoreHelpers
 /-! ### 1. Pure Margin Arithmetic: A Breach Always Has A Live Open Leg -/
 private theorem list_sum_eq_zero : ∀ l : List Nat, (∀ x ∈ l, x = 0) → l.sum = 0

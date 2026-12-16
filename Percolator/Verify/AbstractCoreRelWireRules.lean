@@ -22,7 +22,7 @@ open AbstractTradeWire1 (dmp_dex_mem dmp_mkt_mem)
 open Percolator.Core.Kernels.Specs
 open Percolator.Core.Kernels hiding getClockSlot
 open Percolator.Core.TradeAndLiqOps
-open TypedKernelInvPfl (closeCap_frame)
+open AbstractKernelInvPfl (closeCap_frame)
 open AbstractCoreRelWireBase AbstractCoreRelWireLaw
 
 variable {L : Meas} {d m p q : Ptr} {s s' t : SvmState}
@@ -163,7 +163,7 @@ theorem fee_rule {c : UInt64} (qf : Q.QF)
 theorem requireIm_rule {fc cur : Ptr} (qf : Q.QF) (hlo : 320 ≤ s.stackSp.toNat)
     (hHi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat) (h : requirePortfolioIm (Q.p b) fc cur s = .ok () s') :
     SymExec.SymFrame (fun _ => False) s s' ∧ StackStep s s' 320 :=
-  have ⟨hFresh, _⟩ := TypedTradeAndLiqSpecs.requirePortfolioIm_header h
+  have ⟨hFresh, _⟩ := AbstractTradeAndLiqSpecs.requirePortfolioIm_header h
   have ⟨st, _⟩ := checkAllLegsFreshLoop_stepB (qf.pfb b) fc cur 0 true ⟨hlo, hHi⟩ hFresh
   ⟨⟨st.2.1, st.1.2, st.2.2⟩, st.1⟩
 
@@ -176,13 +176,13 @@ theorem findLeg_rule {β : Type} {mid : UInt64} {f : UInt64 → SolanaM β} {r :
 theorem credit_rule {i cur raw : UInt64} {side : UInt8} (qf : Q.QF) (hi : i.toNat < 8)
     (lo : 40 ≤ s.stackSp.toNat) (hHi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
     (h : creditLegRaw Q.m (Q.p b) i side raw cur s = .ok () s') : StackStep s s' 40 ∧ LawMd s s' Q.d Q.m :=
-  LawMd.of_delta (TypedKernelInvPfl.rawLeg_frame (side := some side) (qf.pfb b) hi ⟨lo, hHi⟩ h).stack
+  LawMd.of_delta (AbstractKernelInvPfl.rawLeg_frame (side := some side) (qf.pfb b) hi ⟨lo, hHi⟩ h).stack
     fun _ law => raw_delta law (side := some side) (qf.pfb b) hi ⟨lo, hHi⟩ h
 
 theorem debit_rule {i cur raw : UInt64} (qf : Q.QF) (hi : i.toNat < 8)
     (lo : 40 ≤ s.stackSp.toNat) (hHi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
     (h : debitLegRaw Q.m (Q.p b) i raw cur s = .ok () s') : StackStep s s' 40 ∧ LawMd s s' Q.d Q.m :=
-  LawMd.of_delta (TypedKernelInvPfl.rawLeg_frame (side := none) (qf.pfb b) hi ⟨lo, hHi⟩ h).stack
+  LawMd.of_delta (AbstractKernelInvPfl.rawLeg_frame (side := none) (qf.pfb b) hi ⟨lo, hHi⟩ h).stack
     fun _ law => raw_delta law (side := none) (qf.pfb b) hi ⟨lo, hHi⟩ h
 
 theorem mktWrite_rule {β : Type} {oiL oiS rL rS adlL adlS : UInt64} {k : SolanaM β} {r : β}
@@ -212,7 +212,7 @@ theorem bilat_rule {i j qty x y cur : UInt64} {req : Bool} (qf : Q.QF) (hi : i.t
     (h : bilateralReduceCore Q.m (Q.p b) (Q.p !b) i j qty x y cur req s = .ok () s') :
     StackStep s s' 112 ∧ LawMd s s' Q.d Q.m := by
   obtain ⟨u, _, _, _, _, _, _, fr, _, _, tail⟩ :=
-    TypedKernelInvPfl.reduction_prefix (⟨by omega, hHi⟩ : StackRoom s 32) h
+    AbstractKernelInvPfl.reduction_prefix (⟨by omega, hHi⟩ : StackRoom s 32) h
   obtain ⟨t1, st1, md1, rest⟩ := mktWrite_rule qf tail
   obtain ⟨_, t2, d1, d2⟩ := (bind_ok_iff ..).mp rest
   have f1 := fr.stack

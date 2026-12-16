@@ -10,14 +10,14 @@ namespace Percolator.Verify.AbstractOpenOwnerTxRulesC
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.SymExec LeanSVM.Math
 open Percolator TypedChainComposition TypedCoreNoninterference TypedCoreOwnerScopedNi
 open Core.Kernels Core.Kernels.Specs Core.TradeAndLiqOps
-open AbstractCoreExactRules AbstractTradeWire1 AbstractTradeWire3 TypedKernelInvPfl
-open AbstractLiqMode1Base TypedTradeAndLiqSpecs AbstractOpenOwnerTxRulesA
+open AbstractCoreExactRules AbstractTradeWire1 AbstractTradeWire3 AbstractKernelInvPfl
+open AbstractLiqMode1Base AbstractTradeAndLiqSpecs AbstractOpenOwnerTxRulesA
 
 private theorem openFreshReadOnly {d m p ctx slot : Ptr} {s t : SvmState}
     (pf : PFrame d m p) (low : 192 ≤ s.stackSp.toNat) (high : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
     (run : checkAllLegsFreshLoop p ctx slot 0 false s = .ok () t) :
     SymExec.SymFrame (fun _ => False) s t ∧ StackStep s t 192 := by
-  obtain ⟨frame, _⟩ := TypedTradeAndLiqSpecs.freshLoop_frame (portfolio_frame pf.vp) ctx slot 0 false
+  obtain ⟨frame, _⟩ := AbstractTradeAndLiqSpecs.freshLoop_frame (portfolio_frame pf.vp) ctx slot 0 false
     ⟨low, high⟩ run
   exact AccountFrameAuto.StepFrame.iff_symFrame.mp frame
 

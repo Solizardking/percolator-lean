@@ -18,11 +18,11 @@ import LeanSVM.Verify.Hygiene
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.TypedAccounts
 open Percolator.Core Percolator.Core.Kernels Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
 open Percolator.Verify Percolator.Verify.AbstractCoreExactRules Percolator.Verify.TypedLiqPhases
-open Percolator.Verify.AbstractLiqMode1Base Percolator.Verify.TypedLiqId Percolator.Verify.TypedKernelInvPfl
+open Percolator.Verify.AbstractLiqMode1Base Percolator.Verify.TypedLiqId Percolator.Verify.AbstractKernelInvPfl
 open Percolator.Verify.AbstractTradeWire1 Percolator.Verify.AbstractTradeWire2 Percolator.Verify.TypedChainComposition
 open Percolator.Verify.TypedLiqPartialBase Percolator.Verify.TypedLiqSettleSpec
-open Percolator.Verify.TypedLiqFeeCpi Percolator.Verify.TypedLiqPrefix
-open Percolator.Verify.TypedLiqNoLoop Percolator.Verify.TypedLiqFeeStep
+open Percolator.Verify.AbstractLiqFeeCpi Percolator.Verify.TypedLiqPrefix
+open Percolator.Verify.TypedLiqNoLoop Percolator.Verify.AbstractLiqFeeStep
 open Percolator.Verify.TypedLiqCommitFrame Percolator.Verify.AbstractLiqSameMktOther
 open Percolator.Verify.TypedLiqCrossState Percolator.Verify.TypedLiqTailPost
 open Percolator.Verify.AbstractLiqSameMktMath Percolator.Verify.AbstractLiqSameMktWd

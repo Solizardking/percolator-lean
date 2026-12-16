@@ -12,7 +12,7 @@ variable {w : TypedWorld} {c : AccountDb} {metas : List TxAccMeta} {signers : Li
   {ix : ByteArray} {sPost : SvmState}
 theorem dmp_portfolioSums (u : DMPCtx c metas signers ix w.progId)
     (inv : w.Inv c) (sums : PortfolioSums w.progId c w.dexKey)
-    (mem : MemStackOr u.b.sPre sPost (TypedKernelInvPfl.PflFoot
+    (mem : MemStackOr u.b.sPre sPost (AbstractKernelInvPfl.PflFoot
       (u.b.dataPtr 0) (u.b.dataPtr 1) (u.b.dataPtr 2)))
     (ident : DMId u.b.sPre sPost (u.b.dataPtr 0) (u.b.dataPtr 1) (u.b.dataPtr 2))
     (delta : w.dexKey = u.b.key 0 → CreditDelta u.b.sPre sPost (u.b.dataPtr 0) (u.b.dataPtr 2)) :
@@ -93,9 +93,9 @@ theorem pre_credit {hCpi : VerifyCpiHandler} (u : DMPCtx c metas signers ix w.pr
       (Dex.read (u.b.sPreCpi hCpi) (u.b.dataPtr 0)).totalCapital.toNat) ∧
     GSum (u.b.sPreCpi hCpi) (u.b.dataPtr 2) := by
   have hs := serializeTxWithCpi_mem c metas signers ix w.progId hCpi
-  have ag : TypedKernelInvPfl.DataAgrees (u.b.sPreCpi hCpi) (u.b.dataPtr 2) u.oP :=
+  have ag : AbstractKernelInvPfl.DataAgrees (u.b.sPreCpi hCpi) (u.b.dataPtr 2) u.oP :=
     fun off fit => (u.agP off fit).trans (congrFun hs _).symm
-  have hp := TypedKernelInvPfl.chain_hdr_eq_read u.pf.vp ag
+  have hp := AbstractKernelInvPfl.chain_hdr_eq_read u.pf.vp ag
   have hd := u.rdD.trans (dmp_dex_mem hs _).symm
   change dexOf u.oD = Dex.read (u.b.sPreCpi hCpi) (u.b.dataPtr 0) at hd
   have live : IsPflAcct w.progId u.oP := ⟨u.ownP, portfolioLayout_totalSize ▸ u.szP, u.magP⟩
@@ -109,7 +109,7 @@ theorem pre_credit {hCpi : VerifyCpiHandler} (u : DMPCtx c metas signers ix w.pr
     exact bound
   · obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, exactMm⟩ := inv
     exact dmp_gsum_of_pflMmExact hp
-      (fun j hj => TypedKernelInvPfl.chain_leg_eq_read u.pf.vp ag hj) (exactMm _ _ u.hP live link)
+      (fun j hj => AbstractKernelInvPfl.chain_leg_eq_read u.pf.vp ag hj) (exactMm _ _ u.hP live link)
 set_option hygiene false in
 local macro "credit_prefix " H:ident : tactic => `(tactic| (
   change $H ACC_MEM_LO (serializeTxWithCpi c metas signers ix w.progId hCpi) = .ok () sPost at run
@@ -133,7 +133,7 @@ theorem claimResolved_credit : Trade1Credit w .claimResolved := by
   generalize hs0 : serializeTxWithCpi c metas signers ix w.progId hCpi = s0 at h
   svm_peel_all h
   obtain ⟨idx, sF, find, h⟩ := (bind_ok_iff ..).mp h
-  obtain ⟨same, _⟩ := TypedKernelInvPfl.findLegLoop_pure _ _ _ _ _ _ _ rfl find
+  obtain ⟨same, _⟩ := AbstractKernelInvPfl.findLegLoop_pure _ _ _ _ _ _ _ rfl find
   subst sF
   svm_peel_step h
   have hi : idx.toNat < 8 := UInt64.lt_iff_toNat_lt.mp hg

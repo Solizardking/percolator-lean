@@ -12,7 +12,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs LeanSVM.Input
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs Percolator.Verify.TypedGeneralLiveness
 open AbstractLiqMultiCoverA AbstractLiqMultiFinalA AbstractLiqMultiExistsA
 open Percolator.Verify.AbstractWindDownAndLiveness Percolator.Verify.TypedTradeCloseStep
-open Percolator.Verify.AbstractWindDownLosingLeg Percolator.Verify.TypedLiveRefresh
+open Percolator.Verify.AbstractWindDownLosingLeg Percolator.Verify.AbstractLiveRefresh
 open Percolator.Verify.AbstractLiveWinnerRealize Percolator.Verify.AbstractLiveWinnerLosersSeq
 open Percolator.Verify.TypedTradeChainHelpers Percolator.Verify.AbstractTradeOpenCore
 open Percolator.Verify.TypedWinnerPayoutSetup Percolator.Verify.AbstractWinnerPayoutGeneralStageA

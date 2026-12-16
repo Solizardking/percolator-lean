@@ -10,7 +10,8 @@ namespace Percolator.Verify.AbstractCoreLiveFrameTrade
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.AgaveAuto LeanSVM.Verify.MathSpecs Percolator.Core.Kernels.Specs
 open Percolator.Core.TradeAndLiqOps Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractTradeWire1
-open Percolator.Verify.AbstractTradeWire3 Percolator.Verify.TypedKernelInvPfl Percolator.Verify.TypedCoreMarketIdKernels
+open Percolator.Verify.AbstractTradeWire3 Percolator.Verify.AbstractKernelInvPfl
+  Percolator.Verify.TypedCoreMarketIdKernels
 open Percolator.Verify.TypedCoreMarketIdLiq Percolator.Verify.TypedCoreMarketIdTrade
 open Percolator.Verify.AbstractCoreLiveFrameVault
 

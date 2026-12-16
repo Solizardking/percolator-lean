@@ -19,7 +19,7 @@ open AbstractTradeWire1 (dmp_dex_mem dmp_mkt_mem)
 open Percolator.Core.Kernels.Specs
 open Percolator.Core.Kernels hiding getClockSlot
 open Percolator.Core.TradeAndLiqOps
-open TypedKernelInvPfl (closeCap_frame)
+open AbstractKernelInvPfl (closeCap_frame)
 open AbstractCoreRelWireBase AbstractCoreRelWireLaw AbstractCoreRelWireRules
 open AbstractCoreLiveTradeCore (legCap_rule)
 
@@ -171,7 +171,7 @@ def nettedTail (d m pB pS sub : Ptr) (mid rem1 : UInt64) : SolanaM Unit :=
 theorem jp_md {sub : Ptr} {rem2 : UInt64} {s0 : SvmState} (qf : Q.QF) (hSub : sub.toNat + 40 ≤ s0.stackSp.toNat)
     (h0 : s0.stackSp.toNat ≤ STACK_MEM_HI.toNat) (hs : s.stackSp.toNat ≤ s0.stackSp.toNat) (hR : 1056 ≤ s.stackSp.toNat)
     (h : tailJp Q.d Q.m (Q.p true) (Q.p false) sub rem2 s = .ok () s') : StackStep s s' 1056 ∧ LawMd s s' Q.d Q.m := by
-  rcases TypedTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
+  rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
   · obtain ⟨_, hp, q⟩ := sub_md (k := pure) (b := true) (s0 := s0) qf hSub h0 hs hR
       (by simpa only [bind_pure, Bool.not_true] using h)
     cases hp
@@ -184,18 +184,18 @@ theorem tail_md {sub : Ptr} {mid rem1 : UInt64} {s0 : SvmState} (qf : Q.QF)
     (hs : s.stackSp.toNat ≤ s0.stackSp.toNat) (hR : 2128 ≤ s.stackSp.toNat)
     (h : nettedTail Q.d Q.m (Q.p true) (Q.p false) sub mid rem1 s = .ok () s') :
     StackStep s s' 2128 ∧ LawMd s s' Q.d Q.m := by
-  rcases TypedTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
+  rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
   · have hR3 : StackRoom s 16 := ⟨by omega, by omega⟩
     svm_symexec h 2 using [legCap_rule]
     have q3b := ms_of_mem qf (by omega) hframe.mem hstack
     have a4 := q3b.1
     unfold StackStep at a4
-    rcases TypedTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
+    rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
     · obtain ⟨s4, h, q4⟩ := sub_md (b := false) (s0 := s0) qf hSub h0 (by omega) (by omega) h
       have a5 := q4.1
       unfold StackStep at a5
       exact MS.mono (MS.trans q3b (MS.trans q4 (jp_md qf hSub h0 (by omega) (by omega) h))) (by omega)
-    rcases TypedTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
+    rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
     · obtain ⟨s4, h, q4⟩ := sub_md (b := true) (s0 := s0) qf hSub h0 (by omega) (by omega) h
       have a5 := q4.1
       unfold StackStep at a5
@@ -217,7 +217,7 @@ theorem netted_md {args : Ptr} (qf : Q.QF) (room : StackRoom s 3368)
     omega
   have q2 := ms_of_mem qf hHi (show SymExec.MemBelowSpOr _ _ _ by svm_frame_close) hstack
   obtain ⟨s3, q3, h⟩ : ∃ s3, (StackStep s s3 1112 ∧ LawMd s s3 Q.d Q.m) ∧ (_ : SolanaM Unit) s3 = .ok () s' := by
-    rcases TypedTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
+    rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
     · svm_symexec h 3
       have q2f := ms_of_mem qf hHi (show SymExec.MemBelowSpOr _ _ _ by svm_frame_close) hstack
       obtain ⟨_, s3, hPos, h⟩ := (bind_ok_iff ..).mp h

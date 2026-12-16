@@ -10,7 +10,7 @@ namespace Percolator.Verify.AbstractOpenOwnerHistory
 
 open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedCoreNoninterference
 open TypedCoreOwnerScopedNi Core.Kernels Core.Kernels.Specs Core.TradeAndLiqOps
-open AbstractTradeWire1 TypedKernelInvPfl AbstractLiqMode1Base
+open AbstractTradeWire1 AbstractKernelInvPfl AbstractLiqMode1Base
 open AbstractOpenOwnerBase AbstractOpenOwnerMatcherDefs AbstractOpenOwnerDelta
 open AbstractOpenOwnerSimpleVault AbstractOpenOwnerSettle
 open AbstractOpenOwnerTrade AbstractOpenOwnerLiq AbstractOpenOwnerMatcherStep
@@ -235,7 +235,7 @@ theorem open_owner_scoped_step_matcher_rules
     (pflOf pre).matcherCtx ≠ Pubkey.zero ∧
       ConcreteMatcherFillRules (mkCanonBundle (progId := w.progId) bounds b.hLen) post := by
   obtain ⟨actual, _, _, _, _, _, lp, _⟩ :=
-    TypedTradeAndLiqSpecs.handleTradeWithMatcher_auth_spec bounds cpi run
+    AbstractTradeAndLiqSpecs.handleTradeWithMatcher_auth_spec bounds cpi run
   obtain ⟨account, old, _, _, enabled⟩ := lp
   have key : actual.key 3 = pKey := target.symm
   rw [key, lookup] at old

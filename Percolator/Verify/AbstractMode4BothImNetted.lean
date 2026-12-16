@@ -191,7 +191,7 @@ theorem tradeNettedCore_bothIm {d m pBuyer pSeller args : Ptr} (qf : QuadFrame d
       nettedBilateralClose d m pBuyer pSeller args cBoth s s₂ = .ok () s3 ∧
       StackRoom s3 2256 ∧ s3.stackSp.toNat ≤ s.stackSp.toNat ∧ s3.slot = s.slot ∧
       LegNonIncreasing s s3 pBuyer ∧ LegNonIncreasing s s3 pSeller ∧ (_ : SolanaM Unit) s3 = .ok () s' := by
-    rcases TypedTradeAndLiqSpecs.ifRun h with ⟨hcPos, h⟩ | ⟨hcZ, h⟩
+    rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨hcPos, h⟩ | ⟨hcZ, h⟩
     · svm_symexec h 3
       have hMd : s₉.readU8 (subArgs + TradeArgs.modeOff) = 1 := by svm_frame_close
       have hQ1 := MemBelowBoundOr.quad_unchanged qf hHi
@@ -215,7 +215,7 @@ theorem tradeNettedCore_bothIm {d m pBuyer pSeller args : Ptr} (qf : QuadFrame d
       TradeArgs.set_qty subArgs rem2
       tradeCore d m pBuyer pSeller subArgs
     else pure ()
-  rcases TypedTradeAndLiqSpecs.ifRun h with ⟨hr1Pos, h⟩ | ⟨hr1Z, h⟩
+  rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨hr1Pos, h⟩ | ⟨hr1Z, h⟩
   · have hcLt : cBoth < qty := cBoth_split.1 hr1Pos
     have hR3 := hRm3.mono (by decide : 16 ≤ 2256)
     svm_symexec h 2 using [legCloseCapU64_fr]
@@ -229,14 +229,14 @@ theorem tradeNettedCore_bothIm {d m pBuyer pSeller args : Ptr} (qf : QuadFrame d
         (rem2 = 0 → remS > 0 → PortImOk s4 pBuyer s.slot ∧ LegNonIncreasing s s4 pSeller) ∧
         (rem2 = 0 → remS = 0 → remB > 0 → PortImOk s4 pSeller s.slot ∧ LegNonIncreasing s s4 pBuyer) ∧
         (rem2 = 0 → remS > 0 ∨ remB > 0) := by
-      rcases TypedTradeAndLiqSpecs.ifRun h with ⟨hRS, h⟩ | ⟨hRS, h⟩
+      rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨hRS, h⟩ | ⟨hRS, h⟩
       · obtain ⟨s4, hRm4, hLe4, hSl4, hK, hImB, hNiS⟩ := handoff_step qf.swap (Or.inl rfl) hSub hHi hLe3b hRm3b
           hSl3b (hNiS3.trans (LegNonIncreasing.of_legs_eq hQ3b.2.2.2.2.2.1)) h
         have hEqR : rem2 = rem1 - (if rem1 < remS then rem1 else remS) := by
           simp only [rem2, nettedRem2, minCS, cBoth, rem1, ite_eq_left hRS]
         exact ⟨s4, hRm4, hLe4, hSl4, hEqR ▸ hK,
           fun _ _ => ⟨hImB, hNiS⟩, fun _ h0 _ => absurd (h0 ▸ hRS) (by decide), fun _ => Or.inl hRS⟩
-      · rcases TypedTradeAndLiqSpecs.ifRun h with ⟨hRB, h⟩ | ⟨hRB, h⟩
+      · rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨hRB, h⟩ | ⟨hRB, h⟩
         · obtain ⟨s4, hRm4, hLe4, hSl4, hK, hImS, hNiB⟩ := handoff_step qf (Or.inr rfl) hSub hHi hLe3b hRm3b
             hSl3b (hNiB3.trans (LegNonIncreasing.of_legs_eq hQ3b.2.2.2.2.1)) h
           have hEqR : rem2 = rem1 - (if rem1 < remB then rem1 else remB) := by

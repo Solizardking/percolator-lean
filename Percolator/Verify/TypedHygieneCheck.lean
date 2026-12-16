@@ -42,8 +42,9 @@ import Percolator.Verify.AbstractCompanionSuiteLimit
 import Percolator.Verify.AbstractCompanionSuiteAmm
 import Percolator.Verify.AbstractCompanionSuiteVault
 import Percolator.Verify.AbstractCompanionSuite
-import Percolator.Verify.TypedKernelInvMkt
-import Percolator.Verify.TypedKernelInvPfl
+import Percolator.Verify.AbstractKernelInvMkt
+import Percolator.Verify.AbstractKernelInvPflA
+import Percolator.Verify.AbstractKernelInvPfl
 import Percolator.Verify.TypedCommitAndSplBridge
 import Percolator.Verify.TypedPnlSolvent
 import Percolator.Verify.AbstractWindDownAndLiveness
@@ -258,13 +259,17 @@ import Percolator.Verify.AbstractToken2022LiqTail
 import Percolator.Verify.AbstractToken2022Chain
 import Percolator.Verify.AbstractToken2022Witness
 import Percolator.Verify.TypedToken2022InitFixture
-import Percolator.Verify.TypedEntrypointDispatch
+import Percolator.Verify.AbstractEntrypointDispatchA
+import Percolator.Verify.AbstractEntrypointDispatchB
+import Percolator.Verify.AbstractEntrypointDispatch
 import Percolator.Verify.AbstractLiqMultiExistsL
 import Percolator.Verify.AbstractWindDownLosingLeg
 import Percolator.Verify.AbstractLiqMultiMode1F
 import Percolator.Verify.AbstractWindDownLosingComplete
 import Percolator.Verify.AbstractWindDownClearClaim
-import Percolator.Verify.TypedLiveRefresh
+import Percolator.Verify.AbstractLiveRefreshA
+import Percolator.Verify.AbstractLiveRefreshB
+import Percolator.Verify.AbstractLiveRefresh
 import Percolator.Verify.AbstractResolveFrontedDebtModel
 import Percolator.Verify.AbstractResolveFrontedDebtSettle
 import Percolator.Verify.AbstractResolveFrontedDebtKernelPostings
@@ -874,7 +879,7 @@ private declarations and checks both statement hygiene and transitive kernel axi
 The trailing dot on each prefix delimits the namespace.
 
 `AbstractKernelSpecs.lean` declares its theorems in `Percolator.Core.Kernels.Specs` and
-`TypedKernelInvMkt.lean` in `Percolator.Core.Kernels.Specs.InvMkt`. All other proof modules
+`AbstractKernelInvMkt.lean` in `Percolator.Core.Kernels.Specs.InvMkt`. All other proof modules
 live under `Percolator.Verify.*`. Auditing `"Percolator.Core.Kernels.Specs."` and
 `"Percolator.Verify."` dynamically covers every theorem across every imported module.
 -/

@@ -82,7 +82,7 @@ theorem syncLegMargins_act_exists {d m p : Ptr} (pf : PFrame d m p) {i : UInt64}
   obtain ⟨_, t, run, _⟩ := runBody
   obtain ⟨nM, nI, vM, vI, ct, hLF, _⟩ := syncLegMargins_spec pf hi curSlot s t c.rd c.rm c.rh c.rl hSp run
   exact ⟨t, nM, nI, run, vM, vI, c.trans ct,
-    Percolator.Verify.TypedKernelInvPfl.syncLegMargins_stack pf hi curSlot s t hSp run, hLF⟩
+    Percolator.Verify.AbstractKernelInvPfl.syncLegMargins_stack pf hi curSlot s t hSp run, hLF⟩
 
 /-! ### 4. Losing / Non-Losing `settleAndRefreshLeg`, Mixed-Leg `checkAllLegsFreshLoop`, and `closeWd` -/
 

@@ -128,7 +128,7 @@ private theorem jp_step {sub : Ptr} {rem2 : UInt64} {s0 : SvmState} (qf : Q.QF)
     (hs : s.stackSp.toNat ≤ s0.stackSp.toNat) (hR : 1056 ≤ s.stackSp.toNat)
     (h : tailJp Q.d Q.m (Q.p true) (Q.p false) sub rem2 s = .ok () s') : StackStep s s' 1056 ∧ LawStep s s' Q.m := by
   unfold tailJp at h
-  rcases TypedTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
+  rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
   · obtain ⟨_, hp, q⟩ := sub_step (k := pure) (b := true) (s0 := s0) qf hSub h0 hs hR
       (by simpa only [bind_pure, Bool.not_true] using h)
     cases hp
@@ -142,18 +142,18 @@ private theorem tail_step {sub : Ptr} {mid rem1 : UInt64} {s0 : SvmState} (qf : 
     (h : nettedTail Q.d Q.m (Q.p true) (Q.p false) sub mid rem1 s = .ok () s') :
     StackStep s s' 2128 ∧ LawStep s s' Q.m := by
   unfold nettedTail at h
-  rcases TypedTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
+  rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
   · have hR3 : StackRoom s 16 := ⟨by omega, by omega⟩
     svm_symexec h 2 using [legCap_rule]
     have q3b := os_of_mem qf (by omega) hframe.mem hstack
     have a4 := q3b.1
     unfold StackStep at a4
-    rcases TypedTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
+    rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
     · obtain ⟨s4, h, q4⟩ := sub_step (b := false) (s0 := s0) qf hSub h0 (by omega) (by omega) h
       have a5 := q4.1
       unfold StackStep at a5
       exact OS.mono (OS.trans q3b (OS.trans q4 (jp_step qf hSub h0 (by omega) (by omega) h))) (by omega)
-    rcases TypedTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
+    rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
     · obtain ⟨s4, h, q4⟩ := sub_step (b := true) (s0 := s0) qf hSub h0 (by omega) (by omega) h
       have a5 := q4.1
       unfold StackStep at a5
@@ -181,7 +181,7 @@ private theorem netted_step {args : Ptr} (qf : Q.QF) (room : StackRoom s 3368)
     omega
   have q2 := os_of_mem qf hHi (show SymExec.MemBelowSpOr _ _ _ by svm_frame_close) hstack
   obtain ⟨s3, q3, h⟩ : ∃ s3, (StackStep s s3 1112 ∧ LawStep s s3 Q.m) ∧ (_ : SolanaM Unit) s3 = .ok () s' := by
-    rcases TypedTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
+    rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨_, h⟩ | ⟨_, h⟩
     · svm_symexec h 3
       have q2f := os_of_mem qf hHi (show SymExec.MemBelowSpOr _ _ _ by svm_frame_close) hstack
       obtain ⟨_, s3, hPos, h⟩ := (bind_ok_iff ..).mp h
@@ -207,7 +207,7 @@ theorem dispatch_step {d m pL pS args : Ptr} {s s' : SvmState} {mode : UInt8} (t
     (run : (if mode == 4 then tradeNettedCore d m (cond tl pL pS) (cond tl pS pL) args
       else tradeCore d m (cond tl pL pS) (cond tl pS pL) args) s = .ok () s') : LawStep s s' m := by
   have qf' : QuadFrame d m (cond tl pL pS) (cond tl pS pL) := tl.casesOn qf.swap qf
-  rcases TypedTradeAndLiqSpecs.ifRun run with ⟨_, run⟩ | ⟨_, run⟩
+  rcases AbstractTradeAndLiqSpecs.ifRun run with ⟨_, run⟩ | ⟨_, run⟩
   · exact (netted_step_top qf' lo hHi run).2
   · exact (core_step_top qf' lo hHi run).2
 

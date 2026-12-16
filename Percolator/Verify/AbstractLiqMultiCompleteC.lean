@@ -2,7 +2,7 @@ import Percolator.Verify.AbstractLiqMultiCompleteB
 
 namespace Percolator.Verify.AbstractLiqMultiCompleteC
 
-open LeanSVM Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs TypedKernelInvPfl
+open LeanSVM Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs AbstractKernelInvPfl
   AbstractLiqMultiExistsA AbstractLiqMultiExistsI AbstractLiqMultiFinalH AbstractLiqMultiCompleteB
   AbstractLiqMultiCompleteB.CoverageWitness
 

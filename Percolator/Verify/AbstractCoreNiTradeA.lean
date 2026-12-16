@@ -60,7 +60,7 @@ theorem tradeWithMatcher_excludes_protected
   exact matcher_excludes_protected hFlat hNoSign hB hCpi hRun
 
 open Core.TradeAndLiqOps Core.Kernels Core.Kernels.Specs
-open AbstractTradeWire1 AbstractTradeWire3 TypedKernelInvPfl
+open AbstractTradeWire1 AbstractTradeWire3 AbstractKernelInvPfl
 open LeanSVM.Verify.AgaveAuto LeanSVM.Verify.MathSpecs
 
 /-- Owner and data transport suffices, even when lamports change. -/

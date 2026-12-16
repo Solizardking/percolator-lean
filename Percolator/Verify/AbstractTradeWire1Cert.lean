@@ -3,7 +3,7 @@ namespace Percolator.Verify.AbstractTradeWire1
 open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs Percolator Percolator.Core.Kernels
 open Percolator.Core.Kernels.Specs LeanSVM.Verify.AgaveAuto Percolator.Verify.TypedChainComposition
 open Percolator.Core.Kernels.Specs.InvMkt
-open Percolator.Verify.TypedKernelInvPfl (PflFoot DataAgrees subU64At_sp addU64AtErr_sp)
+open Percolator.Verify.AbstractKernelInvPfl (PflFoot DataAgrees subU64At_sp addU64AtErr_sp)
 /-- `Leg.require_market` is a pure check (lets `svm_peel` step over it). -/
 private theorem pureOp_reqMkt (base other err : Ptr) : SvmPeel.PureOp (Leg.require_market base other err) :=
   ⟨PureM.requireKeyEq _ _ _⟩
@@ -31,7 +31,7 @@ theorem handleClaimResolved_cert (w : TypedWorld) {c : Chain} {metas : List TxAc
   generalize hs0 : serializeTxWithCpi c metas signers ix w.progId hCpi = s0 at h
   svm_peel_all h
   obtain ⟨slotIdx, sF, hFind, h⟩ := (bind_ok_iff _ _ _ _ _).mp h
-  obtain ⟨hs, -⟩ := TypedKernelInvPfl.findLegLoop_pure _ _ _ _ _ _ _ rfl hFind
+  obtain ⟨hs, -⟩ := AbstractKernelInvPfl.findLegLoop_pure _ _ _ _ _ _ _ rfl hFind
   subst sF
   svm_peel_step h
   have hi : slotIdx.toNat < 8 := UInt64.lt_iff_toNat_lt.mp hg
@@ -77,7 +77,7 @@ theorem o13_settle_cert {d m p : Ptr} (pf : PFrame d m p) {i : UInt64} (hi : i.t
     (legPtrAt p i)).active = (Leg.read s (legPtrAt p i)).active := by
   obtain ⟨D', M', H', L', c, hact, hd, hst⟩ :=
     o10_core pf hi curSlot ab s s' rr rfl rfl rfl rfl hSp h
-  exact ⟨⟨MemStackOr.weaken (fun x hx => TypedKernelInvPfl.wall_pflFoot pf hi hx) c.w,
+  exact ⟨⟨MemStackOr.weaken (fun x hx => AbstractKernelInvPfl.wall_pflFoot pf hi hx) c.w,
     (settleAndRefreshLeg_id pf hi hSp h).1,
     settle_keeps_inv pf hi hSp h, gsum_of_delta pf hi c rfl rfl hA hact hd⟩, hst, c.rl ▸ hact⟩
 /-- **Op 10**: `refreshLeg` discharges `HandlerPres`. -/
@@ -145,7 +145,7 @@ theorem o13_sync_cert {d m p : Ptr} (pf : PFrame d m p) {i : UInt64} (hi : i.toN
     SvmState} (hSp : StackRoom s 40) (hA : (Leg.read s (legPtrAt p i)).active ≠ 0) (h : syncLegMargins m p i curSlot s
     = .ok () s') : TxCert s s' d m p := by
   obtain ⟨-, hG, -⟩ := syncLegMargins_gsum pf hi curSlot hSp hA h
-  obtain ⟨-, hD, hM, -, hW⟩ := TypedKernelInvPfl.syncLegMargins_preserves_lockedMm pf hi curSlot s s' hSp h
+  obtain ⟨-, hD, hM, -, hW⟩ := AbstractKernelInvPfl.syncLegMargins_preserves_lockedMm pf hi curSlot s s' hSp h
   exact ⟨hW, (syncLegMargins_id pf hi hSp h).1, fun hI hC => hD.symm ▸ hM.symm ▸ KeepsInv.refl hI hC, hG⟩
 /-- The tail of `handleClearDeadLeg` after the leg is closed on its side. -/
 theorem o13_tail_cert {d m p : Ptr} (pf : PFrame d m p) {i : UInt64} (hi : i.toNat < 8) (curSlot : UInt64) {s post :

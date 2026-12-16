@@ -13,7 +13,7 @@ open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.TypedGeneralLiveness
 open AbstractLiqMultiFinalA AbstractLiqMultiExistsA
 open Percolator.Verify.AbstractWindDownAndLiveness Percolator.Verify.AbstractWindDownTrace
-open Percolator.Verify.TypedLiveRefresh Percolator.Verify.AbstractLiveWinnerRealize
+open Percolator.Verify.AbstractLiveRefresh Percolator.Verify.AbstractLiveWinnerRealize
 open Percolator.Verify.TypedMultiMarketOutageExit (refreshIx)
 
 /-- Permissionless Op 10 (`RefreshLeg`) on an open non-losing winner leg (`entryK ≤ kSide`)

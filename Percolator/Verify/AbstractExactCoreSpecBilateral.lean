@@ -107,7 +107,7 @@ theorem bilateralReduceCore_exact {d m pL pS : Ptr} (qf : QuadFrame d m pL pS) {
   have c : Ctx s s d m pL (legPtrAt pL iL) x.dex x.mkt x.hdrL x.legL :=
     ⟨hx.rd, hx.rm, hx.rhL, hx.rlL, MemStackOr.refl _ _⟩
   unfold bilateralReduceCore at h
-  simp only [← TypedKernelInvPfl.reductionTail.eq_def] at h
+  simp only [← AbstractKernelInvPfl.reductionTail.eq_def] at h
   ctx_peel h
   have g1 := hg
   replace h := HandlerStepAuto.step_get (Leg.get_rawBasis_ok_iff _) h

@@ -3,7 +3,7 @@ import LeanSVM.Verify.SplTokenSpecs
 /- Exact mark-to-market eligibility and the complete solvent loss waterfall. -/
 namespace Percolator.Verify.AbstractLiqMultiFinalA
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathAuto Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-  TypedGeneralLiveness AbstractLiqMultiExistsA AbstractLiqMultiCoverA AbstractLiqMultiCoverB TypedKernelInvPfl
+  TypedGeneralLiveness AbstractLiqMultiExistsA AbstractLiqMultiCoverA AbstractLiqMultiCoverB AbstractKernelInvPfl
 /-- The saturating gain actually credited by the settle kernel. -/
 def legGainNat (L : Leg) (M : Market) : Nat := (winGain L M).toNat
 /-- Bad debt after all three portfolio collateral tiers have been exhausted. -/

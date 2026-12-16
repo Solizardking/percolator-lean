@@ -10,7 +10,7 @@ namespace Percolator.Verify.AbstractOpenOwnerQuadFrame
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator TypedChainComposition TypedCoreNoninterference TypedCoreOwnerScopedNi
 open Core.Kernels Core.Kernels.Specs Core.TradeAndLiqOps
-open AbstractCoreExactRules AbstractTradeWire1 AbstractTradeWire3 TypedKernelInvPfl
+open AbstractCoreExactRules AbstractTradeWire1 AbstractTradeWire3 AbstractKernelInvPfl
 open AbstractCoreLiveRules AbstractCoreLiveInsBuf AbstractCoreLiveClaim AbstractCoreLiveTradeCore
 open AbstractOpenOwnerBandFrame
 
@@ -171,7 +171,7 @@ theorem ownerRequireImQ {Q : OwnerQuad} {b : Bool} {ctx cur : Ptr} {s t : SvmSta
     (qf : Q.Frame) (low : 320 ≤ s.stackSp.toNat) (high : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
     (run : requirePortfolioIm (Q.p b) ctx cur s = .ok () t) :
     SymExec.SymFrame (fun _ => False) s t ∧ StackStep s t 320 := by
-  have fresh := (TypedTradeAndLiqSpecs.requirePortfolioIm_header run).1
+  have fresh := (AbstractTradeAndLiqSpecs.requirePortfolioIm_header run).1
   obtain ⟨step, _⟩ := checkAllLegsFreshLoop_stepB (OwnerQuad.oriented qf b).pfL ctx cur 0 true ⟨low, high⟩ fresh
   exact ⟨⟨step.2.1, step.1.2, step.2.2⟩, step.1⟩
 

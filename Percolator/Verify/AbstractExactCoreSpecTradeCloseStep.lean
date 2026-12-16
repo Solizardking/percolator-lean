@@ -132,9 +132,9 @@ theorem im_cases {pL pS : Ptr} {px markP fc cur : UInt64} {jp : Unit → SolanaM
         (px ≠ 0 ∧ px ≠ markP ∧ ¬ px > markP ∧ requirePortfolioIm pL fc cur s = .ok () sF) ∨
         ((px = 0 ∨ px = markP) ∧ sF = s)) ∧
       StackStep s sF 320 ∧ jp () sF = .ok () t := by
-  rcases TypedTradeAndLiqSpecs.ifRun h with ⟨hc, h⟩ | ⟨hc, h⟩
+  rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨hc, h⟩ | ⟨hc, h⟩
   · simp only [Bool.and_eq_true, bne_iff_ne, ne_eq] at hc
-    rcases TypedTradeAndLiqSpecs.ifRun h with ⟨hgt, h⟩ | ⟨hgt, h⟩
+    rcases AbstractTradeAndLiqSpecs.ifRun h with ⟨hgt, h⟩ | ⟨hgt, h⟩
     · obtain ⟨⟨⟩, sF, hIm, hJp⟩ := (bind_ok_iff ..).mp h
       exact ⟨sF, Or.inl ⟨hc.1, hc.2, hgt, hIm⟩,
         (AbstractLiqMode1Base.requirePortfolioIm_stack pS fc cur room hIm).2, hJp⟩

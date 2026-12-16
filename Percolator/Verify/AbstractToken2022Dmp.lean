@@ -12,7 +12,7 @@ namespace Percolator.Verify.AbstractToken2022Dmp
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.TxCommitAuto LeanSVM.Verify.TxCommitFrame
 open Percolator Percolator.Core.Kernels.Specs Percolator.Core.Kernels.Specs.InvMkt
 open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractTradeWire1
-open Percolator.Verify.TypedKernelInvPfl (DataAgrees)
+open Percolator.Verify.AbstractKernelInvPfl (DataAgrees)
 open Percolator.Verify.AbstractToken2022Scope
 
 private theorem env_cases {progId : Pubkey} {c c' : Chain} {k0 k1 k2 : Pubkey} {oD oM oP aD aM aP : ChainAcct}
@@ -132,10 +132,10 @@ theorem dmp_stepFacts (w : TypedWorld) {c : Chain} {metas : List TxAccMeta} {sig
       hDx.struct (svm_codec Dex) (Nat.le_of_eq (eD ▸ u.szD.symm)),
       hMx.struct (svm_codec Market) (Nat.le_of_eq (eM ▸ u.szM.symm)), rP,
       u.rdD.trans (dmp_dex_mem hs0 _).symm, u.rdM.trans (dmp_mkt_mem hs0 _).symm,
-      TypedKernelInvPfl.chain_hdr_eq_read u.pf.vp hag,
+      AbstractKernelInvPfl.chain_hdr_eq_read u.pf.vp hag,
       (congrArg Market.dex (dmp_mkt_mem hs0 _)).trans u.mktDex,
       (congrArg PortfolioHeader.dex (dmp_hdr_mem hs0 _)).trans u.pflDex,
-      fun _ hj => TypedKernelInvPfl.chain_leg_eq_read u.pf.vp hag hj, rL, hId, u.kDM, u.kDP, u.kMP, hUnt⟩
+      fun _ hj => AbstractKernelInvPfl.chain_leg_eq_read u.pf.vp hag hj, rL, hId, u.kDM, u.kDP, u.kMP, hUnt⟩
   obtain ⟨pD, pM, pP⟩ := uPred_post w E fun hA =>
     let ⟨hM0, hC0, hG0⟩ := caseA_pre w E hInv hA
     ⟨(hK hM0 hC0).1, hG hG0⟩

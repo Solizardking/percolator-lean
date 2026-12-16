@@ -15,7 +15,7 @@ open LeanSVM.Verify.MathAuto (toNat_add_eq toNat_sub_eq toNat_mul_eq checkedAdd6
 open Percolator
 open Percolator.Core.Kernels hiding getClockSlot
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
-open TypedKernelInvPfl (closeCap_frame portfolioReads)
+open AbstractKernelInvPfl (closeCap_frame portfolioReads)
 open Percolator.Verify.TypedChainComposition
 open Percolator.Verify.TypedVaultWire (DirtyOK stepFacts_core)
 open TypedArrayAuto
@@ -223,7 +223,7 @@ theorem handleTradeWithMatcher_h2b_im_enforced {c : AccountDb} {metas : List TxA
     (MatcherRetHeader.read afterCpi (AccountView.dataPtr ctx)).magic = MAGIC_MRET ∧
     (MatcherRetHeader.read afterCpi (AccountView.dataPtr ctx)).status = 0 ∧
     (MatcherRetHeader.read afterCpi (AccountView.dataPtr ctx)).seq = seq ∧
-    Percolator.Verify.TypedTradeAndLiqSpecs.MatcherSettlement (AccountView.dataPtr dex) (AccountView.dataPtr taker)
+    Percolator.Verify.AbstractTradeAndLiqSpecs.MatcherSettlement (AccountView.dataPtr dex) (AccountView.dataPtr taker)
     (AccountView.dataPtr lp) args 0 settlePre sPost ∧ MatcherSettlementIm (AccountView.dataPtr dex)
     (AccountView.dataPtr taker) (AccountView.dataPtr lp) args 0 settlePre sPost := by
   obtain ⟨k, seq, request, args, beforeCpi, afterCpi, settlePre, _hM7, hk1, hk8, _,

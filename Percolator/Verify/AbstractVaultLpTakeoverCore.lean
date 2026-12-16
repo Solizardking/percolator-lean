@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractVaultLpTakeoverCert
-import Percolator.Verify.TypedLiqFeeCpi
+import Percolator.Verify.AbstractLiqFeeCpi
 
 /-! Compiled Core Op 12 (`handleLiquidate`) takeover-keeper delta and foreign-account frame (Issue #131). -/
 
@@ -10,7 +10,7 @@ namespace Percolator.Verify.AbstractVaultLpTakeoverCore
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedChainComposition
-open Percolator.Verify.TypedKernelInvPfl Percolator.Verify.AbstractTradeWire1
+open Percolator.Verify.AbstractKernelInvPfl Percolator.Verify.AbstractTradeWire1
 open Percolator.Verify.AbstractTradeWire2 Percolator.Verify.TypedLiqPhases
 open Percolator.Verify.AbstractLiqMode1Base Percolator.Verify.TypedLiqId Percolator.Verify.TypedLiqEnv4
 open Percolator.Verify.AbstractVaultLpMode1Pres Percolator.Verify.AbstractOpenOwnerBase
@@ -170,11 +170,11 @@ theorem core_liquidate_takeover_keeper_delta
     StackStep.room_after (k := 336 + 56) (hSp0.mono (by omega)) (hStAll.trans hSt.1)
   have hCap2 := congrArg PortfolioHeader.capital hHdr
   have hLk2 := congrArg Leg.lockedMm (hLeg slotIdx hi)
-  have fee := TypedLiqFeeCpi.liqFeeBlock_dmp_preserve b P pf hnd policy w.hProgNe2022 hVM hi hCap2 hLk2 hLe
+  have fee := AbstractLiqFeeCpi.liqFeeBlock_dmp_preserve b P pf hnd policy w.hProgNe2022 hVM hi hCap2 hLk2 hLe
     (cert.1.weaken fun _ => pflFoot_inDirty b hnd P) hMP roomFee hFeeBlk
   have hFoot := fee.feeFoot
   have hRoomFee := fee.roomFee
-  have agree6 := TypedLiqFeeCpi.agree6_of_feeFoot hnd (fun j hj => (by simpa using hj : j = 5 ∨ j = 3).symm) hFoot
+  have agree6 := AbstractLiqFeeCpi.agree6_of_feeFoot hnd (fun j hj => (by simpa using hj : j = 5 ∨ j = 3).symm) hFoot
   have fKeep := feeBlock_foreign_keep P pf hnd policy hi roomFee cert hCap2 hLk2 hMP hLe hVM hFeeBlk
   have ne012 {k : Pubkey} {a : ChainAcct} (hk : c.accts k = some a) (ho : a.owner ≠ w.progId) :
       k ≠ b.key 0 ∧ k ≠ b.key 1 ∧ k ≠ b.key 2 :=

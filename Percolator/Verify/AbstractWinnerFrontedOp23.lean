@@ -23,7 +23,7 @@ open Percolator.Verify.TypedAdlReduceMath
 open Percolator.Verify.AbstractOp23SettledDeltas Percolator.Verify.AbstractOp23SettledMath
 open Percolator.Verify.AbstractOp23SettledHyps Percolator.Verify.AbstractOp23SettledOracleAmmHyps
 open Percolator.Verify.AbstractVaultLpOracleAmmFront
-open Percolator.Verify.TypedLiveRefresh Percolator.Verify.AbstractLiveWinnerRealize
+open Percolator.Verify.AbstractLiveRefresh Percolator.Verify.AbstractLiveWinnerRealize
 open Percolator.Verify.AbstractWinnerFrontedOp23Core
 
 /-- Chain-level compiled Op 23 (`handleTradeWithMatcher` + `OracleAmmMatcher.entrypoint` CPI)

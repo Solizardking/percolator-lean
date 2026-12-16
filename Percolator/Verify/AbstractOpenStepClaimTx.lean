@@ -98,7 +98,7 @@ theorem handleClaimResolved_step_equity
         ∃ (hM3 : 3 ≤ metas.length) (i : Nat) (_ : i < 8),
           pKey = (metas.get ⟨2, by omega⟩).key ∧
           let mkt := mktOf (c.acctOrEmpty (metas.get ⟨1, by omega⟩).key)
-          let pay := TypedTradeAndLiqSpecs.resolvedPayout mkt (legOf pre i)
+          let pay := AbstractTradeAndLiqSpecs.resolvedPayout mkt (legOf pre i)
           mkt.status = STATUS_RESOLVED ∧
           portfolioEquity after + (legOf pre i).posPnl.toNat = portfolioEquity pre + pay ∧
           legEquity after i + (legOf pre i).posPnl.toNat = legEquity pre i + pay ∧
@@ -147,7 +147,7 @@ theorem handleClaimResolved_step_equity
     have hPreMem : MemStackOr u.b.sPre (u.b.sPreCpi cpi) (fun _ => False) :=
       fun x _ => congrFun (serializeTxWithCpi_mem c metas signers ix w.progId cpi) x
     have hPayInfo : MemStackOr (u.b.sPreCpi cpi) beforePay (fun _ => False) ∧
-        pay.toNat = TypedTradeAndLiqSpecs.resolvedPayout
+        pay.toNat = AbstractTradeAndLiqSpecs.resolvedPayout
           (Market.read (u.b.sPreCpi cpi) (u'.b.dataPtr 1))
           (Leg.read (u.b.sPreCpi cpi) (legPtrAt (u'.b.dataPtr 2) slotIdx)) := by
       split at payout
@@ -155,9 +155,9 @@ theorem handleClaimResolved_step_equity
         obtain ⟨rfl, rfl⟩ := (pure_ok_iff ..).mp payout
         refine ⟨MemStackOr.refl _ _, ?_⟩
         rcases (Bool.or_eq_true ..).mp hZ with hDen | hPnl
-        · simp [TypedTradeAndLiqSpecs.resolvedPayout, show (Market.read (u.b.sPreCpi cpi)
+        · simp [AbstractTradeAndLiqSpecs.resolvedPayout, show (Market.read (u.b.sPreCpi cpi)
             (u'.b.dataPtr 1)).resolvedDen = 0 from beq_iff_eq.mp hDen]
-        · simp [TypedTradeAndLiqSpecs.resolvedPayout, show (Leg.read (u.b.sPreCpi cpi)
+        · simp [AbstractTradeAndLiqSpecs.resolvedPayout, show (Leg.read (u.b.sPreCpi cpi)
             (legPtrAt (u'.b.dataPtr 2) slotIdx)).posPnl = 0 from beq_iff_eq.mp hPnl]
       · have hM := mulDiv64_step (room.mono (by omega)) payout
         exact ⟨hM.2.2.2.1, hM.2.1⟩
@@ -173,7 +173,7 @@ theorem handleClaimResolved_step_equity
     have hU1 : u'.b.dataPtr 1 = u.b.dataPtr 1 := rfl
     have hU2 : u'.b.dataPtr 2 = u.b.dataPtr 2 := rfl
     have hIdxOf : UInt64.ofNat slotIdx.toNat = slotIdx := UInt64.ofNat_toNat
-    have hPayEq : pay.toNat = TypedTradeAndLiqSpecs.resolvedPayout (mktOf (u.b.acct 1)) (legOf pre slotIdx.toNat) := by
+    have hPayEq : pay.toNat = AbstractTradeAndLiqSpecs.resolvedPayout (mktOf (u.b.acct 1)) (legOf pre slotIdx.toNat) := by
       rw [hPayInfo.2, hMPreCpi, hU1, ← hMktPre, hLegsPre slotIdx.toNat hi, hIdxOf, ← hU2, hPPreCpi.2.1 slotIdx hi]
     have hPnlBef : (Leg.read beforeZero (legPtrAt (u'.b.dataPtr 2) slotIdx)).posPnl =
         (legOf pre slotIdx.toNat).posPnl := by

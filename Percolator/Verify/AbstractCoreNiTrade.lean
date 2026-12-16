@@ -4,7 +4,7 @@ namespace Percolator.Verify.AbstractCoreNiTrade
 
 open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedCoreNoninterference
 open Core.TradeAndLiqOps Core.Kernels Core.Kernels.Specs
-open AbstractTradeWire1 AbstractTradeWire3 TypedKernelInvPfl
+open AbstractTradeWire1 AbstractTradeWire3 AbstractKernelInvPfl
 open LeanSVM.Verify.AgaveAuto LeanSVM.Verify.MathSpecs
 open AbstractTradeWire2 AbstractLiqMode1Base TypedLiqPhases TypedLiqId TypedLiqEnv4
 

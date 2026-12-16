@@ -3,9 +3,9 @@ import Percolator.Verify.TypedChainComposition
 import Percolator.Verify.TypedVaultWire
 import Percolator.Verify.TypedCommitAndSplBridge
 import Percolator.Verify.AbstractKernelSpecs
-import Percolator.Verify.TypedKernelInvPfl
-import Percolator.Verify.TypedKernelInvMkt
-import Percolator.Verify.TypedTradeAndLiqSpecs
+import Percolator.Verify.AbstractKernelInvPfl
+import Percolator.Verify.AbstractKernelInvMkt
+import Percolator.Verify.AbstractTradeAndLiqSpecs
 namespace Percolator.Verify.AbstractTradeWire3
 open LeanSVM LeanSVM.Input LeanSVM.Math LeanSVM.CPI
 open LeanSVM.Verify LeanSVM.Verify.MathSpecs
@@ -18,7 +18,7 @@ open Percolator
 open Percolator.Core.Kernels hiding getClockSlot
 open Percolator.Core.Kernels.Specs
 open Percolator.Core.TradeAndLiqOps
-open TypedKernelInvPfl (closeCap_frame portfolioReads)
+open AbstractKernelInvPfl (closeCap_frame portfolioReads)
 open Percolator.Verify.TypedChainComposition
 open Percolator.Verify.TypedVaultWire (DirtyOK stepFacts_core)
 def MemBelowBoundOr (bound : Nat) (s s' : SvmState) (W : Ptr → Prop) : Prop :=
@@ -205,7 +205,7 @@ theorem checkOracleFresh_pure (mData curSlot : UInt64) : PureM (checkOracleFresh
   unfold checkOracleFresh
   exact PureM.bind (PureM.loadU64 _ _) fun _ => PureM.bind (PureM.loadU64 _ _) fun _ => PureM.require _ _
 theorem findMktInArrLoop_pure (mktArr lpKey i count : UInt64) :
-    PureM (findMktInArrLoop mktArr lpKey i count) := TypedTradeAndLiqSpecs.findMktInArrLoop_pure _ _ _ _
+    PureM (findMktInArrLoop mktArr lpKey i count) := AbstractTradeAndLiqSpecs.findMktInArrLoop_pure _ _ _ _
 theorem checkAllLegsFreshLoop_stepB {d m p : Ptr} (pf : PFrame d m p) (fc cur idx : UInt64) (rl : Bool)
     {s s' : SvmState} (hSp : StackRoom s ((8 - idx.toNat) * if rl then 40 else 24))
     (h : checkAllLegsFreshLoop p fc cur idx rl s = .ok () s') : StepOKB s s' ((8 - idx.toNat) * if rl then 40 else 24) ∧
@@ -213,8 +213,8 @@ theorem checkAllLegsFreshLoop_stepB {d m p : Ptr} (pf : PFrame d m p) (fc cur id
       let L := Leg.read s' (legPtrAt p j)
       L.active ≠ 0 → L.side ≠ SIDE_FLAT →
         L.lastRefreshSlot = cur ∧ (rl = true → L.bankruptMark = 0 ∧ L.cachedMm ≤ L.lockedMm) :=
-  let ⟨frame, visits⟩ := TypedTradeAndLiqSpecs.freshLoop_frame
-    (TypedKernelInvPfl.portfolio_frame pf.vp) fc cur idx rl hSp h
+  let ⟨frame, visits⟩ := AbstractTradeAndLiqSpecs.freshLoop_frame
+    (AbstractKernelInvPfl.portfolio_frame pf.vp) fc cur idx rl hSp h
   ⟨⟨frame.stack, frame.mem, frame.slotEq⟩, visits⟩
 /-! ### 3. Mutating Core Kernel Specs (`DexPres`, `MktPres`, `PflPres`, `MemBelowSpOr`) -/
 /-- Exact portfolio credit relative to the dex capital bucket. -/

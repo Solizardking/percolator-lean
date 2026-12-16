@@ -19,7 +19,7 @@ namespace Percolator.Verify.AbstractCoreShareFrameSimple
 open LeanSVM LeanSVM.Verify Percolator Percolator.Core.SimpleOps
 open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractSimpleSpecs
 open Percolator.Core.Kernels.Specs Percolator.Verify.TypedSimpleWire Percolator.Verify.AbstractTradeWire1
-open Percolator.Verify.TypedTradeAndLiqSpecs Percolator.Verify.AbstractCoreHelpers
+open Percolator.Verify.AbstractTradeAndLiqSpecs Percolator.Verify.AbstractCoreHelpers
 open Percolator.Verify.AbstractCoreAdminBridge Percolator.Verify.AbstractCoreAdminCommit
 open Percolator.Verify.AbstractWorld Percolator.Verify.AbstractCompShares
 open Percolator.Verify.AbstractCoreShareFrame

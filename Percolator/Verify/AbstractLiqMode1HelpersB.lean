@@ -137,7 +137,7 @@ theorem findOrAllocLegSlot_alloc_exists {d m p : Ptr} (pf : PFrame d m p) {k : U
   have scan := findLegLoop_miss p mid 0 s (fun j _ hj => miss j hj)
   have empty := findEmptySlotLoop_hit p k 0 s (Nat.zero_le _) hk (fun j _ hj => occ j hj) (c.rl ▸ free)
   have b2 := legFieldFits f.vl Leg.marketOff 32 (by decide)
-  have dj := TypedKernelInvPfl.legMarket_disj pf hk disj
+  have dj := AbstractKernelInvPfl.legMarket_disj pf hk disj
   have djl : spansDisjoint (legPtrAt p k) Leg.size key 32 := by
     rw [← legLayout_ptr]
     exact (legLayout.elemSpan_within_totalSpan pf.vp hk).disjoint

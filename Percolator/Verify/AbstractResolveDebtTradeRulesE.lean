@@ -51,14 +51,14 @@ private theorem bilat_prefix {m pL pS slotL slotS qty redL redS cur : UInt64} {r
         s.readU64 (legPtrAt pS slotS + Leg.rawBasisOff) ≥ redS) ∧
       (s.readU64 (m + Market.oiLongOff) - qty ≤ s.readU64 (m + Market.rawBasisLongOff) - redL ∧
         s.readU64 (m + Market.oiShortOff) - qty ≤ s.readU64 (m + Market.rawBasisShortOff) - redS) ∧
-      TypedKernelInvPfl.reductionTail m pL pS slotL slotS redL redS cur
+      AbstractKernelInvPfl.reductionTail m pL pS slotL slotS redL redS cur
         (s.readU64 (m + Market.oiLongOff) - qty) (s.readU64 (m + Market.oiShortOff) - qty)
         (s.readU64 (m + Market.rawBasisLongOff) - redL) (s.readU64 (m + Market.rawBasisShortOff) - redS)
         adlL' adlS' u = .ok () t := by
   have hHi := room.2
   unfold bilateralReduceCore at h
-  simp only [← TypedKernelInvPfl.reductionTail.eq_def] at h
-  svm_symexec +split h using [deriveAdl_frame, TypedKernelInvPfl.closeCap_frame]
+  simp only [← AbstractKernelInvPfl.reductionTail.eq_def] at h
+  svm_symexec +split h using [deriveAdl_frame, AbstractKernelInvPfl.closeCap_frame]
   all_goals exact ⟨_, _, _, hframe, KernelSpecs.stackStep_mono hstack (by omega),
     ⟨hreq.1.2, hreq.2⟩, hreq_1, hreq_2, h⟩
 
@@ -89,7 +89,7 @@ theorem bilat_debt_step {pid : Pubkey} {c : AccountDb} {mk : Pubkey} {d m pL pS 
   have hL0 := legs_eq_of_memStackOr_avoid qf.pfL mem0 fun _ hf => hf.elim
   have hS0 := legs_eq_of_memStackOr_avoid qf.pfS mem0 fun _ hf => hf.elim
   have hSpF0 : u.stackSp.toNat ≤ STACK_MEM_HI.toNat := Nat.le_trans fr0.spLe hHi
-  unfold TypedKernelInvPfl.reductionTail at tail
+  unfold AbstractKernelInvPfl.reductionTail at tail
   obtain ⟨s1, tail, hSp1, hM1, hL01, hS01⟩ := mktWrite6_debt qf hSpF0 tail
   obtain ⟨_, s2, hDbL, hDbS⟩ := (bind_ok_iff ..).mp tail
   have hRoomU : StackRoom u 80 := ⟨by

@@ -9,7 +9,7 @@ Proves exact book-field effects of `freeLegIfEmpty`, `findOrAllocLegSlot`, `cred
 
 namespace Percolator.Verify.AbstractWindDownBookKernels3Aux
 
-open LeanSVM LeanSVM.Verify Percolator TypedKernelInvPfl AbstractWindDownBookBase Percolator.Core.Kernels
+open LeanSVM LeanSVM.Verify Percolator AbstractKernelInvPfl AbstractWindDownBookBase Percolator.Core.Kernels
   Percolator.Core.Kernels.Specs LeanSVM.Verify.MathSpecs Classical
 
 /-- `freeLegIfEmpty` leaves dex/market/other legs unchanged and upgrades `HalfLegWf` to `LegWf`. -/
@@ -85,7 +85,7 @@ theorem findOrAllocLegSlot_book {d m p key mid i : Ptr} {s t : SvmState} (pf : P
     · exact absurd hi (by decide)
   · rename_i miss
     obtain ⟨empty, scanned2, emptyScan, tail⟩ := (bind_ok_iff ..).mp rest
-    obtain ⟨hSc2, _, unused⟩ := TypedKernelInvPfl.findEmptySlotLoop_pure p _ 0 empty _ _ rfl emptyScan
+    obtain ⟨hSc2, _, unused⟩ := AbstractKernelInvPfl.findEmptySlotLoop_pure p _ 0 empty _ _ rfl emptyScan
     subst scanned2
     svm_step_one tail
     have hi : empty.toNat < 8 := UInt64.lt_iff_toNat_lt.mp hreq
@@ -103,7 +103,7 @@ theorem findOrAllocLegSlot_book {d m p key mid i : Ptr} {s t : SvmState} (pf : P
     obtain ⟨⟨⟩, s4, hCopy, tail⟩ := (bind_ok_iff ..).mp tail
     svm_symexec tail
     subst i
-    have alloc := TypedKernelInvPfl.allocation_effect pf h
+    have alloc := AbstractKernelInvPfl.allocation_effect pf h
     have hNW := (vl.field_noWrap (off := Leg.marketOff) (w := 32) (by decide)).2.1
     have hCopyEq := (pubkeyCopy_ok_iff _ _ _ _ hdisj hNW hKnw).mp hCopy
     have hFr4 := PeelFrameAuto.pubkeyCopy_memStackOr hNW hCopy
