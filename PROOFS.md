@@ -35,7 +35,7 @@ Measured on this working tree with `wc -l` over the listed files.
 | Reduction | `17.1x` fewer proof lines | `417,123 / 24,396` |
 | File accounting | `1,970 − 1,886 deleted = 84` kept, `+ 15` new `Promise*` files `= 99` | `git status` |
 | Proof lines per implementation line | `1.86` | `24,396 / 13,098` |
-| Theorems audited by `TypedHygieneCheck` | `5,531` | reported by the last recorded build-time audit, which predates the latest promise-file repairs; not recounted here |
+| Theorems audited by `TypedHygieneCheck` | `5,531` | verified on this tree (`lake build --wfail Percolator Percolator.Verify.TypedHygieneCheck`, 727/727 jobs) |
 | ... under `Percolator.Verify.` | `5,082` | same |
 | ... under `Percolator.Core.Kernels.Specs.` | `449` | same |
 | Allowed axioms | `propext`, `Classical.choice`, `Quot.sound` | same audit |

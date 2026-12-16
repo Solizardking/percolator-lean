@@ -18,8 +18,7 @@ The implementation is `13,098` lines in `18` files. The proof stack is `99` file
 `Percolator/Verify/`: four layers of `17,777`, `2,665`, `2,002` and `1,655` lines plus a `297`-line hygiene
 driver. The build-time `TypedHygieneCheck` audit reported `5,531`
 theorems (`5,082` under `Percolator.Verify.`, `449` under `Percolator.Core.Kernels.Specs.`) using only
-`[propext, Classical.choice, Quot.sound]`; those counts are from the last recorded build, which predates the
-latest promise-file repairs. Lean `v4.36.0` checks the proofs against the program on the pinned
+`[propext, Classical.choice, Quot.sound]` (verified on this tree, 727/727 jobs). Lean `v4.36.0` checks the proofs against the program on the pinned
 `lean-svm` revision `24dcb4613872e17d7a796bc093d31999d5f03157`.
 
 **This stack replaced a much larger one and proves less on compiled code.** Whole-trace invariants of the

@@ -26,8 +26,8 @@ is organised so that a person can audit it top-down:
 
 The remaining two files are the hygiene driver (`297` lines). The build-time audit in [`TypedHygieneCheck`](Percolator/Verify/TypedHygieneCheck.lean) reported `5,531`
 theorems (`5,082` under `Percolator.Verify.` and `449` under `Percolator.Core.Kernels.Specs.`) depending only
-on `[propext, Classical.choice, Quot.sound]`. Those counts come from the last recorded build, which predates the
-latest promise-file repairs; the line counts above are measured on this tree. Start reading at [`PromiseMasterIndex`](Percolator/Verify/PromiseMasterIndex.lean).
+on `[propext, Classical.choice, Quot.sound]` (measured on this tree by `lake build --wfail Percolator
+Percolator.Verify.TypedHygieneCheck`, 727/727 jobs). Start reading at [`PromiseMasterIndex`](Percolator/Verify/PromiseMasterIndex.lean).
 
 **Read this before relying on any promise below.** The smaller stack is easier to audit, and it proves *less*
 about compiled code than the stack it replaced:
