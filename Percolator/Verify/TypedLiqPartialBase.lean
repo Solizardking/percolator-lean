@@ -3,13 +3,13 @@
   Proves `MarginFieldsEq`, partial-guard extraction on `liqPostFresh`, and isolated-firewall
   self-sufficiency of `lockRebal`.
 -/
-import Percolator.Verify.TypedCoreExactRules
+import Percolator.Verify.AbstractCoreExactRules
 import Percolator.Verify.TypedLiqId
 import LeanSVM.Verify.Hygiene
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.TypedAccounts
 open Percolator.Core Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open Percolator.Verify Percolator.Verify.TypedCoreExactRules Percolator.Verify.TypedLiqPhases
+open Percolator.Verify Percolator.Verify.AbstractCoreExactRules Percolator.Verify.TypedLiqPhases
 open Percolator.Verify.TypedLiqId Percolator.Verify.TypedKernelInvPfl
 
 namespace Percolator.Verify.TypedLiqPartialBase

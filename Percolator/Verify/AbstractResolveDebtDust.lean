@@ -4,7 +4,7 @@ import LeanSVM.Verify.Hygiene
 /-! Field effects of the resolved-dust sweep stages (Issues #158, #171). Pure record algebra. -/
 namespace Percolator.Verify.AbstractResolveDebtDust
 open LeanSVM LeanSVM.Verify Percolator Percolator.TypedAccounts
-open TypedChainComposition TypedPnlSolvent TypedResolveFrontedDebt AbstractResolveDebtBase
+open TypedChainComposition TypedPnlSolvent AbstractResolveFrontedDebt AbstractResolveDebtBase
 
 /-- Field effects of the dust-routing stage behind `stageResidual_fields`. -/
 theorem stageResidual_fields (a c : Bool) (D : Dex) (M : Market) :

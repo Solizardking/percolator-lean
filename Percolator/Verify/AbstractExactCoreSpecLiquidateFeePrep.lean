@@ -13,7 +13,7 @@ market account at the state after the fee kernels (stack-only away from the entr
 namespace Percolator.Verify.AbstractExactCoreSpecLiquidateFeePrep
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Math Percolator
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
-open TypedLiqPhases AbstractLiqMode1Base AbstractLiqMode1HeadlineA TypedLiqMeta TypedCoreExactRules
+open TypedLiqPhases AbstractLiqMode1Base AbstractLiqMode1HeadlineA TypedLiqMeta AbstractCoreExactRules
 
 /-- Guards and kernel calls of the partial-close remainder check: `s3` is the state after the fee
     kernels, `sF` the final state, `avail` the fee cap `freeCap + legLock`. -/

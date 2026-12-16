@@ -12,7 +12,7 @@ handlers, plus a shared `CreditFrame`-based helper `debtChainInv_of_creditFrame`
 namespace Percolator.Verify.AbstractResolveDebtSimpleA
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.TypedAccounts
-open TypedChainComposition TypedPnlSolvent TypedResolveFrontedDebt AbstractResolveDebtBase
+open TypedChainComposition TypedPnlSolvent AbstractResolveFrontedDebt AbstractResolveDebtBase
 open AbstractResolveDebtLegOps AbstractResolveDebtVault AbstractMarketSumsTransport
 open TypedSimpleSpecs TypedVaultSpecs AgaveAuto TxCommitFrame TypedSimpleWire Classical
 

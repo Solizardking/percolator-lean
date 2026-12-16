@@ -21,7 +21,7 @@ open Percolator.Verify.AbstractOp23SettledMath
 open Percolator.Verify.AbstractWinnerFrontedOp23Core Percolator.Verify.AbstractWinnerFrontedOp23
 open Percolator.Verify.AbstractWinnerFrontedSetup Percolator.Verify.AbstractWinnerFrontedDirectChain
 open Percolator.Verify.AbstractWinnerFrontedChain
-open Percolator.Verify.TypedLiveRefresh Percolator.Verify.TypedLiveWinnerRealize
+open Percolator.Verify.TypedLiveRefresh Percolator.Verify.AbstractLiveWinnerRealize
 open Percolator.Verify.TypedOutageExit (AT)
 open Percolator.Verify.TypedWinnerPayoutSetup (nodup_getElem_ne)
 
@@ -57,7 +57,7 @@ theorem winner_fronted_multiLeg_op23_op10_op7_chain
     let M1 := postTradeMkt P.H.M P.H.HL P.H.HS P.H.LL P.H.LS fq
     let H1 := postTradeHdrL P.H.M P.H.HL P.H.HS P.H.LL P.H.LS fq px P.tail.sCore.slot
     let L1 := postTradeLegL P.H.M P.H.HL P.H.HS P.H.LL P.H.LS fq P.tail.sCore.slot
-    let D2 := TypedLiveWinnerRealize.realizeD D1 M1 L1.posPnl
+    let D2 := AbstractLiveWinnerRealize.realizeD D1 M1 L1.posPnl
     let fromIns := L1.posPnl - minU L1.posPnl M1.realizedPool
     let freeCap := H1.capital + L1.posPnl
     ∃ cClose cRealized m1 fW1 m2 fW2,

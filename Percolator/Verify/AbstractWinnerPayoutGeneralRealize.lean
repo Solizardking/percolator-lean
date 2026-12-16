@@ -13,7 +13,7 @@ open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs Percolator
 open AbstractLiqMultiCoverA AbstractLiqMultiFinalA AbstractLiqMultiExistsA
 open Percolator.Verify.AbstractWindDownAndLiveness Percolator.Verify.TypedTradeCloseStep
 open Percolator.Verify.AbstractWindDownLosingLeg Percolator.Verify.TypedLiveRefresh
-open Percolator.Verify.TypedLiveWinnerRealize Percolator.Verify.TypedLiveWinnerLosersSeq
+open Percolator.Verify.AbstractLiveWinnerRealize Percolator.Verify.AbstractLiveWinnerLosersSeq
 open Percolator.Verify.TypedTradeChainHelpers Percolator.Verify.AbstractTradeOpenCore
 open Percolator.Verify.TypedWinnerPayoutSetup Percolator.Verify.AbstractWinnerPayoutGeneralStageA
 

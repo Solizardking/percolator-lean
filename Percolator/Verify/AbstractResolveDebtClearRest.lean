@@ -11,7 +11,7 @@ leg. Derived from the keystone facts `o13Rest_split`, `closeSide_exact`, and `cl
 namespace Percolator.Verify.AbstractResolveDebtClearRest
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.TypedAccounts
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open TypedChainComposition TypedPnlSolvent TypedResolveFrontedDebt AbstractResolveDebtBase
+open TypedChainComposition TypedPnlSolvent AbstractResolveFrontedDebt AbstractResolveDebtBase
 open AbstractResolveDebtLegOps AbstractOiLeRawBase AbstractOiLeRawKernels AbstractTradeWire1
 open AbstractExactCoreSpecClearDeadLegPost Classical
 open AbstractResolveDebtSettle (ResolvedOk)

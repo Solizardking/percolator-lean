@@ -4,7 +4,7 @@ import LeanSVM.Verify.Hygiene
 /-! Vault Ops + `InitDex` Preserve `DebtChainInv` with Zero Debt (Issue #158). -/
 namespace Percolator.Verify.AbstractResolveDebtVault
 open LeanSVM LeanSVM.Verify Percolator Percolator.TypedAccounts
-open TypedChainComposition TypedPnlSolvent TypedResolveFrontedDebt AbstractResolveDebtBase
+open TypedChainComposition TypedPnlSolvent AbstractResolveFrontedDebt AbstractResolveDebtBase
 open AbstractResolveDebtLegOps AbstractMarketSumsTransport TypedSimpleSpecs TypedVaultSpecs
 open AgaveAuto TxCommitFrame TypedSimpleWire Classical
 variable {w : TypedWorld} {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey}

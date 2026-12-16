@@ -24,8 +24,8 @@ open Percolator.Verify.AbstractOp23LpGrowModel Percolator.Verify.AbstractOp23LpG
 open Percolator.Verify.AbstractWinnerFrontedSetup Percolator.Verify.AbstractWinnerFrontedDirectChain
 open Percolator.Verify.AbstractWinnerDeferredSuffix
 open Percolator.Verify.AbstractWinnerMode4Setup Percolator.Verify.AbstractWinnerMode4Op23
-open Percolator.Verify.TypedLiveRefresh Percolator.Verify.TypedLiveWinnerRealize
-open Percolator.Verify.TypedLiveWinnerSeq
+open Percolator.Verify.TypedLiveRefresh Percolator.Verify.AbstractLiveWinnerRealize
+open Percolator.Verify.AbstractLiveWinnerSeq
 open Percolator.Verify.AbstractWindDownAndLiveness (op17Metas)
 open Percolator.Verify.TypedMultiMarketOutageExit (refreshIx)
 open Percolator.Verify.TypedOutageExit (AT withdrawIx)
@@ -182,7 +182,7 @@ theorem winner_mode4_lpGrow_op23_losers_op10_op7_chain
       (lpGrowHoMode side) fq px P.tail.sCore.slot
     let L1 := hoPostLegSell kind P.H.M P.H.HSell P.H.HBuy P.H.LSell P.H.LBuy K.mktKey
       (lpGrowHoMode side) fq P.tail.sCore.slot
-    let D2 := TypedLiveWinnerRealize.realizeD DPre10 MPre10 L1.posPnl
+    let D2 := AbstractLiveWinnerRealize.realizeD DPre10 MPre10 L1.posPnl
     let freeCap := H1.capital + L1.posPnl
     ∃ cClose cPre10 cRealized m1 fW1 fLp1 mPre10 m2 fW2,
       AT K.pid isOffCurve isProgPda allowedSigners allowedInboundPdas matcherIxGuard cClose cPre10 ∧

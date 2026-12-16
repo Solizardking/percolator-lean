@@ -137,7 +137,7 @@ theorem liquidate_victim_excludes_protected
     (k := 2048) (by omega)
   obtain ⟨dex, mkt, victim, tok, mint, vault, prog, data, pid, mode, side, n, qty, raw,
     idx, cur, mid, shortfall, ctx, sIn, sSettle, sD4, sFresh, head, _, _⟩ :=
-    TypedCoreExactRules.handleLiquidate_trigger_and_exact_fee room
+    AbstractCoreExactRules.handleLiquidate_trigger_and_exact_fee room
       (fun _ _ _ _ _ _ _ _ _ parsed _ => by
         cases unpack.symm.trans parsed
         exact pf) run

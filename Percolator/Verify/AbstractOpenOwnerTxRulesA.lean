@@ -10,7 +10,7 @@ namespace Percolator.Verify.AbstractOpenOwnerTxRulesA
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.SymExec LeanSVM.Math
 open Percolator TypedChainComposition TypedCoreNoninterference TypedCoreOwnerScopedNi
 open Core.Kernels Core.Kernels.Specs Core.TradeAndLiqOps
-open TypedCoreExactRules AbstractTradeWire1 AbstractTradeWire3 TypedKernelInvPfl
+open AbstractCoreExactRules AbstractTradeWire1 AbstractTradeWire3 TypedKernelInvPfl
 open AbstractLiqMode1Base TypedLiqPhases TypedTradeAndLiqSpecs AbstractOpenOwnerKernelRules
 
 set_option hygiene false in

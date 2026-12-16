@@ -12,7 +12,7 @@ from `AbstractResolveDebtLiqLegRaw.creditLegRaw_debt`, which reads the exact mod
 namespace Percolator.Verify.AbstractResolveDebtLiqCreditDelta
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open TypedChainComposition TypedPnlSolvent TypedResolveFrontedDebt
+open TypedChainComposition TypedPnlSolvent AbstractResolveFrontedDebt
 open AbstractResolveDebtBase AbstractResolveDebtKernels AbstractResolveDebtLegOps
 open TypedKernelInvPfl AbstractResolveDebtRawDeltaA
 

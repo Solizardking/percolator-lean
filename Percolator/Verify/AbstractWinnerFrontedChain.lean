@@ -19,8 +19,8 @@ open Percolator.Verify.AbstractOp23SettledMath Percolator.Verify.AbstractOp23Set
 open Percolator.Verify.AbstractOp23SettledOracleAmmHyps Percolator.Verify.TypedExactTrace
 open Percolator.Verify.AbstractWinnerFrontedOp23Core Percolator.Verify.AbstractWinnerFrontedOp23
 open Percolator.Verify.AbstractWinnerFrontedSetup Percolator.Verify.AbstractWinnerFrontedDirectChain
-open Percolator.Verify.TypedLiveRefresh Percolator.Verify.TypedLiveWinnerRealize
-open Percolator.Verify.TypedLiveWinnerFlat
+open Percolator.Verify.TypedLiveRefresh Percolator.Verify.AbstractLiveWinnerRealize
+open Percolator.Verify.AbstractLiveWinnerFlat
 open Percolator.Verify.AbstractWindDownAndLiveness (op17Metas)
 open Percolator.Verify.TypedMultiMarketOutageExit (refreshIx)
 open Percolator.Verify.TypedOutageExit (AT withdrawMetas withdrawIx withdrawIx_size withdrawIx_op
@@ -51,7 +51,7 @@ theorem op23_op10_fronted_prefix
     let M1 := postTradeMkt P.H.M P.H.HL P.H.HS P.H.LL P.H.LS fq
     let H1 := postTradeHdrL P.H.M P.H.HL P.H.HS P.H.LL P.H.LS fq px P.tail.sCore.slot
     let L1 := postTradeLegL P.H.M P.H.HL P.H.HS P.H.LL P.H.LS fq P.tail.sCore.slot
-    let D2 := TypedLiveWinnerRealize.realizeD D1 M1 L1.posPnl
+    let D2 := AbstractLiveWinnerRealize.realizeD D1 M1 L1.posPnl
     let fromIns := L1.posPnl - minU L1.posPnl M1.realizedPool
     ∃ cClose cRealized m1 fW1 d2 m2 fW2,
       Op23CalleeLinkedStep K ix23 c0 cClose ∧
@@ -177,7 +177,7 @@ theorem winner_fronted_op23_op10_op7_exact_chain
       let M1 := postTradeMkt P.H.M P.H.HL P.H.HS P.H.LL P.H.LS fq
       let H1 := postTradeHdrL P.H.M P.H.HL P.H.HS P.H.LL P.H.LS fq px P.tail.sCore.slot
       let L1 := postTradeLegL P.H.M P.H.HL P.H.HS P.H.LL P.H.LS fq P.tail.sCore.slot
-      let D2 := TypedLiveWinnerRealize.realizeD D1 M1 L1.posPnl
+      let D2 := AbstractLiveWinnerRealize.realizeD D1 M1 L1.posPnl
       let payout := H1.capital + L1.posPnl
       H1.totalIm.toNat ≤ H1.totalLockedMm.toNat ∧
       payout.toNat ≤ D2.totalCapital.toNat ∧ payout.toNat ≤ D2.vaultBalance.toNat ∧

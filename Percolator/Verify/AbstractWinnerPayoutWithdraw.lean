@@ -16,7 +16,7 @@ open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.TypedGeneralLiveness
 open Percolator.Verify.AbstractWindDownAndLiveness
 open Percolator.Verify.AbstractWindDownTrace Percolator.Verify.TypedOutageExit
-open Percolator.Verify.TypedLiveWinnerRealize Percolator.Verify.TypedTradeChainHelpers
+open Percolator.Verify.AbstractLiveWinnerRealize Percolator.Verify.TypedTradeChainHelpers
 open Percolator.Verify.AbstractTradeOpenCore Percolator.Verify.TypedTradeCloseStep
 open Percolator.Verify.TypedChainComposition
 open Percolator.Verify.TypedWinnerPayoutSetup Percolator.Verify.TypedWinnerPayoutBytes Percolator.Verify.TypedExactTrace

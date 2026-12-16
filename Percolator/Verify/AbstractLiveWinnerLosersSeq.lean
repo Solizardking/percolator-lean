@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedLiveWinnerLoser
+import Percolator.Verify.AbstractLiveWinnerLoser
 import Percolator.Verify.TypedExactTrace
 import LeanSVM.Verify.Hygiene
 
@@ -8,14 +8,13 @@ Op 10 (`RefreshLeg`, `signers = []`) trace lemmas (`refresh_losers_exact_trace` 
 `CompiledTxSeq` dispatches, opcodes, commits, and empty signer lists, plus `AT` corollary).
 -/
 
-namespace Percolator.Verify.TypedLiveWinnerLosersSeq
+namespace Percolator.Verify.AbstractLiveWinnerLosersSeq
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLiveness
-open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.TypedGeneralLiveness AbstractLiqMultiFinalA
 open AbstractLiqMultiExistsA Percolator.Verify.AbstractWindDownAndLiveness
 open Percolator.Verify.TypedLiveRefresh
-open Percolator.Verify.TypedLiveWinnerRealize Percolator.Verify.TypedLiveWinnerLoser
+open Percolator.Verify.AbstractLiveWinnerRealize Percolator.Verify.AbstractLiveWinnerLoser
 open Percolator.Verify.TypedExactTrace
 open Percolator.Verify.TypedOutageExit (AT bounds_of_cdb cdb_update3)
 open Percolator.Verify.TypedMultiMarketOutageExit (refreshIx)
@@ -92,11 +91,22 @@ def refreshLosersSteps (dexKey mktKey : Pubkey) (losers : List (Pubkey × UInt64
     List (List TxAccMeta × List Pubkey × ByteArray × UInt8) :=
   losers.map fun p => refreshStepSpec dexKey mktKey p.1
 
-/-- Structured permissionless Op 10 (`RefreshLeg`, `signers = []`) trace over an arbitrary finite
-list of distinct solvent losing legs, retaining exact `Core.dispatch` equations, opcodes,
-`commitTx` intermediate states, and `signers = []` for every transaction. -/
-theorem refresh_losers_exact_trace
-    {isOffCurve : IsOffCurvePda} {isProgPda allowedSigners allowedInboundPdas : Pubkey → Prop}
+theorem refresh_losers_exact_trace.hTail_ne_dex {pid dexKey mktKey : Pubkey} {c : Chain} {D Dend : Dex}
+    {M Mend : Market} {ls : List (Pubkey × UInt64)}
+    (h : SolventLosersReady pid dexKey mktKey c D M ls Dend Mend) : dexKey ∉ ls.map Prod.fst := by
+  induction h with
+  | nil => simp
+  | cons hNeD _ _ _ _ _ _ _ _ _ ih => simp [Ne.symm hNeD, ih]
+
+theorem refresh_losers_exact_trace.hTail_ne_mkt {pid dexKey mktKey : Pubkey} {c : Chain} {D Dend : Dex}
+    {M Mend : Market} {ls : List (Pubkey × UInt64)}
+    (h : SolventLosersReady pid dexKey mktKey c D M ls Dend Mend) : mktKey ∉ ls.map Prod.fst := by
+  induction h with
+  | nil => simp
+  | cons _ hNeM _ _ _ _ _ _ _ _ ih => simp [Ne.symm hNeM, ih]
+
+section
+variable {isOffCurve : IsOffCurvePda} {isProgPda allowedSigners allowedInboundPdas : Pubkey → Prop}
     {matcherIxGuard : ByteArray → Prop}
     (pid dexKey mktKey : Pubkey) (hdm : dexKey ≠ mktKey)
     {c : Chain} {d m : ChainAcct} {D Dend : Dex} {M Mend : Market}
@@ -105,7 +115,13 @@ theorem refresh_losers_exact_trace
     (hc : ChainDataBounded c) (hd : c.accts dexKey = some d) (hm : c.accts mktKey = some m)
     (owner : d.owner = pid ∧ m.owner = pid)
     (size : d.data.size = Dex.size.toNat ∧ m.data.size = Market.size.toNat)
-    (hD : Dex.readBytes d.data = D) (hM : Market.readBytes m.data = M) :
+    (hD : Dex.readBytes d.data = D) (hM : Market.readBytes m.data = M)
+include hdm hReady hc hd hm owner size hD hM
+
+/-- Structured permissionless Op 10 (`RefreshLeg`, `signers = []`) trace over an arbitrary finite
+list of distinct solvent losing legs, retaining exact `Core.dispatch` equations, opcodes,
+`commitTx` intermediate states, and `signers = []` for every transaction. -/
+theorem refresh_losers_exact_trace :
     ∃ c' d' m',
       CompiledTxSeq pid isOffCurve isProgPda allowedSigners allowedInboundPdas matcherIxGuard
         (refreshLosersSteps dexKey mktKey losers) c c' ∧
@@ -140,8 +156,8 @@ theorem refresh_losers_exact_trace
       hB hDisp hc1Eq (by decide) (by decide)
     have hc1 : ChainDataBounded c1 := cdb_update3 hc hd hm hLookup hd1 hm1 hf1 sd1 sm1 sf1 hFr1
     have hTail1 := hTail.congr_chain fun k hk =>
-      hFr1 k (fun eq => hTail_ne_dex hTail (eq ▸ hk)) (fun eq => hTail_ne_mkt hTail (eq ▸ hk))
-        (fun eq => hFresh (eq ▸ hk))
+      hFr1 k (fun eq => refresh_losers_exact_trace.hTail_ne_dex hTail (eq ▸ hk))
+        (fun eq => refresh_losers_exact_trace.hTail_ne_mkt hTail (eq ▸ hk)) (fun eq => hFresh (eq ▸ hk))
     obtain ⟨c2, d2, m2, hTr2, hc2, hSlot2, hd2, hm2, od2, om2, sd2, sm2, rd2, rm2, hFr2⟩ :=
       ih hTail1 hc1 hd1 hm1 ⟨od1, om1⟩ ⟨sd1.trans size.1, sm1.trans size.2⟩
         (by simpa only [hD, hM] using rd1) (by simpa only [hM] using rm1)
@@ -149,33 +165,10 @@ theorem refresh_losers_exact_trace
       sd2, sm2, rd2, rm2, fun k hkD hkM hkL =>
       (hFr2 k hkD hkM (fun hm' => hkL (by simp [hm']))).trans
         (hFr1 k hkD hkM (fun eq => hkL (by simp [eq])))⟩
-where
-  hTail_ne_dex {pid dexKey mktKey : Pubkey} {c : Chain} {D Dend : Dex} {M Mend : Market}
-      {ls : List (Pubkey × UInt64)} (h : SolventLosersReady pid dexKey mktKey c D M ls Dend Mend) :
-      dexKey ∉ ls.map Prod.fst := by
-    induction h with
-    | nil => simp
-    | cons hNeD _ _ _ _ _ _ _ _ _ ih => simp [Ne.symm hNeD, ih]
-  hTail_ne_mkt {pid dexKey mktKey : Pubkey} {c : Chain} {D Dend : Dex} {M Mend : Market}
-      {ls : List (Pubkey × UInt64)} (h : SolventLosersReady pid dexKey mktKey c D M ls Dend Mend) :
-      mktKey ∉ ls.map Prod.fst := by
-    induction h with
-    | nil => simp
-    | cons _ hNeM _ _ _ _ _ _ _ _ ih => simp [Ne.symm hNeM, ih]
 
 /-- Permissionless Op 10 (`RefreshLeg`, `signers = []`) `AT` trace corollary over an arbitrary
 finite list of distinct solvent losing legs. -/
-theorem refresh_losers_trace_exists
-    {isOffCurve : IsOffCurvePda} {isProgPda allowedSigners allowedInboundPdas : Pubkey → Prop}
-    {matcherIxGuard : ByteArray → Prop}
-    (pid dexKey mktKey : Pubkey) (hdm : dexKey ≠ mktKey)
-    {c : Chain} {d m : ChainAcct} {D Dend : Dex} {M Mend : Market}
-    {losers : List (Pubkey × UInt64)}
-    (hReady : SolventLosersReady pid dexKey mktKey c D M losers Dend Mend)
-    (hc : ChainDataBounded c) (hd : c.accts dexKey = some d) (hm : c.accts mktKey = some m)
-    (owner : d.owner = pid ∧ m.owner = pid)
-    (size : d.data.size = Dex.size.toNat ∧ m.data.size = Market.size.toNat)
-    (hD : Dex.readBytes d.data = D) (hM : Market.readBytes m.data = M) :
+theorem refresh_losers_trace_exists :
     ∃ c' d' m', AT pid isOffCurve isProgPda allowedSigners allowedInboundPdas matcherIxGuard c c' ∧
       ChainDataBounded c' ∧ c'.slot = c.slot ∧
       c'.accts dexKey = some d' ∧ c'.accts mktKey = some m' ∧
@@ -187,9 +180,8 @@ theorem refresh_losers_trace_exists
     refresh_losers_exact_trace pid dexKey mktKey hdm hReady hc hd hm owner size hD hM
   exact ⟨c', d', m', hSeq.toAT, rest⟩
 
-#print axioms refresh_losers_exact_trace
-#print axioms refresh_losers_trace_exists
+end
 
-#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedLiveWinnerLosersSeq."
+#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractLiveWinnerLosersSeq."
 
-end Percolator.Verify.TypedLiveWinnerLosersSeq
+end Percolator.Verify.AbstractLiveWinnerLosersSeq

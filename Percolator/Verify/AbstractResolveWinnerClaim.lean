@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedResolveWinnerClaimStep
+import Percolator.Verify.AbstractResolveWinnerClaimStep
 
 /-!
 # Compiled Op 16 + Op 17 (`ResolveMarket` → `ClaimResolved`) Winner Payout & Haircut Bounds (Issue #166)
@@ -7,16 +7,16 @@ Composes `genesis_dispatch_resolveMarket_winner_haircut_le_trace_debt` (Op 16) w
 Op 17 (`ClaimResolved`) over `Core.dispatch` for zero-debt full payout and multi-winner haircut bounds.
 -/
 
-namespace Percolator.Verify.TypedResolveWinnerClaim
+namespace Percolator.Verify.AbstractResolveWinnerClaim
 
 open LeanSVM LeanSVM.Verify LeanSVM.Input LeanSVM.Math
 open Percolator Percolator.TypedAccounts Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedGenesisReachable
-open Percolator.Verify.TypedResolveFrontedDebt Percolator.Verify.TypedPnlSolvent
+open Percolator.Verify.AbstractResolveFrontedDebt Percolator.Verify.TypedPnlSolvent
 open Percolator.Verify.AbstractResolveDebtBase Percolator.Verify.AbstractResolveDebtSteps
 open Percolator.Verify.AbstractResolveDebtTrace Percolator.Verify.AbstractResolveDebtTraceNoSat
-open Percolator.Verify.TypedResolveWinnerHaircut Percolator.Verify.TypedResolveWinnerMath
-open Percolator.Verify.TypedResolveWinnerClaimStep
+open Percolator.Verify.AbstractResolveWinnerHaircut Percolator.Verify.AbstractResolveWinnerMath
+open Percolator.Verify.AbstractResolveWinnerClaimStep
 open Percolator.Verify.AbstractTradeWire1 Percolator.Verify.TypedTradeAndLiqSpecs
 open LeanSVM.Verify.AgaveAuto LeanSVM.Verify.TxCommitFrame
 
@@ -88,17 +88,13 @@ theorem claimResolvedTrace_summary {w : TypedWorld} {mktKey : Pubkey}
       rw [TypedChainComposition.dispatch_eq_route parse length, opcode] at run
       exact run
     have hFrStep : ∀ m, c1.accts (metas.getD 1 ⟨Pubkey.zero, false⟩).key = some m →
-        (mktOf m).insFronted = 0 := by
-      intro m hm
-      rw [hMktKey, hm1] at hm
-      cases Option.some.inj hm
+        (mktOf m).insFronted = 0 := fun m hm => by
+      cases hm1.symm.trans (hMktKey ▸ hm)
       exact hFr1
     obtain ⟨u, mPost, pPost, idx, pay, hi, hFind, hmPost, hpPost, -,
       hPay, hCapEq, hCapNat, hSt2, hNum2, hDen2, hTot2, hFr2, hMid2⟩ :=
       compiled_claimResolved_payout_effect bounds hRun17 hFrStep
-    have hKey1 : u.b.key 1 = mktKey := by
-      have h1 : 1 < metas.length := Nat.lt_of_lt_of_le (by decide) u.b.hLen
-      simpa [List.getD, h1, TxSlotBundle.key, TxSlotBundle.accMeta] using hMktKey
+    have hKey1 : u.b.key 1 = mktKey := (getD_key_one u.b (by decide)).symm.trans hMktKey
     have hMPreEq : u.oM = m1 := Option.some.inj ((hKey1 ▸ u.hM).symm.trans hm1)
     let stepRec : ClaimStepRec :=
       ⟨u.b.key 2, u.oP, pPost, idx, (legOf u.oP idx.toNat).posPnl, pay,
@@ -122,21 +118,27 @@ theorem claimResolvedTrace_summary {w : TypedWorld} {mktKey : Pubkey}
           exact hFind
         · rw [hPay, resolvedPayout, hMPreEq, hNum1, hDen1]
 
+section Genesis
+
+variable (w : TypedWorld)
+  {c0 c1 cN cFinal : AccountDb} {initSigners : List Pubkey} {mintKey payer : Pubkey}
+  {log : List DebtStepRec} {txs : List (List TxAccMeta × List Pubkey × ByteArray)}
+  (genesis : CleanGenesis w c0 mintKey payer)
+  (initStep : InitDexStep w c0 initSigners mintKey payer c1)
+  (tr : DebtChainTrace w log c1 cN)
+  {metas16 : List TxAccMeta} {signers16 : List Pubkey} {ix16 : ByteArray} {t16 : SvmState}
+  {n16 : UInt64} {first16 : AccountView} {slice16 : LeanSVM.ByteSlice} {prog16 : Ptr}
+  (bounds16 : AgaveTxBounds cN metas16 signers16 ix16)
+  (parse16 : LeanSVM.Input.parseIxOnly ACC_MEM_LO (serializeTx cN metas16 signers16 ix16 w.progId) =
+    .ok (n16, first16, slice16, prog16) (serializeTx cN metas16 signers16 ix16 w.progId))
+  (length16 : 1 ≤ slice16.len.toNat)
+  (opcode16 : (serializeTx cN metas16 signers16 ix16 w.progId).readU8 slice16.ptr = 16)
+  (run16 : Core.dispatch ACC_MEM_LO (serializeTx cN metas16 signers16 ix16 w.progId) = .ok () t16)
+
+include genesis initStep tr bounds16 parse16 length16 opcode16 run16
+
 /-- Headline #2a (Issue #166): Zero-debt full payout theorem (compiled Op 16 + Op 17). -/
-theorem genesis_resolveMarket_claimResolved_zero_debt_full_payout (w : TypedWorld)
-    {c0 c1 cN : AccountDb} {initSigners : List Pubkey} {mintKey payer : Pubkey}
-    {log : List DebtStepRec}
-    (genesis : CleanGenesis w c0 mintKey payer)
-    (initStep : InitDexStep w c0 initSigners mintKey payer c1)
-    (tr : DebtChainTrace w log c1 cN)
-    {metas16 : List TxAccMeta} {signers16 : List Pubkey} {ix16 : ByteArray} {t16 : SvmState}
-    {n16 : UInt64} {first16 : AccountView} {slice16 : LeanSVM.ByteSlice} {prog16 : Ptr}
-    (bounds16 : AgaveTxBounds cN metas16 signers16 ix16)
-    (parse16 : LeanSVM.Input.parseIxOnly ACC_MEM_LO (serializeTx cN metas16 signers16 ix16 w.progId) =
-      .ok (n16, first16, slice16, prog16) (serializeTx cN metas16 signers16 ix16 w.progId))
-    (length16 : 1 ≤ slice16.len.toNat)
-    (opcode16 : (serializeTx cN metas16 signers16 ix16 w.progId).readU8 slice16.ptr = 16)
-    (run16 : Core.dispatch ACC_MEM_LO (serializeTx cN metas16 signers16 ix16 w.progId) = .ok () t16)
+theorem genesis_resolveMarket_claimResolved_zero_debt_full_payout
     (hZeroDebt : traceTotalDebt log (metas16.getD 1 ⟨Pubkey.zero, false⟩).key = 0)
     {metas17 : List TxAccMeta} {signers17 : List Pubkey} {ix17 : ByteArray} {t17 : SvmState}
     {n17 : UInt64} {first17 : AccountView} {slice17 : LeanSVM.ByteSlice} {prog17 : Ptr}
@@ -163,9 +165,7 @@ theorem genesis_resolveMarket_claimResolved_zero_debt_full_payout (w : TypedWorl
   obtain ⟨b16, _, m16, mPost16, _, _, _, hmPost16, hRead16, _, hZ16, _, hDen16, _, hTot16, _, hFr16, _, _⟩ :=
     genesis_dispatch_resolveMarket_winner_haircut_le_trace_debt w genesis initStep tr
       bounds16 parse16 length16 opcode16 run16
-  have hK16 : (metas16.getD 1 ⟨Pubkey.zero, false⟩).key = b16.mktKey := by
-    have h1 : 1 < metas16.length := Nat.lt_of_lt_of_le (by decide) b16.tx.hLen
-    simp [List.getD, h1, Lifecycle.ResolveMarketAccs.Bundle.mktKey, TxSlotBundle.key, TxSlotBundle.accMeta]
+  have hK16 : (metas16.getD 1 ⟨Pubkey.zero, false⟩).key = b16.mktKey := getD_key_one b16.tx (by decide)
   have hNumEqDen : (mktOf mPost16).resolvedNum = (mktOf mPost16).resolvedDen := by
     rw [hRead16, hDen16]
     exact (hZ16 (hK16 ▸ hZeroDebt)).1
@@ -176,19 +176,12 @@ theorem genesis_resolveMarket_claimResolved_zero_debt_full_payout (w : TypedWorl
     rw [TypedChainComposition.dispatch_eq_route parse17 length17, opcode17] at run17
     exact run17
   have hFr17 : ∀ m, (commitTx cN metas16 signers16 t16).accts
-      (metas17.getD 1 ⟨Pubkey.zero, false⟩).key = some m → (mktOf m).insFronted = 0 := by
-    intro m hm
-    rw [hSameMkt, hK16, hmPost16] at hm
-    cases Option.some.inj hm
-    rw [hRead16]
-    exact hFr16
+      (metas17.getD 1 ⟨Pubkey.zero, false⟩).key = some m → (mktOf m).insFronted = 0 := fun m hm => by
+    cases hmPost16.symm.trans (hK16 ▸ hSameMkt ▸ hm)
+    exact (congrArg Market.insFronted hRead16).trans hFr16
   obtain ⟨u, _, pPost, idx, pay, hi, hFind, _, hpPost, -, hPay, hCapEq, hCapNat, -, -, -, hSub, -, -⟩ :=
     compiled_claimResolved_payout_effect bounds17 hRun17 hFr17
-  have hK17 : u.b.key 1 = b16.mktKey := by
-    have h1 : 1 < metas17.length := Nat.lt_of_lt_of_le (by decide) u.b.hLen
-    have hG : (metas17.getD 1 ⟨Pubkey.zero, false⟩).key = u.b.key 1 := by
-      simp [List.getD, h1, TxSlotBundle.key, TxSlotBundle.accMeta]
-    exact hG.symm.trans (hSameMkt.trans hK16)
+  have hK17 : u.b.key 1 = b16.mktKey := (getD_key_one u.b (by decide)).symm.trans (hSameMkt.trans hK16)
   have hMEq : u.oM = mPost16 := Option.some.inj ((hK17 ▸ u.hM).symm.trans hmPost16)
   have hPosLe : (legOf u.oP idx.toNat).posPnl.toNat ≤ (mktOf u.oM).resolvedDen.toNat := by
     rw [hMEq, ← hTotEqDen, ← hMEq]
@@ -204,20 +197,7 @@ theorem genesis_resolveMarket_claimResolved_zero_debt_full_payout (w : TypedWorl
   · rw [hCapNat, hPayFullNat]
 
 /-- Headline #2b (Issue #166): General multi-winner haircut bound over raw compiled Op 17 traces. -/
-theorem genesis_resolveMarket_claimTrace_winner_haircut_bound (w : TypedWorld)
-    {c0 c1 cN cFinal : AccountDb} {initSigners : List Pubkey} {mintKey payer : Pubkey}
-    {log : List DebtStepRec} {txs : List (List TxAccMeta × List Pubkey × ByteArray)}
-    (genesis : CleanGenesis w c0 mintKey payer)
-    (initStep : InitDexStep w c0 initSigners mintKey payer c1)
-    (tr : DebtChainTrace w log c1 cN)
-    {metas16 : List TxAccMeta} {signers16 : List Pubkey} {ix16 : ByteArray} {t16 : SvmState}
-    {n16 : UInt64} {first16 : AccountView} {slice16 : LeanSVM.ByteSlice} {prog16 : Ptr}
-    (bounds16 : AgaveTxBounds cN metas16 signers16 ix16)
-    (parse16 : LeanSVM.Input.parseIxOnly ACC_MEM_LO (serializeTx cN metas16 signers16 ix16 w.progId) =
-      .ok (n16, first16, slice16, prog16) (serializeTx cN metas16 signers16 ix16 w.progId))
-    (length16 : 1 ≤ slice16.len.toNat)
-    (opcode16 : (serializeTx cN metas16 signers16 ix16 w.progId).readU8 slice16.ptr = 16)
-    (run16 : Core.dispatch ACC_MEM_LO (serializeTx cN metas16 signers16 ix16 w.progId) = .ok () t16)
+theorem genesis_resolveMarket_claimTrace_winner_haircut_bound
     (claimTr : ClaimResolvedTrace w (metas16.getD 1 ⟨Pubkey.zero, false⟩).key txs
       (commitTx cN metas16 signers16 t16) cFinal) :
     ∃ (b16 : Lifecycle.ResolveMarketAccs.Bundle cN metas16 signers16 ix16 w.progId)
@@ -239,9 +219,7 @@ theorem genesis_resolveMarket_claimTrace_winner_haircut_bound (w : TypedWorld)
     hDen16, hNumLe16, hTot16, hSt16, hFr16, _, _⟩ :=
     genesis_dispatch_resolveMarket_winner_haircut_le_trace_debt w genesis initStep tr
       bounds16 parse16 length16 opcode16 run16
-  have hK16 : (metas16.getD 1 ⟨Pubkey.zero, false⟩).key = b16.mktKey := by
-    have h1 : 1 < metas16.length := Nat.lt_of_lt_of_le (by decide) b16.tx.hLen
-    simp [List.getD, h1, Lifecycle.ResolveMarketAccs.Bundle.mktKey, TxSlotBundle.key, TxSlotBundle.accMeta]
+  have hK16 : (metas16.getD 1 ⟨Pubkey.zero, false⟩).key = b16.mktKey := getD_key_one b16.tx (by decide)
   obtain ⟨claims, mEnd, hLenC, -, -, -, -, -, -, hSumLe, hEachPay⟩ :=
     claimResolvedTrace_summary (hK16 ▸ claimTr) hmPost16 (hRead16 ▸ hSt16) (hRead16 ▸ hFr16)
   let num := (Market.read t16 b16.mktData).resolvedNum.toNat
@@ -290,8 +268,10 @@ theorem genesis_resolveMarket_claimTrace_winner_haircut_bound (w : TypedWorld)
     · rw [hMapEq]
       exact hMultiZero hNumEqDen
 
-end Percolator.Verify.TypedResolveWinnerClaim
+end Genesis
+
+end Percolator.Verify.AbstractResolveWinnerClaim
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedResolveWinnerClaim."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractResolveWinnerClaim."

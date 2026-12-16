@@ -1,6 +1,6 @@
 import Percolator.Verify.AbstractWinnerFrontedOp23
 import Percolator.Verify.AbstractVaultLpOracleAmmHandler
-import Percolator.Verify.TypedLiveWinnerFlat
+import Percolator.Verify.AbstractLiveWinnerFlat
 import Percolator.Verify.AbstractWithdrawOpenMultiLeg
 import Percolator.Verify.TypedExactTrace
 import LeanSVM.Verify.Hygiene

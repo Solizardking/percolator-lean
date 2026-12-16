@@ -4,7 +4,7 @@ import LeanSVM.Verify.Hygiene
 namespace Percolator.Verify.AbstractResolveDebtKernels
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.TypedAccounts
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open TypedChainComposition TypedPnlSolvent TypedResolveFrontedDebt AbstractResolveDebtBase
+open TypedChainComposition TypedPnlSolvent AbstractResolveFrontedDebt AbstractResolveDebtBase
 export Percolator.Verify.AbstractResolveDebtSettle (settleAndRefreshLeg_debt_step)
 /-- `findLegLoop` starting at `0` agrees with `findLegIdx` whenever it finds `< 8`. -/
 theorem findLegLoop_eq_findLegIdx {p : Ptr} {mid idx : UInt64} {s t : SvmState} {pA : ChainAcct}

@@ -10,7 +10,7 @@ namespace Percolator.Verify.AbstractOpenOwnerTxRulesB
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.SymExec LeanSVM.Math
 open Percolator TypedChainComposition TypedCoreNoninterference TypedCoreOwnerScopedNi
 open Core.Kernels Core.Kernels.Specs Core.TradeAndLiqOps
-open TypedCoreExactRules AbstractTradeWire1 AbstractTradeWire3 TypedKernelInvPfl
+open AbstractCoreExactRules AbstractTradeWire1 AbstractTradeWire3 TypedKernelInvPfl
 open TypedTradeAndLiqSpecs AbstractOpenOwnerTxRulesA
 
 def ResolvedClaimCreditStep (d m p : Ptr) (pay pnl : UInt64) : SolanaM Unit := do

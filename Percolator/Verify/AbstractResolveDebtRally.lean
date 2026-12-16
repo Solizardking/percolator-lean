@@ -7,7 +7,7 @@ import Percolator.Verify.TypedOracleChain
 namespace Percolator.Verify.AbstractResolveDebtRally
 
 open LeanSVM LeanSVM.Verify LeanSVM.Input LeanSVM.Math LeanSVM.Verify.ChainLiveness Percolator TypedAccounts
-open Core.Kernels Core.Kernels.Specs TypedChainComposition TypedGenesisReachable TypedResolveFrontedDebt
+open Core.Kernels Core.Kernels.Specs TypedChainComposition TypedGenesisReachable AbstractResolveFrontedDebt
 open AbstractResolveDebtBase AbstractResolveDebtSteps AbstractResolveDebtTrace AbstractTradeOpenCore
 open TypedTradeChainHelpers
 open AbstractTradeOpenChain TypedOracleChain AbstractResolveDebtWitFix

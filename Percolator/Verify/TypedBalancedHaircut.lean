@@ -23,7 +23,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLiveness
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.TypedGeneralLiveness Percolator.Verify.AbstractWindDownAndLiveness
 open Percolator.Verify.AbstractWindDownTrace Percolator.Verify.TypedLiqChainCommit
-open Percolator.Verify.TypedLiveWinnerHaircutStep Percolator.Verify.TypedExactTrace
+open Percolator.Verify.AbstractLiveWinnerHaircutStep Percolator.Verify.TypedExactTrace
 open Percolator.Verify.TypedBalancedHaircutClear
 open Percolator.Verify.TypedOutageExit (AT bounds_of_cdb cdb_update3)
 

@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedResolveFrontedDebt
+import Percolator.Verify.AbstractResolveFrontedDebt
 import Percolator.Verify.AbstractResolveRewardSinkFixture
 import LeanSVM.Verify.Hygiene
 
@@ -12,7 +12,7 @@ section ResolveWinnerWitness
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.WitnessAuto Percolator Percolator.Core
 open Percolator.TypedAccounts Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedResolveFrontedDebt
+open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractResolveFrontedDebt
 open Percolator.Verify.TypedPnlSolvent Percolator.Verify.TypedOutageExit
 open Percolator.Verify.AbstractWindDownAndLiveness Percolator.Verify.AbstractCpiWitnessKit
 

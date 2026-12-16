@@ -11,7 +11,7 @@ export Percolator.Verify.AbstractResolveDebtLegSlot (refreshSatExcess_of_k_eq re
   findOrAllocLegSlot_satExcess)
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open TypedChainComposition TypedPnlSolvent TypedResolveFrontedDebt
+open TypedChainComposition TypedPnlSolvent AbstractResolveFrontedDebt
 open AbstractResolveDebtBase AbstractResolveDebtKernels AbstractResolveDebtLegOps
 open AbstractResolveDebtLegRaw TypedKernelInvPfl
 theorem legUnreal_eq_zero_of_settled {M : Market} {L : Leg} {sd : UInt8}

@@ -12,7 +12,7 @@ that is, on the exact Core spec.
 namespace Percolator.Verify.AbstractResolveDebtSlot
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.TypedAccounts
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open TypedChainComposition TypedPnlSolvent TypedResolveFrontedDebt AbstractResolveDebtBase
+open TypedChainComposition TypedPnlSolvent AbstractResolveFrontedDebt AbstractResolveDebtBase
 open AbstractResolveDebtLegOps AbstractResolveDebtSettle Classical
 
 /-- `MktDebtOk` is invariant when `svmPflLegs` changes only in `sideRaw`- and `unreal`-neutral ways. -/

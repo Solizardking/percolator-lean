@@ -2,7 +2,7 @@ import Percolator.Verify.TypedLiquidationExists
 import Percolator.Verify.AbstractLiqMode1ExistsB
 import Percolator.Verify.AbstractLiqMode1ChainA
 import Percolator.Verify.TypedLiqPhases
-import Percolator.Verify.TypedCoreExactRules
+import Percolator.Verify.AbstractCoreExactRules
 import LeanSVM.Verify.WitnessAuto
 /- Issue #103: constructive multi-leg liquidation existence tied to Core's own `equity < totalMm` check (8 slots). -/
 namespace Percolator.Verify.AbstractLiqMultiExistsA

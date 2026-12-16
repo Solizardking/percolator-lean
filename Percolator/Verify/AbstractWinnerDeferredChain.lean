@@ -22,8 +22,8 @@ open Percolator.Verify.AbstractOp23SettledMath Percolator.Verify.TypedExactTrace
 open Percolator.Verify.AbstractWinnerFrontedOp23Core Percolator.Verify.AbstractWinnerFrontedOp23
 open Percolator.Verify.AbstractWinnerFrontedSetup Percolator.Verify.AbstractWinnerFrontedDirectChain
 open Percolator.Verify.AbstractWinnerDeferredSuffix
-open Percolator.Verify.TypedLiveRefresh Percolator.Verify.TypedLiveWinnerRealize
-open Percolator.Verify.TypedLiveWinnerSeq
+open Percolator.Verify.TypedLiveRefresh Percolator.Verify.AbstractLiveWinnerRealize
+open Percolator.Verify.AbstractLiveWinnerSeq
 open Percolator.Verify.AbstractWindDownAndLiveness (op17Metas)
 open Percolator.Verify.TypedMultiMarketOutageExit (refreshIx)
 open Percolator.Verify.TypedOutageExit (AT withdrawIx)
@@ -90,8 +90,8 @@ theorem winner_deferred_multiLeg_op23_losers_op10_op7_chain
     let M1 := postTradeMkt P.H.M P.H.HL P.H.HS P.H.LL P.H.LS fq
     let H1 := postTradeTakerHdr P.H.M P.H.HL P.H.HS P.H.LL P.H.LS fq px P.tail.sCore.slot side
     let L1 := postTradeTakerLeg P.H.M P.H.HL P.H.HS P.H.LL P.H.LS fq P.tail.sCore.slot side
-    let D2 := TypedLiveWinnerRealize.realizeD DPre10 MPre10 L1.posPnl
-    let M2 := TypedLiveWinnerRealize.realizeM MPre10 L1.posPnl
+    let D2 := AbstractLiveWinnerRealize.realizeD DPre10 MPre10 L1.posPnl
+    let M2 := AbstractLiveWinnerRealize.realizeM MPre10 L1.posPnl
     let freeCap := H1.capital + L1.posPnl
     ∃ cClose cPre10 cRealized m1 fW1 mPre10 m2 fW2,
       AT K.pid isOffCurve isProgPda allowedSigners allowedInboundPdas matcherIxGuard cClose cPre10 ∧

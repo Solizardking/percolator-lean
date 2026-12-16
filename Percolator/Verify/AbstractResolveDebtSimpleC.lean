@@ -5,15 +5,15 @@ import LeanSVM.Verify.Hygiene
 # Simple Ops Part C: `createMarket` & `updateOracle` (Issue #158)
 
 Proves `DebtChainInv` preservation with zero debt increment for `createMarket`
-(using `TypedCoreExactRules.handleCreateMarket_birth_rules`) and `updateOracle`
-(directly reusing `TypedResolveFrontedDebt.compiled_updateOracle_preserves_debt`).
+(using `AbstractCoreExactRules.handleCreateMarket_birth_rules`) and `updateOracle`
+(directly reusing `AbstractResolveFrontedDebt.compiled_updateOracle_preserves_debt`).
 -/
 
 namespace Percolator.Verify.AbstractResolveDebtSimpleC
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.TypedAccounts
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open TypedChainComposition TypedPnlSolvent TypedResolveFrontedDebt AbstractResolveDebtBase
+open TypedChainComposition TypedPnlSolvent AbstractResolveFrontedDebt AbstractResolveDebtBase
 open AbstractResolveDebtLegOps AbstractResolveDebtVault AbstractResolveDebtSimpleA AbstractResolveDebtSimpleB
 open AbstractMarketSumsTransport TypedSimpleSpecs AgaveAuto TxCommitFrame TypedSimpleWire Classical
 
@@ -60,8 +60,8 @@ private theorem progMarketLegs_empty_of_uninit {pid mk : Pubkey} {m : ChainAcct}
     · simp [hP]
 
 private theorem birth_mktDebtOk {s : SvmState} {ix : LeanSVM.ByteSlice} {m : Market} {u : Nat}
-    (hB : TypedCoreExactRules.BirthRules s ix m) : MktDebtOk m [] u := by
-  unfold TypedCoreExactRules.BirthRules at hB
+    (hB : AbstractCoreExactRules.BirthRules s ix m) : MktDebtOk m [] u := by
+  unfold AbstractCoreExactRules.BirthRules at hB
   rcases hB with ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _,
     _, hSt, _, _, _, _, hOiL, hOiS, hRL, hRS, hTot, _, hFr, _, _⟩
   refine ⟨?_, Or.inr hFr, fun hs => absurd (hSt.symm.trans hs) (by decide),
@@ -83,7 +83,7 @@ theorem debtCreateMarket_pres (inv : DebtChainInv w.progId c pKeys U)
       (serializeTx c metas signers ix w.progId) = .ok () t) :
     DebtChainInv w.progId (commitTx c metas signers t) pKeys U := by
   obtain ⟨b, d, m, hd, hm, dl, sm, hUninit, wi, wj, mem, _, _, vm, _⟩ := createMarket_effect bounds run
-  obtain ⟨_, _, _, _, _, _, parse, birth⟩ := TypedCoreExactRules.handleCreateMarket_birth_rules _ _ _
+  obtain ⟨_, _, _, _, _, _, parse, birth⟩ := AbstractCoreExactRules.handleCreateMarket_birth_rules _ _ _
     (show 400 ≤ STACK_MEM_HI.toNat by decide) (Nat.le_refl _) run
   obtain ⟨_, b', rfl, rfl, rfl, rfl, rfl, rfl⟩ := Lifecycle.CreateMarketAccs.unpack_sound bounds parse
   have hB := birth vm

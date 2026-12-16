@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedOpenSettleEquity
-import Percolator.Verify.TypedCoreExactRules
+import Percolator.Verify.AbstractCoreExactRules
 namespace Percolator.Verify.AbstractLiqMode1Helpers2
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Math Percolator Percolator.Core.Kernels
   Percolator.Core.Kernels.Specs Percolator.Verify.TypedChainComposition Percolator.Verify.TypedKernelInvPfl

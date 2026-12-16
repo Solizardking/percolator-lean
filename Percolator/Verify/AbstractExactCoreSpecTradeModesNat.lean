@@ -23,7 +23,7 @@ open Percolator.Verify.AbstractExactCoreSpecTradeStack Percolator.Verify.Abstrac
 open Percolator.Verify.AbstractExactCoreSpecTradeHandoff Percolator.Verify.AbstractExactCoreSpecTradeClose
 open Percolator.Verify.AbstractExactCoreSpecTradeModesAlgebra
 open Percolator.Verify.AbstractCoreSpecDefs (LegWellFormed)
-open Percolator.Verify.TypedResolveFrontedDebt (FrontedDebtInv)
+open Percolator.Verify.AbstractResolveFrontedDebt (FrontedDebtInv)
 open Percolator.Verify.TypedPnlSolvent (legUnreal sideUnreal unrealLong unrealShort)
 open Percolator.Verify.TypedChainComposition (AccountDb)
 

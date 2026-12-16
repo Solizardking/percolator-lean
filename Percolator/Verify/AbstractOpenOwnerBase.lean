@@ -3,7 +3,7 @@
   lamport/collateral delta rules, readonly/external transport, and flat recovery.
 -/
 import Percolator.Verify.TypedCoreOwnerScopedNi
-import Percolator.Verify.TypedCoreExactRules
+import Percolator.Verify.AbstractCoreExactRules
 import Percolator.Verify.TypedVaultSpecs
 import LeanSVM.Verify.OwnerNiAuto
 import LeanSVM.Verify.Hygiene
@@ -13,7 +13,7 @@ namespace Percolator.Verify.AbstractOpenOwnerBase
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator TypedChainComposition TypedCoreNoninterference TypedCoreOwnerScopedNi
 open Core.Kernels Core.Kernels.Specs Core.TradeAndLiqOps
-open TypedCoreExactRules TypedVaultSpecs
+open AbstractCoreExactRules TypedVaultSpecs
 
 /-- Exact collateral-credit rule, including all header fields and all eight leg records.
 The natural-number equation rules out wrapping credits. No owner-signature premise occurs. -/

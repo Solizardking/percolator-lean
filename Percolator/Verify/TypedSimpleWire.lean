@@ -1,7 +1,7 @@
 /- Account, invariant, and ledger preservation for the eight simple handlers. -/
 import Percolator.Verify.TypedChainComposition
 import Percolator.Verify.TypedSimpleSpecs
-import Percolator.Verify.TypedCoreExactRules
+import Percolator.Verify.AbstractCoreExactRules
 import LeanSVM.Verify.TxCommitAuto
 import LeanSVM.Verify.FrameAuto
 import LeanSVM.Verify.PeelFrameAuto
@@ -389,14 +389,14 @@ theorem setPortfolioMatcher_pres (w : TypedWorld) : HandlerPres w .setPortfolioM
 private def MktKeep (m' m : Market) : Prop :=
   m'.dex = m.dex ∧ mktFrozenFields m' = mktFrozenFields m ∧ m'.magic = m.magic ∧ (MktGlobalInv m → MktGlobalInv m')
 private theorem keep_of_oracle_rules {pre post : Market} {s : SvmState} {ix : LeanSVM.ByteSlice}
-    (rules : TypedCoreExactRules.OracleRules s ix pre post) : MktKeep post pre := by
+    (rules : AbstractCoreExactRules.OracleRules s ix pre post) : MktKeep post pre := by
   have framed := congrArg (fun m => { m with premiumEwma := pre.premiumEwma }) rules.2.2.2.2.2.2.2.2.2.2
   exact (congrArg (MktKeep post) framed).mp ⟨rfl, rfl, rfl, id⟩
 theorem oracleRules (b : Lifecycle.UpdateOracleAccs.Bundle c metas signers ix p)
     (hv : SpanValid b.mktData Market.size) (run : handleUpdateOracle ACC_MEM_LO b.tx.sPre = .ok () t) :
-    TypedCoreExactRules.OracleRules b.tx.sPre ⟨afterAccsPtr ACC_MEM_LO b.tx.specs + 8, UInt64.ofNat ix.size⟩
+    AbstractCoreExactRules.OracleRules b.tx.sPre ⟨afterAccsPtr ACC_MEM_LO b.tx.specs + 8, UInt64.ofNat ix.size⟩
       (Market.read b.tx.sPre b.mktData) (Market.read t b.mktData) := by
-  obtain ⟨_, _, _, _, parsed, rules⟩ := TypedCoreExactRules.handleUpdateOracle_funding_and_snap
+  obtain ⟨_, _, _, _, parsed, rules⟩ := AbstractCoreExactRules.handleUpdateOracle_funding_and_snap
     ACC_MEM_LO (serializeTx c metas signers ix p) t
     (show 400 ≤ STACK_MEM_HI.toNat by decide) (Nat.le_refl _) (show STACK_MEM_HI - 40 ≠ 0 by decide) run
   obtain ⟨_, _, rfl, _, rfl, _⟩ := Lifecycle.UpdateOracleAccs.unpack_sound b.tx.hB parsed
@@ -570,7 +570,7 @@ theorem resolveMarket_pres (w : TypedWorld) : HandlerPres w .resolveMarket :=
         (absurd · (not_retired hMkt.2.2))
 /-! ## 7. Op 2 `createMarket_pres` -/
 private theorem marketBirthInv {s : SvmState} {ix : LeanSVM.ByteSlice} {m : Market}
-    (birth : TypedCoreExactRules.BirthRules s ix m) : MktGlobalInv m := by
+    (birth : AbstractCoreExactRules.BirthRules s ix m) : MktGlobalInv m := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, front, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
     -, status, long, short, -, -, -, -, -, -, -, -, ins, -⟩ := birth
   exact ⟨UInt64.le_of_eq long, UInt64.le_of_eq short, front, Or.inr ins, fun _ => ins,
@@ -578,7 +578,7 @@ private theorem marketBirthInv {s : SvmState} {ix : LeanSVM.ByteSlice} {m : Mark
 theorem createMarket_pres (w : TypedWorld) : HandlerPres w .createMarket :=
   pres_of_cpiFree (fun _ => by prove_cpi_free) fun _ _ _ _ _ bounds inv run => by
     obtain ⟨b, d, m, hd, hm, isDex, size, magic, wd, wm, frame, dex, _, vm, _⟩ := createMarket_effect bounds run
-    obtain ⟨_, _, _, _, _, _, parse, rules⟩ := TypedCoreExactRules.handleCreateMarket_birth_rules _ _ _
+    obtain ⟨_, _, _, _, _, _, parse, rules⟩ := AbstractCoreExactRules.handleCreateMarket_birth_rules _ _ _
       (show 400 ≤ STACK_MEM_HI.toNat by decide) (Nat.le_refl _) run
     obtain ⟨_, _, rfl, rfl, rfl, rfl, rfl, rfl⟩ := Lifecycle.CreateMarketAccs.unpack_sound bounds parse
     exact stepFacts_dexMkt inv (b.allNonDup 0) (b.allNonDup 1) wd wm hd hm isDex size frame

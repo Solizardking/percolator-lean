@@ -1,5 +1,5 @@
-import Percolator.Verify.TypedLiveWinnerLosersSeq
-import Percolator.Verify.TypedLiveWinnerFlat
+import Percolator.Verify.AbstractLiveWinnerLosersSeq
+import Percolator.Verify.AbstractLiveWinnerFlat
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -14,20 +14,18 @@ already sufficient). Guaranteed funding from solvent losers is established end-t
 the strictly positive-profit (`0 < L.posPnl.toNat`) case with strict capital increase.
 -/
 
-namespace Percolator.Verify.TypedLiveWinnerSeq
+namespace Percolator.Verify.AbstractLiveWinnerSeq
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLiveness
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open Percolator.Verify.TypedGeneralLiveness
 open Percolator.Verify.AbstractWindDownAndLiveness
 open Percolator.Verify.TypedLiveRefresh
-open Percolator.Verify.TypedLiveWinnerRealize Percolator.Verify.TypedLiveWinnerLoser
-open Percolator.Verify.TypedLiveWinnerFlat Percolator.Verify.TypedExactTrace
-open Percolator.Verify.TypedLiveWinnerLosersSeq
+open Percolator.Verify.AbstractLiveWinnerRealize Percolator.Verify.AbstractLiveWinnerLoser
+open Percolator.Verify.AbstractLiveWinnerFlat Percolator.Verify.TypedExactTrace
 open Percolator.Verify.TypedOutageExit (AT bounds_of_cdb cdb_update3)
 open Percolator.Verify.TypedMultiMarketOutageExit (refreshIx)
 
-export Percolator.Verify.TypedLiveWinnerLosersSeq
+export Percolator.Verify.AbstractLiveWinnerLosersSeq
   (RefreshRecords SolventLosersReady refreshStepSpec refreshLosersSteps
    refresh_losers_exact_trace refresh_losers_trace_exists)
 
@@ -62,12 +60,13 @@ structure FlatWinnerSeqPre (pid dexKey mktKey winKey : Pubkey) (c : Chain) (d m 
   fits1 : PayoutFits D1 M1 (PortfolioHeader.readBytes fW.data)
     (portfolioLayout.readSlotBytes fW.data idxW.toNat).posPnl
 
+variable {isOffCurve : IsOffCurvePda} {isProgPda allowedSigners allowedInboundPdas : Pubkey → Prop}
+    {matcherIxGuard : ByteArray → Prop}
+
 /-- Structured permissionless live-market realization sequence for a flat winner: retains the
 exact `CompiledTxSeq` of Op 10 (`RefreshLeg`, `signers = []`) dispatches over `losers` followed by
 `winKey`, conditional on `pre.funded1 : PoolOrFrontFunded M1`. -/
 theorem permissionless_live_realize_flat_winner_exact_seq
-    {isOffCurve : IsOffCurvePda} {isProgPda allowedSigners allowedInboundPdas : Pubkey → Prop}
-    {matcherIxGuard : ByteArray → Prop}
     {pid dexKey mktKey winKey : Pubkey} {c : Chain} {d m fW : ChainAcct} {D1 : Dex} {M1 : Market}
     {losers : List (Pubkey × UInt64)} {idxW : UInt64}
     (pre : FlatWinnerSeqPre pid dexKey mktKey winKey c d m fW D1 M1 losers idxW) :
@@ -121,8 +120,6 @@ theorem permissionless_live_realize_flat_winner_exact_seq
 /-- `AT` corollary of `permissionless_live_realize_flat_winner_exact_seq` (conditional on
 `funded1 : PoolOrFrontFunded M1`, allowing `L.posPnl = 0` or `losers = []`). -/
 theorem permissionless_live_realize_flat_winner_seq
-    {isOffCurve : IsOffCurvePda} {isProgPda allowedSigners allowedInboundPdas : Pubkey → Prop}
-    {matcherIxGuard : ByteArray → Prop}
     (pid dexKey mktKey winKey : Pubkey) (hdm : dexKey ≠ mktKey)
     (hWNeD : winKey ≠ dexKey) (hWNeM : winKey ≠ mktKey)
     {c : Chain} {d m fW : ChainAcct} {D1 : Dex} {M1 : Market}
@@ -175,8 +172,6 @@ theorem permissionless_live_realize_flat_winner_seq
 increases the flat winner's free `capital` (`H.capital.toNat < H'.capital.toNat`) and frees the
 slot to `zeroLeg`, conditional on `pre.funded1 : PoolOrFrontFunded M1`. -/
 theorem permissionless_live_realize_flat_winner_pos_profit_seq
-    {isOffCurve : IsOffCurvePda} {isProgPda allowedSigners allowedInboundPdas : Pubkey → Prop}
-    {matcherIxGuard : ByteArray → Prop}
     {pid dexKey mktKey winKey : Pubkey} {c : Chain} {d m fW : ChainAcct} {D1 : Dex} {M1 : Market}
     {losers : List (Pubkey × UInt64)} {idxW : UInt64}
     (pre : FlatWinnerSeqPre pid dexKey mktKey winKey c d m fW D1 M1 losers idxW)
@@ -195,18 +190,9 @@ theorem permissionless_live_realize_flat_winner_pos_profit_seq
       hH, hL, _, _⟩ := permissionless_live_realize_flat_winner_exact_seq pre
   refine ⟨cFinal, d', m', fW', hSeq, hd', hm', hfW', hAct, hH, ?_, hL⟩
   rw [hH]
-  change (PortfolioHeader.readBytes fW.data).capital.toNat <
-    ((PortfolioHeader.readBytes fW.data).capital +
-      (portfolioLayout.readSlotBytes fW.data idxW.toNat).posPnl).toNat
   rw [u64_add_toNat_noWrap pre.fits1.capital]
   omega
 
-#print axioms refresh_losers_exact_trace
-#print axioms refresh_losers_trace_exists
-#print axioms permissionless_live_realize_flat_winner_exact_seq
-#print axioms permissionless_live_realize_flat_winner_seq
-#print axioms permissionless_live_realize_flat_winner_pos_profit_seq
+#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractLiveWinnerSeq."
 
-#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedLiveWinnerSeq."
-
-end Percolator.Verify.TypedLiveWinnerSeq
+end Percolator.Verify.AbstractLiveWinnerSeq

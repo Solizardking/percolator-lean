@@ -242,7 +242,7 @@ theorem updateOracle_default {w : TypedWorld} {c metas signers ix t}
   obtain ⟨b, old, hOld, -⟩ := eff.1
   obtain ⟨hOwn, size, hMag, hWrt, hv, writes⟩ := eff.2 b old hOld
   have keepOf {pre post : Market} {s : SvmState} {ix : LeanSVM.ByteSlice}
-      (r : TypedCoreExactRules.OracleRules s ix pre post) : MktKeep post pre :=
+      (r : AbstractCoreExactRules.OracleRules s ix pre post) : MktKeep post pre :=
     (congrArg (MktKeep post) (congrArg (fun m => { m with premiumEwma := pre.premiumEwma })
       r.2.2.2.2.2.2.2.2.2.2)).mp ⟨rfl, rfl, rfl, id⟩
   have keep := keepOf (TypedSimpleWire.oracleRules b hv hRun)
@@ -267,7 +267,7 @@ theorem createMarket_default {w : TypedWorld} {c metas signers ix t}
     (run : LiveOp.createMarket.handler ACC_MEM_LO (serializeTx c metas signers ix w.progId) = .ok () t) :
     Facts w (.live .createMarket) c (commitTx c metas signers t) := by
   obtain ⟨b, d, m, hd, hm, isDex, size, magic, wd, wm, frame, dex, _, vm, _⟩ := createMarket_effect bounds run
-  obtain ⟨_, _, _, _, _, _, parse, rules⟩ := TypedCoreExactRules.handleCreateMarket_birth_rules _ _ _
+  obtain ⟨_, _, _, _, _, _, parse, rules⟩ := AbstractCoreExactRules.handleCreateMarket_birth_rules _ _ _
     (show 400 ≤ STACK_MEM_HI.toNat by decide) (Nat.le_refl _) run
   obtain ⟨_, _, rfl, rfl, rfl, rfl, rfl, rfl⟩ := Lifecycle.CreateMarketAccs.unpack_sound bounds parse
   exact stepFacts_dexMkt inv (b.allNonDup 0) (b.allNonDup 1) wd wm hd hm isDex size frame

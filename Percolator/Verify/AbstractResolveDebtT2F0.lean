@@ -6,7 +6,7 @@ import LeanSVM.Verify.Hygiene
 namespace Percolator.Verify.AbstractResolveDebtT2F0
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Math Percolator
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
-open TypedChainComposition TypedPnlSolvent TypedResolveFrontedDebt
+open TypedChainComposition TypedPnlSolvent AbstractResolveFrontedDebt
 open AbstractTradeWire1 AbstractTradeWire2 TypedLiqPhases AbstractLiqMode1Base TypedLiqId TypedLiqEnv4
 open TypedKernelInvPfl AbstractMarketSumsTransport AbstractMarketSumsT1 AbstractMarketSumsT2
 open AgaveAuto TxCommitFrame

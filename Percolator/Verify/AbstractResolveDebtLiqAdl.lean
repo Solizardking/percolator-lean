@@ -16,7 +16,7 @@ the exact post-ADL market record `adlM`). The wind-down branch calls
 namespace Percolator.Verify.AbstractResolveDebtLiqAdl
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Math Percolator
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open TypedChainComposition TypedPnlSolvent TypedResolveFrontedDebt
+open TypedChainComposition TypedPnlSolvent AbstractResolveFrontedDebt
 open AbstractTradeWire1 AbstractTradeWire2 TypedLiqPhases AbstractLiqMode1Base TypedLiqId
 open TypedKernelInvPfl AbstractMarketSumsT2 AbstractOiLeRawBase
 open AbstractResolveDebtBase AbstractResolveDebtSettle AbstractExactCoreSpecSettleFrame AbstractResolveDebtLegOps

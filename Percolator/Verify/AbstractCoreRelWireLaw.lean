@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractCoreRelWireCommit
-import Percolator.Verify.TypedCoreExactRules
+import Percolator.Verify.AbstractCoreExactRules
 import Percolator.Verify.TypedLiqPhases
 import Percolator.Verify.AbstractExactCoreSpecLiqClear
 import LeanSVM.Verify.Hygiene
@@ -34,7 +34,7 @@ structure SumLaw (L : Meas) : Prop where
   closed : ∀ {s : SvmState} {data : Ptr}, CloseZero s data → L.mv (Market.read s data) = 0
   /-- `updateOracle`: the exact oracle rules keep the value. -/
   oracle : ∀ {s : SvmState} {ix : LeanSVM.ByteSlice} {pre post : Market},
-    TypedCoreExactRules.OracleRules s ix pre post → L.mv post = L.mv pre
+    AbstractCoreExactRules.OracleRules s ix pre post → L.mv post = L.mv pre
   /-- Status flips (`startWindDown`, the bankruptcy wind-down flip) keep the value. -/
   status : ∀ (M : Market) (st : UInt8), L.mv { M with status := st } = L.mv M
   /-- `resolveMarket`: the resolution record written before the dust sweep keeps the value. -/

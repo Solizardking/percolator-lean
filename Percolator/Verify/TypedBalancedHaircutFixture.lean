@@ -20,7 +20,7 @@ open Percolator.Verify.AbstractWindDownAndLiveness Percolator.Verify.TypedLiqCha
 open Percolator.Verify.AbstractLiqForwardHelpers
 open Percolator.Verify.TypedWinnerPayoutBytes Percolator.Verify.TypedPfl1Bytes
 open Percolator.Verify.TypedBalancedHaircutClear
-open Percolator.Verify.TypedMarketCreateRules Percolator.Verify.TypedCoreExactRules
+open Percolator.Verify.TypedMarketCreateRules Percolator.Verify.AbstractCoreExactRules
 
 def bMkt : Pubkey := ⟨20, 0, 0, 0⟩
 def bOracle : Pubkey := ⟨21, 0, 0, 0⟩

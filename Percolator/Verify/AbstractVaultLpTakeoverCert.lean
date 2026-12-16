@@ -11,7 +11,7 @@ namespace Percolator.Verify.AbstractVaultLpTakeoverCert
 
 open LeanSVM LeanSVM.Verify
 open Percolator.Core.Kernels Percolator.Core.TradeAndLiqOps
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedCoreExactRules
+open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractCoreExactRules
 open Percolator.Verify.AbstractOpenOwnerBase Percolator.Verify.AbstractOpenOwnerKernelRules
 
 /-- Compiled liquidation-trigger and fee-bound certificate for a victim distinct from `lpPflKey`. -/

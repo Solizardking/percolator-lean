@@ -2,14 +2,14 @@
   Percolator.Verify.AbstractOpenOwnerMatcherDefs — Matcher quote projections,
   directional limit/spread band rules, and concrete matcher-loop execution trace.
 -/
-import Percolator.Verify.TypedCoreExactRules
+import Percolator.Verify.AbstractCoreExactRules
 import LeanSVM.Verify.Hygiene
 
 namespace Percolator.Verify.AbstractOpenOwnerMatcherDefs
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator TypedChainComposition Core.Kernels Core.Kernels.Specs Core.TradeAndLiqOps
-open TypedCoreExactRules
+open AbstractCoreExactRules
 
 /-- A convenient projection of the actual matcher return buffer. -/
 def matcherPrice (s : SvmState) (ctx : Ptr) (i : UInt64) : UInt64 :=

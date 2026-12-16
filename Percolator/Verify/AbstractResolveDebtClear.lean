@@ -12,7 +12,7 @@ no handler or kernel byte-stepping here.
 namespace Percolator.Verify.AbstractResolveDebtClear
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.TypedAccounts
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open TypedChainComposition TypedPnlSolvent TypedResolveFrontedDebt AbstractResolveDebtBase
+open TypedChainComposition TypedPnlSolvent AbstractResolveFrontedDebt AbstractResolveDebtBase
 open AbstractResolveDebtKernels AbstractResolveDebtLegOps AbstractResolveDebtDmp
 open AbstractTradeWire1 AbstractExactCoreSpecRefreshLeg AbstractExactCoreSpecClearDeadLeg
 open AbstractResolveDebtSlot Classical

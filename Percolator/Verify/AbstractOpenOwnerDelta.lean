@@ -11,7 +11,7 @@ namespace Percolator.Verify.AbstractOpenOwnerDelta
 
 open LeanSVM LeanSVM.Verify
 open Percolator TypedChainComposition TypedCoreNoninterference
-open Core.TradeAndLiqOps TypedCoreExactRules
+open Core.TradeAndLiqOps AbstractCoreExactRules
 open AbstractOpenOwnerBase AbstractOpenOwnerMatcherDefs
 open AbstractOpenOwnerTxRulesA AbstractOpenOwnerTxRulesB AbstractOpenOwnerTxRulesC
 

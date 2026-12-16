@@ -20,7 +20,7 @@ open Percolator.Verify.TypedDepositStep Percolator.Verify.TypedOracleChain
 open Percolator.Verify.TypedTradeChainHelpers Percolator.Verify.AbstractTradeOpenCore
 open Percolator.Verify.TypedTradeCloseStep Percolator.Verify.TypedWinnerPayoutSetup
 open Percolator.Verify.TypedWinnerPayoutBytes Percolator.Verify.TypedExactTrace
-open Percolator.Verify.TypedMarketCreateRules Percolator.Verify.TypedCoreExactRules
+open Percolator.Verify.TypedMarketCreateRules Percolator.Verify.AbstractCoreExactRules
 
 def Stage1Trace (K : WinnerStoryKeys) (isOffCurve : IsOffCurvePda)
     (isProgPda allowedSigners allowedInboundPdas : Pubkey → Prop)

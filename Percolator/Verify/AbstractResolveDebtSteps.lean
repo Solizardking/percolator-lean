@@ -22,7 +22,7 @@ namespace Percolator.Verify.AbstractResolveDebtSteps
 open LeanSVM LeanSVM.Verify LeanSVM.Input LeanSVM.Math
 open Percolator Percolator.TypedAccounts Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedComposition
-open Percolator.Verify.TypedResolveFrontedDebt Percolator.Verify.AbstractResolveDebtBase
+open Percolator.Verify.AbstractResolveFrontedDebt Percolator.Verify.AbstractResolveDebtBase
 open Percolator.Verify.AbstractResolveDebtVault Percolator.Verify.AbstractResolveDebtSimple
 open Percolator.Verify.AbstractResolveDebtRefresh Percolator.Verify.AbstractExactCoreSpecRefreshLeg
 open Percolator.Verify.AbstractResolveDebtSlot Percolator.Verify.AbstractResolveDebtDmpOps

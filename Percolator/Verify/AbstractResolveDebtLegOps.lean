@@ -10,7 +10,7 @@ updates (`mktDebtOk_positions_step`).
 namespace Percolator.Verify.AbstractResolveDebtLegOps
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.TypedAccounts
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open TypedChainComposition TypedPnlSolvent TypedResolveFrontedDebt AbstractResolveDebtBase
+open TypedChainComposition TypedPnlSolvent AbstractResolveFrontedDebt AbstractResolveDebtBase
 open AbstractResolveDebtSettle AbstractExactCoreSpecSettleFrame Classical
 /-- Active legs of portfolio pointer `p` in `SvmState` referencing market `mk`. -/
 def svmPflLegs (mk : Pubkey) (s : SvmState) (p : Ptr) : List Leg :=

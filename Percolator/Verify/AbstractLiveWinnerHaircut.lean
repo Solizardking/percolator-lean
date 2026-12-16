@@ -12,7 +12,7 @@ namespace Percolator.Verify.AbstractLiveWinnerHaircut
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLiveness Percolator Percolator.Core.Kernels
 open Percolator.Core.Kernels.Specs TypedChainComposition TypedGeneralLiveness TypedExactTrace TypedLiqChainCommit
-open AbstractWindDownAndLiveness TypedBalancedHaircut TypedLiveWinnerHaircutStep TypedBalancedHaircutClear
+open AbstractWindDownAndLiveness TypedBalancedHaircut AbstractLiveWinnerHaircutStep TypedBalancedHaircutClear
 open TypedPfl1Bytes TypedBalancedHaircutFixture TypedMarketCreateRules TypedWinnerPayoutBytes
 open TypedOutageExit (AT bounds_of_cdb cdb_update3 agaveStep_of_dispatch_ok)
 

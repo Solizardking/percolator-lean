@@ -11,7 +11,7 @@ import LeanSVM.Verify.Hygiene
 namespace Percolator.Verify.AbstractResolveDebtLegSlot
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.TypedAccounts
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open TypedChainComposition TypedPnlSolvent TypedResolveFrontedDebt AbstractResolveDebtBase
+open TypedChainComposition TypedPnlSolvent AbstractResolveFrontedDebt AbstractResolveDebtBase
 open AbstractResolveDebtLegOps AbstractExactCoreSpecLegSlot
 
 /-- A slot that is inactive or flat contributes nothing to `sideRaw` or `sideUnreal`. -/

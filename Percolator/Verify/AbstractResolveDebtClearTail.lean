@@ -11,7 +11,7 @@ once in `AbstractExactCoreSpecClearDeadLegPost`): no kernel or field-write stepp
 namespace Percolator.Verify.AbstractResolveDebtClearTail
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.TypedAccounts
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open TypedChainComposition TypedPnlSolvent TypedResolveFrontedDebt AbstractResolveDebtBase
+open TypedChainComposition TypedPnlSolvent AbstractResolveFrontedDebt AbstractResolveDebtBase
 open AbstractResolveDebtLegOps AbstractOiLeRawBase AbstractExactCoreSpecClearDeadLegPost Classical
 open AbstractResolveDebtSettle (ResolvedOk)
 

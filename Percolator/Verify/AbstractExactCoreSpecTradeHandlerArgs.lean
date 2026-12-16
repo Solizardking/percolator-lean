@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedCoreExactRules
+import Percolator.Verify.AbstractCoreExactRules
 import LeanSVM.Verify.Hygiene
 /-!
 # Exact stack hand-off of `handleTrade` to the Core trade kernels (Issue #171, keystone)

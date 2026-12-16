@@ -3,7 +3,7 @@ import Percolator.Verify.AbstractWorld
 import Percolator.Verify.AbstractCoreHelpers
 import Percolator.Verify.AbstractCorePoolBridge
 import Percolator.Verify.TypedSimpleWire
-import Percolator.Verify.TypedCoreExactRules
+import Percolator.Verify.AbstractCoreExactRules
 
 namespace Percolator.Verify.AbstractCoreAdminCommit
 open LeanSVM LeanSVM.Verify Percolator Percolator.TypedAccounts
@@ -79,7 +79,7 @@ private theorem createMarket_birth_zeros {progId : Pubkey} {c : AccountDb} {meta
     let m := Market.read post b.mktData
     m.magic = MAGIC_MARKET ∧ m.status = STATUS_ACTIVE ∧ m.insurance = 0 ∧ m.buffer = 0 ∧
       m.totalPosPnl = 0 ∧ MktGlobalInv m := by
-  obtain ⟨_, _, _, _, _, _, hParse, hBirth⟩ := TypedCoreExactRules.handleCreateMarket_birth_rules _ _ _
+  obtain ⟨_, _, _, _, _, _, hParse, hBirth⟩ := AbstractCoreExactRules.handleCreateMarket_birth_rules _ _ _
     (show 400 ≤ STACK_MEM_HI.toNat by decide) (Nat.le_refl _) hRun
   obtain ⟨_, _, rfl, rfl, rfl, rfl, rfl, rfl⟩ := Lifecycle.CreateMarketAccs.unpack_sound hB hParse
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, hMaxF, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,

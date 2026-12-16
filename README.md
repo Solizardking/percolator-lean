@@ -71,7 +71,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Worst case:** Incorrect or missing prices/funding can harm exposed positions or stall the market. **On nonempty markets, Core's birth-frozen price/funding clamps bound accepted updates, and this oracle authority cannot drain flat cash.** Empty markets (zero open interest and zero position basis) can snap price with zero funding, and repeated bounded updates can still cause large cumulative trading losses.
 
-**Proof boundary:** [Core authority and price clamp](Percolator/Verify/TypedOracleAdapterSpecs.lean#L36) · [Combined price/funding budget and empty-market reset](Percolator/Verify/TypedCoreExactRules.lean#L490) · [Frozen limits](Percolator/Verify/TypedFrozenAndGenesis.lean#L150) · [Flat-cash protection and exit](Percolator/Verify/TypedGenesisFlatExit.lean#L95).
+**Proof boundary:** [Core authority and price clamp](Percolator/Verify/TypedOracleAdapterSpecs.lean#L36) · [Combined price/funding budget and empty-market reset](Percolator/Verify/AbstractCoreExactRulesOracle.lean#L161) · [Frozen limits](Percolator/Verify/TypedFrozenAndGenesis.lean#L150) · [Flat-cash protection and exit](Percolator/Verify/TypedGenesisFlatExit.lean#L95).
 
 ### 6. EWMA/terminal oracle — `ewma_oracle.so`
 
@@ -79,7 +79,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Worst case:** A faulty feed path can misprice exposed positions or stop updates. **On nonempty markets, accepted updates remain bounded by Core's birth-frozen price/funding clamps and cannot drain flat cash.** Empty markets can reset price with zero funding; terminal mode can stop future trading, and smoothing does not establish an honest price.
 
-**Proof boundary:** [Pinned authorities](Percolator/Verify/TypedEwmaAndOcoSpecs.lean#L260) · [Terminal-state progression](Percolator/Verify/TypedEwmaAndOcoSpecs.lean#L280) · [Core clamps](Percolator/Verify/TypedCoreExactRules.lean#L490) · [Flat-cash exit](Percolator/Verify/TypedGenesisFlatExit.lean#L95).
+**Proof boundary:** [Pinned authorities](Percolator/Verify/TypedEwmaAndOcoSpecs.lean#L260) · [Terminal-state progression](Percolator/Verify/TypedEwmaAndOcoSpecs.lean#L280) · [Core clamps](Percolator/Verify/AbstractCoreExactRulesOracle.lean#L161) · [Flat-cash exit](Percolator/Verify/TypedGenesisFlatExit.lean#L95).
 
 ### 7. Trading vault — `percolator_vault.so`
 
@@ -169,7 +169,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Limits:** Zero sets no matcher price limit. A signed limit can allow a wider reducing close. End-to-end fee debits and every opening/reducing branch do not all share one proof.
 
-**Proofs:** [Opening spread](Percolator/Verify/TypedCoreExactRules.lean#L1228) · [Signed fields](Percolator/Verify/TypedCoreExactRules.lean#L1079) · [Quote validation](Percolator/Verify/TypedTradeAndLiqSpecs.lean#L29) · [Fee/margin calculation](Percolator/Verify/TypedCoreExactRules.lean#L1113).
+**Proofs:** [Opening spread](Percolator/Verify/AbstractCoreExactRules.lean#L235) · [Signed fields](Percolator/Verify/AbstractCoreExactRules.lean#L90) · [Quote validation](Percolator/Verify/TypedTradeAndLiqSpecs.lean#L29) · [Fee/margin calculation](Percolator/Verify/AbstractCoreExactRules.lean#L123).
 
 ### 5. How fast can prices and funding change?
 
@@ -177,7 +177,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Limits:** Consecutive slots halve movement limits above one basis point; a gap permits the full limit. An empty market with no remaining position basis can reset price with zero funding. Reduced positions can incur bounded rounding costs.
 
-**Proofs:** [Oracle authority](Percolator/Verify/TypedOracleAdapterSpecs.lean#L36) · [Combined clamp and reset](Percolator/Verify/TypedCoreExactRules.lean#L490) · [Conditional rounding bound](Percolator/Verify/AbstractCensorshipBounds.lean#L275).
+**Proofs:** [Oracle authority](Percolator/Verify/TypedOracleAdapterSpecs.lean#L36) · [Combined clamp and reset](Percolator/Verify/AbstractCoreExactRulesOracle.lean#L161) · [Conditional rounding bound](Percolator/Verify/AbstractCensorshipBounds.lean#L275).
 
 ### 6. When can I be liquidated?
 
@@ -185,7 +185,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Limits:** Constructive multi-leg liquidation requires coherent, synced portfolio accounting and the stated per-leg accounts, bounds, fees and funded keeper resources. It selects bankruptcy mode for positive bad debt and takeover mode otherwise.
 
-**Proofs:** [Trigger and fee](Percolator/Verify/TypedCoreExactRules.lean#L668) · [Position freshness](Percolator/Verify/TypedTradeAndLiqSpecs.lean#L123) · [Multi-leg execution (#103)](Percolator/Verify/AbstractLiqMultiCompleteB.lean#L126) · [Concrete instantiation](Percolator/Verify/AbstractLiqMultiCompleteD.lean#L162).
+**Proofs:** [Trigger and fee](Percolator/Verify/AbstractCoreExactRulesLiqFee.lean#L108) · [Position freshness](Percolator/Verify/TypedTradeAndLiqSpecs.lean#L123) · [Multi-leg execution (#103)](Percolator/Verify/AbstractLiqMultiCompleteB.lean#L126) · [Concrete instantiation](Percolator/Verify/AbstractLiqMultiCompleteD.lean#L162).
 
 ### 7. Can one market consume my other positions' margin?
 

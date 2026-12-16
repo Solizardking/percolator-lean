@@ -16,7 +16,7 @@ step `mode0Phase`: the tail is entered through the keystone factorization
 namespace Percolator.Verify.AbstractResolveDebtLiqMode0
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Math Percolator
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open TypedChainComposition TypedPnlSolvent TypedResolveFrontedDebt
+open TypedChainComposition TypedPnlSolvent AbstractResolveFrontedDebt
 open AbstractTradeWire1 AbstractTradeWire2 TypedLiqPhases AbstractLiqMode1Base TypedLiqId
 open TypedKernelInvPfl AbstractMarketSumsT2 AbstractOiLeRawBase
 open AbstractResolveDebtBase AbstractResolveDebtSettle AbstractExactCoreSpecSettleFrame

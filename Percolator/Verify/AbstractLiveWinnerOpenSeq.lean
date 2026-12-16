@@ -1,5 +1,5 @@
-import Percolator.Verify.TypedLiveWinnerSeq
-import Percolator.Verify.TypedLiveWinnerOpen
+import Percolator.Verify.AbstractLiveWinnerSeq
+import Percolator.Verify.AbstractLiveWinnerOpen
 import LeanSVM.Verify.Hygiene
 /-!
 Permissionless live-market realization sequences for an open winner leg (`entryK ≤ kSide`),
@@ -11,8 +11,8 @@ namespace Percolator.Verify.AbstractLiveWinnerOpenSeq
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLiveness Percolator Percolator.Core.Kernels
   Percolator.Core.Kernels.Specs Percolator.Verify.TypedGeneralLiveness AbstractLiqMultiFinalA
   Percolator.Verify.AbstractWindDownAndLiveness Percolator.Verify.TypedLiveRefresh
-  Percolator.Verify.TypedLiveWinnerRealize Percolator.Verify.TypedLiveWinnerOpen
-  Percolator.Verify.TypedLiveWinnerSeq Percolator.Verify.TypedExactTrace
+  Percolator.Verify.AbstractLiveWinnerRealize Percolator.Verify.AbstractLiveWinnerOpen
+  Percolator.Verify.AbstractLiveWinnerSeq Percolator.Verify.TypedExactTrace
 open Percolator.Verify.TypedOutageExit (AT bounds_of_cdb cdb_update3)
 open Percolator.Verify.TypedMultiMarketOutageExit (refreshIx)
 local notation "pHdr" => PortfolioHeader.readBytes

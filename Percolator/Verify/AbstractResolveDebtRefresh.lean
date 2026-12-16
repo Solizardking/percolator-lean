@@ -11,7 +11,7 @@ Derived from the one-time handler factorization `handleRefreshLeg_run` and the e
 namespace Percolator.Verify.AbstractResolveDebtRefresh
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.TypedAccounts
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open TypedChainComposition TypedPnlSolvent TypedResolveFrontedDebt AbstractResolveDebtBase
+open TypedChainComposition TypedPnlSolvent AbstractResolveFrontedDebt AbstractResolveDebtBase
 open AbstractResolveDebtKernels AbstractResolveDebtLegOps AbstractResolveDebtDmp
 open AbstractTradeWire1 AbstractExactCoreSpecRefreshLeg AbstractResolveDebtSlot Classical
 

@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedCoreExactRules
+import Percolator.Verify.AbstractCoreExactRules
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -11,13 +11,13 @@ MAX_STALENESS`, the strict IM-to-MM gap `0 < mmBps < imBps ≤ BPS_DEN`, the liq
 `k5MoveBps + liqAtP5 ≤ mmBps`, and the same-slot sandwich gap `mmBps + maxMoveBps ≤ imBps`.
 
 The record-level birth facts come from the compiled handler specification
-`TypedCoreExactRules.handleCreateMarket_birth_rules`. This module extracts the accepted
+`AbstractCoreExactRules.handleCreateMarket_birth_rules`. This module extracts the accepted
 parameter-safety inequalities from it and names each guard family separately.
 -/
 namespace Percolator.Verify.TypedMarketCreateRules
 open LeanSVM LeanSVM.Verify LeanSVM.Math
 open Percolator Percolator.Core.SimpleOps Percolator.TypedAccounts
-open TypedCoreExactRules (BirthRules k5MoveBps liqAtP5 handleCreateMarket_birth_rules)
+open AbstractCoreExactRules (BirthRules k5MoveBps liqAtP5 handleCreateMarket_birth_rules)
 
 /-- The accepted `CreateMarket` parameter-safety inequalities, read off the created market record:
     oracle staleness / wind-down window bounds, the IM-to-MM gap, the liquidation-fee cap, the

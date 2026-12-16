@@ -16,8 +16,8 @@ open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedOutageExit
 open Percolator.Verify.AbstractWindDownAndLiveness Percolator.Verify.AbstractWindDownLosingLeg
 open Percolator.Verify.AbstractWindDownTrace Percolator.Verify.TypedGeneralLiveness
 open AbstractLiqMultiExistsA AbstractLiqMultiFinalA
-open Percolator.Verify.TypedLiveRefresh Percolator.Verify.TypedLiveWinnerRealize
-open Percolator.Verify.TypedLiveWinnerLosersSeq Percolator.Verify.TypedLiveWinnerSeq
+open Percolator.Verify.TypedLiveRefresh Percolator.Verify.AbstractLiveWinnerRealize
+open Percolator.Verify.AbstractLiveWinnerLosersSeq Percolator.Verify.AbstractLiveWinnerSeq
 open Percolator.Verify.TypedMultiMarketOutageExit Percolator.Verify.TypedWinnerPayoutSetup
 open Percolator.Verify.TypedWinnerPayoutBytes Percolator.Verify.TypedExactTrace
 open Percolator.Verify.AbstractWinnerPayoutData Percolator.Verify.AbstractWinnerPayoutStageA

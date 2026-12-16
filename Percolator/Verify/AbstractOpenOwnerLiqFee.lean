@@ -11,7 +11,7 @@ namespace Percolator.Verify.AbstractOpenOwnerLiqFee
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.SplTokenSpecs
 open Percolator TypedChainComposition TypedCoreNoninterference TypedCoreOwnerScopedNi
 open Core.Kernels Core.Kernels.Specs Core.TradeAndLiqOps
-open TypedCoreExactRules AbstractTradeWire1 AbstractTradeWire2 AbstractTradeWire3 TypedKernelInvPfl
+open AbstractCoreExactRules AbstractTradeWire1 AbstractTradeWire2 AbstractTradeWire3 TypedKernelInvPfl
 open TypedLiqPhases TypedLiqId AbstractLiqMode1Base TypedLiqEnv4 AgaveAuto TxCommitFrame
 open AbstractOpenOwnerBase AbstractOpenOwnerTok22 AbstractOpenOwnerBandFrame
 

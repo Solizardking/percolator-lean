@@ -160,7 +160,11 @@ import Percolator.Verify.AbstractWithdrawOpenFresh
 import Percolator.Verify.AbstractWithdrawOpenLive
 import Percolator.Verify.AbstractWithdrawOpenMultiLeg
 import Percolator.Verify.TypedLiveRefresh
-import Percolator.Verify.TypedResolveFrontedDebt
+import Percolator.Verify.AbstractResolveFrontedDebtModel
+import Percolator.Verify.AbstractResolveFrontedDebtSettle
+import Percolator.Verify.AbstractResolveFrontedDebtKernelPostings
+import Percolator.Verify.AbstractResolveFrontedDebtPostings
+import Percolator.Verify.AbstractResolveFrontedDebt
 import Percolator.Verify.AbstractCorePoolHistoryCpi
 import Percolator.Verify.AbstractCorePoolHistoryExec
 import Percolator.Verify.AbstractCorePoolHistory
@@ -856,8 +860,8 @@ import Percolator.Verify.AbstractWinnerDeferredChain
 import Percolator.Verify.AbstractWinnerDeferredWitness
 import Percolator.Verify.AbstractWinnerMode4Chain
 import Percolator.Verify.AbstractWinnerMode4Witness
-import Percolator.Verify.TypedResolveWinnerClaim
-import Percolator.Verify.TypedResolveWinnerGenesisWitness
+import Percolator.Verify.AbstractResolveWinnerClaim
+import Percolator.Verify.AbstractResolveWinnerGenesisWitness
 import Percolator.Verify.AbstractCoreProofDemo
 import Percolator.Verify.AbstractCoreExecWitness
 import Percolator.Verify.AbstractCorePoolDemo

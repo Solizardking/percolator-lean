@@ -11,7 +11,7 @@ is consulted exactly once, through `settleAndRefreshLeg_exact`.
 namespace Percolator.Verify.AbstractResolveDebtSettle
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.MathAuto Percolator Percolator.TypedAccounts
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open TypedChainComposition TypedPnlSolvent TypedResolveFrontedDebt AbstractResolveDebtBase
+open TypedChainComposition TypedPnlSolvent AbstractResolveFrontedDebt AbstractResolveDebtBase
 open AbstractExactCoreSpecSettleModel AbstractExactCoreSpecSettle AbstractExactCoreSpecSettleFrame
 open AbstractResolveDebtSettleNet
 export AbstractExactCoreSpecSettleFrame (MktPosFieldsEq LegPosFieldsEq)

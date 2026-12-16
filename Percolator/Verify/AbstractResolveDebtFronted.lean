@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractResolveDebtRally
-import Percolator.Verify.TypedLiveWinnerOpen
+import Percolator.Verify.AbstractLiveWinnerOpen
 import Percolator.Verify.AbstractLiqMultiCompleteD
 import Percolator.Verify.TypedLiqChainCommit
 
@@ -9,9 +9,10 @@ namespace Percolator.Verify.AbstractResolveDebtFronted
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Input LeanSVM.Math LeanSVM.Verify.ChainLiveness
 open LeanSVM.Verify.DoStep LeanSVM.Verify.TxForward LeanSVM.Verify.TxBuilderAuto LeanSVM.Verify.WireAuto
 open LeanSVM.Verify.TxCommitFrame LeanSVM.Verify.ConstructiveChainAuto Percolator TypedAccounts Core.Kernels
-open Core.Kernels.Specs TypedChainComposition TypedGenesisReachable TypedResolveFrontedDebt AbstractResolveDebtBase
+open Core.Kernels.Specs TypedChainComposition TypedGenesisReachable AbstractResolveFrontedDebt AbstractResolveDebtBase
 open AbstractResolveDebtSteps AbstractResolveDebtTrace AbstractResolveDebtRally AbstractResolveDebtWitFix
-open AbstractResolveDebtWitKit AbstractResolveDebtWitSetup TypedLiveRefresh TypedLiveWinnerRealize AbstractWindDownTrace
+open AbstractResolveDebtWitKit AbstractResolveDebtWitSetup TypedLiveRefresh
+  AbstractLiveWinnerRealize AbstractWindDownTrace
 open AbstractWindDownAndLiveness TypedLiqChainCommit AbstractLiqMultiFinalA AbstractLiqMultiExistsA
 open AbstractLiqMultiExistsJ AbstractWindDownLosingLeg TypedGeneralLiveness
 open TypedMultiMarketOutageExit (refreshIx)

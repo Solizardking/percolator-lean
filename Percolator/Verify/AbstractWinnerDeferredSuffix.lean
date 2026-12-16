@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractWinnerFrontedDirectChain
-import Percolator.Verify.TypedLiveWinnerSeq
+import Percolator.Verify.AbstractLiveWinnerSeq
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -21,8 +21,8 @@ open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedExactTrace
 open Percolator.Verify.AbstractWinnerFrontedSetup Percolator.Verify.AbstractWinnerFrontedDirectChain
 open Percolator.Verify.AbstractLiqMultiFinalA (solventD solventM)
-open Percolator.Verify.TypedLiveRefresh Percolator.Verify.TypedLiveWinnerRealize
-open Percolator.Verify.TypedLiveWinnerFlat Percolator.Verify.TypedLiveWinnerSeq
+open Percolator.Verify.TypedLiveRefresh Percolator.Verify.AbstractLiveWinnerRealize
+open Percolator.Verify.AbstractLiveWinnerFlat Percolator.Verify.AbstractLiveWinnerSeq
 open Percolator.Verify.AbstractWindDownAndLiveness (op17Metas)
 open Percolator.Verify.TypedMultiMarketOutageExit (refreshIx)
 open Percolator.Verify.TypedOutageExit (AT withdrawIx)
@@ -134,8 +134,8 @@ theorem deferred_losers_op10_op7_suffix
     (sigW : allowedSigners K.ownerWKey ∧ ¬ isOffCurve K.ownerWKey) :
     let H1 := PortfolioHeader.readBytes fW1.data
     let L1 := portfolioLayout.readSlotBytes fW1.data slotT.toNat
-    let D2 := TypedLiveWinnerRealize.realizeD DPre10 MPre10 L1.posPnl
-    let M2 := TypedLiveWinnerRealize.realizeM MPre10 L1.posPnl
+    let D2 := AbstractLiveWinnerRealize.realizeD DPre10 MPre10 L1.posPnl
+    let M2 := AbstractLiveWinnerRealize.realizeM MPre10 L1.posPnl
     let freeCap := H1.capital + L1.posPnl
     ∃ cPre10 cRealized mPre10 m2 fW2,
       CompiledTxSeq K.pid isOffCurve isProgPda allowedSigners allowedInboundPdas matcherIxGuard
@@ -209,9 +209,9 @@ theorem deferred_losers_op10_op7_suffix
     (allowedInboundPdas := allowedInboundPdas) (matcherIxGuard := matcherIxGuard)
     hB10 hDisp2 rfl (by decide) (by decide)
   have hc2 : ChainDataBounded c2 := cdb_update3_local hcPre hdPre hmPre hfWPre hd2 hm2 hfW2 sd2 sm2 sfW2 hFr2
-  have hD2Eq : Dex.readBytes d2.data = TypedLiveWinnerRealize.realizeD DPre10 MPre10
+  have hD2Eq : Dex.readBytes d2.data = AbstractLiveWinnerRealize.realizeD DPre10 MPre10
       (portfolioLayout.readSlotBytes fW1.data slotT.toNat).posPnl := by simpa only [rdPre, rmPre] using rD2
-  have hM2Eq : Market.readBytes m2.data = TypedLiveWinnerRealize.realizeM MPre10
+  have hM2Eq : Market.readBytes m2.data = AbstractLiveWinnerRealize.realizeM MPre10
       (portfolioLayout.readSlotBytes fW1.data slotT.toNat).posPnl := by simpa only [rmPre] using rM2
   have hSib20 : ∀ j, j < 8 → j ≠ slotT.toNat →
       portfolioLayout.readSlotBytes fW2.data j = portfolioLayout.readSlotBytes fW0.data j :=

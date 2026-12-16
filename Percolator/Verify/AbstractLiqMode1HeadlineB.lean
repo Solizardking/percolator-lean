@@ -3,7 +3,7 @@ namespace Percolator.Verify.AbstractLiqMode1HeadlineB
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Math Percolator Percolator.Core.Kernels
   Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps Percolator.Verify.TypedChainComposition
   Percolator.Verify.TypedKernelInvPfl Percolator.Verify.TypedLiqPhases Percolator.Verify.AbstractLiqMode1Base
-  Percolator.Verify.TypedLiqMeta Percolator.Verify.TypedCoreExactRules Percolator.Verify.TypedOpenEquityKernels
+  Percolator.Verify.TypedLiqMeta Percolator.Verify.AbstractCoreExactRules Percolator.Verify.TypedOpenEquityKernels
   Percolator.Verify.TypedOpenSettleEquity Percolator.Verify.AbstractLiqMode1Helpers2
   Percolator.Verify.AbstractLiqMode1Exact Percolator.Verify.AbstractLiqMode1HeadlineA
 private theorem liqPostFresh_mode1_mpq (dex mkt victim liqTok mint vault tokProg : AccountView) (lp : Ptr)

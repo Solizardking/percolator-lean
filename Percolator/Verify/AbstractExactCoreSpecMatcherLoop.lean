@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedCoreExactRules
+import Percolator.Verify.AbstractCoreExactRules
 import LeanSVM.Verify.Hygiene
 /-!
 # Exact iteration of `settleMatcherOffersLoop` (Op 23 settle loop) (Issue #171, keystone)
@@ -6,7 +6,7 @@ import LeanSVM.Verify.Hygiene
 One iteration of the settle loop reads the offer `i` from the settlement context, validates the
 matcher's quote, writes five `TradeArgs` fields into the shared argument buffer and calls the Core
 trade dispatch. `settleLoop_step` states this ONCE on top of the existing exact step
-`TypedCoreExactRules.settleMatcherOffersLoop_leg_step`: the hand-off state is the explicit
+`AbstractCoreExactRules.settleMatcherOffersLoop_leg_step`: the hand-off state is the explicit
 `matcherArgsState`, with the `TradeArgs` fields read back, the stack pointer and all memory outside the
 argument buffer unchanged, the Core call in dispatch form, and the remaining loop. `settleLoop_done`
 is the exit case.
@@ -14,7 +14,7 @@ is the exit case.
 namespace Percolator.Verify.AbstractExactCoreSpecMatcherLoop
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Math LeanSVM.Verify.SymExec Percolator
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
-open TypedCoreExactRules
+open AbstractCoreExactRules
 
 /-- The hand-off state of one settle-loop iteration: five `TradeArgs` field writes into `argsBuf`. -/
 def matcherArgsState (s : SvmState) (argsBuf mktKey : Ptr) (mode aw : UInt8) (qty px : UInt64) : SvmState :=

@@ -2,7 +2,7 @@ import Percolator.Verify.TypedCoreNoninterference
 import Percolator.Verify.AbstractTradeWire1
 import Percolator.Verify.AbstractTradeWire2
 import Percolator.Verify.AbstractTradeWire3
-import Percolator.Verify.TypedCoreExactRules
+import Percolator.Verify.AbstractCoreExactRules
 
 namespace Percolator.Verify.AbstractCoreNiTrade
 

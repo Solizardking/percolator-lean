@@ -14,7 +14,7 @@ namespace Percolator.Verify.AbstractResolveDebtSimple
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.TypedAccounts
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open TypedChainComposition TypedPnlSolvent TypedResolveFrontedDebt AbstractResolveDebtBase
+open TypedChainComposition TypedPnlSolvent AbstractResolveFrontedDebt AbstractResolveDebtBase
 open AbstractResolveDebtLegOps AbstractResolveDebtVault AbstractResolveDebtSimpleA AbstractResolveDebtSimpleB
 open AbstractResolveDebtSimpleC AbstractMarketSumsTransport TypedSimpleSpecs AgaveAuto TxCommitFrame
 open TypedSimpleWire Classical

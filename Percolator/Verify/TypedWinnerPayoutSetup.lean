@@ -2,7 +2,7 @@ import Percolator.Verify.TypedDepositChain
 import Percolator.Verify.TypedOracleChain
 import Percolator.Verify.AbstractTradeOpenChain
 import Percolator.Verify.TypedTradeCloseChain
-import Percolator.Verify.TypedLiveWinnerSeq
+import Percolator.Verify.AbstractLiveWinnerSeq
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -21,7 +21,7 @@ open Percolator.Verify.TypedGeneralLiveness Percolator.Verify.AbstractWindDownAn
 open Percolator.Verify.AbstractWindDownTrace Percolator.Verify.TypedOutageExit
 open Percolator.Verify.TypedDepositStep Percolator.Verify.TypedTradeChainHelpers
 open Percolator.Verify.AbstractTradeOpenCore Percolator.Verify.TypedTradeCloseStep
-open Percolator.Verify.TypedLiveWinnerRealize
+open Percolator.Verify.AbstractLiveWinnerRealize
 
 /-- Preserves `ChainDataBounded` across a single-account update keeping data size fixed. -/
 theorem cdb_update1 {c c' : Chain} {k0 : Pubkey} {a0 a0' : ChainAcct}

@@ -21,7 +21,7 @@ open Percolator Percolator.TypedAccounts Percolator.InsuranceModule
 open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractInsuranceSpecs
 open Percolator.Verify.AbstractCorePoolNav Percolator.Verify.AbstractCorePoolHistory
 open Percolator.Verify.AbstractInsRequestCloseExists Percolator.Verify.AbstractInsWithdrawExists
-open Percolator.Verify.TypedGenesisReachable Percolator.Verify.TypedResolveFrontedDebt
+open Percolator.Verify.TypedGenesisReachable Percolator.Verify.AbstractResolveFrontedDebt
 open Percolator.Verify.AbstractResolveDebtBase Percolator.Verify.AbstractResolveDebtSteps
 open Percolator.Verify.AbstractResolveDebtTrace Percolator.Verify.AbstractResolveDebtTraceNoSat
 open Percolator.Verify.AbstractInsDelayedBridge

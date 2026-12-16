@@ -10,7 +10,7 @@ namespace Percolator.Verify.AbstractOpenStepDelta
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedCoreNoninterference
-open Percolator.Verify.TypedCoreOwnerScopedNi Percolator.Verify.TypedCoreExactRules
+open Percolator.Verify.TypedCoreOwnerScopedNi Percolator.Verify.AbstractCoreExactRules
 open Percolator.Verify.AbstractOpenOwnerBase
 open Percolator.Verify.TypedOpenEquityKernels Percolator.Verify.TypedLiqPhases
 open Percolator.Verify.AbstractLiqMode1HeadlineA Percolator.Verify.AbstractOpenStepDefs

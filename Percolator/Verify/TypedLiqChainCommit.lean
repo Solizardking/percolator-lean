@@ -307,7 +307,8 @@ theorem mode0_wall_slots12 {c metas sg ix pid} (b : TxSlotBundle c metas sg ix p
     rw [legPtrAt_toNat pf hi] at hl
     change (b.dataPtr 2).toNat ≤ x.toNat ∧ x.toNat < (b.dataPtr 2).toNat + 976
     omega
-theorem liquidate_mode0_chain_constructive (c : Chain)
+/-- Mode 0 chain commit with the market owner and market/portfolio data-size readbacks kept. -/
+theorem liquidate_mode0_chain_framed (c : Chain)
     (pid dexKey mktKey pflKey liqTokKey mintKey vaultKey tokProgKey : Pubkey)
     (h : Mode0ChainConditions c pid dexKey mktKey pflKey liqTokKey mintKey vaultKey tokProgKey) :
     ∃ t, Core.dispatch ACC_MEM_LO
@@ -316,7 +317,13 @@ theorem liquidate_mode0_chain_constructive (c : Chain)
       Core.TradeAndLiqOps.handleLiquidate ACC_MEM_LO
         (serializeTx c (liqMetas dexKey mktKey pflKey liqTokKey mintKey vaultKey tokProgKey [])
           [] liqMode0Ix pid) = .ok () t ∧
-      Mode0ChainPost c dexKey mktKey pflKey liqTokKey mintKey vaultKey tokProgKey [] h.d h.m h.f h.v h.i.toNat t := by
+      Mode0ChainPost c dexKey mktKey pflKey liqTokKey mintKey vaultKey tokProgKey [] h.d h.m h.f h.v h.i.toNat t ∧
+      ∃ m1 f1,
+        (commitTx c (liqMetas dexKey mktKey pflKey liqTokKey mintKey vaultKey tokProgKey []) [] t).accts mktKey =
+          some m1 ∧
+        (commitTx c (liqMetas dexKey mktKey pflKey liqTokKey mintKey vaultKey tokProgKey []) [] t).accts pflKey =
+          some f1 ∧
+        m1.owner = pid ∧ m1.data.size = h.m.data.size ∧ f1.data.size = h.f.data.size := by
   let b : TxSlotBundle c (liqMetas dexKey mktKey pflKey liqTokKey mintKey vaultKey tokProgKey [])
       [] liqMode0Ix pid 7 := mkCanonBundle (k := 7) h.bounds
         (by simp only [liqMetas_length, List.length_nil, Nat.add_zero, Nat.le_refl])
@@ -469,7 +476,10 @@ theorem liquidate_mode0_chain_constructive (c : Chain)
       dexKey = some h.d :=
     (untouched dexKey (b.key_ne (by decide : (0 : Fin 7) ≠ 1) (nd 0) (nd 1))
       (b.key_ne (by decide : (0 : Fin 7) ≠ 2) (nd 0) (nd 2))).trans h.hd
-  refine ⟨t, dispatch, handler, ?_⟩
+  refine ⟨t, dispatch, handler, ?_, _, _, (read 1 (by decide)).lookup, (read 2 (by decide)).lookup,
+    (read 1 (by decide)).owner_eq.trans (am ▸ h.owner.2.1),
+    (read 1 (by decide)).data_size_eq.trans (congrArg (·.data.size) am),
+    (read 2 (by decide)).data_size_eq.trans (congrArg (·.data.size) af)⟩
   refine ⟨⟨h.d, _, _, h.v, dexKept, (read 1 (by decide)).lookup,
     (read 2 (by decide)).lookup, ?_, rfl, ?_, ?_, ?_, ?_, ?_, ?_, ?_, rfl⟩, untouched⟩
   · exact (untouched vaultKey (b.key_ne (by decide : (5 : Fin 7) ≠ 1) (nd 5) (nd 1))
@@ -490,6 +500,18 @@ theorem liquidate_mode0_chain_constructive (c : Chain)
       (fun eq => ne ((legLayout.ofNat_toNat_of_lt hj).symm.trans (congrArg UInt64.toNat eq)))).trans ?_)
     simpa only [legLayout.ofNat_toNat_of_lt hj] using! legs (UInt64.ofNat j)
       (by simpa only [legLayout.ofNat_toNat_of_lt hj] using hj)
+theorem liquidate_mode0_chain_constructive (c : Chain)
+    (pid dexKey mktKey pflKey liqTokKey mintKey vaultKey tokProgKey : Pubkey)
+    (h : Mode0ChainConditions c pid dexKey mktKey pflKey liqTokKey mintKey vaultKey tokProgKey) :
+    ∃ t, Core.dispatch ACC_MEM_LO
+        (serializeTx c (liqMetas dexKey mktKey pflKey liqTokKey mintKey vaultKey tokProgKey [])
+          [] liqMode0Ix pid) = .ok () t ∧
+      Core.TradeAndLiqOps.handleLiquidate ACC_MEM_LO
+        (serializeTx c (liqMetas dexKey mktKey pflKey liqTokKey mintKey vaultKey tokProgKey [])
+          [] liqMode0Ix pid) = .ok () t ∧
+      Mode0ChainPost c dexKey mktKey pflKey liqTokKey mintKey vaultKey tokProgKey [] h.d h.m h.f h.v h.i.toNat t :=
+  (liquidate_mode0_chain_framed c pid dexKey mktKey pflKey liqTokKey mintKey vaultKey tokProgKey h).imp
+    fun _ r => ⟨r.1, r.2.1, r.2.2.1⟩
 /-- Unsigned cleanup of either a zero-OI dead leg or a bankrupt single live leg. -/
 theorem bankrupt_single_leg_or_dead_chain_liquidation (c : Chain)
     (pid dexKey mktKey pflKey liqTokKey mintKey vaultKey tokProgKey : Pubkey)

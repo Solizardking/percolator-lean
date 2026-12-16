@@ -1,11 +1,11 @@
 /- Routing (`routeOK`), oracle update (`update`), dirty-slot bridge (`frozen_of_dirty`), and simple/vault ops. -/
-import Percolator.Verify.TypedCoreExactRules
+import Percolator.Verify.AbstractCoreExactRules
 import Percolator.Verify.AbstractCoreLiveOps
 import Percolator.Verify.AbstractTradeWire2
 import Percolator.Verify.AbstractOracleFieldIdK
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator TypedAccounts Core Core.Kernels Core.Kernels.Specs
-open Percolator.Verify TypedChainComposition TypedCoreExactRules AbstractToken2022VaultCpi AbstractCoreLiveInsBuf
+open Percolator.Verify TypedChainComposition AbstractCoreExactRules AbstractToken2022VaultCpi AbstractCoreLiveInsBuf
 open AbstractCoreLiveClaim AbstractCoreLiveTradeCore TypedVaultSpecs
   TypedVaultWire AbstractTradeWire1 AbstractTradeWire2
 open AbstractOracleFieldIdK AgaveAuto TxCommitAuto

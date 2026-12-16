@@ -11,7 +11,7 @@ namespace Percolator.Verify.AbstractOpenOwnerTok22
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open LeanSVM.Verify.CpiInvokeAuto LeanSVM.Verify.SplTokenSpecs
 open Percolator TypedChainComposition TypedCoreNoninterference TypedCoreOwnerScopedNi
-open Core.Kernels Core.Kernels.Specs TypedCoreExactRules TypedVaultSpecs
+open Core.Kernels Core.Kernels.Specs AbstractCoreExactRules TypedVaultSpecs
 open AbstractOpenOwnerBase
 
 private def openTransferEntries (src mint dst auth : AccountView) : List MetaEntry :=

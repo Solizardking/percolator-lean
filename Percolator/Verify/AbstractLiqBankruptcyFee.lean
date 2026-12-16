@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedCoreExactRules
+import Percolator.Verify.AbstractCoreExactRules
 import Percolator.Verify.AbstractLiqForwardHelpersD
 import Percolator.Verify.TypedCommitAndSplBridge
 import LeanSVM.Verify.Hygiene
@@ -6,7 +6,7 @@ import LeanSVM.Verify.Hygiene
 namespace Percolator.Verify.AbstractLiqBankruptcyFee
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open Percolator.Verify.TypedCoreExactRules Percolator.Verify.AbstractLiqForwardHelpers
+open Percolator.Verify.AbstractCoreExactRules Percolator.Verify.AbstractLiqForwardHelpers
   Percolator.Verify.AbstractLiqMode1Base
 
 private theorem lockRebal_zero (newMm tlm : UInt64) : lockRebal 0 newMm 0 tlm = (0, 0, tlm) := by

@@ -1,6 +1,6 @@
 import Percolator.Verify.AbstractExactCoreSpecTradeAlgebra
 import Percolator.Verify.AbstractCoreSpecDefs
-import Percolator.Verify.TypedResolveFrontedDebt
+import Percolator.Verify.AbstractResolveFrontedDebt
 import Percolator.Verify.TypedLiqPartialBase
 
 /-!
@@ -22,7 +22,7 @@ open Percolator.Verify.AbstractWindDownLosingLeg Percolator.Verify.AbstractLiqMo
 open Percolator.Verify.AbstractExactCoreSpecTradeLeg Percolator.Verify.AbstractExactCoreSpecTradeState
 open Percolator.Verify.AbstractExactCoreSpecTradeModel Percolator.Verify.AbstractExactCoreSpecTradeAlgebra
 open Percolator.Verify.AbstractCoreSpecDefs (OiLeRawMkt LegWellFormed)
-open Percolator.Verify.TypedResolveFrontedDebt (FrontedDebtInv)
+open Percolator.Verify.AbstractResolveFrontedDebt (FrontedDebtInv)
 open Percolator.Verify.TypedPnlSolvent (legUnreal sideUnreal unrealLong unrealShort)
 open Percolator.Verify.TypedChainComposition (AccountDb)
 

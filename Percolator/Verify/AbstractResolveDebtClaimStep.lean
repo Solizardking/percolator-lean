@@ -11,7 +11,7 @@ here: the exact facts come from `AbstractExactCoreSpecClaimResolved` and its `Po
 namespace Percolator.Verify.AbstractResolveDebtClaimStep
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.TypedAccounts
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open TypedChainComposition TypedPnlSolvent TypedResolveFrontedDebt AbstractResolveDebtBase
+open TypedChainComposition TypedPnlSolvent AbstractResolveFrontedDebt AbstractResolveDebtBase
 open AbstractResolveDebtLegOps AbstractExactCoreSpecClaimResolved AbstractExactCoreSpecClaimResolvedPost Classical
 
 /-- The payout never exceeds the claimed positive PnL when the ratio is at most one. -/

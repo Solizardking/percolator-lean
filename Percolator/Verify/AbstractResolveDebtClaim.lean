@@ -10,7 +10,7 @@ records (through `AbstractResolveDebtClaimStep`): no handler or kernel byte-step
 namespace Percolator.Verify.AbstractResolveDebtClaim
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.TypedAccounts
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open TypedChainComposition TypedPnlSolvent TypedResolveFrontedDebt AbstractResolveDebtBase
+open TypedChainComposition TypedPnlSolvent AbstractResolveFrontedDebt AbstractResolveDebtBase
 open AbstractResolveDebtLegOps AbstractResolveDebtDmp AbstractTradeWire1
 open AbstractExactCoreSpecRefreshLeg AbstractExactCoreSpecClaimResolved AbstractResolveDebtClaimStep Classical
 

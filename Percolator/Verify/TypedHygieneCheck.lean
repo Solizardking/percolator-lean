@@ -64,7 +64,11 @@ import Percolator.Verify.AbstractCompanionEwmaCrank
 import Percolator.Verify.AbstractCompanionEwmaState
 import Percolator.Verify.AbstractCompanionMatchers
 import Percolator.Verify.TypedMultiMarketOutageExit
-import Percolator.Verify.TypedCoreExactRules
+import Percolator.Verify.AbstractCoreExactRulesSidePay
+import Percolator.Verify.AbstractCoreExactRulesOracle
+import Percolator.Verify.AbstractCoreExactRulesLiqAdl
+import Percolator.Verify.AbstractCoreExactRulesLiqFee
+import Percolator.Verify.AbstractCoreExactRules
 import Percolator.Verify.AbstractVaultAmmRewardsQueue
 import Percolator.Verify.AbstractVaultAmmRewardsAmm
 import Percolator.Verify.AbstractVaultAmmRewards
@@ -246,7 +250,11 @@ import Percolator.Verify.AbstractLiqMultiMode1F
 import Percolator.Verify.AbstractWindDownLosingComplete
 import Percolator.Verify.AbstractWindDownClearClaim
 import Percolator.Verify.TypedLiveRefresh
-import Percolator.Verify.TypedResolveFrontedDebt
+import Percolator.Verify.AbstractResolveFrontedDebtModel
+import Percolator.Verify.AbstractResolveFrontedDebtSettle
+import Percolator.Verify.AbstractResolveFrontedDebtKernelPostings
+import Percolator.Verify.AbstractResolveFrontedDebtPostings
+import Percolator.Verify.AbstractResolveFrontedDebt
 import Percolator.Verify.AbstractCorePoolHistoryCpi
 import Percolator.Verify.AbstractCorePoolHistoryExec
 import Percolator.Verify.AbstractCorePoolHistory
@@ -569,8 +577,8 @@ import Percolator.Verify.AbstractWinnerPayoutWitness
 import Percolator.Verify.AbstractWinnerPayoutGeneral
 import Percolator.Verify.AbstractWinnerPayoutStage1
 import Percolator.Verify.AbstractWinnerPayoutWithdraw
-import Percolator.Verify.TypedResolveWinnerClaim
-import Percolator.Verify.TypedResolveWinnerGenesisWitness
+import Percolator.Verify.AbstractResolveWinnerClaim
+import Percolator.Verify.AbstractResolveWinnerGenesisWitness
 import Percolator.Verify.AbstractCoreProofDemo
 import Percolator.Verify.AbstractCoreExecWitness
 import Percolator.Verify.AbstractCorePoolDemo

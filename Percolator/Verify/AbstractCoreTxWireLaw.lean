@@ -30,7 +30,7 @@ structure MktLaw (P : Market → Prop) : Prop where
     ∃ b : Lifecycle.CreateMarketAccs.Bundle c metas signers ix p, P (Market.read t b.mktData)
   /-- `updateOracle`: the exact oracle rules. -/
   oracle : ∀ {s : SvmState} {ix : LeanSVM.ByteSlice} {pre post : Market},
-    TypedCoreExactRules.OracleRules s ix pre post → P pre → P post
+    AbstractCoreExactRules.OracleRules s ix pre post → P pre → P post
   /-- `startWindDown`: the status flip. -/
   windDown : ∀ {M : Market}, P M → P { M with status := STATUS_WINDDOWN }
   /-- `resolveMarket`: the resolution record written before the dust sweep. -/

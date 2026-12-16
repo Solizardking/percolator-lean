@@ -1,7 +1,7 @@
 import Percolator.Verify.AbstractExactCoreSpecLiqAlgebra
 import Percolator.Verify.AbstractExactCoreSpecLiqAlgebraLeg
 import Percolator.Verify.AbstractCoreSpecDefs
-import Percolator.Verify.TypedResolveFrontedDebt
+import Percolator.Verify.AbstractResolveFrontedDebt
 import LeanSVM.Verify.Hygiene
 /-!
 # Invariant corollaries of the exact Liquidate / ClearDeadLeg / Resolve model (Issue #171, keystone)
@@ -12,7 +12,7 @@ refinement theorems, these replace byte-level symbolic execution in the invarian
 -/
 namespace Percolator.Verify.AbstractExactCoreSpecLiqInv
 open LeanSVM LeanSVM.Verify Percolator Percolator.TypedAccounts Percolator.Core.Kernels
-open Percolator.Core.Kernels.Specs Percolator.Verify.TypedPnlSolvent Percolator.Verify.TypedResolveFrontedDebt
+open Percolator.Core.Kernels.Specs Percolator.Verify.TypedPnlSolvent Percolator.Verify.AbstractResolveFrontedDebt
 open Percolator.Verify.AbstractCoreSpecDefs
 open Percolator.Verify.AbstractExactCoreSpecLiqModel Percolator.Verify.AbstractExactCoreSpecLiqAlgebra
 open Percolator.Verify.AbstractExactCoreSpecLiqAlgebraLeg

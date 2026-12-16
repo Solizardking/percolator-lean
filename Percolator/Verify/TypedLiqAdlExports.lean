@@ -1,10 +1,10 @@
-import Percolator.Verify.TypedCoreExactRules
+import Percolator.Verify.AbstractCoreExactRules
 
 /-!
 # Astra W80 + W81 — user-facing liquidation / ADL exports
 
 Clean, directly usable theorems distilled from the exact compiled rules in
-`Percolator.Verify.TypedCoreExactRules`:
+`Percolator.Verify.AbstractCoreExactRules`:
 
 * **W80** `mode0_success_implies_positive_shortfall`: a successful mode-0 `handleLiquidate`
   saw a strictly positive shortfall and charged exactly `liqFeeExact`.
@@ -16,7 +16,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.SymExec LeanSVM.Verify.M
 open Percolator Percolator.Core.SimpleOps Percolator.TypedAccounts Percolator.Core.Kernels
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps Percolator.Verify.TypedLiqPhases
 open Percolator.Verify.AbstractLiqMode1Base Percolator.Verify.AbstractTradeWire3
-open Percolator.Verify.TypedKernelInvPfl Percolator.Verify.TypedCoreExactRules
+open Percolator.Verify.TypedKernelInvPfl Percolator.Verify.AbstractCoreExactRules
 
 namespace Percolator.Verify.TypedLiqAdlExports
 

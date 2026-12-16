@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedResolveWinnerClaim
+import Percolator.Verify.AbstractResolveWinnerClaim
 import Percolator.Verify.AbstractResolveDebtWitSetup
 import Percolator.Verify.AbstractResolveDebtWitnessEndC
 
@@ -15,15 +15,15 @@ Instantiates `genesis_dispatch_resolveMarket_winner_haircut_le_trace_debt` and
 `resolvedNum = totalPosPnl`, and `insFronted = 0`.
 -/
 
-namespace Percolator.Verify.TypedResolveWinnerGenesisWitness
+namespace Percolator.Verify.AbstractResolveWinnerGenesisWitness
 
 open LeanSVM LeanSVM.Verify LeanSVM.Input LeanSVM.Math LeanSVM.Verify.ChainLiveness
 open Percolator Percolator.TypedAccounts Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedGenesisReachable
-open Percolator.Verify.TypedResolveFrontedDebt Percolator.Verify.AbstractResolveDebtBase
+open Percolator.Verify.AbstractResolveFrontedDebt Percolator.Verify.AbstractResolveDebtBase
 open Percolator.Verify.AbstractResolveDebtSteps Percolator.Verify.AbstractResolveDebtTrace
 open Percolator.Verify.AbstractResolveDebtTraceNoSat
-open Percolator.Verify.TypedResolveWinnerHaircut Percolator.Verify.TypedResolveWinnerClaim
+open Percolator.Verify.AbstractResolveWinnerHaircut Percolator.Verify.AbstractResolveWinnerClaim
 open Percolator.Verify.AbstractWindDownAndLiveness
 open Percolator.Verify.AbstractResolveDebtWitFix Percolator.Verify.AbstractResolveDebtWitKit
 open Percolator.Verify.AbstractResolveDebtWitSetup Percolator.Verify.AbstractResolveDebtWitnessEndC
@@ -139,8 +139,8 @@ theorem concrete_genesis_zero_debt_resolve_witness :
     hMkKey ▸ hmPost, hReadPost, hTotZero, hT9.2.2, hSatTot.1, hResNumEq,
     hDen, hSt, hFr0⟩
 
-end Percolator.Verify.TypedResolveWinnerGenesisWitness
+end Percolator.Verify.AbstractResolveWinnerGenesisWitness
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedResolveWinnerGenesisWitness."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractResolveWinnerGenesisWitness."

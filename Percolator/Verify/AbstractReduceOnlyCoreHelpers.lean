@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractReduceOnlyGuard
-import Percolator.Verify.TypedCoreExactRules
+import Percolator.Verify.AbstractCoreExactRules
 import Percolator.Verify.AbstractLiqMode1ExistsC
 import LeanSVM.Verify.CalleeLink
 import LeanSVM.Verify.UInt64ArithAuto

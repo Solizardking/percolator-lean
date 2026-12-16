@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedLiveWinnerHaircutStep
+import Percolator.Verify.AbstractLiveWinnerHaircutStep
 import Percolator.Verify.TypedExactTrace
 import LeanSVM.Verify.Hygiene
 

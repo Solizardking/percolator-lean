@@ -13,7 +13,7 @@ namespace Percolator.Verify.AbstractResolveDebtRawDelta
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open TypedChainComposition TypedPnlSolvent TypedResolveFrontedDebt
+open TypedChainComposition TypedPnlSolvent AbstractResolveFrontedDebt
 open AbstractResolveDebtBase AbstractResolveDebtKernels AbstractResolveDebtLegOps
 open AbstractResolveDebtLegRaw TypedKernelInvPfl AbstractResolveDebtRawDeltaA
 
