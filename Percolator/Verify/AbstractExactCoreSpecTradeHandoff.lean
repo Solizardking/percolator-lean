@@ -1,6 +1,6 @@
 import Percolator.Verify.AbstractExactCoreSpecTradeFee
 import Percolator.Verify.AbstractExactCoreSpecTradeBilat
-import Percolator.Verify.TypedPoolBucketTradeRules
+import Percolator.Verify.TypedCoreLiveOpsDischarge
 import Percolator.Verify.AbstractCensorshipBounds
 
 /-!
@@ -19,6 +19,7 @@ namespace Percolator.Verify.AbstractExactCoreSpecTradeHandoff
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.TypedTradeWire3 (QuadFrame)
+open Percolator.Verify.TypedCoreLiveOpsDischarge.FinancialTrade (sideCap_rule)
 open Percolator.Verify.AbstractExactCoreSpecTradeLeg Percolator.Verify.AbstractExactCoreSpecTradeState
 open Percolator.Verify.AbstractExactCoreSpecTradeModel Percolator.Verify.AbstractExactCoreSpecTradePrims
 open Percolator.Verify.AbstractExactCoreSpecTradeFee
@@ -148,7 +149,7 @@ theorem handoffTail_exact {d m pL pS : Ptr} (qf : QuadFrame d m pL pS) {iL iS : 
   replace h := HandlerStepAuto.step_get (Leg.get_rawBasis_ok_iff _) h
   rw [r.legL] at h
   bdn rawXfer s1 hx
-  obtain ⟨fx, st1⟩ := TypedPoolBucketTradeRules.sideCap_rule (Nat.le_trans (by decide) room.1) room.2 hx
+  obtain ⟨fx, st1⟩ := sideCap_rule (Nat.le_trans (by decide) room.1) room.2 hx
   have m1 := fx.to_memStackOr room.2
   have r1 := r.stackOnly qf hiL hiS m1
   obtain ⟨s2, m2, st2, h⟩ := capCheck_skip (StackStep.room_after (need := 8) (room.mono (by omega)) st1) h

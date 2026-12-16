@@ -2,6 +2,7 @@ import Percolator.Verify.TypedResolveDebtBase0
 import Percolator.Verify.TypedResolveFrontedDebt
 import Percolator.Verify.TypedGenesisReachable
 import Percolator.Verify.AbstractMarketSumsTransport
+import Percolator.Verify.AbstractCoreSpecDefs
 import LeanSVM.Verify.Hygiene
 /-! Main module `TypedResolveDebtBase` (Issue #158). -/
 namespace Percolator.Verify.TypedResolveDebtBase
@@ -23,11 +24,7 @@ noncomputable def progMarketLegs (pid mk : Pubkey) (c : AccountDb) (pKeys : List
     | none => []
     | some p => if IsPflAcct pid p then pflLegsFor mk p else []
 
-/-- Per-leg structural well-formedness on chain `c`. -/
-def LegWellFormed (pid : Pubkey) (c : AccountDb) (l : Leg) : Prop :=
-  (l.side = SIDE_LONG ∨ l.side = SIDE_SHORT ∨ l.side = SIDE_FLAT) ∧
-  (l.side = SIDE_FLAT ↔ l.rawBasis = 0) ∧
-  (l.active ≠ 0 → ∃ m, c.accts l.market = some m ∧ (IsMktAcct pid m ∨ IsRetiredAcct pid m))
+export Percolator.Verify.AbstractCoreSpecDefs (LegWellFormed)
 
 /-- Per-market historical debt and structural invariant. -/
 def MktDebtOk (m : Market) (legs : List Leg) (u : Nat) : Prop :=

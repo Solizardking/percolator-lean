@@ -15,6 +15,7 @@ namespace Percolator.Verify.AbstractExactCoreSpecTradeClose
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.TypedTradeWire3 (QuadFrame)
+open Percolator.Verify.TypedCoreLiveOpsDischarge.FinancialTrade (sideCap_rule)
 open Percolator.Verify.AbstractExactCoreSpecTradeLeg Percolator.Verify.AbstractExactCoreSpecTradeState
 open Percolator.Verify.AbstractExactCoreSpecTradeModel Percolator.Verify.AbstractExactCoreSpecTradePrims
 open Percolator.Verify.AbstractExactCoreSpecTradeBilat
@@ -94,11 +95,11 @@ theorem closeTail_exact {d m pL pS : Ptr} (qf : QuadFrame d m pL pS) {iL iS : UI
   replace h := HandlerStepAuto.step_get (Market.get_rawBasisShort_ok_iff _) h
   rw [r.mkt, r.legL, r.legS] at h
   bdn redL s1 hx1
-  obtain ⟨f1, st1⟩ := TypedPoolBucketTradeRules.sideCap_rule (Nat.le_trans (by decide) room.1) room.2 hx1
+  obtain ⟨f1, st1⟩ := sideCap_rule (Nat.le_trans (by decide) room.1) room.2 hx1
   have m1 := f1.to_memStackOr room.2
   have room1 : StackRoom s1 464 := StackStep.room_after (need := 464) room st1
   bdn redS s2 hx2
-  obtain ⟨f2, st2⟩ := TypedPoolBucketTradeRules.sideCap_rule (Nat.le_trans (by decide) room1.1) room1.2 hx2
+  obtain ⟨f2, st2⟩ := sideCap_rule (Nat.le_trans (by decide) room1.1) room1.2 hx2
   have m2 := f2.to_memStackOr room1.2
   have room2 : StackRoom s2 448 := StackStep.room_after (need := 448) room1 st2
   have r2 := (r.stackOnly qf hiL hiS m1).stackOnly qf hiL hiS m2

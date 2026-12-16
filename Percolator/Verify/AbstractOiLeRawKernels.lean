@@ -4,6 +4,9 @@ import Percolator.Verify.AbstractCoreTxWireTrace
 import Percolator.Verify.AbstractExactCoreSpecLiqClose
 import Percolator.Verify.AbstractExactCoreSpecLiqClear
 import Percolator.Verify.AbstractExactCoreSpecLiqInv
+import Percolator.Verify.TypedPoolBucketTradeRules
+import Percolator.Verify.AbstractOiLeRawIdK
+import Percolator.Verify.TypedResolveDebtBase
 import LeanSVM.Verify.Hygiene
 
 /-!

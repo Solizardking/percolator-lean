@@ -19,7 +19,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator Percolator.Core.Kernels.Specs
 open Percolator.Core.Kernels hiding getClockSlot
 open Percolator.Verify.TypedTradeWire3 (QuadFrame)
-open Percolator.Verify.AbstractOiLeRawBase Percolator.Verify.AbstractOiLeRawIdK
+open Percolator.Verify.AbstractCoreSpecDefs Percolator.Verify.AbstractCoreSpecIdK
 open Percolator.Verify.AbstractExactCoreSpecTradeState Percolator.Verify.AbstractExactCoreSpecTradeModel
 open Percolator.Verify.AbstractExactCoreSpecTradeBilatAlgebra
 open Percolator.Verify.AbstractExactCoreSpecTradeModesAlgebra Percolator.Verify.AbstractExactCoreSpecTradeModesInv

@@ -1,6 +1,7 @@
 import Percolator.Verify.AbstractMarketSumsT1
 import Percolator.Verify.TypedTradeWire3
 import Percolator.Verify.TypedCoreLiveOpsDischarge
+import Percolator.Verify.AbstractCoreSpecDefs
 namespace Percolator.Verify.AbstractMarketSumsT3Rules
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum Percolator TypedChainComposition TypedChainSums
 open LeanSVM.Verify.MathSpecs LeanSVM.Verify.AgaveAuto LeanSVM.Verify.TxCommitAuto TypedTradeWire3
@@ -38,16 +39,8 @@ theorem md_pfl (pf : PFrame d m p) (hHi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat
 def Md (s s' : SvmState) (d m : Ptr) : Prop := MktDelta s s' d m ∧ s'.stackSp.toNat ≤ s.stackSp.toNat
 theorem Md.of_pair {k : Nat} {d m : Ptr} (h : StackStep s s' k ∧ MktDelta s s' d m) :
     StackStep s s' k ∧ Md s s' d m := ⟨h.1, h.2, h.1.2⟩
-@[local svm_symexec_rule]
-theorem step_clock {α : Type} {k : UInt64 → SolanaM α} {r : α}
-    (room : StackRoom s 41) (h : (Percolator.Core.Kernels.getClockSlot >>= k) s = .ok r s') :
-    ∃ mid, mid.cpiHandler = s.cpiHandler ∧ mid.callerProgramId = s.callerProgramId ∧
-      SymExec.SymFrame (fun _ => False) s mid ∧ StackStep s mid 40 ∧ k s.slot mid = .ok r s' := by
-  obtain ⟨slot, mid, clock, rest⟩ := (bind_ok_iff ..).mp h
-  obtain ⟨rfl, stack, mem, slotEq⟩ := getClockSlot_stepB room clock
-  have run := (kernelClock_iff ..).mp clock
-  exact ⟨mid, SvmMetaPres.getClockSlot.cpiHandler run, SvmMetaPres.getClockSlot.callerProgramId run,
-    ⟨mem, stack.2, slotEq⟩, stack, rest⟩
+export Percolator.Verify.AbstractCoreSpecDefs (step_clock)
+attribute [local svm_symexec_rule] step_clock
 theorem alloc_rule {key : Ptr} {mid i : UInt64} (qf : Q.QF)
     (hHi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat) (h : findOrAllocLegSlot (Q.p b) key mid s = .ok i s') :
     StackStep s s' 0 ∧ Md s s' Q.d Q.m ∧ i.toNat < 8 := by

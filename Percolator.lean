@@ -693,6 +693,8 @@ import Percolator.Verify.AbstractLiqMode1Exact
 import Percolator.Verify.AbstractLiqMode1HeadlineC
 import Percolator.Verify.AbstractLiqMode1Helpers2
 import Percolator.Verify.AbstractLiqMode1AgaveHyps
+import Percolator.Verify.AbstractCoreSpecDefs
+import Percolator.Verify.AbstractCoreSpecIdK
 import Percolator.Verify.AbstractOiLeRawBase
 import Percolator.Verify.AbstractOiLeRawIdK
 import Percolator.Verify.AbstractOiLeRawKernels

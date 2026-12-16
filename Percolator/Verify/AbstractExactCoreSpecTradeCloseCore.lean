@@ -1,7 +1,6 @@
 import Percolator.Verify.AbstractExactCoreSpecTradeClose
 import Percolator.Verify.AbstractExactCoreSpecTradeFree
-import Percolator.Verify.AbstractOiLeRawIdK
-import Percolator.Verify.TypedPoolBucketTradeRules
+import Percolator.Verify.AbstractCoreSpecIdK
 
 /-!
 # Exact record-level spec for compiled `tradeCore` in bilateral close mode 1
@@ -19,7 +18,8 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator Percolator.Core.Kernels.Specs
 open Percolator.Core.Kernels hiding getClockSlot
 open Percolator.Verify.TypedTradeWire3 (QuadFrame)
-open Percolator.Verify.TypedPoolBucketTradeRules
+open Percolator.Verify.AbstractCoreSpecDefs (step_clock settle_step)
+open Percolator.Verify.TypedCoreLiveOpsDischarge.FinancialTrade (oracle_rule oracle_ite)
 open Percolator.Verify.AbstractExactCoreSpecTradeState Percolator.Verify.AbstractExactCoreSpecTradeModel
 open Percolator.Verify.AbstractExactCoreSpecTradeClose Percolator.Verify.AbstractExactCoreSpecTradeFree
 
@@ -101,9 +101,9 @@ theorem tradeCore_close_exact {d m pL pS args : Ptr} (qf : QuadFrame d m pL pS) 
   obtain ⟨x4, set1⟩ := pre.settleL
   obtain ⟨x5, set2⟩ := pre.settleS
   have room1 : StackRoom s1 1016 := StackStep.room_after (need := 1016) room pre.clockStack
-  obtain ⟨st4, -⟩ := settle_rule qf.pfL hiL (Nat.le_trans (by decide) room1.1) room1.2 set1
+  have st4 := settle_step qf.pfL hiL (Nat.le_trans (by decide) room1.1) room1.2 set1
   have room4 : StackRoom s4 960 := StackStep.room_after (need := 960) room1 st4
-  obtain ⟨st5, -⟩ := settle_rule qf.pfS hiS (Nat.le_trans (by decide) room4.1) room4.2 set2
+  have st5 := settle_step qf.pfS hiS (Nat.le_trans (by decide) room4.1) room4.2 set2
   have room5 : StackRoom s5 904 := StackStep.room_after (need := 904) room4 st5
   obtain ⟨redL, redS, sa, sb, u, hx1, hx2, b1, b2, ru, stu, oL, oS, ok, hk⟩ :=
     closeTail_exact qf hiL hiS (Reads.init s5 d m pL pS iL iS) (room5.mono (by decide)) tail
