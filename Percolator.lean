@@ -575,8 +575,17 @@ import Percolator.Verify.AbstractCore21ForeignFrame
 import Percolator.Verify.AbstractCore21TierA
 import Percolator.Verify.AbstractCore21ForeignInflowData
 import Percolator.Verify.AbstractCore21ForeignInflowWitness
+import Percolator.Verify.AbstractCompShares
+import Percolator.Verify.AbstractCompQueueShares
+import Percolator.Verify.AbstractComp6Shares
 import Percolator.Verify.AbstractCompLpDemo
 import Percolator.Verify.AbstractComp6Demo
+import Percolator.Verify.AbstractComp6NonIdentity
+import Percolator.Verify.AbstractInsLinkedCpiRefine
+import Percolator.Verify.AbstractInsLinkedCpiPool
+import Percolator.Verify.AbstractInsLinkedDeposit
+import Percolator.Verify.AbstractInsLinkedWithdraw
+import Percolator.Verify.AbstractComp6CpiTrace
 import Percolator.Verify.AbstractBufferShortfall
 import Percolator.Verify.AbstractBufferShortfallCoexist
 import Percolator.Verify.AbstractCompanionOco

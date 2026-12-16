@@ -14,6 +14,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec Percolator
 open Percolator.PercolatorVault Percolator.OracleAdapter Percolator.OracleAmmMatcher
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedShareLedgerVault
 open Percolator.Verify.AbstractWorld Percolator.Verify.AbstractCompLpOps
+open Percolator.Verify.AbstractCompShares Percolator.Verify.AbstractCompQueueShares
 
 /-! ## 1. Companion Account-Isolation Frame Helpers -/
 private theorem two_frame_rel {α : Type} {c c' : AccountDb} {compProg targetProg k1 k2 : Pubkey}
@@ -57,11 +58,16 @@ theorem absRel_of_comp_two_frame {coreProgId compProgId k1 k2 : Pubkey} {c c' : 
       hR.pflRel (fun _ _ h => h.1.1) hFrame (fun _ hA hB => pfl_unchanged_at hR hA hB),
     two_frame_rel hNeSpl hOld1 hNew1 hOwn1 hOwn1' hOld2 hNew2 hOwn2 hOwn2'
       hR.splRel (fun _ _ h => h.1.1) hFrame (fun _ hA hB => spl_unchanged_at hR hA hB)⟩
-private theorem comp_slot0_absRel {coreProgId compProgId : Pubkey} {c : AccountDb} {w : AbstractWorld}
+/-- A single committed companion write preserves `AbsRel coreProgId` identically (`w' = w`). -/
+theorem absRel_of_oneWrite {coreProgId compProgId : Pubkey} {c c' : AccountDb} {w : AbstractWorld}
+    (hR : AbsRel coreProgId c w) (hNeCore : compProgId ≠ coreProgId) (hNeSpl : compProgId ≠ splTokenProgId)
+    (hSlot : c'.slot = c.slot) (hW : OneWrite compProgId c c') : AbsRel coreProgId c' w :=
+  let ⟨_, _, _, hOld, hNew, hOwn, hOwn', hF⟩ := hW
+  absRel_of_comp_only_frame hR hNeCore hNeSpl hSlot hOld hNew hOwn hOwn' hF
+private theorem comp_slot0_oneWrite {compProgId : Pubkey} {c : AccountDb}
     {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
     {n : Nat} {hn : 0 < n} (b : TxSlotBundle c metas signers ix compProgId n) {post : SvmState}
-    {sz : UInt64} {mag : UInt32} (hR : AbsRel coreProgId c w)
-    (hNeCore : compProgId ≠ coreProgId) (hNeSpl : compProgId ≠ splTokenProgId)
+    {sz : UInt64} {mag : UInt32}
     (nd : b.nonDup ⟨0, hn⟩ = true) (hSz4 : 4 ≤ sz.toNat)
     (hWr : (serializeTxWithCpi c metas signers ix compProgId hCpi).readU8 (b.slotPtr 0 + ABI.accIsWritableOffset) ≠ 0)
     (hOwn : accOwner (serializeTxWithCpi c metas signers ix compProgId hCpi) (b.slotPtr 0) =
@@ -70,7 +76,7 @@ private theorem comp_slot0_absRel {coreProgId compProgId : Pubkey} {c : AccountD
     (hMag : (serializeTxWithCpi c metas signers ix compProgId hCpi).readU32 (b.dataPtr 0) = mag)
     (hFrame : SpanValid (b.dataPtr 0) sz →
       MemStackOr (serializeTxWithCpi c metas signers ix compProgId hCpi) post (inSpan (b.dataPtr 0) sz)) :
-    AbsRel coreProgId (commitTx c metas signers post) w := by
+    OneWrite compProgId c (commitTx c metas signers post) := by
   have idEq : readPubkey b.sPre b.progIdPtr = compProgId := by
     simpa only [TxSlotBundle.sPre, TxSlotBundle.progIdPtr, TxSlotBundle.specs] using
       serializeTx_progId_eq c metas signers ix compProgId b.hB
@@ -87,9 +93,8 @@ private theorem comp_slot0_absRel {coreProgId compProgId : Pubkey} {c : AccountD
   obtain ⟨a', hNew, hOwnEq, _, _, _, _, _, _, _⟩ := b.commitTx_dirty_readback_of_dataWrites (i := ⟨0, hn⟩)
     (s0 := serializeTxWithCpi c metas signers ix compProgId hCpi) rfl hDF nd hOld
     ((b.slot_info (i := ⟨0, hn⟩) nd).2.2.2.2.2.2.2.2.1.mp hWrPre)
-  exact absRel_of_comp_only_frame (c' := commitTx c metas signers post) hR hNeCore hNeSpl rfl hOld hNew hAOwn
-    (hOwnEq.trans hAOwn) (AgaveAuto.accountFrame_of_avoid b.hB rfl hDF
-      (AgaveAuto.SlotsAvoid.of_dirtyDataSlots fun i hi => congrArg b.key (Fin.ext (List.mem_singleton.mp hi))))
+  exact ⟨_, a, a', hOld, hNew, hAOwn, hOwnEq.trans hAOwn, AgaveAuto.accountFrame_of_avoid b.hB rfl hDF
+    (AgaveAuto.SlotsAvoid.of_dirtyDataSlots fun i hi => congrArg b.key (Fin.ext (List.mem_singleton.mp hi)))⟩
 
 /-! ## 2. Program 4: `PercolatorVault` Compiled Refinement -/
 /-- Layer-2 abstract step relation for `PercolatorVault` (non-CPI queue ops). -/
@@ -190,11 +195,10 @@ inductive CompiledOracleAdapterStep (coreProgId adpProgId : Pubkey) (hCpi : Veri
       (hRun : OracleAdapter.handleInitAdapter ACC_MEM_LO
         (serializeTxWithCpi c metas signers ix adpProgId hCpi) = .ok () post) :
       CompiledOracleAdapterStep coreProgId adpProgId hCpi c (commitTx c metas signers post)
-/-- Layer-1 forward simulation: `CompiledOracleAdapterStep ⊑ AbstractOracleAdapterStep`. -/
-theorem compiled_oracleAdapter_refines (coreProgId adpProgId : Pubkey) (hCpi : VerifyCpiHandler) :
-    RefinesStep (AbsRel coreProgId) (CompiledOracleAdapterStep coreProgId adpProgId hCpi)
-      AbstractOracleAdapterStep := by
-  intro c c' w hR hStep
+/-- Every compiled `OracleAdapter` step is one write to an adapter-owned account. -/
+theorem compiled_oracleAdapter_oneWrite {coreProgId adpProgId : Pubkey} {hCpi : VerifyCpiHandler}
+    {c c' : AccountDb} (hStep : CompiledOracleAdapterStep coreProgId adpProgId hCpi c c') :
+    OneWrite adpProgId c c' ∧ c'.slot = c.slot ∧ adpProgId ≠ coreProgId ∧ adpProgId ≠ splTokenProgId := by
   cases hStep with
   | @initAdapter metas signers ix _ hNeC hNeS hB hRun =>
     obtain ⟨n, adp, _, pid, adpLen, hParse, hN5, hNd0, hWr, hOwn, hLen, hSzOr, hMag, hFr⟩ :=
@@ -209,9 +213,14 @@ theorem compiled_oracleAdapter_refines (coreProgId adpProgId : Pubkey) (hCpi : V
                              omega
         hNonDup := fun ⟨i, hi⟩ _ => match i with
           | 0 => nonDup_of_marker_on_validInput hV (by omega) hNd0 | _ + 1 => absurd hi (by omega) }
-    exact ⟨w, comp_slot0_absRel (hn := by decide) b hR hNeC hNeS rfl
-      (hSzOr.elim (fun h => h ▸ by decide) (fun h => h ▸ by decide)) hWr hOwn hLen hMag hFr,
-      .initAdapter (b.key ⟨0, by decide⟩)⟩
+    exact ⟨comp_slot0_oneWrite (hn := by decide) b rfl
+      (hSzOr.elim (fun h => h ▸ by decide) (fun h => h ▸ by decide)) hWr hOwn hLen hMag hFr, rfl, hNeC, hNeS⟩
+/-- Layer-1 forward simulation: `CompiledOracleAdapterStep ⊑ AbstractOracleAdapterStep`. -/
+theorem compiled_oracleAdapter_refines (coreProgId adpProgId : Pubkey) (hCpi : VerifyCpiHandler) :
+    RefinesStep (AbsRel coreProgId) (CompiledOracleAdapterStep coreProgId adpProgId hCpi)
+      AbstractOracleAdapterStep := fun _ _ w hR hStep =>
+  let ⟨hW, hS, hC, hSp⟩ := compiled_oracleAdapter_oneWrite hStep
+  ⟨w, absRel_of_oneWrite hR hC hSp hS hW, .initAdapter adpProgId⟩
 
 /-! ## 4. Program 6: `OracleAmmMatcher` Compiled Refinement -/
 /-- Layer-2 abstract step relation for `OracleAmmMatcher` (non-CPI exit queue ops). -/
@@ -227,11 +236,11 @@ inductive CompiledMatcherStep (coreProgId matcherProgId : Pubkey) (hCpi : Verify
                else OracleAmmMatcher.handleRequestAmmExit ACC_MEM_LO)
         (serializeTxWithCpi c metas signers ix matcherProgId hCpi) = .ok () post) :
       CompiledMatcherStep coreProgId matcherProgId hCpi c (commitTx c metas signers post)
-/-- Layer-1 forward simulation: `CompiledMatcherStep ⊑ AbstractMatcherStep`. -/
-theorem compiled_matcher_refines (coreProgId matcherProgId : Pubkey) (hCpi : VerifyCpiHandler) :
-    RefinesStep (AbsRel coreProgId) (CompiledMatcherStep coreProgId matcherProgId hCpi)
-      AbstractMatcherStep := by
-  intro c c' w hR hStep
+/-- Every compiled `OracleAmmMatcher` step is one write to a matcher-owned account. -/
+theorem compiled_matcher_oneWrite {coreProgId matcherProgId : Pubkey} {hCpi : VerifyCpiHandler}
+    {c c' : AccountDb} (hStep : CompiledMatcherStep coreProgId matcherProgId hCpi c c') :
+    OneWrite matcherProgId c c' ∧ c'.slot = c.slot ∧ matcherProgId ≠ coreProgId ∧
+      matcherProgId ≠ splTokenProgId := by
   cases hStep with
   | @exitOp metas signers ix post isCancel hNeC hNeS hB hRun =>
     have hEff : ∀ {s : SvmState}, 41 ≤ s.stackSp.toNat → s.stackSp.toNat ≤ STACK_MEM_HI.toNat →
@@ -262,7 +271,12 @@ theorem compiled_matcher_refines (coreProgId matcherProgId : Pubkey) (hCpi : Ver
           | ⟨0, _⟩ => nd0 | ⟨1, _⟩ => nd1 | ⟨2, _⟩ => nd2 | ⟨_ + 3, h⟩ => absurd h (by omega) }
     rw [show ctx = b.slotPtr 0 from hCtx] at hWr hOwn hLen hMag hFr
     rw [show pid = b.progIdPtr from hPid] at hOwn
-    have hR' := comp_slot0_absRel (hn := by decide) b hR hNeC hNeS rfl (by decide) hWr hOwn hLen hMag hFr
-    exact ⟨w, hR', match isCancel with | false => .requestAmmExit | true => .cancelAmmExit⟩
+    exact ⟨comp_slot0_oneWrite (hn := by decide) b rfl (by decide) hWr hOwn hLen hMag hFr, rfl, hNeC, hNeS⟩
+/-- Layer-1 forward simulation: `CompiledMatcherStep ⊑ AbstractMatcherStep`. -/
+theorem compiled_matcher_refines (coreProgId matcherProgId : Pubkey) (hCpi : VerifyCpiHandler) :
+    RefinesStep (AbsRel coreProgId) (CompiledMatcherStep coreProgId matcherProgId hCpi)
+      AbstractMatcherStep := fun _ _ w hR hStep =>
+  let ⟨hW, hS, hC, hSp⟩ := compiled_matcher_oneWrite hStep
+  ⟨w, absRel_of_oneWrite hR hC hSp hS hW, .requestAmmExit⟩
 #eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractComp6Ops."
 end Percolator.Verify.AbstractComp6Ops

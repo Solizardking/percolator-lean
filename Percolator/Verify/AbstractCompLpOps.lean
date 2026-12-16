@@ -4,23 +4,25 @@
 
   Defines `AbstractLpOp` and `AbstractLpStep` covering compiled `InsuranceModule` companion-owned
   queue/request and cancel handlers under `compProgId` (grounded in actual `InsPool`/`InsReceipt`
-  account bytes, including post-`ResolveMarket` `status = 2` delayed exit requests for `#174`)
-  paired with Core pool deposit/withdraw CPI handlers under `coreProgId` (zero ghost parameters),
+  account bytes, including post-`ResolveMarket` `status = 2` delayed exit requests for `#174`),
   and proves `compiled_compLp_refines : RefinesStep (AbsRel coreProgId) CompiledCompLpStep AbstractLpStep`.
+  The Core side of a queue op is the identity on `AbstractWorld`. Its share side is the exact receipt
+  update of `AbstractCompQueueShares` (Issue #176). Top-level Core Ops 8/9/24/25 are Core steps
+  (`AbstractCore21TierA`), not companion steps: on an LP market `insuranceAuth = poolPda` they can only
+  be reached through the module's own CPI.
 -/
 import Percolator.Verify.AbstractWorld
-import Percolator.Verify.AbstractCoreHelpers
-import Percolator.Verify.AbstractCorePoolOps
 import Percolator.Verify.TypedShareLedgerOps
+import Percolator.Verify.AbstractCompQueueShares
 import LeanSVM.Verify.Hygiene
 
 namespace Percolator.Verify.AbstractCompLpOps
 
-open LeanSVM LeanSVM.Verify Percolator Percolator.InsuranceModule Percolator.Core.VaultOps
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedVaultSpecs
+open LeanSVM LeanSVM.Verify Percolator Percolator.InsuranceModule
+open Percolator.Verify.TypedChainComposition
 open Percolator.Verify.TypedShareLedgerTrace Percolator.Verify.TypedShareLedgerOps
-open Percolator.Verify.AbstractWorld Percolator.Verify.AbstractCoreHelpers
-open Percolator.Verify.AbstractCorePoolBridge Percolator.Verify.AbstractCorePoolOps
+open Percolator.Verify.AbstractWorld Percolator.Verify.AbstractCompShares
+open Percolator.Verify.AbstractCompQueueShares
 
 /-! ## 1. Abstract Companion LP Operations & Step Relation -/
 
@@ -32,23 +34,17 @@ inductive LpPoolKind where
 def LpPoolKind.code : LpPoolKind → UInt8
   | .insurance => 0
   | .buffer => 1
-/-- Layer-2 companion LP operations covering `InsuranceLp` and `BufferLp` queue ops plus Core pool CPIs. -/
+/-- Layer-2 companion LP queue operations of `InsuranceLp` and `BufferLp`. -/
 inductive AbstractLpOp where
   | requestWithdraw (kind : LpPoolKind) (poolKey recKey : Pubkey) (reqShares curShares delaySlots : Nat)
   | cancelWithdraw (recKey : Pubkey)
-  | corePoolDeposit (kind : LpPoolKind) (dexKey mktKey srcKey vaultKey : Pubkey) (amount : UInt64)
-  | corePoolWithdraw (kind : LpPoolKind) (dexKey mktKey destKey vaultKey : Pubkey) (amount : UInt64)
-/-- Exact typed state transition over `AbstractWorld` for each `AbstractLpOp`.
-    Companion-only queue/request/cancel transitions leave `AbstractWorld` unchanged (`w' = w`)
-    and allow post-`ResolveMarket` (`status = 2`) delayed exit requests. -/
+/-- Core-side transition over `AbstractWorld` for each `AbstractLpOp`. Queue request/cancel transitions
+    leave the Core `AbstractWorld` unchanged (`w' = w`) and allow post-`ResolveMarket` (`status = 2`)
+    delayed exit requests. Their share-side effect is `AbstractCompQueueShares.InsQueueUpd`. -/
 def AbstractLpOpStep : AbstractLpOp → AbstractWorld → AbstractWorld → Prop
   | .requestWithdraw _ _ _ reqShares curShares delaySlots, w, w' =>
     reqShares ≤ curShares ∧ 0 < delaySlots ∧ w' = w
   | .cancelWithdraw _, w, w' => w' = w
-  | .corePoolDeposit .insurance d m s v a, w, w' => AbstractPoolOpStep (.depositInsurance d m s v a) w w'
-  | .corePoolDeposit .buffer d m s v a, w, w' => AbstractPoolOpStep (.depositBuffer d m s v a) w w'
-  | .corePoolWithdraw .insurance d m dst v a, w, w' => AbstractPoolOpStep (.withdrawInsurance d m dst v a) w w'
-  | .corePoolWithdraw .buffer d m dst v a, w, w' => AbstractPoolOpStep (.withdrawBuffer d m dst v a) w w'
 /-- Inductive Layer-2 step relation for compiled `InsuranceLp` & `BufferLp` companion ops. -/
 inductive AbstractLpStep : AbstractWorld → AbstractWorld → Prop where
   | mk (op : AbstractLpOp) {w w' : AbstractWorld} (step : AbstractLpOpStep op w w') : AbstractLpStep w w'
@@ -136,101 +132,10 @@ theorem compiled_lp_cancelWithdraw_refines {coreProgId compProgId : Pubkey}
     hR hNeCore hNeSpl rfl hOld hNew hOwn (hOwnEq.trans hOwn) hFrame
   exact ⟨w, hR', .mk (.cancelWithdraw rec) rfl⟩
 
-/-- Compiled `DepositInsurance` (Core Op 8 CPI) refines `AbstractLpOp.corePoolDeposit .insurance`. -/
-theorem compiled_lp_coreDepositIns_refines {coreProgId : Pubkey} {c : AccountDb} {w : AbstractWorld}
-    {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
-    {post : SvmState} (hR : AbsRel coreProgId c w)
-    (hV : SingleDexHasVaultSpl coreProgId c (metaKeyOrZero metas 0))
-    (hB : AgaveTxBounds c metas signers ix) (hPol : CpiPolicyAgave coreProgId hCpi)
-    (hNe22 : coreProgId ≠ splToken2022ProgId)
-    (hRun : handleDepositInsurance ACC_MEM_LO
-      (serializeTxWithCpi c metas signers ix coreProgId hCpi) = .ok () post) :
-    ∃ w', AbsRel coreProgId (commitTx c metas signers post) w' ∧ AbstractLpStep w w' := by
-  obtain ⟨b, auth, hPos, hLink, hSt, _, hPre, hPost, hInsNW⟩ :=
-    handleDepositInsurance_gen_noWrap hB hPol hNe22 hRun
-  obtain ⟨vBal, sBal', hR', hD, hM, hV', hDV, hNe, hVNW, hSrc, hCon⟩ :=
-    market_deposit_commit hR b (metaKeyOrZero_eq_bundle_key b 0 ▸ lift_single_vault_spl hR hV)
-      auth hPre hPost rfl rfl
-  exact ⟨_, hR', .mk (.corePoolDeposit .insurance (b.key 0) (b.key 1) (b.key 3) (b.key 5)
-      (byteArrayReadU64 ix 1))
-    ⟨dexOf (b.acct 0), mktOf (b.acct 1), vBal, sBal', hD, hM, hV',
-      (congrArg Market.dex hPre.stRead).trans hLink, hDV, hNe,
-      hSt.imp (fun h => (congrArg Market.status hPre.stRead).trans h)
-        (fun h => (congrArg Market.status hPre.stRead).trans h),
-      UInt64.lt_iff_toNat_lt.mp hPos, hInsNW, hVNW, hSrc, hCon, rfl⟩⟩
-
-/-- Compiled `DepositBuffer` (Core Op 24 CPI) refines `AbstractLpOp.corePoolDeposit .buffer`. -/
-theorem compiled_lp_coreDepositBuf_refines {coreProgId : Pubkey} {c : AccountDb} {w : AbstractWorld}
-    {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
-    {post : SvmState} (hR : AbsRel coreProgId c w)
-    (hV : SingleDexHasVaultSpl coreProgId c (metaKeyOrZero metas 0))
-    (hB : AgaveTxBounds c metas signers ix) (hPol : CpiPolicyAgave coreProgId hCpi)
-    (hNe22 : coreProgId ≠ splToken2022ProgId)
-    (hRun : handleDepositBuffer ACC_MEM_LO
-      (serializeTxWithCpi c metas signers ix coreProgId hCpi) = .ok () post) :
-    ∃ w', AbsRel coreProgId (commitTx c metas signers post) w' ∧ AbstractLpStep w w' := by
-  obtain ⟨b, auth, hPos, hLink, hSt, _, hPre, hPost, hBufNW⟩ :=
-    handleDepositBuffer_gen_noWrap hB hPol hNe22 hRun
-  obtain ⟨vBal, sBal', hR', hD, hM, hV', hDV, hNe, hVNW, hSrc, hCon⟩ :=
-    market_deposit_commit hR b (metaKeyOrZero_eq_bundle_key b 0 ▸ lift_single_vault_spl hR hV)
-      auth hPre hPost rfl rfl
-  exact ⟨_, hR', .mk (.corePoolDeposit .buffer (b.key 0) (b.key 1) (b.key 3) (b.key 5)
-      (byteArrayReadU64 ix 1))
-    ⟨dexOf (b.acct 0), mktOf (b.acct 1), vBal, sBal', hD, hM, hV',
-      (congrArg Market.dex hPre.stRead).trans hLink, hDV, hNe,
-      hSt.imp (fun h => (congrArg Market.status hPre.stRead).trans h)
-        (fun h => (congrArg Market.status hPre.stRead).trans h),
-      UInt64.lt_iff_toNat_lt.mp hPos, hBufNW, hVNW, hSrc, hCon, rfl⟩⟩
-
-/-- Compiled `WithdrawInsurance` (Core Op 9 CPI) refines `AbstractLpOp.corePoolWithdraw .insurance`. -/
-theorem compiled_lp_coreWithdrawIns_refines {coreProgId : Pubkey} {c : AccountDb} {w : AbstractWorld}
-    {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
-    {post : SvmState} (hR : AbsRel coreProgId c w)
-    (hV : SingleDexHasVaultSpl coreProgId c (metaKeyOrZero metas 0))
-    (hB : AgaveTxBounds c metas signers ix) (hPol : CpiPolicyAgave coreProgId hCpi)
-    (hNe22 : coreProgId ≠ splToken2022ProgId)
-    (hRun : handleWithdrawInsurance ACC_MEM_LO
-      (serializeTxWithCpi c metas signers ix coreProgId hCpi) = .ok () post) :
-    ∃ w', AbsRel coreProgId (commitTx c metas signers post) w' ∧ AbstractLpStep w w' := by
-  obtain ⟨b, auth, hLink, _, _, hPos, hInsLe, _, hVLe, hPre, hPost⟩ :=
-    handleWithdrawInsurance_gen hB hPol hNe22 hRun
-  obtain ⟨vBal, dBal', hR', hD, hM, hV', hDV, hNe, hSLe, hDst, hCon⟩ :=
-    market_withdraw_commit hR b (metaKeyOrZero_eq_bundle_key b 0 ▸ lift_single_vault_spl hR hV)
-      auth hPre hPost rfl rfl
-  have hMeq : mktOf (b.acct 1) = Market.read b.sPre (b.dataPtr 1) := hPre.stRead
-  exact ⟨_, hR', .mk (.corePoolWithdraw .insurance (b.key 0) (b.key 1) (b.key 3) (b.key 5)
-      (byteArrayReadU64 ix 1))
-    ⟨dexOf (b.acct 0), mktOf (b.acct 1), vBal, dBal', hD, hM, hV',
-      (congrArg Market.dex hPre.stRead).trans hLink, hDV, hNe, UInt64.lt_iff_toNat_lt.mp hPos,
-      UInt64.le_iff_toNat_le.mp (hMeq.symm ▸ hInsLe), hVLe, hSLe, hDst, hCon, rfl⟩⟩
-
-/-- Compiled `WithdrawBuffer` (Core Op 25 CPI) refines `AbstractLpOp.corePoolWithdraw .buffer`. -/
-theorem compiled_lp_coreWithdrawBuf_refines {coreProgId : Pubkey} {c : AccountDb} {w : AbstractWorld}
-    {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
-    {post : SvmState} (hR : AbsRel coreProgId c w)
-    (hV : SingleDexHasVaultSpl coreProgId c (metaKeyOrZero metas 0))
-    (hB : AgaveTxBounds c metas signers ix) (hPol : CpiPolicyAgave coreProgId hCpi)
-    (hNe22 : coreProgId ≠ splToken2022ProgId)
-    (hRun : handleWithdrawBuffer ACC_MEM_LO
-      (serializeTxWithCpi c metas signers ix coreProgId hCpi) = .ok () post) :
-    ∃ w', AbsRel coreProgId (commitTx c metas signers post) w' ∧ AbstractLpStep w w' := by
-  obtain ⟨b, auth, hLink, _, _, hPos, hBufLe, _, hVLe, hPre, hPost⟩ :=
-    handleWithdrawBuffer_gen hB hPol hNe22 hRun
-  obtain ⟨vBal, dBal', hR', hD, hM, hV', hDV, hNe, hSLe, hDst, hCon⟩ :=
-    market_withdraw_commit hR b (metaKeyOrZero_eq_bundle_key b 0 ▸ lift_single_vault_spl hR hV)
-      auth hPre hPost rfl rfl
-  have hMeq : mktOf (b.acct 1) = Market.read b.sPre (b.dataPtr 1) := hPre.stRead
-  exact ⟨_, hR', .mk (.corePoolWithdraw .buffer (b.key 0) (b.key 1) (b.key 3) (b.key 5)
-      (byteArrayReadU64 ix 1))
-    ⟨dexOf (b.acct 0), mktOf (b.acct 1), vBal, dBal', hD, hM, hV',
-      (congrArg Market.dex hPre.stRead).trans hLink, hDV, hNe, UInt64.lt_iff_toNat_lt.mp hPos,
-      UInt64.le_iff_toNat_le.mp (hMeq.symm ▸ hBufLe), hVLe, hSLe, hDst, hCon, rfl⟩⟩
-
 /-! ## 4. Combined Compiled Companion LP Step & Forward Simulation -/
 
 /-- Compiled concrete step relation for `InsuranceLp` & `BufferLp` companion queue ops (under
-    `compProgId`) and their Core pool deposit/withdraw CPIs (under `coreProgId`), with zero ghost
-    parameters. -/
+    `compProgId`), with zero ghost parameters. -/
 inductive CompiledCompLpStep (coreProgId compProgId : Pubkey) (hCpi : VerifyCpiHandler) :
     AccountDb → AccountDb → Prop where
   | requestWithdraw {c metas signers ix post} (kind : LpPoolKind)
@@ -245,27 +150,6 @@ inductive CompiledCompLpStep (coreProgId compProgId : Pubkey) (hCpi : VerifyCpiH
       (hRun : InsuranceModule.handleCancelWithdraw ACC_MEM_LO
         (serializeTxWithCpi c metas signers ix compProgId hCpi) = .ok () post) :
       CompiledCompLpStep coreProgId compProgId hCpi c (commitTx c metas signers post)
-  | coreDepositIns {c metas signers ix post} (hV : SingleDexHasVaultSpl coreProgId c (metaKeyOrZero metas 0))
-      (hB : AgaveTxBounds c metas signers ix) (hPol : CpiPolicyAgave coreProgId hCpi)
-      (hNe22 : coreProgId ≠ splToken2022ProgId)
-      (hRun : handleDepositInsurance ACC_MEM_LO (serializeTxWithCpi c metas signers ix coreProgId hCpi) = .ok () post) :
-      CompiledCompLpStep coreProgId compProgId hCpi c (commitTx c metas signers post)
-  | coreDepositBuf {c metas signers ix post} (hV : SingleDexHasVaultSpl coreProgId c (metaKeyOrZero metas 0))
-      (hB : AgaveTxBounds c metas signers ix) (hPol : CpiPolicyAgave coreProgId hCpi)
-      (hNe22 : coreProgId ≠ splToken2022ProgId)
-      (hRun : handleDepositBuffer ACC_MEM_LO (serializeTxWithCpi c metas signers ix coreProgId hCpi) = .ok () post) :
-      CompiledCompLpStep coreProgId compProgId hCpi c (commitTx c metas signers post)
-  | coreWithdrawIns {c metas signers ix post} (hV : SingleDexHasVaultSpl coreProgId c (metaKeyOrZero metas 0))
-      (hB : AgaveTxBounds c metas signers ix) (hPol : CpiPolicyAgave coreProgId hCpi)
-      (hNe22 : coreProgId ≠ splToken2022ProgId)
-      (hRun : handleWithdrawInsurance ACC_MEM_LO
-        (serializeTxWithCpi c metas signers ix coreProgId hCpi) = .ok () post) :
-      CompiledCompLpStep coreProgId compProgId hCpi c (commitTx c metas signers post)
-  | coreWithdrawBuf {c metas signers ix post} (hV : SingleDexHasVaultSpl coreProgId c (metaKeyOrZero metas 0))
-      (hB : AgaveTxBounds c metas signers ix) (hPol : CpiPolicyAgave coreProgId hCpi)
-      (hNe22 : coreProgId ≠ splToken2022ProgId)
-      (hRun : handleWithdrawBuffer ACC_MEM_LO (serializeTxWithCpi c metas signers ix coreProgId hCpi) = .ok () post) :
-      CompiledCompLpStep coreProgId compProgId hCpi c (commitTx c metas signers post)
 
 /-- Master Layer-1 forward simulation: `CompiledCompLpStep ⊑ AbstractLpStep`. -/
 theorem compiled_compLp_refines (coreProgId compProgId : Pubkey) (hCpi : VerifyCpiHandler) :
@@ -274,9 +158,28 @@ theorem compiled_compLp_refines (coreProgId compProgId : Pubkey) (hCpi : VerifyC
   cases hStep with
   | requestWithdraw _ hNeC hNeS hB hRun => exact compiled_lp_requestWithdraw_refines hR hNeC hNeS hB hRun
   | cancelWithdraw hNeC hNeS hB hRun => exact compiled_lp_cancelWithdraw_refines hR hNeC hNeS hB hRun
-  | coreDepositIns hV hB hPol hNe22 hRun => exact compiled_lp_coreDepositIns_refines hR hV hB hPol hNe22 hRun
-  | coreDepositBuf hV hB hPol hNe22 hRun => exact compiled_lp_coreDepositBuf_refines hR hV hB hPol hNe22 hRun
-  | coreWithdrawIns hV hB hPol hNe22 hRun => exact compiled_lp_coreWithdrawIns_refines hR hV hB hPol hNe22 hRun
-  | coreWithdrawBuf hV hB hPol hNe22 hRun => exact compiled_lp_coreWithdrawBuf_refines hR hV hB hPol hNe22 hRun
+
+/-- Every companion LP queue step is the identity on the Core `AbstractWorld`. -/
+theorem abstractLpStep_core_eq {w w' : AbstractWorld} (h : AbstractLpStep w w') : w' = w := by
+  rcases h with ⟨op, hOp⟩
+  cases op with
+  | requestWithdraw _ _ _ _ _ _ => exact hOp.2.2
+  | cancelWithdraw _ => exact hOp
+
+/-- Share side of every compiled companion LP step: an exact insurance receipt queue update. -/
+theorem compiled_compLp_shares {coreProgId compProgId : Pubkey} {hCpi : VerifyCpiHandler}
+    {track : List Pubkey} {c c' : AccountDb} (hT : compProgId ∈ track)
+    (hStep : CompiledCompLpStep coreProgId compProgId hCpi c c') :
+    InsQueueUpd (sharesOf track c) (sharesOf track c') := by
+  cases hStep with
+  | requestWithdraw _ _ _ hB hRun => exact ins_request_shares hT hB hRun
+  | cancelWithdraw _ _ hB hRun => exact ins_cancel_shares hT hB hRun
+
+/-- Paired forward simulation: `CompiledCompLpStep ⊑ AbstractLpStep × InsQueueUpd` over `CompWorld`. -/
+theorem compiled_compLp_refinesS (coreProgId compProgId : Pubkey) (hCpi : VerifyCpiHandler)
+    {track : List Pubkey} (hT : compProgId ∈ track) :
+    RefinesStep (AbsRelS coreProgId track) (CompiledCompLpStep coreProgId compProgId hCpi)
+      (PairStep AbstractLpStep InsQueueUpd) :=
+  refines_pair (compiled_compLp_refines coreProgId compProgId hCpi) fun _ _ h => compiled_compLp_shares hT h
 #eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractCompLpOps."
 end Percolator.Verify.AbstractCompLpOps
