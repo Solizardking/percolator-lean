@@ -18,8 +18,8 @@ namespace Percolator.Verify.TypedLiveWinnerSeq
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLiveness
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open Percolator.Verify.TypedGeneralLiveness Percolator.Verify.TypedLiqMultiLegFinal
-open Percolator.Verify.TypedLiqMultiLegExists Percolator.Verify.TypedWindDownAndLiveness
+open Percolator.Verify.TypedGeneralLiveness
+open Percolator.Verify.TypedWindDownAndLiveness
 open Percolator.Verify.TypedLiveRefresh
 open Percolator.Verify.TypedLiveWinnerRealize Percolator.Verify.TypedLiveWinnerLoser
 open Percolator.Verify.TypedLiveWinnerFlat Percolator.Verify.TypedExactTrace

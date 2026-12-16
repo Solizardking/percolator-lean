@@ -1,6 +1,6 @@
 import Percolator.Verify.AbstractResolveDebtRally
 import Percolator.Verify.TypedLiveWinnerOpen
-import Percolator.Verify.TypedLiqMultiLegComplete
+import Percolator.Verify.AbstractLiqMultiCompleteD
 import Percolator.Verify.TypedLiqChainCommit
 
 /-! # Concrete Genesis-to-Resolve Witness: Op 10 Exact, `c15` & `Mode0RepayConds` (Issue #158) -/
@@ -12,8 +12,8 @@ open LeanSVM.Verify.TxCommitFrame LeanSVM.Verify.ConstructiveChainAuto Percolato
 open Core.Kernels.Specs TypedChainComposition TypedGenesisReachable TypedResolveFrontedDebt TypedResolveDebtBase
 open TypedResolveDebtSteps TypedResolveDebtTrace AbstractResolveDebtRally TypedResolveDebtWitnessFixture
 open TypedResolveDebtWitnessPfl TypedResolveDebtWitnessMidA TypedResolveDebtWitnessMidB TypedLiveRefresh
-open TypedLiveWinnerRealize TypedWindDownTrace TypedWindDownAndLiveness TypedLiqChainCommit TypedLiqMultiLegCover
-open TypedLiqMultiLegFinal TypedLiqMultiLegExists TypedLiqMultiLegComplete TypedWindDownLosingLeg TypedGeneralLiveness
+open TypedLiveWinnerRealize TypedWindDownTrace TypedWindDownAndLiveness TypedLiqChainCommit
+open AbstractLiqMultiFinalA AbstractLiqMultiExistsA AbstractLiqMultiExistsJ TypedWindDownLosingLeg TypedGeneralLiveness
 open TypedMultiMarketOutageExit (refreshIx)
 
 theorem recUncoveredDebt_slot0 {o : LiveOp} {c post : AccountDb} {metas : List TxAccMeta} {ix : ByteArray} {fKey :
@@ -262,9 +262,9 @@ theorem mode0_mktHdr_facts {c metas sg ix pid} (b : TxSlotBundle c metas sg ix p
   ⟨hdr.2.1.trans (hmO.trans (TypedLiqForwardHelpers.bundle_progId_stable b wrU (nd 1)).symm), hdr.2.2.1.trans (by rw
     [hmS, UInt64.ofNat_toNat]), hdr.1.trans hmKey.symm⟩, fun x hx hwl =>
   let go {o w} (h : o.toNat + w.toNat ≤ 88 := by decide) (s : inSpan (b.slotPtr 1 + o) w x) :=
-    TypedLiqMultiLegMode1.dirty_disj_slotField b (nd 1) (dirty := [0, 1, 2]) h s (wall hwl)
+    bundle_dirty_disj_slotField b (nd 1) (dirty := [0, 1, 2]) h s (wall hwl)
   hx.elim (go (by decide)) (·.elim (go (by decide)) (·.elim (go (by decide)) fun p =>
-    TypedLiqMultiLegMode1.dirty_disj_progId b (nd 0) (dirty := [0, 1, 2]) p (wall hwl))), ⟨slotHdrSpan b facts 1 (off :=
+    bundle_dirty_disj_progId b (nd 0) (dirty := [0, 1, 2]) p (wall hwl))), ⟨slotHdrSpan b facts 1 (off :=
     ABI.accKeyOffset) (w := 32) (by decide), slotHdrSpan b facts 1 (off := ABI.accOwnerOffset) (w := 32) (by decide),
     slotHdrSpan b facts 1 (off := ABI.accDataLenOffset) (w := 8) (by decide), ⟨(fun _ _ _ => by omega) (facts 0).above
     (b.disj_stack (nd 0)).1 (b.disj_progId (nd 0)), (b.disj_progId (nd 0)).2⟩⟩⟩

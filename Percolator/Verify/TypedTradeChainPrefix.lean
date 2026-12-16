@@ -13,8 +13,8 @@ open LeanSVM.Verify.DoStep LeanSVM.Verify.TxForward LeanSVM.Verify.TxBuilderAuto
 open LeanSVM.Verify.WireAuto LeanSVM.Verify.WireAuto.CpiBufAuto LeanSVM.Verify.TxCommitFrame
 open LeanSVM.Verify.ConstructiveChainAuto LeanSVM.Verify.ChainLiveness
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open Percolator.Verify.TypedGeneralLiveness Percolator.Verify.TypedLiqMultiLegCover
-open Percolator.Verify.TypedLiqMultiLegExists Percolator.Verify.TypedWindDownAndLiveness
+open Percolator.Verify.TypedGeneralLiveness AbstractLiqMultiCoverB
+open Percolator.Verify.TypedWindDownAndLiveness
 open Percolator.Verify.TypedWindDownTrace Percolator.Verify.TypedLiqForwardHelpers
 open Percolator.Verify.TypedLiveRefresh Percolator.Verify.TypedTradeChainHelpers
 open Percolator.Verify.TypedTradeChainKernels

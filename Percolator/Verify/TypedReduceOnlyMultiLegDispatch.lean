@@ -1,7 +1,7 @@
 import LeanSVM.Verify.ConstructiveCpiFwd
 import LeanSVM.Verify.StructFrameAuto
 import Percolator.Verify.TypedReduceOnlyOffMark
-import Percolator.Verify.TypedLiqMultiLegExists
+import Percolator.Verify.AbstractLiqMultiExistsL
 
 /-!
 Constructive multi-leg IM admission and off-mark reducing closes for issue #118.

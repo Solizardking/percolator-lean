@@ -142,10 +142,10 @@ import Percolator.Verify.AbstractToken2022Chain
 import Percolator.Verify.AbstractToken2022Witness
 import Percolator.Verify.TypedToken2022InitFixture
 import Percolator.Verify.TypedEntrypointDispatch
-import Percolator.Verify.TypedLiqMultiLegExists
+import Percolator.Verify.AbstractLiqMultiExistsL
 import Percolator.Verify.TypedReduceOnlyOffMark
 import Percolator.Verify.TypedWindDownLosingLeg
-import Percolator.Verify.TypedLiqMultiLegMode1
+import Percolator.Verify.AbstractLiqMultiMode1F
 import Percolator.Verify.TypedWindDownLosingComplete
 import Percolator.Verify.TypedWindDownClearClaim
 import Percolator.Verify.TypedLiveRefresh
@@ -200,7 +200,7 @@ import Percolator.Verify.TypedCloseAccountExists
 import Percolator.Verify.TypedWithdrawOpenMultiLeg
 import Percolator.Verify.TypedRewardSettleAndTrace
 import Percolator.Verify.TypedCorePoolNavComplete
-import Percolator.Verify.TypedLiqMultiLegComplete
+import Percolator.Verify.AbstractLiqMultiCompleteD
 import Percolator.Verify.TypedCoreLiveOpsDischarge
 import Percolator.Verify.AbstractVaultDepositPre
 import Percolator.Verify.AbstractVaultDepositCpi

@@ -14,9 +14,9 @@ open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.TypedWindDownTrace Percolator.Verify.TypedWindDownAndLiveness
 open Percolator.Verify.TypedGeneralLiveness Percolator.Verify.TypedKernelInvPfl
-open Percolator.Verify.TypedLiqMultiLegExists Percolator.Verify.TypedLiqForwardHelpers
-open Percolator.Verify.TypedLiqMultiLegCover Percolator.Verify.TypedLiqMultiLegFinal
-open Percolator.Verify.TypedLiqMultiLegComplete Percolator.Verify.AbstractLiqLiveSelected
+open AbstractLiqMultiExistsA AbstractLiqMultiExistsB AbstractLiqMultiExistsI Percolator.Verify.TypedLiqForwardHelpers
+open AbstractLiqMultiFinalA AbstractLiqMultiFinalE
+open AbstractLiqMultiCompleteA AbstractLiqMultiCompleteB Percolator.Verify.AbstractLiqLiveSelected
 open Percolator.Verify.AbstractLiqLiveFixture
 
 private instance (a n : Ptr) : Decidable (SpanValid a n) := by
@@ -119,7 +119,7 @@ private theorem dec_props (b : Bool) :
   cases b
   all_goals decide +kernel
 
-private def mkMode0 (b : Bool) : TypedLiqMultiLegComplete.MultiLegMode0Conditions ACC_MEM_LO (fixState b) :=
+private def mkMode0 (b : Bool) : AbstractLiqMultiCompleteA.MultiLegMode0Conditions ACC_MEM_LO (fixState b) :=
   let hr := rfl_props b
   let hd := dec_props b
   let hRm : StackRoom (fixState b) 41 := by
@@ -211,7 +211,7 @@ private def mkMode0 (b : Bool) : TypedLiqMultiLegComplete.MultiLegMode0Condition
             (skipStep (by decide) rfl (mkSkip1 rfl)))))))) rfl),
     ixLen := by decide, opcode := hd.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 }
 
-def positiveCapTwo_mode0 : TypedLiqMultiLegComplete.MultiLegMode0Conditions ACC_MEM_LO positiveCapTwo := mkMode0 false
+def positiveCapTwo_mode0 : AbstractLiqMultiCompleteA.MultiLegMode0Conditions ACC_MEM_LO positiveCapTwo := mkMode0 false
 
 theorem positiveCapTwo_resources : CompleteResourcesSelected ACC_MEM_LO positiveCapTwo positiveCapTwo p0 0 M0
     (PortfolioHeader.read positiveCapTwo p0) (Leg.read positiveCapTwo (legPtrAt p0 0)) where
@@ -234,7 +234,7 @@ theorem storedHealthyLive_target : LiveTarget storedHealthyLive p0 0 M0' where
   cachedPositive := by decide +kernel
   breach := Or.inl (by decide +kernel)
 
-def storedHealthyLive_mode0 : TypedLiqMultiLegComplete.MultiLegMode0Conditions ACC_MEM_LO storedHealthyLive :=
+def storedHealthyLive_mode0 : AbstractLiqMultiCompleteA.MultiLegMode0Conditions ACC_MEM_LO storedHealthyLive :=
   mkMode0 true
 
 theorem storedHealthyLive_resources :

@@ -16,7 +16,7 @@ open LeanSVM.Verify Percolator Percolator.Core.Kernels Percolator.Core.Kernels.S
   TypedChainSums TypedWindDownAndLiveness TypedWindDownTrace TypedWindDownComplete TypedWindDownMulti
   TypedGeneralLiveness TypedWindDownLosingLeg TypedWindDownLosingComplete TypedWindDownClearClaim TypedWindDownPlan
   TypedWindDownReachableAux AbstractWindDownBookBase AbstractWindDownBookTrace AbstractWindDownBookExtractAux
-  AbstractWindDownBookExtract TypedLiqMultiLegExists TypedLiqMultiLegFinal AbstractWindDownDynActive
+  AbstractWindDownBookExtract AbstractLiqMultiExistsA AbstractLiqMultiFinalA AbstractWindDownDynActive
   AbstractWindDownDynProbe AbstractWindDownDynPrep
 
 theorem wdEnv_of_gb {w : TypedWorld} {c : AccountDb} {d m : ChainAcct} {mk : Pubkey}

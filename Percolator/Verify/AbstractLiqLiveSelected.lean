@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedLiqMultiLegComplete
+import Percolator.Verify.AbstractLiqMultiCompleteD
 import LeanSVM.Verify.Hygiene
 
 /-! # Selected-Target & Live-Breach Liquidation Theorems (Issues #129, #143, #171)
@@ -13,10 +13,10 @@ namespace Percolator.Verify.AbstractLiqLiveSelected
 open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.TypedWindDownTrace Percolator.Verify.TypedWindDownAndLiveness
-open Percolator.Verify.TypedGeneralLiveness Percolator.Verify.TypedLiqMultiLegExists
-open Percolator.Verify.TypedLiqMultiLegMode1 Percolator.Verify.TypedKernelInvPfl
-open Percolator.Verify.TypedLiqMultiLegCover Percolator.Verify.TypedLiqMultiLegFinal
-open Percolator.Verify.TypedLiqMultiLegComplete Percolator.Verify.TypedLiqForwardHelpers
+open Percolator.Verify.TypedGeneralLiveness AbstractLiqMultiExistsA AbstractLiqMultiExistsD AbstractLiqMultiExistsF
+open Percolator.Verify.TypedKernelInvPfl AbstractLiqMultiCoverA AbstractLiqMultiCoverC AbstractLiqMultiFinalA
+open AbstractLiqMultiFinalB AbstractLiqMultiFinalD AbstractLiqMultiFinalE AbstractLiqMultiFinalF
+open AbstractLiqMultiCompleteA AbstractLiqMultiCompleteB Percolator.Verify.TypedLiqForwardHelpers
 
 /-- Any zero-shortfall `settleAndRefreshLeg` under `SolventSettlementResources` leaves
 `posPnl = 0` on the target leg, discharging `TakeoverResources.pnl`. -/
@@ -41,7 +41,7 @@ theorem solvent_pnl_zero {x : Ptr} {s t : SvmState} (w : Mode1MtmWire x s)
       unfold legShortfallNat at zero
       omega
     obtain ⟨t', _, _, _, _, run', ct, _, _, hPnl, _, _, _⟩ :=
-      TypedLiqMultiLegComplete.settle_solvent_loss_exists w.frame w.idx w.slot w.reads room r.side r.risk r.active
+      AbstractLiqMultiFinalB.settle_solvent_loss_exists_mm w.frame w.idx w.slot w.reads room r.side r.risk r.active
         losing solvent r.posLeTot r.lockLe r.debitLe r.insFit r.totalInsFit r.poolFit r.resFit r.fits r.totPool
         r.pnlTot r.pnlPool r.pnlRes r.capFit r.dexCapFit
     injection run.symm.trans run' with _ ht
@@ -63,14 +63,14 @@ structure Mode1MtmConditionsNoPnl (input : Ptr) (s : SvmState) where
           (freshSetupState wire.mkt wire.pid r.trailStart
             (if wire.nAcc > 9 then wire.nAcc - 9 else 0) t) = .ok () b →
         Ctx wire.sIn b wire.d wire.m wire.p (legPtrAt wire.p wire.i) D M H L →
-        Nonempty (TypedLiqMultiLegComplete.Mode1PostFreshResources wire b
+        Nonempty (AbstractLiqMultiCompleteA.Mode1PostFreshResources wire b
           (freshSetupState wire.mkt wire.pid r.trailStart
             (if wire.nAcc > 9 then wire.nAcc - 9 else 0) t).stackSp D M H L)}
 
 /-- Settlement establishes zero PnL, discharging `Mode1MtmConditions` from `Mode1MtmConditionsNoPnl`. -/
 def Mode1MtmConditionsNoPnl.withPnl {x : Ptr} {s : SvmState} (h : Mode1MtmConditionsNoPnl x s)
     (zero : legShortfallNat h.wire.H h.wire.L h.wire.M = 0) :
-    TypedLiqMultiLegComplete.Mode1MtmConditions x s where
+    AbstractLiqMultiCompleteB.Mode1MtmConditions x s where
   wire := h.wire
   settlement := h.settlement
   continuation := fun t D M H L settle ct =>
@@ -80,7 +80,7 @@ def Mode1MtmConditionsNoPnl.withPnl {x : Ptr} {s : SvmState} (h : Mode1MtmCondit
 structure CompleteResourcesSelected (input : Ptr) (s sIn : SvmState) (p : Ptr) (i : UInt64)
     (M : Market) (H : PortfolioHeader) (L : Leg) where
   mode0 : 0 < legShortfallNat H L M →
-    Nonempty {h : TypedLiqMultiLegComplete.MultiLegMode0Conditions input s //
+    Nonempty {h : AbstractLiqMultiCompleteA.MultiLegMode0Conditions input s //
       activeLegCount h.sIn p = activeLegCount sIn p ∧ AccountView.dataPtr h.victim = p ∧
       h.i = i ∧ h.M = M ∧ h.H = H ∧ h.L = L}
   mode1 : legShortfallNat H L M = 0 →
@@ -107,7 +107,7 @@ def Progress (x : Ptr) (s u : SvmState) (p : Ptr) (i : UInt64) (M : Market) : Pr
 
 private theorem mode0_progress {x p : Ptr} {s u : SvmState} {i : UInt64} {M : Market}
     (positive : 0 < legShortfallNat (PortfolioHeader.read u p) (Leg.read u (legPtrAt p i)) M)
-    (r : Nonempty {h : TypedLiqMultiLegComplete.MultiLegMode0Conditions x s //
+    (r : Nonempty {h : AbstractLiqMultiCompleteA.MultiLegMode0Conditions x s //
       activeLegCount h.sIn p = activeLegCount u p ∧ AccountView.dataPtr h.victim = p ∧
       h.i = i ∧ h.M = M ∧ h.H = PortfolioHeader.read u p ∧ h.L = Leg.read u (legPtrAt p i)}) :
     Progress x s u p i M := by
@@ -189,7 +189,7 @@ structure LiveTarget (u : SvmState) (p : Ptr) (i : UInt64) (M : Market) : Prop w
 structure LiveSelectedResources (input : Ptr) (s sIn : SvmState) (p : Ptr) (i : UInt64)
     (M : Market) (H : PortfolioHeader) (L : Leg) where
   mode0 : 0 < legShortfallNat H L M →
-    Nonempty {h : TypedLiqMultiLegComplete.MultiLegMode0Conditions input s //
+    Nonempty {h : AbstractLiqMultiCompleteA.MultiLegMode0Conditions input s //
       activeLegCount h.sIn p = activeLegCount sIn p ∧ AccountView.dataPtr h.victim = p ∧
       h.i = i ∧ h.M = M ∧ h.H = H ∧ h.L = L}
   mode1 : legShortfallNat H L M = 0 →

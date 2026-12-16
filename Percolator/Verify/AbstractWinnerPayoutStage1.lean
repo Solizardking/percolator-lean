@@ -12,7 +12,7 @@ namespace Percolator.Verify.AbstractWinnerPayoutStage1
 open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs LeanSVM.Input
 open LeanSVM.Verify.ChainLiveness
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open Percolator.Verify.TypedGeneralLiveness Percolator.Verify.TypedLiqMultiLegCover
+open Percolator.Verify.TypedGeneralLiveness
 open Percolator.Verify.TypedWindDownAndLiveness Percolator.Verify.TypedWindDownTrace
 open Percolator.Verify.TypedOutageExit Percolator.Verify.TypedDepositStep
 open Percolator.Verify.TypedDepositChain Percolator.Verify.TypedOracleChain

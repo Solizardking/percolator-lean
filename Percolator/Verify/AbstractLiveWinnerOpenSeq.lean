@@ -9,7 +9,7 @@ the `AT` trace and positive-profit corollaries.
 set_option autoImplicit false
 namespace Percolator.Verify.AbstractLiveWinnerOpenSeq
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLiveness Percolator Percolator.Core.Kernels
-  Percolator.Core.Kernels.Specs Percolator.Verify.TypedGeneralLiveness Percolator.Verify.TypedLiqMultiLegFinal
+  Percolator.Core.Kernels.Specs Percolator.Verify.TypedGeneralLiveness AbstractLiqMultiFinalA
   Percolator.Verify.TypedWindDownAndLiveness Percolator.Verify.TypedLiveRefresh
   Percolator.Verify.TypedLiveWinnerRealize Percolator.Verify.TypedLiveWinnerOpen
   Percolator.Verify.TypedLiveWinnerSeq Percolator.Verify.TypedExactTrace

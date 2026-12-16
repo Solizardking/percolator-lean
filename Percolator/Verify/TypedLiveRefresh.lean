@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedLiqMultiLegFinal
+import Percolator.Verify.AbstractLiqMultiFinalH
 import LeanSVM.Verify.Hygiene
 
 namespace Percolator.Verify.TypedLiveRefresh
@@ -6,9 +6,9 @@ namespace Percolator.Verify.TypedLiveRefresh
 open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs LeanSVM.Input
 open LeanSVM.Verify.DoStep LeanSVM.Verify.TxForward
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open Percolator.Verify.TypedGeneralLiveness Percolator.Verify.TypedLiqMultiLegCover
-open Percolator.Verify.TypedLiqMultiLegFinal Percolator.Verify.TypedWindDownAndLiveness
-open Percolator.Verify.TypedLiqMultiLegExists
+open Percolator.Verify.TypedGeneralLiveness AbstractLiqMultiCoverA AbstractLiqMultiCoverB
+open AbstractLiqMultiFinalA Percolator.Verify.TypedWindDownAndLiveness
+open AbstractLiqMultiExistsA
 open Percolator.Verify.TypedWindDownTrace Percolator.Verify.TypedLiqForwardHelpers
 
 /-- Saturating insurance NAV, exactly as in the runtime. -/

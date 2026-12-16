@@ -4,7 +4,7 @@
   sits on a live trailing market, and the requested amount keeps the post-withdrawal IM gate.
 -/
 import Percolator.Verify.TypedMultiMarketOutageExit
-import Percolator.Verify.TypedLiqMultiLegExists
+import Percolator.Verify.AbstractLiqMultiExistsL
 import Percolator.Verify.TypedWindDownLosingLeg
 import LeanSVM.Verify.ConstructiveChainAuto
 import LeanSVM.Verify.MultiAccountFrameAuto
@@ -21,7 +21,7 @@ open LeanSVM.Input Percolator.Verify.TypedWindDownAndLiveness Percolator.Verify.
 open Percolator.Verify.TypedOutageExit Percolator.TypedAccounts Percolator.Core.Kernels.Specs
 open Percolator.Verify.TypedWindDownLosingLeg (nextCursor_of_hdrUnchanged)
 open Percolator.Verify.TypedMultiMarketOutageExit (load_sideSel)
-open Percolator.Verify.TypedLiqMultiLegExists (witSparseBytes witSparseBytes_size witU32 witU64 witPubkey)
+open Percolator.Verify.AbstractLiqMultiExistsJ (witSparseBytes witSparseBytes_size witU32 witU64 witPubkey)
 
 private abbrev SameEnv (s t : SvmState) : Prop :=
   t.cpiHandler = s.cpiHandler ∧ t.callerProgramId = s.callerProgramId ∧

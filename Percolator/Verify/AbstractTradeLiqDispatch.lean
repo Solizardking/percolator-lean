@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractLiqMode1AgaveHyps
-import Percolator.Verify.TypedLiqMultiLegMode1
+import Percolator.Verify.AbstractLiqMultiMode1F
 import Percolator.Verify.TypedOp23OracleAmmDispatch
 import LeanSVM.Verify.Hygiene
 
@@ -19,7 +19,7 @@ open Percolator.Verify.TypedKernelInvPfl Percolator.Verify.TypedTradeWire1
 open Percolator.Verify.AbstractLiqMode1Base Percolator.Verify.TypedLiqMeta Percolator.Verify.AbstractLiqMode1Exact
 open Percolator.Verify.AbstractLiqMode1HeadlineA Percolator.Verify.AbstractLiqMode1HeadlineC
   Percolator.Verify.AbstractLiqMode1AgaveHyps
-open Percolator.Verify.AbstractOpenStepLiqTx Percolator.Verify.TypedLiqMultiLegMode1
+open Percolator.Verify.AbstractOpenStepLiqTx AbstractLiqMultiMode1A AbstractLiqMultiMode1C AbstractLiqMultiMode1F
 
 abbrev LiqUnpackOk (s : SvmState) (d m v lt mn vl tp : AccountView) (sl : LeanSVM.ByteSlice) (p : Ptr) : Prop :=
   LiquidateBaseAccs.unpack ACC_MEM_LO s = .ok (d, m, v, lt, mn, vl, tp, sl, p) s

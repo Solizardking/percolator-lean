@@ -10,7 +10,7 @@ open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritabl
   requireKeyNe getClockSlot
 open LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs Percolator Percolator.Core.Kernels
   Percolator.Core.Kernels.Specs TypedWindDownAndLiveness TypedWindDownTrace TypedGeneralLiveness
-  TypedWindDownLosingLeg TypedLiqMultiLegCover TypedLiqMultiLegFinal TypedLiveRefresh AbstractWindDownDynActive
+  TypedWindDownLosingLeg AbstractLiqMultiCoverA AbstractLiqMultiFinalA TypedLiveRefresh AbstractWindDownDynActive
 
 theorem winner_or_wd_exists {d m p : Ptr} {i : UInt64} (f : Frame d m p (legPtrAt p i))
     {s0 s : SvmState} {D : Dex} {M : Market} {H : PortfolioHeader} {L : Leg}
@@ -103,8 +103,8 @@ theorem marked_bounds {D : Dex} {M : Market} {H : PortfolioHeader} {L : Leg}
     have hDebNat : (solventDebit H L M).toNat = (solventFree H L M).toNat + (solventLock H L M).toNat := by
       unfold solventDebit
       rw [UInt64.toNat_add, Nat.mod_eq_of_lt (by omega)]
-    unfold TypedLiqMultiLegFinal.solventM TypedLiqMultiLegFinal.solventD
-      TypedLiqMultiLegFinal.solventH TypedLiqMultiLegFinal.solventL
+    unfold AbstractLiqMultiFinalA.solventM AbstractLiqMultiFinalA.solventD
+      AbstractLiqMultiFinalA.solventH AbstractLiqMultiFinalA.solventL
       waterfallM waterfallD
     dsimp only
     rw [creditedM_zero, creditedD_zero]
@@ -165,8 +165,8 @@ theorem marked_static (H : PortfolioHeader) (L : Leg) (M : Market) :
     (markedL H L M).marketId = L.marketId ∧ (markedL H L M).cachedMm = L.cachedMm ∧
     (markedL H L M).cachedIm = L.cachedIm ∧ (markedL H L M).entryK = kSideOf L M := by
   by_cases hLt : kSideOf L M < L.entryK
-  · simp [markedM, markedH, markedL, TypedLiqMultiLegFinal.solventM, TypedLiqMultiLegFinal.solventH,
-      TypedLiqMultiLegFinal.solventL, waterfallM, creditedM, hLt]
+  · simp [markedM, markedH, markedL, AbstractLiqMultiFinalA.solventM, AbstractLiqMultiFinalA.solventH,
+      AbstractLiqMultiFinalA.solventL, waterfallM, creditedM, hLt]
   · simp [markedM, markedH, markedL, hLt]
 
 private theorem syncFits_of_marginFits {D M H L D1 M1 H1 r}
@@ -211,7 +211,7 @@ theorem settle_dyn_nonbankrupt_exists {d m p : Ptr} (pf : PFrame d m p) {i : UIn
       H'.magic = H.magic ∧ H'.dex = H.dex ∧ FreshLegAt curSlot M' L' ∧
       L'.active = L.active ∧ L'.side = L.side ∧ L'.market = L.market ∧ L'.marketId = L.marketId ∧
       RefreshMarginDelta M M' H H' L L' := by
-  have hSol' : TypedLiqMultiLegExists.legLossNat L M ≤ L.posPnl.toNat + H.capital.toNat + L.lockedMm.toNat := by
+  have hSol' : AbstractLiqMultiExistsA.legLossNat L M ≤ L.posPnl.toNat + H.capital.toNat + L.lockedMm.toNat := by
     unfold legShortfallNat at hSol
     omega
   obtain ⟨a, ar, ca, roomA, expand⟩ := mark_exists pf hi c room hSide hRawPos hSol' hLossFits
@@ -236,7 +236,7 @@ theorem settle_dyn_nonbankrupt_exists {d m p : Ptr} (pf : PFrame d m p) {i : UIn
     all_goals exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
   have hMkLegs : (markedM H L M).activeLegs = M.activeLegs := by
     by_cases hLt : kSideOf L M < L.entryK
-    · simp [markedM, TypedLiqMultiLegFinal.solventM, waterfallM, creditedM, hLt]
+    · simp [markedM, AbstractLiqMultiFinalA.solventM, waterfallM, creditedM, hLt]
     · simp [markedM, hLt]
   refine ⟨t, _, _, _, _, ?_, ct, hPayStat.1.trans hMS.1, hPayStat.2.1.trans hMS.2.1,
     hPayStat.2.2.1.trans hMS.2.2.2.1, hPayStat.2.2.2.1.trans hMkLegs,

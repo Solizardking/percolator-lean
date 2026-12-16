@@ -11,7 +11,8 @@ open LeanSVM.Verify.ConstructiveChainAuto TypedAccounts Core.Kernels Core.Kernel
 open TypedGenesisReachable TypedResolveFrontedDebt TypedResolveDebtBase TypedResolveDebtSteps TypedResolveDebtTrace
 open TypedGeneralLiveness TypedResolveDebtWitnessFixture TypedResolveDebtWitnessPfl TypedResolveDebtWitnessMidA
 open AbstractResolveDebtRally AbstractResolveDebtFronted TypedResolveDebtWitnessEndC TypedWindDownTrace
-open TypedWindDownAndLiveness TypedLiqMultiLegFinal TypedLiqMultiLegExists TypedLiqMultiLegComplete
+open TypedWindDownAndLiveness AbstractLiqMultiFinalA AbstractLiqMultiExistsA AbstractLiqMultiExistsB
+  AbstractLiqMultiExistsD AbstractLiqMultiExistsF AbstractLiqMultiCompleteA
 open TypedLiqChainCommit TypedLiqForwardHelpers TypedInsuranceSpecs TypedQueueNiMath
 
 /-- Chain-level Mode 0 bankruptcy liquidation with positive capital/locked-MM repayment. -/
@@ -92,7 +93,7 @@ theorem op12_liquidate_mode0_repay_constructive (c : Chain) (pid dexKey mktKey p
     mode0_wall_slots b nd pf ds ms fs h.idx hx
   let a := h.arith
   let okS {α} {x y : α} (e : x = y) := congrArg (SvmStep.ok · b.sPre) e
-  let h0 : TypedLiqMultiLegComplete.MultiLegMode0Conditions ACC_MEM_LO b.sPre := {
+  let h0 : AbstractLiqMultiCompleteA.MultiLegMode0Conditions ACC_MEM_LO b.sPre := {
     dex := b.slotPtr 0, mkt := b.slotPtr 1, victim := b.slotPtr 2, liqTok := b.slotPtr 3, mint := b.slotPtr 4, vault :=
       b.slotPtr 5, tokProg := b.slotPtr 6, ix := ixSlice b, pid := b.progIdPtr, sIn := clk, nAcc := 7, trailStart := 0
     D := Dex.readBytes h.d.data, M := Market.readBytes h.m.data, slot := c.slot, frame := pf, H :=

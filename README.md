@@ -185,7 +185,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Limits:** Constructive multi-leg liquidation requires coherent, synced portfolio accounting and the stated per-leg accounts, bounds, fees and funded keeper resources. It selects bankruptcy mode for positive bad debt and takeover mode otherwise.
 
-**Proofs:** [Trigger and fee](Percolator/Verify/TypedCoreExactRules.lean#L668) · [Position freshness](Percolator/Verify/TypedTradeAndLiqSpecs.lean#L123) · [Multi-leg execution (#103)](Percolator/Verify/TypedLiqMultiLegComplete.lean#L643) · [Concrete instantiation](Percolator/Verify/TypedLiqMultiLegComplete.lean#L1177).
+**Proofs:** [Trigger and fee](Percolator/Verify/TypedCoreExactRules.lean#L668) · [Position freshness](Percolator/Verify/TypedTradeAndLiqSpecs.lean#L123) · [Multi-leg execution (#103)](Percolator/Verify/AbstractLiqMultiCompleteB.lean#L126) · [Concrete instantiation](Percolator/Verify/AbstractLiqMultiCompleteD.lean#L162).
 
 ### 7. Can one market consume my other positions' margin?
 
@@ -373,7 +373,7 @@ The newly closed user-story obligations #100–#104, #106, #108, #112 and #114/#
 | #100 | [Genesis accounting sums](Percolator/Verify/AbstractMarketSumsTrace.lean#L123) and [full flat exit](Percolator/Verify/TypedGenesisFlatExit.lean#L95) remove the old endpoint-sums gap for covered histories. |
 | #101 | [Insurance Core discharge](Percolator/Verify/TypedCoreCpiDischarge.lean#L3599), [vault/Core composition](Percolator/Verify/TypedVaultCpiDischarge.lean#L937) and [payment witness](Percolator/Verify/TypedVaultCpiDischarge.lean#L1472) retain concrete wire, balance and deployment conditions. |
 | #102 | [Mixed wind-down exit](Percolator/Verify/TypedWindDownLosingComplete.lean#L413) and [all-claimant sequence](Percolator/Verify/TypedWindDownMulti.lean#L452) cover their specified settlement/claim states. |
-| #103 | [Multi-leg liquidation completeness](Percolator/Verify/TypedLiqMultiLegComplete.lean#L643) requires synced coherent portfolios and supplied per-leg resources. |
+| #103 | [Multi-leg liquidation completeness](Percolator/Verify/AbstractLiqMultiCompleteB.lean#L126) requires synced coherent portfolios and supplied per-leg resources. |
 | #104 | [Off-mark matcher/Core reducing execution](Percolator/Verify/TypedReduceOnlyOffMark.lean#L2655) retains explicit price, inventory and paying-side admission conditions. |
 | #105 | **Wired (conditional):** [`TypedCertifiedElfBridge`](Percolator/Verify/TypedCertifiedElfBridge.lean), 12 conditional `TypedCertified*` `ProgramMachine` refinement leaves, and [`TypedCertifiedElfNonVacuity`](Percolator/Verify/TypedCertifiedElfNonVacuity.lean). Discharging concrete `StrictElfArtifact` (`art`) and per-input `CursorScratchRuntimeObligations` / `AbiRuntimeObligations` (`obs`) is tracked by **#169** and **`lean-svm#73`**. |
 | #106 | [Reward account-database trace](Percolator/Verify/AbstractRewardAccountVerifiedTrace.lean#L169), [SPL-burn settlement liveness](Percolator/Verify/AbstractRewardAccountLiveness.lean#L51), [wSOL-sink settlement liveness](Percolator/Verify/AbstractRewardAccountLiveness.lean#L81), [claim liveness](Percolator/Verify/AbstractRewardAccountLiveness.lean#L114) and [multi-transaction witness](Percolator/Verify/AbstractRewardAccountDbWitness.lean#L138) cover the modeled auction environment. |

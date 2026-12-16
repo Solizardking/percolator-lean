@@ -20,7 +20,7 @@ open Percolator Percolator.OracleAmmMatcher Percolator.Core Percolator.Core.Kern
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedExactTrace
 open Percolator.Verify.AbstractWinnerFrontedSetup Percolator.Verify.AbstractWinnerFrontedDirectChain
-open Percolator.Verify.TypedLiqMultiLegFinal (solventD solventM)
+open Percolator.Verify.AbstractLiqMultiFinalA (solventD solventM)
 open Percolator.Verify.TypedLiveRefresh Percolator.Verify.TypedLiveWinnerRealize
 open Percolator.Verify.TypedLiveWinnerFlat Percolator.Verify.TypedLiveWinnerSeq
 open Percolator.Verify.TypedWindDownAndLiveness (op17Metas)

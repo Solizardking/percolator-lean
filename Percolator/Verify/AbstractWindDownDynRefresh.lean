@@ -18,8 +18,8 @@ open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritabl
 open LeanSVM.Verify LeanSVM.Verify.TxForward LeanSVM.Verify.ConstructiveChainAuto Percolator Percolator.Core.Kernels
   Percolator.Core.Kernels.Specs TypedChainComposition TypedChainSums TypedWindDownAndLiveness TypedOutageExit
   TypedWindDownComplete TypedGeneralLiveness TypedWindDownPlan TypedWindDownReachableAux AbstractWindDownBookTrace
-  AbstractWindDownBookExtractAux AbstractWindDownBookExtract TypedLiveRefresh TypedLiqMultiLegCover
-  TypedLiqMultiLegFinal AbstractWindDownDynActive AbstractWindDownDynMarked
+  AbstractWindDownBookExtractAux AbstractWindDownBookExtract TypedLiveRefresh AbstractLiqMultiCoverA
+  AbstractLiqMultiFinalA AbstractWindDownDynActive AbstractWindDownDynMarked
 open Percolator.Verify.TypedMultiMarketOutageExit (refreshIx)
 
 theorem refreshLeg_nonOut :

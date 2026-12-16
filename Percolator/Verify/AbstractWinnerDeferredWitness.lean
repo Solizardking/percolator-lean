@@ -27,7 +27,7 @@ open Percolator.Verify.TypedOutageExit (AT)
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedOp23SettledMath
 open Percolator.Verify.TypedLiveRefresh Percolator.Verify.TypedLiveWinnerRealize
 open Percolator.Verify.TypedLiveWinnerLosersSeq
-open Percolator.Verify.TypedWithdrawOpenMultiLeg Percolator.Verify.TypedLiqMultiLegFinal
+open Percolator.Verify.TypedWithdrawOpenMultiLeg AbstractLiqMultiFinalA
 open Percolator.Verify.AbstractWinnerFrontedOp23Core Percolator.Verify.AbstractWinnerFrontedSetup
 open Percolator.Verify.AbstractWinnerFrontedDirectChain Percolator.Verify.AbstractWinnerDeferredSuffix
 open Percolator.Verify.AbstractWinnerDeferredChain
