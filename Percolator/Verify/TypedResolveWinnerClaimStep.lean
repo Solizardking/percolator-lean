@@ -99,7 +99,7 @@ theorem compiled_claimResolved_payout_effect {w : TypedWorld}
     ∃ (u : DMPCtx c metas signers ix w.progId) (mPost pPost : ChainAcct)
       (idx : UInt64) (pay : UInt64),
       idx.toNat < 8 ∧
-      TypedResolveDebtBase.findLegIdx u.oP (mktOf u.oM).marketId = some idx.toNat ∧
+      AbstractResolveDebtBase.findLegIdx u.oP (mktOf u.oM).marketId = some idx.toNat ∧
       (commitTx c metas signers t).accts (u.b.key 1) = some mPost ∧
       (commitTx c metas signers t).accts (u.b.key 2) = some pPost ∧
       let posPnl := (legOf u.oP idx.toNat).posPnl
@@ -162,9 +162,9 @@ theorem compiled_claimResolved_payout_effect {w : TypedWorld}
     exact hFrPre
   have hLegIdx : Leg.read u.b.sPre (legPtrAt (u.b.dataPtr 2) idx) = legOf u.oP idx.toNat := by
     simpa only [UInt64.ofNat_toNat] using hLegPre idx.toNat hi
-  have hFindIdx : TypedResolveDebtBase.findLegIdx u.oP (mktOf u.oM).marketId = some idx.toNat := by
+  have hFindIdx : AbstractResolveDebtBase.findLegIdx u.oP (mktOf u.oM).marketId = some idx.toNat := by
     rw [hMktPre]
-    exact TypedResolveDebtKernels.findLegLoop_eq_findLegIdx hFind hi hLegPre
+    exact AbstractResolveDebtKernels.findLegLoop_eq_findLegIdx hFind hi hLegPre
   rcases dmp_ifRun h with ⟨hZ, h⟩ | ⟨hNz, h⟩
   · obtain ⟨_, _, hPure, h⟩ := (bind_ok_iff ..).mp h
     obtain ⟨rfl, rfl⟩ := (pure_ok_iff ..).mp hPure

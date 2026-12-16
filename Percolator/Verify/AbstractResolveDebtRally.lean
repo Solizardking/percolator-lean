@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedResolveDebtWitnessMidB
+import Percolator.Verify.AbstractResolveDebtWitSetup
 import Percolator.Verify.TypedTradeOpenCore
 import Percolator.Verify.TypedTradeOpenChain
 import Percolator.Verify.TypedOracleChain
@@ -8,9 +8,10 @@ namespace Percolator.Verify.AbstractResolveDebtRally
 
 open LeanSVM LeanSVM.Verify LeanSVM.Input LeanSVM.Math LeanSVM.Verify.ChainLiveness Percolator TypedAccounts
 open Core.Kernels Core.Kernels.Specs TypedChainComposition TypedGenesisReachable TypedResolveFrontedDebt
-open TypedResolveDebtBase TypedResolveDebtSteps TypedResolveDebtTrace TypedTradeOpenCore TypedTradeChainHelpers
-open TypedTradeOpenChain TypedOracleChain TypedResolveDebtWitnessFixture TypedResolveDebtWitnessPfl
-open TypedResolveDebtWitnessMidA TypedResolveDebtWitnessMidB
+open AbstractResolveDebtBase AbstractResolveDebtSteps AbstractResolveDebtTrace TypedTradeOpenCore
+open TypedTradeChainHelpers
+open TypedTradeOpenChain TypedOracleChain AbstractResolveDebtWitFix
+open AbstractResolveDebtWitKit AbstractResolveDebtWitSetup
 
 def wMktAt (px sl : UInt64) : Market := { wMktInit with
   insurance := 2000, markPrice := px, lastOracleSlot := sl, oiLong := POS_SCALE, oiShort := POS_SCALE, rawBasisLong

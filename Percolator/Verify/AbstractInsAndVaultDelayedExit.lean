@@ -114,7 +114,7 @@ open LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.TypedAccounts
   Percolator.Verify.TypedInsRequestCloseExists Percolator.Verify.TypedInsWithdrawExists
   Percolator.Verify.TypedCoreCpiDischarge Percolator.Verify.TypedGenesisReachable
   Percolator.Verify.TypedGenesisViewBacking Percolator.Verify.TypedGenesisNonFlatBacking
-  Percolator.Verify.TypedResolveDebtBase Percolator.Verify.TypedResolveDebtSteps
+  Percolator.Verify.AbstractResolveDebtBase Percolator.Verify.AbstractResolveDebtSteps
   Percolator.Verify.TypedInsDelayedExitBridge Percolator.Verify.TypedInsResolvedExitEndToEnd
   Percolator.Verify.TypedWithdrawQueueNiAgave Percolator.Verify.TypedQueueNiMath Percolator.Verify.TypedAdlSafety
 local notation "rTx" => serializeTxWithCpi

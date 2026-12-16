@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractResolveDebtFronted
-import Percolator.Verify.TypedResolveDebtWitnessEndC
+import Percolator.Verify.AbstractResolveDebtWitnessEndC
 import Percolator.Verify.TypedGeneralLiveness
 
 /-! # Closed Compiled Concrete Genesis-to-Resolve Bad-Debt Witness (Issue #158) -/
@@ -8,9 +8,9 @@ namespace Percolator.Verify.AbstractResolveDebtWitness
 open LeanSVM LeanSVM.Verify LeanSVM.Input LeanSVM.Math LeanSVM.Verify.ChainLiveness LeanSVM.Verify.DoStep Percolator
 open LeanSVM.Verify.TxForward LeanSVM.Verify.TxBuilderAuto LeanSVM.Verify.WireAuto LeanSVM.Verify.TxCommitFrame
 open LeanSVM.Verify.ConstructiveChainAuto TypedAccounts Core.Kernels Core.Kernels.Specs TypedChainComposition
-open TypedGenesisReachable TypedResolveFrontedDebt TypedResolveDebtBase TypedResolveDebtSteps TypedResolveDebtTrace
-open TypedGeneralLiveness TypedResolveDebtWitnessFixture TypedResolveDebtWitnessPfl TypedResolveDebtWitnessMidA
-open AbstractResolveDebtRally AbstractResolveDebtFronted TypedResolveDebtWitnessEndC TypedWindDownTrace
+open TypedGenesisReachable TypedResolveFrontedDebt AbstractResolveDebtBase AbstractResolveDebtSteps
+open AbstractResolveDebtTrace TypedGeneralLiveness AbstractResolveDebtWitFix AbstractResolveDebtWitKit
+open AbstractResolveDebtRally AbstractResolveDebtFronted AbstractResolveDebtWitnessEndC TypedWindDownTrace
 open TypedWindDownAndLiveness AbstractLiqMultiFinalA AbstractLiqMultiExistsA AbstractLiqMultiExistsB
   AbstractLiqMultiExistsD AbstractLiqMultiExistsF AbstractLiqMultiCompleteA
 open TypedLiqChainCommit TypedLiqForwardHelpers TypedInsuranceSpecs TypedQueueNiMath
@@ -201,7 +201,7 @@ theorem wGenesis_to_c16 : ∃ c1 c16 log16, InitDexStep wW wC0 [wPayer] wMint wP
     (List.mem_singleton.mp h) ▸ hNo15)), (by
       rw [traceUncoveredDebt_snoc, hU15, Nat.zero_add, recUncoveredDebt_slot0 rfl rfl hm15 hfL15 hm15Eq hfL15H hfL150
         (Or.inl ⟨rfl, by decide⟩) (by decide) rfl rfl (post := c16), legUncoveredDebt,
-        TypedResolveDebtBase.legLossNat, TypedAdlSafety.ceilDivN, ite_eq_right (by decide)]
+        AbstractResolveDebtBase.legLossNat, TypedAdlSafety.ceilDivN, ite_eq_right (by decide)]
       decide), ⟨npb_upd3 hDb15 hd16 hm16 hfL16 hFr16 (hd16S ▸ hd15S ▸ by decide) (hm16S ▸ hm15S ▸ by decide) (hfL16S
     ▸ hfL15S ▸ by decide), ⟨fW15, hfW16, hfW15O, hfW15S, hfW15HEq, hfW150Eq, hfW15Rest⟩, noSat_twoPfl_slot0
     (onlyMkt_upd3 hd16 hfL16 hFr16 (fun h => absurd (hd16M.symm.trans h.2.2) (by decide)) rfl (fun h => absurd ((hfL16H
@@ -231,7 +231,7 @@ theorem wGenesis_to_c17 : ∃ c1 c17 log17, InitDexStep wW wC0 [wPayer] wMint wP
     (List.mem_singleton.mp h) ▸ hNo16)), (by
       rw [traceUncoveredDebt_snoc, hU16, recUncoveredDebt_slot0 (metas := op17Metas wDex wMkt wPflW) (ix :=
         clearDeadIx) rfl rfl hm16 hfW16 hm16Eq hfW15HEq hfW150Eq (Or.inr rfl) (by decide) rfl rfl (post := c17),
-        legUncoveredDebt, TypedResolveDebtBase.legLossNat, ite_eq_left (by decide)]
+        legUncoveredDebt, AbstractResolveDebtBase.legLossNat, ite_eq_left (by decide)]
       rfl), ⟨npb_upd3 hDb16 hd17 hm17 hfW17 hFr17 (hd17S ▸ hd16S ▸ by decide) (hm17S ▸ hm16S ▸ by decide) (hfW17S ▸
     hfW15S ▸ by decide), ⟨d17, hd17, hd17O, hd17S.trans hd16S, hd17R ▸ hd16M⟩, ⟨m17, hm17, hm17O, hm17S.trans hm16S,
     hm17R ▸ hm16Eq ▸ hfW150Eq ▸ by decide⟩⟩⟩

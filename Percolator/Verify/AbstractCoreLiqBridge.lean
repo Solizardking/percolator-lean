@@ -8,7 +8,7 @@ import Percolator.Verify.AbstractCoreHelpers
 import Percolator.Verify.AbstractCoreTradeBridge
 import Percolator.Verify.AbstractCoreLiqFee
 import Percolator.Verify.AbstractBufferShortfallKernels
-import Percolator.Verify.TypedResolveDebtT2C
+import Percolator.Verify.AbstractResolveDebtLiqPrefix
 import Percolator.Verify.TypedLiqCrossState
 import Percolator.Verify.TypedPortfolioSumsT2
 import LeanSVM.Verify.Hygiene
@@ -20,7 +20,7 @@ open Percolator.Verify.TypedTradeWire2 Percolator.Verify.TypedLiqPhases
 open Percolator.Verify.AbstractLiqMode1Base Percolator.Verify.TypedLiqId Percolator.Verify.TypedLiqEnv4
 open Percolator.Verify.AbstractWorld Percolator.Verify.AbstractCoreHelpers
 open Percolator.Verify.AbstractCoreTradeBridge Percolator.Verify.AbstractCoreLiqFee
-open Percolator.Verify.AbstractBufferShortfallKernels Percolator.Verify.TypedResolveDebtT2C
+open Percolator.Verify.AbstractBufferShortfallKernels Percolator.Verify.AbstractResolveDebtLiqPrefix
 open Percolator.Verify.TypedLiqCrossState
 private theorem mem_012_lt3 {j : Nat} (h : j ∈ ([0, 1, 2] : List Nat)) : j < 3 := by
   simp only [List.mem_cons, List.not_mem_nil, or_false] at h

@@ -6,7 +6,7 @@ import Percolator.Verify.AbstractExactCoreSpecLiqClear
 import Percolator.Verify.AbstractExactCoreSpecLiqInv
 import Percolator.Verify.TypedPoolBucketTradeRules
 import Percolator.Verify.AbstractOiLeRawIdK
-import Percolator.Verify.TypedResolveDebtBase
+import Percolator.Verify.AbstractResolveDebtBase
 import LeanSVM.Verify.Hygiene
 
 /-!

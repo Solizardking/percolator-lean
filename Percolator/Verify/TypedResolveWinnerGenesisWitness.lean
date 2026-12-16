@@ -1,6 +1,6 @@
 import Percolator.Verify.TypedResolveWinnerClaim
-import Percolator.Verify.TypedResolveDebtWitnessMidB
-import Percolator.Verify.TypedResolveDebtWitnessEndC
+import Percolator.Verify.AbstractResolveDebtWitSetup
+import Percolator.Verify.AbstractResolveDebtWitnessEndC
 
 /-!
 # Zero-Debt Genesis-Level Non-Vacuity Witness for Issue #166
@@ -20,13 +20,13 @@ namespace Percolator.Verify.TypedResolveWinnerGenesisWitness
 open LeanSVM LeanSVM.Verify LeanSVM.Input LeanSVM.Math LeanSVM.Verify.ChainLiveness
 open Percolator Percolator.TypedAccounts Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedGenesisReachable
-open Percolator.Verify.TypedResolveFrontedDebt Percolator.Verify.TypedResolveDebtBase
-open Percolator.Verify.TypedResolveDebtSteps Percolator.Verify.TypedResolveDebtTrace
-open Percolator.Verify.TypedResolveDebtTraceNoSat
+open Percolator.Verify.TypedResolveFrontedDebt Percolator.Verify.AbstractResolveDebtBase
+open Percolator.Verify.AbstractResolveDebtSteps Percolator.Verify.AbstractResolveDebtTrace
+open Percolator.Verify.AbstractResolveDebtTraceNoSat
 open Percolator.Verify.TypedResolveWinnerHaircut Percolator.Verify.TypedResolveWinnerClaim
 open Percolator.Verify.TypedWindDownAndLiveness
-open Percolator.Verify.TypedResolveDebtWitnessFixture Percolator.Verify.TypedResolveDebtWitnessMidA
-open Percolator.Verify.TypedResolveDebtWitnessMidB Percolator.Verify.TypedResolveDebtWitnessEndC
+open Percolator.Verify.AbstractResolveDebtWitFix Percolator.Verify.AbstractResolveDebtWitKit
+open Percolator.Verify.AbstractResolveDebtWitSetup Percolator.Verify.AbstractResolveDebtWitnessEndC
 
 private abbrev wResMetas : List TxAccMeta := resolveMetas wDex wMkt
 private abbrev wResIx : ByteArray := resolveIx

@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedInsDelayedExitBridge
-import Percolator.Verify.TypedResolveDebtTrace
+import Percolator.Verify.AbstractResolveDebtTrace
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -22,8 +22,8 @@ open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedInsuranceSpe
 open Percolator.Verify.TypedCorePoolNavComplete Percolator.Verify.TypedCorePoolHistoryProjection
 open Percolator.Verify.TypedInsRequestCloseExists Percolator.Verify.TypedInsWithdrawExists
 open Percolator.Verify.TypedGenesisReachable Percolator.Verify.TypedResolveFrontedDebt
-open Percolator.Verify.TypedResolveDebtBase Percolator.Verify.TypedResolveDebtSteps
-open Percolator.Verify.TypedResolveDebtTrace Percolator.Verify.TypedResolveDebtTraceNoSat
+open Percolator.Verify.AbstractResolveDebtBase Percolator.Verify.AbstractResolveDebtSteps
+open Percolator.Verify.AbstractResolveDebtTrace Percolator.Verify.AbstractResolveDebtTraceNoSat
 open Percolator.Verify.TypedInsDelayedExitBridge
 
 /-- Connect pre-request insurance pool shares and market NAV to post-request `Snapshot`. -/
@@ -178,7 +178,7 @@ theorem resolveMarket_commit_post_facts (w : TypedWorld)
     hx.imp (Core.Kernels.Specs.inFieldSpans_inSpan pf.vd (by decide))
       (Core.Kernels.Specs.inFieldSpans_inSpan pf.vm (by decide))
   have frame := ((mem.weaken fun _ => Or.inr).trans_same frTail).weaken
-    (TypedResolveDebtSimpleC.dirty01 b.tx (i := 0) (j := 1) (b.allNonDup 0) (b.allNonDup 1)
+    (AbstractResolveDebtSimpleC.dirty01 b.tx (i := 0) (j := 1) (b.allNonDup 0) (b.allNonDup 1)
       hd hm dl.2.1 ml.2.1)
   have fr := AbstractMarketSumsTransport.avoid_frame boundsRes frame
     (AgaveAuto.SlotsAvoid.of_dirtyDataSlots (b := b.tx) (slots := [0, 1])
@@ -198,7 +198,7 @@ theorem resolveMarket_commit_post_facts (w : TypedWorld)
     by_cases hTot0 : (Market.read mid b.mktData).totalPosPnl = 0
     · have hT := (TypedDustRouting.resolved_dust_routing_exhaustive pf rfl rfl rfl hTot0 hMidSt tail).1.2
       rw [hT]
-      exact (TypedResolveDebtT1A0.dustSweep_fields _ _ _ _ _).2.1.trans hMidSt
+      exact (AbstractResolveDebtDust.dustSweep_fields _ _ _ _ _).2.1.trans hMidSt
     · have hNoOp : sRes = mid := by
         unfold Core.Kernels.sweepResolvedDust at tail
         obtain ⟨v, s1, hGet, tail⟩ := (bind_ok_iff ..).mp tail

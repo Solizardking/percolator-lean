@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedResolveDebtTrace
+import Percolator.Verify.AbstractResolveDebtTrace
 
 /-!
 # Genesis-Derived ResolveMarket Winner Haircut Bounds (Issue #166)
@@ -15,8 +15,8 @@ open LeanSVM LeanSVM.Verify LeanSVM.Input LeanSVM.Math
 open Percolator Percolator.TypedAccounts Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedGenesisReachable
 open Percolator.Verify.TypedResolveFrontedDebt Percolator.Verify.TypedPnlSolvent
-open Percolator.Verify.TypedResolveDebtBase Percolator.Verify.TypedResolveDebtSteps
-open Percolator.Verify.TypedResolveDebtTrace Percolator.Verify.TypedResolveDebtTraceNoSat
+open Percolator.Verify.AbstractResolveDebtBase Percolator.Verify.AbstractResolveDebtSteps
+open Percolator.Verify.AbstractResolveDebtTrace Percolator.Verify.AbstractResolveDebtTraceNoSat
 open Percolator.Verify.TypedSimpleSpecs LeanSVM.Verify.AgaveAuto LeanSVM.Verify.TxCommitFrame
 open Percolator.Verify.TypedSimpleWire
 
