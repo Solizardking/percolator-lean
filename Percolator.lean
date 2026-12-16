@@ -687,3 +687,8 @@ import Percolator.Verify.AbstractExactCoreSpecLiqClear
 import Percolator.Verify.AbstractExactCoreSpecLiqSweep
 import Percolator.Verify.AbstractExactCoreSpecLiqResolve
 import Percolator.Verify.AbstractExactCoreSpecLiqInv
+import Percolator.Verify.AbstractExactCoreSpecTradeModesAlgebra
+import Percolator.Verify.AbstractExactCoreSpecTradeOpenCore
+import Percolator.Verify.AbstractExactCoreSpecTradeCloseCore
+import Percolator.Verify.AbstractExactCoreSpecTradeHandoffCore
+import Percolator.Verify.AbstractExactCoreSpecTradeUse
