@@ -10,8 +10,8 @@
     `Portfolio`, every other companion, SPL token accounts, system accounts) is equal before and after.
   `LimitMatcher` performs no CPI, so no CPI write window is involved. The chain-level statements are about
   top-level transactions. For a run as a CPI callee only `limitMatcher_dispatch_foot` applies.
-  NOT proved here: the five CPI-bearing companions (`InsuranceModule`, `PercolatorVault`, `IncentivesModule`,
-  `GovernanceModule`, `RewardModule`) and `OracleAmmMatcher`. Nothing is assumed about them.
+  NOT proved here: the seven CPI-bearing companions (`InsuranceModule`, `PercolatorVault`, `IncentivesModule`,
+  `GovernanceModule`, `RewardModule`, `OracleAdapter`, `EwmaOracle`) and `OracleAmmMatcher`. Nothing is assumed.
 -/
 import Percolator.LimitMatcher
 import Percolator.Verify.PromiseCompanionFootprintsA

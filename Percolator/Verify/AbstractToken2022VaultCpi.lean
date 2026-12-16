@@ -61,7 +61,7 @@ variable (hp : CpiPolicyAgaveToken2022 pid hCpi)
 include hp nd hsrcN hdstN
 /-- Recover the actual unsigned Token-2022 invocation and committed caller readbacks. -/
 noncomputable def token2022TransferRun_of_unsigned
-    (hTok : b.key 6 = splToken2022ProgId) (_hNe22 : pid ≠ splToken2022ProgId)
+    (hTok : b.key 6 = splToken2022ProgId)
     (srcSize : (b.acct src).data.size = 165) (dstSize : (b.acct dst).data.size = 165)
     (srcOwner : (b.acct src).owner = splToken2022ProgId)
     (dstOwner : (b.acct dst).owner = splToken2022ProgId)
@@ -70,7 +70,7 @@ noncomputable def token2022TransferRun_of_unsigned
     (dstWrite : metaIsWritable metas (b.key dst) = true)
     {amount : UInt64} {dec : UInt8} {s0 post : SvmState}
     (pre : MemStackOr b.sPre s0 (TxCommitFrame.dirtyData b [0, 1]))
-    (hHand0 : s0.cpiHandler = hCpi) (_hCaller : s0.callerProgramId = pubkeyToBytes pid)
+    (hHand0 : s0.cpiHandler = hCpi)
     (hSpLo : 376 ≤ s0.stackSp.toNat) (hSpHi : s0.stackSp.toNat ≤ STACK_MEM_HI.toNat)
     (run : CPI.tokenTransferChecked (b.slotPtr 6) (b.slotPtr src.val) (b.slotPtr mint.val)
       (b.slotPtr dst.val) (b.slotPtr auth.val) amount dec s0 = .ok () post) :
@@ -84,7 +84,7 @@ noncomputable def token2022TransferRun_of_unsigned
     hHand0 hAH hAC hAPriv hASp hALo hAHi hAbvA hA0 hA1 hA2 hA3 hExec).toRun⟩
 /-- Recover the actual PDA-signed Token-2022 invocation and committed caller readbacks. -/
 noncomputable def token2022TransferRun_of_signed
-    (hTok : b.key 6 = splToken2022ProgId) (_hNe22 : pid ≠ splToken2022ProgId)
+    (hTok : b.key 6 = splToken2022ProgId)
     (srcSize : (b.acct src).data.size = 165) (dstSize : (b.acct dst).data.size = 165)
     (srcOwner : (b.acct src).owner = splToken2022ProgId)
     (dstOwner : (b.acct dst).owner = splToken2022ProgId)
@@ -94,7 +94,7 @@ noncomputable def token2022TransferRun_of_signed
     {amount : UInt64} {dec : UInt8} {tagU32 : UInt32} {keySeedPtr : Ptr} {bump : UInt8}
     {s0 post : SvmState}
     (pre : MemStackOr b.sPre s0 (TxCommitFrame.dirtyData b [0, 1]))
-    (hHand0 : s0.cpiHandler = hCpi) (_hCaller : s0.callerProgramId = pubkeyToBytes pid)
+    (hHand0 : s0.cpiHandler = hCpi)
     (hSpLo : 449 ≤ s0.stackSp.toNat) (hSpHi : s0.stackSp.toNat ≤ STACK_MEM_HI.toNat)
     (run : CPI.tokenTransferCheckedSigned (b.slotPtr 6) (b.slotPtr src.val) (b.slotPtr mint.val)
       (b.slotPtr dst.val) (b.slotPtr auth.val) amount dec tagU32 keySeedPtr bump s0 = .ok () post) :
@@ -104,7 +104,7 @@ noncomputable def token2022TransferRun_of_signed
     hHand0 hSpLo hSpHi run).toRun
 /-- Compose the actual helper execution with exact Token-2022 committed accounting. -/
 theorem tokenTransferChecked_token2022_commit
-    (hTok : b.key 6 = splToken2022ProgId) (hNe22 : pid ≠ splToken2022ProgId)
+    (hTok : b.key 6 = splToken2022ProgId)
     (srcSize : (b.acct src).data.size = 165) (dstSize : (b.acct dst).data.size = 165)
     (srcOwner : (b.acct src).owner = splToken2022ProgId)
     (dstOwner : (b.acct dst).owner = splToken2022ProgId)
@@ -113,17 +113,17 @@ theorem tokenTransferChecked_token2022_commit
     (dstWrite : metaIsWritable metas (b.key dst) = true)
     {amount : UInt64} {dec : UInt8} {s0 post : SvmState}
     (pre : MemStackOr b.sPre s0 (TxCommitFrame.dirtyData b [0, 1]))
-    (hHand0 : s0.cpiHandler = hCpi) (hCaller : s0.callerProgramId = pubkeyToBytes pid)
+    (hHand0 : s0.cpiHandler = hCpi)
     (hSpLo : 376 ≤ s0.stackSp.toNat) (hSpHi : s0.stackSp.toNat ≤ STACK_MEM_HI.toNat)
     (run : CPI.tokenTransferChecked (b.slotPtr 6) (b.slotPtr src.val) (b.slotPtr mint.val)
       (b.slotPtr dst.val) (b.slotPtr auth.val) amount dec s0 = .ok () post) :
     CollateralPostGen splToken2022ProgId b src dst mint amount post := by
   exact transferChecked_token2022_commit hp b src dst mint amount post
-    (token2022TransferRun_of_unsigned hp b nd hsrcN hdstN hTok hNe22 srcSize dstSize
-      srcOwner dstOwner srcMint dstMint srcWrite dstWrite pre hHand0 hCaller hSpLo hSpHi run)
+    (token2022TransferRun_of_unsigned hp b nd hsrcN hdstN hTok srcSize dstSize
+      srcOwner dstOwner srcMint dstMint srcWrite dstWrite pre hHand0 hSpLo hSpHi run)
 /-- Compose the actual helper execution with exact Token-2022 committed accounting. -/
 theorem tokenTransferCheckedSigned_token2022_commit
-    (hTok : b.key 6 = splToken2022ProgId) (hNe22 : pid ≠ splToken2022ProgId)
+    (hTok : b.key 6 = splToken2022ProgId)
     (srcSize : (b.acct src).data.size = 165) (dstSize : (b.acct dst).data.size = 165)
     (srcOwner : (b.acct src).owner = splToken2022ProgId)
     (dstOwner : (b.acct dst).owner = splToken2022ProgId)
@@ -133,14 +133,14 @@ theorem tokenTransferCheckedSigned_token2022_commit
     {amount : UInt64} {dec : UInt8} {tagU32 : UInt32} {keySeedPtr : Ptr} {bump : UInt8}
     {s0 post : SvmState}
     (pre : MemStackOr b.sPre s0 (TxCommitFrame.dirtyData b [0, 1]))
-    (hHand0 : s0.cpiHandler = hCpi) (hCaller : s0.callerProgramId = pubkeyToBytes pid)
+    (hHand0 : s0.cpiHandler = hCpi)
     (hSpLo : 449 ≤ s0.stackSp.toNat) (hSpHi : s0.stackSp.toNat ≤ STACK_MEM_HI.toNat)
     (run : CPI.tokenTransferCheckedSigned (b.slotPtr 6) (b.slotPtr src.val) (b.slotPtr mint.val)
       (b.slotPtr dst.val) (b.slotPtr auth.val) amount dec tagU32 keySeedPtr bump s0 = .ok () post) :
     CollateralPostGen splToken2022ProgId b src dst mint amount post := by
   exact transferChecked_token2022_commit hp b src dst mint amount post
-    (token2022TransferRun_of_signed hp b nd hsrcN hdstN hTok hNe22 srcSize dstSize
-      srcOwner dstOwner srcMint dstMint srcWrite dstWrite pre hHand0 hCaller hSpLo hSpHi run)
+    (token2022TransferRun_of_signed hp b nd hsrcN hdstN hTok srcSize dstSize
+      srcOwner dstOwner srcMint dstMint srcWrite dstWrite pre hHand0 hSpLo hSpHi run)
 end
 end Percolator.Verify.AbstractToken2022VaultCpi
 #eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractToken2022VaultCpi."

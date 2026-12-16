@@ -59,12 +59,12 @@ the Layer 0 compiled handler/kernel specs and Layer 1 certified-ELF bridges (`Ty
    `FullReplayCertificate`) with zero legacy byte-tower dependencies.
 7. **Compiled `#200` / `#176` leaves** (partial: each file header lists what it does not prove):
    backward safety read from one successful run (`PromiseCoreBackwardSafety`, `PromiseCompBackwardSafety`
-   with its stack kit `PromiseVaultWithdrawStack`), forward existence of Core Ops 14, 16 and 19 and of the
-   Governance `UnlockVoteCoins` exit (`PromiseCoreWindDownCranksFwd`, `PromiseCoreWindDownOpsFwd`,
-   `PromiseGovIncRewardFwd` with `PromiseGovIncRewardFwdKit`), handler-success lifts to a certified ELF
-   (`PromiseCertifiedForward`), Token-2022 custody traces relative to `Token2022HandlerPres`
-   (`PromiseToken2022Trace`), the linked Core CPI run (`PromiseLinkedCoreCpi`), and the `LimitMatcher`
-   write footprint (`PromiseCompanionFootprintsA`, `PromiseCompanionFootprintsB`).
+   with its stack kit `PromiseVaultWithdrawStack`), forward existence of Core Ops 14, 16 (only with
+   `totalPosPnl ≠ 0`) and 19 and of the Governance `UnlockVoteCoins` exit (`PromiseCoreWindDownCranksFwd`,
+   `PromiseCoreWindDownOpsFwd`, `PromiseGovIncRewardFwd` with `PromiseGovIncRewardFwdKit`), handler-success
+   lifts to a certified ELF (`PromiseCertifiedForward`), Token-2022 custody traces relative to
+   `Token2022HandlerPres` (`PromiseToken2022Trace`), the linked Core CPI run (`PromiseLinkedCoreCpi`), and the
+   `LimitMatcher` write footprint (`PromiseCompanionFootprintsA`, `PromiseCompanionFootprintsB`).
 -/
 
 set_option autoImplicit false

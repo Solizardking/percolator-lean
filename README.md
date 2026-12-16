@@ -43,7 +43,8 @@ about compiled code than the stack it replaced:
   `ResolveMarket` and `CloseAccount`, Governance `UnlockVoteCoins`; see
   [Compiled `#200` / `#176` leaves](#compiled-200--176-leaves)), they do not say that a transaction succeeds.
 - **Whole-trace invariants of the compiled Core are conditional** on a per-handler interface, `WaveHandlers`,
-  that this stack does not construct.
+  that this stack does not construct. `WaveHandlers` covers the SPL v1 Core trace invariants; the Token-2022 trace theorems rest on the separate, also undischarged interface
+  `Token2022HandlerPres` (G11).
 - **The ELF bridges are conditional** on compiler artifacts that are not instantiated in Lean.
 
 The exact list is in [Known proof gaps](#known-proof-gaps). Each promise below is tagged **Model**,
@@ -205,8 +206,9 @@ their shares. Its own Core deposits also depend on Core.
 [Deposit/withdraw checks (Compiled)](Percolator/Verify/AbstractCompanionSuiteVault.lean#L259) ·
 [Takeover authorization (Compiled)](Percolator/Verify/PromiseVaultLp.lean#L191) ·
 [Share ledger (Model)](Percolator/Verify/PromiseVaultLp.lean#L82).
-The compiled share ledger is not shown to refine the model ledger, and six queue and admin handlers have no
-spec theorem ([`PROOFS.md` §4.5](PROOFS.md#45-companion-programs)).
+The compiled share ledger is not shown to refine the model ledger, and five queue and admin handlers have no
+spec theorem; `CancelWithdrawVault` has an owner-signature theorem only
+([`pvCancel_requires_owner_signer`](Percolator/Verify/PromiseCompBackwardSafety.lean#L242)) ([`PROOFS.md` §4.5](PROOFS.md#45-companion-programs)).
 
 ### 8. Insurance and buffer pools — `insurance_module.so`
 
@@ -263,7 +265,9 @@ capital or insurance, and holds no incentive mint authority.
 [Owner-signed unlock](Percolator/Verify/AbstractGovernanceSpecsVote.lean#L221) ·
 [Open epochs protected](Percolator/Verify/AbstractIncentivesSpecsApplied.lean#L91).
 `AllocVoteRecord` also invokes the System program, a non-token CPI. Unlock liveness is proved on an escrow
-model (vote while open, then wait out the lock), not as a compiled payment witness.
+model (vote while open, then wait out the lock). On compiled code one transaction has a forward theorem: an
+owner-signed `UnlockVoteCoins` of the full staked amount succeeds once the lock slot is reached, from an assumed
+staked pre-state ([`gov_unlock_step`](Percolator/Verify/PromiseGovIncRewardFwd.lean#L232)).
 
 ### 12. Adversarial test fixture — `evil_matcher.so`
 
@@ -537,8 +541,8 @@ and [§7.4](PROOFS.md#74-compiled-200--176-leaves-nine-files) give the premises.
   [`linked_core_withdraw_allowed`](Percolator/Verify/PromiseLinkedCoreCpi.lean#L201) ·
   [`linked_core_cpi_frame`](Percolator/Verify/PromiseLinkedCoreCpi.lean#L245)
 - **LimitMatcher write footprint** *(Compiled; `#176`)*. A top-level `LimitMatcher` transaction leaves every
-  pre-existing account owned by another program unchanged. The five CPI-bearing companions and `OracleAmmMatcher` have
-  no footprint theorem. [`limitMatcher_dispatch_foot`](Percolator/Verify/PromiseCompanionFootprintsB.lean#L167) ·
+  pre-existing account owned by another program unchanged. The seven CPI-bearing companions (the five modules,
+  `OracleAdapter` and `EwmaOracle`) and `OracleAmmMatcher` have no footprint theorem. [`limitMatcher_dispatch_foot`](Percolator/Verify/PromiseCompanionFootprintsB.lean#L167) ·
   [`limitMatcher_exec_foreign_kept`](Percolator/Verify/PromiseCompanionFootprintsB.lean#L184)
 
 ## Token-2022 KYC stablecoin collateral
@@ -643,7 +647,7 @@ These are deferred to post-reduction gap work. Identifiers match
 
 | Id | Gap |
 |---|---|
-| **G1** | **`WaveHandlers` is undischarged.** No file proves that each of the 21 Core handlers preserves the global invariant, so every whole-trace theorem about compiled Core is conditional. |
+| **G1** | **`WaveHandlers` is undischarged.** No file proves that each of the 21 Core handlers preserves the SPL v1 global invariant, so every whole-trace SPL v1 safety theorem about compiled Core is conditional (Token-2022 trace invariants use **G11**; `Token2022Trace.toAgave` needs neither). |
 | **G2** | **`RefinesStep` is undischarged.** Compiled `Core.dispatch` is not shown to refine `CoreWorld`, and none of the six programs is shown to refine its `Percolator6World` step (`#176`). Model promises do not yet transfer to compiled code. The `#176` leaves are run, frame and footprint facts, not refinements. |
 | **G3** | **No general forward-existence (liveness) theorems on compiled code** for withdrawal, trade, liquidation, the wind-down sequence, claims or LP exits. Four single transactions have one: Core `StartWindDown`, `ResolveMarket` with `totalPosPnl ≠ 0` and `CloseAccount`, and Governance `UnlockVoteCoins` from an assumed staked pre-state. The rest is local: helper kernels, CPI stages, concrete fixtures. The legacy stack had many; most were removed with it. |
 | **G4** | The compiled vault share ledger is not shown to refine the model ledger, the reducing fill in the LP exit game is assumed, and the payout floor additionally needs the no-dilution rely. |

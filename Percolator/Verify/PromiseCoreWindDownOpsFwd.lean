@@ -20,7 +20,7 @@ open LeanSVM LeanSVM.Verify TxForward ConstructiveChainAuto ConstructiveExitAuto
 open Percolator Percolator.TypedAccounts Percolator.Verify.TypedChainComposition
 open PromiseCoreWindDownCranksFwd (dispatch_route witPolicy)
 
-variable {c : Chain} {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {pid : Pubkey}
+variable {c : Chain} {ix : ByteArray} {pid : Pubkey}
 
 /-- No-wrap address facts of a field inside a valid span, and inclusion of its bytes in the span. -/
 theorem fieldIn {m sz : UInt64} (v : SpanValid m sz) (off w : UInt64) (fit : off.toNat + w.toNat ≤ sz.toNat) :

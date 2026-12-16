@@ -324,8 +324,9 @@ law is no longer derived from the Core handlers in this stack (gap **G5**).
 
 ### 4.6 The forward (existence) results that remain
 
-Forward results conclude that a run **succeeds**. The ones in this stack are local: helper kernels, CPI
-marshalling stages and concrete fixtures. They include:
+Forward results conclude that a run **succeeds**. Most of the ones in this stack are local: helper kernels,
+CPI marshalling stages and concrete fixtures. Four whole-transaction results on compiled `dispatch` (Core Ops 14,
+16 and 19, Governance Op 2) are stated at the end of this section. The local ones include:
 
 - [`cpiWithdrawInsurance_exists`](Percolator/Verify/TypedInsCpiForward.lean#L275): the PDA-signed 7-account
   insurance/buffer withdraw CPI returns `.ok` when the callee contract succeeds on the marshalled call. It is the
@@ -862,7 +863,8 @@ successful run. Accounts are the handler's own parse and cursor chain. No layout
 **Governance forward exit (`#200` G3): [`PromiseGovIncRewardFwd`](Percolator/Verify/PromiseGovIncRewardFwd.lean), with
 the kit [`PromiseGovIncRewardFwdKit`](Percolator/Verify/PromiseGovIncRewardFwdKit.lean).**
 [`gov_unlock_step`](Percolator/Verify/PromiseGovIncRewardFwd.lean#L232): for every chain and serialized transaction
-signed by the owner alone, compiled `GovernanceModule.dispatch` on `UnlockVoteCoins` (opcode 2) succeeds once the lock
+signed by the owner alone, compiled `GovernanceModule.dispatch` on `UnlockVoteCoins` (opcode 2) whose
+instruction amount equals the full staked amount (premise `byteArrayReadU64 ix 1 = amount`) succeeds once the lock
 slot is reached and commits an `ExitStep`: the escrow record holds zero, the vault lost exactly the staked amount and
 the destination token account gained it.
 [`gov_staked_voter_exits_after_lock`](Percolator/Verify/PromiseGovIncRewardFwd.lean#L264) composes a slot advance with
@@ -901,8 +903,9 @@ account memory and host observation ([`certified_handler_forward`](Percolator/Ve
 [`PromiseToken2022Trace`](Percolator/Verify/PromiseToken2022Trace.lean).** Idle steps keep the Token-2022 invariant
 ([`tick_preserves`](Percolator/Verify/PromiseToken2022Trace.lean#L40),
 [`foreign_preserves`](Percolator/Verify/PromiseToken2022Trace.lean#L68),
-[`issuer_preserves`](Percolator/Verify/PromiseToken2022Trace.lean#L75)). An accepted collateral mint has no freeze
-authority and none of the 13 denied extensions
+[`issuer_preserves`](Percolator/Verify/PromiseToken2022Trace.lean#L75)). In strict mode (`allowKyc = false`) an accepted
+collateral mint has no freeze authority and is either a base 82-byte mint or carries none of the 13 denied
+extensions; KYC mode permits a freeze authority and certain extensions and is outside this theorem
 ([`collateral_mint_custody_safe`](Percolator/Verify/PromiseToken2022Trace.lean#L90)). The two `TransferChecked` helpers
 commit the exact debit, credit and sum
 ([`tokenTransferChecked_token2022_exact_delta`](Percolator/Verify/PromiseToken2022Trace.lean#L138),
@@ -912,8 +915,8 @@ commit the exact debit, credit and sum
 the end of every such trace ([`token2022_trace_preserves_globalInv`](Percolator/Verify/PromiseToken2022Trace.lean#L215),
 [`token2022_trace_custody`](Percolator/Verify/PromiseToken2022Trace.lean#L232)).
 
-- **The trace theorems are relative to [`Token2022HandlerPres`](Percolator/Verify/PromiseToken2022Trace.lean#L157)**,
-  per-opcode preservation by successful handler runs inside a caller-chosen scope. It is not discharged (gap **G11**).
+- **The invariant and custody trace theorems (`token2022_trace_preserves_globalInv`, `token2022_trace_custody`) are relative to [`Token2022HandlerPres`](Percolator/Verify/PromiseToken2022Trace.lean#L157)**,
+  per-opcode preservation by successful handler runs inside a caller-chosen scope (`Token2022Trace.toAgave` needs no preservation hypothesis). `Token2022HandlerPres` is not discharged (gap **G11**).
   The witness [`witness_trace`](Percolator/Verify/PromiseToken2022Trace.lean#L278) uses the empty scope, where the
   interface is trivial.
 - [`IssuerRule`](Percolator/Verify/PromiseToken2022Trace.lean#L36) is a model of the external Token-2022 program on the
@@ -952,7 +955,8 @@ compiled `LimitMatcher.dispatch`:
 owned by another program is equal before and after a top-level transaction).
 
 - `OwnData` has no CPI write window, so a `HandlerFoot` can only hold for a program that performs no
-  state-changing CPI. **The five CPI-bearing companions and `OracleAmmMatcher` have no footprint theorem.**
+  state-changing CPI. **The seven CPI-bearing companions (the five modules, `OracleAdapter` and `EwmaOracle`) and
+  `OracleAmmMatcher` have no footprint theorem.**
 - Accounts absent before the transaction are not covered
   ([`ForeignKept`](Percolator/Verify/PromiseCompanionFootprintsA.lean#L224)).
 - A footprint is a frame fact. It is not a refinement of the `Percolator6World` matcher step.

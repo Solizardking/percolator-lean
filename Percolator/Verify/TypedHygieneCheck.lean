@@ -117,10 +117,10 @@ Run LeanSVM's pinned audit on the source theorems and the facade. The audit incl
 private declarations and checks both statement hygiene and transitive kernel axioms.
 The trailing dot on each prefix delimits the namespace.
 
-`AbstractKernelSpecs.lean` declares its theorems in `Percolator.Core.Kernels.Specs` and
-`AbstractKernelInvMkt.lean` in `Percolator.Core.Kernels.Specs.InvMkt`. All other proof modules
-live under `Percolator.Verify.*`. Auditing `"Percolator.Core.Kernels.Specs."` and
-`"Percolator.Verify."` dynamically covers every theorem across every imported module.
+The `AbstractKernelSpecs*.lean` modules declare their theorems in `Percolator.Core.Kernels.Specs`
+(plus five helper theorems in `Percolator.Verify.KernelSpecs`). All other proof modules live under
+`Percolator.Verify.*`. Auditing `"Percolator.Core.Kernels.Specs."` and `"Percolator.Verify."` covers
+`6,014` namespace-audited theorems on this tree (`449` under the first prefix, `5,565` under the second).
 -/
 
 namespace Percolator.Verify.TypedHygieneCheck

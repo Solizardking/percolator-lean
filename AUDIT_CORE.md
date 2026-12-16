@@ -7,7 +7,9 @@
 >
 > **What the proofs give you, and what they do not.** For each of the 21 live handlers there is a
 > **backward spec**: *a successful run passed these guards and made these writes*. Whole-trace invariants of the
-> compiled Core are **conditional** on the interface `WaveHandlers`, which this stack does not construct. User
+> compiled Core are **conditional** on the interface `WaveHandlers`, which this stack does not construct. `WaveHandlers`
+> covers the SPL v1 Core trace invariants; the Token-2022 trace theorems are conditional on the separate interface
+> `Token2022HandlerPres` (G11), which is not constructed either. User
 > promises such as flat-cash exit are proved on an abstract model that the compiled Core is not yet shown to
 > refine. See [`PROOFS.md` §8](PROOFS.md#8-known-proof-gaps).
 >
@@ -245,8 +247,12 @@ kernels in source.
   and [`test92_handleInitDex_exists`](Percolator/Verify/TypedToken2022InitFixture.lean#L102) show that `handleInitDex` returns `.ok` and commits the
   vault fields on one fixed KYC Token-2022 mint fixture, with [`test92_bounds`](Percolator/Verify/TypedToken2022InitFixture.lean#L90) giving its
   transaction bounds. It is a single closed instance, not a general success theorem.
-- **Not proved:** market PnL solvency after every opcode, finite account sums across opcodes, and any
-  *general* theorem that a handler succeeds from stated premises.
+- **Not proved:** market PnL solvency after every opcode, finite account sums across opcodes, and general
+  handler-success theorems for 18 of the 21 live handlers. Three handlers have a single-transaction forward
+  theorem on compiled `dispatch`: `StartWindDown`
+  ([`op14_startWindDown_constructive`](Percolator/Verify/PromiseCoreWindDownCranksFwd.lean#L57)), `ResolveMarket` only
+  with `totalPosPnl ≠ 0` ([`op16_resolveMarket_constructive`](Percolator/Verify/PromiseCoreWindDownOpsFwd.lean#L82))
+  and `CloseAccount` ([`op19_closeAccount_constructive`](Percolator/Verify/PromiseCoreWindDownCranksFwd.lean#L127)).
 
 | Op | Handler | Source | Backward spec | User-level summary |
 |---:|---|---|---|---|
