@@ -410,7 +410,7 @@ Freezing changes the vault's state from initialized to frozen and blocks SPL tra
   chain-level ledger theorem and the committed clearing theorem `vault_settle_commit_clears_request` do not
   use them. They work in the strict modeled CPI environment `CpiAgaveTxStrict` instead. The committed clearing
   theorem is stated for that environment only, not for the linked-callee serialization of the live-queue step.
-- **The 6-program trace covers companion queue ops and `InsuranceModule` Ops 1/2 (`#176`, partly open).**
+- **The 6-program trace covers companion queue ops and the CPI-backed companion handlers (`#176`, partly open).**
   The M9/M10 state is the Core `AbstractWorld` paired with a companion share projection
   ([`AbstractCompShares.sharesOf`](Percolator/Verify/AbstractCompShares.lean#L61): pool, vault and receipt share
   words of the tracked companion programs). `InsuranceModule` Ops 4/5 and `PercolatorVault` Ops 5/6 are compiled
@@ -439,37 +439,148 @@ Freezing changes the vault's state from initialized to frozen and blocks SPL tra
   `PercolatorVault` Op 2 (`handleDepositVault`) run under the same linked Core handler refines the exact
   top-level Core Op 6 (`DepositCollateral`) step, for both receipt arms and both pricing arms, with every
   CPI wire fact derived from the handler run and `AgaveTxBounds`
-  ([`AbstractVaultLinkedDeposit.vault_deposit_linked_core_refines`](Percolator/Verify/AbstractVaultLinkedDeposit.lean#L215),
+  ([`AbstractVaultLinkedDeposit.vault_deposit_linked_core_refines`](
+  Percolator/Verify/AbstractVaultLinkedDeposit.lean#L215),
   via the slot-generic 7-account replay
   [`AbstractLinkedCpi7Replay.gen7_replay`](Percolator/Verify/AbstractLinkedCpi7Replay.lean#L23),
   [`AbstractLinkedCpi7Commit.gen7_commit_eq`](Percolator/Verify/AbstractLinkedCpi7Commit.lean#L21) and
-  [`AbstractLinkedCpi7CollateralRefine.linked_collateral_deposit_refines`](Percolator/Verify/AbstractLinkedCpi7CollateralRefine.lean#L125)),
+  [`AbstractLinkedCpi7CollateralRefine.linked_collateral_deposit_refines`](
+  Percolator/Verify/AbstractLinkedCpi7CollateralRefine.lean#L125)),
   and histories that add it to the trace above preserve `TierAInv`
-  ([`AbstractComp6VaultCpiTrace.compiled_6prog_vaultCpi_tierA_trace`](Percolator/Verify/AbstractComp6VaultCpiTrace.lean#L78)).
+  ([`AbstractComp6VaultCpiTrace.compiled_6prog_vaultCpi_tierA_trace`](
+  Percolator/Verify/AbstractComp6VaultCpiTrace.lean#L105)).
   That step assumes the Core program key at account 9, a classic-SPL DEX vault for the DEX at account 4, and
   the foreign-vault frame `ConcreteForeignVaultFrame` that every Core step of the 21-op relation carries. Its
   share side is derived from the same run: every share record other than the vault at account 0 and the
   receipt at account 1 is unchanged, the vault record is not a receipt, and the receipt either has an empty
   queue or keeps its queue while its shares do not shrink
-  ([`AbstractVaultLinkedDepositShares.vault_deposit_linked_shares`](Percolator/Verify/AbstractVaultLinkedDepositShares.lean#L72)).
+  ([`AbstractVaultLinkedDepositShares.vault_deposit_linked_shares`](
+  Percolator/Verify/AbstractVaultLinkedDepositShares.lean#L72)).
   This is the part of the deposit that `ShareSafe` depends on, not the exact minted amount. So the step is a
   branch of the `CompWorld` relation
-  [`AbstractComp6VaultCpiShares.Percolator6CpiRel`](Percolator/Verify/AbstractComp6VaultCpiShares.lean#L34)
+  [`AbstractComp6VaultCpiShares.Percolator6CpiRel`](Percolator/Verify/AbstractComp6VaultCpiShares.lean#L50)
   (a Core 21-op step paired with a share mint), and histories interleaving `Compiled6ProgStep` with linked
   vault deposits preserve `TierAInv` and `ShareSafe` under the static `Deploy6` premises
-  ([`compiled_6prog_vaultCpi_rg_trace`](Percolator/Verify/AbstractComp6VaultCpiShares.lean#L71)).
+  ([`compiled_6prog_vaultCpi_rg_trace`](Percolator/Verify/AbstractComp6VaultCpiShares.lean#L146)).
   The step is inhabited on the open-vault fixture
-  ([`AbstractComp6VaultCpiWitness.vaultCpi_deposit_inhabited`](Percolator/Verify/AbstractComp6VaultCpiWitness.lean#L64)),
+  ([`AbstractComp6VaultCpiWitness.vaultCpi_deposit_inhabited`](
+  Percolator/Verify/AbstractComp6VaultCpiWitness.lean#L64)),
   where the vault supply word and the Core DEX vault balance both move from 1000 to 2000 and the share
   projection changes
   ([`vaultCpi_deposit_shares_ne`](Percolator/Verify/AbstractComp6VaultCpiWitness.lean#L94)).
-  **Not proved (#176 stays open):** `PercolatorVault` Ops 3/4 and `OracleAdapter` Op 1 are not steps of any
-  trace theorem. There is no chain-level replay of the PDA-signed Core Op 7 CPI with trailing markets and
-  lamport writes (Op 3), of the Core Op 12 liquidation CPI followed by local counter writes (Op 4), or of the
-  2-account `UpdateOracle` CPI (Op 1). The handler these steps run under, `linkedCore`
-  (`calleeLinkedProgramCpiHandler`), marshals the Core callee without the caller's clock, so the callee reads
-  slot 0 and a Core `UpdateOracle` call (`curSlot > lastOracleSlot`) cannot succeed under it. An Op 1 step
-  needs a slot-carrying callee (`AbstractVaultOpenTrailBase.coreDispatchAtSlot`), for which no replay exists.
+  **Clock-carrying callee.** `linkedCore` marshals the Core callee without the caller's sysvars, so the callee
+  reads slot 0 and a Core `UpdateOracle` call (`curSlot > lastOracleSlot`) cannot succeed under it. The steps
+  below run under
+  [`AbstractLinkedCoreClock.linkedCoreClock`](
+  Percolator/Verify/AbstractLinkedCoreClock.lean#L38),
+  which runs the same compiled `Core.dispatch` on the marshaled callee after installing the Clock and Rent of
+  the chain state `c` the transaction was serialized from. It has no free slot parameter, and it is the memory
+  projection of the lean-svm caller-aware handler `calleeLinkedCpiFullHandler` on any `serializeTx c` caller
+  ([`AbstractLinkedCoreClock.linkedCoreClock_eq_full`](
+  Percolator/Verify/AbstractLinkedCoreClock.lean#L48)).
+  A run of any of the 21 Core opcodes on that callee state replays on the top-level `serializeTx` state of the
+  pre-CPI commit
+  ([`AbstractLinkedClockCore.linked_dispatch_replay`](
+  Percolator/Verify/AbstractLinkedClockCore.lean#L65)).
+  **`OracleAdapter` Op 1.** Every successful compiled `handleCrank` run under `linkedCoreClock` (all feed
+  formats, hybrid fallback, EWMA arm, optional quote leg) refines the exact top-level Core Op 4
+  (`UpdateOracle`) step, with every CPI wire fact derived from the run and `AgaveTxBounds`
+  ([`AbstractOracleLinked.oracle_crank_linked_core_refines`](
+  Percolator/Verify/AbstractOracleLinked.lean#L131)),
+  and leaves the share projection unchanged when the adapter program is not tracked
+  ([`AbstractOracleLinkedShares.oracle_crank_linked_shares`](
+  Percolator/Verify/AbstractOracleLinkedShares.lean#L22)).
+  It is a step of both traces above
+  ([`AbstractComp6OracleCpiTrace.CompiledOracleCpiStep`](
+  Percolator/Verify/AbstractComp6OracleCpiTrace.lean#L31),
+  [`AbstractComp6OracleCpiTrace.compiled_oracleCpi_refines`](
+  Percolator/Verify/AbstractComp6OracleCpiTrace.lean#L40),
+  [`AbstractComp6VaultCpiShares.compiled_oracleCpi_inv6`](
+  Percolator/Verify/AbstractComp6VaultCpiShares.lean#L111)),
+  assuming the Core program key at account 4 and the foreign-vault frame. The step is inhabited on a fixture
+  at chain slot 100 with a custom feed and an empty market, where the kernel-checked run moves the market
+  mark price from 1_000_000 to 1_000_500 and its last oracle slot from 50 to 100
+  ([`AbstractComp6OracleCpiWitness.oracleCpi_crank_inhabited`](
+  Percolator/Verify/AbstractComp6OracleCpiWitness.lean#L23),
+  [`AbstractComp6OracleCpiWitness.oracleCpi_crank_step_moves`](
+  Percolator/Verify/AbstractComp6OracleCpiWitness.lean#L33)).
+  That fixture exercises one branch of the handler and holds no DEX account, so its foreign-vault frame is
+  vacuous.
+  **`PercolatorVault` Op 3.** Every successful compiled `handleWithdrawVault` run under `linkedCoreClock`
+  refines the exact top-level Core Op 7 (`WithdrawCollateral`) step, or the identity on the Core world for a
+  zero payout, for any burn size and any number of trailing market accounts
+  ([`AbstractVaultLinkedWithdrawTrailAny.vault_withdraw_linked_core_refines_trail`](
+  Percolator/Verify/AbstractVaultLinkedWithdrawTrailAny.lean#L30)),
+  and its share side is a burn derived from the same run: every share record other than the vault and the
+  receipt is unchanged, and a surviving receipt's shares drop by the burn and its pending word by at most
+  the burn, while a full burn closes the receipt so it no longer projects to a receipt record
+  ([`AbstractVaultLinkedWithdrawTrailAny.vault_withdraw_linked_shares_trail`](
+  Percolator/Verify/AbstractVaultLinkedWithdrawTrailAny.lean#L61),
+  [`AbstractVaultLinkedWithdrawShares.shareSafe_vaultBurn`](
+  Percolator/Verify/AbstractVaultLinkedWithdrawShares.lean#L43)).
+  The CPI side goes through a list-generic linked-CPI replay and commit equality
+  ([`AbstractLinkedCpiListReplay.list_replay`](
+  Percolator/Verify/AbstractLinkedCpiListReplay.lean#L29),
+  [`AbstractLinkedCpiListCommitEq.list_commit_eq`](
+  Percolator/Verify/AbstractLinkedCpiListCommitEq.lean#L22)).
+  It is a step of both traces above
+  ([`AbstractComp6VaultWithdrawCpi.CompiledVaultWithdrawCpiStep`](
+  Percolator/Verify/AbstractComp6VaultWithdrawCpi.lean#L35),
+  [`AbstractComp6VaultWithdrawCpi.compiled_vaultWithdrawCpi_refines`](
+  Percolator/Verify/AbstractComp6VaultWithdrawCpi.lean#L49),
+  [`AbstractComp6VaultCpiShares.compiled_vaultWithdrawCpi_inv6`](
+  Percolator/Verify/AbstractComp6VaultCpiShares.lean#L80))
+  and is inhabited on a flat-vault fixture at slot 150, where a burn of 500 of 2000 shares moves the vault
+  supply word and the Core DEX vault balance from 2000 to 1500
+  ([`AbstractComp6VaultWithdrawCpiWitness.vaultCpi_withdraw_inhabited`](
+  Percolator/Verify/AbstractComp6VaultWithdrawCpiWitness.lean#L25),
+  [`AbstractComp6VaultWithdrawCpiWitness.vaultCpi_withdraw_step_moves`](
+  Percolator/Verify/AbstractComp6VaultWithdrawCpiWitness.lean#L40)).
+  The step assumes the Core program key at account 10, a classic-SPL DEX vault for the DEX at account 4 and
+  the foreign-vault frame. The witness is an eleven-account partial burn: no execution witnesses the
+  trailing-market branch or the full-burn branch, so those cases are proved from the run but the run is not
+  shown satisfiable there.
+  **`PercolatorVault` Op 4, foreign DEX only.** Every successful compiled `handleVaultTakeoverLiquidate` run
+  under `linkedCoreClock`, with any number of trailing market accounts, commits to a chain related to a
+  world reached by one exact Core 21-op step (the Core Op 12 `Liquidate` CPI) and, when a keeper fee is
+  swept, a second one (the Core Op 6 `DepositCollateral` CPI), with the share projection unchanged
+  ([`AbstractVaultLinkedTakeover.vault_takeover_linked_core_refines`](
+  Percolator/Verify/AbstractVaultLinkedTakeover.lean#L52)).
+  No premise is about an intermediate chain or world. It is a step of both traces above, which now refine
+  two consecutive Core-or-identity transitions
+  ([`AbstractComp6VaultTakeoverCpi.CoreChain`](
+  Percolator/Verify/AbstractComp6VaultTakeoverCpi.lean#L41),
+  [`AbstractComp6VaultTakeoverCpi.CompiledVaultTakeoverCpiStep`](
+  Percolator/Verify/AbstractComp6VaultTakeoverCpi.lean#L54),
+  [`AbstractComp6VaultTakeoverCpi.compiled_vaultTakeoverCpi_refines`](
+  Percolator/Verify/AbstractComp6VaultTakeoverCpi.lean#L75),
+  [`AbstractComp6VaultCpiShares.compiled_vaultTakeoverCpi_inv6`](
+  Percolator/Verify/AbstractComp6VaultCpiShares.lean#L97)).
+  The step's premises other than the run are static or pre-state facts that are assumed, not derived:
+  writable keys are present accounts (`WritablePresent`), no account exceeds the maximal data length
+  (`SizesOk`), the Core program key is at account 11, the liquidated DEX at account 2 and the protected DEX
+  `dexKey` have initialized SPL vaults, the protected DEX owns its vault token account (`DexVaultPdaOwned`),
+  its vault PDA is not the vault authority at account 10, the liquidated DEX's vault PDA is account 7, and
+  account 0 is a `PercolatorVault` record. `ForeignVaultDistinct` restricts the step to a liquidated DEX
+  other than `dexKey`.
+  The step is inhabited on a thirteen-account fixture with a second, protected DEX, on which all of these
+  premises hold and the kernel-checked run moves the liquidated position: the victim portfolio's `totalIm`
+  word goes from 100000 to 0 and the vault portfolio's from 0 to 100000
+  ([`AbstractComp6VaultTakeoverCpiWitness.vaultCpi_takeover_step_moves`](
+  Percolator/Verify/AbstractComp6VaultTakeoverCpiWitness.lean#L27),
+  [`AbstractVaultLinkedTakeoverWitness.takeover_witness_premises`](
+  Percolator/Verify/AbstractVaultLinkedTakeoverWitness.lean#L104)).
+  That fixture has a zero liquidation fee, so it takes the no-sweep branch: no execution witnesses the second
+  CPI, and the committed chain is not pinned as a closed term.
+  **Not proved (#176 stays open):** a `PercolatorVault` Op 4 takeover on the protected DEX `dexKey` itself is
+  not a step of any trace theorem. It would need the frame `ForeignVaultIsolated` for the liquidation step on
+  the intermediate chain, which in turn needs two facts the compiled liquidation lemma `liq_commit_effect`
+  does not export: the DEX vault balance word dropping by exactly the fee without an invariant premise, and
+  a statement about the liquidated DEX's own vault token account after the run. The fee-sweep branch of
+  Op 4, the trailing-market and full-burn branches of Op 3, and all but one feed branch of Op 1 are proved
+  from the handler run but have no execution witness.
+  The Op 4 step carries its own assumed pre-state premises in place of the foreign-vault frame, and the
+  Op 1 witness discharges that frame vacuously because its fixture holds no DEX account.
   The share mint and burn of the CPI-backed `InsuranceModule` steps are not projected, so those steps are in
   the Core-world trace only, and the exit floor is not tied to a compiled withdrawal. Top-level Core Ops
   8/9/24/25 are Core steps only. The CPI-backed `InsuranceModule` deposit step is inhabited on the funded
